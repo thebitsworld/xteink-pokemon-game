@@ -231,6 +231,22 @@ void settingsReading(const GfxRenderer& r, const ink::Theme& t) {
   }
 }
 
+// Boot and sleep screens with the proposed mark (dark = the default dark sleep screen).
+void logoScreen(const GfxRenderer& r, const ink::Theme& t, bool dark, const char* status) {
+  const int sw = r.getScreenWidth(), sh = r.getScreenHeight();
+  if (dark) r.fillRect(0, 0, sw, sh, true);
+  const bool ink = !dark;
+  const int size = ink::mm(t, 30.0f);
+  const int cy = sh / 2 - ink::mm(t, 6.0f);
+  ink::brandMark(r, sw / 2, cy, size, ink);
+  const int nameY = cy + size / 2 + ink::mm(t, 5.0f);
+  ink::textCentred(r, t.title, 0, sw, nameY, "Xteink Pokemon", ink);
+  ink::textCentred(r, t.secondary, 0, sw, nameY + r.getLineHeight(t.title.id), "Đọc sách · nuôi Pokémon", ink);
+  ink::textCentred(r, t.caption, 0, sw, sh - ink::mm(t, 8.0f), status, ink);
+}
+void bootScreen(const GfxRenderer& r, const ink::Theme& t) { logoScreen(r, t, false, "Đang khởi động · 1.9.1"); }
+void sleepScreen(const GfxRenderer& r, const ink::Theme& t) { logoScreen(r, t, true, "Đang ngủ"); }
+
 struct DeviceSpec {
   const char* name;
   ink::Device device;
@@ -271,7 +287,8 @@ int main(int argc, char** argv) {
     struct Screen {
       const char* name;
       void (*draw)(const GfxRenderer&, const ink::Theme&);
-    } screens[] = {{"home", home}, {"settings", settingsCategories}, {"reading", settingsReading}};
+    } screens[] = {{"home", home}, {"settings", settingsCategories}, {"reading", settingsReading},
+                   {"boot", bootScreen}, {"sleep", sleepScreen}};
     for (const auto& s : screens) {
       r.clearScreen(0xFF);
       s.draw(r, t);

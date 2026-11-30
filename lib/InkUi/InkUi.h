@@ -71,6 +71,9 @@ void textCentred(const GfxRenderer& r, Font f, int x, int w, int centreY, const 
 enum class Icon : uint8_t { Today, Library, Pokemon, Apps, Settings, Book, Display, Gesture, Wifi, Device, Chevron, Back, Search, Folder };
 void icon(const GfxRenderer& r, Icon which, int cx, int cy, int size, int stroke, bool black = true);
 void triangle(const GfxRenderer& r, int cx, int cy, int size, bool pointRight, bool black = true);
+// The firmware's mark (boot and sleep screens): an open book with a ball rising from it, in a rounded frame.
+// `size` is the frame's side; `black` the ink colour (false draws white on a dark screen).
+void brandMark(const GfxRenderer& r, int cx, int cy, int size, bool black = true);
 
 // --- Blocks -----------------------------------------------------------------
 void statusBar(const GfxRenderer& r, const Theme& t, const char* left, const char* right);
