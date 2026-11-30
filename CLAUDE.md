@@ -258,7 +258,7 @@ is in git history (before 2026-10-08).
     map and the parsed gamepad layout on serial.
   - Metalio E-Ink4 Plus (from thebitsworld/reader): new libs `display/EpdiyLcd` (epdiy fork, LGPL-3.0) and
     `hardware/BoardMetalioPlus`, `EpdiyLcdDriver.*`, BoardConfig's `MetalioPlusBoard.h`/`MetalioPlusLogic.h`/
-    `ChamVong.h`/`ChamXung.h` copied as they are; hand edits marked `xteink-pokemon:` in BoardConfig.h (device,
+    `TouchFrameRing.h`/`TouchResetPulse.h` (were `ChamVong.h`/`ChamXung.h`) copied, then translated to English 2026-11-30 (identifiers, comments, log keys - the reader copy no longer diffs cleanly); hand edits marked `xteink-pokemon:` in BoardConfig.h (device,
     profile, `TouchVirtualKeys`, `FrontlightConfig::maxDutyPercent`), FreeInkDisplay.cpp, InputManager (TCA9555
     keys, cover keys, FT6336U reset/config repair), I2cBusLock.h (Plus bus lock + `i2cReadFailed` bus rebuild,
     used by Rtc/BatteryMonitor), SdmmcBlockDevice.cpp, SDCardManager.cpp, PowerManager.cpp, FrontlightManager.cpp,

@@ -19,7 +19,7 @@ Its SDK forked from a different upstream point than ours, so only the Plus parts
 
 | Piece | Where | From the reader |
 | --- | --- | --- |
-| Device, profile (1216x684, FT6336U + cover keys, 20% frontlight cap, SDMMC 4-bit, BQ27220, PCF8563) | `BoardConfig.h`, `MetalioPlusBoard.h`, `MetalioPlusLogic.h`, `ChamVong.h`, `ChamXung.h` | as is, `uiScale` 1.5 (297 PPI) |
+| Device, profile (1216x684, FT6336U + cover keys, 20% frontlight cap, SDMMC 4-bit, BQ27220, PCF8563) | `BoardConfig.h`, `MetalioPlusBoard.h`, `MetalioPlusLogic.h`, `TouchFrameRing.h`, `TouchResetPulse.h` | translated to English (identifiers, comments, log keys; were `ChamVong.h`, `ChamXung.h`), `uiScale` 1.5 (297 PPI) |
 | Panel: epdiy LCD output path, E0470 waveforms, TPS65185 power and VCOM | `libs/display/EpdiyLcd`, `EpdiyLcdDriver.*`, `libs/hardware/BoardMetalioPlus` | as is |
 | Volume/Power keys on the TCA9555, cover keys (Home/Back/Next), FT6336U boot reset, register check and repair, reset while running | `InputManager` | lean port: no counters, frame ring or probes |
 | One I2C bus for every chip: lock and bus rebuild after a failed read (IDF 6.1 i2c_master bug) | `I2cBusLock.h` (lock on the Plus), Rtc, BatteryMonitor | reworked onto our `I2cBusLock` |
@@ -40,7 +40,7 @@ v2.0.83's power policy), in `lib/hal/HalPowerManager.cpp` (`plusStandby`):
 
 1. `enterDeepSleep()` draws the sleep screen, saves the state, writes the frame on the glass to
    `/.crosspoint/plus-glass.g4` and seals EpdiyLcd's glass record (RTC memory; `src/platform/PlusGlass`, as the
-   reader's `kinh_thuc`), shuts the SD card down and puts the panel to sleep (TPS65185 to SLEEP).
+   reader's wake path does), shuts the SD card down and puts the panel to sleep (TPS65185 to SLEEP).
 2. Frontlight off, SD and panel bus pins driven low and latched, the TCA9555's port 1 left with only the power
    key (and the RTC INT) as inputs, the P5 rail cut.
 3. Light-sleep slices of 10 min, woken by EXT1 on GPIO2 (the expander INT) or the timer.
