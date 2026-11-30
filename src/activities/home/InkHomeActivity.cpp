@@ -218,7 +218,8 @@ void InkHomeActivity::activate(int target) {
 void InkHomeActivity::openTab(int tab) {
   switch (tab) {
     case TAB_LIBRARY:
-      activityManager.goToLibrary();
+      // The file browser opens any book on the card; the indexed Library comes back with the new Library tab.
+      activityManager.goToFileBrowser();
       break;
     case TAB_SETTINGS:
       activityManager.goToSettings();
