@@ -33,6 +33,37 @@ Build: `pio run -e pokemon-metalio-plus` with PlatformIO Core 6.2.0 exactly (6.2
 platform). Use a separate core dir so the IDF 6.1 packages stay away from the X3/X4 Pro builds:
 `PLATFORMIO_CORE_DIR=~/.platformio-s31`.
 
+### Sleep: light-sleep standby
+
+On battery, sleep is a light-sleep standby after inkdesk-metalio's `metalio_standby.cc` (itself CloudZao
+v2.0.83's power policy), in `lib/hal/HalPowerManager.cpp` (`plusStandby`):
+
+1. `enterDeepSleep()` draws the sleep screen, saves the state, writes the frame on the glass to
+   `/.crosspoint/plus-glass.g4` and seals EpdiyLcd's glass record (RTC memory; `src/platform/PlusGlass`, as the
+   reader's `kinh_thuc`), shuts the SD card down and puts the panel to sleep (TPS65185 to SLEEP).
+2. Frontlight off, SD and panel bus pins driven low and latched, the TCA9555's port 1 left with only the power
+   key (and the RTC INT) as inputs, the P5 rail cut.
+3. Light-sleep slices of 10 min, woken by EXT1 on GPIO2 (the expander INT) or the timer.
+4. Power: P5 back, keys restored, GPIO36 (ANA_SW, USB to the serial port) high, then a full system reset through
+   the RTC watchdog (`RESET_SYSTEM` keeps RTC memory; `esp_restart()` resets the CPU only and left the USB
+   peripheral dead). The boot reopens the book; its first push turns the page with A3 from the matched glass
+   record instead of a blind black/white clear.
+5. After 30 min asleep (vendor and inkdesk default): power-off with the pulse train, as before.
+
+With USB in, sleep still powers off and stays awake with the panel off. No idle CPU down-clock on the S31:
+`setCpuFrequencyMhz()` froze the unit (the reader measured it); a safe one needs `esp_pm`, absent from the prebuilt
+libraries.
+
+The IDF in the Arduino libraries (release/v6.1 `94639ab7251`) lacks two S31 light-sleep fixes, added by linker
+wraps in `lib/hal/S31Sleep.cpp`: the MPLL analog init before its calibration (Espressif `9726078b`) and the PMU
+PSRAM clock handoff (PSRAM to XTAL before the sleep, back to MPLL after). `scripts/metalio_plus/check_idf_commit.py`
+stops the build on another IDF commit. `esp_timer` does not advance through these sleeps: standby time is read on
+the RTC clock.
+
+The last standby is printed 10, 30 and 60 s after the wake (`Plus standby report`: reset reason, slices, seconds
+asleep, wake cause, result, timer and stray wakes). Measured 30/11: Power wake by EXT1, about 1 s to the page, no
+flash. Still to measure: standby current over a night, and how often a slice ends on a stray wake.
+
 Left out for now: Bluetooth (NimBLE-Arduino does not build on IDF 6), the Game Boy (its IRAM hot path
 and speed presets are S3/UC8279-specific; the per-pixel pulse scan below is the real goal there), the
 charger/gauge writes the reader keeps behind flags, the user VCOM setting, USB Drive.
@@ -69,8 +100,8 @@ Checks on the unit, in this order (stop at the first failure and keep the log):
 | 7 | Pokemon: reading time credits, a battle screen, the art | |
 | 8 | A Lua app from Applications | |
 | 9 | Wi-Fi joins, clock syncs (Settings) | no NVS write errors (`nvs.net80211` is read-only) |
-| 10 | Power off on battery (cable out): Power turns it back on | |
-| 11 | Power off with the cable in: stays awake with the panel off; Power restarts it | `Plus: USB holds the unit up` |
+| 10 | Sleep on battery (cable out): Power wakes it to the page in about 1 s, no black/white flash | `Plus standby report ... result=1` |
+| 11 | Sleep with the cable in: stays awake with the panel off; Power restarts it | `Plus: USB holds the unit up` |
 
 Going back: `flash_plus.py ... restore plus-<mac>.bin` writes the backup back whole (same unit only), or flash a
 thebitsworld/reader build the same way it was installed.

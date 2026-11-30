@@ -157,8 +157,13 @@ is in git history (before 2026-10-08).
   pioarduino 61.04.00-RC1 (Arduino 4 / IDF 6.1) and PlatformIO Core 6.2.0 exactly: on this Windows machine an
   Application Control policy blocks the platform's Python DLLs, so build in WSL (Ubuntu-26.04) from a Linux clone
   (`~/xpg-plus`; building from /mnt/c fails the SdFat patches on CRLF) with `~/.venv-pio620/bin/pio` and
-  `PLATFORMIO_CORE_DIR=~/.platformio-s31`. Off for now: Bluetooth (NimBLE on IDF 6), Game Boy, USB Drive, charger/
-  gauge writes, user VCOM. A unit must already be on partitions_metalio_plus.csv (reader's plus.py two-slots);
+  `PLATFORMIO_CORE_DIR=~/.platformio-s31`; flash with `scripts/metalio_plus/flash_plus.py` (Windows python, esptool 5.7;
+  the user's unit has a full verified backup in C:\Users\VuTQ\plus-backup). Runs on the unit (2026-11-30): Wi-Fi,
+  fonts, SD, touch; sleep on battery is a light-sleep standby (lib/hal/HalPowerManager.cpp plusStandby,
+  lib/hal/S31Sleep.cpp wraps for this IDF's missing S31 sleep fixes) woken by Power in ~1 s through an RTC-WDT system
+  reset (esp_restart leaves USB dead), A3 wake via the sealed glass record (src/platform/PlusGlass). No idle CPU
+  down-clock on S31 (froze the unit). Off for now: Bluetooth (NimBLE on IDF 6), Game Boy, USB Drive, charger/gauge
+  writes, user VCOM. A unit must already be on partitions_metalio_plus.csv (reader's plus.py two-slots);
   never erase flash - NVS holds the panel's VCOM. A per-pixel pulse scan for the Game Boy (~30 scans/s estimate)
   remains the long-term reason for this device. kuslota/InkBoy is not Ink-boy.
 - Open, undecided: a translation mechanism for Lua apps (all English today; the user wants to discuss it
