@@ -176,6 +176,13 @@ is in git history (before 2026-10-08).
   A user's X4 Pro flashed with CrossPoint has partitions.csv's table (spiffs 3.4 MB) - the table depends on
   how the reader was last fully flashed, not the model. Tried on the user's X4 Pro with a FORCE_RAM build
   (2026-10-26): languages listed and kept across a restart; reading the 0.92 MB pack takes 680 ms per boot.
+- New UI "Inkdex" (2026-11-30, `CROSSINK_INK_UI` on every `pokemon-*` env and simulator): `lib/InkUi` kit,
+  `src/components/InkTheme.*` (per-device ink::Theme: X4 219 PPI, X3, Plus), five tabs Today/Library/Pokemon/Apps/
+  Settings (touch: bottom tab bar; buttons: top tab strip + key-hint bar, hold Left/Right to change tab - a tab screen
+  ignores a key still held when it opens, `inkTabKeyStillHeld`). Everything else draws through
+  `src/components/themes/inkdex/InkdexTheme` (UITheme builds only it under INK; `useInkMetrics` takes the sizes once
+  inkTheme() is built), so CrossInk's Lyra/Minimal/... themes leave these firmwares but stay in the tree for the
+  non-Pokemon envs and upstream merges. Flash with it: X3 97.4%, X4 Pro 94.2%, X4 Classic 89.5%, Plus 75.6%.
 - Metalio E-INK4 Plus (ESP32-S31, 1216x684 raw-parallel panel via epdiy): env `pokemon-metalio-plus` on branch
   `feat/metalio-plus` (2026-11-30), board support ported from the user's thebitsworld/reader (its own UI; its SDK
   copy forked from another upstream point, so only the Plus parts came over by hand - table in
