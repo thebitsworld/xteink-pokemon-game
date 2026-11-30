@@ -18,6 +18,10 @@ const ink::Theme& inkTheme(const GfxRenderer& renderer);
 // The theme once inkTheme() has built it (the first new-UI render), else nullptr.
 const ink::Theme* inkThemeIfBuilt();
 
+// Boot and sleep screens: the Inkdex mark and name, with a status line near the bottom. Drawn on white; the caller
+// inverts the screen for a dark sleep screen.
+void drawInkBrandScreen(const GfxRenderer& renderer, const char* status);
+
 // Status line of every new-UI screen: RTC time (and date once synced) left, battery right.
 void drawInkStatusBar(const GfxRenderer& renderer);
 

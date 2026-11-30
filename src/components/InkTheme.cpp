@@ -50,6 +50,16 @@ const ink::Theme& inkTheme(const GfxRenderer& renderer) {
   return theme;
 }
 
+void drawInkBrandScreen(const GfxRenderer& renderer, const char* status) {
+  const auto& t = inkTheme(renderer);
+  const int sw = renderer.getScreenWidth(), sh = renderer.getScreenHeight();
+  const int size = ink::mm(t, 30.0f);
+  const int cy = sh / 2 - ink::mm(t, 4.0f);
+  ink::brandMark(renderer, sw / 2, cy, size, true);
+  ink::textCentred(renderer, t.title, 0, sw, cy + size / 2 + ink::mm(t, 6.0f), "Inkdex", true);
+  if (status && *status) ink::textCentred(renderer, t.caption, 0, sw, sh - ink::mm(t, 8.0f), status, true);
+}
+
 void drawInkStatusBar(const GfxRenderer& renderer) {
   char clock[48] = "";
   if (halClock.isAvailable()) halClock.formatTime(clock, sizeof(clock), SETTINGS.clockUtcOffsetQ, SETTINGS.clockFormat == 1);

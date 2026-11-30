@@ -240,12 +240,11 @@ void logoScreen(const GfxRenderer& r, const ink::Theme& t, bool dark, const char
   const int cy = sh / 2 - ink::mm(t, 6.0f);
   ink::brandMark(r, sw / 2, cy, size, ink);
   const int nameY = cy + size / 2 + ink::mm(t, 5.0f);
-  ink::textCentred(r, t.title, 0, sw, nameY, "Xteink Pokemon", ink);
-  ink::textCentred(r, t.secondary, 0, sw, nameY + r.getLineHeight(t.title.id), "Đọc sách · nuôi Pokémon", ink);
+  ink::textCentred(r, t.title, 0, sw, nameY, "Inkdex", ink);
   ink::textCentred(r, t.caption, 0, sw, sh - ink::mm(t, 8.0f), status, ink);
 }
-void bootScreen(const GfxRenderer& r, const ink::Theme& t) { logoScreen(r, t, false, "Đang khởi động · 1.9.1"); }
-void sleepScreen(const GfxRenderer& r, const ink::Theme& t) { logoScreen(r, t, true, "Đang ngủ"); }
+void bootScreen(const GfxRenderer& r, const ink::Theme& t) { logoScreen(r, t, false, "BOOTING  ·  1.9.1"); }
+void sleepScreen(const GfxRenderer& r, const ink::Theme& t) { logoScreen(r, t, true, "SLEEPING"); }
 
 struct DeviceSpec {
   const char* name;
