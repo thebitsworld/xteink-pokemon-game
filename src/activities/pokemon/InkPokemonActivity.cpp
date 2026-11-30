@@ -253,8 +253,11 @@ void InkPokemonActivity::open(const int target) {
 }
 
 void InkPokemonActivity::leave(const int tab) {
-  if (tab != TAB_TODAY) setInkPendingTab(tab);
-  finish();
+  if (tab == TAB_TODAY) {
+    finish();  // Home is underneath
+    return;
+  }
+  openInkTab(tab);
 }
 
 void InkPokemonActivity::loop() {

@@ -66,10 +66,11 @@ InkHomeActivity::InkHomeActivity(GfxRenderer& renderer, MappedInputManager& mapp
 
 void InkHomeActivity::onEnter() {
   Activity::onEnter();
+  pendingTab_ = takeInkPendingTab();
   loadData();
   buildTargets();
-  requestUpdate();
-  pendingTab_ = takeInkPendingTab();
+  // Opened only to host Pokémon or Apps: loop() opens it before Home is ever drawn.
+  if (pendingTab_ <= TAB_TODAY) requestUpdate();
 }
 
 void InkHomeActivity::loadData() {
@@ -199,10 +200,8 @@ void InkHomeActivity::activate(int target) {
 void InkHomeActivity::openTab(int tab) {
   switch (tab) {
     case TAB_LIBRARY:
-      activityManager.goToLibrary();
-      break;
     case TAB_SETTINGS:
-      activityManager.goToSettings();
+      openInkTab(tab);
       break;
 #if defined(CROSSINK_ENABLE_POKEMON)
     case TAB_POKEMON: {

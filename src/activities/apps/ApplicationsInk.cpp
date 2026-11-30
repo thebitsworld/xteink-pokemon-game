@@ -240,8 +240,11 @@ bool ApplicationsActivity::loopInk() {
   using Button = MappedInputManager::Button;
 
   const auto leave = [this](const int tab) {
-    if (tab != TAB_TODAY) setInkPendingTab(tab);
-    finish();
+    if (tab == TAB_TODAY) {
+      finish();  // Home is underneath
+      return;
+    }
+    openInkTab(tab);
   };
   const auto itemApp = [&](const int item) {
     if (item < cardItems) return inkCardApp();

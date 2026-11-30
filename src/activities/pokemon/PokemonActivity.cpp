@@ -26,7 +26,9 @@
 #if CROSSINK_INK_UI
 #include <InkUi.h>
 
+#include "components/InkArt.h"
 #include "components/InkTheme.h"
+#include "components/pokemon/PokemonArtPath.h"
 #endif
 #include "fontIds.h"
 
@@ -4238,7 +4240,23 @@ void PokemonActivity::renderFocused() {
                                                         renderer.getScreenHeight(), marginTop, marginBottom,
                                                         metrics.buttonHintsHeight, landscape);
     const Rect cardBounds{marginLeft + card.x, card.y, card.width, card.height};
+#if CROSSINK_INK_UI
+    // New UI: the card fills the screen (it was drawn at its own 472x708 size, about two thirds of the Plus).
+    bool rendered = false;
+    if (inkThemeIfBuilt()) {
+      char path[64]{};
+      const int bottom = renderer.getScreenHeight() - marginBottom -
+                         (mappedInput.hasTouchHardware() ? 0 : metrics.buttonHintsHeight);
+      rendered = inkDrawBitmapFit(renderer, pokemon::pokemonPokedexArtPath(pokedexSpecies_, landscape, path,
+                                                                          sizeof(path)),
+                                  marginLeft, marginTop, renderer.getScreenWidth() - marginLeft - marginRight,
+                                  bottom - marginTop);
+    } else {
+      rendered = pokemon::drawPokemonPokedexArt(renderer, pokedexSpecies_, landscape, cardBounds, false);
+    }
+#else
     const bool rendered = pokemon::drawPokemonPokedexArt(renderer, pokedexSpecies_, landscape, cardBounds, false);
+#endif
     if (!rendered) {
       pokemon::drawPokemonSpeciesArt(renderer, pokedexSpecies_, true,
                                      Rect{(renderer.getScreenWidth() - 120) / 2, marginTop + 80, 120, 90});
@@ -4910,7 +4928,7 @@ void PokemonActivity::renderTrainerCard(const int contentTop) {
   for (int i = 0; i < cellCount; ++i) {
     const auto gymIndex = static_cast<uint8_t>(i + 1);
     const pokemon::PokemonUiRect& cell = cells[i];
-    renderer.drawRect(cell.x, cell.y, cell.width, cell.height);
+    renderer.drawRoundedRect(cell.x, cell.y, cell.width, cell.height, B(1), R(0), true);
 
     const bool earned =
         pokemon::gymProgressFor(snapshot_.state.battleProgress, gymIndex) == pokemon::GymProgress::Defeated;
@@ -4923,15 +4941,32 @@ void PokemonActivity::renderTrainerCard(const int contentTop) {
     }
     const Rect icon{cell.x + pokemon::pokemonCenteredOffset(cell.width, iconSize),
                     cell.y + pokemon::pokemonCenteredOffset(cell.height, iconSize), iconSize, iconSize};
+#if CROSSINK_INK_UI
+    // New UI: the badge or leader fills its tile (whole-factor scale, crisp), not a 32 px icon.
+    bool drawn = false;
+    if (const auto* t = inkThemeIfBuilt()) {
+      char path[64]{};
+      const char* artPath = gymIndex <= GYM_BADGE_COUNT
+                                ? pokemon::pokemonBadgeArtPath(gymIndex, path, sizeof(path))
+                                : pokemon::pokemonTrainerArtPath(gymIndex, path, sizeof(path));
+      const int box = std::min(cell.width, cell.height) - 2 * t->pad;
+      drawn = inkDrawPixelArt(renderer, artPath, cell.x + (cell.width - box) / 2, cell.y + (cell.height - box) / 2,
+                              box, box);
+    } else {
+      drawn = gymIndex <= GYM_BADGE_COUNT ? pokemon::drawPokemonBadgeArt(renderer, gymIndex, icon, false)
+                                          : pokemon::drawPokemonTrainerArt(renderer, gymIndex, icon, false);
+    }
+#else
     const bool drawn = gymIndex <= GYM_BADGE_COUNT ? pokemon::drawPokemonBadgeArt(renderer, gymIndex, icon, false)
                                                    : pokemon::drawPokemonTrainerArt(renderer, gymIndex, icon, false);
+#endif
     // The Champion tile doubles as the Hall of Fame entry point once it's
     // been captured - a thin frame around its art/fallback is the only extra
     // affordance a touch-only device gets (there is no per-cell selection
     // state on this display-only screen for a highlight to move onto -
     // Confirm on a button device just opens it directly, see activate()).
     if (gymIndex == pokemon::CHAMPION_GYM_INDEX && hallOfFameReady) {
-      renderer.drawRect(cell.x + 2, cell.y + 2, cell.width - 4, cell.height - 4);
+      renderer.drawRoundedRect(cell.x + 3, cell.y + 3, cell.width - 6, cell.height - 6, B(1), R(0), true);
     }
     if (drawn) continue;
     const pokemon::GymData* gym = pokemon::gymData(gymIndex);
@@ -4967,7 +5002,7 @@ void PokemonActivity::renderHallOfFame(const int contentTop) {
   for (int i = 0; i < cellCount; ++i) {
     const pokemon::PokemonUiRect& cell = cells[i];
     const pokemon::HallOfFameMember& member = hallOfFame.members[i];
-    renderer.drawRect(cell.x, cell.y, cell.width, cell.height);
+    renderer.drawRoundedRect(cell.x, cell.y, cell.width, cell.height, B(1), R(0), true);
     if (member.speciesId == 0) continue;  // party had fewer than PARTY_SIZE members at the time
 
     const Rect sprite{cell.x + pokemon::pokemonCenteredOffset(cell.width, spriteWidth), cell.y + 4, spriteWidth,

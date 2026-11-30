@@ -9,6 +9,8 @@
 
 #include "AppCapabilities.h"
 #include "CrossPointSettings.h"
+#include "activities/Activity.h"
+#include "activities/ActivityManager.h"
 #include "components/HeaderDate.h"
 #include "fontIds.h"
 
@@ -33,8 +35,13 @@ const ink::Theme& inkTheme(const GfxRenderer& renderer) {
   const int longSide = std::max(renderer.getScreenWidth(), renderer.getScreenHeight());
   if (longSide >= 1200) {
     device = ink::Device::Plus;
-    fonts.lexend18 = INK_LEXEND_18_FONT_ID;
-    fonts.lexend22 = INK_LEXEND_22_FONT_ID;
+#if CROSSINK_INK_LARGE_FONTS
+    fonts.lexend12 = INK_UI_12_FONT_ID;
+    fonts.lexend14 = INK_UI_14_FONT_ID;
+    fonts.lexend16 = INK_UI_16_FONT_ID;
+    fonts.lexend18 = INK_UI_18_FONT_ID;
+    fonts.lexend22 = INK_UI_22_FONT_ID;
+#endif
   } else if (gpio.deviceIsX3()) {
     device = ink::Device::X3;
   }
@@ -49,7 +56,7 @@ void drawInkStatusBar(const GfxRenderer& renderer) {
   char date[32];
   if (formatHeaderDateText(date, sizeof(date))) {
     const size_t used = strlen(clock);
-    snprintf(clock + used, sizeof(clock) - used, "%s%s", used ? " Â· " : "", date);
+    snprintf(clock + used, sizeof(clock) - used, "%s%s", used ? " · " : "", date);
   }
   char battery[8];
   snprintf(battery, sizeof(battery), "%u%%", static_cast<unsigned>(powerManager.getBatteryPercentage()));
@@ -61,6 +68,25 @@ int pendingTab = -1;
 }
 
 void setInkPendingTab(int tab) { pendingTab = tab; }
+
+void openInkTab(const int tab) {
+  // Library and Settings replace the whole stack; Pokémon and Apps sit on Home, which opens them before it draws.
+  switch (tab) {
+    case 1:
+      activityManager.goToLibrary();
+      break;
+    case 4:
+      activityManager.goToSettings();
+      break;
+    case 0:
+      activityManager.goHome();
+      break;
+    default:
+      pendingTab = tab;
+      activityManager.goHome();
+      break;
+  }
+}
 
 int takeInkPendingTab() {
   const int tab = pendingTab;

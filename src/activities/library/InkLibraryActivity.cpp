@@ -404,20 +404,9 @@ void InkLibraryActivity::openFolders() {
 }
 
 void InkLibraryActivity::openTab(const int tab) {
-  switch (tab) {
-    case TAB_TODAY:
-      onGoHome();
-      break;
-    case TAB_SETTINGS:
-      activityManager.goToSettings();
-      break;
-    case TAB_LIBRARY:
-      break;
-    default:
-      setInkPendingTab(tab);
-      onGoHome();
-      break;
-  }
+  if (tab == TAB_LIBRARY) return;
+  index.close();
+  openInkTab(tab);
 }
 
 void InkLibraryActivity::showActions(const int slot) {

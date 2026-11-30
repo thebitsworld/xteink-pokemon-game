@@ -2244,8 +2244,7 @@ bool SettingsActivity::handleInkInput() {
       }
     } else {
       SETTINGS.saveToFile();
-      setInkPendingTab(id);
-      onGoHome();
+      openInkTab(id);
     }
     return true;
   }
