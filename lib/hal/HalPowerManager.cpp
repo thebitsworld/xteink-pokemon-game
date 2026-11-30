@@ -90,12 +90,23 @@ static constexpr uint32_t PLUS_STANDBY_POWER_OFF_S = 30 * 60;  // as the vendor 
 // USB-C data lines: high to the chip's USB-Serial/JTAG, low to the virtual-disk path. The vendor firmware and
 // inkdesk-metalio drive it high at every boot and release any gpio_hold another firmware left on it; a light sleep
 // let it drop and the port never came back after the standby's restart (30/11).
+// Order as thebitsworld/reader's Gpio36.cpp (vendor metalio_hw.c): level first, then direction with the pull-up, then
+// the old hold released, so the pin never dips low on the way (a dip drops the USB port). Then held, so a light sleep
+// cannot let it fall in the first place; the next call releases and re-holds it.
 static void plusUsbSwitchToSerial() {
   constexpr auto ANA_SW = GPIO_NUM_36;
-  gpio_hold_dis(ANA_SW);
-  gpio_reset_pin(ANA_SW);
-  gpio_set_direction(ANA_SW, GPIO_MODE_INPUT_OUTPUT);
   gpio_set_level(ANA_SW, 1);
+  gpio_config_t c{};
+  c.pin_bit_mask = 1ULL << ANA_SW;
+  c.mode = GPIO_MODE_INPUT_OUTPUT;  // output only would read back 0 whatever the pin does
+  c.pull_up_en = GPIO_PULLUP_ENABLE;
+  gpio_config(&c);
+  gpio_hold_dis(ANA_SW);
+  gpio_set_level(ANA_SW, 1);
+  esp_rom_delay_us(50);  // reader measured a false 0 when reading straight after raising it
+  const int level = gpio_get_level(ANA_SW);
+  gpio_hold_en(ANA_SW);
+  if (level != 1) esp_rom_printf("[PWR] Plus: GPIO36 (ANA_SW) set high but reads %d\n", level);
 }
 
 // esp_restart() on the S31 resets the CPU only: after a light sleep the USB-Serial/JTAG then enumerated but did not
@@ -187,6 +198,9 @@ static void plusStandby() {
       railCut = plus::setOutput(plus::PIN_CAM_SCREEN_POWER, false);
       plusSdPins(false, true);
       plus::panelBusLatch(true);
+      // USB off for the whole standby: a cable plugged in while the chip sleeps then sees no device, instead of one
+      // that enumerated and never answered ("device not functioning", 30/11). The wake's system reset turns it back on.
+      usb_serial_jtag_ll_phy_enable_pad(false);
     }
     // The RTC clock: esp_timer does not advance through these light sleeps (measured 30/11: 1 s for ~30 s asleep).
     const uint64_t t0 = esp_rtc_get_time_us();
@@ -227,9 +241,9 @@ static void plusStandby() {
   LOG_INF("PWR", "Plus standby over after %us: powering off", static_cast<unsigned>(asleepS));
 }
 
-// After a standby's soft restart the host often keeps the old USB session and never sees the port again: drop the
-// pad for a moment so it re-enumerates (inkdesk-metalio ReviveUsbSerial). Then print the last standby's record
-// 10, 30 and 60 s after boot, once the port is back.
+// At boot: GPIO36 high and held (USB to the serial port), then the last standby's record printed 10, 30 and 60 s
+// after boot, once the port is back. The USB pad itself needs nothing here: the standby turns it off before it
+// sleeps and the wake's system reset brings it back at its default.
 static PlusStandbyRecord s_lastStandby{};
 static void plusStandbyReport(void*) {
   static int n = 0;
@@ -252,13 +266,6 @@ static void plusStandbyBoot() {
   plusUsbSwitchToSerial();
   s_lastStandby = g_plusStandby;
   g_plusStandby.magic = 0;
-  if (HalPowerManager::plusStandbyWake()) {
-    usb_serial_jtag_ll_enable_bus_clock(true);
-    usb_serial_jtag_ll_phy_enable_pad(false);
-    delay(30);
-    usb_serial_jtag_ll_phy_set_defaults();
-    usb_serial_jtag_ll_phy_enable_pad(true);
-  }
   for (const uint64_t sec : {10ULL, 30ULL, 60ULL}) {
     esp_timer_handle_t t = nullptr;
     const esp_timer_create_args_t args = {plusStandbyReport, nullptr, ESP_TIMER_TASK, "plus_sby", false};
