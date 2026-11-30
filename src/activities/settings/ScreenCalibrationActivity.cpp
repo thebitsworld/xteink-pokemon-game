@@ -10,6 +10,9 @@
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "fontIds.h"
+#if CROSSINK_INK_UI
+#include "components/InkTheme.h"
+#endif
 
 namespace fui = freeink::ui;
 namespace {
@@ -38,6 +41,14 @@ constexpr StrId ROW_LABELS[] = {StrId::STR_TOP,
 // Selected controls get a light fill and a heavier outline; an edge being
 // edited is outlined heavier still so Up/Down visibly change its value.
 void drawControlFrame(const GfxRenderer& renderer, const fui::Rect& bounds, const bool selected, const bool editing) {
+#if CROSSINK_INK_UI
+  // New UI: no grey fill (it reads as dirt on e-ink); the outline grows with selection and editing.
+  if (const auto* t = inkThemeIfBuilt()) {
+    renderer.drawRoundedRect(bounds.x, bounds.y, bounds.width, bounds.height,
+                             editing ? t->focus + 1 : (selected ? t->focus : t->border), t->radius, true);
+    return;
+  }
+#endif
   if (selected) {
     renderer.fillRoundedRect(bounds.x, bounds.y, bounds.width, bounds.height, CORNER_RADIUS, Color::LightGray);
   }
@@ -48,17 +59,21 @@ void drawControlFrame(const GfxRenderer& renderer, const fui::Rect& bounds, cons
 // Drawn with lines rather than "-"/"+" glyphs so both marks share a center.
 void drawStepButton(const GfxRenderer& renderer, const int x, const int y, const int size, const bool plus,
                     const bool active) {
+  int radius = CORNER_RADIUS, border = 1, bar = 2;
+#if CROSSINK_INK_UI
+  if (const auto* t = inkThemeIfBuilt()) radius = t->radius, border = t->border, bar = t->border;
+#endif
   if (active) {
-    renderer.fillRoundedRect(x, y, size, size, CORNER_RADIUS, Color::Black);
+    renderer.fillRoundedRect(x, y, size, size, radius, Color::Black);
   } else {
-    renderer.fillRoundedRect(x, y, size, size, CORNER_RADIUS, Color::White);
-    renderer.drawRoundedRect(x, y, size, size, 1, CORNER_RADIUS, true);
+    renderer.fillRoundedRect(x, y, size, size, radius, Color::White);
+    renderer.drawRoundedRect(x, y, size, size, border, radius, true);
   }
   const int mark = std::max(12, size / 3);
   const int cx = x + size / 2;
   const int cy = y + size / 2;
-  renderer.fillRect(cx - mark / 2, cy - 1, mark, 2, !active);
-  if (plus) renderer.fillRect(cx - 1, cy - mark / 2, 2, mark, !active);
+  renderer.fillRect(cx - mark / 2, cy - bar / 2, mark, bar, !active);
+  if (plus) renderer.fillRect(cx - bar / 2, cy - mark / 2, bar, mark, !active);
 }
 
 int previewReserve(const GfxRenderer& renderer) {
