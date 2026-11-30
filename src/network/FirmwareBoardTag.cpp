@@ -1,6 +1,9 @@
 #include "FirmwareBoardTag.h"
 
 #include <BoardConfig.h>
+#if FREEINK_DEVICE_METALIO_PLUS
+#include <BoardMetalioPlus.h>
+#endif
 
 #include <cstring>
 
@@ -48,6 +51,18 @@ constexpr size_t MAGIC_LEN = sizeof("CROSSPOINT-BOARD-V1:") - 1;
 }  // namespace
 
 const char TAG[] = "CROSSPOINT-BOARD-V1:" CROSSINK_BOARD_NAME ";";
+
+#if FREEINK_DEVICE_METALIO_PLUS
+// Which Plus chips this image writes (BoardMetalioPlus.h flags), in the stamp thebitsworld/reader's
+// scripts/plus/plus.py and scripts/metalio_plus/flash_plus.py read from a built image: they want exactly one
+// "PLUS-WRITES:gauge=0;charger=0". "retain" keeps it through --gc-sections although nothing reads it.
+#define PLUS_STR2(x) #x
+#define PLUS_STR(x) PLUS_STR2(x)
+extern "C" __attribute__((used, retain)) const char kPlusWrites[] =
+    "PLUS-WRITES:gauge=" PLUS_STR(FREEINK_PLUS_GAUGE_WRITE) ";charger=" PLUS_STR(FREEINK_PLUS_CHARGER_WRITE)
+    ";ichg=" PLUS_STR(FREEINK_PLUS_CHARGER_ICHG) ";vreg=" PLUS_STR(FREEINK_PLUS_CHARGER_ICHG)
+    ";dc=" PLUS_STR(FREEINK_PLUS_GAUGE_DC);
+#endif
 
 const char* boardName() { return TAG + MAGIC_LEN; }
 size_t boardNameLen() { return sizeof(TAG) - 1 - MAGIC_LEN - 1; }  // strip magic and ';'
