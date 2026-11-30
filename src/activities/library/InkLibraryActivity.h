@@ -12,6 +12,10 @@
 // The new UI's Library tab (design approved 2026-11-30): filter chips, a grid of covers with progress, long press for
 // the book's actions. Reads the same index LibraryActivity builds; that screen stays reachable from the search button
 // for search and the other sort orders.
+//
+// Load safeguards: one page of books in memory; covers made one per loop() pass (a touch or key stops a decode
+// midway), cached on the card at the cell size, with a marker for books that have none; no cover decode while the
+// largest free block is small; filters that need every book's state are worked out in 20 ms slices.
 class InkLibraryActivity final : public Activity {
  public:
   InkLibraryActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
@@ -21,7 +25,7 @@ class InkLibraryActivity final : public Activity {
   void render(RenderLock&&) override;
 
  private:
-  enum class Filter : uint8_t { All, Reading };
+  enum class Filter : uint8_t { All, Reading, Unread, Finished };
   struct Item {
     RecentBook book;
     float percent = -1.0f;
@@ -32,10 +36,17 @@ class InkLibraryActivity final : public Activity {
     int x, y, w, h;
     int coverH;
   };
+  struct Layout {
+    int chipY = 0;
+    int gridTop = 0;
+    int gridBottom = 0;
+    int indicatorH = 0;
+    int bottom = 0;
+  };
 
   // Touch ids
-  static constexpr int ID_CHIP_ALL = 900, ID_CHIP_READING = 901, ID_CHIP_FOLDERS = 902, ID_SEARCH = 903;
-  static constexpr int ID_PREV_PAGE = 904, ID_NEXT_PAGE = 905;
+  static constexpr int ID_CHIP = 900;  // + Filter
+  static constexpr int ID_FOLDERS = 910, ID_SEARCH = 911, ID_PREV_PAGE = 912, ID_NEXT_PAGE = 913;
 
   library::LibraryIndexFile index;
   bool indexReady = false;
@@ -44,39 +55,53 @@ class InkLibraryActivity final : public Activity {
   int allCount = 0;
   std::vector<RecentBook> reading;  // recents still in progress, newest first
 
+  // Unread / Finished: index rows (title order) worked out in slices, kept for the visit.
+  std::vector<uint16_t> filterRows;
+  Filter filterRowsFor = Filter::All;  // All = none computed
+  int filterScanRow = -1;              // next row to classify; -1 = idle
+  unsigned long lastFilterPaint = 0;
+
   int pageStart = 0;
   int perPage = 9;
   int columns = 3;
-  int focus = 0;  // index within the page (button devices)
+  int focus = 0;       // grid slot (button devices)
+  int chipFocus = -1;  // >= 0: the chip row has the focus (button devices)
   std::vector<Item> page;
   int loadedPageStart = -1;
   Filter loadedFilter = Filter::All;
-  // Covers are made one per loop() pass so input stays live; the page repaints when they are done or every 2 s.
+  unsigned long pageLoadedAt = 0;
+  bool pageShown = true;
   bool thumbsPending = false;
   size_t thumbCursor = 0;
   bool thumbsMade = false;
   unsigned long lastThumbPaint = 0;
-  std::vector<std::string> noCover;  // books whose cover could not be made this visit (not retried)
   bool scanBackHeldAtStart = false;
   int coverW = 0, coverH = 0;
   bool longPressHandled = false;
   bool confirmHeld = false;
 
-  int count() const { return filter == Filter::All ? allCount : static_cast<int>(reading.size()); }
+  int count() const;
+  Layout layout() const;
   void ensureIndex();
   void loadReading();
   void loadPage();
+  bool readIndexRow(int indexRow, RecentBook& book);
   bool readRow(int row, RecentBook& book);
+  void stepFilterScan();
   void generateNextThumb();
   void drawScanScreen(const char* message) const;
   static bool scanCancelRequested(void* context);
   static void onScanProgress(void* context, const library::BuildProgress& progress);
+  static bool inputPending(void* context);
   void setFilter(Filter next);
   void movePage(int delta);
   void moveFocus(int delta);
   void openBook(int slot);
   void showActions(int slot);
   void openTab(int tab);
-  void layoutCells(int top, int bottom, std::vector<Cell>& cells);
+  void openFolders();
+  void layoutCells(const Layout& l, std::vector<Cell>& cells);
   void drawCover(const Item& item, int x, int y, int w, int h) const;
+  void drawPlaceholder(const Item& item, int x, int y, int w, int h) const;
+  void invalidateFilters();
 };

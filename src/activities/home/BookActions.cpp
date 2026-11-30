@@ -254,6 +254,23 @@ bool isBookCompleted(const std::string& fullPath) {
   return !cachePath.empty() && BookReadingStats::load(cachePath).isCompleted;
 }
 
+ListReadState readStateForList(const std::string& fullPath) {
+  std::string cachePath;
+  if (FsHelpers::hasEpubExtension(fullPath)) {
+    cachePath = Epub::cachePathForFilePath(fullPath, "/.crosspoint");
+    if (!Storage.exists(cachePath.c_str())) {
+      cachePath = "/.crosspoint/epub_" + std::to_string(std::hash<std::string>{}(fullPath));
+      if (!Storage.exists(cachePath.c_str())) return ListReadState::Unread;
+    }
+  } else if (FsHelpers::hasXtcExtension(fullPath)) {
+    cachePath = Xtc(fullPath, "/.crosspoint").getCachePath();
+    if (!Storage.exists(cachePath.c_str())) return ListReadState::Unread;
+  } else {
+    return ListReadState::Unread;
+  }
+  return BookReadingStats::peekCompleted(cachePath) ? ListReadState::Finished : ListReadState::Opened;
+}
+
 bool isBookCompletedForList(const std::string& fullPath) {
   std::string cachePath;
   if (FsHelpers::hasEpubExtension(fullPath)) {

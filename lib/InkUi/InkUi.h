@@ -102,6 +102,7 @@ int overline(const GfxRenderer& r, const Theme& t, int x, int y, const char* lab
 // Filter chip; returns its width.
 int chip(const GfxRenderer& r, const Theme& t, int x, int y, const char* label, bool selected);
 int chipHeight(const Theme& t);
+int chipWidth(const GfxRenderer& r, const Theme& t, const char* label);
 
 // List row: label left, value right (with a chevron when it opens a page). Selected rows (button focus) are inverted.
 struct RowStyle {

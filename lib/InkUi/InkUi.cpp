@@ -388,8 +388,12 @@ int overline(const GfxRenderer& r, const Theme& t, int x, int y, const char* lab
 
 int chipHeight(const Theme& t) { return t.controlH; }
 
+int chipWidth(const GfxRenderer& r, const Theme& t, const char* label) {
+  return textWidth(r, t.secondary, label) + t.pad * 3 / 2;
+}
+
 int chip(const GfxRenderer& r, const Theme& t, int x, int y, const char* label, bool selected) {
-  const int w = textWidth(r, t.secondary, label) + 2 * t.pad + t.pad / 2;
+  const int w = chipWidth(r, t, label);
   const int h = chipHeight(t);
   if (selected) roundFill(r, x, y, w, h, t.radius, true);
   roundFrame(r, x, y, w, h, t.radius, t.border, true);
