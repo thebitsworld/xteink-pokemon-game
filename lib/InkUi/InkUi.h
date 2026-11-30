@@ -1,0 +1,123 @@
+#pragma once
+
+#include <EpdFontFamily.h>
+
+#include <cstdint>
+
+class GfxRenderer;
+
+// The new UI's building blocks (design approved 2026-11-30: white paper, black 2 px borders, Lexend Deca, corners
+// rounded 1 mm, list rows square). Sizes are fixed per device class in millimetres, so a row or a label has the same
+// physical size on the X4 (219 PPI), X3 (~250) and Metalio Plus (297). Nothing here keeps state or reads settings:
+// screens pass what to draw.
+namespace ink {
+
+struct Font {
+  int id = 0;
+  EpdFontFamily::Style style = EpdFontFamily::REGULAR;
+};
+
+// Registered font ids the theme picks from (0 = not registered on this device).
+struct FontIds {
+  int lexend10 = 0;
+  int lexend12 = 0;
+  int lexend14 = 0;
+  int lexend16 = 0;
+  int lexend18 = 0;  // Plus only
+  int lexend22 = 0;  // Plus only (bold face only)
+};
+
+enum class Device : uint8_t { X4, X3, Plus };
+
+struct Theme {
+  bool touch = false;
+  int ppi = 219;
+  int margin = 22;   // screen side margin, 2.6 mm
+  int radius = 8;    // cards, buttons, chips, focus ring: 1 mm
+  int border = 2;    // ink line
+  int hairline = 1;  // row dividers
+  int focus = 3;     // focus ring stroke
+  int focusGap = 3;  // space between a card and its focus ring
+  int gap = 14;      // space between blocks
+  int pad = 12;      // padding inside cards
+  int statusH = 32;
+  int tabStripH = 44;  // buttons: top tab strip
+  int tabBarH = 0;     // touch: bottom tab bar
+  int hintBarH = 48;   // buttons: bottom key hints
+  int rowH = 60;
+  int bigRowH = 84;  // two-line rows (settings categories)
+  int controlH = 40;  // toggle/segment/stepper height
+  Font caption;       // status bar, overlines, key hints, tab labels
+  Font secondary;     // values, second lines
+  Font body;          // row labels
+  Font cardTitle;
+  Font title;
+};
+
+Theme themeFor(Device device, bool touch, const FontIds& fonts);
+
+int mm(const Theme& t, float millimetres);
+
+// --- Text helpers ---------------------------------------------------------
+int textWidth(const GfxRenderer& r, Font f, const char* text);
+// Top y for drawText() so the text's capitals are centred on centreY.
+int textTopForCentre(const GfxRenderer& r, Font f, int centreY);
+void text(const GfxRenderer& r, Font f, int x, int y, const char* s, bool black = true);
+// Truncates with an ellipsis to maxWidth; returns the drawn width.
+int textFit(const GfxRenderer& r, Font f, int x, int y, const char* s, int maxWidth, bool black = true);
+void textCentred(const GfxRenderer& r, Font f, int x, int w, int centreY, const char* s, bool black = true);
+
+// --- Icons (drawn with lines, any size) ------------------------------------
+enum class Icon : uint8_t { Today, Library, Pokemon, Apps, Settings, Book, Display, Gesture, Wifi, Device, Chevron, Back };
+void icon(const GfxRenderer& r, Icon which, int cx, int cy, int size, int stroke, bool black = true);
+void triangle(const GfxRenderer& r, int cx, int cy, int size, bool pointRight, bool black = true);
+
+// --- Blocks -----------------------------------------------------------------
+void statusBar(const GfxRenderer& r, const Theme& t, const char* left, const char* right);
+// Screen title under the status bar; returns the y below it.
+int screenTitle(const GfxRenderer& r, const Theme& t, int y, const char* title);
+// Title with a "‹ back" button (touch) or just the title (buttons); returns the y below it.
+int subScreenTitle(const GfxRenderer& r, const Theme& t, int y, const char* back, const char* title);
+
+static constexpr int TAB_COUNT = 5;
+struct Tabs {
+  const char* labels[TAB_COUNT];
+  int selected;
+};
+// Buttons: segmented strip at y; returns its bottom.
+int tabStrip(const GfxRenderer& r, const Theme& t, int y, const Tabs& tabs);
+// Touch: bar along the bottom; returns its top.
+int tabBar(const GfxRenderer& r, const Theme& t, const Tabs& tabs);
+// Buttons: what the 4 front keys do, along the bottom; returns its top. nullptr leaves a key blank; "<" and ">" draw
+// triangles. boldIndex marks the main action.
+int keyHints(const GfxRenderer& r, const Theme& t, const char* const labels[4], int boldIndex = 1);
+
+// Frame of a card; focused (buttons) adds the outer ring.
+void card(const GfxRenderer& r, const Theme& t, int x, int y, int w, int h, bool focused = false);
+void progressBar(const GfxRenderer& r, const Theme& t, int x, int y, int w, int h, int permille);
+// Small spaced capitals above a block ("ĐỌC TIẾP"); returns the y below it.
+int overline(const GfxRenderer& r, const Theme& t, int x, int y, const char* label);
+// Filter chip; returns its width.
+int chip(const GfxRenderer& r, const Theme& t, int x, int y, const char* label, bool selected);
+int chipHeight(const Theme& t);
+
+// List row: label left, value right (with a chevron when it opens a page). Selected rows (button focus) are inverted.
+struct RowStyle {
+  bool selected = false;
+  bool chevron = false;
+  bool divider = true;
+};
+void row(const GfxRenderer& r, const Theme& t, int x, int y, int w, const char* label, const char* value,
+         RowStyle style = {});
+// Two-line category row with an icon; height = bigRowH.
+void categoryRow(const GfxRenderer& r, const Theme& t, int x, int y, int w, Icon ic, const char* label,
+                 const char* summary, bool selected);
+
+// Value controls, right-aligned at xRight and centred on cy. inverted = drawn on a selected (black) row.
+void toggle(const GfxRenderer& r, const Theme& t, int xRight, int cy, bool on, bool inverted = false);
+void segmented(const GfxRenderer& r, const Theme& t, int xRight, int cy, const char* const* labels, int count,
+               int selected, bool inverted = false);
+// Touch: [−] value [+]. Buttons: ◀ value ▶ (arrows only while selected).
+void stepper(const GfxRenderer& r, const Theme& t, int xRight, int cy, const char* value, bool inverted = false);
+
+}  // namespace ink
