@@ -77,6 +77,8 @@ struct PlusStandbyRecord {
   int32_t lastErr;
   uint32_t lastCause;
   uint32_t result;  // 0 running, 1 Power wake, 2 long standby -> power-off, 3 could not park
+  uint32_t timerWakes;  // slices that ran out
+  uint32_t strayWakes;  // EXT1 (GPIO2 low) without the power key down: the RTC INT, the accelerometer, a bounce
 };
 static constexpr uint32_t PLUS_STANDBY_MAGIC = 0x50535442;
 RTC_NOINIT_ATTR static PlusStandbyRecord g_plusStandby;
@@ -161,7 +163,7 @@ static void plusStandby() {
 
   uint32_t asleepS = 0;
   bool railCut = false;
-  g_plusStandby = {PLUS_STANDBY_MAGIC, 0, 0, 0, 0, 0};
+  g_plusStandby = {PLUS_STANDBY_MAGIC, 0, 0, 0, 0, 0, 0, 0};
   for (;;) {
     if (!plus::expanderWrite16(6, sleepConfig)) {
       LOG_ERR("PWR", "Plus standby: expander config failed");
@@ -199,6 +201,10 @@ static void plusStandby() {
     g_plusStandby.lastErr = err;
     g_plusStandby.lastCause = static_cast<uint32_t>(esp_sleep_get_wakeup_cause());
     if (err != ESP_OK) break;
+    if (!power) {
+      if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER) ++g_plusStandby.timerWakes;
+      else ++g_plusStandby.strayWakes;
+    }
     if (power) {
       g_plusStandby.result = 1;
       // Back to the firmware's own boot: P5 up for the touch controller, the keys as inputs again, and the press
@@ -229,10 +235,11 @@ static void plusStandbyReport(void*) {
   static int n = 0;
   ++n;
   const auto& r = s_lastStandby;
-  LOG_INF("PWR", "Plus standby report %d: reset=%d previous=%d slices=%u slept=%us err=%d cause=%u result=%u", n,
+  LOG_INF("PWR", "Plus standby report %d: reset=%d previous=%d slices=%u slept=%us err=%d cause=%u result=%u "
+          "timer=%u stray=%u", n,
           static_cast<int>(esp_reset_reason()), r.magic == PLUS_STANDBY_MAGIC ? 1 : 0, static_cast<unsigned>(r.slices),
           static_cast<unsigned>(r.sleptS), static_cast<int>(r.lastErr), static_cast<unsigned>(r.lastCause),
-          static_cast<unsigned>(r.result));
+          static_cast<unsigned>(r.result), static_cast<unsigned>(r.timerWakes), static_cast<unsigned>(r.strayWakes));
 }
 
 bool HalPowerManager::plusStandbyWake() { return s_lastStandby.magic == PLUS_STANDBY_MAGIC && s_lastStandby.result == 1; }
