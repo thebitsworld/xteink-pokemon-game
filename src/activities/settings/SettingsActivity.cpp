@@ -2371,7 +2371,8 @@ void SettingsActivity::renderInk() {
 
   const int listBottom = bottom - t.gap / 2;
   visibleRows = std::max(1, (listBottom - y) / t.rowH);
-  if (showSettingSelection && selectedSettingIndex > 0) {
+  // Buttons scroll by moving the selection; touch scrolls by swipe and must not snap back to the last tapped row.
+  if (!t.touch && showSettingSelection && selectedSettingIndex > 0) {
     topIndex = followListSelection(selectedSettingIndex - 1, topIndex, visibleRows, settingsCount);
   }
   topIndex = std::clamp(topIndex, 0, std::max(0, settingsCount - visibleRows));
