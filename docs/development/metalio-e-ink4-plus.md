@@ -50,6 +50,12 @@ v2.0.83's power policy), in `lib/hal/HalPowerManager.cpp` (`plusStandby`):
    record instead of a blind black/white clear.
 5. After 30 min asleep (vendor and inkdesk default): power-off with the pulse train, as before.
 
+**Board revision.** This build is for the V1.4 boards only: the panel's MODE line is driven on GPIO19, and GPIO36 is
+taken as ANA_SW (the USB data switch) and driven high at boot, as the vendor firmware and inkdesk-metalio do. On a V1.2
+board GPIO36 is the panel's MODE line instead (thebitsworld/reader's rules therefore never touch it). The user's
+unit is V1.4 by both signs: the panel draws with MODE on GPIO19, and driving GPIO36 high brought USB back after a
+standby wake (30/11).
+
 With USB in, sleep still powers off and stays awake with the panel off. No idle CPU down-clock on the S31:
 `setCpuFrequencyMhz()` froze the unit (the reader measured it); a safe one needs `esp_pm`, absent from the prebuilt
 libraries.
