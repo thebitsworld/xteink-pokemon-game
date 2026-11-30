@@ -3174,12 +3174,16 @@ void InputManager::pollFt6336u(const unsigned long now) {
       touchPressedEvent = true;
       touchDownPoint = touchPoint;
       touchMovedBeyondTapSlop = false;
+      touchMovedBeyondTapReleaseSlop = false;  // xteink-pokemon: a swipe on the FT6336U was also a tap
     }
     touchUpPoint = touchPoint;
     const int dx = static_cast<int>(touchUpPoint.x) - static_cast<int>(touchDownPoint.x);
     const int dy = static_cast<int>(touchUpPoint.y) - static_cast<int>(touchDownPoint.y);
     if (absInt(dx) > TOUCH_TAP_SLOP_PX || absInt(dy) > TOUCH_TAP_SLOP_PX) {
       touchMovedBeyondTapSlop = true;
+    }
+    if (absInt(dx) > TOUCH_TAP_RELEASE_SLOP_PX || absInt(dy) > TOUCH_TAP_RELEASE_SLOP_PX) {
+      touchMovedBeyondTapReleaseSlop = true;  // xteink-pokemon: as the other touch drivers do
     }
     touchPressed = true;
   } else {
