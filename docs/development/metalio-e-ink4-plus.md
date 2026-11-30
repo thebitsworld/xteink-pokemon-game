@@ -11,6 +11,36 @@ particular its Game Boy screen - could run on the Metalio E-INK4 Plus. Nothing
 here has been built or measured on the device yet. Figures marked *estimate*
 are back-of-the-envelope numbers, not measurements.
 
+## Port status (branch `feat/metalio-plus`, started 30 November 2026)
+
+Board support comes from [thebitsworld/reader](https://github.com/thebitsworld/reader), a separate
+Metalio Plus firmware with its own UI, whose SDK copy already drives the panel, touch, keys and power.
+Its SDK forked from a different upstream point than ours, so only the Plus parts were ported, by hand:
+
+| Piece | Where | From the reader |
+| --- | --- | --- |
+| Device, profile (1216x684, FT6336U + cover keys, 20% frontlight cap, SDMMC 4-bit, BQ27220, PCF8563) | `BoardConfig.h`, `MetalioPlusBoard.h`, `MetalioPlusLogic.h`, `ChamVong.h`, `ChamXung.h` | as is, `uiScale` 1.5 (297 PPI) |
+| Panel: epdiy LCD output path, E0470 waveforms, TPS65185 power and VCOM | `libs/display/EpdiyLcd`, `EpdiyLcdDriver.*`, `libs/hardware/BoardMetalioPlus` | as is |
+| Volume/Power keys on the TCA9555, cover keys (Home/Back/Next), FT6336U boot reset, register check and repair, reset while running | `InputManager` | lean port: no counters, frame ring or probes |
+| One I2C bus for every chip: lock and bus rebuild after a failed read (IDF 6.1 i2c_master bug) | `I2cBusLock.h` (lock on the Plus), Rtc, BatteryMonitor | reworked onto our `I2cBusLock` |
+| SDMMC through a fixed 4 KB internal DMA buffer | `SdmmcBlockDevice.cpp` | as is |
+| Power-off (pulse train on P1.3), awake with the panel off while USB holds it up | `HalPowerManager.cpp` | as is |
+| USB detection from the charger's VBUS status | `HalGPIO.cpp` | new |
+| NVS guard (never erase the vendor's NVS; Wi-Fi/PHY namespaces read-only) | `src/platform/PlusNvsGuard.*` | as is |
+| Partition table (two 0x7E0000 app slots, vendor nvs/otadata/phy/coredump kept) | `partitions_metalio_plus.csv` | as is |
+
+Build: `pio run -e pokemon-metalio-plus` with PlatformIO Core 6.2.0 exactly (6.2.0.post1 drops the S31
+platform). Use a separate core dir so the IDF 6.1 packages stay away from the X3/X4 Pro builds:
+`PLATFORMIO_CORE_DIR=~/.platformio-s31`.
+
+Left out for now: Bluetooth (NimBLE-Arduino does not build on IDF 6), the Game Boy (its IRAM hot path
+and speed presets are S3/UC8279-specific; the per-pixel pulse scan below is the real goal there), the
+charger/gauge writes the reader keeps behind flags, the user VCOM setting, USB Drive.
+
+**Installing.** The unit must already be on the two-slot table (the reader's `scripts/plus/plus.py
+two-slots`, over the cable, once). Never write a full flash image or erase flash: NVS holds the panel's
+VCOM calibration.
+
 ## The device
 
 The E-INK4 Plus is the 4.7" sibling of the 3.97" Metalio E-Ink 4, made by

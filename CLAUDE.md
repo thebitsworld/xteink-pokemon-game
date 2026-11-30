@@ -150,9 +150,17 @@ is in git history (before 2026-10-08).
   A user's X4 Pro flashed with CrossPoint has partitions.csv's table (spiffs 3.4 MB) - the table depends on
   how the reader was last fully flashed, not the model. Tried on the user's X4 Pro with a FORCE_RAM build
   (2026-10-26): languages listed and kept across a restart; reading the 0.92 MB pack takes 680 ms per boot.
-- Metalio E-INK4 Plus (2026-10-21, research only, nothing built): ESP32-S31 + 4.7" ED047TC2 on a
-  parallel bus via EPDiy (no controller), so a PaperBoy/InkBoy-style per-pixel pulse scan could reach
-  ~30 scans/s (estimate). Notes: docs/development/metalio-e-ink4-plus.md. kuslota/InkBoy is not Ink-boy.
+- Metalio E-INK4 Plus (ESP32-S31, 1216x684 raw-parallel panel via epdiy): env `pokemon-metalio-plus` on branch
+  `feat/metalio-plus` (2026-11-30), board support ported from the user's thebitsworld/reader (its own UI; its SDK
+  copy forked from another upstream point, so only the Plus parts came over by hand - table in
+  docs/development/metalio-e-ink4-plus.md). Builds (5.66 MB of 8.26 MB), not yet run on a unit. Needs
+  pioarduino 61.04.00-RC1 (Arduino 4 / IDF 6.1) and PlatformIO Core 6.2.0 exactly: on this Windows machine an
+  Application Control policy blocks the platform's Python DLLs, so build in WSL (Ubuntu-26.04) from a Linux clone
+  (`~/xpg-plus`; building from /mnt/c fails the SdFat patches on CRLF) with `~/.venv-pio620/bin/pio` and
+  `PLATFORMIO_CORE_DIR=~/.platformio-s31`. Off for now: Bluetooth (NimBLE on IDF 6), Game Boy, USB Drive, charger/
+  gauge writes, user VCOM. A unit must already be on partitions_metalio_plus.csv (reader's plus.py two-slots);
+  never erase flash - NVS holds the panel's VCOM. A per-pixel pulse scan for the Game Boy (~30 scans/s estimate)
+  remains the long-term reason for this device. kuslota/InkBoy is not Ink-boy.
 - Open, undecided: a translation mechanism for Lua apps (all English today; the user wants to discuss it
   first). Firmware strings: the fork's own Pokémon strings are untranslated in most languages (fall back
   to English); Vietnamese is complete.
@@ -214,6 +222,13 @@ is in git history (before 2026-10-08).
     BSP D6mini: HID mode's hat rests at 0xFF and broke the rest-frame guess; V3 mode is a touchscreen.
     `-DFREEINK_BLE_HID_REPORT_DEBUG=1` (e.g. via `PLATFORMIO_BUILD_FLAGS`) dumps every report, the report
     map and the parsed gamepad layout on serial.
+  - Metalio E-Ink4 Plus (from thebitsworld/reader): new libs `display/EpdiyLcd` (epdiy fork, LGPL-3.0) and
+    `hardware/BoardMetalioPlus`, `EpdiyLcdDriver.*`, BoardConfig's `MetalioPlusBoard.h`/`MetalioPlusLogic.h`/
+    `ChamVong.h`/`ChamXung.h` copied as they are; hand edits marked `xteink-pokemon:` in BoardConfig.h (device,
+    profile, `TouchVirtualKeys`, `FrontlightConfig::maxDutyPercent`), FreeInkDisplay.cpp, InputManager (TCA9555
+    keys, cover keys, FT6336U reset/config repair), I2cBusLock.h (Plus bus lock + `i2cReadFailed` bus rebuild,
+    used by Rtc/BatteryMonitor), SdmmcBlockDevice.cpp, SDCardManager.cpp, PowerManager.cpp, FrontlightManager.cpp,
+    ContentProtection's WolfsslCrypto.cpp (PSA RSA keygen on mbedTLS 4).
   - `RefreshTimings` reports the last COMPLETED refresh with running `refreshes`/`skipped` counts (an
     overlapped refresh completes on the next call). Not an SDK file but related:
     `HalDisplay::displayBufferOverlapped`/`finishOverlapped` (SPI-locked shadow-free async refresh).
