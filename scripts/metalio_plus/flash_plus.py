@@ -4,6 +4,7 @@
   python scripts/metalio_plus/flash_plus.py --port COM7 info
   python scripts/metalio_plus/flash_plus.py --port COM7 backup  plus-backup.bin
   python scripts/metalio_plus/flash_plus.py --port COM7 flash   BUILD_DIR --backup plus-backup.bin
+  python scripts/metalio_plus/flash_plus.py --port COM7 full    BUILD_DIR --backup plus-backup.bin
   python scripts/metalio_plus/flash_plus.py --port COM7 restore plus-backup.bin
   python scripts/metalio_plus/flash_plus.py --port COM7 log     plus-log.txt [--seconds N]
 
@@ -19,10 +20,14 @@ flash    checks the build before it opens the port: firmware.bin is an ESP32-S31
          chip has no secure boot / flash encryption / secure download mode / USB disabled, and the table on the flash
          is byte for byte the build's. Then it writes the app into ota_0 and otadata (seq 1, VALID: boot ota_0), in
          one esptool run. Never written: the bootloader, the table, nvs (the panel's VCOM), phy_init, coredump.
+full     for a unit on another table (vendor, or another firmware's): the same checks, then the bootloader (0x2000),
+         the table (0x8000), otadata and the app in one run. nvs (0x9000-0xd000) is never written; it refuses
+         unless the backup's table has nvs at 0x9000 too.
 restore  writes the backup back whole and verifies it (same MAC only): the way back to whatever ran before.
 log      prints the running firmware's serial output and keeps it in a file with the time each line arrived.
 
-esptool runs without its flasher stub (--no-stub), as plus.py does: the stub's S31 support is new. The ROM download
+Writes run without esptool's flasher stub (--no-stub), as plus.py does: the stub's S31 support is new. Reads use
+the stub: esptool 5.7's ROM-mode read-flash stops after 8 KB on the S31. The ROM download
 mode is reached by esptool's reset over the USB-Serial/JTAG port. Needs esptool >= 5.4 (esp32s31) and pyserial.
 """
 import argparse
@@ -38,6 +43,7 @@ from pathlib import Path
 CHIP = 'esp32s31'
 CHIP_ID = 32  # esp_image_header_t chip_id of the ESP32-S31
 FLASH_BYTES = 16 * 1024 * 1024
+BOOTLOADER = 0x2000  # where the S31 ROM loads the bootloader from
 PARTITIONS, TABLE_BYTES = 0x8000, 0xC00
 SECTOR = 0x1000
 OTA0, SLOT_BYTES = 0x10000, 0x7E0000  # partitions_metalio_plus.csv
@@ -53,8 +59,10 @@ class Stop(Exception):
     pass
 
 
-def esptool(port, *args, capture=False, after='no-reset'):
-    cmd = [sys.executable, '-m', 'esptool', '--chip', CHIP, '--before', 'default-reset', '--after', after, '--no-stub']
+def esptool(port, *args, capture=False, after='no-reset', stub=False):
+    cmd = [sys.executable, '-m', 'esptool', '--chip', CHIP, '--before', 'default-reset', '--after', after]
+    if not stub:
+        cmd.append('--no-stub')
     if port:
         cmd += ['--port', port]
     cmd += [str(a) for a in args]
@@ -79,7 +87,7 @@ def sha256(path):
 
 
 def parse_mac(text):
-    m = re.search(r'MAC: ((?:[0-9a-fA-F]{2}:){5,7}[0-9a-fA-F]{2})', text)
+    m = re.search(r'MAC:\s+((?:[0-9a-fA-F]{2}:){5,7}[0-9a-fA-F]{2})', text)
     if not m:
         raise Stop('esptool printed no MAC')
     return m.group(1).lower()
@@ -162,10 +170,11 @@ def cmd_backup(args):
     if out.exists():
         raise Stop(f'{out}: already there; a backup is never overwritten')
     mac = parse_mac(esptool(args.port, 'read-mac', capture=True))
-    esptool(args.port, 'read-flash', '0x0', f'0x{FLASH_BYTES:x}', out)
+    # Reads go through the stub: esptool 5.7's ROM-mode read-flash stops after 8 KB on the S31 (30/11).
+    esptool(args.port, 'read-flash', '0x0', f'0x{FLASH_BYTES:x}', out, stub=True)
     out.with_name(out.name + '.sha256').write_text(
         f'{sha256(out)}  {out.name}\nmac {mac}\nflash_bytes {out.stat().st_size}\n')
-    esptool(args.port, 'verify-flash', '0x0', out, after='hard-reset')
+    esptool(args.port, 'verify-flash', '0x0', out, after='hard-reset', stub=True)
     print(f'backup {out} ({out.stat().st_size} B, MAC {mac}) verified; keep it and its .sha256')
 
 
@@ -180,7 +189,7 @@ def cmd_flash(args):
     if on_cable != mac:
         raise Stop(f'the unit on the cable is {on_cable}; the backup is from {mac}')
     here = Path(args.backup).parent / 'table-on-flash.bin'
-    esptool(port, 'read-flash', f'0x{PARTITIONS:x}', f'0x{TABLE_BYTES:x}', here)
+    esptool(port, 'read-flash', f'0x{PARTITIONS:x}', f'0x{TABLE_BYTES:x}', here, stub=True)
     if here.read_bytes() != table[:TABLE_BYTES].ljust(TABLE_BYTES, b'\xff'):
         raise Stop('the table on the flash is not partitions_metalio_plus.csv: move the unit with thebitsworld/reader '
                    'scripts/plus/plus.py two-slots first (this tool never writes a table)')
@@ -193,6 +202,54 @@ def cmd_flash(args):
     esptool(port, 'write-flash', '--flash-mode', 'keep', '--flash-freq', 'keep', '--flash-size', 'keep',
             '0xd000', otadata, f'0x{OTA0:x}', app_path, after='hard-reset')
     print('flashed ota_0; the unit restarts into it')
+
+
+def cmd_full(args):
+    """A unit on another table (the vendor's, or another firmware's): bootloader, table, otadata and app in one run.
+    nvs keeps its offset (0x9000) in every Plus table seen so far and is never written: 0x9000-0xd000 stays as it is."""
+    app_path, table_path, table = check_build(args.build)
+    boot_path = Path(args.build) / 'bootloader.bin'
+    boot = boot_path.read_bytes() if boot_path.is_file() else b''
+    if len(boot) < 24 or boot[0] != 0xE9 or int.from_bytes(boot[12:14], 'little') != CHIP_ID:
+        raise Stop('bootloader.bin: missing or not an ESP32-S31 image')
+    if boot[3] >> 4 != 4:
+        raise Stop('bootloader.bin: its header does not say 16 MB of flash')
+    if len(boot) > PARTITIONS - BOOTLOADER:
+        raise Stop(f'bootloader.bin: {len(boot)} B overruns the partition table at 0x{PARTITIONS:x}')
+    nvs_rows = [r for r in rows(table) if r[0] == 1 and r[1] == 0x02]
+    if nvs_rows != [(1, 0x02, 0x9000, 0x4000)]:
+        raise Stop('partitions.bin: nvs is not at 0x9000 / 0x4000')
+    mac, size = read_backup(args.backup)
+    if size != FLASH_BYTES:
+        raise Stop(f'{args.backup}: {size} B, not the 16 MB flash')
+    port = args.port
+    check_security(esptool(port, 'get-security-info', capture=True))
+    on_cable = parse_mac(esptool(port, 'read-mac', capture=True))
+    if on_cable != mac:
+        raise Stop(f'the unit on the cable is {on_cable}; the backup is from {mac}')
+    old = Path(args.backup).read_bytes()[PARTITIONS:PARTITIONS + TABLE_BYTES]
+    old_nvs = [r for r in rows(old) if r[0] == 1 and r[1] == 0x02]
+    if not old_nvs or old_nvs[0][2] != 0x9000:
+        raise Stop('the table in the backup has no nvs at 0x9000; not writing (its nvs would be lost)')
+    quiet_rtc_wdt(port)
+    otadata = Path(args.backup).parent / 'otadata-ota0.bin'
+    entry = struct.pack('<I20sII', 1, b'\xff' * 20, OTA_VALID, zlib.crc32(struct.pack('<I', 1), 0xFFFFFFFF))
+    otadata.write_bytes(entry.ljust(SECTOR, b'\xff') + b'\xff' * SECTOR)
+    # Address order: our bootloader before anything of ours can boot, the table and otadata, the app last.
+    esptool(port, 'write-flash', '--flash-mode', 'keep', '--flash-freq', 'keep', '--flash-size', 'keep',
+            f'0x{BOOTLOADER:x}', boot_path, f'0x{PARTITIONS:x}', table_path, '0xd000', otadata,
+            f'0x{OTA0:x}', app_path, after='hard-reset')
+    print('flashed bootloader, table, otadata and ota_0; nvs left as it was. The unit restarts into ota_0')
+
+
+def rows(table):
+    out = []
+    for i in range(0, min(len(table), TABLE_BYTES), 32):
+        row = table[i:i + 32]
+        if row[:2] != b'\xaa\x50':
+            break
+        out.append(struct.unpack_from('<BBII', row, 2))
+    return out
 
 
 def cmd_restore(args):
@@ -230,13 +287,16 @@ def main():
     p = sub.add_parser('flash')
     p.add_argument('build', help='the build folder holding firmware.bin and partitions.bin')
     p.add_argument('--backup', required=True, help='this unit\'s backup (its MAC must match the cable)')
+    p = sub.add_parser('full')
+    p.add_argument('build')
+    p.add_argument('--backup', required=True)
     sub.add_parser('restore').add_argument('backup')
     p = sub.add_parser('log')
     p.add_argument('out')
     p.add_argument('--seconds', type=float)
     args = cli.parse_args()
     try:
-        {'info': cmd_info, 'backup': cmd_backup, 'flash': cmd_flash, 'restore': cmd_restore, 'log': cmd_log}[
+        {'info': cmd_info, 'backup': cmd_backup, 'flash': cmd_flash, 'full': cmd_full, 'restore': cmd_restore, 'log': cmd_log}[
             args.command](args)
     except Stop as e:
         print(f'STOP: {e}', file=sys.stderr)
