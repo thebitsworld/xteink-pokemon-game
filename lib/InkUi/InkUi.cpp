@@ -365,7 +365,10 @@ int tabBar(const GfxRenderer& r, const Theme& t, const Tabs& tabs) {
     if (sel) roundFill(r, cx + inset / 2, top + t.border + inset, cellW - inset, t.tabBarH - t.border - 2 * inset, t.radius, true);
     const int iy = top + t.border + (t.tabBarH - t.border - blockH) / 2;
     icon(r, static_cast<Icon>(i), cx + cellW / 2, iy + iconSize / 2, iconSize, t.border, !sel);
-    const Font f{t.caption.id, sel ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
+    // The current tab's label is bold where it fits; on the 480 px panels "Pokémon" does not, so it stays regular
+    // (the black cell already marks it) instead of being cut short.
+    Font f{t.caption.id, sel ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
+    if (sel && textWidth(r, f, tabs.labels[i]) > cellW - inset) f.style = EpdFontFamily::REGULAR;
     const int lw = std::min(textWidth(r, f, tabs.labels[i]), cellW);
     textFit(r, f, cx + (cellW - lw) / 2, iy + iconSize + mm(t, 0.6f), tabs.labels[i], cellW, !sel);
   }

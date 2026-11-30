@@ -186,7 +186,9 @@ void ApplicationsActivity::renderInk() {
   snprintf(overline, sizeof(overline), tr(STR_INK_GAMES_AND_TOOLS), static_cast<int>(apps.size()));
   ink::overline(renderer, t, t.margin, gridTop - renderer.getLineHeight(t.caption.id) - t.gap / 2, overline);
 
-  const int iconSize = ink::mm(t, 7.0f);
+  // App icons are 32 px drawn at a whole multiple: 7 mm is 60 px on the 219 PPI X4 panels, which drew them at 1x
+  // (tiny). Double them there; the tile (9 mm for the icon) has room.
+  const int iconSize = std::max(ink::mm(t, 7.0f), 2 * ICON_SIZE);
   for (int i = 0; i < static_cast<int>(tiles.size()); ++i) {
     const auto& tile = tiles[i];
     const auto& app = visibleApps[tile.app];
