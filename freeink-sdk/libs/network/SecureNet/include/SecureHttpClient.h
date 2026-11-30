@@ -551,7 +551,9 @@ class SecureHttpClient {
           if (!line.empty() && line.back() == '\r') line.pop_back();
           return true;
         }
-        if (line.size() >= MAX_LINE) return false;
+        // xteink-pokemon: a header line past the cap is kept truncated, not fatal: GitHub's 301 for a renamed
+        // repo carries a 4.2 KB Content-Security-Policy line, and failing on it lost the Location header.
+        if (line.size() >= MAX_LINE) continue;
         line += static_cast<char>(ch);
       }
       if (!c.connected() && c.available() == 0) return false;
