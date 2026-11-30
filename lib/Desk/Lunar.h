@@ -25,7 +25,7 @@ int32_t julianDay(int day, int month, int year);
 void gregorianFromJulianDay(int32_t jdn, int& day, int& month, int& year);
 // 0 = Sunday .. 6 = Saturday.
 int weekdayOf(int32_t jdn);
-// "Sunday", "Monday", ..., "Saturday" for 0..6 (the firmware shows tr(STR_DESK_WEEKDAY_*)).
+// "Sunday", "Monday", ..., "Saturday" for 0..6 (the firmware shows the translated weekday strings).
 const char* weekdayName(int weekday);
 
 LunarDate solarToLunar(int day, int month, int year, double timeZone = 7.0);
@@ -49,7 +49,7 @@ const char* lunarMonthName(int month);
 // horizonDays: lunar festivals (Lunar New Year, Lantern Festival, Hung Kings' Day, Double Fifth,
 // Vu Lan, Mid-Autumn, Kitchen Gods' Day), each lunar month's full moon (Rằm) and first day
 // (Mùng 1), and Vietnam's Gregorian public holidays. CalendarEvent::name is English; the firmware
-// names an event from its kind through tr(STR_DESK_EV_*).
+// names an event from its kind through the translated event strings.
 enum class EventKind : uint8_t {
   None,
   Tet,

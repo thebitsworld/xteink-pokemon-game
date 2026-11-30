@@ -22,7 +22,7 @@ constexpr uint32_t kWeatherStaleSec = 3 * 3600;  // older data: show as unknown
 Sky skyFromWmo(int code);
 Feel feelFor(int tempC);
 bool isWet(Sky sky);  // drizzle, rain or storm
-const char* skyLabel(Sky sky);  // English, e.g. "Drizzle" (the firmware shows tr(STR_DESK_SKY_*))
+const char* skyLabel(Sky sky);  // English, e.g. "Drizzle" (the firmware shows the translated sky strings)
 
 struct WeatherReport {
   bool valid = false;
