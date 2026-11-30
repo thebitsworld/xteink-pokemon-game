@@ -18,6 +18,7 @@
 #include <cstring>
 
 #include "../reader/DailyReadingStats.h"
+#include "../reader/GlobalReadingStats.h"
 #include "../reader/ReadingStatsUtils.h"
 #include "activities/ActivityManager.h"
 #include "CrossPointSettings.h"
@@ -141,11 +142,23 @@ void InkHomeActivity::loadData() {
           static_cast<unsigned>(books_.size()));
 
   hasToday_ = false;
+  hasWeek_ = false;
   ReadingStatsDateTime now;
   if (getCurrentLocalDailyReadingDateTime(now)) {
-    const auto summary = DailyReadingStats::summarize(readingStatsDayIndex(now.date));
+    const uint32_t today = readingStatsDayIndex(now.date);
+    const auto summary = DailyReadingStats::summarize(today);
     hasToday_ = summary.hasToday;
     todaySeconds_ = summary.todaySeconds;
+    for (int i = 0; i < 7; ++i) {
+      const uint32_t day = today - 6 + i;
+      uint32_t seconds = 0;
+      DailyReadingStats::secondsFor(day, seconds);
+      weekSeconds_[i] = seconds;
+      ReadingStatsDate date;
+      weekDay_[i] = readingStatsDateFromDayIndex(day, date) ? readingStatsDayOfWeekIndex(date) : 0;
+    }
+    streak_ = GlobalReadingStats::load().currentReadingStreak(&now.date);
+    hasWeek_ = true;
   }
 
   pokemonShown_ = false;
@@ -506,26 +519,88 @@ void InkHomeActivity::render(RenderLock&&) {
     y += t.gap;
   }
 
-  // Recent books.
+  // Recent books sit on the bottom edge; the reading week fills the space between them and the cards.
+  const int cw = (w - (RECENT_SHOWN - 1) * t.gap) / RECENT_SHOWN;
+  const int recentLabelH = renderer.getLineHeight(t.caption.id) + t.gap / 2 + ring;
+  int recentTop = bottom;
+  int ch = 0;
   if (books_.size() > 1) {
-    y = ink::overline(renderer, t, x, y, tr(STR_INK_RECENT)) + t.gap / 2 + ring;
-    const int cw = (w - (RECENT_SHOWN - 1) * t.gap) / RECENT_SHOWN;
-    const int ch = std::min(cw * 8 / 5, bottom - t.gap - ring - y);
+    ch = std::min(cw * 8 / 5, bottom - t.gap - ring - recentLabelH - y);
+    recentTop = bottom - t.gap - ring - ch - recentLabelH;
+  }
+  const int weekMinH = ink::mm(t, 16.0f);
+  if (hasWeek_ && recentTop - t.gap - y >= weekMinH) {
+    drawWeek(x, y, w, std::min(recentTop - t.gap - y, ink::mm(t, 30.0f)));
+  }
+  if (books_.size() > 1 && ch > cw / 2) {
+    y = ink::overline(renderer, t, x, recentTop, tr(STR_INK_RECENT)) + t.gap / 2 + ring;
     recentCover_ = {cw, ch};
-    if (ch > cw / 2) {
-      for (int i = 0; i + 1 < static_cast<int>(books_.size()); ++i) {
-        const int cx = x + i * (cw + t.gap);
-        const auto& book = books_[i + 1].book;
-        if (!drawCover(book, cx, y, cw, ch)) drawCoverPlaceholder(book, cx, y, cw, ch);
-        if (isFocused(RECENT + i)) {
-          const int o = t.focusGap + t.focus;
-          renderer.drawRoundedRect(cx - o, y - o, cw + 2 * o, ch + 2 * o, t.focus, t.radius, true);
-        }
-        touch.add(Rect{cx, y, cw, ch}, RECENT + i, TouchRegistry::Item);
+    for (int i = 0; i + 1 < static_cast<int>(books_.size()); ++i) {
+      const int cx = x + i * (cw + t.gap);
+      const auto& book = books_[i + 1].book;
+      if (!drawCover(book, cx, y, cw, ch)) drawCoverPlaceholder(book, cx, y, cw, ch);
+      if (isFocused(RECENT + i)) {
+        const int o = t.focusGap + t.focus;
+        renderer.drawRoundedRect(cx - o, y - o, cw + 2 * o, ch + 2 * o, t.focus, t.radius, true);
       }
+      touch.add(Rect{cx, y, cw, ch}, RECENT + i, TouchRegistry::Item);
     }
   }
 
   renderer.displayBuffer(firstRefresh_);
   firstRefresh_ = HalDisplay::FAST_REFRESH;
+}
+
+// Minutes read on each of the last seven days, today on the right, with the reading streak.
+void InkHomeActivity::drawWeek(int x, int y, int w, int h) const {
+  const auto& t = inkTheme(renderer);
+  const int labelTop = y;
+  ink::overline(renderer, t, x, labelTop, tr(STR_INK_SEVEN_DAYS));
+  if (streak_ > 0) {
+    char streak[40];
+    snprintf(streak, sizeof(streak), tr(STR_INK_STREAK), static_cast<unsigned>(streak_));
+    ink::text(renderer, t.secondary, x + w - ink::textWidth(renderer, t.secondary, streak),
+              labelTop + renderer.getLineHeight(t.caption.id) - renderer.getLineHeight(t.secondary.id), streak);
+  }
+  const int dayH = renderer.getLineHeight(t.caption.id);
+  const int valueH = renderer.getLineHeight(t.caption.id);
+  const int barsTop = labelTop + renderer.getLineHeight(t.caption.id) + t.gap / 2 + valueH;
+  const int barsBottom = y + h - dayH - t.gap / 4;
+  const int barMax = barsBottom - barsTop;
+  if (barMax < ink::mm(t, 4.0f)) return;
+
+  // Scale to the busiest day, but never below half an hour so a short day does not fill the chart.
+  uint32_t peak = 30 * 60;
+  for (const uint32_t s : weekSeconds_) peak = std::max(peak, s);
+  char weekdays[64];
+  snprintf(weekdays, sizeof(weekdays), "%s", tr(STR_INK_WEEKDAYS));
+  const char* names[7] = {};
+  {
+    int n = 0;
+    char* save = nullptr;
+    for (char* tok = strtok_r(weekdays, " ", &save); tok && n < 7; tok = strtok_r(nullptr, " ", &save)) names[n++] = tok;
+  }
+  const int slot = w / 7;
+  const int barW = slot * 3 / 5;
+  renderer.fillRect(x, barsBottom, w, t.hairline, true);
+  for (int i = 0; i < 7; ++i) {
+    const int cx = x + i * slot + slot / 2;
+    const bool today = i == 6;
+    const uint32_t seconds = weekSeconds_[i];
+    const int barH = seconds ? std::max(t.border * 2, static_cast<int>(static_cast<uint64_t>(barMax) * seconds / peak)) : 0;
+    if (barH > 0) {
+      if (today) {
+        renderer.fillRect(cx - barW / 2, barsBottom - barH, barW, barH, true);
+      } else {
+        renderer.fillRectDither(cx - barW / 2, barsBottom - barH, barW, barH, Color::DarkGray);
+        renderer.drawRect(cx - barW / 2, barsBottom - barH, barW, barH, t.hairline, true);
+      }
+      char minutes[12];
+      snprintf(minutes, sizeof(minutes), "%lu", static_cast<unsigned long>((seconds + 30) / 60));
+      ink::textCentred(renderer, t.caption, cx - slot / 2, slot, barsBottom - barH - valueH / 2, minutes);
+    }
+    const char* name = names[weekDay_[i] % 7] ? names[weekDay_[i] % 7] : "";
+    const ink::Font f{t.caption.id, today ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
+    ink::textCentred(renderer, f, cx - slot / 2, slot, barsBottom + t.gap / 4 + dayH / 2, name);
+  }
 }

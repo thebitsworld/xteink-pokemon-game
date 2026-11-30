@@ -42,6 +42,10 @@ class InkHomeActivity final : public Activity {
   int trainersWaiting_ = 0;
   bool hasToday_ = false;
   uint32_t todaySeconds_ = 0;
+  bool hasWeek_ = false;
+  uint32_t weekSeconds_[7] = {};  // [6] = today
+  uint8_t weekDay_[7] = {};       // Monday = 0
+  uint16_t streak_ = 0;
 
   std::vector<int> targets_;  // focus order
   int focus_ = 0;             // index into targets_
@@ -61,4 +65,5 @@ class InkHomeActivity final : public Activity {
   bool drawCover(const RecentBook& book, int x, int y, int w, int h) const;
   void drawCoverPlaceholder(const RecentBook& book, int x, int y, int w, int h) const;
   bool isFocused(int target) const;
+  void drawWeek(int x, int y, int w, int h) const;
 };
