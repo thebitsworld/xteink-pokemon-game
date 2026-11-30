@@ -34,6 +34,7 @@
 
 #include "activities/pokemon/PokemonActivity.h"
 #include "components/pokemon/PokemonArt.h"
+#include "components/pokemon/PokemonArtPath.h"
 #include "pokemon/PokemonService.h"
 #if defined(CROSSINK_ENABLE_LUA_APPS)
 #include "activities/apps/ApplicationsActivity.h"
@@ -47,6 +48,52 @@ constexpr int TAB_TODAY = 0, TAB_LIBRARY = 1, TAB_POKEMON = 2, TAB_APPS = 3, TAB
 
 ink::Tabs tabs(int selected) {
   return {{tr(STR_INK_TODAY), tr(STR_LIBRARY), tr(STR_POKEMON), tr(STR_INK_APPS), tr(STR_SETTINGS_TITLE)}, selected};
+}
+
+// Pixel art cropped to its inked area and scaled up by a whole factor (the renderer only scales down), centred in
+// the box. The species sprites are 120x90 with the Pokemon in the middle half.
+bool drawPixelArt(const GfxRenderer& renderer, const char* path, int x, int y, int w, int h) {
+  if (!path) return false;
+  FsFile file;
+  if (!Storage.openFileForRead("HOME", path, file)) return false;
+  Bitmap bitmap(file);
+  const bool parsed = bitmap.parseHeaders() == BmpReaderError::Ok;
+  const int bw = parsed ? bitmap.getWidth() : 0, bh = parsed ? bitmap.getHeight() : 0;
+  if (bw <= 0 || bh <= 0 || bw > 256 || bh > 256) {
+    const bool ok = parsed && renderer.drawBitmap(bitmap, x, y, w, h);
+    file.close();
+    return ok;
+  }
+  std::vector<uint8_t> ink(static_cast<size_t>(bw) * bh, 0);
+  std::vector<uint8_t> out((bw + 3) / 4), rowBytes(bitmap.getRowBytes());
+  int minX = bw, minY = bh, maxX = -1, maxY = -1;
+  for (int by = 0; by < bh; ++by) {
+    if (bitmap.readNextRow(out.data(), rowBytes.data()) != BmpReaderError::Ok) {
+      file.close();
+      return false;
+    }
+    const int row = bitmap.isTopDown() ? by : bh - 1 - by;
+    for (int bx = 0; bx < bw; ++bx) {
+      if (((out[bx / 4] >> (6 - (bx * 2) % 8)) & 0x3) < 3) {
+        ink[static_cast<size_t>(row) * bw + bx] = 1;
+        minX = std::min(minX, bx), maxX = std::max(maxX, bx);
+        minY = std::min(minY, row), maxY = std::max(maxY, row);
+      }
+    }
+  }
+  file.close();
+  if (maxX < 0) return false;
+  const int cw = maxX - minX + 1, ch = maxY - minY + 1;
+  const int scale = std::max(1, std::min(w / cw, h / ch));
+  const int ox = x + (w - cw * scale) / 2, oy = y + (h - ch * scale) / 2;
+  for (int row = minY; row <= maxY; ++row) {
+    for (int col = minX; col <= maxX; ++col) {
+      if (ink[static_cast<size_t>(row) * bw + col]) {
+        renderer.fillRect(ox + (col - minX) * scale, oy + (row - minY) * scale, scale, scale, true);
+      }
+    }
+  }
+  return true;
 }
 
 float bookPercent(const RecentBook& book) {
@@ -72,7 +119,10 @@ void InkHomeActivity::loadData() {
   RECENT_BOOKS.ensureLoaded();
   for (const auto& book : RECENT_BOOKS.getBooks()) {
     if (static_cast<int>(books_.size()) >= 1 + RECENT_SHOWN) break;
-    if (RecentBooksStore::isMissing(book) || !Storage.exists(book.path.c_str())) continue;
+    if (RecentBooksStore::isMissing(book) || !Storage.exists(book.path.c_str())) {
+      LOG_INF("HOME", "Recent skipped (missing=%d): %s", RecentBooksStore::isMissing(book) ? 1 : 0, book.path.c_str());
+      continue;
+    }
     Book entry;
     entry.book = book;
     if (entry.book.coverBmpPath.empty()) {
@@ -87,6 +137,8 @@ void InkHomeActivity::loadData() {
     entry.percent = bookPercent(entry.book);
     books_.push_back(std::move(entry));
   }
+  LOG_INF("HOME", "Recent books: %u stored, %u shown", static_cast<unsigned>(RECENT_BOOKS.getBooks().size()),
+          static_cast<unsigned>(books_.size()));
 
   hasToday_ = false;
   ReadingStatsDateTime now;
@@ -409,7 +461,10 @@ void InkHomeActivity::render(RenderLock&&) {
     touch.add(Rect{x, y, w, petH}, COMPANION, TouchRegistry::Item);
     const int artX = x + t.pad, artY = y + (petH - petSize) / 2;
 #if defined(CROSSINK_ENABLE_POKEMON)
-    if (speciesId_ == 0 || !pokemon::drawPokemonSpeciesArt(renderer, speciesId_, true, Rect{artX, artY, petSize, petSize}, false)) {
+    char artPath[64]{};
+    if (speciesId_ == 0 ||
+        !drawPixelArt(renderer, pokemon::pokemonSpeciesArtPath(speciesId_, true, artPath, sizeof(artPath)), artX, artY,
+                      petSize, petSize)) {
       ink::icon(renderer, ink::Icon::Pokemon, artX + petSize / 2, artY + petSize / 2, petSize, t.border);
     }
 #endif
