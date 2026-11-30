@@ -245,15 +245,20 @@ EpdFontFamily lexenddeca16FontFamily(&lexenddeca16RegularFont, &lexenddeca16Bold
 
 #endif
 #if CROSSINK_INK_LARGE_FONTS
-// The new UI's titles on the Metalio Plus (297 PPI).
-#include <builtinFonts/lexenddeca_18_bold.h>
-#include <builtinFonts/lexenddeca_18_regular.h>
-#include <builtinFonts/lexenddeca_22_bold.h>
-EpdFont lexenddeca18RegularFont(&lexenddeca_18_regular);
-EpdFont lexenddeca18BoldFont(&lexenddeca_18_bold);
-EpdFontFamily lexenddeca18FontFamily(&lexenddeca18RegularFont, &lexenddeca18BoldFont);
-EpdFont lexenddeca22BoldFont(&lexenddeca_22_bold);
-EpdFontFamily lexenddeca22FontFamily(&lexenddeca22BoldFont, &lexenddeca22BoldFont);
+// The new UI on the Metalio Plus (297 PPI): Lexend Deca in 1-bit, see InkTheme.h.
+#include <builtinFonts/lexendui_12_bold.h>
+#include <builtinFonts/lexendui_12_regular.h>
+#include <builtinFonts/lexendui_14_bold.h>
+#include <builtinFonts/lexendui_14_regular.h>
+#include <builtinFonts/lexendui_16_bold.h>
+#include <builtinFonts/lexendui_16_regular.h>
+#include <builtinFonts/lexendui_18_bold.h>
+#include <builtinFonts/lexendui_22_bold.h>
+EpdFont lexendUi12Regular(&lexendui_12_regular), lexendUi12Bold(&lexendui_12_bold);
+EpdFont lexendUi14Regular(&lexendui_14_regular), lexendUi14Bold(&lexendui_14_bold);
+EpdFont lexendUi16Regular(&lexendui_16_regular), lexendUi16Bold(&lexendui_16_bold);
+EpdFont lexendUi18Bold(&lexendui_18_bold);
+EpdFont lexendUi22Bold(&lexendui_22_bold);
 #endif
 EpdFont smallFont(&inter_8_regular);
 EpdFontFamily smallFontFamily(&smallFont);
@@ -1442,12 +1447,26 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   renderer.insertFont(LEXENDDECA_16_FONT_ID, lexenddeca16FontFamily.withSize(LEXENDDECA_10_FONT_ID, 16));
 #endif
 #if CROSSINK_INK_LARGE_FONTS
-  renderer.insertFont(INK_LEXEND_18_FONT_ID, lexenddeca18FontFamily);
-  renderer.insertFont(INK_LEXEND_22_FONT_ID, lexenddeca22FontFamily);
-#endif
+  // The new UI's fonts, and the same faces under the Inter UI ids the screens not redrawn yet still name (at 297
+  // PPI the Inter sizes were unreadably small). Symbols fall back to uiSymbols10.
+  static EpdFontFamily inkUi12(&lexendUi12Regular, &lexendUi12Bold, nullptr, nullptr, &uiSymbols10Font);
+  static EpdFontFamily inkUi14(&lexendUi14Regular, &lexendUi14Bold, nullptr, nullptr, &uiSymbols10Font);
+  static EpdFontFamily inkUi16(&lexendUi16Regular, &lexendUi16Bold, nullptr, nullptr, &uiSymbols10Font);
+  static EpdFontFamily inkUi18(&lexendUi18Bold, &lexendUi18Bold, nullptr, nullptr, &uiSymbols10Font);
+  static EpdFontFamily inkUi22(&lexendUi22Bold, &lexendUi22Bold, nullptr, nullptr, &uiSymbols10Font);
+  renderer.insertFont(INK_UI_12_FONT_ID, inkUi12);
+  renderer.insertFont(INK_UI_14_FONT_ID, inkUi14);
+  renderer.insertFont(INK_UI_16_FONT_ID, inkUi16);
+  renderer.insertFont(INK_UI_18_FONT_ID, inkUi18);
+  renderer.insertFont(INK_UI_22_FONT_ID, inkUi22);
+  renderer.insertFont(UI_10_FONT_ID, inkUi14);
+  renderer.insertFont(UI_12_FONT_ID, inkUi16);
+  renderer.insertFont(SMALL_FONT_ID, inkUi12);
+#else
   renderer.insertFont(UI_10_FONT_ID, ui10FontFamily);
   renderer.insertFont(UI_12_FONT_ID, ui12FontFamily);
   renderer.insertFont(SMALL_FONT_ID, smallFontFamily);
+#endif
 #if CROSSINK_DESK
   renderer.insertFont(DESK_CLOCK_FONT_ID, deskClockFontFamily);
   renderer.insertFont(DESK_DIGITS_FONT_ID, deskDigitsFontFamily);

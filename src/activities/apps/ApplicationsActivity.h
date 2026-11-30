@@ -51,6 +51,9 @@ class ApplicationsActivity : public Activity {
   }
 
   void loop() override {
+#if CROSSINK_INK_UI
+    if (loopInk()) return;
+#endif
     if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
       finish();
       return;
@@ -77,85 +80,7 @@ class ApplicationsActivity : public Activity {
       return;
     }
 
-    auto launchSelectedApp = [this]() {
-      const auto& app = visibleApps[selectedIndex];
-      if (!app.supported) return;  // made for another reader: its row says so
-      if (app.pokemon) {
-        startActivityForResult(std::make_unique<PokemonActivity>(renderer, mappedInput),
-                               [this](const ActivityResult&) {
-                                 refreshMenuList();
-                                 requestUpdate();
-                               });
-        return;
-      }
-      if (app.slideshow) {
-        startActivityForResult(std::make_unique<SlideshowActivity>(renderer, mappedInput, true),
-                               [this](const ActivityResult&) {
-                                 refreshMenuList();
-                                 requestUpdate();
-                               });
-        return;
-      }
-#if CROSSINK_DESK
-      if (app.desk) {
-        startActivityForResult(std::make_unique<DeskActivity>(renderer, mappedInput),
-                               [this](const ActivityResult&) {
-                                 refreshMenuList();
-                                 requestUpdate();
-                               });
-        return;
-      }
-#endif
-#if CROSSINK_DESK_PROBE
-      if (app.deskProbe) {
-        startActivityForResult(std::make_unique<DeskProbeActivity>(renderer, mappedInput),
-                               [this](const ActivityResult&) {
-                                 refreshMenuList();
-                                 requestUpdate();
-                               });
-        return;
-      }
-#endif
-#if CROSSINK_GAMEBOY
-      if (app.pulseTest) {
-        startActivityForResult(std::make_unique<PulseTestActivity>(renderer, mappedInput),
-                               [this](const ActivityResult&) {
-                                 refreshMenuList();
-                                 requestUpdate();
-                               });
-        return;
-      }
-      if (app.gameBoy) {
-        // Built in: pick a ROM from the game library (favourites, recent, all
-        // found on the SD card, or a folder) and play it; leaving the game
-        // comes back here.
-        startActivityForResult(
-            std::make_unique<GameLibraryActivity>(renderer, mappedInput),
-            [this](const ActivityResult& result) {
-              const auto* picked = std::get_if<FilePathResult>(&result.data);
-              if (!result.isCancelled && picked && !picked->path.empty()) {
-                onSelectBook(picked->path);
-                return;
-              }
-              refreshMenuList();
-              requestUpdate();
-            });
-        return;
-      }
-#endif
-      const bool isSetting = app.builtIn;
-      if (!isSetting) {
-        SmudgeSettings::getInstance().recordAppLaunch(app.name);
-      }
-      startActivityForResult(makeActivity(app), [this, isSetting](const ActivityResult&) {
-        if (!isSetting) {
-          renderer.clearScreen();
-          renderer.displayBuffer(HalDisplay::RefreshMode::FULL_REFRESH);
-        }
-        refreshMenuList();
-        requestUpdate();
-      });
-    };
+    auto launchSelectedApp = [this]() { launchApp(selectedIndex); };
 
     // Rows are drawn by render() itself (not a theme menu), so touch is
     // hit-tested against the same rects (rowRect()).
@@ -205,6 +130,10 @@ class ApplicationsActivity : public Activity {
   }
 
   void render(RenderLock&& lock) override {
+#if CROSSINK_INK_UI
+    renderInk();
+    return;
+#endif
     renderer.clearScreen();
 
     const int pageWidth = renderer.getScreenWidth();
@@ -280,6 +209,87 @@ class ApplicationsActivity : public Activity {
   }
 
  private:
+  void launchApp(const int index) {
+    selectedIndex = index;
+    const auto& app = visibleApps[index];
+    if (!app.supported) return;  // made for another reader: its row says so
+    if (app.pokemon) {
+      startActivityForResult(std::make_unique<PokemonActivity>(renderer, mappedInput),
+                             [this](const ActivityResult&) {
+                               refreshMenuList();
+                               requestUpdate();
+                             });
+      return;
+    }
+    if (app.slideshow) {
+      startActivityForResult(std::make_unique<SlideshowActivity>(renderer, mappedInput, true),
+                             [this](const ActivityResult&) {
+                               refreshMenuList();
+                               requestUpdate();
+                             });
+      return;
+    }
+#if CROSSINK_DESK
+    if (app.desk) {
+      startActivityForResult(std::make_unique<DeskActivity>(renderer, mappedInput),
+                             [this](const ActivityResult&) {
+                               refreshMenuList();
+                               requestUpdate();
+                             });
+      return;
+    }
+#endif
+#if CROSSINK_DESK_PROBE
+    if (app.deskProbe) {
+      startActivityForResult(std::make_unique<DeskProbeActivity>(renderer, mappedInput),
+                             [this](const ActivityResult&) {
+                               refreshMenuList();
+                               requestUpdate();
+                             });
+      return;
+    }
+#endif
+#if CROSSINK_GAMEBOY
+    if (app.pulseTest) {
+      startActivityForResult(std::make_unique<PulseTestActivity>(renderer, mappedInput),
+                             [this](const ActivityResult&) {
+                               refreshMenuList();
+                               requestUpdate();
+                             });
+      return;
+    }
+    if (app.gameBoy) {
+      // Built in: pick a ROM from the game library (favourites, recent, all
+      // found on the SD card, or a folder) and play it; leaving the game
+      // comes back here.
+      startActivityForResult(
+          std::make_unique<GameLibraryActivity>(renderer, mappedInput),
+          [this](const ActivityResult& result) {
+            const auto* picked = std::get_if<FilePathResult>(&result.data);
+            if (!result.isCancelled && picked && !picked->path.empty()) {
+              onSelectBook(picked->path);
+              return;
+            }
+            refreshMenuList();
+            requestUpdate();
+          });
+      return;
+    }
+#endif
+    const bool isSetting = app.builtIn;
+    if (!isSetting) {
+      SmudgeSettings::getInstance().recordAppLaunch(app.name);
+    }
+    startActivityForResult(makeActivity(app), [this, isSetting](const ActivityResult&) {
+      if (!isSetting) {
+        renderer.clearScreen();
+        renderer.displayBuffer(HalDisplay::RefreshMode::FULL_REFRESH);
+      }
+      refreshMenuList();
+      requestUpdate();
+    });
+  }
+
   struct AppEntry {
     std::string name;
     UIIcon icon;
@@ -336,6 +346,28 @@ class ApplicationsActivity : public Activity {
 
   int selectedIndex = 0;
   std::vector<AppEntry> visibleApps;
+
+#if CROSSINK_INK_UI
+  // New UI (ApplicationsInk.cpp): the Store and App Settings sit in the title, the Game Boy (when built) is a card
+  // above a grid of the other apps; Pokémon has its own tab.
+  struct InkTile {
+    int app;  // index into visibleApps
+    Rect rect;
+    Rect guide;  // "?" (empty when the app has no guide)
+  };
+  static constexpr int INK_ID_STORE = 900, INK_ID_APP_SETTINGS = 901, INK_ID_CARD = 902, INK_ID_PREV = 903,
+                       INK_ID_NEXT = 904, INK_ID_GUIDE = 1000;  // + tile index
+  int inkPage = 0;
+  int inkFocus = 0;  // button devices: 0 = card (when shown) or first tile, in item order
+  bool inkLongHandled = false;
+  std::vector<int> inkGridApps() const;
+  int inkCardApp() const;
+  void inkLayout(std::vector<InkTile>& tiles, int& perPage, Rect& card, int& gridTop, int& gridBottom) const;
+  void renderInk();
+  bool loopInk();
+  void openGuideFor(int index);
+  void drawAppIcon(const AppEntry& app, int cx, int cy, int size) const;
+#endif
 
   // The list (icons, names, launchers) is rebuilt by refreshMenuList() when
   // the app returns, so it need not hold heap while the app runs.

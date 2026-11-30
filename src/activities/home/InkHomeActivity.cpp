@@ -18,6 +18,7 @@
 #include <cstring>
 
 #include "../reader/DailyReadingStats.h"
+#include "../reader/GlobalReadingStats.h"
 #include "../reader/ReadingStatsUtils.h"
 #include "activities/ActivityManager.h"
 #include "CrossPointSettings.h"
@@ -25,6 +26,7 @@
 #include "MappedInputManager.h"
 #include "RecentBookProgress.h"
 #include "components/HeaderDate.h"
+#include "components/InkArt.h"
 #include "components/InkTheme.h"
 #include "components/TouchRegistry.h"
 #include "components/UITheme.h"
@@ -32,6 +34,7 @@
 #if defined(CROSSINK_ENABLE_POKEMON)
 #include <PokemonSpecies.h>
 
+#include "activities/pokemon/InkPokemonActivity.h"
 #include "activities/pokemon/PokemonActivity.h"
 #include "components/pokemon/PokemonArt.h"
 #include "components/pokemon/PokemonArtPath.h"
@@ -50,52 +53,6 @@ ink::Tabs tabs(int selected) {
   return {{tr(STR_INK_TODAY), tr(STR_LIBRARY), tr(STR_POKEMON), tr(STR_INK_APPS), tr(STR_SETTINGS_TITLE)}, selected};
 }
 
-// Pixel art cropped to its inked area and scaled up by a whole factor (the renderer only scales down), centred in
-// the box. The species sprites are 120x90 with the Pokemon in the middle half.
-bool drawPixelArt(const GfxRenderer& renderer, const char* path, int x, int y, int w, int h) {
-  if (!path) return false;
-  FsFile file;
-  if (!Storage.openFileForRead("HOME", path, file)) return false;
-  Bitmap bitmap(file);
-  const bool parsed = bitmap.parseHeaders() == BmpReaderError::Ok;
-  const int bw = parsed ? bitmap.getWidth() : 0, bh = parsed ? bitmap.getHeight() : 0;
-  if (bw <= 0 || bh <= 0 || bw > 256 || bh > 256) {
-    const bool ok = parsed && renderer.drawBitmap(bitmap, x, y, w, h);
-    file.close();
-    return ok;
-  }
-  std::vector<uint8_t> ink(static_cast<size_t>(bw) * bh, 0);
-  std::vector<uint8_t> out((bw + 3) / 4), rowBytes(bitmap.getRowBytes());
-  int minX = bw, minY = bh, maxX = -1, maxY = -1;
-  for (int by = 0; by < bh; ++by) {
-    if (bitmap.readNextRow(out.data(), rowBytes.data()) != BmpReaderError::Ok) {
-      file.close();
-      return false;
-    }
-    const int row = bitmap.isTopDown() ? by : bh - 1 - by;
-    for (int bx = 0; bx < bw; ++bx) {
-      if (((out[bx / 4] >> (6 - (bx * 2) % 8)) & 0x3) < 3) {
-        ink[static_cast<size_t>(row) * bw + bx] = 1;
-        minX = std::min(minX, bx), maxX = std::max(maxX, bx);
-        minY = std::min(minY, row), maxY = std::max(maxY, row);
-      }
-    }
-  }
-  file.close();
-  if (maxX < 0) return false;
-  const int cw = maxX - minX + 1, ch = maxY - minY + 1;
-  const int scale = std::max(1, std::min(w / cw, h / ch));
-  const int ox = x + (w - cw * scale) / 2, oy = y + (h - ch * scale) / 2;
-  for (int row = minY; row <= maxY; ++row) {
-    for (int col = minX; col <= maxX; ++col) {
-      if (ink[static_cast<size_t>(row) * bw + col]) {
-        renderer.fillRect(ox + (col - minX) * scale, oy + (row - minY) * scale, scale, scale, true);
-      }
-    }
-  }
-  return true;
-}
-
 float bookPercent(const RecentBook& book) {
   return FsHelpers::hasEpubExtension(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
                                                 : RecentBookProgress::loadPercent(book);
@@ -109,9 +66,11 @@ InkHomeActivity::InkHomeActivity(GfxRenderer& renderer, MappedInputManager& mapp
 
 void InkHomeActivity::onEnter() {
   Activity::onEnter();
+  pendingTab_ = takeInkPendingTab();
   loadData();
   buildTargets();
-  requestUpdate();
+  // Opened only to host Pokémon or Apps: loop() opens it before Home is ever drawn.
+  if (pendingTab_ <= TAB_TODAY) requestUpdate();
 }
 
 void InkHomeActivity::loadData() {
@@ -141,11 +100,23 @@ void InkHomeActivity::loadData() {
           static_cast<unsigned>(books_.size()));
 
   hasToday_ = false;
+  hasWeek_ = false;
   ReadingStatsDateTime now;
   if (getCurrentLocalDailyReadingDateTime(now)) {
-    const auto summary = DailyReadingStats::summarize(readingStatsDayIndex(now.date));
+    const uint32_t today = readingStatsDayIndex(now.date);
+    const auto summary = DailyReadingStats::summarize(today);
     hasToday_ = summary.hasToday;
     todaySeconds_ = summary.todaySeconds;
+    for (int i = 0; i < 7; ++i) {
+      const uint32_t day = today - 6 + i;
+      uint32_t seconds = 0;
+      DailyReadingStats::secondsFor(day, seconds);
+      weekSeconds_[i] = seconds;
+      ReadingStatsDate date;
+      weekDay_[i] = readingStatsDateFromDayIndex(day, date) ? readingStatsDayOfWeekIndex(date) : 0;
+    }
+    streak_ = GlobalReadingStats::load().currentReadingStreak(&now.date);
+    hasWeek_ = true;
   }
 
   pokemonShown_ = false;
@@ -207,8 +178,19 @@ void InkHomeActivity::activate(int target) {
     } else {
       activityManager.goToReader(books_[0].book.path);
     }
-  } else if (target == COMPANION || target == TRAINERS) {
+  } else if (target == COMPANION) {
     openTab(TAB_POKEMON);
+  } else if (target == TRAINERS) {
+#if defined(CROSSINK_ENABLE_POKEMON)
+    // Straight to the first waiting trainer; leaving comes back here.
+    auto game = makeUniqueNoThrow<PokemonActivity>(renderer, mappedInput, PokemonActivity::Section::Event);
+    if (game) {
+      startActivityForResult(std::move(game), [this](const ActivityResult&) {
+        loadData();
+        buildTargets();
+      });
+    }
+#endif
   } else if (target >= RECENT && target < RECENT + RECENT_SHOWN) {
     const int index = target - RECENT + 1;
     if (index < static_cast<int>(books_.size())) activityManager.goToReader(books_[index].book.path);
@@ -218,16 +200,13 @@ void InkHomeActivity::activate(int target) {
 void InkHomeActivity::openTab(int tab) {
   switch (tab) {
     case TAB_LIBRARY:
-      // The file browser opens any book on the card; the indexed Library comes back with the new Library tab.
-      activityManager.goToFileBrowser();
-      break;
     case TAB_SETTINGS:
-      activityManager.goToSettings();
+      openInkTab(tab);
       break;
 #if defined(CROSSINK_ENABLE_POKEMON)
     case TAB_POKEMON: {
       if (!features::pokemonGame()) break;
-      auto screen = makeUniqueNoThrow<PokemonActivity>(renderer, mappedInput);
+      auto screen = makeUniqueNoThrow<InkPokemonActivity>(renderer, mappedInput);
       if (!screen) {
         LOG_ERR("HOME", "Could not allocate Pokemon activity");
         break;
@@ -256,6 +235,14 @@ void InkHomeActivity::openTab(int tab) {
 }
 
 void InkHomeActivity::loop() {
+  // A tab picked on a screen pushed over Home (Pokémon, Apps) arrives once that screen has finished.
+  if (pendingTab_ <= TAB_TODAY) pendingTab_ = takeInkPendingTab();
+  if (pendingTab_ > TAB_TODAY) {
+    const int tab = pendingTab_;
+    pendingTab_ = -1;
+    openTab(tab);
+    return;
+  }
   if (thumbsPending_) {
     generateMissingThumbs();
     return;
@@ -370,17 +357,7 @@ void InkHomeActivity::render(RenderLock&&) {
   auto& touch = TouchRegistry::getInstance();
   renderer.clearScreen();
 
-  // Time from the RTC, then the date once a network sync has set it.
-  char clock[48] = "";
-  if (halClock.isAvailable()) halClock.formatTime(clock, sizeof(clock), SETTINGS.clockUtcOffsetQ, SETTINGS.clockFormat == 1);
-  char date[32];
-  if (formatHeaderDateText(date, sizeof(date))) {
-    const size_t used = strlen(clock);
-    snprintf(clock + used, sizeof(clock) - used, "%s%s", used ? " · " : "", date);
-  }
-  char battery[8];
-  snprintf(battery, sizeof(battery), "%u%%", static_cast<unsigned>(powerManager.getBatteryPercentage()));
-  ink::statusBar(renderer, t, clock, battery);
+  drawInkStatusBar(renderer);
 
   int top = t.statusH;
   int bottom;
@@ -464,7 +441,7 @@ void InkHomeActivity::render(RenderLock&&) {
 #if defined(CROSSINK_ENABLE_POKEMON)
     char artPath[64]{};
     if (speciesId_ == 0 ||
-        !drawPixelArt(renderer, pokemon::pokemonSpeciesArtPath(speciesId_, true, artPath, sizeof(artPath)), artX, artY,
+        !inkDrawPixelArt(renderer, pokemon::pokemonSpeciesArtPath(speciesId_, true, artPath, sizeof(artPath)), artX, artY,
                       petSize, petSize)) {
       ink::icon(renderer, ink::Icon::Pokemon, artX + petSize / 2, artY + petSize / 2, petSize, t.border);
     }
@@ -506,26 +483,88 @@ void InkHomeActivity::render(RenderLock&&) {
     y += t.gap;
   }
 
-  // Recent books.
+  // Recent books sit on the bottom edge; the reading week fills the space between them and the cards.
+  const int cw = (w - (RECENT_SHOWN - 1) * t.gap) / RECENT_SHOWN;
+  const int recentLabelH = renderer.getLineHeight(t.caption.id) + t.gap / 2 + ring;
+  int recentTop = bottom;
+  int ch = 0;
   if (books_.size() > 1) {
-    y = ink::overline(renderer, t, x, y, tr(STR_INK_RECENT)) + t.gap / 2 + ring;
-    const int cw = (w - (RECENT_SHOWN - 1) * t.gap) / RECENT_SHOWN;
-    const int ch = std::min(cw * 8 / 5, bottom - t.gap - ring - y);
+    ch = std::min(cw * 8 / 5, bottom - t.gap - ring - recentLabelH - y);
+    recentTop = bottom - t.gap - ring - ch - recentLabelH;
+  }
+  const int weekMinH = ink::mm(t, 16.0f);
+  if (hasWeek_ && recentTop - t.gap - y >= weekMinH) {
+    drawWeek(x, y, w, std::min(recentTop - t.gap - y, ink::mm(t, 30.0f)));
+  }
+  if (books_.size() > 1 && ch > cw / 2) {
+    y = ink::overline(renderer, t, x, recentTop, tr(STR_INK_RECENT)) + t.gap / 2 + ring;
     recentCover_ = {cw, ch};
-    if (ch > cw / 2) {
-      for (int i = 0; i + 1 < static_cast<int>(books_.size()); ++i) {
-        const int cx = x + i * (cw + t.gap);
-        const auto& book = books_[i + 1].book;
-        if (!drawCover(book, cx, y, cw, ch)) drawCoverPlaceholder(book, cx, y, cw, ch);
-        if (isFocused(RECENT + i)) {
-          const int o = t.focusGap + t.focus;
-          renderer.drawRoundedRect(cx - o, y - o, cw + 2 * o, ch + 2 * o, t.focus, t.radius, true);
-        }
-        touch.add(Rect{cx, y, cw, ch}, RECENT + i, TouchRegistry::Item);
+    for (int i = 0; i + 1 < static_cast<int>(books_.size()); ++i) {
+      const int cx = x + i * (cw + t.gap);
+      const auto& book = books_[i + 1].book;
+      if (!drawCover(book, cx, y, cw, ch)) drawCoverPlaceholder(book, cx, y, cw, ch);
+      if (isFocused(RECENT + i)) {
+        const int o = t.focusGap + t.focus;
+        renderer.drawRoundedRect(cx - o, y - o, cw + 2 * o, ch + 2 * o, t.focus, t.radius, true);
       }
+      touch.add(Rect{cx, y, cw, ch}, RECENT + i, TouchRegistry::Item);
     }
   }
 
   renderer.displayBuffer(firstRefresh_);
   firstRefresh_ = HalDisplay::FAST_REFRESH;
+}
+
+// Minutes read on each of the last seven days, today on the right, with the reading streak.
+void InkHomeActivity::drawWeek(int x, int y, int w, int h) const {
+  const auto& t = inkTheme(renderer);
+  const int labelTop = y;
+  ink::overline(renderer, t, x, labelTop, tr(STR_INK_SEVEN_DAYS));
+  if (streak_ > 0) {
+    char streak[40];
+    snprintf(streak, sizeof(streak), tr(STR_INK_STREAK), static_cast<unsigned>(streak_));
+    ink::text(renderer, t.secondary, x + w - ink::textWidth(renderer, t.secondary, streak),
+              labelTop + renderer.getLineHeight(t.caption.id) - renderer.getLineHeight(t.secondary.id), streak);
+  }
+  const int dayH = renderer.getLineHeight(t.caption.id);
+  const int valueH = renderer.getLineHeight(t.caption.id);
+  const int barsTop = labelTop + renderer.getLineHeight(t.caption.id) + t.gap / 2 + valueH;
+  const int barsBottom = y + h - dayH - t.gap / 4;
+  const int barMax = barsBottom - barsTop;
+  if (barMax < ink::mm(t, 4.0f)) return;
+
+  // Scale to the busiest day, but never below half an hour so a short day does not fill the chart.
+  uint32_t peak = 30 * 60;
+  for (const uint32_t s : weekSeconds_) peak = std::max(peak, s);
+  char weekdays[64];
+  snprintf(weekdays, sizeof(weekdays), "%s", tr(STR_INK_WEEKDAYS));
+  const char* names[7] = {};
+  {
+    int n = 0;
+    char* save = nullptr;
+    for (char* tok = strtok_r(weekdays, " ", &save); tok && n < 7; tok = strtok_r(nullptr, " ", &save)) names[n++] = tok;
+  }
+  const int slot = w / 7;
+  const int barW = slot * 3 / 5;
+  renderer.fillRect(x, barsBottom, w, t.hairline, true);
+  for (int i = 0; i < 7; ++i) {
+    const int cx = x + i * slot + slot / 2;
+    const bool today = i == 6;
+    const uint32_t seconds = weekSeconds_[i];
+    const int barH = seconds ? std::max(t.border * 2, static_cast<int>(static_cast<uint64_t>(barMax) * seconds / peak)) : 0;
+    if (barH > 0) {
+      if (today) {
+        renderer.fillRect(cx - barW / 2, barsBottom - barH, barW, barH, true);
+      } else {
+        renderer.fillRectDither(cx - barW / 2, barsBottom - barH, barW, barH, Color::DarkGray);
+        renderer.drawRect(cx - barW / 2, barsBottom - barH, barW, barH, t.hairline, true);
+      }
+      char minutes[12];
+      snprintf(minutes, sizeof(minutes), "%lu", static_cast<unsigned long>((seconds + 30) / 60));
+      ink::textCentred(renderer, t.caption, cx - slot / 2, slot, barsBottom - barH - valueH / 2, minutes);
+    }
+    const char* name = names[weekDay_[i] % 7] ? names[weekDay_[i] % 7] : "";
+    const ink::Font f{t.caption.id, today ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
+    ink::textCentred(renderer, f, cx - slot / 2, slot, barsBottom + t.gap / 4 + dayH / 2, name);
+  }
 }

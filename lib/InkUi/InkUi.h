@@ -68,9 +68,12 @@ int textFit(const GfxRenderer& r, Font f, int x, int y, const char* s, int maxWi
 void textCentred(const GfxRenderer& r, Font f, int x, int w, int centreY, const char* s, bool black = true);
 
 // --- Icons (drawn with lines, any size) ------------------------------------
-enum class Icon : uint8_t { Today, Library, Pokemon, Apps, Settings, Book, Display, Gesture, Wifi, Device, Chevron, Back };
+enum class Icon : uint8_t { Today, Library, Pokemon, Apps, Settings, Book, Display, Gesture, Wifi, Device, Chevron, Back, Search, Folder };
 void icon(const GfxRenderer& r, Icon which, int cx, int cy, int size, int stroke, bool black = true);
 void triangle(const GfxRenderer& r, int cx, int cy, int size, bool pointRight, bool black = true);
+// The firmware's mark (boot and sleep screens): an open book with a ball rising from it, in a rounded frame.
+// `size` is the frame's side; `black` the ink colour (false draws white on a dark screen).
+void brandMark(const GfxRenderer& r, int cx, int cy, int size, bool black = true);
 
 // --- Blocks -----------------------------------------------------------------
 void statusBar(const GfxRenderer& r, const Theme& t, const char* left, const char* right);
@@ -102,12 +105,14 @@ int overline(const GfxRenderer& r, const Theme& t, int x, int y, const char* lab
 // Filter chip; returns its width.
 int chip(const GfxRenderer& r, const Theme& t, int x, int y, const char* label, bool selected);
 int chipHeight(const Theme& t);
+int chipWidth(const GfxRenderer& r, const Theme& t, const char* label);
 
 // List row: label left, value right (with a chevron when it opens a page). Selected rows (button focus) are inverted.
 struct RowStyle {
   bool selected = false;
   bool chevron = false;
   bool divider = true;
+  int reserve = 0;  // px kept free on the right for a control drawn over the row
 };
 void row(const GfxRenderer& r, const Theme& t, int x, int y, int w, const char* label, const char* value,
          RowStyle style = {});
@@ -119,6 +124,8 @@ void categoryRow(const GfxRenderer& r, const Theme& t, int x, int y, int w, Icon
 void toggle(const GfxRenderer& r, const Theme& t, int xRight, int cy, bool on, bool inverted = false);
 void segmented(const GfxRenderer& r, const Theme& t, int xRight, int cy, const char* const* labels, int count,
                int selected, bool inverted = false);
+// Choice mark at the end of an option row: a ring, filled when chosen.
+void radio(const GfxRenderer& r, const Theme& t, int cx, int cy, bool on, bool inverted = false);
 // Touch: [−] value [+]. Buttons: ◀ value ▶ (arrows only while selected).
 void stepper(const GfxRenderer& r, const Theme& t, int xRight, int cy, const char* value, bool inverted = false);
 

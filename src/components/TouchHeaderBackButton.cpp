@@ -12,6 +12,11 @@
 #include "components/UiAppHelpers.h"
 #include "components/icons/touchHeaderIcons.h"
 #include "fontIds.h"
+#if CROSSINK_INK_UI
+#include <InkUi.h>
+
+#include "components/InkTheme.h"
+#endif
 
 namespace fui = freeink::ui;
 
@@ -37,6 +42,15 @@ int effectiveVerticalOffset(const Layout& layout, const Rect& header, const int 
 }  // namespace
 
 Layout layout(const Rect& header) {
+#if CROSSINK_INK_UI
+  if (const auto* t = inkThemeIfBuilt()) {
+    const int size = t->controlH;
+    const int x = header.x + t->margin;
+    const int y = header.y + t->statusH + std::max(0, (header.height - t->statusH - size) / 2);
+    return {Rect{x, y, size, size}, Rect{header.x, header.y + t->statusH, x + size + t->gap - header.x, header.height - t->statusH},
+            x + size + t->gap};
+  }
+#endif
   const int actionWidth = std::min(actionSize, header.width);
   const int actionHeight = std::min(actionSize, header.height);
   // Center the action lane vertically so taller theme headers split their
@@ -59,6 +73,9 @@ Rect standardHeaderRect(const GfxRenderer& renderer) {
 }
 
 int height(const ThemeMetrics& metrics, const MappedInputManager& input) {
+#if CROSSINK_INK_UI
+  if (const auto* t = inkThemeIfBuilt()) return t->statusH + t->controlH + t->gap;
+#endif
   return input.hasTouchHardware() ? CompactHeader::height(metrics) : metrics.headerHeight;
 }
 
@@ -73,6 +90,9 @@ Rect headerRect(const GfxRenderer& renderer, const MappedInputManager& input, co
 
 Rect compactHeaderRect(const GfxRenderer& renderer) {
   const auto& metrics = UITheme::getInstance().getMetrics();
+#if CROSSINK_INK_UI
+  if (const auto* t = inkThemeIfBuilt()) return UITheme::getHeaderRect(renderer, t->statusH + t->controlH + t->gap);
+#endif
   return UITheme::getHeaderRect(renderer, CompactHeader::height(metrics));
 }
 
@@ -114,6 +134,33 @@ void draw(GfxRenderer& renderer, const Rect& header, const char* title, const bo
 void draw(GfxRenderer& renderer, fui::GfxRendererTarget& target, const Rect& header, const char* title,
           const bool readerContext, const int rightReserve, const char* subtitle, const int verticalOffset,
           const bool showStatus) {
+#if CROSSINK_INK_UI
+  {
+    const auto& t = inkTheme(renderer);
+    (void)target;
+    (void)readerContext;
+    (void)verticalOffset;
+    if (showStatus) drawInkStatusBar(renderer);
+    const Layout back = layout(header);
+    const auto& b = back.iconRect;
+    renderer.drawRoundedRect(b.x, b.y, b.width, b.height, t.border, t.radius, true);
+    ink::icon(renderer, ink::Icon::Back, b.x + b.width / 2, b.y + b.height / 2, b.height / 2, t.border);
+    const int reservedRight = rightReserve > 0 ? rightReserve : 0;
+    const int titleWidth = std::max(0, header.x + header.width - t.margin - reservedRight - back.titleX);
+    const int cy = b.y + b.height / 2;
+    if (subtitle && *subtitle) {
+      const int lh = renderer.getLineHeight(t.cardTitle.id);
+      const int top = cy - (lh + renderer.getLineHeight(t.caption.id)) / 2;
+      ink::textFit(renderer, t.cardTitle, back.titleX, top, title, titleWidth);
+      ink::textFit(renderer, t.caption, back.titleX, top + lh, subtitle, titleWidth);
+    } else {
+      ink::textFit(renderer, t.title, back.titleX, ink::textTopForCentre(renderer, t.title, cy), title, titleWidth);
+    }
+    renderer.fillRect(header.x + t.margin, header.y + header.height - t.border, header.width - 2 * t.margin, t.border,
+                      true);
+    return;
+  }
+#endif
   Layout back = layout(header);
   const int offset = effectiveVerticalOffset(back, header, verticalOffset);
   back.iconRect.y += offset;
@@ -138,6 +185,13 @@ void draw(GfxRenderer& renderer, fui::GfxRendererTarget& target, const Rect& hea
 
 void drawCompact(GfxRenderer& renderer, const char* title, const bool readerContext, const bool showDate,
                  const int verticalOffset, const int minRightReserve) {
+#if CROSSINK_INK_UI
+  if (inkThemeIfBuilt()) {
+    (void)showDate;
+    draw(renderer, compactHeaderRect(renderer), title, readerContext, minRightReserve, nullptr, verticalOffset);
+    return;
+  }
+#endif
   const auto& metrics = UITheme::getInstance().getMetrics();
   const Rect header = compactHeaderRect(renderer);
   const int rightReserve = std::max(minRightReserve, metrics.batteryWidth + 2 * metrics.headerSidePadding +
@@ -156,6 +210,22 @@ void drawCompact(GfxRenderer& renderer, const char* title, const bool readerCont
 const int TRAILING_ACTION_RESERVE = actionSize + titleGap;
 
 void drawTrailingIcon(GfxRenderer& renderer, const Rect& header, const freeink::Icon& icon, const int verticalOffset) {
+#if CROSSINK_INK_UI
+  if (const auto* t = inkThemeIfBuilt()) {
+    // Mirrors the back button: same size, framed, at the right margin.
+    const Layout back = layout(header);
+    const int size = back.iconRect.width;
+    const int x = header.x + header.width - t->margin - size;
+    renderer.drawRoundedRect(x, back.iconRect.y, size, size, t->border, t->radius, true);
+    auto target = makeUiTarget(renderer);
+    target.bitmap(fui::Rect{static_cast<int16_t>(x + (size - icon.w) / 2),
+                            static_cast<int16_t>(back.iconRect.y + (size - icon.h) / 2), static_cast<int16_t>(icon.w),
+                            static_cast<int16_t>(icon.h)},
+                  fui::bitmapFromIcon(icon), fui::BitmapMode::Center);
+    (void)verticalOffset;
+    return;
+  }
+#endif
   Layout back = layout(header);
   back.iconRect.y += effectiveVerticalOffset(back, header, verticalOffset);
   const int x = header.x + header.width - back.iconRect.width + (back.iconRect.width - icon.w) / 2;

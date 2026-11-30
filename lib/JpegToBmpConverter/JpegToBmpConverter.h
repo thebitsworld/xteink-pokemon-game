@@ -12,6 +12,14 @@ struct JpegThumbnailTarget {
 };
 
 class JpegToBmpConverter {
+ public:
+  // Optional abort hook, polled between MCU rows of every decode until cleared: a screen making covers in the
+  // foreground returns true when the user touches or presses a key, and the decode stops early (it then fails and
+  // wasCancelled() reports why). Pass nullptr to clear.
+  static void setCancelCheck(bool (*check)(void* context), void* context);
+  static bool wasCancelled();
+
+ private:
   static bool jpegFileToBmpStreamInternal(FsFile& jpegFile, Print& bmpOut, int targetWidth, int targetHeight,
                                           bool oneBit, bool crop = true, bool adaptiveContain = false,
                                           ImageToneProfile toneProfile = ImageToneProfile::Legacy,

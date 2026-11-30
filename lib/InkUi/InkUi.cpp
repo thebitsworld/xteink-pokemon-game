@@ -219,11 +219,73 @@ void icon(const GfxRenderer& r, Icon which, int cx, int cy, int size, int stroke
       line(r, X(9), Y(5), X(16), cy, stroke, black);
       line(r, X(16), cy, X(9), Y(19), stroke, black);
       break;
+    case Icon::Search:
+      circle(r, X(10), Y(10), s * 6 / 24, stroke, black);
+      line(r, X(15), Y(15), X(20), Y(20), stroke + 1, black);
+      break;
+    case Icon::Folder:
+      line(r, X(3), Y(6), X(9), Y(6), stroke, black);
+      line(r, X(9), Y(6), X(11), Y(8), stroke, black);
+      r.drawRoundedRect(X(3), Y(8), s * 18 / 24, s * 11 / 24, stroke, u + 1, black);
+      line(r, X(3), Y(6), X(3), Y(9), stroke, black);
+      break;
     case Icon::Back:
       line(r, X(15), Y(5), X(8), cy, stroke, black);
       line(r, X(8), cy, X(15), Y(19), stroke, black);
       break;
   }
+}
+
+void brandMark(const GfxRenderer& r, int cx, int cy, int size, bool black) {
+  const int s = size;
+  const int stroke = std::max(3, s / 22);
+  const int x = cx - s / 2, y = cy - s / 2;
+  r.drawRoundedRect(x, y, s, s, stroke, s * 22 / 100, black);
+
+  // Open book on the lower half: two pages meeting at the spine, their top edges curving down to the outer corners.
+  const int spineTop = y + s * 56 / 100, spineBottom = y + s * 80 / 100;
+  const int halfW = s * 32 / 100;
+  const int pageDrop = s * 7 / 100;   // how far the top edge sags towards the outer corner
+  const int pageDepth = s * 21 / 100;  // page height at the outer edge
+  constexpr int SEG = 8;
+  for (int side = -1; side <= 1; side += 2) {
+    int px = cx, py = spineTop;
+    for (int i = 1; i <= SEG; ++i) {
+      // Top edge: a gentle arc (quadratic) from the spine out to the corner.
+      const int dx = halfW * i / SEG;
+      const int qy = spineTop + pageDrop * i * i / (SEG * SEG) - (s * 3 / 100) * i * (SEG - i) / (SEG * SEG / 4);
+      const int nx = cx + side * dx;
+      line(r, px, py, nx, qy, stroke, black);
+      px = nx, py = qy;
+    }
+    const int cornerX = px, cornerY = py;
+    line(r, cornerX, cornerY, cornerX, cornerY + pageDepth, stroke, black);  // outer edge
+    // Bottom edge back to the spine's foot.
+    px = cornerX, py = cornerY + pageDepth;
+    for (int i = 1; i <= SEG; ++i) {
+      const int dx = halfW * (SEG - i) / SEG;
+      const int ny = cornerY + pageDepth + (spineBottom - (cornerY + pageDepth)) * i / SEG -
+                     (s * 2 / 100) * i * (SEG - i) / (SEG * SEG / 4);
+      const int nx = cx + side * dx;
+      line(r, px, py, nx, ny, stroke, black);
+      px = nx, py = ny;
+    }
+    // Two lines of text on each page.
+    for (int k = 1; k <= 2; ++k) {
+      const int ly = spineTop + pageDepth * k / 3 + pageDrop / 2;
+      line(r, cx + side * s * 7 / 100, ly, cx + side * (halfW - s * 6 / 100), ly + pageDrop / 2, std::max(2, stroke / 2),
+           black);
+    }
+  }
+  line(r, cx, spineTop, cx, spineBottom, stroke, black);  // spine
+
+  // The ball rising from the pages.
+  const int ballR = s * 17 / 100;
+  const int ballCy = y + s * 36 / 100;
+  circle(r, cx, ballCy, ballR, stroke, black);
+  r.fillRect(cx - ballR, ballCy - stroke / 2, 2 * ballR, stroke, black);
+  disc(r, cx, ballCy, ballR * 2 / 5, black);
+  disc(r, cx, ballCy, ballR * 2 / 5 - stroke, !black);
 }
 
 // --- Blocks ---------------------------------------------------------------------
@@ -378,8 +440,12 @@ int overline(const GfxRenderer& r, const Theme& t, int x, int y, const char* lab
 
 int chipHeight(const Theme& t) { return t.controlH; }
 
+int chipWidth(const GfxRenderer& r, const Theme& t, const char* label) {
+  return textWidth(r, t.secondary, label) + t.pad * 3 / 2;
+}
+
 int chip(const GfxRenderer& r, const Theme& t, int x, int y, const char* label, bool selected) {
-  const int w = textWidth(r, t.secondary, label) + 2 * t.pad + t.pad / 2;
+  const int w = chipWidth(r, t, label);
   const int h = chipHeight(t);
   if (selected) roundFill(r, x, y, w, h, t.radius, true);
   roundFrame(r, x, y, w, h, t.radius, t.border, true);
@@ -397,7 +463,7 @@ void row(const GfxRenderer& r, const Theme& t, int x, int y, int w, const char* 
     r.fillRect(x - t.pad, y, w + 2 * t.pad, h, true);
     inner = 0;
   }
-  int right = x + w - inner;
+  int right = x + w - inner - (style.reserve > 0 ? style.reserve + t.gap : 0);
   if (style.chevron) {
     const int cs = r.getLineHeight(t.secondary.id) * 7 / 10;
     icon(r, Icon::Chevron, right - cs / 2, cy, cs, t.border, ink);
@@ -475,6 +541,13 @@ void segmented(const GfxRenderer& r, const Theme& t, int xRight, int cy, const c
     x += widths[i];
   }
   roundFrame(r, xRight - total, y, total, h, t.radius, t.border, ink);
+}
+
+void radio(const GfxRenderer& r, const Theme& t, int cx, int cy, bool on, bool inverted) {
+  const int radius = t.controlH * 2 / 5;
+  const bool ink = !inverted;
+  circle(r, cx, cy, radius, t.border, ink);
+  if (on) disc(r, cx, cy, radius - t.border - std::max(2, radius / 4), ink);
 }
 
 void stepper(const GfxRenderer& r, const Theme& t, int xRight, int cy, const char* value, bool inverted) {

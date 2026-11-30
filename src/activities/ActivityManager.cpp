@@ -49,6 +49,7 @@
 #include "home/HomeActivity.h"
 #if CROSSINK_INK_UI
 #include "home/InkHomeActivity.h"
+#include "library/InkLibraryActivity.h"
 #endif
 #include "home/RecentBookProgress.h"
 #include "library/LibraryActivity.h"
@@ -1122,7 +1123,11 @@ void ActivityManager::goToFileBrowser(std::string path) {
 void ActivityManager::goToSlideshow() { replaceActivity(std::make_unique<SlideshowActivity>(renderer, mappedInput)); }
 
 void ActivityManager::goToLibrary() {
+#if CROSSINK_INK_UI
+  auto library = makeUniqueNoThrow<InkLibraryActivity>(renderer, mappedInput);
+#else
   auto library = makeUniqueNoThrow<LibraryActivity>(renderer, mappedInput);
+#endif
   if (!library) {
     LOG_ERR("ACT", "Cannot allocate Library activity");
     return;

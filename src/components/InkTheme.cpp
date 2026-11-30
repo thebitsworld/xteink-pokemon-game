@@ -1,16 +1,30 @@
 #include "InkTheme.h"
 
 #include <GfxRenderer.h>
+#include <HalClock.h>
 #include <HalGPIO.h>
+#include <HalPowerManager.h>
 
 #include <algorithm>
 
 #include "AppCapabilities.h"
+#include "CrossPointSettings.h"
+#include "activities/Activity.h"
+#include "activities/ActivityManager.h"
+#include "components/HeaderDate.h"
 #include "fontIds.h"
 
+#include <cstdio>
+#include <cstring>
+
+namespace {
+ink::Theme theme;
+bool built = false;
+}  // namespace
+
+const ink::Theme* inkThemeIfBuilt() { return built ? &theme : nullptr; }
+
 const ink::Theme& inkTheme(const GfxRenderer& renderer) {
-  static ink::Theme theme;
-  static bool built = false;
   if (built) return theme;
   ink::FontIds fonts;
   fonts.lexend10 = LEXENDDECA_10_FONT_ID;
@@ -21,12 +35,71 @@ const ink::Theme& inkTheme(const GfxRenderer& renderer) {
   const int longSide = std::max(renderer.getScreenWidth(), renderer.getScreenHeight());
   if (longSide >= 1200) {
     device = ink::Device::Plus;
-    fonts.lexend18 = INK_LEXEND_18_FONT_ID;
-    fonts.lexend22 = INK_LEXEND_22_FONT_ID;
+#if CROSSINK_INK_LARGE_FONTS
+    fonts.lexend12 = INK_UI_12_FONT_ID;
+    fonts.lexend14 = INK_UI_14_FONT_ID;
+    fonts.lexend16 = INK_UI_16_FONT_ID;
+    fonts.lexend18 = INK_UI_18_FONT_ID;
+    fonts.lexend22 = INK_UI_22_FONT_ID;
+#endif
   } else if (gpio.deviceIsX3()) {
     device = ink::Device::X3;
   }
   theme = ink::themeFor(device, CROSSINK_APP_CAP_TOUCH != 0, fonts);
   built = true;
   return theme;
+}
+
+void drawInkBrandScreen(const GfxRenderer& renderer, const char* status) {
+  const auto& t = inkTheme(renderer);
+  const int sw = renderer.getScreenWidth(), sh = renderer.getScreenHeight();
+  const int size = ink::mm(t, 30.0f);
+  const int cy = sh / 2 - ink::mm(t, 4.0f);
+  ink::brandMark(renderer, sw / 2, cy, size, true);
+  ink::textCentred(renderer, t.title, 0, sw, cy + size / 2 + ink::mm(t, 6.0f), "Inkdex", true);
+  if (status && *status) ink::textCentred(renderer, t.caption, 0, sw, sh - ink::mm(t, 8.0f), status, true);
+}
+
+void drawInkStatusBar(const GfxRenderer& renderer) {
+  char clock[48] = "";
+  if (halClock.isAvailable()) halClock.formatTime(clock, sizeof(clock), SETTINGS.clockUtcOffsetQ, SETTINGS.clockFormat == 1);
+  char date[32];
+  if (formatHeaderDateText(date, sizeof(date))) {
+    const size_t used = strlen(clock);
+    snprintf(clock + used, sizeof(clock) - used, "%s%s", used ? " · " : "", date);
+  }
+  char battery[8];
+  snprintf(battery, sizeof(battery), "%u%%", static_cast<unsigned>(powerManager.getBatteryPercentage()));
+  ink::statusBar(renderer, inkTheme(renderer), clock, battery);
+}
+
+namespace {
+int pendingTab = -1;
+}
+
+void setInkPendingTab(int tab) { pendingTab = tab; }
+
+void openInkTab(const int tab) {
+  // Library and Settings replace the whole stack; Pokémon and Apps sit on Home, which opens them before it draws.
+  switch (tab) {
+    case 1:
+      activityManager.goToLibrary();
+      break;
+    case 4:
+      activityManager.goToSettings();
+      break;
+    case 0:
+      activityManager.goHome();
+      break;
+    default:
+      pendingTab = tab;
+      activityManager.goHome();
+      break;
+  }
+}
+
+int takeInkPendingTab() {
+  const int tab = pendingTab;
+  pendingTab = -1;
+  return tab;
 }

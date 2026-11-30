@@ -375,6 +375,18 @@ class SettingsActivity final : public Activity {
   void closeRootSettings();
   void finishToParent();
   bool isFileBrowserView() const { return view == View::FileBrowser; }
+#if CROSSINK_INK_UI
+  // New UI: a category page first, then the category's rows drawn with InkUi.
+  bool inkCategoryPage = true;
+  static constexpr int INK_BACK_ID = 900;
+  static constexpr int INK_CATEGORY_ID = 800;
+  bool inkShowsCategoryPage() const {
+    return inkCategoryPage && !isFileBrowserView() && activeSubmenu == SettingAction::None;
+  }
+  void renderInk();
+  bool handleInkInput();
+  void openInkCategory(int index);
+#endif
 
  public:
   explicit SettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool dismissOnUpSwipe = false,

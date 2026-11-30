@@ -1,6 +1,9 @@
 #pragma once
 #include "CrossPointSettings.h"
 #include "fontIds.h"
+#if CROSSINK_INK_UI
+#include "components/InkTheme.h"
+#endif
 
 // Maps the uiScale setting to the FreeInkUI font slots. Small and body use the
 // same font so list labels and their values have the same visible size. Row
@@ -14,6 +17,15 @@ struct UIScaleSpec {
 
 inline UIScaleSpec uiScaleSpec() {
   UIScaleSpec spec{};
+#if CROSSINK_INK_UI
+  // Screens not redrawn with InkUi yet (FreeInkApp lists, popups, headers) take the new UI's Lexend sizes.
+  if (const ink::Theme* t = inkThemeIfBuilt()) {
+    spec.smallFontId = t->secondary.id;
+    spec.bodyFontId = t->body.id;
+    spec.titleFontId = t->cardTitle.id;
+    return spec;
+  }
+#endif
   switch (SETTINGS.uiScale) {
     case CrossPointSettings::UI_SCALE_SMALL:
       spec.bodyFontId = UI_10_FONT_ID;

@@ -15,6 +15,11 @@
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#if CROSSINK_INK_UI
+#include <InkUi.h>
+
+#include "components/InkTheme.h"
+#endif
 
 namespace fui = freeink::ui;
 
@@ -30,7 +35,10 @@ constexpr int SIDE_HINT_CLEARANCE = 6;
 int keyboardGap(const ThemeMetrics& metrics) { return std::max(metrics.keyboardKeySpacing, KEYBOARD_MIN_GAP); }
 
 int keyboardKeysHeight(const ThemeMetrics& metrics, const int rows, const bool hasTouch) {
-  const int keyHeight = hasTouch ? metrics.keyboardKeyHeight : BUTTON_KEY_HEIGHT;
+  int keyHeight = hasTouch ? metrics.keyboardKeyHeight : BUTTON_KEY_HEIGHT;
+#if CROSSINK_INK_UI
+  if (const auto* t = inkThemeIfBuilt()) keyHeight = ink::mm(*t, t->touch ? 7.5f : 5.0f);
+#endif
   return rows * keyHeight + (rows > 1 ? (rows - 1) * keyboardGap(metrics) : 0) + KEYBOARD_PANEL_PADDING * 2;
 }
 
@@ -1125,6 +1133,13 @@ void KeyboardEntryActivity::render(RenderLock&&) {
     props.background = fui::Paint::none();
     props.altHintRightPadding = 5;
   }
+#if CROSSINK_INK_UI
+  // New UI: keys on white paper under a rule, not on a dithered panel.
+  if (const auto* t = inkThemeIfBuilt()) {
+    props.background = fui::Paint::none();
+    renderer.fillRect(kbRect.x, kbRect.y, kbRect.width, t->border, true);
+  }
+#endif
   frame.target().fill(kbRect, props.background);
   // The SDK fills the keys rect with this paint too. The outer fill already
   // covers it and the surrounding panel, so avoid drawing that area twice.

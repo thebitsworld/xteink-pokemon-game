@@ -526,9 +526,19 @@ static void processSourceRow(BmpConvertCtx* ctx, const uint8_t* srcRow, int y) {
 // in left-to-right, top-to-bottom order (baseline JPEG).
 // Accumulates columns into mcuBuf; once the last column arrives (completing the MCU
 // row), applies scaling + dithering and writes packed BMP rows to bmpOut.
+bool (*s_cancelCheck)(void*) = nullptr;
+void* s_cancelContext = nullptr;
+bool s_cancelled = false;
+uint16_t s_cancelPoll = 0;
+
 int bmpDrawCallback(JPEGDRAW* pDraw) {
   auto* ctx = reinterpret_cast<BmpConvertCtx*>(pDraw->pUser);
   if (!ctx || ctx->error) return 0;
+  if (s_cancelCheck && (++s_cancelPoll & 7) == 0 && s_cancelCheck(s_cancelContext)) {
+    s_cancelled = true;
+    ctx->error = true;
+    return 0;
+  }
 
   const uint8_t* pixels = reinterpret_cast<uint8_t*>(pDraw->pPixels);
   const int stride = pDraw->iWidth;
@@ -735,6 +745,14 @@ bool finishOutput(BmpConvertCtx& ctx) {
 }  // namespace
 
 // Internal implementation with configurable target size and bit depth
+void JpegToBmpConverter::setCancelCheck(bool (*check)(void* context), void* context) {
+  s_cancelCheck = check;
+  s_cancelContext = context;
+  s_cancelPoll = 0;
+}
+
+bool JpegToBmpConverter::wasCancelled() { return s_cancelled; }
+
 bool JpegToBmpConverter::jpegFileToBmpStreamInternal(FsFile& jpegFile, Print& bmpOut, int targetWidth, int targetHeight,
                                                      bool oneBit, bool crop, bool adaptiveContain,
                                                      ImageToneProfile toneProfile, const JpegThumbnailTarget* second) {
@@ -743,6 +761,7 @@ bool JpegToBmpConverter::jpegFileToBmpStreamInternal(FsFile& jpegFile, Print& bm
     return false;
   }
 
+  s_cancelled = false;
   // Progressive JPEGs (SOF2) must use JPEG_SCALE_EIGHTH — the only mode safe with the MCU_SKIP patch.
   // The 1/8-scale output is then passed through the custom scaler to reach the target dimensions.
   const bool progressive = isProgressiveJpeg(jpegFile);
@@ -775,9 +794,27 @@ bool JpegToBmpConverter::jpegFileToBmpStreamInternal(FsFile& jpegFile, Print& bm
     return false;
   }
 
-  const int effectiveSrcW = progressive ? (srcWidth + 7) / 8 : srcWidth;
-  const int effectiveSrcH = progressive ? (srcHeight + 7) / 8 : srcHeight;
-  const int decodeFlags = progressive ? JPEG_SCALE_EIGHTH : 0;
+  // Baseline JPEGs decode at the largest 1/2, 1/4 or 1/8 scale that still covers every requested box (both of a
+  // thumbnail pair): a 536x800 cover for a 195x292 cell decodes at 268x400 with the same result after the scaler,
+  // and the MCU row buffer shrinks with it.
+  int scaleShift = progressive ? 3 : 0;
+  const int needW = std::max(targetWidth, second ? second->width : 0);
+  const int needH = std::max(targetHeight, second ? second->height : 0);
+  if (!progressive && targetWidth > 0 && targetHeight > 0) {
+    while (scaleShift < 3) {
+      const int next = scaleShift + 1;
+      if (((srcWidth + (1 << next) - 1) >> next) < needW || ((srcHeight + (1 << next) - 1) >> next) < needH) break;
+      scaleShift = next;
+    }
+  }
+  const int effectiveSrcW = (srcWidth + (1 << scaleShift) - 1) >> scaleShift;
+  const int effectiveSrcH = (srcHeight + (1 << scaleShift) - 1) >> scaleShift;
+  static constexpr int SCALE_FLAGS[] = {0, JPEG_SCALE_HALF, JPEG_SCALE_QUARTER, JPEG_SCALE_EIGHTH};
+  const int decodeFlags = SCALE_FLAGS[scaleShift];
+  if (scaleShift > 0 && !progressive) {
+    LOG_DBG("JPG", "Scaled decode 1/%d: %dx%d -> %dx%d", 1 << scaleShift, srcWidth, srcHeight, effectiveSrcW,
+            effectiveSrcH);
+  }
 
   Arena scratch;
   BmpConvertCtx ctx{};
@@ -808,6 +845,10 @@ bool JpegToBmpConverter::jpegFileToBmpStreamInternal(FsFile& jpegFile, Print& bm
 
   rc = jpeg->decode(0, 0, decodeFlags);
 
+  if (s_cancelled) {
+    LOG_DBG("JPG", "JPEG decode stopped for input");
+    return false;
+  }
   if (rc != 1) {
     // Include the image shape so a one-off decode failure can be triaged from
     // serial without pulling the file: progressive vs baseline distinguishes a
