@@ -9,6 +9,9 @@
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "fontIds.h"
+#if CROSSINK_INK_UI
+#include "components/InkTheme.h"
+#endif
 
 namespace fui = freeink::ui;
 namespace {
@@ -25,8 +28,17 @@ constexpr int CONTROL_PADDING = 12;
 constexpr int CORNER_RADIUS = 2;
 constexpr int STEP_SIZE = 32;
 constexpr int VALUE_WIDTH = 44;
-constexpr int PANEL_HEIGHT =
-    EDGE_COUNT * ROW_HEIGHT + (EDGE_COUNT - 1) * ROW_GAP + SECTION_GAP + BUTTON_HEIGHT + ROW_GAP + BUTTON_HEIGHT;
+// New UI: these were pixels for the 219 PPI X4; scale them to the panel's density.
+int16_t S(const int px) {
+#if CROSSINK_INK_UI
+  if (const auto* t = inkThemeIfBuilt()) return static_cast<int16_t>(px * t->ppi / 175);
+#endif
+  return static_cast<int16_t>(px);
+}
+int panelHeight() {
+  return EDGE_COUNT * S(ROW_HEIGHT) + (EDGE_COUNT - 1) * S(ROW_GAP) + S(SECTION_GAP) + S(BUTTON_HEIGHT) + S(ROW_GAP) +
+         S(BUTTON_HEIGHT);
+}
 constexpr fui::ActionId ACTION_CONTROL = 1;
 constexpr StrId ROW_LABELS[] = {StrId::STR_TOP,       StrId::STR_RIGHT_EDGE,        StrId::STR_BOTTOM,
                                 StrId::STR_LEFT_EDGE, StrId::STR_CALIBRATION_RESET, StrId::STR_SAVE,
@@ -35,24 +47,32 @@ constexpr StrId ROW_LABELS[] = {StrId::STR_TOP,       StrId::STR_RIGHT_EDGE,    
 // Selected controls get a light fill and a heavier outline; an edge being
 // edited is outlined heavier still so Up/Down visibly change its value.
 void drawControlFrame(const GfxRenderer& renderer, const fui::Rect& bounds, const bool selected, const bool editing) {
+#if CROSSINK_INK_UI
+  // New UI: no grey fill; the outline alone grows with selection and editing.
+  if (const auto* t = inkThemeIfBuilt()) {
+    renderer.drawRoundedRect(bounds.x, bounds.y, bounds.width, bounds.height,
+                             editing ? t->focus + 1 : (selected ? t->focus : t->border), t->radius, true);
+    return;
+  }
+#endif
   if (selected) {
-    renderer.fillRoundedRect(bounds.x, bounds.y, bounds.width, bounds.height, CORNER_RADIUS, Color::LightGray);
+    renderer.fillRoundedRect(bounds.x, bounds.y, bounds.width, bounds.height, S(CORNER_RADIUS), Color::LightGray);
   }
   renderer.drawRoundedRect(bounds.x, bounds.y, bounds.width, bounds.height, editing ? 3 : (selected ? 2 : 1),
-                           CORNER_RADIUS, true);
+                           S(CORNER_RADIUS), true);
 }
 
 // Drawn with lines rather than "-"/"+" glyphs so both marks share a center.
 void drawStepButton(const GfxRenderer& renderer, const int x, const int y, const bool plus, const bool active) {
   if (active) {
-    renderer.fillRoundedRect(x, y, STEP_SIZE, STEP_SIZE, CORNER_RADIUS, Color::Black);
+    renderer.fillRoundedRect(x, y, S(STEP_SIZE), S(STEP_SIZE), S(CORNER_RADIUS), Color::Black);
   } else {
-    renderer.fillRoundedRect(x, y, STEP_SIZE, STEP_SIZE, CORNER_RADIUS, Color::White);
-    renderer.drawRoundedRect(x, y, STEP_SIZE, STEP_SIZE, 1, CORNER_RADIUS, true);
+    renderer.fillRoundedRect(x, y, S(STEP_SIZE), S(STEP_SIZE), S(CORNER_RADIUS), Color::White);
+    renderer.drawRoundedRect(x, y, S(STEP_SIZE), S(STEP_SIZE), 1, S(CORNER_RADIUS), true);
   }
-  constexpr int MARK = 12;
-  const int cx = x + STEP_SIZE / 2;
-  const int cy = y + STEP_SIZE / 2;
+  const int MARK = S(12);
+  const int cx = x + S(STEP_SIZE) / 2;
+  const int cy = y + S(STEP_SIZE) / 2;
   renderer.fillRect(cx - MARK / 2, cy - 1, MARK, 2, !active);
   if (plus) renderer.fillRect(cx - 1, cy - MARK / 2, 2, MARK, !active);
 }
@@ -205,7 +225,7 @@ void ScreenCalibrationActivity::calibrationScreen(UiApp::ScreenType& screen, voi
   const auto& renderer = self.renderer;
   const auto safe = screen.device().safeRect();
   const int lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
-  const int panelY = (screen.device().height - PANEL_HEIGHT) / 2;
+  const int panelY = (screen.device().height - panelHeight()) / 2;
   auto text = screen.theme().smallText;
   text.maxLines = 4;
   text.align = fui::TextAlign::Center;
@@ -220,31 +240,31 @@ void ScreenCalibrationActivity::calibrationScreen(UiApp::ScreenType& screen, voi
   // Edge rows: label on the left, a [-] value [+] stepper on the right.
   for (int row = 0; row < EDGE_COUNT; ++row) {
     const auto bounds =
-        fui::Rect{safe.x, static_cast<int16_t>(panelY + row * (ROW_HEIGHT + ROW_GAP)), safe.width, ROW_HEIGHT};
+        fui::Rect{safe.x, static_cast<int16_t>(panelY + row * (S(ROW_HEIGHT) + S(ROW_GAP))), safe.width, S(ROW_HEIGHT)};
     const bool selected = self.selected == row;
     const bool editing = selected && self.editing;
     drawControlFrame(renderer, bounds, selected, editing);
-    const int textY = bounds.y + (ROW_HEIGHT - lineHeight) / 2;
-    renderer.drawText(UI_10_FONT_ID, bounds.x + CONTROL_PADDING, textY, I18N.get(ROW_LABELS[row]), true,
+    const int textY = bounds.y + (S(ROW_HEIGHT) - lineHeight) / 2;
+    renderer.drawText(UI_10_FONT_ID, bounds.x + S(CONTROL_PADDING), textY, I18N.get(ROW_LABELS[row]), true,
                       selected ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR);
 
-    const int stepY = bounds.y + (ROW_HEIGHT - STEP_SIZE) / 2;
-    const int plusX = bounds.right() - CONTROL_PADDING / 2 - STEP_SIZE;
-    const int valueX = plusX - VALUE_WIDTH;
-    const int minusX = valueX - STEP_SIZE;
+    const int stepY = bounds.y + (S(ROW_HEIGHT) - S(STEP_SIZE)) / 2;
+    const int plusX = bounds.right() - S(CONTROL_PADDING) / 2 - S(STEP_SIZE);
+    const int valueX = plusX - S(VALUE_WIDTH);
+    const int minusX = valueX - S(STEP_SIZE);
     drawStepButton(renderer, minusX, stepY, false, editing);
     drawStepButton(renderer, plusX, stepY, true, editing);
     char value[8];
     std::snprintf(value, sizeof(value), "%u", self.draft.edges[row]);
     const auto valueStyle = editing ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     renderer.drawText(UI_10_FONT_ID,
-                      valueX + (VALUE_WIDTH - renderer.getTextWidth(UI_10_FONT_ID, value, valueStyle)) / 2, textY,
+                      valueX + (S(VALUE_WIDTH) - renderer.getTextWidth(UI_10_FONT_ID, value, valueStyle)) / 2, textY,
                       value, true, valueStyle);
 
     // Generous touch targets: each half of the stepper spans the full row height.
-    const auto valueCenter = static_cast<int16_t>(valueX + VALUE_WIDTH / 2);
-    const fui::Rect decrease{static_cast<int16_t>(minusX - CONTROL_PADDING / 2), bounds.y,
-                             static_cast<int16_t>(valueCenter - minusX + CONTROL_PADDING / 2), bounds.height};
+    const auto valueCenter = static_cast<int16_t>(valueX + S(VALUE_WIDTH) / 2);
+    const fui::Rect decrease{static_cast<int16_t>(minusX - S(CONTROL_PADDING) / 2), bounds.y,
+                             static_cast<int16_t>(valueCenter - minusX + S(CONTROL_PADDING) / 2), bounds.height};
     const fui::Rect increase{valueCenter, bounds.y, static_cast<int16_t>(bounds.right() - valueCenter), bounds.height};
     const fui::Rect label{bounds.x, bounds.y, static_cast<int16_t>(decrease.x - bounds.x), bounds.height};
     screen.frame().hit(label, ACTION_CONTROL, static_cast<int16_t>(row), fui::InputTouch);
@@ -253,14 +273,14 @@ void ScreenCalibrationActivity::calibrationScreen(UiApp::ScreenType& screen, voi
   }
 
   // Actions: Reset spans the width; Save and Cancel share the row below it.
-  const int resetY = panelY + EDGE_COUNT * ROW_HEIGHT + (EDGE_COUNT - 1) * ROW_GAP + SECTION_GAP;
-  const int buttonRowY = resetY + BUTTON_HEIGHT + ROW_GAP;
-  const int halfWidth = (safe.width - BUTTON_GAP) / 2;
+  const int resetY = panelY + EDGE_COUNT * S(ROW_HEIGHT) + (EDGE_COUNT - 1) * S(ROW_GAP) + S(SECTION_GAP);
+  const int buttonRowY = resetY + S(BUTTON_HEIGHT) + S(ROW_GAP);
+  const int halfWidth = (safe.width - S(BUTTON_GAP)) / 2;
   const fui::Rect buttons[] = {
-      fui::Rect{safe.x, static_cast<int16_t>(resetY), safe.width, BUTTON_HEIGHT},
-      fui::Rect{safe.x, static_cast<int16_t>(buttonRowY), static_cast<int16_t>(halfWidth), BUTTON_HEIGHT},
+      fui::Rect{safe.x, static_cast<int16_t>(resetY), safe.width, S(BUTTON_HEIGHT)},
+      fui::Rect{safe.x, static_cast<int16_t>(buttonRowY), static_cast<int16_t>(halfWidth), S(BUTTON_HEIGHT)},
       fui::Rect{static_cast<int16_t>(safe.right() - halfWidth), static_cast<int16_t>(buttonRowY),
-                static_cast<int16_t>(halfWidth), BUTTON_HEIGHT},
+                static_cast<int16_t>(halfWidth), S(BUTTON_HEIGHT)},
   };
   for (int i = 0; i < 3; ++i) {
     const int row = EDGE_COUNT + i;
@@ -269,14 +289,14 @@ void ScreenCalibrationActivity::calibrationScreen(UiApp::ScreenType& screen, voi
     drawControlFrame(renderer, bounds, selected, false);
     const char* label = I18N.get(ROW_LABELS[row]);
     const auto style = selected || row == ROW_SAVE ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
-    const auto fitted = renderer.truncatedText(UI_10_FONT_ID, label, bounds.width - CONTROL_PADDING, style);
+    const auto fitted = renderer.truncatedText(UI_10_FONT_ID, label, bounds.width - S(CONTROL_PADDING), style);
     renderer.drawText(UI_10_FONT_ID,
                       bounds.x + (bounds.width - renderer.getTextWidth(UI_10_FONT_ID, fitted.c_str(), style)) / 2,
-                      bounds.y + (BUTTON_HEIGHT - lineHeight) / 2, fitted.c_str(), true, style);
+                      bounds.y + (S(BUTTON_HEIGHT) - lineHeight) / 2, fitted.c_str(), true, style);
     screen.frame().hit(bounds, ACTION_CONTROL, static_cast<int16_t>(row), fui::InputTouch);
   }
 
-  const int noteY = buttonRowY + BUTTON_HEIGHT + SECTION_GAP;
+  const int noteY = buttonRowY + S(BUTTON_HEIGHT) + S(SECTION_GAP);
   const int noteBottom =
       std::min<int>(safe.bottom(), renderer.getScreenHeight() - UITheme::getButtonHintsReserve(renderer));
   const auto noteRect =

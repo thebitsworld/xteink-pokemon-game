@@ -10,6 +10,8 @@ class GfxRenderer;
 
 // The new UI's theme for the device this firmware runs on (millimetre sizes picked by panel and touch).
 const ink::Theme& inkTheme(const GfxRenderer& renderer);
+// The theme once inkTheme() has built it (the first new-UI render), else nullptr.
+const ink::Theme* inkThemeIfBuilt();
 
 // Status line of every new-UI screen: RTC time (and date once synced) left, battery right.
 void drawInkStatusBar(const GfxRenderer& renderer);

@@ -15,9 +15,14 @@
 #include <cstdio>
 #include <cstring>
 
+namespace {
+ink::Theme theme;
+bool built = false;
+}  // namespace
+
+const ink::Theme* inkThemeIfBuilt() { return built ? &theme : nullptr; }
+
 const ink::Theme& inkTheme(const GfxRenderer& renderer) {
-  static ink::Theme theme;
-  static bool built = false;
   if (built) return theme;
   ink::FontIds fonts;
   fonts.lexend10 = LEXENDDECA_10_FONT_ID;

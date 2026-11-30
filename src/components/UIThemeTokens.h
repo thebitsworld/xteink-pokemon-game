@@ -13,6 +13,9 @@
 #include "AppCapabilities.h"
 #include "CrossPointSettings.h"
 #include "UITheme.h"
+#if CROSSINK_INK_UI
+#include "components/InkTheme.h"
+#endif
 
 namespace UiThemeTokensDetail {
 inline int16_t scaledListMetric(const int metric) {
@@ -37,6 +40,9 @@ enum class UiListRowType : uint8_t {
 
 inline int16_t uiListRowHeight(const freeink::ui::ThemeTokens& tokens, const UiListRowType rowType) {
   if (gpio.hasTouch()) return tokens.rowHeight;
+#if CROSSINK_INK_UI
+  if (inkThemeIfBuilt()) return tokens.rowHeight;
+#endif
 
   const ThemeMetrics& metrics = UITheme::getInstance().getMetrics();
   switch (rowType) {
@@ -85,6 +91,29 @@ inline const char* uiListSectionHeaderLabel(std::string& storage, const char* la
 // Merges the active UITheme's shape with uiScale-derived sizes. Touch builds
 // retain FreeInkUI's larger font-derived rows; button devices use the theme's
 // compact one-line/two-line metrics, scaled with the selected UI font size.
+#if CROSSINK_INK_UI
+// Keys and keypad buttons in the new UI: white with an ink outline and rounded corners, pressed/selected in black.
+inline freeink::ui::StyleSet inkKeyStyles(const ink::Theme& t) {
+  namespace fui = freeink::ui;
+  fui::StyleSet styles;
+  styles.explicitlySet = true;
+  fui::BoxStyle normal;
+  normal.background = fui::Paint::solid(fui::Color::White);
+  normal.foreground = fui::Paint::solid(fui::Color::Black);
+  normal.border = fui::Paint::solid(fui::Color::Black);
+  normal.borderWidth = static_cast<uint8_t>(t.border);
+  normal.radius = static_cast<uint8_t>(t.radius);
+  fui::BoxStyle inverted = normal;
+  inverted.background = fui::Paint::solid(fui::Color::Black);
+  inverted.foreground = fui::Paint::solid(fui::Color::White);
+  styles.normal = normal;
+  styles.selected = styles.focused = styles.active = inverted;
+  styles.disabled = normal;
+  styles.disabled.border = fui::Paint::none();
+  return styles;
+}
+#endif
+
 inline freeink::ui::ThemeTokens uiThemeTokens(const freeink::ui::GfxRendererTarget& target) {
   namespace fui = freeink::ui;
   const ThemeMetrics& metrics = UITheme::getInstance().getMetrics();
@@ -106,5 +135,49 @@ inline freeink::ui::ThemeTokens uiThemeTokens(const freeink::ui::GfxRendererTarg
   tokens.headerUnderline = static_cast<uint8_t>(metrics.headerUnderlineSize);
   tokens.headerTitleAlign = static_cast<fui::TextAlign>(metrics.headerTitleAlign);
   tokens.bodyText.bold = metrics.listTitleBold;
+#if CROSSINK_INK_UI
+  // Screens still built on FreeInkUI follow the new UI: millimetre rows with hairline dividers, black selection on
+  // button devices, square rows, rounded controls and sheets.
+  if (const auto* ink = inkThemeIfBuilt()) {
+    tokens.rowHeight = static_cast<int16_t>(ink->rowH);
+    tokens.minTouchSize = static_cast<int16_t>(ink->rowH);
+    tokens.listMinRowHeight = static_cast<int16_t>(ink->rowH);
+    tokens.listTouchMinRowHeight = static_cast<int16_t>(ink->rowH);
+    tokens.listRowPaddingY = static_cast<int16_t>(ink->pad / 2);
+    tokens.listTouchRowPaddingY = static_cast<int16_t>(ink->pad / 2);
+    tokens.listTouchRowGap = 0;
+    tokens.listRowGap = 0;
+    tokens.listRowRadius = 0;
+    tokens.listSeparator = fui::Paint::solid(fui::Color::Black);
+    tokens.listInset = static_cast<int16_t>(ink->margin);
+    tokens.listSidePadding = static_cast<int16_t>(ink->pad / 2);
+    tokens.listSelectionStyle = fui::SelectionStyle::InvertFill;
+    tokens.listScrollWidth = static_cast<int16_t>(ink->border);
+    tokens.listScrollSide = 0;
+    tokens.headerHeight = static_cast<int16_t>(ink->controlH + ink->gap);
+    tokens.headerSidePadding = static_cast<int16_t>(ink->margin);
+    tokens.headerUnderline = static_cast<uint8_t>(ink->border);
+    tokens.headerTitleAlign = fui::TextAlign::Left;
+    tokens.titleText.bold = true;
+    tokens.bodyText.bold = false;
+    tokens.controlRadius = static_cast<uint8_t>(ink->radius);
+    tokens.sheetRadius = static_cast<uint8_t>(ink->radius * 2);
+    // Buttons and keys: rounded, ink outline, focus in solid black (the default dithered grey reads as dirt).
+    for (auto* set : {&tokens.button, &tokens.key}) {
+      set->focused = set->selected;
+      for (auto* box : {&set->normal, &set->selected, &set->focused, &set->active, &set->disabled}) {
+        box->radius = static_cast<uint8_t>(ink->radius);
+        if (set == &tokens.key) {
+          box->border = fui::Paint::solid(fui::Color::Black);
+          box->borderWidth = static_cast<uint8_t>(ink->border);
+        }
+      }
+    }
+    tokens.listRow.focused = tokens.listRow.selected;
+    tokens.textField.normal.borderWidth = static_cast<uint8_t>(ink->border);
+    tokens.textField.selected.borderWidth = static_cast<uint8_t>(ink->border + 1);
+    tokens.textField.normal.radius = tokens.textField.selected.radius = static_cast<uint8_t>(ink->radius);
+  }
+#endif
   return tokens;
 }

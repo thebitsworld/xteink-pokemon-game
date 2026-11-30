@@ -1269,9 +1269,20 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   renderer.insertFont(INK_LEXEND_18_FONT_ID, lexenddeca18FontFamily);
   renderer.insertFont(INK_LEXEND_22_FONT_ID, lexenddeca22FontFamily);
 #endif
+#if CROSSINK_INK_LARGE_FONTS
+  // Screens not redrawn with InkUi yet still name the Inter UI sizes; at 297 PPI they were unreadably small, so the
+  // ids carry Lexend at the new UI's secondary/body/caption sizes (symbols still fall back to uiSymbols10).
+  static EpdFontFamily inkUi10(&lexenddeca14RegularFont, &lexenddeca14BoldFont, nullptr, nullptr, &uiSymbols10Font);
+  static EpdFontFamily inkUi12(&lexenddeca16RegularFont, &lexenddeca16BoldFont, nullptr, nullptr, &uiSymbols10Font);
+  static EpdFontFamily inkSmall(&lexenddeca12RegularFont, &lexenddeca12BoldFont, nullptr, nullptr, &uiSymbols10Font);
+  renderer.insertFont(UI_10_FONT_ID, inkUi10);
+  renderer.insertFont(UI_12_FONT_ID, inkUi12);
+  renderer.insertFont(SMALL_FONT_ID, inkSmall);
+#else
   renderer.insertFont(UI_10_FONT_ID, ui10FontFamily);
   renderer.insertFont(UI_12_FONT_ID, ui12FontFamily);
   renderer.insertFont(SMALL_FONT_ID, smallFontFamily);
+#endif
   if (loadReaderResources) {
     sdFontSystem.begin(renderer);
   } else {
