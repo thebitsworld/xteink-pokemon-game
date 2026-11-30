@@ -68,7 +68,7 @@ int textFit(const GfxRenderer& r, Font f, int x, int y, const char* s, int maxWi
 void textCentred(const GfxRenderer& r, Font f, int x, int w, int centreY, const char* s, bool black = true);
 
 // --- Icons (drawn with lines, any size) ------------------------------------
-enum class Icon : uint8_t { Today, Library, Pokemon, Apps, Settings, Book, Display, Gesture, Wifi, Device, Chevron, Back };
+enum class Icon : uint8_t { Today, Library, Pokemon, Apps, Settings, Book, Display, Gesture, Wifi, Device, Chevron, Back, Search, Folder };
 void icon(const GfxRenderer& r, Icon which, int cx, int cy, int size, int stroke, bool black = true);
 void triangle(const GfxRenderer& r, int cx, int cy, int size, bool pointRight, bool black = true);
 

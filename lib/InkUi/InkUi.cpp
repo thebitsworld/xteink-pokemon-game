@@ -219,6 +219,16 @@ void icon(const GfxRenderer& r, Icon which, int cx, int cy, int size, int stroke
       line(r, X(9), Y(5), X(16), cy, stroke, black);
       line(r, X(16), cy, X(9), Y(19), stroke, black);
       break;
+    case Icon::Search:
+      circle(r, X(10), Y(10), s * 6 / 24, stroke, black);
+      line(r, X(15), Y(15), X(20), Y(20), stroke + 1, black);
+      break;
+    case Icon::Folder:
+      line(r, X(3), Y(6), X(9), Y(6), stroke, black);
+      line(r, X(9), Y(6), X(11), Y(8), stroke, black);
+      r.drawRoundedRect(X(3), Y(8), s * 18 / 24, s * 11 / 24, stroke, u + 1, black);
+      line(r, X(3), Y(6), X(3), Y(9), stroke, black);
+      break;
     case Icon::Back:
       line(r, X(15), Y(5), X(8), cy, stroke, black);
       line(r, X(8), cy, X(15), Y(19), stroke, black);

@@ -151,7 +151,8 @@ inline freeink::ui::ThemeTokens uiThemeTokens(const freeink::ui::GfxRendererTarg
     tokens.listSeparator = fui::Paint::solid(fui::Color::Black);
     tokens.listInset = static_cast<int16_t>(ink->margin);
     tokens.listSidePadding = static_cast<int16_t>(ink->pad / 2);
-    tokens.listSelectionStyle = fui::SelectionStyle::InvertFill;
+    // Touch lists have no cursor to show; a black row there reads as "pressed" and stays after the tap.
+    tokens.listSelectionStyle = ink->touch ? fui::SelectionStyle::Underline : fui::SelectionStyle::InvertFill;
     tokens.listScrollWidth = static_cast<int16_t>(ink->border);
     tokens.listScrollSide = 0;
     tokens.headerHeight = static_cast<int16_t>(ink->controlH + ink->gap);
