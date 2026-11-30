@@ -4,6 +4,7 @@
 #include <Epub.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
+#include <HalClock.h>
 #include <HalPowerManager.h>
 #include <HalStorage.h>
 #include <I18n.h>
@@ -68,6 +69,7 @@ void InkHomeActivity::onEnter() {
 
 void InkHomeActivity::loadData() {
   books_.clear();
+  RECENT_BOOKS.ensureLoaded();
   for (const auto& book : RECENT_BOOKS.getBooks()) {
     if (static_cast<int>(books_.size()) >= 1 + RECENT_SHOWN) break;
     if (RecentBooksStore::isMissing(book) || !Storage.exists(book.path.c_str())) continue;
@@ -315,8 +317,14 @@ void InkHomeActivity::render(RenderLock&&) {
   auto& touch = TouchRegistry::getInstance();
   renderer.clearScreen();
 
-  char clock[32] = "";
-  formatHeaderDateText(clock, sizeof(clock));
+  // Time from the RTC, then the date once a network sync has set it.
+  char clock[48] = "";
+  if (halClock.isAvailable()) halClock.formatTime(clock, sizeof(clock), SETTINGS.clockUtcOffsetQ, SETTINGS.clockFormat == 1);
+  char date[32];
+  if (formatHeaderDateText(date, sizeof(date))) {
+    const size_t used = strlen(clock);
+    snprintf(clock + used, sizeof(clock) - used, "%s%s", used ? " · " : "", date);
+  }
   char battery[8];
   snprintf(battery, sizeof(battery), "%u%%", static_cast<unsigned>(powerManager.getBatteryPercentage()));
   ink::statusBar(renderer, t, clock, battery);
@@ -393,7 +401,7 @@ void InkHomeActivity::render(RenderLock&&) {
 
   // Companion.
   if (pokemonShown_) {
-    const int petSize = ink::mm(t, 8.0f);
+    const int petSize = ink::mm(t, 12.0f);
     const int textH = renderer.getLineHeight(t.caption.id) + renderer.getLineHeight(t.cardTitle.id) +
                       renderer.getLineHeight(t.secondary.id);
     const int petH = std::max(petSize, textH) + 2 * t.pad;
@@ -401,7 +409,7 @@ void InkHomeActivity::render(RenderLock&&) {
     touch.add(Rect{x, y, w, petH}, COMPANION, TouchRegistry::Item);
     const int artX = x + t.pad, artY = y + (petH - petSize) / 2;
 #if defined(CROSSINK_ENABLE_POKEMON)
-    if (speciesId_ == 0 || !pokemon::drawPokemonSpeciesArt(renderer, speciesId_, false, Rect{artX, artY, petSize, petSize}, false)) {
+    if (speciesId_ == 0 || !pokemon::drawPokemonSpeciesArt(renderer, speciesId_, true, Rect{artX, artY, petSize, petSize}, false)) {
       ink::icon(renderer, ink::Icon::Pokemon, artX + petSize / 2, artY + petSize / 2, petSize, t.border);
     }
 #endif
