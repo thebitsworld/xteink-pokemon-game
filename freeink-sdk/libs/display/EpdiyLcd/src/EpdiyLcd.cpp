@@ -688,7 +688,7 @@ bool epdiyLcdDrawGray(const uint8_t* lsb, const uint8_t* msb, EpdiyLcdRefresh mo
 #if FREEINK_DEVICE_METALIO_PLUS
   // 深灰取 6：按 G1 实测 L*，6 级约等于 59% 墨量（3 级是 91%），最接近 2-bit 中「2/3 墨」的目标。
   // / Dark grey 6 on the Plus: by the L* measured on its glass (G1), level 6 is about 59% ink and level 3 91%; 6
-  // is the nearer to the two-thirds the 2-bit value stands for (tenor 261101_plus-chu-trang-net).
+  // is the nearer to the two-thirds the 2-bit value stands for (tenor note 261101, crisp text on white).
   constexpr uint8_t kDarkGray = 6;
 #else
   constexpr uint8_t kDarkGray = 3;   // 2-bit 值 1（深灰）/ 2-bit value 1 (dark)

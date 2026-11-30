@@ -104,12 +104,12 @@ void formatUptime(const uint32_t seconds, char* out, const size_t outSize) {
   const uint32_t hours = (seconds % 86400) / 3600;
   const uint32_t minutes = (seconds % 3600) / 60;
   if (days > 0) {
-    std::snprintf(out, outSize, "%lu ngày %lu giờ", static_cast<unsigned long>(days), static_cast<unsigned long>(hours));
+    std::snprintf(out, outSize, "%lu d %lu h", static_cast<unsigned long>(days), static_cast<unsigned long>(hours));
   } else if (hours > 0) {
-    std::snprintf(out, outSize, "%lu giờ %lu phút", static_cast<unsigned long>(hours),
+    std::snprintf(out, outSize, "%lu h %lu min", static_cast<unsigned long>(hours),
                   static_cast<unsigned long>(minutes));
   } else {
-    std::snprintf(out, outSize, "%lu phút", static_cast<unsigned long>(minutes));
+    std::snprintf(out, outSize, "%lu min", static_cast<unsigned long>(minutes));
   }
 }
 

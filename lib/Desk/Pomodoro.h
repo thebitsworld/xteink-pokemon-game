@@ -63,6 +63,6 @@ class Pomodoro {
   void finishPhase(uint32_t nowSec, bool completed);
 };
 
-const char* pomodoroPhaseLabel(Pomodoro::Phase phase);  // "Tập trung", "Nghỉ ngắn", ...
+const char* pomodoroPhaseLabel(Pomodoro::Phase phase);  // "Focus", "Short break", ...
 
 }  // namespace desk

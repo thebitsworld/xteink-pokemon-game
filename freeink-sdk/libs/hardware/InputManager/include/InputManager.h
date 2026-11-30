@@ -418,7 +418,7 @@ class InputManager {
   // every 30 s), writing only what differs, after taking DEVICE_MODE out of factory mode. Returns how many were
   // written back, -1 on a bus error.
   int plusEnsureTouchConfig(bool all, const char* why);
-  // Once per poll: queues and runs a reset of the touch chip while running (MetalioPlusLogic.h ChamResetChay).
+  // Once per poll: queues and runs a reset of the touch chip while running (MetalioPlusLogic.h TouchRuntimeReset).
   void plusTouchResetCheck(unsigned long now, bool gotData, bool finger);
   std::atomic<uint32_t> plusTouchModeFixes{0};  // successful DEVICE_MODE repairs
   bool plusTouchModeFailing = false;            // the last DEVICE_MODE repair failed (logged once)

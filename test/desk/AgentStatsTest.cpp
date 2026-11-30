@@ -77,11 +77,11 @@ TEST(AgentStats, Formatting) {
   desk::formatRate(482, buf, sizeof(buf));
   EXPECT_STREQ(buf, "482 B/s");
   desk::formatUptime(274000, buf, sizeof(buf));
-  EXPECT_STREQ(buf, "3 ngày 4 giờ");
+  EXPECT_STREQ(buf, "3 d 4 h");
   desk::formatUptime(10358, buf, sizeof(buf));
-  EXPECT_STREQ(buf, "2 giờ 52 phút");
+  EXPECT_STREQ(buf, "2 h 52 min");
   desk::formatUptime(500, buf, sizeof(buf));
-  EXPECT_STREQ(buf, "8 phút");
+  EXPECT_STREQ(buf, "8 min");
   EXPECT_EQ(desk::percentOf(13.8f, 31.7f), 44);
   EXPECT_EQ(desk::percentOf(1, 0), 0);
 }

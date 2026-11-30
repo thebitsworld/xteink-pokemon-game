@@ -16,9 +16,11 @@ namespace freeink {
 namespace metalio_plus {
 constexpr int I2C_SDA = 0;
 constexpr int I2C_SCL = 1;
-// Tần số của cả bus Plus (ft6336u 0x38, bộ mở rộng 0x20, PCF8563 0x51, BQ27220 0x55, TPS65185): 100 kHz như firmware hãng (bus/metalio_i2c1.c:151).
-// Lý do: lõi đặt tLOW 1,25 us ở 400 kHz (XTAL 40 MHz), datasheet PCF8563 bảng 30 đòi tối thiểu 1,3 us; ranh giới khoảng 384,6 kHz. Máy Vy ở 390 kHz
-// trả dữ liệu sai không báo lỗi, ở 400 kHz giao dịch hỏng và thanh ghi RTC đổi (19/11). Dựng thử 400 kHz thì sửa đúng hằng này.
+// Clock of the whole Plus bus (ft6336u 0x38, expander 0x20, PCF8563 0x51, BQ27220 0x55, TPS65185): 100 kHz, as the vendor
+// firmware (bus/metalio_i2c1.c:151). Why: the core sets tLOW to 1.25 us at 400 kHz (XTAL 40 MHz), while the PCF8563
+// datasheet (table 30) asks for at least 1.3 us; the limit is about 384.6 kHz. The Vy unit at 390 kHz returned wrong data
+// with no error, and at 400 kHz transactions failed and the RTC registers changed (2026-11-19). To try 400 kHz, change
+// this constant and nothing else.
 constexpr uint32_t I2C_HZ = 100000;
 constexpr int EXPANDER_INT_GPIO = 2;  // TCA INT, wired-AND with the accelerometer INT1
 // The vendor probes these in order and takes the first that answers.
@@ -62,9 +64,9 @@ inline std::recursive_mutex& i2cLock() {
   return lock;
 }
 
-inline bool& i2cBanDo() {  // lệnh liền trước hỏng mà chưa dựng lại bus (đọc TPS, lượt ghi hỏng)
-  static bool ban = false;
-  return ban;
+inline bool& i2cBusDirty() {  // the previous command failed and the bus has not been rebuilt since (a TPS read, a failed write)
+  static bool dirty = false;
+  return dirty;
 }
 
 inline bool writeRegister8(uint8_t addr, uint8_t reg, uint8_t value) {
@@ -73,7 +75,7 @@ inline bool writeRegister8(uint8_t addr, uint8_t reg, uint8_t value) {
   Wire.write(reg);
   Wire.write(value);
   const bool ok = Wire.endTransmission() == 0;
-  if (!ok) i2cBanDo() = true;
+  if (!ok) i2cBusDirty() = true;
   return ok;
 }
 
@@ -88,55 +90,59 @@ inline void readFailed(uint8_t addr, uint8_t reg) {
     ++skipped;
     return;
   }
-  Serial.printf("APP i2c doc_loi addr=0x%02x reg=0x%02x bo=%u\n", addr, reg, skipped);
+  Serial.printf("APP i2c read_error addr=0x%02x reg=0x%02x held=%u\n", addr, reg, skipped);
   logged = true, lastMs = now, skipped = 0;
 }
 
-// Dựng lại bus sau một lần đọc hỏng. Trên IDF 6.1, i2c_master sau lượt đọc NACK hay hết giờ giữ lại trạng thái đọc (contains_read,
-// read_buf_pos, read_len_static); giao dịch kế tiếp mà ngắt nhận chạy cho nó, nhất là lượt dò 0 byte i2c_master_probe (mảng lệnh 2 phần tử
-// trên ngăn xếp của chính nó), ghi vào chỗ vượt mảng: Store access fault (máy Vy 19/11, 2 trên 9 lần khởi động mềm, sau đó 7/12). Wire.end()
-// hủy bus của driver nên xóa trạng thái đó; Wire.begin() dựng lại cùng chân và tần số, hạn chờ của Wire giữ nguyên.
-// Gọi dưới i2cLock. Khóa này giữ từng giao dịch, không giữ cả chuỗi nguồn màn (BoardMetalioPlus.cpp:189-257, 433-455): một lượt dựng lại do
-// chip khác vẫn có thể chen giữa 2 bước của chuỗi TPS. ma: mã lỗi, 0 khi đọc thiếu byte, -1 khi dựng lại vì lệnh liền trước hỏng.
-// Trả true chỉ khi end() và begin() đều thành. Driver chối hủy (i2c_del_master_bus) thì Wire.end() vẫn đã trả 2 bộ đệm và Wire.begin() báo
-// "already started" mà không cấp lại: bus chết tới lần khởi động kế; hàm thử end() lần 2, không gọi begin() khi hủy không thành, và dòng nhật ký
-// nói thật (huy=0, dung_lai=0); lần hỏng có nhịp giới hạn riêng, dòng đầu luôn in.
-// Tổng số lần dựng lại bus từ lúc lên (kể cả lần hỏng), cho TUKIEM và dòng nhật ký.
-inline uint32_t& i2cSoLanDungLai() {
-  static uint32_t tong = 0;
-  return tong;
+// Rebuilds the bus after a failed read. On IDF 6.1, i2c_master keeps its read state after a read that NACKs or times out
+// (contains_read, read_buf_pos, read_len_static); the next transaction its receive interrupt runs for, above all the
+// 0-byte probe of i2c_master_probe (a 2-entry command array on its own stack), writes past the array: Store access fault
+// (the Vy unit 2026-11-19, 2 of 9 soft restarts, then 7 of 12). Wire.end() deletes the driver's bus, which clears that
+// state; Wire.begin() builds it again on the same pins and clock, and Wire's timeout is kept.
+// Call under i2cLock. That lock holds each transaction, not the whole panel power sequence (BoardMetalioPlus.cpp:189-257,
+// 433-455): a rebuild caused by another chip can still come between 2 steps of the TPS sequence. code: the error code, 0
+// for a short read, -1 for a rebuild because the previous command failed.
+// True only when both end() and begin() succeed. When the driver refuses the delete (i2c_del_master_bus), Wire.end() has
+// still freed its 2 buffers and Wire.begin() reports "already started" without allocating them again: the bus stays dead
+// until the next boot. So end() is tried a second time, begin() is not called when the delete failed, and the log line
+// says what happened (freed=0, rebuilt=0); failures have a rate limit of their own, and the first line always prints.
+// Bus rebuilds since power-up (failed ones included), for the self-check log and the log line.
+inline uint32_t& i2cRebuildCount() {
+  static uint32_t total = 0;
+  return total;
 }
 
-inline bool i2cDungLai(uint8_t addr, int ma) {
-  // Giới hạn nhịp 1 dòng mỗi giây, riêng cho lần thành và lần hỏng (bus chết hẳn thì mỗi lệnh hỏng thêm 1 dòng): dòng đầu mỗi loại luôn in,
-  // các dòng bị giữ lại được đếm vào bo=.
+inline bool i2cRebuildBus(uint8_t addr, int code) {
+  // At most 1 line a second, paced apart for successes and failures (a dead bus adds 1 line per failed command): the first
+  // line of each kind always prints, the lines held back are counted in held=.
   static unsigned long lastMs[2] = {0, 0};
   static unsigned skipped[2] = {0, 0};
   static bool logged[2] = {false, false};
   std::lock_guard<std::recursive_mutex> guard(i2cLock());
-  ++i2cSoLanDungLai();
+  ++i2cRebuildCount();
   const uint16_t timeOut = Wire.getTimeOut();
-  bool huy = Wire.end();
-  if (!huy) huy = Wire.end();
-  const bool dung = huy && Wire.begin(I2C_SDA, I2C_SCL, I2C_HZ);
-  if (huy) Wire.setTimeOut(timeOut);
-  if (dung) i2cBanDo() = false;
-  const int k = dung ? 0 : 1;
+  bool freed = Wire.end();
+  if (!freed) freed = Wire.end();
+  const bool rebuilt = freed && Wire.begin(I2C_SDA, I2C_SCL, I2C_HZ);
+  if (freed) Wire.setTimeOut(timeOut);
+  if (rebuilt) i2cBusDirty() = false;
+  const int k = rebuilt ? 0 : 1;
   const unsigned long now = millis();
   if (logged[k] && now - lastMs[k] < 1000) {
     ++skipped[k];
   } else {
-    Serial.printf("APP i2c loi dc=0x%02x ma=%d huy=%d dung_lai=%d bo=%u tong=%u\n", addr, ma, huy ? 1 : 0, dung ? 1 : 0, skipped[k],
-                  static_cast<unsigned>(i2cSoLanDungLai()));
+    Serial.printf("APP i2c error addr=0x%02x code=%d freed=%d rebuilt=%d held=%u total=%u\n", addr, code, freed ? 1 : 0,
+                  rebuilt ? 1 : 0, skipped[k], static_cast<unsigned>(i2cRebuildCount()));
     logged[k] = true, lastMs[k] = now, skipped[k] = 0;
   }
-  return dung;
+  return rebuilt;
 }
 
-// Trước lượt dò 0 byte (chỗ driver sập): lệnh liền trước hỏng mà chưa dựng lại bus thì dựng lại trước.
-inline void i2cDungLaiNeuBan(uint8_t addr) {
+// Before a 0-byte probe (where the driver crashes): when the previous command failed and the bus has not been rebuilt
+// since, rebuild it first.
+inline void i2cRebuildBusIfDirty(uint8_t addr) {
   std::lock_guard<std::recursive_mutex> guard(i2cLock());
-  if (i2cBanDo()) i2cDungLai(addr, -1);
+  if (i2cBusDirty()) i2cRebuildBus(addr, -1);
 }
 
 inline bool readRegisters(uint8_t addr, uint8_t reg, uint8_t* out, uint8_t len) {
@@ -146,10 +152,11 @@ inline bool readRegisters(uint8_t addr, uint8_t reg, uint8_t* out, uint8_t len) 
   if (Wire.endTransmission(false) != 0) return readFailed(addr, reg), false;
   if (Wire.requestFrom(addr, len, static_cast<uint8_t>(true)) != len) {
     while (Wire.available()) Wire.read();
-    // TPS65185 từ chối đọc khi còn ngủ là một phần của bắt tay thức dậy, chuỗi nguồn màn tự xử; không dựng lại giữa chuỗi. Đánh dấu bận để
-    // lượt dò kế tiếp dựng lại trước (i2cDungLaiNeuBan).
-    if (addr != TPS_ADDR) i2cDungLai(addr, 0);
-    else i2cBanDo() = true;
+    // A TPS65185 that refuses reads while still asleep is part of its wake handshake, which the panel power sequence
+    // handles itself: no rebuild in the middle of the sequence. Mark the bus dirty so the next probe rebuilds it first
+    // (i2cRebuildBusIfDirty).
+    if (addr != TPS_ADDR) i2cRebuildBus(addr, 0);
+    else i2cBusDirty() = true;
     return readFailed(addr, reg), false;
   }
   for (uint8_t i = 0; i < len; ++i) out[i] = static_cast<uint8_t>(Wire.read());
@@ -166,7 +173,7 @@ inline bool expanderWrite16(uint8_t reg, uint16_t value) {
   Wire.write(static_cast<uint8_t>(value));
   Wire.write(static_cast<uint8_t>(value >> 8));
   const bool ok = Wire.endTransmission() == 0;
-  if (!ok) i2cBanDo() = true;
+  if (!ok) i2cBusDirty() = true;
   return ok;
 }
 

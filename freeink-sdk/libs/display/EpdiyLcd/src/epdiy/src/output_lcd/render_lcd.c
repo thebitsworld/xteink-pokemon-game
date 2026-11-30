@@ -32,8 +32,8 @@
 // declare vector optimized line mask application.
 void epd_apply_line_mask_VE(uint8_t* line, const uint8_t* mask, int mask_len);
 
-#ifdef MA_HOST
-void ma_line_claimed(int l);
+#ifdef VP_HOST
+void vp_line_claimed(int l);
 #endif
 
 __attribute__((optimize("O3"))) static bool IRAM_ATTR
@@ -320,8 +320,8 @@ lcd_calculate_frame(RenderContext_t* ctx, int thread_id) {
 
     while (l = atomic_fetch_add(&ctx->lines_prepared, 1), l < ctx->lines_total) {
         ctx->line_threads[l] = thread_id;
-#ifdef MA_HOST
-        ma_line_claimed(l);  // host build only (test/host/man_ao.c): the owner above is written
+#ifdef VP_HOST
+        vp_line_claimed(l);  // host build only (test/host/virtual_panel.c): the owner above is written
 #endif
 
         // queue is sufficiently filled to fill both bounce buffers, frame

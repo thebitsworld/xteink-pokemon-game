@@ -87,7 +87,7 @@ inline bool shouldCutBatfet(BatfetGuard& g, int32_t vbatMv, bool vbusKnown, uint
 // The hold task is built only with FREEINK_PLUS_CHARGER_WRITE=1. FREEINK_PLUS_CHARGER_ICHG writes VREG once at boot.
 // VREG code = mV / 10: bits 4:0 in REG 0x04 [7:3], bits 8:5 in REG 0x05 [3:0]
 // (cx25601n.cc set_vreg_hw_mv). The vendor holds 4,400 mV (hw_init_defaults),
-// right only for a 4.4 V cell; owner 24/11 13:50 follows the vendor until the pack label says otherwise.
+// right only for a 4.4 V cell; owner 2026-11-24 13:50 follows the vendor until the pack label says otherwise.
 constexpr uint8_t CHARGER_REG_VREG_LO = 0x04;
 constexpr uint8_t CHARGER_REG_VREG_HI = 0x05;
 constexpr uint8_t CHARGER_REG_CTRL0 = 0x14;  // bit 2 EN_TERM
@@ -113,7 +113,7 @@ constexpr uint16_t vregMvFrom(uint8_t reg04, uint8_t reg05) {
 
 // --- CX25601N charge current (ICHG) ---------------------------------------------------
 // ICHG code = mA / 80: bits 1:0 in REG 0x02 [7:6], bits 5:2 in REG 0x03 [3:0]. The chip
-// is left at whatever ICHG it holds (80 mA read on a tester unit, 24/11); the vendor
+// is left at whatever ICHG it holds (80 mA read on a tester unit, 2026-11-24); the vendor
 // asks 500 mA at boot, which the 80 mA step rounds down to 480. Map from two public
 // ports of the vendor init (no vendor datasheet in hand). CHG_CTRL1 (0x16) bits 1:0
 // are the I2C watchdog, which the vendor turns off.
@@ -122,7 +122,7 @@ constexpr uint8_t CHARGER_REG_ICHG_HI = 0x03;
 constexpr uint8_t CHARGER_WDT_MASK = 0x03;
 constexpr uint8_t CHARGER_REG_PART_INFO = 0x38;
 constexpr uint8_t CHARGER_PART_INFO = 0x02;  // read on every unit so far; another value means another part, so nothing is written
-constexpr uint16_t CHARGER_ICHG_MA = 480;    // review 24/11: watchdog off first
+constexpr uint16_t CHARGER_ICHG_MA = 480;    // review 2026-11-24: watchdog off first
 
 struct IchgRegisters {
   uint8_t reg02;
@@ -138,7 +138,7 @@ constexpr uint16_t ichgMaFrom(uint8_t reg02, uint8_t reg03) {
   return static_cast<uint16_t>(((reg02 >> 6) | ((reg03 & 0x0F) << 2)) * 80);
 }
 
-// Raise only (24/11): a unit left at a higher ICHG by earlier firmware (1440 mA with IINDPM 1440 read on one) keeps it;
+// Raise only (2026-11-24): a unit left at a higher ICHG by earlier firmware (1440 mA with IINDPM 1440 read on one) keeps it;
 // only a value below 480 mA (the 80 mA stuck reading) is raised.
 constexpr bool ichgNeedsRaise(uint16_t ma) { return ma < CHARGER_ICHG_MA; }
 
@@ -169,7 +169,7 @@ inline ChargerStep chargerStep(int32_t vbatMv, uint16_t vregMv, bool statKnown, 
 // (bq27220_gauge.cc:11-16, 132-141). Since the BQ27220 keeps data memory in RAM
 // and reloads TI's defaults whenever the cell is disconnected, a Plus gauge runs
 // on TI's 3,000 mAh defaults. Targets below:
-//   Design Capacity / Learned FCC 2,000 mAh: retail listing (NGHIEN-CUU 5); check
+//   Design Capacity / Learned FCC 2,000 mAh: retail listing (research notes, section 5); check
 //     the pack label.
 //   Design Energy 7,700 mWh: 2,000 mAh x 3.85 V, the usual nominal of a 4.4 V cell
 //     (charge voltage 4,400 mV, cx25601n.cc:322). Assumed, not from vendor code.
@@ -281,7 +281,7 @@ constexpr uint16_t VCOM_MAX_MV = 5110;      // 9 bits x 10 mV
 // 1200 mV; a corrupted setting outside 1200-2000 must not reach the glass.
 constexpr uint16_t VCOM_ACCEPT_MIN_MV = 1200;
 constexpr uint16_t VCOM_ACCEPT_MAX_MV = 2000;
-// Highest value the firmware itself may set (setVcomMv): firmware khác ships 3000 mV,
+// Highest value the firmware itself may set (setVcomMv): other firmware ships 3000 mV,
 // its best match of black level against a reference unit. A factory value is
 // still taken only inside 1200-2000.
 constexpr uint16_t VCOM_SET_MAX_MV = 3000;
@@ -291,18 +291,18 @@ constexpr uint16_t clampVcomMv(uint16_t mv) {
 }
 
 // When neither a stored calibration nor a readable factory value is there: what the
-// vendor firmware loaded on the unit measured 29/10 ("saved VCOM=1700mV"). Founder chốt 1700 ngày 13/11 sau phép VCOM
-// 1700-3000 (bóng ít hơn 3000, độ đen như nhau); lùi về 3000 là đổi đúng dòng này.
+// vendor firmware loaded on the unit measured 2026-10-29 ("saved VCOM=1700mV"). The founder settled on 1700 on 2026-11-13
+// after the VCOM 1700-3000 trial (less ghosting than 3000, the same black); going back to 3000 means changing this line.
 constexpr uint16_t VCOM_FALLBACK_MV = 1700;
 
 // Where the VCOM of the next panel power-up comes from. Stored: the calibration key in NVS (metalio_hw/vcom_mv);
 // Command: a measuring build's serial command (setVcomMvCommand).
 enum class VcomSource : uint8_t { Fallback, Factory, Stored, Command };
 constexpr const char* vcomSourceName(VcomSource s) {
-  return s == VcomSource::Stored    ? "nvs_khoa"
+  return s == VcomSource::Stored    ? "nvs_key"
          : s == VcomSource::Factory ? "tps"
-         : s == VcomSource::Command ? "lenh"
-                                    : "mac_dinh";
+         : s == VcomSource::Command ? "command"
+                                    : "fallback";
 }
 // A stored calibration is used only inside 1200-3000 mV in 10 mV steps; anything else is ignored, never clamped onto
 // the glass.
@@ -343,50 +343,50 @@ constexpr uint16_t vcomMvFrom(uint8_t vcom1, uint8_t vcom2) {
 // The front keys are the chip's virtual key strip. A strip that stops answering while the panel still does shows no
 // symptom of its own, so a reset is queued only by what the firmware can see: a DEVICE_MODE repair that succeeded, or a
 // run of failed reads. It then waits for a quiet moment and is capped, because the pulse blinds the chip for ~310 ms.
-constexpr uint32_t CHAM_RESET_RANH_MS = 2000;       // no finger on the panel for this long
-constexpr uint32_t CHAM_RESET_CACH_MS = 60000;      // between 2 resets
-constexpr uint32_t CHAM_RESET_GIO_MS = 3600000;     // window of the hourly cap
-constexpr uint8_t CHAM_RESET_TRAN_GIO = 3;          // resets per hour
-constexpr uint16_t CHAM_RESET_TRAN_BOOT = 10;       // resets per boot
-constexpr uint32_t CHAM_RESET_LOI_LIEN = 25;        // failed reads in a row (8 ms apart) ponytail: count to be tuned on a machine
+constexpr uint32_t TOUCH_RESET_IDLE_MS = 2000;        // no finger on the panel for this long
+constexpr uint32_t TOUCH_RESET_GAP_MS = 60000;        // between 2 resets
+constexpr uint32_t TOUCH_RESET_HOUR_MS = 3600000;     // window of the hourly cap
+constexpr uint8_t TOUCH_RESET_MAX_PER_HOUR = 3;       // resets per hour
+constexpr uint16_t TOUCH_RESET_MAX_PER_BOOT = 10;     // resets per boot
+constexpr uint32_t TOUCH_RESET_FAILED_READS = 25;     // failed reads in a row (8 ms apart) ponytail: count to be tuned on a machine
 
-struct ChamResetChay {
-  uint32_t gio[CHAM_RESET_TRAN_GIO] = {};  // times of the newest resets, newest first
+struct TouchRuntimeReset {
+  uint32_t times[TOUCH_RESET_MAX_PER_HOUR] = {};  // times of the newest resets, newest first
   uint8_t n = 0;
-  uint16_t tong = 0;
-  uint32_t ngonLuc = 0, loiLien = 0, fixesXet = 0;
-  bool khoi = false, cho = false;
+  uint16_t total = 0;
+  uint32_t fingerAtMs = 0, failedReads = 0, fixesSeen = 0;
+  bool started = false, pending = false;
 
-  // Once per poll: gotData (the read worked), ngon (a finger is on the chip), fixes (successful DEVICE_MODE repairs so far).
-  void nap(uint32_t nay, bool gotData, bool ngon, uint32_t fixes) {
-    if (!khoi) fixesXet = fixes, khoi = true;  // repairs made before the first poll (boot) do not count
-    if (ngon) ngonLuc = nay;
-    loiLien = gotData ? 0 : loiLien + 1;
-    if (fixes != fixesXet) fixesXet = fixes, cho = true;
-    if (loiLien >= CHAM_RESET_LOI_LIEN) cho = true;
+  // Once per poll: gotData (the read worked), finger (a finger is on the chip), fixes (successful DEVICE_MODE repairs so far).
+  void feed(uint32_t now, bool gotData, bool finger, uint32_t fixes) {
+    if (!started) fixesSeen = fixes, started = true;  // repairs made before the first poll (boot) do not count
+    if (finger) fingerAtMs = now;
+    failedReads = gotData ? 0 : failedReads + 1;
+    if (fixes != fixesSeen) fixesSeen = fixes, pending = true;
+    if (failedReads >= TOUCH_RESET_FAILED_READS) pending = true;
   }
-  uint8_t demTrongGio(uint32_t nay) const {
+  uint8_t countInHour(uint32_t now) const {
     uint8_t c = 0;
-    for (uint8_t i = 0; i < n; ++i) c += nay - gio[i] < CHAM_RESET_GIO_MS;
+    for (uint8_t i = 0; i < n; ++i) c += now - times[i] < TOUCH_RESET_HOUR_MS;
     return c;
   }
-  // dangDay: the shared bus is held (e-ink push, power-up).
-  bool nen(uint32_t nay, bool dangDay) const {
-    if (!cho) return false;                                                         // CHAM_C1
-    if (nay - ngonLuc < CHAM_RESET_RANH_MS) return false;                           // CHAM_C2
-    if (dangDay) return false;                                                      // CHAM_C3
-    if (tong >= CHAM_RESET_TRAN_BOOT) return false;                                 // CHAM_C4
-    if (demTrongGio(nay) >= CHAM_RESET_TRAN_GIO) return false;                      // CHAM_C5
-    if (n > 0 && nay - gio[0] < CHAM_RESET_CACH_MS) return false;                   // CHAM_C6
+  // busBusy: the shared bus is held (e-ink push, power-up).
+  bool shouldReset(uint32_t now, bool busBusy) const {
+    if (!pending) return false;                                                     // TOUCH_RESET_1
+    if (now - fingerAtMs < TOUCH_RESET_IDLE_MS) return false;                       // TOUCH_RESET_2
+    if (busBusy) return false;                                                      // TOUCH_RESET_3
+    if (total >= TOUCH_RESET_MAX_PER_BOOT) return false;                            // TOUCH_RESET_4
+    if (countInHour(now) >= TOUCH_RESET_MAX_PER_HOUR) return false;                 // TOUCH_RESET_5
+    if (n > 0 && now - times[0] < TOUCH_RESET_GAP_MS) return false;                // TOUCH_RESET_6
     return true;
   }
-  void ghi(uint32_t nay) {
-    for (uint8_t i = CHAM_RESET_TRAN_GIO - 1; i > 0; --i) gio[i] = gio[i - 1];
-    gio[0] = nay;
-    if (n < CHAM_RESET_TRAN_GIO) ++n;
-    ++tong;
-    cho = false;
-    loiLien = 0;
+  void record(uint32_t now) {
+    for (uint8_t i = TOUCH_RESET_MAX_PER_HOUR - 1; i > 0; --i) times[i] = times[i - 1];
+    times[0] = now;
+    if (n < TOUCH_RESET_MAX_PER_HOUR) ++n;
+    ++total;
+    pending = false;
+    failedReads = 0;
   }
 };
 

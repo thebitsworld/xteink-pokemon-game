@@ -46,7 +46,7 @@ int main() {
   CHECK(!sim::beginHz.empty());
   sim::shortReadAddr = 0x55;
   uint8_t b[2];
-  CHECK(!mp::readRegisters(0x55, 0x08, b, 2));  // a failed read rebuilds the bus through i2cDungLai
+  CHECK(!mp::readRegisters(0x55, 0x08, b, 2));  // a failed read rebuilds the bus through i2cRebuildBus
   sim::shortReadAddr = 0xFF;
   CHECK(sim::busBegins >= 2);
   CHECK(allAt100k());

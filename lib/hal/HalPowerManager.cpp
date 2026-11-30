@@ -111,7 +111,7 @@ static void plusUsbSwitchToSerial() {
 
 // esp_restart() on the S31 resets the CPU only: after a light sleep the USB-Serial/JTAG then enumerated but did not
 // answer ("device not functioning", 30/11). The RTC watchdog's RESET_SYSTEM resets the peripherals too and keeps
-// RTC memory (the glass record, the standby record), as thebitsworld/reader's khoiLaiSystem does: stage 0 after
+// RTC memory (the glass record, the standby record), as thebitsworld/reader's system restart does: stage 0 after
 // 1 s, stage 1 RESET_RTC 10 s later as the net, guarding the flash boot as esp_restart_noos does. The next boot's
 // IDF startup turns the RWDT off before setup().
 [[noreturn]] static void plusSystemRestart() {

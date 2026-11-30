@@ -1,5 +1,5 @@
 // Host test of the gauge reads in BatteryMonitor on the Metalio Plus bus (recording bus of stubs/Sim.h): a short read rebuilds the bus before the
-// next command (the i2c_master driver keeps its read state after a failed read, see MetalioPlusBoard.h i2cDungLai); a read that works does not.
+// next command (the i2c_master driver keeps its read state after a failed read, see MetalioPlusBoard.h i2cRebuildBus); a read that works does not.
 #include <Wire.h>
 using TwoWire = WireSim;
 inline int analogReadMilliVolts(int) { return 0; }  // the ADC path is not under test

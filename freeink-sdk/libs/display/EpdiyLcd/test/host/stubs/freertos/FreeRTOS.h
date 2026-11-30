@@ -1,6 +1,6 @@
 #pragma once
 // Host stand-in for the FreeRTOS calls the epdiy renderer makes. The bodies live
-// in man_ao.c (pthreads); test_power.cpp only needs the handle types.
+// in virtual_panel.c (pthreads); test_power.cpp only needs the handle types.
 #include <stdint.h>
 typedef void* SemaphoreHandle_t;
 typedef void* TaskHandle_t;

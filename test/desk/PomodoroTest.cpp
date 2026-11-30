@@ -9,7 +9,7 @@ TEST(Pomodoro, StartsIdleWithFullFocusShown) {
   EXPECT_EQ(p.phase(), Pomodoro::Phase::Idle);
   EXPECT_FALSE(p.running());
   EXPECT_EQ(p.remainingMinutes(0), 25u);
-  EXPECT_STREQ(desk::pomodoroPhaseLabel(p.phase()), "Sẵn sàng");
+  EXPECT_STREQ(desk::pomodoroPhaseLabel(p.phase()), "Ready");
 }
 
 TEST(Pomodoro, FullCycleWithLongBreak) {

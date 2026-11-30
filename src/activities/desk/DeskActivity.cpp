@@ -1939,9 +1939,9 @@ void DeskActivity::renderPomodoro() {
   }
 }
 
-// Month calendar (lịch tháng): Monday-first grid, each day with its lunar day ("1/11" on a lunar
-// month's first day; Mùng 1 and Rằm in bold), today inverted; under it today's lunar date, can
-// chi and giờ hoàng đạo. Front buttons: previous / next month; Select: back to this month; side
+// Month calendar: Monday-first grid, each day with its lunar day ("1/11" on a lunar month's
+// first day; the lunar 1st and 15th in bold), today inverted; under it today's lunar date, its
+// stem-branch (can chi) names and the auspicious hours (giờ hoàng đạo). Front buttons: previous / next month; Select: back to this month; side
 // keys: other pages.
 void DeskActivity::renderCalendar() {
   const int w = renderer.getScreenWidth();
@@ -2012,7 +2012,7 @@ void DeskActivity::renderCalendar() {
     snprintf(buf, sizeof(buf), tr(STR_DESK_CANCHI_FULL), dayName, monthName, yearName);
     drawCentered(UI_10_FONT_ID, y, buf);
     y += 34;
-    // Giờ hoàng đạo, three a line: "Dần 3-5 · Mão 5-7 · Tỵ 9-11".
+    // Auspicious hours, three a line: "Dần 3-5 · Mão 5-7 · Tỵ 9-11".
     drawCentered(UI_10_FONT_ID, y, tr(STR_DESK_GOOD_HOURS), true, EpdFontFamily::BOLD);
     y += 28;
     const uint16_t bits = desk::auspiciousHours(jd);

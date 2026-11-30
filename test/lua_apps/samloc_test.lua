@@ -69,7 +69,7 @@ assert(beats("Qs Kh Ad", "Js Qh Kd"))
 assert(not beats("5s 6s 7s 8s", "5c 6d 7d"), "a straight of another length")
 assert(not beats("Js Jh", "7h"), "another kind")
 assert(beats("2s", "Ah") and not beats("2h", "2d"))
--- Chặt heo.
+-- Chopping a 2 (chặt heo).
 assert(beats("7s 7h 7d 7c", "2h"), "four of a kind chops a 2")
 assert(not beats("7s 7h 7d 7c", "Ah"), "but not another single")
 assert(not beats("7s 7h 7d 7c", "2s 2h"), "nor a pair of 2s")

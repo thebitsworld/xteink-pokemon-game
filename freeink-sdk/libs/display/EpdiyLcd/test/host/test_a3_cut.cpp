@@ -21,7 +21,7 @@
 extern "C" {
 #include "e0470/include/e0470_epaper_waveform.h"
 #include "epdiy/src/epdiy.h"
-#include "man_ao.h"
+#include "virtual_panel.h"
 }
 
 namespace {
@@ -40,7 +40,7 @@ extern "C" int esp_rom_printf(const char* format, ...) {
 
 namespace {
 
-constexpr int W = MA_W, H = MA_H;
+constexpr int W = VP_W, H = VP_H;
 constexpr int kXoe = 18, kMode = 19;
 constexpr int kLadder = -1;
 int failures = 0;
@@ -66,7 +66,7 @@ bool push(int field, freeink::EpdiyLcdGray mode, const EpdWaveformPhases* table)
   for (int y = 0; y < H; ++y)
     for (int x = 0; x < W; x += 2)
       g_fb[y * W / 2 + x / 2] = static_cast<uint8_t>(level(x, y, field) | level(x + 1, y, field) << 4);
-  ma_expect(table);
+  vp_expect(table);
   return freeink::epdiyLcdDraw4bpp(g_fb, mode, false);
 }
 
@@ -79,28 +79,28 @@ int epdtPhases() {
 void turn(int from, int to, freeink::EpdiyLcdGray mode, int want, const char* what) {
   check(push(from, freeink::EpdiyLcdGray::Clean, e0470_waveform_phases(&E0470_CLEAN_WAVEFORM, MODE_GC16)),
         "old image by the clean pass");
-  ma_net_reset();
+  vp_net_reset();
   g_epdt.clear();
   const bool ok = push(to, mode, nullptr);
   int off = 0;
   for (int y = 0; y < H; ++y)
     for (int x = 0; x < W; ++x) {
       const int a = level(x, y, from), b = level(x, y, to);
-      off += ma_net(x, y) != e0470_phi(b, E0470_PHI_K) - e0470_phi(a, E0470_PHI_K);
+      off += vp_net(x, y) != e0470_phi(b, E0470_PHI_K) - e0470_phi(a, E0470_PHI_K);
     }
-  std::printf("  .... %s: %d phases, [EPDT] phases=%d, leading skip %d, %d pixels off\n", what, ma_last_frames(),
+  std::printf("  .... %s: %d phases, [EPDT] phases=%d, leading skip %d, %d pixels off\n", what, vp_last_frames(),
               epdtPhases(), epd_last_leading_skip(), off);
   char line[160];
   std::snprintf(line, sizeof line, "%s: %d phases, every pixel on Φ", what, want);
-  check(ok && ma_last_frames() == want && epdtPhases() == want && epd_last_leading_skip() == 0 && off == 0, line);
+  check(ok && vp_last_frames() == want && epdtPhases() == want && epd_last_leading_skip() == 0 && off == 0, line);
 }
 
 }  // namespace
 
 int main() {
   setvbuf(stdout, nullptr, _IOLBF, 0);
-  ma_reset(kXoe, kMode);
-  ma_expect(nullptr);
+  vp_reset(kXoe, kMode);
+  vp_expect(nullptr);
   freeink::EpdiyLcdConfig c = {{8, 9, 10, 11, 12, 13, 14, 15, -1, -1, -1, -1, -1, -1, -1, -1},
                                16, 40, 4, 17, 35, 8, 20, {9, 4, 10, 60}, 250,
                                {&railsOk, &railsOk, &railsOff, nullptr}, kXoe, kMode, true, 3};
@@ -116,7 +116,7 @@ int main() {
   turn(kLadder, 11, G::TextCut, 33, "ladder -> 11 cut");
   turn(0, 8, G::TextCut, 7, "0 -> 8 alone, cut");
   turn(kLadder, 8, G::TextTurn, E0470_A3_FRAMES, "ladder -> 8 uncut");
-  check(ma_faults() == 0, "no bus fault");
+  check(vp_faults() == 0, "no bus fault");
   freeink::epdiyLcdEnd();
 
   // A3 cut at 24 whatever the frame holds: 15 -> 8 does not net Φ(8) - Φ(15).
@@ -128,6 +128,6 @@ int main() {
   std::printf("  .... A3 cut at 24, 15 -> 8: gate_phi %d\n", bad);
   check(bad != 0, "A3 cut at 24 on a frame with 15 -> 8: gate_phi refuses it");
 
-  std::printf(failures ? "test_a3_cat: %d check(s) failed\n" : "test_a3_cat: ok\n", failures);
+  std::printf(failures ? "test_a3_cut: %d check(s) failed\n" : "test_a3_cut: ok\n", failures);
   return failures ? 1 : 0;
 }

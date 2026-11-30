@@ -122,19 +122,19 @@ static void vcom() {
   // Out of range saturates at 9 bits.
   // Stored calibration first, then a factory value in range, then the fallback.
   CHECK(chooseVcom(true, 1650, true, 1500).mv == 1650 && chooseVcom(true, 1650, true, 1500).source == VcomSource::Stored);
-  // Khóa NVS ngoài 1200-3000 hay lẻ 10 mV: bỏ qua (không kẹp về biên), rơi về số TPS hay mặc định.
+  // An NVS key outside 1200-3000 or off a 10 mV step: ignored (not clamped to the edge), falls back to the TPS value or the fallback.
   CHECK(chooseVcom(true, 900, false, 0).mv == VCOM_FALLBACK_MV && chooseVcom(true, 900, false, 0).source == VcomSource::Fallback);
   CHECK(chooseVcom(true, 5000, false, 0).mv == VCOM_FALLBACK_MV && chooseVcom(true, 5000, false, 0).source == VcomSource::Fallback);
   CHECK(chooseVcom(true, 1505, true, 1500).mv == 1500 && chooseVcom(true, 1505, true, 1500).source == VcomSource::Factory);
-  // Khóa 3000 hợp lệ thì giữ, nguồn nvs_khoa (founder 13/11: có khóa thì theo khóa).
+  // A valid key of 3000 is kept, source nvs_key (founder 2026-11-13: when there is a key, the key wins).
   CHECK(chooseVcom(true, 3000, true, 1250).mv == 3000 && chooseVcom(true, 3000, true, 1250).source == VcomSource::Stored);
-  // TPS trả 1250 (giá trị reset) và không có khóa: 1700, nguồn mac_dinh.
+  // The TPS returns 1250 (its reset value) and there is no key: 1700, source fallback.
   CHECK(VCOM_FALLBACK_MV == 1700);
   CHECK(chooseVcom(false, 0, true, 1250).mv == 1700);
-  CHECK(std::string(vcomSourceName(chooseVcom(false, 0, true, 1250).source)) == "mac_dinh");
-  CHECK(std::string(vcomSourceName(VcomSource::Stored)) == "nvs_khoa");
+  CHECK(std::string(vcomSourceName(chooseVcom(false, 0, true, 1250).source)) == "fallback");
+  CHECK(std::string(vcomSourceName(VcomSource::Stored)) == "nvs_key");
   CHECK(std::string(vcomSourceName(VcomSource::Factory)) == "tps");
-  CHECK(std::string(vcomSourceName(VcomSource::Command)) == "lenh");
+  CHECK(std::string(vcomSourceName(VcomSource::Command)) == "command");
   CHECK(chooseVcom(false, 0, true, 1500).mv == 1500 && chooseVcom(false, 0, true, 1500).source == VcomSource::Factory);
   CHECK(chooseVcom(false, 0, true, 0).mv == VCOM_FALLBACK_MV);
   CHECK(chooseVcom(false, 0, true, 2550).source == VcomSource::Fallback);
@@ -263,7 +263,7 @@ static void chargerHold() {
 }
 
 static void chargeCurrent() {
-  // ICHG: code = mA / 80, bits 1:0 in 0x02[7:6], bits 5:2 in 0x03[3:0]. Readings of a tester unit 21-24/11 (sac_thanh_ghi).
+  // ICHG: code = mA / 80, bits 1:0 in 0x02[7:6], bits 5:2 in 0x03[3:0]. Readings of a tester unit 2026-11-21 to 24 (charger register dump).
   CHECK(ichgMaFrom(0x40, 0x03) == 1040);
   CHECK(ichgMaFrom(0xA0, 0x01) == 480);
   CHECK(ichgMaFrom(0xC0, 0x00) == 240);
@@ -273,7 +273,7 @@ static void chargeCurrent() {
   CHECK(r.reg03 == (0xF0 | 0x01));
   CHECK(ichgMaFrom(r.reg02, r.reg03) == 480);
   CHECK(CHARGER_ICHG_MA == 480);  // the vendor's 500 mA request, rounded down to the 80 mA step
-  // Raise only: below 480 is raised, 480 and above (1440 read on one unit 24/11) kept.
+  // Raise only: below 480 is raised, 480 and above (1440 read on one unit 2026-11-24) kept.
   CHECK(ichgNeedsRaise(80) && ichgNeedsRaise(400) && !ichgNeedsRaise(480) && !ichgNeedsRaise(ichgMaFrom(0x80, 0x04)));
   // Watchdog: CHG_CTRL1 (0x16) bits 1:0 cleared, the rest kept (0xA1 read on rc.11).
   CHECK(chargerWdtOff(0xA1) == 0xA0 && chargerWdtOff(0xA3) == 0xA0 && chargerWdtOff(0xA0) == 0xA0);

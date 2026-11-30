@@ -69,7 +69,7 @@ TEST(Lunar, LeapMonths) {
 }
 
 TEST(Lunar, MockupDate) {
-  // 20/11/2026 as on the Desk mode mockups: 12/10 năm Bính Ngọ, ngày Mậu Tuất, tháng Kỷ Hợi.
+  // 20/11/2026 as on the Desk mode mockups: lunar 12/10 of the Bính Ngọ year, day Mậu Tuất, month Kỷ Hợi.
   const desk::LunarDate l = desk::solarToLunar(20, 11, 2026);
   EXPECT_EQ(l.day, 12);
   EXPECT_EQ(l.month, 10);
@@ -104,15 +104,15 @@ TEST(Lunar, GregorianRoundTripAndWeekday) {
   }
   EXPECT_EQ(desk::weekdayOf(desk::julianDay(20, 11, 2026)), 5);  // a Friday
   EXPECT_EQ(desk::weekdayOf(desk::julianDay(1, 1, 2000)), 6);    // a Saturday
-  EXPECT_STREQ(desk::weekdayName(5), "Thứ Sáu");
-  EXPECT_STREQ(desk::weekdayName(0), "Chủ Nhật");
+  EXPECT_STREQ(desk::weekdayName(5), "Friday");
+  EXPECT_STREQ(desk::weekdayName(0), "Sunday");
 }
 
 TEST(Lunar, NextEvent) {
   desk::CalendarEvent e = desk::nextCalendarEvent(20, 11, 2026);
   ASSERT_TRUE(e.found);
   EXPECT_EQ(e.daysUntil, 3);
-  EXPECT_STREQ(e.name, "Rằm tháng Mười");
+  EXPECT_STREQ(e.name, "Full moon, lunar month 10");
   EXPECT_EQ(e.kind, desk::EventKind::FullMoon);
   EXPECT_EQ(e.lunarMonth, 10);
   EXPECT_FALSE(e.leap);
@@ -120,13 +120,13 @@ TEST(Lunar, NextEvent) {
   e = desk::nextCalendarEvent(16, 2, 2026);
   ASSERT_TRUE(e.found);
   EXPECT_EQ(e.daysUntil, 1);
-  EXPECT_STREQ(e.name, "Tết Nguyên đán");
+  EXPECT_STREQ(e.name, "Lunar New Year");
   EXPECT_EQ(e.kind, desk::EventKind::Tet);
 
-  e = desk::nextCalendarEvent(2, 9, 2026);  // Quốc khánh today
+  e = desk::nextCalendarEvent(2, 9, 2026);  // National Day today
   ASSERT_TRUE(e.found);
   EXPECT_EQ(e.daysUntil, 0);
-  EXPECT_STREQ(e.name, "Quốc khánh");
+  EXPECT_STREQ(e.name, "National Day");
 
   e = desk::nextCalendarEvent(20, 11, 2026, 1);  // nothing within a day
   EXPECT_FALSE(e.found);
@@ -162,21 +162,21 @@ TEST(DeskWeather, RainHint) {
   char buf[48];
 
   desk::rainHint(w, 1000000, buf, sizeof(buf));
-  EXPECT_STREQ(buf, "12 giờ tới không mưa");
+  EXPECT_STREQ(buf, "No rain in the next 12 h");
   EXPECT_EQ(desk::hoursUntilRain(w), -1);
 
   w.hourly[2] = desk::Sky::Rain;
   EXPECT_EQ(desk::hoursUntilRain(w), 2);
   desk::rainHint(w, 1000000, buf, sizeof(buf));
-  EXPECT_STREQ(buf, "Khoảng 15h có mưa");
+  EXPECT_STREQ(buf, "Rain around 15:00");
 
   w.firstHour = 23;  // wraps past midnight
   desk::rainHint(w, 1000000, buf, sizeof(buf));
-  EXPECT_STREQ(buf, "Khoảng 1h có mưa");
+  EXPECT_STREQ(buf, "Rain around 1:00");
 
   w.sky = desk::Sky::Drizzle;
   desk::rainHint(w, 1000000, buf, sizeof(buf));
-  EXPECT_STREQ(buf, "Đang mưa");
+  EXPECT_STREQ(buf, "Raining now");
 
   // Stale after three hours: no hint.
   desk::rainHint(w, 1000000 + desk::kWeatherStaleSec + 1, buf, sizeof(buf));
@@ -186,12 +186,12 @@ TEST(DeskWeather, RainHint) {
 }
 
 TEST(DeskWeather, Labels) {
-  EXPECT_STREQ(desk::skyLabel(desk::Sky::Drizzle), "Mưa nhẹ");
-  EXPECT_STREQ(desk::skyLabel(desk::Sky::Unknown), "Chưa rõ");
+  EXPECT_STREQ(desk::skyLabel(desk::Sky::Drizzle), "Drizzle");
+  EXPECT_STREQ(desk::skyLabel(desk::Sky::Unknown), "Unknown");
 }
 
 TEST(Lunar, AuspiciousHours) {
-  // 2026-11-23 is a Tân Sửu day: hoàng đạo Dần, Mão, Tỵ, Thân, Tuất, Hợi.
+  // 2026-11-23 is a Tân Sửu day: auspicious hours Dần, Mão, Tỵ, Thân, Tuất, Hợi.
   const int32_t jd = desk::julianDay(23, 11, 2026);
   char canChi[32];
   desk::canChiOfDay(jd, canChi, sizeof(canChi));

@@ -3,7 +3,7 @@
 // is checked for order, timing and the bytes that must never be written.
 // The decision functions themselves are covered in BoardConfig/test/host.
 #include "../../src/BoardMetalioPlus.cpp"
-#include "../../../../display/EpdiyLcd/src/epdiy/src/output_lcd/nhip_dong.h"  // lcd_driver.c line and CKV arithmetic
+#include "../../../../display/EpdiyLcd/src/epdiy/src/output_lcd/line_timing.h"  // lcd_driver.c line and CKV arithmetic
 
 #include <cstdio>
 #include <functional>
@@ -221,16 +221,17 @@ void vcomSources() {
   CHECK(vcomOnBus() == 1500 && vcomSource() == VcomSource::Factory);
   panelPowerOff();
 
-  // vcom_khoa (nhật ký TUKIEM): số khóa NVS đã đọc, kể cả khi bị loại; 0 khi không có khóa. Không đổi số đang chạy.
+  // vcomStoredKeyMv (self-check log): the NVS key as read, even when it was refused; 0 with no key. The running value
+  // does not change.
   boot();
-  CHECK(vcomKhoaMv() == 0);
+  CHECK(vcomStoredKeyMv() == 0);
   setVcomMv(900);
-  CHECK(vcomKhoaMv() == 900);
+  CHECK(vcomStoredKeyMv() == 900);
   CHECK(panelPrepare() && panelPowerOn());
-  CHECK(vcomOnBus() == 1500 && vcomSource() == VcomSource::Factory && vcomKhoaMv() == 900);
+  CHECK(vcomOnBus() == 1500 && vcomSource() == VcomSource::Factory && vcomStoredKeyMv() == 900);
   panelPowerOff();
   setVcomMvCommand(2600);
-  CHECK(vcomKhoaMv() == 900);  // lệnh đo ghi đè số chạy, không ghi đè số khóa đã đọc
+  CHECK(vcomStoredKeyMv() == 900);  // a measuring command overrides the running value, not the key as read
 
   // A measuring build's command: clamped into 1200-3000, source Command, wins over everything.
   boot();
@@ -622,24 +623,24 @@ void lineMatchesCkv() {
   const int cycles = data + c.line.leHighTime + c.line.lineFrontPorch + c.line.lineEnd;
   std::printf("line %d clocks at %d MHz = %d.%02d us\n", cycles, c.pclkMhz, cycles / c.pclkMhz, cycles * 100 / c.pclkMhz % 100);
   CHECK(cycles * 10 % c.pclkMhz == 0);
-  // The check lcd_driver.c logs as NHIP_LECH at boot, on the same config: CKV RMT at 80 MHz / 8 = 10 MHz.
-  CHECK(epd_nhip_khop(cycles, static_cast<uint32_t>(c.pclkMhz) * 1000000u, epd_dong_01us(cycles, c.pclkMhz), 10000000u));
+  // The check lcd_driver.c logs as LINE_TIMING_MISMATCH at boot, on the same config: CKV RMT at 80 MHz / 8 = 10 MHz.
+  CHECK(epd_line_timing_matches(cycles, static_cast<uint32_t>(c.pclkMhz) * 1000000u, epd_line_01us(cycles, c.pclkMhz), 10000000u));
 }
 // (e2) The line and gate clock against what the factory firmware prints at boot on this very board (pclk 20 MHz, line 340
 // clocks = 17.0 us, 23 clocks after data, CKV high 15.9 us low 1.1 us). A row that differs fails, unless the exception
 // table below names the measurement that ran on that row.
-struct Lech {
-  const char* hang;
-  const char* doDa;  // where the measurement that justifies the difference is
+struct Exception {
+  const char* row;
+  const char* evidence;  // where the measurement that justifies the difference is
 };
-// ponytail: CKV high 6.0 us against the factory 15.9: the Y run of task 27 (lines {9,4,23,159}) ran 10/11 18:42 but is
-// not judged yet (the camera frame moved between the X and Y runs); waits for X to be repeated, due 11/11. The low row
-// follows from the high.
-static const Lech NGOAI_LE[] = {
-    {"ckv_high_01us", "phep Y chay 10/11 18:42, chua phan duoc (khung chup doi giua X va Y), cho X lap lai, han 11/11: "
-                      "bang do kho rieng muc 9"},
-    {"ckv_low_01us", "phep Y chay 10/11 18:42, chua phan duoc (khung chup doi giua X va Y), cho X lap lai, han 11/11: "
-                     "bang do kho rieng muc 9"},
+// ponytail: CKV high 6.0 us against the factory 15.9: the Y run of task 27 (lines {9,4,23,159}) ran 2026-11-10 18:42 but
+// is not judged yet (the camera frame moved between the X and Y runs); waits for X to be repeated, due 2026-11-11. The
+// low row follows from the high.
+static const Exception EXCEPTIONS[] = {
+    {"ckv_high_01us", "run Y 2026-11-10 18:42, not judged yet (the camera frame moved between X and Y), waiting for X "
+                      "to be repeated, due 2026-11-11: measurement table in the private repo, item 9"},
+    {"ckv_low_01us", "run Y 2026-11-10 18:42, not judged yet (the camera frame moved between X and Y), waiting for X "
+                     "to be repeated, due 2026-11-11: measurement table in the private repo, item 9"},
 };
 void lineMatchesVendorBoot() {
   const freeink::EpdiyLcdConfig& c = freeink::metalioPlusEpdiyConfig();
@@ -647,21 +648,21 @@ void lineMatchesVendorBoot() {
   const int cycles = data + c.line.leHighTime + c.line.lineFrontPorch + c.line.lineEnd;
   const int line01 = cycles * 10 / c.pclkMhz;  // 0.1 us ticks of the CKV RMT
   const struct {
-    const char* hang;
-    int taMuon, hang_goc;
-  } so[] = {
+    const char* row;
+    int ours, factory;
+  } rows[] = {
       {"pclk_mhz", c.pclkMhz, 20},          {"line_clocks", cycles, 340},
       {"line_01us", line01, 170},           {"tail_clocks", c.line.lineEnd, 23},
       {"ckv_high_01us", c.line.ckvHighTime01us, 159}, {"ckv_low_01us", line01 - c.line.ckvHighTime01us, 11},
   };
-  for (const auto& r : so) {
-    if (r.taMuon == r.hang_goc) continue;
-    const Lech* le = nullptr;
-    for (const Lech& l : NGOAI_LE)
-      if (l.hang && std::string(l.hang) == r.hang) le = &l;
-    std::printf("%s %s: ours %d, factory %d%s%s\n", le ? "EXCEPT" : "FAIL", r.hang, r.taMuon, r.hang_goc, le ? ", see " : "",
-                le ? le->doDa : "");
-    CHECK(le != nullptr);
+  for (const auto& r : rows) {
+    if (r.ours == r.factory) continue;
+    const Exception* ex = nullptr;
+    for (const Exception& l : EXCEPTIONS)
+      if (l.row && std::string(l.row) == r.row) ex = &l;
+    std::printf("%s %s: ours %d, factory %d%s%s\n", ex ? "EXCEPT" : "FAIL", r.row, r.ours, r.factory, ex ? ", see " : "",
+                ex ? ex->evidence : "");
+    CHECK(ex != nullptr);
   }
 }
 // Vendor poweron_once writes WAKEUP high with PWRUP and VCOM_CTRL forced low in
@@ -955,13 +956,13 @@ static void readFailureLogged() {
   sim::present[0x51] = false;
   uint8_t b[2];
   CHECK(!freeink::metalio_plus::readRegisters(0x51, 0x02, b, 2));
-  CHECK(serialOut.find("APP i2c doc_loi addr=0x51 reg=0x02 bo=0") != std::string::npos);
+  CHECK(serialOut.find("APP i2c read_error addr=0x51 reg=0x02 held=0") != std::string::npos);
   serialOut.clear();
   CHECK(!freeink::metalio_plus::readRegisters(0x51, 0x02, b, 2));
   CHECK(serialOut.empty());
   delay(1000);
   CHECK(!freeink::metalio_plus::readRegisters(0x51, 0x03, b, 2));
-  CHECK(serialOut.find("addr=0x51 reg=0x03 bo=1") != std::string::npos);
+  CHECK(serialOut.find("addr=0x51 reg=0x03 held=1") != std::string::npos);
 }
 
 // A failed read leaves the i2c_master driver holding its read state (IDF 6.1: contains_read, read_buf_pos, read_len_static); the next
@@ -981,64 +982,64 @@ static void failedReadRebuildsBus() {
   CHECK(!freeink::metalio_plus::readRegisters(0x51, 0x02, b, 2));  // the address write is buffered, requestFrom comes back short
   CHECK(sim::busEnds == 1 && sim::busBegins == 1);
   CHECK(Wire.getTimeOut() == 20);
-  CHECK(serialOut.find("APP i2c loi dc=0x51 ma=0 huy=1 dung_lai=1") != std::string::npos);
+  CHECK(serialOut.find("APP i2c error addr=0x51 code=0 freed=1 rebuilt=1") != std::string::npos);
   serialOut.clear();
   CHECK(!freeink::metalio_plus::readRegisters(0x51, 0x02, b, 2));
   CHECK(sim::busEnds == 2 && sim::busBegins == 2);  // rebuilt every time, logged at most once a second
-  CHECK(serialOut.find("dung_lai") == std::string::npos);
+  CHECK(serialOut.find("rebuilt=") == std::string::npos);
   // TPS65185 asleep (NACK) and awake-but-short: no rebuild, bus marked busy.
   sim::tps.wake = false;
   CHECK(!freeink::metalio_plus::readRegisters(freeink::metalio_plus::TPS_ADDR, 0x10, b, 1));
-  CHECK(sim::busEnds == 2 && freeink::metalio_plus::i2cBanDo());
-  freeink::metalio_plus::i2cBanDo() = false;
+  CHECK(sim::busEnds == 2 && freeink::metalio_plus::i2cBusDirty());
+  freeink::metalio_plus::i2cBusDirty() = false;
   sim::tps.wake = true, sim::tps.readyAt = 0;
   sim::shortReadAddr = freeink::metalio_plus::TPS_ADDR;
   CHECK(!freeink::metalio_plus::readRegisters(freeink::metalio_plus::TPS_ADDR, 0x10, b, 1));
-  CHECK(sim::busEnds == 2 && sim::busBegins == 2 && freeink::metalio_plus::i2cBanDo());
+  CHECK(sim::busEnds == 2 && sim::busBegins == 2 && freeink::metalio_plus::i2cBusDirty());
   sim::shortReadAddr = 0x55;
   CHECK(!freeink::metalio_plus::readRegisters(0x55, 0x08, b, 2));
   CHECK(sim::busEnds == 3 && sim::busBegins == 3 && Wire.getTimeOut() == 20);
-  CHECK(!freeink::metalio_plus::i2cBanDo());  // any rebuild clears the mark the TPS read left
+  CHECK(!freeink::metalio_plus::i2cBusDirty());  // any rebuild clears the mark the TPS read left
 }
 
 // The probe before a 0-byte write is where the driver crashes: a busy mark (failed TPS read, failed write) makes the probe sites rebuild first;
 // with no mark nothing is rebuilt.
 static void probeRebuildsWhenBusy() {
   sim::reset();
-  freeink::metalio_plus::i2cBanDo() = false;
-  freeink::metalio_plus::i2cDungLaiNeuBan(0x38);
+  freeink::metalio_plus::i2cBusDirty() = false;
+  freeink::metalio_plus::i2cRebuildBusIfDirty(0x38);
   CHECK(sim::busEnds == 0);
   sim::present[0x24] = false;  // a write nobody answers
   CHECK(!freeink::metalio_plus::writeRegister8(0x24, 0x02, 0x01));
-  CHECK(freeink::metalio_plus::i2cBanDo());
-  freeink::metalio_plus::i2cDungLaiNeuBan(0x38);
-  CHECK(sim::busEnds == 1 && sim::busBegins == 1 && !freeink::metalio_plus::i2cBanDo());
-  freeink::metalio_plus::i2cDungLaiNeuBan(0x38);
+  CHECK(freeink::metalio_plus::i2cBusDirty());
+  freeink::metalio_plus::i2cRebuildBusIfDirty(0x38);
+  CHECK(sim::busEnds == 1 && sim::busBegins == 1 && !freeink::metalio_plus::i2cBusDirty());
+  freeink::metalio_plus::i2cRebuildBusIfDirty(0x38);
   CHECK(sim::busEnds == 1);  // the mark is cleared
 }
 
-// The driver refuses to delete the bus: the line says so (huy=0, dung_lai=0), no Wire.begin on a bus that is still up, the answer is false. A dead
-// bus fails on every command, so the failure line is paced (first one always printed, the held ones counted in bo=), apart from the success
-// line; tong= counts every rebuild since boot.
+// The driver refuses to delete the bus: the line says so (freed=0, rebuilt=0), no Wire.begin on a bus that is still up, the answer is false. A dead
+// bus fails on every command, so the failure line is paced (first one always printed, the held ones counted in held=), apart from the success
+// line; total= counts every rebuild since boot.
 static void refusedDeleteIsReported() {
   sim::reset();
   serialOut.clear();
   delay(1000);
-  const uint32_t t0 = freeink::metalio_plus::i2cSoLanDungLai();
-  CHECK(freeink::metalio_plus::i2cDungLai(0x51, 0));  // a good rebuild first: its line must not hide the first failure line
+  const uint32_t t0 = freeink::metalio_plus::i2cRebuildCount();
+  CHECK(freeink::metalio_plus::i2cRebuildBus(0x51, 0));  // a good rebuild first: its line must not hide the first failure line
   sim::endFails = true;
   serialOut.clear();
-  CHECK(!freeink::metalio_plus::i2cDungLai(0x51, 0));
+  CHECK(!freeink::metalio_plus::i2cRebuildBus(0x51, 0));
   CHECK(sim::busEnds == 3 && sim::busBegins == 1);  // good one: end+begin; failing one: end tried twice, begin not called
-  CHECK(serialOut.find("huy=0 dung_lai=0 bo=0 tong=") != std::string::npos);
+  CHECK(serialOut.find("freed=0 rebuilt=0 held=0 total=") != std::string::npos);
   serialOut.clear();
-  CHECK(!freeink::metalio_plus::i2cDungLai(0x51, 0));  // inside the same second: held back
-  CHECK(!freeink::metalio_plus::i2cDungLai(0x51, 0));
+  CHECK(!freeink::metalio_plus::i2cRebuildBus(0x51, 0));  // inside the same second: held back
+  CHECK(!freeink::metalio_plus::i2cRebuildBus(0x51, 0));
   CHECK(serialOut.empty());
   delay(1000);
-  CHECK(!freeink::metalio_plus::i2cDungLai(0x51, 0));
-  CHECK(serialOut.find("huy=0 dung_lai=0 bo=2 tong=") != std::string::npos);
-  CHECK(freeink::metalio_plus::i2cSoLanDungLai() - t0 == 5);
+  CHECK(!freeink::metalio_plus::i2cRebuildBus(0x51, 0));
+  CHECK(serialOut.find("freed=0 rebuilt=0 held=2 total=") != std::string::npos);
+  CHECK(freeink::metalio_plus::i2cRebuildCount() - t0 == 5);
 }
 
 int main() {

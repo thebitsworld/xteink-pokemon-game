@@ -63,8 +63,8 @@ class I2cBusLock {
 };
 
 // After a read that came back short: IDF 6.1's i2c_master keeps stale read state that faults the next
-// transfer, so the Plus rebuilds the bus (metalio_plus::i2cDungLai). Call while holding the lock.
-inline void i2cReadFailed(uint8_t addr) { metalio_plus::i2cDungLai(addr, 0); }
+// transfer, so the Plus rebuilds the bus (metalio_plus::i2cRebuildBus). Call while holding the lock.
+inline void i2cReadFailed(uint8_t addr) { metalio_plus::i2cRebuildBus(addr, 0); }
 #else
 inline void enableI2cBusLock() {}
 

@@ -1,6 +1,6 @@
 #pragma once
 // Metalio Plus: the wake after a light-sleep standby turns the page with A3 from the frame still on the glass instead
-// of a blind clear (a whole-screen black/white flash), as thebitsworld/reader's kinh_thuc does. EpdiyLcd keeps the
+// of a blind clear (a whole-screen black/white flash), as thebitsworld/reader's wake path does. EpdiyLcd keeps the
 // glass record in RTC memory, which the standby's soft restart keeps and a power-off loses; the 4 bpp frame itself
 // goes to the SD card. A stale, short or missing file only fails the CRC match: the wake then clears as before.
 

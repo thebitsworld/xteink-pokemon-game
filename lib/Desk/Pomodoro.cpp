@@ -78,15 +78,15 @@ Pomodoro::Event Pomodoro::update(const uint32_t nowSec) {
 const char* pomodoroPhaseLabel(const Pomodoro::Phase phase) {
   switch (phase) {
     case Pomodoro::Phase::Focus:
-      return "Tập trung";
+      return "Focus";
     case Pomodoro::Phase::ShortBreak:
-      return "Nghỉ ngắn";
+      return "Short break";
     case Pomodoro::Phase::LongBreak:
-      return "Nghỉ dài";
+      return "Long break";
     case Pomodoro::Phase::Idle:
       break;
   }
-  return "Sẵn sàng";
+  return "Ready";
 }
 
 }  // namespace desk

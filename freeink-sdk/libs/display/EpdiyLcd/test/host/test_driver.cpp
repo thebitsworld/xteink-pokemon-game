@@ -1,5 +1,5 @@
 // The FreeInkDisplay driver of the Metalio Plus (EpdiyLcdDriver) over the real glue, the real
-// epdiy core and the virtual glass of man_ao.c:
+// epdiy core and the virtual glass of virtual_panel.c:
 //
 //   gray    a gray commit runs the profile of its base: Fast the A3 page turn, Half and Full the
 //           clean table, so anti-aliased pages get the reader's clean pass
@@ -20,7 +20,7 @@
 extern "C" {
 #include "e0470_epaper_waveform.h"
 #include "epdiy.h"
-#include "man_ao.h"
+#include "virtual_panel.h"
 }
 
 extern "C" int esp_rom_printf(const char* format, ...) {
@@ -42,7 +42,7 @@ const EpdiyLcdConfig& testEpdiyConfig() {
 
 namespace {
 
-constexpr int W = MA_W, H = MA_H;
+constexpr int W = VP_W, H = VP_H;
 int failures = 0;
 
 void check(bool ok, const char* test, const char* what) {
@@ -81,7 +81,7 @@ freeink::EpdBus g_bus;
 // The calls FreeInkDisplay makes for a combined gray page (displayGrayscaleBase, the two planes,
 // displayGray).
 bool drawGray(freeink::PanelDriver& d, const Page& p, freeink::RefreshMode base, const EpdWaveformPhases* expect) {
-  ma_expect(expect);
+  vp_expect(expect);
   d.displayGrayscaleBase(g_bus, p.base, base, false);
   d.copyGrayscaleLsb(g_bus, p.lsb);
   d.copyGrayscaleMsb(g_bus, p.msb);
@@ -92,7 +92,7 @@ bool drawGray(freeink::PanelDriver& d, const Page& p, freeink::RefreshMode base,
 int wrongLevels(const Page& p) {
   int n = 0;
   for (int y = 0; y < H; ++y)
-    for (int x = 0; x < W; ++x) n += ma_level(x, y) != p.want[y][x];
+    for (int x = 0; x < W; ++x) n += vp_level(x, y) != p.want[y][x];
   return n;
 }
 
@@ -100,7 +100,7 @@ int offPhi(const Page& from, const Page& to) {
   int n = 0;
   for (int y = 0; y < H; ++y)
     for (int x = 0; x < W; ++x)
-      n += ma_net(x, y) != e0470_phi(to.want[y][x], E0470_PHI_K) - e0470_phi(from.want[y][x], E0470_PHI_K);
+      n += vp_net(x, y) != e0470_phi(to.want[y][x], E0470_PHI_K) - e0470_phi(from.want[y][x], E0470_PHI_K);
   return n;
 }
 
@@ -123,11 +123,11 @@ void gray(freeink::PanelDriver& d) {
   };
   const Page* from = &g_a;
   for (const Case& c : cases) {
-    ma_net_reset();
+    vp_net_reset();
     const bool ok = drawGray(d, *c.page, c.base, c.table);
     const int wrong = wrongLevels(*c.page), off = offPhi(*from, *c.page);
-    std::printf("  %s: %d phases, %d pixels wrong, %d off Φ\n", c.what, ma_last_frames(), wrong, off);
-    check(ok && ma_last_frames() == c.table->phases && wrong == 0 && off == 0, t, c.what);
+    std::printf("  %s: %d phases, %d pixels wrong, %d off Φ\n", c.what, vp_last_frames(), wrong, off);
+    check(ok && vp_last_frames() == c.table->phases && wrong == 0 && off == 0, t, c.what);
     from = c.page;
   }
 }
@@ -140,15 +140,15 @@ void wake(freeink::PanelDriver& d) {
   d.deepSleep(g_bus);
 
   d.begin(g_bus);
-  int updates = ma_updates();
+  int updates = vp_updates();
   check(freeink::epdiyLcdRebuildNext(), t, "epdiyLcdRebuildNext() right after begin");
   check(drawGray(d, sleepScreen, freeink::RefreshMode::Full, clean()), t, "the same calls rebuild it: taken");
-  check(ma_updates() == updates, t, "the rebuild drives nothing");
-  ma_net_reset();
+  check(vp_updates() == updates, t, "the rebuild drives nothing");
+  vp_net_reset();
   check(drawGray(d, g_b, freeink::RefreshMode::Full, a3()), t, "first page after the wake (Full base)");
   const int wrong = wrongLevels(g_b), off = offPhi(sleepScreen, g_b);
-  std::printf("  wake turn: %d phases, %d pixels wrong, %d off Φ(new) - Φ(sleep screen)\n", ma_last_frames(), wrong, off);
-  check(ma_last_frames() == E0470_A3_FRAMES && wrong == 0 && off == 0, t,
+  std::printf("  wake turn: %d phases, %d pixels wrong, %d off Φ(new) - Φ(sleep screen)\n", vp_last_frames(), wrong, off);
+  check(vp_last_frames() == E0470_A3_FRAMES && wrong == 0 && off == 0, t,
         "it turns with A3 from the levels on the glass");
 
   check(drawGray(d, sleepScreen, freeink::RefreshMode::Full, clean()), t, "sleep screen again");
@@ -156,12 +156,12 @@ void wake(freeink::PanelDriver& d) {
   offByOne = sleepScreen;
   offByOne.set(600, 300, offByOne.want[300][600] == 15 ? 0 : 15);
   d.begin(g_bus);
-  updates = ma_updates();
+  updates = vp_updates();
   uint32_t blind0, mismatch0, blind, mismatch;
   freeink::epdiyLcdWakeCounts(&blind0, &mismatch0);
   check(freeink::epdiyLcdRebuildNext(), t, "epdiyLcdRebuildNext()");
   check(!drawGray(d, offByOne, freeink::RefreshMode::Full, clean()), t, "a rebuilt screen one pixel off is refused");
-  check(ma_updates() == updates, t, "and drives nothing");
+  check(vp_updates() == updates, t, "and drives nothing");
   check(drawGray(d, g_c, freeink::RefreshMode::Fast, clean()) && wrongLevels(g_c) == 0, t,
         "the next page runs blind (clear, then the clean table)");
   freeink::epdiyLcdWakeCounts(&blind, &mismatch);
@@ -174,16 +174,16 @@ void wake(freeink::PanelDriver& d) {
   for (int y = 0; y < H; ++y)
     for (int x = 0; x < W; ++x)
       if (bw.want[y][x] != 0 && bw.want[y][x] != 15) bw.set(x, y, 15);
-  ma_expect(clean());
+  vp_expect(clean());
   d.display(g_bus, bw.base, nullptr, freeink::RefreshMode::Full, false);
   check(d.displayCommitted() && wrongLevels(bw) == 0, t, "B/W sleep screen through display()");
   d.deepSleep(g_bus);
   d.begin(g_bus);
-  updates = ma_updates();
+  updates = vp_updates();
   check(freeink::epdiyLcdRebuildNext(), t, "epdiyLcdRebuildNext()");
   d.display(g_bus, bw.base, nullptr, freeink::RefreshMode::Full, false);
-  check(d.displayCommitted() && ma_updates() == updates, t, "the same display() call rebuilds it: taken, nothing driven");
-  ma_net_reset();
+  check(d.displayCommitted() && vp_updates() == updates, t, "the same display() call rebuilds it: taken, nothing driven");
+  vp_net_reset();
   check(drawGray(d, g_b, freeink::RefreshMode::Fast, a3()) && wrongLevels(g_b) == 0 && offPhi(bw, g_b) == 0, t,
         "the next page turns from it with A3, 0 pixels off Φ");
 }
@@ -193,7 +193,7 @@ void wake(freeink::PanelDriver& d) {
 int main() {
   BoardConfig::ACTIVE.displayWidth = W;
   BoardConfig::ACTIVE.displayHeight = H;
-  ma_reset(18, 19);
+  vp_reset(18, 19);
   freeink::PanelDriver& d = freeink::epdiyLcdDriver();
   d.begin(g_bus);
   gray(d);

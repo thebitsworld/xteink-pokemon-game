@@ -100,7 +100,7 @@ int keyHints(const GfxRenderer& r, const Theme& t, const char* const labels[4], 
 // Frame of a card; focused (buttons) adds the outer ring.
 void card(const GfxRenderer& r, const Theme& t, int x, int y, int w, int h, bool focused = false);
 void progressBar(const GfxRenderer& r, const Theme& t, int x, int y, int w, int h, int permille);
-// Small spaced capitals above a block ("ĐỌC TIẾP"); returns the y below it.
+// Small spaced capitals above a block ("CONTINUE READING"); returns the y below it.
 int overline(const GfxRenderer& r, const Theme& t, int x, int y, const char* label);
 // Filter chip; returns its width.
 int chip(const GfxRenderer& r, const Theme& t, int x, int y, const char* label, bool selected);

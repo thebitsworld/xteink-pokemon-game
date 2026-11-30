@@ -70,7 +70,7 @@ modified copy ships with the firmware source.
 - `lcd_driver.c`, `lcd_driver.h`, `render_lcd.c`, `epdiy.h`: bench builds only (`TENOR_PRESS_PROBE`):
   `epd_eof_dt_max_mark()`, the `esp_timer` time at which the longest gap between two EOFs of the last
   update ended and its frame, to set against other events timed on the unit's own clock.
-- `lcd_driver.c`, `output_lcd/nhip_dong.h`: the line width prints in raw counts (line clocks, pixel clock in Hz, CKV period,
+- `lcd_driver.c`, `output_lcd/line_timing.h`: the line width prints in raw counts (line clocks, pixel clock in Hz, CKV period,
   high and low in RMT ticks, RMT rate); a rounded "16.4us" hid a 327-clock line against a 164-tick CKV. When the line in
-  pixel clocks and the CKV period in RMT ticks differ in length (integer cross product), it prints `NHIP_LECH` with the counts.
+  pixel clocks and the CKV period in RMT ticks differ in length (integer cross product), it prints `LINE_TIMING_MISMATCH` with the counts.
   Both go to the ROM console (`esp_rom_printf`): ESP_LOG does not reach the serial port in this build.

@@ -19,7 +19,7 @@
 #include <esp_rom_sys.h>
 #endif
 #if FREEINK_DEVICE_METALIO_PLUS  // xteink-pokemon: Metalio Plus
-#include <ChamXung.h>
+#include <TouchResetPulse.h>
 #include <esp_rom_sys.h>
 #include <esp_sleep.h>
 #include <esp_system.h>
@@ -2930,11 +2930,11 @@ static bool m4NativeBegin(const int sda, const int scl, const uint8_t address) {
 #if FREEINK_DEVICE_METALIO_PLUS
 // xteink-pokemon: Metalio Plus FT6336U support, from thebitsworld/reader (InputManager.cpp there). The chip shares one
 // I2C bus with the expander, TPS65185, gauge and RTC: every access holds metalio_plus::i2cLock(), and a failed read
-// rebuilds the bus (i2cDungLai) because IDF 6.1's i2c_master keeps stale read state that faults the next probe.
+// rebuilds the bus (i2cRebuildBus) because IDF 6.1's i2c_master keeps stale read state that faults the next probe.
 static unsigned long s_plusConfigAt = 0;  // millis of the last touch config check
 static unsigned long s_plusModeAt = 0;    // millis of the last DEVICE_MODE repair started from a sample
 static uint32_t s_plusGarbageRun = 0;     // garbage frames in a row
-static freeink::metalio_plus::ChamResetChay s_plusReset;  // reset of the chip while running
+static freeink::metalio_plus::TouchRuntimeReset s_plusReset;  // reset of the chip while running
 
 // Reset FT6336U as the vendor firmware does (low 10 ms, first read after 300 ms). Only at boot after our own
 // esp_restart: a broken key strip survives a soft restart and only clears on power loss. P1.2 is shared with the 4G
@@ -2945,7 +2945,7 @@ static bool plusPulseTouchReset(const uint8_t address) {
   {
     std::lock_guard<std::recursive_mutex> busGuard(plus::i2cLock());
     if (!plus::setOutput(plus::PIN_TOUCH_RESET, false)) return false;
-    plus::i2cDungLaiNeuBan(address);
+    plus::i2cRebuildBusIfDirty(address);
     delay(10);
     for (int i = 0; i < 3 && !pulsed; ++i) pulsed = plus::setOutput(plus::PIN_TOUCH_RESET, true);
   }
@@ -2966,7 +2966,7 @@ int InputManager::plusEnsureTouchConfig(const bool all, const char* why) {
     const bool ok = Wire.endTransmission(false) == 0 &&
                     Wire.requestFrom(address, static_cast<uint8_t>(1), static_cast<uint8_t>(true)) == 1;
     v = ok ? static_cast<uint8_t>(Wire.read()) : 0xFF;
-    if (!ok) freeink::metalio_plus::i2cDungLai(address, 0);
+    if (!ok) freeink::metalio_plus::i2cRebuildBus(address, 0);
     return ok;
   };
   // DEVICE_MODE (0x00) left in factory mode reads every working register as 00 and ignores writes, and nothing else
@@ -3007,19 +3007,19 @@ int InputManager::plusEnsureTouchConfig(const bool all, const char* why) {
 }
 
 // Reset of the touch chip while running: only on a signal the firmware can see (a DEVICE_MODE repair, a run of failed
-// reads), when nothing touches the panel, under the caps in ChamResetChay.
+// reads), when nothing touches the panel, under the caps in TouchRuntimeReset.
 void InputManager::plusTouchResetCheck(const unsigned long now, const bool gotData, const bool finger) {
-  s_plusReset.nap(static_cast<uint32_t>(now), gotData, finger, plusTouchModeFixes.load());
-  if (!s_plusReset.cho) return;
+  s_plusReset.feed(static_cast<uint32_t>(now), gotData, finger, plusTouchModeFixes.load());
+  if (!s_plusReset.pending) return;
   auto& lock = freeink::metalio_plus::i2cLock();
   const bool busy = !lock.try_lock();  // held by an e-ink push or a power-up
   if (!busy) lock.unlock();
-  if (!s_plusReset.nen(static_cast<uint32_t>(now), busy)) return;
+  if (!s_plusReset.shouldReset(static_cast<uint32_t>(now), busy)) return;
   const bool pulsed = plusPulseTouchReset(BoardConfig::ACTIVE.touch.i2cAddress);
   const int back = plusEnsureTouchConfig(true, "reset");
-  s_plusReset.ghi(static_cast<uint32_t>(now));
+  s_plusReset.record(static_cast<uint32_t>(now));
   s_plusGarbageRun = 0;
-  esp_rom_printf("[touch] Plus reset n=%u pulsed=%d config=%d\n", static_cast<unsigned>(s_plusReset.tong), pulsed, back);
+  esp_rom_printf("[touch] Plus reset n=%u pulsed=%d config=%d\n", static_cast<unsigned>(s_plusReset.total), pulsed, back);
 }
 
 bool InputManager::handleCoverKey(const uint16_t rawX, const uint16_t rawY, const unsigned long now) {
@@ -3077,13 +3077,14 @@ void InputManager::beginFt6336u() {
   if (BoardConfig::isMetalioPlus() && !freeink::metalio_plus::ensureBooted()) return;
   namespace plus = freeink::metalio_plus;
   const esp_reset_reason_t why = esp_reset_reason();
-  const plus::LyDoKhoiDong reason = why == ESP_RST_SW         ? plus::LyDoKhoiDong::Mem
-                                    : why == ESP_RST_POWERON  ? plus::LyDoKhoiDong::BatNguon
-                                    : why == ESP_RST_DEEPSLEEP ? plus::LyDoKhoiDong::NguSau
-                                                               : plus::LyDoKhoiDong::Khac;
+  const plus::BootReason reason = why == ESP_RST_SW         ? plus::BootReason::Software
+                                  : why == ESP_RST_POWERON  ? plus::BootReason::PowerOn
+                                  : why == ESP_RST_DEEPSLEEP ? plus::BootReason::DeepSleep
+                                                             : plus::BootReason::Other;
   const bool afterPulse =
       BoardConfig::isMetalioPlus() &&
-      plus::nenXungKhoiDong(reason, false, esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER, TR_CHAM_NGU_SAU) &&
+      plus::shouldPulseTouchReset(reason, false, esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER,
+                                  TR_TOUCH_HIBERNATE) &&
       plusPulseTouchReset(t.i2cAddress);
 #endif
 
@@ -3147,7 +3148,7 @@ void InputManager::beginFt6336u() {
     if (attempt > 0) delay(afterPulse ? 50 : 100);
 #if FREEINK_DEVICE_METALIO_PLUS
     std::lock_guard<std::recursive_mutex> busGuard(freeink::metalio_plus::i2cLock());
-    freeink::metalio_plus::i2cDungLaiNeuBan(t.i2cAddress);  // a 0-byte probe after a failed command faults the driver
+    freeink::metalio_plus::i2cRebuildBusIfDirty(t.i2cAddress);  // a 0-byte probe after a failed command faults the driver
 #endif
     Wire.beginTransmission(t.i2cAddress);
     touchDataEnabled = (Wire.endTransmission() == 0);
@@ -3213,7 +3214,7 @@ void InputManager::pollFt6336u(const unsigned long now) {
     } else {
       while (Wire.available()) Wire.read();
 #if FREEINK_DEVICE_METALIO_PLUS
-      freeink::metalio_plus::i2cDungLai(addr, 0);  // rebuild the bus after a failed read
+      freeink::metalio_plus::i2cRebuildBus(addr, 0);  // rebuild the bus after a failed read
 #endif
     }
   }

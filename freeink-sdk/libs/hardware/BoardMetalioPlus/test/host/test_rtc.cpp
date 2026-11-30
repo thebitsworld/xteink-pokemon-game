@@ -130,7 +130,7 @@ void stopped() {
 }
 
 // N311: set() answers true only when the clock runs on the time just written. When the STOP clear after the time write fails, the time
-// registers hold the new time but STOP stays set and now() refuses it, so false is right; callers retry (gio.cpp tries 3 times) and the second
+// registers hold the new time but STOP stays set and now() refuses it, so false is right; callers retry (the reader's clock code tries 3 times) and the second
 // set() finishes the job: it rewrites the time and clears STOP.
 int stopClearCalls = 0;
 void failStopClearOnce(const uint8_t addr, const char* call) {
@@ -185,13 +185,13 @@ void bcdFrames() {
   serialOut.clear();
   set(bad390k);
   CHECK(!rtc.now(dt));
-  CHECK(serialOut.find("APP rtc bcd_hong raw=5321507f505126 bo=0") != std::string::npos);
+  CHECK(serialOut.find("APP rtc bad_bcd raw=5321507f505126 held=0") != std::string::npos);
   serialOut.clear();
   CHECK(!rtc.now(dt));  // inside the same second: held back, counted
   CHECK(serialOut.empty());
   delay(1000);
   CHECK(!rtc.now(dt));
-  CHECK(serialOut.find("bo=1") != std::string::npos);
+  CHECK(serialOut.find("held=1") != std::string::npos);
   // each field out of its range or not BCD is refused, one at a time, from a good frame
   struct Bad { int idx; uint8_t v; const char* why; };
   const Bad bads[] = {{2, 0x60, "seconds 60"}, {2, 0x5A, "seconds nibble A"}, {3, 0x60, "minutes 60"}, {3, 0x1F, "minutes nibble F"}, {4, 0x24, "hours 24"},

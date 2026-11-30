@@ -442,9 +442,9 @@ static void scanRetry(const uint8_t* page) {
   CHECK(freeink::epdiyLcdBegin(plus, 1216, 684, true));
   CHECK(freeink::epdiyLcdDraw(page, freeink::EpdiyLcdRefresh::Full, false));
   uint32_t n[3], m[3], blind0, blind1, mis;
-  CHECK(freeink::epdiyLcdLastClean());  // Full: bảng sạch cả màn (N297)
+  CHECK(freeink::epdiyLcdLastClean());  // Full: the clean table over the whole panel (N297)
   CHECK(freeink::epdiyLcdDraw(page, freeink::EpdiyLcdRefresh::Fast, false) && !freeink::epdiyLcdLastClean());  // A3
-  // Half: bảng sạch nhưng đẩy theo điểm đổi (full = false), không sạch cả màn.
+  // Half: the clean table, but pushed over the pixels that changed (full = false), not a clean of the whole panel.
   CHECK(freeink::epdiyLcdDraw(page, freeink::EpdiyLcdRefresh::Half, false) && !freeink::epdiyLcdLastClean());
   freeink::epdiyLcdScanFaults(n);
   freeink::epdiyLcdWakeCounts(&blind0, &mis);
@@ -452,9 +452,10 @@ static void scanRetry(const uint8_t* page) {
   g_failScans = 1, g_underrunRow = 7;
   CHECK(freeink::epdiyLcdDraw(page, freeink::EpdiyLcdRefresh::Fast, false));
   CHECK(g_pushes == p + 2 && g_lastWaveform == &E0470_CLEAN_WAVEFORM && g_lastFull && !g_railsUp);
-  CHECK(freeink::epdiyLcdLastClean());  // lượt đẩy lại sau khung quét hụt chạy bảng sạch thật: tầng trên biết (N297)
+  CHECK(freeink::epdiyLcdLastClean());  // the push retried after a short scan runs the real clean table: the layer
+                                       // above knows (N297)
   freeink::epdiyLcdWakeCounts(&blind1, &mis);
-  CHECK(blind1 == blind0);  // lượt đẩy lại giữa phiên không phải lần thức dậy mù
+  CHECK(blind1 == blind0);  // a push retried mid-session is not a blind wake
   freeink::epdiyLcdScanFaults(m);
   CHECK(m[0] == n[0] + 1 && m[1] == n[1] && m[2] == n[2]);
   g_failScans = 1, g_underrunRow = -1;  // ended short
@@ -464,7 +465,7 @@ static void scanRetry(const uint8_t* page) {
   p = g_pushes;
   g_failScans = 2;  // the retry fails too: 2 scans, the draw fails
   CHECK(!freeink::epdiyLcdDraw(page, freeink::EpdiyLcdRefresh::Fast, false));
-  CHECK(g_pushes == p + 2 && !g_railsUp && !freeink::epdiyLcdLastClean());  // lượt đẩy lại cũng hỏng: không sạch
+  CHECK(g_pushes == p + 2 && !g_railsUp && !freeink::epdiyLcdLastClean());  // the retry fails too: not clean
   p = g_pushes;
   g_powerOnFails = true;
   CHECK(!freeink::epdiyLcdDraw(page, freeink::EpdiyLcdRefresh::Fast, false));

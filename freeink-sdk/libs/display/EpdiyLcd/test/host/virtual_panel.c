@@ -1,5 +1,5 @@
-// Fake LCD driver, FreeRTOS on pthreads and the virtual glass. See man_ao.h.
-#include "man_ao.h"
+// Fake LCD driver, FreeRTOS on pthreads and the virtual glass. See virtual_panel.h.
+#include "virtual_panel.h"
 
 #include <pthread.h>
 #include <sched.h>
@@ -25,7 +25,7 @@
 // while both feeders spun, which the chip never does.
 static _Thread_local bool is_feeder;
 static atomic_int feeders_running;
-// ma_late_feeder: core 1's feeder wakes that pass before the late one, the update frames done (dma_frame) it
+// vp_late_feeder: core 1's feeder wakes that pass before the late one, the update frames done (dma_frame) it
 // waits for, and the late wakes taken.
 static atomic_int late_after = -1, late_until, late_fired, frames_done;
 
@@ -148,7 +148,7 @@ uint32_t ulTaskNotifyTake(BaseType_t clear, TickType_t wait) {
     const uint32_t v = t->notify.count;
     t->notify.count = clear ? 0 : v - 1;
     pthread_mutex_unlock(&t->notify.m);
-    // ma_late_feeder: this feeder wakes once its phase's frame is done, which the other feeder started alone.
+    // vp_late_feeder: this feeder wakes once its phase's frame is done, which the other feeder started alone.
     if (t->feeder && t->core == 1 && atomic_fetch_sub(&late_after, 1) == 0) {
         // The count is fixed when armed: a frame done before this wake still counts. 5 s cap: a prefill of 128 or
         // more leaves the other feeder on a full queue with no frame (the hang probe reports it first).
@@ -169,7 +169,7 @@ BaseType_t xPortGetCoreID(void) { return cur_task ? cur_task->core : 0; }
 
 // --- virtual glass -------------------------------------------------------------
 
-#define LINE_BYTES (MA_W / 4)
+#define LINE_BYTES (VP_W / 4)
 #define MAX_FRAMES 64
 // Rail model: pushes needed to saturate a pixel. The trimmed tables' shortest
 // black saturation run is 9 (17 - sat_cut 5, shortest source run 14); a knob,
@@ -180,45 +180,45 @@ static struct {
     int xoe_pin, mode_pin;
     bool xoe, mode;
     const EpdWaveformPhases* expect;
-    int8_t level[MA_H][MA_W];
-    int8_t rail[MA_H][MA_W];
-    int16_t net[MA_H][MA_W];  // black pushes minus white pushes since ma_net_reset
-    bool driven[MA_H][MA_W];
+    int8_t level[VP_H][VP_W];
+    int8_t rail[VP_H][VP_W];
+    int16_t net[VP_H][VP_W];  // black pushes minus white pushes since vp_net_reset
+    bool driven[VP_H][VP_W];
     bool uniform;             // this update is a uniform push (epd_clear): decoded on the rail model
-    uint8_t frames[MAX_FRAMES][MA_H][LINE_BYTES];
+    uint8_t frames[MAX_FRAMES][VP_H][LINE_BYTES];
     int nframes, last_frames, updates, faults;
     uint8_t perm[256];  // bus byte -> byte as the panel's D0..D7 see it
 } g;
 
-void ma_reset(int xoe_pin, int mode_pin) {
+void vp_reset(int xoe_pin, int mode_pin) {
     g.xoe_pin = xoe_pin;
     g.mode_pin = mode_pin;
     g.xoe = g.mode = false;
     g.expect = NULL;
-    memset(g.level, MA_UNKNOWN, sizeof(g.level));
+    memset(g.level, VP_UNKNOWN, sizeof(g.level));
     memset(g.rail, RAIL / 2, sizeof(g.rail));
     memset(g.driven, 0, sizeof(g.driven));
     memset(g.net, 0, sizeof(g.net));
     g.nframes = g.last_frames = g.updates = g.faults = 0;
 }
 
-void ma_net_reset(void) { memset(g.net, 0, sizeof(g.net)); }
+void vp_net_reset(void) { memset(g.net, 0, sizeof(g.net)); }
 
-int ma_net(int x, int y) { return g.net[y][x]; }
+int vp_net(int x, int y) { return g.net[y][x]; }
 
-void ma_expect(const EpdWaveformPhases* phases) { g.expect = phases; }
+void vp_expect(const EpdWaveformPhases* phases) { g.expect = phases; }
 
-int ma_level(int x, int y) { return g.level[y][x]; }
+int vp_level(int x, int y) { return g.level[y][x]; }
 
-int ma_level_portrait(int xL, int yL) { return g.level[MA_H - 1 - xL][yL]; }
+int vp_level_portrait(int xL, int yL) { return g.level[VP_H - 1 - xL][yL]; }
 
-bool ma_driven(int x, int y) { return g.driven[y][x]; }
+bool vp_driven(int x, int y) { return g.driven[y][x]; }
 
-int ma_last_frames(void) { return g.last_frames; }
+int vp_last_frames(void) { return g.last_frames; }
 
-int ma_updates(void) { return g.updates; }
+int vp_updates(void) { return g.updates; }
 
-int ma_faults(void) { return g.faults; }
+int vp_faults(void) { return g.faults; }
 
 // Vendor S31 packing (Metalio-E-INK4-Plus lut.c, lookup_pixels_in_VE_LUT): the
 // first pixel of a 4-pixel group sits in bits 7:6, the last in bits 1:0.
@@ -260,8 +260,8 @@ static void update_end(void) {
         for (int to = 0; to < 16; to++)
             for (int from = 0; from < 16; from++) rows[to][from] = row_key(to, from, n, &ok[to][from]);
     }
-    for (int y = 0; y < MA_H; y++) {
-        for (int x = 0; x < MA_W; x++) {
+    for (int y = 0; y < VP_H; y++) {
+        for (int x = 0; x < VP_W; x++) {
             key_t_ k = {0, 0};
             int r = g.rail[y][x], net = 0;
             for (int f = 0; f < n; f++) {
@@ -275,10 +275,10 @@ static void update_end(void) {
             g.net[y][x] = (int16_t)(g.net[y][x] + net);
             g.driven[y][x] = k.hi || k.lo;
             if (!g.driven[y][x]) continue;
-            int found = MA_UNKNOWN;
+            int found = VP_UNKNOWN;
             if (!g.expect || g.uniform) {
-                found = r == 0 ? 0 : r == RAIL ? 15 : MA_UNKNOWN;
-            } else if (g.level[y][x] != MA_UNKNOWN) {
+                found = r == 0 ? 0 : r == RAIL ? 15 : VP_UNKNOWN;
+            } else if (g.level[y][x] != VP_UNKNOWN) {
                 const int from = g.level[y][x];
                 int hits = 0;
                 for (int to = 0; to < 16; to++) {
@@ -287,7 +287,7 @@ static void update_end(void) {
                         hits++;
                     }
                 }
-                if (hits != 1) found = MA_UNKNOWN;
+                if (hits != 1) found = VP_UNKNOWN;
             }
             g.level[y][x] = (int8_t)found;
         }
@@ -326,7 +326,7 @@ static struct {
 esp_err_t epd_lcd_init(const LcdEpdConfig_t* config, int display_width, int display_height) {
     lcd.cfg = *config;
     lcd.lines = (display_height + 7) / 8 * 8;
-    if (display_width != MA_W || display_height != MA_H || config->bus_width != 8) g.faults++;
+    if (display_width != VP_W || display_height != VP_H || config->bus_width != 8) g.faults++;
     // Bus bit i leaves on GPIO data[i]; the panel's Dk is GPIO 8 + k (vendor config.h).
     for (int b = 0; b < 256; b++) {
         uint8_t v = 0;
@@ -352,14 +352,14 @@ void epd_lcd_line_source_cb(line_cb_func_t cb, void* payload) {
     lcd.line_payload = payload;
 }
 
-// Lines whose owner (ctx->line_threads) a feeder has written this frame (ma_line_claimed, render_lcd.c under MA_HOST). The
+// Lines whose owner (ctx->line_threads) a feeder has written this frame (vp_line_claimed, render_lcd.c under VP_HOST). The
 // feeder takes a line with atomic_fetch_add and writes its owner after it; a host thread can be descheduled between
 // the two for milliseconds, and the fake read the guess (n % 2) in that window: the queue it waited on held the other
 // feeder's line, the ISR read the owner's empty queue, an underrun that only a loaded host made. Cleared at frame
 // done, while both feeders are idle (prepare_context_for_next_frame).
 static atomic_bool claimed[1024];
 
-void ma_line_claimed(int l) {
+void vp_line_claimed(int l) {
     if (l >= 0 && l < (int)(sizeof claimed / sizeof claimed[0])) atomic_store(&claimed[l], true);
 }
 
@@ -390,21 +390,21 @@ void epd_lcd_frame_counts(EpdLcdFrameCounts* out) {
 #endif
 }
 
-void ma_realtime(int bounce_us) { atomic_store(&realtime_us, bounce_us); }
+void vp_realtime(int bounce_us) { atomic_store(&realtime_us, bounce_us); }
 
-void ma_feed_delay(int us) { atomic_store(&feed_delay_us, us); }
+void vp_feed_delay(int us) { atomic_store(&feed_delay_us, us); }
 
-void ma_feed_line(void) {
+void vp_feed_line(void) {
     const int us = atomic_load(&feed_delay_us);
     if (us <= 0) return;
     const struct timespec ts = {0, us * 1000L};
     nanosleep(&ts, NULL);
 }
 
-// ESP_LOGE of the code under test (stubs/esp_log.h with MA_LOG_ERRORS), one line each, until ma_errors_clear().
+// ESP_LOGE of the code under test (stubs/esp_log.h with VP_LOG_ERRORS), one line each, until vp_errors_clear().
 static char errors[4096];
 
-int ma_loge(const char* tag, const char* format, ...) {
+int vp_loge(const char* tag, const char* format, ...) {
     const size_t used = strlen(errors);
     int n = snprintf(errors + used, sizeof errors - used, "%s: ", tag);
     if (n < 0 || used + n >= sizeof errors) return 0;
@@ -417,40 +417,40 @@ int ma_loge(const char* tag, const char* format, ...) {
     return 0;
 }
 
-const char* ma_errors(void) { return errors; }
+const char* vp_errors(void) { return errors; }
 
-void ma_errors_clear(void) { errors[0] = '\0'; }
+void vp_errors_clear(void) { errors[0] = '\0'; }
 
-void ma_short_frame(int skip, int eofs, int late) {
+void vp_short_frame(int skip, int eofs, int late) {
     atomic_store(&short_eofs, eofs);
     atomic_store(&short_late, late);
     atomic_store(&short_after, skip);
 }
 
-void ma_scan_underrun(int skip, int row) {
+void vp_scan_underrun(int skip, int row) {
     atomic_store(&under_at, row);
     atomic_store(&under_after, skip);
 }
 
-void ma_late_feeder(int skip) {
+void vp_late_feeder(int skip) {
     atomic_store(&late_until, atomic_load(&frames_done) + skip + 1);
     atomic_store(&late_after, skip);
 }
 
-int ma_late_fired(void) { return atomic_load(&late_fired); }
+int vp_late_fired(void) { return atomic_load(&late_fired); }
 
-int ma_error_starts(void) { return atomic_load(&error_starts); }
+int vp_error_starts(void) { return atomic_load(&error_starts); }
 
-void ma_dma_stall(int skip, int at) {
+void vp_dma_stall(int skip, int at) {
     atomic_store(&stall_at, at);
     atomic_store(&stall_after, skip);
 }
 
-int ma_frames_started(void) { return atomic_load(&frames_started); }
+int vp_frames_started(void) { return atomic_load(&frames_started); }
 
-int ma_double_starts(void) { return atomic_load(&double_starts); }
+int vp_double_starts(void) { return atomic_load(&double_starts); }
 
-void ma_feed_state(ma_feed_state_t* st) {
+void vp_feed_state(vp_feed_state_t* st) {
     memset(st, 0, sizeof(*st));
     RenderContext_t* ctx = seen_ctx;
     if (ctx == NULL) return;
@@ -519,7 +519,7 @@ static void fill(RenderContext_t* ctx, uint8_t bb[BB_LINES][1 + LINE_BYTES]) {
             wait_for_line(ctx);
             const bool cut = ctx != NULL && ctx->lines_consumed == atomic_load(&under_row);
             lcd.line_cb(lcd.line_payload, bb[i] + 1);
-            if (cut) {  // ma_scan_underrun: this line read an empty queue, as retrieve_line_isr records one
+            if (cut) {  // vp_scan_underrun: this line read an empty queue, as retrieve_line_isr records one
                 if (ctx->underrun_row < 0) ctx->underrun_row = ctx->lines_consumed - 1;
                 ctx->error |= EPD_DRAW_EMPTY_LINE_QUEUE;
                 memset(bb[i] + 1, 0x00, LINE_BYTES);
@@ -547,7 +547,7 @@ static void wait_feeders_settle(RenderContext_t* ctx) {
     }
 }
 
-// One frame at a time: a start while a frame is out is dropped and counted (ma_double_starts). On the
+// One frame at a time: a start while a frame is out is dropped and counted (vp_double_starts). On the
 // chip that start resets the DMA and the LCD FIFO under the running frame (lcd_driver.c,
 // epd_lcd_start_frame); the core's error path (lcd_calculate_frame with ctx->error set) makes one from each
 // feeder. Two fake frames at once pulled each other's lines and never ended.
@@ -584,7 +584,7 @@ static void* dma_frame(void* arg) {
             for (int i = 0; i < BB_LINES; i++) {
                 const int n = s * BB_LINES + i;
                 const uint8_t* line = bb[b & 1][i] + 1;
-                if (n >= MA_H) {
+                if (n >= VP_H) {
                     for (int j = 0; j < LINE_BYTES; j++) g.faults += line[j] != 0;
                 } else if (latched) {
                     for (int j = 0; j < LINE_BYTES; j++) g.frames[g.nframes][n][j] = g.perm[line[j]];
@@ -615,7 +615,7 @@ static void* dma_frame(void* arg) {
     if (knob) wait_feeders_settle(ctx);
     // Rows the frame never reached get no drive.
     if (latched) {
-        for (int n = slots * BB_LINES; n < MA_H; n++) memset(g.frames[g.nframes][n], 0, LINE_BYTES);
+        for (int n = slots * BB_LINES; n < VP_H; n++) memset(g.frames[g.nframes][n], 0, LINE_BYTES);
         g.nframes++;
     }
     atomic_store(&under_row, -1);
@@ -638,16 +638,16 @@ void epd_lcd_start_frame(void) {
     pthread_detach(th);
 }
 
-bool ma_write_ppm(const char* path, bool portrait) {
+bool vp_write_ppm(const char* path, bool portrait) {
     FILE* f = fopen(path, "wb");
     if (f == NULL) return false;
-    const int w = portrait ? MA_H : MA_W, h = portrait ? MA_W : MA_H;
+    const int w = portrait ? VP_H : VP_W, h = portrait ? VP_W : VP_H;
     fprintf(f, "P6\n%d %d\n255\n", w, h);
     for (int y = 0; y < h; y++) {
         for (int x = 0; x < w; x++) {
-            const int l = portrait ? ma_level_portrait(x, y) : ma_level(x, y);
+            const int l = portrait ? vp_level_portrait(x, y) : vp_level(x, y);
             const uint8_t v = (uint8_t)(l * 17);
-            const uint8_t px[3] = {l == MA_UNKNOWN ? 255 : v, l == MA_UNKNOWN ? 0 : v, l == MA_UNKNOWN ? 0 : v};
+            const uint8_t px[3] = {l == VP_UNKNOWN ? 255 : v, l == VP_UNKNOWN ? 0 : v, l == VP_UNKNOWN ? 0 : v};
             fwrite(px, 1, 3, f);
         }
     }

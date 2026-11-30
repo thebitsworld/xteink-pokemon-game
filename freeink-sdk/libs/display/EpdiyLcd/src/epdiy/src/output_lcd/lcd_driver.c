@@ -1,5 +1,5 @@
 #include "lcd_driver.h"
-#include "nhip_dong.h"
+#include "line_timing.h"
 #include "esp_rom_sys.h"
 #include "epdiy.h"
 
@@ -1045,14 +1045,14 @@ static void rebuild_line_geometry(int pclk_mhz) {
     const LcdLineTiming_t* t = &lcd.config.line;
     const int end = t->line_end > 0 ? t->line_end : 4;
     lcd.line_cycles = lcd.lcd_res_h + t->le_high_time + t->line_front_porch + end;
-    lcd.line_time_01us = epd_dong_01us(lcd.line_cycles, pclk_mhz);
+    lcd.line_time_01us = epd_line_01us(lcd.line_cycles, pclk_mhz);
     lcd.line_length_us = (lcd.line_time_01us + 9) / 10;
     lcd.ckv_period_us = lcd.line_length_us;
     // The CKV period is line_time_01us ticks; a line that is not that long slides the gate clock every row. ROM console:
     // ESP_LOG does not reach the serial port in this build (EpdiyLcd.cpp, [EPDF]); the flashing scripts read this line.
     if (lcd.ckv_rmt_hz
-        && !epd_nhip_khop(lcd.line_cycles, (uint32_t)lcd.config.pixel_clock, lcd.line_time_01us, lcd.ckv_rmt_hz))
-        esp_rom_printf("NHIP_LECH line=%d clocks pclk=%u Hz ckv=%d ticks rmt=%u Hz\r\n", lcd.line_cycles,
+        && !epd_line_timing_matches(lcd.line_cycles, (uint32_t)lcd.config.pixel_clock, lcd.line_time_01us, lcd.ckv_rmt_hz))
+        esp_rom_printf("LINE_TIMING_MISMATCH line=%d clocks pclk=%u Hz ckv=%d ticks rmt=%u Hz\r\n", lcd.line_cycles,
                        (unsigned)lcd.config.pixel_clock, lcd.line_time_01us, (unsigned)lcd.ckv_rmt_hz);
 }
 

@@ -72,7 +72,7 @@ bool writePng(const std::string& path, const GfxRenderer& r) {
   return true;
 }
 
-const ink::Tabs TABS(int sel) { return {{"Hôm nay", "Thư viện", "Pokémon", "Ứng dụng", "Cài đặt"}, sel}; }
+const ink::Tabs TABS(int sel) { return {{"Today", "Library", "Pokémon", "Apps", "Settings"}, sel}; }
 
 // Area between the header and the bottom bar.
 struct Frame {
@@ -81,7 +81,7 @@ struct Frame {
 };
 
 Frame chrome(const GfxRenderer& r, const ink::Theme& t, int tab, const char* const hints[4]) {
-  ink::statusBar(r, t, "08:42 · T2 30/11", t.touch ? "Wi-Fi · 82%" : "82%");
+  ink::statusBar(r, t, "08:42 · Mon 30 Nov", t.touch ? "Wi-Fi · 82%" : "82%");
   int top = t.statusH;
   int bottom;
   if (t.touch) {
@@ -110,7 +110,7 @@ void cover(const GfxRenderer& r, const ink::Theme& t, int x, int y, int w, int h
 }
 
 void home(const GfxRenderer& r, const ink::Theme& t) {
-  const char* hints[4] = {"Về", "Mở", "<", ">"};
+  const char* hints[4] = {"Back", "Open", "<", ">"};
   const Frame f = chrome(r, t, 0, hints);
   const int x = t.margin, w = r.getScreenWidth() - 2 * t.margin;
   int y = f.top + (t.touch ? t.gap / 2 : t.focusGap + t.focus);
@@ -123,11 +123,11 @@ void home(const GfxRenderer& r, const ink::Theme& t) {
   cover(r, t, x + t.pad, y + t.pad, coverW, coverH, Color::DarkGray, "Atomic Habits");
   {
     const int tx = x + t.pad + coverW + t.gap, tw = x + w - t.pad - tx;
-    int ty = ink::overline(r, t, tx, y + t.pad, "ĐỌC TIẾP");
+    int ty = ink::overline(r, t, tx, y + t.pad, "CONTINUE READING");
     ink::textFit(r, t.cardTitle, tx, ty, "Atomic Habits", tw);
     ty += r.getLineHeight(t.cardTitle.id);
-    ink::textFit(r, t.secondary, tx, ty, "Chương 3 · 42% · còn 14 phút", tw);
-    const char* goal = "25/30 ph";
+    ink::textFit(r, t.secondary, tx, ty, "Chapter 3 · 42% · 14 min left", tw);
+    const char* goal = "25/30 min";
     const int gw = ink::textWidth(r, t.secondary, goal);
     const int barH = ink::mm(t, 1.2f);
     const int by = y + cardH - t.pad - r.getLineHeight(t.secondary.id) / 2;
@@ -145,9 +145,9 @@ void home(const GfxRenderer& r, const ink::Theme& t) {
   ink::icon(r, ink::Icon::Pokemon, x + t.pad + petSize / 2, y + petH / 2, petSize, t.border);
   {
     const int tx = x + t.pad + petSize + t.gap, tw = x + w - t.pad - tx;
-    int ty = ink::overline(r, t, tx, y + (petH - petText) / 2, "BẠN ĐỒNG HÀNH");
+    int ty = ink::overline(r, t, tx, y + (petH - petText) / 2, "COMPANION");
     ink::textFit(r, t.cardTitle, tx, ty, "Pikachu · Lv 18", tw);
-    const char* left = "còn 12 ph đọc";
+    const char* left = "12 min to go";
     const int lw = ink::textWidth(r, t.secondary, left);
     const int by = ty + r.getLineHeight(t.cardTitle.id) + r.getLineHeight(t.secondary.id) / 2;
     const int barH = ink::mm(t, 1.2f);
@@ -155,25 +155,25 @@ void home(const GfxRenderer& r, const ink::Theme& t) {
     ink::text(r, t.secondary, tx + tw - lw, ink::textTopForCentre(r, t.secondary, by), left);
   }
   y += petH + t.gap / 2;
-  ink::row(r, t, x, y, w, "2 huấn luyện viên đang chờ", nullptr, {false, true, true});
+  ink::row(r, t, x, y, w, "2 trainers waiting", nullptr, {false, true, true});
   y += t.rowH + t.gap;
 
   // Recent books.
-  y = ink::overline(r, t, x, y, "GẦN ĐÂY") + t.gap / 2;
+  y = ink::overline(r, t, x, y, "RECENT") + t.gap / 2;
   const int cols = 3;
   const int cw = (w - (cols - 1) * t.gap) / cols;
   const int ch = std::min(cw * 8 / 5, f.bottom - t.gap - y);
   const Color shades[3] = {Color::Black, Color::DarkGray, Color::LightGray};
-  const char* titles[3] = {"Thiên Đạo Hôm Nay Không Đi Làm", "Vũ Động Càn Khôn", "Truyện Kiều"};
+  const char* titles[3] = {"The Name of the Wind", "Project Hail Mary", "Pride and Prejudice"};
   for (int i = 0; i < cols; ++i) cover(r, t, x + i * (cw + t.gap), y, cw, ch, shades[i], titles[i]);
 }
 
 void settingsCategories(const GfxRenderer& r, const ink::Theme& t) {
-  const char* hints[4] = {"Về", "Mở", "< tab", "tab >"};
+  const char* hints[4] = {"Back", "Open", "< tab", "tab >"};
   const Frame f = chrome(r, t, 4, hints);
   const int x = t.margin, w = r.getScreenWidth() - 2 * t.margin;
   int y = f.top;
-  if (t.touch) y = ink::screenTitle(r, t, y, "Cài đặt");
+  if (t.touch) y = ink::screenTitle(r, t, y, "Settings");
   r.fillRect(x, y, w, t.border, true);
   y += t.border;
   struct Cat {
@@ -181,12 +181,12 @@ void settingsCategories(const GfxRenderer& r, const ink::Theme& t) {
     const char* label;
     const char* summary;
   } cats[] = {
-      {ink::Icon::Book, "Đọc sách", "cỡ 18 · Bitter · căn đều · chân trang %"},
-      {ink::Icon::Display, "Màn hình, đèn và nguồn", "đèn 55% ấm 40 · tắt hẳn sau 30 phút ngủ"},
-      {ink::Icon::Gesture, t.touch ? "Phím và cử chỉ" : "Phím bấm", "phím âm lượng lật trang · mép màn chỉnh đèn"},
-      {ink::Icon::Pokemon, "Pokémon", "bật · báo khi lên cấp"},
-      {ink::Icon::Wifi, "Kết nối", "Wi-Fi NWS · KOReader · thư viện mạng"},
-      {ink::Icon::Device, "Hệ thống", "Tiếng Việt · giờ · cập nhật 2.1.0 · giới thiệu"},
+      {ink::Icon::Book, "Reading", "size 18 · Bitter · justified · footer %"},
+      {ink::Icon::Display, "Display, light and power", "light 55% warm 40 · off after 30 min asleep"},
+      {ink::Icon::Gesture, t.touch ? "Buttons and gestures" : "Buttons", "volume keys turn pages · edge swipe sets light"},
+      {ink::Icon::Pokemon, "Pokémon", "on · notify on level up"},
+      {ink::Icon::Wifi, "Connections", "Wi-Fi Home · KOReader · OPDS libraries"},
+      {ink::Icon::Device, "System", "English · clock · update 2.1.0 · about"},
   };
   for (int i = 0; i < 6 && y + t.bigRowH <= f.bottom; ++i) {
     ink::categoryRow(r, t, x, y, w, cats[i].icon, cats[i].label, cats[i].summary, !t.touch && i == 1);
@@ -195,10 +195,10 @@ void settingsCategories(const GfxRenderer& r, const ink::Theme& t) {
 }
 
 void settingsReading(const GfxRenderer& r, const ink::Theme& t) {
-  const char* hints[4] = {"Về", "Đổi", "<", ">"};
+  const char* hints[4] = {"Back", "Change", "<", ">"};
   const Frame f = chrome(r, t, 4, hints);
   const int x = t.margin, w = r.getScreenWidth() - 2 * t.margin;
-  int y = ink::subScreenTitle(r, t, f.top, "Cài đặt", t.touch ? "Đọc sách" : "Cài đặt › Đọc sách");
+  int y = ink::subScreenTitle(r, t, f.top, "Settings", t.touch ? "Reading" : "Settings › Reading");
   r.fillRect(x, y, w, t.border, true);
   y += t.border;
   const int sel = t.touch ? -1 : 2;
@@ -209,25 +209,25 @@ void settingsReading(const GfxRenderer& r, const ink::Theme& t) {
     y += t.rowH;
     return cy;
   };
-  int cy = rowAt(0, "Cỡ chữ", nullptr, false);
+  int cy = rowAt(0, "Font size", nullptr, false);
   ink::stepper(r, t, right, cy, "18", sel == 0);
-  rowAt(1, "Phông chữ", "Bitter", true);
-  cy = rowAt(2, "Khoảng cách dòng", nullptr, false);
-  ink::stepper(r, t, right, cy, "1,4", sel == 2);
-  const char* align[] = {"Đều", "Trái"};
-  cy = rowAt(3, "Căn lề", nullptr, false);
+  rowAt(1, "Font", "Bitter", true);
+  cy = rowAt(2, "Line spacing", nullptr, false);
+  ink::stepper(r, t, right, cy, "1.4", sel == 2);
+  const char* align[] = {"Justify", "Left"};
+  cy = rowAt(3, "Alignment", nullptr, false);
   ink::segmented(r, t, right, cy, align, 2, 0, sel == 3);
-  const char* margins[] = {"Hẹp", "Vừa", "Rộng"};
-  cy = rowAt(4, "Lề trang", nullptr, false);
+  const char* margins[] = {"Narrow", "Medium", "Wide"};
+  cy = rowAt(4, "Margins", nullptr, false);
   ink::segmented(r, t, right, cy, margins, 3, 1, sel == 4);
-  cy = rowAt(5, "Gạch nối từ", nullptr, false);
+  cy = rowAt(5, "Hyphenation", nullptr, false);
   ink::toggle(r, t, right, cy, true, sel == 5);
-  cy = rowAt(6, "Chữ đậm hơn", nullptr, false);
+  cy = rowAt(6, "Bolder text", nullptr, false);
   ink::toggle(r, t, right, cy, false, sel == 6);
-  rowAt(7, "Chân trang", "% · tên chương", true);
+  rowAt(7, "Footer", "% · chapter title", true);
   if (y + t.rowH <= f.bottom) {
-    cy = rowAt(8, "Mục tiêu mỗi ngày", nullptr, false);
-    ink::stepper(r, t, right, cy, "30 ph", sel == 8);
+    cy = rowAt(8, "Daily goal", nullptr, false);
+    ink::stepper(r, t, right, cy, "30 min", sel == 8);
   }
 }
 

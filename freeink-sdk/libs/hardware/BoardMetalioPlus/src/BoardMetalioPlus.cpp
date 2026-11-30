@@ -39,7 +39,7 @@ constexpr uint8_t BQ27220_VOLTAGE = 0x08;
 constexpr uint8_t BQ27220_CURRENT = 0x0C;
 
 uint16_t g_vcomMv = 0;
-uint16_t g_vcomKhoa = 0;     // the calibration key as read, even when chooseVcom ignores it (log only)
+uint16_t g_vcomStoredKey = 0;  // the calibration key as read, even when chooseVcom ignores it (log only)
 bool g_vcomStored = false;   // setVcomMv() was called: the calibration key read from NVS
 bool g_vcomCommand = false;  // setVcomMvCommand() was called: a measuring build's serial command
 VcomRegisters g_factoryVcom = {};
@@ -387,7 +387,7 @@ bool dmWrite(uint16_t address, uint16_t value) {
 }  // namespace
 
 void setVcomMv(uint16_t mv) {
-  g_vcomMv = g_vcomKhoa = mv;  // chooseVcom checks it: a key outside 1200-3000 is ignored, not clamped
+  g_vcomMv = g_vcomStoredKey = mv;  // chooseVcom checks it: a key outside 1200-3000 is ignored, not clamped
   g_vcomStored = true;
   g_vcomCommand = false;
 }
@@ -401,7 +401,7 @@ void noteFactoryVcom(const VcomRegisters& v) {
   g_factoryVcom = v;
 }
 uint16_t vcomMv() { return currentVcom().mv; }
-uint16_t vcomKhoaMv() { return g_vcomStored ? g_vcomKhoa : 0; }
+uint16_t vcomStoredKeyMv() { return g_vcomStored ? g_vcomStoredKey : 0; }
 VcomSource vcomSource() { return currentVcom().source; }
 
 bool factoryVcom(VcomRegisters& out) {

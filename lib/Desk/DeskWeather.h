@@ -22,7 +22,7 @@ constexpr uint32_t kWeatherStaleSec = 3 * 3600;  // older data: show as unknown
 Sky skyFromWmo(int code);
 Feel feelFor(int tempC);
 bool isWet(Sky sky);  // drizzle, rain or storm
-const char* skyLabel(Sky sky);  // Vietnamese, e.g. "Mưa nhẹ"
+const char* skyLabel(Sky sky);  // English, e.g. "Drizzle" (the firmware shows tr(STR_DESK_SKY_*))
 
 struct WeatherReport {
   bool valid = false;
@@ -46,7 +46,7 @@ int aqiLevel(int usAqi);
 bool weatherFresh(const WeatherReport& w, uint32_t now);
 // Hours until rain starts: 0 = raining now, 1..kForecastHours-1, -1 = none in the forecast.
 int hoursUntilRain(const WeatherReport& w);
-// One line for the card: "Đang mưa", "Khoảng 15h có mưa", "12 giờ tới không mưa", or "" when
+// One line for the card: "Raining now", "Rain around 15:00", "No rain in the next 12 h", or "" when
 // the report is not fresh. Writes into out (NUL-terminated).
 void rainHint(const WeatherReport& w, uint32_t now, char* out, size_t outSize);
 

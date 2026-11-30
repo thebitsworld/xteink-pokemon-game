@@ -22,7 +22,8 @@
 #ifndef FREEINK_PLUS_CHARGER_ICHG
 #define FREEINK_PLUS_CHARGER_ICHG 0
 #endif
-// N504 (founder 26/11): Design Capacity, Learned FCC 1.871 mAh vào gauge khi gauge mất điện, qua lib/hal/HalGaugeCapacity.
+// N504 (founder 2026-11-26): Design Capacity and Learned FCC of 1,871 mAh written into the gauge after it lost power,
+// through lib/hal/HalGaugeCapacity.
 #ifndef FREEINK_PLUS_GAUGE_DC
 #define FREEINK_PLUS_GAUGE_DC 0
 #endif
@@ -44,7 +45,7 @@ namespace metalio_plus {
 void setVcomMv(uint16_t mv);
 void setVcomMvCommand(uint16_t mv);
 uint16_t vcomMv();
-uint16_t vcomKhoaMv();  // the NVS key handed to setVcomMv(), as read (0 = none); log only, not the value that runs
+uint16_t vcomStoredKeyMv();  // the NVS key handed to setVcomMv(), as read (0 = none); log only, not the value that runs
 VcomSource vcomSource();
 
 // The VCOM registers as read in STANDBY before this firmware's first write this boot, handed over by the caller
