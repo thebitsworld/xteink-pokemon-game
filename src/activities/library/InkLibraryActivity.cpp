@@ -648,7 +648,8 @@ InkLibraryActivity::Layout InkLibraryActivity::layout() const {
   Layout l;
   int top = t.statusH;
   if (t.touch) {
-    top += renderer.getLineHeight(t.title.id) + t.gap / 2;  // ink::screenTitle()
+    // Title row: the title or the folder/search buttons, whichever is taller, then a gap before the chips.
+    top += std::max(renderer.getLineHeight(t.title.id), t.controlH) + t.gap;
     l.bottom = renderer.getScreenHeight() - t.tabBarH;
   } else {
     top += t.tabStripH + t.gap;
@@ -751,9 +752,10 @@ void InkLibraryActivity::render(RenderLock&&) {
     }
     // Title with the folder and search buttons on the right.
     const int titleTop = t.statusH;
-    ink::screenTitle(renderer, t, titleTop, tr(STR_LIBRARY));
+    const int rowH = l.chipY - titleTop - t.gap;  // title row, without the gap above the chips
     const int b = t.controlH;
-    const int by = titleTop + (l.chipY - titleTop - b) / 2;
+    const int by = titleTop + (rowH - b) / 2;
+    ink::text(renderer, t.title, t.margin, ink::textTopForCentre(renderer, t.title, titleTop + rowH / 2), tr(STR_LIBRARY));
     const int sx = renderer.getScreenWidth() - t.margin - b;
     const int fx = sx - t.gap - b;
     renderer.drawRoundedRect(sx, by, b, b, t.border, t.radius, true);
