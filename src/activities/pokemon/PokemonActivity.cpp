@@ -792,8 +792,9 @@ void centered(const GfxRenderer& renderer, const int font, const int y, const ch
 }
 }  // namespace
 
-PokemonActivity::PokemonActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
+PokemonActivity::PokemonActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const Section section)
     : Activity("Pokemon", renderer, mappedInput),
+      section_(section),
       service_(pokemon::devicePokemonService()),
       uiTarget_(makeUiTarget(renderer)),
       app_(uiTarget_, uiTarget_.deviceContext()) {}
@@ -818,7 +819,30 @@ void PokemonActivity::loadInitialScreen() {
   } else if (status != pokemon::ServiceStatus::Ok) {
     showMessage(tr(STR_POKEMON_SAVE_ERROR), Screen::Menu);
   } else if (!showReceivedItems()) {
-    setScreen(pokemon::pendingEventFront(snapshot_.state) == nullptr ? Screen::Menu : Screen::Event);
+    const bool pending = pokemon::pendingEventFront(snapshot_.state) != nullptr;
+    switch (section_) {
+      case Section::Party:
+        setScreen(Screen::Party);
+        break;
+      case Section::Bag:
+        setScreen(Screen::Bag);
+        break;
+      case Section::Pokedex:
+        setScreen(Screen::Pokedex);
+        break;
+      case Section::Gyms:
+        setScreen(Screen::GymList);
+        break;
+      case Section::Pc:
+        setScreen(Screen::Pc);
+        break;
+      case Section::Settings:
+        setScreen(Screen::Settings);
+        break;
+      default:
+        setScreen(pending ? Screen::Event : Screen::Menu);
+        break;
+    }
   }
 }
 
@@ -876,6 +900,15 @@ bool PokemonActivity::refreshSnapshot() {
 }
 
 void PokemonActivity::setScreen(const Screen screen, const int selected) {
+  // Opened for one section: going back to the game's menu means going back to the caller (the Pokémon tab).
+  if (section_ != Section::Menu && screen == Screen::Menu) {
+    if (mappedInput.isPressed(MappedInputManager::Button::Back)) {
+      finishAfterBackPress();
+    } else {
+      finish();
+    }
+    return;
+  }
   cleanRefreshNeeded_ =
       cleanRefreshNeeded_ ||
       pokemon::pokemonNeedsCleanRefresh(screen_ == Screen::PokedexDetail, screen == Screen::PokedexDetail, false);

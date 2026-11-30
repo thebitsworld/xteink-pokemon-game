@@ -26,6 +26,7 @@
 #include "MappedInputManager.h"
 #include "RecentBookProgress.h"
 #include "components/HeaderDate.h"
+#include "components/InkArt.h"
 #include "components/InkTheme.h"
 #include "components/TouchRegistry.h"
 #include "components/UITheme.h"
@@ -33,6 +34,7 @@
 #if defined(CROSSINK_ENABLE_POKEMON)
 #include <PokemonSpecies.h>
 
+#include "activities/pokemon/InkPokemonActivity.h"
 #include "activities/pokemon/PokemonActivity.h"
 #include "components/pokemon/PokemonArt.h"
 #include "components/pokemon/PokemonArtPath.h"
@@ -49,52 +51,6 @@ constexpr int TAB_TODAY = 0, TAB_LIBRARY = 1, TAB_POKEMON = 2, TAB_APPS = 3, TAB
 
 ink::Tabs tabs(int selected) {
   return {{tr(STR_INK_TODAY), tr(STR_LIBRARY), tr(STR_POKEMON), tr(STR_INK_APPS), tr(STR_SETTINGS_TITLE)}, selected};
-}
-
-// Pixel art cropped to its inked area and scaled up by a whole factor (the renderer only scales down), centred in
-// the box. The species sprites are 120x90 with the Pokemon in the middle half.
-bool drawPixelArt(const GfxRenderer& renderer, const char* path, int x, int y, int w, int h) {
-  if (!path) return false;
-  FsFile file;
-  if (!Storage.openFileForRead("HOME", path, file)) return false;
-  Bitmap bitmap(file);
-  const bool parsed = bitmap.parseHeaders() == BmpReaderError::Ok;
-  const int bw = parsed ? bitmap.getWidth() : 0, bh = parsed ? bitmap.getHeight() : 0;
-  if (bw <= 0 || bh <= 0 || bw > 256 || bh > 256) {
-    const bool ok = parsed && renderer.drawBitmap(bitmap, x, y, w, h);
-    file.close();
-    return ok;
-  }
-  std::vector<uint8_t> ink(static_cast<size_t>(bw) * bh, 0);
-  std::vector<uint8_t> out((bw + 3) / 4), rowBytes(bitmap.getRowBytes());
-  int minX = bw, minY = bh, maxX = -1, maxY = -1;
-  for (int by = 0; by < bh; ++by) {
-    if (bitmap.readNextRow(out.data(), rowBytes.data()) != BmpReaderError::Ok) {
-      file.close();
-      return false;
-    }
-    const int row = bitmap.isTopDown() ? by : bh - 1 - by;
-    for (int bx = 0; bx < bw; ++bx) {
-      if (((out[bx / 4] >> (6 - (bx * 2) % 8)) & 0x3) < 3) {
-        ink[static_cast<size_t>(row) * bw + bx] = 1;
-        minX = std::min(minX, bx), maxX = std::max(maxX, bx);
-        minY = std::min(minY, row), maxY = std::max(maxY, row);
-      }
-    }
-  }
-  file.close();
-  if (maxX < 0) return false;
-  const int cw = maxX - minX + 1, ch = maxY - minY + 1;
-  const int scale = std::max(1, std::min(w / cw, h / ch));
-  const int ox = x + (w - cw * scale) / 2, oy = y + (h - ch * scale) / 2;
-  for (int row = minY; row <= maxY; ++row) {
-    for (int col = minX; col <= maxX; ++col) {
-      if (ink[static_cast<size_t>(row) * bw + col]) {
-        renderer.fillRect(ox + (col - minX) * scale, oy + (row - minY) * scale, scale, scale, true);
-      }
-    }
-  }
-  return true;
 }
 
 float bookPercent(const RecentBook& book) {
@@ -221,8 +177,19 @@ void InkHomeActivity::activate(int target) {
     } else {
       activityManager.goToReader(books_[0].book.path);
     }
-  } else if (target == COMPANION || target == TRAINERS) {
+  } else if (target == COMPANION) {
     openTab(TAB_POKEMON);
+  } else if (target == TRAINERS) {
+#if defined(CROSSINK_ENABLE_POKEMON)
+    // Straight to the first waiting trainer; leaving comes back here.
+    auto game = makeUniqueNoThrow<PokemonActivity>(renderer, mappedInput, PokemonActivity::Section::Event);
+    if (game) {
+      startActivityForResult(std::move(game), [this](const ActivityResult&) {
+        loadData();
+        buildTargets();
+      });
+    }
+#endif
   } else if (target >= RECENT && target < RECENT + RECENT_SHOWN) {
     const int index = target - RECENT + 1;
     if (index < static_cast<int>(books_.size())) activityManager.goToReader(books_[index].book.path);
@@ -240,7 +207,7 @@ void InkHomeActivity::openTab(int tab) {
 #if defined(CROSSINK_ENABLE_POKEMON)
     case TAB_POKEMON: {
       if (!features::pokemonGame()) break;
-      auto screen = makeUniqueNoThrow<PokemonActivity>(renderer, mappedInput);
+      auto screen = makeUniqueNoThrow<InkPokemonActivity>(renderer, mappedInput);
       if (!screen) {
         LOG_ERR("HOME", "Could not allocate Pokemon activity");
         break;
@@ -475,7 +442,7 @@ void InkHomeActivity::render(RenderLock&&) {
 #if defined(CROSSINK_ENABLE_POKEMON)
     char artPath[64]{};
     if (speciesId_ == 0 ||
-        !drawPixelArt(renderer, pokemon::pokemonSpeciesArtPath(speciesId_, true, artPath, sizeof(artPath)), artX, artY,
+        !inkDrawPixelArt(renderer, pokemon::pokemonSpeciesArtPath(speciesId_, true, artPath, sizeof(artPath)), artX, artY,
                       petSize, petSize)) {
       ink::icon(renderer, ink::Icon::Pokemon, artX + petSize / 2, artY + petSize / 2, petSize, t.border);
     }
