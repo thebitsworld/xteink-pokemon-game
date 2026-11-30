@@ -263,6 +263,11 @@ int tabStrip(const GfxRenderer& r, const Theme& t, int y, const Tabs& tabs) {
   const int selLabel = textWidth(r, Font{t.caption.id, EpdFontFamily::BOLD}, tabs.labels[tabs.selected]);
   const int selW = std::max(w / TAB_COUNT, selLabel + 2 * t.pad);
   const int otherW = (w - selW) / (TAB_COUNT - 1);
+  // Labels on every tab or on none: a strip mixing words and icons reads as uneven.
+  bool labelsFit = true;
+  for (int i = 0; i < TAB_COUNT; ++i) {
+    if (i != tabs.selected && textWidth(r, t.caption, tabs.labels[i]) + t.pad > otherW) labelsFit = false;
+  }
   int cx = x;
   for (int i = 0; i < TAB_COUNT; ++i) {
     const int cw = i == tabs.selected ? selW : (i == TAB_COUNT - 1 ? x + w - cx : otherW);
@@ -271,7 +276,7 @@ int tabStrip(const GfxRenderer& r, const Theme& t, int y, const Tabs& tabs) {
       textCentred(r, Font{t.caption.id, EpdFontFamily::BOLD}, cx, cw, cy, tabs.labels[i], false);
     } else {
       if (i > 0 && i - 1 != tabs.selected) r.fillRect(cx, y + t.border, t.hairline, h - 2 * t.border, true);
-      if (textWidth(r, t.caption, tabs.labels[i]) + t.pad <= cw) {
+      if (labelsFit) {
         textCentred(r, t.caption, cx, cw, cy, tabs.labels[i]);
       } else {
         icon(r, static_cast<Icon>(i), cx + cw / 2, cy, h * 3 / 4, t.border, true);
@@ -287,7 +292,7 @@ int tabBar(const GfxRenderer& r, const Theme& t, const Tabs& tabs) {
   const int sw = r.getScreenWidth();
   const int top = r.getScreenHeight() - t.tabBarH;
   r.fillRect(0, top, sw, t.border, true);
-  const int inset = mm(t, 0.8f);
+  const int inset = mm(t, 0.5f);
   const int cellW = (sw - 2 * inset) / TAB_COUNT;
   const int iconSize = mm(t, 4.2f);
   const int labelH = r.getLineHeight(t.caption.id);
@@ -299,10 +304,19 @@ int tabBar(const GfxRenderer& r, const Theme& t, const Tabs& tabs) {
     const int iy = top + t.border + (t.tabBarH - t.border - blockH) / 2;
     icon(r, static_cast<Icon>(i), cx + cellW / 2, iy + iconSize / 2, iconSize, t.border, !sel);
     const Font f{t.caption.id, sel ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
-    const int lw = std::min(textWidth(r, f, tabs.labels[i]), cellW - 4);
-    textFit(r, f, cx + (cellW - lw) / 2, iy + iconSize + mm(t, 0.6f), tabs.labels[i], cellW - 4, !sel);
+    const int lw = std::min(textWidth(r, f, tabs.labels[i]), cellW);
+    textFit(r, f, cx + (cellW - lw) / 2, iy + iconSize + mm(t, 0.6f), tabs.labels[i], cellW, !sel);
   }
   return top;
+}
+
+void tabBarCell(const GfxRenderer& r, const Theme& t, int index, int& x, int& y, int& w, int& h) {
+  const int inset = mm(t, 0.5f);
+  const int cellW = (r.getScreenWidth() - 2 * inset) / TAB_COUNT;
+  x = inset + index * cellW;
+  y = r.getScreenHeight() - t.tabBarH;
+  w = cellW;
+  h = t.tabBarH;
 }
 
 int keyHints(const GfxRenderer& r, const Theme& t, const char* const labels[4], int boldIndex) {

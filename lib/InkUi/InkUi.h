@@ -88,6 +88,8 @@ struct Tabs {
 int tabStrip(const GfxRenderer& r, const Theme& t, int y, const Tabs& tabs);
 // Touch: bar along the bottom; returns its top.
 int tabBar(const GfxRenderer& r, const Theme& t, const Tabs& tabs);
+// Touch target of one tab bar cell (what tabBar() draws).
+void tabBarCell(const GfxRenderer& r, const Theme& t, int index, int& x, int& y, int& w, int& h);
 // Buttons: what the 4 front keys do, along the bottom; returns its top. nullptr leaves a key blank; "<" and ">" draw
 // triangles. boldIndex marks the main action.
 int keyHints(const GfxRenderer& r, const Theme& t, const char* const labels[4], int boldIndex = 1);

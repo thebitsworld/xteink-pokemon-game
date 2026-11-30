@@ -131,6 +131,7 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #include "activities/settings/KOReaderSettingsActivity.h"
 #include "activities/settings/OtaUpdateActivity.h"
 #include "activities/settings/SdFirmwareUpdateActivity.h"
+#include "components/InkTheme.h"
 #include "components/UITheme.h"
 #include "components/icons/tablerFilledIcons.h"
 #include "fontIds.h"
@@ -236,6 +237,17 @@ EpdFontFamily lexenddeca16FontFamily(&lexenddeca16RegularFont, &lexenddeca16Bold
 // builtinFonts/*.h files (dropped to save flash). CrossPointSettings.cpp redirects any font ID lookup
 // for FONT_FAMILY::BITTER to LexendDeca's font family instead.
 
+#endif
+#if CROSSINK_INK_LARGE_FONTS
+// The new UI's titles on the Metalio Plus (297 PPI).
+#include <builtinFonts/lexenddeca_18_bold.h>
+#include <builtinFonts/lexenddeca_18_regular.h>
+#include <builtinFonts/lexenddeca_22_bold.h>
+EpdFont lexenddeca18RegularFont(&lexenddeca_18_regular);
+EpdFont lexenddeca18BoldFont(&lexenddeca_18_bold);
+EpdFontFamily lexenddeca18FontFamily(&lexenddeca18RegularFont, &lexenddeca18BoldFont);
+EpdFont lexenddeca22BoldFont(&lexenddeca_22_bold);
+EpdFontFamily lexenddeca22FontFamily(&lexenddeca22BoldFont, &lexenddeca22BoldFont);
 #endif
 EpdFont smallFont(&inter_8_regular);
 EpdFontFamily smallFontFamily(&smallFont);
@@ -1252,6 +1264,10 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   renderer.insertFont(LEXENDDECA_12_FONT_ID, lexenddeca12FontFamily.withSize(LEXENDDECA_10_FONT_ID, 12));
   renderer.insertFont(LEXENDDECA_14_FONT_ID, lexenddeca14FontFamily.withSize(LEXENDDECA_10_FONT_ID, 14));
   renderer.insertFont(LEXENDDECA_16_FONT_ID, lexenddeca16FontFamily.withSize(LEXENDDECA_10_FONT_ID, 16));
+#endif
+#if CROSSINK_INK_LARGE_FONTS
+  renderer.insertFont(INK_LEXEND_18_FONT_ID, lexenddeca18FontFamily);
+  renderer.insertFont(INK_LEXEND_22_FONT_ID, lexenddeca22FontFamily);
 #endif
   renderer.insertFont(UI_10_FONT_ID, ui10FontFamily);
   renderer.insertFont(UI_12_FONT_ID, ui12FontFamily);
