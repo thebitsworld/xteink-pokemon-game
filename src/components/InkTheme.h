@@ -3,6 +3,7 @@
 #include <InkUi.h>
 
 class GfxRenderer;
+class MappedInputManager;
 
 // The Metalio Plus's UI fonts: Lexend Deca in 1-bit (CROSSINK_INK_LARGE_FONTS). The reading fonts are 2-bit with
 // darkened edges for grey text; drawn in black and white every non-white edge pixel turns black and letters run
@@ -30,3 +31,6 @@ void setInkPendingTab(int tab);
 // Opens a tab straight from any new-UI screen (no stop on Today on the way).
 void openInkTab(int tab);
 int takeInkPendingTab();
+// True while Left or Right is down. A tab screen calls it on entry and treats such a key as already handled: the
+// hold that opened it must not carry on and switch the tab again (one hold used to race through every tab).
+bool inkTabKeyStillHeld(const MappedInputManager& input);

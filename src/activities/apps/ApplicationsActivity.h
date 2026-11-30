@@ -11,6 +11,9 @@
 #include "activities/apps/AppSettingsActivity.h"
 #include "activities/apps/GuideViewerActivity.h"
 #include "activities/apps/AppStoreActivity.h"
+#if CROSSINK_INK_UI
+#include "components/InkTheme.h"
+#endif
 #include "activities/apps/lua/AppPackage.h"
 #include "activities/apps/lua/LuaAppActivity.h"
 #include "components/UiAppHelpers.h"
@@ -40,6 +43,9 @@ class ApplicationsActivity : public Activity {
 
   void onEnter() override {
     Activity::onEnter();
+#if CROSSINK_INK_UI
+    inkLongHandled = inkTabKeyStillHeld(mappedInput);
+#endif
     refreshMenuList();
     requestUpdate();
   }

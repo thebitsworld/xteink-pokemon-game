@@ -1071,6 +1071,9 @@ void SettingsActivity::openStringEditor(const SettingInfo& setting) {
 void SettingsActivity::onEnter() {
   Activity::onEnter();
   if (touchscreenRecovery) mappedInput.setTouchscreenRecoveryOverride(true);
+#if CROSSINK_INK_UI
+  inkTabHoldHandled = inkTabKeyStillHeld(mappedInput);
+#endif
 
   // Reapply the orientation captured before the activity being replaced (for
   // example, a landscape reader) performs its normal portrait reset.
@@ -2221,6 +2224,7 @@ void SettingsActivity::simulatorOpenFrontButtons() {
 #if CROSSINK_INK_UI
 namespace {
 constexpr int INK_SETTINGS_TAB = 4;
+constexpr unsigned long INK_TAB_HOLD_MS = 600;  // as on the other tabs
 
 ink::Icon inkCategoryIcon(int index) {
   switch (index) {
@@ -2308,6 +2312,20 @@ bool SettingsActivity::handleInkInput() {
   }
 
   if (inkShowsCategoryPage()) {
+    // Button devices: holding Left/Right changes tab (Apps / Today, the tab strip's neighbours); a short press
+    // moves the focus. The release that ends a hold moves nothing.
+    for (const Button button : {Button::Left, Button::Right}) {
+      if (mappedInput.isPressed(button) && mappedInput.getHeldTime() >= INK_TAB_HOLD_MS && !inkTabHoldHandled) {
+        inkTabHoldHandled = true;
+        SETTINGS.saveToFile();
+        openInkTab(button == Button::Left ? INK_SETTINGS_TAB - 1 : 0);
+        return true;
+      }
+      if (mappedInput.wasReleased(button) && inkTabHoldHandled) {
+        inkTabHoldHandled = false;
+        return true;
+      }
+    }
     const auto up = mappedInput.menuButton(Button::Up);
     const auto down = mappedInput.menuButton(Button::Down);
     if (mappedInput.wasReleased(up) || mappedInput.wasReleased(Button::Left) ||
@@ -2357,7 +2375,9 @@ void SettingsActivity::renderInk() {
   int y = t.statusH;
 
   if (inkShowsCategoryPage()) {
-    y = ink::screenTitle(renderer, t, y, tr(STR_SETTINGS_TITLE));
+    // Touch: the page title (the tab bar is at the bottom). Buttons: the tab strip, as on the other tabs.
+    y = t.touch ? ink::screenTitle(renderer, t, y, tr(STR_SETTINGS_TITLE))
+                : ink::tabStrip(renderer, t, y, inkTabs()) + t.gap;
     renderer.fillRect(x, y, w, t.border, true);
     y += t.border;
     for (int i = 0; i < categoryCount; ++i) {

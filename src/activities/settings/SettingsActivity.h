@@ -378,6 +378,7 @@ class SettingsActivity final : public Activity {
 #if CROSSINK_INK_UI
   // New UI: a category page first, then the category's rows drawn with InkUi.
   bool inkCategoryPage = true;
+  bool inkTabHoldHandled = false;  // a Left/Right hold already changed tab (or was held when Settings opened)
   static constexpr int INK_BACK_ID = 900;
   static constexpr int INK_CATEGORY_ID = 800;
   bool inkShowsCategoryPage() const {

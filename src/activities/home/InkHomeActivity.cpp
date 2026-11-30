@@ -66,6 +66,7 @@ InkHomeActivity::InkHomeActivity(GfxRenderer& renderer, MappedInputManager& mapp
 
 void InkHomeActivity::onEnter() {
   Activity::onEnter();
+  longPressHandled_ = inkTabKeyStillHeld(mappedInput);
   pendingTab_ = takeInkPendingTab();
   loadData();
   buildTargets();

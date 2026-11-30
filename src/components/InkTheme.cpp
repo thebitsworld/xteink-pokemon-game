@@ -98,6 +98,10 @@ void openInkTab(const int tab) {
   }
 }
 
+bool inkTabKeyStillHeld(const MappedInputManager& input) {
+  return input.isPressed(MappedInputManager::Button::Left) || input.isPressed(MappedInputManager::Button::Right);
+}
+
 int takeInkPendingTab() {
   const int tab = pendingTab;
   pendingTab = -1;

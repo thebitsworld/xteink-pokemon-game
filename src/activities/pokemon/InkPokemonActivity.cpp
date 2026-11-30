@@ -100,6 +100,7 @@ InkPokemonActivity::InkPokemonActivity(GfxRenderer& renderer, MappedInputManager
 
 void InkPokemonActivity::onEnter() {
   Activity::onEnter();
+  longHandled = inkTabKeyStillHeld(mappedInput);
   renderer.setOrientation(GfxRenderer::Orientation::Portrait);
   load();
   requestUpdate();

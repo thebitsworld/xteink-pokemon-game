@@ -88,6 +88,7 @@ InkLibraryActivity::InkLibraryActivity(GfxRenderer& renderer, MappedInputManager
 
 void InkLibraryActivity::onEnter() {
   Activity::onEnter();
+  longPressHandled = inkTabKeyStillHeld(mappedInput);
   RECENT_BOOKS.ensureLoaded();
   loadReading();
   // Paint the chrome first; the scan (if the card changed) runs from loop().
