@@ -21,6 +21,9 @@
 #include "RecentBooksStore.h"
 #include "components/themes/BaseTheme.h"
 #include "components/themes/dashboard/DashboardTheme.h"
+#if CROSSINK_INK_UI
+#include "components/themes/inkdex/InkdexTheme.h"
+#endif
 #include "components/themes/lyra/Lyra3CoversTheme.h"
 #include "components/themes/lyra/LyraCarouselTheme.h"
 #include "components/themes/lyra/LyraTheme.h"
@@ -74,7 +77,11 @@ std::string addBmpSuffix(const std::string& path, const char* suffix) {
 
 UITheme UITheme::instance;
 
+#if CROSSINK_INK_UI
+UITheme::UITheme() : currentMetrics(&LyraMetrics::values), currentTheme(std::make_unique<InkdexTheme>()) {
+#else
 UITheme::UITheme() : currentMetrics(&LyraMetrics::values), currentTheme(std::make_unique<LyraTheme>()) {
+#endif
   // Static construction must not log or depend on cross-TU serial initialization;
   // main.cpp reloads the saved theme after setup.
   rebuildMetricVariants();
@@ -102,7 +109,25 @@ bool UITheme::hasCoverGridHome() {
   return SETTINGS.uiTheme == CrossPointSettings::UI_THEME::COVER_GRID && supportsCoverGrid();
 }
 
+#if CROSSINK_INK_UI
+void UITheme::useInkMetrics(const ThemeMetrics& metrics) {
+  inkMetrics = metrics;
+  inkMetricsReady = true;
+  currentMetrics = &inkMetrics;
+  rebuildMetricVariants();
+}
+#endif
+
 void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
+#if CROSSINK_INK_UI
+  // One look on every device: the uiTheme setting is ignored (and hidden).
+  (void)type;
+  LOG_DBG("UI", "Using Inkdex theme");
+  currentTheme = std::make_unique<InkdexTheme>();
+  currentMetrics = inkMetricsReady ? &inkMetrics : &LyraMetrics::values;
+  rebuildMetricVariants();
+#else
+  // CrossInk's selectable themes; firmwares with the new UI do not build them in.
   if (type == CrossPointSettings::UI_THEME::COVER_GRID && !supportsCoverGrid()) {
     type = CrossPointSettings::UI_THEME::LYRA;
   }
@@ -150,6 +175,7 @@ void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
       break;
   }
   rebuildMetricVariants();
+#endif
 }
 
 void UITheme::rebuildMetricVariants() {

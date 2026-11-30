@@ -12,6 +12,8 @@
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
 #include "components/HeaderDate.h"
+#include "components/UITheme.h"
+#include "components/themes/inkdex/InkdexTheme.h"
 #include "fontIds.h"
 
 #include <cstdio>
@@ -47,6 +49,8 @@ const ink::Theme& inkTheme(const GfxRenderer& renderer) {
   }
   theme = ink::themeFor(device, CROSSINK_APP_CAP_TOUCH != 0, fonts);
   built = true;
+  // Screens drawn through the theme layer (GUI.*) take the same sizes.
+  UITheme::getInstance().useInkMetrics(InkdexTheme::metricsFor(theme));
   return theme;
 }
 
