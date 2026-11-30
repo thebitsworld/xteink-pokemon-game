@@ -190,6 +190,22 @@ void drawCompact(GfxRenderer& renderer, const char* title, const bool readerCont
 const int TRAILING_ACTION_RESERVE = actionSize + titleGap;
 
 void drawTrailingIcon(GfxRenderer& renderer, const Rect& header, const freeink::Icon& icon, const int verticalOffset) {
+#if CROSSINK_INK_UI
+  if (const auto* t = inkThemeIfBuilt()) {
+    // Mirrors the back button: same size, framed, at the right margin.
+    const Layout back = layout(header);
+    const int size = back.iconRect.width;
+    const int x = header.x + header.width - t->margin - size;
+    renderer.drawRoundedRect(x, back.iconRect.y, size, size, t->border, t->radius, true);
+    auto target = makeUiTarget(renderer);
+    target.bitmap(fui::Rect{static_cast<int16_t>(x + (size - icon.w) / 2),
+                            static_cast<int16_t>(back.iconRect.y + (size - icon.h) / 2), static_cast<int16_t>(icon.w),
+                            static_cast<int16_t>(icon.h)},
+                  fui::bitmapFromIcon(icon), fui::BitmapMode::Center);
+    (void)verticalOffset;
+    return;
+  }
+#endif
   Layout back = layout(header);
   back.iconRect.y += effectiveVerticalOffset(back, header, verticalOffset);
   const int x = header.x + header.width - back.iconRect.width + (back.iconRect.width - icon.w) / 2;
