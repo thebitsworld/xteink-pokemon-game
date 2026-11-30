@@ -41,6 +41,40 @@ charger/gauge writes the reader keeps behind flags, the user VCOM setting, USB D
 two-slots`, over the cable, once). Never write a full flash image or erase flash: NVS holds the panel's
 VCOM calibration.
 
+### Flashing and the first test
+
+`scripts/metalio_plus/flash_plus.py` (Windows or Linux, esptool >= 5.4 and pyserial) does the cable work. It
+writes only `ota_0` and otadata, never the bootloader, the table or NVS, and refuses a unit whose MAC does not
+match its backup or whose table is not `partitions_metalio_plus.csv`.
+
+1. Find the port: the Plus shows as a USB serial device with VID 303A (`COM7` style on Windows,
+   `/dev/ttyACM0` on Linux). Unplug every other ESP32 reader first.
+2. `python scripts/metalio_plus/flash_plus.py --port COM7 info` - prints the MAC.
+3. `python scripts/metalio_plus/flash_plus.py --port COM7 backup plus-<mac>.bin` - the whole 16 MB, verified;
+   keep it with its `.sha256` outside the repo. Without its stub esptool reads slowly: expect a long wait.
+4. Build (`pio run -e pokemon-metalio-plus`) and
+   `python scripts/metalio_plus/flash_plus.py --port COM7 flash <build>/.pio/build/pokemon-metalio-plus --backup plus-<mac>.bin`.
+5. `python scripts/metalio_plus/flash_plus.py --port COM7 log plus-log.txt` right away, cable still in.
+
+Checks on the unit, in this order (stop at the first failure and keep the log):
+
+| # | Check | Look for in the log |
+| --- | --- | --- |
+| 1 | It boots: the boot screen and then Home draw, sharp, no negative image, no streaks | panel power-up lines without `PWR_GOOD` failures |
+| 2 | Touch: tap a Home row, swipe a list; the cover keys Home / Back / Next | `[touch] Plus ...` lines only for repairs |
+| 3 | Volume keys move the selection; Power short press sleeps | |
+| 4 | SD card: Library lists books, a book opens and pages turn | no `SDMMC mount failed` |
+| 5 | Battery %, charging icon with the cable in and out | |
+| 6 | Frontlight: on, brightness, warm/cool | |
+| 7 | Pokemon: reading time credits, a battle screen, the art | |
+| 8 | A Lua app from Applications | |
+| 9 | Wi-Fi joins, clock syncs (Settings) | no NVS write errors (`nvs.net80211` is read-only) |
+| 10 | Power off on battery (cable out): Power turns it back on | |
+| 11 | Power off with the cable in: stays awake with the panel off; Power restarts it | `Plus: USB holds the unit up` |
+
+Going back: `flash_plus.py ... restore plus-<mac>.bin` writes the backup back whole (same unit only), or flash a
+thebitsworld/reader build the same way it was installed.
+
 ## The device
 
 The E-INK4 Plus is the 4.7" sibling of the 3.97" Metalio E-Ink 4, made by
