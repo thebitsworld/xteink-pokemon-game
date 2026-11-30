@@ -26,6 +26,13 @@ class HalPowerManager;
 extern HalPowerManager powerManager;  // Singleton
 
 class HalPowerManager {
+#if FREEINK_DEVICE_METALIO_PLUS
+ public:
+  // xteink-pokemon: this boot is the restart of a light-sleep standby woken by Power (its RTC record says so).
+  static bool plusStandbyWake();
+
+ private:
+#endif
   int normalFreq = 0;  // MHz
   bool isLowPower = false;
   bool batteryCalibrationPending = false;

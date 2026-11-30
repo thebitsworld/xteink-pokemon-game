@@ -25,6 +25,8 @@
 #include <esp_attr.h>
 #include <esp_system.h>
 #include <hal/usb_serial_jtag_ll.h>
+#include <hal/wdt_hal.h>
+#include <soc/rtc.h>
 
 // xteink-pokemon: Metalio Plus, from thebitsworld/reader. Its power-off (15 pulses on the expander's P1.3) returns
 // only while USB holds the unit up. Deep sleep would then have no wake source (the power key is on the expander,
@@ -92,6 +94,24 @@ static void plusUsbSwitchToSerial() {
   gpio_reset_pin(ANA_SW);
   gpio_set_direction(ANA_SW, GPIO_MODE_INPUT_OUTPUT);
   gpio_set_level(ANA_SW, 1);
+}
+
+// esp_restart() on the S31 resets the CPU only: after a light sleep the USB-Serial/JTAG then enumerated but did not
+// answer ("device not functioning", 30/11). The RTC watchdog's RESET_SYSTEM resets the peripherals too and keeps
+// RTC memory (the glass record, the standby record), as thebitsworld/reader's khoiLaiSystem does: stage 0 after
+// 1 s, stage 1 RESET_RTC 10 s later as the net, guarding the flash boot as esp_restart_noos does. The next boot's
+// IDF startup turns the RWDT off before setup().
+[[noreturn]] static void plusSystemRestart() {
+  wdt_hal_context_t w = RWDT_HAL_CONTEXT_DEFAULT();
+  wdt_hal_init(&w, WDT_RWDT, 0, false);
+  wdt_hal_write_protect_disable(&w);
+  wdt_hal_config_stage(&w, WDT_STAGE0, rtc_clk_slow_freq_get_hz(), WDT_STAGE_ACTION_RESET_SYSTEM);
+  wdt_hal_config_stage(&w, WDT_STAGE1, 10 * rtc_clk_slow_freq_get_hz(), WDT_STAGE_ACTION_RESET_RTC);
+  wdt_hal_set_flashboot_en(&w, true);
+  wdt_hal_enable(&w);
+  wdt_hal_write_protect_enable(&w);
+  for (;;) {
+  }
 }
 
 static void plusSdPins(const bool low, const bool latch) {
@@ -188,7 +208,7 @@ static void plusStandby() {
       plus::expanderWrite16(6, normalConfig);
       plusUsbSwitchToSerial();
       for (unsigned long t = millis(); powerDown() && millis() - t < 5000;) delay(20);
-      esp_restart();
+      plusSystemRestart();
     }
     asleepS += sleptS;
     if (asleepS >= PLUS_STANDBY_POWER_OFF_S) break;
@@ -215,11 +235,13 @@ static void plusStandbyReport(void*) {
           static_cast<unsigned>(r.result));
 }
 
+bool HalPowerManager::plusStandbyWake() { return s_lastStandby.magic == PLUS_STANDBY_MAGIC && s_lastStandby.result == 1; }
+
 static void plusStandbyBoot() {
   plusUsbSwitchToSerial();
   s_lastStandby = g_plusStandby;
   g_plusStandby.magic = 0;
-  if (esp_reset_reason() == ESP_RST_SW) {
+  if (HalPowerManager::plusStandbyWake()) {
     usb_serial_jtag_ll_enable_bus_clock(true);
     usb_serial_jtag_ll_phy_enable_pad(false);
     delay(30);

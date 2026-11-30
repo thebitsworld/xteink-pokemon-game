@@ -4,6 +4,7 @@
 
 #if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
 #include <EpdiyLcd.h>
+#include <HalPowerManager.h>
 #include <HalStorage.h>
 #include <Logging.h>
 #include <esp_system.h>
@@ -35,8 +36,8 @@ bool saveBeforeSleep() {
 }
 
 bool restoreAfterWake() {
-  // Only the standby's soft restart keeps the RTC record; a power-on has none to match.
-  if (esp_reset_reason() != ESP_RST_SW || !Storage.ready()) return false;
+  // Only the standby's restart keeps the RTC record; a power-on has none to match.
+  if (!HalPowerManager::plusStandbyWake() || !Storage.ready()) return false;
   const unsigned long t0 = millis();
   uint8_t* frame = freeink::epdiyLcdFrame4bpp();
   HalFile f;
