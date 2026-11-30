@@ -1,0 +1,394 @@
+#pragma once
+
+// Metalio E-Ink4 Plus decisions that need no hardware: cover-key hits, charger
+// status decoding, the under-voltage BATFET cut and the TPS65185 VCOM register
+// encoding. Kept free of Arduino so the host tests in BoardConfig/test/host can
+// run them.
+
+#include <stddef.h>
+#include <stdint.h>
+
+namespace freeink {
+namespace metalio_plus {
+
+// --- Cover keys ---------------------------------------------------------------
+// The FT6336U reports the printed keys below the panel as points at a fixed raw
+// Y (vendor config.h: Y~1600, X 100 / 200 / 300, +-30).
+enum class CoverKey : uint8_t { None, Home, Back, Next };
+
+struct CoverKeyLayout {
+  uint16_t rawY;
+  uint16_t tolerance;
+  uint16_t homeX;
+  uint16_t backX;
+  uint16_t nextX;
+};
+
+constexpr bool within(uint16_t value, uint16_t centre, uint16_t tolerance) {
+  return value + tolerance >= centre && value <= centre + tolerance;
+}
+
+constexpr CoverKey coverKeyAt(uint16_t rawX, uint16_t rawY, const CoverKeyLayout& k) {
+  if (k.rawY == 0 || !within(rawY, k.rawY, k.tolerance)) return CoverKey::None;
+  if (within(rawX, k.homeX, k.tolerance)) return CoverKey::Home;
+  if (within(rawX, k.backX, k.tolerance)) return CoverKey::Back;
+  if (within(rawX, k.nextX, k.tolerance)) return CoverKey::Next;
+  return CoverKey::None;
+}
+
+// --- CX25601N charger (I2C 0x6B) ------------------------------------------------
+constexpr uint8_t CHARGER_ADDR = 0x6B;
+constexpr uint8_t CHARGER_REG_STATUS1 = 0x1E;  // CHG_STAT [4:3], VBUS_STAT [2:0]
+constexpr uint8_t CHARGER_REG_CTRL3 = 0x18;    // 0x01 = BATFET shutdown
+constexpr uint8_t CHARGER_BATFET_SHUTDOWN = 0x01;
+
+enum class ChargeState : uint8_t { NotCharging = 0, PreOrConstantCurrent = 1, ConstantVoltage = 2, TopOff = 3 };
+
+constexpr ChargeState chargeStateFromStatus1(uint8_t reg) { return static_cast<ChargeState>((reg >> 3) & 0x03); }
+// 0 = no input; any other value means an adapter or host is present.
+constexpr uint8_t vbusStatFromStatus1(uint8_t reg) { return reg & 0x07; }
+
+// --- Under-voltage BATFET cut -----------------------------------------------------
+// Vendor charger task (cx25601n.cc): with no input and a battery at or below
+// 3,100 mV, write CTRL3 = 0x01 so the charger opens the BATFET and the cell
+// stops draining. Readings under 2,500 mV are treated as a failed gauge read.
+// Once cut, it re-arms only after the battery is back above 3,200 mV.
+constexpr int32_t UV_CUT_MV = 3100;
+constexpr int32_t UV_REARM_MV = UV_CUT_MV + 100;
+constexpr int32_t GAUGE_VALID_MIN_MV = 2500;
+
+struct BatfetGuard {
+  bool cut = false;  // a cut was already issued in this low-voltage episode
+};
+
+// BQ27220 Current() dead band, as the vendor's gauge code (+-5 mA).
+constexpr int32_t GAUGE_CURRENT_DEADBAND_MA = 5;
+constexpr int32_t GAUGE_CURRENT_UNKNOWN = INT32_MIN;
+
+// Returns true when the BATFET should be opened now. vbusKnown=false (the
+// charger did not answer) never cuts: a missed read must not power the unit off.
+// A gauge that reads charge current also never cuts: VBUS_STAT can read 0 with
+// a cable in once DPDM detection is off (vendor docs/battery-soc-and-charge.md
+// 5), and opening the BATFET then would stop the cell from charging.
+inline bool shouldCutBatfet(BatfetGuard& g, int32_t vbatMv, bool vbusKnown, uint8_t vbusStat,
+                            int32_t currentMa = GAUGE_CURRENT_UNKNOWN) {
+  if (vbatMv > UV_REARM_MV) {
+    g.cut = false;
+    return false;
+  }
+  if (g.cut || vbatMv < GAUGE_VALID_MIN_MV || vbatMv > UV_CUT_MV) return false;
+  if (!vbusKnown || vbusStat != 0) return false;
+  if (currentMa != GAUGE_CURRENT_UNKNOWN && currentMa > GAUGE_CURRENT_DEADBAND_MA) return false;
+  g.cut = true;
+  return true;
+}
+
+// --- CX25601N charge-voltage hold (vendor charger_vreg_task) -------------------------
+// The hold task is built only with FREEINK_PLUS_CHARGER_WRITE=1. FREEINK_PLUS_CHARGER_ICHG writes VREG once at boot.
+// VREG code = mV / 10: bits 4:0 in REG 0x04 [7:3], bits 8:5 in REG 0x05 [3:0]
+// (cx25601n.cc set_vreg_hw_mv). The vendor holds 4,400 mV (hw_init_defaults),
+// right only for a 4.4 V cell; owner 24/11 13:50 follows the vendor until the pack label says otherwise.
+constexpr uint8_t CHARGER_REG_VREG_LO = 0x04;
+constexpr uint8_t CHARGER_REG_VREG_HI = 0x05;
+constexpr uint8_t CHARGER_REG_CTRL0 = 0x14;  // bit 2 EN_TERM
+constexpr uint8_t CHARGER_REG_CTRL1 = 0x16;  // bit 5 EN_CHG, bit 4 HIZ
+constexpr uint8_t CHARGER_EN_TERM = 0x04;
+constexpr uint8_t CHARGER_EN_CHG = 0x20;
+constexpr uint8_t CHARGER_HIZ = 0x10;
+constexpr uint16_t CHARGER_VREG_MV = 4400;
+
+struct VregRegisters {
+  uint8_t reg04;
+  uint8_t reg05;
+};
+
+constexpr VregRegisters vregRegistersFor(uint16_t mv, uint8_t old04, uint8_t old05) {
+  return {static_cast<uint8_t>((old04 & 0x07) | (((mv / 10) & 0x1F) << 3)),
+          static_cast<uint8_t>((old05 & 0xF0) | (((mv / 10) >> 5) & 0x0F))};
+}
+
+constexpr uint16_t vregMvFrom(uint8_t reg04, uint8_t reg05) {
+  return static_cast<uint16_t>((((reg05 & 0x0F) << 5) | (reg04 >> 3)) * 10);
+}
+
+// --- CX25601N charge current (ICHG) ---------------------------------------------------
+// ICHG code = mA / 80: bits 1:0 in REG 0x02 [7:6], bits 5:2 in REG 0x03 [3:0]. The chip
+// is left at whatever ICHG it holds (80 mA read on a tester unit, 24/11); the vendor
+// asks 500 mA at boot, which the 80 mA step rounds down to 480. Map from two public
+// ports of the vendor init (no vendor datasheet in hand). CHG_CTRL1 (0x16) bits 1:0
+// are the I2C watchdog, which the vendor turns off.
+constexpr uint8_t CHARGER_REG_ICHG_LO = 0x02;
+constexpr uint8_t CHARGER_REG_ICHG_HI = 0x03;
+constexpr uint8_t CHARGER_WDT_MASK = 0x03;
+constexpr uint8_t CHARGER_REG_PART_INFO = 0x38;
+constexpr uint8_t CHARGER_PART_INFO = 0x02;  // read on every unit so far; another value means another part, so nothing is written
+constexpr uint16_t CHARGER_ICHG_MA = 480;    // review 24/11: watchdog off first
+
+struct IchgRegisters {
+  uint8_t reg02;
+  uint8_t reg03;
+};
+
+constexpr IchgRegisters ichgRegistersFor(uint16_t ma, uint8_t old02, uint8_t old03) {
+  return {static_cast<uint8_t>((old02 & 0x3F) | (((ma / 80) & 0x03) << 6)),
+          static_cast<uint8_t>((old03 & 0xF0) | (((ma / 80) >> 2) & 0x0F))};
+}
+
+constexpr uint16_t ichgMaFrom(uint8_t reg02, uint8_t reg03) {
+  return static_cast<uint16_t>(((reg02 >> 6) | ((reg03 & 0x0F) << 2)) * 80);
+}
+
+// Raise only (24/11): a unit left at a higher ICHG by earlier firmware (1440 mA with IINDPM 1440 read on one) keeps it;
+// only a value below 480 mA (the 80 mA stuck reading) is raised.
+constexpr bool ichgNeedsRaise(uint16_t ma) { return ma < CHARGER_ICHG_MA; }
+
+constexpr uint8_t chargerWdtOff(uint8_t ctrl1) { return static_cast<uint8_t>(ctrl1 & ~CHARGER_WDT_MASK); }
+
+struct ChargerStep {
+  bool enTerm;      // EN_TERM wanted after this pass
+  bool kick;        // toggle EN_CHG to restart a terminated charge
+  uint32_t nextMs;  // wait before the next pass
+};
+
+// One pass of the vendor task (cx25601n.cc:162-208): below VREG, termination is
+// off (a taper must not end the charge early) and an idle charger with no current
+// is kicked, polled every 2 s; at VREG, termination is on, every 10 s. One change
+// from the vendor: a gauge that reads discharge (unit on battery) neither kicks
+// nor speeds up, where the vendor toggles EN_CHG every 2 s off the cable.
+inline ChargerStep chargerStep(int32_t vbatMv, uint16_t vregMv, bool statKnown, ChargeState state, int32_t currentMa) {
+  const bool below = vbatMv >= GAUGE_VALID_MIN_MV && vbatMv < static_cast<int32_t>(vregMv);
+  const bool discharging = currentMa < -GAUGE_CURRENT_DEADBAND_MA;
+  const bool idle = statKnown && state == ChargeState::NotCharging;
+  return {!below, below && idle && !discharging && currentMa < GAUGE_CURRENT_DEADBAND_MA,
+          below && !discharging ? 2000u : 10000u};
+}
+
+// --- BQ27220 data memory for the Plus cell ------------------------------------------
+// The vendor firmware never configures the gauge: it reads Voltage() (0x08) and
+// Current() (0x0C) only and maps 3,300-4,330 mV to 0-100% itself
+// (bq27220_gauge.cc:11-16, 132-141). Since the BQ27220 keeps data memory in RAM
+// and reloads TI's defaults whenever the cell is disconnected, a Plus gauge runs
+// on TI's 3,000 mAh defaults. Targets below:
+//   Design Capacity / Learned FCC 2,000 mAh: retail listing (NGHIEN-CUU 5); check
+//     the pack label.
+//   Design Energy 7,700 mWh: 2,000 mAh x 3.85 V, the usual nominal of a 4.4 V cell
+//     (charge voltage 4,400 mV, cx25601n.cc:322). Assumed, not from vendor code.
+//   EDV0 3,300 mV: the vendor's 0% (bq27220_gauge.cc:15), above its 3,100 mV
+//     BATFET cut (cx25601n.cc:43), so 0% shows before the cell is cut off.
+//   EDV1 3,350 / EDV2 3,400 mV: assumed, kept above EDV0 in the order CEDV needs;
+//     tune from a measured discharge.
+// Gauging Config and Operation Config (the gauge's modes) are not written: there
+// is no vendor value to copy.
+// Addresses: CEDV profile 1 in TRM SLUUBD4A. Design Energy at 0x92A1 is assumed
+// from the layout (the 2-byte slot between Design Capacity and EMF), which is why
+// gaugeAction() checks the word it reads there before replacing it.
+enum class GaugeParam : uint8_t { LearnedFcc, DesignCapacity, DesignEnergy, Edv2, Edv1, Edv0, Count };
+
+struct GaugeParamInfo {
+  uint16_t address;
+  uint16_t target;
+  const char* name;
+};
+
+constexpr GaugeParamInfo GAUGE_PARAMS[] = {
+    {0x929D, 2000, "learned_fcc"}, {0x929F, 2000, "design_capacity"}, {0x92A1, 7700, "design_energy"},
+    {0x92BA, 3400, "edv2"},        {0x92B7, 3350, "edv1"},            {0x92B4, 3300, "edv0"},
+};
+static_assert(sizeof(GAUGE_PARAMS) / sizeof(GAUGE_PARAMS[0]) == static_cast<size_t>(GaugeParam::Count),
+              "one entry per GaugeParam");
+
+constexpr const GaugeParamInfo& gaugeParam(GaugeParam p) { return GAUGE_PARAMS[static_cast<uint8_t>(p)]; }
+constexpr uint16_t gaugeTarget(GaugeParam p) { return gaugeParam(p).target; }
+
+constexpr uint16_t BQ27220_TI_DESIGN_CAPACITY = 3000;  // TI default, reloaded at every cell connect
+
+enum class GaugeAction : uint8_t { Keep, Write, Skip };
+
+// What to do with one parameter, from the word read back and the Design
+// Capacity read back. Skip = leave it and report: someone else loaded it, or
+// the address does not hold what this table expects.
+constexpr GaugeAction gaugeAction(GaugeParam p, uint16_t value, uint16_t designCapacityRead) {
+  const uint16_t target = gaugeTarget(p);
+  if (value == target) return GaugeAction::Keep;
+  switch (p) {
+    case GaugeParam::DesignCapacity:
+      return value == BQ27220_TI_DESIGN_CAPACITY ? GaugeAction::Write : GaugeAction::Skip;
+    case GaugeParam::LearnedFcc:
+      // A learning cycle moves it at most 256 mAh (TRM 1.1.3): one far above the cell stays wrong.
+      return value > target + target / 4 ? GaugeAction::Write : GaugeAction::Keep;
+    case GaugeParam::DesignEnergy:
+      return designCapacityRead != 0 && static_cast<uint32_t>(value) * 1000 >= 3500u * designCapacityRead &&
+                     static_cast<uint32_t>(value) * 1000 <= 4000u * designCapacityRead
+                 ? GaugeAction::Write
+                 : GaugeAction::Skip;
+    default:  // EDV0-2, mV
+      return value >= 2800 && value <= 3700 ? GaugeAction::Write : GaugeAction::Skip;
+  }
+}
+
+// One data memory write in the short form: [address LE, data BE] to MACDataControl
+// (0x3E, auto-increment), then [checksum, total length] to MACDataSum (0x60).
+// checksum = 0xFF - (sum of address and data bytes); total = address 2 + data +
+// checksum 1 + length 1.
+struct DmWrite {
+  uint8_t bytes[6];  // address LE, then the value big-endian
+  uint8_t length;    // 2 + size
+  uint8_t checksum;
+  uint8_t total;
+};
+
+constexpr uint8_t dmChecksum(const uint8_t* bytes, uint8_t length) {
+  uint8_t sum = 0;
+  for (uint8_t i = 0; i < length; ++i) sum = static_cast<uint8_t>(sum + bytes[i]);
+  return static_cast<uint8_t>(0xFF - sum);
+}
+
+inline DmWrite encodeDmWrite(uint16_t address, uint32_t value, uint8_t size) {
+  DmWrite w = {};
+  if (size < 1 || size > 4) size = 2;
+  w.bytes[0] = static_cast<uint8_t>(address & 0xFF);
+  w.bytes[1] = static_cast<uint8_t>(address >> 8);
+  for (uint8_t i = 0; i < size; ++i) w.bytes[2 + i] = static_cast<uint8_t>(value >> (8 * (size - 1 - i)));
+  w.length = static_cast<uint8_t>(2 + size);
+  w.checksum = dmChecksum(w.bytes, w.length);
+  w.total = static_cast<uint8_t>(w.length + 2);
+  return w;
+}
+
+constexpr bool dmChecksumOk(const uint8_t* bytes, uint8_t length, uint8_t checksum) {
+  return dmChecksum(bytes, length) == checksum;
+}
+
+// A value read from MACData() (0x40), big-endian.
+constexpr uint32_t dmValue(const uint8_t* data, uint8_t size) {
+  uint32_t v = 0;
+  for (uint8_t i = 0; i < size; ++i) v = (v << 8) | data[i];
+  return v;
+}
+
+// --- TPS65185 VCOM ----------------------------------------------------------------
+// VCOM1 (0x03) holds bits 7:0 of the magnitude in 10 mV steps, VCOM2 (0x04) bit 0
+// holds bit 8. VCOM2 bit 6 (PROG) burns the value into the chip's EEPROM; this
+// code never sets it, and VCOM2 writes keep only bit 0.
+constexpr uint8_t TPS_ADDR = 0x68;
+constexpr uint8_t TPS_REG_VCOM1 = 0x03;
+constexpr uint8_t TPS_REG_VCOM2 = 0x04;
+constexpr uint8_t TPS_VCOM2_PROG = 0x40;
+constexpr uint8_t TPS_VCOM2_WRITABLE = 0x01;
+constexpr uint16_t VCOM_DEFAULT_MV = 1200;  // vendor config.h EPD_VCOM_MV
+constexpr uint16_t VCOM_MAX_MV = 5110;      // 9 bits x 10 mV
+// Range the firmware accepts from its stored calibration. The vendor ships
+// 1200 mV; a corrupted setting outside 1200-2000 must not reach the glass.
+constexpr uint16_t VCOM_ACCEPT_MIN_MV = 1200;
+constexpr uint16_t VCOM_ACCEPT_MAX_MV = 2000;
+// Highest value the firmware itself may set (setVcomMv): firmware khác ships 3000 mV,
+// its best match of black level against a reference unit. A factory value is
+// still taken only inside 1200-2000.
+constexpr uint16_t VCOM_SET_MAX_MV = 3000;
+
+constexpr uint16_t clampVcomMv(uint16_t mv) {
+  return mv < VCOM_ACCEPT_MIN_MV ? VCOM_ACCEPT_MIN_MV : (mv > VCOM_SET_MAX_MV ? VCOM_SET_MAX_MV : mv);
+}
+
+// When neither a stored calibration nor a readable factory value is there: what the
+// vendor firmware loaded on the unit measured 29/10 ("saved VCOM=1700mV"). Founder chốt 1700 ngày 13/11 sau phép VCOM
+// 1700-3000 (bóng ít hơn 3000, độ đen như nhau); lùi về 3000 là đổi đúng dòng này.
+constexpr uint16_t VCOM_FALLBACK_MV = 1700;
+
+// Where the VCOM of the next panel power-up comes from. Stored: the calibration key in NVS (metalio_hw/vcom_mv);
+// Command: a measuring build's serial command (setVcomMvCommand).
+enum class VcomSource : uint8_t { Fallback, Factory, Stored, Command };
+constexpr const char* vcomSourceName(VcomSource s) {
+  return s == VcomSource::Stored    ? "nvs_khoa"
+         : s == VcomSource::Factory ? "tps"
+         : s == VcomSource::Command ? "lenh"
+                                    : "mac_dinh";
+}
+// A stored calibration is used only inside 1200-3000 mV in 10 mV steps; anything else is ignored, never clamped onto
+// the glass.
+constexpr bool storedVcomValid(uint16_t mv) {
+  return mv >= VCOM_ACCEPT_MIN_MV && mv <= VCOM_SET_MAX_MV && mv % 10 == 0;
+}
+struct VcomChoice {
+  uint16_t mv;
+  VcomSource source;
+};
+// The TPS65185's VCOM after reset (0x7D, VCOM[8] 0): a chip no one programmed, so not a factory calibration. Any
+// other value in range was written into its EEPROM by someone and is taken as factory.
+constexpr uint16_t VCOM_RESET_MV = 1250;
+// The stored calibration (when valid), else the factory value the TPS65185 held before
+// this firmware wrote it (when it was read, lies in 1200-2000 and is not the reset value), else the fallback.
+constexpr VcomChoice chooseVcom(bool stored, uint16_t storedMv, bool factoryRead, uint16_t factoryMv) {
+  if (stored && storedVcomValid(storedMv)) return {storedMv, VcomSource::Stored};
+  if (factoryRead && factoryMv != VCOM_RESET_MV && factoryMv >= VCOM_ACCEPT_MIN_MV && factoryMv <= VCOM_ACCEPT_MAX_MV)
+    return {static_cast<uint16_t>(factoryMv / 10 * 10), VcomSource::Factory};
+  return {VCOM_FALLBACK_MV, VcomSource::Fallback};
+}
+
+struct VcomRegisters {
+  uint8_t vcom1;
+  uint8_t vcom2;
+};
+
+constexpr VcomRegisters vcomRegistersFor(uint16_t mv) {
+  const uint16_t steps = (mv > VCOM_MAX_MV ? VCOM_MAX_MV : mv) / 10;
+  return {static_cast<uint8_t>(steps & 0xFF), static_cast<uint8_t>(steps >> 8)};
+}
+
+constexpr uint16_t vcomMvFrom(uint8_t vcom1, uint8_t vcom2) {
+  return static_cast<uint16_t>((((vcom2 & 0x01) << 8) | vcom1) * 10);
+}
+
+// --- FT6336U reset while running (N109) -----------------------------------------------
+// The front keys are the chip's virtual key strip. A strip that stops answering while the panel still does shows no
+// symptom of its own, so a reset is queued only by what the firmware can see: a DEVICE_MODE repair that succeeded, or a
+// run of failed reads. It then waits for a quiet moment and is capped, because the pulse blinds the chip for ~310 ms.
+constexpr uint32_t CHAM_RESET_RANH_MS = 2000;       // no finger on the panel for this long
+constexpr uint32_t CHAM_RESET_CACH_MS = 60000;      // between 2 resets
+constexpr uint32_t CHAM_RESET_GIO_MS = 3600000;     // window of the hourly cap
+constexpr uint8_t CHAM_RESET_TRAN_GIO = 3;          // resets per hour
+constexpr uint16_t CHAM_RESET_TRAN_BOOT = 10;       // resets per boot
+constexpr uint32_t CHAM_RESET_LOI_LIEN = 25;        // failed reads in a row (8 ms apart) ponytail: count to be tuned on a machine
+
+struct ChamResetChay {
+  uint32_t gio[CHAM_RESET_TRAN_GIO] = {};  // times of the newest resets, newest first
+  uint8_t n = 0;
+  uint16_t tong = 0;
+  uint32_t ngonLuc = 0, loiLien = 0, fixesXet = 0;
+  bool khoi = false, cho = false;
+
+  // Once per poll: gotData (the read worked), ngon (a finger is on the chip), fixes (successful DEVICE_MODE repairs so far).
+  void nap(uint32_t nay, bool gotData, bool ngon, uint32_t fixes) {
+    if (!khoi) fixesXet = fixes, khoi = true;  // repairs made before the first poll (boot) do not count
+    if (ngon) ngonLuc = nay;
+    loiLien = gotData ? 0 : loiLien + 1;
+    if (fixes != fixesXet) fixesXet = fixes, cho = true;
+    if (loiLien >= CHAM_RESET_LOI_LIEN) cho = true;
+  }
+  uint8_t demTrongGio(uint32_t nay) const {
+    uint8_t c = 0;
+    for (uint8_t i = 0; i < n; ++i) c += nay - gio[i] < CHAM_RESET_GIO_MS;
+    return c;
+  }
+  // dangDay: the shared bus is held (e-ink push, power-up).
+  bool nen(uint32_t nay, bool dangDay) const {
+    if (!cho) return false;                                                         // CHAM_C1
+    if (nay - ngonLuc < CHAM_RESET_RANH_MS) return false;                           // CHAM_C2
+    if (dangDay) return false;                                                      // CHAM_C3
+    if (tong >= CHAM_RESET_TRAN_BOOT) return false;                                 // CHAM_C4
+    if (demTrongGio(nay) >= CHAM_RESET_TRAN_GIO) return false;                      // CHAM_C5
+    if (n > 0 && nay - gio[0] < CHAM_RESET_CACH_MS) return false;                   // CHAM_C6
+    return true;
+  }
+  void ghi(uint32_t nay) {
+    for (uint8_t i = CHAM_RESET_TRAN_GIO - 1; i > 0; --i) gio[i] = gio[i - 1];
+    gio[0] = nay;
+    if (n < CHAM_RESET_TRAN_GIO) ++n;
+    ++tong;
+    cho = false;
+    loiLien = 0;
+  }
+};
+
+}  // namespace metalio_plus
+}  // namespace freeink

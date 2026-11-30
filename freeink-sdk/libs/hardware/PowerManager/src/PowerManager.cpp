@@ -163,9 +163,15 @@ void PowerManager::powerDownRailsForSleep() {
 }
 
 void PowerManager::deepSleep() {
+#if FREEINK_MCU_S31
+  // xteink-pokemon: Arduino 4.0.0-RC1's S31 libraries declare esp_sleep_config_gpio_isolate() without a body,
+  // and IDF 6 drops gpio_deep_sleep_hold_en(): the S31 holds pads per pin. (The Metalio Plus powers off
+  // instead of sleeping, so this path only runs if that fails.)
+#else
   esp_sleep_config_gpio_isolate();
 #if !FREEINK_MCU_C61
   gpio_deep_sleep_hold_en();
+#endif
 #endif
   esp_deep_sleep_start();
   // esp_deep_sleep_start() does not return in normal operation -- reaching

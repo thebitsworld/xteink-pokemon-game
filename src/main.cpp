@@ -374,7 +374,7 @@ constexpr uint32_t NETWORK_RENDER_TASK_STACK_BYTES = 8192;
 // FreeType's anti-aliased rasterizer reserves a 16 KiB scratch pool on its
 // caller's stack. Scalable fonts are S3-only, so leave C3's constrained reader
 // stack unchanged and give S3 reader renders room for their normal call frames.
-constexpr uint32_t READER_RENDER_TASK_STACK_BYTES = FREEINK_MCU_S3 ? 24576 : 16384;
+constexpr uint32_t READER_RENDER_TASK_STACK_BYTES = (FREEINK_MCU_S3 || FREEINK_MCU_S31) ? 24576 : 16384;
 
 // How the device is coming back to life, resolved once at boot. Both resume
 // flows suppress the splash and leave the panel holding its pre-boot frame; a
@@ -1326,7 +1326,7 @@ void setup() {
   // Network screens need the reader-sized render stack on S3, including OTA
   // and KOReader Auth after their Wi-Fi child completes. C3 retains the smaller
   // network stack to preserve internal RAM.
-  const bool useReaderRenderStack = !isNetworkResume || FREEINK_MCU_S3;
+  const bool useReaderRenderStack = !isNetworkResume || FREEINK_MCU_S3 || FREEINK_MCU_S31;
   silentRebootMagic = 0;
   silentRebootTarget = 0;
   silentRebootPayload = 0;

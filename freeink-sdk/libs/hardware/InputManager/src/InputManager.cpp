@@ -18,6 +18,12 @@
 #include <driver/i2c_master.h>
 #include <esp_rom_sys.h>
 #endif
+#if FREEINK_DEVICE_METALIO_PLUS  // xteink-pokemon: Metalio Plus
+#include <ChamXung.h>
+#include <esp_rom_sys.h>
+#include <esp_sleep.h>
+#include <esp_system.h>
+#endif
 #if FREEINK_DEVICE_EEGO_A4
 #include <Logging.h>
 
@@ -115,6 +121,9 @@ void InputManager::begin() {
 #endif
 #if FREEINK_DEVICE_METALIO_EINK4
   if (BoardConfig::isMetalioEInk4()) freeink::metalio::ensureBooted(METALIO_BOOT_WAIT_MS);
+#endif
+#if FREEINK_DEVICE_METALIO_PLUS
+  if (BoardConfig::isMetalioPlus()) freeink::metalio_plus::ensureBooted();
 #endif
   if (hasToggleSwitch()) {
     pinMode(BoardConfig::ACTIVE.input.toggleSwitch, INPUT_PULLUP);
@@ -421,6 +430,16 @@ uint8_t InputManager::getDigitalState() const {
     const uint16_t pins = freeink::metalio::readButtons();
     if (!(pins & (1u << freeink::metalio::PIN_VOLUME_UP))) state |= (1 << BTN_UP);
     if (!(pins & (1u << freeink::metalio::PIN_VOLUME_DOWN))) state |= (1 << BTN_DOWN);
+  }
+#endif
+#if FREEINK_DEVICE_METALIO_PLUS
+  // xteink-pokemon: volume keys and the power key sit on the TCA9555 (active low).
+  if (BoardConfig::isMetalioPlus()) {
+    namespace plus = freeink::metalio_plus;
+    const uint16_t pins = plus::readButtons();
+    if (!(pins & plus::pinMask(plus::PIN_VOLUME_UP))) state |= (1 << BTN_UP);
+    if (!(pins & plus::pinMask(plus::PIN_VOLUME_DOWN))) state |= (1 << BTN_DOWN);
+    if (!(pins & plus::pinMask(plus::PIN_POWER_KEY))) state |= (1 << BTN_POWER);
   }
 #endif
 
@@ -1487,6 +1506,9 @@ uint8_t InputManager::serviceTouch() {
 
 #if FREEINK_TOUCH_CST816S
   if (t.controller == BoardConfig::TouchController::Cst816s) return cstVirtualButtons;
+#endif
+#if FREEINK_DEVICE_METALIO_PLUS
+  if (t.virtualKeys.rawY != 0) return cstVirtualButtons;  // xteink-pokemon: cover keys
 #endif
   return (t.synthesizeConfirm && now < touchIrqPulseUntil) ? (1 << BTN_CONFIRM) : 0;
 #else
@@ -2784,8 +2806,165 @@ static bool m4NativeBegin(const int sda, const int scl, const uint8_t address) {
 }  // namespace
 #endif  // FREEINK_DEVICE_MURPHY_M4
 
+#if FREEINK_DEVICE_METALIO_PLUS
+// xteink-pokemon: Metalio Plus FT6336U support, from thebitsworld/reader (InputManager.cpp there). The chip shares one
+// I2C bus with the expander, TPS65185, gauge and RTC: every access holds metalio_plus::i2cLock(), and a failed read
+// rebuilds the bus (i2cDungLai) because IDF 6.1's i2c_master keeps stale read state that faults the next probe.
+static unsigned long s_plusConfigAt = 0;  // millis of the last touch config check
+static unsigned long s_plusModeAt = 0;    // millis of the last DEVICE_MODE repair started from a sample
+static uint32_t s_plusGarbageRun = 0;     // garbage frames in a row
+static freeink::metalio_plus::ChamResetChay s_plusReset;  // reset of the chip while running
+
+// Reset FT6336U as the vendor firmware does (low 10 ms, first read after 300 ms). Only at boot after our own
+// esp_restart: a broken key strip survives a soft restart and only clears on power loss. P1.2 is shared with the 4G
+// module and camera (unused).
+static bool plusPulseTouchReset(const uint8_t address) {
+  namespace plus = freeink::metalio_plus;
+  bool pulsed = false;
+  {
+    std::lock_guard<std::recursive_mutex> busGuard(plus::i2cLock());
+    if (!plus::setOutput(plus::PIN_TOUCH_RESET, false)) return false;
+    plus::i2cDungLaiNeuBan(address);
+    delay(10);
+    for (int i = 0; i < 3 && !pulsed; ++i) pulsed = plus::setOutput(plus::PIN_TOUCH_RESET, true);
+  }
+  delay(300);
+  return pulsed;
+}
+
+// The FT6336U set the Plus runs on: the chip's own power-on values. The first 3 are checked every 30 s.
+static constexpr uint8_t PLUS_TOUCH_CONFIG[][2] = {{0x80, 0x1E}, {0xA4, 0x01}, {0x88, 0x0A},
+                                                   {0x86, 0x01}, {0x87, 0x1E}, {0x89, 0x28}};
+
+int InputManager::plusEnsureTouchConfig(const bool all, const char* why) {
+  std::lock_guard<std::recursive_mutex> busGuard(freeink::metalio_plus::i2cLock());
+  const uint8_t address = BoardConfig::ACTIVE.touch.i2cAddress;
+  const auto read = [address](uint8_t reg, uint8_t& v) {
+    Wire.beginTransmission(address);
+    Wire.write(reg);
+    const bool ok = Wire.endTransmission(false) == 0 &&
+                    Wire.requestFrom(address, static_cast<uint8_t>(1), static_cast<uint8_t>(true)) == 1;
+    v = ok ? static_cast<uint8_t>(Wire.read()) : 0xFF;
+    if (!ok) freeink::metalio_plus::i2cDungLai(address, 0);
+    return ok;
+  };
+  // DEVICE_MODE (0x00) left in factory mode reads every working register as 00 and ignores writes, and nothing else
+  // clears it while the chip keeps power: back to working mode first, then check the set.
+  uint8_t mode = 0;
+  if (!read(0x00, mode)) return -1;
+  if (mode & 0x70) {
+    Wire.beginTransmission(address);
+    Wire.write(static_cast<uint8_t>(0x00));
+    Wire.write(static_cast<uint8_t>(0x00));
+    const uint8_t had = mode;
+    const bool ok = Wire.endTransmission() == 0 && read(0x00, mode) && (mode & 0x70) == 0;
+    if (ok || !plusTouchModeFailing) {
+      esp_rom_printf("[touch] Plus DEVICE_MODE repair before=%02X after=%02X why=%s ok=%d\n", had, mode, why, ok);
+    }
+    plusTouchModeFailing = !ok;
+    if (!ok) return -1;
+    ++plusTouchModeFixes;
+    s_plusGarbageRun = 0;
+  }
+  constexpr size_t N = sizeof PLUS_TOUCH_CONFIG / sizeof PLUS_TOUCH_CONFIG[0];
+  const size_t n = all ? N : 3;
+  int written = 0;
+  for (size_t i = 0; i < n; ++i) {
+    const uint8_t reg = PLUS_TOUCH_CONFIG[i][0], want = PLUS_TOUCH_CONFIG[i][1];
+    uint8_t had = 0;
+    if (!read(reg, had)) return -1;
+    if (had == want) continue;
+    Wire.beginTransmission(address);
+    Wire.write(reg);
+    Wire.write(want);
+    uint8_t now = 0;
+    const bool ok = Wire.endTransmission() == 0 && read(reg, now) && now == want;
+    esp_rom_printf("[touch] Plus config why=%s reg=%02X had=%02X set=%02X ok=%d\n", why, reg, had, want, ok);
+    ++written;
+  }
+  return written;
+}
+
+// Reset of the touch chip while running: only on a signal the firmware can see (a DEVICE_MODE repair, a run of failed
+// reads), when nothing touches the panel, under the caps in ChamResetChay.
+void InputManager::plusTouchResetCheck(const unsigned long now, const bool gotData, const bool finger) {
+  s_plusReset.nap(static_cast<uint32_t>(now), gotData, finger, plusTouchModeFixes.load());
+  if (!s_plusReset.cho) return;
+  auto& lock = freeink::metalio_plus::i2cLock();
+  const bool busy = !lock.try_lock();  // held by an e-ink push or a power-up
+  if (!busy) lock.unlock();
+  if (!s_plusReset.nen(static_cast<uint32_t>(now), busy)) return;
+  const bool pulsed = plusPulseTouchReset(BoardConfig::ACTIVE.touch.i2cAddress);
+  const int back = plusEnsureTouchConfig(true, "reset");
+  s_plusReset.ghi(static_cast<uint32_t>(now));
+  s_plusGarbageRun = 0;
+  esp_rom_printf("[touch] Plus reset n=%u pulsed=%d config=%d\n", static_cast<unsigned>(s_plusReset.tong), pulsed, back);
+}
+
+bool InputManager::handleCoverKey(const uint16_t rawX, const uint16_t rawY, const unsigned long now) {
+  namespace plus = freeink::metalio_plus;
+  const auto& vk = BoardConfig::ACTIVE.touch.virtualKeys;
+  if (vk.rawY == 0) return false;
+  const plus::CoverKey key = plus::coverKeyAt(rawX, rawY, {vk.rawY, vk.tolerance, vk.homeX, vk.backX, vk.nextX});
+  if (key == plus::CoverKey::None) {
+    if (touchHomeKeyDown || cstVirtualButtons) releaseCoverKeys(now);
+    return false;  // not a key: the caller's range check drops off-panel points
+  }
+  if (touchPressed) {
+    // A finger sliding off the panel onto a key ends its contact without a tap.
+    suppressTouchContact();
+    touchPressed = false;
+    touchPoint.valid = false;
+    touchReleasedEvent = true;
+    lastTouchHeldDurationMs = now - touchDownPoint.timestamp;
+  }
+  if (key == plus::CoverKey::Home) {
+    cstVirtualButtons = 0;
+    if (!touchHomeKeyDown) {
+      touchHomeKeyDown = true;
+      touchHomeKeyEvent = true;
+      touchHomeKeyDownAt = now;
+      touchHomeKeyLongFired = false;
+    } else if (!touchHomeKeyLongFired && now - touchHomeKeyDownAt >= HOME_KEY_LONG_PRESS_MS) {
+      touchHomeKeyLongEvent = true;
+      touchHomeKeyLongFired = true;
+    }
+  } else {
+    if (touchHomeKeyDown) releaseCoverKeys(now);
+    // Next is a front key (BTN_RIGHT): it turns forward whatever the side-button layout does to the volume keys.
+    cstVirtualButtons = static_cast<uint8_t>(1 << (key == plus::CoverKey::Back ? BTN_BACK : BTN_RIGHT));
+  }
+  return true;
+}
+
+void InputManager::releaseCoverKeys(const unsigned long now) {
+  (void)now;
+  if (touchHomeKeyDown) {
+    if (!touchHomeKeyLongFired) touchHomeKeyTapEvent = true;
+    touchHomeKeyDown = false;
+    touchHomeKeyLongFired = false;
+  }
+  cstVirtualButtons = 0;
+}
+#endif
+
 void InputManager::beginFt6336u() {
   const auto& t = BoardConfig::ACTIVE.touch;
+#if FREEINK_DEVICE_METALIO_PLUS
+  // Shared bus: the expander brings it up. The FT6336U's reset is the shared 4G line on TCA P1.2, held high; pulsed
+  // only after our own restart (plusPulseTouchReset).
+  if (BoardConfig::isMetalioPlus() && !freeink::metalio_plus::ensureBooted()) return;
+  namespace plus = freeink::metalio_plus;
+  const esp_reset_reason_t why = esp_reset_reason();
+  const plus::LyDoKhoiDong reason = why == ESP_RST_SW         ? plus::LyDoKhoiDong::Mem
+                                    : why == ESP_RST_POWERON  ? plus::LyDoKhoiDong::BatNguon
+                                    : why == ESP_RST_DEEPSLEEP ? plus::LyDoKhoiDong::NguSau
+                                                               : plus::LyDoKhoiDong::Khac;
+  const bool afterPulse =
+      BoardConfig::isMetalioPlus() &&
+      plus::nenXungKhoiDong(reason, false, esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER, TR_CHAM_NGU_SAU) &&
+      plusPulseTouchReset(t.i2cAddress);
+#endif
 
   if (t.powerEnable >= 0) {
     gpio_hold_dis(static_cast<gpio_num_t>(t.powerEnable));
@@ -2802,7 +2981,10 @@ void InputManager::beginFt6336u() {
   }
 
   if (t.sda >= 0 && t.scl >= 0) {
-#if !FREEINK_DEVICE_MURPHY_M4
+#if FREEINK_DEVICE_METALIO_PLUS
+    Wire.begin(t.sda, t.scl, freeink::metalio_plus::I2C_HZ);  // the shared Plus bus; already up, this changes nothing
+    Wire.setTimeOut(10);
+#elif !FREEINK_DEVICE_MURPHY_M4
     Wire.begin(t.sda, t.scl, 400000);
     Wire.setTimeOut(10);
 #endif
@@ -2836,11 +3018,22 @@ void InputManager::beginFt6336u() {
   }
 #else
   // Probe with retries in case the controller is still stabilising.
-  for (int attempt = 0; attempt < 3 && !touchDataEnabled; ++attempt) {
-    if (attempt > 0) delay(100);
+  // After a reset pulse (Plus): every 50 ms from 300 ms up to 1 s after release.
+#if !FREEINK_DEVICE_METALIO_PLUS
+  constexpr bool afterPulse = false;
+#endif
+  for (int attempt = 0; attempt < (afterPulse ? 15 : 3) && !touchDataEnabled; ++attempt) {
+    if (attempt > 0) delay(afterPulse ? 50 : 100);
+#if FREEINK_DEVICE_METALIO_PLUS
+    std::lock_guard<std::recursive_mutex> busGuard(freeink::metalio_plus::i2cLock());
+    freeink::metalio_plus::i2cDungLaiNeuBan(t.i2cAddress);  // a 0-byte probe after a failed command faults the driver
+#endif
     Wire.beginTransmission(t.i2cAddress);
     touchDataEnabled = (Wire.endTransmission() == 0);
   }
+#if FREEINK_DEVICE_METALIO_PLUS
+  if (touchDataEnabled) plusEnsureTouchConfig(true, "boot"), s_plusConfigAt = millis();
+#endif
 #endif
 }
 
@@ -2863,6 +3056,12 @@ void InputManager::pollFt6336u(const unsigned long now) {
 
   if (now < touchReadAt) return;
   touchReadAt = now + TOUCH_SAMPLE_DELAY_MS;
+#if FREEINK_DEVICE_METALIO_PLUS
+  if (!touchPressed && now - s_plusConfigAt >= 30000) {
+    s_plusConfigAt = now;
+    plusEnsureTouchConfig(false, "periodic");
+  }
+#endif
 
   uint8_t data[16] = {};
   bool gotData = false;
@@ -2879,6 +3078,10 @@ void InputManager::pollFt6336u(const unsigned long now) {
   }
 #else
   const uint8_t addr = BoardConfig::ACTIVE.touch.i2cAddress;
+#if FREEINK_DEVICE_METALIO_PLUS
+  // One lock for every chip on the Plus bus (TPS65185 power-up runs on another task).
+  std::lock_guard<std::recursive_mutex> busGuard(freeink::metalio_plus::i2cLock());
+#endif
   Wire.beginTransmission(addr);
   Wire.write(static_cast<uint8_t>(0x00));
   if (Wire.endTransmission(false) == 0) {
@@ -2888,7 +3091,19 @@ void InputManager::pollFt6336u(const unsigned long now) {
       gotData = true;
     } else {
       while (Wire.available()) Wire.read();
+#if FREEINK_DEVICE_METALIO_PLUS
+      freeink::metalio_plus::i2cDungLai(addr, 0);  // rebuild the bus after a failed read
+#endif
     }
+  }
+#endif
+#if FREEINK_DEVICE_METALIO_PLUS
+  plusTouchResetCheck(now, gotData, gotData && (data[2] & 0x0F) != 0);
+  // A sample in a non-working DEVICE_MODE: repair now (at most once a second); drop this frame.
+  if (gotData && (data[0] & 0x70) && now - s_plusModeAt >= 1000) {
+    s_plusModeAt = now;
+    plusEnsureTouchConfig(true, "sample");
+    return;
   }
 #endif
 
@@ -2915,6 +3130,11 @@ void InputManager::pollFt6336u(const unsigned long now) {
       (data[3] == data[4] && data[3] == data[5] && data[3] == data[6]) || (data[4] == data[5] && data[4] == data[6]);
   const int oneCount = (data[3] == 0x01) + (data[4] == 0x01) + (data[5] == 0x01) + (data[6] == 0x01);
   const bool stuckOneGarbage = data[0] == 0x01 && data[1] == 0x01 && (data[2] & 0x0F) == 0x01 && oneCount >= 3;
+#if FREEINK_DEVICE_METALIO_PLUS
+  // A chip stuck on garbage (brown-out, ESD): check its registers once per run of 100.
+  s_plusGarbageRun = (uniformGarbage || stuckOneGarbage) && data[2] != 0 ? s_plusGarbageRun + 1 : 0;
+  if (s_plusGarbageRun == 100) plusEnsureTouchConfig(true, "garbage");
+#endif
   if (uniformGarbage || stuckOneGarbage) {
     // Do not let a one-byte glitch latch the input loop into continuous reads.
     if (touchPressed && BoardConfig::ACTIVE.touch.irq >= 0 && digitalRead(BoardConfig::ACTIVE.touch.irq) != 0) {
@@ -2927,10 +3147,16 @@ void InputManager::pollFt6336u(const unsigned long now) {
   const uint8_t numPoints = data[2] & 0x0F;
   const uint8_t eventFlag = (data[3] >> 6) & 0x03;  // 0=down, 1=up, 2=contact
   const bool isTouching = (numPoints > 0) && (eventFlag != 1);
+#if FREEINK_DEVICE_METALIO_PLUS
+  if (!isTouching) releaseCoverKeys(now);
+#endif
 
   if (isTouching) {
     const uint16_t rawX = (static_cast<uint16_t>(data[3] & 0x0F) << 8) | data[4];
     const uint16_t rawY = (static_cast<uint16_t>(data[5] & 0x0F) << 8) | data[6];
+#if FREEINK_DEVICE_METALIO_PLUS
+    if (handleCoverKey(rawX, rawY, now)) return;
+#endif
     const auto& t = BoardConfig::ACTIVE.touch;
     const uint16_t sx = t.swapXY ? rawY : rawX;
     const uint16_t sy = t.swapXY ? rawX : rawY;

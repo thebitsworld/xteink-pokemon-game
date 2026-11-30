@@ -33,6 +33,8 @@
 #define CROSSINK_BOARD_NAME "delink"
 #elif FREEINK_DEVICE_PAPERS3
 #define CROSSINK_BOARD_NAME "papers3"
+#elif FREEINK_DEVICE_METALIO_PLUS
+#define CROSSINK_BOARD_NAME "metalio_plus"  // same tag as thebitsworld/reader
 #else
 #error "FirmwareBoardTag: no FREEINK_DEVICE_* flag set; cannot derive board name"
 #endif

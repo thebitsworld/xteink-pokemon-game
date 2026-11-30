@@ -1,0 +1,12 @@
+# The Metalio Plus release table: tenor/cross in both app slots, 0x7e0000 B each, so an update goes into the slot
+# not running and a new image that fails before Home's first frame boots the one before it (src/platform/PlusTrial.h).
+# The vendor app and the vendor's storage (FAT, one empty BOOKS folder on the measured unit) are gone; nvs (VCOM,
+# hw_calib), otadata, phy_init and coredump keep the vendor's offsets and sizes, so nvs is never moved or erased.
+# A unit moves to it over the cable once: scripts/plus/plus.py two-slots (table and otadata in one write).
+# Name,   Type, SubType,  Offset,   Size,     Flags
+nvs,      data, nvs,      0x9000,   0x4000,
+otadata,  data, ota,      0xd000,   0x2000,
+phy_init, data, phy,      0xf000,   0x1000,
+ota_0,    app,  ota_0,    0x10000,  0x7e0000,
+ota_1,    app,  ota_1,    0x7f0000, 0x7e0000,
+coredump, data, coredump, 0xff0000, 0x10000,

@@ -32,7 +32,11 @@
 
 #if defined(ESP_PLATFORM)
 #include <mbedtls/esp_mbedtls_random.h>
+#include <mbedtls/build_info.h>
 #include <mbedtls/pk.h>
+#if MBEDTLS_VERSION_MAJOR >= 4  // xteink-pokemon: IDF 6.1 (ESP32-S31): RSA keys live in PSA
+#include <psa/crypto.h>
+#endif
 #include <mbedtls/rsa.h>
 #endif
 
@@ -268,10 +272,29 @@ bool WolfsslCrypto::rsaGenerate(RsaKeyPairDer* out) {
   mbedtls_pk_context key;
   mbedtls_pk_init(&key);
 
+#if MBEDTLS_VERSION_MAJOR >= 4
+  // xteink-pokemon: mbedTLS 4 (IDF 6.1, Metalio Plus) dropped mbedtls_pk_setup()/mbedtls_pk_rsa(): generate the
+  // pair in PSA (exponent 65537), copy it into the PK context and export as before.
+  int rc = psa_crypto_init() == PSA_SUCCESS ? 0 : -1;
+  mbedtls_svc_key_id_t psaKey = MBEDTLS_SVC_KEY_ID_INIT;
+  if (rc == 0) {
+    psa_key_attributes_t attr = PSA_KEY_ATTRIBUTES_INIT;
+    psa_set_key_type(&attr, PSA_KEY_TYPE_RSA_KEY_PAIR);
+    psa_set_key_bits(&attr, 1024);
+    psa_set_key_usage_flags(&attr, PSA_KEY_USAGE_EXPORT | PSA_KEY_USAGE_DECRYPT);
+    psa_set_key_algorithm(&attr, PSA_ALG_RSA_PKCS1V15_CRYPT);
+    const psa_status_t st = psa_generate_key(&attr, &psaKey);
+    psa_reset_key_attributes(&attr);
+    rc = st == PSA_SUCCESS ? 0 : static_cast<int>(st);
+  }
+  if (rc == 0) rc = mbedtls_pk_copy_from_psa(psaKey, &key);
+  psa_destroy_key(psaKey);
+#else
   int rc = mbedtls_pk_setup(&key, mbedtls_pk_info_from_type(MBEDTLS_PK_RSA));
   if (rc == 0) {
     rc = mbedtls_rsa_gen_key(mbedtls_pk_rsa(key), mbedtls_esp_random, nullptr, 1024, 65537);
   }
+#endif
 
   uint8_t pubBuf[192];
   uint8_t privBuf[1024];

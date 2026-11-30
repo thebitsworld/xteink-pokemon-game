@@ -11,6 +11,36 @@
 
 #include "HalGPIO.h"
 
+#if FREEINK_DEVICE_METALIO_PLUS
+#include <BoardMetalioPlus.h>
+#include <esp_task_wdt.h>
+
+// xteink-pokemon: Metalio Plus, from thebitsworld/reader. Its power-off (15 pulses on the expander's P1.3) returns
+// only while USB holds the unit up. Deep sleep would then have no wake source (the power key is on the expander,
+// input.power is -1) and the rails would stay up, so it stays awake with the panel already off instead: Power
+// restarts the firmware, and once the charger reports no input it powers off again. A charger read that fails
+// counts as input present: never cut on a glitch.
+[[noreturn]] static void plusHoldWhileUsbPowered() {
+  namespace plus = freeink::metalio_plus;
+  const auto powerDown = [] { return !(plus::readButtons() & plus::pinMask(plus::PIN_POWER_KEY)); };
+  const auto inputPresent = [] {
+    uint8_t status = 0;
+    return !plus::readRegister8(plus::CHARGER_ADDR, plus::CHARGER_REG_STATUS1, status) ||
+           plus::vbusStatFromStatus1(status) != 0;
+  };
+  LOG_INF("PWR", "Plus: USB holds the unit up; awake with the panel off until Power or unplug");
+  while (powerDown()) delay(20);  // the press that asked for sleep
+  for (;;) {
+    for (int i = 0; i < 100; ++i) {  // 2 s between charger reads
+      if (esp_task_wdt_status(nullptr) == ESP_OK) esp_task_wdt_reset();
+      if (powerDown()) esp_restart();
+      delay(20);
+    }
+    if (!inputPresent()) plus::powerOff();  // returns only if the cable came back
+  }
+}
+#endif
+
 #if FREEINK_DEVICE_PICCO
 #include <HalFrontlight.h>
 #include <driver/gpio.h>
@@ -155,6 +185,14 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio) const {
   }
   disableWiFiBeforeDeepSleep();
 
+#if FREEINK_DEVICE_METALIO_PLUS
+  // xteink-pokemon: the Plus powers off rather than sleeps; Power cold-boots it. Keep the serial port up: on a
+  // cable it stays awake in the USB hold, where end() would drop the port.
+  (void)gpio;
+  freeink::metalio_plus::powerOff();
+  plusHoldWhileUsbPowered();
+#endif
+
 #ifdef ENABLE_SERIAL_LOG
   // Tear down HWCDC so the host sees a clean disconnect and the peripheral
   // doesn't hold power domains that interfere with USB-powered GPIO wake.
@@ -203,9 +241,13 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio) const {
   // configuration, so short presses can be missed. Isolate first, then restore
   // and arm the board-configured power pin immediately before sleeping.
   freeink::PowerManager::waitForPowerButtonRelease();
+#if !FREEINK_MCU_S31  // IDF 6 (ESP32-S31) has neither call; the Metalio Plus powers off above instead
   esp_sleep_config_gpio_isolate();
+#endif
   freeink::PowerManager::armPowerButtonWakeup();
+#if !FREEINK_MCU_S31
   gpio_deep_sleep_hold_en();
+#endif
   esp_deep_sleep_start();
 }
 

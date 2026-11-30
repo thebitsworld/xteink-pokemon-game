@@ -11,6 +11,14 @@
 #include "driver/gpio.h"
 #include "driver/sdmmc_host.h"
 #include "sdmmc_cmd.h"
+#if FREEINK_MCU_S31  // xteink-pokemon: Metalio Plus
+#include "esp_memory_utils.h"
+
+namespace {
+// The S31's one SDMMC DMA buffer, kept for the life of the firmware (vendor mount, see begin()).
+uint8_t* s31DmaBuffer = nullptr;
+}  // namespace
+#endif
 
 namespace freeink {
 
@@ -62,6 +70,22 @@ bool SdmmcBlockDevice::begin(const BoardConfig::SdmmcPins& pins) {
   slot.d2 = static_cast<gpio_num_t>(pins.d2);
   slot.d3 = static_cast<gpio_num_t>(pins.d3);
   slot.flags |= SDMMC_SLOT_FLAG_INTERNAL_PULLUP;
+#if FREEINK_MCU_S31
+  // xteink-pokemon: vendor S31 mount (boards/common/storage/SdCardManager.cc, via thebitsworld/reader): the 4-bit
+  // bus has board pull-ups, and every transfer goes through a fixed 4 KB internal DMA buffer so no PSRAM buffer
+  // reaches the SDMMC DMA.
+  slot.flags = 0;
+  if (s31DmaBuffer == nullptr) {
+    // 64 B: the S31's cache line, so the buffer never shares one with other data.
+    s31DmaBuffer = static_cast<uint8_t*>(heap_caps_aligned_alloc(64, 4096, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
+    if (s31DmaBuffer == nullptr) return false;
+  }
+  host.dma_aligned_buffer = s31DmaBuffer;
+  host.unaligned_multi_block_rw_max_chunk_size = 4096 / 512;
+  host.check_buffer_alignment = [](int slotId, const void* buf, size_t size) {
+    return esp_ptr_internal(buf) && sdmmc_host_check_buffer_alignment(slotId, buf, size);
+  };
+#endif
 
   if (sdmmc_host_init() != ESP_OK) return false;
   if (sdmmc_host_init_slot(host.slot, &slot) != ESP_OK) {
@@ -95,8 +119,12 @@ bool SdmmcBlockDevice::begin(const BoardConfig::SdmmcPins& pins) {
   // live in PSRAM / at an unaligned address, while native SDMMC requires an
   // internal-RAM DMA buffer. Limiting each transfer to eight sectors keeps the
   // buffer bounded at 4 KiB and avoids heap churn in the USB-MSC callbacks.
+#if FREEINK_MCU_S31
+  _dmaBuffer = s31DmaBuffer;  // aligned for direct DMA and the same 4 KiB
+#else
   _dmaBuffer = static_cast<uint8_t*>(heap_caps_malloc(kSectorSize * kMaxTransferSectors,
                                                       MALLOC_CAP_DMA | MALLOC_CAP_8BIT));
+#endif
   if (!_dmaBuffer) {
     free(card);
     sdmmc_host_deinit();
@@ -132,7 +160,11 @@ bool SdmmcBlockDevice::begin(const BoardConfig::SdmmcPins& pins) {
   if (mountErr != ESP_OK) {
     if (Serial)
       Serial.printf("[%lu] [SD] SDMMC mount failed after retries: %s\n", millis(), esp_err_to_name(mountErr));
+#if FREEINK_MCU_S31
+    if (_dmaBuffer != s31DmaBuffer) heap_caps_free(_dmaBuffer);
+#else
     heap_caps_free(_dmaBuffer);
+#endif
     _dmaBuffer = nullptr;
     free(card);
     sdmmc_host_deinit();
@@ -149,7 +181,11 @@ void SdmmcBlockDevice::end() {
     sdmmc_host_deinit();
   }
   if (_dmaBuffer) {
+#if FREEINK_MCU_S31
+    if (_dmaBuffer != s31DmaBuffer) heap_caps_free(_dmaBuffer);
+#else
     heap_caps_free(_dmaBuffer);
+#endif
     _dmaBuffer = nullptr;
   }
 }

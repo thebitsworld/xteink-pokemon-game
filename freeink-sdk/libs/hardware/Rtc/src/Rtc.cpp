@@ -93,7 +93,10 @@ bool readRegs(uint8_t addr, uint8_t reg, uint8_t* dst, uint8_t len) {
   wire.beginTransmission(addr);
   wire.write(reg);
   if (wire.endTransmission(false) != 0) return false;
-  if (wire.requestFrom(addr, len, static_cast<uint8_t>(true)) < len) return false;
+  if (wire.requestFrom(addr, len, static_cast<uint8_t>(true)) < len) {
+    freeink::i2cReadFailed(addr);  // xteink-pokemon: Metalio Plus bus recovery
+    return false;
+  }
   for (uint8_t i = 0; i < len; ++i) dst[i] = wire.read();
   return true;
 }
@@ -121,7 +124,9 @@ bool Rtc::begin() {
   switch (s.rtcType) {
     case BoardConfig::RtcType::Pcf8563:
       if (!readRegsRetry(addr, PCF8563_REG_CONTROL_STATUS1, &status, 1)) return false;
+#if !FREEINK_DEVICE_METALIO_PLUS  // xteink-pokemon: the Plus vendor firmware leaves CLKOUT alone; its wiring is unknown
       writeReg(addr, PCF8563_REG_CLKOUT, PCF8563_CLKOUT_DISABLED);  // we don't use the 32 kHz CLKOUT
+#endif
       break;
     case BoardConfig::RtcType::Pcf85063:
       // No CLKOUT write: the PCF85063's CLKOUT lives in Control_2 alongside bits
@@ -149,7 +154,15 @@ bool Rtc::now(DateTime& out) {
   uint8_t raw[7] = {};
   switch (s.rtcType) {
     case BoardConfig::RtcType::Pcf8563: {
+#if FREEINK_DEVICE_METALIO_PLUS
+      // xteink-pokemon: Control_status_1 and the time in one read: a halted clock (STOP, bit 5) keeps VL clear
+      // while its calendar stands still.
+      uint8_t regs[9] = {};
+      if (!readRegs(addr, PCF8563_REG_CONTROL_STATUS1, regs, sizeof(regs)) || (regs[0] & 0x20)) return false;
+      for (int i = 0; i < 7; ++i) raw[i] = regs[i + 2];
+#else
       if (!readRegs(addr, PCF8563_REG_TIME, raw, sizeof(raw))) return false;
+#endif
       if (raw[0] & PCF8563_VL_FLAG) return false;  // oscillator stopped -> time not trustworthy
       out.second = bcdToDec(raw[0] & 0x7FU);
       out.minute = bcdToDec(raw[1] & 0x7FU);

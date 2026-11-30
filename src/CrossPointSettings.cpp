@@ -365,7 +365,7 @@ void CrossPointSettings::validateReaderFrontButtonMapping(CrossPointSettings& se
 uint8_t CrossPointSettings::defaultUiScale() { return UI_SCALE_SMALL; }
 
 uint8_t CrossPointSettings::defaultIndexingMethod() {
-#if FREEINK_MCU_S3
+#if FREEINK_MCU_S3 || FREEINK_MCU_S31
   return INDEXING_INCREMENTAL;
 #else
   return INDEXING_FULL_SECTION;
