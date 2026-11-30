@@ -6,6 +6,7 @@
 #include <I18n.h>
 #include <InkUi.h>
 #include <Memory.h>
+#include <PokemonGame.h>
 #include <PokemonSpecies.h>
 
 #include <algorithm>
@@ -23,6 +24,7 @@ namespace {
 constexpr int TAB_TODAY = 0, TAB_POKEMON = 2;
 constexpr unsigned long HOLD_MS = 600;
 constexpr int MAX_EVENT_ROWS = 3;
+constexpr int COMING_ROWS = 6;
 
 ink::Tabs tabs() {
   return {{tr(STR_INK_TODAY), tr(STR_LIBRARY), tr(STR_POKEMON), tr(STR_INK_APPS), tr(STR_SETTINGS_TITLE)},
@@ -65,6 +67,32 @@ void describeEvent(const pokemon::PendingEvent& event, char* out, size_t len, bo
   }
 }
 
+// The game's "coming up" counters: misses since the last guaranteed find, per track.
+struct ComingRow {
+  const char* label;
+  uint8_t misses;
+  uint8_t threshold;
+};
+
+ComingRow comingRow(const pokemon::PokemonState& s, int index) {
+  switch (index) {
+    case 0:
+      return {tr(STR_POKEMON_ENCOUNTER), s.encounterMisses, pokemon::ENCOUNTER_MISSES_BEFORE_GUARANTEE};
+    case 1:
+      return {tr(STR_POKEMON_FIGHT), s.trainerMisses, pokemon::TRAINER_MISSES_BEFORE_GUARANTEE};
+    case 2:
+      return {tr(STR_POKEMON_BAG_BALLS), s.ballMisses, pokemon::BALL_MISSES_BEFORE_GUARANTEE};
+    case 3:
+      return {tr(STR_POKEMON_BAG_MEDICINE), s.medicineMisses, pokemon::ITEM_TRACK_MISSES_BEFORE_GUARANTEE};
+    case 4:
+      return {tr(STR_POKEMON_BAG_MACHINES), s.machineMisses, pokemon::ITEM_TRACK_MISSES_BEFORE_GUARANTEE};
+    default:
+      return {tr(STR_POKEMON_BAG_EVOLUTION),
+              std::min<uint8_t>(s.itemMisses, pokemon::HOURLY_ITEM_MISSES_BEFORE_GUARANTEE),
+              pokemon::HOURLY_ITEM_MISSES_BEFORE_GUARANTEE};
+  }
+}
+
 }  // namespace
 
 InkPokemonActivity::InkPokemonActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -86,15 +114,97 @@ void InkPokemonActivity::load() {
   if (!snapshot) snapshot = makeUniqueNoThrow<pokemon::PokemonSnapshot>();
   loaded = snapshot && pokemon::devicePokemonService().loadSnapshot(*snapshot) == pokemon::ServiceStatus::Ok;
   hasStarter = loaded && snapshot->partyCount > 0;
+  buildBlocks();
   targets.clear();
-  if (!hasStarter) {
-    targets.push_back(T_STARTER);
-  } else {
-    targets.insert(targets.end(), {T_LEADER, T_PARTY});
-    if (pokemon::pendingEventFront(snapshot->state) != nullptr) targets.push_back(T_EVENT);
-    targets.insert(targets.end(), {T_BAG, T_POKEDEX, T_GYMS, T_SETTINGS});
+  for (const auto& b : blocks) {
+    if (b.target != T_NONE && std::find(targets.begin(), targets.end(), b.target) == targets.end()) {
+      targets.push_back(b.target);
+    }
+    if (b.target2 != T_NONE) targets.push_back(b.target2);
   }
-  focus = std::clamp(focus, 0, static_cast<int>(targets.size()) - 1);
+  focus = std::clamp(focus, 0, std::max(0, static_cast<int>(targets.size()) - 1));
+  scroll = std::clamp(scroll, 0, std::max(0, contentHeight() - (areaBottom() - areaTop())));
+}
+
+// The page as a column of blocks; heights from the theme so every device gets the same millimetres.
+void InkPokemonActivity::buildBlocks() {
+  const auto& t = inkTheme(renderer);
+  blocks.clear();
+  const int overlineH = renderer.getLineHeight(t.caption.id) + t.gap / 2;
+  if (!hasStarter) {
+    blocks.push_back({BlockKind::Leader, ink::mm(t, 22.0f) + t.gap, T_STARTER, T_NONE, 0});
+    return;
+  }
+  const int leaderH = std::max(ink::mm(t, 16.0f), renderer.getLineHeight(t.title.id) +
+                                                      2 * renderer.getLineHeight(t.secondary.id) + t.pad) +
+                      2 * t.pad;
+  blocks.push_back({BlockKind::Leader, leaderH + t.gap, T_LEADER, T_NONE, 0});
+
+  const int slots = static_cast<int>(pokemon::PARTY_SIZE);
+  const int w = renderer.getScreenWidth() - 2 * t.margin;
+  const int s = (w - (slots - 1) * (t.gap / 2)) / slots;
+  blocks.push_back({BlockKind::Overline, overlineH, T_NONE, T_NONE, 0});
+  blocks.push_back({BlockKind::Party, s + renderer.getLineHeight(t.caption.id) + t.gap, T_PARTY, T_NONE, 0});
+
+  blocks.push_back({BlockKind::Overline, overlineH, T_NONE, T_NONE, 1});
+  int shown = 0, index = 0;
+  for (const auto& event : snapshot->state.pendingEvents) {
+    if (event.kind != pokemon::PendingEventKind::None && shown < MAX_EVENT_ROWS) {
+      blocks.push_back({BlockKind::Event, t.rowH, shown == 0 ? T_EVENT : T_NONE, T_NONE, index});
+      ++shown;
+    }
+    ++index;
+  }
+  if (shown == 0) {
+    blocks.push_back({BlockKind::Quiet, t.rowH, T_NONE, T_NONE, 0});
+  } else if (pokemon::pendingEventCount(snapshot->state) > static_cast<size_t>(shown)) {
+    blocks.push_back({BlockKind::More, renderer.getLineHeight(t.caption.id) + t.pad / 2, T_NONE, T_NONE, shown});
+  }
+
+  // The game's own menu, two sections a row.
+  blocks.push_back({BlockKind::Overline, t.gap / 2 + overlineH, T_NONE, T_NONE, 2});
+  const int tileH = t.controlH + t.pad + t.gap / 2;
+  blocks.push_back({BlockKind::Tiles, tileH, T_BAG, T_POKEDEX, 0});
+  blocks.push_back({BlockKind::Tiles, tileH, T_PC, T_PC_ORDER, 0});
+  blocks.push_back({BlockKind::Tiles, tileH, T_GYMS, T_CARD, 0});
+  blocks.push_back({BlockKind::Tiles, tileH, T_SETTINGS, T_NONE, 0});
+
+  blocks.push_back({BlockKind::ComingTitle, t.gap / 2 + overlineH, T_NONE, T_NONE, 0});
+  for (int i = 0; i < COMING_ROWS; ++i) {
+    blocks.push_back({BlockKind::Coming, renderer.getLineHeight(t.secondary.id) + t.pad / 2, T_NONE, T_NONE, i});
+  }
+}
+
+int InkPokemonActivity::areaTop() const {
+  const auto& t = inkTheme(renderer);
+  if (t.touch) return t.statusH + renderer.getLineHeight(t.title.id) + t.gap;
+  return t.statusH + t.tabStripH + t.gap + t.focusGap + t.focus;
+}
+
+int InkPokemonActivity::areaBottom() const {
+  const auto& t = inkTheme(renderer);
+  return t.touch ? renderer.getScreenHeight() - t.tabBarH : renderer.getScreenHeight() - t.hintBarH;
+}
+
+int InkPokemonActivity::contentHeight() const {
+  int h = 0;
+  for (const auto& b : blocks) h += b.height;
+  return h;
+}
+
+// Scrolls just enough to show the block holding `target`.
+void InkPokemonActivity::scrollTo(const int target) {
+  const int visible = areaBottom() - areaTop();
+  int y = 0;
+  for (const auto& b : blocks) {
+    if (b.target == target || b.target2 == target) {
+      if (y < scroll) scroll = y;
+      if (y + b.height > scroll + visible) scroll = y + b.height - visible;
+      break;
+    }
+    y += b.height;
+  }
+  scroll = std::clamp(scroll, 0, std::max(0, contentHeight() - visible));
 }
 
 void InkPokemonActivity::open(const int target) {
@@ -114,14 +224,25 @@ void InkPokemonActivity::open(const int target) {
     case T_POKEDEX:
       section = Section::Pokedex;
       break;
+    case T_PC:
+      section = Section::Pc;
+      break;
+    case T_PC_ORDER:
+      section = Section::PcOrder;
+      break;
     case T_GYMS:
       section = Section::Gyms;
+      break;
+    case T_CARD:
+      section = Section::TrainerCard;
       break;
     case T_SETTINGS:
       section = Section::Settings;
       break;
-    default:  // T_STARTER: the game's own flow picks the first Pokémon
-      break;
+    case T_STARTER:
+      break;  // the game's own flow picks the first Pokémon
+    default:
+      return;
   }
   auto game = makeUniqueNoThrow<PokemonActivity>(renderer, mappedInput, section);
   if (!game) return;
@@ -146,6 +267,18 @@ void InkPokemonActivity::loop() {
     open(id);
     return;
   }
+  const int visible = areaBottom() - areaTop();
+  const int maxScroll = std::max(0, contentHeight() - visible);
+  const auto swipe = mappedInput.wasSwipe();
+  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
+    const int next =
+        std::clamp(scroll + (swipe == MappedInputManager::SwipeDir::Up ? 1 : -1) * visible * 2 / 3, 0, maxScroll);
+    if (next != scroll) {
+      scroll = next;
+      requestUpdate();
+    }
+    return;
+  }
   using Button = MappedInputManager::Button;
   for (const Button button : {Button::Left, Button::Right}) {
     if (mappedInput.isPressed(button) && mappedInput.getHeldTime() >= HOLD_MS && !longHandled) {
@@ -153,23 +286,23 @@ void InkPokemonActivity::loop() {
       leave(button == Button::Left ? 1 : 3);
       return;
     }
-    if (mappedInput.wasReleased(button)) {
-      if (longHandled) {
-        longHandled = false;
-        return;
-      }
+    if (mappedInput.wasReleased(button) && longHandled) {
+      longHandled = false;
+      return;
     }
   }
   const int n = static_cast<int>(targets.size());
   if (n > 0 && (mappedInput.wasReleased(Button::Up) || mappedInput.wasReleased(Button::Left) ||
                 mappedInput.wasReleased(Button::PageBack))) {
     focus = (focus + n - 1) % n;
+    scrollTo(targets[focus]);
     requestUpdate();
     return;
   }
   if (n > 0 && (mappedInput.wasReleased(Button::Down) || mappedInput.wasReleased(Button::Right) ||
                 mappedInput.wasReleased(Button::PageForward))) {
     focus = (focus + 1) % n;
+    scrollTo(targets[focus]);
     requestUpdate();
     return;
   }
@@ -186,7 +319,6 @@ void InkPokemonActivity::render(RenderLock&&) {
   renderer.clearScreen();
   drawInkStatusBar(renderer);
 
-  int top = t.statusH;
   if (t.touch) {
     ink::tabBar(renderer, t, tabs());
     for (int i = 0; i < ink::TAB_COUNT; ++i) {
@@ -194,163 +326,223 @@ void InkPokemonActivity::render(RenderLock&&) {
       ink::tabBarCell(renderer, t, i, x, y, w, h);
       touch.add(Rect{x, y, w, h}, i, TouchRegistry::Tab);
     }
-    top = ink::screenTitle(renderer, t, top, tr(STR_POKEMON));
+    ink::screenTitle(renderer, t, t.statusH, tr(STR_POKEMON));
   } else {
-    top = ink::tabStrip(renderer, t, top, tabs()) + t.gap;
+    ink::tabStrip(renderer, t, t.statusH, tabs());
     const char* hints[4] = {tr(STR_BACK), tr(STR_OPEN), "<", ">"};
     ink::keyHints(renderer, t, hints);
   }
   const int x = t.margin;
   const int w = renderer.getScreenWidth() - 2 * t.margin;
-  const int ring = t.touch ? 0 : t.focusGap + t.focus;
+  const int top = areaTop(), bottom = areaBottom();
   const auto focused = [&](int target) {
-    return !t.touch && focus < static_cast<int>(targets.size()) && targets[focus] == target;
+    return !t.touch && target != T_NONE && focus < static_cast<int>(targets.size()) && targets[focus] == target;
   };
-  int y = top + ring;
 
-  if (!loaded || !hasStarter) {
-    const int h = ink::mm(t, 22.0f);
-    ink::card(renderer, t, x, y, w, h, focused(T_STARTER));
-    ink::icon(renderer, ink::Icon::Pokemon, x + t.pad + h / 3, y + h / 2, h / 2, t.border);
-    const int tx = x + h * 2 / 3 + t.gap, tw = x + w - t.pad - tx;
-    const int lh = renderer.getLineHeight(t.cardTitle.id);
-    const auto lines = renderer.wrappedText(t.cardTitle.id, tr(STR_INK_PICK_STARTER), tw, 2, t.cardTitle.style);
-    int ty = y + (h - lh * static_cast<int>(lines.size())) / 2;
-    for (const auto& line : lines) {
-      ink::text(renderer, t.cardTitle, tx, ty, line.c_str());
-      ty += lh;
-    }
-    touch.add(Rect{x, y, w, h}, T_STARTER, TouchRegistry::Item);
-    renderer.displayBuffer();
-    return;
-  }
-
-  // Leader card.
-  const auto& leader = snapshot->party[0];
-  const auto progress = pokemon::levelXpProgress(leader.totalXp);
-  {
-    const int art = ink::mm(t, 16.0f);
-    const int textH = renderer.getLineHeight(t.title.id) + renderer.getLineHeight(t.secondary.id) * 2 + t.pad;
-    const int h = std::max(art, textH) + 2 * t.pad;
-    ink::card(renderer, t, x, y, w, h, focused(T_LEADER));
-    char path[64]{};
-    const int ax = x + t.pad, ay = y + (h - art) / 2;
-    if (!inkDrawPixelArt(renderer, pokemon::pokemonSpeciesArtPath(leader.speciesId, true, path, sizeof(path)), ax, ay,
-                         art, art)) {
-      ink::icon(renderer, ink::Icon::Pokemon, ax + art / 2, ay + art / 2, art * 2 / 3, t.border);
-    }
-    const int tx = ax + art + t.gap, tw = x + w - t.pad - tx;
-    int ty = y + (h - textH) / 2;
-    ink::textFit(renderer, t.title, tx, ty, displayName(leader).c_str(), tw);
-    ty += renderer.getLineHeight(t.title.id);
-    char line[64];
-    snprintf(line, sizeof(line), "Lv %d", static_cast<int>(progress.level));
-    ink::text(renderer, t.secondary, tx, ty, line);
-    ty += renderer.getLineHeight(t.secondary.id) + t.pad / 2;
-    if (progress.required == 0) {
-      snprintf(line, sizeof(line), "%s", tr(STR_INK_MAX_LEVEL));
-    } else {
-      snprintf(line, sizeof(line), "%lu/%lu XP", static_cast<unsigned long>(progress.earned),
-               static_cast<unsigned long>(progress.required));
-    }
-    const int lw = ink::textWidth(renderer, t.secondary, line);
-    const int cy = ty + renderer.getLineHeight(t.secondary.id) / 2;
-    const int barH = ink::mm(t, 1.4f);
-    const int permille = progress.required ? static_cast<int>(1000ull * progress.earned / progress.required) : 1000;
-    ink::progressBar(renderer, t, tx, cy - barH / 2, tw - lw - t.pad, barH, permille);
-    ink::text(renderer, t.secondary, tx + tw - lw, ty, line);
-    touch.add(Rect{x, y, w, h}, T_LEADER, TouchRegistry::Item);
-    y += h + t.gap + ring;
-  }
-
-  // Party: six slots.
-  {
-    char label[48];
-    snprintf(label, sizeof(label), tr(STR_INK_PARTY_COUNT), static_cast<int>(snapshot->partyCount),
-             static_cast<int>(pokemon::PARTY_SIZE));
-    y = ink::overline(renderer, t, x, y, label) + t.gap / 2;
-    const int slots = static_cast<int>(pokemon::PARTY_SIZE);
-    const int gap = t.gap / 2;
-    const int s = (w - (slots - 1) * gap) / slots;
-    const int lh = renderer.getLineHeight(t.caption.id);
-    const int rowH = s + lh;
-    if (focused(T_PARTY)) {
-      const int o = t.focusGap + t.focus;
-      renderer.drawRoundedRect(x - o, y - o, w + 2 * o, rowH + 2 * o, t.focus, t.radius + o, true);
-    }
-    for (int i = 0; i < slots; ++i) {
-      const int sx = x + i * (s + gap);
-      renderer.drawRoundedRect(sx, y, s, s, t.hairline + 1, t.radius, true);
-      if (i < snapshot->partyCount) {
-        const auto& member = snapshot->party[i];
+  int y = top - scroll;
+  for (const auto& b : blocks) {
+    const int by = y;
+    y += b.height;
+    // Only whole blocks are drawn, so nothing runs under the title or the tab bar.
+    if (by < top || by + b.height > bottom + 1) continue;
+    switch (b.kind) {
+      case BlockKind::Leader: {
+        const int h = b.height - t.gap;
+        ink::card(renderer, t, x, by, w, h, focused(b.target));
+        touch.add(Rect{x, by, w, h}, b.target, TouchRegistry::Item);
+        if (!hasStarter) {
+          ink::icon(renderer, ink::Icon::Pokemon, x + t.pad + h / 3, by + h / 2, h / 2, t.border);
+          const int tx = x + h * 2 / 3 + t.gap, tw = x + w - t.pad - tx;
+          const int lh = renderer.getLineHeight(t.cardTitle.id);
+          const auto lines = renderer.wrappedText(t.cardTitle.id, tr(STR_INK_PICK_STARTER), tw, 2, t.cardTitle.style);
+          int ty = by + (h - lh * static_cast<int>(lines.size())) / 2;
+          for (const auto& line : lines) {
+            ink::text(renderer, t.cardTitle, tx, ty, line.c_str());
+            ty += lh;
+          }
+          break;
+        }
+        const auto& leader = snapshot->party[0];
+        const auto progress = pokemon::levelXpProgress(leader.totalXp);
+        const int art = ink::mm(t, 16.0f);
+        const int ax = x + t.pad, ay = by + (h - art) / 2;
         char path[64]{};
-        inkDrawPixelArt(renderer, pokemon::pokemonSpeciesArtPath(member.speciesId, false, path, sizeof(path)), sx + 2,
-                        y + 2, s - 4, s - 4);
-        char lv[12];
-        snprintf(lv, sizeof(lv), "Lv %d", static_cast<int>(pokemon::levelForXp(member.totalXp)));
-        ink::textCentred(renderer, t.caption, sx, s, y + s + lh / 2, lv);
+        if (!inkDrawPixelArt(renderer, pokemon::pokemonSpeciesArtPath(leader.speciesId, true, path, sizeof(path)), ax,
+                             ay, art, art)) {
+          ink::icon(renderer, ink::Icon::Pokemon, ax + art / 2, ay + art / 2, art * 2 / 3, t.border);
+        }
+        const int textH = renderer.getLineHeight(t.title.id) + 2 * renderer.getLineHeight(t.secondary.id) + t.pad;
+        const int tx = ax + art + t.gap, tw = x + w - t.pad - tx;
+        int ty = by + (h - textH) / 2;
+        ink::textFit(renderer, t.title, tx, ty, displayName(leader).c_str(), tw);
+        ty += renderer.getLineHeight(t.title.id);
+        char line[64];
+        snprintf(line, sizeof(line), "Lv %d", static_cast<int>(progress.level));
+        ink::text(renderer, t.secondary, tx, ty, line);
+        ty += renderer.getLineHeight(t.secondary.id) + t.pad / 2;
+        if (progress.required == 0) {
+          snprintf(line, sizeof(line), "%s", tr(STR_INK_MAX_LEVEL));
+        } else {
+          snprintf(line, sizeof(line), "%lu/%lu XP", static_cast<unsigned long>(progress.earned),
+                   static_cast<unsigned long>(progress.required));
+        }
+        const int lw = ink::textWidth(renderer, t.secondary, line);
+        const int cy = ty + renderer.getLineHeight(t.secondary.id) / 2;
+        const int barH = ink::mm(t, 1.4f);
+        const int permille = progress.required ? static_cast<int>(1000ull * progress.earned / progress.required) : 1000;
+        ink::progressBar(renderer, t, tx, cy - barH / 2, tw - lw - t.pad, barH, permille);
+        ink::text(renderer, t.secondary, tx + tw - lw, ty, line);
+        break;
+      }
+      case BlockKind::Overline: {
+        char label[48];
+        if (b.index == 0) {
+          snprintf(label, sizeof(label), tr(STR_INK_PARTY_COUNT), static_cast<int>(snapshot->partyCount),
+                   static_cast<int>(pokemon::PARTY_SIZE));
+        } else if (b.index == 1) {
+          snprintf(label, sizeof(label), "%s", tr(STR_INK_ON_THE_ROAD));
+        } else {
+          snprintf(label, sizeof(label), "%s", tr(STR_INK_GAME));
+        }
+        ink::overline(renderer, t, x, by + b.height - renderer.getLineHeight(t.caption.id) - t.gap / 2, label);
+        break;
+      }
+      case BlockKind::Party: {
+        const int slots = static_cast<int>(pokemon::PARTY_SIZE);
+        const int gap = t.gap / 2;
+        const int s = (w - (slots - 1) * gap) / slots;
+        const int lh = renderer.getLineHeight(t.caption.id);
+        if (focused(T_PARTY)) {
+          const int o = t.focusGap + t.focus;
+          renderer.drawRoundedRect(x - o, by - o, w + 2 * o, s + lh + 2 * o, t.focus, t.radius + o, true);
+        }
+        for (int i = 0; i < slots; ++i) {
+          const int sx = x + i * (s + gap);
+          renderer.drawRoundedRect(sx, by, s, s, t.hairline + 1, t.radius, true);
+          if (i >= snapshot->partyCount) continue;
+          const auto& member = snapshot->party[i];
+          // The large 1-bit art, cropped: the small sprites are grey and blur at this size.
+          char path[64]{};
+          inkDrawPixelArt(renderer, pokemon::pokemonSpeciesArtPath(member.speciesId, true, path, sizeof(path)), sx + 3,
+                          by + 3, s - 6, s - 6);
+          char lv[12];
+          snprintf(lv, sizeof(lv), "Lv %d", static_cast<int>(pokemon::levelForXp(member.totalXp)));
+          ink::textCentred(renderer, t.caption, sx, s, by + s + lh / 2, lv);
+        }
+        touch.add(Rect{x, by, w, s + lh}, T_PARTY, TouchRegistry::Item);
+        break;
+      }
+      case BlockKind::Event: {
+        char text[64];
+        bool battle = false;
+        describeEvent(snapshot->state.pendingEvents[b.index], text, sizeof(text), battle);
+        ink::row(renderer, t, x, by, w, text, battle ? tr(STR_INK_BATTLE) : tr(STR_OPEN),
+                 {focused(b.target), true, true});
+        touch.add(Rect{x, by, w, t.rowH}, T_EVENT, TouchRegistry::Item);
+        break;
+      }
+      case BlockKind::Quiet:
+        ink::row(renderer, t, x, by, w, tr(STR_INK_ROAD_QUIET), nullptr, {false, false, true});
+        break;
+      case BlockKind::More: {
+        char more[40];
+        snprintf(more, sizeof(more), tr(STR_INK_MORE_WAITING),
+                 static_cast<int>(pokemon::pendingEventCount(snapshot->state)) - b.index);
+        ink::text(renderer, t.caption, x, by + t.pad / 4, more);
+        break;
+      }
+      case BlockKind::Tiles: {
+        const int gap = t.gap / 2;
+        const int tw = (w - gap) / 2;
+        const int th = b.height - t.gap / 2;
+        for (int side = 0; side < 2; ++side) {
+          const int target = side == 0 ? b.target : b.target2;
+          if (target == T_NONE) continue;
+          const int tx = x + side * (tw + gap);
+          char value[24] = "";
+          const char* label = "";
+          switch (target) {
+            case T_BAG: {
+              int items = 0;
+              for (const auto c : snapshot->state.bagCounts) items += c;
+              for (const auto c : snapshot->state.itemCounts) items += c;
+              label = tr(STR_POKEMON_BAG);
+              snprintf(value, sizeof(value), "%d", items);
+              break;
+            }
+            case T_POKEDEX:
+              label = tr(STR_POKEDEX);
+              snprintf(value, sizeof(value), "%d/%d",
+                       static_cast<int>(pokemon::countMarkedSpecies(snapshot->state.caughtSpecies)),
+                       static_cast<int>(pokemon::KANTO_SPECIES_COUNT));
+              break;
+            case T_PC:
+              label = tr(STR_POKEMON_PC_BOX);
+              snprintf(value, sizeof(value), "%lu", static_cast<unsigned long>(snapshot->ownedCount));
+              break;
+            case T_PC_ORDER:
+              label = tr(STR_POKEMON_PC_SORT);
+              break;
+            case T_GYMS: {
+              int badges = 0;
+              for (int i = 0; i < 8; ++i) badges += (snapshot->state.battleProgress >> i) & 1;
+              label = tr(STR_POKEMON_GYM_BATTLE);
+              snprintf(value, sizeof(value), "%d/8", badges);
+              break;
+            }
+            case T_CARD:
+              label = tr(STR_POKEMON_TRAINER_CARD);
+              break;
+            default:
+              label = tr(STR_POKEMON_SETTINGS);
+              break;
+          }
+          const bool sel = focused(target);
+          if (sel) renderer.fillRoundedRect(tx, by, tw, th, t.radius, Color::Black);
+          renderer.drawRoundedRect(tx, by, tw, th, t.border, t.radius, true);
+          const int cy = by + th / 2;
+          const int vw = value[0] ? ink::textWidth(renderer, t.secondary, value) : 0;
+          ink::textFit(renderer, t.body, tx + t.pad, ink::textTopForCentre(renderer, t.body, cy), label,
+                       tw - 2 * t.pad - (vw ? vw + t.pad : 0), !sel);
+          if (vw) {
+            ink::text(renderer, t.secondary, tx + tw - t.pad - vw, ink::textTopForCentre(renderer, t.secondary, cy),
+                      value, !sel);
+          }
+          touch.add(Rect{tx, by, tw, th}, target, TouchRegistry::Item);
+        }
+        break;
+      }
+      case BlockKind::ComingTitle:
+        ink::overline(renderer, t, x, by + b.height - renderer.getLineHeight(t.caption.id) - t.gap / 2,
+                      tr(STR_INK_COMING_UP));
+        break;
+      case BlockKind::Coming: {
+        const ComingRow row = comingRow(snapshot->state, b.index);
+        const uint8_t misses = std::min(row.misses, row.threshold);
+        const int cy = by + b.height / 2;
+        const int labelW = w * 2 / 5;
+        ink::textFit(renderer, t.secondary, x, ink::textTopForCentre(renderer, t.secondary, cy), row.label, labelW);
+        char frac[12];
+        snprintf(frac, sizeof(frac), "%u/%u", misses, row.threshold);
+        const int fw = ink::textWidth(renderer, t.secondary, "00/00");
+        const int barX = x + labelW + t.pad;
+        const int barW = w - labelW - t.pad - fw - t.pad;
+        const int barH = ink::mm(t, 1.2f);
+        ink::progressBar(renderer, t, barX, cy - barH / 2, barW, barH,
+                         row.threshold ? 1000 * misses / row.threshold : 0);
+        ink::text(renderer, t.secondary, x + w - fw, ink::textTopForCentre(renderer, t.secondary, cy), frac);
+        break;
       }
     }
-    touch.add(Rect{x, y, w, rowH}, T_PARTY, TouchRegistry::Item);
-    y += rowH + t.gap + ring;
   }
 
-  // On the road: what is waiting, oldest first.
-  {
-    y = ink::overline(renderer, t, x, y, tr(STR_INK_ON_THE_ROAD)) + t.gap / 4;
-    int shown = 0;
-    const size_t pending = pokemon::pendingEventCount(snapshot->state);
-    for (const auto& event : snapshot->state.pendingEvents) {
-      if (event.kind == pokemon::PendingEventKind::None || shown >= MAX_EVENT_ROWS) continue;
-      char text[64];
-      bool battle = false;
-      describeEvent(event, text, sizeof(text), battle);
-      ink::row(renderer, t, x, y, w, text, battle ? tr(STR_INK_BATTLE) : tr(STR_OPEN),
-               {focused(T_EVENT) && shown == 0, true, true});
-      touch.add(Rect{x, y, w, t.rowH}, T_EVENT, TouchRegistry::Item);
-      y += t.rowH;
-      ++shown;
-    }
-    if (shown == 0) {
-      ink::row(renderer, t, x, y, w, tr(STR_INK_ROAD_QUIET), nullptr, {false, false, true});
-      y += t.rowH;
-    } else if (pending > static_cast<size_t>(shown)) {
-      char more[32];
-      snprintf(more, sizeof(more), tr(STR_INK_MORE_WAITING), static_cast<int>(pending - shown));
-      ink::text(renderer, t.caption, x, y + t.pad / 4, more);
-      y += renderer.getLineHeight(t.caption.id) + t.pad / 2;
-    }
-    y += t.gap / 2;
-  }
-
-  // The rest of the game.
-  {
-    char bag[24], dex[24], gyms[24];
-    int items = 0;
-    for (const auto c : snapshot->state.bagCounts) items += c;
-    for (const auto c : snapshot->state.itemCounts) items += c;
-    snprintf(bag, sizeof(bag), "%d", items);
-    snprintf(dex, sizeof(dex), "%d / %d", static_cast<int>(pokemon::countMarkedSpecies(snapshot->state.caughtSpecies)),
-             static_cast<int>(pokemon::KANTO_SPECIES_COUNT));
-    int badges = 0;
-    for (int i = 0; i < 8; ++i) badges += (snapshot->state.battleProgress >> i) & 1;
-    snprintf(gyms, sizeof(gyms), "%d / 8", badges);
-    struct {
-      int target;
-      const char* label;
-      const char* value;
-    } rows[] = {{T_BAG, tr(STR_POKEMON_BAG), bag},
-                {T_POKEDEX, tr(STR_POKEDEX), dex},
-                {T_GYMS, tr(STR_POKEMON_GYM_BATTLE), gyms},
-                {T_SETTINGS, tr(STR_POKEMON_SETTINGS), nullptr}};
-    const int bottom =
-        t.touch ? renderer.getScreenHeight() - t.tabBarH : renderer.getScreenHeight() - t.hintBarH;
-    for (const auto& r : rows) {
-      if (y + t.rowH > bottom) break;
-      ink::row(renderer, t, x, y, w, r.label, r.value, {focused(r.target), true, true});
-      touch.add(Rect{x, y, w, t.rowH}, r.target, TouchRegistry::Item);
-      y += t.rowH;
-    }
+  // Scroll mark when the page is taller than the screen.
+  const int visible = bottom - top;
+  const int total = contentHeight();
+  if (total > visible) {
+    const int thumbH = std::max(t.pad * 2, visible * visible / total);
+    const int thumbY = top + (visible - thumbH) * scroll / std::max(1, total - visible);
+    renderer.fillRect(renderer.getScreenWidth() - t.margin / 2 - t.border, thumbY, t.border, thumbH, true);
   }
   renderer.displayBuffer();
 }
