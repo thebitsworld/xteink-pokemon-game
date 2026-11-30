@@ -51,7 +51,37 @@ pio run -e x4-pro-simulator -t run_simulator
 | P | Power |
 | H | X4 Pro Home key (tap to go Home; hold for 700 ms to toggle the reader menu) |
 
-The `H` mapping is active only in `x4-pro-simulator`.
+The `H` mapping is active only in `x4-pro-simulator` (and the X4 Pro based envs below).
+
+## Metalio E-INK4 Plus
+
+```sh
+pio run -e pokemon-metalio-plus-simulator -t run_simulator
+```
+
+This env uses our fork of the simulator library,
+[thebitsworld/crossink-simulator](https://github.com/thebitsworld/crossink-simulator), pinned to a commit in
+`custom_simulator_lib` (the other simulator envs stay on upstream). Its `SIMULATOR_DEVICE_METALIO_PLUS` profile
+gives the Plus's 1216x684 panel, so the Ink UI picks its 297 PPI theme, and the `metalio_plus` board: touch, cover
+Home key, warm/cool frontlight, RTC, no USB Drive. The window opens in portrait (as the unit is held) and shrinks
+to fit a shorter screen; clicks still land on panel pixels. App flags follow `pokemon-metalio-plus` (Ink UI and its
+large fonts, Pokémon, Lua apps; no Game Boy).
+
+| Key | Metalio Plus key |
+| --- | --- |
+| Up / Down | Volume + / − |
+| Return | BOOT (Confirm) |
+| Escape | Cover Back |
+| Right | Cover Next |
+| H | Cover Home (tap; hold 700 ms for the reader menu) |
+| P | Power |
+| Mouse | Touch, tap and swipe |
+
+Left does nothing: the Plus has no Left key. The firmware reads `H` straight from the keyboard, so the input
+script's `HOME` event does not reach it (as on the X4 Pro simulator).
+
+Not simulated: the Plus hardware code (`FREEINK_DEVICE_METALIO_PLUS` stays off), so no standby or glass record.
+To change the profile, commit to the fork, then move the pin in `platformio.ini` to that commit.
 
 ## Cache Note
 

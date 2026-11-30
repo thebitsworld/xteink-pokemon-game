@@ -121,6 +121,7 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #include <esp_heap_caps.h>
 #endif
 #include "SilentRestart.h"
+#include "platform/PlusGlass.h"
 #include "activities/settings/LanguageBundleDownloadActivity.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
@@ -135,6 +136,7 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #include "activities/settings/KOReaderSettingsActivity.h"
 #include "activities/settings/OtaUpdateActivity.h"
 #include "activities/settings/SdFirmwareUpdateActivity.h"
+#include "components/InkTheme.h"
 #include "components/UITheme.h"
 #include "components/icons/tablerFilledIcons.h"
 #include "fontIds.h"
@@ -241,6 +243,17 @@ EpdFontFamily lexenddeca16FontFamily(&lexenddeca16RegularFont, &lexenddeca16Bold
 // builtinFonts/*.h files (dropped to save flash). CrossPointSettings.cpp redirects any font ID lookup
 // for FONT_FAMILY::BITTER to LexendDeca's font family instead.
 
+#endif
+#if CROSSINK_INK_LARGE_FONTS
+// The new UI's titles on the Metalio Plus (297 PPI).
+#include <builtinFonts/lexenddeca_18_bold.h>
+#include <builtinFonts/lexenddeca_18_regular.h>
+#include <builtinFonts/lexenddeca_22_bold.h>
+EpdFont lexenddeca18RegularFont(&lexenddeca_18_regular);
+EpdFont lexenddeca18BoldFont(&lexenddeca_18_bold);
+EpdFontFamily lexenddeca18FontFamily(&lexenddeca18RegularFont, &lexenddeca18BoldFont);
+EpdFont lexenddeca22BoldFont(&lexenddeca_22_bold);
+EpdFontFamily lexenddeca22FontFamily(&lexenddeca22BoldFont, &lexenddeca22BoldFont);
 #endif
 EpdFont smallFont(&inter_8_regular);
 EpdFontFamily smallFontFamily(&smallFont);
@@ -393,10 +406,14 @@ constexpr uint32_t SILENT_REBOOT_READER_CLEAN_IMAGE_BASE = 1U << 0;
 constexpr uint32_t SILENT_READER_PAGE_BUILD_MAGIC = 0xC1EAB017;
 constexpr uint32_t SILENT_READER_PAGE_BUILD_AUTO_TURN = 1U << 0;
 constexpr uint32_t NETWORK_RENDER_TASK_STACK_BYTES = 8192;
+// The simulator's board header predates the Metalio Plus port.
+#ifndef FREEINK_MCU_S31
+#define FREEINK_MCU_S31 0
+#endif
 // FreeType's anti-aliased rasterizer reserves a 16 KiB scratch pool on its
 // caller's stack. Scalable fonts are S3-only, so leave C3's constrained reader
 // stack unchanged and give S3 reader renders room for their normal call frames.
-constexpr uint32_t READER_RENDER_TASK_STACK_BYTES = FREEINK_MCU_S3 ? 24576 : 16384;
+constexpr uint32_t READER_RENDER_TASK_STACK_BYTES = (FREEINK_MCU_S3 || FREEINK_MCU_S31) ? 24576 : 16384;
 
 // How the device is coming back to life, resolved once at boot. Both resume
 // flows suppress the splash and leave the panel holding its pre-boot frame; a
@@ -1329,6 +1346,9 @@ void enterDeepSleep(bool fromTimeout) {
   std::optional<RenderLock> storageSleepLock;
   if (!RenderLock::heldByCurrentTask()) storageSleepLock.emplace();
   libraryScanSleepToken.save(!library::libraryIndexNeedsRefresh());
+  // Metalio Plus: the frame on the glass for the standby wake's A3 turn (src/platform/PlusGlass.h). Last before
+  // the card goes down; nothing pushes to the panel after the sleep screen.
+  plus_glass::saveBeforeSleep();
   // Flush and stop SDMMC before cutting rails or isolating the bus pads.
 #if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
   // Preserve writes before a potentially hours-long USB hold, then leave the
@@ -1389,6 +1409,7 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   display.begin();
 #else
   display.begin(seamless);
+  plus_glass::restoreAfterWake();  // Metalio Plus standby wake: start from the frame on the glass
 #endif
   renderer.begin();
   renderer.setViewableInsets(HalScreenCalibration::load());
@@ -1419,6 +1440,10 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   renderer.insertFont(LEXENDDECA_12_FONT_ID, lexenddeca12FontFamily.withSize(LEXENDDECA_10_FONT_ID, 12));
   renderer.insertFont(LEXENDDECA_14_FONT_ID, lexenddeca14FontFamily.withSize(LEXENDDECA_10_FONT_ID, 14));
   renderer.insertFont(LEXENDDECA_16_FONT_ID, lexenddeca16FontFamily.withSize(LEXENDDECA_10_FONT_ID, 16));
+#endif
+#if CROSSINK_INK_LARGE_FONTS
+  renderer.insertFont(INK_LEXEND_18_FONT_ID, lexenddeca18FontFamily);
+  renderer.insertFont(INK_LEXEND_22_FONT_ID, lexenddeca22FontFamily);
 #endif
   renderer.insertFont(UI_10_FONT_ID, ui10FontFamily);
   renderer.insertFont(UI_12_FONT_ID, ui12FontFamily);
@@ -1511,7 +1536,7 @@ void setup() {
   // Network screens need the reader-sized render stack on S3, including OTA
   // and KOReader Auth after their Wi-Fi child completes. C3 retains the smaller
   // network stack to preserve internal RAM.
-  const bool useReaderRenderStack = !isNetworkResume || FREEINK_MCU_S3;
+  const bool useReaderRenderStack = !isNetworkResume || FREEINK_MCU_S3 || FREEINK_MCU_S31;
   silentRebootMagic = 0;
   silentRebootTarget = 0;
   silentRebootPayload = 0;

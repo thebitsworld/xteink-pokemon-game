@@ -1,0 +1,300 @@
+// Host test for the Metalio E-Ink4 Plus decisions that need no hardware:
+// cover-key hits, the frontlight duty cap, the under-voltage BATFET cut and
+// the charger / TPS65185 register encoding.
+#include <string>
+#include <cstdio>
+
+#include "FrontlightDuty.h"
+#include "MetalioPlusLogic.h"
+
+using namespace freeink::metalio_plus;
+
+static int failures = 0;
+#define CHECK(expr)                                              \
+  do {                                                           \
+    if (!(expr)) {                                               \
+      std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #expr); \
+      ++failures;                                                \
+    }                                                            \
+  } while (0)
+
+static void coverKeys() {
+  const CoverKeyLayout k = {1600, 30, 100, 200, 300};
+  CHECK(coverKeyAt(100, 1600, k) == CoverKey::Home);
+  CHECK(coverKeyAt(200, 1600, k) == CoverKey::Back);
+  CHECK(coverKeyAt(300, 1600, k) == CoverKey::Next);
+  // Edges of the +-30 window are in, one past is out.
+  CHECK(coverKeyAt(70, 1570, k) == CoverKey::Home);
+  CHECK(coverKeyAt(330, 1630, k) == CoverKey::Next);
+  CHECK(coverKeyAt(69, 1600, k) == CoverKey::None);
+  CHECK(coverKeyAt(200, 1631, k) == CoverKey::None);
+  CHECK(coverKeyAt(150, 1600, k) == CoverKey::None);  // between keys
+  // A point on the panel is never a key.
+  CHECK(coverKeyAt(200, 1200, k) == CoverKey::None);
+  CHECK(coverKeyAt(0, 0, k) == CoverKey::None);
+  // A board without cover keys reports none, even at the key coordinates.
+  const CoverKeyLayout none = {0, 30, 100, 200, 300};
+  CHECK(coverKeyAt(100, 0, none) == CoverKey::None);
+  CHECK(coverKeyAt(100, 1600, none) == CoverKey::None);
+}
+
+static void frontlightCap() {
+  constexpr uint32_t full = 1023;
+  CHECK(capFrontlightDuty(full, 20) == 204);    // 100% UI -> 20% PWM, rounded down as the vendor
+  CHECK(capFrontlightDuty(full, 100) == full);  // default boards unchanged
+  CHECK(capFrontlightDuty(512, 100) == 512);
+  CHECK(capFrontlightDuty(0, 20) == 0);         // off stays off
+  CHECK(capFrontlightDuty(1, 20) == 1);         // dimmest step stays lit
+  CHECK(capFrontlightDuty(3, 20) == 1);
+  for (uint32_t d = 0; d <= full; ++d) CHECK(capFrontlightDuty(d, 20) <= 204);
+}
+
+static void frontlightTwoChannels() {
+  // Plus: cool GPIO6 + warm GPIO7. The vendor caps each channel at 20%
+  // (frontlight.cc:284-287), so both on reach 40% together; here the cap holds
+  // for each channel AND for their sum, at every brightness and warmth.
+  constexpr uint32_t full = 1023;
+  for (uint32_t d = 0; d <= full; d += 3) {
+    for (uint8_t warm = 0; warm <= 100; ++warm) {
+      const FrontlightSplit s = splitFrontlightDuty(d, warm, 20);
+      CHECK(s.cool <= 204 && s.warm <= 204);
+      CHECK(s.cool + s.warm <= 204);
+      CHECK(s.cool + s.warm == capFrontlightDuty(d, 20));  // the split loses nothing
+      if (d != 0) CHECK(s.cool + s.warm != 0);              // a lit setting stays lit
+    }
+  }
+  // All warm / all cool get the whole capped duty on one channel.
+  CHECK(splitFrontlightDuty(full, 100, 20).warm == 204 && splitFrontlightDuty(full, 100, 20).cool == 0);
+  CHECK(splitFrontlightDuty(full, 0, 20).cool == 204 && splitFrontlightDuty(full, 0, 20).warm == 0);
+  // Default boards (cap 100) split exactly as before: warm rounded, cool the rest.
+  CHECK(splitFrontlightDuty(1023, 50, 100).warm == 512 && splitFrontlightDuty(1023, 50, 100).cool == 511);
+  CHECK(splitFrontlightDuty(1, 50, 100).warm == 1 && splitFrontlightDuty(1, 50, 100).cool == 0);
+}
+
+static void batfet() {
+  // Cuts once with no input at or below 3,100 mV.
+  BatfetGuard g;
+  CHECK(shouldCutBatfet(g, 3100, true, 0));
+  CHECK(!shouldCutBatfet(g, 3050, true, 0));  // already cut this episode
+  // Re-arms only above 3,200 mV.
+  CHECK(!shouldCutBatfet(g, 3200, true, 0));
+  CHECK(!shouldCutBatfet(g, 3150, true, 0));
+  CHECK(!shouldCutBatfet(g, 3201, true, 0));
+  CHECK(shouldCutBatfet(g, 3000, true, 0));
+
+  // A reading between the two thresholds does not re-arm: no second cut.
+  BatfetGuard r;
+  CHECK(shouldCutBatfet(r, 3050, true, 0));
+  CHECK(!shouldCutBatfet(r, 3150, true, 0));
+  CHECK(!shouldCutBatfet(r, 3050, true, 0));
+
+  BatfetGuard h;
+  CHECK(!shouldCutBatfet(h, 3101, true, 0));  // above the threshold
+  CHECK(!shouldCutBatfet(h, 3000, true, 1));  // adapter present
+  CHECK(!shouldCutBatfet(h, 3000, true, 7));
+  CHECK(!shouldCutBatfet(h, 3000, false, 0));  // charger did not answer
+  CHECK(!shouldCutBatfet(h, 2499, true, 0));   // gauge read failed
+  CHECK(!shouldCutBatfet(h, 0, true, 0));
+  CHECK(!h.cut);
+  CHECK(shouldCutBatfet(h, 2500, true, 0));
+}
+
+static void charger() {
+  // REG 0x1E: CHG_STAT bits 4:3, VBUS_STAT bits 2:0.
+  CHECK(chargeStateFromStatus1(0x00) == ChargeState::NotCharging);
+  CHECK(chargeStateFromStatus1(0x08) == ChargeState::PreOrConstantCurrent);
+  CHECK(chargeStateFromStatus1(0x10) == ChargeState::ConstantVoltage);
+  CHECK(chargeStateFromStatus1(0x18) == ChargeState::TopOff);
+  CHECK(chargeStateFromStatus1(0xE7) == ChargeState::NotCharging);  // other bits ignored
+  CHECK(vbusStatFromStatus1(0x18) == 0);
+  CHECK(vbusStatFromStatus1(0x1D) == 5);
+  CHECK(vbusStatFromStatus1(0xFF) == 7);
+}
+
+static void vcom() {
+  const VcomRegisters def = vcomRegistersFor(VCOM_DEFAULT_MV);  // 1200 mV -> 120 steps
+  CHECK(def.vcom1 == 120 && def.vcom2 == 0);
+  const VcomRegisters hi = vcomRegistersFor(2560);  // 256 steps -> bit 8 in VCOM2
+  CHECK(hi.vcom1 == 0 && hi.vcom2 == 1);
+  CHECK(vcomMvFrom(hi.vcom1, hi.vcom2) == 2560);
+  CHECK(vcomMvFrom(120, 0) == 1200);
+  CHECK(vcomMvFrom(120, 0xC0) == 1200);  // ACQ / PROG bits are not part of the value
+  // Out of range saturates at 9 bits.
+  // Stored calibration first, then a factory value in range, then the fallback.
+  CHECK(chooseVcom(true, 1650, true, 1500).mv == 1650 && chooseVcom(true, 1650, true, 1500).source == VcomSource::Stored);
+  // Khóa NVS ngoài 1200-3000 hay lẻ 10 mV: bỏ qua (không kẹp về biên), rơi về số TPS hay mặc định.
+  CHECK(chooseVcom(true, 900, false, 0).mv == VCOM_FALLBACK_MV && chooseVcom(true, 900, false, 0).source == VcomSource::Fallback);
+  CHECK(chooseVcom(true, 5000, false, 0).mv == VCOM_FALLBACK_MV && chooseVcom(true, 5000, false, 0).source == VcomSource::Fallback);
+  CHECK(chooseVcom(true, 1505, true, 1500).mv == 1500 && chooseVcom(true, 1505, true, 1500).source == VcomSource::Factory);
+  // Khóa 3000 hợp lệ thì giữ, nguồn nvs_khoa (founder 13/11: có khóa thì theo khóa).
+  CHECK(chooseVcom(true, 3000, true, 1250).mv == 3000 && chooseVcom(true, 3000, true, 1250).source == VcomSource::Stored);
+  // TPS trả 1250 (giá trị reset) và không có khóa: 1700, nguồn mac_dinh.
+  CHECK(VCOM_FALLBACK_MV == 1700);
+  CHECK(chooseVcom(false, 0, true, 1250).mv == 1700);
+  CHECK(std::string(vcomSourceName(chooseVcom(false, 0, true, 1250).source)) == "mac_dinh");
+  CHECK(std::string(vcomSourceName(VcomSource::Stored)) == "nvs_khoa");
+  CHECK(std::string(vcomSourceName(VcomSource::Factory)) == "tps");
+  CHECK(std::string(vcomSourceName(VcomSource::Command)) == "lenh");
+  CHECK(chooseVcom(false, 0, true, 1500).mv == 1500 && chooseVcom(false, 0, true, 1500).source == VcomSource::Factory);
+  CHECK(chooseVcom(false, 0, true, 0).mv == VCOM_FALLBACK_MV);
+  CHECK(chooseVcom(false, 0, true, 2550).source == VcomSource::Fallback);
+  // 1250 mV is the TPS65185's reset value (0x7D, VCOM[8] 0): a chip nobody programmed, not a factory calibration.
+  CHECK(chooseVcom(false, 0, true, 1250).mv == VCOM_FALLBACK_MV &&
+        chooseVcom(false, 0, true, 1250).source == VcomSource::Fallback);
+  CHECK(chooseVcom(false, 0, true, 1240).source == VcomSource::Factory);
+  CHECK(chooseVcom(false, 0, false, 1500).mv == 1700 && chooseVcom(false, 0, false, 1500).source == VcomSource::Fallback);
+  const VcomRegisters sat = vcomRegistersFor(9000);
+  CHECK(sat.vcom1 == 0xFF && sat.vcom2 == 1);
+  // Stored calibration is clamped to 1200-2000 mV before it can reach the glass.
+  CHECK(clampVcomMv(1200) == 1200 && clampVcomMv(1650) == 1650 && clampVcomMv(2000) == 2000);
+  CHECK(clampVcomMv(0) == 1200 && clampVcomMv(1199) == 1200);
+  CHECK(clampVcomMv(3000) == 3000 && clampVcomMv(3001) == 3000 && clampVcomMv(65535) == 3000);
+
+  // No input ever yields a VCOM2 byte with PROG (EEPROM burn) or any bit above 0.
+  for (uint32_t mv = 0; mv <= 65535; mv += 7) {
+    const VcomRegisters r = vcomRegistersFor(static_cast<uint16_t>(mv));
+    CHECK((r.vcom2 & TPS_VCOM2_PROG) == 0);
+    CHECK((r.vcom2 & ~TPS_VCOM2_WRITABLE) == 0);
+  }
+}
+
+static void batfetWhileCharging() {
+  // VBUS_STAT can read 0 with a cable in (DPDM detection off, vendor
+  // battery-soc-and-charge.md 5): a gauge that sees charge current wins.
+  BatfetGuard g;
+  CHECK(!shouldCutBatfet(g, 3000, true, 0, 6));
+  CHECK(!g.cut);
+  CHECK(shouldCutBatfet(g, 3000, true, 0, 5));  // inside the +-5 mA dead band
+  BatfetGuard d;
+  CHECK(shouldCutBatfet(d, 3000, true, 0, -120));  // discharging
+  BatfetGuard u;
+  CHECK(shouldCutBatfet(u, 3000, true, 0, GAUGE_CURRENT_UNKNOWN));  // no current read: vendor rule
+}
+
+static void gaugeDataMemory() {
+  // Design Capacity 0x929F = 2000 mAh: 9F 92 07 D0, sum 0x208, checksum 0xFF - 0x08.
+  const DmWrite dc = encodeDmWrite(0x929F, 2000, 2);
+  CHECK(dc.length == 4);
+  CHECK(dc.bytes[0] == 0x9F && dc.bytes[1] == 0x92 && dc.bytes[2] == 0x07 && dc.bytes[3] == 0xD0);
+  CHECK(dc.checksum == 0xF7);
+  CHECK(dc.total == 6);  // address 2 + data 2 + checksum + length
+  CHECK(dmChecksumOk(dc.bytes, dc.length, dc.checksum));
+  // One bit off anywhere is refused.
+  for (uint8_t i = 0; i < dc.length; ++i) {
+    for (uint8_t bit = 0; bit < 8; ++bit) {
+      DmWrite bad = dc;
+      bad.bytes[i] ^= static_cast<uint8_t>(1u << bit);
+      CHECK(!dmChecksumOk(bad.bytes, bad.length, bad.checksum));
+    }
+  }
+  CHECK(!dmChecksumOk(dc.bytes, dc.length, static_cast<uint8_t>(dc.checksum + 1)));
+  // EDV0 0x92B4 = 3300 mV: B4 92 0C E4.
+  const DmWrite edv = encodeDmWrite(0x92B4, 3300, 2);
+  CHECK(edv.bytes[2] == 0x0C && edv.bytes[3] == 0xE4);
+  CHECK(edv.checksum == static_cast<uint8_t>(0xFF - ((0xB4 + 0x92 + 0x0C + 0xE4) & 0xFF)));
+  // Data memory is big-endian.
+  const uint8_t be[2] = {0x07, 0xD0};
+  CHECK(dmValue(be, 2) == 2000);
+  const uint8_t one[1] = {0x0B};
+  CHECK(dmValue(one, 1) == 11);
+  const DmWrite u8 = encodeDmWrite(0x92B1, 11, 1);
+  CHECK(u8.length == 3 && u8.bytes[2] == 0x0B && u8.total == 5);
+}
+
+static void gaugePlan() {
+  // Only TI's power-on defaults (or our own value) are replaced; anything else
+  // was loaded by someone and stays.
+  CHECK(gaugeAction(GaugeParam::DesignCapacity, 3000, 3000) == GaugeAction::Write);
+  CHECK(gaugeAction(GaugeParam::DesignCapacity, 2000, 2000) == GaugeAction::Keep);
+  CHECK(gaugeAction(GaugeParam::DesignCapacity, 2100, 2100) == GaugeAction::Skip);
+  // Learned FCC: rewritten when more than a quarter above the cell.
+  CHECK(gaugeAction(GaugeParam::LearnedFcc, 3000, 3000) == GaugeAction::Write);
+  CHECK(gaugeAction(GaugeParam::LearnedFcc, 2500, 3000) == GaugeAction::Keep);
+  CHECK(gaugeAction(GaugeParam::LearnedFcc, 2501, 3000) == GaugeAction::Write);
+  // Design Energy: only when the word read back is energy for the capacity read
+  // (3.5-4.0 V average). Anything else means the address or unit is not what we think.
+  CHECK(gaugeAction(GaugeParam::DesignEnergy, 11100, 3000) == GaugeAction::Write);
+  CHECK(gaugeAction(GaugeParam::DesignEnergy, 7700, 2000) == GaugeAction::Keep);
+  CHECK(gaugeAction(GaugeParam::DesignEnergy, 3000, 3000) == GaugeAction::Skip);
+  CHECK(gaugeAction(GaugeParam::DesignEnergy, 1110, 3000) == GaugeAction::Skip);
+  CHECK(gaugeAction(GaugeParam::DesignEnergy, 11100, 0) == GaugeAction::Skip);
+  // EDV: a sane voltage is set, a word outside 2800-3700 mV is left alone.
+  CHECK(gaugeAction(GaugeParam::Edv0, 3000, 3000) == GaugeAction::Write);
+  CHECK(gaugeAction(GaugeParam::Edv0, 3300, 3000) == GaugeAction::Keep);
+  CHECK(gaugeAction(GaugeParam::Edv0, 0xFFFF, 3000) == GaugeAction::Skip);
+  CHECK(gaugeAction(GaugeParam::Edv2, 2799, 3000) == GaugeAction::Skip);
+  // The targets: 2000 mAh, 3300 mV at 0% as the vendor's display, EDV ascending.
+  CHECK(gaugeTarget(GaugeParam::DesignCapacity) == 2000);
+  CHECK(gaugeTarget(GaugeParam::LearnedFcc) == 2000);
+  CHECK(gaugeTarget(GaugeParam::Edv0) == 3300);
+  CHECK(gaugeTarget(GaugeParam::Edv0) < gaugeTarget(GaugeParam::Edv1));
+  CHECK(gaugeTarget(GaugeParam::Edv1) < gaugeTarget(GaugeParam::Edv2));
+  const uint32_t de = gaugeTarget(GaugeParam::DesignEnergy);
+  CHECK(de * 1000 >= 3500u * 2000 && de * 1000 <= 4000u * 2000);
+}
+
+static void chargerHold() {
+  // VREG: code = mV / 10, bits 4:0 in 0x04[7:3], bits 8:5 in 0x05[3:0].
+  const VregRegisters r = vregRegistersFor(4400, 0x07, 0xF0);
+  CHECK(r.reg04 == ((0x18 << 3) | 0x07));  // 440 = 0x1B8: low 5 bits 0x18
+  CHECK(r.reg05 == (0xF0 | 0x0D));         // high 4 bits 0x0D, other bits kept
+  CHECK(vregMvFrom(r.reg04, r.reg05) == 4400);
+  CHECK(vregMvFrom(0x00, 0x00) == 0);
+  CHECK(vregMvFrom(0xFF, 0xFF) == 5110);
+
+  // Below VREG with the charger idle and no current: termination off, kick, 2 s.
+  ChargerStep s = chargerStep(4200, 4400, true, ChargeState::NotCharging, 0);
+  CHECK(!s.enTerm && s.kick && s.nextMs == 2000);
+  // At VREG: termination on, no kick, 10 s.
+  s = chargerStep(4400, 4400, true, ChargeState::NotCharging, 0);
+  CHECK(s.enTerm && !s.kick && s.nextMs == 10000);
+  // Still charging: no kick.
+  s = chargerStep(4200, 4400, true, ChargeState::ConstantVoltage, 40);
+  CHECK(!s.enTerm && !s.kick);
+  // Status unknown: no kick.
+  CHECK(!chargerStep(4200, 4400, false, ChargeState::NotCharging, 0).kick);
+  // On battery (discharging): no kick and the slow cadence, so a unit off the
+  // cable does not toggle EN_CHG every 2 s.
+  s = chargerStep(3900, 4400, true, ChargeState::NotCharging, -80);
+  CHECK(!s.kick && s.nextMs == 10000);
+  // A failed gauge read (< 2500 mV) is never "below VREG".
+  s = chargerStep(0, 4400, true, ChargeState::NotCharging, 0);
+  CHECK(s.enTerm && !s.kick);
+}
+
+static void chargeCurrent() {
+  // ICHG: code = mA / 80, bits 1:0 in 0x02[7:6], bits 5:2 in 0x03[3:0]. Readings of a tester unit 21-24/11 (sac_thanh_ghi).
+  CHECK(ichgMaFrom(0x40, 0x03) == 1040);
+  CHECK(ichgMaFrom(0xA0, 0x01) == 480);
+  CHECK(ichgMaFrom(0xC0, 0x00) == 240);
+  CHECK(ichgMaFrom(0x40, 0x00) == 80);
+  const IchgRegisters r = ichgRegistersFor(CHARGER_ICHG_MA, 0x6A, 0xF0);
+  CHECK(r.reg02 == (0x80 | 0x2A));  // 480 mA = code 6: low 2 bits 0b10, other bits kept
+  CHECK(r.reg03 == (0xF0 | 0x01));
+  CHECK(ichgMaFrom(r.reg02, r.reg03) == 480);
+  CHECK(CHARGER_ICHG_MA == 480);  // the vendor's 500 mA request, rounded down to the 80 mA step
+  // Raise only: below 480 is raised, 480 and above (1440 read on one unit 24/11) kept.
+  CHECK(ichgNeedsRaise(80) && ichgNeedsRaise(400) && !ichgNeedsRaise(480) && !ichgNeedsRaise(ichgMaFrom(0x80, 0x04)));
+  // Watchdog: CHG_CTRL1 (0x16) bits 1:0 cleared, the rest kept (0xA1 read on rc.11).
+  CHECK(chargerWdtOff(0xA1) == 0xA0 && chargerWdtOff(0xA3) == 0xA0 && chargerWdtOff(0xA0) == 0xA0);
+}
+
+int main() {
+  coverKeys();
+  frontlightCap();
+  frontlightTwoChannels();
+  batfet();
+  batfetWhileCharging();
+  charger();
+  vcom();
+  gaugeDataMemory();
+  gaugePlan();
+  chargerHold();
+  chargeCurrent();
+  if (failures) {
+    std::printf("%d check(s) failed\n", failures);
+    return 1;
+  }
+  std::printf("metalio plus host test: ok\n");
+  return 0;
+}

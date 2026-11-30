@@ -14,6 +14,7 @@
 #include <freertos/queue.h>
 #include <freertos/task.h>
 
+#include <atomic>
 #include <cstdint>
 
 class InputManager {
@@ -408,6 +409,20 @@ class InputManager {
 #endif  // FREEINK_TOUCH_GT911 && FREEINK_GT911_INT_WAKE
   void beginFt6336u();
   void pollFt6336u(unsigned long now);
+#if FREEINK_DEVICE_METALIO_PLUS
+  // xteink-pokemon: Metalio Plus (from thebitsworld/reader). Cover keys the FT6336U reports below the panel;
+  // returns true when the sample was a key and not a tap.
+  bool handleCoverKey(uint16_t rawX, uint16_t rawY, unsigned long now);
+  void releaseCoverKeys(unsigned long now);
+  // Puts the FT6336U work registers back to the set the Plus runs on (all: every register; else the 3 checked
+  // every 30 s), writing only what differs, after taking DEVICE_MODE out of factory mode. Returns how many were
+  // written back, -1 on a bus error.
+  int plusEnsureTouchConfig(bool all, const char* why);
+  // Once per poll: queues and runs a reset of the touch chip while running (MetalioPlusLogic.h ChamResetChay).
+  void plusTouchResetCheck(unsigned long now, bool gotData, bool finger);
+  std::atomic<uint32_t> plusTouchModeFixes{0};  // successful DEVICE_MODE repairs
+  bool plusTouchModeFailing = false;            // the last DEVICE_MODE repair failed (logged once)
+#endif
   void beginGslx680();
   void gslInitBody();
   static void gslInitTask(void* arg);

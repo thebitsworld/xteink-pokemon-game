@@ -26,7 +26,7 @@ struct Rect;
 // Official builds opt into their own host. Unconfigured builds use the
 // matching GitHub release for both the catalog and individual font files.
 #ifndef FONT_DOWNLOAD_BASE_URL
-#define FONT_DOWNLOAD_BASE_URL "https://github.com/uxjulia/crossink-fonts/releases/download/"
+#define FONT_DOWNLOAD_BASE_URL "https://github.com/uxjulia/crossink-assets/releases/download/"
 #define FONT_DOWNLOAD_USE_GITHUB_RELEASES
 #endif
 #define FONT_MANIFEST_URL_STRINGIFY_INNER(x) #x

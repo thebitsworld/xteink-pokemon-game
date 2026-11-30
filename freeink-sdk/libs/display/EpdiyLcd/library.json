@@ -1,0 +1,22 @@
+{
+  "name": "EpdiyLcd",
+  "version": "1.0.0",
+  "license": "Apache-2.0 AND LGPL-3.0-or-later",
+  "description": "epdiy LCD-output path (LCD_CAM + GDMA + RMT) for raw-parallel e-paper on ESP32-S3 and ESP32-S31. Glue is Apache-2.0; the vendored epdiy v2.0.0 fork under src/epdiy is LGPL-3.0-or-later (see src/epdiy/COPYING.LESSER and src/epdiy/MODIFICATIONS.md).",
+  "keywords": "epaper, epdiy, lcd, esp32s3, esp32s31, parallel",
+  "authors": [
+    {"name": "epdiy contributors", "url": "https://github.com/vroland/epdiy", "maintainer": false},
+    {"name": "FreeInk SDK Contributors"}
+  ],
+  "dependencies": {},
+  "build": {
+    "flags": [
+      "-Isrc/epdiy/include",
+      "-Isrc/epdiy/src",
+      "-Isrc/e0470/include",
+      "-Isrc/e0470/waveforms"
+    ]
+  },
+  "platforms": "espressif32",
+  "frameworks": ["arduino"]
+}

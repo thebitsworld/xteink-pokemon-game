@@ -11,6 +11,107 @@ particular its Game Boy screen - could run on the Metalio E-INK4 Plus. Nothing
 here has been built or measured on the device yet. Figures marked *estimate*
 are back-of-the-envelope numbers, not measurements.
 
+## Port status (branch `feat/metalio-plus`, started 30 November 2026)
+
+Board support comes from [thebitsworld/reader](https://github.com/thebitsworld/reader), a separate
+Metalio Plus firmware with its own UI, whose SDK copy already drives the panel, touch, keys and power.
+Its SDK forked from a different upstream point than ours, so only the Plus parts were ported, by hand:
+
+| Piece | Where | From the reader |
+| --- | --- | --- |
+| Device, profile (1216x684, FT6336U + cover keys, 20% frontlight cap, SDMMC 4-bit, BQ27220, PCF8563) | `BoardConfig.h`, `MetalioPlusBoard.h`, `MetalioPlusLogic.h`, `ChamVong.h`, `ChamXung.h` | as is, `uiScale` 1.5 (297 PPI) |
+| Panel: epdiy LCD output path, E0470 waveforms, TPS65185 power and VCOM | `libs/display/EpdiyLcd`, `EpdiyLcdDriver.*`, `libs/hardware/BoardMetalioPlus` | as is |
+| Volume/Power keys on the TCA9555, cover keys (Home/Back/Next), FT6336U boot reset, register check and repair, reset while running | `InputManager` | lean port: no counters, frame ring or probes |
+| One I2C bus for every chip: lock and bus rebuild after a failed read (IDF 6.1 i2c_master bug) | `I2cBusLock.h` (lock on the Plus), Rtc, BatteryMonitor | reworked onto our `I2cBusLock` |
+| SDMMC through a fixed 4 KB internal DMA buffer | `SdmmcBlockDevice.cpp` | as is |
+| Power-off (pulse train on P1.3), awake with the panel off while USB holds it up | `HalPowerManager.cpp` | as is |
+| USB detection from the charger's VBUS status | `HalGPIO.cpp` | new |
+| NVS guard (never erase the vendor's NVS; Wi-Fi/PHY namespaces read-only) | `src/platform/PlusNvsGuard.*` | as is |
+| Partition table (two 0x7E0000 app slots, vendor nvs/otadata/phy/coredump kept) | `partitions_metalio_plus.csv` | as is |
+
+Build: `pio run -e pokemon-metalio-plus` with PlatformIO Core 6.2.0 exactly (6.2.0.post1 drops the S31
+platform). Use a separate core dir so the IDF 6.1 packages stay away from the X3/X4 Pro builds:
+`PLATFORMIO_CORE_DIR=~/.platformio-s31`.
+
+### Sleep: light-sleep standby
+
+On battery, sleep is a light-sleep standby after inkdesk-metalio's `metalio_standby.cc` (itself CloudZao
+v2.0.83's power policy), in `lib/hal/HalPowerManager.cpp` (`plusStandby`):
+
+1. `enterDeepSleep()` draws the sleep screen, saves the state, writes the frame on the glass to
+   `/.crosspoint/plus-glass.g4` and seals EpdiyLcd's glass record (RTC memory; `src/platform/PlusGlass`, as the
+   reader's `kinh_thuc`), shuts the SD card down and puts the panel to sleep (TPS65185 to SLEEP).
+2. Frontlight off, SD and panel bus pins driven low and latched, the TCA9555's port 1 left with only the power
+   key (and the RTC INT) as inputs, the P5 rail cut.
+3. Light-sleep slices of 10 min, woken by EXT1 on GPIO2 (the expander INT) or the timer.
+4. Power: P5 back, keys restored, GPIO36 (ANA_SW, USB to the serial port) high, then a full system reset through
+   the RTC watchdog (`RESET_SYSTEM` keeps RTC memory; `esp_restart()` resets the CPU only and left the USB
+   peripheral dead). The boot reopens the book; its first push turns the page with A3 from the matched glass
+   record instead of a blind black/white clear.
+5. After 30 min asleep (vendor and inkdesk default): power-off with the pulse train, as before.
+
+**Board revision.** This build is for the V1.4 boards only: the panel's MODE line is driven on GPIO19, and GPIO36 is
+taken as ANA_SW (the USB data switch) and driven high at boot, as the vendor firmware and inkdesk-metalio do. On a V1.2
+board GPIO36 is the panel's MODE line instead (thebitsworld/reader's rules therefore never touch it). The user's
+unit is V1.4 by both signs: the panel draws with MODE on GPIO19, and driving GPIO36 high brought USB back after a
+standby wake (30/11).
+
+With USB in, sleep still powers off and stays awake with the panel off. No idle CPU down-clock on the S31:
+`setCpuFrequencyMhz()` froze the unit (the reader measured it); a safe one needs `esp_pm`, absent from the prebuilt
+libraries.
+
+The IDF in the Arduino libraries (release/v6.1 `94639ab7251`) lacks two S31 light-sleep fixes, added by linker
+wraps in `lib/hal/S31Sleep.cpp`: the MPLL analog init before its calibration (Espressif `9726078b`) and the PMU
+PSRAM clock handoff (PSRAM to XTAL before the sleep, back to MPLL after). `scripts/metalio_plus/check_idf_commit.py`
+stops the build on another IDF commit. `esp_timer` does not advance through these sleeps: standby time is read on
+the RTC clock.
+
+The last standby is printed 10, 30 and 60 s after the wake (`Plus standby report`: reset reason, slices, seconds
+asleep, wake cause, result, timer and stray wakes). Measured 30/11: Power wake by EXT1, about 1 s to the page, no
+flash. Still to measure: standby current over a night, and how often a slice ends on a stray wake.
+
+Left out for now: Bluetooth (NimBLE-Arduino does not build on IDF 6), the Game Boy (its IRAM hot path
+and speed presets are S3/UC8279-specific; the per-pixel pulse scan below is the real goal there), the
+charger/gauge writes the reader keeps behind flags, the user VCOM setting, USB Drive.
+
+**Installing.** The unit must already be on the two-slot table (the reader's `scripts/plus/plus.py
+two-slots`, over the cable, once). Never write a full flash image or erase flash: NVS holds the panel's
+VCOM calibration.
+
+### Flashing and the first test
+
+`scripts/metalio_plus/flash_plus.py` (Windows or Linux, esptool >= 5.4 and pyserial) does the cable work. It
+writes only `ota_0` and otadata, never the bootloader, the table or NVS, and refuses a unit whose MAC does not
+match its backup or whose table is not `partitions_metalio_plus.csv`.
+
+1. Find the port: the Plus shows as a USB serial device with VID 303A (`COM7` style on Windows,
+   `/dev/ttyACM0` on Linux). Unplug every other ESP32 reader first.
+2. `python scripts/metalio_plus/flash_plus.py --port COM7 info` - prints the MAC.
+3. `python scripts/metalio_plus/flash_plus.py --port COM7 backup plus-<mac>.bin` - the whole 16 MB, verified;
+   keep it with its `.sha256` outside the repo. Without its stub esptool reads slowly: expect a long wait.
+4. Build (`pio run -e pokemon-metalio-plus`) and
+   `python scripts/metalio_plus/flash_plus.py --port COM7 flash <build>/.pio/build/pokemon-metalio-plus --backup plus-<mac>.bin`.
+5. `python scripts/metalio_plus/flash_plus.py --port COM7 log plus-log.txt` right away, cable still in.
+
+Checks on the unit, in this order (stop at the first failure and keep the log):
+
+| # | Check | Look for in the log |
+| --- | --- | --- |
+| 1 | It boots: the boot screen and then Home draw, sharp, no negative image, no streaks | panel power-up lines without `PWR_GOOD` failures |
+| 2 | Touch: tap a Home row, swipe a list; the cover keys Home / Back / Next | `[touch] Plus ...` lines only for repairs |
+| 3 | Volume keys move the selection; Power short press sleeps | |
+| 4 | SD card: Library lists books, a book opens and pages turn | no `SDMMC mount failed` |
+| 5 | Battery %, charging icon with the cable in and out | |
+| 6 | Frontlight: on, brightness, warm/cool | |
+| 7 | Pokemon: reading time credits, a battle screen, the art | |
+| 8 | A Lua app from Applications | |
+| 9 | Wi-Fi joins, clock syncs (Settings) | no NVS write errors (`nvs.net80211` is read-only) |
+| 10 | Sleep on battery (cable out): Power wakes it to the page in about 1 s, no black/white flash | `Plus standby report ... result=1` |
+| 11 | Sleep with the cable in: stays awake with the panel off; Power restarts it | `Plus: USB holds the unit up` |
+
+Going back: `flash_plus.py ... restore plus-<mac>.bin` writes the backup back whole (same unit only), or flash a
+thebitsworld/reader build the same way it was installed.
+
 ## The device
 
 The E-INK4 Plus is the 4.7" sibling of the 3.97" Metalio E-Ink 4, made by

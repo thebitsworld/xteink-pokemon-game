@@ -47,6 +47,9 @@
 #include "home/CrashActivity.h"
 #include "home/FileBrowserActivity.h"
 #include "home/HomeActivity.h"
+#if CROSSINK_INK_UI
+#include "home/InkHomeActivity.h"
+#endif
 #include "home/RecentBookProgress.h"
 #include "library/LibraryActivity.h"
 #include "network/CrossPointWebServerActivity.h"
@@ -1287,8 +1290,13 @@ void ActivityManager::goHome(HomeMenuItem initialMenuItem, const HalDisplay::Ref
       initialMenuItem = HomeMenuItem::SETTINGS_MENU;
     }
   }
+#if CROSSINK_INK_UI
+  (void)initialMenuItem;
+  replaceActivity(std::make_unique<InkHomeActivity>(renderer, mappedInput, initialRefreshMode));
+#else
   replaceActivity(std::make_unique<HomeActivity>(renderer, mappedInput, initialMenuItem, initialRefreshMode,
                                                  std::move(initialBookPath)));
+#endif
 }
 void ActivityManager::goToCrashReport() { replaceActivity(std::make_unique<CrashActivity>(renderer, mappedInput)); }
 

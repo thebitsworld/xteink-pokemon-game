@@ -647,6 +647,12 @@ void FrontlightManager::apply() {
   if (totalDuty > 0 && holdFloor > 0) {
     totalDuty = holdFloor + static_cast<uint32_t>((static_cast<uint64_t>(totalDuty) * (full - holdFloor)) / full);
   }
+  // xteink-pokemon: cap the total duty (FrontlightConfig::maxDutyPercent; Metalio Plus 20%, as its vendor
+  // firmware) before the warm/cool split, so each channel and their sum stay within it. A lit LED keeps 1 LSB.
+  if (totalDuty > 0 && fl.maxDutyPercent < 100) {
+    const uint32_t capped = totalDuty * fl.maxDutyPercent / 100u;
+    totalDuty = capped ? capped : 1u;
+  }
   uint32_t warmDuty = 0;
   uint32_t coolDuty = totalDuty;
   if (dual) {

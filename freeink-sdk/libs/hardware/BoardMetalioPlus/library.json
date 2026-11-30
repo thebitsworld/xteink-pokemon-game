@@ -1,0 +1,13 @@
+{
+  "name": "BoardMetalioPlus",
+  "version": "0.1.0",
+  "description": "FreeInk board support for Metalio E-Ink4 Plus (ESP32-S31): epdiy LCD wiring, TPS65185 panel power and VCOM, power-off pulse train, under-voltage BATFET guard.",
+  "keywords": "metalio, esp32s31, epaper, board",
+  "authors": [{"name": "FreeInk SDK Contributors"}],
+  "dependencies": {
+    "BoardConfig": "*",
+    "EpdiyLcd": "*"
+  },
+  "platforms": "espressif32",
+  "frameworks": ["arduino"]
+}

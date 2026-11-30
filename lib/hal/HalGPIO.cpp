@@ -12,7 +12,7 @@
 
 #include "InputWake.h"
 
-#if FREEINK_MCU_S3
+#if FREEINK_MCU_S3 || FREEINK_MCU_S31
 #include <soc/usb_serial_jtag_reg.h>
 #endif
 
@@ -371,7 +371,7 @@ bool HalGPIO::verifyPowerButtonWakeup(const bool shortPressWakes, const uint16_t
   return true;
 }
 
-#if FREEINK_MCU_S3
+#if FREEINK_MCU_S3 || FREEINK_MCU_S31  // xteink-pokemon: S31 (Metalio Plus) too
 // USB host presence via the USB-Serial-JTAG peripheral's SOF frame counter: a
 // connected host clocks 1 kHz start-of-frame packets, so the counter advancing
 // between polls means a data-capable host is attached. Held for a short window
@@ -420,7 +420,26 @@ bool HalGPIO::isUsbConnected() const {
   if (BoardConfig::ACTIVE.usbDetect >= 0) {
     return digitalRead(BoardConfig::ACTIVE.usbDetect) == HIGH;
   }
-#if FREEINK_MCU_S3
+#if FREEINK_DEVICE_METALIO_PLUS
+  // xteink-pokemon: the Plus charger (CX25601N) reports VBUS directly; sampled at most every 500 ms because
+  // it shares the one I2C bus. A failed read keeps the last answer.
+  {
+    namespace plus = freeink::metalio_plus;
+    static bool sampled = false, present = false;
+    static unsigned long lastMs = 0;
+    const unsigned long now = millis();
+    if (!sampled || now - lastMs >= 500) {
+      uint8_t status = 0;
+      if (plus::readRegister8(plus::CHARGER_ADDR, plus::CHARGER_REG_STATUS1, status)) {
+        present = plus::vbusStatFromStatus1(status) != 0;
+        sampled = true;
+      }
+      lastMs = now;
+    }
+    if (sampled) return present;
+  }
+#endif
+#if FREEINK_MCU_S3 || FREEINK_MCU_S31
 #if !FREEINK_DEVICE_PICCO
   // Native-USB host traffic is cheap to sample; charging is the fallback for
   // power-only adapters on boards without input-rail telemetry.
@@ -456,7 +475,8 @@ bool HalGPIO::coldBootImpliesPowerButton() const {
   // a no-USB POWERON can be trusted as a power-button boot. Unknown/future
   // topologies must continue booting instead of risking an immediate sleep
   // after flashing or when charge detection is unavailable.
-  return isXteinkDevice() || BoardConfig::isPaperMono() || BoardConfig::isSticky();
+  // xteink-pokemon: the Metalio Plus powers off when asleep and only its Power key turns it back on.
+  return isXteinkDevice() || BoardConfig::isPaperMono() || BoardConfig::isSticky() || BoardConfig::isMetalioPlus();
 }
 
 HalGPIO::WakeupReason HalGPIO::getWakeupReason() const {
