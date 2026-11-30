@@ -142,6 +142,13 @@ void HalPowerManager::setPowerSaving(bool enabled) {
 
   const bool locked = lockCount > 0;
 
+#if FREEINK_MCU_S31
+  // xteink-pokemon: no idle down-clock on the ESP32-S31 (Metalio Plus). setCpuFrequencyMhz() while running froze
+  // the unit 2-4 s after 240 -> 80 MHz and drew a white screen right after raising it again (thebitsworld/reader,
+  // 09/11); the vendor firmware and inkdesk-metalio keep the CPU at its default speed too (a safe change needs
+  // esp_pm, which the prebuilt Arduino S31 libraries leave out). The Plus saves power in standby instead.
+  enabled = false;
+#endif
   if (!locked && enabled && !isLowPower) {
     LOG_DBG("PWR", "Going to low-power mode");
     if (!setCpuFrequencyMhz(LOW_POWER_FREQ)) {
