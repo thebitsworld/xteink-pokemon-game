@@ -166,6 +166,9 @@ is in git history (before 2026-10-08).
   writes, user VCOM. A unit must already be on partitions_metalio_plus.csv (reader's plus.py two-slots);
   never erase flash - NVS holds the panel's VCOM. A per-pixel pulse scan for the Game Boy (~30 scans/s estimate)
   remains the long-term reason for this device. kuslota/InkBoy is not Ink-boy.
+  Simulator: `pokemon-metalio-plus-simulator` (docs/simulator.md) on our fork thebitsworld/crossink-simulator
+  (`SIMULATOR_DEVICE_METALIO_PLUS`, pinned by commit in `custom_simulator_lib`; clone in WSL `~/crossink-simulator`,
+  test there with `file://` - `symlink://` breaks its run_simulator post script). Build it from a clean Linux clone.
 - Open, undecided: a translation mechanism for Lua apps (all English today; the user wants to discuss it
   first). Firmware strings: the fork's own Pokémon strings are untranslated in most languages (fall back
   to English); Vietnamese is complete.
