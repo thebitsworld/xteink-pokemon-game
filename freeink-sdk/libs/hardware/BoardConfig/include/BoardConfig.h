@@ -1817,7 +1817,8 @@ constexpr BoardProfile METALIO_EINK4 = {
 // SDA0/SCL1 carries the TCA9555 expander (0x20), the TPS65185 panel PMIC, the FT6336U touch (0x38), the BQ27220
 // gauge (0x55), the CX25601N charger (0x6B), the PCF8563 RTC and the SC7A20H accelerometer; every access takes
 // metalio_plus::i2cLock(). Panel wiring and power live in the BoardMetalioPlus library (metalioPlusEpdiyConfig).
-// GPIO36 changes meaning between board revisions (panel MODE on V1.2, USB switch on V1.4), so nothing here drives it.
+// GPIO36 changes meaning between board revisions (panel MODE on V1.2, USB switch on V1.4); this build is for V1.4
+// (MODE on GPIO19) and lib/hal/HalPowerManager.cpp drives the switch high (USB to the serial port) at boot.
 constexpr BoardProfile METALIO_PLUS = {
     Board::MetalioPlus,
     "metalio_plus",

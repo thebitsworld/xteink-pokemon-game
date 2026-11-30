@@ -116,6 +116,7 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #include <esp_heap_caps.h>
 #endif
 #include "SilentRestart.h"
+#include "platform/PlusGlass.h"
 #include "activities/settings/LanguageBundleDownloadActivity.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
@@ -1183,6 +1184,9 @@ void enterDeepSleep(bool fromTimeout) {
   // All sleep-time file writes are complete. Stop SDMMC before the power path
   // cuts peripheral rails and isolates the bus pads; SPI boards are a no-op.
   libraryScanSleepToken.save(!library::libraryIndexNeedsRefresh());
+  // Metalio Plus: the frame on the glass for the standby wake's A3 turn (src/platform/PlusGlass.h). Last before
+  // the card goes down; nothing pushes to the panel after the sleep screen.
+  plus_glass::saveBeforeSleep();
   Storage.shutdown();
 
 #if FREEINK_DEVICE_PICCO
@@ -1213,6 +1217,7 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   display.begin();
 #else
   display.begin(seamless);
+  plus_glass::restoreAfterWake();  // Metalio Plus standby wake: start from the frame on the glass
 #endif
   renderer.begin();
   renderer.setViewableInsets(HalScreenCalibration::load());

@@ -13,7 +13,18 @@
 
 #if FREEINK_DEVICE_METALIO_PLUS
 #include <BoardMetalioPlus.h>
+#include <HalFrontlight.h>
+#include <driver/gpio.h>
+#include <driver/rtc_io.h>
+#include <esp_rom_sys.h>
 #include <esp_task_wdt.h>
+#include <esp_rtc_time.h>
+#include <esp_timer.h>
+
+#include "S31Sleep.h"
+#include <esp_attr.h>
+#include <esp_system.h>
+#include <hal/usb_serial_jtag_ll.h>
 
 // xteink-pokemon: Metalio Plus, from thebitsworld/reader. Its power-off (15 pulses on the expander's P1.3) returns
 // only while USB holds the unit up. Deep sleep would then have no wake source (the power key is on the expander,
@@ -37,6 +48,188 @@
       delay(20);
     }
     if (!inputPresent()) plus::powerOff();  // returns only if the cable came back
+  }
+}
+
+// A charger read that fails counts as input present, as in plusHoldWhileUsbPowered().
+static bool plusUsbInputPresent() {
+  namespace plus = freeink::metalio_plus;
+  uint8_t status = 0;
+  return !plus::readRegister8(plus::CHARGER_ADDR, plus::CHARGER_REG_STATUS1, status) ||
+         plus::vbusStatFromStatus1(status) != 0;
+}
+
+// xteink-pokemon: light-sleep standby on battery, after inkdesk-metalio's metalio_standby.cc (CloudZao v2.0.83
+// power_hw_light_sleep_once). enterDeepSleep() has already drawn the sleep screen, saved the state, shut the SD card
+// down and put the panel to sleep (epdiyLcdEnd, TPS65185 to SLEEP). Here: frontlight off, SD and panel bus pins low,
+// the expander's port 1 left with only the power key (and the RTC INT) as inputs so no other pin pulls the shared INT
+// (GPIO2), the P5 rail cut, the bus latched, then light-sleep slices until Power (EXT1 on GPIO2). Power restarts the
+// firmware, which reopens the book as after any wake; a timer slice keeps everything parked. Returns, with P5 back
+// up, when the standby cannot start or after PLUS_STANDBY_POWER_OFF_S asleep: the caller then powers the unit off.
+// What the last standby did, kept in RTC memory through its soft restart and printed after the next boot
+// (plusStandbyReport): its serial lines are lost while USB re-enumerates.
+struct PlusStandbyRecord {
+  uint32_t magic;
+  uint32_t slices;
+  uint32_t sleptS;
+  int32_t lastErr;
+  uint32_t lastCause;
+  uint32_t result;  // 0 running, 1 Power wake, 2 long standby -> power-off, 3 could not park
+};
+static constexpr uint32_t PLUS_STANDBY_MAGIC = 0x50535442;
+RTC_NOINIT_ATTR static PlusStandbyRecord g_plusStandby;
+
+static constexpr uint32_t PLUS_STANDBY_SLICE_S = 600;
+static constexpr uint32_t PLUS_STANDBY_POWER_OFF_S = 30 * 60;  // as the vendor firmware and inkdesk-metalio default
+
+// GPIO36 on the V1.4 boards this build drives (panel MODE on GPIO19) is ANA_SW, the analog switch that routes the
+// USB-C data lines: high to the chip's USB-Serial/JTAG, low to the virtual-disk path. The vendor firmware and
+// inkdesk-metalio drive it high at every boot and release any gpio_hold another firmware left on it; a light sleep
+// let it drop and the port never came back after the standby's restart (30/11).
+static void plusUsbSwitchToSerial() {
+  constexpr auto ANA_SW = GPIO_NUM_36;
+  gpio_hold_dis(ANA_SW);
+  gpio_reset_pin(ANA_SW);
+  gpio_set_direction(ANA_SW, GPIO_MODE_INPUT_OUTPUT);
+  gpio_set_level(ANA_SW, 1);
+}
+
+static void plusSdPins(const bool low, const bool latch) {
+  const auto& s = BoardConfig::ACTIVE.sdmmc;
+  for (const int8_t pin : {s.clk, s.cmd, s.d0, s.d1, s.d2, s.d3}) {
+    if (pin < 0) continue;
+    const auto g = static_cast<gpio_num_t>(pin);
+    if (low) {
+      gpio_hold_dis(g);
+      gpio_reset_pin(g);
+      gpio_set_level(g, 0);
+      gpio_set_direction(g, GPIO_MODE_OUTPUT);
+      gpio_set_level(g, 0);
+    }
+    if (latch) gpio_hold_en(g);
+  }
+}
+
+static void plusRestoreIntPin() {
+  // IDF 6.1's EXT1 setup moves GPIO2 to the LP IO mux and holds it; give it back to the digital GPIO (inkdesk).
+  const auto intPin = static_cast<gpio_num_t>(freeink::metalio_plus::EXPANDER_INT_GPIO);
+  rtc_gpio_hold_dis(intPin);
+  rtc_gpio_deinit(intPin);
+  gpio_set_direction(intPin, GPIO_MODE_INPUT);
+  gpio_pullup_en(intPin);
+  gpio_pulldown_dis(intPin);
+}
+
+static void plusStandby() {
+  namespace plus = freeink::metalio_plus;
+  const auto powerDown = [] {
+    uint16_t in = 0xFFFF;
+    return plus::readInputs(in) && !(in & plus::pinMask(plus::PIN_POWER_KEY));
+  };
+  // Only the power key (P1.7) and the RTC INT (P1.6) stay inputs on port 1 while asleep; port 0 keeps its inputs.
+  const uint16_t normalConfig = static_cast<uint16_t>(~plus::OUTPUT_MASK);
+  const uint16_t sleepConfig =
+      static_cast<uint16_t>((normalConfig & 0x00FF) | plus::pinMask(plus::PIN_POWER_KEY) | plus::pinMask(plus::PIN_RTC_INT));
+  const auto intPin = static_cast<gpio_num_t>(plus::EXPANDER_INT_GPIO);
+
+  Frontlight.setOn(false);
+  plusSdPins(true, false);
+  plus::panelBusHoldLow();
+  delay(120);  // the TPS65185 needs >= 100 ms in SLEEP (datasheet 8.4)
+  for (unsigned long t = millis(); powerDown() && millis() - t < 5000;) delay(20);  // the press that asked for sleep
+  if (esp_task_wdt_status(nullptr) == ESP_OK) esp_task_wdt_delete(nullptr);
+
+  uint32_t asleepS = 0;
+  bool railCut = false;
+  g_plusStandby = {PLUS_STANDBY_MAGIC, 0, 0, 0, 0, 0};
+  for (;;) {
+    if (!plus::expanderWrite16(6, sleepConfig)) {
+      LOG_ERR("PWR", "Plus standby: expander config failed");
+      break;
+    }
+    delay(10);
+    if (powerDown()) break;  // pressed while parking: wake now (the restart below)
+    bool intHigh = false;
+    for (int i = 0; i < 30 && !(intHigh = gpio_get_level(intPin) != 0); ++i) delay(20);
+    if (!intHigh) {
+      LOG_ERR("PWR", "Plus standby: GPIO2 stays low");
+      break;
+    }
+    esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+    if (esp_sleep_enable_ext1_wakeup_io(1ULL << plus::EXPANDER_INT_GPIO, ESP_EXT1_WAKEUP_ANY_LOW) != ESP_OK ||
+        esp_sleep_enable_timer_wakeup(static_cast<uint64_t>(PLUS_STANDBY_SLICE_S) * 1000000ULL) != ESP_OK) {
+      LOG_ERR("PWR", "Plus standby: wake sources refused");
+      break;
+    }
+    if (!railCut) {
+      railCut = plus::setOutput(plus::PIN_CAM_SCREEN_POWER, false);
+      plusSdPins(false, true);
+      plus::panelBusLatch(true);
+    }
+    // The RTC clock: esp_timer does not advance through these light sleeps (measured 30/11: 1 s for ~30 s asleep).
+    const uint64_t t0 = esp_rtc_get_time_us();
+    const esp_err_t err = s31_sleep::lightSleep();
+    const uint32_t sleptS = static_cast<uint32_t>((esp_rtc_get_time_us() - t0) / 1000000);
+    plusRestoreIntPin();
+    const bool power = powerDown();
+    esp_rom_printf("[PWR] Plus standby: wake err=%d cause=%d power=%d slept=%us\n", static_cast<int>(err),
+                   static_cast<int>(esp_sleep_get_wakeup_cause()), power ? 1 : 0, static_cast<unsigned>(sleptS));
+    ++g_plusStandby.slices;
+    g_plusStandby.sleptS += sleptS;
+    g_plusStandby.lastErr = err;
+    g_plusStandby.lastCause = static_cast<uint32_t>(esp_sleep_get_wakeup_cause());
+    if (err != ESP_OK) break;
+    if (power) {
+      g_plusStandby.result = 1;
+      // Back to the firmware's own boot: P5 up for the touch controller, the keys as inputs again, and the press
+      // released first, so the restarted firmware does not read it as a new Power press.
+      esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+      if (railCut) plus::setOutput(plus::PIN_CAM_SCREEN_POWER, true);
+      plus::expanderWrite16(6, normalConfig);
+      plusUsbSwitchToSerial();
+      for (unsigned long t = millis(); powerDown() && millis() - t < 5000;) delay(20);
+      esp_restart();
+    }
+    asleepS += sleptS;
+    if (asleepS >= PLUS_STANDBY_POWER_OFF_S) break;
+  }
+  esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+  plusRestoreIntPin();
+  if (railCut) plus::setOutput(plus::PIN_CAM_SCREEN_POWER, true);
+  plus::expanderWrite16(6, normalConfig);
+  g_plusStandby.result = asleepS >= PLUS_STANDBY_POWER_OFF_S ? 2 : 3;
+  LOG_INF("PWR", "Plus standby over after %us: powering off", static_cast<unsigned>(asleepS));
+}
+
+// After a standby's soft restart the host often keeps the old USB session and never sees the port again: drop the
+// pad for a moment so it re-enumerates (inkdesk-metalio ReviveUsbSerial). Then print the last standby's record
+// 10, 30 and 60 s after boot, once the port is back.
+static PlusStandbyRecord s_lastStandby{};
+static void plusStandbyReport(void*) {
+  static int n = 0;
+  ++n;
+  const auto& r = s_lastStandby;
+  LOG_INF("PWR", "Plus standby report %d: reset=%d previous=%d slices=%u slept=%us err=%d cause=%u result=%u", n,
+          static_cast<int>(esp_reset_reason()), r.magic == PLUS_STANDBY_MAGIC ? 1 : 0, static_cast<unsigned>(r.slices),
+          static_cast<unsigned>(r.sleptS), static_cast<int>(r.lastErr), static_cast<unsigned>(r.lastCause),
+          static_cast<unsigned>(r.result));
+}
+
+static void plusStandbyBoot() {
+  plusUsbSwitchToSerial();
+  s_lastStandby = g_plusStandby;
+  g_plusStandby.magic = 0;
+  if (esp_reset_reason() == ESP_RST_SW) {
+    usb_serial_jtag_ll_enable_bus_clock(true);
+    usb_serial_jtag_ll_phy_enable_pad(false);
+    delay(30);
+    usb_serial_jtag_ll_phy_set_defaults();
+    usb_serial_jtag_ll_phy_enable_pad(true);
+  }
+  for (const uint64_t sec : {10ULL, 30ULL, 60ULL}) {
+    esp_timer_handle_t t = nullptr;
+    const esp_timer_create_args_t args = {plusStandbyReport, nullptr, ESP_TIMER_TASK, "plus_sby", false};
+    if (esp_timer_create(&args, &t) == ESP_OK) esp_timer_start_once(t, sec * 1000000ULL);
   }
 }
 #endif
@@ -94,6 +287,10 @@ void disableWiFiBeforeDeepSleep() {
 }  // namespace
 
 void HalPowerManager::begin() {
+#if FREEINK_DEVICE_METALIO_PLUS
+  s31_sleep::init();  // xteink-pokemon: MPLL calibration bias for light-sleep wakes
+  plusStandbyBoot();
+#endif
   if (BoardConfig::ACTIVE.batteryAdc >= 0) {
     pinMode(BoardConfig::ACTIVE.batteryAdc, INPUT);
   }
@@ -196,6 +393,8 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio) const {
   // xteink-pokemon: the Plus powers off rather than sleeps; Power cold-boots it. Keep the serial port up: on a
   // cable it stays awake in the USB hold, where end() would drop the port.
   (void)gpio;
+  // On battery: light-sleep standby, which restarts into the book on Power and powers off after a long standby.
+  if (!plusUsbInputPresent()) plusStandby();
   freeink::metalio_plus::powerOff();
   plusHoldWhileUsbPowered();
 #endif

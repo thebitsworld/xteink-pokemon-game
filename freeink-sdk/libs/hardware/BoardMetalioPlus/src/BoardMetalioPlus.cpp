@@ -469,6 +469,33 @@ void panelPowerOff() {
   marksPrint();  // after the rails are down, outside the frame's own timing
 }
 
+// xteink-pokemon: see BoardMetalioPlus.h (inkdesk-metalio epd_board_metalio_eink4_plus_bus_hold_low and
+// _bus_latch_for_sleep).
+namespace {
+constexpr int8_t kBusPins[] = {8, 9, 10, 11, 12, 13, 14, 15, PIN_XCL, PIN_XLE, PIN_XOE,
+                               PIN_XSTL, PIN_SPV, PIN_CKV, PIN_MODE, PIN_BORDER};
+}  // namespace
+
+void panelBusHoldLow() {
+  for (int8_t pin : kBusPins) {
+    const auto g = static_cast<gpio_num_t>(pin);
+    gpio_hold_dis(g);
+    gpio_reset_pin(g);
+    gpio_set_level(g, 0);
+    gpio_set_direction(g, GPIO_MODE_OUTPUT);
+    gpio_set_pull_mode(g, GPIO_FLOATING);
+    gpio_set_level(g, 0);
+  }
+}
+
+void panelBusLatch(bool latch) {
+  for (int8_t pin : kBusPins) {
+    const auto g = static_cast<gpio_num_t>(pin);
+    if (latch) gpio_hold_en(g);
+    else gpio_hold_dis(g);
+  }
+}
+
 bool powerOff() {
   if (!ensureBooted()) return false;
   setOutput(PIN_AMP_ENABLE, false);

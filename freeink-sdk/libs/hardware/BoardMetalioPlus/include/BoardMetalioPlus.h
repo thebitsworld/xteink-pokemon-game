@@ -64,6 +64,11 @@ uint8_t tpsRevision();
 bool panelPrepare();
 bool panelPowerOn();
 void panelPowerOff();
+// xteink-pokemon: light-sleep standby (inkdesk-metalio / CloudZao v2.0.83 order). After epdiyLcdEnd(): drives the
+// 8-bit bus and its control pins low as plain GPIOs, then latch=true holds them (gpio_hold_en) through the
+// sleep; latch=false releases the holds. panelPrepare() at the next boot also releases them.
+void panelBusHoldLow();
+void panelBusLatch(bool latch);
 
 #if defined(TENOR_PRESS_PROBE)
 // Bench builds: the steps of the last panelPowerOn, printed as one [EPDP] line by the
