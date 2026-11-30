@@ -235,9 +235,13 @@ static void plusStandbyReport(void*) {
   static int n = 0;
   ++n;
   const auto& r = s_lastStandby;
-  LOG_INF("PWR", "Plus standby report %d: reset=%d previous=%d slices=%u slept=%us err=%d cause=%u result=%u "
+  if (r.magic != PLUS_STANDBY_MAGIC) {  // no standby before this boot: the RTC words are whatever was there
+    LOG_INF("PWR", "Plus standby report %d: reset=%d previous=0", n, static_cast<int>(esp_reset_reason()));
+    return;
+  }
+  LOG_INF("PWR", "Plus standby report %d: reset=%d previous=1 slices=%u slept=%us err=%d cause=%u result=%u "
           "timer=%u stray=%u", n,
-          static_cast<int>(esp_reset_reason()), r.magic == PLUS_STANDBY_MAGIC ? 1 : 0, static_cast<unsigned>(r.slices),
+          static_cast<int>(esp_reset_reason()), static_cast<unsigned>(r.slices),
           static_cast<unsigned>(r.sleptS), static_cast<int>(r.lastErr), static_cast<unsigned>(r.lastCause),
           static_cast<unsigned>(r.result), static_cast<unsigned>(r.timerWakes), static_cast<unsigned>(r.strayWakes));
 }
