@@ -269,6 +269,8 @@ void InkHomeActivity::openTab(int tab) {
 }
 
 void InkHomeActivity::loop() {
+  // A tab picked on a screen pushed over Home (Pokémon, Apps) arrives once that screen has finished.
+  if (pendingTab_ <= TAB_TODAY) pendingTab_ = takeInkPendingTab();
   if (pendingTab_ > TAB_TODAY) {
     const int tab = pendingTab_;
     pendingTab_ = -1;
