@@ -2392,7 +2392,7 @@ void SettingsActivity::renderInk() {
     touch.add(Rect{x, rowY, w, t.rowH}, i, TouchRegistry::Item);
 
     if (!disabled && setting.type == SettingType::TOGGLE && setting.valuePtr != nullptr) {
-      ink::row(renderer, t, x, rowY, w, label, nullptr, {selected, false, true});
+      ink::row(renderer, t, x, rowY, w, label, nullptr, {selected, false, true, t.controlH * 2});
       ink::toggle(renderer, t, right, cy, SETTINGS.*(setting.valuePtr) != 0, selected);
       continue;
     }
@@ -2403,8 +2403,9 @@ void SettingsActivity::renderInk() {
       const char* labels[2] = {a.c_str(), b.c_str()};
       const int segW = ink::textWidth(renderer, t.secondary, labels[0]) +
                        ink::textWidth(renderer, t.secondary, labels[1]) + 4 * t.pad;
-      if (segW <= w / 2) {
-        ink::row(renderer, t, x, rowY, w, label, nullptr, {selected, false, true});
+      const ink::Font labelFont{t.body.id, selected ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
+      if (segW <= w / 2 && ink::textWidth(renderer, labelFont, label) + t.gap + segW <= w) {
+        ink::row(renderer, t, x, rowY, w, label, nullptr, {selected, false, true, segW});
         const uint8_t index = enumDisplayIndexForRawValue(setting, SETTINGS.*(setting.valuePtr));
         ink::segmented(renderer, t, right, cy, labels, 2, index, selected);
         continue;

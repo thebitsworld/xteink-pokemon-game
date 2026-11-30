@@ -15,6 +15,11 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "util/ButtonNavigator.h"
+#if CROSSINK_INK_UI
+#include <InkUi.h>
+
+#include "components/InkTheme.h"
+#endif
 
 class OptionPopup {
  public:
@@ -321,6 +326,20 @@ class OptionPopup {
 
   bool processRender(GfxRenderer& renderer, const MappedInputManager& input) const {
     if (!active) return false;
+#if CROSSINK_INK_UI
+    // New UI: a sheet over the screen; button devices keep the key hints under it.
+    if (!inkTheme(renderer).touch) {
+      const char* hints[4] = {confirmationMode ? tr(STR_CANCEL) : tr(STR_BACK),
+                              confirmationMode && footerFocused ? tr(STR_SAVE) : tr(STR_SELECT), tr(STR_DIR_UP),
+                              tr(STR_DIR_DOWN)};
+      renderer.fillRect(0, renderer.getScreenHeight() - inkTheme(renderer).hintBarH, renderer.getScreenWidth(),
+                        inkTheme(renderer).hintBarH, false);
+      ink::keyHints(renderer, inkTheme(renderer), hints);
+    }
+    render(renderer);
+    renderer.displayBuffer();
+    return true;
+#endif
     const auto popupLabels = input.mapLabels(
         confirmationMode ? MappedInputManager::Label(tr(STR_CANCEL)) : input.withBackArrow(tr(STR_BACK)),
         confirmationMode && footerFocused ? tr(STR_SAVE) : tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
@@ -332,6 +351,10 @@ class OptionPopup {
 
   void render(const GfxRenderer& renderer) const {
     if (!active) return;
+#if CROSSINK_INK_UI
+    renderInk(renderer);
+    return;
+#endif
     const auto& renderLayout = getLayout(renderer);
     const auto& note = selectedNote();
     GUI.drawOptionPopup(renderer, title.c_str(), labels(), selectedIndex, confirmationMode, tr(STR_CANCEL),
@@ -379,6 +402,9 @@ class OptionPopup {
   // layout is computed once per show() and cached rather than rebuilt every loop().
   const Layout& getLayout(const GfxRenderer& renderer) const {
     if (layoutValid) return layout;
+#if CROSSINK_INK_UI
+    return inkLayout(renderer);
+#endif
 
     const auto& metrics = UITheme::getInstance().getMetrics();
     const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
@@ -493,6 +519,147 @@ class OptionPopup {
     layoutValid = true;
     return layout;
   }
+
+
+#if CROSSINK_INK_UI
+  // New UI: a sheet along the bottom edge (above the key hints on button devices), full width, top corners rounded.
+  const Layout& inkLayout(const GfxRenderer& renderer) const {
+    const auto& t = inkTheme(renderer);
+    const int sw = renderer.getScreenWidth();
+    const int sh = renderer.getScreenHeight();
+    const int bottom = t.touch ? sh : sh - t.hintBarH;
+    const int contentW = sw - 2 * t.margin;
+    const auto titleLines = renderer.wrappedText(t.cardTitle.id, title.c_str(), contentW, 2, t.cardTitle.style);
+    const int titleH = static_cast<int>(titleLines.size()) * renderer.getLineHeight(t.cardTitle.id);
+    const auto& note = selectedNote();
+    const int noteLines = note.visible() ? (note.secondBoldLabel && note.secondBody ? 2 : 1) : 0;
+    const int noteH = noteLines * renderer.getLineHeight(t.secondary.id) + (noteLines ? t.gap / 2 : 0);
+    const int footerH = confirmationMode ? t.controlH + t.gap : 0;
+    const int top = t.pad * 2 + titleH + t.gap / 2 + noteH;
+    const int fixedH = top + footerH + t.pad;
+    const int maxH = std::min(sh * 4 / 5, bottom - t.statusH);
+    const int optionCount = static_cast<int>(labels().size());
+    const int visibleCount = std::max(1, std::min(optionCount, (maxH - fixedH) / t.rowH));
+    const int safeSelected = std::clamp(selectedIndex, 0, std::max(0, optionCount - 1));
+    const int centred = std::clamp(safeSelected - visibleCount / 2, 0, std::max(0, optionCount - visibleCount));
+    const int start =
+        firstOptionIndex < 0 ? centred : std::clamp(firstOptionIndex, 0, std::max(0, optionCount - visibleCount));
+    const int sheetH = fixedH + visibleCount * t.rowH;
+    layout.dialog = Rect{0, bottom - sheetH, sw, sheetH};
+    layout.firstOptionIndex = start;
+    firstOptionIndex = start;
+    layout.footer = TouchActionButtons::Layout();
+    layout.options.clear();
+    layout.options.reserve(visibleCount);
+    for (int i = 0; i < visibleCount; ++i) {
+      layout.options.push_back(Rect{t.margin, layout.dialog.y + top + i * t.rowH, contentW, t.rowH});
+    }
+    if (confirmationMode) {
+      const int fy = layout.dialog.y + sheetH - t.pad - t.controlH;
+      if (t.touch) {
+        const int half = (contentW - t.gap) / 2;
+        layout.cancel = Rect{t.margin, fy, half, t.controlH};
+        layout.save = Rect{t.margin + half + t.gap, fy, contentW - half - t.gap, t.controlH};
+      } else {
+        layout.cancel = Rect();
+        layout.save = Rect{t.margin, fy, contentW, t.controlH};
+      }
+    } else {
+      layout.cancel = Rect();
+      layout.save = Rect();
+    }
+    layoutValid = true;
+    return layout;
+  }
+
+  void renderInk(const GfxRenderer& renderer) const {
+    const auto& t = inkTheme(renderer);
+    const auto& L = getLayout(renderer);
+    const Rect& d = L.dialog;
+    const int corner = t.radius * 2;
+    renderer.fillRoundedRect(d.x, d.y, d.width, d.height, corner, true, true, false, false, Color::White);
+    renderer.drawRoundedRect(d.x, d.y, d.width, d.height + corner, t.border, corner, true, true, false, false, true);
+    if (t.touch) {  // grab handle
+      const int hw = ink::mm(t, 8.0f), hh = std::max(3, t.border * 2);
+      renderer.fillRoundedRect(d.x + (d.width - hw) / 2, d.y + t.pad / 2, hw, hh, hh / 2, Color::Black);
+    }
+
+    const int contentW = d.width - 2 * t.margin;
+    int y = d.y + t.pad * 2;
+    for (const auto& line : renderer.wrappedText(t.cardTitle.id, title.c_str(), contentW, 2, t.cardTitle.style)) {
+      ink::text(renderer, t.cardTitle, t.margin, y, line.c_str());
+      y += renderer.getLineHeight(t.cardTitle.id);
+    }
+    y += t.gap / 2;
+    const auto& note = selectedNote();
+    const auto drawNote = [&](const char* label, const char* body) {
+      if (!label || !body) return;
+      const ink::Font bold{t.secondary.id, EpdFontFamily::BOLD};
+      const int lw = ink::textWidth(renderer, bold, label);
+      ink::text(renderer, bold, t.margin, y, label);
+      ink::textFit(renderer, t.secondary, t.margin + lw + renderer.getSpaceWidth(t.secondary.id), y, body,
+                   contentW - lw - renderer.getSpaceWidth(t.secondary.id));
+      y += renderer.getLineHeight(t.secondary.id);
+    };
+    if (note.visible()) {
+      drawNote(note.boldLabel, note.body);
+      drawNote(note.secondBoldLabel, note.secondBody);
+    }
+
+    const auto options = labels();
+    const int count = static_cast<int>(options.size());
+    const bool buttons = !t.touch;
+    for (int i = 0; i < static_cast<int>(L.options.size()); ++i) {
+      const int index = L.firstOptionIndex + i;
+      if (index >= count) break;
+      const Rect& row = L.options[i];
+      const bool chosen = index == selectedIndex;
+      const bool focused = buttons && chosen && !(confirmationMode && footerFocused);
+      if (focused) renderer.fillRect(row.x - t.pad, row.y, row.width + 2 * t.pad, row.height, true);
+      const ink::Font f{t.body.id, (index == primaryOptionIndex || focused) ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
+      const int cy = row.y + row.height / 2;
+      const int markW = t.controlH;
+      ink::textFit(renderer, f, row.x, ink::textTopForCentre(renderer, f, cy), options[index],
+                   row.width - markW - t.gap, !focused);
+      if (options.isDisabled(index)) {
+        renderer.fillRect(row.x, cy, std::min(row.width - markW - t.gap, ink::textWidth(renderer, f, options[index])),
+                          t.hairline, !focused);
+      } else if (primaryOptionIndex < 0) {
+        ink::radio(renderer, t, row.x + row.width - markW / 2, cy, chosen, focused);
+      }
+      if (!focused && i + 1 < static_cast<int>(L.options.size())) {
+        renderer.fillRect(row.x, row.y + row.height - t.hairline, row.width, t.hairline, true);
+      }
+      if (index == dividerAfterOption && !focused) {
+        renderer.fillRect(row.x, row.y + row.height - t.border, row.width, t.border, true);
+      }
+    }
+    if (static_cast<int>(L.options.size()) < count && !L.options.empty()) {
+      const int trackTop = L.options.front().y;
+      const int trackH = static_cast<int>(L.options.size()) * t.rowH;
+      const int thumbH = std::max(t.pad * 2, trackH * static_cast<int>(L.options.size()) / count);
+      const int range = std::max(1, count - static_cast<int>(L.options.size()));
+      const int thumbY = trackTop + (trackH - thumbH) * L.firstOptionIndex / range;
+      renderer.fillRect(d.width - t.margin / 2 - t.border, thumbY, t.border, thumbH, true);
+    }
+
+    if (confirmationMode) {
+      if (L.cancel.width > 0) {
+        renderer.drawRoundedRect(L.cancel.x, L.cancel.y, L.cancel.width, L.cancel.height, t.border, t.radius, true);
+        ink::textCentred(renderer, t.secondary, L.cancel.x, L.cancel.width, L.cancel.y + L.cancel.height / 2,
+                         tr(STR_CANCEL));
+      }
+      renderer.fillRoundedRect(L.save.x, L.save.y, L.save.width, L.save.height, t.radius, Color::Black);
+      ink::textCentred(renderer, ink::Font{t.secondary.id, EpdFontFamily::BOLD}, L.save.x, L.save.width,
+                       L.save.y + L.save.height / 2, tr(STR_SAVE), false);
+      if (buttons && footerFocused) {
+        const int o = t.focusGap + t.focus;
+        renderer.drawRoundedRect(L.save.x - o, L.save.y - o, L.save.width + 2 * o, L.save.height + 2 * o, t.focus,
+                                 t.radius + o, true);
+      }
+    }
+  }
+#endif
 
   static bool contains(const Rect& rect, const int x, const int y) {
     return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height;

@@ -397,7 +397,7 @@ void row(const GfxRenderer& r, const Theme& t, int x, int y, int w, const char* 
     r.fillRect(x - t.pad, y, w + 2 * t.pad, h, true);
     inner = 0;
   }
-  int right = x + w - inner;
+  int right = x + w - inner - (style.reserve > 0 ? style.reserve + t.gap : 0);
   if (style.chevron) {
     const int cs = r.getLineHeight(t.secondary.id) * 7 / 10;
     icon(r, Icon::Chevron, right - cs / 2, cy, cs, t.border, ink);
@@ -475,6 +475,13 @@ void segmented(const GfxRenderer& r, const Theme& t, int xRight, int cy, const c
     x += widths[i];
   }
   roundFrame(r, xRight - total, y, total, h, t.radius, t.border, ink);
+}
+
+void radio(const GfxRenderer& r, const Theme& t, int cx, int cy, bool on, bool inverted) {
+  const int radius = t.controlH * 2 / 5;
+  const bool ink = !inverted;
+  circle(r, cx, cy, radius, t.border, ink);
+  if (on) disc(r, cx, cy, radius - t.border - std::max(2, radius / 4), ink);
 }
 
 void stepper(const GfxRenderer& r, const Theme& t, int xRight, int cy, const char* value, bool inverted) {
