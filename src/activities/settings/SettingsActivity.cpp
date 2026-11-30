@@ -56,6 +56,12 @@
 #include "activities/util/KeyboardEntryActivity.h"
 #include "activities/util/OptionSelectionActivity.h"
 #include "components/CompactHeader.h"
+#if CROSSINK_INK_UI
+#include <InkUi.h>
+
+#include "components/InkTheme.h"
+#include "components/TouchRegistry.h"
+#endif
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
@@ -1257,8 +1263,12 @@ void SettingsActivity::loop() {
   }
   if (optionPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return;
 
-  const auto& metrics = UITheme::getInstance().getMetrics();
+#if CROSSINK_INK_UI
+  if (handleInkInput()) return;
+  if (false) {
+#else
   if (TouchHeaderBackButton::wasTapped(mappedInput, settingsHeaderRect(renderer))) {
+#endif
     if (!isFileBrowserView() && activeSubmenu != SettingAction::None) {
       closeSubmenu();
       requestUpdate();
@@ -2102,6 +2112,10 @@ void SettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
 
 void SettingsActivity::render(RenderLock&&) {
   if (optionPopup.processRender(renderer, mappedInput)) return;
+#if CROSSINK_INK_UI
+  renderInk();
+  return;
+#endif
 
   renderer.clearScreen();
 
@@ -2165,5 +2179,249 @@ void SettingsActivity::simulatorOpenFrontButtons() {
   controlsFrontButtonSettings = buildControlsFrontButtonSettingsList(getSettingsList());
   selectedCategoryIndex = 2;
   openSubmenu(SettingAction::ControlsFrontButtons);
+}
+#endif
+
+#if CROSSINK_INK_UI
+namespace {
+constexpr int INK_SETTINGS_TAB = 4;
+
+ink::Icon inkCategoryIcon(int index) {
+  switch (index) {
+    case 0:
+      return ink::Icon::Display;
+    case 1:
+      return ink::Icon::Book;
+    case 2:
+      return ink::Icon::Gesture;
+    default:
+      return ink::Icon::Device;
+  }
+}
+
+StrId inkCategoryHint(int index) {
+  switch (index) {
+    case 0:
+      return StrId::STR_INK_CAT_DISPLAY_HINT;
+    case 1:
+      return StrId::STR_INK_CAT_READER_HINT;
+    case 2:
+      return StrId::STR_INK_CAT_CONTROLS_HINT;
+    default:
+      return StrId::STR_INK_CAT_SYSTEM_HINT;
+  }
+}
+
+ink::Tabs inkTabs() {
+  return {{tr(STR_INK_TODAY), tr(STR_LIBRARY), tr(STR_POKEMON), tr(STR_INK_APPS), tr(STR_SETTINGS_TITLE)},
+          INK_SETTINGS_TAB};
+}
+}  // namespace
+
+void SettingsActivity::openInkCategory(const int index) {
+  enterCategory(index);
+  inkCategoryPage = false;
+  topIndex = 0;
+  selectedSettingIndex = 1;
+  while (selectedSettingIndex <= settingsCount &&
+         (*currentSettings)[selectedSettingIndex - 1].type == SettingType::SECTION_HEADER) {
+    ++selectedSettingIndex;
+  }
+  if (selectedSettingIndex > settingsCount) selectedSettingIndex = settingsCount > 0 ? 1 : 0;
+  requestUpdate();
+}
+
+// Touch targets and the steps the InkUi layout adds; returns true when the input was used.
+bool SettingsActivity::handleInkInput() {
+  using Button = MappedInputManager::Button;
+  int id = 0;
+  if (mappedInput.wasTabTapped(id)) {
+    if (id == INK_SETTINGS_TAB) {
+      if (!inkShowsCategoryPage()) {
+        enterCategory(selectedCategoryIndex);
+        inkCategoryPage = true;
+        requestUpdate();
+      }
+    } else {
+      SETTINGS.saveToFile();
+      setInkPendingTab(id);
+      onGoHome();
+    }
+    return true;
+  }
+  if (mappedInput.wasItemTapped(id)) {
+    if (id == INK_BACK_ID) {
+      if (activeSubmenu != SettingAction::None) {
+        closeSubmenu();
+      } else if (isFileBrowserView()) {
+        closeRootSettings();
+        return true;
+      } else {
+        inkCategoryPage = true;
+      }
+      requestUpdate();
+    } else if (id >= INK_CATEGORY_ID && id < INK_CATEGORY_ID + categoryCount) {
+      openInkCategory(id - INK_CATEGORY_ID);
+    } else if (!inkShowsCategoryPage() && id >= 0 && id < settingsCount &&
+               (*currentSettings)[id].type != SettingType::SECTION_HEADER) {
+      selectedSettingIndex = id + 1;
+      showSettingSelection = !inkTheme(renderer).touch;
+      toggleCurrentSetting();
+      requestUpdate();
+    }
+    return true;
+  }
+
+  if (inkShowsCategoryPage()) {
+    const auto up = mappedInput.menuButton(Button::Up);
+    const auto down = mappedInput.menuButton(Button::Down);
+    if (mappedInput.wasReleased(up) || mappedInput.wasReleased(Button::Left) ||
+        mappedInput.wasReleased(Button::PageBack)) {
+      selectedCategoryIndex = (selectedCategoryIndex + categoryCount - 1) % categoryCount;
+      requestUpdate();
+    } else if (mappedInput.wasReleased(down) || mappedInput.wasReleased(Button::Right) ||
+               mappedInput.wasReleased(Button::PageForward)) {
+      selectedCategoryIndex = (selectedCategoryIndex + 1) % categoryCount;
+      requestUpdate();
+    } else if (mappedInput.wasReleased(Button::Confirm)) {
+      openInkCategory(selectedCategoryIndex);
+    } else if (mappedInput.wasPressed(Button::Back)) {
+      closeRootSettings();
+    }
+    return true;
+  }
+  // Back from a category's own list returns to the category page.
+  if (!isFileBrowserView() && activeSubmenu == SettingAction::None && mappedInput.wasPressed(Button::Back)) {
+    inkCategoryPage = true;
+    requestUpdate();
+    return true;
+  }
+  // The old tab band (row index 0) is not drawn; keep the selection on a row.
+  if (selectedSettingIndex == 0 && settingsCount > 0) selectedSettingIndex = 1;
+  return false;
+}
+
+void SettingsActivity::renderInk() {
+  const auto& t = inkTheme(renderer);
+  auto& touch = TouchRegistry::getInstance();
+  renderer.clearScreen();
+  drawInkStatusBar(renderer);
+
+  int bottom = renderer.getScreenHeight();
+  if (t.touch) {
+    bottom = ink::tabBar(renderer, t, inkTabs());
+    for (int i = 0; i < ink::TAB_COUNT; ++i) {
+      int tx, ty, tw, th;
+      ink::tabBarCell(renderer, t, i, tx, ty, tw, th);
+      touch.add(Rect{tx, ty, tw, th}, i, TouchRegistry::Tab);
+    }
+  }
+
+  const int x = t.margin;
+  const int w = renderer.getScreenWidth() - 2 * t.margin;
+  int y = t.statusH;
+
+  if (inkShowsCategoryPage()) {
+    y = ink::screenTitle(renderer, t, y, tr(STR_SETTINGS_TITLE));
+    renderer.fillRect(x, y, w, t.border, true);
+    y += t.border;
+    for (int i = 0; i < categoryCount; ++i) {
+      ink::categoryRow(renderer, t, x, y, w, inkCategoryIcon(i), I18N.get(categoryNames[i]),
+                       I18N.get(inkCategoryHint(i)), !t.touch && i == selectedCategoryIndex);
+      touch.add(Rect{x, y, w, t.bigRowH}, INK_CATEGORY_ID + i, TouchRegistry::Item);
+      y += t.bigRowH;
+    }
+    if (!t.touch) {
+      const char* hints[4] = {tr(STR_BACK), tr(STR_OPEN), "<", ">"};
+      ink::keyHints(renderer, t, hints);
+    }
+    renderer.displayBuffer();
+    return;
+  }
+
+  // Title: "< parent" back button (touch) and the page name.
+  const char* backLabel = tr(STR_SETTINGS_TITLE);
+  const char* title =
+      isFileBrowserView() ? tr(STR_FILE_BROWSER_SETTINGS) : I18N.get(categoryNames[selectedCategoryIndex]);
+  if (activeSubmenu != SettingAction::None) {
+    title = I18N.get(activeSubmenuTitleId());
+    if (parentSubmenu != SettingAction::None) {
+      const SettingAction saved = activeSubmenu;
+      activeSubmenu = parentSubmenu;
+      backLabel = I18N.get(activeSubmenuTitleId());
+      activeSubmenu = saved;
+    } else {
+      backLabel = I18N.get(categoryNames[selectedCategoryIndex]);
+    }
+  }
+  const int titleTop = y;
+  y = ink::subScreenTitle(renderer, t, y, backLabel, title);
+  if (t.touch) {
+    touch.add(Rect{0, titleTop, renderer.getScreenWidth() / 2, y - titleTop}, INK_BACK_ID, TouchRegistry::Item);
+  }
+  renderer.fillRect(x, y, w, t.border, true);
+  y += t.border;
+
+  if (!t.touch) {
+    const bool picks = selectedSettingIndex > 0 && selectedSettingIndex <= settingsCount &&
+                       (*currentSettings)[selectedSettingIndex - 1].type != SettingType::TOGGLE;
+    const char* hints[4] = {tr(STR_BACK), picks ? tr(STR_SELECT) : tr(STR_TOGGLE), tr(STR_DIR_UP), tr(STR_DIR_DOWN)};
+    bottom = ink::keyHints(renderer, t, hints);
+  }
+
+  const int listBottom = bottom - t.gap / 2;
+  visibleRows = std::max(1, (listBottom - y) / t.rowH);
+  if (showSettingSelection && selectedSettingIndex > 0) {
+    topIndex = followListSelection(selectedSettingIndex - 1, topIndex, visibleRows, settingsCount);
+  }
+  topIndex = std::clamp(topIndex, 0, std::max(0, settingsCount - visibleRows));
+  const int right = x + w;
+  for (int i = topIndex; i < settingsCount && i < topIndex + visibleRows; ++i) {
+    const SettingInfo& setting = (*currentSettings)[i];
+    const int rowY = y + (i - topIndex) * t.rowH;
+    const int cy = rowY + t.rowH / 2;
+    if (setting.type == SettingType::SECTION_HEADER) {
+      ink::overline(renderer, t, x, rowY + t.rowH - renderer.getLineHeight(t.caption.id) - t.pad / 2,
+                    I18N.get(setting.nameId));
+      continue;
+    }
+    const bool selected = !t.touch && showSettingSelection && selectedSettingIndex == i + 1;
+    const char* label = I18N.get(setting.nameId);
+    const bool disabled = isPageGestureSettingDisabled(setting);
+    touch.add(Rect{x, rowY, w, t.rowH}, i, TouchRegistry::Item);
+
+    if (!disabled && setting.type == SettingType::TOGGLE && setting.valuePtr != nullptr) {
+      ink::row(renderer, t, x, rowY, w, label, nullptr, {selected, false, true});
+      ink::toggle(renderer, t, right, cy, SETTINGS.*(setting.valuePtr) != 0, selected);
+      continue;
+    }
+    if (!disabled && setting.type == SettingType::ENUM && setting.valuePtr != nullptr &&
+        !currentSettingUsesOptionMenu(setting) && settingEnumOptionCount(setting) == 2 &&
+        setting.nameId != StrId::STR_FONT_FAMILY) {
+      const std::string a = settingEnumOptionLabel(setting, 0), b = settingEnumOptionLabel(setting, 1);
+      const char* labels[2] = {a.c_str(), b.c_str()};
+      const int segW = ink::textWidth(renderer, t.secondary, labels[0]) +
+                       ink::textWidth(renderer, t.secondary, labels[1]) + 4 * t.pad;
+      if (segW <= w / 2) {
+        ink::row(renderer, t, x, rowY, w, label, nullptr, {selected, false, true});
+        const uint8_t index = enumDisplayIndexForRawValue(setting, SETTINGS.*(setting.valuePtr));
+        ink::segmented(renderer, t, right, cy, labels, 2, index, selected);
+        continue;
+      }
+    }
+    const std::string value = settingValueText(setting);
+    const bool opens = value == ">" || setting.type == SettingType::SUBMENU || setting.type == SettingType::ACTION ||
+                       currentSettingUsesOptionMenu(setting);
+    ink::row(renderer, t, x, rowY, w, label, value == ">" ? nullptr : value.c_str(), {selected, opens, true});
+  }
+
+  // Scroll position when the list runs past the screen.
+  if (settingsCount > visibleRows) {
+    const int trackTop = y, trackH = visibleRows * t.rowH;
+    const int thumbH = std::max(t.pad * 2, trackH * visibleRows / settingsCount);
+    const int thumbY = trackTop + (trackH - thumbH) * topIndex / std::max(1, settingsCount - visibleRows);
+    renderer.fillRect(renderer.getScreenWidth() - t.margin / 2 - t.border, thumbY, t.border, thumbH, true);
+  }
+  renderer.displayBuffer();
 }
 #endif

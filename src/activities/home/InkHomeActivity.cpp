@@ -113,6 +113,7 @@ void InkHomeActivity::onEnter() {
   loadData();
   buildTargets();
   requestUpdate();
+  pendingTab_ = takeInkPendingTab();
 }
 
 void InkHomeActivity::loadData() {
@@ -269,6 +270,12 @@ void InkHomeActivity::openTab(int tab) {
 }
 
 void InkHomeActivity::loop() {
+  if (pendingTab_ > TAB_TODAY) {
+    const int tab = pendingTab_;
+    pendingTab_ = -1;
+    openTab(tab);
+    return;
+  }
   if (thumbsPending_) {
     generateMissingThumbs();
     return;
@@ -383,17 +390,7 @@ void InkHomeActivity::render(RenderLock&&) {
   auto& touch = TouchRegistry::getInstance();
   renderer.clearScreen();
 
-  // Time from the RTC, then the date once a network sync has set it.
-  char clock[48] = "";
-  if (halClock.isAvailable()) halClock.formatTime(clock, sizeof(clock), SETTINGS.clockUtcOffsetQ, SETTINGS.clockFormat == 1);
-  char date[32];
-  if (formatHeaderDateText(date, sizeof(date))) {
-    const size_t used = strlen(clock);
-    snprintf(clock + used, sizeof(clock) - used, "%s%s", used ? " · " : "", date);
-  }
-  char battery[8];
-  snprintf(battery, sizeof(battery), "%u%%", static_cast<unsigned>(powerManager.getBatteryPercentage()));
-  ink::statusBar(renderer, t, clock, battery);
+  drawInkStatusBar(renderer);
 
   int top = t.statusH;
   int bottom;

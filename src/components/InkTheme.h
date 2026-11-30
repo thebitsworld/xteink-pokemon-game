@@ -10,3 +10,10 @@ class GfxRenderer;
 
 // The new UI's theme for the device this firmware runs on (millimetre sizes picked by panel and touch).
 const ink::Theme& inkTheme(const GfxRenderer& renderer);
+
+// Status line of every new-UI screen: RTC time (and date once synced) left, battery right.
+void drawInkStatusBar(const GfxRenderer& renderer);
+
+// Tab bar/strip index the new Home opens once it is entered (set by screens that host the tab bar).
+void setInkPendingTab(int tab);
+int takeInkPendingTab();

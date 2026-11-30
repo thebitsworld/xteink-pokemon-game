@@ -53,6 +53,7 @@ class InkHomeActivity final : public Activity {
   bool longPressHandled_ = false;
   bool backSeen_ = false;
   bool thumbsPending_ = true;
+  int pendingTab_ = -1;
   CoverSize continueCover_;
   CoverSize recentCover_;
 

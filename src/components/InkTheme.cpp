@@ -1,12 +1,19 @@
 #include "InkTheme.h"
 
 #include <GfxRenderer.h>
+#include <HalClock.h>
 #include <HalGPIO.h>
+#include <HalPowerManager.h>
 
 #include <algorithm>
 
 #include "AppCapabilities.h"
+#include "CrossPointSettings.h"
+#include "components/HeaderDate.h"
 #include "fontIds.h"
+
+#include <cstdio>
+#include <cstring>
 
 const ink::Theme& inkTheme(const GfxRenderer& renderer) {
   static ink::Theme theme;
@@ -29,4 +36,29 @@ const ink::Theme& inkTheme(const GfxRenderer& renderer) {
   theme = ink::themeFor(device, CROSSINK_APP_CAP_TOUCH != 0, fonts);
   built = true;
   return theme;
+}
+
+void drawInkStatusBar(const GfxRenderer& renderer) {
+  char clock[48] = "";
+  if (halClock.isAvailable()) halClock.formatTime(clock, sizeof(clock), SETTINGS.clockUtcOffsetQ, SETTINGS.clockFormat == 1);
+  char date[32];
+  if (formatHeaderDateText(date, sizeof(date))) {
+    const size_t used = strlen(clock);
+    snprintf(clock + used, sizeof(clock) - used, "%s%s", used ? " Â· " : "", date);
+  }
+  char battery[8];
+  snprintf(battery, sizeof(battery), "%u%%", static_cast<unsigned>(powerManager.getBatteryPercentage()));
+  ink::statusBar(renderer, inkTheme(renderer), clock, battery);
+}
+
+namespace {
+int pendingTab = -1;
+}
+
+void setInkPendingTab(int tab) { pendingTab = tab; }
+
+int takeInkPendingTab() {
+  const int tab = pendingTab;
+  pendingTab = -1;
+  return tab;
 }
