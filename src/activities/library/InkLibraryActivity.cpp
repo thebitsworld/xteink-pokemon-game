@@ -1,5 +1,6 @@
 #include "InkLibraryActivity.h"
 
+#include <Arduino.h>
 #include <Bitmap.h>
 #include <Epub.h>
 #include <FsHelpers.h>
@@ -79,11 +80,21 @@ void InkLibraryActivity::onExit() {
   Activity::onExit();
 }
 
+// Rebuilds the index with progress on screen; Back or a touch cancels and the previous index stays in use.
 void InkLibraryActivity::ensureIndex() {
   index.close();
   library::BuildStats stats;
-  if (!library::buildLibraryIndex("/", stats, SETTINGS.libraryUseMetadata != 0, nullptr)) {
-    LOG_ERR("LIB", "Library scan failed; keeping the previous index");
+  library::BuildCallbacks callbacks;
+  callbacks.context = this;
+  callbacks.cancelRequested = &InkLibraryActivity::scanCancelRequested;
+  callbacks.progress = &InkLibraryActivity::onScanProgress;
+  scanBackHeldAtStart = mappedInput.isPressed(MappedInputManager::Button::Back);
+  {
+    RenderLock lock(*this);
+    drawScanScreen(tr(STR_LIBRARY_SCANNING));
+    if (!library::buildLibraryIndex("/", stats, SETTINGS.libraryUseMetadata != 0, &callbacks)) {
+      LOG_ERR("LIB", "Library scan stopped (%d); keeping the previous index", static_cast<int>(stats.failure));
+    }
   }
   indexReady = index.open(library::libraryIndexPath()) || index.openForReconciliation(library::libraryIndexPath());
   allCount = indexReady ? index.bookCount() : 0;
@@ -139,29 +150,91 @@ void InkLibraryActivity::loadPage() {
   loadedPageStart = pageStart;
   loadedFilter = filter;
   thumbsPending = true;
+  thumbCursor = 0;
+  thumbsMade = false;
+  lastThumbPaint = millis();
   focus = std::clamp(focus, 0, std::max(0, static_cast<int>(page.size()) - 1));
 }
 
-void InkLibraryActivity::generateThumbs() {
-  thumbsPending = false;
-  if (coverW <= 0 || coverH <= 0) return;
-  bool made = false;
-  for (const auto& item : page) {
-    const auto& path = item.book.path;
+// One cover per call. A cover decode needs a large contiguous block; without it (no PSRAM, a book just laid out)
+// covers wait for a later visit rather than squeezing the reader.
+void InkLibraryActivity::generateNextThumb() {
+  constexpr uint32_t MIN_BLOCK_FOR_COVER = 64 * 1024;
+  constexpr size_t MAX_NO_COVER = 128;
+  constexpr unsigned long REPAINT_MS = 2000;
+  if (ESP.getMaxAllocHeap() < MIN_BLOCK_FOR_COVER) {
+    LOG_INF("LIB", "Covers skipped: largest free block %u", static_cast<unsigned>(ESP.getMaxAllocHeap()));
+    thumbsPending = false;
+    return;
+  }
+  while (thumbCursor < page.size()) {
+    const Item& item = page[thumbCursor++];
+    const std::string& path = item.book.path;
     if (item.book.coverBmpPath.empty()) continue;
+    if (std::find(noCover.begin(), noCover.end(), path) != noCover.end()) continue;
     const std::string thumb = UITheme::getCoverThumbPath(item.book.coverBmpPath, coverW, coverH, false);
     if (thumb.empty() || Storage.exists(thumb.c_str())) continue;
+    bool made = false;
     if (FsHelpers::hasEpubExtension(path)) {
       auto epub = makeUniqueNoThrow<Epub>(path, "/.crosspoint");
-      if (epub && epub->generateThumbBmpFromSource(coverW, coverH, &renderer, SETTINGS.getReaderFontId())) made = true;
+      made = epub && epub->generateThumbBmpFromSource(coverW, coverH, &renderer, SETTINGS.getReaderFontId());
     } else if (FsHelpers::hasXtcExtension(path)) {
       auto xtc = makeUniqueNoThrow<Xtc>(path, "/.crosspoint");
-      if (xtc && xtc->load() && xtc->generateThumbBmp(static_cast<uint16_t>(coverW), static_cast<uint16_t>(coverH))) {
-        made = true;
-      }
+      made = xtc && xtc->load() && xtc->generateThumbBmp(static_cast<uint16_t>(coverW), static_cast<uint16_t>(coverH));
     }
+    if (made) {
+      thumbsMade = true;
+    } else if (noCover.size() < MAX_NO_COVER) {
+      noCover.push_back(path);
+    }
+    if (thumbsMade && millis() - lastThumbPaint >= REPAINT_MS) {
+      lastThumbPaint = millis();
+      requestUpdate();
+    }
+    return;  // one decode per pass
   }
-  if (made) requestUpdate();
+  thumbsPending = false;
+  if (thumbsMade) requestUpdate();
+}
+
+void InkLibraryActivity::drawScanScreen(const char* message) const {
+  const auto& t = inkTheme(renderer);
+  renderer.clearScreen();
+  drawInkStatusBar(renderer);
+  const int y = ink::screenTitle(renderer, t, t.statusH, tr(STR_LIBRARY));
+  const int mid = (y + renderer.getScreenHeight()) / 2;
+  ink::textCentred(renderer, t.body, 0, renderer.getScreenWidth(), mid, message);
+  ink::textCentred(renderer, t.secondary, 0, renderer.getScreenWidth(), mid + renderer.getLineHeight(t.body.id) * 3 / 2,
+                   tr(STR_INK_SCAN_CANCEL_HINT));
+  renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+}
+
+bool InkLibraryActivity::scanCancelRequested(void* context) {
+  auto* self = static_cast<InkLibraryActivity*>(context);
+  auto& input = self->mappedInput;
+  input.update();  // the build blocks the main loop
+  int x = 0, y = 0;
+  if (input.wasScreenTouchDown(x, y)) {
+    input.suppressCurrentTouchContact();
+    return true;
+  }
+  const bool backHeld = input.isPressed(MappedInputManager::Button::Back);
+  if (self->scanBackHeldAtStart) {
+    if (!backHeld) self->scanBackHeldAtStart = false;
+    return false;
+  }
+  return backHeld || input.wasPressed(MappedInputManager::Button::Back);
+}
+
+void InkLibraryActivity::onScanProgress(void* context, const library::BuildProgress& progress) {
+  const auto* self = static_cast<const InkLibraryActivity*>(context);
+  if (progress.phase == library::BuildPhase::Organizing) {
+    self->drawScanScreen(tr(STR_LIBRARY_ORGANIZING));
+    return;
+  }
+  char message[96];
+  snprintf(message, sizeof(message), tr(STR_LIBRARY_SCAN_COUNT), static_cast<unsigned>(progress.books));
+  self->drawScanScreen(message);
 }
 
 void InkLibraryActivity::setFilter(const Filter next) {
@@ -316,11 +389,6 @@ void InkLibraryActivity::loop() {
     requestUpdate();
     return;
   }
-  if (thumbsPending && coverW > 0) {
-    generateThumbs();
-    return;
-  }
-
   int id = 0;
   if (mappedInput.wasTabTapped(id)) {
     openTab(id);
@@ -403,7 +471,10 @@ void InkLibraryActivity::loop() {
   }
   if (mappedInput.wasReleased(Button::Back)) {
     onGoHome();
+    return;
   }
+  // Nothing to handle: make the next missing cover.
+  if (thumbsPending && coverW > 0) generateNextThumb();
 }
 
 void InkLibraryActivity::layoutCells(const int top, const int bottom, std::vector<Cell>& cells) {

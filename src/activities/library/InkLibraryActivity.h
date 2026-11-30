@@ -1,5 +1,6 @@
 #pragma once
 
+#include <LibraryBuilder.h>
 #include <LibraryIndexFile.h>
 
 #include <string>
@@ -50,7 +51,13 @@ class InkLibraryActivity final : public Activity {
   std::vector<Item> page;
   int loadedPageStart = -1;
   Filter loadedFilter = Filter::All;
+  // Covers are made one per loop() pass so input stays live; the page repaints when they are done or every 2 s.
   bool thumbsPending = false;
+  size_t thumbCursor = 0;
+  bool thumbsMade = false;
+  unsigned long lastThumbPaint = 0;
+  std::vector<std::string> noCover;  // books whose cover could not be made this visit (not retried)
+  bool scanBackHeldAtStart = false;
   int coverW = 0, coverH = 0;
   bool longPressHandled = false;
   bool confirmHeld = false;
@@ -60,7 +67,10 @@ class InkLibraryActivity final : public Activity {
   void loadReading();
   void loadPage();
   bool readRow(int row, RecentBook& book);
-  void generateThumbs();
+  void generateNextThumb();
+  void drawScanScreen(const char* message) const;
+  static bool scanCancelRequested(void* context);
+  static void onScanProgress(void* context, const library::BuildProgress& progress);
   void setFilter(Filter next);
   void movePage(int delta);
   void moveFocus(int delta);
