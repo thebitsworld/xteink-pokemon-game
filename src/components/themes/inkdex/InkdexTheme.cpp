@@ -94,7 +94,7 @@ void InkdexTheme::drawHeader(const GfxRenderer& renderer, const Rect rect, const
     char clock[48];
     char battery[8];
     formatInkStatus(clock, sizeof(clock), battery, sizeof(battery));
-    const int y = ink::textTopForCentre(renderer, t.caption, rect.y + t.statusH / 2);
+    const int y = ink::textTopForCentre(renderer, t.caption, rect.y + t.statusTop + (t.statusH - t.statusTop) / 2);
     ink::text(renderer, t.caption, left, y, clock);
     ink::text(renderer, t.caption, right - ink::textWidth(renderer, t.caption, battery), y, battery);
   }

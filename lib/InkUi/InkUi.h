@@ -41,6 +41,7 @@ struct Theme {
   int gap = 14;      // space between blocks
   int pad = 12;      // padding inside cards
   int statusH = 32;
+  int statusTop = 0;  // air above the status line's text (part of statusH): the bezel hides the panel's very edge
   int tabStripH = 44;  // buttons: top tab strip
   int tabBarH = 0;     // touch: bottom tab bar
   int hintBarH = 48;   // buttons: bottom key hints

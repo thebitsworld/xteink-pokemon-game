@@ -67,7 +67,9 @@ Theme themeFor(Device device, bool touch, const FontIds& f) {
   t.focusGap = t.focus;
   t.gap = mm(t, 1.6f);
   t.pad = mm(t, 1.4f);
-  t.statusH = mm(t, 3.6f);
+  // The status line sits a little below the edge, level with the Desk pages' (text at y 14 on the X4).
+  t.statusTop = mm(t, 1.2f);
+  t.statusH = t.statusTop + mm(t, 3.6f);
   t.tabStripH = mm(t, 5.2f);
   t.tabBarH = touch ? mm(t, 9.6f) : 0;
   t.hintBarH = touch ? 0 : mm(t, 5.4f);
@@ -291,7 +293,7 @@ void brandMark(const GfxRenderer& r, int cx, int cy, int size, bool black) {
 // --- Blocks ---------------------------------------------------------------------
 
 void statusBar(const GfxRenderer& r, const Theme& t, const char* left, const char* right) {
-  const int cy = t.statusH / 2;
+  const int cy = t.statusTop + (t.statusH - t.statusTop) / 2;
   const int y = textTopForCentre(r, t.caption, cy);
   if (left) text(r, t.caption, t.margin, y, left);
   if (right) text(r, t.caption, r.getScreenWidth() - t.margin - textWidth(r, t.caption, right), y, right);
