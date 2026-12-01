@@ -17,6 +17,8 @@
 #include <cstdio>
 #include <cstring>
 
+#include "../reader/BookReadingStats.h"
+#include "../reader/BookStatsActivity.h"
 #include "../reader/DailyReadingStats.h"
 #include "../reader/GlobalReadingStats.h"
 #include "../reader/ReadingStatsUtils.h"
@@ -25,11 +27,18 @@
 #include "FeatureToggles.h"
 #include "MappedInputManager.h"
 #include "RecentBookProgress.h"
-#include "components/HeaderDate.h"
 #include "components/InkArt.h"
 #include "components/InkTheme.h"
 #include "components/TouchRegistry.h"
 #include "components/UITheme.h"
+#include "components/WeatherGlyph.h"
+
+#if CROSSINK_DESK
+#include <Lunar.h>
+
+#include "activities/desk/DeskActivity.h"
+#include "activities/desk/DeskWeatherService.h"
+#endif
 
 #if defined(CROSSINK_ENABLE_POKEMON)
 #include <PokemonSpecies.h>
@@ -78,7 +87,7 @@ void InkHomeActivity::loadData() {
   books_.clear();
   RECENT_BOOKS.ensureLoaded();
   for (const auto& book : RECENT_BOOKS.getBooks()) {
-    if (static_cast<int>(books_.size()) >= 1 + RECENT_SHOWN) break;
+    if (!books_.empty()) break;
     if (RecentBooksStore::isMissing(book) || !Storage.exists(book.path.c_str())) {
       LOG_INF("HOME", "Recent skipped (missing=%d): %s", RecentBooksStore::isMissing(book) ? 1 : 0, book.path.c_str());
       continue;
@@ -102,12 +111,15 @@ void InkHomeActivity::loadData() {
 
   hasToday_ = false;
   hasWeek_ = false;
+  hasAverage_ = false;
   ReadingStatsDateTime now;
   if (getCurrentLocalDailyReadingDateTime(now)) {
     const uint32_t today = readingStatsDayIndex(now.date);
     const auto summary = DailyReadingStats::summarize(today);
     hasToday_ = summary.hasToday;
     todaySeconds_ = summary.todaySeconds;
+    hasAverage_ = summary.hasSevenDayAverage;
+    averageSeconds_ = summary.sevenDayAverageSeconds;
     for (int i = 0; i < 7; ++i) {
       const uint32_t day = today - 6 + i;
       uint32_t seconds = 0;
@@ -119,6 +131,7 @@ void InkHomeActivity::loadData() {
     streak_ = GlobalReadingStats::load().currentReadingStreak(&now.date);
     hasWeek_ = true;
   }
+  loadWeather();
 
   pokemonShown_ = false;
 #if defined(CROSSINK_ENABLE_POKEMON)
@@ -151,15 +164,53 @@ void InkHomeActivity::loadData() {
 #endif
 }
 
+// Desk's last forecast, never fetched here (Today must not wake the radio): shown while it is under 12 hours old,
+// with the time it was made.
+void InkHomeActivity::loadWeather() {
+#if CROSSINK_DESK
+  hasWeather_ = false;
+  if (!deskweather::loadCache(weather_) || !weather_.valid) {
+    LOG_DBG("HOME", "No cached weather");
+    return;
+  }
+  uint16_t y = 0;
+  uint8_t mo = 0, d = 0, h = 0, mi = 0;
+  if (!halClock.getDateTime(y, mo, d, h, mi)) return;
+  const int32_t days = desk::julianDay(d, mo, y) - 2440588;  // 1970-01-01
+  if (days < 0) return;
+  const uint32_t now = static_cast<uint32_t>(days) * 86400u + h * 3600u + mi * 60u;
+  // The clock reads whole minutes: a forecast made seconds ago can look up to a minute ahead of it.
+  if (now + 120u < weather_.fetchedAt || (now > weather_.fetchedAt && now - weather_.fetchedAt > 12u * 3600u)) {
+    LOG_DBG("HOME", "Weather from %lu not shown at %lu", static_cast<unsigned long>(weather_.fetchedAt),
+            static_cast<unsigned long>(now));
+    return;
+  }
+  // The RTC keeps UTC; the reader's offset is in quarter hours biased by 48 (as Desk reads it).
+  const int offset = (std::min<int>(SETTINGS.clockUtcOffsetQ, 104) - 48) * 15;
+  const int local = (static_cast<int>((weather_.fetchedAt / 60) % 1440) + offset + 2 * 1440) % 1440;
+  snprintf(weatherTime_, sizeof(weatherTime_), "%02d:%02d", local / 60, local % 60);
+  hasWeather_ = true;
+#endif
+}
+
 void InkHomeActivity::buildTargets() {
   targets_.clear();
   targets_.push_back(CONTINUE);
-  if (pokemonShown_) {
-    targets_.push_back(COMPANION);
-    if (trainersWaiting_ > 0) targets_.push_back(TRAINERS);
-  }
-  for (int i = 0; i + 1 < static_cast<int>(books_.size()); ++i) targets_.push_back(RECENT + i);
+  if (hasWeek_) targets_.push_back(STATS);
+  if (pokemonShown_) targets_.push_back(COMPANION);
+  if (weatherShown()) targets_.push_back(WEATHER);
   focus_ = std::clamp(focus_, 0, static_cast<int>(targets_.size()) - 1);
+}
+
+void InkHomeActivity::openStats() {
+  const GlobalReadingStats global = GlobalReadingStats::load();
+  auto stats = GlobalReadingStats::hasSyncedStats()
+                   ? makeUniqueNoThrow<BookStatsActivity>(renderer, mappedInput, tr(STR_READING_STATS), "",
+                                                          BookReadingStats{}, -1.0f, false, 0, global,
+                                                          GlobalReadingStats::loadAggregated(global))
+                   : makeUniqueNoThrow<BookStatsActivity>(renderer, mappedInput, tr(STR_READING_STATS), "",
+                                                          BookReadingStats{}, -1.0f, false, 0, global);
+  if (stats) startActivityForResult(std::move(stats), [this](const ActivityResult&) { requestUpdate(); });
 }
 
 bool InkHomeActivity::isFocused(int target) const {
@@ -180,22 +231,21 @@ void InkHomeActivity::activate(int target) {
     } else {
       activityManager.goToReader(books_[0].book.path);
     }
+  } else if (target == STATS) {
+    openStats();
   } else if (target == COMPANION) {
     openTab(TAB_POKEMON);
-  } else if (target == TRAINERS) {
-#if defined(CROSSINK_ENABLE_POKEMON)
-    // Straight to the first waiting trainer; leaving comes back here.
-    auto game = makeUniqueNoThrow<PokemonActivity>(renderer, mappedInput, PokemonActivity::Section::Event);
-    if (game) {
-      startActivityForResult(std::move(game), [this](const ActivityResult&) {
+  } else if (target == WEATHER) {
+#if CROSSINK_DESK
+    auto desk = makeUniqueNoThrow<DeskActivity>(renderer, mappedInput);
+    if (desk) {
+      startActivityForResult(std::move(desk), [this](const ActivityResult&) {
         loadData();
         buildTargets();
+        requestUpdate();
       });
     }
 #endif
-  } else if (target >= RECENT && target < RECENT + RECENT_SHOWN) {
-    const int index = target - RECENT + 1;
-    if (index < static_cast<int>(books_.size())) activityManager.goToReader(books_[index].book.path);
   }
 }
 
@@ -309,7 +359,7 @@ void InkHomeActivity::generateMissingThumbs() {
   for (size_t i = 0; i < books_.size(); ++i) {
     auto& book = books_[i].book;
     if (book.coverBmpPath.empty() || book.coverState == RecentBook::CoverState::Missing) continue;
-    const CoverSize size = i == 0 ? continueCover_ : recentCover_;
+    const CoverSize size = continueCover_;
     const std::string thumbPath = UITheme::getCoverThumbPath(book.coverBmpPath, size.w, size.h, false);
     if (thumbPath.empty() || Storage.exists(thumbPath.c_str())) continue;
     if (FsHelpers::hasEpubExtension(book.path)) {
@@ -379,149 +429,95 @@ void InkHomeActivity::render(RenderLock&&) {
 
   const int x = t.margin;
   const int w = renderer.getScreenWidth() - 2 * t.margin;
+  // Cards: the book, the reading, then Pokémon and the weather side by side. Each opens its part of the reader.
+  // Button devices ring the focused card: the gaps keep room for it.
   const int ring = t.touch ? 0 : t.focusGap + t.focus;
-  int y = top + (t.touch ? t.gap / 2 : ring);
+  const int pad = t.pad;
+  // Light cards: a hairline frame (the screen holds four of them), the focus ring as on any card.
+  const auto card = [&](const int cx, const int cy, const int cw, const int ch, const bool focused) {
+    renderer.drawRoundedRect(cx, cy, cw, ch, t.hairline, t.radius, true);
+    if (focused) {
+      const int o = t.focusGap + t.focus;
+      renderer.drawRoundedRect(cx - o, cy - o, cw + 2 * o, ch + 2 * o, t.focus, t.radius + o, true);
+    }
+  };
 
-  // Continue reading.
-  continueCover_ = {ink::mm(t, t.touch ? 11.0f : 9.4f), 0};
+  // Inner heights first. The reading and the last row keep their size; the book's cover takes what is left over
+  // (up to 20 mm wide), then the gaps between the cards.
+  const int captionH = renderer.getLineHeight(t.caption.id);
+  const int secondaryH = renderer.getLineHeight(t.secondary.id);
+  const int innerW = w - 2 * pad;
+  const auto continueTextHeight = [&](const int coverW) {
+    int lines = 1;
+    if (!books_.empty()) {
+      const auto& first = books_[0].book;
+      lines = std::max<int>(1, static_cast<int>(renderer
+                                                    .wrappedText(t.cardTitle.id,
+                                                                 first.title.empty() ? first.path.c_str()
+                                                                                     : first.title.c_str(),
+                                                                 innerW - coverW - t.gap, 3, t.cardTitle.style)
+                                                    .size()));
+    }
+    return captionH + lines * renderer.getLineHeight(t.cardTitle.id) + 2 * secondaryH + t.gap / 2;
+  };
+  continueCover_ = {ink::mm(t, t.touch ? 15.0f : 12.0f), 0};
   continueCover_.h = continueCover_.w * 3 / 2;
-  // The card is as tall as the cover, or as its text when that needs more: overline, up to two title lines, the
-  // author and the progress line.
-  const int textX = x + t.pad + continueCover_.w + t.gap;
-  const int textW = x + w - t.pad - textX;
-  std::vector<std::string> titleLines;
-  if (!books_.empty()) {
-    const auto& first = books_[0].book;
-    titleLines = renderer.wrappedText(t.cardTitle.id, first.title.empty() ? first.path.c_str() : first.title.c_str(),
-                                      textW, 2, t.cardTitle.style);
+  int continueTextH = continueTextHeight(continueCover_.w);
+  int continueH = std::max(continueCover_.h, continueTextH) + 2 * pad;
+  const int bigH = renderer.getLineHeight(t.title.id);
+  const int readingH =
+      hasWeek_ ? captionH + t.gap / 2 + std::max(bigH + captionH, ink::mm(t, 13.0f)) + 2 * pad : 0;
+  const bool lastRow = pokemonShown_ || weatherShown();
+  const int petSize = ink::mm(t, 7.0f);
+  const int rowBodyH = std::max(petSize, renderer.getLineHeight(t.cardTitle.id) + secondaryH);
+  const int lastH =
+      lastRow ? captionH + t.gap / 2 + rowBodyH + (pokemonShown_ && trainersWaiting_ > 0 ? secondaryH : 0) + 2 * pad
+              : 0;
+  const int cards = 1 + (hasWeek_ ? 1 : 0) + (lastRow ? 1 : 0);
+  const int minGap = t.gap / 2 + ring;
+  const int maxGap = t.gap + ring;
+  int free = bottom - top - continueH - readingH - lastH;
+  // The cover grows (or, on a short screen, shrinks) to fill the screen with gaps at their widest.
+  const int target = free - (cards + 1) * maxGap;
+  if (target != 0) {
+    const int maxH = ink::mm(t, 20.0f) * 3 / 2;
+    const int minH = ink::mm(t, 10.0f) * 3 / 2;
+    const int coverH = std::clamp(continueCover_.h + target, minH, std::max(minH, maxH));
+    continueCover_ = {coverH * 2 / 3, coverH};
+    continueTextH = continueTextHeight(continueCover_.w);
+    continueH = std::max(continueCover_.h, continueTextH) + 2 * pad;
+    free = bottom - top - continueH - readingH - lastH;
   }
-  const int overlineH = renderer.getLineHeight(t.caption.id);
-  const int textH = overlineH + std::max<int>(1, static_cast<int>(titleLines.size())) * renderer.getLineHeight(t.cardTitle.id) +
-                    2 * renderer.getLineHeight(t.secondary.id) + t.gap / 2;
-  const int cardH = std::max(continueCover_.h, textH) + 2 * t.pad;
-  ink::card(renderer, t, x, y, w, cardH, isFocused(CONTINUE));
-  touch.add(Rect{x, y, w, cardH}, CONTINUE, TouchRegistry::Item);
-  {
-    const int coverX = x + t.pad, coverY = y + t.pad;
-    const int tx = textX;
-    const int tw = textW;
-    int ty = ink::overline(renderer, t, tx, y + t.pad, tr(STR_INK_CONTINUE));
-    if (books_.empty()) {
-      renderer.fillRectDither(coverX, coverY, continueCover_.w, continueCover_.h, Color::LightGray);
-      ink::textFit(renderer, t.cardTitle, tx, ty, tr(STR_INK_NO_BOOK), tw);
-      ty += renderer.getLineHeight(t.cardTitle.id);
-      ink::textFit(renderer, t.secondary, tx, ty, tr(STR_INK_NO_BOOK_HINT), tw);
-    } else {
-      const auto& book = books_[0];
-      if (!drawCover(book.book, coverX, coverY, continueCover_.w, continueCover_.h)) {
-        drawCoverPlaceholder(book.book, coverX, coverY, continueCover_.w, continueCover_.h);
-      }
-      for (const auto& line : titleLines) {
-        ink::text(renderer, t.cardTitle, tx, ty, line.c_str());
-        ty += renderer.getLineHeight(t.cardTitle.id);
-      }
-      if (!book.book.author.empty()) ink::textFit(renderer, t.secondary, tx, ty, book.book.author.c_str(), tw);
-      // Bottom line: book progress bar, then today's reading time.
-      char today[40] = "";
-      if (hasToday_ && todaySeconds_ >= 60) snprintf(today, sizeof(today), tr(STR_INK_TODAY_MINUTES), static_cast<unsigned>(todaySeconds_ / 60));
-      char percent[8] = "";
-      if (RecentBookProgress::hasPercent(book.percent)) {
-        snprintf(percent, sizeof(percent), "%d%%", static_cast<int>(book.percent + 0.5f));
-      }
-      const char* right = today[0] ? today : percent;
-      const int rw = right[0] ? ink::textWidth(renderer, t.secondary, right) + t.pad : 0;
-      const int by = y + cardH - t.pad - renderer.getLineHeight(t.secondary.id) / 2;
-      const int barH = ink::mm(t, 1.2f);
-      if (RecentBookProgress::hasPercent(book.percent)) {
-        ink::progressBar(renderer, t, tx, by - barH / 2, tw - rw, barH, static_cast<int>(book.percent * 10.0f));
-      }
-      if (right[0]) {
-        ink::text(renderer, t.secondary, x + w - t.pad - rw + t.pad, ink::textTopForCentre(renderer, t.secondary, by),
-                  right);
-      }
-    }
-  }
-  y += cardH + t.gap + ring;
+  // With the cover at its largest, the rest is spread between the cards rather than left under them.
+  const int gap = std::max(minGap, free / (cards + 1));
 
-  // Companion.
-  if (pokemonShown_) {
-    const int petSize = ink::mm(t, 12.0f);
-    const int textH = renderer.getLineHeight(t.caption.id) + renderer.getLineHeight(t.cardTitle.id) +
-                      renderer.getLineHeight(t.secondary.id);
-    const int petH = std::max(petSize, textH) + 2 * t.pad;
-    ink::card(renderer, t, x, y, w, petH, isFocused(COMPANION));
-    touch.add(Rect{x, y, w, petH}, COMPANION, TouchRegistry::Item);
-    const int artX = x + t.pad, artY = y + (petH - petSize) / 2;
-#if defined(CROSSINK_ENABLE_POKEMON)
-    char artPath[64]{};
-    if (speciesId_ == 0 ||
-        !inkDrawPixelArt(renderer, pokemon::pokemonSpeciesArtPath(speciesId_, true, artPath, sizeof(artPath)), artX, artY,
-                      petSize, petSize)) {
-      ink::icon(renderer, ink::Icon::Pokemon, artX + petSize / 2, artY + petSize / 2, petSize, t.border);
-    }
-#endif
-    const int tx = artX + petSize + t.gap, tw = x + w - t.pad - tx;
-    int ty = ink::overline(renderer, t, tx, y + (petH - textH) / 2, tr(STR_INK_COMPANION));
-    if (speciesId_ == 0) {
-      ink::textFit(renderer, t.body, tx, ty, tr(STR_INK_PICK_STARTER), tw);
-    } else {
-      char name[64];
-      snprintf(name, sizeof(name), "%s · Lv %d", petName_.c_str(), petLevel_);
-      ink::textFit(renderer, t.cardTitle, tx, ty, name, tw);
-      char xp[32];
-      if (petRequired_ == 0) {
-        snprintf(xp, sizeof(xp), "%s", tr(STR_INK_MAX_LEVEL));
-      } else {
-        snprintf(xp, sizeof(xp), "%lu/%lu XP", static_cast<unsigned long>(petEarned_),
-                 static_cast<unsigned long>(petRequired_));
-      }
-      const int xw = ink::textWidth(renderer, t.secondary, xp);
-      const int by = ty + renderer.getLineHeight(t.cardTitle.id) + renderer.getLineHeight(t.secondary.id) / 2;
-      const int barH = ink::mm(t, 1.2f);
-      const int permille = petRequired_ ? static_cast<int>(1000ull * petEarned_ / petRequired_) : 1000;
-      ink::progressBar(renderer, t, tx, by - barH / 2, tw - xw - t.pad, barH, permille);
-      ink::text(renderer, t.secondary, tx + tw - xw, ink::textTopForCentre(renderer, t.secondary, by), xp);
-    }
-    y += petH + t.gap / 2 + ring;
-    if (trainersWaiting_ > 0) {
-      char label[64];
-      if (trainersWaiting_ == 1) {
-        snprintf(label, sizeof(label), "%s", tr(STR_INK_TRAINER_WAITING));
-      } else {
-        snprintf(label, sizeof(label), tr(STR_INK_TRAINERS_WAITING), trainersWaiting_);
-      }
-      ink::row(renderer, t, x, y, w, label, nullptr, {isFocused(TRAINERS), true, true});
-      touch.add(Rect{x, y, w, t.rowH}, TRAINERS, TouchRegistry::Item);
-      y += t.rowH;
-    }
-    y += t.gap;
+  int y = top + gap;
+  card(x, y, w, continueH, isFocused(CONTINUE));
+  drawContinue(x + pad, y + pad, innerW, continueH - 2 * pad, continueTextH);
+  touch.add(Rect{x, y, w, continueH}, CONTINUE, TouchRegistry::Item);
+  y += continueH + gap;
+
+  if (hasWeek_) {
+    card(x, y, w, readingH, isFocused(STATS));
+    drawReading(x + pad, y + pad, innerW, readingH - 2 * pad);
+    touch.add(Rect{x, y, w, readingH}, STATS, TouchRegistry::Item);
+    y += readingH + gap;
   }
 
-  // Recent books sit on the bottom edge; the reading week fills the space between them and the cards.
-  const int cw = (w - (RECENT_SHOWN - 1) * t.gap) / RECENT_SHOWN;
-  const int recentLabelH = renderer.getLineHeight(t.caption.id) + t.gap / 2 + ring;
-  int recentTop = bottom;
-  int ch = 0;
-  if (books_.size() > 1) {
-    ch = std::min(cw * 8 / 5, bottom - t.gap - ring - recentLabelH - y);
-    recentTop = bottom - t.gap - ring - ch - recentLabelH;
-  }
-  const int weekMinH = ink::mm(t, 16.0f);
-  if (hasWeek_ && recentTop - t.gap - y >= weekMinH) {
-    drawWeek(x, y, w, std::min(recentTop - t.gap - y, ink::mm(t, 30.0f)));
-  }
-  if (books_.size() > 1 && ch > cw / 2) {
-    y = ink::overline(renderer, t, x, recentTop, tr(STR_INK_RECENT)) + t.gap / 2 + ring;
-    recentCover_ = {cw, ch};
-    for (int i = 0; i + 1 < static_cast<int>(books_.size()); ++i) {
-      const int cx = x + i * (cw + t.gap);
-      const auto& book = books_[i + 1].book;
-      if (!drawCover(book, cx, y, cw, ch)) drawCoverPlaceholder(book, cx, y, cw, ch);
-      if (isFocused(RECENT + i)) {
-        const int o = t.focusGap + t.focus;
-        renderer.drawRoundedRect(cx - o, y - o, cw + 2 * o, ch + 2 * o, t.focus, t.radius, true);
-      }
-      touch.add(Rect{cx, y, cw, ch}, RECENT + i, TouchRegistry::Item);
+  if (lastRow) {
+    // Pokémon on the left, the weather on the right; either takes the whole width alone.
+    const int petW = !pokemonShown_ ? 0 : weatherShown() ? (w - t.gap) * 3 / 5 : w;
+    if (pokemonShown_) {
+      card(x, y, petW, lastH, isFocused(COMPANION));
+      drawCompanion(x + pad, y + pad, petW - 2 * pad, lastH - 2 * pad);
+      touch.add(Rect{x, y, petW, lastH}, COMPANION, TouchRegistry::Item);
+    }
+    if (weatherShown()) {
+      const int wx = pokemonShown_ ? x + petW + t.gap : x;
+      const int ww = x + w - wx;
+      card(wx, y, ww, lastH, isFocused(WEATHER));
+      drawWeather(wx + pad, y + pad, ww - 2 * pad, lastH - 2 * pad);
+      touch.add(Rect{wx, y, ww, lastH}, WEATHER, TouchRegistry::Item);
     }
   }
 
@@ -529,20 +525,177 @@ void InkHomeActivity::render(RenderLock&&) {
   firstRefresh_ = HalDisplay::FAST_REFRESH;
 }
 
-// Minutes read on each of the last seven days, today on the right, with the reading streak.
-void InkHomeActivity::drawWeek(int x, int y, int w, int h) const {
+// The book card's content: its cover, the overline, title (three lines at most), author and progress.
+void InkHomeActivity::drawContinue(const int x, const int y, const int w, const int h, const int textH) const {
   const auto& t = inkTheme(renderer);
-  const int labelTop = y;
-  ink::overline(renderer, t, x, labelTop, tr(STR_INK_SEVEN_DAYS));
+  const int coverY = y + (h - continueCover_.h) / 2;
+  const int tx = x + continueCover_.w + t.gap;
+  const int tw = x + w - tx;
+  int ty = ink::overline(renderer, t, tx, y + (h - textH) / 2, tr(STR_INK_CONTINUE));
+  if (books_.empty()) {
+    renderer.fillRectDither(x, coverY, continueCover_.w, continueCover_.h, Color::LightGray);
+    renderer.drawRect(x, coverY, continueCover_.w, continueCover_.h, 1, true);
+    ink::textFit(renderer, t.cardTitle, tx, ty, tr(STR_INK_NO_BOOK), tw);
+    ty += renderer.getLineHeight(t.cardTitle.id);
+    ink::textFit(renderer, t.secondary, tx, ty, tr(STR_INK_NO_BOOK_HINT), tw);
+    return;
+  }
+  const auto& book = books_[0];
+  if (!drawCover(book.book, x, coverY, continueCover_.w, continueCover_.h)) {
+    drawCoverPlaceholder(book.book, x, coverY, continueCover_.w, continueCover_.h);
+  }
+  const auto lines = renderer.wrappedText(
+      t.cardTitle.id, book.book.title.empty() ? book.book.path.c_str() : book.book.title.c_str(), tw, 3,
+      t.cardTitle.style);
+  for (const auto& line : lines) {
+    ink::text(renderer, t.cardTitle, tx, ty, line.c_str());
+    ty += renderer.getLineHeight(t.cardTitle.id);
+  }
+  if (!book.book.author.empty()) ink::textFit(renderer, t.secondary, tx, ty, book.book.author.c_str(), tw);
+  ty += renderer.getLineHeight(t.secondary.id) + t.gap / 2;
+  if (RecentBookProgress::hasPercent(book.percent)) {
+    char percent[8];
+    snprintf(percent, sizeof(percent), "%d%%", static_cast<int>(book.percent + 0.5f));
+    const int pw = ink::textWidth(renderer, t.secondary, percent);
+    const int cy = ty + renderer.getLineHeight(t.secondary.id) / 2;
+    const int barH = ink::mm(t, 1.2f);
+    ink::progressBar(renderer, t, tx, cy - barH / 2, tw - pw - t.pad, barH, static_cast<int>(book.percent * 10.0f));
+    ink::text(renderer, t.secondary, x + w - pw, ty, percent);
+  }
+}
+
+// Reading: the overline with the streak; today's minutes large on the left with the week's average under them; the
+// last seven days as bars on the right.
+void InkHomeActivity::drawReading(const int x, const int y, const int w, const int h) const {
+  const auto& t = inkTheme(renderer);
+  const int captionH = renderer.getLineHeight(t.caption.id);
+  ink::overline(renderer, t, x, y, tr(STR_INK_READING_OVERLINE));
   if (streak_ > 0) {
     char streak[40];
     snprintf(streak, sizeof(streak), tr(STR_INK_STREAK), static_cast<unsigned>(streak_));
     ink::text(renderer, t.secondary, x + w - ink::textWidth(renderer, t.secondary, streak),
-              labelTop + renderer.getLineHeight(t.caption.id) - renderer.getLineHeight(t.secondary.id), streak);
+              y + captionH - renderer.getLineHeight(t.secondary.id), streak);
   }
+  const int top = y + captionH + t.gap / 2;
+  const int bodyH = y + h - top;
+  const int leftW = w * 9 / 20;
+
+  // "23 min today" on one line (the number large), the week's average under it.
+  char minutes[12];
+  snprintf(minutes, sizeof(minutes), "%lu", static_cast<unsigned long>(hasToday_ ? (todaySeconds_ + 30) / 60 : 0));
+  const ink::Font big{t.title.id, EpdFontFamily::BOLD};
+  const int bigH = renderer.getLineHeight(big.id);
+  const int avgH = hasAverage_ ? captionH : 0;
+  int ty = top + std::max(0, (bodyH - bigH - avgH) / 2);
+  ink::text(renderer, big, x, ty, minutes);
+  const int unitX = x + ink::textWidth(renderer, big, minutes) + t.gap / 2;
+  // The unit sits on the number's baseline: both lines' bottoms aligned, less the smaller face's descent.
+  const int unitY = ty + bigH - renderer.getLineHeight(t.secondary.id) -
+                    (renderer.getLineHeight(big.id) - renderer.getLineHeight(t.secondary.id)) / 6;
+  ink::textFit(renderer, t.secondary, unitX, unitY, tr(STR_INK_MIN_TODAY), x + leftW - t.gap - unitX);
+  ty += bigH;
+  if (hasAverage_) {
+    char average[40];
+    snprintf(average, sizeof(average), tr(STR_INK_WEEK_AVERAGE), static_cast<unsigned>((averageSeconds_ + 30) / 60));
+    ink::textFit(renderer, t.caption, x, ty, average, leftW - t.gap);
+  }
+  drawWeek(x + leftW, top, w - leftW, bodyH);
+}
+
+// The companion card's content: overline, the leader's art, its name, then level, XP bar and XP; a line for waiting
+// trainers.
+void InkHomeActivity::drawCompanion(const int x, const int y, const int w, const int h) const {
+  const auto& t = inkTheme(renderer);
+  const int petSize = ink::mm(t, 7.0f);
+  const int bodyTop = ink::overline(renderer, t, x, y, tr(STR_INK_POKEMON_OVERLINE)) + t.gap / 2;
+  const int bodyH = std::max(petSize, renderer.getLineHeight(t.cardTitle.id) + renderer.getLineHeight(t.secondary.id));
+  const int artY = bodyTop + (bodyH - petSize) / 2;
+#if defined(CROSSINK_ENABLE_POKEMON)
+  char artPath[64]{};
+  if (speciesId_ == 0 ||
+      !inkDrawPixelArt(renderer, pokemon::pokemonSpeciesArtPath(speciesId_, true, artPath, sizeof(artPath)), x, artY,
+                       petSize, petSize)) {
+    ink::icon(renderer, ink::Icon::Pokemon, x + petSize / 2, artY + petSize / 2, petSize, t.border);
+  }
+#endif
+  const int tx = x + petSize + t.gap / 2, tw = x + w - tx;
+  int ty = bodyTop + (bodyH - renderer.getLineHeight(t.cardTitle.id) - renderer.getLineHeight(t.secondary.id)) / 2;
+  if (speciesId_ == 0) {
+    ink::textFit(renderer, t.body, tx, ty, tr(STR_INK_PICK_STARTER), tw);
+  } else {
+    ink::textFit(renderer, t.cardTitle, tx, ty, petName_.c_str(), tw);
+    ty += renderer.getLineHeight(t.cardTitle.id);
+    char level[16];
+    snprintf(level, sizeof(level), "Lv %d", petLevel_);
+    const int lw = ink::textWidth(renderer, t.secondary, level);
+    ink::text(renderer, t.secondary, tx, ty, level);
+    char xp[32];
+    if (petRequired_ == 0) {
+      snprintf(xp, sizeof(xp), "%s", tr(STR_INK_MAX_LEVEL));
+    } else {
+      snprintf(xp, sizeof(xp), "%lu/%lu", static_cast<unsigned long>(petEarned_),
+               static_cast<unsigned long>(petRequired_));
+    }
+    const int xw = ink::textWidth(renderer, t.secondary, xp);
+    const int cy = ty + renderer.getLineHeight(t.secondary.id) / 2;
+    const int barH = ink::mm(t, 1.2f);
+    const int barW = tw - lw - xw - t.gap;
+    const int permille = petRequired_ ? static_cast<int>(1000ull * petEarned_ / petRequired_) : 1000;
+    if (barW > t.gap) ink::progressBar(renderer, t, tx + lw + t.gap / 2, cy - barH / 2, barW, barH, permille);
+    ink::text(renderer, t.secondary, tx + tw - xw, ty, xp);
+  }
+  if (trainersWaiting_ > 0) {
+    char label[64];
+    if (trainersWaiting_ == 1) {
+      snprintf(label, sizeof(label), "%s", tr(STR_INK_TRAINER_WAITING));
+    } else {
+      snprintf(label, sizeof(label), tr(STR_INK_TRAINERS_WAITING), trainersWaiting_);
+    }
+    const ink::Font bold{t.secondary.id, EpdFontFamily::BOLD};
+    ink::textFit(renderer, bold, x, bodyTop + bodyH, label, w);
+  }
+  (void)h;
+}
+
+// The weather card's content (Desk's last forecast): overline, the sky's glyph with the temperature (and the sky's
+// name where it fits), then the day's range and the forecast's time.
+void InkHomeActivity::drawWeather(const int x, const int y, const int w, const int h) const {
+#if CROSSINK_DESK
+  const auto& t = inkTheme(renderer);
+  const int top = ink::overline(renderer, t, x, y, tr(STR_INK_WEATHER_OVERLINE)) + t.gap / 2;
+  const int titleH = renderer.getLineHeight(t.cardTitle.id);
+  const int secondaryH = renderer.getLineHeight(t.secondary.id);
+  const int petSize = ink::mm(t, 7.0f);
+  const int bodyH = std::max(petSize, titleH + secondaryH);
+  int ty = top + (bodyH - titleH - secondaryH) / 2;
+  const int icon = titleH;
+  drawWeatherSkyIcon(renderer, x, ty, icon, weather_.sky, weather_.isDay);
+  char temp[12];
+  snprintf(temp, sizeof(temp), "%d°", static_cast<int>(weather_.tempC));
+  const ink::Font tempFont{t.cardTitle.id, EpdFontFamily::BOLD};
+  ink::text(renderer, tempFont, x + icon + t.gap / 2, ty, temp);
+  const int skyX = x + icon + t.gap / 2 + ink::textWidth(renderer, tempFont, temp) + t.gap / 2;
+  const char* sky = weatherSkyText(weather_.sky);
+  if (skyX + ink::textWidth(renderer, t.secondary, sky) <= x + w) {
+    ink::text(renderer, t.secondary, skyX, ty + (titleH - secondaryH) / 2, sky);
+  }
+  ty += titleH;
+  char range[40];
+  snprintf(range, sizeof(range), tr(STR_INK_WEATHER_UPDATED), static_cast<int>(weather_.tempMin),
+           static_cast<int>(weather_.tempMax), weatherTime_);
+  ink::textFit(renderer, t.secondary, x, ty, range, w);
+  (void)h;
+#else
+  (void)x, (void)y, (void)w, (void)h;
+#endif
+}
+
+// Minutes read on each of the last seven days as bars, today (on the right) solid, with the day names under them.
+void InkHomeActivity::drawWeek(int x, int y, int w, int h) const {
+  const auto& t = inkTheme(renderer);
   const int dayH = renderer.getLineHeight(t.caption.id);
   const int valueH = renderer.getLineHeight(t.caption.id);
-  const int barsTop = labelTop + renderer.getLineHeight(t.caption.id) + t.gap / 2 + valueH;
+  const int barsTop = y + valueH;
   const int barsBottom = y + h - dayH - t.gap / 4;
   const int barMax = barsBottom - barsTop;
   if (barMax < ink::mm(t, 4.0f)) return;
@@ -573,9 +726,12 @@ void InkHomeActivity::drawWeek(int x, int y, int w, int h) const {
         renderer.fillRectDither(cx - barW / 2, barsBottom - barH, barW, barH, Color::DarkGray);
         renderer.drawRect(cx - barW / 2, barsBottom - barH, barW, barH, t.hairline, true);
       }
-      char minutes[12];
-      snprintf(minutes, sizeof(minutes), "%lu", static_cast<unsigned long>((seconds + 30) / 60));
-      ink::textCentred(renderer, t.caption, cx - slot / 2, slot, barsBottom - barH - valueH / 2, minutes);
+      // A few seconds draw a stub of a bar but no "0" over it.
+      if (seconds >= 30) {
+        char minutes[12];
+        snprintf(minutes, sizeof(minutes), "%lu", static_cast<unsigned long>((seconds + 30) / 60));
+        ink::textCentred(renderer, t.caption, cx - slot / 2, slot, barsBottom - barH - valueH / 2, minutes);
+      }
     }
     const char* name = names[weekDay_[i] % 7] ? names[weekDay_[i] % 7] : "";
     const ink::Font f{t.caption.id, today ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
