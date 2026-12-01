@@ -19,7 +19,8 @@ listed. "Built" in inkdesk means compiled and host-tested; "on the device" means
 
 docs/development/metalio-e-ink4-plus.md lists them as left out; the vendor firmware runs all of them.
 
-- [ ] **Bluetooth page turners.** NimBLE-Arduino does not build on IDF 6; the vendor uses IDF's own NimBLE host
+- [ ] **Bluetooth page turners.** Started 1 December 2026: built on IDF's own NimBLE host through
+      `freeink-sdk/libs/network/NimBLEIdf`, not yet tried on the unit. NimBLE-Arduino does not build on IDF 6; the vendor uses IDF's own NimBLE host
       (`main/boards/common/bluetooth/ble_page_turner.cc`, ~1,300 lines) with button maps for five remotes: Free 2,
       Free3-R, Smart 1-E, HBTR002-X, HBTR003-X (`*_buttons.h`). The maps could also become named presets in
       `src/BluetoothInput.*` on the X3/X4 Pro, so those remotes work without learning their buttons.

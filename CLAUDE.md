@@ -7,6 +7,16 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-01, v2.2.0 + unreleased Inkdex UI)
 
+- Bluetooth on the Metalio Plus (2026-12-01, feat/metalio-plus ce790cf0d, built, NOT yet flashed or tried): NimBLE-Arduino
+  2.5.1/2.6.0 cannot work on the S31 (IDF 6): patched past its porting layer it fails to link (its host duplicates the
+  framework libbt.a's NimBLE host, `na_hci_transport_*` missing). `freeink-sdk/libs/network/NimBLEIdf` is a shim with the
+  NimBLE-Arduino API BleKeyboardHost uses (same shapes as its host test's stub) on IDF's own host: `nimble_port_init`
+  (starts the controller too), `ble_store_config_init` (bonds in NVS `nimble_bond`, which PlusNvsGuard leaves writable),
+  blocking ops as a ticket + semaphore per client, a disconnect releases them, 16-bit UUIDs only, one client. The Plus
+  env lists BleKeyboardHost + NimBLEIdf and `-DCROSSINK_BLUETOOTH=1 -DFREEINK_CAP_BLE_HID_HOST=1` (not
+  `${bluetooth.build_flags}`). Flash 87.0%. To check on the unit: Settings > System > Bluetooth scan/pair, page turns,
+  Desk's `bt::pauseForWifi`/resume (a second `nimble_port_init` after deinit is untried on the S31), internal RAM with
+  the radio up. Later: the vendor's five remote button maps as presets (docs/development/inkdesk-backlog.md).
 - Latest session (2026-12-01, later, branch feat/metalio-plus, local commits after main 1f4eb3a68, not pushed): the
   Inkdex UI checked on the user's X4 Pro by driving it from the host (see "Driving a reader over USB serial" below).
   Fixed on the way: Library covers on the X4 Pro (PSRAM counted), a second grid row, Reading counted hidden files,
@@ -350,6 +360,8 @@ is in git history (before 2026-10-08).
     keys, cover keys, FT6336U reset/config repair), I2cBusLock.h (Plus bus lock + `i2cReadFailed` bus rebuild,
     used by Rtc/BatteryMonitor), SdmmcBlockDevice.cpp, SDCardManager.cpp, PowerManager.cpp, FrontlightManager.cpp,
     ContentProtection's WolfsslCrypto.cpp (PSA RSA keygen on mbedTLS 4).
+  - `libs/network/NimBLEIdf` (new, S31 only): NimBLE-Arduino's API subset on IDF's NimBLE host; BoardConfig.h's
+    S31 `#error` for FREEINK_CAP_BLE_HID_HOST removed.
   - FreeInkUI `ListProps::endPadding` (lists/list.h): the trailing side's padding when it differs from
     `sidePadding` (Pokemon art rows pad the leading side only, so subtitles get the width).
   - `InputManager::pollFt6336u` sets `touchMovedBeyondTapReleaseSlop` like the other touch drivers (without it
