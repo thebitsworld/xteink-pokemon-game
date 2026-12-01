@@ -2,6 +2,8 @@
 
 #include <InkUi.h>
 
+#include <cstddef>
+
 class GfxRenderer;
 class MappedInputManager;
 
@@ -25,6 +27,8 @@ void drawInkBrandScreen(const GfxRenderer& renderer, const char* status);
 
 // Status line of every new-UI screen: RTC time (and date once synced) left, battery right.
 void drawInkStatusBar(const GfxRenderer& renderer);
+// The status line's two texts, for screens that draw it somewhere else (headers drawn through the theme layer).
+void formatInkStatus(char* left, size_t leftSize, char* right, size_t rightSize);
 
 // Tab bar/strip index the new Home opens once it is entered (set by screens that host the tab bar).
 void setInkPendingTab(int tab);

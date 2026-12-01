@@ -658,6 +658,8 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
       const uint8_t storedDefault = sleepScreenModeToStorage(fieldDefault);
       const uint8_t storedValue = doc[info.key] | storedDefault;
       value = sleepScreenStorageToMode(storedValue);
+      // The Dashboard sleep screen left with CrossInk's themes: it is now the book card with stats.
+      if (value == DASHBOARD_SLEEP) value = MINIMAL_STATS_SLEEP;
       if (sleepScreenModeToStorage(value) != storedValue) needsResave = true;
       this->*(info.valuePtr) = value;
       return;
@@ -1189,6 +1191,7 @@ bool CrossPointSettings::loadFromBinaryFile() {
     uint8_t storedSleepScreen = sleepScreenModeToStorage(sleepScreen);
     readAndValidate(inputFile, storedSleepScreen, SLEEP_SCREEN_STORAGE_ORDER_COUNT);
     sleepScreen = sleepScreenStorageToMode(storedSleepScreen);
+    if (sleepScreen == DASHBOARD_SLEEP) sleepScreen = MINIMAL_STATS_SLEEP;
     if (++settingsRead >= fileSettingsCount) break;
     serialization::readPod(inputFile, extraParagraphSpacing);
     if (++settingsRead >= fileSettingsCount) break;

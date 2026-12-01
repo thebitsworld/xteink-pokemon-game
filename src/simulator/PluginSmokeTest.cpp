@@ -18,7 +18,6 @@
 
 #include "OpdsServerStore.h"
 #include "activities/ActivityManager.h"
-#include "activities/home/HomeActivity.h"
 #include "activities/network/NetworkModeSelectionActivity.h"
 #include "activities/plugins/PluginCatalogActivity.h"
 #include "activities/util/DetailsActivity.h"
@@ -135,29 +134,7 @@ struct PluginCatalogSmokeTest {
     }
     if (phase == -7) {
       require(activityManager.isCurrentActivityNamed("Home"), "Full Home menu fixture");
-      auto& home = *static_cast<HomeActivity*>(activityManager.simulatorCurrentActivity());
-      {
-        RenderLock lock;
-        home.hasReadingStats = home.hasBookmarks = true;
-        home.selectorIndex = 0;
-        require(home.getMenuItemCount() == 7, "OPDS still occupies a Home row");
-      }
-      capture(home, "home-all-actions");
-#if CROSSINK_APP_CAP_TOUCH
-      bool settingsVisible = false;
-      {
-        RenderLock lock;
-        for (int y = 0; y < renderer.getScreenHeight() && !settingsVisible; y += 4)
-          for (int x = 0; x < renderer.getScreenWidth(); x += 4) {
-            int id = -1;
-            if (TouchRegistry::getInstance().hitTest(x, y, TouchRegistry::Item, id) && id == 6) {
-              settingsVisible = true;
-              break;
-            }
-          }
-      }
-      require(settingsVisible, "Settings missing from first Home page");
-#endif
+      // The old Home and its action rows left with CrossInk's themes.
       // Two servers exercise the existing picker without making a network request.
       if (OPDS_STORE.getCount() < 2)
         require(OPDS_STORE.addServer({"Second OPDS", "https://second.example.invalid"}), "Second OPDS fixture");
@@ -365,62 +342,10 @@ struct PluginCatalogSmokeTest {
     }
     if (phase == -3) {
       if (!activityManager.isCurrentActivityNamed("Home")) return;
-      auto& home = *static_cast<HomeActivity*>(activityManager.simulatorCurrentActivity());
       {
         RenderLock lock;
-        require(home.hasPlugins, "Home lost Plugins");
-        require(home.getMenuItemCount() == 5, "Home menu count lost an action");
+        activityManager.goToPlugins();  // the old Home's Plugins row
       }
-      capture(home, ("home-theme-" + std::to_string(homePass / 2)).c_str());
-      if (homePass % 2 == 0 || !mappedInputManager.hasTouch()) {
-        mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
-        // Carousel intentionally ignores physical Confirm when touch hardware exists.
-        if (SETTINGS.uiTheme == CrossPointSettings::LYRA_CAROUSEL && mappedInputManager.hasTouchHardware()) {
-          RenderLock lock;
-          home.onPluginsOpen();
-        } else {
-          RenderLock lock;
-          home.loop();
-        }
-        mappedInputManager.simulatorClearInputFrame();
-      }
-#if CROSSINK_APP_CAP_TOUCH
-      else {
-        int tapX = -1, tapY = -1;
-        {
-          RenderLock lock;
-          const int target = home.minimalMenuOpen ? home.minimalMenuIndex : 2;
-          for (int y = 0; y < renderer.getScreenHeight() && tapX < 0; y += 4) {
-            for (int x = 0; x < renderer.getScreenWidth(); x += 4) {
-              int id = -1;
-              freeink::ui::Interaction hit;
-              const bool found =
-                  home.coverGridUi
-                      ? (home.coverGridUi->app.hitPublished(x, y, 1, hit) && hit.value == home.selectorIndex)
-                      : (TouchRegistry::getInstance().hitTest(x, y, TouchRegistry::Item, id) && id == target);
-              if (found) {
-                tapX = x;
-                tapY = y;
-                break;
-              }
-            }
-          }
-        }
-        require(tapX >= 0, "Home Plugins has no touch target");
-        mappedInputManager.simulatorInjectTouchDown(tapX, tapY);
-        {
-          RenderLock lock;
-          home.loop();
-        }
-        mappedInputManager.simulatorClearInputFrame();
-        mappedInputManager.simulatorInjectTouchRelease(tapX, tapY);
-        {
-          RenderLock lock;
-          home.loop();
-        }
-        mappedInputManager.simulatorClearInputFrame();
-      }
-#endif
       phase = -2;
       return;
     }

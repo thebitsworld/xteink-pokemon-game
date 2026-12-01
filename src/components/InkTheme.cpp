@@ -50,7 +50,7 @@ const ink::Theme& inkTheme(const GfxRenderer& renderer) {
   theme = ink::themeFor(device, CROSSINK_APP_CAP_TOUCH != 0, fonts);
   built = true;
   // Screens drawn through the theme layer (GUI.*) take the same sizes.
-  UITheme::getInstance().useInkMetrics(InkdexTheme::metricsFor(theme));
+  UITheme::getInstance().useInkMetrics(InkdexTheme::metricsFor(theme, renderer));
   return theme;
 }
 
@@ -64,16 +64,22 @@ void drawInkBrandScreen(const GfxRenderer& renderer, const char* status) {
   if (status && *status) ink::textCentred(renderer, t.caption, 0, sw, sh - ink::mm(t, 8.0f), status, true);
 }
 
-void drawInkStatusBar(const GfxRenderer& renderer) {
-  char clock[48] = "";
-  if (halClock.isAvailable()) halClock.formatTime(clock, sizeof(clock), SETTINGS.clockUtcOffsetQ, SETTINGS.clockFormat == 1);
+void formatInkStatus(char* left, const size_t leftSize, char* right, const size_t rightSize) {
+  if (leftSize == 0 || rightSize == 0) return;
+  left[0] = '\0';
+  if (halClock.isAvailable()) halClock.formatTime(left, leftSize, SETTINGS.clockUtcOffsetQ, SETTINGS.clockFormat == 1);
   char date[32];
   if (formatHeaderDateText(date, sizeof(date))) {
-    const size_t used = strlen(clock);
-    snprintf(clock + used, sizeof(clock) - used, "%s%s", used ? " · " : "", date);
+    const size_t used = strlen(left);
+    snprintf(left + used, leftSize - used, "%s%s", used ? " · " : "", date);
   }
+  snprintf(right, rightSize, "%u%%", static_cast<unsigned>(powerManager.getBatteryPercentage()));
+}
+
+void drawInkStatusBar(const GfxRenderer& renderer) {
+  char clock[48];
   char battery[8];
-  snprintf(battery, sizeof(battery), "%u%%", static_cast<unsigned>(powerManager.getBatteryPercentage()));
+  formatInkStatus(clock, sizeof(clock), battery, sizeof(battery));
   ink::statusBar(renderer, inkTheme(renderer), clock, battery);
 }
 

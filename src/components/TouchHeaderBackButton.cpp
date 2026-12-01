@@ -1,5 +1,6 @@
 #include "TouchHeaderBackButton.h"
 
+#include <string>
 #include <FreeInkUIIcon.h>
 
 #include <algorithm>
@@ -145,17 +146,23 @@ void draw(GfxRenderer& renderer, fui::GfxRendererTarget& target, const Rect& hea
     const auto& b = back.iconRect;
     renderer.drawRoundedRect(b.x, b.y, b.width, b.height, t.border, t.radius, true);
     ink::icon(renderer, ink::Icon::Back, b.x + b.width / 2, b.y + b.height / 2, b.height / 2, t.border);
-    const int reservedRight = rightReserve > 0 ? rightReserve : 0;
-    const int titleWidth = std::max(0, header.x + header.width - t.margin - reservedRight - back.titleX);
+    const bool hasSubtitle = subtitle && *subtitle;
+    // The reserve was the old header's room for its subtitle; here the subtitle shares the title line.
+    const int reservedRight = rightReserve > 0 && !hasSubtitle ? rightReserve : 0;
+    int titleWidth = std::max(0, header.x + header.width - t.margin - reservedRight - back.titleX);
     const int cy = b.y + b.height / 2;
-    if (subtitle && *subtitle) {
-      const int lh = renderer.getLineHeight(t.cardTitle.id);
-      const int top = cy - (lh + renderer.getLineHeight(t.caption.id)) / 2;
-      ink::textFit(renderer, t.cardTitle, back.titleX, top, title, titleWidth);
-      ink::textFit(renderer, t.caption, back.titleX, top + lh, subtitle, titleWidth);
-    } else {
-      ink::textFit(renderer, t.title, back.titleX, ink::textTopForCentre(renderer, t.title, cy), title, titleWidth);
+    // A subtitle (a count, a status) sits at the right end of the title line in the secondary face; the title keeps
+    // the room it needs and the subtitle takes what is left (at least a third of the line).
+    if (hasSubtitle) {
+      const int right = header.x + header.width - t.margin;
+      const int titleNeeds = ink::textWidth(renderer, t.title, title ? title : "");
+      const int subMax = std::max(titleWidth / 3, titleWidth - titleNeeds - t.gap);
+      const std::string sub = renderer.truncatedText(t.secondary.id, subtitle, subMax, t.secondary.style);
+      const int subW = ink::textWidth(renderer, t.secondary, sub.c_str());
+      ink::text(renderer, t.secondary, right - subW, ink::textTopForCentre(renderer, t.secondary, cy), sub.c_str());
+      titleWidth = std::max(0, std::min(titleWidth, right - subW - t.gap - back.titleX));
     }
+    ink::textFit(renderer, t.title, back.titleX, ink::textTopForCentre(renderer, t.title, cy), title, titleWidth);
     renderer.fillRect(header.x + t.margin, header.y + header.height - t.border, header.width - 2 * t.margin, t.border,
                       true);
     return;

@@ -29,6 +29,8 @@
 #include "../reader/BookStatsView.h"
 #include "../reader/EpubReaderActivity.h"
 #include "../reader/EpubReaderUtils.h"
+#include "../reader/GlobalReadingStats.h"
+#include "../reader/ReadingStatsUtils.h"
 #include "../reader/TxtReaderActivity.h"
 #include "../reader/XtcReaderActivity.h"
 #include "AppCapabilities.h"
@@ -41,8 +43,6 @@
 #include "activities/reader/ReaderUtils.h"
 #include "components/InkTheme.h"
 #include "components/UITheme.h"
-#include "components/themes/dashboard/DashboardTheme.h"
-#include "components/themes/minimal/MinimalTheme.h"
 #include "fontIds.h"
 #include "images/Logo120.h"
 #include "images/MoonIcon.h"
@@ -618,15 +618,13 @@ void SleepActivity::onEnter() {
     case (CrossPointSettings::SLEEP_SCREEN_MODE::OVERLAY):
       return renderOverlaySleepScreen();
     case (CrossPointSettings::SLEEP_SCREEN_MODE::READING_STATS_SLEEP):
-      if (!BookStatsTracking::isEnabled(bookStatsCachePathFor(recentBookPath))) return renderMinimalSleepScreen();
+      if (!BookStatsTracking::isEnabled(bookStatsCachePathFor(recentBookPath))) return renderBookCardSleepScreen(false);
       return renderReadingStatsSleepScreen();
     case (CrossPointSettings::SLEEP_SCREEN_MODE::MINIMAL_SLEEP):
-      return renderMinimalSleepScreen();
+      return renderBookCardSleepScreen(false);
     case (CrossPointSettings::SLEEP_SCREEN_MODE::MINIMAL_STATS_SLEEP):
-      if (!BookStatsTracking::isEnabled(bookStatsCachePathFor(recentBookPath))) return renderMinimalSleepScreen();
-      return renderMinimalStatsSleepScreen();
-    case (CrossPointSettings::SLEEP_SCREEN_MODE::DASHBOARD_SLEEP):
-      return renderDashboardSleepScreen();
+    case (CrossPointSettings::SLEEP_SCREEN_MODE::DASHBOARD_SLEEP):  // the old Dashboard card: the same, with stats
+      return renderBookCardSleepScreen(true);
     default:
       return renderDefaultSleepScreen();
   }
@@ -999,73 +997,108 @@ void SleepActivity::renderReadingStatsSleepScreen() const {
   monochromeFrame = true;
 }
 
-void SleepActivity::renderMinimalSleepScreen() const {
+void SleepActivity::renderBookCardSleepScreen(const bool withStats) const {
   const std::string& path = currentBookPath.empty() ? APP_STATE.openEpubPath : currentBookPath;
   if (path.empty()) {
     return renderDefaultSleepScreen();
   }
 
   RecentBook book = recentBookForPath(path);
-  book.coverBmpPath = SleepCoverAssets::cachedMinimalCoverPathFor(path, renderer);
-  if (book.coverBmpPath.empty() && SleepCoverAssets::prepareMinimalCoverForPath(path, renderer)) {
-    book.coverBmpPath = SleepCoverAssets::cachedMinimalCoverPathFor(path, renderer);
+  std::string coverPath = SleepCoverAssets::cachedBookCardCoverPathFor(path, renderer);
+  if (coverPath.empty() && SleepCoverAssets::prepareBookCardCoverForPath(path, renderer)) {
+    coverPath = SleepCoverAssets::cachedBookCardCoverPathFor(path, renderer);
   }
 
+  const auto& t = inkTheme(renderer);
+  const int sw = renderer.getScreenWidth();
+  const Rect cover = SleepCoverAssets::bookCardCoverRect(renderer);
+  renderer.clearScreen();
+
+  // Cover: the thumbnail made at exactly this size, else a grey card with the Inkdex mark.
+  bool drawn = false;
+  if (!coverPath.empty() && cover.width > 0) {
+    const std::string thumb = FsHelpers::hasEpubExtension(path)
+                                  ? Epub(path, "/.crosspoint").getAdaptiveThumbBmpPath(cover.width, cover.height)
+                                  : UITheme::getCoverThumbPath(coverPath, cover.width, cover.height, false);
+    FsFile file;
+    if (!thumb.empty() && Storage.exists(thumb.c_str()) && Storage.openFileForRead("SLP", thumb, file)) {
+      Bitmap bitmap(file);
+      if (bitmap.parseHeaders() == BmpReaderError::Ok) {
+        const int bw = std::min(cover.width, static_cast<int>(bitmap.getWidth()));
+        const int bh = std::min(cover.height, static_cast<int>(bitmap.getHeight()));
+        const int bx = cover.x + (cover.width - bw) / 2, by = cover.y + (cover.height - bh) / 2;
+        drawn = renderer.drawBitmap(bitmap, bx, by, bw, bh);
+        if (drawn) renderer.drawRect(bx, by, bw, bh, t.border, true);
+      }
+      file.close();
+    }
+  }
+  if (!drawn && cover.width > 0) {
+    renderer.fillRectDither(cover.x, cover.y, cover.width, cover.height, Color::LightGray);
+    renderer.drawRoundedRect(cover.x, cover.y, cover.width, cover.height, t.border, t.radius, true);
+    ink::brandMark(renderer, cover.x + cover.width / 2, cover.y + cover.height / 2, cover.width / 3, true);
+  }
+
+  // Title, author, progress, and the reading stats line.
+  const int textW = std::max(cover.width, sw * 3 / 4);
+  const int textX = (sw - textW) / 2;
+  int y = cover.y + cover.height + t.gap * 2;
+  const std::string title = book.title.empty() ? path.substr(path.find_last_of('/') + 1) : book.title;
+  const int titleLh = renderer.getLineHeight(t.cardTitle.id);
+  for (const auto& line : renderer.wrappedText(t.cardTitle.id, title.c_str(), textW, 2, t.cardTitle.style)) {
+    ink::textCentred(renderer, t.cardTitle, textX, textW, y + titleLh / 2, line.c_str());
+    y += titleLh;
+  }
+  const int secLh = renderer.getLineHeight(t.secondary.id);
+  if (!book.author.empty()) {
+    const auto author = renderer.truncatedText(t.secondary.id, book.author.c_str(), textW);
+    ink::textCentred(renderer, t.secondary, textX, textW, y + secLh / 2, author.c_str());
+    y += secLh;
+  }
+
+  const float percent = RecentBookProgress::loadPercent(book);
   const BookReadingStats bookStats = loadBookStatsForPath(path);
-  const float progressPercent = RecentBookProgress::loadPercent(book);
-  MinimalTheme theme;
-  theme.drawSleepScreen(renderer, book,
-                        BookStatsTracking::isEnabled(bookStatsCachePathFor(path)) ? &bookStats : nullptr,
-                        progressPercent, sleepCoverFilterInvertsGeneratedScreen());
-  renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
-  monochromeFrame = true;
-}
-
-void SleepActivity::renderMinimalStatsSleepScreen() const {
-  const std::string& path = currentBookPath.empty() ? APP_STATE.openEpubPath : currentBookPath;
-  if (path.empty()) {
-    return renderDefaultSleepScreen();
+  const bool tracked = BookStatsTracking::isEnabled(bookStatsCachePathFor(path));
+  y += t.gap;
+  if (percent >= 0.0f) {
+    const int barW = cover.width > 0 ? cover.width : textW;
+    const int barX = (sw - barW) / 2;
+    const int barH = ink::mm(t, 1.6f);
+    const int permille = std::clamp(static_cast<int>(percent * 10.0f + 0.5f), 0, 1000);
+    ink::progressBar(renderer, t, barX, y, barW, barH, permille);
+    y += barH + t.gap / 2;
+    char left[40] = "";
+    if (tracked && bookStats.totalReadingSeconds > 0) {
+      BookReadingStats::formatDuration(bookStats.totalReadingSeconds, left, sizeof(left));
+    }
+    char right[12];
+    snprintf(right, sizeof(right), "%d%%", (permille + 5) / 10);
+    ink::text(renderer, t.secondary, barX, y, left);
+    ink::text(renderer, t.secondary, barX + barW - ink::textWidth(renderer, t.secondary, right), y, right);
+    y += secLh;
   }
 
-  RecentBook book = recentBookForPath(path);
-  book.coverBmpPath = SleepCoverAssets::cachedMinimalCoverPathFor(path, renderer, true);
-  if (book.coverBmpPath.empty() && SleepCoverAssets::prepareMinimalCoverForPath(path, renderer, true)) {
-    book.coverBmpPath = SleepCoverAssets::cachedMinimalCoverPathFor(path, renderer, true);
+  if (withStats && tracked) {
+    const GlobalReadingStats globalStats = GlobalReadingStats::load();
+    ReadingStatsDateTime today;
+    const uint16_t streak =
+        getCurrentLocalReadingStatsDateTime(today) ? globalStats.currentReadingStreak(&today.date) : 0;
+    char total[40];
+    BookReadingStats::formatDuration(globalStats.totalReadingSeconds, total, sizeof(total));
+    char line[96];
+    if (streak > 0) {
+      char streakText[40];
+      snprintf(streakText, sizeof(streakText), tr(STR_STATS_DAY_STREAK_FORMAT), static_cast<unsigned>(streak));
+      snprintf(line, sizeof(line), "%s \xC2\xB7 %s", streakText, total);
+    } else {
+      snprintf(line, sizeof(line), "%s", total);
+    }
+    y += t.gap / 2;
+    const auto visible = renderer.truncatedText(t.caption.id, line, textW);
+    ink::textCentred(renderer, t.caption, textX, textW, y + renderer.getLineHeight(t.caption.id) / 2, visible.c_str());
   }
 
-  const BookReadingStats bookStats = loadBookStatsForPath(path);
-  const GlobalReadingStats globalStats = GlobalReadingStats::load();
-  const float progressPercent = RecentBookProgress::loadPercent(book);
-  MinimalTheme theme;
-  theme.drawStatsSleepScreen(renderer, book, &bookStats, &globalStats, progressPercent,
-                             sleepCoverFilterInvertsGeneratedScreen());
-  renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
-  monochromeFrame = true;
-}
-
-void SleepActivity::renderDashboardSleepScreen() const {
-  const std::string& path = currentBookPath.empty() ? APP_STATE.openEpubPath : currentBookPath;
-  if (path.empty()) {
-    return renderDefaultSleepScreen();
-  }
-
-  RecentBook book = recentBookForPath(path);
-  const std::string fallbackCoverPath = book.coverBmpPath;
-  book.coverBmpPath = SleepCoverAssets::cachedDashboardCoverPathFor(path, renderer);
-  if (book.coverBmpPath.empty() && SleepCoverAssets::prepareDashboardCoverForPath(path, renderer)) {
-    book.coverBmpPath = SleepCoverAssets::cachedDashboardCoverPathFor(path, renderer);
-  }
-  if (book.coverBmpPath.empty()) {
-    book.coverBmpPath = fallbackCoverPath;
-  }
-
-  const BookReadingStats bookStats = loadBookStatsForPath(path);
-  const GlobalReadingStats globalStats = GlobalReadingStats::load();
-  const float progressPercent = RecentBookProgress::loadPercent(book);
-  const std::string chapterTitle = loadChapterTitleForPath(path);
-  DashboardTheme theme;
-  theme.drawSleepScreen(renderer, book, &bookStats, &globalStats, progressPercent, chapterTitle.c_str(),
-                        sleepCoverFilterInvertsGeneratedScreen());
+  if (sleepCoverFilterInvertsGeneratedScreen()) renderer.invertScreen();
   renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
   monochromeFrame = true;
 }

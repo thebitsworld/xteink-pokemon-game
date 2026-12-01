@@ -37,6 +37,7 @@
 #include "activities/settings/TtfRenderOptionsActivity.h"
 #endif
 #include "components/DrawerHandle.h"
+#include "components/InkTheme.h"
 #include "components/ReaderBookSummary.h"
 #include "components/ReaderSliderHints.h"
 #include "components/SliderValue.h"
@@ -197,10 +198,11 @@ void drawReaderSliderRow(fui::Screen<MaxInteractions>& screen, const ReaderSlide
                               static_cast<int16_t>(rect.y - BUTTON_SLIDER_FOCUS_PADDING_Y),
                               static_cast<int16_t>(rect.width + BUTTON_SLIDER_FOCUS_PADDING_X * 2),
                               static_cast<int16_t>(rect.height + BUTTON_SLIDER_FOCUS_PADDING_Y * 2)};
-    if (row.editing)
-      screen.target().fill(focusRect, fui::Paint::dither(fui::Color::LightGray), 4);
-    else
-      screen.target().stroke(focusRect, fui::Paint::solid(fui::Color::Black), 1, 4);
+    // New UI focus ring: ink outline, thicker while the value is being changed.
+    const ink::Theme* t = inkThemeIfBuilt();
+    const uint8_t radius = t ? static_cast<uint8_t>(t->radius) : 4;
+    const uint8_t stroke = t ? static_cast<uint8_t>(row.editing ? t->focus : t->border) : (row.editing ? 3 : 1);
+    screen.target().stroke(focusRect, fui::Paint::solid(fui::Color::Black), stroke, radius);
   }
 
   const int16_t lineHeight = screen.target().lineHeight(labelStyle.font);
@@ -385,11 +387,22 @@ void drawDualReaderSliderRows(fui::Screen<MaxInteractions>& screen, const Reader
   screen.spacer(bottomPadding);
 }
 
+// New UI rows: the button cursor is a solid black square row; on touch the current choice gets an ink outline.
 void setDrawerSelectionStyle(fui::StyleSet& styles) {
   styles = fui::defaultListRowStyles();
-  styles.selected.background = fui::Paint::dither(fui::Color::LightGray);
-  styles.selected.foreground = fui::Paint::solid(fui::Color::Black);
-  styles.selected.radius = 4;
+  const ink::Theme* t = inkThemeIfBuilt();
+  if (t != nullptr && t->touch) {
+    styles.selected.background = fui::Paint::solid(fui::Color::White);
+    styles.selected.foreground = fui::Paint::solid(fui::Color::Black);
+    styles.selected.border = fui::Paint::solid(fui::Color::Black);
+    styles.selected.borderWidth = static_cast<uint8_t>(t->border);
+    styles.selected.radius = static_cast<uint8_t>(t->radius);
+  } else {
+    styles.selected.background = fui::Paint::solid(fui::Color::Black);
+    styles.selected.foreground = fui::Paint::solid(fui::Color::White);
+    styles.selected.radius = 0;
+  }
+  styles.focused = styles.selected;
 }
 
 uint16_t configureDrawerList(fui::ListProps& props, const fui::ThemeTokens& theme, const fui::Rect bounds) {
@@ -1076,8 +1089,7 @@ void EpubReaderDrawerActivity::buildDrawer(UiApp::ScreenType& screen) {
 void EpubReaderDrawerActivity::drawButtonBookHeader() {
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput, safe);
-  GUI.drawHeader(renderer, header, epub ? epub->getTitle().c_str() : "", nullptr, false, false, true);
-  GUI.drawDisplayStatusBar(renderer, header.y, &header);
+  GUI.drawHeader(renderer, header, epub ? epub->getTitle().c_str() : "", nullptr, false, true, true);
 
   char progress[96];
   formatReaderBookProgress(progress, sizeof(progress), chapterPage, chapterPageCount, chapterPageCountEstimated,
@@ -1104,12 +1116,13 @@ void EpubReaderDrawerActivity::buildTabBar(UiApp::ScreenType& screen, const fui:
   props.tabStyles = fui::plainStyles();
   props.tabStyles.selected.background = fui::Paint::solid(fui::Color::Black);
   props.tabStyles.selected.foreground = fui::Paint::solid(fui::Color::White);
-  props.tabStyles.selected.radius = 4;
+  const ink::Theme& t = inkTheme(renderer);
+  props.tabStyles.selected.radius = static_cast<uint8_t>(t.radius);
   if (!mappedInput.hasTouchHardware() && (state.pane != ReaderDrawerPane::Root || buttonFocusActive)) {
     props.tabStyles.selected.background = fui::Paint::solid(fui::Color::White);
     props.tabStyles.selected.foreground = fui::Paint::solid(fui::Color::Black);
     props.tabStyles.selected.border = fui::Paint::solid(fui::Color::Black);
-    props.tabStyles.selected.borderWidth = 1;
+    props.tabStyles.selected.borderWidth = static_cast<uint8_t>(t.border);
   }
   props.tabInset = fui::Insets{static_cast<int16_t>(4 + TAB_BAR_VERTICAL_PADDING), 4,
                                static_cast<int16_t>(8 + TAB_BAR_VERTICAL_PADDING), 4};
@@ -1199,6 +1212,7 @@ void EpubReaderDrawerActivity::buildRows(UiApp::ScreenType& screen) {
       toggle.checked = rowToggleValue(row);
       toggle.toggleAction = ACTION_ROW;
       toggle.toggleValue = static_cast<int16_t>(top + i);
+      applyInkToggle(toggle);
       screen.toggleRow(toggle, buttonDevice ? rowHeight : 0);
     } else {
       const fui::Rect rowBounds{screen.body().x, screen.body().y, screen.body().width, rowHeight};

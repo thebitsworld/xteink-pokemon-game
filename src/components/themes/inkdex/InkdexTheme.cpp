@@ -13,7 +13,6 @@
 #include "components/InkTheme.h"
 #include "components/TouchRegistry.h"
 #include "components/UITheme.h"
-#include "components/themes/lyra/LyraTheme.h"
 
 namespace {
 
@@ -42,8 +41,8 @@ void drawPageBar(const GfxRenderer& r, const ink::Theme& t, const int x, const i
 
 }  // namespace
 
-ThemeMetrics InkdexTheme::metricsFor(const ink::Theme& t) {
-  ThemeMetrics m = LyraMetrics::values;
+ThemeMetrics InkdexTheme::metricsFor(const ink::Theme& t, const GfxRenderer& renderer) {
+  ThemeMetrics m = InkdexMetrics::defaults;
   m.contentSidePadding = t.margin;
   m.listRowHeight = t.rowH;
   m.listWithSubtitleRowHeight = t.bigRowH;
@@ -52,6 +51,8 @@ ThemeMetrics InkdexTheme::metricsFor(const ink::Theme& t) {
   m.listInset = t.margin;
   m.listSidePadding = t.pad / 2;
   m.listTitleBold = false;
+  // Header: the status line, then the title line and a little air above the content's rule.
+  m.headerHeight = t.statusH + renderer.getLineHeight(t.title.id) + t.gap;
   m.headerSidePadding = t.margin;
   m.headerUnderlineSize = t.border;
   m.headerTitleAlign = 0;  // left
@@ -80,6 +81,39 @@ ThemeMetrics InkdexTheme::metricsFor(const ink::Theme& t) {
   m.textFieldNormalThickness = t.hairline;
   m.textFieldCursorThickness = t.border + 1;
   return m;
+}
+
+void InkdexTheme::drawHeader(const GfxRenderer& renderer, const Rect rect, const char* title, const char* subtitle,
+                             const bool readerContext, const bool showStatus, const bool filenameTitle) const {
+  (void)readerContext;
+  const auto& t = inkTheme(renderer);
+  renderer.fillRect(rect.x, rect.y, rect.width, rect.height, false);
+  const int left = std::max(rect.x, t.margin);
+  const int right = std::min(rect.x + rect.width, renderer.getScreenWidth() - t.margin);
+  if (showStatus) {
+    char clock[48];
+    char battery[8];
+    formatInkStatus(clock, sizeof(clock), battery, sizeof(battery));
+    const int y = ink::textTopForCentre(renderer, t.caption, rect.y + t.statusH / 2);
+    ink::text(renderer, t.caption, left, y, clock);
+    ink::text(renderer, t.caption, right - ink::textWidth(renderer, t.caption, battery), y, battery);
+  }
+  // Title and subtitle share the line under the status line, centred in what is left of the header.
+  const int lineTop = rect.y + t.statusH;
+  const int cy = lineTop + std::max(0, rect.y + rect.height - t.border - lineTop) / 2;
+  int titleRight = right;
+  if (subtitle != nullptr && subtitle[0] != '\0') {
+    const std::string sub = renderer.truncatedText(t.secondary.id, subtitle, (right - left) / 2, t.secondary.style);
+    const int sw = ink::textWidth(renderer, t.secondary, sub.c_str());
+    ink::text(renderer, t.secondary, right - sw, ink::textTopForCentre(renderer, t.secondary, cy), sub.c_str());
+    titleRight = right - sw - t.gap;
+  }
+  if (title != nullptr && title[0] != '\0') {
+    const ink::Font font{filenameTitle ? renderer.filenameFontId(t.title.id) : t.title.id, t.title.style};
+    ink::textFit(renderer, font, left, ink::textTopForCentre(renderer, font, cy), title, std::max(0, titleRight - left));
+    // The new UI's rule under a title: a hairline across the content width.
+    renderer.fillRect(left, rect.y + rect.height - t.hairline, right - left, t.hairline, true);
+  }
 }
 
 void InkdexTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, const char* btn2, const char* btn3,

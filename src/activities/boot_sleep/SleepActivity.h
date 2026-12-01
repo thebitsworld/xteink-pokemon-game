@@ -31,9 +31,8 @@ class SleepActivity final : public Activity {
   bool renderCustomSleepBmp(const std::string& path) const;
   void renderCoverSleepScreen() const;
   void renderReadingStatsSleepScreen() const;
-  void renderMinimalSleepScreen() const;
-  void renderMinimalStatsSleepScreen() const;
-  void renderDashboardSleepScreen() const;
+  // The current book as a card: cover, title, author, progress (with stats: total reading time and streak).
+  void renderBookCardSleepScreen(bool withStats) const;
   struct BitmapPlacement {
     int x, y, width, height;
     float cropX, cropY;

@@ -5,6 +5,9 @@
 #include <algorithm>
 
 #include "fontIds.h"
+#if CROSSINK_INK_UI
+#include "InkTheme.h"
+#endif
 
 namespace TouchActionButtons {
 
@@ -45,8 +48,17 @@ void draw(const GfxRenderer& renderer, const Layout& layout, const char* const* 
   for (uint8_t i = 0; i < layout.count; ++i) {
     const Rect& button = layout.buttons[i];
     const bool selected = static_cast<int>(i) == selectedIndex;
+    // New UI buttons: rounded, ink outline; the selected one in solid black.
+#if CROSSINK_INK_UI
+    const ink::Theme* t = inkThemeIfBuilt();
+    const int radius = t ? t->radius : 0;
+    const int border = t ? t->border : 1;
+    if (selected) renderer.fillRoundedRect(button.x, button.y, button.width, button.height, radius, Color::Black);
+    renderer.drawRoundedRect(button.x, button.y, button.width, button.height, border, radius, true);
+#else
     if (selected) renderer.fillRect(button.x, button.y, button.width, button.height, true);
     renderer.drawRect(button.x, button.y, button.width, button.height, true);
+#endif
     const char* label = labels[i] != nullptr ? labels[i] : "";
     const EpdFontFamily::Style style =
         static_cast<int>(i) == primaryIndex ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;

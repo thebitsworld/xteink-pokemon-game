@@ -22,6 +22,7 @@
 #include "WifiCredentialStore.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/TouchActionButtons.h"
+#include "components/InkTheme.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
@@ -1255,10 +1256,14 @@ void WifiSelectionActivity::render(RenderLock&&) {
   } else {
     GUI.drawHeader(renderer, header, tr(STR_WIFI_NETWORKS), countStr);
   }
-  GUI.drawSubHeader(renderer,
-                    Rect{screen.x, TouchHeaderBackButton::contentTop(renderer, mappedInput, screen.y), screen.width,
-                         metrics.tabBarHeight},
-                    cachedMacAddress.c_str());
+  {
+    // The station MAC under the header, as a quiet caption line.
+    const auto& t = inkTheme(renderer);
+    const int bandTop = TouchHeaderBackButton::contentTop(renderer, mappedInput, screen.y);
+    ink::textFit(renderer, t.caption, std::max(screen.x, t.margin),
+                 ink::textTopForCentre(renderer, t.caption, bandTop + metrics.tabBarHeight / 2),
+                 cachedMacAddress.c_str(), screen.width - 2 * t.margin);
+  }
 
   switch (state) {
     case WifiSelectionState::AUTO_CONNECTING:

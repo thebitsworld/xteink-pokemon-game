@@ -68,6 +68,17 @@ inline uint16_t configureUiList(freeink::ui::ListProps& props, const freeink::ui
   // two-line height and avoid overlapping the following item.
   if (props.labelText.maxLines > 1) props.rowHeight = std::max(props.rowHeight, tokens.rowHeight);
   if (props.rowGap < 0) props.rowGap = tokens.listRowGap;
+#if CROSSINK_INK_UI
+  // Switches in list rows: the new UI's rounded toggle, sized from the control height.
+  if (const auto* ink = inkThemeIfBuilt()) {
+    props.toggleHeight = static_cast<int16_t>(ink->controlH * 4 / 5);
+    props.toggleWidth = static_cast<int16_t>(props.toggleHeight * 9 / 5);
+    props.toggleRadius = static_cast<uint8_t>(props.toggleHeight / 2);
+    props.toggleKnobRadius = static_cast<uint8_t>(props.toggleHeight / 2);
+    props.toggleKnobInset = static_cast<int16_t>(ink->border + 2);
+    props.toggleBorderWidth = static_cast<uint8_t>(ink->border);
+  }
+#endif
   return freeink::ui::listVisibleRows(rect, props.rowHeight, props.rowGap);
 }
 
@@ -111,6 +122,18 @@ inline freeink::ui::StyleSet inkKeyStyles(const ink::Theme& t) {
   styles.disabled = normal;
   styles.disabled.border = fui::Paint::none();
   return styles;
+}
+
+// FreeInkUI switches drawn like the new UI's toggle: a rounded track with a round knob, sized from the control height.
+inline void applyInkToggle(freeink::ui::ToggleRowProps& props) {
+  const ink::Theme* t = inkThemeIfBuilt();
+  if (t == nullptr) return;
+  props.toggleHeight = static_cast<int16_t>(t->controlH * 4 / 5);
+  props.toggleWidth = static_cast<int16_t>(props.toggleHeight * 9 / 5);
+  props.radius = static_cast<uint8_t>(props.toggleHeight / 2);
+  props.knobRadius = static_cast<uint8_t>(props.toggleHeight / 2);
+  props.knobInset = static_cast<int16_t>(t->border + 2);
+  props.borderWidth = static_cast<uint8_t>(t->border);
 }
 #endif
 

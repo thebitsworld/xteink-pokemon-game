@@ -20,15 +20,9 @@
 #include "MappedInputManager.h"
 #include "RecentBooksStore.h"
 #include "components/themes/BaseTheme.h"
-#include "components/themes/dashboard/DashboardTheme.h"
 #if CROSSINK_INK_UI
 #include "components/themes/inkdex/InkdexTheme.h"
 #endif
-#include "components/themes/lyra/Lyra3CoversTheme.h"
-#include "components/themes/lyra/LyraCarouselTheme.h"
-#include "components/themes/lyra/LyraTheme.h"
-#include "components/themes/minimal/MinimalTheme.h"
-#include "components/themes/roundedraff/RoundedRaffTheme.h"
 #include "fontIds.h"
 
 namespace {
@@ -77,11 +71,7 @@ std::string addBmpSuffix(const std::string& path, const char* suffix) {
 
 UITheme UITheme::instance;
 
-#if CROSSINK_INK_UI
-UITheme::UITheme() : currentMetrics(&LyraMetrics::values), currentTheme(std::make_unique<InkdexTheme>()) {
-#else
-UITheme::UITheme() : currentMetrics(&LyraMetrics::values), currentTheme(std::make_unique<LyraTheme>()) {
-#endif
+UITheme::UITheme() : currentMetrics(&InkdexMetrics::defaults), currentTheme(std::make_unique<InkdexTheme>()) {
   // Static construction must not log or depend on cross-TU serial initialization;
   // main.cpp reloads the saved theme after setup.
   rebuildMetricVariants();
@@ -109,73 +99,21 @@ bool UITheme::hasCoverGridHome() {
   return SETTINGS.uiTheme == CrossPointSettings::UI_THEME::COVER_GRID && supportsCoverGrid();
 }
 
-#if CROSSINK_INK_UI
 void UITheme::useInkMetrics(const ThemeMetrics& metrics) {
   inkMetrics = metrics;
   inkMetricsReady = true;
   currentMetrics = &inkMetrics;
   rebuildMetricVariants();
 }
-#endif
 
 void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
-#if CROSSINK_INK_UI
-  // One look on every device: the uiTheme setting is ignored (and hidden).
+  // One look on every device: the uiTheme setting is ignored (and hidden). CrossInk's selectable themes are gone
+  // from this fork; upstream's are only a reference now.
   (void)type;
   LOG_DBG("UI", "Using Inkdex theme");
   currentTheme = std::make_unique<InkdexTheme>();
-  currentMetrics = inkMetricsReady ? &inkMetrics : &LyraMetrics::values;
+  currentMetrics = inkMetricsReady ? &inkMetrics : &InkdexMetrics::defaults;
   rebuildMetricVariants();
-#else
-  // CrossInk's selectable themes; firmwares with the new UI do not build them in.
-  if (type == CrossPointSettings::UI_THEME::COVER_GRID && !supportsCoverGrid()) {
-    type = CrossPointSettings::UI_THEME::LYRA;
-  }
-  switch (type) {
-    case CrossPointSettings::UI_THEME::CLASSIC:
-      LOG_DBG("UI", "Using Classic theme");
-      currentTheme = std::make_unique<BaseTheme>();
-      currentMetrics = &BaseMetrics::values;
-      break;
-    case CrossPointSettings::UI_THEME::COVER_GRID:
-    case CrossPointSettings::UI_THEME::LYRA:
-      LOG_DBG("UI", "Using Lyra theme");
-      currentTheme = std::make_unique<LyraTheme>();
-      currentMetrics = &LyraMetrics::values;
-      break;
-    case CrossPointSettings::UI_THEME::ROUNDEDRAFF:
-      LOG_DBG("UI", "Using RoundedRaff theme");
-      currentTheme = std::make_unique<RoundedRaffTheme>();
-      currentMetrics = &RoundedRaffMetrics::values;
-      break;
-    case CrossPointSettings::UI_THEME::LYRA_3_COVERS:
-      LOG_DBG("UI", "Using Lyra 3 Covers theme");
-      currentTheme = std::make_unique<Lyra3CoversTheme>();
-      currentMetrics = &Lyra3CoversMetrics::values;
-      break;
-    case CrossPointSettings::UI_THEME::LYRA_CAROUSEL:
-      LOG_DBG("UI", "Using Lyra Carousel theme");
-      currentTheme = std::make_unique<LyraCarouselTheme>();
-      currentMetrics = &LyraCarouselMetrics::values;
-      break;
-    case CrossPointSettings::UI_THEME::MINIMAL:
-      LOG_DBG("UI", "Using Minimal theme");
-      currentTheme = std::make_unique<MinimalTheme>();
-      currentMetrics = &MinimalMetrics::values;
-      break;
-    case CrossPointSettings::UI_THEME::DASHBOARD:
-      LOG_DBG("UI", "Using Dashboard theme");
-      currentTheme = std::make_unique<DashboardTheme>();
-      currentMetrics = &DashboardMetrics::values;
-      break;
-    default:
-      LOG_ERR("UI", "Unknown theme %d, falling back to Classic", static_cast<int>(type));
-      currentTheme = std::make_unique<BaseTheme>();
-      currentMetrics = &BaseMetrics::values;
-      break;
-  }
-  rebuildMetricVariants();
-#endif
 }
 
 void UITheme::rebuildMetricVariants() {

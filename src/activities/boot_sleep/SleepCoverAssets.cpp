@@ -2,16 +2,17 @@
 
 #include <Epub.h>
 #include <FsHelpers.h>
+#include <GfxRenderer.h>
 #include <HalStorage.h>
 #include <Txt.h>
 #include <Xtc.h>
 
+#include <algorithm>
 #include <cstdint>
 
 #include "CrossPointSettings.h"
 #include "components/UITheme.h"
-#include "components/themes/dashboard/DashboardTheme.h"
-#include "components/themes/minimal/MinimalTheme.h"
+#include "components/InkTheme.h"
 
 namespace {
 
@@ -21,13 +22,10 @@ bool shouldPrepareFullCover() {
          SETTINGS.sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::COVER_OVERLAY;
 }
 
-bool shouldPrepareMinimalCover() {
+bool shouldPrepareBookCardCover() {
   return SETTINGS.sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::MINIMAL_SLEEP ||
-         SETTINGS.sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::MINIMAL_STATS_SLEEP;
-}
-
-bool shouldPrepareDashboardCover() {
-  return SETTINGS.sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::DASHBOARD_SLEEP;
+         SETTINGS.sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::MINIMAL_STATS_SLEEP ||
+         SETTINGS.sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::DASHBOARD_SLEEP;
 }
 
 bool fileExists(const std::string& path) { return !path.empty() && Storage.exists(path.c_str()); }
@@ -38,18 +36,32 @@ int readerFontIdForRenderer(const GfxRenderer* renderer) { return renderer ? SET
 
 namespace SleepCoverAssets {
 
+Rect bookCardCoverRect(const GfxRenderer& renderer) {
+  const auto& t = inkTheme(renderer);
+  const int sw = renderer.getScreenWidth(), sh = renderer.getScreenHeight();
+  // Below the cover: title (2 lines), author, progress bar and its labels, one line of stats.
+  const int below = renderer.getLineHeight(t.cardTitle.id) * 2 + renderer.getLineHeight(t.secondary.id) * 3 +
+                    renderer.getLineHeight(t.caption.id) + t.gap * 4;
+  const int maxH = std::max(0, sh - 2 * t.margin - ink::mm(t, 8.0f) - below);
+  int w = std::min(sw * 3 / 5, maxH * 2 / 3);
+  int h = w * 3 / 2;
+  if (w <= 0 || h <= 0) return Rect{0, 0, 0, 0};
+  const int top = std::max(t.margin, (sh - h - below) / 2);
+  return Rect{(sw - w) / 2, top, w, h};
+}
+
 bool prepareXtc(const Xtc& xtc) {
   bool success = true;
   if (shouldPrepareFullCover()) {
     success = xtc.generateCoverBmp() && success;
   }
-  // Minimal and Dashboard thumbnails depend on the final sleep orientation and
+  // Book card thumbnails depend on the final sleep orientation and
   // calibrated bounds. SleepActivity prepares them after selecting that orientation.
   return success;
 }
 
 bool prepareTxt(const Txt& txt) {
-  if (!shouldPrepareFullCover() && !shouldPrepareMinimalCover() && !shouldPrepareDashboardCover()) {
+  if (!shouldPrepareFullCover() && !shouldPrepareBookCardCover()) {
     return true;
   }
   return txt.generateCoverBmp();
@@ -82,36 +94,8 @@ bool prepareFullCoverForPath(const std::string& bookPath, const bool cropped, co
   return false;
 }
 
-bool prepareMinimalCoverForPath(const std::string& bookPath, const GfxRenderer& renderer, const bool statsSleep) {
-  const auto coverRect = MinimalTheme::getSleepCoverRect(renderer, statsSleep);
-  if (bookPath.empty() || coverRect.width <= 0 || coverRect.height <= 0) {
-    return false;
-  }
-
-  if (FsHelpers::hasEpubExtension(bookPath)) {
-    Epub epub(bookPath, "/.crosspoint");
-    if (!epub.load(/*buildIfMissing=*/true, /*skipLoadingCss=*/true, Epub::XLocationLoadMode::Skip)) {
-      return false;
-    }
-    return epub.generateAdaptiveThumbBmp(coverRect.width, coverRect.height, &renderer,
-                                         readerFontIdForRenderer(&renderer));
-  }
-  if (FsHelpers::hasXtcExtension(bookPath)) {
-    Xtc xtc(bookPath, "/.crosspoint");
-    if (!xtc.load()) {
-      return false;
-    }
-    return xtc.generateThumbBmp(static_cast<uint16_t>(coverRect.width), static_cast<uint16_t>(coverRect.height));
-  }
-  if (FsHelpers::hasTxtExtension(bookPath) || FsHelpers::hasMarkdownExtension(bookPath)) {
-    Txt txt(bookPath, "/.crosspoint");
-    return txt.generateCoverBmp();
-  }
-  return false;
-}
-
-bool prepareDashboardCoverForPath(const std::string& bookPath, const GfxRenderer& renderer) {
-  const auto coverRect = DashboardTheme::getSleepCoverRect(renderer);
+bool prepareBookCardCoverForPath(const std::string& bookPath, const GfxRenderer& renderer) {
+  const Rect coverRect = bookCardCoverRect(renderer);
   if (bookPath.empty() || coverRect.width <= 0 || coverRect.height <= 0) {
     return false;
   }
@@ -167,22 +151,8 @@ std::string cachedCoverPathFor(const std::string& bookPath, const bool cropped, 
   return fileExists(coverPath) ? coverPath : std::string{};
 }
 
-std::string cachedMinimalCoverPathFor(const std::string& bookPath, const GfxRenderer& renderer, const bool statsSleep) {
-  const auto coverRect = MinimalTheme::getSleepCoverRect(renderer, statsSleep);
-  if (coverRect.width <= 0 || coverRect.height <= 0) return {};
-  if (FsHelpers::hasEpubExtension(bookPath)) {
-    const Epub epub(bookPath, "/.crosspoint");
-    const std::string coverPath = epub.getAdaptiveThumbBmpPath(coverRect.width, coverRect.height);
-    return fileExists(coverPath) ? epub.getThumbBmpPath() : std::string{};
-  }
-
-  const std::string reusablePath = reusableCoverPathFor(bookPath);
-  const std::string coverPath = UITheme::getCoverThumbPath(reusablePath, coverRect.width, coverRect.height, false);
-  return fileExists(coverPath) ? reusablePath : std::string{};
-}
-
-std::string cachedDashboardCoverPathFor(const std::string& bookPath, const GfxRenderer& renderer) {
-  const auto coverRect = DashboardTheme::getSleepCoverRect(renderer);
+std::string cachedBookCardCoverPathFor(const std::string& bookPath, const GfxRenderer& renderer) {
+  const Rect coverRect = bookCardCoverRect(renderer);
   if (coverRect.width <= 0 || coverRect.height <= 0) return {};
   if (FsHelpers::hasEpubExtension(bookPath)) {
     const Epub epub(bookPath, "/.crosspoint");
