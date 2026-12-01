@@ -1165,6 +1165,10 @@ void EpubReaderDrawerActivity::buildPaneHeader(UiApp::ScreenType& screen) {
       screen.frame(),
       fui::Rect{static_cast<int16_t>(rect.x + leadingInset), static_cast<int16_t>(rect.y + 4), buttonSize, buttonSize},
       back);
+#ifdef SIMULATOR
+  simulatorBackButton =
+      fui::Rect{static_cast<int16_t>(rect.x + leadingInset), static_cast<int16_t>(rect.y + 4), buttonSize, buttonSize};
+#endif
 }
 
 const std::vector<EpubReaderDrawerActivity::RowId>& EpubReaderDrawerActivity::activeRows() const {
@@ -1189,7 +1193,15 @@ void EpubReaderDrawerActivity::buildRows(UiApp::ScreenType& screen) {
   const int top = std::clamp<int>(topIndex, 0, std::max(0, static_cast<int>(rows.size()) - visibleRows));
   topIndex = static_cast<int16_t>(top);
   const int displayedRows = std::min(visibleRows, static_cast<int>(rows.size()) - top);
+#ifdef SIMULATOR
+  simulatorRowRects.clear();
+  simulatorRowsTop = top;
+  if (state.pane == ReaderDrawerPane::Root) simulatorBackButton = fui::Rect{};
+#endif
   for (int i = 0; i < displayedRows; ++i) {
+#ifdef SIMULATOR
+    const int16_t rowTop = screen.body().y;
+#endif
     const RowId row = rows[static_cast<size_t>(top + i)];
     char value[48] = {};
     fui::SettingRowProps props;
@@ -1225,6 +1237,10 @@ void EpubReaderDrawerActivity::buildRows(UiApp::ScreenType& screen) {
                                fui::Paint::solid(fui::Color::White));
       }
     }
+#ifdef SIMULATOR
+    simulatorRowRects.push_back(fui::Rect{screen.body().x, rowTop, screen.body().width,
+                                          static_cast<int16_t>(screen.body().y - rowTop)});
+#endif
   }
   fui::drawListScrollIndicator(screen.target(), drawerScrollbarBounds(listBounds), rows.size(), visibleRows, top,
                                screen.theme().listScrollWidth, screen.theme().listScrollSide,

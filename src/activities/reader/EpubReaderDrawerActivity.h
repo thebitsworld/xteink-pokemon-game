@@ -75,6 +75,14 @@ class EpubReaderDrawerActivity final : public Activity {
   friend struct ReaderDrawerLayoutSmokeTest;
   freeink::ui::Rect simulatorHandleRect() const { return drawerHandleRect; }
   const ReaderDrawerState& simulatorState() const { return state; }
+  // Where the last render put a row of the active list (its index in the list; empty if not on screen) and the
+  // pane's back button, so the smoke test taps what is drawn.
+  freeink::ui::Rect simulatorRowRect(const int index) const {
+    const int slot = index - simulatorRowsTop;
+    return slot >= 0 && slot < static_cast<int>(simulatorRowRects.size()) ? simulatorRowRects[slot]
+                                                                            : freeink::ui::Rect{};
+  }
+  freeink::ui::Rect simulatorBackRect() const { return simulatorBackButton; }
   bool simulatorFocusedRowVisible() const {
     return buttonFocusActive && state.selectedIndex >= activeTopIndex() &&
            state.selectedIndex < activeTopIndex() + visibleRows;
@@ -228,6 +236,11 @@ class EpubReaderDrawerActivity final : public Activity {
   std::atomic<bool> uiReady{false};
   int visibleRows = 1;
   freeink::ui::Rect drawerHandleRect{};
+#ifdef SIMULATOR
+  std::vector<freeink::ui::Rect> simulatorRowRects;
+  int simulatorRowsTop = 0;
+  freeink::ui::Rect simulatorBackButton{};
+#endif
 
   static void drawerScreen(UiApp::ScreenType& screen, void* user);
   static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);

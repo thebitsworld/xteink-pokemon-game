@@ -2666,6 +2666,7 @@ class SimulatorSmokeTest {
     TouchDown,
     TouchDrawerHandle,
     TouchFrontlightQuickAction,
+    TouchReaderDrawerTarget,
     TouchReaderTopDrawerHome,
     TouchMove,
     TouchRelease,
@@ -10892,6 +10893,8 @@ class SimulatorSmokeTest {
     }
   }
 
+  // assertReaderMenu() for the tab and pane only.
+  static constexpr int ANY_READER_ROW = -1000;
   static ScriptAction assertReaderMenu(const ReaderDrawerTab tab, const ReaderDrawerPane pane, const int selected) {
     return {ScriptActionType::AssertReaderMenu,
             MappedInputManager::Button::Back,
@@ -10980,6 +10983,13 @@ class SimulatorSmokeTest {
   }
   static ScriptAction touchDrawerHandle() {
     return {ScriptActionType::TouchDrawerHandle, MappedInputManager::Button::Back, nullptr, 0, 0, 0};
+  }
+  // A tap on what the reader menu drew: a row of its active list (index >= 0), the pane's back button
+  // (READER_DRAWER_BACK) or the drawer handle (READER_DRAWER_HANDLE).
+  static constexpr int READER_DRAWER_BACK = -1;
+  static constexpr int READER_DRAWER_HANDLE = -2;
+  static ScriptAction touchReaderDrawerTarget(const int target) {
+    return {ScriptActionType::TouchReaderDrawerTarget, MappedInputManager::Button::Back, nullptr, 0, target, 0};
   }
   static ScriptAction touchFrontlightQuickAction(const int index) {
     return {ScriptActionType::TouchFrontlightQuickAction, MappedInputManager::Button::Back, nullptr, 0, index, 0};
@@ -11512,34 +11522,29 @@ class SimulatorSmokeTest {
         inputScript.push_back(assertActivity("EpubReaderDrawer"));
       }
 
+      // More tab rows: Select Chapter, Go to %, Auto Page Turn. Taps land on what the menu drew.
       const int moreTabX = width / 2;
-      const int drawerTop = height / 2;
-      constexpr int rootRowStep = 60;
-      constexpr int rootRowCenterOffset = 31;
       inputScript.push_back(touchDown(moreTabX, tabY));
       inputScript.push_back(touchRelease(moreTabX, tabY));
       inputScript.push_back(render("Touch Reader Menu More tab", 3));
-      inputScript.push_back(touchDown(width / 2, drawerTop + rootRowStep + rootRowCenterOffset));
-      inputScript.push_back(touchRelease(width / 2, drawerTop + rootRowStep + rootRowCenterOffset));
+      inputScript.push_back(touchReaderDrawerTarget(1));
       inputScript.push_back(render("Touch Reader Go to Percent pane", 4));
-      inputScript.push_back(assertActivity("EpubReaderDrawer"));
-      inputScript.push_back(touchDown(20, drawerTop + 26));
-      inputScript.push_back(touchRelease(20, drawerTop + 26));
+      inputScript.push_back(assertReaderMenu(ReaderDrawerTab::More, ReaderDrawerPane::Percent, ANY_READER_ROW));
+      inputScript.push_back(touchReaderDrawerTarget(READER_DRAWER_BACK));
       inputScript.push_back(render("Touch Reader More tab restored", 3));
-      inputScript.push_back(touchDown(width / 2, drawerTop + rootRowStep * 2 + rootRowCenterOffset));
-      inputScript.push_back(touchRelease(width / 2, drawerTop + rootRowStep * 2 + rootRowCenterOffset));
+      inputScript.push_back(assertReaderMenu(ReaderDrawerTab::More, ReaderDrawerPane::Root, ANY_READER_ROW));
+      inputScript.push_back(touchReaderDrawerTarget(2));
       inputScript.push_back(render("Touch Reader Auto Page Turn pane", 4));
-      inputScript.push_back(assertActivity("EpubReaderDrawer"));
-      inputScript.push_back(touchDown(20, drawerTop + 26));
-      inputScript.push_back(touchRelease(20, drawerTop + 26));
+      inputScript.push_back(assertReaderMenu(ReaderDrawerTab::More, ReaderDrawerPane::AutoPageTurn, ANY_READER_ROW));
+      inputScript.push_back(touchReaderDrawerTarget(READER_DRAWER_BACK));
       inputScript.push_back(render("Touch Reader More tab restored", 3));
+      inputScript.push_back(assertReaderMenu(ReaderDrawerTab::More, ReaderDrawerPane::Root, ANY_READER_ROW));
       inputScript.push_back(touchDown(width / 2, height * 3 / 4));
       inputScript.push_back(touchMove(width / 2, height - 8));
       inputScript.push_back(touchRelease(width / 2, height - 8));
       inputScript.push_back(render("Reader Menu remains open after in-drawer swipe down", 4));
       inputScript.push_back(assertActivity("EpubReaderDrawer"));
-      inputScript.push_back(touchDown(width / 2, drawerTop - 14));
-      inputScript.push_back(touchRelease(width / 2, drawerTop - 14));
+      inputScript.push_back(touchReaderDrawerTarget(READER_DRAWER_HANDLE));
       inputScript.push_back(render("Reader restored after drawer handle tap", 4));
       inputScript.push_back(assertActivity("EpubReader"));
 
@@ -12492,6 +12497,21 @@ class SimulatorSmokeTest {
         mappedInputManager.simulatorInjectTouchDown(action.x, action.y);
 #endif
         break;
+      case ScriptActionType::TouchReaderDrawerTarget:
+#if CROSSINK_APP_CAP_TOUCH
+        if (auto* drawer = dynamic_cast<EpubReaderDrawerActivity*>(activityManager.simulatorCurrentActivity())) {
+          const auto hit = action.x == READER_DRAWER_BACK     ? drawer->simulatorBackRect()
+                           : action.x == READER_DRAWER_HANDLE ? drawer->simulatorHandleRect()
+                                                              : drawer->simulatorRowRect(action.x);
+          if (hit.width <= 0 || hit.height <= 0) fail("Reader menu target %d is not on screen", action.x);
+          mappedInputManager.simulatorInjectTouchDown(hit.x + hit.width / 2, hit.y + hit.height / 2);
+          inputScript.insert(inputScript.begin() + scriptIndex,
+                             touchRelease(hit.x + hit.width / 2, hit.y + hit.height / 2));
+        } else {
+          fail("No reader menu for a touch on its target %d", action.x);
+        }
+#endif
+        break;
       case ScriptActionType::TouchDrawerHandle:
 #if CROSSINK_APP_CAP_TOUCH
         if (auto* panel = dynamic_cast<FrontlightPanelActivity*>(activityManager.simulatorCurrentActivity())) {
@@ -12550,7 +12570,7 @@ class SimulatorSmokeTest {
             !drawer->simulatorFocusedRowVisible())
           fail("Reader picker current choice is not highlighted and visible");
         if (static_cast<int>(state.tab) != action.x || static_cast<int>(state.pane) != action.y ||
-            state.selectedIndex != action.settleFrames)
+            (action.settleFrames != ANY_READER_ROW && state.selectedIndex != action.settleFrames))
           fail("Reader menu navigation mismatch: tab=%d pane=%d row=%d, expected %d/%d/%d", static_cast<int>(state.tab),
                static_cast<int>(state.pane), state.selectedIndex, action.x, action.y, action.settleFrames);
         break;
