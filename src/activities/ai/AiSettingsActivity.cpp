@@ -81,6 +81,9 @@ void AiSettingsActivity::rebuildRows() {
     add(RowKind::ReadAloud, 0, tr(STR_AI_READ_ALOUD),
         !cfg.ReadAloud() ? tr(STR_STATE_OFF) : canVoice ? tr(STR_STATE_ON) : tr(STR_AI_NO_VOICE));
   }
+#if CROSSINK_AI_VOICE
+  add(RowKind::VoiceVendor, 0, tr(STR_AI_ASSISTANT), AiVendorName(cfg.Provider()));
+#endif
   add(RowKind::AddKeys, 0, tr(STR_AI_ADD_KEYS), "");
   for (const AiVendor v : kTextVendors) {
     char label[48];
@@ -149,6 +152,32 @@ void AiSettingsActivity::pickModel() {
                            if (!result.isCancelled) {
                              const auto index = std::get<OptionSelectionResult>(result.data).index;
                              if (index < shared->size()) AiConfig::Get().SetModel(vendor, (*shared)[index]);
+                           }
+                           rebuildRows();
+                           requestUpdate();
+                         });
+}
+
+void AiSettingsActivity::pickVoiceVendor() {
+  static constexpr AiVendor kVoiceVendors[] = {AiVendor::kXiaozhi, AiVendor::kGemini, AiVendor::kChatGpt,
+                                               AiVendor::kClaude};
+  std::vector<std::string> options;
+  uint8_t current = 0;
+  for (size_t i = 0; i < std::size(kVoiceVendors); ++i) {
+    std::string name = AiVendorName(kVoiceVendors[i]);
+    if (kVoiceVendors[i] != AiVendor::kXiaozhi && !AiConfig::Get().HasKey(kVoiceVendors[i])) {
+      name += std::string(" (") + tr(STR_AI_NO_KEY) + ")";
+    }
+    options.push_back(std::move(name));
+    if (kVoiceVendors[i] == AiConfig::Get().Provider()) current = static_cast<uint8_t>(i);
+  }
+  startActivityForResult(std::make_unique<OptionSelectionActivity>(renderer, mappedInput, "AiVoiceVendor",
+                                                                   StrId::STR_AI_ASSISTANT, std::move(options),
+                                                                   current, false, true),
+                         [this](const ActivityResult& result) {
+                           if (!result.isCancelled) {
+                             const auto index = std::get<OptionSelectionResult>(result.data).index;
+                             if (index < std::size(kVoiceVendors)) AiConfig::Get().SetProvider(kVoiceVendors[index]);
                            }
                            rebuildRows();
                            requestUpdate();
@@ -226,6 +255,9 @@ void AiSettingsActivity::activate(const Row& row) {
     case RowKind::ReadAloud:
       AiConfig::Get().SetReadAloud(!AiConfig::Get().ReadAloud());
       break;
+    case RowKind::VoiceVendor:
+      pickVoiceVendor();
+      return;
     case RowKind::AddKeys:
       startActivityForResult(std::make_unique<AiKeyPageActivity>(renderer, mappedInput),
                              [this](const ActivityResult&) {

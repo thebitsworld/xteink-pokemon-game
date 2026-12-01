@@ -1,6 +1,7 @@
 #pragma once
 
-// xteink-pokemon: from inkdesk-metalio (main/ai_net.*); the WebSocket comes with the voice assistant.
+// xteink-pokemon: from inkdesk-metalio (main/ai_net.*). The WebSocket (third_party/esp_websocket_client) is built with
+// the voice assistant only (CROSSINK_AI_VOICE, the Metalio Plus).
 //
 // Network for the assistant: an HTTPS request whose answer is handed over
 // as it arrives (server-sent events), and a WebSocket with a queue of whole
@@ -15,7 +16,10 @@
 #include <condition_variable>
 #include <cstddef>
 #include <deque>
+#include <condition_variable>
+#include <deque>
 #include <functional>
+#include <mutex>
 #include <mutex>
 #include <string>
 
@@ -49,3 +53,41 @@ std::string AiWifiBegin(bool* started);
 std::string AiWifiWait(const std::atomic<bool>* cancel, int timeout_ms = 20000);
 /** Wi-Fi off (the app's task). */
 void AiWifiDown();
+
+#if CROSSINK_AI_VOICE
+
+class AiWebSocket {
+public:
+    struct Msg {
+        bool binary = false;
+        std::string data;
+    };
+
+    ~AiWebSocket();
+    /** Connect (TLS for wss://) with these handshake headers; blocks up to `timeout_ms`. */
+    bool Connect(const std::string& url, const AiHeaders& headers, int timeout_ms, std::string* error);
+    bool SendText(const std::string& text);
+    bool SendBinary(const void* data, size_t len);
+    /** The next whole message, waiting up to `timeout_ms`; false if none (or closed and drained). */
+    bool Pop(Msg* out, int timeout_ms);
+    bool Connected() const { return connected_.load(); }
+    /** Closed by the server or the network (after it was connected). */
+    bool Closed() const { return closed_.load(); }
+    /** Why it closed ("" if not known). */
+    std::string CloseReason() const;
+    void Close();
+
+private:
+    static void OnEvent(void* arg, const char* base, int32_t id, void* data);
+    void* client_ = nullptr;
+    std::atomic<bool> connected_{false}, closed_{false};
+    mutable std::mutex mu_;
+    std::condition_variable cv_;
+    std::deque<Msg> queue_;
+    size_t queued_bytes_ = 0;
+    Msg partial_;
+    std::string reason_;
+    std::string headers_; // must outlive the client
+};
+
+#endif  // CROSSINK_AI_VOICE

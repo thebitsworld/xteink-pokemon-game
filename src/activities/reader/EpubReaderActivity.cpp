@@ -107,6 +107,9 @@
 #include <ai_proto.h>
 
 #include "activities/ai/AiAnswerActivity.h"
+#if CROSSINK_AI_VOICE
+#include "activities/ai/AiAssistantActivity.h"
+#endif
 #include "activities/util/OptionSelectionActivity.h"
 #endif
 
@@ -9325,6 +9328,9 @@ void EpubReaderActivity::openAskAiMenu(const bool returnToReaderMenu) {
   std::vector<std::string> options = {tr(STR_AI_EXPLAIN_PASSAGE), tr(STR_AI_TRANSLATE_PASSAGE),
                                       tr(STR_AI_SUMMARIZE_PASSAGE), tr(STR_AI_EXPLAIN_PAGE),
                                       tr(STR_AI_TRANSLATE_PAGE),    tr(STR_AI_SUMMARIZE_CHAPTER)};
+#if CROSSINK_AI_VOICE
+  options.push_back(tr(STR_AI_TALK_ABOUT_PAGE));  // index 6
+#endif
   pauseReadingPaceTimer("ask_ai_menu");
   startActivityForResult(
       std::make_unique<OptionSelectionActivity>(renderer, mappedInput, "AskAi", StrId::STR_ASK_AI, std::move(options),
@@ -9339,6 +9345,30 @@ void EpubReaderActivity::openAskAiMenu(const bool returnToReaderMenu) {
           return;
         }
         const int index = std::get<OptionSelectionResult>(result.data).index;
+#if CROSSINK_AI_VOICE
+        if (index == 6) {
+          // The voice assistant, with this page for its device tools (get_current_page, add_note).
+          AiBookContext context;
+          {
+            RenderLock lock(*this);
+            if (epub) {
+              context.title = epub->getTitle();
+              context.author = epub->getAuthor();
+              const int tocIndex = epub->getTocIndexForSpineIndex(currentSpineIndex);
+              if (tocIndex >= 0) context.chapter = epub->getTocItem(tocIndex).title;
+            }
+            context.page = section ? section->currentPage + 1 : 0;
+            context.pageText = sectionPageText(section ? section->currentPage : -1);
+          }
+          pauseReadingPaceTimer("ai_assistant");
+          startActivityForResult(std::make_unique<AiAssistantActivity>(renderer, mappedInput, std::move(context)),
+                                 [this](const ActivityResult&) {
+                                   resumeReadingPaceTimer("ai_assistant_return");
+                                   requestUpdate();
+                                 });
+          return;
+        }
+#endif
         static constexpr AiTask kPassage[] = {AiTask::kExplain, AiTask::kTranslate, AiTask::kSummarize};
         if (index < 3) {
           pendingAiTask = static_cast<int8_t>(kPassage[index]);

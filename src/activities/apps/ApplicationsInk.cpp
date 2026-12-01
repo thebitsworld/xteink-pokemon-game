@@ -44,7 +44,8 @@ std::vector<int> ApplicationsActivity::inkGridApps() const {
   for (int i = 0; i < static_cast<int>(visibleApps.size()); ++i) {
     const auto& app = visibleApps[i];
     if (app.pokemon || app.gameBoy) continue;  // own tab / the card
-    const bool tile = app.slideshow || app.pulseTest || app.desk || app.deskProbe || app.plugins || storeTiles;
+    const bool tile =
+        app.slideshow || app.pulseTest || app.desk || app.deskProbe || app.assistant || app.plugins || storeTiles;
     if (app.builtIn && !tile) continue;
     apps.push_back(i);
   }

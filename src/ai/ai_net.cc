@@ -166,6 +166,168 @@ AiHttpResult AiHttp(const AiRequest& r, const std::function<bool(const char*, si
     return res;
 }
 
+#if CROSSINK_AI_VOICE
+
+#include <esp_websocket_client.h>
+
+namespace {
+constexpr size_t kMaxWsQueue = 4 * 1024 * 1024; // queued messages, bytes (PSRAM)
+constexpr size_t kMaxWsMessage = 1024 * 1024;
+} // namespace
+
+// ---- WebSocket ------------------------------------------------------------------------
+
+AiWebSocket::~AiWebSocket() { Close(); }
+
+void AiWebSocket::OnEvent(void* arg, const char* base, int32_t id, void* data) {
+    auto* self = static_cast<AiWebSocket*>(arg);
+    auto* e = static_cast<esp_websocket_event_data_t*>(data);
+    switch (id) {
+    case WEBSOCKET_EVENT_CONNECTED:
+        self->connected_ = true;
+        self->cv_.notify_all();
+        break;
+    case WEBSOCKET_EVENT_DISCONNECTED:
+    case WEBSOCKET_EVENT_CLOSED:
+    case WEBSOCKET_EVENT_ERROR: {
+        std::lock_guard<std::mutex> lock(self->mu_);
+        if (self->reason_.empty()) {
+            self->reason_ = id == WEBSOCKET_EVENT_ERROR ? AiText("connection error", "lỗi kết nối") : AiText("the server closed the connection", "máy chủ đóng kết nối");
+        }
+        self->connected_ = false;
+        self->closed_ = true;
+        self->cv_.notify_all();
+        break;
+    }
+    case WEBSOCKET_EVENT_DATA: {
+        if (e == nullptr) break;
+        const uint8_t op = e->op_code;
+        std::lock_guard<std::mutex> lock(self->mu_);
+        if (op == 0x08) { // close frame: its code and reason
+            if (e->data_len >= 2) {
+                const int code = (static_cast<uint8_t>(e->data_ptr[0]) << 8) | static_cast<uint8_t>(e->data_ptr[1]);
+                self->reason_ = AiText("closed ", "đóng ") + std::to_string(code);
+                if (e->data_len > 2) self->reason_ += ": " + std::string(e->data_ptr + 2, std::min(e->data_len - 2, 160));
+            }
+            break;
+        }
+        if (op != 0x00 && op != 0x01 && op != 0x02) break; // ping / pong
+        if (op != 0x00 && e->payload_offset == 0) {
+            self->partial_ = Msg();
+            self->partial_.binary = op == 0x02;
+        }
+        if (e->data_len > 0 && self->partial_.data.size() + e->data_len <= kMaxWsMessage) {
+            self->partial_.data.append(e->data_ptr, e->data_len);
+        }
+        const bool frame_done = e->payload_offset + e->data_len >= e->payload_len;
+        if (frame_done && e->fin) {
+            if (self->queued_bytes_ + self->partial_.data.size() <= kMaxWsQueue) {
+                self->queued_bytes_ += self->partial_.data.size();
+                self->queue_.push_back(std::move(self->partial_));
+            } else {
+                ESP_LOGW(TAG, "receive queue full: message dropped");
+            }
+            self->partial_ = Msg();
+            self->cv_.notify_all();
+        }
+        break;
+    }
+    default:
+        break;
+    }
+    (void)base;
+}
+
+bool AiWebSocket::Connect(const std::string& url, const AiHeaders& headers, int timeout_ms, std::string* error) {
+    Close();
+    connected_ = false;
+    closed_ = false;
+    {
+        std::lock_guard<std::mutex> lock(mu_);
+        queue_.clear();
+        queued_bytes_ = 0;
+        reason_.clear();
+    }
+    headers_.clear();
+    for (const auto& [k, v] : headers) headers_ += k + ": " + v + "\r\n";
+    ESP_LOGI(TAG, "websocket %s (internal heap %u)", AiLogUrl(url).c_str(),
+             static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
+    esp_log_level_set("websocket_client", ESP_LOG_WARN); // its debug lines carry the handshake
+    esp_websocket_client_config_t cfg = {};
+    cfg.uri = url.c_str();
+    cfg.headers = headers_.empty() ? nullptr : headers_.c_str();
+    cfg.crt_bundle_attach = esp_crt_bundle_attach;
+    cfg.disable_auto_reconnect = true;
+    cfg.buffer_size = 4096;
+    cfg.task_stack = 6144;
+    cfg.task_prio = 5;
+    cfg.network_timeout_ms = 10000;
+    cfg.reconnect_timeout_ms = 10000;
+    cfg.ping_interval_sec = 10;
+    cfg.pingpong_timeout_sec = 25; // no pong that long: the network is gone
+    auto client = esp_websocket_client_init(&cfg);
+    if (client == nullptr) {
+        *error = AiText("Not enough memory for the WebSocket", "Không đủ bộ nhớ cho WebSocket");
+        return false;
+    }
+    client_ = client;
+    esp_websocket_register_events(client, WEBSOCKET_EVENT_ANY, &AiWebSocket::OnEvent, this);
+    if (esp_websocket_client_start(client) != ESP_OK) {
+        *error = AiText("The WebSocket did not open", "Không mở được WebSocket");
+        Close();
+        return false;
+    }
+    std::unique_lock<std::mutex> lock(mu_);
+    cv_.wait_for(lock, std::chrono::milliseconds(timeout_ms), [this] { return connected_.load() || closed_.load(); });
+    if (!connected_) {
+        *error = AiText("Could not connect to the server", "Không kết nối được tới máy chủ") + (reason_.empty() ? std::string() : " (" + reason_ + ")");
+        lock.unlock();
+        Close();
+        return false;
+    }
+    return true;
+}
+
+bool AiWebSocket::SendText(const std::string& text) {
+    if (client_ == nullptr || !connected_) return false;
+    return esp_websocket_client_send_text(static_cast<esp_websocket_client_handle_t>(client_), text.data(),
+                                          static_cast<int>(text.size()), pdMS_TO_TICKS(5000)) >= 0;
+}
+
+bool AiWebSocket::SendBinary(const void* data, size_t len) {
+    if (client_ == nullptr || !connected_) return false;
+    return esp_websocket_client_send_bin(static_cast<esp_websocket_client_handle_t>(client_),
+                                         static_cast<const char*>(data), static_cast<int>(len), pdMS_TO_TICKS(5000)) >= 0;
+}
+
+bool AiWebSocket::Pop(Msg* out, int timeout_ms) {
+    std::unique_lock<std::mutex> lock(mu_);
+    if (queue_.empty() && timeout_ms > 0) {
+        cv_.wait_for(lock, std::chrono::milliseconds(timeout_ms), [this] { return !queue_.empty() || closed_.load(); });
+    }
+    if (queue_.empty()) return false;
+    *out = std::move(queue_.front());
+    queue_.pop_front();
+    queued_bytes_ -= std::min(queued_bytes_, out->data.size());
+    return true;
+}
+
+std::string AiWebSocket::CloseReason() const {
+    std::lock_guard<std::mutex> lock(mu_);
+    return reason_;
+}
+
+void AiWebSocket::Close() {
+    if (client_ == nullptr) return;
+    auto client = static_cast<esp_websocket_client_handle_t>(client_);
+    if (connected_) esp_websocket_client_close(client, pdMS_TO_TICKS(1500));
+    esp_websocket_client_destroy(client); // stops its task; no events after this
+    client_ = nullptr;
+    connected_ = false;
+}
+
+#endif  // CROSSINK_AI_VOICE
+
 // ---- Wi-Fi ----------------------------------------------------------------------------
 
 std::string AiWifiBegin(bool* started) {
