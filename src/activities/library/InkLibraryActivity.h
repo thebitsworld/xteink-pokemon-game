@@ -35,7 +35,7 @@ class InkLibraryActivity final : public Activity {
   };
   struct Cell {
     int x, y, w, h;
-    int coverH;
+    int coverW, coverH;  // the cover, centred at the top of the cell
   };
   struct Layout {
     int chipY = 0;

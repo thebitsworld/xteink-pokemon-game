@@ -72,6 +72,19 @@ std::string thumbSourceFor(const std::string& path) {
 // on later visits. It lives in the book's cache folder, so "delete cache" retries it.
 std::string noCoverMarker(const std::string& thumbPath) { return thumbPath + ".none"; }
 
+// Room for one cover decode. Readers with PSRAM send every allocation above a few hundred bytes there
+// (CROSSINK_EXTMEM_MALLOC_BYTES), so its largest block counts; the X4 Pro's internal RAM alone sits near 32 KB with
+// Bluetooth up and used to skip every cover.
+uint32_t largestBlockForCovers() {
+  uint32_t block = ESP.getMaxAllocHeap();
+#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+  if (psramHeapAvailable()) {
+    block = std::max<uint32_t>(block, static_cast<uint32_t>(heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM)));
+  }
+#endif
+  return block;
+}
+
 std::string formatLabel(const std::string& path) {
   const auto dot = path.find_last_of('.');
   if (dot == std::string::npos) return {};
@@ -158,6 +171,9 @@ void InkLibraryActivity::loadReading() {
   for (const auto& book : RECENT_BOOKS.getBooks()) {
     if (RecentBooksStore::isMissing(book) || !Storage.exists(book.path.c_str())) continue;
     if (BookActions::isBookCompletedForList(book.path)) continue;
+    // Files under hidden folders (logs in /.crosspoint opened from Folders) are not in the library index, so they
+    // would make "Reading" count more books than "All".
+    if (book.path.find("/.") != std::string::npos) continue;
     reading.push_back(book);
   }
 }
@@ -259,8 +275,8 @@ bool InkLibraryActivity::inputPending(void* context) {
 // wait for a later visit rather than squeezing the reader. A touch or key stops the decode midway; the book is then
 // tried again on the next pass.
 void InkLibraryActivity::generateNextThumb() {
-  if (ESP.getMaxAllocHeap() < MIN_BLOCK_FOR_COVER) {
-    LOG_INF("LIB", "Covers skipped: largest free block %u", static_cast<unsigned>(ESP.getMaxAllocHeap()));
+  if (largestBlockForCovers() < MIN_BLOCK_FOR_COVER) {
+    LOG_INF("LIB", "Covers skipped: largest free block %u", static_cast<unsigned>(largestBlockForCovers()));
     thumbsPending = false;
     return;
   }
@@ -301,7 +317,7 @@ void InkLibraryActivity::generateNextThumb() {
     ++thumbCursor;
     if (made) {
       thumbsMade = true;
-    } else if (ESP.getMaxAllocHeap() >= MIN_BLOCK_FOR_COVER) {
+    } else if (largestBlockForCovers() >= MIN_BLOCK_FOR_COVER) {
       // Not a memory shortage: the book has no usable cover. Remember it on the card.
       FsFile marker;
       if (Storage.openFileForWrite("LIB", noCoverMarker(thumb), marker)) marker.close();
@@ -644,6 +660,7 @@ void InkLibraryActivity::loop() {
     return;
   }
   // Holding Left/Right changes tab; a short press moves the focus. Holding Confirm opens the book's actions.
+  inkForgetTabHoldWhenUp(mappedInput, longPressHandled);
   for (const Button button : {Button::Left, Button::Right}) {
     if (mappedInput.isPressed(button) && mappedInput.getHeldTime() >= HOLD_MS && !longPressHandled) {
       longPressHandled = true;
@@ -723,20 +740,31 @@ void InkLibraryActivity::layoutCells(const Layout& l, std::vector<Cell>& cells) 
   columns = 3;
   const int colW = (w - (columns - 1) * t.gap) / columns;
   const int textH = 2 * renderer.getLineHeight(t.caption.id) + ink::mm(t, 1.6f);
-  const int coverHeight = colW * 3 / 2;
-  const int cellH = coverHeight + t.pad / 2 + textH;
-  const int rows = std::max(1, (l.gridBottom - l.gridTop + t.gap) / (cellH + t.gap));
+  int coverHeight = colW * 3 / 2;
+  int cellH = coverHeight + t.pad / 2 + textH;
+  const int room = l.gridBottom - l.gridTop + t.gap;
+  int rows = std::max(1, room / (cellH + t.gap));
+  // One more row when the covers only need to shrink a little for it (at most a fifth): a page that ends half empty
+  // under one row wastes the screen.
+  const int tighter = room / (rows + 1) - t.gap - t.pad / 2 - textH;
+  if (tighter >= coverHeight * 4 / 5) {
+    coverHeight = tighter;
+    cellH = coverHeight + t.pad / 2 + textH;
+    ++rows;
+  }
+  const int coverWidth = std::min(colW, coverHeight * 2 / 3);
   if (rows * columns != perPage) {
     perPage = rows * columns;
     pageStart = (pageStart / perPage) * perPage;
     loadedPageStart = -1;  // loop() reloads the page at the new size
   }
-  coverW = colW;
+  coverW = coverWidth;
   coverH = coverHeight;
   cells.clear();
   for (int i = 0; i < perPage; ++i) {
     const int col = i % columns, row = i / columns;
-    cells.push_back({t.margin + col * (colW + t.gap), l.gridTop + row * (cellH + t.gap), colW, cellH, coverHeight});
+    cells.push_back(
+        {t.margin + col * (colW + t.gap), l.gridTop + row * (cellH + t.gap), colW, cellH, coverWidth, coverHeight});
   }
 }
 
@@ -750,27 +778,31 @@ void InkLibraryActivity::drawPlaceholder(const Item& item, const int x, const in
   const int innerW = w - 4 * inset;
   const ink::Font titleFont{t.secondary.id, EpdFontFamily::BOLD};
   const int tlh = renderer.getLineHeight(titleFont.id);
-  const auto titleLines = renderer.wrappedText(titleFont.id, item.book.title.c_str(), innerW, 4, titleFont.style);
-  int ty = y + h / 4;
-  for (const auto& line : titleLines) {
+  const int alh = renderer.getLineHeight(t.caption.id);
+  // The format label sits at the foot of the frame; title, rule and author share what is above it, and a line
+  // that would not fit is left out rather than drawn across the frame.
+  const std::string format = formatLabel(item.book.path);
+  const int formatCy = y + h - inset - t.pad / 2 - alh / 2;
+  const int textBottom = format.empty() ? y + h - inset - t.pad / 2 : formatCy - alh / 2 - t.pad / 2;
+  int ty = y + inset + t.pad;
+  const int titleRoom = std::max(1, (textBottom - ty - (item.book.author.empty() ? 0 : t.pad + alh)) / tlh);
+  for (const auto& line :
+       renderer.wrappedText(titleFont.id, item.book.title.c_str(), innerW, std::min(4, titleRoom), titleFont.style)) {
+    if (ty + tlh > textBottom) break;
     ink::textCentred(renderer, titleFont, x, w, ty + tlh / 2, line.c_str());
     ty += tlh;
   }
-  const int ruleW = w / 4;
-  renderer.fillRect(x + (w - ruleW) / 2, ty + t.pad / 2, ruleW, 1, true);
-  ty += t.pad;
-  if (!item.book.author.empty()) {
-    const int alh = renderer.getLineHeight(t.caption.id);
+  if (!item.book.author.empty() && ty + t.pad + alh <= textBottom) {
+    const int ruleW = w / 4;
+    renderer.fillRect(x + (w - ruleW) / 2, ty + t.pad / 2, ruleW, 1, true);
+    ty += t.pad;
     for (const auto& line : renderer.wrappedText(t.caption.id, item.book.author.c_str(), innerW, 2)) {
+      if (ty + alh > textBottom) break;
       ink::textCentred(renderer, t.caption, x, w, ty + alh / 2, line.c_str());
       ty += alh;
     }
   }
-  const std::string format = formatLabel(item.book.path);
-  if (!format.empty()) {
-    const int fy = y + h - inset - t.pad / 2 - renderer.getLineHeight(t.caption.id) / 2;
-    ink::textCentred(renderer, t.caption, x, w, fy, format.c_str());
-  }
+  if (!format.empty()) ink::textCentred(renderer, t.caption, x, w, formatCy, format.c_str());
 }
 
 void InkLibraryActivity::drawCover(const Item& item, const int x, const int y, const int w, const int h) const {
@@ -893,10 +925,11 @@ void InkLibraryActivity::render(RenderLock&&) {
     for (int i = 0; i < static_cast<int>(page.size()) && i < static_cast<int>(cells.size()); ++i) {
       const Item& item = page[i];
       const Cell& c = cells[i];
-      drawCover(item, c.x, c.y, c.w, c.coverH);
+      const int coverX = c.x + (c.w - c.coverW) / 2;
+      drawCover(item, coverX, c.y, c.coverW, c.coverH);
       if (!t.touch && chipFocus < 0 && i == focus) {
         const int o = t.focusGap + t.focus;
-        renderer.drawRoundedRect(c.x - o, c.y - o, c.w + 2 * o, c.coverH + 2 * o, t.focus, t.radius, true);
+        renderer.drawRoundedRect(coverX - o, c.y - o, c.coverW + 2 * o, c.coverH + 2 * o, t.focus, t.radius, true);
       }
       int ty = c.y + c.coverH + t.pad / 2;
       const int lh = renderer.getLineHeight(t.caption.id);
