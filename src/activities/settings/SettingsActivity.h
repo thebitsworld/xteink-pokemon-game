@@ -329,21 +329,10 @@ class SettingsActivity final : public Activity {
 
   // FreeInkApp hosts the tab bar + settings list (themed, touch-routed); the
   // header stays on GUI.drawHeader for the battery, OptionPopup stays legacy.
-  using UiApp = freeink::ui::FreeInkApp<24, 4>;
-  freeink::ui::GfxRendererTarget uiTarget;  // must precede `app`: the app holds a reference to it
-  UiApp app;
-  // render() rebuilds the app's interaction table; loop() only routes touch
-  // snapshots against it while this is true (the two run on different tasks).
-  std::atomic<bool> uiReady{false};
-  int visibleRows = 1;  // rows per page at the current scale; set by the screen builder
+  int visibleRows = 1;  // rows per page; set by renderInk()
   int topIndex = 0;     // viewport scroll position, decoupled from the selection
 
-  static void settingsScreen(UiApp::ScreenType& screen, void* user);
-  static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
-  static void onTabEvent(const freeink::ui::ActionEvent& event, void* user);
   static std::string settingValueText(const SettingInfo& setting);
-  void buildSettingsScreen(UiApp::ScreenType& screen);
-  void applyUiSettingChange(uint8_t CrossPointSettings::* valuePtr);
 
   void enterCategory(int categoryIndex);
   void setCurrentSettingsForCategory();
@@ -375,7 +364,6 @@ class SettingsActivity final : public Activity {
   void closeRootSettings();
   void finishToParent();
   bool isFileBrowserView() const { return view == View::FileBrowser; }
-#if CROSSINK_INK_UI
   // New UI: a category page first, then the category's rows drawn with InkUi.
   bool inkCategoryPage = true;
   bool inkTabHoldHandled = false;  // a Left/Right hold already changed tab (or was held when Settings opened)
@@ -387,7 +375,6 @@ class SettingsActivity final : public Activity {
   void renderInk();
   bool handleInkInput();
   void openInkCategory(int index);
-#endif
 
  public:
   explicit SettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool dismissOnUpSwipe = false,
@@ -407,7 +394,11 @@ class SettingsActivity final : public Activity {
 #if CROSSINK_SCALABLE_FONTS
   const std::vector<FilenameFontSystem::Family>& simulatorFilenameFontNames() const { return filenameFontNames; }
 #endif
-  freeink::ui::Rect simulatorSafeRect() const { return app.device().safeRect(); }
+  freeink::ui::Rect simulatorSafeRect() const {
+    const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+    return {static_cast<int16_t>(safe.x), static_cast<int16_t>(safe.y), static_cast<int16_t>(safe.width),
+            static_cast<int16_t>(safe.height)};
+  }
   SettingAction simulatorActiveSubmenu() const { return activeSubmenu; }
   bool simulatorLanguageDownloadsOpen() const { return languageDownloadsOpen && optionPopup.isActive(); }
 #endif

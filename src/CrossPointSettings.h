@@ -641,10 +641,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t longPressButtonBehavior = OFF;  // Legacy binary migration only.
   uint8_t frontButtonLeftLong = IGNORE;
   uint8_t frontButtonRightLong = IGNORE;
-  // UI Theme
+  // CrossInk's UI theme: only read from old settings files (there is one look now).
   uint8_t uiTheme = LYRA;
 #if defined(CROSSINK_ENABLE_POKEMON)
-  // Show the lead Pokemon on supported home screens. Training continues when hidden.
+  // Show the companion card on the Today tab. Training continues when hidden.
   uint8_t pokemonHomeScreen = 1;
   // Play each move's animation in battle before the turn's result.
   uint8_t pokemonBattleAnimations = 1;
@@ -683,12 +683,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
 #if defined(CROSSINK_ENABLE_LUA_APPS)
   uint8_t applicationsEnabled = 1;
 #endif
-  uint8_t swapLibraryFileBrowser = 0;
-  bool supportsLibraryFileBrowserSwap() const { return uiTheme == MINIMAL || uiTheme == DASHBOARD; }
-  bool isLibraryFileBrowserSwapped() const { return supportsLibraryFileBrowserSwap() && swapLibraryFileBrowser; }
+  uint8_t swapLibraryFileBrowser = 0;  // unused since CrossInk's themes left; kept for the settings layout
   // Recently Opened layout in Library; keep the original raw values for older settings.
   uint8_t recentBooksView = RECENT_BOOKS_LIST;
-  // UI scale (list fonts + row heights); touch boards default one step larger
+  // CrossInk's UI scale: unused (sizes come from the device), kept for the settings layout.
   uint8_t uiScale = defaultUiScale();
   // Sunlight fading compensation
   uint8_t fadingFix = 0;

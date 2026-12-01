@@ -1,4 +1,4 @@
-// New UI for the Applications tab (CROSSINK_INK_UI). The app list, launchers and guides are ApplicationsActivity's.
+// New UI for the Applications tab. The app list, launchers and guides are ApplicationsActivity's.
 #include <Arduino.h>
 #include <GfxRenderer.h>
 #include <HalStorage.h>
@@ -10,7 +10,6 @@
 // After the headers it relies on (it is header-only and normally included late).
 #include "ApplicationsActivity.h"
 
-#if CROSSINK_INK_UI
 
 #include <InkUi.h>
 
@@ -39,10 +38,14 @@ void iconButton(const GfxRenderer& r, const ink::Theme& t, int x, int y, int siz
 std::vector<int> ApplicationsActivity::inkGridApps() const {
   std::vector<int> apps;
   apps.reserve(visibleApps.size());
+  // Touch: the Store and App Settings are title buttons. Buttons have no way to reach a title button, so there they
+  // are the grid's last tiles (refreshMenuList() appends them last).
+  const bool storeTiles = !inkTheme(renderer).touch;
   for (int i = 0; i < static_cast<int>(visibleApps.size()); ++i) {
     const auto& app = visibleApps[i];
-    if (app.pokemon || app.gameBoy) continue;                // own tab / the card
-    if (app.builtIn && !app.slideshow && !app.pulseTest) continue;  // Store and App Settings: title buttons
+    if (app.pokemon || app.gameBoy) continue;  // own tab / the card
+    const bool tile = app.slideshow || app.pulseTest || app.desk || app.deskProbe || app.plugins || storeTiles;
+    if (app.builtIn && !tile) continue;
     apps.push_back(i);
   }
   return apps;
@@ -109,6 +112,8 @@ void ApplicationsActivity::drawAppIcon(const AppEntry& app, const int cx, const 
   }
   const freeink::Icon& icon = app.gameBoy     ? icon_gamepad_32
                               : app.slideshow ? icon_image_32
+                              : app.plugins   ? icon_puzzle_32
+                              : app.builtIn && app.icon == UIIcon::Settings ? icon_cog_32
                               : app.builtIn   ? icon_lyra_library_32
                                               : icon_book_32;
   auto target = makeUiTarget(renderer);
@@ -356,4 +361,3 @@ bool ApplicationsActivity::loopInk() {
   return true;
 }
 
-#endif

@@ -394,7 +394,6 @@ void KOReaderSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
   // Bold group headings, as in Library settings; Rounded Raff restyles them below.
   props.headerText = screen.theme().bodyText;
   props.headerText.bold = true;
-  configureUiListSectionHeaders(props, screen.theme());
   listNav.selected = static_cast<int>(selectedIndex);
   listNav.top = topIndex;
   // Section headings make rows variable height; ListNav pages by what was drawn.

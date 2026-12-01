@@ -6,14 +6,14 @@
 #include <string>
 #include <vector>
 
+#include "CrossPointSettings.h"
 #include "SmudgeSettings.h"
 #include "activities/Activity.h"
+#include "activities/ActivityManager.h"
 #include "activities/apps/AppSettingsActivity.h"
 #include "activities/apps/GuideViewerActivity.h"
 #include "activities/apps/AppStoreActivity.h"
-#if CROSSINK_INK_UI
 #include "components/InkTheme.h"
-#endif
 #include "activities/apps/lua/AppPackage.h"
 #include "activities/apps/lua/LuaAppActivity.h"
 #include "components/UiAppHelpers.h"
@@ -43,9 +43,7 @@ class ApplicationsActivity : public Activity {
 
   void onEnter() override {
     Activity::onEnter();
-#if CROSSINK_INK_UI
     inkLongHandled = inkTabKeyStillHeld(mappedInput);
-#endif
     refreshMenuList();
     requestUpdate();
   }
@@ -57,9 +55,7 @@ class ApplicationsActivity : public Activity {
   }
 
   void loop() override {
-#if CROSSINK_INK_UI
     if (loopInk()) return;
-#endif
     if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
       finish();
       return;
@@ -136,10 +132,8 @@ class ApplicationsActivity : public Activity {
   }
 
   void render(RenderLock&& lock) override {
-#if CROSSINK_INK_UI
     renderInk();
     return;
-#endif
     renderer.clearScreen();
 
     const int pageWidth = renderer.getScreenWidth();
@@ -227,6 +221,10 @@ class ApplicationsActivity : public Activity {
                              });
       return;
     }
+    if (app.plugins) {
+      activityManager.goToPlugins();
+      return;
+    }
     if (app.slideshow) {
       startActivityForResult(std::make_unique<SlideshowActivity>(renderer, mappedInput, true),
                              [this](const ActivityResult&) {
@@ -302,6 +300,7 @@ class ApplicationsActivity : public Activity {
     bool builtIn = false;  // App Store / App Settings rather than an SD-card app
     bool gameBoy = false;    // the built-in Game Boy launcher (X4 Pro)
     bool slideshow = false;  // the built-in Photo Slideshow
+    bool plugins = false;    // SD-card plugins (when turned on in Settings > System > Plugins)
     bool pulseTest = false;  // the screen's pulse-drive test (X4 Pro, UC8279-0x68)
     bool deskProbe = false;  // Desk mode phase-0 power probe (CROSSINK_DESK_PROBE builds)
     bool desk = false;       // Desk mode (CROSSINK_DESK builds: X3 Lite)
@@ -353,7 +352,6 @@ class ApplicationsActivity : public Activity {
   int selectedIndex = 0;
   std::vector<AppEntry> visibleApps;
 
-#if CROSSINK_INK_UI
   // New UI (ApplicationsInk.cpp): the Store and App Settings sit in the title, the Game Boy (when built) is a card
   // above a grid of the other apps; Pokémon has its own tab.
   struct InkTile {
@@ -373,7 +371,6 @@ class ApplicationsActivity : public Activity {
   bool loopInk();
   void openGuideFor(int index);
   void drawAppIcon(const AppEntry& app, int cx, int cy, int size) const;
-#endif
 
   // The list (icons, names, launchers) is rebuilt by refreshMenuList() when
   // the app returns, so it need not hold heap while the app runs.
@@ -483,6 +480,15 @@ class ApplicationsActivity : public Activity {
       visibleApps.push_back(std::move(probe));
     }
 #endif
+
+    if (SETTINGS.pluginsEnabled) {
+      AppEntry plugins;
+      plugins.name = tr(STR_PLUGINS);
+      plugins.icon = UIIcon::Plugins;
+      plugins.builtIn = true;
+      plugins.plugins = true;
+      visibleApps.push_back(std::move(plugins));
+    }
 
     // Always append App Store and App Settings at the bottom
     AppEntry store;

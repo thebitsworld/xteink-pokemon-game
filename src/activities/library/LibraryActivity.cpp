@@ -34,9 +34,7 @@
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
-#if CROSSINK_INK_UI
 #include "components/InkTheme.h"
-#endif
 #include "components/UiAppHelpers.h"
 #include "components/icons/libraryIcons.h"
 #include "components/icons/listIcons.h"
@@ -51,20 +49,12 @@ constexpr fui::ActionId ACTION_DELETE = 3;
 constexpr fui::ActionId ACTION_CONTROL = 2;
 constexpr unsigned long LONG_PRESS_MS = 1000;
 constexpr unsigned long ACTION_FEEDBACK_MS = 1000;
-constexpr int HEADER_CONTROL_SIZE = 44;
-constexpr int HEADER_CONTROL_GAP = 10;
 // New UI: header buttons follow the panel's density and keep a finger's width apart.
 int16_t headerControlSize() {
-#if CROSSINK_INK_UI
-  if (const auto* t = inkThemeIfBuilt()) return static_cast<int16_t>(t->controlH);
-#endif
-  return HEADER_CONTROL_SIZE;
+  return static_cast<int16_t>(inkUiTheme().controlH);
 }
 int16_t headerControlGap() {
-#if CROSSINK_INK_UI
-  if (const auto* t = inkThemeIfBuilt()) return static_cast<int16_t>(t->gap * 3 / 2);
-#endif
-  return HEADER_CONTROL_GAP;
+  return static_cast<int16_t>(inkUiTheme().gap * 3 / 2);
 }
 constexpr int FOOTER_HEIGHT = 28;
 constexpr int GRID_COLUMNS = 3;
@@ -98,12 +88,7 @@ bool hasValidGridThumb(const std::string& path, const int width, const int heigh
 }
 
 int headerControlRightInset() {
-#if CROSSINK_INK_UI
-  if (const auto* t = inkThemeIfBuilt()) return t->margin;  // the battery sits in the status line above
-#endif
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  // Inline battery themes need a separate lane for the options button.
-  return metrics.headerBatteryDetached || metrics.headerBatterySide == 1 ? 10 : metrics.batteryWidth + 80;
+  return inkUiTheme().margin;  // the battery sits in the status line above
 }
 }  // namespace
 
@@ -1331,20 +1316,17 @@ void LibraryActivity::buildListScreen(UiApp::ScreenType& screen) {
   const auto header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
   const int16_t right = static_cast<int16_t>(renderer.getScreenWidth() - bounds[1] - headerControlRightInset());
   int16_t controlY = static_cast<int16_t>(header.y + header.height - controlSize);
-#if CROSSINK_INK_UI
-  if (const auto* t = inkThemeIfBuilt()) {
-    controlY = static_cast<int16_t>(header.y + t->statusH + (header.height - t->statusH - controlSize) / 2);
+  {
+    const auto& t = inkUiTheme();
+    controlY = static_cast<int16_t>(header.y + t.statusH + (header.height - t.statusH - controlSize) / 2);
   }
-#endif
   if (mappedInput.hasTouchHardware()) {
     fui::ButtonProps action;
     action.action = ACTION_CONTROL;
     action.inputMask = fui::InputTouch;
     action.styles = fui::plainStyles();
     action.styles.selected = screen.theme().button.selected;
-#if CROSSINK_INK_UI
-    if (const auto* t = inkThemeIfBuilt()) action.styles = inkKeyStyles(*t);  // framed, rounded
-#endif
+    action.styles = inkKeyStyles(inkUiTheme());  // framed, rounded
     action.icon = fui::bitmapFromIcon(icon_refresh_cw_32);
     action.value = 0;
     action.state = showSelection && selection == 0 ? fui::StateSelected : fui::StateNormal;

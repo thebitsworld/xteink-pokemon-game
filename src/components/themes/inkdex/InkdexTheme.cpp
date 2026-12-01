@@ -158,12 +158,8 @@ void InkdexTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, const
   renderer.setOrientation(orientation);
 }
 
-int InkdexTheme::getMenuRowHeight(const GfxRenderer& renderer) const { return inkTheme(renderer).rowH; }
-
 int InkdexTheme::getListRowStep(const bool hasSubtitle, const int rowHeightScale) const {
-  const ink::Theme* t = inkThemeIfBuilt();
-  if (!t) return BaseTheme::getListRowStep(hasSubtitle, rowHeightScale);
-  return rowHeightFor(*t, hasSubtitle, rowHeightScale);
+  return rowHeightFor(inkUiTheme(), hasSubtitle, rowHeightScale);
 }
 
 int InkdexTheme::getListPageItems(const int contentHeight, const bool hasSubtitle, const int rowHeightScale) const {
@@ -250,48 +246,6 @@ void InkdexTheme::drawSubHeader(const GfxRenderer& renderer, const Rect rect, co
     const ink::Font f{t.body.id, EpdFontFamily::BOLD};
     ink::textFit(renderer, f, x, rect.y, label, right - x - (rightW ? rightW + t.gap : 0));
   }
-}
-
-void InkdexTheme::drawTabBar(const GfxRenderer& renderer, const Rect rect, const std::vector<TabInfo>& tabs,
-                             const bool selected) const {
-  if (tabs.empty()) return;
-  const auto& t = inkTheme(renderer);
-  const int x = rect.x + t.margin;
-  const int w = rect.width - 2 * t.margin;
-  const int h = std::min(rect.height, t.controlH);
-  const int y = rect.y + (rect.height - h) / 2;
-  const int n = static_cast<int>(tabs.size());
-  // A segmented strip: one cell per tab, the current one solid black (outlined when the strip has no focus).
-  renderer.drawRoundedRect(x, y, w, h, t.border, t.radius, true);
-  for (int i = 0; i < n; ++i) {
-    const int cx = x + w * i / n;
-    const int cw = x + w * (i + 1) / n - cx;
-    TouchRegistry::getInstance().add(Rect{cx, rect.y, cw, rect.height}, i, TouchRegistry::Tab);
-    const bool current = tabs[i].selected;
-    if (current && selected) {
-      renderer.fillRoundedRect(cx, y, cw, h, t.radius, Color::Black);
-    } else if (current) {
-      renderer.drawRoundedRect(cx + t.border, y + t.border, cw - 2 * t.border, h - 2 * t.border, t.border,
-                               std::max(0, t.radius - t.border), true);
-    } else if (i > 0) {
-      renderer.fillRect(cx, y + t.pad / 2, t.hairline, h - t.pad, true);
-    }
-    const ink::Font f{t.secondary.id, current ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
-    const std::string label = renderer.truncatedText(f.id, tabs[i].label, cw - t.pad, f.style);
-    ink::textCentred(renderer, f, cx, cw, y + h / 2, label.c_str(), !(current && selected));
-  }
-}
-
-bool InkdexTheme::tabIndexFromPoint(const GfxRenderer& renderer, const Rect rect, const std::vector<TabInfo>& tabs,
-                                    const int px, const int py, int& index) const {
-  if (tabs.empty() || py < rect.y || py >= rect.y + rect.height) return false;
-  const auto& t = inkTheme(renderer);
-  const int x = rect.x + t.margin;
-  const int w = rect.width - 2 * t.margin;
-  if (w <= 0) return false;
-  const int n = static_cast<int>(tabs.size());
-  index = std::clamp((px - x) * n / w, 0, n - 1);
-  return true;
 }
 
 void InkdexTheme::drawButtonMenu(GfxRenderer& renderer, const Rect rect, const int buttonCount,

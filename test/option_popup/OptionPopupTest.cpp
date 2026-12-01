@@ -1,10 +1,14 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <functional>
+#include <string>
 
 #include "components/OptionPopup.h"
 
 namespace {
+
+std::string noteText(const char* text) { return text ? text : ""; }
 
 class PopupTouchHarness {
  public:
@@ -63,19 +67,19 @@ TEST(OptionPopup, MenuAndSortDecorationsDoNotLeakToNextPopup) {
   popup.show("Sort", options, 2, 0, [](const int) {});
   popup.setDividerAfterOption(0);
   popup.render(renderer);
-  EXPECT_EQ(renderer.lineCount(), 1);
-  EXPECT_EQ(renderer.triangleCount(), 0);
+  EXPECT_EQ(popup.simulatorDividerAfterOption(), 0);
+  EXPECT_FALSE(popup.simulatorSelectionArrow());
 
   popup.show("Menu", options, 2, 0, [](const int) {});
+  EXPECT_EQ(popup.simulatorDividerAfterOption(), -1);
   popup.setSelectionArrow(true);
   popup.render(renderer);
-  EXPECT_EQ(renderer.lineCount(), 1);
-  EXPECT_EQ(renderer.triangleCount(), 1);
+  EXPECT_TRUE(popup.simulatorSelectionArrow());
 
   popup.show("Other", options, 2, 0, [](const int) {});
   popup.render(renderer);
-  EXPECT_EQ(renderer.lineCount(), 1);
-  EXPECT_EQ(renderer.triangleCount(), 1);
+  EXPECT_EQ(popup.simulatorDividerAfterOption(), -1);
+  EXPECT_FALSE(popup.simulatorSelectionArrow());
 }
 
 TEST(OptionPopup, NotesFollowHighlightAndResetOnReuse) {
@@ -87,23 +91,23 @@ TEST(OptionPopup, NotesFollowHighlightAndResetOnReuse) {
   popup.show("Navigation", options, 2, 0, [](const int) {});
   popup.setOptionNotes({{"Front:", "Up/Down", "Side:", "Left/Right"}, {"Front:", "Up/Down", "Side:", "Up/Down"}});
   popup.render(renderer);
-  EXPECT_EQ(GUI.lastNoteLabel, "Front:");
-  EXPECT_EQ(GUI.lastNoteBody, "Up/Down");
-  EXPECT_EQ(GUI.lastSecondNoteLabel, "Side:");
-  EXPECT_EQ(GUI.lastSecondNoteBody, "Left/Right");
+  EXPECT_EQ(noteText(popup.simulatorNote().boldLabel), "Front:");
+  EXPECT_EQ(noteText(popup.simulatorNote().body), "Up/Down");
+  EXPECT_EQ(noteText(popup.simulatorNote().secondBoldLabel), "Side:");
+  EXPECT_EQ(noteText(popup.simulatorNote().secondBody), "Left/Right");
 
   ButtonNavigator::injectNextRelease();
   popup.handleInput(input, [] {});
   popup.render(renderer);
-  EXPECT_EQ(GUI.getLastSelectedIndex(), 1);
-  EXPECT_EQ(GUI.lastSecondNoteBody, "Up/Down");
+  EXPECT_EQ(popup.simulatorSelectedIndex(), 1);
+  EXPECT_EQ(noteText(popup.simulatorNote().secondBody), "Up/Down");
 
   popup.show("Other", options, 2, 0, [](const int) {}, {"Note:", "Existing note"});
   popup.render(renderer);
-  EXPECT_EQ(GUI.lastNoteLabel, "Note:");
-  EXPECT_EQ(GUI.lastNoteBody, "Existing note");
-  EXPECT_TRUE(GUI.lastSecondNoteLabel.empty());
-  EXPECT_TRUE(GUI.lastSecondNoteBody.empty());
+  EXPECT_EQ(noteText(popup.simulatorNote().boldLabel), "Note:");
+  EXPECT_EQ(noteText(popup.simulatorNote().body), "Existing note");
+  EXPECT_TRUE(noteText(popup.simulatorNote().secondBoldLabel).empty());
+  EXPECT_TRUE(noteText(popup.simulatorNote().secondBody).empty());
 }
 
 TEST(OptionPopup, PowerConfirmSelectionSuppressesItsPowerRelease) {
@@ -200,7 +204,7 @@ TEST(OptionPopup, InertTouchPreservesAnotherRowsHighlightAndConfirmAction) {
   input.injectTouchRelease(row.x + row.width / 2, row.y + row.height / 2);
   popup.handleInput(input, [] {});
   popup.render(renderer);
-  EXPECT_EQ(GUI.getLastSelectedIndex(), 1);
+  EXPECT_EQ(popup.simulatorSelectedIndex(), 1);
   EXPECT_EQ(selected, -1);
   input.injectPowerConfirmPress();
   popup.handleInput(input, [] {});
@@ -256,21 +260,28 @@ TEST(OptionPopup, SwipeMovesByAVisiblePage) {
   std::vector<std::string> options;
   for (int i = 0; i < 25; ++i) options.push_back(std::to_string(i));
   popup.show("Long popup", options, 0, [&](const int index) { selectedIndex = index; });
+  popup.render(renderer);
+  const int page = popup.simulatorVisibleOptionCount();
+  ASSERT_GT(page, 1);
+  ASSERT_LT(page, 25);
 
   input.injectSwipe(MappedInputManager::SwipeDir::Up);
   EXPECT_TRUE(popup.handleInput(input, [] {}));
   popup.render(renderer);
-  EXPECT_EQ(GUI.getLastFirstOptionIndex(), 10);
-  touch.touchPopup(popup, 80, [] {});
-  EXPECT_EQ(selectedIndex, 10);
+  EXPECT_EQ(popup.simulatorFirstOptionIndex(), page);
+  touch.touchPopup(popup, popup.simulatorOptionRect(page).y + 10, [] {});
+  EXPECT_EQ(selectedIndex, page);
 
   popup.show("Long popup", options, 24, [&](const int index) { selectedIndex = index; });
+  popup.render(renderer);
+  const int lastPage = popup.simulatorFirstOptionIndex();
   input.injectSwipe(MappedInputManager::SwipeDir::Down);
   EXPECT_TRUE(popup.handleInput(input, [] {}));
   popup.render(renderer);
-  EXPECT_EQ(GUI.getLastFirstOptionIndex(), 5);
-  touch.touchPopup(popup, 80, [] {});
-  EXPECT_EQ(selectedIndex, 5);
+  const int previous = std::max(0, lastPage - page);
+  EXPECT_EQ(popup.simulatorFirstOptionIndex(), previous);
+  touch.touchPopup(popup, popup.simulatorOptionRect(previous).y + 10, [] {});
+  EXPECT_EQ(selectedIndex, previous);
 }
 
 TEST(OptionPopup, SwipeDoesNotHighlightTheTouchDownOption) {
@@ -282,19 +293,21 @@ TEST(OptionPopup, SwipeDoesNotHighlightTheTouchDownOption) {
   std::vector<std::string> options;
   for (int i = 0; i < 25; ++i) options.push_back(std::to_string(i));
   popup.show("Long popup", options, 0, [](const int) {});
+  popup.render(renderer);
+  const int page = popup.simulatorVisibleOptionCount();
 
   // The second visible row is a tentative touch target. Do not redraw it as
   // selected until the contact completes as a tap rather than a swipe.
-  input.injectTouchDown(400, 116);
+  input.injectTouchDown(400, popup.simulatorOptionRect(1).y + 10);
   EXPECT_TRUE(popup.handleInput(input, [] {}));
   popup.render(renderer);
-  EXPECT_EQ(GUI.getLastSelectedIndex(), 0);
+  EXPECT_EQ(popup.simulatorSelectedIndex(), 0);
 
   input.injectSwipe(MappedInputManager::SwipeDir::Up);
   EXPECT_TRUE(popup.handleInput(input, [] {}));
   popup.render(renderer);
-  EXPECT_EQ(GUI.getLastSelectedIndex(), 0);
-  EXPECT_EQ(GUI.getLastFirstOptionIndex(), 10);
+  EXPECT_EQ(popup.simulatorSelectedIndex(), 0);
+  EXPECT_EQ(popup.simulatorFirstOptionIndex(), page);
 }
 
 TEST(OptionPopup, SwipeKeepsDisabledDestinationUnselectableWithoutWrapping) {
@@ -308,18 +321,21 @@ TEST(OptionPopup, SwipeKeepsDisabledDestinationUnselectableWithoutWrapping) {
   std::vector<std::string> options;
   for (int i = 0; i < 25; ++i) options.push_back(std::to_string(i));
   popup.show("Long popup", options, 0, [&](const int index) { selectedIndex = index; });
+  popup.render(renderer);
+  const int page = popup.simulatorVisibleOptionCount();
   std::vector<bool> disabled(25, false);
-  disabled[10] = true;
+  disabled[page] = true;
   popup.setDisabledOptions(std::move(disabled));
 
   input.injectSwipe(MappedInputManager::SwipeDir::Up);
   EXPECT_TRUE(popup.handleInput(input, [] {}));
-  touch.touchPopup(popup, 80, [] {});
+  popup.render(renderer);
+  touch.touchPopup(popup, popup.simulatorOptionRect(page).y + 10, [] {});
   EXPECT_EQ(selectedIndex, -1);
   EXPECT_TRUE(popup.isActive());
 
-  touch.touchPopup(popup, 116, [] {});
-  EXPECT_EQ(selectedIndex, 11);
+  touch.touchPopup(popup, popup.simulatorOptionRect(page + 1).y + 10, [] {});
+  EXPECT_EQ(selectedIndex, page + 1);
 }
 
 TEST(OptionPopup, CalibratedRowsStayVisibleAndReceiveTheirOwnTouches) {
@@ -335,21 +351,25 @@ TEST(OptionPopup, CalibratedRowsStayVisibleAndReceiveTheirOwnTouches) {
     popup.show("Calibration options", options, 8, 0, [&](int index) { selected = index; });
     popup.render(renderer);
     const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-    for (int i = 0; i < 8; ++i) {
+    // The sheet shows as many rows as fit; each one stays inside the calibrated area.
+    const int visible = popup.simulatorVisibleOptionCount();
+    ASSERT_GT(visible, 0);
+    for (int i = 0; i < visible; ++i) {
       const auto row = popup.simulatorOptionRect(i);
       EXPECT_GE(row.x, safe.x);
       EXPECT_GE(row.y, safe.y);
       EXPECT_LE(row.x + row.width, safe.x + safe.width);
       EXPECT_LE(row.y + row.height, safe.y + safe.height);
     }
-    const auto row = popup.simulatorOptionRect(7);
+    const int last = visible - 1;
+    const auto row = popup.simulatorOptionRect(last);
     const int x = row.x + row.width / 2;
     const int y = row.y + row.height / 2;
     input.injectTouchDown(x, y);
     popup.handleInput(input, [] {});
     input.injectTouchRelease(x, y);
     popup.handleInput(input, [] {});
-    EXPECT_EQ(selected, 7);
+    EXPECT_EQ(selected, last);
     input.advanceInputFrame();
   }
 }
@@ -368,7 +388,7 @@ TEST(OptionPopup, BorrowedDisabledOptionsAndOwnedReuse) {
   ButtonNavigator::injectNextRelease();
   EXPECT_TRUE(popup.handleInput(input, [] {}));
   popup.render(renderer);
-  EXPECT_EQ(GUI.getLastSelectedIndex(), 2);
+  EXPECT_EQ(popup.simulatorSelectedIndex(), 2);
   input.injectPowerConfirmPress();
   EXPECT_TRUE(popup.handleInput(input, [] {}));
   EXPECT_EQ(selected, 2);
@@ -378,7 +398,7 @@ TEST(OptionPopup, BorrowedDisabledOptionsAndOwnedReuse) {
   const char* owned[] = {"Owned"};
   popup.show("Reuse", owned, 1, 0, [&](int index) { selected = index + 10; });
   popup.render(renderer);
-  EXPECT_EQ(GUI.getLastSelectedIndex(), 0);
+  EXPECT_EQ(popup.simulatorSelectedIndex(), 0);
   input.injectPowerConfirmPress();
   EXPECT_TRUE(popup.handleInput(input, [] {}));
   EXPECT_EQ(selected, 10);

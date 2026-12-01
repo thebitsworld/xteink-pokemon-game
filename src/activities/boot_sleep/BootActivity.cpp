@@ -131,13 +131,11 @@ void drawDefaultBootLogo(const GfxRenderer& renderer) {
   const auto pageHeight = renderer.getScreenHeight();
 
   renderer.clearScreen();
-#if CROSSINK_INK_UI
   (void)pageWidth;
   (void)pageHeight;
   const std::string status = std::string(tr(STR_BOOTING)) + "  ·  " + AppVersion::version();
   drawInkBrandScreen(renderer, status.c_str());
   return;
-#endif
   renderer.drawImage(Logo120, (pageWidth - 120) / 2, (pageHeight - 120) / 2, 120, 120);
   renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 + 70, tr(STR_CROSSINK), true, EpdFontFamily::BOLD);
   renderer.drawCenteredText(SMALL_FONT_ID, pageHeight / 2 + 95, tr(STR_BOOTING));

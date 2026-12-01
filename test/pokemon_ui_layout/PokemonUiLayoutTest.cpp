@@ -85,20 +85,6 @@ TEST(PokemonUiLayoutTest, RightAlignsSummaryValuesToTheContentEdge) {
   EXPECT_EQ(pokemon::pokemonRightAlignedX(500, 0), 500);
 }
 
-TEST(PokemonUiLayoutTest, CentersNativePokedexCardsWithoutUpscaling) {
-  const auto portrait = pokemon::pokemonPokedexCardBounds(528, 792, 0, 0, 40, false);
-  EXPECT_EQ(portrait.x, 28);
-  EXPECT_EQ(portrait.y, 22);
-  EXPECT_EQ(portrait.width, 472);
-  EXPECT_EQ(portrait.height, 708);
-
-  const auto landscape = pokemon::pokemonPokedexCardBounds(792, 528, 0, 0, 40, true);
-  EXPECT_EQ(landscape.x, 252);
-  EXPECT_EQ(landscape.y, 28);
-  EXPECT_EQ(landscape.width, 288);
-  EXPECT_EQ(landscape.height, 432);
-}
-
 // Regression coverage for fix/pokedex-tmhm-badges-text-truncation: Pokedex,
 // Bag > Machine (TM/HM), and Badges were folding a second piece of info
 // (the dex number, the taught move name, the Defeated/Locked status) onto

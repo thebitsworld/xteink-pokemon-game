@@ -102,7 +102,6 @@ class InkdexTheme : public BaseTheme {
 
   void drawButtonHints(GfxRenderer& renderer, const char* btn1, const char* btn2, const char* btn3, const char* btn4,
                        bool allowInvertedText = false) const override;
-  int getMenuRowHeight(const GfxRenderer& renderer) const override;
   int getListRowStep(bool hasSubtitle, int rowHeightScale = 1) const override;
   int getListPageItems(int contentHeight, bool hasSubtitle, int rowHeightScale = 1) const override;
   void drawList(const GfxRenderer& renderer, Rect rect, int itemCount, int selectedIndex,
@@ -118,10 +117,6 @@ class InkdexTheme : public BaseTheme {
                   bool readerContext = false, bool showStatus = true, bool filenameTitle = false) const override;
   void drawSubHeader(const GfxRenderer& renderer, Rect rect, const char* label,
                      const char* rightLabel = nullptr) const override;
-  void drawTabBar(const GfxRenderer& renderer, Rect rect, const std::vector<TabInfo>& tabs,
-                  bool selected) const override;
-  bool tabIndexFromPoint(const GfxRenderer& renderer, Rect rect, const std::vector<TabInfo>& tabs, int x, int y,
-                         int& index) const override;
   void drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount, int selectedIndex,
                       const std::function<const char*(int index)>& buttonLabel,
                       const std::function<UIIcon(int index)>& rowIcon) const override;

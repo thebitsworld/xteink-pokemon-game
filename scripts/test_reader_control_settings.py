@@ -94,5 +94,5 @@ def run(env_name):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--env', default='x4-pro-simulator')
+    parser.add_argument('--env', default='pokemon-x4-pro-simulator')
     run(parser.parse_args().env)

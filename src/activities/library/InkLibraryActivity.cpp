@@ -18,13 +18,18 @@
 #include <cstdio>
 
 #include "CrossPointSettings.h"
+#include "OpdsServerStore.h"
 #include "MappedInputManager.h"
 #include "activities/ActivityManager.h"
 #include "activities/home/BookActions.h"
 #include "activities/home/FileBrowserActionActivity.h"
 #include "activities/home/RecentBookProgress.h"
+#include "activities/home/SavedItemsHomeActivity.h"
 #include "activities/library/LibraryActivity.h"
+#include "activities/reader/BookStatsActivity.h"
+#include "activities/reader/GlobalReadingStats.h"
 #include "activities/util/ConfirmationActivity.h"
+#include "activities/util/OptionSelectionActivity.h"
 #include "components/InkTheme.h"
 #include "components/TouchRegistry.h"
 #include "components/UITheme.h"
@@ -404,6 +409,64 @@ void InkLibraryActivity::openFolders() {
   activityManager.goToFileBrowser();
 }
 
+// The library's other ways in: folders, getting books onto the reader, saved passages and the reading stats.
+void InkLibraryActivity::openMore() {
+  enum class More : uint8_t { Folders, Transfer, Opds, Saved, Stats };
+  std::vector<More> actions = {More::Folders, More::Transfer};
+  if (OPDS_STORE.hasServers()) actions.push_back(More::Opds);
+  actions.push_back(More::Saved);
+  if (SETTINGS.shouldTrackReadingStats()) actions.push_back(More::Stats);
+  std::vector<std::string> labels;
+  for (const More action : actions) {
+    switch (action) {
+      case More::Folders: labels.emplace_back(tr(STR_INK_FOLDERS)); break;
+      case More::Transfer: labels.emplace_back(tr(STR_FILE_TRANSFER)); break;
+      case More::Opds: labels.emplace_back(tr(STR_OPDS_BROWSER)); break;
+      case More::Saved: labels.emplace_back(tr(STR_BOOKMARKS_AND_CLIPPINGS)); break;
+      case More::Stats: labels.emplace_back(tr(STR_READING_STATS)); break;
+    }
+  }
+  auto menu = makeUniqueNoThrow<OptionSelectionActivity>(renderer, mappedInput, "LibraryMore", StrId::STR_MORE,
+                                                         std::move(labels), 0xFF, false, true);
+  if (!menu) return;
+  startActivityForResult(std::move(menu), [this, actions](const ActivityResult& result) {
+    const auto* picked = std::get_if<OptionSelectionResult>(&result.data);
+    if (result.isCancelled || !picked || picked->index >= actions.size()) {
+      requestUpdate();
+      return;
+    }
+    switch (actions[picked->index]) {
+      case More::Folders:
+        openFolders();
+        return;
+      case More::Transfer:
+        index.close();
+        activityManager.goToFileTransfer();
+        return;
+      case More::Opds:
+        index.close();
+        activityManager.goToBrowser();
+        return;
+      case More::Saved: {
+        auto saved = makeUniqueNoThrow<SavedItemsHomeActivity>(renderer, mappedInput);
+        if (saved) startActivityForResult(std::move(saved), [this](const ActivityResult&) { requestUpdate(); });
+        return;
+      }
+      case More::Stats: {
+        const GlobalReadingStats global = GlobalReadingStats::load();
+        auto stats = GlobalReadingStats::hasSyncedStats()
+                         ? makeUniqueNoThrow<BookStatsActivity>(renderer, mappedInput, tr(STR_READING_STATS), "",
+                                                                BookReadingStats{}, -1.0f, false, 0, global,
+                                                                GlobalReadingStats::loadAggregated(global))
+                         : makeUniqueNoThrow<BookStatsActivity>(renderer, mappedInput, tr(STR_READING_STATS), "",
+                                                                BookReadingStats{}, -1.0f, false, 0, global);
+        if (stats) startActivityForResult(std::move(stats), [this](const ActivityResult&) { requestUpdate(); });
+        return;
+      }
+    }
+  });
+}
+
 void InkLibraryActivity::openTab(const int tab) {
   if (tab == TAB_LIBRARY) return;
   index.close();
@@ -530,6 +593,8 @@ void InkLibraryActivity::loop() {
       setFilter(static_cast<Filter>(id - ID_CHIP));
     } else if (id == ID_FOLDERS) {
       openFolders();
+    } else if (id == ID_MORE) {
+      openMore();
     } else if (id == ID_SEARCH) {
       index.close();
       auto full = makeUniqueNoThrow<LibraryActivity>(renderer, mappedInput);
@@ -566,7 +631,7 @@ void InkLibraryActivity::loop() {
       requestUpdate();
     } else if (mappedInput.wasReleased(Button::Confirm)) {
       if (chipFocus == 4) {
-        openFolders();
+        openMore();
       } else {
         setFilter(static_cast<Filter>(chipFocus));
       }
@@ -746,8 +811,16 @@ void InkLibraryActivity::render(RenderLock&&) {
     const int b = t.controlH;
     const int by = titleTop + (rowH - b) / 2;
     ink::text(renderer, t.title, t.margin, ink::textTopForCentre(renderer, t.title, titleTop + rowH / 2), tr(STR_LIBRARY));
-    const int sx = renderer.getScreenWidth() - t.margin - b;
+    const int mx = renderer.getScreenWidth() - t.margin - b;
+    const int sx = mx - t.gap - b;
     const int fx = sx - t.gap - b;
+    // More: three dots in a framed button, like its neighbours.
+    renderer.drawRoundedRect(mx, by, b, b, t.border, t.radius, true);
+    for (int d = -1; d <= 1; ++d) {
+      const int dot = std::max(3, t.border * 2);
+      renderer.fillRoundedRect(mx + b / 2 + d * b / 5 - dot / 2, by + b / 2 - dot / 2, dot, dot, dot / 2, Color::Black);
+    }
+    touch.add(Rect{mx - t.gap / 2, titleTop, b + t.gap, l.chipY - titleTop}, ID_MORE, TouchRegistry::Item);
     renderer.drawRoundedRect(sx, by, b, b, t.border, t.radius, true);
     ink::icon(renderer, ink::Icon::Search, sx + b / 2, by + b / 2, b * 2 / 3, t.border);
     renderer.drawRoundedRect(fx, by, b, b, t.border, t.radius, true);
@@ -760,7 +833,7 @@ void InkLibraryActivity::render(RenderLock&&) {
     ink::keyHints(renderer, t, hints);
   }
 
-  // Filter chips (button devices add Folders at the end; touch has it in the title).
+  // Filter chips (button devices add More at the end; touch has it in the title).
   char allLabel[32], readingLabel[32], unreadLabel[40], finishedLabel[40];
   snprintf(allLabel, sizeof(allLabel), "%s %d", tr(STR_INK_ALL), allCount);
   snprintf(readingLabel, sizeof(readingLabel), "%s %d", tr(STR_INK_READING), static_cast<int>(reading.size()));
@@ -781,14 +854,18 @@ void InkLibraryActivity::render(RenderLock&&) {
       {ID_CHIP + static_cast<int>(Filter::Reading), readingLabel, filter == Filter::Reading},
       {ID_CHIP + static_cast<int>(Filter::Unread), unreadLabel, filter == Filter::Unread},
       {ID_CHIP + static_cast<int>(Filter::Finished), finishedLabel, filter == Filter::Finished},
-      {ID_FOLDERS, tr(STR_INK_FOLDERS), false},
+      {ID_MORE, tr(STR_MORE), false},
   };
   const int chipCount = t.touch ? 4 : 5;
   int cx = t.margin;
   const int right = renderer.getScreenWidth() - t.margin;
+  // Button devices: More always fits at the end; the filter chips share what is left.
+  const int moreW = t.touch ? 0 : ink::chipWidth(renderer, t, chips[4].label) + t.gap / 2;
   for (int i = 0; i < chipCount; ++i) {
     const int cw = ink::chipWidth(renderer, t, chips[i].label);
-    if (cx + cw > right) break;  // no room left on narrow screens
+    const bool more = i == 4;
+    if (more) cx = std::max(cx, right - cw);
+    if (!more && cx + cw > right - moreW) continue;  // no room left on narrow screens
     ink::chip(renderer, t, cx, l.chipY, chips[i].label, chips[i].selected);
     if (!t.touch && chipFocus == i) {
       const int o = t.focusGap + t.focus;

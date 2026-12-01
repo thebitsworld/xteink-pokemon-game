@@ -50,7 +50,8 @@ void OptionSelectionActivity::onEnter() {
     cancel();
     return;
   }
-  if (currentIndex_ < 0 || currentIndex_ >= static_cast<int>(options_.size())) currentIndex_ = 0;
+  // An index past the options (e.g. 0xFF) is a plain menu: no "Selected" marker, the cursor on the first row.
+  if (currentIndex_ < 0 || currentIndex_ >= static_cast<int>(options_.size())) currentIndex_ = -1;
   if (selectedIndex_ < 0 || selectedIndex_ >= static_cast<int>(options_.size())) selectedIndex_ = 0;
   topIndex_ = 0;
   visibleRows_ = 1;

@@ -1478,10 +1478,7 @@ namespace {
 
 std::string getFileName(std::string filename) {
   if (filename.back() == '/') {
-    filename.pop_back();
-    if (!UITheme::getInstance().getTheme().showsFileIcons()) {
-      filename = "[" + filename + "]";
-    }
+    filename.pop_back();  // folders show their icon, not "[name]"
   } else {
     const auto pos = filename.rfind('.');
     if (pos != std::string::npos) filename.resize(pos);

@@ -122,7 +122,8 @@ void InkHomeActivity::loadData() {
 
   pokemonShown_ = false;
 #if defined(CROSSINK_ENABLE_POKEMON)
-  if (features::pokemonGame()) {
+  // The companion card follows the game's "Show on Home Screen" setting.
+  if (features::pokemonGame() && SETTINGS.pokemonHomeScreen) {
     pokemonShown_ = true;
     auto snapshot = makeUniqueNoThrow<pokemon::PokemonSnapshot>();
     auto& service = pokemon::devicePokemonService();

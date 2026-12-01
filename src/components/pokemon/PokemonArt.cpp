@@ -59,12 +59,6 @@ bool drawPokemonSpeciesBackArt(const GfxRenderer& renderer, const uint16_t speci
   return drawPath(renderer, pokemonSpeciesBackArtPath(speciesId, path, sizeof(path)), bounds, fallback);
 }
 
-bool drawPokemonPokedexArt(const GfxRenderer& renderer, const uint16_t speciesId, const bool landscape,
-                           const Rect bounds, const bool fallback) {
-  char path[64]{};
-  return drawPath(renderer, pokemonPokedexArtPath(speciesId, landscape, path, sizeof(path)), bounds, fallback);
-}
-
 bool drawPokemonItemArt(const GfxRenderer& renderer, const EvolutionItem item, const bool hero, const Rect bounds,
                         const bool fallback) {
   char path[80]{};
@@ -77,12 +71,6 @@ bool drawPokemonBagItemArt(const GfxRenderer& renderer, const uint8_t itemId, co
                           const bool fallback) {
   char path[64]{};
   return drawPath(renderer, pokemonBagItemArtPath(itemId, path, sizeof(path)), bounds, fallback);
-}
-
-bool drawPokemonBadgeArt(const GfxRenderer& renderer, const uint8_t gymIndex, const Rect bounds,
-                         const bool fallback) {
-  char path[64]{};
-  return drawPath(renderer, pokemonBadgeArtPath(gymIndex, path, sizeof(path)), bounds, fallback);
 }
 
 bool drawPokemonTrainerArt(const GfxRenderer& renderer, const uint8_t gymIndex, const Rect bounds,

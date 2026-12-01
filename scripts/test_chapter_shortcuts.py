@@ -119,7 +119,7 @@ def run(env, kind, case, mode='select', program=None, logs=None):
 if __name__ == '__main__':
     from concurrent.futures import ThreadPoolExecutor, as_completed
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--env', default='simulator')
+    p.add_argument('--env', default='pokemon-simulator-X3')
     p.add_argument('--program', type=Path)
     p.add_argument('--logs', type=Path)
     p.add_argument('--cases', nargs='+', choices=CASES, default=[case for case in CASES if case != 'edge'])

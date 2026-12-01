@@ -199,9 +199,9 @@ void drawReaderSliderRow(fui::Screen<MaxInteractions>& screen, const ReaderSlide
                               static_cast<int16_t>(rect.width + BUTTON_SLIDER_FOCUS_PADDING_X * 2),
                               static_cast<int16_t>(rect.height + BUTTON_SLIDER_FOCUS_PADDING_Y * 2)};
     // New UI focus ring: ink outline, thicker while the value is being changed.
-    const ink::Theme* t = inkThemeIfBuilt();
-    const uint8_t radius = t ? static_cast<uint8_t>(t->radius) : 4;
-    const uint8_t stroke = t ? static_cast<uint8_t>(row.editing ? t->focus : t->border) : (row.editing ? 3 : 1);
+    const auto& t = inkUiTheme();
+    const uint8_t radius = static_cast<uint8_t>(t.radius);
+    const uint8_t stroke = static_cast<uint8_t>(row.editing ? t.focus : t.border);
     screen.target().stroke(focusRect, fui::Paint::solid(fui::Color::Black), stroke, radius);
   }
 
@@ -390,13 +390,13 @@ void drawDualReaderSliderRows(fui::Screen<MaxInteractions>& screen, const Reader
 // New UI rows: the button cursor is a solid black square row; on touch the current choice gets an ink outline.
 void setDrawerSelectionStyle(fui::StyleSet& styles) {
   styles = fui::defaultListRowStyles();
-  const ink::Theme* t = inkThemeIfBuilt();
-  if (t != nullptr && t->touch) {
+  const auto& t = inkUiTheme();
+  if (t.touch) {
     styles.selected.background = fui::Paint::solid(fui::Color::White);
     styles.selected.foreground = fui::Paint::solid(fui::Color::Black);
     styles.selected.border = fui::Paint::solid(fui::Color::Black);
-    styles.selected.borderWidth = static_cast<uint8_t>(t->border);
-    styles.selected.radius = static_cast<uint8_t>(t->radius);
+    styles.selected.borderWidth = static_cast<uint8_t>(t.border);
+    styles.selected.radius = static_cast<uint8_t>(t.radius);
   } else {
     styles.selected.background = fui::Paint::solid(fui::Color::Black);
     styles.selected.foreground = fui::Paint::solid(fui::Color::White);

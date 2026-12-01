@@ -1479,6 +1479,8 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   }
   // Startup notices and minimal-network screens use translated UI text too.
   filenameFontSystem.ensureLoaded(renderer);
+  // The UI's sizes for this panel, ready before the first screen draws.
+  inkTheme(renderer);
 }
 
 void setup() {

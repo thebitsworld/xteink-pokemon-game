@@ -9,7 +9,7 @@
 #include "activities/Activity.h"
 
 // The new UI's root screen (design approved 2026-11-30): the "Today" tab, with the tab strip (buttons) or tab bar
-// (touch) leading to the other four tabs. Built with CROSSINK_INK_UI instead of HomeActivity.
+// (touch) leading to the other four tabs.
 class InkHomeActivity final : public Activity {
  public:
   InkHomeActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, HalDisplay::RefreshMode firstRefresh);

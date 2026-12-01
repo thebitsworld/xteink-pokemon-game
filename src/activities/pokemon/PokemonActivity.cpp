@@ -23,13 +23,11 @@
 #include "components/UiAppHelpers.h"
 #include "components/icons/touchHeaderIcons.h"
 #include "components/pokemon/PokemonArt.h"
-#if CROSSINK_INK_UI
 #include <InkUi.h>
 
 #include "components/InkArt.h"
 #include "components/InkTheme.h"
 #include "components/pokemon/PokemonArtPath.h"
-#endif
 #include "fontIds.h"
 
 namespace fui = freeink::ui;
@@ -53,32 +51,12 @@ constexpr int MENU_GRID_COLUMNS = 2;
 constexpr int MENU_GRID_ROW_HEIGHT_PX = 64;
 constexpr int STARTER_BUTTON_ROW_HEIGHT_PX = 120;
 
-// New UI: the game's layout sizes were pixels for the 219 PPI X4; they follow the panel's density, so a row or a
-// button keeps its size in millimetres. Unchanged without CROSSINK_INK_UI.
-int S(const int px) {
-#if CROSSINK_INK_UI
-  if (const auto* t = inkThemeIfBuilt()) return px * t->ppi / 219;
-#endif
-  return px;
-}
-int sideMargin() {
-#if CROSSINK_INK_UI
-  if (const auto* t = inkThemeIfBuilt()) return t->margin;
-#endif
-  return 8;
-}
-int R(const int px) {  // corner radius
-#if CROSSINK_INK_UI
-  if (const auto* t = inkThemeIfBuilt()) return t->radius;
-#endif
-  return px;
-}
-int B(const int px) {  // outline width
-#if CROSSINK_INK_UI
-  if (const auto* t = inkThemeIfBuilt()) return t->border;
-#endif
-  return px;
-}
+// The game's layout sizes are pixels for the 219 PPI X4; they follow the panel's density, so a row or a button keeps
+// its size in millimetres. R() and B() take the UI's corner radius and outline width (the argument is the old size).
+int S(const int px) { return px * inkUiTheme().ppi / 219; }
+int sideMargin() { return inkUiTheme().margin; }
+int R(const int) { return inkUiTheme().radius; }  // corner radius
+int B(const int) { return inkUiTheme().border; }  // outline width
 #define MENU_GRID_ROW_HEIGHT S(MENU_GRID_ROW_HEIGHT_PX)
 #define STARTER_BUTTON_ROW_HEIGHT S(STARTER_BUTTON_ROW_HEIGHT_PX)
 #define BATTLE_MENU_ROW_HEIGHT S(BATTLE_MENU_ROW_HEIGHT_PX)
@@ -4215,10 +4193,8 @@ void PokemonActivity::buildList(UiApp::ScreenType& screen) {
                             screen_ == Screen::BattleBag || screen_ == Screen::BattleBalls;
   props.sidePadding = static_cast<int16_t>(itemIconRows ? std::min(presentation.sidePadding, 88)
                                                         : presentation.sidePadding);
-#if CROSSINK_INK_UI
   // The list's rules are inset by the side padding (short on art rows); renderInkRowRules() draws full ones.
-  if (inkThemeIfBuilt()) props.separatorPaint = fui::Paint::solid(fui::Color::White);
-#endif
+  props.separatorPaint = fui::Paint::solid(fui::Color::White);
   props.rowStyles = presentation.rowStyles;
   props.selectionMarker = fui::SelectionMarker::Triangle;
   props.markerInset = static_cast<int16_t>(presentation.markerInset);
@@ -4236,27 +4212,13 @@ void PokemonActivity::renderFocused() {
     int marginTop = 0, marginRight = 0, marginBottom = 0, marginLeft = 0;
     renderer.getOrientedViewableTRBL(&marginTop, &marginRight, &marginBottom, &marginLeft);
     const bool landscape = renderer.getScreenWidth() > renderer.getScreenHeight();
-    const auto card = pokemon::pokemonPokedexCardBounds(renderer.getScreenWidth() - marginLeft - marginRight,
-                                                        renderer.getScreenHeight(), marginTop, marginBottom,
-                                                        metrics.buttonHintsHeight, landscape);
-    const Rect cardBounds{marginLeft + card.x, card.y, card.width, card.height};
-#if CROSSINK_INK_UI
-    // New UI: the card fills the screen (it was drawn at its own 472x708 size, about two thirds of the Plus).
-    bool rendered = false;
-    if (inkThemeIfBuilt()) {
-      char path[64]{};
-      const int bottom = renderer.getScreenHeight() - marginBottom -
-                         (mappedInput.hasTouchHardware() ? 0 : metrics.buttonHintsHeight);
-      rendered = inkDrawBitmapFit(renderer, pokemon::pokemonPokedexArtPath(pokedexSpecies_, landscape, path,
-                                                                          sizeof(path)),
-                                  marginLeft, marginTop, renderer.getScreenWidth() - marginLeft - marginRight,
-                                  bottom - marginTop);
-    } else {
-      rendered = pokemon::drawPokemonPokedexArt(renderer, pokedexSpecies_, landscape, cardBounds, false);
-    }
-#else
-    const bool rendered = pokemon::drawPokemonPokedexArt(renderer, pokedexSpecies_, landscape, cardBounds, false);
-#endif
+    // The card art fills the screen.
+    char path[64]{};
+    const int bottom =
+        renderer.getScreenHeight() - marginBottom - (mappedInput.hasTouchHardware() ? 0 : metrics.buttonHintsHeight);
+    const bool rendered =
+        inkDrawBitmapFit(renderer, pokemon::pokemonPokedexArtPath(pokedexSpecies_, landscape, path, sizeof(path)),
+                         marginLeft, marginTop, renderer.getScreenWidth() - marginLeft - marginRight, bottom - marginTop);
     if (!rendered) {
       pokemon::drawPokemonSpeciesArt(renderer, pokedexSpecies_, true,
                                      Rect{(renderer.getScreenWidth() - 120) / 2, marginTop + 80, 120, 90});
@@ -4692,29 +4654,16 @@ Rect PokemonActivity::buttonGridCellRect(int index, int columns) const {
 // One button cell's chrome (filled when selected, outlined otherwise) plus a
 // single centered bold label.
 void PokemonActivity::drawGridButton(const Rect& cell, bool selected, const char* label) {
-#if CROSSINK_INK_UI
-  if (const auto* t = inkThemeIfBuilt()) {
-    // White, ink outline, corners of 1 mm; the selection is solid black (a cursor on button readers; on touch it is
-    // the choice in force, as before).
-    if (selected) {
-      renderer.fillRoundedRect(cell.x, cell.y, cell.width, cell.height, t->radius, Color::Black);
-    } else {
-      renderer.drawRoundedRect(cell.x, cell.y, cell.width, cell.height, t->border, t->radius, true);
-    }
-    const ink::Font f{t->body.id, selected ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
-    ink::textCentred(renderer, f, cell.x + t->pad / 2, cell.width - t->pad, cell.y + cell.height / 2, label, !selected);
-    return;
-  }
-#endif
+  // White, ink outline, corners of 1 mm; the selection is solid black (a cursor on button readers; on touch it is
+  // the choice in force).
+  const auto& t = inkUiTheme();
   if (selected) {
-    renderer.fillRoundedRect(cell.x, cell.y, cell.width, cell.height, R(6), Color::Black);
+    renderer.fillRoundedRect(cell.x, cell.y, cell.width, cell.height, t.radius, Color::Black);
   } else {
-    renderer.drawRoundedRect(cell.x, cell.y, cell.width, cell.height, B(2), R(6), true);
+    renderer.drawRoundedRect(cell.x, cell.y, cell.width, cell.height, t.border, t.radius, true);
   }
-  const int textWidth = renderer.getTextWidth(UI_12_FONT_ID, label, EpdFontFamily::BOLD);
-  const int textX = cell.x + std::max(0, (cell.width - textWidth) / 2);
-  const int textY = cell.y + std::max(0, (cell.height - renderer.getLineHeight(UI_12_FONT_ID)) / 2);
-  renderer.drawText(UI_12_FONT_ID, textX, textY, label, !selected, EpdFontFamily::BOLD);
+  const ink::Font f{t.body.id, selected ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
+  ink::textCentred(renderer, f, cell.x + t.pad / 2, cell.width - t.pad, cell.y + cell.height / 2, label, !selected);
 }
 
 // The top-level Pokemon menu (Party/Pokedex/PC Box/PC Sort/Bag/Gym Battle/
@@ -4903,7 +4852,6 @@ int PokemonActivity::trainerCardCells(pokemon::PokemonUiRect* cells, const int c
 // beyond the generic Back.
 void PokemonActivity::renderTrainerCard(const int contentTop) {
   constexpr uint8_t GYM_BADGE_COUNT = 8;  // gyms 1-8 have badge art; 9-13 use trainer sprites
-  constexpr int iconSize = 32;
   constexpr uint16_t POKEDEX_STAR_CAUGHT = 150;  // Mew becomes available here
 
   const uint32_t minutes = snapshot_.state.lifetimeMinutes;
@@ -4939,27 +4887,13 @@ void PokemonActivity::renderTrainerCard(const int contentTop) {
                         "?", true, EpdFontFamily::BOLD);
       continue;
     }
-    const Rect icon{cell.x + pokemon::pokemonCenteredOffset(cell.width, iconSize),
-                    cell.y + pokemon::pokemonCenteredOffset(cell.height, iconSize), iconSize, iconSize};
-#if CROSSINK_INK_UI
-    // New UI: the badge or leader fills its tile (whole-factor scale, crisp), not a 32 px icon.
-    bool drawn = false;
-    if (const auto* t = inkThemeIfBuilt()) {
-      char path[64]{};
-      const char* artPath = gymIndex <= GYM_BADGE_COUNT
-                                ? pokemon::pokemonBadgeArtPath(gymIndex, path, sizeof(path))
-                                : pokemon::pokemonTrainerArtPath(gymIndex, path, sizeof(path));
-      const int box = std::min(cell.width, cell.height) - 2 * t->pad;
-      drawn = inkDrawPixelArt(renderer, artPath, cell.x + (cell.width - box) / 2, cell.y + (cell.height - box) / 2,
-                              box, box);
-    } else {
-      drawn = gymIndex <= GYM_BADGE_COUNT ? pokemon::drawPokemonBadgeArt(renderer, gymIndex, icon, false)
-                                          : pokemon::drawPokemonTrainerArt(renderer, gymIndex, icon, false);
-    }
-#else
-    const bool drawn = gymIndex <= GYM_BADGE_COUNT ? pokemon::drawPokemonBadgeArt(renderer, gymIndex, icon, false)
-                                                   : pokemon::drawPokemonTrainerArt(renderer, gymIndex, icon, false);
-#endif
+    // The badge or leader fills its tile (whole-factor scale, crisp).
+    char path[64]{};
+    const char* artPath = gymIndex <= GYM_BADGE_COUNT ? pokemon::pokemonBadgeArtPath(gymIndex, path, sizeof(path))
+                                                      : pokemon::pokemonTrainerArtPath(gymIndex, path, sizeof(path));
+    const int box = std::min(cell.width, cell.height) - 2 * inkUiTheme().pad;
+    const bool drawn =
+        inkDrawPixelArt(renderer, artPath, cell.x + (cell.width - box) / 2, cell.y + (cell.height - box) / 2, box, box);
     // The Champion tile doubles as the Hall of Fame entry point once it's
     // been captured - a thin frame around its art/fallback is the only extra
     // affordance a touch-only device gets (there is no per-cell selection
@@ -6169,14 +6103,12 @@ void PokemonActivity::render(RenderLock&&) {
   uiReady_ = true;
   renderFocused();
   if (isChoiceButtonScreen()) renderChoiceButtons();
-#if CROSSINK_INK_UI
   // Hairlines across the whole row under each list row, as in the new UI's lists.
-  if (inkThemeIfBuilt() && isListScreen()) {
+  if (isListScreen()) {
     for (int local = 0; local + 1 < rowCount_; ++local) {
       renderer.fillRect(listBounds_.x, listBounds_.y + (local + 1) * rowHeight_ - 1, listBounds_.width, 1, true);
     }
   }
-#endif
   renderRowArt();
   if (showsInfoPanel()) renderItemPanel();
   renderer.displayBuffer(cleanRefreshNeeded_ ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);

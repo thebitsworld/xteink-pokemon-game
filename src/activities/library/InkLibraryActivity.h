@@ -11,7 +11,8 @@
 
 // The new UI's Library tab (design approved 2026-11-30): filter chips, a grid of covers with progress, long press for
 // the book's actions. Reads the same index LibraryActivity builds; that screen stays reachable from the search button
-// for search and the other sort orders.
+// for search and the other sort orders. "More" (a title button on touch, the last chip on buttons) opens Folders,
+// File Transfer, the OPDS browser, Bookmarks & Clippings and Reading Stats.
 //
 // Load safeguards: one page of books in memory; covers made one per loop() pass (a touch or key stops a decode
 // midway), cached on the card at the cell size, with a marker for books that have none; no cover decode while the
@@ -46,7 +47,7 @@ class InkLibraryActivity final : public Activity {
 
   // Touch ids
   static constexpr int ID_CHIP = 900;  // + Filter
-  static constexpr int ID_FOLDERS = 910, ID_SEARCH = 911, ID_PREV_PAGE = 912, ID_NEXT_PAGE = 913;
+  static constexpr int ID_FOLDERS = 910, ID_SEARCH = 911, ID_PREV_PAGE = 912, ID_NEXT_PAGE = 913, ID_MORE = 914;
 
   library::LibraryIndexFile index;
   bool indexReady = false;
@@ -100,6 +101,7 @@ class InkLibraryActivity final : public Activity {
   void showActions(int slot);
   void openTab(int tab);
   void openFolders();
+  void openMore();
   void layoutCells(const Layout& l, std::vector<Cell>& cells);
   void drawCover(const Item& item, int x, int y, int w, int h) const;
   void drawPlaceholder(const Item& item, int x, int y, int w, int h) const;

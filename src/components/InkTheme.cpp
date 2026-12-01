@@ -24,7 +24,7 @@ ink::Theme theme;
 bool built = false;
 }  // namespace
 
-const ink::Theme* inkThemeIfBuilt() { return built ? &theme : nullptr; }
+const ink::Theme& inkUiTheme() { return theme; }
 
 const ink::Theme& inkTheme(const GfxRenderer& renderer) {
   if (built) return theme;

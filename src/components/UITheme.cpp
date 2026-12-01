@@ -20,9 +20,7 @@
 #include "MappedInputManager.h"
 #include "RecentBooksStore.h"
 #include "components/themes/BaseTheme.h"
-#if CROSSINK_INK_UI
 #include "components/themes/inkdex/InkdexTheme.h"
-#endif
 #include "fontIds.h"
 
 namespace {
@@ -78,41 +76,16 @@ UITheme::UITheme() : currentMetrics(&InkdexMetrics::defaults), currentTheme(std:
 }
 
 void UITheme::reload() {
-  auto themeType = static_cast<CrossPointSettings::UI_THEME>(SETTINGS.uiTheme);
-  setTheme(themeType);
-}
-
-bool UITheme::supportsCoverGrid() {
-#if defined(SIMULATOR)
-  return
-#if defined(SIMULATOR_DEVICE_STICKY) || defined(SIMULATOR_DEVICE_X4_PRO) || defined(SIMULATOR_DEVICE_X4_CLASSIC)
-      true;
-#else
-      false;
-#endif
-#else
-  return psramHeapAvailable();
-#endif
-}
-
-bool UITheme::hasCoverGridHome() {
-  return SETTINGS.uiTheme == CrossPointSettings::UI_THEME::COVER_GRID && supportsCoverGrid();
+  LOG_DBG("UI", "Using Inkdex theme");
+  currentTheme = std::make_unique<InkdexTheme>();
+  currentMetrics = inkMetricsReady ? &inkMetrics : &InkdexMetrics::defaults;
+  rebuildMetricVariants();
 }
 
 void UITheme::useInkMetrics(const ThemeMetrics& metrics) {
   inkMetrics = metrics;
   inkMetricsReady = true;
   currentMetrics = &inkMetrics;
-  rebuildMetricVariants();
-}
-
-void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
-  // One look on every device: the uiTheme setting is ignored (and hidden). CrossInk's selectable themes are gone
-  // from this fork; upstream's are only a reference now.
-  (void)type;
-  LOG_DBG("UI", "Using Inkdex theme");
-  currentTheme = std::make_unique<InkdexTheme>();
-  currentMetrics = inkMetricsReady ? &inkMetrics : &InkdexMetrics::defaults;
   rebuildMetricVariants();
 }
 

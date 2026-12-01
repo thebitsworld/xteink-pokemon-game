@@ -18,8 +18,9 @@ class MappedInputManager;
 
 // The new UI's theme for the device this firmware runs on (millimetre sizes picked by panel and touch).
 const ink::Theme& inkTheme(const GfxRenderer& renderer);
-// The theme once inkTheme() has built it (the first new-UI render), else nullptr.
-const ink::Theme* inkThemeIfBuilt();
+// The theme for code without a renderer at hand. setupDisplayAndFonts() builds it before any screen draws (until
+// then it holds ink::Theme's X4 defaults).
+const ink::Theme& inkUiTheme();
 
 // Boot and sleep screens: the Inkdex mark and name, with a status line near the bottom. Drawn on white; the caller
 // inverts the screen for a dark sleep screen.

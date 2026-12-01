@@ -72,7 +72,7 @@ def check_recovery(program: Path, disabled: bool, release_up_first: bool, text_b
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--env", choices=("x4-pro-simulator", "sticky-simulator"), default="x4-pro-simulator")
+    parser.add_argument("--env", choices=("pokemon-x4-pro-simulator",), default="pokemon-x4-pro-simulator")
     args = parser.parse_args()
     program = ROOT / ".pio/build" / args.env / "program"
     for text_book in (False, True):

@@ -10,9 +10,7 @@
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "fontIds.h"
-#if CROSSINK_INK_UI
 #include "components/InkTheme.h"
-#endif
 
 namespace fui = freeink::ui;
 namespace {
@@ -25,7 +23,6 @@ constexpr int ROW_GAP = ScreenCalibrationLayout::ROW_GAP;
 constexpr int BUTTON_GAP = 12;
 constexpr int SECTION_GAP = ScreenCalibrationLayout::SECTION_GAP;
 constexpr int CONTROL_PADDING = 12;
-constexpr int CORNER_RADIUS = 2;
 constexpr int VALUE_WIDTH = 44;
 constexpr fui::ActionId ACTION_CONTROL = 1;
 constexpr StrId ROW_LABELS[] = {StrId::STR_TOP,
@@ -38,31 +35,18 @@ constexpr StrId ROW_LABELS[] = {StrId::STR_TOP,
                                 StrId::STR_SAVE,
                                 StrId::STR_CANCEL};
 
-// Selected controls get a light fill and a heavier outline; an edge being
-// edited is outlined heavier still so Up/Down visibly change its value.
+// No grey fill (it reads as dirt on e-ink): the outline grows with selection, and more while an edge is edited so
+// Up/Down visibly change its value.
 void drawControlFrame(const GfxRenderer& renderer, const fui::Rect& bounds, const bool selected, const bool editing) {
-#if CROSSINK_INK_UI
-  // New UI: no grey fill (it reads as dirt on e-ink); the outline grows with selection and editing.
-  if (const auto* t = inkThemeIfBuilt()) {
-    renderer.drawRoundedRect(bounds.x, bounds.y, bounds.width, bounds.height,
-                             editing ? t->focus + 1 : (selected ? t->focus : t->border), t->radius, true);
-    return;
-  }
-#endif
-  if (selected) {
-    renderer.fillRoundedRect(bounds.x, bounds.y, bounds.width, bounds.height, CORNER_RADIUS, Color::LightGray);
-  }
-  renderer.drawRoundedRect(bounds.x, bounds.y, bounds.width, bounds.height, editing ? 3 : (selected ? 2 : 1),
-                           CORNER_RADIUS, true);
+  const auto& t = inkUiTheme();
+  renderer.drawRoundedRect(bounds.x, bounds.y, bounds.width, bounds.height,
+                           editing ? t.focus + 1 : (selected ? t.focus : t.border), t.radius, true);
 }
 
 // Drawn with lines rather than "-"/"+" glyphs so both marks share a center.
 void drawStepButton(const GfxRenderer& renderer, const int x, const int y, const int size, const bool plus,
                     const bool active) {
-  int radius = CORNER_RADIUS, border = 1, bar = 2;
-#if CROSSINK_INK_UI
-  if (const auto* t = inkThemeIfBuilt()) radius = t->radius, border = t->border, bar = t->border;
-#endif
+  const int radius = inkUiTheme().radius, border = inkUiTheme().border, bar = inkUiTheme().border;
   if (active) {
     renderer.fillRoundedRect(x, y, size, size, radius, Color::Black);
   } else {

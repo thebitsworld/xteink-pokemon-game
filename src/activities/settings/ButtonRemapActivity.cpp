@@ -20,7 +20,6 @@ constexpr uint8_t kRoleCount = 4;
 constexpr uint8_t kUnassigned = 0xFF;
 // Duration to show temporary error text when reassigning a button.
 constexpr unsigned long kErrorDisplayMs = 1500;
-constexpr int16_t kValueBadgePadding = 8;
 }  // namespace
 
 namespace fui = freeink::ui;
@@ -205,7 +204,6 @@ void ButtonRemapActivity::buildListScreen(UiApp::ScreenType& screen) {
   const fui::Rect listRect = screen.body();
   configureUiList(props, screen.theme(), listRect);
   screen.list(props);
-  drawSelectedValueBadge(screen, listRect, props);
 }
 
 void ButtonRemapActivity::refreshListItems() {
@@ -215,50 +213,6 @@ void ButtonRemapActivity::refreshListItems() {
     listItems[index].label = getRoleName(index);
     listItems[index].value = assignedButton == kUnassigned ? tr(STR_UNASSIGNED) : getHardwareName(assignedButton);
   }
-}
-
-bool ButtonRemapActivity::usesLyraValueBadge() const {
-  switch (static_cast<CrossPointSettings::UI_THEME>(SETTINGS.uiTheme)) {
-    case CrossPointSettings::UI_THEME::LYRA:
-    case CrossPointSettings::UI_THEME::LYRA_3_COVERS:
-    case CrossPointSettings::UI_THEME::LYRA_CAROUSEL:
-    case CrossPointSettings::UI_THEME::MINIMAL:
-      return true;
-    default:
-      return false;
-  }
-}
-
-void ButtonRemapActivity::drawSelectedValueBadge(UiApp::ScreenType& screen, const fui::Rect listRect,
-                                                 const fui::ListProps& props) const {
-  if (!usesLyraValueBadge() || currentStep >= listItems.size()) return;
-  const char* value = listItems[currentStep].value;
-  if (value == nullptr || value[0] == '\0') return;
-
-  // The list owns row sizing and hit regions. This only restores Lyra's
-  // selected-value paint using that same row geometry; it adds no interaction.
-  const int16_t rowHeight = props.rowHeight;
-  const int16_t rowGap = props.rowGap < 0 ? 0 : props.rowGap;
-  const int16_t rowInset = props.rowInset < 0 ? screen.theme().listInset : props.rowInset;
-  const int16_t sidePadding = props.sidePadding < 0 ? screen.theme().listSidePadding : props.sidePadding;
-  fui::Rect row = listRect;
-  row.x = static_cast<int16_t>(row.x + rowInset);
-  row.width = static_cast<int16_t>(row.width - rowInset * 2);
-  row.y = static_cast<int16_t>(row.y + currentStep * (rowHeight + rowGap));
-  row.height = rowHeight;
-  if (row.width <= 0 || row.height <= 0 || row.bottom() > listRect.bottom()) return;
-
-  fui::TextStyle valueStyle = fui::textStyleWithForeground(props.valueText, fui::Paint::solid(fui::Color::White));
-  valueStyle.align = fui::TextAlign::Right;
-  const int16_t valueWidth = screen.target().measureText(valueStyle.font, value, valueStyle).width;
-  const int16_t badgeWidth = static_cast<int16_t>(valueWidth + kValueBadgePadding * 2);
-  if (badgeWidth > row.width - sidePadding * 2) return;
-
-  const fui::Rect badge{static_cast<int16_t>(row.right() - badgeWidth), row.y, badgeWidth, row.height};
-  const uint8_t radius = props.rowRadius > 0 ? props.rowRadius : screen.theme().listRowRadius;
-  screen.target().fill(badge, fui::Paint::solid(fui::Color::Black), radius);
-  screen.target().text(fui::Rect{static_cast<int16_t>(badge.x + kValueBadgePadding), badge.y, valueWidth, badge.height},
-                       value, valueStyle);
 }
 
 void ButtonRemapActivity::applyTempMapping() {

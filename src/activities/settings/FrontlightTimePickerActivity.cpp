@@ -15,11 +15,9 @@
 #include "components/UIThemeTokens.h"
 #include "components/icons/keyboardIcons.h"
 #include "fontIds.h"
-#if CROSSINK_INK_UI
 #include <InkUi.h>
 
 #include "components/InkTheme.h"
-#endif
 #include "util/FrontlightSchedule.h"
 
 namespace {
@@ -33,16 +31,10 @@ constexpr int kFieldGap = 14;
 constexpr int kColonGap = 8;
 // New UI: field sizes follow the panel's density (they were set in pixels for the 219 PPI X4).
 int S(const int px) {
-#if CROSSINK_INK_UI
-  if (const auto* t = inkThemeIfBuilt()) return px * t->ppi / 175;
-#endif
-  return px;
+  return px * inkUiTheme().ppi / 175;
 }
 int fieldFont() {
-#if CROSSINK_INK_UI
-  if (const auto* t = inkThemeIfBuilt()) return t->title.id;
-#endif
-  return UI_12_FONT_ID;
+  return inkUiTheme().title.id;
 }
 constexpr int kKeyboardRows = 4;
 constexpr fui::ActionId kKeyboardAction = 1;
@@ -65,11 +57,8 @@ bool contains(const Rect& rect, const int x, const int y) {
 
 fui::Rect keyboardRect(const GfxRenderer& renderer) {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  int gap = metrics.keyboardKeySpacing;
-  int keyHeight = metrics.keyboardKeyHeight;
-#if CROSSINK_INK_UI
-  if (const auto* t = inkThemeIfBuilt()) gap = t->gap / 2, keyHeight = ink::mm(*t, 8.0f);
-#endif
+  const int gap = inkUiTheme().gap / 2;
+  const int keyHeight = ink::mm(inkUiTheme(), 8.0f);
   const int height = kKeyboardRows * keyHeight + (kKeyboardRows - 1) * gap;
   int width = renderer.getScreenWidth() * metrics.keyboardWidthPercent / 100;
   int x = (renderer.getScreenWidth() - width) / 2;
@@ -348,22 +337,12 @@ void FrontlightTimePickerActivity::render(RenderLock&&) {
 
   auto drawField = [&](const char* text, const Rect& rect, const Field field) {
     const bool selected = field == activeField;
-#if CROSSINK_INK_UI
-    if (const auto* t = inkThemeIfBuilt()) {
-      // New UI: rounded fields, the one being edited in solid black.
-      renderer.fillRoundedRect(rect.x, rect.y, rect.width, rect.height, t->radius, selected ? Color::Black : Color::White);
-      renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, t->border, t->radius, true);
-      const int w = renderer.getTextWidth(fieldFont(), text, EpdFontFamily::BOLD);
-      renderer.drawText(fieldFont(), rect.x + (rect.width - w) / 2, layout.textY, text, !selected, EpdFontFamily::BOLD);
-      return;
-    }
-#endif
-    renderer.fillRectDither(rect.x, rect.y, rect.width, rect.height, selected ? Color::LightGray : Color::White);
-    renderer.drawRect(rect.x, rect.y, rect.width, rect.height, true);
-    if (selected) renderer.drawRect(rect.x + 1, rect.y + 1, rect.width - 2, rect.height - 2, true);
-    const int textWidth = renderer.getTextWidth(UI_12_FONT_ID, text, EpdFontFamily::BOLD);
-    renderer.drawText(UI_12_FONT_ID, rect.x + (rect.width - textWidth) / 2, layout.textY, text, true,
-                      EpdFontFamily::BOLD);
+    // Rounded fields, the one being edited in solid black.
+    const auto& t = inkUiTheme();
+    renderer.fillRoundedRect(rect.x, rect.y, rect.width, rect.height, t.radius, selected ? Color::Black : Color::White);
+    renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, t.border, t.radius, true);
+    const int w = renderer.getTextWidth(fieldFont(), text, EpdFontFamily::BOLD);
+    renderer.drawText(fieldFont(), rect.x + (rect.width - w) / 2, layout.textY, text, !selected, EpdFontFamily::BOLD);
   };
 
   drawField(hourText, layout.hourRect, Field::Hour);
@@ -410,15 +389,10 @@ void FrontlightTimePickerActivity::render(RenderLock&&) {
     props.action = kKeyboardAction;
     props.inputMask = static_cast<uint16_t>(fui::InputTouch | fui::InputLongPress);
     props.labelText.font = fui::GfxRendererTarget::FONT_BODY;
-    const auto& metrics = UITheme::getInstance().getMetrics();
-    props.gap = static_cast<int16_t>(metrics.keyboardKeySpacing);
-#if CROSSINK_INK_UI
-    if (const auto* t = inkThemeIfBuilt()) {
-      props.gap = static_cast<int16_t>(t->gap / 2);
-      props.keyStyles = inkKeyStyles(*t);
-      target.setFont(fui::GfxRendererTarget::FONT_BODY, t->cardTitle.id);
-    }
-#endif
+    const auto& t = inkUiTheme();
+    props.gap = static_cast<int16_t>(t.gap / 2);
+    props.keyStyles = inkKeyStyles(t);
+    target.setFont(fui::GfxRendererTarget::FONT_BODY, t.cardTitle.id);
     const int16_t cellH = static_cast<int16_t>((layout.keyboard.height - props.gap * 3) / kKeyboardRows);
     const int16_t cellW = static_cast<int16_t>((layout.keyboard.width - props.gap * 2) / 3);
     props.minTouchSize = std::min<int16_t>(props.minTouchSize, std::max<int16_t>(1, std::min(cellH, cellW)));

@@ -16,7 +16,7 @@
 // Shared glue for activities hosting a FreeInkApp: the font-bound render
 // target and the touch snapshot FreeInkApp routing consumes.
 
-// Bind the uiScale fonts before FreeInkApp's constructor derives its theme
+// Bind the UI fonts (uiScaleSpec: the theme's Lexend sizes) before FreeInkApp's constructor derives its theme
 // metrics from the body font's line height.
 inline freeink::ui::GfxRendererTarget makeUiTarget(const GfxRenderer& renderer) {
   freeink::ui::GfxRendererTarget target(renderer);
@@ -78,14 +78,11 @@ inline void renderUiApp(freeink::ui::FreeInkApp<MaxInteractions, MaxHandlers>& a
 // atomic pointer, so no reader can observe a partially updated token object.
 namespace UiAppThemeDetail {
 struct ConfigKey {
-  uint8_t uiTheme = UINT8_MAX;
-  uint8_t uiScale = UINT8_MAX;
   bool hasTouch = false;
   int16_t bodyLineHeight = -1;
 
   bool operator==(const ConfigKey& other) const {
-    return uiTheme == other.uiTheme && uiScale == other.uiScale && hasTouch == other.hasTouch &&
-           bodyLineHeight == other.bodyLineHeight;
+    return hasTouch == other.hasTouch && bodyLineHeight == other.bodyLineHeight;
   }
 };
 
@@ -108,7 +105,7 @@ inline ConfigKey& lastConfig() {
 template <size_t MaxInteractions, size_t MaxHandlers>
 inline void applySharedUiTheme(freeink::ui::FreeInkApp<MaxInteractions, MaxHandlers>& app,
                                const freeink::ui::GfxRendererTarget& target) {
-  const UiAppThemeDetail::ConfigKey config{SETTINGS.uiTheme, SETTINGS.uiScale, gpio.hasTouch(),
+  const UiAppThemeDetail::ConfigKey config{gpio.hasTouch(),
                                            target.lineHeight(freeink::ui::GfxRendererTarget::FONT_BODY)};
   auto& published = UiAppThemeDetail::publishedTokens();
   const auto current = published.load(std::memory_order_acquire);

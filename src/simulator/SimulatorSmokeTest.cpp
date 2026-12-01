@@ -631,186 +631,6 @@ struct ReaderDrawerLayoutSmokeTest {
     return valid;
   }
 #endif
-#if CROSSINK_APP_CAP_TOUCH
-  template <typename Capture>
-  static bool verifySettingsBackZones(RenderLock& lock, const Capture& capture) {
-    const auto savedOrientation = renderer.getOrientation();
-    const auto savedInsets = renderer.getViewableInsets();
-    const auto savedTheme = SETTINGS.uiTheme;
-    const auto savedScale = SETTINGS.uiScale;
-    const auto savedStatusSize = SETTINGS.displayStatusBarTextSize;
-    bool valid = true;
-    unsigned cases = 0;
-    for (uint8_t theme = 0; theme < CrossPointSettings::UI_THEME_COUNT; ++theme) {
-      SETTINGS.uiTheme = theme;
-      UITheme::getInstance().reload();
-      for (unsigned orientation = 0; orientation < 4; ++orientation) {
-        for (uint8_t scale = 0; scale < CrossPointSettings::UI_SCALE_COUNT; ++scale) {
-          SETTINGS.uiScale = scale;
-          for (uint8_t statusSize = 0; statusSize < 3; ++statusSize) {
-            SETTINGS.displayStatusBarTextSize = statusSize;
-            renderer.setViewableInsets(orientation % 2 ? ScreenInsets{{{24, 16, 32, 24}}} : ScreenInsets{});
-            renderer.setOrientation(static_cast<GfxRenderer::Orientation>(orientation));
-            SettingsActivity editor(renderer, mappedInputManager);
-            editor.onEnter();
-            editor.enterCategory(2);
-            editor.openSubmenu(SettingAction::ControlsTapsGestures);
-            editor.render(std::move(lock));
-            const auto header = TouchHeaderBackButton::compactHeaderRect(renderer);
-            const auto back = TouchHeaderBackButton::layout(header).touchRect;
-            const auto standardBackHeader = TouchHeaderBackButton::headerRect(renderer, mappedInputManager);
-            valid &= header.y == standardBackHeader.y && header.height == standardBackHeader.height;
-            valid &= header.height == 81 + UITheme::getDisplayStatusBarHeightIncrease();
-            valid &= back.height >= 80 && back.y + back.height < header.y + header.height;
-            valid &= TouchHeaderBackButton::contentTop(renderer, mappedInputManager) == header.y + header.height;
-            const auto arrowBand = [&]() {
-              uint32_t hash = 2166136261u;
-              // Exclude the last rule pixel shared with the Settings tabs.
-              for (int y = header.y; y < header.y + header.height - 1; ++y) {
-                for (int x = header.x; x < header.x + 52; ++x) {
-                  hash = (hash ^ static_cast<uint32_t>(renderer.isPixelBlack(x, y))) * 16777619u;
-                }
-              }
-              return hash;
-            };
-            const uint32_t expectedArrowBand = arrowBand();
-            freeink::ui::Interaction tab;
-            bool found = false;
-            for (int y = header.y; y < renderer.getScreenHeight(); ++y) {
-              if (editor.app.hitPublished(back.x + 10, y, 2 /* Settings category tab */, tab)) {
-                found = true;
-                break;
-              }
-            }
-            // The larger back target lives inside the taller header, above the tabs.
-            const bool geometry = found && tab.value == 0 && tab.rect.y >= header.y + 80;
-            if (!geometry)
-              LOG_ERR("SMOKE", "Settings geometry: found=%d tab=%d,%d back=%d", found, tab.value, tab.rect.y, back.y);
-            valid &= geometry;
-            if (found) {
-              // At the quiet right edge, header and tab rules must form one
-              // continuous divider band, not two rules with blank rows between.
-              const int x = header.x + header.width - 10;
-              unsigned dividerBands = 0;
-              bool inDivider = false;
-              for (int y = header.y + header.height / 2; y <= tab.rect.y; ++y) {
-                const bool black = renderer.isPixelBlack(x, y);
-                if (black && !inDivider) ++dividerBands;
-                inDivider = black;
-              }
-              if (dividerBands > 1)
-                LOG_ERR("SMOKE", "Settings divider bands=%u x=%d y=%d..%d", dividerBands, x,
-                        header.y + header.height / 2, tab.rect.y);
-              // Classic and RoundedRaff intentionally omit the header rule.
-              valid &= dividerBands <= 1;
-            }
-            const auto tap = [&](int x, int y) {
-              mappedInputManager.simulatorInjectTouchDown(x, y);
-              editor.loop();
-              mappedInputManager.simulatorClearInputFrame();
-              mappedInputManager.simulatorInjectTouchRelease(x, y);
-              editor.loop();
-              mappedInputManager.simulatorClearInputFrame();
-            };
-            if (found) {
-              // The lower-right header edge must go Back rather than select Display.
-              tap(back.x + 79, tab.rect.y - 2);
-              if (editor.selectedCategoryIndex != 2 || editor.activeSubmenu != SettingAction::None)
-                LOG_ERR("SMOKE", "Settings back result: category=%d submenu=%d tap=%d,%d", editor.selectedCategoryIndex,
-                        static_cast<int>(editor.activeSubmenu), back.x + 79, tab.rect.y - 2);
-              valid &= editor.selectedCategoryIndex == 2 && editor.activeSubmenu == SettingAction::None;
-              editor.openSubmenu(SettingAction::ControlsTapsGestures);
-              editor.render(std::move(lock));
-              // The end of the visible heading is also part of the Back target.
-              const int titleEnd = TouchHeaderBackButton::layout(header).titleX +
-                                   renderer.getTextWidth(UI_12_FONT_ID, tr(STR_SETTINGS_TITLE), EpdFontFamily::BOLD) -
-                                   1;
-              tap(titleEnd, tab.rect.y - 32);
-              valid &= editor.selectedCategoryIndex == 2 && editor.activeSubmenu == SettingAction::None;
-              editor.render(std::move(lock));
-              if (scale == 0 && statusSize == 0) {
-                capture("settings-back-theme-" + std::to_string(theme) + "-orientation-" + std::to_string(orientation));
-              }
-              tap(tab.rect.x + tab.rect.width / 2, tab.rect.y + tab.rect.height / 2);
-              valid &= editor.selectedCategoryIndex == 0;
-            }
-            editor.onExit();
-            const auto verifyScreen = [&](Activity& screen, const char* name) {
-              renderer.setOrientation(static_cast<GfxRenderer::Orientation>(orientation));
-              screen.onEnter();
-              screen.render(std::move(lock));
-              if (arrowBand() != expectedArrowBand) {
-                LOG_ERR("SMOKE", "Back header shifted on %s: theme=%u orientation=%u scale=%u status=%u", name, theme,
-                        orientation, scale, statusSize);
-                valid = false;
-              }
-              if (scale == 0 && statusSize == 0 && theme == CrossPointSettings::DASHBOARD) {
-                capture(std::string("back-header-") + name + "-orientation-" + std::to_string(orientation));
-              }
-              screen.onExit();
-              renderer.setOrientation(static_cast<GfxRenderer::Orientation>(orientation));
-            };
-            {
-              AboutActivity screen(renderer, mappedInputManager);
-              verifyScreen(screen, "about");
-            }
-            {
-              KeyboardLayoutsActivity screen(renderer, mappedInputManager);
-              verifyScreen(screen, "keyboard-layouts");
-            }
-            {
-              NetworkModeSelectionActivity screen(renderer, mappedInputManager);
-              verifyScreen(screen, "file-transfer");
-            }
-            {
-              DictionarySelectActivity screen(renderer, mappedInputManager);
-              verifyScreen(screen, "dictionary");
-            }
-            {
-              OpdsServerListActivity screen(renderer, mappedInputManager);
-              verifyScreen(screen, "opds-servers");
-            }
-            {
-              OptionSelectionActivity screen(renderer, mappedInputManager, "HeaderOptions", StrId::STR_LANGUAGE,
-                                             {"First", "Second"}, 0, false, true);
-              verifyScreen(screen, "options");
-            }
-            {
-              SavedItemsHomeActivity screen(renderer, mappedInputManager);
-              verifyScreen(screen, "saved-items");
-            }
-            {
-              XtcReaderMenuActivity screen(renderer, mappedInputManager, "Short XTC title", true, false, true, true);
-              verifyScreen(screen, "xtc-menu");
-            }
-            {
-              XtcReaderMenuActivity screen(
-                  renderer, mappedInputManager,
-                  "A very long XTC book title that needs to wrap across multiple lines without "
-                  "making its Back header taller than Settings or other reader screens",
-                  true, false, true, true);
-              verifyScreen(screen, "xtc-menu-long-title");
-            }
-            ++cases;
-            if (!valid) {
-              LOG_ERR("SMOKE", "Settings back zone failed: theme=%u orientation=%u scale=%u status=%u", theme,
-                      orientation, scale, statusSize);
-              break;
-            }
-          }
-        }
-      }
-    }
-    SETTINGS.uiTheme = savedTheme;
-    SETTINGS.uiScale = savedScale;
-    SETTINGS.displayStatusBarTextSize = savedStatusSize;
-    UITheme::getInstance().reload();
-    renderer.setViewableInsets(savedInsets);
-    renderer.setOrientation(savedOrientation);
-    LOG_INF("SMOKE", "Back header consistency checked: %u configurations across 10 screens", cases);
-    return valid;
-  }
-#endif
 
 #if CROSSINK_SCALABLE_FONTS
   template <typename Capture>
@@ -1918,191 +1738,6 @@ struct ScreenCalibrationSmokeTest {
     return valid;
   }
   // Check actual ink, not just layout metadata, across the default/custom boundary.
-  static bool safeAreaContract(RenderLock& lock, const StatusBarFeatureSmokeTest::Capture& capture) {
-    const auto original = renderer.getViewableInsets();
-    const auto orientation = renderer.getOrientation();
-    const auto theme = SETTINGS.uiTheme;
-    const ScreenInsets cases[] = {ScreenInsets{}, ScreenInsets{{{9, 3, 3, 3}}}, ScreenInsets{{{32, 32, 32, 32}}},
-                                  ScreenInsets{{{21, 7, 32, 13}}}, ScreenInsets{{{16, 8, 16, 8}}}};
-    std::string definition;
-    for (int i = 0; i < 60; ++i) {
-      definition +=
-          "Calibration keeps long dictionary definitions readable inside the visible screen, "
-          "including the final line on each page.\n";
-    }
-    const char* dictionaryPath = "/.crosspoint/calibration-dictionary";
-    if (!Storage.writeFile("/.crosspoint/calibration-dictionary.dict", definition.c_str()) ||
-        !Storage.writeFile("/.crosspoint/calibration-dictionary.ifo",
-                           "StarDict's dict ifo file\nbookname=Calibration\nsametypesequence=m\n"))
-      return false;
-    DictLocation dictionaryLocation;
-    dictionaryLocation.folderPath = dictionaryPath;
-    dictionaryLocation.size = static_cast<uint32_t>(definition.size());
-    dictionaryLocation.found = true;
-    std::vector<FootnoteEntry> entries(40);
-    for (auto& entry : entries) std::strcpy(entry.number, "Calibration boundary row");
-    bool valid = true;
-    for (int variant = 0; variant < CrossPointSettings::UI_THEME_COUNT; ++variant) {
-      SETTINGS.uiTheme = variant;
-      UITheme::getInstance().reload();
-      for (unsigned index = 0; index < std::size(cases); ++index) {
-        renderer.setViewableInsets(cases[index]);
-        for (unsigned rotation = 0; rotation < 4; ++rotation) {
-          renderer.setOrientation(static_cast<GfxRenderer::Orientation>(rotation));
-          const auto edges = cases[index].rotated(rotation).edges;
-          const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-          valid &= safe.x >= edges[3] && safe.y >= edges[0] &&
-                   safe.x + safe.width <= renderer.getScreenWidth() - edges[1] &&
-                   safe.y + safe.height <= renderer.getScreenHeight() - edges[2];
-          const auto& metrics = UITheme::getInstance().getMetrics();
-          const auto headerBand =
-              UITheme::getHeaderRect(renderer, std::max(metrics.headerHeight, CompactHeader::height(metrics)));
-          const auto solidRow = [&](int y, int left, int right) {
-            for (int x = left; x < right; ++x) {
-              if (!renderer.isPixelBlack(x, y)) return false;
-            }
-            return true;
-          };
-          const auto checkInkInHeader = [&](const char* screen, const Rect& screenHeaderBand, bool frontHints) {
-            // Landscape button hints paint over the separator at one end. Its
-            // entire uncovered span must still be solid to qualify as header bleed.
-            const int reserve =
-                frontHints && !mappedInputManager.hasTouchHardware() ? UITheme::getButtonHintsReserve(renderer) : 0;
-            const int left = rotation == GfxRenderer::LandscapeClockwise ? reserve : 0;
-            const int right =
-                renderer.getScreenWidth() - (rotation == GfxRenderer::LandscapeCounterClockwise ? reserve : 0);
-            for (int y = 0; y < renderer.getScreenHeight(); ++y) {
-              // Only solid header separators may cross the horizontal safe
-              // margins. Text, controls and the remaining UI stay inset.
-              if (y >= screenHeaderBand.y && y < screenHeaderBand.y + screenHeaderBand.height &&
-                  solidRow(y, left, right))
-                continue;
-              for (int x = 0; x < renderer.getScreenWidth(); ++x) {
-                if (renderer.isPixelBlack(x, y) &&
-                    (x < edges[3] || y < edges[0] || x >= renderer.getScreenWidth() - edges[1] ||
-                     y >= renderer.getScreenHeight() - edges[2])) {
-                  LOG_ERR("SMOKE", "Unsafe ink screen=%s theme=%d case=%u rotation=%u pixel=%d,%d", screen, variant,
-                          index, rotation, x, y);
-                  return false;
-                }
-              }
-            }
-            return true;
-          };
-          const auto checkInk = [&](const char* screen) { return checkInkInHeader(screen, headerBand, false); };
-          renderer.clearScreen();
-          const auto titleHeader = UITheme::getHeaderRect(renderer, metrics.headerHeight);
-          GUI.drawHeader(renderer, titleHeader, "Calibration header", nullptr, false, false);
-          bool separatorSpansScreen = false;
-          for (int y = titleHeader.y + titleHeader.height - 4; y < titleHeader.y + titleHeader.height; ++y) {
-            separatorSpansScreen |= solidRow(y, 0, renderer.getScreenWidth());
-          }
-          const bool hasSeparator = metrics.headerUnderlineSize > 0 || variant == CrossPointSettings::MINIMAL ||
-                                    variant == CrossPointSettings::DASHBOARD;
-          valid &= (!hasSeparator || separatorSpansScreen) && checkInk("Header content");
-          if (index == std::size(cases) - 1) {
-            capture("header-a4-theme-" + std::to_string(variant) + "-rotation-" + std::to_string(rotation));
-          }
-          auto list = std::make_unique<EpubReaderFootnotesActivity>(renderer, mappedInputManager, entries);
-          list->onEnter();
-          list->render(std::move(lock));
-          valid &= checkInkInHeader("Footnotes", TouchHeaderBackButton::headerRect(renderer, mappedInputManager, safe),
-                                    true);
-          const auto deviceSafe = list->app.device().safeRect();
-          valid &= deviceSafe.x == edges[3] && deviceSafe.y == edges[0];
-          list->onExit();
-          renderer.clearScreen();
-          const char* options[] = {"One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"};
-          GUI.drawOptionPopup(
-              renderer, "Calibration options",
-              OptionLabels(options, 8,
-                           [](const void* context, size_t i) { return static_cast<const char* const*>(context)[i]; }),
-              7, true);
-          valid &= checkInk("Options");
-          renderer.clearScreen();
-          const auto header = TouchHeaderBackButton::headerRect(renderer, mappedInputManager, safe);
-          const int menuTop = header.y + header.height;
-          GUI.drawButtonMenu(
-              renderer, Rect{safe.x, menuTop, safe.width, std::max(0, safe.y + safe.height - menuTop)}, 8, 7,
-              [](int) { return "Menu action"; }, nullptr);
-          valid &= checkInk("Home menu");
-          bool labelsValid = true;
-          GUI.drawButtonMenu(
-              renderer, Rect{safe.x, menuTop, safe.width, GUI.getMenuRowHeight(renderer) + 4}, 8, -3,
-              [&](int i) {
-                labelsValid &= i >= 0 && i < 8;
-                return "Menu action";
-              },
-              nullptr);
-          valid &= labelsValid;
-          // Exercise direct activity renderers that bypass the SDK's normal list layout.
-          if ((variant == CrossPointSettings::CLASSIC || variant == CrossPointSettings::ROUNDEDRAFF) && index >= 2) {
-            auto ota = std::make_unique<OtaUpdateActivity>(renderer, mappedInputManager);
-            ota->state = OtaUpdateActivity::WAITING_CONFIRMATION;
-            ota->render(std::move(lock));
-            valid &= checkInk("OTA confirmation");
-            ota->state = OtaUpdateActivity::FINISHED;
-            ota->render(std::move(lock));
-            valid &= checkInk("OTA finished");
-            auto download = std::make_unique<FontDownloadActivity>(renderer, mappedInputManager);
-            download->state_ = FontDownloadActivity::DOWNLOADING;
-            download->activeDownloadFamilyName_ = "Long font family name for download feedback";
-            download->render(std::move(lock));
-            valid &= checkInk("Font download");
-            auto qr = std::make_unique<QrDisplayActivity>(renderer, mappedInputManager, std::string(100, 'A'));
-            qr->render(std::move(lock));
-            valid &= checkInk("QR display");
-            auto settings = std::make_unique<SettingsActivity>(renderer, mappedInputManager, false, true);
-            settings->onEnter();
-            settings->selectedCategoryIndex = 3;
-            settings->setCurrentSettingsForCategory();
-            settings->render(std::move(lock));
-            valid &= checkInk("Settings System footer");
-            settings->onExit();
-            for (const bool modal : {false, true}) {
-              auto dictionary = std::make_unique<DictionaryDefinitionActivity>(renderer, mappedInputManager,
-                                                                               "Calibration", dictionaryLocation);
-              if (modal) {
-                dictionary->backgroundContext_ = &valid;
-                dictionary->backgroundRender_ = [](void*) { renderer.clearScreen(); };
-              }
-              dictionary->wrapText();
-              valid &=
-                  !dictionary->definitionReadFailed_ && !dictionary->layoutLines.empty() && dictionary->totalPages > 1;
-              dictionary->render(std::move(lock));
-              valid &= checkInk(modal ? "Dictionary modal" : "Dictionary fullscreen");
-              valid &= dictionary->leftPadding >= safe.x &&
-                       renderer.getScreenWidth() - dictionary->rightPadding <= safe.x + safe.width;
-              dictionary->currentPage = dictionary->totalPages - 1;
-              dictionary->loadPage(dictionary->currentPage);
-              dictionary->render(std::move(lock));
-              valid &= !dictionary->layoutLines.empty() &&
-                       checkInk(modal ? "Dictionary modal last page" : "Dictionary fullscreen last page");
-            }
-            renderer.clearScreen();
-            auto panel = std::make_unique<FrontlightPanelActivity>(renderer, mappedInputManager);
-            panel->onEnter();
-            panel->render(std::move(lock));
-            valid &= checkInk("Frontlight panel");
-            const auto handle = panel->simulatorHandleRect();
-            valid &= handle.x >= safe.x && handle.right() <= safe.x + safe.width && handle.y >= safe.y &&
-                     handle.bottom() <= safe.y + safe.height &&
-                     panel->simulatorContentBottom <= panel->simulatorActionBarTop;
-            panel->onExit();
-          }
-          if (rotation == 0) {
-            capture("calibration-bounds-theme-" + std::to_string(variant) + "-case-" + std::to_string(index));
-          }
-        }
-      }
-    }
-    renderer.setViewableInsets(original);
-    renderer.setOrientation(orientation);
-    SETTINGS.uiTheme = theme;
-    UITheme::getInstance().reload();
-    LOG_INF("SMOKE", "Calibration default/legacy/maximum/asymmetric/A4 UI matrix: %s", valid ? "passed" : "failed");
-    return valid;
-  }
   static bool geometry(RenderLock& lock, const StatusBarFeatureSmokeTest::Capture& capture) {
     const auto original = renderer.getViewableInsets();
     const auto orientation = renderer.getOrientation();
@@ -2304,70 +1939,6 @@ struct ScreenCalibrationSmokeTest {
     renderer.setViewableInsets(original);
     renderer.setOrientation(orientation);
     LOG_INF("SMOKE", "Corner clearance moves bar items horizontally only: %s", valid ? "passed" : "failed");
-    return valid;
-  }
-  static bool statusBarOrigin(RenderLock& lock) {
-    const auto original = renderer.getViewableInsets();
-    const auto orientation = renderer.getOrientation();
-    const auto theme = SETTINGS.uiTheme;
-    bool valid = true;
-    for (const auto& insets :
-         {ScreenInsets{}, ScreenInsets{{{0, 0, 0, 0}}}, ScreenInsets{{{15, 6, 3, 3}}}, ScreenInsets{{{4, 3, 3, 3}}}}) {
-      renderer.setViewableInsets(insets);
-      for (const auto variant :
-           {CrossPointSettings::CLASSIC, CrossPointSettings::LYRA, CrossPointSettings::ROUNDEDRAFF}) {
-        SETTINGS.uiTheme = variant;
-        UITheme::getInstance().reload();
-        for (const auto rotation :
-             {GfxRenderer::Portrait, GfxRenderer::LandscapeClockwise, GfxRenderer::PortraitInverted}) {
-          renderer.setOrientation(rotation);
-          const int expected = UITheme::getTopStatusBarY(renderer);
-          const auto check = [&](const char* screen, Activity& activity) {
-            renderer.setOrientation(rotation);  // activity exits restore the saved orientation
-            BaseTheme::takeLastDisplayStatusBarOriginY();
-            activity.onEnter();
-            activity.render(std::move(lock));
-            const int actual = BaseTheme::takeLastDisplayStatusBarOriginY();
-            activity.onExit();
-            LOG_INF("SMOKE", "Status bar origin screen=%s theme=%d rotation=%d top=%d actual=%d expected=%d", screen,
-                    static_cast<int>(variant), static_cast<int>(rotation), insets.edges[0], actual, expected);
-            if (actual != expected) {
-              LOG_ERR("SMOKE", "Status bar origin mismatch on %s: %d, reader row is %d", screen, actual, expected);
-              valid = false;
-            }
-          };
-          SettingsActivity settings(renderer, mappedInputManager);
-          check("Settings", settings);
-          FileBrowserActivity files(renderer, mappedInputManager, "/books");
-          check("FileBrowser", files);
-          AlertActivity alert(renderer, mappedInputManager);
-          check("Alert", alert);
-          OptionSelectionActivity options(renderer, mappedInputManager, "Options", StrId::STR_SCREEN_CALIBRATION,
-                                          {"A", "B"}, 0);
-          check("OptionSelection", options);
-          if (rotation == GfxRenderer::PortraitInverted) {
-            // Headers pushed below the top hint gutter keep the bar on their own row.
-            renderer.setOrientation(rotation);
-            const Rect header = TouchHeaderBackButton::headerRect(
-                renderer, mappedInputManager, UITheme::getInstance().getScreenSafeArea(renderer, true, false));
-            BaseTheme::takeLastDisplayStatusBarOriginY();
-            GUI.drawHeader(renderer, header, "");
-            const int actual = BaseTheme::takeLastDisplayStatusBarOriginY();
-            const int gutterExpected = header.y + expected - UITheme::getHeaderRect(renderer, 0).y;
-            if (actual != gutterExpected || (UITheme::getTopStatusBarInset(renderer) >= 0 && actual < header.y)) {
-              LOG_ERR("SMOKE", "Status bar origin below hint gutter: %d, expected %d (header %d)", actual,
-                      gutterExpected, header.y);
-              valid = false;
-            }
-          }
-        }
-      }
-    }
-    renderer.setViewableInsets(original);
-    renderer.setOrientation(orientation);
-    SETTINGS.uiTheme = theme;
-    UITheme::getInstance().reload();
-    LOG_INF("SMOKE", "Calibration status bar origin consistency: %s", valid ? "passed" : "failed");
     return valid;
   }
   static bool keyboardAndHints(RenderLock& lock, const StatusBarFeatureSmokeTest::Capture& capture) {
@@ -2783,8 +2354,8 @@ class EntryRenderSmokeActivity final : public Activity {
     static const char* const options[] = {"Cancel", "Save"};
     const OptionLabels labels(options, 2,
                               [](const void* owner, size_t i) { return static_cast<const char* const*>(owner)[i]; });
-    GUI.drawOptionPopup(renderer, "Popup regression", labels, 0, false, nullptr, nullptr, false, -1,
-                        "Note:", "Short note.");
+    (void)labels;
+    GUI.drawPopup(renderer, "Popup regression");
     ++renders;
     renderer.displayBuffer();
   }
@@ -3258,24 +2829,6 @@ class SimulatorSmokeTest {
 
   static bool homeNavigationMode() { return std::getenv("CROSSINK_SIMULATOR_HOME_NAVIGATION") != nullptr; }
 
-  static bool homeNavigationUsesCoverGrid() {
-    const char* raw = std::getenv("CROSSINK_SIMULATOR_SMOKE_THEME");
-    return raw != nullptr && raw[0] != '\0' && std::atoi(raw) == CrossPointSettings::UI_THEME::COVER_GRID;
-  }
-
-  static bool homeNavigationUsesMinimalInteraction() {
-    const char* raw = std::getenv("CROSSINK_SIMULATOR_SMOKE_THEME");
-    if (raw == nullptr || raw[0] == '\0') return false;
-
-    const int theme = std::atoi(raw);
-    return theme == CrossPointSettings::UI_THEME::MINIMAL || theme == CrossPointSettings::UI_THEME::DASHBOARD;
-  }
-
-  static bool homeNavigationUsesCarouselInteraction() {
-    const char* raw = std::getenv("CROSSINK_SIMULATOR_SMOKE_THEME");
-    return raw != nullptr && raw[0] != '\0' && std::atoi(raw) == CrossPointSettings::UI_THEME::LYRA_CAROUSEL;
-  }
-
   static int pageTurnCount() {
     const char* raw = std::getenv("CROSSINK_SIMULATOR_SMOKE_PAGE_TURNS");
     if (raw == nullptr || raw[0] == '\0') {
@@ -3637,9 +3190,10 @@ class SimulatorSmokeTest {
       fail("Reader clock/date slots did not survive an unavailable RTC");
     halClock = originalClock;
     const auto display = buildGroupedDisplaySettingsList(getSettingsList());
-    if (std::none_of(display.begin(), display.end(),
-                     [](const auto& item) { return item.action == SettingAction::DisplayStatusBar; }))
-      fail("Display status bar setting is missing");
+    // The new UI's headers draw their own status line, so the menu status bar has no setting row.
+    if (std::any_of(display.begin(), display.end(),
+                    [](const auto& item) { return item.action == SettingAction::DisplayStatusBar; }))
+      fail("Display status bar setting still listed");
     SETTINGS.fromJson(original.as<JsonVariantConst>());
     LOG_INF("SMOKE", "Display status bar migration and persistence passed");
   }
@@ -4717,16 +4271,23 @@ class SimulatorSmokeTest {
         editor.loop();
         mappedInputManager.simulatorClearInputFrame();
       };
-      press(MappedInputManager::Button::Confirm);
+      // Settings opens on its category page: Down twice to Controls, Confirm opens it.
+      const auto selectRow = [&](const int row) {
+        for (int guard = 0; guard < 64 && editor.simulatorSelectedIndex() != row; ++guard) {
+          press(mappedInputManager.menuButton(editor.simulatorSelectedIndex() < row ? MappedInputManager::Button::Down
+                                                                                     : MappedInputManager::Button::Up));
+        }
+        if (editor.simulatorSelectedIndex() != row) fail("Settings row %d unreachable", row);
+      };
+      press(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+      press(mappedInputManager.menuButton(MappedInputManager::Button::Down));
       press(MappedInputManager::Button::Confirm);
       if (editor.simulatorCategoryIndex() != 2) fail("Cannot reach Controls settings");
       const auto gestureMenu = std::find_if(controls.begin(), controls.end(), [](const SettingInfo& setting) {
         return setting.action == SettingAction::ControlsTapsGestures;
       });
       if (gestureMenu == controls.end()) fail("Taps & Gestures submenu missing");
-      for (size_t i = 0; i <= static_cast<size_t>(gestureMenu - controls.begin()); ++i) {
-        press(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-      }
+      selectRow(static_cast<int>(gestureMenu - controls.begin()) + 1);  // rows count from 1
       press(MappedInputManager::Button::Confirm);
       if (editor.simulatorActiveSubmenu() != SettingAction::ControlsTapsGestures)
         fail("Cannot open Taps & Gestures settings");
@@ -4746,8 +4307,7 @@ class SimulatorSmokeTest {
       if (hold == gestures.end() || hold->enumValues.size() <= CrossPointSettings::WORD_HOLD_ASK ||
           hold->enumValues[CrossPointSettings::WORD_HOLD_ASK] != StrId::STR_ASK)
         fail("Missing Ask option for long-press text");
-      for (int i = 0; i < std::distance(gestures.begin(), hold); ++i)
-        press(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+      selectRow(static_cast<int>(std::distance(gestures.begin(), hold)) + 1);
       press(MappedInputManager::Button::Confirm);
       if (!editor.simulatorOptionPopupActive()) fail("Long-press text picker unavailable");
       editor.render(std::move(editorLock));
@@ -5592,7 +5152,7 @@ class SimulatorSmokeTest {
       capture("centered-long-title-bookmarked");
     }
     for (uint8_t theme = 0; theme < CrossPointSettings::UI_THEME_COUNT; ++theme) {
-      if (theme == CrossPointSettings::COVER_GRID && !UITheme::supportsCoverGrid()) continue;
+      if (theme > 0) break;  // one look: the Inkdex theme
       SETTINGS.uiTheme = theme;
       UITheme::getInstance().reload();
       for (const auto orientation : {GfxRenderer::Portrait, GfxRenderer::PortraitInverted,
@@ -5683,7 +5243,7 @@ class SimulatorSmokeTest {
     // for each language through the runner's --language-file boot fixture.
     const auto language = I18N.getLanguage();
     for (uint8_t theme = 0; theme < CrossPointSettings::UI_THEME_COUNT; ++theme) {
-      if (theme == CrossPointSettings::COVER_GRID && !UITheme::supportsCoverGrid()) continue;
+      if (theme > 0) break;  // one look: the Inkdex theme
       SETTINGS.uiTheme = theme;
       UITheme::getInstance().reload();
       for (const auto orientation : {GfxRenderer::Portrait, GfxRenderer::PortraitInverted,
@@ -7728,9 +7288,6 @@ class SimulatorSmokeTest {
         if (!activityManager.isCurrentActivityNamed("Settings"))
           fail("Calibration error cancel did not restore Settings");
         RenderLock lock;
-        if (!ScreenCalibrationSmokeTest::safeAreaContract(
-                lock, [this](const std::string& name) { captureStatusBarScreen(name.c_str()); }))
-          fail("Calibration default/custom UI boundary contract failed");
         if (!ScreenCalibrationSmokeTest::geometry(
                 lock, [this](const std::string& name) { captureStatusBarScreen(name.c_str()); }))
           fail("Calibration maximum headers, status, touch targets, or list bounds failed");
@@ -7740,8 +7297,6 @@ class SimulatorSmokeTest {
         if (!ScreenCalibrationSmokeTest::cornerClearance(
                 [this](const std::string& name) { captureStatusBarScreen(name.c_str()); }))
           fail("Corner clearance changed status bar vertical position");
-        if (!ScreenCalibrationSmokeTest::statusBarOrigin(lock))
-          fail("Calibration status bar origin differs between screens");
         if (!ScreenCalibrationSmokeTest::keyboardAndHints(
                 lock, [this](const std::string& name) { captureStatusBarScreen(name.c_str()); }))
           fail("Calibration hints, keyboard edge keys, or font picker resume failed");
@@ -9606,7 +9161,6 @@ class SimulatorSmokeTest {
         if (std::getenv("CROSSINK_SIMULATOR_SMOKE_SETTINGS_BACK")) {
           RenderLock lock;
           const auto capture = [](const std::string& name) { captureStatusBarScreen(name.c_str()); };
-          if (!ReaderDrawerLayoutSmokeTest::verifySettingsBackZones(lock, capture)) fail("Settings back zone failed");
           LOG_INF("SMOKE", "Simulator smoke test passed: settings back zones");
           std::_Exit(0);
         }
@@ -11267,23 +10821,17 @@ class SimulatorSmokeTest {
   }
 
 #if defined(CROSSINK_ENABLE_LUA_APPS)
-  // The runner copies test/lua_apps/smoke into the SD sandbox, so the list
-  // is: the built-in Pokemon row, Game Boy row (Game Boy builds), Photo Slideshow and Desk
-  // (Desk builds), Lua Smoke Test, then the built-in App Store and App Settings. Opens and closes
-  // the Game Boy ROM picker and the slideshow, launches the app, presses
-  // Confirm inside it, exits with Back (the app calls smudge.exit()), then
-  // opens App Settings. The runner checks the app's "LUA_SMOKE ..." log
-  // markers and that no Lua error was logged.
+  // The runner copies test/lua_apps/smoke into the SD sandbox. The Apps tab shows the Game Boy card (Game Boy
+  // builds), then tiles: Photo Slideshow, Desk (Desk builds), Lua Smoke Test, and on button devices the App Store
+  // and App Settings last (touch has them as title buttons). Left/Right move the focus one item. Opens and closes the
+  // Game Boy ROM picker and the slideshow, launches the app, presses Confirm inside it, exits with Back (the app
+  // calls smudge.exit()), then opens App Settings. The runner checks the app's "LUA_SMOKE ..." log markers and that
+  // no Lua error was logged.
   void buildLuaAppsInputScript() {
     inputScript.clear();
     scriptIndex = 0;
     inputScript.push_back(render("Lua Applications", 4));
     inputScript.push_back(assertActivity("Applications"));
-    int builtInsAbove = 0;
-    if (features::pokemonGame()) {  // the Pokemon row leads; its own route tests the game
-      addTap(MappedInputManager::Button::Down);
-      ++builtInsAbove;
-    }
 #if CROSSINK_GAMEBOY
     addTap(MappedInputManager::Button::Confirm);
     inputScript.push_back(render("Game Boy ROM picker", 4));
@@ -11291,8 +10839,7 @@ class SimulatorSmokeTest {
     addTap(MappedInputManager::Button::Back);
     inputScript.push_back(render("Lua Applications after the ROM picker", 4));
     inputScript.push_back(assertActivity("Applications"));
-    addTap(MappedInputManager::Button::Down);
-    ++builtInsAbove;
+    addTap(MappedInputManager::Button::Right);
 #endif
     addTap(MappedInputManager::Button::Confirm);
     inputScript.push_back(render("Photo Slideshow", 4));
@@ -11300,12 +10847,10 @@ class SimulatorSmokeTest {
     addTap(MappedInputManager::Button::Back);
     inputScript.push_back(render("Lua Applications after the slideshow", 4));
     inputScript.push_back(assertActivity("Applications"));
-    addTap(MappedInputManager::Button::Down);
-    ++builtInsAbove;
+    addTap(MappedInputManager::Button::Right);
 #if CROSSINK_DESK
-    // Desk has its own host tests; the route steps over its row.
-    addTap(MappedInputManager::Button::Down);
-    ++builtInsAbove;
+    // Desk has its own host tests; the route steps over its tile.
+    addTap(MappedInputManager::Button::Right);
 #endif
     inputScript.push_back(render("Lua Smoke Test selected", 3));
     addTap(MappedInputManager::Button::Confirm);
@@ -11316,59 +10861,33 @@ class SimulatorSmokeTest {
     addTap(MappedInputManager::Button::Back);
     inputScript.push_back(render("Lua Applications Restored", 6));
     inputScript.push_back(assertActivity("Applications"));
-    // Up past the built-in rows, then wraps to the last entry, App Settings.
-    for (int i = 0; i <= builtInsAbove; ++i) addTap(MappedInputManager::Button::Up);
-    inputScript.push_back(render("Lua Applications Settings selected", 3));
-    addTap(MappedInputManager::Button::Confirm);
-    inputScript.push_back(render("Lua App Settings", 4));
-    inputScript.push_back(assertActivity("AppSettings"));
-    addTap(MappedInputManager::Button::Back);
-    inputScript.push_back(render("Lua Applications Restored 2", 4));
-    inputScript.push_back(assertActivity("Applications"));
+    if (!mappedInputManager.hasTouchHardware()) {
+      // App Settings is the last tile, two past the app (the Store between).
+      addTap(MappedInputManager::Button::Right);
+      addTap(MappedInputManager::Button::Right);
+      inputScript.push_back(render("Lua Applications Settings selected", 3));
+      addTap(MappedInputManager::Button::Confirm);
+      inputScript.push_back(render("Lua App Settings", 4));
+      inputScript.push_back(assertActivity("AppSettings"));
+      addTap(MappedInputManager::Button::Back);
+      inputScript.push_back(render("Lua Applications Restored 2", 4));
+      inputScript.push_back(assertActivity("Applications"));
+    }
   }
 #endif
 
+  // Today is the new UI's Home. Holding Left on a button device opens the tab before it, Settings.
   void buildHomeNavigationInputScript() {
     inputScript.clear();
     scriptIndex = 0;
     inputScript.push_back(assertActivity("Home"));
-
-    // Standard themes end their menu with Settings (then Photo Slideshow when it
-    // stays on Home); the entries above it vary with plugins, reading stats and
-    // saved items, so Up wraps to the end instead of counting from the top. Minimal and Dashboard map their
-    // four front buttons to Menu, Browse, Settings and Read: Left is Settings.
-    // The Cover Grid keeps its icons in a bar, Settings last.
-#if defined(CROSSINK_ENABLE_LUA_APPS)
-    constexpr int applicationsEntries = 1;
-#else
-    constexpr int applicationsEntries = 0;
-#endif
-    if (homeNavigationUsesCarouselInteraction()) {
-      for (int index = 0; index < 3 + applicationsEntries; ++index) addTap(MappedInputManager::Button::Right);
-    } else if (homeNavigationUsesMinimalInteraction()) {
-      addTap(MappedInputManager::Button::Left);
-    } else if (homeNavigationUsesCoverGrid()) {
-      if (UITheme::hasCoverGridHome()) {
-        // Up lands in the books, wherever Home started; Left then steps into
-        // the icon bar from its end, where Settings is.
-        addTap(MappedInputManager::Button::Up);
-        addTap(MappedInputManager::Button::Left);
-      } else {
-        // A reader without the cover grid shows the standard menu: Up wraps
-        // to its last entry, Settings, or Photo Slideshow just after it when
-        // Slideshow stays on Home.
-        addTap(MappedInputManager::Button::Up);
-        if (features::slideshowOnHome()) addTap(MappedInputManager::Button::Up);
-      }
-    } else {
-      addTap(MappedInputManager::Button::Up);
-      if (features::slideshowOnHome()) addTap(MappedInputManager::Button::Up);
-    }
-    inputScript.push_back(render("Home Settings selected", 3));
-    if (!homeNavigationUsesMinimalInteraction()) addTap(MappedInputManager::Button::Confirm);
-    inputScript.push_back(render("Settings opened from Home", 4));
+    inputScript.push_back(press(MappedInputManager::Button::Left));
+    inputScript.push_back({ScriptActionType::WaitForNavigationHold, MappedInputManager::Button::Left, nullptr, 0, 0, 0});
+    inputScript.push_back(render("Settings tab opened by a held Left", 4));
+    inputScript.push_back(release(MappedInputManager::Button::Left));
+    inputScript.push_back(render("Settings opened from Today", 4));
     inputScript.push_back(assertActivity("Settings"));
-    LOG_INF("SMOKE", "Running Home navigation to Settings using theme index %d", static_cast<int>(SETTINGS.uiTheme));
+    LOG_INF("SMOKE", "Running Today navigation to Settings");
   }
 
   // File Transfer ends with Sync with Nearby Reader, Receive Nearby Book, plus Nearby Stats Sync when

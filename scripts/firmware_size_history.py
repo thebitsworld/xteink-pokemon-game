@@ -201,7 +201,7 @@ def main():
         help="One or more git refs to build (SHAs, branches, tags, HEAD~N, ...)",
     )
 
-    parser.add_argument("--env", default="default", help="PlatformIO environment (default: 'default')")
+    parser.add_argument("--env", default="pokemon-x3", help="PlatformIO environment (default: 'pokemon-x3')")
     parser.add_argument(
         "--csv", nargs="?", const="-", default=None, metavar="FILE",
         help="Output as CSV (default: stdout, or specify FILE)",
