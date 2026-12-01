@@ -66,6 +66,7 @@ enum class SettingAction {
   TtfRendering,
   ClockSync,
   Bluetooth,
+  AiAssistant,
 };
 
 struct SettingInfo {

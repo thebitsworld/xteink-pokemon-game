@@ -1142,6 +1142,9 @@ inline std::vector<SettingInfo> buildSystemSettingsParentList(const std::vector<
 #if CROSSINK_BLUETOOTH
   systemSettings.push_back(SettingInfo::Action(StrId::STR_BLUETOOTH, SettingAction::Bluetooth));
 #endif
+#if CROSSINK_AI
+  systemSettings.push_back(SettingInfo::Action(StrId::STR_AI, SettingAction::AiAssistant));
+#endif
   systemSettings.push_back(SettingInfo::Action(StrId::STR_SYNC_SERVER, SettingAction::KOReaderSync));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_OPDS_SERVERS, SettingAction::OPDSBrowser));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_PLUGINS, SettingAction::Plugins));

@@ -2013,6 +2013,9 @@ void EpubReaderDrawerActivity::activateRow(const RowId row) {
     case RowId::SaveClipping:
       action = EpubReaderMenuAction::SAVE_CLIPPING;
       break;
+    case RowId::AskAi:
+      action = EpubReaderMenuAction::ASK_AI;
+      break;
     case RowId::ViewClippings:
       action = EpubReaderMenuAction::VIEW_CLIPPINGS;
       break;
@@ -3301,6 +3304,8 @@ const char* EpubReaderDrawerActivity::rowLabel(const RowId row) const {
       return tr(STR_LOOKUP_HISTORY);
     case RowId::SaveClipping:
       return tr(STR_SAVE_CLIPPING);
+    case RowId::AskAi:
+      return tr(STR_ASK_AI);
     case RowId::ViewClippings:
       return tr(STR_VIEW_CLIPPINGS);
     case RowId::DeleteBookmarks:

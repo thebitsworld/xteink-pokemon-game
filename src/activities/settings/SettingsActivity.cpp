@@ -19,6 +19,9 @@
 #include "AppVersion.h"
 #include "BackupStatsActivity.h"
 #include "BluetoothActivity.h"
+#if CROSSINK_AI
+#include "activities/ai/AiSettingsActivity.h"
+#endif
 #include "ButtonRemapActivity.h"
 #include "ClearCacheActivity.h"
 #include "ClockOffsetActivity.h"
@@ -1648,6 +1651,11 @@ void SettingsActivity::toggleCurrentSetting() {
       case SettingAction::Bluetooth:
 #if CROSSINK_BLUETOOTH
         startActivityForResult(std::make_unique<BluetoothActivity>(renderer, mappedInput), resultHandler);
+#endif
+        break;
+      case SettingAction::AiAssistant:
+#if CROSSINK_AI
+        startActivityForResult(std::make_unique<AiSettingsActivity>(renderer, mappedInput), resultHandler);
 #endif
         break;
       case SettingAction::QuickActions:

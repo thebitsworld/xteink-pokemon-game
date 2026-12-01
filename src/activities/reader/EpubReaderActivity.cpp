@@ -103,6 +103,12 @@
 #include "util/BookMoveUtils.h"
 #include "util/Dictionary.h"
 #include "util/ScreenshotUtil.h"
+#if CROSSINK_AI
+#include <ai_proto.h>
+
+#include "activities/ai/AiAnswerActivity.h"
+#include "activities/util/OptionSelectionActivity.h"
+#endif
 
 namespace {
 // The caller owns RenderLock. The main-loop idle hook cannot acquire it while
@@ -4446,6 +4452,14 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
       startClipSelection();
       break;
     }
+    case EpubReaderMenuAction::ASK_AI: {
+#if CROSSINK_AI
+      openAskAiMenu(returnToReaderMenu);
+#else
+      requestUpdate();
+#endif
+      break;
+    }
     case EpubReaderMenuAction::LOOKUP: {
       openWordSelect(/*framebufferContainsPage=*/false);
       break;
@@ -5477,6 +5491,20 @@ void EpubReaderActivity::startClipSelection(const DictionaryClippingRequest* dic
                                                     chapterTitle = std::move(chapterTitle),
                                                     clippingLayoutSignature](const ActivityResult& result) {
     MemoryBudget::logHeapShape("clip.child_destroyed");
+#if CROSSINK_AI
+    if (pendingAiTask >= 0) {  // a passage for Ask AI, not a clipping
+      const int task = pendingAiTask;
+      pendingAiTask = -1;
+      resumeReadingPaceTimer("ai_selection_return");
+      const auto* clip = result.isCancelled ? nullptr : std::get_if<ClippingResult>(&result.data);
+      if (clip && !clip->memoryError && !clip->text.empty()) {
+        openAiAnswer(task, clip->text);
+      } else {
+        requestUpdate();
+      }
+      return;
+    }
+#endif
     const char* clippingFeedback = nullptr;
     bool saved = false;
     if (!result.isCancelled) {
@@ -9256,3 +9284,102 @@ bool EpubReaderActivity::saveProgressBeforeRestart() {
   flushPendingSyncMark();
   return saved;
 }
+
+#if CROSSINK_AI
+std::string EpubReaderActivity::sectionPageText(const int pageIdx) {
+  std::string text;
+  if (!section || pageIdx < 0 || pageIdx >= section->pageCount) return text;
+  auto page = section->loadPage(pageIdx);
+  if (!page) return text;
+  for (const auto& el : page->elements) {
+    if (el->getTag() != TAG_PageLine) continue;
+    const auto& line = static_cast<const PageLine&>(*el);
+    if (!line.getBlock()) continue;
+    const auto& block = *line.getBlock();
+    for (uint16_t i = 0; i < block.wordCount(); ++i) {
+      if (!text.empty()) text += ' ';
+      text += block.wordText(i);
+    }
+  }
+  return text;
+}
+
+void EpubReaderActivity::openAiAnswer(const int task, const std::string& text) {
+  const std::string title = epub ? epub->getTitle() : std::string();
+  pauseReadingPaceTimer("ask_ai");
+  auto answer = makeUniqueNoThrow<AiAnswerActivity>(renderer, mappedInput, tr(STR_ASK_AI),
+                                                    AiTaskPrompt(static_cast<AiTask>(task), text, title));
+  if (!answer) {
+    resumeReadingPaceTimer("ask_ai_alloc_failed");
+    requestUpdate();
+    return;
+  }
+  startActivityForResult(std::move(answer), [this](const ActivityResult&) {
+    resumeReadingPaceTimer("ask_ai_return");
+    requestUpdate();
+  });
+}
+
+void EpubReaderActivity::openAskAiMenu(const bool returnToReaderMenu) {
+  // Index order = what the result handler below does with it.
+  std::vector<std::string> options = {tr(STR_AI_EXPLAIN_PASSAGE), tr(STR_AI_TRANSLATE_PASSAGE),
+                                      tr(STR_AI_SUMMARIZE_PASSAGE), tr(STR_AI_EXPLAIN_PAGE),
+                                      tr(STR_AI_TRANSLATE_PAGE),    tr(STR_AI_SUMMARIZE_CHAPTER)};
+  pauseReadingPaceTimer("ask_ai_menu");
+  startActivityForResult(
+      std::make_unique<OptionSelectionActivity>(renderer, mappedInput, "AskAi", StrId::STR_ASK_AI, std::move(options),
+                                                0, true, true),
+      [this, returnToReaderMenu](const ActivityResult& result) {
+        resumeReadingPaceTimer("ask_ai_menu_return");
+        if (result.isCancelled) {
+          if (returnToReaderMenu)
+            openReaderMenu();
+          else
+            requestUpdate();
+          return;
+        }
+        const int index = std::get<OptionSelectionResult>(result.data).index;
+        static constexpr AiTask kPassage[] = {AiTask::kExplain, AiTask::kTranslate, AiTask::kSummarize};
+        if (index < 3) {
+          pendingAiTask = static_cast<int8_t>(kPassage[index]);
+          startClipSelection();
+          return;
+        }
+        std::string text;
+        AiTask task = AiTask::kExplain;
+        {
+          RenderLock lock(*this);
+          if (index == 5) {
+            // The chapter up to this page; a long one keeps its end (the pages just read) within the prompt's limit.
+            task = AiTask::kSummarize;
+            const int current = section ? section->currentPage : -1;
+            for (int p = 0; p <= current; ++p) {
+              const std::string pageText = sectionPageText(p);
+              if (pageText.empty()) continue;
+              if (!text.empty()) text += "\n";
+              text += pageText;
+              constexpr size_t kMaxChapterText = 11000;
+              if (text.size() > kMaxChapterText) {
+                size_t cut = text.size() - kMaxChapterText;
+                while (cut < text.size() && (static_cast<unsigned char>(text[cut]) & 0xC0) == 0x80) ++cut;
+                text.erase(0, cut);
+              }
+            }
+          } else {
+            task = index == 4 ? AiTask::kTranslate : AiTask::kExplain;
+            text = sectionPageText(section ? section->currentPage : -1);
+          }
+        }
+        if (text.empty()) {
+          {
+            RenderLock lock(*this);
+            drawToast(renderer, tr(STR_AI_NO_TEXT));
+          }
+          delay(1000);
+          requestUpdate();
+          return;
+        }
+        openAiAnswer(static_cast<int>(task), text);
+      });
+}
+#endif  // CROSSINK_AI

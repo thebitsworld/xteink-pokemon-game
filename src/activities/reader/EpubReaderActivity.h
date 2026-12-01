@@ -506,6 +506,13 @@ class EpubReaderActivity final : public Activity {
   void openAutoPageTurnIntervalPicker(bool ignoreInitialConfirmRelease = false, bool returnToReaderMenu = false);
   void startClipSelection(const DictionaryClippingRequest* dictionaryRequest = nullptr,
                           bool ignoreInitialBackRelease = false);
+#if CROSSINK_AI
+  // Ask AI (reader drawer > More): a passage (picked with the clipping selection), this page, or the chapter so far.
+  int8_t pendingAiTask = -1;  // AiTask to ask once the clipping selection returns
+  void openAskAiMenu(bool returnToReaderMenu);
+  void openAiAnswer(int task, const std::string& text);
+  std::string sectionPageText(int pageIdx);
+#endif
   void resetReadingPaceData();
   void captureGlobalReaderSettings();
   void restoreGlobalReaderSettings();

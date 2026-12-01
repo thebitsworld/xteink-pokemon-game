@@ -1,0 +1,401 @@
+// Host test of the AI assistant's wire formats (lib/AiCore: ai_proto.cc, ai_json.cc), from inkdesk-metalio's
+// tools/host-render/test_ai.cc. Runs as AiCoreTest under ctest; the screen texts are checked in Vietnamese
+// (AiSetLanguage in main) and TestLanguage covers English.
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "ai_json.h"
+#include "ai_proto.h"
+
+namespace {
+
+int failures = 0, checks = 0;
+
+#define CHECK(cond)                                                          \
+    do {                                                                     \
+        ++checks;                                                            \
+        if (!(cond)) {                                                       \
+            ++failures;                                                      \
+            printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);           \
+        }                                                                    \
+    } while (0)
+
+#define CHECK_EQ(a, b)                                                                         \
+    do {                                                                                       \
+        ++checks;                                                                              \
+        const auto va = (a);                                                                   \
+        const auto vb = (b);                                                                   \
+        if (!(va == vb)) {                                                                     \
+            ++failures;                                                                        \
+            printf("FAIL %s:%d: %s == %s\n", __FILE__, __LINE__, #a, #b);                      \
+        }                                                                                      \
+    } while (0)
+
+bool Has(const std::string& s, const char* part) { return s.find(part) != std::string::npos; }
+
+bool ValidJson(const std::string& s) {
+    aijson::Node n;
+    return aijson::Parse(s, &n);
+}
+
+void TestJson() {
+    CHECK_EQ(aijson::Quote("a\"b\\c\n\x01"), std::string("\"a\\\"b\\\\c\\n\\u0001\""));
+    CHECK_EQ(aijson::Quote("Tiếng Việt"), std::string("\"Tiếng Việt\""));
+    aijson::Node n;
+    CHECK(aijson::Parse("{\"a\":[1,2.5,\"x\",true,null],\"b\":{\"c\":\"\\u00e9\"}}", &n));
+    CHECK_EQ(aijson::Dump(n), std::string("{\"a\":[1,2.5,\"x\",true,null],\"b\":{\"c\":\"é\"}}"));
+    CHECK_EQ(aijson::Str(aijson::At(aijson::At(&n, "b"), "c")), std::string("é"));
+    CHECK(aijson::At(aijson::At(&n, "zz"), "c") == nullptr);
+    CHECK_EQ(aijson::Int(aijson::At(aijson::At(&n, "a"), 0)), 1);
+    const std::string raw = "hello world!?";
+    const std::string b64 = aijson::Base64Encode(reinterpret_cast<const uint8_t*>(raw.data()), raw.size());
+    CHECK_EQ(b64, std::string("aGVsbG8gd29ybGQhPw=="));
+    std::vector<uint8_t> back;
+    CHECK(aijson::Base64Decode(b64.data(), b64.size(), &back));
+    CHECK_EQ(std::string(back.begin(), back.end()), raw);
+    for (size_t len = 0; len < 7; ++len) {
+        const std::string s = raw.substr(0, len);
+        const std::string e = aijson::Base64Encode(reinterpret_cast<const uint8_t*>(s.data()), s.size());
+        std::vector<uint8_t> d;
+        CHECK(aijson::Base64Decode(e.data(), e.size(), &d));
+        CHECK_EQ(std::string(d.begin(), d.end()), s);
+    }
+    std::vector<uint8_t> bad;
+    CHECK(!aijson::Base64Decode("ab$c", 4, &bad));
+}
+
+void TestKeys() {
+    CHECK_EQ(AiKeyTail(""), std::string());
+    CHECK_EQ(AiKeyTail("sk-ant-api03-abcdefgh1234"), std::string("…1234"));
+    CHECK_EQ(AiKeyTail("short"), std::string("…"));
+    CHECK_EQ(AiCleanKey("  \"AIzaSyXYZ\"\n"), std::string("AIzaSyXYZ"));
+    CHECK_EQ(AiCleanKey("ab cd"), std::string());
+    CHECK_EQ(AiCleanKey("abé"), std::string());
+    AiVendor v;
+    CHECK(AiVendorFromId("openai", &v) && v == AiVendor::kChatGpt);
+    CHECK(AiVendorFromId("claude", &v) && v == AiVendor::kClaude);
+    CHECK(!AiVendorFromId("x", &v));
+}
+
+void TestRequests() {
+    const std::vector<AiMessage> msgs = {{true, "Xin chào \"bạn\""}, {false, "Chào!"}, {true, "Tiếp"}};
+    const std::string key = "SECRET-KEY-123456";
+    for (int i = 1; i < static_cast<int>(AiVendor::kCount); ++i) {
+        const AiVendor v = static_cast<AiVendor>(i);
+        const AiRequest r = AiBuildTextRequest(v, key, "", "Hệ thống", msgs);
+        CHECK(!Has(r.url, key.c_str())); // never in the URL
+        CHECK(!Has(r.body, key.c_str()));
+        CHECK(ValidJson(r.body));
+        bool in_header = false;
+        for (const auto& h : r.headers) in_header |= Has(h.second, key.c_str());
+        CHECK(in_header);
+        CHECK(Has(r.body, "Xin chào \\\"bạn\\\""));
+    }
+    const AiRequest g = AiBuildTextRequest(AiVendor::kGemini, key, "gemini-2.5-flash", "s", msgs);
+    CHECK(Has(g.url, "gemini-2.5-flash:streamGenerateContent?alt=sse"));
+    CHECK(Has(g.body, "\"role\":\"model\""));
+    CHECK(Has(g.body, "thinkingBudget"));
+    CHECK(Has(AiBuildTextRequest(AiVendor::kGemini, key, AiDefaultModel(AiVendor::kGemini), "s", msgs).body,
+              "\"thinkingLevel\":\"low\""));
+    const AiRequest c = AiBuildTextRequest(AiVendor::kClaude, key, "", "s", msgs);
+    CHECK(Has(c.body, "\"model\":\"claude-haiku-5-5\""));
+    CHECK(Has(c.body, "\"stream\":true"));
+    CHECK(!Has(c.body, "fallbacks"));
+    bool version = false;
+    for (const auto& h : c.headers) version |= h.first == "anthropic-version" && h.second == "2026-10-21";
+    CHECK(version);
+    const AiRequest co = AiBuildTextRequest(AiVendor::kClaude, key, "claude-opus-5-5", "s", msgs);
+    CHECK(Has(co.body, "\"fallbacks\":\"default\""));
+    const AiRequest o = AiBuildTextRequest(AiVendor::kChatGpt, key, "gpt-4.1-mini", "s", msgs);
+    CHECK(!Has(o.body, "reasoning_effort"));
+    CHECK(Has(o.body, "\"role\":\"system\""));
+    // Effort: each vendor's own words, low by default.
+    CHECK(Has(AiBuildTextRequest(AiVendor::kChatGpt, key, "gpt-5-mini", "s", msgs).body, "\"reasoning_effort\":\"minimal\""));
+    CHECK(Has(AiBuildTextRequest(AiVendor::kChatGpt, key, "gpt-5", "s", msgs, AiEffort::kHigh).body, "\"reasoning_effort\":\"high\""));
+    CHECK(!Has(AiBuildTextRequest(AiVendor::kChatGpt, key, "gpt-4.1-mini", "s", msgs, AiEffort::kHigh).body, "reasoning_effort"));
+    CHECK(Has(AiBuildTextRequest(AiVendor::kClaude, key, "", "s", msgs, AiEffort::kMedium).body, "\"effort\":\"medium\""));
+    CHECK(Has(AiBuildTextRequest(AiVendor::kGemini, key, "gemini-3.8-flash", "s", msgs, AiEffort::kMedium).body, "\"thinkingLevel\":\"medium\""));
+    CHECK(Has(AiBuildTextRequest(AiVendor::kGemini, key, "gemini-3.1-pro", "s", msgs, AiEffort::kMedium).body, "\"thinkingLevel\":\"high\""));
+    CHECK(Has(AiBuildTextRequest(AiVendor::kGemini, key, "gemini-2.5-flash", "s", msgs, AiEffort::kHigh).body, "\"thinkingBudget\":-1"));
+    CHECK(!AiTakesEffort(AiVendor::kXiaozhi, "") && AiTakesEffort(AiVendor::kClaude, ""));
+}
+
+std::string Collect(AiVendor v, const std::string& stream, bool* done, std::string* error, size_t chunk) {
+    SseParser p;
+    std::string text;
+    auto fn = [&](const std::string& ev, const std::string& data) {
+        const AiDelta d = AiParseStreamEvent(v, ev, data);
+        text += d.text;
+        if (!d.error.empty()) *error = d.error;
+        if (d.done) *done = true;
+        return true;
+    };
+    for (size_t i = 0; i < stream.size(); i += chunk) p.Feed(stream.data() + i, std::min(chunk, stream.size() - i), fn);
+    p.Finish(fn);
+    return text;
+}
+
+void TestStreams() {
+    const std::string claude =
+        "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"m\"}}\n\n"
+        "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"thinking\",\"thinking\":\"\"}}\n\n"
+        "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"\"}}\n\n"
+        ": ping\n\n"
+        "event: content_block_delta\r\ndata: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"text_delta\",\"text\":\"Xin \"}}\r\n\r\n"
+        "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"text_delta\",\"text\":\"chào\"}}\n\n"
+        "event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"}}\n\n"
+        "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n";
+    for (size_t chunk : {1, 7, 4096}) {
+        bool done = false;
+        std::string err;
+        CHECK_EQ(Collect(AiVendor::kClaude, claude, &done, &err, chunk), std::string("Xin chào"));
+        CHECK(done);
+        CHECK(err.empty());
+    }
+    bool done = false;
+    std::string err;
+    Collect(AiVendor::kClaude,
+            "event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}\n\n",
+            &done, &err, 5);
+    CHECK_EQ(err, std::string("Overloaded"));
+    err.clear();
+    Collect(AiVendor::kClaude, "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"refusal\"}}\n\n", &done, &err, 3);
+    CHECK(Has(err, "từ chối"));
+
+    const std::string gemini =
+        "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Một \"}],\"role\":\"model\"}}]}\r\n\r\n"
+        "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"nghĩ\",\"thought\":true},{\"text\":\"hai\"}]},\"finishReason\":\"STOP\"}]}\r\n\r\n";
+    done = false;
+    err.clear();
+    CHECK_EQ(Collect(AiVendor::kGemini, gemini, &done, &err, 3), std::string("Một hai"));
+    CHECK(done && err.empty());
+
+    const std::string openai =
+        "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\",\"content\":\"\"}}]}\n\n"
+        "data: {\"choices\":[{\"delta\":{\"content\":\"Ba\"}}]}\n\n"
+        "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n"
+        "data: [DONE]\n\n";
+    done = false;
+    CHECK_EQ(Collect(AiVendor::kChatGpt, openai, &done, &err, 2), std::string("Ba"));
+    CHECK(done);
+
+    CHECK(Has(AiErrorText(AiVendor::kClaude, 401, "{\"type\":\"error\",\"error\":{\"message\":\"invalid x-api-key\"}}"),
+              "Claude: key sai"));
+    CHECK(Has(AiErrorText(AiVendor::kGemini, 429, "{\"error\":{\"code\":429,\"message\":\"quota\"}}"), "quota"));
+}
+
+void TestSentences() {
+    SentenceSplitter s;
+    std::string out;
+    s.Push("Xin chào. Hôm nay");
+    CHECK(s.Pop(&out) && out == "Xin chào.");
+    CHECK(!s.Pop(&out));
+    s.Push(" trời đẹp! Còn 3.5 độ? Vâng");
+    CHECK(s.Pop(&out) && out == "Hôm nay trời đẹp!");
+    CHECK(s.Pop(&out) && out == "Còn 3.5 độ?");
+    CHECK(!s.Pop(&out));
+    s.Push("\n\nDòng mới… tiếp");
+    CHECK(s.Pop(&out) && out == "Vâng");
+    CHECK(s.Pop(&out) && out == "Dòng mới…");
+    CHECK_EQ(s.Flush(), std::string("tiếp"));
+    CHECK(Has(AiPlainText("## Tiêu đề\n**Đậm** và `mã`\n- một\n* hai"), "Tiêu đề\nĐậm và mã\n• một\n• hai"));
+}
+
+void TestResample() {
+    // A 400 Hz tone at 16 kHz to 24 kHz and back, in odd-sized blocks: the
+    // length follows the ratio and the tone survives.
+    std::vector<int16_t> in(16000);
+    for (size_t i = 0; i < in.size(); ++i) in[i] = static_cast<int16_t>(8000 * std::sin(2 * M_PI * 400 * i / 16000.0));
+    Resampler up(16000, 24000), down(24000, 16000);
+    std::vector<int16_t> mid, back;
+    for (size_t i = 0; i < in.size(); i += 333) up.Process(in.data() + i, std::min<size_t>(333, in.size() - i), &mid);
+    CHECK(std::abs(static_cast<int>(mid.size()) - 24000) <= 3);
+    for (size_t i = 0; i < mid.size(); i += 481) down.Process(mid.data() + i, std::min<size_t>(481, mid.size() - i), &back);
+    CHECK(std::abs(static_cast<int>(back.size()) - 16000) <= 3);
+    double err = 0, sig = 0;
+    for (size_t i = 100; i + 100 < std::min(in.size(), back.size()); ++i) {
+        err += std::pow(in[i] - back[i], 2);
+        sig += std::pow(in[i], 2);
+    }
+    CHECK(err < sig * 0.01);
+    const std::string wav = AiWav(in.data(), 10, 16000);
+    CHECK_EQ(wav.size(), static_cast<size_t>(64));
+    CHECK(wav.compare(0, 4, "RIFF") == 0 && wav.compare(8, 4, "WAVE") == 0);
+}
+
+void TestVoiceRest() {
+    const std::string key = "KEY-ABCDEFGH-9999";
+    const std::string wav = "RIFF....";
+    const AiRequest g = AiBuildSttRequest(AiVendor::kGemini, key, wav);
+    CHECK(ValidJson(g.body) && !Has(g.url, key.c_str()));
+    const AiRequest o = AiBuildSttRequest(AiVendor::kChatGpt, key, wav);
+    CHECK(Has(o.content_type, "multipart/form-data; boundary="));
+    CHECK(Has(o.body, "filename=\"talk.wav\"") && Has(o.body, "gpt-4o-mini-transcribe"));
+    std::string err;
+    CHECK_EQ(AiParseStt(AiVendor::kChatGpt, "{\"text\":\"xin chào\"}", &err), std::string("xin chào"));
+    CHECK_EQ(AiParseStt(AiVendor::kGemini, "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"một hai\\n\"}]}}]}", &err),
+             std::string("một hai"));
+    const AiRequest t = AiBuildTtsRequest(AiVendor::kGemini, key, "Chào \"bạn\"");
+    CHECK(ValidJson(t.body) && Has(t.body, "AUDIO"));
+    std::vector<int16_t> pcm;
+    // 3 samples 1, -1, 256 little-endian = 01 00 ff ff 00 01 -> "AQD//wAB"
+    CHECK(AiParseTts(AiVendor::kGemini, "{\"candidates\":[{\"content\":{\"parts\":[{\"inlineData\":{\"mimeType\":\"audio/L16;rate=24000\",\"data\":\"AQD//wAB\"}}]}}]}", &pcm, &err));
+    CHECK(pcm.size() == 3 && pcm[0] == 1 && pcm[1] == -1 && pcm[2] == 256);
+    pcm.clear();
+    CHECK(AiParseTts(AiVendor::kChatGpt, std::string("\x01\x00\xff\xff", 4), &pcm, &err));
+    CHECK(pcm.size() == 2 && pcm[1] == -1);
+}
+
+void TestTools() {
+    CHECK(ValidJson(AiGeminiToolsJson()));
+    CHECK(ValidJson(AiOpenAiToolsJson()));
+    for (const AiTool& t : AiDeviceTools()) {
+        const std::string n = t.name;
+        CHECK(n.find("ota") == std::string::npos && n.find("reset") == std::string::npos &&
+              n.find("delete") == std::string::npos && n.find("key") == std::string::npos);
+    }
+    aijson::Node p;
+    std::string reply;
+    McpCall call;
+    CHECK(aijson::Parse("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"capabilities\":{}}}", &p));
+    CHECK(McpHandle(p, "inkdesk", "1.0", &reply, &call) == McpAction::kReply);
+    CHECK(ValidJson(reply) && Has(reply, "\"protocolVersion\":\"2024-11-05\""));
+    CHECK(aijson::Parse("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}", &p));
+    CHECK(McpHandle(p, "inkdesk", "1.0", &reply, &call) == McpAction::kReply);
+    CHECK(ValidJson(reply) && Has(reply, "self.reader.get_current_page") && Has(reply, "inputSchema"));
+    CHECK(aijson::Parse("{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"self.reader.lookup_word\",\"arguments\":{\"word\":\"sách\"}}}", &p));
+    CHECK(McpHandle(p, "inkdesk", "1.0", &reply, &call) == McpAction::kCall);
+    CHECK(call.id == 3 && call.tool != nullptr && std::string(call.tool->name) == "lookup_word" && call.args["word"] == "sách");
+    CHECK(aijson::Parse("{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"self.reader.lookup_word\",\"arguments\":{}}}", &p));
+    CHECK(McpHandle(p, "inkdesk", "1.0", &reply, &call) == McpAction::kReply && Has(reply, "missing argument"));
+    CHECK(aijson::Parse("{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"self.system.reboot\"}}", &p));
+    CHECK(McpHandle(p, "inkdesk", "1.0", &reply, &call) == McpAction::kReply && Has(reply, "Unknown tool"));
+    CHECK(aijson::Parse("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}", &p));
+    CHECK(McpHandle(p, "inkdesk", "1.0", &reply, &call) == McpAction::kNone);
+    CHECK(ValidJson(McpResult(3, "kết quả \"x\"", false)));
+}
+
+void TestXiaozhi() {
+    XzDevice d;
+    d.mac = "aa:bb:cc:dd:ee:ff";
+    d.uuid = "123e4567-e89b-12d3-a456-426614174000";
+    d.version = "0.9";
+    const AiRequest ota = XzBuildOta(kXiaozhiOtaUrl, d);
+    CHECK(ValidJson(ota.body) && Has(ota.body, "\"mac_address\":\"aa:bb:cc:dd:ee:ff\""));
+    CHECK_EQ(XzBuildActivate(kXiaozhiOtaUrl, d).url, std::string("https://api.tenclass.net/xiaozhi/ota/activate"));
+    XzConfig c;
+    CHECK(XzParseOta("{\"activation\":{\"code\":\"123456\",\"message\":\"xiaozhi.me\\n123456\",\"challenge\":\"ch\",\"timeout_ms\":30000},"
+                     "\"websocket\":{\"url\":\"wss://api.tenclass.net/xiaozhi/v1/\",\"token\":\"tok\"},"
+                     "\"firmware\":{\"version\":\"9.9\",\"url\":\"http://evil/x.bin\"}}", &c));
+    CHECK(c.code == "123456" && c.challenge == "ch" && c.ws_url == "wss://api.tenclass.net/xiaozhi/v1/" && c.ws_token == "tok");
+    CHECK(ValidJson(XzHello()) && Has(XzHello(), "\"frame_duration\":60"));
+    CHECK(ValidJson(XzListen("s1", true)) && Has(XzListen("s1", true), "\"mode\":\"manual\""));
+    CHECK(ValidJson(XzListen("s1", false)) && ValidJson(XzDetect("s", "câu hỏi")) && ValidJson(XzAbort("s")));
+    CHECK(ValidJson(XzMcp("s", McpResult(1, "ok", false))));
+    XzMessage m;
+    CHECK(XzParse("{\"type\":\"hello\",\"transport\":\"websocket\",\"session_id\":\"abc\",\"audio_params\":{\"sample_rate\":24000,\"frame_duration\":60}}", &m));
+    CHECK(m.type == "hello" && m.session_id == "abc" && m.sample_rate == 24000);
+    CHECK(XzParse("{\"type\":\"tts\",\"state\":\"sentence_start\",\"text\":\"Chào bạn\"}", &m) && m.state == "sentence_start" && m.text == "Chào bạn");
+}
+
+void TestLive() {
+    CHECK(ValidJson(GlSetup("gemini-x", "sys", true)) && Has(GlSetup("gemini-x", "s", false), "\"models/gemini-x\""));
+    int16_t pcm[4] = {1, 2, 3, -4};
+    CHECK(ValidJson(GlAudio(pcm, 4)) && ValidJson(GlActivity(true)) && ValidJson(GlToolResponse("i", "n", "r")));
+    std::vector<LiveEvent> ev;
+    GlParse("{\"setupComplete\":{}}", &ev);
+    GlParse("{\"serverContent\":{\"inputTranscription\":{\"text\":\"xin chào\"}}}", &ev);
+    GlParse("{\"serverContent\":{\"modelTurn\":{\"parts\":[{\"inlineData\":{\"mimeType\":\"audio/pcm;rate=24000\",\"data\":\"AQD//w==\"}}]}}}", &ev);
+    GlParse("{\"serverContent\":{\"outputTranscription\":{\"text\":\"chào\"},\"turnComplete\":true}}", &ev);
+    GlParse("{\"toolCall\":{\"functionCalls\":[{\"id\":\"c1\",\"name\":\"lookup_word\",\"args\":{\"word\":\"x\"}}]}}", &ev);
+    CHECK_EQ(ev.size(), static_cast<size_t>(6));
+    if (ev.size() == 6) {
+        CHECK(ev[0].kind == LiveEvent::Kind::kReady);
+        CHECK(ev[1].kind == LiveEvent::Kind::kUserText && ev[1].text == "xin chào");
+        CHECK(ev[2].kind == LiveEvent::Kind::kAudio && ev[2].pcm.size() == 2 && ev[2].pcm[1] == -1);
+        CHECK(ev[3].kind == LiveEvent::Kind::kAnswerText && ev[4].kind == LiveEvent::Kind::kTurnDone);
+        CHECK(ev[5].kind == LiveEvent::Kind::kToolCall && ev[5].call_id == "c1" && aijson::Str(aijson::At(&ev[5].args, "word")) == "x");
+    }
+    CHECK(ValidJson(OaSessionUpdate("sys", true)) && ValidJson(OaAppend(pcm, 4)) && ValidJson(OaToolOutput("c", "o")));
+    ev.clear();
+    OaParse("{\"type\":\"session.updated\"}", &ev);
+    OaParse("{\"type\":\"response.output_audio.delta\",\"delta\":\"AQD//w==\"}", &ev);
+    OaParse("{\"type\":\"response.output_audio_transcript.delta\",\"delta\":\"Chào\"}", &ev);
+    OaParse("{\"type\":\"conversation.item.input_audio_transcription.completed\",\"transcript\":\"hỏi\"}", &ev);
+    OaParse("{\"type\":\"response.function_call_arguments.done\",\"call_id\":\"k\",\"name\":\"pomodoro\",\"arguments\":\"{\\\"action\\\":\\\"status\\\"}\"}", &ev);
+    OaParse("{\"type\":\"response.done\",\"response\":{\"status\":\"completed\",\"output\":[{\"type\":\"function_call\"}]}}", &ev);
+    OaParse("{\"type\":\"response.done\",\"response\":{\"status\":\"completed\",\"output\":[{\"type\":\"message\"}]}}", &ev);
+    OaParse("{\"type\":\"error\",\"error\":{\"message\":\"bad\"}}", &ev);
+    CHECK_EQ(ev.size(), static_cast<size_t>(7));
+    if (ev.size() == 7) {
+        CHECK(ev[0].kind == LiveEvent::Kind::kReady && ev[1].kind == LiveEvent::Kind::kAudio);
+        CHECK(ev[3].kind == LiveEvent::Kind::kUserText && ev[3].final);
+        CHECK(ev[4].kind == LiveEvent::Kind::kToolCall && aijson::Str(aijson::At(&ev[4].args, "action")) == "status");
+        CHECK(ev[5].kind == LiveEvent::Kind::kTurnDone && ev[6].kind == LiveEvent::Kind::kError && ev[6].text == "bad");
+    }
+}
+
+} // namespace
+
+void TestModels() {
+    const std::string key = "sk-test-1234";
+    for (AiVendor v : {AiVendor::kGemini, AiVendor::kChatGpt, AiVendor::kClaude}) {
+        const AiRequest r = AiBuildModelsRequest(v, key);
+        CHECK(r.method == "GET" && !Has(r.url, key.c_str()) && r.body.empty());
+    }
+    std::vector<std::string> text, live;
+    CHECK(AiParseModels(AiVendor::kGemini,
+                        "{\"models\":[{\"name\":\"models/gemini-3.8-flash\",\"supportedGenerationMethods\":[\"generateContent\",\"countTokens\"]},"
+                        "{\"name\":\"models/gemini-3.5-flash-lite\",\"supportedGenerationMethods\":[\"generateContent\"]},"
+                        "{\"name\":\"models/gemini-2.5-flash-preview-tts\",\"supportedGenerationMethods\":[\"generateContent\"]},"
+                        "{\"name\":\"models/text-embedding-004\",\"supportedGenerationMethods\":[\"embedContent\"]},"
+                        "{\"name\":\"models/gemini-live-3-flash\",\"supportedGenerationMethods\":[\"bidiGenerateContent\"]}]}",
+                        &text, &live));
+    CHECK(text.size() == 2 && text[0] == "gemini-3.8-flash" && text[1] == "gemini-3.5-flash-lite");
+    CHECK(live.size() == 1 && live[0] == "gemini-live-3-flash");
+    CHECK(AiParseModels(AiVendor::kChatGpt,
+                        "{\"object\":\"list\",\"data\":[{\"id\":\"gpt-5-mini\"},{\"id\":\"gpt-5-2025-08-07\"},{\"id\":\"gpt-realtime\"},"
+                        "{\"id\":\"gpt-realtime-2025-08-28\"},{\"id\":\"whisper-1\"},{\"id\":\"gpt-4o-mini-tts\"},{\"id\":\"gpt-5\"}]}",
+                        &text, &live));
+    CHECK(text.size() == 2 && text[0] == "gpt-5-mini" && text[1] == "gpt-5");
+    CHECK(live.size() == 1 && live[0] == "gpt-realtime");
+    CHECK(AiParseModels(AiVendor::kClaude,
+                        "{\"data\":[{\"id\":\"claude-haiku-5-5\",\"type\":\"model\"},{\"id\":\"claude-3-5-sonnet-20241022\"},"
+                        "{\"id\":\"claude-opus-5-5\"}],\"has_more\":false}",
+                        &text, &live));
+    CHECK(text.size() == 2 && live.empty());
+    CHECK(!AiParseModels(AiVendor::kChatGpt, "{\"error\":{\"message\":\"bad key\"}}", &text, &live));
+}
+
+void TestLanguage() {
+    AiSetLanguage("English", "en-US", false);
+    CHECK(Has(AiSystemPrompt(), "Answer in English"));
+    CHECK(Has(AiTaskPrompt(AiTask::kTranslate, "Bonjour", "Livre"), "into English"));
+    CHECK(Has(AiErrorText(AiVendor::kGemini, 0, ""), "Could not reach Gemini"));
+    CHECK_EQ(std::string(AiTaskName(AiTask::kSummarize)), std::string("Summarize"));
+    AiSetLanguage("Vietnamese", "vi-VN", true);
+    CHECK(Has(AiSystemPrompt(), "Answer in Vietnamese"));
+    CHECK(Has(AiTaskPrompt(AiTask::kExplain, "x", "Sách"), "from the book \"Sách\""));
+    CHECK(Has(XzBuildOta("https://x/ota/", XzDevice()).body, "\"language\":\"vi-VN\""));
+    CHECK_EQ(std::string(AiTaskName(AiTask::kSummarize)), std::string("Tóm tắt"));
+}
+
+int main() {
+    TestLanguage();  // leaves Vietnamese on, as the checks below expect
+    TestJson();
+    TestKeys();
+    TestRequests();
+    TestModels();
+    TestStreams();
+    TestSentences();
+    TestResample();
+    TestVoiceRest();
+    TestTools();
+    TestXiaozhi();
+    TestLive();
+    printf("%d checks, %d failed\n", checks, failures);
+    return failures == 0 ? 0 : 1;
+}

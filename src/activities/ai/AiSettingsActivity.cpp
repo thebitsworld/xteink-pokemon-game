@@ -1,0 +1,325 @@
+#include "AiSettingsActivity.h"
+
+#if CROSSINK_AI
+
+#include <GfxRenderer.h>
+#include <I18n.h>
+#include <ai_proto.h>
+
+#include <cstdio>
+
+#include "AiKeyPageActivity.h"
+#include "BluetoothInput.h"
+#include "MappedInputManager.h"
+#include "activities/util/OptionSelectionActivity.h"
+#include "ai/ai_config.h"
+#include "ai/ai_net.h"
+#include "ai/ai_provider.h"
+#include "ai/ai_setup.h"
+#include "components/TouchHeaderBackButton.h"
+#include "components/UITheme.h"
+#include "components/UIThemeTokens.h"
+#include "components/UiAppHelpers.h"
+#include "fontIds.h"
+
+namespace fui = freeink::ui;
+
+namespace {
+constexpr fui::ActionId ACTION_ROW = 1;
+constexpr AiVendor kTextVendors[] = {AiVendor::kGemini, AiVendor::kChatGpt, AiVendor::kClaude};
+std::atomic<int> g_refreshing{0};
+bool refreshRunning() { return g_refreshing.load() > 0; }
+}  // namespace
+
+struct AiSettingsActivity::Refresh {
+  std::atomic<bool> cancel{false};
+  std::atomic<bool> done{false};
+  std::string result;  // "" when every list came
+};
+
+AiSettingsActivity::AiSettingsActivity(GfxRenderer& renderer, MappedInputManager& input)
+    : Activity("AiSettings", renderer, input), uiTarget(makeUiTarget(renderer)), app(uiTarget, uiTarget.deviceContext()) {}
+
+void AiSettingsActivity::onEnter() {
+  Activity::onEnter();
+  aiPrepare();
+  selectedIndex = 0;
+  topIndex = 0;
+  rebuildRows();
+  applySharedUiTheme(app, uiTarget);
+  app.on(ACTION_ROW, &AiSettingsActivity::onRowEvent, this);
+  app.setScreen(&AiSettingsActivity::listScreen, this);
+  requestUpdate();
+}
+
+void AiSettingsActivity::onExit() {
+  if (refresh) refresh->cancel = true;
+  endRefresh();
+  Activity::onExit();
+}
+
+void AiSettingsActivity::rebuildRows() {
+  rows.clear();
+  labels.clear();
+  subtitles.clear();
+  auto add = [this](const RowKind kind, const uint8_t vendor, std::string label, std::string subtitle) {
+    rows.push_back({kind, vendor});
+    labels.push_back(std::move(label));
+    subtitles.push_back(std::move(subtitle));
+  };
+  const AiConfig& cfg = AiConfig::Get();
+  const AiVendor vendor = cfg.TextProvider();
+  const bool usable = vendor != AiVendor::kXiaozhi;
+  add(RowKind::Vendor, 0, tr(STR_AI_ANSWERED_BY), usable ? AiVendorName(vendor) : tr(STR_AI_NO_KEY));
+  if (usable) {
+    add(RowKind::Model, 0, tr(STR_AI_MODEL), cfg.Model(vendor));
+    if (AiTakesEffort(vendor, cfg.Model(vendor))) add(RowKind::Effort, 0, tr(STR_AI_THINKING), AiEffortName(cfg.Effort(vendor)));
+  }
+  add(RowKind::AddKeys, 0, tr(STR_AI_ADD_KEYS), "");
+  for (const AiVendor v : kTextVendors) {
+    char label[48];
+    std::snprintf(label, sizeof(label), tr(STR_AI_KEY_OF), AiVendorName(v));
+    add(RowKind::Key, static_cast<uint8_t>(v), label, cfg.HasKey(v) ? cfg.KeyTail(v) : tr(STR_AI_NO_KEY));
+  }
+  add(RowKind::Refresh, 0, tr(STR_AI_REFRESH_MODELS), refreshStatus);
+  if (selectedIndex >= static_cast<int>(rows.size())) selectedIndex = static_cast<int>(rows.size()) - 1;
+  if (selectedIndex < 0) selectedIndex = 0;
+}
+
+void AiSettingsActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
+  auto* self = static_cast<AiSettingsActivity*>(user);
+  if (event.value < 0 || event.value >= static_cast<int16_t>(self->rows.size())) return;
+  self->selectedIndex = event.value;
+  self->app.clearTapFlash();
+  self->activate(self->rows[static_cast<size_t>(event.value)]);
+  self->requestUpdate();
+}
+
+void AiSettingsActivity::pickVendor() {
+  std::vector<std::string> options;
+  uint8_t current = 0;
+  const AiVendor now = AiConfig::Get().TextProvider();
+  for (size_t i = 0; i < std::size(kTextVendors); ++i) {
+    std::string name = AiVendorName(kTextVendors[i]);
+    if (!AiConfig::Get().HasKey(kTextVendors[i])) name += std::string(" (") + tr(STR_AI_NO_KEY) + ")";
+    options.push_back(std::move(name));
+    if (kTextVendors[i] == now) current = static_cast<uint8_t>(i);
+  }
+  startActivityForResult(std::make_unique<OptionSelectionActivity>(renderer, mappedInput, "AiVendor",
+                                                                   StrId::STR_AI_ANSWERED_BY, std::move(options),
+                                                                   current, false, true),
+                         [this](const ActivityResult& result) {
+                           if (!result.isCancelled) {
+                             const auto index = std::get<OptionSelectionResult>(result.data).index;
+                             if (index < std::size(kTextVendors)) AiConfig::Get().SetTextProvider(kTextVendors[index]);
+                           }
+                           rebuildRows();
+                           requestUpdate();
+                         });
+}
+
+void AiSettingsActivity::pickModel() {
+  const AiVendor vendor = AiConfig::Get().TextProvider();
+  std::vector<std::string> models = AiConfig::Get().ModelList(vendor, false);
+  if (models.empty()) models = AiModelChoices(vendor);
+  const std::string current = AiConfig::Get().Model(vendor);
+  uint8_t selected = 0;
+  bool found = false;
+  for (size_t i = 0; i < models.size() && i < 250; ++i) {
+    if (models[i] == current) {
+      selected = static_cast<uint8_t>(i);
+      found = true;
+    }
+  }
+  if (!found) {
+    models.insert(models.begin(), current);
+    selected = 0;
+  }
+  if (models.size() > 250) models.resize(250);
+  auto shared = std::make_shared<std::vector<std::string>>(models);
+  startActivityForResult(std::make_unique<OptionSelectionActivity>(renderer, mappedInput, "AiModel", StrId::STR_AI_MODEL,
+                                                                   std::move(models), selected, false, true),
+                         [this, vendor, shared](const ActivityResult& result) {
+                           if (!result.isCancelled) {
+                             const auto index = std::get<OptionSelectionResult>(result.data).index;
+                             if (index < shared->size()) AiConfig::Get().SetModel(vendor, (*shared)[index]);
+                           }
+                           rebuildRows();
+                           requestUpdate();
+                         });
+}
+
+void AiSettingsActivity::askRemoveKey(const uint8_t vendorIndex) {
+  const AiVendor vendor = static_cast<AiVendor>(vendorIndex);
+  std::vector<std::string> options = {tr(STR_AI_KEEP_KEY), tr(STR_AI_REMOVE_KEY)};
+  startActivityForResult(std::make_unique<OptionSelectionActivity>(renderer, mappedInput, "AiKey", StrId::STR_AI,
+                                                                   std::move(options), 0, false, true),
+                         [this, vendor](const ActivityResult& result) {
+                           if (!result.isCancelled && std::get<OptionSelectionResult>(result.data).index == 1) {
+                             AiConfig::Get().ClearKey(vendor);
+                           }
+                           rebuildRows();
+                           requestUpdate();
+                         });
+}
+
+void AiSettingsActivity::startRefresh() {
+  if (refresh) return;
+  bt::pauseForWifi();
+  const std::string why = AiWifiBegin(&refreshWifiStarted);
+  if (!why.empty()) {
+    refreshStatus = why;
+    endRefresh();
+    return;
+  }
+  auto job = std::make_shared<Refresh>();
+  ++g_refreshing;
+  if (!AiRunTask("ai_models", 24 * 1024, [job] {
+        std::string result = AiWifiWait(&job->cancel);
+        for (const AiVendor v : kTextVendors) {
+          if (!result.empty() || job->cancel.load()) break;
+          if (!AiConfig::Get().HasKey(v)) continue;
+          const std::string r = AiRefreshModels(v);
+          if (!r.empty()) result = r;
+        }
+        job->result = result;
+        job->done = true;
+        --g_refreshing;
+      })) {
+    --g_refreshing;
+    refreshStatus = AiText("Not enough memory", "Không đủ bộ nhớ");
+    endRefresh();
+    return;
+  }
+  refresh = job;
+  refreshStatus = tr(STR_AI_UPDATING);
+}
+
+void AiSettingsActivity::endRefresh() {
+  refresh.reset();
+  if (refreshWifiStarted) AiWifiDown();
+  refreshWifiStarted = false;
+  bt::resumeAfterWifi(&refreshRunning);
+  AiConfig::Get().Flush();  // the lists the task kept for the app's task to write
+}
+
+void AiSettingsActivity::activate(const Row& row) {
+  switch (row.kind) {
+    case RowKind::Vendor:
+      pickVendor();
+      return;
+    case RowKind::Model:
+      pickModel();
+      return;
+    case RowKind::Effort: {
+      const AiVendor vendor = AiConfig::Get().TextProvider();
+      const int next = (static_cast<int>(AiConfig::Get().Effort(vendor)) + 1) % static_cast<int>(AiEffort::kCount);
+      AiConfig::Get().SetEffort(vendor, static_cast<AiEffort>(next));
+      break;
+    }
+    case RowKind::AddKeys:
+      startActivityForResult(std::make_unique<AiKeyPageActivity>(renderer, mappedInput),
+                             [this](const ActivityResult&) {
+                               rebuildRows();
+                               requestUpdate();
+                             });
+      return;
+    case RowKind::Key:
+      if (AiConfig::Get().HasKey(static_cast<AiVendor>(row.vendor))) askRemoveKey(row.vendor);
+      return;
+    case RowKind::Refresh:
+      startRefresh();
+      break;
+  }
+  rebuildRows();
+}
+
+void AiSettingsActivity::loop() {
+  if (refresh && refresh->done.load()) {
+    refreshStatus = refresh->result.empty() ? tr(STR_AI_UPDATED) : refresh->result;
+    endRefresh();
+    rebuildRows();
+    requestUpdate();
+  }
+  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer) ||
+      mappedInput.wasPressed(MappedInputManager::Button::Back)) {
+    finish();
+    return;
+  }
+  if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+    if (selectedIndex < static_cast<int>(rows.size())) activate(rows[static_cast<size_t>(selectedIndex)]);
+    requestUpdate();
+    return;
+  }
+  if (uiReady) {
+    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
+    if (snap.touchPressed || snap.touchReleased) {
+      const auto event = app.route(snap);
+      if (app.invalidated()) requestUpdate();
+      if (event) return;
+    }
+  }
+  const int itemCount = static_cast<int>(rows.size());
+  if (itemCount > 0) {
+    const auto moveSelection = [this, itemCount](const int index) {
+      selectedIndex = index;
+      topIndex = followListSelection(selectedIndex, topIndex, visibleRows, itemCount);
+      requestUpdate();
+    };
+    buttonNavigator.onNext(
+        [this, itemCount, &moveSelection] { moveSelection(ButtonNavigator::nextIndex(selectedIndex, itemCount)); });
+    buttonNavigator.onPrevious(
+        [this, itemCount, &moveSelection] { moveSelection(ButtonNavigator::previousIndex(selectedIndex, itemCount)); });
+  }
+}
+
+void AiSettingsActivity::listScreen(UiApp::ScreenType& screen, void* user) {
+  static_cast<AiSettingsActivity*>(user)->buildListScreen(screen);
+}
+
+void AiSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  screen.setContentMargin(
+      fui::Insets{static_cast<int16_t>(metrics.topPadding + TouchHeaderBackButton::height(metrics, mappedInput)), 0,
+                  static_cast<int16_t>(metrics.buttonHintsHeight), 0});
+  screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+  std::vector<fui::ListItem> items;
+  items.reserve(rows.size());
+  for (size_t i = 0; i < rows.size(); ++i) {
+    fui::ListItem item;
+    item.label = labels[i].c_str();
+    if (!subtitles[i].empty()) item.subtitle = subtitles[i].c_str();
+    item.actionValue = static_cast<int16_t>(i);
+    items.push_back(item);
+  }
+  fui::ListProps props;
+  props.items = items.data();
+  props.count = static_cast<uint16_t>(items.size());
+  props.selectedIndex = static_cast<int16_t>(selectedIndex);
+  props.action = ACTION_ROW;
+  props.inputMask = fui::InputTouch;
+  const auto shown = configureUiList(props, screen.theme(), screen.body(), UiListRowType::WithSubtitle);
+  visibleRows = shown > 0 ? shown : 1;
+  topIndex = scrollListBy(topIndex, 0, visibleRows, static_cast<int>(items.size()));
+  props.topIndex = static_cast<uint16_t>(topIndex);
+  screen.list(props);
+}
+
+void AiSettingsActivity::render(RenderLock&&) {
+  renderer.clearScreen();
+  const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
+  if (mappedInput.hasTouchHardware()) {
+    TouchHeaderBackButton::draw(renderer, uiTarget, header, tr(STR_AI), false);
+  } else {
+    GUI.drawHeader(renderer, header, tr(STR_AI));
+  }
+  uiReady = false;
+  app.render();
+  uiReady = true;
+  const auto hints =
+      mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
+  GUI.drawButtonHints(renderer, hints.btn1, hints.btn2, hints.btn3, hints.btn4);
+  renderer.displayBuffer();
+}
+
+#endif  // CROSSINK_AI

@@ -1,0 +1,50 @@
+#pragma once
+
+#if CROSSINK_AI
+
+#include <ai_proto.h>
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "activities/Activity.h"
+#include "ai/ai_provider.h"
+#include "components/TouchActionButtons.h"  // Rect
+#include "util/ButtonNavigator.h"
+
+// An AI answer, streamed onto pages (xteink-pokemon, from inkdesk-metalio's ai_answer_view). Joins the last Wi-Fi
+// network (Bluetooth paused meanwhile, as in Desk), asks AiConfig's text provider, and shows the text as it arrives.
+// Back closes at once: the job is told to stop and ends on its own task.
+class AiAnswerActivity final : public Activity {
+ public:
+  AiAnswerActivity(GfxRenderer& renderer, MappedInputManager& input, std::string title, std::string question);
+  void onEnter() override;
+  void onExit() override;
+  void loop() override;
+  void render(RenderLock&&) override;
+  bool preventAutoSleep() override { return job && !doneSeen; }
+
+ private:
+  std::string title;
+  std::string question;
+  std::shared_ptr<AiTextJob> job;
+  bool wifiStarted = false;
+  bool doneSeen = false;
+  int seenVersion = -1;
+  uint32_t lastDrawMs = 0;
+  std::string text;    // what the page shows: the answer, or a status / error line
+  std::string footer;  // "Answered by Claude · claude-haiku-5-5"
+  std::vector<std::string> lines;
+  std::vector<size_t> starts;
+  size_t page = 0, nextOffset = 0;
+  int lineHeight = 1;
+  Rect header, body;
+  ButtonNavigator navigator;
+
+  void setText(std::string value);
+  void layout();
+  void turn(int direction);
+};
+
+#endif  // CROSSINK_AI
