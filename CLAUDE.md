@@ -7,20 +7,44 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-01, v2.2.0 + unreleased Inkdex UI)
 
-- Latest session (2026-12-01, branch feat/metalio-plus, merged into main): the Inkdex UI became the only UI (old
+- Latest session (2026-12-01, later, branch feat/metalio-plus, local commits after main 1f4eb3a68, not pushed): the
+  Inkdex UI checked on the user's X4 Pro by driving it from the host (see "Driving a reader over USB serial" below).
+  Fixed on the way: Library covers on the X4 Pro (PSRAM counted), a second grid row, Reading counted hidden files,
+  tab hold ignored after a hold, font picker marked the wrong family, gender/shiny symbols missing at Noto 14/16,
+  Pokemon list subtitles cut, the firmware's own root files (crash_report.txt, dictionary_history.txt) and /pokemon
+  indexed as books (CLIX_FORMAT_VERSION 10), Settings' bottom-edge swipe back to the book. Changed: all
+  TouchHeaderBackButton screens (74 files) draw the Settings pages' "< Back" header; the status line sits 1.2 mm below
+  the edge (`Theme::statusTop`); Today is four hairline cards (book - its cover takes the spare room, up to 20 mm -,
+  reading minutes/streak/7 days -> Reading Stats, Pokemon -> game, Desk's cached weather -> Desk), owner's choices.
+  Desk: the network job (`DeskActivity::NetJob`) outlives Desk, so Back closes at once (a TLS connect blocks up to
+  60 s); Desk pauses Bluetooth while open (`bt::pauseForWifi`/`resumeAfterWifi`): on the X4 Pro Wi-Fi did not start
+  beside the radio at all (esp_wifi_init ESP_ERR_NO_MEM). After one Wi-Fi cycle internal RAM stays at ~38 KB free /
+  27.6 KB block (58/31.7 after boot) - not found where Wi-Fi keeps it; watch big books after Desk.
+  Smoke: the base route passes end to end on the X4 Pro simulator again (Library tab step, reader menu taps by drawn
+  rects); X3's base route still fails at "Settings Right selects Reader tab" (written for the old tabbed Settings).
+  Next: X3 and Plus not flashed with any of this (X3 needs an SD update file); CHANGELOG entry; the X3 base smoke
+  Settings route; release when the user says so.
+- Session before (2026-12-01, merged into main): the Inkdex UI became the only UI (old
   themes, Home and the `CROSSINK_INK_UI` switch removed, non-Pokemon envs dropped - details in the "New UI" bullet
-  below). Not released, not flashed: none of it has run on a real reader yet. Next session, in order:
+  below). Its follow-ups, in order:
   1. Flash and try on the user's readers (X3 by SD firmware update, X4 Pro, Plus with `scripts/metalio_plus/flash_plus.py`):
      Today/Library/Pokemon/Apps/Settings, Library "More" (each entry), Apps tiles (Desk, Store and App Settings on
      X3), reader drawer on buttons and touch, sleep "Book card" screens, OptionPopup near a calibrated bezel.
-  2. Screens not yet reviewed in the simulator since the switch: OTA/Check for updates (restarts the simulator into a
-     network boot - screenshot it from a network-boot run), Bluetooth, KOReader sync, dictionary lookup and its
-     settings, Game Boy library and settings, Pokemon sub-screens, keyboard entry, confirmation dialogs.
+  2. Screens not yet reviewed since the switch: OTA/Check for updates, KOReader sync, dictionary lookup and its
+     settings, Game Boy settings, keyboard entry, confirmation dialogs (Settings, Pokemon sub-screens, reader drawer,
+     Bluetooth, Desk were walked on the X4 Pro in the later session).
   3. Leftovers: `scripts/run_simulator_smoke_test.py` still has `--theme`, `--home-themes`, `--theme-calibration`
      (harmless, meaningless now); `test/eego_*` regressions fail as before (no EEGO env now - could be deleted);
      reader sliders (spacing, margins) are still FreeInkUI's dotted style; the reader's own status bar is unchanged.
   4. CHANGELOG.md has no entry for the new UI yet (write it before the next release; user-facing changes: Inkdex UI,
-     Library "More", Apps tiles, Book card sleep screens, theme/scale settings gone).
+     Library "More", Apps tiles, Book card sleep screens, theme/scale settings gone, the new Today).
+- Driving a reader over USB serial (X4 Pro, env `pokemon-x4-pro-desk-test`, `-DCROSSINK_SERIAL_INPUT=1`):
+  `scripts/dev/serial_input.py --port COM5 --out DIR "RIGHT:900;wait:3000;tap:240,400;shot:name"` presses keys
+  (CMD:KEY, through the remote-input path, needs CROSSINK_BLUETOOTH) and taps (CMD:TAP, HalGPIO's injected tap) and
+  takes screenshots (CMD:SCREENSHOT). Opening the port with DTR/RTS asserted resets an ESP32-S3: both scripts use
+  `open_port()` (serial_screenshot.py). Flash the X4 Pro with `esptool write-flash 0x10000 <bin>` and
+  `erase-region 0xe000 0x2000` (otadata, so it boots app0). Unplugged readers make COM5 vanish - check
+  `python -m serial.tools.list_ports`. A charging reader left idle may open Desk by itself.
 - Cautions learned this session: simulator smoke routes assert on activity names and focus orders - after a UI change
   run `--pokemon`, `--lua-apps` (both envs) and `--home-navigation` (X3) and fix the routes, they had silently broken
   when the new UI landed. `getBaseSettingsCapacity()` must change with every setting added or removed (smoke checks
