@@ -452,7 +452,7 @@ void InkHomeActivity::render(RenderLock&&) {
   int continueTextH = continueTextHeight(continueCover_.w);
   int continueH = std::max(continueCover_.h, continueTextH) + 2 * pad;
   const int bigH = renderer.getLineHeight(t.title.id);
-  const int readingH =
+  int readingH =
       hasWeek_ ? captionH + t.gap / 2 + std::max(bigH + captionH, ink::mm(t, 13.0f)) + 2 * pad : 0;
   const bool lastRow = pokemonShown_ || weatherShown();
   const int petSize = ink::mm(t, 7.0f);
@@ -475,7 +475,13 @@ void InkHomeActivity::render(RenderLock&&) {
     continueH = std::max(continueCover_.h, continueTextH) + 2 * pad;
     free = bottom - top - continueH - readingH - lastH;
   }
-  // With the cover at its largest, the rest is spread between the cards rather than left under them.
+  // With the cover at its largest (a tall screen: the Metalio Plus), the chart takes the rest, up to 15 mm more, before
+  // the gaps grow past their widest.
+  if (hasWeek_ && free > (cards + 1) * maxGap) {
+    const int grow = std::min(free - (cards + 1) * maxGap, ink::mm(t, 15.0f));
+    readingH += grow;
+    free -= grow;
+  }
   const int gap = std::max(minGap, free / (cards + 1));
 
   int y = top + gap;

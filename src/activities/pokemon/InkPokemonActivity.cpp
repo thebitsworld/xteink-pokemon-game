@@ -473,7 +473,11 @@ void InkPokemonActivity::render(RenderLock&&) {
               break;
             case T_PC:
               label = tr(STR_POKEMON_PC_BOX);
-              snprintf(value, sizeof(value), "%lu", static_cast<unsigned long>(snapshot->ownedCount));
+              // ownedCount counts the party too; the PC Box screen lists the rest.
+              snprintf(value, sizeof(value), "%lu",
+                       static_cast<unsigned long>(snapshot->ownedCount > snapshot->partyCount
+                                                      ? snapshot->ownedCount - snapshot->partyCount
+                                                      : 0));
               break;
             case T_PC_ORDER:
               label = tr(STR_POKEMON_PC_SORT);
