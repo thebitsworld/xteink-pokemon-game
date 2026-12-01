@@ -2184,6 +2184,10 @@ void loop() {
                                                                      : bt::Place::Other);
   if (gpio.wasAnyPressed()) bt::noteDeviceInput();
   bt::pump(mappedInputManager);
+#if CROSSINK_SERIAL_INPUT && !CROSSINK_BLUETOOTH
+  // No radio to start each frame's injected edges (bt::pump does it): the serial keys need it too.
+  mappedInputManager.remoteBeginFrame();
+#endif
 #ifdef SIMULATOR
   simulatorHomeKeyInput.update();
 #endif
@@ -2231,7 +2235,7 @@ void loop() {
   const auto usbResult = buttonShortcutController.isQuickLocked()
                              ? UsbSerialFileTransfer::ProcessResult::None
                              : UsbSerialFileTransfer::process(activityManager.isHomeActivity());
-#if CROSSINK_SERIAL_INPUT && CROSSINK_BLUETOOTH
+#if CROSSINK_SERIAL_INPUT
   // Test builds: a host-pressed button goes in through the remote-control path (as a Bluetooth page turner's
   // would) and is released after its hold time.
   {
@@ -2303,7 +2307,7 @@ void loop() {
                                  || gpio.wasTouchActivity()
 #endif
                                  || halTiltSensor.hadActivity()
-#if CROSSINK_BLUETOOTH
+#if CROSSINK_REMOTE_INPUT
                                  || mappedInputManager.hadRemoteInput()
 #endif
 #if FREEINK_DEVICE_PICCO
