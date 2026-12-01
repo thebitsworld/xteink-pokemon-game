@@ -75,7 +75,8 @@ manifest format, the `icon.raw` format, the lifecycle callbacks (`on_init`, `on_
 
 Differences in this firmware:
 
-- The `bitter10` ... `bitter16` font names draw with LexendDeca, since Bitter is not built in.
+- The built-in typeface is Noto Sans: `noto10` ... `noto16` name its sizes, and the `lexend*` and `bitter*`
+  names (fonts this firmware no longer carries) draw with it too.
 - `smudge.write_file()` and `smudge.delete_file()` only work inside the app's own folder and its
   saved-data folder, and `smudge.save()`/`smudge.load()` keys cannot contain a path, so an app
   cannot change your books, your Pokémon save or other apps.

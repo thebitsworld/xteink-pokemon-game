@@ -215,6 +215,13 @@ is in git history (before 2026-10-08).
   (`EpubReaderDrawerActivity`) and `ReaderBookSummary` use the ink header, square black cursor and ink focus ring.
   The old Home's entries live on: Library tab "More" (Folders, File Transfer, OPDS, Bookmarks & Clippings, Reading
   Stats), Apps tiles for Plugins and Desk, and on button readers the Store and App Settings as the last Apps tiles.
+  Typeface (2026-12-01, user's choice after a side-by-side preview): Noto Sans is the UI and the built-in reading
+  font; Lexend Deca and Inter left the firmware (both still offered as SD-card fonts). Regular/Bold carry Latin,
+  Vietnamese, Cyrillic, Azerbaijani, Hebrew (Noto Sans Hebrew) and Arabic (Noto Sans Arabic); italics Latin/VI/Cyrillic.
+  UI_10/UI_12/SMALL are Noto 10/12/8; the Plus has a 1-bit `notoui_*` set (12-22). Built by
+  lib/EpdFont/scripts/convert-builtin-fonts.sh (run it from an LF copy in WSL with `~/.venv-fonts` - the CRLF working
+  copy breaks bash); font ids by build-font-ids.sh (needs ruby, absent in WSL: compute the same SHA-256 sums in Python).
+  `FONT_FAMILY::NOTOSANS` keeps LEXENDDECA's value 0. Flash after the switch: X3 97.5%, X4 Pro 94.6%, X4 Classic 90.1%, Plus 80.2%.
   Only the `pokemon-*` envs remain in platformio.ini (default/sticky/x4-pro/x4-classic/picco/eego removed; their
   driver code stays in the SDK). Flash (2026-12-01): X3 96.4%, X4 Pro 93.3%, X4 Classic 88.8%, Plus 74.9%.
 - Metalio E-INK4 Plus (ESP32-S31, 1216x684 raw-parallel panel via epdiy): env `pokemon-metalio-plus` on branch

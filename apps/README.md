@@ -2,7 +2,7 @@
 
 > Adapted from [CrossSmudge](https://github.com/Mumfee/CrossSmudge)'s developer guide (MIT licensed).
 > The app engine and the apps in this folder come from CrossSmudge; apps written for it run here
-> unchanged. Differences in this firmware: `bitter*` font names draw with LexendDeca;
+> unchanged. Differences in this firmware: the built-in typeface is Noto Sans (`noto10`...`noto16`; `lexend*` and `bitter*` names draw with it);
 > `smudge.write_file()`/`smudge.delete_file()` only reach the app's own folder and its saved-data
 > folder; touch long presses arrive as `on_touch(x, y, "long_press")`; and scripts are loaded
 > without their debug info (line numbers, local names), which saves about a quarter of an app's
@@ -286,7 +286,7 @@ The firmware includes high-quality embedded anti-aliased bitmap fonts:
   - `"small"`: 8pt compact UI font (rubrics, metadata)
   - `"ui10"`: 10pt standard UI font
   - `"ui12"`: 12pt prominent font (headings, cards, menu items)
-  - `"bitter14"`: 14pt serif reader font
+  - `"noto10"` ... `"noto16"`: Noto Sans at that size (also the built-in reader font)
   - `"reader"`: Default user-selected reader font
 - **Styles:** `"regular"`, `"bold"`
 
