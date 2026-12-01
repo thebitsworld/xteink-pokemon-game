@@ -17,6 +17,15 @@ import zlib
 import serial
 
 
+def open_port(name):
+    """Open the reader's USB serial port without touching DTR/RTS: asserting them resets an ESP32-S3."""
+    link = serial.Serial()
+    link.port, link.baudrate, link.timeout = name, 115200, 0.5
+    link.dtr = link.rts = False
+    link.open()
+    return link
+
+
 def write_png(path, width, height, rows):
     raw = b"".join(b"\x00" + bytes(row) for row in rows)
 
@@ -42,7 +51,7 @@ def main():
     pw, ph = (int(v) for v in args.panel.lower().split("x"))
     stride = (pw + 7) // 8
 
-    with serial.Serial(args.port, 115200, timeout=0.5) as port:
+    with open_port(args.port) as port:
         port.reset_input_buffer()
         port.write(b"CMD:SCREENSHOT\n")
         deadline = time.monotonic() + args.timeout

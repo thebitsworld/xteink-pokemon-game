@@ -2230,6 +2230,38 @@ void loop() {
   const auto usbResult = buttonShortcutController.isQuickLocked()
                              ? UsbSerialFileTransfer::ProcessResult::None
                              : UsbSerialFileTransfer::process(activityManager.isHomeActivity());
+#if CROSSINK_SERIAL_INPUT && CROSSINK_BLUETOOTH
+  // Test builds: a host-pressed button goes in through the remote-control path (as a Bluetooth page turner's
+  // would) and is released after its hold time.
+  {
+    using Button = MappedInputManager::Button;
+    static bool serialKeyHeld = false;
+    static Button serialKey = Button::Confirm;
+    static unsigned long serialKeyReleaseAt = 0;
+    if (serialKeyHeld && static_cast<long>(millis() - serialKeyReleaseAt) >= 0) {
+      mappedInputManager.remoteInjectRelease(serialKey);
+      serialKeyHeld = false;
+    }
+    if (usbResult == UsbSerialFileTransfer::ProcessResult::KeyRequested && !serialKeyHeld) {
+      static constexpr struct {
+        const char* name;
+        Button button;
+      } kKeys[] = {{"BACK", Button::Back},     {"CONFIRM", Button::Confirm},   {"LEFT", Button::Left},
+                   {"RIGHT", Button::Right},   {"UP", Button::Up},             {"DOWN", Button::Down},
+                   {"POWER", Button::Power},   {"PAGEBACK", Button::PageBack}, {"PAGEFORWARD", Button::PageForward}};
+      const auto& request = UsbSerialFileTransfer::keyRequest();
+      for (const auto& key : kKeys) {
+        if (strcmp(request.button, key.name) != 0) continue;
+        serialKey = key.button;
+        mappedInputManager.remoteInjectPress(serialKey);
+        serialKeyHeld = true;
+        serialKeyReleaseAt = millis() + std::max(40u, request.holdMs);
+        logSerial.printf("KEY_OK:%s\n", key.name);
+        break;
+      }
+    }
+  }
+#endif
   if (usbResult == UsbSerialFileTransfer::ProcessResult::ScreenshotRequested) {
     RenderLock lock;
     const uint32_t bufferSize = display.getBufferSize();

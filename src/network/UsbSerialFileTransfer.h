@@ -13,7 +13,15 @@ enum class ProcessResult {
   None,
   SyncActivity,
   ScreenshotRequested,
+  KeyRequested,  // CROSSINK_SERIAL_INPUT test builds: "CMD:KEY:<button>[:<hold ms>]", see keyRequest()
 };
+
+// The button and hold time of the last KeyRequested line (test builds only).
+struct KeyRequest {
+  char button[16] = {};
+  unsigned holdMs = 80;
+};
+const KeyRequest& keyRequest();
 
 ProcessResult process(bool fileTransferAllowed);
 

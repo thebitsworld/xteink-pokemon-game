@@ -928,6 +928,8 @@ ProcessResult handleCommand() {
   return ProcessResult::None;
 }
 
+KeyRequest lastKeyRequest;
+
 ProcessResult handleLine() {
   lineBuffer[lineBufferPos] = '\0';
   lineBufferPos = 0;
@@ -935,6 +937,20 @@ ProcessResult handleLine() {
   if (strcmp(lineBuffer, "CMD:SCREENSHOT") == 0) {
     return ProcessResult::ScreenshotRequested;
   }
+#if CROSSINK_SERIAL_INPUT
+  // Test builds: press a button from the host (scripts/dev/serial_input.py), so a screen can be walked and
+  // screenshotted without hands on the reader.
+  if (strncmp(lineBuffer, "CMD:KEY:", 8) == 0) {
+    const char* name = lineBuffer + 8;
+    const char* colon = strchr(name, ':');
+    const size_t length = colon ? static_cast<size_t>(colon - name) : strlen(name);
+    if (length == 0 || length >= sizeof(lastKeyRequest.button)) return ProcessResult::None;
+    memcpy(lastKeyRequest.button, name, length);
+    lastKeyRequest.button[length] = '\0';
+    lastKeyRequest.holdMs = colon ? static_cast<unsigned>(strtoul(colon + 1, nullptr, 10)) : 80;
+    return ProcessResult::KeyRequested;
+  }
+#endif
   return ProcessResult::None;
 }
 
@@ -1085,5 +1101,7 @@ ProcessResult process(bool allowed) {
 
   return ProcessResult::None;
 }
+
+const KeyRequest& keyRequest() { return lastKeyRequest; }
 
 }  // namespace UsbSerialFileTransfer
