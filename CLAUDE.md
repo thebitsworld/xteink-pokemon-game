@@ -187,7 +187,8 @@ is in git history (before 2026-10-08).
   the menu status bar settings are hidden and ignored. Sleep screens "Minimal"/"Minimal Stats"/"Dashboard" became
   the Ink book card (`SleepActivity::renderBookCardSleepScreen`; Dashboard maps to the stats card on load). The
   reader drawer (`EpubReaderDrawerActivity`) and `ReaderBookSummary` use the ink header, square black cursor and
-  ink focus ring. Non-Pokemon envs (`default`, `simulator`, picco, ...) are not built or kept working.
+  ink focus ring. Non-Pokemon envs (`default`, `simulator`, picco, ...) are not built or kept working. Flash
+  (2026-12-01): X3 96.8%, X4 Pro 93.7%, X4 Classic 89.0%, Plus 75.2%.
 - Metalio E-INK4 Plus (ESP32-S31, 1216x684 raw-parallel panel via epdiy): env `pokemon-metalio-plus` on branch
   `feat/metalio-plus` (2026-11-30), board support ported from the user's thebitsworld/reader (its own UI; its SDK
   copy forked from another upstream point, so only the Plus parts came over by hand - table in
