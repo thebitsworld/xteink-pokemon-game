@@ -12019,8 +12019,8 @@ class SimulatorSmokeTest {
       inputScript.push_back(touchRelease(width / 2, height / 4));
       inputScript.push_back(render("Frontlight Panel opened outside Reader", 4));
       inputScript.push_back(assertActivity("FrontlightPanel"));
-      inputScript.push_back(touchDown(width * 9 / 10, height / 2));
-      inputScript.push_back(touchRelease(width * 9 / 10, height / 2));
+      // The touchscreen toggle is the action bar's last slot (wherever the panel's height puts it).
+      inputScript.push_back(touchFrontlightQuickAction(4));
       inputScript.push_back(render("Reader touchscreen disabled from Frontlight Panel outside Reader", 4));
       inputScript.push_back(assertActivity("FrontlightPanel"));
       inputScript.push_back(touchDown(width / 2, height - 60));
@@ -12033,8 +12033,8 @@ class SimulatorSmokeTest {
       inputScript.push_back(touchRelease(width / 2, height / 4));
       inputScript.push_back(render("Frontlight Panel reopened outside Reader", 4));
       inputScript.push_back(assertActivity("FrontlightPanel"));
-      inputScript.push_back(touchDown(width * 9 / 10, height / 2));
-      inputScript.push_back(touchRelease(width * 9 / 10, height / 2));
+      // The touchscreen toggle is the action bar's last slot (wherever the panel's height puts it).
+      inputScript.push_back(touchFrontlightQuickAction(4));
       inputScript.push_back(render("Reader touchscreen enabled from Frontlight Panel outside Reader", 4));
       inputScript.push_back(assertActivity("FrontlightPanel"));
       inputScript.push_back(touchDown(width / 2, height - 60));
