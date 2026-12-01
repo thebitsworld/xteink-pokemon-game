@@ -5,7 +5,30 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. The long session-by-session narrative it used to hold
 is in git history (before 2026-10-08).
 
-## Where things stand (2026-10-19, v1.9.1)
+## Where things stand (2026-12-01, v2.2.0 + unreleased Inkdex UI)
+
+- Latest session (2026-12-01, branch feat/metalio-plus, merged into main): the Inkdex UI became the only UI (old
+  themes, Home and the `CROSSINK_INK_UI` switch removed, non-Pokemon envs dropped - details in the "New UI" bullet
+  below). Not released, not flashed: none of it has run on a real reader yet. Next session, in order:
+  1. Flash and try on the user's readers (X3 by SD firmware update, X4 Pro, Plus with `scripts/metalio_plus/flash_plus.py`):
+     Today/Library/Pokemon/Apps/Settings, Library "More" (each entry), Apps tiles (Desk, Store and App Settings on
+     X3), reader drawer on buttons and touch, sleep "Book card" screens, OptionPopup near a calibrated bezel.
+  2. Screens not yet reviewed in the simulator since the switch: OTA/Check for updates (restarts the simulator into a
+     network boot - screenshot it from a network-boot run), Bluetooth, KOReader sync, dictionary lookup and its
+     settings, Game Boy library and settings, Pokemon sub-screens, keyboard entry, confirmation dialogs.
+  3. Leftovers: `scripts/run_simulator_smoke_test.py` still has `--theme`, `--home-themes`, `--theme-calibration`
+     (harmless, meaningless now); `test/eego_*` regressions fail as before (no EEGO env now - could be deleted);
+     reader sliders (spacing, margins) are still FreeInkUI's dotted style; the reader's own status bar is unchanged.
+  4. CHANGELOG.md has no entry for the new UI yet (write it before the next release; user-facing changes: Inkdex UI,
+     Library "More", Apps tiles, Book card sleep screens, theme/scale settings gone).
+- Cautions learned this session: simulator smoke routes assert on activity names and focus orders - after a UI change
+  run `--pokemon`, `--lua-apps` (both envs) and `--home-navigation` (X3) and fix the routes, they had silently broken
+  when the new UI landed. `getBaseSettingsCapacity()` must change with every setting added or removed (smoke checks
+  it). Host tests for header-only UI code (OptionPopup, TouchActionButtons) compile with stubs in
+  `test/option_popup/stubs` and `test/touch_action_buttons/stubs` - new renderer calls need stub methods there. Edit
+  files with Python (read/write keeping CRLF) or the Edit tool; bash heredocs with non-ASCII text broke encodings.
+  Scratch build helpers lived in the session scratchpad (gone): build a branch in WSL with a clean clone
+  (`~/xpg-main`: fetch feat/metalio-plus, `pio run -e <env>`), simulators in `~/xpg-plus`.
 
 - CrossInk v2.0.0-rc merged on branch `merge/crossink-2.0.0-rc` (2026-11-05), freeink-sdk at 684ea60. Languages are
   upstream's system since the user chose it over the old language pack (`language-pack.bin` is gone): English and
