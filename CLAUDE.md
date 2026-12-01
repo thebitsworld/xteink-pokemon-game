@@ -7,7 +7,7 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-01, v2.2.0 + unreleased Inkdex UI)
 
-- AI (2026-12-01, feat/metalio-plus 4678b483c + 9264daf1e, built, NOT yet run on a device; owner's choices: text and
+- AI (2026-12-01/02, feat/metalio-plus 4678b483c, 9264daf1e, 90db13736, e216e7989; built, NOT yet run on a device; owner's choices: text and
   voice, Claude/Gemini/ChatGPT/xiaozhi.me, keys pasted on a page with a QR code, X4 Pro and Plus only): ported from
   inkdesk-metalio's branch claude/feat-ai-8b7455 (its WSL clone `~/inkdesk-metalio`; managed_components there hold the
   esp-opus and esp_websocket_client sources the voice part needs). `CROSSINK_AI` on pokemon-x4-pro(-desk-test) and
@@ -20,11 +20,14 @@ is in git history (before 2026-10-08).
   TCA P0.4). UI: reader drawer > More > Ask AI (passage via the clipping selection with `pendingAiTask`, this page,
   chapter so far) -> AiAnswerActivity; Settings > System > AI (AiSettingsActivity, AiKeyPageActivity: port 80 /ai,
   6-digit pairing code). Bluetooth pauses while AI uses Wi-Fi (as Desk). Flash: X4 Pro 95.7%, Plus 88.2%.
-  Next (phase 3, not started): voice assistant on the Plus - xiaozhi (needs Opus: port 78/esp-opus as a lib) and
-  Gemini Live / ChatGPT Realtime (WebSocket: vendor esp_websocket_client, or arduinoWebSockets 2.7.3's beginSSL),
-  inkdesk's ai_voice/ai_xiaozhi/assistant_view, device tools (page, selection, note, dictionary, Pomodoro, books).
+  Voice assistant (Plus only, `CROSSINK_AI_VOICE`): inkdesk's ai_voice / ai_xiaozhi / AiWebSocket on
+  `third_party/opus` (esp-opus fixed point + 78's wrappers) and `third_party/esp_websocket_client` (both only in the
+  Plus env's lib_deps; LDF never sees them elsewhere), screen AiAssistantActivity (Apps tile "AI assistant"; reader
+  Ask AI > "Talk to the assistant about this page" passes the page). Device tools done: get_current_page,
+  get_selection, add_note (-> ClippingsManager::saveClipping); lookup_word, pomodoro, list_books, open_book answer
+  "not available yet". Flash: Plus 91.6% (+280 KB for voice), X4 Pro 95.7%.
   To check on the devices: Ask AI with each vendor's key, the key page from a phone, the Plus speaker (mode 1 + I2S
-  clock), internal RAM with Wi-Fi + TLS on the X4 Pro.
+  clock), xiaozhi activation and a talk, Gemini Live / Realtime, internal RAM with Wi-Fi + TLS (X4 Pro: BT paused).
 - Bluetooth on the Metalio Plus (2026-12-01, feat/metalio-plus ce790cf0d, built, NOT yet flashed or tried): NimBLE-Arduino
   2.5.1/2.6.0 cannot work on the S31 (IDF 6): patched past its porting layer it fails to link (its host duplicates the
   framework libbt.a's NimBLE host, `na_hci_transport_*` missing). `freeink-sdk/libs/network/NimBLEIdf` is a shim with the
