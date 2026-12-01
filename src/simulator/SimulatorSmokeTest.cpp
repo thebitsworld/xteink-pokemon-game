@@ -77,6 +77,7 @@
 #include "activities/home/RecentBookProgress.h"
 #include "activities/home/InkHomeActivity.h"
 #include "activities/home/SavedItemsHomeActivity.h"
+#include "activities/library/InkLibraryActivity.h"
 #include "activities/library/LibraryActivity.h"
 #include "activities/network/CrossPointWebServerActivity.h"
 #include "activities/network/NetworkModeSelectionActivity.h"
@@ -2223,6 +2224,7 @@ enum class SmokeStep : uint8_t {
   KeptPositionDone,
   MatchingChangeDone,
   RecentLibrary,
+  InkLibrary,
   Settings,
   SideButtons,
   ReaderMenu,
@@ -2698,6 +2700,9 @@ class SimulatorSmokeTest {
   size_t scriptIndex = 0;
   unsigned libraryRefreshPass = 0;
   uint16_t libraryBaselineBooks = 0;
+  // The Library tab (InkLibraryActivity) step: which check runs next, and how many frames it has waited to settle.
+  int inkLibraryPhase = 0;
+  int inkLibraryWaits = 0;
   SmokeStep inputCompletionStep = SmokeStep::Done;
   unsigned carouselCachePass = 0;
   std::filesystem::file_time_type carouselCacheWrittenAt;
@@ -2759,6 +2764,157 @@ class SimulatorSmokeTest {
     }
     Storage.remove(library::libraryIndexPath());
     library::invalidateLibraryIndex();
+  }
+
+  // The Library tab: All counts the index, Reading the recents still in progress (never a file under a hidden
+  // folder, never a finished book), Unread/Finished from each book's state, pages of whole rows of three (two rows or
+  // more in portrait), paging forward and back. Returns true while it has a check left (it requeued itself).
+  static constexpr int INK_LIBRARY_FIXTURES = 14;
+  static constexpr const char* INK_LIBRARY_HIDDEN = "/.crosspoint/ink-library-log.txt";
+  static std::string inkLibraryFixture(const int i) {
+    char path[48];
+    snprintf(path, sizeof(path), "/books/ink-library-%02d.txt", i);
+    return path;
+  }
+
+  bool inkLibraryWait(InkLibraryActivity* tab, const char* what) {
+    if (tab->simulatorSettled()) {
+      inkLibraryWaits = 0;
+      return false;
+    }
+    if (++inkLibraryWaits > 400) fail("Library tab did not settle: %s", what);
+    queueStep(what, SmokeStep::InkLibrary, 2);
+    return true;
+  }
+
+  void setInkLibraryFinishedFixture(const char* epubPath, const bool finished) {
+    const std::string cachePath = Epub(epubPath, "/.crosspoint").getCachePath();
+    if (!Storage.exists(cachePath.c_str()) && !Storage.mkdir(cachePath.c_str())) fail("Cannot create book cache");
+    auto stats = BookReadingStats::load(cachePath);
+    stats.isCompleted = finished;
+    if (!stats.save(cachePath)) fail("Cannot save completed-book fixture");
+  }
+
+  bool runInkLibraryStep() {
+    const char* epubPath = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK");
+    if (inkLibraryPhase == 0) {
+      for (int i = 0; i < INK_LIBRARY_FIXTURES; ++i) {
+        if (!Storage.writeFile(inkLibraryFixture(i).c_str(), "Ink Library smoke fixture"))
+          fail("Cannot create Ink Library fixture");
+      }
+      if (!Storage.writeFile(INK_LIBRARY_HIDDEN, "log")) fail("Cannot create hidden Ink Library fixture");
+      RECENT_BOOKS.addOrUpdateBook(INK_LIBRARY_HIDDEN, "Log", "", "");
+      RECENT_BOOKS.addOrUpdateBook(inkLibraryFixture(1), "Ink fixture 1", "Author", "");
+      if (epubPath) {
+        setInkLibraryFinishedFixture(epubPath, true);
+        RECENT_BOOKS.addOrUpdateBook(epubPath, "Completed smoke book", "", "");
+      }
+      RECENT_BOOKS.addOrUpdateBook(inkLibraryFixture(0), "Ink fixture 0", "Author", "");
+      library::invalidateLibraryIndex();
+      activityManager.goToLibrary();
+      inkLibraryPhase = 1;
+      queueStep("Ink Library tab", SmokeStep::InkLibrary, 4);
+      return true;
+    }
+
+    auto* tab = dynamic_cast<InkLibraryActivity*>(activityManager.simulatorCurrentActivity());
+    if (!tab) fail("goToLibrary() did not open the Library tab");
+    if (inkLibraryWait(tab, "Ink Library settling")) return true;
+    RenderLock lock;
+    RecentBook book;
+    switch (inkLibraryPhase) {
+      case 1: {
+        library::LibraryIndexFile shelf;
+        if (!shelf.open(library::libraryIndexPath())) fail("Library tab left no readable index");
+        const int indexed = shelf.bookCount();
+        shelf.close();
+        if (tab->simulatorAllCount() != indexed || tab->simulatorCount() != indexed || indexed < INK_LIBRARY_FIXTURES)
+          fail("Library tab All shows %d books, the index has %d", tab->simulatorAllCount(), indexed);
+        // Reading: newest first, both fixtures; not the hidden log, not the finished book.
+        bool saw0 = false, saw1 = false;
+        for (int i = 0; tab->simulatorReadingBook(i, book); ++i) {
+          if (book.path.find("/.") != std::string::npos) fail("Reading lists a hidden file: %s", book.path.c_str());
+          if (epubPath && book.path == epubPath) fail("Reading lists a finished book");
+          if (book.path == inkLibraryFixture(0)) {
+            if (i != 0) fail("Reading is not newest first");
+            saw0 = true;
+          }
+          if (book.path == inkLibraryFixture(1)) saw1 = true;
+        }
+        if (!saw0 || !saw1) fail("Reading misses the books in progress");
+        if (tab->simulatorReadingCount() > indexed) fail("Reading counts more books than All");
+        const int perPage = tab->simulatorPerPage();
+        const int columns = tab->simulatorColumns();
+        const bool portrait = renderer.getScreenHeight() > renderer.getScreenWidth();
+        if (columns != 3 || perPage % columns != 0 || (portrait && perPage < 2 * columns))
+          fail("Library tab grid holds %d books in %d columns", perPage, columns);
+        if (tab->simulatorPageStart() != 0 || tab->simulatorPageSize() != std::min(perPage, indexed))
+          fail("Library tab first page holds %d books", tab->simulatorPageSize());
+        if (!tab->simulatorPageBook(0, book) || book.path.empty()) fail("Library tab first book unreadable");
+        tab->simulatorMovePage(1);
+        inkLibraryPhase = 2;
+        break;
+      }
+      case 2: {
+        const int perPage = tab->simulatorPerPage();
+        const int indexed = tab->simulatorAllCount();
+        if (tab->simulatorPageStart() != perPage || tab->simulatorPageSize() != std::min(perPage, indexed - perPage))
+          fail("Library tab second page starts at %d with %d books", tab->simulatorPageStart(),
+               tab->simulatorPageSize());
+        tab->simulatorMovePage(-1);
+        inkLibraryPhase = 3;
+        break;
+      }
+      case 3:
+        if (tab->simulatorPageStart() != 0) fail("Library tab did not page back");
+        tab->simulatorSetFilter(1);
+        inkLibraryPhase = 4;
+        break;
+      case 4:
+        if (tab->simulatorCount() != tab->simulatorReadingCount() || !tab->simulatorPageBook(0, book) ||
+            book.path != inkLibraryFixture(0))
+          fail("Reading filter shows %d books, the first %s", tab->simulatorCount(), book.path.c_str());
+        tab->simulatorSetFilter(2);
+        inkLibraryPhase = 5;
+        break;
+      case 5:
+        // A TXT book is never opened in the list's sense: every fixture is Unread.
+        if (tab->simulatorCount() < INK_LIBRARY_FIXTURES) fail("Unread shows %d books", tab->simulatorCount());
+        for (int slot = 0; tab->simulatorPageBook(slot, book); ++slot) {
+          if (BookActions::readStateForList(book.path) != BookActions::ListReadState::Unread)
+            fail("Unread lists %s", book.path.c_str());
+        }
+        tab->simulatorSetFilter(3);
+        inkLibraryPhase = 6;
+        break;
+      case 6: {
+        bool sawEpub = false;
+        for (int slot = 0; tab->simulatorPageBook(slot, book); ++slot) {
+          if (BookActions::readStateForList(book.path) != BookActions::ListReadState::Finished)
+            fail("Finished lists %s", book.path.c_str());
+          if (epubPath && book.path == epubPath) sawEpub = true;
+        }
+        if (epubPath && !sawEpub) fail("Finished misses the finished book");
+        tab->simulatorSetFilter(0);
+        for (int i = 0; i < INK_LIBRARY_FIXTURES; ++i) {
+          RECENT_BOOKS.removeByPath(inkLibraryFixture(i));
+          if (!Storage.remove(inkLibraryFixture(i).c_str())) fail("Cannot remove Ink Library fixture");
+        }
+        RECENT_BOOKS.removeByPath(INK_LIBRARY_HIDDEN);
+        Storage.remove(INK_LIBRARY_HIDDEN);
+        if (epubPath) {
+          RECENT_BOOKS.removeByPath(epubPath);
+          setInkLibraryFinishedFixture(epubPath, false);
+        }
+        library::invalidateLibraryIndex();
+        LOG_INF("SMOKE", "Library tab counts, Reading/Unread/Finished filters, grid rows and paging passed");
+        return false;
+      }
+      default:
+        fail("Ink Library phase %d", inkLibraryPhase);
+    }
+    queueStep("Ink Library check", SmokeStep::InkLibrary, 2);
+    return true;
   }
 
   static const char* homeReaderSmokeReaderName(const uint8_t kind) {
@@ -9777,7 +9933,9 @@ class SimulatorSmokeTest {
         }
 #endif
         prepareRecentLibrary();
-        activityManager.goToLibrary();
+        // Recently Opened, sorting and search are LibraryActivity's: the screen the Library tab's search opens
+        // (goToLibrary() opens the tab, checked in the Ink Library step).
+        activityManager.replaceActivity(std::make_unique<LibraryActivity>(renderer, mappedInputManager));
         queueStep("Recent Library", SmokeStep::RecentLibrary);
         break;
 
@@ -9789,13 +9947,16 @@ class SimulatorSmokeTest {
           break;
         }
         prepareRecentLibrary();
-        activityManager.goToLibrary();
+        // Recently Opened, sorting and search are LibraryActivity's: the screen the Library tab's search opens
+        // (goToLibrary() opens the tab, checked in the Ink Library step).
+        activityManager.replaceActivity(std::make_unique<LibraryActivity>(renderer, mappedInputManager));
         queueStep("Recent Library", SmokeStep::RecentLibrary);
         break;
 
       case SmokeStep::RecentLibrary: {
         RenderLock lock;
-        auto* activity = static_cast<LibraryActivity*>(activityManager.simulatorCurrentActivity());
+        auto* activity = dynamic_cast<LibraryActivity*>(activityManager.simulatorCurrentActivity());
+        if (!activity) fail("Recent Library expected LibraryActivity");
         if (Storage.exists(library::libraryIndexPath()) || !library::libraryIndexNeedsRefresh())
           fail("Recently Opened built the missing Library index");
         RecentBook book;
@@ -9875,6 +10036,14 @@ class SimulatorSmokeTest {
       }
 
       case SmokeStep::Library: {
+        // The refresh passes reopen the Library tab, which scans from loop(): read the index once it is done.
+        if (auto* tab = dynamic_cast<InkLibraryActivity*>(activityManager.simulatorCurrentActivity());
+            tab && !tab->simulatorSettled()) {
+          if (++inkLibraryWaits > 400) fail("Library tab never finished its scan");
+          queueStep("Library tab scanning", SmokeStep::Library, 2);
+          break;
+        }
+        inkLibraryWaits = 0;
         // Rendering an error screen is not a successful Library smoke test.
         // The script supplies an isolated card with at least one EPUB.
         library::LibraryIndexFile shelf;
@@ -9888,7 +10057,8 @@ class SimulatorSmokeTest {
         if (library::libraryIndexNeedsRefresh()) fail("Successful Library scan stayed dirty");
         if (libraryRefreshPass == 0) {
           libraryBaselineBooks = books;
-          auto* libraryActivity = static_cast<LibraryActivity*>(activityManager.simulatorCurrentActivity());
+          auto* libraryActivity = dynamic_cast<LibraryActivity*>(activityManager.simulatorCurrentActivity());
+          if (!libraryActivity) fail("Library input buffering expected LibraryActivity");
           const int beforeSelection = libraryActivity->simulatorSelection();
           {
             RenderLock busyRender;
@@ -9953,6 +10123,13 @@ class SimulatorSmokeTest {
           break;
         }
         LOG_INF("SMOKE", "Library reuse, addition and deletion refresh passed");
+        inkLibraryPhase = 0;
+        queueStep("Ink Library", SmokeStep::InkLibrary, 1);
+        break;
+      }
+
+      case SmokeStep::InkLibrary: {
+        if (runInkLibraryStep()) break;
         if (mappedInputManager.hasHomeKey()) {
           renderer.setOrientation(GfxRenderer::Orientation::LandscapeCounterClockwise);
         }
@@ -11235,8 +11412,9 @@ class SimulatorSmokeTest {
         inputScript.push_back(touchFrontlightQuickAction(1));
         inputScript.push_back(render("Sync dialog opened from Frontlight Panel", 4));
         inputScript.push_back(assertActivity("FrontlightPanel"));
-        inputScript.push_back(touchDown(width / 2, height - 60));
-        inputScript.push_back(touchRelease(width / 2, height - 60));
+        // The options are a bottom sheet: a tap above it dismisses (its last row is near the bottom edge).
+        inputScript.push_back(touchDown(width / 2, height / 6));
+        inputScript.push_back(touchRelease(width / 2, height / 6));
         inputScript.push_back(render("Reader restored after dismissing Frontlight sync dialog", 4));
         inputScript.push_back(assertActivity("EpubReader"));
         inputScript.push_back(homeLongPress());

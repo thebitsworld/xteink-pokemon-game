@@ -25,6 +25,35 @@ class InkLibraryActivity final : public Activity {
   void loop() override;
   void render(RenderLock&&) override;
 
+#ifdef SIMULATOR
+  // Smoke-test hooks (SimulatorSmokeTest's Ink Library steps). Filter: 0 All, 1 Reading, 2 Unread, 3 Finished.
+  bool simulatorScanning() const { return scanning; }
+  // The index is open, the grid sized, any filter worked out and the current page loaded.
+  bool simulatorSettled() const {
+    return !scanning && indexReady && coverW > 0 && filterScanRow < 0 && loadedPageStart == pageStart &&
+           loadedFilter == filter;
+  }
+  int simulatorAllCount() const { return allCount; }
+  int simulatorCount() const { return count(); }
+  int simulatorReadingCount() const { return static_cast<int>(reading.size()); }
+  bool simulatorReadingBook(const int i, RecentBook& book) const {
+    if (i < 0 || i >= static_cast<int>(reading.size())) return false;
+    book = reading[i];
+    return true;
+  }
+  void simulatorSetFilter(const int next) { setFilter(static_cast<Filter>(next)); }
+  int simulatorPageStart() const { return pageStart; }
+  int simulatorPerPage() const { return perPage; }
+  int simulatorColumns() const { return columns; }
+  int simulatorPageSize() const { return static_cast<int>(page.size()); }
+  bool simulatorPageBook(const int slot, RecentBook& book) const {
+    if (slot < 0 || slot >= static_cast<int>(page.size())) return false;
+    book = page[slot].book;
+    return true;
+  }
+  void simulatorMovePage(const int delta) { movePage(delta); }
+#endif
+
  private:
   enum class Filter : uint8_t { All, Reading, Unread, Finished };
   struct Item {
