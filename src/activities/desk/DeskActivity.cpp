@@ -1613,7 +1613,19 @@ void DeskActivity::renderPc(const uint32_t nowUnix) {
     y += px(14);
     drawCentered(UI_10_FONT_ID, y, tr(STR_DESK_PC_ADDRESS_HINT), true, EpdFontFamily::BOLD);
   } else {
-    int y = px(58);
+    // A tall screen (the Metalio Plus) shows as many disks as fit, up to the agent's four, gives the Claude rings the
+    // main rings' band and a little more size, and centres the page's block between the status line and the bar. The
+    // X3/X4 keep their layout (tall is false there).
+    const bool tall = gDeskScale > 100;
+    const int claudeGrow = tall && pc.claude.known ? px(12) : 0;
+    const int cardBlockH = pc.claude.known ? px(236) + 2 * claudeGrow : px(64);
+    const int fixedH = px(142) + px(122) + px(12) + px(40) + cardBlockH;  // host row to the end of the card
+    const int barTop = renderer.getScreenHeight() - kTouchBarBottom - kTouchBarH - px(10);
+    int maxDisks = pc.claude.known ? 2 : 3;
+    if (tall) maxDisks = std::clamp((barTop - px(58) - fixedH) / px(54), maxDisks, desk::kMaxAgentDisks);
+    const int shownDisks = std::min(pc.diskCount, maxDisks);
+    const int offset = tall ? std::max(0, (barTop - px(58) - fixedH - shownDisks * px(54)) / 2) : 0;
+    int y = px(58) + offset;
     renderer.drawText(UI_12_FONT_ID, kMargin, y, pc.host, true, EpdFontFamily::BOLD);
     formatLocalHm(pc.receivedAt, hm, sizeof(hm));
     snprintf(buf, sizeof(buf), tr(STR_DESK_UPDATED), hm);
@@ -1621,7 +1633,7 @@ void DeskActivity::renderPc(const uint32_t nowUnix) {
 
     // CPU and RAM: two equal three-quarter rings, the percent in the middle, the name in the gap.
     const int r = px(96);
-    const int cy = px(200);  // the rings' centre
+    const int cy = px(200) + offset;  // the rings' centre
     const int ramPct = desk::percentOf(pc.ramUsedGb, pc.ramTotalGb);
     char ramText[32];
     desk::formatSize(pc.ramUsedGb, pc.ramTotalGb, ramText, sizeof(ramText), decimalMark());
@@ -1648,9 +1660,8 @@ void DeskActivity::renderPc(const uint32_t nowUnix) {
     renderer.drawLine(kMargin, y, w - kMargin, y, 1, true);
     y += px(12);
 
-    // Disks: thin bars (up to 3; 2 when the Claude card needs the room).
-    const int maxDisks = pc.claude.known ? 2 : 3;
-    for (int i = 0; i < pc.diskCount && i < maxDisks; ++i) {
+    // Disks: thin bars (up to 3; 2 when the Claude card needs the room; on a tall screen what fits, see above).
+    for (int i = 0; i < shownDisks; ++i) {
       char label[24];
       snprintf(label, sizeof(label), tr(STR_DESK_DISK), pc.disks[i].name);
       desk::formatSize(pc.disks[i].usedGb, pc.disks[i].totalGb, buf, sizeof(buf), decimalMark());
@@ -1677,16 +1688,16 @@ void DeskActivity::renderPc(const uint32_t nowUnix) {
     const int gap = px(5);
     const int sep = px(16);
     auto lineWidth = [&](const int f) {
-      const int aw = renderer.getLineHeight(f) / 2;
+      const int aw = renderer.getLineHeight(f) * 3 / 5;
       return 2 * (aw + gap) + renderer.getTextWidth(f, down) + sep + renderer.getTextWidth(f, up) +
              renderer.getTextWidth(f, buf);
     };
     if (lineWidth(font) > w - 2 * kMargin) font = SMALL_FONT_ID;
     const int lh = renderer.getLineHeight(font);
-    const int aw = lh / 2;
+    const int aw = lh * 3 / 5;
     int x = (w - lineWidth(font)) / 2;
     const auto arrow = [&](const int ax, const bool pointsDown) {
-      const int top = y + lh / 4, bottom = y + lh * 3 / 4;
+      const int top = y + lh / 5, bottom = y + lh * 4 / 5;
       const int cx = ax + aw / 2;
       const int head = aw / 2 + 1;
       renderer.fillRect(cx - px(1), pointsDown ? top : top + head, std::max(2, px(2)), bottom - top - head, true);
@@ -1716,8 +1727,8 @@ void DeskActivity::renderPc(const uint32_t nowUnix) {
           renderer.truncatedText(UI_10_FONT_ID, tr(STR_DESK_CLAUDE_NO_SOURCE), cardW - px(120) - px(14));
       renderer.drawText(UI_10_FONT_ID, kMargin + px(120), y + px(20), noSource.c_str());
     } else {
-      const int qr = px(58);
-      const int cardH = px(236);
+      const int qr = px(58) + claudeGrow;
+      const int cardH = cardBlockH;
       renderer.drawRoundedRect(kMargin, y, cardW, cardH, px(2), px(10), true);
       renderer.drawText(UI_12_FONT_ID, kMargin + px(14), y + px(10), "Claude", true, EpdFontFamily::BOLD);
       if (pc.claude.savedAt != 0) {
@@ -1744,10 +1755,10 @@ void DeskActivity::renderPc(const uint32_t nowUnix) {
         bool known;
       } q[2] = {{tr(STR_DESK_CLAUDE_SESSION), pc.claude.sessionPct, pc.claude.sessionReset, pc.claude.sessionKnown},
                 {tr(STR_DESK_CLAUDE_WEEK), pc.claude.weekPct, pc.claude.weekReset, pc.claude.weekKnown}};
-      const int qcy = y + px(110);
+      const int qcy = y + px(110) + claudeGrow;
       for (int i = 0; i < 2; ++i) {
         const int cx = kMargin + cardW / 4 + i * cardW / 2;
-        drawGauge(cx, qcy, qr, q[i].known ? q[i].pct : 0, px(16));
+        drawGauge(cx, qcy, qr, q[i].known ? q[i].pct : 0, tall ? px(24) : px(16));
         if (q[i].known) {
           snprintf(buf, sizeof(buf), "%d%%", q[i].pct);
         } else {
@@ -1756,7 +1767,7 @@ void DeskActivity::renderPc(const uint32_t nowUnix) {
         renderer.drawText(UI_12_FONT_ID, cx - renderer.getTextWidth(UI_12_FONT_ID, buf, EpdFontFamily::BOLD) / 2,
                           qcy - px(16), buf, true, EpdFontFamily::BOLD);
         renderer.drawText(UI_10_FONT_ID, cx - renderer.getTextWidth(UI_10_FONT_ID, q[i].label, EpdFontFamily::BOLD) / 2,
-                          qcy + px(58), q[i].label, true, EpdFontFamily::BOLD);
+                          qcy + px(58) + claudeGrow, q[i].label, true, EpdFontFamily::BOLD);
         if (q[i].reset != 0) {
           formatLocalHm(q[i].reset, hm, sizeof(hm));
           char when[24];
@@ -1769,7 +1780,8 @@ void DeskActivity::renderPc(const uint32_t nowUnix) {
             snprintf(when, sizeof(when), "%s", hm);
           }
           snprintf(buf, sizeof(buf), tr(STR_DESK_RESETS_AT), when);
-          renderer.drawText(UI_10_FONT_ID, cx - renderer.getTextWidth(UI_10_FONT_ID, buf) / 2, qcy + px(84), buf);
+          renderer.drawText(UI_10_FONT_ID, cx - renderer.getTextWidth(UI_10_FONT_ID, buf) / 2,
+                            qcy + px(84) + claudeGrow, buf);
         }
       }
     }
