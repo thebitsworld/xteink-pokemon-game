@@ -1885,6 +1885,16 @@ void SettingsActivity::openInkCategory(const int index) {
 // Touch targets and the steps the InkUi layout adds; returns true when the input was used.
 bool SettingsActivity::handleInkInput() {
   using Button = MappedInputManager::Button;
+#if CROSSINK_APP_CAP_TOUCH
+  // Opened from the reader's frontlight panel: an up swipe from the bottom edge returns to the book, on the category
+  // page as on a category's list (the list code below never sees it when this handler takes the input).
+  if (dismissOnUpSwipe && mappedInput.wasSwipe() == MappedInputManager::SwipeDir::Up &&
+      mappedInput.wasBottomEdgeUpSwipe()) {
+    SETTINGS.saveToFile();
+    finishToParent();
+    return true;
+  }
+#endif
   int id = 0;
   if (mappedInput.wasTabTapped(id)) {
     if (id == INK_SETTINGS_TAB) {
