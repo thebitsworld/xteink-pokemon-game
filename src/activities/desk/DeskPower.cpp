@@ -278,7 +278,10 @@ Wake sleepFor(const uint32_t ms) {
     }
   }
   holdPins(false);
+#if !FREEINK_DEVICE_METALIO_PLUS
+  // IDF 6.1 (the Metalio Plus) has no such call; the Plus never runs this loop (batteryLoopSupported()).
   esp_sleep_enable_gpio_switch(true);
+#endif
   if (gpioWake) {
     gpio_wakeup_disable(powerPin);
     gpio_set_intr_type(powerPin, GPIO_INTR_ANYEDGE);  // InputWake's own setting
