@@ -24,6 +24,16 @@ is in git history (before 2026-10-08).
   rects); X3's base route still fails at "Settings Right selects Reader tab" (written for the old tabbed Settings).
   Next: X3 and Plus not flashed with any of this (X3 needs an SD update file); CHANGELOG entry; the X3 base smoke
   Settings route; release when the user says so.
+- Later the same day (2026-12-01, merged into main): button readers change tab with a press of Left/Right and move
+  with Up/Down on every tab (`inkTabStep()`); `deviceUsesHorizontalSideButtonsForMenus()` is false everywhere, so
+  the reader menu and Settings' lists follow it (landscape still swaps). X3 images: build from a fresh clone (see the
+  stale sdkconfig note under machine setup); `firmware-x3-x4-b9e16aee5.bin` was the last copied to the X3's card, not
+  yet confirmed booting by the owner. Metalio Plus: Desk on (`CROSSINK_DESK`), Desk scaled by `px()` (x1.35 at
+  297 PPI, x1 on the X3/X4), PC page centred with up to 4 drives; Pokemon lists 12 rows (ROW_CAPACITY 14); Today's
+  chart takes spare room. The Plus test build adds `PLATFORMIO_BUILD_FLAGS=-DCROSSINK_SERIAL_INPUT=1` (serial keys work
+  without Bluetooth now: `CROSSINK_REMOTE_INPUT`); after a flash it resumes the open book - press BACK first. The
+  Plus card's root has vendor logs (`crash_unknown*.txt`, `metalio_logs`, `opds`) that the Library lists as books;
+  the Pokemon list screens' sprites stay small on the Plus.
 - Session before (2026-12-01, merged into main): the Inkdex UI became the only UI (old
   themes, Home and the `CROSSINK_INK_UI` switch removed, non-Pokemon envs dropped - details in the "New UI" bullet
   below). Its follow-ups, in order:
@@ -267,6 +277,11 @@ is in git history (before 2026-10-08).
   Simulator: `pokemon-metalio-plus-simulator` (docs/simulator.md) on our fork thebitsworld/crossink-simulator
   (`SIMULATOR_DEVICE_METALIO_PLUS`, pinned by commit in `custom_simulator_lib`; clone in WSL `~/crossink-simulator`,
   test there with `file://` - `symlink://` breaks its run_simulator post script). Build it from a clean Linux clone.
+- Open, undecided (2026-12-01, Desk's PC page): more than a few drives. The agent sends at most 4 (`MAX_DISKS`, in the
+  OS's partition order, tools/desk-agent/desk_agent.py); the page shows 2 with the Claude card, 3 without, up to 4 on
+  the Plus, and says nothing about the rest. Proposed, not chosen: A) a "+N more drives" line; B) the agent sends the
+  fullest drives first plus the total count (agent-only change); C) a compact one-line-per-drive list so the X3/X4
+  show all four. The owner asked to keep the question for later.
 - Open, undecided: a translation mechanism for Lua apps (all English today; the user wants to discuss it
   first). Firmware strings: the fork's own Pokémon strings are untranslated in most languages (fall back
   to English); Vietnamese is complete.
