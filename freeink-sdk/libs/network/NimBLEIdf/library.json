@@ -1,0 +1,10 @@
+{
+  "name": "NimBLEIdf",
+  "version": "1.0.0",
+  "description": "xteink-pokemon: the part of NimBLE-Arduino's NimBLEDevice API that BleKeyboardHost uses, on ESP-IDF's own NimBLE host (the framework's libbt.a). For ESP32-S31 builds, where NimBLE-Arduino does not build on IDF 6.",
+  "keywords": "ble, nimble",
+  "authors": [{"name": "xteink-pokemon"}],
+  "dependencies": {},
+  "platforms": "espressif32",
+  "frameworks": ["arduino"]
+}

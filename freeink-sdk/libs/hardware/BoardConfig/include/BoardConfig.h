@@ -347,10 +347,6 @@
 #ifndef FREEINK_CAP_BLE_KEYBOARD
 #define FREEINK_CAP_BLE_KEYBOARD FREEINK_CAP_BLE_HID_HOST
 #endif
-// xteink-pokemon: NimBLE-Arduino does not build against IDF 6 yet, the S31's toolchain.
-#if FREEINK_MCU_S31 && FREEINK_CAP_BLE_HID_HOST
-#error "FreeInk: BLE HID host is not available on ESP32-S31 builds yet - drop FREEINK_CAP_BLE_HID_HOST"
-#endif
 // Scan-list policy for the BLE HID host. Default hides anonymous non-HID
 // advertisers so firmware pairing UIs are not filled with random beacon
 // addresses. Set -DFREEINK_BLE_HID_SHOW_UNNAMED_DEVICES=1 during bring-up to
