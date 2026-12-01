@@ -120,6 +120,20 @@ void inkForgetTabHoldWhenUp(const MappedInputManager& input, bool& handled) {
   }
 }
 
+int inkTabStep(const MappedInputManager& input, bool& held) {
+  using Button = MappedInputManager::Button;
+  inkForgetTabHoldWhenUp(input, held);
+  for (const Button button : {Button::Left, Button::Right}) {
+    if (!input.wasReleased(button)) continue;
+    if (held) {
+      held = false;
+      return INK_TAB_SWALLOWED;
+    }
+    return button == Button::Left ? -1 : 1;
+  }
+  return 0;
+}
+
 int takeInkPendingTab() {
   const int tab = pendingTab;
   pendingTab = -1;

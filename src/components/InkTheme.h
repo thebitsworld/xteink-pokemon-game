@@ -42,3 +42,8 @@ bool inkTabKeyStillHeld(const MappedInputManager& input);
 // Clears that mark once Left and Right are both up and neither is being released this frame: a release that came
 // while the screens were switching never reaches the new screen, and the mark would then swallow the next hold.
 void inkForgetTabHoldWhenUp(const MappedInputManager& input, bool& handled);
+// Button readers: a released Left/Right changes tab. Returns -1 or +1 for the neighbour to open, INK_TAB_SWALLOWED for
+// the release of a key still down from the previous screen (`held`, set from inkTabKeyStillHeld() on entry), 0 when
+// neither key was released.
+constexpr int INK_TAB_SWALLOWED = 2;
+int inkTabStep(const MappedInputManager& input, bool& held);

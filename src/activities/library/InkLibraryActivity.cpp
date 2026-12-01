@@ -399,8 +399,8 @@ void InkLibraryActivity::moveFocus(const int delta) {
   if (next < 0) {
     if (pageStart > 0) {
       movePage(-1);
-    } else if (delta <= -columns) {
-      chipFocus = 0;  // up from the first row: the filter chips
+    } else {
+      chipFocus = inkTheme(renderer).touch ? 3 : 4;  // up from the first cover: the last filter chip
       requestUpdate();
     }
     return;
@@ -636,14 +636,26 @@ void InkLibraryActivity::loop() {
 
   // Buttons act on release: a cover decode polls the keys and may have taken the press edge.
   using Button = MappedInputManager::Button;
+  // Left/Right change tab (the strip at the top); Up/Down walk the chips, then the covers, one at a time.
+  if (const int step = inkTabStep(mappedInput, longPressHandled)) {
+    if (step != INK_TAB_SWALLOWED) openTab(step < 0 ? TAB_TODAY : TAB_POKEMON);
+    return;
+  }
   if (chipFocus >= 0) {
-    // Chip row: Left/Right pick, Confirm applies, Down returns to the grid.
+    // Chip row: Up/Down pick (Down past the last one goes to the covers), Confirm applies.
     const int chips = inkTheme(renderer).touch ? 4 : 5;
-    if (mappedInput.wasReleased(Button::Left)) {
-      chipFocus = (chipFocus + chips - 1) % chips;
-      requestUpdate();
-    } else if (mappedInput.wasReleased(Button::Right)) {
-      chipFocus = (chipFocus + 1) % chips;
+    if (mappedInput.wasReleased(Button::Up) || mappedInput.wasReleased(Button::PageBack)) {
+      if (chipFocus > 0) {
+        --chipFocus;
+        requestUpdate();
+      }
+    } else if (mappedInput.wasReleased(Button::Down) || mappedInput.wasReleased(Button::PageForward)) {
+      if (chipFocus + 1 < chips) {
+        ++chipFocus;
+      } else {
+        chipFocus = -1;
+        focus = 0;
+      }
       requestUpdate();
     } else if (mappedInput.wasReleased(Button::Confirm)) {
       if (chipFocus == 4) {
@@ -651,31 +663,12 @@ void InkLibraryActivity::loop() {
       } else {
         setFilter(static_cast<Filter>(chipFocus));
       }
-    } else if (mappedInput.wasReleased(Button::Down) || mappedInput.wasReleased(Button::PageForward)) {
-      chipFocus = -1;
-      requestUpdate();
     } else if (mappedInput.wasReleased(Button::Back)) {
       onGoHome();
     }
     return;
   }
-  // Holding Left/Right changes tab; a short press moves the focus. Holding Confirm opens the book's actions.
-  inkForgetTabHoldWhenUp(mappedInput, longPressHandled);
-  for (const Button button : {Button::Left, Button::Right}) {
-    if (mappedInput.isPressed(button) && mappedInput.getHeldTime() >= HOLD_MS && !longPressHandled) {
-      longPressHandled = true;
-      openTab(button == Button::Left ? TAB_TODAY : TAB_POKEMON);
-      return;
-    }
-    if (mappedInput.wasReleased(button)) {
-      if (longPressHandled) {
-        longPressHandled = false;
-      } else {
-        moveFocus(button == Button::Left ? -1 : 1);
-      }
-      return;
-    }
-  }
+  // Holding Confirm opens the book's actions.
   if (mappedInput.isPressed(Button::Confirm) && mappedInput.getHeldTime() >= HOLD_MS && !confirmHeld) {
     confirmHeld = true;
     showActions(focus);
@@ -690,11 +683,11 @@ void InkLibraryActivity::loop() {
     return;
   }
   if (mappedInput.wasReleased(Button::Up) || mappedInput.wasReleased(Button::PageBack)) {
-    moveFocus(-columns);
+    moveFocus(-1);
     return;
   }
   if (mappedInput.wasReleased(Button::Down) || mappedInput.wasReleased(Button::PageForward)) {
-    moveFocus(columns);
+    moveFocus(1);
     return;
   }
   if (mappedInput.wasReleased(Button::Back)) {

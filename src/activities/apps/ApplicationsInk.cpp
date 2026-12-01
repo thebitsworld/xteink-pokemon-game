@@ -310,35 +310,22 @@ bool ApplicationsActivity::loopInk() {
     return true;
   }
 
-  // Buttons. Holding Left/Right changes tab, holding Confirm opens the guide.
-  inkForgetTabHoldWhenUp(mappedInput, inkLongHandled);
-  for (const Button button : {Button::Left, Button::Right}) {
-    if (mappedInput.isPressed(button) && mappedInput.getHeldTime() >= HOLD_MS && !inkLongHandled) {
-      inkLongHandled = true;
-      leave(button == Button::Left ? 2 : 4);
-      return true;
-    }
-    if (mappedInput.wasReleased(button)) {
-      if (inkLongHandled) {
-        inkLongHandled = false;
-      } else {
-        const int next = inkFocus + (button == Button::Left ? -1 : 1);
-        if (next < 0) {
-          turn(-1);
-        } else if (next >= items) {
-          turn(1);
-        } else {
-          inkFocus = next;
-          requestUpdate();
-        }
-      }
-      return true;
-    }
+  // Buttons. Left/Right change tab (the strip at the top), Up/Down walk the tiles one at a time (turning the page
+  // at either end), holding Confirm opens the guide.
+  if (const int step = inkTabStep(mappedInput, inkTabKeyHeld)) {
+    if (step != INK_TAB_SWALLOWED) leave(step < 0 ? 2 : 4);
+    return true;
   }
   if (mappedInput.wasReleased(Button::Up) || mappedInput.wasReleased(Button::Down)) {
-    const int delta = mappedInput.wasReleased(Button::Up) ? -3 : 3;
-    inkFocus = std::clamp(inkFocus + delta, 0, std::max(0, items - 1));
-    requestUpdate();
+    const int next = inkFocus + (mappedInput.wasReleased(Button::Up) ? -1 : 1);
+    if (next < 0) {
+      turn(-1);
+    } else if (next >= items) {
+      turn(1);
+    } else {
+      inkFocus = next;
+      requestUpdate();
+    }
     return true;
   }
   if (mappedInput.isPressed(Button::Confirm) && mappedInput.getHeldTime() >= HOLD_MS && !inkLongHandled) {

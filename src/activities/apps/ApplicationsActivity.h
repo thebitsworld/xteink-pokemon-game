@@ -43,7 +43,7 @@ class ApplicationsActivity : public Activity {
 
   void onEnter() override {
     Activity::onEnter();
-    inkLongHandled = inkTabKeyStillHeld(mappedInput);
+    inkTabKeyHeld = inkTabKeyStillHeld(mappedInput);
     refreshMenuList();
     requestUpdate();
   }
@@ -363,7 +363,8 @@ class ApplicationsActivity : public Activity {
                        INK_ID_NEXT = 904, INK_ID_GUIDE = 1000;  // + tile index
   int inkPage = 0;
   int inkFocus = 0;  // button devices: 0 = card (when shown) or first tile, in item order
-  bool inkLongHandled = false;
+  bool inkLongHandled = false;  // Confirm held: the guide opened, its release opens nothing
+  bool inkTabKeyHeld = false;   // a Left/Right still down from the previous tab (inkTabStep())
   std::vector<int> inkGridApps() const;
   int inkCardApp() const;
   void inkLayout(std::vector<InkTile>& tiles, int& perPage, Rect& card, int& gridTop, int& gridBottom) const;

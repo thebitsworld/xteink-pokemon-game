@@ -55,7 +55,6 @@
 
 namespace {
 
-constexpr unsigned long TAB_HOLD_MS = 600;
 constexpr int TAB_TODAY = 0, TAB_LIBRARY = 1, TAB_POKEMON = 2, TAB_APPS = 3, TAB_SETTINGS = 4;
 
 ink::Tabs tabs(int selected) {
@@ -311,22 +310,10 @@ void InkHomeActivity::loop() {
   }
 
   using Button = MappedInputManager::Button;
-  // Holding Left/Right changes tab; a short press moves the focus.
-  inkForgetTabHoldWhenUp(mappedInput, longPressHandled_);
-  for (const Button button : {Button::Left, Button::Right}) {
-    if (mappedInput.isPressed(button) && mappedInput.getHeldTime() >= TAB_HOLD_MS && !longPressHandled_) {
-      longPressHandled_ = true;
-      openTab(button == Button::Left ? TAB_SETTINGS : TAB_LIBRARY);
-      return;
-    }
-    if (mappedInput.wasReleased(button)) {
-      if (longPressHandled_) {
-        longPressHandled_ = false;
-      } else {
-        moveFocus(button == Button::Left ? -1 : 1);
-      }
-      return;
-    }
+  // Left/Right change tab (the strip at the top), Up/Down move the focus.
+  if (const int step = inkTabStep(mappedInput, longPressHandled_)) {
+    if (step != INK_TAB_SWALLOWED) openTab(step < 0 ? TAB_SETTINGS : TAB_LIBRARY);
+    return;
   }
   if (mappedInput.wasPressed(Button::Up) || mappedInput.wasPressed(Button::PageBack)) {
     moveFocus(-1);

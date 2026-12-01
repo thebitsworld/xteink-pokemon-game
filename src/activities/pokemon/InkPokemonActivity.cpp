@@ -22,7 +22,6 @@
 namespace {
 
 constexpr int TAB_TODAY = 0, TAB_POKEMON = 2;
-constexpr unsigned long HOLD_MS = 600;
 constexpr int MAX_EVENT_ROWS = 3;
 constexpr int COMING_ROWS = 6;
 
@@ -284,28 +283,19 @@ void InkPokemonActivity::loop() {
     return;
   }
   using Button = MappedInputManager::Button;
-  inkForgetTabHoldWhenUp(mappedInput, longHandled);
-  for (const Button button : {Button::Left, Button::Right}) {
-    if (mappedInput.isPressed(button) && mappedInput.getHeldTime() >= HOLD_MS && !longHandled) {
-      longHandled = true;
-      leave(button == Button::Left ? 1 : 3);
-      return;
-    }
-    if (mappedInput.wasReleased(button) && longHandled) {
-      longHandled = false;
-      return;
-    }
+  // Left/Right change tab (the strip at the top), Up/Down move the focus.
+  if (const int step = inkTabStep(mappedInput, longHandled)) {
+    if (step != INK_TAB_SWALLOWED) leave(step < 0 ? 1 : 3);
+    return;
   }
   const int n = static_cast<int>(targets.size());
-  if (n > 0 && (mappedInput.wasReleased(Button::Up) || mappedInput.wasReleased(Button::Left) ||
-                mappedInput.wasReleased(Button::PageBack))) {
+  if (n > 0 && (mappedInput.wasReleased(Button::Up) || mappedInput.wasReleased(Button::PageBack))) {
     focus = (focus + n - 1) % n;
     scrollTo(targets[focus]);
     requestUpdate();
     return;
   }
-  if (n > 0 && (mappedInput.wasReleased(Button::Down) || mappedInput.wasReleased(Button::Right) ||
-                mappedInput.wasReleased(Button::PageForward))) {
+  if (n > 0 && (mappedInput.wasReleased(Button::Down) || mappedInput.wasReleased(Button::PageForward))) {
     focus = (focus + 1) % n;
     scrollTo(targets[focus]);
     requestUpdate();

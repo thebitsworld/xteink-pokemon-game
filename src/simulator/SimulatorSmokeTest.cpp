@@ -11010,7 +11010,7 @@ class SimulatorSmokeTest {
 #if defined(CROSSINK_ENABLE_LUA_APPS)
   // The runner copies test/lua_apps/smoke into the SD sandbox. The Apps tab shows the Game Boy card (Game Boy
   // builds), then tiles: Photo Slideshow, Desk (Desk builds), Lua Smoke Test, and on button devices the App Store
-  // and App Settings last (touch has them as title buttons). Left/Right move the focus one item. Opens and closes the
+  // and App Settings last (touch has them as title buttons). Up/Down move the focus one item (Left/Right change tab). Opens and closes the
   // Game Boy ROM picker and the slideshow, launches the app, presses Confirm inside it, exits with Back (the app
   // calls smudge.exit()), then opens App Settings. The runner checks the app's "LUA_SMOKE ..." log markers and that
   // no Lua error was logged.
@@ -11026,7 +11026,7 @@ class SimulatorSmokeTest {
     addTap(MappedInputManager::Button::Back);
     inputScript.push_back(render("Lua Applications after the ROM picker", 4));
     inputScript.push_back(assertActivity("Applications"));
-    addTap(MappedInputManager::Button::Right);
+    addTap(MappedInputManager::Button::Down);
 #endif
     addTap(MappedInputManager::Button::Confirm);
     inputScript.push_back(render("Photo Slideshow", 4));
@@ -11034,10 +11034,10 @@ class SimulatorSmokeTest {
     addTap(MappedInputManager::Button::Back);
     inputScript.push_back(render("Lua Applications after the slideshow", 4));
     inputScript.push_back(assertActivity("Applications"));
-    addTap(MappedInputManager::Button::Right);
+    addTap(MappedInputManager::Button::Down);
 #if CROSSINK_DESK
     // Desk has its own host tests; the route steps over its tile.
-    addTap(MappedInputManager::Button::Right);
+    addTap(MappedInputManager::Button::Down);
 #endif
     inputScript.push_back(render("Lua Smoke Test selected", 3));
     addTap(MappedInputManager::Button::Confirm);
@@ -11050,8 +11050,8 @@ class SimulatorSmokeTest {
     inputScript.push_back(assertActivity("Applications"));
     if (!mappedInputManager.hasTouchHardware()) {
       // App Settings is the last tile, two past the app (the Store between).
-      addTap(MappedInputManager::Button::Right);
-      addTap(MappedInputManager::Button::Right);
+      addTap(MappedInputManager::Button::Down);
+      addTap(MappedInputManager::Button::Down);
       inputScript.push_back(render("Lua Applications Settings selected", 3));
       addTap(MappedInputManager::Button::Confirm);
       inputScript.push_back(render("Lua App Settings", 4));
