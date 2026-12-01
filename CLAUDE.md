@@ -176,13 +176,18 @@ is in git history (before 2026-10-08).
   A user's X4 Pro flashed with CrossPoint has partitions.csv's table (spiffs 3.4 MB) - the table depends on
   how the reader was last fully flashed, not the model. Tried on the user's X4 Pro with a FORCE_RAM build
   (2026-10-26): languages listed and kept across a restart; reading the 0.92 MB pack takes 680 ms per boot.
-- New UI "Inkdex" (2026-11-30, `CROSSINK_INK_UI` on every `pokemon-*` env and simulator): `lib/InkUi` kit,
-  `src/components/InkTheme.*` (per-device ink::Theme: X4 219 PPI, X3, Plus), five tabs Today/Library/Pokemon/Apps/
-  Settings (touch: bottom tab bar; buttons: top tab strip + key-hint bar, hold Left/Right to change tab - a tab screen
-  ignores a key still held when it opens, `inkTabKeyStillHeld`). Everything else draws through
-  `src/components/themes/inkdex/InkdexTheme` (UITheme builds only it under INK; `useInkMetrics` takes the sizes once
-  inkTheme() is built), so CrossInk's Lyra/Minimal/... themes leave these firmwares but stay in the tree for the
-  non-Pokemon envs and upstream merges. Flash with it: X3 97.4%, X4 Pro 94.2%, X4 Classic 89.5%, Plus 75.6%.
+- New UI "Inkdex" (2026-11-30; the only UI since 2026-12-01): `lib/InkUi` kit, `src/components/InkTheme.*` (per-device
+  ink::Theme: X4 219 PPI, X3, Plus), five tabs Today/Library/Pokemon/Apps/Settings (touch: bottom tab bar; buttons: top
+  tab strip + key-hint bar, hold Left/Right to change tab - a tab screen ignores a key still held when it opens,
+  `inkTabKeyStillHeld`). Everything else draws through `src/components/themes/inkdex/InkdexTheme` (header with the
+  status line, lists, key hints, popups; `metricsFor` turns the ink::Theme into ThemeMetrics) and FreeInkUI screens
+  through `uiThemeTokens()`/`configureUiList()` (rows, black cursor, rounded toggles). `CROSSINK_INK_UI=1` is set in
+  `[base]`/`[simulator-base]`. CrossInk's Lyra/Minimal/RoundedRaff/Dashboard themes, the old HomeActivity,
+  CoverGridHomeUi and HomeCoverCache are deleted (upstream is a reference only from now on); `uiTheme`/`uiScale` and
+  the menu status bar settings are hidden and ignored. Sleep screens "Minimal"/"Minimal Stats"/"Dashboard" became
+  the Ink book card (`SleepActivity::renderBookCardSleepScreen`; Dashboard maps to the stats card on load). The
+  reader drawer (`EpubReaderDrawerActivity`) and `ReaderBookSummary` use the ink header, square black cursor and
+  ink focus ring. Non-Pokemon envs (`default`, `simulator`, picco, ...) are not built or kept working.
 - Metalio E-INK4 Plus (ESP32-S31, 1216x684 raw-parallel panel via epdiy): env `pokemon-metalio-plus` on branch
   `feat/metalio-plus` (2026-11-30), board support ported from the user's thebitsworld/reader (its own UI; its SDK
   copy forked from another upstream point, so only the Plus parts came over by hand - table in
