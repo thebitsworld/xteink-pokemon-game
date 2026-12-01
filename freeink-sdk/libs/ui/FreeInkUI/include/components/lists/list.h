@@ -110,6 +110,9 @@ struct ListProps {
   // inherits Screen's theme; raw list() draws no separators by default.
   Paint separatorPaint = Paint::none();
   int16_t sidePadding = -1;
+  // xteink-pokemon: padding on the trailing side (right, or left in RTL) when it should differ from sidePadding,
+  // e.g. art rows that need room on the leading side only; -1 = sidePadding.
+  int16_t endPadding = -1;
   int16_t textGap = 10;
   int16_t iconSize = 0;
   // Extra inset for the right-aligned value slot beyond sidePadding, so a
@@ -463,12 +466,13 @@ inline ListRowLayout measureListRow(const DrawTarget &target, AssetResolver *ass
   ListRowLayout result;
   const int16_t rowH = props.rowHeight > 0 ? props.rowHeight : 36;
   const int16_t sidePad = props.sidePadding < 0 ? 8 : props.sidePadding;
+  const int16_t endPad = props.endPadding < 0 ? sidePad : props.endPadding;  // xteink-pokemon
   TextStyle labelStyle = props.labelText;
   labelStyle.bold = labelStyle.bold || item.bold;
   const int16_t labelLh = target.lineHeight(labelStyle.font);
   const BitmapRef icon = item.icon ? item.icon : resolveBitmap(assets, item.iconAsset);
   const int16_t iconSize = icon ? (props.iconSize > 0 ? props.iconSize : icon.width) : 0;
-  const int16_t contentWidth = static_cast<int16_t>(width - sidePad * 2 -
+  const int16_t contentWidth = static_cast<int16_t>(width - sidePad - endPad -
                                                    (icon ? iconSize + props.textGap : 0));
   result.labelWidth = contentWidth;
   if (item.toggle) {
@@ -869,7 +873,8 @@ void list(Frame<MaxInteractions> &frame, Rect rect, const ListProps &props) {
                             style.corners);
     }
 
-    Rect content = row.inset(Insets{0, sidePad, 0, sidePad});
+    const int16_t endPad = props.endPadding < 0 ? sidePad : props.endPadding;  // xteink-pokemon
+    Rect content = row.inset(props.rtl ? Insets{0, sidePad, 0, endPad} : Insets{0, endPad, 0, sidePad});
 
     // Slot layout (mirrors settingRow): the label owns a "title band" and the
     // icon and value align to it; the subtitle spans the full content width

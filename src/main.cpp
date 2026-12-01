@@ -214,6 +214,9 @@ static void logBootHeap(const char* stage) {
 }
 
 // Fonts
+// The UI symbols (power, ♂ ♀ ★ ...) every Noto size falls back to: the new UI draws at 14 and 16 too.
+const EpdFont uiSymbols10Font(&ui_symbols_10);
+
 #if !CROSSINK_SCALABLE_FONTS
 // Noto Sans, the reading font and the UI's typeface. A saved BITTER family reads with it (CrossPointSettings.cpp).
 EpdFont notosans10RegularFont(&notosans_10_regular);
@@ -221,25 +224,25 @@ EpdFont notosans10BoldFont(&notosans_10_bold);
 EpdFont notosans10ItalicFont(&notosans_10_italic);
 EpdFont notosans10BoldItalicFont(&notosans_10_bolditalic);
 EpdFontFamily notosans10FontFamily(&notosans10RegularFont, &notosans10BoldFont, &notosans10ItalicFont,
-                                   &notosans10BoldItalicFont);
+                                   &notosans10BoldItalicFont, &uiSymbols10Font);
 EpdFont notosans12RegularFont(&notosans_12_regular);
 EpdFont notosans12BoldFont(&notosans_12_bold);
 EpdFont notosans12ItalicFont(&notosans_12_italic);
 EpdFont notosans12BoldItalicFont(&notosans_12_bolditalic);
 EpdFontFamily notosans12FontFamily(&notosans12RegularFont, &notosans12BoldFont, &notosans12ItalicFont,
-                                   &notosans12BoldItalicFont);
+                                   &notosans12BoldItalicFont, &uiSymbols10Font);
 EpdFont notosans14RegularFont(&notosans_14_regular);
 EpdFont notosans14BoldFont(&notosans_14_bold);
 EpdFont notosans14ItalicFont(&notosans_14_italic);
 EpdFont notosans14BoldItalicFont(&notosans_14_bolditalic);
 EpdFontFamily notosans14FontFamily(&notosans14RegularFont, &notosans14BoldFont, &notosans14ItalicFont,
-                                   &notosans14BoldItalicFont);
+                                   &notosans14BoldItalicFont, &uiSymbols10Font);
 EpdFont notosans16RegularFont(&notosans_16_regular);
 EpdFont notosans16BoldFont(&notosans_16_bold);
 EpdFont notosans16ItalicFont(&notosans_16_italic);
 EpdFont notosans16BoldItalicFont(&notosans_16_bolditalic);
 EpdFontFamily notosans16FontFamily(&notosans16RegularFont, &notosans16BoldFont, &notosans16ItalicFont,
-                                   &notosans16BoldItalicFont);
+                                   &notosans16BoldItalicFont, &uiSymbols10Font);
 #endif
 #if CROSSINK_INK_LARGE_FONTS
 // The new UI on the Metalio Plus (297 PPI): Noto Sans in 1-bit, see InkTheme.h.
@@ -259,8 +262,6 @@ EpdFont notoUi22Bold(&notoui_22_bold);
 #endif
 EpdFont smallFont(&notosans_8_regular);
 EpdFontFamily smallFontFamily(&smallFont);
-
-const EpdFont uiSymbols10Font(&ui_symbols_10);
 
 // UI_10/UI_12: Noto Sans 10 and 12 with the UI symbols as fallback.
 EpdFontFamily ui10FontFamily(&notosans10RegularFont, &notosans10BoldFont, nullptr, nullptr, &uiSymbols10Font);
@@ -1440,8 +1441,8 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   renderer.insertFont(NOTOSANS_16_FONT_ID, notosans16FontFamily.withSize(NOTOSANS_10_FONT_ID, 16));
 #endif
 #if CROSSINK_INK_LARGE_FONTS
-  // The new UI's fonts, and the same faces under the Inter UI ids the screens not redrawn yet still name (at 297
-  // PPI the Inter sizes were unreadably small). Symbols fall back to uiSymbols10.
+  // The new UI's fonts, also registered under the UI ids older screens still name (at 297 PPI the regular sizes
+  // are unreadably small). Symbols fall back to uiSymbols10.
   static EpdFontFamily inkUi12(&notoUi12Regular, &notoUi12Bold, nullptr, nullptr, &uiSymbols10Font);
   static EpdFontFamily inkUi14(&notoUi14Regular, &notoUi14Bold, nullptr, nullptr, &uiSymbols10Font);
   static EpdFontFamily inkUi16(&notoUi16Regular, &notoUi16Bold, nullptr, nullptr, &uiSymbols10Font);
@@ -2260,6 +2261,30 @@ void loop() {
         break;
       }
     }
+  }
+#endif
+#if CROSSINK_SERIAL_INPUT && CROSSINK_APP_CAP_TOUCH
+  // Test builds: a host tap at a screen point, turned back into the panel's normalized coordinates
+  // (the inverse of GfxRenderer::tapToLogical).
+  if (usbResult == UsbSerialFileTransfer::ProcessResult::TapRequested) {
+    const auto& tap = UsbSerialFileTransfer::tapRequest();
+    const float w = renderer.getDisplayWidth(), h = renderer.getDisplayHeight();
+    float px = tap.x, py = tap.y;
+    switch (renderer.getOrientation()) {
+      case GfxRenderer::Portrait:
+        px = tap.y, py = h - 1 - tap.x;
+        break;
+      case GfxRenderer::PortraitInverted:
+        px = w - 1 - tap.y, py = tap.x;
+        break;
+      case GfxRenderer::LandscapeClockwise:
+        px = w - 1 - tap.x, py = h - 1 - tap.y;
+        break;
+      default:
+        break;
+    }
+    gpio.injectTouchTap((px + 0.5f) / w, (py + 0.5f) / h);
+    logSerial.printf("KEY_OK:TAP %d,%d\n", tap.x, tap.y);
   }
 #endif
   if (usbResult == UsbSerialFileTransfer::ProcessResult::ScreenshotRequested) {

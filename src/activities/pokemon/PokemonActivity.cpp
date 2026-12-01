@@ -4193,6 +4193,9 @@ void PokemonActivity::buildList(UiApp::ScreenType& screen) {
                             screen_ == Screen::BattleBag || screen_ == Screen::BattleBalls;
   props.sidePadding = static_cast<int16_t>(itemIconRows ? std::min(presentation.sidePadding, 88)
                                                         : presentation.sidePadding);
+  // The art (or icon) is on the leading side only: the trailing side keeps a text row's padding, so subtitles
+  // ("No. 004 - Caught") and names get the width the art does not use.
+  props.endPadding = static_cast<int16_t>(std::min(presentation.sidePadding, 16));
   // The list's rules are inset by the side padding (short on art rows); renderInkRowRules() draws full ones.
   props.separatorPaint = fui::Paint::solid(fui::Color::White);
   props.rowStyles = presentation.rowStyles;
