@@ -7,6 +7,13 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-01, v2.2.0 + unreleased Inkdex UI)
 
+- USB Drive on the Plus (2026-12-02, feat/metalio-plus, built, NOT yet run): the existing UsbMassStorage (Arduino
+  TinyUSB MSC on the S31's OTG HS) + `lib/hal/PlusUsbRoute.h` (in HalPowerManager.cpp): ANA_SW GPIO36 low = OTG, high
+  = USB-Serial/JTAG; start sequence as inkdesk's metalio_usb_disk.cc (USJ pad off, 600 ms, hold released, ANA_SW low,
+  VBUS override fallback); the restart that ends USB Drive goes through `handoffUsbOtgToSerialJtag()` = ANA_SW high +
+  RTC-WDT system restart. Static RAM 38.9% -> 53.8% (TinyUSB's class buffers, unavoidable without rebuilding the
+  framework): check the Plus's free internal RAM with Wi-Fi + TLS + BT; if tight, a USB-Drive-less Plus env is the
+  fallback. To check: the PC sees the drive, files copy, eject -> restart -> the COM port is back.
 - AI (2026-12-01/02, feat/metalio-plus 4678b483c, 9264daf1e, 90db13736, e216e7989; built, NOT yet run on a device; owner's choices: text and
   voice, Claude/Gemini/ChatGPT/xiaozhi.me, keys pasted on a page with a QR code, X4 Pro and Plus only): ported from
   inkdesk-metalio's branch claude/feat-ai-8b7455 (its WSL clone `~/inkdesk-metalio`; managed_components there hold the
