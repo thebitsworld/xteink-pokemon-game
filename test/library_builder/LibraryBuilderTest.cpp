@@ -1698,6 +1698,29 @@ TEST_F(LibraryBuilderTest, RootResourceDirectoriesArePrunedButNestedBooksRemain)
   }
 }
 
+TEST_F(LibraryBuilderTest, FirmwareRootFilesAndPokemonArtAreNotBooks) {
+  fake::add("/crash_report.txt");
+  fake::add("/Dictionary_History.txt");
+  fake::add("/pokemon/readme.txt");
+  fake::add("/Books/crash_report.txt");
+  fake::add("/notes.txt");
+  initial();
+  LibraryIndexFile index;
+  ASSERT_TRUE(index.open(INDEX));
+  EXPECT_EQ(index.bookCount(), 4u);  // with the fixture's two EPUBs
+  ClixRecord record{};
+  EXPECT_FALSE(recordAtPath(index, "/crash_report.txt", record));
+  EXPECT_FALSE(recordAtPath(index, "/Dictionary_History.txt", record));
+  EXPECT_FALSE(recordAtPath(index, "/pokemon/readme.txt", record));
+  EXPECT_TRUE(recordAtPath(index, "/Books/crash_report.txt", record));
+  EXPECT_TRUE(recordAtPath(index, "/notes.txt", record));
+  for (const char* prefix : {"/", "", "./"}) {
+    EXPECT_TRUE(isLibraryResourceFile(std::string(prefix) + "CRASH_REPORT.TXT"));
+    EXPECT_FALSE(isLibraryResourceFile(std::string(prefix) + "Books/crash_report.txt"));
+    EXPECT_FALSE(isLibraryResourceFile(std::string(prefix) + "crash_report.txt.bak"));
+  }
+}
+
 TEST_F(LibraryBuilderTest, PreviousResourceScanPolicyReconcilesWithoutDeletingSources) {
   fake::add("/xonts/license.txt");
   initial();

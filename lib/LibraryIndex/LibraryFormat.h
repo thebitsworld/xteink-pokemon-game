@@ -29,7 +29,8 @@ namespace library {
 
 inline constexpr char CLIX_MAGIC[4] = {'C', 'L', 'X', '1'};
 // Compatible older and development layouts are accepted only for reconciliation during a rebuild.
-inline constexpr uint8_t CLIX_FORMAT_VERSION = 9;  // Exclude root resource directories; layout unchanged.
+// 10: also the firmware's own root files (crash_report.txt...) and /pokemon; layout unchanged.
+inline constexpr uint8_t CLIX_FORMAT_VERSION = 10;
 inline constexpr uint32_t CLIX_UNKNOWN_SERIES_POSITION = 0xFFFFFFFFu;
 
 // Bump when the fold or a permutation's sort key changes.
@@ -182,7 +183,7 @@ inline ClixValidity validateHeaderStructure(const ClixHeader& h, const uint64_t 
   if (h.formatVersion != CLIX_FORMAT_VERSION &&
       !(acceptPrevious &&
         (h.formatVersion == 2 || h.formatVersion == 3 || h.formatVersion == 4 || h.formatVersion == 5 ||
-         h.formatVersion == 6 || h.formatVersion == 7 || h.formatVersion == 8)))
+         h.formatVersion == 6 || h.formatVersion == 7 || h.formatVersion == 8 || h.formatVersion == 9)))
     return ClixValidity::UnknownFormatVersion;
   if (h.bookCount > CLIX_MAX_RECORDS) return ClixValidity::CountOutOfRange;
   if (h.metadataEnabled > 1) return ClixValidity::SectionsInconsistent;
