@@ -405,6 +405,12 @@ python3 scripts/run_simulator_smoke_test.py --no-build --env pokemon-x4-pro-simu
   `.rodata.__func__.0`, `.rodata.control_construct.str1.4` and `.rodata.tlsf_realloc.str1.4` to the
   `*libheap.a:tlsf.*(...)` rule in
   `~/.platformio/packages/framework-arduinoespressif32-libs/esp32c3/ld/sections.ld`.
+- A clone's ignored `sdkconfig.<env>` (pioarduino writes it for `custom_sdkconfig` envs) outlives platform updates: an
+  old one (`CONFIG_IDF_INIT_VERSION="5.5.2"` under IDF 5.5.5) rebuilt the shared C3 framework libs wrongly and the
+  X3 image crashed in early boot (`esp_flash_init` -> `memcpy`), the bootloader rolling back to the old firmware
+  (2026-12-01). Before building pokemon-x3 in a long-lived clone, check `grep IDF_INIT_VERSION sdkconfig.pokemon-x3`
+  against the framework and delete a stale one; a known-good image has the same segment layout as the last good one
+  (compare with a header dump). Build release X3 images from a fresh clone.
 - No sudo without asking; check with `sudo -n true`.
 
 ## Where to read first
