@@ -1,7 +1,8 @@
 #pragma once
 
-// xteink-pokemon: the typed-question half of inkdesk-metalio's main/ai_provider.* (Gemini, ChatGPT, Claude straight
-// from the reader with the owner's key). Read-aloud and xiaozhi come with the voice assistant (Metalio Plus).
+// xteink-pokemon: inkdesk-metalio's main/ai_provider.* without xiaozhi's typed path (Gemini, ChatGPT, Claude straight
+// from the reader with the owner's key). Answers can be read aloud on the Metalio Plus (src/platform/PlusAudio):
+// Gemini's or ChatGPT's text to speech, sentence by sentence; Claude borrows one of them (AiConfig::ClaudeVoice).
 //
 // - AiProvider::TextAsk: a question (with the conversation so far), the answer streamed piece by piece.
 // - AiTextJob: TextAsk on a task of its own (stack in PSRAM), for a screen that polls Get().
@@ -14,6 +15,8 @@
 #include <mutex>
 #include <string>
 #include <vector>
+
+#include "ai_audio.h"
 
 class AiProvider {
  public:
@@ -31,6 +34,16 @@ std::unique_ptr<AiProvider> AiMakeProvider(AiVendor v, std::string* why);
 /** Ask the vendor which models the key may use and keep the lists in AiConfig. Wi-Fi up; blocking. "" when done. */
 std::string AiRefreshModels(AiVendor v);
 
+/** Who reads `v`'s text answers aloud: itself, Claude's lender, or kCount for nobody. */
+AiVendor AiSpeakerFor(AiVendor v);
+/** `text` read aloud by `voice` (Gemini or ChatGPT) into `out` at 16 kHz; blocks until queued. */
+bool AiSpeak(AiVendor voice, const std::string& text, PcmRing* out, const std::atomic<bool>* cancel, std::string* error);
+/** Words heard in 16 kHz `pcm` by `voice` (Gemini or ChatGPT); "" with `error` set on failure. */
+std::string AiTranscribe(AiVendor voice, const int16_t* pcm, size_t n, const std::atomic<bool>* cancel,
+                         std::string* error);
+/** The speaker can play here (the Metalio Plus). */
+bool AiCanSpeak();
+
 /** Run `fn` on a new task (stack in PSRAM, deleted when `fn` returns); false if it could not start. */
 bool AiRunTask(const char* name, int stack_bytes, std::function<void()> fn);
 
@@ -42,22 +55,29 @@ class AiTextJob {
     std::string text;   // the answer so far (plain text)
     std::string error;  // why it failed
     Phase phase = Phase::Connecting;
+    bool speaking = false;
     int version = 0;  // counted up on every change
   };
-  /** Start asking `vendor`. Null if it could not start (`why`). */
+  /** Start asking `vendor`; with `speak` the answer is also read aloud (when someone can). Null if it could not start. */
   static std::shared_ptr<AiTextJob> Start(AiVendor vendor, const std::string& system,
-                                          const std::vector<AiMessage>& messages, std::string* why);
+                                          const std::vector<AiMessage>& messages, bool speak, std::string* why);
   Snapshot Get() const;
-  /** Stop asking (returns at once; the task ends soon after). */
-  void Cancel() { cancel_ = true; }
+  /** Stop asking and speaking (returns at once; the task ends soon after). */
+  void Cancel() {
+    cancel_ = true;
+    ring_.Clear();
+  }
+  ~AiTextJob() { speaker_.Stop(); }
   /** Jobs whose task still runs (Bluetooth waits for them before it starts again: bt::resumeAfterWifi). */
   static bool AnyRunning() { return running_.load() > 0; }
 
  private:
-  AiTextJob() = default;
-  void Run(std::unique_ptr<AiProvider> provider, std::string system, std::vector<AiMessage> messages);
+  AiTextJob() : ring_(16000 * 90) {}  // 90 s of speech queued at most (PSRAM)
+  void Run(std::unique_ptr<AiProvider> provider, std::string system, std::vector<AiMessage> messages, AiVendor voice);
   mutable std::mutex mu_;
   Snapshot snap_;
   std::atomic<bool> cancel_{false};
+  PcmRing ring_;
+  AiSpeaker speaker_;
   static std::atomic<int> running_;
 };

@@ -23,7 +23,7 @@ class AiAnswerActivity final : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
-  bool preventAutoSleep() override { return job && !doneSeen; }
+  bool preventAutoSleep() override { return job && (!doneSeen || job->Get().speaking); }
 
  private:
   std::string title;

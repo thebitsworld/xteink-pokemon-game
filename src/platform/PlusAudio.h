@@ -1,0 +1,43 @@
+#pragma once
+
+// Metalio E-INK4 Plus microphone and speaker (xteink-pokemon, ported from inkdesk-metalio's metalio_bsp
+// metalio_audio.cc and metalio_bt_uart.cc, after CloudZao v2.0.83, MIT). Through the Bluetooth audio chip in mode 1
+// (local amplifier + microphone): mono 16-bit PCM at 16 kHz both ways. The chip clocks I2S (the ESP is the slave,
+// GPIO42 BCLK / 43 WS / 44 DOUT / 45 DIN); UART1 (GPIO39 TX / 38 RX, 115200) sets the mode once per boot. The
+// amplifier (TCA9555 P0.4) is on only while playing. Nothing runs until plusaudio::open(); close() frees the I2S
+// channels, DMA buffers and the 2 s PSRAM queues. Tried in inkdesk on the device (29 Nov 2026): speech clear both ways.
+//
+// Only on the Plus (FREEINK_DEVICE_METALIO_PLUS); available() is false elsewhere and every call does nothing.
+
+#include <cstddef>
+#include <cstdint>
+
+namespace plusaudio {
+
+constexpr int kRate = 16000;
+
+bool available();
+/** Mode 1 if not yet confirmed since boot, I2S duplex, queues, the I/O task. Blocks up to ~3 s. Idempotent. */
+bool open();
+void close();
+bool isOpen();
+
+bool captureStart();
+void captureStop();
+/** Up to `samples` captured samples, waiting up to `timeoutMs` for at least one. 0 on timeout. */
+size_t read(int16_t* dst, size_t samples, uint32_t timeoutMs);
+
+/** Queue samples for the speaker (amplifier on first), waiting up to `timeoutMs` for room; returns how many. */
+size_t write(const int16_t* src, size_t samples, uint32_t timeoutMs);
+size_t playPending();
+void playFlush();
+/** Wait up to `timeoutMs` for the queue to play out, then the amplifier off. True if it drained. */
+bool playFinish(uint32_t timeoutMs);
+
+/** Peak level since the last call, 0..100, of what is played, else of what is captured. */
+int level();
+/** Software volume 0..100 (applied as (v/100)^2). Default 70. */
+void setVolume(int percent);
+int volume();
+
+}  // namespace plusaudio

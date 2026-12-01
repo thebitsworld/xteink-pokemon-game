@@ -26,7 +26,7 @@ class AiSettingsActivity final : public Activity {
 
  private:
   using UiApp = freeink::ui::FreeInkApp<16, 4>;
-  enum class RowKind : uint8_t { Vendor, Model, Effort, AddKeys, Key, Refresh };
+  enum class RowKind : uint8_t { Vendor, Model, Effort, ReadAloud, AddKeys, Key, Refresh };
   struct Row {
     RowKind kind;
     uint8_t vendor;  // Key rows: the AiVendor

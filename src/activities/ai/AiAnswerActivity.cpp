@@ -36,7 +36,7 @@ void AiAnswerActivity::onEnter() {
   why = AiWifiBegin(&wifiStarted);
   if (why.empty()) {
     const std::vector<AiMessage> messages = {{true, question}};
-    job = AiTextJob::Start(vendor, AiSystemPrompt(), messages, &why);
+    job = AiTextJob::Start(vendor, AiSystemPrompt(), messages, AiConfig::Get().ReadAloud(), &why);
   }
   question.clear();
   question.shrink_to_fit();

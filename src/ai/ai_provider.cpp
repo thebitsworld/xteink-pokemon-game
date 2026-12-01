@@ -11,6 +11,7 @@
 
 #include "ai_config.h"
 #include "ai_net.h"
+#include "platform/PlusAudio.h"
 
 #define TAG "AiProvider"
 
@@ -75,6 +76,18 @@ std::string NoKeyText(AiVendor v) {
          AiText(" key yet. Add one in Settings > AI.", ". Hãy thêm key trong Cài đặt > AI.");
 }
 
+// Push all of `pcm` into `ring`, waiting for room (the speaker drains it).
+bool PushAll(PcmRing* ring, const int16_t* pcm, size_t n, const std::atomic<bool>* cancel) {
+  size_t done = 0;
+  while (done < n) {
+    if (cancel && cancel->load()) return false;
+    const size_t k = ring->Push(pcm + done, n - done);
+    done += k;
+    if (k == 0) vTaskDelay(pdMS_TO_TICKS(30));
+  }
+  return true;
+}
+
 struct TaskArg {
   std::function<void()> fn;
 };
@@ -119,6 +132,61 @@ std::unique_ptr<AiProvider> AiMakeProvider(AiVendor v, std::string* why) {
   return std::make_unique<DirectProvider>(v, cfg.Key(v), cfg.Model(v), cfg.Effort(v));
 }
 
+bool AiCanSpeak() { return plusaudio::available(); }
+
+AiVendor AiSpeakerFor(AiVendor v) {
+  if (!AiCanSpeak()) return AiVendor::kCount;
+  AiConfig& cfg = AiConfig::Get();
+  switch (v) {
+    case AiVendor::kGemini:
+    case AiVendor::kChatGpt:
+      return cfg.HasKey(v) ? v : AiVendor::kCount;
+    case AiVendor::kClaude: {
+      const AiVendor lender = cfg.ClaudeVoice();
+      return lender == AiVendor::kXiaozhi ? AiVendor::kCount : lender;
+    }
+    default:
+      return AiVendor::kCount;
+  }
+}
+
+bool AiSpeak(AiVendor voice, const std::string& text, PcmRing* out, const std::atomic<bool>* cancel,
+             std::string* error) {
+  const std::string key = AiConfig::Get().Key(voice);
+  if (key.empty()) {
+    *error = AiText("No key for the voice", "Không có key cho giọng đọc");
+    return false;
+  }
+  const AiHttpResult r = AiHttp(AiBuildTtsRequest(voice, key, text), nullptr, cancel, 20000, 4 * 1024 * 1024);
+  if (r.status == -1) return false;
+  if (r.status < 200 || r.status >= 300) {
+    *error = r.status <= 0 ? r.error : AiErrorText(voice, r.status, r.body);
+    return false;
+  }
+  std::vector<int16_t> pcm24, pcm16;
+  if (!AiParseTts(voice, r.body, &pcm24, error)) return false;
+  Resampler down(kAiTtsRate, 16000);
+  down.Process(pcm24.data(), pcm24.size(), &pcm16);
+  return PushAll(out, pcm16.data(), pcm16.size(), cancel);
+}
+
+std::string AiTranscribe(AiVendor voice, const int16_t* pcm, size_t n, const std::atomic<bool>* cancel,
+                         std::string* error) {
+  const std::string key = AiConfig::Get().Key(voice);
+  if (key.empty()) {
+    *error = AiText("No key for speech recognition", "Không có key để nhận dạng lời");
+    return {};
+  }
+  const AiHttpResult r =
+      AiHttp(AiBuildSttRequest(voice, key, AiWav(pcm, n, 16000)), nullptr, cancel, 20000, 64 * 1024);
+  if (r.status == -1) return {};
+  if (r.status < 200 || r.status >= 300) {
+    *error = r.status <= 0 ? r.error : AiErrorText(voice, r.status, r.body);
+    return {};
+  }
+  return AiParseStt(voice, r.body, error);
+}
+
 bool AiRunTask(const char* name, int stack_bytes, std::function<void()> fn) {
   auto* arg = new (std::nothrow) TaskArg{std::move(fn)};
   if (!arg) return false;
@@ -136,7 +204,8 @@ bool AiRunTask(const char* name, int stack_bytes, std::function<void()> fn) {
 std::atomic<int> AiTextJob::running_{0};
 
 std::shared_ptr<AiTextJob> AiTextJob::Start(AiVendor vendor, const std::string& system,
-                                            const std::vector<AiMessage>& messages, std::string* why) {
+                                            const std::vector<AiMessage>& messages, const bool speak,
+                                            std::string* why) {
   std::unique_ptr<AiProvider> provider = AiMakeProvider(vendor, why);
   if (!provider) return nullptr;
   std::shared_ptr<AiTextJob> job(new (std::nothrow) AiTextJob());
@@ -144,11 +213,13 @@ std::shared_ptr<AiTextJob> AiTextJob::Start(AiVendor vendor, const std::string& 
     *why = AiText("Not enough memory", "Không đủ bộ nhớ");
     return nullptr;
   }
+  const AiVendor voice = speak ? AiSpeakerFor(vendor) : AiVendor::kCount;
+  if (voice != AiVendor::kCount && job->ring_.Ok()) job->speaker_.Start(&job->ring_);
   // The task holds the provider and a reference to the job until it ends.
   auto* raw = provider.release();
   ++running_;
-  if (!AiRunTask("ai_text", 32 * 1024, [job, raw, system, messages]() mutable {
-        job->Run(std::unique_ptr<AiProvider>(raw), std::move(system), std::move(messages));
+  if (!AiRunTask("ai_text", 32 * 1024, [job, raw, system, messages, voice]() mutable {
+        job->Run(std::unique_ptr<AiProvider>(raw), std::move(system), std::move(messages), voice);
       })) {
     delete raw;
     --running_;
@@ -158,8 +229,21 @@ std::shared_ptr<AiTextJob> AiTextJob::Start(AiVendor vendor, const std::string& 
   return job;
 }
 
-void AiTextJob::Run(std::unique_ptr<AiProvider> provider, std::string system, std::vector<AiMessage> messages) {
+void AiTextJob::Run(std::unique_ptr<AiProvider> provider, std::string system, std::vector<AiMessage> messages,
+                    AiVendor voice) {
   const int64_t t0 = esp_timer_get_time();
+  const bool tts = voice != AiVendor::kCount && speaker_.Running();
+  SentenceSplitter splitter;
+  std::string speak_error;
+  auto speak_ready = [&]() {
+    // Each finished sentence is read as soon as it is there (the text keeps streaming meanwhile).
+    std::string s;
+    while (splitter.Pop(&s) && !cancel_.load()) {
+      if (speak_error.empty() && !AiSpeak(voice, AiPlainText(s), &ring_, &cancel_, &speak_error)) {
+        ESP_LOGW(TAG, "read aloud stopped: %s", speak_error.c_str());
+      }
+    }
+  };
   std::string error = AiWifiWait(&cancel_);
   if (error.empty() && !cancel_.load()) {
     {
@@ -172,12 +256,23 @@ void AiTextJob::Run(std::unique_ptr<AiProvider> provider, std::string system, st
         system, messages,
         [&](const std::string& delta) {
           raw += delta;
-          std::lock_guard<std::mutex> lock(mu_);
-          snap_.text = AiPlainText(raw);
-          ++snap_.version;
+          {
+            std::lock_guard<std::mutex> lock(mu_);
+            snap_.text = AiPlainText(raw);
+            ++snap_.version;
+          }
+          if (tts) {
+            splitter.Push(delta);
+            speak_ready();
+          }
         },
         &cancel_);
+    if (tts && !cancel_.load()) {
+      const std::string rest = splitter.Flush();
+      if (!rest.empty() && speak_error.empty()) AiSpeak(voice, AiPlainText(rest), &ring_, &cancel_, &speak_error);
+    }
   }
+  speaker_.Finish();
   {
     std::lock_guard<std::mutex> lock(mu_);
     snap_.error = cancel_.load() ? std::string() : error;
@@ -195,7 +290,9 @@ void AiTextJob::Run(std::unique_ptr<AiProvider> provider, std::string system, st
 
 AiTextJob::Snapshot AiTextJob::Get() const {
   std::lock_guard<std::mutex> lock(mu_);
-  return snap_;
+  Snapshot s = snap_;
+  s.speaking = !speaker_.Idle() && (speaker_.Playing() || ring_.Size() > 0);
+  return s;
 }
 
 #endif  // CROSSINK_AI

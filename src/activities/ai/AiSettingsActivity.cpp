@@ -75,6 +75,12 @@ void AiSettingsActivity::rebuildRows() {
     add(RowKind::Model, 0, tr(STR_AI_MODEL), cfg.Model(vendor));
     if (AiTakesEffort(vendor, cfg.Model(vendor))) add(RowKind::Effort, 0, tr(STR_AI_THINKING), AiEffortName(cfg.Effort(vendor)));
   }
+  if (AiCanSpeak()) {
+    // Read with the answering vendor's voice; Claude borrows Gemini's or ChatGPT's (a key for one of them is needed).
+    const bool canVoice = AiSpeakerFor(vendor) != AiVendor::kCount;
+    add(RowKind::ReadAloud, 0, tr(STR_AI_READ_ALOUD),
+        !cfg.ReadAloud() ? tr(STR_STATE_OFF) : canVoice ? tr(STR_STATE_ON) : tr(STR_AI_NO_VOICE));
+  }
   add(RowKind::AddKeys, 0, tr(STR_AI_ADD_KEYS), "");
   for (const AiVendor v : kTextVendors) {
     char label[48];
@@ -217,6 +223,9 @@ void AiSettingsActivity::activate(const Row& row) {
       AiConfig::Get().SetEffort(vendor, static_cast<AiEffort>(next));
       break;
     }
+    case RowKind::ReadAloud:
+      AiConfig::Get().SetReadAloud(!AiConfig::Get().ReadAloud());
+      break;
     case RowKind::AddKeys:
       startActivityForResult(std::make_unique<AiKeyPageActivity>(renderer, mappedInput),
                              [this](const ActivityResult&) {
