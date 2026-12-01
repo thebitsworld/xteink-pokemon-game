@@ -34,7 +34,7 @@ docs/development/metalio-e-ink4-plus.md lists them as left out; the vendor firmw
       (0.6 s cooldown) (`main/boards/common/sensor/sc7a20h.cc`, ~180 lines). This repo's tilt page turn
       (`halTiltSensor`) needs a driver for the Plus.
 - [ ] **Vibration** on key presses (vendor `haptic_feedback.cc`).
-- [ ] **Speaker and microphone** through the Bluetooth audio chip: UART1 AT (mode 1), I2S slave 16 kHz; inkdesk's BSP
+- [x] **Speaker and microphone** (1 December 2026, `src/platform/PlusAudio`, not yet run here) through the Bluetooth audio chip: UART1 AT (mode 1), I2S slave 16 kHz; inkdesk's BSP
       `metalio_audio` (built and tried on the device 29 November 2026: recording and playback clear). Opens read
       aloud, voice notes, the assistant.
 - [ ] **Refresh modes** Clear / Balanced / Fast for the EPDiy panel (vendor Settings > Screen).
@@ -60,11 +60,11 @@ docs/development/metalio-e-ink4-plus.md lists them as left out; the vendor firmw
       tried between two devices. A Metalio could then play an Xteink.
 - [ ] **Faster Lua drawing**: rows straight into the framebuffer, shapes weighed only near their path (commit
       `dc11938`).
-- [ ] **Ask AI in the reader** (X4 Pro and Plus: TLS needs PSRAM): explain / translate / summarise the selection, or
+- [x] **Ask AI in the reader** (1 December 2026: `lib/AiCore`, `src/ai`, read aloud on the Plus; not yet run on a device) (X4 Pro and Plus: TLS needs PSRAM): explain / translate / summarise the selection, or
       the page or chapter, with the owner's Gemini, ChatGPT or Claude key (`main/ai_provider.*`, branch
       `claude/feat-ai-*`; built, host-tested, not tried on the device). Keys pasted on the device's own Wi-Fi page via
       a QR code with a pairing code, kept in NVS, sent only in headers, never logged.
-- [ ] **Voice assistant** (Plus, after the speaker and mic): xiaozhi by default (activation code from xiaozhi.me),
+- [ ] **Voice assistant** (Plus; next: Opus and a WebSocket client first): xiaozhi by default (activation code from xiaozhi.me),
       Gemini Live, ChatGPT Realtime; device tools (current page, add a note, dictionary, Pomodoro, open a book)
       (`main/ai_voice.*`, `main/ai_xiaozhi.*`).
 - [ ] **Desk**: a landscape main page when the reader stands sideways (needs the accelerometer); a "reading and tasks"
