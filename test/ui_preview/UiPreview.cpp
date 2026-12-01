@@ -4,17 +4,16 @@
 #include <FontDecompressor.h>
 #include <GfxRenderer.h>
 #include <InkUi.h>
-#include <builtinFonts/lexenddeca_10_bold.h>
-#include <builtinFonts/lexenddeca_10_regular.h>
-#include <builtinFonts/lexenddeca_12_bold.h>
-#include <builtinFonts/lexenddeca_12_regular.h>
-#include <builtinFonts/lexenddeca_14_bold.h>
-#include <builtinFonts/lexenddeca_14_regular.h>
-#include <builtinFonts/lexenddeca_16_bold.h>
-#include <builtinFonts/lexenddeca_16_regular.h>
-#include <builtinFonts/lexenddeca_18_bold.h>
-#include <builtinFonts/lexenddeca_18_regular.h>
-#include <builtinFonts/lexenddeca_22_bold.h>
+#include <builtinFonts/notosans_10_bold.h>
+#include <builtinFonts/notosans_10_regular.h>
+#include <builtinFonts/notosans_12_bold.h>
+#include <builtinFonts/notosans_12_regular.h>
+#include <builtinFonts/notosans_14_bold.h>
+#include <builtinFonts/notosans_14_regular.h>
+#include <builtinFonts/notosans_16_bold.h>
+#include <builtinFonts/notosans_16_regular.h>
+#include <builtinFonts/notoui_18_bold.h>
+#include <builtinFonts/notoui_22_bold.h>
 #include <zlib.h>
 
 #include <cstdio>
@@ -25,12 +24,12 @@ namespace {
 
 enum FontId { F10 = 10, F12 = 12, F14 = 14, F16 = 16, F18 = 18, F22 = 22 };
 
-EpdFont l10r(&lexenddeca_10_regular), l10b(&lexenddeca_10_bold);
-EpdFont l12r(&lexenddeca_12_regular), l12b(&lexenddeca_12_bold);
-EpdFont l14r(&lexenddeca_14_regular), l14b(&lexenddeca_14_bold);
-EpdFont l16r(&lexenddeca_16_regular), l16b(&lexenddeca_16_bold);
-EpdFont l18r(&lexenddeca_18_regular), l18b(&lexenddeca_18_bold);
-EpdFont l22b(&lexenddeca_22_bold);
+EpdFont l10r(&notosans_10_regular), l10b(&notosans_10_bold);
+EpdFont l12r(&notosans_12_regular), l12b(&notosans_12_bold);
+EpdFont l14r(&notosans_14_regular), l14b(&notosans_14_bold);
+EpdFont l16r(&notosans_16_regular), l16b(&notosans_16_bold);
+EpdFont l18b(&notoui_18_bold);
+EpdFont l22b(&notoui_22_bold);
 
 void put32(std::vector<uint8_t>& v, uint32_t x) {
   for (int s = 24; s >= 0; s -= 8) v.push_back(static_cast<uint8_t>(x >> s));
@@ -278,7 +277,7 @@ int main(int argc, char** argv) {
     r.insertFont(F12, EpdFontFamily(&l12r, &l12b));
     r.insertFont(F14, EpdFontFamily(&l14r, &l14b));
     r.insertFont(F16, EpdFontFamily(&l16r, &l16b));
-    r.insertFont(F18, EpdFontFamily(&l18r, &l18b));
+    r.insertFont(F18, EpdFontFamily(&l18b, &l18b));
     r.insertFont(F22, EpdFontFamily(&l22b, &l22b));
     r.setOrientation(GfxRenderer::Portrait);
     ink::FontIds ids{F10, F12, F14, F16, F18, F22};

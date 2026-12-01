@@ -128,69 +128,15 @@ font_include_args() {
   done
 }
 
-generate_family() {
-  local family_name="$1"
-  local source_dir="$2"
-  local source_prefix="$3"
-  local use_chareink_common_fallback="$4"
+# Noto Sans is the firmware's one typeface: the UI and the built-in reading font. Regular and Bold carry every
+# script the UI is translated into (Latin, Vietnamese, Cyrillic, Azerbaijani, Hebrew, Arabic), so a menu, a book
+# title or a file name in any of those languages draws in the same face. Italic and Bold Italic are for book text
+# and stay Latin/Vietnamese/Cyrillic.
+NOTO="../builtinFonts/source/NotoSans/NotoSans"
+NOTO_HEBREW="../builtinFonts/source/NotoSansHebrew/NotoSansHebrew"
+NOTO_ARABIC="../builtinFonts/source/NotoSansArabic/NotoSansArabic"
 
-  for size in ${READING_FONT_SIZES[@]}; do
-    for style in ${READING_FONT_STYLES[@]}; do
-      local style_lower
-      style_lower="$(echo $style | tr '[:upper:]' '[:lower:]')"
-      local font_name="${family_name}_${size}_${style_lower}"
-      local font_path="../builtinFonts/source/${source_dir}/${source_prefix}-${style}.ttf"
-      local output_path="../builtinFonts/${font_name}.h"
-      local font_stack=("$font_path")
-      local interval_args=("${READING_FALLBACK_INTERVALS[@]}")
-      local include_args=()
-
-      if [[ "$use_chareink_common_fallback" == "yes" ]]; then
-        font_stack+=("../builtinFonts/source/ChareInk7/ChareInk7-${style}.ttf")
-        include_args+=($(font_include_args $(( ${#font_stack[@]} - 1 )) "${CHAREINK_FALLBACK_RANGES[@]}"))
-      fi
-      font_stack+=("$SYMBOLS_FONT")
-      include_args+=($(font_include_args $(( ${#font_stack[@]} - 1 )) "${SYMBOL_FALLBACK_RANGES[@]}"))
-
-      if [[ "$style" == "Regular" ]]; then
-        interval_args+=("${PHM_INTERVALS[@]}")
-        font_stack+=("$PHM_FONT")
-        include_args+=($(font_include_args $(( ${#font_stack[@]} - 1 )) "${PHM_FALLBACK_RANGES[@]}"))
-      fi
-
-      python fontconvert.py $font_name $size "${font_stack[@]}" "${interval_args[@]}" "${include_args[@]}" "${READING_FONT_RENDER_ARGS[@]}" > $output_path
-      echo "Generated $output_path"
-    done
-  done
-}
-
-generate_reading_fonts() {
-  echo "Generating built-in reading fonts..."
-  generate_family lexenddeca LexendDeca LexendDeca yes
-  # Bitter was dropped from the firmware to save flash - LexendDeca is the sole built-in reading font
-  # now. Not calling generate_family for it here anymore so a routine re-run
-  # of this script does not silently resurrect the 16 files that were
-  # deliberately removed from builtinFonts/ and all.h. The source TTFs under
-  # builtinFonts/source/Bitter/ are left in place if this is ever revisited.
-  echo ""
-  echo "Built-in reading fonts complete."
-  echo ""
-}
-
-if [[ "${1:-}" != "--ui-only" ]]; then
-  # Built-in reader fonts retain the PHM fallback ranges, but exclude emoticons.
-  generate_reading_fonts
-
-  # Shared fixed-size UI symbols
-  bash ./generate-ui-symbols.sh
-fi
-
-# UI Font - Inter
-
-UI_FONT_SIZES=(10 12)
-UI_FONT_STYLES=("Regular" "Bold")
-# Azerbaijani schwa lies outside the default Latin ranges. Only the UI stack
-# needs this extra coverage; leave the built-in reading fonts unchanged.
+# Azerbaijani schwa lies outside the default Latin ranges.
 AZERBAIJANI_INTERVALS=(
   --additional-intervals 0x018F,0x018F
   --additional-intervals 0x0259,0x0259
@@ -229,26 +175,63 @@ ARABIC_INTERVALS=(
   --additional-intervals 0xFE80,0xFEFC  # Presentation Forms-B: core Arabic + Lam-Alef
 )
 
-for size in ${UI_FONT_SIZES[@]}; do
-  for style in ${UI_FONT_STYLES[@]}; do
-    font_name="inter_${size}_$(echo $style | tr '[:upper:]' '[:lower:]')"
-    font_path="../builtinFonts/source/Inter/Inter-${style}.ttf"
-    hebrew_path="../builtinFonts/source/IBMPlexSansHebrew/IBMPlexSansHebrew-${style}.ttf"
-    arabic_path="../builtinFonts/source/NotoSansArabic/NotoSansArabic-${style}.ttf"
-    output_path="../builtinFonts/${font_name}.h"
-    python fontconvert.py $font_name $size $font_path $hebrew_path $arabic_path \
-      --additional-intervals 0x05D0,0x05EA "${AZERBAIJANI_INTERVALS[@]}" "${ARABIC_INTERVALS[@]}" > $output_path
-    echo "Generated $output_path"
+HEBREW_INTERVALS=(--additional-intervals 0x05D0,0x05EA)
+
+# Noto Sans at size $1 in style $2 ("Regular", "Bold", "Italic", "BoldItalic") with its fallbacks, 2-bit and
+# compressed like every reading font.
+generate_noto_face() {
+  local size="$1" style="$2"
+  local style_lower
+  style_lower="$(echo $style | tr '[:upper:]' '[:lower:]')"
+  local font_name="notosans_${size}_${style_lower}"
+  local font_stack=("${NOTO}-${style}.ttf")
+  local interval_args=("${READING_FALLBACK_INTERVALS[@]}" "${AZERBAIJANI_INTERVALS[@]}")
+  local include_args=()
+  if [[ "$style" == "Regular" || "$style" == "Bold" ]]; then
+    font_stack+=("${NOTO_HEBREW}-${style}.ttf" "${NOTO_ARABIC}-${style}.ttf")
+    interval_args+=("${HEBREW_INTERVALS[@]}" "${ARABIC_INTERVALS[@]}")
+  fi
+  font_stack+=("$SYMBOLS_FONT")
+  include_args+=($(font_include_args $(( ${#font_stack[@]} - 1 )) "${SYMBOL_FALLBACK_RANGES[@]}"))
+  if [[ "$style" == "Regular" ]]; then
+    interval_args+=("${PHM_INTERVALS[@]}")
+    font_stack+=("$PHM_FONT")
+    include_args+=($(font_include_args $(( ${#font_stack[@]} - 1 )) "${PHM_FALLBACK_RANGES[@]}"))
+  fi
+  python fontconvert.py $font_name $size "${font_stack[@]}" "${interval_args[@]}" "${include_args[@]}" \
+    "${READING_FONT_RENDER_ARGS[@]}" > ../builtinFonts/${font_name}.h
+  echo "Generated ../builtinFonts/${font_name}.h"
+}
+
+# The Metalio Plus's UI set: the same faces in 1-bit (the 2-bit set run together when drawn in black and white on
+# its panel), at its larger sizes.
+generate_noto_ui_face() {
+  local size="$1" style="$2"
+  local style_lower
+  style_lower="$(echo $style | tr '[:upper:]' '[:lower:]')"
+  local font_name="notoui_${size}_${style_lower}"
+  python fontconvert.py $font_name $size "${NOTO}-${style}.ttf" "${NOTO_HEBREW}-${style}.ttf" "${NOTO_ARABIC}-${style}.ttf" \
+    "${AZERBAIJANI_INTERVALS[@]}" "${HEBREW_INTERVALS[@]}" "${ARABIC_INTERVALS[@]}" --pnum > ../builtinFonts/${font_name}.h
+  echo "Generated ../builtinFonts/${font_name}.h"
+}
+
+if [[ "${1:-}" != "--ui-only" ]]; then
+  echo "Generating Noto Sans..."
+  for size in ${READING_FONT_SIZES[@]}; do
+    for style in ${READING_FONT_STYLES[@]}; do
+      generate_noto_face $size $style
+    done
   done
+  # SMALL_FONT_ID: the reader's status bar at its smallest text size.
+  generate_noto_face 8 Regular
+
+  # Shared fixed-size UI symbols
+  bash ./generate-ui-symbols.sh
+fi
+
+for spec in 12:Regular 12:Bold 14:Regular 14:Bold 16:Regular 16:Bold 18:Bold 22:Bold; do
+  generate_noto_ui_face ${spec%%:*} ${spec##*:}
 done
-
-# Small UI Font - Inter
-
-python fontconvert.py inter_8_regular 8 \
-  ../builtinFonts/source/Inter/Inter-Regular.ttf \
-  ../builtinFonts/source/IBMPlexSansHebrew/IBMPlexSansHebrew-Regular.ttf \
-  ../builtinFonts/source/NotoSansArabic/NotoSansArabic-Regular.ttf \
-  --additional-intervals 0x05D0,0x05EA "${AZERBAIJANI_INTERVALS[@]}" "${ARABIC_INTERVALS[@]}" > ../builtinFonts/inter_8_regular.h
 
 echo ""
 echo "Running compression verification..."

@@ -6,7 +6,7 @@
 
 class GfxRenderer;
 
-// The new UI's building blocks (design approved 2026-11-30: white paper, black 2 px borders, Lexend Deca, corners
+// The new UI's building blocks (design approved 2026-11-30: white paper, black 2 px borders, Noto Sans, corners
 // rounded 1 mm, list rows square). Sizes are fixed per device class in millimetres, so a row or a label has the same
 // physical size on the X4 (219 PPI), X3 (~250) and Metalio Plus (297). Nothing here keeps state or reads settings:
 // screens pass what to draw.
@@ -19,12 +19,12 @@ struct Font {
 
 // Registered font ids the theme picks from (0 = not registered on this device).
 struct FontIds {
-  int lexend10 = 0;
-  int lexend12 = 0;
-  int lexend14 = 0;
-  int lexend16 = 0;
-  int lexend18 = 0;  // Plus only
-  int lexend22 = 0;  // Plus only (bold face only)
+  int size10 = 0;
+  int size12 = 0;
+  int size14 = 0;
+  int size16 = 0;
+  int size18 = 0;  // Plus only
+  int size22 = 0;  // Plus only (bold face only)
 };
 
 enum class Device : uint8_t { X4, X3, Plus };

@@ -139,14 +139,14 @@ CrossPointSettings::FONT_SIZE firstAvailableReaderFontSize() {
 #if !CROSSINK_SCALABLE_FONTS
 int getFallbackReaderFontIdForFamily(const CrossPointSettings::FONT_FAMILY family) {
   switch (family) {
-    // Bitter's builtin font files were dropped to save flash - redirect to LexendDeca instead of the
+    // Bitter's builtin font files were dropped to save flash - redirect to Noto Sans instead of the
     // no-longer-compiled BITTER_*_FONT_ID macros. The BITTER enum value itself
     // stays (a save with fontFamily == BITTER from before this change must
     // still load without error), it just no longer has its own glyph data.
     case CrossPointSettings::BITTER:
-    case CrossPointSettings::LEXENDDECA:
+    case CrossPointSettings::NOTOSANS:
     default:
-      return LEXENDDECA_10_FONT_ID;
+      return NOTOSANS_10_FONT_ID;
   }
 }
 
@@ -444,7 +444,7 @@ uint8_t CrossPointSettings::legacyLineSpacingToPercent(const uint8_t legacyValue
         default:
           return 110;
       }
-    case LEXENDDECA:
+    case NOTOSANS:
     default:
       switch (legacyValue) {
         case TIGHT:
@@ -1550,25 +1550,25 @@ int CrossPointSettings::getBuiltInReaderFontId() const {
 
   switch (fontFamily) {
     // Bitter's builtin font files were dropped to save flash - a save with fontFamily == BITTER from
-    // before this change redirects to LexendDeca instead of the no-longer-
+    // before this change redirects to Noto Sans instead of the no-longer-
     // compiled BITTER_*_FONT_ID macros. Falls into the same case as
-    // LEXENDDECA below rather than a separate no-op case, so there is only
-    // one place that ever needs updating if LexendDeca's own sizes change.
+    // NOTOSANS below rather than a separate no-op case, so there is only
+    // one place that ever needs updating if Noto Sans's own sizes change.
     case BITTER:
-    case LEXENDDECA:
+    case NOTOSANS:
     default:
       switch (effectiveSize) {
         case TINY:
-          return LEXENDDECA_10_FONT_ID;
+          return NOTOSANS_10_FONT_ID;
         case SMALL:
-          return LEXENDDECA_12_FONT_ID;
+          return NOTOSANS_12_FONT_ID;
         case MEDIUM:
         default:
-          return LEXENDDECA_14_FONT_ID;
+          return NOTOSANS_14_FONT_ID;
         case LARGE:
-          return LEXENDDECA_16_FONT_ID;
+          return NOTOSANS_16_FONT_ID;
       }
-      return getFallbackReaderFontIdForFamily(LEXENDDECA);
+      return getFallbackReaderFontIdForFamily(NOTOSANS);
   }
   return getFallbackReaderFontIdForFamily(static_cast<FONT_FAMILY>(fontFamily));
 #endif

@@ -1,5 +1,5 @@
-#include "EpdFont/builtinFonts/inter_10_regular.h"
-#include "EpdFont/builtinFonts/inter_8_regular.h"
+#include "EpdFont/builtinFonts/notosans_10_regular.h"
+#include "EpdFont/builtinFonts/notosans_8_regular.h"
 #include "components/themes/ButtonHintLayout.h"
 
 using ButtonHintLayout::Alignment;
@@ -21,12 +21,13 @@ constexpr int pixelHeight(const EpdFontData& font) { return font.ascender - font
 
 // The actual built-in font bounds cannot safely fit two rows in any current
 // front-button guide, so overflow must use a single ellipsized line.
-static_assert(ButtonHintLayout::maxVisibleLines(40, pixelHeight(inter_10_regular), 2) == 1);
-static_assert(ButtonHintLayout::maxVisibleLines(40, pixelHeight(inter_8_regular), 2) == 1);
-static_assert(ButtonHintLayout::maxVisibleLines(30, pixelHeight(inter_8_regular), 2) == 1);
+static_assert(ButtonHintLayout::maxVisibleLines(40, pixelHeight(notosans_10_regular), 2) == 1);
+static_assert(ButtonHintLayout::maxVisibleLines(40, pixelHeight(notosans_8_regular), 2) == 1);
+static_assert(ButtonHintLayout::maxVisibleLines(30, pixelHeight(notosans_8_regular), 2) == 1);
 
 // A future guide tall enough for two complete SMALL rows, the gap, and one
 // pixel of vertical padding on each edge may wrap.
-static_assert(ButtonHintLayout::maxVisibleLines(48, pixelHeight(inter_8_regular), 2) == 2);
+static_assert(ButtonHintLayout::maxVisibleLines(2 * pixelHeight(notosans_8_regular) + 2 + 2, pixelHeight(notosans_8_regular), 2) ==
+              2);
 
 int main() { return 0; }

@@ -90,7 +90,7 @@ constexpr ThemeMetrics defaults = {.batteryWidth = StatusBarMetrics::batteryWidt
 }  // namespace InkdexMetrics
 
 // The new UI's theme for every screen not redrawn with InkUi itself (file browser, reader menus, network and
-// sync screens, ...): the same millimetre sizes, Lexend type, ink lines and key-hint bar as Today, Library,
+// sync screens, ...): the same millimetre sizes, Noto Sans type, ink lines and key-hint bar as Today, Library,
 // Pokémon, Apps and Settings. It replaced CrossInk's selectable themes (Classic, Lyra, Minimal, ...).
 //
 // Sizes come from the device's ink::Theme. It is built at the first new-UI render (the boot screen), which hands

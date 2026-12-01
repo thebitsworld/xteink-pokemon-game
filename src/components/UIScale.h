@@ -1,7 +1,7 @@
 #pragma once
 #include "components/InkTheme.h"
 
-// The FreeInkUI font slots for the new UI (lists, popups, headers built on FreeInkApp): the theme's Lexend sizes.
+// The FreeInkUI font slots for the new UI (lists, popups, headers built on FreeInkApp): the theme's Noto Sans sizes.
 // Row heights, header height and touch sizes are derived from the body font's line height by FreeInkApp.
 struct UIScaleSpec {
   int smallFontId;

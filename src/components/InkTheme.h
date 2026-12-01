@@ -7,7 +7,7 @@
 class GfxRenderer;
 class MappedInputManager;
 
-// The Metalio Plus's UI fonts: Lexend Deca in 1-bit (CROSSINK_INK_LARGE_FONTS). The reading fonts are 2-bit with
+// The Metalio Plus's UI fonts: Noto Sans in 1-bit (CROSSINK_INK_LARGE_FONTS). The reading fonts are 2-bit with
 // darkened edges for grey text; drawn in black and white every non-white edge pixel turns black and letters run
 // together, so the UI has its own crisp set. The X3/X4 builds keep the 10-16 pt reading set.
 #define INK_UI_12_FONT_ID (0x494E4B0C)

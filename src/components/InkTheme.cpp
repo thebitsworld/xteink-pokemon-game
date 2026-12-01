@@ -29,20 +29,20 @@ const ink::Theme& inkUiTheme() { return theme; }
 const ink::Theme& inkTheme(const GfxRenderer& renderer) {
   if (built) return theme;
   ink::FontIds fonts;
-  fonts.lexend10 = LEXENDDECA_10_FONT_ID;
-  fonts.lexend12 = LEXENDDECA_12_FONT_ID;
-  fonts.lexend14 = LEXENDDECA_14_FONT_ID;
-  fonts.lexend16 = LEXENDDECA_16_FONT_ID;
+  fonts.size10 = NOTOSANS_10_FONT_ID;
+  fonts.size12 = NOTOSANS_12_FONT_ID;
+  fonts.size14 = NOTOSANS_14_FONT_ID;
+  fonts.size16 = NOTOSANS_16_FONT_ID;
   ink::Device device = ink::Device::X4;
   const int longSide = std::max(renderer.getScreenWidth(), renderer.getScreenHeight());
   if (longSide >= 1200) {
     device = ink::Device::Plus;
 #if CROSSINK_INK_LARGE_FONTS
-    fonts.lexend12 = INK_UI_12_FONT_ID;
-    fonts.lexend14 = INK_UI_14_FONT_ID;
-    fonts.lexend16 = INK_UI_16_FONT_ID;
-    fonts.lexend18 = INK_UI_18_FONT_ID;
-    fonts.lexend22 = INK_UI_22_FONT_ID;
+    fonts.size12 = INK_UI_12_FONT_ID;
+    fonts.size14 = INK_UI_14_FONT_ID;
+    fonts.size16 = INK_UI_16_FONT_ID;
+    fonts.size18 = INK_UI_18_FONT_ID;
+    fonts.size22 = INK_UI_22_FONT_ID;
 #endif
   } else if (gpio.deviceIsX3()) {
     device = ink::Device::X3;

@@ -16,7 +16,7 @@
 // Shared glue for activities hosting a FreeInkApp: the font-bound render
 // target and the touch snapshot FreeInkApp routing consumes.
 
-// Bind the UI fonts (uiScaleSpec: the theme's Lexend sizes) before FreeInkApp's constructor derives its theme
+// Bind the UI fonts (uiScaleSpec: the theme's Noto Sans sizes) before FreeInkApp's constructor derives its theme
 // metrics from the body font's line height.
 inline freeink::ui::GfxRendererTarget makeUiTarget(const GfxRenderer& renderer) {
   freeink::ui::GfxRendererTarget target(renderer);

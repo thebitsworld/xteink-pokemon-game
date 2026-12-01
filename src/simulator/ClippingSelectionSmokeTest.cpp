@@ -248,7 +248,7 @@ void ClippingSelectionSmokeTest::verifyStableHighlightAnchoring(EpubReaderActivi
     size_t markedWords = 0;
     {
       RenderLock lock;
-      SETTINGS.fontFamily = variant % 2 ? CrossPointSettings::BITTER : CrossPointSettings::LEXENDDECA;
+      SETTINGS.fontFamily = variant % 2 ? CrossPointSettings::BITTER : CrossPointSettings::NOTOSANS;
       SETTINGS.readerFontPointSize = variant < 2 ? 12 : 18;
       renderer.setOrientation(variant < 2 ? GfxRenderer::Portrait : GfxRenderer::LandscapeClockwise);
       const int fontId = sdFontSystem.ensureBuiltInReaderFont(renderer);

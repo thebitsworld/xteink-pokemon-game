@@ -592,7 +592,7 @@ void EpubReaderDrawerActivity::discoverFonts() {
   fontLabels.reserve(CrossPointSettings::BUILTIN_FONT_COUNT + families.size());
   fontSettingIndexes.reserve(CrossPointSettings::BUILTIN_FONT_COUNT + families.size());
   constexpr auto builtinRange = BUILTIN_FONT_POINT_SIZE_RANGE;
-  fontLabels.push_back(fontFamilyLabel(tr(STR_LEXEND_DECA), builtinRange));
+  fontLabels.push_back(fontFamilyLabel(tr(STR_NOTO_SANS), builtinRange));
   fontSettingIndexes.push_back(0);
   // Bitter's own row was removed - its font files were dropped to save flash.
   // A save with
@@ -1552,7 +1552,7 @@ int EpubReaderDrawerActivity::currentFontSelectionIndex() const {
         selectedFontIndex = static_cast<int>(std::distance(fontSettingIndexes.begin(), selected));
       } else if (draft.fontFamily == CrossPointSettings::BITTER) {
         // Bitter's own row was removed (see the comment in discoverFonts())
-        // - highlight LexendDeca's row (index 0) instead of leaving no row
+        // - highlight Noto Sans's row (index 0) instead of leaving no row
         // marked selected at all.
         selectedFontIndex = 0;
       }
@@ -2669,7 +2669,7 @@ void EpubReaderDrawerActivity::renderPreviewContents(const ReaderSettingsDraft& 
     const int noteHeight = showAaNote ? labelTextHeight + 2 : 0;
     const char* name = previewSettings.sdFontFamilyName[0]
                            ? previewSettings.sdFontFamilyName.data()
-                           : (previewSettings.fontFamily == 0 ? tr(STR_LEXEND_DECA) : tr(STR_BITTER));
+                           : (previewSettings.fontFamily == 0 ? tr(STR_NOTO_SANS) : tr(STR_BITTER));
     char label[128];
     std::snprintf(label, sizeof(label), "%s \"%s\", %upt", tr(STR_PREVIEW), name, previewSettings.readerFontPointSize);
     const int labelY = preview.bottom() - metrics.previewPadding - labelTextHeight - noteHeight;
@@ -3387,7 +3387,7 @@ const char* EpubReaderDrawerActivity::rowValue(const RowId row, char* buffer, co
       if (publisherBodyFontActive()) return publisherBodyFontName;
 #endif
       if (draft.sdFontFamilyName[0] != '\0') return draft.sdFontFamilyName.data();
-      static constexpr std::array<StrId, CrossPointSettings::BUILTIN_FONT_COUNT> labels = {StrId::STR_LEXEND_DECA,
+      static constexpr std::array<StrId, CrossPointSettings::BUILTIN_FONT_COUNT> labels = {StrId::STR_NOTO_SANS,
                                                                                            StrId::STR_BITTER};
       if (draft.fontFamily >= labels.size()) return tr(STR_UNAVAILABLE);
       return I18N.get(labels[draft.fontFamily]);

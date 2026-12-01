@@ -384,13 +384,26 @@ void InkHomeActivity::render(RenderLock&&) {
   // Continue reading.
   continueCover_ = {ink::mm(t, t.touch ? 11.0f : 9.4f), 0};
   continueCover_.h = continueCover_.w * 3 / 2;
-  const int cardH = continueCover_.h + 2 * t.pad;
+  // The card is as tall as the cover, or as its text when that needs more: overline, up to two title lines, the
+  // author and the progress line.
+  const int textX = x + t.pad + continueCover_.w + t.gap;
+  const int textW = x + w - t.pad - textX;
+  std::vector<std::string> titleLines;
+  if (!books_.empty()) {
+    const auto& first = books_[0].book;
+    titleLines = renderer.wrappedText(t.cardTitle.id, first.title.empty() ? first.path.c_str() : first.title.c_str(),
+                                      textW, 2, t.cardTitle.style);
+  }
+  const int overlineH = renderer.getLineHeight(t.caption.id);
+  const int textH = overlineH + std::max<int>(1, static_cast<int>(titleLines.size())) * renderer.getLineHeight(t.cardTitle.id) +
+                    2 * renderer.getLineHeight(t.secondary.id) + t.gap / 2;
+  const int cardH = std::max(continueCover_.h, textH) + 2 * t.pad;
   ink::card(renderer, t, x, y, w, cardH, isFocused(CONTINUE));
   touch.add(Rect{x, y, w, cardH}, CONTINUE, TouchRegistry::Item);
   {
     const int coverX = x + t.pad, coverY = y + t.pad;
-    const int tx = coverX + continueCover_.w + t.gap;
-    const int tw = x + w - t.pad - tx;
+    const int tx = textX;
+    const int tw = textW;
     int ty = ink::overline(renderer, t, tx, y + t.pad, tr(STR_INK_CONTINUE));
     if (books_.empty()) {
       renderer.fillRectDither(coverX, coverY, continueCover_.w, continueCover_.h, Color::LightGray);
@@ -402,9 +415,7 @@ void InkHomeActivity::render(RenderLock&&) {
       if (!drawCover(book.book, coverX, coverY, continueCover_.w, continueCover_.h)) {
         drawCoverPlaceholder(book.book, coverX, coverY, continueCover_.w, continueCover_.h);
       }
-      const char* title = book.book.title.empty() ? book.book.path.c_str() : book.book.title.c_str();
-      const auto lines = renderer.wrappedText(t.cardTitle.id, title, tw, 2, t.cardTitle.style);
-      for (const auto& line : lines) {
+      for (const auto& line : titleLines) {
         ink::text(renderer, t.cardTitle, tx, ty, line.c_str());
         ty += renderer.getLineHeight(t.cardTitle.id);
       }

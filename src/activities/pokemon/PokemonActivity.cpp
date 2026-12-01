@@ -3976,7 +3976,7 @@ void PokemonActivity::buildRows() {
         // ("No. 004  Charmander"), which combined with a long species name
         // and the "Caught"/"Seen" value overflowed and got
         // ellipsis-truncated for real species (e.g. Charmander, Tentacruel,
-        // Farfetch'd - measured against the real inter_12 font metrics and
+        // Farfetch'd - measured against the real UI_12 font metrics and
         // this list's actual available width). Moving the number to a
         // subtitle line beneath the name (mirroring GymList's
         // leaderName/"Elite Four" split) fixes it without needing extra

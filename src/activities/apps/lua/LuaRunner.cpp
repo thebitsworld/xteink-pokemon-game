@@ -730,28 +730,30 @@ static int resolveFont(lua_State* L, int idx) {
     if (strcmp(str, "small") == 0 || strcmp(str, "small_font") == 0 || strcmp(str, "8") == 0) return SMALL_FONT_ID;
     if (strcmp(str, "ui10") == 0 || strcmp(str, "ui_10") == 0 || strcmp(str, "10") == 0) return UI_10_FONT_ID;
     if (strcmp(str, "ui12") == 0 || strcmp(str, "ui_12") == 0 || strcmp(str, "12") == 0) return UI_12_FONT_ID;
-    if (strcmp(str, "lexend10") == 0 || strcmp(str, "lexend_10") == 0) return LEXENDDECA_10_FONT_ID;
-    if (strcmp(str, "lexend12") == 0 || strcmp(str, "lexend_12") == 0) return LEXENDDECA_12_FONT_ID;
-    if (strcmp(str, "lexend14") == 0 || strcmp(str, "lexend_14") == 0 || strcmp(str, "14") == 0)
-      return LEXENDDECA_14_FONT_ID;
-    if (strcmp(str, "lexend16") == 0 || strcmp(str, "lexend_16") == 0 || strcmp(str, "16") == 0)
-      return LEXENDDECA_16_FONT_ID;
-    if (strcmp(str, "bitter10") == 0 || strcmp(str, "bitter_10") == 0) return LEXENDDECA_10_FONT_ID;  // Bitter is not built into this firmware
-    if (strcmp(str, "bitter12") == 0 || strcmp(str, "bitter_12") == 0) return LEXENDDECA_12_FONT_ID;  // Bitter is not built into this firmware
-    if (strcmp(str, "bitter14") == 0 || strcmp(str, "bitter_14") == 0) return LEXENDDECA_14_FONT_ID;  // Bitter is not built into this firmware
-    if (strcmp(str, "bitter16") == 0 || strcmp(str, "bitter_16") == 0) return LEXENDDECA_16_FONT_ID;  // Bitter is not built into this firmware
+    if (strcmp(str, "noto10") == 0 || strcmp(str, "lexend10") == 0 || strcmp(str, "lexend_10") == 0) return NOTOSANS_10_FONT_ID;
+    if (strcmp(str, "noto12") == 0 || strcmp(str, "lexend12") == 0 || strcmp(str, "lexend_12") == 0) return NOTOSANS_12_FONT_ID;
+    if (strcmp(str, "noto14") == 0 || strcmp(str, "lexend14") == 0 || strcmp(str, "lexend_14") == 0 ||
+        strcmp(str, "14") == 0)
+      return NOTOSANS_14_FONT_ID;
+    if (strcmp(str, "noto16") == 0 || strcmp(str, "lexend16") == 0 || strcmp(str, "lexend_16") == 0 ||
+        strcmp(str, "16") == 0)
+      return NOTOSANS_16_FONT_ID;
+    if (strcmp(str, "bitter10") == 0 || strcmp(str, "bitter_10") == 0) return NOTOSANS_10_FONT_ID;  // Bitter is not built into this firmware
+    if (strcmp(str, "bitter12") == 0 || strcmp(str, "bitter_12") == 0) return NOTOSANS_12_FONT_ID;  // Bitter is not built into this firmware
+    if (strcmp(str, "bitter14") == 0 || strcmp(str, "bitter_14") == 0) return NOTOSANS_14_FONT_ID;  // Bitter is not built into this firmware
+    if (strcmp(str, "bitter16") == 0 || strcmp(str, "bitter_16") == 0) return NOTOSANS_16_FONT_ID;  // Bitter is not built into this firmware
     if (strcmp(str, "reader") == 0) return SETTINGS.getBuiltInReaderFontId();
   }
   // Large text (0 or 18 and up) is the biggest built-in font. It used to be
   // the reader's font, but an SD-card reader font only has its glyphs loaded
   // in the reader, so apps drew "?" for every character.
   int size = getOptInt(L, idx, 10);
-  if (size == 0 || size >= 18) return LEXENDDECA_16_FONT_ID;
+  if (size == 0 || size >= 18) return NOTOSANS_16_FONT_ID;
   if (size <= 8) return SMALL_FONT_ID;
   if (size <= 10) return UI_10_FONT_ID;
   if (size <= 12) return UI_12_FONT_ID;
-  if (size <= 14) return LEXENDDECA_14_FONT_ID;
-  return LEXENDDECA_16_FONT_ID;
+  if (size <= 14) return NOTOSANS_14_FONT_ID;
+  return NOTOSANS_16_FONT_ID;
 }
 
 static EpdFontFamily::Style resolveStyle(lua_State* L, int idx) {

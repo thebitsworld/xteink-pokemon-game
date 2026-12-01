@@ -215,63 +215,56 @@ static void logBootHeap(const char* stage) {
 
 // Fonts
 #if !CROSSINK_SCALABLE_FONTS
-EpdFont lexenddeca10RegularFont(&lexenddeca_10_regular);
-EpdFont lexenddeca10BoldFont(&lexenddeca_10_bold);
-EpdFont lexenddeca10ItalicFont(&lexenddeca_10_italic);
-EpdFont lexenddeca10BoldItalicFont(&lexenddeca_10_bolditalic);
-EpdFontFamily lexenddeca10FontFamily(&lexenddeca10RegularFont, &lexenddeca10BoldFont, &lexenddeca10ItalicFont,
-                                     &lexenddeca10BoldItalicFont);
-EpdFont lexenddeca12RegularFont(&lexenddeca_12_regular);
-EpdFont lexenddeca12BoldFont(&lexenddeca_12_bold);
-EpdFont lexenddeca12ItalicFont(&lexenddeca_12_italic);
-EpdFont lexenddeca12BoldItalicFont(&lexenddeca_12_bolditalic);
-EpdFontFamily lexenddeca12FontFamily(&lexenddeca12RegularFont, &lexenddeca12BoldFont, &lexenddeca12ItalicFont,
-                                     &lexenddeca12BoldItalicFont);
-EpdFont lexenddeca14RegularFont(&lexenddeca_14_regular);
-EpdFont lexenddeca14BoldFont(&lexenddeca_14_bold);
-EpdFont lexenddeca14ItalicFont(&lexenddeca_14_italic);
-EpdFont lexenddeca14BoldItalicFont(&lexenddeca_14_bolditalic);
-EpdFontFamily lexenddeca14FontFamily(&lexenddeca14RegularFont, &lexenddeca14BoldFont, &lexenddeca14ItalicFont,
-                                     &lexenddeca14BoldItalicFont);
-EpdFont lexenddeca16RegularFont(&lexenddeca_16_regular);
-EpdFont lexenddeca16BoldFont(&lexenddeca_16_bold);
-EpdFont lexenddeca16ItalicFont(&lexenddeca_16_italic);
-EpdFont lexenddeca16BoldItalicFont(&lexenddeca_16_bolditalic);
-EpdFontFamily lexenddeca16FontFamily(&lexenddeca16RegularFont, &lexenddeca16BoldFont, &lexenddeca16ItalicFont,
-                                     &lexenddeca16BoldItalicFont);
-// Bitter's own EpdFont/EpdFontFamily objects were removed along with its
-// builtinFonts/*.h files (dropped to save flash). CrossPointSettings.cpp redirects any font ID lookup
-// for FONT_FAMILY::BITTER to LexendDeca's font family instead.
-
+// Noto Sans, the reading font and the UI's typeface. A saved BITTER family reads with it (CrossPointSettings.cpp).
+EpdFont notosans10RegularFont(&notosans_10_regular);
+EpdFont notosans10BoldFont(&notosans_10_bold);
+EpdFont notosans10ItalicFont(&notosans_10_italic);
+EpdFont notosans10BoldItalicFont(&notosans_10_bolditalic);
+EpdFontFamily notosans10FontFamily(&notosans10RegularFont, &notosans10BoldFont, &notosans10ItalicFont,
+                                   &notosans10BoldItalicFont);
+EpdFont notosans12RegularFont(&notosans_12_regular);
+EpdFont notosans12BoldFont(&notosans_12_bold);
+EpdFont notosans12ItalicFont(&notosans_12_italic);
+EpdFont notosans12BoldItalicFont(&notosans_12_bolditalic);
+EpdFontFamily notosans12FontFamily(&notosans12RegularFont, &notosans12BoldFont, &notosans12ItalicFont,
+                                   &notosans12BoldItalicFont);
+EpdFont notosans14RegularFont(&notosans_14_regular);
+EpdFont notosans14BoldFont(&notosans_14_bold);
+EpdFont notosans14ItalicFont(&notosans_14_italic);
+EpdFont notosans14BoldItalicFont(&notosans_14_bolditalic);
+EpdFontFamily notosans14FontFamily(&notosans14RegularFont, &notosans14BoldFont, &notosans14ItalicFont,
+                                   &notosans14BoldItalicFont);
+EpdFont notosans16RegularFont(&notosans_16_regular);
+EpdFont notosans16BoldFont(&notosans_16_bold);
+EpdFont notosans16ItalicFont(&notosans_16_italic);
+EpdFont notosans16BoldItalicFont(&notosans_16_bolditalic);
+EpdFontFamily notosans16FontFamily(&notosans16RegularFont, &notosans16BoldFont, &notosans16ItalicFont,
+                                   &notosans16BoldItalicFont);
 #endif
 #if CROSSINK_INK_LARGE_FONTS
-// The new UI on the Metalio Plus (297 PPI): Lexend Deca in 1-bit, see InkTheme.h.
-#include <builtinFonts/lexendui_12_bold.h>
-#include <builtinFonts/lexendui_12_regular.h>
-#include <builtinFonts/lexendui_14_bold.h>
-#include <builtinFonts/lexendui_14_regular.h>
-#include <builtinFonts/lexendui_16_bold.h>
-#include <builtinFonts/lexendui_16_regular.h>
-#include <builtinFonts/lexendui_18_bold.h>
-#include <builtinFonts/lexendui_22_bold.h>
-EpdFont lexendUi12Regular(&lexendui_12_regular), lexendUi12Bold(&lexendui_12_bold);
-EpdFont lexendUi14Regular(&lexendui_14_regular), lexendUi14Bold(&lexendui_14_bold);
-EpdFont lexendUi16Regular(&lexendui_16_regular), lexendUi16Bold(&lexendui_16_bold);
-EpdFont lexendUi18Bold(&lexendui_18_bold);
-EpdFont lexendUi22Bold(&lexendui_22_bold);
+// The new UI on the Metalio Plus (297 PPI): Noto Sans in 1-bit, see InkTheme.h.
+#include <builtinFonts/notoui_12_bold.h>
+#include <builtinFonts/notoui_12_regular.h>
+#include <builtinFonts/notoui_14_bold.h>
+#include <builtinFonts/notoui_14_regular.h>
+#include <builtinFonts/notoui_16_bold.h>
+#include <builtinFonts/notoui_16_regular.h>
+#include <builtinFonts/notoui_18_bold.h>
+#include <builtinFonts/notoui_22_bold.h>
+EpdFont notoUi12Regular(&notoui_12_regular), notoUi12Bold(&notoui_12_bold);
+EpdFont notoUi14Regular(&notoui_14_regular), notoUi14Bold(&notoui_14_bold);
+EpdFont notoUi16Regular(&notoui_16_regular), notoUi16Bold(&notoui_16_bold);
+EpdFont notoUi18Bold(&notoui_18_bold);
+EpdFont notoUi22Bold(&notoui_22_bold);
 #endif
-EpdFont smallFont(&inter_8_regular);
+EpdFont smallFont(&notosans_8_regular);
 EpdFontFamily smallFontFamily(&smallFont);
 
 const EpdFont uiSymbols10Font(&ui_symbols_10);
 
-EpdFont ui10RegularFont(&inter_10_regular);
-EpdFont ui10BoldFont(&inter_10_bold);
-EpdFontFamily ui10FontFamily(&ui10RegularFont, &ui10BoldFont, nullptr, nullptr, &uiSymbols10Font);
-
-EpdFont ui12RegularFont(&inter_12_regular);
-EpdFont ui12BoldFont(&inter_12_bold);
-EpdFontFamily ui12FontFamily(&ui12RegularFont, &ui12BoldFont, nullptr, nullptr, &uiSymbols10Font);
+// UI_10/UI_12: Noto Sans 10 and 12 with the UI symbols as fallback.
+EpdFontFamily ui10FontFamily(&notosans10RegularFont, &notosans10BoldFont, nullptr, nullptr, &uiSymbols10Font);
+EpdFontFamily ui12FontFamily(&notosans12RegularFont, &notosans12BoldFont, nullptr, nullptr, &uiSymbols10Font);
 
 #if CROSSINK_DESK_PROBE
 #include "activities/desk/DeskProbeActivity.h"
@@ -1441,19 +1434,19 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   renderer.setFontCacheManager(&fontCacheManager);
 
 #if !CROSSINK_SCALABLE_FONTS
-  renderer.insertFont(LEXENDDECA_10_FONT_ID, lexenddeca10FontFamily.withSize(LEXENDDECA_10_FONT_ID, 10));
-  renderer.insertFont(LEXENDDECA_12_FONT_ID, lexenddeca12FontFamily.withSize(LEXENDDECA_10_FONT_ID, 12));
-  renderer.insertFont(LEXENDDECA_14_FONT_ID, lexenddeca14FontFamily.withSize(LEXENDDECA_10_FONT_ID, 14));
-  renderer.insertFont(LEXENDDECA_16_FONT_ID, lexenddeca16FontFamily.withSize(LEXENDDECA_10_FONT_ID, 16));
+  renderer.insertFont(NOTOSANS_10_FONT_ID, notosans10FontFamily.withSize(NOTOSANS_10_FONT_ID, 10));
+  renderer.insertFont(NOTOSANS_12_FONT_ID, notosans12FontFamily.withSize(NOTOSANS_10_FONT_ID, 12));
+  renderer.insertFont(NOTOSANS_14_FONT_ID, notosans14FontFamily.withSize(NOTOSANS_10_FONT_ID, 14));
+  renderer.insertFont(NOTOSANS_16_FONT_ID, notosans16FontFamily.withSize(NOTOSANS_10_FONT_ID, 16));
 #endif
 #if CROSSINK_INK_LARGE_FONTS
   // The new UI's fonts, and the same faces under the Inter UI ids the screens not redrawn yet still name (at 297
   // PPI the Inter sizes were unreadably small). Symbols fall back to uiSymbols10.
-  static EpdFontFamily inkUi12(&lexendUi12Regular, &lexendUi12Bold, nullptr, nullptr, &uiSymbols10Font);
-  static EpdFontFamily inkUi14(&lexendUi14Regular, &lexendUi14Bold, nullptr, nullptr, &uiSymbols10Font);
-  static EpdFontFamily inkUi16(&lexendUi16Regular, &lexendUi16Bold, nullptr, nullptr, &uiSymbols10Font);
-  static EpdFontFamily inkUi18(&lexendUi18Bold, &lexendUi18Bold, nullptr, nullptr, &uiSymbols10Font);
-  static EpdFontFamily inkUi22(&lexendUi22Bold, &lexendUi22Bold, nullptr, nullptr, &uiSymbols10Font);
+  static EpdFontFamily inkUi12(&notoUi12Regular, &notoUi12Bold, nullptr, nullptr, &uiSymbols10Font);
+  static EpdFontFamily inkUi14(&notoUi14Regular, &notoUi14Bold, nullptr, nullptr, &uiSymbols10Font);
+  static EpdFontFamily inkUi16(&notoUi16Regular, &notoUi16Bold, nullptr, nullptr, &uiSymbols10Font);
+  static EpdFontFamily inkUi18(&notoUi18Bold, &notoUi18Bold, nullptr, nullptr, &uiSymbols10Font);
+  static EpdFontFamily inkUi22(&notoUi22Bold, &notoUi22Bold, nullptr, nullptr, &uiSymbols10Font);
   renderer.insertFont(INK_UI_12_FONT_ID, inkUi12);
   renderer.insertFont(INK_UI_14_FONT_ID, inkUi14);
   renderer.insertFont(INK_UI_16_FONT_ID, inkUi16);

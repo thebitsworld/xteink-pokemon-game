@@ -78,17 +78,17 @@ Theme themeFor(Device device, bool touch, const FontIds& f) {
   if (device == Device::Plus) {
     // 297 PPI: 12/14/16 pt land at the same millimetre size as 10/12/14 pt on the X4, one step bigger for reading
     // comfort on a 7.8" screen held further away.
-    t.caption = regular(f.lexend12);
-    t.secondary = regular(f.lexend14);
-    t.body = regular(f.lexend16);
-    t.cardTitle = bold(firstOf(f.lexend18, f.lexend16));
-    t.title = bold(firstOf(f.lexend22, firstOf(f.lexend18, f.lexend16)));
+    t.caption = regular(f.size12);
+    t.secondary = regular(f.size14);
+    t.body = regular(f.size16);
+    t.cardTitle = bold(firstOf(f.size18, f.size16));
+    t.title = bold(firstOf(f.size22, firstOf(f.size18, f.size16)));
   } else {
-    t.caption = regular(f.lexend10);
-    t.secondary = regular(f.lexend10);
-    t.body = regular(f.lexend12);
-    t.cardTitle = bold(f.lexend14);
-    t.title = bold(f.lexend16);
+    t.caption = regular(f.size10);
+    t.secondary = regular(f.size10);
+    t.body = regular(f.size12);
+    t.cardTitle = bold(f.size14);
+    t.title = bold(f.size16);
   }
   return t;
 }
