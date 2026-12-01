@@ -86,6 +86,9 @@ constexpr uint32_t LEARN_QUIET_MS = 250;
 constexpr uint32_t LEARN_STUCK_MS = 1500;
 bool wasConnected = false;
 bool pausedForMemory = false;
+bool pausedForWifi = false;
+bool (*wifiStillBusy)() = nullptr;  // resumeAfterWifi(): the radio waits until it returns false
+bool wifiResumePending = false;
 // Serialises the radio's start/stop with its use: a chapter layout on the
 // render task stops it (layoutStarted()) while the main loop polls it.
 std::recursive_mutex radioMutex;
@@ -528,6 +531,17 @@ bool lastStartWasMemory() { return startErrorIsMemory; }
 
 void pump(const MappedInputManager& input) {
   std::lock_guard<std::recursive_mutex> lock(radioMutex);
+  if (wifiResumePending && (wifiStillBusy == nullptr || !wifiStillBusy())) {
+    wifiResumePending = false;
+    wifiStillBusy = nullptr;
+    if (SETTINGS.bluetoothEnabled) {
+#if FREEINK_MCU_C3
+      // X3/X4: policyTick() starts it where it may run (the reader).
+#else
+      if (!startRadio()) LOG_ERR(TAG, "Radio not back after Desk: %s", lastStartError());
+#endif
+    }
+  }
   input.remoteBeginFrame();
   if (!BleHid.isRunning()) {
     if (heldControls() != 0) releaseAll(input);  // stopped or paused while a button was down
@@ -615,6 +629,21 @@ void pauseForMemory() {
   if (!BleHid.isRunning()) return;
   pausedForMemory = stopRadio();
 #endif
+}
+
+void pauseForWifi() {
+  wifiResumePending = false;
+  wifiStillBusy = nullptr;
+  if (pausedForWifi || !BleHid.isRunning()) return;
+  pausedForWifi = stopRadio();
+  if (pausedForWifi) LOG_INF(TAG, "Radio paused for Desk's Wi-Fi");
+}
+
+void resumeAfterWifi(bool (*stillBusy)()) {
+  if (!pausedForWifi) return;
+  pausedForWifi = false;
+  wifiStillBusy = stillBusy;
+  wifiResumePending = true;
 }
 
 void resumeAfterMemory() {

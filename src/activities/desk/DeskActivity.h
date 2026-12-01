@@ -3,6 +3,7 @@
 #if CROSSINK_DESK
 
 #include <atomic>
+#include <memory>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -91,7 +92,27 @@ class DeskActivity final : public Activity {
   bool wifiKeptForUsb = false;
 
   bool netBusy = false;  // a job was started and not applied yet
-  std::atomic<bool> netDone{false};
+  // A network job's inputs and results. The task owns a reference, so Desk can close while a request is still
+  // blocked (a TLS connect waits up to 60 s and cannot be cancelled): the job then finishes on its own, the forecast
+  // still lands in the cache, and Wi-Fi it kept up goes down. Desk copies the results back in applyNetJob().
+  struct NetJob {
+    bool wantWeather = false, wantPc = false, keepWifi = false;
+    int photoIndex = -1;
+    uint32_t now = 0;
+    deskweather::Config config;
+    desk::WeatherReport weather;
+    desk::AgentStats pc;
+    bool pcRan = false;
+    deskweather::Result weatherResult = deskweather::Result::Ok;
+    deskweather::Result pcResult = deskweather::Result::Ok;
+    deskweather::Result photoResult = deskweather::Result::Ok;
+    std::atomic<bool> done{false};
+    std::atomic<bool> abandoned{false};
+  };
+  std::shared_ptr<NetJob> netJob;
+  // Jobs still running, Desk's or one a closed Desk left behind: a new one waits for them.
+  static std::atomic<int> netJobsRunning;
+  static void runNetJob(NetJob& job);
   bool netWantWeather = false, netWantPc = false, netUserAsked = false, netKeepWifi = false;
   bool netPcRan = false;
   int netPhotoIndex = -1;  // a PC photo to download, -1 none
@@ -143,7 +164,6 @@ class DeskActivity final : public Activity {
   bool applyNetJob();  // true when it opened the Wi-Fi picker
   void waitNetJob();
   static void netTaskEntry(void* arg);
-  void runNetJob();
   bool pcFresh(uint32_t nowUnix) const;
   void openSettings();
   void syncConfigFromSettings();

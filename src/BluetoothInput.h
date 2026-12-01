@@ -61,6 +61,11 @@ void stopForSleep();
 // on the S3 readers.
 void pauseForMemory();
 void resumeAfterMemory();
+// Desk's Wi-Fi (weather, the PC agent) does not start beside the radio on the X4 Pro either (esp_wifi_init
+// ESP_ERR_NO_MEM, 58 KB free / 31 KB block at Home): Desk stops it on every reader while it is open. The radio comes
+// back from pump() once Desk has closed and stillBusy() (Desk's network job, which may outlive it) returns false.
+void pauseForWifi();
+void resumeAfterWifi(bool (*stillBusy)());
 
 // Learning the controller's buttons: while on, presses are kept for
 // takeLearnedPress() and not injected.
@@ -83,6 +88,8 @@ inline uint8_t heldControls() { return 0; }
 inline void stopForSleep() {}
 inline void pauseForMemory() {}
 inline void resumeAfterMemory() {}
+inline void pauseForWifi() {}
+inline void resumeAfterWifi(bool (*)()) {}
 inline void policyTick(Place) {}
 inline void noteDeviceInput() {}
 inline bool holdsReaderHeap() { return false; }

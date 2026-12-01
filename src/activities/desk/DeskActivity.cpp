@@ -21,17 +21,20 @@
 #include <freertos/task.h>
 
 #include <algorithm>
+#include <new>
 #include <cmath>
 
 #include <cstdio>
 #include <cstring>
 
+#include "BluetoothInput.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "DeskAgentService.h"
 #include "DeskFonts.h"
 #include "DeskPower.h"
 #include "Lunar.h"
+#include "components/WeatherGlyph.h"
 #include "MappedInputManager.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/settings/SettingsActivity.h"
@@ -87,30 +90,6 @@ constexpr int kNightTickMinutes = 30;                  // battery loop at night:
 constexpr int kPhotoStripGap = 10;
 
 // ---- text in the reader's language (I18n: English and Vietnamese; others show English) ----
-
-const char* skyText(const desk::Sky s) {
-  switch (s) {
-    case desk::Sky::Clear:
-      return tr(STR_DESK_SKY_CLEAR);
-    case desk::Sky::PartlyCloudy:
-      return tr(STR_DESK_SKY_PARTLY);
-    case desk::Sky::Cloudy:
-      return tr(STR_DESK_SKY_CLOUDY);
-    case desk::Sky::Fog:
-      return tr(STR_DESK_SKY_FOG);
-    case desk::Sky::Drizzle:
-      return tr(STR_DESK_SKY_DRIZZLE);
-    case desk::Sky::Rain:
-      return tr(STR_DESK_SKY_RAIN);
-    case desk::Sky::Storm:
-      return tr(STR_DESK_SKY_STORM);
-    case desk::Sky::Snow:
-      return tr(STR_DESK_SKY_SNOW);
-    case desk::Sky::Unknown:
-      break;
-  }
-  return tr(STR_DESK_SKY_UNKNOWN);
-}
 
 void rainHintText(const desk::WeatherReport& w, const uint32_t nowUnix, char* out, const size_t size) {
   out[0] = '\0';
@@ -360,6 +339,8 @@ void DeskActivity::loadState() {
 
 void DeskActivity::onEnter() {
   Activity::onEnter();
+  // Wi-Fi does not start beside the Bluetooth radio (X4 Pro: ESP_ERR_NO_MEM): Desk has no use for it.
+  bt::pauseForWifi();
   open = true;
   openedAtMs = millis();
   loadState();
@@ -446,17 +427,27 @@ void DeskActivity::switchPage(const Page to) {
 }
 
 void DeskActivity::onExit() {
-  // The job runs on its own task and holds this activity: it has to end before Desk does. Told to
-  // give up, it ends within the step in progress (a 20 s Wi-Fi wait once held the exit, X3
-  // owner's report 2026-11-24).
-  deskweather::setCancel(true);
-  waitNetJob();
-  deskweather::setCancel(false);
+  // A job still running is told to give up and left to finish on its own (NetJob): Desk closes at
+  // once. Waiting held the exit for as long as a request blocked (a 20 s Wi-Fi wait, X3 owner's
+  // report 2026-11-24; a 60 s TLS connect, X4 Pro owner's report 2026-12-01).
+  bool jobLeftRunning = false;
+  if (netBusy && netJob && !netJob->done) {
+    deskweather::setCancel(true);
+    netJob->abandoned = true;
+    jobLeftRunning = true;
+  } else {
+    applyNetJob();
+  }
+  netBusy = false;
+  netJob.reset();
   Activity::onExit();
   open = false;
   batteryNowRequested = false;
-  if (wifiKeptForUsb) deskweather::wifiDown();
+  // The abandoned job takes Wi-Fi down itself once its request returns.
+  if (wifiKeptForUsb && !jobLeftRunning) deskweather::wifiDown();
   wifiKeptForUsb = false;
+  // Back once Wi-Fi is down: after a job left running, when it has finished.
+  bt::resumeAfterWifi([] { return netJobsRunning.load() > 0; });
 }
 
 bool DeskActivity::preventAutoSleep() {
@@ -472,8 +463,13 @@ bool DeskActivity::lightKeepsAwake() {
          (deskpower::externalPower() || powerManager.getBatteryPercentage() >= 10);
 }
 
+std::atomic<int> DeskActivity::netJobsRunning{0};
+
 void DeskActivity::startNetJob(const bool wantWeather, const bool wantPc, const bool userAsked, const int photoIndex) {
   if (netBusy || (!wantWeather && !wantPc && photoIndex < 0)) return;
+  // A job a closed Desk left behind still holds the radio: this one starts once it is done (the
+  // pending flags stay set, so loop() asks again).
+  if (netJobsRunning.load() > 0) return;
   netPhotoIndex = photoIndex;
   if (wantWeather) weatherFetchPending = false;
   if (wantPc) pcPollPending = false;
@@ -491,44 +487,66 @@ void DeskActivity::startNetJob(const bool wantWeather, const bool wantPc, const 
   netPc = pc;
   weatherFetching = wantWeather;  // "Updating..." on the weather card
   pcPolling = wantPc;
-  netDone = false;
+  netJob = std::make_shared<NetJob>();
+  netJob->wantWeather = wantWeather;
+  netJob->wantPc = wantPc;
+  netJob->keepWifi = netKeepWifi;
+  netJob->photoIndex = photoIndex;
+  netJob->now = netNow;
+  netJob->config = netConfig;
+  netJob->weather = netWeather;
+  netJob->pc = netPc;
   netBusy = true;
-  if (xTaskCreate(&DeskActivity::netTaskEntry, "DeskNet", kNetTaskStackBytes, this, 1, nullptr) != pdPASS) {
+  deskweather::setCancel(false);
+  ++netJobsRunning;
+  auto* taskJob = new (std::nothrow) std::shared_ptr<NetJob>(netJob);
+  if (taskJob == nullptr ||
+      xTaskCreate(&DeskActivity::netTaskEntry, "DeskNet", kNetTaskStackBytes, taskJob, 1, nullptr) != pdPASS) {
+    delete taskJob;
     LOG_ERR("DESK", "net task not started: running inline");
-    runNetJob();
-    netDone = true;
+    runNetJob(*netJob);
+    netJob->done = true;
+    --netJobsRunning;
   }
   if (page == Page::Main && wantWeather) requestUpdate();
 }
 
 void DeskActivity::netTaskEntry(void* arg) {
-  auto* self = static_cast<DeskActivity*>(arg);
-  self->runNetJob();
-  self->netDone = true;
+  auto* job = static_cast<std::shared_ptr<NetJob>*>(arg);
+  runNetJob(**job);
+  if ((*job)->abandoned) {
+    // Desk closed meanwhile: nothing will apply the results (the forecast is in the cache already).
+    if ((*job)->keepWifi) deskweather::wifiDown();
+    deskweather::setCancel(false);
+    LOG_INF("DESK", "net job finished after Desk closed");
+  }
+  (*job)->done = true;
+  delete job;
+  --netJobsRunning;
   vTaskDelete(nullptr);
 }
 
-void DeskActivity::runNetJob() {
-  if (netWantWeather) {
-    netWeatherResult = deskweather::refresh(netConfig, netWeather, netNow, netKeepWifi);
+void DeskActivity::runNetJob(NetJob& job) {
+  if (job.wantWeather) {
+    job.weatherResult = deskweather::refresh(job.config, job.weather, job.now, job.keepWifi);
     // No network at all: the PC poll would only fail the same way.
-    if (netWeatherResult == deskweather::Result::NoSavedWifi || netWeatherResult == deskweather::Result::WifiFailed) {
+    if (job.weatherResult == deskweather::Result::NoSavedWifi || job.weatherResult == deskweather::Result::WifiFailed) {
       return;
     }
   }
   if (deskweather::cancelled()) return;  // Desk is closing
-  if (netWantPc) {
-    netPcResult = deskagent::poll(netConfig, netPc, netNow, netKeepWifi);
-    netPcRan = true;
+  if (job.wantPc) {
+    job.pcResult = deskagent::poll(job.config, job.pc, job.now, job.keepWifi);
+    job.pcRan = true;
   }
-  if (netPhotoIndex >= 0 && !deskweather::cancelled()) {
-    netPhotoResult = deskagent::downloadPhoto(netConfig, netPhotoIndex, kPcPhotoPath, netKeepWifi);
+  if (job.photoIndex >= 0 && !deskweather::cancelled()) {
+    job.photoResult = deskagent::downloadPhoto(job.config, job.photoIndex, kPcPhotoPath, job.keepWifi);
   }
 }
 
 void DeskActivity::waitNetJob() {
-  if (!netBusy) return;
-  while (!netDone) delay(20);
+  if (!netBusy || !netJob) return;
+  while (!netJob->done) delay(20);
   netUserAsked = false;  // leaving or going to the battery loop: no Wi-Fi picker
   applyNetJob();
 }
@@ -538,8 +556,17 @@ void batteryLogNow(const char* event);
 }  // namespace
 
 bool DeskActivity::applyNetJob() {
-  if (!netBusy || !netDone) return false;
+  if (!netBusy || !netJob || !netJob->done) return false;
   netBusy = false;
+  // The job's results into the fields the rest of Desk reads.
+  netConfig = netJob->config;
+  netWeather = netJob->weather;
+  netPc = netJob->pc;
+  netPcRan = netJob->pcRan;
+  netWeatherResult = netJob->weatherResult;
+  netPcResult = netJob->pcResult;
+  netPhotoResult = netJob->photoResult;
+  netJob.reset();
   const uint32_t nowMs = millis();
   config = netConfig;
   wifiKeptForUsb = wifiKeptForUsb || netKeepWifi;
@@ -1282,76 +1309,7 @@ void DeskActivity::drawGauge(const int cx, const int cy, const int r, int pct, c
 }
 
 void DeskActivity::drawSkyIcon(const int x, const int y, const int s, const desk::Sky sky, const bool day) const {
-  using desk::Sky;
-  auto disc = [this](const int cx, const int cy, const int r, const Color c) {
-    renderer.fillRoundedRect(cx - r, cy - r, 2 * r, 2 * r, r, c);
-  };
-  auto cloud = [&](const int top, const int h) {
-    // A filled silhouette: two bumps over a rounded base.
-    disc(x + s * 36 / 100, top + h * 45 / 100, h * 32 / 100, Color::Black);
-    disc(x + s * 62 / 100, top + h * 35 / 100, h * 40 / 100, Color::Black);
-    renderer.fillRoundedRect(x + s * 10 / 100, top + h * 45 / 100, s * 80 / 100, h * 45 / 100, h * 22 / 100,
-                             Color::Black);
-  };
-
-  switch (sky) {
-    case Sky::Clear:
-      if (day) {
-        disc(x + s / 2, y + s / 2, s * 22 / 100, Color::Black);
-        for (int i = 0; i < 8; ++i) {
-          static const int kDx[8] = {0, 71, 100, 71, 0, -71, -100, -71};
-          static const int kDy[8] = {-100, -71, 0, 71, 100, 71, 0, -71};
-          const int cx = x + s / 2, cy = y + s / 2;
-          renderer.drawLine(cx + kDx[i] * s * 32 / 10000, cy + kDy[i] * s * 32 / 10000, cx + kDx[i] * s * 46 / 10000,
-                            cy + kDy[i] * s * 46 / 10000, 4, true);
-        }
-      } else {
-        disc(x + s / 2, y + s / 2, s * 34 / 100, Color::Black);
-        disc(x + s * 64 / 100, y + s * 38 / 100, s * 30 / 100, Color::White);  // crescent
-      }
-      break;
-    case Sky::PartlyCloudy:
-      disc(x + s * 34 / 100, y + s * 34 / 100, s * 22 / 100, Color::Black);
-      cloud(y + s * 30 / 100, s * 62 / 100);
-      break;
-    case Sky::Cloudy:
-      cloud(y + s * 15 / 100, s * 70 / 100);
-      break;
-    case Sky::Fog:
-      for (int i = 0; i < 4; ++i) {
-        renderer.fillRect(x + s * (i % 2 ? 10 : 20) / 100, y + s * (22 + i * 18) / 100, s * 70 / 100, s * 8 / 100,
-                          true);
-      }
-      break;
-    case Sky::Drizzle:
-    case Sky::Rain:
-    case Sky::Storm:
-    case Sky::Snow: {
-      cloud(y, s * 62 / 100);
-      const int dropTop = y + s * 66 / 100;
-      if (sky == Sky::Storm) {
-        const int bx[5] = {x + s * 52 / 100, x + s * 38 / 100, x + s * 50 / 100, x + s * 42 / 100, x + s * 64 / 100};
-        const int by[5] = {dropTop - 4, dropTop + s * 18 / 100, dropTop + s * 18 / 100, y + s, dropTop + s * 10 / 100};
-        renderer.fillPolygon(bx, by, 5, true);
-      } else if (sky == Sky::Snow) {
-        for (int i = 0; i < 3; ++i) {
-          disc(x + s * (28 + i * 22) / 100, dropTop + s * (i % 2 ? 18 : 10) / 100, 4, Color::Black);
-        }
-      } else {
-        const int n = sky == Sky::Drizzle ? 2 : 3;
-        for (int i = 0; i < n; ++i) {
-          const int dx = x + s * (30 + i * (n == 2 ? 30 : 20)) / 100;
-          renderer.drawLine(dx, dropTop, dx - s * 8 / 100, dropTop + s * 26 / 100, 4, true);
-        }
-      }
-      break;
-    }
-    case Sky::Unknown:
-      renderer.drawRoundedRect(x + s / 6, y + s / 6, s * 2 / 3, s * 2 / 3, 3, 8, true);
-      renderer.drawText(UI_12_FONT_ID, x + s / 2 - renderer.getTextWidth(UI_12_FONT_ID, "?", EpdFontFamily::BOLD) / 2,
-                        y + s / 2 - 12, "?", true, EpdFontFamily::BOLD);
-      break;
-  }
+  drawWeatherSkyIcon(renderer, x, y, s, sky, day);
 }
 
 void DeskActivity::drawWeatherCard(const int top, const int height, const uint32_t nowUnix) const {
@@ -1383,7 +1341,7 @@ void DeskActivity::drawWeatherCard(const int top, const int height, const uint32
   const char* unit = f ? "F" : "C";
   renderer.drawText(UI_12_FONT_ID, unitX, top + pad + 8, unit, true, EpdFontFamily::BOLD);
   const int textX = unitX + renderer.getTextWidth(UI_12_FONT_ID, unit, EpdFontFamily::BOLD) + 14;
-  renderer.drawText(UI_12_FONT_ID, textX, top + pad + 6, skyText(weather.sky), true, EpdFontFamily::BOLD);
+  renderer.drawText(UI_12_FONT_ID, textX, top + pad + 6, weatherSkyText(weather.sky), true, EpdFontFamily::BOLD);
   snprintf(buf, sizeof(buf), tr(STR_DESK_LOW_HIGH), shownTemp(weather.tempMin, f), shownTemp(weather.tempMax, f));
   renderer.drawText(UI_10_FONT_ID, textX, top + pad + 42, buf);
 
