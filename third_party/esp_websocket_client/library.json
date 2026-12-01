@@ -1,0 +1,12 @@
+{
+  "name": "esp_websocket_client",
+  "version": "1.8.0",
+  "description": "xteink-pokemon: Espressif's esp_websocket_client 1.8.0 component (Apache-2.0, LICENSE) as a PlatformIO library, on the framework's esp_transport_ws. For the AI voice assistant's WebSockets (xiaozhi, Gemini Live, ChatGPT Realtime) on the Metalio Plus.",
+  "license": "Apache-2.0",
+  "frameworks": ["arduino"],
+  "platforms": "espressif32",
+  "build": {
+    "includeDir": "include",
+    "srcDir": "src"
+  }
+}
