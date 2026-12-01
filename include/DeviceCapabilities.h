@@ -28,12 +28,13 @@ inline bool deviceHasEdgeSideButtons(const HalGPIO& gpio) {
 
 // Portrait side-button geometry for orientation-aware menu and slider input.
 // Keep the legacy side-button hint layout separate.
+// xteink-pokemon: false on every reader. Upstream swapped the pairs on edge-button readers (X3, X4 Pro/Classic), so a
+// menu's Up/Down were the front keys; the Inkdex UI moves with the side keys (Up/Down) and changes tab or value with
+// the front ones (Left/Right), and the menus follow it (owner's report on the X3's reader menu, 2026-12-01). Landscape
+// still swaps them in menuButton().
 inline bool deviceUsesHorizontalSideButtonsForMenus(const HalGPIO& gpio) {
-#if defined(SIMULATOR_DEVICE_X4_PRO) || defined(SIMULATOR_DEVICE_X4_CLASSIC)
-  return true;
-#else
-  return deviceHasEdgeSideButtons(gpio) || gpio.deviceIsX3();
-#endif
+  (void)gpio;
+  return false;
 }
 
 inline bool deviceUsesSideButtonHintGutters(const HalGPIO& gpio) {
