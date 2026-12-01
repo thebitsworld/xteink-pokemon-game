@@ -311,6 +311,7 @@ bool ApplicationsActivity::loopInk() {
   }
 
   // Buttons. Holding Left/Right changes tab, holding Confirm opens the guide.
+  inkForgetTabHoldWhenUp(mappedInput, inkLongHandled);
   for (const Button button : {Button::Left, Button::Right}) {
     if (mappedInput.isPressed(button) && mappedInput.getHeldTime() >= HOLD_MS && !inkLongHandled) {
       inkLongHandled = true;

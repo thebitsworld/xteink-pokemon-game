@@ -39,3 +39,6 @@ int takeInkPendingTab();
 // True while Left or Right is down. A tab screen calls it on entry and treats such a key as already handled: the
 // hold that opened it must not carry on and switch the tab again (one hold used to race through every tab).
 bool inkTabKeyStillHeld(const MappedInputManager& input);
+// Clears that mark once Left and Right are both up and neither is being released this frame: a release that came
+// while the screens were switching never reaches the new screen, and the mark would then swallow the next hold.
+void inkForgetTabHoldWhenUp(const MappedInputManager& input, bool& handled);

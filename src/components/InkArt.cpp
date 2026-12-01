@@ -41,6 +41,27 @@ bool inkDrawPixelArt(const GfxRenderer& renderer, const char* path, int x, int y
   file.close();
   if (maxX < 0) return false;
   const int cw = maxX - minX + 1, ch = maxY - minY + 1;
+  if (cw > w || ch > h) {
+    // Bigger than the box (a large species in a party slot): shrink, aspect kept, nearest neighbour from each
+    // destination pixel's centre, instead of spilling over the box at 1x.
+    if (w <= 0 || h <= 0) return false;
+    const bool widthBound = static_cast<long>(cw) * h >= static_cast<long>(ch) * w;
+    const int dw = widthBound ? w : std::max(1, cw * h / ch), dh = widthBound ? std::max(1, ch * w / cw) : h;
+    const int ox = x + (w - dw) / 2, oy = y + (h - dh) / 2;
+    for (int dy = 0; dy < dh; ++dy) {
+      const int row = minY + (2 * dy + 1) * ch / (2 * dh);
+      for (int dx = 0; dx < dw;) {
+        if (!ink[static_cast<size_t>(row) * bw + minX + (2 * dx + 1) * cw / (2 * dw)]) {
+          ++dx;
+          continue;
+        }
+        const int start = dx;
+        while (dx < dw && ink[static_cast<size_t>(row) * bw + minX + (2 * dx + 1) * cw / (2 * dw)]) ++dx;
+        renderer.fillRect(ox + start, oy + dy, dx - start, 1, true);
+      }
+    }
+    return true;
+  }
   const int scale = std::max(1, std::min(w / cw, h / ch));
   const int ox = x + (w - cw * scale) / 2, oy = y + (h - ch * scale) / 2;
   for (int row = minY; row <= maxY; ++row) {

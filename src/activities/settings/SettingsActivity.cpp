@@ -1925,6 +1925,7 @@ bool SettingsActivity::handleInkInput() {
   if (inkShowsCategoryPage()) {
     // Button devices: holding Left/Right changes tab (Apps / Today, the tab strip's neighbours); a short press
     // moves the focus. The release that ends a hold moves nothing.
+    inkForgetTabHoldWhenUp(mappedInput, inkTabHoldHandled);
     for (const Button button : {Button::Left, Button::Right}) {
       if (mappedInput.isPressed(button) && mappedInput.getHeldTime() >= INK_TAB_HOLD_MS && !inkTabHoldHandled) {
         inkTabHoldHandled = true;

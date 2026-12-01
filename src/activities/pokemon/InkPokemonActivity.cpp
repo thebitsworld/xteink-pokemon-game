@@ -284,6 +284,7 @@ void InkPokemonActivity::loop() {
     return;
   }
   using Button = MappedInputManager::Button;
+  inkForgetTabHoldWhenUp(mappedInput, longHandled);
   for (const Button button : {Button::Left, Button::Right}) {
     if (mappedInput.isPressed(button) && mappedInput.getHeldTime() >= HOLD_MS && !longHandled) {
       longHandled = true;

@@ -262,6 +262,7 @@ void InkHomeActivity::loop() {
 
   using Button = MappedInputManager::Button;
   // Holding Left/Right changes tab; a short press moves the focus.
+  inkForgetTabHoldWhenUp(mappedInput, longPressHandled_);
   for (const Button button : {Button::Left, Button::Right}) {
     if (mappedInput.isPressed(button) && mappedInput.getHeldTime() >= TAB_HOLD_MS && !longPressHandled_) {
       longPressHandled_ = true;

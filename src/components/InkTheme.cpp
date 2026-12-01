@@ -112,6 +112,14 @@ bool inkTabKeyStillHeld(const MappedInputManager& input) {
   return input.isPressed(MappedInputManager::Button::Left) || input.isPressed(MappedInputManager::Button::Right);
 }
 
+void inkForgetTabHoldWhenUp(const MappedInputManager& input, bool& handled) {
+  using Button = MappedInputManager::Button;
+  if (handled && !input.isPressed(Button::Left) && !input.isPressed(Button::Right) &&
+      !input.wasReleased(Button::Left) && !input.wasReleased(Button::Right)) {
+    handled = false;
+  }
+}
+
 int takeInkPendingTab() {
   const int tab = pendingTab;
   pendingTab = -1;
