@@ -1670,8 +1670,41 @@ void DeskActivity::renderPc(const uint32_t nowUnix) {
     desk::formatRate(pc.netUpBps, up, sizeof(up), decimalMark());
     uptimeText(pc.uptimeSec, uptime, sizeof(uptime));
     snprintf(upFor, sizeof(upFor), tr(STR_DESK_UP_FOR), uptime);
-    snprintf(buf, sizeof(buf), "↓ %s  ↑ %s  ·  %s", down, up, upFor);
-    drawCentered(UI_10_FONT_ID, y, buf);
+    // "↓ 1 KB/s  ↑ 13 KB/s  ·  Up for 5 d": no UI font carries the arrows (they came out as missing-glyph boxes), so
+    // they are drawn - a stem and a head the height of the text's x-height. The small font when the line is too wide.
+    snprintf(buf, sizeof(buf), "  ·  %s", upFor);
+    int font = UI_10_FONT_ID;
+    const int gap = px(5);
+    const int sep = px(16);
+    auto lineWidth = [&](const int f) {
+      const int aw = renderer.getLineHeight(f) / 2;
+      return 2 * (aw + gap) + renderer.getTextWidth(f, down) + sep + renderer.getTextWidth(f, up) +
+             renderer.getTextWidth(f, buf);
+    };
+    if (lineWidth(font) > w - 2 * kMargin) font = SMALL_FONT_ID;
+    const int lh = renderer.getLineHeight(font);
+    const int aw = lh / 2;
+    int x = (w - lineWidth(font)) / 2;
+    const auto arrow = [&](const int ax, const bool pointsDown) {
+      const int top = y + lh / 4, bottom = y + lh * 3 / 4;
+      const int cx = ax + aw / 2;
+      const int head = aw / 2 + 1;
+      renderer.fillRect(cx - px(1), pointsDown ? top : top + head, std::max(2, px(2)), bottom - top - head, true);
+      const int tipY = pointsDown ? bottom : top;
+      const int baseY = pointsDown ? bottom - head : top + head;
+      const int xs[3] = {cx - head, cx + head, cx};
+      const int ys[3] = {baseY, baseY, tipY};
+      renderer.fillPolygon(xs, ys, 3, true);
+    };
+    arrow(x, true);
+    x += aw + gap;
+    renderer.drawText(font, x, y, down);
+    x += renderer.getTextWidth(font, down) + sep;
+    arrow(x, false);
+    x += aw + gap;
+    renderer.drawText(font, x, y, up);
+    x += renderer.getTextWidth(font, up);
+    renderer.drawText(font, x, y, buf);
     y += px(40);
 
     // Claude: two smaller three-quarter rings (5-hour session, week) with their reset times.
