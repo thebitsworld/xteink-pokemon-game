@@ -26,6 +26,10 @@
 #include <esp_system.h>
 #include <hal/usb_serial_jtag_ll.h>
 #include <hal/wdt_hal.h>
+#include <soc/reg_base.h>
+#include <soc/soc.h>
+
+#include "PlusUsbRoute.h"
 #include <soc/rtc.h>
 
 // xteink-pokemon: Metalio Plus, from thebitsworld/reader. Its power-off (15 pulses on the expander's P1.3) returns
@@ -261,6 +265,51 @@ static void plusStandbyReport(void*) {
 }
 
 bool HalPowerManager::plusStandbyWake() { return s_lastStandby.magic == PLUS_STANDBY_MAGIC && s_lastStandby.result == 1; }
+
+// ---- USB Drive (PlusUsbRoute.h) ----
+
+extern "C" bool tud_disconnect(void);
+extern "C" bool tud_connect(void);
+
+bool plusUsbRouteToOtg() {
+  constexpr auto ANA_SW = GPIO_NUM_36;
+  constexpr uint32_t kUsbUnplugMs = 600;  // long enough for any hub to report the serial port's unplug
+  constexpr uint32_t kUsbRouteSettleMs = 100;
+  // Synopsys DWC OTG of the S31 HS controller: GOTGCTL, B-session valid and the VBUS/A/B-valid overrides.
+  constexpr uint32_t kGotgctl = DR_REG_USB_OTGHS_BASE + 0x000;
+  constexpr uint32_t kBSesVld = 1u << 19;
+  constexpr uint32_t kVbusOverride = (1u << 2) | (1u << 3) | (1u << 4) | (1u << 5) | (1u << 6) | (1u << 7);
+  tud_disconnect();
+  // The serial port's pull-up off the bus first: otherwise Windows kept the COM port "present but not functioning"
+  // and never enumerated the drive (inkdesk).
+  usb_serial_jtag_ll_phy_enable_pad(false);
+  delay(kUsbUnplugMs);
+  gpio_hold_dis(ANA_SW);  // a held level (this firmware holds it high) would ignore the write
+  gpio_set_level(ANA_SW, 0);
+  esp_rom_delay_us(50);
+  const int level = gpio_get_level(ANA_SW);
+  gpio_hold_en(ANA_SW);
+  delay(kUsbRouteSettleMs);
+  tud_connect();
+  delay(50);
+  const uint32_t otg = REG_READ(kGotgctl);
+  if ((otg & kBSesVld) == 0) {
+    REG_WRITE(kGotgctl, otg | kVbusOverride);
+    LOG_INF("USB", "Plus: no B-session valid (GOTGCTL=0x%08lx): VBUS/B-valid forced", static_cast<unsigned long>(otg));
+  }
+  LOG_INF("USB", "Plus: cable on the OTG controller (ANA_SW reads %d)", level);
+  return level == 0;
+}
+
+[[noreturn]] void plusUsbRouteToSerialAndRestart() {
+  tud_disconnect();
+  delay(250);  // the PC sees the drive leave before the serial port comes back
+  plusUsbSwitchToSerial();
+  usb_serial_jtag_ll_phy_set_defaults();
+  usb_serial_jtag_ll_phy_enable_pad(true);
+  delay(100);
+  plusSystemRestart();
+}
 
 static void plusStandbyBoot() {
   plusUsbSwitchToSerial();
