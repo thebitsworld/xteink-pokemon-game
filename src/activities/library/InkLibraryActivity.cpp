@@ -744,10 +744,10 @@ void InkLibraryActivity::layoutCells(const Layout& l, std::vector<Cell>& cells) 
   int cellH = coverHeight + t.pad / 2 + textH;
   const int room = l.gridBottom - l.gridTop + t.gap;
   int rows = std::max(1, room / (cellH + t.gap));
-  // One more row when the covers only need to shrink a little for it (at most a fifth): a page that ends half empty
-  // under one row wastes the screen.
+  // One more row when the covers need to shrink by at most a third for it: a page that ends half empty under one
+  // row wastes the screen (the X3, with its tab strip and key hints, needs about that much).
   const int tighter = room / (rows + 1) - t.gap - t.pad / 2 - textH;
-  if (tighter >= coverHeight * 4 / 5) {
+  if (tighter >= coverHeight * 2 / 3) {
     coverHeight = tighter;
     cellH = coverHeight + t.pad / 2 + textH;
     ++rows;
