@@ -14,6 +14,7 @@ enum class ProcessResult {
   SyncActivity,
   ScreenshotRequested,
   KeyRequested,  // CROSSINK_SERIAL_INPUT test builds: "CMD:KEY:<button>[:<hold ms>]", see keyRequest()
+  TapRequested,  // CROSSINK_SERIAL_INPUT test builds: "CMD:TAP:<x>,<y>" in screen coordinates, see tapRequest()
 };
 
 // The button and hold time of the last KeyRequested line (test builds only).
@@ -22,6 +23,13 @@ struct KeyRequest {
   unsigned holdMs = 80;
 };
 const KeyRequest& keyRequest();
+
+// The point of the last TapRequested line (test builds only).
+struct TapRequest {
+  int x = 0;
+  int y = 0;
+};
+const TapRequest& tapRequest();
 
 ProcessResult process(bool fileTransferAllowed);
 

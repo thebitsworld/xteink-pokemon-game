@@ -929,6 +929,7 @@ ProcessResult handleCommand() {
 }
 
 KeyRequest lastKeyRequest;
+TapRequest lastTapRequest;
 
 ProcessResult handleLine() {
   lineBuffer[lineBufferPos] = '\0';
@@ -949,6 +950,13 @@ ProcessResult handleLine() {
     lastKeyRequest.button[length] = '\0';
     lastKeyRequest.holdMs = colon ? static_cast<unsigned>(strtoul(colon + 1, nullptr, 10)) : 80;
     return ProcessResult::KeyRequested;
+  }
+  if (strncmp(lineBuffer, "CMD:TAP:", 8) == 0) {
+    char* end = nullptr;
+    lastTapRequest.x = static_cast<int>(strtol(lineBuffer + 8, &end, 10));
+    if (!end || *end != ',') return ProcessResult::None;
+    lastTapRequest.y = static_cast<int>(strtol(end + 1, nullptr, 10));
+    return ProcessResult::TapRequested;
   }
 #endif
   return ProcessResult::None;
@@ -1103,5 +1111,6 @@ ProcessResult process(bool allowed) {
 }
 
 const KeyRequest& keyRequest() { return lastKeyRequest; }
+const TapRequest& tapRequest() { return lastTapRequest; }
 
 }  // namespace UsbSerialFileTransfer
