@@ -153,7 +153,7 @@ The header's stride field is currently informational. Producers must continue to
 Run the native `DictionaryLookupTest` suite. For device and tool validation:
 
 1. Run `python3 scripts/dictionary_tools.py prep` and `lookup` against a representative StarDict dictionary.
-2. Build the simulator with `pio run -e simulator` for reader/UI integration.
+2. Build the simulator with `pio run -e pokemon-simulator-X3` for reader/UI integration.
 3. On hardware, test dictionaries with and without `.oft`/`.cspt`, a `.syn` dictionary, HTML definitions, long definitions, lookup history, chained lookup, and per-book overrides.
 
 Multi-word selection is limited to the currently rendered page. Reducing the reader or definition font size can fit more of a phrase on one page.

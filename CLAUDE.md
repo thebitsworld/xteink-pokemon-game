@@ -181,14 +181,19 @@ is in git history (before 2026-10-08).
   tab strip + key-hint bar, hold Left/Right to change tab - a tab screen ignores a key still held when it opens,
   `inkTabKeyStillHeld`). Everything else draws through `src/components/themes/inkdex/InkdexTheme` (header with the
   status line, lists, key hints, popups; `metricsFor` turns the ink::Theme into ThemeMetrics) and FreeInkUI screens
-  through `uiThemeTokens()`/`configureUiList()` (rows, black cursor, rounded toggles). `CROSSINK_INK_UI=1` is set in
-  `[base]`/`[simulator-base]`. CrossInk's Lyra/Minimal/RoundedRaff/Dashboard themes, the old HomeActivity,
-  CoverGridHomeUi and HomeCoverCache are deleted (upstream is a reference only from now on); `uiTheme`/`uiScale` and
-  the menu status bar settings are hidden and ignored. Sleep screens "Minimal"/"Minimal Stats"/"Dashboard" became
-  the Ink book card (`SleepActivity::renderBookCardSleepScreen`; Dashboard maps to the stats card on load). The
-  reader drawer (`EpubReaderDrawerActivity`) and `ReaderBookSummary` use the ink header, square black cursor and
-  ink focus ring. Non-Pokemon envs (`default`, `simulator`, picco, ...) are not built or kept working. Flash
-  (2026-12-01): X3 96.8%, X4 Pro 93.7%, X4 Classic 89.0%, Plus 75.2%.
+  through `uiThemeTokens()`/`configureUiList()` (rows, black cursor, rounded toggles). There is no UI switch any more
+  (`CROSSINK_INK_UI` resolved everywhere, 2026-12-01): `setupDisplayAndFonts()` builds the ink::Theme, code without a
+  renderer reads it with `inkUiTheme()`. CrossInk's Lyra/Minimal/RoundedRaff/Dashboard themes, the old HomeActivity,
+  CoverGridHomeUi, HomeCoverCache, PokemonHomeAccessory and Settings' old tab screen are deleted (upstream is a
+  reference only from now on); BaseTheme keeps the reader's status bar/battery/side hints, the rest is InkdexTheme.
+  `uiTheme`/`uiScale`/`swapLibraryFileBrowser` stay in CrossPointSettings for the file layout but are not listed.
+  Sleep screens "Minimal"/"Minimal Stats"/"Dashboard" became the Ink book card
+  (`SleepActivity::renderBookCardSleepScreen`; Dashboard maps to the stats card on load). The reader drawer
+  (`EpubReaderDrawerActivity`) and `ReaderBookSummary` use the ink header, square black cursor and ink focus ring.
+  The old Home's entries live on: Library tab "More" (Folders, File Transfer, OPDS, Bookmarks & Clippings, Reading
+  Stats), Apps tiles for Plugins and Desk, and on button readers the Store and App Settings as the last Apps tiles.
+  Only the `pokemon-*` envs remain in platformio.ini (default/sticky/x4-pro/x4-classic/picco/eego removed; their
+  driver code stays in the SDK). Flash (2026-12-01): X3 96.4%, X4 Pro 93.3%, X4 Classic 88.8%, Plus 74.9%.
 - Metalio E-INK4 Plus (ESP32-S31, 1216x684 raw-parallel panel via epdiy): env `pokemon-metalio-plus` on branch
   `feat/metalio-plus` (2026-11-30), board support ported from the user's thebitsworld/reader (its own UI; its SDK
   copy forked from another upstream point, so only the Plus parts came over by hand - table in
@@ -302,11 +307,11 @@ is in git history (before 2026-10-08).
 
 ```sh
 export PATH="$HOME/.platformio/penv/bin:$HOME/.platformio/packages/tool-cmake/bin:$PATH"
-pio run -e pokemon-x3            # or pokemon-x4-pro; base firmware: -e default
-pio run -e pokemon-simulator-X3  # or pokemon-x4-pro-simulator; non-Pokemon: -e simulator
+pio run -e pokemon-x3            # or pokemon-x4-pro, pokemon-x4-classic
+pio run -e pokemon-simulator-X3  # or pokemon-x4-pro-simulator
 cd test && cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j8 && cd build && ctest -j8
-python3 scripts/run_simulator_smoke_test.py --no-build --env pokemon-simulator-X3 [--pokemon|--lua-apps|--home-navigation [--theme T]]
-python3 scripts/run_simulator_smoke_test.py --no-build --env pokemon-x4-pro-simulator [--home-themes|--pokemon|--lua-apps]
+python3 scripts/run_simulator_smoke_test.py --no-build --env pokemon-simulator-X3 [--pokemon|--lua-apps|--home-navigation]
+python3 scripts/run_simulator_smoke_test.py --no-build --env pokemon-x4-pro-simulator [--pokemon|--lua-apps]
 ```
 
 - A firmware `pio run` may delete the simulator build dirs: rebuild a simulator before running it.
@@ -334,10 +339,9 @@ python3 scripts/run_simulator_smoke_test.py --no-build --env pokemon-x4-pro-simu
   the older platform then moves to `espressif32@src-*`.
 - If `pio run` fails with `KeyError: 'cwd'`: the env's `.pio/libdeps/<env>/*.pio-link` files lack it; add
   `"cwd": "<repo path>"` to each and run again (seen 2026-11-05 on a fresh clone, cause not found).
-- **Do not build `-e x4-pro`.** It fails on `BITTER_*_FONT_ID` in `lib/ScalableFont/ScalableBuiltins.cpp` anyway, and
-  worse: with `lib_ignore = BLE` and no Bluetooth library, pioarduino edits the shared
-  `framework-arduinoespressif32-libs/esp32s3/pioarduino-build.py` and removes the `bt` includes, so every later S3
-  build fails on `esp_bt.h`. Repair: copy `pioarduino-build.py.esp32s3` over it. CI builds only the `pokemon-*` envs.
+- If an S3 build fails on `esp_bt.h`, pioarduino has edited the shared
+  `framework-arduinoespressif32-libs/esp32s3/pioarduino-build.py` (the removed `x4-pro` env did that, with `lib_ignore =
+  BLE`): copy `pioarduino-build.py.esp32s3` over it.
 - The simulator also needs `pkg-config` and `libwolfssl-dev` (since CrossInk 2.0.0). `crossink-simulator` is unpinned:
   upstream's pinned commit is not fetchable. pio never updates the copy in `.pio/libdeps/<env>/simulator`: after an
   upstream merge delete it so the next build fetches main (CrossInk 2.0.0 needs df519ac or later).

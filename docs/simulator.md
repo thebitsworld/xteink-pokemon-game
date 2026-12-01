@@ -30,14 +30,14 @@ Place EPUB books in `./fs_/books/` relative to the project root. That maps to th
 ## Build And Run
 
 ```sh
-pio run -e simulator
-.pio/build/simulator/program
+pio run -e pokemon-simulator-X3
+.pio/build/pokemon-simulator-X3/program
 ```
 
 Use the X4 Pro environment to enable its touch, frontlight, and Home-key behavior:
 
 ```sh
-pio run -e x4-pro-simulator -t run_simulator
+pio run -e pokemon-x4-pro-simulator -t run_simulator
 ```
 
 ## Keyboard Controls
@@ -51,7 +51,7 @@ pio run -e x4-pro-simulator -t run_simulator
 | P | Power |
 | H | X4 Pro Home key (tap to go Home; hold for 700 ms to toggle the reader menu) |
 
-The `H` mapping is active only in `x4-pro-simulator` (and the X4 Pro based envs below).
+The `H` mapping is active only in `pokemon-x4-pro-simulator` (and the X4 Pro based envs below).
 
 ## Metalio E-INK4 Plus
 
