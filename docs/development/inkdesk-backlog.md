@@ -1,0 +1,112 @@
+# Backlog from inkdesk-metalio and the vendor firmware
+
+What could come into this repo next from two neighbours of the Metalio E-INK4 Plus port, collected on
+1 December 2026. Nothing here is started; each item says where its code or notes are.
+
+- **inkdesk-metalio** (`thebitsworld/inkdesk-metalio`, private): our own ESP-IDF 6.1 firmware for the Metalio Plus.
+  Since 27 November 2026 it keeps only CloudZao's drivers (`components/metalio_bsp`) and has its own app. The current
+  state is in the WSL clone `~/inkdesk-metalio` (Ubuntu-26.04): `ROADMAP.md` (about 1,070 lines),
+  `docs/plan-audio-ai-apps-emulator.md`, `docs/UI.md`, branches `claude/feat-ai-*`, `claude/feat-lua-apps-*`,
+  `feat/gameboy`, `feat/fast-scan`. The Windows clone `C:\projects\inkdesk-metalio` is older (ROADMAP of 26 November
+  only); its `main` is still the vendor tree, useful for the vendor drivers below.
+- **CloudZao's vendor firmware** (MIT; EPDiy is LGPL-3.0, already in this repo): the drivers for the Plus's
+  hardware, under `main/boards/common/` in the Windows clone (tag `vendor/v2.0.83` in the WSL clone).
+
+Much of inkdesk came from this repo (Desk, Lua apps, the Game Boy cores); only what this repo does not have yet is
+listed. "Built" in inkdesk means compiled and host-tested; "on the device" means the owner tried it on the unit.
+
+## 1. Metalio Plus hardware this repo still leaves off
+
+docs/development/metalio-e-ink4-plus.md lists them as left out; the vendor firmware runs all of them.
+
+- [ ] **Bluetooth page turners.** NimBLE-Arduino does not build on IDF 6; the vendor uses IDF's own NimBLE host
+      (`main/boards/common/bluetooth/ble_page_turner.cc`, ~1,300 lines) with button maps for five remotes: Free 2,
+      Free3-R, Smart 1-E, HBTR002-X, HBTR003-X (`*_buttons.h`). The maps could also become named presets in
+      `src/BluetoothInput.*` on the X3/X4 Pro, so those remotes work without learning their buttons.
+- [ ] **USB Drive** (the SD card as a PC drive): TinyUSB on the S31's HS UTMI port, path switch on GPIO36
+      (`main/boards/common/storage/usb_virtual_disk.cc`, ~1,000 lines). inkdesk needed a GPIO36 hold fix
+      (`components/metalio_bsp/README.md` in the WSL clone).
+- [ ] **Battery gauge and charger**: BQ27220 SOC and the CX25601N charge current 0.5 / 1 / 1.5 A
+      (`main/boards/common/power/bq27220_gauge.cc`, `cx25601n.cc`; `docs/battery-soc-and-charge.md`). This repo keeps
+      their writes behind flags.
+- [ ] **Accelerometer SC7A20H**: auto-rotate in the reader (stable 0.8 s before turning), shake to turn a page
+      (0.6 s cooldown) (`main/boards/common/sensor/sc7a20h.cc`, ~180 lines). This repo's tilt page turn
+      (`halTiltSensor`) needs a driver for the Plus.
+- [ ] **Vibration** on key presses (vendor `haptic_feedback.cc`).
+- [ ] **Speaker and microphone** through the Bluetooth audio chip: UART1 AT (mode 1), I2S slave 16 kHz; inkdesk's BSP
+      `metalio_audio` (built and tried on the device 29 November 2026: recording and playback clear). Opens read
+      aloud, voice notes, the assistant.
+- [ ] **Refresh modes** Clear / Balanced / Fast for the EPDiy panel (vendor Settings > Screen).
+- [ ] **Standby power-off** after a total standby time (vendor power policy), or deep sleep woken by the power key
+      through the TCA9555 INT, shared with the accelerometer (idea from witchhunt-reader).
+- [ ] **Game Boy on the Plus**, using inkdesk's findings (ROADMAP Phase 5): grays as 4x4 ordered black/white dots on
+      the panel's B/W DU (owner: "much better"), ~4 pictures a second at best; the vendor DU adds black pushes to
+      black->black, so dark floors ghost; pulse scan reached 52-62 scans/s but only ~4.5 pictures/s and looked
+      jerkier. Code: `feat/gameboy`, `display/pulse_plan.h`, `pulse_scan.c`.
+
+## 2. Built in inkdesk, worth bringing over (every reader unless noted)
+
+- [ ] **Vietnamese legacy TXT encodings**: a TXT without a BOM that is not UTF-8 is guessed from its first 64 KB
+      (Windows-1258, TCVN3 or VNI; the decoding with the most common Vietnamese words wins) and decoded to NFC UTF-8
+      (`main/vn_legacy.cc`; on the device 27 November 2026).
+- [ ] **Telex on the on-screen keyboard** (`main/telex.cc`, `main/note_editor.cc`): Vietnamese typing for notes,
+      search, Wi-Fi names. inkdesk notes fast typing drops about one key in 40.
+- [ ] **Highlights with notes**, exported to `/notes/<title>.md` on every change (`main/highlights.cc`,
+      `highlights_view.cc`; on the device). Next to this repo's clippings; also a Kindle `My Clippings.txt` export.
+- [ ] **Two-device play for Lua apps** over ESP-NOW (UDP broadcast fallback): `smudge.link_*`, pairing with a 4-digit
+      code, messages up to ~250 bytes on the app's own channel (`main/peer_link`, `main/link_radio`; API and wire
+      format in inkdesk's `apps/README.md`). Caro, cờ tướng and tiến lên finish whole games in its host test; not yet
+      tried between two devices. A Metalio could then play an Xteink.
+- [ ] **Faster Lua drawing**: rows straight into the framebuffer, shapes weighed only near their path (commit
+      `dc11938`).
+- [ ] **Ask AI in the reader** (X4 Pro and Plus: TLS needs PSRAM): explain / translate / summarise the selection, or
+      the page or chapter, with the owner's Gemini, ChatGPT or Claude key (`main/ai_provider.*`, branch
+      `claude/feat-ai-*`; built, host-tested, not tried on the device). Keys pasted on the device's own Wi-Fi page via
+      a QR code with a pairing code, kept in NVS, sent only in headers, never logged.
+- [ ] **Voice assistant** (Plus, after the speaker and mic): xiaozhi by default (activation code from xiaozhi.me),
+      Gemini Live, ChatGPT Realtime; device tools (current page, add a note, dictionary, Pomodoro, open a book)
+      (`main/ai_voice.*`, `main/ai_xiaozhi.*`).
+- [ ] **Desk**: a landscape main page when the reader stands sideways (needs the accelerometer); a "reading and tasks"
+      strip on the main page.
+
+## 3. Ideas from inkdesk's roadmap, not built anywhere yet
+
+- [ ] **Reminders and alarms**, by voice on the Plus (`set_alarm`, `add_reminder`...): stored on the device, shown on
+      Desk and the standby face, a timer wake from standby, the speaker rings or the frontlight blinks.
+- [ ] **To-do list** as a Markdown checklist on the SD card (editable from a computer through the Wi-Fi page), shown on
+      Desk and ticked by touch; by voice on the Plus.
+- [ ] **Voice notes** ("ghi chú: ..." becomes a note; in a book, a note on the page).
+- [ ] **Live interpreting** (Việt ⇄ Anh) on the assistant screen (Plus).
+- [ ] **Read a chapter aloud** with the AI provider's voices (Plus); Edge-TTS only as an extra (unofficial).
+- [ ] **ICS calendar** on Desk.
+- [ ] **Word of the day and the current book** on the standby face.
+- [ ] **English learning**: spaced repetition (FSRS) fed by the words looked up while reading (this repo already keeps
+      them: LookedUpWords) plus topic packs; card types (meaning, picture, listen, gap fill, spelling), audio
+      pre-generated; speaking practice with the AI (Plus). A content pack format shared between devices.
+- [ ] **Reader gestures**: pinch for the font size, a long edge swipe to jump 10 pages, hold the bottom edge for a
+      bookmark, hold mid-page for the dictionary; remappable.
+- [ ] **Reading stats**: time left to finish the book, a 30-day chart.
+- [ ] **From witchhunt-reader** (MIT, github.com/trungtypo-png/witchhunt-reader): progressive JPEG in EPUBs, building
+      the next page while the panel refreshes (`BuildDuringRefresh.h`), a footnote sheet.
+- [ ] **Send books or articles** to the reader through a Telegram bot or a small web page.
+
+## 4. Checks for this repo's Metalio Plus port
+
+- [ ] **PSRAM after light-sleep wake.** witchhunt-reader turns light sleep off on this board ("the S31 core in this
+      toolchain can corrupt PSRAM on light-sleep wake"); this repo's standby light-sleeps (`plusStandby`,
+      lib/hal/S31Sleep.cpp). Test: fill a PSRAM block with a pattern, run hundreds of standby wakes, check it after
+      each; fix or move to deep sleep if it ever changes.
+- [ ] **Wi-Fi WPA key SHA faults on the S31**: witchhunt-reader runs PBKDF2 on a task of its own
+      (`__wrap_esp_fast_psk`) after SHA faults while deriving the key. If the Plus ever fails or hangs joining a
+      network, look here first.
+- [ ] **Vendor log files in the Library**: the Plus's card root has `crash_unknown*.txt`, `metalio_logs`, `opds` from
+      the vendor firmware; add them to the scan's firmware files (`isLibraryResourceFile`).
+
+## Suggested order
+
+1. Vietnamese legacy TXT encodings (small, on the device already).
+2. Telex keyboard.
+3. The PSRAM light-sleep check on the Plus.
+4. Accelerometer, battery gauge/charger, then Bluetooth page turners and USB Drive on the Plus.
+5. Two-device Lua play.
+6. Ask AI in the reader.

@@ -433,3 +433,5 @@ python3 scripts/run_simulator_smoke_test.py --no-build --env pokemon-x4-pro-simu
 - Game mechanics: [docs/development/pokemon-mechanics.md](docs/development/pokemon-mechanics.md).
 - Lua apps and their API: [apps/README.md](apps/README.md), [docs/applications.md](docs/applications.md).
 - Release steps: [docs/release-checklist.md](docs/release-checklist.md).
+- What to bring over next from inkdesk-metalio and the Metalio vendor firmware (Plus hardware, Telex, legacy
+  Vietnamese TXT, two-device Lua play, Ask AI...): [docs/development/inkdesk-backlog.md](docs/development/inkdesk-backlog.md).
