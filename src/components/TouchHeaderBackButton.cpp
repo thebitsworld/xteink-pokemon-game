@@ -1,6 +1,7 @@
 #include "TouchHeaderBackButton.h"
 
 #include <FreeInkUIIcon.h>
+#include <I18n.h>
 #include <InkUi.h>
 
 #include <algorithm>
@@ -10,21 +11,37 @@
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 
+extern GfxRenderer renderer;
+
 namespace fui = freeink::ui;
 
 namespace TouchHeaderBackButton {
 
-// The new UI's sub-screen header: the status line, then a framed back button and the title on one line, closed by an
-// ink rule. Sizes come from the device's ink::Theme.
+// The new UI's sub-screen header, as ink::subScreenTitle draws it on the tab screens' sub-pages: the status line,
+// then a framed "‹ Back" button and the title on one line, closed by an ink rule. Sizes come from the device's
+// ink::Theme.
+
+namespace {
+int backButtonWidth() {
+  const auto& t = inkUiTheme();
+  return ink::textWidth(renderer, t.secondary, tr(STR_BACK)) + t.controlH * 3 / 4 + t.pad;
+}
+
+// The row under the status line: as tall as subScreenTitle's, then half a gap and the rule.
+int rowHeight() {
+  const auto& t = inkUiTheme();
+  return t.controlH + ink::mm(t, 1.0f);
+}
+}  // namespace
 
 Layout layout(const Rect& header) {
   const auto& t = inkUiTheme();
   const int size = t.controlH;
   const int x = header.x + t.margin;
-  const int y = header.y + t.statusH + std::max(0, (header.height - t.statusH - size) / 2);
-  return {Rect{x, y, size, size},
-          Rect{header.x, header.y + t.statusH, x + size + t.gap - header.x, header.height - t.statusH},
-          x + size + t.gap};
+  const int y = header.y + t.statusH + (rowHeight() - size) / 2;
+  const int backW = backButtonWidth();
+  return {Rect{x, y, size, size}, Rect{header.x, header.y + t.statusH, x + backW + t.gap / 2 - header.x, rowHeight()},
+          x + backW + t.gap, Rect{x, y, backW, size}};
 }
 
 Rect standardHeaderRect(const GfxRenderer& renderer) {
@@ -33,20 +50,28 @@ Rect standardHeaderRect(const GfxRenderer& renderer) {
 
 int height(const ThemeMetrics&, const MappedInputManager&) {
   const auto& t = inkUiTheme();
-  return t.statusH + t.controlH + t.gap;
+  return t.statusH + rowHeight() + t.gap / 2 + t.border;
 }
 
+// From the top of the screen, like the tab screens' status line and titles (they do not move with the bezel
+// calibration either), so a sub-screen's title sits where a Settings page's does.
 Rect headerRect(const GfxRenderer& renderer, const MappedInputManager& input) {
-  return UITheme::getHeaderRect(renderer, height(UITheme::getInstance().getMetrics(), input));
+  auto header = UITheme::getHeaderRect(renderer, height(UITheme::getInstance().getMetrics(), input));
+  header.y = 0;
+  return header;
 }
 
 Rect headerRect(const GfxRenderer& renderer, const MappedInputManager& input, const Rect& area) {
-  return UITheme::getHeaderRect(renderer, height(UITheme::getInstance().getMetrics(), input), area);
+  auto header = UITheme::getHeaderRect(renderer, height(UITheme::getInstance().getMetrics(), input), area);
+  header.y = std::max(0, area.y);
+  return header;
 }
 
 Rect compactHeaderRect(const GfxRenderer& renderer) {
   const auto& t = inkUiTheme();
-  return UITheme::getHeaderRect(renderer, t.statusH + t.controlH + t.gap);
+  auto header = UITheme::getHeaderRect(renderer, t.statusH + rowHeight() + t.gap / 2 + t.border);
+  header.y = 0;
+  return header;
 }
 
 int contentTop(const GfxRenderer& renderer, const MappedInputManager& input, const int areaTop) {
@@ -89,14 +114,16 @@ void draw(GfxRenderer& renderer, fui::GfxRendererTarget&, const Rect& header, co
   const auto& t = inkTheme(renderer);
   if (showStatus) drawInkStatusBar(renderer);
   const Layout back = layout(header);
-  const auto& b = back.iconRect;
+  const auto& b = back.backRect;
   renderer.drawRoundedRect(b.x, b.y, b.width, b.height, t.border, t.radius, true);
-  ink::icon(renderer, ink::Icon::Back, b.x + b.width / 2, b.y + b.height / 2, b.height / 2, t.border);
+  const int cy = b.y + b.height / 2;
+  ink::icon(renderer, ink::Icon::Back, b.x + t.controlH * 3 / 8 + t.pad / 4, cy, t.controlH / 2, t.border);
+  ink::text(renderer, t.secondary, b.x + t.controlH * 3 / 4, ink::textTopForCentre(renderer, t.secondary, cy),
+            tr(STR_BACK));
   const bool hasSubtitle = subtitle && *subtitle;
   // A caller's right reserve keeps the title clear of a trailing action; a subtitle shares the title line instead.
   const int reservedRight = rightReserve > 0 && !hasSubtitle ? rightReserve : 0;
   int titleWidth = std::max(0, header.x + header.width - t.margin - reservedRight - back.titleX);
-  const int cy = b.y + b.height / 2;
   // A subtitle (a count, a status) sits at the right end of the title line in the secondary face; the title keeps
   // the room it needs and the subtitle takes what is left (at least a third of the line).
   if (hasSubtitle) {
