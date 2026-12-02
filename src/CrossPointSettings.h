@@ -533,7 +533,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   enum WordHoldAction : uint8_t { WORD_HOLD_LOOKUP, WORD_HOLD_CLIP, WORD_HOLD_ASK };
   // Only used by the per-book setting.
   static constexpr uint8_t WORD_HOLD_USE_GLOBAL = 3;
-  uint8_t wordHoldAction = WORD_HOLD_LOOKUP;
+  // xteink-pokemon: a held word shows the selection toolbar (look up, highlight, Ask AI) by default.
+  uint8_t wordHoldAction = WORD_HOLD_ASK;
   // Available only on multi-touch hardware; defaults on for pinch font resizing.
   uint8_t pinchFontResizeEnabled = 1;
   // Two-finger twist rotates the reader screen. Multi-touch hardware only.

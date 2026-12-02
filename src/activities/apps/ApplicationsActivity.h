@@ -410,7 +410,12 @@ class ApplicationsActivity : public Activity {
 
     // Discover installed packages on the SD card (app_paths::SCAN_DIRS)
     auto installedPackages = AppPackage::scanApplications();
-    visibleApps.reserve(installedPackages.size() + 2);
+    // Room for every built-in row below too (pulse test, Desk, assistant, Desk probe, plugins, Store, App Settings,
+    // slideshow, Game Boy, Pokemon): growing the vector later reallocated ~60 entries of ~260 bytes while the old
+    // copy was alive, and on an X3 with 50+ apps that block was not there (crash_report.txt 2026-12-02: operator new
+    // failed in refreshMenuList, abort()).
+    static constexpr size_t kBuiltInRows = 10;
+    visibleApps.reserve(installedPackages.size() + kBuiltInRows);
     for (auto& pkg : installedPackages) {
       AppEntry app;
       app.icon = UIIcon::Book;

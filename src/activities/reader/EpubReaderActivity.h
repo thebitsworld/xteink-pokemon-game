@@ -509,7 +509,9 @@ class EpubReaderActivity final : public Activity {
 #if CROSSINK_AI
   // Ask AI (reader drawer > More): a passage (picked with the clipping selection), this page, or the chapter so far.
   int8_t pendingAiTask = -1;  // AiTask to ask once the clipping selection returns
+  static constexpr int8_t kAiPassageMenu = 100;  // pendingAiTask: offer the Ask AI list for the selected passage
   void openAskAiMenu(bool returnToReaderMenu);
+  void openAiPassageMenu(std::string text);
   void openAiAnswer(int task, const std::string& text);
   std::string sectionPageText(int pageIdx);
 #endif

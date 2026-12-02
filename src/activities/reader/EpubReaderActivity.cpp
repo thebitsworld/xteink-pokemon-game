@@ -4269,6 +4269,10 @@ void EpubReaderActivity::openWordSelect(bool framebufferContainsPage, int initia
   startActivityForResult(std::move(wordSelect), [this](const ActivityResult& result) {
     if (const auto* request = std::get_if<DictionaryClippingRequest>(&result.data)) {
       resumeReadingPaceTimer("dictionary_lookup_to_clip");
+#if CROSSINK_AI
+      // The selection toolbar's Ask AI: the range becomes text, then the Ask AI list for that passage.
+      if (request->intent == DictionaryClippingRequest::Intent::AskAi) pendingAiTask = kAiPassageMenu;
+#endif
       startClipSelection(request);
       return;
     }
@@ -5224,6 +5228,9 @@ void EpubReaderActivity::startClipSelection(const DictionaryClippingRequest* dic
         LOG_ERR("CLIP", "OOM: clipping advance collector (%u bytes)",
                 static_cast<unsigned>(sizeof(ClipAdvanceCollector)));
         section->currentPage = startPage;
+#if CROSSINK_AI
+        pendingAiTask = -1;
+#endif
         drawToast(renderer, tr(STR_MEMORY_ERROR));
         requestUpdate();
         return;
@@ -5239,11 +5246,25 @@ void EpubReaderActivity::startClipSelection(const DictionaryClippingRequest* dic
     const size_t maxSelectableWords = pagesToLoad > 0 ? MAX_CLIP_SELECTION_WORDS : 0;
     const uint32_t wordReserveBytes = static_cast<uint32_t>(maxSelectableWords * sizeof(WordRef));
     const auto heapBeforeWords = MemoryBudget::snapshot();
-    if (heapBeforeWords.maxAllocHeap < wordReserveBytes + CLIP_SELECTION_WORD_RESERVE_HEADROOM) {
+    // xteink-pokemon: readers with PSRAM send these allocations there (CROSSINK_EXTMEM_MALLOC_BYTES), so its largest
+    // block counts too. On the Metalio Plus internal RAM alone sat just under the mark after an AI answer (25.5 KB
+    // largest block) and the selection toolbar's Ask AI did nothing.
+    uint32_t largestBlock = heapBeforeWords.maxAllocHeap;
+#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+    if (psramHeapAvailable()) {
+      largestBlock =
+          std::max<uint32_t>(largestBlock, static_cast<uint32_t>(heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM)));
+    }
+#endif
+    if (largestBlock < wordReserveBytes + CLIP_SELECTION_WORD_RESERVE_HEADROOM) {
       LOG_ERR("CLIP", "Low heap for clipping selection (%u free, %u max alloc, need block %u); skipping",
               heapBeforeWords.freeHeap, heapBeforeWords.maxAllocHeap,
               wordReserveBytes + CLIP_SELECTION_WORD_RESERVE_HEADROOM);
       section->currentPage = startPage;
+#if CROSSINK_AI
+      pendingAiTask = -1;
+#endif
+      drawToast(renderer, tr(STR_MEMORY_ERROR));  // said, not silently skipped
       requestUpdate();
       return;
     }
@@ -5503,7 +5524,11 @@ void EpubReaderActivity::startClipSelection(const DictionaryClippingRequest* dic
       resumeReadingPaceTimer("ai_selection_return");
       const auto* clip = result.isCancelled ? nullptr : std::get_if<ClippingResult>(&result.data);
       if (clip && !clip->memoryError && !clip->text.empty()) {
-        openAiAnswer(task, clip->text);
+        if (task == kAiPassageMenu) {
+          openAiPassageMenu(clip->text);
+        } else {
+          openAiAnswer(task, clip->text);
+        }
       } else {
         requestUpdate();
       }
@@ -9323,6 +9348,73 @@ void EpubReaderActivity::openAiAnswer(const int task, const std::string& text) {
     resumeReadingPaceTimer("ask_ai_return");
     requestUpdate();
   });
+}
+
+// The selection toolbar's Ask AI: what to do with the selected passage, then who answers ("Change AI", the list comes
+// back afterwards).
+void EpubReaderActivity::openAiPassageMenu(std::string text) {
+  std::vector<std::string> options = {AiTaskName(AiTask::kExplain), AiTaskName(AiTask::kTranslate),
+                                      AiTaskName(AiTask::kSummarize)};
+#if CROSSINK_AI_VOICE
+  const size_t talkIndex = options.size();
+  options.push_back(tr(STR_AI_TALK_ABOUT_PASSAGE));
+#else
+  const size_t talkIndex = SIZE_MAX;
+#endif
+  const size_t changeIndex = options.size();
+  options.push_back(std::string(tr(STR_AI_CHANGE)) + ": " + aiPickSummary(false) + "  \xE2\x80\xBA");
+  auto passage = std::make_shared<std::string>(std::move(text));
+  pauseReadingPaceTimer("ai_passage_menu");
+  startActivityForResult(
+      std::make_unique<OptionSelectionActivity>(renderer, mappedInput, "AiPassage", StrId::STR_ASK_AI,
+                                                std::move(options), 0xFF, true, true),
+      [this, passage, talkIndex, changeIndex](const ActivityResult& result) {
+        resumeReadingPaceTimer("ai_passage_menu_return");
+        if (result.isCancelled) {
+          requestUpdate();
+          return;
+        }
+        const size_t index = std::get<OptionSelectionResult>(result.data).index;
+        if (index == changeIndex) {
+          startActivityForResult(
+              std::make_unique<AiSettingsActivity>(renderer, mappedInput, AiSettingsActivity::Mode::PickText),
+              [this, passage](const ActivityResult&) { openAiPassageMenu(*passage); });
+          return;
+        }
+#if CROSSINK_AI_VOICE
+        if (index == talkIndex) {
+          // The assistant with this passage as the selection (get_selection) and the page around it.
+          AiBookContext context;
+          {
+            RenderLock lock(*this);
+            if (epub) {
+              context.title = epub->getTitle();
+              context.author = epub->getAuthor();
+              const int tocIndex = epub->getTocIndexForSpineIndex(currentSpineIndex);
+              if (tocIndex >= 0) context.chapter = epub->getTocItem(tocIndex).title;
+            }
+            context.page = section ? section->currentPage + 1 : 0;
+            context.pageText = sectionPageText(section ? section->currentPage : -1);
+          }
+          context.selection = *passage;
+          pauseReadingPaceTimer("ai_assistant");
+          startActivityForResult(std::make_unique<AiAssistantActivity>(renderer, mappedInput, std::move(context)),
+                                 [this](const ActivityResult&) {
+                                   resumeReadingPaceTimer("ai_assistant_return");
+                                   requestUpdate();
+                                 });
+          return;
+        }
+#else
+        (void)talkIndex;
+#endif
+        static constexpr AiTask kTasks[] = {AiTask::kExplain, AiTask::kTranslate, AiTask::kSummarize};
+        if (index < 3) {
+          openAiAnswer(static_cast<int>(kTasks[index]), *passage);
+        } else {
+          requestUpdate();
+        }
+      });
 }
 
 void EpubReaderActivity::openAskAiMenu(const bool returnToReaderMenu) {

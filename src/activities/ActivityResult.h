@@ -134,6 +134,9 @@ struct DictionaryClippingRequest {
   uint16_t lastPageWordOrdinal = 0;
   uint16_t firstWordByteOffset = 0;
   uint16_t lastWordByteEndOffset = 0;
+  // xteink-pokemon: what the selection toolbar asked for with the range.
+  enum class Intent : uint8_t { Clip, AskAi };
+  Intent intent = Intent::Clip;
 };
 
 struct ClippingJumpResult {
