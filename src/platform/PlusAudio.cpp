@@ -6,6 +6,7 @@
 #if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
 
 #include <MetalioPlusBoard.h>
+#include <esp_rom_sys.h>
 
 #include "CrossPointSettings.h"
 #include <driver/i2s_std.h>
@@ -284,6 +285,10 @@ int Clip16(int32_t v) {
 }
 
 void IoTask(void*) {
+#if CROSSINK_SERIAL_INPUT
+    int64_t lastBlock = 0;
+    int silentWhilePlaying = 0;
+#endif
     while (!s_stop.load()) {
         size_t got = 0;
         const esp_err_t err =
@@ -291,6 +296,16 @@ void IoTask(void*) {
         if (err != ESP_OK || got == 0) continue; // no clock (yet): nothing to write either
         const int frames = static_cast<int>(got / (2 * sizeof(int32_t)));
         s_blocks.fetch_add(1, std::memory_order_relaxed);
+#if CROSSINK_SERIAL_INPUT
+        {
+            const int64_t now = esp_timer_get_time();
+            if (lastBlock && now - lastBlock > 40000 && s_pa_on.load()) {
+                esp_rom_printf("[VDIAG %lu] i2s block late: %d ms\n", (unsigned long)(now / 1000),
+                               (int)((now - lastBlock) / 1000));
+            }
+            lastBlock = now;
+        }
+#endif
 
         if (s_capturing.load(std::memory_order_relaxed)) {
             int peak = 0, peak_r = 0;
@@ -310,6 +325,14 @@ void IoTask(void*) {
         // One block out per block in.
         if (s_flush.exchange(false)) s_play.Drop();
         const size_t n = s_play.Pop(s_mono, frames);
+#if CROSSINK_SERIAL_INPUT
+        if (s_pa_on.load() && n < static_cast<size_t>(frames)) {
+            if (++silentWhilePlaying % 20 == 1) {
+                esp_rom_printf("[VDIAG %lu] i2s underrun (%d blocks so far)\n",
+                               (unsigned long)(esp_timer_get_time() / 1000), silentWhilePlaying);
+            }
+        }
+#endif
         const int32_t gain = static_cast<int32_t>(std::lround(std::pow(s_volume.load() / 100.0, 2) * 65536.0));
         int peak = 0;
         for (int i = 0; i < frames; ++i) {

@@ -4,6 +4,7 @@
 
 #include <I18n.h>
 #include <WiFi.h>
+#include <esp_rom_sys.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -25,7 +26,9 @@ constexpr uint32_t kJoinTimeoutMs = 20000;
 
 const char* stateText(const AiVoice::State s) {
   switch (s) {
-    case AiVoice::State::kIdle: return AiText("Closed", "Đã đóng");
+    case AiVoice::State::kIdle:
+      return AiText("Closed after a quiet while - tap the button below to talk again",
+                    "Đã đóng vì lâu không nói - chạm nút bên dưới để nói tiếp");
     case AiVoice::State::kConnecting: return tr(STR_AI_CONNECTING);
     case AiVoice::State::kActivation: return AiText("xiaozhi needs activating", "Cần kích hoạt xiaozhi");
     case AiVoice::State::kReady: return AiText("Hold to talk", "Giữ để nói");
@@ -126,6 +129,7 @@ void AiAssistantActivity::loop() {
   if (!voice && startError.empty()) {
     if (WiFi.status() == WL_CONNECTED) {
       voice = std::make_unique<AiVoice>();
+      voice->SetIdleClose(180);  // 3 min without a turn (a press on the talk button opens it again)
       std::string why;
       if (!voice->Start(vendor, &why)) {
         voice.reset();
@@ -145,8 +149,15 @@ void AiAssistantActivity::loop() {
     // its feeders at the top priority on both cores, the audio task starves and the voice breaks (owner's report
     // with Gemini Live, which sends its transcript a word at a time). The whole answer shows when the turn ends.
     const bool stateChanged = v.state != view.state || v.error != view.error || v.code != view.code;
-    const bool audioBusy = v.state == AiVoice::State::kSpeaking || v.state == AiVoice::State::kListening;
-    if (v.version != view.version && (stateChanged || (!audioBusy && millis() - lastDrawMs >= 1500))) {
+    // Transcript pieces: every 1.5 s, every 3 s while the assistant talks (each redraw stops the network for ~0.7 s
+    // on the Plus; the voice keeps 1.5 s in hand), none while the owner talks.
+    const uint32_t transcriptEveryMs = v.state == AiVoice::State::kSpeaking ? 3000 : 1500;
+    const bool transcriptOk = v.state != AiVoice::State::kListening && millis() - lastDrawMs >= transcriptEveryMs;
+    if (v.version != view.version && (stateChanged || transcriptOk)) {
+#if CROSSINK_SERIAL_INPUT
+      esp_rom_printf("[VDIAG %lu] assistant redraw: state %d -> %d%s\n", (unsigned long)millis(),
+                     static_cast<int>(view.state), static_cast<int>(v.state), stateChanged ? "" : " (transcript)");
+#endif
       view = v;
       lastDrawMs = millis();
       requestUpdate();
@@ -168,6 +179,27 @@ void AiAssistantActivity::loop() {
                     view.state != AiVoice::State::kError && view.state != AiVoice::State::kIdle;
   if (!live) {
     if (talking) setTalk(false);
+    // Closed (quiet for a while) or failed: a press on the talk button (or Confirm) opens a new session.
+    const bool ended = voice && (view.state == AiVoice::State::kIdle || view.state == AiVoice::State::kError);
+    int px = 0, py = 0;
+    const bool pressed = mappedInput.wasReleased(MappedInputManager::Button::Confirm) ||
+                         (mappedInput.wasScreenTapped(px, py) && px >= talkButton.x &&
+                          px < talkButton.x + talkButton.width && py >= talkButton.y &&
+                          py < talkButton.y + talkButton.height);
+    if (ended && pressed && WiFi.status() == WL_CONNECTED) {
+      voice->Stop();
+      voice = std::make_unique<AiVoice>();
+      voice->SetIdleClose(180);
+      std::string why;
+      if (!voice->Start(vendor, &why)) {
+        voice.reset();
+        startError = why;
+      }
+      view = AiVoice::View{};
+      view.state = AiVoice::State::kConnecting;  // not the "closed" line while the new session connects
+      lastDrawMs = 0;
+      requestUpdate();
+    }
     return;
   }
   int x = 0, y = 0;
