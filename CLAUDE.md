@@ -7,6 +7,12 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-01, v2.2.0 + unreleased Inkdex UI)
 
+- Speaker volume and Wi-Fi switches (2026-12-02, ecff9b96a): `plusSpeakerVolume` (Settings > System > Device; volume
+  keys = Up/Down on the assistant screen and while an answer is read aloud; a -/+ row on the assistant screen;
+  `plusaudio::stepVolume`). `wifiRadioEnabled` (Settings > System > Wi-Fi, every reader) blocks `esp_wifi_start` via
+  the weak `crossinkWifiAllowed()` hook in lib/hal/HalWifi.cpp; the quick panel's 6th button is "stay connected"
+  (`src/WifiControl.*`; Desk's `deskweather::wifiDown` and AI leave a kept connection up). Quick panel button not
+  tried on a device yet. BASE_SETTINGS_CAPACITY +1 (the Wi-Fi switch), PLUS_SETTINGS_COUNT 2.
 - Plus tried on the unit 2026-12-02 (COM7): USB Drive works end to end (Windows sees "FreeInk SD Card", ~2.4 MB/s
   writes, eject -> RTC-WDT restart -> COM7 back); Settings > System > Device > Standby before power off (30 min / 2 h /
   8 h / never) shows. Plus internal RAM is the real limit, not static RAM: with USB Drive only 51 KB was free after boot
