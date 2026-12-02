@@ -141,10 +141,12 @@ void AiAssistantActivity::loop() {
 
   if (voice) {
     const AiVoice::View v = voice->Get();
-    // A new state redraws at once; transcript pieces at most every 1.5 s (each redraw is a panel refresh, which
-    // also competes with the speaker for the CPU).
+    // A new state redraws at once. While the assistant talks or listens nothing else does: a panel refresh runs
+    // its feeders at the top priority on both cores, the audio task starves and the voice breaks (owner's report
+    // with Gemini Live, which sends its transcript a word at a time). The whole answer shows when the turn ends.
     const bool stateChanged = v.state != view.state || v.error != view.error || v.code != view.code;
-    if (v.version != view.version && (stateChanged || millis() - lastDrawMs >= 1500)) {
+    const bool audioBusy = v.state == AiVoice::State::kSpeaking || v.state == AiVoice::State::kListening;
+    if (v.version != view.version && (stateChanged || (!audioBusy && millis() - lastDrawMs >= 1500))) {
       view = v;
       lastDrawMs = millis();
       requestUpdate();

@@ -36,7 +36,7 @@ constexpr size_t kMaxLines = 40;
 // xteink-pokemon: 0.8 s / 0.6 s (inkdesk 2 s / 1.5 s): the answer started too late; PlusAudio's 2 s PSRAM queue
 // still plays on through a panel refresh.
 constexpr size_t kPrebuffer = 16000 * 8 / 10;  // 0.8 s
-constexpr size_t kRebuffer = 16000 * 6 / 10;   // 0.6 s
+constexpr size_t kRebuffer = 16000 * 3 / 10;   // 0.3 s: a longer wait made gaps between sentences
 // Mid-answer the amplifier stays on through a pause up to this long.
 constexpr int64_t kMidAnswerQuietUs = 8000 * 1000;
 constexpr const char* kGeminiLiveUrl =
