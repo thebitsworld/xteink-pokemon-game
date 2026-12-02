@@ -86,6 +86,14 @@ glyph tables are not: `EpdGlyph` is 16 bytes (w, h u8; advanceX, left, top, data
   CrossPoint has 0x640000 - the table follows the last full flash, not the model.
 - Plus: `partitions_metalio_plus.csv`, 0x7E0000 slots.
 
+## Update 2 December 2026: the Plus's runtime internal RAM
+
+Static figures hid it: after boot the Plus had only 51 KB internal free (largest 25 KB; DMA-capable 25 KB) with USB
+Drive in, and Wi-Fi failed to start. epdiy held ~85 KB (two 128-line queues = 78 KB), TinyUSB 46 KB. Fixed by the
+queues in PSRAM behind a scan lock (see CLAUDE.md, 0a119e216): 129 KB free after boot, 43 KB internal left inside a
+xiaozhi session (Wi-Fi + TLS + WebSocket + I2S). Lowering the PSRAM malloc threshold 256 -> 32 B gained only 3 KB.
+The render task's stack cannot go to PSRAM (it reads flash through esp_partition_read).
+
 ## Options
 
 Ordered by gain for the work. "All" = X3, X4 Pro and Plus.

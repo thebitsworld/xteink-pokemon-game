@@ -7,6 +7,16 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-01, v2.2.0 + unreleased Inkdex UI)
 
+- Plus tried on the unit 2026-12-02 (COM7): USB Drive works end to end (Windows sees "FreeInk SD Card", ~2.4 MB/s
+  writes, eject -> RTC-WDT restart -> COM7 back); Settings > System > Device > Standby before power off (30 min / 2 h /
+  8 h / never) shows. Plus internal RAM is the real limit, not static RAM: with USB Drive only 51 KB was free after boot
+  and Wi-Fi failed (esp_wifi_init ESP_ERR_NO_MEM). Fixed (0a119e216): epdiy line queues in PSRAM (344 lines each,
+  prefill 400; 128/250 in PSRAM gave "line buffer underrun" every refresh), epd_scan_lock + PlusFlashScanGuard so no
+  flash write overlaps a scan, I2S 4 DMA blocks: 129 KB free after boot, key page and xiaozhi (mic/speaker open) work.
+  `CMD:HEAP` over serial (test builds) prints internal/DMA/PSRAM. Not yet tried: Ask AI with a real key (owner pastes
+  one via the key page), talking to xiaozhi, read-aloud, refresh-time change from the bigger prefill, OTA during a
+  refresh. Do NOT move the render task's stack to PSRAM: it reads flash (esp_partition_read for UI strings /
+  hyphenation), which disables the cache.
 - Flash/RAM optimization researched 2026-12-02, not started, owner deferred it:
   [docs/development/memory-optimization-plan.md](docs/development/memory-optimization-plan.md) (measurements per device,
   options A-J, proposed order; first step waits for the owner's two choices on SD-card fonts).
@@ -393,6 +403,9 @@ is in git history (before 2026-10-08).
     ContentProtection's WolfsslCrypto.cpp (PSA RSA keygen on mbedTLS 4).
   - `libs/network/NimBLEIdf` (new, S31 only): NimBLE-Arduino's API subset on IDF's NimBLE host; BoardConfig.h's
     S31 `#error` for FREEINK_CAP_BLE_HID_HOST removed.
+  - EpdiyLcd: `epd_scan_lock()/epd_scan_unlock()` (lcd_driver.c/.h, taken in render_lcd.c lcd_do_update and
+    epd_push_pixels_lcd), line queues in PSRAM on the S31 (line_queue.c), S31 queue_len 344 (render.c),
+    `EpdiyLcdConfig::prefillLines` uint16_t (EpdiyLcd.h); BoardMetalioPlus prefill 400.
   - FreeInkUI `ListProps::endPadding` (lists/list.h): the trailing side's padding when it differs from
     `sidePadding` (Pokemon art rows pad the leading side only, so subtitles get the width).
   - `InputManager::pollFt6336u` sets `touchMovedBeyondTapReleaseSlop` like the other touch drivers (without it
