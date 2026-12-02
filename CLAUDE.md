@@ -7,6 +7,10 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-01, v2.2.0 + unreleased Inkdex UI)
 
+- **Build system decision (owner, 2026-12-03): stay on PlatformIO + Arduino, Metalio Plus included.** The ESP-IDF
+  move ([docs/development/esp-idf-migration-plan.md](docs/development/esp-idf-migration-plan.md)) is on hold, and the
+  Plus stays in this repo: a removal was tried on branch `chore/drop-metalio-plus` (local, kept unmerged) and dropped
+  the next day because the owner found a repo that helps support the Plus here.
 - Speaker volume and Wi-Fi switches (2026-12-02, ecff9b96a): `plusSpeakerVolume` (Settings > System > Device; volume
   keys = Up/Down on the assistant screen and while an answer is read aloud; a -/+ row on the assistant screen;
   `plusaudio::stepVolume`). `wifiRadioEnabled` (Settings > System > Wi-Fi, every reader) blocks `esp_wifi_start` via

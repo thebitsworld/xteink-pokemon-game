@@ -1,5 +1,8 @@
 # Moving the firmware from PlatformIO + Arduino to ESP-IDF
 
+> **On hold (owner, 2026-12-03):** the firmware stays on PlatformIO + Arduino for every device, the Plus included.
+> Kept for reference if the limits below come back.
+
 Plan written 2026-12-02. Not started. The owner chose:
 
 - **Staged, ending in pure ESP-IDF.** First the build moves to ESP-IDF with Arduino as a component. Then the Arduino
