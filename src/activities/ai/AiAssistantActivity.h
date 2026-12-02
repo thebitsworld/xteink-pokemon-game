@@ -40,6 +40,7 @@ class AiAssistantActivity final : public Activity {
   bool wifiStarted = false;
   bool sessionStarted = false;
   uint32_t enteredMs = 0;
+  uint32_t lastDrawMs = 0;
   std::string startError;
   AiVoice::View view;
   bool talking = false;

@@ -213,6 +213,7 @@ std::shared_ptr<AiTextJob> AiTextJob::Start(AiVendor vendor, const std::string& 
     *why = AiText("Not enough memory", "Không đủ bộ nhớ");
     return nullptr;
   }
+  job->self_ = job;
   const AiVendor voice = speak ? AiSpeakerFor(vendor) : AiVendor::kCount;
   if (voice != AiVendor::kCount && job->ring_.Ok()) job->speaker_.Start(&job->ring_);
   // The task holds the provider and a reference to the job until it ends.
@@ -232,15 +233,28 @@ std::shared_ptr<AiTextJob> AiTextJob::Start(AiVendor vendor, const std::string& 
 void AiTextJob::Run(std::unique_ptr<AiProvider> provider, std::string system, std::vector<AiMessage> messages,
                     AiVendor voice) {
   const int64_t t0 = esp_timer_get_time();
-  const bool tts = voice != AiVendor::kCount && speaker_.Running();
+  bool tts = voice != AiVendor::kCount && speaker_.Running();
+  if (tts) {
+    speak_running_ = true;
+    std::shared_ptr<AiTextJob> self = self_.lock();
+    if (!self || !AiRunTask("ai_speak", 32 * 1024, [self, voice]() { self->SpeakLoop(voice); })) {
+      speak_running_ = false;
+      tts = false;
+    }
+  }
   SentenceSplitter splitter;
-  std::string speak_error;
-  auto speak_ready = [&]() {
-    // Each finished sentence is read as soon as it is there (the text keeps streaming meanwhile).
+  splitter.SetCommaCut(40);  // the first sentence early, at a comma, so the voice starts sooner
+  bool firstQueued = false;
+  auto queue_ready = [&]() {
     std::string s;
-    while (splitter.Pop(&s) && !cancel_.load()) {
-      if (speak_error.empty() && !AiSpeak(voice, AiPlainText(s), &ring_, &cancel_, &speak_error)) {
-        ESP_LOGW(TAG, "read aloud stopped: %s", speak_error.c_str());
+    while (splitter.Pop(&s)) {
+      {
+        std::lock_guard<std::mutex> lock(speak_mu_);
+        speak_queue_.push_back(AiPlainText(s));
+      }
+      if (!firstQueued) {
+        firstQueued = true;
+        splitter.SetCommaCut(200);
       }
     }
   };
@@ -263,15 +277,26 @@ void AiTextJob::Run(std::unique_ptr<AiProvider> provider, std::string system, st
           }
           if (tts) {
             splitter.Push(delta);
-            speak_ready();
+            queue_ready();
           }
         },
         &cancel_);
     if (tts && !cancel_.load()) {
       const std::string rest = splitter.Flush();
-      if (!rest.empty() && speak_error.empty()) AiSpeak(voice, AiPlainText(rest), &ring_, &cancel_, &speak_error);
+      if (!rest.empty()) {
+        std::lock_guard<std::mutex> lock(speak_mu_);
+        speak_queue_.push_back(AiPlainText(rest));
+      }
     }
   }
+  // The text is complete: shown now; Wi-Fi stays up (phase not Done yet) until the last sentence's speech came.
+  {
+    std::lock_guard<std::mutex> lock(mu_);
+    snap_.textDone = true;
+    ++snap_.version;
+  }
+  speak_done_ = true;
+  while (speak_running_.load()) vTaskDelay(pdMS_TO_TICKS(50));
   speaker_.Finish();
   {
     std::lock_guard<std::mutex> lock(mu_);
@@ -286,6 +311,29 @@ void AiTextJob::Run(std::unique_ptr<AiProvider> provider, std::string system, st
            static_cast<int>((esp_timer_get_time() - t0) / 1000), error.empty() ? "" : "; error: ",
            error.c_str());  // the reason only: never a key
   --running_;
+}
+
+void AiTextJob::SpeakLoop(AiVendor voice) {
+  std::string speak_error;
+  while (!cancel_.load()) {
+    std::string sentence;
+    {
+      std::lock_guard<std::mutex> lock(speak_mu_);
+      if (!speak_queue_.empty()) {
+        sentence = std::move(speak_queue_.front());
+        speak_queue_.erase(speak_queue_.begin());
+      }
+    }
+    if (sentence.empty()) {
+      if (speak_done_.load()) break;
+      vTaskDelay(pdMS_TO_TICKS(30));
+      continue;
+    }
+    if (speak_error.empty() && !AiSpeak(voice, sentence, &ring_, &cancel_, &speak_error)) {
+      ESP_LOGW(TAG, "read aloud stopped: %s", speak_error.c_str());
+    }
+  }
+  speak_running_ = false;
 }
 
 AiTextJob::Snapshot AiTextJob::Get() const {

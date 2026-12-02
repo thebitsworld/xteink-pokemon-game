@@ -33,8 +33,10 @@ constexpr size_t kMaxLines = 40;
 // What is written goes into the BSP's 2 s queue, which plays on through a refresh.
 // xiaozhi sends its voice about as fast as it plays, with pauses between
 // sentences (seen on the device: 30 s of voice over ~40 s), so the margin is wide.
-constexpr size_t kPrebuffer = 16000 * 2;      // 2 s
-constexpr size_t kRebuffer = 16000 * 15 / 10; // 1.5 s
+// xteink-pokemon: 0.8 s / 0.6 s (inkdesk 2 s / 1.5 s): the answer started too late; PlusAudio's 2 s PSRAM queue
+// still plays on through a panel refresh.
+constexpr size_t kPrebuffer = 16000 * 8 / 10;  // 0.8 s
+constexpr size_t kRebuffer = 16000 * 6 / 10;   // 0.6 s
 // Mid-answer the amplifier stays on through a pause up to this long.
 constexpr int64_t kMidAnswerQuietUs = 8000 * 1000;
 constexpr const char* kGeminiLiveUrl =

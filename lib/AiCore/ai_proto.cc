@@ -614,7 +614,7 @@ bool SentenceSplitter::Pop(std::string* sentence) {
                    buf_[i + 3] == ' ') {
             end = true;
             cut = i + 3;
-        } else if (c == ',' && i >= 200 && i + 1 < buf_.size() && buf_[i + 1] == ' ') {
+        } else if (c == ',' && i >= comma_cut_ && i + 1 < buf_.size() && buf_[i + 1] == ' ') {
             end = true;
         }
         if (!end) continue;

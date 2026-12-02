@@ -9334,7 +9334,7 @@ void EpubReaderActivity::openAskAiMenu(const bool returnToReaderMenu) {
   pauseReadingPaceTimer("ask_ai_menu");
   startActivityForResult(
       std::make_unique<OptionSelectionActivity>(renderer, mappedInput, "AskAi", StrId::STR_ASK_AI, std::move(options),
-                                                0, true, true),
+                                                0xFF, true, true),  // a plain menu: nothing marked "Selected"
       [this, returnToReaderMenu](const ActivityResult& result) {
         resumeReadingPaceTimer("ask_ai_menu_return");
         if (result.isCancelled) {

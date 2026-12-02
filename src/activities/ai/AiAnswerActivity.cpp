@@ -18,7 +18,21 @@
 
 namespace {
 // While the answer streams the page is redrawn at most this often (an e-ink refresh per token would flicker).
-constexpr uint32_t kStreamRedrawMs = 1500;
+constexpr uint32_t kStreamRedrawMs = 1000;
+
+// The answer so far up to its last finished sentence (an end mark followed by a space, or a line break), so the
+// page grows by sentences rather than by a few words at a time. Empty when no sentence is finished yet.
+size_t lastSentenceEnd(const std::string& text) {
+  for (size_t i = text.size(); i-- > 0;) {
+    const char c = text[i];
+    if (c == '\n') return i + 1;
+    if ((c == '.' || c == '!' || c == '?' || c == ':' || c == ';') && i + 1 < text.size() &&
+        (text[i + 1] == ' ' || text[i + 1] == '\n')) {
+      return i + 1;
+    }
+  }
+  return 0;
+}
 }  // namespace
 
 AiAnswerActivity::AiAnswerActivity(GfxRenderer& renderer, MappedInputManager& input, std::string title,
@@ -139,13 +153,19 @@ void AiAnswerActivity::loop() {
     const AiTextJob::Snapshot snap = job->Get();
     const uint32_t now = millis();
     const bool done = snap.phase == AiTextJob::Phase::Done;
-    if (snap.version != seenVersion && (done || now - lastDrawMs >= kStreamRedrawMs)) {
+    const bool complete = done || snap.textDone;
+    // While it streams, only whole sentences: redraw when another one is finished.
+    const size_t shownLen = complete ? snap.text.size() : lastSentenceEnd(snap.text);
+    const bool grew = shownLen != shownTextLen || complete != shownComplete || !snap.error.empty();
+    if (snap.version != seenVersion && grew && (done || now - lastDrawMs >= kStreamRedrawMs)) {
       seenVersion = snap.version;
+      shownTextLen = shownLen;
+      shownComplete = complete;
       lastDrawMs = now;
       {
         RenderLock lock;
-        if (!snap.text.empty()) {
-          std::string shown = snap.text;
+        if (shownLen > 0) {
+          std::string shown = snap.text.substr(0, shownLen);
           if (!snap.error.empty()) shown += "\n\n" + snap.error;
           setText(std::move(shown));
         } else if (!snap.error.empty()) {

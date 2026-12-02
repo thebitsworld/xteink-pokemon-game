@@ -56,6 +56,7 @@ class AiTextJob {
     std::string error;  // why it failed
     Phase phase = Phase::Connecting;
     bool speaking = false;
+    bool textDone = false;  // the whole answer is in (reading aloud may go on)
     int version = 0;  // counted up on every change
   };
   /** Start asking `vendor`; with `speak` the answer is also read aloud (when someone can). Null if it could not start. */
@@ -74,6 +75,14 @@ class AiTextJob {
  private:
   AiTextJob() : ring_(16000 * 90) {}  // 90 s of speech queued at most (PSRAM)
   void Run(std::unique_ptr<AiProvider> provider, std::string system, std::vector<AiMessage> messages, AiVendor voice);
+  // Reading aloud runs beside the text stream: Run() queues finished sentences, SpeakLoop() turns each into speech
+  // (an HTTPS request per sentence), so a slow voice never holds the text back.
+  void SpeakLoop(AiVendor voice);
+  std::mutex speak_mu_;
+  std::vector<std::string> speak_queue_;
+  std::atomic<bool> speak_done_{false};      // no more sentences will come
+  std::atomic<bool> speak_running_{false};
+  std::weak_ptr<AiTextJob> self_;
   mutable std::mutex mu_;
   Snapshot snap_;
   std::atomic<bool> cancel_{false};

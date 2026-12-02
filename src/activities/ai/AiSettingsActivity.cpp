@@ -188,7 +188,7 @@ void AiSettingsActivity::askRemoveKey(const uint8_t vendorIndex) {
   const AiVendor vendor = static_cast<AiVendor>(vendorIndex);
   std::vector<std::string> options = {tr(STR_AI_KEEP_KEY), tr(STR_AI_REMOVE_KEY)};
   startActivityForResult(std::make_unique<OptionSelectionActivity>(renderer, mappedInput, "AiKey", StrId::STR_AI,
-                                                                   std::move(options), 0, false, true),
+                                                                   std::move(options), 0xFF, false, true),
                          [this, vendor](const ActivityResult& result) {
                            if (!result.isCancelled && std::get<OptionSelectionResult>(result.data).index == 1) {
                              AiConfig::Get().ClearKey(vendor);

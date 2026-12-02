@@ -139,9 +139,12 @@ public:
     bool Pop(std::string* sentence);
     /** What is left (the stream ended). */
     std::string Flush();
+    /** Text without an end mark is cut at a comma past this many bytes (default 200). */
+    void SetCommaCut(size_t bytes) { comma_cut_ = bytes; }
 
 private:
     std::string buf_;
+    size_t comma_cut_ = 200;
 };
 
 /** Linear sample rate conversion of a stream (16 kHz mic to 24 kHz, 24 kHz voices to 16 kHz). */

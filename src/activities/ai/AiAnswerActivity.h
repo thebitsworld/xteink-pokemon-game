@@ -32,6 +32,8 @@ class AiAnswerActivity final : public Activity {
   bool wifiStarted = false;
   bool doneSeen = false;
   int seenVersion = -1;
+  size_t shownTextLen = 0;     // how much of the answer the page shows (whole sentences while it streams)
+  bool shownComplete = false;
   uint32_t lastDrawMs = 0;
   std::string text;    // what the page shows: the answer, or a status / error line
   std::string footer;  // "Answered by Claude · claude-haiku-5-5"

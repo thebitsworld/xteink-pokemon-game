@@ -141,8 +141,12 @@ void AiAssistantActivity::loop() {
 
   if (voice) {
     const AiVoice::View v = voice->Get();
-    if (v.version != view.version) {
+    // A new state redraws at once; transcript pieces at most every 1.5 s (each redraw is a panel refresh, which
+    // also competes with the speaker for the CPU).
+    const bool stateChanged = v.state != view.state || v.error != view.error || v.code != view.code;
+    if (v.version != view.version && (stateChanged || millis() - lastDrawMs >= 1500)) {
       view = v;
+      lastDrawMs = millis();
       requestUpdate();
     }
     AiVoice::ToolCall call;
