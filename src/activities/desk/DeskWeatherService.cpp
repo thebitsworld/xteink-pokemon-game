@@ -1,4 +1,5 @@
 #include "DeskWeatherService.h"
+#include "WifiControl.h"
 
 #if CROSSINK_DESK
 
@@ -79,6 +80,7 @@ Result wifiUp(bool& started) {
   return Result::Ok;  // the simulator uses the host's network directly
 #endif
   if (hasActiveStationWifiConnection()) return Result::Ok;
+  if (!wifictl::allowed()) return Result::WifiFailed;  // switched off in Settings
   const std::string ssid = WIFI_STORE.getLastConnectedSsid();
   const auto credential = ssid.empty() ? std::nullopt : WIFI_STORE.findCredential(ssid);
   if (!credential) return Result::NoSavedWifi;
@@ -96,6 +98,7 @@ Result wifiUp(bool& started) {
 }
 
 void wifiDown() {
+  if (wifictl::stayConnected()) return;  // the quick panel's "stay connected"
   WiFi.disconnect(true);
   delay(30);
   WiFi.mode(WIFI_OFF);

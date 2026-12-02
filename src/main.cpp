@@ -102,6 +102,7 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #include "BluetoothInput.h"
 #include "activities/RenderLock.h"
 #include "CrossPointSettings.h"
+#include "WifiControl.h"
 #include "CrossPointState.h"
 #include "DeviceCapabilities.h"
 #include "FeatureToggles.h"
@@ -1399,6 +1400,7 @@ void enterDeepSleep(bool fromTimeout) {
     return;
   }
 #endif
+  wifictl::forgetStayConnected();
 #if FREEINK_DEVICE_METALIO_PLUS
   {
     static constexpr uint32_t kStandbyPowerOffS[] = {30 * 60, 2 * 3600, 8 * 3600, 0};

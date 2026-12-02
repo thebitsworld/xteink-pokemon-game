@@ -663,6 +663,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // 1 = 2 h, 2 = 8 h, 3 = never. Inside the standby Power wakes the reader in about a second; after a power-off it
   // cold-boots.
   uint8_t plusStandbyPowerOff = 0;
+  // xteink-pokemon (Metalio Plus): speaker volume in percent (steps of 10), read aloud and the voice assistant.
+  uint8_t plusSpeakerVolume = 70;
+  // xteink-pokemon: Settings > System > Wi-Fi. Off blocks every start of the radio (src/WifiControl.h).
+  uint8_t wifiRadioEnabled = 1;
   char deskCity[48] = "";          // weather place by name; empty = locate by IP
   uint8_t deskAirQuality = 1;      // AQI / PM2.5 on the weather card
   char deskPcAddress[64] = "";     // PC agent "host:port"; empty = find it by mDNS

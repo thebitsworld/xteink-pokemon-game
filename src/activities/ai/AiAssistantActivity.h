@@ -45,9 +45,11 @@ class AiAssistantActivity final : public Activity {
   bool talking = false;
   bool touchTalk = false;
   Rect talkButton;
+  Rect volumeDown, volumeUp;  // the "-  Volume 70%  +" row above the talk button
   Rect header;
 
   void setTalk(bool down);
+  void stepVolume(int steps);
   std::string runTool(const AiVoice::ToolCall& call, bool* error);
 };
 

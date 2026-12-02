@@ -16,6 +16,7 @@
 #include <esp_log.h>
 #include <esp_timer.h>
 
+#include "WifiControl.h"
 #include "WifiCredentialStore.h"
 
 #define TAG "AiNet"
@@ -333,6 +334,8 @@ void AiWebSocket::Close() {
 std::string AiWifiBegin(bool* started) {
     *started = false;
     if (WiFi.status() == WL_CONNECTED) return {};
+    if (!wifictl::allowed()) return AiText("Wi-Fi is off: turn it on in Settings > System",
+                                           "Wi-Fi đang tắt: bật trong Cài đặt > Hệ thống");
     const std::string ssid = WIFI_STORE.getLastConnectedSsid();
     const auto credential = ssid.empty() ? std::nullopt : WIFI_STORE.findCredential(ssid);
     if (!credential) return AiText("No saved Wi-Fi network: join one in Settings first",

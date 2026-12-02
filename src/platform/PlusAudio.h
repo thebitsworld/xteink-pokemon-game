@@ -36,8 +36,10 @@ bool playFinish(uint32_t timeoutMs);
 
 /** Peak level since the last call, 0..100, of what is played, else of what is captured. */
 int level();
-/** Software volume 0..100 (applied as (v/100)^2). Default 70. */
+/** Software volume 0..100 (applied as (v/100)^2). open() takes Settings' plusSpeakerVolume. */
 void setVolume(int percent);
 int volume();
+/** Volume up or down by `steps` x 10 %, saved to Settings and applied at once; returns the new percent. */
+int stepVolume(int steps);
 
 }  // namespace plusaudio

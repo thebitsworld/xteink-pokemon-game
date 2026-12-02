@@ -321,7 +321,11 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                         {StrId::STR_PLUS_STANDBY_30MIN, StrId::STR_PLUS_STANDBY_2H, StrId::STR_PLUS_STANDBY_8H,
                          StrId::STR_PLUS_STANDBY_NEVER},
                         "plusStandbyPowerOff", StrId::STR_CAT_SYSTEM));
+  add(SettingInfo::Value(StrId::STR_PLUS_SPEAKER_VOLUME, &CrossPointSettings::plusSpeakerVolume, {0, 100, 10},
+                         "plusSpeakerVolume", StrId::STR_CAT_SYSTEM));
 #endif
+  add(SettingInfo::Toggle(StrId::STR_WIFI_RADIO, &CrossPointSettings::wifiRadioEnabled, "wifiRadioEnabled",
+                          StrId::STR_CAT_SYSTEM));
   add(SettingInfo::Toggle(StrId::STR_CUSTOM_BOOTSCREEN, &CrossPointSettings::customBootscreenEnabled,
                           "customBootscreenEnabled", StrId::STR_CAT_SYSTEM));
   add(SettingInfo::Toggle(StrId::STR_SHOW_HIDDEN_FILES, &CrossPointSettings::showHiddenFiles, "showHiddenFiles",

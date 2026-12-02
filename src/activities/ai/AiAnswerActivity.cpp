@@ -12,7 +12,9 @@
 #include "ai/ai_setup.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
+#include "CrossPointSettings.h"
 #include "fontIds.h"
+#include "platform/PlusAudio.h"
 
 namespace {
 // While the answer streams the page is redrawn at most this often (an e-ink refresh per token would flicker).
@@ -162,6 +164,18 @@ void AiAnswerActivity::loop() {
     }
   }
 
+  // Reading aloud: the volume keys (Up/Down on the Metalio Plus) change the volume, shown in the footer.
+  if (job && plusaudio::available() && job->Get().speaking) {
+    int steps = 0;
+    if (mappedInput.wasPressed(MappedInputManager::Button::Up)) steps = 1;
+    if (mappedInput.wasPressed(MappedInputManager::Button::Down)) steps = -1;
+    if (steps != 0) {
+      plusaudio::stepVolume(steps);
+      requestUpdate();
+      return;
+    }
+  }
+
   const auto swipe = mappedInput.wasSwipe();
   if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Left) {
     turn(1);
@@ -183,6 +197,9 @@ void AiAnswerActivity::render(RenderLock&&) {
     renderer.drawText(UI_10_FONT_ID, body.x, body.y + static_cast<int>(i) * lineHeight, lines[i].c_str());
   }
   std::string foot = footer;
+  if (job && plusaudio::available() && job->Get().speaking) {
+    foot += std::string("  ") + tr(STR_VOLUME) + " " + std::to_string(SETTINGS.plusSpeakerVolume) + "%";
+  }
   if (page > 0 || nextOffset < text.size()) foot += "  (" + std::to_string(page + 1) + ")";
   renderer.drawText(SMALL_FONT_ID, body.x, body.y + body.height + UITheme::getInstance().getMetrics().verticalSpacing,
                     foot.c_str());

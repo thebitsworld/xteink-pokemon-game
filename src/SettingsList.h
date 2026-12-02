@@ -614,7 +614,7 @@ inline SettingInfo buildSideButtonActionSetting(const StrId nameId, uint8_t Cros
 //
 // UI consumers own their descriptors; persistence visits and releases each entry.
 // Counts include conditional publisher-font, touch and slide-switch entries.
-// This fork adds 8 entries to upstream's 112 (3 Slideshow, 2 Pokemon, 3 feature switches: Pokemon,
+// This fork adds 9 entries (the Wi-Fi switch is the 9th) to upstream's 112 (3 Slideshow, 2 Pokemon, 3 feature switches: Pokemon,
 // Applications, Slideshow), plus Bluetooth and Desk where built. Keep it exact: one entry too many
 // doubles the vector - the simulator smoke test checks it.
 #if CROSSINK_BLUETOOTH
@@ -623,7 +623,7 @@ inline constexpr size_t BLUETOOTH_SETTINGS_COUNT = 1;
 inline constexpr size_t BLUETOOTH_SETTINGS_COUNT = 0;
 #endif
 #if FREEINK_DEVICE_METALIO_PLUS
-inline constexpr size_t PLUS_SETTINGS_COUNT = 1;  // standby before power off (SettingsList.cpp)
+inline constexpr size_t PLUS_SETTINGS_COUNT = 2;  // standby before power off, speaker volume (SettingsList.cpp)
 #else
 inline constexpr size_t PLUS_SETTINGS_COUNT = 0;
 #endif
@@ -634,10 +634,10 @@ inline constexpr size_t DESK_SETTINGS_COUNT = 0;
 #endif
 #if CROSSINK_SCALABLE_FONTS
 inline constexpr size_t BASE_SETTINGS_CAPACITY =
-    118 + (CROSSINK_APP_CAP_TOUCH ? 5 : 0) + BLUETOOTH_SETTINGS_COUNT + DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT;
+    119 + (CROSSINK_APP_CAP_TOUCH ? 5 : 0) + BLUETOOTH_SETTINGS_COUNT + DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT;
 #else
 inline constexpr size_t BASE_SETTINGS_CAPACITY =
-    117 + (CROSSINK_APP_CAP_TOUCH ? 5 : 0) + BLUETOOTH_SETTINGS_COUNT + DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT;
+    118 + (CROSSINK_APP_CAP_TOUCH ? 5 : 0) + BLUETOOTH_SETTINGS_COUNT + DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT;
 #endif
 
 #if FREEINK_DEVICE_PICCO
@@ -1143,6 +1143,7 @@ inline std::vector<SettingInfo> buildSystemSettingsParentList(const std::vector<
 #endif
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_READING_STATS, SettingAction::SystemReadingStats));
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_SYSTEM_ADVANCED, SettingAction::SystemAdvanced));
+  addSettingByName(systemSettings, allSettings, StrId::STR_WIFI_RADIO);
   systemSettings.push_back(SettingInfo::Action(StrId::STR_WIFI_NETWORKS, SettingAction::Network));
 #if CROSSINK_BLUETOOTH
   systemSettings.push_back(SettingInfo::Action(StrId::STR_BLUETOOTH, SettingAction::Bluetooth));
@@ -1177,6 +1178,7 @@ inline std::vector<SettingInfo> buildSystemDeviceSettingsList(const std::vector<
   addSettingByName(settings, allSettings, StrId::STR_TIME_TO_SLEEP);
 #if FREEINK_DEVICE_METALIO_PLUS
   addSettingByName(settings, allSettings, StrId::STR_PLUS_STANDBY_POWER_OFF);
+  addSettingByName(settings, allSettings, StrId::STR_PLUS_SPEAKER_VOLUME);
 #endif
   addSettingByName(settings, allSettings, StrId::STR_CUSTOM_BOOTSCREEN);
   settings.push_back(SettingInfo::Action(StrId::STR_LANGUAGE, SettingAction::Language));

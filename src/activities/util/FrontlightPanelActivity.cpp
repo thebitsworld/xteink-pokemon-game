@@ -28,6 +28,7 @@
 #include "components/icons/readingStatsIcons.h"
 #include "components/icons/tablerIcons.h"
 #include "components/icons/touchscreenStateIcons.h"
+#include "WifiControl.h"
 #include "util/ReaderBookProgress.h"
 
 namespace fui = freeink::ui;
@@ -272,7 +273,7 @@ void FrontlightPanelActivity::closeSyncDialog() {
 }
 
 void FrontlightPanelActivity::activateQuickAction(const int index) {
-  if (index < 0 || index >= 5) return;
+  if (index < 0 || index >= 6) return;
   if (index == 0 && !context.showReadingStatsAction) return;
   drawerState.selectedAction = static_cast<int8_t>(index);
   switch (index) {
@@ -293,6 +294,14 @@ void FrontlightPanelActivity::activateQuickAction(const int index) {
     case 4:
       toggleReaderTouchscreen();
       return;
+    case 5: {
+      // xteink-pokemon: Wi-Fi stays connected (or goes off) until the button is pressed again.
+      const std::string message = wifictl::toggleStayConnected();
+      BookActions::drawToast(renderer, message.c_str());
+      delay(800);
+      requestUpdate();
+      return;
+    }
   }
 }
 
@@ -490,12 +499,13 @@ void FrontlightPanelActivity::buildPanelScreen(UiApp::ScreenType& screen) {
   simulatorActionBarTop = actionBar.y;
 #endif
   const bool showStats = context.showReadingStatsAction;
-  const int16_t slotCount = showStats ? 5 : 4;
+  const int16_t slotCount = showStats ? 6 : 5;
   const int16_t slotWidth = static_cast<int16_t>(actionBar.width / slotCount);
-  const std::array<fui::BitmapRef, 5> icons = {
+  const std::array<fui::BitmapRef, 6> icons = {
       fui::bitmapFromIcon(icon_reading_stats_24), fui::bitmapFromIcon(icon_transfer_24),
       fui::bitmapFromIcon(icon_tabler_moon_filled_24), fui::bitmapFromIcon(icon_sliders_horizontal_24),
-      fui::bitmapFromIcon(SETTINGS.disableReaderTouchscreen ? icon_device_tablet_off_24 : icon_device_tablet_24)};
+      fui::bitmapFromIcon(SETTINGS.disableReaderTouchscreen ? icon_device_tablet_off_24 : icon_device_tablet_24),
+      fui::bitmapFromIcon(icon_wifi_24)};
   for (int16_t slotIndex = 0; slotIndex < slotCount; ++slotIndex) {
     const int16_t i = showStats ? slotIndex : slotIndex + 1;
     const int16_t x = static_cast<int16_t>(actionBar.x + slotIndex * slotWidth);
@@ -503,6 +513,13 @@ void FrontlightPanelActivity::buildPanelScreen(UiApp::ScreenType& screen) {
     const fui::Rect slot{x, actionBar.y, width, actionBar.height};
     screen.frame().hit(slot, ACTION_QUICK, i);
     screen.target().bitmap(slot, icons[static_cast<size_t>(i)], fui::BitmapMode::Center);
+    // xteink-pokemon: the Wi-Fi button is underlined while "stay connected" is on.
+    if (i == 5 && wifictl::stayConnected()) {
+      const int16_t barW = static_cast<int16_t>(std::min<int>(slot.width / 2, 28));
+      screen.target().fill(fui::Rect{static_cast<int16_t>(slot.x + (slot.width - barW) / 2),
+                                     static_cast<int16_t>(slot.bottom() - 6), barW, 3},
+                           fui::Paint::solid(fui::Color::Black));
+    }
   }
   screen.target().fill(fui::Rect{actionBar.x, actionBar.y, actionBar.width, 1}, fui::Paint::solid(fui::Color::Black));
 

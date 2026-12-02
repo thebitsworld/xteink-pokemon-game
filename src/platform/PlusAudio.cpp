@@ -6,6 +6,8 @@
 #if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
 
 #include <MetalioPlusBoard.h>
+
+#include "CrossPointSettings.h"
 #include <driver/i2s_std.h>
 #include <driver/uart.h>
 #include <esp_heap_caps.h>
@@ -439,6 +441,7 @@ esp_err_t OpenOnce() {
 
 bool open() {
     std::lock_guard<std::mutex> lock(s_api);
+    s_volume.store(std::clamp<int>(SETTINGS.plusSpeakerVolume, 0, 100));
     if (s_open.load()) return true;
     const int64_t t0 = esp_timer_get_time();
     esp_err_t err = OpenOnce();
@@ -558,6 +561,14 @@ int volume() {
     return s_volume.load();
 }
 
+int stepVolume(int steps) {
+    const int next = std::clamp(static_cast<int>(SETTINGS.plusSpeakerVolume) + steps * 10, 0, 100);
+    SETTINGS.plusSpeakerVolume = static_cast<uint8_t>(next);
+    SETTINGS.saveToFile();
+    s_volume.store(next);
+    return next;
+}
+
 } // namespace plusaudio
 
 #else  // not the Plus
@@ -577,6 +588,7 @@ bool playFinish(uint32_t) { return true; }
 int level() { return 0; }
 void setVolume(int) {}
 int volume() { return 0; }
+int stepVolume(int) { return 0; }
 }  // namespace plusaudio
 
 #endif

@@ -12,10 +12,12 @@
 #include "ai/ai_config.h"
 #include "ai/ai_net.h"
 #include "ai/ai_setup.h"
+#include "CrossPointSettings.h"
 #include "clippings/ClippingsManager.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "platform/PlusAudio.h"
 #include "util/QrUtils.h"
 
 namespace {
@@ -59,6 +61,11 @@ void AiAssistantActivity::onExit() {
   bt::resumeAfterWifi(&noJobRunning);
   AiConfig::Get().Flush();
   Activity::onExit();
+}
+
+void AiAssistantActivity::stepVolume(const int steps) {
+  plusaudio::stepVolume(steps);
+  requestUpdate();
 }
 
 void AiAssistantActivity::setTalk(const bool down) {
@@ -146,6 +153,20 @@ void AiAssistantActivity::loop() {
     }
   }
 
+  // Volume: the reader's volume keys (Up/Down) or the - / + of the volume row.
+  if (mappedInput.wasPressed(MappedInputManager::Button::Up)) stepVolume(1);
+  if (mappedInput.wasPressed(MappedInputManager::Button::Down)) stepVolume(-1);
+  {
+    int tx = 0, ty = 0;
+    if (mappedInput.wasScreenTapped(tx, ty)) {
+      const auto inside = [tx, ty](const Rect& r) {
+        return tx >= r.x && tx < r.x + r.width && ty >= r.y && ty < r.y + r.height;
+      };
+      if (inside(volumeDown)) stepVolume(-1);
+      if (inside(volumeUp)) stepVolume(1);
+    }
+  }
+
   // Push to talk: the on-screen button (touch) or Confirm held.
   const bool live = voice && view.state != AiVoice::State::kConnecting && view.state != AiVoice::State::kActivation &&
                     view.state != AiVoice::State::kError && view.state != AiVoice::State::kIdle;
@@ -200,7 +221,22 @@ void AiAssistantActivity::render(RenderLock&&) {
   const int buttonH = std::max(lh * 3, 90);
   talkButton = Rect{safe.x + side, safe.y + safe.height - metrics.buttonHintsHeight - buttonH - metrics.verticalSpacing,
                     width, buttonH};
-  const int bottom = talkButton.y - metrics.verticalSpacing;
+  // The volume row: "-   Volume 70%   +", above the talk button.
+  const int volH = std::max(lh * 2, 60);
+  const int volY = talkButton.y - metrics.verticalSpacing - volH;
+  volumeDown = Rect{safe.x + side, volY, volH * 2, volH};
+  volumeUp = Rect{safe.x + side + width - volH * 2, volY, volH * 2, volH};
+  renderer.drawRect(volumeDown.x, volumeDown.y, volumeDown.width, volumeDown.height, true);
+  renderer.drawRect(volumeUp.x, volumeUp.y, volumeUp.width, volumeUp.height, true);
+  const int midY = volY + (volH - renderer.getLineHeight(UI_12_FONT_ID)) / 2;
+  renderer.drawText(UI_12_FONT_ID, volumeDown.x + (volumeDown.width - renderer.getTextWidth(UI_12_FONT_ID, "-")) / 2,
+                    midY, "-", true, EpdFontFamily::BOLD);
+  renderer.drawText(UI_12_FONT_ID, volumeUp.x + (volumeUp.width - renderer.getTextWidth(UI_12_FONT_ID, "+")) / 2, midY,
+                    "+", true, EpdFontFamily::BOLD);
+  char volumeText[40];
+  std::snprintf(volumeText, sizeof(volumeText), "%s %d%%", tr(STR_VOLUME), static_cast<int>(SETTINGS.plusSpeakerVolume));
+  renderer.drawCenteredText(UI_10_FONT_ID, volY + (volH - lh) / 2, volumeText);
+  const int bottom = volY - metrics.verticalSpacing;
 
   if (voice && view.state == AiVoice::State::kActivation) {
     // The code, large, and where to type it; a QR code to the site.
@@ -248,7 +284,7 @@ void AiAssistantActivity::render(RenderLock&&) {
                             label, !talking, EpdFontFamily::BOLD);
 
   const auto hints = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), AiText("Hold: talk", "Giữ: nói"),
-                                           "", "");
+                                           tr(STR_VOLUME), tr(STR_VOLUME));
   GUI.drawButtonHints(renderer, hints.btn1, hints.btn2, hints.btn3, hints.btn4);
   renderer.displayBuffer();
 }
