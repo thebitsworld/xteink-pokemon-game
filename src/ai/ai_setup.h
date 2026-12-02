@@ -13,3 +13,7 @@ const char* aiLanguageCode(int i);
 const char* aiLanguageName(int i);
 // The English name of a code ("" = unknown).
 const char* aiLanguageNameOf(const std::string& code);
+
+// Who answers, for a "Change AI" chip: "Gemini · gemini-3-flash · Low" (typed questions) or the assistant's vendor and
+// live model (voice).
+std::string aiPickSummary(bool voice);

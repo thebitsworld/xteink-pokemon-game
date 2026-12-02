@@ -6,6 +6,7 @@
 
 #include <algorithm>
 
+#include "AiSettingsActivity.h"
 #include "BluetoothInput.h"
 #include "ai/ai_config.h"
 #include "ai/ai_net.h"
@@ -42,27 +43,52 @@ AiAnswerActivity::AiAnswerActivity(GfxRenderer& renderer, MappedInputManager& in
 void AiAnswerActivity::onEnter() {
   Activity::onEnter();
   aiPrepare();
-  starts.assign(1, 0);
-  const AiVendor vendor = AiConfig::Get().TextProvider();
-  footer = std::string(tr(STR_AI_ANSWERED_BY)) + " " + AiVendorName(vendor) + " - " + AiConfig::Get().Model(vendor);
-
-  std::string why;
   // Wi-Fi does not start beside the Bluetooth radio on the X4 Pro (ESP_ERR_NO_MEM): paused as Desk does.
   bt::pauseForWifi();
-  why = AiWifiBegin(&wifiStarted);
+  startJob();
+}
+
+// Asks the question (again, after "Change AI") with the AI chosen now. The question is kept for that.
+void AiAnswerActivity::startJob() {
+  if (job) job->Cancel();
+  job.reset();
+  doneSeen = false;
+  seenVersion = -1;
+  shownTextLen = 0;
+  shownComplete = false;
+  page = 0;
+  starts.assign(1, 0);
+  const AiVendor vendor = AiConfig::Get().TextProvider();
+  picked = aiPickSummary(false);
+  footer = std::string(tr(STR_AI_ANSWERED_BY)) + " " + picked;
+
+  std::string why = AiWifiBegin(&wifiStarted);
   if (why.empty()) {
     const std::vector<AiMessage> messages = {{true, question}};
     job = AiTextJob::Start(vendor, AiSystemPrompt(), messages, AiConfig::Get().ReadAloud(), &why);
   }
-  question.clear();
-  question.shrink_to_fit();
-  if (!job) {
-    doneSeen = true;
-    setText(why);
-  } else {
-    setText(tr(STR_AI_CONNECTING));
+  {
+    RenderLock lock;
+    if (!job) {
+      doneSeen = true;
+      setText(why);
+    } else {
+      setText(tr(STR_AI_CONNECTING));
+    }
   }
   requestUpdate();
+}
+
+void AiAnswerActivity::openPicker() {
+  startActivityForResult(
+      std::make_unique<AiSettingsActivity>(renderer, mappedInput, AiSettingsActivity::Mode::PickText),
+      [this](const ActivityResult&) {
+        if (aiPickSummary(false) != picked) {
+          startJob();
+        } else {
+          requestUpdate();
+        }
+      });
 }
 
 void AiAnswerActivity::onExit() {
@@ -143,9 +169,16 @@ void AiAnswerActivity::turn(const int direction) {
 
 void AiAnswerActivity::loop() {
   if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
-      mappedInput.wasReleased(MappedInputManager::Button::Confirm) ||
       TouchHeaderBackButton::wasTapped(mappedInput, header)) {
     finish();
+    return;
+  }
+  // "Answered by Gemini · ... ›" (a tap) or Confirm: change who answers, then ask again.
+  int tx = 0, ty = 0;
+  if (mappedInput.wasReleased(MappedInputManager::Button::Confirm) ||
+      (mappedInput.wasScreenTapped(tx, ty) && ty >= footerRect.y - 8 && ty < footerRect.y + footerRect.height + 8 &&
+       tx >= footerRect.x && tx < footerRect.x + footerRect.width)) {
+    openPicker();
     return;
   }
 
@@ -216,15 +249,23 @@ void AiAnswerActivity::render(RenderLock&&) {
   for (size_t i = 0; i < lines.size(); ++i) {
     renderer.drawText(UI_10_FONT_ID, body.x, body.y + static_cast<int>(i) * lineHeight, lines[i].c_str());
   }
-  std::string foot = footer;
+  // The page and the volume first, then who answered (cut to fit) and "›": a tap changes the AI.
+  std::string foot;
+  if (page > 0 || nextOffset < text.size()) foot += "(" + std::to_string(page + 1) + ")  ";
   if (job && plusaudio::available() && job->Get().speaking) {
-    foot += std::string("  ") + tr(STR_VOLUME) + " " + std::to_string(SETTINGS.plusSpeakerVolume) + "%";
+    foot += std::string(tr(STR_VOLUME)) + " " + std::to_string(SETTINGS.plusSpeakerVolume) + "%  ";
   }
-  if (page > 0 || nextOffset < text.size()) foot += "  (" + std::to_string(page + 1) + ")";
-  renderer.drawText(SMALL_FONT_ID, body.x, body.y + body.height + UITheme::getInstance().getMetrics().verticalSpacing,
-                    foot.c_str());
+  foot += footer;
+  const int footY = body.y + body.height + UITheme::getInstance().getMetrics().verticalSpacing;
+  const char* arrow = "\xE2\x80\xBA";
+  const int arrowW = renderer.getTextWidth(SMALL_FONT_ID, arrow);
+  renderer.drawText(SMALL_FONT_ID, body.x, footY,
+                    renderer.truncatedText(SMALL_FONT_ID, foot.c_str(), body.width - arrowW - 12).c_str());
+  renderer.drawText(SMALL_FONT_ID, body.x + body.width - arrowW, footY, arrow);
+  footerRect = Rect{body.x, footY, body.width, renderer.getLineHeight(SMALL_FONT_ID)};
   const auto hints =
-      mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), "", tr(STR_PREV_PAGE), tr(STR_NEXT_PAGE));
+      mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), tr(STR_AI_CHANGE), tr(STR_PREV_PAGE),
+                            tr(STR_NEXT_PAGE));
   GUI.drawButtonHints(renderer, hints.btn1, hints.btn2, hints.btn3, hints.btn4);
   renderer.displayBuffer();
 }

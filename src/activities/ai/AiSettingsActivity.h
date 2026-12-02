@@ -4,6 +4,7 @@
 
 #include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
+#include <ai_proto.h>
 
 #include <atomic>
 #include <memory>
@@ -18,7 +19,10 @@
 // (AiKeyPageActivity) and updating each vendor's model list over Wi-Fi.
 class AiSettingsActivity final : public Activity {
  public:
-  AiSettingsActivity(GfxRenderer& renderer, MappedInputManager& input);
+  // Full: Settings > System > AI. PickText / PickVoice: "Change AI" from the Ask AI menu, the answer screen or the
+  // assistant screen - only who answers (typed questions or the voice assistant), its model and thinking level.
+  enum class Mode : uint8_t { Full, PickText, PickVoice };
+  AiSettingsActivity(GfxRenderer& renderer, MappedInputManager& input, Mode mode = Mode::Full);
   void onEnter() override;
   void onExit() override;
   void loop() override;
@@ -26,12 +30,13 @@ class AiSettingsActivity final : public Activity {
 
  private:
   using UiApp = freeink::ui::FreeInkApp<16, 4>;
-  enum class RowKind : uint8_t { Vendor, Model, Effort, ReadAloud, VoiceVendor, Language, AddKeys, Key, Refresh };
+  enum class RowKind : uint8_t { Vendor, Model, Effort, ReadAloud, VoiceVendor, VoiceModel, Language, AddKeys, Key, Refresh };
   struct Row {
     RowKind kind;
     uint8_t vendor;  // Key rows: the AiVendor
   };
 
+  Mode mode = Mode::Full;
   ButtonNavigator buttonNavigator;
   freeink::ui::GfxRendererTarget uiTarget;
   UiApp app;
@@ -55,8 +60,9 @@ class AiSettingsActivity final : public Activity {
   void rebuildRows();
   void activate(const Row& row);
   void pickVendor();
-  void pickModel();
+  void pickModel(AiVendor vendor);
   void pickVoiceVendor();
+  void pickVoiceModel();
   void pickLanguage();
   void askRemoveKey(uint8_t vendor);
   void startRefresh();

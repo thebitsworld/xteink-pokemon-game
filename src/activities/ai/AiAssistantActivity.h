@@ -52,6 +52,7 @@ class AiAssistantActivity final : public Activity {
   bool touchTalk = false;
   Rect talkButton;
   Rect header;
+  Rect pickRect;  // "Gemini · model ›": tap to change AI
   bool lastBookTried = false;
   std::string openBookPath;     // open_book: opened once the answer has been spoken
   uint32_t openBookAskedMs = 0;

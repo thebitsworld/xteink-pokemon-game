@@ -107,6 +107,8 @@
 #include <ai_proto.h>
 
 #include "activities/ai/AiAnswerActivity.h"
+#include "activities/ai/AiSettingsActivity.h"
+#include "ai/ai_setup.h"
 #if CROSSINK_AI_VOICE
 #include "activities/ai/AiAssistantActivity.h"
 #endif
@@ -9331,11 +9333,14 @@ void EpubReaderActivity::openAskAiMenu(const bool returnToReaderMenu) {
 #if CROSSINK_AI_VOICE
   options.push_back(tr(STR_AI_TALK_ABOUT_PAGE));  // index 6
 #endif
+  // Last: who answers, "Change AI: Gemini · ... ›"; the menu comes back after the choice.
+  const size_t changeIndex = options.size();
+  options.push_back(std::string(tr(STR_AI_CHANGE)) + ": " + aiPickSummary(false) + "  \xE2\x80\xBA");
   pauseReadingPaceTimer("ask_ai_menu");
   startActivityForResult(
       std::make_unique<OptionSelectionActivity>(renderer, mappedInput, "AskAi", StrId::STR_ASK_AI, std::move(options),
                                                 0xFF, true, true),  // a plain menu: nothing marked "Selected"
-      [this, returnToReaderMenu](const ActivityResult& result) {
+      [this, returnToReaderMenu, changeIndex](const ActivityResult& result) {
         resumeReadingPaceTimer("ask_ai_menu_return");
         if (result.isCancelled) {
           if (returnToReaderMenu)
@@ -9345,6 +9350,12 @@ void EpubReaderActivity::openAskAiMenu(const bool returnToReaderMenu) {
           return;
         }
         const int index = std::get<OptionSelectionResult>(result.data).index;
+        if (index == static_cast<int>(changeIndex)) {
+          startActivityForResult(
+              std::make_unique<AiSettingsActivity>(renderer, mappedInput, AiSettingsActivity::Mode::PickText),
+              [this, returnToReaderMenu](const ActivityResult&) { openAskAiMenu(returnToReaderMenu); });
+          return;
+        }
 #if CROSSINK_AI_VOICE
         if (index == 6) {
           // The voice assistant, with this page for its device tools (get_current_page, add_note).

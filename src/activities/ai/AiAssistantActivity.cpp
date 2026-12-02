@@ -10,6 +10,7 @@
 #include <cstdio>
 
 #include "AiAssistantTools.h"
+#include "AiSettingsActivity.h"
 #include "BluetoothInput.h"
 #include "ai/ai_config.h"
 #include "ai/ai_net.h"
@@ -166,6 +167,29 @@ void AiAssistantActivity::loop() {
     return;
   }
 
+  // The "Gemini · model ›" line under the header: change who talks; a new session starts with the new choice.
+  if (!talking) {
+    int px = 0, py = 0;
+    if (mappedInput.wasScreenTapped(px, py) && py >= pickRect.y - 8 && py < pickRect.y + pickRect.height + 8 &&
+        px >= pickRect.x && px < pickRect.x + pickRect.width) {
+      const std::string before = aiPickSummary(true);
+      startActivityForResult(
+          std::make_unique<AiSettingsActivity>(renderer, mappedInput, AiSettingsActivity::Mode::PickVoice),
+          [this, before](const ActivityResult&) {
+            if (aiPickSummary(true) != before) {
+              if (voice) voice->Stop();
+              voice.reset();
+              vendor = AiConfig::Get().Provider();
+              startError.clear();
+              view = AiVoice::View{};
+              enteredMs = millis();
+            }
+            requestUpdate();
+          });
+      return;
+    }
+  }
+
   // Wi-Fi first, then the session.
   if (!voice && startError.empty()) {
     if (WiFi.status() == WL_CONNECTED) {
@@ -296,6 +320,22 @@ void AiAssistantActivity::render(RenderLock&&) {
   const int width = safe.width - 2 * side;
   int y = header.y + header.height + metrics.verticalSpacing;
   const int lh = renderer.getLineHeight(UI_10_FONT_ID);
+
+  // Who talks, tappable: "Gemini · gemini-live-... ›" opens "Change AI".
+  {
+    // An outlined chip: the summary cut to fit, then "›".
+    const int sh = renderer.getLineHeight(SMALL_FONT_ID);
+    const int pad = std::max(6, sh / 3);
+    const char* arrow = "\xE2\x80\xBA";
+    const int arrowW = renderer.getTextWidth(SMALL_FONT_ID, arrow);
+    const std::string pick = renderer.truncatedText(SMALL_FONT_ID, aiPickSummary(true).c_str(),
+                                                    width - 3 * pad - arrowW);
+    pickRect = Rect{safe.x + side, y, width, sh + 2 * pad};
+    renderer.drawRoundedRect(pickRect.x, pickRect.y, pickRect.width, pickRect.height, 1, pad, true);
+    renderer.drawText(SMALL_FONT_ID, pickRect.x + pad, pickRect.y + pad, pick.c_str());
+    renderer.drawText(SMALL_FONT_ID, pickRect.x + pickRect.width - pad - arrowW, pickRect.y + pad, arrow);
+    y += pickRect.height + metrics.verticalSpacing;
+  }
 
   // The state line (or why it could not start).
   std::string status = !startError.empty() ? startError
