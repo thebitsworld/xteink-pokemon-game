@@ -654,6 +654,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Bluetooth controllers / page turners (Settings > System > Bluetooth).
   uint8_t bluetoothEnabled = 0;
 #endif
+  // xteink-pokemon: Settings > System > Wi-Fi. Off blocks every start of the radio (src/WifiControl.h).
+  uint8_t wifiRadioEnabled = 1;
 #if CROSSINK_DESK
   // Desk mode: a sleep (power button, idle timeout) opens Desk instead (its battery loop on
   // battery) - for a reader kept on a desk.
@@ -666,8 +668,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t plusStandbyPowerOff = 0;
   // xteink-pokemon (Metalio Plus): speaker volume in percent (steps of 10), read aloud and the voice assistant.
   uint8_t plusSpeakerVolume = 70;
-  // xteink-pokemon: Settings > System > Wi-Fi. Off blocks every start of the radio (src/WifiControl.h).
-  uint8_t wifiRadioEnabled = 1;
   char deskCity[48] = "";          // weather place by name; empty = locate by IP
   uint8_t deskAirQuality = 1;      // AQI / PM2.5 on the weather card
   char deskPcAddress[64] = "";     // PC agent "host:port"; empty = find it by mDNS
