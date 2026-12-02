@@ -474,6 +474,9 @@ bool epd_renderer_init(enum EpdInitOptions options) {
     // / The S31 feeders fall behind the 20 MHz 8-bit bus and live on the prefill made before each
     // scan. That prefill is 250 lines, which a 32-line queue cannot hold (31 free slots x 2 threads).
     queue_len = 128;
+    // xteink-pokemon: the queues are in PSRAM (line_queue.c), where the feeders write slower; room for a whole
+    // 688-row frame between the two, so the prefill can cover the lag.
+    queue_len = 344;
 #endif
     for (int i = 0; i < NUM_RENDER_THREADS; i++) {
         render_context.line_queues[i] = lq_init(queue_len, render_context.display_width / 4);

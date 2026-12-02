@@ -202,7 +202,8 @@ bool available() { return true; }
 namespace {
 
 constexpr int kFrames = 240;               // per DMA block: 15 ms
-constexpr int kDmaBlocks = 8;              // 120 ms each way
+constexpr int kDmaBlocks = 4;              // 60 ms each way (xteink-pokemon: 8 in inkdesk; internal DMA RAM is short
+                                           // beside Wi-Fi and TLS; the 2 s PSRAM queues carry the rest)
 constexpr size_t kQueueSamples = kRate * 2; // 2 s each way, in PSRAM
 constexpr int kTaskPriority = configMAX_PRIORITIES - 2; // under the panel feeders only
 constexpr int kNoClockMs = 400;            // first DMA block expected by then

@@ -33,6 +33,25 @@ int __DECLARE_RCC_ATOMIC_ENV __attribute__((unused));
 #include <stdio.h>
 #include <string.h>
 
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
+
+// xteink-pokemon: see lcd_driver.h.
+static SemaphoreHandle_t s_scan_lock = NULL;
+static portMUX_TYPE s_scan_lock_init = portMUX_INITIALIZER_UNLOCKED;
+static StaticSemaphore_t s_scan_lock_storage;
+
+static SemaphoreHandle_t scan_lock_handle(void) {
+    portENTER_CRITICAL(&s_scan_lock_init);
+    if (s_scan_lock == NULL) s_scan_lock = xSemaphoreCreateRecursiveMutexStatic(&s_scan_lock_storage);
+    portEXIT_CRITICAL(&s_scan_lock_init);
+    return s_scan_lock;
+}
+
+void epd_scan_lock(void) { xSemaphoreTakeRecursive(scan_lock_handle(), portMAX_DELAY); }
+
+void epd_scan_unlock(void) { xSemaphoreGiveRecursive(scan_lock_handle()); }
+
 #include <driver/rmt_tx.h>
 #include <driver/rmt_types.h>
 #include "epdiy_idf6_compat.h"

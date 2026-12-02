@@ -1,5 +1,21 @@
 #pragma once
 
+#include <stdbool.h>
+#include <stdint.h>
+
+// xteink-pokemon: held while the LCD scans the panel (lcd_do_update, epd_push_pixels_lcd). Its ISR reads the line
+// queues, which live in PSRAM on the ESP32-S31: a flash write turns the cache off, and PSRAM read from an ISR then
+// faults. Flash writers take this lock first (the Metalio Plus links esp_flash_write/erase through
+// src/platform/PlusFlashScanGuard.cpp), so no write overlaps a scan. Recursive; never from an ISR.
+#ifdef __cplusplus
+extern "C" {
+#endif
+void epd_scan_lock(void);
+void epd_scan_unlock(void);
+#ifdef __cplusplus
+}
+#endif
+
 #include "epd_lcd.h"
 
 #include <stdbool.h>

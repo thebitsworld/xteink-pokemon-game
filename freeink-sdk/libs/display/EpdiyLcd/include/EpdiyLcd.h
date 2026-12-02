@@ -59,7 +59,7 @@ struct EpdiyLcdConfig {
   uint8_t busWidth;      ///< 8 或 16。
   int pclkMhz;           ///< 像素钟 MHz（本板 18）。
   EpdiyLcdLineTiming line;
-  uint8_t prefillLines;  ///< 每相开扫前的预填行数，决定帧间隙。
+  uint16_t prefillLines;  ///< 每相开扫前的预填行数，决定帧间隙。
   EpdiyLcdPowerHooks power;
   /// XOE and MODE when they are plain GPIOs (Metalio Plus: 18 / 19); epdiy drives
   /// them through set_ctrl during a scan. -1 = sequenced by the power hooks

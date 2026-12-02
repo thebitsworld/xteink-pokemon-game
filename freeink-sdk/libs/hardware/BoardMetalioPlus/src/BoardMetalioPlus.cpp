@@ -657,7 +657,7 @@ const EpdiyLcdConfig& metalioPlusEpdiyConfig() {
       8,
       20,
       {9, 4, 23, 60},
-      250,  // prefill lines: the feeders lag the scan by up to ~186 lines a frame (bench 29/10); the queues hold 2 x 127
+      400,  // xteink-pokemon: was 250 with internal-RAM queues; PSRAM queues feed slower. prefill lines: the feeders lag the scan by up to ~186 lines a frame (bench 29/10); the queues hold 2 x 127
       {&metalio_plus::panelPrepare, &metalio_plus::panelPowerOn, &metalio_plus::panelPowerOff, nullptr},
       metalio_plus::PIN_XOE,
       metalio_plus::PIN_MODE,

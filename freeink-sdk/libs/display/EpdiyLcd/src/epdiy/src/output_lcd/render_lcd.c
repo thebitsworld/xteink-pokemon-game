@@ -162,6 +162,7 @@ void lcd_do_update(RenderContext_t* ctx) {
     s_prefill_max_us = 0;
     s_profiled = ctx;
 #endif
+    epd_scan_lock();  // xteink-pokemon: no flash write while the ISR reads the PSRAM line queues
     epd_set_mode(1);
 
     for (uint8_t k = 0; k < ctx->cycle_frames; k++) {
@@ -204,6 +205,7 @@ void lcd_do_update(RenderContext_t* ctx) {
     epd_lcd_frame_done_cb(NULL, NULL);
 
     epd_set_mode(0);
+    epd_scan_unlock();
 }
 
 __attribute__((optimize("O3"))) static bool IRAM_ATTR
@@ -261,10 +263,12 @@ void epd_push_pixels_lcd(RenderContext_t* ctx, short time, int color) {
     epd_lcd_frame_done_cb((frame_done_func_t)handle_lcd_frame_done, ctx);
     epd_lcd_line_source_cb((line_cb_func_t)&push_pixels_isr, ctx);
 
+    epd_scan_lock();  // xteink-pokemon: see lcd_do_update
     epd_set_mode(1);
     epd_lcd_start_frame();
     xSemaphoreTake(ctx->frame_done, portMAX_DELAY);
     epd_set_mode(0);
+    epd_scan_unlock();
 
     ctx->static_line_buffer = NULL;
 }

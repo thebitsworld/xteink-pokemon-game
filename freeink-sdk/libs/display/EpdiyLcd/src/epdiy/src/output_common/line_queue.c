@@ -30,7 +30,13 @@ LineQueue_t lq_init(int queue_len, int element_size) {
 
     // One block for all lines: 128 blocks of 304 B sat 336 B apart on the S31 (heap header, poison,
     // alignment), 4 KB lost a queue. bufs[0] owns the block.
-    uint8_t* block = heap_caps_aligned_alloc(16, (size_t)queue.size * elem_buf_size, MALLOC_CAP_INTERNAL);
+    // xteink-pokemon: in PSRAM on the S31 - 2 x 128 lines were 78 KB of internal RAM, and Wi-Fi then could not
+    // start beside USB Drive. The ISR reads them during a scan; flash writes wait for the scan (epd_scan_lock).
+    uint8_t* block = NULL;
+#if defined(CONFIG_IDF_TARGET_ESP32S31)
+    block = heap_caps_aligned_alloc(16, (size_t)queue.size * elem_buf_size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+#endif
+    if (block == NULL) block = heap_caps_aligned_alloc(16, (size_t)queue.size * elem_buf_size, MALLOC_CAP_INTERNAL);
     if (block == NULL) {
         free(queue.bufs);
         return (LineQueue_t){0};
