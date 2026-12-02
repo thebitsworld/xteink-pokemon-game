@@ -21,6 +21,7 @@ extern GfxRenderer renderer;
 #include <LibraryBuilder.h>
 #include <Logging.h>
 #include <SdCardFontSystem.h>
+#include <esp_heap_caps.h>
 #include <esp_rom_crc.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
@@ -31,6 +32,7 @@ extern GfxRenderer renderer;
 #include <memory>
 #include <string>
 
+#include "BluetoothInput.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "activities/boot_sleep/ImageFolderIndex.h"
@@ -950,6 +952,19 @@ ProcessResult handleLine() {
     lastKeyRequest.button[length] = '\0';
     lastKeyRequest.holdMs = colon ? static_cast<unsigned>(strtoul(colon + 1, nullptr, 10)) : 80;
     return ProcessResult::KeyRequested;
+  }
+  if (strcmp(lineBuffer, "CMD:HEAP") == 0) {
+    // The heap as the radios see it: internal (8-bit and DMA-capable), PSRAM, and whether Bluetooth is up.
+    char heap[192];
+    snprintf(heap, sizeof(heap), "HEAP internal free %u largest %u min %u | dma free %u largest %u | psram free %u | bt %d\n",
+                  static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+                  static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+                  static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+                  static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL)),
+                  static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL)),
+                  static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)), bt::running() ? 1 : 0);
+    writeLine(heap);
+    return ProcessResult::None;
   }
   if (strncmp(lineBuffer, "CMD:TAP:", 8) == 0) {
     char* end = nullptr;
