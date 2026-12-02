@@ -29,6 +29,7 @@
 #include "components/icons/tablerIcons.h"
 #include "components/icons/touchscreenStateIcons.h"
 #include "WifiControl.h"
+#include "platform/PlusAudio.h"
 #include "util/ReaderBookProgress.h"
 
 namespace fui = freeink::ui;
@@ -41,6 +42,8 @@ constexpr fui::ActionId ACTION_BRIGHTNESS_STEP = 4;
 constexpr fui::ActionId ACTION_WARMTH_STEP = 5;
 constexpr fui::ActionId ACTION_QUICK = 6;
 constexpr fui::ActionId ACTION_DISMISS = 7;
+constexpr fui::ActionId ACTION_VOLUME = 8;
+constexpr fui::ActionId ACTION_VOLUME_STEP = 9;
 constexpr int BRIGHTNESS_STEP = 5;
 constexpr int FINE_STEP = 1;
 constexpr int HEADER_ICON_SIZE = 24;
@@ -100,6 +103,9 @@ void FrontlightPanelActivity::onEnter() {
   app.on(ACTION_WARMTH_STEP, &FrontlightPanelActivity::onWarmthStepEvent, this);
   app.on(ACTION_QUICK, &FrontlightPanelActivity::onQuickActionEvent, this);
   app.on(ACTION_DISMISS, &FrontlightPanelActivity::onDismissEvent, this);
+  app.on(ACTION_VOLUME, &FrontlightPanelActivity::onVolumeEvent, this);
+  app.on(ACTION_VOLUME_STEP, &FrontlightPanelActivity::onVolumeStepEvent, this);
+  volume = initialVolume = SETTINGS.plusSpeakerVolume;
   app.setScreen(&FrontlightPanelActivity::panelScreen, this);
   prepareReaderDetailsLayout();
   requestUpdate();
@@ -112,7 +118,9 @@ void FrontlightPanelActivity::onExit() {
   const bool frontlightChanged = !context.showReaderDetails &&
                                  (SETTINGS.frontlightBrightness != brightness || SETTINGS.frontlightWarmth != warmth ||
                                   SETTINGS.frontlightOn != (Frontlight.isOn() ? 1 : 0));
-  if (frontlightChanged || inversionChanged || touchscreenChanged) {
+  const bool volumeChanged = volume != initialVolume;
+  if (volumeChanged) SETTINGS.plusSpeakerVolume = volume;
+  if (frontlightChanged || inversionChanged || touchscreenChanged || volumeChanged) {
     if (!context.showReaderDetails) {
       SETTINGS.frontlightBrightness = brightness;
       SETTINGS.frontlightWarmth = warmth;
@@ -157,6 +165,25 @@ void FrontlightPanelActivity::onBrightnessStepEvent(const fui::ActionEvent& even
 
 void FrontlightPanelActivity::onWarmthStepEvent(const fui::ActionEvent& event, void* user) {
   static_cast<FrontlightPanelActivity*>(user)->adjustWarmth(event.value * FINE_STEP);
+}
+
+// xteink-pokemon: the speaker volume (Metalio Plus), in steps of 10; applied at once, saved when the panel closes.
+void FrontlightPanelActivity::setVolume(const int percent) {
+  const int next = std::clamp((percent + 5) / 10 * 10, 0, 100);
+  if (next == volume) return;
+  volume = static_cast<uint8_t>(next);
+  plusaudio::setVolume(volume);
+  requestUpdate();
+}
+
+void FrontlightPanelActivity::onVolumeEvent(const fui::ActionEvent& event, void* user) {
+  if (event.dragPermille < 0) return;
+  static_cast<FrontlightPanelActivity*>(user)->setVolume(event.dragPermille / 10);
+}
+
+void FrontlightPanelActivity::onVolumeStepEvent(const fui::ActionEvent& event, void* user) {
+  auto* self = static_cast<FrontlightPanelActivity*>(user);
+  self->setVolume(self->volume + event.value * 10);
 }
 
 void FrontlightPanelActivity::onToggleEvent(const fui::ActionEvent&, void* user) {
@@ -398,7 +425,8 @@ int FrontlightPanelActivity::computePanelBottom() {
     return y + DrawerHandle::bandHeight(sheet);
   }
   // The warmth row adds one row, its label line, and one gap of each size.
-  const int warmthRows = static_cast<int>(Frontlight.hasColorTemperature());
+  // The speaker volume (Metalio Plus) takes a label line and a slider row like the warmth.
+  const int warmthRows = static_cast<int>(Frontlight.hasColorTemperature()) + (plusaudio::available() ? 1 : 0);
   const int rowCount = 2 + warmthRows;
   const int largeGapCount = 3 + warmthRows;
   const int smallGapCount = 1 + warmthRows;
@@ -568,6 +596,13 @@ void FrontlightPanelActivity::buildPanelScreen(UiApp::ScreenType& screen) {
     screen.target().text(screen.takeTop(lh, panelSpaceSm).inset(sideInset), line, theme.bodyText);
     addStepSlider(screen, screen.takeTop(rowH, panelSpaceLg).inset(sideInset), warmth, ACTION_WARMTH,
                   ACTION_WARMTH_STEP);
+  }
+
+  if (plusaudio::available()) {
+    snprintf(line, sizeof(line), "%s  %u%%", tr(STR_PLUS_SPEAKER_VOLUME), static_cast<unsigned>(volume));
+    screen.target().text(screen.takeTop(lh, panelSpaceSm).inset(sideInset), line, theme.bodyText);
+    addStepSlider(screen, screen.takeTop(rowH, panelSpaceLg).inset(sideInset), volume, ACTION_VOLUME,
+                  ACTION_VOLUME_STEP);
   }
 
   screen.spacer(panelSpaceLg);

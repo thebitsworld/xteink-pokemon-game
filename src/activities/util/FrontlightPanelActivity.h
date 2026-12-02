@@ -32,6 +32,8 @@ class FrontlightPanelActivity final : public Activity {
 
   uint8_t brightness = 60;
   uint8_t warmth = 50;
+  uint8_t volume = 70;         // xteink-pokemon: the Metalio Plus's speaker volume (steps of 10)
+  uint8_t initialVolume = 70;
   bool observedLightOn = false;  // redraw tracking only; the HAL owns live on/off state
   FrontlightPanelContext context;
   FrontlightDrawerState drawerState{};
@@ -61,6 +63,9 @@ class FrontlightPanelActivity final : public Activity {
   static void onToggleEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onBrightnessStepEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onWarmthStepEvent(const freeink::ui::ActionEvent& event, void* user);
+  static void onVolumeEvent(const freeink::ui::ActionEvent& event, void* user);
+  static void onVolumeStepEvent(const freeink::ui::ActionEvent& event, void* user);
+  void setVolume(int percent);
   static void onQuickActionEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onDismissEvent(const freeink::ui::ActionEvent& event, void* user);
   void buildPanelScreen(UiApp::ScreenType& screen);

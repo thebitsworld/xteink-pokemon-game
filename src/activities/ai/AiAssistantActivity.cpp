@@ -153,19 +153,9 @@ void AiAssistantActivity::loop() {
     }
   }
 
-  // Volume: the reader's volume keys (Up/Down) or the - / + of the volume row.
+  // Volume: the reader's volume keys (Up/Down); the slider is in the quick panel.
   if (mappedInput.wasPressed(MappedInputManager::Button::Up)) stepVolume(1);
   if (mappedInput.wasPressed(MappedInputManager::Button::Down)) stepVolume(-1);
-  {
-    int tx = 0, ty = 0;
-    if (mappedInput.wasScreenTapped(tx, ty)) {
-      const auto inside = [tx, ty](const Rect& r) {
-        return tx >= r.x && tx < r.x + r.width && ty >= r.y && ty < r.y + r.height;
-      };
-      if (inside(volumeDown)) stepVolume(-1);
-      if (inside(volumeUp)) stepVolume(1);
-    }
-  }
 
   // Push to talk: the on-screen button (touch) or Confirm held.
   const bool live = voice && view.state != AiVoice::State::kConnecting && view.state != AiVoice::State::kActivation &&
@@ -221,21 +211,11 @@ void AiAssistantActivity::render(RenderLock&&) {
   const int buttonH = std::max(lh * 3, 90);
   talkButton = Rect{safe.x + side, safe.y + safe.height - metrics.buttonHintsHeight - buttonH - metrics.verticalSpacing,
                     width, buttonH};
-  // The volume row: "-   Volume 70%   +", above the talk button.
-  const int volH = std::max(lh * 2, 60);
-  const int volY = talkButton.y - metrics.verticalSpacing - volH;
-  volumeDown = Rect{safe.x + side, volY, volH * 2, volH};
-  volumeUp = Rect{safe.x + side + width - volH * 2, volY, volH * 2, volH};
-  renderer.drawRect(volumeDown.x, volumeDown.y, volumeDown.width, volumeDown.height, true);
-  renderer.drawRect(volumeUp.x, volumeUp.y, volumeUp.width, volumeUp.height, true);
-  const int midY = volY + (volH - renderer.getLineHeight(UI_12_FONT_ID)) / 2;
-  renderer.drawText(UI_12_FONT_ID, volumeDown.x + (volumeDown.width - renderer.getTextWidth(UI_12_FONT_ID, "-")) / 2,
-                    midY, "-", true, EpdFontFamily::BOLD);
-  renderer.drawText(UI_12_FONT_ID, volumeUp.x + (volumeUp.width - renderer.getTextWidth(UI_12_FONT_ID, "+")) / 2, midY,
-                    "+", true, EpdFontFamily::BOLD);
+  // The volume (changed with the volume keys) on a line above the talk button.
   char volumeText[40];
   std::snprintf(volumeText, sizeof(volumeText), "%s %d%%", tr(STR_VOLUME), static_cast<int>(SETTINGS.plusSpeakerVolume));
-  renderer.drawCenteredText(UI_10_FONT_ID, volY + (volH - lh) / 2, volumeText);
+  const int volY = talkButton.y - metrics.verticalSpacing - lh;
+  renderer.drawCenteredText(UI_10_FONT_ID, volY, volumeText);
   const int bottom = volY - metrics.verticalSpacing;
 
   if (voice && view.state == AiVoice::State::kActivation) {
