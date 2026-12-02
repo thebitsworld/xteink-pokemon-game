@@ -303,6 +303,15 @@ void TestXiaozhi() {
 
 void TestLive() {
     CHECK(ValidJson(GlSetup("gemini-x", "sys", true)) && Has(GlSetup("gemini-x", "s", false), "\"models/gemini-x\""));
+    CHECK(Has(GlSetup("gemini-x", "sys", true), "{\"googleSearch\":{}}]") && !Has(GlSetup("gemini-x", "s", false), "googleSearch"));
+    CHECK(Has(GlSetup("g", "s", false), "\"sessionResumption\":{}") &&
+          ValidJson(GlSetup("g", "s", true, "h1")) && Has(GlSetup("g", "s", true, "h1"), "\"sessionResumption\":{\"handle\":\"h1\"}"));
+    {
+        std::vector<LiveEvent> ev;
+        GlParse("{\"sessionResumptionUpdate\":{\"newHandle\":\"abc\",\"resumable\":true}}", &ev);
+        GlParse("{\"sessionResumptionUpdate\":{\"newHandle\":\"xyz\",\"resumable\":false}}", &ev);
+        CHECK(ev.size() == 1 && ev[0].kind == LiveEvent::Kind::kResume && ev[0].text == "abc");
+    }
     int16_t pcm[4] = {1, 2, 3, -4};
     CHECK(ValidJson(GlAudio(pcm, 4)) && ValidJson(GlActivity(true)) && ValidJson(GlToolResponse("i", "n", "r")));
     std::vector<LiveEvent> ev;

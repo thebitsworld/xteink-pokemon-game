@@ -64,8 +64,13 @@ constexpr const char* kGeminiLiveUrl =
 std::string VoiceSystemPrompt() {
     return AiSystemPrompt() +
            " The answer will be read aloud: speak naturally and briefly (usually 1 to 4 sentences), no long lists. "
-           "You have tools to read the open book's page and the selected passage, add a note, look a word up, run the "
-           "Pomodoro timer and open books; use them when the user asks about those things.";
+           "You have tools to read the book being read (its open page, or where the user stopped in the last book), "
+           "the selected passage, add a note, tell the weather where the reader is, list the library's books and open "
+           "one; use them when the user asks about those things. When the user asks you to read the book or the page "
+           "aloud, read the text get_current_page returns word for word and in full, in its own language, without "
+           "summarising or commenting; at its end call get_current_page with part \"next\" and go on reading until "
+           "the user stops you. When you tell the weather, say which place it is for. For the date or the time, call "
+           "get_time: it gives the reader's local time and time zone (yours is UTC).";
 }
 
 int64_t Now() { return esp_timer_get_time(); }
@@ -361,8 +366,22 @@ public:
     bool Open(std::string* error) override {
         AiConfig& cfg = AiConfig::Get();
         if (!ws_.Connect(kGeminiLiveUrl, {{"x-goog-api-key", cfg.Key(AiVendor::kGemini)}}, 15000, error)) return false;
-        ws_.SendText(GlSetup(cfg.VoiceModel(AiVendor::kGemini), VoiceSystemPrompt(), true));
+        ws_.SendText(GlSetup(cfg.VoiceModel(AiVendor::kGemini), VoiceSystemPrompt(), true, resume_handle_));
         return WaitReady(error, [](const std::string& m, std::vector<LiveEvent>* ev) { GlParse(m, ev); });
+    }
+    // Talking over an answer: the server generates far ahead of a slow link (a book read aloud: over a minute queued
+    // behind its "interrupted"), and all of it would play before the new question is heard. A new connection drops
+    // that; session resumption keeps the conversation.
+    void Abort() override {
+        // Without a resumption handle yet (the server sends one between turns) the new connection starts afresh: the
+        // conversation is lost, but the answer stops.
+        if (turn_done_) return;
+        VDIAG("abort: reconnecting to drop the queued answer (%s)", resume_handle_.empty() ? "new session" : "resumed");
+        ws_.Close();
+        sh_->ring.Clear();
+        std::string error;
+        if (!Open(&error)) VDIAG("abort: reconnect failed: %s", error.c_str());
+        turn_done_ = true;
     }
     void BeginTalk() override {
         sh_->ring.Clear();
@@ -427,6 +446,7 @@ protected:
                 last_audio_ = now;
                 break;
             }
+            case LiveEvent::Kind::kResume: resume_handle_ = e.text; break;
             case LiveEvent::Kind::kTurnDone:
                 VDIAG("turn done");
                 turn_done_ = true;
@@ -446,6 +466,7 @@ protected:
         }
     }
     AiWebSocket ws_;
+    std::string resume_handle_;  // Gemini session resumption (sessionResumptionUpdate)
     int64_t last_audio_ = 0;
     Resampler down_{24000, 16000};
     std::vector<int16_t> pcm16_;
@@ -845,10 +866,13 @@ void AiVoice::Run() {
             buffering = true;
             need = kPrebuffer;
             plusaudio::playFlush();
+            // The mic first: Abort may reconnect (Gemini), and what is said meanwhile waits in the capture queue.
+            const bool capturing = plusaudio::captureStart();
+            if (capturing) sh.SetState(State::kListening);
             s->Abort();
             sh.NewTurn();
             VDIAG("talk starts");
-            if (plusaudio::captureStart()) {
+            if (capturing) {
                 s->BeginTalk();
                 talking = true;
                 talked = fill = 0;
@@ -859,6 +883,19 @@ void AiVoice::Run() {
             }
         }
         if (talking && (!want || talked >= kMaxTalkSamples)) { // let go (or held too long)
+            // What the mic holds still goes out first: the button may come up while Abort reconnects (~2-3 s), all
+            // of the question then waiting in the capture queue.
+            for (int guard = 0; guard < 200; ++guard) {
+                const size_t n = plusaudio::read(frame.data() + fill, kFrame - fill, 0);
+                if (n == 0) break;
+                fill += static_cast<int>(n);
+                talked += static_cast<int>(n);
+                if (fill == kFrame) {
+                    s->Uplink(frame.data(), kFrame);
+                    ++frames_sent;
+                    fill = 0;
+                }
+            }
             VDIAG("talk ends (%s): %d frames, %d ms", want ? "too long" : "button up", frames_sent, talked / 16);
             plusaudio::captureStop();
             if (fill > 0) { // the last part of a frame, padded with silence

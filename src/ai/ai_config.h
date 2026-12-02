@@ -59,6 +59,10 @@ public:
     bool ReadAloud() const;
     void SetReadAloud(bool on);
 
+    /** The language the assistant is spoken to and answers in, a UI language code ("vi", "en"...); "" = the menus'. */
+    std::string Language() const;
+    void SetLanguage(const std::string& code);
+
     /** xiaozhi's OTA (configuration) address; "" = the public server. */
     std::string XiaozhiServer() const;
     void SetXiaozhiServer(const std::string& url);
@@ -95,6 +99,7 @@ private:
     int claude_voice_ = 0;
     int efforts_[static_cast<int>(AiVendor::kCount)] = {};
     bool read_aloud_ = false;
+    std::string language_;
     bool activated_ = false;
     int version_ = 0;
     std::string keys_[static_cast<int>(AiVendor::kCount)];

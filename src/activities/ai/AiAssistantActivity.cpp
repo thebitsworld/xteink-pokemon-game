@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "AiAssistantTools.h"
 #include "BluetoothInput.h"
 #include "ai/ai_config.h"
 #include "ai/ai_net.h"
@@ -84,14 +85,54 @@ std::string AiAssistantActivity::runTool(const AiVoice::ToolCall& call, bool* er
   *error = false;
   const std::string name = call.tool ? call.tool->name : "";
   if (name == "get_current_page") {
+    const auto part = call.args.find("part");
+    const bool next = part != call.args.end() && part->second == "next";
+    bool fresh = false;
+    if (book.title.empty() && !lastBookTried) {  // opened from Apps: the last book read
+      lastBookTried = true;
+      std::string why;
+      if (!aitools::loadLastBook(&book, &why)) {
+        *error = true;
+        return why;
+      }
+      fresh = true;
+    }
     if (book.title.empty()) {
       *error = true;
-      return "No book is open: the assistant was opened from the Apps tab.";
+      return "No book has been read yet.";
+    }
+    if (book.fromLastBook) {
+      if (next && !fresh && !aitools::nextPart(&book)) return "That was the end of the book.";
+      return "Last book read (not open now): " + book.title + (book.author.empty() ? "" : " by " + book.author) +
+             ". Chapter: " + book.chapter + (next ? ". The text that follows:\n\n" : ". Text from where the reader "
+                                                                                     "stopped:\n\n") +
+             book.pageText;
+    }
+    if (next) {
+      *error = true;
+      return "Only the page open on the reader is available; the user turns the page in the reader for more.";
     }
     char head[160];
     std::snprintf(head, sizeof(head), "Book: %s. Chapter: %s. Page %d of the chapter.\n\n", book.title.c_str(),
                   book.chapter.c_str(), book.page);
     return head + book.pageText;
+  }
+  if (name == "get_weather") return aitools::weather(error);
+  if (name == "get_time") return aitools::localTime(error);
+  if (name == "list_books") {
+    const auto it = call.args.find("query");
+    return aitools::listBooks(it == call.args.end() ? std::string() : it->second);
+  }
+  if (name == "open_book") {
+    const auto it = call.args.find("title");
+    std::string path, title;
+    if (it == call.args.end() || !aitools::findBook(it->second, &path, &title)) {
+      *error = true;
+      return "No book in the library has that title (list_books shows them).";
+    }
+    openBookPath = path;
+    openBookAskedMs = millis();
+    return "Opening \"" + title + "\" when this answer has been spoken.";
   }
   if (name == "get_selection") {
     if (book.selection.empty()) {
@@ -152,7 +193,11 @@ void AiAssistantActivity::loop() {
     // Transcript pieces: every 1.5 s, every 3 s while the assistant talks (each redraw stops the network for ~0.7 s
     // on the Plus; the voice keeps 1.5 s in hand), none while the owner talks.
     const uint32_t transcriptEveryMs = v.state == AiVoice::State::kSpeaking ? 3000 : 1500;
-    const bool transcriptOk = v.state != AiVoice::State::kListening && millis() - lastDrawMs >= transcriptEveryMs;
+    // While it talks, only with at least 1 s queued for the speaker: on a slow link (a long answer read aloud came at
+    // ~65% of its pace) a redraw would empty it.
+    const bool speakerAhead = v.state != AiVoice::State::kSpeaking || plusaudio::playPending() >= 16000;
+    const bool transcriptOk =
+        v.state != AiVoice::State::kListening && speakerAhead && millis() - lastDrawMs >= transcriptEveryMs;
     if (v.version != view.version && (stateChanged || transcriptOk)) {
 #if CROSSINK_SERIAL_INPUT
       esp_rom_printf("[VDIAG %lu] assistant redraw: state %d -> %d%s\n", (unsigned long)millis(),
@@ -166,8 +211,25 @@ void AiAssistantActivity::loop() {
     while (voice->PopTool(&call)) {
       bool error = false;
       const std::string result = runTool(call, &error);
+#if CROSSINK_SERIAL_INPUT
+      {
+        std::string args;
+        for (const auto& [k, v] : call.args) args += k + "=" + v + " ";
+        esp_rom_printf("[VDIAG %lu] tool %s %s-> %u bytes%s\n", (unsigned long)millis(),
+                       call.tool ? call.tool->name : "?", args.c_str(), (unsigned)result.size(), error ? " (error)" : "");
+      }
+#endif
       voice->ToolDone(call, result, error);
     }
+  }
+  // open_book: once the answer has been spoken (the session is back to "hold to talk"), or 20 s at the latest.
+  if (!openBookPath.empty() && millis() - openBookAskedMs > 1500 &&
+      ((view.state != AiVoice::State::kThinking && view.state != AiVoice::State::kSpeaking) ||
+       millis() - openBookAskedMs > 20000)) {
+    const std::string path = std::move(openBookPath);
+    openBookPath.clear();
+    onSelectBook(path);
+    return;
   }
 
   // Volume: the reader's volume keys (Up/Down); the slider is in the quick panel.

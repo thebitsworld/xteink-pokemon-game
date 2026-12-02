@@ -790,7 +790,15 @@ bool AiParseTts(AiVendor v, const std::string& body, std::vector<int16_t>* pcm24
 
 const std::vector<AiTool>& AiDeviceTools() {
     static const std::vector<AiTool> kTools = {
-        {"get_current_page", "Read the page open on the reader: book title, chapter, position and the page's text.", {}},
+        {"get_current_page",
+         "Read the book the user is reading: title, chapter and the text of the page open on the reader (or, when no "
+         "book is open, the text from where the user stopped in the last book read). Call it again with part \"next\" "
+         "for the text that follows.",
+         {{"part", "string", "\"next\" for the text after what was returned last; empty for the first part", false}}},
+        {"get_time", "The local date, weekday and time on the reader, with its time zone.", {}},
+        {"get_weather","The weather where the reader is (its Desk location): now, today's range, the next hours and air "
+                        "quality.",
+         {}},
         {"get_selection", "The passage the user selected most recently in the open book.", {}},
         {"add_note", "Add a note to the open book, attached to the selected passage (or the top of the page).",
          {{"text", "string", "The note's text", true}}},
@@ -1057,14 +1065,22 @@ bool XzParse(const std::string& json, XzMessage* out) {
 
 // ---- Gemini Live ------------------------------------------------------------------------------------
 
-std::string GlSetup(const std::string& model, const std::string& system, bool tools) {
+std::string GlSetup(const std::string& model, const std::string& system, bool tools, const std::string& resume_handle) {
     const std::string m = StartsWith(model, "models/") ? model : "models/" + model;
     std::string s = "{\"setup\":{\"model\":" + Quote(m) +
-                    ",\"generationConfig\":{\"responseModalities\":[\"AUDIO\"]},\"systemInstruction\":{\"parts\":[{"
+                    ",\"generationConfig\":{\"responseModalities\":[\"AUDIO\"],\"speechConfig\":{\"languageCode\":" +
+                    Quote(g_langCode) + "}},\"systemInstruction\":{\"parts\":[{"
                     "\"text\":" + Quote(system) + "}]}";
-    if (tools) s += ",\"tools\":" + AiGeminiToolsJson();
+    if (tools) {
+        // The device tools plus Google Search (weather elsewhere, news, anything that needs the web).
+        std::string t = AiGeminiToolsJson();
+        t.insert(t.size() - 1, ",{\"googleSearch\":{}}");
+        s += ",\"tools\":" + t;
+    }
+    s += ",\"sessionResumption\":{" + (resume_handle.empty() ? std::string() : "\"handle\":" + Quote(resume_handle)) +
+         "}";
     // Push to talk: the device says when speech starts and ends.
-    s += ",\"realtimeInputConfig\":{\"automaticActivityDetection\":{\"disabled\":true}},"
+    s +=",\"realtimeInputConfig\":{\"automaticActivityDetection\":{\"disabled\":true}},"
          "\"inputAudioTranscription\":{},\"outputAudioTranscription\":{}}}";
     return s;
 }
@@ -1097,6 +1113,16 @@ void GlParse(const std::string& msg, std::vector<LiveEvent>* out) {
         e.kind = LiveEvent::Kind::kError;
         e.text = Str(At(err, "message"));
         out->push_back(std::move(e));
+        return;
+    }
+    if (const Node* upd = At(&root, "sessionResumptionUpdate")) {
+        const Node* resumable = At(upd, "resumable");
+        const std::string handle = Str(At(upd, "newHandle"));
+        if (!handle.empty() && (resumable == nullptr || resumable->type != Node::Type::kBool || resumable->boolean)) {
+            e.kind = LiveEvent::Kind::kResume;
+            e.text = handle;
+            out->push_back(std::move(e));
+        }
         return;
     }
     if (const Node* tc = At(&root, "toolCall")) {

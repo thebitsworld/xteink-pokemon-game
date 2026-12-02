@@ -17,6 +17,11 @@ struct AiBookContext {
   std::string pageText;
   std::string selection;
   int page = 0;  // 1-based page in the chapter
+  bool fromLastBook = false;  // pageText is the chapter's text around the last reading position (opened from Apps)
+  std::string chapterText;    // fromLastBook: the whole chapter as plain text, and where the text given so far ends
+  size_t readTo = 0;
+  std::string path;           // fromLastBook: the EPUB and the chapter's spine item
+  int spine = -1;
 };
 
 // The voice assistant on the Metalio Plus (xteink-pokemon, after inkdesk-metalio's assistant_view): push to talk with
@@ -47,6 +52,9 @@ class AiAssistantActivity final : public Activity {
   bool touchTalk = false;
   Rect talkButton;
   Rect header;
+  bool lastBookTried = false;
+  std::string openBookPath;     // open_book: opened once the answer has been spoken
+  uint32_t openBookAskedMs = 0;
 
   void setTalk(bool down);
   void stepVolume(int steps);

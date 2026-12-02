@@ -208,6 +208,9 @@ constexpr int kFrames = 240;               // per DMA block: 15 ms
 constexpr int kDmaBlocks = 4;              // 60 ms each way (xteink-pokemon: 8 in inkdesk; internal DMA RAM is short
                                            // beside Wi-Fi and TLS; the 2 s PSRAM queues carry the rest)
 constexpr size_t kQueueSamples = kRate * 2; // 2 s each way, in PSRAM
+// xteink-pokemon: the mic's queue holds 6 s: the assistant reconnects when it is talked over (~2-3 s, Gemini Live)
+// and the question waits here meanwhile.
+constexpr size_t kCaptureQueueSamples = kRate * 6;
 constexpr int kTaskPriority = configMAX_PRIORITIES - 2; // under the panel feeders only
 constexpr int kNoClockMs = 400;            // first DMA block expected by then
 
@@ -438,7 +441,7 @@ esp_err_t OpenOnce() {
     s_rx_buf = static_cast<int32_t*>(heap_caps_malloc(block, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
     s_tx_buf = static_cast<int32_t*>(heap_caps_malloc(block, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
     s_mono = static_cast<int16_t*>(heap_caps_malloc(kFrames * sizeof(int16_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
-    if (!s_rx_buf || !s_tx_buf || !s_mono || !s_capture.Alloc(kQueueSamples) || !s_play.Alloc(kQueueSamples))
+    if (!s_rx_buf || !s_tx_buf || !s_mono || !s_capture.Alloc(kCaptureQueueSamples) || !s_play.Alloc(kQueueSamples))
         return ESP_ERR_NO_MEM;
     esp_err_t err = StartI2s();
     if (err != ESP_OK) {

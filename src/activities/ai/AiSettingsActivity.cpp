@@ -84,6 +84,9 @@ void AiSettingsActivity::rebuildRows() {
 #if CROSSINK_AI_VOICE
   add(RowKind::VoiceVendor, 0, tr(STR_AI_ASSISTANT), AiVendorName(cfg.Provider()));
 #endif
+  const std::string language = cfg.Language();
+  add(RowKind::Language, 0, tr(STR_AI_LANGUAGE),
+      language.empty() ? tr(STR_AI_LANGUAGE_MENUS) : aiLanguageNameOf(language));
   add(RowKind::AddKeys, 0, tr(STR_AI_ADD_KEYS), "");
   for (const AiVendor v : kTextVendors) {
     char label[48];
@@ -184,6 +187,32 @@ void AiSettingsActivity::pickVoiceVendor() {
                          });
 }
 
+// The language the assistant is spoken to and answers in: the menus' (the default) or one of the UI languages, for
+// someone who reads the menus in one language and talks in another.
+void AiSettingsActivity::pickLanguage() {
+  std::vector<std::string> options = {tr(STR_AI_LANGUAGE_MENUS)};
+  const std::string current = AiConfig::Get().Language();
+  uint8_t selected = 0;
+  for (int i = 0; i < aiLanguageCount(); ++i) {
+    options.push_back(aiLanguageName(i));
+    if (current == aiLanguageCode(i)) selected = static_cast<uint8_t>(i + 1);
+  }
+  startActivityForResult(std::make_unique<OptionSelectionActivity>(renderer, mappedInput, "AiLanguage",
+                                                                   StrId::STR_AI_LANGUAGE, std::move(options),
+                                                                   selected, false, true),
+                         [this](const ActivityResult& result) {
+                           if (!result.isCancelled) {
+                             const int index = static_cast<int>(std::get<OptionSelectionResult>(result.data).index);
+                             AiConfig::Get().SetLanguage(index <= 0 || index > aiLanguageCount()
+                                                             ? std::string()
+                                                             : std::string(aiLanguageCode(index - 1)));
+                             aiPrepare();
+                           }
+                           rebuildRows();
+                           requestUpdate();
+                         });
+}
+
 void AiSettingsActivity::askRemoveKey(const uint8_t vendorIndex) {
   const AiVendor vendor = static_cast<AiVendor>(vendorIndex);
   std::vector<std::string> options = {tr(STR_AI_KEEP_KEY), tr(STR_AI_REMOVE_KEY)};
@@ -257,6 +286,9 @@ void AiSettingsActivity::activate(const Row& row) {
       break;
     case RowKind::VoiceVendor:
       pickVoiceVendor();
+      return;
+    case RowKind::Language:
+      pickLanguage();
       return;
     case RowKind::AddKeys:
       startActivityForResult(std::make_unique<AiKeyPageActivity>(renderer, mappedInput),
