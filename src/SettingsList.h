@@ -622,6 +622,11 @@ inline constexpr size_t BLUETOOTH_SETTINGS_COUNT = 1;
 #else
 inline constexpr size_t BLUETOOTH_SETTINGS_COUNT = 0;
 #endif
+#if FREEINK_DEVICE_METALIO_PLUS
+inline constexpr size_t PLUS_SETTINGS_COUNT = 1;  // standby before power off (SettingsList.cpp)
+#else
+inline constexpr size_t PLUS_SETTINGS_COUNT = 0;
+#endif
 #if CROSSINK_DESK
 inline constexpr size_t DESK_SETTINGS_COUNT = 15;  // Desk mode (SettingsList.cpp, under CROSSINK_DESK)
 #else
@@ -629,10 +634,10 @@ inline constexpr size_t DESK_SETTINGS_COUNT = 0;
 #endif
 #if CROSSINK_SCALABLE_FONTS
 inline constexpr size_t BASE_SETTINGS_CAPACITY =
-    118 + (CROSSINK_APP_CAP_TOUCH ? 5 : 0) + BLUETOOTH_SETTINGS_COUNT + DESK_SETTINGS_COUNT;
+    118 + (CROSSINK_APP_CAP_TOUCH ? 5 : 0) + BLUETOOTH_SETTINGS_COUNT + DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT;
 #else
 inline constexpr size_t BASE_SETTINGS_CAPACITY =
-    117 + (CROSSINK_APP_CAP_TOUCH ? 5 : 0) + BLUETOOTH_SETTINGS_COUNT + DESK_SETTINGS_COUNT;
+    117 + (CROSSINK_APP_CAP_TOUCH ? 5 : 0) + BLUETOOTH_SETTINGS_COUNT + DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT;
 #endif
 
 #if FREEINK_DEVICE_PICCO
@@ -1170,6 +1175,9 @@ inline std::vector<SettingInfo> buildSystemDeviceSettingsList(const std::vector<
   settings.reserve(11);
   addSettingByName(settings, allSettings, StrId::STR_DEVICE_NAME);
   addSettingByName(settings, allSettings, StrId::STR_TIME_TO_SLEEP);
+#if FREEINK_DEVICE_METALIO_PLUS
+  addSettingByName(settings, allSettings, StrId::STR_PLUS_STANDBY_POWER_OFF);
+#endif
   addSettingByName(settings, allSettings, StrId::STR_CUSTOM_BOOTSCREEN);
   settings.push_back(SettingInfo::Action(StrId::STR_LANGUAGE, SettingAction::Language));
   settings.push_back(SettingInfo::Action(StrId::STR_DOWNLOAD_LANGUAGES, SettingAction::DownloadLanguages));

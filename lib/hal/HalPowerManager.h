@@ -30,6 +30,9 @@ class HalPowerManager {
  public:
   // xteink-pokemon: this boot is the restart of a light-sleep standby woken by Power (its RTC record says so).
   static bool plusStandbyWake();
+  // How long the light-sleep standby lasts before the unit powers off (Settings > System > Standby before power off);
+  // 0 = never. Read when the next standby starts.
+  static void setPlusStandbyPowerOffSeconds(uint32_t seconds);
 
  private:
 #endif

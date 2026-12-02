@@ -659,6 +659,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t deskOnSleep = 0;
   // Settings > System > Desk (kept here so they are saved, and shown on the web settings page).
   uint8_t deskTempUnit = 0;        // 0 °C, 1 °F
+  // xteink-pokemon (Metalio Plus): how long the standby lasts before the unit powers off: 0 = 30 min (as the vendor),
+  // 1 = 2 h, 2 = 8 h, 3 = never. Inside the standby Power wakes the reader in about a second; after a power-off it
+  // cold-boots.
+  uint8_t plusStandbyPowerOff = 0;
   char deskCity[48] = "";          // weather place by name; empty = locate by IP
   uint8_t deskAirQuality = 1;      // AQI / PM2.5 on the weather card
   char deskPcAddress[64] = "";     // PC agent "host:port"; empty = find it by mDNS

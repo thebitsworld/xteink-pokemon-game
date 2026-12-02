@@ -71,7 +71,7 @@ static bool plusUsbInputPresent() {
 // the expander's port 1 left with only the power key (and the RTC INT) as inputs so no other pin pulls the shared INT
 // (GPIO2), the P5 rail cut, the bus latched, then light-sleep slices until Power (EXT1 on GPIO2). Power restarts the
 // firmware, which reopens the book as after any wake; a timer slice keeps everything parked. Returns, with P5 back
-// up, when the standby cannot start or after PLUS_STANDBY_POWER_OFF_S asleep: the caller then powers the unit off.
+// up, when the standby cannot start or after s_plusStandbyPowerOffS asleep (0: never): the caller then powers the unit off.
 // What the last standby did, kept in RTC memory through its soft restart and printed after the next boot
 // (plusStandbyReport): its serial lines are lost while USB re-enumerates.
 struct PlusStandbyRecord {
@@ -88,7 +88,9 @@ static constexpr uint32_t PLUS_STANDBY_MAGIC = 0x50535442;
 RTC_NOINIT_ATTR static PlusStandbyRecord g_plusStandby;
 
 static constexpr uint32_t PLUS_STANDBY_SLICE_S = 600;
-static constexpr uint32_t PLUS_STANDBY_POWER_OFF_S = 30 * 60;  // as the vendor firmware and inkdesk-metalio default
+// After this long asleep the standby powers the unit off (then Power cold-boots it). The vendor firmware and
+// inkdesk-metalio use 30 min; the owner picks it in Settings (setPlusStandbyPowerOffSeconds, 0 = never).
+static uint32_t s_plusStandbyPowerOffS = 30 * 60;
 
 // GPIO36 on the V1.4 boards this build drives (panel MODE on GPIO19) is ANA_SW, the analog switch that routes the
 // USB-C data lines: high to the chip's USB-Serial/JTAG, low to the virtual-disk path. The vendor firmware and
@@ -235,13 +237,13 @@ static void plusStandby() {
       plusSystemRestart();
     }
     asleepS += sleptS;
-    if (asleepS >= PLUS_STANDBY_POWER_OFF_S) break;
+    if (s_plusStandbyPowerOffS != 0 && asleepS >= s_plusStandbyPowerOffS) break;
   }
   esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
   plusRestoreIntPin();
   if (railCut) plus::setOutput(plus::PIN_CAM_SCREEN_POWER, true);
   plus::expanderWrite16(6, normalConfig);
-  g_plusStandby.result = asleepS >= PLUS_STANDBY_POWER_OFF_S ? 2 : 3;
+  g_plusStandby.result = s_plusStandbyPowerOffS != 0 && asleepS >= s_plusStandbyPowerOffS ? 2 : 3;
   LOG_INF("PWR", "Plus standby over after %us: powering off", static_cast<unsigned>(asleepS));
 }
 
@@ -263,6 +265,8 @@ static void plusStandbyReport(void*) {
           static_cast<unsigned>(r.sleptS), static_cast<int>(r.lastErr), static_cast<unsigned>(r.lastCause),
           static_cast<unsigned>(r.result), static_cast<unsigned>(r.timerWakes), static_cast<unsigned>(r.strayWakes));
 }
+
+void HalPowerManager::setPlusStandbyPowerOffSeconds(const uint32_t seconds) { s_plusStandbyPowerOffS = seconds; }
 
 bool HalPowerManager::plusStandbyWake() { return s_lastStandby.magic == PLUS_STANDBY_MAGIC && s_lastStandby.result == 1; }
 

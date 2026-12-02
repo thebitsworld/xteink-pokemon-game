@@ -1399,6 +1399,13 @@ void enterDeepSleep(bool fromTimeout) {
     return;
   }
 #endif
+#if FREEINK_DEVICE_METALIO_PLUS
+  {
+    static constexpr uint32_t kStandbyPowerOffS[] = {30 * 60, 2 * 3600, 8 * 3600, 0};
+    const uint8_t choice = SETTINGS.plusStandbyPowerOff < 4 ? SETTINGS.plusStandbyPowerOff : 0;
+    HalPowerManager::setPlusStandbyPowerOffSeconds(kStandbyPowerOffS[choice]);
+  }
+#endif
   powerManager.startDeepSleep(gpio);
 }
 
