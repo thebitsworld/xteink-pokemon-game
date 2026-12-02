@@ -7,6 +7,9 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-01, v2.2.0 + unreleased Inkdex UI)
 
+- Flash/RAM optimization researched 2026-12-02, not started, owner deferred it:
+  [docs/development/memory-optimization-plan.md](docs/development/memory-optimization-plan.md) (measurements per device,
+  options A-J, proposed order; first step waits for the owner's two choices on SD-card fonts).
 - USB Drive on the Plus (2026-12-02, feat/metalio-plus, built, NOT yet run): the existing UsbMassStorage (Arduino
   TinyUSB MSC on the S31's OTG HS) + `lib/hal/PlusUsbRoute.h` (in HalPowerManager.cpp): ANA_SW GPIO36 low = OTG, high
   = USB-Serial/JTAG; start sequence as inkdesk's metalio_usb_disk.cc (USJ pad off, 600 ms, hold released, ANA_SW low,
@@ -473,5 +476,6 @@ python3 scripts/run_simulator_smoke_test.py --no-build --env pokemon-x4-pro-simu
 - Game mechanics: [docs/development/pokemon-mechanics.md](docs/development/pokemon-mechanics.md).
 - Lua apps and their API: [apps/README.md](apps/README.md), [docs/applications.md](docs/applications.md).
 - Release steps: [docs/release-checklist.md](docs/release-checklist.md).
+- Flash and RAM per device, and what to cut next: [docs/development/memory-optimization-plan.md](docs/development/memory-optimization-plan.md).
 - What to bring over next from inkdesk-metalio and the Metalio vendor firmware (Plus hardware, Telex, legacy
   Vietnamese TXT, two-device Lua play, Ask AI...): [docs/development/inkdesk-backlog.md](docs/development/inkdesk-backlog.md).

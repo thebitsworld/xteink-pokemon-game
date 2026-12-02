@@ -1,5 +1,8 @@
 # Flash size plan
 
+The current measurements (December 2026, three devices, flash and RAM) and options are in
+[memory-optimization-plan.md](memory-optimization-plan.md); this page keeps the older v1.10 work.
+
 Status: **language pack done** (2026-10-26, branch feat/language-pack): English + Vietnamese built in,
 the rest in `language-pack.bin` (`scripts/build_language_pack.py`, `lib/I18n/LanguagePack.*`,
 `src/LanguagePackStore.*`). Differences from the plan below: the install sources are the SD card root

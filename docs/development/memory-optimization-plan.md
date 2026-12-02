@@ -1,0 +1,164 @@
+# Flash and RAM optimization plan (X3, X4 Pro, Metalio Plus)
+
+Research of 2 December 2026, nothing started. Measured from the linker maps and ELFs of `pokemon-x3`,
+`pokemon-x4-pro` and `pokemon-metalio-plus` built at feat/metalio-plus ae317677f (AI, voice assistant, Plus Bluetooth
+and USB Drive included). Figures marked "est." are estimates; the rest are measured. Older measurements and options
+(v1.10 era) are in [flash-size-plan.md](flash-size-plan.md).
+
+## How it was measured (redo after big changes)
+
+- pioarduino writes `.pio/build/<env>/firmware.map` itself; a later `pio run` of another env deletes that build dir, so
+  copy the map and ELF out right after each build (they were kept in WSL `~/maps/`, outside git).
+- `~/.platformio/penv/bin/python -m esp_idf_size <map>` (summary), `--archives` / `--files --format csv` (per archive,
+  per object). Note: S31 maps have `Flash`/`DIRAM` columns, C3/S3 `Flash Code`/`Flash Data`/`DRAM`.
+- Per project library: group the map's input sections by `.pio/build/<env>/libXXX/<Lib>/` path.
+- Per symbol: `<toolchain>-nm -S --size-sort -C firmware.elf` (on the S3, flash rodata shows as `d`, not `r`).
+- Merged string literals (`.rodata.str1.*`) are attributed by the map to the first object that contributed one
+  (`Wire.cpp.o` here): "lib:Wire 347 KB" is all string literals, not I2C.
+
+## Where things stand
+
+| Device | App image / slot | Free | Static RAM (link) | Runtime heap (recorded) |
+|---|---|---|---|---|
+| X3 (C3) | 6.42 / 6.55 MB (97.9%) | 135 KB | DRAM 151 / 321 KB | ~91 KB outside a book, ~75 KB in one; the BT radio needs a 48 KB block |
+| X4 Pro (S3) | 6.27 / 6.55 MB (95.7%) | 273 KB | DIRAM 265 / 342 KB, IRAM 16/16 KB | 58 KB with the radio up; ~38 KB after one Wi-Fi cycle |
+| Plus (S31) | 7.63 / 8.26 MB (92.4%) | 616 KB | DIRAM 297 / 504 KB | plenty (206 KB DIRAM left at link + 8 MB PSRAM) |
+
+PlatformIO's "RAM 53.8%" on the Plus is against a nominal 320 KB; the S31 has 504 KB DIRAM. USB Drive's +49 KB
+(TinyUSB class buffers) is no concern there.
+
+## Where the flash goes
+
+Same on all three unless noted (KB):
+
+| What | X3 | X4 Pro | Plus |
+|---|---|---|---|
+| Noto Sans 10-16 Regular/Bold (Latin, VI, Cyrillic, Hebrew, Arabic) | 449 | 449 | 487 |
+| Noto Sans 10-16 Italic/BoldItalic | 386 | 386 | 417 |
+| Noto Sans 8 + UI symbols | 44 | 44 | 49 |
+| `notoui_*` 1-bit UI set (12-22), **uncompressed** | - | - | 762 (`notoui_22_bold` alone 135) |
+| Desk clock/digits fonts | 18 | 18 | 18 |
+| Merged string literals (log/printf formats ~111, `STR_` key names 36, settings keys 7, ESP_ERR names 6, TLS cipher names 5, IDF/lwIP asserts 10, file paths 16) | 321 | similar | similar |
+| i18n tables (`STRINGS_EN` 32, `STRINGS_VI` 44, `TRANSLATION_KEYS` 41 = 24 B x 1788 keys) | 123 | 123 | 123 |
+| Web pages + jszip (already gzipped) | 101 | 101 | 101 |
+| wolfSSL (Arduino-wolfSSL) | 209 | ~200 | ~200 |
+| mbedTLS (mbedcrypto 101-109 + mbedtls 69 + mbedtls_2 39-43) + full cert bundle 65 | ~280 | ~250 | ~300 (tfpsacrypto 131) |
+| BT controller | btdm_app_flash 234 | btdm_app 86 | ble_app 257 + libbt 114 |
+| mDNS | 40 | 32 | 35 |
+| Opus (voice) | - | - | ~140 |
+| Hyphenation tries in firmware (en) | 26 | 26 | 26 |
+
+Largest app objects on the X3: `main.cpp.o` 933 (mostly the fonts), CrossPointWebServer 168, EpubReaderActivity 102,
+EpubReaderDrawerActivity 72, PokemonActivity 66, PluginCatalogActivity 54, ApplicationsInk 45, FileBrowser 42,
+Settings 39 + SettingsList 33, OpdsBookBrowser 37, SleepActivity 32, DeskActivity 31, CrossPointPluginServer 29,
+StatsUploadActivity 29, LuaRunner 24, FontDownload 23, NearbyBookTransfer 22, XtcReader 21, NearbySync 20,
+KOReaderSync 17 (+ lib 56), WebDAV 16, UsbSerialFileTransfer 16. Libraries: Epub 360, I18n 170, NimBLE-Arduino 102,
+Lua 98, expat 61, Pokemon 52, EpdFont 51.
+
+Fonts are already compressed (`--2bit --compress --zopfli`, DEFLATE groups) except `notoui_*` and the Desk fonts. The
+glyph tables are not: `EpdGlyph` is 16 bytes (w, h u8; advanceX, left, top, dataLength u16/i16; dataOffset u32) for
+~1450 glyphs a face, 18-22 KB per face, ~345 KB on the X3/X4 Pro.
+
+## Where the internal RAM goes
+
+- X3 DRAM (shared with IRAM on the C3): app .bss 33 KB (largest: logMessages 4, g_cnxMgr 3.8, I18n 3.6,
+  fontCacheManager 2.1, BleKeyboardHost 2.1), IRAM code of FreeRTOS 13.9, spi_flash 9.1 (+5.4 data), heap 7.8,
+  esp_hw_support 6.8, hal 6.7, ringbuf 4.7, phy 4.4, newlib 3.0. Its effective sdkconfig (rebuilt framework,
+  `[firmware_tuned]`) has none of `CONFIG_FREERTOS_PLACE_FUNCTIONS_INTO_FLASH`, `CONFIG_HEAP_PLACE_FUNCTION_INTO_FLASH`,
+  `CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH`, `CONFIG_SPI_FLASH_ROM_IMPL`; it has `CONFIG_ESP_PHY_IRAM_OPT=y`,
+  `CONFIG_LIBC_MISC_IN_IRAM=y`, `CONFIG_LIBC_LOCKS_PLACE_IN_IRAM=y`, `CONFIG_ESP_ERR_TO_NAME_LOOKUP=y`,
+  `CONFIG_COMPILER_OPTIMIZATION_ASSERTION_LEVEL=2`, `CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_FULL=y`.
+- X4 Pro DIRAM: app .bss 43 + IRAM code 30 (Walnut hot path ~40 KB IRAM total), TinyUSB .bss 30 (USB Drive), btdm 21,
+  FreeRTOS 20, spi_flash 19. Already in PSRAM: frame buffers, every malloc >= 256 B (`CROSSINK_EXTMEM_MALLOC_BYTES`),
+  TLS (`CROSSINK_TLS_PSRAM`), NimBLE host (`CROSSINK_NIMBLE_HOST_PSRAM`), AI tasks. The prebuilt S3 framework has no
+  `CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY` and no `CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP`; Wi-Fi keeps 8 static RX +
+  8 static TX buffers (~26 KB) internal; no custom_sdkconfig on the X4 Pro (standing rule).
+- Plus: S31 framework has `CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y`; extmem malloc 256 as the X4 Pro.
+- Internal task stacks: render task 16 KB (`ActivityManager::begin`), loop task 10 KB (`SET_LOOP_TASK_STACK_SIZE`),
+  Game Boy emulator 12 KB, DeskNet 10 KB while Desk runs, fi_input 4 KB, ble-conn 4 KB, audio_io 4 KB (Plus).
+
+## Partition tables
+
+- The X3 and the X4 share one image (`firmware-x3-x4.bin`, env `pokemon-x3`), so it must fit the smaller slot. The
+  owner's X3 has its factory table with 0x770000 app slots (`/.crosspoint/partitions.txt`); the X4's is 0x640000
+  (`partitions.csv`, CrossPoint's), the build limit (`board_upload.maximum_size = 6553600`).
+- X4 Pro factory table: 0x7E0000 slots (freeink-sdk/docs/xteink-x4pro-support.md), but a unit last fully flashed with
+  CrossPoint has 0x640000 - the table follows the last full flash, not the model.
+- Plus: `partitions_metalio_plus.csv`, 0x7E0000 slots.
+
+## Options
+
+Ordered by gain for the work. "All" = X3, X4 Pro and Plus.
+
+### A. Reading fonts on the SD card (all; largest gain without splitting images) - recommended first
+
+Keep in flash only what the UI and a card-less reader need: Noto 10 and 12 Regular/Bold (UI_10, UI_12), Noto 8
+(SMALL_FONT_ID); on the Plus one `notoui` size Regular/Bold for the error screens. Move to `.cpfont` files on the card
+(format v4, `SdCardFont`, FontDownloadActivity and the SD-font picker already exist; Lexend/Inter already live there):
+Noto 14/16 all styles, Italic/BoldItalic at every size, the other `notoui` sizes.
+- Saves est. ~630 KB on X3/X4 Pro (italics 386 + 14/16 Regular/Bold ~245), est. ~1.1 MB on the Plus (+ ~550 `notoui`).
+- X4 Pro/Plus: load the whole face into PSRAM when a book opens - as fast as flash.
+- X3: glyphs per page from the card (page cache up to 512 glyphs): slower first page and a little more RAM while
+  reading, where the X3 is tightest - measure; fallback: keep size 14 in flash on the X3 only.
+- Distribution: put the .cpfont files in the SD bundle that `LanguageBundle` already unpacks at boot (or a bundle of
+  its own), and on releases; OTA users get them through the font download screen.
+- Missing card / file: read with built-in 10/12; italics drawn as regular or as a synthetic slant.
+- Owner to choose: regular vs synthetic slant for missing italics; whether the X3 keeps size 14 built in.
+
+### B. Compress the Plus `notoui` set (Plus; cheap)
+
+`--compress --zopfli` in `lib/EpdFont/scripts/convert-builtin-fonts.sh` for `notoui_*`, as every reading font. Est.
+-350 to -450 KB. Moot for the sizes A moves to the card.
+
+### C. X3 sdkconfig: IRAM code to flash (X3; +RAM and -flash)
+
+In `[firmware_tuned]` custom_sdkconfig: `CONFIG_FREERTOS_PLACE_FUNCTIONS_INTO_FLASH=y`,
+`CONFIG_HEAP_PLACE_FUNCTION_INTO_FLASH=y`, `CONFIG_RINGBUF_PLACE_FUNCTIONS_INTO_FLASH=y`, `CONFIG_SPI_FLASH_ROM_IMPL=y`,
+`CONFIG_ESP_PHY_IRAM_OPT=n`, `CONFIG_LIBC_MISC_IN_IRAM=n` -> est. +25-35 KB heap (the BT radio's 48 KB block). Plus
+`CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_CMN=y` (est. -45 KB flash; rare servers may fail TLS),
+`CONFIG_ESP_ERR_TO_NAME_LOOKUP=n` (-6 KB), assertion level 1 (est. -10 KB). Test on the X3 (radio, flash writes,
+sleep); build from a fresh clone (stale `sdkconfig.pokemon-x3` once broke the X3 image, see CLAUDE.md).
+
+### D. Render task stack to PSRAM (X4 Pro, Plus; +16 KB internal)
+
+Create the ActivityManager render task with `xTaskCreatePinnedToCoreWithCaps(..., MALLOC_CAP_SPIRAM)` on PSRAM
+devices, after checking that nothing on that task writes flash/NVS (Preferences, esp_partition, OTA) - a PSRAM-stack
+task must not. Measure render time.
+
+### E. X4 Pro: internal RAM lost after a Wi-Fi cycle (~20 KB)
+
+58 KB free / 31.7 KB block after boot, ~38 / 27.6 after Desk used Wi-Fi once. Suspect Wi-Fi stopped but not
+deinitialized (`esp_wifi_deinit`), lwIP/netif or TLS session leftovers. Measure with `heap_caps_get_info` /
+`heap_caps_dump` before and after on the device, then fix.
+
+### F. Compact glyph tables (all)
+
+`EpdGlyph` 16 B -> 8-10 B for built-in faces (u8 left/top, u16 within-group offset). Est. -130-170 KB X3/X4 Pro,
+~-200 KB Plus (less after A). Touches EpdFontData, fontconvert.py and the renderer; check the .cpfont format.
+
+### G. Smaller i18n key table (all)
+
+`TranslationKey` (2 x u64 hash, name pointer, id, flag = 24 B) -> 32-bit key hash + id, no name strings in flash:
+est. -60 KB. Upstream CrossInk code: merge conflicts later.
+
+### H. Owner's choices (X3 mostly)
+
+- No `-DENABLE_SERIAL_LOG` in release envs: -147 KB (measured on v1.10); crash_report loses its log tail.
+- Compile out rarely used upstream features on the X3: Plugins (~85 KB), Nearby sync/transfer (~60 + lib), OPDS
+  (~70), KOReader sync (~72), Stats upload (29), WebDAV (16), XTC reader (20), mDNS (40; Desk then needs the PC
+  address typed).
+
+### I. Split the X3 image from the X4 (X3; +1.2 MB)
+
+Its own env/image with a 0x770000 limit; CI builds one more C3 image; OTA and SD update pick the file by device type
+(`custom_firmware_device_type`) and check the next slot's size before writing. Only if A-H are not enough.
+
+### J. One TLS stack (all; -110-175 KB, large)
+
+OTA (`OtaUpdater`), `HttpDownloader`'s esp_http_client path and the AI client (`src/ai/ai_net`) through wolfSSL's
+SecureHttpClient (streaming needed for AI), then drop mbedTLS's SSL layer and the cert bundle (mbedcrypto stays for
+Wi-Fi). Last resort.
+
+## Proposed order
+
+A (owner's two choices first) -> C -> D + E -> then F/G only if still short -> H/I/J as decisions.
