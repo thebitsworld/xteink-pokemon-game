@@ -11,9 +11,15 @@ namespace plus_clean {
 // One page of text turned with A3, in per-mille of the whole panel going black <-> white once (EpdiyLcd
 // epdiyLcdSetAutoClean). Measured on the owner's unit 2026-12-04, 28-29 C: 93-175 per text page, ~140 on average.
 constexpr uint16_t kPagePermille = 140;
-// One push alone that forces a clean: off. Book <-> Home weighed 123-244, a dense text page up to 175 - no threshold
-// tells them apart, so screen changes ask for the clean pass themselves (goHome from a reader, the book's first page).
-constexpr uint16_t kBigPermille = 0;
+// One push alone that forces a clean, outside a book only (EpdiyLcd's gate: ActivityManager::isReaderActivity()).
+// Measured 2026-12-04: switching Home's tabs 84-193, moving the cursor in a menu 0-2; inside a book a dense page
+// weighs as much as a screen change (93-228), so there the budget alone decides. The owner saw the chart bars' ghost
+// when moving between menus with no such rule. Some tabs come as two pushes (the tab bar 84, then the page 122-193):
+// at 100 a tab switch cleans once, not twice.
+constexpr uint16_t kBigPermille = 100;
+// Experiment on by default in this branch's test builds (owner judges by eye, 2026-12-04): A3 re-presses black that
+// stays black with 2 white then 2 black pushes, against text that came out fainter where it overlapped the old page's.
+constexpr int kA3BlackTopup = 2;
 
 // The budget for "a clean every `pages` pages"; 0 (never) for pages <= 0 or beyond 400.
 constexpr uint16_t budgetForPages(int pages) {
@@ -24,6 +30,9 @@ constexpr uint16_t budgetForPages(int pages) {
 void begin();
 // Takes the reader's Refresh frequency again (called whenever the reader reads that setting).
 void syncFromSettings();
+// Test builds, experiment: A3 re-presses black that stays black (EpdiyLcd epdiyLcdSetA3BlackTopup); 0 = held. Returns
+// the A3 phase count, 0 when refused. Hold the render lock around it.
+int setA3BlackTopup(int pushes);
 // Apps that draw fast (Lua games) keep A3 only while they run; the residue is still counted.
 void suspend(bool suspended);
 // Test builds: change the thresholds until the setting is read again (the reader's next clean, or a restart).

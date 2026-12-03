@@ -45,6 +45,7 @@ const EpdWaveform E0470_FULL_WAVEFORM = {};
 static bool g_waveformOk = true;
 bool e0470_waveform_init(void) { return g_waveformOk; }
 int e0470_a3_probe_black_extra(int) { return 0; }
+int e0470_a3_set_black_topup(int) { return 0; }
 int e0470_clean_probe_black_extra(int) { return 0; }
 void epd_set_board(const EpdBoardDefinition* b) { g_board = b; }
 bool epd_init(const EpdBoardDefinition* b, const EpdDisplay_t*, enum EpdInitOptions) {

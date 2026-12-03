@@ -7,11 +7,16 @@
 #include <EpdiyLcd.h>
 
 #include "CrossPointSettings.h"
+#include "activities/Activity.h"
+#include "activities/ActivityManager.h"
 
 namespace plus_clean {
 namespace {
 uint16_t s_budget = 0;
 uint16_t s_big = kBigPermille;
+
+// Runs in the render task, inside the push (the render lock is held, so the activity cannot change under it).
+bool outsideBook() { return !activityManager.isReaderActivity(); }
 
 int pagesFromSetting(const uint8_t value) {
   switch (value) {
@@ -44,7 +49,11 @@ void begin() {
   s_budget = budgetForPages(pagesFromSetting(SETTINGS.refreshFrequency));
   s_big = kBigPermille;
   freeink::epdiyLcdSetAutoClean(s_budget, s_big);
+  freeink::epdiyLcdSetBigCleanGate(&outsideBook);
+  freeink::epdiyLcdSetA3BlackTopup(kA3BlackTopup);  // before the first push: nothing reads the table yet
 }
+
+int setA3BlackTopup(const int pushes) { return freeink::epdiyLcdSetA3BlackTopup(pushes); }
 
 void suspend(const bool suspended) { freeink::epdiyLcdSuspendAutoClean(suspended); }
 
@@ -67,6 +76,7 @@ void status(uint32_t& lastWeight, uint32_t& dirt, uint32_t& autoCleans, uint16_t
 namespace plus_clean {
 void begin() {}
 void syncFromSettings() {}
+int setA3BlackTopup(int) { return 0; }
 void suspend(bool) {}
 void setThresholds(uint16_t, uint16_t) {}
 void status(uint32_t& lastWeight, uint32_t& dirt, uint32_t& autoCleans, uint16_t& budget, uint16_t& big) {

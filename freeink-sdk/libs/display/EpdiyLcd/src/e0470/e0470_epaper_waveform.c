@@ -295,6 +295,8 @@ static int active_row(const uint8_t (*data)[16][4], int frames, int to, int from
 // Bench only (e0470_a3_probe_black_extra, e0470_clean_probe_black_extra): extra black pushes past the black rail on every
 // row to 0, and the A3 length a bench build may grow to; the real values outside a bench.
 static int e0470_a3_black_extra = 0, e0470_clean_black_extra = 0, e0470_a3_limit = E0470_A3_FRAMES;
+// xteink-pokemon experiment (e0470_a3_set_black_topup): pushes white then black on the 0 -> 0 cell of A3, 0 = held.
+static int e0470_a3_black_topup = 0;
 
 int e0470_a3_build(int k, uint8_t (*dst)[16][4]) {
     if (k < 0 || k > 8) return 0;
@@ -309,7 +311,19 @@ int e0470_a3_build(int k, uint8_t (*dst)[16][4]) {
             while (sat < ntail && tail[sat] == 1) sat++;
         }
         for (int from = 0; from < 16; from++) {
-            if (from == to) continue;  // held: an unchanged pixel is not driven
+            if (from == to) {
+                // xteink-pokemon: black that stays black may be re-pressed (white then black, net 0); every other
+                // unchanged pixel is held: not driven.
+                if (to == 0 && e0470_a3_black_topup > 0) {
+                    const int n = 2 * e0470_a3_black_topup;
+                    if (n + E0470_PHI_HOLD > e0470_a3_limit) return 0;
+                    int f = 0;
+                    for (int i = 0; i < e0470_a3_black_topup; i++) lut_or(dst, f++, to, from, 2);
+                    for (int i = 0; i < e0470_a3_black_topup; i++) lut_or(dst, f++, to, from, 1);
+                    if (n > longest) longest = n;
+                }
+                continue;
+            }
             const int phi = e0470_phi(from, k);
             // To white: Φ(from) + k white pushes, past the white rail. Elsewhere: meet the sat
             // black run of 15 -> to from where Φ(from) already stands (black when short of it,
@@ -400,6 +414,21 @@ int e0470_a3_probe_black_extra(int j) {
         n = 0;
     }
     e0470_a3_phases.phases = n > E0470_A3_FRAMES ? n : E0470_A3_FRAMES;
+    return n;
+}
+int e0470_a3_set_black_topup(int pushes) {
+    if (pushes < 0 || pushes > 6) return 0;
+    const int before = e0470_a3_black_topup;
+    e0470_a3_black_topup = pushes;
+    int n = e0470_a3_build(E0470_PHI_K, e0470_a3_data);
+    uint16_t every[16];
+    for (int i = 0; i < 16; i++) every[i] = 0xFFFF;
+    if (n <= 0 || e0470_gate_phi(&e0470_a3_phases, every, E0470_PHI_K) != 0 ||
+        e0470_gate_unique(&e0470_a3_phases, every, NULL, 0) != 0) {
+        e0470_a3_black_topup = before;
+        (void)e0470_a3_build(E0470_PHI_K, e0470_a3_data);
+        return 0;
+    }
     return n;
 }
 int e0470_clean_probe_black_extra(int j) {

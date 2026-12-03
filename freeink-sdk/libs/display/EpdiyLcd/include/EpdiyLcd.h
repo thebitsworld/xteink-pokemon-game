@@ -213,6 +213,14 @@ void epdiyLcdScanFaults(uint32_t out[3]);
 /// default). Suspended (an app drawing fast, a game) it only keeps counting.
 void epdiyLcdSetAutoClean(uint16_t budgetPermille, uint16_t bigPermille);
 void epdiyLcdSuspendAutoClean(bool suspended);
+/// The one-push rule (`bigPermille`) applies only while `gate` returns true (nullptr: always). The Plus app gates it
+/// off inside a book, where a dense page weighs as much as a screen change.
+void epdiyLcdSetBigCleanGate(bool (*gate)());
+/// Experiment (xteink-pokemon): A3 re-drives a black pixel that stays black with `pushes` white then `pushes` black
+/// pushes (net 0, so the Φ gate still holds), so black text that overlaps the old page's black is as fresh as new
+/// text. 0 = held, as built. Rebuilds the table and re-runs its gates; returns the A3 phase count, 0 when refused (the
+/// held table is back). The caller keeps every push out meanwhile (render lock).
+int epdiyLcdSetA3BlackTopup(int pushes);
 /// The weight of the last push, the residue since the last clean pass and how many pushes the rule above turned clean.
 void epdiyLcdDirt(uint32_t* lastWeightPermille, uint32_t* dirtPermille, uint32_t* autoCleans);
 

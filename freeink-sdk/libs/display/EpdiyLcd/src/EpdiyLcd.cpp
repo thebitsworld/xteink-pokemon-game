@@ -675,6 +675,7 @@ uint16_t g_cleanBudgetPermille = 0;
 uint16_t g_cleanBigPermille = 0;
 bool g_autoCleanSuspended = false;
 uint32_t g_autoCleans = 0;
+bool (*g_bigCleanGate)() = nullptr;  // epdiyLcdSetBigCleanGate
 
 bool pushFrame(EpdiyLcdRefresh mode, bool turnOff) {
   // The first push after a rebuild that matched turns from the sleep screen with A3, whatever
@@ -689,7 +690,8 @@ bool pushFrame(EpdiyLcdRefresh mode, bool turnOff) {
     if (turn && !g_wakeTurn && !g_autoCleanSuspended) {
       const uint32_t after = g_dirtPermille + g_lastWeightPermille;
       autoClean = (g_cleanBudgetPermille != 0 && after >= g_cleanBudgetPermille) ||
-                  (g_cleanBigPermille != 0 && g_lastWeightPermille >= g_cleanBigPermille);
+                  (g_cleanBigPermille != 0 && g_lastWeightPermille >= g_cleanBigPermille &&
+                   (g_bigCleanGate == nullptr || g_bigCleanGate()));
     }
   } else {
     g_lastWeightPermille = 0;
@@ -899,6 +901,18 @@ void epdiyLcdSetAutoClean(const uint16_t budgetPermille, const uint16_t bigPermi
 }
 
 void epdiyLcdSuspendAutoClean(const bool suspended) { g_autoCleanSuspended = suspended; }
+
+void epdiyLcdSetBigCleanGate(bool (*gate)()) { g_bigCleanGate = gate; }
+
+int epdiyLcdSetA3BlackTopup(const int pushes) {
+#if defined(ESP_PLATFORM)
+  if (!g_started) return 0;
+  return e0470_a3_set_black_topup(pushes);
+#else
+  (void)pushes;
+  return 0;  // host tests link the glue without the waveform builder
+#endif
+}
 
 void epdiyLcdDirt(uint32_t* lastWeightPermille, uint32_t* dirtPermille, uint32_t* autoCleans) {
   if (lastWeightPermille) *lastWeightPermille = g_lastWeightPermille;

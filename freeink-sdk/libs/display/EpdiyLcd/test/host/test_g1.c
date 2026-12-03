@@ -413,6 +413,33 @@ static void bench_black_extra(void) {
           "the real A3 and clean pass gate_phi again after the bench");
 }
 
+// xteink-pokemon experiment: A3 re-presses black that stays black (n white, then n black, net 0) and touches no other
+// cell; 0 puts the held diagonal back; a count past the table is refused.
+static int table_white(const char* name, int to, int from) {
+    const EpdWaveformPhases* t = run_table(name)->phases;
+    int n = 0;
+    for (int f = 0; f < t->phases; f++) n += e0470_phase_action(t, f, to, from) == 2;
+    return n;
+}
+static void black_topup(void) {
+    const int b15 = a3_black(0, 15), w07 = table_white("A3", 15, 7);
+    const int held = a3_black(0, 0) == 0 && table_white("A3", 0, 0) == 0;
+    const int on = e0470_a3_set_black_topup(2) == E0470_A3_FRAMES;
+    // White first: the last push on the cell is black.
+    const EpdWaveformPhases* t = run_table("A3")->phases;
+    const int order = e0470_phase_action(t, 0, 0, 0) == 2 && e0470_phase_action(t, 1, 0, 0) == 2 &&
+                      e0470_phase_action(t, 2, 0, 0) == 1 && e0470_phase_action(t, 3, 0, 0) == 1;
+    const int cell = a3_black(0, 0) == 2 && table_white("A3", 0, 0) == 2;
+    const int others = a3_black(0, 15) == b15 && table_white("A3", 15, 7) == w07 && a3_black(7, 7) == 0 &&
+                       table_white("A3", 15, 15) == 0;
+    const int gates = e0470_gate_phi(t, run_table("A3")->domain, E0470_PHI_K) == 0 &&
+                      e0470_gate_unique(t, run_table("A3")->domain, NULL, 0) == 0;
+    const int refused = e0470_a3_set_black_topup(40) == 0 && a3_black(0, 0) == 2;  // the previous table stays
+    const int back = e0470_a3_set_black_topup(0) == E0470_A3_FRAMES && a3_black(0, 0) == 0 && table_white("A3", 0, 0) == 0;
+    check(held && on && order && cell && others && gates && refused && back, "black top-up",
+          "n = 2 puts 2 white then 2 black on 0 -> 0 only, the gates still pass; 40 is refused; 0 holds the cell again");
+}
+
 int main(void) {
 #ifdef G1_INIT_MUST_FAIL
     // A table longer than its declared phases; with asserts off init must still say no.
@@ -433,6 +460,7 @@ int main(void) {
     ledger();
     chains();
     bench_black_extra();
+    black_topup();
     if (failures) {
         printf("run-class tables: %d check(s) failed\n", failures);
         return 1;

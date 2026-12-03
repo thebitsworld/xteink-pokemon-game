@@ -152,6 +152,10 @@ int e0470_clean_build(int k, uint8_t (*dst)[16][4]);
 /// count, or 0 when refused (the real table is put back). The clean one keeps E0470_CLEAN_FRAMES and refuses beyond.
 /// The gates are not run again: never call them outside a bench build.
 int e0470_a3_probe_black_extra(int j);
+/// xteink-pokemon experiment: rebuild A3 with `pushes` white then `pushes` black on its 0 -> 0 cell (black that stays
+/// black is re-pressed, net 0), 0 = held as built. Re-runs gate_phi and gate_unique; returns the phase count, or 0
+/// when refused (the previous table is back).
+int e0470_a3_set_black_topup(int pushes);
 int e0470_clean_probe_black_extra(int j);
 
 /// Cells that break Φ: on the domain, net push != Φ(to) - Φ(from); off it, any drive. 0 to pass.
