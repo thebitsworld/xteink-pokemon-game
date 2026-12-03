@@ -191,6 +191,12 @@ cap, full diacritics, no greeting, CJK only romanised (the UI fonts have no CJK)
     i.e. maybe no record: then `none (chip said ERROR)` and 1700 fallback stays); a reboot shows the cached value
     with `source=ble_chip` before the read finishes; AI/read aloud opened in the first seconds may find the UART
     busy (their 3 s lock wait).
+- Tried on the owner's unit (2026-12-03, home PC, COM9, test build of feat/plus-vcom-ble-chip, MAC 1c:29:04:d5:3a:be,
+  full backup `C:\Users\quang\plus-backup\plus-backup-2026-12-03.bin`): `CMD:BOARD` 22 s after boot printed
+  `vcom ble_chip none (chip said ERROR) chip=V1.00` and `vcom cache mv=0`; VCOM stays `1700 source=fallback`. The BLE
+  chip runs firmware V1.00, older than the 1.08 the vendor needs for the record, so this unit has no factory VCOM to
+  read (as inkdesk's "AT ERROR" of 2026-11-27). Mode 1 and AT+GVER work. Updating the chip's firmware is the vendor's
+  tool, not ours; the read stays for units that have a record.
 - Note: `BoardConfig/test/host/run_metalio_plus.sh` does not build as it is (it includes `FrontlightDuty.h`, gone
   from the SDK); the rest of the file passes with the frontlight tests left out. `BoardMetalioPlus/test/host/run.sh`
   fails on `gpio_set_pull_mode` missing from its stubs (panelBusHoldLow). Both were so before this branch.

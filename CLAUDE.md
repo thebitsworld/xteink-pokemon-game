@@ -8,7 +8,8 @@ is in git history (before 2026-10-08).
 ## Where things stand (2026-12-03, v2.2.0 + unreleased Inkdex UI)
 
 - Plus VCOM from the BLE chip: implemented on branch feat/plus-vcom-ble-chip (2026-12-03, home PC, built in WSL
-  `~/xpg-plus`, NOT yet flashed or tried): what was done and what to check on the unit is under "Panel VCOM" in
+  `~/xpg-plus`; tried on the owner's unit the same day: its BLE chip is firmware V1.00 and answers ERROR - no record,
+  1700 fallback stays): what was done and what was seen on the unit is under "Panel VCOM" in
   docs/development/metalio-e-ink4-plus.md. Second dev machine (user `quang`): WSL `~/.venv-pio620` +
   `~/.platformio-s31` set up for the Plus only (no `~/.platformio` for X3/X4 yet).
 - (was NEXT, owner approved 2026-12-03) read the Plus's per-unit panel VCOM from the Bluetooth/audio chip.
