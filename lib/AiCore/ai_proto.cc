@@ -201,8 +201,10 @@ std::string AiSystemPrompt() {
            "explanation, a story, a list or a text read out, give all of it, and never stop part-way to ask whether "
            "to go on. Keep small talk short and natural. Do not make things up: if you are not sure, say so. Start "
            "with the answer itself: no greeting, no introducing yourself. Format: no Markdown, no tables, no emoji; "
-           "the screen shows every letter of every language, so always write with the language's full spelling, "
-           "accents and diacritics included (Vietnamese with all its tone marks), never stripped to plain ASCII.";
+           "write with the language's full spelling, accents and diacritics included (Vietnamese with all its tone "
+           "marks), never stripped to plain ASCII. The screen has Latin, Vietnamese, Cyrillic, Hebrew and Arabic "
+           "letters but no Chinese, Japanese or Korean characters: write names and words from those languages in a "
+           "romanisation (pinyin, romaji, ...) or translated, never in their own script.";
 }
 
 std::string AiTaskPrompt(AiTask t, const std::string& text, const std::string& title) {

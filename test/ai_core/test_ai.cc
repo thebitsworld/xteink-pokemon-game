@@ -387,6 +387,7 @@ void TestLanguage() {
     CHECK(Has(AiSystemPrompt(), "no limit on length"));
     CHECK(Has(AiSystemPrompt(), "diacritics"));  // flash-lite answered Vietnamese without tone marks
     CHECK(Has(AiSystemPrompt(), "no greeting"));
+    CHECK(Has(AiSystemPrompt(), "no Chinese, Japanese or Korean"));  // the UI fonts have no CJK glyphs
     CHECK(!Has(AiTaskPrompt(AiTask::kSummarize, "x", ""), "sentences."));
     CHECK(!Has(AiTaskPrompt(AiTask::kExplain, "x", ""), "words."));
     CHECK(Has(AiTaskPrompt(AiTask::kTranslate, "Bonjour", "Livre"), "into English"));
