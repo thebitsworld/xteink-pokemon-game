@@ -323,6 +323,9 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                         "plusStandbyPowerOff", StrId::STR_CAT_SYSTEM));
   add(SettingInfo::Value(StrId::STR_PLUS_SPEAKER_VOLUME, &CrossPointSettings::plusSpeakerVolume, {0, 100, 10},
                          "plusSpeakerVolume", StrId::STR_CAT_SYSTEM));
+  add(SettingInfo::Enum(StrId::STR_PLUS_SIDE_BUTTONS, &CrossPointSettings::plusSideButtons,
+                        {StrId::STR_PLUS_SIDE_PAGE_TURN, StrId::STR_PLUS_SIDE_VOLUME}, "plusSideButtons",
+                        StrId::STR_CAT_CONTROLS));
 #endif
 #if CROSSINK_TTS
   // Persisted here, but edited from the reader drawer's Read Aloud Settings.

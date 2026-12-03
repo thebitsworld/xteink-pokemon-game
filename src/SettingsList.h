@@ -623,7 +623,7 @@ inline constexpr size_t BLUETOOTH_SETTINGS_COUNT = 1;
 inline constexpr size_t BLUETOOTH_SETTINGS_COUNT = 0;
 #endif
 #if FREEINK_DEVICE_METALIO_PLUS
-inline constexpr size_t PLUS_SETTINGS_COUNT = 2;  // standby before power off, speaker volume (SettingsList.cpp)
+inline constexpr size_t PLUS_SETTINGS_COUNT = 3;  // standby before power off, speaker volume, side keys (SettingsList.cpp)
 #else
 inline constexpr size_t PLUS_SETTINGS_COUNT = 0;
 #endif
@@ -1059,7 +1059,11 @@ inline std::vector<SettingInfo> buildControlsFrontButtonSettingsList(const std::
 inline std::vector<SettingInfo> buildControlsSideButtonSettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> settings;
   const bool hasChord = hasSideButtonChordSetting(allSettings);
-  settings.reserve(8 + (hasChord ? 1u : 0u));
+  settings.reserve(9 + (hasChord ? 1u : 0u));
+#if FREEINK_DEVICE_METALIO_PLUS
+  // xteink-pokemon: first, since "Volume" makes the rest of this page idle in a book.
+  addSettingByKey(settings, allSettings, "plusSideButtons");
+#endif
   addSettingByKey(settings, allSettings, "sideButtonOrientationAware");
   if (hasChord) {
     addSettingByName(settings, allSettings, StrId::STR_SIDE_BUTTON_CHORD);

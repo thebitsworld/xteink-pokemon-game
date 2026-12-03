@@ -677,6 +677,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t plusStandbyPowerOff = 0;
   // xteink-pokemon (Metalio Plus): speaker volume in percent (steps of 10), read aloud and the voice assistant.
   uint8_t plusSpeakerVolume = 70;
+  // xteink-pokemon (Metalio Plus): what the two side keys do in a book: 0 = turn pages (the side-button settings
+  // apply), 1 = speaker volume up/down (ReaderButtonShortcuts).
+  uint8_t plusSideButtons = 0;
   char deskCity[48] = "";          // weather place by name; empty = locate by IP
   uint8_t deskAirQuality = 1;      // AQI / PM2.5 on the weather card
   char deskPcAddress[64] = "";     // PC agent "host:port"; empty = find it by mDNS
