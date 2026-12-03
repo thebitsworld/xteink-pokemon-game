@@ -3,9 +3,7 @@
 #include <FreeInkUIGfxRenderer.h>
 #include <FreeInkUIIcon.h>
 #include <Logging.h>
-#include <Memory.h>
 
-#include <array>
 #include <atomic>
 #include <cstdint>
 
@@ -98,9 +96,8 @@ struct ConfigKey {
   }
 };
 
-inline freeink::ui::ThemeTokens* tokenSlots() {
-  return extmemSingleton<std::array<freeink::ui::ThemeTokens, 2>>().data();
-}
+// Defined in UiAppHelpers.cpp: inline, every file including this header carried its own 3.4 KB initialiser.
+freeink::ui::ThemeTokens* tokenSlots();
 
 inline std::atomic<const freeink::ui::ThemeTokens*>& publishedTokens() {
   static std::atomic<const freeink::ui::ThemeTokens*> published{nullptr};
