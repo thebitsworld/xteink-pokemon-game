@@ -145,7 +145,7 @@ cap, full diacritics, no greeting, CJK only romanised (the UI fonts have no CJK)
   (voice) models are a separate list; flash-lite is not one.
 - Test builds (`CROSSINK_SERIAL_INPUT`) log each tool call and what xiaozhi heard and said (`[VDIAG]` lines).
 
-### Panel VCOM (measured 2026-12-03; reading it is the next step)
+### Panel VCOM (measured 2026-12-03; read from the BLE chip since branch feat/plus-vcom-ble-chip, not yet tried on the unit)
 
 - Where it is: the vendor (CloudZao/Metalio-E-INK4-Plus, MIT, "Copyright (c) 2025 Shenzhen Xinzhi Future Technology
   Co., Ltd.") writes each unit's VCOM at the factory into the external Bluetooth/audio chip ("ble_chip"; a fork calls
@@ -173,6 +173,27 @@ cap, full diacritics, no greeting, CJK only romanised (the UI fonts have no CJK)
   AI and read aloud); cache the value in NVS so the next boot's first frame is right (check PlusNvsGuard allows the
   write); `CMD:BOARD` prints mv, source, panel code and BT version; host tests for the record parser and for the
   command list containing no WDATA/FLUSHDATA; keep the vendor's MIT notice on ported code.
+- Done (2026-12-03, feat/plus-vcom-ble-chip, built, not yet run on the unit):
+  - MetalioPlusLogic.h: `VcomSource::BleChip` ("ble_chip"), `parseBleChipVcomRecord` (the vendor's checks; a
+    canonical mV without a leading zero stands for the re-join check), `bleChipCommandAllowed` over
+    `BLE_CHIP_COMMANDS` (AT+RX=2, AT+MODE=1, AT+GVER=1, AT+RDATA=470 - nothing else), a 6-argument `chooseVcom`
+    with the chip's value first. Host tests in BoardConfig/test/host/test_metalio_plus.cpp `bleChipVcom()`.
+  - BoardMetalioPlus: `setBleChipVcomMv()` / `bleChipVcomMv()` (one atomic word; `currentVcom()` at each power-up).
+  - `plusaudio::readPanelCalibration()` (src/platform/PlusAudio.cpp) on the shared UART1 session: mode 1 when not yet
+    confirmed (4 tries), AT+GVER=1, AT+RDATA=470 waiting for "AT+RDATA=470," (an echo has no comma). `Session::Send`
+    refuses any line off the list.
+  - src/platform/PlusVcom: `loadCached()` before `display.begin()` (NVS "plus_vcom": `mv` u16, `panel` str),
+    `startRead()` at the end of setup() (task "plus_vcom", internal stack, writes the cache only when the value or
+    code changed; a failed read keeps the cached value), `reportLines()` after `boardLines` in `CMD:BOARD`:
+    `vcom cache mv=.. panel=..` and `vcom ble_chip mv=.. panel=.. chip=.. cache=saved|unchanged|failed` or
+    `vcom ble_chip none (<error>)`.
+  - To check on the unit: `CMD:BOARD` ~15 s after boot (the owner's inkdesk unit answered "AT ERROR" on 2026-11-27,
+    i.e. maybe no record: then `none (chip said ERROR)` and 1700 fallback stays); a reboot shows the cached value
+    with `source=ble_chip` before the read finishes; AI/read aloud opened in the first seconds may find the UART
+    busy (their 3 s lock wait).
+- Note: `BoardConfig/test/host/run_metalio_plus.sh` does not build as it is (it includes `FrontlightDuty.h`, gone
+  from the SDK); the rest of the file passes with the frontlight tests left out. `BoardMetalioPlus/test/host/run.sh`
+  fails on `gpio_set_pull_mode` missing from its stubs (panelBusHoldLow). Both were so before this branch.
 
 ### Web flasher (plan, not started)
 
