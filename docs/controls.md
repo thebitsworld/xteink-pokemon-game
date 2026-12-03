@@ -23,6 +23,19 @@ that have the matching hardware:
 | **Tilt Page Turn**, **Tilt Direction** | Devices with a tilt sensor (X3 and Sticky) |
 | **Menu navigation** | Button devices |
 
+## Moving Through Lists (Button Devices)
+
+Outside the reader, the buttons work the same way on every tab and list:
+
+- **Left/Right** switch between the tabs (Today, Library, Pokemon, Apps, Settings).
+- **Up/Down** move one item at a time. Every list wraps around: **Down** on the
+  last item goes back to the first, and **Up** on the first item goes to the last.
+  In the Library, the filter chips at the top are part of that loop.
+- **Holding a side button** for about half a second in the Library or Apps turns
+  a whole page forward or back. Hold it longer to keep turning, one page every
+  0.8 seconds. Past the last page you are back on the first.
+- **Confirm** opens the selected item and **Back** goes up one level.
+
 ## Settings Menu Layout
 
 ### Home Button

@@ -7,7 +7,18 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-03, v2.2.0 + unreleased Inkdex UI)
 
-- Latest session (2026-12-03, feat/metalio-plus pushed to origin at e07cd0974, not merged into main): Plus and X4 Pro
+- X3 later the same day (feat/metalio-plus pushed at 63adf9e23; the owner's X3 runs it from the SD card, no crash):
+  a held side key pages the Library and Apps (`inkSidePageStep`/`InkSidePager` in InkTheme, 600 ms then every
+  800 ms); every button list wraps (Settings rows 1..settingsCount - index 0 was the old tab band -, Library covers
+  <-> filter chips, Apps pages, dictionary suggestions, footnote choice, drawer step panes, Wi-Fi prompts; checked
+  list by list, the rest already wrapped). X3 crash in the Apps tab (744e6e76e): `vector<AppEntry>::reserve` found no
+  large block on the fragmented C3 heap -> abort; app lists are `std::deque` now and packages are popped as they are
+  converted. Decode an X3 crash_report.txt by its "Firmware ELF SHA256" = bytes 0xB0.. of the image (keep the images
+  in C:\Users\VuTQ\firmware-test to match), then riscv32-esp-elf-addr2line on that build's ELF. Test X3 lists in the
+  simulator without hooks: `SDL_VIDEODRIVER=offscreen` + `CROSSPOINT_SIM_INPUT_SCRIPT="3000:LEFT;5000:CONFIRM;..."`
+  (LEFT from Today opens Settings) + `CROSSPOINT_SIM_SCREENSHOTS`; from PowerShell pass the scripts through a file
+  (`wsl ... bash -c` splits on `;`). docs/user-guide.md's Library section still describes upstream's old Library.
+- Earlier session (2026-12-03, feat/metalio-plus pushed to origin at e07cd0974, not merged into main): Plus and X4 Pro
   both run e07cd0974 (test builds with `CROSSINK_SERIAL_INPUT`). Tried on the units, details in
   docs/development/metalio-e-ink4-plus.md ("Read aloud", "USB Drive", "Side keys", "AI on the Plus"):
   read aloud works (rtf ~0.45, ~0.9 with the highlight repaint), USB Drive after the TinyUSB trim, xiaozhi reads a book
