@@ -69,6 +69,13 @@ wider than the margins; X3 reader side margin ~6 px at defaults; File Transfer t
 subtitle repeats "OPDS Servers"; guide viewer text inset differs from its title; drawer values ~8 px right of the
 chevrons (X4 Pro); first row rule thicker than the others in some lists.
 
+## Owner's notes (X3, 3 December, firmware d4fe9b7f4)
+
+- Desk > month page: the "Side keys: other pages" line is pushed to the bottom edge on the X3, only half of it
+  visible.
+- Desk page order: move the PC page (desk-agent stats) to the end. It is empty for anyone who has not set up the
+  agent script on a computer, so it should not sit between the pages everyone uses.
+
 ## 7. Content
 
 Release Notes show upstream v2.0.0 text ("only English is built in", "CrossPoint Sync"), wrong for this fork.

@@ -115,7 +115,12 @@ Link-map audit of the other libraries (X3 63adf9e23, X4 Pro b8ce7c1c9, Plus), ra
 | P | Plus | EpdiyLcd waveform tables 23 KB internal | PSRAM at init | medium (read while scanning) |
 | Q | all | WiFiProv/protocomm, espnow, smartconfig, Ethernet, AsyncUDP (~15-17 KB flash) | archive trim | low gain |
 
-Owner's order (2026-12-03): O first.
+Owner's order (2026-12-03): O first, then C, K, L, M (N not chosen). Done the same day (aed4e2724..d4fe9b7f4):
+O (X4 Pro .bss/.data -18.8 KB), K (cap 16), L (X4 Pro/Plus `scripts/stub_coredump.py`, X3 sdkconfig), M (prepared
+writes only; EXT_ADV kept for BT5 remotes), C (X3: IRAM text 48.7 -> 38.4 KB, data+bss -4.7 KB, ~15 KB more heap;
+`CONFIG_LIBC_MISC_IN_IRAM` stayed y). Measured after boot: X4 Pro 58 -> 105.5 KB internal free (largest block
+31.7 -> 63.5 KB), Plus 168.7 -> 191 KB. X4 Pro 4 MB web upload 178 KB/s before and after K. The owner's X3 runs
+d4fe9b7f4 from the SD card: reading, Bluetooth, sleep/wake, Wi-Fi and Lua apps fine.
 
 ## Options
 
