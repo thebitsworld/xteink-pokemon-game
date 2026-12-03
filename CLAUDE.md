@@ -11,7 +11,9 @@ is in git history (before 2026-10-08).
   merged): Half cleans the whole panel, Home after a book is a clean, an automatic clean from the residue the A3 turns
   leave (budget = Refresh frequency x 140 per-mille), kick-back measurement (1680 mV on the owner's unit, so VCOM is
   not the cause) and the TPS65185 thermistor logged (28-30 C). Analysis, numbers and what is left: "Ghosting" and
-  "Panel VCOM" in docs/development/metalio-e-ink4-plus.md. Owner still to judge by eye.
+  "Panel VCOM" in docs/development/metalio-e-ink4-plus.md. Second round: a clean on tab/menu switches outside a book
+  (one push >= 100 per-mille), and the A3 black top-up experiment (n = 2, on in this branch) for text that came out
+  fainter where it overlapped the old page. Owner still to judge by eye.
 - Plus VCOM from the BLE chip: implemented on branch feat/plus-vcom-ble-chip (2026-12-03, home PC, built in WSL
   `~/xpg-plus`; tried on the owner's unit the same day: its BLE chip is firmware V1.00 and answers ERROR - no record,
   1700 fallback stays): what was done and what was seen on the unit is under "Panel VCOM" in
@@ -501,7 +503,8 @@ is in git history (before 2026-10-08).
   - EpdiyLcd: Half over the whole panel, the automatic clean (`changeWeightPermille`, `epdiyLcdSetAutoClean`,
     `epdiyLcdSuspendAutoClean`, `epdiyLcdDirt`, `[EPDD]` log), `epdiyLcdHoldPower`/`epdiyLcdPushNull`;
     MetalioPlusLogic.h `kickbackVcom2`; BoardMetalioPlus `measureVcomKickback`, `readThermistor`,
-    `panelTemperatureC`/`panelTemperatureHook` (getTemperature hook).
+    `panelTemperatureC`/`panelTemperatureHook` (getTemperature hook). `epdiyLcdSetBigCleanGate`,
+    `epdiyLcdSetA3BlackTopup` / e0470 `e0470_a3_set_black_topup` (0 -> 0 cell of A3, experiment).
   - FreeInkUI lists/list.h: an off switch draws its knob as a ring (like ink::toggle); lists/setting-row.h
     `chevronSize`/`chevronStroke` (defaults 5/2 as before; the reader drawer sizes them from the theme).
   - FreeInkUI `ListProps::endPadding` (lists/list.h): the trailing side's padding when it differs from

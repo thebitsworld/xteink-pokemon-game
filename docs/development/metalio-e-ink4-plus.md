@@ -323,8 +323,19 @@ cap, full diacritics, no greeting, CJK only romanised (the UI fonts have no CJK)
   - The reader still forces a clean on the page after an image / grey page (EpubReaderActivity: "grayscale pages force
     the next ordinary page onto the HALF ghost-cleanup path", #2190); with Half over the whole panel that is now a
     whole-screen flash on such books. Not changed.
-- Not judged yet by the owner's eye: whether the budget from "15 pages" (2100) keeps text clean enough, and whether
-  the screen is clean after Home <-> book.
+- Owner's verdict on that build (2026-12-04): better, Home <-> book clearly so, but (a) moving between menus/tabs still
+  left the stats chart bars' ghost, (b) in a book some stretches of text came out fainter than the rest.
+- Second round, same branch:
+  - (a) Tab switches weigh 84-193 per push, moving a menu cursor 0-2. Outside a book (EpdiyLcd
+    `epdiyLcdSetBigCleanGate`, PlusClean's gate = `!activityManager.isReaderActivity()`) one push of 100 or more
+    is the clean pass. Some tabs come as two pushes (the tab bar 84, then the page 122-193); at 60 that flashed twice,
+    at 100 once. Inside a book the gate is shut (a dense page weighs as much as a screen change).
+  - (b) Cause: A3 holds black -> black, so letters of the new page that overlap the old page's black are not driven
+    and stay at a relaxed black beside freshly driven letters. Experiment `e0470_a3_set_black_topup(n)`: the 0 -> 0
+    cell gets n white then n black pushes (net 0: gate_phi and gate_unique still pass; host test test_g1 "black
+    top-up"); `CMD:A3TOPUP:<n>` changes it until restart. On by default (n = 2, `kA3BlackTopup`) in this branch for the
+    owner to judge; it costs no phases (A3 stays 34). It also re-presses black in the changed rows of menus.
+  - Measured on the unit: one clean per tab switch, none extra in a book, temperature 31-33 C.
 
 ### Web flasher (plan, not started)
 
