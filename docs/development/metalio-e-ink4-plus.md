@@ -145,6 +145,53 @@ cap, full diacritics, no greeting, CJK only romanised (the UI fonts have no CJK)
   (voice) models are a separate list; flash-lite is not one.
 - Test builds (`CROSSINK_SERIAL_INPUT`) log each tool call and what xiaozhi heard and said (`[VDIAG]` lines).
 
+### Panel VCOM (measured 2026-12-03; reading it is the next step)
+
+- Where it is: the vendor (CloudZao/Metalio-E-INK4-Plus, MIT, "Copyright (c) 2025 Shenzhen Xinzhi Future Technology
+  Co., Ltd.") writes each unit's VCOM at the factory into the external Bluetooth/audio chip ("ble_chip"; a fork calls
+  it BH1098), not into ESP32 flash and not into the TPS65185. Needs BLE chip firmware >= 1.08.
+- What this firmware does today: `chooseVcom` (BoardConfig MetalioPlusLogic.h) takes an NVS key `metalio_hw/vcom_mv`,
+  else a programmed TPS65185 value, else `VCOM_FALLBACK_MV` 1700. On the owner's unit `CMD:BOARD` (test builds,
+  src/network/UsbSerialFileTransfer.cpp) printed TPS regs 0x7D/0x00 (1250 mV, the reset value: never programmed)
+  and "vcom set mv=1700 source=fallback". The 16 MB backup's NVS holds Wi-Fi, vendor settings and PHY RF calibration
+  (`cal_data`), no VCOM key.
+- Vendor read protocol (read only): UART1, ESP TX GPIO39 / RX GPIO38, 115200 8N1, AT text lines ending "\r\n" -
+  the same link `src/platform/PlusAudio` already opens. Enter mode 1 (`AT+RX=2`, `AT+MODE=1`, wait for a line with
+  "SET MODE 1", up to 12 s), optionally `AT+GVER=1` (reply `AT+GVER=V...`, display only), then `AT+RDATA=470`
+  (timeout 1800 ms). Reply `AT+RDATA=470,V1|<negative mV>|<panel code>`, e.g. `V1|-1380|E0470A14-AF_TEST`. Valid
+  only if: the prefix matches, starts with `V1|`, mV parses fully and lies in -3000..-1000 in 10 mV steps, panel code
+  <= 79 chars of [A-Za-z0-9_-], and re-joining gives back the record exactly. Old chip firmware times out or says
+  ERROR. Vendor files: main/.../panel_calibration_storage.cc (slot 470, validation), bluetooth_audio.cc (mode 1,
+  GVER), panel_vcom.cc (background read each boot), epd_refresh.cc (priority: record, then the 3 legacy "black
+  depth" levels 1200/1600/2000, then 1200; a new value applies after the running waveform, panel power off first).
+- Never send: `AT+WDATA=470,...`, `AT+FLUSHDATA=1` (they overwrite the factory record), the USB `@VCOM
+  {"cmd":"panel.set"...}` factory protocol, any slot but 470, any AT command but RX/MODE/GVER/RDATA.
+- Plan (owner approved 2026-12-03): `VcomSource::BleChip` ("ble_chip", valid 1000-3000 step 10) outranking Stored
+  (nvs_key) > Factory (tps) > Fallback 1700; `setBleChipVcomMv()` in BoardMetalioPlus (RAM; the next panel power-up
+  applies it - `BoardMetalioPlus.cpp` loads `currentVcom()` at each power-on); a read-only
+  `plusaudio::readPanelCalibration()` run once in a background task after boot (sharing PlusAudio's session lock with
+  AI and read aloud); cache the value in NVS so the next boot's first frame is right (check PlusNvsGuard allows the
+  write); `CMD:BOARD` prints mv, source, panel code and BT version; host tests for the record parser and for the
+  command list containing no WDATA/FLUSHDATA; keep the vendor's MIT notice on ported code.
+
+### Web flasher (plan, not started)
+
+- Feasible: esptool-js 0.7.1 (npm, Apache-2.0, 2026-11-02) has the ESP32-S31 target (chip id 32, detection by
+  GET_SECURITY_INFO) and its stub. Studied: dpReader31 (dephia31.github.io/dpReader31; esptool-js bundle; full 16 MB
+  image from 0x0 or erase-all, no backup; its own non-commercial licence - read only), WeeOS
+  (weetronic.com/weeos/metalio; own loader, mandatory 16 MB backup with a "saved it" tick, disables LP_WDT and the
+  super-watchdog, reset sequence through DTR/RTS (1,1), erases the whole chip, table at 0x10000; closed source),
+  Espressif's S31 page (dev boards only). Metalio publishes no stock image or recovery tool: the only way back to
+  stock is the unit's own 16 MB backup (or building CloudZao's source and flashing it per flash_args).
+- Shape: docs/flash/ on this repo's docs site, pinned esptool-js; images from Releases (needs a CI job building
+  pokemon-metalio-plus; `firmware-metalio-plus.bin` is already the OTA asset name). Flows: Update (two-slot table by
+  MD5 of the 0x8000 sector, ours = 30646b3bfe9ff3c1a845b4c9f5e0bcbe; a Tenor unit is the same table) writes otadata +
+  ota_0; First install (stock with nvs at 0x9000) after a mandatory backup writes bootloader, table, otadata, app,
+  never 0x9000-0xd000; Restore checks the MAC. Checks as flash_plus.py (security info, board tag, PLUS-WRITES stamp)
+  plus disabling the super-watchdog (flash_plus.py only quiets RTC WDT config0 - add it there too).
+- Open owner questions: support dpReader/WeeOS units (warn instead of refuse now that VCOM is not in nvs)? First
+  version Update only, or First install too? Add the Plus CI job now? A "back to stock" (restore) button?
+
 ### Flashing and the first test
 
 `scripts/metalio_plus/flash_plus.py` (Windows or Linux, esptool >= 5.4 and pyserial) does the cable work. It

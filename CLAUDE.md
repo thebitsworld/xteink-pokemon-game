@@ -7,6 +7,21 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-03, v2.2.0 + unreleased Inkdex UI)
 
+- NEXT (owner approved 2026-12-03, not started): read the Plus's per-unit panel VCOM from the Bluetooth/audio chip.
+  Findings and the plan: docs/development/metalio-e-ink4-plus.md "Panel VCOM". In short: the factory writes VCOM
+  into the BLE chip (not ESP32 flash, not the TPS65185 - on the owner's unit TPS regs read 0x7D/0x00 = 1250 mV reset
+  value, never programmed; NVS has no VCOM key), and this firmware runs the hard-coded fallback 1700 mV
+  (`CMD:BOARD`, test builds: "vcom set mv=1700 source=fallback"). Owner's choices: ble_chip outranks the old NVS key;
+  cache the value read in NVS so the first frame is right; read-only (never AT+WDATA / AT+FLUSHDATA).
+- Web flasher for the Plus (owner asked, research done, not started): docs/development/metalio-e-ink4-plus.md
+  "Web flasher (plan)" - esptool-js 0.7.1 has the S31 and its stub; dpReader31 and WeeOS studied. Open owner
+  questions are listed there.
+- Evening session, later (2026-12-03, merged into main and pushed): UI audit groups 2-6 done (two-line labels,
+  chevrons on every row that opens something, "Lv N", Wi-Fi words, Desk labels, release notes for the fork with
+  revision 2, Lua menu.lua spacing + 2048 safe area via `get_metrics().safe_*`, Plus scaling of the drawer,
+  sliders and Pokemon event screens); X4 Pro, Plus and the owner's X3 run it. Status per item:
+  docs/development/ui-audit-2026-12.md.
+
 - Evening session (2026-12-03, merged into main at cc5c6f845 and pushed; feat/metalio-plus at acbae156c): X4 Pro runs
   d4fe9b7f4 (desk-test), Plus d4fe9b7f4 (test build), the owner's X3 d4fe9b7f4 from the SD card - all three tried, fine.
   - UI audit of all three readers (X3 simulator EN/VI, X4 Pro and Plus over serial): findings grouped in
@@ -384,7 +399,8 @@ is in git history (before 2026-10-08).
   reset (esp_restart leaves USB dead), A3 wake via the sealed glass record (src/platform/PlusGlass). No idle CPU
   down-clock on S31 (froze the unit). Off for now: Bluetooth (NimBLE on IDF 6), Game Boy, USB Drive, charger/gauge
   writes, user VCOM. A unit must already be on partitions_metalio_plus.csv (reader's plus.py two-slots);
-  never erase flash - NVS holds the panel's VCOM. A per-pixel pulse scan for the Game Boy (~30 scans/s estimate)
+  keep nvs (0x9000-0xd000) anyway - Wi-Fi and settings live there (the VCOM does not: it is in the BLE chip, see
+  "Panel VCOM" in docs/development/metalio-e-ink4-plus.md). A per-pixel pulse scan for the Game Boy (~30 scans/s estimate)
   remains the long-term reason for this device. kuslota/InkBoy is not Ink-boy.
   Simulator: `pokemon-metalio-plus-simulator` (docs/simulator.md) on our fork thebitsworld/crossink-simulator
   (`SIMULATOR_DEVICE_METALIO_PLUS`, pinned by commit in `custom_simulator_lib`; clone in WSL `~/crossink-simulator`,
