@@ -60,12 +60,12 @@
 namespace fui = freeink::ui;
 
 namespace {
-// Sliders drawn like the rest of the Inkdex UI: an outlined track filled in black up to the value and a rounded
+// Sliders drawn like the rest of the Inkdex UI: a thick track, black up to the value, grey after, and a rounded
 // knob, sized from the theme (the fixed 3 px dotted track was thin on the X4 Pro and tiny on the Plus).
 void applyInkSlider(fui::SliderProps& slider) {
   const auto& t = inkUiTheme();
   slider.trackHeight = static_cast<int16_t>(std::max(4, t.border * 3));
-  slider.track = fui::Paint::solid(fui::Color::White);
+  slider.track = fui::Paint::dither(fui::Color::DarkGray);  // the unfilled part, visible on white
   slider.fill = fui::Paint::solid(fui::Color::Black);
   slider.border = fui::Paint::solid(fui::Color::Black);
   slider.knob = fui::Paint::solid(fui::Color::Black);
