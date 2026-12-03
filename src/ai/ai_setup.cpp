@@ -68,6 +68,7 @@ int aiLanguageCount() { return static_cast<int>(sizeof(kNames) / sizeof(kNames[0
 const char* aiLanguageCode(const int i) { return kNames[i].code; }
 const char* aiLanguageName(const int i) { return kNames[i].english; }
 std::string aiPickSummary(const bool voice) {
+  aiPrepare();  // the reader's Ask AI menu asks before any AI screen has loaded the saved choice
   const AiConfig& cfg = AiConfig::Get();
   const AiVendor v = voice ? cfg.Provider() : cfg.TextProvider();
   std::string s = AiVendorName(v);
