@@ -1,6 +1,7 @@
 #include "WifiControl.h"
 
 #include <I18n.h>
+#include <Logging.h>
 
 #ifndef SIMULATOR
 #include <WiFi.h>
@@ -22,6 +23,51 @@ namespace wifictl {
 
 bool allowed() { return SETTINGS.wifiRadioEnabled != 0; }
 
+std::optional<WifiCredential> pickSavedNetwork() {
+  const size_t count = WIFI_STORE.getCredentialCount();
+  if (count == 0) return std::nullopt;
+  const std::string last = WIFI_STORE.getLastConnectedSsid();
+  auto lastCredential = last.empty() ? std::nullopt : WIFI_STORE.findCredential(last);
+  if (count == 1) return lastCredential ? lastCredential : WIFI_STORE.getCredentialAt(0);
+#ifdef SIMULATOR
+  return lastCredential ? lastCredential : WIFI_STORE.getCredentialAt(0);
+#else
+  WiFi.mode(WIFI_STA);
+  const uint32_t t0 = millis();
+  const int found = WiFi.scanNetworks(/*async=*/false, /*show_hidden=*/false);
+  std::optional<WifiCredential> best;
+  int bestRssi = -1000;
+  for (int i = 0; i < found; i++) {
+    const std::string ssid = WiFi.SSID(i).c_str();
+    if (ssid == last && lastCredential) {
+      best = lastCredential;
+      break;
+    }
+    const int rssi = WiFi.RSSI(i);
+    if (rssi <= bestRssi) continue;
+    if (auto credential = WIFI_STORE.findCredential(ssid)) {
+      best = std::move(credential);
+      bestRssi = rssi;
+    }
+  }
+  WiFi.scanDelete();
+  if (!best) best = lastCredential ? lastCredential : WIFI_STORE.getCredentialAt(0);
+  LOG_INF("WIFICTL", "scan %d networks in %lu ms: joining %s", found, static_cast<unsigned long>(millis() - t0),
+          best ? best->ssid.c_str() : "-");
+  return best;
+#endif
+}
+
+std::optional<WifiCredential> beginSavedNetwork() {
+  auto credential = pickSavedNetwork();
+  if (!credential) return std::nullopt;
+#ifndef SIMULATOR  // the simulator uses the host's network
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(credential->ssid.c_str(), credential->password.c_str());
+#endif
+  return credential;
+}
+
 bool stayConnected() { return g_stayConnected; }
 
 void forgetStayConnected() { g_stayConnected = false; }
@@ -40,12 +86,10 @@ std::string toggleStayConnected() {
     return tr(STR_WIFI_TURNED_OFF);
   }
   if (!allowed()) return tr(STR_WIFI_IS_OFF);
-  const std::string ssid = WIFI_STORE.getLastConnectedSsid();
-  const auto credential = ssid.empty() ? std::nullopt : WIFI_STORE.findCredential(ssid);
-  if (!credential) return tr(STR_WIFI_NO_SAVED_NETWORK);
+  if (WIFI_STORE.getCredentialCount() == 0) return tr(STR_WIFI_NO_SAVED_NETWORK);
   bt::pauseForWifi();
-  WiFi.mode(WIFI_STA);
-  WiFi.begin(credential->ssid.c_str(), credential->password.c_str());
+  const auto credential = beginSavedNetwork();
+  if (!credential) return tr(STR_WIFI_NO_SAVED_NETWORK);
   g_stayConnected = true;
   return std::string(tr(STR_WIFI_STAYS_CONNECTED)) + ": " + credential->ssid;
 #endif

@@ -28,6 +28,7 @@ static uint32_t esp_random() { return std::random_device{}(); }
 #include "PluginEventOutbox.h"
 #include "PluginHttp.h"
 #include "PluginLocations.h"
+#include "WifiControl.h"
 #include "WifiCredentialStore.h"
 #include "components/UITheme.h"
 #include "network/ProtectedPaths.h"
@@ -561,10 +562,7 @@ void queueSleep(const char* book, int progress) {
 void deliverSleepEvents() {
   if (!SETTINGS.pluginsEnabled) return;
   if (WiFi.status() != WL_CONNECTED && wantsConnectAny()) {
-    const auto credential = WIFI_STORE.findCredential(WIFI_STORE.getLastConnectedSsid());
-    if (credential) {
-      WiFi.mode(WIFI_STA);
-      WiFi.begin(credential->ssid.c_str(), credential->password.c_str());
+    if (wifictl::beginSavedNetwork()) {
       const uint32_t start = millis();
       while (WiFi.status() != WL_CONNECTED && millis() - start < 10000) delay(50);
     }

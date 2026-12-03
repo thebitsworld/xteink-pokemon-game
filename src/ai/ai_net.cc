@@ -357,12 +357,8 @@ std::string AiWifiBegin(bool* started) {
     if (WiFi.status() == WL_CONNECTED) return {};
     if (!wifictl::allowed()) return AiText("Wi-Fi is off: turn it on in Settings > System",
                                            "Wi-Fi đang tắt: bật trong Cài đặt > Hệ thống");
-    const std::string ssid = WIFI_STORE.getLastConnectedSsid();
-    const auto credential = ssid.empty() ? std::nullopt : WIFI_STORE.findCredential(ssid);
-    if (!credential) return AiText("No saved Wi-Fi network: join one in Settings first",
-                                   "Chưa có Wi-Fi đã lưu: hãy kết nối một mạng trong Cài đặt");
-    WiFi.mode(WIFI_STA);
-    WiFi.begin(credential->ssid.c_str(), credential->password.c_str());
+    if (!wifictl::beginSavedNetwork()) return AiText("No saved Wi-Fi network: join one in Settings first",
+                                                     "Chưa có Wi-Fi đã lưu: hãy kết nối một mạng trong Cài đặt");
     *started = true;
     return {};
 }
