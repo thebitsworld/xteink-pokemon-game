@@ -199,8 +199,10 @@ std::string AiSystemPrompt() {
            " (unless asked to translate into another language). Give complete, accurate answers, as long as the "
            "question needs, with no limit on length or number of sentences: when the user asks for detail, an "
            "explanation, a story, a list or a text read out, give all of it, and never stop part-way to ask whether "
-           "to go on. Keep small talk short and natural. Do not make things up: if you are not sure, say so. Write "
-           "plain text only: no Markdown, no tables, no emoji.";
+           "to go on. Keep small talk short and natural. Do not make things up: if you are not sure, say so. Start "
+           "with the answer itself: no greeting, no introducing yourself. Format: no Markdown, no tables, no emoji; "
+           "the screen shows every letter of every language, so always write with the language's full spelling, "
+           "accents and diacritics included (Vietnamese with all its tone marks), never stripped to plain ASCII.";
 }
 
 std::string AiTaskPrompt(AiTask t, const std::string& text, const std::string& title) {

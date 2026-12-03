@@ -385,6 +385,8 @@ void TestLanguage() {
     // No length cap in any prompt: it made answers shallow and cut reading aloud short.
     CHECK(!Has(AiSystemPrompt(), "briefly"));
     CHECK(Has(AiSystemPrompt(), "no limit on length"));
+    CHECK(Has(AiSystemPrompt(), "diacritics"));  // flash-lite answered Vietnamese without tone marks
+    CHECK(Has(AiSystemPrompt(), "no greeting"));
     CHECK(!Has(AiTaskPrompt(AiTask::kSummarize, "x", ""), "sentences."));
     CHECK(!Has(AiTaskPrompt(AiTask::kExplain, "x", ""), "words."));
     CHECK(Has(AiTaskPrompt(AiTask::kTranslate, "Bonjour", "Livre"), "into English"));
