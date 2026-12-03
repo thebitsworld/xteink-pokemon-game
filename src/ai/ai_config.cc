@@ -151,7 +151,9 @@ AiVendor AiConfig::TextProvider() const {
     for (const AiVendor k : {AiVendor::kGemini, AiVendor::kChatGpt, AiVendor::kClaude}) {
         if (!keys_[static_cast<int>(k)].empty()) return k;
     }
-    return v;
+    // No key yet: name Gemini, not xiaozhi (voice only, and absent on readers without a speaker such as the X4 Pro),
+    // so Ask AI says which key to add.
+    return AiVendor::kGemini;
 }
 
 void AiConfig::SetTextProvider(AiVendor v) {
