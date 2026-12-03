@@ -293,6 +293,39 @@ cap, full diacritics, no greeting, CJK only romanised (the UI fonts have no CJK)
      `e0470_a3_probe_black_extra(j)`, VCOM 1200/1400/1700/2000 with `CMD:VCOM:<mV>`, and the TPS temperature.
   Workaround meanwhile: Settings > Refresh frequency to its lowest (it only cleans changed rows until fix 1).
 
+#### Done on feat/plus-clean-refresh (2026-12-04, test build tried on the owner's unit over serial)
+
+- Owner chose fixes 1-3 plus the kick-back measurement. What changed:
+  1. EpdiyLcd `pushFrame`: Half runs the clean table over the whole panel (as Full). EpdiyLcd host tests updated.
+  2. `ActivityManager::goHome`: leaving a reader (Reader / EpubReader / TxtReader / XtcReader) on the Plus, Home's
+     first frame is HALF_REFRESH. The book's first page was already a clean (the reader's counter starts at 0).
+  3. Automatic clean: every push is weighed against the glass (`changeWeightPermille`: sum of |to - from| over the
+     panel, per-mille of the panel going black <-> white once); an A3 push turns into the clean pass when the residue
+     since the last clean reaches the budget (`epdiyLcdSetAutoClean`). src/platform/PlusClean: the budget comes from
+     Settings > Refresh frequency (N pages x 140), `getRefreshFrequency()` returns "never" on the Plus so the reader's
+     own every-N clean does not land right after the driver's; Lua apps suspend it; `[EPDD]` log line per push (test
+     builds); `CMD:CLEAN[:budget,big]`.
+  4. Kick-back: `EpdiyLcd epdiyLcdHoldPower/epdiyLcdPushNull` (epd_push_pixels colour 2 = null data),
+     `BoardMetalioPlus measureVcomKickback` (`kickbackVcom2`, host test: never PROG, always HiZ), `CMD:VCOMMEASURE[:N]`,
+     and `CMD:VCOM:<mV>` (RAM, until restart) to try values by eye.
+  5. Temperature: the TPS65185 thermistor read at every panel power-off (`readThermistor`, `panelTemperatureC`,
+     EpdiyLcd's getTemperature hook) and logged; the waveform still has one 0-50 C range, so it changes no drive.
+- Measured on the unit (COM9, 2026-12-04):
+  - Kick-back: **1680 mV**, 5 runs out of 5 the same (VCOM1 0xA8, ACQC after 6 null scans), thermistor 28 C. The
+    register held 1700 (0xAA) before, so it is a real reading. The 1700 fallback is 20 mV off: VCOM is not what
+    causes the ghosting. Not yet compared with the panel label.
+  - Thermistor: 28-30 C, changing between boots - the board has a thermistor fitted.
+  - Weights: a text page turn 93-228 (about 140 on average); book -> Home 193-244; opening a book 123-148 (a loading
+    frame by A3, then the first page clean). No single-push threshold separates a dense page from a screen change, so
+    `kBigPermille` is 0 (off) and screen changes ask for the clean themselves.
+  - First build without the reader change: going Home cleaned twice in a row (the driver's automatic clean, then the
+    reader's own every-N clean). After it, one clean per transition.
+  - The reader still forces a clean on the page after an image / grey page (EpubReaderActivity: "grayscale pages force
+    the next ordinary page onto the HALF ghost-cleanup path", #2190); with Half over the whole panel that is now a
+    whole-screen flash on such books. Not changed.
+- Not judged yet by the owner's eye: whether the budget from "15 pages" (2100) keeps text clean enough, and whether
+  the screen is clean after Home <-> book.
+
 ### Web flasher (plan, not started)
 
 - Feasible: esptool-js 0.7.1 (npm, Apache-2.0, 2026-11-02) has the ESP32-S31 target (chip id 32, detection by

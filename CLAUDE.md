@@ -7,11 +7,11 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-03, v2.2.0 + unreleased Inkdex UI)
 
-- Plus ghosting (2026-12-04, owner's report, NOT fixed, owner to choose): page turns run A3 (unchanged pixels never
-  driven), Half cleans only the framebuffer's changed lines/columns, goHome draws Home with FAST_REFRESH - so ghosts
-  of text and chart bars survive the reader's periodic clean. Analysis and proposed fixes: "Ghosting: the page-turn
-  waveform and the clean pass" in docs/development/metalio-e-ink4-plus.md; BLE chip 1.08 research (no public way;
-  the VCOM is on the panel label) and the TPS65185 kick-back measurement plan are under "Panel VCOM" there.
+- Plus ghosting (2026-12-04): fixed on branch feat/plus-clean-refresh (local, test build on the owner's unit, not
+  merged): Half cleans the whole panel, Home after a book is a clean, an automatic clean from the residue the A3 turns
+  leave (budget = Refresh frequency x 140 per-mille), kick-back measurement (1680 mV on the owner's unit, so VCOM is
+  not the cause) and the TPS65185 thermistor logged (28-30 C). Analysis, numbers and what is left: "Ghosting" and
+  "Panel VCOM" in docs/development/metalio-e-ink4-plus.md. Owner still to judge by eye.
 - Plus VCOM from the BLE chip: implemented on branch feat/plus-vcom-ble-chip (2026-12-03, home PC, built in WSL
   `~/xpg-plus`; tried on the owner's unit the same day: its BLE chip is firmware V1.00 and answers ERROR - no record,
   1700 fallback stays): what was done and what was seen on the unit is under "Panel VCOM" in
@@ -498,6 +498,10 @@ is in git history (before 2026-10-08).
   - BleKeyboardHost `getInstance()`: in PSRAM on `CROSSINK_EXTMEM_MALLOC_BYTES` builds (X4 Pro, Plus).
   - MetalioPlusLogic.h panel record of the BLE chip (`VcomSource::BleChip`, `parseBleChipVcomRecord`,
     `bleChipCommandAllowed`, 6-argument `chooseVcom`) and BoardMetalioPlus `setBleChipVcomMv`/`bleChipVcomMv`.
+  - EpdiyLcd: Half over the whole panel, the automatic clean (`changeWeightPermille`, `epdiyLcdSetAutoClean`,
+    `epdiyLcdSuspendAutoClean`, `epdiyLcdDirt`, `[EPDD]` log), `epdiyLcdHoldPower`/`epdiyLcdPushNull`;
+    MetalioPlusLogic.h `kickbackVcom2`; BoardMetalioPlus `measureVcomKickback`, `readThermistor`,
+    `panelTemperatureC`/`panelTemperatureHook` (getTemperature hook).
   - FreeInkUI lists/list.h: an off switch draws its knob as a ring (like ink::toggle); lists/setting-row.h
     `chevronSize`/`chevronStroke` (defaults 5/2 as before; the reader drawer sizes them from the theme).
   - FreeInkUI `ListProps::endPadding` (lists/list.h): the trailing side's padding when it differs from
