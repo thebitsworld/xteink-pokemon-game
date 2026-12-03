@@ -197,7 +197,16 @@ void AiAnswerActivity::loop() {
     // While it streams, only whole sentences: redraw when another one is finished.
     const size_t shownLen = complete ? snap.text.size() : lastSentenceEnd(snap.text);
     const bool grew = shownLen != shownTextLen || complete != shownComplete || !snap.error.empty();
-    if (snap.version != seenVersion && grew && (done || now - lastDrawMs >= kStreamRedrawMs)) {
+    // While the answer is read aloud: a panel refresh runs its feeders at the top priority on both cores, the audio
+    // and network tasks stall (~0.7 s on the Plus) and the voice breaks. So then redraw at most every 3 s, and only
+    // with at least 1 s queued for the speaker (as the voice assistant does); the final page waits for that too,
+    // up to 8 s.
+    const bool speaking = snap.speaking;
+    const bool speakerAhead = !speaking || plusaudio::playPending() >= 16000;
+    const uint32_t everyMs = speaking ? 3000 : kStreamRedrawMs;
+    const bool drawNow = speaking ? (now - lastDrawMs >= everyMs && (speakerAhead || now - lastDrawMs >= 8000))
+                                  : (done || now - lastDrawMs >= everyMs);
+    if (snap.version != seenVersion && grew && drawNow) {
       seenVersion = snap.version;
       shownTextLen = shownLen;
       shownComplete = complete;

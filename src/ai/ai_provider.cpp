@@ -315,15 +315,25 @@ void AiTextJob::Run(std::unique_ptr<AiProvider> provider, std::string system, st
 
 void AiTextJob::SpeakLoop(AiVendor voice) {
   std::string speak_error;
+  bool first = true;
   while (!cancel_.load()) {
     std::string sentence;
     {
       std::lock_guard<std::mutex> lock(speak_mu_);
-      if (!speak_queue_.empty()) {
-        sentence = std::move(speak_queue_.front());
+      // The first piece alone, so the voice starts soon. After it, every sentence already queued in one request
+      // (up to kSpeakJoinBytes): the text comes much faster than speech, and each request costs a TLS handshake and
+      // the vendor's synthesis time - one per sentence left gaps between sentences (owner's report on the Plus).
+      constexpr size_t kSpeakJoinBytes = 600;
+      while (!speak_queue_.empty()) {
+        std::string& next = speak_queue_.front();
+        if (!sentence.empty() && sentence.size() + 1 + next.size() > kSpeakJoinBytes) break;
+        if (!sentence.empty()) sentence += ' ';
+        sentence += next;
         speak_queue_.erase(speak_queue_.begin());
+        if (first) break;
       }
     }
+    if (!sentence.empty()) first = false;
     if (sentence.empty()) {
       if (speak_done_.load()) break;
       vTaskDelay(pdMS_TO_TICKS(30));
