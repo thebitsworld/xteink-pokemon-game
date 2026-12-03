@@ -314,9 +314,10 @@ public:
                     ESP_LOGI(TAG, "xiaozhi answered: %d sentences, %d Opus frames (%d undecodable)", sentences_,
                              rx_frames_, bad_frames_);
                 }
-            } else if (x.type != "llm") {
-                ESP_LOGI(TAG, "xiaozhi message \"%s\" (%s)", x.type.c_str(), x.state.c_str());
             } else if (x.type == "mcp") {
+                // xteink-pokemon: "mcp" used to come after the catch-all "not llm" branch (now below) and was never reached:
+                // xiaozhi got no answer to initialize / tools/list, so it knew no device tool and could not read
+                // the book. It comes first now.
                 const aijson::Node* payload = aijson::At(&x.root, "payload");
                 if (payload == nullptr) continue;
                 std::string reply;
@@ -336,6 +337,8 @@ public:
                 default:
                     break;
                 }
+            } else if (x.type != "llm") {  // anything else, for the log
+                ESP_LOGI(TAG, "xiaozhi message \"%s\" (%s)", x.type.c_str(), x.state.c_str());
             }
             if (x.type == "alert") {
                 ESP_LOGW(TAG, "xiaozhi alert: status \"%s\", message \"%s\"",
