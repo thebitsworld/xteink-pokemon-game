@@ -16,6 +16,9 @@
 #include "CrossPointSettings.h"
 #include "fontIds.h"
 #include "platform/PlusAudio.h"
+#if CROSSINK_TTS
+#include "audio/ReadAloudService.h"
+#endif
 
 namespace {
 // While the answer streams the page is redrawn at most this often (an e-ink refresh per token would flicker).
@@ -52,6 +55,10 @@ void AiAnswerActivity::onEnter() {
 void AiAnswerActivity::startJob() {
   if (job) job->Cancel();
   job.reset();
+#if CROSSINK_TTS
+  // A spoken answer takes the speaker: the book's read aloud ends first (they never play together).
+  if (AiConfig::Get().ReadAloud()) READ_ALOUD.stop();
+#endif
   doneSeen = false;
   seenVersion = -1;
   shownTextLen = 0;

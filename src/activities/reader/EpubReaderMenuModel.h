@@ -36,6 +36,12 @@ enum class EpubReaderMenuAction : uint8_t {
   STATUS_BAR_SETTINGS,
   RESET_BOOK_READER_SETTINGS,
   ASK_AI,
+#if CROSSINK_TTS
+  READ_ALOUD_PLAY,
+  READ_ALOUD_STOP,
+  READ_ALOUD_GO_TO_POSITION,
+  READ_ALOUD_SETTINGS,
+#endif
 };
 
 enum class ReaderDrawerTab : uint8_t { Font = 0, Layout = 1, More = 2, Location = 3, Settings = 4, Count };
@@ -159,6 +165,12 @@ enum class ReaderDrawerCatalogItem : uint8_t {
   SendNearbyBook,
   BookWordHoldAction,
   AskAi,
+#if CROSSINK_TTS
+  ReadAloud,  // Start / Pause / Resume
+  ReadAloudStop,
+  ReadAloudGoTo,
+  ReadAloudSettings,
+#endif
 };
 
 struct ReaderDrawerAvailability {
@@ -171,10 +183,18 @@ struct ReaderDrawerAvailability {
   bool buttonDevice = false;
   bool globalStatsEnabled = true;
   bool bookStatsEnabled = true;
+#if CROSSINK_TTS
+  bool readAloudActive = false;    // a session is open: Stop is offered
+  bool readAloudFollowing = true;  // the view follows the speech; else "Go to reading position" is offered
+#endif
 };
 
 struct ReaderDrawerTabCatalog {
+#if CROSSINK_TTS
+  std::array<ReaderDrawerCatalogItem, 17> items{};  // the More tab's read aloud rows
+#else
   std::array<ReaderDrawerCatalogItem, 13> items{};
+#endif
   uint8_t count = 0;
 
   constexpr void add(const ReaderDrawerCatalogItem item) { items[count++] = item; }
@@ -214,6 +234,14 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
   auto& more = catalog[static_cast<size_t>(ReaderDrawerTab::More)];
 #if CROSSINK_AI
   more.add(ReaderDrawerCatalogItem::AskAi);
+#endif
+#if CROSSINK_TTS
+  more.add(ReaderDrawerCatalogItem::ReadAloud);
+  if (available.readAloudActive) {
+    more.add(ReaderDrawerCatalogItem::ReadAloudStop);
+    if (!available.readAloudFollowing) more.add(ReaderDrawerCatalogItem::ReadAloudGoTo);
+  }
+  more.add(ReaderDrawerCatalogItem::ReadAloudSettings);
 #endif
   if (available.hasDictionary) {
     more.add(ReaderDrawerCatalogItem::Lookup);

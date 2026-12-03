@@ -123,6 +123,9 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #endif
 #include "SilentRestart.h"
 #include "platform/PlusGlass.h"
+#if CROSSINK_TTS
+#include "audio/ReadAloudService.h"
+#endif
 #include "activities/settings/LanguageBundleDownloadActivity.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
@@ -1315,6 +1318,9 @@ void enterDeepSleep(bool fromTimeout) {
   // Commit to sleeping before goToSleep() runs the outgoing activity's onExit():
   // a WiFi activity would otherwise silentRestart() here and reboot instead.
   deepSleepInProgress = true;
+#if CROSSINK_TTS
+  READ_ALOUD.stop();  // before the speaker and the card go
+#endif
   bt::stopForSleep();
   [[maybe_unused]] const bool monochromeSleepFrame = activityManager.goToSleep(fromTimeout);
   trustedtime::note();
@@ -2101,6 +2107,9 @@ void setup() {
   // Holding Back at power-on leaves Bluetooth off for this boot (an escape on
   // X3/X4, where its RAM can run short).
   if (!isNetworkResume) bt::begin(!mappedInputManager.isPressed(MappedInputManager::Button::Back));
+#if CROSSINK_TTS
+  readaloud::ReadAloudService::logBoot();
+#endif
 
 #ifndef SIMULATOR
   gpio.startButtonCapture();
@@ -2341,6 +2350,24 @@ void loop() {
     // doing active network/IO work and still need full CPU speed throughout.
     if (activityManager.needsFullPowerWhilePreventingSleep()) powerManager.setPowerSaving(false);
   }
+#if CROSSINK_TTS
+  {
+    // Reading aloud is work: the idle timer neither sleeps the device nor slows the CPU under it. Not without end:
+    // after three hours with no input (the listener asleep) it pauses and lets the device sleep. A paused session
+    // is not work.
+    constexpr unsigned long READ_ALOUD_UNATTENDED_MS = 3UL * 60UL * 60UL * 1000UL;
+    static unsigned long lastInputMs = millis();
+    if (userInputReceived) lastInputMs = millis();
+    READ_ALOUD.tick();
+    if (READ_ALOUD.isActive() && !READ_ALOUD.isPaused() && millis() - lastInputMs >= READ_ALOUD_UNATTENDED_MS) {
+      READ_ALOUD.pause();
+    }
+    if (READ_ALOUD.isSynthesizingOrPlaying()) {
+      lastActivityTime = millis();
+      powerManager.setPowerSaving(false);
+    }
+  }
+#endif
   if (userInputReceived) {
     activityManager.notifyUserInput();
   }

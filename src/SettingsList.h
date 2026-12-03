@@ -632,12 +632,17 @@ inline constexpr size_t DESK_SETTINGS_COUNT = 15;  // Desk mode (SettingsList.cp
 #else
 inline constexpr size_t DESK_SETTINGS_COUNT = 0;
 #endif
-#if CROSSINK_SCALABLE_FONTS
-inline constexpr size_t BASE_SETTINGS_CAPACITY =
-    119 + (CROSSINK_APP_CAP_TOUCH ? 5 : 0) + BLUETOOTH_SETTINGS_COUNT + DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT;
+#if CROSSINK_TTS
+inline constexpr size_t TTS_SETTINGS_COUNT = 4;  // read aloud voice, size, speed, highlight (SettingsList.cpp)
 #else
-inline constexpr size_t BASE_SETTINGS_CAPACITY =
-    118 + (CROSSINK_APP_CAP_TOUCH ? 5 : 0) + BLUETOOTH_SETTINGS_COUNT + DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT;
+inline constexpr size_t TTS_SETTINGS_COUNT = 0;
+#endif
+#if CROSSINK_SCALABLE_FONTS
+inline constexpr size_t BASE_SETTINGS_CAPACITY = 119 + (CROSSINK_APP_CAP_TOUCH ? 5 : 0) + BLUETOOTH_SETTINGS_COUNT +
+                                                 DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT + TTS_SETTINGS_COUNT;
+#else
+inline constexpr size_t BASE_SETTINGS_CAPACITY = 118 + (CROSSINK_APP_CAP_TOUCH ? 5 : 0) + BLUETOOTH_SETTINGS_COUNT +
+                                                 DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT + TTS_SETTINGS_COUNT;
 #endif
 
 #if FREEINK_DEVICE_PICCO

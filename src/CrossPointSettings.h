@@ -656,6 +656,15 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
 #endif
   // xteink-pokemon: Settings > System > Wi-Fi. Off blocks every start of the radio (src/WifiControl.h).
   uint8_t wifiRadioEnabled = 1;
+#if CROSSINK_TTS
+  // xteink-pokemon (Metalio Plus): read aloud in the reader (src/audio/ReadAloudService.h), edited from the reader
+  // drawer's Read Aloud Settings. readaloud::VoiceChoice, VoiceSize, an index into audiobook::PLAYBACK_SPEEDS
+  // (0.75x..2x, 1 = 1x) and readaloud::HighlightStyle.
+  uint8_t readAloudVoice = 0;      // Auto: by the book's language
+  uint8_t readAloudVoiceSize = 0;  // S
+  uint8_t readAloudSpeed = 1;
+  uint8_t readAloudHighlight = 0;  // underline
+#endif
 #if CROSSINK_DESK
   // Desk mode: a sleep (power button, idle timeout) opens Desk instead (its battery loop on
   // battery) - for a reader kept on a desk.

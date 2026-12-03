@@ -21,6 +21,9 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "platform/PlusAudio.h"
+#if CROSSINK_TTS
+#include "audio/ReadAloudService.h"
+#endif
 #include "util/QrUtils.h"
 
 namespace {
@@ -50,6 +53,10 @@ AiAssistantActivity::AiAssistantActivity(GfxRenderer& renderer, MappedInputManag
 
 void AiAssistantActivity::onEnter() {
   Activity::onEnter();
+#if CROSSINK_TTS
+  // The assistant takes the speaker and the microphone: the book's read aloud ends first.
+  READ_ALOUD.stop();
+#endif
   aiPrepare();
   vendor = AiConfig::Get().Provider();
   enteredMs = millis();

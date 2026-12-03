@@ -324,6 +324,20 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
   add(SettingInfo::Value(StrId::STR_PLUS_SPEAKER_VOLUME, &CrossPointSettings::plusSpeakerVolume, {0, 100, 10},
                          "plusSpeakerVolume", StrId::STR_CAT_SYSTEM));
 #endif
+#if CROSSINK_TTS
+  // Persisted here, but edited from the reader drawer's Read Aloud Settings.
+  add(SettingInfo::Enum(StrId::STR_TTS_VOICE, &CrossPointSettings::readAloudVoice,
+                        {StrId::STR_TTS_VOICE_AUTO, StrId::STR_TTS_VOICE_ENGLISH, StrId::STR_TTS_VOICE_VIETNAMESE,
+                         StrId::STR_TTS_VOICE_VIETNAMESE_ENGLISH},
+                        "readAloudVoice"));
+  add(SettingInfo::Enum(StrId::STR_TTS_SIZE, &CrossPointSettings::readAloudVoiceSize,
+                        {StrId::STR_TTS_SIZE_S, StrId::STR_TTS_SIZE_M}, "readAloudVoiceSize"));
+  add(SettingInfo::Value(StrId::STR_TTS_SPEED, &CrossPointSettings::readAloudSpeed, {0, 5, 1}, "readAloudSpeed"));
+  add(SettingInfo::Enum(StrId::STR_TTS_HIGHLIGHT, &CrossPointSettings::readAloudHighlight,
+                        {StrId::STR_TTS_HIGHLIGHT_UNDERLINE, StrId::STR_TTS_HIGHLIGHT_SHADE_LIGHT,
+                         StrId::STR_TTS_HIGHLIGHT_SHADE_DARK, StrId::STR_STATE_OFF},
+                        "readAloudHighlight"));
+#endif
   add(SettingInfo::Toggle(StrId::STR_WIFI_RADIO, &CrossPointSettings::wifiRadioEnabled, "wifiRadioEnabled",
                           StrId::STR_CAT_SYSTEM));
   add(SettingInfo::Toggle(StrId::STR_CUSTOM_BOOTSCREEN, &CrossPointSettings::customBootscreenEnabled,

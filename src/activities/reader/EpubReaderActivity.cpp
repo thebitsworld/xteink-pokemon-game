@@ -114,6 +114,13 @@
 #endif
 #include "activities/util/OptionSelectionActivity.h"
 #endif
+#if CROSSINK_TTS
+#include <climits>
+
+#include "activities/reader/ReadAloudPageWords.h"
+#include "activities/reader/ReadAloudSettingsActivity.h"
+#include "audio/ReadAloudService.h"
+#endif
 
 namespace {
 // The caller owns RenderLock. The main-loop idle hook cannot acquire it while
@@ -2737,6 +2744,11 @@ void EpubReaderActivity::onEnter() {
 }
 
 void EpubReaderActivity::onExit() {
+#if CROSSINK_TTS
+  // Leaving the book is what ends reading aloud. stop() only waits for the speech tasks, which never take the
+  // render lock.
+  readAloud.stop();
+#endif
   sdFontSystem.setContentSizeScales({512, 192});
   sdFontSystem.setSettingsPersistenceCallback(nullptr, nullptr);
   // Drop the scalable-family catalog retained during reading. The active font
@@ -2900,6 +2912,9 @@ void EpubReaderActivity::openReaderMenu() {
     return saveBookReaderSettingsFile(cachePath, data);
   });
   menuActivity->setChapterTitle(std::move(chapterTitle));
+#if CROSSINK_TTS
+  menuActivity->setReadAloudFollowing(!readAloud.active() || readAloud.following());
+#endif
 #if CROSSINK_SCALABLE_FONTS
   menuActivity->setPublisherBodyFontProbe(
       [](void* context) -> uint32_t {
@@ -3585,6 +3600,10 @@ void EpubReaderActivity::loop() {
       }
     }
   }
+
+#if CROSSINK_TTS
+  readAloudTick(/*covered=*/false);
+#endif
 
   if (completionPromptQueued) {
     completionPromptQueued = false;
@@ -4469,6 +4488,20 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
 #endif
       break;
     }
+#if CROSSINK_TTS
+    case EpubReaderMenuAction::READ_ALOUD_PLAY:
+      toggleReadAloud();
+      break;
+    case EpubReaderMenuAction::READ_ALOUD_STOP:
+      stopReadAloud();
+      break;
+    case EpubReaderMenuAction::READ_ALOUD_GO_TO_POSITION:
+      goToReadingPosition();
+      break;
+    case EpubReaderMenuAction::READ_ALOUD_SETTINGS:
+      openReadAloudSettings();
+      break;
+#endif
     case EpubReaderMenuAction::LOOKUP: {
       openWordSelect(/*framebufferContainsPage=*/false);
       break;
@@ -6733,6 +6766,30 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     EpubReaderActivity& reader;
     ~FlushStatsOnReturn() { reader.flushDeferredReadingStats(false); }
   } flushStats{*this};
+#if CROSSINK_TTS
+  // Only the read aloud highlight moved: a fast refresh that leaves the cleanup cycle and the page's reading time
+  // as they were (the guard puts both back).
+  struct HighlightPaintGuard {
+    EpubReaderActivity& reader;
+    const bool active;
+    const int pagesUntilFullRefresh;
+    const unsigned long pageShownAtMs;
+    const int spine;
+    const int page;
+    ~HighlightPaintGuard() {
+      if (!active) return;
+      reader.pagesUntilFullRefresh = pagesUntilFullRefresh;
+      // A page turn that came with it starts its own reading time.
+      if (reader.section && reader.currentSpineIndex == spine && reader.section->currentPage == page) {
+        reader.pageShownAtMs = pageShownAtMs;
+      }
+    }
+  } highlightPaintGuard{*this,         readAloudHighlightPaint.exchange(false),
+                        pagesUntilFullRefresh, pageShownAtMs,
+                        currentSpineIndex,     section ? section->currentPage : -1};
+  if (highlightPaintGuard.active) pagesUntilFullRefresh = INT_MAX / 2;
+  readAloudHighlightDeferred = false;  // this paint shows the sentence being read
+#endif
 
 #if CROSSINK_SCALABLE_FONTS
   if (epub)
@@ -8153,8 +8210,14 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
     openingFeedback.finish();
   }
 
+#if CROSSINK_TTS
+  if (updatePanel) readAloudPageHasImages = pageHasImages;
+#endif
   const auto finalizeBufferComposition = [&]() {
     drawClippingHighlights(*page, fontId, orientedMarginTop, orientedMarginLeft);
+#if CROSSINK_TTS
+    drawReadAloudHighlight(*page, fontId, orientedMarginTop, orientedMarginLeft);
+#endif
     drawPublisherPageMarkers(renderer, *page, orientedMarginTop, contentBottom, foregroundBlack);
 #if CROSSINK_APP_CAP_TOUCH
     if (activeFootnotePreview) {
@@ -9516,3 +9579,273 @@ void EpubReaderActivity::openAskAiMenu(const bool returnToReaderMenu) {
       });
 }
 #endif  // CROSSINK_AI
+
+#if CROSSINK_TTS
+// ---------------------------------------------------------------------------
+// Read aloud (Metalio Plus). The session and sentence logic is in ReadAloudReader; this is the glue to the page.
+// ---------------------------------------------------------------------------
+
+namespace {
+// With less speech ready than this, a highlight move waits: a repaint holds the voice up on the Plus's panel
+// (EPDiy drives the frame on both cores for about half a second).
+constexpr uint32_t READ_ALOUD_HIGHLIGHT_MIN_READY_MS = 1500;
+}  // namespace
+
+readaloud::ReadAloudReader::Context EpubReaderActivity::readAloudView(const bool covered) const {
+  readaloud::ReadAloudReader::Context view;
+  // A footnote preview is a window onto another file: not the chapter being read.
+  const bool shown = section && !activeFootnotePreview && section->pageCount > 0 && section->currentPage >= 0 &&
+                     section->currentPage < static_cast<int>(section->pageCount);
+  view.section = shown ? section.get() : nullptr;
+  view.spine = currentSpineIndex;
+  view.page = shown ? section->currentPage : -1;
+  view.covered = covered;
+  return view;
+}
+
+void EpubReaderActivity::coveredLoop() {
+  if (epub) readAloudTick(/*covered=*/true);
+}
+
+// One loop pass, also under another screen (`covered`): the restart a settings change asked for, then the reader's
+// own tick. It never holds up a page turn: it takes the render lock only if it is free.
+void EpubReaderActivity::readAloudTick(const bool covered) {
+  if (readAloudRestartPending && !covered) {
+    readAloudRestartPending = false;
+    restartReadAloud();
+    return;
+  }
+  if (!readAloud.active()) return;
+  RenderLock lock(*this, RenderLock::Mode::Try);
+  if (!lock.ownsLock()) return;
+  applyReadAloudAction(readAloud.tick(readAloudView(covered)), covered);
+  if (readAloudHighlightDeferred && !covered && !READ_ALOUD.speechBufferBelow(READ_ALOUD_HIGHLIGHT_MIN_READY_MS)) {
+    readAloudHighlightDeferred = false;
+    if (section && !READ_ALOUD.isPaused()) readAloudHighlightPaint = true;
+    requestUpdate();
+  }
+}
+
+// The next paint moves the sentence highlight. With too little speech ready it waits for readAloudTick(), or for
+// any page paint before that. A picture on the page rules the fast paint out: the highlight stays put there until
+// the next page paint.
+void EpubReaderActivity::requestReadAloudHighlightPaint(const bool waitForSpeech) {
+  if (waitForSpeech && readAloudPageHasImages) return;
+  if (waitForSpeech && READ_ALOUD.speechBufferBelow(READ_ALOUD_HIGHLIGHT_MIN_READY_MS)) {
+    readAloudHighlightDeferred = true;
+    return;
+  }
+  readAloudHighlightDeferred = false;
+  readAloudHighlightPaint = true;
+  requestUpdate();
+}
+
+// Caller holds the render lock. Under another screen (`covered`) nothing is painted or shown: the reader paints the
+// page when it is on top again.
+void EpubReaderActivity::applyReadAloudAction(const readaloud::ReadAloudReader::Action& action, const bool covered) {
+  using Show = readaloud::ReadAloudReader::Action::Show;
+  if (action.stopped) {
+    readAloudHighlightDeferred = false;
+    if (action.error != readaloud::Error::None) showReadAloudError(action.error);
+    if (!covered) requestUpdate();  // paints the page without the highlight
+    return;
+  }
+  if (covered) return;
+  if (action.show == Show::Page && section) {
+    recordCurrentPageReadingTime("read_aloud", /*deferStorage=*/true);
+    section->currentPage = action.page;
+    readAloudHighlightDeferred = false;
+    requestUpdate();
+  } else if (action.show == Show::Spine) {
+    recordCurrentPageReadingTime("read_aloud", /*deferStorage=*/true);
+    clearFootnotePreviewState();
+    currentSpineIndex = action.spine;
+    nextPageNumber = action.page;
+    section.reset();
+    readAloudHighlightDeferred = false;
+    requestUpdate();
+  } else if (action.repaintHighlight &&
+             SETTINGS.readAloudHighlight != static_cast<uint8_t>(readaloud::HighlightStyle::Off)) {
+    requestReadAloudHighlightPaint(/*waitForSpeech=*/!action.jumped);
+  }
+}
+
+void EpubReaderActivity::showReadAloudError(const readaloud::Error error) {
+  const std::string text = readaloud::ReadAloudReader::errorText(error, readAloud.voice());
+  snprintf(APP_STATE.pendingAlertTitle, sizeof(APP_STATE.pendingAlertTitle), "%s", tr(STR_TTS_READ_ALOUD));
+  snprintf(APP_STATE.pendingAlertBody, sizeof(APP_STATE.pendingAlertBody), "%s", text.c_str());
+  APP_STATE.pendingAlertGoHomeOnBack.store(false, std::memory_order_relaxed);
+  APP_STATE.hasPendingAlert.store(true, std::memory_order_release);
+}
+
+// Opens a session at the displayed page.
+void EpubReaderActivity::startReadAloud() {
+  readaloud::Error error = readaloud::Error::None;
+  {
+    RenderLock lock(*this);
+    const readaloud::ReadAloudReader::Context view = readAloudView(false);
+    if (!epub || !view.section) return;
+    std::vector<readaloud::Word> firstPage;
+    if (const auto loaded = section->loadPage(view.page)) readaloud::collectPageWords(*loaded, firstPage);
+    error = readAloud.prepare(*epub, firstPage);
+    if (error == readaloud::Error::None) error = readAloud.start(epub, view, view.page);
+    if (error == readaloud::Error::None) automaticPageTurnActive = false;  // the speech turns the pages
+  }
+  if (error != readaloud::Error::None) showReadAloudError(error);
+  requestUpdate();
+}
+
+// The drawer's first read aloud row: start, pause or resume.
+void EpubReaderActivity::toggleReadAloud() {
+  if (!readAloud.active()) {
+    startReadAloud();
+  } else if (READ_ALOUD.isPaused()) {
+    READ_ALOUD.resume();
+  } else {
+    READ_ALOUD.pause();
+  }
+  requestUpdate();
+}
+
+void EpubReaderActivity::stopReadAloud() {
+  {
+    RenderLock lock(*this);
+    readAloud.stop();
+    readAloudHighlightDeferred = false;
+  }
+  requestUpdate();  // paints the page without the highlight
+}
+
+// The settings changed the voice or the speed: begin again at the top of the page being read. A user who had browsed
+// away keeps their page, and a paused session stays paused.
+void EpubReaderActivity::restartReadAloud() {
+  readaloud::Error error = readaloud::Error::None;
+  {
+    RenderLock lock(*this);
+    if (!readAloud.active()) return;
+    uint16_t spine = 0;
+    int page = 0;
+    const bool havePosition = readAloud.readingPosition(spine, page);
+    const bool wasFollowing = readAloud.following();
+    const bool wasPaused = READ_ALOUD.isPaused();
+    readAloud.stop();
+    const readaloud::ReadAloudReader::Context view = readAloudView(false);
+    if (!epub || !view.section) return;
+    const int from = havePosition && spine == view.spine && page < static_cast<int>(view.section->pageCount)
+                         ? page
+                         : view.page;
+    std::vector<readaloud::Word> firstPage;
+    if (const auto loaded = section->loadPage(from)) readaloud::collectPageWords(*loaded, firstPage);
+    error = readAloud.prepare(*epub, firstPage);
+    if (error == readaloud::Error::None) error = readAloud.start(epub, view, from);
+    if (error == readaloud::Error::None) {
+      if (!wasFollowing) readAloud.stopFollowing();
+      if (wasPaused) READ_ALOUD.pause();
+    }
+  }
+  if (error != readaloud::Error::None) showReadAloudError(error);
+  requestUpdate();
+}
+
+// "Go to reading position": the view returns to the sentence being read and follows it again.
+void EpubReaderActivity::goToReadingPosition() {
+  {
+    RenderLock lock(*this);
+    uint16_t spine = 0;
+    int page = 0;
+    if (!readAloud.active() || !readAloud.readingPosition(spine, page)) return;
+    recordCurrentPageReadingTime("read_aloud", /*deferStorage=*/true);
+    if (section && !activeFootnotePreview && spine == currentSpineIndex && page < static_cast<int>(section->pageCount)) {
+      section->currentPage = page;
+      readAloud.resumeFollowing(spine, page);
+    } else {
+      clearFootnotePreviewState();
+      currentSpineIndex = spine;
+      nextPageNumber = page;
+      section.reset();
+      readAloud.resumeFollowing(spine, -1);  // the page it lands on is learned in the next tick
+    }
+  }
+  requestUpdate();
+}
+
+void EpubReaderActivity::openReadAloudSettings() {
+  const uint8_t voice = SETTINGS.readAloudVoice;
+  const uint8_t size = SETTINGS.readAloudVoiceSize;
+  const uint8_t speed = SETTINGS.readAloudSpeed;
+  // Reading goes on under the settings. A new voice or speed restarts it once the page shows again.
+  startActivityForResult(std::make_unique<ReadAloudSettingsActivity>(renderer, mappedInput),
+                         [this, voice, size, speed](const ActivityResult&) {
+                           const bool changed = SETTINGS.readAloudVoice != voice ||
+                                                SETTINGS.readAloudVoiceSize != size ||
+                                                SETTINGS.readAloudSpeed != speed;
+                           if (changed && readAloud.active()) readAloudRestartPending = true;
+                           requestUpdate();
+                         });
+}
+
+// Marks the words of the sentence being read: an underline under each line it covers, or a shade behind them.
+// Drawn where the clipping highlights are, in the black and white pass.
+void EpubReaderActivity::drawReadAloudHighlight(const Page& page, const int fontId, const int orientedMarginTop,
+                                                const int orientedMarginLeft) const {
+  const auto& mark = readAloud.highlight();
+  const auto style = static_cast<readaloud::HighlightStyle>(SETTINGS.readAloudHighlight);
+  if (!readAloud.active() || !mark.valid || style == readaloud::HighlightStyle::Off ||
+      mark.spine != currentSpineIndex || activeFootnotePreview || renderer.getRenderMode() != GfxRenderer::BW) {
+    return;
+  }
+  const auto marked = [&mark](const TextBlock& block, const size_t i) {
+    const auto range = block.wordSourceRange(static_cast<uint16_t>(i));
+    return range.valid() && range.start < mark.end && range.end > mark.start;
+  };
+  const auto paint = [&](const int x, const int y, const int width, const int height) {
+    const int right = std::min(x + width, renderer.getScreenWidth());
+    const int bottom = std::min(y + height, renderer.getScreenHeight());
+    if (style == readaloud::HighlightStyle::Underline) {
+      constexpr int UNDERLINE_HEIGHT = 2;
+      renderer.fillRect(x, bottom - UNDERLINE_HEIGHT, right - x, UNDERLINE_HEIGHT, true);
+      return;
+    }
+    // Ink dots only, as the clipping marker: painting the gaps white would erase the text around them.
+    const bool dark = style == readaloud::HighlightStyle::ShadeDark;
+    for (int py = std::max(0, y); py < bottom; ++py) {
+      if (!dark && (py & 1)) continue;
+      for (int px = std::max(0, x) + (dark ? (py & 1) : 0); px < right; px += 2) {
+        if (dark || !(px & 1)) renderer.drawPixel(px, py);
+      }
+    }
+  };
+
+  forEachVisiblePageWord(page, [&](const uint16_t, const PageTextLine& line, const TextBlock& block, const size_t i) {
+    if (i >= block.wordCount() || !marked(block, i)) return true;
+    const auto wordIndex = static_cast<uint16_t>(i);
+    const char* wordText = block.visibleWordText(wordIndex);
+    const int lineFontId = block.wordFontId(renderer, fontId, wordIndex);
+    const auto textStyle = static_cast<EpdFontFamily::Style>(block.wordStyle(wordIndex) & ~EpdFontFamily::UNDERLINE);
+    const int skipX = hasEmSpacePrefix(wordText) ? renderer.getTextAdvanceX(lineFontId, "\xe2\x80\x83", textStyle) : 0;
+    const PageWordGeometry geometry = pageWordGeometry(renderer, fontId, line, block, wordIndex);
+    const int wordX = orientedMarginLeft + line.xPos + geometry.xOffset + skipX;
+    const auto band = ClippingHighlightGeometry::lineBand(
+        orientedMarginTop + line.yPos - block.getBlockStyle().ruledTextOffset,
+        SETTINGS.ruledLines && line.lineHeight ? line.lineHeight : block.maxLineHeight(renderer, fontId),
+        line.lineHeight, SETTINGS.lineHeightPercent);
+    int wordW = geometry.width - skipX;
+    // Across the space to the next marked word on the line, so the line reads as one mark.
+    if (wordIndex + 1 < block.wordCount() && marked(block, wordIndex + 1u)) {
+      const auto nextIndex = static_cast<uint16_t>(wordIndex + 1);
+      const PageWordGeometry next = pageWordGeometry(renderer, fontId, line, block, nextIndex);
+      const int nextX = orientedMarginLeft + line.xPos + next.xOffset;
+      if (nextX > wordX + wordW) wordW = nextX - wordX;
+    }
+    if (wordW <= 0) return true;
+    const bool clipped = line.clipWidth > 0 && line.clipHeight > 0;
+    if (clipped) {
+      renderer.beginTextClip(orientedMarginLeft + line.clipX, orientedMarginTop + line.clipY, line.clipWidth,
+                             line.clipHeight);
+    }
+    paint(wordX, band.y, wordW, band.height);
+    if (clipped) renderer.endTextClip();
+    return true;
+  });
+}
+#endif  // CROSSINK_TTS

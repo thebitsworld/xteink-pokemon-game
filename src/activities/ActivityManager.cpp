@@ -576,6 +576,11 @@ void ActivityManager::loop() {
     finishLiveLightSwipe(twoFingerLightSwipe, *this);
 #endif
 
+#if CROSSINK_TTS
+  // Read aloud goes on while the reader is covered by its menus and settings.
+  for (auto& covered : stackActivities) covered->coveredLoop();
+#endif
+
   if (currentActivity) {
     if (mappedInput.isMenuMode() != currentActivity->usesMenuButtonOrientation()) {
       RenderLock lock;
