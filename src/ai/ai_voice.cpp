@@ -63,7 +63,8 @@ constexpr const char* kGeminiLiveUrl =
 
 std::string VoiceSystemPrompt() {
     return AiSystemPrompt() +
-           " The answer will be read aloud: speak naturally and briefly (usually 1 to 4 sentences), no long lists. "
+           " Your answer is spoken aloud: talk naturally, in full sentences rather than bullet points, and say all "
+           "of it. "
            "You have tools to read the book being read (its open page, or where the user stopped in the last book), "
            "the selected passage, add a note, tell the weather where the reader is, list the library's books and open "
            "one; use them when the user asks about those things. When the user asks you to read the book or the page "

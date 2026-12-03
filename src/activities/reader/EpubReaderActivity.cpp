@@ -9460,6 +9460,11 @@ void EpubReaderActivity::openAiPassageMenu(std::string text) {
             context.pageText = sectionPageText(section ? section->currentPage : -1);
           }
           context.selection = *passage;
+          // get_current_page "next" reads on from the saved position: save this page first.
+          if (epub) {
+            saveProgress(currentSpineIndex, section ? section->currentPage : nextPageNumber,
+                         section ? section->estimatedTotalPages() : cachedChapterTotalPageCount);
+          }
           pauseReadingPaceTimer("ai_assistant");
           startActivityForResult(std::make_unique<AiAssistantActivity>(renderer, mappedInput, std::move(context)),
                                  [this](const ActivityResult&) {
@@ -9525,6 +9530,11 @@ void EpubReaderActivity::openAskAiMenu(const bool returnToReaderMenu) {
             }
             context.page = section ? section->currentPage + 1 : 0;
             context.pageText = sectionPageText(section ? section->currentPage : -1);
+          }
+          // get_current_page "next" reads on from the saved position: save this page first.
+          if (epub) {
+            saveProgress(currentSpineIndex, section ? section->currentPage : nextPageNumber,
+                         section ? section->estimatedTotalPages() : cachedChapterTotalPageCount);
           }
           pauseReadingPaceTimer("ai_assistant");
           startActivityForResult(std::make_unique<AiAssistantActivity>(renderer, mappedInput, std::move(context)),

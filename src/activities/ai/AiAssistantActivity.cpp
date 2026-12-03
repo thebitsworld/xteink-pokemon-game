@@ -109,21 +109,34 @@ std::string AiAssistantActivity::runTool(const AiVoice::ToolCall& call, bool* er
       *error = true;
       return "No book has been read yet.";
     }
+    // The same reminder with every part, for every vendor: xiaozhi takes no system prompt from the device, so tool
+    // descriptions and results are the only place it reads how to read aloud.
+    static const char* const kReadRule =
+        "(If the user asked you to read aloud: read this text word for word and in full, in its own language, "
+        "without summarising or commenting, then call get_current_page with part \"next\" and keep reading.)\n\n";
+    if (next && !book.fromLastBook) {
+      // Read on past the open page: the EPUB's text from the reading position saved for this book.
+      std::string why;
+      AiBookContext from;
+      if (!aitools::loadLastBook(&from, &why)) {
+        *error = true;
+        return why;
+      }
+      book = std::move(from);
+      readingOnFromOpenBook = true;
+      fresh = false;  // what loadLastBook gave is the page already returned: go past it
+    }
     if (book.fromLastBook) {
       if (next && !fresh && !aitools::nextPart(&book)) return "That was the end of the book.";
-      return "Last book read (not open now): " + book.title + (book.author.empty() ? "" : " by " + book.author) +
-             ". Chapter: " + book.chapter + (next ? ". The text that follows:\n\n" : ". Text from where the reader "
-                                                                                     "stopped:\n\n") +
-             book.pageText;
-    }
-    if (next) {
-      *error = true;
-      return "Only the page open on the reader is available; the user turns the page in the reader for more.";
+      return std::string(kReadRule) +
+             (readingOnFromOpenBook ? "Book: " : "Last book read (not open now): ") + book.title +
+             (book.author.empty() ? "" : " by " + book.author) + ". Chapter: " + book.chapter +
+             (next ? ". The text that follows:\n\n" : ". Text from where the reader stopped:\n\n") + book.pageText;
     }
     char head[160];
     std::snprintf(head, sizeof(head), "Book: %s. Chapter: %s. Page %d of the chapter.\n\n", book.title.c_str(),
                   book.chapter.c_str(), book.page);
-    return head + book.pageText;
+    return kReadRule + (head + book.pageText);
   }
   if (name == "get_weather") return aitools::weather(error);
   if (name == "get_time") return aitools::localTime(error);

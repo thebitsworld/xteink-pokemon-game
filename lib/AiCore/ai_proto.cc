@@ -193,9 +193,14 @@ const char* AiTaskName(AiTask t) {
 }
 
 std::string AiSystemPrompt() {
+    // One prompt for every vendor (the voice prompt adds to it). No length limit: a cap such as "1 to 4 sentences"
+    // made answers shallow and cut reading aloud short (esp32-pet found the same).
     return "You are a reading assistant on an e-ink e-reader. Answer in " + g_langName +
-           " (unless asked to translate into another language), briefly and clearly. Write plain text only: no "
-           "Markdown, no tables, no emoji. If you are not sure, say so.";
+           " (unless asked to translate into another language). Give complete, accurate answers, as long as the "
+           "question needs, with no limit on length or number of sentences: when the user asks for detail, an "
+           "explanation, a story, a list or a text read out, give all of it, and never stop part-way to ask whether "
+           "to go on. Keep small talk short and natural. Do not make things up: if you are not sure, say so. Write "
+           "plain text only: no Markdown, no tables, no emoji.";
 }
 
 std::string AiTaskPrompt(AiTask t, const std::string& text, const std::string& title) {
@@ -204,13 +209,14 @@ std::string AiTaskPrompt(AiTask t, const std::string& text, const std::string& t
     switch (t) {
     case AiTask::kExplain:
         return "Explain the following passage" + book +
-               ": its meaning, difficult words or ideas, and context if needed. About 80 to 160 words." + quoted;
+               ": its meaning, difficult words or ideas, and context where it helps, as fully as it needs." + quoted;
     case AiTask::kTranslate:
         return "Translate the following passage into " + g_langName + ". If it is already in " + g_langName +
                ", restate it in simpler " + g_langName +
                " instead. Give only the translation, keeping the meaning and the tone." + quoted;
     case AiTask::kSummarize:
-        return "Summarize the main points of the following passage" + book + " in 3 to 6 sentences." + quoted;
+        return "Summarize the following passage" + book +
+               ", covering every important point, at whatever length the passage needs." + quoted;
     default:
         return text;
     }
@@ -793,7 +799,9 @@ const std::vector<AiTool>& AiDeviceTools() {
         {"get_current_page",
          "Read the book the user is reading: title, chapter and the text of the page open on the reader (or, when no "
          "book is open, the text from where the user stopped in the last book read). Call it again with part \"next\" "
-         "for the text that follows.",
+         "for the text that follows. When the user asks you to read the book aloud, read every part word for word "
+         "and in full, in its own language, without summarising or commenting, then call it with part \"next\" and "
+         "keep reading until the user stops you or the book ends.",
          {{"part", "string", "\"next\" for the text after what was returned last; empty for the first part", false}}},
         {"get_time", "The local date, weekday and time on the reader, with its time zone.", {}},
         {"get_weather","The weather where the reader is (its Desk location): now, today's range, the next hours and air "

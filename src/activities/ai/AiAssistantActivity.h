@@ -54,6 +54,9 @@ class AiAssistantActivity final : public Activity {
   Rect header;
   Rect pickRect;  // "Gemini · model ›": tap to change AI
   bool lastBookTried = false;
+  // The open book is read on past its page: `book` then holds the EPUB's text from the saved position (as for the
+  // last book), still named as the open book.
+  bool readingOnFromOpenBook = false;
   std::string openBookPath;     // open_book: opened once the answer has been spoken
   uint32_t openBookAskedMs = 0;
 
