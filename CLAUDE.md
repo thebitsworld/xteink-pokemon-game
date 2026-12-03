@@ -11,6 +11,10 @@ is in git history (before 2026-10-08).
   move ([docs/development/esp-idf-migration-plan.md](docs/development/esp-idf-migration-plan.md)) is on hold, and the
   Plus stays in this repo: a removal was tried on branch `chore/drop-metalio-plus` (local, kept unmerged) and dropped
   the next day because the owner found a repo that helps support the Plus here.
+- Read aloud on the Plus (2026-12-03, feat/metalio-plus, built, NOT yet run on the unit): EchoPoint's offline TTS
+  (vtts) behind `CROSSINK_TTS` (Plus env only), drawer > More rows + Read aloud settings; voices and `lex_en.bin` from
+  `/voices/` on the card into PSRAM per session; audio through `plusaudio`. What to check on the unit and the design
+  notes: [docs/development/metalio-e-ink4-plus.md](docs/development/metalio-e-ink4-plus.md) "Read aloud".
 - Speaker volume and Wi-Fi switches (2026-12-02, ecff9b96a): `plusSpeakerVolume` (Settings > System > Device; volume
   keys = Up/Down on the assistant screen and while an answer is read aloud; a -/+ row on the assistant screen;
   `plusaudio::stepVolume`). `wifiRadioEnabled` (Settings > System > Wi-Fi, every reader) blocks `esp_wifi_start` via

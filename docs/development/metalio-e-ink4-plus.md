@@ -78,6 +78,32 @@ charger/gauge writes the reader keeps behind flags, the user VCOM setting, USB D
 two-slots`, over the cable, once). Never write a full flash image or erase flash: NVS holds the panel's
 VCOM calibration.
 
+### Read aloud (offline TTS)
+
+Ported from EchoPoint (hva-org/echopoint, `feat/metalio-eink4-plus` a4238f4), Plus only (`-DCROSSINK_TTS=1` in
+`pokemon-metalio-plus`). Reader drawer > More: Start / Pause / Resume read aloud, Stop, Go to reading position (shown
+when the view left the speech), Read aloud settings (voice Auto / English / Vietnamese / Vietnamese + English, size
+S or M, speed 0.75x-2x, highlight underline / light shade / dark shade / off). Auto reads a book tagged (or written
+in) Vietnamese with the Vietnamese + English voice, anything else with the English one.
+
+- **Files on the card**: EchoPoint's release zip folder as is: `/voices/vtts-*.vtts` (six voices) and
+  `/voices/lex_en.bin` (1.86 MB English word list, needed by the English and Vietnamese + English voices only). No
+  flash import: the voice and the word list are read into 16-byte aligned PSRAM when a session starts (a few
+  seconds) and freed when it ends.
+- **Code**: engine in `third_party/vtts`, `third_party/sonic`, `third_party/ReadAloudText`
+  ([README](../../third_party/vtts/README.xteink-pokemon.md)); service `src/audio/ReadAloudService.*` (synthesis task
+  on core 0, vtts's PIE worker on core 1 at priority 1, output task feeding `plusaudio` with 0.4 s queued); reader side
+  `src/activities/reader/ReadAloudReader.*`, `ReadAloudPageWords.*`, `ReadAloudSettingsActivity.*`; settings
+  `readAloudVoice/VoiceSize/Speed/Highlight` (category-less, on the web settings page too).
+- **Behaviour**: starts at the page shown, a sentence at a time; the page turns when the speech reaches the next
+  page; a page turn by hand only moves the view. Sentences come from the chapter on screen only; at a chapter's end the
+  follower opens the next chapter. Reading goes on under the drawer and the settings, stops when the book closes or
+  the reader sleeps; while it speaks the idle timer does not sleep the reader (paused after 3 h without input). The
+  AI's spoken answers and the voice assistant stop it before they take the speaker.
+- **Not tried on the device yet** (built 2026-12-03): sound, real-time factor of the S and M voices, memory at start
+  (`TTS` log lines: "Memory before/after", per-sentence `rtf`), the boot line `Read-aloud build: kernels
+  esp32s31-pie`, how the highlight repaint and the speech share the CPU, paragraph detection on real books.
+
 ### Flashing and the first test
 
 `scripts/metalio_plus/flash_plus.py` (Windows or Linux, esptool >= 5.4 and pyserial) does the cable work. It
