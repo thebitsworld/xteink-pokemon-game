@@ -97,7 +97,7 @@ constexpr ReaderButtonSliderAction readerButtonSliderInput(ReaderButtonSliderSta
     return input == ReaderButtonSliderInput::Next ? ReaderButtonSliderAction::Increase
                                                   : ReaderButtonSliderAction::Decrease;
   }
-  state.focus = input == ReaderButtonSliderInput::Next ? 1 : 0;
+  state.focus = state.focus == 0 ? 1 : 0;  // two rows: Next and Previous both wrap to the other one
   return ReaderButtonSliderAction::None;
 }
 

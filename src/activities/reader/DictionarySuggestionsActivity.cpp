@@ -115,13 +115,14 @@ void DictionarySuggestionsActivity::loop() {
                         mappedInput.wasReleased(MappedInputManager::Button::Left);
   const bool nextItem = DictUtils::dictionaryPageButtonTriggered(mappedInput, false) ||
                         mappedInput.wasReleased(MappedInputManager::Button::Right);
-  if (prevItem && selectedIndex > 0) {
-    selectedIndex--;
+  const int count = static_cast<int>(suggestions.size());
+  if (prevItem && count > 0) {
+    selectedIndex = (selectedIndex + count - 1) % count;  // wraps to the last suggestion
     topIndex = followListSelection(selectedIndex, topIndex, visibleRows, static_cast<int>(suggestions.size()));
     requestUpdate();
   }
-  if (nextItem && selectedIndex < static_cast<int>(suggestions.size()) - 1) {
-    selectedIndex++;
+  if (nextItem && count > 0) {
+    selectedIndex = (selectedIndex + 1) % count;  // wraps to the first
     topIndex = followListSelection(selectedIndex, topIndex, visibleRows, static_cast<int>(suggestions.size()));
     requestUpdate();
   }

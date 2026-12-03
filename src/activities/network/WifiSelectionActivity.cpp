@@ -1014,16 +1014,12 @@ void WifiSelectionActivity::loop() {
 
     if (mappedInput.wasPressed(MappedInputManager::Button::Up) ||
         mappedInput.wasPressed(MappedInputManager::Button::Left)) {
-      if (savePromptSelection > 0) {
-        savePromptSelection--;
-        requestUpdate();
-      }
+      savePromptSelection = 1 - savePromptSelection;  // two choices: either key wraps to the other
+      requestUpdate();
     } else if (mappedInput.wasPressed(MappedInputManager::Button::Down) ||
                mappedInput.wasPressed(MappedInputManager::Button::Right)) {
-      if (savePromptSelection < 1) {
-        savePromptSelection++;
-        requestUpdate();
-      }
+      savePromptSelection = 1 - savePromptSelection;  // two choices: either key wraps to the other
+      requestUpdate();
     } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
       if (savePromptSelection == 0) {
         // User chose "Yes" - save the password
@@ -1077,16 +1073,12 @@ void WifiSelectionActivity::loop() {
 
     if (mappedInput.wasPressed(MappedInputManager::Button::Up) ||
         mappedInput.wasPressed(MappedInputManager::Button::Left)) {
-      if (forgetPromptSelection == 0) {
-        forgetPromptSelection = 1;
-        requestUpdate();
-      }
+      forgetPromptSelection = 1 - forgetPromptSelection;  // two choices: either key wraps to the other
+      requestUpdate();
     } else if (mappedInput.wasPressed(MappedInputManager::Button::Down) ||
                mappedInput.wasPressed(MappedInputManager::Button::Right)) {
-      if (forgetPromptSelection == 1) {
-        forgetPromptSelection = 0;
-        requestUpdate();
-      }
+      forgetPromptSelection = 1 - forgetPromptSelection;  // two choices: either key wraps to the other
+      requestUpdate();
     } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
       if (forgetPromptSelection == 1) {
         RenderLock lock(*this);

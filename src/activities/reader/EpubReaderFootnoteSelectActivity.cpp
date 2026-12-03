@@ -98,12 +98,12 @@ void EpubReaderFootnoteSelectActivity::loop() {
                     (repeat && mappedInput.isPressed(MappedInputManager::Button::Left));
   const bool right = mappedInput.wasPressed(MappedInputManager::Button::Right) ||
                      (repeat && mappedInput.isPressed(MappedInputManager::Button::Right));
-  if ((left || mappedInput.wasPressed(MappedInputManager::Button::Up)) && selected > 0) {
-    --selected;
+  if ((left || mappedInput.wasPressed(MappedInputManager::Button::Up)) && selectableCount > 0) {
+    selected = (selected + selectableCount - 1) % selectableCount;  // wraps to the last link
     lastMoveTime = now;
     requestUpdate();
-  } else if ((right || mappedInput.wasPressed(MappedInputManager::Button::Down)) && selected + 1 < selectableCount) {
-    ++selected;
+  } else if ((right || mappedInput.wasPressed(MappedInputManager::Button::Down)) && selectableCount > 0) {
+    selected = (selected + 1) % selectableCount;  // wraps to the first
     lastMoveTime = now;
     requestUpdate();
   }

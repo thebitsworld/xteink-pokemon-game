@@ -34,6 +34,14 @@ TEST(ReaderDrawerModel, ButtonSliderFocusEditAndBackAreExplicit) {
   EXPECT_EQ(readerButtonSliderInput(state, ReaderButtonSliderInput::Back), ReaderButtonSliderAction::LeavePane);
 }
 
+TEST(ReaderDrawerModel, ButtonSliderRowsWrap) {
+  ReaderButtonSliderState state;
+  readerButtonSliderInput(state, ReaderButtonSliderInput::Previous);  // up from the first row: the last
+  EXPECT_EQ(state.focus, 1);
+  readerButtonSliderInput(state, ReaderButtonSliderInput::Next);  // down from the last row: the first
+  EXPECT_EQ(state.focus, 0);
+}
+
 TEST(ReaderDrawerModel, FailedPreviewRestoresFontWithoutDiscardingOtherEdits) {
   ReaderSettingsDraft draft;
   draft.fontFamily = 2;
