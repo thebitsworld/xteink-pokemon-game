@@ -55,6 +55,25 @@ struct HeapByteBufferDeleter {
 
 using HeapByteBuffer = std::unique_ptr<uint8_t[], HeapByteBufferDeleter>;
 
+// A process-wide object created on first use. On readers with PSRAM (builds that set CROSSINK_EXTMEM_MALLOC_BYTES:
+// X4 Pro, Metalio Plus) it lives there, leaving internal RAM to Wi-Fi, TLS and DMA; elsewhere (X3, the simulator) it
+// is a plain function-local static, as before. Never destroyed. Not for objects an ISR touches.
+template <typename T>
+T& extmemSingleton() {
+#if defined(CROSSINK_EXTMEM_MALLOC_BYTES) && defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+  static T* const instance = [] {
+    void* memory = heap_caps_malloc(sizeof(T), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (memory == nullptr) memory = heap_caps_malloc(sizeof(T), MALLOC_CAP_8BIT);
+    if (memory == nullptr) abort();
+    return new (memory) T();
+  }();
+  return *instance;
+#else
+  static T instance;
+  return instance;
+#endif
+}
+
 inline bool psramHeapAvailable() {
 #if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
   return heap_caps_get_total_size(MALLOC_CAP_SPIRAM) > 0;

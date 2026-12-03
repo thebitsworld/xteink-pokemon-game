@@ -168,7 +168,17 @@ ActivityManager activityManager(renderer, mappedInputManager);
 FontDecompressor fontDecompressor;
 SdCardFontSystem sdFontSystem;
 DictionaryRegistry dictionaryRegistry;
+#if defined(CROSSINK_EXTMEM_MALLOC_BYTES) && !defined(SIMULATOR)
+// In PSRAM on readers that have it (~2.2 KB of internal RAM), like the singletons behind extmemSingleton().
+FontCacheManager& fontCacheManager = *[] {
+  void* memory = heap_caps_malloc(sizeof(FontCacheManager), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (memory == nullptr) memory = heap_caps_malloc(sizeof(FontCacheManager), MALLOC_CAP_8BIT);
+  if (memory == nullptr) abort();
+  return new (memory) FontCacheManager(renderer.getFontMap(), renderer.getSdCardFonts());
+}();
+#else
 FontCacheManager fontCacheManager(renderer.getFontMap(), renderer.getSdCardFonts());
+#endif
 static unsigned long allowSleepAt = 0;
 static ButtonShortcutController buttonShortcutController;
 static unsigned long lastX4ProHomeKeyTapAt = 0;
@@ -1882,8 +1892,9 @@ void setup() {
 #if CROSSINK_DESK
   // Back from a reset inside Desk's battery loop (the RTC watchdog): go on with it.
   if (deskpower::batteryRunArmed()) {
-    static DeskActivity deskBattery(renderer, mappedInputManager);
-    deskBattery.resumeBatteryFromBoot();
+    // On the heap (in PSRAM where there is some), not 1.2 KB of .bss for a path most boots never take.
+    static DeskActivity* const deskBattery = new DeskActivity(renderer, mappedInputManager);
+    deskBattery->resumeBatteryFromBoot();
   }
 #endif
 

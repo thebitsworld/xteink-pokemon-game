@@ -3,7 +3,9 @@
 #include <FreeInkUIGfxRenderer.h>
 #include <FreeInkUIIcon.h>
 #include <Logging.h>
+#include <Memory.h>
 
+#include <array>
 #include <atomic>
 #include <cstdint>
 
@@ -97,8 +99,7 @@ struct ConfigKey {
 };
 
 inline freeink::ui::ThemeTokens* tokenSlots() {
-  static freeink::ui::ThemeTokens slots[2];
-  return slots;
+  return extmemSingleton<std::array<freeink::ui::ThemeTokens, 2>>().data();
 }
 
 inline std::atomic<const freeink::ui::ThemeTokens*>& publishedTokens() {

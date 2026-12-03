@@ -18,6 +18,7 @@ static uint32_t esp_random() { return std::random_device{}(); }
 #include <WiFi.h>
 #include <time.h>
 
+#include <array>
 #include <cstdio>
 #include <cstring>
 #include <mutex>
@@ -57,7 +58,8 @@ struct Subscriber {
   uint8_t mask = 0;                                       // bit per Event
   uint8_t connectMask = 0;                                // events whose handler declares "connect": true
 };
-Subscriber subscribers[MAX_EVENT_PLUGINS];
+// In PSRAM on readers that have it (~1.6 KB of internal RAM).
+std::array<Subscriber, MAX_EVENT_PLUGINS>& subscribers = extmemSingleton<std::array<Subscriber, MAX_EVENT_PLUGINS>>();
 std::mutex outboxMutex;
 
 uint8_t eventBit(const pluginevents::Event e) { return static_cast<uint8_t>(1u << static_cast<uint8_t>(e)); }

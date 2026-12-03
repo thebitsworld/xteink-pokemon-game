@@ -11,12 +11,9 @@
 #include "components/themes/BaseTheme.h"
 
 class UITheme {
-  // Static instance
-  static UITheme instance;
-
  public:
   UITheme();
-  static UITheme& getInstance() { return instance; }
+  static UITheme& getInstance();
 
   const ThemeMetrics& getMetrics() const;
   const BaseTheme& getTheme() const { return *currentTheme; }
