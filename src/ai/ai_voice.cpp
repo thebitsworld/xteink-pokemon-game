@@ -839,6 +839,9 @@ void AiVoice::Run() {
     // What a turn looked like, for the log: frames sent, the longest pause of this loop and of one send.
     int frames_sent = 0;
     int64_t talk_at = 0, last_iter = 0, worst_gap = 0, worst_send = 0;
+    // One frame's send taking longer than this: the link is stalled (a panel refresh costs well under 2 s).
+    constexpr int64_t kStalledSendUs = 5 * 1000 * 1000;
+    bool link_stalled = false;
     size_t played = 0;
     bool buffering = true;
     size_t need = kPrebuffer;
@@ -897,9 +900,14 @@ void AiVoice::Run() {
                 fill += static_cast<int>(n);
                 talked += static_cast<int>(n);
                 if (fill == kFrame) {
+                    const int64_t t = Now();
                     s->Uplink(frame.data(), kFrame);
                     ++frames_sent;
                     fill = 0;
+                    if (Now() - t > kStalledSendUs) {
+                        link_stalled = true;
+                        break;
+                    }
                 }
             }
             VDIAG("talk ends (%s): %d frames, %d ms", want ? "too long" : "button up", frames_sent, talked / 16);
@@ -933,6 +941,10 @@ void AiVoice::Run() {
                     const int64_t took = Now() - t;
                     worst_send = std::max(worst_send, took);
                     if (took > 200 * 1000) VDIAG("uplink send took %d ms", (int)(took / 1000));
+                    if (took > kStalledSendUs) {
+                        link_stalled = true;
+                        break;
+                    }
                     ++frames_sent;
                     if (frames_sent % 25 == 0) VDIAG("listening: %d frames sent, %d ms of speech", frames_sent, talked / 16);
                     fill = 0;
@@ -995,6 +1007,16 @@ void AiVoice::Run() {
         }
         if (!s->Alive()) {
             sh.Fail(AiText("Lost the connection to the server", "Mất kết nối với máy chủ"));
+            break;
+        }
+        // xteink-pokemon: a send that hung for seconds means the link is stalled (seen on the Plus with a weak
+        // signal: 3.5 s for one frame, then the session sat for ~50 s with the button released unseen, which looked
+        // like a frozen reader). Say so and end the session instead; talking again starts a new one.
+        if (link_stalled) {
+            if (talking) plusaudio::captureStop();
+            VDIAG("uplink stalled: session ends");
+            sh.Fail(AiText("The network is too slow: try again closer to the Wi-Fi",
+                           "Mạng quá chậm: hãy thử lại ở gần Wi-Fi hơn"));
             break;
         }
         // Quiet for a while after the last turn: close, radio and audio off.
