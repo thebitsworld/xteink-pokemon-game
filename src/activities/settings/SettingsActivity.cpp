@@ -1828,7 +1828,15 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
   if (setting.type == SettingType::STRING) {
     if (setting.nameId == StrId::STR_DEVICE_NAME) return SETTINGS.getEffectiveDeviceName();
     if (setting.stringGetter) return setting.stringGetter();
-    if (setting.stringMaxLen > 0) return reinterpret_cast<const char*>(&SETTINGS) + setting.stringOffset;
+    if (setting.stringMaxLen > 0) {
+      const char* text = reinterpret_cast<const char*>(&SETTINGS) + setting.stringOffset;
+#if CROSSINK_DESK
+      // Empty Desk fields mean "automatic": say so instead of an empty value.
+      if (text[0] == '\0' && setting.nameId == StrId::STR_DESK_CITY) return tr(STR_DESK_CITY_AUTO);
+      if (text[0] == '\0' && setting.nameId == StrId::STR_DESK_PC_ADDRESS) return tr(STR_DESK_PC_AUTO);
+#endif
+      return text;
+    }
   }
   return "";
 }

@@ -132,7 +132,7 @@ void itemsPinTheFirstSixIdsToTheExistingEvolutionItemOrder() {
   CHECK(pokeBall != nullptr);
   if (pokeBall != nullptr) {
     CHECK(pokeBall->category == ItemCategory::Ball);
-    CHECK(std::string_view(pokeBall->name) == "Poke Ball");
+    CHECK(std::string_view(pokeBall->name) == "Poké Ball");
     CHECK(pokeBall->effectValue == 10);
   }
 
