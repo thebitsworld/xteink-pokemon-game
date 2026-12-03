@@ -5,13 +5,27 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. The long session-by-session narrative it used to hold
 is in git history (before 2026-10-08).
 
-## Where things stand (2026-12-01, v2.2.0 + unreleased Inkdex UI)
+## Where things stand (2026-12-03, v2.2.0 + unreleased Inkdex UI)
+
+- Latest session (2026-12-03, feat/metalio-plus pushed to origin at e07cd0974, not merged into main): Plus and X4 Pro
+  both run e07cd0974 (test builds with `CROSSINK_SERIAL_INPUT`). Tried on the units, details in
+  docs/development/metalio-e-ink4-plus.md ("Read aloud", "USB Drive", "Side keys", "AI on the Plus"):
+  read aloud works (rtf ~0.45, ~0.9 with the highlight repaint), USB Drive after the TinyUSB trim, xiaozhi reads a book
+  page after page (it never had tools before 48ac64b7b: the MCP branch was unreachable), Ask AI text on the X4 Pro
+  (explain/translate/summarize with a Gemini key; internal RAM down to 24-35 KB during TLS). Done this session: one
+  prompt for every vendor (no length cap, diacritics, no greeting, CJK romanised), `wifictl::beginSavedNetwork()`
+  (any saved network in range, a scan when several are saved; AI, Desk, plugins, quick panel), side keys in a book =
+  pages or volume (`plusSideButtons`, PLUS_SETTINGS_COUNT 3), quick panel volume fixed (FreeInkApp dropped handlers past
+  its capacity; `renderUiApp` now logs an overflow), answer read-aloud gated by `CROSSINK_AI_SPEAK` (Plus only: the
+  X4 Pro lost the TTS code and a 2.9 MB PSRAM queue per question). Not judged by ear yet: read-aloud stutter, answers
+  read aloud. Owner declined: Gemini text model + borrowed voice for the assistant (Gemini Live quota ran out),
+  CrossNext-for-Sticky. Next: CHANGELOG entry, the X3 base smoke route, Vietnamese/M voices for read aloud.
 
 - **Build system decision (owner, 2026-12-03): stay on PlatformIO + Arduino, Metalio Plus included.** The ESP-IDF
   move ([docs/development/esp-idf-migration-plan.md](docs/development/esp-idf-migration-plan.md)) is on hold, and the
   Plus stays in this repo: a removal was tried on branch `chore/drop-metalio-plus` (local, kept unmerged) and dropped
   the next day because the owner found a repo that helps support the Plus here.
-- Read aloud on the Plus (2026-12-03, feat/metalio-plus, built, NOT yet run on the unit): EchoPoint's offline TTS
+- Read aloud on the Plus (2026-12-03, feat/metalio-plus, tried on the unit the same day): EchoPoint's offline TTS
   (vtts) behind `CROSSINK_TTS` (Plus env only), drawer > More rows + Read aloud settings; voices and `lex_en.bin` from
   `/voices/` on the card into PSRAM per session; audio through `plusaudio`. What to check on the unit and the design
   notes: [docs/development/metalio-e-ink4-plus.md](docs/development/metalio-e-ink4-plus.md) "Read aloud".
@@ -34,14 +48,14 @@ is in git history (before 2026-10-08).
 - Flash/RAM optimization researched 2026-12-02, not started, owner deferred it:
   [docs/development/memory-optimization-plan.md](docs/development/memory-optimization-plan.md) (measurements per device,
   options A-J, proposed order; first step waits for the owner's two choices on SD-card fonts).
-- USB Drive on the Plus (2026-12-02, feat/metalio-plus, built, NOT yet run): the existing UsbMassStorage (Arduino
+- USB Drive on the Plus (2026-12-02, feat/metalio-plus, works on the unit since 2026-12-02): the existing UsbMassStorage (Arduino
   TinyUSB MSC on the S31's OTG HS) + `lib/hal/PlusUsbRoute.h` (in HalPowerManager.cpp): ANA_SW GPIO36 low = OTG, high
   = USB-Serial/JTAG; start sequence as inkdesk's metalio_usb_disk.cc (USJ pad off, 600 ms, hold released, ANA_SW low,
   VBUS override fallback); the restart that ends USB Drive goes through `handoffUsbOtgToSerialJtag()` = ANA_SW high +
   RTC-WDT system restart. Static RAM 38.9% -> 53.8% (TinyUSB's class buffers, unavoidable without rebuilding the
   framework): check the Plus's free internal RAM with Wi-Fi + TLS + BT; if tight, a USB-Drive-less Plus env is the
   fallback. To check: the PC sees the drive, files copy, eject -> restart -> the COM port is back.
-- AI (2026-12-01/02, feat/metalio-plus 4678b483c, 9264daf1e, 90db13736, e216e7989; built, NOT yet run on a device; owner's choices: text and
+- AI (2026-12-01/02, feat/metalio-plus 4678b483c, 9264daf1e, 90db13736, e216e7989; tried 2026-12-03, see the top bullet; owner's choices: text and
   voice, Claude/Gemini/ChatGPT/xiaozhi.me, keys pasted on a page with a QR code, X4 Pro and Plus only): ported from
   inkdesk-metalio's branch claude/feat-ai-8b7455 (its WSL clone `~/inkdesk-metalio`; managed_components there hold the
   esp-opus and esp_websocket_client sources the voice part needs). `CROSSINK_AI` on pokemon-x4-pro(-desk-test) and
@@ -420,6 +434,8 @@ is in git history (before 2026-10-08).
   - EpdiyLcd: `epd_scan_lock()/epd_scan_unlock()` (lcd_driver.c/.h, taken in render_lcd.c lcd_do_update and
     epd_push_pixels_lcd), line queues in PSRAM on the S31 (line_queue.c), S31 queue_len 344 (render.c),
     `EpdiyLcdConfig::prefillLines` uint16_t (EpdiyLcd.h); BoardMetalioPlus prefill 400.
+  - UsbMassStorage `mscStartStop`: a repeated eject succeeds (`gEjected`) and an eject sets `mediaPresent(false)`;
+    `begin()` resets both.
   - FreeInkUI `ListProps::endPadding` (lists/list.h): the trailing side's padding when it differs from
     `sidePadding` (Pokemon art rows pad the leading side only, so subtitles get the width).
   - `InputManager::pollFt6336u` sets `touchMovedBeyondTapReleaseSlop` like the other touch drivers (without it
@@ -497,6 +513,12 @@ python3 scripts/run_simulator_smoke_test.py --no-build --env pokemon-x4-pro-simu
   against the framework and delete a stale one; a known-good image has the same segment layout as the last good one
   (compare with a header dump). Build release X3 images from a fresh clone.
 - No sudo without asking; check with `sudo -n true`.
+- `~/bin/xenv` always runs in `~/xteink-pokemon-game` (an old clone): to build another clone (`~/xpg-main` for the X4
+  Pro) export `PATH=$HOME/.platformio/penv/bin:...` there and run `pio` directly, else the build silently measures the
+  wrong tree.
+- Flash a reader only at Home, never while the owner uses it: on the Plus a reset during SD activity left the card
+  dead until reinserted (no switched SD rail). Stop background `flash_plus.py log` captures before flashing (they hold
+  the port).
 
 ## Where to read first
 
