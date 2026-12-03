@@ -503,8 +503,11 @@ void WifiSelectionActivity::rebuildNetworkRowItems() {
   for (size_t i = 0; i < networks.size(); i++) {
     const auto& network = networks[i];
     if (!network.isHiddenPlaceholder) {
-      networkStatuses[i] = std::string(network.hasSavedPassword ? "+ " : "") + (network.isEncrypted ? "* " : "") +
-                           getSignalStrengthIndicator(network.rssi);
+      // Words instead of the old "+ * ||||" marks and their legend line: "Saved · 82%", "Open · 40%".
+      std::string status;
+      if (network.hasSavedPassword) status = std::string(tr(STR_GB_SAVED)) + " · ";
+      if (!network.isEncrypted) status += std::string(tr(STR_OPEN)) + " · ";
+      networkStatuses[i] = status + getSignalStrengthIndicator(network.rssi);
     }
   }
 
@@ -1211,17 +1214,9 @@ void WifiSelectionActivity::loop() {
 }
 
 std::string WifiSelectionActivity::getSignalStrengthIndicator(const int32_t rssi) const {
-  // Convert RSSI to signal bars representation
-  if (rssi >= -50) {
-    return "||||";  // Excellent
-  }
-  if (rssi >= -60) {
-    return " |||";  // Good
-  }
-  if (rssi >= -70) {
-    return "  ||";  // Fair
-  }
-  return "   |";  // Very weak
+  // Signal as a percentage: -100 dBm and below is 0, -50 dBm and above is 100.
+  const int percent = std::max(0, std::min(100, 2 * (static_cast<int>(rssi) + 100)));
+  return std::to_string(percent) + "%";
 }
 
 void WifiSelectionActivity::render(RenderLock&&) {
@@ -1342,9 +1337,6 @@ void WifiSelectionActivity::renderNetworkList(const Rect* screen, const ThemeMet
     UITheme::drawCenteredText(renderer, *screen, SMALL_FONT_ID, top + height + 10, tr(STR_PRESS_OK_SCAN));
   }
 
-  GUI.drawHelpText(renderer,
-                   Rect{screen->x, screen->y + screen->height - metrics->contentSidePadding - 15, screen->width, 20},
-                   tr(STR_NETWORK_LEGEND));
 
   const bool hasSavedPassword = !networks.empty() && networks[selectedNetworkIndex].hasSavedPassword;
   const char* forgetLabel = hasSavedPassword ? tr(STR_FORGET_BUTTON) : "";

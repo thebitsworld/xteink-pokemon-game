@@ -571,7 +571,13 @@ __attribute__((noinline)) inline void drawListValueSlot(DrawTarget &target, cons
                   static_cast<int16_t>(toggleRect.y + knobInset), knobH, knobH};
         const uint8_t knobRadius =
             static_cast<uint8_t>(props.toggleKnobRadius > knobH / 2 ? knobH / 2 : props.toggleKnobRadius);
-        target.fill(knob, item.toggleChecked ? paper : fg, knobRadius);
+        // xteink-pokemon: an off switch shows a ring, not a filled knob, like the Inkdex toggle (ink::toggle).
+        if (item.toggleChecked) {
+          target.fill(knob, paper, knobRadius);
+        } else {
+          target.fill(knob, paper, knobRadius);
+          target.stroke(knob, fg, props.toggleBorderWidth > 0 ? props.toggleBorderWidth : 1, knobRadius);
+        }
       }
     }
   } else if (item.value) {

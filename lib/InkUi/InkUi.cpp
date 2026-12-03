@@ -380,12 +380,13 @@ int tabBar(const GfxRenderer& r, const Theme& t, const Tabs& tabs) {
     // The current tab's label is bold where it fits; on the 480 px panels "Pokémon" does not, so it stays regular
     // (the black cell already marks it) instead of being cut short.
     Font f{t.caption.id, sel ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
-    if (sel && textWidth(r, f, tabs.labels[i]) > cellW - inset) f.style = EpdFontFamily::REGULAR;
+    if (sel && textWidth(r, f, tabs.labels[i]) + t.pad > cellW - inset) f.style = EpdFontFamily::REGULAR;
     const int lw = std::min(textWidth(r, f, tabs.labels[i]), cellW + 2 * inset);
     if (sel) {
       // White on black: the black cell grows past its slot (into the neighbours' empty margins) when the label is
       // wider, or the label's ends would vanish on the white bar.
-      const int fillW = std::min(std::max(cellW - inset, lw + inset), cellW + 2 * inset);
+      // Some air either side of the label (the pill used to touch "Pokémon" and "Settings").
+      const int fillW = std::min(std::max(cellW - inset, lw + t.pad), cellW + 2 * inset + t.pad / 2);
       const int fillX = std::max(0, std::min(sw - fillW, cx + (cellW - fillW) / 2));
       roundFill(r, fillX, top + t.border + inset, fillW, t.tabBarH - t.border - 2 * inset, t.radius, true);
     }

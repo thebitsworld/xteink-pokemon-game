@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "activities/Activity.h"
+#include "components/InkTheme.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -248,8 +249,10 @@ class GuideViewerActivity : public Activity {
     lines_.clear();
     laidOutWidth_ = width;
     const auto& metrics = UITheme::getInstance().getMetrics();
-    const int left = 20;
-    const int right = width - 20;
+    // The theme's side margin, so the text lines up with the header title above it.
+    const int margin = inkUiTheme().margin;
+    const int left = margin;
+    const int right = width - margin;
     const int top = headerBottom() + 14;
     const int bottom = renderer.getScreenHeight() - metrics.buttonHintsHeight - 10;
     int y = top;

@@ -60,6 +60,19 @@
 namespace fui = freeink::ui;
 
 namespace {
+// Sliders drawn like the rest of the Inkdex UI: an outlined track filled in black up to the value and a rounded
+// knob, sized from the theme (the fixed 3 px dotted track was thin on the X4 Pro and tiny on the Plus).
+void applyInkSlider(fui::SliderProps& slider) {
+  const auto& t = inkUiTheme();
+  slider.trackHeight = static_cast<int16_t>(std::max(4, t.border * 3));
+  slider.track = fui::Paint::solid(fui::Color::White);
+  slider.fill = fui::Paint::solid(fui::Color::Black);
+  slider.border = fui::Paint::solid(fui::Color::Black);
+  slider.knob = fui::Paint::solid(fui::Color::Black);
+  slider.knobWidth = static_cast<int16_t>(std::max(10, t.controlH / 3));
+  slider.knobHeight = static_cast<int16_t>(std::max(22, t.controlH * 7 / 10));
+  slider.radius = static_cast<uint8_t>(std::max(2, t.radius / 2));
+}
 constexpr std::array<StrId, 4> WORD_HOLD_LABELS = {StrId::STR_LOOKUP_SHORT, StrId::STR_CLIP, StrId::STR_ASK,
                                                    StrId::STR_DICT_USE_GLOBAL};
 
@@ -281,13 +294,9 @@ void drawReaderSliderRow(fui::Screen<MaxInteractions>& screen, const ReaderSlide
   slider.max = row.max;
   slider.action = row.sliderAction;
   slider.inputMask = fui::InputTouch | fui::InputDrag;
-  slider.trackHeight = 3;
-  slider.knobWidth = 10;
-  slider.knobHeight = 22;
+  applyInkSlider(slider);
   slider.horizontalPadding = 0;
   slider.minTouchSize = screen.theme().minTouchSize;
-  slider.radius = 0;
-  slider.border = fui::Paint::none();
   slider.enabled = row.enabled;
 
   if (row.value && !row.compact) {
@@ -1218,6 +1227,9 @@ void EpubReaderDrawerActivity::buildRows(UiApp::ScreenType& screen) {
     props.action = ACTION_ROW;
     props.valueId = static_cast<int16_t>(top + i);
     props.drawChevron = rowShowsNavigationCaret(row);
+    // Sized like the Inkdex chevron (ink::row): it was a fixed 5 px, tiny on the Plus's 297 PPI screen.
+    props.chevronSize = static_cast<int16_t>(std::max(5, renderer.getLineHeight(inkTheme(renderer).secondary.id) * 7 / 20));
+    props.chevronStroke = static_cast<uint8_t>(std::max(2, inkTheme(renderer).border));
     props.enabled = row != RowId::FontFamily || !publisherBodyFontActive();
     props.labelText = screen.theme().bodyText;
     props.valueText = screen.theme().smallText;
@@ -1391,6 +1403,7 @@ void EpubReaderDrawerActivity::buildPercentSlider(UiApp::ScreenType& screen) {
   fui::SliderProps slider;
   slider.value = percent / 10;
   slider.max = 1000;
+  applyInkSlider(slider);
   fui::slider(screen.frame(), row, slider);
 
   drawButtonSliderStepHints(screen, 1, 10, "%");

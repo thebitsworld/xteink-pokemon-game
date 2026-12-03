@@ -4536,66 +4536,72 @@ void PokemonActivity::renderFocused() {
   if (active == nullptr) return;
   const pokemon::PendingEvent& pending = *active;
   char line[96];
+  // Laid out for ~220 PPI; the Plus (297 PPI) scales the art and gaps and uses its theme's larger fonts.
+  const auto& inkT = inkTheme(renderer);
+  const auto S = [&inkT](const int v) { return v * std::max(219, inkT.ppi) / 219; };
+  const bool highPpi = inkT.ppi > 250;
+  const int titleFont = highPpi ? inkT.cardTitle.id : UI_12_FONT_ID;
+  const int bodyFont = highPpi ? inkT.body.id : UI_10_FONT_ID;
   if (pending.kind == pokemon::PendingEventKind::Encounter) {
     pokemon::drawPokemonSpeciesArt(renderer, pending.speciesId, true,
-                                   Rect{(renderer.getScreenWidth() - 120) / 2, contentTop + 8, 120, 90});
+                                   Rect{(renderer.getScreenWidth() - S(120)) / 2, contentTop + S(8), S(120), S(90)});
     snprintf(line, sizeof(line), tr(STR_POKEMON_WILD_APPEARED), speciesName(pending.speciesId));
-    centered(renderer, UI_12_FONT_ID, contentTop + 112, line, EpdFontFamily::BOLD);
+    centered(renderer, titleFont, contentTop + S(112), line, EpdFontFamily::BOLD);
     snprintf(line, sizeof(line), "%s %u    %s%s", tr(STR_POKEMON_LEVEL), pending.level, genderText(pending.gender),
              pending.isShiny ? " ★" : "");
-    centered(renderer, UI_10_FONT_ID, contentTop + 148, line);
+    centered(renderer, bodyFont, contentTop + S(148), line);
     // "Caught before" indicator - the real Poké Ball item icon (item id 7,
     // same sprite the Bag screen already shows for it) below the name/
     // level/gender text, shown only if this species is already in
     // caughtSpecies (Pokedex-owned), so the player can tell at a glance
     // whether this encounter would be a new catch or a duplicate.
     if (pokemon::isSpeciesMarked(snapshot_.state.caughtSpecies, pending.speciesId)) {
-      constexpr int ballSize = 24;
+      const int ballSize = S(24);
       constexpr uint8_t pokeBallItemId = 7;
       pokemon::drawPokemonBagItemArt(renderer, pokeBallItemId,
-                                     Rect{(renderer.getScreenWidth() - ballSize) / 2, contentTop + 184, ballSize,
+                                     Rect{(renderer.getScreenWidth() - ballSize) / 2, contentTop + S(184), ballSize,
                                           ballSize},
                                      false);
     }
   } else if (pending.kind == pokemon::PendingEventKind::Item) {
     pokemon::drawPokemonItemArt(renderer, pending.item, true,
-                                Rect{(renderer.getScreenWidth() - 120) / 2, contentTop + 8, 120, 90}, false);
+                                Rect{(renderer.getScreenWidth() - S(120)) / 2, contentTop + S(8), S(120), S(90)}, false);
     snprintf(line, sizeof(line), tr(STR_POKEMON_FOUND_ITEM), itemName(pending.item));
-    centered(renderer, UI_12_FONT_ID, contentTop + 112, line, EpdFontFamily::BOLD);
+    centered(renderer, titleFont, contentTop + S(112), line, EpdFontFamily::BOLD);
   } else if (pending.kind == pokemon::PendingEventKind::Trainer) {
     // The trainer's portrait (the Pokemon it sends out first when the art
     // pack predates the class portraits), then who wants to battle.
     pokemon::TrainerTeam team;
     if (!pokemon::buildTrainerTeam(pending.speciesId, pending.level, pending.recordId, team)) return;
-    constexpr int portraitSize = 112;
+    const int portraitSize = S(112);
     const uint8_t classId = static_cast<uint8_t>(pending.speciesId);
     if (!pokemon::drawPokemonTrainerClassArt(
             renderer, classId,
-            Rect{(renderer.getScreenWidth() - portraitSize) / 2, contentTop + 4, portraitSize, portraitSize}, false)) {
+            Rect{(renderer.getScreenWidth() - portraitSize) / 2, contentTop + S(4), portraitSize, portraitSize}, false)) {
       pokemon::drawPokemonSpeciesArt(renderer, team.members[0].speciesId, true,
-                                     Rect{(renderer.getScreenWidth() - 120) / 2, contentTop + 15, 120, 90});
+                                     Rect{(renderer.getScreenWidth() - S(120)) / 2, contentTop + S(15), S(120), S(90)});
     }
     snprintf(line, sizeof(line), tr(STR_POKEMON_TRAINER_WANTS_TO_BATTLE), trainerClassName(classId));
-    centered(renderer, UI_12_FONT_ID, contentTop + 132, line, EpdFontFamily::BOLD);
+    centered(renderer, titleFont, contentTop + S(132), line, EpdFontFamily::BOLD);
     snprintf(line, sizeof(line), tr(STR_POKEMON_TRAINER_TEAM_INFO), pending.level, static_cast<unsigned>(team.count));
-    centered(renderer, UI_10_FONT_ID, contentTop + 168, line);
+    centered(renderer, bodyFont, contentTop + S(168), line);
   } else if (pending.kind == pokemon::PendingEventKind::Evolution) {
     pokemon::PokemonRecord record{};
     if (service_.readRecord(pending.recordId, record) != pokemon::ServiceStatus::Ok) return;
     pokemon::drawPokemonSpeciesArt(renderer, record.speciesId, true,
-                                   Rect{(renderer.getScreenWidth() - 120) / 2, contentTop + 8, 120, 90});
+                                   Rect{(renderer.getScreenWidth() - S(120)) / 2, contentTop + S(8), S(120), S(90)});
     snprintf(line, sizeof(line), tr(STR_POKEMON_EVOLVING), speciesName(record.speciesId));
-    centered(renderer, UI_12_FONT_ID, contentTop + 112, line, EpdFontFamily::BOLD);
+    centered(renderer, titleFont, contentTop + S(112), line, EpdFontFamily::BOLD);
   } else if (pending.kind == pokemon::PendingEventKind::MoveLearn) {
     pokemon::PokemonRecord record{};
     if (service_.readRecord(pending.recordId, record) != pokemon::ServiceStatus::Ok) return;
     pokemon::drawPokemonSpeciesArt(renderer, record.speciesId, true,
-                                   Rect{(renderer.getScreenWidth() - 120) / 2, contentTop + 8, 120, 90});
+                                   Rect{(renderer.getScreenWidth() - S(120)) / 2, contentTop + S(8), S(120), S(90)});
     const pokemon::MoveData* newMove = pokemon::moveData(pending.speciesId);
     snprintf(line, sizeof(line), tr(STR_POKEMON_WANTS_TO_LEARN),
              record.nickname[0] == '\0' ? speciesName(record.speciesId) : record.nickname.data(),
              newMove == nullptr ? "?" : newMove->name);
-    centered(renderer, UI_12_FONT_ID, contentTop + 112, line, EpdFontFamily::BOLD);
+    centered(renderer, titleFont, contentTop + S(112), line, EpdFontFamily::BOLD);
   }
 }
 
@@ -4710,9 +4716,14 @@ void PokemonActivity::renderMenuGrid() {
 // The "items received" summary (showReceivedItems()): one "Name x count" line
 // per item, in item-id order, as many as fit, then "+N more".
 void PokemonActivity::renderReceivedItems(const int contentTop) {
-  centered(renderer, UI_12_FONT_ID, contentTop + 8, tr(STR_POKEMON_ITEMS_RECEIVED), EpdFontFamily::BOLD);
-  constexpr int lineHeight = 26;
-  int y = contentTop + 48;
+  // The Plus's theme fonts (fixed UI_10/UI_12 were tiny at 297 PPI); the other readers keep UI_12/UI_10.
+  const auto& t = inkTheme(renderer);
+  const bool highPpi = t.ppi > 250;
+  const int titleFont = highPpi ? t.cardTitle.id : UI_12_FONT_ID;
+  const int bodyFont = highPpi ? t.body.id : UI_10_FONT_ID;
+  centered(renderer, titleFont, contentTop + 8, tr(STR_POKEMON_ITEMS_RECEIVED), EpdFontFamily::BOLD);
+  const int lineHeight = renderer.getLineHeight(bodyFont) + t.gap / 2;
+  int y = contentTop + 8 + renderer.getLineHeight(titleFont) + t.gap;
   const int bottom = choiceCellRect(0).y - 8;  // above the OK button
   size_t remaining = 0;
   for (const uint8_t count : receivedSummary_) remaining += count != 0 ? 1 : 0;
@@ -4721,12 +4732,12 @@ void PokemonActivity::renderReceivedItems(const int contentTop) {
     if (receivedSummary_[index] == 0) continue;
     if (y + lineHeight > bottom && remaining > 1) {
       snprintf(line, sizeof(line), tr(STR_POKEMON_ITEMS_MORE), static_cast<unsigned>(remaining));
-      centered(renderer, UI_10_FONT_ID, y, line);
+      centered(renderer, bodyFont, y, line);
       break;
     }
     const auto itemId = static_cast<pokemon::EvolutionItem>(index + 1U);
-    snprintf(line, sizeof(line), "%s  x%u", itemName(itemId), static_cast<unsigned>(receivedSummary_[index]));
-    centered(renderer, UI_10_FONT_ID, y, line);
+    snprintf(line, sizeof(line), "%s ×%u", itemName(itemId), static_cast<unsigned>(receivedSummary_[index]));
+    centered(renderer, bodyFont, y, line);
     y += lineHeight;
     --remaining;
   }
@@ -5789,8 +5800,9 @@ int PokemonActivity::itemPanelHeight() const {
 Rect PokemonActivity::itemPanelRect() const {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int height = itemPanelHeight();
-  return Rect{8, renderer.getScreenHeight() - metrics.buttonHintsHeight - 8 - height,
-              renderer.getScreenWidth() - 16, height};
+  // Same side margins as the list above it (it sat 8 px from the screen edges).
+  return Rect{sideMargin(), renderer.getScreenHeight() - metrics.buttonHintsHeight - 8 - height,
+              renderer.getScreenWidth() - 2 * sideMargin(), height};
 }
 
 // Shared by renderItemPanel() (what gets drawn) and loop()'s touch hit-test.
@@ -6044,7 +6056,6 @@ void PokemonActivity::renderPartyRowMachineCapability(const int rowY, const poke
 }
 
 void PokemonActivity::renderHeaderAndHints() {
-  const auto& metrics = UITheme::getInstance().getMetrics();
   if (screen_ == Screen::PokedexDetail) {
     const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
@@ -6100,13 +6111,8 @@ void PokemonActivity::renderHeaderAndHints() {
   if (mappedInput.hasTouchHardware())
     TouchHeaderBackButton::draw(renderer, uiTarget_, header, title, false);
   else {
-    // Let the theme draw its rule and battery, then place the title ourselves.
-    // Some X3 font builds extend below their reported line cell; the standard
-    // bottom-aligned title can therefore collide with the header rule.
-    GUI.drawHeader(renderer, header, "");
-    constexpr int titleRuleGap = 18;
-    const int titleY = header.y + std::max(0, header.height - renderer.getLineHeight(UI_12_FONT_ID) - titleRuleGap);
-    renderer.drawText(UI_12_FONT_ID, header.x + metrics.headerSidePadding, titleY, title, true, EpdFontFamily::BOLD);
+    // The Inkdex header (status line, page title, rule), as on every other button-reader screen.
+    GUI.drawHeader(renderer, header, title);
   }
   const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
