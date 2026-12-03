@@ -317,6 +317,11 @@ bool ApplicationsActivity::loopInk() {
     if (step != INK_TAB_SWALLOWED) leave(step < 0 ? 2 : 4);
     return true;
   }
+  // A held side key turns a page of tiles; a short press moves one tile.
+  if (const int step = inkSidePageStep(mappedInput, inkSidePager)) {
+    if (step != INK_TAB_SWALLOWED) turn(step);
+    return true;
+  }
   if (mappedInput.wasReleased(Button::Up) || mappedInput.wasReleased(Button::Down)) {
     const int next = inkFocus + (mappedInput.wasReleased(Button::Up) ? -1 : 1);
     if (next < 0) {

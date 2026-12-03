@@ -682,6 +682,16 @@ void InkLibraryActivity::loop() {
     }
     return;
   }
+  // A held side key turns a page (the grid can hold many pages); a short press moves one book.
+  if (const int step = inkSidePageStep(mappedInput, sidePager)) {
+    if (step != INK_TAB_SWALLOWED) {
+      const int before = pageStart;
+      movePage(step);
+      if (pageStart == before) focus = step > 0 ? static_cast<int>(page.size()) - 1 : 0;  // first/last page
+      requestUpdate();
+    }
+    return;
+  }
   if (mappedInput.wasReleased(Button::Up) || mappedInput.wasReleased(Button::PageBack)) {
     moveFocus(-1);
     return;

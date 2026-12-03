@@ -134,6 +134,28 @@ int inkTabStep(const MappedInputManager& input, bool& held) {
   return 0;
 }
 
+int inkSidePageStep(const MappedInputManager& input, InkSidePager& pager) {
+  using Button = MappedInputManager::Button;
+  for (const Button button : {Button::Up, Button::Down}) {
+    if (input.wasReleased(button)) {
+      if (!pager.fired) return 0;
+      pager = InkSidePager{};
+      return INK_TAB_SWALLOWED;
+    }
+  }
+  for (const Button button : {Button::Up, Button::Down}) {
+    if (!input.isPressed(button)) continue;
+    const unsigned long held = input.getHeldTime();
+    if (held < INK_PAGE_HOLD_MS) return 0;
+    if (pager.fired && held - pager.firedAtHeldMs < INK_PAGE_REPEAT_MS) return 0;
+    pager.fired = true;
+    pager.firedAtHeldMs = held;
+    return button == Button::Up ? -1 : 1;
+  }
+  if (pager.fired) pager = InkSidePager{};  // both up and the release missed (a screen switch): start over
+  return 0;
+}
+
 int takeInkPendingTab() {
   const int tab = pendingTab;
   pendingTab = -1;

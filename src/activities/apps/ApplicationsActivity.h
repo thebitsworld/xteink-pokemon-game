@@ -379,6 +379,7 @@ class ApplicationsActivity : public Activity {
   int inkFocus = 0;  // button devices: 0 = card (when shown) or first tile, in item order
   bool inkLongHandled = false;  // Confirm held: the guide opened, its release opens nothing
   bool inkTabKeyHeld = false;   // a Left/Right still down from the previous tab (inkTabStep())
+  InkSidePager inkSidePager;    // a held Up/Down turns a page (inkSidePageStep())
   std::vector<int> inkGridApps() const;
   int inkCardApp() const;
   void inkLayout(std::vector<InkTile>& tiles, int& perPage, Rect& card, int& gridTop, int& gridBottom) const;

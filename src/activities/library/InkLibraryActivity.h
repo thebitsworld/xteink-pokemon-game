@@ -8,6 +8,7 @@
 
 #include "RecentBooksStore.h"
 #include "activities/Activity.h"
+#include "components/InkTheme.h"
 
 // The new UI's Library tab (design approved 2026-11-30): filter chips, a grid of covers with progress, long press for
 // the book's actions. Reads the same index LibraryActivity builds; that screen stays reachable from the search button
@@ -108,6 +109,7 @@ class InkLibraryActivity final : public Activity {
   bool scanBackHeldAtStart = false;
   int coverW = 0, coverH = 0;
   bool longPressHandled = false;
+  InkSidePager sidePager;  // a held Up/Down turns a page (inkSidePageStep())
   bool confirmHeld = false;
 
   int count() const;
