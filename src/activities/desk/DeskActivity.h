@@ -59,7 +59,8 @@ class DeskActivity final : public Activity {
   bool needsFullPowerWhilePreventingSleep() override { return false; }
 
  private:
-  enum class Page : uint8_t { Main, Calendar, Pc, Photo, Pomodoro, Count };
+  // The PC page comes last: it shows nothing until desk-agent runs on a computer.
+  enum class Page : uint8_t { Main, Calendar, Photo, Pomodoro, Pc, Count };
 
   struct LocalTime {
     bool valid = false;

@@ -27,6 +27,9 @@ struct SettingRowProps {
   int16_t titleSubtitleGap = 2;
   int16_t minTouchSize = 44;
   bool drawChevron = false;
+  // xteink-pokemon: the chevron's half-height and stroke, so high-PPI screens can scale it (defaults as before).
+  int16_t chevronSize = 5;
+  uint8_t chevronStroke = 2;
 };
 
 template <size_t MaxInteractions>
@@ -77,13 +80,14 @@ void settingRow(Frame<MaxInteractions>& frame, Rect rect, const SettingRowProps&
 
   int16_t availW = band.width;   // label width; shrinks as accessories claim the right edge
   if (props.drawChevron) {
+    const int16_t c = props.chevronSize > 0 ? props.chevronSize : 5;
     const int16_t cy = static_cast<int16_t>(band.y + band.height / 2);
-    const int16_t x = static_cast<int16_t>(content.right() - 10);
-    frame.target().line(Point{x, static_cast<int16_t>(cy - 5)}, Point{static_cast<int16_t>(x + 5), cy}, 2,
-                        style.foreground);
-    frame.target().line(Point{static_cast<int16_t>(x + 5), cy}, Point{x, static_cast<int16_t>(cy + 5)}, 2,
-                        style.foreground);
-    availW = static_cast<int16_t>(availW - 16);
+    const int16_t x = static_cast<int16_t>(content.right() - 2 * c);
+    frame.target().line(Point{x, static_cast<int16_t>(cy - c)}, Point{static_cast<int16_t>(x + c), cy},
+                        props.chevronStroke, style.foreground);
+    frame.target().line(Point{static_cast<int16_t>(x + c), cy}, Point{x, static_cast<int16_t>(cy + c)},
+                        props.chevronStroke, style.foreground);
+    availW = static_cast<int16_t>(availW - 3 * c - 1);
   }
 
   if (props.value) {

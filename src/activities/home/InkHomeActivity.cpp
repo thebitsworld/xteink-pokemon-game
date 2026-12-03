@@ -31,6 +31,7 @@
 #include "components/InkTheme.h"
 #include "components/TouchRegistry.h"
 #include "components/UITheme.h"
+#include "fontIds.h"
 #include "components/WeatherGlyph.h"
 
 #if CROSSINK_DESK
@@ -579,7 +580,8 @@ void InkHomeActivity::drawReading(const int x, const int y, const int w, const i
   const ink::Font big{t.title.id, EpdFontFamily::BOLD};
   const int bigH = renderer.getLineHeight(big.id);
   const int avgH = hasAverage_ ? captionH : 0;
-  int ty = top + std::max(0, (bodyH - bigH - avgH) / 2);
+  // On the chart's baseline rather than centred: the card's spare height goes above the number, not between.
+  int ty = top + std::max(0, bodyH - bigH - avgH - t.gap / 4);
   ink::text(renderer, big, x, ty, minutes);
   const int unitX = x + ink::textWidth(renderer, big, minutes) + t.gap / 2;
   // The unit sits on the number's baseline: both lines' bottoms aligned, less the smaller face's descent.
@@ -706,6 +708,14 @@ void InkHomeActivity::drawWeek(int x, int y, int w, int h) const {
   }
   const int slot = w / 7;
   const int barW = slot * 3 / 5;
+  // Day names that would touch their neighbours ("WeTh" on 480 px screens) use the small font.
+  int dayFontId = t.caption.id;
+  for (const char* name : names) {
+    if (name && ink::textWidth(renderer, ink::Font{t.caption.id, EpdFontFamily::BOLD}, name) + t.pad / 2 > slot) {
+      dayFontId = SMALL_FONT_ID;
+      break;
+    }
+  }
   renderer.fillRect(x, barsBottom, w, t.hairline, true);
   for (int i = 0; i < 7; ++i) {
     const int cx = x + i * slot + slot / 2;
@@ -727,7 +737,7 @@ void InkHomeActivity::drawWeek(int x, int y, int w, int h) const {
       }
     }
     const char* name = names[weekDay_[i] % 7] ? names[weekDay_[i] % 7] : "";
-    const ink::Font f{t.caption.id, today ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
+    const ink::Font f{dayFontId, today ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
     ink::textCentred(renderer, f, cx - slot / 2, slot, barsBottom + t.gap / 4 + dayH / 2, name);
   }
 }

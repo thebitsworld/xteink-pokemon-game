@@ -202,10 +202,25 @@ void ApplicationsActivity::renderInk() {
     const bool focused = !t.touch && inkFocus == cardItems + i;
     renderer.drawRoundedRect(r.x, r.y, r.width, r.height, focused ? t.focus : t.border, t.radius, true);
     drawAppIcon(app, r.x + r.width / 2, r.y + t.pad + iconSize / 2, iconSize);
-    const int lh = renderer.getLineHeight(t.caption.id);
+    // A word wider than the tile ("Backgammon" on the X3) cannot wrap: the small font then, not an ellipsis.
+    ink::Font nameFont = t.caption;
+    {
+      const std::string& name = app.name;
+      size_t start = 0;
+      while (start < name.size()) {
+        size_t end = name.find(' ', start);
+        if (end == std::string::npos) end = name.size();
+        if (ink::textWidth(renderer, nameFont, name.substr(start, end - start).c_str()) > r.width - t.pad) {
+          nameFont = ink::Font{SMALL_FONT_ID, EpdFontFamily::REGULAR};
+          break;
+        }
+        start = end + 1;
+      }
+    }
+    const int lh = renderer.getLineHeight(nameFont.id);
     int ty = r.y + t.pad + iconSize + t.pad / 2;
-    for (const auto& line : renderer.wrappedText(t.caption.id, app.name.c_str(), r.width - t.pad, 2)) {
-      ink::textCentred(renderer, t.caption, r.x, r.width, ty + lh / 2, line.c_str());
+    for (const auto& line : renderer.wrappedText(nameFont.id, app.name.c_str(), r.width - t.pad, 2)) {
+      ink::textCentred(renderer, nameFont, r.x, r.width, ty + lh / 2, line.c_str());
       ty += lh;
     }
     if (!app.supported) {

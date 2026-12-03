@@ -503,7 +503,10 @@ class OptionPopup {
       const int thumbH = std::max(t.pad * 2, trackH * static_cast<int>(L.options.size()) / count);
       const int range = std::max(1, count - static_cast<int>(L.options.size()));
       const int thumbY = trackTop + (trackH - thumbH) * L.firstOptionIndex / range;
-      renderer.fillRect(d.x + d.width - t.margin / 2 - t.border, thumbY, t.border, thumbH, true);
+      // A hairline track with a thicker thumb, so it reads as "more below" rather than a stray border stub.
+      const int trackX = d.x + d.width - t.margin / 2;
+      renderer.fillRect(trackX - t.hairline / 2, trackTop, std::max(1, t.hairline), trackH, true);
+      renderer.fillRect(trackX - t.border, thumbY, t.border * 2, thumbH, true);
     }
 
     if (confirmationMode) {

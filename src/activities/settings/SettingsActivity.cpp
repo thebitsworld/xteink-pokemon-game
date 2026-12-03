@@ -1828,7 +1828,15 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
   if (setting.type == SettingType::STRING) {
     if (setting.nameId == StrId::STR_DEVICE_NAME) return SETTINGS.getEffectiveDeviceName();
     if (setting.stringGetter) return setting.stringGetter();
-    if (setting.stringMaxLen > 0) return reinterpret_cast<const char*>(&SETTINGS) + setting.stringOffset;
+    if (setting.stringMaxLen > 0) {
+      const char* text = reinterpret_cast<const char*>(&SETTINGS) + setting.stringOffset;
+#if CROSSINK_DESK
+      // Empty Desk fields mean "automatic": say so instead of an empty value.
+      if (text[0] == '\0' && setting.nameId == StrId::STR_DESK_CITY) return tr(STR_DESK_CITY_AUTO);
+      if (text[0] == '\0' && setting.nameId == StrId::STR_DESK_PC_ADDRESS) return tr(STR_DESK_PC_AUTO);
+#endif
+      return text;
+    }
   }
   return "";
 }
@@ -2092,8 +2100,9 @@ void SettingsActivity::renderInk() {
       }
     }
     const std::string value = settingValueText(setting);
-    const bool opens = value == ">" || setting.type == SettingType::SUBMENU || setting.type == SettingType::ACTION ||
-                       currentSettingUsesOptionMenu(setting);
+    // Every row that is neither a switch nor a two-way control opens a page, a picker or a popup: all of them get a
+    // chevron (owner's choice, 2026-12-03), which also lines up the value column.
+    const bool opens = !disabled;
     ink::row(renderer, t, x, rowY, w, label, value == ">" ? nullptr : value.c_str(), {selected, opens, true});
   }
 

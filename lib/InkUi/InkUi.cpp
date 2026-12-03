@@ -299,9 +299,21 @@ void statusBar(const GfxRenderer& r, const Theme& t, const char* left, const cha
   if (right) text(r, t.caption, r.getScreenWidth() - t.margin - textWidth(r, t.caption, right), y, right);
 }
 
+// A title wider than its room drops to the card-title size, then is cut with an ellipsis (never past the edge).
+static void fittedTitle(const GfxRenderer& r, const Theme& t, int x, int cy, const char* title, int room) {
+  Font f = t.title;
+  if (textWidth(r, f, title) > room) f = t.cardTitle;
+  textFit(r, f, x, textTopForCentre(r, f, cy), title, room, true);
+}
+
 int screenTitle(const GfxRenderer& r, const Theme& t, int y, const char* title) {
   const int h = r.getLineHeight(t.title.id) + t.gap / 2;
-  text(r, t.title, t.margin, y + t.gap / 4, title);
+  const int room = r.getScreenWidth() - 2 * t.margin;
+  if (textWidth(r, t.title, title) <= room) {
+    text(r, t.title, t.margin, y + t.gap / 4, title);
+  } else {
+    fittedTitle(r, t, t.margin, y + t.gap / 4 + r.getLineHeight(t.title.id) / 2, title, room);
+  }
   return y + h;
 }
 
@@ -313,7 +325,8 @@ int subScreenTitle(const GfxRenderer& r, const Theme& t, int y, const char* back
   roundFrame(r, t.margin, cy - t.controlH / 2, bw, t.controlH, t.radius, t.border, true);
   icon(r, Icon::Back, t.margin + t.controlH * 3 / 8 + t.pad / 4, cy, t.controlH / 2, t.border, true);
   text(r, t.secondary, t.margin + t.controlH * 3 / 4, textTopForCentre(r, t.secondary, cy), back);
-  text(r, t.title, t.margin + bw + t.gap, textTopForCentre(r, t.title, cy), title);
+  const int tx = t.margin + bw + t.gap;
+  fittedTitle(r, t, tx, cy, title, r.getScreenWidth() - t.margin - tx);
   return y + h + t.gap / 2;
 }
 
@@ -367,12 +380,13 @@ int tabBar(const GfxRenderer& r, const Theme& t, const Tabs& tabs) {
     // The current tab's label is bold where it fits; on the 480 px panels "Pokémon" does not, so it stays regular
     // (the black cell already marks it) instead of being cut short.
     Font f{t.caption.id, sel ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
-    if (sel && textWidth(r, f, tabs.labels[i]) > cellW - inset) f.style = EpdFontFamily::REGULAR;
+    if (sel && textWidth(r, f, tabs.labels[i]) + t.pad > cellW - inset) f.style = EpdFontFamily::REGULAR;
     const int lw = std::min(textWidth(r, f, tabs.labels[i]), cellW + 2 * inset);
     if (sel) {
       // White on black: the black cell grows past its slot (into the neighbours' empty margins) when the label is
       // wider, or the label's ends would vanish on the white bar.
-      const int fillW = std::min(std::max(cellW - inset, lw + inset), cellW + 2 * inset);
+      // Some air either side of the label (the pill used to touch "Pokémon" and "Settings").
+      const int fillW = std::min(std::max(cellW - inset, lw + t.pad), cellW + 2 * inset + t.pad / 2);
       const int fillX = std::max(0, std::min(sw - fillW, cx + (cellW - fillW) / 2));
       roundFill(r, fillX, top + t.border + inset, fillW, t.tabBarH - t.border - 2 * inset, t.radius, true);
     }
@@ -486,7 +500,34 @@ void row(const GfxRenderer& r, const Theme& t, int x, int y, int w, const char* 
     textFit(r, t.secondary, right - valueW, textTopForCentre(r, t.secondary, cy), value, valueW, ink);
   }
   const Font f{t.body.id, style.selected ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
-  textFit(r, f, x + inner, textTopForCentre(r, f, cy), label, right - valueW - t.gap - x - inner, ink);
+  const int labelW = right - valueW - t.gap - x - inner;
+  bool drawn = false;
+  if (label && labelW > 0 && textWidth(r, f, label) > labelW) {
+    // Too long for one line: two lines in the row's height (the smaller font when the body's two lines do not
+    // fit), the second one ellipsised if it still overflows.
+    // Two body lines only with some air above and below; else the secondary font.
+    Font lf = f;
+    int lh = r.getLineHeight(lf.id);
+    if (2 * lh + t.pad > h) {
+      lf = Font{t.secondary.id, f.style};
+      lh = r.getLineHeight(lf.id);
+    }
+    if (2 * lh <= h) {
+      const auto lines = r.wrappedText(lf.id, label, labelW, 2, lf.style);
+      if (lines.size() == 1) {  // the smaller font holds it on one line
+        text(r, lf, x + inner, textTopForCentre(r, lf, cy), lines[0].c_str(), ink);
+        drawn = true;
+      } else if (lines.size() == 2) {
+        int ty = cy - lh;
+        for (const auto& line : lines) {
+          text(r, lf, x + inner, ty, line.c_str(), ink);
+          ty += lh;
+        }
+        drawn = true;
+      }
+    }
+  }
+  if (!drawn) textFit(r, f, x + inner, textTopForCentre(r, f, cy), label, labelW, ink);
   if (style.divider && !style.selected) r.fillRect(x, y + h - t.hairline, w, t.hairline, true);
 }
 

@@ -17,7 +17,9 @@ return function(title, lines)
     local m = smudge.get_metrics()
     local touch = smudge.has_touch()
     local top = m.top_padding + m.header_height + 8
-    local first = top + 16 + #lines * 20
+    -- Spacing from the fonts' real line heights: the readers' UI fonts differ in size.
+    local lh10, lh12 = smudge.line_height("ui10") or 20, smudge.line_height("ui12") or 28
+    local first = top + 16 + #lines * lh10
     local HOW = { label = "How to play" }
     local guide = smudge.has_guide and smudge.has_guide()
 
@@ -41,9 +43,9 @@ return function(title, lines)
         return item
     end
 
-    -- Buttons 64 px tall, 10 apart; shorter when that many would not fit.
+    -- Buttons tall enough for a label and a note, 10 apart; shorter when that many would not fit.
     local function rect(i, n)
-        local step = math.min(74, (h - m.button_hints_height - 8 - first) // n)
+        local step = math.min(math.max(74, lh12 + lh10 + 26), (h - m.button_hints_height - 8 - first) // n)
         return 24, first + (i - 1) * step, w - 48, step - 10
     end
 
@@ -51,16 +53,17 @@ return function(title, lines)
         items = withGuide(items)
         smudge.header(title, "")
         for i, line in ipairs(lines) do
-            smudge.centered_text(top + (i - 1) * 20, line, "ui10", "regular", true)
+            smudge.centered_text(top + (i - 1) * lh10, line, "ui10", "regular", true)
         end
         if M.index > #items then M.index = #items end
         for i, item in ipairs(items) do
             local x, y, bw, bh = rect(i, #items)
             local selected = i == M.index and not touch
             smudge.rounded_rect(x, y, bw, bh, 8, selected, selected and true or 2)
-            local ty = item.note and y + math.max(1, (bh - 56) // 2 + 8) or y + (bh - smudge.line_height("ui12")) // 2
+            local contentH = item.note and lh12 + lh10 or lh12
+            local ty = y + math.max(1, (bh - contentH) // 2)
             smudge.text(x + bw // 2, ty, item.label, "ui12", "bold", "center", not selected)
-            if item.note then smudge.text(x + bw // 2, ty + 28, item.note, "ui10", "regular", "center", not selected) end
+            if item.note then smudge.text(x + bw // 2, ty + lh12, item.note, "ui10", "regular", "center", not selected) end
         end
         if touch then smudge.button_hints("", "", "", "") else smudge.button_hints("Exit", "Select", "Up", "Down") end
     end

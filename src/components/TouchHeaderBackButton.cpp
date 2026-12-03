@@ -120,22 +120,33 @@ void draw(GfxRenderer& renderer, fui::GfxRendererTarget&, const Rect& header, co
   ink::icon(renderer, ink::Icon::Back, b.x + t.controlH * 3 / 8 + t.pad / 4, cy, t.controlH / 2, t.border);
   ink::text(renderer, t.secondary, b.x + t.controlH * 3 / 4, ink::textTopForCentre(renderer, t.secondary, cy),
             tr(STR_BACK));
-  const bool hasSubtitle = subtitle && *subtitle;
+  bool hasSubtitle = subtitle && *subtitle;
   // A caller's right reserve keeps the title clear of a trailing action; a subtitle shares the title line instead.
   const int reservedRight = rightReserve > 0 && !hasSubtitle ? rightReserve : 0;
   int titleWidth = std::max(0, header.x + header.width - t.margin - reservedRight - back.titleX);
   // A subtitle (a count, a status) sits at the right end of the title line in the secondary face; the title keeps
   // the room it needs and the subtitle takes what is left (at least a third of the line).
+  // The title's face: the card-title size when the title (and its subtitle) would not fit at full size.
+  ink::Font titleFont = t.title;
+  {
+    const int fullSub = hasSubtitle ? ink::textWidth(renderer, t.secondary, subtitle) + t.gap : 0;
+    if (ink::textWidth(renderer, t.title, title ? title : "") + fullSub > titleWidth) titleFont = t.cardTitle;
+    // Still no room for both at the smaller size: the title wins and the subtitle (a count, a status) is left out.
+    if (hasSubtitle && ink::textWidth(renderer, t.cardTitle, title ? title : "") + fullSub > titleWidth) {
+      hasSubtitle = false;
+    }
+  }
   if (hasSubtitle) {
     const int right = header.x + header.width - t.margin;
-    const int titleNeeds = ink::textWidth(renderer, t.title, title ? title : "");
+    const int titleNeeds = ink::textWidth(renderer, titleFont, title ? title : "");
     const int subMax = std::max(titleWidth / 3, titleWidth - titleNeeds - t.gap);
     const std::string sub = renderer.truncatedText(t.secondary.id, subtitle, subMax, t.secondary.style);
     const int subW = ink::textWidth(renderer, t.secondary, sub.c_str());
     ink::text(renderer, t.secondary, right - subW, ink::textTopForCentre(renderer, t.secondary, cy), sub.c_str());
     titleWidth = std::max(0, std::min(titleWidth, right - subW - t.gap - back.titleX));
   }
-  ink::textFit(renderer, t.title, back.titleX, ink::textTopForCentre(renderer, t.title, cy), title, titleWidth);
+  if (ink::textWidth(renderer, titleFont, title ? title : "") > titleWidth) titleFont = t.cardTitle;
+  ink::textFit(renderer, titleFont, back.titleX, ink::textTopForCentre(renderer, titleFont, cy), title, titleWidth);
   renderer.fillRect(header.x + t.margin, header.y + header.height - t.border, header.width - 2 * t.margin, t.border,
                     true);
 }

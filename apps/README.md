@@ -244,6 +244,9 @@ The firmware standardizes button names across all hardware variations:
   - `header_height` (standard top header height)
   - `button_hints_height` (bottom action bar height)
   - `content_side_padding` (bezel-safe margin)
+  - `safe_x`, `safe_y`, `safe_w`, `safe_h` (the part of the panel the reader's bezel leaves visible, from
+    Screen Calibration; absent on older firmware - use the whole screen then). Apps that draw to the
+    edges, or put buttons along the bottom, keep inside it.
 - **`smudge.clear([color])`**  
   Clears the screen buffer. Default is white (`color=false`).
 - **`smudge.request_update()`** *(or `smudge.redraw()`)*  
