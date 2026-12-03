@@ -13,8 +13,13 @@ Vietnamese) on the units over serial (`scripts/dev/serial_input.py`). Screenshot
   74468e160..209531fbb.
 - Owner's choices: long Settings labels go to two lines (smaller font when tight); a chevron on every row that
   opens a page, picker or popup; levels read "Lv N" in English and Vietnamese; release notes describe this fork.
-- Left: group 3 (old-style screens), group 4 (Plus scaling), group 6 (spacing), the VI date format default
-  (user-selectable today), Lua apps other than the shared menu and 2048 (may need `get_metrics().safe_*`).
+- Later the same evening: groups 3, 4 and 6 mostly done (see the commit after 8021efcf4). Left on purpose or for
+  later: Screen Calibration stays full-screen (it needs the panel's edges); Select Chapter, Reading Stats and Release
+  Notes headers sit slightly lower than Settings'; the battle screen is titled "Pokémon"; Trainer Card's badge grid
+  is ~10 px wider than the margins; the X3 reader's default side margin (a reading default - existing readers keep
+  theirs); File Transfer's title spacing; the VI date format default (user-selectable); Lua apps other than the
+  shared menu and 2048 (may need `get_metrics().safe_*`); Desk settings section headers are the overline style
+  used everywhere.
 
 ## 1. Broken behaviour (fix first)
 

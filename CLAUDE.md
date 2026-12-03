@@ -470,6 +470,8 @@ is in git history (before 2026-10-08).
   - UsbMassStorage `mscStartStop`: a repeated eject succeeds (`gEjected`) and an eject sets `mediaPresent(false)`;
     `begin()` resets both.
   - BleKeyboardHost `getInstance()`: in PSRAM on `CROSSINK_EXTMEM_MALLOC_BYTES` builds (X4 Pro, Plus).
+  - FreeInkUI lists/list.h: an off switch draws its knob as a ring (like ink::toggle); lists/setting-row.h
+    `chevronSize`/`chevronStroke` (defaults 5/2 as before; the reader drawer sizes them from the theme).
   - FreeInkUI `ListProps::endPadding` (lists/list.h): the trailing side's padding when it differs from
     `sidePadding` (Pokemon art rows pad the leading side only, so subtitles get the width).
   - `InputManager::pollFt6336u` sets `touchMovedBeyondTapReleaseSlop` like the other touch drivers (without it
