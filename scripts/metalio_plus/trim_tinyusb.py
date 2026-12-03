@@ -1,6 +1,6 @@
 # xteink-pokemon: from EchoPoint (github.com/hva-org/echopoint, scripts/trim_tinyusb.py at a4238f4, MIT,
 # Copyright (c) 2025 CrossPoint Reader organization), unchanged but for this header. Plus only (post: script in
-# [env:pokemon-metalio-plus]); USB Drive needs only the MSC device class.
+# [env:pokemon-metalio-plus], and the X4 Pro envs since 2026-12-03); USB Drive needs only the MSC device class.
 """Link a trimmed copy of the prebuilt libarduino_tinyusb.a.
 
 The Arduino-ESP32 libs are built with every TinyUSB class enabled. usbd.c's and
@@ -123,8 +123,9 @@ def build_trimmed():
     stub_c.write_text("\n".join(lines) + "\n")
 
     all_flags = env.subst("$CCFLAGS $CFLAGS $ASFLAGS $LINKFLAGS").split()  # noqa: F821
-    flags = list(dict.fromkeys(f for f in all_flags if f.startswith(("-march=", "-mabi=", "-mno-cm"))))
-    if not any(f.startswith("-march=") for f in flags):
+    flags = list(dict.fromkeys(f for f in all_flags if f.startswith(("-march=", "-mabi=", "-mno-cm", "-mlongcalls"))))
+    # xteink-pokemon: Xtensa (ESP32-S3, X4 Pro) has no -march; its ABI flag is -mlongcalls.
+    if not any(f.startswith("-march=") or f == "-mlongcalls" for f in flags):
         raise SystemExit("trim_tinyusb: no -march in the build flags; refusing to build an ABI-mismatched stub")
     stub_o = out_dir / "tusb_trim_stubs.c.obj"
     _run([env.WhereIs(env.subst("$CC")) or env.subst("$CC"), *flags, "-Os", "-ffunction-sections",  # noqa: F821
