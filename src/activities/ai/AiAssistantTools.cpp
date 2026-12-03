@@ -14,6 +14,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
+#include <vector>
 
 #include "AiAssistantActivity.h"
 #include "CrossPointSettings.h"
@@ -209,6 +211,71 @@ bool loadLastBook(AiBookContext* out, std::string* why) {
   out->fromLastBook = true;
   nextPart(out);
   return true;
+}
+
+namespace {
+
+bool isSpace(const char c) { return c == ' ' || c == '\n' || c == '\r' || c == '\t'; }
+
+// The last `count` words of `text`.
+std::vector<std::string> lastWords(const std::string& text, const size_t count) {
+  std::vector<std::string> words;
+  size_t end = text.size();
+  while (words.size() < count) {
+    while (end > 0 && isSpace(text[end - 1])) --end;
+    if (end == 0) break;
+    size_t start = end;
+    while (start > 0 && !isSpace(text[start - 1])) --start;
+    words.insert(words.begin(), text.substr(start, end - start));
+    end = start;
+  }
+  return words;
+}
+
+// Where `words` occur in `text` in [from, to) with any whitespace between them: the end of the match, or npos.
+size_t findWordsEnd(const std::string& text, const std::vector<std::string>& words, size_t from, const size_t to) {
+  if (words.empty()) return std::string::npos;
+  while (from < to) {
+    const size_t at = text.find(words[0], from);
+    if (at == std::string::npos || at >= to) return std::string::npos;
+    size_t pos = at + words[0].size();
+    bool ok = true;
+    for (size_t i = 1; i < words.size() && ok; ++i) {
+      const size_t gap = pos;
+      while (pos < text.size() && isSpace(text[pos])) ++pos;
+      ok = pos > gap && text.compare(pos, words[i].size(), words[i]) == 0;
+      pos += words[i].size();
+    }
+    if (ok) return pos;
+    from = at + 1;
+  }
+  return std::string::npos;
+}
+
+}  // namespace
+
+bool loadAfterPage(const std::string& shownPage, AiBookContext* out, std::string* why) {
+  if (!loadLastBook(out, why)) return false;
+  // loadLastBook started at the saved position (a share of the chapter's pages, so approximate) and gave the first
+  // part: look for the page's last words around there.
+  const size_t start = out->readTo - std::min(out->readTo, out->pageText.size());
+  const std::string& text = out->chapterText;
+  const size_t lo = start > 4000 ? start - 4000 : 0;
+  const size_t hi = std::min(text.size(), start + 8000);
+  for (const size_t n : {6u, 4u}) {
+    std::vector<std::string> words = lastWords(shownPage, n + 1);
+    if (words.size() > n) words.erase(words.end() - 1);  // the page's last word may be split by a hyphen: skip it
+    if (words.size() < n) continue;
+    const size_t end = findWordsEnd(text, words, lo, hi);
+    if (end == std::string::npos) continue;
+    // Read on from the start of the skipped last word.
+    size_t at = end;
+    while (at < text.size() && isSpace(text[at])) ++at;
+    out->readTo = at;
+    return nextPart(out);
+  }
+  out->readTo = start;  // not found: from the saved position again
+  return nextPart(out);
 }
 
 bool nextPart(AiBookContext* book) {

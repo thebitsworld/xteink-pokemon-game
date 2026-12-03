@@ -302,6 +302,7 @@ public:
             if (x.type == "stt") {
                 ESP_LOGI(TAG, "xiaozhi heard %u bytes of words", static_cast<unsigned>(x.text.size()));
                 sh_->User(x.text);
+                VDIAG("xiaozhi heard: %s", x.text.c_str());
             } else if (x.type == "tts") {
                 if (x.state == "start") {
                     turn_done_ = false;
@@ -309,6 +310,7 @@ public:
                 } else if (x.state == "sentence_start") {
                     ++sentences_;
                     sh_->Answer(x.text + " ");
+                    VDIAG("xiaozhi says: %s", x.text.c_str());
                 } else if (x.state == "stop") {
                     turn_done_ = true;
                     ESP_LOGI(TAG, "xiaozhi answered: %d sentences, %d Opus frames (%d undecodable)", sentences_,

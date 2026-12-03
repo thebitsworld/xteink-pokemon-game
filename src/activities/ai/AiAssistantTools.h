@@ -15,6 +15,10 @@ namespace aitools {
 bool loadLastBook(AiBookContext* out, std::string* why);
 // The part after the one given last (into pageText), into the next chapter at a chapter's end; false at the book's end.
 bool nextPart(AiBookContext* book);
+// The book open on the reader, read on past the page shown (`pageText`): the EPUB's chapter from the saved position,
+// with the part after the page's last words in pageText. Where those words are not found (the layout's text differs
+// from the EPUB's), the part starts at the saved position, so nothing is skipped (some of the page comes again).
+bool loadAfterPage(const std::string& shownPage, AiBookContext* out, std::string* why);
 
 // Up to 40 titles from the library index, those containing `query` (any case) when it is not empty.
 std::string listBooks(const std::string& query);
