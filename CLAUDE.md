@@ -7,6 +7,28 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-03, v2.2.0 + unreleased Inkdex UI)
 
+- Evening session (2026-12-03, merged into main at cc5c6f845 and pushed; feat/metalio-plus at acbae156c): X4 Pro runs
+  d4fe9b7f4 (desk-test), Plus d4fe9b7f4 (test build), the owner's X3 d4fe9b7f4 from the SD card - all three tried, fine.
+  - UI audit of all three readers (X3 simulator EN/VI, X4 Pro and Plus over serial): findings grouped in
+    docs/development/ui-audit-2026-12.md (with the owner's Desk notes). Group 1 (broken behaviour) is done
+    (adb46125d): Folders "Memory error" on the X4 Pro (FileBrowser's heap check now counts PSRAM), Back from
+    Folders/File Transfer/OPDS lands on the Library tab (`ActivityManager::goHome`), Apps "?" badge registered after its
+    tile (hit tests take the last rect), guide viewer has the touch "< Back" header, Quick Actions draws status + title
+    behind its popup and chevrons in a confirmed popup, Nidoran's sign not doubled (`genderShinySuffix(..., name)`),
+    "→" -> "»" in evolution strings (no glyph), Pokemon tab scroll snaps to block starts, Reading Stats header height
+    on button readers. Next: groups 2-6 (owner decides long Settings labels: two lines or shorter text) and the Desk
+    notes.
+  - Internal RAM (docs/development/memory-optimization-plan.md "Update 3 December"): X4 Pro TinyUSB trimmed
+    (`trim_tinyusb.py` accepts `-mlongcalls`), `extmemSingleton<T>()` in lib/Memory (PSRAM on
+    `CROSSINK_EXTMEM_MALLOC_BYTES` builds: I18n, TouchRegistry, UITheme, token slots, plugin subscribers; FontCacheManager
+    and BleKeyboardHost by hand) - keep such singletons out of headers: an inline one put a 3.4 KB initialiser into
+    every including file (+135 KB flash, fixed in 6d5e4ddd1). `src/WifiBufferLimits.cpp` wraps `esp_wifi_init`
+    (dynamic RX/TX buffers capped at 16, X4 Pro), `scripts/stub_coredump.py` (X4 Pro, Plus) and
+    `CONFIG_ESP_COREDUMP_ENABLE_TO_NONE` (X3) drop the core dump (crash_report.txt is HalSystem's), NimBLE without the
+    prepared-write queue, X3 IRAM code to flash (FreeRTOS/heap/ringbuf/ROM SPI flash). After boot: X4 Pro 58 -> 105.5 KB
+    internal free (largest block 31.7 -> 63.5), Plus 168.7 -> 191 KB, X3 IRAM text 48.7 -> 38.4 KB.
+  - Owner's open questions: themes (Inkdex token variants / SD themes / own layouts), Plugins off on the X3 (~85 KB),
+    Lua games cannot become CrossPoint plugins (no code runs on the reader) - App Store stays.
 - X3 later the same day (feat/metalio-plus pushed at 63adf9e23; the owner's X3 runs it from the SD card, no crash):
   a held side key pages the Library and Apps (`inkSidePageStep`/`InkSidePager` in InkTheme, 600 ms then every
   800 ms); every button list wraps (Settings rows 1..settingsCount - index 0 was the old tab band -, Library covers
@@ -447,6 +469,7 @@ is in git history (before 2026-10-08).
     `EpdiyLcdConfig::prefillLines` uint16_t (EpdiyLcd.h); BoardMetalioPlus prefill 400.
   - UsbMassStorage `mscStartStop`: a repeated eject succeeds (`gEjected`) and an eject sets `mediaPresent(false)`;
     `begin()` resets both.
+  - BleKeyboardHost `getInstance()`: in PSRAM on `CROSSINK_EXTMEM_MALLOC_BYTES` builds (X4 Pro, Plus).
   - FreeInkUI `ListProps::endPadding` (lists/list.h): the trailing side's padding when it differs from
     `sidePadding` (Pokemon art rows pad the leading side only, so subtitles get the width).
   - `InputManager::pollFt6336u` sets `touchMovedBeyondTapReleaseSlop` like the other touch drivers (without it
