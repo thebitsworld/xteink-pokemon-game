@@ -2,6 +2,7 @@
 #include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 #include <FreeInkUIIcon.h>
+#include <Logging.h>
 
 #include <atomic>
 #include <cstdint>
@@ -70,6 +71,15 @@ inline void renderUiApp(freeink::ui::FreeInkApp<MaxInteractions, MaxHandlers>& a
                         const freeink::ui::GfxRendererTarget& target) {
   app.setDevice(target.deviceContext());
   app.render();
+  // xteink-pokemon: FreeInkApp drops actions or handlers past its template capacity without a word (the quick
+  // panel's speaker volume did nothing that way). Say so once per app type.
+  static bool overflowReported = false;
+  if ((app.handlerOverflowed() || app.interactionOverflowed()) && !overflowReported) {
+    overflowReported = true;
+    LOG_ERR("UI", "FreeInkApp<%u, %u> overflowed: handlers %d interactions %d - raise the capacity",
+            static_cast<unsigned>(MaxInteractions), static_cast<unsigned>(MaxHandlers), app.handlerOverflowed() ? 1 : 0,
+            app.interactionOverflowed() ? 1 : 0);
+  }
 }
 
 // Activities share two static token generations rather than each retaining an
