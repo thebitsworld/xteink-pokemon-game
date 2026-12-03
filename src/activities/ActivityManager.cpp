@@ -1267,7 +1267,7 @@ void ActivityManager::goToFullScreenMessage(StrId title, StrId message) {
   replaceActivity(std::make_unique<FullScreenMessageActivity>(renderer, mappedInput, title, message));
 }
 
-void ActivityManager::goHome(HomeMenuItem initialMenuItem, const HalDisplay::RefreshMode initialRefreshMode) {
+void ActivityManager::goHome(HomeMenuItem initialMenuItem, HalDisplay::RefreshMode initialRefreshMode) {
   std::string initialBookPath;
   if (returningHomeThroughSettings) {
     initialBookPath = std::move(preferredHomeBookPath);
@@ -1302,6 +1302,15 @@ void ActivityManager::goHome(HomeMenuItem initialMenuItem, const HalDisplay::Ref
       return;
     }
   }
+#if FREEINK_DEVICE_METALIO_PLUS
+  // xteink-pokemon: Metalio Plus - leaving a book, Home's first frame is the clean pass. A3 from the page left the
+  // book's text in white inside Home's dark chart bars and tab (owner's photo, 2026-12-04).
+  if (initialRefreshMode == HalDisplay::FAST_REFRESH && currentActivity) {
+    const std::string& from = currentActivity->name;
+    if (from == "Reader" || from == "EpubReader" || from == "TxtReader" || from == "XtcReader")
+      initialRefreshMode = HalDisplay::HALF_REFRESH;
+  }
+#endif
   replaceActivity(std::make_unique<InkHomeActivity>(renderer, mappedInput, initialRefreshMode));
 }
 void ActivityManager::goToCrashReport() { replaceActivity(std::make_unique<CrashActivity>(renderer, mappedInput)); }

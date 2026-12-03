@@ -83,8 +83,9 @@ struct EpdiyLcdConfig {
 /// Metalio Plus: every profile runs a run-class table built from the one potential Φ
 /// (e0470_epaper_waveform.h). Fast (the app's page turn) and TextTurn run the A3 page
 /// turn, GL16 type, over the pixels that changed; A3 holds its diagonal, so an unchanged
-/// pixel is not driven at all. Half (the reader's clean pass every N pages) runs the clean
-/// table over the changed lines; Full runs it over the whole panel. No profile runs DU.
+/// pixel is not driven at all. Half (the reader's clean pass every N pages) and Full run the
+/// clean table over the whole panel (xteink-pokemon: Half covered only the changed lines). No
+/// profile runs DU.
 enum class EpdiyLcdRefresh : uint8_t { Full, Half, Fast, TextTurn };
 
 /// 初始化总线并挂上波形。width/height 是面板扫描尺寸（本板 1216x684）。
@@ -204,6 +205,24 @@ uint32_t epdiyLcdGoodFrames();
 /// Scans that failed since boot, by kind: [0] a line queue read empty (underrun), [1] the LCD ended the frame short,
 /// [2] any other draw error. Each is printed as an [EPDE] line, in every build.
 void epdiyLcdScanFaults(uint32_t out[3]);
+
+/// xteink-pokemon: automatic clean pass. Every push weighs what it moves against the glass: the sum of |to - from| over
+/// the panel, in per-mille of the whole panel going black <-> white once. A Fast / TextTurn push becomes the clean pass
+/// over the whole panel when the residue since the last clean (the weights of the A3 pushes since) reaches
+/// `budgetPermille`, or when the push alone weighs `bigPermille` or more (a screen change). 0 turns either off (the
+/// default). Suspended (an app drawing fast, a game) it only keeps counting.
+void epdiyLcdSetAutoClean(uint16_t budgetPermille, uint16_t bigPermille);
+void epdiyLcdSuspendAutoClean(bool suspended);
+/// The weight of the last push, the residue since the last clean pass and how many pushes the rule above turned clean.
+void epdiyLcdDirt(uint32_t* lastWeightPermille, uint32_t* dirtPermille, uint32_t* autoCleans);
+
+/// For measuring the panel (xteink-pokemon: the TPS65185 kick-back): `on` brings the rails up through the board's
+/// powerOn hook and keeps them up across epdiyLcdPushNull() calls; false drops them. The caller must keep every other
+/// push out meanwhile (the app's render lock). False when the rails did not come up.
+bool epdiyLcdHoldPower(bool on);
+/// One scan of the whole panel with "no change" on every source (epdiy push_pixels, null data): the glass keeps its
+/// image. Only while epdiyLcdHoldPower(true) holds the rails.
+bool epdiyLcdPushNull();
 
 /// The last draw that went through ran the clean table over the whole panel: a Full or Clean push, a blind one, or the push again after
 /// a scan fault; false for a Full turned to A3 by the wake turn, and after a failed draw. What was asked is not what ran.

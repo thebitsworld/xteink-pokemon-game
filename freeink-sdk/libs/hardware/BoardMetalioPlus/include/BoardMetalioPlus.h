@@ -55,6 +55,11 @@ VcomSource vcomSource();
 bool setBleChipVcomMv(uint16_t mv);
 uint16_t bleChipVcomMv();  // 0 = none
 
+// xteink-pokemon: the TPS65185 thermistor, read at each panel power-off (signed degrees C). False until the first
+// read went through. panelTemperatureHook is EpdiyLcd's getTemperature (-100 when unknown: EpdiyLcd then takes 20 C).
+bool panelTemperatureC(int8_t& out);
+float panelTemperatureHook();
+
 // The VCOM registers as read in STANDBY before this firmware's first write this boot, handed over by the caller
 // that already read them, so the choice and its source are known before the first power-up (which then skips its
 // own read). Ignored once a read was made.
@@ -64,6 +69,21 @@ void noteFactoryVcom(const VcomRegisters& v);
 // them, read on the first power-up whose REVID read answered. false until
 // then, or when the read failed.
 bool factoryVcom(VcomRegisters& out);
+
+// xteink-pokemon: one TPS65185 kick-back measurement (MetalioPlusLogic.h kickbackVcom2): rails up, VCOM pin HiZ, null
+// scans of the panel (the glass keeps its image), ACQ with 8x averaging, the result once INT1 ACQC is set, then the
+// VCOM in use is written back and the rails go down. Never sets PROG. The caller keeps every other push out (render
+// lock). `mv` is the kick-back magnitude; it is not applied.
+struct KickbackRun {
+  bool ok = false;
+  uint16_t mv = 0;
+  uint8_t vcom1 = 0, vcom2 = 0, int1 = 0;
+  uint16_t frames = 0;  // null scans after ACQ
+  bool tempRead = false;
+  int8_t tempC = 0;     // the TPS65185 thermistor, read after the measurement
+  const char* error = nullptr;
+};
+bool measureVcomKickback(KickbackRun& out);
 
 // REVID of the TPS65185 from the last power-up, 0 if never read.
 uint8_t tpsRevision();

@@ -24,6 +24,7 @@
 #include "QuickActions.h"
 #include "SettingsList.h"
 #include "fontIds.h"
+#include "platform/PlusClean.h"
 #include "util/FrontlightSchedule.h"
 #include "util/PluginLocations.h"
 #include "util/ReaderStatusBarJson.h"
@@ -1443,6 +1444,13 @@ bool CrossPointSettings::isRefreshNeverAvailable() {
 }
 
 int CrossPointSettings::getRefreshFrequency() const {
+#if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
+  // xteink-pokemon: on the Plus the panel driver cleans when the page turns have left enough residue
+  // (src/platform/PlusClean.h); this setting is turned into that budget there. The reader's own counter only keeps
+  // its first-page clean, or a clean every N pages would land right after the driver's.
+  plus_clean::syncFromSettings();
+  return std::numeric_limits<int>::max();
+#endif
   switch (refreshFrequency) {
     case REFRESH_1:
       return 1;

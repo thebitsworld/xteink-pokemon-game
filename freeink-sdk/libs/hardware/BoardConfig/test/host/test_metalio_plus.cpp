@@ -111,6 +111,19 @@ static void charger() {
   CHECK(vbusStatFromStatus1(0xFF) == 7);
 }
 
+static void kickback() {
+  CHECK(kickbackVcom2(TPS_AVG_8X, false, 0) == 0x38);  // HiZ + AVG 8x
+  CHECK(kickbackVcom2(TPS_AVG_8X, true, 0) == 0xB8);   // + ACQ
+  CHECK(kickbackVcom2(0, true, 1) == 0xA1);            // VCOM[8] kept
+  // No input ever carries PROG (EEPROM burn); HiZ is always set.
+  for (int avg = 0; avg < 256; ++avg)
+    for (int acq = 0; acq < 2; ++acq)
+      for (int v = 0; v < 256; ++v) {
+        const uint8_t r = kickbackVcom2(static_cast<uint8_t>(avg), acq != 0, static_cast<uint8_t>(v));
+        CHECK((r & TPS_VCOM2_PROG) == 0 && (r & TPS_VCOM2_HIZ) != 0);
+      }
+}
+
 static void bleChipVcom() {
   uint16_t mv = 0;
   char panel[80] = {};
@@ -343,6 +356,7 @@ int main() {
   charger();
   vcom();
   bleChipVcom();
+  kickback();
   gaugeDataMemory();
   gaugePlan();
   chargerHold();
