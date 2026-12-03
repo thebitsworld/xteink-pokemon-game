@@ -3,6 +3,7 @@
 #include "AppPaths.h"
 
 #include <cstdint>
+#include <deque>
 #include <string>
 #include <vector>
 #include <algorithm>
@@ -26,8 +27,10 @@ struct AppPackage {
   bool hasIcon = false;
   uint8_t iconData[128] = {0};
 
-  static std::vector<AppPackage> scanApplications() {
-    std::vector<AppPackage> apps;
+  // A deque, not a vector (xteink-pokemon): ~310 bytes a package, and a vector of 50+ grew into a ~20 KB block while
+  // the old ~10 KB copy was still alive - too much to find in one piece on an X3's fragmented heap.
+  static std::deque<AppPackage> scanApplications() {
+    std::deque<AppPackage> apps;
     for (const char* baseDir : app_paths::SCAN_DIRS) {
       if (!Storage.exists(baseDir)) {
         continue;
