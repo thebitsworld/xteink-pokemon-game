@@ -491,9 +491,10 @@ void row(const GfxRenderer& r, const Theme& t, int x, int y, int w, const char* 
   if (label && labelW > 0 && textWidth(r, f, label) > labelW) {
     // Too long for one line: two lines in the row's height (the smaller font when the body's two lines do not
     // fit), the second one ellipsised if it still overflows.
+    // Two body lines only with some air above and below; else the secondary font.
     Font lf = f;
     int lh = r.getLineHeight(lf.id);
-    if (2 * lh > h) {
+    if (2 * lh + t.pad > h) {
       lf = Font{t.secondary.id, f.style};
       lh = r.getLineHeight(lf.id);
     }
