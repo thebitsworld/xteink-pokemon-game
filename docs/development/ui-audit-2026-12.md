@@ -5,6 +5,17 @@ X3 in the simulator (63adf9e23, English and Vietnamese), X4 Pro (e07cd0974, Engl
 Vietnamese) on the units over serial (`scripts/dev/serial_input.py`). Screenshots were in the session scratchpad
 (gone); re-take them with the same tools. Status: open unless marked done.
 
+## Status (3 December, evening)
+
+- Done: group 1 (adb46125d); group 2 except the Lua game layouts beyond 2048 and the menu; consistency items
+  (Wi-Fi spelling, VI "khóa", duration units, Desk labels in Title Case with "automatic" values, Poké Ball, "Lv 21"
+  in both languages); the owner's Desk notes; release notes rewritten for the fork (revision 2). Commits
+  74468e160..209531fbb.
+- Owner's choices: long Settings labels go to two lines (smaller font when tight); a chevron on every row that
+  opens a page, picker or popup; levels read "Lv N" in English and Vietnamese; release notes describe this fork.
+- Left: group 3 (old-style screens), group 4 (Plus scaling), group 6 (spacing), the VI date format default
+  (user-selectable today), Lua apps other than the shared menu and 2048 (may need `get_metrics().safe_*`).
+
 ## 1. Broken behaviour (fix first)
 
 - Library > More > Folders shows only "Memory error" (X4 Pro).
