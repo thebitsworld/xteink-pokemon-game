@@ -35,6 +35,8 @@ extern GfxRenderer renderer;
 #include "BluetoothInput.h"
 #if defined(FREEINK_DEVICE_METALIO_PLUS) && FREEINK_DEVICE_METALIO_PLUS
 #include <MetalioPlusBoard.h>
+
+#include "platform/PlusVcom.h"
 #endif
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
@@ -972,8 +974,13 @@ ProcessResult handleLine() {
 #if defined(FREEINK_DEVICE_METALIO_PLUS) && FREEINK_DEVICE_METALIO_PLUS
   if (strcmp(lineBuffer, "CMD:BOARD") == 0) {
     // The Plus's board report (plus_bringup::boardLines): the TPS65185's factory VCOM, the VCOM in use and its source
-    // (nvs_key / tps / fallback), the charger and the gauge.
+    // (ble_chip / nvs_key / tps / fallback), the charger and the gauge; then the BLE chip's panel record.
     plus_bringup::boardLines([](const char* line) {
+      writeLine("BOARD ");
+      writeLine(line);
+      writeLine("\n");
+    });
+    plus_vcom::reportLines([](const char* line) {
       writeLine("BOARD ");
       writeLine(line);
       writeLine("\n");

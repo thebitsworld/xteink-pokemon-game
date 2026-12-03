@@ -296,10 +296,12 @@ constexpr uint16_t clampVcomMv(uint16_t mv) {
 constexpr uint16_t VCOM_FALLBACK_MV = 1700;
 
 // Where the VCOM of the next panel power-up comes from. Stored: the calibration key in NVS (metalio_hw/vcom_mv);
-// Command: a measuring build's serial command (setVcomMvCommand).
-enum class VcomSource : uint8_t { Fallback, Factory, Stored, Command };
+// Command: a measuring build's serial command (setVcomMvCommand). BleChip (xteink-pokemon): the factory record in the
+// Bluetooth/audio chip (parseBleChipVcomRecord below).
+enum class VcomSource : uint8_t { Fallback, Factory, Stored, Command, BleChip };
 constexpr const char* vcomSourceName(VcomSource s) {
-  return s == VcomSource::Stored    ? "nvs_key"
+  return s == VcomSource::BleChip   ? "ble_chip"
+         : s == VcomSource::Stored  ? "nvs_key"
          : s == VcomSource::Factory ? "tps"
          : s == VcomSource::Command ? "command"
                                     : "fallback";
@@ -337,6 +339,81 @@ constexpr VcomRegisters vcomRegistersFor(uint16_t mv) {
 
 constexpr uint16_t vcomMvFrom(uint8_t vcom1, uint8_t vcom2) {
   return static_cast<uint16_t>((((vcom2 & 0x01) << 8) | vcom1) * 10);
+}
+
+// --- Panel calibration record in the Bluetooth/audio chip ----------------------------------
+// xteink-pokemon: after CloudZao/Metalio-E-INK4-Plus panel_calibration_storage.cc (MIT, Copyright (c) 2025 Shenzhen
+// Xinzhi Future Technology Co., Ltd.). The factory writes each unit's VCOM into data slot 470 of the BLE chip; it is
+// read with "AT+RDATA=470" and answered "AT+RDATA=470,V1|<negative mV>|<panel code>", e.g.
+// "AT+RDATA=470,V1|-1380|E0470A14-AF_TEST". Read only: this firmware never sends AT+WDATA or AT+FLUSHDATA (they
+// overwrite the factory record) - bleChipCommandAllowed() is the list the UART layer checks every line against.
+constexpr int BLE_CHIP_VCOM_SLOT = 470;
+constexpr uint16_t BLE_CHIP_VCOM_MIN_MV = 1000;
+constexpr uint16_t BLE_CHIP_VCOM_MAX_MV = 3000;
+constexpr size_t BLE_CHIP_PANEL_CODE_MAX = 79;  // characters, without the terminator
+
+constexpr bool bleChipVcomValid(uint16_t mv) {
+  return mv >= BLE_CHIP_VCOM_MIN_MV && mv <= BLE_CHIP_VCOM_MAX_MV && mv % 10 == 0;
+}
+
+// The only command lines sent to the BLE chip (each followed by CR LF): mode 1, the chip firmware version and the read
+// of slot 470. Anything else - above all AT+WDATA / AT+FLUSHDATA, any other slot - is refused.
+constexpr const char* BLE_CHIP_COMMANDS[] = {"AT+RX=2", "AT+MODE=1", "AT+GVER=1", "AT+RDATA=470"};
+
+// `line` with or without its trailing CR LF.
+inline bool bleChipCommandAllowed(const char* line) {
+  if (!line) return false;
+  for (const char* cmd : BLE_CHIP_COMMANDS) {
+    const char* a = cmd;
+    const char* b = line;
+    while (*a && *a == *b) ++a, ++b;
+    if (*a) continue;
+    while (*b == '\r' || *b == '\n') ++b;
+    if (*b == 0) return true;
+  }
+  return false;
+}
+
+// Parses the chip's reply line (leading spaces already gone). True only for a record the vendor would take: the
+// "AT+RDATA=470," prefix, "V1|", a minus sign and digits without a leading zero lying in 1000-3000 mV on a 10 mV step,
+// "|", then 1-79 characters of [A-Za-z0-9_-] and nothing after. `panel` (when given) receives the code.
+inline bool parseBleChipVcomRecord(const char* reply, uint16_t& mv, char* panel, size_t panelSize) {
+  if (!reply) return false;
+  const char* p = reply;
+  for (const char* q = "AT+RDATA=470,V1|-"; *q; ++q, ++p) {
+    if (*p != *q) return false;
+  }
+  if (*p < '1' || *p > '9') return false;
+  uint32_t value = 0;
+  int digits = 0;
+  while (*p >= '0' && *p <= '9') {
+    if (++digits > 4) return false;
+    value = value * 10 + static_cast<uint32_t>(*p++ - '0');
+  }
+  if (*p++ != '|' || !bleChipVcomValid(static_cast<uint16_t>(value))) return false;
+  const char* code = p;
+  size_t len = 0;
+  for (; *p; ++p, ++len) {
+    const char c = *p;
+    const bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
+    if (!ok || len >= BLE_CHIP_PANEL_CODE_MAX) return false;
+  }
+  if (len == 0) return false;
+  mv = static_cast<uint16_t>(value);
+  if (panel && panelSize) {
+    size_t i = 0;
+    for (; i < len && i + 1 < panelSize; ++i) panel[i] = code[i];
+    panel[i] = 0;
+  }
+  return true;
+}
+
+// Which VCOM runs: the BLE chip's record (read this boot, or the copy cached in NVS from an earlier boot) outranks the
+// rest (owner, 2026-12-03); without one, chooseVcom above decides.
+constexpr VcomChoice chooseVcom(bool bleChip, uint16_t bleChipMv, bool stored, uint16_t storedMv, bool factoryRead,
+                                uint16_t factoryMv) {
+  return bleChip && bleChipVcomValid(bleChipMv) ? VcomChoice{bleChipMv, VcomSource::BleChip}
+                                                : chooseVcom(stored, storedMv, factoryRead, factoryMv);
 }
 
 // --- FT6336U reset while running (N109) -----------------------------------------------

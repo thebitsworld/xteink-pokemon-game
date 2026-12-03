@@ -48,6 +48,13 @@ uint16_t vcomMv();
 uint16_t vcomStoredKeyMv();  // the NVS key handed to setVcomMv(), as read (0 = none); log only, not the value that runs
 VcomSource vcomSource();
 
+// xteink-pokemon: this unit's factory VCOM from the Bluetooth/audio chip's record (MetalioPlusLogic.h
+// parseBleChipVcomRecord), read by the app or taken from its NVS cache; outranks every source above but the serial
+// command. Kept in RAM: the next panel power-up loads it, a running frame keeps its VCOM. 0 forgets it; a value outside
+// 1000-3000 mV or off a 10 mV step is refused (false).
+bool setBleChipVcomMv(uint16_t mv);
+uint16_t bleChipVcomMv();  // 0 = none
+
 // The VCOM registers as read in STANDBY before this firmware's first write this boot, handed over by the caller
 // that already read them, so the choice and its source are known before the first power-up (which then skips its
 // own read). Ignored once a read was made.

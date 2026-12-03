@@ -123,6 +123,7 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #endif
 #include "SilentRestart.h"
 #include "platform/PlusGlass.h"
+#include "platform/PlusVcom.h"
 #if CROSSINK_TTS
 #include "audio/ReadAloudService.h"
 #endif
@@ -1432,6 +1433,7 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   (void)seamless;
   display.begin();
 #else
+  plus_vcom::loadCached();  // Metalio Plus: the BLE chip's VCOM cached by an earlier boot, before the first power-up
   display.begin(seamless);
   plus_glass::restoreAfterWake();  // Metalio Plus standby wake: start from the frame on the glass
 #endif
@@ -2118,6 +2120,8 @@ void setup() {
   // Holding Back at power-on leaves Bluetooth off for this boot (an escape on
   // X3/X4, where its RAM can run short).
   if (!isNetworkResume) bt::begin(!mappedInputManager.isPressed(MappedInputManager::Button::Back));
+  // Metalio Plus: read this unit's VCOM record from the BLE chip (background, a few seconds on UART1).
+  plus_vcom::startRead();
 #if CROSSINK_TTS
   readaloud::ReadAloudService::logBoot();
 #endif

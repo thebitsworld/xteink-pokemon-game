@@ -42,4 +42,18 @@ int volume();
 /** Volume up or down by `steps` x 10 %, saved to Settings and applied at once; returns the new percent. */
 int stepVolume(int steps);
 
+/** This unit's panel calibration as the factory wrote it into the Bluetooth chip (slot 470). */
+struct PanelCalibration {
+  uint16_t mv = 0;      // VCOM magnitude (the panel runs at minus this); 0 = no valid record
+  char panel[80] = {};  // panel code, e.g. "E0470A14-AF_TEST"
+  char chipVersion[32] = {};  // AT+GVER answer, "" when the chip did not give one
+  const char* error = nullptr;  // why there is no record: "uart busy", "no mode-1 reply", "no RDATA reply",
+                                // "chip said ERROR", "record invalid"; nullptr when mv is set
+};
+/**
+ * Read only (AT+RX/AT+MODE/AT+GVER/AT+RDATA=470, never a write): mode 1 if not yet confirmed, the chip version, then
+ * the record. Shares the UART lock with open(); blocks up to ~15 s. Old chip firmware (< 1.08) has no record.
+ */
+bool readPanelCalibration(PanelCalibration& out);
+
 }  // namespace plusaudio

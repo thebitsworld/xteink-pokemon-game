@@ -111,6 +111,61 @@ static void charger() {
   CHECK(vbusStatFromStatus1(0xFF) == 7);
 }
 
+static void bleChipVcom() {
+  uint16_t mv = 0;
+  char panel[80] = {};
+  // The vendor's example record.
+  CHECK(parseBleChipVcomRecord("AT+RDATA=470,V1|-1380|E0470A14-AF_TEST", mv, panel, sizeof(panel)));
+  CHECK(mv == 1380 && std::string(panel) == "E0470A14-AF_TEST");
+  CHECK(parseBleChipVcomRecord("AT+RDATA=470,V1|-1000|A", mv, nullptr, 0) && mv == 1000);
+  CHECK(parseBleChipVcomRecord("AT+RDATA=470,V1|-3000|a_b-9", mv, panel, sizeof(panel)) && mv == 3000);
+  // A short buffer gets a cut, terminated code.
+  char small[4];
+  CHECK(parseBleChipVcomRecord("AT+RDATA=470,V1|-1380|ABCDEF", mv, small, sizeof(small)) &&
+        std::string(small) == "ABC");
+  // Rejected: other slot, other version, positive or zero-padded mV, out of range, off a 10 mV step.
+  const char* bad[] = {
+      "AT+RDATA=471,V1|-1380|P",   "AT+RDATA=470,V2|-1380|P",  "AT+RDATA=470,V1|1380|P",
+      "AT+RDATA=470,V1|+1380|P",   "AT+RDATA=470,V1|-01380|P", "AT+RDATA=470,V1|-990|P",
+      "AT+RDATA=470,V1|-3010|P",   "AT+RDATA=470,V1|-1385|P",  "AT+RDATA=470,V1|-13800|P",
+      "AT+RDATA=470,V1|--1380|P",  "AT+RDATA=470,V1|-|P",      "AT+RDATA=470,V1|-1380|",
+      "AT+RDATA=470,V1|-1380",     "AT+RDATA=470,V1|-1380|P Q", "AT+RDATA=470,V1|-1380|P|x",
+      "AT+RDATA=470,V1|-1380|P.1", "AT+RDATA=470",             "AT ERROR",
+      "",                          " AT+RDATA=470,V1|-1380|P",
+  };
+  for (const char* r : bad) CHECK(!parseBleChipVcomRecord(r, mv, panel, sizeof(panel)));
+  CHECK(!parseBleChipVcomRecord(nullptr, mv, panel, sizeof(panel)));
+  // Panel code: 79 characters are taken, 80 are not.
+  const std::string code79(79, 'X');
+  CHECK(parseBleChipVcomRecord(("AT+RDATA=470,V1|-1500|" + code79).c_str(), mv, panel, sizeof(panel)) &&
+        std::string(panel) == code79);
+  CHECK(!parseBleChipVcomRecord(("AT+RDATA=470,V1|-1500|" + code79 + "X").c_str(), mv, panel, sizeof(panel)));
+  // Range check alone.
+  CHECK(bleChipVcomValid(1000) && bleChipVcomValid(3000) && bleChipVcomValid(1380));
+  CHECK(!bleChipVcomValid(0) && !bleChipVcomValid(990) && !bleChipVcomValid(3010) && !bleChipVcomValid(1385));
+
+  // The chip's record outranks the NVS key, the TPS value and the fallback; an invalid one is ignored.
+  CHECK(chooseVcom(true, 1380, true, 1650, true, 1500).mv == 1380 &&
+        chooseVcom(true, 1380, true, 1650, true, 1500).source == VcomSource::BleChip);
+  CHECK(chooseVcom(true, 1100, false, 0, false, 0).mv == 1100);  // below the NVS key's 1200 floor: the vendor range
+  CHECK(chooseVcom(true, 1385, true, 1650, true, 1500).source == VcomSource::Stored);
+  CHECK(chooseVcom(false, 1380, false, 0, true, 1250).source == VcomSource::Fallback);
+  CHECK(std::string(vcomSourceName(VcomSource::BleChip)) == "ble_chip");
+
+  // Only the four read commands may go to the chip; never a write or another slot.
+  CHECK(bleChipCommandAllowed("AT+RX=2\r\n") && bleChipCommandAllowed("AT+MODE=1\r\n"));
+  CHECK(bleChipCommandAllowed("AT+GVER=1\r\n") && bleChipCommandAllowed("AT+RDATA=470\r\n"));
+  CHECK(bleChipCommandAllowed("AT+RDATA=470"));
+  const char* refused[] = {"AT+WDATA=470,V1|-1380|P\r\n", "AT+FLUSHDATA=1\r\n", "AT+RDATA=471\r\n",
+                           "AT+RDATA=4700\r\n", "AT+RDATA=470;AT+FLUSHDATA=1\r\n", "AT+MODE=2\r\n",
+                           "AT+RDATA=470\r\nAT+FLUSHDATA=1\r\n", "", "at+rdata=470\r\n"};
+  for (const char* c : refused) CHECK(!bleChipCommandAllowed(c));
+  CHECK(!bleChipCommandAllowed(nullptr));
+  for (const char* c : BLE_CHIP_COMMANDS) {
+    CHECK(std::string(c).find("WDATA") == std::string::npos && std::string(c).find("FLUSH") == std::string::npos);
+  }
+}
+
 static void vcom() {
   const VcomRegisters def = vcomRegistersFor(VCOM_DEFAULT_MV);  // 1200 mV -> 120 steps
   CHECK(def.vcom1 == 120 && def.vcom2 == 0);
@@ -287,6 +342,7 @@ int main() {
   batfetWhileCharging();
   charger();
   vcom();
+  bleChipVcom();
   gaugeDataMemory();
   gaugePlan();
   chargerHold();
