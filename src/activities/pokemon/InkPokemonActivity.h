@@ -59,6 +59,7 @@ class InkPokemonActivity final : public Activity {
   int areaTop() const;
   int areaBottom() const;
   int contentHeight() const;
+  int snappedScroll(int value, bool towardsTop = false) const;
   void scrollTo(int target);
   void open(int target);
   void leave(int tab);

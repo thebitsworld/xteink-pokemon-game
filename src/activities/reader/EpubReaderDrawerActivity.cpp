@@ -31,6 +31,9 @@
 #include "StablePageSelectionModel.h"
 #include "activities/reader/ControlsOptionsActivity.h"
 #include "activities/settings/StatusBarSettingsActivity.h"
+#if CROSSINK_TTS
+#include "audio/ReadAloudService.h"
+#endif
 #include "util/ImageDisplayMode.h"
 #if CROSSINK_SCALABLE_FONTS
 #include "BookFontSystem.h"
@@ -527,9 +530,14 @@ void EpubReaderDrawerActivity::onEnter() {
   }
   if (mappedInput.hasTouchHardware()) mappedInput.setReaderTouchscreenOverride(true);
 
-  const ReaderDrawerCatalog catalog = makeReaderDrawerCatalog(
-      {hasFootnotes, hasDictionary, hasBookmarks, hasClippings, showReadingPaceReset, stablePageCount > 0,
-       !mappedInput.hasTouchHardware(), globalStatsEnabled, bookStatsEnabled});
+  ReaderDrawerAvailability availability{hasFootnotes,        hasDictionary,       hasBookmarks,
+                                        hasClippings,        showReadingPaceReset, stablePageCount > 0,
+                                        !mappedInput.hasTouchHardware(), globalStatsEnabled, bookStatsEnabled};
+#if CROSSINK_TTS
+  availability.readAloudActive = READ_ALOUD.isActive();
+  availability.readAloudFollowing = readAloudFollowing;
+#endif
+  const ReaderDrawerCatalog catalog = makeReaderDrawerCatalog(availability);
   for (size_t tab = 0; tab < rootRows.size(); ++tab) {
     rootRows[tab].reserve(catalog[tab].count);
     rootRows[tab].assign(catalog[tab].items.begin(), catalog[tab].items.begin() + catalog[tab].count);
@@ -2016,6 +2024,20 @@ void EpubReaderDrawerActivity::activateRow(const RowId row) {
     case RowId::AskAi:
       action = EpubReaderMenuAction::ASK_AI;
       break;
+#if CROSSINK_TTS
+    case RowId::ReadAloud:
+      action = EpubReaderMenuAction::READ_ALOUD_PLAY;
+      break;
+    case RowId::ReadAloudStop:
+      action = EpubReaderMenuAction::READ_ALOUD_STOP;
+      break;
+    case RowId::ReadAloudGoTo:
+      action = EpubReaderMenuAction::READ_ALOUD_GO_TO_POSITION;
+      break;
+    case RowId::ReadAloudSettings:
+      action = EpubReaderMenuAction::READ_ALOUD_SETTINGS;
+      break;
+#endif
     case RowId::ViewClippings:
       action = EpubReaderMenuAction::VIEW_CLIPPINGS;
       break;
@@ -3306,6 +3328,16 @@ const char* EpubReaderDrawerActivity::rowLabel(const RowId row) const {
       return tr(STR_SAVE_CLIPPING);
     case RowId::AskAi:
       return tr(STR_ASK_AI);
+#if CROSSINK_TTS
+    case RowId::ReadAloud:
+      return !READ_ALOUD.isActive() ? tr(STR_TTS_START) : READ_ALOUD.isPaused() ? tr(STR_TTS_RESUME) : tr(STR_TTS_PAUSE);
+    case RowId::ReadAloudStop:
+      return tr(STR_TTS_STOP);
+    case RowId::ReadAloudGoTo:
+      return tr(STR_TTS_GO_TO_POSITION);
+    case RowId::ReadAloudSettings:
+      return tr(STR_TTS_SETTINGS);
+#endif
     case RowId::ViewClippings:
       return tr(STR_VIEW_CLIPPINGS);
     case RowId::DeleteBookmarks:
@@ -3531,6 +3563,11 @@ bool EpubReaderDrawerActivity::rowShowsNavigationCaret(const RowId row) const {
     case RowId::SyncProgress:
     case RowId::NearbyPositionSync:
     case RowId::SendNearbyBook:
+#if CROSSINK_TTS
+    case RowId::ReadAloud:
+    case RowId::ReadAloudStop:
+    case RowId::ReadAloudGoTo:
+#endif
       return false;
     default:
       return true;

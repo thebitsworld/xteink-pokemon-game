@@ -218,9 +218,10 @@ void ApplicationsActivity::renderInk() {
       renderer.fillRoundedRect(cx - g / 3, cy - g / 3, g * 2 / 3, g * 2 / 3, g / 3, Color::White);
       renderer.drawRoundedRect(cx - g / 3, cy - g / 3, g * 2 / 3, g * 2 / 3, t.border, g / 3, true);
       ink::textCentred(renderer, ink::Font{t.caption.id, EpdFontFamily::BOLD}, cx - g / 3, g * 2 / 3, cy, "?");
-      touch.add(tile.guide, INK_ID_GUIDE + i, TouchRegistry::Item);
     }
     touch.add(r, i, TouchRegistry::Item);
+    // The badge after its tile: hit tests take the last rect added, so a tap on "?" opens the guide.
+    if (tile.guide.width > 0) touch.add(tile.guide, INK_ID_GUIDE + i, TouchRegistry::Item);
   }
 
   // Page line: what a long press does, and the page.
@@ -242,7 +243,8 @@ bool ApplicationsActivity::loopInk() {
   int perPage = 0, gridTop = 0, gridBottom = 0;
   Rect card;
   inkLayout(tiles, perPage, card, gridTop, gridBottom);
-  const int pages = std::max(1, (static_cast<int>(inkGridApps().size()) + perPage - 1) / perPage);
+  const int gridApps = static_cast<int>(inkGridApps().size());
+  const int pages = std::max(1, (gridApps + perPage - 1) / perPage);
   const int cardItems = card.width > 0 ? 1 : 0;
   const int items = cardItems + static_cast<int>(tiles.size());
   using Button = MappedInputManager::Button;
@@ -259,11 +261,20 @@ bool ApplicationsActivity::loopInk() {
     const int tile = item - cardItems;
     return tile >= 0 && tile < static_cast<int>(tiles.size()) ? tiles[tile].app : -1;
   };
-  const auto turn = [&](const int delta) {
-    const int next = inkPage + delta;
-    if (next < 0 || next >= pages) return;
+  // Buttons wrap (past the last tile of the last page comes the card of the first page, and back); swipes stop at
+  // either end.
+  const auto turn = [&](const int delta, const bool wrap) {
+    int next = inkPage + delta;
+    const bool wrapped = next < 0 || next >= pages;
+    if (wrapped && !wrap) return;
+    next = (next + pages) % pages;
     inkPage = next;
-    inkFocus = delta > 0 ? cardItems : items - 1;
+    const int tilesOnPage = std::max(0, std::min(perPage, gridApps - next * perPage));
+    if (delta > 0) {
+      inkFocus = wrapped ? 0 : cardItems;
+    } else {
+      inkFocus = std::max(0, cardItems + tilesOnPage - 1);
+    }
     requestUpdate();
   };
 
@@ -303,11 +314,11 @@ bool ApplicationsActivity::loopInk() {
   }
   const auto swipe = mappedInput.wasSwipe();
   if (swipe == MappedInputManager::SwipeDir::Up) {
-    turn(1);
+    turn(1, false);
     return true;
   }
   if (swipe == MappedInputManager::SwipeDir::Down) {
-    turn(-1);
+    turn(-1, false);
     return true;
   }
 
@@ -317,12 +328,17 @@ bool ApplicationsActivity::loopInk() {
     if (step != INK_TAB_SWALLOWED) leave(step < 0 ? 2 : 4);
     return true;
   }
+  // A held side key turns a page of tiles; a short press moves one tile.
+  if (const int step = inkSidePageStep(mappedInput, inkSidePager)) {
+    if (step != INK_TAB_SWALLOWED) turn(step, true);
+    return true;
+  }
   if (mappedInput.wasReleased(Button::Up) || mappedInput.wasReleased(Button::Down)) {
     const int next = inkFocus + (mappedInput.wasReleased(Button::Up) ? -1 : 1);
     if (next < 0) {
-      turn(-1);
+      turn(-1, true);
     } else if (next >= items) {
-      turn(1);
+      turn(1, true);
     } else {
       inkFocus = next;
       requestUpdate();

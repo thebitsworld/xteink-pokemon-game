@@ -125,6 +125,7 @@ void AiConfig::Load() {
         lists_[1][i] = GetStr(Name('L', v).c_str());
     }
     server_ = GetStr("xzsrv");
+    language_ = GetStr("lang");
     uuid_ = GetStr("xzuuid");
     loaded_ = true;
     if (uuid_.empty()) {
@@ -150,7 +151,9 @@ AiVendor AiConfig::TextProvider() const {
     for (const AiVendor k : {AiVendor::kGemini, AiVendor::kChatGpt, AiVendor::kClaude}) {
         if (!keys_[static_cast<int>(k)].empty()) return k;
     }
-    return v;
+    // No key yet: name Gemini, not xiaozhi (voice only, and absent on readers without a speaker such as the X4 Pro),
+    // so Ask AI says which key to add.
+    return AiVendor::kGemini;
 }
 
 void AiConfig::SetTextProvider(AiVendor v) {
@@ -305,6 +308,18 @@ void AiConfig::SetReadAloud(bool on) {
     std::lock_guard<std::mutex> lock(mu_);
     read_aloud_ = on;
     PutU8("aloud", on ? 1 : 0);
+    ++version_;
+}
+
+std::string AiConfig::Language() const {
+    std::lock_guard<std::mutex> lock(mu_);
+    return language_;
+}
+
+void AiConfig::SetLanguage(const std::string& code) {
+    std::lock_guard<std::mutex> lock(mu_);
+    language_ = code.size() <= 8 ? code : std::string();
+    PutStr("lang", language_);
     ++version_;
 }
 

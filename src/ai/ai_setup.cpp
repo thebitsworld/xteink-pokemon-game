@@ -49,8 +49,10 @@ void aiPrepare() {
     AiConfig::Get().Load();
     loaded = true;
   }
-  const std::string code = lower(I18N.getCode());
-  std::string name = I18N.getName() ? I18N.getName() : "English";
+  const std::string uiCode = lower(I18N.getCode());
+  const std::string chosen = AiConfig::Get().Language();
+  const std::string code = chosen.empty() ? uiCode : chosen;
+  std::string name = chosen.empty() && I18N.getName() ? I18N.getName() : "English";
   std::string bcp47 = code;
   for (const LanguageName& n : kNames) {
     if (code == n.code) {
@@ -59,7 +61,32 @@ void aiPrepare() {
       break;
     }
   }
-  AiSetLanguage(name, bcp47, code == "vi");
+  AiSetLanguage(name, bcp47, uiCode == "vi");  // screen texts follow the menus
+}
+
+int aiLanguageCount() { return static_cast<int>(sizeof(kNames) / sizeof(kNames[0])); }
+const char* aiLanguageCode(const int i) { return kNames[i].code; }
+const char* aiLanguageName(const int i) { return kNames[i].english; }
+std::string aiPickSummary(const bool voice) {
+  aiPrepare();  // the reader's Ask AI menu asks before any AI screen has loaded the saved choice
+  const AiConfig& cfg = AiConfig::Get();
+  const AiVendor v = voice ? cfg.Provider() : cfg.TextProvider();
+  std::string s = AiVendorName(v);
+  if (voice && (v == AiVendor::kGemini || v == AiVendor::kChatGpt)) {
+    const std::string m = cfg.VoiceModel(v);
+    s += " \xC2\xB7 " + (m.empty() ? std::string(AiDefaultVoiceModel(v)) : m);
+  } else if (v != AiVendor::kXiaozhi) {
+    s += " \xC2\xB7 " + cfg.Model(v);
+    if (!voice && AiTakesEffort(v, cfg.Model(v))) s += std::string(" \xC2\xB7 ") + AiEffortName(cfg.Effort(v));
+  }
+  return s;
+}
+
+const char* aiLanguageNameOf(const std::string& code) {
+  for (const LanguageName& n : kNames) {
+    if (code == n.code) return n.english;
+  }
+  return "";
 }
 
 #endif  // CROSSINK_AI

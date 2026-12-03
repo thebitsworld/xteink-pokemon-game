@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <deque>
 #include <vector>
 
 #include "CrossPointSettings.h"
@@ -364,7 +365,9 @@ class ApplicationsActivity : public Activity {
   }
 
   int selectedIndex = 0;
-  std::vector<AppEntry> visibleApps;
+  // A deque (xteink-pokemon): entries are ~280 bytes, and a vector needed one ~15 KB block for 50+ apps, which an
+  // X3's fragmented heap did not have (crash_report.txt 2026-12-03, operator new in refreshMenuList -> abort()).
+  std::deque<AppEntry> visibleApps;
 
   // New UI (ApplicationsInk.cpp): the Store and App Settings sit in the title, the Game Boy (when built) is a card
   // above a grid of the other apps; Pokémon has its own tab.
@@ -379,6 +382,7 @@ class ApplicationsActivity : public Activity {
   int inkFocus = 0;  // button devices: 0 = card (when shown) or first tile, in item order
   bool inkLongHandled = false;  // Confirm held: the guide opened, its release opens nothing
   bool inkTabKeyHeld = false;   // a Left/Right still down from the previous tab (inkTabStep())
+  InkSidePager inkSidePager;    // a held Up/Down turns a page (inkSidePageStep())
   std::vector<int> inkGridApps() const;
   int inkCardApp() const;
   void inkLayout(std::vector<InkTile>& tiles, int& perPage, Rect& card, int& gridTop, int& gridBottom) const;
@@ -400,8 +404,8 @@ class ApplicationsActivity : public Activity {
     return std::make_unique<AppStoreActivity>(renderer, mappedInput);
   }
 
-  // Rebuilt after every app, when an X3's heap may be short and fragmented:
-  // one list sized up front, strings moved rather than copied.
+  // Rebuilt after every app, when an X3's heap may be short and fragmented: both lists are deques (no block larger
+  // than one entry), each package is freed once its entry is made, strings moved rather than copied.
   void refreshMenuList() {
     auto& settings = SmudgeSettings::getInstance();
 
@@ -410,8 +414,9 @@ class ApplicationsActivity : public Activity {
 
     // Discover installed packages on the SD card (app_paths::SCAN_DIRS)
     auto installedPackages = AppPackage::scanApplications();
-    visibleApps.reserve(installedPackages.size() + 2);
-    for (auto& pkg : installedPackages) {
+    // Each package is dropped as soon as its entry is made, so the two lists never peak together.
+    while (!installedPackages.empty()) {
+      AppPackage& pkg = installedPackages.front();
       AppEntry app;
       app.icon = UIIcon::Book;
       app.supported = app_paths::supportsThisDevice(pkg.devices);
@@ -430,8 +435,8 @@ class ApplicationsActivity : public Activity {
         std::memcpy(app.iconData, pkg.iconData, sizeof(pkg.iconData));
       }
       visibleApps.push_back(std::move(app));
+      installedPackages.pop_front();
     }
-    installedPackages.clear();
     installedPackages.shrink_to_fit();
 
     std::vector<std::string> allNames;

@@ -47,3 +47,14 @@ void inkForgetTabHoldWhenUp(const MappedInputManager& input, bool& handled);
 // neither key was released.
 constexpr int INK_TAB_SWALLOWED = 2;
 int inkTabStep(const MappedInputManager& input, bool& held);
+// Button readers, lists of several pages: a held Up/Down (the side keys) turns a page, at once after
+// INK_PAGE_HOLD_MS and again every INK_PAGE_REPEAT_MS while held; the release that ends such a hold is swallowed
+// (INK_TAB_SWALLOWED), so it does not also move the focus. Returns -1 or +1 for a page back or on, 0 otherwise: the
+// caller then handles Up/Down as usual (a short press moves one item).
+struct InkSidePager {
+  bool fired = false;
+  unsigned long firedAtHeldMs = 0;
+};
+constexpr unsigned long INK_PAGE_HOLD_MS = 600;
+constexpr unsigned long INK_PAGE_REPEAT_MS = 800;
+int inkSidePageStep(const MappedInputManager& input, InkSidePager& pager);

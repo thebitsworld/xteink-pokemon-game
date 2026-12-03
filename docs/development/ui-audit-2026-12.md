@@ -1,0 +1,87 @@
+# UI audit, 3 December 2026 (X3, X4 Pro, Metalio Plus)
+
+Screens checked for missing, clipped, overflowing or overlapping text, spacing and leftover old-style screens.
+X3 in the simulator (63adf9e23, English and Vietnamese), X4 Pro (e07cd0974, English) and Plus (e07cd0974,
+Vietnamese) on the units over serial (`scripts/dev/serial_input.py`). Screenshots were in the session scratchpad
+(gone); re-take them with the same tools. Status: open unless marked done.
+
+## 1. Broken behaviour (fix first)
+
+- Library > More > Folders shows only "Memory error" (X4 Pro).
+- Back from an entry of Library > More returns to Today instead of More (all).
+- The "?" guide badge on an Apps tile starts the app instead of the guide; the guide viewer has no "< Back" on touch
+  (X4 Pro, Plus).
+- Quick Actions popup: the screen behind it is blank white; after focus moves to Save the radio on "5. Ignore" shows as
+  selected (all). Plugins popup draws "Cancel" as a radio option (X3).
+- Pokemon: "Nidoran♀ ♀" (the sign twice, PC Box and lists); "→" missing from the UI font ("Thunder Stone � Raichu");
+  after the hero card scrolls away the tab leaves a ~180 px empty band (X3); Vietnamese menu has "Chiêu thức" for both
+  Moves and Move; tapping "Túi đồ" on the Pokemon tab opens the pending queue (Plus - check whether intended).
+- Reading Stats ("This Device"): the title is drawn over the "All Books" box (X3).
+- Hexland (manifest `devices: ["x4pro"]`) is listed on the X3; the file browser says "Long-press HOME key to toggle
+  hidden files" on the X3, which has no Home key.
+
+## 2. Clipped or overflowing text
+
+- Settings rows ellipsised: Files & Cache "Clear/Move Finished Books ...", "Sleep Screen Cover Mode", "Two-finger
+  Screen Rotation", VI "Sửa hiện tượng bạc màu ...", "Buộc thụt đầu dòng đoạn văn", "Hiển thị trình duyệt ...";
+  Sync Server URL label "Sync ..." (value takes the width).
+- Titles: Plus "Tùy chọn phông chữ" runs off the screen (no ellipsis); "Bookmarks & Cli...", "WiFi Netw..." + "12
+  netwo...", "Các thanh trạng ...", Library file view "Thư...".
+- Settings category subtitles ellipsised (EN and VI).
+- Chips: VI "Chưa đọ..." with room to spare; EN "Unread" has no count; the Finished chip is missing on some layouts.
+- Apps tiles "Backgamm..." (one word, cannot wrap); "?" badge touches the icon. Move tiles "Thunder-Sh...".
+- Ask AI "Change AI: Gemini · gemini-flash-..." (model hidden); Apps "Play Game Boy and Game Boy Col..."; Game Boy
+  library ROM names; Reading Stats "50h 31 m..."; Language / Download popups.
+- Option popups (Refresh Frequency, Quick Actions, Language, Images, Tilt Direction) reach the bottom edge or the tab
+  bar with no bottom border (all).
+- Lua apps: the shared `menu.lua` clips each button's second line ("Won 3, Lost 0, Drawn 1"); 2048's bottom buttons
+  are cut by the screen edge and its grid touches the right edge (X4 Pro, Plus).
+
+## 3. Old-style screens left
+
+Status Bars (ASCII ">", wider inset, no tab bar), Wi-Fi Networks list (ASCII "|||" signal, "* +" markers, lower
+title), Select Chapter, Screen Calibration, Reading Stats, Release Notes, Keyboard Layouts (toggle drawn differently),
+Pokemon sub-screen headers (small bold title, no rule; battle titled just "Pokémon").
+
+## 4. Plus scaling
+
+Reader drawer chevrons, slider (thin, dotted, small thumb, "-"/"+" stacked), tab icons without labels; focus ring with
+no inner padding; Desk settings section headers smaller than rows; "Items received" and trainer challenge screens
+tiny on an empty page; About shows chip "UNKNOWN / 0"; Desk weather "?" before the first update, "Hanoi" without
+diacritics, bottom stats row cramped.
+
+## 5. Consistency
+
+- Chevrons on rows that open a picker: some have one, some not; value column not aligned between rows with and
+  without a chevron.
+- Level labels "Lv 21" / "Lv. 21" / "Cấp. 6" / "Cấp 17"; gender signs touch names ("Alakazam♂").
+- "Wi-Fi" vs "WiFi"; sentence case ("Desk settings", "Menu navigation", "Month calendar page") vs Title Case.
+- English in Vietnamese: "key" (AI settings), "min", "5m"; VI date "Thg 12 31, 2026" (usual: "31 thg 12, 2026");
+  decimal point "1.1".
+- "Poke Ball" (name) vs "Poké Ball" (description).
+- Desk rows "Weather place (empty: by IP)", "PC address (empty: find it)" show no value.
+
+## 6. Spacing
+
+Selected tab pill hugs its label (touch tab bar); Today Reading card has a large gap above "N min today" and the
+weekday labels nearly touch ("WeTh"); item/move description boxes ~6 px from the screen edges; Trainer Card badge grid
+wider than the margins; X3 reader side margin ~6 px at defaults; File Transfer title touches the rule, "OPDS Browser"
+subtitle repeats "OPDS Servers"; guide viewer text inset differs from its title; drawer values ~8 px right of the
+chevrons (X4 Pro); first row rule thicker than the others in some lists.
+
+## Owner's notes (X3, 3 December, firmware d4fe9b7f4)
+
+- Desk > month page: the "Side keys: other pages" line is pushed to the bottom edge on the X3, only half of it
+  visible.
+- Desk page order: move the PC page (desk-agent stats) to the end. It is empty for anyone who has not set up the
+  agent script on a computer, so it should not sit between the pages everyone uses.
+
+## 7. Content
+
+Release Notes show upstream v2.0.0 text ("only English is built in", "CrossPoint Sync"), wrong for this fork.
+
+## Not reached
+
+Quick/frontlight panel (no swipe over serial), the bottom of long Settings lists on touch units, Wi-Fi Networks and
+Check for Updates in the simulator (hangs in WifiSelection), wild battle/catch/evolution, Book card sleep screen,
+Read-aloud settings, Screen Calibration (not opened on purpose).

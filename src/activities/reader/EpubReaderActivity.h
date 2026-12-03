@@ -43,6 +43,9 @@
 #if CROSSINK_APP_CAP_TOUCH
 #include "activities/reader/ReaderPinchGesture.h"
 #endif
+#if CROSSINK_TTS
+#include "activities/reader/ReadAloudReader.h"
+#endif
 
 struct ToastRect {
   int x = 0;
@@ -509,9 +512,35 @@ class EpubReaderActivity final : public Activity {
 #if CROSSINK_AI
   // Ask AI (reader drawer > More): a passage (picked with the clipping selection), this page, or the chapter so far.
   int8_t pendingAiTask = -1;  // AiTask to ask once the clipping selection returns
+  static constexpr int8_t kAiPassageMenu = 100;  // pendingAiTask: offer the Ask AI list for the selected passage
   void openAskAiMenu(bool returnToReaderMenu);
+  void openAiPassageMenu(std::string text);
   void openAiAnswer(int task, const std::string& text);
   std::string sectionPageText(int pageIdx);
+#endif
+#if CROSSINK_TTS
+  // Read aloud (Metalio Plus): the session and sentence logic are in ReadAloudReader; this is the glue to the page.
+  readaloud::ReadAloudReader readAloud;
+  // A settings change asks for a restart at the sentence being read, once the page is shown again.
+  bool readAloudRestartPending = false;
+  // The next render only moves the sentence highlight: a fast refresh that leaves the refresh cycle and the page's
+  // reading time alone.
+  std::atomic<bool> readAloudHighlightPaint{false};
+  // A highlight move that waits for more speech to be ready (a repaint holds the voice up on this panel).
+  bool readAloudHighlightDeferred = false;
+  bool readAloudPageHasImages = false;  // the page on screen, as last rendered
+  readaloud::ReadAloudReader::Context readAloudView(bool covered) const;
+  void readAloudTick(bool covered);
+  void applyReadAloudAction(const readaloud::ReadAloudReader::Action& action, bool covered);
+  void requestReadAloudHighlightPaint(bool waitForSpeech);
+  void startReadAloud();
+  void toggleReadAloud();
+  void stopReadAloud();
+  void restartReadAloud();
+  void goToReadingPosition();
+  void openReadAloudSettings();
+  void showReadAloudError(readaloud::Error error);
+  void drawReadAloudHighlight(const Page& page, int fontId, int orientedMarginTop, int orientedMarginLeft) const;
 #endif
   void resetReadingPaceData();
   void captureGlobalReaderSettings();
@@ -620,6 +649,10 @@ class EpubReaderActivity final : public Activity {
     pluginEvents.flush(getCurrentBookPath());
   }
   void loop() override;
+#if CROSSINK_TTS
+  // Another screen is on top (the drawer, settings): reading aloud goes on.
+  void coveredLoop() override;
+#endif
   void render(RenderLock&& lock) override;
   bool handleTwoFingerSwipeAction(CrossPointSettings::TWO_FINGER_SWIPE_ACTION action) override;
   bool handleTwoFingerRotation(bool clockwise) override;

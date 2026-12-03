@@ -303,6 +303,15 @@ void TestXiaozhi() {
 
 void TestLive() {
     CHECK(ValidJson(GlSetup("gemini-x", "sys", true)) && Has(GlSetup("gemini-x", "s", false), "\"models/gemini-x\""));
+    CHECK(Has(GlSetup("gemini-x", "sys", true), "{\"googleSearch\":{}}]") && !Has(GlSetup("gemini-x", "s", false), "googleSearch"));
+    CHECK(Has(GlSetup("g", "s", false), "\"sessionResumption\":{}") &&
+          ValidJson(GlSetup("g", "s", true, "h1")) && Has(GlSetup("g", "s", true, "h1"), "\"sessionResumption\":{\"handle\":\"h1\"}"));
+    {
+        std::vector<LiveEvent> ev;
+        GlParse("{\"sessionResumptionUpdate\":{\"newHandle\":\"abc\",\"resumable\":true}}", &ev);
+        GlParse("{\"sessionResumptionUpdate\":{\"newHandle\":\"xyz\",\"resumable\":false}}", &ev);
+        CHECK(ev.size() == 1 && ev[0].kind == LiveEvent::Kind::kResume && ev[0].text == "abc");
+    }
     int16_t pcm[4] = {1, 2, 3, -4};
     CHECK(ValidJson(GlAudio(pcm, 4)) && ValidJson(GlActivity(true)) && ValidJson(GlToolResponse("i", "n", "r")));
     std::vector<LiveEvent> ev;
@@ -373,6 +382,14 @@ void TestModels() {
 void TestLanguage() {
     AiSetLanguage("English", "en-US", false);
     CHECK(Has(AiSystemPrompt(), "Answer in English"));
+    // No length cap in any prompt: it made answers shallow and cut reading aloud short.
+    CHECK(!Has(AiSystemPrompt(), "briefly"));
+    CHECK(Has(AiSystemPrompt(), "no limit on length"));
+    CHECK(Has(AiSystemPrompt(), "diacritics"));  // flash-lite answered Vietnamese without tone marks
+    CHECK(Has(AiSystemPrompt(), "no greeting"));
+    CHECK(Has(AiSystemPrompt(), "no Chinese, Japanese or Korean"));  // the UI fonts have no CJK glyphs
+    CHECK(!Has(AiTaskPrompt(AiTask::kSummarize, "x", ""), "sentences."));
+    CHECK(!Has(AiTaskPrompt(AiTask::kExplain, "x", ""), "words."));
     CHECK(Has(AiTaskPrompt(AiTask::kTranslate, "Bonjour", "Livre"), "into English"));
     CHECK(Has(AiErrorText(AiVendor::kGemini, 0, ""), "Could not reach Gemini"));
     CHECK_EQ(std::string(AiTaskName(AiTask::kSummarize)), std::string("Summarize"));

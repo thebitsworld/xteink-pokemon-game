@@ -22,7 +22,10 @@ struct Rect;
 class FrontlightPanelActivity final : public Activity {
   // The sun toggle, two sliders, and four -/+ targets need seven interaction
   // slots. Keep small headroom for the panel's fixed controls.
-  using UiApp = freeink::ui::FreeInkApp<20, 7>;
+  // Handlers: one per ACTION_* id (1..9). FreeInkApp drops handlers past its capacity without a word: at 7 the
+  // speaker volume's slider and -/+ (ids 8, 9) did nothing. Interactions: 6 quick actions, the light toggle, the
+  // close handle and three -/+/slider rows.
+  using UiApp = freeink::ui::FreeInkApp<24, 10>;
 
   ButtonNavigator buttonNavigator;
 
@@ -77,7 +80,7 @@ class FrontlightPanelActivity final : public Activity {
   // content margin, and dismiss threshold all agree.
   int computePanelBottom();
   void prepareReaderDetailsLayout();
-  void drawReaderDetails(freeink::ui::Screen<20>& screen);
+  void drawReaderDetails(UiApp::ScreenType& screen);
   void adjustBrightness(int delta);
   void adjustWarmth(int delta);
   void toggleLight();

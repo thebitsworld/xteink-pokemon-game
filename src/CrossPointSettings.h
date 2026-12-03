@@ -533,7 +533,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   enum WordHoldAction : uint8_t { WORD_HOLD_LOOKUP, WORD_HOLD_CLIP, WORD_HOLD_ASK };
   // Only used by the per-book setting.
   static constexpr uint8_t WORD_HOLD_USE_GLOBAL = 3;
-  uint8_t wordHoldAction = WORD_HOLD_LOOKUP;
+  // xteink-pokemon: a held word shows the selection toolbar (look up, highlight, Ask AI) by default.
+  uint8_t wordHoldAction = WORD_HOLD_ASK;
   // Available only on multi-touch hardware; defaults on for pinch font resizing.
   uint8_t pinchFontResizeEnabled = 1;
   // Two-finger twist rotates the reader screen. Multi-touch hardware only.
@@ -653,6 +654,17 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Bluetooth controllers / page turners (Settings > System > Bluetooth).
   uint8_t bluetoothEnabled = 0;
 #endif
+  // xteink-pokemon: Settings > System > Wi-Fi. Off blocks every start of the radio (src/WifiControl.h).
+  uint8_t wifiRadioEnabled = 1;
+#if CROSSINK_TTS
+  // xteink-pokemon (Metalio Plus): read aloud in the reader (src/audio/ReadAloudService.h), edited from the reader
+  // drawer's Read Aloud Settings. readaloud::VoiceChoice, VoiceSize, an index into audiobook::PLAYBACK_SPEEDS
+  // (0.75x..2x, 1 = 1x) and readaloud::HighlightStyle.
+  uint8_t readAloudVoice = 0;      // Auto: by the book's language
+  uint8_t readAloudVoiceSize = 0;  // S
+  uint8_t readAloudSpeed = 1;
+  uint8_t readAloudHighlight = 0;  // underline
+#endif
 #if CROSSINK_DESK
   // Desk mode: a sleep (power button, idle timeout) opens Desk instead (its battery loop on
   // battery) - for a reader kept on a desk.
@@ -665,8 +677,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t plusStandbyPowerOff = 0;
   // xteink-pokemon (Metalio Plus): speaker volume in percent (steps of 10), read aloud and the voice assistant.
   uint8_t plusSpeakerVolume = 70;
-  // xteink-pokemon: Settings > System > Wi-Fi. Off blocks every start of the radio (src/WifiControl.h).
-  uint8_t wifiRadioEnabled = 1;
+  // xteink-pokemon (Metalio Plus): what the two side keys do in a book: 0 = turn pages (the side-button settings
+  // apply), 1 = speaker volume up/down (ReaderButtonShortcuts).
+  uint8_t plusSideButtons = 0;
   char deskCity[48] = "";          // weather place by name; empty = locate by IP
   uint8_t deskAirQuality = 1;      // AQI / PM2.5 on the weather card
   char deskPcAddress[64] = "";     // PC agent "host:port"; empty = find it by mDNS

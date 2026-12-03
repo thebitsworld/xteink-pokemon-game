@@ -6,6 +6,7 @@
 #if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
 
 #include <MetalioPlusBoard.h>
+#include <esp_rom_sys.h>
 
 #include "CrossPointSettings.h"
 #include <driver/i2s_std.h>
@@ -207,6 +208,9 @@ constexpr int kFrames = 240;               // per DMA block: 15 ms
 constexpr int kDmaBlocks = 4;              // 60 ms each way (xteink-pokemon: 8 in inkdesk; internal DMA RAM is short
                                            // beside Wi-Fi and TLS; the 2 s PSRAM queues carry the rest)
 constexpr size_t kQueueSamples = kRate * 2; // 2 s each way, in PSRAM
+// xteink-pokemon: the mic's queue holds 6 s: the assistant reconnects when it is talked over (~2-3 s, Gemini Live)
+// and the question waits here meanwhile.
+constexpr size_t kCaptureQueueSamples = kRate * 6;
 constexpr int kTaskPriority = configMAX_PRIORITIES - 2; // under the panel feeders only
 constexpr int kNoClockMs = 400;            // first DMA block expected by then
 
@@ -284,6 +288,10 @@ int Clip16(int32_t v) {
 }
 
 void IoTask(void*) {
+#if CROSSINK_SERIAL_INPUT
+    int64_t lastBlock = 0;
+    int silentWhilePlaying = 0;
+#endif
     while (!s_stop.load()) {
         size_t got = 0;
         const esp_err_t err =
@@ -291,6 +299,16 @@ void IoTask(void*) {
         if (err != ESP_OK || got == 0) continue; // no clock (yet): nothing to write either
         const int frames = static_cast<int>(got / (2 * sizeof(int32_t)));
         s_blocks.fetch_add(1, std::memory_order_relaxed);
+#if CROSSINK_SERIAL_INPUT
+        {
+            const int64_t now = esp_timer_get_time();
+            if (lastBlock && now - lastBlock > 40000 && s_pa_on.load()) {
+                esp_rom_printf("[VDIAG %lu] i2s block late: %d ms\n", (unsigned long)(now / 1000),
+                               (int)((now - lastBlock) / 1000));
+            }
+            lastBlock = now;
+        }
+#endif
 
         if (s_capturing.load(std::memory_order_relaxed)) {
             int peak = 0, peak_r = 0;
@@ -310,6 +328,14 @@ void IoTask(void*) {
         // One block out per block in.
         if (s_flush.exchange(false)) s_play.Drop();
         const size_t n = s_play.Pop(s_mono, frames);
+#if CROSSINK_SERIAL_INPUT
+        if (s_pa_on.load() && n < static_cast<size_t>(frames)) {
+            if (++silentWhilePlaying % 20 == 1) {
+                esp_rom_printf("[VDIAG %lu] i2s underrun (%d blocks so far)\n",
+                               (unsigned long)(esp_timer_get_time() / 1000), silentWhilePlaying);
+            }
+        }
+#endif
         const int32_t gain = static_cast<int32_t>(std::lround(std::pow(s_volume.load() / 100.0, 2) * 65536.0));
         int peak = 0;
         for (int i = 0; i < frames; ++i) {
@@ -415,7 +441,7 @@ esp_err_t OpenOnce() {
     s_rx_buf = static_cast<int32_t*>(heap_caps_malloc(block, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
     s_tx_buf = static_cast<int32_t*>(heap_caps_malloc(block, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
     s_mono = static_cast<int16_t*>(heap_caps_malloc(kFrames * sizeof(int16_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
-    if (!s_rx_buf || !s_tx_buf || !s_mono || !s_capture.Alloc(kQueueSamples) || !s_play.Alloc(kQueueSamples))
+    if (!s_rx_buf || !s_tx_buf || !s_mono || !s_capture.Alloc(kCaptureQueueSamples) || !s_play.Alloc(kQueueSamples))
         return ESP_ERR_NO_MEM;
     esp_err_t err = StartI2s();
     if (err != ESP_OK) {

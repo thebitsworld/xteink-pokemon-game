@@ -63,6 +63,10 @@ class EpubReaderDrawerActivity final : public Activity {
 
   // Button menu only: shown under the book title. Set before the activity starts.
   void setChapterTitle(std::string title) { chapterTitle = std::move(title); }
+#if CROSSINK_TTS
+  // The reader's view follows the speech (no "Go to reading position" row). Set before the activity starts.
+  void setReadAloudFollowing(const bool following) { readAloudFollowing = following; }
+#endif
 #if CROSSINK_SCALABLE_FONTS
   using PublisherBodyFontProbe = uint32_t (*)(void* context);
   void setPublisherBodyFontProbe(PublisherBodyFontProbe probe, void* context) {
@@ -149,6 +153,9 @@ class EpubReaderDrawerActivity final : public Activity {
   const bool chapterPageCountEstimated = false;
   const uint32_t stablePageSeed = 0;
   std::string chapterTitle;
+#if CROSSINK_TTS
+  bool readAloudFollowing = true;
+#endif
 #if CROSSINK_SCALABLE_FONTS
   uint32_t publisherBodyFontFamily = 0;
   PublisherBodyFontProbe publisherBodyFontProbe = nullptr;

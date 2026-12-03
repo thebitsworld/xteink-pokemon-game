@@ -150,8 +150,15 @@ const char* genderAbbrev(const pokemon::Gender gender) {
 // list-row idiom that measures one suffix string's width and draws it right
 // after the name (renderPartyRowHealth(), renderPartyRowMachineCapability(),
 // the Pc/BattleSwitch row labels).
-void genderShinySuffix(char* buffer, const size_t size, const pokemon::Gender gender, const bool isShiny) {
+// `name` (the shown name, optional): Nidoran♀/Nidoran♂ already end in their sign, so it is not repeated.
+void genderShinySuffix(char* buffer, const size_t size, const pokemon::Gender gender, const bool isShiny,
+                       const char* name = nullptr) {
   const char* gender_str = genderAbbrev(gender);
+  if (name != nullptr && gender_str[0] != '\0') {
+    const size_t nameLen = strlen(name);
+    const size_t signLen = strlen(gender_str);
+    if (nameLen >= signLen && strcmp(name + nameLen - signLen, gender_str) == 0) gender_str = "";
+  }
   if (!isShiny) {
     snprintf(buffer, size, "%s", gender_str);
   } else if (gender_str[0] == '\0') {
@@ -3772,11 +3779,11 @@ void PokemonActivity::buildRows() {
         // ("Charmander", "Kangaskhan") once the icon column took its share of
         // the row.
         const auto& record = snapshot_.party[index];
+        const char* shownName = record.nickname[0] == '\0' ? speciesName(record.speciesId) : record.nickname.data();
         char genderSuffix[8];
-        genderShinySuffix(genderSuffix, sizeof(genderSuffix), record.gender, pokemon::isRecordShiny(record));
+        genderShinySuffix(genderSuffix, sizeof(genderSuffix), record.gender, pokemon::isRecordShiny(record), shownName);
         char label[48];
-        snprintf(label, sizeof(label), "%s %s",
-                 record.nickname[0] == '\0' ? speciesName(record.speciesId) : record.nickname.data(), genderSuffix);
+        snprintf(label, sizeof(label), "%s %s", shownName, genderSuffix);
         row(local, label);
         snprintf(subtitles_[local].data(), subtitles_[local].size(), "%s %u", tr(STR_POKEMON_LEVEL),
                  pokemon::levelForXp(record.totalXp));
@@ -3873,11 +3880,11 @@ void PokemonActivity::buildRows() {
         // - a value slot there was cutting off longer Pokemon names. Gender
         // is appended straight onto the label instead, right after the
         // name, matching Party/Battle's placement.
+        const char* shownName = record.nickname[0] == '\0' ? speciesName(record.speciesId) : record.nickname.data();
         char genderSuffix[8];
-        genderShinySuffix(genderSuffix, sizeof(genderSuffix), record.gender, pokemon::isRecordShiny(record));
+        genderShinySuffix(genderSuffix, sizeof(genderSuffix), record.gender, pokemon::isRecordShiny(record), shownName);
         char label[48];
-        snprintf(label, sizeof(label), "%s %s",
-                 record.nickname[0] == '\0' ? speciesName(record.speciesId) : record.nickname.data(), genderSuffix);
+        snprintf(label, sizeof(label), "%s %s", shownName, genderSuffix);
         row(local, label);
         snprintf(values_[local].data(), values_[local].size(), "%s %u", tr(STR_POKEMON_LEVEL),
                  pokemon::levelForXp(record.totalXp));
@@ -5390,7 +5397,7 @@ void PokemonActivity::renderBattleHud() {
 
     const int nameY = panelY + 8;
     char genderSuffix[8];
-    genderShinySuffix(genderSuffix, sizeof(genderSuffix), combatant.gender, combatant.isShiny);
+    genderShinySuffix(genderSuffix, sizeof(genderSuffix), combatant.gender, combatant.isShiny, nameText);
     char nameWithGender[48];
     snprintf(nameWithGender, sizeof(nameWithGender), "%s %s", nameText, genderSuffix);
     renderer.drawText(UI_10_FONT_ID, panelX + 8, nameY, nameWithGender, true, EpdFontFamily::BOLD);
@@ -5934,7 +5941,8 @@ void PokemonActivity::renderPartyRowHealth(const int rowY, const pokemon::Pokemo
   snprintf(meta, sizeof(meta), "%s %u", tr(STR_POKEMON_LEVEL), pokemon::levelForXp(record.totalXp));
   const int metaWidth = renderer.getTextWidth(UI_12_FONT_ID, meta);
   char gender[8];
-  genderShinySuffix(gender, sizeof(gender), record.gender, pokemon::isRecordShiny(record));
+  genderShinySuffix(gender, sizeof(gender), record.gender, pokemon::isRecordShiny(record),
+                    record.nickname[0] == '\0' ? speciesName(record.speciesId) : record.nickname.data());
   const int genderWidth = gender[0] == '\0' ? 0 : renderer.getTextWidth(UI_12_FONT_ID, gender) + 4;
   const int nameMaxWidth = std::max(0, textRight - textX - metaWidth - genderWidth - 10);
   const std::string name = renderer.truncatedText(
@@ -5990,7 +5998,8 @@ void PokemonActivity::renderPartyRowMachineCapability(const int rowY, const poke
   snprintf(meta, sizeof(meta), "%s %u", tr(STR_POKEMON_LEVEL), pokemon::levelForXp(record.totalXp));
   const int metaWidth = renderer.getTextWidth(UI_12_FONT_ID, meta);
   char gender[8];
-  genderShinySuffix(gender, sizeof(gender), record.gender, pokemon::isRecordShiny(record));
+  genderShinySuffix(gender, sizeof(gender), record.gender, pokemon::isRecordShiny(record),
+                    record.nickname[0] == '\0' ? speciesName(record.speciesId) : record.nickname.data());
   const int genderWidth = gender[0] == '\0' ? 0 : renderer.getTextWidth(UI_12_FONT_ID, gender) + 4;
   const int nameMaxWidth = std::max(0, textRight - textX - metaWidth - genderWidth - 10);
   const std::string name = renderer.truncatedText(

@@ -7,6 +7,10 @@
   "platforms": "espressif32",
   "build": {
     "includeDir": "include",
-    "srcDir": "src"
+    "srcDir": "src",
+    "flags": [
+      "-DCONFIG_ESP_WS_CLIENT_SEPARATE_TX_LOCK=1",
+      "-DCONFIG_ESP_WS_CLIENT_TX_LOCK_TIMEOUT_MS=2000"
+    ]
   }
 }

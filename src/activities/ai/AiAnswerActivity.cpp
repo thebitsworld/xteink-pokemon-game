@@ -6,6 +6,7 @@
 
 #include <algorithm>
 
+#include "AiSettingsActivity.h"
 #include "BluetoothInput.h"
 #include "ai/ai_config.h"
 #include "ai/ai_net.h"
@@ -15,10 +16,27 @@
 #include "CrossPointSettings.h"
 #include "fontIds.h"
 #include "platform/PlusAudio.h"
+#if CROSSINK_TTS
+#include "audio/ReadAloudService.h"
+#endif
 
 namespace {
 // While the answer streams the page is redrawn at most this often (an e-ink refresh per token would flicker).
-constexpr uint32_t kStreamRedrawMs = 1500;
+constexpr uint32_t kStreamRedrawMs = 1000;
+
+// The answer so far up to its last finished sentence (an end mark followed by a space, or a line break), so the
+// page grows by sentences rather than by a few words at a time. Empty when no sentence is finished yet.
+size_t lastSentenceEnd(const std::string& text) {
+  for (size_t i = text.size(); i-- > 0;) {
+    const char c = text[i];
+    if (c == '\n') return i + 1;
+    if ((c == '.' || c == '!' || c == '?' || c == ':' || c == ';') && i + 1 < text.size() &&
+        (text[i + 1] == ' ' || text[i + 1] == '\n')) {
+      return i + 1;
+    }
+  }
+  return 0;
+}
 }  // namespace
 
 AiAnswerActivity::AiAnswerActivity(GfxRenderer& renderer, MappedInputManager& input, std::string title,
@@ -28,27 +46,56 @@ AiAnswerActivity::AiAnswerActivity(GfxRenderer& renderer, MappedInputManager& in
 void AiAnswerActivity::onEnter() {
   Activity::onEnter();
   aiPrepare();
-  starts.assign(1, 0);
-  const AiVendor vendor = AiConfig::Get().TextProvider();
-  footer = std::string(tr(STR_AI_ANSWERED_BY)) + " " + AiVendorName(vendor) + " - " + AiConfig::Get().Model(vendor);
-
-  std::string why;
   // Wi-Fi does not start beside the Bluetooth radio on the X4 Pro (ESP_ERR_NO_MEM): paused as Desk does.
   bt::pauseForWifi();
-  why = AiWifiBegin(&wifiStarted);
+  startJob();
+}
+
+// Asks the question (again, after "Change AI") with the AI chosen now. The question is kept for that.
+void AiAnswerActivity::startJob() {
+  if (job) job->Cancel();
+  job.reset();
+#if CROSSINK_TTS
+  // A spoken answer takes the speaker: the book's read aloud ends first (they never play together).
+  if (AiConfig::Get().ReadAloud()) READ_ALOUD.stop();
+#endif
+  doneSeen = false;
+  seenVersion = -1;
+  shownTextLen = 0;
+  shownComplete = false;
+  page = 0;
+  starts.assign(1, 0);
+  const AiVendor vendor = AiConfig::Get().TextProvider();
+  picked = aiPickSummary(false);
+  footer = std::string(tr(STR_AI_ANSWERED_BY)) + " " + picked;
+
+  std::string why = AiWifiBegin(&wifiStarted);
   if (why.empty()) {
     const std::vector<AiMessage> messages = {{true, question}};
     job = AiTextJob::Start(vendor, AiSystemPrompt(), messages, AiConfig::Get().ReadAloud(), &why);
   }
-  question.clear();
-  question.shrink_to_fit();
-  if (!job) {
-    doneSeen = true;
-    setText(why);
-  } else {
-    setText(tr(STR_AI_CONNECTING));
+  {
+    RenderLock lock;
+    if (!job) {
+      doneSeen = true;
+      setText(why);
+    } else {
+      setText(tr(STR_AI_CONNECTING));
+    }
   }
   requestUpdate();
+}
+
+void AiAnswerActivity::openPicker() {
+  startActivityForResult(
+      std::make_unique<AiSettingsActivity>(renderer, mappedInput, AiSettingsActivity::Mode::PickText),
+      [this](const ActivityResult&) {
+        if (aiPickSummary(false) != picked) {
+          startJob();
+        } else {
+          requestUpdate();
+        }
+      });
 }
 
 void AiAnswerActivity::onExit() {
@@ -129,9 +176,16 @@ void AiAnswerActivity::turn(const int direction) {
 
 void AiAnswerActivity::loop() {
   if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
-      mappedInput.wasReleased(MappedInputManager::Button::Confirm) ||
       TouchHeaderBackButton::wasTapped(mappedInput, header)) {
     finish();
+    return;
+  }
+  // "Answered by Gemini · ... ›" (a tap) or Confirm: change who answers, then ask again.
+  int tx = 0, ty = 0;
+  if (mappedInput.wasReleased(MappedInputManager::Button::Confirm) ||
+      (mappedInput.wasScreenTapped(tx, ty) && ty >= footerRect.y - 8 && ty < footerRect.y + footerRect.height + 8 &&
+       tx >= footerRect.x && tx < footerRect.x + footerRect.width)) {
+    openPicker();
     return;
   }
 
@@ -139,13 +193,28 @@ void AiAnswerActivity::loop() {
     const AiTextJob::Snapshot snap = job->Get();
     const uint32_t now = millis();
     const bool done = snap.phase == AiTextJob::Phase::Done;
-    if (snap.version != seenVersion && (done || now - lastDrawMs >= kStreamRedrawMs)) {
+    const bool complete = done || snap.textDone;
+    // While it streams, only whole sentences: redraw when another one is finished.
+    const size_t shownLen = complete ? snap.text.size() : lastSentenceEnd(snap.text);
+    const bool grew = shownLen != shownTextLen || complete != shownComplete || !snap.error.empty();
+    // While the answer is read aloud: a panel refresh runs its feeders at the top priority on both cores, the audio
+    // and network tasks stall (~0.7 s on the Plus) and the voice breaks. So then redraw at most every 3 s, and only
+    // with at least 1 s queued for the speaker (as the voice assistant does); the final page waits for that too,
+    // up to 8 s.
+    const bool speaking = snap.speaking;
+    const bool speakerAhead = !speaking || plusaudio::playPending() >= 16000;
+    const uint32_t everyMs = speaking ? 3000 : kStreamRedrawMs;
+    const bool drawNow = speaking ? (now - lastDrawMs >= everyMs && (speakerAhead || now - lastDrawMs >= 8000))
+                                  : (done || now - lastDrawMs >= everyMs);
+    if (snap.version != seenVersion && grew && drawNow) {
       seenVersion = snap.version;
+      shownTextLen = shownLen;
+      shownComplete = complete;
       lastDrawMs = now;
       {
         RenderLock lock;
-        if (!snap.text.empty()) {
-          std::string shown = snap.text;
+        if (shownLen > 0) {
+          std::string shown = snap.text.substr(0, shownLen);
           if (!snap.error.empty()) shown += "\n\n" + snap.error;
           setText(std::move(shown));
         } else if (!snap.error.empty()) {
@@ -196,15 +265,23 @@ void AiAnswerActivity::render(RenderLock&&) {
   for (size_t i = 0; i < lines.size(); ++i) {
     renderer.drawText(UI_10_FONT_ID, body.x, body.y + static_cast<int>(i) * lineHeight, lines[i].c_str());
   }
-  std::string foot = footer;
+  // The page and the volume first, then who answered (cut to fit) and "›": a tap changes the AI.
+  std::string foot;
+  if (page > 0 || nextOffset < text.size()) foot += "(" + std::to_string(page + 1) + ")  ";
   if (job && plusaudio::available() && job->Get().speaking) {
-    foot += std::string("  ") + tr(STR_VOLUME) + " " + std::to_string(SETTINGS.plusSpeakerVolume) + "%";
+    foot += std::string(tr(STR_VOLUME)) + " " + std::to_string(SETTINGS.plusSpeakerVolume) + "%  ";
   }
-  if (page > 0 || nextOffset < text.size()) foot += "  (" + std::to_string(page + 1) + ")";
-  renderer.drawText(SMALL_FONT_ID, body.x, body.y + body.height + UITheme::getInstance().getMetrics().verticalSpacing,
-                    foot.c_str());
+  foot += footer;
+  const int footY = body.y + body.height + UITheme::getInstance().getMetrics().verticalSpacing;
+  const char* arrow = "\xE2\x80\xBA";
+  const int arrowW = renderer.getTextWidth(SMALL_FONT_ID, arrow);
+  renderer.drawText(SMALL_FONT_ID, body.x, footY,
+                    renderer.truncatedText(SMALL_FONT_ID, foot.c_str(), body.width - arrowW - 12).c_str());
+  renderer.drawText(SMALL_FONT_ID, body.x + body.width - arrowW, footY, arrow);
+  footerRect = Rect{body.x, footY, body.width, renderer.getLineHeight(SMALL_FONT_ID)};
   const auto hints =
-      mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), "", tr(STR_PREV_PAGE), tr(STR_NEXT_PAGE));
+      mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), tr(STR_AI_CHANGE), tr(STR_PREV_PAGE),
+                            tr(STR_NEXT_PAGE));
   GUI.drawButtonHints(renderer, hints.btn1, hints.btn2, hints.btn3, hints.btn4);
   renderer.displayBuffer();
 }

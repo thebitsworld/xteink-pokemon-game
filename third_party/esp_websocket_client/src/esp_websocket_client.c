@@ -22,6 +22,8 @@
 #include "esp_system.h"
 #include <errno.h>
 #include <arpa/inet.h>
+#include <sys/socket.h>
+#include <netinet/tcp.h>  // xteink-pokemon: TCP_NODELAY
 
 static const char *TAG = "websocket_client";
 
@@ -1245,6 +1247,16 @@ static void esp_websocket_client_task(void *pv)
             }
 #endif
             ESP_LOGD(TAG, "Transport connected to %s://%s:%d", client->config->scheme, client->config->host, client->config->port);
+            {
+                // xteink-pokemon: no Nagle. A voice frame (~2.7 KB as a TLS record) is a full segment and a short one;
+                // Nagle held the short one until the previous ACK, so each frame cost a round trip and the uplink fell
+                // behind real time (Gemini Live on the Metalio Plus: 1.5 s of speech sent every 2.1 s).
+                int sock = esp_transport_get_socket(client->transport);
+                int one = 1;
+                if (sock >= 0) {
+                    setsockopt(sock, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
+                }
+            }
 
             client->state = WEBSOCKET_STATE_CONNECTED;
             client->wait_for_pong_resp = false;

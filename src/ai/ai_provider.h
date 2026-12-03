@@ -16,7 +16,19 @@
 #include <string>
 #include <vector>
 
+// Answers read aloud need a speaker: built only where there is one (the Metalio Plus, beside the voice assistant).
+// Elsewhere (X4 Pro) Ask AI is text only, without the TTS code or the 90 s speech queue (~2.9 MB of PSRAM per job).
+#ifndef CROSSINK_AI_SPEAK
+#if CROSSINK_AI_VOICE
+#define CROSSINK_AI_SPEAK 1
+#else
+#define CROSSINK_AI_SPEAK 0
+#endif
+#endif
+
+#if CROSSINK_AI_SPEAK
 #include "ai_audio.h"
+#endif
 
 class AiProvider {
  public:
@@ -36,11 +48,13 @@ std::string AiRefreshModels(AiVendor v);
 
 /** Who reads `v`'s text answers aloud: itself, Claude's lender, or kCount for nobody. */
 AiVendor AiSpeakerFor(AiVendor v);
+#if CROSSINK_AI_SPEAK
 /** `text` read aloud by `voice` (Gemini or ChatGPT) into `out` at 16 kHz; blocks until queued. */
 bool AiSpeak(AiVendor voice, const std::string& text, PcmRing* out, const std::atomic<bool>* cancel, std::string* error);
 /** Words heard in 16 kHz `pcm` by `voice` (Gemini or ChatGPT); "" with `error` set on failure. */
 std::string AiTranscribe(AiVendor voice, const int16_t* pcm, size_t n, const std::atomic<bool>* cancel,
                          std::string* error);
+#endif
 /** The speaker can play here (the Metalio Plus). */
 bool AiCanSpeak();
 
@@ -56,6 +70,7 @@ class AiTextJob {
     std::string error;  // why it failed
     Phase phase = Phase::Connecting;
     bool speaking = false;
+    bool textDone = false;  // the whole answer is in (reading aloud may go on)
     int version = 0;  // counted up on every change
   };
   /** Start asking `vendor`; with `speak` the answer is also read aloud (when someone can). Null if it could not start. */
@@ -65,19 +80,39 @@ class AiTextJob {
   /** Stop asking and speaking (returns at once; the task ends soon after). */
   void Cancel() {
     cancel_ = true;
+#if CROSSINK_AI_SPEAK
     ring_.Clear();
+#endif
   }
+#if CROSSINK_AI_SPEAK
   ~AiTextJob() { speaker_.Stop(); }
+#endif
   /** Jobs whose task still runs (Bluetooth waits for them before it starts again: bt::resumeAfterWifi). */
   static bool AnyRunning() { return running_.load() > 0; }
 
  private:
+#if CROSSINK_AI_SPEAK
   AiTextJob() : ring_(16000 * 90) {}  // 90 s of speech queued at most (PSRAM)
+#else
+  AiTextJob() = default;
+#endif
   void Run(std::unique_ptr<AiProvider> provider, std::string system, std::vector<AiMessage> messages, AiVendor voice);
+#if CROSSINK_AI_SPEAK
+  // Reading aloud runs beside the text stream: Run() queues finished sentences, SpeakLoop() turns each into speech
+  // (an HTTPS request per sentence), so a slow voice never holds the text back.
+  void SpeakLoop(AiVendor voice);
+  std::mutex speak_mu_;
+  std::vector<std::string> speak_queue_;
+  std::atomic<bool> speak_done_{false};      // no more sentences will come
+  std::atomic<bool> speak_running_{false};
+#endif
+  std::weak_ptr<AiTextJob> self_;
   mutable std::mutex mu_;
   Snapshot snap_;
   std::atomic<bool> cancel_{false};
+#if CROSSINK_AI_SPEAK
   PcmRing ring_;
   AiSpeaker speaker_;
+#endif
   static std::atomic<int> running_;
 };

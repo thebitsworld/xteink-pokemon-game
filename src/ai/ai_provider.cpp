@@ -76,6 +76,7 @@ std::string NoKeyText(AiVendor v) {
          AiText(" key yet. Add one in Settings > AI.", ". Hãy thêm key trong Cài đặt > AI.");
 }
 
+#if CROSSINK_AI_SPEAK
 // Push all of `pcm` into `ring`, waiting for room (the speaker drains it).
 bool PushAll(PcmRing* ring, const int16_t* pcm, size_t n, const std::atomic<bool>* cancel) {
   size_t done = 0;
@@ -87,6 +88,7 @@ bool PushAll(PcmRing* ring, const int16_t* pcm, size_t n, const std::atomic<bool
   }
   return true;
 }
+#endif
 
 struct TaskArg {
   std::function<void()> fn;
@@ -132,7 +134,13 @@ std::unique_ptr<AiProvider> AiMakeProvider(AiVendor v, std::string* why) {
   return std::make_unique<DirectProvider>(v, cfg.Key(v), cfg.Model(v), cfg.Effort(v));
 }
 
-bool AiCanSpeak() { return plusaudio::available(); }
+bool AiCanSpeak() {
+#if CROSSINK_AI_SPEAK
+  return plusaudio::available();
+#else
+  return false;
+#endif
+}
 
 AiVendor AiSpeakerFor(AiVendor v) {
   if (!AiCanSpeak()) return AiVendor::kCount;
@@ -150,6 +158,7 @@ AiVendor AiSpeakerFor(AiVendor v) {
   }
 }
 
+#if CROSSINK_AI_SPEAK
 bool AiSpeak(AiVendor voice, const std::string& text, PcmRing* out, const std::atomic<bool>* cancel,
              std::string* error) {
   const std::string key = AiConfig::Get().Key(voice);
@@ -186,6 +195,7 @@ std::string AiTranscribe(AiVendor voice, const int16_t* pcm, size_t n, const std
   }
   return AiParseStt(voice, r.body, error);
 }
+#endif  // CROSSINK_AI_SPEAK
 
 bool AiRunTask(const char* name, int stack_bytes, std::function<void()> fn) {
   auto* arg = new (std::nothrow) TaskArg{std::move(fn)};
@@ -213,8 +223,11 @@ std::shared_ptr<AiTextJob> AiTextJob::Start(AiVendor vendor, const std::string& 
     *why = AiText("Not enough memory", "Không đủ bộ nhớ");
     return nullptr;
   }
+  job->self_ = job;
   const AiVendor voice = speak ? AiSpeakerFor(vendor) : AiVendor::kCount;
+#if CROSSINK_AI_SPEAK
   if (voice != AiVendor::kCount && job->ring_.Ok()) job->speaker_.Start(&job->ring_);
+#endif
   // The task holds the provider and a reference to the job until it ends.
   auto* raw = provider.release();
   ++running_;
@@ -232,18 +245,35 @@ std::shared_ptr<AiTextJob> AiTextJob::Start(AiVendor vendor, const std::string& 
 void AiTextJob::Run(std::unique_ptr<AiProvider> provider, std::string system, std::vector<AiMessage> messages,
                     AiVendor voice) {
   const int64_t t0 = esp_timer_get_time();
-  const bool tts = voice != AiVendor::kCount && speaker_.Running();
+#if CROSSINK_AI_SPEAK
+  bool tts = voice != AiVendor::kCount && speaker_.Running();
+  if (tts) {
+    speak_running_ = true;
+    std::shared_ptr<AiTextJob> self = self_.lock();
+    if (!self || !AiRunTask("ai_speak", 32 * 1024, [self, voice]() { self->SpeakLoop(voice); })) {
+      speak_running_ = false;
+      tts = false;
+    }
+  }
   SentenceSplitter splitter;
-  std::string speak_error;
-  auto speak_ready = [&]() {
-    // Each finished sentence is read as soon as it is there (the text keeps streaming meanwhile).
+  splitter.SetCommaCut(40);  // the first sentence early, at a comma, so the voice starts sooner
+  bool firstQueued = false;
+  auto queue_ready = [&]() {
     std::string s;
-    while (splitter.Pop(&s) && !cancel_.load()) {
-      if (speak_error.empty() && !AiSpeak(voice, AiPlainText(s), &ring_, &cancel_, &speak_error)) {
-        ESP_LOGW(TAG, "read aloud stopped: %s", speak_error.c_str());
+    while (splitter.Pop(&s)) {
+      {
+        std::lock_guard<std::mutex> lock(speak_mu_);
+        speak_queue_.push_back(AiPlainText(s));
+      }
+      if (!firstQueued) {
+        firstQueued = true;
+        splitter.SetCommaCut(200);
       }
     }
   };
+#else
+  (void)voice;  // no speaker here: text only
+#endif
   std::string error = AiWifiWait(&cancel_);
   if (error.empty() && !cancel_.load()) {
     {
@@ -261,18 +291,35 @@ void AiTextJob::Run(std::unique_ptr<AiProvider> provider, std::string system, st
             snap_.text = AiPlainText(raw);
             ++snap_.version;
           }
+#if CROSSINK_AI_SPEAK
           if (tts) {
             splitter.Push(delta);
-            speak_ready();
+            queue_ready();
           }
+#endif
         },
         &cancel_);
+#if CROSSINK_AI_SPEAK
     if (tts && !cancel_.load()) {
       const std::string rest = splitter.Flush();
-      if (!rest.empty() && speak_error.empty()) AiSpeak(voice, AiPlainText(rest), &ring_, &cancel_, &speak_error);
+      if (!rest.empty()) {
+        std::lock_guard<std::mutex> lock(speak_mu_);
+        speak_queue_.push_back(AiPlainText(rest));
+      }
     }
+#endif
   }
+  // The text is complete: shown now; Wi-Fi stays up (phase not Done yet) until the last sentence's speech came.
+  {
+    std::lock_guard<std::mutex> lock(mu_);
+    snap_.textDone = true;
+    ++snap_.version;
+  }
+#if CROSSINK_AI_SPEAK
+  speak_done_ = true;
+  while (speak_running_.load()) vTaskDelay(pdMS_TO_TICKS(50));
   speaker_.Finish();
+#endif
   {
     std::lock_guard<std::mutex> lock(mu_);
     snap_.error = cancel_.load() ? std::string() : error;
@@ -288,10 +335,47 @@ void AiTextJob::Run(std::unique_ptr<AiProvider> provider, std::string system, st
   --running_;
 }
 
+#if CROSSINK_AI_SPEAK
+void AiTextJob::SpeakLoop(AiVendor voice) {
+  std::string speak_error;
+  bool first = true;
+  while (!cancel_.load()) {
+    std::string sentence;
+    {
+      std::lock_guard<std::mutex> lock(speak_mu_);
+      // The first piece alone, so the voice starts soon. After it, every sentence already queued in one request
+      // (up to kSpeakJoinBytes): the text comes much faster than speech, and each request costs a TLS handshake and
+      // the vendor's synthesis time - one per sentence left gaps between sentences (owner's report on the Plus).
+      constexpr size_t kSpeakJoinBytes = 600;
+      while (!speak_queue_.empty()) {
+        std::string& next = speak_queue_.front();
+        if (!sentence.empty() && sentence.size() + 1 + next.size() > kSpeakJoinBytes) break;
+        if (!sentence.empty()) sentence += ' ';
+        sentence += next;
+        speak_queue_.erase(speak_queue_.begin());
+        if (first) break;
+      }
+    }
+    if (!sentence.empty()) first = false;
+    if (sentence.empty()) {
+      if (speak_done_.load()) break;
+      vTaskDelay(pdMS_TO_TICKS(30));
+      continue;
+    }
+    if (speak_error.empty() && !AiSpeak(voice, sentence, &ring_, &cancel_, &speak_error)) {
+      ESP_LOGW(TAG, "read aloud stopped: %s", speak_error.c_str());
+    }
+  }
+  speak_running_ = false;
+}
+#endif  // CROSSINK_AI_SPEAK
+
 AiTextJob::Snapshot AiTextJob::Get() const {
   std::lock_guard<std::mutex> lock(mu_);
   Snapshot s = snap_;
+#if CROSSINK_AI_SPEAK
   s.speaking = !speaker_.Idle() && (speaker_.Playing() || ring_.Size() > 0);
+#endif
   return s;
 }
 

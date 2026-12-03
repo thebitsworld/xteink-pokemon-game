@@ -10,6 +10,7 @@
 #include "CrossPointSettings.h"
 #include "DeviceCapabilities.h"
 #include "QuickActions.h"
+#include "components/InkTheme.h"
 
 namespace {
 constexpr StrId triggerLabels[] = {StrId::STR_NONE_OPT,
@@ -173,5 +174,8 @@ void QuickActionsActivity::loop() {
 
 void QuickActionsActivity::render(RenderLock&&) {
   renderer.clearScreen();
+  // xteink-pokemon: the status line and the page title behind the popup, so the screen is not blank white around it.
+  drawInkStatusBar(renderer);
+  ink::screenTitle(renderer, inkTheme(renderer), inkTheme(renderer).statusH, tr(STR_QUICK_ACTIONS));
   popup.processRender(renderer, mappedInput);
 }

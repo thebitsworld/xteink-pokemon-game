@@ -123,6 +123,9 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #endif
 #include "SilentRestart.h"
 #include "platform/PlusGlass.h"
+#if CROSSINK_TTS
+#include "audio/ReadAloudService.h"
+#endif
 #include "activities/settings/LanguageBundleDownloadActivity.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
@@ -165,7 +168,17 @@ ActivityManager activityManager(renderer, mappedInputManager);
 FontDecompressor fontDecompressor;
 SdCardFontSystem sdFontSystem;
 DictionaryRegistry dictionaryRegistry;
+#if defined(CROSSINK_EXTMEM_MALLOC_BYTES) && !defined(SIMULATOR)
+// In PSRAM on readers that have it (~2.2 KB of internal RAM), like the singletons behind extmemSingleton().
+FontCacheManager& fontCacheManager = *[] {
+  void* memory = heap_caps_malloc(sizeof(FontCacheManager), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (memory == nullptr) memory = heap_caps_malloc(sizeof(FontCacheManager), MALLOC_CAP_8BIT);
+  if (memory == nullptr) abort();
+  return new (memory) FontCacheManager(renderer.getFontMap(), renderer.getSdCardFonts());
+}();
+#else
 FontCacheManager fontCacheManager(renderer.getFontMap(), renderer.getSdCardFonts());
+#endif
 static unsigned long allowSleepAt = 0;
 static ButtonShortcutController buttonShortcutController;
 static unsigned long lastX4ProHomeKeyTapAt = 0;
@@ -1315,6 +1328,9 @@ void enterDeepSleep(bool fromTimeout) {
   // Commit to sleeping before goToSleep() runs the outgoing activity's onExit():
   // a WiFi activity would otherwise silentRestart() here and reboot instead.
   deepSleepInProgress = true;
+#if CROSSINK_TTS
+  READ_ALOUD.stop();  // before the speaker and the card go
+#endif
   bt::stopForSleep();
   [[maybe_unused]] const bool monochromeSleepFrame = activityManager.goToSleep(fromTimeout);
   trustedtime::note();
@@ -1876,8 +1892,9 @@ void setup() {
 #if CROSSINK_DESK
   // Back from a reset inside Desk's battery loop (the RTC watchdog): go on with it.
   if (deskpower::batteryRunArmed()) {
-    static DeskActivity deskBattery(renderer, mappedInputManager);
-    deskBattery.resumeBatteryFromBoot();
+    // On the heap (in PSRAM where there is some), not 1.2 KB of .bss for a path most boots never take.
+    static DeskActivity* const deskBattery = new DeskActivity(renderer, mappedInputManager);
+    deskBattery->resumeBatteryFromBoot();
   }
 #endif
 
@@ -2101,6 +2118,9 @@ void setup() {
   // Holding Back at power-on leaves Bluetooth off for this boot (an escape on
   // X3/X4, where its RAM can run short).
   if (!isNetworkResume) bt::begin(!mappedInputManager.isPressed(MappedInputManager::Button::Back));
+#if CROSSINK_TTS
+  readaloud::ReadAloudService::logBoot();
+#endif
 
 #ifndef SIMULATOR
   gpio.startButtonCapture();
@@ -2341,6 +2361,24 @@ void loop() {
     // doing active network/IO work and still need full CPU speed throughout.
     if (activityManager.needsFullPowerWhilePreventingSleep()) powerManager.setPowerSaving(false);
   }
+#if CROSSINK_TTS
+  {
+    // Reading aloud is work: the idle timer neither sleeps the device nor slows the CPU under it. Not without end:
+    // after three hours with no input (the listener asleep) it pauses and lets the device sleep. A paused session
+    // is not work.
+    constexpr unsigned long READ_ALOUD_UNATTENDED_MS = 3UL * 60UL * 60UL * 1000UL;
+    static unsigned long lastInputMs = millis();
+    if (userInputReceived) lastInputMs = millis();
+    READ_ALOUD.tick();
+    if (READ_ALOUD.isActive() && !READ_ALOUD.isPaused() && millis() - lastInputMs >= READ_ALOUD_UNATTENDED_MS) {
+      READ_ALOUD.pause();
+    }
+    if (READ_ALOUD.isSynthesizingOrPlaying()) {
+      lastActivityTime = millis();
+      powerManager.setPowerSaving(false);
+    }
+  }
+#endif
   if (userInputReceived) {
     activityManager.notifyUserInput();
   }

@@ -71,8 +71,10 @@ glyph tables are not: `EpdGlyph` is 16 bytes (w, h u8; advanceX, left, top, data
 - X4 Pro DIRAM: app .bss 43 + IRAM code 30 (Walnut hot path ~40 KB IRAM total), TinyUSB .bss 30 (USB Drive), btdm 21,
   FreeRTOS 20, spi_flash 19. Already in PSRAM: frame buffers, every malloc >= 256 B (`CROSSINK_EXTMEM_MALLOC_BYTES`),
   TLS (`CROSSINK_TLS_PSRAM`), NimBLE host (`CROSSINK_NIMBLE_HOST_PSRAM`), AI tasks. The prebuilt S3 framework has no
-  `CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY` and no `CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP`; Wi-Fi keeps 8 static RX +
-  8 static TX buffers (~26 KB) internal; no custom_sdkconfig on the X4 Pro (standing rule).
+  `CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY` and no `CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP`. Wi-Fi (corrected
+  2026-12-03): Arduino's `useStaticBuffers()` is false, so WiFiGeneric.cpp sets 0 static TX, 4 static RX (~6.4 KB)
+  and 32 + 32 dynamic RX/TX buffers taken from internal RAM during traffic - the likely cause of the 24-35 KB dips
+  during Ask AI's TLS. No custom_sdkconfig on the X4 Pro (standing rule).
 - Plus: S31 framework has `CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y`; extmem malloc 256 as the X4 Pro.
 - Internal task stacks: render task 16 KB (`ActivityManager::begin`), loop task 10 KB (`SET_LOOP_TASK_STACK_SIZE`),
   Game Boy emulator 12 KB, DeskNet 10 KB while Desk runs, fi_input 4 KB, ble-conn 4 KB, audio_io 4 KB (Plus).
@@ -93,6 +95,32 @@ Drive in, and Wi-Fi failed to start. epdiy held ~85 KB (two 128-line queues = 78
 queues in PSRAM behind a scan lock (see CLAUDE.md, 0a119e216): 129 KB free after boot, 43 KB internal left inside a
 xiaozhi session (Wi-Fi + TLS + WebSocket + I2S). Lowering the PSRAM malloc threshold 256 -> 32 B gained only 3 KB.
 The render task's stack cannot go to PSRAM (it reads flash through esp_partition_read).
+
+## Update 3 December 2026: TinyUSB trimmed on the X4 Pro, library audit
+
+`scripts/metalio_plus/trim_tinyusb.py` now runs for `pokemon-x4-pro` too (Xtensa's `-mlongcalls` accepted as the
+stub ABI flag): .dram0.bss 105.3 -> 79.5 KB; on the unit after boot with Bluetooth up 83 KB internal free, largest
+block 41-43 KB (58 / 31.7 before). USB Drive still works (8 MB copied and verified, eject -> restart -> COM back;
+writes ~0.42 MB/s, no earlier X4 Pro figure to compare).
+
+Link-map audit of the other libraries (X3 63adf9e23, X4 Pro b8ce7c1c9, Plus), ranked by internal RAM per effort:
+
+| # | Device | What | How | Risk |
+|---|---|---|---|---|
+| K | X4 Pro | Wi-Fi dynamic RX/TX buffers (32 + 32, internal, at run time) | `--wrap=esp_wifi_init`: 12-16 each, `rx_ba_win` 4, static RX 2; or point the Wi-Fi OSI malloc at PSRAM | low (slower Wi-Fi) / medium-high; measure with CMD:HEAP during Ask AI |
+| L | X4 Pro, Plus, X3 | `libespcoredump`: X4 Pro 2.7 KB RAM + 11 KB flash, Plus 2.2 KB, X3 12 KB flash; unused (crash_report.txt comes from HalSystem) | archive trim + stubs like TinyUSB (S3/S31); `CONFIG_ESP_COREDUMP_ENABLE_TO_NONE` on the X3 | medium: force a crash and check crash_report.txt |
+| M | X4 Pro, X3 | NimBLE pools: EXT_ADV `ble_adv_reattempt` 1.9 KB, ATT prepared-write entries 0.8 KB | drop `CONFIG_BT_NIMBLE_EXT_ADV` if remotes advertise legacy; `MYNEWT_VAL_BLE_ATT_SVR_MAX_PREP_ENTRIES=1`, `..._QUEUED_WRITE=0` | low; re-test pairing |
+| N | X3 | lwIP IPv6 (~18 KB flash, ~1 KB RAM), PPP 3 KB, NAPT 4 KB | `[firmware_tuned]` custom_sdkconfig | low-medium |
+| O | X4 Pro, Plus | App singletons in internal .bss/.data (~21 KB): I18n 3.8, `UiAppThemeDetail::tokenSlots` 3.4, TouchRegistry 2.6, fontCacheManager 2.2, BleKeyboardHost 2.2, UITheme 2.0, PluginEvents 1.6, deskBattery 1.2, SDCardManager 1.2 | allocate on the heap at start (>= 256 B goes to PSRAM) | low; nothing for the X3 |
+| P | Plus | EpdiyLcd waveform tables 23 KB internal | PSRAM at init | medium (read while scanning) |
+| Q | all | WiFiProv/protocomm, espnow, smartconfig, Ethernet, AsyncUDP (~15-17 KB flash) | archive trim | low gain |
+
+Owner's order (2026-12-03): O first, then C, K, L, M (N not chosen). Done the same day (aed4e2724..d4fe9b7f4):
+O (X4 Pro .bss/.data -18.8 KB), K (cap 16), L (X4 Pro/Plus `scripts/stub_coredump.py`, X3 sdkconfig), M (prepared
+writes only; EXT_ADV kept for BT5 remotes), C (X3: IRAM text 48.7 -> 38.4 KB, data+bss -4.7 KB, ~15 KB more heap;
+`CONFIG_LIBC_MISC_IN_IRAM` stayed y). Measured after boot: X4 Pro 58 -> 105.5 KB internal free (largest block
+31.7 -> 63.5 KB), Plus 168.7 -> 191 KB. X4 Pro 4 MB web upload 178 KB/s before and after K. The owner's X3 runs
+d4fe9b7f4 from the SD card: reading, Bluetooth, sleep/wake, Wi-Fi and Lua apps fine.
 
 ## Options
 

@@ -67,7 +67,7 @@ std::string addBmpSuffix(const std::string& path, const char* suffix) {
 }
 }  // namespace
 
-UITheme UITheme::instance;
+UITheme& UITheme::getInstance() { return extmemSingleton<UITheme>(); }
 
 UITheme::UITheme() : currentMetrics(&InkdexMetrics::defaults), currentTheme(std::make_unique<InkdexTheme>()) {
   // Static construction must not log or depend on cross-TU serial initialization;

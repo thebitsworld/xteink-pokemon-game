@@ -1031,7 +1031,15 @@ TextSelectionOverlay::Layout DictionaryWordSelectActivity::touchSelectionLayout(
   if (endWord) {
     layout.end = TextSelectionOverlay::handle(safe, lastRect, endWord->isRtl, false);
   }
-  if (!touchDragLookup_) TextSelectionOverlay::placeActions(renderer, layout, firstRect, lastRect, touchLookupEnabled_);
+  if (!touchDragLookup_) {
+#if CROSSINK_AI
+    constexpr bool aiBuilt = true;
+#else
+    constexpr bool aiBuilt = false;
+#endif
+    TextSelectionOverlay::placeActions(renderer, layout, firstRect, lastRect, touchLookupEnabled_,
+                                       aiBuilt && hasPendingClippingRequest_);
+  }
   return layout;
 }
 
@@ -1042,7 +1050,10 @@ void DictionaryWordSelectActivity::drawTouchSelection() const {
 void DictionaryWordSelectActivity::performTouchSelectionAction(const int action) {
   RenderLock lock(*this);
   if (action == TextSelectionOverlay::lookupAction && !touchLookupEnabled_) return;
-  if (action == TextSelectionOverlay::clipAction && !hasPendingClippingRequest_) return;
+  if ((action == TextSelectionOverlay::clipAction || action == TextSelectionOverlay::aiAction) &&
+      !hasPendingClippingRequest_) {
+    return;
+  }
   touchSelectionActive_ = false;
   forceFullRepaintOnNextRender();
   if (action == TextSelectionOverlay::lookupAction) {
@@ -1053,6 +1064,11 @@ void DictionaryWordSelectActivity::performTouchSelectionAction(const int action)
     lock.unlock();
     controller.lookupOrPopup(phrase, wordCount);
   } else if (action == TextSelectionOverlay::clipAction) {
+    pendingClippingRequest_.intent = DictionaryClippingRequest::Intent::Clip;
+    finishWithClippingRequest();
+  } else if (action == TextSelectionOverlay::aiAction) {
+    // The reader resolves the range to text, then offers Explain / Translate / Summarize (EpubReaderActivity).
+    pendingClippingRequest_.intent = DictionaryClippingRequest::Intent::AskAi;
     finishWithClippingRequest();
   }
 }

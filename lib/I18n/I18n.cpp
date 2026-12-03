@@ -61,10 +61,7 @@ void I18n::selectBuiltin(Language language) {
   std::strcpy(active_.keyboard, LANGUAGE_CODES[index]);
   active_.rtl = language == Language::HE || language == Language::AR || language == Language::FA;
 }
-I18n& I18n::getInstance() {
-  static I18n instance;
-  return instance;
-}
+I18n& I18n::getInstance() { return extmemSingleton<I18n>(); }
 const char* I18n::get(StrId id) const {
   const size_t index = static_cast<size_t>(id);
   if (index >= KEY_COUNT) return "???";

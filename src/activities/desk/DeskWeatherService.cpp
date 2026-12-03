@@ -81,11 +81,9 @@ Result wifiUp(bool& started) {
 #endif
   if (hasActiveStationWifiConnection()) return Result::Ok;
   if (!wifictl::allowed()) return Result::WifiFailed;  // switched off in Settings
-  const std::string ssid = WIFI_STORE.getLastConnectedSsid();
-  const auto credential = ssid.empty() ? std::nullopt : WIFI_STORE.findCredential(ssid);
+  const auto credential = wifictl::beginSavedNetwork();
   if (!credential) return Result::NoSavedWifi;
-  WiFi.mode(WIFI_STA);
-  WiFi.begin(credential->ssid.c_str(), credential->password.c_str());
+  const std::string& ssid = credential->ssid;
   started = true;
   const uint32_t t0 = millis();
   while (!hasActiveStationWifiConnection() && millis() - t0 < kWifiTimeoutMs && !cancelled()) delay(50);

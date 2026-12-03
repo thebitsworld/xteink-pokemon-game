@@ -32,9 +32,13 @@ class AiAnswerActivity final : public Activity {
   bool wifiStarted = false;
   bool doneSeen = false;
   int seenVersion = -1;
+  size_t shownTextLen = 0;     // how much of the answer the page shows (whole sentences while it streams)
+  bool shownComplete = false;
   uint32_t lastDrawMs = 0;
   std::string text;    // what the page shows: the answer, or a status / error line
-  std::string footer;  // "Answered by Claude · claude-haiku-5-5"
+  std::string footer;  // "Answered by Claude · claude-haiku-5-5 ›" (tap: change AI)
+  std::string picked;  // aiPickSummary when the question was asked
+  Rect footerRect;
   std::vector<std::string> lines;
   std::vector<size_t> starts;
   size_t page = 0, nextOffset = 0;
@@ -42,6 +46,8 @@ class AiAnswerActivity final : public Activity {
   Rect header, body;
   ButtonNavigator navigator;
 
+  void startJob();
+  void openPicker();
   void setText(std::string value);
   void layout();
   void turn(int direction);

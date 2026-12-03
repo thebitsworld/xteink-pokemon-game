@@ -10,6 +10,9 @@
 #include <Memory.h>
 #endif
 
+template <typename T>
+T& extmemSingleton();  // lib/Memory/Memory.h
+
 class I18n {
  public:
   static I18n& getInstance();
@@ -86,6 +89,8 @@ class I18n {
   void benchmark() const;
 
  private:
+  template <typename T>
+  friend T& extmemSingleton();
   I18n();
   void selectBuiltin(Language language);
   LangStrings builtin_;

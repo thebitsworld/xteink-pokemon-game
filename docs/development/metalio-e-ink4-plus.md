@@ -70,13 +70,80 @@ The last standby is printed 10, 30 and 60 s after the wake (`Plus standby report
 asleep, wake cause, result, timer and stray wakes). Measured 30/11: Power wake by EXT1, about 1 s to the page, no
 flash. Still to measure: standby current over a night, and how often a slice ends on a stray wake.
 
-Left out for now: Bluetooth (NimBLE-Arduino does not build on IDF 6), the Game Boy (its IRAM hot path
-and speed presets are S3/UC8279-specific; the per-pixel pulse scan below is the real goal there), the
-charger/gauge writes the reader keeps behind flags, the user VCOM setting, USB Drive.
+Left out for now: the Game Boy (its IRAM hot path and speed presets are S3/UC8279-specific; the per-pixel pulse
+scan below is the real goal there), the charger/gauge writes the reader keeps behind flags, the user VCOM setting.
+Bluetooth (on IDF's own NimBLE host through `NimBLEIdf`) and USB Drive came later (2026-12-01/02).
 
 **Installing.** The unit must already be on the two-slot table (the reader's `scripts/plus/plus.py
 two-slots`, over the cable, once). Never write a full flash image or erase flash: NVS holds the panel's
 VCOM calibration.
+
+### Read aloud (offline TTS)
+
+Ported from EchoPoint (hva-org/echopoint, `feat/metalio-eink4-plus` a4238f4), Plus only (`-DCROSSINK_TTS=1` in
+`pokemon-metalio-plus`). Reader drawer > More: Start / Pause / Resume read aloud, Stop, Go to reading position (shown
+when the view left the speech), Read aloud settings (voice Auto / English / Vietnamese / Vietnamese + English, size
+S or M, speed 0.75x-2x, highlight underline / light shade / dark shade / off). Auto reads a book tagged (or written
+in) Vietnamese with the Vietnamese + English voice, anything else with the English one.
+
+- **Files on the card**: EchoPoint's release zip folder as is: `/voices/vtts-*.vtts` (six voices) and
+  `/voices/lex_en.bin` (1.86 MB English word list, needed by the English and Vietnamese + English voices only). No
+  flash import: the voice and the word list are read into 16-byte aligned PSRAM when a session starts (a few
+  seconds) and freed when it ends.
+- **Code**: engine in `third_party/vtts`, `third_party/sonic`, `third_party/ReadAloudText`
+  ([README](../../third_party/vtts/README.xteink-pokemon.md)); service `src/audio/ReadAloudService.*` (synthesis task
+  on core 0, vtts's PIE worker on core 1 at priority 1, output task feeding `plusaudio` with 0.4 s queued); reader side
+  `src/activities/reader/ReadAloudReader.*`, `ReadAloudPageWords.*`, `ReadAloudSettingsActivity.*`; settings
+  `readAloudVoice/VoiceSize/Speed/Highlight` (category-less, on the web settings page too).
+- **Behaviour**: starts at the page shown, a sentence at a time; the page turns when the speech reaches the next
+  page; a page turn by hand only moves the view. Sentences come from the chapter on screen only; at a chapter's end the
+  follower opens the next chapter. Reading goes on under the drawer and the settings, stops when the book closes or
+  the reader sleeps; while it speaks the idle timer does not sleep the reader (paused after 3 h without input). The
+  AI's spoken answers and the voice assistant stop it before they take the speaker.
+- **Measured on the unit (2026-12-03)**, English S voice, 1x, an English EPUB: load 3 s (model 1.2 MB, word list
+  1.86 MB, arena 1.2 MB, about 4.8 MB of PSRAM in all); internal RAM about 106 KB free while it speaks; 34 sentences,
+  no underrun. The highlight repaints cost the synthesis: `rtf` (synthesis time / speech time) is about 0.45 while
+  the drawer covers the page and 0.85-0.95 with a repaint per sentence, and the speaker's I2S blocks arrive 40-46 ms
+  late during each repaint. 1x keeps up; faster speeds with the highlight on may not. Not yet judged by ear (stutter
+  during a repaint), and not tried with Vietnamese books or the M voices. Without `/voices/` the screen says which
+  file to copy.
+
+### USB Drive
+
+Library > More > File Transfer > USB Drive: the card as a disk on the PC (Arduino TinyUSB MSC on the S31's OTG,
+`lib/hal/PlusUsbRoute.h`). The prebuilt TinyUSB is trimmed at link time to the MSC class
+(`scripts/metalio_plus/trim_tinyusb.py`, 41 KB of internal RAM back). Measured 2026-12-03: the drive appears in
+about 2.5 s, 12.6 MB copied in 5.8 s, eject -> restart -> COM port back in 2 s to 45 s (Windows' re-enumeration
+varies). An eject that Windows sends again succeeds, and after it the card reports no medium (SDK `UsbMassStorage`,
+marked `xteink-pokemon:`). "The drive is busy" on the first eject comes from Windows (an Explorer window on the
+drive, a flush still running), not from the reader.
+
+### Side keys and the speaker volume
+
+The two side keys are Up/Down (TCA9555 P1.0/P1.1). In a book they turn pages, or step the speaker volume by 10%
+with Settings > Controls > Side buttons > "Side keys in a book: Volume" (`plusSideButtons`,
+`ReaderButtonShortcuts`; no toast yet). The quick panel (top-edge swipe) has a volume slider with -/+; Settings >
+System > Device > Speaker volume holds the value. The AI screens use Up/Down as volume keys too.
+
+### AI on the Plus
+
+Ask AI (text; Gemini, ChatGPT, Claude) reads its answers aloud through cloud TTS; the voice assistant (Apps >
+AI assistant, or Ask AI > "Talk to the assistant about this page") talks through xiaozhi, Gemini Live, OpenAI
+Realtime or Claude with a borrowed voice. Both share one system prompt (`AiSystemPrompt` in `lib/AiCore`): no length
+cap, full diacritics, no greeting, CJK only romanised (the UI fonts have no CJK). Tried 2026-12-03:
+
+- **xiaozhi reads a book.** xiaozhi.me holds its own role prompt; the device only gives MCP tools, so tool
+  descriptions and results carry the reading rules. `get_current_page` returns the open page; with part "next" the
+  EPUB's text from right after the page's last words (`aitools::loadAfterPage`), then part by part into the next
+  chapters. xiaozhi calls "next" by itself and read three minutes on without a word from the user. Until 48ac64b7b the
+  device never answered xiaozhi's MCP messages at all (a branch-order bug), so no tool ever worked with xiaozhi.
+- **Weak Wi-Fi.** A voice send over 5 s ends the session with "The network is too slow" (one frame once took 3.5 s
+  and the session then sat ~50 s, looking frozen). Gaps of up to ~10 s inside an answer came from the xiaozhi server.
+- **Answers read aloud** redraw the page at most every 3 s while speaking (each refresh stalls audio and network
+  ~0.7 s) and send the queued sentences in one TTS request. Not yet judged by ear.
+- Gemini quotas: `gemini-flash-latest` answered 503 (overloaded) at times; `gemini-flash-lite-latest` worked. Live
+  (voice) models are a separate list; flash-lite is not one.
+- Test builds (`CROSSINK_SERIAL_INPUT`) log each tool call and what xiaozhi heard and said (`[VDIAG]` lines).
 
 ### Flashing and the first test
 
@@ -111,6 +178,11 @@ Checks on the unit, in this order (stop at the first failure and keep the log):
 
 Going back: `flash_plus.py ... restore plus-<mac>.bin` writes the backup back whole (same unit only), or flash a
 thebitsworld/reader build the same way it was installed.
+
+**Flash only an idle unit.** The Plus has no switched SD rail: a reset (esptool's, after a flash) while the card is
+busy can leave it answering nothing (`send_if_cond returned 0x109`, "SD card error" at every boot) until the card is
+taken out and put back (2026-12-03, flashed while the owner was using the reader). Bring it to Home first, and stop
+any `flash_plus.py log` capture: it holds the port ("Access is denied").
 
 ## The device
 

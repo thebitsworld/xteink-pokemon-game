@@ -1298,11 +1298,20 @@ void SettingsActivity::loop() {
     return;
   }
 
-  // Buttons walk the tab band (index 0) plus the rows (1..settingsCount).
-  const auto moveSelection = [this](int index, const bool forward) {
-    while (index > 0 && index <= settingsCount && (*currentSettings)[index - 1].type == SettingType::SECTION_HEADER) {
-      index = forward ? ButtonNavigator::nextIndex(index, settingsCount + 1)
-                      : ButtonNavigator::previousIndex(index, settingsCount + 1);
+  // Buttons walk the rows (1..settingsCount) and wrap around at either end (xteink-pokemon: index 0 was the old tab
+  // band, which the Inkdex UI never draws; wrapping through it left no row selected going down and stuck on the
+  // first row going up).
+  const auto wrapRow = [this](const int index) {
+    if (index < 1) return settingsCount;
+    if (index > settingsCount) return 1;
+    return index;
+  };
+  const auto moveSelection = [this, &wrapRow](int index, const bool forward) {
+    if (settingsCount <= 0) return;
+    index = wrapRow(index);
+    for (int guard = 0; guard < settingsCount && (*currentSettings)[index - 1].type == SettingType::SECTION_HEADER;
+         ++guard) {
+      index = wrapRow(forward ? index + 1 : index - 1);
     }
     selectedSettingIndex = index;
     showSettingSelection = true;
@@ -1316,12 +1325,7 @@ void SettingsActivity::loop() {
   const auto up = mappedInput.menuButton(MappedInputManager::Button::Up);
   const auto down = mappedInput.menuButton(MappedInputManager::Button::Down);
   const auto navigateRows = [this, &moveSelection](const bool forward) {
-    const int index = isFileBrowserView()
-                          ? (forward ? (selectedSettingIndex >= settingsCount ? 1 : selectedSettingIndex + 1)
-                                     : (selectedSettingIndex <= 1 ? settingsCount : selectedSettingIndex - 1))
-                          : (forward ? ButtonNavigator::nextIndex(selectedSettingIndex, settingsCount + 1)
-                                     : ButtonNavigator::previousIndex(selectedSettingIndex, settingsCount + 1));
-    moveSelection(index, forward);
+    moveSelection(forward ? selectedSettingIndex + 1 : selectedSettingIndex - 1, forward);
   };
   const bool classicNavigation = SETTINGS.menuNavigation == CrossPointSettings::MENU_NAV_CLASSIC;
   const auto previousButtons =
@@ -1554,9 +1558,10 @@ void SettingsActivity::toggleCurrentSetting() {
         startActivityForResult(std::make_unique<KOReaderSettingsActivity>(renderer, mappedInput), resultHandler);
         break;
       case SettingAction::Plugins: {
-        static constexpr StrId OPTIONS[] = {StrId::STR_ENABLED, StrId::STR_DISABLED, StrId::STR_CANCEL};
-        optionPopup.show(StrId::STR_PLUGINS, OPTIONS, 3, SETTINGS.pluginsEnabled ? 0 : 1, [this](const int idx) {
-          if (idx == 2) return;
+        // Back (or a tap outside) dismisses the popup; "Cancel" as a third radio read like a setting value.
+        static constexpr StrId OPTIONS[] = {StrId::STR_ENABLED, StrId::STR_DISABLED};
+        optionPopup.show(StrId::STR_PLUGINS, OPTIONS, 2, SETTINGS.pluginsEnabled ? 0 : 1, [this](const int idx) {
+          if (idx < 0 || idx > 1) return;
           SETTINGS.pluginsEnabled = idx == 0 ? 1 : 0;
           pluginevents::refreshSubscriptions();
           if (SETTINGS.pluginsEnabled) SETTINGS.pluginHubPromptHidden = 0;

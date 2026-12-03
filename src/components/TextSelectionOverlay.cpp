@@ -35,10 +35,11 @@ constexpr int kPointerInsetTip = 5;
 constexpr int kSelectionGap = 6;
 
 const char* label(int index) {
-  static constexpr StrId labels[] = {StrId::STR_LOOKUP_SHORT, StrId::STR_CLIP};
+  static constexpr StrId labels[] = {StrId::STR_LOOKUP_SHORT, StrId::STR_HIGHLIGHT, StrId::STR_ASK_AI};
   return I18n::getInstance().get(labels[index]);
 }
 
+// Ask AI has no icon: with it the bar shows labels only.
 const freeink::Icon& icon(int index) {
   return index == lookupAction ? icon_selection_lookup_24 : icon_selection_clip_24;
 }
@@ -108,24 +109,26 @@ const Handle* handleAt(const Layout& layout, const int x, const int y) {
 }
 
 void placeActions(const GfxRenderer& renderer, Layout& layout, Rect firstWord, Rect lastWord,
-                  const bool lookupAvailable) {
+                  const bool lookupAvailable, const bool aiAvailable) {
   for (auto& action : layout.actions) action = {};
   layout.bar = {};
   layout.showPointer = false;
-  layout.showIcons = true;
+  layout.showIcons = !aiAvailable;
   const auto safe = safeArea(renderer);
   if (safe.empty()) return;
   if (firstWord.empty()) firstWord = lastWord;
   if (lastWord.empty()) lastWord = firstWord;
 
   const int font = uiScaleSpec().bodyFontId;
-  const bool visible[actionCount] = {lookupAvailable, true};
+  const bool visible[actionCount] = {lookupAvailable, true, aiAvailable};
   int widths[actionCount] = {};
   int total = 0;
   for (int i = 0; i < actionCount; ++i) {
     if (!visible[i]) continue;
     const int labelWidth = renderer.getTextWidth(font, label(i), EpdFontFamily::BOLD);
-    widths[i] = std::max(kSegmentMinWidth, kSegmentPaddingX * 2 + kIconSize + kIconGap + labelWidth);
+    const int iconWidth = layout.showIcons ? kIconSize + kIconGap : 0;
+    widths[i] = std::max(layout.showIcons ? kSegmentMinWidth : kSegmentMinWidth * 3 / 4,
+                         kSegmentPaddingX * 2 + iconWidth + labelWidth);
     total += widths[i];
   }
   // Long translations shrink the segments evenly and wrap to two lines.

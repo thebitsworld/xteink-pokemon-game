@@ -15,8 +15,10 @@
 #include <esp_http_client.h>
 #include <esp_log.h>
 #include <esp_timer.h>
+#include <esp_rom_sys.h>
 
 #include "WifiControl.h"
+#include "network/WifiPowerSaveGuard.h"
 #include "WifiCredentialStore.h"
 
 #define TAG "AiNet"
@@ -59,6 +61,7 @@ AiHttpResult AiHttp(const AiRequest& r, const std::function<bool(const char*, si
                     const std::atomic<bool>* cancel, int idle_ms, size_t max_body) {
     AiHttpResult res;
     const int64_t t0 = esp_timer_get_time();
+    WifiPowerSaveGuard noPowerSave;  // streamed answers and speech arrive in bursts: no modem sleep while they do
     ESP_LOGI(TAG, "%s %s (%u bytes, internal heap %u)", r.method.c_str(), AiLogUrl(r.url).c_str(),
              static_cast<unsigned>(r.body.size()), static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
     esp_http_client_config_t cfg = {};
@@ -221,6 +224,15 @@ void AiWebSocket::OnEvent(void* arg, const char* base, int32_t id, void* data) {
             self->partial_.data.append(e->data_ptr, e->data_len);
         }
         const bool frame_done = e->payload_offset + e->data_len >= e->payload_len;
+#if CROSSINK_SERIAL_INPUT
+        { // test builds: when each piece of a received message comes in
+            static int64_t last_us = 0;
+            const int64_t now = esp_timer_get_time();
+            esp_rom_printf("[VDIAG %lu] ws rx %d B at %d of %d (+%d ms)\n", (unsigned long)(now / 1000), e->data_len,
+                           e->payload_offset, e->payload_len, last_us ? (int)((now - last_us) / 1000) : -1);
+            last_us = now;
+        }
+#endif
         if (frame_done && e->fin) {
             if (self->queued_bytes_ + self->partial_.data.size() <= kMaxWsQueue) {
                 self->queued_bytes_ += self->partial_.data.size();
@@ -265,7 +277,11 @@ bool AiWebSocket::Connect(const std::string& url, const AiHeaders& headers, int 
     cfg.network_timeout_ms = 10000;
     cfg.reconnect_timeout_ms = 10000;
     cfg.ping_interval_sec = 10;
-    cfg.pingpong_timeout_sec = 25; // no pong that long: the network is gone
+    cfg.pingpong_timeout_sec = 25;
+    // A long spoken answer queues seconds of audio ahead of the pong (the server talks faster than a slow link
+    // carries), so a missing pong closed a working session (Gemini Live, 2026-12-02). A dead link still ends in a
+    // send or read timeout.
+    cfg.disable_pingpong_discon = true;
     auto client = esp_websocket_client_init(&cfg);
     if (client == nullptr) {
         *error = AiText("Not enough memory for the WebSocket", "Không đủ bộ nhớ cho WebSocket");
@@ -289,16 +305,21 @@ bool AiWebSocket::Connect(const std::string& url, const AiHeaders& headers, int 
     return true;
 }
 
+// A panel refresh holds both cores at the top priority for ~0.7 s on the Plus (epdiy's feeders), above the Wi-Fi task:
+// frames are lost and TCP's retransmission backs off for seconds. A 5 s send limit closed the session after a refresh
+// (Gemini Live, 2026-12-02); this one rides that out.
+constexpr int kWsSendTimeoutMs = 20000;
+
 bool AiWebSocket::SendText(const std::string& text) {
     if (client_ == nullptr || !connected_) return false;
     return esp_websocket_client_send_text(static_cast<esp_websocket_client_handle_t>(client_), text.data(),
-                                          static_cast<int>(text.size()), pdMS_TO_TICKS(5000)) >= 0;
+                                          static_cast<int>(text.size()), pdMS_TO_TICKS(kWsSendTimeoutMs)) >= 0;
 }
 
 bool AiWebSocket::SendBinary(const void* data, size_t len) {
     if (client_ == nullptr || !connected_) return false;
     return esp_websocket_client_send_bin(static_cast<esp_websocket_client_handle_t>(client_),
-                                         static_cast<const char*>(data), static_cast<int>(len), pdMS_TO_TICKS(5000)) >= 0;
+                                         static_cast<const char*>(data), static_cast<int>(len), pdMS_TO_TICKS(kWsSendTimeoutMs)) >= 0;
 }
 
 bool AiWebSocket::Pop(Msg* out, int timeout_ms) {
@@ -336,12 +357,8 @@ std::string AiWifiBegin(bool* started) {
     if (WiFi.status() == WL_CONNECTED) return {};
     if (!wifictl::allowed()) return AiText("Wi-Fi is off: turn it on in Settings > System",
                                            "Wi-Fi đang tắt: bật trong Cài đặt > Hệ thống");
-    const std::string ssid = WIFI_STORE.getLastConnectedSsid();
-    const auto credential = ssid.empty() ? std::nullopt : WIFI_STORE.findCredential(ssid);
-    if (!credential) return AiText("No saved Wi-Fi network: join one in Settings first",
-                                   "Chưa có Wi-Fi đã lưu: hãy kết nối một mạng trong Cài đặt");
-    WiFi.mode(WIFI_STA);
-    WiFi.begin(credential->ssid.c_str(), credential->password.c_str());
+    if (!wifictl::beginSavedNetwork()) return AiText("No saved Wi-Fi network: join one in Settings first",
+                                                     "Chưa có Wi-Fi đã lưu: hãy kết nối một mạng trong Cài đặt");
     *started = true;
     return {};
 }

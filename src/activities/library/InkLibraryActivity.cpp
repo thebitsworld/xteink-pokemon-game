@@ -406,7 +406,15 @@ void InkLibraryActivity::moveFocus(const int delta) {
     return;
   }
   if (next >= static_cast<int>(page.size())) {
-    if (pageStart + perPage < count()) movePage(1);
+    if (pageStart + perPage < count()) {
+      movePage(1);
+    } else {
+      // Down from the last book wraps to the first filter chip (Up from the first chip comes back here).
+      pageStart = 0;
+      focus = 0;
+      chipFocus = 0;
+      requestUpdate();
+    }
     return;
   }
   focus = next;
@@ -642,13 +650,20 @@ void InkLibraryActivity::loop() {
     return;
   }
   if (chipFocus >= 0) {
-    // Chip row: Up/Down pick (Down past the last one goes to the covers), Confirm applies.
+    // Chip row: Up/Down pick (Down past the last one goes to the covers, Up from the first wraps to the last book),
+    // Confirm applies.
     const int chips = inkTheme(renderer).touch ? 4 : 5;
     if (mappedInput.wasReleased(Button::Up) || mappedInput.wasReleased(Button::PageBack)) {
       if (chipFocus > 0) {
         --chipFocus;
-        requestUpdate();
+      } else if (count() > 0) {
+        chipFocus = -1;
+        pageStart = ((count() - 1) / perPage) * perPage;
+        focus = count() - 1 - pageStart;
+      } else {
+        chipFocus = chips - 1;
       }
+      requestUpdate();
     } else if (mappedInput.wasReleased(Button::Down) || mappedInput.wasReleased(Button::PageForward)) {
       if (chipFocus + 1 < chips) {
         ++chipFocus;
@@ -679,6 +694,18 @@ void InkLibraryActivity::loop() {
       confirmHeld = false;
     } else {
       openBook(focus);
+    }
+    return;
+  }
+  // A held side key turns a page (the grid can hold many pages); a short press moves one book.
+  if (const int step = inkSidePageStep(mappedInput, sidePager)) {
+    if (step != INK_TAB_SWALLOWED && count() > 0) {
+      // Pages wrap: past the last page comes the first, before the first the last.
+      const int pages = (count() + perPage - 1) / perPage;
+      const int nextPage = (pageStart / perPage + step + pages) % pages;
+      pageStart = nextPage * perPage;
+      focus = 0;
+      requestUpdate();
     }
     return;
   }

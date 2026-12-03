@@ -139,9 +139,12 @@ public:
     bool Pop(std::string* sentence);
     /** What is left (the stream ended). */
     std::string Flush();
+    /** Text without an end mark is cut at a comma past this many bytes (default 200). */
+    void SetCommaCut(size_t bytes) { comma_cut_ = bytes; }
 
 private:
     std::string buf_;
+    size_t comma_cut_ = 200;
 };
 
 /** Linear sample rate conversion of a stream (16 kHz mic to 24 kHz, 24 kHz voices to 16 kHz). */
@@ -263,16 +266,19 @@ bool XzParse(const std::string& json, XzMessage* out);
 // ---- Live voice: Gemini Live and ChatGPT Realtime ----------------------------------
 
 struct LiveEvent {
-    enum class Kind { kReady, kUserText, kAnswerText, kAudio, kTurnDone, kToolCall, kInterrupted, kError };
+    enum class Kind { kReady, kUserText, kAnswerText, kAudio, kTurnDone, kToolCall, kInterrupted, kError, kResume };
     Kind kind = Kind::kError;
-    std::string text;          // transcript piece, error
+    std::string text;          // transcript piece, error; kResume: the session resumption handle
     std::vector<int16_t> pcm;  // kAudio: 24 kHz mono
     std::string call_id, name; // kToolCall
     aijson::Node args;
     bool final = false;        // kUserText: the whole utterance
 };
 
-std::string GlSetup(const std::string& model, const std::string& system, bool tools);
+/** Gemini Live setup, with session resumption: `resume_handle` (from a kResume event) carries the conversation on in a
+ * new connection. */
+std::string GlSetup(const std::string& model, const std::string& system, bool tools,
+                    const std::string& resume_handle = std::string());
 std::string GlActivity(bool start);
 std::string GlAudio(const int16_t* pcm16k, size_t n);
 std::string GlToolResponse(const std::string& id, const std::string& name, const std::string& result);

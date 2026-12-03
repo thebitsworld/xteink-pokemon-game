@@ -1,5 +1,7 @@
 #include "TouchRegistry.h"
 
+#include <Memory.h>
+
 #if CROSSINK_APP_CAP_TOUCH
 
 namespace {
@@ -8,10 +10,7 @@ bool contains(const Rect& rect, const int x, const int y) {
 }
 }  // namespace
 
-TouchRegistry& TouchRegistry::getInstance() {
-  static TouchRegistry instance;
-  return instance;
-}
+TouchRegistry& TouchRegistry::getInstance() { return extmemSingleton<TouchRegistry>(); }
 
 void TouchRegistry::beginFrame() {
   if (!enabled_) return;

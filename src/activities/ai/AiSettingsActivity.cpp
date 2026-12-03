@@ -37,8 +37,11 @@ struct AiSettingsActivity::Refresh {
   std::string result;  // "" when every list came
 };
 
-AiSettingsActivity::AiSettingsActivity(GfxRenderer& renderer, MappedInputManager& input)
-    : Activity("AiSettings", renderer, input), uiTarget(makeUiTarget(renderer)), app(uiTarget, uiTarget.deviceContext()) {}
+AiSettingsActivity::AiSettingsActivity(GfxRenderer& renderer, MappedInputManager& input, const Mode mode)
+    : Activity("AiSettings", renderer, input),
+      mode(mode),
+      uiTarget(makeUiTarget(renderer)),
+      app(uiTarget, uiTarget.deviceContext()) {}
 
 void AiSettingsActivity::onEnter() {
   Activity::onEnter();
@@ -68,12 +71,33 @@ void AiSettingsActivity::rebuildRows() {
     subtitles.push_back(std::move(subtitle));
   };
   const AiConfig& cfg = AiConfig::Get();
+  if (mode == Mode::PickVoice) {
+    // The assistant: who talks, and its live model (Claude answers with its text model and a borrowed voice).
+    const AiVendor voice = cfg.Provider();
+    add(RowKind::VoiceVendor, 0, tr(STR_AI_ASSISTANT), AiVendorName(voice));
+    if (voice == AiVendor::kGemini || voice == AiVendor::kChatGpt) {
+      const std::string model = cfg.VoiceModel(voice);
+      add(RowKind::VoiceModel, 0, tr(STR_AI_MODEL), model.empty() ? AiDefaultVoiceModel(voice) : model);
+    } else if (voice == AiVendor::kClaude) {
+      add(RowKind::Model, static_cast<uint8_t>(AiVendor::kClaude), tr(STR_AI_MODEL), cfg.Model(AiVendor::kClaude));
+    }
+    add(RowKind::Refresh, 0, tr(STR_AI_REFRESH_MODELS), refreshStatus);
+    if (selectedIndex >= static_cast<int>(rows.size())) selectedIndex = static_cast<int>(rows.size()) - 1;
+    if (selectedIndex < 0) selectedIndex = 0;
+    return;
+  }
   const AiVendor vendor = cfg.TextProvider();
   const bool usable = vendor != AiVendor::kXiaozhi;
   add(RowKind::Vendor, 0, tr(STR_AI_ANSWERED_BY), usable ? AiVendorName(vendor) : tr(STR_AI_NO_KEY));
   if (usable) {
     add(RowKind::Model, 0, tr(STR_AI_MODEL), cfg.Model(vendor));
     if (AiTakesEffort(vendor, cfg.Model(vendor))) add(RowKind::Effort, 0, tr(STR_AI_THINKING), AiEffortName(cfg.Effort(vendor)));
+  }
+  if (mode == Mode::PickText) {
+    add(RowKind::Refresh, 0, tr(STR_AI_REFRESH_MODELS), refreshStatus);
+    if (selectedIndex >= static_cast<int>(rows.size())) selectedIndex = static_cast<int>(rows.size()) - 1;
+    if (selectedIndex < 0) selectedIndex = 0;
+    return;
   }
   if (AiCanSpeak()) {
     // Read with the answering vendor's voice; Claude borrows Gemini's or ChatGPT's (a key for one of them is needed).
@@ -84,6 +108,9 @@ void AiSettingsActivity::rebuildRows() {
 #if CROSSINK_AI_VOICE
   add(RowKind::VoiceVendor, 0, tr(STR_AI_ASSISTANT), AiVendorName(cfg.Provider()));
 #endif
+  const std::string language = cfg.Language();
+  add(RowKind::Language, 0, tr(STR_AI_LANGUAGE),
+      language.empty() ? tr(STR_AI_LANGUAGE_MENUS) : aiLanguageNameOf(language));
   add(RowKind::AddKeys, 0, tr(STR_AI_ADD_KEYS), "");
   for (const AiVendor v : kTextVendors) {
     char label[48];
@@ -127,8 +154,37 @@ void AiSettingsActivity::pickVendor() {
                          });
 }
 
-void AiSettingsActivity::pickModel() {
-  const AiVendor vendor = AiConfig::Get().TextProvider();
+void AiSettingsActivity::pickVoiceModel() {
+  const AiVendor vendor = AiConfig::Get().Provider();
+  std::vector<std::string> models = AiConfig::Get().ModelList(vendor, true);
+  if (models.empty()) models = AiVoiceModelChoices(vendor);
+  std::string current = AiConfig::Get().VoiceModel(vendor);
+  if (current.empty()) current = AiDefaultVoiceModel(vendor);
+  uint8_t selected = 0;
+  bool found = false;
+  for (size_t i = 0; i < models.size() && i < 250; ++i) {
+    if (models[i] == current) {
+      selected = static_cast<uint8_t>(i);
+      found = true;
+    }
+  }
+  if (!found) models.insert(models.begin(), current);
+  if (models.size() > 250) models.resize(250);
+  auto shared = std::make_shared<std::vector<std::string>>(models);
+  startActivityForResult(std::make_unique<OptionSelectionActivity>(renderer, mappedInput, "AiVoiceModel",
+                                                                   StrId::STR_AI_MODEL, std::move(models), selected,
+                                                                   false, true),
+                         [this, vendor, shared](const ActivityResult& result) {
+                           if (!result.isCancelled) {
+                             const auto index = std::get<OptionSelectionResult>(result.data).index;
+                             if (index < shared->size()) AiConfig::Get().SetVoiceModel(vendor, (*shared)[index]);
+                           }
+                           rebuildRows();
+                           requestUpdate();
+                         });
+}
+
+void AiSettingsActivity::pickModel(const AiVendor vendor) {
   std::vector<std::string> models = AiConfig::Get().ModelList(vendor, false);
   if (models.empty()) models = AiModelChoices(vendor);
   const std::string current = AiConfig::Get().Model(vendor);
@@ -184,11 +240,37 @@ void AiSettingsActivity::pickVoiceVendor() {
                          });
 }
 
+// The language the assistant is spoken to and answers in: the menus' (the default) or one of the UI languages, for
+// someone who reads the menus in one language and talks in another.
+void AiSettingsActivity::pickLanguage() {
+  std::vector<std::string> options = {tr(STR_AI_LANGUAGE_MENUS)};
+  const std::string current = AiConfig::Get().Language();
+  uint8_t selected = 0;
+  for (int i = 0; i < aiLanguageCount(); ++i) {
+    options.push_back(aiLanguageName(i));
+    if (current == aiLanguageCode(i)) selected = static_cast<uint8_t>(i + 1);
+  }
+  startActivityForResult(std::make_unique<OptionSelectionActivity>(renderer, mappedInput, "AiLanguage",
+                                                                   StrId::STR_AI_LANGUAGE, std::move(options),
+                                                                   selected, false, true),
+                         [this](const ActivityResult& result) {
+                           if (!result.isCancelled) {
+                             const int index = static_cast<int>(std::get<OptionSelectionResult>(result.data).index);
+                             AiConfig::Get().SetLanguage(index <= 0 || index > aiLanguageCount()
+                                                             ? std::string()
+                                                             : std::string(aiLanguageCode(index - 1)));
+                             aiPrepare();
+                           }
+                           rebuildRows();
+                           requestUpdate();
+                         });
+}
+
 void AiSettingsActivity::askRemoveKey(const uint8_t vendorIndex) {
   const AiVendor vendor = static_cast<AiVendor>(vendorIndex);
   std::vector<std::string> options = {tr(STR_AI_KEEP_KEY), tr(STR_AI_REMOVE_KEY)};
   startActivityForResult(std::make_unique<OptionSelectionActivity>(renderer, mappedInput, "AiKey", StrId::STR_AI,
-                                                                   std::move(options), 0, false, true),
+                                                                   std::move(options), 0xFF, false, true),
                          [this, vendor](const ActivityResult& result) {
                            if (!result.isCancelled && std::get<OptionSelectionResult>(result.data).index == 1) {
                              AiConfig::Get().ClearKey(vendor);
@@ -244,7 +326,10 @@ void AiSettingsActivity::activate(const Row& row) {
       pickVendor();
       return;
     case RowKind::Model:
-      pickModel();
+      pickModel(mode == Mode::PickVoice ? AiVendor::kClaude : AiConfig::Get().TextProvider());
+      return;
+    case RowKind::VoiceModel:
+      pickVoiceModel();
       return;
     case RowKind::Effort: {
       const AiVendor vendor = AiConfig::Get().TextProvider();
@@ -257,6 +342,9 @@ void AiSettingsActivity::activate(const Row& row) {
       break;
     case RowKind::VoiceVendor:
       pickVoiceVendor();
+      return;
+    case RowKind::Language:
+      pickLanguage();
       return;
     case RowKind::AddKeys:
       startActivityForResult(std::make_unique<AiKeyPageActivity>(renderer, mappedInput),
@@ -349,10 +437,11 @@ void AiSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
 void AiSettingsActivity::render(RenderLock&&) {
   renderer.clearScreen();
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
+  const char* title = mode == Mode::Full ? tr(STR_AI) : tr(STR_AI_CHANGE);
   if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, uiTarget, header, tr(STR_AI), false);
+    TouchHeaderBackButton::draw(renderer, uiTarget, header, title, false);
   } else {
-    GUI.drawHeader(renderer, header, tr(STR_AI));
+    GUI.drawHeader(renderer, header, title);
   }
   uiReady = false;
   app.render();

@@ -10171,7 +10171,8 @@ class SimulatorSmokeTest {
         inputScript.push_back(assertActivity("StatsUpload"));
         inputScript.push_back(render("Sync Books confirmation", 10));
         addTap(MappedInputManager::Button::Back);  // Opening does not upload.
-        inputScript.push_back(assertActivity("Home"));
+        // File Transfer is opened from the Library tab's "More", so Back returns there.
+        inputScript.push_back(assertActivity("Library"));
         step = SmokeStep::ReaderInput;
         break;
 

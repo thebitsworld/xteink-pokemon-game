@@ -8,9 +8,16 @@
 #include <esp_heap_caps.h>
 #include <esp_log.h>
 #include <esp_timer.h>
+#include <esp_wifi.h>
+#if CROSSINK_SERIAL_INPUT
+#include <esp_netif.h>
+#include <lwip/netdb.h>
+#include <ping/ping_sock.h>
+#endif
 #include <freertos/FreeRTOS.h>
 #include <freertos/idf_additions.h>
 #include <freertos/task.h>
+#include <freertos/semphr.h>
 #include <opus_decoder.h>
 #include <opus_encoder.h>
 
@@ -18,9 +25,20 @@
 #include "ai_net.h"
 #include "ai_provider.h"
 #include "ai_xiaozhi.h"
+#include "network/WifiPowerSaveGuard.h"
 #include "platform/PlusAudio.h"
 
 #define TAG "AiVoice"
+
+// xteink-pokemon: voice timing diagnostics for test builds (CROSSINK_SERIAL_INPUT), through the ROM console
+// (ESP_LOGx does not reach the serial port in these builds).
+#if CROSSINK_SERIAL_INPUT
+#include <esp_rom_sys.h>
+#define VDIAG(fmt, ...) esp_rom_printf("[VDIAG %lu] " fmt "\n", (unsigned long)(esp_timer_get_time() / 1000), ##__VA_ARGS__)
+#else
+#define VDIAG(fmt, ...) ((void)0)
+#endif
+
 
 namespace {
 
@@ -33,8 +51,11 @@ constexpr size_t kMaxLines = 40;
 // What is written goes into the BSP's 2 s queue, which plays on through a refresh.
 // xiaozhi sends its voice about as fast as it plays, with pauses between
 // sentences (seen on the device: 30 s of voice over ~40 s), so the margin is wide.
-constexpr size_t kPrebuffer = 16000 * 2;      // 2 s
-constexpr size_t kRebuffer = 16000 * 15 / 10; // 1.5 s
+// xteink-pokemon: 1.5 s / 0.3 s (inkdesk 2 s / 1.5 s). After its first second a Gemini Live answer comes at about
+// the pace it plays, so what is gathered first is the cushion for the rest: a panel refresh on the Plus stops the
+// network for ~0.7 s (the transcript is redrawn while it talks).
+constexpr size_t kPrebuffer = 16000 * 15 / 10;  // 1.5 s
+constexpr size_t kRebuffer = 16000 * 3 / 10;   // 0.3 s: a longer wait made gaps between sentences
 // Mid-answer the amplifier stays on through a pause up to this long.
 constexpr int64_t kMidAnswerQuietUs = 8000 * 1000;
 constexpr const char* kGeminiLiveUrl =
@@ -42,9 +63,15 @@ constexpr const char* kGeminiLiveUrl =
 
 std::string VoiceSystemPrompt() {
     return AiSystemPrompt() +
-           " The answer will be read aloud: speak naturally and briefly (usually 1 to 4 sentences), no long lists. "
-           "You have tools to read the open book's page and the selected passage, add a note, look a word up, run the "
-           "Pomodoro timer and open books; use them when the user asks about those things.";
+           " Your answer is spoken aloud: talk naturally, in full sentences rather than bullet points, and say all "
+           "of it. "
+           "You have tools to read the book being read (its open page, or where the user stopped in the last book), "
+           "the selected passage, add a note, tell the weather where the reader is, list the library's books and open "
+           "one; use them when the user asks about those things. When the user asks you to read the book or the page "
+           "aloud, read the text get_current_page returns word for word and in full, in its own language, without "
+           "summarising or commenting; at its end call get_current_page with part \"next\" and go on reading until "
+           "the user stops you. When you tell the weather, say which place it is for. For the date or the time, call "
+           "get_time: it gives the reader's local time and time zone (yours is UTC).";
 }
 
 int64_t Now() { return esp_timer_get_time(); }
@@ -72,6 +99,7 @@ struct AiVoice::Shared {
     void SetState(State s) {
         std::lock_guard<std::mutex> lock(mu);
         if (view.state == s) return;
+        VDIAG("state %d -> %d", static_cast<int>(view.state), static_cast<int>(s));
         view.state = s;
         Changed();
     }
@@ -274,6 +302,7 @@ public:
             if (x.type == "stt") {
                 ESP_LOGI(TAG, "xiaozhi heard %u bytes of words", static_cast<unsigned>(x.text.size()));
                 sh_->User(x.text);
+                VDIAG("xiaozhi heard: %s", x.text.c_str());
             } else if (x.type == "tts") {
                 if (x.state == "start") {
                     turn_done_ = false;
@@ -281,14 +310,16 @@ public:
                 } else if (x.state == "sentence_start") {
                     ++sentences_;
                     sh_->Answer(x.text + " ");
+                    VDIAG("xiaozhi says: %s", x.text.c_str());
                 } else if (x.state == "stop") {
                     turn_done_ = true;
                     ESP_LOGI(TAG, "xiaozhi answered: %d sentences, %d Opus frames (%d undecodable)", sentences_,
                              rx_frames_, bad_frames_);
                 }
-            } else if (x.type != "llm") {
-                ESP_LOGI(TAG, "xiaozhi message \"%s\" (%s)", x.type.c_str(), x.state.c_str());
             } else if (x.type == "mcp") {
+                // xteink-pokemon: "mcp" used to come after the catch-all "not llm" branch (now below) and was never reached:
+                // xiaozhi got no answer to initialize / tools/list, so it knew no device tool and could not read
+                // the book. It comes first now.
                 const aijson::Node* payload = aijson::At(&x.root, "payload");
                 if (payload == nullptr) continue;
                 std::string reply;
@@ -308,6 +339,8 @@ public:
                 default:
                     break;
                 }
+            } else if (x.type != "llm") {  // anything else, for the log
+                ESP_LOGI(TAG, "xiaozhi message \"%s\" (%s)", x.type.c_str(), x.state.c_str());
             }
             if (x.type == "alert") {
                 ESP_LOGW(TAG, "xiaozhi alert: status \"%s\", message \"%s\"",
@@ -339,8 +372,22 @@ public:
     bool Open(std::string* error) override {
         AiConfig& cfg = AiConfig::Get();
         if (!ws_.Connect(kGeminiLiveUrl, {{"x-goog-api-key", cfg.Key(AiVendor::kGemini)}}, 15000, error)) return false;
-        ws_.SendText(GlSetup(cfg.VoiceModel(AiVendor::kGemini), VoiceSystemPrompt(), true));
+        ws_.SendText(GlSetup(cfg.VoiceModel(AiVendor::kGemini), VoiceSystemPrompt(), true, resume_handle_));
         return WaitReady(error, [](const std::string& m, std::vector<LiveEvent>* ev) { GlParse(m, ev); });
+    }
+    // Talking over an answer: the server generates far ahead of a slow link (a book read aloud: over a minute queued
+    // behind its "interrupted"), and all of it would play before the new question is heard. A new connection drops
+    // that; session resumption keeps the conversation.
+    void Abort() override {
+        // Without a resumption handle yet (the server sends one between turns) the new connection starts afresh: the
+        // conversation is lost, but the answer stops.
+        if (turn_done_) return;
+        VDIAG("abort: reconnecting to drop the queued answer (%s)", resume_handle_.empty() ? "new session" : "resumed");
+        ws_.Close();
+        sh_->ring.Clear();
+        std::string error;
+        if (!Open(&error)) VDIAG("abort: reconnect failed: %s", error.c_str());
+        turn_done_ = true;
     }
     void BeginTalk() override {
         sh_->ring.Clear();
@@ -395,13 +442,26 @@ protected:
             switch (e.kind) {
             case LiveEvent::Kind::kUserText: sh_->User(e.text); break;
             case LiveEvent::Kind::kAnswerText: sh_->Answer(e.text); break;
-            case LiveEvent::Kind::kAudio:
+            case LiveEvent::Kind::kAudio: {
                 pcm16_.clear();
                 down_.Process(e.pcm.data(), e.pcm.size(), &pcm16_);
                 PushVoice(pcm16_.data(), pcm16_.size());
+                const int64_t now = Now();
+                VDIAG("audio %u ms, gap %d ms, ring %u ms", (unsigned)(pcm16_.size() / 16),
+                      last_audio_ ? (int)((now - last_audio_) / 1000) : -1, (unsigned)(sh_->ring.Size() / 16));
+                last_audio_ = now;
                 break;
-            case LiveEvent::Kind::kTurnDone: turn_done_ = true; break;
-            case LiveEvent::Kind::kInterrupted: sh_->ring.Clear(); break;
+            }
+            case LiveEvent::Kind::kResume: resume_handle_ = e.text; break;
+            case LiveEvent::Kind::kTurnDone:
+                VDIAG("turn done");
+                turn_done_ = true;
+                last_audio_ = 0;
+                break;
+            case LiveEvent::Kind::kInterrupted:
+                VDIAG("interrupted by the server: ring of %u ms dropped", (unsigned)(sh_->ring.Size() / 16));
+                sh_->ring.Clear();
+                break;
             case LiveEvent::Kind::kToolCall: CallFromLive(e); break;
             case LiveEvent::Kind::kError:
                 sh_->Answer("[" + e.text + "]");
@@ -412,6 +472,8 @@ protected:
         }
     }
     AiWebSocket ws_;
+    std::string resume_handle_;  // Gemini session resumption (sessionResumptionUpdate)
+    int64_t last_audio_ = 0;
     Resampler down_{24000, 16000};
     std::vector<int16_t> pcm16_;
 };
@@ -687,12 +749,76 @@ void AiVoice::ToolDone(const ToolCall& call, const std::string& result, bool err
     sh_->results.push_back({call, result, error});
 }
 
+#if CROSSINK_SERIAL_INPUT
+// Test builds: the round trip to a host (5 pings), so a slow voice can be told apart from a slow link.
+static void DiagPing(const char* label, const ip_addr_t& target) {
+    struct Stats {
+        int got = 0, lost = 0;
+        uint32_t sum = 0, worst = 0;
+        SemaphoreHandle_t done = xSemaphoreCreateBinary();
+    } st;
+    esp_ping_config_t cfg = ESP_PING_DEFAULT_CONFIG();
+    cfg.target_addr = target;
+    cfg.count = 5;
+    cfg.interval_ms = 200;
+    cfg.timeout_ms = 1500;
+    esp_ping_callbacks_t cbs = {};
+    cbs.cb_args = &st;
+    cbs.on_ping_success = [](esp_ping_handle_t h, void* a) {
+        auto* s = static_cast<Stats*>(a);
+        uint32_t ms = 0;
+        esp_ping_get_profile(h, ESP_PING_PROF_TIMEGAP, &ms, sizeof(ms));
+        ++s->got;
+        s->sum += ms;
+        s->worst = std::max(s->worst, ms);
+    };
+    cbs.on_ping_timeout = [](esp_ping_handle_t, void* a) { ++static_cast<Stats*>(a)->lost; };
+    cbs.on_ping_end = [](esp_ping_handle_t, void* a) { xSemaphoreGive(static_cast<Stats*>(a)->done); };
+    esp_ping_handle_t h = nullptr;
+    if (esp_ping_new_session(&cfg, &cbs, &h) == ESP_OK) {
+        esp_ping_start(h);
+        xSemaphoreTake(st.done, pdMS_TO_TICKS(10000));
+        esp_ping_delete_session(h);
+        VDIAG("ping %s: %d ok, %d lost, avg %u ms, worst %u ms", label, st.got, st.lost,
+              st.got ? (unsigned)(st.sum / st.got) : 0u, (unsigned)st.worst);
+    }
+    vSemaphoreDelete(st.done);
+}
+
+static void DiagLink() {
+    esp_netif_t* sta = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+    esp_netif_ip_info_t ip = {};
+    if (sta && esp_netif_get_ip_info(sta, &ip) == ESP_OK) {
+        ip_addr_t gw = {};
+        gw.type = IPADDR_TYPE_V4;
+        gw.u_addr.ip4.addr = ip.gw.addr;
+        DiagPing("gateway", gw);
+    }
+    addrinfo hints = {};
+    hints.ai_family = AF_INET;
+    addrinfo* res = nullptr;
+    if (getaddrinfo("generativelanguage.googleapis.com", nullptr, &hints, &res) == 0 && res) {
+        ip_addr_t g = {};
+        g.type = IPADDR_TYPE_V4;
+        g.u_addr.ip4.addr = reinterpret_cast<sockaddr_in*>(res->ai_addr)->sin_addr.s_addr;
+        freeaddrinfo(res);
+        DiagPing("gemini", g);
+    }
+}
+#endif
+
 void AiVoice::Run() {
     Shared& sh = *sh_;
     const int64_t t0 = Now();
+    // Wi-Fi power save off for the session: with modem sleep the answer's voice came 40 ms every 1-3 s (the access
+    // point holds the frames until the next beacon) and the speaker ran dry (measured on the Plus with Gemini Live).
+    WifiPowerSaveGuard noPowerSave;
     ESP_LOGI(TAG, "%s session: connecting (internal heap %u, largest %u)", AiVendorId(vendor_),
              static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),
              static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)));
+#if CROSSINK_SERIAL_INPUT
+    DiagLink();
+#endif
     std::unique_ptr<Session> s = MakeSession(vendor_, sh_);
     std::string error;
     if (!s || !s->Open(&error)) {
@@ -713,6 +839,9 @@ void AiVoice::Run() {
     // What a turn looked like, for the log: frames sent, the longest pause of this loop and of one send.
     int frames_sent = 0;
     int64_t talk_at = 0, last_iter = 0, worst_gap = 0, worst_send = 0;
+    // One frame's send taking longer than this: the link is stalled (a panel refresh costs well under 2 s).
+    constexpr int64_t kStalledSendUs = 5 * 1000 * 1000;
+    bool link_stalled = false;
     size_t played = 0;
     bool buffering = true;
     size_t need = kPrebuffer;
@@ -721,7 +850,24 @@ void AiVoice::Run() {
     int16_t out[480];
     size_t out_n = 0, out_at = 0; // popped from the ring, not yet written
     int64_t quiet_since = 0;
+#if CROSSINK_SERIAL_INPUT
+    int64_t net_diag_at = 0;
+#endif
     while (!sh.stop.load()) {
+#if CROSSINK_SERIAL_INPUT
+        if (Now() - net_diag_at > 2000 * 1000) { // the link and the internal RAM Wi-Fi's buffers come from
+            net_diag_at = Now();
+            wifi_ap_record_t ap = {};
+            wifi_ps_type_t ps = WIFI_PS_NONE;
+            esp_wifi_get_ps(&ps);
+            const bool linked = esp_wifi_sta_get_ap_info(&ap) == ESP_OK;
+            VDIAG("net: rssi %d ch %d ps %d, internal %u (largest %u, min %u), dma %u", linked ? ap.rssi : 0,
+                  linked ? ap.primary : 0, (int)ps, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+                  (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL),
+                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_DMA));
+        }
+#endif
         const bool want = sh.talk.load();
         if (want && !talking) { // the button went down: talk over anything playing
             sh.ring.Clear();
@@ -729,9 +875,13 @@ void AiVoice::Run() {
             buffering = true;
             need = kPrebuffer;
             plusaudio::playFlush();
+            // The mic first: Abort may reconnect (Gemini), and what is said meanwhile waits in the capture queue.
+            const bool capturing = plusaudio::captureStart();
+            if (capturing) sh.SetState(State::kListening);
             s->Abort();
             sh.NewTurn();
-            if (plusaudio::captureStart()) {
+            VDIAG("talk starts");
+            if (capturing) {
                 s->BeginTalk();
                 talking = true;
                 talked = fill = 0;
@@ -742,6 +892,25 @@ void AiVoice::Run() {
             }
         }
         if (talking && (!want || talked >= kMaxTalkSamples)) { // let go (or held too long)
+            // What the mic holds still goes out first: the button may come up while Abort reconnects (~2-3 s), all
+            // of the question then waiting in the capture queue.
+            for (int guard = 0; guard < 200; ++guard) {
+                const size_t n = plusaudio::read(frame.data() + fill, kFrame - fill, 0);
+                if (n == 0) break;
+                fill += static_cast<int>(n);
+                talked += static_cast<int>(n);
+                if (fill == kFrame) {
+                    const int64_t t = Now();
+                    s->Uplink(frame.data(), kFrame);
+                    ++frames_sent;
+                    fill = 0;
+                    if (Now() - t > kStalledSendUs) {
+                        link_stalled = true;
+                        break;
+                    }
+                }
+            }
+            VDIAG("talk ends (%s): %d frames, %d ms", want ? "too long" : "button up", frames_sent, talked / 16);
             plusaudio::captureStop();
             if (fill > 0) { // the last part of a frame, padded with silence
                 std::fill(frame.begin() + fill, frame.end(), 0);
@@ -759,7 +928,9 @@ void AiVoice::Run() {
         if (talking) {
             worst_gap = std::max(worst_gap, Now() - last_iter);
             last_iter = Now();
-            while (true) {
+            // At most a few frames per pass, and only while the button is held: when sending fell behind the mic this
+            // loop never ran dry, so the release (and the 30 s cut) went unseen and the screen stayed on "Listening".
+            for (int pass = 0; pass < 8 && sh.talk.load() && talked < kMaxTalkSamples; ++pass) {
                 const size_t n = plusaudio::read(frame.data() + fill, kFrame - fill, 0);
                 if (n == 0) break;
                 fill += static_cast<int>(n);
@@ -767,8 +938,15 @@ void AiVoice::Run() {
                 if (fill == kFrame) {
                     const int64_t t = Now();
                     s->Uplink(frame.data(), kFrame);
-                    worst_send = std::max(worst_send, Now() - t);
+                    const int64_t took = Now() - t;
+                    worst_send = std::max(worst_send, took);
+                    if (took > 200 * 1000) VDIAG("uplink send took %d ms", (int)(took / 1000));
+                    if (took > kStalledSendUs) {
+                        link_stalled = true;
+                        break;
+                    }
                     ++frames_sent;
+                    if (frames_sent % 25 == 0) VDIAG("listening: %d frames sent, %d ms of speech", frames_sent, talked / 16);
                     fill = 0;
                 }
             }
@@ -778,12 +956,17 @@ void AiVoice::Run() {
         while (sh.PopResult(&r)) s->ToolResult(r.call, r.text, r.error);
         // The answer's voice to the speaker, without waiting (the mic is read in this loop too).
         bool wrote = false;
-        if (buffering && (sh.ring.Size() >= need || (s->TurnDone() && sh.ring.Size() > 0))) buffering = false;
+        if (buffering && (sh.ring.Size() >= need || (s->TurnDone() && sh.ring.Size() > 0))) {
+            buffering = false;
+            VDIAG("playing: ring %u ms, i2s queue %u ms", (unsigned)(sh.ring.Size() / 16),
+                  (unsigned)(plusaudio::playPending() / 16));
+        }
         if (!buffering && !talking && out_at == out_n && sh.ring.Size() == 0 && !s->TurnDone() && amp_on &&
             plusaudio::playPending() < 16000 / 10) {
             buffering = true; // ran dry mid-answer: gather some again before going on
             need = kRebuffer;
             ++underruns;
+            VDIAG("ran dry mid-answer (played %u ms so far)", (unsigned)(played / 16));
         }
         while (!talking && !buffering) {
             if (out_at == out_n) {
@@ -824,6 +1007,16 @@ void AiVoice::Run() {
         }
         if (!s->Alive()) {
             sh.Fail(AiText("Lost the connection to the server", "Mất kết nối với máy chủ"));
+            break;
+        }
+        // xteink-pokemon: a send that hung for seconds means the link is stalled (seen on the Plus with a weak
+        // signal: 3.5 s for one frame, then the session sat for ~50 s with the button released unseen, which looked
+        // like a frozen reader). Say so and end the session instead; talking again starts a new one.
+        if (link_stalled) {
+            if (talking) plusaudio::captureStop();
+            VDIAG("uplink stalled: session ends");
+            sh.Fail(AiText("The network is too slow: try again closer to the Wi-Fi",
+                           "Mạng quá chậm: hãy thử lại ở gần Wi-Fi hơn"));
             break;
         }
         // Quiet for a while after the last turn: close, radio and audio off.

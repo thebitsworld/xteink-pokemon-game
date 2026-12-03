@@ -4,10 +4,13 @@
 
 #include <I18n.h>
 #include <WiFi.h>
+#include <esp_rom_sys.h>
 
 #include <algorithm>
 #include <cstdio>
 
+#include "AiAssistantTools.h"
+#include "AiSettingsActivity.h"
 #include "BluetoothInput.h"
 #include "ai/ai_config.h"
 #include "ai/ai_net.h"
@@ -18,6 +21,9 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "platform/PlusAudio.h"
+#if CROSSINK_TTS
+#include "audio/ReadAloudService.h"
+#endif
 #include "util/QrUtils.h"
 
 namespace {
@@ -25,7 +31,9 @@ constexpr uint32_t kJoinTimeoutMs = 20000;
 
 const char* stateText(const AiVoice::State s) {
   switch (s) {
-    case AiVoice::State::kIdle: return AiText("Closed", "Đã đóng");
+    case AiVoice::State::kIdle:
+      return AiText("Closed after a quiet while - tap the button below to talk again",
+                    "Đã đóng vì lâu không nói - chạm nút bên dưới để nói tiếp");
     case AiVoice::State::kConnecting: return tr(STR_AI_CONNECTING);
     case AiVoice::State::kActivation: return AiText("xiaozhi needs activating", "Cần kích hoạt xiaozhi");
     case AiVoice::State::kReady: return AiText("Hold to talk", "Giữ để nói");
@@ -45,6 +53,10 @@ AiAssistantActivity::AiAssistantActivity(GfxRenderer& renderer, MappedInputManag
 
 void AiAssistantActivity::onEnter() {
   Activity::onEnter();
+#if CROSSINK_TTS
+  // The assistant takes the speaker and the microphone: the book's read aloud ends first.
+  READ_ALOUD.stop();
+#endif
   aiPrepare();
   vendor = AiConfig::Get().Provider();
   enteredMs = millis();
@@ -81,14 +93,71 @@ std::string AiAssistantActivity::runTool(const AiVoice::ToolCall& call, bool* er
   *error = false;
   const std::string name = call.tool ? call.tool->name : "";
   if (name == "get_current_page") {
+    const auto part = call.args.find("part");
+    const bool next = part != call.args.end() && part->second == "next";
+    bool fresh = false;
+    if (book.title.empty() && !lastBookTried) {  // opened from Apps: the last book read
+      lastBookTried = true;
+      std::string why;
+      if (!aitools::loadLastBook(&book, &why)) {
+        *error = true;
+        return why;
+      }
+      fresh = true;
+    }
     if (book.title.empty()) {
       *error = true;
-      return "No book is open: the assistant was opened from the Apps tab.";
+      return "No book has been read yet.";
+    }
+    // The same reminder with every part, for every vendor: xiaozhi takes no system prompt from the device, so tool
+    // descriptions and results are the only place it reads how to read aloud.
+    static const char* const kReadRule =
+        "(If the user asked you to read aloud: read this text word for word and in full, in its own language, "
+        "without summarising or commenting, then call get_current_page with part \"next\" and keep reading.)\n\n";
+    if (book.fromLastBook) {
+      if (next && !fresh && !aitools::nextPart(&book)) return "That was the end of the book.";
+      return std::string(kReadRule) + "Last book read (not open now): " + book.title +
+             (book.author.empty() ? "" : " by " + book.author) + ". Chapter: " + book.chapter +
+             (next ? ". The text that follows:\n\n" : ". Text from where the reader stopped:\n\n") + book.pageText;
+    }
+    // The book open on the reader: the page, then with "next" the EPUB's own text from right after the page's last
+    // words (readOn, loaded once; `book` keeps the page, selection and notes' place). Only the page on the first
+    // call: on the Plus xiaozhi read the page, skipped the text given with it and asked "next" for more.
+    if (next) {
+      if (!readOnLoaded) {
+        std::string why;
+        if (!aitools::loadAfterPage(book.pageText, &readOn, &why)) {
+          *error = true;
+          return why.empty() ? std::string("The text after this page could not be read.") : why;
+        }
+        readOnLoaded = true;  // readOn.pageText is the part right after the page
+      } else if (!aitools::nextPart(&readOn)) {
+        return "That was the end of the book.";
+      }
+      return std::string(kReadRule) + "Book: " + book.title + ". Chapter: " + readOn.chapter +
+             ". The text that follows:\n\n" + readOn.pageText;
     }
     char head[160];
     std::snprintf(head, sizeof(head), "Book: %s. Chapter: %s. Page %d of the chapter.\n\n", book.title.c_str(),
                   book.chapter.c_str(), book.page);
-    return head + book.pageText;
+    return kReadRule + (head + book.pageText);
+  }
+  if (name == "get_weather") return aitools::weather(error);
+  if (name == "get_time") return aitools::localTime(error);
+  if (name == "list_books") {
+    const auto it = call.args.find("query");
+    return aitools::listBooks(it == call.args.end() ? std::string() : it->second);
+  }
+  if (name == "open_book") {
+    const auto it = call.args.find("title");
+    std::string path, title;
+    if (it == call.args.end() || !aitools::findBook(it->second, &path, &title)) {
+      *error = true;
+      return "No book in the library has that title (list_books shows them).";
+    }
+    openBookPath = path;
+    openBookAskedMs = millis();
+    return "Opening \"" + title + "\" when this answer has been spoken.";
   }
   if (name == "get_selection") {
     if (book.selection.empty()) {
@@ -122,10 +191,34 @@ void AiAssistantActivity::loop() {
     return;
   }
 
+  // The "Gemini · model ›" line under the header: change who talks; a new session starts with the new choice.
+  if (!talking) {
+    int px = 0, py = 0;
+    if (mappedInput.wasScreenTapped(px, py) && py >= pickRect.y - 8 && py < pickRect.y + pickRect.height + 8 &&
+        px >= pickRect.x && px < pickRect.x + pickRect.width) {
+      const std::string before = aiPickSummary(true);
+      startActivityForResult(
+          std::make_unique<AiSettingsActivity>(renderer, mappedInput, AiSettingsActivity::Mode::PickVoice),
+          [this, before](const ActivityResult&) {
+            if (aiPickSummary(true) != before) {
+              if (voice) voice->Stop();
+              voice.reset();
+              vendor = AiConfig::Get().Provider();
+              startError.clear();
+              view = AiVoice::View{};
+              enteredMs = millis();
+            }
+            requestUpdate();
+          });
+      return;
+    }
+  }
+
   // Wi-Fi first, then the session.
   if (!voice && startError.empty()) {
     if (WiFi.status() == WL_CONNECTED) {
       voice = std::make_unique<AiVoice>();
+      voice->SetIdleClose(180);  // 3 min without a turn (a press on the talk button opens it again)
       std::string why;
       if (!voice->Start(vendor, &why)) {
         voice.reset();
@@ -141,16 +234,50 @@ void AiAssistantActivity::loop() {
 
   if (voice) {
     const AiVoice::View v = voice->Get();
-    if (v.version != view.version) {
+    // A new state redraws at once. While the assistant talks or listens nothing else does: a panel refresh runs
+    // its feeders at the top priority on both cores, the audio task starves and the voice breaks (owner's report
+    // with Gemini Live, which sends its transcript a word at a time). The whole answer shows when the turn ends.
+    const bool stateChanged = v.state != view.state || v.error != view.error || v.code != view.code;
+    // Transcript pieces: every 1.5 s, every 3 s while the assistant talks (each redraw stops the network for ~0.7 s
+    // on the Plus; the voice keeps 1.5 s in hand), none while the owner talks.
+    const uint32_t transcriptEveryMs = v.state == AiVoice::State::kSpeaking ? 3000 : 1500;
+    // While it talks, only with at least 1 s queued for the speaker: on a slow link (a long answer read aloud came at
+    // ~65% of its pace) a redraw would empty it.
+    const bool speakerAhead = v.state != AiVoice::State::kSpeaking || plusaudio::playPending() >= 16000;
+    const bool transcriptOk =
+        v.state != AiVoice::State::kListening && speakerAhead && millis() - lastDrawMs >= transcriptEveryMs;
+    if (v.version != view.version && (stateChanged || transcriptOk)) {
+#if CROSSINK_SERIAL_INPUT
+      esp_rom_printf("[VDIAG %lu] assistant redraw: state %d -> %d%s\n", (unsigned long)millis(),
+                     static_cast<int>(view.state), static_cast<int>(v.state), stateChanged ? "" : " (transcript)");
+#endif
       view = v;
+      lastDrawMs = millis();
       requestUpdate();
     }
     AiVoice::ToolCall call;
     while (voice->PopTool(&call)) {
       bool error = false;
       const std::string result = runTool(call, &error);
+#if CROSSINK_SERIAL_INPUT
+      {
+        std::string args;
+        for (const auto& [k, v] : call.args) args += k + "=" + v + " ";
+        esp_rom_printf("[VDIAG %lu] tool %s %s-> %u bytes%s\n", (unsigned long)millis(),
+                       call.tool ? call.tool->name : "?", args.c_str(), (unsigned)result.size(), error ? " (error)" : "");
+      }
+#endif
       voice->ToolDone(call, result, error);
     }
+  }
+  // open_book: once the answer has been spoken (the session is back to "hold to talk"), or 20 s at the latest.
+  if (!openBookPath.empty() && millis() - openBookAskedMs > 1500 &&
+      ((view.state != AiVoice::State::kThinking && view.state != AiVoice::State::kSpeaking) ||
+       millis() - openBookAskedMs > 20000)) {
+    const std::string path = std::move(openBookPath);
+    openBookPath.clear();
+    onSelectBook(path);
+    return;
   }
 
   // Volume: the reader's volume keys (Up/Down); the slider is in the quick panel.
@@ -162,6 +289,27 @@ void AiAssistantActivity::loop() {
                     view.state != AiVoice::State::kError && view.state != AiVoice::State::kIdle;
   if (!live) {
     if (talking) setTalk(false);
+    // Closed (quiet for a while) or failed: a press on the talk button (or Confirm) opens a new session.
+    const bool ended = voice && (view.state == AiVoice::State::kIdle || view.state == AiVoice::State::kError);
+    int px = 0, py = 0;
+    const bool pressed = mappedInput.wasReleased(MappedInputManager::Button::Confirm) ||
+                         (mappedInput.wasScreenTapped(px, py) && px >= talkButton.x &&
+                          px < talkButton.x + talkButton.width && py >= talkButton.y &&
+                          py < talkButton.y + talkButton.height);
+    if (ended && pressed && WiFi.status() == WL_CONNECTED) {
+      voice->Stop();
+      voice = std::make_unique<AiVoice>();
+      voice->SetIdleClose(180);
+      std::string why;
+      if (!voice->Start(vendor, &why)) {
+        voice.reset();
+        startError = why;
+      }
+      view = AiVoice::View{};
+      view.state = AiVoice::State::kConnecting;  // not the "closed" line while the new session connects
+      lastDrawMs = 0;
+      requestUpdate();
+    }
     return;
   }
   int x = 0, y = 0;
@@ -196,6 +344,22 @@ void AiAssistantActivity::render(RenderLock&&) {
   const int width = safe.width - 2 * side;
   int y = header.y + header.height + metrics.verticalSpacing;
   const int lh = renderer.getLineHeight(UI_10_FONT_ID);
+
+  // Who talks, tappable: "Gemini · gemini-live-... ›" opens "Change AI".
+  {
+    // An outlined chip: the summary cut to fit, then "›".
+    const int sh = renderer.getLineHeight(SMALL_FONT_ID);
+    const int pad = std::max(6, sh / 3);
+    const char* arrow = "\xE2\x80\xBA";
+    const int arrowW = renderer.getTextWidth(SMALL_FONT_ID, arrow);
+    const std::string pick = renderer.truncatedText(SMALL_FONT_ID, aiPickSummary(true).c_str(),
+                                                    width - 3 * pad - arrowW);
+    pickRect = Rect{safe.x + side, y, width, sh + 2 * pad};
+    renderer.drawRoundedRect(pickRect.x, pickRect.y, pickRect.width, pickRect.height, 1, pad, true);
+    renderer.drawText(SMALL_FONT_ID, pickRect.x + pad, pickRect.y + pad, pick.c_str());
+    renderer.drawText(SMALL_FONT_ID, pickRect.x + pickRect.width - pad - arrowW, pickRect.y + pad, arrow);
+    y += pickRect.height + metrics.verticalSpacing;
+  }
 
   // The state line (or why it could not start).
   std::string status = !startError.empty() ? startError

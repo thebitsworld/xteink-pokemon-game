@@ -193,9 +193,18 @@ const char* AiTaskName(AiTask t) {
 }
 
 std::string AiSystemPrompt() {
+    // One prompt for every vendor (the voice prompt adds to it). No length limit: a cap such as "1 to 4 sentences"
+    // made answers shallow and cut reading aloud short (esp32-pet found the same).
     return "You are a reading assistant on an e-ink e-reader. Answer in " + g_langName +
-           " (unless asked to translate into another language), briefly and clearly. Write plain text only: no "
-           "Markdown, no tables, no emoji. If you are not sure, say so.";
+           " (unless asked to translate into another language). Give complete, accurate answers, as long as the "
+           "question needs, with no limit on length or number of sentences: when the user asks for detail, an "
+           "explanation, a story, a list or a text read out, give all of it, and never stop part-way to ask whether "
+           "to go on. Keep small talk short and natural. Do not make things up: if you are not sure, say so. Start "
+           "with the answer itself: no greeting, no introducing yourself. Format: no Markdown, no tables, no emoji; "
+           "write with the language's full spelling, accents and diacritics included (Vietnamese with all its tone "
+           "marks), never stripped to plain ASCII. The screen has Latin, Vietnamese, Cyrillic, Hebrew and Arabic "
+           "letters but no Chinese, Japanese or Korean characters: write names and words from those languages in a "
+           "romanisation (pinyin, romaji, ...) or translated, never in their own script.";
 }
 
 std::string AiTaskPrompt(AiTask t, const std::string& text, const std::string& title) {
@@ -204,13 +213,14 @@ std::string AiTaskPrompt(AiTask t, const std::string& text, const std::string& t
     switch (t) {
     case AiTask::kExplain:
         return "Explain the following passage" + book +
-               ": its meaning, difficult words or ideas, and context if needed. About 80 to 160 words." + quoted;
+               ": its meaning, difficult words or ideas, and context where it helps, as fully as it needs." + quoted;
     case AiTask::kTranslate:
         return "Translate the following passage into " + g_langName + ". If it is already in " + g_langName +
                ", restate it in simpler " + g_langName +
                " instead. Give only the translation, keeping the meaning and the tone." + quoted;
     case AiTask::kSummarize:
-        return "Summarize the main points of the following passage" + book + " in 3 to 6 sentences." + quoted;
+        return "Summarize the following passage" + book +
+               ", covering every important point, at whatever length the passage needs." + quoted;
     default:
         return text;
     }
@@ -614,7 +624,7 @@ bool SentenceSplitter::Pop(std::string* sentence) {
                    buf_[i + 3] == ' ') {
             end = true;
             cut = i + 3;
-        } else if (c == ',' && i >= 200 && i + 1 < buf_.size() && buf_[i + 1] == ' ') {
+        } else if (c == ',' && i >= comma_cut_ && i + 1 < buf_.size() && buf_[i + 1] == ' ') {
             end = true;
         }
         if (!end) continue;
@@ -790,7 +800,17 @@ bool AiParseTts(AiVendor v, const std::string& body, std::vector<int16_t>* pcm24
 
 const std::vector<AiTool>& AiDeviceTools() {
     static const std::vector<AiTool> kTools = {
-        {"get_current_page", "Read the page open on the reader: book title, chapter, position and the page's text.", {}},
+        {"get_current_page",
+         "Read the book the user is reading: title, chapter and the text of the page open on the reader (or, when no "
+         "book is open, the text from where the user stopped in the last book read). Call it again with part \"next\" "
+         "for the text that follows. When the user asks you to read the book aloud, read every part word for word "
+         "and in full, in its own language, without summarising or commenting, then call it with part \"next\" and "
+         "keep reading until the user stops you or the book ends.",
+         {{"part", "string", "\"next\" for the text after what was returned last; empty for the first part", false}}},
+        {"get_time", "The local date, weekday and time on the reader, with its time zone.", {}},
+        {"get_weather","The weather where the reader is (its Desk location): now, today's range, the next hours and air "
+                        "quality.",
+         {}},
         {"get_selection", "The passage the user selected most recently in the open book.", {}},
         {"add_note", "Add a note to the open book, attached to the selected passage (or the top of the page).",
          {{"text", "string", "The note's text", true}}},
@@ -1057,14 +1077,22 @@ bool XzParse(const std::string& json, XzMessage* out) {
 
 // ---- Gemini Live ------------------------------------------------------------------------------------
 
-std::string GlSetup(const std::string& model, const std::string& system, bool tools) {
+std::string GlSetup(const std::string& model, const std::string& system, bool tools, const std::string& resume_handle) {
     const std::string m = StartsWith(model, "models/") ? model : "models/" + model;
     std::string s = "{\"setup\":{\"model\":" + Quote(m) +
-                    ",\"generationConfig\":{\"responseModalities\":[\"AUDIO\"]},\"systemInstruction\":{\"parts\":[{"
+                    ",\"generationConfig\":{\"responseModalities\":[\"AUDIO\"],\"speechConfig\":{\"languageCode\":" +
+                    Quote(g_langCode) + "}},\"systemInstruction\":{\"parts\":[{"
                     "\"text\":" + Quote(system) + "}]}";
-    if (tools) s += ",\"tools\":" + AiGeminiToolsJson();
+    if (tools) {
+        // The device tools plus Google Search (weather elsewhere, news, anything that needs the web).
+        std::string t = AiGeminiToolsJson();
+        t.insert(t.size() - 1, ",{\"googleSearch\":{}}");
+        s += ",\"tools\":" + t;
+    }
+    s += ",\"sessionResumption\":{" + (resume_handle.empty() ? std::string() : "\"handle\":" + Quote(resume_handle)) +
+         "}";
     // Push to talk: the device says when speech starts and ends.
-    s += ",\"realtimeInputConfig\":{\"automaticActivityDetection\":{\"disabled\":true}},"
+    s +=",\"realtimeInputConfig\":{\"automaticActivityDetection\":{\"disabled\":true}},"
          "\"inputAudioTranscription\":{},\"outputAudioTranscription\":{}}}";
     return s;
 }
@@ -1097,6 +1125,16 @@ void GlParse(const std::string& msg, std::vector<LiveEvent>* out) {
         e.kind = LiveEvent::Kind::kError;
         e.text = Str(At(err, "message"));
         out->push_back(std::move(e));
+        return;
+    }
+    if (const Node* upd = At(&root, "sessionResumptionUpdate")) {
+        const Node* resumable = At(upd, "resumable");
+        const std::string handle = Str(At(upd, "newHandle"));
+        if (!handle.empty() && (resumable == nullptr || resumable->type != Node::Type::kBool || resumable->boolean)) {
+            e.kind = LiveEvent::Kind::kResume;
+            e.text = handle;
+            out->push_back(std::move(e));
+        }
         return;
     }
     if (const Node* tc = At(&root, "toolCall")) {

@@ -1,6 +1,10 @@
 #include "ai_audio.h"
 
 #if CROSSINK_AI
+#include "ai_provider.h"  // CROSSINK_AI_SPEAK
+#endif
+
+#if CROSSINK_AI && CROSSINK_AI_SPEAK
 
 #include <algorithm>
 #include <cstring>
@@ -125,4 +129,4 @@ void AiSpeaker::Task(void* arg) {
     vTaskSuspend(nullptr); // deleted by Stop()
 }
 
-#endif  // CROSSINK_AI
+#endif  // CROSSINK_AI && CROSSINK_AI_SPEAK

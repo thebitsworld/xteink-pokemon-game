@@ -41,6 +41,10 @@ class Activity {
   virtual void onExit();
   virtual void prepareForSleep() {}
   virtual void loop() {}
+#if CROSSINK_TTS
+  // Runs each main-loop pass while another activity covers this one (read aloud goes on under the reader's menus).
+  virtual void coveredLoop() {}
+#endif
 
   virtual void render(RenderLock&&) {}
 

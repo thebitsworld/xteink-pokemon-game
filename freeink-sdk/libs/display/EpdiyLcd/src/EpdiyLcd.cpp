@@ -498,6 +498,13 @@ bool adoptRebuilt() {
 bool g_probeHold = false;
 #endif
 bool pushWith(const EpdWaveform* waveform, enum EpdDrawMode drawMode, bool full, unsigned logMode, bool turnOff) {
+#if CROSSINK_SERIAL_INPUT
+  // xteink-pokemon: voice timing diagnostics (test builds) - when the panel refreshes.
+  esp_rom_printf("[VDIAG %lu] panel refresh start mode=%u\n", (unsigned long)(esp_timer_get_time() / 1000), logMode);
+  struct RefreshEnd {
+    ~RefreshEnd() { esp_rom_printf("[VDIAG %lu] panel refresh end\n", (unsigned long)(esp_timer_get_time() / 1000)); }
+  } refreshEnd;
+#endif
   if (g_halted) return false;
 #ifdef TENOR_PRESS_PROBE
   if (g_probeHold) return true;
