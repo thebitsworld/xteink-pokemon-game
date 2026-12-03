@@ -130,6 +130,12 @@ Session::~Session() {
 
 bool Session::Send(const char* line) {
     if (!ok_) return false;
+    // xteink-pokemon: read-only link. A line off the list (above all AT+WDATA / AT+FLUSHDATA, which overwrite the
+    // factory panel record) never reaches the chip.
+    if (!freeink::metalio_plus::bleChipCommandAllowed(line)) {
+        ESP_LOGE(TAG, "refused to send: %s", line);
+        return false;
+    }
     uart_flush_input(kUart);
     const int n = static_cast<int>(strlen(line));
     return uart_write_bytes(kUart, line, n) == n;
@@ -595,6 +601,48 @@ int stepVolume(int steps) {
     return next;
 }
 
+// xteink-pokemon: the read path of CloudZao/Metalio-E-INK4-Plus panel_vcom.cc and bluetooth_audio.cc (MIT,
+// Copyright (c) 2025 Shenzhen Xinzhi Future Technology Co., Ltd.), as inkdesk-metalio's metalio_vcom.cc ported it.
+bool readPanelCalibration(PanelCalibration& out) {
+    out = PanelCalibration{};
+    bt_uart::Session uart(10000);
+    if (!uart.ok()) {
+        out.error = "uart busy";
+        return false;
+    }
+    // Vendor: up to 12 s for "SET MODE 1" (4 tries of ~2.7 s); once confirmed since boot it stays.
+    if (!bt_uart::Mode1Confirmed() && !uart.EnterMode1(4)) {
+        out.error = "no mode-1 reply";
+        return false;
+    }
+    char reply[256] = {};
+    // The chip firmware version, for the report only. "AT+GVER=V..." (an echo of the command carries no V).
+    if (uart.Send("AT+GVER=1\r\n") && uart.WaitLine("AT+GVER=V", reply, sizeof(reply), 1000)) {
+        snprintf(out.chipVersion, sizeof(out.chipVersion), "%s", reply + 8);
+    }
+    // The prefix with its comma: an echo of the command line never matches it.
+    if (!uart.Send("AT+RDATA=470\r\n")) {
+        out.error = "uart write";
+        return false;
+    }
+    reply[0] = 0; // WaitLine fills it only with the matching or the ERROR / FAIL line
+    if (!uart.WaitLine("AT+RDATA=470,", reply, sizeof(reply), 1800)) {
+        out.error = reply[0] ? "chip said ERROR" : "no RDATA reply";
+        ESP_LOGW(TAG, "panel record: %s%s%s", out.error, reply[0] ? ": " : "", reply);
+        return false;
+    }
+    uint16_t mv = 0;
+    if (!freeink::metalio_plus::parseBleChipVcomRecord(reply, mv, out.panel, sizeof(out.panel))) {
+        out.error = "record invalid";
+        ESP_LOGW(TAG, "panel record invalid: %s", reply);
+        return false;
+    }
+    out.mv = mv;
+    ESP_LOGI(TAG, "panel record: VCOM -%u mV, panel %s, chip %s", static_cast<unsigned>(mv), out.panel,
+             out.chipVersion[0] ? out.chipVersion : "?");
+    return true;
+}
+
 } // namespace plusaudio
 
 #else  // not the Plus
@@ -615,6 +663,11 @@ int level() { return 0; }
 void setVolume(int) {}
 int volume() { return 0; }
 int stepVolume(int) { return 0; }
+bool readPanelCalibration(PanelCalibration& out) {
+  out = PanelCalibration{};
+  out.error = "not a Metalio Plus";
+  return false;
+}
 }  // namespace plusaudio
 
 #endif

@@ -7,7 +7,17 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-03, v2.2.0 + unreleased Inkdex UI)
 
-- NEXT (owner approved 2026-12-03, not started): read the Plus's per-unit panel VCOM from the Bluetooth/audio chip.
+- Plus ghosting (2026-12-04, owner's report, NOT fixed, owner to choose): page turns run A3 (unchanged pixels never
+  driven), Half cleans only the framebuffer's changed lines/columns, goHome draws Home with FAST_REFRESH - so ghosts
+  of text and chart bars survive the reader's periodic clean. Analysis and proposed fixes: "Ghosting: the page-turn
+  waveform and the clean pass" in docs/development/metalio-e-ink4-plus.md; BLE chip 1.08 research (no public way;
+  the VCOM is on the panel label) and the TPS65185 kick-back measurement plan are under "Panel VCOM" there.
+- Plus VCOM from the BLE chip: implemented on branch feat/plus-vcom-ble-chip (2026-12-03, home PC, built in WSL
+  `~/xpg-plus`; tried on the owner's unit the same day: its BLE chip is firmware V1.00 and answers ERROR - no record,
+  1700 fallback stays): what was done and what was seen on the unit is under "Panel VCOM" in
+  docs/development/metalio-e-ink4-plus.md. Second dev machine (user `quang`): WSL `~/.venv-pio620` +
+  `~/.platformio-s31` set up for the Plus only (no `~/.platformio` for X3/X4 yet).
+- (was NEXT, owner approved 2026-12-03) read the Plus's per-unit panel VCOM from the Bluetooth/audio chip.
   Findings and the plan: docs/development/metalio-e-ink4-plus.md "Panel VCOM". In short: the factory writes VCOM
   into the BLE chip (not ESP32 flash, not the TPS65185 - on the owner's unit TPS regs read 0x7D/0x00 = 1250 mV reset
   value, never programmed; NVS has no VCOM key), and this firmware runs the hard-coded fallback 1700 mV
@@ -486,6 +496,8 @@ is in git history (before 2026-10-08).
   - UsbMassStorage `mscStartStop`: a repeated eject succeeds (`gEjected`) and an eject sets `mediaPresent(false)`;
     `begin()` resets both.
   - BleKeyboardHost `getInstance()`: in PSRAM on `CROSSINK_EXTMEM_MALLOC_BYTES` builds (X4 Pro, Plus).
+  - MetalioPlusLogic.h panel record of the BLE chip (`VcomSource::BleChip`, `parseBleChipVcomRecord`,
+    `bleChipCommandAllowed`, 6-argument `chooseVcom`) and BoardMetalioPlus `setBleChipVcomMv`/`bleChipVcomMv`.
   - FreeInkUI lists/list.h: an off switch draws its knob as a ring (like ink::toggle); lists/setting-row.h
     `chevronSize`/`chevronStroke` (defaults 5/2 as before; the reader drawer sizes them from the theme).
   - FreeInkUI `ListProps::endPadding` (lists/list.h): the trailing side's padding when it differs from

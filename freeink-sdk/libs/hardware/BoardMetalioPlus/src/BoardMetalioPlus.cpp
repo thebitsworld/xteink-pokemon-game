@@ -6,6 +6,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
+#include <atomic>
 #include <cstdio>
 
 // Panel power follows the vendor board file (epd_board_metalio_eink4_plus.c,
@@ -42,6 +43,9 @@ uint16_t g_vcomMv = 0;
 uint16_t g_vcomStoredKey = 0;  // the calibration key as read, even when chooseVcom ignores it (log only)
 bool g_vcomStored = false;   // setVcomMv() was called: the calibration key read from NVS
 bool g_vcomCommand = false;  // setVcomMvCommand() was called: a measuring build's serial command
+// xteink-pokemon: the BLE chip's panel record (setBleChipVcomMv), 0 = none. Written by the boot task that reads the
+// chip, read by the render task at each panel power-up: one atomic word.
+std::atomic<uint16_t> g_bleChipVcomMv{0};
 VcomRegisters g_factoryVcom = {};
 bool g_factoryVcomRead = false;
 bool g_factoryVcomTried = false;
@@ -92,7 +96,9 @@ void readFactoryVcomOnce() {
 
 VcomChoice currentVcom() {
   if (g_vcomCommand) return {g_vcomMv, VcomSource::Command};
-  return chooseVcom(g_vcomStored, g_vcomMv, g_factoryVcomRead, vcomMvFrom(g_factoryVcom.vcom1, g_factoryVcom.vcom2));
+  const uint16_t bleMv = g_bleChipVcomMv.load(std::memory_order_relaxed);
+  return chooseVcom(bleMv != 0, bleMv, g_vcomStored, g_vcomMv, g_factoryVcomRead,
+                    vcomMvFrom(g_factoryVcom.vcom1, g_factoryVcom.vcom2));
 }
 
 #if defined(TENOR_PRESS_PROBE)
@@ -395,6 +401,12 @@ void setVcomMvCommand(uint16_t mv) {
   g_vcomMv = clampVcomMv(mv);
   g_vcomCommand = true;
 }
+bool setBleChipVcomMv(uint16_t mv) {
+  if (mv != 0 && !bleChipVcomValid(mv)) return false;
+  g_bleChipVcomMv.store(mv, std::memory_order_relaxed);
+  return true;
+}
+uint16_t bleChipVcomMv() { return g_bleChipVcomMv.load(std::memory_order_relaxed); }
 void noteFactoryVcom(const VcomRegisters& v) {
   if (g_factoryVcomTried) return;
   g_factoryVcomTried = g_factoryVcomRead = true;
