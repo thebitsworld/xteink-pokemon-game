@@ -13,7 +13,9 @@ is in git history (before 2026-10-08).
   not the cause) and the TPS65185 thermistor logged (28-30 C). Analysis, numbers and what is left: "Ghosting" and
   "Panel VCOM" in docs/development/metalio-e-ink4-plus.md. Second round: a clean on tab/menu switches outside a book
   (one push >= 100 per-mille), and the A3 black top-up experiment (n = 2, on in this branch) for text that came out
-  fainter where it overlapped the old page. Owner still to judge by eye.
+  fainter where it overlapped the old page. Third round: owner saw black fading back (text redrawn when a menu
+  closed is darker than text left alone) -> black depth d = 4 past the black rail (Φ(0) 18 -> 22, DC-balanced, A3
+  still 34 phases, clean 56). Owner still to judge by eye.
 - Plus VCOM from the BLE chip: implemented on branch feat/plus-vcom-ble-chip (2026-12-03, home PC, built in WSL
   `~/xpg-plus`; tried on the owner's unit the same day: its BLE chip is firmware V1.00 and answers ERROR - no record,
   1700 fallback stays): what was done and what was seen on the unit is under "Panel VCOM" in
@@ -504,7 +506,9 @@ is in git history (before 2026-10-08).
     `epdiyLcdSuspendAutoClean`, `epdiyLcdDirt`, `[EPDD]` log), `epdiyLcdHoldPower`/`epdiyLcdPushNull`;
     MetalioPlusLogic.h `kickbackVcom2`; BoardMetalioPlus `measureVcomKickback`, `readThermistor`,
     `panelTemperatureC`/`panelTemperatureHook` (getTemperature hook). `epdiyLcdSetBigCleanGate`,
-    `epdiyLcdSetA3BlackTopup` / e0470 `e0470_a3_set_black_topup` (0 -> 0 cell of A3, experiment).
+    `epdiyLcdSetA3BlackTopup` / e0470 `e0470_a3_set_black_topup` (0 -> 0 cell of A3, experiment),
+    `epdiyLcdSetBlackDepth` / `e0470_set_black_depth` (Φ(0) + d, `rebuild_run_tables`, clean array 64 phases,
+    `e0470_clean_phases` no longer const).
   - FreeInkUI lists/list.h: an off switch draws its knob as a ring (like ink::toggle); lists/setting-row.h
     `chevronSize`/`chevronStroke` (defaults 5/2 as before; the reader drawer sizes them from the theme).
   - FreeInkUI `ListProps::endPadding` (lists/list.h): the trailing side's padding when it differs from

@@ -336,6 +336,20 @@ cap, full diacritics, no greeting, CJK only romanised (the UI fonts have no CJK)
     top-up"); `CMD:A3TOPUP:<n>` changes it until restart. On by default (n = 2, `kA3BlackTopup`) in this branch for the
     owner to judge; it costs no phases (A3 stays 34). It also re-presses black in the changed rows of menus.
   - Measured on the unit: one clean per tab switch, none extra in a book, temperature 31-33 C.
+- Owner's verdict (2026-12-04, third report): text still uneven. Clearest with the menus that slide up from the bottom
+  or down from the top: when one closes, the text it had covered is darker than the text it had not; turning a page
+  gives darker and fainter letters side by side. Reading: freshly driven black is deep, black driven earlier has
+  faded back - the push does not go deep enough past the black rail, and the black relaxes after the rails drop.
+  Tenor (thebitsworld/reader, do/lam_tuoi.md, do/chon_chu.md) runs the same A3 with a clean every 6 turns and on
+  chapter change, and cleans when a box opens over the page; it has a bench black extra (rows to 0 only, not
+  DC-balanced) but no fix for fading. No public notes on dpReader31's refresh.
+- Third round: `e0470_set_black_depth(d)` - Φ(0) = P(0) + d (the black counterpart of k, which only moves the white
+  side: Φ(15) = -k, Φ(0) stayed 18 for every k). Rows to 0 push d more black, rows from 0 d more white (through Φ), the
+  clean pass follows Φ: every cell still nets Φ(to) - Φ(from), both gates pass (host test test_g1 "black depth").
+  Lengths: A3 stays 34 phases for d 0-8 (its longest row is not a row to black), the clean pass 50 + ~2 per step
+  (d 4: 56, clean array capacity 64). On by default at d = 4 (`kBlackDepth`, Φ(0) 18 -> 22), with the top-up n = 2;
+  `CMD:BLACKDEPTH:<n>`. On the unit: page turn ~0.75-0.8 s, clean ~1.27 s (start to end, conversion included).
+  Not yet judged by eye.
 
 ### Web flasher (plan, not started)
 
