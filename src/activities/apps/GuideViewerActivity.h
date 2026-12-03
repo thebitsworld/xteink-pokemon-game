@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "activities/Activity.h"
+#include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 
@@ -78,6 +79,11 @@ class GuideViewerActivity : public Activity {
     const auto swipe = mappedInput.wasSwipe();
     if (swipe == MappedInputManager::SwipeDir::Left || swipe == MappedInputManager::SwipeDir::Up) dir = 1;
     if (swipe == MappedInputManager::SwipeDir::Right || swipe == MappedInputManager::SwipeDir::Down) dir = -1;
+    // Touch readers: the "< Back" header button leaves (xteink-pokemon: the Inkdex header, as on Settings).
+    if (dir == 0 && mappedInput.hasTouch() && TouchHeaderBackButton::wasTapped(mappedInput, renderer, title_.c_str())) {
+      finish();
+      return;
+    }
     int tx = 0;
     int ty = 0;
     if (dir == 0 && mappedInput.wasScreenTapped(tx, ty)) {
@@ -104,7 +110,12 @@ class GuideViewerActivity : public Activity {
     const auto& metrics = UITheme::getInstance().getMetrics();
     char pageText[24];
     snprintf(pageText, sizeof(pageText), "%d / %d", page_ + 1, std::max(1, pageCount_));
-    GUI.drawHeader(renderer, Rect{0, metrics.topPadding, width, metrics.headerHeight}, title_.c_str(), pageText);
+    if (mappedInput.hasTouch()) {
+      TouchHeaderBackButton::draw(renderer, TouchHeaderBackButton::headerRect(renderer, mappedInput), title_.c_str(),
+                                  false, 0, pageText);
+    } else {
+      GUI.drawHeader(renderer, Rect{0, metrics.topPadding, width, metrics.headerHeight}, title_.c_str(), pageText);
+    }
     if (lines_.empty()) {
       renderer.drawCenteredText(UI_10_FONT_ID, renderer.getScreenHeight() / 2, "No guide", true);
     }
@@ -146,6 +157,7 @@ class GuideViewerActivity : public Activity {
   bool swallowConfirm_ = false;
 
   int headerBottom() const {
+    if (mappedInput.hasTouch()) return TouchHeaderBackButton::contentTop(renderer, mappedInput);
     const auto& metrics = UITheme::getInstance().getMetrics();
     return metrics.topPadding + metrics.headerHeight;
   }

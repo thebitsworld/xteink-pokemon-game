@@ -204,7 +204,19 @@ void InkPokemonActivity::scrollTo(const int target) {
     }
     y += b.height;
   }
-  scroll = std::clamp(scroll, 0, std::max(0, contentHeight() - visible));
+  scroll = snappedScroll(std::clamp(scroll, 0, std::max(0, contentHeight() - visible)));
+}
+
+// Only whole blocks are drawn, so a scroll that starts inside a block (the tall leader card) left its height blank at
+// the top: start at the next block instead (the previous one when moving towards the top).
+int InkPokemonActivity::snappedScroll(const int value, const bool towardsTop) const {
+  int y = 0;
+  for (const auto& b : blocks) {
+    if (y >= value) return y;
+    if (towardsTop && y + b.height > value) return y;
+    y += b.height;
+  }
+  return value;
 }
 
 void InkPokemonActivity::open(const int target) {
@@ -274,8 +286,8 @@ void InkPokemonActivity::loop() {
   const int maxScroll = std::max(0, contentHeight() - visible);
   const auto swipe = mappedInput.wasSwipe();
   if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-    const int next =
-        std::clamp(scroll + (swipe == MappedInputManager::SwipeDir::Up ? 1 : -1) * visible * 2 / 3, 0, maxScroll);
+    const bool down = swipe == MappedInputManager::SwipeDir::Up;
+    const int next = snappedScroll(std::clamp(scroll + (down ? 1 : -1) * visible * 2 / 3, 0, maxScroll), !down);
     if (next != scroll) {
       scroll = next;
       requestUpdate();

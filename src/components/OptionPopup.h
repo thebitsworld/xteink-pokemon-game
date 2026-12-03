@@ -482,6 +482,11 @@ class OptionPopup {
       if (options.isDisabled(index)) {
         renderer.fillRect(row.x, cy, std::min(row.width - markW - t.gap, ink::textWidth(renderer, f, options[index])),
                           t.hairline, !focused);
+      } else if (confirmationMode) {
+        // xteink-pokemon: a confirmed popup's rows open a choice of their own (Quick Actions); a radio there read as
+        // the selected value.
+        const int cs = renderer.getLineHeight(t.secondary.id) * 7 / 10;
+        ink::icon(renderer, ink::Icon::Chevron, row.x + row.width - cs / 2, cy, cs, t.border, !focused);
       } else if (primaryOptionIndex < 0) {
         ink::radio(renderer, t, row.x + row.width - markW / 2, cy, chosen, focused);
       }

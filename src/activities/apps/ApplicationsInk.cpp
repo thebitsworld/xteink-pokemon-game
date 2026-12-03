@@ -218,9 +218,10 @@ void ApplicationsActivity::renderInk() {
       renderer.fillRoundedRect(cx - g / 3, cy - g / 3, g * 2 / 3, g * 2 / 3, g / 3, Color::White);
       renderer.drawRoundedRect(cx - g / 3, cy - g / 3, g * 2 / 3, g * 2 / 3, t.border, g / 3, true);
       ink::textCentred(renderer, ink::Font{t.caption.id, EpdFontFamily::BOLD}, cx - g / 3, g * 2 / 3, cy, "?");
-      touch.add(tile.guide, INK_ID_GUIDE + i, TouchRegistry::Item);
     }
     touch.add(r, i, TouchRegistry::Item);
+    // The badge after its tile: hit tests take the last rect added, so a tap on "?" opens the guide.
+    if (tile.guide.width > 0) touch.add(tile.guide, INK_ID_GUIDE + i, TouchRegistry::Item);
   }
 
   // Page line: what a long press does, and the page.

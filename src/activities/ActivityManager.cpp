@@ -1293,7 +1293,15 @@ void ActivityManager::goHome(HomeMenuItem initialMenuItem, const HalDisplay::Ref
       initialMenuItem = HomeMenuItem::SETTINGS_MENU;
     }
   }
-  (void)initialMenuItem;
+  // xteink-pokemon: Folders, File Transfer and OPDS are opened from the Library tab's "More"; Back returns there, not
+  // to Today.
+  if (initialMenuItem == HomeMenuItem::FILE_BROWSER || initialMenuItem == HomeMenuItem::FILE_TRANSFER) {
+    auto library = makeUniqueNoThrow<InkLibraryActivity>(renderer, mappedInput);
+    if (library) {
+      replaceActivity(std::move(library));
+      return;
+    }
+  }
   replaceActivity(std::make_unique<InkHomeActivity>(renderer, mappedInput, initialRefreshMode));
 }
 void ActivityManager::goToCrashReport() { replaceActivity(std::make_unique<CrashActivity>(renderer, mappedInput)); }

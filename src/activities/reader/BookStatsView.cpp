@@ -103,10 +103,11 @@ bool shouldShowRtcBasedStats() { return halClock.isAvailable(); }
 int noRtcCardBaseHeight(const StatsLayout& layout) { return layout.globalCardH; }
 
 int statsHeaderHeight(const ThemeMetrics& metrics, const StatsLayout& layout, const MappedInputManager* mappedInput) {
-  if (mappedInput && mappedInput->hasTouchHardware()) {
-    return CompactHeader::height(metrics);
-  }
-  return std::min(metrics.headerHeight, layout.headerHeight + UITheme::getDisplayStatusBarHeightIncrease());
+  // xteink-pokemon: drawStatsHeader() draws CompactHeader's full height on button readers too; the smaller layout
+  // height put the first card under the title (X3 "This Device").
+  (void)layout;
+  (void)mappedInput;
+  return CompactHeader::height(metrics);
 }
 
 int statsContentHeight(const StatsLayout& layout, const int headerHeight, const bool globalPage,

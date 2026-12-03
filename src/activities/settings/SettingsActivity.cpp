@@ -1558,9 +1558,10 @@ void SettingsActivity::toggleCurrentSetting() {
         startActivityForResult(std::make_unique<KOReaderSettingsActivity>(renderer, mappedInput), resultHandler);
         break;
       case SettingAction::Plugins: {
-        static constexpr StrId OPTIONS[] = {StrId::STR_ENABLED, StrId::STR_DISABLED, StrId::STR_CANCEL};
-        optionPopup.show(StrId::STR_PLUGINS, OPTIONS, 3, SETTINGS.pluginsEnabled ? 0 : 1, [this](const int idx) {
-          if (idx == 2) return;
+        // Back (or a tap outside) dismisses the popup; "Cancel" as a third radio read like a setting value.
+        static constexpr StrId OPTIONS[] = {StrId::STR_ENABLED, StrId::STR_DISABLED};
+        optionPopup.show(StrId::STR_PLUGINS, OPTIONS, 2, SETTINGS.pluginsEnabled ? 0 : 1, [this](const int idx) {
+          if (idx < 0 || idx > 1) return;
           SETTINGS.pluginsEnabled = idx == 0 ? 1 : 0;
           pluginevents::refreshSubscriptions();
           if (SETTINGS.pluginsEnabled) SETTINGS.pluginHubPromptHidden = 0;

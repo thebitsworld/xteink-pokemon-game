@@ -114,8 +114,20 @@ bool hasHeapForFileEntryAppend(const std::vector<std::string>& files, size_t ent
   const uint32_t stringBytes = static_cast<uint32_t>(entryLen + 1);
   const uint32_t largestNeeded = std::max(vectorGrowthBytes, stringBytes);
 
-  return ESP.getFreeHeap() >= vectorGrowthBytes + stringBytes + FILE_BROWSER_APPEND_MIN_FREE_AFTER_ALLOC &&
-         ESP.getMaxAllocHeap() >= largestNeeded + FILE_BROWSER_APPEND_MIN_MAX_ALLOC_AFTER_ALLOC;
+  uint32_t freeBytes = ESP.getFreeHeap();
+  uint32_t largestBlock = ESP.getMaxAllocHeap();
+#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+  // xteink-pokemon: readers with PSRAM send allocations above a few hundred bytes there
+  // (CROSSINK_EXTMEM_MALLOC_BYTES), so it counts; the X4 Pro's internal RAM alone (~38 KB after Wi-Fi) is under the
+  // 48 KB floor and every folder showed "Memory error".
+  if (psramHeapAvailable()) {
+    freeBytes = static_cast<uint32_t>(heap_caps_get_free_size(MALLOC_CAP_8BIT));
+    largestBlock =
+        std::max<uint32_t>(largestBlock, static_cast<uint32_t>(heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM)));
+  }
+#endif
+  return freeBytes >= vectorGrowthBytes + stringBytes + FILE_BROWSER_APPEND_MIN_FREE_AFTER_ALLOC &&
+         largestBlock >= largestNeeded + FILE_BROWSER_APPEND_MIN_MAX_ALLOC_AFTER_ALLOC;
 }
 
 bool hasFileMetadata(const std::string& path) {
