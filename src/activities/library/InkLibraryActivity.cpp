@@ -901,6 +901,20 @@ void InkLibraryActivity::render(RenderLock&&) {
   } else {
     snprintf(finishedLabel, sizeof(finishedLabel), "%s", tr(STR_INK_DONE));
   }
+  {
+    // Counts go before a chip does: on narrow screens (X3 in Vietnamese) the four filters fit without them.
+    const int room = renderer.getScreenWidth() - 2 * t.margin -
+                     (t.touch ? 0 : ink::chipWidth(renderer, t, tr(STR_MORE)) + t.gap / 2);
+    const char* labels[] = {allLabel, readingLabel, unreadLabel, finishedLabel};
+    int need = 0;
+    for (const char* label : labels) need += ink::chipWidth(renderer, t, label) + t.gap / 2;
+    if (need > room) {
+      snprintf(allLabel, sizeof(allLabel), "%s", tr(STR_INK_ALL));
+      snprintf(readingLabel, sizeof(readingLabel), "%s", tr(STR_INK_READING));
+      snprintf(unreadLabel, sizeof(unreadLabel), "%s", tr(STR_INK_UNREAD));
+      snprintf(finishedLabel, sizeof(finishedLabel), "%s", tr(STR_INK_DONE));
+    }
+  }
   const ChipSpec chips[] = {
       {ID_CHIP + static_cast<int>(Filter::All), allLabel, filter == Filter::All},
       {ID_CHIP + static_cast<int>(Filter::Reading), readingLabel, filter == Filter::Reading},

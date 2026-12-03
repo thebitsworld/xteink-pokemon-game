@@ -5107,13 +5107,18 @@ void drawMoveButtonContent(GfxRenderer& renderer, const Rect& cell, const bool b
   constexpr int lineGap = 2;
   const int ppWidth = renderer.getTextWidth(UI_10_FONT_ID, ppText);
   const int nameMaxWidth = std::max(0, cell.width - 2 * textPad - nameToPpGap - ppWidth);
-  const std::string name =
-      renderer.truncatedText(UI_10_FONT_ID, move == nullptr ? "-" : move->name, nameMaxWidth, EpdFontFamily::BOLD);
+  const char* fullName = move == nullptr ? "-" : move->name;
+  // A long move name ("Thunder-Shock" in a half-width tile) drops to the small font before it is cut.
+  const int nameFont = renderer.getTextWidth(UI_10_FONT_ID, fullName, EpdFontFamily::BOLD) > nameMaxWidth
+                           ? SMALL_FONT_ID
+                           : UI_10_FONT_ID;
+  const std::string name = renderer.truncatedText(nameFont, fullName, nameMaxWidth, EpdFontFamily::BOLD);
   const int line1Height = renderer.getLineHeight(UI_10_FONT_ID);
   const int line2Height = renderer.getLineHeight(SMALL_FONT_ID);
   const int line1Y = cell.y + std::max(0, (cell.height - line1Height - lineGap - line2Height) / 2);
   const int line2Y = line1Y + line1Height + lineGap;
-  renderer.drawText(UI_10_FONT_ID, cell.x + textPad, line1Y, name.c_str(), black, EpdFontFamily::BOLD);
+  const int nameY = line1Y + (line1Height - renderer.getLineHeight(nameFont)) / 2;
+  renderer.drawText(nameFont, cell.x + textPad, nameY, name.c_str(), black, EpdFontFamily::BOLD);
   renderer.drawText(UI_10_FONT_ID, cell.x + cell.width - textPad - ppWidth, line1Y, ppText, black);
   if (move == nullptr) return;
 

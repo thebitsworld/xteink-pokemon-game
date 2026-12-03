@@ -299,9 +299,21 @@ void statusBar(const GfxRenderer& r, const Theme& t, const char* left, const cha
   if (right) text(r, t.caption, r.getScreenWidth() - t.margin - textWidth(r, t.caption, right), y, right);
 }
 
+// A title wider than its room drops to the card-title size, then is cut with an ellipsis (never past the edge).
+static void fittedTitle(const GfxRenderer& r, const Theme& t, int x, int cy, const char* title, int room) {
+  Font f = t.title;
+  if (textWidth(r, f, title) > room) f = t.cardTitle;
+  textFit(r, f, x, textTopForCentre(r, f, cy), title, room, true);
+}
+
 int screenTitle(const GfxRenderer& r, const Theme& t, int y, const char* title) {
   const int h = r.getLineHeight(t.title.id) + t.gap / 2;
-  text(r, t.title, t.margin, y + t.gap / 4, title);
+  const int room = r.getScreenWidth() - 2 * t.margin;
+  if (textWidth(r, t.title, title) <= room) {
+    text(r, t.title, t.margin, y + t.gap / 4, title);
+  } else {
+    fittedTitle(r, t, t.margin, y + t.gap / 4 + r.getLineHeight(t.title.id) / 2, title, room);
+  }
   return y + h;
 }
 
@@ -313,7 +325,8 @@ int subScreenTitle(const GfxRenderer& r, const Theme& t, int y, const char* back
   roundFrame(r, t.margin, cy - t.controlH / 2, bw, t.controlH, t.radius, t.border, true);
   icon(r, Icon::Back, t.margin + t.controlH * 3 / 8 + t.pad / 4, cy, t.controlH / 2, t.border, true);
   text(r, t.secondary, t.margin + t.controlH * 3 / 4, textTopForCentre(r, t.secondary, cy), back);
-  text(r, t.title, t.margin + bw + t.gap, textTopForCentre(r, t.title, cy), title);
+  const int tx = t.margin + bw + t.gap;
+  fittedTitle(r, t, tx, cy, title, r.getScreenWidth() - t.margin - tx);
   return y + h + t.gap / 2;
 }
 
