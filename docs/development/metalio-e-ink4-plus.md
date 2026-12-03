@@ -145,7 +145,7 @@ cap, full diacritics, no greeting, CJK only romanised (the UI fonts have no CJK)
   (voice) models are a separate list; flash-lite is not one.
 - Test builds (`CROSSINK_SERIAL_INPUT`) log each tool call and what xiaozhi heard and said (`[VDIAG]` lines).
 
-### Panel VCOM (measured 2026-12-03; read from the BLE chip since branch feat/plus-vcom-ble-chip, not yet tried on the unit)
+### Panel VCOM (measured 2026-12-03; read from the BLE chip since feat/plus-vcom-ble-chip; the owner's chip V1.00 has no record)
 
 - Where it is: the vendor (CloudZao/Metalio-E-INK4-Plus, MIT, "Copyright (c) 2025 Shenzhen Xinzhi Future Technology
   Co., Ltd.") writes each unit's VCOM at the factory into the external Bluetooth/audio chip ("ble_chip"; a fork calls
@@ -200,6 +200,98 @@ cap, full diacritics, no greeting, CJK only romanised (the UI fonts have no CJK)
 - Note: `BoardConfig/test/host/run_metalio_plus.sh` does not build as it is (it includes `FrontlightDuty.h`, gone
   from the SDK); the rest of the file passes with the frontlight tests left out. `BoardMetalioPlus/test/host/run.sh`
   fails on `gpio_set_pull_mode` missing from its stubs (panelBusHoldLow). Both were so before this branch.
+
+#### Can the BLE chip be brought to 1.08? (researched 2026-12-04: no public way)
+
+- The chip is a **BH1098G** (thebitsworld/inkdesk notes, mzhBIT/MyPaperS31's README and code). vsfteam/vsf.demo has an
+  IAR flashloader for "BH1098" and calls its core ARMv8.1-M, so it is probably SWD-programmable; its maker was not
+  found.
+- CloudZao publishes no BH1098G firmware and no update tool: its app sends only AT+RX / AT+MODE / AT+GVER (plus the
+  factory VCOM tool's WDATA/FLUSHDATA/RDATA), and the only chip it updates itself is the FT6336U touch controller.
+  Issue CloudZao/Metalio-E-INK4-Plus#4 asked for the BH1098G documentation; the owner answered that the 1098 hardware
+  material is not open ("暂不开源"). Without a 1.08 image an SWD flash is pointless and risks the audio path. Left:
+  asking Metalio/CloudZao support.
+- An upgrade would not give this unit a VCOM anyway: the record is not measured by the chip. tools/vcom/README.md:
+  the factory operator scans or types **the value printed on the panel's label** (e.g. `E0470A14-AF_TEST -1.38`),
+  the tool sends `@VCOM {"cmd":"panel.set",...}` over USB, the firmware writes slot 470 (WDATA, FLUSHDATA, RDATA)
+  and the page uploads board_model / MAC / vcom_mv to a server whose address is not public. A V1.00 chip could never
+  store it, so slot 470 would be empty after an upgrade.
+- Ways to this unit's VCOM, best first:
+  1. Read the label on the panel's FPC / back (needs the case opened), then store it in ESP NVS (`plus_vcom`, which
+     `plus_vcom::loadCached()` already applies as `ble_chip`; a test-build `CMD:VCOM...` to write it, marked as
+     "from the label", is the missing piece). Owner: later.
+  2. Measure it with the TPS65185 (below).
+  3. Judge by eye at a few values (below).
+
+#### Measuring VCOM with the TPS65185 kick-back routine (not built)
+
+- Principle: when a pixel's TFT turns off, its voltage drops by a kick-back through the gate-drain capacitance; the
+  right VCOM is the offset that cancels it (the label value is that, measured at the factory). TPS65185 datasheet
+  SLVSAQ8G §8.3.7.1: WAKEUP + PWRUP high (rails up); VCOM2 HiZ bit (VCOM pin floating); drive the panel with the
+  "Null waveform" (every frame "no change", gates still scanning); set VCOM2 ACQ; wait for INT1 ACQC (nINT low);
+  read VCOM[8:0] x 10 mV. VCOM2 AVG[1:0] averages 1/2/4/8 conversions. The result is not stored; PROG (VCOM2 bit 6)
+  would burn it into the TPS EEPROM - never set it. TI gives no accuracy figure and no rule for the offset between
+  the reading and the VCOM to use.
+- Code to start from: inkdesk-metalio components/metalio_bsp/bus/tps65185.c `tps_vcom_kickback_start()` (INT1 read,
+  VCOM2 = 0xA0 = ACQ|HiZ) and `tps_vcom_kickback_rdy()` (INT1 == 0x02 -> VCOM1/2 & 0x1FF x 10), from epdiy; never
+  used on the Plus.
+- Plan: a test-build `CMD:VCOMMEASURE`: panelPowerOn, VCOM2 HiZ + AVG 8x, scan null frames through EpdiyLcd (the new
+  part: a frame push with constant "no change" data), ACQ, poll ACQC, read, panelPowerOff, restore the VCOM in use;
+  about 5 runs, print each, the mean, the spread and the TPS temperature; ignore results outside 1000-3000 mV. Trust it
+  if runs agree within ~30 mV.
+
+#### Judging VCOM by eye
+
+- Do not sweep 1.0-3.0 V in 10 mV steps (201 values): 10 mV is the chip's resolution, not a visible step (roughly
+  50-100 mV is needed), and a wrong VCOM shows as DC imbalance that builds up over many refreshes (ghosting, image
+  retention) - a far-off value left running can leave retention that is slow to clear, so try each value briefly and
+  go back to 1700.
+- Larger VCOM: deeper black but greyer white and more ghosting (the founder's 1700-3000 trial: 3000 gave the same
+  black as 1700 with more ghosting, 2026-11-13).
+- Way: narrow the range first (measurement or label), then 100 mV steps around it (or 1200 / 1500 / 1800 / 2100
+  blind), each with the same test (clean pass, 16-level grey ramp, checkerboard <-> solid black/white a few times,
+  ~20 page turns, photo at a fixed angle and light), then 20-50 mV around the best. Needs `CMD:VCOM:<mV>` (test
+  builds, `setVcomMvCommand`, RAM only) and a fixed test screen.
+
+### Ghosting: the page-turn waveform and the clean pass (owner's report and code reading, 2026-12-04; not fixed)
+
+- Owner's report on the unit (VCOM 1700 fallback): ghosting after only 2-3 page turns, gone only with a full
+  refresh. Leaving a book for Home: the dark chart bars of Today and the black "Hôm nay" tab show the book's text in
+  white inside them (photo 2026-12-04 00:01). Opening a book from Home: the chart's black columns stay as ghosts on
+  the page. The reader's periodic "full refresh" does not remove them; it looks like the text lines being blacked
+  over rather than one whole-screen black flash.
+- How the Plus refreshes (freeink-sdk EpdiyLcd):
+  - Fast / TextTurn (every page turn, and every screen drawn with FAST_REFRESH) = `E0470_A3_WAVEFORM`: GL16 type, 34
+    phases, built at boot from the potential Φ (e0470_epaper_waveform.h), **the whole to == from diagonal held**: a
+    pixel whose level does not change is not driven at all (no flash, DC-balanced by the Φ gate), and a changed
+    pixel goes straight to its new level without passing both rails. `E0470_PHI_K 4` (pushes past each rail) is
+    "set by hand, to be settled".
+  - Half = `MODE_GC16` on `E0470_CLEAN_WAVEFORM` (50 phases, every pixel through both rails) but through
+    `epd_hl_update_screen` -> `epd_hl_update_area`, which marks only the **lines and columns whose framebuffer
+    changed** (epdiy highlevel.c `epd_difference_image_cropped`, dirty_lines / dirty_columns). Full uses
+    `epd_hl_update_screen_full`, which marks every line and column.
+  - The reader's periodic clean is `HALF_REFRESH` every `SETTINGS.getRefreshFrequency()` pages (default
+    REFRESH_15). `ActivityManager::goHome()` defaults `initialRefreshMode` to `FAST_REFRESH`, and InkHomeActivity
+    draws its first frame with it.
+  - No temperature compensation: a single 0-50 °C table, `panelTemperature()` falls back to 20 °C.
+- Why the photo looks as it does:
+  - Book -> Home with A3: in the chart bars and the tab, the book's white background pixels are driven to dark
+    fresh, its black text pixels are held (already dark, not re-driven, their black relaxed) -> the old text shows
+    lighter inside the dark areas. Home -> book: A3 takes the dark bars back to white incompletely -> bar ghosts.
+  - Periodic Half: rows whose framebuffer did not change (blank rows, margins, gaps between paragraphs) are never
+    driven, so ghosts there survive every clean pass; only the changed text rows get the GC16 flash, which is the
+    "text lines blacked over" the owner sees.
+  - Ghosting after 2-3 turns inside a book: A3's held diagonal plus a possibly short k; VCOM may add to it (the
+    1700-3000 trial showed VCOM changes the amount of ghosting).
+- Proposed fixes (Plus only, owner has not chosen yet):
+  1. Half = the clean table over the whole panel (`full` true for Half in EpdiyLcd.cpp pushFrame / drawGray, as Full):
+     the periodic clean becomes one whole-screen flash (~0.55 s) that clears every ghost; Desk's half refreshes too.
+  2. Screen changes into and out of a reader use the clean pass: goHome from a reader activity with HALF_REFRESH on
+     the Plus; check the reader's first frame (EpubReaderActivity already uses HALF_REFRESH at line ~8361).
+  3. Page turns keep A3 (no flash). Later, with measurements: a lower Refresh frequency as the default on the Plus,
+     a black->black top-up in A3 (conflicts with the Φ DC balance; needs the rail case R1 settled), trying k with
+     `e0470_a3_probe_black_extra(j)`, VCOM 1200/1400/1700/2000 with `CMD:VCOM:<mV>`, and the TPS temperature.
+  Workaround meanwhile: Settings > Refresh frequency to its lowest (it only cleans changed rows until fix 1).
 
 ### Web flasher (plan, not started)
 

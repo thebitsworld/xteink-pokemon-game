@@ -7,6 +7,11 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-03, v2.2.0 + unreleased Inkdex UI)
 
+- Plus ghosting (2026-12-04, owner's report, NOT fixed, owner to choose): page turns run A3 (unchanged pixels never
+  driven), Half cleans only the framebuffer's changed lines/columns, goHome draws Home with FAST_REFRESH - so ghosts
+  of text and chart bars survive the reader's periodic clean. Analysis and proposed fixes: "Ghosting: the page-turn
+  waveform and the clean pass" in docs/development/metalio-e-ink4-plus.md; BLE chip 1.08 research (no public way;
+  the VCOM is on the panel label) and the TPS65185 kick-back measurement plan are under "Panel VCOM" there.
 - Plus VCOM from the BLE chip: implemented on branch feat/plus-vcom-ble-chip (2026-12-03, home PC, built in WSL
   `~/xpg-plus`; tried on the owner's unit the same day: its BLE chip is firmware V1.00 and answers ERROR - no record,
   1700 fallback stays): what was done and what was seen on the unit is under "Panel VCOM" in
