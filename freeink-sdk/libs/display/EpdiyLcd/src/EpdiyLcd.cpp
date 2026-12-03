@@ -904,6 +904,16 @@ void epdiyLcdSuspendAutoClean(const bool suspended) { g_autoCleanSuspended = sus
 
 void epdiyLcdSetBigCleanGate(bool (*gate)()) { g_bigCleanGate = gate; }
 
+bool epdiyLcdSetBlackDepth(const int pushes, int* a3Phases, int* cleanPhases) {
+#if defined(ESP_PLATFORM)
+  if (!g_started) return false;
+  return e0470_set_black_depth(pushes, a3Phases, cleanPhases) != 0;
+#else
+  (void)pushes, (void)a3Phases, (void)cleanPhases;
+  return false;  // host tests link the glue without the waveform builder
+#endif
+}
+
 int epdiyLcdSetA3BlackTopup(const int pushes) {
 #if defined(ESP_PLATFORM)
   if (!g_started) return 0;

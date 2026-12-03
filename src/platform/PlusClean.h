@@ -20,6 +20,12 @@ constexpr uint16_t kBigPermille = 100;
 // Experiment on by default in this branch's test builds (owner judges by eye, 2026-12-04): A3 re-presses black that
 // stays black with 2 white then 2 black pushes, against text that came out fainter where it overlapped the old page's.
 constexpr int kA3BlackTopup = 2;
+// Pushes past the black rail for A3 and the clean pass (EpdiyLcd epdiyLcdSetBlackDepth, DC-balanced). Owner,
+// 2026-12-04: text redrawn after a menu closed came out darker than the text around it that had stayed - black fades
+// back after a push that does not go deep enough. 4 = Φ(0) 18 -> 22; A3 stays 34 phases, the clean pass 50 -> 56.
+constexpr int kBlackDepth = 4;
+// Test builds: CMD:BLACKDEPTH:<n>. Hold the render lock. False when refused.
+bool setBlackDepth(int pushes, int& a3Phases, int& cleanPhases);
 
 // The budget for "a clean every `pages` pages"; 0 (never) for pages <= 0 or beyond 400.
 constexpr uint16_t budgetForPages(int pages) {

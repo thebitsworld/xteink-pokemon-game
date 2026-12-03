@@ -156,6 +156,10 @@ int e0470_a3_probe_black_extra(int j);
 /// black is re-pressed, net 0), 0 = held as built. Re-runs gate_phi and gate_unique; returns the phase count, or 0
 /// when refused (the previous table is back).
 int e0470_a3_set_black_topup(int pushes);
+/// xteink-pokemon: pushes past the black rail (0-8), the black counterpart of k: Φ(0) = P(0) + pushes, both run-class
+/// tables rebuilt (A3 up to E0470_FULL_GL16_FRAMES phases, clean up to 64) and both gates re-run. Black ends deeper and
+/// every cell still nets Φ(to) - Φ(from). Returns 1 with the new phase counts, 0 when refused (previous tables back).
+int e0470_set_black_depth(int pushes, int* a3_phases, int* clean_phases);
 int e0470_clean_probe_black_extra(int j);
 
 /// Cells that break Φ: on the domain, net push != Φ(to) - Φ(from); off it, any drive. 0 to pass.

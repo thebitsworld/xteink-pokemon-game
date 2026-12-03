@@ -440,6 +440,26 @@ static void black_topup(void) {
           "n = 2 puts 2 white then 2 black on 0 -> 0 only, the gates still pass; 40 is refused; 0 holds the cell again");
 }
 
+// xteink-pokemon: a black depth deepens Φ(0) and keeps both run-class tables on Φ (both gates), A3 at 34 phases;
+// depth 0 gives back the tables init built.
+static void black_depth(void) {
+    int a = 0, c = 0;
+    const int phi0 = e0470_phi(0, E0470_PHI_K);
+    const int ok4 = e0470_set_black_depth(4, &a, &c) && e0470_phi(0, E0470_PHI_K) == phi0 + 4 && a == E0470_A3_FRAMES &&
+                    c > E0470_CLEAN_FRAMES && c <= 64;
+    const e0470_table_t* tables[] = {run_table("A3"), run_table("clean")};
+    int gates = 1;
+    for (int i = 0; i < 2; i++)
+        gates &= e0470_gate_phi(tables[i]->phases, tables[i]->domain, E0470_PHI_K) == 0 &&
+                 e0470_gate_unique(tables[i]->phases, tables[i]->domain, NULL, 0) == 0;
+    const int deeper = a3_black(0, 15) > 0 && table_black("clean", 0, 15) > 0;
+    const int refused = !e0470_set_black_depth(20, NULL, NULL) && e0470_phi(0, E0470_PHI_K) == phi0 + 4;
+    const int back = e0470_set_black_depth(0, &a, &c) && e0470_phi(0, E0470_PHI_K) == phi0 && a == E0470_A3_FRAMES &&
+                     c == E0470_CLEAN_FRAMES;
+    check(ok4 && gates && deeper && refused && back, "black depth",
+          "depth 4: Φ(0) + 4, A3 still 34 phases, clean longer, both gates pass; 20 refused; 0 gives back 34 / 50");
+}
+
 int main(void) {
 #ifdef G1_INIT_MUST_FAIL
     // A table longer than its declared phases; with asserts off init must still say no.
@@ -461,6 +481,7 @@ int main(void) {
     chains();
     bench_black_extra();
     black_topup();
+    black_depth();
     if (failures) {
         printf("run-class tables: %d check(s) failed\n", failures);
         return 1;

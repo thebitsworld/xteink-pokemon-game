@@ -275,9 +275,14 @@ const EpdWaveform E0470_TEXTTURN_WAVEFORM = {
 // pixel, and 0 once a pixel is back where it started.
 static const int8_t e0470_p[16] = { 18, 17, 16, 16, 15, 15, 15, 14, 14, 13, 13, 12, 11, 10, 8, 0 };
 
+// xteink-pokemon: pushes past the black rail (e0470_set_black_depth), the black counterpart of k. Φ(0) grows by it, so
+// every table that drives to 0 pushes that much more black and every table that leaves 0 that much more white: still
+// net Φ(to) - Φ(from) on every cell (DC-balanced), the black only deeper. 0 = the vendor's P(0).
+static int e0470_black_depth = 0;
+
 int e0470_phi(int level, int k) {
     if (level < 0 || level > 15) return E0470_PHI_INVALID;
-    return level == 15 ? -k : e0470_p[level];
+    return level == 15 ? -k : level == 0 ? e0470_p[0] + e0470_black_depth : e0470_p[level];
 }
 
 // Holds after the longest row of a Φ table.
@@ -297,6 +302,9 @@ static int active_row(const uint8_t (*data)[16][4], int frames, int to, int from
 static int e0470_a3_black_extra = 0, e0470_clean_black_extra = 0, e0470_a3_limit = E0470_A3_FRAMES;
 // xteink-pokemon experiment (e0470_a3_set_black_topup): pushes white then black on the 0 -> 0 cell of A3, 0 = held.
 static int e0470_a3_black_topup = 0;
+// xteink-pokemon: the clean table may grow to E0470_CLEAN_CAPACITY phases only with a black depth (e0470_set_black_depth).
+#define E0470_CLEAN_CAPACITY 64
+static int e0470_clean_limit = E0470_CLEAN_FRAMES;
 
 int e0470_a3_build(int k, uint8_t (*dst)[16][4]) {
     if (k < 0 || k > 8) return 0;
@@ -328,7 +336,10 @@ int e0470_a3_build(int k, uint8_t (*dst)[16][4]) {
             // To white: Φ(from) + k white pushes, past the white rail. Elsewhere: meet the sat
             // black run of 15 -> to from where Φ(from) already stands (black when short of it,
             // white when past it), then the tail. From 15 that is sat + k black, past the black rail.
-            const int black = (to == 15 ? 0 : sat > phi ? sat - phi : 0) + (to == 0 ? e0470_a3_black_extra : 0);
+            // xteink-pokemon: P(to) is the vendor row's net, so a row to 0 adds the black depth itself (rows from 0 get
+            // their extra white through Φ(from) above).
+            const int black =
+                (to == 15 ? 0 : sat > phi ? sat - phi : 0) + (to == 0 ? e0470_a3_black_extra + e0470_black_depth : 0);
             const int white = to == 15 ? phi - e0470_phi(15, k) : phi > sat ? phi - sat : 0;
             const int n = black + white + ntail - sat;
             if (n + E0470_PHI_HOLD > e0470_a3_limit) return 0;
@@ -380,8 +391,8 @@ int e0470_clean_build(int k, uint8_t (*dst)[16][4]) {
             if (n > longest) longest = n;
         }
     const int phases = longest + E0470_PHI_HOLD;
-    if (phases > E0470_CLEAN_FRAMES) return 0;
-    memset(dst, 0, (size_t)E0470_CLEAN_FRAMES * 16 * 4);
+    if (phases > e0470_clean_limit) return 0;
+    memset(dst, 0, (size_t)phases * 16 * 4);  // the rows are right-aligned within these phases
     for (int to = 0; to < 16; to++)
         for (int from = 0; from < 16; from++) {
             const int n = clean_row(k, to, from, seq);
@@ -391,13 +402,13 @@ int e0470_clean_build(int k, uint8_t (*dst)[16][4]) {
 }
 
 static uint8_t e0470_a3_data[E0470_FULL_GL16_FRAMES][16][4];
-static uint8_t e0470_clean_data[E0470_CLEAN_FRAMES][16][4];
+static uint8_t e0470_clean_data[E0470_CLEAN_CAPACITY][16][4];  // xteink-pokemon: room for a black depth
 static EpdWaveformPhases e0470_a3_phases = {
     .phases = E0470_A3_FRAMES,
     .phase_times = NULL,
     .luts = (const uint8_t*)&e0470_a3_data[0],
 };
-static const EpdWaveformPhases e0470_clean_phases = {
+static EpdWaveformPhases e0470_clean_phases = {  // xteink-pokemon: phases follow the black depth
     .phases = E0470_CLEAN_FRAMES,
     .phase_times = NULL,
     .luts = (const uint8_t*)&e0470_clean_data[0],
@@ -416,20 +427,50 @@ int e0470_a3_probe_black_extra(int j) {
     e0470_a3_phases.phases = n > E0470_A3_FRAMES ? n : E0470_A3_FRAMES;
     return n;
 }
+// xteink-pokemon: rebuild both run-class tables with the current black depth and top-up, set their phase counts and
+// run both gates on both. False when a table is refused or a gate fails (the caller puts the previous values back).
+static int rebuild_run_tables(int* a3_out, int* clean_out) {
+    e0470_a3_limit = e0470_black_depth || e0470_a3_black_extra ? E0470_FULL_GL16_FRAMES : E0470_A3_FRAMES;
+    e0470_clean_limit = e0470_black_depth ? E0470_CLEAN_CAPACITY : E0470_CLEAN_FRAMES;
+    const int a = e0470_a3_build(E0470_PHI_K, e0470_a3_data);
+    const int c = e0470_clean_build(E0470_PHI_K, e0470_clean_data);
+    if (a <= 0 || c <= 0) return 0;
+    e0470_a3_phases.phases = a > E0470_A3_FRAMES ? a : E0470_A3_FRAMES;
+    e0470_clean_phases.phases = c > E0470_CLEAN_FRAMES ? c : E0470_CLEAN_FRAMES;
+    uint16_t every[16];
+    for (int i = 0; i < 16; i++) every[i] = 0xFFFF;
+    if (e0470_gate_phi(&e0470_a3_phases, every, E0470_PHI_K) != 0 || e0470_gate_unique(&e0470_a3_phases, every, NULL, 0) != 0 ||
+        e0470_gate_phi(&e0470_clean_phases, every, E0470_PHI_K) != 0 ||
+        e0470_gate_unique(&e0470_clean_phases, every, NULL, 0) != 0)
+        return 0;
+    if (a3_out) *a3_out = e0470_a3_phases.phases;
+    if (clean_out) *clean_out = e0470_clean_phases.phases;
+    return 1;
+}
+
 int e0470_a3_set_black_topup(int pushes) {
     if (pushes < 0 || pushes > 6) return 0;
     const int before = e0470_a3_black_topup;
     e0470_a3_black_topup = pushes;
-    int n = e0470_a3_build(E0470_PHI_K, e0470_a3_data);
-    uint16_t every[16];
-    for (int i = 0; i < 16; i++) every[i] = 0xFFFF;
-    if (n <= 0 || e0470_gate_phi(&e0470_a3_phases, every, E0470_PHI_K) != 0 ||
-        e0470_gate_unique(&e0470_a3_phases, every, NULL, 0) != 0) {
+    int a3 = 0;
+    if (!rebuild_run_tables(&a3, NULL)) {
         e0470_a3_black_topup = before;
-        (void)e0470_a3_build(E0470_PHI_K, e0470_a3_data);
+        (void)rebuild_run_tables(NULL, NULL);
         return 0;
     }
-    return n;
+    return a3;
+}
+
+int e0470_set_black_depth(int pushes, int* a3_phases, int* clean_phases) {
+    if (pushes < 0 || pushes > 8) return 0;
+    const int before = e0470_black_depth;
+    e0470_black_depth = pushes;
+    if (!rebuild_run_tables(a3_phases, clean_phases)) {
+        e0470_black_depth = before;
+        (void)rebuild_run_tables(NULL, NULL);
+        return 0;
+    }
+    return 1;
 }
 int e0470_clean_probe_black_extra(int j) {
     e0470_clean_black_extra = j;

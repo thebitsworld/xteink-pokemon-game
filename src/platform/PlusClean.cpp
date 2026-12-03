@@ -50,10 +50,16 @@ void begin() {
   s_big = kBigPermille;
   freeink::epdiyLcdSetAutoClean(s_budget, s_big);
   freeink::epdiyLcdSetBigCleanGate(&outsideBook);
-  freeink::epdiyLcdSetA3BlackTopup(kA3BlackTopup);  // before the first push: nothing reads the table yet
+  // Before the first push: nothing reads the tables yet.
+  freeink::epdiyLcdSetBlackDepth(kBlackDepth, nullptr, nullptr);
+  freeink::epdiyLcdSetA3BlackTopup(kA3BlackTopup);
 }
 
 int setA3BlackTopup(const int pushes) { return freeink::epdiyLcdSetA3BlackTopup(pushes); }
+
+bool setBlackDepth(const int pushes, int& a3Phases, int& cleanPhases) {
+  return freeink::epdiyLcdSetBlackDepth(pushes, &a3Phases, &cleanPhases);
+}
 
 void suspend(const bool suspended) { freeink::epdiyLcdSuspendAutoClean(suspended); }
 
@@ -77,6 +83,10 @@ namespace plus_clean {
 void begin() {}
 void syncFromSettings() {}
 int setA3BlackTopup(int) { return 0; }
+bool setBlackDepth(int, int& a3Phases, int& cleanPhases) {
+  a3Phases = cleanPhases = 0;
+  return false;
+}
 void suspend(bool) {}
 void setThresholds(uint16_t, uint16_t) {}
 void status(uint32_t& lastWeight, uint32_t& dirt, uint32_t& autoCleans, uint16_t& budget, uint16_t& big) {

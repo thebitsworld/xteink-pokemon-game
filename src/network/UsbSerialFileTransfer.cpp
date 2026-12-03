@@ -1053,6 +1053,20 @@ ProcessResult handleLine() {
     writeLine(line);
     return ProcessResult::None;
   }
+  // CMD:BLACKDEPTH:<n> - pushes past the black rail for A3 and the clean pass (0-8, DC-balanced; until restart).
+  if (strncmp(lineBuffer, "CMD:BLACKDEPTH:", 15) == 0) {
+    const int n = atoi(lineBuffer + 15);
+    int a3 = 0, clean = 0;
+    bool ok;
+    {
+      RenderLock lock;
+      ok = plus_clean::setBlackDepth(n, a3, clean);
+    }
+    char line[96];
+    snprintf(line, sizeof(line), "BLACKDEPTH n=%d ok=%d a3=%d clean=%d\n", n, ok ? 1 : 0, a3, clean);
+    writeLine(line);
+    return ProcessResult::None;
+  }
   // Automatic clean pass: CMD:CLEAN prints it, CMD:CLEAN:<budget>,<big> (per-mille, 0 = off) changes it until restart.
   if (strncmp(lineBuffer, "CMD:CLEAN", 9) == 0) {
     if (lineBuffer[9] == ':') {

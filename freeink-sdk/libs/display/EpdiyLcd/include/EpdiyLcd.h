@@ -221,6 +221,9 @@ void epdiyLcdSetBigCleanGate(bool (*gate)());
 /// text. 0 = held, as built. Rebuilds the table and re-runs its gates; returns the A3 phase count, 0 when refused (the
 /// held table is back). The caller keeps every push out meanwhile (render lock).
 int epdiyLcdSetA3BlackTopup(int pushes);
+/// xteink-pokemon: pushes past the black rail for A3 and the clean pass (e0470_set_black_depth), DC-balanced: black ends
+/// deeper and holds longer, each table a few phases longer. False when refused (previous tables back). Render lock.
+bool epdiyLcdSetBlackDepth(int pushes, int* a3Phases, int* cleanPhases);
 /// The weight of the last push, the residue since the last clean pass and how many pushes the rule above turned clean.
 void epdiyLcdDirt(uint32_t* lastWeightPermille, uint32_t* dirtPermille, uint32_t* autoCleans);
 
