@@ -120,32 +120,27 @@ std::string AiAssistantActivity::runTool(const AiVoice::ToolCall& call, bool* er
              (book.author.empty() ? "" : " by " + book.author) + ". Chapter: " + book.chapter +
              (next ? ". The text that follows:\n\n" : ". Text from where the reader stopped:\n\n") + book.pageText;
     }
-    // The book open on the reader. Past its page, the EPUB's own text from right after the page's last words
-    // (readOn, loaded once; `book` keeps the page, selection and notes' place). The first call already gives the
-    // text after the page too: xiaozhi.me's model read the page and did not call again with "next" by itself.
-    bool readOnFresh = false;
-    if (!readOnLoaded) {
-      std::string why;
-      readOnLoaded = aitools::loadAfterPage(book.pageText, &readOn, &why);
-      readOnFresh = readOnLoaded;
-    }
+    // The book open on the reader: the page, then with "next" the EPUB's own text from right after the page's last
+    // words (readOn, loaded once; `book` keeps the page, selection and notes' place). Only the page on the first
+    // call: on the Plus xiaozhi read the page, skipped the text given with it and asked "next" for more.
     if (next) {
       if (!readOnLoaded) {
-        *error = true;
-        return "The text after this page could not be read.";
+        std::string why;
+        if (!aitools::loadAfterPage(book.pageText, &readOn, &why)) {
+          *error = true;
+          return why.empty() ? std::string("The text after this page could not be read.") : why;
+        }
+        readOnLoaded = true;  // readOn.pageText is the part right after the page
+      } else if (!aitools::nextPart(&readOn)) {
+        return "That was the end of the book.";
       }
-      if (!readOnFresh && !aitools::nextPart(&readOn)) return "That was the end of the book.";
       return std::string(kReadRule) + "Book: " + book.title + ". Chapter: " + readOn.chapter +
              ". The text that follows:\n\n" + readOn.pageText;
     }
     char head[160];
     std::snprintf(head, sizeof(head), "Book: %s. Chapter: %s. Page %d of the chapter.\n\n", book.title.c_str(),
                   book.chapter.c_str(), book.page);
-    std::string result = kReadRule + (head + book.pageText);
-    if (readOnFresh) {
-      result += "\n\nThe text that follows this page (part \"next\" gives what comes after it):\n\n" + readOn.pageText;
-    }
-    return result;
+    return kReadRule + (head + book.pageText);
   }
   if (name == "get_weather") return aitools::weather(error);
   if (name == "get_time") return aitools::localTime(error);
