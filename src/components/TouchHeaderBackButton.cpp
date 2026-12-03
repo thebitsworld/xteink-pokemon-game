@@ -120,7 +120,7 @@ void draw(GfxRenderer& renderer, fui::GfxRendererTarget&, const Rect& header, co
   ink::icon(renderer, ink::Icon::Back, b.x + t.controlH * 3 / 8 + t.pad / 4, cy, t.controlH / 2, t.border);
   ink::text(renderer, t.secondary, b.x + t.controlH * 3 / 4, ink::textTopForCentre(renderer, t.secondary, cy),
             tr(STR_BACK));
-  const bool hasSubtitle = subtitle && *subtitle;
+  bool hasSubtitle = subtitle && *subtitle;
   // A caller's right reserve keeps the title clear of a trailing action; a subtitle shares the title line instead.
   const int reservedRight = rightReserve > 0 && !hasSubtitle ? rightReserve : 0;
   int titleWidth = std::max(0, header.x + header.width - t.margin - reservedRight - back.titleX);
@@ -131,6 +131,10 @@ void draw(GfxRenderer& renderer, fui::GfxRendererTarget&, const Rect& header, co
   {
     const int fullSub = hasSubtitle ? ink::textWidth(renderer, t.secondary, subtitle) + t.gap : 0;
     if (ink::textWidth(renderer, t.title, title ? title : "") + fullSub > titleWidth) titleFont = t.cardTitle;
+    // Still no room for both at the smaller size: the title wins and the subtitle (a count, a status) is left out.
+    if (hasSubtitle && ink::textWidth(renderer, t.cardTitle, title ? title : "") + fullSub > titleWidth) {
+      hasSubtitle = false;
+    }
   }
   if (hasSubtitle) {
     const int right = header.x + header.width - t.margin;
