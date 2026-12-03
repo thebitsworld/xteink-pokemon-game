@@ -500,7 +500,10 @@ void row(const GfxRenderer& r, const Theme& t, int x, int y, int w, const char* 
     }
     if (2 * lh <= h) {
       const auto lines = r.wrappedText(lf.id, label, labelW, 2, lf.style);
-      if (lines.size() == 2) {
+      if (lines.size() == 1) {  // the smaller font holds it on one line
+        text(r, lf, x + inner, textTopForCentre(r, lf, cy), lines[0].c_str(), ink);
+        drawn = true;
+      } else if (lines.size() == 2) {
         int ty = cy - lh;
         for (const auto& line : lines) {
           text(r, lf, x + inner, ty, line.c_str(), ink);
