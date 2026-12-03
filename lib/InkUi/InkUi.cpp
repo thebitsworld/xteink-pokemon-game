@@ -486,7 +486,30 @@ void row(const GfxRenderer& r, const Theme& t, int x, int y, int w, const char* 
     textFit(r, t.secondary, right - valueW, textTopForCentre(r, t.secondary, cy), value, valueW, ink);
   }
   const Font f{t.body.id, style.selected ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
-  textFit(r, f, x + inner, textTopForCentre(r, f, cy), label, right - valueW - t.gap - x - inner, ink);
+  const int labelW = right - valueW - t.gap - x - inner;
+  bool drawn = false;
+  if (label && labelW > 0 && textWidth(r, f, label) > labelW) {
+    // Too long for one line: two lines in the row's height (the smaller font when the body's two lines do not
+    // fit), the second one ellipsised if it still overflows.
+    Font lf = f;
+    int lh = r.getLineHeight(lf.id);
+    if (2 * lh > h) {
+      lf = Font{t.secondary.id, f.style};
+      lh = r.getLineHeight(lf.id);
+    }
+    if (2 * lh <= h) {
+      const auto lines = r.wrappedText(lf.id, label, labelW, 2, lf.style);
+      if (lines.size() == 2) {
+        int ty = cy - lh;
+        for (const auto& line : lines) {
+          text(r, lf, x + inner, ty, line.c_str(), ink);
+          ty += lh;
+        }
+        drawn = true;
+      }
+    }
+  }
+  if (!drawn) textFit(r, f, x + inner, textTopForCentre(r, f, cy), label, labelW, ink);
   if (style.divider && !style.selected) r.fillRect(x, y + h - t.hairline, w, t.hairline, true);
 }
 

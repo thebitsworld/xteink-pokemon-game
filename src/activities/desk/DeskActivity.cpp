@@ -2077,7 +2077,11 @@ void DeskActivity::renderCalendar() {
                                   renderer.getLineHeight(UI_10_FONT_ID),
                               tr(STR_DESK_CAL_HINT_TOUCH));
   } else {
-    drawCentered(UI_10_FONT_ID, renderer.getScreenHeight() - px(40) - px(34), tr(STR_DESK_CAL_HINT));
+    // Just above the key-hint bar, whose height comes from the theme (the X3's is taller than px(40)).
+    drawCentered(UI_10_FONT_ID,
+                 renderer.getScreenHeight() - UITheme::getButtonHintsReserve(renderer) - px(8) -
+                     renderer.getLineHeight(UI_10_FONT_ID),
+                 tr(STR_DESK_CAL_HINT));
   }
   drawHints(tr(STR_DESK_BACK), tr(STR_DESK_TODAY), tr(STR_DESK_PREV_MONTH), tr(STR_DESK_NEXT_MONTH));
 }

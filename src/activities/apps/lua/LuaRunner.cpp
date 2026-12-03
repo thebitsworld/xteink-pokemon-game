@@ -1243,6 +1243,19 @@ int LuaRunner::l_getMetrics(lua_State* L) {
   lua_setfield(L, -2, "button_hints_height");
   lua_pushinteger(L, m.contentSidePadding);
   lua_setfield(L, -2, "content_side_padding");
+  // xteink-pokemon: the part of the panel the reader's bezel leaves visible (Settings > Display > Screen Calibration);
+  // apps that draw to the edges keep inside it. Older firmware has no safe_* fields: the whole screen.
+  if (s_activeRunner) {
+    const Rect safe = UITheme::getInstance().getScreenSafeArea(s_activeRunner->renderer_, false, false);
+    lua_pushinteger(L, safe.x);
+    lua_setfield(L, -2, "safe_x");
+    lua_pushinteger(L, safe.y);
+    lua_setfield(L, -2, "safe_y");
+    lua_pushinteger(L, safe.width);
+    lua_setfield(L, -2, "safe_w");
+    lua_pushinteger(L, safe.height);
+    lua_setfield(L, -2, "safe_h");
+  }
   return 1;
 }
 

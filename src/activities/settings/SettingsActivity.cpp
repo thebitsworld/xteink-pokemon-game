@@ -2092,8 +2092,9 @@ void SettingsActivity::renderInk() {
       }
     }
     const std::string value = settingValueText(setting);
-    const bool opens = value == ">" || setting.type == SettingType::SUBMENU || setting.type == SettingType::ACTION ||
-                       currentSettingUsesOptionMenu(setting);
+    // Every row that is neither a switch nor a two-way control opens a page, a picker or a popup: all of them get a
+    // chevron (owner's choice, 2026-12-03), which also lines up the value column.
+    const bool opens = !disabled;
     ink::row(renderer, t, x, rowY, w, label, value == ">" ? nullptr : value.c_str(), {selected, opens, true});
   }
 

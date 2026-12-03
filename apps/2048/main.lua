@@ -1,29 +1,47 @@
 -- 2048 game for CrossSmudge (Lua)
 -- Faithful reproduction of TwoZeroFourEightActivity.h
 
+-- The part of the screen the reader's bezel leaves visible (firmware with
+-- get_metrics().safe_*), else the whole screen.
+local function safe_area()
+    local m = smudge.get_metrics()
+    local sw, sh = smudge.get_bounds()
+    if m.safe_w and m.safe_w > 0 and m.safe_h and m.safe_h > 0 then
+        return m.safe_x, m.safe_y, m.safe_w, m.safe_h
+    end
+    return 0, 0, sw, sh
+end
+
+local function is_touch()
+    return smudge.has_touch and smudge.has_touch()
+end
+
 -- The bottom strip's height: touch themes report 0 (they draw no hints), so
--- 44 px there, for the buttons below.
+-- a strip that fits a line of text there, for the buttons below.
 local function hints_height()
     local bh = smudge.get_metrics().button_hints_height
-    return bh > 0 and bh or 44
+    if bh > 0 and not is_touch() then return bh end
+    return math.max(44, smudge.line_height("ui10") + 20)
 end
 
 -- Touch readers draw no button hints, but this app reads taps on them (the
 -- four quarters of the bottom strip): draw them there as buttons.
 local function button_hints(b1, b2, b3, b4)
-    if not (smudge.has_touch and smudge.has_touch()) then
+    if not is_touch() then
         smudge.button_hints(b1, b2, b3, b4)
         return
     end
-    local sw, sh = smudge.get_bounds()
+    local sx, sy, sw, sh = safe_area()
     local bh = hints_height()
+    local top = sy + sh - bh
     local qw = sw // 4
+    local ty = top + (bh - smudge.line_height("ui10")) // 2
     for i, label in ipairs({b1 or "", b2 or "", b3 or "", b4 or ""}) do
         if label ~= "" then
-            local x = (i - 1) * qw + 3
-            smudge.rounded_rect(x, sh - bh + 2, qw - 6, bh - 4, 6, true, false)
-            smudge.rounded_rect(x, sh - bh + 2, qw - 6, bh - 4, 6, false, 2)
-            smudge.text(x + (qw - 6) // 2, sh - bh + 10, label, "ui10", "bold", "center", true)
+            local x = sx + (i - 1) * qw + 3
+            smudge.rounded_rect(x, top + 2, qw - 6, bh - 4, 6, true, false)
+            smudge.rounded_rect(x, top + 2, qw - 6, bh - 4, 6, false, 2)
+            smudge.text(x + (qw - 6) // 2, ty, label, "ui10", "bold", "center", true)
         end
     end
 end
@@ -229,14 +247,15 @@ function on_draw()
     -- 2. Maximize Grid Geometry (exact formulas from TwoZeroFourEightActivity.h)
     local boardSize = 4
     local padding = 6
-    local footerHeight = 48
+    local sx, sy, sw, sh = safe_area()
+    local footerHeight = math.max(48, hints_height() + 8)
 
-    local availableWidth = w - 16
+    local contentAreaHeight = sy + sh - headerBottomY - footerHeight
+    local availableWidth = math.min(sw - 16, contentAreaHeight)
     local tileSize = math.floor((availableWidth - (padding * (boardSize - 1))) / boardSize)
     local gridPixelSize = (tileSize * boardSize) + (padding * (boardSize - 1))
-    local startX = math.floor((w - gridPixelSize) / 2)
+    local startX = sx + math.floor((sw - gridPixelSize) / 2)
 
-    local contentAreaHeight = h - headerBottomY - footerHeight
     local startY = headerBottomY + math.floor((contentAreaHeight - gridPixelSize) / 2)
     local fontYOffset = 18
 
@@ -338,24 +357,25 @@ function on_swipe(dir)
 end
 
 function on_tap(x, y)
-    local m = smudge.get_metrics()
-    if y > h - hints_height() then
+    local sx, sy, sw, sh = safe_area()
+    if y > sy + sh - hints_height() then
+        x = x - sx
         if showResetConfirm then
             -- The hints are Cancel and Confirm, in the first two quarters.
-            if x < w / 4 then
+            if x < sw / 4 then
                 showResetConfirm = false
-            elseif x < w / 2 then
+            elseif x < sw / 2 then
                 reset_game()
                 showResetConfirm = false
                 save_state()
             end
         else
-            if x < w / 4 then
+            if x < sw / 4 then
                 save_state()
                 smudge.exit()
-            elseif x < w / 2 then
+            elseif x < sw / 2 then
                 showResetConfirm = true
-            elseif x < 3 * w / 4 then
+            elseif x < 3 * sw / 4 then
                 move(-1, 0)
             else
                 move(1, 0)
