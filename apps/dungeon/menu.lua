@@ -18,7 +18,7 @@ return function(title, lines)
     local touch = smudge.has_touch()
     local top = m.top_padding + m.header_height + 8
     -- Spacing from the fonts' real line heights: the readers' UI fonts differ in size.
-    local lh10, lh12 = smudge.line_height("ui10"), smudge.line_height("ui12")
+    local lh10, lh12 = smudge.line_height("ui10") or 20, smudge.line_height("ui12") or 28
     local first = top + 16 + #lines * lh10
     local HOW = { label = "How to play" }
     local guide = smudge.has_guide and smudge.has_guide()
