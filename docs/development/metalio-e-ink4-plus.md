@@ -532,6 +532,12 @@ moves up.
   after a backup goes through the stub). RTC WDT quieted as flash_plus.py; the super-watchdog is not touched yet.
   Through the ROM, writes go uncompressed: esptool-js sends FLASH_DEFL_BEGIN without the ROM's "encrypted" word on
   chips it does not know (S31: "Failed to enter compressed flash mode ... status 1,5", 2026-12-04).
+  Two more esptool-js gaps found on the owner's unit the same night (full install from vendor 2.0.88, now working):
+  it keeps the stub's 16 KB FLASH_WRITE_SIZE without a stub (the ROM wants 0x400: "status 1,5"), and never sends
+  SPI_SET_PARAMS, so the ROM refused to erase past its default flash size ("status 1,6" at 0x10000); the flasher
+  sets both. RTS hard reset leaves the unit in the ROM loader over USB-Serial/JTAG: the flasher restarts it with
+  the LP watchdog as esptool does for the S31 (`plusWatchdogReset`), and the done message says to hold Power 10 s
+  if the screen has not changed. A full install of 6.9 MB through the ROM took 142 s.
   Every write is checked with SPI_FLASH_MD5 (the ROM answers in ASCII hex; `normaliseMd5`).
 - Release assets: release.yml's `build-metalio-plus` job (PlatformIO Core 6.2.0 from PyPI, Python 3.14, the
   default core dir on its own runner) attaches `firmware-metalio-plus.bin` (stable releases only, with the
