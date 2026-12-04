@@ -334,7 +334,7 @@ bool epdiyLcdBegin(const EpdiyLcdConfig& cfg, uint16_t width, uint16_t height, b
     return false;
   }
 
-  g_hl = epd_hl_init(&E0470_CLEAN_WAVEFORM);
+  g_hl = epd_hl_init(&E0470_FULL_WAVEFORM);  // xteink-pokemon: the manufacturer tables (waveformFor)
   g_fb4 = epd_hl_get_framebuffer(&g_hl);
   if (g_fb4 == nullptr) {
     epdiyLcdEnd();
@@ -399,10 +399,11 @@ void epdiyLcdEnd() {
 
 namespace {
 
-// Every mode runs a run-class table, built from the one potential Φ (e0470_epaper_waveform.h).
-// Fast and TextTurn are the page turn of every screen: GL16 type on A3. Half (the clean pass
-// the reader runs every N pages) and Full run GC16 type on the clean table over the whole panel
-// (xteink-pokemon: Half used to cover only the changed lines; pushFrame).
+// xteink-pokemon: Fast and TextTurn are the push of every screen (page turns, menus, tab switches): GL16 type on GL16V,
+// the manufacturer GL16 with black reinforced (e0470_gl16v_build). Half (the clean pass) and Full run GC16 type on the
+// manufacturer GC16 48 over the whole panel (Half used to cover only the changed lines; pushFrame). The self-built
+// run-class tables (A3, clean, from the potential Φ) are no longer driven: text faded unevenly under them (owner,
+// 2026-12-04); they stay in e0470 for its host tests and the bench door.
 enum EpdDrawMode drawModeFor(EpdiyLcdRefresh mode) {
   switch (mode) {
     case EpdiyLcdRefresh::Full:
@@ -415,21 +416,11 @@ enum EpdDrawMode drawModeFor(EpdiyLcdRefresh mode) {
   }
 }
 
-// A3 holds its whole to == from diagonal, so a pixel that did not change is not driven at all
-// (driving it would erase it white first, the flash a turn shows). The clean table is the one
-// epd_hl_init attached.
-// xteink-pokemon: page turns by A3R (history reset) instead of A3 - epdiyLcdSetPageTurnReset.
-bool g_pageTurnReset = false;
-
-bool (*g_onPage)() = nullptr;  // epdiyLcdSetPageTurnResetGate: true while the screen is a book's page
-
+// GL16V leaves little residue, so the app no longer cleans on a screen change (PlusClean's big push is off): only the
+// residue budget and explicit Half / Full pushes (Home after a book) do.
 const EpdWaveform* waveformFor(EpdiyLcdRefresh mode) {
-  if (mode == EpdiyLcdRefresh::TextTurn || mode == EpdiyLcdRefresh::Fast) {
-    // A3R only on a book's page: it is as long as a clean pass, and menus moving a cursor want A3's speed.
-    const bool onPage = g_onPage == nullptr || g_onPage();
-    return g_pageTurnReset && onPage ? &E0470_A3R_WAVEFORM : &E0470_A3_WAVEFORM;
-  }
-  return &E0470_CLEAN_WAVEFORM;
+  if (mode == EpdiyLcdRefresh::TextTurn || mode == EpdiyLcdRefresh::Fast) return &E0470_GL16V_WAVEFORM;
+  return &E0470_FULL_WAVEFORM;
 }
 
 // 1bpp 页 -> epdiy 4bpp。展开表把调用方的位约定翻成 epdiy 的灰度级；本玻璃实测
@@ -575,7 +566,7 @@ bool pushWith(const EpdWaveform* waveform, enum EpdDrawMode drawMode, bool full,
 #if EPDIYLCD_TIME_MARKS
   const uint32_t updateEndUs = static_cast<uint32_t>(esp_timer_get_time());
 #endif
-  if (swapWaveform) epd_hl_waveform(&g_hl, &E0470_CLEAN_WAVEFORM);
+  if (swapWaveform) epd_hl_waveform(&g_hl, &E0470_FULL_WAVEFORM);
 #if FREEINK_READPICO_DIAGNOSTICS
   int diffMs, drawMs, copyMs;
   epd_hl_last_timing(&diffMs, &drawMs, &copyMs);
@@ -630,7 +621,7 @@ bool pushWith(const EpdWaveform* waveform, enum EpdDrawMode drawMode, bool full,
 #endif
 #endif
   const bool scanFault = err != EPD_DRAW_SUCCESS && noteScanFault(err);
-  g_lastClean = err == EPD_DRAW_SUCCESS && full && waveform == &E0470_CLEAN_WAVEFORM;  // the push again below sets it for itself
+  g_lastClean = err == EPD_DRAW_SUCCESS && full && waveform == &E0470_FULL_WAVEFORM;  // the push again below sets it for itself
   g_baselineKnown = err == EPD_DRAW_SUCCESS;
   if (!g_baselineKnown) ESP_LOGE("EpdiyLcd", "Frame failed (%u); clean retry required", static_cast<unsigned>(err));
   if (turnOff || !g_baselineKnown || g_cfg->powerOffAfterFrame) epd_poweroff();
@@ -917,32 +908,7 @@ void epdiyLcdSuspendAutoClean(const bool suspended) { g_autoCleanSuspended = sus
 
 void epdiyLcdSetBigCleanGate(bool (*gate)()) { g_bigCleanGate = gate; }
 
-void epdiyLcdSetPageTurnResetGate(bool (*onPage)()) { g_onPage = onPage; }
-
 void epdiyLcdCleanNext() { g_cleanNext.store(true); }
-
-void epdiyLcdSetPageTurnReset(const bool on) { g_pageTurnReset = on; }
-bool epdiyLcdPageTurnReset() { return g_pageTurnReset; }
-
-bool epdiyLcdSetBlackDepth(const int pushes, int* a3Phases, int* cleanPhases) {
-#if defined(ESP_PLATFORM)
-  if (!g_started) return false;
-  return e0470_set_black_depth(pushes, a3Phases, cleanPhases) != 0;
-#else
-  (void)pushes, (void)a3Phases, (void)cleanPhases;
-  return false;  // host tests link the glue without the waveform builder
-#endif
-}
-
-int epdiyLcdSetA3BlackTopup(const int pushes) {
-#if defined(ESP_PLATFORM)
-  if (!g_started) return 0;
-  return e0470_a3_set_black_topup(pushes);
-#else
-  (void)pushes;
-  return 0;  // host tests link the glue without the waveform builder
-#endif
-}
 
 void epdiyLcdDirt(uint32_t* lastWeightPermille, uint32_t* dirtPermille, uint32_t* autoCleans) {
   if (lastWeightPermille) *lastWeightPermille = g_lastWeightPermille;

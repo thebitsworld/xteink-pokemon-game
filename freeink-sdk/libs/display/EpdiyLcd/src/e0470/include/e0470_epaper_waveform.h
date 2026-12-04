@@ -92,6 +92,11 @@ extern const EpdWaveform E0470_WAVEFORM;
 /// the vendor's APP_GC16_EVERY.
 extern const EpdWaveform E0470_TEXTTURN_WAVEFORM;
 
+/// xteink-pokemon: the vendor's page turn - the trimmed GL16 (E0470_GL16_FRAMES phases) with black targets driven
+/// black only and black -> black given E0470_GL16V_BLACK_HOLD final black ticks (see e0470_gl16v_build).
+#define E0470_GL16V_BLACK_HOLD 4
+extern const EpdWaveform E0470_GL16V_WAVEFORM;
+
 /// 触摸笔迹跟手用的 8 帧短 DU，走 FAST 扫描（帧周期约 7ms）。
 /// 推动次数按 |to-from| 比例分配，满幅迁移往黑推 7 相、往白推 8 相。
 /// / 8-frame short DU for touch ink, FAST scan (~7 ms/frame). Push count
@@ -125,9 +130,6 @@ extern const EpdWaveform E0470_FOLLOW_WAVEFORM;
 #define E0470_CLEAN_PAST 1  // pushes the clean pass drives past each rail: 1 is the least that reaches both on every cell
 extern const EpdWaveform E0470_A3_WAVEFORM;
 extern const EpdWaveform E0470_CLEAN_WAVEFORM;
-/// xteink-pokemon: page turn that resets history - the clean pass's row on every pixel that changes, unchanged pixels
-/// held (run class, both gates; as long as the clean pass).
-extern const EpdWaveform E0470_A3R_WAVEFORM;
 int e0470_a3r_build(int k, uint8_t (*dst)[16][4]);
 
 typedef struct {
@@ -156,14 +158,6 @@ int e0470_clean_build(int k, uint8_t (*dst)[16][4]);
 /// count, or 0 when refused (the real table is put back). The clean one keeps E0470_CLEAN_FRAMES and refuses beyond.
 /// The gates are not run again: never call them outside a bench build.
 int e0470_a3_probe_black_extra(int j);
-/// xteink-pokemon experiment: rebuild A3 with `pushes` white then `pushes` black on its 0 -> 0 cell (black that stays
-/// black is re-pressed, net 0), 0 = held as built. Re-runs gate_phi and gate_unique; returns the phase count, or 0
-/// when refused (the previous table is back).
-int e0470_a3_set_black_topup(int pushes);
-/// xteink-pokemon: pushes past the black rail (0-8), the black counterpart of k: Φ(0) = P(0) + pushes, both run-class
-/// tables rebuilt (A3 up to E0470_FULL_GL16_FRAMES phases, clean up to 64) and both gates re-run. Black ends deeper and
-/// every cell still nets Φ(to) - Φ(from). Returns 1 with the new phase counts, 0 when refused (previous tables back).
-int e0470_set_black_depth(int pushes, int* a3_phases, int* clean_phases);
 int e0470_clean_probe_black_extra(int j);
 
 /// Cells that break Φ: on the domain, net push != Φ(to) - Φ(from); off it, any drive. 0 to pass.

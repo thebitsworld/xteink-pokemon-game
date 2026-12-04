@@ -268,6 +268,54 @@ const EpdWaveform E0470_TEXTTURN_WAVEFORM = {
     .temp_intervals = e0470_intervals,
 };
 
+/* ---- xteink-pokemon: the vendor's page turn ("GL16V") ---- */
+// The trimmed manufacturer GL16 (37 phases, right-aligned) with the edits the vendor firmware (CloudZao
+// Metalio-E-INK4-Plus, MIT: lut.c gl16_changed_phase, my_waveform.c) and Mikeung/metalio-4plus-firmware (MIT:
+// metalio_waveform.c wf_gl16_clean_diff) both make, so text stays evenly black page after page:
+//   to black (0): black drives only, as many as the full 48-phase GL16 row gives, right-aligned; black -> black gets
+//                 E0470_GL16V_BLACK_HOLD black ticks at the end, so a stroke landing on last page's black is driven
+//                 again instead of fading (the self-built A3 holds the diagonal and lets it fade);
+//   grey held at the same level (1..14): not driven, so covers do not flash;
+//   white -> white: the extra white tick e0470_gl16_white_tick already hung;
+//   every other transition: the trimmed GL16 as it is.
+// epdiy looks every pixel of a dirty row and column up in the table, unchanged ones included, which is what lets
+// the black -> black ticks reach the old strokes.
+static uint8_t e0470_gl16v_data[E0470_GL16_FRAMES][16][4];
+static const EpdWaveformPhases e0470_gl16v_phases = {
+    .phases = E0470_GL16_FRAMES,
+    .phase_times = NULL,
+    .luts = (const uint8_t*)&e0470_gl16v_data[0],
+};
+static const EpdWaveformPhases* e0470_gl16v_ranges[] = { &e0470_gl16v_phases };
+static const EpdWaveformMode e0470_gl16v_mode = {
+    .type = 5, .temp_ranges = 1, .range_data = &e0470_gl16v_ranges[0],
+};
+static const EpdWaveformMode* e0470_gl16v_modes[] = { &e0470_gl16v_mode };
+const EpdWaveform E0470_GL16V_WAVEFORM = {
+    .num_modes = 1,
+    .num_temp_ranges = 1,
+    .mode_data = e0470_gl16v_modes,
+    .temp_intervals = e0470_intervals,
+};
+
+static void e0470_gl16v_build(void) {
+    memcpy(e0470_gl16v_data, e0470_gl16_data, sizeof(e0470_gl16v_data));  // trimmed, white tick already on
+    for (int from = 0; from < 16; from++) {
+        // To black: count the full table's black drives, drop everything else, put them back at the end.
+        int blacks = 0;
+        for (int f = 0; f < E0470_FULL_GL16_FRAMES; f++)
+            if (lut_get(e0470_full_gl16_data, f, 0, from) == 1) blacks++;
+        if (from == 0 && blacks < E0470_GL16V_BLACK_HOLD) blacks = E0470_GL16V_BLACK_HOLD;
+        if (blacks > E0470_GL16_FRAMES) blacks = E0470_GL16_FRAMES;
+        for (int f = 0; f < E0470_GL16_FRAMES; f++)
+            e0470_gl16v_data[f][0][from / 4] &= (uint8_t)~(3u << (6 - 2 * (from % 4)));
+        for (int f = E0470_GL16_FRAMES - blacks; f < E0470_GL16_FRAMES; f++) lut_or(e0470_gl16v_data, f, 0, from, 1);
+    }
+    for (int v = 1; v < 15; v++)  // grey held: not driven
+        for (int f = 0; f < E0470_GL16_FRAMES; f++)
+            e0470_gl16v_data[f][v][v / 4] &= (uint8_t)~(3u << (6 - 2 * (v % 4)));
+}
+
 /* ---- One potential for the glass / One potential for the glass ---- */
 // P(x) is the net push of the vendor GL16 48 row 15 -> x (action 1 counts +1, action 2 counts -1).
 // Φ = P with Φ(15) = -k: every run-class table drives from -> to with a net push of exactly
@@ -275,14 +323,9 @@ const EpdWaveform E0470_TEXTTURN_WAVEFORM = {
 // pixel, and 0 once a pixel is back where it started.
 static const int8_t e0470_p[16] = { 18, 17, 16, 16, 15, 15, 15, 14, 14, 13, 13, 12, 11, 10, 8, 0 };
 
-// xteink-pokemon: pushes past the black rail (e0470_set_black_depth), the black counterpart of k. Φ(0) grows by it, so
-// every table that drives to 0 pushes that much more black and every table that leaves 0 that much more white: still
-// net Φ(to) - Φ(from) on every cell (DC-balanced), the black only deeper. 0 = the vendor's P(0).
-static int e0470_black_depth = 0;
-
 int e0470_phi(int level, int k) {
     if (level < 0 || level > 15) return E0470_PHI_INVALID;
-    return level == 15 ? -k : level == 0 ? e0470_p[0] + e0470_black_depth : e0470_p[level];
+    return level == 15 ? -k : e0470_p[level];
 }
 
 // Holds after the longest row of a Φ table.
@@ -300,11 +343,6 @@ static int active_row(const uint8_t (*data)[16][4], int frames, int to, int from
 // Bench only (e0470_a3_probe_black_extra, e0470_clean_probe_black_extra): extra black pushes past the black rail on every
 // row to 0, and the A3 length a bench build may grow to; the real values outside a bench.
 static int e0470_a3_black_extra = 0, e0470_clean_black_extra = 0, e0470_a3_limit = E0470_A3_FRAMES;
-// xteink-pokemon experiment (e0470_a3_set_black_topup): pushes white then black on the 0 -> 0 cell of A3, 0 = held.
-static int e0470_a3_black_topup = 0;
-// xteink-pokemon: the clean table may grow to E0470_CLEAN_CAPACITY phases only with a black depth (e0470_set_black_depth).
-#define E0470_CLEAN_CAPACITY 64
-static int e0470_clean_limit = E0470_CLEAN_FRAMES;
 
 int e0470_a3_build(int k, uint8_t (*dst)[16][4]) {
     if (k < 0 || k > 8) return 0;
@@ -319,27 +357,12 @@ int e0470_a3_build(int k, uint8_t (*dst)[16][4]) {
             while (sat < ntail && tail[sat] == 1) sat++;
         }
         for (int from = 0; from < 16; from++) {
-            if (from == to) {
-                // xteink-pokemon: black that stays black may be re-pressed (white then black, net 0); every other
-                // unchanged pixel is held: not driven.
-                if (to == 0 && e0470_a3_black_topup > 0) {
-                    const int n = 2 * e0470_a3_black_topup;
-                    if (n + E0470_PHI_HOLD > e0470_a3_limit) return 0;
-                    int f = 0;
-                    for (int i = 0; i < e0470_a3_black_topup; i++) lut_or(dst, f++, to, from, 2);
-                    for (int i = 0; i < e0470_a3_black_topup; i++) lut_or(dst, f++, to, from, 1);
-                    if (n > longest) longest = n;
-                }
-                continue;
-            }
+            if (from == to) continue;  // held: not driven
             const int phi = e0470_phi(from, k);
             // To white: Φ(from) + k white pushes, past the white rail. Elsewhere: meet the sat
             // black run of 15 -> to from where Φ(from) already stands (black when short of it,
             // white when past it), then the tail. From 15 that is sat + k black, past the black rail.
-            // xteink-pokemon: P(to) is the vendor row's net, so a row to 0 adds the black depth itself (rows from 0 get
-            // their extra white through Φ(from) above).
-            const int black =
-                (to == 15 ? 0 : sat > phi ? sat - phi : 0) + (to == 0 ? e0470_a3_black_extra + e0470_black_depth : 0);
+            const int black = (to == 15 ? 0 : sat > phi ? sat - phi : 0) + (to == 0 ? e0470_a3_black_extra : 0);
             const int white = to == 15 ? phi - e0470_phi(15, k) : phi > sat ? phi - sat : 0;
             const int n = black + white + ntail - sat;
             if (n + E0470_PHI_HOLD > e0470_a3_limit) return 0;
@@ -391,7 +414,7 @@ int e0470_clean_build(int k, uint8_t (*dst)[16][4]) {
             if (n > longest) longest = n;
         }
     const int phases = longest + E0470_PHI_HOLD;
-    if (phases > e0470_clean_limit) return 0;
+    if (phases > E0470_CLEAN_FRAMES) return 0;
     memset(dst, 0, (size_t)phases * 16 * 4);  // the rows are right-aligned within these phases
     for (int to = 0; to < 16; to++)
         for (int from = 0; from < 16; from++) {
@@ -401,47 +424,14 @@ int e0470_clean_build(int k, uint8_t (*dst)[16][4]) {
     return phases;
 }
 
-// xteink-pokemon: the page turn that resets history ("A3R"): every pixel that changes runs its row of the clean pass
-// (through the far rail, then to its level), every unchanged pixel is held. A turn by A3 takes a pixel straight to
-// its new level, and the black it reaches depends on what the pixel went through before (the owner's photos,
-// 2026-12-04: after 12-13 A3 turns the text came out in darker and fainter patches, every clean page was even). A
-// pixel already at the rail its row starts toward does not move during that run, so plain text on white shows no
-// flash; a grey edge or an old glyph under a new one blinks. As long as the clean pass, right-aligned like it.
-int e0470_a3r_build(int k, uint8_t (*dst)[16][4]) {
-    if (k < 0 || k > 8) return 0;
-    uint8_t seq[2 * E0470_FULL_GC16_FRAMES];
-    int longest = 0;
-    for (int to = 0; to < 16; to++)
-        for (int from = 0; from < 16; from++) {
-            const int n = clean_row(k, to, from, seq);
-            if (n > longest) longest = n;
-        }
-    const int phases = longest + E0470_PHI_HOLD;
-    if (phases > e0470_clean_limit) return 0;
-    memset(dst, 0, (size_t)phases * 16 * 4);
-    for (int to = 0; to < 16; to++)
-        for (int from = 0; from < 16; from++) {
-            if (from == to) continue;  // held: an unchanged pixel is not driven
-            const int n = clean_row(k, to, from, seq);
-            for (int i = 0; i < n; i++) lut_or(dst, longest - n + i, to, from, seq[i]);
-        }
-    return phases;
-}
-
 static uint8_t e0470_a3_data[E0470_FULL_GL16_FRAMES][16][4];
-static uint8_t e0470_a3r_data[E0470_CLEAN_CAPACITY][16][4];
-static EpdWaveformPhases e0470_a3r_phases = {
-    .phases = E0470_CLEAN_FRAMES,
-    .phase_times = NULL,
-    .luts = (const uint8_t*)&e0470_a3r_data[0],
-};
-static uint8_t e0470_clean_data[E0470_CLEAN_CAPACITY][16][4];  // xteink-pokemon: room for a black depth
+static uint8_t e0470_clean_data[E0470_CLEAN_FRAMES][16][4];
 static EpdWaveformPhases e0470_a3_phases = {
     .phases = E0470_A3_FRAMES,
     .phase_times = NULL,
     .luts = (const uint8_t*)&e0470_a3_data[0],
 };
-static EpdWaveformPhases e0470_clean_phases = {  // xteink-pokemon: phases follow the black depth
+static EpdWaveformPhases e0470_clean_phases = {
     .phases = E0470_CLEAN_FRAMES,
     .phase_times = NULL,
     .luts = (const uint8_t*)&e0470_clean_data[0],
@@ -459,53 +449,6 @@ int e0470_a3_probe_black_extra(int j) {
     }
     e0470_a3_phases.phases = n > E0470_A3_FRAMES ? n : E0470_A3_FRAMES;
     return n;
-}
-// xteink-pokemon: rebuild both run-class tables with the current black depth and top-up, set their phase counts and
-// run both gates on both. False when a table is refused or a gate fails (the caller puts the previous values back).
-static int rebuild_run_tables(int* a3_out, int* clean_out) {
-    e0470_a3_limit = e0470_black_depth || e0470_a3_black_extra ? E0470_FULL_GL16_FRAMES : E0470_A3_FRAMES;
-    e0470_clean_limit = e0470_black_depth ? E0470_CLEAN_CAPACITY : E0470_CLEAN_FRAMES;
-    const int a = e0470_a3_build(E0470_PHI_K, e0470_a3_data);
-    const int c = e0470_clean_build(E0470_PHI_K, e0470_clean_data);
-    const int r = e0470_a3r_build(E0470_PHI_K, e0470_a3r_data);
-    if (a <= 0 || c <= 0 || r <= 0) return 0;
-    e0470_a3_phases.phases = a > E0470_A3_FRAMES ? a : E0470_A3_FRAMES;
-    e0470_clean_phases.phases = c > E0470_CLEAN_FRAMES ? c : E0470_CLEAN_FRAMES;
-    e0470_a3r_phases.phases = r > E0470_CLEAN_FRAMES ? r : E0470_CLEAN_FRAMES;
-    uint16_t every[16];
-    for (int i = 0; i < 16; i++) every[i] = 0xFFFF;
-    const EpdWaveformPhases* tables[] = {&e0470_a3_phases, &e0470_clean_phases, &e0470_a3r_phases};
-    for (int i = 0; i < 3; i++)
-        if (e0470_gate_phi(tables[i], every, E0470_PHI_K) != 0 || e0470_gate_unique(tables[i], every, NULL, 0) != 0)
-            return 0;
-    if (a3_out) *a3_out = e0470_a3_phases.phases;
-    if (clean_out) *clean_out = e0470_clean_phases.phases;
-    return 1;
-}
-
-int e0470_a3_set_black_topup(int pushes) {
-    if (pushes < 0 || pushes > 6) return 0;
-    const int before = e0470_a3_black_topup;
-    e0470_a3_black_topup = pushes;
-    int a3 = 0;
-    if (!rebuild_run_tables(&a3, NULL)) {
-        e0470_a3_black_topup = before;
-        (void)rebuild_run_tables(NULL, NULL);
-        return 0;
-    }
-    return a3;
-}
-
-int e0470_set_black_depth(int pushes, int* a3_phases, int* clean_phases) {
-    if (pushes < 0 || pushes > 8) return 0;
-    const int before = e0470_black_depth;
-    e0470_black_depth = pushes;
-    if (!rebuild_run_tables(a3_phases, clean_phases)) {
-        e0470_black_depth = before;
-        (void)rebuild_run_tables(NULL, NULL);
-        return 0;
-    }
-    return 1;
 }
 int e0470_clean_probe_black_extra(int j) {
     e0470_clean_black_extra = j;
@@ -540,26 +483,12 @@ const EpdWaveform E0470_CLEAN_WAVEFORM = {
     .temp_intervals = e0470_intervals,
 };
 
-// xteink-pokemon: A3R, run as GL16 type like A3 (EpdiyLcd asks MODE_GL16 for page turns).
-static const EpdWaveformPhases* e0470_a3r_ranges[] = { &e0470_a3r_phases };
-static const EpdWaveformMode e0470_a3r_mode = {
-    .type = 5, .temp_ranges = 1, .range_data = &e0470_a3r_ranges[0],
-};
-static const EpdWaveformMode* e0470_a3r_modes[] = { &e0470_a3r_mode };
-const EpdWaveform E0470_A3R_WAVEFORM = {
-    .num_modes = 1,
-    .num_temp_ranges = 1,
-    .mode_data = e0470_a3r_modes,
-    .temp_intervals = e0470_intervals,
-};
-
 #define E0470_EVERY { 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, \
                       0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF }
 
 const e0470_table_t e0470_run_tables[] = {
     { "A3", &e0470_a3_phases, E0470_EVERY },
     { "clean", &e0470_clean_phases, E0470_EVERY },
-    { "A3R", &e0470_a3r_phases, E0470_EVERY },
 };
 const int e0470_run_table_count = (int)(sizeof(e0470_run_tables) / sizeof(e0470_run_tables[0]));
 
@@ -709,11 +638,12 @@ bool e0470_waveform_init(void) {
         }
     }
 
+    e0470_gl16v_build();  // xteink-pokemon
+
     // Run-class tables: built from Φ, and through both gates before any push can use them. These
     // run in every build (no assert) and a failure is returned, so the caller keeps the panel off.
     if (e0470_a3_build(E0470_PHI_K, e0470_a3_data) != E0470_A3_FRAMES) return false;
     if (e0470_clean_build(E0470_PHI_K, e0470_clean_data) != E0470_CLEAN_FRAMES) return false;
-    if (e0470_a3r_build(E0470_PHI_K, e0470_a3r_data) != E0470_CLEAN_FRAMES) return false;  // xteink-pokemon
     for (int i = 0; i < e0470_run_table_count; i++) {
         const e0470_table_t* t = &e0470_run_tables[i];
         if (e0470_gate_phi(t->phases, t->domain, E0470_PHI_K) != 0) return false;

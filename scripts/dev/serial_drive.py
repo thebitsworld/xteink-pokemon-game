@@ -27,7 +27,7 @@ def main():
     ap.add_argument("port")
     ap.add_argument("script")
     ap.add_argument("--log", default="serial_drive.log")
-    ap.add_argument("--grep", default=r"EPDD|KICKBACK|CLEAN|VCOM|BOARD|KEY_OK|A3TOPUP|BLACKDEPTH|Guru|panic|abort|EPDE|mark",
+    ap.add_argument("--grep", default=r"EPDD|KICKBACK|CLEAN|VCOM|BOARD|KEY_OK|Guru|panic|abort|EPDE|mark",
                     help="lines matching this regex are also printed")
     args = ap.parse_args()
 
