@@ -10392,22 +10392,26 @@ class SimulatorSmokeTest {
           const auto up = mappedInputManager.menuButton(MappedInputManager::Button::Up);
           const auto left = mappedInputManager.menuButton(MappedInputManager::Button::Left);
           const auto right = mappedInputManager.menuButton(MappedInputManager::Button::Right);
-          addTap(right);
-          inputScript.push_back(render("Settings Right selects Reader tab", 3));
-          inputScript.push_back(assertSettingsNavigation(1, 0));
-          addTap(down);
-          inputScript.push_back(render("Settings Down selects first row", 3));
-          inputScript.push_back(assertSettingsNavigation(1, 1));
-          addTap(left);
-          inputScript.push_back(render("Settings Left switches tabs while a row is focused", 3));
-          inputScript.push_back(assertSettingsNavigation(0, 1));
-          addTap(up);
-          inputScript.push_back(render("Settings Up returns to tab band", 3));
+          // Inkdex Settings: a category page (Up/Down pick a category, Confirm opens it; Left/Right there change the
+          // main tab), then the category's rows (Up/Down wrap over the rows, Left/Right change category, Back returns
+          // to the category page).
+          (void)left;
+          (void)right;
+          inputScript.push_back(render("Settings category page", 3));
           inputScript.push_back(assertSettingsNavigation(0, 0));
-          addTap(right);  // Reader tab
-          addTap(right);  // Controls tab
+          addTap(down);
+          inputScript.push_back(render("Settings Down selects the next category", 3));
+          inputScript.push_back(assertSettingsNavigation(1, 0));
+          addTap(up);
+          inputScript.push_back(render("Settings Up selects the previous category", 3));
+          inputScript.push_back(assertSettingsNavigation(0, 0));
+          addTap(down);  // Reader
+          addTap(down);  // Controls
+          addTap(MappedInputManager::Button::Confirm);
+          inputScript.push_back(render("Settings Confirm opens Controls on its first row", 3));
+          inputScript.push_back(assertSettingsNavigation(2, 1));
           const int controlsCount = static_cast<int>(buildControlsSettingsParentList(getSettingsList()).size());
-          for (int i = 0; i < controlsCount; ++i) addTap(down);
+          for (int i = 1; i < controlsCount; ++i) addTap(down);
           inputScript.push_back(render("Menu navigation last in Controls", 3));
           inputScript.push_back({ScriptActionType::CaptureMenuNavigation, down, "menu-navigation-controls", 0, 0, 0});
           addTap(MappedInputManager::Button::Confirm);
@@ -10422,16 +10426,15 @@ class SimulatorSmokeTest {
           inputScript.push_back(
               {ScriptActionType::AssertMenuNavigation, down, nullptr, 0, CrossPointSettings::MENU_NAV_CLASSIC, 0});
           inputScript.push_back(assertSettingsNavigation(2, controlsCount));
+          // Classic: every side button walks the rows, wrapping past either end (no tab band row any more).
           addTap(MappedInputManager::Button::Right);
-          inputScript.push_back(assertSettingsNavigation(2, 0));
+          inputScript.push_back(assertSettingsNavigation(2, 1));
           addTap(MappedInputManager::Button::Left);
           inputScript.push_back(assertSettingsNavigation(2, controlsCount));
           addTap(MappedInputManager::Button::Down);
-          inputScript.push_back(assertSettingsNavigation(2, 0));
+          inputScript.push_back(assertSettingsNavigation(2, 1));
           addTap(MappedInputManager::Button::Up);
           inputScript.push_back(assertSettingsNavigation(2, controlsCount));
-          addTap(MappedInputManager::Button::Right);
-          inputScript.push_back(assertSettingsNavigation(2, 0));
           addTap(MappedInputManager::Button::Right);
           inputScript.push_back(assertSettingsNavigation(2, 1));
           inputScript.push_back(press(MappedInputManager::Button::Right));
@@ -10442,8 +10445,7 @@ class SimulatorSmokeTest {
           inputScript.push_back({ScriptActionType::WaitForSettingsCategory, down, nullptr, 0, 2, 0});
           inputScript.push_back(release(MappedInputManager::Button::Left));
           inputScript.push_back(assertSettingsNavigation(2, 1));
-          addTap(MappedInputManager::Button::Left);  // Tab band.
-          addTap(MappedInputManager::Button::Left);  // Wrap to Menu navigation.
+          addTap(MappedInputManager::Button::Left);  // Wrap to Menu navigation, the last row.
           addTap(MappedInputManager::Button::Confirm);
           addTap(MappedInputManager::Button::Left);
           addTap(MappedInputManager::Button::Confirm);
