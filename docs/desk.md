@@ -111,7 +111,8 @@ Python script; the reader and the computer must be on the same network.
    it already (`python3 --version`).
 2. **Download the agent:**
    [xteink-desk-agent.zip](https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-desk-agent.zip)
-   from the latest release, and unzip it somewhere it can stay (for example `C:\desk-agent`).
+   from the latest release, and unzip it somewhere it can stay: it holds a `desk-agent` folder, so unzipping
+   into `C:\` gives `C:\desk-agent`.
    It holds `desk_agent.py`, `desk_statusline.py`, `requirements.txt` and a README.
 3. **Install what it needs:** open a terminal (Windows: PowerShell) in the unzipped
    `desk-agent` folder and run
