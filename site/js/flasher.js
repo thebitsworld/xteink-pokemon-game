@@ -286,6 +286,23 @@ async function writeFiles(loader, files) {
   await verifyWrites(loader, files);
 }
 
+// Restart the Plus into the new firmware. Toggling RTS (esptool-js's hard_reset) left the unit in the ROM loader over
+// USB-Serial/JTAG: the owner had to hold Power. esptool restarts the S31 with the RTC (LP) watchdog instead
+// (ESP32C3ROM.watchdog_reset, reused for esp32s31): unlock, timeout 2000, enable with stage 0 = system reset and
+// flash boot on, lock. The chip may reset before it answers the last write.
+async function plusWatchdogReset(loader) {
+  const { config0, wprotect, wkey } = PLUS.rtcWdt;
+  try {
+    await loader.writeReg(wprotect, wkey);
+    await loader.writeReg(config0 + 4, 2000);
+    await loader.writeReg(config0, ((1 << 31) | (5 << 28) | (1 << 8) | 2) >>> 0);
+    await loader.writeReg(wprotect, 0);
+  } catch (error) {
+    console.debug('watchdog reset: no answer (the chip restarted)', error);
+  }
+  await new Promise((resolve) => setTimeout(resolve, 500));
+}
+
 async function quietRtcWatchdog(loader) {
   const { config0, wprotect, wkey } = PLUS.rtcWdt;
   await loader.writeReg(wprotect, wkey);
@@ -421,7 +438,7 @@ async function runPlus(port, device, fw) {
       }
       await quietRtcWatchdog(loader);
       await writeFiles(loader, [{ address: 0, data: bytes, label: 'whole flash (backup)' }]);
-      await loader.after('hard_reset');
+      await plusWatchdogReset(loader);
       return t('restore.done');
     }
 
@@ -452,7 +469,7 @@ async function runPlus(port, device, fw) {
     await quietRtcWatchdog(loader);
     await writeFiles(loader, plan.files);
     log(t('restart.unit'));
-    await loader.after('hard_reset');
+    await plusWatchdogReset(loader);
     return state.action === 'full' ? t('done.full') : t('done.update');
   } finally {
     await transport.disconnect().catch(() => {});
