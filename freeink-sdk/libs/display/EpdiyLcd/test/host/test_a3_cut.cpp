@@ -10,6 +10,11 @@
 //   skip         the leading skip stays off: epd_last_leading_skip() 0 in every case
 //   uncut        TextTurn, ladder -> 8: 34, as before
 //   hard 24      A3 cut at 24 for every frame, on one with 15 -> 8: gate_phi refuses it (why the cut reads the pairs)
+//
+// xteink-pokemon: TextCut runs the glue's page turn, GL16V now (EpdiyLcd.cpp waveformFor), not A3, whose rows end at the
+// table's last phases (black drives at the end): the cut lengths and nets above were A3's. Each case now checks the
+// push against GL16V's own rows - the last phase a present pair drives, + 2, never past the table - and every pixel
+// against the net of its row; the decoder still reads no levels. "hard 24" stays on the self-built A3.
 #include <EpdiyLcd.h>
 
 #include <cstdarg>
@@ -75,9 +80,42 @@ int epdtPhases() {
   return at == std::string::npos ? -2 : std::atoi(g_epdt.c_str() + at + 8);
 }
 
-// Old image by the clean pass, then the target; checks the phases and every pixel against Φ.
+// xteink-pokemon: the page turn the glue runs, and a row's end (last driving phase + 1) and net (+1 black, -1 white).
+const EpdWaveformPhases* turnTable() { return e0470_waveform_phases(&E0470_GL16V_WAVEFORM, MODE_GL16); }
+
+int rowEnd(int to, int from) {
+  int end = 0;
+  for (int f = 0; f < turnTable()->phases; ++f)
+    if (e0470_phase_action(turnTable(), f, to, from) != 0) end = f + 1;
+  return end;
+}
+
+int rowNet(int to, int from) {
+  int net = 0;
+  for (int f = 0; f < turnTable()->phases; ++f) {
+    const int a = e0470_phase_action(turnTable(), f, to, from);
+    net += a == 1 ? 1 : a == 2 ? -1 : 0;
+  }
+  return net;
+}
+
+// The phases a cut push from field `from` to field `to` sends: 2 past the last phase any present pair drives, the
+// whole table when that is past its end or nothing drives (render.c tail_cut_frames).
+int cutPhases(int from, int to) {
+  bool present[16][16] = {};
+  for (int y = 0; y < H; ++y)
+    for (int x = 0; x < W; ++x) present[level(x, y, to)][level(x, y, from)] = true;
+  int end = 0;
+  for (int b = 0; b < 16; ++b)
+    for (int a = 0; a < 16; ++a)
+      if (present[b][a] && rowEnd(b, a) > end) end = rowEnd(b, a);
+  const int all = turnTable()->phases;
+  return end == 0 || end + 2 > all ? all : end + 2;
+}
+
+// Old image by the clean pass, then the target; checks the phases and every pixel against its row's net.
 void turn(int from, int to, freeink::EpdiyLcdGray mode, int want, const char* what) {
-  check(push(from, freeink::EpdiyLcdGray::Clean, e0470_waveform_phases(&E0470_CLEAN_WAVEFORM, MODE_GC16)),
+  check(push(from, freeink::EpdiyLcdGray::Clean, e0470_waveform_phases(&E0470_FULL_WAVEFORM, MODE_GC16)),
         "old image by the clean pass");
   vp_net_reset();
   g_epdt.clear();
@@ -86,12 +124,12 @@ void turn(int from, int to, freeink::EpdiyLcdGray mode, int want, const char* wh
   for (int y = 0; y < H; ++y)
     for (int x = 0; x < W; ++x) {
       const int a = level(x, y, from), b = level(x, y, to);
-      off += vp_net(x, y) != e0470_phi(b, E0470_PHI_K) - e0470_phi(a, E0470_PHI_K);
+      off += vp_net(x, y) != (vp_driven(x, y) ? rowNet(b, a) : 0);
     }
   std::printf("  .... %s: %d phases, [EPDT] phases=%d, leading skip %d, %d pixels off\n", what, vp_last_frames(),
               epdtPhases(), epd_last_leading_skip(), off);
   char line[160];
-  std::snprintf(line, sizeof line, "%s: %d phases, every pixel on Φ", what, want);
+  std::snprintf(line, sizeof line, "%s: %d phases, every pixel at its row's net", what, want);
   check(ok && vp_last_frames() == want && epdtPhases() == want && epd_last_leading_skip() == 0 && off == 0, line);
 }
 
@@ -109,19 +147,19 @@ int main() {
     return 1;
   }
   using G = freeink::EpdiyLcdGray;
-  turn(kLadder, 0, G::TextCut, 24, "ladder -> 0 cut");
-  turn(kLadder, 15, G::TextCut, 24, "ladder -> 15 cut");
-  turn(kLadder, 3, G::TextCut, 27, "ladder -> 3 cut");
-  turn(kLadder, 8, G::TextCut, 29, "ladder -> 8 cut");
-  turn(kLadder, 11, G::TextCut, 33, "ladder -> 11 cut");
-  turn(0, 8, G::TextCut, 7, "0 -> 8 alone, cut");
-  turn(kLadder, 8, G::TextTurn, E0470_A3_FRAMES, "ladder -> 8 uncut");
+  turn(kLadder, 0, G::TextCut, cutPhases(kLadder, 0), "ladder -> 0 cut");
+  turn(kLadder, 15, G::TextCut, cutPhases(kLadder, 15), "ladder -> 15 cut");
+  turn(kLadder, 3, G::TextCut, cutPhases(kLadder, 3), "ladder -> 3 cut");
+  turn(kLadder, 8, G::TextCut, cutPhases(kLadder, 8), "ladder -> 8 cut");
+  turn(kLadder, 11, G::TextCut, cutPhases(kLadder, 11), "ladder -> 11 cut");
+  turn(0, 8, G::TextCut, cutPhases(0, 8), "0 -> 8 alone, cut");
+  turn(kLadder, 8, G::TextTurn, turnTable()->phases, "ladder -> 8 uncut");
   check(vp_faults() == 0, "no bus fault");
   freeink::epdiyLcdEnd();
 
   // A3 cut at 24 whatever the frame holds: 15 -> 8 does not net Φ(8) - Φ(15).
   const EpdWaveformPhases* a3 = e0470_waveform_phases(&E0470_A3_WAVEFORM, MODE_GL16);
-  const EpdWaveformPhases hard = {.phases = 24, .phase_times = nullptr, .luts = a3->luts};
+  const EpdWaveformPhases hard = {.phases = 24, .luts = a3->luts, .phase_times = nullptr};
   uint16_t only[16] = {};
   only[15] = 1u << 8;
   const int bad = e0470_gate_phi(&hard, only, E0470_PHI_K);

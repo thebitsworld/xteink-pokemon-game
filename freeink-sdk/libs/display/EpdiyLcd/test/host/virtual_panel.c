@@ -347,6 +347,25 @@ void epd_lcd_deinit(void) {}
 void epd_lcd_set_pixel_clock_MHz(int frequency) { (void)frequency; }
 void epd_lcd_set_line_timing(const LcdLineTiming_t* timing) { (void)timing; }
 
+// xteink-pokemon: lcd_driver.c's scan lock (render_lcd.c holds it over a scan), recursive as there.
+static pthread_mutex_t scan_lock;
+static pthread_once_t scan_lock_once = PTHREAD_ONCE_INIT;
+
+static void scan_lock_init(void) {
+    pthread_mutexattr_t attr;
+    pthread_mutexattr_init(&attr);
+    pthread_mutexattr_settype(&attr, PTHREAD_MUTEX_RECURSIVE);
+    pthread_mutex_init(&scan_lock, &attr);
+    pthread_mutexattr_destroy(&attr);
+}
+
+void epd_scan_lock(void) {
+    pthread_once(&scan_lock_once, scan_lock_init);
+    pthread_mutex_lock(&scan_lock);
+}
+
+void epd_scan_unlock(void) { pthread_mutex_unlock(&scan_lock); }
+
 void epd_lcd_line_source_cb(line_cb_func_t cb, void* payload) {
     lcd.line_cb = cb;
     lcd.line_payload = payload;

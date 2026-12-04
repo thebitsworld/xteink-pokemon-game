@@ -4,24 +4,30 @@
 //
 //   orientation  begin drives nothing; the first draw is the blind clear, then a portrait page
 //                (corners, border, 1 px grid) rotated as the app does
-//   gl16         page A (Full), then B as a page turn (Fast, A3) and as a clean pass (Half)
-//   partial      one rectangle changes; nothing outside it is driven
+// xteink-pokemon: the glue drives the manufacturer's tables now (GL16V for every partial push, GC16 48 for a clean
+// or full one; EpdiyLcd.cpp waveformFor). They are not run-class tables, so through the glue a pixel is checked against
+// the net of the table row it ran (rowNet), not against Φ; the self-built A3 and clean tables keep their Φ checks
+// through the core (a3grid, test_g1.c).
+//
+//   gl16         page A (Full), then B as a page turn (Fast, GL16V) and as a clean pass (Half, GC16)
+//   partial      one rectangle changes; a page turn drives nothing outside it, a clean pass the whole panel
 //   gray4        epdiyLcdDrawGray's four tones land where the planes put them
 //   patch        epdiyLcdSetGrayPatches: 16-level patches at even and odd columns and over the edge, laid by the next
-//                grey push under the clean table, not by the one after, nor by an A3 turn or the first push of a wake
+//                grey push under the clean table, not by the one after, nor by a page turn or the first push of a wake
 //   door4        epdiyLcdDraw4bpp: the 16-band ladder from white, black's checkerboard and gray 7
-//   greydoor     a grey screen through the door as the app sends it: TextTurn runs A3 over the pixels that
-//                changed, Clean the clean table over the whole panel; each push one update, 0 off Φ
+//   greydoor     a grey screen through the door as the app sends it: TextTurn runs GL16V over the pixels that
+//                changed, Clean GC16 over the whole panel; each push one update, every pixel at its row's net
 //   wake         after a sleep the next push starts from the level on the glass: the rebuilt
 //                sleep screen when its CRC matches, a blind clear when one pixel differs
-//   phigrid      every source -> target of the page turn the glue runs, on the glass: each
-//                pixel nets Φ(to) - Φ(from) of the levels it really had; one extra pulse is 1/256
+//   phigrid      every source -> target of the page turn the glue runs, on the glass: each pixel nets its
+//                table row from the level it really had; one extra pulse is 1/256
 //   ladder16     16 levels through GC16 in the core, 76 px bands and x % 16 columns
 //   a3grid       every source -> target of A3 and of the clean table on a 16 x 16 grid, none
 //                unknown, none off Φ
 //   chain        (test_virtual_panel --chain) 200 pages, 20 menus, 5 library visits, 10 sleeps and
-//                wakes, a clean pass every 15 pages, back to white: every pass on a run-class
-//                table, every pixel at 0 off Φ after every pass and at 0 net at the end
+//                wakes, a clean pass every 15 pages, back to white: every pixel at its level and at its
+//                row's net after every pass (the closed loop's net is printed, not checked: the
+//                manufacturer's tables are not DC-balanced)
 //
 // Usage: test_virtual_panel [output dir] | test_virtual_panel --chain; with a directory each test writes its image.
 #include <EpdiyLcd.h>
@@ -135,8 +141,21 @@ int comparePage(const Page& p, const char* test) {
 }
 
 const EpdWaveformPhases* gc16() { return e0470_waveform_phases(&E0470_WAVEFORM, MODE_GC16); }
-const EpdWaveformPhases* clean() { return e0470_waveform_phases(&E0470_CLEAN_WAVEFORM, MODE_GC16); }
-const EpdWaveformPhases* a3() { return e0470_waveform_phases(&E0470_A3_WAVEFORM, MODE_GL16); }
+// xteink-pokemon: what the glue drives (EpdiyLcd.cpp waveformFor): GC16 48 for a clean or full push, GL16V for a
+// page turn. The names stay from the self-built tables they stood for.
+const EpdWaveformPhases* clean() { return e0470_waveform_phases(&E0470_FULL_WAVEFORM, MODE_GC16); }
+const EpdWaveformPhases* a3() { return e0470_waveform_phases(&E0470_GL16V_WAVEFORM, MODE_GL16); }
+
+// xteink-pokemon: the net (+1 black, -1 white per phase) of a table's row to <- from: what a pixel driven on that row
+// nets on the glass, whatever the table.
+int rowNet(const EpdWaveformPhases* table, int to, int from) {
+  int net = 0;
+  for (int f = 0; f < table->phases; ++f) {
+    const int a = e0470_phase_action(table, f, to, from);
+    net += a == 1 ? 1 : a == 2 ? -1 : 0;
+  }
+  return net;
+}
 
 bool draw(const Page& p, freeink::EpdiyLcdRefresh mode, const EpdWaveformPhases* table) {
   static uint8_t fb[W / 8 * H];
@@ -195,7 +214,7 @@ void gl16() {
   const char* t = "gl16";
   textPage(g_b, 7);
   check(draw(g_b, freeink::EpdiyLcdRefresh::Fast, a3()), t, "page turn A -> B (Fast) reports success");
-  check(comparePage(g_b, t) == 0, t, "after the A3 page turn, the glass shows page B");
+  check(comparePage(g_b, t) == 0, t, "after the page turn (GL16V), the glass shows page B");
   save("2-gl16-a-to-b");
   textPage(g_c, 99);
   check(draw(g_c, freeink::EpdiyLcdRefresh::Half, clean()), t, "clean pass B -> C (Half) reports success");
@@ -212,9 +231,10 @@ void partial() {
     const EpdWaveformPhases* table;
     int x, y, w, h;
     const char* name;
+    bool wholePanel;  // xteink-pokemon: Half cleans the whole panel (it left ghosts around the changed lines)
   } cases[] = {
-      {freeink::EpdiyLcdRefresh::Fast, a3(), 100, 300, 200, 150, "Fast (A3)"},
-      {freeink::EpdiyLcdRefresh::Half, clean(), 333, 801, 97, 211, "Half (clean)"},
+      {freeink::EpdiyLcdRefresh::Fast, a3(), 100, 300, 200, 150, "Fast (GL16V)", false},
+      {freeink::EpdiyLcdRefresh::Half, clean(), 333, 801, 97, 211, "Half (GC16)", true},
   };
   for (const Case& c : cases) {
     static Page next;
@@ -231,7 +251,11 @@ void partial() {
       }
     }
     std::printf("  %s: driven inside %d of %d, outside %d\n", c.name, inside, c.w * c.h, outside);
-    check(outside == 0, t, "no pixel outside the changed rectangle is driven");
+    if (c.wholePanel) {
+      check(outside == LW * LH - c.w * c.h, t, "every pixel outside the changed rectangle is driven too");
+    } else {
+      check(outside == 0, t, "no pixel outside the changed rectangle is driven");
+    }
     check(inside == c.w * c.h, t, "every pixel of the changed rectangle is driven");
     check(comparePage(next, t) == 0, t, "glass equals the new page, inside and outside");
     g_b = next;
@@ -330,15 +354,15 @@ void patch() {
   freeink::epdiyLcdSetGrayPatches(set.p, PatchSet::N);
   freeink::epdiyLcdStashBase(fb);
   vp_expect(a3());
-  check(freeink::epdiyLcdDrawGray(none, none, freeink::EpdiyLcdRefresh::TextTurn, false), t, "grey page turn (A3)");
-  check(patchMisses(nullptr, 15) == 0, t, "an A3 push lays none");
+  check(freeink::epdiyLcdDrawGray(none, none, freeink::EpdiyLcdRefresh::TextTurn, false), t, "grey page turn (GL16V)");
+  check(patchMisses(nullptr, 15) == 0, t, "a page turn push lays none");
   vp_expect(clean());
   freeink::epdiyLcdStashBase(fb);
   check(freeink::epdiyLcdDrawGray(none, none, freeink::EpdiyLcdRefresh::Half, false), t, "and forgets them");
-  check(patchMisses(nullptr, 15) == 0, t, "the push after the A3 one lays none either");
+  check(patchMisses(nullptr, 15) == 0, t, "the push after the page turn lays none either");
 }
 
-// The first push of a wake runs A3 whatever it asks (pushFrame), so a grey page asked as Full lays no patch.
+// The first push of a wake runs the page turn whatever it asks (pushFrame), so a grey page asked as Full lays no patch.
 void patchWake() {
   const char* t = "patchWake";
   static PatchSet set;
@@ -357,7 +381,7 @@ void patchWake() {
   freeink::epdiyLcdStashBase(fb);
   vp_expect(a3());
   check(freeink::epdiyLcdDrawGray(none, none, freeink::EpdiyLcdRefresh::Full, false), t, "first grey push of the wake");
-  check(vp_last_frames() == E0470_A3_FRAMES, t, "it runs A3");
+  check(vp_last_frames() == a3()->phases, t, "it runs the page turn (GL16V)");
   check(comparePage(next, t) == 0, t, "and lays no patch: the glass is the next page as composed");
 }
 
@@ -396,7 +420,7 @@ void door4() {
       {"white -> ladder, GL16", [](int, int) { return 15; }, freeink::EpdiyLcdGray::Gl16, gl},
       {"black -> ladder, GL16", [](int, int) { return 0; }, freeink::EpdiyLcdGray::Gl16, gl},
       {"checkerboard -> ladder, GL16", checkerAt, freeink::EpdiyLcdGray::Gl16, gl},
-      {"gray 7 -> ladder, A3 (the door's TextTurn)", [](int, int) { return 7; }, freeink::EpdiyLcdGray::TextTurn, a3()},
+      {"gray 7 -> ladder, GL16V (the door's TextTurn)", [](int, int) { return 7; }, freeink::EpdiyLcdGray::TextTurn, a3()},
   };
   for (const Case& c : cases) {
     std::printf("  %s\n", c.name);
@@ -438,8 +462,8 @@ void greydoor() {
     const EpdWaveformPhases* table;
     bool wholePanel;
   } cases[] = {
-      {"turn (TextTurn): A3 over the pixels that changed", freeink::EpdiyLcdGray::TextTurn, a3(), false},
-      {"clean pass (Clean): the clean table over the whole panel", freeink::EpdiyLcdGray::Clean, clean(), true},
+      {"turn (TextTurn): GL16V over the pixels that changed", freeink::EpdiyLcdGray::TextTurn, a3(), false},
+      {"clean pass (Clean): GC16 over the whole panel", freeink::EpdiyLcdGray::Clean, clean(), true},
   };
   g_screen = 0;
   check(push4(greyScreenAt, freeink::EpdiyLcdGray::TextTurn, a3()) && glassMisses(greyScreenAt) == 0, t,
@@ -460,26 +484,28 @@ void greydoor() {
       for (int x = 0; x < W; ++x) {
         const int a = from[y][x], b = greyScreenAt(x, y);
         wrong += vp_level(x, y) != b;
-        off += vp_net(x, y) != e0470_phi(b, E0470_PHI_K) - e0470_phi(a, E0470_PHI_K);
+        off += vp_net(x, y) != (vp_driven(x, y) ? rowNet(c.table, b, a) : 0);
         unchangedDriven += a == b && vp_driven(x, y);
         undriven += !vp_driven(x, y);
       }
-    std::printf("  %d phases, %d pixels wrong, %d off Φ, %d unchanged driven, %d undriven\n", vp_last_frames(), wrong,
-                off, unchangedDriven, undriven);
-    check(wrong == 0 && off == 0, t, "every pixel at its level and at Φ(new) - Φ(old)");
+    std::printf("  %d phases, %d pixels wrong, %d off their row's net, %d unchanged driven, %d undriven\n",
+                vp_last_frames(), wrong, off, unchangedDriven, undriven);
+    check(wrong == 0 && off == 0, t, "every pixel at its level and at the net of its row old -> new");
     check(c.wholePanel ? undriven == 0 : unchangedDriven == 0, t,
           c.wholePanel ? "every pixel is driven" : "no unchanged pixel is driven");
   }
   check(vp_faults() == 0, t, "no bus faults");
 }
 
-// Pixels whose net since vp_net_reset() is not Φ(to) - Φ(from), the pages being portrait B/W.
-int offPhi(const Page& from, const Page& to) {
+// Pixels whose net since vp_net_reset() is not the net of `table`'s row from -> to (0 for an undriven pixel), the
+// pages being portrait B/W.
+int offRow(const Page& from, const Page& to, const EpdWaveformPhases* table) {
   int bad = 0;
   for (int y = 0; y < LH; ++y)
     for (int x = 0; x < LW; ++x) {
       const int a = from.px[y][x] ? 15 : 0, b = to.px[y][x] ? 15 : 0;
-      bad += vp_net(y, H - 1 - x) != e0470_phi(b, E0470_PHI_K) - e0470_phi(a, E0470_PHI_K);
+      const int nx = y, ny = H - 1 - x;  // portrait (x, y) -> native
+      bad += vp_net(nx, ny) != (vp_driven(nx, ny) ? rowNet(table, b, a) : 0);
     }
   return bad;
 }
@@ -487,7 +513,7 @@ int offPhi(const Page& from, const Page& to) {
 // The level each pixel is driven from must be the level on the glass. After a sleep the driver
 // knows nothing; the rebuilt sleep screen gives it the levels back, and is taken only when its CRC
 // is the recorded one. The next turn must then decode from every pixel's real level and net
-// Φ(new) - Φ(old). A driver that assumed white, or took a rebuilt frame that differs from the glass,
+// its row old -> new. A driver that assumed white, or took a rebuilt frame that differs from the glass,
 // drives some pixels from a level they do not have, and fails here.
 void wake() {
   const char* t = "wake";
@@ -508,11 +534,11 @@ void wake() {
   textPage(next, 32);
   vp_net_reset();
   check(draw(next, freeink::EpdiyLcdRefresh::Full, a3()), t, "first push after the wake (asks for Full)");
-  check(vp_last_frames() == E0470_A3_FRAMES, t, "it runs A3, no clean pass");
+  check(vp_last_frames() == a3()->phases, t, "it runs the page turn (GL16V), no clean pass");
   check(comparePage(next, t) == 0, t, "glass shows the new page, every pixel decoded from its real level");
-  const int off = offPhi(sleepScreen, next);
-  std::printf("  %d pixels off Φ(new) - Φ(sleep screen)\n", off);
-  check(off == 0, t, "every pixel nets Φ(new) - Φ(sleep screen)");
+  const int off = offRow(sleepScreen, next, a3());
+  std::printf("  %d pixels off their row sleep screen -> new\n", off);
+  check(off == 0, t, "every pixel nets its row sleep screen -> new");
   freeink::epdiyLcdWakeCounts(&blind, &mismatch);
   check(blind == blind0 && mismatch == mismatch0, t, "no blind pass, no rebuild counted as not matching");
   save("8-wake");
@@ -608,6 +634,23 @@ int phiOffCells(int (*from)(int, int), int (*to)(int, int), bool off[16][16]) {
   return n;
 }
 
+// xteink-pokemon: the same against `table`'s row from -> to (0 when undriven) instead of Φ, for the tables the glue
+// drives (not run-class tables).
+int rowOffCells(int (*from)(int, int), int (*to)(int, int), const EpdWaveformPhases* table, bool off[16][16]) {
+  for (int a = 0; a < 16; ++a)
+    for (int b = 0; b < 16; ++b) off[a][b] = false;
+  for (int y = 0; y < H; ++y)
+    for (int x = 0; x < W; ++x) {
+      const int a = from(x, y), b = to(x, y);
+      const int want = vp_driven(x, y) ? rowNet(table, b, a) : 0;
+      if (vp_level(x, y) != b || vp_net(x, y) != want) off[a][b] = true;
+    }
+  int n = 0;
+  for (int a = 0; a < 16; ++a)
+    for (int b = 0; b < 16; ++b) n += off[a][b];
+  return n;
+}
+
 void printCells(const char* what, int n, bool off[16][16]) {
   std::printf("  %s: %d/256 cells off", what, n);
   for (int a = 0; a < 16; ++a)
@@ -648,7 +691,7 @@ int turnGrid(EpdiyHighlevelState& hl, const EpdWaveform* turn, bool unknownCells
   return unknown;
 }
 
-// Every source -> target of the page turn the glue runs (the door's TextTurn, the same A3 as Fast
+// Every source -> target of the page turn the glue runs (the door's TextTurn, the same GL16V as Fast
 // and TextTurn), read on the glass from the levels the pixels had.
 void phigrid() {
   const char* t = "phigrid";
@@ -657,20 +700,23 @@ void phigrid() {
         "the 16 source rows on the glass");
   vp_net_reset();
   check(push4(gridTo, freeink::EpdiyLcdGray::TextTurn, a3()), t, "page turn to the 16 targets");
-  int n = phiOffCells(gridFrom, gridTo, off);
-  printCells("A3 through the glue", n, off);
-  check(n == 0, t, "0/256 cells off Φ, each pixel against the level it had");
+  int n = rowOffCells(gridFrom, gridTo, a3(), off);
+  printCells("GL16V through the glue", n, off);
+  check(n == 0, t, "0/256 cells off their row, each pixel against the level it had");
 
-  // One more black push in 3 -> 0 of the live table, on a hold phase: that cell alone is off.
-  uint8_t* cell = const_cast<uint8_t*>(a3()->luts) + (30 * 16 + 0) * 4 + 3 / 4;
+  // One more black push in 3 -> 0 of the live table, on its last hold phase: that cell alone is off.
+  int hold = a3()->phases - 1;
+  while (hold > 0 && e0470_phase_action(a3(), hold, 0, 3) != 0) --hold;
+  check(e0470_phase_action(a3(), hold, 0, 3) == 0, t, "3 -> 0 has a hold phase");
+  uint8_t* cell = const_cast<uint8_t*>(a3()->luts) + (hold * 16 + 0) * 4 + 3 / 4;
   const uint8_t kept = *cell;
   check(push4(gridFrom, freeink::EpdiyLcdGray::TextTurn, a3()), t, "back to the source rows");
   *cell = static_cast<uint8_t>(kept | 1u << (6 - 2 * (3 % 4)));
   vp_net_reset();
   check(push4(gridTo, freeink::EpdiyLcdGray::TextTurn, a3()), t, "page turn with one pulse added to 3 -> 0");
   *cell = kept;
-  n = phiOffCells(gridFrom, gridTo, off);
-  printCells("A3 with one pulse added", n, off);
+  n = rowOffCells(gridFrom, gridTo, a3(), off);
+  printCells("GL16V with one pulse added", n, off);
   check(n == 1 && off[3][0], t, "one pulse added to 3 -> 0: 1/256, cell 3 -> 0");
   check(push4(gridFrom, freeink::EpdiyLcdGray::TextTurn, a3()), t, "back to the source rows");
 }
@@ -794,11 +840,14 @@ struct ChainStats {
 };
 
 // Charge the phases of an update cut by a scan fault left on each pixel (N058): the glue pushes again at once, blind,
-// and that push nets Φ(new) - Φ(white) over the clear, so what the cut update sent before it stopped stays. Real on the
-// glass too; later pushes are checked against Φ on top of it.
+// over the clear, so what the cut update sent before it stopped stays. Real on the glass too; a pass with an injected
+// fault is checked on levels only, later passes against their rows on top of it.
 int g_residue[H][W];
+int g_netBefore[H][W];  // xteink-pokemon: each pixel's net before the pass, and the level it had
+int8_t g_levelBefore[H][W];
 
-// One push through the glue, then the glass against want[] and every pixel against Φ. underrunRow >= 0 injects a scan
+// One push through the glue, then the glass against want[] and every pixel against the net of the row it ran
+// (0 when undriven). underrunRow >= 0 injects a scan
 // fault (vp_scan_underrun) in frame `underrunSkip` + 1 of the push: the glue pushes it again blind (the clear, then
 // Full, EpdiyLcd.cpp pushWith), so the glass is decoded with the clean table: the clear is uniform and decodes with any.
 void pushAndCheck(ChainStats& st, Frame& f, bool gray, freeink::EpdiyLcdRefresh mode, const EpdWaveformPhases* expect,
@@ -819,7 +868,8 @@ void pushAndCheck(ChainStats& st, Frame& f, bool gray, freeink::EpdiyLcdRefresh 
     for (int x = 0; x < W; ++x) {
       const int b = f.want[y][x];
       wrong += vp_level(x, y) != b;
-      int r = vp_net(x, y) - (e0470_phi(b, E0470_PHI_K) - e0470_phi(15, E0470_PHI_K)) - g_residue[y][x];
+      const int a = g_levelBefore[y][x];
+      int r = vp_net(x, y) - g_netBefore[y][x] - (vp_driven(x, y) ? rowNet(expect, b, a) : 0);
       if (inject) {
         g_residue[y][x] += r;
         if (std::abs(g_residue[y][x]) > st.worstResidue) st.worstResidue = std::abs(g_residue[y][x]);
@@ -827,11 +877,13 @@ void pushAndCheck(ChainStats& st, Frame& f, bool gray, freeink::EpdiyLcdRefresh 
       }
       off += r != 0;
       if (std::abs(r) > st.worstOff) st.worstOff = std::abs(r);
+      g_netBefore[y][x] = vp_net(x, y);
+      g_levelBefore[y][x] = static_cast<int8_t>(b);
     }
   ++st.passes;
   if (!ok || wrong || off || (inject && faults != 1)) {
     if (st.badPasses < 6)
-      std::printf("  pass %d (%s): %s, %d pixels not at their level, %d off Φ\n", st.passes, what,
+      std::printf("  pass %d (%s): %s, %d pixels not at their level, %d off their row\n", st.passes, what,
                   ok ? "drawn" : "refused", wrong, off);
     ++st.badPasses;
   }
@@ -846,6 +898,8 @@ int chain() {
   vp_expect(clean());
   check(freeink::epdiyLcdDraw(page.base, freeink::EpdiyLcdRefresh::Full, false), t, "first page white (blind)");
   vp_net_reset();
+  for (int y = 0; y < H; ++y)
+    for (int x = 0; x < W; ++x) g_netBefore[y][x] = 0, g_levelBefore[y][x] = 15;
   int menus = 0, libraries = 0, sleeps = 0, cleans = 0;
   for (int k = 1; k <= 200; ++k) {
     readingPage(page, k);
@@ -913,8 +967,8 @@ int chain() {
   check(st.retries == 4, t, "4 injected scan faults (page, menu, library, clean pass), each pushed again once");
   check(st.strayRetries == 0, t, "no scan fault the script did not inject");
   check(st.worstResidue > 0, t, "a cut update leaves charge on the glass (the retry cannot know how far it went)");
-  check(st.badPasses == 0, t, "after every pass every pixel is at its level and 0 off Φ");
-  check(nonzero == 0, t, "back on the white page every pixel nets 0, past what the cut updates left");
+  check(st.badPasses == 0, t, "after every pass every pixel is at its level and at its row's net");
+  // xteink-pokemon: the closed loop above is printed only: GL16V and GC16 48 are not DC-balanced.
   return failures ? 1 : 0;
 }
 

@@ -1,11 +1,11 @@
 // The FreeInkDisplay driver of the Metalio Plus (EpdiyLcdDriver) over the real glue, the real
 // epdiy core and the virtual glass of virtual_panel.c:
 //
-//   gray    a gray commit runs the profile of its base: Fast the A3 page turn, Half and Full the
-//           clean table, so anti-aliased pages get the reader's clean pass
+//   gray    a gray commit runs the profile of its base: Fast the page turn (GL16V), Half and Full the
+//           clean table (GC16 48), so anti-aliased pages get the reader's clean pass
 //   wake    the wake hook through the driver: epdiyLcdRebuildNext() after begin, then the sleep
 //           screen drawn again with the same driver calls. A match drives nothing and the next
-//           page turns from the glass with A3, every pixel netting Φ(new) - Φ(old); a rebuilt
+//           page turns from the glass with GL16V, every pixel netting its row old -> new; a rebuilt
 //           screen one pixel off is refused and the next push runs blind; a B/W sleep screen
 //           through display() the same way
 //
@@ -50,8 +50,20 @@ void check(bool ok, const char* test, const char* what) {
   if (!ok) ++failures;
 }
 
-const EpdWaveformPhases* clean() { return e0470_waveform_phases(&E0470_CLEAN_WAVEFORM, MODE_GC16); }
-const EpdWaveformPhases* a3() { return e0470_waveform_phases(&E0470_A3_WAVEFORM, MODE_GL16); }
+// xteink-pokemon: what the glue drives (EpdiyLcd.cpp waveformFor): GC16 48 for a clean or full push, GL16V for a
+// page turn. The names stay from the self-built tables they stood for; those were run-class tables (net Φ(new) -
+// Φ(old)), these are not, so a pixel is checked against the net of the row it ran.
+const EpdWaveformPhases* clean() { return e0470_waveform_phases(&E0470_FULL_WAVEFORM, MODE_GC16); }
+const EpdWaveformPhases* a3() { return e0470_waveform_phases(&E0470_GL16V_WAVEFORM, MODE_GL16); }
+
+int rowNet(const EpdWaveformPhases* table, int to, int from) {
+  int net = 0;
+  for (int f = 0; f < table->phases; ++f) {
+    const int a = e0470_phase_action(table, f, to, from);
+    net += a == 1 ? 1 : a == 2 ? -1 : 0;
+  }
+  return net;
+}
 
 // A gray page in the native frame: base (set = white), LSB plane (level 6 on the Plus), MSB alone (level 8).
 struct Page {
@@ -96,11 +108,12 @@ int wrongLevels(const Page& p) {
   return n;
 }
 
-int offPhi(const Page& from, const Page& to) {
+// Pixels whose net since vp_net_reset() is not `table`'s row from -> to (0 for an undriven pixel).
+int offRow(const Page& from, const Page& to, const EpdWaveformPhases* table) {
   int n = 0;
   for (int y = 0; y < H; ++y)
     for (int x = 0; x < W; ++x)
-      n += vp_net(x, y) != e0470_phi(to.want[y][x], E0470_PHI_K) - e0470_phi(from.want[y][x], E0470_PHI_K);
+      n += vp_net(x, y) != (vp_driven(x, y) ? rowNet(table, to.want[y][x], from.want[y][x]) : 0);
   return n;
 }
 
@@ -117,7 +130,7 @@ void gray(freeink::PanelDriver& d) {
     const EpdWaveformPhases* table;
     const char* what;
   } cases[] = {
-      {freeink::RefreshMode::Fast, &g_b, a3(), "Fast base: the gray commit runs A3"},
+      {freeink::RefreshMode::Fast, &g_b, a3(), "Fast base: the gray commit runs the page turn (GL16V)"},
       {freeink::RefreshMode::Half, &g_c, clean(), "Half base: the gray commit runs the clean table"},
       {freeink::RefreshMode::Full, &g_a, clean(), "Full base: the gray commit runs the clean table"},
   };
@@ -125,8 +138,8 @@ void gray(freeink::PanelDriver& d) {
   for (const Case& c : cases) {
     vp_net_reset();
     const bool ok = drawGray(d, *c.page, c.base, c.table);
-    const int wrong = wrongLevels(*c.page), off = offPhi(*from, *c.page);
-    std::printf("  %s: %d phases, %d pixels wrong, %d off Φ\n", c.what, vp_last_frames(), wrong, off);
+    const int wrong = wrongLevels(*c.page), off = offRow(*from, *c.page, c.table);
+    std::printf("  %s: %d phases, %d pixels wrong, %d off their row\n", c.what, vp_last_frames(), wrong, off);
     check(ok && vp_last_frames() == c.table->phases && wrong == 0 && off == 0, t, c.what);
     from = c.page;
   }
@@ -146,10 +159,11 @@ void wake(freeink::PanelDriver& d) {
   check(vp_updates() == updates, t, "the rebuild drives nothing");
   vp_net_reset();
   check(drawGray(d, g_b, freeink::RefreshMode::Full, a3()), t, "first page after the wake (Full base)");
-  const int wrong = wrongLevels(g_b), off = offPhi(sleepScreen, g_b);
-  std::printf("  wake turn: %d phases, %d pixels wrong, %d off Φ(new) - Φ(sleep screen)\n", vp_last_frames(), wrong, off);
-  check(vp_last_frames() == E0470_A3_FRAMES && wrong == 0 && off == 0, t,
-        "it turns with A3 from the levels on the glass");
+  const int wrong = wrongLevels(g_b), off = offRow(sleepScreen, g_b, a3());
+  std::printf("  wake turn: %d phases, %d pixels wrong, %d off their row sleep screen -> new\n", vp_last_frames(), wrong,
+              off);
+  check(vp_last_frames() == a3()->phases && wrong == 0 && off == 0, t,
+        "it turns with GL16V from the levels on the glass");
 
   check(drawGray(d, sleepScreen, freeink::RefreshMode::Full, clean()), t, "sleep screen again");
   d.deepSleep(g_bus);
@@ -184,8 +198,8 @@ void wake(freeink::PanelDriver& d) {
   d.display(g_bus, bw.base, nullptr, freeink::RefreshMode::Full, false);
   check(d.displayCommitted() && vp_updates() == updates, t, "the same display() call rebuilds it: taken, nothing driven");
   vp_net_reset();
-  check(drawGray(d, g_b, freeink::RefreshMode::Fast, a3()) && wrongLevels(g_b) == 0 && offPhi(bw, g_b) == 0, t,
-        "the next page turns from it with A3, 0 pixels off Φ");
+  check(drawGray(d, g_b, freeink::RefreshMode::Fast, a3()) && wrongLevels(g_b) == 0 && offRow(bw, g_b, a3()) == 0, t,
+        "the next page turns from it with GL16V, 0 pixels off their row");
 }
 
 }  // namespace

@@ -94,6 +94,13 @@ cp $F/src/driver/PanelDriver.h $F/src/driver/EpdiyLcdDriver.h $F/src/driver/Epdi
 cp $F/include/GrayscaleCapabilities.h "$D/include/"
 cp $F/test/host/pro_stubs/EpdBus.h "$D/src/bus/"
 for f in Arduino.h BoardConfig.h SPI.h esp_heap_caps.h sdkconfig.h; do cp $F/test/host/pro_stubs/$f "$D/"; done
+# xteink-pokemon: the driver logs a failed grey plane allocation and frees its planes (not in the shared stubs: other
+# FreeInkDisplay suites bring their own Serial).
+cat >> "$D/Arduino.h" <<'EOF'
+struct FakeSerial { template <class... A> void printf(const char*, A...) {} };
+inline FakeSerial Serial;
+EOF
+echo 'inline void heap_caps_free(void* p) { free(p); }' >> "$D/esp_heap_caps.h"
 DRV="-DFREEINK_DRIVER_EPDIY_LCD=1 -DFREEINK_EPDIY_LCD_CONFIG=testEpdiyConfig"
 c++ -std=c++17 -O2 -w $DEFS $INC -I../../include -I../../src -c ../../src/EpdiyLcd.cpp -o "$BUILD_DIR/drv_glue.o"
 c++ -std=c++17 -O2 -w $DRV -I"$D" -I../../include -c "$D/src/driver/EpdiyLcdDriver.cpp" -o "$BUILD_DIR/drv_driver.o"

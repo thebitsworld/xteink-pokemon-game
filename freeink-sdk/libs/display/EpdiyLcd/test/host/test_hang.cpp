@@ -17,7 +17,7 @@
 //   eof-late-2    the last two EOFs after VSYNC (688 / 672 / 84): every line left the queues all the same
 //   refill-late   the last three: the one that refills the last bounce is lost, which goes out with what the
 //                 buffer held (680 / 664 / 83)
-//   dma-stall     the DMA of frame 2 waits a bounce for a late EOF mid-frame, then sends the rest one bounce
+//   dma-stall     the DMA of frame 2 (or the first that drives C's strip) waits a bounce for a late EOF mid-frame, then sends the rest one bounce
 //                 low: every line leaves the queues, the counts read as an EOF after VSYNC (688 / 680 / 85),
 //                 the glass is off. Nothing flags it today, a known blind spot; [EPDF] tells it apart from
 //                 eof-late by its EOF times (late_eof=, eof_dt_max_us=, vsync_minus_last_eof_us=)
@@ -154,8 +154,10 @@ void check(bool ok, const char* what) {
   if (!ok) ++failures;
 }
 
-const EpdWaveformPhases* clean() { return e0470_waveform_phases(&E0470_CLEAN_WAVEFORM, MODE_GC16); }
-const EpdWaveformPhases* a3() { return e0470_waveform_phases(&E0470_A3_WAVEFORM, MODE_GL16); }
+// xteink-pokemon: what the glue drives (EpdiyLcd.cpp waveformFor): GC16 48 for a clean or full push, GL16V for a
+// page turn. The names stay from the self-built tables they stood for.
+const EpdWaveformPhases* clean() { return e0470_waveform_phases(&E0470_FULL_WAVEFORM, MODE_GC16); }
+const EpdWaveformPhases* a3() { return e0470_waveform_phases(&E0470_GL16V_WAVEFORM, MODE_GL16); }
 
 std::atomic<int> g_push{0};
 bool g_lastOk = false;
@@ -316,9 +318,21 @@ void lateEof(const Knob& k) {
         "[EPDF] late_eof=1, EOFs a bounce apart, the last one handled `late` bounces before VSYNC");
 }
 
-// The DMA of frame 2 waits a bounce before bounce `eofs` (virtual_panel.h vp_dma_stall).
-void dmaStall(const Knob& k) {
+// xteink-pokemon: the first phase from `phase` on where the page turn drives white -> black, the row of C's strip
+// over the last native rows. GL16V puts its black drives at the end of the row: a frame sent one bounce low where the
+// strip holds changes nothing on the glass and drives no padding row, so the stall goes to one that drives it.
+int firstDrivenPhase(int phase) {
+  const EpdWaveformPhases* t = a3();
+  for (int f = phase; f < t->phases; ++f)
+    if (e0470_phase_action(t, f, 0, 15) != 0) return f;
+  return phase;
+}
+
+// The DMA of frame 2 (or the first after it that drives the strip) waits a bounce before bounce `eofs` (virtual_panel.h
+// vp_dma_stall).
+void dmaStall(const Knob& knob) {
   opening();
+  const Knob k = {firstDrivenPhase(knob.phase), knob.eofs, knob.late};
   vp_dma_stall(k.phase, k.eofs);
   const bool ok = draw(g_c, freeink::EpdiyLcdRefresh::Fast);
   std::printf("  .... turn to C with the DMA waiting before bounce %d of frame %d: %s, %d frames, glass %d px off C\n",
