@@ -7,6 +7,21 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-04, v2.2.0 + unreleased Inkdex UI)
 
+- DONE 2026-12-04 (merged into main and pushed at 35cca7870; CHANGELOG [Unreleased] written and pushed at 87032b5c3):
+  - Plus front touch keys (`src/platform/PlusFrontKeys`): the FT6336U reports them below the panel (raw Y ~1600 on
+    the owner's unit; a key is any point in raw Y 1216-1750, X split at the midpoints of 100/200/300 -
+    `coverKeyAt`; `[touch] cover raw=` logged once per contact). They do NOT pose as front buttons: the InputWake
+    capture task feeds HalGPIO's buttons on the Plus and never sees touch, so `InputManager::coverKeyMask()` ->
+    `HalGPIO::plusCoverKeys()` -> `plus_front_keys::tick()` in main.cpp. Actions = SHORT_PWRBTN list per tap/hold
+    (`plusFrontLeftTap/Hold`, `plusFrontRightTap/Hold`, Settings > Controls > Side buttons); page turns are injected
+    as remote input, Left/Right in the reader (ReaderUtils::detectPageTurn reads only those), PageForward/Back
+    elsewhere. Owner: works in and out of books.
+  - Plus vibration (`src/platform/PlusHaptics`): motor on TCA9555 P0.3 via `metalio_plus::setOutput`, a small task
+    soft-PWMs it (on 14/18/20 ms of 20, pulses 35/50/70 ms); on touch-down (`gpio.wasTouchDown`) and front-key down;
+    `plusHaptics` 0-3, default 1. Owner: fine. PLUS_SETTINGS_COUNT 8.
+  - Library scans only `/book` or `/books` (and subfolders, depth 5) when the card has one, else the whole card,
+    every reader (`library::libraryScanRoot()`, used by `buildLibraryIndex` for "/").
+
 - DONE 2026-12-04 (branch feat/plus-gl16-pageturn, not merged/pushed): the Plus drives GL16V (manufacturer GL16,
   black reinforced) for every partial push and GC16 48 for cleans; A3/A3R, the Page turn setting and the screen-change
   clean are gone (owner: text even, tabs smooth, no ghost). The "HANDOFF ... Plus screen quality" bullet below is

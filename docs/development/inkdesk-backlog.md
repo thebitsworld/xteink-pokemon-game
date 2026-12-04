@@ -24,7 +24,7 @@ docs/development/metalio-e-ink4-plus.md lists them as left out; the vendor firmw
       (`main/boards/common/bluetooth/ble_page_turner.cc`, ~1,300 lines) with button maps for five remotes: Free 2,
       Free3-R, Smart 1-E, HBTR002-X, HBTR003-X (`*_buttons.h`). The maps could also become named presets in
       `src/BluetoothInput.*` on the X3/X4 Pro, so those remotes work without learning their buttons.
-- [x] **USB Drive** (2 December 2026, not yet run on the unit; lib/hal/PlusUsbRoute.h) (the SD card as a PC drive): TinyUSB on the S31's HS UTMI port, path switch on GPIO36
+- [x] **USB Drive** (2 December 2026, works on the unit since 2 December; lib/hal/PlusUsbRoute.h) (the SD card as a PC drive): TinyUSB on the S31's HS UTMI port, path switch on GPIO36
       (`main/boards/common/storage/usb_virtual_disk.cc`, ~1,000 lines). inkdesk needed a GPIO36 hold fix
       (`components/metalio_bsp/README.md` in the WSL clone).
 - [ ] **Battery gauge and charger**: BQ27220 SOC and the CX25601N charge current 0.5 / 1 / 1.5 A
@@ -33,12 +33,16 @@ docs/development/metalio-e-ink4-plus.md lists them as left out; the vendor firmw
 - [ ] **Accelerometer SC7A20H**: auto-rotate in the reader (stable 0.8 s before turning), shake to turn a page
       (0.6 s cooldown) (`main/boards/common/sensor/sc7a20h.cc`, ~180 lines). This repo's tilt page turn
       (`halTiltSensor`) needs a driver for the Plus.
-- [ ] **Vibration** on key presses (vendor `haptic_feedback.cc`).
-- [x] **Speaker and microphone** (1 December 2026, `src/platform/PlusAudio`, not yet run here) through the Bluetooth audio chip: UART1 AT (mode 1), I2S slave 16 kHz; inkdesk's BSP
+- [x] **Vibration** (4 December 2026, `src/platform/PlusHaptics`, tried on the unit): a soft-PWM buzz of the motor
+      (TCA9555 P0.3) on a touch-down and a front-key press, Off / Weak / Medium / Strong in Settings > Controls > Side
+      buttons (vendor `haptic_feedback.cc`, inkdesk `metalio_vibe.cc` levels).
+- [x] **Front touch keys** below the panel (4 December 2026, `src/platform/PlusFrontKeys`, tried on the unit): a
+      Settings action for a tap and a hold of each key; page turns go in as Left/Right in a book.
+- [x] **Speaker and microphone** (1 December 2026, `src/platform/PlusAudio`; read aloud and the assistant work on the unit since 3 December) through the Bluetooth audio chip: UART1 AT (mode 1), I2S slave 16 kHz; inkdesk's BSP
       `metalio_audio` (built and tried on the device 29 November 2026: recording and playback clear). Opens read
       aloud, voice notes, the assistant.
 - [ ] **Refresh modes** Clear / Balanced / Fast for the EPDiy panel (vendor Settings > Screen).
-- [ ] **Standby power-off** after a total standby time (vendor power policy), or deep sleep woken by the power key
+- [x] **Standby power-off** (2 December 2026: Settings > System > Device, 30 min / 2 h / 8 h / never) after a total standby time (vendor power policy), or deep sleep woken by the power key
       through the TCA9555 INT, shared with the accelerometer (idea from witchhunt-reader).
 - [ ] **Game Boy on the Plus**, using inkdesk's findings (ROADMAP Phase 5): grays as 4x4 ordered black/white dots on
       the panel's B/W DU (owner: "much better"), ~4 pictures a second at best; the vendor DU adds black pushes to
@@ -100,7 +104,8 @@ docs/development/metalio-e-ink4-plus.md lists them as left out; the vendor firmw
 - [ ] **Wi-Fi WPA key SHA faults on the S31**: witchhunt-reader runs PBKDF2 on a task of its own
       (`__wrap_esp_fast_psk`) after SHA faults while deriving the key. If the Plus ever fails or hangs joining a
       network, look here first.
-- [ ] **Vendor log files in the Library**: the Plus's card root has `crash_unknown*.txt`, `metalio_logs`, `opds` from
+- [x] **Vendor log files in the Library** (moot since 4 December 2026: the Library scans only /book or /books when the
+      card has one - `library::libraryScanRoot`): the Plus's card root has `crash_unknown*.txt`, `metalio_logs`, `opds` from
       the vendor firmware; add them to the scan's firmware files (`isLibraryResourceFile`).
 
 ## 5. From other Metalio firmwares (Mikeung/metalio-4plus-firmware and its credits; researched 2026-12-04)
