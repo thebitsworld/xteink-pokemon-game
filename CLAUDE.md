@@ -121,7 +121,7 @@ is in git history (before 2026-10-08).
 - Public site + web flasher (2026-12-04, branch feat/flash-site, not merged, not pushed): `site/` = index, install,
   flash (esptool-js web flasher for X3/X4, X4 Pro, X4 Classic and the Plus: Update / Full install / Restore / Back
   up), locked (USB-locked Xteink: CrossPoint's Unlocker -> CrossInk -> SD update), manual. Static, no build step;
-  `node --test site/test/`; preview with `python -m http.server --directory site`. Deployed by
+  `node --test site/test/*.test.mjs` (Node 22 takes no directory); preview with `python -m http.server --directory site`. Deployed by
   `.github/workflows/pages.yml` (needs Pages set to "GitHub Actions" in the repo settings), which copies the latest
   release's firmware into `site/firmware/` (CORS). Not yet run against a real unit. release.yml now builds the Plus too
   (`build-metalio-plus`, Core 6.2.0, its own job; a failure there does not block the release) and attaches the app,

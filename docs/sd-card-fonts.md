@@ -18,7 +18,7 @@ writing systems (Chinese/Japanese/Korean, Cyrillic, Greek, and more).
 
 This firmware downloads its fonts from its own release-only repository,
 [thebitsworld/xteink-pokemon-fonts](https://github.com/thebitsworld/xteink-pokemon-fonts/releases).
-The [Fonts page](https://eink.thebitsworld.com/fonts.html) of the project site lists
+The [Fonts page](https://inkdex.thebitsworld.com/fonts.html) of the project site lists
 them per reader, with a ZIP per family for copying to the SD card.
 
 | Reader | Catalog | Sizes | ZIP |
