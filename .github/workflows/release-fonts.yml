@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "Comma-separated families to build (empty = all). Publishing a partial build replaces only those files."
+        description: "Comma-separated families to build (empty = all). A partial build replaces only those families and merges them into the catalogs."
         required: false
         default: ""
 
@@ -89,10 +89,46 @@ jobs:
           du -sh dist
 
       - name: Collect the release files
+        env:
+          GH_TOKEN: ${{ secrets.FONTS_REPO_TOKEN }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          ONLY: ${{ inputs.only }}
         run: |
+          set -euo pipefail
           mkdir release
           cp dist/*/*.cpfont dist/*.zip dist/fonts.json dist/fonts-plus.json release/
-          (cd release && sha256sum fonts.json fonts-plus.json *.zip > SHA256SUMS)
+          if [ -n "$ONLY" ]; then
+            # A partial build must not replace the full catalogs: merge its families into the published ones.
+            mkdir published
+            gh release download "$TAG" --repo "$FONTS_REPO" --dir published \
+              --pattern fonts.json --pattern fonts-plus.json --pattern SHA256SUMS
+            python - <<'EOF'
+          import json
+          for name in ("fonts.json", "fonts-plus.json"):
+              old = json.load(open(f"published/{name}"))
+              new = json.load(open(f"release/{name}"))
+              rebuilt = {family["name"]: family for family in new["families"]}
+              merged = [rebuilt.pop(f["name"], f) for f in old["families"]] + list(rebuilt.values())
+              new["families"] = sorted(merged, key=lambda family: family["name"])
+              with open(f"release/{name}", "w") as out:
+                  json.dump(new, out, indent=2)
+                  out.write("\n")
+              print(name, len(new["families"]), "families after the merge")
+          EOF
+            (cd release && sha256sum fonts.json fonts-plus.json *.zip) > new-sums
+            python - <<'EOF'
+          sums = {}
+          for path in ("published/SHA256SUMS", "new-sums"):
+              for line in open(path):
+                  digest, _, file = line.rstrip("\n").partition("  ")
+                  sums[file] = digest
+          with open("release/SHA256SUMS", "w") as out:
+              for file in sorted(sums):
+                  out.write(f"{sums[file]}  {file}\n")
+          EOF
+          else
+            (cd release && sha256sum fonts.json fonts-plus.json *.zip > SHA256SUMS)
+          fi
           ls release | wc -l
 
       - name: Publish to the fonts repo
