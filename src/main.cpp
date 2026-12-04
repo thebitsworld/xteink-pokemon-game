@@ -2265,6 +2265,11 @@ void loop() {
   }
 #endif
   if (!buttonShortcutController.isQuickLocked()) {
+#if defined(SIMULATOR)
+    // crossink-simulator's HalTiltSensor stub predates auto-rotate (no 6-argument update, no wasRotated).
+    halTiltSensor.update(SETTINGS.tiltPageTurn, SETTINGS.tiltPageTurnDirection, SETTINGS.orientation,
+                         activityManager.isReaderActivity(), SETTINGS.tiltSensitivity);
+#else
     halTiltSensor.update(SETTINGS.tiltPageTurn, SETTINGS.tiltPageTurnDirection, SETTINGS.orientation,
                          activityManager.isReaderActivity(), SETTINGS.tiltSensitivity,
 #if FREEINK_DEVICE_METALIO_PLUS
@@ -2275,6 +2280,7 @@ void loop() {
     );
     uint8_t turnedTo = 0;
     if (halTiltSensor.wasRotated(turnedTo) && !RenderLock::peek()) activityManager.applyAutoOrientation(turnedTo);
+#endif
   }
 
   renderer.setFadingFix(SETTINGS.fadingFix && CrossPointSettings::fadingFixSupported());
