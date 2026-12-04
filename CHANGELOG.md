@@ -32,11 +32,16 @@ Everything since 2.2.0.
   - **vibration** when you touch the screen or a front key, Off / Weak / Medium / Strong (Settings → Controls → Side buttons → Vibration);
   - **read aloud** in the reader, offline (reader menu → More), with voices from the card's `/voices/` folder;
   - Desk mode, scaled to the larger screen;
-  - the panel's factory VCOM read from the Bluetooth chip when the chip has it.
+  - the panel's factory VCOM read from the Bluetooth chip when the chip has it;
+  - **tilt page turns and auto-rotate** from the built-in accelerometer (Settings → Controls: the tilt rows and *Auto-rotate in a book*, which turns the book to the way you hold the reader);
+  - **two-finger gestures** as on the X4 Pro: pinch to change the font size in a book;
+  - **USB Drive on a phone or tablet**: the card shows up in an Android phone's file manager (tried on a Samsung through a USB-A-to-C OTG adapter; some C-to-C cables only charge and carry no data). iPhone and iPad should work but were not tried.
 - **Ask AI** in the reader (X4 Pro and Plus): explain, translate or summarize the selection, the page or the chapter so far, with your own Claude, Gemini or ChatGPT key (Settings → System → AI; paste the key on a web page opened by a QR code). Answers are in your interface language.
 - **Voice assistant** on the Plus (Apps → AI assistant, or "Talk to the assistant about this page" from Ask AI): xiaozhi.me, Gemini Live or ChatGPT Realtime, through the Plus's speaker and microphone. It can read the open page, save a note, tell the weather and time, and name your last book.
 - **Wi-Fi switch** (Settings → System → Wi-Fi, every reader) and a quick-panel button to stay connected. Wi-Fi joins any saved network in range, not only the last one.
 - **Public site with a web flasher** (Update, Full install, Back up, Restore) for X3/X4, X4 Pro, X4 Classic and the Plus, with an install guide, a guide for USB-locked readers and the manual.
+- **Vietnamese Telex typing** on the on-screen keyboard (every reader): add the *Tiếng Việt* layout in Settings → Keyboard Layouts; the space bar names the layout in use when more than one is on, and the globe key switches between them.
+- **A cover page before the book**: an EPUB with a cover opens on a page showing it the first time, and Back from the first page shows it again. It does not count towards your progress.
 
 ### Changed
 
@@ -52,6 +57,8 @@ Everything since 2.2.0.
 - A swipe on touch readers was sometimes also taken as a tap.
 - Labels, titles, chips and move names fit their room instead of being cut; Nidoran's gender sign no longer shows twice.
 - Desk: Back closes Desk at once, even during a slow connection; the PC page's network arrows are drawn.
+- Metalio Plus: pictures in books were drawn in the wrong place; USB Drive stayed on "connected" when the cable was pulled without ejecting.
+- Today shows the weather Desk just fetched when you come back from Apps (it waited for a restart).
 
 ## [2.2.0] - 2026-11-26
 
