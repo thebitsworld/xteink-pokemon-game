@@ -1,6 +1,7 @@
 #include "UsbDriveActivity.h"
 
 #include <Arduino.h>
+#include <HalGPIO.h>
 #include <HalStorage.h>
 #include <I18n.h>
 #include <LibraryBuilder.h>
@@ -34,8 +35,9 @@ void UsbDriveActivity::sampleUsbDiag() {
   const uint32_t dsts = REG_READ(DR_REG_USB_OTGHS_BASE + 0x808);
   const uint32_t dctl = REG_READ(DR_REG_USB_OTGHS_BASE + 0x804);
   char next[sizeof(usbDiag)];
-  snprintf(next, sizeof(next), "vbus %u id %u host %u disc %u | reset %u cfg %u susp %u spd %u",
-           static_cast<unsigned>((gotgctl >> 19) & 1), static_cast<unsigned>((gotgctl >> 16) & 1),
+  snprintf(next, sizeof(next), "cable %u vbus %u id %u host %u disc %u | reset %u cfg %u susp %u spd %u",
+           gpio.isUsbConnected() ? 1u : 0u, static_cast<unsigned>((gotgctl >> 19) & 1),
+           static_cast<unsigned>((gotgctl >> 16) & 1),
            static_cast<unsigned>((gintsts >> 0) & 1), static_cast<unsigned>((dctl >> 1) & 1),
            tud_connected() ? 1u : 0u, tud_mounted() ? 1u : 0u, tud_suspended() ? 1u : 0u,
            static_cast<unsigned>((dsts >> 1) & 3));
@@ -44,6 +46,20 @@ void UsbDriveActivity::sampleUsbDiag() {
     LOG_INF("USB", "diag %s", usbDiag);
     requestUpdate();
   }
+#endif
+}
+
+bool UsbDriveActivity::cableGone() {
+#if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
+  constexpr unsigned long kCableGoneMs = 1500;
+  if (gpio.isUsbConnected()) {
+    cableGoneSince = 0;
+    return false;
+  }
+  if (cableGoneSince == 0) cableGoneSince = millis() | 1;
+  return millis() - cableGoneSince >= kCableGoneMs;
+#else
+  return false;
 #endif
 }
 
@@ -111,6 +127,12 @@ void UsbDriveActivity::loop() {
 #endif
 
   if (state == State::WaitingForHost) sampleUsbDiag();
+
+  if ((state == State::Connected || state == State::Accessed) && cableGone()) {
+    LOG_INF("USB", "USB Drive cable pulled without eject");
+    restartToHome();
+    return;
+  }
 
   // USB suspend also occurs while a computer sleeps with the card mounted.
   // Keep ownership with that host until eject or a confirmed disconnect.

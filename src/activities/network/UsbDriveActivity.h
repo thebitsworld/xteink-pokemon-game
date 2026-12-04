@@ -41,5 +41,9 @@ class UsbDriveActivity final : public Activity {
   char usbDiag[72] = "";
   unsigned long usbDiagAt = 0;
   void sampleUsbDiag();
+  // xteink-pokemon (Metalio Plus): VBUS is forced in the OTG controller, so a cable pulled without Eject never ends the
+  // session; the charger's own VBUS status does. 0 = the cable is in.
+  unsigned long cableGoneSince = 0;
+  bool cableGone();
   ScreenTransitionRefresh screenTransitionRefresh;
 };
