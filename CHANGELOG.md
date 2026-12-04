@@ -1,4 +1,4 @@
-## [Unreleased]
+## [2.3.0] - 2026-12-04
 
 Everything since 2.2.0.
 
@@ -42,6 +42,7 @@ Everything since 2.2.0.
 - **Public site with a web flasher** (Update, Full install, Back up, Restore) for X3/X4, X4 Pro, X4 Classic and the Plus, with an install guide, a guide for USB-locked readers and the manual.
 - **Vietnamese Telex typing** on the on-screen keyboard (every reader): add the *Tiếng Việt* layout in Settings → Keyboard Layouts; the space bar names the layout in use when more than one is on, and the globe key switches between them.
 - **Fonts to download for the SD card**: Settings → Reader → Download Fonts fetches reading fonts from this project's own font release, with a set sized for the Metalio Plus; the site's font page lets you pick a reader and download a family's ZIP for the card.
+- **Desk agent download**: the PC program behind Desk's PC page now comes with every release as `xteink-desk-agent.zip`, with step-by-step install instructions in the manual (Python, starting it with Windows, Claude usage). Every release also carries all Lua apps as `xteink-pokemon-apps.zip` for installing them from the SD card.
 - **A cover page before the book**: an EPUB with a cover opens on a page showing it the first time, and Back from the first page shows it again. It does not count towards your progress.
 
 ### Changed
@@ -63,6 +64,8 @@ Everything since 2.2.0.
 - Desk: Back closes Desk at once, even during a slow connection; the PC page's network arrows are drawn.
 - Metalio Plus: pictures in books were drawn in the wrong place; USB Drive stayed on "connected" when the cable was pulled without ejecting.
 - Metalio Plus: a clock that had stopped runs again once you sync the date and time, and a misread of the clock no longer gives an impossible date.
+- Metalio Plus: Lua apps took the Plus for an X3; Hexland (made for readers with more memory) now opens on the Plus too.
+- Bitter was still offered as a built-in font although it was removed earlier; Noto Sans is now the only built-in choice, and a saved Bitter reads as Noto Sans.
 - Today shows the weather Desk just fetched when you come back from Apps (it waited for a restart).
 
 ## [2.2.0] - 2026-11-26

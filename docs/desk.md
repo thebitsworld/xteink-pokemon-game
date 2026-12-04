@@ -101,13 +101,46 @@ with a bug report about the saver.
 
 ## PC page and the desk agent
 
-The PC page reads a small agent that runs on your computer: `tools/desk-agent` in this
-repository (Python 3.9 or newer).
+The PC page reads a small agent that runs on your computer (Windows, macOS or Linux). It is a
+Python script; the reader and the computer must be on the same network.
 
-```sh
-pip install -r requirements.txt
-python desk_agent.py
-```
+### Installing the agent
+
+1. **Python 3.9 or newer.** On Windows, install it from [python.org](https://www.python.org/downloads/)
+   and tick **Add python.exe to PATH** on the installer's first page. macOS and Linux usually have
+   it already (`python3 --version`).
+2. **Download the agent:**
+   [xteink-desk-agent.zip](https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-desk-agent.zip)
+   from the latest release, and unzip it somewhere it can stay (for example `C:\desk-agent`).
+   It holds `desk_agent.py`, `desk_statusline.py`, `requirements.txt` and a README.
+3. **Install what it needs:** open a terminal (Windows: PowerShell) in the unzipped
+   `desk-agent` folder and run
+
+   ```sh
+   python -m pip install -r requirements.txt
+   ```
+
+   (on macOS and Linux, `python3` instead of `python`).
+4. **Start it:**
+
+   ```sh
+   python desk_agent.py
+   ```
+
+   It prints the address it listens on. Windows asks once whether Python may accept connections
+   on private networks: allow it, or the reader cannot reach the agent. Leave the window open.
+5. **On the reader:** open Desk and go to the PC page. It finds the agent by itself within a
+   minute or so.
+6. **Start with the computer (Windows, optional):** so you do not have to open it by hand, run
+   once in PowerShell, with your own path:
+
+   ```bat
+   schtasks /Create /SC ONLOGON /TN "Desk agent" /TR "pythonw \"C:\desk-agent\desk_agent.py\""
+   ```
+
+   `pythonw` runs it without a window. Remove it with `schtasks /Delete /TN "Desk agent"`.
+
+To update the agent, download the ZIP again and replace the files.
 
 The reader finds it on the local network by itself (mDNS). If it does not, type the PC's
 address in **PC address** (`192.168.1.20` is enough: the agent's port 8765 is the default).
@@ -121,12 +154,21 @@ it on a home network only.
 The Claude card shows your Claude subscription's 5-hour and weekly limits (Pro, Max and
 Ultra). Claude Code reports them, and the agent picks them up in two ways:
 
-- **Status line**: set `desk_statusline.py` as Claude Code's status line command; the numbers
-  move whenever a Claude Code session talks to Claude.
+- **Status line**: set `desk_statusline.py` (in the same ZIP) as Claude Code's status line
+  command. Add this to `~/.claude/settings.json` (on Windows `C:\Users\<you>\.claude\settings.json`),
+  with the path where you unzipped the agent:
+
+  ```json
+  "statusLine": {"type": "command", "command": "python C:/desk-agent/desk_statusline.py", "refreshInterval": 60}
+  ```
+
+  The numbers then move whenever a Claude Code session talks to Claude. If you already have a
+  status line, this replaces it.
 - **`--claude-ping MINUTES`**: the agent runs one tiny `claude -p` turn (Haiku, about 1,100
   tokens) when the numbers are older than MINUTES, so they stay current without a session
-  open. Each turn uses a little of your subscription, and starts a 5-hour window when none is
-  running.
+  open: `python desk_agent.py --claude-ping 30`. It needs Claude Code installed and signed in
+  on that computer (`claude` on the PATH). Each turn uses a little of your subscription, and
+  starts a 5-hour window when none is running.
 
 A limit Claude Code has not reported shows "–". Details:
 [tools/desk-agent/README.md](../tools/desk-agent/README.md).

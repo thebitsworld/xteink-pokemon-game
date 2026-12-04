@@ -184,6 +184,16 @@
       <li><b>Photo frame</b> and <b>Pomodoro</b> timer.</li>
     </ul>
     <p>The side keys change page; <kbd>Confirm</kbd> refreshes or starts the timer; holding <kbd>Confirm</kbd> opens Desk settings (also in <b>Settings → System → Desk</b>). On battery, the X3 and X4 Pro keep the clock running in a power saver. Details: <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/desk.md">Desk mode</a>.</p>
+    <h3 id="desk-agent">The PC page's desk agent</h3>
+    <p>The PC page needs a small Python program running on your computer (Windows, macOS or Linux), on the same network as the reader.</p>
+    <ol>
+      <li>Install <a href="https://www.python.org/downloads/">Python</a> 3.9 or newer. On Windows, tick <b>Add python.exe to PATH</b> in the installer.</li>
+      <li>Download <a href="https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-desk-agent.zip">xteink-desk-agent.zip</a> and unzip it to a folder that stays, for example <code>C:\desk-agent</code>.</li>
+      <li>Open a terminal (Windows: PowerShell) in that folder and run <code>python -m pip install -r requirements.txt</code> (macOS/Linux: <code>python3</code>).</li>
+      <li>Start it with <code>python desk_agent.py</code> and leave the window open. When Windows asks whether Python may use private networks, allow it.</li>
+      <li>Open <b>Desk</b> on the reader and go to the PC page: it finds the agent by itself. If it does not, type the computer's address (for example <code>192.168.1.20</code>) in <b>Settings → System → Desk → PC address</b>.</li>
+    </ol>
+    <p><b>Claude usage</b> (Pro, Max or Ultra subscription, with Claude Code on that computer): add <code>"statusLine": {"type": "command", "command": "python C:/desk-agent/desk_statusline.py", "refreshInterval": 60}</code> to <code>~/.claude/settings.json</code>, or start the agent as <code>python desk_agent.py --claude-ping 30</code> to keep the numbers current without a Claude Code session open (each check uses a little of your subscription). To start the agent with Windows and other options, see <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/desk.md#pc-page-and-the-desk-agent">the full guide</a>. The agent only serves read-only numbers and has no login: use it on a home network.</p>
 
     <h2 id="wifi">8. Wi-Fi, file transfer and updates</h2>
     <ul>

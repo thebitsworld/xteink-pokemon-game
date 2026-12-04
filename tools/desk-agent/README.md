@@ -1,7 +1,9 @@
 # Desk agent
 
-Serves this PC's CPU, RAM, disk and network numbers to an X3 Lite in Desk mode
-([plan](../../docs/development/desk-mode-plan.md)). The reader asks for `GET /v1/stats` over
+Serves this PC's CPU, RAM, disk and network numbers, and your Claude usage limits, to a reader in
+Desk mode ([user guide](../../docs/desk.md#pc-page-and-the-desk-agent),
+[plan](../../docs/development/desk-mode-plan.md)). Every release carries this folder as
+[xteink-desk-agent.zip](https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-desk-agent.zip). The reader asks for `GET /v1/stats` over
 the LAN about once a minute while charging and finds the agent by mDNS (`_xdesk._tcp`).
 
 It is read-only and has no login: anyone on your network can read these numbers (host name,
