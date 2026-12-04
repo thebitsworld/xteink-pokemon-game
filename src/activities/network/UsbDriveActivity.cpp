@@ -1,7 +1,6 @@
 #include "UsbDriveActivity.h"
 
 #include <Arduino.h>
-#include <HalGPIO.h>
 #include <HalStorage.h>
 #include <I18n.h>
 #include <LibraryBuilder.h>
@@ -37,8 +36,10 @@ void UsbDriveActivity::sampleUsbDiag() {
   const uint32_t dsts = REG_READ(DR_REG_USB_OTGHS_BASE + 0x808);
   const uint32_t dctl = REG_READ(DR_REG_USB_OTGHS_BASE + 0x804);
   char next[sizeof(usbDiag)];
-  snprintf(next, sizeof(next), "cable %u vbus %u id %u host %u disc %u | reset %u cfg %u susp %u spd %u",
-           gpio.isUsbConnected() ? 1u : 0u, static_cast<unsigned>((gotgctl >> 19) & 1),
+  uint8_t c[2] = {0, 0};
+  const int batMa = freeink::metalio_plus::readRegisters(0x55, 0x0C, c, 2) ? static_cast<int16_t>(c[0] | (c[1] << 8)) : 0;
+  snprintf(next, sizeof(next), "bat %dmA vbus %u id %u host %u disc %u | reset %u cfg %u susp %u spd %u", batMa,
+           static_cast<unsigned>((gotgctl >> 19) & 1),
            static_cast<unsigned>((gotgctl >> 16) & 1),
            static_cast<unsigned>((gintsts >> 0) & 1), static_cast<unsigned>((dctl >> 1) & 1),
            tud_connected() ? 1u : 0u, tud_mounted() ? 1u : 0u, tud_suspended() ? 1u : 0u,
@@ -53,17 +54,19 @@ void UsbDriveActivity::sampleUsbDiag() {
 
 bool UsbDriveActivity::cableGone() {
 #if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
-  // Only a host that stopped talking (suspended or gone) and a charger that answers "no input" count: a failed I2C read
-  // or a quirk of VBUS_STAT must never pull the drive from under a PC that is copying.
-  constexpr unsigned long kCableGoneMs = 1500;
-  static unsigned long checkedAt = 0;  // the charger shares the I2C bus: four reads a second at most
+  // Only a host that stopped talking (suspended or gone) and a battery that is discharging count. The charger's
+  // VBUS_STAT is no use here: it reads 0 with a cable in once its USB detection is done (MetalioPlusLogic.h,
+  // shouldCutBatfet), and the controller's VBUS is forced. A PC asleep with the cable in still powers the unit, so the
+  // gauge's Current() stays at or above zero there.
+  constexpr unsigned long kCableGoneMs = 2000;
+  constexpr int kDischargeMa = -15;
+  static unsigned long checkedAt = 0;  // the gauge shares the I2C bus: four reads a second at most
   if (millis() - checkedAt < 250) return cableGoneSince != 0 && millis() - cableGoneSince >= kCableGoneMs;
   checkedAt = millis();
-  namespace plus = freeink::metalio_plus;
-  uint8_t status = 0;
   const bool hostQuiet = tud_suspended() || !tud_mounted();
-  const bool noInput = plus::readRegister8(plus::CHARGER_ADDR, plus::CHARGER_REG_STATUS1, status) &&
-                       plus::vbusStatFromStatus1(status) == 0;
+  uint8_t c[2] = {0, 0};
+  const bool noInput = freeink::metalio_plus::readRegisters(0x55, 0x0C, c, 2) &&  // BQ27220 Current(), mA, signed
+                       static_cast<int16_t>(c[0] | (c[1] << 8)) < kDischargeMa;
   if (!hostQuiet || !noInput) {
     if (cableGoneSince != 0) LOG_INF("USB", "cable check: host quiet %d, no input %d", hostQuiet, noInput);
     cableGoneSince = 0;
