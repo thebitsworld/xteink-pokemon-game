@@ -95,7 +95,7 @@ The `manifest.json` file describes your application to the firmware, the App Sto
 | `author` | string | Creator name or handle. |
 | `description`| string | One-sentence summary displayed in the App Store / Web Viewer. |
 | `entry` | string | Entry point script filename (default: `"main.lua"`). |
-| `devices` | array of strings | Optional. The readers the app is made for, by the names `smudge.get_device()` returns: `"x3"` (the X3/X4 firmware, 75 KB for Lua), `"x4pro"`, `"x4"`, `"sticky"`. Without it the app runs on every reader. An app that does not fit the X3 lists `["x4pro"]`: the App Store does not offer it elsewhere, and the Apps tab shows its tile struck through, and it does not open. Repeat the list in the app's `catalog.json` entry. |
+| `devices` | array of strings | Optional. The readers the app is made for, by the names `smudge.get_device()` returns: `"x3"` (the X3/X4 firmware, 75 KB for Lua), `"x4pro"`, `"x4"`, `"plus"` (Metalio E-INK4 Plus), `"sticky"`. Without it the app runs on every reader. An app that does not fit the X3 lists `["x4pro", "plus"]` (the readers with PSRAM): the App Store does not offer it elsewhere, and the Apps tab shows its tile struck through, and it does not open. Repeat the list in the app's `catalog.json` entry. |
 
 ---
 
@@ -364,7 +364,7 @@ All shape drawing functions support a customizable line **thickness** (stroke wi
 - **`smudge.get_battery()`** *(or `smudge.battery()`)*  
   Returns the current battery level as an integer percentage (`0`–`100`).
 - **`smudge.get_device()`**  
-  Returns the reader's name as used in a manifest's `devices`: `"x3"` (the X3/X4 firmware), `"x4pro"`, `"x4"` (X4 classic) or `"sticky"`. A simulator answers as the reader it simulates.
+  Returns the reader's name as used in a manifest's `devices`: `"x3"` (the X3/X4 firmware), `"x4pro"`, `"x4"` (X4 classic), `"plus"` (Metalio E-INK4 Plus) or `"sticky"`. A simulator answers as the reader it simulates.
 - **`smudge.get_date()`** *(or `smudge.date()`)*  
   Returns a calendar date/time table from the device's hardware RTC clock:
   ```lua
@@ -463,7 +463,7 @@ pages (at most 32 KB).
 ## Memory Discipline & E-Paper Best Practices
 
 ### The 75 KB Hardware DRAM Ceiling (ESP32-C3)
-Devices like the Xteink X3 and X4 run on a single-core ESP32-C3 microcontroller with **no PSRAM**. An app for them must stay under **75 KB in the X3 simulator** (`pokemon-simulator-X3`). On a real X3 that is about 50-60 KB: the reader has about 92 KB free when an app opens, and the heap spends roughly another 30% of what Lua uses on its own bookkeeping, so about 65 KB of Lua is the real ceiling. An app that cannot fit is made for the X4 Pro only (`"devices": ["x4pro"]` in its manifest), where Lua has 2 MB of PSRAM.
+Devices like the Xteink X3 and X4 run on a single-core ESP32-C3 microcontroller with **no PSRAM**. An app for them must stay under **75 KB in the X3 simulator** (`pokemon-simulator-X3`). On a real X3 that is about 50-60 KB: the reader has about 92 KB free when an app opens, and the heap spends roughly another 30% of what Lua uses on its own bookkeeping, so about 65 KB of Lua is the real ceiling. An app that cannot fit is made for the readers with PSRAM only (`"devices": ["x4pro", "plus"]` in its manifest), where Lua has 2 MB of PSRAM.
 
 Follow these proven patterns to ensure your app is rock-solid:
 

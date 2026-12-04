@@ -20,7 +20,7 @@ Cult Ledger (a solo card game), Toy Front (a strategy game of toy armies),
 2048, Blackjack, Sudoku, Block Drop, Wordle, Dice and the Codex deckbuilder; Caro (gomoku), Reversi, Dots and
 Boxes, Patience (FreeCell and Spider), Logic Puzzles (Hashi, Lights Out, Slitherlink, Kakuro, Light Up), Code
 Breaker, Backgammon, Nine Men's Morris, Mancala, the Vietnamese games O An Quan, Tien Len, Phom, Sam Loc, Co Ganh and
-Co Up (hidden xiangqi), and Hexland (a hex-island trading game, X4 Pro only) - and some tools:
+Co Up (hidden xiangqi), and Hexland (a hex-island trading game, X4 Pro and Metalio Plus only) - and some tools:
 Calculator; Notes for tick lists, which keeps each list as a plain text file in
 `/.crosspoint/apps-data/notes/` so you can also write lists on a computer and copy them over;
 Water Tracker (a daily drinking goal); Stopwatch (with laps); Hourglass (a countdown timer); and
