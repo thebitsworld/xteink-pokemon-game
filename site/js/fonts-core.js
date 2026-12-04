@@ -15,8 +15,14 @@ export function pointSizeOf(fileName) {
   return match ? Number(match[1]) : null;
 }
 
+// GitHub stores an uploaded asset's spaces as dots ("Lexend Deca_8.cpfont" -> "Lexend.Deca_8.cpfont"),
+// as the firmware's FontDownloadActivity also assumes.
+export function releaseAssetName(name) {
+  return name.replaceAll(' ', '.');
+}
+
 export function releaseFileUrl(release, name) {
-  return `https://github.com/${release.repo}/releases/download/${encodeURIComponent(release.tag)}/${encodeURIComponent(name)}`;
+  return `https://github.com/${release.repo}/releases/download/${encodeURIComponent(release.tag)}/${encodeURIComponent(releaseAssetName(name))}`;
 }
 
 // One catalog (as fonts.json) -> rows for one device, sorted by name.

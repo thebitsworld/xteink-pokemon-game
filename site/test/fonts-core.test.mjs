@@ -39,7 +39,7 @@ test('point sizes come from the file name', () => {
 test('release files are links into the font release folder', () => {
   assert.equal(
     releaseFileUrl(release, 'Lexend Deca-plus.zip'),
-    'https://github.com/thebitsworld/xteink-pokemon-fonts/releases/download/sd-fonts-m1-b4/Lexend%20Deca-plus.zip',
+    'https://github.com/thebitsworld/xteink-pokemon-fonts/releases/download/sd-fonts-m1-b4/Lexend.Deca-plus.zip',
   );
 });
 
