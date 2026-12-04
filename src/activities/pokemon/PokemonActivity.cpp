@@ -71,6 +71,9 @@ int B(const int) { return inkUiTheme().border; }  // outline width
 // almost touching it).
 constexpr int ROW_ICON_X = 24;
 // Where the row art starts: on the Plus clear of the 12 px selection triangle at the row's left edge.
+// A Pokemon's 120x90 hero art on a screen of its own: x2 on the Plus (PokemonArt scales it up pixel for pixel).
+int heroW() { return inkUiTheme().ppi >= 280 ? 240 : 120; }
+int heroH() { return inkUiTheme().ppi >= 280 ? 180 : 90; }
 int iconX() { return inkUiTheme().ppi >= 280 ? A(ROW_ICON_X) + 24 : ROW_ICON_X; }
 // Where the text beside the art starts (party health rows), past the art's column.
 int artTextX() { return inkUiTheme().ppi >= 280 ? A(112) + 20 : 112; }
@@ -4314,7 +4317,7 @@ void PokemonActivity::renderFocused() {
   if (screen_ == Screen::Gender) {
     centered(renderer, UI_12_FONT_ID, contentTop + 18, tr(STR_POKEMON_CHOOSE_GENDER), EpdFontFamily::BOLD);
     pokemon::drawPokemonSpeciesArt(renderer, starterSpecies_, true,
-                                   Rect{(renderer.getScreenWidth() - 120) / 2, contentTop + 54, 120, 90});
+                                   Rect{(renderer.getScreenWidth() - heroW()) / 2, contentTop + 54, heroW(), heroH()});
     return;
   }
   if (screen_ == Screen::Pc && logicalCount() == 0) {
@@ -4341,7 +4344,7 @@ void PokemonActivity::renderFocused() {
     centered(renderer, UI_12_FONT_ID, contentTop + 18, prompt, EpdFontFamily::BOLD);
     if (screen_ == Screen::NicknameQuestion) {
       pokemon::drawPokemonSpeciesArt(renderer, nicknamePrompt_.speciesId, true,
-                                     Rect{(renderer.getScreenWidth() - 120) / 2, contentTop + 82, 120, 90});
+                                     Rect{(renderer.getScreenWidth() - heroW()) / 2, contentTop + 82, heroW(), heroH()});
     }
     return;
   }
@@ -4364,11 +4367,11 @@ void PokemonActivity::renderFocused() {
       return;
     }
     const bool landscape = renderer.getScreenWidth() > renderer.getScreenHeight();
-    const int artX = landscape ? 28 : (renderer.getScreenWidth() - 120) / 2;
+    const int artX = landscape ? 28 : (renderer.getScreenWidth() - heroW()) / 2;
     const int artY = contentTop + 8;
-    pokemon::drawPokemonSpeciesArt(renderer, record.speciesId, true, Rect{artX, artY, 120, 90});
-    const int textX = landscape ? 178 : 28;
-    int y = landscape ? contentTop + 8 : artY + 106;
+    pokemon::drawPokemonSpeciesArt(renderer, record.speciesId, true, Rect{artX, artY, heroW(), heroH()});
+    const int textX = landscape ? 58 + heroW() : 28;
+    int y = landscape ? contentTop + 8 : artY + heroH() + 16;
     const bool shiny = pokemon::isRecordShiny(record);
     char nameLine[48];
     snprintf(nameLine, sizeof(nameLine), "%s%s", speciesName(record.speciesId), shiny ? " ★" : "");
@@ -4551,14 +4554,19 @@ void PokemonActivity::renderFocused() {
   const bool highPpi = inkT.ppi > 250;
   const int titleFont = highPpi ? inkT.cardTitle.id : UI_12_FONT_ID;
   const int bodyFont = highPpi ? inkT.body.id : UI_10_FONT_ID;
+  // The art is pixel art at 120x90: on the Plus a box twice that, so it is drawn at x2, and the text moves down by
+  // what the box grew.
+  const int artW = highPpi ? 240 : S(120);
+  const int artH = highPpi ? 180 : S(90);
+  const int below = artH - S(90);
   if (pending.kind == pokemon::PendingEventKind::Encounter) {
     pokemon::drawPokemonSpeciesArt(renderer, pending.speciesId, true,
-                                   Rect{(renderer.getScreenWidth() - S(120)) / 2, contentTop + S(8), S(120), S(90)});
+                                   Rect{(renderer.getScreenWidth() - artW) / 2, contentTop + S(8), artW, artH});
     snprintf(line, sizeof(line), tr(STR_POKEMON_WILD_APPEARED), speciesName(pending.speciesId));
-    centered(renderer, titleFont, contentTop + S(112), line, EpdFontFamily::BOLD);
+    centered(renderer, titleFont, contentTop + S(112) + below, line, EpdFontFamily::BOLD);
     snprintf(line, sizeof(line), "%s %u    %s%s", tr(STR_POKEMON_LEVEL), pending.level, genderText(pending.gender),
              pending.isShiny ? " ★" : "");
-    centered(renderer, bodyFont, contentTop + S(148), line);
+    centered(renderer, bodyFont, contentTop + S(148) + below, line);
     // "Caught before" indicator - the real Poké Ball item icon (item id 7,
     // same sprite the Bag screen already shows for it) below the name/
     // level/gender text, shown only if this species is already in
@@ -4568,49 +4576,49 @@ void PokemonActivity::renderFocused() {
       const int ballSize = S(24);
       constexpr uint8_t pokeBallItemId = 7;
       pokemon::drawPokemonBagItemArt(renderer, pokeBallItemId,
-                                     Rect{(renderer.getScreenWidth() - ballSize) / 2, contentTop + S(184), ballSize,
+                                     Rect{(renderer.getScreenWidth() - ballSize) / 2, contentTop + S(184) + below, ballSize,
                                           ballSize},
                                      false);
     }
   } else if (pending.kind == pokemon::PendingEventKind::Item) {
     pokemon::drawPokemonItemArt(renderer, pending.item, true,
-                                Rect{(renderer.getScreenWidth() - S(120)) / 2, contentTop + S(8), S(120), S(90)}, false);
+                                Rect{(renderer.getScreenWidth() - artW) / 2, contentTop + S(8), artW, artH}, false);
     snprintf(line, sizeof(line), tr(STR_POKEMON_FOUND_ITEM), itemName(pending.item));
-    centered(renderer, titleFont, contentTop + S(112), line, EpdFontFamily::BOLD);
+    centered(renderer, titleFont, contentTop + S(112) + below, line, EpdFontFamily::BOLD);
   } else if (pending.kind == pokemon::PendingEventKind::Trainer) {
     // The trainer's portrait (the Pokemon it sends out first when the art
     // pack predates the class portraits), then who wants to battle.
     pokemon::TrainerTeam team;
     if (!pokemon::buildTrainerTeam(pending.speciesId, pending.level, pending.recordId, team)) return;
-    const int portraitSize = S(112);
+    const int portraitSize = highPpi ? 2 * S(112) - S(24) : S(112);
     const uint8_t classId = static_cast<uint8_t>(pending.speciesId);
     if (!pokemon::drawPokemonTrainerClassArt(
             renderer, classId,
             Rect{(renderer.getScreenWidth() - portraitSize) / 2, contentTop + S(4), portraitSize, portraitSize}, false)) {
       pokemon::drawPokemonSpeciesArt(renderer, team.members[0].speciesId, true,
-                                     Rect{(renderer.getScreenWidth() - S(120)) / 2, contentTop + S(15), S(120), S(90)});
+                                     Rect{(renderer.getScreenWidth() - artW) / 2, contentTop + S(15), artW, artH});
     }
     snprintf(line, sizeof(line), tr(STR_POKEMON_TRAINER_WANTS_TO_BATTLE), trainerClassName(classId));
-    centered(renderer, titleFont, contentTop + S(132), line, EpdFontFamily::BOLD);
+    centered(renderer, titleFont, contentTop + S(132) + below, line, EpdFontFamily::BOLD);
     snprintf(line, sizeof(line), tr(STR_POKEMON_TRAINER_TEAM_INFO), pending.level, static_cast<unsigned>(team.count));
-    centered(renderer, bodyFont, contentTop + S(168), line);
+    centered(renderer, bodyFont, contentTop + S(168) + below, line);
   } else if (pending.kind == pokemon::PendingEventKind::Evolution) {
     pokemon::PokemonRecord record{};
     if (service_.readRecord(pending.recordId, record) != pokemon::ServiceStatus::Ok) return;
     pokemon::drawPokemonSpeciesArt(renderer, record.speciesId, true,
-                                   Rect{(renderer.getScreenWidth() - S(120)) / 2, contentTop + S(8), S(120), S(90)});
+                                   Rect{(renderer.getScreenWidth() - artW) / 2, contentTop + S(8), artW, artH});
     snprintf(line, sizeof(line), tr(STR_POKEMON_EVOLVING), speciesName(record.speciesId));
-    centered(renderer, titleFont, contentTop + S(112), line, EpdFontFamily::BOLD);
+    centered(renderer, titleFont, contentTop + S(112) + below, line, EpdFontFamily::BOLD);
   } else if (pending.kind == pokemon::PendingEventKind::MoveLearn) {
     pokemon::PokemonRecord record{};
     if (service_.readRecord(pending.recordId, record) != pokemon::ServiceStatus::Ok) return;
     pokemon::drawPokemonSpeciesArt(renderer, record.speciesId, true,
-                                   Rect{(renderer.getScreenWidth() - S(120)) / 2, contentTop + S(8), S(120), S(90)});
+                                   Rect{(renderer.getScreenWidth() - artW) / 2, contentTop + S(8), artW, artH});
     const pokemon::MoveData* newMove = pokemon::moveData(pending.speciesId);
     snprintf(line, sizeof(line), tr(STR_POKEMON_WANTS_TO_LEARN),
              record.nickname[0] == '\0' ? speciesName(record.speciesId) : record.nickname.data(),
              newMove == nullptr ? "?" : newMove->name);
-    centered(renderer, titleFont, contentTop + S(112), line, EpdFontFamily::BOLD);
+    centered(renderer, titleFont, contentTop + S(112) + below, line, EpdFontFamily::BOLD);
   }
 }
 
@@ -5382,33 +5390,37 @@ void PokemonActivity::renderBattleHud() {
   // than silently overlapping (confirmed via an actual landscape
   // screenshot before this fix - the two panels and the message box all
   // drew on top of each other).
-  constexpr int classicZoneContentHeight = 112;  // spriteH(90) vs dotRowHeight(20)+panelHeight(92)
-  constexpr int classicMinRequired = 2 * classicZoneContentHeight + 12 /* messageGap */ + 70 /* min message */ + 16;
+  // The Plus (297 PPI) draws the classic layout at its density (A) and the sprites at x2 (PokemonArt scales small
+  // art up by a whole factor there).
+  const bool big = inkUiTheme().ppi >= 280;
+  const int classicZoneContentHeight = big ? 240 : 112;  // spriteH(90) vs dotRowHeight(20)+panelHeight(92)
+  const int classicMinRequired = 2 * classicZoneContentHeight + 12 /* messageGap */ + 70 /* min message */ + 16;
   const bool compact = available < classicMinRequired;
 
-  const int spriteW = compact ? 64 : 120;  // fixed-AR hero-art asset (4:3); GfxRenderer downscales to fit, never upscales
-  const int spriteH = compact ? 48 : 90;
-  const int sideMargin = compact ? 12 : 24;
-  const int dotSize = compact ? 8 : 12;
-  const int dotGap = compact ? 4 : 6;
-  const int dotRowHeight = dotSize + (compact ? 4 : 8);
+  const int spriteW = compact ? 64 : (big ? 240 : 120);  // fixed-AR hero-art asset (4:3); GfxRenderer downscales to fit, never upscales
+  const int spriteH = compact ? 48 : (big ? 180 : 90);
+  const int sideMargin = compact ? 12 : A(24);
+  const int dotSize = compact ? 8 : A(12);
+  const int dotGap = compact ? 4 : A(6);
+  const int dotRowHeight = dotSize + (compact ? 4 : A(8));
   // Compact panels sit between their side's sprite (touching the outer
   // screen edge) and the screen's horizontal center, so both panels/sprites
   // fit side by side within their own half - see the position math below.
   constexpr int compactSpriteGap = 8;
   constexpr int compactCenterGap = 8;
   const int halfWidth = width / 2;
-  const int panelWidth = compact ? (halfWidth - sideMargin - spriteW - compactSpriteGap - compactCenterGap) : 220;
+  const int panelWidth = compact ? (halfWidth - sideMargin - spriteW - compactSpriteGap - compactCenterGap) : A(220);
   // Compact mode allocates its own row height directly from `available`
   // (clamped to a legible range) instead of the classic fixed 92px, then
   // gives whatever's left over to the message box - avoids the circular
   // "panel needs message's leftover, message needs panel's leftover" trap.
   const int compactRowHeight = std::clamp(static_cast<int>(available * 0.6), 60, 110);
-  const int panelHeight = compact ? std::max(40, compactRowHeight - dotRowHeight) : 92;
+  const int panelHeight = compact ? std::max(40, compactRowHeight - dotRowHeight) : A(92);
   constexpr int spriteGapMin = 16;
   constexpr int messageGap = 12;
-  const int messageHeight = compact ? std::max(36, available - compactRowHeight - messageGap) : 160;
-  const int barHeight = compact ? 10 : 12;
+  const int messageHeight = compact ? std::max(36, available - compactRowHeight - messageGap) : A(160);
+  const int barHeight = compact ? 10 : A(12);
+  const int pad = compact ? 8 : A(8);  // text inset inside an HP panel
 
   // Compact box: name/nickname + level on top; below that, the HP bar with
   // its "cur/max" text right after it (and status past that) vertically
@@ -5420,13 +5432,13 @@ void PokemonActivity::renderBattleHud() {
     snprintf(levelLine, sizeof(levelLine), "%s%u", tr(STR_POKEMON_LEVEL), combatant.level);
     const int levelW = renderer.getTextWidth(UI_10_FONT_ID, levelLine, EpdFontFamily::REGULAR);
 
-    const int nameY = panelY + 8;
+    const int nameY = panelY + pad;
     char genderSuffix[8];
     genderShinySuffix(genderSuffix, sizeof(genderSuffix), combatant.gender, combatant.isShiny, nameText);
     char nameWithGender[48];
     snprintf(nameWithGender, sizeof(nameWithGender), "%s %s", nameText, genderSuffix);
-    renderer.drawText(UI_10_FONT_ID, panelX + 8, nameY, nameWithGender, true, EpdFontFamily::BOLD);
-    renderer.drawText(UI_10_FONT_ID, panelX + panelWidth - 8 - levelW, nameY, levelLine);
+    renderer.drawText(UI_10_FONT_ID, panelX + pad, nameY, nameWithGender, true, EpdFontFamily::BOLD);
+    renderer.drawText(UI_10_FONT_ID, panelX + panelWidth - pad - levelW, nameY, levelLine);
 
     char hpText[16];
     snprintf(hpText, sizeof(hpText), "%u/%u", combatant.currentHp, combatant.maxHp);
@@ -5435,19 +5447,22 @@ void PokemonActivity::renderBattleHud() {
     const int statusW = status == nullptr ? 0 : renderer.getTextWidth(UI_10_FONT_ID, status, EpdFontFamily::BOLD);
 
     // Vertically center the HP row in the space below the name line.
-    const int nameRowBottom = nameY + 20;
-    const int rowY = nameRowBottom + std::max(0, (panelY + panelHeight - 8 - nameRowBottom - barHeight) / 2);
+    const int nameRowBottom = nameY + (big ? renderer.getLineHeight(UI_10_FONT_ID) : 20);
+    // The HP row's text is centred on the bar (the label and numbers are taller than the bar).
+    const int textH = renderer.getLineHeight(UI_10_FONT_ID);
+    const int rowY = nameRowBottom + std::max(0, (panelY + panelHeight - pad - nameRowBottom - barHeight) / 2);
+    const int hpTextY = big ? rowY + (barHeight - textH) / 2 : rowY - 1;
     const char* hpLabel = tr(STR_POKEMON_STAT_HP);
-    renderer.drawText(UI_10_FONT_ID, panelX + 8, rowY - 1, hpLabel, true, EpdFontFamily::BOLD);
-    const int barX = panelX + 8 + renderer.getTextWidth(UI_10_FONT_ID, hpLabel, EpdFontFamily::BOLD) + 6;
-    const int barRight = panelX + panelWidth - 8 - (status == nullptr ? 0 : statusW + 8) - hpTextW - 6;
+    renderer.drawText(UI_10_FONT_ID, panelX + pad, hpTextY, hpLabel, true, EpdFontFamily::BOLD);
+    const int barX = panelX + pad + renderer.getTextWidth(UI_10_FONT_ID, hpLabel, EpdFontFamily::BOLD) + 6;
+    const int barRight = panelX + panelWidth - pad - (status == nullptr ? 0 : statusW + 8) - hpTextW - 6;
     renderer.drawRect(barX, rowY, barRight - barX, barHeight, true);
     const uint16_t maxHp = std::max<uint16_t>(1, combatant.maxHp);
     const int filled = combatant.maxHp == 0 ? 0 : (barRight - barX - 2) * combatant.currentHp / maxHp;
     if (filled > 0) renderer.fillRect(barX + 1, rowY + 1, filled, barHeight - 2, true);
-    renderer.drawText(UI_10_FONT_ID, barRight + 6, rowY - 1, hpText);
+    renderer.drawText(UI_10_FONT_ID, barRight + 6, hpTextY, hpText);
     if (status != nullptr) {
-      renderer.drawText(UI_10_FONT_ID, panelX + panelWidth - 8 - statusW, rowY - 1, status, true, EpdFontFamily::BOLD);
+      renderer.drawText(UI_10_FONT_ID, panelX + panelWidth - pad - statusW, hpTextY, status, true, EpdFontFamily::BOLD);
     }
   };
 
@@ -5602,9 +5617,9 @@ void PokemonActivity::renderBattleHud() {
   // too WIDE reflows onto a second line rather than losing its tail; the
   // combined line budget is still capped to what messageHeight can hold, so
   // the box itself never overflows.
-  const int textTopPad = compact ? 6 : 18;
-  const int textBottomPad = compact ? 4 : 12;
-  const int lineSpacing = compact ? 20 : 26;
+  const int textTopPad = compact ? 6 : A(18);
+  const int textBottomPad = compact ? 4 : A(12);
+  const int lineSpacing = compact ? 20 : (big ? renderer.getLineHeight(UI_10_FONT_ID) + 4 : 26);
   const int maxLines = std::max(1, (messageHeight - textTopPad - textBottomPad) / lineSpacing);
   std::vector<std::string> lines;
   const char* segmentStart = battleLog_;

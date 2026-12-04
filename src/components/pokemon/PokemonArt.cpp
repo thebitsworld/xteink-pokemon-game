@@ -30,7 +30,7 @@ void drawFallback(const GfxRenderer& renderer, const Rect bounds) {
 bool drawUpscaled(const GfxRenderer& renderer, Bitmap& bitmap, const Rect bounds) {
   const int w = bitmap.getWidth();
   const int h = bitmap.getHeight();
-  if (inkUiTheme().ppi < 280 || w <= 0 || h <= 0 || w > 64 || h > 64) return false;
+  if (inkUiTheme().ppi < 280 || w <= 0 || h <= 0 || w > 128 || h > 128) return false;
   const int k = std::min(bounds.width / w, bounds.height / h);
   if (k < 2) return false;
   const int left = bounds.x + (bounds.width - w * k) / 2;
