@@ -152,6 +152,13 @@ class EpubReaderActivity final : public Activity {
   std::unique_ptr<Section> section = nullptr;
   int currentSpineIndex = 0;
   int nextPageNumber = 0;
+  // Virtual cover page: a book with a cover image shows it, fitted to the screen, before its first page. It is
+  // not a section page (no page number, percent or saved progress): render() draws it instead of the page at
+  // coverReturnSpine/coverReturnPage, and a forward turn goes back to that page. Any other position clears it.
+  bool coverPageAvailable = false;
+  bool onCoverPage = false;
+  int coverReturnSpine = 0;
+  int coverReturnPage = 0;
   int activeSectionFontId = 0;
   std::optional<uint16_t> pendingPageJump;
   // Set when navigating to a footnote href with a fragment (e.g. #note1).
@@ -598,6 +605,9 @@ class EpubReaderActivity final : public Activity {
   void finishManualPageTurnBrakeIfReady();
   void cancelSilentNextChapterPrefetchForForwardTurn();
   bool isAtBookStart() const;
+  // Caller holds RenderLock. Draws the cover BMP fitted to the screen and refreshes the panel; false when no
+  // cover could be drawn (the caller then shows the page).
+  bool renderVirtualCoverPage();
   void pageTurn(bool isForwardTurn, const char* source = "unknown");
   float getCurrentBookProgressPercent() const;
   // Caller holds RenderLock. Matches the status bar's chapter-group title.
