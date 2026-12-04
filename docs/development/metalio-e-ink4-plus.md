@@ -372,10 +372,15 @@ cap, full diacritics, no greeting, CJK only romanised (the UI fonts have no CJK)
   - On the unit: page turn by A3R 1.4-1.5 s (A3 0.8 s), menu open in a book 0.77 s (A3), menu close one clean,
     Home and tabs 0.6-0.8 s. Not yet judged by eye. Flash 94.3%.
 
-### Uneven text: what the vendor and other public firmwares do (research 2026-12-04; nothing built yet)
+### Uneven text: what the vendor and other public firmwares do (research 2026-12-04; steps 1-2 built)
 
 Owner's report the same morning: A3R page turns still leave unevenly dark text, and even a full refresh is often not
 evenly black. Owner approved building steps 1 and 2 below as one test build with a switch between A3/A3R and GL16.
+
+Result (2026-12-04, branch feat/plus-gl16-pageturn 3e7fff5fe, on the owner's unit): steps 1 and 2 built as a third
+Page turn choice "Vendor GL16" (`plusPageTurn` 2: `E0470_GL16V_WAVEFORM` for book pages, `E0470_FULL_WAVEFORM` GC16 48
+for every clean / full refresh). Owner's verdict after reading with it: "much better, even" - clearly ahead of A3R.
+Not yet decided: making it the default, dropping A3R / the A3 experiments, steps 3-5.
 
 Where we differ (code read, not measured):
 - Page turns run A3/A3R and the clean pass runs `E0470_CLEAN_WAVEFORM`, both self-built from the potential model
