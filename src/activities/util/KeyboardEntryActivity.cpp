@@ -821,7 +821,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
 
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
   // Vietnamese (Telex) and English share the same keys: the title says which one types.
-  const std::string shownTitle = telexActive() ? title + " · Telex" : title;
+  const std::string shownTitle = telexActive() ? title + " - Telex" : title;
   if (mappedInput.hasTouchHardware()) {
     TouchHeaderBackButton::draw(renderer, header, shownTitle.c_str(), false);
   } else {
@@ -1121,6 +1121,9 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   }
   props.keyAction = ACTION_KEY;  // one action id; loop() dispatches on key value
   props.okLabel = tr(STR_OK);
+  // With more than one layout, the space bar names the one typing (English and Vietnamese share the keys).
+  if (showLangKey && !symbols && layoutIndex < keyboard_layouts::COUNT)
+    props.spaceLabel = I18N.getLanguageName(keyboard_layouts::ALL[layoutIndex].language);
   // Match the label to the layer the mode key leads back from: the symbols
   // layer and the URL snippet panel both label it "abc" in the static tables.
   props.modeLabel =
