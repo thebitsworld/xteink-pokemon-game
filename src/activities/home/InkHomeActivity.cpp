@@ -576,12 +576,15 @@ void InkHomeActivity::drawReading(const int x, const int y, const int w, const i
   }
   const int top = y + captionH + t.gap / 2;
   const int bodyH = y + h - top;
-  const int leftW = w * 9 / 20;
 
   // "23 min today" on one line (the number large), the week's average under it.
   char minutes[12];
   snprintf(minutes, sizeof(minutes), "%lu", static_cast<unsigned long>(hasToday_ ? (todaySeconds_ + 30) / 60 : 0));
   const ink::Font big{t.title.id, EpdFontFamily::BOLD};
+  // 9/20 of the card, wider when the number and its unit need it ("phút hôm nay" was cut on the Plus), at most 3/5.
+  const int lineW = ink::textWidth(renderer, big, minutes) + t.gap / 2 +
+                    ink::textWidth(renderer, t.secondary, tr(STR_INK_MIN_TODAY)) + t.gap;
+  const int leftW = std::min(w * 3 / 5, std::max(w * 9 / 20, lineW));
   const int bigH = renderer.getLineHeight(big.id);
   const int avgH = hasAverage_ ? captionH : 0;
   // On the chart's baseline rather than centred: the card's spare height goes above the number, not between.

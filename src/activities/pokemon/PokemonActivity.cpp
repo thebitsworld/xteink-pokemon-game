@@ -4250,9 +4250,17 @@ void PokemonActivity::renderFocused() {
     char path[64]{};
     const int bottom =
         renderer.getScreenHeight() - marginBottom - (mappedInput.hasTouchHardware() ? 0 : metrics.buttonHintsHeight);
+    // In portrait on touch readers the card starts below the back button drawn further down (it covered the card's
+    // top edge on the Plus). A portrait card is limited by the width, so this moves it rather than shrinking it.
+    int cardTop = marginTop;
+    if (mappedInput.hasTouchHardware() && !landscape) {
+      const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
+      const Rect backIcon = TouchHeaderBackButton::layout(header).iconRect;
+      cardTop = std::max(marginTop, backIcon.y + backIcon.height + 12);  // the backdrop's 6 px pad and border, a gap
+    }
     const bool rendered =
         inkDrawBitmapFit(renderer, pokemon::pokemonPokedexArtPath(pokedexSpecies_, landscape, path, sizeof(path)),
-                         marginLeft, marginTop, renderer.getScreenWidth() - marginLeft - marginRight, bottom - marginTop);
+                         marginLeft, cardTop, renderer.getScreenWidth() - marginLeft - marginRight, bottom - cardTop);
     if (!rendered) {
       pokemon::drawPokemonSpeciesArt(renderer, pokedexSpecies_, true,
                                      Rect{(renderer.getScreenWidth() - 120) / 2, marginTop + 80, 120, 90});
