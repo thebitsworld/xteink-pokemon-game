@@ -418,9 +418,13 @@ enum EpdDrawMode drawModeFor(EpdiyLcdRefresh mode) {
 // A3 holds its whole to == from diagonal, so a pixel that did not change is not driven at all
 // (driving it would erase it white first, the flash a turn shows). The clean table is the one
 // epd_hl_init attached.
+// xteink-pokemon: page turns by A3R (history reset) instead of A3 - epdiyLcdSetPageTurnReset.
+bool g_pageTurnReset = false;
+
 const EpdWaveform* waveformFor(EpdiyLcdRefresh mode) {
-  return mode == EpdiyLcdRefresh::TextTurn || mode == EpdiyLcdRefresh::Fast ? &E0470_A3_WAVEFORM
-                                                                            : &E0470_CLEAN_WAVEFORM;
+  if (mode == EpdiyLcdRefresh::TextTurn || mode == EpdiyLcdRefresh::Fast)
+    return g_pageTurnReset ? &E0470_A3R_WAVEFORM : &E0470_A3_WAVEFORM;
+  return &E0470_CLEAN_WAVEFORM;
 }
 
 // 1bpp 页 -> epdiy 4bpp。展开表把调用方的位约定翻成 epdiy 的灰度级；本玻璃实测
@@ -909,6 +913,9 @@ void epdiyLcdSuspendAutoClean(const bool suspended) { g_autoCleanSuspended = sus
 void epdiyLcdSetBigCleanGate(bool (*gate)()) { g_bigCleanGate = gate; }
 
 void epdiyLcdCleanNext() { g_cleanNext.store(true); }
+
+void epdiyLcdSetPageTurnReset(const bool on) { g_pageTurnReset = on; }
+bool epdiyLcdPageTurnReset() { return g_pageTurnReset; }
 
 bool epdiyLcdSetBlackDepth(const int pushes, int* a3Phases, int* cleanPhases) {
 #if defined(ESP_PLATFORM)

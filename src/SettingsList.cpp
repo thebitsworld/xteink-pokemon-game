@@ -36,10 +36,11 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
           .withEnumRawValues({CrossPointSettings::HIDE_CLOCK_NEVER, CrossPointSettings::HIDE_CLOCK_IN_READER,
                               CrossPointSettings::HIDE_CLOCK_ALWAYS}));
   add(SettingInfo::Enum(StrId::STR_REFRESH_FREQ, &CrossPointSettings::refreshFrequency,
-                        {StrId::STR_PAGES_1, StrId::STR_PAGES_5, StrId::STR_PAGES_10, StrId::STR_PAGES_15,
-                         StrId::STR_PAGES_30, StrId::STR_NEVER},
+                        {StrId::STR_PAGES_1, StrId::STR_PAGES_2, StrId::STR_PAGES_3, StrId::STR_PAGES_5,
+                         StrId::STR_PAGES_10, StrId::STR_PAGES_15, StrId::STR_PAGES_30, StrId::STR_NEVER},
                         "refreshFrequency", StrId::STR_CAT_DISPLAY)
-          .withEnumRawValues({CrossPointSettings::REFRESH_1, CrossPointSettings::REFRESH_5,
+          .withEnumRawValues({CrossPointSettings::REFRESH_1, CrossPointSettings::REFRESH_2,
+                              CrossPointSettings::REFRESH_3, CrossPointSettings::REFRESH_5,
                               CrossPointSettings::REFRESH_10, CrossPointSettings::REFRESH_15,
                               CrossPointSettings::REFRESH_30, CrossPointSettings::REFRESH_NEVER}));
   add(SettingInfo::Toggle(StrId::STR_READER_DARK_MODE, &CrossPointSettings::screenInverted, "screenInverted",
@@ -326,6 +327,9 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
   add(SettingInfo::Enum(StrId::STR_PLUS_SIDE_BUTTONS, &CrossPointSettings::plusSideButtons,
                         {StrId::STR_PLUS_SIDE_PAGE_TURN, StrId::STR_PLUS_SIDE_VOLUME}, "plusSideButtons",
                         StrId::STR_CAT_CONTROLS));
+  add(SettingInfo::Enum(StrId::STR_PLUS_PAGE_TURN, &CrossPointSettings::plusPageTurn,
+                        {StrId::STR_PLUS_PAGE_TURN_FAST, StrId::STR_PLUS_PAGE_TURN_EVEN}, "plusPageTurn",
+                        StrId::STR_CAT_DISPLAY));
 #endif
 #if CROSSINK_TTS
   // Persisted here, but edited from the reader drawer's Read Aloud Settings.

@@ -460,6 +460,23 @@ static void black_depth(void) {
           "depth 4: Φ(0) + 4, A3 still 34 phases, clean longer, both gates pass; 20 refused; 0 gives back 34 / 50");
 }
 
+// xteink-pokemon: A3R holds every unchanged pixel, runs the clean pass's row on every changed one, and is as long as it.
+static void a3r(void) {
+    const EpdWaveformPhases* r = run_table("A3R")->phases;
+    const EpdWaveformPhases* c = run_table("clean")->phases;
+    int diag = 0, rows = 0;
+    for (int f = 0; f < r->phases; f++)
+        for (int v = 0; v < 16; v++) diag |= e0470_phase_action(r, f, v, v);
+    for (int to = 0; to < 16; to++)
+        for (int from = 0; from < 16; from++) {
+            if (from == to) continue;
+            for (int f = 0; f < r->phases; f++)
+                rows += e0470_phase_action(r, f, to, from) != e0470_phase_action(c, f, to, from);
+        }
+    check(r->phases == c->phases && diag == 0 && rows == 0, "A3R",
+          "same length as the clean pass, unchanged pixels held, every changed pixel on the clean pass's row");
+}
+
 int main(void) {
 #ifdef G1_INIT_MUST_FAIL
     // A table longer than its declared phases; with asserts off init must still say no.
@@ -482,6 +499,7 @@ int main(void) {
     bench_black_extra();
     black_topup();
     black_depth();
+    a3r();
     if (failures) {
         printf("run-class tables: %d check(s) failed\n", failures);
         return 1;

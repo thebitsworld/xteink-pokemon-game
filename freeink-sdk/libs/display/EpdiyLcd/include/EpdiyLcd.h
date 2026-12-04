@@ -219,6 +219,11 @@ void epdiyLcdSetBigCleanGate(bool (*gate)());
 /// The next Fast / TextTurn push runs the clean pass over the whole panel instead (xteink-pokemon: a menu over the book
 /// just closed). A Half / Full push meanwhile also takes it.
 void epdiyLcdCleanNext();
+/// xteink-pokemon: Fast / TextTurn pushes run A3R (e0470: every changed pixel through the far rail, then to its level;
+/// unchanged held) instead of A3. Even blacks whatever a pixel went through before, at the clean pass's length; plain
+/// text on white does not flash, grey edges and glyphs over old glyphs blink. Off = A3.
+void epdiyLcdSetPageTurnReset(bool on);
+bool epdiyLcdPageTurnReset();
 /// Experiment (xteink-pokemon): A3 re-drives a black pixel that stays black with `pushes` white then `pushes` black
 /// pushes (net 0, so the Φ gate still holds), so black text that overlaps the old page's black is as fresh as new
 /// text. 0 = held, as built. Rebuilds the table and re-runs its gates; returns the A3 phase count, 0 when refused (the

@@ -41,6 +41,7 @@ int esp_rom_printf(const char* format, ...) {
 const EpdDisplay_t E0470_DISPLAY = {1216, 684, 8, 20, nullptr};
 const EpdWaveform E0470_A3_WAVEFORM = {};
 const EpdWaveform E0470_CLEAN_WAVEFORM = {};
+const EpdWaveform E0470_A3R_WAVEFORM = {};
 const EpdWaveform E0470_FULL_WAVEFORM = {};
 static bool g_waveformOk = true;
 bool e0470_waveform_init(void) { return g_waveformOk; }

@@ -401,7 +401,40 @@ int e0470_clean_build(int k, uint8_t (*dst)[16][4]) {
     return phases;
 }
 
+// xteink-pokemon: the page turn that resets history ("A3R"): every pixel that changes runs its row of the clean pass
+// (through the far rail, then to its level), every unchanged pixel is held. A turn by A3 takes a pixel straight to
+// its new level, and the black it reaches depends on what the pixel went through before (the owner's photos,
+// 2026-12-04: after 12-13 A3 turns the text came out in darker and fainter patches, every clean page was even). A
+// pixel already at the rail its row starts toward does not move during that run, so plain text on white shows no
+// flash; a grey edge or an old glyph under a new one blinks. As long as the clean pass, right-aligned like it.
+int e0470_a3r_build(int k, uint8_t (*dst)[16][4]) {
+    if (k < 0 || k > 8) return 0;
+    uint8_t seq[2 * E0470_FULL_GC16_FRAMES];
+    int longest = 0;
+    for (int to = 0; to < 16; to++)
+        for (int from = 0; from < 16; from++) {
+            const int n = clean_row(k, to, from, seq);
+            if (n > longest) longest = n;
+        }
+    const int phases = longest + E0470_PHI_HOLD;
+    if (phases > e0470_clean_limit) return 0;
+    memset(dst, 0, (size_t)phases * 16 * 4);
+    for (int to = 0; to < 16; to++)
+        for (int from = 0; from < 16; from++) {
+            if (from == to) continue;  // held: an unchanged pixel is not driven
+            const int n = clean_row(k, to, from, seq);
+            for (int i = 0; i < n; i++) lut_or(dst, longest - n + i, to, from, seq[i]);
+        }
+    return phases;
+}
+
 static uint8_t e0470_a3_data[E0470_FULL_GL16_FRAMES][16][4];
+static uint8_t e0470_a3r_data[E0470_CLEAN_CAPACITY][16][4];
+static EpdWaveformPhases e0470_a3r_phases = {
+    .phases = E0470_CLEAN_FRAMES,
+    .phase_times = NULL,
+    .luts = (const uint8_t*)&e0470_a3r_data[0],
+};
 static uint8_t e0470_clean_data[E0470_CLEAN_CAPACITY][16][4];  // xteink-pokemon: room for a black depth
 static EpdWaveformPhases e0470_a3_phases = {
     .phases = E0470_A3_FRAMES,
@@ -434,15 +467,17 @@ static int rebuild_run_tables(int* a3_out, int* clean_out) {
     e0470_clean_limit = e0470_black_depth ? E0470_CLEAN_CAPACITY : E0470_CLEAN_FRAMES;
     const int a = e0470_a3_build(E0470_PHI_K, e0470_a3_data);
     const int c = e0470_clean_build(E0470_PHI_K, e0470_clean_data);
-    if (a <= 0 || c <= 0) return 0;
+    const int r = e0470_a3r_build(E0470_PHI_K, e0470_a3r_data);
+    if (a <= 0 || c <= 0 || r <= 0) return 0;
     e0470_a3_phases.phases = a > E0470_A3_FRAMES ? a : E0470_A3_FRAMES;
     e0470_clean_phases.phases = c > E0470_CLEAN_FRAMES ? c : E0470_CLEAN_FRAMES;
+    e0470_a3r_phases.phases = r > E0470_CLEAN_FRAMES ? r : E0470_CLEAN_FRAMES;
     uint16_t every[16];
     for (int i = 0; i < 16; i++) every[i] = 0xFFFF;
-    if (e0470_gate_phi(&e0470_a3_phases, every, E0470_PHI_K) != 0 || e0470_gate_unique(&e0470_a3_phases, every, NULL, 0) != 0 ||
-        e0470_gate_phi(&e0470_clean_phases, every, E0470_PHI_K) != 0 ||
-        e0470_gate_unique(&e0470_clean_phases, every, NULL, 0) != 0)
-        return 0;
+    const EpdWaveformPhases* tables[] = {&e0470_a3_phases, &e0470_clean_phases, &e0470_a3r_phases};
+    for (int i = 0; i < 3; i++)
+        if (e0470_gate_phi(tables[i], every, E0470_PHI_K) != 0 || e0470_gate_unique(tables[i], every, NULL, 0) != 0)
+            return 0;
     if (a3_out) *a3_out = e0470_a3_phases.phases;
     if (clean_out) *clean_out = e0470_clean_phases.phases;
     return 1;
@@ -505,12 +540,26 @@ const EpdWaveform E0470_CLEAN_WAVEFORM = {
     .temp_intervals = e0470_intervals,
 };
 
+// xteink-pokemon: A3R, run as GL16 type like A3 (EpdiyLcd asks MODE_GL16 for page turns).
+static const EpdWaveformPhases* e0470_a3r_ranges[] = { &e0470_a3r_phases };
+static const EpdWaveformMode e0470_a3r_mode = {
+    .type = 5, .temp_ranges = 1, .range_data = &e0470_a3r_ranges[0],
+};
+static const EpdWaveformMode* e0470_a3r_modes[] = { &e0470_a3r_mode };
+const EpdWaveform E0470_A3R_WAVEFORM = {
+    .num_modes = 1,
+    .num_temp_ranges = 1,
+    .mode_data = e0470_a3r_modes,
+    .temp_intervals = e0470_intervals,
+};
+
 #define E0470_EVERY { 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, \
                       0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF }
 
 const e0470_table_t e0470_run_tables[] = {
     { "A3", &e0470_a3_phases, E0470_EVERY },
     { "clean", &e0470_clean_phases, E0470_EVERY },
+    { "A3R", &e0470_a3r_phases, E0470_EVERY },
 };
 const int e0470_run_table_count = (int)(sizeof(e0470_run_tables) / sizeof(e0470_run_tables[0]));
 
@@ -664,6 +713,7 @@ bool e0470_waveform_init(void) {
     // run in every build (no assert) and a failure is returned, so the caller keeps the panel off.
     if (e0470_a3_build(E0470_PHI_K, e0470_a3_data) != E0470_A3_FRAMES) return false;
     if (e0470_clean_build(E0470_PHI_K, e0470_clean_data) != E0470_CLEAN_FRAMES) return false;
+    if (e0470_a3r_build(E0470_PHI_K, e0470_a3r_data) != E0470_CLEAN_FRAMES) return false;  // xteink-pokemon
     for (int i = 0; i < e0470_run_table_count; i++) {
         const e0470_table_t* t = &e0470_run_tables[i];
         if (e0470_gate_phi(t->phases, t->domain, E0470_PHI_K) != 0) return false;

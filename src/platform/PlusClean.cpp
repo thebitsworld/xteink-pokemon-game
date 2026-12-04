@@ -22,6 +22,10 @@ int pagesFromSetting(const uint8_t value) {
   switch (value) {
     case CrossPointSettings::REFRESH_1:
       return 1;
+    case CrossPointSettings::REFRESH_2:
+      return 2;
+    case CrossPointSettings::REFRESH_3:
+      return 3;
     case CrossPointSettings::REFRESH_5:
       return 5;
     case CrossPointSettings::REFRESH_10:
@@ -38,6 +42,7 @@ int pagesFromSetting(const uint8_t value) {
 }  // namespace
 
 void syncFromSettings() {
+  freeink::epdiyLcdSetPageTurnReset(SETTINGS.plusPageTurn == 1);
   const uint16_t budget = budgetForPages(pagesFromSetting(SETTINGS.refreshFrequency));
   if (budget == s_budget && s_big == kBigPermille) return;
   s_budget = budget;
@@ -50,6 +55,7 @@ void begin() {
   s_big = kBigPermille;
   freeink::epdiyLcdSetAutoClean(s_budget, s_big);
   freeink::epdiyLcdSetBigCleanGate(&outsideBook);
+  freeink::epdiyLcdSetPageTurnReset(SETTINGS.plusPageTurn == 1);
   // Before the first push: nothing reads the tables yet.
   freeink::epdiyLcdSetBlackDepth(kBlackDepth, nullptr, nullptr);
   freeink::epdiyLcdSetA3BlackTopup(kA3BlackTopup);

@@ -125,6 +125,10 @@ extern const EpdWaveform E0470_FOLLOW_WAVEFORM;
 #define E0470_CLEAN_PAST 1  // pushes the clean pass drives past each rail: 1 is the least that reaches both on every cell
 extern const EpdWaveform E0470_A3_WAVEFORM;
 extern const EpdWaveform E0470_CLEAN_WAVEFORM;
+/// xteink-pokemon: page turn that resets history - the clean pass's row on every pixel that changes, unchanged pixels
+/// held (run class, both gates; as long as the clean pass).
+extern const EpdWaveform E0470_A3R_WAVEFORM;
+int e0470_a3r_build(int k, uint8_t (*dst)[16][4]);
 
 typedef struct {
     const char* name;
