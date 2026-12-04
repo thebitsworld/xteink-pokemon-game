@@ -7,6 +7,15 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-04, v2.2.0 + unreleased Inkdex UI)
 
+- SD-card fonts of our own (2026-12-04, branch feat/plus-fonts, local, not pushed): the firmware downloads from the
+  release-only repo thebitsworld/xteink-pokemon-fonts (FONT_DOWNLOAD_BASE_URL in FontDownloadActivity.h), release
+  `sd-fonts-m1-b4`. sd-fonts.yaml `size_profiles.plus` = 16-32 pt: each family is built once at the union of sizes,
+  fonts.json/<Family>.zip = X3/X4 8-20 pt, fonts-plus.json/<Family>-plus.zip = Plus (FONT_MANIFEST_NAME;
+  SD_FONT_RANGE_PLUS forced, the range setting hidden on the Plus). The Fonts workflow (release-fonts.yml, by hand)
+  builds and uploads with secret FONTS_REPO_TOKEN; the Site workflow copies both catalogs to site/fonts/ for
+  site/fonts.html (device picker, search, ZIP links). Repo created 2026-12-04 (public, README only); the release token FONTS_REPO_TOKEN is the owner's to add. Plus build with the change: flash 95.7%.
+  A Plus family is 12-20 MB (Literata 16-32 pt: 20 MB, 1.3-4.2 MB a size; its ZIP 5.8 MB),
+  an X4 family 5-10 MB (Literata 8.8 MB). Font build checked in WSL (Literata, 53 s). Never publish Bookerly (Amazon's).
 - DONE 2026-12-04 (main, pushed): Plus UI review of the Pokemon screens and Lua games. Pokemon: x2 sprites/art
   (`A()`, `heroW/H`, PokemonArt `drawUpscaled`), grid rows fit two lines (`gridRowHeight`), Summary/message lines
   step by the font's line height. Lua apps on the Plus get 1-bit Noto at the X3/X4 sizes (owner's choice over fixing

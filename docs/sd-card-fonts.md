@@ -16,7 +16,39 @@ writing systems (Chinese/Japanese/Korean, Cyrillic, Greek, and more).
 
 ## Available Pre-Built Fonts
 
-You can view pre-built fonts available for download at [Inky](https://inky.crossink.dev/#downloads).
+This firmware downloads its fonts from its own release-only repository,
+[thebitsworld/xteink-pokemon-fonts](https://github.com/thebitsworld/xteink-pokemon-fonts/releases).
+The [Fonts page](https://eink.thebitsworld.com/fonts.html) of the project site lists
+them per reader, with a ZIP per family for copying to the SD card.
+
+| Reader | Catalog | Sizes | ZIP |
+|---|---|---|---|
+| X3, X4, X4 Pro, X4 Classic | `fonts.json` | 8, 9, 10, 12, 14, 16, 18, 20 pt | `<Family>.zip` |
+| Metalio E-Ink4 Plus (297 PPI) | `fonts-plus.json` | 16, 18, 20, 22, 24, 26, 28, 32 pt | `<Family>-plus.zip` |
+
+The Plus reads only `fonts-plus.json` and always downloads its whole set, so it has
+no **Download Font Size Range** setting.
+
+### Publishing the font release (maintainers)
+
+`lib/EpdFont/scripts/sd-fonts.yaml` lists the families; its `size_profiles` adds
+the Plus's sizes. `build-sd-fonts.py` builds every family once at the union of
+the sizes, then writes one catalog and one ZIP per size set
+(`scripts/generate-font-manifest.py --size-profile`). All files share one release
+folder, `sd-fonts-m<manifest>-b<cpfont>` (from `cpfont_version.py`), which is where
+the firmware reads its catalog (`FontDownloadActivity.h`).
+
+Run the **Fonts** workflow (`.github/workflows/release-fonts.yml`, by hand) to
+build and publish; it replaces the files of that release. It needs the secret
+`FONTS_REPO_TOKEN`: a fine-grained token with Contents read and write on the
+fonts repository. The **Site** workflow runs after it and copies both catalogs
+into the site. Locally (WSL, a Linux clone):
+
+    python3 lib/EpdFont/scripts/build-sd-fonts.py --output-dir ~/fonts-out --clean \
+      --manifest --base-url https://github.com/thebitsworld/xteink-pokemon-fonts/releases/download/sd-fonts-m1-b4/
+
+Publish only fonts whose license allows it (SIL OFL, Apache 2.0). Never publish
+fonts taken from other devices, such as Bookerly.
 
 ## Converting Custom Fonts with CrossPoint's Font Builder
 
@@ -84,7 +116,9 @@ This option downloads pre-built `.cpfont` packs straight to the reader.
 
 > [!NOTE]
 > To change which font sizes are downloaded, change **Download Font Size Range**
-> (in the same **Font Options** menu) _before_ downloading.
+> (in the same **Font Options** menu) _before_ downloading. The Metalio Plus has no
+> such setting: it downloads 16 to 32 pt, 12 to 20 MB a family. When that is too
+> much for the reader's Wi-Fi, copy the family's ZIP to the card (Option 1).
 
 ### Option 3: Upload via web browser
 
