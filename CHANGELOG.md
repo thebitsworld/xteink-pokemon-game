@@ -1,3 +1,9 @@
+## [Unreleased]
+
+### New
+
+- **Bluetooth headphones on the Metalio Plus** (Settings → System → Device → Bluetooth headphones): search, tap to connect, and read aloud and the AI's answers play in the headphones (16 kHz mono, through the Plus's Bluetooth audio chip). The last headphones reconnect at start-up; when they disconnect, sound goes back to the speaker.
+
 ## [2.3.1] - 2026-12-04
 
 A small fix for the Metalio E-INK4 Plus on top of 2.3.0.

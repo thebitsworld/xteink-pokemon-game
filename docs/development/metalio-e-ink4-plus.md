@@ -485,6 +485,41 @@ Quick owner-side checks that need no build: Bookerly (on the Plus card in /.font
 "Độ đậm chữ", and text anti-aliasing off - if AA off evens the text clearly, the grey edges are the larger share and 3
 moves up.
 
+### Bluetooth headphones, USB-C audio, 4G, camera (research and first build 2026-12-04)
+
+- **Bluetooth headphones (built, not yet tried on a unit).** The BH1098G's mode 2 sends the ESP's I2S audio to a
+  headset (A2DP; vendor `docs/ble_chip-audio-protocol.en.md` in CloudZao/Metalio-E-INK4-Plus): `AT+TX=1`, 700 ms,
+  `AT+MODE=2` ("SET MODE 2"), `AT+INQUIRING` (`INQUIRING START`, `AT+BT:<12 hex><name>` per device, `INQ COMPLETE`),
+  `AT+CONNECT=<12 hex>` (`CONNECTING`, `CONNECT SUCCESS`, `SLC CONNECT SUCCESS`, `REMOTE DISCON`, `RECONNECT`,
+  `CONNECT TIMEOUT`), music with `AT+BTSCO=0` + `AT+PP=1` once per link (`AT+PP` toggles: a second one pauses). Other
+  modes: 3 = Bluetooth sink (a phone plays through the Plus), 4 low power, 5 Bluetooth mic + HID, 6 USB voice/HID (no
+  entry command documented). The vendor firmware ships headphones (Settings > Bluetooth); EchoPoint
+  (hva-org/echopoint `feat/metalio-eink4-plus`, MIT) too, with the lessons we follow: 2 s between mode switches, scan
+  20 s, connect 15 s, one `AT+PP=1` per link. Audio stays 16 kHz mono: fine for speech, weak for music.
+  Ours: `src/platform/PlusHeadset` (task owning the AT port while mode 2 is in use; back to mode 1 on REMOTE DISCON,
+  a failed connect or the user's choice; saved headset in NVS `plus_hs`, reconnected at boot after the panel record),
+  `src/platform/PlusBtUart.h` (session shared with PlusAudio, chip mode tracked), `lib/MetalioBtModule` (EchoPoint's
+  parser), Settings > System > Device > Bluetooth headphones, test builds `CMD:BTHS [SCAN|CONNECT <addr>|SPEAKER]` with
+  the chip's lines logged as `[BTHS]`. First check on the unit: does the owner's V1.00 chip answer `AT+TX=1` /
+  `AT+MODE=2` / `AT+INQUIRING`, and does the I2S clock run in mode 2 (read aloud through the headphones). Unknown: the
+  microphone in mode 2 (the assistant may need the speaker).
+- **The S31's own Bluetooth** has BR/EDR and LE Audio in silicon (esp-idf `soc_caps.h` for esp32s31), but the prebuilt
+  Arduino libs enable NimBLE only; A2DP there means a framework rebuild (Bluedroid) and much internal RAM. Not pursued.
+- **USB-C audio (not built).** Only digital USB-C earbuds or a USB-C DAC dongle (UAC): mzhBIT/MyPaperS31 does it on this
+  board (USB Host, `usb_host_uac` for UAC1, its own UAC2 driver), powering the port from the CX25601N's OTG boost (I2C
+  0x6B reg 0x1E: charging off, EN_OTG 5040 mV / 1 A, then ANA_SW GPIO36 low, then the host). No charging while
+  earbuds are in; exclusive with USB Drive; passive USB-C-to-3.5 mm adapters cannot work (no CC detection or analog
+  switches on the board). Our "OTG VBUS forced" is the GOTGCTL session override, not power. Estimate 1-2 weeks.
+- **4G (not built).** The board is wired for an "NT26" Cat.1 module (Eigencomm `AT+EC*` commands): UART GPIO58 TX /
+  59 RX at 3 Mbaud with UHCI DMA as Ethernet frames (vendor `uart_eth_modem`, not PPP), MRDY GPIO60, SRDY GPIO3, power
+  TCA P1.4 (shared with Bluetooth and the amplifier), reset TCA P1.2 (shared with touch), two SIMs. The vendor's global
+  build is Wi-Fi only ("International variants are Wi-Fi only"): an international unit probably has no module. Owner:
+  later; check for a SIM tray first.
+- **Camera (not built).** GC2145 DVP at SCCB 0x3C: D0-D7 GPIO46-53, PCLK 54, MCLK 55 (20 MHz), VSYNC 56, HREF 57, power
+  TCA P0.5 (`PIN_CAM_SCREEN_POWER`); the vendor probes PID 0x2145 and turns it off when absent. Our S31 libs have
+  `esp_driver_cam` (DVP) and `esp_cam_sensor`. A probe (P0.5 on, MCLK on 55, read 0xF0/0xF1 = 0x21/0x45) tells whether
+  the unit has one. Owner: later.
+
 ### Web flasher (built 2026-12-04, branch feat/flash-site, merged into main; not yet run against a unit)
 
 - Done: `site/flash.html` (+ `site/js/flash-core.js`, `site/js/flasher.js`), esptool-js 0.7.1 vendored in

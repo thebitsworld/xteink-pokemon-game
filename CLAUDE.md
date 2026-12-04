@@ -7,6 +7,11 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-04, v2.2.0 + unreleased Inkdex UI)
 
+- NEXT (2026-12-04 night, main, not pushed): Bluetooth headphones on the Plus built (9a8bba04e, owner's choice over
+  USB-C audio; 4G/camera "later"), not yet tried: flash a test build (`CROSSINK_SERIAL_INPUT`) and run
+  `CMD:BTHS SCAN` / `CMD:BTHS CONNECT <addr>` with real headphones; watch `[BTHS]` lines (does the V1.00 chip answer
+  mode 2? does I2S clock in mode 2?), then read aloud through them. Research for USB-C audio, 4G and the camera:
+  metalio-e-ink4-plus.md "Bluetooth headphones, USB-C audio, 4G, camera". Also on main since v2.3.1: nothing else.
 - State at the end of 2026-12-04: everything below is merged into main and pushed (no local-only branch has work
   left; feat/* branches are merged copies). The owner's Plus runs main with the RTC fix (flashed over COM7 on the
   first dev machine), Panel VCOM 1680 mV measured. Docs, site and CHANGELOG [Unreleased] were brought in line with
@@ -603,6 +608,8 @@ is in git history (before 2026-10-08).
     `sidePadding` (Pokemon art rows pad the leading side only, so subtitles get the width).
   - `InputManager::pollFt6336u` sets `touchMovedBeyondTapReleaseSlop` like the other touch drivers (without it
     every swipe on the Plus/Murphy M4 also ended as a tap).
+  - MetalioPlusLogic.h BLE chip allowed lines: the mode-2 headset commands and `AT+CONNECT=<12 hex>`
+    (`bleChipConnectCommand`) beside the read-only ones (PlusHeadset).
   - Plus sensors (2026-12-04): BoardConfig.h METALIO_PLUS in FREEINK_CAP_IMU and its sensors line (SC7A20H 0x19,
     imuSwapXY); Imu.cpp applies swap/flip on the SC7 path; InputManager reads both FT6336U contacts on the Plus
     (`supportsMultiTouch`, `updateMultiTouchGesture`); UsbMassStorage `USB.usbPower(100)`.
