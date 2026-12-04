@@ -21,9 +21,11 @@ import { SITE_ROOT, localize, t } from './i18n.js';
 // The release files sit at the site's root, also when this page is opened from en/.
 const FIRMWARE_BASE = new URL('firmware/', SITE_ROOT).href;
 
-// MD5 of the first 0x1000 bytes at 0x8000 on a unit already on partitions_metalio_plus.csv
-// (docs/development/metalio-e-ink4-plus.md, "Web flasher (plan)").
-const PLUS_TABLE_SECTOR_MD5 = '30646b3bfe9ff3c1a845b4c9f5e0bcbe';
+// MD5 of the partition table (its 0xc00 bytes at 0x8000) on a unit already on partitions_metalio_plus.csv
+// (docs/development/metalio-e-ink4-plus.md, "Web flasher"). Only the table's own length is compared: the rest of the
+// 0x8000 sector need not be blank (a unit on our table reported "other firmware" when the whole sector was hashed).
+const PLUS_TABLE_BYTES = 0xc00;
+const PLUS_TABLE_MD5 = 'd631bd00100de780783b64209c0900fe';
 const ESPRESSIF_VID = 0x303a;
 
 const $ = (sel) => document.querySelector(sel);
@@ -254,7 +256,10 @@ async function writeFiles(loader, files) {
       flashFreq: 'keep',
       flashSize: 'keep',
       eraseAll: false,
-      compress: true,
+      // The S31's ROM loader takes FLASH_DEFL_BEGIN only with the ROM's extra "encrypted" word, which esptool-js adds
+      // for S2/S3/C3/C2 alone ("Failed to enter compressed flash mode ... status 1,5"); FLASH_BEGIN gets it for every
+      // ROM. So writes through the ROM go uncompressed; after the stub ran (a backup) they compress.
+      compress: loader.IS_STUB === true,
       reportProgress: (_i, written, size) => {
         progress(t('write.progress', { n: index + 1, count: files.length }), before + (written / size) * file.data.length, total);
       },
@@ -403,9 +408,9 @@ async function runPlus(port, device, fw) {
       return t('restore.done');
     }
 
-    const tableMd5 = normaliseMd5(await loader.flashMd5sum(PLUS.table, 0x1000));
-    const ours = fw.table ? md5Hex(padTable(fw.table)) : PLUS_TABLE_SECTOR_MD5;
-    const onOurTable = tableMd5 === ours || tableMd5 === PLUS_TABLE_SECTOR_MD5;
+    const tableMd5 = normaliseMd5(await loader.flashMd5sum(PLUS.table, PLUS_TABLE_BYTES));
+    const ours = fw.table ? md5Hex(fw.table.slice(0, PLUS_TABLE_BYTES)) : PLUS_TABLE_MD5;
+    const onOurTable = tableMd5 === ours || tableMd5 === PLUS_TABLE_MD5;
     log(onOurTable ? t('table.ours') : t('table.other'));
 
     const check = checkAppImage(fw.app, device, PLUS.slotBytes);
@@ -435,12 +440,6 @@ async function runPlus(port, device, fw) {
   } finally {
     await transport.disconnect().catch(() => {});
   }
-}
-
-function padTable(table) {
-  const out = new Uint8Array(0x1000).fill(0xff);
-  out.set(table.slice(0, 0x1000));
-  return out;
 }
 
 async function start() {
