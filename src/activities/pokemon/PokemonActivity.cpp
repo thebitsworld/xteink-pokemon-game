@@ -60,9 +60,9 @@ int A(const int px) { return inkUiTheme().ppi >= 280 ? S(px) : px; }
 int sideMargin() { return inkUiTheme().margin; }
 int R(const int) { return inkUiTheme().radius; }  // corner radius
 int B(const int) { return inkUiTheme().border; }  // outline width
-#define MENU_GRID_ROW_HEIGHT S(MENU_GRID_ROW_HEIGHT_PX)
+#define MENU_GRID_ROW_HEIGHT gridRowHeight(renderer)
 #define STARTER_BUTTON_ROW_HEIGHT S(STARTER_BUTTON_ROW_HEIGHT_PX)
-#define BATTLE_MENU_ROW_HEIGHT battleRowHeight(renderer)
+#define BATTLE_MENU_ROW_HEIGHT gridRowHeight(renderer)
 // An artwork list row reads left to right as: selection triangle (drawn by
 // fui::list at markerInset=4, see pokemonListPresentation()), then the icon,
 // then any text. This is the icon's left edge, offset far enough from the
@@ -70,12 +70,21 @@ int B(const int) { return inkUiTheme().border; }  // outline width
 // to leave (the marker used to sit *after* the icon, at markerInset=86,
 // almost touching it).
 constexpr int ROW_ICON_X = 24;
-// Where the row art starts: on the Plus clear of the 12 px selection triangle at the row's left edge.
-// A Pokemon's 120x90 hero art on a screen of its own: x2 on the Plus (PokemonArt scales it up pixel for pixel).
 // Space between a bold name and its gender sign (4 px left them touching at the Plus's font size).
 int nameSignGap() { return inkUiTheme().ppi >= 280 ? 10 : 4; }
+// A battle or menu grid row (both 64 px at 219 PPI; the move grids hold name + PP over type/power). On the Plus
+// the fonts are taller than S() scales, so the row grows to fit both lines.
+int gridRowHeight(const GfxRenderer& renderer) {
+  static_assert(BATTLE_MENU_ROW_HEIGHT_PX == MENU_GRID_ROW_HEIGHT_PX, "one row height serves both grids");
+  const int scaled = S(BATTLE_MENU_ROW_HEIGHT_PX);
+  if (inkUiTheme().ppi < 280) return scaled;
+  const int content = renderer.getLineHeight(UI_10_FONT_ID) + 2 + renderer.getLineHeight(SMALL_FONT_ID);
+  return std::max(scaled, content + S(8) + 16);
+}
+// A Pokemon's 120x90 hero art on a screen of its own: x2 on the Plus (PokemonArt scales it up pixel for pixel).
 int heroW() { return inkUiTheme().ppi >= 280 ? 240 : 120; }
 int heroH() { return inkUiTheme().ppi >= 280 ? 180 : 90; }
+// Where the row art starts: on the Plus clear of the 12 px selection triangle at the row's left edge.
 int iconX() { return inkUiTheme().ppi >= 280 ? A(ROW_ICON_X) + 24 : ROW_ICON_X; }
 // Where the text beside the art starts (party health rows), past the art's column.
 int artTextX() { return inkUiTheme().ppi >= 280 ? A(112) + 20 : 112; }
@@ -4375,18 +4384,21 @@ void PokemonActivity::renderFocused() {
     pokemon::drawPokemonSpeciesArt(renderer, record.speciesId, true, Rect{artX, artY, heroW(), heroH()});
     const int textX = landscape ? 58 + heroW() : 28;
     int y = landscape ? contentTop + 8 : artY + heroH() + 16;
+    // Rows step 26 px on the X3/X4; on the Plus the fonts are taller than that, so a row is a line plus a gap.
+    const bool plus = inkUiTheme().ppi >= 280;
+    const int step = plus ? renderer.getLineHeight(UI_10_FONT_ID) + 4 : 26;
     const bool shiny = pokemon::isRecordShiny(record);
     char nameLine[48];
     snprintf(nameLine, sizeof(nameLine), "%s%s", speciesName(record.speciesId), shiny ? " ★" : "");
     renderer.drawText(UI_12_FONT_ID, textX, y, nameLine, true, EpdFontFamily::BOLD);
-    y += 25;
+    y += plus ? renderer.getLineHeight(UI_12_FONT_ID) : 25;
     renderer.drawText(UI_10_FONT_ID, textX, y, record.nickname[0] == '\0' ? "" : record.nickname.data());
-    y += 27;
+    y += plus ? step : 27;
     char line[96];
     snprintf(line, sizeof(line), "%s %03u    %s %u    %s", tr(STR_POKEMON_NUMBER_SHORT), record.speciesId,
              tr(STR_POKEMON_LEVEL), pokemon::levelForXp(record.totalXp), genderText(record.gender));
     renderer.drawText(UI_10_FONT_ID, textX, y, line);
-    y += 26;
+    y += step;
     const int valueRight = renderer.getScreenWidth() - 28;
     const auto drawField = [this, textX, valueRight](const int fieldY, const char* label, const char* value) {
       renderer.drawText(UI_10_FONT_ID, textX, fieldY, label, true, EpdFontFamily::BOLD);
@@ -4412,14 +4424,16 @@ void PokemonActivity::renderFocused() {
       renderer.drawText(UI_10_FONT_ID, valueRight - hpTextW, y, hpText);
       const int barX = textX + renderer.getTextWidth(UI_10_FONT_ID, tr(STR_POKEMON_STAT_HP), EpdFontFamily::BOLD) + 8;
       const int barRight = valueRight - hpTextW - 10;
-      constexpr int barH = 10;
+      const int barH = A(10);
+      // Centred on the text line on the Plus; 2 px down on the X3/X4 as before.
+      const int barY = plus ? y + (renderer.getLineHeight(UI_10_FONT_ID) - barH) / 2 : y + 2;
       if (barRight > barX) {
-        renderer.drawRect(barX, y + 2, barRight - barX, barH, true);
+        renderer.drawRect(barX, barY, barRight - barX, barH, true);
         const int filled = maxHp == 0 ? 0 : (barRight - barX - 2) * std::min<uint16_t>(entry.currentHp, maxHp) / maxHp;
-        if (filled > 0) renderer.fillRect(barX + 1, y + 3, filled, barH - 2, true);
+        if (filled > 0) renderer.fillRect(barX + 1, barY + 1, filled, barH - 2, true);
       }
     }
-    y += 26;
+    y += step;
     char types[48]{};
     if (species->secondaryType == pokemon::PokemonType::None) {
       snprintf(types, sizeof(types), "%s", typeName(species->primaryType));
@@ -4427,7 +4441,7 @@ void PokemonActivity::renderFocused() {
       snprintf(types, sizeof(types), "%s / %s", typeName(species->primaryType), typeName(species->secondaryType));
     }
     drawField(y, tr(STR_POKEMON_TYPE), types);
-    y += 26;
+    y += step;
     // One row per non-HP stat (HP already has its own bar above): the real
     // computed value this Pokemon is currently fighting with, plus the
     // IV/EV that produced it - answers "what are this Pokemon's stats
@@ -4453,7 +4467,7 @@ void PokemonActivity::renderFocused() {
         char statValueText[32];
         snprintf(statValueText, sizeof(statValueText), "%u (IV%u EV%u)", value, ivEv.iv[index], ivEv.ev[index]);
         drawField(y, statKindName(kinds[row]), statValueText);
-        y += 26;
+        y += step;
       }
     }
     const pokemon::LevelXpProgress progress = pokemon::levelXpProgress(record.totalXp);
@@ -4464,14 +4478,14 @@ void PokemonActivity::renderFocused() {
                static_cast<unsigned long>(progress.required));
     }
     drawField(y, tr(STR_POKEMON_EXP_POINTS), line);
-    y += 26;
+    y += step;
     snprintf(line, sizeof(line), "%s %u", tr(STR_POKEMON_LEVEL), record.caughtLevel);
     drawField(y, tr(STR_POKEMON_MET), line);
-    y += 26;
+    y += step;
     const auto evolutions = pokemon::evolutionsFor(record.speciesId);
     if (evolutions.empty()) {
       drawField(y, tr(STR_POKEMON_EVOLUTION), tr(STR_POKEMON_NO_EVOLUTION));
-      y += 26;
+      y += step;
     } else {
       bool first = true;
       for (const pokemon::EvolutionRule& rule : evolutions) {
@@ -4489,12 +4503,12 @@ void PokemonActivity::renderFocused() {
         renderer.drawText(UI_10_FONT_ID,
                           pokemon::pokemonRightAlignedX(valueRight, renderer.getTextWidth(UI_10_FONT_ID, line)), y,
                           line);
-        y += 26;
+        y += step;
       }
     }
     const bool prompts = (record.flags & pokemon::recordFlag(pokemon::RecordFlag::EvolutionPromptsDisabled)) == 0;
     drawField(y, tr(STR_POKEMON_EVOLUTION_PROMPTS_FIELD), prompts ? tr(STR_POKEMON_ON) : tr(STR_POKEMON_OFF));
-    y += 26;
+    y += step;
     // 2 moves per line (not 1) - landscape's vertical budget is tight
     // enough already (see the roadmap's Stage 7 note) that a 4-line block
     // here would run past the button hints.
@@ -4515,7 +4529,7 @@ void PokemonActivity::renderFocused() {
                  move == nullptr ? 0 : pokemon::maxPpFor(move->pp, moves.ppUp[slot + 1]));
         renderer.drawText(UI_10_FONT_ID, moveColumnX, y, right);
       }
-      y += 26;
+      y += step;
     }
     return;
   }
@@ -4637,17 +4651,6 @@ void PokemonActivity::renderFocused() {
 // otherwise reflow - and visually shift - the whole HUD every time FIGHT is
 // opened, instead of just showing fewer buttons in an otherwise fixed-size
 // grid.
-namespace {
-// A battle button row: name + PP over type/power. On the Plus its fonts are taller than
-// S() scales, so the row grows to fit both lines.
-int battleRowHeight(const GfxRenderer& renderer) {
-  const int scaled = S(BATTLE_MENU_ROW_HEIGHT_PX);
-  if (inkUiTheme().ppi < 280) return scaled;
-  const int content = renderer.getLineHeight(UI_10_FONT_ID) + 2 + renderer.getLineHeight(SMALL_FONT_ID);
-  return std::max(scaled, content + S(8) + 16);
-}
-}  // namespace
-
 int PokemonActivity::battleMenuTop() const {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int count = screen_ == Screen::BattleMoves ? static_cast<int>(pokemon::BATTLE_MOVE_SLOTS) : logicalCount();
