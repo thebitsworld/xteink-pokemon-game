@@ -70,6 +70,10 @@ int B(const int) { return inkUiTheme().border; }  // outline width
 // to leave (the marker used to sit *after* the icon, at markerInset=86,
 // almost touching it).
 constexpr int ROW_ICON_X = 24;
+// Where the row art starts: on the Plus clear of the 12 px selection triangle at the row's left edge.
+int iconX() { return inkUiTheme().ppi >= 280 ? A(ROW_ICON_X) + 24 : ROW_ICON_X; }
+// Where the text beside the art starts (party health rows), past the art's column.
+int artTextX() { return inkUiTheme().ppi >= 280 ? A(112) + 20 : 112; }
 
 // Screen::Settings rows: the on/off toggles first, then the actions.
 constexpr int SETTINGS_TOGGLE_COUNT = 2;
@@ -5692,21 +5696,22 @@ void PokemonActivity::renderRowArt() {
       // index isn't the stone slot directly - map it back first.
       const int itemSize = A(32);
       pokemon::drawPokemonItemArt(renderer, static_cast<pokemon::EvolutionItem>(evolutionSlot + 1), false,
-                                  Rect{listBounds_.x + A(ROW_ICON_X) + pokemon::pokemonCenteredOffset(A(80), itemSize),
+                                  Rect{listBounds_.x + iconX() + pokemon::pokemonCenteredOffset(A(80), itemSize),
                                        rowY + pokemon::pokemonCenteredOffset(rowHeight_, itemSize), itemSize, itemSize},
                                   false);
     } else if (bagItemId != 0) {
       const int itemSize = A(32);
       pokemon::drawPokemonBagItemArt(
           renderer, bagItemId,
-          Rect{listBounds_.x + A(ROW_ICON_X) + pokemon::pokemonCenteredOffset(A(80), itemSize),
+          Rect{listBounds_.x + iconX() + pokemon::pokemonCenteredOffset(A(80), itemSize),
                rowY + pokemon::pokemonCenteredOffset(rowHeight_, itemSize), itemSize, itemSize});
     } else if (screen_ == Screen::GymList) {
       const auto gymIndex = static_cast<uint8_t>(start + local + 1);
-      const int trainerSize = A(32);
+      // The trainer files are small: on the Plus the box is twice their size, so PokemonArt draws them at x2.
+      const int trainerSize = inkUiTheme().ppi >= 280 ? std::min(A(80), rowHeight_ - 4) : 32;
       pokemon::drawPokemonTrainerArt(
           renderer, gymIndex,
-          Rect{listBounds_.x + A(ROW_ICON_X) + pokemon::pokemonCenteredOffset(A(80), trainerSize),
+          Rect{listBounds_.x + iconX() + pokemon::pokemonCenteredOffset(A(80), trainerSize),
                rowY + pokemon::pokemonCenteredOffset(rowHeight_, trainerSize), trainerSize, trainerSize});
     } else if (speciesId != 0) {
       // The 40x30 menu files are intentionally native-sized and GfxRenderer
@@ -5719,7 +5724,7 @@ void PokemonActivity::renderRowArt() {
       const int speciesIconH = A(60);
       pokemon::drawPokemonSpeciesArt(
           renderer, speciesId, true,
-          Rect{listBounds_.x + A(ROW_ICON_X), rowY + pokemon::pokemonCenteredOffset(rowHeight_, speciesIconH), A(80),
+          Rect{listBounds_.x + iconX(), rowY + pokemon::pokemonCenteredOffset(rowHeight_, speciesIconH), A(80),
                speciesIconH});
     }
     if (showsPartyHealthRows()) {
@@ -5936,7 +5941,7 @@ void PokemonActivity::renderPartyRowHealth(const int rowY, const pokemon::Pokemo
   // starts right after it, both clearing the selection triangle now reserved
   // at the row's own left edge (markerInset=4) instead of squeezed in
   // between icon and text.
-  const int textX = listBounds_.x + A(112);
+  const int textX = listBounds_.x + artTextX();
   const int textRight = listBounds_.x + listBounds_.width - 8;
   constexpr int barH = 8;
 
@@ -6007,7 +6012,7 @@ void PokemonActivity::renderPartyRowHealth(const int rowY, const pokemon::Pokemo
 // species that can't learn this move at all, same as everywhere else in
 // this file that just silently omits inapplicable info.
 void PokemonActivity::renderPartyRowMachineCapability(const int rowY, const pokemon::PokemonRecord& record) {
-  const int textX = listBounds_.x + A(112);
+  const int textX = listBounds_.x + artTextX();
   const int textRight = listBounds_.x + listBounds_.width - 8;
 
   const int lineHeight1 = renderer.getLineHeight(UI_12_FONT_ID);
