@@ -11,6 +11,7 @@
 #include "CrossPointSettings.h"
 #include "GlobalActions.h"
 #include "MappedInputManager.h"
+#include "activities/Activity.h"
 #include "activities/ActivityManager.h"
 
 extern MappedInputManager mappedInputManager;
