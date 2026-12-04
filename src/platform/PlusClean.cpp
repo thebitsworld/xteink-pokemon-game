@@ -17,6 +17,11 @@ uint16_t s_big = kBigPermille;
 
 // Runs in the render task, inside the push (the render lock is held, so the activity cannot change under it).
 bool outsideBook() { return !activityManager.isReaderActivity(); }
+// The screen is a book's page itself, no menu over it (A3R's gate).
+bool onBookPage() {
+  return activityManager.isCurrentActivityNamed("EpubReader") || activityManager.isCurrentActivityNamed("TxtReader") ||
+         activityManager.isCurrentActivityNamed("XtcReader") || activityManager.isCurrentActivityNamed("Reader");
+}
 
 int pagesFromSetting(const uint8_t value) {
   switch (value) {
@@ -55,6 +60,7 @@ void begin() {
   s_big = kBigPermille;
   freeink::epdiyLcdSetAutoClean(s_budget, s_big);
   freeink::epdiyLcdSetBigCleanGate(&outsideBook);
+  freeink::epdiyLcdSetPageTurnResetGate(&onBookPage);
   freeink::epdiyLcdSetPageTurnReset(SETTINGS.plusPageTurn == 1);
   // Before the first push: nothing reads the tables yet.
   freeink::epdiyLcdSetBlackDepth(kBlackDepth, nullptr, nullptr);

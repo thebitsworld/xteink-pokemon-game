@@ -421,9 +421,14 @@ enum EpdDrawMode drawModeFor(EpdiyLcdRefresh mode) {
 // xteink-pokemon: page turns by A3R (history reset) instead of A3 - epdiyLcdSetPageTurnReset.
 bool g_pageTurnReset = false;
 
+bool (*g_onPage)() = nullptr;  // epdiyLcdSetPageTurnResetGate: true while the screen is a book's page
+
 const EpdWaveform* waveformFor(EpdiyLcdRefresh mode) {
-  if (mode == EpdiyLcdRefresh::TextTurn || mode == EpdiyLcdRefresh::Fast)
-    return g_pageTurnReset ? &E0470_A3R_WAVEFORM : &E0470_A3_WAVEFORM;
+  if (mode == EpdiyLcdRefresh::TextTurn || mode == EpdiyLcdRefresh::Fast) {
+    // A3R only on a book's page: it is as long as a clean pass, and menus moving a cursor want A3's speed.
+    const bool onPage = g_onPage == nullptr || g_onPage();
+    return g_pageTurnReset && onPage ? &E0470_A3R_WAVEFORM : &E0470_A3_WAVEFORM;
+  }
   return &E0470_CLEAN_WAVEFORM;
 }
 
@@ -911,6 +916,8 @@ void epdiyLcdSetAutoClean(const uint16_t budgetPermille, const uint16_t bigPermi
 void epdiyLcdSuspendAutoClean(const bool suspended) { g_autoCleanSuspended = suspended; }
 
 void epdiyLcdSetBigCleanGate(bool (*gate)()) { g_bigCleanGate = gate; }
+
+void epdiyLcdSetPageTurnResetGate(bool (*onPage)()) { g_onPage = onPage; }
 
 void epdiyLcdCleanNext() { g_cleanNext.store(true); }
 
