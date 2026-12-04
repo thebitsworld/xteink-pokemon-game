@@ -308,6 +308,10 @@ bool HalGPIO::wasHomeKeyTapped() const { return inputMgr.wasHomeKeyTapped(); }
 
 bool HalGPIO::wasHomeKeyLongPressed() const { return inputMgr.wasHomeKeyLongPressed(); }
 
+#if FREEINK_DEVICE_METALIO_PLUS
+uint8_t HalGPIO::plusCoverKeys() const { return inputMgr.coverKeyMask(); }
+#endif
+
 #if CROSSINK_SERIAL_INPUT
 #define INJECTED_TAP_AT(phase)  \
   if (injectedTapPhase == (phase)) { \

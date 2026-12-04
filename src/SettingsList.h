@@ -623,7 +623,7 @@ inline constexpr size_t BLUETOOTH_SETTINGS_COUNT = 1;
 inline constexpr size_t BLUETOOTH_SETTINGS_COUNT = 0;
 #endif
 #if FREEINK_DEVICE_METALIO_PLUS
-inline constexpr size_t PLUS_SETTINGS_COUNT = 3;  // standby before power off, speaker volume, side keys (SettingsList.cpp)
+inline constexpr size_t PLUS_SETTINGS_COUNT = 7;  // standby before power off, speaker volume, side keys, 4 front keys (SettingsList.cpp)
 #else
 inline constexpr size_t PLUS_SETTINGS_COUNT = 0;
 #endif
@@ -1074,6 +1074,15 @@ inline std::vector<SettingInfo> buildControlsSideButtonSettingsList(const std::v
   settings.push_back(SettingInfo::SectionHeader(StrId::STR_DIR_RIGHT));
   addSettingByKey(settings, allSettings, "sideButtonDownShort");
   addSettingByKey(settings, allSettings, "sideButtonDownLong");
+#if FREEINK_DEVICE_METALIO_PLUS
+  // xteink-pokemon: the two touch keys below the panel (src/platform/PlusFrontKeys).
+  settings.push_back(SettingInfo::SectionHeader(StrId::STR_PLUS_FRONT_LEFT));
+  addSettingByKey(settings, allSettings, "plusFrontLeftTap");
+  addSettingByKey(settings, allSettings, "plusFrontLeftHold");
+  settings.push_back(SettingInfo::SectionHeader(StrId::STR_PLUS_FRONT_RIGHT));
+  addSettingByKey(settings, allSettings, "plusFrontRightTap");
+  addSettingByKey(settings, allSettings, "plusFrontRightHold");
+#endif
   return settings;
 }
 

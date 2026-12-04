@@ -123,6 +123,7 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #endif
 #include "SilentRestart.h"
 #include "platform/PlusClean.h"
+#include "platform/PlusFrontKeys.h"
 #include "platform/PlusGlass.h"
 #include "platform/PlusVcom.h"
 #if CROSSINK_TTS
@@ -2223,6 +2224,8 @@ void loop() {
   // No radio to start each frame's injected edges (bt::pump does it): the serial keys need it too.
   mappedInputManager.remoteBeginFrame();
 #endif
+  // Metalio Plus: the cover keys below the panel run their Settings actions (page turns go in as remote input).
+  if (!buttonShortcutController.isQuickLocked()) plus_front_keys::tick();
 #ifdef SIMULATOR
   simulatorHomeKeyInput.update();
 #endif
