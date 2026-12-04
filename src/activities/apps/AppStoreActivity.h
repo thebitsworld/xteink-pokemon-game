@@ -244,12 +244,44 @@ class AppStoreActivity : public Activity {
     }
   }
 
+  // Layout from the fonts' line heights, so rows and boxes grow with the larger fonts of the Metalio Plus instead
+  // of letting lines run into each other (the sizes below are the X3/X4 values, kept as minimums).
+  int lineH(const int fontId) const { return renderer.getLineHeight(fontId); }
+  int buttonHeight() const { return std::max(50, lineH(UI_12_FONT_ID) + 20); }
+  int catalogStartY() const { return UITheme::getInstance().getMetrics().topPadding + headerHeight() + 6; }
+  int catalogRowHeight() const { return std::max(56, 8 + lineH(UI_10_FONT_ID) + 2 + lineH(SMALL_FONT_ID) + 8 + 4); }
+  int catalogFooterHeight() const { return 12 + 2 * lineH(SMALL_FONT_ID) + 4 + 8; }
+  int catalogRowsPerPage() const {
+    const auto& m = UITheme::getInstance().getMetrics();
+    const int room = renderer.getScreenHeight() - m.buttonHintsHeight - catalogFooterHeight() - catalogStartY();
+    return std::max(3, std::min(8, room / catalogRowHeight()));
+  }
+
+  struct DetailLayout {
+    int cardY, cardH, descY, descH, pkgY, pkgH, btnY;
+  };
+  static constexpr int kDescriptionLines = 5;
+  int detailBoxHeaderHeight() const { return 12 + lineH(UI_10_FONT_ID) + 6; }
+  DetailLayout detailLayout() const {
+    const auto& m = UITheme::getInstance().getMetrics();
+    const int small = lineH(SMALL_FONT_ID);
+    DetailLayout d{};
+    d.cardY = m.topPadding + headerHeight() + 12;
+    d.cardH = std::max(96, 14 + lineH(UI_12_FONT_ID) + 4 + 2 * (small + 4) + 10);
+    d.descY = d.cardY + d.cardH + 12;
+    d.descH = std::max(176, detailBoxHeaderHeight() + 10 + kDescriptionLines * (small + 4) + 8);
+    d.pkgY = d.descY + d.descH + 12;
+    d.pkgH = std::max(118, detailBoxHeaderHeight() + 10 + 3 * (small + 4) + 8);
+    d.btnY = d.pkgY + d.pkgH + 16;
+    return d;
+  }
+
   // The on-screen button of the no-Wi-Fi and error screens. Touch-only
   // readers draw no button hints, so without it they had nothing to tap.
   Rect actionButtonRect() const {
     const int w = renderer.getScreenWidth();
-    constexpr int bw = 320;
-    return Rect{(w - bw) / 2, renderer.getScreenHeight() / 2 + 110, bw, 50};
+    const int bw = std::min(w - 48, std::max(320, w / 2));
+    return Rect{(w - bw) / 2, renderer.getScreenHeight() / 2 + 110, bw, buttonHeight()};
   }
 
   bool actionButtonHit(const int x, const int y) const {
@@ -261,7 +293,8 @@ class AppStoreActivity : public Activity {
     const Rect b = actionButtonRect();
     renderer.fillRoundedRect(b.x, b.y, b.width, b.height, 8, Color::Black);
     const int tw = renderer.getTextWidth(UI_12_FONT_ID, label, EpdFontFamily::BOLD);
-    renderer.drawText(UI_12_FONT_ID, b.x + (b.width - tw) / 2, b.y + 14, label, false, EpdFontFamily::BOLD);
+    renderer.drawText(UI_12_FONT_ID, b.x + (b.width - tw) / 2, b.y + (b.height - lineH(UI_12_FONT_ID)) / 2, label,
+                      false, EpdFontFamily::BOLD);
   }
 
   enum class State { CHECK_WIFI, FETCHING_CATALOG, CATALOG_READY, APP_DETAIL, DOWNLOADING, ERROR };
@@ -519,7 +552,7 @@ class AppStoreActivity : public Activity {
     int count = static_cast<int>(apps_.size());
     if (count == 0) return;
 
-    const int rowsPerPage = 8;
+    const int rowsPerPage = catalogRowsPerPage();
     int pageStart = (selectedIndex_ / rowsPerPage) * rowsPerPage;
 
     // The front buttons step through the apps one at a time; the side
@@ -591,8 +624,8 @@ class AppStoreActivity : public Activity {
         }
       }
 
-      int startY = m.topPadding + headerHeight() + 6;
-      int rowH = 56;
+      const int startY = catalogStartY();
+      const int rowH = catalogRowHeight();
       for (int i = pageStart; i < count && i < pageStart + rowsPerPage; ++i) {
         int ry = startY + (i - pageStart) * rowH;
         if (tx >= 16 && tx <= w - 16 && ty >= ry && ty <= ry + rowH - 4) {
@@ -609,16 +642,7 @@ class AppStoreActivity : public Activity {
     }
   }
 
-  int getDetailActionButtonY() const {
-    const auto& m = UITheme::getInstance().getMetrics();
-    int cardY = m.topPadding + headerHeight() + 12;
-    int cardH = 96;
-    int descY = cardY + cardH + 12;
-    int descH = 176;
-    int pkgY = descY + descH + 12;
-    int pkgH = 118;
-    return pkgY + pkgH + 16;
-  }
+  int getDetailActionButtonY() const { return detailLayout().btnY; }
 
   void handleDetailInput() {
     int count = static_cast<int>(apps_.size());
@@ -670,7 +694,7 @@ class AppStoreActivity : public Activity {
       }
 
       int btnY = getDetailActionButtonY();
-      int btnH = 50;
+      int btnH = buttonHeight();
       if (ty >= btnY && ty <= btnY + btnH) {
         if (!app.isInstalled) {
           if (tx >= 40 && tx <= w - 40) {
@@ -678,7 +702,7 @@ class AppStoreActivity : public Activity {
             return;
           }
         } else {
-          int bw = 200;
+          int bw = (w - 48 - 16) / 2;
           int bx1 = 24;
           int bx2 = w - 24 - bw;
           if (tx >= bx1 && tx <= bx1 + bw) {
@@ -883,10 +907,13 @@ class AppStoreActivity : public Activity {
     snprintf(subBuf, sizeof(subBuf), tr(STR_APPS_AVAILABLE), static_cast<unsigned>(apps_.size()));
     drawStoreHeader(tr(STR_APPS_STORE), subBuf);
 
-    int startY = m.topPadding + headerHeight() + 6;
-    int rowH = 56;
+    const int startY = catalogStartY();
+    const int rowH = catalogRowHeight();
+    const int titleH = lineH(UI_10_FONT_ID);
+    const int smallH = lineH(SMALL_FONT_ID);
+    const int textTop = (rowH - 4 - (titleH + 2 + smallH)) / 2;
     int count = static_cast<int>(apps_.size());
-    const int rowsPerPage = 8;
+    const int rowsPerPage = catalogRowsPerPage();
     int pageStart = (selectedIndex_ / rowsPerPage) * rowsPerPage;
 
     for (int i = pageStart; i < count && i < pageStart + rowsPerPage; ++i) {
@@ -902,7 +929,7 @@ class AppStoreActivity : public Activity {
 
       // 32x32 App Icon
       int iconX = 26;
-      int iconY = y + 8;
+      int iconY = y + (rowH - 4 - 32) / 2;
       if (app.hasIcon) {
         if (isSelected) {
           renderer.drawIconInverted(app.iconData, iconX, iconY, 32, 32);
@@ -916,12 +943,12 @@ class AppStoreActivity : public Activity {
       // App Name
       char titleBuf[64];
       snprintf(titleBuf, sizeof(titleBuf), "%s", app.name.c_str());
-      renderer.drawText(UI_10_FONT_ID, 68, y + 8, titleBuf, !isSelected, EpdFontFamily::BOLD);
+      renderer.drawText(UI_10_FONT_ID, 68, y + textTop, titleBuf, !isSelected, EpdFontFamily::BOLD);
 
       // Author & Version
       char authBuf[96];
       snprintf(authBuf, sizeof(authBuf), tr(STR_APPS_AUTHOR_VERSION), app.author.c_str(), app.version.c_str());
-      renderer.drawText(SMALL_FONT_ID, 68, y + 28, authBuf, !isSelected);
+      renderer.drawText(SMALL_FONT_ID, 68, y + textTop + titleH + 2, authBuf, !isSelected);
 
       // Status badge on the right
       const char* status = !app.isInstalled                    ? tr(STR_APPS_INSTALL)
@@ -930,7 +957,8 @@ class AppStoreActivity : public Activity {
       char statusStr[48];
       snprintf(statusStr, sizeof(statusStr), "[ %s ]", status);
       int sw = renderer.getTextWidth(SMALL_FONT_ID, statusStr, EpdFontFamily::BOLD);
-      renderer.drawText(SMALL_FONT_ID, w - 32 - sw - 10, y + 18, statusStr, !isSelected, EpdFontFamily::BOLD);
+      renderer.drawText(SMALL_FONT_ID, w - 32 - sw - 10, y + (rowH - 4 - smallH) / 2, statusStr, !isSelected,
+                        EpdFontFamily::BOLD);
     }
 
     // Page indicator and prompt below list
@@ -940,7 +968,7 @@ class AppStoreActivity : public Activity {
     snprintf(pageBuf, sizeof(pageBuf), tr(STR_APPS_PAGE), curPage, totalPages, count);
     int footY = startY + (rowsPerPage * rowH) + 12;
     renderer.drawCenteredText(SMALL_FONT_ID, footY, pageBuf, true, EpdFontFamily::BOLD);
-    renderer.drawCenteredText(SMALL_FONT_ID, footY + 18, tr(STR_APPS_TAP_DETAILS), true);
+    renderer.drawCenteredText(SMALL_FONT_ID, footY + smallH + 4, tr(STR_APPS_TAP_DETAILS), true);
 
     const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_APPS_DETAILS), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
@@ -962,14 +990,18 @@ class AppStoreActivity : public Activity {
     renderer.clearScreen();
     drawStoreHeader(tr(STR_APPS_STORE), app.name.c_str());
 
+    const DetailLayout layout = detailLayout();
+    const int smallH = lineH(SMALL_FONT_ID);
+    const int boxHeader = detailBoxHeaderHeight();
+
     // 1. Hero Card at top
-    int cardY = m.topPadding + headerHeight() + 12;
-    int cardH = 96;
+    int cardY = layout.cardY;
+    int cardH = layout.cardH;
     renderer.drawRoundedRect(16, cardY, w - 32, cardH, 1, 8, true);
 
     // Large 64x64 Hero Icon
     int iconFrameX = 28;
-    int iconFrameY = cardY + 10;
+    int iconFrameY = cardY + (cardH - 76) / 2;
     renderer.drawRoundedRect(iconFrameX, iconFrameY, 76, 76, 1, 6, true);
     if (app.hasIcon) {
       uint8_t scaled[512];
@@ -981,11 +1013,14 @@ class AppStoreActivity : public Activity {
 
     // App Details beside Hero Icon
     int infoX = 116;
-    renderer.drawText(UI_12_FONT_ID, infoX, cardY + 14, app.name.c_str(), true, EpdFontFamily::BOLD);
+    int infoY = cardY + 14;
+    renderer.drawText(UI_12_FONT_ID, infoX, infoY, app.name.c_str(), true, EpdFontFamily::BOLD);
+    infoY += lineH(UI_12_FONT_ID) + 4;
 
     char devBuf[96];
     snprintf(devBuf, sizeof(devBuf), tr(STR_APPS_DEVELOPER), app.author.c_str());
-    renderer.drawText(SMALL_FONT_ID, infoX, cardY + 40, devBuf, true);
+    renderer.drawText(SMALL_FONT_ID, infoX, infoY, devBuf, true);
+    infoY += smallH + 4;
 
     char verBuf[128];
     if (app.isInstalled) {
@@ -998,66 +1033,70 @@ class AppStoreActivity : public Activity {
     } else {
       snprintf(verBuf, sizeof(verBuf), tr(STR_APPS_VERSION_LATEST), app.version.c_str());
     }
-    renderer.drawText(SMALL_FONT_ID, infoX, cardY + 60, verBuf, true, EpdFontFamily::BOLD);
+    renderer.drawText(SMALL_FONT_ID, infoX, infoY, verBuf, true, EpdFontFamily::BOLD);
 
     // 2. About / Description Box
-    int descY = cardY + cardH + 12;
-    int descH = 176;
+    int descY = layout.descY;
+    int descH = layout.descH;
     renderer.drawRoundedRect(16, descY, w - 32, descH, 1, 8, true);
     renderer.drawText(UI_10_FONT_ID, 28, descY + 12, tr(STR_APPS_ABOUT), true, EpdFontFamily::BOLD);
-    renderer.drawLine(28, descY + 34, w - 28, descY + 34, Color::Black);
+    renderer.drawLine(28, descY + boxHeader, w - 28, descY + boxHeader, Color::Black);
 
-    auto dLines = renderer.wrappedText(SMALL_FONT_ID, app.description.c_str(), w - 56, 5);
-    int dy = descY + 44;
+    auto dLines = renderer.wrappedText(SMALL_FONT_ID, app.description.c_str(), w - 56, kDescriptionLines);
+    int dy = descY + boxHeader + 10;
     for (const auto& dl : dLines) {
       renderer.drawText(SMALL_FONT_ID, 28, dy, dl.c_str(), true);
       dy += renderer.getLineHeight(SMALL_FONT_ID) + 4;
     }
 
     // 3. Package Information Box
-    int pkgY = descY + descH + 12;
-    int pkgH = 118;
+    int pkgY = layout.pkgY;
+    int pkgH = layout.pkgH;
     renderer.drawRoundedRect(16, pkgY, w - 32, pkgH, 1, 8, true);
     renderer.drawText(UI_10_FONT_ID, 28, pkgY + 12, tr(STR_APPS_PACKAGE_DETAILS), true, EpdFontFamily::BOLD);
-    renderer.drawLine(28, pkgY + 34, w - 28, pkgY + 34, Color::Black);
+    renderer.drawLine(28, pkgY + boxHeader, w - 28, pkgY + boxHeader, Color::Black);
+    int py = pkgY + boxHeader + 10;
 
     char pkgIdBuf[96];
     snprintf(pkgIdBuf, sizeof(pkgIdBuf), tr(STR_APPS_PACKAGE_ID), app.id.c_str());
-    renderer.drawText(SMALL_FONT_ID, 28, pkgY + 44, pkgIdBuf, true);
+    renderer.drawText(SMALL_FONT_ID, 28, py, pkgIdBuf, true);
+    py += smallH + 4;
 
     char pkgFilesBuf[96];
     snprintf(pkgFilesBuf, sizeof(pkgFilesBuf), tr(STR_APPS_PACKAGE_FILES), static_cast<unsigned>(app.files.size()));
-    renderer.drawText(SMALL_FONT_ID, 28, pkgY + 64, pkgFilesBuf, true);
+    renderer.drawText(SMALL_FONT_ID, 28, py, pkgFilesBuf, true);
+    py += smallH + 4;
 
     const std::string pathBuf = formatText(tr(STR_APPS_LOCATION), app_paths::installDirFor(app.id).c_str());
-    renderer.drawText(SMALL_FONT_ID, 28, pkgY + 84, pathBuf.c_str(), true);
+    renderer.drawText(SMALL_FONT_ID, 28, py, pathBuf.c_str(), true);
 
     // 4. Action Buttons (Touch + Physical Prompts)
-    int btnY = getDetailActionButtonY();
-    int btnH = 50;
+    int btnY = layout.btnY;
+    int btnH = buttonHeight();
+    const int btnTextY = btnY + (btnH - lineH(UI_12_FONT_ID)) / 2;
 
     if (!app.isInstalled) {
       // Single wide Install button
-      int bw = 320;
+      int bw = std::min(w - 48, std::max(320, w / 2));
       int bx = (w - bw) / 2;
       renderer.fillRoundedRect(bx, btnY, bw, btnH, 8, Color::Black);
       int tw = renderer.getTextWidth(UI_12_FONT_ID, tr(STR_APPS_INSTALL_APP), EpdFontFamily::BOLD);
-      renderer.drawText(UI_12_FONT_ID, bx + (bw - tw) / 2, btnY + 14, tr(STR_APPS_INSTALL_APP), false,
+      renderer.drawText(UI_12_FONT_ID, bx + (bw - tw) / 2, btnTextY, tr(STR_APPS_INSTALL_APP), false,
                         EpdFontFamily::BOLD);
     } else {
       // Upgrade or Reinstall (Left) + Uninstall (Right)
-      int bw = 200;
+      int bw = (w - 48 - 16) / 2;
       int bx1 = 24;
       int bx2 = w - 24 - bw;
       const char* primaryText = (app.installedVersion != app.version) ? tr(STR_APPS_UPGRADE_APP) : tr(STR_APPS_REINSTALL);
 
       renderer.fillRoundedRect(bx1, btnY, bw, btnH, 8, Color::Black);
       int tw1 = renderer.getTextWidth(UI_12_FONT_ID, primaryText, EpdFontFamily::BOLD);
-      renderer.drawText(UI_12_FONT_ID, bx1 + (bw - tw1) / 2, btnY + 14, primaryText, false, EpdFontFamily::BOLD);
+      renderer.drawText(UI_12_FONT_ID, bx1 + (bw - tw1) / 2, btnTextY, primaryText, false, EpdFontFamily::BOLD);
 
       renderer.drawRoundedRect(bx2, btnY, bw, btnH, 2, 8, true);
       int tw2 = renderer.getTextWidth(UI_12_FONT_ID, tr(STR_APPS_UNINSTALL), EpdFontFamily::BOLD);
-      renderer.drawText(UI_12_FONT_ID, bx2 + (bw - tw2) / 2, btnY + 14, tr(STR_APPS_UNINSTALL), true,
+      renderer.drawText(UI_12_FONT_ID, bx2 + (bw - tw2) / 2, btnTextY, tr(STR_APPS_UNINSTALL), true,
                         EpdFontFamily::BOLD);
     }
 
