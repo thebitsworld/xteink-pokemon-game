@@ -49,6 +49,7 @@ Everything since 2.2.0.
 - Back from Folders, File Transfer and OPDS lands on the Library tab.
 - The Game Boy screen follows the interface language.
 - More free memory: X4 Pro about 105 KB of internal RAM after boot (was 58 KB), so Wi-Fi, Bluetooth and Ask AI fit together; the X3 has more room for its radio.
+- Smaller firmware: the built-in Noto Sans has no italic faces any more, so italics in books draw upright unless you read in a font from the SD card. On the Metalio E-INK4 Plus the built-in font comes in 14 and 16 pt only, and the Tiny and Small sizes read at 14 pt. Flash used: X3 92% (was 97%), X4 Pro 89% (95%), X4 Classic 84% (90%), Plus 87% (96%). Books re-layout once after the update.
 
 ### Fixed
 

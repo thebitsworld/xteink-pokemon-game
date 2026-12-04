@@ -7,6 +7,13 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-04, v2.2.0 + unreleased Inkdex UI)
 
+- DONE 2026-12-04 (main, pushed, not flashed): font cut (owner's choice). Built-in Noto Sans is
+  Regular + Bold 10-16 pt (italics gone: book italics draw upright unless an SD font is used); the Plus keeps
+  14/16 only plus its notoui set (no Noto 8/10/12; Tiny/Small read at 14, Lua noto10/12 -> INK_UI_10/12).
+  NOTOSANS_*_FONT_ID hash Regular+Bold (computed in Python, LF-normalised, as build-font-ids.sh would).
+  Flash: Plus 87.4%, X4 Pro 89.3%, X3 91.6%, X4 Classic 84.4%. Measure fonts per ELF: `nm -S`, symbols
+  `_ZL<n><face>Bitmaps/Glyphs/...`. Simulators compile again (HalTiltSensor stub guard, `SIMULATOR`).
+  X3 sim smoke: --lua-apps, --home-navigation, --pokemon pass; the base route still fails at the old Settings step.
 - SD-card fonts of our own (2026-12-04, branch feat/plus-fonts, local, not pushed): the firmware downloads from the
   release-only repo thebitsworld/xteink-pokemon-fonts (FONT_DOWNLOAD_BASE_URL in FontDownloadActivity.h), release
   `sd-fonts-m1-b4`. sd-fonts.yaml `size_profiles.plus` = 16-32 pt: each family is built once at the union of sizes,
