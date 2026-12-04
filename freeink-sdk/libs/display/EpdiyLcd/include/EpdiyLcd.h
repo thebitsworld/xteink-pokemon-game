@@ -226,9 +226,9 @@ void epdiyLcdCleanNext();
 void epdiyLcdSetPageTurnReset(bool on);
 void epdiyLcdSetPageTurnResetGate(bool (*onPage)());
 bool epdiyLcdPageTurnReset();
-/// xteink-pokemon: the vendor's drive - book pages turn on the manufacturer GL16 with black targets driven black and
-/// black -> black reinforced (E0470_GL16V_WAVEFORM), and clean / full refreshes run the manufacturer GC16 48. Takes
-/// precedence over epdiyLcdSetPageTurnReset on a book's page.
+/// xteink-pokemon: the vendor's drive - every partial push (book pages, menus, tab switches) runs the manufacturer GL16
+/// with black targets driven black and black -> black reinforced (E0470_GL16V_WAVEFORM), a big push no longer forces a
+/// clean pass, and clean / full refreshes run the manufacturer GC16 48. Takes precedence over epdiyLcdSetPageTurnReset.
 void epdiyLcdSetVendorDrive(bool on);
 bool epdiyLcdVendorDrive();
 /// Experiment (xteink-pokemon): A3 re-drives a black pixel that stays black with `pushes` white then `pushes` black

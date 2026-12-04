@@ -77,7 +77,11 @@ bool setBlackDepth(const int pushes, int& a3Phases, int& cleanPhases) {
 
 void suspend(const bool suspended) { freeink::epdiyLcdSuspendAutoClean(suspended); }
 
-void cleanNext() { freeink::epdiyLcdCleanNext(); }
+// Not on the vendor's drive: GL16V re-drives the black under a closed menu, so the page needs no clean pass.
+void cleanNext() {
+  if (SETTINGS.plusPageTurn == 2) return;
+  freeink::epdiyLcdCleanNext();
+}
 
 void setThresholds(const uint16_t budgetPermille, const uint16_t bigPermille) {
   s_budget = budgetPermille;

@@ -423,15 +423,17 @@ bool g_pageTurnReset = false;
 
 bool (*g_onPage)() = nullptr;  // epdiyLcdSetPageTurnResetGate: true while the screen is a book's page
 
-// xteink-pokemon: the vendor's drive (epdiyLcdSetVendorDrive): book pages turn on GL16V and every clean / full
-// refresh runs the manufacturer GC16 (48 phases) instead of the self-built clean table.
+// xteink-pokemon: the vendor's drive (epdiyLcdSetVendorDrive): every page turn / partial push runs GL16V - book pages,
+// menus and tab switches alike (37 phases, A3 is 34) - and every clean / full refresh runs the manufacturer GC16 (48
+// phases) instead of the self-built clean table. GL16V leaves little residue, so a big push (a screen change) does
+// not force a clean pass: only the residue budget and explicit Half/Full pushes (Home after a book) do.
 bool g_vendorDrive = false;
 
 const EpdWaveform* waveformFor(EpdiyLcdRefresh mode) {
   if (mode == EpdiyLcdRefresh::TextTurn || mode == EpdiyLcdRefresh::Fast) {
-    // A3R / GL16V only on a book's page: menus moving a cursor want A3's speed.
+    if (g_vendorDrive) return &E0470_GL16V_WAVEFORM;
+    // A3R only on a book's page: menus moving a cursor want A3's speed.
     const bool onPage = g_onPage == nullptr || g_onPage();
-    if (g_vendorDrive && onPage) return &E0470_GL16V_WAVEFORM;
     return g_pageTurnReset && onPage ? &E0470_A3R_WAVEFORM : &E0470_A3_WAVEFORM;
   }
   return g_vendorDrive ? &E0470_FULL_WAVEFORM : &E0470_CLEAN_WAVEFORM;
@@ -707,7 +709,7 @@ bool pushFrame(EpdiyLcdRefresh mode, bool turnOff) {
     if (turn && !g_wakeTurn && !g_autoCleanSuspended) {
       const uint32_t after = g_dirtPermille + g_lastWeightPermille;
       autoClean = (g_cleanBudgetPermille != 0 && after >= g_cleanBudgetPermille) ||
-                  (g_cleanBigPermille != 0 && g_lastWeightPermille >= g_cleanBigPermille &&
+                  (!g_vendorDrive && g_cleanBigPermille != 0 && g_lastWeightPermille >= g_cleanBigPermille &&
                    (g_bigCleanGate == nullptr || g_bigCleanGate()));
     }
   } else {
