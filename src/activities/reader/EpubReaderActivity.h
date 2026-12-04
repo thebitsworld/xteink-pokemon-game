@@ -656,6 +656,7 @@ class EpubReaderActivity final : public Activity {
   void render(RenderLock&& lock) override;
   bool handleTwoFingerSwipeAction(CrossPointSettings::TWO_FINGER_SWIPE_ACTION action) override;
   bool handleTwoFingerRotation(bool clockwise) override;
+  bool handleAutoOrientation(uint8_t orientation) override;
   bool prepareManualRefresh() override {
     pagesUntilFullRefresh = -1;
     cleanImageBasePending = true;

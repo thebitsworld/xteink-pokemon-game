@@ -257,6 +257,10 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                         "tiltSensitivity", StrId::STR_CAT_CONTROLS));
   add(SettingInfo::Toggle(StrId::STR_TILT_NEXT_PAGE_ONLY, &CrossPointSettings::tiltNextPageOnly, "tiltNextPageOnly",
                           StrId::STR_CAT_CONTROLS));
+#if FREEINK_DEVICE_METALIO_PLUS
+  add(SettingInfo::Toggle(StrId::STR_PLUS_AUTO_ROTATE, &CrossPointSettings::plusAutoRotate, "plusAutoRotate",
+                          StrId::STR_CAT_CONTROLS));
+#endif
   add(buildShortcutSetting(StrId::STR_LONG_PRESS_ACTION, &CrossPointSettings::longPwrBtn, "longPwrBtn",
                            ShortcutOptionCatalog::PowerButton));
   add(buildShortcutSetting(StrId::STR_POWER_BUTTON_CHORD, &CrossPointSettings::powerChordAction, "powerChordAction",

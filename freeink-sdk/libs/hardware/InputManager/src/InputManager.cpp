@@ -818,6 +818,10 @@ bool InputManager::supportsMultiTouch() const {
   if (BoardConfig::ACTIVE.touch.controller == BoardConfig::TouchController::Tma525c) return piccoMaxContacts >= 2;
 #endif
   const auto controller = BoardConfig::ACTIVE.touch.controller;
+#if FREEINK_DEVICE_METALIO_PLUS
+  // xteink-pokemon: the Plus's FT6336U reports two contacts (pollFt6336u fills the snapshot).
+  if (controller == BoardConfig::TouchController::Ft6336u) return true;
+#endif
   return controller == BoardConfig::TouchController::Gt911 || controller == BoardConfig::TouchController::Gslx680;
 #else
   return false;
@@ -3218,9 +3222,15 @@ void InputManager::pollFt6336u(const unsigned long now) {
   Wire.beginTransmission(addr);
   Wire.write(static_cast<uint8_t>(0x00));
   if (Wire.endTransmission(false) == 0) {
-    const uint8_t got = Wire.requestFrom(addr, static_cast<uint8_t>(7), static_cast<uint8_t>(true));
-    if (got == 7) {
-      for (uint8_t i = 0; i < 7; ++i) data[i] = Wire.read();
+#if FREEINK_DEVICE_METALIO_PLUS
+    // xteink-pokemon: 13 bytes = both contacts (P2 at 0x09-0x0C) for the multi-touch snapshot.
+    constexpr uint8_t kFrameBytes = 13;
+#else
+    constexpr uint8_t kFrameBytes = 7;
+#endif
+    const uint8_t got = Wire.requestFrom(addr, kFrameBytes, static_cast<uint8_t>(true));
+    if (got == kFrameBytes) {
+      for (uint8_t i = 0; i < kFrameBytes; ++i) data[i] = Wire.read();
       gotData = true;
     } else {
       while (Wire.available()) Wire.read();
@@ -3282,6 +3292,39 @@ void InputManager::pollFt6336u(const unsigned long now) {
   const bool isTouching = (numPoints > 0) && (eventFlag != 1);
 #if FREEINK_DEVICE_METALIO_PLUS
   if (!isTouching) releaseCoverKeys(now);
+  // xteink-pokemon: both FT6336U contacts as a multi-touch snapshot (pinch, two-finger swipes and twists), each
+  // mapped like the primary point below; cover-key or off-panel points are left out.
+  if (!isTouching) {
+    touchSnapshot.count = 0;
+    touchSnapshot.reportedCount = 0;
+    touchSnapshot.idsStable = true;
+    updateMultiTouchGesture(touchSnapshot, now);
+  } else {
+    const auto& tc = BoardConfig::ACTIVE.touch;
+    TouchSnapshot next{};
+    next.idsStable = true;
+    const uint8_t reported = std::min<uint8_t>(numPoints, 2);
+    for (uint8_t i = 0; i < reported && next.count < MAX_TOUCH_CONTACTS; ++i) {
+      const uint8_t* rec = data + 3 + i * 6;
+      if (((rec[0] >> 6) & 0x03) == 1) continue;  // lifted
+      const uint16_t rx = (static_cast<uint16_t>(rec[0] & 0x0F) << 8) | rec[1];
+      const uint16_t ry = (static_cast<uint16_t>(rec[2] & 0x0F) << 8) | rec[3];
+      const uint16_t px = tc.swapXY ? ry : rx;
+      const uint16_t py = tc.swapXY ? rx : ry;
+      if (px > static_cast<uint16_t>(tc.rawMaxX) || py > static_cast<uint16_t>(tc.rawMaxY)) continue;
+      MultiTouchPoint& mp = next.points[next.count++];
+      mp.id = rec[2] >> 4;
+      mp.point.valid = true;
+      mp.point.x = mapTouchAxis(px, tc.rawMinX, tc.rawMaxX, tc.rawMaxX - tc.rawMinX);
+      mp.point.y = mapTouchAxis(py, tc.rawMinY, tc.rawMaxY, tc.rawMaxY - tc.rawMinY);
+      if (tc.flipX) mp.point.x = static_cast<uint16_t>((tc.rawMaxX - tc.rawMinX) - mp.point.x);
+      if (tc.flipY) mp.point.y = static_cast<uint16_t>((tc.rawMaxY - tc.rawMinY) - mp.point.y);
+      mp.point.timestamp = now;
+    }
+    next.reportedCount = next.count;
+    touchSnapshot = next;
+    updateMultiTouchGesture(touchSnapshot, now);
+  }
 #endif
 
   if (isTouching) {
@@ -3318,6 +3361,13 @@ void InputManager::pollFt6336u(const unsigned long now) {
     if (absInt(dx) > TOUCH_TAP_RELEASE_SLOP_PX || absInt(dy) > TOUCH_TAP_RELEASE_SLOP_PX) {
       touchMovedBeyondTapReleaseSlop = true;
     }
+#if FREEINK_DEVICE_METALIO_PLUS
+    // A two-finger gesture must not end as a tap of the first finger.
+    if (touchSnapshot.reportedCount > 1) {
+      touchMovedBeyondTapSlop = true;
+      touchMovedBeyondTapReleaseSlop = true;
+    }
+#endif
     touchPressed = true;
   } else {
     if (touchPressed) {

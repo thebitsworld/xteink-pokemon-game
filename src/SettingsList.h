@@ -83,7 +83,8 @@ inline bool settingKeyIs(const SettingInfo& setting, const char* key) {
 
 inline bool isTiltPageTurnSetting(const SettingInfo& setting) {
   return settingKeyIs(setting, "tiltPageTurn") || settingKeyIs(setting, "tiltPageTurnDirection") ||
-         settingKeyIs(setting, "tiltNextPageOnly") || settingKeyIs(setting, "tiltSensitivity");
+         settingKeyIs(setting, "tiltNextPageOnly") || settingKeyIs(setting, "tiltSensitivity") ||
+         settingKeyIs(setting, "plusAutoRotate");
 }
 
 inline bool isPageGestureSettingDisabled(const SettingInfo& setting) {
@@ -623,7 +624,7 @@ inline constexpr size_t BLUETOOTH_SETTINGS_COUNT = 1;
 inline constexpr size_t BLUETOOTH_SETTINGS_COUNT = 0;
 #endif
 #if FREEINK_DEVICE_METALIO_PLUS
-inline constexpr size_t PLUS_SETTINGS_COUNT = 8;  // standby before power off, speaker volume, side keys, 4 front keys, vibration (SettingsList.cpp)
+inline constexpr size_t PLUS_SETTINGS_COUNT = 9;  // standby before power off, speaker volume, side keys, 4 front keys, vibration, auto-rotate (SettingsList.cpp)
 #else
 inline constexpr size_t PLUS_SETTINGS_COUNT = 0;
 #endif

@@ -24,6 +24,8 @@ inline constexpr LayoutInfo ALL[] = {
     {freeink::ui::KeyboardLayoutId::CyrillicBe, Language::BE},
     {freeink::ui::KeyboardLayoutId::CyrillicKk, Language::KK},
     {freeink::ui::KeyboardLayoutId::HebrewIl, Language::HE},
+    // xteink-pokemon: Vietnamese = the English keys with Telex (lib/Utf8/Telex), applied by KeyboardEntryActivity.
+    {freeink::ui::KeyboardLayoutId::QwertyEn, Language::VI},
 };
 inline constexpr uint8_t COUNT = sizeof(ALL) / sizeof(ALL[0]);
 static_assert(COUNT <= 16, "keyboard layout mask is uint16_t");
@@ -32,7 +34,9 @@ inline constexpr uint16_t bitAt(const uint8_t i) { return static_cast<uint16_t>(
 inline constexpr uint16_t LATIN_BITS = bitAt(0) | bitAt(1) | bitAt(2) | bitAt(3);
 
 uint16_t enabled();
-freeink::ui::KeyboardLayoutId startingLayout();
-freeink::ui::KeyboardLayoutId next(freeink::ui::KeyboardLayoutId current);
+// Layouts are named by their index in ALL (two entries share the English keys).
+uint8_t startingIndex();
+uint8_t nextIndex(uint8_t current);
+inline bool isTelex(const uint8_t index) { return index < COUNT && ALL[index].language == Language::VI; }
 
 }  // namespace keyboard_layouts

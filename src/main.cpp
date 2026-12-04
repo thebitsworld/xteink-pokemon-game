@@ -2261,7 +2261,15 @@ void loop() {
 #endif
   if (!buttonShortcutController.isQuickLocked()) {
     halTiltSensor.update(SETTINGS.tiltPageTurn, SETTINGS.tiltPageTurnDirection, SETTINGS.orientation,
-                         activityManager.isReaderActivity(), SETTINGS.tiltSensitivity);
+                         activityManager.isReaderActivity(), SETTINGS.tiltSensitivity,
+#if FREEINK_DEVICE_METALIO_PLUS
+                         SETTINGS.plusAutoRotate != 0
+#else
+                         false
+#endif
+    );
+    uint8_t turnedTo = 0;
+    if (halTiltSensor.wasRotated(turnedTo) && !RenderLock::peek()) activityManager.applyAutoOrientation(turnedTo);
   }
 
   renderer.setFadingFix(SETTINGS.fadingFix && CrossPointSettings::fadingFixSupported());

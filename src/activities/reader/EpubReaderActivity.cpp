@@ -4184,6 +4184,13 @@ bool EpubReaderActivity::handleTwoFingerRotation(const bool clockwise) {
   return true;
 }
 
+bool EpubReaderActivity::handleAutoOrientation(const uint8_t orientation) {
+  if (orientation >= CrossPointSettings::ORIENTATION_COUNT || orientation == SETTINGS.orientation) return false;
+  applyOrientation(orientation);
+  requestUpdate();
+  return true;
+}
+
 bool EpubReaderActivity::handleTouchDictionaryLookup() {
   if (!mappedInput.hasTouch() || RenderLock::peek() || activeFootnotePreview || !epub) {
     return false;
