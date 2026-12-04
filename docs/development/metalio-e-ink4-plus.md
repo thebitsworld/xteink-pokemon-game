@@ -253,6 +253,19 @@ cap, full diacritics, no greeting, CJK only romanised (the UI fonts have no CJK)
   ~20 page turns, photo at a fixed angle and light), then 20-50 mV around the best. Needs `CMD:VCOM:<mV>` (test
   builds, `setVcomMvCommand`, RAM only) and a fixed test screen.
 
+#### Calibration on the unit (2026-12-04, not yet tried on the owner's Plus)
+
+- Settings > Display > Screen calibration > Panel VCOM (Plus only, beside Reset; `PlusVcomActivity`): the VCOM in
+  use and its source, "Measure automatically" (5 kick-back runs via `plus_vcom::measure`, under the RenderLock;
+  kept when >= 4 of 5 answer, spread <= 30 mV, 1200-3000 mV, mean rounded to 10 mV), the number from the panel's
+  label (keyboard, 1200-3000 in 10 mV steps), Back to default.
+- NVS `plus_vcom`: `cal_mv` (u16), `cal_kind` (1 measured, 2 entered), `cal_temp` (i8, thermistor at the measurement;
+  absent when unknown). `plus_vcom::loadCached()` hands `cal_mv` to `setVcomMv` (source Stored) before
+  `display.begin()`: order is serial command > BLE-chip record > calibration > TPS factory > 1700. Back to default
+  erases the keys and calls `setVcomMv(0)` (ignored by `chooseVcom`).
+- Temperature is recorded, not compensated: every e0470 waveform has one 0-50 C range, and there is one data point
+  (1680 mV at 28 C). Measure again in other weather before building a VCOM-by-temperature table.
+
 ### Ghosting: the page-turn waveform and the clean pass (owner's report and code reading, 2026-12-04; not fixed)
 
 - Owner's report on the unit (VCOM 1700 fallback): ghosting after only 2-3 page turns, gone only with a full

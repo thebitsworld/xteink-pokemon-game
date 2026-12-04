@@ -32,7 +32,7 @@ Everything since 2.2.0.
   - **vibration** when you touch the screen or a front key, Off / Weak / Medium / Strong (Settings → Controls → Side buttons → Vibration);
   - **read aloud** in the reader, offline (reader menu → More), with voices from the card's `/voices/` folder;
   - Desk mode, scaled to the larger screen;
-  - the panel's factory VCOM read from the Bluetooth chip when the chip has it;
+  - the panel's factory VCOM read from the Bluetooth chip when the chip has it; without it, **Panel VCOM** in Settings → Display → Screen calibration measures it automatically (or takes the number printed on the panel's label) and keeps it, with the panel temperature at the measurement;
   - **tilt page turns and auto-rotate** from the built-in accelerometer (Settings → Controls: the tilt rows and *Auto-rotate in a book*, which turns the book to the way you hold the reader);
   - **two-finger gestures** as on the X4 Pro: pinch to change the font size in a book;
   - **USB Drive on a phone or tablet**: the card shows up in an Android phone's file manager (tried on a Samsung through a USB-A-to-C OTG adapter; some C-to-C cables only charge and carry no data). iPhone and iPad should work but were not tried.
@@ -41,6 +41,7 @@ Everything since 2.2.0.
 - **Wi-Fi switch** (Settings → System → Wi-Fi, every reader) and a quick-panel button to stay connected. Wi-Fi joins any saved network in range, not only the last one.
 - **Public site with a web flasher** (Update, Full install, Back up, Restore) for X3/X4, X4 Pro, X4 Classic and the Plus, with an install guide, a guide for USB-locked readers and the manual.
 - **Vietnamese Telex typing** on the on-screen keyboard (every reader): add the *Tiếng Việt* layout in Settings → Keyboard Layouts; the space bar names the layout in use when more than one is on, and the globe key switches between them.
+- **Fonts to download for the SD card**: Settings → Reader → Download Fonts fetches reading fonts from this project's own font release, with a set sized for the Metalio Plus; the site's font page lets you pick a reader and download a family's ZIP for the card.
 - **A cover page before the book**: an EPUB with a cover opens on a page showing it the first time, and Back from the first page shows it again. It does not count towards your progress.
 
 ### Changed
@@ -48,6 +49,8 @@ Everything since 2.2.0.
 - The Library lists only the `book` (or `books`) folder and its subfolders when the card has one; the firmware's own files (crash report, dictionary history, the `pokemon` folder) are never listed as books.
 - Back from Folders, File Transfer and OPDS lands on the Library tab.
 - The Game Boy screen follows the interface language.
+- Metalio Plus: Pokémon sprites and art are drawn at twice the size; Lua apps use the same font sizes as on the X3/X4, so their layouts look as designed.
+- Desk's PC page shows the fullest drives first and "+N drives" for the ones it has no room for (update the agent on the PC too).
 - More free memory: X4 Pro about 105 KB of internal RAM after boot (was 58 KB), so Wi-Fi, Bluetooth and Ask AI fit together; the X3 has more room for its radio.
 - Smaller firmware: the built-in Noto Sans has no italic faces any more, so italics in books draw upright unless you read in a font from the SD card. On the Metalio E-INK4 Plus the built-in font comes in 14 and 16 pt only, and the Tiny and Small sizes read at 14 pt. Flash used: X3 92% (was 97%), X4 Pro 89% (95%), X4 Classic 84% (90%), Plus 87% (96%). Books re-layout once after the update.
 
