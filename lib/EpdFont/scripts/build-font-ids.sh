@@ -25,7 +25,7 @@ emit_hash_define() {
 # Noto Sans: the reading font and the UI (see convert-builtin-fonts.sh)
 for size in 10 12 14 16; do
   emit_hash_define NOTOSANS_${size}_FONT_ID \
-    ./notosans_${size}_regular.h ./notosans_${size}_bold.h ./notosans_${size}_bolditalic.h ./notosans_${size}_italic.h
+    ./notosans_${size}_regular.h ./notosans_${size}_bold.h
 done
 
 # UI font ids the screens name: the same Noto Sans faces, with the UI symbols as fallback

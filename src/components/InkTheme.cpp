@@ -38,6 +38,8 @@ const ink::Theme& inkTheme(const GfxRenderer& renderer) {
   if (longSide >= 1200) {
     device = ink::Device::Plus;
 #if CROSSINK_INK_LARGE_FONTS
+    // No 10/12 pt reading faces on the Plus (all_faces.h).
+    fonts.size10 = INK_UI_10_FONT_ID;
     fonts.size12 = INK_UI_12_FONT_ID;
     fonts.size14 = INK_UI_14_FONT_ID;
     fonts.size16 = INK_UI_16_FONT_ID;

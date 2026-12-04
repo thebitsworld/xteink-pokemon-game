@@ -731,10 +731,15 @@ static inline int getOptInt(lua_State* L, int idx, int def) {
 constexpr int LUA_SMALL_FONT_ID = INK_UI_8_FONT_ID;
 constexpr int LUA_UI_10_FONT_ID = INK_UI_10_FONT_ID;
 constexpr int LUA_UI_12_FONT_ID = INK_UI_12_FONT_ID;
+// The Plus has no 10/12 pt reading faces (all_faces.h): "noto10"/"noto12" take the same 1-bit faces.
+constexpr int LUA_NOTO_10_FONT_ID = INK_UI_10_FONT_ID;
+constexpr int LUA_NOTO_12_FONT_ID = INK_UI_12_FONT_ID;
 #else
 constexpr int LUA_SMALL_FONT_ID = SMALL_FONT_ID;
 constexpr int LUA_UI_10_FONT_ID = UI_10_FONT_ID;
 constexpr int LUA_UI_12_FONT_ID = UI_12_FONT_ID;
+constexpr int LUA_NOTO_10_FONT_ID = NOTOSANS_10_FONT_ID;
+constexpr int LUA_NOTO_12_FONT_ID = NOTOSANS_12_FONT_ID;
 #endif
 
 static int resolveFont(lua_State* L, int idx) {
@@ -743,16 +748,16 @@ static int resolveFont(lua_State* L, int idx) {
     if (strcmp(str, "small") == 0 || strcmp(str, "small_font") == 0 || strcmp(str, "8") == 0) return LUA_SMALL_FONT_ID;
     if (strcmp(str, "ui10") == 0 || strcmp(str, "ui_10") == 0 || strcmp(str, "10") == 0) return LUA_UI_10_FONT_ID;
     if (strcmp(str, "ui12") == 0 || strcmp(str, "ui_12") == 0 || strcmp(str, "12") == 0) return LUA_UI_12_FONT_ID;
-    if (strcmp(str, "noto10") == 0 || strcmp(str, "lexend10") == 0 || strcmp(str, "lexend_10") == 0) return NOTOSANS_10_FONT_ID;
-    if (strcmp(str, "noto12") == 0 || strcmp(str, "lexend12") == 0 || strcmp(str, "lexend_12") == 0) return NOTOSANS_12_FONT_ID;
+    if (strcmp(str, "noto10") == 0 || strcmp(str, "lexend10") == 0 || strcmp(str, "lexend_10") == 0) return LUA_NOTO_10_FONT_ID;
+    if (strcmp(str, "noto12") == 0 || strcmp(str, "lexend12") == 0 || strcmp(str, "lexend_12") == 0) return LUA_NOTO_12_FONT_ID;
     if (strcmp(str, "noto14") == 0 || strcmp(str, "lexend14") == 0 || strcmp(str, "lexend_14") == 0 ||
         strcmp(str, "14") == 0)
       return NOTOSANS_14_FONT_ID;
     if (strcmp(str, "noto16") == 0 || strcmp(str, "lexend16") == 0 || strcmp(str, "lexend_16") == 0 ||
         strcmp(str, "16") == 0)
       return NOTOSANS_16_FONT_ID;
-    if (strcmp(str, "bitter10") == 0 || strcmp(str, "bitter_10") == 0) return NOTOSANS_10_FONT_ID;  // Bitter is not built into this firmware
-    if (strcmp(str, "bitter12") == 0 || strcmp(str, "bitter_12") == 0) return NOTOSANS_12_FONT_ID;  // Bitter is not built into this firmware
+    if (strcmp(str, "bitter10") == 0 || strcmp(str, "bitter_10") == 0) return LUA_NOTO_10_FONT_ID;  // Bitter is not built into this firmware
+    if (strcmp(str, "bitter12") == 0 || strcmp(str, "bitter_12") == 0) return LUA_NOTO_12_FONT_ID;  // Bitter is not built into this firmware
     if (strcmp(str, "bitter14") == 0 || strcmp(str, "bitter_14") == 0) return NOTOSANS_14_FONT_ID;  // Bitter is not built into this firmware
     if (strcmp(str, "bitter16") == 0 || strcmp(str, "bitter_16") == 0) return NOTOSANS_16_FONT_ID;  // Bitter is not built into this firmware
     if (strcmp(str, "reader") == 0) return SETTINGS.getBuiltInReaderFontId();

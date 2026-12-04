@@ -155,7 +155,11 @@ int getFallbackReaderFontIdForFamily(const CrossPointSettings::FONT_FAMILY famil
     case CrossPointSettings::BITTER:
     case CrossPointSettings::NOTOSANS:
     default:
+#if CROSSINK_INK_LARGE_FONTS
+      return NOTOSANS_14_FONT_ID;  // the Plus carries 14 and 16 pt only (all_faces.h)
+#else
       return NOTOSANS_10_FONT_ID;
+#endif
   }
 }
 
@@ -1578,10 +1582,17 @@ int CrossPointSettings::getBuiltInReaderFontId() const {
     case NOTOSANS:
     default:
       switch (effectiveSize) {
+#if CROSSINK_INK_LARGE_FONTS
+        // The Plus carries 14 and 16 pt only (all_faces.h): 10 and 12 pt are too small at 297 PPI.
+        case TINY:
+        case SMALL:
+          return NOTOSANS_14_FONT_ID;
+#else
         case TINY:
           return NOTOSANS_10_FONT_ID;
         case SMALL:
           return NOTOSANS_12_FONT_ID;
+#endif
         case MEDIUM:
         default:
           return NOTOSANS_14_FONT_ID;

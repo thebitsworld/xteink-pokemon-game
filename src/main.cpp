@@ -237,30 +237,22 @@ const EpdFont uiSymbols10Font(&ui_symbols_10);
 
 #if !CROSSINK_SCALABLE_FONTS
 // Noto Sans, the reading font and the UI's typeface. A saved BITTER family reads with it (CrossPointSettings.cpp).
+// Regular and Bold only: italics draw upright unless the book is read in a font from the SD card. The Plus reads at
+// 14 and 16 only (all_faces.h).
+#if !CROSSINK_INK_LARGE_FONTS
 EpdFont notosans10RegularFont(&notosans_10_regular);
 EpdFont notosans10BoldFont(&notosans_10_bold);
-EpdFont notosans10ItalicFont(&notosans_10_italic);
-EpdFont notosans10BoldItalicFont(&notosans_10_bolditalic);
-EpdFontFamily notosans10FontFamily(&notosans10RegularFont, &notosans10BoldFont, &notosans10ItalicFont,
-                                   &notosans10BoldItalicFont, &uiSymbols10Font);
+EpdFontFamily notosans10FontFamily(&notosans10RegularFont, &notosans10BoldFont, nullptr, nullptr, &uiSymbols10Font);
 EpdFont notosans12RegularFont(&notosans_12_regular);
 EpdFont notosans12BoldFont(&notosans_12_bold);
-EpdFont notosans12ItalicFont(&notosans_12_italic);
-EpdFont notosans12BoldItalicFont(&notosans_12_bolditalic);
-EpdFontFamily notosans12FontFamily(&notosans12RegularFont, &notosans12BoldFont, &notosans12ItalicFont,
-                                   &notosans12BoldItalicFont, &uiSymbols10Font);
+EpdFontFamily notosans12FontFamily(&notosans12RegularFont, &notosans12BoldFont, nullptr, nullptr, &uiSymbols10Font);
+#endif
 EpdFont notosans14RegularFont(&notosans_14_regular);
 EpdFont notosans14BoldFont(&notosans_14_bold);
-EpdFont notosans14ItalicFont(&notosans_14_italic);
-EpdFont notosans14BoldItalicFont(&notosans_14_bolditalic);
-EpdFontFamily notosans14FontFamily(&notosans14RegularFont, &notosans14BoldFont, &notosans14ItalicFont,
-                                   &notosans14BoldItalicFont, &uiSymbols10Font);
+EpdFontFamily notosans14FontFamily(&notosans14RegularFont, &notosans14BoldFont, nullptr, nullptr, &uiSymbols10Font);
 EpdFont notosans16RegularFont(&notosans_16_regular);
 EpdFont notosans16BoldFont(&notosans_16_bold);
-EpdFont notosans16ItalicFont(&notosans_16_italic);
-EpdFont notosans16BoldItalicFont(&notosans_16_bolditalic);
-EpdFontFamily notosans16FontFamily(&notosans16RegularFont, &notosans16BoldFont, &notosans16ItalicFont,
-                                   &notosans16BoldItalicFont, &uiSymbols10Font);
+EpdFontFamily notosans16FontFamily(&notosans16RegularFont, &notosans16BoldFont, nullptr, nullptr, &uiSymbols10Font);
 #endif
 #if CROSSINK_INK_LARGE_FONTS
 // The new UI on the Metalio Plus (297 PPI): Noto Sans in 1-bit, see InkTheme.h.
@@ -282,13 +274,14 @@ EpdFont notoUi14Regular(&notoui_14_regular), notoUi14Bold(&notoui_14_bold);
 EpdFont notoUi16Regular(&notoui_16_regular), notoUi16Bold(&notoui_16_bold);
 EpdFont notoUi18Bold(&notoui_18_bold);
 EpdFont notoUi22Bold(&notoui_22_bold);
-#endif
+#else
 EpdFont smallFont(&notosans_8_regular);
 EpdFontFamily smallFontFamily(&smallFont);
 
 // UI_10/UI_12: Noto Sans 10 and 12 with the UI symbols as fallback.
 EpdFontFamily ui10FontFamily(&notosans10RegularFont, &notosans10BoldFont, nullptr, nullptr, &uiSymbols10Font);
 EpdFontFamily ui12FontFamily(&notosans12RegularFont, &notosans12BoldFont, nullptr, nullptr, &uiSymbols10Font);
+#endif
 
 #if CROSSINK_DESK_PROBE
 #include "activities/desk/DeskProbeActivity.h"
@@ -1471,8 +1464,10 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   renderer.setFontCacheManager(&fontCacheManager);
 
 #if !CROSSINK_SCALABLE_FONTS
+#if !CROSSINK_INK_LARGE_FONTS
   renderer.insertFont(NOTOSANS_10_FONT_ID, notosans10FontFamily.withSize(NOTOSANS_10_FONT_ID, 10));
   renderer.insertFont(NOTOSANS_12_FONT_ID, notosans12FontFamily.withSize(NOTOSANS_10_FONT_ID, 12));
+#endif
   renderer.insertFont(NOTOSANS_14_FONT_ID, notosans14FontFamily.withSize(NOTOSANS_10_FONT_ID, 14));
   renderer.insertFont(NOTOSANS_16_FONT_ID, notosans16FontFamily.withSize(NOTOSANS_10_FONT_ID, 16));
 #endif

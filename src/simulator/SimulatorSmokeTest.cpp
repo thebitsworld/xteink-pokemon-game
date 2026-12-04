@@ -6444,6 +6444,13 @@ class SimulatorSmokeTest {
     const auto orientation = renderer.getOrientation();
 #if CROSSINK_SCALABLE_FONTS
     verifyBlockFontSizes(sdFontSystem.ensureBuiltInReaderFont(renderer), "s3-scalable");
+#elif CROSSINK_INK_LARGE_FONTS
+    // The Plus carries 14 and 16 pt only: smaller sizes snap up to 14.
+    if (renderer.getFontPointSize(NOTOSANS_14_FONT_ID) != 14) fail("Bitmap body size missing");
+    if (renderer.getFontPointSize(renderer.getFontIdForSize(NOTOSANS_14_FONT_ID, 10)) != 14 ||
+        renderer.getFontPointSize(renderer.getFontIdForSize(NOTOSANS_14_FONT_ID, 16)) != 16)
+      fail("Bitmap size snapping failed");
+    (void)orientation;
 #else
     for (const int base : {NOTOSANS_12_FONT_ID}) {
       if (renderer.getFontPointSize(base) != 12) fail("Bitmap body size missing");

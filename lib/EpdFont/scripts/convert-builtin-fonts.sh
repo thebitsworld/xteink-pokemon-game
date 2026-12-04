@@ -117,7 +117,9 @@ PHM_FALLBACK_RANGES=(
 )
 
 READING_FONT_SIZES=(10 12 14 16)
-READING_FONT_STYLES=("Regular" "Bold" "Italic" "BoldItalic")
+# Italic and Bold Italic left the firmware (2026-12-04) to save flash: book italics draw upright unless the reader
+# picks a font from the SD card.
+READING_FONT_STYLES=("Regular" "Bold")
 READING_FONT_RENDER_ARGS=(--2bit --compress --pnum --darken-aa --zopfli)
 
 font_include_args() {
@@ -130,8 +132,7 @@ font_include_args() {
 
 # Noto Sans is the firmware's one typeface: the UI and the built-in reading font. Regular and Bold carry every
 # script the UI is translated into (Latin, Vietnamese, Cyrillic, Azerbaijani, Hebrew, Arabic), so a menu, a book
-# title or a file name in any of those languages draws in the same face. Italic and Bold Italic are for book text
-# and stay Latin/Vietnamese/Cyrillic.
+# title or a file name in any of those languages draws in the same face.
 NOTO="../builtinFonts/source/NotoSans/NotoSans"
 NOTO_HEBREW="../builtinFonts/source/NotoSansHebrew/NotoSansHebrew"
 NOTO_ARABIC="../builtinFonts/source/NotoSansArabic/NotoSansArabic"
