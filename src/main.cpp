@@ -264,6 +264,8 @@ EpdFontFamily notosans16FontFamily(&notosans16RegularFont, &notosans16BoldFont, 
 #endif
 #if CROSSINK_INK_LARGE_FONTS
 // The new UI on the Metalio Plus (297 PPI): Noto Sans in 1-bit, see InkTheme.h.
+#include <builtinFonts/notoui_10_bold.h>
+#include <builtinFonts/notoui_10_regular.h>
 #include <builtinFonts/notoui_12_bold.h>
 #include <builtinFonts/notoui_12_regular.h>
 #include <builtinFonts/notoui_14_bold.h>
@@ -272,6 +274,9 @@ EpdFontFamily notosans16FontFamily(&notosans16RegularFont, &notosans16BoldFont, 
 #include <builtinFonts/notoui_16_regular.h>
 #include <builtinFonts/notoui_18_bold.h>
 #include <builtinFonts/notoui_22_bold.h>
+#include <builtinFonts/notoui_8_regular.h>
+EpdFont notoUi8Regular(&notoui_8_regular);
+EpdFont notoUi10Regular(&notoui_10_regular), notoUi10Bold(&notoui_10_bold);
 EpdFont notoUi12Regular(&notoui_12_regular), notoUi12Bold(&notoui_12_bold);
 EpdFont notoUi14Regular(&notoui_14_regular), notoUi14Bold(&notoui_14_bold);
 EpdFont notoUi16Regular(&notoui_16_regular), notoUi16Bold(&notoui_16_bold);
@@ -1479,6 +1484,11 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   static EpdFontFamily inkUi16(&notoUi16Regular, &notoUi16Bold, nullptr, nullptr, &uiSymbols10Font);
   static EpdFontFamily inkUi18(&notoUi18Bold, &notoUi18Bold, nullptr, nullptr, &uiSymbols10Font);
   static EpdFontFamily inkUi22(&notoUi22Bold, &notoUi22Bold, nullptr, nullptr, &uiSymbols10Font);
+  // Lua apps lay out in X3/X4 pixels: they get that panel's 8/10/12 pt sizes (LuaRunner's resolveFont).
+  static EpdFontFamily inkUi8(&notoUi8Regular, &notoUi8Regular, nullptr, nullptr, &uiSymbols10Font);
+  static EpdFontFamily inkUi10(&notoUi10Regular, &notoUi10Bold, nullptr, nullptr, &uiSymbols10Font);
+  renderer.insertFont(INK_UI_8_FONT_ID, inkUi8);
+  renderer.insertFont(INK_UI_10_FONT_ID, inkUi10);
   renderer.insertFont(INK_UI_12_FONT_ID, inkUi12);
   renderer.insertFont(INK_UI_14_FONT_ID, inkUi14);
   renderer.insertFont(INK_UI_16_FONT_ID, inkUi16);

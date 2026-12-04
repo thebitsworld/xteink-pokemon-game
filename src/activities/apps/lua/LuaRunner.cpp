@@ -22,6 +22,7 @@
 #include "MappedInputManager.h"
 #include "Memory.h"
 #include "activities/apps/GuideViewerActivity.h"
+#include "components/InkTheme.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 
@@ -724,12 +725,24 @@ static inline int getOptInt(lua_State* L, int idx, int def) {
   return static_cast<int>(std::round(luaL_optnumber(L, idx, def)));
 }
 
+// Apps lay out in X3/X4 pixels (a 34 px ui12 line). The Metalio Plus registers larger fonts under the UI ids, so
+// there an app gets 1-bit faces at the X3/X4 sizes instead: its boxes and text keep their proportions.
+#if CROSSINK_INK_LARGE_FONTS
+constexpr int LUA_SMALL_FONT_ID = INK_UI_8_FONT_ID;
+constexpr int LUA_UI_10_FONT_ID = INK_UI_10_FONT_ID;
+constexpr int LUA_UI_12_FONT_ID = INK_UI_12_FONT_ID;
+#else
+constexpr int LUA_SMALL_FONT_ID = SMALL_FONT_ID;
+constexpr int LUA_UI_10_FONT_ID = UI_10_FONT_ID;
+constexpr int LUA_UI_12_FONT_ID = UI_12_FONT_ID;
+#endif
+
 static int resolveFont(lua_State* L, int idx) {
   if (lua_type(L, idx) == LUA_TSTRING) {
     const char* str = lua_tostring(L, idx);
-    if (strcmp(str, "small") == 0 || strcmp(str, "small_font") == 0 || strcmp(str, "8") == 0) return SMALL_FONT_ID;
-    if (strcmp(str, "ui10") == 0 || strcmp(str, "ui_10") == 0 || strcmp(str, "10") == 0) return UI_10_FONT_ID;
-    if (strcmp(str, "ui12") == 0 || strcmp(str, "ui_12") == 0 || strcmp(str, "12") == 0) return UI_12_FONT_ID;
+    if (strcmp(str, "small") == 0 || strcmp(str, "small_font") == 0 || strcmp(str, "8") == 0) return LUA_SMALL_FONT_ID;
+    if (strcmp(str, "ui10") == 0 || strcmp(str, "ui_10") == 0 || strcmp(str, "10") == 0) return LUA_UI_10_FONT_ID;
+    if (strcmp(str, "ui12") == 0 || strcmp(str, "ui_12") == 0 || strcmp(str, "12") == 0) return LUA_UI_12_FONT_ID;
     if (strcmp(str, "noto10") == 0 || strcmp(str, "lexend10") == 0 || strcmp(str, "lexend_10") == 0) return NOTOSANS_10_FONT_ID;
     if (strcmp(str, "noto12") == 0 || strcmp(str, "lexend12") == 0 || strcmp(str, "lexend_12") == 0) return NOTOSANS_12_FONT_ID;
     if (strcmp(str, "noto14") == 0 || strcmp(str, "lexend14") == 0 || strcmp(str, "lexend_14") == 0 ||
@@ -749,9 +762,9 @@ static int resolveFont(lua_State* L, int idx) {
   // in the reader, so apps drew "?" for every character.
   int size = getOptInt(L, idx, 10);
   if (size == 0 || size >= 18) return NOTOSANS_16_FONT_ID;
-  if (size <= 8) return SMALL_FONT_ID;
-  if (size <= 10) return UI_10_FONT_ID;
-  if (size <= 12) return UI_12_FONT_ID;
+  if (size <= 8) return LUA_SMALL_FONT_ID;
+  if (size <= 10) return LUA_UI_10_FONT_ID;
+  if (size <= 12) return LUA_UI_12_FONT_ID;
   if (size <= 14) return NOTOSANS_14_FONT_ID;
   return NOTOSANS_16_FONT_ID;
 }
