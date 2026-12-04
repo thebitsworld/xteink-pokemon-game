@@ -54,6 +54,9 @@ constexpr int STARTER_BUTTON_ROW_HEIGHT_PX = 120;
 // The game's layout sizes are pixels for the 219 PPI X4; they follow the panel's density, so a row or a button keeps
 // its size in millimetres. R() and B() take the UI's corner radius and outline width (the argument is the old size).
 int S(const int px) { return px * inkUiTheme().ppi / 219; }
+// List artwork (icons, their column, the text after them): the X3/X4 keep their tuned pixel sizes, the Plus's 297 PPI
+// rows scale them with S so the art is the same size on paper.
+int A(const int px) { return inkUiTheme().ppi >= 280 ? S(px) : px; }
 int sideMargin() { return inkUiTheme().margin; }
 int R(const int) { return inkUiTheme().radius; }  // corner radius
 int B(const int) { return inkUiTheme().border; }  // outline width
@@ -4198,8 +4201,10 @@ void PokemonActivity::buildList(UiApp::ScreenType& screen) {
   const bool itemIconRows = screen_ == Screen::BagEvolution || screen_ == Screen::BagBalls ||
                             screen_ == Screen::BagMedicine || screen_ == Screen::BagMachine ||
                             screen_ == Screen::BattleBag || screen_ == Screen::BattleBalls;
-  props.sidePadding = static_cast<int16_t>(itemIconRows ? std::min(presentation.sidePadding, 88)
-                                                        : presentation.sidePadding);
+  // Scaled with the panel's density like the rows (A, the Plus only): the icons are too, so its 297 PPI rows hold art
+  // of the same size on paper as the X4's.
+  props.sidePadding = static_cast<int16_t>(itemIconRows ? A(std::min(presentation.sidePadding, 88))
+                                                        : A(presentation.sidePadding));
   // The art (or icon) is on the leading side only: the trailing side keeps a text row's padding, so subtitles
   // ("No. 004 - Caught") and names get the width the art does not use.
   props.endPadding = static_cast<int16_t>(std::min(presentation.sidePadding, 16));
@@ -5685,23 +5690,23 @@ void PokemonActivity::renderRowArt() {
       // stones (BagEvolution's rows) have art to draw here. Zero-count
       // stones are filtered from the list (Stage 19 follow-up), so the row
       // index isn't the stone slot directly - map it back first.
-      constexpr int itemSize = 32;
+      const int itemSize = A(32);
       pokemon::drawPokemonItemArt(renderer, static_cast<pokemon::EvolutionItem>(evolutionSlot + 1), false,
-                                  Rect{listBounds_.x + ROW_ICON_X + pokemon::pokemonCenteredOffset(80, itemSize),
+                                  Rect{listBounds_.x + A(ROW_ICON_X) + pokemon::pokemonCenteredOffset(A(80), itemSize),
                                        rowY + pokemon::pokemonCenteredOffset(rowHeight_, itemSize), itemSize, itemSize},
                                   false);
     } else if (bagItemId != 0) {
-      constexpr int itemSize = 32;
+      const int itemSize = A(32);
       pokemon::drawPokemonBagItemArt(
           renderer, bagItemId,
-          Rect{listBounds_.x + ROW_ICON_X + pokemon::pokemonCenteredOffset(80, itemSize),
+          Rect{listBounds_.x + A(ROW_ICON_X) + pokemon::pokemonCenteredOffset(A(80), itemSize),
                rowY + pokemon::pokemonCenteredOffset(rowHeight_, itemSize), itemSize, itemSize});
     } else if (screen_ == Screen::GymList) {
       const auto gymIndex = static_cast<uint8_t>(start + local + 1);
-      constexpr int trainerSize = 32;
+      const int trainerSize = A(32);
       pokemon::drawPokemonTrainerArt(
           renderer, gymIndex,
-          Rect{listBounds_.x + ROW_ICON_X + pokemon::pokemonCenteredOffset(80, trainerSize),
+          Rect{listBounds_.x + A(ROW_ICON_X) + pokemon::pokemonCenteredOffset(A(80), trainerSize),
                rowY + pokemon::pokemonCenteredOffset(rowHeight_, trainerSize), trainerSize, trainerSize});
     } else if (speciesId != 0) {
       // The 40x30 menu files are intentionally native-sized and GfxRenderer
@@ -5711,10 +5716,10 @@ void PokemonActivity::renderRowArt() {
       // (equals the old hardcoded +2 for a plain 64px row; keeps the icon
       // centered against the two-line text block on the taller 96px health
       // rows too instead of hugging the top).
-      constexpr int speciesIconH = 60;
+      const int speciesIconH = A(60);
       pokemon::drawPokemonSpeciesArt(
           renderer, speciesId, true,
-          Rect{listBounds_.x + ROW_ICON_X, rowY + pokemon::pokemonCenteredOffset(rowHeight_, speciesIconH), 80,
+          Rect{listBounds_.x + A(ROW_ICON_X), rowY + pokemon::pokemonCenteredOffset(rowHeight_, speciesIconH), A(80),
                speciesIconH});
     }
     if (showsPartyHealthRows()) {
@@ -5931,7 +5936,7 @@ void PokemonActivity::renderPartyRowHealth(const int rowY, const pokemon::Pokemo
   // starts right after it, both clearing the selection triangle now reserved
   // at the row's own left edge (markerInset=4) instead of squeezed in
   // between icon and text.
-  const int textX = listBounds_.x + 112;
+  const int textX = listBounds_.x + A(112);
   const int textRight = listBounds_.x + listBounds_.width - 8;
   constexpr int barH = 8;
 
@@ -6002,7 +6007,7 @@ void PokemonActivity::renderPartyRowHealth(const int rowY, const pokemon::Pokemo
 // species that can't learn this move at all, same as everywhere else in
 // this file that just silently omits inapplicable info.
 void PokemonActivity::renderPartyRowMachineCapability(const int rowY, const pokemon::PokemonRecord& record) {
-  const int textX = listBounds_.x + 112;
+  const int textX = listBounds_.x + A(112);
   const int textRight = listBounds_.x + listBounds_.width - 8;
 
   const int lineHeight1 = renderer.getLineHeight(UI_12_FONT_ID);
