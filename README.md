@@ -71,6 +71,8 @@ These are current X3 simulator captures using the artwork from `xteink-pokemon-s
 
 ## Download and install
 
+- [Install guide, web flasher and manual](https://thebitsworld.github.io/xteink-pokemon-game/) - install from the
+  browser over USB, the SD-card route for USB-locked readers, and a user manual for every screen
 - [Download from GitHub Releases](https://github.com/thebitsworld/xteink-pokemon-game/releases)
 
 Confirmed working on physical hardware on **Xteink X3**, **Xteink X4**, and **Xteink X4

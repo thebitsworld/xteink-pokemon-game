@@ -239,12 +239,83 @@ jobs:
           path: .pio/build/pokemon-x4-classic/firmware-x4-classic.bin
           if-no-files-found: error
 
+  # Metalio E-Ink4 Plus (ESP32-S31). Its platform (pioarduino 61.04.00-RC1, Arduino 4 / IDF 6.1) needs
+  # PlatformIO Core 6.2.0 exactly - 6.2.0.post1 drops the S31 platform - so this job pins its own core
+  # (from PyPI, not the pioarduino 6.1.19 fork the other jobs use) on its own runner and cache.
+  # Besides the app it uploads the bootloader and partition table: the web flasher's Full install
+  # (site/flash.html) writes all three. A failure here does not hold back the other readers' release.
+  build-metalio-plus:
+    if: ${{ !endsWith(github.ref_name, '-x4pro') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: "latest"
+          enable-cache: true
+
+      - name: Cache PlatformIO packages
+        uses: actions/cache@v4
+        with:
+          # Do not cache PlatformIO's Python virtual environment (see the other jobs).
+          path: |
+            ~/.platformio/packages
+            ~/.platformio/platforms
+          key: ${{ runner.os }}-platformio-py3.14-core6.2.0-release-pokemon-metalio-plus-${{ hashFiles('platformio.ini', 'platformio.local.example.ini') }}
+
+      - name: Install PlatformIO Core 6.2.0
+        run: |
+          uv pip install --system "platformio==6.2.0"
+          pio --version
+
+      - name: Build pokemon-metalio-plus firmware
+        env:
+          # See the matching comment on the pokemon-x3 build step above.
+          CROSSINK_RELEASE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('0.0.0-rc.{0}', github.run_number) }}
+        run: pio run -e pokemon-metalio-plus
+
+      - name: Verify and collect build output
+        run: |
+          set -euo pipefail
+          out=.pio/build/pokemon-metalio-plus
+          for f in firmware-metalio-plus.bin bootloader.bin partitions.bin; do
+            test -s "$out/$f"
+          done
+          # What the web flasher and scripts/metalio_plus/flash_plus.py require of the image.
+          test "$(grep -a -o 'CROSSPOINT-BOARD-V1:[^;]*;' "$out/firmware-metalio-plus.bin" | sort -u)" = 'CROSSPOINT-BOARD-V1:metalio_plus;'
+          test "$(grep -a -o 'CROSSPOINT-BOARD-V1:' "$out/firmware-metalio-plus.bin" | wc -l)" = 1
+          test "$(grep -a -o 'PLUS-WRITES:' "$out/firmware-metalio-plus.bin" | wc -l)" = 1
+          grep -q -a -F 'PLUS-WRITES:gauge=0;charger=0' "$out/firmware-metalio-plus.bin"
+          mkdir -p plus-dist
+          cp "$out/firmware-metalio-plus.bin" plus-dist/firmware-metalio-plus.bin
+          cp "$out/bootloader.bin" plus-dist/metalio-plus-bootloader.bin
+          cp "$out/partitions.bin" plus-dist/metalio-plus-partitions.bin
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firmware-metalio-plus
+          path: plus-dist/
+          if-no-files-found: error
+
   release:
-    needs: [build-x3-x4, build-x4-pro, build-x4-classic]
+    needs: [build-x3-x4, build-x4-pro, build-x4-classic, build-metalio-plus]
     # Manual (workflow_dispatch) runs stop after the builds above. The X3/X4
     # and X4 Classic builds may have been skipped on purpose (an -x4pro tag),
-    # not failed.
-    if: ${{ github.ref_type == 'tag' && !failure() && !cancelled() }}
+    # not failed. The Metalio Plus build is left out of the check: a release
+    # goes out without its files when it fails.
+    if: >-
+      ${{ github.ref_type == 'tag' && !cancelled()
+          && needs.build-x3-x4.result != 'failure'
+          && needs.build-x4-pro.result != 'failure'
+          && needs.build-x4-classic.result != 'failure' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -265,6 +336,12 @@ jobs:
         with:
           name: firmware-x4-classic
           path: build/pokemon-x4-classic
+
+      - uses: actions/download-artifact@v7
+        if: ${{ needs.build-metalio-plus.result == 'success' }}
+        with:
+          name: firmware-metalio-plus
+          path: build/pokemon-metalio-plus
 
       # The UI languages other than English/Vietnamese and hyphenation other than English/German, in the
       # one ZIP the reader unpacks by itself (src/LanguageBundle.h); it downloads it from
@@ -329,6 +406,19 @@ jobs:
           cp "$x4_pro_src" dist/firmware-x4-pro.bin
           cp "$x4_classic_src" dist/firmware-x4-classic.bin
 
+          # Metalio Plus, when its build succeeded: the app (versioned, -latest alias, OTA name) and the
+          # bootloader and partition table the web flasher's Full install writes with it.
+          plus=build/pokemon-metalio-plus
+          if [ -f "$plus/firmware-metalio-plus.bin" ]; then
+            cp "$plus/firmware-metalio-plus.bin" "dist/xteink-pokemon-metalio-plus-firmware-v${version}.bin"
+            cp "$plus/firmware-metalio-plus.bin" dist/xteink-pokemon-metalio-plus-firmware-latest.bin
+            cp "$plus/firmware-metalio-plus.bin" dist/firmware-metalio-plus.bin
+            cp "$plus/metalio-plus-bootloader.bin" dist/metalio-plus-bootloader.bin
+            cp "$plus/metalio-plus-partitions.bin" dist/metalio-plus-partitions.bin
+          else
+            echo "::warning::No Metalio Plus build: this release goes out without its files."
+          fi
+
           (cd dist && sha256sum ./*.bin | sed 's#\./##' > SHA256SUMS.txt)
           cat dist/SHA256SUMS.txt
           echo "version=${version}" >> "$GITHUB_OUTPUT"
@@ -370,6 +460,17 @@ jobs:
           if [ -f "dist/xteink-pokemon-x4-classic-firmware-v${version}.bin" ]; then
             assets+=("dist/xteink-pokemon-x4-classic-firmware-v${version}.bin")
           fi
+          plus=false
+          if [ -f "dist/xteink-pokemon-metalio-plus-firmware-v${version}.bin" ]; then
+            plus=true
+            # The bootloader and table go on pre-releases too: testers flash them with the web flasher's
+            # "My own files". They carry no version and are never what an OTA update looks for.
+            assets+=(
+              "dist/xteink-pokemon-metalio-plus-firmware-v${version}.bin"
+              dist/metalio-plus-bootloader.bin
+              dist/metalio-plus-partitions.bin
+            )
+          fi
           flags=(--latest)
           if [[ "${version}" == *-* ]]; then
             # Release candidate: pre-release, never "latest". Skip the
@@ -385,6 +486,12 @@ jobs:
               dist/firmware-x4-pro.bin
               dist/firmware-x4-classic.bin
             )
+            if [ "$plus" = true ]; then
+              assets+=(
+                dist/xteink-pokemon-metalio-plus-firmware-latest.bin
+                dist/firmware-metalio-plus.bin
+              )
+            fi
           fi
           gh release create "${{ github.ref_name }}" "${assets[@]}" \
             --title "${{ github.ref_name }}" \

@@ -67,9 +67,15 @@ is in git history (before 2026-10-08).
   value, never programmed; NVS has no VCOM key), and this firmware runs the hard-coded fallback 1700 mV
   (`CMD:BOARD`, test builds: "vcom set mv=1700 source=fallback"). Owner's choices: ble_chip outranks the old NVS key;
   cache the value read in NVS so the first frame is right; read-only (never AT+WDATA / AT+FLUSHDATA).
-- Web flasher for the Plus (owner asked, research done, not started): docs/development/metalio-e-ink4-plus.md
-  "Web flasher (plan)" - esptool-js 0.7.1 has the S31 and its stub; dpReader31 and WeeOS studied. Open owner
-  questions are listed there.
+- Public site + web flasher (2026-12-04, branch feat/flash-site, not merged, not pushed): `site/` = index, install,
+  flash (esptool-js web flasher for X3/X4, X4 Pro, X4 Classic and the Plus: Update / Full install / Restore / Back
+  up), locked (USB-locked Xteink: CrossPoint's Unlocker -> CrossInk -> SD update), manual. Static, no build step;
+  `node --test site/test/`; preview with `python -m http.server --directory site`. Deployed by
+  `.github/workflows/pages.yml` (needs Pages set to "GitHub Actions" in the repo settings), which copies the latest
+  release's firmware into `site/firmware/` (CORS). Not yet run against a real unit. release.yml now builds the Plus too
+  (`build-metalio-plus`, Core 6.2.0, its own job; a failure there does not block the release) and attaches the app,
+  `metalio-plus-bootloader.bin` and `metalio-plus-partitions.bin`; never run on GitHub yet. Details:
+  docs/development/metalio-e-ink4-plus.md "Web flasher".
 - Evening session, later (2026-12-03, merged into main and pushed): UI audit groups 2-6 done (two-line labels,
   chevrons on every row that opens something, "Lv N", Wi-Fi words, Desk labels, release notes for the fork with
   revision 2, Lua menu.lua spacing + 2048 safe area via `get_metrics().safe_*`, Plus scaling of the drawer,
@@ -471,7 +477,7 @@ is in git history (before 2026-10-08).
 ## Standing conventions
 
 - Commit locally; push, tag or release only when the user says so in that session. A `v*.*.*` tag push
-  builds the three firmwares (X3/X4, X4 Pro, X4 Classic) in CI and publishes a release (a hyphenated tag is a prerelease). Push with
+  builds the firmwares (X3/X4, X4 Pro, X4 Classic, Metalio Plus) in CI and publishes a release (a hyphenated tag is a prerelease). Push with
   `git -c credential.helper='!gh auth git-credential' push origin <ref>`; never run `gh auth setup-git`.
 - Code and docs in separate commits. Ask before design-level changes, with a proposal. Only format code
   you wrote (no clang-format installed: match the style). Run builds one at a time.

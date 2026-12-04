@@ -458,7 +458,26 @@ Quick owner-side checks that need no build: Bookerly (on the Plus card in /.font
 "Độ đậm chữ", and text anti-aliasing off - if AA off evens the text clearly, the grey edges are the larger share and 3
 moves up.
 
-### Web flasher (plan, not started)
+### Web flasher (built 2026-12-04, branch feat/flash-site; not yet run against a unit)
+
+- Done: `site/flash.html` (+ `site/js/flash-core.js`, `site/js/flasher.js`), esptool-js 0.7.1 vendored in
+  `site/vendor/esptool-js`, published with the rest of `site/` by `.github/workflows/pages.yml`. Owner's choices
+  (2026-12-04): both Full install and Update; the backup is optional (on by default, skipping it needs a "my
+  responsibility" tick) because VCOM is in the BLE chip, so Full install may blank nvs; Restore and Back up only too.
+- Full install writes one image 0x2000-0x10000 (bootloader, nvs blank, table, otadata seq 1 -> ota_0, phy_init
+  blank) and the app at 0x10000; 0x0-0x2000 is never written. Update needs the 0x8000 sector's MD5 to be ours.
+  Writes in ROM download mode (no stub; esptool-js `readFlash` is stub-only, so backups run the stub, and a write
+  after a backup goes through the stub). RTC WDT quieted as flash_plus.py; the super-watchdog is not touched yet.
+  Every write is checked with SPI_FLASH_MD5 (the ROM answers in ASCII hex; `normaliseMd5`).
+- Release assets: release.yml's `build-metalio-plus` job (PlatformIO Core 6.2.0 from PyPI, Python 3.14, the
+  default core dir on its own runner) attaches `firmware-metalio-plus.bin` (stable releases only, with the
+  versioned and -latest copies), `metalio-plus-bootloader.bin` and `metalio-plus-partitions.bin`; pages.yml copies
+  them next to the site. A failed Plus build leaves them out without stopping the release. Until the first release
+  with them, the page takes the three files from the user's disk.
+- To check on a unit: Back up only (time, file matches flash_plus.py's backup), Update on the owner's unit, then a
+  Full install on a unit restored to stock from its backup, then Restore.
+
+Research notes from before the build:
 
 - Feasible: esptool-js 0.7.1 (npm, Apache-2.0, 2026-11-02) has the ESP32-S31 target (chip id 32, detection by
   GET_SECURITY_INFO) and its stub. Studied: dpReader31 (dephia31.github.io/dpReader31; esptool-js bundle; full 16 MB

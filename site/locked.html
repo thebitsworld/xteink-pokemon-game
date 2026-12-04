@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Installing Xteink Pokémon Game on an Xteink reader whose USB flashing is locked: how to tell, and the SD-card route.">
+  <title>Locked readers · Xteink Pokémon Game</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <script src="assets/site.js"></script>
+</head>
+<body>
+<header class="site-header"><div class="inner">
+  <a class="brand" href="index.html"><img src="assets/logo.png" alt=""><span>Xteink Pokémon Game<small>Reader firmware</small></span></a>
+  <nav class="nav" aria-label="Main">
+    <a href="index.html">Home</a><a href="install.html">Install</a><a href="flash.html">Web flasher</a><a href="locked.html">Locked readers</a><a href="manual.html">Manual</a><a href="https://github.com/thebitsworld/xteink-pokemon-game">GitHub</a>
+  </nav>
+  <button class="theme-toggle" type="button" aria-label="Toggle dark mode">☾</button>
+</div></header>
+
+<main class="doc">
+  <nav class="toc" aria-label="On this page">
+    <a href="#what">What "locked" means</a>
+    <a href="#check">Is mine locked?</a>
+    <a href="#route">The route in</a>
+    <a href="#unlocker">Step 1: CrossInk or CrossPoint</a>
+    <a href="#switch">Step 2: this firmware</a>
+    <a href="#after">After that</a>
+    <a href="#rules">Rules for locked readers</a>
+    <a href="#help">If something goes wrong</a>
+  </nav>
+  <div class="doc-body">
+    <p class="eyebrow">Xteink X3 / X4 / X4 Pro</p>
+    <h1>Readers with locked USB</h1>
+    <p class="lead">Some Xteink readers leave the factory with flashing over USB switched off for good. They can still run this firmware: the way in is the reader's own update, then the SD card.</p>
+
+    <h2 id="what">What "locked" means</h2>
+    <p>The reader's chip has one-time fuses. On locked units they are set so that the chip refuses to be written over the USB cable (its USB download mode is disabled or restricted). This cannot be undone by any software. Units sold through third-party shops, and many X3 units sold in China, are affected; readers bought directly from Xteink usually are not.</p>
+    <p>A locked reader still takes new firmware from inside: through its update menu (over Wi-Fi) and, once a firmware like this one runs, from the SD card. That is the route below.</p>
+    <p>The Metalio E-Ink4 Plus has no such lock; use the <a href="flash.html?device=metalio-plus">web flasher</a>.</p>
+
+    <h2 id="check">Is mine locked?</h2>
+    <ol class="steps">
+      <li>Power the reader on, wake it and connect it with a USB-C <b>data</b> cable.</li>
+      <li>Open the <a href="flash.html">web flasher</a> in Chrome or Edge, pick your model and press <b>Connect</b>.</li>
+      <li>If the reader is not in the list, try another cable, another USB port and closing other serial programs first. Only then assume it is locked.</li>
+      <li>If it is in the list but the page stops with <i>Secure Download Mode</i> or <i>USB is disabled</i>, it is locked. Nothing has been written.</li>
+    </ol>
+
+    <h2 id="route">The route in</h2>
+    <div class="grid">
+      <div class="card"><span class="tag">Step 1</span><h3>Install CrossInk or CrossPoint</h3><p>With CrossPoint's <b>Xteink Unlocker</b>, which feeds the firmware to the stock reader's own update check over Wi-Fi.</p></div>
+      <div class="card"><span class="tag">Step 2</span><h3>Switch to this firmware</h3><p>Copy this firmware's <code>.bin</code> to the SD card and install it from that firmware's SD Card Firmware Update.</p></div>
+      <div class="card"><span class="tag">From then on</span><h3>Update over Wi-Fi or SD</h3><p>This firmware keeps both update paths, so the reader never needs the cable.</p></div>
+    </div>
+    <p class="muted">Why two steps: the Unlocker officially supports only CrossPoint and CrossInk, and CrossPoint warns that other firmware sent through it may leave a locked reader with no way out. This firmware is built on CrossInk and installs cleanly from it.</p>
+
+    <h2 id="unlocker">Step 1: install CrossInk or CrossPoint with the Unlocker</h2>
+    <ol class="steps">
+      <li>On a computer with Wi-Fi, open <a href="https://crosspointreader.com/#unlock-tool">crosspointreader.com → Xteink Unlocker</a> and follow its instructions. It runs a small Wi-Fi hotspot and update server on the computer; the reader, still on Xteink's firmware, joins that hotspot and takes the firmware as if it were an official update.</li>
+      <li>Choose <b>CrossInk</b> (closest to this firmware) or <b>CrossPoint</b>. Do not choose anything else for a locked reader.</li>
+      <li>Wait until the reader restarts into CrossInk or CrossPoint.</li>
+    </ol>
+    <details>
+      <summary>The Unlocker does not reach the reader</summary>
+      <ul>
+        <li>The hotspot has to be 2.4 GHz with WPA2 (the readers do not join 5 GHz or WPA3-only networks).</li>
+        <li>On Windows, run the Unlocker as administrator; a VPN or a strict firewall can block the reader from reaching it.</li>
+        <li>Users have reported that Windows' Internet Connection Sharing service can hold the port the Unlocker needs. If it reports a port or socket error, look at <a href="https://github.com/crosspoint-reader/crosspoint-reader/issues?q=unlocker">CrossPoint's issue tracker</a>: the Unlocker is their tool, and they support it.</li>
+      </ul>
+    </details>
+
+    <h2 id="switch">Step 2: switch to this firmware from the SD card</h2>
+    <ol class="steps">
+      <li>Download the firmware for your model from <a href="install.html#downloads">Downloads</a>: X3 and X4 share one file, X4 Pro and X4 Classic each have their own.</li>
+      <li>Copy the <code>.bin</code> to the <b>root</b> of the reader's SD card (power the reader off and use a card reader, or use CrossInk's <b>File Transfer</b> from a browser). Do not format the card or delete any folder.</li>
+      <li>On the reader open <b>Settings → System → SD Card Firmware Update</b>, pick the file and confirm. The updater checks that the file matches the chip before it writes.</li>
+      <li>The reader restarts into this firmware. Copy the <a href="install.html#artwork">Pokémon artwork</a> to the card.</li>
+    </ol>
+    <p class="muted">Coming from CrossPoint: CrossPoint's SD-card update works the same way in spirit; if its menus differ, install CrossInk from the SD card first, then this firmware.</p>
+
+    <h2 id="after">After that</h2>
+    <ul>
+      <li>Updates: <b>Settings → System → Updates → Check for Updates</b> over Wi-Fi, or the SD card as in step 2.</li>
+      <li>Your books, reading progress and Pokémon save are kept through every update.</li>
+    </ul>
+
+    <h2 id="rules">Rules for locked readers</h2>
+    <div class="notice warn">
+      <strong>The cable will never rescue a locked reader.</strong>
+      <ul style="margin:6px 0 0">
+        <li>Only install firmware that itself offers an SD-card or Wi-Fi update. A firmware without one leaves the reader stuck on it for good.</li>
+        <li>Never pull the battery or power during an update; let the reader restart by itself.</li>
+        <li>Keep exactly one firmware <code>.bin</code> on the card, the one you mean to install.</li>
+        <li>X3/X4 and X4 Pro/X4 Classic files are different chips and are refused, but the X4 Pro and X4 Classic share a chip: pick between those two with care.</li>
+      </ul>
+    </div>
+
+    <h2 id="help">If something goes wrong</h2>
+    <ul>
+      <li><b>The reader hangs or restarts in a loop after an update:</b> press and release <b>Reset</b> (the small hole), then hold <b>Power</b> for a few seconds. If it keeps looping, give it a minute: after failed starts the reader can go back to the version it ran before.</li>
+      <li><b>"Firmware is for a different device":</b> the file is for the other chip. Nothing was written; download the right one.</li>
+      <li><b>Still stuck:</b> <a href="https://github.com/thebitsworld/xteink-pokemon-game/issues">open an issue</a> with your model, where you bought it and what the screen shows. A <code>crash_report.txt</code> in the card's root helps.</li>
+    </ul>
+  </div>
+</main>
+
+<footer class="site-footer"><div class="inner">
+  <p>The Xteink Unlocker is CrossPoint Reader's tool, not part of this project. Unofficial fan project, not affiliated with Xteink. Flashing is done at your own risk.</p>
+  <p><a href="https://github.com/thebitsworld/xteink-pokemon-game">Source on GitHub</a></p>
+</div></footer>
+</body>
+</html>
