@@ -1,8 +1,16 @@
-## [Unreleased]
+## [2.4.0] - 2026-12-04
+
+> **New and not yet tried with many headphones:** Bluetooth headphones on the Metalio Plus go through its own Bluetooth audio chip, whose older firmware may not support them. If yours do not connect, please open an issue with the headphones' name.
+>
+> 🇻🇳 Tai nghe Bluetooth trên Metalio Plus là tính năng mới, chưa thử với nhiều loại tai nghe; chip âm thanh của một số máy có firmware cũ có thể không hỗ trợ. Nếu tai nghe của bạn không kết nối được, hãy mở issue kèm tên tai nghe.
 
 ### New
 
 - **Bluetooth headphones on the Metalio Plus** (Settings → System → Device → Bluetooth headphones): search, tap to connect, and read aloud and the AI's answers play in the headphones (16 kHz mono, through the Plus's Bluetooth audio chip). The last headphones reconnect at start-up; when they disconnect, sound goes back to the speaker.
+
+### Fixed
+
+- Web flasher, Metalio Plus: installs and updates through the chip's ROM work (they failed with "status 1,5" or "1,6"), the partition table check no longer takes a unit already on this firmware's table for another firmware's, and the Plus restarts by itself after an install, update, restore or backup.
 
 ## [2.3.1] - 2026-12-04
 
