@@ -245,7 +245,12 @@ async function verifyWrites(loader, files) {
   }
 }
 
+// esptool-js keeps the stub's 16 KB write blocks even when no stub runs; the ROM loader takes 1 KB blocks (esptool's
+// ESPLoader.FLASH_WRITE_SIZE) and refuses bigger ones with "status 1,5" (invalid message), as the S31 did.
+const ROM_FLASH_WRITE_SIZE = 0x400;
+
 async function writeFiles(loader, files) {
+  if (loader.IS_STUB !== true) loader.FLASH_WRITE_SIZE = ROM_FLASH_WRITE_SIZE;
   const total = files.reduce((sum, f) => sum + f.data.length, 0);
   let before = 0;
   for (const [index, file] of files.entries()) {
@@ -256,9 +261,9 @@ async function writeFiles(loader, files) {
       flashFreq: 'keep',
       flashSize: 'keep',
       eraseAll: false,
-      // The S31's ROM loader takes FLASH_DEFL_BEGIN only with the ROM's extra "encrypted" word, which esptool-js adds
-      // for S2/S3/C3/C2 alone ("Failed to enter compressed flash mode ... status 1,5"); FLASH_BEGIN gets it for every
-      // ROM. So writes through the ROM go uncompressed; after the stub ran (a backup) they compress.
+      // Through the ROM, uncompressed: esptool-js adds the ROM's "encrypted" word to FLASH_DEFL_BEGIN only for
+      // S2/S3/C3/C2, while FLASH_BEGIN carries it for every ROM (as esptool's flash_begin). After the stub ran (a
+      // backup) writes compress.
       compress: loader.IS_STUB === true,
       reportProgress: (_i, written, size) => {
         progress(t('write.progress', { n: index + 1, count: files.length }), before + (written / size) * file.data.length, total);
