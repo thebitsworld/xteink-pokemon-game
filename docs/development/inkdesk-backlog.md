@@ -103,6 +103,31 @@ docs/development/metalio-e-ink4-plus.md lists them as left out; the vendor firmw
 - [ ] **Vendor log files in the Library**: the Plus's card root has `crash_unknown*.txt`, `metalio_logs`, `opds` from
       the vendor firmware; add them to the scan's firmware files (`isLibraryResourceFile`).
 
+## 5. From other Metalio firmwares (Mikeung/metalio-4plus-firmware and its credits; researched 2026-12-04)
+
+Display fixes are in docs/development/metalio-e-ink4-plus.md ("Uneven text"). Features worth borrowing, with where
+they live and a rough size. Licences: Mikeung, CloudZao, bartiprime, EchoPoint and eFlower are MIT (keep notices);
+kiikoread only its SPDX-tagged Apache-2.0 files; epdiy LGPL-3.0; mogo-e4p (non-commercial after rc93) and dpReader
+(own licence) ideas only.
+
+- Kindle-style text weight: coverage gain + stroke widening when glyphs are drawn (Mikeung `ttf_font.c:119-128`,
+  `:441-456`). Medium. Also helps the uneven-text problem.
+- Sleep screen with clock, battery and % read; a photo mode from `/Screensavers` (Mikeung `main/sleepui.c`).
+  Small to medium.
+- Telex/VNI on-screen keyboard (Mikeung `main/keyboard.c`; also in section 2). Medium.
+- OTA from a JSON manifest with SHA-256, `POST /ota` on the web page (Mikeung `main/otaupd.c`). Medium.
+- KOReader-style partial-MD5 book IDs for sync compatibility (Mikeung `main/docmd5.c`). Small.
+- Progressive JPEG decoding (Mikeung `prog_jpeg.c`, ported from FreeInk). Medium.
+- Button gesture classifier and Bluetooth remote button maps (Mikeung `button_classifier.c`, `btnmap.c`, `bt_hid.c`).
+  Small to medium.
+- One-way OneDrive sync by device code (Mikeung `main/onedrive.c`, `mirror*.c`). Large.
+- Push books through a web portal by a device code `XXXX-XXXX` (Mikeung `portal_client.c`, `devcode.c`). Large, needs
+  a server.
+- Refresh policy by purpose and a "normalize" pass after overlays close (mogo-e4p, ideas only).
+- Audiobooks and Bluetooth headphones (EchoPoint, MIT); Vietnamese read-aloud framing (eFlower, MIT).
+- Vocabulary app with FSRS scheduling and offline pronunciation (thingsos-vocab, Apache-2.0) - a Lua app idea.
+- USB MSC (kiikoread, Apache-2.0 files only) - we already have USB Drive.
+
 ## Suggested order
 
 1. Vietnamese legacy TXT encodings (small, on the device already).

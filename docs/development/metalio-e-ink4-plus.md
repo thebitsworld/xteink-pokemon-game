@@ -372,6 +372,82 @@ cap, full diacritics, no greeting, CJK only romanised (the UI fonts have no CJK)
   - On the unit: page turn by A3R 1.4-1.5 s (A3 0.8 s), menu open in a book 0.77 s (A3), menu close one clean,
     Home and tabs 0.6-0.8 s. Not yet judged by eye. Flash 94.3%.
 
+### Uneven text: what the vendor and other public firmwares do (research 2026-12-04; nothing built yet)
+
+Owner's report the same morning: A3R page turns still leave unevenly dark text, and even a full refresh is often not
+evenly black. Owner approved building steps 1 and 2 below as one test build with a switch between A3/A3R and GL16.
+
+Where we differ (code read, not measured):
+- Page turns run A3/A3R and the clean pass runs `E0470_CLEAN_WAVEFORM`, both self-built from the potential model
+  (`EpdiyLcd/src/e0470/e0470_epaper_waveform.c` ~283-420); the clean table drives only 1 tick past each rail
+  (`E0470_CLEAN_PAST 1`). Only pixels that change are driven, so a stroke landing on last page's black gets no new
+  black drive and fades over 12-13 turns (the owner's clean-every-page test). The black "top-up" drives n white then
+  n black ticks (net zero), which is weak.
+- 2-bit glyph greys map to 0/6/8/15 (`EpdiyLcd.cpp` ~779-785): 6 and 8 sit close and their real darkness depends on
+  waveform accuracy, temperature, VCOM and history - thin fonts are mostly edge pixels, so they show it most. A
+  secondary cause: the black cores fade too without an equalising drive.
+- Real manufacturer tables are already in the repo, unused: `EpdiyLcd/src/e0470/waveforms/gc16.h`, `gl16.h`,
+  `gray8_gl16.h` (built as `E0470_FULL_WAVEFORM` / `E0470_GRAY8_WAVEFORM`).
+
+Vendor firmware (CloudZao/Metalio-E-INK4-Plus, MIT, ESP-IDF):
+- Real 25 C tables (`my_waveform.c`: GC16/GL16 48 ticks, DU 20, trimmed 36/37-tick variants, `e0470_gray8_gl16`).
+- `MODE_EQUALIZE_BLACK` on every ordinary draw (`epd_refresh.cc:357-359`; `lut.c:537-544` `equalize_black_phase`):
+  every pixel whose target is pure black (0), black->black included, gets the white->black transition's black drive,
+  over the whole screen.
+- Black->black always gets extra black: DU +4 final ticks (`complete_du_build`, `short_du_build`); GL16 to black
+  drops the white drives and adds 4 black ticks (`lut.c:461-473` `gl16_changed_phase`); white->white +1 white tick
+  (`gl16_white_tick`).
+- AA reader text on the gray8 table (`epd_refresh.cc:234-240`).
+- Page turn: DU wipe strip then GL, or GL16 + equalize black; full GC16 after N partials AND >= 60 s
+  (`epd_refresh.cc:673-676`, `config.h:132`); GC16 to white before a new screen (`FullRefreshBeforeFrame`).
+- One temperature band 0-50 C (as ours). VCOM from the BLE chip record, else 1200 mV. Reading font MiSans 40 px
+  (~9.7 pt at 297 PPI, a fairly heavy sans).
+
+Mikeung/metalio-4plus-firmware (MIT app code, ESP-IDF 6.1, epdiy 2.1.3 LGPL, Vietnamese UI, 0.9.1, updated 2026-12-03;
+its own table: otadata 0xf000, ota_0 0x20000):
+- Tables byte-identical to the vendor's (`work-gd1/panel/waveform_stock.h`), assembled in `main/metalio_waveform.c:13-60`.
+- Page turn = GL16 trimmed to 37 ticks (`wf_trim`, ported from FreeInk's `my_waveform_trim`) then
+  `wf_gl16_clean_diff` (`metalio_waveform.c:166-234`, after bartiprime's `gl16_changed_phase`): 0->0 drops white drives
+  and keeps 4 black ticks at the end (equalise black inside the table); every transition to black drives black only,
+  white->black keeps the full 18 black drives; grey held at the same level is not driven (covers do not flash);
+  white->white +1 white tick (`wf_gl16_white_tick`, :153). Menus DU 20 ticks (:244), typing DU-8 (:309), both keep 4
+  black ticks for 0->0. Call sites: `tiles_skel_main.c:1261-1265`, `display_epd.c:325-327`.
+- Full GC16 48 ticks every 10 turns (`reader.h:37` `READER_FULL_REFRESH_EVERY 10`, user-settable, 0 = off;
+  `reader.c:1006-1022`) and `epd_clear()` + GC16 on the first draw after wake (`display_epd.c:192-208`).
+- Fixed 25 C (`display_epd.c:30`), fixed VCOM 1200 mV (`panel_power.h:25`, `panel_power.c:389-394`).
+- Text: stb_truetype 16 greys; the weight setting multiplies grey coverage x1.5-1.9 (`WEIGHT_GAIN16 {16,24,24,30}`)
+  and widens horizontal strokes by ~glyph height/40 or /22 px, like FreeType/Kindle emboldening
+  (`ttf_font.c:119-128`, `:441-456`).
+
+Other sources from its credits:
+- FreeInk SDK branch `feat/metalio-eink4-plus` (MIT, our SDK's upstream): `libs/hardware/BoardMetalioEInk4Plus/src/
+  waveform/` (`my_waveform.c`, `my_waveform_trim.c`, `my_gray8_gc16.h`, `my_gray8_gl16.h`, `LICENSE.gray8` - read its
+  licence first). Our vendored SDK does not have this branch: the most direct thing to bring over.
+- bartiprime/metalio-crosspoint-public (MIT, CrossPoint on the Metalio, closest architecture): `gl16_changed_phase`,
+  `idf/components/metalio_driver/display/` (`highlevel.c`, `epd_board_metalio_eink4_plus.c`, `builtin_waveforms.c`).
+- chopper1026/mogo-e4p (ideas only: non-commercial since v0.3.3-rc93): a "normalize" pass re-driving the whole
+  screen after a panel over text closes (`main/book/reader_present.c:138-147`); refresh policy by purpose
+  (`main/display/display_refresh_policy.c`: READER_TEXT / BODY / CLEANUP / RESTORE / NORMALIZE); periodic GC16 48.
+- epdiy upstream / LilyGo T5 4.7" (ED047 family): ghosting cleared with `epd_clear()` / `epd_clear_area_cycles`;
+  `epd_hl_update_screen` drives changed pixels only - the weakness the vendor's equalise black fixes.
+- Tenor: same A3 model, clean every 6 pages and on dialogs, no black-fade fix.
+
+Fix plan, in order (all sources agree on 1-2):
+1. Page turns on the real GL16 trimmed to 37 ticks + the clean_diff edits (0->0 four black ticks, transitions to black
+   drive black only, white->black full 18, grey held undriven, white->white +1). From FreeInk's waveform branch and
+   Mikeung/bartiprime's edits (MIT). Expected: even black between pages, faster than A3R. Add a setting/test command to
+   switch A3/A3R <-> GL16 for an A/B on the same page after ~15 turns (photos, fixed angle and light).
+2. Full refresh on the real GC16 48 ticks every N turns (default 10, vendor also >= 60 s) and on wake, replacing the
+   self-built clean table.
+3. AA text edges: the gray8 table (check `LICENSE.gray8`), or wider grey levels than 6/8 measured by L*, plus a
+   Kindle-style weight (coverage gain + stroke widening) when drawing .cpfont glyphs.
+4. Whole-screen equalise black as the vendor's `MODE_EQUALIZE_BLACK` if 1 is not enough (DC imbalance: pair it with
+   periodic GC16).
+5. VCOM 1200 vs 1700 A/B (vendor and Mikeung default 1200; the owner's measured kick-back is 1680).
+Quick owner-side checks that need no build: Bookerly (on the Plus card in /.fonts/Bookerly, 8-40 pt), a heavier
+"Độ đậm chữ", and text anti-aliasing off - if AA off evens the text clearly, the grey edges are the larger share and 3
+moves up.
+
 ### Web flasher (plan, not started)
 
 - Feasible: esptool-js 0.7.1 (npm, Apache-2.0, 2026-11-02) has the ESP32-S31 target (chip id 32, detection by
