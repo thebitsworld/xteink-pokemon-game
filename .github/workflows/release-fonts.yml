@@ -1,0 +1,128 @@
+name: Fonts
+
+# Builds the SD-card fonts (lib/EpdFont/scripts/sd-fonts.yaml) and publishes them as a release of
+# thebitsworld/xteink-pokemon-fonts, a release-only repo. Every family is built at the X3/X4 sizes and
+# the Metalio Plus's sizes (size_profiles.plus); one release folder holds all .cpfont files, fonts.json
+# (X3/X4) and fonts-plus.json (Plus), and a ZIP per family and device for copying to the SD card.
+#
+# The release tag is sd-fonts-m<manifest>-b<cpfont>, the folder the firmware reads its catalog from
+# (FontDownloadActivity.h). A rebuild with the same format versions replaces that release's files.
+#
+# Needs the secret FONTS_REPO_TOKEN: a fine-grained token with Contents read/write on
+# thebitsworld/xteink-pokemon-fonts (GITHUB_TOKEN cannot write to another repo).
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Comma-separated families to build (empty = all). Publishing a partial build replaces only those files."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fonts
+  cancel-in-progress: false
+
+env:
+  FONTS_REPO: thebitsworld/xteink-pokemon-fonts
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install the font tools
+        run: python -m pip install -r lib/EpdFont/scripts/requirements.txt
+
+      - name: Cache downloaded source fonts
+        uses: actions/cache@v4
+        with:
+          path: |
+            lib/EpdFont/scripts/downloaded_fonts
+            lib/EpdFont/scripts/instanced_fonts
+          key: sd-font-sources-${{ hashFiles('lib/EpdFont/scripts/sd-fonts.yaml') }}
+          restore-keys: sd-font-sources-
+
+      - name: Release tag
+        id: tag
+        run: |
+          cd lib/EpdFont/scripts
+          tag=$(python -c 'from cpfont_version import CPFONT_VERSION as b, FONTS_MANIFEST_VERSION as m; print(f"sd-fonts-m{m}-b{b}")')
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Release tag: $tag"
+
+      - name: Build fonts, ZIPs and manifests
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          args=(--output-dir dist --clean --manifest
+                --base-url "https://github.com/${FONTS_REPO}/releases/download/${{ steps.tag.outputs.tag }}/"
+                --jobs 4 --timeout 1800)
+          if [ -n "$ONLY" ]; then args+=(--only "$ONLY"); fi
+          python lib/EpdFont/scripts/build-sd-fonts.py "${args[@]}"
+
+      - name: Check the output
+        run: |
+          set -euo pipefail
+          test -s dist/fonts.json
+          test -s dist/fonts-plus.json
+          python - <<'EOF'
+          import json
+          for name, sizes in (("fonts.json", None), ("fonts-plus.json", {16, 18, 20, 22, 24, 26, 28, 32})):
+              data = json.load(open(f"dist/{name}"))
+              assert data["families"], name
+              for family in data["families"]:
+                  got = {int(f["name"].rsplit("_", 1)[1].split(".")[0]) for f in family["files"]}
+                  if sizes is not None:
+                      assert got == sizes, (name, family["name"], sorted(got))
+              print(name, len(data["families"]), "families")
+          EOF
+          ls dist/*.zip | wc -l
+          du -sh dist
+
+      - name: Collect the release files
+        run: |
+          mkdir release
+          cp dist/*/*.cpfont dist/*.zip dist/fonts.json dist/fonts-plus.json release/
+          (cd release && sha256sum fonts.json fonts-plus.json *.zip > SHA256SUMS)
+          ls release | wc -l
+
+      - name: Publish to the fonts repo
+        env:
+          GH_TOKEN: ${{ secrets.FONTS_REPO_TOKEN }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::FONTS_REPO_TOKEN is not set; the built files are in the workflow artifact only."
+            exit 1
+          fi
+          notes="SD-card fonts for Xteink Pokemon Game (manifest v${TAG#sd-fonts-m}). Built from ${GITHUB_REPOSITORY}@${GITHUB_SHA::9}.
+          fonts.json: X3/X4 (8-20 pt). fonts-plus.json: Metalio Plus (16-32 pt).
+          Copy a family's ZIP to the SD card and unzip it there, so its folder sits in /fonts/ or /.fonts/."
+          if gh release view "$TAG" --repo "$FONTS_REPO" > /dev/null 2>&1; then
+            gh release edit "$TAG" --repo "$FONTS_REPO" --notes "$notes"
+          else
+            gh release create "$TAG" --repo "$FONTS_REPO" --title "SD-card fonts ($TAG)" --notes "$notes" --latest
+          fi
+          # Upload in batches: one gh call per file would take hours, one call for ~400 files may time out.
+          find release -type f -print0 | xargs -0 -n 40 gh release upload "$TAG" --repo "$FONTS_REPO" --clobber
+
+      - name: Keep the manifests as an artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sd-font-manifests
+          path: |
+            dist/fonts.json
+            dist/fonts-plus.json
+          retention-days: 14
+          if-no-files-found: ignore

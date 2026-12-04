@@ -68,8 +68,30 @@ def load_family_metadata_from_yaml(yaml_path: Path) -> dict[str, dict[str, str]]
         metadata[name] = {
             "description": family.get("description", name),
             "languages": family.get("languages", ""),
+            "sizes": family.get("sizes", []),
         }
+    global SIZE_PROFILES
+    SIZE_PROFILES = {
+        profile_name: list(profile.get("sizes", []))
+        for profile_name, profile in (config.get("size_profiles") or {}).items()
+    }
     return metadata
+
+
+# xteink-pokemon: extra size sets from sd-fonts.yaml's size_profiles. A manifest
+# for one profile lists only that profile's sizes; "default" lists each
+# family's own sizes. None (no --size-profile) lists every file found.
+SIZE_PROFILES: dict[str, list[int]] = {}
+
+
+def allowed_sizes(family_name: str, size_profile: str | None) -> set[int] | None:
+    if size_profile is None:
+        return None
+    if size_profile == "default":
+        return set(FAMILY_METADATA.get(family_name, {}).get("sizes", []))
+    if size_profile not in SIZE_PROFILES:
+        raise SystemExit(f"ERROR: unknown size profile '{size_profile}'")
+    return set(SIZE_PROFILES[size_profile])
 
 
 def read_cpfont_styles(filepath: Path) -> list[str]:
@@ -157,13 +179,24 @@ def scan_cpfont_files(input_dir: Path) -> dict[str, list[Path]]:
 
 
 def build_manifest(
-    families: dict[str, list[Path]], base_url: str
+    families: dict[str, list[Path]], base_url: str, size_profile: str | None = None
 ) -> dict:
     """Build the manifest dict from discovered font families."""
     manifest_families = []
 
     for family_name in sorted(families.keys()):
         files = families[family_name]
+        allowed = allowed_sizes(family_name, size_profile)
+        if allowed is not None:
+            files = [p for p in files if int(parse_filename(p.name)[1]) in allowed]
+            missing = allowed - {int(parse_filename(p.name)[1]) for p in files}
+            if missing:
+                raise SystemExit(
+                    f"ERROR: {family_name}: no file for size(s) {sorted(missing)} "
+                    f"in profile '{size_profile}'"
+                )
+        if not files:
+            continue
 
         # Read styles from the first file (all files in a family have the
         # same styles since they're generated from the same source fonts).
@@ -182,7 +215,7 @@ def build_manifest(
         languages = metadata.get("languages", "")
 
         file_entries = []
-        for filepath in sorted(files, key=lambda p: p.name):
+        for filepath in sorted(files, key=lambda p: int(parse_filename(p.name)[1])):
             file_entries.append(
                 {
                     "name": filepath.name,
@@ -232,7 +265,15 @@ def main():
         default=None,
         help="Path to sd-fonts.yaml to load family display metadata (default: use family name)",
     )
+    parser.add_argument(
+        "--size-profile",
+        default=None,
+        help="List only one size set: 'default' (each family's sizes) or a size_profiles name "
+        "from --descriptions-from (default: every file found)",
+    )
     args = parser.parse_args()
+    if args.size_profile and not args.descriptions_from:
+        parser.error("--size-profile needs --descriptions-from")
 
     input_dir = Path(args.input)
     if not input_dir.is_dir():
@@ -265,7 +306,7 @@ def main():
     for name, files in sorted(families.items()):
         print(f"  {name}: {len(files)} files")
 
-    manifest = build_manifest(families, base_url)
+    manifest = build_manifest(families, base_url, args.size_profile)
 
     output_path = Path(args.output)
     output_path.parent.mkdir(parents=True, exist_ok=True)

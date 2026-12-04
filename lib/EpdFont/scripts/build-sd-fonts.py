@@ -38,6 +38,7 @@ import threading
 import time
 import socket
 import urllib.request
+import zipfile
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
@@ -344,7 +345,7 @@ def build_family(
 
     styles = family.get("styles", {})
     intervals = patched_intervals(str(family["intervals"]))
-    sizes = ",".join(str(s) for s in family["sizes"])
+    sizes = ",".join(str(s) for s in family.get("build_sizes", family["sizes"]))
 
     # Resolve all font file paths (downloads as needed)
     try:
@@ -438,31 +439,64 @@ def build_family(
         return name, False, str(e)
 
 
-def package_family(output_base: Path, family: dict) -> Path:
-    """Create ``<Family>.zip`` containing the matching ``<Family>/`` folder."""
+def load_size_profiles(config: dict) -> dict[str, dict]:
+    """Return the config's extra size profiles (xteink-pokemon), checked."""
+    profiles = config.get("size_profiles") or {}
+    for name, profile in profiles.items():
+        sizes = profile.get("sizes")
+        if not sizes or not all(isinstance(s, int) and 0 < s < 256 for s in sizes):
+            raise ValueError(f"size profile '{name}': sizes must be a list of point sizes 1-255")
+        if not profile.get("manifest") or not profile.get("zip_suffix"):
+            raise ValueError(f"size profile '{name}': needs 'manifest' and 'zip_suffix'")
+    return profiles
+
+
+def build_sizes_for(family: dict, profiles: dict[str, dict]) -> list[int]:
+    """Every size a family is built at: its own set plus every profile's set."""
+    sizes = set(family["sizes"])
+    for profile in profiles.values():
+        sizes.update(profile["sizes"])
+    return sorted(sizes)
+
+
+def package_family(output_base: Path, family: dict, sizes=None, suffix: str = "") -> Path:
+    """Create ``<Family><suffix>.zip`` holding ``<Family>/`` with only the given sizes.
+
+    ``sizes`` defaults to the family's own set. Profiles (xteink-pokemon) package
+    their own sets from the same family folder, so the folder may hold more files
+    than one ZIP takes.
+    """
     family_name = family["name"]
     family_dir = output_base / family_name
     if not family_dir.is_dir():
         raise FileNotFoundError(f"Expected generated family directory: {family_dir}")
 
-    expected_files = len(family.get("sizes", []))
+    wanted = list(sizes if sizes is not None else family.get("sizes", []))
+    expected_built = len(family.get("build_sizes", family.get("sizes", [])))
     generated_files = list(family_dir.glob("*.cpfont"))
-    if len(generated_files) != expected_files:
+    if len(generated_files) != expected_built:
         raise RuntimeError(
-            f"{family_name}: expected {expected_files} .cpfont files, "
+            f"{family_name}: expected {expected_built} .cpfont files, "
             f"found {len(generated_files)}; rerun with --clean to remove stale output"
         )
 
-    archive_base = output_base / family_name
-    return Path(
-        shutil.make_archive(
-            str(archive_base), "zip", root_dir=str(output_base), base_dir=family_name
-        )
-    )
+    members = []
+    for size in wanted:
+        path = family_dir / f"{family_name}_{size}.cpfont"
+        if not path.is_file():
+            raise FileNotFoundError(f"{family_name}: missing {path.name}")
+        members.append(path)
+
+    archive = output_base / f"{family_name}{suffix}.zip"
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for path in members:
+            zf.write(path, arcname=f"{family_name}/{path.name}")
+    return archive
 
 
 def generate_manifest(
-    config_path: Path, output_base: Path, base_url: str, manifest_path: Path
+    config_path: Path, output_base: Path, base_url: str, manifest_path: Path,
+    size_profile: str | None = None,
 ):
     """Generate fonts.json manifest from config + built output.
 
@@ -483,12 +517,14 @@ def generate_manifest(
 
     if config_path.exists():
         cmd.extend(["--descriptions-from", str(config_path)])
+        # xteink-pokemon: list only the sizes of one set (the family's own, or a profile's).
+        cmd.extend(["--size-profile", size_profile or "default"])
 
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode != 0:
         print(f"ERROR: Manifest generation failed:\n{result.stderr}", file=sys.stderr)
-        return
+        sys.exit(1)
     print(result.stdout, end="")
     print(f"Manifest written: {manifest_path}")
 
@@ -579,6 +615,14 @@ def main():
             print("ERROR: no matching families after --only filter", file=sys.stderr)
             sys.exit(1)
 
+    try:
+        size_profiles = load_size_profiles(config)
+    except ValueError as error:
+        print(f"ERROR: invalid font config: {error}", file=sys.stderr)
+        sys.exit(1)
+    for family in families:
+        family["build_sizes"] = build_sizes_for(family, size_profiles)
+
     config_errors = validate_config(families)
     if config_errors:
         print("ERROR: invalid font config:", file=sys.stderr)
@@ -648,6 +692,12 @@ def main():
                 archive = package_family(output_base, family)
                 packaged_archives.append(archive)
                 print(f"  ZIP: {archive}")
+                for profile in size_profiles.values():
+                    archive = package_family(
+                        output_base, family, profile["sizes"], profile["zip_suffix"]
+                    )
+                    packaged_archives.append(archive)
+                    print(f"  ZIP: {archive}")
         except (FileNotFoundError, OSError, RuntimeError) as error:
             print(f"ERROR: packaging failed: {error}", file=sys.stderr)
             sys.exit(1)
@@ -660,6 +710,11 @@ def main():
     if args.manifest:
         manifest_path = Path(args.manifest_output) if args.manifest_output else output_base / "fonts.json"
         generate_manifest(config_path, output_base, args.base_url, manifest_path)
+        for profile_name, profile in size_profiles.items():
+            generate_manifest(
+                config_path, output_base, args.base_url,
+                manifest_path.parent / profile["manifest"], profile_name,
+            )
 
     if failed:
         sys.exit(1)

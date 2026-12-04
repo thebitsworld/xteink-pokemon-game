@@ -186,3 +186,8 @@ details[open] summary { margin-bottom: 8px; }
 .shots img { border: 1px solid var(--line); border-radius: 8px; background: #fff; display: block; }
 .shots figcaption { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
 .badge { display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); vertical-align: middle; margin-left: 6px; }
+
+/* fonts page */
+input[type=search] { font: inherit; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); width: min(100%, 360px); margin-left: 8px; }
+.font-card .buttons { margin: 12px 0 4px; }
+.font-files { margin: 0; padding-left: 18px; font-size: 0.9rem; }

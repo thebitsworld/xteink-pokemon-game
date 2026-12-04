@@ -94,8 +94,9 @@ constexpr uint8_t SD_FONT_RANGE_POINT_SIZES[CrossPointSettings::SD_FONT_SIZE_RAN
                                                {14, 16, 18, 20},
                                                {8, 9, 10, 12, 14, 16, 18, 20},
                                                {8, 9, 10, 12, 14, 16, 18, 20},
+                                               {16, 18, 20, 22, 24, 26, 28, 32},
 };
-constexpr uint8_t SD_FONT_RANGE_STEP_COUNTS[CrossPointSettings::SD_FONT_SIZE_RANGE_COUNT] = {4, 4, 4, 8, 8};
+constexpr uint8_t SD_FONT_RANGE_STEP_COUNTS[CrossPointSettings::SD_FONT_SIZE_RANGE_COUNT] = {4, 4, 4, 8, 8, 8};
 
 bool isValidDeviceName(const char* name) {
   if (!name) return false;
@@ -120,10 +121,17 @@ bool restoreLegacyRtcDateSyncState(CrossPointSettings& settings) {
 }
 
 uint8_t normalizedSdFontRange(uint8_t range) {
+#if (defined(FREEINK_DEVICE_METALIO_PLUS) && FREEINK_DEVICE_METALIO_PLUS) || defined(SIMULATOR_DEVICE_METALIO_PLUS)
+  // xteink-pokemon: the Plus's catalog (fonts-plus.json) holds only its own set, so the
+  // smaller X3/X4 ranges would list nothing there; the setting is not shown on the Plus.
+  (void)range;
+  return CrossPointSettings::SD_FONT_RANGE_PLUS;
+#else
   if (range == CrossPointSettings::SD_FONT_RANGE_NO_EMOJI_LEGACY) {
     return CrossPointSettings::SD_FONT_RANGE_ALL;
   }
   return range < CrossPointSettings::SD_FONT_SIZE_RANGE_COUNT ? range : CrossPointSettings::SD_FONT_RANGE_TINY;
+#endif
 }
 
 bool isReaderFontSizeAvailable(const CrossPointSettings::FONT_SIZE size) {

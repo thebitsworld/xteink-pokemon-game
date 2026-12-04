@@ -210,6 +210,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     SD_FONT_RANGE_XLARGE = 2,
     SD_FONT_RANGE_NO_EMOJI_LEGACY = 3,
     SD_FONT_RANGE_ALL = 4,
+    // xteink-pokemon: the Metalio Plus's set (297 PPI), the only one it downloads (fonts-plus.json).
+    SD_FONT_RANGE_PLUS = 5,
     SD_FONT_SIZE_RANGE_COUNT
   };
   // Legacy persisted values for the old Tight / Normal / Wide line-spacing setting.

@@ -13,7 +13,7 @@ const pages = readdirSync(siteDir).filter((name) => name.endsWith('.html'));
 test('every page links to every other page and its local files exist', () => {
   for (const page of pages) {
     const html = read(page);
-    for (const other of ['index.html', 'install.html', 'flash.html', 'locked.html', 'manual.html']) {
+    for (const other of ['index.html', 'install.html', 'flash.html', 'locked.html', 'manual.html', 'fonts.html']) {
       assert.match(html, new RegExp(`href="${other}`), `${page} has no link to ${other}`);
     }
     for (const [, ref] of html.matchAll(/(?:href|src)="([^"#?:]+)(?:[#?][^"]*)?"/g)) {

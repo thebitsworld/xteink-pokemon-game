@@ -1,7 +1,8 @@
 name: Site
 
 # Publishes site/ (install guide, web flasher, manual) to GitHub Pages, with the latest stable
-# release's firmware copied into site/firmware/ so the web flasher can fetch it from the same origin.
+# release's firmware copied into site/firmware/ so the web flasher can fetch it from the same origin,
+# and the font catalogs of thebitsworld/xteink-pokemon-fonts copied into site/fonts/ for fonts.html.
 # Runs when the site changes on main, after the Release workflow (its GITHUB_TOKEN-made release fires
 # no `release` event for other workflows), when a release is published by hand, and on demand.
 on:
@@ -9,7 +10,7 @@ on:
     branches: [main]
     paths: ['site/**', '.github/workflows/pages.yml']
   workflow_run:
-    workflows: [Release]
+    workflows: [Release, Fonts]
     types: [completed]
   release:
     types: [published]
@@ -54,6 +55,21 @@ jobs:
             --pattern 'firmware-*.bin' --pattern 'metalio-plus-*.bin'
           node site/tools/build-manifest.mjs release-assets site/firmware "$tag" "$published"
 
+      - name: Copy the font catalogs into the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FONTS_REPO: thebitsworld/xteink-pokemon-fonts
+        run: |
+          set -euo pipefail
+          tag=$(cd lib/EpdFont/scripts && python3 -c 'from cpfont_version import CPFONT_VERSION as b, FONTS_MANIFEST_VERSION as m; print(f"sd-fonts-m{m}-b{b}")')
+          mkdir -p site/fonts
+          if gh release download "$tag" --repo "$FONTS_REPO" --dir site/fonts \
+               --pattern fonts.json --pattern fonts-plus.json --clobber; then
+            printf '{"repo":"%s","tag":"%s"}\n' "$FONTS_REPO" "$tag" > site/fonts/release.json
+          else
+            echo "No font release $tag in $FONTS_REPO yet; fonts.html will say so."
+          fi
+
       - name: Assemble the published files
         run: |
           set -euo pipefail
@@ -61,6 +77,7 @@ jobs:
           cp site/*.html _site/
           cp -r site/assets site/js site/vendor _site/
           if [ -d site/firmware ]; then cp -r site/firmware _site/; fi
+          if [ -d site/fonts ]; then cp -r site/fonts _site/; fi
           touch _site/.nojekyll
 
       - uses: actions/configure-pages@v5

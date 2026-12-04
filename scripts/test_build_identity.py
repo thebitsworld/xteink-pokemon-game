@@ -101,7 +101,7 @@ class BuildIdentityTest(unittest.TestCase):
                 source = f"#define CPFONT_VERSION {version}\n"
                 if prefix is not None:
                     source += f'#define FONT_DOWNLOAD_BASE_URL "{prefix}"\n'
-                effective_prefix = prefix or "https://github.com/uxjulia/crossink-assets/releases/download/"
+                effective_prefix = prefix or "https://github.com/thebitsworld/xteink-pokemon-fonts/releases/download/"
                 catalog_base = f"{effective_prefix}sd-fonts-m{manifest_version}-b{version}/"
                 expected = catalog_base + "fonts.json"
                 source += macros + f'\nstatic_assert(__builtin_strcmp(FONT_MANIFEST_URL, "{expected}") == 0);\n'

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Reading fonts for Xteink Pokémon Game: download a family for your reader, copy it to the SD card or install it over Wi-Fi.">
+  <title>Fonts · Xteink Pokémon Game</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <script src="assets/site.js"></script>
+  <script type="module" src="js/fonts.js"></script>
+</head>
+<body>
+<header class="site-header"><div class="inner">
+  <a class="brand" href="index.html"><img src="assets/logo.png" alt=""><span>Xteink Pokémon Game<small>Reader firmware</small></span></a>
+  <nav class="nav" aria-label="Main">
+    <a href="index.html">Home</a><a href="install.html">Install</a><a href="flash.html">Web flasher</a><a href="locked.html">Locked readers</a><a href="manual.html">Manual</a><a href="fonts.html">Fonts</a><a href="https://github.com/thebitsworld/xteink-pokemon-game">GitHub</a>
+  </nav>
+  <button class="theme-toggle" type="button" aria-label="Toggle dark mode">☾</button>
+</div></header>
+
+<main class="doc">
+  <nav class="toc" aria-label="On this page">
+    <a href="#catalog">Pick a font</a>
+    <a href="#sizes">Sizes per reader</a>
+    <a href="#wifi">Install over Wi-Fi</a>
+    <a href="#sd">Install from the SD card</a>
+    <a href="#upload">Upload from a browser</a>
+    <a href="#use">Use and remove</a>
+    <a href="#own">Your own fonts</a>
+  </nav>
+  <div class="doc-body">
+    <p class="eyebrow">All readers</p>
+    <h1>Reading fonts</h1>
+    <p class="lead">The firmware has Noto Sans and Bitter built in. More families are free to add: on the reader over Wi-Fi, or from this page onto the SD card when a download over the reader's Wi-Fi is too slow or too big.</p>
+
+    <h2 id="catalog">Pick a font</h2>
+    <div class="choices" role="radiogroup" aria-label="Reader">
+      <label class="choice"><input type="radio" name="font-device" value="xteink" checked><span><strong>Xteink X3, X4, X4 Pro, X4 Classic</strong><small>8 to 20 pt, about 5 MB a family.</small></span></label>
+      <label class="choice"><input type="radio" name="font-device" value="plus"><span><strong>Metalio E-Ink4 Plus</strong><small>16 to 32 pt for its sharper screen, about 13 MB a family.</small></span></label>
+    </div>
+    <p><label>Search <input id="font-search" type="search" placeholder="Name or language, e.g. Cyrillic" autocomplete="off"></label></p>
+    <p class="muted" id="font-status" role="status">Loading the font catalog…</p>
+    <div class="grid" id="font-list"></div>
+    <p class="muted">All files: <a id="font-release-link" href="https://github.com/thebitsworld/xteink-pokemon-fonts/releases">the font release on GitHub</a>. The fonts are open-source families (SIL Open Font License or Apache 2.0) converted to the reader's <code>.cpfont</code> format.</p>
+
+    <h2 id="sizes">Sizes per reader</h2>
+    <p>A <code>.cpfont</code> file holds one point size with regular, bold, italic and bold italic. Each reader gets the sizes that suit its screen:</p>
+    <div class="table-wrap"><table>
+      <tr><th>Reader</th><th>Screen</th><th>Sizes</th><th>One family</th></tr>
+      <tr><td>X3, X4, X4 Pro, X4 Classic</td><td>219 PPI</td><td>8, 9, 10, 12, 14, 16, 18, 20 pt</td><td>about 5 MB</td></tr>
+      <tr><td>Metalio E-Ink4 Plus</td><td>297 PPI</td><td>16, 18, 20, 22, 24, 26, 28, 32 pt</td><td>about 13 MB</td></tr>
+    </table></div>
+    <p>The same text looks about a third smaller on the Plus at the same point size, so its sizes start where the X4's comfortable range ends. Either reader can still use any file: the font size setting lists every size a family has.</p>
+
+    <h2 id="wifi">Install over Wi-Fi, on the reader</h2>
+    <ol class="steps">
+      <li>Open <b>Settings → Reader → Font Options → Download Fonts</b>. The reader restarts into a small download mode and joins a saved Wi-Fi network (or asks for one).</li>
+      <li>Pick a family. The reader downloads every size of it for its screen, checks each file and saves it in <code>/.fonts/</code> (or in <code>/fonts/</code> when only that folder exists).</li>
+      <li>On the X3, X4 and X4 Pro, <b>Download Font Size Range</b> in the same menu picks which of the sizes to fetch, if you want fewer files. The Plus always fetches its own set.</li>
+    </ol>
+    <p class="muted">A Plus family is about 13 MB. If that is slow on your network, or a download keeps stopping, use the SD card below. An interrupted download continues where it stopped when you retry.</p>
+
+    <h2 id="sd">Install from the SD card</h2>
+    <ol class="steps">
+      <li>Pick your reader above and press <b>Download ZIP</b> on a family.</li>
+      <li>Power the reader off and put its SD card in the computer.</li>
+      <li>Unzip the file. It holds one folder named after the family, for example <code>Literata/</code> with <code>Literata_16.cpfont</code>, <code>Literata_18.cpfont</code>…</li>
+      <li>Copy that folder into <code>/fonts/</code> on the card (create it if needed). <code>/.fonts/</code> works too and stays hidden on the computer. Do not rename the folder or the files: the folder name must match the start of each file name.</li>
+      <li>Eject the card, put it back and power the reader on. The family is listed under <b>Settings → Reader → Font Options → Font Family</b>.</li>
+    </ol>
+    <div class="notice warn"><strong>Copy, do not replace.</strong> Copy the family folder in beside what is already there. Do not format the card or delete other folders: books, saves and settings live on it too.</div>
+
+    <h2 id="upload">Upload from a browser</h2>
+    <p>Without taking the card out: start <b>File Transfer</b> on the reader, open the address it shows in a browser on the same network, go to the <b>Fonts</b> tab and upload the <code>.cpfont</code> files of one family (from the ZIP, or one size at a time with <b>Single sizes</b> above).</p>
+
+    <h2 id="use">Use and remove</h2>
+    <ul>
+      <li><b>Use:</b> <b>Settings → Reader → Font Options → Font Family</b>, then <b>Font Size</b>. In a book, the reader menu has the same choices.</li>
+      <li><b>Remove:</b> delete the family's folder from <code>/fonts/</code> or <code>/.fonts/</code>, or use the Fonts tab of File Transfer. If the family in use is removed, the reader goes back to a built-in font.</li>
+    </ul>
+
+    <h2 id="own">Your own fonts</h2>
+    <p>A TrueType or OpenType font you own can be converted to <code>.cpfont</code> with the firmware's converter, described in <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/sd-card-fonts.md">docs/sd-card-fonts.md</a>. For the Metalio Plus, convert the sizes 16 to 32 (for example <code>--sizes 16,18,20,22,24,26,28,32</code>); for the Xteink readers, 8 to 20. Fonts you bought or copied from another device are for your own reader only: do not share the converted files.</p>
+  </div>
+</main>
+
+<footer class="site-footer"><div class="inner">
+  <p>Fonts belong to their designers and keep their own licenses. Unofficial fan project, not affiliated with Xteink or Metalio.</p>
+  <p><a href="https://github.com/thebitsworld/xteink-pokemon-game">Source on GitHub</a></p>
+</div></footer>
+</body>
+</html>
