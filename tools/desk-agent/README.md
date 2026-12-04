@@ -38,10 +38,11 @@ Without mDNS, put the agent's address in `/.crosspoint/desk.json` on the SD card
 
 ```json
 {"v": 1, "host": "DESKTOP", "ts": 1795174800, "cpu": 23, "ram": [19.5, 32.0],
- "disks": [["C:", 412.0, 1000.0]], "net": [2400000, 310000], "uptime": 274000, "claude": null}
+ "disks": [["C:", 412.0, 1000.0]], "disk_total": 1, "net": [2400000, 310000], "uptime": 274000, "claude": null}
 ```
 
-Percent, GB, bytes per second, seconds.
+Percent, GB, bytes per second, seconds. `disks` holds the four fullest drives, fullest first;
+`disk_total` counts every drive, and the reader shows "+N drives" for the ones it has no room for.
 
 ## Photos for the photo frame
 
