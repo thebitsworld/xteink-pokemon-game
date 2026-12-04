@@ -666,11 +666,11 @@ struct InputPins {
 
 // Capacitive touch panel description (TouchController::None disables it).
 // xteink-pokemon: touch keys printed on the cover glass beyond the panel area (Metalio Plus). The controller
-// reports them as ordinary points at a fixed raw Y (pre-swap controller frame); a point within `tolerance` of
-// rawY and of one key's X is that key, never a tap. rawY == 0 means the board has none.
+// reports them as ordinary points beyond the panel (pre-swap controller frame); a point with raw Y in
+// [rawYMin, rawYMax] is the key whose X centre is nearest, never a tap. rawYMin == 0 means the board has none.
 struct TouchVirtualKeys {
-  uint16_t rawY = 0;
-  uint16_t tolerance = 0;
+  uint16_t rawYMin = 0;
+  uint16_t rawYMax = 0;
   uint16_t homeX = 0;
   uint16_t backX = 0;
   uint16_t nextX = 0;
@@ -1868,10 +1868,10 @@ constexpr BoardProfile METALIO_PLUS = {
     PIN_UNASSIGNED,  // usbDetect: charger register, not a pin
     // FT6336U at 0x38, INT GPIO5 (active low), reset on TCA P1.2 (shared with the 4G module; pulsed only after our
     // own restart, InputManager). The controller reports a portrait 684x1216 frame: swapXY, rawMaxX=1215,
-    // rawMaxY=683, flipY. Cover keys: raw Y 1600 +-30, X 100 Home / 200 Back (previous page) / 300 next page.
-    // hasHomeKey: the cover Home key reaches the app as the touch home key.
+    // rawMaxY=683, flipY. Cover keys: raw Y 1216-1750 (the vendor says 1600 +-30; units differ), X 100 Home /
+    // 200 Back (previous page) / 300 next page. hasHomeKey: the cover Home key reaches the app as the touch home key.
     {TouchController::Ft6336u, 0, 1, 5, PIN_UNASSIGNED, 0x38, 0, 1215, 0, 683, false, 0, true, false,
-     PIN_UNASSIGNED, true, false, true, true, true, {1600, 30, 100, 200, 300}},
+     PIN_UNASSIGNED, true, false, true, true, true, {1216, 1750, 100, 200, 300}},
     // YX6016N warm/cool LEDs: cool GPIO6, warm GPIO7, 20 kHz 10-bit, active high, capped at 20% duty as the
     // vendor firmware does.
     {6, 20000, 10, true, 7, false, 0, 0, 20},

@@ -1550,7 +1550,7 @@ uint8_t InputManager::serviceTouch() {
   if (t.controller == BoardConfig::TouchController::Cst816s) return cstVirtualButtons;
 #endif
 #if FREEINK_DEVICE_METALIO_PLUS
-  if (t.virtualKeys.rawY != 0) return cstVirtualButtons;  // xteink-pokemon: cover keys
+  if (t.virtualKeys.rawYMin != 0) return cstVirtualButtons;  // xteink-pokemon: cover keys
 #endif
   return (t.synthesizeConfirm && now < touchIrqPulseUntil) ? (1 << BTN_CONFIRM) : 0;
 #else
@@ -3022,11 +3022,22 @@ void InputManager::plusTouchResetCheck(const unsigned long now, const bool gotDa
   esp_rom_printf("[touch] Plus reset n=%u pulsed=%d config=%d\n", static_cast<unsigned>(s_plusReset.total), pulsed, back);
 }
 
+// What the cover-key log line last reported in this contact (a CoverKey, 0xFE below the panel but no key, 0xFF none).
+static uint8_t s_coverLogged = 0xFF;
+
 bool InputManager::handleCoverKey(const uint16_t rawX, const uint16_t rawY, const unsigned long now) {
   namespace plus = freeink::metalio_plus;
   const auto& vk = BoardConfig::ACTIVE.touch.virtualKeys;
-  if (vk.rawY == 0) return false;
-  const plus::CoverKey key = plus::coverKeyAt(rawX, rawY, {vk.rawY, vk.tolerance, vk.homeX, vk.backX, vk.nextX});
+  if (vk.rawYMin == 0) return false;
+  const plus::CoverKey key = plus::coverKeyAt(rawX, rawY, {vk.rawYMin, vk.rawYMax, vk.homeX, vk.backX, vk.nextX});
+  // One line per contact and key for a point below the panel, key or not: the strip's raw coordinates differ between
+  // units, and this is how to calibrate one (serial log).
+  const uint8_t logAs = key != plus::CoverKey::None ? static_cast<uint8_t>(key) : rawY >= vk.rawYMin ? 0xFE : 0xFF;
+  if (logAs != 0xFF && logAs != s_coverLogged) {
+    s_coverLogged = logAs;
+    esp_rom_printf("[touch] cover raw=%u,%u key=%u\n", static_cast<unsigned>(rawX), static_cast<unsigned>(rawY),
+                   static_cast<unsigned>(key));
+  }
   if (key == plus::CoverKey::None) {
     if (touchHomeKeyDown || cstVirtualButtons) releaseCoverKeys(now);
     return false;  // not a key: the caller's range check drops off-panel points
@@ -3060,6 +3071,7 @@ bool InputManager::handleCoverKey(const uint16_t rawX, const uint16_t rawY, cons
 
 void InputManager::releaseCoverKeys(const unsigned long now) {
   (void)now;
+  s_coverLogged = 0xFF;
   if (touchHomeKeyDown) {
     if (!touchHomeKeyLongFired) touchHomeKeyTapEvent = true;
     touchHomeKeyDown = false;

@@ -19,21 +19,22 @@ static int failures = 0;
   } while (0)
 
 static void coverKeys() {
-  const CoverKeyLayout k = {1600, 30, 100, 200, 300};
+  const CoverKeyLayout k = {1216, 1750, 100, 200, 300};
   CHECK(coverKeyAt(100, 1600, k) == CoverKey::Home);
   CHECK(coverKeyAt(200, 1600, k) == CoverKey::Back);
   CHECK(coverKeyAt(300, 1600, k) == CoverKey::Next);
-  // Edges of the +-30 window are in, one past is out.
-  CHECK(coverKeyAt(70, 1570, k) == CoverKey::Home);
-  CHECK(coverKeyAt(330, 1630, k) == CoverKey::Next);
-  CHECK(coverKeyAt(69, 1600, k) == CoverKey::None);
-  CHECK(coverKeyAt(200, 1631, k) == CoverKey::None);
-  CHECK(coverKeyAt(150, 1600, k) == CoverKey::None);  // between keys
+  CHECK(coverKeyAt(100, 1500, k) == CoverKey::Home);  // a unit whose strip sits at ~1500
+  // The band's edges are in, one past is out; X splits at the midpoints.
+  CHECK(coverKeyAt(149, 1216, k) == CoverKey::Home);
+  CHECK(coverKeyAt(150, 1750, k) == CoverKey::Back);
+  CHECK(coverKeyAt(250, 1600, k) == CoverKey::Next);
+  CHECK(coverKeyAt(600, 1600, k) == CoverKey::Next);
+  CHECK(coverKeyAt(200, 1751, k) == CoverKey::None);
   // A point on the panel is never a key.
-  CHECK(coverKeyAt(200, 1200, k) == CoverKey::None);
+  CHECK(coverKeyAt(200, 1215, k) == CoverKey::None);
   CHECK(coverKeyAt(0, 0, k) == CoverKey::None);
   // A board without cover keys reports none, even at the key coordinates.
-  const CoverKeyLayout none = {0, 30, 100, 200, 300};
+  const CoverKeyLayout none = {0, 1750, 100, 200, 300};
   CHECK(coverKeyAt(100, 0, none) == CoverKey::None);
   CHECK(coverKeyAt(100, 1600, none) == CoverKey::None);
 }

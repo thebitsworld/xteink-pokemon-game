@@ -12,13 +12,15 @@ namespace freeink {
 namespace metalio_plus {
 
 // --- Cover keys ---------------------------------------------------------------
-// The FT6336U reports the printed keys below the panel as points at a fixed raw
-// Y (vendor config.h: Y~1600, X 100 / 200 / 300, +-30).
+// The FT6336U reports the printed keys below the panel as points beyond the panel's raw Y range, around X 100 / 200 /
+// 300 (vendor config.h: Y~1600 +-30). xteink-pokemon: units differ - Mikeung/metalio-4plus-firmware measured the key
+// strip at Y~1500 on some and 1570-1630 on others - so a key is any point in the band [rawYMin, rawYMax] below the
+// panel, split between the three centres at their midpoints (as Mikeung's front_key_at).
 enum class CoverKey : uint8_t { None, Home, Back, Next };
 
 struct CoverKeyLayout {
-  uint16_t rawY;
-  uint16_t tolerance;
+  uint16_t rawYMin;  // 0 = no cover keys
+  uint16_t rawYMax;
   uint16_t homeX;
   uint16_t backX;
   uint16_t nextX;
@@ -29,11 +31,10 @@ constexpr bool within(uint16_t value, uint16_t centre, uint16_t tolerance) {
 }
 
 constexpr CoverKey coverKeyAt(uint16_t rawX, uint16_t rawY, const CoverKeyLayout& k) {
-  if (k.rawY == 0 || !within(rawY, k.rawY, k.tolerance)) return CoverKey::None;
-  if (within(rawX, k.homeX, k.tolerance)) return CoverKey::Home;
-  if (within(rawX, k.backX, k.tolerance)) return CoverKey::Back;
-  if (within(rawX, k.nextX, k.tolerance)) return CoverKey::Next;
-  return CoverKey::None;
+  if (k.rawYMin == 0 || rawY < k.rawYMin || rawY > k.rawYMax) return CoverKey::None;
+  if (rawX < (k.homeX + k.backX) / 2) return CoverKey::Home;
+  if (rawX < (k.backX + k.nextX) / 2) return CoverKey::Back;
+  return CoverKey::Next;
 }
 
 // --- CX25601N charger (I2C 0x6B) ------------------------------------------------
