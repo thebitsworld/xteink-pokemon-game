@@ -15,6 +15,38 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 
+#if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
+#include <soc/reg_base.h>
+#include <soc/soc.h>
+extern "C" bool tud_connected(void);
+extern "C" bool tud_mounted(void);
+extern "C" bool tud_suspended(void);
+#endif
+
+void UsbDriveActivity::sampleUsbDiag() {
+#if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
+  if (millis() - usbDiagAt < 500) return;
+  usbDiagAt = millis();
+  // Synopsys DWC OTG (S31 HS): GOTGCTL bit 19 B-session valid (VBUS), bit 16 connector ID (1 = B/device side),
+  // bit 21 current mode (1 = host); DSTS bits 1-2 enumerated speed (0 HS, 1/3 FS), bit 0 suspended.
+  const uint32_t gotgctl = REG_READ(DR_REG_USB_OTGHS_BASE + 0x000);
+  const uint32_t gintsts = REG_READ(DR_REG_USB_OTGHS_BASE + 0x014);
+  const uint32_t dsts = REG_READ(DR_REG_USB_OTGHS_BASE + 0x808);
+  const uint32_t dctl = REG_READ(DR_REG_USB_OTGHS_BASE + 0x804);
+  char next[sizeof(usbDiag)];
+  snprintf(next, sizeof(next), "vbus %u id %u host %u disc %u | reset %u cfg %u susp %u spd %u",
+           static_cast<unsigned>((gotgctl >> 19) & 1), static_cast<unsigned>((gotgctl >> 16) & 1),
+           static_cast<unsigned>((gintsts >> 0) & 1), static_cast<unsigned>((dctl >> 1) & 1),
+           tud_connected() ? 1u : 0u, tud_mounted() ? 1u : 0u, tud_suspended() ? 1u : 0u,
+           static_cast<unsigned>((dsts >> 1) & 3));
+  if (strcmp(next, usbDiag) != 0) {
+    strcpy(usbDiag, next);
+    LOG_INF("USB", "diag %s", usbDiag);
+    requestUpdate();
+  }
+#endif
+}
+
 void UsbDriveActivity::onEnter() {
   Activity::onEnter();
   state = State::Unsupported;
@@ -77,6 +109,8 @@ void UsbDriveActivity::loop() {
     }
   }
 #endif
+
+  if (state == State::WaitingForHost) sampleUsbDiag();
 
   // USB suspend also occurs while a computer sleeps with the card mounted.
   // Keep ownership with that host until eject or a confirmed disconnect.
@@ -146,7 +180,7 @@ void UsbDriveActivity::render(RenderLock&&) {
   } else
     switch (state) {
       case State::WaitingForHost:
-        renderMessage(tr(STR_USB_DRIVE_WAITING));
+        renderMessage(tr(STR_USB_DRIVE_WAITING), usbDiag[0] ? usbDiag : nullptr);
         break;
       case State::Connected:
       case State::Accessed:

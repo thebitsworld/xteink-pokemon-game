@@ -36,5 +36,10 @@ class UsbDriveActivity final : public Activity {
   unsigned long hostWaitStartedAt = 0;
   unsigned long startFailureStartedAt = 0;
   unsigned long forcedDisconnectRequestedAt = 0;
+  // xteink-pokemon (Metalio Plus): what the USB controller sees while waiting for a host, drawn under the message
+  // (VBUS, ID pin, bus reset / configured / suspended by TinyUSB, speed) - for hosts that never mount (phones).
+  char usbDiag[72] = "";
+  unsigned long usbDiagAt = 0;
+  void sampleUsbDiag();
   ScreenTransitionRefresh screenTransitionRefresh;
 };
