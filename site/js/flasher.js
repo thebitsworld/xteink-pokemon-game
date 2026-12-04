@@ -16,6 +16,10 @@ import {
 } from './flash-core.js';
 import { md5Hex } from './md5.js';
 import { RELEASES_URL, fetchReleaseFile, loadManifest, releaseFilesFor, sha256Hex } from './releases.js';
+import { SITE_ROOT, localize, t } from './i18n.js';
+
+// The release files sit at the site's root, also when this page is opened from en/.
+const FIRMWARE_BASE = new URL('firmware/', SITE_ROOT).href;
 
 // MD5 of the first 0x1000 bytes at 0x8000 on a unit already on partitions_metalio_plus.csv
 // (docs/development/metalio-e-ink4-plus.md, "Web flasher (plan)").
@@ -35,14 +39,14 @@ const state = {
 
 const ACTIONS = {
   xteink: [
-    { id: 'install', title: 'Install or update', text: 'Writes the firmware into the first app slot. Books, settings and saves on the SD card stay as they are.' },
-    { id: 'backup', title: 'Back up only', text: 'Reads the whole flash into a file on this computer and changes nothing.' },
+    { id: 'install', title: t('action.install.title'), text: t('action.install.text') },
+    { id: 'backup', title: t('action.backup.title'), text: t('action.backup.text') },
   ],
   metalio: [
-    { id: 'update', title: 'Update', text: 'For a Plus already running this firmware. Writes only the app; Wi-Fi and settings stay.' },
-    { id: 'full', title: 'Full install', text: 'From the stock firmware or any other firmware. Rewrites the bootloader, partition table and app from scratch.' },
-    { id: 'restore', title: 'Restore a backup', text: 'Writes a 16 MB backup made by this page (or flash_plus.py) back to the same unit.' },
-    { id: 'backup', title: 'Back up only', text: 'Reads the whole 16 MB flash into a file on this computer and changes nothing.' },
+    { id: 'update', title: t('action.update.title'), text: t('action.update.text') },
+    { id: 'full', title: t('action.full.title'), text: t('action.full.text') },
+    { id: 'restore', title: t('action.restore.title'), text: t('action.restore.text') },
+    { id: 'backup', title: t('action.backup.title'), text: t('action.plusBackup.text') },
   ],
 };
 
@@ -93,7 +97,10 @@ function renderActions() {
   const box = $('#actions');
   box.innerHTML = '';
   if (!state.device) {
-    box.innerHTML = '<p class="muted">Pick your reader first.</p>';
+    const note = document.createElement('p');
+    note.className = 'muted';
+    note.textContent = t('pickReaderFirst');
+    box.append(note);
     return;
   }
   const list = ACTIONS[DEVICES[state.device].family];
@@ -147,10 +154,10 @@ function refresh() {
   $('#source-release').checked = source === 'release';
   $('#source-files').checked = source === 'files';
   $('#release-note').textContent = release
-    ? `Release v${state.manifest.version}${state.manifest.publishedAt ? `, ${state.manifest.publishedAt.slice(0, 10)}` : ''}.`
+    ? t('release.note', { version: state.manifest.version, date: state.manifest.publishedAt ? `, ${state.manifest.publishedAt.slice(0, 10)}` : '' })
     : state.manifest
-      ? `The latest release has no files for ${device?.name ?? 'this reader'} yet. Use your own files.`
-      : 'Release files are not available on this copy of the site. Use your own files.';
+      ? t('release.missingForDevice', { device: device?.name ?? t('release.thisReader') })
+      : t('release.unavailable');
   $('#own-files').hidden = !(n.app && source === 'files');
   $('#file-boot-row').hidden = !n.boot;
   $('#file-table-row').hidden = !n.boot;
@@ -171,18 +178,12 @@ function refresh() {
     (!isPlus || !n.backupOption || backupOn || $('#no-backup-ack input').checked) &&
     (!(isPlus && state.action === 'full') || $('#full-ack input').checked);
   $('#go').disabled = !ready;
-  $('#go').textContent = {
-    install: 'Connect and install',
-    update: 'Connect and update',
-    full: 'Connect and install from scratch',
-    restore: 'Connect and restore',
-    backup: 'Connect and back up',
-  }[state.action] ?? 'Connect';
+  $('#go').textContent = t(['install', 'update', 'full', 'restore', 'backup'].includes(state.action) ? `go.${state.action}` : 'go.default');
 }
 
-async function readFileInput(selector, what) {
+async function readFileInput(selector, missingKey) {
   const file = $(selector).files?.[0];
-  if (!file) throw new Error(`Choose ${what}.`);
+  if (!file) throw new Error(t(missingKey));
   return { bytes: new Uint8Array(await file.arrayBuffer()), name: file.name };
 }
 
@@ -193,20 +194,20 @@ async function gatherFirmware() {
   if (!n.app) return out;
   if (effectiveSource() === 'release') {
     const entry = releaseFilesFor(state.manifest, state.device);
-    log(`Downloading release v${state.manifest.version}…`);
-    out.app = await fetchReleaseFile(entry.app);
-    log(`  ${entry.app.path}: ${formatBytes(out.app.length)}, checksum OK`);
+    log(t('download.release', { version: state.manifest.version }));
+    out.app = await fetchReleaseFile(entry.app, FIRMWARE_BASE);
+    log(t('download.ok', { path: entry.app.path, size: formatBytes(out.app.length) }));
     if (n.boot) {
-      if (!entry.bootloader || !entry.partitions) throw new Error('This release has no bootloader or partition table for a full install.');
-      out.bootloader = await fetchReleaseFile(entry.bootloader);
-      out.table = await fetchReleaseFile(entry.partitions);
-      log('  bootloader and partition table: checksum OK');
+      if (!entry.bootloader || !entry.partitions) throw new Error(t('download.noBoot'));
+      out.bootloader = await fetchReleaseFile(entry.bootloader, FIRMWARE_BASE);
+      out.table = await fetchReleaseFile(entry.partitions, FIRMWARE_BASE);
+      log(t('download.bootOk'));
     }
   } else {
-    out.app = (await readFileInput('#file-app', 'the firmware file')).bytes;
+    out.app = (await readFileInput('#file-app', 'choose.firmware')).bytes;
     if (n.boot) {
-      out.bootloader = (await readFileInput('#file-boot', 'bootloader.bin')).bytes;
-      out.table = (await readFileInput('#file-table', 'partitions.bin')).bytes;
+      out.bootloader = (await readFileInput('#file-boot', 'choose.bootloader')).bytes;
+      out.table = (await readFileInput('#file-table', 'choose.table')).bytes;
     }
   }
   return out;
@@ -237,8 +238,8 @@ async function verifyWrites(loader, files) {
     const data = padTo4(file.data);
     const want = md5Hex(data);
     const got = normaliseMd5(await loader.flashMd5sum(file.address, data.length));
-    if (got !== want) throw new Error(`Verification failed at ${hex(file.address)} (${file.label}).`);
-    log(`  verified ${hex(file.address)} ${file.label}`, 'ok');
+    if (got !== want) throw new Error(t('verify.failed', { address: hex(file.address), label: localize(file.label) }));
+    log(t('verify.ok', { address: hex(file.address), label: localize(file.label) }), 'ok');
   }
 }
 
@@ -246,7 +247,7 @@ async function writeFiles(loader, files) {
   const total = files.reduce((sum, f) => sum + f.data.length, 0);
   let before = 0;
   for (const [index, file] of files.entries()) {
-    log(`Writing ${file.label} at ${hex(file.address)} (${formatBytes(file.data.length)})…`);
+    log(t('write.file', { label: localize(file.label), address: hex(file.address), size: formatBytes(file.data.length) }));
     await loader.writeFlash({
       fileArray: [{ data: file.data, address: file.address }],
       flashMode: 'keep',
@@ -255,12 +256,12 @@ async function writeFiles(loader, files) {
       eraseAll: false,
       compress: true,
       reportProgress: (_i, written, size) => {
-        progress(`Writing ${index + 1} of ${files.length}`, before + (written / size) * file.data.length, total);
+        progress(t('write.progress', { n: index + 1, count: files.length }), before + (written / size) * file.data.length, total);
       },
     });
     before += file.data.length;
   }
-  progress('Checking what was written', 0, 0);
+  progress(t('write.checking'), 0, 0);
   await verifyWrites(loader, files);
 }
 
@@ -284,20 +285,20 @@ function saveBlob(bytes, name) {
 
 async function backupFlash(loader, mac, deviceId) {
   const size = deviceId === 'metalio-plus' ? PLUS.flashBytes : await flashSize(loader);
-  log(`Backing up ${formatBytes(size)}. Keep the cable in and the page open; this takes a while.`);
+  log(t('backup.start', { size: formatBytes(size) }));
   const started = Date.now();
   const data = await loader.readFlash(0, size, (_packet, done, total) => {
     const elapsed = (Date.now() - started) / 1000;
     const rate = done / Math.max(elapsed, 0.1);
     const left = Math.round((total - done) / Math.max(rate, 1));
-    progress(`Backing up, about ${Math.ceil(left / 60)} min left`, done, total);
+    progress(t('backup.progress', { minutes: Math.ceil(left / 60) }), done, total);
   });
   const sha = await sha256Hex(data);
   const date = new Date().toISOString().slice(0, 10);
   const name = `${deviceId}-backup-${macForFile(mac)}-${date}.bin`;
   saveBlob(data, name);
   saveBlob(new TextEncoder().encode(`${sha}  ${name}\nmac ${mac}\nflash_bytes ${data.length}\n`), `${name}.sha256`);
-  log(`Backup saved as ${name} (SHA-256 ${sha.slice(0, 16)}…). Keep it somewhere safe.`, 'ok');
+  log(t('backup.saved', { name, sha: sha.slice(0, 16) }), 'ok');
   return data;
 }
 
@@ -316,7 +317,7 @@ async function openLoader(port, { baudrate }) {
 function requireChip(loader, device) {
   const name = loader.chip?.CHIP_NAME;
   if (name !== device.chip) {
-    throw new Error(`The reader on the cable has an ${name ?? 'unknown chip'}, but ${device.name} uses an ${device.chip}. Check the model you picked.`);
+    throw new Error(t('chip.wrong', { found: name ?? t('chip.unknown'), device: device.name, chip: device.chip }));
   }
 }
 
@@ -325,11 +326,11 @@ async function checkSecurity(loader) {
   try {
     info = await loader.getSecurityInfo();
   } catch {
-    log('(The chip did not report its security flags.)');
+    log(t('security.unreported'));
   }
   const problems = securityProblems(info);
   if (problems.length) {
-    const err = new Error(`${problems.join(' ')} This page cannot write to this reader.`);
+    const err = new Error(t('security.refused', { problems: problems.map(localize).join(' ') }));
     err.locked = true;
     throw err;
   }
@@ -343,27 +344,27 @@ async function runXteink(port, device, fw) {
     requireChip(loader, device);
     await checkSecurity(loader);
     const mac = await loader.chip.readMac(loader);
-    log(`Connected: ${device.chip}, MAC ${mac}.`);
+    log(t('connected', { chip: device.chip, mac }));
 
     if (state.action === 'backup') {
       await backupFlash(loader, mac, device.id);
-      return 'Backup finished. Nothing was written to the reader.';
+      return t('backup.done');
     }
 
     const tableRows = parsePartitionTable(await loader.readFlash(0x8000, 0xc00));
-    log(`Partition table: ${tableRows.map((r) => `${r.label}@${hex(r.offset)}`).join(', ') || 'none found'}`);
+    log(t('table.rows', { rows: tableRows.map((r) => `${r.label}@${hex(r.offset)}`).join(', ') || t('table.none') }));
     const plan = xteinkPlan({ tableRows, app: fw.app });
     const slot = tableRows.find((r) => r.type === 0)?.size;
     const check = checkAppImage(fw.app, device, slot);
     const errors = [...check.errors, ...plan.errors];
-    if (errors.length) throw new Error(errors.join(' '));
-    check.warnings.forEach((w) => log(`Warning: ${w}`, 'warn'));
+    if (errors.length) throw new Error(errors.map(localize).join(' '));
+    check.warnings.forEach((w) => log(t('warning', { text: localize(w) }), 'warn'));
 
     if ($('#do-backup').checked) await backupFlash(loader, mac, device.id);
     await writeFiles(loader, plan.files);
-    log('Restarting the reader…');
+    log(t('restart.reader'));
     await loader.after('hard_reset');
-    return `${device.name} updated. It restarts into the new firmware; your books and saves are untouched.`;
+    return t('done.xteink', { device: device.name });
   } finally {
     await transport.disconnect().catch(() => {});
   }
@@ -377,49 +378,49 @@ async function runPlus(port, device, fw) {
     requireChip(loader, device);
     await checkSecurity(loader);
     const mac = await loader.chip.readMac(loader);
-    log(`Connected: ESP32-S31, MAC ${mac}.`);
+    log(t('connected', { chip: 'ESP32-S31', mac }));
     await loader.flashSpiAttach(0);
 
     if (state.action === 'backup') {
       await loader.runStub();
       await backupFlash(loader, mac, device.id);
-      return 'Backup finished. Nothing was written to the reader.';
+      return t('backup.done');
     }
 
     if (state.action === 'restore') {
-      const { bytes, name } = await readFileInput('#file-restore', 'the backup file');
-      if (bytes.length !== PLUS.flashBytes) throw new Error(`The backup is ${formatBytes(bytes.length)}, not 16 MB.`);
+      const { bytes, name } = await readFileInput('#file-restore', 'choose.backup');
+      if (bytes.length !== PLUS.flashBytes) throw new Error(t('restore.size', { size: formatBytes(bytes.length) }));
       const fileMac = macFromBackupName(name);
       if (fileMac && fileMac !== macForFile(mac)) {
-        throw new Error(`This backup is from another unit (${fileMac}); the unit on the cable is ${macForFile(mac)}. Restoring it would give this unit another unit's data.`);
+        throw new Error(t('restore.otherUnit', { fileMac, mac: macForFile(mac) }));
       }
       if (!fileMac && !$('#restore-ack').checked) {
-        throw new Error('The file name carries no MAC address, so the page cannot check it belongs to this unit. Tick the box to restore anyway.');
+        throw new Error(t('restore.noMac'));
       }
       await quietRtcWatchdog(loader);
       await writeFiles(loader, [{ address: 0, data: bytes, label: 'whole flash (backup)' }]);
       await loader.after('hard_reset');
-      return 'Backup restored. The unit restarts into whatever it ran when the backup was made.';
+      return t('restore.done');
     }
 
     const tableMd5 = normaliseMd5(await loader.flashMd5sum(PLUS.table, 0x1000));
     const ours = fw.table ? md5Hex(padTable(fw.table)) : PLUS_TABLE_SECTOR_MD5;
     const onOurTable = tableMd5 === ours || tableMd5 === PLUS_TABLE_SECTOR_MD5;
-    log(onOurTable ? 'Partition table: this firmware\'s two-slot table.' : 'Partition table: another firmware\'s (stock or a different one).');
+    log(onOurTable ? t('table.ours') : t('table.other'));
 
     const check = checkAppImage(fw.app, device, PLUS.slotBytes);
-    if (check.errors.length) throw new Error(check.errors.join(' '));
-    check.warnings.forEach((w) => log(`Warning: ${w}`, 'warn'));
+    if (check.errors.length) throw new Error(check.errors.map(localize).join(' '));
+    check.warnings.forEach((w) => log(t('warning', { text: localize(w) }), 'warn'));
 
     let plan;
     if (state.action === 'update') {
       if (!onOurTable) {
-        throw new Error('This unit is not on this firmware\'s partition table yet, so Update cannot be used. Choose Full install.');
+        throw new Error(t('update.needsFull'));
       }
       plan = plusUpdatePlan({ app: fw.app });
     } else {
       plan = plusFullInstallPlan({ bootloader: fw.bootloader, table: fw.table, app: fw.app });
-      if (plan.errors.length) throw new Error(plan.errors.join(' '));
+      if (plan.errors.length) throw new Error(plan.errors.map(localize).join(' '));
     }
 
     if ($('#do-backup').checked) {
@@ -428,11 +429,9 @@ async function runPlus(port, device, fw) {
     }
     await quietRtcWatchdog(loader);
     await writeFiles(loader, plan.files);
-    log('Restarting the unit…');
+    log(t('restart.unit'));
     await loader.after('hard_reset');
-    return state.action === 'full'
-      ? 'Installed from scratch. The Plus restarts into the new firmware; set up Wi-Fi again in Settings.'
-      : 'Updated. The Plus restarts into the new firmware with its settings kept.';
+    return state.action === 'full' ? t('done.full') : t('done.update');
   } finally {
     await transport.disconnect().catch(() => {});
   }
@@ -453,26 +452,27 @@ async function start() {
   $('#progress').hidden = true;
   try {
     const fw = await gatherFirmware();
-    if (fw.app && !imageHeader(fw.app).ok) throw new Error('The firmware file is not an ESP32 firmware image.');
+    if (fw.app && !imageHeader(fw.app).ok) throw new Error(t('notImage'));
     const filters = $('#all-ports').checked ? [] : [{ usbVendorId: ESPRESSIF_VID }];
     let port;
     try {
       port = await navigator.serial.requestPort({ filters });
     } catch {
-      throw Object.assign(new Error('No reader was chosen. If your reader is not in the list, see "The reader does not show up" below.'), { noPort: true });
+      throw Object.assign(new Error(t('port.none')), { noPort: true });
     }
     const message = device.family === 'metalio' ? await runPlus(port, device, fw) : await runXteink(port, device, fw);
-    progress('Done', 1, 1);
+    progress(t('done.progress'), 1, 1);
     setStatus(message, 'ok');
     log(message, 'ok');
   } catch (error) {
     console.error(error);
-    let text = error?.message ?? String(error);
+    const raw = error?.message ?? String(error);
+    let text = localize(raw);
     if (error?.locked && device.family === 'xteink') {
-      text += ' This reader is USB-locked: follow the guide for locked readers.';
+      text += t('hint.locked');
     }
-    if (/timed out|Failed to connect|No serial data|sync/i.test(text) && !error?.noPort) {
-      text += ' Wake the reader, try another USB cable or port, and close any other program using the port.';
+    if (/timed out|Failed to connect|No serial data|sync/i.test(raw) && !error?.noPort) {
+      text += t('hint.timeout');
     }
     setStatus(text, 'error');
     log(text, 'err');
@@ -510,7 +510,7 @@ async function init() {
   $('#go').addEventListener('click', start);
   $('#releases-link').href = RELEASES_URL;
   refresh();
-  state.manifest = await loadManifest();
+  state.manifest = await loadManifest(FIRMWARE_BASE);
   refresh();
 }
 

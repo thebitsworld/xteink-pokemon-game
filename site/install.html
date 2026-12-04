@@ -1,143 +1,144 @@
 <!doctype html>
-<html lang="en">
+<html lang="vi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="How to install Xteink Pokémon Game on the Xteink X3, X4, X4 Pro, X4 Classic and Metalio E-Ink4 Plus: web flasher, SD card or Wi-Fi.">
-  <title>Install · Xteink Pokémon Game</title>
+  <meta name="description" content="Cách cài Xteink Pokémon Game lên Xteink X3, X4, X4 Pro, X4 Classic và Metalio E-Ink4 Plus: nạp qua web, qua thẻ SD hoặc qua Wi-Fi.">
+  <title>Cài firmware · Xteink Pokémon Game</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/site.css">
   <script src="assets/site.js"></script>
 </head>
 <body>
 <header class="site-header"><div class="inner">
-  <a class="brand" href="index.html"><img src="assets/logo.png" alt=""><span>Xteink Pokémon Game<small>Reader firmware</small></span></a>
-  <nav class="nav" aria-label="Main">
-    <a href="index.html">Home</a><a href="install.html">Install</a><a href="flash.html">Web flasher</a><a href="locked.html">Locked readers</a><a href="manual.html">Manual</a><a href="fonts.html">Fonts</a><a href="https://github.com/thebitsworld/xteink-pokemon-game">GitHub</a>
+  <a class="brand" href="index.html"><img src="assets/logo.png" alt=""><span>Xteink Pokémon Game<small>Firmware cho máy đọc sách</small></span></a>
+  <nav class="nav" aria-label="Điều hướng chính">
+    <a href="index.html">Trang chủ</a><a href="install.html">Cài firmware</a><a href="flash.html">Nạp qua web</a><a href="locked.html">Máy khoá USB</a><a href="manual.html">Hướng dẫn</a><a href="fonts.html">Phông chữ</a><a href="https://github.com/thebitsworld/xteink-pokemon-game">GitHub</a>
   </nav>
-  <button class="theme-toggle" type="button" aria-label="Toggle dark mode">☾</button>
+  <div class="lang-switch" aria-label="Ngôn ngữ"><span aria-current="true">Tiếng Việt</span><a href="en/install.html" hreflang="en" lang="en">English</a></div>
+  <button class="theme-toggle" type="button" aria-label="Bật/tắt giao diện tối">☾</button>
 </div></header>
 
 <main class="doc">
-  <nav class="toc" aria-label="On this page">
-    <a href="#choose">Pick your way</a>
+  <nav class="toc" aria-label="Trên trang này">
+    <a href="#choose">Chọn cách cài</a>
     <a href="#xteink-x3-x4">Xteink X3 / X4</a>
     <a href="#xteink-x4-pro">Xteink X4 Pro</a>
     <a href="#xteink-x4-classic">Xteink X4 Classic</a>
     <a href="#metalio-plus">Metalio E-Ink4 Plus</a>
-    <a href="#sd-card">From an SD card</a>
-    <a href="#wifi">Over Wi-Fi</a>
-    <a href="#artwork">Pokémon artwork</a>
-    <a href="#extras">Apps and languages</a>
-    <a href="#going-back">Going back</a>
-    <a href="#downloads">Downloads</a>
+    <a href="#sd-card">Từ thẻ SD</a>
+    <a href="#wifi">Qua Wi-Fi</a>
+    <a href="#artwork">Hình ảnh Pokémon</a>
+    <a href="#extras">Ứng dụng và ngôn ngữ</a>
+    <a href="#going-back">Quay lại firmware cũ</a>
+    <a href="#downloads">Tải về</a>
   </nav>
   <div class="doc-body">
-    <p class="eyebrow">Install</p>
-    <h1>Install the firmware</h1>
-    <p class="lead">Three ways in. Which one you use depends on your reader and on what runs on it now.</p>
+    <p class="eyebrow">Cài firmware</p>
+    <h1>Cài đặt firmware</h1>
+    <p class="lead">Có ba cách. Dùng cách nào tuỳ vào máy đọc của bạn và firmware đang chạy trên máy.</p>
 
-    <h2 id="choose">Pick your way</h2>
+    <h2 id="choose">Chọn cách cài</h2>
     <div class="table-wrap"><table>
-      <thead><tr><th>Your reader runs…</th><th>Use</th></tr></thead>
+      <thead><tr><th>Máy của bạn đang chạy…</th><th>Hãy dùng</th></tr></thead>
       <tbody>
-        <tr><td>Xteink's own firmware, and USB flashing works</td><td><a href="flash.html">Web flasher</a></td></tr>
-        <tr><td>Xteink's own firmware, and USB is locked (common on X3 units sold in China)</td><td><a href="locked.html">Locked readers</a></td></tr>
-        <tr><td>CrossPoint, CrossInk or an older version of this firmware</td><td><a href="#sd-card">SD card</a> or <a href="#wifi">Wi-Fi</a> (works on locked readers too), or the <a href="flash.html">web flasher</a></td></tr>
-        <tr><td>Metalio's own firmware or another Plus firmware</td><td><a href="flash.html?device=metalio-plus">Web flasher → Full install</a></td></tr>
-        <tr><td>This firmware, on a Metalio Plus</td><td><a href="flash.html?device=metalio-plus">Web flasher → Update</a> or <a href="#wifi">Wi-Fi</a></td></tr>
+        <tr><td>Firmware gốc của Xteink, nạp qua USB được</td><td><a href="flash.html">Nạp qua web</a></td></tr>
+        <tr><td>Firmware gốc của Xteink, nhưng USB bị khoá (hay gặp ở máy X3 bán tại Trung Quốc)</td><td><a href="locked.html">Máy bị khoá USB</a></td></tr>
+        <tr><td>CrossPoint, CrossInk hoặc một phiên bản cũ của firmware này</td><td><a href="#sd-card">Thẻ SD</a> hoặc <a href="#wifi">Wi-Fi</a> (dùng được cả cho máy bị khoá), hoặc <a href="flash.html">nạp qua web</a></td></tr>
+        <tr><td>Firmware gốc của Metalio hoặc một firmware khác cho Plus</td><td><a href="flash.html?device=metalio-plus">Nạp qua web → Cài từ đầu</a></td></tr>
+        <tr><td>Chính firmware này, trên Metalio Plus</td><td><a href="flash.html?device=metalio-plus">Nạp qua web → Cập nhật</a> hoặc <a href="#wifi">Wi-Fi</a></td></tr>
       </tbody>
     </table></div>
-    <div class="notice warn"><strong>Pick the file for your model.</strong> X3 and X4 share one file; X4 Pro, X4 Classic and Metalio Plus each have their own. A wrong file is refused before anything is written, but the X4 Pro and X4 Classic use the same chip, so check those two by eye.</div>
+    <div class="notice warn"><strong>Chọn đúng tệp cho dòng máy của bạn.</strong> X3 và X4 dùng chung một tệp; X4 Pro, X4 Classic và Metalio Plus mỗi máy có tệp riêng. Tệp sai sẽ bị từ chối trước khi ghi, nhưng X4 Pro và X4 Classic dùng cùng một loại chip, nên với hai máy này hãy tự kiểm tra lại bằng mắt.</div>
 
     <h2 id="xteink-x3-x4">Xteink X3 / X4</h2>
     <ol class="steps">
-      <li>Try the <a href="flash.html?device=x3-x4">web flasher</a> first: pick <b>Xteink X3 or X4</b>, <b>Install or update</b>, <b>Latest release</b>.</li>
-      <li>If the reader does not appear in the browser's list, or the page says it is locked, use the <a href="locked.html">locked-reader route</a>.</li>
-      <li>Once this firmware runs, later updates come over <a href="#wifi">Wi-Fi</a> or the <a href="#sd-card">SD card</a>; the cable is not needed again.</li>
-      <li>Copy the <a href="#artwork">Pokémon artwork</a> to the SD card once.</li>
+      <li>Thử <a href="flash.html?device=x3-x4">nạp qua web</a> trước: chọn <b>Xteink X3 hoặc X4</b>, <b>Cài mới hoặc cập nhật</b>, <b>Bản phát hành mới nhất</b>.</li>
+      <li>Nếu máy không có trong danh sách của trình duyệt, hoặc trang báo máy bị khoá, hãy làm theo <a href="locked.html">cách cho máy bị khoá USB</a>.</li>
+      <li>Khi firmware này đã chạy, các lần cập nhật sau làm qua <a href="#wifi">Wi-Fi</a> hoặc <a href="#sd-card">thẻ SD</a>; không cần cáp nữa.</li>
+      <li>Chép <a href="#artwork">hình ảnh Pokémon</a> vào thẻ SD một lần.</li>
     </ol>
 
     <h2 id="xteink-x4-pro">Xteink X4 Pro</h2>
     <ol class="steps">
-      <li>Open the <a href="flash.html?device=x4-pro">web flasher</a>, pick <b>Xteink X4 Pro</b> and <b>Install or update</b>.</li>
-      <li>Wake the reader, connect it, press <b>Connect and install</b> and choose it in the list. The reader restarts into the new firmware.</li>
-      <li>Copy the <a href="#artwork">Pokémon artwork</a>. The X4 Pro can open its SD card as a USB drive: <b>Library → More → File Transfer → USB Drive</b>; eject it from the computer when done.</li>
+      <li>Mở <a href="flash.html?device=x4-pro">trang nạp qua web</a>, chọn <b>Xteink X4 Pro</b> và <b>Cài mới hoặc cập nhật</b>.</li>
+      <li>Đánh thức máy đọc, cắm cáp, bấm <b>Kết nối và cài</b> rồi chọn máy trong danh sách. Máy sẽ khởi động lại vào firmware mới.</li>
+      <li>Chép <a href="#artwork">hình ảnh Pokémon</a>. X4 Pro có thể mở thẻ SD thành ổ USB: <b>Thư viện → Thêm → Chuyển tệp → Ổ USB</b>; xong thì tháo ổ (eject) trên máy tính.</li>
     </ol>
 
     <h2 id="xteink-x4-classic">Xteink X4 Classic</h2>
-    <p>Same as the X4 Pro, with <b>Xteink X4 Classic</b> picked in the <a href="flash.html?device=x4-classic">web flasher</a>. This build has not yet been tried on a real X4 Classic: install it only if you are happy to test, and keep the backup.</p>
+    <p>Giống X4 Pro, nhưng chọn <b>Xteink X4 Classic</b> trên <a href="flash.html?device=x4-classic">trang nạp qua web</a>. Bản dựng này chưa được thử trên máy X4 Classic thật: chỉ cài nếu bạn sẵn lòng thử nghiệm, và hãy giữ bản sao lưu.</p>
 
     <h2 id="metalio-plus">Metalio E-Ink4 Plus</h2>
-    <p>The Plus installs only over the cable. The <a href="flash.html?device=metalio-plus">web flasher</a> offers:</p>
+    <p>Máy Plus chỉ cài được qua cáp. <a href="flash.html?device=metalio-plus">Trang nạp qua web</a> có các lựa chọn:</p>
     <div class="grid">
-      <div class="card"><h3>Full install</h3><p>From the stock Metalio firmware or any other firmware. Writes the bootloader, the partition table and the app from scratch, and clears the old Wi-Fi passwords and settings. Use it the first time.</p></div>
-      <div class="card"><h3>Update</h3><p>For a Plus already running this firmware. Writes only the app, keeps settings. Updates over <a href="#wifi">Wi-Fi</a> work too.</p></div>
-      <div class="card"><h3>Back up / Restore</h3><p>Saves the whole 16 MB flash to a file, or writes such a file back to the same unit (checked by its MAC address).</p></div>
+      <div class="card"><h3>Cài từ đầu</h3><p>Từ firmware gốc của Metalio hoặc bất kỳ firmware nào khác. Ghi mới bootloader, bảng phân vùng và ứng dụng, đồng thời xoá mật khẩu Wi-Fi và cài đặt cũ. Dùng cho lần cài đầu tiên.</p></div>
+      <div class="card"><h3>Cập nhật</h3><p>Cho máy Plus đang chạy firmware này. Chỉ ghi phần ứng dụng, giữ nguyên cài đặt. Cập nhật qua <a href="#wifi">Wi-Fi</a> cũng được.</p></div>
+      <div class="card"><h3>Sao lưu / Khôi phục</h3><p>Lưu toàn bộ 16 MB flash ra một tệp, hoặc ghi tệp đó trở lại đúng máy đã tạo ra nó (kiểm tra theo địa chỉ MAC).</p></div>
     </div>
-    <h3>About the backup</h3>
-    <p>The screen's calibration (VCOM) is written at the factory into the Plus's Bluetooth chip, not into its flash. A full install therefore loses nothing the reader needs to show a good picture, and the backup is optional. Some units' chips carry no such record: on those, <b>Settings → Display → Screen Calibration → Panel VCOM</b> measures the value (or takes the number printed on the panel's label) and keeps it.</p>
-    <p>But the backup is the <b>only</b> way back to the stock Metalio firmware: Metalio publishes no download of it. If you skip it you accept that you cannot return to stock from this page. Keep the <code>.bin</code> and its <code>.sha256</code> file somewhere safe.</p>
-    <h3>Before you flash</h3>
+    <h3>Về bản sao lưu</h3>
+    <p>Thông số hiệu chỉnh màn hình (VCOM) được nhà máy ghi vào chip Bluetooth của Plus, không phải vào flash. Vì vậy cài từ đầu không làm mất gì máy cần để hiển thị đẹp, và bản sao lưu là tuỳ chọn. Chip của một số máy không có bản ghi này: trên những máy đó, <b>Cài đặt → Hiển thị → Hiệu chỉnh màn hình → VCOM màn hình</b> sẽ đo giá trị (hoặc nhận con số in trên nhãn của tấm màn hình) và lưu lại.</p>
+    <p>Nhưng bản sao lưu là cách <b>duy nhất</b> để quay về firmware gốc của Metalio: Metalio không cho tải firmware này. Nếu bỏ qua, bạn chấp nhận rằng không thể quay về firmware gốc từ trang này. Hãy cất tệp <code>.bin</code> cùng tệp <code>.sha256</code> đi kèm ở nơi an toàn.</p>
+    <h3>Trước khi nạp</h3>
     <ul>
-      <li>Bring the Plus to its Home screen and leave it alone. A restart while it reads the SD card can leave the card unanswered until you take it out and put it back.</li>
-      <li>If the unit goes into standby, its USB port disappears: wake it and connect again.</li>
-      <li>After a full install, set up Wi-Fi again in <b>Settings → System → Wi-Fi Networks</b>. If you had set <b>Panel VCOM</b> (Settings → Display → Screen Calibration), set it again too.</li>
+      <li>Đưa máy Plus về màn hình chính và để yên. Nếu máy khởi động lại đúng lúc đang đọc thẻ SD, thẻ có thể không phản hồi nữa cho tới khi bạn rút ra cắm lại.</li>
+      <li>Nếu máy vào chế độ chờ, cổng USB sẽ biến mất: đánh thức máy rồi kết nối lại.</li>
+      <li>Sau khi cài từ đầu, thiết lập lại Wi-Fi trong <b>Cài đặt → Hệ thống → Mạng Wi-Fi</b>. Nếu trước đó bạn đã đặt <b>VCOM màn hình</b> (Cài đặt → Hiển thị → Hiệu chỉnh màn hình), hãy đặt lại.</li>
     </ul>
 
-    <h2 id="sd-card">From an SD card</h2>
-    <p>For a reader that already runs this firmware, CrossInk or CrossPoint. It also works on USB-locked readers.</p>
+    <h2 id="sd-card">Từ thẻ SD</h2>
+    <p>Cho máy đang chạy firmware này, CrossInk hoặc CrossPoint. Cách này dùng được cả với máy bị khoá USB.</p>
     <ol class="steps">
-      <li>Download the <code>.bin</code> for your model (see <a href="#downloads">Downloads</a>).</li>
-      <li>Put it in the <b>root</b> of the SD card. Power the reader off and use a card reader, or on the X4 Pro, X4 Classic or Metalio Plus use <b>USB Drive</b>, or send it with <b>File Transfer</b> from a browser.</li>
-      <li>Do not format the card and do not delete or replace any folder: your books, settings and Pokémon save live there.</li>
-      <li>On the reader open <b>Settings → System → SD Card Firmware Update</b>, pick the file and confirm.</li>
-      <li>Keep only one firmware <code>.bin</code> on the card afterwards, so you never pick an old one by mistake.</li>
+      <li>Tải tệp <code>.bin</code> cho dòng máy của bạn (xem <a href="#downloads">Tải về</a>).</li>
+      <li>Đặt tệp vào <b>thư mục gốc</b> (root) của thẻ SD. Tắt máy rồi dùng đầu đọc thẻ, hoặc trên X4 Pro, X4 Classic, Metalio Plus thì dùng <b>Ổ USB</b>, hoặc gửi tệp bằng <b>Chuyển tệp</b> từ trình duyệt.</li>
+      <li>Không định dạng (format) thẻ và không xoá hay thay thư mục nào: sách, cài đặt và save Pokémon của bạn nằm ở đó.</li>
+      <li>Trên máy đọc, mở <b>Cài đặt → Hệ thống → Cập nhật chương trình cơ sở thẻ SD</b>, chọn tệp và xác nhận.</li>
+      <li>Sau đó chỉ để lại đúng một tệp firmware <code>.bin</code> trên thẻ, để không bao giờ chọn nhầm bản cũ.</li>
     </ol>
 
-    <h2 id="wifi">Over Wi-Fi</h2>
-    <p>Once this firmware runs: <b>Settings → System → Check for Updates</b>. The reader finds the newest release for its own model, downloads it and restarts.</p>
-    <p class="muted">Coming from plain CrossInk or CrossPoint, Wi-Fi updates look at those projects' releases. Do one SD-card install first; after that Wi-Fi updates find this firmware's releases.</p>
+    <h2 id="wifi">Qua Wi-Fi</h2>
+    <p>Khi firmware này đã chạy: <b>Cài đặt → Hệ thống → Kiểm tra cập nhật</b>. Máy tự tìm bản phát hành mới nhất cho đúng dòng máy, tải về và khởi động lại.</p>
+    <p class="muted">Nếu bạn đang dùng CrossInk hoặc CrossPoint nguyên bản, cập nhật qua Wi-Fi sẽ tìm bản phát hành của các dự án đó. Hãy cài một lần từ thẻ SD trước; sau đó cập nhật qua Wi-Fi sẽ tìm đúng bản phát hành của firmware này.</p>
 
-    <h2 id="artwork">Pokémon artwork</h2>
-    <p>Sprites, item icons, badges, Pokédex cards and trainer portraits come separately from the firmware, in <code>xteink-pokemon-sd-card-assets.zip</code> on every release. The game works without it, with placeholder icons.</p>
+    <h2 id="artwork">Hình ảnh Pokémon</h2>
+    <p>Hình Pokémon, biểu tượng vật phẩm, huy hiệu, thẻ Pokédex và chân dung huấn luyện viên được phát hành riêng, trong tệp <code>xteink-pokemon-sd-card-assets.zip</code> kèm mỗi bản phát hành. Không có chúng trò chơi vẫn chạy, chỉ hiện biểu tượng tạm.</p>
     <ol class="steps">
-      <li>Download <code>xteink-pokemon-sd-card-assets.zip</code> from the <a href="https://github.com/thebitsworld/xteink-pokemon-game/releases/latest">latest release</a>.</li>
-      <li>Extract it on the computer. Inside is one folder, <code>pokemon</code>.</li>
-      <li>Copy that folder to the <b>root</b> of the SD card, next to your books. If an older <code>pokemon</code> folder is there, let the new files overwrite it.</li>
-      <li>Do it again only when a release note mentions new artwork.</li>
+      <li>Tải <code>xteink-pokemon-sd-card-assets.zip</code> từ <a href="https://github.com/thebitsworld/xteink-pokemon-game/releases/latest">bản phát hành mới nhất</a>.</li>
+      <li>Giải nén trên máy tính. Bên trong có một thư mục <code>pokemon</code>.</li>
+      <li>Chép thư mục đó vào <b>thư mục gốc</b> của thẻ SD, cạnh sách của bạn. Nếu đã có thư mục <code>pokemon</code> cũ, cứ để tệp mới ghi đè.</li>
+      <li>Chỉ cần làm lại khi ghi chú phát hành nhắc tới hình ảnh mới.</li>
     </ol>
 
-    <h2 id="extras">Apps and languages</h2>
+    <h2 id="extras">Ứng dụng và ngôn ngữ</h2>
     <ul>
-      <li><b>Apps:</b> install them from <b>Apps → App Store</b> over Wi-Fi, or extract <code>xteink-pokemon-apps.zip</code> to the root of the card (it merges into the hidden <code>.crosspoint</code> folder).</li>
-      <li><b>Languages:</b> English and Vietnamese are built in. For the other menu languages and hyphenation packs use <b>Settings → System → Device → Download more languages</b>, or copy <code>xteink-pokemon-languages.zip</code> to the card root without unpacking it and restart.</li>
+      <li><b>Ứng dụng:</b> cài từ <b>Ứng dụng → Cửa hàng</b> qua Wi-Fi, hoặc giải nén <code>xteink-pokemon-apps.zip</code> vào thư mục gốc của thẻ (nó sẽ gộp vào thư mục ẩn <code>.crosspoint</code>).</li>
+      <li><b>Ngôn ngữ:</b> có sẵn tiếng Anh và tiếng Việt. Muốn thêm ngôn ngữ giao diện khác và gói ngắt từ, dùng <b>Cài đặt → Hệ thống → Thiết bị → Tải thêm ngôn ngữ</b>, hoặc chép <code>xteink-pokemon-languages.zip</code> vào thư mục gốc của thẻ (không giải nén) rồi khởi động lại.</li>
     </ul>
 
-    <h2 id="going-back">Going back</h2>
+    <h2 id="going-back">Quay lại firmware cũ</h2>
     <ul>
-      <li><b>Any reader with a backup:</b> web flasher → <b>Restore a backup</b> (Metalio Plus) or write the backup with esptool at address <code>0x0</code>.</li>
-      <li><b>Xteink readers:</b> CrossPoint and CrossInk install the same way as this firmware: from the SD card, or with <a href="https://crosspointreader.com/#flash-tools">CrossPoint's web flasher</a>, which also offers Xteink's stock firmware.</li>
-      <li><b>A USB-locked reader</b> can only take firmware through the SD card or Wi-Fi once a third-party firmware runs. Only move to a firmware that offers an SD card or Wi-Fi update, or you may have no way back. See <a href="locked.html">Locked readers</a>.</li>
+      <li><b>Máy nào có bản sao lưu:</b> trang nạp qua web → <b>Khôi phục bản sao lưu</b> (Metalio Plus), hoặc ghi bản sao lưu bằng esptool tại địa chỉ <code>0x0</code>.</li>
+      <li><b>Máy Xteink:</b> CrossPoint và CrossInk cài giống hệt firmware này: từ thẻ SD, hoặc bằng <a href="https://crosspointreader.com/#flash-tools">trang nạp của CrossPoint</a>, nơi cũng có firmware gốc của Xteink.</li>
+      <li><b>Máy bị khoá USB</b> chỉ nhận firmware qua thẻ SD hoặc Wi-Fi khi đã chạy một firmware bên thứ ba. Chỉ chuyển sang firmware có cập nhật qua thẻ SD hoặc Wi-Fi, nếu không bạn có thể không còn đường quay lại. Xem <a href="locked.html">Máy bị khoá USB</a>.</li>
     </ul>
 
-    <h2 id="downloads">Downloads</h2>
+    <h2 id="downloads">Tải về</h2>
     <div class="table-wrap"><table>
-      <thead><tr><th>Reader</th><th>Firmware</th></tr></thead>
+      <thead><tr><th>Máy đọc</th><th>Firmware</th></tr></thead>
       <tbody>
-        <tr><td>Xteink X3 or X4</td><td><a href="https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-x3-x4-firmware-latest.bin">xteink-pokemon-x3-x4-firmware-latest.bin</a></td></tr>
+        <tr><td>Xteink X3 hoặc X4</td><td><a href="https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-x3-x4-firmware-latest.bin">xteink-pokemon-x3-x4-firmware-latest.bin</a></td></tr>
         <tr><td>Xteink X4 Pro</td><td><a href="https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-x4-pro-firmware-latest.bin">xteink-pokemon-x4-pro-firmware-latest.bin</a></td></tr>
         <tr><td>Xteink X4 Classic</td><td><a href="https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-x4-classic-firmware-latest.bin">xteink-pokemon-x4-classic-firmware-latest.bin</a></td></tr>
-        <tr><td>Metalio E-Ink4 Plus</td><td>First install through the <a href="flash.html?device=metalio-plus">web flasher</a> (it needs the bootloader and partition table too). For an SD-card update of a Plus already running this firmware: <a href="https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-metalio-plus-firmware-latest.bin">xteink-pokemon-metalio-plus-firmware-latest.bin</a></td></tr>
+        <tr><td>Metalio E-Ink4 Plus</td><td>Lần cài đầu tiên dùng <a href="flash.html?device=metalio-plus">trang nạp qua web</a> (cần cả bootloader và bảng phân vùng). Để cập nhật qua thẻ SD cho máy Plus đang chạy firmware này: <a href="https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-metalio-plus-firmware-latest.bin">xteink-pokemon-metalio-plus-firmware-latest.bin</a></td></tr>
       </tbody>
     </table></div>
-    <p>Every release also has a <code>SHA256SUMS.txt</code> to check the download against, and older versions are on the <a href="https://github.com/thebitsworld/xteink-pokemon-game/releases">releases page</a>.</p>
+    <p>Mỗi bản phát hành còn có tệp <code>SHA256SUMS.txt</code> để đối chiếu tệp tải về, và các phiên bản cũ có trên <a href="https://github.com/thebitsworld/xteink-pokemon-game/releases">trang phát hành</a>.</p>
   </div>
 </main>
 
 <footer class="site-footer"><div class="inner">
-  <p>Unofficial fan project, not affiliated with Nintendo, The Pokémon Company, Xteink or Metalio. Flashing is done at your own risk.</p>
-  <p><a href="https://github.com/thebitsworld/xteink-pokemon-game">Source on GitHub</a></p>
+  <p>Dự án không chính thức do người hâm mộ làm, không liên kết với Nintendo, The Pokémon Company, Xteink hay Metalio. Bạn tự chịu rủi ro khi nạp firmware.</p>
+  <p><a href="https://github.com/thebitsworld/xteink-pokemon-game">Mã nguồn trên GitHub</a></p>
 </div></footer>
 </body>
 </html>

@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="User manual for Xteink Pokémon Game: getting around, adding books, reading, the Pokémon game, apps, Desk mode, Wi-Fi and troubleshooting.">
+  <title>Manual · Xteink Pokémon Game</title>
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/site.js"></script>
+</head>
+<body>
+<header class="site-header"><div class="inner">
+  <a class="brand" href="index.html"><img src="../assets/logo.png" alt=""><span>Xteink Pokémon Game<small>Reader firmware</small></span></a>
+  <nav class="nav" aria-label="Main">
+    <a href="index.html">Home</a><a href="install.html">Install</a><a href="flash.html">Web flasher</a><a href="locked.html">Locked readers</a><a href="manual.html">Manual</a><a href="fonts.html">Fonts</a><a href="https://github.com/thebitsworld/xteink-pokemon-game">GitHub</a>
+  </nav>
+  <div class="lang-switch" aria-label="Language"><a href="../manual.html" hreflang="vi" lang="vi">Tiếng Việt</a><span aria-current="true">English</span></div>
+  <button class="theme-toggle" type="button" aria-label="Toggle dark mode">☾</button>
+</div></header>
+
+<main class="doc">
+  <nav class="toc" aria-label="Contents">
+    <a href="#start">1. First steps</a>
+    <a href="#around">2. Getting around</a>
+    <a class="sub" href="#buttons">Button readers</a>
+    <a class="sub" href="#touch">Touch readers</a>
+    <a class="sub" href="#tabs">The five tabs</a>
+    <a href="#books">3. Adding books</a>
+    <a href="#reading">4. Reading</a>
+    <a class="sub" href="#reader-menu">The reader menu</a>
+    <a class="sub" href="#notes">Bookmarks and highlights</a>
+    <a class="sub" href="#dictionary">Dictionary</a>
+    <a class="sub" href="#fonts">Fonts and languages</a>
+    <a class="sub" href="#stats">Reading stats and sync</a>
+    <a href="#pokemon">5. The Pokémon game</a>
+    <a href="#apps">6. Apps and games</a>
+    <a href="#desk">7. Desk mode</a>
+    <a href="#wifi">8. Wi-Fi, transfer, updates</a>
+    <a href="#bluetooth">9. Bluetooth</a>
+    <a href="#power">10. Power, sleep, screenshots</a>
+    <a href="#plus">11. Metalio Plus extras</a>
+    <a href="#trouble">12. Troubleshooting</a>
+    <a href="#more">Detailed guides</a>
+  </nav>
+
+  <div class="doc-body">
+    <p class="eyebrow">Manual</p>
+    <h1>Using the reader</h1>
+    <p class="lead">Everything a new owner needs, from the first start to the last Gym Leader. Each section links to a longer guide if you want the details.</p>
+
+    <h2 id="start">1. First steps</h2>
+    <ol class="steps">
+      <li><b>Install the firmware</b> as described in <a href="install.html">Install</a>, and copy the Pokémon artwork to the SD card once.</li>
+      <li><b>Put books on the SD card.</b> Any folder works; with a <code>books</code> (or <code>book</code>) folder on the card, the Library lists only that folder and its subfolders. See <a href="#books">Adding books</a>.</li>
+      <li><b>Wake the reader.</b> Hold <kbd>Power</kbd> for about half a second. The first start opens the <b>Today</b> tab; later starts reopen the book you were reading.</li>
+      <li><b>Pick a language</b> in <b>Settings → System → Device → Language</b>. English and Vietnamese are built in; others are a free download (see <a href="#fonts">Fonts and languages</a>).</li>
+      <li><b>Choose your first Pokémon</b> in the <b>Pokémon</b> tab, then open a book and read. That is the whole game loop.</li>
+    </ol>
+
+    <h2 id="around">2. Getting around</h2>
+    <h3 id="buttons">Button readers (X3, X4, X4 Classic)</h3>
+    <p>The four front buttons are, from left to right, <kbd>Back</kbd> <kbd>Confirm</kbd> <kbd>Left</kbd> <kbd>Right</kbd>; the side buttons are <kbd>Up</kbd> and <kbd>Down</kbd>. Outside a book:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Press</th><th>Does</th></tr></thead>
+      <tbody>
+        <tr><td><kbd>Left</kbd> / <kbd>Right</kbd></td><td>Switch tab (Today, Library, Pokémon, Apps, Settings)</td></tr>
+        <tr><td><kbd>Up</kbd> / <kbd>Down</kbd></td><td>Move through a list. Lists wrap: past the last item you are back at the first</td></tr>
+        <tr><td>Hold a side button</td><td>Turn a whole page of the Library or Apps; keep holding to keep turning</td></tr>
+        <tr><td><kbd>Confirm</kbd></td><td>Open the selected item</td></tr>
+        <tr><td><kbd>Back</kbd></td><td>Go up one level</td></tr>
+      </tbody>
+    </table></div>
+    <p>The bar at the bottom of the screen always shows what each button does on that screen. Every button can be remapped in <b>Settings → Controls</b>.</p>
+
+    <h3 id="touch">Touch readers (X4 Pro, Metalio Plus)</h3>
+    <ul>
+      <li>Tap a tab in the bar at the bottom to switch tabs; tap a row to open it; swipe to scroll lists.</li>
+      <li>Tap <b>&lt; Back</b> at the top left to go back.</li>
+      <li>X4 Pro: the <kbd>Home</kbd> key goes back or home (tap), toggles the frontlight (double tap) and opens the reader menu (hold). Change these in <b>Settings → Controls → Home Button</b>.</li>
+      <li>Metalio Plus: the two touch keys below the screen go to the previous page (Back outside a book) and the next page; give a tap and a hold of each its own action in <b>Settings → Controls → Side Buttons</b>. In a book the side keys turn pages or change the volume (<b>Side keys in a book</b>, same page).</li>
+    </ul>
+
+    <h3 id="tabs">The five tabs</h3>
+    <div class="grid">
+      <div class="card"><h3>Today</h3><p>The book you are reading with its cover, your reading minutes and streak, your lead Pokémon, and the weather from Desk. Tap a card to jump there.</p></div>
+      <div class="card"><h3>Library</h3><p>Your books as covers, with filter chips (reading, finished, …). <b>More</b> holds Folders, File Transfer, OPDS catalogues, Bookmarks &amp; Clippings and Reading Stats.</p></div>
+      <div class="card"><h3>Pokémon</h3><p>Party, Pokédex, PC Box, Bag, Gym Battle and Trainer Card. <b>On the road</b> lists what is waiting for you.</p></div>
+      <div class="card"><h3>Apps</h3><p>Games and tools, Desk mode, Photo Slideshow, Plugins, the App Store, and on the X4 Pro the Game Boy.</p></div>
+      <div class="card"><h3>Settings</h3><p>Four pages: Display, Reader, Controls and System (Wi-Fi, Bluetooth, updates, Desk, device and language).</p></div>
+    </div>
+
+    <div class="figs">
+      <figure><img src="../assets/shots/en/today.png" alt="The Today tab: the book being read, reading minutes, the lead Pokémon and the weather" loading="lazy" width="430" height="720"><figcaption>Today</figcaption></figure>
+      <figure><img src="../assets/shots/en/library.png" alt="The Library tab: book covers with filter chips" loading="lazy" width="430" height="720"><figcaption>Library</figcaption></figure>
+      <figure><img src="../assets/shots/en/settings.png" alt="The Settings tab: Display, Reader, Controls and System" loading="lazy" width="430" height="720"><figcaption>Settings</figcaption></figure>
+    </div>
+    <h2 id="books">3. Adding books</h2>
+    <p>EPUB is the best format; TXT and XTC books open too. If the card has a <code>books</code> (or <code>book</code>) folder, the Library lists only the books in it and its subfolders; without one it lists the whole card. Pick whichever way is easiest:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Way</th><th>How</th></tr></thead>
+      <tbody>
+        <tr><td>SD card</td><td>Power off, take the card out, copy books on a computer, put it back.</td></tr>
+        <tr><td>From a browser (Wi-Fi)</td><td><b>Library → More → File Transfer → Join a Network</b>. The reader shows an address; open it on a phone or computer on the same Wi-Fi and drag books in. <b>Create Hotspot</b> works without a router.</td></tr>
+        <tr><td>USB Drive (X4 Pro, X4 Classic, Metalio Plus)</td><td><b>Library → More → File Transfer → USB Drive</b>: the card shows up as a disk on the computer. Eject it before unplugging; the reader restarts. The Plus also shows up in an Android phone's file manager through a USB OTG adapter (some USB-C to USB-C cables only charge).</td></tr>
+        <tr><td>Calibre</td><td><b>File Transfer → Calibre Wireless</b> with the CrossPoint Calibre plugin.</td></tr>
+        <tr><td>Online catalogues</td><td>Add an OPDS server in Settings (or on the web settings page) and browse it from <b>Library → More → OPDS</b>.</td></tr>
+        <tr><td>Another reader</td><td><b>Nearby</b> options in File Transfer send a book, your save and stats to a reader next to you, without Wi-Fi.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="muted">The web page started by File Transfer has no password. Use it on your own network or the reader's hotspot.</p>
+
+    <h2 id="reading">4. Reading</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th></th><th>Buttons</th><th>Touch</th></tr></thead>
+      <tbody>
+        <tr><td>Next page</td><td><kbd>Right</kbd> or <kbd>Down</kbd></td><td>Tap the right two thirds, or swipe left</td></tr>
+        <tr><td>Previous page</td><td><kbd>Left</kbd> or <kbd>Up</kbd></td><td>Tap the left third, or swipe right</td></tr>
+        <tr><td>Next / previous chapter</td><td>Hold <kbd>Down</kbd> / <kbd>Up</kbd></td><td>Reader menu → Select Chapter</td></tr>
+        <tr><td>Reader menu</td><td><kbd>Confirm</kbd></td><td>Swipe down from the top (X4 Pro: hold Home)</td></tr>
+        <tr><td>Leave the book</td><td><kbd>Back</kbd></td><td>&lt; Back in the menu, or tap Home</td></tr>
+      </tbody>
+    </table></div>
+    <div class="figs">
+      <figure><img src="../assets/shots/en/reader.png" alt="A page of a book with the status bar at the bottom" loading="lazy" width="430" height="720"><figcaption>A book open on the X4 Pro</figcaption></figure>
+    </div>
+    <p>Tap the status bar to hide it for this session. On the X3 and the Metalio Plus, tilting the reader can turn pages (<b>Settings → Controls → Tilt Page Turn</b>); on the Plus, <b>Auto-rotate in a book</b> in the same page turns the book to the way you hold the reader. Two-finger swipes and edge slides can be given jobs such as brightness or font size in <b>Settings → Controls → Taps &amp; Gestures</b>.</p>
+
+    <h3 id="reader-menu">The reader menu</h3>
+    <p>Opened from inside a book. Changes show straight away, with a live preview:</p>
+    <ul>
+      <li><b>Font:</b> typeface, size, letter, word and line spacing, anti-aliasing, Focus Reading (bold word starts) and Guide Dots.</li>
+      <li><b>Layout:</b> margins, alignment, orientation, images, hyphenation, publisher page numbers.</li>
+      <li><b>More:</b> look up a word, chapters, go to a percentage, auto page turn, footnotes, Ask AI and Read aloud where available.</li>
+      <li><b>Bookmarks:</b> add or remove a bookmark, clippings, a screenshot, sync this book.</li>
+      <li><b>Settings:</b> status bars, controls, this book's dictionary, mark as finished, reset this book's look.</li>
+    </ul>
+    <p>Settings made in a book apply to that book; your defaults live in <b>Settings → Reader</b>.</p>
+
+    <h3 id="notes">Bookmarks and highlights</h3>
+    <p>Add a bookmark from the menu's Bookmarks tab, or give <b>Toggle Bookmark</b> to a button. Select text to save it as a clipping (highlight); all bookmarks and clippings are listed in <b>Library → More → Bookmarks &amp; Clippings</b> and saved as plain files on the card.</p>
+
+    <h3 id="dictionary">Dictionary</h3>
+    <p>Copy a StarDict dictionary to the card (see the <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/dictionary.md">dictionary guide</a>), then pick <b>Look up word</b> in the reader menu and choose the word. Definitions can be chained, and each book can use its own dictionary.</p>
+
+    <h3 id="fonts">Fonts and languages</h3>
+    <ul>
+      <li>The built-in font, Noto Sans, covers Latin, Vietnamese, Cyrillic, Hebrew and Arabic in regular and bold. It has no italics: italic text draws upright unless you read in an SD-card font. On the Metalio Plus it comes in 14 and 16 pt. For Chinese, Japanese, Korean or Greek books, add an SD-card font (<code>.fonts</code> folder); the web File Transfer page can upload fonts too.</li>
+      <li>Ready-made font families, sized for each reader, are on the <a href="fonts.html">Fonts</a> page: download one there and copy it to the card, or install it over Wi-Fi from <b>Settings → Reader → Font Options → Download Fonts</b>.</li>
+      <li>Typing Vietnamese: add the <b>Tiếng Việt</b> layout in <b>Settings → System → Device → Keyboard Layouts</b>; it types with Telex (<code>aa</code> → â, <code>s</code> → sắc…). With more than one layout on, the space bar names the one in use and the globe key switches.</li>
+      <li>Menu languages beyond English and Vietnamese, and hyphenation for German, Spanish, French, Italian, Polish, Portuguese, Russian, Swedish and Ukrainian: <b>Settings → System → Device → Download more languages</b>.</li>
+    </ul>
+
+    <h3 id="stats">Reading stats and sync</h3>
+    <p><b>Library → More → Reading Stats</b> shows time read per day, streaks and per-book pace. Progress and stats can sync with a KOReader-compatible server (the default is CrossPoint's free server) from <b>Settings → System</b>, or with a reader nearby without Wi-Fi.</p>
+
+    <h2 id="pokemon">5. The Pokémon game</h2>
+    <p>Your reading drives a Pokémon adventure. There is no grinding and nothing to tap through: read the way you always do and your team grows.</p>
+    <ol class="steps">
+      <li><b>Start:</b> open the Pokémon tab and choose Bulbasaur, Charmander, Squirtle or Pikachu, its gender and an optional nickname.</li>
+      <li><b>Train:</b> the Pokémon at the <b>top of your Party</b> gains experience as you turn pages. Only real page turns count, not a book left open or auto page turn.</li>
+      <li><b>Check On the road.</b> Wild Pokémon, trainers, found items, new moves and evolutions show up as you read. They are listed under <b>On the road</b> on the Pokémon tab, and the Pokémon card on Today says how many trainers are waiting.</li>
+      <li><b>Catch:</b> a wild Pokémon starts a battle. Weaken it, then throw a Poké, Great or Ultra Ball. Your Party holds six; the rest go to the PC Box.</li>
+      <li><b>Battle trainers:</b> about every half hour of reading a trainer may challenge you. Choose <b>Fight</b> for experience and an item, or <b>Pass</b>.</li>
+      <li><b>Earn badges:</b> when your team is ready, take on the eight Gym Leaders in order from <b>Gym Battle</b>, then the Elite Four and the Champion. Each can be beaten once.</li>
+      <li><b>Complete the Pokédex:</b> all 151 originals, by catching and evolving. Pokémon you have not caught turn up more often.</li>
+    </ol>
+    <div class="figs">
+      <figure><img src="../assets/shots/en/pokemon.png" alt="The Pokémon tab: lead Pokémon, party, and what waits on the road" loading="lazy" width="430" height="720"><figcaption>The Pokémon tab</figcaption></figure>
+      <figure><img src="../assets/shots/en/battle.png" alt="A wild Eevee appears, with Catch and Pass buttons" loading="lazy" width="430" height="720"><figcaption>A wild encounter: Catch or Pass</figcaption></figure>
+      <figure><img src="../assets/shots/en/party.png" alt="The party list with levels and HP bars" loading="lazy" width="430" height="720"><figcaption>Your party</figcaption></figure>
+    </div>
+    <h3>Good to know</h3>
+    <ul>
+      <li>Your Party heals while you read, and fainted Pokémon need a Revive or time.</li>
+      <li>Battles give experience scaled by the level gap; reading stays the main way to grow.</li>
+      <li>Further into a longer book, wild Pokémon and items get tougher and rarer.</li>
+      <li>Items go straight to the Bag and are listed once on an <b>Items received</b> screen.</li>
+      <li>Level evolutions ask first, and can be switched off per Pokémon from its summary.</li>
+      <li>The save lives in <code>/.crosspoint/pokemon-a.bin</code> and <code>pokemon-b.bin</code> on the card; back up both together. Updates never touch it.</li>
+    </ul>
+    <p>The full rules: <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/pokemon-game.md">The Pokémon game</a>.</p>
+
+    <h2 id="apps">6. Apps and games</h2>
+    <ul>
+      <li><b>App Store</b> (Apps tab, Wi-Fi): over 50 games and tools: Chess, Go, Xiangqi, Tiến lên, Phỏm, Caro, Hearts, Solitaire, Sudoku, Nonogram, 2048, Wordle, a calculator, notes, timers and more. Install, update or remove them from there.</li>
+      <li><b>Without Wi-Fi:</b> extract <code>xteink-pokemon-apps.zip</code> from a release to the card root.</li>
+      <li><b>How to play:</b> games with a guide show a <b>?</b>: tap it, or hold <kbd>Confirm</kbd> on the row on button readers.</li>
+      <li><b>Game Boy (X4 Pro):</b> copy <code>.gb</code> / <code>.gbc</code> games you own to the card and open <b>Apps → Game Boy</b>. On-screen D-pad and buttons, quick save, screen speed settings. Bluetooth gamepads work too.</li>
+    </ul>
+
+    <div class="figs">
+      <figure><img src="../assets/shots/en/apps.png" alt="The Apps tab: Game Boy, Photo Slideshow, Desk and games" loading="lazy" width="430" height="720"><figcaption>The Apps tab</figcaption></figure>
+    </div>
+    <h2 id="desk">7. Desk mode</h2>
+    <p>Turns a reader on your desk into a clock and dashboard. Open it from <b>Apps → Desk</b>; <kbd>Back</kbd> leaves.</p>
+    <ul>
+      <li><b>Main:</b> big clock, date, lunar date, weather and air quality (Open-Meteo, no account needed).</li>
+      <li><b>Calendar:</b> the month with lunar dates and the good hours of the day.</li>
+      <li><b>PC:</b> CPU, RAM, disks (the fullest first, with "+N drives" for those without room) and Claude usage from the small desk agent you run on your computer.</li>
+      <li><b>Photo frame</b> and <b>Pomodoro</b> timer.</li>
+    </ul>
+    <div class="figs">
+      <figure><img src="../assets/shots/en/desk-main.png" alt="Desk main page: big clock, date, lunar date and weather forecast" loading="lazy" width="430" height="720"><figcaption>Desk: clock, lunar date and weather</figcaption></figure>
+      <figure><img src="../assets/shots/en/desk-calendar.png" alt="Desk calendar page with lunar dates and good hours" loading="lazy" width="430" height="720"><figcaption>Desk: month calendar</figcaption></figure>
+    </div>
+    <p>The side keys change page; <kbd>Confirm</kbd> refreshes or starts the timer; holding <kbd>Confirm</kbd> opens Desk settings (also in <b>Settings → System → Desk</b>). On battery, the X3 and X4 Pro keep the clock running in a power saver. Details: <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/desk.md">Desk mode</a>.</p>
+    <h3 id="desk-agent">The PC page's desk agent</h3>
+    <p>The PC page needs a small Python program running on your computer (Windows, macOS or Linux), on the same network as the reader.</p>
+    <ol>
+      <li>Install <a href="https://www.python.org/downloads/">Python</a> 3.9 or newer. On Windows, tick <b>Add python.exe to PATH</b> in the installer.</li>
+      <li>Download <a href="https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-desk-agent.zip">xteink-desk-agent.zip</a> and unzip it somewhere it can stay: it holds a <code>desk-agent</code> folder, so unzipping into <code>C:\</code> gives <code>C:\desk-agent</code>.</li>
+      <li>Open a terminal (Windows: PowerShell) in that folder and run <code>python -m pip install -r requirements.txt</code> (macOS/Linux: <code>python3</code>).</li>
+      <li>Start it with <code>python desk_agent.py</code> and leave the window open. When Windows asks whether Python may use private networks, allow it.</li>
+      <li>Open <b>Desk</b> on the reader and go to the PC page: it finds the agent by itself. If it does not, type the computer's address (for example <code>192.168.1.20</code>) in <b>Settings → System → Desk → PC address</b>.</li>
+    </ol>
+    <div class="figs">
+      <figure><img src="../assets/shots/en/desk-pc.png" alt="Desk PC page: CPU, RAM, drives and Claude usage" loading="lazy" width="430" height="720"><figcaption>The PC page with the desk agent running</figcaption></figure>
+    </div>
+    <p><b>Claude usage</b> (Pro, Max or Ultra subscription, with Claude Code on that computer): add <code>"statusLine": {"type": "command", "command": "python C:/desk-agent/desk_statusline.py", "refreshInterval": 60}</code> to <code>~/.claude/settings.json</code>, or start the agent as <code>python desk_agent.py --claude-ping 30</code> to keep the numbers current without a Claude Code session open (each check uses a little of your subscription). To start the agent with Windows and other options, see <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/desk.md#pc-page-and-the-desk-agent">the full guide</a>. The agent only serves read-only numbers and has no login: use it on a home network.</p>
+
+    <h2 id="wifi">8. Wi-Fi, file transfer and updates</h2>
+    <ul>
+      <li>The reader joins 2.4 GHz Wi-Fi only. Save networks in <b>Settings → System → Wi-Fi Networks</b>; the reader picks any saved one in range. The <b>Wi-Fi</b> switch above it turns the radio off completely.</li>
+      <li><b>Updates:</b> <b>Settings → System → Check for Updates</b>. Or put a <code>.bin</code> on the card and use <b>SD Card Firmware Update</b>.</li>
+      <li><b>Web page:</b> while File Transfer runs, the reader's address opens a page to manage files, settings, saved networks, fonts, apps and plugins.</li>
+    </ul>
+
+    <h2 id="bluetooth">9. Bluetooth</h2>
+    <p>Pair a Bluetooth LE page turner, keyboard or gamepad in <b>Settings → System → Bluetooth</b>. The reader can learn which button does what. On the X4 Pro, X4 Classic and Metalio Plus it works everywhere (menus, the game, apps, the Game Boy on the X4 Pro); on the X3/X4, which have little memory, it turns pages while you read.</p>
+
+    <h2 id="power">10. Power, sleep and screenshots</h2>
+    <ul>
+      <li><b>Sleep / wake:</b> hold <kbd>Power</kbd> for half a second. What a short and a long press do is set in <b>Settings → Controls → Power Button</b>.</li>
+      <li><b>Sleep screen:</b> the book cover, a book card with your progress, or your own images (Settings → Display).</li>
+      <li><b>Frozen?</b> Press and release <kbd>Reset</kbd>, then hold <kbd>Power</kbd> for a few seconds.</li>
+      <li><b>Screenshot:</b> press <kbd>Power</kbd> and <kbd>Down</kbd> together. It is saved in the card's <code>screenshots</code> folder.</li>
+      <li><b>Quick Lock:</b> give it a shortcut in <b>Settings → Controls → Quick Actions</b> to lock buttons and touch while you carry the reader.</li>
+    </ul>
+
+    <h2 id="plus">11. Metalio Plus extras</h2>
+    <ul>
+      <li><b>Read aloud:</b> an offline voice reads the book through the speaker, highlighting as it goes. Copy the voice files to <code>/voices/</code> on the card, then use the reader menu's <b>More</b> rows.</li>
+      <li><b>Ask AI:</b> explain, translate or summarise a passage, a page or the chapter so far with Claude, Gemini or ChatGPT. Add your own key in <b>Settings → System → AI</b>: the reader shows a page with a QR code and a pairing code so you can paste the key from a phone. Also on the X4 Pro.</li>
+      <li><b>Voice assistant:</b> talk to an assistant through the mic and speaker (<b>Apps → AI assistant</b>), which can read the page you are on.</li>
+      <li><b>Speaker volume:</b> <b>Settings → System → Device</b>, or the volume keys while audio plays.</li>
+      <li><b>Front touch keys:</b> the two keys below the screen turn pages by default; a tap and a hold of each can run another action (<b>Settings → Controls → Side Buttons</b>).</li>
+      <li><b>Vibration</b> when you touch the screen or a front key: Off, Weak, Medium or Strong, in the same page.</li>
+      <li><b>Tilt and auto-rotate:</b> tilt page turns and <b>Auto-rotate in a book</b> in <b>Settings → Controls</b>; pinch to change the font size in a book.</li>
+      <li><b>USB Drive</b> on a computer, or on an Android phone through a USB OTG adapter.</li>
+      <li><b>Screen:</b> page turns use the panel maker's waveform, with full cleans; <b>Settings → Display → Refresh Frequency</b> sets how often the page is fully cleaned. <b>Screen Calibration → Panel VCOM</b> measures the panel's VCOM (or takes the number on the panel's label) when the Bluetooth chip has no factory value.</li>
+      <li><b>Standby before power off</b> (30 min, 2 h, 8 h or never): <b>Settings → System → Device</b>.</li>
+    </ul>
+
+    <h2 id="trouble">12. Troubleshooting</h2>
+    <details><summary>Pokémon show a grey placeholder instead of a picture</summary><p>The artwork is missing or in the wrong place. Copy the <code>pokemon</code> folder from <code>xteink-pokemon-sd-card-assets.zip</code> to the <b>root</b> of the card (see <a href="install.html#artwork">Install</a>).</p></details>
+    <details><summary>"Firmware is for a different device"</summary><p>The file is for another model's chip. Nothing was written; download the file for your model.</p></details>
+    <details><summary>Check for Updates says I am up to date, but I am not</summary><p>If you came from plain CrossInk or CrossPoint, install this firmware once from the SD card; Wi-Fi updates find its releases after that.</p></details>
+    <details><summary>The phone or computer cannot open the File Transfer page</summary><p>Both must be on the same Wi-Fi network (not a guest network that isolates devices). Type the address exactly as the reader shows it, starting with <code>http://</code>. Or use <b>Create Hotspot</b> and join the reader's own network.</p></details>
+    <details><summary>A book is slow to open or looks wrong</summary><p>Large covers and heavy publisher styling cost time. Upload the book through the File Transfer page with EPUB optimisation on, or change the book's render mode in the reader menu's Settings tab.</p></details>
+    <details><summary>The reader keeps restarting</summary><p>Press Reset, then hold Power. If a <code>crash_report.txt</code> appears in the card's root, attach it to an <a href="https://github.com/thebitsworld/xteink-pokemon-game/issues">issue</a> with your model and firmware version.</p></details>
+    <details><summary>An app says "Not for this reader"</summary><p>That app needs more memory than this model has (some big games run only on the X4 Pro).</p></details>
+
+    <h2 id="more">Detailed guides</h2>
+    <div class="grid">
+      <a class="card" href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/controls.md"><h3>Controls</h3><p>Every button, gesture and shortcut.</p></a>
+      <a class="card" href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/reader-features.md"><h3>Reader features</h3><p>Status bars, spacing, page numbers, Focus Reading, stats.</p></a>
+      <a class="card" href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/pokemon-game.md"><h3>The Pokémon game</h3><p>Battles, gyms, evolution, FAQ.</p></a>
+      <a class="card" href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/applications.md"><h3>Applications</h3><p>The App Store and writing your own Lua apps.</p></a>
+      <a class="card" href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/webserver.md"><h3>File Transfer</h3><p>The reader's web page, WebDAV, Calibre.</p></a>
+      <a class="card" href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/sd-card-fonts.md"><h3>SD-card fonts</h3><p>Adding and converting fonts.</p></a>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer"><div class="inner">
+  <p>Pokémon and related names and artwork belong to their rights holders. Unofficial fan project, not affiliated with Nintendo, The Pokémon Company, Xteink or Metalio.</p>
+  <p><a href="https://github.com/thebitsworld/xteink-pokemon-game">Source on GitHub</a></p>
+</div></footer>
+</body>
+</html>

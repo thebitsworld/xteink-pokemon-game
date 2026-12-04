@@ -1,257 +1,282 @@
 <!doctype html>
-<html lang="en">
+<html lang="vi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="User manual for Xteink Pokémon Game: getting around, adding books, reading, the Pokémon game, apps, Desk mode, Wi-Fi and troubleshooting.">
-  <title>Manual · Xteink Pokémon Game</title>
+  <meta name="description" content="Hướng dẫn sử dụng Xteink Pokémon Game: thao tác cơ bản, thêm sách, đọc sách, trò chơi Pokémon, ứng dụng, chế độ Desk, Wi-Fi và cách xử lý sự cố.">
+  <title>Hướng dẫn sử dụng · Xteink Pokémon Game</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/site.css">
   <script src="assets/site.js"></script>
 </head>
 <body>
 <header class="site-header"><div class="inner">
-  <a class="brand" href="index.html"><img src="assets/logo.png" alt=""><span>Xteink Pokémon Game<small>Reader firmware</small></span></a>
-  <nav class="nav" aria-label="Main">
-    <a href="index.html">Home</a><a href="install.html">Install</a><a href="flash.html">Web flasher</a><a href="locked.html">Locked readers</a><a href="manual.html">Manual</a><a href="fonts.html">Fonts</a><a href="https://github.com/thebitsworld/xteink-pokemon-game">GitHub</a>
+  <a class="brand" href="index.html"><img src="assets/logo.png" alt=""><span>Xteink Pokémon Game<small>Firmware cho máy đọc sách</small></span></a>
+  <nav class="nav" aria-label="Điều hướng chính">
+    <a href="index.html">Trang chủ</a><a href="install.html">Cài firmware</a><a href="flash.html">Nạp qua web</a><a href="locked.html">Máy khoá USB</a><a href="manual.html">Hướng dẫn</a><a href="fonts.html">Phông chữ</a><a href="https://github.com/thebitsworld/xteink-pokemon-game">GitHub</a>
   </nav>
-  <button class="theme-toggle" type="button" aria-label="Toggle dark mode">☾</button>
+  <div class="lang-switch" aria-label="Ngôn ngữ"><span aria-current="true">Tiếng Việt</span><a href="en/manual.html" hreflang="en" lang="en">English</a></div>
+  <button class="theme-toggle" type="button" aria-label="Bật/tắt giao diện tối">☾</button>
 </div></header>
 
 <main class="doc">
-  <nav class="toc" aria-label="Contents">
-    <a href="#start">1. First steps</a>
-    <a href="#around">2. Getting around</a>
-    <a class="sub" href="#buttons">Button readers</a>
-    <a class="sub" href="#touch">Touch readers</a>
-    <a class="sub" href="#tabs">The five tabs</a>
-    <a href="#books">3. Adding books</a>
-    <a href="#reading">4. Reading</a>
-    <a class="sub" href="#reader-menu">The reader menu</a>
-    <a class="sub" href="#notes">Bookmarks and highlights</a>
-    <a class="sub" href="#dictionary">Dictionary</a>
-    <a class="sub" href="#fonts">Fonts and languages</a>
-    <a class="sub" href="#stats">Reading stats and sync</a>
-    <a href="#pokemon">5. The Pokémon game</a>
-    <a href="#apps">6. Apps and games</a>
-    <a href="#desk">7. Desk mode</a>
-    <a href="#wifi">8. Wi-Fi, transfer, updates</a>
+  <nav class="toc" aria-label="Mục lục">
+    <a href="#start">1. Bắt đầu</a>
+    <a href="#around">2. Thao tác cơ bản</a>
+    <a class="sub" href="#buttons">Máy dùng nút bấm</a>
+    <a class="sub" href="#touch">Máy cảm ứng</a>
+    <a class="sub" href="#tabs">Năm tab chính</a>
+    <a href="#books">3. Thêm sách</a>
+    <a href="#reading">4. Đọc sách</a>
+    <a class="sub" href="#reader-menu">Menu đọc sách</a>
+    <a class="sub" href="#notes">Dấu trang và đoạn trích</a>
+    <a class="sub" href="#dictionary">Từ điển</a>
+    <a class="sub" href="#fonts">Phông chữ và ngôn ngữ</a>
+    <a class="sub" href="#stats">Thống kê và đồng bộ</a>
+    <a href="#pokemon">5. Trò chơi Pokémon</a>
+    <a href="#apps">6. Ứng dụng và trò chơi</a>
+    <a href="#desk">7. Chế độ Desk</a>
+    <a href="#wifi">8. Wi-Fi, chuyển tệp, cập nhật</a>
     <a href="#bluetooth">9. Bluetooth</a>
-    <a href="#power">10. Power, sleep, screenshots</a>
-    <a href="#plus">11. Metalio Plus extras</a>
-    <a href="#trouble">12. Troubleshooting</a>
-    <a href="#more">Detailed guides</a>
+    <a href="#power">10. Nguồn, ngủ, chụp màn hình</a>
+    <a href="#plus">11. Riêng cho Metalio Plus</a>
+    <a href="#trouble">12. Xử lý sự cố</a>
+    <a href="#more">Hướng dẫn chi tiết</a>
   </nav>
 
   <div class="doc-body">
-    <p class="eyebrow">Manual</p>
-    <h1>Using the reader</h1>
-    <p class="lead">Everything a new owner needs, from the first start to the last Gym Leader. Each section links to a longer guide if you want the details.</p>
+    <p class="eyebrow">Hướng dẫn sử dụng</p>
+    <h1>Sử dụng máy đọc</h1>
+    <p class="lead">Mọi điều người mới cần biết, từ lần bật máy đầu tiên tới Thủ lĩnh Nhà thi đấu cuối cùng. Mỗi phần đều có liên kết tới hướng dẫn dài hơn nếu bạn muốn biết chi tiết (bằng tiếng Anh).</p>
 
-    <h2 id="start">1. First steps</h2>
+    <h2 id="start">1. Bắt đầu</h2>
     <ol class="steps">
-      <li><b>Install the firmware</b> as described in <a href="install.html">Install</a>, and copy the Pokémon artwork to the SD card once.</li>
-      <li><b>Put books on the SD card.</b> Any folder works; with a <code>books</code> (or <code>book</code>) folder on the card, the Library lists only that folder and its subfolders. See <a href="#books">Adding books</a>.</li>
-      <li><b>Wake the reader.</b> Hold <kbd>Power</kbd> for about half a second. The first start opens the <b>Today</b> tab; later starts reopen the book you were reading.</li>
-      <li><b>Pick a language</b> in <b>Settings → System → Device → Language</b>. English and Vietnamese are built in; others are a free download (see <a href="#fonts">Fonts and languages</a>).</li>
-      <li><b>Choose your first Pokémon</b> in the <b>Pokémon</b> tab, then open a book and read. That is the whole game loop.</li>
+      <li><b>Cài firmware</b> theo trang <a href="install.html">Cài firmware</a>, và chép hình ảnh Pokémon vào thẻ SD một lần.</li>
+      <li><b>Chép sách vào thẻ SD.</b> Thư mục nào cũng được; nếu thẻ có thư mục <code>books</code> (hoặc <code>book</code>), Thư viện chỉ liệt kê thư mục đó và các thư mục con. Xem <a href="#books">Thêm sách</a>.</li>
+      <li><b>Đánh thức máy.</b> Giữ nút <kbd>Nguồn</kbd> khoảng nửa giây. Lần đầu máy mở tab <b>Hôm nay</b>; những lần sau máy mở lại cuốn sách bạn đang đọc.</li>
+      <li><b>Chọn ngôn ngữ</b> trong <b>Cài đặt → Hệ thống → Thiết bị → Ngôn ngữ</b>. Có sẵn tiếng Anh và tiếng Việt; các ngôn ngữ khác tải miễn phí (xem <a href="#fonts">Phông chữ và ngôn ngữ</a>).</li>
+      <li><b>Chọn Pokémon đầu tiên</b> trong tab <b>Pokémon</b>, rồi mở một cuốn sách và đọc. Toàn bộ trò chơi chỉ có vậy.</li>
     </ol>
 
-    <h2 id="around">2. Getting around</h2>
-    <h3 id="buttons">Button readers (X3, X4, X4 Classic)</h3>
-    <p>The four front buttons are, from left to right, <kbd>Back</kbd> <kbd>Confirm</kbd> <kbd>Left</kbd> <kbd>Right</kbd>; the side buttons are <kbd>Up</kbd> and <kbd>Down</kbd>. Outside a book:</p>
+    <h2 id="around">2. Thao tác cơ bản</h2>
+    <h3 id="buttons">Máy dùng nút bấm (X3, X4, X4 Classic)</h3>
+    <p>Bốn nút mặt trước, từ trái sang phải, là <kbd>Quay lại</kbd> <kbd>Chọn</kbd> <kbd>Trái</kbd> <kbd>Phải</kbd>; hai nút cạnh bên là <kbd>Lên</kbd> và <kbd>Xuống</kbd>. Khi không đọc sách:</p>
     <div class="table-wrap"><table>
-      <thead><tr><th>Press</th><th>Does</th></tr></thead>
+      <thead><tr><th>Bấm</th><th>Tác dụng</th></tr></thead>
       <tbody>
-        <tr><td><kbd>Left</kbd> / <kbd>Right</kbd></td><td>Switch tab (Today, Library, Pokémon, Apps, Settings)</td></tr>
-        <tr><td><kbd>Up</kbd> / <kbd>Down</kbd></td><td>Move through a list. Lists wrap: past the last item you are back at the first</td></tr>
-        <tr><td>Hold a side button</td><td>Turn a whole page of the Library or Apps; keep holding to keep turning</td></tr>
-        <tr><td><kbd>Confirm</kbd></td><td>Open the selected item</td></tr>
-        <tr><td><kbd>Back</kbd></td><td>Go up one level</td></tr>
+        <tr><td><kbd>Trái</kbd> / <kbd>Phải</kbd></td><td>Chuyển tab (Hôm nay, Thư viện, Pokémon, Ứng dụng, Cài đặt)</td></tr>
+        <tr><td><kbd>Lên</kbd> / <kbd>Xuống</kbd></td><td>Di chuyển trong danh sách. Danh sách xoay vòng: đi quá mục cuối sẽ quay về mục đầu</td></tr>
+        <tr><td>Giữ một nút cạnh</td><td>Lật cả trang Thư viện hoặc Ứng dụng; giữ tiếp để lật tiếp</td></tr>
+        <tr><td><kbd>Chọn</kbd></td><td>Mở mục đang chọn</td></tr>
+        <tr><td><kbd>Quay lại</kbd></td><td>Lùi lại một cấp</td></tr>
       </tbody>
     </table></div>
-    <p>The bar at the bottom of the screen always shows what each button does on that screen. Every button can be remapped in <b>Settings → Controls</b>.</p>
+    <p>Thanh ở cuối màn hình luôn cho biết mỗi nút làm gì trên màn hình đó. Có thể đổi chức năng mọi nút trong <b>Cài đặt → Điều khiển</b>.</p>
 
-    <h3 id="touch">Touch readers (X4 Pro, Metalio Plus)</h3>
+    <h3 id="touch">Máy cảm ứng (X4 Pro, Metalio Plus)</h3>
     <ul>
-      <li>Tap a tab in the bar at the bottom to switch tabs; tap a row to open it; swipe to scroll lists.</li>
-      <li>Tap <b>&lt; Back</b> at the top left to go back.</li>
-      <li>X4 Pro: the <kbd>Home</kbd> key goes back or home (tap), toggles the frontlight (double tap) and opens the reader menu (hold). Change these in <b>Settings → Controls → Home Button</b>.</li>
-      <li>Metalio Plus: the two touch keys below the screen go to the previous page (Back outside a book) and the next page; give a tap and a hold of each its own action in <b>Settings → Controls → Side Buttons</b>. In a book the side keys turn pages or change the volume (<b>Side keys in a book</b>, same page).</li>
+      <li>Chạm vào một tab trên thanh dưới cùng để chuyển tab; chạm vào một dòng để mở; vuốt để cuộn danh sách.</li>
+      <li>Chạm <b>&lt; Quay lại</b> ở góc trên bên trái để lùi lại.</li>
+      <li>X4 Pro: phím <kbd>Home</kbd> để lùi lại hoặc về màn hình chính (chạm), bật/tắt đèn nền (chạm hai lần) và mở menu đọc sách (giữ). Đổi các chức năng này trong <b>Cài đặt → Điều khiển → Nút Trang chủ</b>.</li>
+      <li>Metalio Plus: hai phím cảm ứng dưới màn hình dùng để về trang trước (Quay lại khi không đọc sách) và sang trang sau; chạm và giữ mỗi phím có thể gán việc riêng trong <b>Cài đặt → Điều khiển → Nút cạnh bên</b>. Khi đọc sách, các phím cạnh dùng để lật trang hoặc chỉnh âm lượng (<b>Nút cạnh khi đọc sách</b>, cùng trang đó).</li>
     </ul>
 
-    <h3 id="tabs">The five tabs</h3>
+    <h3 id="tabs">Năm tab chính</h3>
     <div class="grid">
-      <div class="card"><h3>Today</h3><p>The book you are reading with its cover, your reading minutes and streak, your lead Pokémon, and the weather from Desk. Tap a card to jump there.</p></div>
-      <div class="card"><h3>Library</h3><p>Your books as covers, with filter chips (reading, finished, …). <b>More</b> holds Folders, File Transfer, OPDS catalogues, Bookmarks &amp; Clippings and Reading Stats.</p></div>
-      <div class="card"><h3>Pokémon</h3><p>Party, Pokédex, PC Box, Bag, Gym Battle and Trainer Card. A <b>!</b> means something is waiting for you.</p></div>
-      <div class="card"><h3>Apps</h3><p>Games and tools, Desk mode, Photo Slideshow, Plugins, the App Store, and on the X4 Pro the Game Boy.</p></div>
-      <div class="card"><h3>Settings</h3><p>Four pages: Display, Reader, Controls and System (Wi-Fi, Bluetooth, updates, Desk, device and language).</p></div>
+      <div class="card"><h3>Hôm nay</h3><p>Cuốn sách đang đọc kèm bìa, số phút đọc và chuỗi ngày đọc, Pokémon dẫn đầu và thời tiết lấy từ Desk. Chạm vào một thẻ để đi tới đó.</p></div>
+      <div class="card"><h3>Thư viện</h3><p>Sách của bạn hiện dạng bìa, có các nút lọc (Đang đọc, Đã xong, …). <b>Thêm</b> chứa Thư mục, Chuyển tệp, thư viện OPDS, Dấu trang &amp; Đoạn trích và Thống kê đọc.</p></div>
+      <div class="card"><h3>Pokémon</h3><p>Đội hình, Pokédex, Hộp PC, Túi đồ, Đấu trường và Thẻ huấn luyện viên. Mục <b>Trên đường</b> liệt kê những gì đang chờ bạn.</p></div>
+      <div class="card"><h3>Ứng dụng</h3><p>Trò chơi và công cụ, chế độ Desk, Trình chiếu ảnh, Tiện ích (plugin), Cửa hàng, và Game Boy trên X4 Pro.</p></div>
+      <div class="card"><h3>Cài đặt</h3><p>Bốn trang: Hiển thị, Trình đọc, Điều khiển và Hệ thống (Wi-Fi, Bluetooth, cập nhật, Desk, thiết bị và ngôn ngữ).</p></div>
+    </div>
+    <div class="figs">
+      <figure><img src="assets/shots/vi/today.png" alt="Tab Hôm nay: sách đang đọc, số phút đọc, Pokémon dẫn đầu và thời tiết" loading="lazy" width="430" height="720"><figcaption>Hôm nay</figcaption></figure>
+      <figure><img src="assets/shots/vi/library.png" alt="Tab Thư viện: bìa sách và các nút lọc" loading="lazy" width="430" height="720"><figcaption>Thư viện</figcaption></figure>
+      <figure><img src="assets/shots/vi/settings.png" alt="Tab Cài đặt: Hiển thị, Trình đọc, Điều khiển và Hệ thống" loading="lazy" width="430" height="720"><figcaption>Cài đặt</figcaption></figure>
     </div>
 
-    <h2 id="books">3. Adding books</h2>
-    <p>EPUB is the best format; TXT and XTC books open too. If the card has a <code>books</code> (or <code>book</code>) folder, the Library lists only the books in it and its subfolders; without one it lists the whole card. Pick whichever way is easiest:</p>
+    <h2 id="books">3. Thêm sách</h2>
+    <p>EPUB là định dạng tốt nhất; sách TXT và XTC cũng mở được. Nếu thẻ có thư mục <code>books</code> (hoặc <code>book</code>), Thư viện chỉ liệt kê sách trong đó và các thư mục con; nếu không, Thư viện liệt kê cả thẻ. Chọn cách nào tiện nhất cho bạn:</p>
     <div class="table-wrap"><table>
-      <thead><tr><th>Way</th><th>How</th></tr></thead>
+      <thead><tr><th>Cách</th><th>Làm thế nào</th></tr></thead>
       <tbody>
-        <tr><td>SD card</td><td>Power off, take the card out, copy books on a computer, put it back.</td></tr>
-        <tr><td>From a browser (Wi-Fi)</td><td><b>Library → More → File Transfer → Join a Network</b>. The reader shows an address; open it on a phone or computer on the same Wi-Fi and drag books in. <b>Create Hotspot</b> works without a router.</td></tr>
-        <tr><td>USB Drive (X4 Pro, X4 Classic, Metalio Plus)</td><td><b>Library → More → File Transfer → USB Drive</b>: the card shows up as a disk on the computer. Eject it before unplugging; the reader restarts. The Plus also shows up in an Android phone's file manager through a USB OTG adapter (some USB-C to USB-C cables only charge).</td></tr>
-        <tr><td>Calibre</td><td><b>File Transfer → Calibre Wireless</b> with the CrossPoint Calibre plugin.</td></tr>
-        <tr><td>Online catalogues</td><td>Add an OPDS server in Settings (or on the web settings page) and browse it from <b>Library → More → OPDS</b>.</td></tr>
-        <tr><td>Another reader</td><td><b>Nearby</b> options in File Transfer send a book, your save and stats to a reader next to you, without Wi-Fi.</td></tr>
+        <tr><td>Thẻ SD</td><td>Tắt máy, rút thẻ, chép sách trên máy tính, rồi lắp thẻ lại.</td></tr>
+        <tr><td>Từ trình duyệt (Wi-Fi)</td><td><b>Thư viện → Thêm → Chuyển tệp → Tham gia mạng</b>. Máy hiện một địa chỉ; mở địa chỉ đó trên điện thoại hoặc máy tính dùng cùng Wi-Fi rồi kéo thả sách vào. <b>Tạo điểm phát sóng</b> dùng được cả khi không có router.</td></tr>
+        <tr><td>Ổ USB (X4 Pro, X4 Classic, Metalio Plus)</td><td><b>Thư viện → Thêm → Chuyển tệp → Ổ USB</b>: thẻ hiện ra như một ổ đĩa trên máy tính. Tháo ổ (eject) trước khi rút cáp; máy sẽ khởi động lại. Plus còn hiện được trong trình quản lý tệp của điện thoại Android qua đầu chuyển USB OTG (một số cáp USB-C sang USB-C chỉ sạc được).</td></tr>
+        <tr><td>Calibre</td><td><b>Chuyển tệp → Calibre không dây</b>, dùng kèm plugin Calibre của CrossPoint.</td></tr>
+        <tr><td>Thư viện trực tuyến</td><td>Thêm một máy chủ OPDS trong Cài đặt (hoặc trên trang cài đặt qua web) rồi duyệt từ <b>Thư viện → Thêm → OPDS</b>.</td></tr>
+        <tr><td>Máy đọc khác</td><td>Các mục <b>lân cận</b> trong Chuyển tệp gửi sách, save và thống kê sang một máy đọc ngay cạnh, không cần Wi-Fi.</td></tr>
       </tbody>
     </table></div>
-    <p class="muted">The web page started by File Transfer has no password. Use it on your own network or the reader's hotspot.</p>
+    <p class="muted">Trang web mà Chuyển tệp mở ra không có mật khẩu. Chỉ dùng nó trên mạng nhà bạn hoặc điểm phát sóng của chính máy đọc.</p>
 
-    <h2 id="reading">4. Reading</h2>
+    <h2 id="reading">4. Đọc sách</h2>
     <div class="table-wrap"><table>
-      <thead><tr><th></th><th>Buttons</th><th>Touch</th></tr></thead>
+      <thead><tr><th></th><th>Nút bấm</th><th>Cảm ứng</th></tr></thead>
       <tbody>
-        <tr><td>Next page</td><td><kbd>Right</kbd> or <kbd>Down</kbd></td><td>Tap the right two thirds, or swipe left</td></tr>
-        <tr><td>Previous page</td><td><kbd>Left</kbd> or <kbd>Up</kbd></td><td>Tap the left third, or swipe right</td></tr>
-        <tr><td>Next / previous chapter</td><td>Hold <kbd>Down</kbd> / <kbd>Up</kbd></td><td>Reader menu → Select Chapter</td></tr>
-        <tr><td>Reader menu</td><td><kbd>Confirm</kbd></td><td>Swipe down from the top (X4 Pro: hold Home)</td></tr>
-        <tr><td>Leave the book</td><td><kbd>Back</kbd></td><td>&lt; Back in the menu, or tap Home</td></tr>
+        <tr><td>Trang sau</td><td><kbd>Phải</kbd> hoặc <kbd>Xuống</kbd></td><td>Chạm vào hai phần ba bên phải, hoặc vuốt sang trái</td></tr>
+        <tr><td>Trang trước</td><td><kbd>Trái</kbd> hoặc <kbd>Lên</kbd></td><td>Chạm vào một phần ba bên trái, hoặc vuốt sang phải</td></tr>
+        <tr><td>Chương sau / chương trước</td><td>Giữ <kbd>Xuống</kbd> / <kbd>Lên</kbd></td><td>Menu đọc sách → Chọn chương</td></tr>
+        <tr><td>Menu đọc sách</td><td><kbd>Chọn</kbd></td><td>Vuốt từ mép trên xuống (X4 Pro: giữ Home)</td></tr>
+        <tr><td>Thoát khỏi sách</td><td><kbd>Quay lại</kbd></td><td>&lt; Quay lại trong menu, hoặc chạm Home</td></tr>
       </tbody>
     </table></div>
-    <p>Tap the status bar to hide it for this session. On the X3 and the Metalio Plus, tilting the reader can turn pages (<b>Settings → Controls → Tilt Page Turn</b>); on the Plus, <b>Auto-rotate in a book</b> in the same page turns the book to the way you hold the reader. Two-finger swipes and edge slides can be given jobs such as brightness or font size in <b>Settings → Controls → Taps &amp; Gestures</b>.</p>
+    <div class="figs">
+      <figure><img src="assets/shots/vi/reader.png" alt="Một trang sách với thanh trạng thái ở dưới cùng" loading="lazy" width="430" height="720"><figcaption>Một cuốn sách đang mở trên X4 Pro</figcaption></figure>
+    </div>
+    <p>Chạm vào thanh trạng thái để ẩn nó trong lần đọc này. Trên X3 và Metalio Plus, nghiêng máy có thể lật trang (<b>Cài đặt → Điều khiển → Lật trang bằng cách nghiêng</b>); trên Plus, <b>Tự xoay khi đọc sách</b> ở cùng trang đó xoay sách theo chiều bạn cầm máy. Vuốt hai ngón và trượt dọc mép màn hình có thể gán cho các việc như chỉnh độ sáng hay cỡ chữ trong <b>Cài đặt → Điều khiển → Chạm &amp; Cử chỉ</b>.</p>
 
-    <h3 id="reader-menu">The reader menu</h3>
-    <p>Opened from inside a book. Changes show straight away, with a live preview:</p>
+    <h3 id="reader-menu">Menu đọc sách</h3>
+    <p>Mở khi đang ở trong sách. Thay đổi có hiệu lực ngay, kèm xem trước trực tiếp. Menu có năm tab:</p>
     <ul>
-      <li><b>Font:</b> typeface, size, letter, word and line spacing, anti-aliasing, Focus Reading (bold word starts) and Guide Dots.</li>
-      <li><b>Layout:</b> margins, alignment, orientation, images, hyphenation, publisher page numbers.</li>
-      <li><b>More:</b> look up a word, chapters, go to a percentage, auto page turn, footnotes, Ask AI and Read aloud where available.</li>
-      <li><b>Bookmarks:</b> add or remove a bookmark, clippings, a screenshot, sync this book.</li>
-      <li><b>Settings:</b> status bars, controls, this book's dictionary, mark as finished, reset this book's look.</li>
+      <li><b>Phông chữ:</b> kiểu chữ, cỡ chữ, giãn cách chữ, từ và dòng, khử răng cưa, Đọc tập trung (in đậm đầu mỗi từ) và Dấu chấm dẫn.</li>
+      <li><b>Bố cục:</b> lề, căn lề, hướng đọc, hình ảnh, ngắt từ, số trang của nhà xuất bản.</li>
+      <li><b>Thêm:</b> tra từ, chương, đi tới một phần trăm, lật trang tự động, chú thích, Hỏi AI và Đọc to ở máy nào có.</li>
+      <li><b>Dấu trang:</b> thêm hoặc bỏ dấu trang, đoạn trích, chụp màn hình, đồng bộ cuốn sách này.</li>
+      <li><b>Cài đặt:</b> thanh trạng thái, điều khiển, từ điển của sách, đánh dấu là đã đọc xong, đặt lại kiểu hiển thị của cuốn sách.</li>
     </ul>
-    <p>Settings made in a book apply to that book; your defaults live in <b>Settings → Reader</b>.</p>
+    <p>Thiết lập trong một cuốn sách chỉ áp dụng cho cuốn đó; thiết lập mặc định của bạn nằm ở <b>Cài đặt → Trình đọc</b>.</p>
 
-    <h3 id="notes">Bookmarks and highlights</h3>
-    <p>Add a bookmark from the menu's Bookmarks tab, or give <b>Toggle Bookmark</b> to a button. Select text to save it as a clipping (highlight); all bookmarks and clippings are listed in <b>Library → More → Bookmarks &amp; Clippings</b> and saved as plain files on the card.</p>
+    <h3 id="notes">Dấu trang và đoạn trích</h3>
+    <p>Thêm dấu trang từ tab Dấu trang của menu, hoặc gán <b>Bật/tắt dấu trang</b> cho một nút. Chọn một đoạn văn để lưu thành đoạn trích (đánh dấu); mọi dấu trang và đoạn trích được liệt kê trong <b>Thư viện → Thêm → Dấu trang &amp; Đoạn trích</b> và được lưu thành tệp văn bản thường trên thẻ.</p>
 
-    <h3 id="dictionary">Dictionary</h3>
-    <p>Copy a StarDict dictionary to the card (see the <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/dictionary.md">dictionary guide</a>), then pick <b>Look up word</b> in the reader menu and choose the word. Definitions can be chained, and each book can use its own dictionary.</p>
+    <h3 id="dictionary">Từ điển</h3>
+    <p>Chép một từ điển StarDict vào thẻ (xem <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/dictionary.md">hướng dẫn từ điển</a>), rồi chọn <b>Tra từ</b> trong menu đọc sách và chọn từ cần tra. Có thể tra nối tiếp từ trong phần định nghĩa, và mỗi cuốn sách có thể dùng từ điển riêng.</p>
 
-    <h3 id="fonts">Fonts and languages</h3>
+    <h3 id="fonts">Phông chữ và ngôn ngữ</h3>
     <ul>
-      <li>The built-in font, Noto Sans, covers Latin, Vietnamese, Cyrillic, Hebrew and Arabic in regular and bold. It has no italics: italic text draws upright unless you read in an SD-card font. On the Metalio Plus it comes in 14 and 16 pt. For Chinese, Japanese, Korean or Greek books, add an SD-card font (<code>.fonts</code> folder); the web File Transfer page can upload fonts too.</li>
-      <li>Ready-made font families, sized for each reader, are on the <a href="fonts.html">Fonts</a> page: download one there and copy it to the card, or install it over Wi-Fi from <b>Settings → Reader → Font Options → Download Fonts</b>.</li>
-      <li>Typing Vietnamese: add the <b>Tiếng Việt</b> layout in <b>Settings → System → Device → Keyboard Layouts</b>; it types with Telex (<code>aa</code> → â, <code>s</code> → sắc…). With more than one layout on, the space bar names the one in use and the globe key switches.</li>
-      <li>Menu languages beyond English and Vietnamese, and hyphenation for German, Spanish, French, Italian, Polish, Portuguese, Russian, Swedish and Ukrainian: <b>Settings → System → Device → Download more languages</b>.</li>
+      <li>Phông chữ có sẵn, Noto Sans, hỗ trợ chữ Latinh, tiếng Việt, Kirin (Cyrillic), Do Thái và Ả Rập, ở kiểu thường và đậm. Phông này không có chữ nghiêng: chữ nghiêng sẽ hiện thẳng, trừ khi bạn đọc bằng phông chữ từ thẻ SD. Trên Metalio Plus phông có cỡ 14 và 16 pt. Để đọc sách tiếng Trung, Nhật, Hàn hay Hy Lạp, hãy thêm phông chữ vào thẻ SD (thư mục <code>.fonts</code>); trang web của Chuyển tệp cũng tải phông chữ lên được.</li>
+      <li>Các bộ phông dựng sẵn, đúng cỡ cho từng máy, có ở trang <a href="fonts.html">Phông chữ</a>: tải về ở đó rồi chép vào thẻ, hoặc cài qua Wi-Fi từ <b>Cài đặt → Trình đọc → Tùy chọn phông chữ → Quản lý phông chữ</b>.</li>
+      <li>Gõ tiếng Việt: thêm bố cục <b>Tiếng Việt</b> trong <b>Cài đặt → Hệ thống → Thiết bị → Bố cục bàn phím</b>; bàn phím gõ kiểu Telex (<code>aa</code> → â, <code>s</code> → dấu sắc…). Khi bật nhiều bố cục, phím cách hiện tên bố cục đang dùng và phím quả địa cầu để chuyển.</li>
+      <li>Ngôn ngữ giao diện ngoài tiếng Anh và tiếng Việt, cùng ngắt từ cho tiếng Đức, Tây Ban Nha, Pháp, Ý, Ba Lan, Bồ Đào Nha, Nga, Thuỵ Điển và Ukraina: <b>Cài đặt → Hệ thống → Thiết bị → Tải thêm ngôn ngữ</b>.</li>
     </ul>
 
-    <h3 id="stats">Reading stats and sync</h3>
-    <p><b>Library → More → Reading Stats</b> shows time read per day, streaks and per-book pace. Progress and stats can sync with a KOReader-compatible server (the default is CrossPoint's free server) from <b>Settings → System</b>, or with a reader nearby without Wi-Fi.</p>
+    <h3 id="stats">Thống kê và đồng bộ</h3>
+    <p><b>Thư viện → Thêm → Thống kê đọc</b> cho thấy thời gian đọc mỗi ngày, chuỗi ngày đọc và tốc độ đọc từng cuốn. Tiến độ và thống kê có thể đồng bộ với máy chủ tương thích KOReader (mặc định là máy chủ miễn phí của CrossPoint) trong <b>Cài đặt → Hệ thống</b>, hoặc với một máy đọc ở gần mà không cần Wi-Fi.</p>
 
-    <h2 id="pokemon">5. The Pokémon game</h2>
-    <p>Your reading drives a Pokémon adventure. There is no grinding and nothing to tap through: read the way you always do and your team grows.</p>
+    <h2 id="pokemon">5. Trò chơi Pokémon</h2>
+    <p>Việc đọc của bạn dẫn dắt một chuyến phiêu lưu Pokémon. Không phải cày cuốc, không phải bấm liên tục: cứ đọc như bạn vẫn đọc và đội của bạn sẽ lớn lên.</p>
     <ol class="steps">
-      <li><b>Start:</b> open the Pokémon tab and choose Bulbasaur, Charmander, Squirtle or Pikachu, its gender and an optional nickname.</li>
-      <li><b>Train:</b> the Pokémon at the <b>top of your Party</b> gains experience as you turn pages. Only real page turns count, not a book left open or auto page turn.</li>
-      <li><b>Watch for the !</b> Wild Pokémon, trainers, found items, new moves and evolutions show up as you read. A <b>!</b> appears when something is waiting in the Pokémon tab.</li>
-      <li><b>Catch:</b> a wild Pokémon starts a battle. Weaken it, then throw a Poké, Great or Ultra Ball. Your Party holds six; the rest go to the PC Box.</li>
-      <li><b>Battle trainers:</b> about every half hour of reading a trainer may challenge you. Choose <b>Fight</b> for experience and an item, or <b>Pass</b>.</li>
-      <li><b>Earn badges:</b> when your team is ready, take on the eight Gym Leaders in order from <b>Gym Battle</b>, then the Elite Four and the Champion. Each can be beaten once.</li>
-      <li><b>Complete the Pokédex:</b> all 151 originals, by catching and evolving. Pokémon you have not caught turn up more often.</li>
+      <li><b>Bắt đầu:</b> mở tab Pokémon và chọn Bulbasaur, Charmander, Squirtle hoặc Pikachu, chọn giới tính và đặt biệt danh nếu muốn.</li>
+      <li><b>Luyện tập:</b> Pokémon <b>đứng đầu Đội hình</b> nhận kinh nghiệm khi bạn lật trang. Chỉ những lần lật trang thật mới được tính, không tính sách để mở hay lật trang tự động.</li>
+      <li><b>Xem mục Trên đường.</b> Pokémon hoang dã, huấn luyện viên, vật phẩm nhặt được, chiêu thức mới và tiến hoá sẽ xuất hiện khi bạn đọc. Chúng được liệt kê ở mục <b>Trên đường</b> trong tab Pokémon, và thẻ Pokémon ở tab Hôm nay cho biết có bao nhiêu huấn luyện viên đang chờ.</li>
+      <li><b>Bắt Pokémon:</b> gặp Pokémon hoang dã sẽ vào trận đấu. Làm nó yếu đi, rồi ném Poké Ball, Great Ball hoặc Ultra Ball. Đội hình chứa được sáu con; số còn lại vào Hộp PC.</li>
+      <li><b>Đấu với huấn luyện viên:</b> khoảng mỗi nửa giờ đọc, một huấn luyện viên có thể thách đấu bạn. Chọn <b>Chiến đấu</b> để nhận kinh nghiệm và một vật phẩm, hoặc <b>Bỏ qua</b>.</li>
+      <li><b>Giành huy hiệu:</b> khi đội đã sẵn sàng, lần lượt thách đấu tám Thủ lĩnh Nhà thi đấu từ <b>Đấu trường</b>, rồi tới Tứ Thiên Vương và Nhà vô địch. Mỗi người chỉ đánh bại được một lần.</li>
+      <li><b>Hoàn thành Pokédex:</b> đủ 151 Pokémon thế hệ đầu, bằng cách bắt và cho tiến hoá. Những Pokémon bạn chưa bắt sẽ xuất hiện thường xuyên hơn.</li>
     </ol>
-    <h3>Good to know</h3>
+    <div class="figs">
+      <figure><img src="assets/shots/vi/pokemon.png" alt="Tab Pokémon: Pokémon dẫn đầu, đội hình và những gì đang chờ trên đường" loading="lazy" width="430" height="720"><figcaption>Tab Pokémon</figcaption></figure>
+      <figure><img src="assets/shots/vi/battle.png" alt="Một Eevee hoang dã xuất hiện, với nút Bắt và Bỏ qua" loading="lazy" width="430" height="720"><figcaption>Gặp Pokémon hoang dã: Bắt hoặc Bỏ qua</figcaption></figure>
+      <figure><img src="assets/shots/vi/party.png" alt="Danh sách đội hình với cấp độ và thanh HP" loading="lazy" width="430" height="720"><figcaption>Đội hình của bạn</figcaption></figure>
+    </div>
+    <h3>Nên biết</h3>
     <ul>
-      <li>Your Party heals while you read, and fainted Pokémon need a Revive or time.</li>
-      <li>Battles give experience scaled by the level gap; reading stays the main way to grow.</li>
-      <li>Further into a longer book, wild Pokémon and items get tougher and rarer.</li>
-      <li>Items go straight to the Bag and are listed once on an <b>Items received</b> screen.</li>
-      <li>Level evolutions ask first, and can be switched off per Pokémon from its summary.</li>
-      <li>The save lives in <code>/.crosspoint/pokemon-a.bin</code> and <code>pokemon-b.bin</code> on the card; back up both together. Updates never touch it.</li>
+      <li>Đội hình tự hồi máu trong lúc bạn đọc; Pokémon bị ngất cần Revive hoặc thời gian.</li>
+      <li>Kinh nghiệm từ trận đấu tính theo chênh lệch cấp độ; đọc sách vẫn là cách chính để lớn mạnh.</li>
+      <li>Càng đọc sâu vào một cuốn sách dài, Pokémon hoang dã và vật phẩm càng mạnh và hiếm hơn.</li>
+      <li>Vật phẩm vào thẳng Túi đồ và được liệt kê một lần trên màn hình <b>Vật phẩm đã nhận</b>.</li>
+      <li>Tiến hoá theo cấp độ luôn hỏi bạn trước, và có thể tắt cho từng Pokémon từ màn hình Tổng quan của nó.</li>
+      <li>Save nằm trong <code>/.crosspoint/pokemon-a.bin</code> và <code>pokemon-b.bin</code> trên thẻ; sao lưu cả hai tệp cùng lúc. Cập nhật không bao giờ đụng tới save.</li>
     </ul>
-    <p>The full rules: <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/pokemon-game.md">The Pokémon game</a>.</p>
+    <p>Luật chơi đầy đủ: <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/pokemon-game.md">Trò chơi Pokémon</a>.</p>
 
-    <h2 id="apps">6. Apps and games</h2>
+    <h2 id="apps">6. Ứng dụng và trò chơi</h2>
     <ul>
-      <li><b>App Store</b> (Apps tab, Wi-Fi): over 50 games and tools: Chess, Go, Xiangqi, Tiến lên, Phỏm, Caro, Hearts, Solitaire, Sudoku, Nonogram, 2048, Wordle, a calculator, notes, timers and more. Install, update or remove them from there.</li>
-      <li><b>Without Wi-Fi:</b> extract <code>xteink-pokemon-apps.zip</code> from a release to the card root.</li>
-      <li><b>How to play:</b> games with a guide show a <b>?</b>: tap it, or hold <kbd>Confirm</kbd> on the row on button readers.</li>
-      <li><b>Game Boy (X4 Pro):</b> copy <code>.gb</code> / <code>.gbc</code> games you own to the card and open <b>Apps → Game Boy</b>. On-screen D-pad and buttons, quick save, screen speed settings. Bluetooth gamepads work too.</li>
+      <li><b>Cửa hàng</b> (tab Ứng dụng, cần Wi-Fi): hơn 50 trò chơi và công cụ: cờ vua, cờ vây, cờ tướng, Tiến lên, Phỏm, Caro, Hearts, Solitaire, Sudoku, Nonogram, 2048, Wordle, máy tính bỏ túi, ghi chú, hẹn giờ và nhiều thứ khác. Cài, cập nhật hoặc gỡ ứng dụng ngay tại đó.</li>
+      <li><b>Không có Wi-Fi:</b> giải nén <code>xteink-pokemon-apps.zip</code> từ một bản phát hành vào thư mục gốc của thẻ.</li>
+      <li><b>Cách chơi:</b> trò chơi có hướng dẫn sẽ hiện dấu <b>?</b>: chạm vào đó, hoặc trên máy dùng nút bấm thì giữ <kbd>Chọn</kbd> ở dòng của trò chơi.</li>
+      <li><b>Game Boy (X4 Pro):</b> chép các trò <code>.gb</code> / <code>.gbc</code> bạn sở hữu vào thẻ rồi mở <b>Ứng dụng → Game Boy</b>. Có D-pad và nút bấm trên màn hình, lưu nhanh, tuỳ chỉnh tốc độ màn hình. Tay cầm Bluetooth cũng dùng được.</li>
     </ul>
+    <div class="figs">
+      <figure><img src="assets/shots/vi/apps.png" alt="Tab Ứng dụng: Game Boy, Trình chiếu ảnh, Desk và các trò chơi" loading="lazy" width="430" height="720"><figcaption>Tab Ứng dụng</figcaption></figure>
+    </div>
 
-    <h2 id="desk">7. Desk mode</h2>
-    <p>Turns a reader on your desk into a clock and dashboard. Open it from <b>Apps → Desk</b>; <kbd>Back</kbd> leaves.</p>
+    <h2 id="desk">7. Chế độ Desk</h2>
+    <p>Biến máy đọc đặt trên bàn thành đồng hồ và bảng thông tin. Mở từ <b>Ứng dụng → Desk</b>; bấm <kbd>Quay lại</kbd> để thoát.</p>
     <ul>
-      <li><b>Main:</b> big clock, date, lunar date, weather and air quality (Open-Meteo, no account needed).</li>
-      <li><b>Calendar:</b> the month with lunar dates and the good hours of the day.</li>
-      <li><b>PC:</b> CPU, RAM, disks (the fullest first, with "+N drives" for those without room) and Claude usage from the small desk agent you run on your computer.</li>
-      <li><b>Photo frame</b> and <b>Pomodoro</b> timer.</li>
+      <li><b>Trang chính:</b> đồng hồ lớn, ngày tháng, lịch âm, thời tiết và chất lượng không khí (từ Open-Meteo, không cần tài khoản).</li>
+      <li><b>Lịch tháng:</b> cả tháng kèm ngày âm lịch và giờ hoàng đạo trong ngày.</li>
+      <li><b>Máy tính:</b> CPU, RAM, các ổ đĩa (ổ đầy nhất trước, kèm dòng "+N ổ" cho những ổ không đủ chỗ hiện) và mức dùng Claude, lấy từ desk agent nhỏ chạy trên máy tính của bạn.</li>
+      <li><b>Khung ảnh</b> và hẹn giờ <b>Pomodoro</b>.</li>
     </ul>
-    <p>The side keys change page; <kbd>Confirm</kbd> refreshes or starts the timer; holding <kbd>Confirm</kbd> opens Desk settings (also in <b>Settings → System → Desk</b>). On battery, the X3 and X4 Pro keep the clock running in a power saver. Details: <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/desk.md">Desk mode</a>.</p>
-    <h3 id="desk-agent">The PC page's desk agent</h3>
-    <p>The PC page needs a small Python program running on your computer (Windows, macOS or Linux), on the same network as the reader.</p>
+    <div class="figs">
+      <figure><img src="assets/shots/vi/desk-main.png" alt="Trang chính của Desk: đồng hồ lớn, ngày tháng, lịch âm và dự báo thời tiết" loading="lazy" width="430" height="720"><figcaption>Desk: đồng hồ, lịch âm và thời tiết</figcaption></figure>
+      <figure><img src="assets/shots/vi/desk-calendar.png" alt="Trang lịch tháng của Desk với ngày âm lịch và giờ hoàng đạo" loading="lazy" width="430" height="720"><figcaption>Desk: lịch tháng</figcaption></figure>
+    </div>
+    <p>Các phím cạnh để chuyển trang; <kbd>Chọn</kbd> để làm mới hoặc bắt đầu hẹn giờ; giữ <kbd>Chọn</kbd> để mở Cài đặt Desk (cũng có ở <b>Cài đặt → Hệ thống → Desk</b>). Khi chạy pin, X3 và X4 Pro giữ đồng hồ chạy ở chế độ tiết kiệm điện. Chi tiết: <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/desk.md">Chế độ Desk</a>.</p>
+    <h3 id="desk-agent">Desk agent cho trang Máy tính</h3>
+    <p>Trang Máy tính cần một chương trình Python nhỏ chạy trên máy tính của bạn (Windows, macOS hoặc Linux), cùng mạng với máy đọc.</p>
     <ol>
-      <li>Install <a href="https://www.python.org/downloads/">Python</a> 3.9 or newer. On Windows, tick <b>Add python.exe to PATH</b> in the installer.</li>
-      <li>Download <a href="https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-desk-agent.zip">xteink-desk-agent.zip</a> and unzip it somewhere it can stay: it holds a <code>desk-agent</code> folder, so unzipping into <code>C:\</code> gives <code>C:\desk-agent</code>.</li>
-      <li>Open a terminal (Windows: PowerShell) in that folder and run <code>python -m pip install -r requirements.txt</code> (macOS/Linux: <code>python3</code>).</li>
-      <li>Start it with <code>python desk_agent.py</code> and leave the window open. When Windows asks whether Python may use private networks, allow it.</li>
-      <li>Open <b>Desk</b> on the reader and go to the PC page: it finds the agent by itself. If it does not, type the computer's address (for example <code>192.168.1.20</code>) in <b>Settings → System → Desk → PC address</b>.</li>
+      <li>Cài <a href="https://www.python.org/downloads/">Python</a> 3.9 trở lên. Trên Windows, đánh dấu <b>Add python.exe to PATH</b> trong trình cài đặt.</li>
+      <li>Tải <a href="https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-desk-agent.zip">xteink-desk-agent.zip</a> và giải nén vào một chỗ cố định: bên trong có thư mục <code>desk-agent</code>, nên giải nén vào <code>C:\</code> sẽ được <code>C:\desk-agent</code>.</li>
+      <li>Mở cửa sổ dòng lệnh (Windows: PowerShell) trong thư mục đó và chạy <code>python -m pip install -r requirements.txt</code> (macOS/Linux: <code>python3</code>).</li>
+      <li>Chạy <code>python desk_agent.py</code> và để cửa sổ mở. Khi Windows hỏi có cho Python dùng mạng riêng (private network) không, hãy cho phép.</li>
+      <li>Mở <b>Desk</b> trên máy đọc và chuyển tới trang Máy tính: máy tự tìm thấy agent. Nếu không thấy, nhập địa chỉ của máy tính (ví dụ <code>192.168.1.20</code>) trong <b>Cài đặt → Hệ thống → Desk → Địa chỉ PC</b>.</li>
     </ol>
-    <p><b>Claude usage</b> (Pro, Max or Ultra subscription, with Claude Code on that computer): add <code>"statusLine": {"type": "command", "command": "python C:/desk-agent/desk_statusline.py", "refreshInterval": 60}</code> to <code>~/.claude/settings.json</code>, or start the agent as <code>python desk_agent.py --claude-ping 30</code> to keep the numbers current without a Claude Code session open (each check uses a little of your subscription). To start the agent with Windows and other options, see <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/desk.md#pc-page-and-the-desk-agent">the full guide</a>. The agent only serves read-only numbers and has no login: use it on a home network.</p>
+    <div class="figs">
+      <figure><img src="assets/shots/vi/desk-pc.png" alt="Trang Máy tính của Desk: CPU, RAM, ổ đĩa và mức dùng Claude" loading="lazy" width="430" height="720"><figcaption>Trang Máy tính khi desk agent đang chạy</figcaption></figure>
+    </div>
+    <p><b>Mức dùng Claude</b> (gói Pro, Max hoặc Ultra, có Claude Code trên máy tính đó): thêm <code>"statusLine": {"type": "command", "command": "python C:/desk-agent/desk_statusline.py", "refreshInterval": 60}</code> vào <code>~/.claude/settings.json</code>, hoặc chạy agent bằng <code>python desk_agent.py --claude-ping 30</code> để số liệu luôn mới mà không cần mở phiên Claude Code nào (mỗi lần kiểm tra dùng một chút hạn mức gói của bạn). Để agent tự chạy cùng Windows và các tuỳ chọn khác, xem <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/desk.md#pc-page-and-the-desk-agent">hướng dẫn đầy đủ</a>. Agent chỉ cung cấp số liệu chỉ-đọc và không có đăng nhập: hãy dùng nó trong mạng gia đình.</p>
 
-    <h2 id="wifi">8. Wi-Fi, file transfer and updates</h2>
+    <h2 id="wifi">8. Wi-Fi, chuyển tệp và cập nhật</h2>
     <ul>
-      <li>The reader joins 2.4 GHz Wi-Fi only. Save networks in <b>Settings → System → Wi-Fi Networks</b>; the reader picks any saved one in range. The <b>Wi-Fi</b> switch above it turns the radio off completely.</li>
-      <li><b>Updates:</b> <b>Settings → System → Check for Updates</b>. Or put a <code>.bin</code> on the card and use <b>SD Card Firmware Update</b>.</li>
-      <li><b>Web page:</b> while File Transfer runs, the reader's address opens a page to manage files, settings, saved networks, fonts, apps and plugins.</li>
+      <li>Máy đọc chỉ kết nối Wi-Fi 2,4 GHz. Lưu mạng trong <b>Cài đặt → Hệ thống → Mạng Wi-Fi</b>; máy sẽ tự chọn bất kỳ mạng đã lưu nào trong vùng phủ sóng. Công tắc <b>Wi-Fi</b> ngay phía trên tắt hẳn sóng Wi-Fi.</li>
+      <li><b>Cập nhật:</b> <b>Cài đặt → Hệ thống → Kiểm tra cập nhật</b>. Hoặc chép tệp <code>.bin</code> vào thẻ và dùng <b>Cập nhật chương trình cơ sở thẻ SD</b>.</li>
+      <li><b>Trang web:</b> khi Chuyển tệp đang chạy, địa chỉ của máy đọc mở ra một trang để quản lý tệp, cài đặt, mạng đã lưu, phông chữ, ứng dụng và plugin.</li>
     </ul>
 
     <h2 id="bluetooth">9. Bluetooth</h2>
-    <p>Pair a Bluetooth LE page turner, keyboard or gamepad in <b>Settings → System → Bluetooth</b>. The reader can learn which button does what. On the X4 Pro, X4 Classic and Metalio Plus it works everywhere (menus, the game, apps, the Game Boy on the X4 Pro); on the X3/X4, which have little memory, it turns pages while you read.</p>
+    <p>Ghép nối remote lật trang, bàn phím hoặc tay cầm Bluetooth LE trong <b>Cài đặt → Hệ thống → Bluetooth</b>. Máy có thể học nút nào làm việc gì. Trên X4 Pro, X4 Classic và Metalio Plus, Bluetooth dùng được ở mọi nơi (menu, trò chơi Pokémon, ứng dụng, Game Boy trên X4 Pro); trên X3/X4, vốn ít bộ nhớ, nó chỉ dùng để lật trang khi đọc sách.</p>
 
-    <h2 id="power">10. Power, sleep and screenshots</h2>
+    <h2 id="power">10. Nguồn, ngủ và chụp màn hình</h2>
     <ul>
-      <li><b>Sleep / wake:</b> hold <kbd>Power</kbd> for half a second. What a short and a long press do is set in <b>Settings → Controls → Power Button</b>.</li>
-      <li><b>Sleep screen:</b> the book cover, a book card with your progress, or your own images (Settings → Display).</li>
-      <li><b>Frozen?</b> Press and release <kbd>Reset</kbd>, then hold <kbd>Power</kbd> for a few seconds.</li>
-      <li><b>Screenshot:</b> press <kbd>Power</kbd> and <kbd>Down</kbd> together. It is saved in the card's <code>screenshots</code> folder.</li>
-      <li><b>Quick Lock:</b> give it a shortcut in <b>Settings → Controls → Quick Actions</b> to lock buttons and touch while you carry the reader.</li>
+      <li><b>Ngủ / đánh thức:</b> giữ <kbd>Nguồn</kbd> nửa giây. Tác dụng của bấm ngắn và bấm giữ được đặt trong <b>Cài đặt → Điều khiển → Nút nguồn</b>.</li>
+      <li><b>Màn hình ngủ:</b> bìa sách, thẻ sách kèm tiến độ đọc, hoặc ảnh của riêng bạn (Cài đặt → Hiển thị).</li>
+      <li><b>Máy bị treo?</b> Bấm rồi thả <kbd>Reset</kbd>, sau đó giữ <kbd>Nguồn</kbd> vài giây.</li>
+      <li><b>Chụp màn hình:</b> bấm cùng lúc <kbd>Nguồn</kbd> và <kbd>Xuống</kbd>. Ảnh được lưu trong thư mục <code>screenshots</code> của thẻ.</li>
+      <li><b>Khóa nhanh:</b> gán một phím tắt trong <b>Cài đặt → Điều khiển → Thao tác nhanh</b> để khoá nút và cảm ứng khi mang máy theo người.</li>
     </ul>
 
-    <h2 id="plus">11. Metalio Plus extras</h2>
+    <h2 id="plus">11. Riêng cho Metalio Plus</h2>
     <ul>
-      <li><b>Read aloud:</b> an offline voice reads the book through the speaker, highlighting as it goes. Copy the voice files to <code>/voices/</code> on the card, then use the reader menu's <b>More</b> rows.</li>
-      <li><b>Ask AI:</b> explain, translate or summarise a passage, a page or the chapter so far with Claude, Gemini or ChatGPT. Add your own key in <b>Settings → System → AI</b>: the reader shows a page with a QR code and a pairing code so you can paste the key from a phone. Also on the X4 Pro.</li>
-      <li><b>Voice assistant:</b> talk to an assistant through the mic and speaker (<b>Apps → AI assistant</b>), which can read the page you are on.</li>
-      <li><b>Speaker volume:</b> <b>Settings → System → Device</b>, or the volume keys while audio plays.</li>
-      <li><b>Front touch keys:</b> the two keys below the screen turn pages by default; a tap and a hold of each can run another action (<b>Settings → Controls → Side Buttons</b>).</li>
-      <li><b>Vibration</b> when you touch the screen or a front key: Off, Weak, Medium or Strong, in the same page.</li>
-      <li><b>Tilt and auto-rotate:</b> tilt page turns and <b>Auto-rotate in a book</b> in <b>Settings → Controls</b>; pinch to change the font size in a book.</li>
-      <li><b>USB Drive</b> on a computer, or on an Android phone through a USB OTG adapter.</li>
-      <li><b>Screen:</b> page turns use the panel maker's waveform, with full cleans; <b>Settings → Display → Refresh Frequency</b> sets how often the page is fully cleaned. <b>Screen Calibration → Panel VCOM</b> measures the panel's VCOM (or takes the number on the panel's label) when the Bluetooth chip has no factory value.</li>
-      <li><b>Standby before power off</b> (30 min, 2 h, 8 h or never): <b>Settings → System → Device</b>.</li>
+      <li><b>Đọc to:</b> một giọng đọc ngoại tuyến đọc sách qua loa, vừa đọc vừa tô sáng chữ. Chép các tệp giọng đọc vào <code>/voices/</code> trên thẻ, rồi dùng các dòng trong tab <b>Thêm</b> của menu đọc sách.</li>
+      <li><b>Hỏi AI:</b> giải thích, dịch hoặc tóm tắt một đoạn, một trang hoặc chương tới trang đang đọc, bằng Claude, Gemini hoặc ChatGPT. Thêm khoá API của bạn trong <b>Cài đặt → Hệ thống → AI</b>: máy hiện một trang có mã QR và mã ghép để bạn dán khoá từ điện thoại. Cũng có trên X4 Pro.</li>
+      <li><b>Trợ lý giọng nói:</b> trò chuyện với trợ lý qua micro và loa (<b>Ứng dụng → Trợ lý AI</b>); trợ lý có thể đọc trang bạn đang mở.</li>
+      <li><b>Âm lượng loa:</b> <b>Cài đặt → Hệ thống → Thiết bị</b>, hoặc phím âm lượng khi đang phát âm thanh.</li>
+      <li><b>Phím cảm ứng mặt trước:</b> hai phím dưới màn hình mặc định để lật trang; chạm và giữ mỗi phím có thể gán việc khác (<b>Cài đặt → Điều khiển → Nút cạnh bên</b>).</li>
+      <li><b>Rung khi chạm</b> vào màn hình hoặc phím mặt trước: Tắt, Nhẹ, Vừa hoặc Mạnh, ở cùng trang đó.</li>
+      <li><b>Nghiêng và tự xoay:</b> lật trang bằng cách nghiêng và <b>Tự xoay khi đọc sách</b> trong <b>Cài đặt → Điều khiển</b>; chụm hai ngón để đổi cỡ chữ khi đọc sách.</li>
+      <li><b>Ổ USB</b> trên máy tính, hoặc trên điện thoại Android qua đầu chuyển USB OTG.</li>
+      <li><b>Màn hình:</b> lật trang dùng dạng sóng (waveform) của nhà sản xuất tấm màn hình, kèm làm sạch toàn màn hình; <b>Cài đặt → Hiển thị → Tần suất làm mới</b> quy định bao lâu thì làm sạch toàn trang một lần. <b>Hiệu chỉnh màn hình → VCOM màn hình</b> đo VCOM của tấm màn hình (hoặc nhận con số trên nhãn của nó) khi chip Bluetooth không có giá trị từ nhà máy.</li>
+      <li><b>Chờ trước khi tắt hẳn</b> (30 phút, 2 giờ, 8 giờ hoặc Không bao giờ): <b>Cài đặt → Hệ thống → Thiết bị</b>.</li>
     </ul>
 
-    <h2 id="trouble">12. Troubleshooting</h2>
-    <details><summary>Pokémon show a grey placeholder instead of a picture</summary><p>The artwork is missing or in the wrong place. Copy the <code>pokemon</code> folder from <code>xteink-pokemon-sd-card-assets.zip</code> to the <b>root</b> of the card (see <a href="install.html#artwork">Install</a>).</p></details>
-    <details><summary>"Firmware is for a different device"</summary><p>The file is for another model's chip. Nothing was written; download the file for your model.</p></details>
-    <details><summary>Check for Updates says I am up to date, but I am not</summary><p>If you came from plain CrossInk or CrossPoint, install this firmware once from the SD card; Wi-Fi updates find its releases after that.</p></details>
-    <details><summary>The phone or computer cannot open the File Transfer page</summary><p>Both must be on the same Wi-Fi network (not a guest network that isolates devices). Type the address exactly as the reader shows it, starting with <code>http://</code>. Or use <b>Create Hotspot</b> and join the reader's own network.</p></details>
-    <details><summary>A book is slow to open or looks wrong</summary><p>Large covers and heavy publisher styling cost time. Upload the book through the File Transfer page with EPUB optimisation on, or change the book's render mode in the reader menu's Settings tab.</p></details>
-    <details><summary>The reader keeps restarting</summary><p>Press Reset, then hold Power. If a <code>crash_report.txt</code> appears in the card's root, attach it to an <a href="https://github.com/thebitsworld/xteink-pokemon-game/issues">issue</a> with your model and firmware version.</p></details>
-    <details><summary>An app says "Not for this reader"</summary><p>That app needs more memory than this model has (some big games run only on the X4 Pro).</p></details>
+    <h2 id="trouble">12. Xử lý sự cố</h2>
+    <details><summary>Pokémon hiện ô xám thay cho hình</summary><p>Thiếu hình ảnh hoặc đặt sai chỗ. Chép thư mục <code>pokemon</code> trong <code>xteink-pokemon-sd-card-assets.zip</code> vào <b>thư mục gốc</b> của thẻ (xem <a href="install.html#artwork">Cài firmware</a>).</p></details>
+    <details><summary>"Firmware dành cho thiết bị khác"</summary><p>Tệp dành cho chip của dòng máy khác. Chưa có gì được ghi; hãy tải đúng tệp cho máy của bạn.</p></details>
+    <details><summary>Kiểm tra cập nhật báo đã mới nhất, nhưng thực ra chưa</summary><p>Nếu bạn chuyển từ CrossInk hoặc CrossPoint nguyên bản, hãy cài firmware này một lần từ thẻ SD; sau đó cập nhật qua Wi-Fi sẽ tìm đúng bản phát hành của nó.</p></details>
+    <details><summary>Điện thoại hoặc máy tính không mở được trang Chuyển tệp</summary><p>Hai thiết bị phải cùng một mạng Wi-Fi (không dùng mạng khách vốn cách ly các thiết bị). Gõ địa chỉ đúng như máy đọc hiển thị, bắt đầu bằng <code>http://</code>. Hoặc dùng <b>Tạo điểm phát sóng</b> và kết nối vào mạng riêng của máy đọc.</p></details>
+    <details><summary>Sách mở chậm hoặc hiển thị sai</summary><p>Ảnh bìa lớn và định dạng phức tạp của nhà xuất bản làm chậm máy. Hãy tải sách lên qua trang Chuyển tệp với tuỳ chọn tối ưu EPUB được bật, hoặc đổi chế độ hiển thị của sách trong tab Cài đặt của menu đọc sách.</p></details>
+    <details><summary>Máy cứ khởi động lại liên tục</summary><p>Bấm Reset, rồi giữ nút nguồn. Nếu thư mục gốc của thẻ có tệp <code>crash_report.txt</code>, hãy đính kèm nó vào một <a href="https://github.com/thebitsworld/xteink-pokemon-game/issues">issue</a> cùng dòng máy và phiên bản firmware.</p></details>
+    <details><summary>Ứng dụng báo "Không dành cho máy này"</summary><p>Ứng dụng đó cần nhiều bộ nhớ hơn dòng máy này có (một số trò chơi lớn chỉ chạy trên X4 Pro).</p></details>
 
-    <h2 id="more">Detailed guides</h2>
+    <h2 id="more">Hướng dẫn chi tiết</h2>
+    <p class="muted">Các hướng dẫn chi tiết dưới đây viết bằng tiếng Anh.</p>
     <div class="grid">
-      <a class="card" href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/controls.md"><h3>Controls</h3><p>Every button, gesture and shortcut.</p></a>
-      <a class="card" href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/reader-features.md"><h3>Reader features</h3><p>Status bars, spacing, page numbers, Focus Reading, stats.</p></a>
-      <a class="card" href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/pokemon-game.md"><h3>The Pokémon game</h3><p>Battles, gyms, evolution, FAQ.</p></a>
-      <a class="card" href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/applications.md"><h3>Applications</h3><p>The App Store and writing your own Lua apps.</p></a>
-      <a class="card" href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/webserver.md"><h3>File Transfer</h3><p>The reader's web page, WebDAV, Calibre.</p></a>
-      <a class="card" href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/sd-card-fonts.md"><h3>SD-card fonts</h3><p>Adding and converting fonts.</p></a>
+      <a class="card" href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/controls.md"><h3>Điều khiển</h3><p>Mọi nút bấm, cử chỉ và phím tắt.</p></a>
+      <a class="card" href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/reader-features.md"><h3>Tính năng đọc sách</h3><p>Thanh trạng thái, giãn cách, số trang, Đọc tập trung, thống kê.</p></a>
+      <a class="card" href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/pokemon-game.md"><h3>Trò chơi Pokémon</h3><p>Trận đấu, Nhà thi đấu, tiến hoá, câu hỏi thường gặp.</p></a>
+      <a class="card" href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/applications.md"><h3>Ứng dụng</h3><p>Cửa hàng và cách tự viết ứng dụng Lua.</p></a>
+      <a class="card" href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/webserver.md"><h3>Chuyển tệp</h3><p>Trang web của máy đọc, WebDAV, Calibre.</p></a>
+      <a class="card" href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/sd-card-fonts.md"><h3>Phông chữ trên thẻ SD</h3><p>Thêm và chuyển đổi phông chữ.</p></a>
     </div>
   </div>
 </main>
 
 <footer class="site-footer"><div class="inner">
-  <p>Pokémon and related names and artwork belong to their rights holders. Unofficial fan project, not affiliated with Nintendo, The Pokémon Company, Xteink or Metalio.</p>
-  <p><a href="https://github.com/thebitsworld/xteink-pokemon-game">Source on GitHub</a></p>
+  <p>Pokémon cùng các tên gọi và hình ảnh liên quan thuộc về chủ sở hữu bản quyền. Dự án không chính thức do người hâm mộ làm, không liên kết với Nintendo, The Pokémon Company, Xteink hay Metalio.</p>
+  <p><a href="https://github.com/thebitsworld/xteink-pokemon-game">Mã nguồn trên GitHub</a></p>
 </div></footer>
 </body>
 </html>

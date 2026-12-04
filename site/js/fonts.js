@@ -1,5 +1,9 @@
 // fonts.html: picks a device, lists the font families of its catalog, links each family's ZIP.
 import { FONT_DEVICES, familiesFor, formatMegabytes, loadFontCatalogs, matchesQuery } from './fonts-core.js';
+import { SITE_ROOT, t } from './i18n.js';
+
+// The catalogs sit at the site's root, also when this page is opened from en/.
+const FONTS_BASE = new URL('fonts/', SITE_ROOT).href;
 
 const $ = (selector) => document.querySelector(selector);
 const params = new URLSearchParams(location.search);
@@ -27,9 +31,9 @@ function familyCard(family) {
   if (family.languages) card.append(el('p', { class: 'muted' }, family.languages));
   card.append(el('p', { class: 'muted' }, `${family.sizes.join(', ')} pt · ${formatMegabytes(family.bytes)}`));
   const buttons = el('div', { class: 'buttons' });
-  buttons.append(el('a', { class: 'btn accent', href: family.zipUrl, download: '' }, 'Download ZIP'));
+  buttons.append(el('a', { class: 'btn accent', href: family.zipUrl, download: '' }, t('fonts.download')));
   card.append(buttons);
-  const details = el('details', {}, el('summary', {}, 'Single sizes'));
+  const details = el('details', {}, el('summary', {}, t('fonts.singleSizes')));
   const list = el('ul', { class: 'font-files' });
   for (const file of family.files) {
     list.append(el('li', {}, el('a', { href: file.url, download: '' }, file.name), ` · ${formatMegabytes(file.size || 0)}`));
@@ -48,12 +52,12 @@ function render() {
   list.replaceChildren();
   const catalog = state.catalogs[state.device];
   if (!state.release || !catalog) {
-    status.textContent = 'The font catalog is not published yet. Use the release page below, or convert a font yourself.';
+    status.textContent = t('fonts.unpublished');
     return;
   }
   const families = familiesFor(catalog, state.release, state.device).filter((family) => matchesQuery(family, state.query));
   const total = familiesFor(catalog, state.release, state.device).length;
-  status.textContent = `${FONT_DEVICES[state.device].label}: ${families.length} of ${total} families, release ${state.release.tag}.`;
+  status.textContent = t('fonts.status', { device: FONT_DEVICES[state.device].label, shown: families.length, total, tag: state.release.tag });
   for (const family of families) list.append(familyCard(family));
 }
 
@@ -71,7 +75,7 @@ async function main() {
     state.query = event.target.value;
     render();
   });
-  const loaded = await loadFontCatalogs();
+  const loaded = await loadFontCatalogs(FONTS_BASE);
   state.release = loaded.release;
   state.catalogs = loaded.catalogs;
   if (state.release) {

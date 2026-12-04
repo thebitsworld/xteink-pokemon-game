@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Install Xteink Pokémon Game firmware from the browser: Xteink X3, X4, X4 Pro, X4 Classic and Metalio E-Ink4 Plus.">
+  <title>Web flasher · Xteink Pokémon Game</title>
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/site.js"></script>
+  <script type="module" src="../js/flasher.js"></script>
+</head>
+<body>
+<header class="site-header"><div class="inner">
+  <a class="brand" href="index.html"><img src="../assets/logo.png" alt=""><span>Xteink Pokémon Game<small>Reader firmware</small></span></a>
+  <nav class="nav" aria-label="Main">
+    <a href="index.html">Home</a><a href="install.html">Install</a><a href="flash.html">Web flasher</a><a href="locked.html">Locked readers</a><a href="manual.html">Manual</a><a href="fonts.html">Fonts</a><a href="https://github.com/thebitsworld/xteink-pokemon-game">GitHub</a>
+  </nav>
+  <div class="lang-switch" aria-label="Language"><a href="../flash.html" hreflang="vi" lang="vi">Tiếng Việt</a><span aria-current="true">English</span></div>
+  <button class="theme-toggle" type="button" aria-label="Toggle dark mode">☾</button>
+</div></header>
+
+<main>
+  <p class="eyebrow">Web flasher</p>
+  <h1>Install from your browser</h1>
+  <p class="lead">Plug the reader into this computer with a USB-C data cable, pick it below and follow the steps. Nothing is installed on the computer.</p>
+
+  <div class="notice error" id="no-serial" hidden>
+    <strong>This browser cannot talk to USB devices.</strong>
+    Open this page in <b>Chrome</b>, <b>Edge</b> or <b>Opera</b> on a Windows, macOS, Linux or ChromeOS computer. Firefox, Safari and phones do not support Web Serial. You can still install from an SD card: see <a href="install.html">Install</a>.
+  </div>
+
+  <section class="step-card">
+    <h2><span class="num">1</span>Your reader</h2>
+    <div class="choices">
+      <label class="choice"><input type="radio" name="device" value="x3-x4"><span><strong>Xteink X3 or X4</strong><small>Buttons, ESP32-C3. Many X3 units are USB-locked.</small></span></label>
+      <label class="choice"><input type="radio" name="device" value="x4-pro"><span><strong>Xteink X4 Pro</strong><small>Touchscreen and frontlight, ESP32-S3.</small></span></label>
+      <label class="choice"><input type="radio" name="device" value="x4-classic"><span><strong>Xteink X4 Classic</strong><small>Buttons only, ESP32-S3. New build, little tested.</small></span></label>
+      <label class="choice"><input type="radio" name="device" value="metalio-plus"><span><strong>Metalio E-Ink4 Plus</strong><small>4.7" touch, ESP32-S31.</small></span></label>
+    </div>
+    <p class="muted" style="margin-bottom:0">Not sure it will work? A reader whose USB flashing is locked does not take firmware over the cable at all: see <a href="locked.html">Locked readers</a>.</p>
+  </section>
+
+  <section class="step-card">
+    <h2><span class="num">2</span>What to do</h2>
+    <div class="choices" id="actions"></div>
+  </section>
+
+  <section class="step-card" id="firmware-step">
+    <h2><span class="num">3</span>Firmware</h2>
+    <div id="source-choice">
+      <div class="choices">
+        <label class="choice"><input type="radio" name="source" id="source-release" value="release"><span><strong>Latest release</strong><small id="release-note">Looking for the latest release…</small></span></label>
+        <label class="choice"><input type="radio" name="source" id="source-files" value="files"><span><strong>My own files</strong><small>A <code>.bin</code> from <a id="releases-link" href="#">GitHub Releases</a> or your own build.</small></span></label>
+      </div>
+      <div id="own-files" hidden>
+        <div class="file-row"><label for="file-app">Firmware (<code>.bin</code>)</label><input type="file" id="file-app" accept=".bin"></div>
+        <div class="file-row" id="file-boot-row"><label for="file-boot"><code>bootloader.bin</code></label><input type="file" id="file-boot" accept=".bin"></div>
+        <div class="file-row" id="file-table-row"><label for="file-table"><code>partitions.bin</code></label><input type="file" id="file-table" accept=".bin"></div>
+        <p class="muted">The page checks every file before writing: the chip it was built for, the board it names, and that it fits.</p>
+      </div>
+    </div>
+    <div id="restore-input" hidden>
+      <div class="file-row"><label for="file-restore">Backup (16 MB <code>.bin</code>)</label><input type="file" id="file-restore" accept=".bin"></div>
+      <label class="check"><input type="checkbox" id="restore-ack"><span>The file name has no MAC address but I am sure this backup was made from <b>this</b> unit.</span></label>
+    </div>
+  </section>
+
+  <section class="step-card" id="backup-step">
+    <h2><span class="num">4</span>Backup</h2>
+    <label class="check"><input type="checkbox" id="do-backup" checked><span><strong>Back up the whole flash first</strong> (on by default for the Metalio Plus, optional on Xteink readers). The page reads the reader's memory into a file on this computer before it writes anything. It can take up to about 25 minutes, and the file is as large as the flash (16 MB).</span></label>
+    <p class="muted" id="backup-plus-note">On the Metalio Plus the screen's factory calibration (VCOM) is stored in the Bluetooth chip, not in the flash, so a full install loses nothing the reader needs. (Some units' chips carry no such record; if you measured or typed the value in <b>Settings → Display → Screen Calibration → Panel VCOM</b>, do it again after a full install.) The backup is your only way back to the <b>stock Metalio firmware</b>: Metalio publishes no download of it.</p>
+    <div class="notice warn" id="no-backup-ack" hidden>
+      <label class="check" style="margin:0"><input type="checkbox"><span>I install <b>without a backup</b>. I understand that the firmware now on the reader cannot be brought back from this page, and I take responsibility for that.</span></label>
+    </div>
+  </section>
+
+  <section class="step-card">
+    <h2><span class="num">5</span>Connect and go</h2>
+    <ol>
+      <li>Wake the reader and leave it on the Home screen. Do not use it while it is being written.</li>
+      <li>Connect it with a USB-C cable that carries data (some charging cables do not).</li>
+      <li>Press the button below and pick the reader in the browser's list (often called <i>USB JTAG/serial debug unit</i> or <i>ESP32</i>).</li>
+    </ol>
+    <div class="notice warn" id="plus-idle-note" hidden>
+      <strong>Metalio Plus: flash an idle unit.</strong>
+      If the reader restarts while it is reading the SD card, the card can stop answering until you take it out and put it back. Bring the unit to Home first. If it goes into standby, the port disappears: wake it and press the button again.
+    </div>
+    <div class="notice warn" id="full-ack" hidden>
+      <label class="check" style="margin:0"><input type="checkbox"><span>Full install replaces the firmware now on the unit, its bootloader and its partition table, and clears its Wi-Fi passwords and settings. Books on the SD card are not touched.</span></label>
+    </div>
+    <label class="check"><input type="checkbox" id="all-ports"><span class="muted">Show every serial port, not only Espressif ones</span></label>
+    <div class="buttons"><button class="btn accent" id="go" type="button" disabled>Connect</button></div>
+    <div class="notice" id="status" hidden></div>
+    <div class="notice warn" id="locked-hint" hidden>This reader refused to be written over USB. See <a href="locked.html">Locked readers</a> for the SD-card way.</div>
+    <div id="progress" hidden>
+      <div class="progress-head"><span id="progress-label"></span><span id="progress-pct"></span></div>
+      <div class="bar"><div id="progress-bar"></div></div>
+    </div>
+    <details>
+      <summary>Log</summary>
+      <div id="log" aria-live="polite"></div>
+    </details>
+  </section>
+
+  <h2 id="trouble">The reader does not show up</h2>
+  <ul>
+    <li><b>Wake it.</b> A sleeping reader is not on USB. Press Power, wait for Home, then press the button again.</li>
+    <li><b>Try another cable and another USB port</b>, directly on the computer rather than through a hub.</li>
+    <li><b>Close other programs</b> that use serial ports: Arduino, PlatformIO, a serial monitor, another flasher tab.</li>
+    <li><b>X4 Pro / X4 Classic in USB Drive mode</b> show up as a disk, not as a serial port: eject the drive first.</li>
+    <li><b>Linux:</b> add yourself to the <code>dialout</code> group (or <code>uucp</code> on Arch) and log in again.</li>
+    <li><b>Still nothing on an Xteink reader?</b> It may be USB-locked: on a locked reader the port is missing, or it appears and the page stops with a security message. Use the <a href="locked.html">SD-card way</a> instead.</li>
+  </ul>
+  <h2>After the install</h2>
+  <ul>
+    <li>Copy the Pokémon artwork to the SD card once: see <a href="install.html#artwork">Install → artwork</a>.</li>
+    <li>Later updates can come over Wi-Fi: <b>Settings → System → Check for Updates</b>.</li>
+    <li>New here? The <a href="manual.html">manual</a> walks through every screen.</li>
+  </ul>
+</main>
+
+<footer class="site-footer"><div class="inner">
+  <p>Unofficial fan project, not affiliated with Nintendo, The Pokémon Company, Xteink or Metalio. Flashing is done at your own risk.</p>
+  <p>Web flasher built on <a href="https://github.com/espressif/esptool-js">esptool-js</a> (Apache-2.0).</p>
+</div></footer>
+</body>
+</html>

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Reader firmware for Xteink X3, X4, X4 Pro, X4 Classic and Metalio E-Ink4 Plus: an e-book reader with a Pokémon game that grows with your reading, apps, Desk mode and more.">
+  <title>Xteink Pokémon Game · reader firmware</title>
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/site.js"></script>
+</head>
+<body>
+<header class="site-header"><div class="inner">
+  <a class="brand" href="index.html"><img src="../assets/logo.png" alt=""><span>Xteink Pokémon Game<small>Reader firmware</small></span></a>
+  <nav class="nav" aria-label="Main">
+    <a href="index.html">Home</a><a href="install.html">Install</a><a href="flash.html">Web flasher</a><a href="locked.html">Locked readers</a><a href="manual.html">Manual</a><a href="fonts.html">Fonts</a><a href="https://github.com/thebitsworld/xteink-pokemon-game">GitHub</a>
+  </nav>
+  <div class="lang-switch" aria-label="Language"><a href="../index.html" hreflang="vi" lang="vi">Tiếng Việt</a><span aria-current="true">English</span></div>
+  <button class="theme-toggle" type="button" aria-label="Toggle dark mode">☾</button>
+</div></header>
+
+<main>
+  <section class="hero">
+    <div>
+      <p class="eyebrow">Free firmware for e-ink readers</p>
+      <h1>Read books. Train Pokémon.</h1>
+      <p class="lead">A complete e-book reader for the Xteink X3, X4, X4 Pro, X4 Classic and the Metalio E-Ink4 Plus, with a Pokémon adventure that only moves forward while you actually read.</p>
+      <div class="buttons">
+        <a class="btn accent" href="install.html">Install it</a>
+        <a class="btn ghost" href="manual.html">Read the manual</a>
+      </div>
+      <p class="muted">Based on <a href="https://github.com/uxjulia/CrossInk">CrossInk</a> and <a href="https://github.com/crosspoint-reader/crosspoint-reader">CrossPoint Reader</a>. Open source under the MIT licence.</p>
+    </div>
+    <div class="hero-art">
+      <img src="../assets/shots/en/today.png" alt="The Today tab: the book you are reading, reading minutes and your Pokémon" width="430" height="720">
+      <img src="../assets/shots/en/pokemon.png" alt="The Pokémon tab: your leader, party and what waits on the road" width="430" height="720">
+    </div>
+  </section>
+
+  <h2>Which reader do you have?</h2>
+  <div class="grid">
+    <a class="card" href="install.html#xteink-x3-x4"><h3>Xteink X3 / X4</h3><p>Front buttons. Install over USB, or from the SD card if your X3 is USB-locked.</p><span class="tag">ESP32-C3</span></a>
+    <a class="card" href="install.html#xteink-x4-pro"><h3>Xteink X4 Pro</h3><p>Touchscreen and frontlight. Game Boy and Bluetooth controllers included.</p><span class="tag">ESP32-S3</span></a>
+    <a class="card" href="install.html#xteink-x4-classic"><h3>Xteink X4 Classic</h3><p>Buttons only. New build: install if you are happy to test.</p><span class="tag">ESP32-S3</span></a>
+    <a class="card" href="install.html#metalio-plus"><h3>Metalio E-Ink4 Plus</h3><p>4.7" touch screen, speaker and mic. Full install or upgrade from the browser.</p><span class="tag">ESP32-S31</span></a>
+  </div>
+
+  <h2>What it does</h2>
+  <div class="feature-list">
+    <div class="card"><h3>A real e-book reader</h3>
+      <ul>
+        <li>EPUB, TXT and more, with your own fonts from the SD card</li>
+        <li>Font size, spacing, margins, dark mode, hyphenation in 20+ languages</li>
+        <li>Bookmarks, highlights and clippings, a dictionary</li>
+        <li>Reading statistics, KOReader sync, OPDS catalogues</li>
+      </ul>
+    </div>
+    <div class="card"><h3>The Pokémon game</h3>
+      <ul>
+        <li>Your lead Pokémon gains experience from real page turns</li>
+        <li>Wild encounters, trainers and items appear while you read</li>
+        <li>Turn-based battles, 8 Gym Leaders, Elite Four, Champion</li>
+        <li>All 151 originals, evolution, Pokédex, shiny Pokémon</li>
+      </ul>
+    </div>
+    <div class="card"><h3>Apps and games</h3>
+      <ul>
+        <li>50+ games and tools from the on-device App Store</li>
+        <li>Chess, Go, Xiangqi, Tiến lên, Sudoku, Solitaire, 2048…</li>
+        <li>Game Boy and Game Boy Color on the X4 Pro</li>
+      </ul>
+    </div>
+    <div class="card"><h3>Desk mode</h3>
+      <ul>
+        <li>A clock with the lunar calendar and the weather</li>
+        <li>Your PC's CPU, RAM and Claude usage</li>
+        <li>Photo frame and Pomodoro timer</li>
+      </ul>
+    </div>
+    <div class="card"><h3>Connected, when you want</h3>
+      <ul>
+        <li>Send books from a browser over Wi-Fi, or use USB Drive</li>
+        <li>Updates over Wi-Fi</li>
+        <li>Bluetooth page turners and gamepads</li>
+        <li>Swap saves and books with a reader nearby</li>
+      </ul>
+    </div>
+    <div class="card"><h3>Metalio Plus extras</h3>
+      <ul>
+        <li>Read aloud with an offline voice</li>
+        <li>Ask AI about a passage (your own API key)</li>
+        <li>A voice assistant through the speaker and mic</li>
+        <li>Tilt page turns and auto-rotate, two touch keys below the screen, vibration on touch</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>A look inside</h2>
+  <p class="muted">Screenshots from the X4 Pro; the other readers show the same screens at their own size.</p>
+  <div class="shots">
+    <figure><img src="../assets/shots/en/today.png" alt="" loading="lazy" width="430" height="720"><figcaption>Today: your book, reading time, Pokémon and weather</figcaption></figure>
+    <figure><img src="../assets/shots/en/library.png" alt="" loading="lazy" width="430" height="720"><figcaption>Library</figcaption></figure>
+    <figure><img src="../assets/shots/en/reader.png" alt="" loading="lazy" width="430" height="720"><figcaption>Reading</figcaption></figure>
+    <figure><img src="../assets/shots/en/pokemon.png" alt="" loading="lazy" width="430" height="720"><figcaption>The Pokémon tab</figcaption></figure>
+    <figure><img src="../assets/shots/en/starter.png" alt="" loading="lazy" width="430" height="720"><figcaption>Choose a starter</figcaption></figure>
+    <figure><img src="../assets/shots/en/battle.png" alt="" loading="lazy" width="430" height="720"><figcaption>A wild encounter</figcaption></figure>
+    <figure><img src="../assets/shots/en/party.png" alt="" loading="lazy" width="430" height="720"><figcaption>Your party</figcaption></figure>
+    <figure><img src="../assets/shots/en/pokedex-detail.png" alt="" loading="lazy" width="430" height="720"><figcaption>Pokédex card</figcaption></figure>
+    <figure><img src="../assets/shots/en/trainer-card.png" alt="" loading="lazy" width="430" height="720"><figcaption>Trainer Card</figcaption></figure>
+    <figure><img src="../assets/shots/en/apps.png" alt="" loading="lazy" width="430" height="720"><figcaption>Apps and games</figcaption></figure>
+    <figure><img src="../assets/shots/en/settings.png" alt="" loading="lazy" width="430" height="720"><figcaption>Settings</figcaption></figure>
+    <figure><img src="../assets/shots/en/desk-main.png" alt="" loading="lazy" width="430" height="720"><figcaption>Desk: clock, lunar date and weather</figcaption></figure>
+    <figure><img src="../assets/shots/en/desk-calendar.png" alt="" loading="lazy" width="430" height="720"><figcaption>Desk: month calendar</figcaption></figure>
+    <figure><img src="../assets/shots/en/desk-pc.png" alt="" loading="lazy" width="430" height="720"><figcaption>Desk: your PC and Claude usage</figcaption></figure>
+    <figure><img src="../assets/shots/en/desk-pomodoro.png" alt="" loading="lazy" width="430" height="720"><figcaption>Desk: Pomodoro timer</figcaption></figure>
+  </div>
+
+  <h2>Safe to try</h2>
+  <ul>
+    <li><b>Your books and saves stay.</b> Installing or updating never touches the SD card's books, reading progress or Pokémon save.</li>
+    <li><b>The wrong file is refused.</b> Both the reader's updater and the web flasher check the chip and model before writing.</li>
+    <li><b>You can go back.</b> Restore the backup the web flasher makes, or install CrossPoint or CrossInk the same way you installed this one. See <a href="install.html#going-back">Going back</a>.</li>
+  </ul>
+</main>
+
+<footer class="site-footer"><div class="inner">
+  <p>Pokémon and related names and artwork belong to their rights holders. This is an unofficial fan project, not affiliated with or endorsed by Nintendo, Creatures, GAME FREAK, The Pokémon Company, Xteink, Metalio, CrossInk or CrossPoint Reader.</p>
+  <p><a href="https://github.com/thebitsworld/xteink-pokemon-game">Source on GitHub</a></p>
+</div></footer>
+</body>
+</html>

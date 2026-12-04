@@ -64,16 +64,19 @@ p, li { max-width: 72ch; }
 }
 .site-header .inner {
   max-width: var(--max); margin: 0 auto; padding: 10px 20px;
-  display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
 }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 700; }
 .brand img { height: 36px; width: auto; }
 .brand small { display: block; font-weight: 400; color: var(--muted); font-size: 0.75rem; line-height: 1; }
-.nav { display: flex; gap: 4px; margin-left: auto; flex-wrap: wrap; }
+.nav { display: flex; gap: 2px; margin-left: auto; flex-wrap: wrap; }
 .nav a {
-  text-decoration: none; padding: 6px 10px; border-radius: 8px; font-size: 0.95rem;
+  text-decoration: none; padding: 6px 7px; border-radius: 8px; font-size: 0.92rem;
 }
 .nav a[aria-current='page'] { background: var(--ink); color: var(--paper); }
+.lang-switch { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 0.8rem; }
+.lang-switch a, .lang-switch span { padding: 5px 7px; text-decoration: none; white-space: nowrap; }
+.lang-switch span { background: var(--ink); color: var(--paper); }
 .theme-toggle {
   border: 1px solid var(--line); background: var(--card); color: var(--ink);
   border-radius: 8px; padding: 6px 9px; cursor: pointer; font-size: 0.95rem;
@@ -185,6 +188,11 @@ details[open] summary { margin-bottom: 8px; }
 .shots figure { margin: 0; }
 .shots img { border: 1px solid var(--line); border-radius: 8px; background: #fff; display: block; width: 100%; height: auto; }
 .shots figcaption { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
+/* small screenshots beside the text (manual) */
+.figs { display: flex; flex-wrap: wrap; gap: 14px; margin: 16px 0 20px; }
+.figs figure { margin: 0; width: 200px; max-width: calc(50% - 7px); }
+.figs img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.figs figcaption { font-size: 0.85rem; color: var(--muted); margin-top: 4px; line-height: 1.4; }
 .badge { display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); vertical-align: middle; margin-left: 6px; }
 
 /* fonts page */

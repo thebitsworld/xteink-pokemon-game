@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="How to install Xteink Pokémon Game on the Xteink X3, X4, X4 Pro, X4 Classic and Metalio E-Ink4 Plus: web flasher, SD card or Wi-Fi.">
+  <title>Install · Xteink Pokémon Game</title>
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/site.js"></script>
+</head>
+<body>
+<header class="site-header"><div class="inner">
+  <a class="brand" href="index.html"><img src="../assets/logo.png" alt=""><span>Xteink Pokémon Game<small>Reader firmware</small></span></a>
+  <nav class="nav" aria-label="Main">
+    <a href="index.html">Home</a><a href="install.html">Install</a><a href="flash.html">Web flasher</a><a href="locked.html">Locked readers</a><a href="manual.html">Manual</a><a href="fonts.html">Fonts</a><a href="https://github.com/thebitsworld/xteink-pokemon-game">GitHub</a>
+  </nav>
+  <div class="lang-switch" aria-label="Language"><a href="../install.html" hreflang="vi" lang="vi">Tiếng Việt</a><span aria-current="true">English</span></div>
+  <button class="theme-toggle" type="button" aria-label="Toggle dark mode">☾</button>
+</div></header>
+
+<main class="doc">
+  <nav class="toc" aria-label="On this page">
+    <a href="#choose">Pick your way</a>
+    <a href="#xteink-x3-x4">Xteink X3 / X4</a>
+    <a href="#xteink-x4-pro">Xteink X4 Pro</a>
+    <a href="#xteink-x4-classic">Xteink X4 Classic</a>
+    <a href="#metalio-plus">Metalio E-Ink4 Plus</a>
+    <a href="#sd-card">From an SD card</a>
+    <a href="#wifi">Over Wi-Fi</a>
+    <a href="#artwork">Pokémon artwork</a>
+    <a href="#extras">Apps and languages</a>
+    <a href="#going-back">Going back</a>
+    <a href="#downloads">Downloads</a>
+  </nav>
+  <div class="doc-body">
+    <p class="eyebrow">Install</p>
+    <h1>Install the firmware</h1>
+    <p class="lead">Three ways in. Which one you use depends on your reader and on what runs on it now.</p>
+
+    <h2 id="choose">Pick your way</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Your reader runs…</th><th>Use</th></tr></thead>
+      <tbody>
+        <tr><td>Xteink's own firmware, and USB flashing works</td><td><a href="flash.html">Web flasher</a></td></tr>
+        <tr><td>Xteink's own firmware, and USB is locked (common on X3 units sold in China)</td><td><a href="locked.html">Locked readers</a></td></tr>
+        <tr><td>CrossPoint, CrossInk or an older version of this firmware</td><td><a href="#sd-card">SD card</a> or <a href="#wifi">Wi-Fi</a> (works on locked readers too), or the <a href="flash.html">web flasher</a></td></tr>
+        <tr><td>Metalio's own firmware or another Plus firmware</td><td><a href="flash.html?device=metalio-plus">Web flasher → Full install</a></td></tr>
+        <tr><td>This firmware, on a Metalio Plus</td><td><a href="flash.html?device=metalio-plus">Web flasher → Update</a> or <a href="#wifi">Wi-Fi</a></td></tr>
+      </tbody>
+    </table></div>
+    <div class="notice warn"><strong>Pick the file for your model.</strong> X3 and X4 share one file; X4 Pro, X4 Classic and Metalio Plus each have their own. A wrong file is refused before anything is written, but the X4 Pro and X4 Classic use the same chip, so check those two by eye.</div>
+
+    <h2 id="xteink-x3-x4">Xteink X3 / X4</h2>
+    <ol class="steps">
+      <li>Try the <a href="flash.html?device=x3-x4">web flasher</a> first: pick <b>Xteink X3 or X4</b>, <b>Install or update</b>, <b>Latest release</b>.</li>
+      <li>If the reader does not appear in the browser's list, or the page says it is locked, use the <a href="locked.html">locked-reader route</a>.</li>
+      <li>Once this firmware runs, later updates come over <a href="#wifi">Wi-Fi</a> or the <a href="#sd-card">SD card</a>; the cable is not needed again.</li>
+      <li>Copy the <a href="#artwork">Pokémon artwork</a> to the SD card once.</li>
+    </ol>
+
+    <h2 id="xteink-x4-pro">Xteink X4 Pro</h2>
+    <ol class="steps">
+      <li>Open the <a href="flash.html?device=x4-pro">web flasher</a>, pick <b>Xteink X4 Pro</b> and <b>Install or update</b>.</li>
+      <li>Wake the reader, connect it, press <b>Connect and install</b> and choose it in the list. The reader restarts into the new firmware.</li>
+      <li>Copy the <a href="#artwork">Pokémon artwork</a>. The X4 Pro can open its SD card as a USB drive: <b>Library → More → File Transfer → USB Drive</b>; eject it from the computer when done.</li>
+    </ol>
+
+    <h2 id="xteink-x4-classic">Xteink X4 Classic</h2>
+    <p>Same as the X4 Pro, with <b>Xteink X4 Classic</b> picked in the <a href="flash.html?device=x4-classic">web flasher</a>. This build has not yet been tried on a real X4 Classic: install it only if you are happy to test, and keep the backup.</p>
+
+    <h2 id="metalio-plus">Metalio E-Ink4 Plus</h2>
+    <p>The Plus installs only over the cable. The <a href="flash.html?device=metalio-plus">web flasher</a> offers:</p>
+    <div class="grid">
+      <div class="card"><h3>Full install</h3><p>From the stock Metalio firmware or any other firmware. Writes the bootloader, the partition table and the app from scratch, and clears the old Wi-Fi passwords and settings. Use it the first time.</p></div>
+      <div class="card"><h3>Update</h3><p>For a Plus already running this firmware. Writes only the app, keeps settings. Updates over <a href="#wifi">Wi-Fi</a> work too.</p></div>
+      <div class="card"><h3>Back up / Restore</h3><p>Saves the whole 16 MB flash to a file, or writes such a file back to the same unit (checked by its MAC address).</p></div>
+    </div>
+    <h3>About the backup</h3>
+    <p>The screen's calibration (VCOM) is written at the factory into the Plus's Bluetooth chip, not into its flash. A full install therefore loses nothing the reader needs to show a good picture, and the backup is optional. Some units' chips carry no such record: on those, <b>Settings → Display → Screen Calibration → Panel VCOM</b> measures the value (or takes the number printed on the panel's label) and keeps it.</p>
+    <p>But the backup is the <b>only</b> way back to the stock Metalio firmware: Metalio publishes no download of it. If you skip it you accept that you cannot return to stock from this page. Keep the <code>.bin</code> and its <code>.sha256</code> file somewhere safe.</p>
+    <h3>Before you flash</h3>
+    <ul>
+      <li>Bring the Plus to its Home screen and leave it alone. A restart while it reads the SD card can leave the card unanswered until you take it out and put it back.</li>
+      <li>If the unit goes into standby, its USB port disappears: wake it and connect again.</li>
+      <li>After a full install, set up Wi-Fi again in <b>Settings → System → Wi-Fi Networks</b>. If you had set <b>Panel VCOM</b> (Settings → Display → Screen Calibration), set it again too.</li>
+    </ul>
+
+    <h2 id="sd-card">From an SD card</h2>
+    <p>For a reader that already runs this firmware, CrossInk or CrossPoint. It also works on USB-locked readers.</p>
+    <ol class="steps">
+      <li>Download the <code>.bin</code> for your model (see <a href="#downloads">Downloads</a>).</li>
+      <li>Put it in the <b>root</b> of the SD card. Power the reader off and use a card reader, or on the X4 Pro, X4 Classic or Metalio Plus use <b>USB Drive</b>, or send it with <b>File Transfer</b> from a browser.</li>
+      <li>Do not format the card and do not delete or replace any folder: your books, settings and Pokémon save live there.</li>
+      <li>On the reader open <b>Settings → System → SD Card Firmware Update</b>, pick the file and confirm.</li>
+      <li>Keep only one firmware <code>.bin</code> on the card afterwards, so you never pick an old one by mistake.</li>
+    </ol>
+
+    <h2 id="wifi">Over Wi-Fi</h2>
+    <p>Once this firmware runs: <b>Settings → System → Check for Updates</b>. The reader finds the newest release for its own model, downloads it and restarts.</p>
+    <p class="muted">Coming from plain CrossInk or CrossPoint, Wi-Fi updates look at those projects' releases. Do one SD-card install first; after that Wi-Fi updates find this firmware's releases.</p>
+
+    <h2 id="artwork">Pokémon artwork</h2>
+    <p>Sprites, item icons, badges, Pokédex cards and trainer portraits come separately from the firmware, in <code>xteink-pokemon-sd-card-assets.zip</code> on every release. The game works without it, with placeholder icons.</p>
+    <ol class="steps">
+      <li>Download <code>xteink-pokemon-sd-card-assets.zip</code> from the <a href="https://github.com/thebitsworld/xteink-pokemon-game/releases/latest">latest release</a>.</li>
+      <li>Extract it on the computer. Inside is one folder, <code>pokemon</code>.</li>
+      <li>Copy that folder to the <b>root</b> of the SD card, next to your books. If an older <code>pokemon</code> folder is there, let the new files overwrite it.</li>
+      <li>Do it again only when a release note mentions new artwork.</li>
+    </ol>
+
+    <h2 id="extras">Apps and languages</h2>
+    <ul>
+      <li><b>Apps:</b> install them from <b>Apps → App Store</b> over Wi-Fi, or extract <code>xteink-pokemon-apps.zip</code> to the root of the card (it merges into the hidden <code>.crosspoint</code> folder).</li>
+      <li><b>Languages:</b> English and Vietnamese are built in. For the other menu languages and hyphenation packs use <b>Settings → System → Device → Download more languages</b>, or copy <code>xteink-pokemon-languages.zip</code> to the card root without unpacking it and restart.</li>
+    </ul>
+
+    <h2 id="going-back">Going back</h2>
+    <ul>
+      <li><b>Any reader with a backup:</b> web flasher → <b>Restore a backup</b> (Metalio Plus) or write the backup with esptool at address <code>0x0</code>.</li>
+      <li><b>Xteink readers:</b> CrossPoint and CrossInk install the same way as this firmware: from the SD card, or with <a href="https://crosspointreader.com/#flash-tools">CrossPoint's web flasher</a>, which also offers Xteink's stock firmware.</li>
+      <li><b>A USB-locked reader</b> can only take firmware through the SD card or Wi-Fi once a third-party firmware runs. Only move to a firmware that offers an SD card or Wi-Fi update, or you may have no way back. See <a href="locked.html">Locked readers</a>.</li>
+    </ul>
+
+    <h2 id="downloads">Downloads</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Reader</th><th>Firmware</th></tr></thead>
+      <tbody>
+        <tr><td>Xteink X3 or X4</td><td><a href="https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-x3-x4-firmware-latest.bin">xteink-pokemon-x3-x4-firmware-latest.bin</a></td></tr>
+        <tr><td>Xteink X4 Pro</td><td><a href="https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-x4-pro-firmware-latest.bin">xteink-pokemon-x4-pro-firmware-latest.bin</a></td></tr>
+        <tr><td>Xteink X4 Classic</td><td><a href="https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-x4-classic-firmware-latest.bin">xteink-pokemon-x4-classic-firmware-latest.bin</a></td></tr>
+        <tr><td>Metalio E-Ink4 Plus</td><td>First install through the <a href="flash.html?device=metalio-plus">web flasher</a> (it needs the bootloader and partition table too). For an SD-card update of a Plus already running this firmware: <a href="https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-metalio-plus-firmware-latest.bin">xteink-pokemon-metalio-plus-firmware-latest.bin</a></td></tr>
+      </tbody>
+    </table></div>
+    <p>Every release also has a <code>SHA256SUMS.txt</code> to check the download against, and older versions are on the <a href="https://github.com/thebitsworld/xteink-pokemon-game/releases">releases page</a>.</p>
+  </div>
+</main>
+
+<footer class="site-footer"><div class="inner">
+  <p>Unofficial fan project, not affiliated with Nintendo, The Pokémon Company, Xteink or Metalio. Flashing is done at your own risk.</p>
+  <p><a href="https://github.com/thebitsworld/xteink-pokemon-game">Source on GitHub</a></p>
+</div></footer>
+</body>
+</html>

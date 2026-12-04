@@ -3,6 +3,7 @@ name: Site
 # Publishes site/ (install guide, web flasher, manual) to GitHub Pages, with the latest stable
 # release's firmware copied into site/firmware/ so the web flasher can fetch it from the same origin,
 # and the font catalogs of thebitsworld/xteink-pokemon-fonts copied into site/fonts/ for fonts.html.
+# Vietnamese pages sit at the root, the English ones under en/ (both use the root's assets and js).
 # Runs when the site changes on main, after the Release workflow (its GITHUB_TOKEN-made release fires
 # no `release` event for other workflows), when a release is published by hand, and on demand.
 on:
@@ -75,6 +76,8 @@ jobs:
           set -euo pipefail
           mkdir _site
           cp site/*.html _site/
+          mkdir _site/en
+          cp site/en/*.html _site/en/
           cp -r site/assets site/js site/vendor _site/
           if [ -d site/firmware ]; then cp -r site/firmware _site/; fi
           if [ -d site/fonts ]; then cp -r site/fonts _site/; fi
