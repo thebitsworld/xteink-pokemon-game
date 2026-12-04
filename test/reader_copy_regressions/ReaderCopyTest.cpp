@@ -130,6 +130,8 @@ struct Epub {
   Metadata* bookMetadataCache = &metadata;
   std::vector<Spine> spine;
   int guide = 2, guideReads = 0;
+  bool cover = false;
+  bool hasCoverImage() const { return cover; }
   int getSpineItemsCount() const { return spine.size(); }
   const Spine& getSpineItem(int i) const { return spine.at(i); }
   int resolveHrefToSpineIndex(const std::string&) const;
@@ -165,6 +167,9 @@ struct Reader {
   bool pendingPercentJump = false, pendingRelayoutReposition = false;
   int cachedChapterPageNumber = -1, cachedChapterTotalPageCount = -1;
   unsigned cachedVisibleTextOffset = 0;
+  // The virtual cover page; resumePageBuildAfterRestart is a local of onEnter() in production.
+  bool coverPageAvailable = false, onCoverPage = false, resumePageBuildAfterRestart = false;
+  int coverReturnSpine = -1, coverReturnPage = -1;
   void restore();
 };
 #include "Production.inc"
@@ -255,4 +260,32 @@ int main() {
   bookmark.restore();
   assert(bookmark.currentSpineIndex == 0 && bookmark.pendingPercentJump && bookmark.epub->guideReads == 0);
   assert(APP_STATE.pendingBookmarkSpine == UINT16_MAX);
+  assert(!fresh.onCoverPage && !bookmark.onCoverPage);  // no cover image, no cover page
+
+  // Only a first open of a book with a cover starts on the virtual cover page,
+  // returning to the page the guide chose.
+  EpubReaderUtils::valid = false;
+  Reader firstOpen;
+  firstOpen.epub->cover = true;
+  firstOpen.restore();
+  assert(firstOpen.coverPageAvailable && firstOpen.onCoverPage);
+  assert(firstOpen.coverReturnSpine == 2 && firstOpen.coverReturnPage == 0);
+  Reader resumedBuild;
+  resumedBuild.epub->cover = true;
+  resumedBuild.resumePageBuildAfterRestart = true;
+  resumedBuild.restore();
+  assert(resumedBuild.coverPageAvailable && !resumedBuild.onCoverPage);
+  EpubReaderUtils::valid = true;
+  EpubReaderUtils::saved = {};
+  Reader saved;
+  saved.epub->cover = true;
+  saved.restore();
+  assert(saved.coverPageAvailable && !saved.onCoverPage && saved.nextPageNumber == 3);
+  EpubReaderUtils::valid = false;
+  APP_STATE.pendingBookmarkSpine = 0;
+  APP_STATE.pendingBookmarkProgress = 0.3f;
+  Reader coverBookmark;
+  coverBookmark.epub->cover = true;
+  coverBookmark.restore();
+  assert(coverBookmark.coverPageAvailable && !coverBookmark.onCoverPage && coverBookmark.pendingPercentJump);
 }

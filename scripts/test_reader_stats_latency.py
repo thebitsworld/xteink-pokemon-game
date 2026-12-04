@@ -182,7 +182,9 @@ for kind in ('Epub', 'Xtc'):
     # Keep page-turn integration covered as well as the extracted methods.
     if kind == 'Epub':
         turn = method(source, 'void EpubReaderActivity::pageTurn(')
-        assert turn.count('recordCurrentPageReadingTime(source, /*deferStorage=*/true)') == 2
+        # Forward, back, and back onto the virtual cover page: every turn defers its storage.
+        deferred = turn.count('recordCurrentPageReadingTime(source, /*deferStorage=*/true)')
+        assert deferred >= 2 and deferred == turn.count('recordCurrentPageReadingTime('), deferred
         assert source.index('startDailyReadingInterval();', source.index('lastRenderCompleteMs = millis();')) > source.index('renderContents(std::move(p)')
     else:
         for reason in ('side_long_press', 'page_back', 'page_forward'):
