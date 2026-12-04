@@ -61,7 +61,7 @@ pio run -e pokemon-metalio-plus-simulator -t run_simulator
 
 This env uses our fork of the simulator library,
 [thebitsworld/crossink-simulator](https://github.com/thebitsworld/crossink-simulator), pinned to a commit in
-`custom_simulator_lib` (the other simulator envs stay on upstream). Its `SIMULATOR_DEVICE_METALIO_PLUS` profile
+`simulator-base`'s `custom_simulator_lib` (every simulator env uses it since 2026-12-04). Its `SIMULATOR_DEVICE_METALIO_PLUS` profile
 gives the Plus's 1216x684 panel, so the Ink UI picks its 297 PPI theme, and the `metalio_plus` board: touch, cover
 Home key, warm/cool frontlight, RTC, no USB Drive. The window opens in portrait (as the unit is held) and shrinks
 to fit a shorter screen; clicks still land on panel pixels. App flags follow `pokemon-metalio-plus` (Ink UI and its

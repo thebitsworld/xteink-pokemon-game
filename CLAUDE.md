@@ -7,12 +7,20 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-04, v2.2.0 + unreleased Inkdex UI)
 
+- DONE 2026-12-04 evening (main): owner's list. X3 base smoke route rewritten for the Inkdex Settings (passes end to
+  end); simulators on our crossink-simulator fork (auto-rotate stub, 5217ecc); Desk PC page = fullest drives first +
+  "+N drives" (agent sends `disk_total`); Panel VCOM calibration (Screen calibration > Panel VCOM, Plus only;
+  `PlusVcomActivity`, `plus_vcom::measure/saveCalibration`; NVS plus_vcom cal_*; details in metalio-e-ink4-plus.md):
+  tried on the owner's Plus over serial - measured 1680 mV at 29 C, saved, kept across a reboot (BOARD source
+  nvs_key). Screen calibration's FreeInkApp holds 22 hit regions (21 dropped Cancel). Lua app strings stay English
+  (owner); themes and X3 Plugins-off not wanted now. Host tests: a separate session fixes the failing ones on
+  ~/xpg-tests branch fix/host-tests.
 - DONE 2026-12-04 (main, pushed, not flashed): font cut (owner's choice). Built-in Noto Sans is
   Regular + Bold 10-16 pt (italics gone: book italics draw upright unless an SD font is used); the Plus keeps
   14/16 only plus its notoui set (no Noto 8/10/12; Tiny/Small read at 14, Lua noto10/12 -> INK_UI_10/12).
   NOTOSANS_*_FONT_ID hash Regular+Bold (computed in Python, LF-normalised, as build-font-ids.sh would).
   Flash: Plus 87.4%, X4 Pro 89.3%, X3 91.6%, X4 Classic 84.4%. Measure fonts per ELF: `nm -S`, symbols
-  `_ZL<n><face>Bitmaps/Glyphs/...`. Simulators compile again (HalTiltSensor stub guard, `SIMULATOR`).
+  `_ZL<n><face>Bitmaps/Glyphs/...`.
   X3 sim smoke: --lua-apps, --home-navigation, --pokemon pass; the base route still fails at the old Settings step.
 - SD-card fonts of our own (2026-12-04, branch feat/plus-fonts, local, not pushed): the firmware downloads from the
   release-only repo thebitsworld/xteink-pokemon-fonts (FONT_DOWNLOAD_BASE_URL in FontDownloadActivity.h), release
@@ -681,9 +689,10 @@ python3 scripts/run_simulator_smoke_test.py --no-build --env pokemon-x4-pro-simu
 - If an S3 build fails on `esp_bt.h`, pioarduino has edited the shared
   `framework-arduinoespressif32-libs/esp32s3/pioarduino-build.py` (the removed `x4-pro` env did that, with `lib_ignore =
   BLE`): copy `pioarduino-build.py.esp32s3` over it.
-- The simulator also needs `pkg-config` and `libwolfssl-dev` (since CrossInk 2.0.0). `crossink-simulator` is unpinned:
-  upstream's pinned commit is not fetchable. pio never updates the copy in `.pio/libdeps/<env>/simulator`: after an
-  upstream merge delete it so the next build fetches main (CrossInk 2.0.0 needs df519ac or later).
+- The simulator also needs `pkg-config` and `libwolfssl-dev` (since CrossInk 2.0.0). Every simulator env uses our fork
+  thebitsworld/crossink-simulator pinned by commit (`custom_simulator_lib` in `[simulator-base]`; clone in WSL
+  `~/crossink-simulator`, push with `gh auth git-credential`). Change the stub there, push, bump the pin. pio never
+  updates the copy in `.pio/libdeps/<env>/simulator`: delete it after bumping the pin.
 - If `pokemon-x3` fails linking with "gap between .eh_frame and .flash.tdata": add
   `.rodata.__func__.0`, `.rodata.control_construct.str1.4` and `.rodata.tlsf_realloc.str1.4` to the
   `*libheap.a:tlsf.*(...)` rule in
