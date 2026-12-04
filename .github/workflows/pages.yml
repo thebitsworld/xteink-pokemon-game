@@ -37,7 +37,7 @@ jobs:
           node-version: 22
 
       - name: Test the site's scripts
-        run: node --test site/test/
+        run: node --test site/test/*.test.mjs
 
       - name: Copy the latest release's firmware into the site
         env:
