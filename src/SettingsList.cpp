@@ -335,6 +335,9 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                            ShortcutOptionCatalog::PowerButton));
   add(buildShortcutSetting(StrId::STR_LONG_PRESS_ACTION, &CrossPointSettings::plusFrontRightHold, "plusFrontRightHold",
                            ShortcutOptionCatalog::PowerButton));
+  add(SettingInfo::Enum(StrId::STR_PLUS_HAPTICS, &CrossPointSettings::plusHaptics,
+                        {StrId::STR_OFF, StrId::STR_PLUS_HAPTICS_WEAK, StrId::STR_MEDIUM, StrId::STR_PLUS_HAPTICS_STRONG},
+                        "plusHaptics", StrId::STR_CAT_CONTROLS));
 #endif
 #if CROSSINK_TTS
   // Persisted here, but edited from the reader drawer's Read Aloud Settings.

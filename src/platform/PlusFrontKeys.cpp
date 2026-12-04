@@ -11,6 +11,7 @@
 #include "CrossPointSettings.h"
 #include "GlobalActions.h"
 #include "MappedInputManager.h"
+#include "PlusHaptics.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
 
@@ -44,12 +45,14 @@ void run(const uint8_t raw, const char* what) {
   LOG_DBG("KEYS", "front key %s -> action %u", what, static_cast<unsigned>(raw));
   using Button = MappedInputManager::Button;
   switch (action) {
+    // The reader turns pages on the front Left/Right buttons (ReaderUtils::detectPageTurn), not on PageForward /
+    // PageBack; lists move on either.
     case CrossPointSettings::PAGE_TURN:
-      press(Button::PageForward);
+      press(activityManager.isReaderActivity() ? Button::Right : Button::PageForward);
       return;
     case CrossPointSettings::PREVIOUS_PAGE:
       // Outside a book there is no previous page: the key goes back, as the vendor's left key does.
-      press(activityManager.isReaderActivity() ? Button::PageBack : Button::Back);
+      press(activityManager.isReaderActivity() ? Button::Left : Button::Back);
       return;
     default:
       dispatchShortcutAction(action);
@@ -74,6 +77,7 @@ void tick() {
       key.down = true;
       key.holdFired = false;
       key.downAt = now;
+      plus_haptics::pulse();
     } else if (down && !key.holdFired && now - key.downAt >= kHoldMs) {
       key.holdFired = true;
       if (!s_releasePending) run(holdAction, k == 0 ? "left hold" : "right hold");

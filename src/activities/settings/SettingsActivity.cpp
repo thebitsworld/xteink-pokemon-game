@@ -107,8 +107,8 @@ constexpr size_t controlsPowerMinCount = 2;
 constexpr size_t controlsPowerMaxCount = 3;
 constexpr size_t controlsFrontButtonCount = 7;
 #if FREEINK_DEVICE_METALIO_PLUS
-// xteink-pokemon: + the side-key switch, and two headers and four rows for the front keys.
-constexpr size_t controlsSideButtonBaseCount = 7 + 1 + 6;
+// xteink-pokemon: + the side-key switch, two headers and four rows for the front keys, a header and the vibration.
+constexpr size_t controlsSideButtonBaseCount = 7 + 1 + 6 + 2;
 #else
 constexpr size_t controlsSideButtonBaseCount = 7;
 #endif

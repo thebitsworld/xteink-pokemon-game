@@ -623,7 +623,7 @@ inline constexpr size_t BLUETOOTH_SETTINGS_COUNT = 1;
 inline constexpr size_t BLUETOOTH_SETTINGS_COUNT = 0;
 #endif
 #if FREEINK_DEVICE_METALIO_PLUS
-inline constexpr size_t PLUS_SETTINGS_COUNT = 7;  // standby before power off, speaker volume, side keys, 4 front keys (SettingsList.cpp)
+inline constexpr size_t PLUS_SETTINGS_COUNT = 8;  // standby before power off, speaker volume, side keys, 4 front keys, vibration (SettingsList.cpp)
 #else
 inline constexpr size_t PLUS_SETTINGS_COUNT = 0;
 #endif
@@ -1082,6 +1082,9 @@ inline std::vector<SettingInfo> buildControlsSideButtonSettingsList(const std::v
   settings.push_back(SettingInfo::SectionHeader(StrId::STR_PLUS_FRONT_RIGHT));
   addSettingByKey(settings, allSettings, "plusFrontRightTap");
   addSettingByKey(settings, allSettings, "plusFrontRightHold");
+  // xteink-pokemon: the motor's buzz on a touch or a front key (src/platform/PlusHaptics).
+  settings.push_back(SettingInfo::SectionHeader(StrId::STR_PLUS_VIBRATION));
+  addSettingByKey(settings, allSettings, "plusHaptics");
 #endif
   return settings;
 }

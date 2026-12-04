@@ -689,6 +689,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t plusFrontLeftHold = BACK_HOME;
   uint8_t plusFrontRightTap = PAGE_TURN;
   uint8_t plusFrontRightHold = TOGGLE_FRONTLIGHT;
+  // xteink-pokemon (Metalio Plus): a buzz of the motor when a touch begins on the panel or a front key is pressed:
+  // 0 off, 1 weak, 2 medium, 3 strong (src/platform/PlusHaptics).
+  uint8_t plusHaptics = 1;
   char deskCity[48] = "";          // weather place by name; empty = locate by IP
   uint8_t deskAirQuality = 1;      // AQI / PM2.5 on the weather card
   char deskPcAddress[64] = "";     // PC agent "host:port"; empty = find it by mDNS

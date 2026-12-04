@@ -1874,6 +1874,17 @@ void restoreLibraryIndexAfterSleep() { indexDirty.store(false, std::memory_order
 
 uint16_t libraryBookLimit() { return CLIX_MAX_RECORDS; }
 
+const char* libraryScanRoot() {
+  // xteink-pokemon: the books live in /book (or /books) when the card has one; FAT names ignore case.
+  for (const char* dir : {"/book", "/books"}) {
+    HalFile f = Storage.open(dir);
+    const bool isDir = f && f.isDirectory();
+    if (f) f.close();
+    if (isDir) return dir;
+  }
+  return "/";
+}
+
 bool buildLibraryIndex(const char* rootPath, BuildStats& stats, const bool readMetadata,
                        const BuildCallbacks* callbacks) {
   // Clear before scanning, not after: a file mutation during the scan must
@@ -1883,7 +1894,7 @@ bool buildLibraryIndex(const char* rootPath, BuildStats& stats, const bool readM
   buildControl = BuildControl{};
   buildControl.callbacks = callbacks;
   buildControl.lastPollMs = buildControl.lastProgressMs = millis();
-  if (rootPath && *rootPath && normalizeLibraryRootAliases(rootPath).empty()) rootPath = "/";
+  if (rootPath && *rootPath && normalizeLibraryRootAliases(rootPath).empty()) rootPath = libraryScanRoot();
   const bool ok = rebuildLibraryIndex(rootPath, stats, readMetadata);
   if (!ok && stats.failure == BuildFailure::None)
     stats.failure = buildControl.cancelled ? BuildFailure::Cancelled : BuildFailure::Error;

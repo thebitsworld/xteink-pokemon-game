@@ -124,6 +124,7 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #include "SilentRestart.h"
 #include "platform/PlusClean.h"
 #include "platform/PlusFrontKeys.h"
+#include "platform/PlusHaptics.h"
 #include "platform/PlusGlass.h"
 #include "platform/PlusVcom.h"
 #if CROSSINK_TTS
@@ -2226,6 +2227,7 @@ void loop() {
 #endif
   // Metalio Plus: the cover keys below the panel run their Settings actions (page turns go in as remote input).
   if (!buttonShortcutController.isQuickLocked()) plus_front_keys::tick();
+  plus_haptics::tick();  // Metalio Plus: a buzz when a touch begins on the panel
 #ifdef SIMULATOR
   simulatorHomeKeyInput.update();
 #endif
