@@ -8,7 +8,7 @@ The X4 Pro Game Boy emulator uses [Peanut-GB](https://github.com/deltabeard/Pean
 
 Bluetooth on the X4 Pro uses [NimBLE-Arduino](https://github.com/h2zero/NimBLE-Arduino) by h2zero (Apache License 2.0, downloaded at build time) through the FreeInk SDK's BleKeyboardHost; reading a controller in the Game Boy follows Ink-boy. On the X3/X4, `scripts/patch_arduino_ble_controller.py` and the Bluetooth SDK settings come from the MIT-licensed [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) 2.0.
 
-Metalio E-Ink4 Plus support comes from [thebitsworld/reader](https://github.com/thebitsworld/reader). Its panel library `freeink-sdk/libs/display/EpdiyLcd` contains a modified copy of [epdiy](https://github.com/vroland/epdiy) v2.0.0 under the GNU LGPL 3.0 or later (see `src/epdiy/COPYING.LESSER` and `src/epdiy/MODIFICATIONS.md` there); its glue code is Apache-2.0.
+Metalio E-Ink4 Plus support comes from [thebitsworld/reader](https://github.com/thebitsworld/reader). Its panel library `freeink-sdk/libs/display/EpdiyLcd` contains a modified copy of [epdiy](https://github.com/vroland/epdiy) v2.0.0 under the GNU LGPL 3.0 or later (see `src/epdiy/COPYING.LESSER` and `src/epdiy/MODIFICATIONS.md` there); its glue code is Apache-2.0. Bluetooth headphones on the Plus use the reply parser of [EchoPoint](https://github.com/hva-org/echopoint) (MIT, `lib/MetalioBtModule`) and follow its timings for the Bluetooth audio chip.
 
 Artwork provenance:
 

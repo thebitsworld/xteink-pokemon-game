@@ -40,6 +40,7 @@ extern GfxRenderer renderer;
 
 #include "activities/RenderLock.h"
 #include "platform/PlusClean.h"
+#include "platform/PlusHeadset.h"
 #include "platform/PlusVcom.h"
 #endif
 #include "CrossPointSettings.h"
@@ -993,6 +994,35 @@ ProcessResult handleLine() {
     }
     snprintf(line, sizeof(line), ok ? "IMU ax %.2f ay %.2f az %.2f\n" : "IMU read failed\n", ax, ay, az);
     writeLine(line);
+    return ProcessResult::None;
+  }
+  if (strncmp(lineBuffer, "CMD:BTHS", 8) == 0) {
+    // xteink-pokemon: Bluetooth headphones through the BH1098G (PlusHeadset), for trying the chip's mode 2 on a unit:
+    // "CMD:BTHS SCAN", "CMD:BTHS CONNECT <12 hex>", "CMD:BTHS SPEAKER", "CMD:BTHS" (status and the devices found).
+    // The chip's lines appear in the log as "[BTHS] < ..." in test builds.
+    const char* arg = lineBuffer + 8;
+    while (*arg == ' ') ++arg;
+    if (strcmp(arg, "SCAN") == 0) {
+      plus_headset::startScan();
+    } else if (strncmp(arg, "CONNECT ", 8) == 0) {
+      plus_headset::Device d;
+      snprintf(d.address, sizeof(d.address), "%s", arg + 8);
+      plus_headset::connect(d);
+    } else if (strcmp(arg, "SPEAKER") == 0) {
+      plus_headset::useSpeaker();
+    }
+    static const char* const kLinks[] = {"speaker", "switching", "scanning", "ready", "connecting", "connected", "failed"};
+    char line[96];
+    const plus_headset::Device cur = plus_headset::current();
+    snprintf(line, sizeof(line), "BTHS link %s headset %s %s\n", kLinks[static_cast<int>(plus_headset::link())],
+             cur.address[0] ? cur.address : "-", cur.name);
+    writeLine(line);
+    plus_headset::Device found[plus_headset::kMaxDevices];
+    const int n = plus_headset::devices(found, plus_headset::kMaxDevices);
+    for (int i = 0; i < n; ++i) {
+      snprintf(line, sizeof(line), "BTHS dev %s %s\n", found[i].address, found[i].name);
+      writeLine(line);
+    }
     return ProcessResult::None;
   }
   if (strcmp(lineBuffer, "CMD:BOARD") == 0) {

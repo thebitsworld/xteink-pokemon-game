@@ -16,6 +16,7 @@
 #include <cstring>
 
 #include "PlusAudio.h"
+#include "PlusHeadset.h"
 
 namespace plus_vcom {
 namespace {
@@ -98,6 +99,8 @@ void readTask(void*) {
     s_read = cal;
     s_state.store(State::Failed);
   }
+  // The chip's port is free now: reconnect saved Bluetooth headphones (PlusHeadset) only after the panel record.
+  plus_headset::begin();
   vTaskDelete(nullptr);
 }
 

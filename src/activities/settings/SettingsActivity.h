@@ -67,6 +67,7 @@ enum class SettingAction {
   ClockSync,
   Bluetooth,
   AiAssistant,
+  PlusHeadphones,  // xteink-pokemon: Metalio Plus Bluetooth headphones (PlusHeadsetActivity)
 };
 
 struct SettingInfo {

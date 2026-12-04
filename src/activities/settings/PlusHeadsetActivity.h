@@ -1,0 +1,56 @@
+#pragma once
+
+#include <FreeInkApp.h>
+#include <FreeInkUIGfxRenderer.h>
+
+#include <atomic>
+
+#include "activities/Activity.h"
+#include "platform/PlusHeadset.h"
+#include "util/ButtonNavigator.h"
+
+// Metalio Plus: Settings > System > Device > Bluetooth headphones (src/platform/PlusHeadset). Where the sound goes,
+// back to the speaker, a search for headphones listing what it finds (tap one to connect), and forgetting the saved
+// pair. The list follows PlusHeadset's state as it changes; leaving the screen without a connection goes back to the
+// speaker.
+class PlusHeadsetActivity final : public Activity {
+  using UiApp = freeink::ui::FreeInkApp<28, 4>;
+
+ public:
+  PlusHeadsetActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
+
+  void onEnter() override;
+  void onExit() override;
+  void loop() override;
+  void render(RenderLock&&) override;
+
+ private:
+  enum class RowKind : uint8_t { Output, Speaker, Search, Device, Forget };
+  static constexpr int kMaxRows = 4 + plus_headset::kMaxDevices;
+
+  ButtonNavigator buttonNavigator;
+  freeink::ui::GfxRendererTarget uiTarget;
+  UiApp app;
+  std::atomic<bool> uiReady{false};
+  freeink::ui::ListItem rows[kMaxRows]{};
+  RowKind kinds[kMaxRows]{};
+  int rowCount = 0;
+  int selectedIndex = 0;
+  uint32_t seenGeneration = 0;
+
+  plus_headset::Device found[plus_headset::kMaxDevices]{};
+  int foundCount = 0;
+  plus_headset::Device savedDevice{};
+  bool hasSaved = false;
+  bool searched = false;
+
+  char outputValue[40] = {};
+  char outputSubtitle[48] = {};
+  char forgetLabel[64] = {};
+  char deviceLabels[plus_headset::kMaxDevices][40] = {};
+
+  void rebuildRows();
+  void activate(int row);
+  static void listScreen(UiApp::ScreenType& screen, void* user);
+  static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
+};

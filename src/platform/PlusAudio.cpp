@@ -9,6 +9,7 @@
 #include <esp_rom_sys.h>
 
 #include "CrossPointSettings.h"
+#include "PlusBtUart.h"
 #include <driver/i2s_std.h>
 #include <driver/uart.h>
 #include <esp_heap_caps.h>
@@ -31,45 +32,6 @@
 // ---- UART1: the Bluetooth audio chip's AT port (inkdesk metalio_bt_uart.cc) ----
 
 namespace bt_uart {
-
-class Session {
-public:
-    /** Waits up to `timeout_ms` for the port (another exchange may hold it). */
-    explicit Session(int timeout_ms);
-    ~Session();
-    Session(const Session&) = delete;
-    Session& operator=(const Session&) = delete;
-
-    /** The lock is held and the driver is ready. */
-    bool ok() const { return ok_; }
-
-    /** Sends a command line (with its CR LF); unread input is dropped first. */
-    bool Send(const char* line);
-    /**
-     * Collects lines until one contains `prefix` (true) or ERROR / FAIL
-     * (false, the line in `out` too), or `timeout_ms` passes.
-     */
-    bool WaitLine(const char* prefix, char* out, size_t size, int timeout_ms);
-    /**
-     * Mode 1, local audio (amplifier + microphone to the ESP): AT+RX=2,
-     * 700 ms, AT+MODE=1, "SET MODE 1" within 1 s; up to `attempts` tries,
-     * 1 s apart. Waits first for the chip's 700 ms after power-up.
-     */
-    bool EnterMode1(int attempts);
-
-private:
-    bool locked_ = false;
-    bool ok_ = false;
-};
-
-/** Mode 1 was confirmed since boot (the shared P14 rail never cycles in inkdesk). */
-bool Mode1Confirmed();
-/** Forget the confirmation (the chip stopped clocking I2S: it may have reset). */
-void ForgetMode();
-
-} // namespace bt_uart
-
-namespace bt_uart {
 namespace {
 
 constexpr uart_port_t kUart = UART_NUM_1;
@@ -79,7 +41,7 @@ constexpr int kAckTimeoutMs = 1000;       // vendor: wait for "SET MODE 1"
 StaticSemaphore_t s_lock_storage;
 SemaphoreHandle_t s_lock = nullptr;
 portMUX_TYPE s_lock_init = portMUX_INITIALIZER_UNLOCKED;
-std::atomic<bool> s_mode1{false};
+std::atomic<int> s_mode{0}; // 0 unknown, 1 local audio, 2 Bluetooth headset
 
 SemaphoreHandle_t Lock() {
     portENTER_CRITICAL(&s_lock_init);
@@ -128,7 +90,7 @@ Session::~Session() {
     if (locked_) xSemaphoreGive(s_lock);
 }
 
-bool Session::Send(const char* line) {
+bool Session::Send(const char* line, bool keepInput) {
     if (!ok_) return false;
     // xteink-pokemon: read-only link. A line off the list (above all AT+WDATA / AT+FLUSHDATA, which overwrite the
     // factory panel record) never reaches the chip.
@@ -136,7 +98,10 @@ bool Session::Send(const char* line) {
         ESP_LOGE(TAG, "refused to send: %s", line);
         return false;
     }
-    uart_flush_input(kUart);
+    if (!keepInput) {
+        uart_flush_input(kUart);
+        partialLen_ = 0;
+    }
     const int n = static_cast<int>(strlen(line));
     return uart_write_bytes(kUart, line, n) == n;
 }
@@ -166,6 +131,28 @@ bool Session::WaitLine(const char* prefix, char* out, size_t size, int timeout_m
     return false;
 }
 
+bool Session::ReadLine(char* out, size_t size, int timeout_ms) {
+    if (!ok_ || !out || size == 0) return false;
+    const int64_t deadline = esp_timer_get_time() + static_cast<int64_t>(timeout_ms) * 1000;
+    do {
+        uint8_t c;
+        while (uart_read_bytes(kUart, &c, 1, pdMS_TO_TICKS(timeout_ms > 0 ? 10 : 0)) == 1) {
+            if (c == '\r' || c == '\n') {
+                if (partialLen_ == 0) continue;
+                partial_[partialLen_] = 0;
+                const char* p = partial_;
+                while (*p == ' ') ++p;
+                snprintf(out, size, "%s", p);
+                partialLen_ = 0;
+                if (*out) return true;
+            } else if (c >= 32 && partialLen_ + 1 < sizeof(partial_)) {
+                partial_[partialLen_++] = static_cast<char>(c); // UTF-8 names pass through
+            }
+        }
+    } while (esp_timer_get_time() < deadline);
+    return false;
+}
+
 bool Session::EnterMode1(int attempts) {
     if (!ok_) return false;
     const int64_t now = esp_timer_get_time();
@@ -177,22 +164,30 @@ bool Session::EnterMode1(int attempts) {
         vTaskDelay(pdMS_TO_TICKS(700));
         if (!Send("AT+MODE=1\r\n")) break;
         if (WaitLine("SET MODE 1", reply, sizeof(reply), kAckTimeoutMs)) {
-            s_mode1.store(true);
+            s_mode.store(1);
             ESP_LOGI(TAG, "mode 1 (local audio) set");
             return true;
         }
         ESP_LOGW(TAG, "mode 1 not confirmed (attempt %d/%d)", attempt + 1, attempts);
     }
-    s_mode1.store(false);
+    s_mode.store(0);
     return false;
 }
 
+int CurrentMode() {
+    return s_mode.load();
+}
+
+void SetMode(int mode) {
+    s_mode.store(mode);
+}
+
 bool Mode1Confirmed() {
-    return s_mode1.load();
+    return s_mode.load() == 1;
 }
 
 void ForgetMode() {
-    s_mode1.store(false);
+    s_mode.store(0);
 }
 
 } // namespace bt_uart
@@ -438,7 +433,8 @@ esp_err_t StartI2s() {
 }
 
 esp_err_t OpenOnce() {
-    if (!bt_uart::Mode1Confirmed()) {
+    // xteink-pokemon: in mode 2 (PlusHeadset) the chip sends this I2S to the headset; only PlusHeadset changes modes.
+    if (bt_uart::CurrentMode() != 2 && !bt_uart::Mode1Confirmed()) {
         bt_uart::Session uart(3000);
         if (!uart.ok()) return ESP_ERR_TIMEOUT;
         if (!uart.EnterMode1(2)) return ESP_ERR_NOT_FOUND;
@@ -463,7 +459,7 @@ esp_err_t OpenOnce() {
         s_task = nullptr;
         return ESP_ERR_NO_MEM;
     }
-    const int64_t deadline = esp_timer_get_time() + kNoClockMs * 1000;
+    const int64_t deadline = esp_timer_get_time() + (bt_uart::CurrentMode() == 2 ? 1500 : kNoClockMs) * 1000;
     while (s_blocks.load() == 0 && esp_timer_get_time() < deadline) vTaskDelay(pdMS_TO_TICKS(10));
     return s_blocks.load() > 0 ? ESP_OK : ESP_ERR_TIMEOUT;
 }
@@ -477,7 +473,7 @@ bool open() {
     if (s_open.load()) return true;
     const int64_t t0 = esp_timer_get_time();
     esp_err_t err = OpenOnce();
-    if (err == ESP_ERR_TIMEOUT && bt_uart::Mode1Confirmed()) {
+    if (err == ESP_ERR_TIMEOUT && bt_uart::Mode1Confirmed() && bt_uart::CurrentMode() != 2) {
         // No I2S clock although mode 1 was set at boot: the chip may have
         // reset. Set the mode again once.
         ESP_LOGW(TAG, "no I2S clock: setting mode 1 again");
@@ -546,7 +542,7 @@ size_t captureDropped() {
 
 size_t write(const int16_t* src, size_t samples, uint32_t timeout_ms) {
     if (!s_open.load() || !src) return 0;
-    SetPa(true);
+    SetPa(bt_uart::CurrentMode() != 2); // headphones: the board's amplifier stays off
     const int64_t deadline = esp_timer_get_time() + int64_t(timeout_ms) * 1000;
     size_t done = 0;
     while (done < samples) {
@@ -608,6 +604,10 @@ bool readPanelCalibration(PanelCalibration& out) {
     bt_uart::Session uart(10000);
     if (!uart.ok()) {
         out.error = "uart busy";
+        return false;
+    }
+    if (bt_uart::CurrentMode() == 2) {
+        out.error = "headphones in use";
         return false;
     }
     // Vendor: up to 12 s for "SET MODE 1" (4 tries of ~2.7 s); once confirmed since boot it stays.

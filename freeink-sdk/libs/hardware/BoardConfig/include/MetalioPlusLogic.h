@@ -371,8 +371,30 @@ constexpr bool bleChipVcomValid(uint16_t mv) {
 }
 
 // The only command lines sent to the BLE chip (each followed by CR LF): mode 1, the chip firmware version and the read
-// of slot 470. Anything else - above all AT+WDATA / AT+FLUSHDATA, any other slot - is refused.
-constexpr const char* BLE_CHIP_COMMANDS[] = {"AT+RX=2", "AT+MODE=1", "AT+GVER=1", "AT+RDATA=470"};
+// of slot 470; xteink-pokemon: and the headset commands of mode 2 (Bluetooth headphones: role, mode, scan, music
+// profile, play), plus AT+CONNECT=<12 hex digits> (bleChipConnectCommand). Anything else - above all AT+WDATA /
+// AT+FLUSHDATA, any other slot - is refused.
+constexpr const char* BLE_CHIP_COMMANDS[] = {"AT+RX=2",   "AT+MODE=1",    "AT+GVER=1",  "AT+RDATA=470", "AT+TX=1",
+                                             "AT+MODE=2", "AT+INQUIRING", "AT+BTSCO=0", "AT+PP=1"};
+
+// True when only line ends (CR, LF) follow `b`.
+inline bool bleChipLineEndsAt(const char* b) {
+  while (*b == '\r' || *b == '\n') ++b;
+  return *b == 0;
+}
+
+// "AT+CONNECT=" and exactly 12 hex digits (a Bluetooth address without separators).
+inline bool bleChipConnectCommand(const char* line) {
+  const char* b = line;
+  for (const char* a = "AT+CONNECT="; *a; ++a, ++b) {
+    if (*a != *b) return false;
+  }
+  for (int i = 0; i < 12; ++i, ++b) {
+    const char c = *b;
+    if (!((c >= '0' && c <= '9') || (c >= 'A' && c <= 'F') || (c >= 'a' && c <= 'f'))) return false;
+  }
+  return bleChipLineEndsAt(b);
+}
 
 // `line` with or without its trailing CR LF.
 inline bool bleChipCommandAllowed(const char* line) {
@@ -382,10 +404,9 @@ inline bool bleChipCommandAllowed(const char* line) {
     const char* b = line;
     while (*a && *a == *b) ++a, ++b;
     if (*a) continue;
-    while (*b == '\r' || *b == '\n') ++b;
-    if (*b == 0) return true;
+    if (bleChipLineEndsAt(b)) return true;
   }
-  return false;
+  return bleChipConnectCommand(line);
 }
 
 // Parses the chip's reply line (leading spaces already gone). True only for a record the vendor would take: the

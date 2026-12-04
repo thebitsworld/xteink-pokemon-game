@@ -1206,6 +1206,9 @@ inline std::vector<SettingInfo> buildSystemDeviceSettingsList(const std::vector<
   addSettingByName(settings, allSettings, StrId::STR_PLUS_STANDBY_POWER_OFF);
   addSettingByName(settings, allSettings, StrId::STR_PLUS_SPEAKER_VOLUME);
 #endif
+#if FREEINK_DEVICE_METALIO_PLUS || defined(SIMULATOR_DEVICE_METALIO_PLUS)
+  settings.push_back(SettingInfo::Action(StrId::STR_PLUS_HEADPHONES, SettingAction::PlusHeadphones));
+#endif
   addSettingByName(settings, allSettings, StrId::STR_CUSTOM_BOOTSCREEN);
   settings.push_back(SettingInfo::Action(StrId::STR_LANGUAGE, SettingAction::Language));
   settings.push_back(SettingInfo::Action(StrId::STR_DOWNLOAD_LANGUAGES, SettingAction::DownloadLanguages));

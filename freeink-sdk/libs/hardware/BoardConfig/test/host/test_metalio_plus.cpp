@@ -132,12 +132,18 @@ static void bleChipVcom() {
   CHECK(chooseVcom(false, 1380, false, 0, true, 1250).source == VcomSource::Fallback);
   CHECK(std::string(vcomSourceName(VcomSource::BleChip)) == "ble_chip");
 
-  // Only the four read commands may go to the chip; never a write or another slot.
+  // Only the read commands and the headset commands may go to the chip; never a write or another slot.
   CHECK(bleChipCommandAllowed("AT+RX=2\r\n") && bleChipCommandAllowed("AT+MODE=1\r\n"));
+  CHECK(bleChipCommandAllowed("AT+TX=1\r\n") && bleChipCommandAllowed("AT+MODE=2\r\n"));
+  CHECK(bleChipCommandAllowed("AT+INQUIRING\r\n") && bleChipCommandAllowed("AT+BTSCO=0\r\n"));
+  CHECK(bleChipCommandAllowed("AT+PP=1\r\n") && bleChipCommandAllowed("AT+CONNECT=A1B2C3D4E5F6\r\n"));
+  CHECK(bleChipCommandAllowed("AT+CONNECT=a1b2c3d4e5f6"));
   CHECK(bleChipCommandAllowed("AT+GVER=1\r\n") && bleChipCommandAllowed("AT+RDATA=470\r\n"));
   CHECK(bleChipCommandAllowed("AT+RDATA=470"));
   const char* refused[] = {"AT+WDATA=470,V1|-1380|P\r\n", "AT+FLUSHDATA=1\r\n", "AT+RDATA=471\r\n",
-                           "AT+RDATA=4700\r\n", "AT+RDATA=470;AT+FLUSHDATA=1\r\n", "AT+MODE=2\r\n",
+                           "AT+RDATA=4700\r\n", "AT+RDATA=470;AT+FLUSHDATA=1\r\n", "AT+MODE=3\r\n",
+                           "AT+CONNECT=A1B2C3D4E5\r\n", "AT+CONNECT=A1B2C3D4E5F6A\r\n", "AT+CONNECT=G1B2C3D4E5F6\r\n",
+                           "AT+CONNECT=A1B2C3D4E5F6\r\nAT+FLUSHDATA=1\r\n", "AT+PP=1;AT+FLUSHDATA=1",
                            "AT+RDATA=470\r\nAT+FLUSHDATA=1\r\n", "", "at+rdata=470\r\n"};
   for (const char* c : refused) CHECK(!bleChipCommandAllowed(c));
   CHECK(!bleChipCommandAllowed(nullptr));
