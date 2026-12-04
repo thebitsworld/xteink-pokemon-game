@@ -58,7 +58,10 @@ struct UsbDriveActivity {
   static constexpr Time FORCED_DISCONNECT_TIMEOUT_MS = 1000;
   Input mappedInput;
   int renderer = 0;
+  bool cablePulled = false;  // the Metalio Plus reads its battery gauge; other readers answer false
   void requestUpdate() {}
+  void sampleUsbDiag() {}
+  bool cableGone() { return cablePulled; }
   void loop();
   void restartToHome();
 };
@@ -95,6 +98,14 @@ int main() {
   Storage.mounted = true;
   failedStart.restartToHome();
   assert(activityManager.homes == 1 && restarts == 1 && Storage.finishes == 3);
+  // A cable pulled without Eject while mounted flushes the card and restarts.
+  UsbDriveActivity pulled;
+  Storage.state = State::Connected;
+  pulled.loop();
+  assert(restarts == 1 && Storage.finishes == 3);
+  pulled.cablePulled = true;
+  pulled.loop();
+  assert(restarts == 2 && Storage.finishes == 4);
 }
 '''
 with tempfile.TemporaryDirectory(prefix='crossink-usb-storage-') as directory:
@@ -103,4 +114,4 @@ with tempfile.TemporaryDirectory(prefix='crossink-usb-storage-') as directory:
     subprocess.run(['c++', '-std=c++17', '-Wall', '-Wextra', '-Werror',
                     str(path / 'test.cpp'), '-o', str(path / 'test')], check=True)
     subprocess.run([str(path / 'test')], check=True)
-print('PASS: sleeping host retains ownership, failed card flush prevents reset, retry and startup failure routing')
+print('PASS: sleeping host retains ownership, failed card flush prevents reset, retry and startup failure routing, cable pull')
