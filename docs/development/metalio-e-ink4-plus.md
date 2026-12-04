@@ -349,7 +349,13 @@ cap, full diacritics, no greeting, CJK only romanised (the UI fonts have no CJK)
   Lengths: A3 stays 34 phases for d 0-8 (its longest row is not a row to black), the clean pass 50 + ~2 per step
   (d 4: 56, clean array capacity 64). On by default at d = 4 (`kBlackDepth`, Φ(0) 18 -> 22), with the top-up n = 2;
   `CMD:BLACKDEPTH:<n>`. On the unit: page turn ~0.75-0.8 s, clean ~1.27 s (start to end, conversion included).
-  Not yet judged by eye.
+- Owner (fourth report): still darker and fainter text. Fourth round: closing a menu over the book (any activity
+  popped back onto a reader activity: ActivityManager's pop path -> `plus_clean::cleanNext()` ->
+  `epdiyLcdCleanNext()`) makes the page's next push the clean pass, as Tenor cleans when a box opens over the page;
+  black depth 8 (Φ(0) 26, the builder's limit; clean 64 phases) and top-up n = 4. On the unit: menu open by A3, menu
+  close one clean (~1.5 s), page turn ~0.8 s, clean ~1.4-1.5 s. Not yet judged by eye. If page turns still mix dark
+  and faint letters, the next step is measuring (Tenor's L* method with a fixed camera) rather than more guessing:
+  fade over minutes after one push, A3 vs clean, top-up off/on.
 
 ### Web flasher (plan, not started)
 
