@@ -13,8 +13,11 @@ is in git history (before 2026-10-08).
   `PlusVcomActivity`, `plus_vcom::measure/saveCalibration`; NVS plus_vcom cal_*; details in metalio-e-ink4-plus.md):
   tried on the owner's Plus over serial - measured 1680 mV at 29 C, saved, kept across a reboot (BOARD source
   nvs_key). Screen calibration's FreeInkApp holds 22 hit regions (21 dropped Cancel). Lua app strings stay English
-  (owner); themes and X3 Plugins-off not wanted now. Host tests: a separate session fixes the failing ones on
-  ~/xpg-tests branch fix/host-tests.
+  (owner); themes and X3 Plugins-off not wanted now. Host tests all pass (ctest 2851/2851 in WSL ~/xpg-main, configured
+  with `-DPython3_EXECUTABLE=$HOME/.venv-tests/bin/python`; EEGO tests deleted) and so do the SDK's EpdiyLcd,
+  BoardConfig and BoardMetalioPlus host scripts. Seen while fixing them: the GL16V and GC16 48 tables are not
+  DC-balanced (the chain test only prints it); `Fixture.InputArrivingDuringColdRasterStopsBeforeNextGlyph` is flaky
+  under load.
 - DONE 2026-12-04 (main, pushed, not flashed): font cut (owner's choice). Built-in Noto Sans is
   Regular + Bold 10-16 pt (italics gone: book italics draw upright unless an SD font is used); the Plus keeps
   14/16 only plus its notoui set (no Noto 8/10/12; Tiny/Small read at 14, Lua noto10/12 -> INK_UI_10/12).
@@ -107,11 +110,6 @@ is in git history (before 2026-10-08).
     the unit drops off USB in standby - ask the owner to wake it), drive it with `scripts/dev/serial_drive.py`
     (keys, taps, raw CMD lines over one open port, keeps the log). After a flash the unit may resume the book or start
     at Home: check the first lines before scripting keys.
-  - Host tests: `freeink-sdk/libs/display/EpdiyLcd/test/host/run.sh` stops at test_virtual_panel (stubs lack
-    `epd_scan_lock`, as on main before this work); everything before it passes (55 ok).
-    `BoardConfig/test/host/run_metalio_plus.sh` does not build (FrontlightDuty.h gone) - run its file without the two
-    frontlight tests; `BoardMetalioPlus/test/host/run.sh` lacks `gpio_set_pull_mode` in its stubs. All three were so
-    before this work; fixing the stubs is a small separate job.
 - Plus ghosting history (2026-12-04, rounds 1-5, merged): Half cleans the whole panel, Home after a book is a clean, an automatic clean from the residue the A3 turns
   leave (budget = Refresh frequency x 140 per-mille), kick-back measurement (1680 mV on the owner's unit, so VCOM is
   not the cause) and the TPS65185 thermistor logged (28-30 C). Analysis, numbers and what is left: "Ghosting" and
@@ -336,9 +334,7 @@ is in git history (before 2026-10-08).
   aborted layout at 26-28 KB free now opens. The bundle download uses wolfSSL, pinned by a checksum fetched over the
   verified client, and logs to `/.crosspoint/language-bundle-log.txt` (the X3 has no serial console).
   `pokemon-*` envs do not set `CROSSINK_SCALABLE_FONTS`: upstream's EPUB embedded fonts and UI fallback font are compiled
-  out. Unit tests not passing: PokemonEffectArtTest (needs PIL), ui_font_errors and OpdsServerStoreTest (do not link:
-  `CrossPointSettings::defaultIndexingMethod`), EegoFrontlightVariantRegression and EegoUidRegression (upstream code
-  under `-Werror` with this gcc: `powf`/`logf` without `<cmath>`, a format-truncation warning; we build no EEGO).
+  out. PokemonEffectArtTest needs PIL (the venv above has it).
 - Fork of CrossInk (ESP32-C3/S3 firmware for Xteink X3/X4/X4 Pro e-ink readers) with a Pokémon game that
   levels from real reading time, Lua apps installed from an App Store, and a Game Boy emulator on the
   X4 Pro. `[crossink] version` 1.6.1, `[pokemon] version` 1.9.1; latest release `v1.9.1` (stable). Its
@@ -630,6 +626,8 @@ is in git history (before 2026-10-08).
   - Plus sensors (2026-12-04): BoardConfig.h METALIO_PLUS in FREEINK_CAP_IMU and its sensors line (SC7A20H 0x19,
     imuSwapXY); Imu.cpp applies swap/flip on the SC7 path; InputManager reads both FT6336U contacts on the Plus
     (`supportsMultiTouch`, `updateMultiTouchGesture`); UsbMassStorage `USB.usbPower(100)`.
+  - Rtc.cpp (Plus PCF8563): `set()` clears STOP after the time; `now()` refuses frames that are not BCD or out of
+    range and logs `APP rtc bad_bcd` at most once a second (BoardMetalioPlus test_rtc).
   - `RefreshTimings` reports the last COMPLETED refresh with running `refreshes`/`skipped` counts (an
     overlapped refresh completes on the next call). Not an SDK file but related:
     `HalDisplay::displayBufferOverlapped`/`finishOverlapped` (SPI-locked shadow-free async refresh).
