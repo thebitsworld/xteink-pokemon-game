@@ -42,22 +42,6 @@ POKEMON_DETAIL_SUCCESS_MARKER = "Pokemon Pokedex detail card rendered"
 # app logs these markers as it runs (test/lua_apps/smoke/main.lua).
 LUA_APPS_SOURCE = ROOT / "test" / "lua_apps"
 LUA_SMOKE_MARKERS = ("LUA_SMOKE sandbox ok", "LUA_SMOKE init ok", "LUA_SMOKE draw ok", "LUA_SMOKE confirm 1", "LUA_SMOKE exit")
-THEMES = {
-    "classic": 0,
-    "lyra": 1,
-    "lyra-extended": 2,
-    "lyra_extended": 2,
-    "lyra3": 2,
-    "lyra-3-covers": 2,
-    "roundedraff": 3,
-    "rounded-raff": 3,
-    "lyra-carousel": 4,
-    "lyra_carousel": 4,
-    "carousel": 4,
-    "minimal": 5,
-    "dashboard": 6,
-    "cover-grid": 7,
-}
 
 
 def dictzip_bytes(data: bytes, chunk_length: int = 60000) -> bytes:
@@ -322,10 +306,6 @@ def build_smoke_environment(
         capture_dir = Path(args.frontlight_captures).resolve()
         capture_dir.mkdir(parents=True, exist_ok=True)
         env["CROSSINK_SIMULATOR_SMOKE_FRONTLIGHT_CAPTURES"] = str(capture_dir)
-    if args.home_themes:
-        env["CROSSINK_SIMULATOR_SMOKE_HOME_THEMES"] = "1"
-    if args.theme:
-        env["CROSSINK_SIMULATOR_SMOKE_THEME"] = str(THEMES[args.theme])
     if args.headless:
         env.setdefault("SDL_VIDEODRIVER", "dummy")
     return env
@@ -480,34 +460,9 @@ def run_smoke(args: argparse.Namespace) -> int:
             env["CROSSINK_SIMULATOR_SMOKE_FILENAME_FONT_ERROR"] = args.filename_font_error_family
         if args.filename_font_captures:
             env["CROSSINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES"] = str(Path(args.filename_font_captures).resolve())
-        if args.screen_calibration or args.theme_calibration:
+        if args.screen_calibration:
             env["CROSSINK_SIMULATOR_SMOKE_CALIBRATION"] = "1"
             env["CROSSINK_CALIBRATION_PATH"] = str(temp_root / "device-calibration.nvs")
-        if args.theme_calibration:
-            # Add a real cover to the disposable book so this mode exercises
-            # thumbnail generation as well as the injected pixel-pattern artwork.
-            target = temp_root / "fs_" / simulator_book_path.lstrip("/")
-            with zipfile.ZipFile(target) as archive:
-                entries = [(info, archive.read(info)) for info in archive.infolist()]
-            width, height = 300, 450
-            raw = b"".join(b"\0" + bytes([y * 255 // (height - 1)]) * width for y in range(height))
-            def png_chunk(kind: bytes, data: bytes) -> bytes:
-                return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-            png = (b"\x89PNG\r\n\x1a\n" +
-                   png_chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)) +
-                   png_chunk(b"IDAT", zlib.compress(raw)) + png_chunk(b"IEND", b""))
-            with zipfile.ZipFile(target, "w") as archive:
-                for info, data in entries:
-                    if info.filename.endswith(".opf"):
-                        text = data.decode("utf-8").replace("cover-image", "")
-                        text = re.sub(r'<meta\b[^>]*name=[\'"]cover[\'"][^>]*/>', "", text)
-                        text = text.replace("</metadata>", '<meta name="cover" content="dashboard-cover"/></metadata>')
-                        text = text.replace("</manifest>", '<item id="dashboard-cover" href="dashboard-cover.png" '
-                                            'media-type="image/png" properties="cover-image"/></manifest>')
-                        data = text.encode("utf-8")
-                        archive.writestr(str(Path(info.filename).parent / "dashboard-cover.png"), png)
-                    archive.writestr(info, data)
-            env["CROSSINK_SIMULATOR_SMOKE_THEME_CALIBRATION"] = "1"
         if args.status_bar_lifecycle:
             env["CROSSINK_SIMULATOR_SMOKE_STATUS_BAR_LIFECYCLE"] = "1"
         if args.chapter_percentage:
@@ -630,10 +585,6 @@ def run_smoke(args: argparse.Namespace) -> int:
             env["CROSSINK_SIMULATOR_SMOKE_MENU_ORIENTATION"] = "1"
         if args.home_swipe:
             env["CROSSINK_SIMULATOR_SMOKE_HOME_SWIPE"] = "1"
-        if args.home_themes:
-            env["CROSSINK_SIMULATOR_SMOKE_HOME_THEMES"] = "1"
-        if args.theme:
-            env["CROSSINK_SIMULATOR_SMOKE_THEME"] = str(THEMES[args.theme])
 
         print(f"Running simulator smoke test with isolated fs_: {temp_root / 'fs_'}", flush=True)
         proc = subprocess.run(
@@ -785,7 +736,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--chapter-percentage", action="store_true", help="Check chapter percentage slot selection, removal, reload and rendered formats")
     parser.add_argument("--centered-status-bar", action="store_true", help="Check Center Status Bar and Separator rows, popups and persistence")
     parser.add_argument("--status-bar-feature", action="store_true", help="Check status bar visibility, independent sizes, disk reload and rendered theme/orientation matrix")
-    parser.add_argument("--theme-calibration", action="store_true", help="Check Minimal/Dashboard home and sleep artwork against calibrated bounds")
     parser.add_argument("--screen-calibration", action="store_true", help="Check screen calibration button/touch editing, save, cancel, reset and rotations")
     parser.add_argument("--receive-folder", action="store_true", help="Check receive folder selection, navigation and cancellation")
     parser.add_argument("--receive-folder-captures", help="Directory for receive folder picker framebuffer captures (PGM)")
@@ -824,7 +774,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--reader-font-layout", action="store_true", help="Check Reader Font row bounds, scrolling and TTF touch navigation across orientations and UI sizes (X4 Pro; requires --font-dir and --font-family)")
     parser.add_argument("--timeout", type=int, help="Seconds before the simulator run is treated as hung (default: 120; 180 for about, support export or filename fonts; 300 for frontlight layout or asset downloads)")
     parser.add_argument("--page-turns", type=int, default=2, help="Number of EPUB page-forward taps to run")
-    parser.add_argument("--theme", choices=sorted(THEMES), help="UI theme to use during the smoke test")
     parser.add_argument("--language-bundle", help="Put this language bundle on the SD card; the boot must unpack it")
     parser.add_argument("--language-bundle-preferred", help="Saved language code the bundle must install by itself")
     parser.add_argument("--pokemon", action="store_true", help="Run the Pokemon onboarding and collection smoke route")
@@ -851,7 +800,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--interval-layout", action="store_true", help="Check interval picker spacing and touch targets in all rotations and UI scales; captures via --about-captures")
     parser.add_argument("--menu-orientation", action="store_true", help="Check physical menu labels/actions in all rotations independently of reader preferences; captures via --about-captures")
     parser.add_argument("--home-swipe", action="store_true", help="Check bottom-edge Home swipes, ordinary list swipes, and reader menu gestures on touch devices")
-    parser.add_argument("--home-themes", action="store_true", help="Compare drawer theme changes with fresh Home renders (X4 Pro)")
     parser.add_argument("--no-build", dest="build", action="store_false", help="Run the existing simulator binary")
     parser.add_argument("--window", dest="headless", action="store_false", help="Show the SDL window instead of using dummy video")
     parser.set_defaults(build=True, headless=True)
