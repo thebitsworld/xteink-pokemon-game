@@ -293,6 +293,85 @@ cap, full diacritics, no greeting, CJK only romanised (the UI fonts have no CJK)
      `e0470_a3_probe_black_extra(j)`, VCOM 1200/1400/1700/2000 with `CMD:VCOM:<mV>`, and the TPS temperature.
   Workaround meanwhile: Settings > Refresh frequency to its lowest (it only cleans changed rows until fix 1).
 
+#### Done on feat/plus-clean-refresh (2026-12-04, test build tried on the owner's unit over serial)
+
+- Owner chose fixes 1-3 plus the kick-back measurement. What changed:
+  1. EpdiyLcd `pushFrame`: Half runs the clean table over the whole panel (as Full). EpdiyLcd host tests updated.
+  2. `ActivityManager::goHome`: leaving a reader (Reader / EpubReader / TxtReader / XtcReader) on the Plus, Home's
+     first frame is HALF_REFRESH. The book's first page was already a clean (the reader's counter starts at 0).
+  3. Automatic clean: every push is weighed against the glass (`changeWeightPermille`: sum of |to - from| over the
+     panel, per-mille of the panel going black <-> white once); an A3 push turns into the clean pass when the residue
+     since the last clean reaches the budget (`epdiyLcdSetAutoClean`). src/platform/PlusClean: the budget comes from
+     Settings > Refresh frequency (N pages x 140), `getRefreshFrequency()` returns "never" on the Plus so the reader's
+     own every-N clean does not land right after the driver's; Lua apps suspend it; `[EPDD]` log line per push (test
+     builds); `CMD:CLEAN[:budget,big]`.
+  4. Kick-back: `EpdiyLcd epdiyLcdHoldPower/epdiyLcdPushNull` (epd_push_pixels colour 2 = null data),
+     `BoardMetalioPlus measureVcomKickback` (`kickbackVcom2`, host test: never PROG, always HiZ), `CMD:VCOMMEASURE[:N]`,
+     and `CMD:VCOM:<mV>` (RAM, until restart) to try values by eye.
+  5. Temperature: the TPS65185 thermistor read at every panel power-off (`readThermistor`, `panelTemperatureC`,
+     EpdiyLcd's getTemperature hook) and logged; the waveform still has one 0-50 C range, so it changes no drive.
+- Measured on the unit (COM9, 2026-12-04):
+  - Kick-back: **1680 mV**, 5 runs out of 5 the same (VCOM1 0xA8, ACQC after 6 null scans), thermistor 28 C. The
+    register held 1700 (0xAA) before, so it is a real reading. The 1700 fallback is 20 mV off: VCOM is not what
+    causes the ghosting. Not yet compared with the panel label.
+  - Thermistor: 28-30 C, changing between boots - the board has a thermistor fitted.
+  - Weights: a text page turn 93-228 (about 140 on average); book -> Home 193-244; opening a book 123-148 (a loading
+    frame by A3, then the first page clean). No single-push threshold separates a dense page from a screen change, so
+    `kBigPermille` is 0 (off) and screen changes ask for the clean themselves.
+  - First build without the reader change: going Home cleaned twice in a row (the driver's automatic clean, then the
+    reader's own every-N clean). After it, one clean per transition.
+  - The reader still forces a clean on the page after an image / grey page (EpubReaderActivity: "grayscale pages force
+    the next ordinary page onto the HALF ghost-cleanup path", #2190); with Half over the whole panel that is now a
+    whole-screen flash on such books. Not changed.
+- Owner's verdict on that build (2026-12-04): better, Home <-> book clearly so, but (a) moving between menus/tabs still
+  left the stats chart bars' ghost, (b) in a book some stretches of text came out fainter than the rest.
+- Second round, same branch:
+  - (a) Tab switches weigh 84-193 per push, moving a menu cursor 0-2. Outside a book (EpdiyLcd
+    `epdiyLcdSetBigCleanGate`, PlusClean's gate = `!activityManager.isReaderActivity()`) one push of 100 or more
+    is the clean pass. Some tabs come as two pushes (the tab bar 84, then the page 122-193); at 60 that flashed twice,
+    at 100 once. Inside a book the gate is shut (a dense page weighs as much as a screen change).
+  - (b) Cause: A3 holds black -> black, so letters of the new page that overlap the old page's black are not driven
+    and stay at a relaxed black beside freshly driven letters. Experiment `e0470_a3_set_black_topup(n)`: the 0 -> 0
+    cell gets n white then n black pushes (net 0: gate_phi and gate_unique still pass; host test test_g1 "black
+    top-up"); `CMD:A3TOPUP:<n>` changes it until restart. On by default (n = 2, `kA3BlackTopup`) in this branch for the
+    owner to judge; it costs no phases (A3 stays 34). It also re-presses black in the changed rows of menus.
+  - Measured on the unit: one clean per tab switch, none extra in a book, temperature 31-33 C.
+- Owner's verdict (2026-12-04, third report): text still uneven. Clearest with the menus that slide up from the bottom
+  or down from the top: when one closes, the text it had covered is darker than the text it had not; turning a page
+  gives darker and fainter letters side by side. Reading: freshly driven black is deep, black driven earlier has
+  faded back - the push does not go deep enough past the black rail, and the black relaxes after the rails drop.
+  Tenor (thebitsworld/reader, do/lam_tuoi.md, do/chon_chu.md) runs the same A3 with a clean every 6 turns and on
+  chapter change, and cleans when a box opens over the page; it has a bench black extra (rows to 0 only, not
+  DC-balanced) but no fix for fading. No public notes on dpReader31's refresh.
+- Third round: `e0470_set_black_depth(d)` - Φ(0) = P(0) + d (the black counterpart of k, which only moves the white
+  side: Φ(15) = -k, Φ(0) stayed 18 for every k). Rows to 0 push d more black, rows from 0 d more white (through Φ), the
+  clean pass follows Φ: every cell still nets Φ(to) - Φ(from), both gates pass (host test test_g1 "black depth").
+  Lengths: A3 stays 34 phases for d 0-8 (its longest row is not a row to black), the clean pass 50 + ~2 per step
+  (d 4: 56, clean array capacity 64). On by default at d = 4 (`kBlackDepth`, Φ(0) 18 -> 22), with the top-up n = 2;
+  `CMD:BLACKDEPTH:<n>`. On the unit: page turn ~0.75-0.8 s, clean ~1.27 s (start to end, conversion included).
+- Owner (fourth report): still darker and fainter text. Fourth round: closing a menu over the book (any activity
+  popped back onto a reader activity: ActivityManager's pop path -> `plus_clean::cleanNext()` ->
+  `epdiyLcdCleanNext()`) makes the page's next push the clean pass, as Tenor cleans when a box opens over the page;
+  black depth 8 (Φ(0) 26, the builder's limit; clean 64 phases) and top-up n = 4. On the unit: menu open by A3, menu
+  close one clean (~1.5 s), page turn ~0.8 s, clean ~1.4-1.5 s. Not yet judged by eye. If page turns still mix dark
+  and faint letters, the next step is measuring (Tenor's L* method with a fixed camera) rather than more guessing:
+  fade over minutes after one push, A3 vs clean, top-up off/on.
+- Owner: still uneven. Decisive test (owner's photos, 2026-12-04, same page 145/179): Refresh frequency 1 page (a
+  clean every turn) gave even text; 15 pages after 12-13 A3 turns (no menu opened) gave lighter patches (the top
+  third) and darker ones, and lighter lines where the justification spread the words. So A3 itself: it takes a pixel
+  straight to its level, and the black reached depends on the pixel's history (white, old glyph, grey edge, how
+  often); black depth and top-up only trim it. The menu guess of the previous round was wrong.
+- Fifth round (owner chose A and B):
+  - A: Refresh frequency gains 2 and 3 pages (`REFRESH_2 = 6`, `REFRESH_3 = 7` appended; Plus budget 280 / 420).
+  - B: `E0470_A3R_WAVEFORM` (e0470 `e0470_a3r_build`): every changed pixel runs the clean pass's row (through the
+    far rail first, then to its level), unchanged pixels are held; run class, both gates, as long as the clean pass;
+    host test test_g1 "A3R". Settings > Display > Page turn (Plus, `plusPageTurn`): Fast (A3) / Even ink (A3R,
+    default on this branch). A3R only while the screen is a book's page (`epdiyLcdSetPageTurnResetGate`, PlusClean
+    `onBookPage`: EpubReader / TxtReader / XtcReader / Reader): a first build ran it for every fast push and menus
+    took 1.2-1.5 s per cursor move.
+  - On the unit: page turn by A3R 1.4-1.5 s (A3 0.8 s), menu open in a book 0.77 s (A3), menu close one clean,
+    Home and tabs 0.6-0.8 s. Not yet judged by eye. Flash 94.3%.
+
 ### Web flasher (plan, not started)
 
 - Feasible: esptool-js 0.7.1 (npm, Apache-2.0, 2026-11-02) has the ESP32-S31 target (chip id 32, detection by

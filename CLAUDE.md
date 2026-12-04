@@ -5,13 +5,47 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. The long session-by-session narrative it used to hold
 is in git history (before 2026-10-08).
 
-## Where things stand (2026-12-03, v2.2.0 + unreleased Inkdex UI)
+## Where things stand (2026-12-04, v2.2.0 + unreleased Inkdex UI)
 
-- Plus ghosting (2026-12-04, owner's report, NOT fixed, owner to choose): page turns run A3 (unchanged pixels never
-  driven), Half cleans only the framebuffer's changed lines/columns, goHome draws Home with FAST_REFRESH - so ghosts
-  of text and chart bars survive the reader's periodic clean. Analysis and proposed fixes: "Ghosting: the page-turn
-  waveform and the clean pass" in docs/development/metalio-e-ink4-plus.md; BLE chip 1.08 research (no public way;
-  the VCOM is on the panel label) and the TPS65185 kick-back measurement plan are under "Panel VCOM" there.
+- **HANDOFF (2026-12-04, home PC): Plus screen quality, in progress.** Merged into main (feat/plus-clean-refresh)
+  and on the owner's unit as a test build (`CROSSINK_SERIAL_INPUT=1`). State:
+  - Done and kept: Half = clean over the whole panel; clean on screen changes (Home after a book, menu/tab switches
+    outside a book, a menu over the book closing); automatic clean from the A3 residue (budget = Refresh frequency x
+    140 per-mille; the reader's own every-N clean is off on the Plus); Refresh frequency 2 / 3 pages; TPS65185
+    kick-back measurement (owner's unit 1680 mV: VCOM is not the cause) and thermistor logging (28-33 C).
+  - Proven (owner's photos 2026-12-04): a clean every page gives even text; A3 page turns give darker and fainter
+    patches after a dozen turns, whatever the black depth and top-up. Cause: A3 goes straight to the new level, the
+    black reached depends on the pixel's history.
+  - **Open, waiting for the owner's eye:** Settings > Display > Page turn = "Even ink" (A3R, default on): every changed
+    pixel runs the clean pass's row, unchanged pixels held, book pages only, ~1.45 s a turn (A3 0.8 s). Ask: are
+    pages even after 10-15+ turns; is the blink of grey edges / glyphs over old glyphs acceptable; is 1.45 s
+    acceptable. If yes: keep A3R as the default and drop the experiments it makes useless (A3 black top-up
+    `kA3BlackTopup`, maybe black depth 8 -> lower to win back clean time: clean is 64 phases at d 8, 50 at d 0;
+    measure by eye first). If no: options are a shorter A3R (fewer pushes past the rails), or Fast + Refresh 2 / 3.
+  - Release builds: `[EPDD]` and the CMD:VCOMMEASURE / VCOM / CLEAN / A3TOPUP / BLACKDEPTH serial commands exist only
+    in `CROSSINK_SERIAL_INPUT` builds. CHANGELOG has no entry for any of this yet.
+  - How it was tested: build in WSL `~/xpg-plus` (sync: `git fetch /mnt/c/projects/metalio-reader/pokemon-src <branch>`),
+    `PLATFORMIO_CORE_DIR=~/.platformio-s31 PLATFORMIO_BUILD_FLAGS=-DCROSSINK_SERIAL_INPUT=1 ~/.venv-pio620/bin/pio run -e
+    pokemon-metalio-plus`, flash with `scripts/metalio_plus/flash_plus.py --port COM9 flash <dir> --backup
+    C:\Users\quang\plus-backup\plus-backup-2026-12-03.bin` (the owner's unit, MAC 1c:29:04:d5:3a:be, on this PC COM9;
+    the unit drops off USB in standby - ask the owner to wake it), drive it with `scripts/dev/serial_drive.py`
+    (keys, taps, raw CMD lines over one open port, keeps the log). After a flash the unit may resume the book or start
+    at Home: check the first lines before scripting keys.
+  - Host tests: `freeink-sdk/libs/display/EpdiyLcd/test/host/run.sh` stops at test_virtual_panel (stubs lack
+    `epd_scan_lock`, as on main before this work); everything before it passes (55 ok).
+    `BoardConfig/test/host/run_metalio_plus.sh` does not build (FrontlightDuty.h gone) - run its file without the two
+    frontlight tests; `BoardMetalioPlus/test/host/run.sh` lacks `gpio_set_pull_mode` in its stubs. All three were so
+    before this work; fixing the stubs is a small separate job.
+- Plus ghosting history (2026-12-04, rounds 1-5, merged): Half cleans the whole panel, Home after a book is a clean, an automatic clean from the residue the A3 turns
+  leave (budget = Refresh frequency x 140 per-mille), kick-back measurement (1680 mV on the owner's unit, so VCOM is
+  not the cause) and the TPS65185 thermistor logged (28-30 C). Analysis, numbers and what is left: "Ghosting" and
+  "Panel VCOM" in docs/development/metalio-e-ink4-plus.md. Second round: a clean on tab/menu switches outside a book
+  (one push >= 100 per-mille), and the A3 black top-up experiment (n = 2, on in this branch) for text that came out
+  fainter where it overlapped the old page. Third round: owner saw black fading back (text redrawn when a menu
+  closed is darker than text left alone) -> black depth d = 4 past the black rail (Φ(0) 18 -> 22, DC-balanced, A3
+  still 34 phases, clean 56). Fifth round, after the owner's photos proved A3 itself uneven (clean every page =
+  even): A3R page turn (every changed pixel on the clean pass's row, unchanged held; Settings > Display > Page turn,
+  Even ink default, book pages only, ~1.45 s a turn) and Refresh frequency 2 / 3 pages. Owner still to judge by eye.
 - Plus VCOM from the BLE chip: implemented on branch feat/plus-vcom-ble-chip (2026-12-03, home PC, built in WSL
   `~/xpg-plus`; tried on the owner's unit the same day: its BLE chip is firmware V1.00 and answers ERROR - no record,
   1700 fallback stays): what was done and what was seen on the unit is under "Panel VCOM" in
@@ -498,6 +532,13 @@ is in git history (before 2026-10-08).
   - BleKeyboardHost `getInstance()`: in PSRAM on `CROSSINK_EXTMEM_MALLOC_BYTES` builds (X4 Pro, Plus).
   - MetalioPlusLogic.h panel record of the BLE chip (`VcomSource::BleChip`, `parseBleChipVcomRecord`,
     `bleChipCommandAllowed`, 6-argument `chooseVcom`) and BoardMetalioPlus `setBleChipVcomMv`/`bleChipVcomMv`.
+  - EpdiyLcd: Half over the whole panel, the automatic clean (`changeWeightPermille`, `epdiyLcdSetAutoClean`,
+    `epdiyLcdSuspendAutoClean`, `epdiyLcdDirt`, `[EPDD]` log), `epdiyLcdHoldPower`/`epdiyLcdPushNull`;
+    MetalioPlusLogic.h `kickbackVcom2`; BoardMetalioPlus `measureVcomKickback`, `readThermistor`,
+    `panelTemperatureC`/`panelTemperatureHook` (getTemperature hook). `epdiyLcdSetBigCleanGate`,
+    `epdiyLcdSetA3BlackTopup` / e0470 `e0470_a3_set_black_topup` (0 -> 0 cell of A3, experiment),
+    `epdiyLcdSetBlackDepth` / `e0470_set_black_depth` (Φ(0) + d, `rebuild_run_tables`, clean array 64 phases,
+    `e0470_clean_phases` no longer const).
   - FreeInkUI lists/list.h: an off switch draws its knob as a ring (like ink::toggle); lists/setting-row.h
     `chevronSize`/`chevronStroke` (defaults 5/2 as before; the reader drawer sizes them from the theme).
   - FreeInkUI `ListProps::endPadding` (lists/list.h): the trailing side's padding when it differs from

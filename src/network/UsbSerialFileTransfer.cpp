@@ -34,8 +34,11 @@ extern GfxRenderer renderer;
 
 #include "BluetoothInput.h"
 #if defined(FREEINK_DEVICE_METALIO_PLUS) && FREEINK_DEVICE_METALIO_PLUS
+#include <BoardMetalioPlus.h>
 #include <MetalioPlusBoard.h>
 
+#include "activities/RenderLock.h"
+#include "platform/PlusClean.h"
 #include "platform/PlusVcom.h"
 #endif
 #include "CrossPointSettings.h"
@@ -985,6 +988,104 @@ ProcessResult handleLine() {
       writeLine(line);
       writeLine("\n");
     });
+    return ProcessResult::None;
+  }
+  // xteink-pokemon: TPS65185 kick-back measurement, N runs (default 5). Prints each run and the spread; applies nothing.
+  if (strncmp(lineBuffer, "CMD:VCOMMEASURE", 15) == 0) {
+    int runs = lineBuffer[15] == ':' ? atoi(lineBuffer + 16) : 5;
+    if (runs < 1) runs = 1;
+    if (runs > 20) runs = 20;
+    RenderLock lock;  // no page push in between: the measurement holds the rails and scans null frames
+    namespace plus = freeink::metalio_plus;
+    int okRuns = 0;
+    uint32_t sum = 0;
+    uint16_t lo = 0xFFFF, hi = 0;
+    char line[200];
+    for (int i = 0; i < runs; ++i) {
+      plus::KickbackRun r;
+      plus::measureVcomKickback(r);
+      snprintf(line, sizeof(line),
+               "KICKBACK run=%d ok=%d mv=%u vcom1=0x%02X vcom2=0x%02X int1=0x%02X frames=%u temp=%d%s %s\n", i + 1,
+               r.ok ? 1 : 0, static_cast<unsigned>(r.mv), r.vcom1, r.vcom2, r.int1, static_cast<unsigned>(r.frames),
+               r.tempC, r.tempRead ? "C" : "?", r.error ? r.error : "");
+      writeLine(line);
+      if (r.ok) {
+        ++okRuns;
+        sum += r.mv;
+        if (r.mv < lo) lo = r.mv;
+        if (r.mv > hi) hi = r.mv;
+      }
+      delay(300);
+    }
+    snprintf(line, sizeof(line), "KICKBACK done ok=%d/%d mean=%u min=%u max=%u spread=%u vcom_in_use=%u source=%s\n", okRuns,
+             runs, okRuns ? static_cast<unsigned>(sum / okRuns) : 0u, okRuns ? lo : 0u, okRuns ? hi : 0u,
+             okRuns ? static_cast<unsigned>(hi - lo) : 0u, static_cast<unsigned>(plus::vcomMv()),
+             plus::vcomSourceName(plus::vcomSource()));
+    writeLine(line);
+    return ProcessResult::None;
+  }
+  // VCOM for trying by eye: CMD:VCOM:<mV> (1200-3000, RAM only, from the next panel power-up); CMD:VCOM:0 = back to
+  // the chosen source after a restart only (setVcomMvCommand has no undo), so restart to leave.
+  if (strncmp(lineBuffer, "CMD:VCOM:", 9) == 0) {
+    const int mv = atoi(lineBuffer + 9);
+    char line[96];
+    if (mv >= 1200 && mv <= 3000) {
+      freeink::metalio_plus::setVcomMvCommand(static_cast<uint16_t>(mv));
+      snprintf(line, sizeof(line), "VCOM set mv=%u source=command (until restart)\n",
+               static_cast<unsigned>(freeink::metalio_plus::vcomMv()));
+    } else {
+      snprintf(line, sizeof(line), "VCOM refused: %d (1200-3000)\n", mv);
+    }
+    writeLine(line);
+    return ProcessResult::None;
+  }
+  // Experiment: CMD:A3TOPUP:<n> - A3 re-presses black that stays black with n white then n black pushes (0 = held,
+  // as built; until restart).
+  if (strncmp(lineBuffer, "CMD:A3TOPUP:", 12) == 0) {
+    const int n = atoi(lineBuffer + 12);
+    int phases;
+    {
+      RenderLock lock;  // the table is rebuilt in place; no push may read it meanwhile
+      phases = plus_clean::setA3BlackTopup(n);
+    }
+    char line[96];
+    snprintf(line, sizeof(line), "A3TOPUP n=%d phases=%d%s\n", n, phases, phases ? "" : " refused");
+    writeLine(line);
+    return ProcessResult::None;
+  }
+  // CMD:BLACKDEPTH:<n> - pushes past the black rail for A3 and the clean pass (0-8, DC-balanced; until restart).
+  if (strncmp(lineBuffer, "CMD:BLACKDEPTH:", 15) == 0) {
+    const int n = atoi(lineBuffer + 15);
+    int a3 = 0, clean = 0;
+    bool ok;
+    {
+      RenderLock lock;
+      ok = plus_clean::setBlackDepth(n, a3, clean);
+    }
+    char line[96];
+    snprintf(line, sizeof(line), "BLACKDEPTH n=%d ok=%d a3=%d clean=%d\n", n, ok ? 1 : 0, a3, clean);
+    writeLine(line);
+    return ProcessResult::None;
+  }
+  // Automatic clean pass: CMD:CLEAN prints it, CMD:CLEAN:<budget>,<big> (per-mille, 0 = off) changes it until restart.
+  if (strncmp(lineBuffer, "CMD:CLEAN", 9) == 0) {
+    if (lineBuffer[9] == ':') {
+      char* end = nullptr;
+      const long budget = strtol(lineBuffer + 10, &end, 10);
+      const long big = end && *end == ',' ? strtol(end + 1, nullptr, 10) : 0;
+      plus_clean::setThresholds(static_cast<uint16_t>(budget < 0 ? 0 : budget > 60000 ? 60000 : budget),
+                                static_cast<uint16_t>(big < 0 ? 0 : big > 60000 ? 60000 : big));
+    }
+    uint32_t weight, dirt, cleans;
+    uint16_t budget, big;
+    plus_clean::status(weight, dirt, cleans, budget, big);
+    int8_t tempC = 0;
+    const bool tempRead = freeink::metalio_plus::panelTemperatureC(tempC);
+    char line[160];
+    snprintf(line, sizeof(line), "CLEAN budget=%u big=%u last_weight=%u dirt=%u auto_cleans=%u panel_temp=%d%s\n",
+             static_cast<unsigned>(budget), static_cast<unsigned>(big), static_cast<unsigned>(weight),
+             static_cast<unsigned>(dirt), static_cast<unsigned>(cleans), tempC, tempRead ? "C" : "?");
+    writeLine(line);
     return ProcessResult::None;
   }
 #endif

@@ -62,6 +62,26 @@ constexpr unsigned long TPS_SLEEP_MIN_MS = 120;
 bool tpsWrite(uint8_t reg, uint8_t value) { return writeRegister8(TPS_ADDR, reg, value); }
 bool tpsRead(uint8_t reg, uint8_t& value) { return readRegister8(TPS_ADDR, reg, value); }
 
+// xteink-pokemon: the TPS65185 thermistor (datasheet: TMST1 0x0D bit 7 READ_THERM starts a conversion, bit 5 CONV_END
+// says it is done, TMST_VALUE 0x00 holds signed degrees C). Only while the chip is awake (STANDBY or ACTIVE).
+std::atomic<int8_t> g_panelTempC{0};
+std::atomic<bool> g_panelTempRead{false};
+bool readThermistor(int8_t& out) {
+  if (!tpsWrite(0x0D, 0x80)) return false;
+  for (int i = 0; i < 10; ++i) {
+    esp_rom_delay_us(500);
+    uint8_t tmst1 = 0;
+    if (!tpsRead(0x0D, tmst1)) return false;
+    if (tmst1 & 0x20) {
+      uint8_t v = 0;
+      if (!tpsRead(0x00, v)) return false;
+      out = static_cast<int8_t>(v);
+      return true;
+    }
+  }
+  return false;
+}
+
 // WAKEUP high (PWRUP low) puts the TPS65185 in STANDBY, where its registers
 // answer on I2C; WAKEUP low returns it to SLEEP. PWRUP and VCOM_CTRL go low in
 // the same write, as the vendor does: a NACKed rails-down write may have left
@@ -407,6 +427,15 @@ bool setBleChipVcomMv(uint16_t mv) {
   return true;
 }
 uint16_t bleChipVcomMv() { return g_bleChipVcomMv.load(std::memory_order_relaxed); }
+bool panelTemperatureC(int8_t& out) {
+  if (!g_panelTempRead.load(std::memory_order_relaxed)) return false;
+  out = g_panelTempC.load(std::memory_order_relaxed);
+  return true;
+}
+float panelTemperatureHook() {
+  int8_t t;
+  return panelTemperatureC(t) ? static_cast<float>(t) : -100.0f;  // outside 0-50: EpdiyLcd takes 20 C
+}
 void noteFactoryVcom(const VcomRegisters& v) {
   if (g_factoryVcomTried) return;
   g_factoryVcomTried = g_factoryVcomRead = true;
@@ -420,6 +449,45 @@ bool factoryVcom(VcomRegisters& out) {
   if (!g_factoryVcomRead) return false;
   out = g_factoryVcom;
   return true;
+}
+
+bool measureVcomKickback(KickbackRun& r) {
+  r = KickbackRun{};
+  if (!epdiyLcdHoldPower(true)) {
+    r.error = "rails not up";
+    return false;
+  }
+  const VcomRegisters run = vcomRegistersFor(currentVcom().mv);
+  uint8_t int1 = 0;
+  tpsRead(TPS_REG_INT1, int1);  // reading INT1 clears it
+  bool ok = tpsWrite(TPS_REG_VCOM2, kickbackVcom2(TPS_AVG_8X, false, run.vcom2));
+  // A few null scans with the pin floating before the acquisition starts.
+  for (int i = 0; ok && i < 4; ++i) ok = epdiyLcdPushNull();
+  ok = ok && tpsWrite(TPS_REG_VCOM2, kickbackVcom2(TPS_AVG_8X, true, run.vcom2));
+  if (!ok) r.error = "tps write or scan failed";
+  for (; ok && r.frames < 200; ++r.frames) {
+    if (!epdiyLcdPushNull()) {
+      r.error = "scan failed";
+      break;
+    }
+    if (tpsRead(TPS_REG_INT1, int1) && (int1 & TPS_INT1_ACQC)) {
+      r.int1 = int1;
+      r.ok = tpsRead(TPS_REG_VCOM1, r.vcom1) && tpsRead(TPS_REG_VCOM2, r.vcom2);
+      if (!r.ok) r.error = "result read failed";
+      break;
+    }
+  }
+  if (!r.ok && r.error == nullptr) r.error = "no ACQC";
+  if (r.ok) r.mv = vcomMvFrom(r.vcom1, r.vcom2);
+  // Back to the VCOM in use: VCOM1 first, then VCOM2 (clears HiZ and ACQ; bit 0 only, never PROG).
+  tpsWrite(TPS_REG_VCOM1, run.vcom1);
+  tpsWrite(TPS_REG_VCOM2, run.vcom2 & TPS_VCOM2_WRITABLE);
+  r.tempRead = readThermistor(r.tempC);
+  epdiyLcdHoldPower(false);
+  ESP_LOGI(TAG, "kick-back ok=%d mv=%u VCOM1=0x%02X VCOM2=0x%02X INT1=0x%02X frames=%u temp=%d %s", r.ok,
+           static_cast<unsigned>(r.mv), r.vcom1, r.vcom2, r.int1, static_cast<unsigned>(r.frames), r.tempC,
+           r.error ? r.error : "");
+  return r.ok;
 }
 
 uint8_t tpsRevision() { return g_revid; }
@@ -477,6 +545,13 @@ void panelPowerOff() {
   esp_rom_delay_us(12);  // XOE low must precede VPOS/VNEG off by >= 12 us (E0470A14-AF 6.1)
   setOutputs(pinMask(PIN_TPS_VCOM_CTRL) | pinMask(PIN_TPS_PWRUP), 0);
   vTaskDelay(1);
+  // xteink-pokemon: the panel temperature for the next frame (and the logs), read while the TPS65185 is still awake in
+  // STANDBY, after the frame so no refresh waits for it.
+  int8_t t;
+  if (readThermistor(t)) {
+    g_panelTempC.store(t, std::memory_order_relaxed);
+    g_panelTempRead.store(true, std::memory_order_relaxed);
+  }
   tpsSleep();
   marksPrint();  // after the rails are down, outside the frame's own timing
 }
@@ -670,7 +745,10 @@ const EpdiyLcdConfig& metalioPlusEpdiyConfig() {
       20,
       {9, 4, 23, 60},
       400,  // xteink-pokemon: was 250 with internal-RAM queues; PSRAM queues feed slower. prefill lines: the feeders lag the scan by up to ~186 lines a frame (bench 29/10); the queues hold 2 x 127
-      {&metalio_plus::panelPrepare, &metalio_plus::panelPowerOn, &metalio_plus::panelPowerOff, nullptr},
+      // xteink-pokemon: getTemperature = the TPS65185 thermistor from the last power-off (one 0-50 C table: logged,
+      // does not change the drive yet).
+      {&metalio_plus::panelPrepare, &metalio_plus::panelPowerOn, &metalio_plus::panelPowerOff,
+       &metalio_plus::panelTemperatureHook},
       metalio_plus::PIN_XOE,
       metalio_plus::PIN_MODE,
       true,  // rails down after every frame, as the vendor

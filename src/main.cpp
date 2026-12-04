@@ -122,6 +122,7 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #include <esp_heap_caps.h>
 #endif
 #include "SilentRestart.h"
+#include "platform/PlusClean.h"
 #include "platform/PlusGlass.h"
 #include "platform/PlusVcom.h"
 #if CROSSINK_TTS
@@ -1435,6 +1436,7 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
 #else
   plus_vcom::loadCached();  // Metalio Plus: the BLE chip's VCOM cached by an earlier boot, before the first power-up
   display.begin(seamless);
+  plus_clean::begin();  // Metalio Plus: the automatic clean pass (src/platform/PlusClean.h)
   plus_glass::restoreAfterWake();  // Metalio Plus standby wake: start from the frame on the glass
 #endif
   renderer.begin();

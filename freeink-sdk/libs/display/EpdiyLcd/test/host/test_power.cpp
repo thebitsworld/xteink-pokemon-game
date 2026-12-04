@@ -41,10 +41,13 @@ int esp_rom_printf(const char* format, ...) {
 const EpdDisplay_t E0470_DISPLAY = {1216, 684, 8, 20, nullptr};
 const EpdWaveform E0470_A3_WAVEFORM = {};
 const EpdWaveform E0470_CLEAN_WAVEFORM = {};
+const EpdWaveform E0470_A3R_WAVEFORM = {};
 const EpdWaveform E0470_FULL_WAVEFORM = {};
 static bool g_waveformOk = true;
 bool e0470_waveform_init(void) { return g_waveformOk; }
 int e0470_a3_probe_black_extra(int) { return 0; }
+int e0470_a3_set_black_topup(int) { return 0; }
+int e0470_set_black_depth(int, int*, int*) { return 0; }
 int e0470_clean_probe_black_extra(int) { return 0; }
 void epd_set_board(const EpdBoardDefinition* b) { g_board = b; }
 bool epd_init(const EpdBoardDefinition* b, const EpdDisplay_t*, enum EpdInitOptions) {
@@ -160,7 +163,7 @@ static uint8_t fb4[1216 / 2 * 684];  // a 4 bpp frame for epdiyLcdDraw4bpp
 // The app asks for Fast on a page turn and Half every N pages (the reader's
 // refresh cadence). Every normal profile runs a run-class table: page turns run
 // GL16 on A3 (diagonal held, so unchanged pixels are not driven), the periodic
-// clean and Full run GC16 on the clean table, Full over the whole panel.
+// clean and Full run GC16 on the clean table over the whole panel.
 static void refreshProfiles(const uint8_t* page) {
   static freeink::EpdiyLcdConfig plus = config(true);
   CHECK(freeink::epdiyLcdBegin(plus, 1216, 684, true));
@@ -173,7 +176,8 @@ static void refreshProfiles(const uint8_t* page) {
   const Want table[] = {
       {freeink::EpdiyLcdRefresh::Fast, MODE_GL16, &E0470_A3_WAVEFORM, false},
       {freeink::EpdiyLcdRefresh::TextTurn, MODE_GL16, &E0470_A3_WAVEFORM, false},
-      {freeink::EpdiyLcdRefresh::Half, MODE_GC16, &E0470_CLEAN_WAVEFORM, false},
+      // xteink-pokemon: Half cleans the whole panel too (it used to cover only the changed lines and left ghosts).
+      {freeink::EpdiyLcdRefresh::Half, MODE_GC16, &E0470_CLEAN_WAVEFORM, true},
       {freeink::EpdiyLcdRefresh::Full, MODE_GC16, &E0470_CLEAN_WAVEFORM, true},
   };
   // The first push after begin is blind (nothing names the glass): it clears, then runs Full.
@@ -444,8 +448,8 @@ static void scanRetry(const uint8_t* page) {
   uint32_t n[3], m[3], blind0, blind1, mis;
   CHECK(freeink::epdiyLcdLastClean());  // Full: the clean table over the whole panel (N297)
   CHECK(freeink::epdiyLcdDraw(page, freeink::EpdiyLcdRefresh::Fast, false) && !freeink::epdiyLcdLastClean());  // A3
-  // Half: the clean table, but pushed over the pixels that changed (full = false), not a clean of the whole panel.
-  CHECK(freeink::epdiyLcdDraw(page, freeink::EpdiyLcdRefresh::Half, false) && !freeink::epdiyLcdLastClean());
+  // Half: the clean table over the whole panel, as Full (xteink-pokemon).
+  CHECK(freeink::epdiyLcdDraw(page, freeink::EpdiyLcdRefresh::Half, false) && freeink::epdiyLcdLastClean());
   freeink::epdiyLcdScanFaults(n);
   freeink::epdiyLcdWakeCounts(&blind0, &mis);
   int p = g_pushes;

@@ -413,6 +413,70 @@ static void bench_black_extra(void) {
           "the real A3 and clean pass gate_phi again after the bench");
 }
 
+// xteink-pokemon experiment: A3 re-presses black that stays black (n white, then n black, net 0) and touches no other
+// cell; 0 puts the held diagonal back; a count past the table is refused.
+static int table_white(const char* name, int to, int from) {
+    const EpdWaveformPhases* t = run_table(name)->phases;
+    int n = 0;
+    for (int f = 0; f < t->phases; f++) n += e0470_phase_action(t, f, to, from) == 2;
+    return n;
+}
+static void black_topup(void) {
+    const int b15 = a3_black(0, 15), w07 = table_white("A3", 15, 7);
+    const int held = a3_black(0, 0) == 0 && table_white("A3", 0, 0) == 0;
+    const int on = e0470_a3_set_black_topup(2) == E0470_A3_FRAMES;
+    // White first: the last push on the cell is black.
+    const EpdWaveformPhases* t = run_table("A3")->phases;
+    const int order = e0470_phase_action(t, 0, 0, 0) == 2 && e0470_phase_action(t, 1, 0, 0) == 2 &&
+                      e0470_phase_action(t, 2, 0, 0) == 1 && e0470_phase_action(t, 3, 0, 0) == 1;
+    const int cell = a3_black(0, 0) == 2 && table_white("A3", 0, 0) == 2;
+    const int others = a3_black(0, 15) == b15 && table_white("A3", 15, 7) == w07 && a3_black(7, 7) == 0 &&
+                       table_white("A3", 15, 15) == 0;
+    const int gates = e0470_gate_phi(t, run_table("A3")->domain, E0470_PHI_K) == 0 &&
+                      e0470_gate_unique(t, run_table("A3")->domain, NULL, 0) == 0;
+    const int refused = e0470_a3_set_black_topup(40) == 0 && a3_black(0, 0) == 2;  // the previous table stays
+    const int back = e0470_a3_set_black_topup(0) == E0470_A3_FRAMES && a3_black(0, 0) == 0 && table_white("A3", 0, 0) == 0;
+    check(held && on && order && cell && others && gates && refused && back, "black top-up",
+          "n = 2 puts 2 white then 2 black on 0 -> 0 only, the gates still pass; 40 is refused; 0 holds the cell again");
+}
+
+// xteink-pokemon: a black depth deepens Φ(0) and keeps both run-class tables on Φ (both gates), A3 at 34 phases;
+// depth 0 gives back the tables init built.
+static void black_depth(void) {
+    int a = 0, c = 0;
+    const int phi0 = e0470_phi(0, E0470_PHI_K);
+    const int ok4 = e0470_set_black_depth(4, &a, &c) && e0470_phi(0, E0470_PHI_K) == phi0 + 4 && a == E0470_A3_FRAMES &&
+                    c > E0470_CLEAN_FRAMES && c <= 64;
+    const e0470_table_t* tables[] = {run_table("A3"), run_table("clean")};
+    int gates = 1;
+    for (int i = 0; i < 2; i++)
+        gates &= e0470_gate_phi(tables[i]->phases, tables[i]->domain, E0470_PHI_K) == 0 &&
+                 e0470_gate_unique(tables[i]->phases, tables[i]->domain, NULL, 0) == 0;
+    const int deeper = a3_black(0, 15) > 0 && table_black("clean", 0, 15) > 0;
+    const int refused = !e0470_set_black_depth(20, NULL, NULL) && e0470_phi(0, E0470_PHI_K) == phi0 + 4;
+    const int back = e0470_set_black_depth(0, &a, &c) && e0470_phi(0, E0470_PHI_K) == phi0 && a == E0470_A3_FRAMES &&
+                     c == E0470_CLEAN_FRAMES;
+    check(ok4 && gates && deeper && refused && back, "black depth",
+          "depth 4: Φ(0) + 4, A3 still 34 phases, clean longer, both gates pass; 20 refused; 0 gives back 34 / 50");
+}
+
+// xteink-pokemon: A3R holds every unchanged pixel, runs the clean pass's row on every changed one, and is as long as it.
+static void a3r(void) {
+    const EpdWaveformPhases* r = run_table("A3R")->phases;
+    const EpdWaveformPhases* c = run_table("clean")->phases;
+    int diag = 0, rows = 0;
+    for (int f = 0; f < r->phases; f++)
+        for (int v = 0; v < 16; v++) diag |= e0470_phase_action(r, f, v, v);
+    for (int to = 0; to < 16; to++)
+        for (int from = 0; from < 16; from++) {
+            if (from == to) continue;
+            for (int f = 0; f < r->phases; f++)
+                rows += e0470_phase_action(r, f, to, from) != e0470_phase_action(c, f, to, from);
+        }
+    check(r->phases == c->phases && diag == 0 && rows == 0, "A3R",
+          "same length as the clean pass, unchanged pixels held, every changed pixel on the clean pass's row");
+}
+
 int main(void) {
 #ifdef G1_INIT_MUST_FAIL
     // A table longer than its declared phases; with asserts off init must still say no.
@@ -433,6 +497,9 @@ int main(void) {
     ledger();
     chains();
     bench_black_extra();
+    black_topup();
+    black_depth();
+    a3r();
     if (failures) {
         printf("run-class tables: %d check(s) failed\n", failures);
         return 1;

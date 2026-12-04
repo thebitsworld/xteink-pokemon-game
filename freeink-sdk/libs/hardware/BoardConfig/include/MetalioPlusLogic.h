@@ -341,6 +341,19 @@ constexpr uint16_t vcomMvFrom(uint8_t vcom1, uint8_t vcom2) {
   return static_cast<uint16_t>((((vcom2 & 0x01) << 8) | vcom1) * 10);
 }
 
+// --- TPS65185 kick-back measurement (xteink-pokemon) ---------------------------------------
+// Datasheet SLVSAQ8G 8.3.7.1: rails up, VCOM2 HiZ (the VCOM pin floats), the panel scanned with the null waveform, ACQ
+// set; INT1 ACQC flags the end and VCOM[8:0] then holds the kick-back in 10 mV steps. AVG[1:0] (VCOM2 bits 4:3) averages
+// 1/2/4/8 conversions. VCOM2 bit 6 (PROG) would burn VCOM into the chip's EEPROM: the value below never carries it.
+constexpr uint8_t TPS_VCOM2_ACQ = 0x80;
+constexpr uint8_t TPS_VCOM2_HIZ = 0x20;
+constexpr uint8_t TPS_INT1_ACQC = 0x02;
+constexpr uint8_t TPS_AVG_8X = 3;
+constexpr uint8_t kickbackVcom2(uint8_t avgCode, bool acquire, uint8_t runVcom2) {
+  return static_cast<uint8_t>((acquire ? TPS_VCOM2_ACQ : 0) | TPS_VCOM2_HIZ | ((avgCode & 0x03) << 3) |
+                              (runVcom2 & TPS_VCOM2_WRITABLE));
+}
+
 // --- Panel calibration record in the Bluetooth/audio chip ----------------------------------
 // xteink-pokemon: after CloudZao/Metalio-E-INK4-Plus panel_calibration_storage.cc (MIT, Copyright (c) 2025 Shenzhen
 // Xinzhi Future Technology Co., Ltd.). The factory writes each unit's VCOM into data slot 470 of the BLE chip; it is

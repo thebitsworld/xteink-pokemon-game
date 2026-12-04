@@ -30,6 +30,7 @@ extern "C" int esp_rom_printf(const char* format, ...);
 #endif
 #include <esp_log.h>
 
+#include <atomic>
 #include <cstring>
 #include <initializer_list>
 
@@ -399,9 +400,9 @@ void epdiyLcdEnd() {
 namespace {
 
 // Every mode runs a run-class table, built from the one potential Φ (e0470_epaper_waveform.h).
-// Fast and TextTurn are the page turn of every screen: GL16 type on A3. Half is the clean pass
-// the reader runs every N pages: GC16 type on the clean table over the lines that changed. Full
-// is the clean table over the panel.
+// Fast and TextTurn are the page turn of every screen: GL16 type on A3. Half (the clean pass
+// the reader runs every N pages) and Full run GC16 type on the clean table over the whole panel
+// (xteink-pokemon: Half used to cover only the changed lines; pushFrame).
 enum EpdDrawMode drawModeFor(EpdiyLcdRefresh mode) {
   switch (mode) {
     case EpdiyLcdRefresh::Full:
@@ -417,9 +418,18 @@ enum EpdDrawMode drawModeFor(EpdiyLcdRefresh mode) {
 // A3 holds its whole to == from diagonal, so a pixel that did not change is not driven at all
 // (driving it would erase it white first, the flash a turn shows). The clean table is the one
 // epd_hl_init attached.
+// xteink-pokemon: page turns by A3R (history reset) instead of A3 - epdiyLcdSetPageTurnReset.
+bool g_pageTurnReset = false;
+
+bool (*g_onPage)() = nullptr;  // epdiyLcdSetPageTurnResetGate: true while the screen is a book's page
+
 const EpdWaveform* waveformFor(EpdiyLcdRefresh mode) {
-  return mode == EpdiyLcdRefresh::TextTurn || mode == EpdiyLcdRefresh::Fast ? &E0470_A3_WAVEFORM
-                                                                            : &E0470_CLEAN_WAVEFORM;
+  if (mode == EpdiyLcdRefresh::TextTurn || mode == EpdiyLcdRefresh::Fast) {
+    // A3R only on a book's page: it is as long as a clean pass, and menus moving a cursor want A3's speed.
+    const bool onPage = g_onPage == nullptr || g_onPage();
+    return g_pageTurnReset && onPage ? &E0470_A3R_WAVEFORM : &E0470_A3_WAVEFORM;
+  }
+  return &E0470_CLEAN_WAVEFORM;
 }
 
 // 1bpp 页 -> epdiy 4bpp。展开表把调用方的位约定翻成 epdiy 的灰度级；本玻璃实测
@@ -645,12 +655,82 @@ bool pushWith(const EpdWaveform* waveform, enum EpdDrawMode drawMode, bool full,
   return g_baselineKnown;
 }
 
+// xteink-pokemon: how much an A3 push leaves behind. A3 drives only the pixels that change and takes them straight to
+// their new level, so every transition leaves a little residue; the residue grows with how far each pixel moved. The
+// weight of a push is the sum of |to - from| over the panel, in per-mille of the panel moving black <-> white once.
+uint32_t changeWeightPermille(const uint8_t* to, const uint8_t* from) {
+  const size_t bytes = frameBytes();
+  const uint32_t* t32 = reinterpret_cast<const uint32_t*>(to);
+  const uint32_t* f32 = reinterpret_cast<const uint32_t*>(from);
+  uint64_t sum = 0;
+  for (size_t w = 0; w < bytes / 4; ++w) {
+    if (t32[w] == f32[w]) continue;  // most of a page turn
+    const uint8_t* t = reinterpret_cast<const uint8_t*>(t32 + w);
+    const uint8_t* f = reinterpret_cast<const uint8_t*>(f32 + w);
+    for (int i = 0; i < 4; ++i) {
+      if (t[i] == f[i]) continue;
+      const int lo = (t[i] & 0x0F) - (f[i] & 0x0F), hi = (t[i] >> 4) - (f[i] >> 4);
+      sum += static_cast<uint32_t>(lo < 0 ? -lo : lo) + static_cast<uint32_t>(hi < 0 ? -hi : hi);
+    }
+  }
+  const uint64_t full = static_cast<uint64_t>(bytes) * 2 * 15;  // every pixel through one full swing
+  return static_cast<uint32_t>(sum * 1000 / full);
+}
+
+// xteink-pokemon: residue since the last clean pass (per-mille, see changeWeightPermille) and what turns an A3 push
+// into a clean one (epdiyLcdSetAutoClean). 0 = off.
+uint32_t g_dirtPermille = 0;
+uint32_t g_lastWeightPermille = 0;
+uint16_t g_cleanBudgetPermille = 0;
+uint16_t g_cleanBigPermille = 0;
+bool g_autoCleanSuspended = false;
+uint32_t g_autoCleans = 0;
+bool (*g_bigCleanGate)() = nullptr;  // epdiyLcdSetBigCleanGate
+std::atomic<bool> g_cleanNext{false};  // epdiyLcdCleanNext: set by the app task, taken by the render task
+
 bool pushFrame(EpdiyLcdRefresh mode, bool turnOff) {
   // The first push after a rebuild that matched turns from the sleep screen with A3, whatever
   // was asked: A3 is balanced from any known image, and a clean pass would add a full flash.
   if (g_wakeTurn) mode = EpdiyLcdRefresh::TextTurn;
-  return pushWith(waveformFor(mode), drawModeFor(mode), mode == EpdiyLcdRefresh::Full, static_cast<unsigned>(mode),
-                  turnOff);
+  // xteink-pokemon: weigh what this push moves against the glass, and run the clean pass instead of A3 once the residue
+  // reaches the budget, or when one push moves a big share of the panel (a screen change: book <-> Home, covers).
+  const bool turn = mode == EpdiyLcdRefresh::Fast || mode == EpdiyLcdRefresh::TextTurn;
+  bool autoClean = false;
+  if (g_baselineKnown && !g_rebuild) {
+    g_lastWeightPermille = changeWeightPermille(g_fb4, g_hl.back_fb);
+    if (turn && !g_wakeTurn && !g_autoCleanSuspended) {
+      const uint32_t after = g_dirtPermille + g_lastWeightPermille;
+      autoClean = (g_cleanBudgetPermille != 0 && after >= g_cleanBudgetPermille) ||
+                  (g_cleanBigPermille != 0 && g_lastWeightPermille >= g_cleanBigPermille &&
+                   (g_bigCleanGate == nullptr || g_bigCleanGate()));
+    }
+  } else {
+    g_lastWeightPermille = 0;
+  }
+  // A clean asked for (epdiyLcdCleanNext) is taken by this push whatever it is: a Half or Full is that clean already.
+  if (g_cleanNext.exchange(false) && turn && !g_wakeTurn) autoClean = true;
+  if (autoClean) mode = EpdiyLcdRefresh::Full;
+  // xteink-pokemon: Half is the clean pass over the whole panel, as Full. Over the changed lines only (epdiy's
+  // differential update) it left every ghost in a row the new frame did not touch - blank rows, margins, the gaps
+  // between paragraphs - and drew the clean flash over the text rows alone.
+  const bool clean = mode == EpdiyLcdRefresh::Full || mode == EpdiyLcdRefresh::Half;
+  const bool ok = pushWith(waveformFor(mode), drawModeFor(mode), clean, static_cast<unsigned>(mode), turnOff);
+  if (ok && g_lastClean) {
+    g_dirtPermille = 0;
+    if (autoClean) ++g_autoCleans;
+  } else if (ok) {
+    g_dirtPermille += g_lastWeightPermille;
+  }
+#if CROSSINK_SERIAL_INPUT
+  // temp: the board's reading (from the power-off of the push before this one), -100 when it has none.
+  const int boardTemp =
+      g_cfg != nullptr && g_cfg->power.getTemperature != nullptr ? static_cast<int>(g_cfg->power.getTemperature()) : -100;
+  esp_rom_printf("[EPDD] mode=%u weight=%u dirt=%u clean=%d auto=%d budget=%u big=%u temp=%d\r\n",
+                 static_cast<unsigned>(mode), static_cast<unsigned>(g_lastWeightPermille),
+                 static_cast<unsigned>(g_dirtPermille), g_lastClean ? 1 : 0, autoClean ? 1 : 0,
+                 static_cast<unsigned>(g_cleanBudgetPermille), static_cast<unsigned>(g_cleanBigPermille), boardTemp);
+#endif
+  return ok;
 }
 
 }  // namespace
@@ -827,6 +907,71 @@ void epdiyLcdWakeCounts(uint32_t* blind, uint32_t* mismatch) {
 }
 
 uint32_t epdiyLcdGoodFrames() { return g_goodFrames; }
+
+void epdiyLcdSetAutoClean(const uint16_t budgetPermille, const uint16_t bigPermille) {
+  g_cleanBudgetPermille = budgetPermille;
+  g_cleanBigPermille = bigPermille;
+}
+
+void epdiyLcdSuspendAutoClean(const bool suspended) { g_autoCleanSuspended = suspended; }
+
+void epdiyLcdSetBigCleanGate(bool (*gate)()) { g_bigCleanGate = gate; }
+
+void epdiyLcdSetPageTurnResetGate(bool (*onPage)()) { g_onPage = onPage; }
+
+void epdiyLcdCleanNext() { g_cleanNext.store(true); }
+
+void epdiyLcdSetPageTurnReset(const bool on) { g_pageTurnReset = on; }
+bool epdiyLcdPageTurnReset() { return g_pageTurnReset; }
+
+bool epdiyLcdSetBlackDepth(const int pushes, int* a3Phases, int* cleanPhases) {
+#if defined(ESP_PLATFORM)
+  if (!g_started) return false;
+  return e0470_set_black_depth(pushes, a3Phases, cleanPhases) != 0;
+#else
+  (void)pushes, (void)a3Phases, (void)cleanPhases;
+  return false;  // host tests link the glue without the waveform builder
+#endif
+}
+
+int epdiyLcdSetA3BlackTopup(const int pushes) {
+#if defined(ESP_PLATFORM)
+  if (!g_started) return 0;
+  return e0470_a3_set_black_topup(pushes);
+#else
+  (void)pushes;
+  return 0;  // host tests link the glue without the waveform builder
+#endif
+}
+
+void epdiyLcdDirt(uint32_t* lastWeightPermille, uint32_t* dirtPermille, uint32_t* autoCleans) {
+  if (lastWeightPermille) *lastWeightPermille = g_lastWeightPermille;
+  if (dirtPermille) *dirtPermille = g_dirtPermille;
+  if (autoCleans) *autoCleans = g_autoCleans;
+}
+
+bool epdiyLcdHoldPower(const bool on) {
+  if (!g_started || g_halted) return false;
+  if (on) {
+    if (!g_powerReady) epd_poweron();
+    if (!g_powerReady) epd_poweroff();
+    return g_powerReady;
+  }
+  epd_poweroff();
+  return true;
+}
+
+bool epdiyLcdPushNull() {
+  if (!g_started || g_halted || !g_powerReady) return false;
+#if defined(ESP_PLATFORM)
+  // epdiy's push_pixels with a colour other than 0 / 1 fills every line with 0x00: each source does nothing while the
+  // gates scan the panel once. The glass keeps its image, so the baseline stays valid.
+  epd_push_pixels(epd_full_screen(), 20, 2);
+  return true;
+#else
+  return false;  // host tests: no scan
+#endif
+}
 
 #if !defined(ESP_PLATFORM)
 // Host tests only: a cold start, which loses the RTC memory that keeps the doubt.

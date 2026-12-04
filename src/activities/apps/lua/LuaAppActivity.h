@@ -13,6 +13,7 @@
 #include "activities/apps/lua/LuaRunner.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "platform/PlusClean.h"
 
 class LuaAppActivity : public Activity {
  public:
@@ -34,6 +35,7 @@ class LuaAppActivity : public Activity {
   void onEnter() override {
     Activity::onEnter();
     bt::pauseForMemory();  // X3/X4: the app gets the radio's RAM
+    plus_clean::suspend(true);  // Metalio Plus: no automatic clean pass in the middle of a game
     openMemory_ = app_memory_log::takeOpenSnapshot();
     orientationOnEnter_ = renderer.getOrientation();
     runner_ = std::make_unique<ink::LuaRunner>(renderer, mappedInput, appDir_, appId_);
@@ -196,6 +198,7 @@ class LuaAppActivity : public Activity {
   }
 
   void onExit() override {
+    plus_clean::suspend(false);
     {
       std::lock_guard<std::mutex> lock(luaMutex_);
       if (runner_) {
