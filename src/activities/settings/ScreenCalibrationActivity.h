@@ -23,7 +23,9 @@ class ScreenCalibrationActivity final : public Activity {
 #endif
 
  private:
-  using UiApp = freeink::ui::FreeInkApp<21, 1>;
+  // Hit regions: three per adjustment row (label, -, +) and one per action button (Reset, Save, Cancel, and Panel
+  // VCOM on the Metalio Plus). Too few drops the last ones silently.
+  using UiApp = freeink::ui::FreeInkApp<22, 1>;
   freeink::ui::GfxRendererTarget uiTarget;
   UiApp app;
   ButtonNavigator navigator;

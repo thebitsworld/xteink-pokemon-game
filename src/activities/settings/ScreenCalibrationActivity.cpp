@@ -33,6 +33,7 @@ constexpr int ROW_VCOM = VCOM_ROWS ? CONTROL_COUNT + 1 : -1;
 constexpr int ROW_SAVE = CONTROL_COUNT + 1 + VCOM_ROWS;
 constexpr int ROW_COUNT = ROW_SAVE + 2;
 constexpr int ACTION_ROWS = ROW_COUNT - CONTROL_COUNT;
+static_assert(CONTROL_COUNT * 3 + ACTION_ROWS <= 22, "raise UiApp's hit capacity in ScreenCalibrationActivity.h");
 constexpr int ROW_GAP = ScreenCalibrationLayout::ROW_GAP;
 constexpr int BUTTON_GAP = 12;
 constexpr int SECTION_GAP = ScreenCalibrationLayout::SECTION_GAP;
