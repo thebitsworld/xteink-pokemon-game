@@ -36,8 +36,9 @@ c++ -std=c++17 -Wall -Wextra -Wno-unused-parameter -DFREEINK_DEVICE_METALIO_PLUS
   -Istubs -I../../include -I../../../BoardConfig/include -I../../../../display/EpdiyLcd/include \
   test_power_sequence.cpp -o "$BUILD_DIR/test_power_sequence_probe"
 "$BUILD_DIR/test_power_sequence_probe"
-# The PCF8563 through the real Rtc driver on the same recording bus.
-c++ -std=c++17 -Wall -Wextra -Wno-unused-parameter -DFREEINK_DEVICE_METALIO_PLUS=1 "$@" \
+# The PCF8563 through the real Rtc driver on the same recording bus. ESP_PLATFORM selects I2cBusLock.h's Plus lock,
+# as in the firmware (xteink-pokemon: without it the lock and the bus rebuild were no-ops and their checks failed).
+c++ -std=c++17 -Wall -Wextra -Wno-unused-parameter -DFREEINK_DEVICE_METALIO_PLUS=1 -DESP_PLATFORM "$@" \
   -Istubs -I../../include -I../../../BoardConfig/include -I../../../Rtc/include -I../../../../display/EpdiyLcd/include \
   test_rtc.cpp -o "$BUILD_DIR/test_rtc"
 "$BUILD_DIR/test_rtc"
@@ -46,8 +47,8 @@ c++ -std=c++17 -Wall -Wextra -Wno-unused-parameter -DFREEINK_DEVICE_METALIO_PLUS
   -Istubs -I../../include -I../../../BoardConfig/include -I../../../Rtc/include -I../../../../display/EpdiyLcd/include \
   test_hz100.cpp -o "$BUILD_DIR/test_hz100"
 "$BUILD_DIR/test_hz100"
-# The gauge reads of BatteryMonitor on the Plus bus: a short read rebuilds the bus.
-c++ -std=c++17 -Wall -Wextra -Wno-unused-parameter -DFREEINK_DEVICE_METALIO_PLUS=1 -DFREEINK_BATTERY_I2C_GAUGE=1 "$@" \
+# The gauge reads of BatteryMonitor on the Plus bus: a short read rebuilds the bus (i2cReadFailed: ESP_PLATFORM too).
+c++ -std=c++17 -Wall -Wextra -Wno-unused-parameter -DFREEINK_DEVICE_METALIO_PLUS=1 -DESP_PLATFORM -DFREEINK_BATTERY_I2C_GAUGE=1 "$@" \
   -Istubs -I../../include -I../../../BoardConfig/include -I../../../BatteryMonitor/include -I../../../../display/EpdiyLcd/include \
   test_gauge.cpp -o "$BUILD_DIR/test_gauge"
 "$BUILD_DIR/test_gauge"

@@ -76,7 +76,8 @@ void profile() {
               s.rtcAddr, s.i2cBus, static_cast<int>(s.rtcType));
   CHECK(s.i2cSda == 0 && s.i2cScl == 1 && s.i2cHz == 100000);
   CHECK(s.rtcAddr == RTC && s.i2cBus == 0 && s.rtcType == BoardConfig::RtcType::Pcf8563);
-  CHECK(s.tempHumidityAddr == 0 && s.imuAddr == 0 && s.imuType == BoardConfig::ImuType::None);
+  // xteink-pokemon: the SC7A20H accelerometer shares the bus at 0x19 (tilt page turn, auto-rotate).
+  CHECK(s.tempHumidityAddr == 0 && s.imuAddr == 0x19 && s.imuType == BoardConfig::ImuType::Sc7a20h);
 }
 
 // F: the driver comes up and decodes the BCD time. I: reading writes nothing; set() writes the time once.

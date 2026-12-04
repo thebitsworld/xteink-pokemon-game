@@ -9,6 +9,13 @@
 #include <functional>
 #include <string>
 
+// xteink-pokemon: measureVcomKickback() holds the rails and scans through EpdiyLcd, which is not linked here;
+// no sequence below measures the kick-back.
+namespace freeink {
+bool epdiyLcdHoldPower(bool) { return false; }
+bool epdiyLcdPushNull() { return false; }
+}  // namespace freeink
+
 using namespace freeink::metalio_plus;
 using sim::Event;
 using sim::Kind;
@@ -334,6 +341,8 @@ void vcomSweep() {
           if (rv.second & ~TPS_VCOM2_WRITABLE) ++badProg;
         } else if (rv.first == TPS_REG_VCOM1) {
           v1 = rv.second;
+        } else if (rv.first == 0x0D && rv.second == 0x80) {
+          // xteink-pokemon: TMST1 READ_THERM, the thermistor conversion readThermistor() starts at power-on.
         } else if (rv.first != TPS_REG_ENABLE && rv.first != TPS_REG_UPSEQ0 && rv.first != TPS_REG_UPSEQ1) {
           ++badRegs;
         }

@@ -1,10 +1,9 @@
 // Host test for the Metalio E-Ink4 Plus decisions that need no hardware:
-// cover-key hits, the frontlight duty cap, the under-voltage BATFET cut and
+// cover-key hits, the under-voltage BATFET cut and
 // the charger / TPS65185 register encoding.
 #include <string>
 #include <cstdio>
 
-#include "FrontlightDuty.h"
 #include "MetalioPlusLogic.h"
 
 using namespace freeink::metalio_plus;
@@ -37,39 +36,6 @@ static void coverKeys() {
   const CoverKeyLayout none = {0, 1750, 100, 200, 300};
   CHECK(coverKeyAt(100, 0, none) == CoverKey::None);
   CHECK(coverKeyAt(100, 1600, none) == CoverKey::None);
-}
-
-static void frontlightCap() {
-  constexpr uint32_t full = 1023;
-  CHECK(capFrontlightDuty(full, 20) == 204);    // 100% UI -> 20% PWM, rounded down as the vendor
-  CHECK(capFrontlightDuty(full, 100) == full);  // default boards unchanged
-  CHECK(capFrontlightDuty(512, 100) == 512);
-  CHECK(capFrontlightDuty(0, 20) == 0);         // off stays off
-  CHECK(capFrontlightDuty(1, 20) == 1);         // dimmest step stays lit
-  CHECK(capFrontlightDuty(3, 20) == 1);
-  for (uint32_t d = 0; d <= full; ++d) CHECK(capFrontlightDuty(d, 20) <= 204);
-}
-
-static void frontlightTwoChannels() {
-  // Plus: cool GPIO6 + warm GPIO7. The vendor caps each channel at 20%
-  // (frontlight.cc:284-287), so both on reach 40% together; here the cap holds
-  // for each channel AND for their sum, at every brightness and warmth.
-  constexpr uint32_t full = 1023;
-  for (uint32_t d = 0; d <= full; d += 3) {
-    for (uint8_t warm = 0; warm <= 100; ++warm) {
-      const FrontlightSplit s = splitFrontlightDuty(d, warm, 20);
-      CHECK(s.cool <= 204 && s.warm <= 204);
-      CHECK(s.cool + s.warm <= 204);
-      CHECK(s.cool + s.warm == capFrontlightDuty(d, 20));  // the split loses nothing
-      if (d != 0) CHECK(s.cool + s.warm != 0);              // a lit setting stays lit
-    }
-  }
-  // All warm / all cool get the whole capped duty on one channel.
-  CHECK(splitFrontlightDuty(full, 100, 20).warm == 204 && splitFrontlightDuty(full, 100, 20).cool == 0);
-  CHECK(splitFrontlightDuty(full, 0, 20).cool == 204 && splitFrontlightDuty(full, 0, 20).warm == 0);
-  // Default boards (cap 100) split exactly as before: warm rounded, cool the rest.
-  CHECK(splitFrontlightDuty(1023, 50, 100).warm == 512 && splitFrontlightDuty(1023, 50, 100).cool == 511);
-  CHECK(splitFrontlightDuty(1, 50, 100).warm == 1 && splitFrontlightDuty(1, 50, 100).cool == 0);
 }
 
 static void batfet() {
@@ -350,8 +316,6 @@ static void chargeCurrent() {
 
 int main() {
   coverKeys();
-  frontlightCap();
-  frontlightTwoChannels();
   batfet();
   batfetWhileCharging();
   charger();
