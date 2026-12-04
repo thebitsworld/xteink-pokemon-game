@@ -530,6 +530,8 @@ moves up.
   blank) and the app at 0x10000; 0x0-0x2000 is never written. Update needs the 0x8000 sector's MD5 to be ours.
   Writes in ROM download mode (no stub; esptool-js `readFlash` is stub-only, so backups run the stub, and a write
   after a backup goes through the stub). RTC WDT quieted as flash_plus.py; the super-watchdog is not touched yet.
+  Through the ROM, writes go uncompressed: esptool-js sends FLASH_DEFL_BEGIN without the ROM's "encrypted" word on
+  chips it does not know (S31: "Failed to enter compressed flash mode ... status 1,5", 2026-12-04).
   Every write is checked with SPI_FLASH_MD5 (the ROM answers in ASCII hex; `normaliseMd5`).
 - Release assets: release.yml's `build-metalio-plus` job (PlatformIO Core 6.2.0 from PyPI, Python 3.14, the
   default core dir on its own runner) attaches `firmware-metalio-plus.bin` (stable releases only, with the
@@ -550,7 +552,7 @@ Research notes from before the build:
   stock is the unit's own 16 MB backup (or building CloudZao's source and flashing it per flash_args).
 - Shape: docs/flash/ on this repo's docs site, pinned esptool-js; images from Releases (needs a CI job building
   pokemon-metalio-plus; `firmware-metalio-plus.bin` is already the OTA asset name). Flows: Update (two-slot table by
-  MD5 of the 0x8000 sector, ours = 30646b3bfe9ff3c1a845b4c9f5e0bcbe; a Tenor unit is the same table) writes otadata +
+  MD5 of the table's 0xc00 bytes at 0x8000, ours = d631bd00100de780783b64209c0900fe - the whole sector's MD5 failed on the owner's unit, 2026-12-04; a Tenor unit is the same table) writes otadata +
   ota_0; First install (stock with nvs at 0x9000) after a mandatory backup writes bootloader, table, otadata, app,
   never 0x9000-0xd000; Restore checks the MAC. Checks as flash_plus.py (security info, board tag, PLUS-WRITES stamp)
   plus disabling the super-watchdog (flash_plus.py only quiets RTC WDT config0 - add it there too).
