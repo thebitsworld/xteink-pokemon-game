@@ -1,3 +1,58 @@
+## [Unreleased]
+
+Everything since 2.2.0.
+
+> **Update notes:** your Pokémon save, books and settings are kept. The reader has a new look (Inkdex, below); the old themes, Home screen and the theme and UI-scale settings are gone. If your card has a `book` (or `books`) folder, the Library now lists only the books in it and its subfolders; without one it lists the whole card as before.
+>
+> **Tried on real readers so far:** X3, X4 Pro and Metalio E-INK4 Plus. The X4 and X4 Classic files are built from the same code but were not tried on those readers.
+>
+> 🇻🇳 **Lưu ý khi cập nhật:** save Pokémon, sách và cài đặt được giữ nguyên. Máy có giao diện mới (Inkdex, xem bên dưới); các theme cũ, màn hình Home cũ và cài đặt theme / cỡ giao diện không còn. Nếu thẻ nhớ có thư mục `book` (hoặc `books`), Thư viện chỉ liệt kê sách trong thư mục đó và các thư mục con; không có thì vẫn liệt kê cả thẻ như trước.
+>
+> **Đã thử trên máy thật:** X3, X4 Pro và Metalio E-INK4 Plus. File cho X4 và X4 Classic build từ cùng mã nguồn nhưng chưa thử trên các máy đó.
+
+### New
+
+- **Inkdex, a new interface on every reader**, with five tabs:
+  - **Today**: the book you are reading (with its cover), your reading minutes, streak and last 7 days (opens Reading Stats), your Pokémon (opens the game) and Desk's weather (opens Desk).
+  - **Library**: a grid of covers with filter chips; "More" holds Folders, File Transfer, OPDS, Bookmarks & Clippings and Reading Stats.
+  - **Pokémon**: your leader, party, the road and every part of the game.
+  - **Apps**: a grid of tiles for the Lua apps, Desk, Plugins, the Game Boy (X4 Pro), and on button readers the Store and App Settings.
+  - **Settings**: grouped pages with section headers; long labels wrap onto two lines.
+  - Touch readers have a tab bar at the bottom; button readers have a tab strip at the top: Left/Right change tab, Up/Down move, and every list wraps around at either end. A held side key pages the Library and Apps.
+  - Option pickers open as a sheet from the bottom; sub-screens share one "< Back" header.
+  - New "Book card" sleep screens replace Minimal, Minimal Stats and Dashboard.
+- **Noto Sans** is the interface font and the built-in reading font (Latin, Vietnamese, Cyrillic, Azerbaijani, Hebrew and Arabic). Lexend Deca and Inter are still available as SD-card fonts.
+- **Metalio E-INK4 Plus support** (a new firmware file, also in the web flasher):
+  - the 1216 x 684 screen with the manufacturer's page-turn waveform (GL16) and full cleans (GC16): even text across pages and no ghosting when you switch menus or tabs;
+  - touch, Wi-Fi, SD card, the frontlight and a light-sleep standby that wakes on Power in about a second; Settings → System → Device → *Standby before power off* (30 min / 2 h / 8 h / never);
+  - **USB Drive**: the card shows up on the computer as a drive;
+  - **Bluetooth remotes**, as on the X4 Pro;
+  - **side keys** turn pages or set the speaker volume in a book (Settings → Controls → Side buttons);
+  - **the two touch keys below the screen**: choose an action for a tap and a hold of each (Settings → Controls → Side buttons → Front key, left / right); by default the left key goes to the previous page (Back outside a book) and the right key to the next page;
+  - **vibration** when you touch the screen or a front key, Off / Weak / Medium / Strong (Settings → Controls → Side buttons → Vibration);
+  - **read aloud** in the reader, offline (reader menu → More), with voices from the card's `/voices/` folder;
+  - Desk mode, scaled to the larger screen;
+  - the panel's factory VCOM read from the Bluetooth chip when the chip has it.
+- **Ask AI** in the reader (X4 Pro and Plus): explain, translate or summarize the selection, the page or the chapter so far, with your own Claude, Gemini or ChatGPT key (Settings → System → AI; paste the key on a web page opened by a QR code). Answers are in your interface language.
+- **Voice assistant** on the Plus (Apps → AI assistant, or "Talk to the assistant about this page" from Ask AI): xiaozhi.me, Gemini Live or ChatGPT Realtime, through the Plus's speaker and microphone. It can read the open page, save a note, tell the weather and time, and name your last book.
+- **Wi-Fi switch** (Settings → System → Wi-Fi, every reader) and a quick-panel button to stay connected. Wi-Fi joins any saved network in range, not only the last one.
+- **Public site with a web flasher** (Update, Full install, Back up, Restore) for X3/X4, X4 Pro, X4 Classic and the Plus, with an install guide, a guide for USB-locked readers and the manual.
+
+### Changed
+
+- The Library lists only the `book` (or `books`) folder and its subfolders when the card has one; the firmware's own files (crash report, dictionary history, the `pokemon` folder) are never listed as books.
+- Back from Folders, File Transfer and OPDS lands on the Library tab.
+- The Game Boy screen follows the interface language.
+- More free memory: X4 Pro about 105 KB of internal RAM after boot (was 58 KB), so Wi-Fi, Bluetooth and Ask AI fit together; the X3 has more room for its radio.
+
+### Fixed
+
+- X3: the Apps tab could crash the reader with many apps installed.
+- X4 Pro: Folders showed "Memory error"; Library covers were missing; Wi-Fi did not start beside Bluetooth in Desk.
+- A swipe on touch readers was sometimes also taken as a tap.
+- Labels, titles, chips and move names fit their room instead of being cut; Nidoran's gender sign no longer shows twice.
+- Desk: Back closes Desk at once, even during a slow connection; the PC page's network arrows are drawn.
+
 ## [2.2.0] - 2026-11-26
 
 Everything since 2.1.0, including the 2.2.0 betas.
