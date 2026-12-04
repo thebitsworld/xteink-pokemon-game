@@ -36,8 +36,8 @@
 
     <h2 id="catalog">Pick a font</h2>
     <div class="choices" role="radiogroup" aria-label="Reader">
-      <label class="choice"><input type="radio" name="font-device" value="xteink" checked><span><strong>Xteink X3, X4, X4 Pro, X4 Classic</strong><small>8 to 20 pt, about 5 MB a family.</small></span></label>
-      <label class="choice"><input type="radio" name="font-device" value="plus"><span><strong>Metalio E-Ink4 Plus</strong><small>16 to 32 pt for its sharper screen, about 13 MB a family.</small></span></label>
+      <label class="choice"><input type="radio" name="font-device" value="xteink" checked><span><strong>Xteink X3, X4, X4 Pro, X4 Classic</strong><small>8 to 20 pt, 5 to 10 MB a family (a ZIP is about a third of that).</small></span></label>
+      <label class="choice"><input type="radio" name="font-device" value="plus"><span><strong>Metalio E-Ink4 Plus</strong><small>16 to 32 pt for its sharper screen, 12 to 20 MB a family (a ZIP is about a third of that).</small></span></label>
     </div>
     <p><label>Search <input id="font-search" type="search" placeholder="Name or language, e.g. Cyrillic" autocomplete="off"></label></p>
     <p class="muted" id="font-status" role="status">Loading the font catalog…</p>
@@ -48,8 +48,8 @@
     <p>A <code>.cpfont</code> file holds one point size with regular, bold, italic and bold italic. Each reader gets the sizes that suit its screen:</p>
     <div class="table-wrap"><table>
       <tr><th>Reader</th><th>Screen</th><th>Sizes</th><th>One family</th></tr>
-      <tr><td>X3, X4, X4 Pro, X4 Classic</td><td>219 PPI</td><td>8, 9, 10, 12, 14, 16, 18, 20 pt</td><td>about 5 MB</td></tr>
-      <tr><td>Metalio E-Ink4 Plus</td><td>297 PPI</td><td>16, 18, 20, 22, 24, 26, 28, 32 pt</td><td>about 13 MB</td></tr>
+      <tr><td>X3, X4, X4 Pro, X4 Classic</td><td>219 PPI</td><td>8, 9, 10, 12, 14, 16, 18, 20 pt</td><td>5 to 10 MB</td></tr>
+      <tr><td>Metalio E-Ink4 Plus</td><td>297 PPI</td><td>16, 18, 20, 22, 24, 26, 28, 32 pt</td><td>12 to 20 MB</td></tr>
     </table></div>
     <p>The same text looks about a third smaller on the Plus at the same point size, so its sizes start where the X4's comfortable range ends. Either reader can still use any file: the font size setting lists every size a family has.</p>
 
@@ -59,7 +59,7 @@
       <li>Pick a family. The reader downloads every size of it for its screen, checks each file and saves it in <code>/.fonts/</code> (or in <code>/fonts/</code> when only that folder exists).</li>
       <li>On the X3, X4 and X4 Pro, <b>Download Font Size Range</b> in the same menu picks which of the sizes to fetch, if you want fewer files. The Plus always fetches its own set.</li>
     </ol>
-    <p class="muted">A Plus family is about 13 MB. If that is slow on your network, or a download keeps stopping, use the SD card below. An interrupted download continues where it stopped when you retry.</p>
+    <p class="muted">A Plus family is 12 to 20 MB, downloaded uncompressed. If that is slow on your network, or a download keeps stopping, use the SD card below. An interrupted download continues where it stopped when you retry.</p>
 
     <h2 id="sd">Install from the SD card</h2>
     <ol class="steps">
