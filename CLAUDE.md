@@ -69,8 +69,10 @@ is in git history (before 2026-10-08).
   up), locked (USB-locked Xteink: CrossPoint's Unlocker -> CrossInk -> SD update), manual. Static, no build step;
   `node --test site/test/`; preview with `python -m http.server --directory site`. Deployed by
   `.github/workflows/pages.yml` (needs Pages set to "GitHub Actions" in the repo settings), which copies the latest
-  release's firmware into `site/firmware/` (CORS). Not yet run against a real unit; the Plus needs release assets
-  (no CI job builds it). Details: docs/development/metalio-e-ink4-plus.md "Web flasher".
+  release's firmware into `site/firmware/` (CORS). Not yet run against a real unit. release.yml now builds the Plus too
+  (`build-metalio-plus`, Core 6.2.0, its own job; a failure there does not block the release) and attaches the app,
+  `metalio-plus-bootloader.bin` and `metalio-plus-partitions.bin`; never run on GitHub yet. Details:
+  docs/development/metalio-e-ink4-plus.md "Web flasher".
 - Evening session, later (2026-12-03, merged into main and pushed): UI audit groups 2-6 done (two-line labels,
   chevrons on every row that opens something, "Lv N", Wi-Fi words, Desk labels, release notes for the fork with
   revision 2, Lua menu.lua spacing + 2048 safe area via `get_metrics().safe_*`, Plus scaling of the drawer,
@@ -472,7 +474,7 @@ is in git history (before 2026-10-08).
 ## Standing conventions
 
 - Commit locally; push, tag or release only when the user says so in that session. A `v*.*.*` tag push
-  builds the three firmwares (X3/X4, X4 Pro, X4 Classic) in CI and publishes a release (a hyphenated tag is a prerelease). Push with
+  builds the firmwares (X3/X4, X4 Pro, X4 Classic, Metalio Plus) in CI and publishes a release (a hyphenated tag is a prerelease). Push with
   `git -c credential.helper='!gh auth git-credential' push origin <ref>`; never run `gh auth setup-git`.
 - Code and docs in separate commits. Ask before design-level changes, with a proposal. Only format code
   you wrote (no clang-format installed: match the style). Run builds one at a time.

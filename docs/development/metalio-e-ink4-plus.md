@@ -459,9 +459,11 @@ moves up.
   Writes in ROM download mode (no stub; esptool-js `readFlash` is stub-only, so backups run the stub, and a write
   after a backup goes through the stub). RTC WDT quieted as flash_plus.py; the super-watchdog is not touched yet.
   Every write is checked with SPI_FLASH_MD5 (the ROM answers in ASCII hex; `normaliseMd5`).
-- Still missing: the Plus release assets. pages.yml copies `firmware-metalio-plus.bin`,
-  `metalio-plus-bootloader.bin` and `metalio-plus-partitions.bin` from the latest release when they exist; no CI
-  job builds the Plus yet, so until then the page takes the three files from the user's disk.
+- Release assets: release.yml's `build-metalio-plus` job (PlatformIO Core 6.2.0 from PyPI, Python 3.14, the
+  default core dir on its own runner) attaches `firmware-metalio-plus.bin` (stable releases only, with the
+  versioned and -latest copies), `metalio-plus-bootloader.bin` and `metalio-plus-partitions.bin`; pages.yml copies
+  them next to the site. A failed Plus build leaves them out without stopping the release. Until the first release
+  with them, the page takes the three files from the user's disk.
 - To check on a unit: Back up only (time, file matches flash_plus.py's backup), Update on the owner's unit, then a
   Full install on a unit restored to stock from its backup, then Restore.
 

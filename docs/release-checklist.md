@@ -18,6 +18,15 @@ matching `## [<version>]` section from `CHANGELOG.md` via
 `scripts/extract_changelog_section.py`, and publishes a GitHub Release with
 those assets and that changelog section as the release notes.
 
+The same workflow also builds `pokemon-metalio-plus` (Metalio E-Ink4 Plus) in its own job, pinned to
+PlatformIO Core 6.2.0 (the S31 platform needs it exactly). When it succeeds the release carries
+`xteink-pokemon-metalio-plus-firmware-v<version>.bin`, `metalio-plus-bootloader.bin` and
+`metalio-plus-partitions.bin`; a stable release adds `xteink-pokemon-metalio-plus-firmware-latest.bin` and
+`firmware-metalio-plus.bin` (the name the Plus's own Wi-Fi update looks for). The bootloader and table are what
+the web flasher's Full install writes with the app (`site/flash.html`); after the release, the Site workflow copies
+all three next to the site. A failed Plus build does not stop the release: it goes out without the Plus files
+and the job log says so, so check the release's asset list before announcing a Plus update.
+
 If a firmware-only asset is ever published by hand instead of through this
 workflow, re-upload the same three `-latest.bin` aliases to that release too -
 the stable per-device download links depend on every release consistently
