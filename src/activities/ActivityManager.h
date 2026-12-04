@@ -238,9 +238,7 @@ class ActivityManager {
 #endif
   bool isCurrentActivity(const Activity* activity) const { return currentActivity.get() == activity; }
   // xteink-pokemon: hands an auto-rotate turn to the activity on screen (a reader takes it, others ignore it).
-  bool applyAutoOrientation(uint8_t orientation) {
-    return currentActivity && currentActivity->handleAutoOrientation(orientation);
-  }
+  bool applyAutoOrientation(uint8_t orientation);
   bool canSnapshotForSleepOverlay() const;
   bool requestManualReaderRefresh();
   bool handleShortcutAction(CrossPointSettings::SHORT_PWRBTN action);
