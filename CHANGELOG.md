@@ -1,3 +1,14 @@
+## [2.3.1] - 2026-12-04
+
+A small fix for the Metalio E-INK4 Plus on top of 2.3.0.
+
+### Fixed
+
+- Metalio Plus: in the App Store, app names ran into the "by ... · version" line and the rows into each other; the app's detail page and its buttons had the same problem. Both now follow the Plus's larger fonts.
+- Metalio Plus: on Settings → System → Device → Sync Date/Time, "Clock Synced" overlapped the time below it.
+
+🇻🇳 Sửa lỗi trên Metalio Plus: danh sách và trang chi tiết trong Kho ứng dụng không còn chữ đè lên nhau; màn Đồng bộ ngày giờ không còn hai dòng chồng nhau.
+
 ## [2.3.0] - 2026-12-04
 
 Everything since 2.2.0.
