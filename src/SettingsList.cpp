@@ -328,7 +328,8 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                         {StrId::STR_PLUS_SIDE_PAGE_TURN, StrId::STR_PLUS_SIDE_VOLUME}, "plusSideButtons",
                         StrId::STR_CAT_CONTROLS));
   add(SettingInfo::Enum(StrId::STR_PLUS_PAGE_TURN, &CrossPointSettings::plusPageTurn,
-                        {StrId::STR_PLUS_PAGE_TURN_FAST, StrId::STR_PLUS_PAGE_TURN_EVEN}, "plusPageTurn",
+                        {StrId::STR_PLUS_PAGE_TURN_FAST, StrId::STR_PLUS_PAGE_TURN_EVEN, StrId::STR_PLUS_PAGE_TURN_VENDOR},
+                        "plusPageTurn",
                         StrId::STR_CAT_DISPLAY));
 #endif
 #if CROSSINK_TTS

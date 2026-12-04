@@ -48,6 +48,7 @@ int pagesFromSetting(const uint8_t value) {
 
 void syncFromSettings() {
   freeink::epdiyLcdSetPageTurnReset(SETTINGS.plusPageTurn == 1);
+  freeink::epdiyLcdSetVendorDrive(SETTINGS.plusPageTurn == 2);
   const uint16_t budget = budgetForPages(pagesFromSetting(SETTINGS.refreshFrequency));
   if (budget == s_budget && s_big == kBigPermille) return;
   s_budget = budget;
@@ -62,6 +63,7 @@ void begin() {
   freeink::epdiyLcdSetBigCleanGate(&outsideBook);
   freeink::epdiyLcdSetPageTurnResetGate(&onBookPage);
   freeink::epdiyLcdSetPageTurnReset(SETTINGS.plusPageTurn == 1);
+  freeink::epdiyLcdSetVendorDrive(SETTINGS.plusPageTurn == 2);
   // Before the first push: nothing reads the tables yet.
   freeink::epdiyLcdSetBlackDepth(kBlackDepth, nullptr, nullptr);
   freeink::epdiyLcdSetA3BlackTopup(kA3BlackTopup);

@@ -226,6 +226,11 @@ void epdiyLcdCleanNext();
 void epdiyLcdSetPageTurnReset(bool on);
 void epdiyLcdSetPageTurnResetGate(bool (*onPage)());
 bool epdiyLcdPageTurnReset();
+/// xteink-pokemon: the vendor's drive - book pages turn on the manufacturer GL16 with black targets driven black and
+/// black -> black reinforced (E0470_GL16V_WAVEFORM), and clean / full refreshes run the manufacturer GC16 48. Takes
+/// precedence over epdiyLcdSetPageTurnReset on a book's page.
+void epdiyLcdSetVendorDrive(bool on);
+bool epdiyLcdVendorDrive();
 /// Experiment (xteink-pokemon): A3 re-drives a black pixel that stays black with `pushes` white then `pushes` black
 /// pushes (net 0, so the Φ gate still holds), so black text that overlaps the old page's black is as fresh as new
 /// text. 0 = held, as built. Rebuilds the table and re-runs its gates; returns the A3 phase count, 0 when refused (the

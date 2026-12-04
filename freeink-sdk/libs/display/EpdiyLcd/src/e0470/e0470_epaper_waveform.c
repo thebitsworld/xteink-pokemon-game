@@ -268,6 +268,54 @@ const EpdWaveform E0470_TEXTTURN_WAVEFORM = {
     .temp_intervals = e0470_intervals,
 };
 
+/* ---- xteink-pokemon: the vendor's page turn ("GL16V") ---- */
+// The trimmed manufacturer GL16 (37 phases, right-aligned) with the edits the vendor firmware (CloudZao
+// Metalio-E-INK4-Plus, MIT: lut.c gl16_changed_phase, my_waveform.c) and Mikeung/metalio-4plus-firmware (MIT:
+// metalio_waveform.c wf_gl16_clean_diff) both make, so text stays evenly black page after page:
+//   to black (0): black drives only, as many as the full 48-phase GL16 row gives, right-aligned; black -> black gets
+//                 E0470_GL16V_BLACK_HOLD black ticks at the end, so a stroke landing on last page's black is driven
+//                 again instead of fading (the self-built A3 holds the diagonal and lets it fade);
+//   grey held at the same level (1..14): not driven, so covers do not flash;
+//   white -> white: the extra white tick e0470_gl16_white_tick already hung;
+//   every other transition: the trimmed GL16 as it is.
+// epdiy looks every pixel of a dirty row and column up in the table, unchanged ones included, which is what lets
+// the black -> black ticks reach the old strokes.
+static uint8_t e0470_gl16v_data[E0470_GL16_FRAMES][16][4];
+static const EpdWaveformPhases e0470_gl16v_phases = {
+    .phases = E0470_GL16_FRAMES,
+    .phase_times = NULL,
+    .luts = (const uint8_t*)&e0470_gl16v_data[0],
+};
+static const EpdWaveformPhases* e0470_gl16v_ranges[] = { &e0470_gl16v_phases };
+static const EpdWaveformMode e0470_gl16v_mode = {
+    .type = 5, .temp_ranges = 1, .range_data = &e0470_gl16v_ranges[0],
+};
+static const EpdWaveformMode* e0470_gl16v_modes[] = { &e0470_gl16v_mode };
+const EpdWaveform E0470_GL16V_WAVEFORM = {
+    .num_modes = 1,
+    .num_temp_ranges = 1,
+    .mode_data = e0470_gl16v_modes,
+    .temp_intervals = e0470_intervals,
+};
+
+static void e0470_gl16v_build(void) {
+    memcpy(e0470_gl16v_data, e0470_gl16_data, sizeof(e0470_gl16v_data));  // trimmed, white tick already on
+    for (int from = 0; from < 16; from++) {
+        // To black: count the full table's black drives, drop everything else, put them back at the end.
+        int blacks = 0;
+        for (int f = 0; f < E0470_FULL_GL16_FRAMES; f++)
+            if (lut_get(e0470_full_gl16_data, f, 0, from) == 1) blacks++;
+        if (from == 0 && blacks < E0470_GL16V_BLACK_HOLD) blacks = E0470_GL16V_BLACK_HOLD;
+        if (blacks > E0470_GL16_FRAMES) blacks = E0470_GL16_FRAMES;
+        for (int f = 0; f < E0470_GL16_FRAMES; f++)
+            e0470_gl16v_data[f][0][from / 4] &= (uint8_t)~(3u << (6 - 2 * (from % 4)));
+        for (int f = E0470_GL16_FRAMES - blacks; f < E0470_GL16_FRAMES; f++) lut_or(e0470_gl16v_data, f, 0, from, 1);
+    }
+    for (int v = 1; v < 15; v++)  // grey held: not driven
+        for (int f = 0; f < E0470_GL16_FRAMES; f++)
+            e0470_gl16v_data[f][v][v / 4] &= (uint8_t)~(3u << (6 - 2 * (v % 4)));
+}
+
 /* ---- One potential for the glass / One potential for the glass ---- */
 // P(x) is the net push of the vendor GL16 48 row 15 -> x (action 1 counts +1, action 2 counts -1).
 // Φ = P with Φ(15) = -k: every run-class table drives from -> to with a net push of exactly
@@ -708,6 +756,8 @@ bool e0470_waveform_init(void) {
             }
         }
     }
+
+    e0470_gl16v_build();  // xteink-pokemon
 
     // Run-class tables: built from Φ, and through both gates before any push can use them. These
     // run in every build (no assert) and a failure is returned, so the caller keeps the panel off.

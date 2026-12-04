@@ -423,13 +423,18 @@ bool g_pageTurnReset = false;
 
 bool (*g_onPage)() = nullptr;  // epdiyLcdSetPageTurnResetGate: true while the screen is a book's page
 
+// xteink-pokemon: the vendor's drive (epdiyLcdSetVendorDrive): book pages turn on GL16V and every clean / full
+// refresh runs the manufacturer GC16 (48 phases) instead of the self-built clean table.
+bool g_vendorDrive = false;
+
 const EpdWaveform* waveformFor(EpdiyLcdRefresh mode) {
   if (mode == EpdiyLcdRefresh::TextTurn || mode == EpdiyLcdRefresh::Fast) {
-    // A3R only on a book's page: it is as long as a clean pass, and menus moving a cursor want A3's speed.
+    // A3R / GL16V only on a book's page: menus moving a cursor want A3's speed.
     const bool onPage = g_onPage == nullptr || g_onPage();
+    if (g_vendorDrive && onPage) return &E0470_GL16V_WAVEFORM;
     return g_pageTurnReset && onPage ? &E0470_A3R_WAVEFORM : &E0470_A3_WAVEFORM;
   }
-  return &E0470_CLEAN_WAVEFORM;
+  return g_vendorDrive ? &E0470_FULL_WAVEFORM : &E0470_CLEAN_WAVEFORM;
 }
 
 // 1bpp 页 -> epdiy 4bpp。展开表把调用方的位约定翻成 epdiy 的灰度级；本玻璃实测
@@ -630,7 +635,8 @@ bool pushWith(const EpdWaveform* waveform, enum EpdDrawMode drawMode, bool full,
 #endif
 #endif
   const bool scanFault = err != EPD_DRAW_SUCCESS && noteScanFault(err);
-  g_lastClean = err == EPD_DRAW_SUCCESS && full && waveform == &E0470_CLEAN_WAVEFORM;  // the push again below sets it for itself
+  g_lastClean =
+      err == EPD_DRAW_SUCCESS && full && (waveform == &E0470_CLEAN_WAVEFORM || waveform == &E0470_FULL_WAVEFORM);  // the push again below sets it for itself
   g_baselineKnown = err == EPD_DRAW_SUCCESS;
   if (!g_baselineKnown) ESP_LOGE("EpdiyLcd", "Frame failed (%u); clean retry required", static_cast<unsigned>(err));
   if (turnOff || !g_baselineKnown || g_cfg->powerOffAfterFrame) epd_poweroff();
@@ -922,6 +928,8 @@ void epdiyLcdSetPageTurnResetGate(bool (*onPage)()) { g_onPage = onPage; }
 void epdiyLcdCleanNext() { g_cleanNext.store(true); }
 
 void epdiyLcdSetPageTurnReset(const bool on) { g_pageTurnReset = on; }
+void epdiyLcdSetVendorDrive(const bool on) { g_vendorDrive = on; }
+bool epdiyLcdVendorDrive() { return g_vendorDrive; }
 bool epdiyLcdPageTurnReset() { return g_pageTurnReset; }
 
 bool epdiyLcdSetBlackDepth(const int pushes, int* a3Phases, int* cleanPhases) {

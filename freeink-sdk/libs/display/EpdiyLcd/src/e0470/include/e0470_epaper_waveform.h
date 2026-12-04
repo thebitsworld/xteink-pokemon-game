@@ -92,6 +92,11 @@ extern const EpdWaveform E0470_WAVEFORM;
 /// the vendor's APP_GC16_EVERY.
 extern const EpdWaveform E0470_TEXTTURN_WAVEFORM;
 
+/// xteink-pokemon: the vendor's page turn - the trimmed GL16 (E0470_GL16_FRAMES phases) with black targets driven
+/// black only and black -> black given E0470_GL16V_BLACK_HOLD final black ticks (see e0470_gl16v_build).
+#define E0470_GL16V_BLACK_HOLD 4
+extern const EpdWaveform E0470_GL16V_WAVEFORM;
+
 /// 触摸笔迹跟手用的 8 帧短 DU，走 FAST 扫描（帧周期约 7ms）。
 /// 推动次数按 |to-from| 比例分配，满幅迁移往黑推 7 相、往白推 8 相。
 /// / 8-frame short DU for touch ink, FAST scan (~7 ms/frame). Push count
