@@ -141,6 +141,12 @@ class InputManager {
   // Press edge with the touch-down position normalized in the panel's native
   // frame.
   bool wasTouchPressedAt(float& nx, float& ny) const;
+  // xteink-pokemon (Metalio Plus): the cover keys below the panel held right now, bit COVER_KEY_LEFT (raw X~200,
+  // the vendor's Back) and COVER_KEY_RIGHT (~300, Next). The app maps them to actions (src/platform/PlusFrontKeys);
+  // they are not front buttons (BTN_BACK / BTN_RIGHT), which the button capture task would not see anyway.
+  static constexpr uint8_t COVER_KEY_LEFT = 1u << 0;
+  static constexpr uint8_t COVER_KEY_RIGHT = 1u << 1;
+  uint8_t coverKeyMask() const { return coverKeys; }
   // Off-screen capacitive page keys only; excludes physical buttons sharing
   // BTN_UP/BTN_DOWN. Bit positions match the button indices.
   uint8_t capacitivePageButtonMask() const {
@@ -381,6 +387,7 @@ class InputManager {
   void beginCst816s();
   void pollCst816s(unsigned long now);
   uint8_t cstVirtualButtons = 0;
+  uint8_t coverKeys = 0;  // xteink-pokemon: coverKeyMask
   unsigned long cstLastSample = 0;
   void beginFt5x06();
   void pollFt5x06(unsigned long now);

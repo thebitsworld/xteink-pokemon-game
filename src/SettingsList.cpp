@@ -327,6 +327,17 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
   add(SettingInfo::Enum(StrId::STR_PLUS_SIDE_BUTTONS, &CrossPointSettings::plusSideButtons,
                         {StrId::STR_PLUS_SIDE_PAGE_TURN, StrId::STR_PLUS_SIDE_VOLUME}, "plusSideButtons",
                         StrId::STR_CAT_CONTROLS));
+  add(buildShortcutSetting(StrId::STR_SHORT_PWR_BTN, &CrossPointSettings::plusFrontLeftTap, "plusFrontLeftTap",
+                           ShortcutOptionCatalog::PowerButton));
+  add(buildShortcutSetting(StrId::STR_LONG_PRESS_ACTION, &CrossPointSettings::plusFrontLeftHold, "plusFrontLeftHold",
+                           ShortcutOptionCatalog::PowerButton));
+  add(buildShortcutSetting(StrId::STR_SHORT_PWR_BTN, &CrossPointSettings::plusFrontRightTap, "plusFrontRightTap",
+                           ShortcutOptionCatalog::PowerButton));
+  add(buildShortcutSetting(StrId::STR_LONG_PRESS_ACTION, &CrossPointSettings::plusFrontRightHold, "plusFrontRightHold",
+                           ShortcutOptionCatalog::PowerButton));
+  add(SettingInfo::Enum(StrId::STR_PLUS_HAPTICS, &CrossPointSettings::plusHaptics,
+                        {StrId::STR_OFF, StrId::STR_PLUS_HAPTICS_WEAK, StrId::STR_MEDIUM, StrId::STR_PLUS_HAPTICS_STRONG},
+                        "plusHaptics", StrId::STR_CAT_CONTROLS));
 #endif
 #if CROSSINK_TTS
   // Persisted here, but edited from the reader drawer's Read Aloud Settings.

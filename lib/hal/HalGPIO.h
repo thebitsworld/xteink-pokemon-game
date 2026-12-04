@@ -128,6 +128,10 @@ class HalGPIO {
   bool wasHomeKeyPressed() const;
   bool wasHomeKeyTapped() const;
   bool wasHomeKeyLongPressed() const;
+#if FREEINK_DEVICE_METALIO_PLUS
+  // xteink-pokemon: the Plus cover keys held now (InputManager::coverKeyMask; src/platform/PlusFrontKeys).
+  uint8_t plusCoverKeys() const;
+#endif
   bool wasTouchTap(float& nx, float& ny) const;
   bool wasTouchDown(float& nx, float& ny) const;
   // Raw release edge, reported even when the contact was not a tap (swipe end,
