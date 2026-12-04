@@ -356,6 +356,21 @@ cap, full diacritics, no greeting, CJK only romanised (the UI fonts have no CJK)
   close one clean (~1.5 s), page turn ~0.8 s, clean ~1.4-1.5 s. Not yet judged by eye. If page turns still mix dark
   and faint letters, the next step is measuring (Tenor's L* method with a fixed camera) rather than more guessing:
   fade over minutes after one push, A3 vs clean, top-up off/on.
+- Owner: still uneven. Decisive test (owner's photos, 2026-12-04, same page 145/179): Refresh frequency 1 page (a
+  clean every turn) gave even text; 15 pages after 12-13 A3 turns (no menu opened) gave lighter patches (the top
+  third) and darker ones, and lighter lines where the justification spread the words. So A3 itself: it takes a pixel
+  straight to its level, and the black reached depends on the pixel's history (white, old glyph, grey edge, how
+  often); black depth and top-up only trim it. The menu guess of the previous round was wrong.
+- Fifth round (owner chose A and B):
+  - A: Refresh frequency gains 2 and 3 pages (`REFRESH_2 = 6`, `REFRESH_3 = 7` appended; Plus budget 280 / 420).
+  - B: `E0470_A3R_WAVEFORM` (e0470 `e0470_a3r_build`): every changed pixel runs the clean pass's row (through the
+    far rail first, then to its level), unchanged pixels are held; run class, both gates, as long as the clean pass;
+    host test test_g1 "A3R". Settings > Display > Page turn (Plus, `plusPageTurn`): Fast (A3) / Even ink (A3R,
+    default on this branch). A3R only while the screen is a book's page (`epdiyLcdSetPageTurnResetGate`, PlusClean
+    `onBookPage`: EpubReader / TxtReader / XtcReader / Reader): a first build ran it for every fast push and menus
+    took 1.2-1.5 s per cursor move.
+  - On the unit: page turn by A3R 1.4-1.5 s (A3 0.8 s), menu open in a book 0.77 s (A3), menu close one clean,
+    Home and tabs 0.6-0.8 s. Not yet judged by eye. Flash 94.3%.
 
 ### Web flasher (plan, not started)
 

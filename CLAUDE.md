@@ -15,7 +15,9 @@ is in git history (before 2026-10-08).
   (one push >= 100 per-mille), and the A3 black top-up experiment (n = 2, on in this branch) for text that came out
   fainter where it overlapped the old page. Third round: owner saw black fading back (text redrawn when a menu
   closed is darker than text left alone) -> black depth d = 4 past the black rail (Φ(0) 18 -> 22, DC-balanced, A3
-  still 34 phases, clean 56). Owner still to judge by eye.
+  still 34 phases, clean 56). Fifth round, after the owner's photos proved A3 itself uneven (clean every page =
+  even): A3R page turn (every changed pixel on the clean pass's row, unchanged held; Settings > Display > Page turn,
+  Even ink default, book pages only, ~1.45 s a turn) and Refresh frequency 2 / 3 pages. Owner still to judge by eye.
 - Plus VCOM from the BLE chip: implemented on branch feat/plus-vcom-ble-chip (2026-12-03, home PC, built in WSL
   `~/xpg-plus`; tried on the owner's unit the same day: its BLE chip is firmware V1.00 and answers ERROR - no record,
   1700 fallback stays): what was done and what was seen on the unit is under "Panel VCOM" in
