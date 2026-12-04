@@ -41,7 +41,7 @@ body {
 }
 a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: 3px; }
 a:hover { color: var(--accent); }
-img { max-width: 100%; }
+img { max-width: 100%; height: auto; }
 code, kbd {
   font: 0.88em/1.4 ui-monospace, 'Cascadia Code', Consolas, monospace;
   background: var(--code);
@@ -183,7 +183,7 @@ details[open] summary { margin-bottom: 8px; }
 .feature-list .card ul { padding-left: 18px; margin: 6px 0 0; }
 .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
 .shots figure { margin: 0; }
-.shots img { border: 1px solid var(--line); border-radius: 8px; background: #fff; display: block; }
+.shots img { border: 1px solid var(--line); border-radius: 8px; background: #fff; display: block; width: 100%; height: auto; }
 .shots figcaption { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
 .badge { display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); vertical-align: middle; margin-left: 6px; }
 
