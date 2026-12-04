@@ -4869,7 +4869,7 @@ int PokemonActivity::trainerCardCells(pokemon::PokemonUiRect* cells, const int c
                                                       static_cast<int>(pokemon::PARTY_SIZE), 2,
                                                       HALL_OF_FAME_TILE_HEIGHT)
                     : pokemon::pokemonTrainerCardGrid(cells, capacity, renderer.getScreenWidth(), gridTop, gridBottom,
-                                                      pokemon::GYM_COUNT, 2);
+                                                      pokemon::GYM_COUNT, 2, A(72));
 }
 
 // Trainer Card (replaces the old Badges list): total reading time, one Pokedex
@@ -5694,13 +5694,15 @@ void PokemonActivity::renderRowArt() {
       // stones (BagEvolution's rows) have art to draw here. Zero-count
       // stones are filtered from the list (Stage 19 follow-up), so the row
       // index isn't the stone slot directly - map it back first.
-      const int itemSize = A(32);
+      // Item files are small: on the Plus a box twice their size, so PokemonArt draws them at x2.
+      const int itemSize = inkUiTheme().ppi >= 280 ? std::min(A(64), rowHeight_ - 4) : 32;
       pokemon::drawPokemonItemArt(renderer, static_cast<pokemon::EvolutionItem>(evolutionSlot + 1), false,
                                   Rect{listBounds_.x + iconX() + pokemon::pokemonCenteredOffset(A(80), itemSize),
                                        rowY + pokemon::pokemonCenteredOffset(rowHeight_, itemSize), itemSize, itemSize},
                                   false);
     } else if (bagItemId != 0) {
-      const int itemSize = A(32);
+      // Item files are small: on the Plus a box twice their size, so PokemonArt draws them at x2.
+      const int itemSize = inkUiTheme().ppi >= 280 ? std::min(A(64), rowHeight_ - 4) : 32;
       pokemon::drawPokemonBagItemArt(
           renderer, bagItemId,
           Rect{listBounds_.x + iconX() + pokemon::pokemonCenteredOffset(A(80), itemSize),
