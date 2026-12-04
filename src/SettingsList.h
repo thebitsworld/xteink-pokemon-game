@@ -623,7 +623,7 @@ inline constexpr size_t BLUETOOTH_SETTINGS_COUNT = 1;
 inline constexpr size_t BLUETOOTH_SETTINGS_COUNT = 0;
 #endif
 #if FREEINK_DEVICE_METALIO_PLUS
-inline constexpr size_t PLUS_SETTINGS_COUNT = 4;  // standby before power off, speaker volume, side keys, page turn (SettingsList.cpp)
+inline constexpr size_t PLUS_SETTINGS_COUNT = 3;  // standby before power off, speaker volume, side keys (SettingsList.cpp)
 #else
 inline constexpr size_t PLUS_SETTINGS_COUNT = 0;
 #endif
@@ -1095,9 +1095,6 @@ inline std::vector<SettingInfo> buildGroupedDisplaySettingsList(const std::vecto
   }
   displaySettings.push_back(SettingInfo::Action(StrId::STR_SCREEN_CALIBRATION, SettingAction::ScreenCalibration));
   addDisplaySetting(StrId::STR_REFRESH_FREQ);
-#if FREEINK_DEVICE_METALIO_PLUS
-  addDisplaySetting(StrId::STR_PLUS_PAGE_TURN);
-#endif
   addDisplaySetting(StrId::STR_READER_DARK_MODE);
   addDisplaySetting(StrId::STR_SUNLIGHT_FADING_FIX);
 

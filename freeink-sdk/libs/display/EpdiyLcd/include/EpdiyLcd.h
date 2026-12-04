@@ -219,26 +219,6 @@ void epdiyLcdSetBigCleanGate(bool (*gate)());
 /// The next Fast / TextTurn push runs the clean pass over the whole panel instead (xteink-pokemon: a menu over the book
 /// just closed). A Half / Full push meanwhile also takes it.
 void epdiyLcdCleanNext();
-/// xteink-pokemon: Fast / TextTurn pushes run A3R (e0470: every changed pixel through the far rail, then to its level;
-/// unchanged held) instead of A3. Even blacks whatever a pixel went through before, at the clean pass's length; plain
-/// text on white does not flash, grey edges and glyphs over old glyphs blink. Off = A3. Only while
-/// `onPage` (epdiyLcdSetPageTurnResetGate) says the screen is a book's page, so menus keep A3's speed.
-void epdiyLcdSetPageTurnReset(bool on);
-void epdiyLcdSetPageTurnResetGate(bool (*onPage)());
-bool epdiyLcdPageTurnReset();
-/// xteink-pokemon: the vendor's drive - every partial push (book pages, menus, tab switches) runs the manufacturer GL16
-/// with black targets driven black and black -> black reinforced (E0470_GL16V_WAVEFORM), a big push no longer forces a
-/// clean pass, and clean / full refreshes run the manufacturer GC16 48. Takes precedence over epdiyLcdSetPageTurnReset.
-void epdiyLcdSetVendorDrive(bool on);
-bool epdiyLcdVendorDrive();
-/// Experiment (xteink-pokemon): A3 re-drives a black pixel that stays black with `pushes` white then `pushes` black
-/// pushes (net 0, so the Φ gate still holds), so black text that overlaps the old page's black is as fresh as new
-/// text. 0 = held, as built. Rebuilds the table and re-runs its gates; returns the A3 phase count, 0 when refused (the
-/// held table is back). The caller keeps every push out meanwhile (render lock).
-int epdiyLcdSetA3BlackTopup(int pushes);
-/// xteink-pokemon: pushes past the black rail for A3 and the clean pass (e0470_set_black_depth), DC-balanced: black ends
-/// deeper and holds longer, each table a few phases longer. False when refused (previous tables back). Render lock.
-bool epdiyLcdSetBlackDepth(int pushes, int* a3Phases, int* cleanPhases);
 /// The weight of the last push, the residue since the last clean pass and how many pushes the rule above turned clean.
 void epdiyLcdDirt(uint32_t* lastWeightPermille, uint32_t* dirtPermille, uint32_t* autoCleans);
 

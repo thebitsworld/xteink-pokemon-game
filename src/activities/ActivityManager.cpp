@@ -688,11 +688,6 @@ void ActivityManager::processPendingActivities() {
         stackActivities.pop_back();
         mappedInput.setMenuMode(currentActivity->usesMenuButtonOrientation());
         restoredActivityNeedsRender = true;
-        // xteink-pokemon: Metalio Plus - back on the page after a menu over it (drawer from the bottom, panel from the
-        // top, chapters...): the page is redrawn with the clean pass, else the text the menu covered comes back
-        // freshly black beside text that has faded since its own push (owner, 2026-12-04).
-        if (currentActivity->isReaderActivity()) plus_clean::cleanNext();
-
         // A file-transfer child may have released UI fonts. Restore them for
         // any parent (including Settings) before its first measurement/redraw.
         filenameFontSystem.ensureLoaded(renderer);

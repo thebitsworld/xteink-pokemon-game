@@ -683,9 +683,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // xteink-pokemon (Metalio Plus): what the two side keys do in a book: 0 = turn pages (the side-button settings
   // apply), 1 = speaker volume up/down (ReaderButtonShortcuts).
   uint8_t plusSideButtons = 0;
-  // xteink-pokemon (Metalio Plus): how a page turns: 0 = fast (A3, straight to the new level), 1 = even (A3R: every
-  // changed pixel through the far rail first, so blacks stay even page after page; as long as a clean pass).
-  uint8_t plusPageTurn = 1;
   char deskCity[48] = "";          // weather place by name; empty = locate by IP
   uint8_t deskAirQuality = 1;      // AQI / PM2.5 on the weather card
   char deskPcAddress[64] = "";     // PC agent "host:port"; empty = find it by mDNS

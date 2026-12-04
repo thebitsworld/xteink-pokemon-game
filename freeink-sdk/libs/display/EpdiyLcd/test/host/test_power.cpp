@@ -41,13 +41,11 @@ int esp_rom_printf(const char* format, ...) {
 const EpdDisplay_t E0470_DISPLAY = {1216, 684, 8, 20, nullptr};
 const EpdWaveform E0470_A3_WAVEFORM = {};
 const EpdWaveform E0470_CLEAN_WAVEFORM = {};
-const EpdWaveform E0470_A3R_WAVEFORM = {};
+const EpdWaveform E0470_GL16V_WAVEFORM = {};
 const EpdWaveform E0470_FULL_WAVEFORM = {};
 static bool g_waveformOk = true;
 bool e0470_waveform_init(void) { return g_waveformOk; }
 int e0470_a3_probe_black_extra(int) { return 0; }
-int e0470_a3_set_black_topup(int) { return 0; }
-int e0470_set_black_depth(int, int*, int*) { return 0; }
 int e0470_clean_probe_black_extra(int) { return 0; }
 void epd_set_board(const EpdBoardDefinition* b) { g_board = b; }
 bool epd_init(const EpdBoardDefinition* b, const EpdDisplay_t*, enum EpdInitOptions) {
@@ -174,15 +172,15 @@ static void refreshProfiles(const uint8_t* page) {
     bool full;
   };
   const Want table[] = {
-      {freeink::EpdiyLcdRefresh::Fast, MODE_GL16, &E0470_A3_WAVEFORM, false},
-      {freeink::EpdiyLcdRefresh::TextTurn, MODE_GL16, &E0470_A3_WAVEFORM, false},
+      {freeink::EpdiyLcdRefresh::Fast, MODE_GL16, &E0470_GL16V_WAVEFORM, false},
+      {freeink::EpdiyLcdRefresh::TextTurn, MODE_GL16, &E0470_GL16V_WAVEFORM, false},
       // xteink-pokemon: Half cleans the whole panel too (it used to cover only the changed lines and left ghosts).
-      {freeink::EpdiyLcdRefresh::Half, MODE_GC16, &E0470_CLEAN_WAVEFORM, true},
-      {freeink::EpdiyLcdRefresh::Full, MODE_GC16, &E0470_CLEAN_WAVEFORM, true},
+      {freeink::EpdiyLcdRefresh::Half, MODE_GC16, &E0470_FULL_WAVEFORM, true},
+      {freeink::EpdiyLcdRefresh::Full, MODE_GC16, &E0470_FULL_WAVEFORM, true},
   };
   // The first push after begin is blind (nothing names the glass): it clears, then runs Full.
   CHECK(freeink::epdiyLcdDraw(page, freeink::EpdiyLcdRefresh::Fast, false));
-  CHECK(g_lastWaveform == &E0470_CLEAN_WAVEFORM && g_lastFull);
+  CHECK(g_lastWaveform == &E0470_FULL_WAVEFORM && g_lastFull);
   for (const Want& w : table) {
     CHECK(freeink::epdiyLcdDraw(page, w.profile, false));
     CHECK(g_lastMode == w.mode);
@@ -205,9 +203,9 @@ static void refreshProfiles(const uint8_t* page) {
   const Want4 table4[] = {
       {freeink::EpdiyLcdGray::Gl16, MODE_GL16, &E0470_FULL_WAVEFORM, false, false},
       {freeink::EpdiyLcdGray::Gc16, MODE_GC16, &E0470_FULL_WAVEFORM, true, false},
-      {freeink::EpdiyLcdGray::TextTurn, MODE_GL16, &E0470_A3_WAVEFORM, false, false},
-      {freeink::EpdiyLcdGray::Clean, MODE_GC16, &E0470_CLEAN_WAVEFORM, true, false},
-      {freeink::EpdiyLcdGray::TextCut, MODE_GL16, &E0470_A3_WAVEFORM, false, true},
+      {freeink::EpdiyLcdGray::TextTurn, MODE_GL16, &E0470_GL16V_WAVEFORM, false, false},
+      {freeink::EpdiyLcdGray::Clean, MODE_GC16, &E0470_FULL_WAVEFORM, true, false},
+      {freeink::EpdiyLcdGray::TextCut, MODE_GL16, &E0470_GL16V_WAVEFORM, false, true},
   };
   for (size_t i = 0; i < sizeof(fb4); ++i) fb4[i] = static_cast<uint8_t>(i * 7);
   for (const Want4& w : table4) {
@@ -259,9 +257,9 @@ static void wake(const uint8_t* page) {
   CHECK(g_pushes == pushes && g_clears == clears);
   CHECK(memcmp(g_back, g_fb, sizeof(g_back)) == 0);  // the rebuilt frame is the old image
   CHECK(freeink::epdiyLcdDraw(page, freeink::EpdiyLcdRefresh::Full, false));
-  CHECK(g_lastWaveform == &E0470_A3_WAVEFORM && g_lastMode == MODE_GL16 && !g_lastFull && g_clears == clears);
+  CHECK(g_lastWaveform == &E0470_GL16V_WAVEFORM && g_lastMode == MODE_GL16 && !g_lastFull && g_clears == clears);
   CHECK(freeink::epdiyLcdDraw(sleepScreen, freeink::EpdiyLcdRefresh::Full, false));
-  CHECK(g_lastWaveform == &E0470_CLEAN_WAVEFORM && g_lastFull);  // only the first push
+  CHECK(g_lastWaveform == &E0470_FULL_WAVEFORM && g_lastFull);  // only the first push
   freeink::epdiyLcdWakeCounts(&blind, &mismatch);
   CHECK(blind == 1 && mismatch == 0);
   // Every push writes the record twice: the claim dropped before the scan, the new CRC after.
@@ -284,7 +282,7 @@ static void wake(const uint8_t* page) {
   CHECK(mismatch == 1 && blind == 1);
   CHECK(freeink::epdiyLcdDraw(page, freeink::EpdiyLcdRefresh::Fast, false));
   freeink::epdiyLcdWakeCounts(&blind, &mismatch);
-  CHECK(g_clears == clears + 1 && blind == 2 && g_lastWaveform == &E0470_CLEAN_WAVEFORM && g_lastFull);
+  CHECK(g_clears == clears + 1 && blind == 2 && g_lastWaveform == &E0470_FULL_WAVEFORM && g_lastFull);
 
   // A push that fails leaves no claim: after it, even the right frame is not taken, and it is not
   // counted as a rebuild that did not match (nothing was recorded to match).
@@ -366,12 +364,12 @@ static void doorAfterWake(const uint8_t* page) {
   CHECK(wakeTakes(plus, page));
   CHECK(freeink::epdiyLcdDraw4bpp(fb4, freeink::EpdiyLcdGray::Gl16, false));
   CHECK(freeink::epdiyLcdDraw(page, freeink::EpdiyLcdRefresh::Full, false));
-  CHECK(g_lastWaveform == &E0470_CLEAN_WAVEFORM && g_lastFull);
+  CHECK(g_lastWaveform == &E0470_FULL_WAVEFORM && g_lastFull);
   CHECK(wakeTakes(plus, page));
   CHECK(freeink::epdiyLcdDraw4bpp(fb4, freeink::EpdiyLcdGray::Clean, false));
-  CHECK(g_lastWaveform == &E0470_A3_WAVEFORM && g_lastMode == MODE_GL16 && !g_lastFull);
+  CHECK(g_lastWaveform == &E0470_GL16V_WAVEFORM && g_lastMode == MODE_GL16 && !g_lastFull);
   CHECK(freeink::epdiyLcdDraw4bpp(fb4, freeink::EpdiyLcdGray::Clean, false));
-  CHECK(g_lastWaveform == &E0470_CLEAN_WAVEFORM && g_lastFull);
+  CHECK(g_lastWaveform == &E0470_FULL_WAVEFORM && g_lastFull);
   freeink::epdiyLcdEnd();
   memset(nvs_stub(), 0, sizeof(*nvs_stub()));
 }
@@ -404,7 +402,7 @@ static void wakeRtc(const uint8_t* page) {
   CHECK(wakeTakes(plus, S));
   CHECK(g_pushes == pushes && g_clears == clears);
   CHECK(freeink::epdiyLcdDraw(page, freeink::EpdiyLcdRefresh::Full, false));
-  CHECK(g_lastWaveform == &E0470_A3_WAVEFORM && g_lastMode == MODE_GL16 && !g_lastFull && g_clears == clears);
+  CHECK(g_lastWaveform == &E0470_GL16V_WAVEFORM && g_lastMode == MODE_GL16 && !g_lastFull && g_clears == clears);
 
   // A push after the seal withdraws it.
   CHECK(freeink::epdiyLcdDraw(S, freeink::EpdiyLcdRefresh::Full, false));
@@ -455,7 +453,7 @@ static void scanRetry(const uint8_t* page) {
   int p = g_pushes;
   g_failScans = 1, g_underrunRow = 7;
   CHECK(freeink::epdiyLcdDraw(page, freeink::EpdiyLcdRefresh::Fast, false));
-  CHECK(g_pushes == p + 2 && g_lastWaveform == &E0470_CLEAN_WAVEFORM && g_lastFull && !g_railsUp);
+  CHECK(g_pushes == p + 2 && g_lastWaveform == &E0470_FULL_WAVEFORM && g_lastFull && !g_railsUp);
   CHECK(freeink::epdiyLcdLastClean());  // the push retried after a short scan runs the real clean table: the layer
                                        // above knows (N297)
   freeink::epdiyLcdWakeCounts(&blind1, &mis);
