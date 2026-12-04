@@ -1883,8 +1883,10 @@ constexpr BoardProfile METALIO_PLUS = {
     // 1870.7 mAh). 100 kHz = metalio_plus::I2C_HZ (the PCF8563 fails near 400 kHz).
     {0, 1, 100000, 0x55, 0, 0, GaugeType::Bq27220, 1871},
     NO_MIC,
-    // xteink-pokemon: SC7A20H accelerometer at 0x19 (0x18 tried too) on the shared bus.
-    {0, 1, 100000, 0x51, 0, 0x19, 0, RtcType::Pcf8563, ImuType::Sc7a20h},
+    // xteink-pokemon: SC7A20H accelerometer at 0x19 (0x18 tried too) on the shared bus. Its X axis points to the
+    // portrait top edge and Y to the right edge (owner's unit 2026-12-04: upright ax +0.99, upside down -0.98), so
+    // swap X/Y for the board frame (HalTiltSensor: ax = right edge, ay = top edge).
+    {0, 1, 100000, 0x51, 0, 0x19, 0, RtcType::Pcf8563, ImuType::Sc7a20h, true},
     1.5f};  // uiScale: 297 PPI touch - the 1.2 of the ~230 PPI touch boards, scaled to the same finger size
 
 // --- Onyx Picco / BOOX Tiles — ESP32-S3 (16MB flash, 8MB octal PSRAM), SSD1677/2677 ---
