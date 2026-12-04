@@ -423,6 +423,8 @@ async function runPlus(port, device, fw) {
     if (state.action === 'backup') {
       await loader.runStub();
       await backupFlash(loader, mac, device.id);
+      log(t('restart.unit'));
+      await plusWatchdogReset(loader); // the unit would otherwise wait in the ROM loader until Power is held
       return t('backup.done');
     }
 
@@ -464,6 +466,8 @@ async function runPlus(port, device, fw) {
 
     if ($('#do-backup').checked) {
       await loader.runStub();
+      // The stub starts from its own flash parameters: tell it the size again before it writes.
+      await setRomFlashSize(loader, PLUS.flashBytes);
       await backupFlash(loader, mac, device.id);
     }
     await quietRtcWatchdog(loader);

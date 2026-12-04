@@ -48,7 +48,7 @@ const EN = {
   'backup.start': 'Backing up {size}. Keep the cable in and the page open; this takes a while.',
   'backup.progress': 'Backing up, about {minutes} min left',
   'backup.saved': 'Backup saved as {name} (SHA-256 {sha}…). Keep it somewhere safe.',
-  'backup.done': 'Backup finished. Nothing was written to the reader.',
+  'backup.done': 'Backup finished. Nothing was written to the reader. If it does not start by itself, unplug the cable, hold Power for 10 seconds, then press it once.',
   // flasher: chip and security
   'chip.wrong': 'The reader on the cable has an {found}, but {device} uses an {chip}. Check the model you picked.',
   'chip.unknown': 'unknown chip',
@@ -123,7 +123,7 @@ const VI = {
   'backup.start': 'Đang sao lưu {size}. Giữ nguyên cáp và đừng đóng trang; việc này mất khá lâu.',
   'backup.progress': 'Đang sao lưu, còn khoảng {minutes} phút',
   'backup.saved': 'Đã lưu bản sao lưu thành {name} (SHA-256 {sha}…). Hãy cất nó ở nơi an toàn.',
-  'backup.done': 'Sao lưu xong. Không có gì được ghi vào máy đọc.',
+  'backup.done': 'Sao lưu xong. Không có gì được ghi vào máy đọc. Nếu máy không tự khởi động, rút cáp, giữ nút nguồn 10 giây rồi bấm nguồn một lần.',
   'chip.wrong': 'Máy đọc đang cắm dùng chip {found}, nhưng {device} dùng chip {chip}. Hãy kiểm tra lại dòng máy đã chọn.',
   'chip.unknown': 'không rõ',
   'security.unreported': '(Chip không báo cờ bảo mật của nó.)',
