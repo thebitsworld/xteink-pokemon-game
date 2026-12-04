@@ -7,8 +7,10 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-04, v2.2.0 + unreleased Inkdex UI)
 
-- DONE 2026-12-04, owner: "much better, even" (Page turn = "Vendor GL16", branch feat/plus-gl16-pageturn, not merged;
-  default still Even ink / A3R - owner to decide the default and whether A3R goes). Was NEXT: fix uneven text on the Plus - page turns on the real GL16 trimmed to
+- DONE 2026-12-04 (branch feat/plus-gl16-pageturn, not merged/pushed): the Plus drives GL16V (manufacturer GL16,
+  black reinforced) for every partial push and GC16 48 for cleans; A3/A3R, the Page turn setting and the screen-change
+  clean are gone (owner: text even, tabs smooth, no ghost). The "HANDOFF ... Plus screen quality" bullet below is
+  history now. Was NEXT: fix uneven text on the Plus - page turns on the real GL16 trimmed to
   37 ticks with black drives for 0->0 (as the vendor, Mikeung and bartiprime do) and full GC16 48 every N turns, with a
   switch to A/B against A3/A3R. Research, file refs and the ordered plan: docs/development/metalio-e-ink4-plus.md
   "Uneven text". Features to borrow from other Metalio firmwares: docs/development/inkdesk-backlog.md section 5.
