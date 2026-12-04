@@ -2318,25 +2318,40 @@ void loop() {
 #if CROSSINK_SERIAL_INPUT && CROSSINK_APP_CAP_TOUCH
   // Test builds: a host tap at a screen point, turned back into the panel's normalized coordinates
   // (the inverse of GfxRenderer::tapToLogical).
-  if (usbResult == UsbSerialFileTransfer::ProcessResult::TapRequested) {
-    const auto& tap = UsbSerialFileTransfer::tapRequest();
+  // Screen point -> normalized panel point.
+  const auto panelPoint = [](const int x, const int y, float& nx, float& ny) {
     const float w = renderer.getDisplayWidth(), h = renderer.getDisplayHeight();
-    float px = tap.x, py = tap.y;
+    float px = x, py = y;
     switch (renderer.getOrientation()) {
       case GfxRenderer::Portrait:
-        px = tap.y, py = h - 1 - tap.x;
+        px = y, py = h - 1 - x;
         break;
       case GfxRenderer::PortraitInverted:
-        px = w - 1 - tap.y, py = tap.x;
+        px = w - 1 - y, py = x;
         break;
       case GfxRenderer::LandscapeClockwise:
-        px = w - 1 - tap.x, py = h - 1 - tap.y;
+        px = w - 1 - x, py = h - 1 - y;
         break;
       default:
         break;
     }
-    gpio.injectTouchTap((px + 0.5f) / w, (py + 0.5f) / h);
+    nx = (px + 0.5f) / w;
+    ny = (py + 0.5f) / h;
+  };
+  if (usbResult == UsbSerialFileTransfer::ProcessResult::TapRequested) {
+    const auto& tap = UsbSerialFileTransfer::tapRequest();
+    float nx = 0, ny = 0;
+    panelPoint(tap.x, tap.y, nx, ny);
+    gpio.injectTouchTap(nx, ny);
     logSerial.printf("KEY_OK:TAP %d,%d\n", tap.x, tap.y);
+  }
+  if (usbResult == UsbSerialFileTransfer::ProcessResult::SwipeRequested) {
+    const auto& sw = UsbSerialFileTransfer::swipeRequest();
+    float a = 0, b = 0, c = 0, d = 0;
+    panelPoint(sw.x1, sw.y1, a, b);
+    panelPoint(sw.x2, sw.y2, c, d);
+    gpio.injectTouchSwipe(a, b, c, d);
+    logSerial.printf("KEY_OK:SWIPE %d,%d,%d,%d\n", sw.x1, sw.y1, sw.x2, sw.y2);
   }
 #endif
   if (usbResult == UsbSerialFileTransfer::ProcessResult::ScreenshotRequested) {

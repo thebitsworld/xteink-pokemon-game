@@ -941,6 +941,7 @@ ProcessResult handleCommand() {
 
 KeyRequest lastKeyRequest;
 TapRequest lastTapRequest;
+SwipeRequest lastSwipeRequest;
 
 ProcessResult handleLine() {
   lineBuffer[lineBufferPos] = '\0';
@@ -1086,6 +1087,18 @@ ProcessResult handleLine() {
     if (!end || *end != ',') return ProcessResult::None;
     lastTapRequest.y = static_cast<int>(strtol(end + 1, nullptr, 10));
     return ProcessResult::TapRequested;
+  }
+  if (strncmp(lineBuffer, "CMD:SWIPE:", 10) == 0) {
+    int v[4] = {};
+    const char* p = lineBuffer + 10;
+    for (int i = 0; i < 4; ++i) {
+      char* end = nullptr;
+      v[i] = static_cast<int>(strtol(p, &end, 10));
+      if (!end || end == p || (i < 3 && *end != ',')) return ProcessResult::None;
+      p = end + 1;
+    }
+    lastSwipeRequest = {v[0], v[1], v[2], v[3]};
+    return ProcessResult::SwipeRequested;
   }
 #endif
   return ProcessResult::None;
@@ -1241,5 +1254,6 @@ ProcessResult process(bool allowed) {
 
 const KeyRequest& keyRequest() { return lastKeyRequest; }
 const TapRequest& tapRequest() { return lastTapRequest; }
+const SwipeRequest& swipeRequest() { return lastSwipeRequest; }
 
 }  // namespace UsbSerialFileTransfer

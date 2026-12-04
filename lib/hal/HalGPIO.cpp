@@ -192,6 +192,8 @@ bool HalGPIO::isToggleSwitchOn() const { return inputMgr.isToggleSwitchOn(); }
 
 void HalGPIO::update() {
 #if CROSSINK_SERIAL_INPUT && CROSSINK_APP_CAP_TOUCH
+  injectedSwipeNow = injectedSwipePending;
+  injectedSwipePending = false;
   if (injectedTapPhase != 0) {
     injectedTapPhase = injectedTapPhase == 1 ? 2 : 0;
   } else if (injectedTapPending) {
@@ -324,6 +326,13 @@ void HalGPIO::injectTouchTap(const float nx, const float ny) {
   injectedTapY = ny;
   injectedTapPending = true;
 }
+void HalGPIO::injectTouchSwipe(const float nxStart, const float nyStart, const float nxEnd, const float nyEnd) {
+  injectedSwipe[0] = nxStart;
+  injectedSwipe[1] = nyStart;
+  injectedSwipe[2] = nxEnd;
+  injectedSwipe[3] = nyEnd;
+  injectedSwipePending = true;
+}
 #else
 #define INJECTED_TAP_AT(phase)
 #endif
@@ -340,7 +349,7 @@ bool HalGPIO::wasTouchDown(float& nx, float& ny) const {
 
 bool HalGPIO::wasTouchReleased() const {
 #if CROSSINK_SERIAL_INPUT
-  if (injectedTapPhase == 2) return true;
+  if (injectedTapPhase == 2 || injectedSwipeNow) return true;
 #endif
   return inputMgr.wasTouchReleased();
 }
@@ -370,12 +379,21 @@ unsigned long HalGPIO::lastTouchHeldMs() const {
 }
 
 bool HalGPIO::wasSwipe(float& nxStart, float& nyStart, float& nxEnd, float& nyEnd) const {
+#if CROSSINK_SERIAL_INPUT
+  if (injectedSwipeNow) {
+    nxStart = injectedSwipe[0];
+    nyStart = injectedSwipe[1];
+    nxEnd = injectedSwipe[2];
+    nyEnd = injectedSwipe[3];
+    return true;
+  }
+#endif
   return inputMgr.wasSwipe(nxStart, nyStart, nxEnd, nyEnd);
 }
 
 bool HalGPIO::wasTouchActivity() const {
 #if CROSSINK_SERIAL_INPUT
-  if (injectedTapPhase != 0) return true;
+  if (injectedTapPhase != 0 || injectedSwipeNow) return true;
 #endif
   return inputMgr.wasTouchActivity();
 }

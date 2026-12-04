@@ -8,6 +8,7 @@ Buttons: BACK CONFIRM LEFT RIGHT UP DOWN POWER PAGEBACK PAGEFORWARD.
 A script is a list of steps separated by ';':
     KEY[:ms]        press a button (hold for ms; a held Left/Right changes tab on the new UI)
     tap:X,Y         tap the touch screen at a screen point (touch readers; X,Y as in the screenshot)
+    swipe:X1,Y1,X2,Y2  a swipe between two screen points (one released flick; CMD:SWIPE)
     wait:ms         pause
     shot:NAME       screenshot to OUTDIR/NAME.png (serial_screenshot.py does the decoding)
 
@@ -51,9 +52,9 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     for step in filter(None, (s.strip() for s in args.script.split(";"))):
         name, _, value = step.partition(":")
-        if name == "tap":
+        if name in ("tap", "swipe"):
             with open_port(args.port) as link:
-                link.write(f"CMD:TAP:{value}\n".encode())
+                link.write(f"CMD:{name.upper()}:{value}\n".encode())
                 link.flush()
                 deadline, seen = time.time() + 2.0, b""
                 while time.time() < deadline and b"KEY_OK" not in seen:
