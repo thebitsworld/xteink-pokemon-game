@@ -5,10 +5,38 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. The long session-by-session narrative it used to hold
 is in git history (before 2026-10-08).
 
-## Where things stand (2026-12-03, v2.2.0 + unreleased Inkdex UI)
+## Where things stand (2026-12-04, v2.2.0 + unreleased Inkdex UI)
 
-- Plus ghosting (2026-12-04): fixed on branch feat/plus-clean-refresh (local, test build on the owner's unit, not
-  merged): Half cleans the whole panel, Home after a book is a clean, an automatic clean from the residue the A3 turns
+- **HANDOFF (2026-12-04, home PC): Plus screen quality, in progress.** Merged into main (feat/plus-clean-refresh)
+  and on the owner's unit as a test build (`CROSSINK_SERIAL_INPUT=1`). State:
+  - Done and kept: Half = clean over the whole panel; clean on screen changes (Home after a book, menu/tab switches
+    outside a book, a menu over the book closing); automatic clean from the A3 residue (budget = Refresh frequency x
+    140 per-mille; the reader's own every-N clean is off on the Plus); Refresh frequency 2 / 3 pages; TPS65185
+    kick-back measurement (owner's unit 1680 mV: VCOM is not the cause) and thermistor logging (28-33 C).
+  - Proven (owner's photos 2026-12-04): a clean every page gives even text; A3 page turns give darker and fainter
+    patches after a dozen turns, whatever the black depth and top-up. Cause: A3 goes straight to the new level, the
+    black reached depends on the pixel's history.
+  - **Open, waiting for the owner's eye:** Settings > Display > Page turn = "Even ink" (A3R, default on): every changed
+    pixel runs the clean pass's row, unchanged pixels held, book pages only, ~1.45 s a turn (A3 0.8 s). Ask: are
+    pages even after 10-15+ turns; is the blink of grey edges / glyphs over old glyphs acceptable; is 1.45 s
+    acceptable. If yes: keep A3R as the default and drop the experiments it makes useless (A3 black top-up
+    `kA3BlackTopup`, maybe black depth 8 -> lower to win back clean time: clean is 64 phases at d 8, 50 at d 0;
+    measure by eye first). If no: options are a shorter A3R (fewer pushes past the rails), or Fast + Refresh 2 / 3.
+  - Release builds: `[EPDD]` and the CMD:VCOMMEASURE / VCOM / CLEAN / A3TOPUP / BLACKDEPTH serial commands exist only
+    in `CROSSINK_SERIAL_INPUT` builds. CHANGELOG has no entry for any of this yet.
+  - How it was tested: build in WSL `~/xpg-plus` (sync: `git fetch /mnt/c/projects/metalio-reader/pokemon-src <branch>`),
+    `PLATFORMIO_CORE_DIR=~/.platformio-s31 PLATFORMIO_BUILD_FLAGS=-DCROSSINK_SERIAL_INPUT=1 ~/.venv-pio620/bin/pio run -e
+    pokemon-metalio-plus`, flash with `scripts/metalio_plus/flash_plus.py --port COM9 flash <dir> --backup
+    C:\Users\quang\plus-backup\plus-backup-2026-12-03.bin` (the owner's unit, MAC 1c:29:04:d5:3a:be, on this PC COM9;
+    the unit drops off USB in standby - ask the owner to wake it), drive it with `scripts/dev/serial_drive.py`
+    (keys, taps, raw CMD lines over one open port, keeps the log). After a flash the unit may resume the book or start
+    at Home: check the first lines before scripting keys.
+  - Host tests: `freeink-sdk/libs/display/EpdiyLcd/test/host/run.sh` stops at test_virtual_panel (stubs lack
+    `epd_scan_lock`, as on main before this work); everything before it passes (55 ok).
+    `BoardConfig/test/host/run_metalio_plus.sh` does not build (FrontlightDuty.h gone) - run its file without the two
+    frontlight tests; `BoardMetalioPlus/test/host/run.sh` lacks `gpio_set_pull_mode` in its stubs. All three were so
+    before this work; fixing the stubs is a small separate job.
+- Plus ghosting history (2026-12-04, rounds 1-5, merged): Half cleans the whole panel, Home after a book is a clean, an automatic clean from the residue the A3 turns
   leave (budget = Refresh frequency x 140 per-mille), kick-back measurement (1680 mV on the owner's unit, so VCOM is
   not the cause) and the TPS65185 thermistor logged (28-30 C). Analysis, numbers and what is left: "Ghosting" and
   "Panel VCOM" in docs/development/metalio-e-ink4-plus.md. Second round: a clean on tab/menu switches outside a book
