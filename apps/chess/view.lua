@@ -42,7 +42,9 @@ local function flipped() return S.vsDevice() and S.human == C.BLACK end
 
 function V.boardRect()
     local top = contentTop() + 40
-    local cell = math.min((S.w - 16) // 8, (S.h - S.m.button_hints_height - 44 - top) // 8)
+    -- 8 px a side on the X3/X4; the theme's margin on a wider screen.
+    local side = S.w > 600 and 2 * (S.m.content_side_padding or 8) or 16
+    local cell = math.min((S.w - side) // 8, (S.h - S.m.button_hints_height - 44 - top) // 8)
     return { x = (S.w - 8 * cell) // 2, y = top, cell = cell }
 end
 
@@ -109,7 +111,7 @@ function V.draw()
                 true)
     if S.touch then
         smudge.rounded_rect(bx, top, 80, 34, 6, false, 2)
-        smudge.text(bx + 40, top + 6, "Menu", "ui12", "bold", "center", true)
+        smudge.text(bx + 40, top + (34 - smudge.line_height("ui12")) // 2, "Menu", "ui12", "bold", "center", true)
     end
     local B = V.boardRect()
     local s = B.cell

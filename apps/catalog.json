@@ -19,7 +19,7 @@
     {
       "id": "wordle",
       "name": "Wordle",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "author": "Mumfee",
       "description": "5-letter word deduction game with on-screen keyboard",
       "files": [
@@ -48,7 +48,7 @@
     {
       "id": "sudoku",
       "name": "Sudoku",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "author": "Mumfee",
       "description": "Classic 9x9 Sudoku logic puzzle with puzzle generator",
       "files": [
@@ -211,7 +211,7 @@
     {
       "id": "minesweeper",
       "name": "Minesweeper",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "xteink-pokemon-game",
       "description": "Clear the field without digging up a mine. Three sizes, best times, hold to flag",
       "files": [
@@ -256,7 +256,7 @@
     {
       "id": "solitaire",
       "name": "Solitaire",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "xteink-pokemon-game",
       "description": "Klondike solitaire, draw one or three, with undo and your game kept for later",
       "files": [
@@ -415,7 +415,7 @@
     {
       "id": "chess",
       "name": "Chess",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "author": "xteink-pokemon-game",
       "description": "Full chess rules against the device at three levels or a friend, with take-backs and saved games",
       "files": [

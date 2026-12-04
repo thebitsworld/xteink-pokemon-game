@@ -190,7 +190,7 @@ function on_draw()
             end
             local val = b[idx]
             if val > 0 then
-                smudge.text(x + math.floor(cSize / 2), y + math.floor(cSize / 2) - 14,
+                smudge.text(x + math.floor(cSize / 2), y + (cSize - smudge.line_height(0)) // 2,
                             tostring(val), 0, init_b[idx], "center", true)
             end
         end
@@ -218,7 +218,7 @@ function on_draw()
         local full = (k <= 9 and digit_count(k) >= 9)
         if full and not focused then smudge.rect_dither(x + 3, y + 3, kw - 6, kh - 6, false) end
         local label = (k == 10) and "X" or tostring(k)
-        smudge.text(x + math.floor(kw / 2), y + math.floor(kh / 2) - 14, label, 0, true, "center", not focused)
+        smudge.text(x + math.floor(kw / 2), y + (kh - smudge.line_height(0)) // 2, label, 0, true, "center", not focused)
     end
 
     -- Action buttons: New Game (row 10), Hint (row 11)
@@ -230,11 +230,11 @@ function on_draw()
 
     local ngSel = (row == 10 and not picker)
     smudge.rect(ngx, by, bw, bh, ngSel)
-    smudge.text(ngx + math.floor(bw / 2), by + 10, "New Game", 10, true, "center", not ngSel)
+    smudge.text(ngx + math.floor(bw / 2), by + (bh - smudge.line_height(10)) // 2, "New Game", 10, true, "center", not ngSel)
 
     local hSel = (row == 11 and not picker)
     smudge.rect(hx, by, bw, bh, hSel)
-    smudge.text(hx + math.floor(bw / 2), by + 10, "Hint", 10, true, "center", not hSel)
+    smudge.text(hx + math.floor(bw / 2), by + (bh - smudge.line_height(10)) // 2, "Hint", 10, true, "center", not hSel)
 
     -- Difficulty Modal Dialog (Faithful reproduction of SudokuActivity.h)
     if picker then

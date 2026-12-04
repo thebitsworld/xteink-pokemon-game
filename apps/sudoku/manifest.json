@@ -1,7 +1,7 @@
 {
   "id": "sudoku",
   "name": "Sudoku",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "author": "Mumfee",
   "description": "Classic 9x9 Sudoku logic puzzle with puzzle generator",
   "entry": "main.lua"
