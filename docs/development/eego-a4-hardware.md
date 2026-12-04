@@ -5,6 +5,9 @@ parent: Development
 
 # EEGO Reader A4
 
+> Upstream CrossInk page, kept for reference: this fork builds only the `pokemon-*` environments, so the
+> environments named here are not in its `platformio.ini`.
+
 CrossInk uses the existing FreeInk SDK EEGO A4 profile: ESP32-S3 N16R8
 (16 MB DIO flash and 8 MB OPI PSRAM), 768 × 552 UC8279C display, GSLX680
 touch, two page buttons, Power, PCF8563 clock, and a dedicated HSPI SD card.

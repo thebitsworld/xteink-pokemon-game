@@ -1,5 +1,10 @@
 # Scalable fonts on X4 Classic, X4 Pro, and Sticky
 
+> **Not in this firmware.** This page describes upstream CrossInk. The Xteink Pokémon firmware is built without
+> scalable fonts on every reader (X3/X4, X4 Pro, X4 Classic, Metalio E-INK4 Plus): `.ttf`/`.otf` files, TTF Rendering,
+> Publisher fonts and the UI Fallback Font are compiled out. Its built-in font is Noto Sans Regular and Bold at fixed
+> sizes (italics draw upright), and extra fonts come as `.cpfont` packs: see [SD Card Fonts](./sd-card-fonts.md).
+
 On the X4 Classic, X4 Pro, and Sticky, CrossInk's built-in fonts (Bitter and
 Lexend Deca) are scalable, so you can pick any size from 8 to 22 pt. You can also
 add your own static TrueType (`.ttf`) and OpenType (`.otf`) fonts. These

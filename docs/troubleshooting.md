@@ -21,16 +21,17 @@ This document shows common issues and possible solutions while using the device 
 
 **Solutions:**
 
-1. Verify both devices are on the correct network (it must be a 2.4 GHz network; 5 GHz is not supported)
+1. Check that **Settings > System > Wi-Fi** is on. When it is off, the reader does not start Wi-Fi at all (File Transfer, updates, downloads, Desk's weather and Ask AI all need it)
+2. Verify both devices are on the correct network (it must be a 2.4 GHz network; 5 GHz is not supported)
    - Check your computer/phone Wi-Fi settings
    - In **Join a Network** mode, your computer/phone and CrossInk must be on the same Wi-Fi network
    - In **Create Hotspot** mode, your computer/phone must be connected to the `CrossPoint-Reader` hotspot
-2. Double-check the IP address
+3. Double-check the IP address
    - Make sure you typed it correctly
    - Include `http://` at the beginning
    - If `http://crosspoint.local/` does not work, type the numeric address shown on the reader instead
-3. Try disabling VPN if you're using one
-4. Some networks have "client isolation" enabled, which stops devices on the same Wi-Fi from talking to each other. Use **Create Hotspot** mode or ask your network administrator
+4. Try disabling VPN if you're using one
+5. Some networks have "client isolation" enabled, which stops devices on the same Wi-Fi from talking to each other. Use **Create Hotspot** mode or ask your network administrator
 
 ### Connection Drops or Times Out
 

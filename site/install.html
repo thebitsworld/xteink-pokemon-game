@@ -76,27 +76,27 @@
       <div class="card"><h3>Back up / Restore</h3><p>Saves the whole 16 MB flash to a file, or writes such a file back to the same unit (checked by its MAC address).</p></div>
     </div>
     <h3>About the backup</h3>
-    <p>The screen's calibration (VCOM) is written at the factory into the Plus's Bluetooth chip, not into its flash. A full install therefore loses nothing the reader needs to show a good picture, and the backup is optional.</p>
+    <p>The screen's calibration (VCOM) is written at the factory into the Plus's Bluetooth chip, not into its flash. A full install therefore loses nothing the reader needs to show a good picture, and the backup is optional. Some units' chips carry no such record: on those, <b>Settings → Display → Screen Calibration → Panel VCOM</b> measures the value (or takes the number printed on the panel's label) and keeps it.</p>
     <p>But the backup is the <b>only</b> way back to the stock Metalio firmware: Metalio publishes no download of it. If you skip it you accept that you cannot return to stock from this page. Keep the <code>.bin</code> and its <code>.sha256</code> file somewhere safe.</p>
     <h3>Before you flash</h3>
     <ul>
       <li>Bring the Plus to its Home screen and leave it alone. A restart while it reads the SD card can leave the card unanswered until you take it out and put it back.</li>
       <li>If the unit goes into standby, its USB port disappears: wake it and connect again.</li>
-      <li>After a full install, set up Wi-Fi again in <b>Settings → System → Wi-Fi</b>.</li>
+      <li>After a full install, set up Wi-Fi again in <b>Settings → System → Wi-Fi Networks</b>. If you had set <b>Panel VCOM</b> (Settings → Display → Screen Calibration), set it again too.</li>
     </ul>
 
     <h2 id="sd-card">From an SD card</h2>
     <p>For a reader that already runs this firmware, CrossInk or CrossPoint. It also works on USB-locked readers.</p>
     <ol class="steps">
       <li>Download the <code>.bin</code> for your model (see <a href="#downloads">Downloads</a>).</li>
-      <li>Put it in the <b>root</b> of the SD card. Power the reader off and use a card reader, or on the X4 Pro use <b>USB Drive</b>, or send it with <b>File Transfer</b> from a browser.</li>
+      <li>Put it in the <b>root</b> of the SD card. Power the reader off and use a card reader, or on the X4 Pro, X4 Classic or Metalio Plus use <b>USB Drive</b>, or send it with <b>File Transfer</b> from a browser.</li>
       <li>Do not format the card and do not delete or replace any folder: your books, settings and Pokémon save live there.</li>
       <li>On the reader open <b>Settings → System → SD Card Firmware Update</b>, pick the file and confirm.</li>
       <li>Keep only one firmware <code>.bin</code> on the card afterwards, so you never pick an old one by mistake.</li>
     </ol>
 
     <h2 id="wifi">Over Wi-Fi</h2>
-    <p>Once this firmware runs: <b>Settings → System → Updates → Check for Updates</b>. The reader finds the newest release for its own model, downloads it and restarts.</p>
+    <p>Once this firmware runs: <b>Settings → System → Check for Updates</b>. The reader finds the newest release for its own model, downloads it and restarts.</p>
     <p class="muted">Coming from plain CrossInk or CrossPoint, Wi-Fi updates look at those projects' releases. Do one SD-card install first; after that Wi-Fi updates find this firmware's releases.</p>
 
     <h2 id="artwork">Pokémon artwork</h2>
@@ -128,7 +128,7 @@
         <tr><td>Xteink X3 or X4</td><td><a href="https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-x3-x4-firmware-latest.bin">xteink-pokemon-x3-x4-firmware-latest.bin</a></td></tr>
         <tr><td>Xteink X4 Pro</td><td><a href="https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-x4-pro-firmware-latest.bin">xteink-pokemon-x4-pro-firmware-latest.bin</a></td></tr>
         <tr><td>Xteink X4 Classic</td><td><a href="https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-x4-classic-firmware-latest.bin">xteink-pokemon-x4-classic-firmware-latest.bin</a></td></tr>
-        <tr><td>Metalio E-Ink4 Plus</td><td>Through the <a href="flash.html?device=metalio-plus">web flasher</a> (it needs the bootloader and partition table too)</td></tr>
+        <tr><td>Metalio E-Ink4 Plus</td><td>First install through the <a href="flash.html?device=metalio-plus">web flasher</a> (it needs the bootloader and partition table too). For an SD-card update of a Plus already running this firmware: <a href="https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-metalio-plus-firmware-latest.bin">xteink-pokemon-metalio-plus-firmware-latest.bin</a></td></tr>
       </tbody>
     </table></div>
     <p>Every release also has a <code>SHA256SUMS.txt</code> to check the download against, and older versions are on the <a href="https://github.com/thebitsworld/xteink-pokemon-game/releases">releases page</a>.</p>

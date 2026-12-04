@@ -62,6 +62,7 @@ Everything since 2.2.0.
 - Labels, titles, chips and move names fit their room instead of being cut; Nidoran's gender sign no longer shows twice.
 - Desk: Back closes Desk at once, even during a slow connection; the PC page's network arrows are drawn.
 - Metalio Plus: pictures in books were drawn in the wrong place; USB Drive stayed on "connected" when the cable was pulled without ejecting.
+- Metalio Plus: a clock that had stopped runs again once you sync the date and time, and a misread of the clock no longer gives an impossible date.
 - Today shows the weather Desk just fetched when you come back from Apps (it waited for a restart).
 
 ## [2.2.0] - 2026-11-26

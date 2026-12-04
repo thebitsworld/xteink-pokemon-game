@@ -2,7 +2,8 @@
 
 > Adapted from [CrossSmudge](https://github.com/Mumfee/CrossSmudge)'s developer guide (MIT licensed).
 > The app engine and the apps in this folder come from CrossSmudge; apps written for it run here
-> unchanged. Differences in this firmware: the built-in typeface is Noto Sans (`noto10`...`noto16`; `lexend*` and `bitter*` names draw with it);
+> unchanged. Differences in this firmware: the built-in typeface is Noto Sans (`noto10`...`noto16`; `lexend*` and `bitter*` names draw with it),
+> with no italic faces (italic draws upright), and on the Metalio Plus an app gets the X3/X4 font sizes;
 > `smudge.write_file()`/`smudge.delete_file()` only reach the app's own folder and its saved-data
 > folder; touch long presses arrive as `on_touch(x, y, "long_press")`; and scripts are loaded
 > without their debug info (line numbers, local names), which saves about a quarter of an app's
@@ -47,7 +48,7 @@ This firmware features a lightweight, sandboxed **Lua 5.4** application engine t
 
 - **Engine:** Sandboxed Lua 5.4 runtime embedded within the firmware.
 - **Location on Device:** `/.crosspoint/apps/<app_id>/`.
-- **Dynamic Discovery:** The firmware discovers all installed applications on SD card startup and populates the **Applications** menu automatically.
+- **Dynamic Discovery:** The firmware discovers all installed applications on SD card startup and populates the **Apps** tab automatically.
 - **Zero-Flash Iteration:** Changes made to Lua scripts or assets on the SD card take effect immediately the next time the app is launched.
 
 ---
@@ -89,12 +90,12 @@ The `manifest.json` file describes your application to the firmware, the App Sto
 | Field | Type | Description |
 | :--- | :--- | :--- |
 | `id` | string | Unique identifier matching folder name (`[a-z0-9_-]+`). |
-| `name` | string | User-facing display title shown in the Applications menu. |
+| `name` | string | User-facing display title shown on the app's tile in the Apps tab. |
 | `version` | string | Semantic version (e.g. `"1.0.0"`). |
 | `author` | string | Creator name or handle. |
 | `description`| string | One-sentence summary displayed in the App Store / Web Viewer. |
 | `entry` | string | Entry point script filename (default: `"main.lua"`). |
-| `devices` | array of strings | Optional. The readers the app is made for, by the names `smudge.get_device()` returns: `"x3"` (the X3/X4 firmware, 75 KB for Lua), `"x4pro"`, `"x4"`, `"sticky"`. Without it the app runs on every reader. An app that does not fit the X3 lists `["x4pro"]`: the App Store does not offer it elsewhere, and Applications shows it as "Not for this reader". Repeat the list in the app's `catalog.json` entry. |
+| `devices` | array of strings | Optional. The readers the app is made for, by the names `smudge.get_device()` returns: `"x3"` (the X3/X4 firmware, 75 KB for Lua), `"x4pro"`, `"x4"`, `"sticky"`. Without it the app runs on every reader. An app that does not fit the X3 lists `["x4pro"]`: the App Store does not offer it elsewhere, and the Apps tab shows its tile struck through, and it does not open. Repeat the list in the app's `catalog.json` entry. |
 
 ---
 
@@ -270,7 +271,7 @@ The firmware standardizes button names across all hardware variations:
 - **`smudge.random(min, max)`**  
   Returns a random integer between `min` and `max`.
 - **`smudge.exit()`**  
-  Closes the application and returns to the Applications menu.
+  Closes the application and returns to the Apps tab.
 - **`smudge.has_guide()`** / **`smudge.open_guide()`**  
   `has_guide()` returns whether the app ships a guide (see [How to play guides](#how-to-play-guides)).
   `open_guide()` shows it over the app once the current callback returns, and returns `false` when
@@ -291,7 +292,10 @@ The firmware includes high-quality embedded anti-aliased bitmap fonts:
   - `"ui12"`: 12pt prominent font (headings, cards, menu items)
   - `"noto10"` ... `"noto16"`: Noto Sans at that size (also the built-in reader font)
   - `"reader"`: Default user-selected reader font
-- **Styles:** `"regular"`, `"bold"`
+- **Styles:** `"regular"`, `"bold"` (`"italic"` and `"bold_italic"` are accepted but draw upright: the built-in
+  font has no italic faces)
+- On the Metalio Plus, `"small"`, `"ui10"`, `"ui12"`, `"noto10"` and `"noto12"` are drawn at the X3/X4 pixel sizes,
+  so an app's layout looks the same as on the X3/X4.
 
 #### Functions:
 - **`smudge.text(x, y, text, [font], [style], [align], [color])`**  
@@ -356,7 +360,7 @@ All shape drawing functions support a customizable line **thickness** (stroke wi
 ### Hardware Queries & Utilities
 
 - **`smudge.has_touch()`** *(or `smudge.has_touchscreen()`)*  
-  Returns `true` if the current device has hardware touchscreen support (e.g. Seeed reTerminal Sticky, Xteink X4 Pro), or `false` on button-only devices (e.g. Xteink X3/X4).
+  Returns `true` if the current device has hardware touchscreen support (e.g. Xteink X4 Pro, Metalio E-INK4 Plus), or `false` on button-only devices (e.g. Xteink X3/X4).
 - **`smudge.get_battery()`** *(or `smudge.battery()`)*  
   Returns the current battery level as an integer percentage (`0`–`100`).
 - **`smudge.get_device()`**  
@@ -444,8 +448,8 @@ Any extra assets (like `.txt`, `.json`, `.raw` sprites, or level definitions) pl
 
 A game can ship a short guide: `guide.md` in its folder, and optionally `guide.vi.md`, shown
 instead when the reader's language is Vietnamese. List them in the catalog's `files`. The firmware
-shows it page by page: from the app's **?** in Applications (tap it on the X4 Pro, hold Select on
-the row on the X3/X4) and from inside the app with `smudge.open_guide()`. The shared start menu
+shows it page by page: from the app's **?** on its tile in the Apps tab (tap it on touch readers, hold Select on
+the tile on the X3/X4) and from inside the app with `smudge.open_guide()`. The shared start menu
 (`menu.lua` in the games here) adds a **How to play** button above Exit by itself.
 
 The viewer understands a small part of Markdown: a first `# Title` (it goes in the header), `##`
@@ -577,7 +581,7 @@ end
 ## Testing & Installing Apps
 
 ### Method 1: Web Viewer (Drag-and-Drop)
-1. On your device, open **Web Transfer** (or enable Wi-Fi).
+1. On your device, open **File Transfer** (Library tab > More).
 2. On your PC, navigate to `http://<device-ip>/applications`.
 3. Drag and drop your application folder or `.zip` package directly onto the browser window.
 4. Your application will appear immediately in the installed applications list!
@@ -585,7 +589,7 @@ end
 ### Method 2: Direct SD Card Copy / USB Drive Mode
 1. Connect your device via USB Drive mode or insert the SD card into your PC.
 2. Copy your application folder into `/.crosspoint/apps/<app_id>/`.
-3. Eject the drive. Open **Applications** on your device to launch!
+3. Eject the drive. Open the **Apps** tab on your device to launch!
 
 ### Method 3: In the Native Simulator
 1. Place your application folder inside `apps/<app_id>/` in the repository (and mirror it to `fs_/.crosspoint/apps/<app_id>/`).
@@ -600,7 +604,7 @@ end
    SMUDGE_X3_CONSTRAINTS=1 .pio/build/pokemon-simulator-X3/program
    ```
    This clamps the host Lua heap to the exact **75 KB hardware DRAM limit** of the ESP32-C3. If your script or assets exceed 75 KB, the simulator will raise an out-of-memory error immediately, allowing you to catch and fix memory bloat before flashing to physical devices.
-4. Open **Applications** from the simulator home menu to test keyboard inputs, button mappings, touch gestures, and rendering instantly.
+4. Open the **Apps** tab in the simulator to test keyboard inputs, button mappings, touch gestures, and rendering instantly.
 
 ---
 
@@ -625,7 +629,7 @@ SMUDGE_X3_CONSTRAINTS=1 .pio/build/pokemon-simulator-X3/program
 Verify:
 1. The app launches without out-of-memory errors.
 2. Navigating through all menus, screens, and gameplay loops does not leak memory.
-3. Exiting back to the Applications menu works smoothly.
+3. Exiting back to the Apps tab works smoothly.
 
 ### Step 3: Add to `apps/catalog.json`
 Open [`apps/catalog.json`](./catalog.json) and add an entry under the `"apps"` array:

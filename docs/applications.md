@@ -7,7 +7,7 @@ nav_order: 1.4
 
 Besides the Pokémon game, the firmware can run small games and utilities written in
 [Lua](https://www.lua.org/). They live on the SD card, so installing, updating or removing one
-never needs a firmware update. Open them from **Home > Applications**.
+never needs a firmware update. Open them from the **Apps** tab.
 
 The app engine comes from [CrossSmudge](https://github.com/Mumfee/CrossSmudge) (MIT licensed), so
 apps written for CrossSmudge run here unchanged. The App Store offers: Minesweeper, Connect Four
@@ -17,7 +17,10 @@ Hearts, Tide & Paper (a card game of pairs and sets), Hex, Go, Chess, Xiangqi (C
 Bazaar (a trading card game), Whodunit (logic-grid murder mysteries),
 the party games Mind Dial, Forehead and Inner Circle (for a group around one reader),
 Cult Ledger (a solo card game), Toy Front (a strategy game of toy armies),
-2048, Blackjack, Sudoku, Block Drop, Wordle, Dice and the Codex deckbuilder - and some tools:
+2048, Blackjack, Sudoku, Block Drop, Wordle, Dice and the Codex deckbuilder; Caro (gomoku), Reversi, Dots and
+Boxes, Patience (FreeCell and Spider), Logic Puzzles (Hashi, Lights Out, Slitherlink, Kakuro, Light Up), Code
+Breaker, Backgammon, Nine Men's Morris, Mancala, the Vietnamese games O An Quan, Tien Len, Phom, Sam Loc, Co Ganh and
+Co Up (hidden xiangqi), and Hexland (a hex-island trading game, X4 Pro only) - and some tools:
 Calculator; Notes for tick lists, which keeps each list as a plain text file in
 `/.crosspoint/apps-data/notes/` so you can also write lists on a computer and copy them over;
 Water Tracker (a daily drinking goal); Stopwatch (with laps); Hourglass (a countdown timer); and
@@ -33,7 +36,8 @@ came.
 There are three ways to install an app. Each app is a folder holding a `manifest.json`, its Lua
 scripts, and optionally an `icon.raw` icon.
 
-1. **App Store (Wi-Fi):** in **Applications > App Store**, connect to Wi-Fi, pick an app and choose
+1. **App Store (Wi-Fi):** open the **Store** on the Apps tab (a button beside the title on touch
+   readers, the **App Store** tile at the end on button readers), connect to Wi-Fi, pick an app and choose
    **Install app**. Installed apps can be upgraded, reinstalled or uninstalled from the same page.
    The store lists the apps in this repository's [`apps/`](../apps/) folder
    (`apps/catalog.json`), downloaded from GitHub.
@@ -50,21 +54,24 @@ saved data in `apps-data/`, the list settings in `apps-settings.bin`, and the Ap
 
 ## Using apps
 
-- **Applications** first lists what is built into the firmware - the **Pokémon** game, **Game
-  Boy** (X4 Pro; see [Game Boy](gameboy.md)) and **Photo Slideshow** - then every installed app
-  with its icon, version and author, followed by **App Store** and **App Settings**. App Settings
-  sorts the installed apps alphabetically or by how often each one is used. Each built-in entry
-  disappears when its switch under Settings > System > Features is off; with Applications
-  switched off, the Pokémon game and the slideshow are on Home instead.
+- The **Apps** tab shows a grid of tiles: what is built into the firmware - **Desk**, **Photo Slideshow**,
+  **Plugins** (when switched on in Settings > System > Plugins) and on the Plus the **AI assistant** - then every
+  installed app with its icon. On the X4 Pro a **Game Boy** card sits above the grid (see
+  [Game Boy](gameboy.md)). The Pokémon game has its own tab. The **Store** and **App Settings** are buttons
+  beside the title on touch readers and the last tiles on button readers. App Settings sorts the installed
+  apps alphabetically or by how often each one is used. Settings > System > Features switches the Pokémon
+  game, the Lua apps and the slideshow on or off. On button readers Left/Right and Up/Down move through the
+  tiles; a held side key pages through them.
 - Inside an app, the buttons (or touch) do whatever the app says in its button hints; **Back**
   usually saves and leaves the app.
-- **How to play:** a game with a guide shows a **?** at the end of its row. Tap it (X4 Pro) or
-  hold **Select** on the row (X3/X4) to read the guide; most games also have a **How to play**
+- **How to play:** a game with a guide shows a **?** on its tile. Tap it (touch readers) or
+  hold **Select** on the tile (X3/X4) to read the guide; most games also have a **How to play**
   button in their start menu, and Back from the guide returns to the game. Guides are in English,
   and in Vietnamese when the reader's language is Vietnamese.
 - If an app's script fails, the reader shows an **Application Error** screen with the message
-  instead of crashing; press Back to return to the list.
-- Each app runs with at most 75 KB of memory. Apps keep their own saved data, separate from your
+  instead of crashing; press Back to return to the Apps tab.
+- Each app runs with at most 75 KB of memory on the X3/X4 (2 MB on readers with PSRAM: X4 Pro, X4 Classic,
+  Metalio Plus). Apps keep their own saved data, separate from your
   books and your Pokémon save.
 
 ## Writing apps
@@ -76,7 +83,9 @@ manifest format, the `icon.raw` format, the lifecycle callbacks (`on_init`, `on_
 Differences in this firmware:
 
 - The built-in typeface is Noto Sans: `noto10` ... `noto16` name its sizes, and the `lexend*` and `bitter*`
-  names (fonts this firmware no longer carries) draw with it too.
+  names (fonts this firmware no longer carries) draw with it too. It has no italic faces: italic text draws
+  upright. On the Metalio Plus apps get the same font sizes as on the X3/X4, so their layouts match.
+- The apps' own screens are in English only (guides can also come in Vietnamese).
 - `smudge.write_file()` and `smudge.delete_file()` only work inside the app's own folder and its
   saved-data folder, and `smudge.save()`/`smudge.load()` keys cannot contain a path, so an app
   cannot change your books, your Pokémon save or other apps.

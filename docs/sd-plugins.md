@@ -12,7 +12,7 @@ phone or computer. Each plugin has its own setup instructions.
 ## Enable plugins
 
 1. Open **Settings > System > Plugins** and choose **Enabled**.
-2. Return to **Home** and open **Plugins**.
+2. Open the **Plugins** tile on the **Apps** tab.
 
 Plugins are off on a fresh installation. If you upgrade with plugins already
 on your SD card, they may already be enabled.
@@ -21,7 +21,7 @@ on your SD card, they may already be enabled.
 
 Plugin Hub lets you discover, install, and update plugins.
 
-1. Open **Home > Plugins** and select **Plugin Hub**.
+1. Open **Apps > Plugins** and select **Plugin Hub**.
 2. Choose **Download**, then connect to Wi-Fi when asked.
 3. Wait for the download to finish, then return to the plugin list and open
    **Plugin Hub**.
@@ -39,7 +39,7 @@ install a plugin manually.
    example, a plugin named `my-library` goes in `/plugins/my-library/`.
 3. Keep the files directly inside that folder. Avoid an extra folder layer
    such as `/plugins/my-library/my-library/`.
-4. Safely eject the card, put it back in the reader, and open **Home > Plugins**.
+4. Safely eject the card, put it back in the reader, and open **Apps > Plugins**.
 
 `/.crosspoint/plugins/` and `/.plugins/` are also supported. Use just one copy
 of each plugin. If duplicates exist, the reader prefers `.crosspoint/plugins`,
@@ -54,7 +54,7 @@ if its on-reader download is unavailable.
 
 ### On the reader
 
-Open **Home > Plugins** and select a plugin that offers an on-reader catalog.
+Open **Apps > Plugins** and select a plugin that offers an on-reader catalog.
 Connect to Wi-Fi if asked, then browse and download from its lists. Some
 catalogs also offer search or several collections to choose from.
 
@@ -64,7 +64,7 @@ phone or computer. If a code expires, start sign-in again.
 
 ### On your phone or computer
 
-1. Open **Home > File Transfer > Join a Network** on the reader.
+1. Open **Library > More > File Transfer > Join a Network** on the reader.
 2. Connect your phone or computer to the same Wi-Fi network.
 3. Open the web address shown on the reader.
 4. Look for the plugin in **Settings** or **File Manager**, as directed by its
@@ -76,7 +76,7 @@ entry does not open a catalog on the reader; use its browser page instead.
 Some plugins work in the background after setup and have no catalog to open.
 
 Downloaded books appear in their chosen folder. If a book is missing from
-Library, choose **Refresh Library** or look in **Browse Files**.
+Library, look for it in **Library > More > Folders**.
 
 ## Update, disable, or remove a plugin
 
@@ -85,7 +85,7 @@ Library, choose **Refresh Library** or look in **Browse Files**.
   personal plugin settings before replacing files yourself.
 - **Disable all plugins:** Choose **Disabled** in **Settings > System > Plugins**.
   This stops plugin features and background activity while keeping their files.
-- **Remove one plugin:** In **Home > Plugins**, highlight it and hold **Confirm**
+- **Remove one plugin:** In **Apps > Plugins**, highlight it and hold **Confirm**
   for about one second, or touch and hold its row. Choose **Uninstall** and
   confirm. This deletes that plugin's folder and everything inside it, including
   settings and sign-in details stored there. Books saved elsewhere stay on the
@@ -112,7 +112,7 @@ the time, connect it to Wi-Fi and try opening the book again.
 
 | Problem | What to try |
 | --- | --- |
-| **Plugins** is missing from Home | Enable it in **Settings > System > Plugins**. |
+| **Plugins** is missing from the Apps tab | Enable it in **Settings > System > Plugins**. |
 | A manually copied plugin is missing | Check the folder location, unzip the download, and remove any extra folder layer. Reopen Plugins. The list supports up to 16 plugins. |
 | A plugin appears but does not open | Check whether it is web-only or works in the background. Follow its setup instructions in the browser. |
 | Sign-in fails or expires | Check your account details and restart sign-in. Approve a new code before it expires. |

@@ -7,6 +7,11 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-04, v2.2.0 + unreleased Inkdex UI)
 
+- State at the end of 2026-12-04: everything below is merged into main and pushed (no local-only branch has work
+  left; feat/* branches are merged copies). The owner's Plus runs main with the RTC fix (flashed over COM7 on the
+  first dev machine), Panel VCOM 1680 mV measured. Docs, site and CHANGELOG [Unreleased] were brought in line with
+  the code the same evening. Next release not scheduled: tag only when the owner says so.
+
 - DONE 2026-12-04 evening (main): owner's list. X3 base smoke route rewritten for the Inkdex Settings (passes end to
   end); simulators on our crossink-simulator fork (auto-rotate stub, 5217ecc); Desk PC page = fullest drives first +
   "+N drives" (agent sends `disk_total`); Panel VCOM calibration (Screen calibration > Panel VCOM, Plus only;
@@ -18,20 +23,20 @@ is in git history (before 2026-10-08).
   BoardConfig and BoardMetalioPlus host scripts. Seen while fixing them: the GL16V and GC16 48 tables are not
   DC-balanced (the chain test only prints it); `Fixture.InputArrivingDuringColdRasterStopsBeforeNextGlyph` is flaky
   under load.
-- DONE 2026-12-04 (main, pushed, not flashed): font cut (owner's choice). Built-in Noto Sans is
+- DONE 2026-12-04 (main, pushed, on the owner's Plus): font cut (owner's choice). Built-in Noto Sans is
   Regular + Bold 10-16 pt (italics gone: book italics draw upright unless an SD font is used); the Plus keeps
   14/16 only plus its notoui set (no Noto 8/10/12; Tiny/Small read at 14, Lua noto10/12 -> INK_UI_10/12).
   NOTOSANS_*_FONT_ID hash Regular+Bold (computed in Python, LF-normalised, as build-font-ids.sh would).
   Flash: Plus 87.4%, X4 Pro 89.3%, X3 91.6%, X4 Classic 84.4%. Measure fonts per ELF: `nm -S`, symbols
   `_ZL<n><face>Bitmaps/Glyphs/...`.
-  X3 sim smoke: --lua-apps, --home-navigation, --pokemon pass; the base route still fails at the old Settings step.
-- SD-card fonts of our own (2026-12-04, branch feat/plus-fonts, local, not pushed): the firmware downloads from the
+  X3 sim smoke: base route, --lua-apps, --home-navigation, --pokemon all pass.
+- SD-card fonts of our own (2026-12-04, merged into main and pushed): the firmware downloads from the
   release-only repo thebitsworld/xteink-pokemon-fonts (FONT_DOWNLOAD_BASE_URL in FontDownloadActivity.h), release
   `sd-fonts-m1-b4`. sd-fonts.yaml `size_profiles.plus` = 16-32 pt: each family is built once at the union of sizes,
   fonts.json/<Family>.zip = X3/X4 8-20 pt, fonts-plus.json/<Family>-plus.zip = Plus (FONT_MANIFEST_NAME;
   SD_FONT_RANGE_PLUS forced, the range setting hidden on the Plus). The Fonts workflow (release-fonts.yml, by hand)
   builds and uploads with secret FONTS_REPO_TOKEN; the Site workflow copies both catalogs to site/fonts/ for
-  site/fonts.html (device picker, search, ZIP links). Repo created 2026-12-04 (public, README only); the release token FONTS_REPO_TOKEN is the owner's to add. Plus build with the change: flash 95.7%.
+  site/fonts.html (device picker, search, ZIP links). Repo created 2026-12-04 (public, README only); the release token FONTS_REPO_TOKEN is the owner's to add.
   A Plus family is 12-20 MB (Literata 16-32 pt: 20 MB, 1.3-4.2 MB a size; its ZIP 5.8 MB),
   an X4 family 5-10 MB (Literata 8.8 MB). Font build checked in WSL (Literata, 53 s). Never publish Bookerly (Amazon's).
 - DONE 2026-12-04 (main, pushed): Plus UI review of the Pokemon screens and Lua games. Pokemon: x2 sprites/art
@@ -76,51 +81,26 @@ is in git history (before 2026-10-08).
   - Library scans only `/book` or `/books` (and subfolders, depth 5) when the card has one, else the whole card,
     every reader (`library::libraryScanRoot()`, used by `buildLibraryIndex` for "/").
 
-- DONE 2026-12-04 (branch feat/plus-gl16-pageturn, not merged/pushed): the Plus drives GL16V (manufacturer GL16,
+- DONE 2026-12-04 (merged into main and pushed): the Plus drives GL16V (manufacturer GL16,
   black reinforced) for every partial push and GC16 48 for cleans; A3/A3R, the Page turn setting and the screen-change
-  clean are gone (owner: text even, tabs smooth, no ghost). The "HANDOFF ... Plus screen quality" bullet below is
-  history now. Was NEXT: fix uneven text on the Plus - page turns on the real GL16 trimmed to
+  clean are gone (owner: text even, tabs smooth, no ghost). History: before it the plan was fix uneven text on the Plus - page turns on the real GL16 trimmed to
   37 ticks with black drives for 0->0 (as the vendor, Mikeung and bartiprime do) and full GC16 48 every N turns, with a
   switch to A/B against A3/A3R. Research, file refs and the ordered plan: docs/development/metalio-e-ink4-plus.md
   "Uneven text". Features to borrow from other Metalio firmwares: docs/development/inkdesk-backlog.md section 5.
   Bookerly .cpfont 8-40 pt is on the Plus card (/.fonts/Bookerly); source TTFs and the .cpfont set live in the
   untracked fonts/ folder (never git add them).
 
-- **HANDOFF (2026-12-04, home PC): Plus screen quality, in progress.** Merged into main (feat/plus-clean-refresh)
-  and on the owner's unit as a test build (`CROSSINK_SERIAL_INPUT=1`). State:
-  - Done and kept: Half = clean over the whole panel; clean on screen changes (Home after a book, menu/tab switches
-    outside a book, a menu over the book closing); automatic clean from the A3 residue (budget = Refresh frequency x
-    140 per-mille; the reader's own every-N clean is off on the Plus); Refresh frequency 2 / 3 pages; TPS65185
-    kick-back measurement (owner's unit 1680 mV: VCOM is not the cause) and thermistor logging (28-33 C).
-  - Proven (owner's photos 2026-12-04): a clean every page gives even text; A3 page turns give darker and fainter
-    patches after a dozen turns, whatever the black depth and top-up. Cause: A3 goes straight to the new level, the
-    black reached depends on the pixel's history.
-  - **Open, waiting for the owner's eye:** Settings > Display > Page turn = "Even ink" (A3R, default on): every changed
-    pixel runs the clean pass's row, unchanged pixels held, book pages only, ~1.45 s a turn (A3 0.8 s). Ask: are
-    pages even after 10-15+ turns; is the blink of grey edges / glyphs over old glyphs acceptable; is 1.45 s
-    acceptable. If yes: keep A3R as the default and drop the experiments it makes useless (A3 black top-up
-    `kA3BlackTopup`, maybe black depth 8 -> lower to win back clean time: clean is 64 phases at d 8, 50 at d 0;
-    measure by eye first). If no: options are a shorter A3R (fewer pushes past the rails), or Fast + Refresh 2 / 3.
-  - Release builds: `[EPDD]` and the CMD:VCOMMEASURE / VCOM / CLEAN / A3TOPUP / BLACKDEPTH serial commands exist only
-    in `CROSSINK_SERIAL_INPUT` builds. CHANGELOG has no entry for any of this yet.
-  - How it was tested: build in WSL `~/xpg-plus` (sync: `git fetch /mnt/c/projects/metalio-reader/pokemon-src <branch>`),
-    `PLATFORMIO_CORE_DIR=~/.platformio-s31 PLATFORMIO_BUILD_FLAGS=-DCROSSINK_SERIAL_INPUT=1 ~/.venv-pio620/bin/pio run -e
-    pokemon-metalio-plus`, flash with `scripts/metalio_plus/flash_plus.py --port COM9 flash <dir> --backup
-    C:\Users\quang\plus-backup\plus-backup-2026-12-03.bin` (the owner's unit, MAC 1c:29:04:d5:3a:be, on this PC COM9;
-    the unit drops off USB in standby - ask the owner to wake it), drive it with `scripts/dev/serial_drive.py`
-    (keys, taps, raw CMD lines over one open port, keeps the log). After a flash the unit may resume the book or start
-    at Home: check the first lines before scripting keys.
-- Plus ghosting history (2026-12-04, rounds 1-5, merged): Half cleans the whole panel, Home after a book is a clean, an automatic clean from the residue the A3 turns
-  leave (budget = Refresh frequency x 140 per-mille), kick-back measurement (1680 mV on the owner's unit, so VCOM is
-  not the cause) and the TPS65185 thermistor logged (28-30 C). Analysis, numbers and what is left: "Ghosting" and
-  "Panel VCOM" in docs/development/metalio-e-ink4-plus.md. Second round: a clean on tab/menu switches outside a book
-  (one push >= 100 per-mille), and the A3 black top-up experiment (n = 2, on in this branch) for text that came out
-  fainter where it overlapped the old page. Third round: owner saw black fading back (text redrawn when a menu
-  closed is darker than text left alone) -> black depth d = 4 past the black rail (Φ(0) 18 -> 22, DC-balanced, A3
-  still 34 phases, clean 56). Fifth round, after the owner's photos proved A3 itself uneven (clean every page =
-  even): A3R page turn (every changed pixel on the clean pass's row, unchanged held; Settings > Display > Page turn,
-  Even ink default, book pages only, ~1.45 s a turn) and Refresh frequency 2 / 3 pages. Owner still to judge by eye.
-- Plus VCOM from the BLE chip: implemented on branch feat/plus-vcom-ble-chip (2026-12-03, home PC, built in WSL
+- Plus screen quality history (2026-12-04, rounds 1-5, then GL16V above): Half cleans the whole panel, cleans on
+  screen changes, an automatic clean from the A3 residue, A3 black top-up, black depth, A3R "Even ink" page turns -
+  all superseded by GL16V/GC16 48 and removed with the Page turn setting. Analysis and numbers: "Ghosting",
+  "Uneven text" and "Panel VCOM" in docs/development/metalio-e-ink4-plus.md. `[EPDD]` and the CMD:VCOMMEASURE /
+  VCOM / CLEAN serial commands exist only in `CROSSINK_SERIAL_INPUT` builds. Second dev machine (user `quang`, Plus on
+  COM9, backup C:/Users/quang/plus-backup/plus-backup-2026-12-03.bin): build in WSL `~/xpg-plus` with
+  `PLATFORMIO_CORE_DIR=~/.platformio-s31 ~/.venv-pio620/bin/pio run -e pokemon-metalio-plus`
+  (`PLATFORMIO_BUILD_FLAGS=-DCROSSINK_SERIAL_INPUT=1` for a test build). On this machine (VuTQ) the unit is COM7,
+  backup C:/Users/VuTQ/plus-backup/plus-1c2904d53abe.bin. The unit drops off USB in standby - ask the owner to wake
+  it; after a flash it may resume the book or start at Home: check the first lines before scripting keys.
+- Plus VCOM from the BLE chip (2026-12-03, merged; built in WSL
   `~/xpg-plus`; tried on the owner's unit the same day: its BLE chip is firmware V1.00 and answers ERROR - no record,
   1700 fallback stays): what was done and what was seen on the unit is under "Panel VCOM" in
   docs/development/metalio-e-ink4-plus.md. Second dev machine (user `quang`): WSL `~/.venv-pio620` +
@@ -131,7 +111,7 @@ is in git history (before 2026-10-08).
   value, never programmed; NVS has no VCOM key), and this firmware runs the hard-coded fallback 1700 mV
   (`CMD:BOARD`, test builds: "vcom set mv=1700 source=fallback"). Owner's choices: ble_chip outranks the old NVS key;
   cache the value read in NVS so the first frame is right; read-only (never AT+WDATA / AT+FLUSHDATA).
-- Public site + web flasher (2026-12-04, branch feat/flash-site, not merged, not pushed): `site/` = index, install,
+- Public site + web flasher (2026-12-04, merged into main and pushed): `site/` = index, install,
   flash (esptool-js web flasher for X3/X4, X4 Pro, X4 Classic and the Plus: Update / Full install / Restore / Back
   up), locked (USB-locked Xteink: CrossPoint's Unlocker -> CrossInk -> SD update), manual. Static, no build step;
   `node --test site/test/*.test.mjs` (Node 22 takes no directory); preview with `python -m http.server --directory site`. Deployed by

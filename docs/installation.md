@@ -7,34 +7,42 @@ nav_order: 2
 
 ## Supported devices
 
-**Xteink X3**, **Xteink X4**, **Xteink X4 Pro**, and **Xteink X4 Classic**. Do not install
-this firmware on a Sticky, a plain (non-Pokémon) CrossInk device, or any other device.
+**Xteink X3**, **Xteink X4**, **Xteink X4 Pro**, **Xteink X4 Classic** and the **Metalio
+E-INK4 Plus**. Do not install this firmware on a Sticky, a plain (non-Pokémon) CrossInk
+device, or any other device.
 
-Confirmed working on physical hardware on the X3, X4 and X4 Pro, including both locked and
-unlocked devices. The X4 Classic build is new (1.10).
+Confirmed working on physical hardware on the X3, X4, X4 Pro and Metalio Plus, including
+both locked and unlocked Xteink devices. The X4 Classic build has not been tried on a real
+X4 Classic yet.
+
+The easiest route is the [install guide and web flasher](https://inkdex.thebitsworld.com/):
+it installs from the browser over a USB cable and has a guide for USB-locked readers. The
+steps below do the same by hand.
 
 ## Step 1 — Download the right firmware for your device
 
-Firmware comes in three variants:
+Firmware comes in four variants:
 
 | Your device | Download |
 | --- | --- |
 | **Xteink X3 or Xteink X4** | [Latest X3/X4 firmware](https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-x3-x4-firmware-latest.bin) |
 | **Xteink X4 Pro** | [Latest X4 Pro firmware](https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-x4-pro-firmware-latest.bin) |
 | **Xteink X4 Classic** | [Latest X4 Classic firmware](https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-x4-classic-firmware-latest.bin) |
+| **Metalio E-INK4 Plus** | [Web flasher](https://inkdex.thebitsworld.com/flash.html?device=metalio-plus) (see [Metalio E-INK4 Plus](#metalio-e-ink4-plus) below) |
 
 X3 and X4 share one firmware build. X4 Pro and X4 Classic use a different chip (ESP32-S3
 vs. ESP32-C3), and each needs its own build: the X4 Classic has buttons only, no touchscreen
-or frontlight. **Always match the file to your device** — the "latest" links above
-always point at the newest release automatically, so you never need to hunt for a version
-number.
+or frontlight. The Metalio Plus has its own chip and build. **Always match the file to your
+device** — the "latest" links above always point at the newest release automatically, so
+you never need to hunt for a version number.
 
 Prefer to pick an exact version instead of always-latest? Every release on the
 [releases page](https://github.com/thebitsworld/xteink-pokemon-game/releases) lists
-`xteink-pokemon-x3-x4-firmware-v<version>.bin` and
-`xteink-pokemon-x4-pro-firmware-v<version>.bin` and
-`xteink-pokemon-x4-classic-firmware-v<version>.bin` individually, plus a `SHA256SUMS.txt` you
-can check the download against.
+`xteink-pokemon-x3-x4-firmware-v<version>.bin`,
+`xteink-pokemon-x4-pro-firmware-v<version>.bin`,
+`xteink-pokemon-x4-classic-firmware-v<version>.bin` and
+`xteink-pokemon-metalio-plus-firmware-v<version>.bin` individually, plus a `SHA256SUMS.txt`
+you can check the download against.
 
 **You cannot brick your device by picking the wrong file.** Before writing anything, the
 firmware updater checks that the file matches your device's chip and fits the update
@@ -49,7 +57,7 @@ now.
 
 ### Option A — Over Wi-Fi (easiest, no computer needed)
 
-1. On the device, open **Settings → System → Updates → Check for Updates**.
+1. On the device, open **Settings → System → Check for Updates**.
 2. If a newer version is available, follow the on-screen prompt to download and install it.
 
 This checks GitHub directly and always offers the newest release for your exact device —
@@ -58,16 +66,37 @@ there's nothing to download by hand.
 ### Option B — From an SD card (works without Wi-Fi)
 
 1. Download the `.bin` file for your device (see Step 1) onto a computer.
-2. Get the SD card out of the device — power it off first, or on X4 Pro use
-   **Home → File Transfer → USB Drive** to access the card without removing it (eject the
-   drive from your computer before unplugging it; the reader restarts to Home once it's
-   safely ejected).
+2. Get the SD card out of the device — power it off first, or on the X4 Pro, X4 Classic
+   or Metalio Plus use [USB Drive](#usb-drive) to reach the card without removing it.
 3. Copy the `.bin` file to the root of the SD card. **Do not format the card or touch any
    existing folder** — your books, settings, reading progress, and Pokémon save all stay
    exactly where they are.
 4. Return the card to the device (or reconnect it) and power it back on.
 5. Open **Settings → System → SD Card Firmware Update**, pick the `.bin` file you just
    copied, and confirm.
+
+### Metalio E-INK4 Plus
+
+The Plus installs over the USB cable with the
+[web flasher](https://inkdex.thebitsworld.com/flash.html?device=metalio-plus):
+
+- **Full install** the first time, from Metalio's own firmware or any other: it writes the
+  bootloader, the partition table and the app, and clears saved Wi-Fi networks and settings.
+- **Update** for a Plus that already runs this firmware: it writes only the app and keeps
+  your settings. Wi-Fi updates (Option A) work too once this firmware runs.
+- **Back up / Restore** saves the whole flash to a file, or writes such a file back to the
+  same unit. The backup is the only way back to Metalio's stock firmware.
+
+Bring the Plus to its Home screen before you flash and leave it alone. In standby its USB
+port disappears: wake it and connect again.
+
+### USB Drive
+
+On the X4 Pro, X4 Classic and Metalio Plus, **Library → More → File Transfer → USB Drive**
+shows the SD card on a computer as a drive. Eject the drive on the computer (or pull the
+cable) when you are done; the reader then returns Home. On the Plus, USB Drive also works
+with an Android phone through a USB OTG adapter (some USB-C to USB-C cables only charge and
+carry no data).
 
 ## Step 2.5 — Add the Pokémon artwork (do this once)
 
@@ -86,37 +115,38 @@ release on the [releases page](https://github.com/thebitsworld/xteink-pokemon-ga
    without artwork just show a placeholder icon instead of their sprite.
 
 The artwork is identical for every supported device, so this ZIP is the same regardless of
-whether you're on an X3, X4, or X4 Pro. See
+whether you're on an X3, X4, X4 Pro, X4 Classic or Metalio Plus. See
 [Rights and attribution](../RIGHTS_AND_ATTRIBUTION.md) and
 [Third-party assets](third-party-assets.md) for where this artwork comes from and how to
 request a correction or removal.
 
 ## Step 2.6 — Add apps without Wi-Fi (optional)
 
-Applications (Home > Applications) can install its games and tools from the App Store over
-Wi-Fi. To add them all at once without Wi-Fi instead:
+The Apps tab can install its games and tools from the App Store over Wi-Fi (the **Store**
+button at the top on touch readers, the **Store** tile at the end on button readers). To add
+them all at once without Wi-Fi instead:
 
 1. Download `xteink-pokemon-apps.zip` from the same release.
 2. Extract it to the **root** of the SD card. It holds a `.crosspoint/apps` folder - one
    folder per app - and merges into the hidden `.crosspoint` folder already there. (On a
    Mac or Windows the `.crosspoint` folder may be hidden; the extraction still works.)
-3. The apps show up in Applications. The App Store keeps them up to date afterwards.
+3. The apps show up in the Apps tab. The App Store keeps them up to date afterwards.
 
 The same ZIP works on every reader. An app made for another reader shows as "Not for this
 reader" and does not open.
 
 ## Step 2.7 — Other languages (optional)
 
-English and Vietnamese are built in. The other menu languages, and hyphenation for German, Spanish, French, Italian,
-Polish, Portuguese, Russian, Swedish and Ukrainian books, come in one file of about 0.8 MB that you install once:
+English and Vietnamese are built in. The other menu languages, and hyphenation packs for books in many other
+languages, come in one file that you install once:
 
 - **Over Wi-Fi:** Settings > System > Device > **Download more languages**. The reader joins Wi-Fi, downloads the file,
   checks it and restarts to install it.
 - **From an SD card:** download `xteink-pokemon-languages.zip` from the same release, copy it to the **root** of the SD
   card without unpacking it and restart the reader. It installs the files by itself and removes the ZIP.
 
-Then pick your language in Settings > Language. If you already had another language chosen, the reader goes back to it
-by itself. The files take about 2.2 MB on the card, in `.crossink/languages` and `.crossink/hyphenation`. Text added in
+Then pick your language in Settings > System > Device > Language. If you already had another language chosen, the reader goes back to it
+by itself. The files go to `.crossink/languages` and `.crossink/hyphenation` on the card. Text added in
 newer firmware shows in English until you install that release's file, and in Arabic, Belarusian, Hebrew, Kazakh,
 Russian and Ukrainian some Pokemon text stays in English to fit the reader's language storage.
 

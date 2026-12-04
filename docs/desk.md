@@ -7,9 +7,11 @@ nav_order: 1.47
 
 Desk turns a reader that sits on your desk into a clock and dashboard: the time, the
 Gregorian and Vietnamese lunar calendar, the weather, your PC's CPU, RAM and Claude usage,
-a photo frame and a Pomodoro timer. It is in every firmware (X3/X4, X4 Pro, X4 Classic).
+a photo frame and a Pomodoro timer. It is in every firmware (X3/X4, X4 Pro, X4 Classic,
+Metalio E-INK4 Plus, where it is scaled to the larger screen).
 
-Open it from **Applications → Desk**. **Back** leaves Desk.
+Open it from the **Desk** tile on the **Apps** tab, or from the weather card on **Today**.
+**Back** leaves Desk.
 
 | Main | Month calendar |
 | --- | --- |
@@ -26,9 +28,10 @@ Open it from **Applications → Desk**. **Back** leaves Desk.
   and the next 12 hours in 3-hour steps), and a CPU / RAM / Claude strip while the PC answers.
 - **Month calendar**: the month with lunar dates under each day, today's lunar date and the
   good hours of the day. The front buttons change the month; **Today** goes back.
-- **PC**: CPU and RAM gauges, disks, network rate, uptime, and the Claude card (5-hour session
-  and weekly limits, their reset times, and when the PC last reported them).
-- **Photo frame**: the photos of **Applications → Photo Slideshow**'s folder, with its
+- **PC**: CPU and RAM gauges, disks (the fullest first, and "+N drives" for the ones the page
+  has no room for), network rate, uptime, and the Claude card (5-hour session and weekly
+  limits, their reset times, and when the PC last reported them).
+- **Photo frame**: the photos of **Apps → Photo Slideshow**'s folder, with its
   settings, and a strip with the date, lunar date and weather. Or photos from the PC (see
   below).
 - **Pomodoro**: 25 minutes of focus, short breaks, four rounds; it keeps running on the
@@ -42,16 +45,16 @@ Each page except Main can be hidden in the settings.
 | --- | --- |
 | Side keys, or the two right front buttons | Previous / next page |
 | Select | Refresh (Main, PC), start or pause (Pomodoro), next photo |
-| Hold Select | Desk settings |
+| Hold Select | Desk settings (also in Settings → System → Desk Settings) |
 | Back | Back to Main, then out of Desk |
 
-On the X4 Pro, Desk draws a bar of buttons to tap at the bottom, and a sideways swipe turns
-the page.
+On touch readers (X4 Pro, Metalio Plus), Desk draws a bar of buttons to tap at the bottom, and
+a sideways swipe turns the page.
 
 ## Weather
 
 The weather comes straight from [Open-Meteo](https://open-meteo.com) over Wi-Fi, with no
-account or key. Desk uses the last Wi-Fi network the reader joined. Set the place in
+account or key. Desk joins any saved Wi-Fi network in range. Set the place in
 **Weather place**, or leave it empty to locate the reader by its IP address. Temperatures are
 in °C or °F (**Temperature unit**), and **Air quality** adds the AQI.
 
@@ -71,7 +74,7 @@ the PC strip is off. The bottom line reads *Battery saver · press power to use*
 
 The X3 light-sleeps between minutes; the X4 Pro deep-sleeps and redraws on each wake. The
 screen gets a clean refresh every 3 hours on the X3 and every 15 minutes on the X4 Pro. On
-the X4 and X4 Classic, Desk on battery leaves sleeping to the reader's own sleep.
+the X4, X4 Classic and Metalio Plus, Desk on battery leaves sleeping to the reader's own sleep.
 
 **Quiet nights** slow the clock to every 30 minutes and stop the weather between the hours
 you set.

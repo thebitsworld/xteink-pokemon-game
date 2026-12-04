@@ -1,6 +1,7 @@
 # Flash and RAM optimization plan (X3, X4 Pro, Metalio Plus)
 
-Research of 2 December 2026, nothing started. Measured from the linker maps and ELFs of `pokemon-x3`,
+Research of 2 December 2026; what was done since is in the "Update" sections below (3 and 4 December: options C, K,
+L, M, O and a font cut instead of A). The tables are the 2 December measurements. Measured from the linker maps and ELFs of `pokemon-x3`,
 `pokemon-x4-pro` and `pokemon-metalio-plus` built at feat/metalio-plus ae317677f (AI, voice assistant, Plus Bluetooth
 and USB Drive included). Figures marked "est." are estimates; the rest are measured. Older measurements and options
 (v1.10 era) are in [flash-size-plan.md](flash-size-plan.md).
@@ -122,6 +123,20 @@ writes only; EXT_ADV kept for BT5 remotes), C (X3: IRAM text 48.7 -> 38.4 KB, da
 31.7 -> 63.5 KB), Plus 168.7 -> 191 KB. X4 Pro 4 MB web upload 178 KB/s before and after K. The owner's X3 runs
 d4fe9b7f4 from the SD card: reading, Bluetooth, sleep/wake, Wi-Fi and Lua apps fine.
 
+## Update 4 December 2026: font cut (owner's choice, instead of option A)
+
+895895cef: built-in italics are dropped rather than moved to the card. Every firmware keeps Noto Sans Regular + Bold
+10-16 pt; book italics draw upright unless the reader uses an SD-card font. The Plus keeps only 14/16 pt (no Noto
+8/10/12: Tiny and Small read at 14) plus its 1-bit `notoui` set; Lua's noto10/noto12 map to the `notoui` 10/12 faces
+(df533e22b added `notoui_8`/`notoui_10` so Lua apps draw at the X3/X4 sizes). `NOTOSANS_*_FONT_ID` hash Regular +
+Bold, so section caches rebuild once. Flash after the cut: Plus 95.9% -> 87.4%, X4 Pro 95.4% -> 89.3%, X3 ~97% ->
+91.6%, X4 Classic ~90% -> 84.4%. Measure fonts per ELF with `nm -S` (symbols `_ZL<n><face>Bitmaps/Glyphs/...`).
+
+SD-card fonts come from this project's own release repo (thebitsworld/xteink-pokemon-fonts, `FONT_DOWNLOAD_BASE_URL`
+in `FontDownloadActivity.h`): X3/X4 sets of 8-20 pt (`fonts.json`) and a Plus set of 16-32 pt (`fonts-plus.json`).
+A Plus family is 12-20 MB on the card, an X4 family 5-10 MB. The `notoui` set is still uncompressed (option B
+open); the rest of A (14/16 Regular/Bold off flash) is not planned.
+
 ## Options
 
 Ordered by gain for the work. "All" = X3, X4 Pro and Plus.
@@ -198,3 +213,7 @@ Wi-Fi). Last resort.
 ## Proposed order
 
 A (owner's two choices first) -> C -> D + E -> then F/G only if still short -> H/I/J as decisions.
+
+Status (4 December 2026): C done (3 December); A replaced by the font cut (italics dropped, Plus 14/16 only). Open:
+B (the `notoui` set), D, E, F, G; H's "Plugins off on the X3" is not wanted now (owner); I and J not
+needed at the current flash use.

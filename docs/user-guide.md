@@ -41,7 +41,7 @@ This guide covers day-to-day device use. Your books, settings, and reading progr
     - [Page Turning](#page-turning)
     - [Chapter Navigation](#chapter-navigation)
     - [Auto Page Turn](#auto-page-turn)
-    - [Tilt Page Turn (X3 and Sticky)](#tilt-page-turn-x3-and-sticky)
+    - [Tilt Page Turn (X3, X4 Classic and Metalio Plus)](#tilt-page-turn-x3-x4-classic-and-metalio-plus)
     - [Touch Reader Controls](#touch-reader-controls)
     - [Slider Controls](#slider-controls)
     - [Footnote Navigation](#footnote-navigation)
@@ -114,10 +114,34 @@ Upon turning the device on for the first time, you will be placed on the **[Home
 
 ### 3.1 Home Screen
 
-The Home screen is the main menu. It shows the book you are reading and these entries: **[Browse Files](#33-browse-files-screen)**, **[Library](#34-library-screen)**, **OPDS Browser** (once you have added an OPDS server), **Reading Stats** and **Bookmarks**/**Clippings** (when there is something to show), **[File Transfer](#35-file-transfer-screen)**, and **[Settings](#36-settings)**. This firmware has one look, the Inkdex UI, on every device. To start reading, see **[Reading Mode](#4-reading-mode)**.
+This firmware has one look, the Inkdex UI, on every device. Outside a book you
+move between five tabs. Touch readers show them as a tab bar at the bottom of
+the screen; button readers show a tab strip at the top, where **Left/Right**
+change tab and **Up/Down** move through the tab (every list wraps around at
+either end). Home is the **Today** tab.
+
+- **Today**: the book you are reading, with its cover (tap or select it to
+  continue); your reading minutes today, streak and last 7 days (opens Reading
+  Stats); your Pokémon (opens the game); and the weather Desk last fetched
+  (opens Desk).
+- **[Library](#34-library-screen)**: your books as a grid of covers, with filter
+  chips and a **More** menu for **[Folders](#33-browse-files-screen)**,
+  **[File Transfer](#35-file-transfer-screen)**, **OPDS Browser** (once you have
+  added an OPDS server), **Bookmarks & Clippings**, and **Reading Stats** (while
+  stats tracking is on).
+- **Pokémon**: your leader, party, the road and every part of the
+  [Pokémon game](./pokemon-game.md).
+- **Apps**: a grid of tiles for the Lua games and tools, Desk, Plugins and, on
+  the X4 Pro, the Game Boy. Touch readers have **Store** and App Settings
+  buttons at the top; button readers have **Store** and **App Settings** as the
+  last tiles. Hold an app to read its How to play guide. See
+  [Applications](./applications.md).
+- **[Settings](#36-settings)**: Display, Reader, Controls and System.
+
+To start reading, see **[Reading Mode](#4-reading-mode)**.
 
 To add extra services, enable **Settings > System > Plugins**, then open
-**Home > Plugins**. See [Plugins](./sd-plugins.md) for Plugin Hub, manual
+**Apps > Plugins**. See [Plugins](./sd-plugins.md) for Plugin Hub, manual
 installation, sign-in, updates, and removal.
 
 ### 3.2 Reading Mode
@@ -126,7 +150,9 @@ See [Reading Mode](#4-reading-mode) below for more information.
 
 ### 3.3 Browse Files Screen
 
-The Browse Files screen lets you look through the folders on the SD card. The full path to the current folder is shown at the top of the screen. File extensions are shown next to each filename, and folders are shown in brackets (for example `[folder-name]`). Folders and files that start with a dot are hidden; to show them, turn on **Settings > System > Files & Cache > Show Hidden Files**.
+The Browse Files screen (**Library > More > Folders**, or the folder button at
+the top of the Library on touch readers) lets you look through the folders on
+the SD card. The full path to the current folder is shown at the top of the screen. File extensions are shown next to each filename, and folders are shown in brackets (for example `[folder-name]`). Folders and files that start with a dot are hidden; to show them, turn on **Settings > System > Files & Cache > Show Hidden Files**.
 
 - **Navigate List:** Use **Left** (or **Up**), or **Right** (or **Down**) to move the selection cursor up and down through folders and books. You can also long-press these buttons to scroll a full page up or down.
 - **Open Selection:** Press **Confirm** to open a folder or start reading a selected book. Selecting a `.bmp` file will open the image viewer.
@@ -135,40 +161,48 @@ The Browse Files screen lets you look through the folders on the SD card. The fu
 
 ### 3.4 Library Screen
 
-**Library** lists the supported books across the whole SD card.
-The first visit reads the card to build the list; later visits reuse it and
-refresh after file changes or transfers.
+The **Library** tab shows your books as a grid of covers, sorted by title.
 
-- **Find a book:** Use **Search** to filter by title or author. With **Use Book
-  Metadata** off, books are shown and searched by filename instead.
-- **Sort:** Choose **Date Added**, **Title**, **Author (Last Name)**, **Author
-  (First Name)**, **Recently Opened**, **Series**, or **Genre**. You can reverse
-  the sort order. **Recently Opened** shows only your saved reading history,
-  rather than every book on the card.
-- **Buttons:** Use **Up/Down** to select a book and **Confirm** to open it. Hold
-  **Confirm** for book actions. **Left** opens Sort; **Right** opens the menu
-  containing **Search**, **Settings**, and **Refresh Library**.
-- **Touch:** Tap a book to open it, hold it for book actions, and swipe to scroll.
-  Use the search, settings, refresh, and sort controls at the top.
-- **Library Settings:** Open Library's **Settings** to choose embedded EPUB
-  book titles and authors or filenames, compact or expanded rows, and a list or cover grid
-  for **Recently Opened View**. You can also hide finished books, show series
-  and genre, and filter which book formats appear.
-- **Book actions:** EPUB and XTC books can offer **Reading Stats** without
-  opening the book, when tracking is enabled for the device and that book.
-  The action menu also includes book-specific controls such as **Mark Finished**
-  and **Track Reading Stats** where supported.
+**Which books it lists:** if the SD card has a `book` (or `books`) folder in its
+root, the Library lists only the books in that folder and its subfolders.
+Without one, it lists the supported books on the whole card. The firmware's own
+files (the crash report, the dictionary history, the `pokemon` folder) are never
+listed as books. The first visit reads the card to build the list; later visits
+reuse it and refresh after file changes or transfers.
 
-If files were changed externally while the reader stayed on, use **Refresh
-Library** to scan the card again. **Date Added** uses the file's creation time
-when available, so a copy tool that preserves old timestamps may affect its
-order.
+- **Filters:** the chips at the top show **All**, **Reading**, **Unread**, or
+  **Finished** books, with a count where there is room. Under each cover, a book
+  you are reading shows a progress bar and percentage, a finished one
+  **Finished**, and one you have not opened yet **New**.
+- **More:** **Folders**, **File Transfer**, **OPDS Browser** (once you have
+  added an OPDS server), **Bookmarks & Clippings**, and **Reading Stats** (while
+  stats tracking is on).
+- **Buttons:** **Up/Down** walk the filter chips and then the covers one at a
+  time; **More** is the last chip. **Confirm** opens the selected book or chip;
+  hold **Confirm** on a book for its actions. Hold a side button to turn a whole
+  page of covers. **Left/Right** change tab and **Back** goes to Today.
+- **Touch:** tap a book to open it and hold it for book actions; swipe up or
+  down to turn the page. The buttons at the top open Folders, Search, and More.
+- **Search and sort (touch):** the search button opens the full book list.
+  There you can search by title or author, sort by **Date Added**, **Title**,
+  **Author (Last Name)**, **Author (First Name)**, **Recently Opened**,
+  **Series**, or **Genre** (and reverse the order), open the Library's
+  **Settings**, and use **Refresh Library** to scan the card again after files
+  changed while the reader stayed on. **Date Added** uses the file's creation
+  time when available, so a copy tool that preserves old timestamps may affect
+  its order.
+- **Book actions:** **Delete**, **Delete Cache**, **Sync Book**, and for EPUBs
+  **EPUB Render Mode** and **Reset Book Reader Settings**. Books with saved
+  stats also offer **Mark Finished**, **Track Reading Stats**, and, while
+  tracking is on for the device and the book, **Reading Stats**. Books you
+  have opened can be removed from your recents, and supported books can be
+  sent to another reader nearby.
 
 ### 3.5 File Transfer Screen
 
-The File Transfer screen allows you to upload and manage files on the device.
-Choose **Join a Network**, **Calibre Wireless**, or **Create Hotspot** to start
-the web server for the selected mode.
+The File Transfer screen (**Library > More > File Transfer**) allows you to
+upload and manage files on the device. Choose **Join a Network**, **Calibre
+Wireless**, or **Create Hotspot** to start the web server for the selected mode.
 
 See the [File Transfer guide](./webserver.md) for connection and upload details.
 
@@ -191,8 +225,9 @@ book or image directly from another nearby CrossInk reader without joining a
 Wi-Fi network. See [Nearby File Transfer](./nearby-file-transfer.md) for the
 complete sender and receiver workflow.
 
-On X4 Pro, the screen also includes **USB Drive**. This exposes the reader's SD
-card to a computer over USB for direct file management. See the
+On the X4 Pro, X4 Classic and Metalio E-INK4 Plus, the screen also includes
+**USB Drive**. This exposes the reader's SD card to a computer (or, on the Plus,
+an Android phone through a USB OTG adapter) for direct file management. See the
 [USB Drive instructions](./installation.md#usb-drive) for the safe-eject and
 disconnect behavior.
 
@@ -211,32 +246,28 @@ CrossInk supports sending books from Calibre using the CrossPoint Reader device 
 
 ### 3.6 Settings
 
-The Settings screen groups options by purpose. The exact choices can vary by
-device model and build.
+The **Settings** tab opens on four categories: **Display**, **Reader**,
+**Controls**, and **System**. Each opens a page of grouped options, and some rows
+open a further page. Sub-pages share a "< Back" header on touch readers. The
+exact choices can vary by device model and build.
 
 #### 3.6.1 Display
 
-- **Sleep Screen**: Which sleep screen to display when the device sleeps:
-  - "Dark" (default) - The default dark CrossInk logo sleep screen
-  - "Light" - The same default sleep screen, on a white background
-  - "Custom" - Custom images from the SD card; see [Sleep Screen](#37-sleep-screen) below for more information
-  - "Cover" - The book cover image (Note: this is experimental and may not work as expected)
-  - "None" - A blank screen
-  - "Cover + Custom" - The book cover image while actively reading, falls back to "Custom" behavior otherwise
-  - "Page Overlay" - Uses an image to overlay on top of the current page. Best used with transparent `.png` files or black and white `.bmp` files.
-  - "Reading Stats" - Recent reading stats on the sleep screen; falls back to **Book card** while tracking is off for the device or recent book
-  - "Book card" - The current book's cover, title, author and progress
-  - "Book card + stats" - The same, with your total reading time and reading streak; the old **Dashboard** sleep screen becomes this one
-  - "Quick Resume" - Keeps the current content visible while sleeping
+- **Sleep Screen**: Opens **Wallpaper** (which sleep screen to show: None, Dark
+  (default), Light, Custom, Cover, Cover + Custom, Cover Overlay, Page Overlay,
+  Reading Stats, Book card, Book card + stats, or Quick Resume), **Cover Mode**,
+  **Cover Filter**, and **Quick Resume on Timeout**. The old **Minimal**,
+  **Minimal Stats** and **Dashboard** sleep screens became the Book card ones.
+  See [Sleep Screen](#37-sleep-screen) below.
 
 - **Frontlight** (devices with a frontlight): Opens **Restore Light on Wake** and, on devices with a real-time clock, a daily **Frontlight Schedule**.
   - **Restore Light on Wake**: When on, a frontlight that was on before sleep turns back on when the device wakes. If the light was off before sleep, a complete schedule can still decide whether it turns on.
   - **Frontlight Schedule**: Turn on the daily schedule, then set **Start** and **End** in local time, in one-minute steps. The schedule includes the Start time and excludes the End time, and it can cross midnight (for example, 9:00 PM to 7:00 AM). Start and End must both be set and different; otherwise the schedule does nothing.
   - The schedule is checked when the device starts or wakes, not while it is already awake. **Restore Light on Wake** takes precedence when the light was on before sleep. Set the device's time and UTC offset under **Settings > System > Device** so the schedule uses the right clock. An unset time shows as `--`; saved times are kept for when you turn the schedule back on.
 
-- **Screen Calibration**: If the edge of the screen looks cut off by the bezel, adjust each edge until the border is fully visible. **Reset to Defaults** undoes your changes.
+- **Screen Calibration**: If the edge of the screen looks cut off by the bezel, adjust each edge until the border is fully visible. **Reset to Defaults** undoes your changes. On the Metalio E-INK4 Plus it also has **Panel VCOM**: when the panel's factory VCOM cannot be read from the reader's Bluetooth chip, this measures it (or takes the number printed on the panel's label) and keeps it.
 
-- **Refresh Frequency**: How often the screen does a full refresh while reading, to reduce ghosting (faint leftovers of the previous page). Choose every 1, 5, 10, 15, or 30 pages. Devices with a frontlight also offer **Never**.
+- **Refresh Frequency**: How often the screen does a full refresh while reading, to reduce ghosting (faint leftovers of the previous page). Choose every 1, 2, 3, 5, 10, 15, or 30 pages. The X4 Pro also offers **Never**.
 
 - **Dark Mode**: Show the screen with inverted colors (light text on a dark background).
 
@@ -244,7 +275,7 @@ device model and build.
 
 - **Sunlight Fading Fix** (button devices): A software fix for white X4 models that may fade in direct sunlight. "OFF" (default) or "ON".
 
-Library display and filtering options are in **Library > Settings**; see [Library Screen](#34-library-screen).
+Library display options are in the Library's own **Settings**; see [Library Screen](#34-library-screen).
 
 > [!NOTE]
 > A battery charging indicator is shown on the battery icon whenever the device is actively charging.
@@ -271,15 +302,15 @@ settings. Older saved books may need this reset before they can inherit
 individual global changes. **Delete Book Cache** does not reset these choices.
 
 - **Font Options**: Opens a submenu with the font and text spacing choices:
-  - **Font Family**: The font used for reading. "Noto Sans" (default) is built in; fonts you add to the SD card appear here too, and Lexend Deca, Bitter and others can be downloaded as SD-card fonts (see [Custom Fonts](#39-custom-fonts-sd-card)).
-  - **Font Size**: The sizes depend on your device and font. X3/X4 devices offer 10, 12, 14, and 16 pt. X4 Classic, X4 Pro, and Sticky use scalable fonts with every whole point size from **8-22 pt**; see [Scalable Fonts](./scalable-fonts.md). The default is 14 pt.
-  - **TTF Rendering** (scalable-font devices): Fine-tune how TrueType fonts are drawn.
+  - **Font Family**: The font used for reading. "Noto Sans" (default) is built in, in Regular and Bold only: italic text in a book is drawn upright unless you read in an SD-card font. Fonts you add to the SD card appear here too, and Lexend Deca, Inter, Bitter, Literata and others can be downloaded as SD-card fonts (see [Custom Fonts](#39-custom-fonts-sd-card)).
+  - **Font Size**: The sizes depend on the font. The built-in Noto Sans offers 10, 12, 14, and 16 pt (default 14 pt); on the Metalio E-INK4 Plus it draws at 14 and 16 pt only, and the smaller sizes read at 14 pt. An SD-card font offers the sizes it was installed with.
   - **Dictionary Font** and **Dictionary Font Size** (when a dictionary is installed): The font used in word lookups. The default is to use the reader font.
   - **Line Spacing**: The gap between lines, as a percentage from 70% to 200% (default 100%).
   - **Word Spacing**: In EPUB books, a slider from -4 (tighter) to +4 (wider) with a live preview; 0 is normal. You can also reach it in the Reader Menu under **Font > Line/Word Spacing**. Changing it reflows the current book, so page positions may change.
   - **Character Spacing**: A slider from -5 (tighter) to +5 (wider) with a live preview; 0 is normal. It is also in the Reader Menu under **Font > Reader Font**.
   - **Text Anti-Aliasing**: Smooths the edges of text using shades of gray.
-  - **Download Fonts**: Download font families over Wi-Fi. **Download Font Size Range** sets which sizes are downloaded to save space (8-12pt, 10-16pt, 14-20pt, or 8-20pt).
+  - **Text Darkness**, **Focus Reading**, **Guide Dots**, and **Ruled Lines** are also here; see [Reader Features](./reader-features.md) for Focus Reading and Guide Dots.
+  - **Download Fonts**: Download reading-font families over Wi-Fi from this project's font release. **Download Font Size Range** sets which sizes are downloaded to save space (8-12pt, 10-16pt, 14-20pt, or 8-20pt). The Metalio E-INK4 Plus has no range setting: it downloads its own set of larger sizes.
 
 - **Page Layout**: Opens a submenu with these choices:
   - **Orientation**: How the screen is turned while reading: "Portrait" (default), "Landscape CW", "Portrait 180°", or "Landscape CCW".
@@ -291,9 +322,9 @@ individual global changes. **Delete Book Cache** does not reset these choices.
 
 - **Publisher Page Numbers**: Show page numbers supplied by the EPUB when the book includes them. This reserves 5 pixels of left margin for the numbers, which is only noticeable when your left/right margin is 5. If a page has no publisher page number, your margins may look uneven.
 
-- **Embedded Style**, **Images** (including **Display (B&W)**), **Focus Reading**, **Guide Dots**, **Dictionary**, and **Indexing Method** are also in the Reader settings. See [Reader Features](./reader-features.md) for what they do, including the [Focus Reading](./reader-features.md#focus-reading) guide.
+- **Embedded Style**, **Images** (including **Display (B&W)**), **Dictionary**, and **Indexing Method** are also in the Reader settings. See [Reader Features](./reader-features.md) for what they do.
 
-- **Disable Touchscreen** (touch devices): Block screen-touch input while a book is open, while leaving touch available in reader menus so you can turn it back on. On EEGO, restarting the device also re-enables the touchscreen automatically. To disable only touch page turns, use **Next Page** and **Previous Page** in **Settings > Controls > Taps & Gestures**.
+- **Disable Touchscreen** (touch devices): Block screen-touch input while a book is open, while leaving touch available in reader menus so you can turn it back on. To disable only touch page turns, use **Next Page** and **Previous Page** in **Settings > Controls > Taps & Gestures**.
 
 - **Status Bars**: Set up the bars shown while reading. Open **Settings > Reader > Status Bars**, or the Reader Menu's **Settings** tab > **Status Bars**. A preview shows the result at its reading position.
   - **Top Status Bar** and **Bottom Status Bar** (EPUB and TXT): Each has three left slots, one center slot, and three right slots. Fill a slot with any of: Clock and Date (devices with a clock), Battery, Time Left (book or chapter), Chapter Page Count (for example 5/25; it changes with font size and margins), Stable Page Numbers (needs page reference information in the EPUB; see [Stable Page Numbers](./reader-features.md#stable-page-numbers)), Book Progress Percentage, Title (book or chapter), or Empty.
@@ -303,50 +334,6 @@ individual global changes. **Delete Book Cache** does not reset these choices.
   - **Hide**: Turn a whole bar off.
   - **XTC Status Bar**: For XTC books, choose **Hide**, **Bottom**, **Top**, or **Both**.
   - **Status Bar Text Size**: **Small**, **Medium**, or **Large** for all bars.
-
-- **Publisher Page Numbers**: Show page numbers supplied by the EPUB when the
-  book includes them.
-
-  Note: This reserves 5px of left margin to your screen to provide space for the page numbers. This is only noticeable if your `Left/Right` margins are set to `5`. If the page has no publisher page number, your margins may appear uneven.
-
-- **Hyphenation**: Whether to hyphenate text in Reading Mode; options are "ON" or "OFF". Korean text wraps at spaces when "OFF"; when "ON", a Korean word may also split at a line end without drawing a hyphen.
-
-- **Reading Orientation**: Set the screen orientation for reading EPUB files:
-  - "Portrait" (default) - Standard portrait orientation
-  - "Landscape CW" - Landscape, rotated clockwise
-  - "Portrait 180" - Portrait, upside down
-  - "Landscape CCW" - Landscape, rotated counter-clockwise
-
-- **Extra Paragraph Spacing**: Set how to handle paragraph breaks:
-  - "ON" - Vertical space will be added between paragraphs in Reading Mode
-  - "OFF" - Paragraphs will not have vertical space added; source-defined first-line indentation is shown when available
-
-- **Embedded Style**, **Images**, **Focus Reading**, and
-  **Guide Dots** are directly available from the Reader settings. See
-  [Reader Features](./reader-features.md) for their behavior, including the
-  [Focus Reading](./reader-features.md#focus-reading) guide.
-
-- **Disable Touchscreen**: Block screen-touch input while a book is open,
-  while leaving touch available in reader menus so you can turn it back on.
-  To disable only touch page turns, use **Next Page** and **Previous Page**
-  in **Settings > Controls > Taps & Gestures**.
-
-- **Status Bars**: Configure top and bottom bars separately for EPUB, TXT, and
-  XTC reading. Open **Settings > Reader > Status Bars**, or the EPUB Reader
-  Menu's **Settings > Status Bars**. Select a bar to preview it at its reading
-  position and choose its items:
-  - Top and bottom bars each have three left slots, one center slot, and three right slots.
-  - Stable Page Numbers - Add a reference-page count to a slot when an EPUB has
-    CrossInk reference metadata; see [Stable Page Numbers](./reader-features.md#stable-page-numbers)
-  - Chapter Page Count - Show/Hide the current page in the chapter (ex: 5/25). Page count may change based on the font size and margins set.
-  - Book Progress Percentage - Show/Hide the current percent progress in the book.
-  - Percentage Format - Show book progress as `10%` (default), `10.1%`, or `10.12%`.
-  - Progress Bar - Show/Hide a progress bar for either the book or chapter.
-  - Progress Bar Thickness - Set the thickness of the progress bar
-  - Title - Display the chapter or book title
-  - Time Left - Display the estimated reading time left for the book or chapter
-  - Battery - Show/Hide the battery indicator
-  - XTC Status Bar - Show/Hide a status bar for XTC files
 
 On touchscreen readers, when **Tap to Hide Status Bar** is enabled (the default
 in **Settings > Controls > Taps & Gestures**), tap the status-bar area while
@@ -358,23 +345,9 @@ which status-bar items are shown.
 
 #### 3.6.3 Controls
 
-Which entries you see depends on your device. Button devices show **Front Buttons** and **Menu navigation**; touch devices show **Taps & Gestures**; X4 Pro also has **Home Button**; devices with a motion sensor show **Tilt Page Turn** and **Tilt Direction**. For the full reference, see [Controls](./controls.md).
+Which entries you see depends on your device. Button devices show **Front Buttons** and **Menu Navigation**; touch devices show **Taps & Gestures**; X4 Pro also has **Home Button**; devices with a motion sensor (X3, X4 Classic, Metalio E-INK4 Plus) show the tilt rows, and the Plus also **Auto-rotate in a book**. For the full reference, see [Controls](./controls.md).
 
-- **Front Buttons**: Configure front-button remapping, orientation awareness,
-  reader-only long-press behavior, Back action, and Menu action.
-
-- **Side Buttons**: Assign a **Short-press Action** and **Long-press Action**
-  separately for **Left/Up** and **Right/Down** while reading. Choose page or
-  chapter turns, font-size changes, **Rotate Page CCW**, **Rotate Page CW**,
-  **Rotate Page 180°**, or other available shortcuts. Set an action to **Ignore**
-  to leave that press unassigned. Existing layouts migrate to equivalent
-  individual actions. **Orientation aware** and the side-button chord setting
-  remain available on supported devices. Rotation and font-size actions apply
-  to EPUB/TXT text; they cannot rotate or resize pre-rendered XTC pages.
-
-- **Long-press Behavior**: Set whether long-pressing front page-turn buttons does nothing, skips to the next/previous chapter, or changes reader orientation.
-
-- **Power Short-press Action / Long-press Action**: Choose what a short press or a hold of about 0.4 seconds does. Available actions include:
+- **Power Button**: Choose what a short press or a hold of about 0.4 seconds does, plus the **Power + Up Combo**. Available actions include:
   - "Ignore" (default short-press action) - Do nothing for this press length
   - "Sleep/Wake" (default long-press action) - Put the awake device to sleep; when selected as the short-press action, a short press also wakes it
   - "Sleep" - Put the awake device to sleep without enabling short-press wake
@@ -385,12 +358,12 @@ Which entries you see depends on your device. Button devices show **Front Button
 
   **Quick-return from Footnotes** appears in this menu after you assign **Footnotes** to the short- or long-press Power action, or to **Long-press Back** or **Long-press Menu**. When it is on, a short Power press returns from a footnote page to the page you were reading.
 
-- **Front Buttons** (devices with front buttons): **Remap Buttons** and **Remap Buttons (Reader)** let you choose which physical button does what. **Orientation Aware** can make the front buttons follow the screen orientation (**No**, **Nav Buttons**, or **All Buttons**). The other three set what holding a button does while you read:
-  - **Long-press** (default **Off**): what holding a page-turn button does - **Chapter Skip** (next or previous chapter), **Change Font Size**, or **Orientation Change**.
+- **Front Buttons** (devices with front buttons): **Remap Buttons** and **Remap Buttons (Reader)** let you choose which physical button does what. **Orientation Aware** can make the front buttons follow the screen orientation (**No**, **Nav Buttons**, or **All Buttons**). The other four set what holding a button does while you read:
+  - **Long-press Left** and **Long-press Right** (default **Ignore**): what holding the front Left or Right button does, with the same choices as the side buttons (chapter skips, font-size changes, page rotation and other shortcuts).
   - **Long-press Back** (default **Browse Files**): the action for holding **Back**.
   - **Long-press Menu** (default **Off**): the action for holding **Confirm** (the menu button). Choose any of the shortcut actions above, such as **Sync Book** or **Library**.
 
-- **Side Buttons**: Assign a **Short-press** and **Long-press** action separately for **Left/Up** and **Right/Down** while reading. Choose page or chapter turns, font-size changes, **Rotate Page CCW**, **Rotate Page CW**, **Rotate Page 180°**, or other shortcuts. Set an action to **Ignore** to leave that press unassigned. **Orientation Aware** and the **Up + Down Combo** shortcut are also here on supported devices. Rotation and font-size actions apply to EPUB and TXT text; they cannot rotate or resize pre-rendered XTC pages.
+- **Side Buttons**: Assign a **Short-press** and **Long-press** action separately for **Left/Up** and **Right/Down** while reading. Choose page or chapter turns, font-size changes, **Rotate Page CCW**, **Rotate Page CW**, **Rotate Page 180°**, or other shortcuts. Set an action to **Ignore** to leave that press unassigned. **Orientation Aware** and the **Up + Down Combo** shortcut are also here on supported devices. Rotation and font-size actions apply to EPUB and TXT text; they cannot rotate or resize pre-rendered XTC pages. On the Metalio E-INK4 Plus this page also has **Side keys in a book** (turn pages or set the speaker volume), the actions for the two touch keys below the screen (**Front key, left** and **Front key, right**), and **Vibrate on touch**; see [Controls](./controls.md#front-touch-keys-metalio-e-ink4-plus).
 
 - **Quick Actions**: Pick a small menu of up to five actions and a shortcut that opens it; see [Quick Actions](./controls.md#quick-actions-triggers).
 
@@ -400,6 +373,8 @@ Which entries you see depends on your device. Button devices show **Front Button
   - **Next Page** and **Previous Page**: Choose which taps and swipes advance or
     go back one page. Each direction can be set to **Tap & Swipe** (default),
     **Tap Only**, **Swipe Only**, **Inverted Tap**, or **Disabled** independently.
+  - **Long-press Text**: What holding a word does: **Look Up**, **Clip**, or
+    **Ask** (default; shows the selection toolbar).
   - **Pinch to Resize Font** (multi-touch devices): Enable or disable changing
     the font size with a two-finger pinch in EPUB and TXT readers.
   - **Two-finger Screen Rotation** (multi-touch devices): Enable or disable
@@ -418,16 +393,32 @@ Which entries you see depends on your device. Button devices show **Front Button
 
 #### 3.6.4 System
 
-- **Device**: Opens a submenu with **Device Name**, **Time to Sleep**, **Custom Boot Screen**, **Language**, **Keyboard layouts**, and, on devices with a scalable-font reader, **UI Fallback Font**. Devices with a real-time clock also show **Clock Format**, **Clock UTC Offset**, **Date Format**, **Date Separator**, and **Sync Date/Time**.
+- **Device**: Opens a submenu with **Device Name**, **Time to Sleep**, **Custom Boot Screen**, **Language**, **Download more languages**, and **Keyboard Layouts**. Devices with a real-time clock also show **Clock Format**, **Clock UTC Offset**, **Date Format**, **Date Separator**, and **Sync Date/Time**. The Metalio E-INK4 Plus adds **Standby before power off** (30 min, 2 hours, 8 hours, or Never) and **Speaker volume**.
   - **Time to Sleep**: How long the device stays idle before it goes to sleep on its own, in minutes, or **Never**.
   - **Custom Boot Screen**: On by default. When it is off, CrossInk shows the standard logo at startup and keeps the current sleep screen visible when you wake it with the Power button, even if a custom image or boot-screen folder is set up. Turning it off does not delete your image or folders; turn it back on to use them again. See [Boot Screen](#38-boot-screen).
-  - **UI Fallback Font**: Fill characters missing from the built-in font throughout menus, filenames, and other interface text. Put one static regular `.ttf` or `.otf` font, plus optional bold, in a family folder under `/.crossink/languages/fonts/`. Supported characters and your reading font stay unchanged. See [UI fallback fonts](./languages.md#add-missing-characters-with-ui-fallback-font).
+  - **Keyboard Layouts**: The layouts the on-screen keyboard offers. The **Tiếng Việt** layout types Vietnamese with Telex (`aa` gives â, `s` adds the acute tone). With more than one layout on, the space bar names the one in use and the globe key switches between them.
+
+- **Features**: Turn the Pokémon game, Applications and the Photo Slideshow on or off.
+
+- **Desk Settings**: What Desk shows and how it behaves; see [Desk mode](./desk.md).
+
+- **Advanced**: **Wi-Fi Transmit Power**.
+
+- **Wi-Fi**: A switch for the radio. When it is off, the reader does not start Wi-Fi at all.
+
+- **Bluetooth** (X3/X4, X4 Pro, X4 Classic, Metalio E-INK4 Plus): Pair a Bluetooth LE page turner, keyboard or gamepad.
+
+- **AI** (X4 Pro and Metalio E-INK4 Plus): Keys and models for **Ask AI** in the reader (Claude, Gemini or ChatGPT; paste a key on a web page opened from a QR code) and, on the Plus, the voice assistant.
+
+- **Plugins**: Turn plugins on or off; installed plugins open from **Apps > Plugins**.
+
+- **Release Notes**: What changed in the firmware you run.
 
 - **Files & Cache**: **Show Hidden Files**, **Hide File Extension**, **File Browser Display** (1 or 2 lines per file), **Clear Finished Books from History**, **Move Finished Books to Read Folder**, and **Clear Reading Cache** (frees space and fixes books that look wrong; your progress and bookmarks are kept).
 
-- **Reading Stats**: Turn device-wide stats tracking on or off with **Track Reading Stats**. When tracking is on, you also get **Idle Time Threshold** and **All-time Stats** (**Automatic Backups** on devices with a clock, **Backup Now**, and **Reset All-time Stats**). Turning tracking off pauses new per-book and all-time stats but keeps the history and Time Left pace estimates already saved on the device. Stats entries and recorded-stat displays in menus and themes are hidden while tracking is off; the Dashboard can still show a saved Time Left estimate. Turn tracking back on to see the saved history and resume recording. Time and pages from the off period are not added later. See [Reader Features](./reader-features.md#turn-tracking-on-or-off) for per-book controls.
+- **Reading Stats**: Turn device-wide stats tracking on or off with **Track Reading Stats**. When tracking is on, you also get **Idle Time Threshold** and **All-time Stats** (**Automatic Backups** on devices with a clock, **Backup Now**, and **Reset All-time Stats**). Turning tracking off pauses new per-book and all-time stats but keeps the history and Time Left pace estimates already saved on the device. Stats entries and recorded-stat displays in menus are hidden while tracking is off. Turn tracking back on to see the saved history and resume recording. Time and pages from the off period are not added later. See [Reader Features](./reader-features.md#turn-tracking-on-or-off) for per-book controls.
 
-- **WiFi Networks**: Save the Wi-Fi networks the device uses for file transfers and firmware updates.
+- **Wi-Fi Networks**: Save the Wi-Fi networks the device uses for file transfers, downloads and firmware updates. The reader joins any saved network in range.
 
 - **Sync Server**: Account and options for syncing book progress with CrossPoint Sync or a KOReader-compatible server, plus reading stats and clippings on CrossPoint Sync. The sync actions themselves are in [File Transfer](#35-file-transfer-screen). See [Reading Stats Sync](reading-stats-sync.md). **Smart sync** is the default for new setups and settles simple cases for you. Setups migrated from older versions keep **Ask on conflicts**; you can switch **Sync Behavior** at any time.
 
@@ -437,7 +428,7 @@ Which entries you see depends on your device. Button devices show **Front Button
 
 - **About**: Shows the device model, software version, screen, storage, and memory details. Use the buttons or swipe to scroll; **Back** returns to Settings. The figures are captured when the screen opens; reopen it for a fresh snapshot. See [Troubleshooting](./troubleshooting.md#device-information). You can also choose **Export** to save a support file (`/crossink-support.json`) to the SD card, with device and global settings alone or with the last opened EPUB's saved settings without its title or filename. Nothing is uploaded. See [export coverage and privacy](./troubleshooting.md#export-support-information).
 
-- **Language** (in **Device**): Set the menu language. English is included. Download other interface languages on the reader or install them from SD; see [Languages](./languages.md). Text that has not been translated appears in English.
+- **Language** (in **Device**): Set the menu language. English and Vietnamese are built in. **Download more languages** fetches the other interface languages and hyphenation packs, or copy `xteink-pokemon-languages.zip` to the SD card root; see [Installation](./installation.md#step-27--other-languages-optional). Text that has not been translated appears in English.
 
 #### 3.6.5 OPDS Servers (Multiple Libraries)
 
@@ -568,7 +559,7 @@ The sleep screen is what the display shows while the device sleeps. To change it
 | **Reading Stats**  | Recent reading stats. Falls back to **Book card** while tracking is off for the device or recent book. Hidden while **Track Reading Stats** is off.    |
 | **Book card**      | The current book's cover, title, author and progress.                                                                                                  |
 | **Book card + stats** | The book card with your total reading time and reading streak.                                                                                      |
-| **None**           | A blank screen.                                                                                                                                        |
+| **Quick Resume**   | Keeps the current screen visible while the reader sleeps.                                                                                              |
 
 #### Cover settings
 
@@ -640,9 +631,9 @@ CrossInk can load extra fonts from the SD card, beyond the built-in Noto Sans fa
 
 There are three ways to install fonts:
 
-1. **Manual SD card copy (recommended):** Download font files from [Inky](https://inky.crossink.dev/#downloads) and copy them to `/.fonts/` (preferred) or `/fonts/` on your SD card.
+1. **Manual SD card copy (recommended):** On the project site's [Fonts page](https://inkdex.thebitsworld.com/fonts.html), pick your reader and download a family's ZIP, then unpack it into `/.fonts/` (preferred) or `/fonts/` on your SD card. The Metalio E-INK4 Plus has its own set of larger sizes.
 2. **Download from device:** Go to **Settings > Reader > Font Options > Download Fonts**, browse the available font families, and select one to download over Wi-Fi. Note that downloading over Wi-Fi can be unstable. If you see download errors, use one of the other methods.
-3. **Upload via web interface:** While in **File Transfer** mode, open the web UI in a browser and navigate to the **Fonts** tab to upload `.cpfont` files. For supported devices, `.ttf` font files can also be uploaded.
+3. **Upload via web interface:** While in **File Transfer** mode, open the web UI in a browser and navigate to the **Fonts** tab to upload `.cpfont` files.
 
 Once installed, custom fonts appear in **Settings > Reader > Font Options > Font Family** alongside the built-in fonts.
 
@@ -670,15 +661,15 @@ If the Power button's short-press action is set to "Next Page", you can also tur
 - **Next Chapter:** Press and **hold** the **Right** (or **Down**) side button briefly, then release.
 - **Previous Chapter:** Press and **hold** the **Left** (or **Up**) side button briefly, then release.
 
-These are the default side-button holds. Front buttons do nothing on a long press until you set **Long-press** to **Chapter Skip** in **Settings > Controls > Front Buttons**. You can also assign each side-button hold separately in **Settings > Controls > Side Buttons**.
+These are the default side-button holds. Front buttons do nothing on a long press until you set **Long-press Left** and **Long-press Right** to **Previous Chapter** and **Next Chapter** in **Settings > Controls > Front Buttons**. You can also assign each side-button hold separately in **Settings > Controls > Side Buttons**.
 
 ### Auto Page Turn
 
 Auto Page Turn automatically advances pages at a set interval, useful for hands-free reading. This feature can be enabled and configured from the **[Reader Menu](#5-reader-menu)** while reading an EPUB.
 
-### Tilt Page Turn (X3 and Sticky)
+### Tilt Page Turn (X3, X4 Classic and Metalio Plus)
 
-On devices with a motion sensor, currently the **Xteink X3** and **Sticky**, you can turn pages by tilting the device. Turn it on and choose the tilt direction (**Left-Right** or **Forward-Back**) in **Settings > Controls**.
+On devices with a motion sensor, the **Xteink X3**, **X4 Classic** and **Metalio E-INK4 Plus**, you can turn pages by tilting the device. Turn it on and choose the tilt direction (**Left-Right** or **Forward-Back**, or their reverses) and sensitivity in **Settings > Controls**. On the Plus, **Auto-rotate in a book** in the same menu turns the book to the way you hold the reader. See [Controls](./controls.md#tilt-page-turn-and-auto-rotate).
 
 ### Touch Reader Controls
 
@@ -705,33 +696,25 @@ right third for the previous page. If only one direction allows taps, taps
 across the page turn in that direction. The top and bottom gesture bands are
 reserved for vertical gestures, so taps in those bands do not turn pages.
 
-For **EPUB readers**, vertical gestures depend on the device:
+In **EPUB books**, swipe up to open the reader menu and swipe down to open the
+top panel, which also shows chapter pages and book progress while reading; use
+that panel's header to return Home. On the **X4 Pro**, the capacitive Home key
+returns Home on a short press and opens the reader menu on a long press by
+default. Configure these actions, or disable the key while reading, in
+**Settings > Controls > Home Button**. On the **Metalio E-INK4 Plus**, the two
+touch keys below the screen turn pages by default; see
+[Controls](./controls.md#front-touch-keys-metalio-e-ink4-plus).
 
-- On **Sticky**, swipe up to open the reader menu. Swipe down to open the
-  reader-details/frontlight panel; use that panel's header to return Home.
-- On **X4 Pro**, swipe up to open the reader menu and swipe down to open the
-  frontlight panel, which also shows chapter pages and book progress while
-  reading. The capacitive Home key returns Home on a short press and
-  opens the reader menu on a long press by default. Configure these actions, or
-  disable the key while reading, in **Settings > Controls > Home Button**.
-- On other touchscreen devices, swipe down to open the reader menu and swipe up
-  to return Home.
-
-**XTC** and **TXT** books have fewer swipe shortcuts. For
-example, Sticky TXT has the down-swipe reader-details/frontlight panel but no
-swipe-to-menu or swipe-to-Home action; on X4 Pro, XTC keeps the swipe-up reader
-menu while its down-swipe frontlight panel is top-edge only, and TXT has no
-swipe-to-menu action. These vertical gestures are separate from the page-turn
-settings above.
+**XTC** and **TXT** books have fewer swipe shortcuts. For example, on X4 Pro,
+XTC keeps the swipe-up reader menu while its down-swipe frontlight panel is
+top-edge only, and TXT has no swipe-to-menu action. These vertical gestures are
+separate from the page-turn settings above.
 
 Choose **Disabled** in **Next Page** or **Previous Page** to stop touch page
 turns in that direction without disabling the touchscreen's vertical reader-menu
 or frontlight gestures. **Disable Touchscreen**, in **Settings > Reader**,
 prevents screen-touch input while a book is open but keeps it available in
-reader menus. On **EEGO**, Up + Down is reserved for hardware reset and is
-unavailable as a shortcut or Quick Actions trigger. Restarting the EEGO
-automatically re-enables touch, even if it was disabled before the restart;
-other devices keep their existing touch setting. For the different touch
+reader menus; the setting is kept across a restart. For the different touch
 selection gestures used by [dictionary
 lookup](./dictionary.md#looking-up-a-word) and [clippings](./reader-features.md#clippings-and-highlights), see those feature guides.
 
@@ -775,19 +758,19 @@ After following an in-book link to a full chapter, sleeping or closing the book 
 
 ### System Navigation
 
-- **Return to Home:** Press the **Back** button to close the book and return to the **[Home](#31-home-screen)** screen.
-- **Return to Browse Files:** Press and hold the **Back** button to close the book and return to the **[Browse Files](#33-browse-files-screen)** screen.
+- **Return to Home:** Press the **Back** button to close the book and return **[Home](#31-home-screen)** (the Today tab).
+- **Return to Browse Files:** Press and hold the **Back** button to close the book and open the **[Browse Files](#33-browse-files-screen)** screen (its default **Long-press Back** action).
 - **Reader Menu:** Press **Confirm** to open the **[Reader Menu](#5-reader-menu)**, which includes chapter navigation, reading options, and more. On touch devices you can also open it with a swipe; see [Touch Reader Controls](#touch-reader-controls).
 
 ### Supported Languages
 
-The built-in reading fonts support many languages:
+The built-in Noto Sans reading font supports many languages:
 
-- **Latin alphabet:** Covers English, German, French, Spanish, Portuguese, Italian, Dutch, Swedish, Norwegian, Danish, Finnish, Polish, Czech, Hungarian, Romanian, Slovak, Slovenian, Turkish, Catalan, and others.
+- **Latin alphabet:** Covers English, German, French, Spanish, Portuguese, Italian, Dutch, Swedish, Norwegian, Danish, Finnish, Polish, Czech, Hungarian, Romanian, Slovak, Slovenian, Turkish, Azerbaijani, Catalan, and others.
 - **Cyrillic alphabet:** Covers Russian, Ukrainian, Belarusian, Bulgarian, Serbian, Macedonian, Kazakh, Kyrgyz, Mongolian, and others.
-- **Vietnamese:** Supported by the built-in reading fonts.
+- **Vietnamese**, **Hebrew** and **Arabic**.
 
-What is not supported with built-in reader fonts: Chinese, Japanese, Korean, Arabic, Greek, Hebrew, and Farsi. However, **CJK, Hebrew, Greek, and other extended scripts can be enabled by installing custom SD card fonts**; see [Custom Fonts (SD Card)](#39-custom-fonts-sd-card).
+The built-in font has Regular and Bold only, so italic text is drawn upright. Chinese, Japanese, Korean and Greek are not supported by the built-in font. **CJK, Greek, and other extended scripts can be enabled by installing custom SD card fonts**; see [Custom Fonts (SD Card)](#39-custom-fonts-sd-card).
 
 ---
 
@@ -799,17 +782,26 @@ EPUB books use the same five icon tabs on touch and button devices:
 
 | Tab (icon)               | Main options                                                                                                                                                    |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Font** (letters)       | Reader Font (family, size, character spacing), Dictionary Font, Line/Word Spacing, Text Anti-Aliasing, Focus Reading, Guide Dots                                |
+| **Font** (letters)       | Reader Font (family, size, character spacing), Dictionary Font, Line/Word Spacing, Text Anti-Aliasing, Text Darkness, Focus Reading, Guide Dots, Ruled Lines    |
 | **Layout** (text lines)  | Margins, Orientation, Alignment, Images, Hyphenation, Publisher Page Numbers, paragraph spacing and publisher styling                                           |
-| **More** (three dots)    | Word lookup, Select Chapter, Go to %, Go to Stable Page when available, Auto Page Turn, Footnotes; Reading Stats on button devices when tracking is enabled     |
+| **More** (three dots)    | Ask AI (X4 Pro, Metalio Plus), Read aloud (Metalio Plus), Word lookup, Select Chapter, Go to %, Go to Stable Page when available, Auto Page Turn, Footnotes; Reading Stats on button devices when tracking is enabled |
 | **Bookmarks** (bookmark) | Add/remove and view bookmarks, create/view clippings, screenshot, position QR; Sync Book, Nearby Position Sync, and Send Nearby Book on button devices          |
-| **Settings** (gear)      | Status Bars, Controls, Book Dictionary, EPUB Render Mode, Indexing Method, finished status, Track Reading Stats, cache/stats resets, Reset Book Reader Settings |
+| **Settings** (gear)      | Status Bars, Controls, Long-press Text for this book (touch), Book Dictionary, EPUB Render Mode, Indexing Method, finished status, Track Reading Stats, cache/stats resets, Reset Book Reader Settings |
 
 Some actions appear only when the book or device supports them. On touch
 screens, tap a tab and then an option. On button devices, **Left/Right** switch
 tabs, **Up/Down** select rows, and **Confirm** opens the selected option. Font,
-spacing, and margin changes have a live preview. Global settings use the same
-Left/Right tab and Up/Down row navigation.
+spacing, and margin changes have a live preview.
+
+**Ask AI** (X4 Pro and Metalio E-INK4 Plus) explains, translates or summarizes
+the selected passage, the page, or the chapter so far, in your interface
+language. It needs your own Claude, Gemini or ChatGPT key, set in **Settings >
+System > AI**. On the Plus, Ask AI also offers "Talk to the assistant about this
+page", which opens the voice assistant.
+
+**Read aloud** (Metalio E-INK4 Plus) reads the book offline through the
+speaker, with voices from the `/voices/` folder on the SD card. Its voice,
+speed and highlight settings are in the same tab.
 
 **Reset Book Reader Settings** restores the current EPUB's inherited global
 reader defaults without deleting progress, bookmarks, clippings, or stats.
@@ -851,11 +843,11 @@ Dictionary lookup supports word selection, recent per-book history, chained look
 CrossInk is in active development. These are the current limits:
 
 - **Cover images:** Large cover images embedded in an EPUB can take several
-  seconds to convert for the sleep screen and Home-screen thumbnail. If a book
+  seconds to convert for the sleep screen and the Library and Today covers. If a book
   is slow to open, use the built-in [EPUB optimization](./webserver.md#epub-optimization)
   before uploading it.
 - **Image formats:** Most JPG, PNG, and non-interlaced GIF images in EPUBs display correctly. GIF covers and thumbnails are supported; animated GIFs show their first frame. Damaged, oversized, interlaced GIFs and progressive JPEGs are not supported.
-- **Built-in reader fonts:** Chinese, Japanese, Korean, Arabic, Greek, Hebrew, and Farsi need a custom SD card font; see [Supported Languages](#supported-languages).
+- **Built-in reader fonts:** Chinese, Japanese, Korean, and Greek need a custom SD card font, and italics need one too; see [Supported Languages](#supported-languages).
 
 ---
 
@@ -863,7 +855,7 @@ CrossInk is in active development. These are the current limits:
 
 For network, upload, and settings problems, see [Troubleshooting](./troubleshooting.md).
 
-**Reporting a bug or crash:** If something goes wrong, [open an issue](https://github.com/uxjulia/CrossInk/issues) and describe what you were doing. After a crash, CrossInk shows a **System Crash** screen and saves a report to the SD card. Look for `crash_report.txt` in the top (root) folder of the SD card and attach it to your report. Press **Back** (or tap the screen) to leave the crash screen. You can also open **Settings > System > About** and choose **Export** to save a settings summary you can share; nothing is uploaded. See [Export Support Information](./troubleshooting.md#export-support-information).
+**Reporting a bug or crash:** If something goes wrong, [open an issue](https://github.com/thebitsworld/xteink-pokemon-game/issues) and describe what you were doing. After a crash, CrossInk shows a **System Crash** screen and saves a report to the SD card. Look for `crash_report.txt` in the top (root) folder of the SD card and attach it to your report. Press **Back** (or tap the screen) to leave the crash screen. You can also open **Settings > System > About** and choose **Export** to save a settings summary you can share; nothing is uploaded. See [Export Support Information](./troubleshooting.md#export-support-information).
 
 **If the device keeps restarting (a "bootloop"):**
 

@@ -1,7 +1,8 @@
 # Backlog from inkdesk-metalio and the vendor firmware
 
 What could come into this repo next from two neighbours of the Metalio E-INK4 Plus port, collected on
-1 December 2026. Nothing here is started; each item says where its code or notes are.
+1 December 2026. Each item says where its code or notes are; [x] marks what this repo has since built (status as of
+4 December 2026).
 
 - **inkdesk-metalio** (`thebitsworld/inkdesk-metalio`, private): our own ESP-IDF 6.1 firmware for the Metalio Plus.
   Since 27 November 2026 it keeps only CloudZao's drivers (`components/metalio_bsp`) and has its own app. The current
@@ -31,8 +32,9 @@ docs/development/metalio-e-ink4-plus.md lists them as left out; the vendor firmw
       (`main/boards/common/power/bq27220_gauge.cc`, `cx25601n.cc`; `docs/battery-soc-and-charge.md`). This repo keeps
       their writes behind flags.
 - [ ] **Accelerometer SC7A20H**: auto-rotate in the reader (stable 0.8 s before turning), shake to turn a page
-      (0.6 s cooldown) (`main/boards/common/sensor/sc7a20h.cc`, ~180 lines). This repo's tilt page turn
-      (`halTiltSensor`) needs a driver for the Plus.
+      (0.6 s cooldown) (`main/boards/common/sensor/sc7a20h.cc`, ~180 lines). Partly done (4 December 2026, tried on
+      the unit): the SDK Imu reads it (0x19, X/Y swapped), HalTiltSensor's accel mode drives the tilt page turn, and
+      Settings > Controls > Auto-rotate in a book (`plusAutoRotate`) turns EPUB/TXT books. Left: shake to turn a page.
 - [x] **Vibration** (4 December 2026, `src/platform/PlusHaptics`, tried on the unit): a soft-PWM buzz of the motor
       (TCA9555 P0.3) on a touch-down and a front-key press, Off / Weak / Medium / Strong in Settings > Controls > Side
       buttons (vendor `haptic_feedback.cc`, inkdesk `metalio_vibe.cc` levels).
@@ -41,7 +43,9 @@ docs/development/metalio-e-ink4-plus.md lists them as left out; the vendor firmw
 - [x] **Speaker and microphone** (1 December 2026, `src/platform/PlusAudio`; read aloud and the assistant work on the unit since 3 December) through the Bluetooth audio chip: UART1 AT (mode 1), I2S slave 16 kHz; inkdesk's BSP
       `metalio_audio` (built and tried on the device 29 November 2026: recording and playback clear). Opens read
       aloud, voice notes, the assistant.
-- [ ] **Refresh modes** Clear / Balanced / Fast for the EPDiy panel (vendor Settings > Screen).
+- [ ] **Refresh modes** Clear / Balanced / Fast for the EPDiy panel (vendor Settings > Screen). Since 4 December
+      2026 the Plus drives the vendor's GL16 (GL16V) for every partial push and GC16 48 for cleans, with no page-turn
+      setting; separate modes are still open.
 - [x] **Standby power-off** (2 December 2026: Settings > System > Device, 30 min / 2 h / 8 h / never) after a total standby time (vendor power policy), or deep sleep woken by the power key
       through the TCA9555 INT, shared with the accelerometer (idea from witchhunt-reader).
 - [ ] **Game Boy on the Plus**, using inkdesk's findings (ROADMAP Phase 5): grays as 4x4 ordered black/white dots on
@@ -54,7 +58,8 @@ docs/development/metalio-e-ink4-plus.md lists them as left out; the vendor firmw
 - [ ] **Vietnamese legacy TXT encodings**: a TXT without a BOM that is not UTF-8 is guessed from its first 64 KB
       (Windows-1258, TCVN3 or VNI; the decoding with the most common Vietnamese words wins) and decoded to NFC UTF-8
       (`main/vn_legacy.cc`; on the device 27 November 2026).
-- [ ] **Telex on the on-screen keyboard** (`main/telex.cc`, `main/note_editor.cc`): Vietnamese typing for notes,
+- [x] **Telex on the on-screen keyboard** (4 December 2026, every reader: `lib/Utf8/Telex`, keyboard layout VI; the
+      space bar names the layout's language) (`main/telex.cc`, `main/note_editor.cc`): Vietnamese typing for notes,
       search, Wi-Fi names. inkdesk notes fast typing drops about one key in 40.
 - [ ] **Highlights with notes**, exported to `/notes/<title>.md` on every change (`main/highlights.cc`,
       `highlights_view.cc`; on the device). Next to this repo's clippings; also a Kindle `My Clippings.txt` export.
@@ -64,11 +69,11 @@ docs/development/metalio-e-ink4-plus.md lists them as left out; the vendor firmw
       tried between two devices. A Metalio could then play an Xteink.
 - [ ] **Faster Lua drawing**: rows straight into the framebuffer, shapes weighed only near their path (commit
       `dc11938`).
-- [x] **Ask AI in the reader** (1 December 2026: `lib/AiCore`, `src/ai`, read aloud on the Plus; not yet run on a device) (X4 Pro and Plus: TLS needs PSRAM): explain / translate / summarise the selection, or
+- [x] **Ask AI in the reader** (1 December 2026: `lib/AiCore`, `src/ai`, read aloud on the Plus; text answers tried on the X4 Pro with a Gemini key on 3 December) (X4 Pro and Plus: TLS needs PSRAM): explain / translate / summarise the selection, or
       the page or chapter, with the owner's Gemini, ChatGPT or Claude key (`main/ai_provider.*`, branch
       `claude/feat-ai-*`; built, host-tested, not tried on the device). Keys pasted on the device's own Wi-Fi page via
       a QR code with a pairing code, kept in NVS, sent only in headers, never logged.
-- [x] **Voice assistant** (2 December 2026, Plus, not yet run here; tools left: dictionary, Pomodoro, list/open books): xiaozhi by default (activation code from xiaozhi.me),
+- [x] **Voice assistant** (2 December 2026, Plus; xiaozhi read a book page after page on the unit on 3 December; tools left: dictionary, Pomodoro, list/open books): xiaozhi by default (activation code from xiaozhi.me),
       Gemini Live, ChatGPT Realtime; device tools (current page, add a note, dictionary, Pomodoro, open a book)
       (`main/ai_voice.*`, `main/ai_xiaozhi.*`).
 - [ ] **Desk**: a landscape main page when the reader stands sideways (needs the accelerometer); a "reading and tasks"
@@ -88,7 +93,7 @@ docs/development/metalio-e-ink4-plus.md lists them as left out; the vendor firmw
 - [ ] **English learning**: spaced repetition (FSRS) fed by the words looked up while reading (this repo already keeps
       them: LookedUpWords) plus topic packs; card types (meaning, picture, listen, gap fill, spelling), audio
       pre-generated; speaking practice with the AI (Plus). A content pack format shared between devices.
-- [ ] **Reader gestures**: pinch for the font size, a long edge swipe to jump 10 pages, hold the bottom edge for a
+- [ ] **Reader gestures**: pinch for the font size (done on the Plus, 4 December 2026: two FT6336U contacts), a long edge swipe to jump 10 pages, hold the bottom edge for a
       bookmark, hold mid-page for the dictionary; remappable.
 - [ ] **Reading stats**: time left to finish the book, a 30-day chart.
 - [ ] **From witchhunt-reader** (MIT, github.com/trungtypo-png/witchhunt-reader): progressive JPEG in EPUBs, building
@@ -119,7 +124,7 @@ kiikoread only its SPDX-tagged Apache-2.0 files; epdiy LGPL-3.0; mogo-e4p (non-c
   `:441-456`). Medium. Also helps the uneven-text problem.
 - Sleep screen with clock, battery and % read; a photo mode from `/Screensavers` (Mikeung `main/sleepui.c`).
   Small to medium.
-- Telex/VNI on-screen keyboard (Mikeung `main/keyboard.c`; also in section 2). Medium.
+- Telex/VNI on-screen keyboard (Mikeung `main/keyboard.c`; also in section 2). Medium. Telex is done; VNI typing is not.
 - OTA from a JSON manifest with SHA-256, `POST /ota` on the web page (Mikeung `main/otaupd.c`). Medium.
 - KOReader-style partial-MD5 book IDs for sync compatibility (Mikeung `main/docmd5.c`). Small.
 - Progressive JPEG decoding (Mikeung `prog_jpeg.c`, ported from FreeInk). Medium.
@@ -135,9 +140,10 @@ kiikoread only its SPDX-tagged Apache-2.0 files; epdiy LGPL-3.0; mogo-e4p (non-c
 
 ## Suggested order
 
+Done since this list was written: Telex, USB Drive, the accelerometer's tilt page turn and auto-rotate, Ask AI.
+What is left, in order:
+
 1. Vietnamese legacy TXT encodings (small, on the device already).
-2. Telex keyboard.
-3. The PSRAM light-sleep check on the Plus.
-4. Accelerometer, battery gauge/charger, then Bluetooth page turners and USB Drive on the Plus.
-5. Two-device Lua play.
-6. Ask AI in the reader.
+2. The PSRAM light-sleep check on the Plus.
+3. Battery gauge/charger, then trying the Bluetooth page turners on the Plus (and shake to turn a page).
+4. Two-device Lua play.

@@ -27,7 +27,7 @@ simply left out.
 
 ## How to use it
 
-1. On the receiving reader, open **File Transfer → Sync with Nearby Reader**
+1. On the receiving reader, open **Library → More → File Transfer → Sync with Nearby Reader**
    and choose **Receive on this reader**.
 2. On the sending reader, open the same entry and choose **Send from this
    reader**. It lists what it is about to send.

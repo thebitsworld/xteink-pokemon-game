@@ -7,9 +7,11 @@ nav_order: 9
 # Metalio E-INK4 Plus: notes for a possible port
 
 Research notes, collected 21 October 2026, on whether this firmware - and in
-particular its Game Boy screen - could run on the Metalio E-INK4 Plus. Nothing
-here has been built or measured on the device yet. Figures marked *estimate*
-are back-of-the-envelope numbers, not measurements.
+particular its Game Boy screen - could run on the Metalio E-INK4 Plus. The port
+has since been built and runs on the owner's unit (`pokemon-metalio-plus`, merged into
+main): the sections from "Port status" to "Flashing and the first test" describe it; "The device" and
+below are the October research. Figures marked *estimate* are back-of-the-envelope
+numbers, not measurements.
 
 ## Port status (branch `feat/metalio-plus`, started 30 November 2026)
 
@@ -46,8 +48,8 @@ v2.0.83's power policy), in `lib/hal/HalPowerManager.cpp` (`plusStandby`):
 3. Light-sleep slices of 10 min, woken by EXT1 on GPIO2 (the expander INT) or the timer.
 4. Power: P5 back, keys restored, GPIO36 (ANA_SW, USB to the serial port) high, then a full system reset through
    the RTC watchdog (`RESET_SYSTEM` keeps RTC memory; `esp_restart()` resets the CPU only and left the USB
-   peripheral dead). The boot reopens the book; its first push turns the page with A3 from the matched glass
-   record instead of a blind black/white clear.
+   peripheral dead). The boot reopens the book; its first push turns the page with the page-turn waveform (A3
+   until 2026-12-04, GL16V since) from the matched glass record instead of a blind black/white clear.
 5. After 30 min asleep (vendor and inkdesk default): power-off with the pulse train, as before.
 
 **Board revision.** This build is for the V1.4 boards only: the panel's MODE line is driven on GPIO19, and GPIO36 is
@@ -71,8 +73,17 @@ asleep, wake cause, result, timer and stray wakes). Measured 30/11: Power wake b
 flash. Still to measure: standby current over a night, and how often a slice ends on a stray wake.
 
 Left out for now: the Game Boy (its IRAM hot path and speed presets are S3/UC8279-specific; the per-pixel pulse
-scan below is the real goal there), the charger/gauge writes the reader keeps behind flags, the user VCOM setting.
-Bluetooth (on IDF's own NimBLE host through `NimBLEIdf`) and USB Drive came later (2026-12-01/02).
+scan below is the real goal there), the charger/gauge writes the reader keeps behind flags.
+Bluetooth (on IDF's own NimBLE host through `NimBLEIdf`; not yet tried with a remote on the unit) and USB Drive came
+later (2026-12-01/02); a user VCOM setting came on 2026-12-04 (Panel VCOM, below).
+
+**Clock (PCF8563).** The Plus has no backup cell for the RTC: a long Power hold to escape a hung screen cuts it, and
+Today then hides the clock, reading and weather cards until the clock is synced (Settings: Sync Date/Time). Since
+b28c8cf04 the SDK's `Rtc` `set()` clears Control_status_1's STOP bit after writing the time (a halted clock runs again
+after a sync; a
+failed clear returns false), and `now()` refuses a frame whose fields are not BCD or out of calendar range (a read at
+390 kHz with no bus error once decoded to day 45), logging `APP rtc bad_bcd` at most once a second.
+BoardMetalioPlus `test_rtc` covers both.
 
 **Installing.** The unit must already be on the two-slot table (the reader's `scripts/plus/plus.py
 two-slots`, over the cable, once). Never write a full flash image or erase flash: NVS holds the panel's
@@ -197,9 +208,9 @@ cap, full diacritics, no greeting, CJK only romanised (the UI fonts have no CJK)
   chip runs firmware V1.00, older than the 1.08 the vendor needs for the record, so this unit has no factory VCOM to
   read (as inkdesk's "AT ERROR" of 2026-11-27). Mode 1 and AT+GVER work. Updating the chip's firmware is the vendor's
   tool, not ours; the read stays for units that have a record.
-- Note: `BoardConfig/test/host/run_metalio_plus.sh` does not build as it is (it includes `FrontlightDuty.h`, gone
-  from the SDK); the rest of the file passes with the frontlight tests left out. `BoardMetalioPlus/test/host/run.sh`
-  fails on `gpio_set_pull_mode` missing from its stubs (panelBusHoldLow). Both were so before this branch.
+- Note: `BoardConfig/test/host/run_metalio_plus.sh` and `BoardMetalioPlus/test/host/run.sh` did not build at the
+  time (`FrontlightDuty.h` gone from the SDK; `gpio_set_pull_mode` missing from the stubs). Fixed on 2026-12-04
+  (937c19cb0: the two frontlight tests dropped, the stubs completed); both scripts pass.
 
 #### Can the BLE chip be brought to 1.08? (researched 2026-12-04: no public way)
 
@@ -223,7 +234,7 @@ cap, full diacritics, no greeting, CJK only romanised (the UI fonts have no CJK)
   2. Measure it with the TPS65185 (below).
   3. Judge by eye at a few values (below).
 
-#### Measuring VCOM with the TPS65185 kick-back routine (not built)
+#### Measuring VCOM with the TPS65185 kick-back routine (built 2026-12-04: `measureVcomKickback`, `CMD:VCOMMEASURE`, Panel VCOM's "Measure automatically")
 
 - Principle: when a pixel's TFT turns off, its voltage drops by a kick-back through the gate-drain capacitance; the
   right VCOM is the offset that cancels it (the label value is that, measured at the factory). TPS65185 datasheet
@@ -253,7 +264,10 @@ cap, full diacritics, no greeting, CJK only romanised (the UI fonts have no CJK)
   ~20 page turns, photo at a fixed angle and light), then 20-50 mV around the best. Needs `CMD:VCOM:<mV>` (test
   builds, `setVcomMvCommand`, RAM only) and a fixed test screen.
 
-#### Calibration on the unit (2026-12-04, not yet tried on the owner's Plus)
+#### Calibration on the unit (2026-12-04, tried on the owner's Plus)
+
+- Tried over serial the same evening: "Measure automatically" gave 1680 mV at 29 C, was saved, and was still in use
+  after a reboot (`CMD:BOARD`: source `nvs_key`).
 
 - Settings > Display > Screen calibration > Panel VCOM (Plus only, beside Reset; `PlusVcomActivity`): the VCOM in
   use and its source, "Measure automatically" (5 kick-back runs via `plus_vcom::measure`, under the RenderLock;
@@ -266,7 +280,7 @@ cap, full diacritics, no greeting, CJK only romanised (the UI fonts have no CJK)
 - Temperature is recorded, not compensated: every e0470 waveform has one 0-50 C range, and there is one data point
   (1680 mV at 28 C). Measure again in other weather before building a VCOM-by-temperature table.
 
-### Ghosting: the page-turn waveform and the clean pass (owner's report and code reading, 2026-12-04; not fixed)
+### Ghosting: the page-turn waveform and the clean pass (owner's report and code reading, 2026-12-04; history - fixed by GL16V / GC16 48, see "Uneven text")
 
 - Owner's report on the unit (VCOM 1700 fallback): ghosting after only 2-3 page turns, gone only with a full
   refresh. Leaving a book for Home: the dark chart bars of Today and the black "Hôm nay" tab show the book's text in
@@ -471,7 +485,7 @@ Quick owner-side checks that need no build: Bookerly (on the Plus card in /.font
 "Độ đậm chữ", and text anti-aliasing off - if AA off evens the text clearly, the grey edges are the larger share and 3
 moves up.
 
-### Web flasher (built 2026-12-04, branch feat/flash-site; not yet run against a unit)
+### Web flasher (built 2026-12-04, branch feat/flash-site, merged into main; not yet run against a unit)
 
 - Done: `site/flash.html` (+ `site/js/flash-core.js`, `site/js/flasher.js`), esptool-js 0.7.1 vendored in
   `site/vendor/esptool-js`, published with the rest of `site/` by `.github/workflows/pages.yml`. Owner's choices

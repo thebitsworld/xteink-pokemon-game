@@ -6,10 +6,14 @@ nav_order: 1.45
 # Game Boy (X4 Pro)
 
 The X4 Pro firmware can play Game Boy and Game Boy Color games. Copy a `.gb`
-or `.gbc` ROM file to the SD card, then open **Applications > Game Boy**: it
-lists the folders and games on the card (starting in the folder of the last
-game you played), and a tap on a game starts it. Leaving the game returns to
-Applications. A ROM also opens from the file browser like a book.
+or `.gbc` ROM file to the SD card, then open the **Game Boy** card at the top
+of the **Apps** tab: it lists the games on the card (up to 200, three folders
+deep, skipping hidden folders and the `pokemon`, `sleep`, `fonts` and
+`dictionaries` folders), with a filter for all games, favourites or recently
+played. A game opens a menu: **Play**, add or remove it from favourites, or
+delete its saved game. **Browse folders** opens the file picker for a ROM the
+search does not reach. Leaving the game returns to the Apps tab. A ROM also
+opens from the file browser like a book.
 
 Game Boy Color games show in shades of grey: each colour becomes the grey of
 its brightness, drawn as dot patterns like the Game Boy's own greys.

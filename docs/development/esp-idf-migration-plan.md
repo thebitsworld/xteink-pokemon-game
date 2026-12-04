@@ -191,5 +191,6 @@ Each area is one or a few commits, built and tried on the Plus. The order goes f
   KOReader all depend on it, and each has its own tests in the simulator smoke routes.
 - **The S31 is a preview target in IDF 6.1.** IDF updates may move the sleep code that `S31Sleep.cpp` wraps.
 - **The X3 can be lost** if a firmware without a working SD update is marked valid. See stage 3.
-- **Flash.** The X4 Pro is at 95.9% and the X3 at 97.9% today. Dropping Arduino and wolfSSL should free space, but each
+- **Flash.** The X4 Pro was at 95.9% and the X3 at 97.9% when this was written (89.3% and 91.6% since the font cut of
+  2026-12-04). Dropping Arduino and wolfSSL should free space, but each
   stage must be measured before the X3 build is attempted.

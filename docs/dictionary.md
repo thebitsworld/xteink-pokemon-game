@@ -162,7 +162,7 @@ Button selection and selection inside definitions stay on the current page.
 
 Each book can have its own dictionary, independent of the global setting.
 
-1. Open the reader menu, navigate to the 3rd tab (settings gear icon) and choose **Book Dictionary**.
+1. Open the reader menu, navigate to the last tab (settings gear icon) and choose **Book Dictionary**.
 2. Select a dictionary from the picker.
 3. The per-book choice is saved and restored each time the book is opened.
 4. To remove the override, open **Book Dictionary** and select **Use Global**. The picker shows the current global dictionary name in parentheses next to Use Global.

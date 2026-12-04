@@ -17,7 +17,7 @@ computer.
 
 ## Receive a File
 
-1. On the receiving reader, open **File Transfer** and select **Receive File** (in the **Nearby Device** section).
+1. On the receiving reader, open **File Transfer** (Library tab > **More**) and select **Receive File** (in the **Nearby Device** section).
 2. Select **Start receiving**. The screen stays open while it waits for a
    sender.
 3. To change where received files are saved, select **Change folder** before
@@ -34,7 +34,7 @@ creates a separate copy with a numbered suffix.
 ## Send a File
 
 1. On the receiving reader, start **Receive File** as described above.
-2. On the sending reader, find a supported file in **Browse Files** or
+2. On the sending reader, find a supported file in **Folders** (Library > More) or
    **Library**. (You can also send the book you are reading: open the Reader Menu
    and choose **Send to Nearby Device**, where your reader offers it.)
 3. Open the file's action menu and select **Send to Nearby Device**.

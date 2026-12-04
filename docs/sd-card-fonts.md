@@ -10,9 +10,13 @@ writing systems (Chinese/Japanese/Korean, Cyrillic, Greek, and more).
 
 - **Every reader** can use `.cpfont` font packs. These are fonts converted for
   CrossInk, with one file per size.
-- **X4 Classic, X4 Pro, and Sticky** can also use ordinary static TrueType
-  (`.ttf`) and OpenType (`.otf`) font files directly, in any size. The original
-  X3 and X4 need `.cpfont` files.
+- Upstream CrossInk can also read static TrueType (`.ttf`) and OpenType (`.otf`)
+  files directly on PSRAM readers. This firmware is built without that support
+  (see [Scalable Fonts](./scalable-fonts.md)), so every reader here, X4 Pro,
+  X4 Classic and Metalio Plus included, needs `.cpfont` files.
+
+The built-in font is Noto Sans Regular and Bold, with no italic faces: a book's
+italics are drawn upright unless you read in an SD-card font that has them.
 
 ## Available Pre-Built Fonts
 
@@ -53,8 +57,7 @@ fonts taken from other devices, such as Bookerly.
 ## Converting Custom Fonts with CrossPoint's Font Builder
 
 To make `.cpfont` packs from your own TrueType/OpenType fonts, use CrossPoint's
-[Font Builder](https://crosspointreader.com/fonts). On X4 Classic, X4 Pro, and
-Sticky, static `.ttf` and `.otf` files do not need conversion.
+[Font Builder](https://crosspointreader.com/fonts).
 
 The local `fontconvert_sdcard.py --intervals latin-ext` preset includes combining
 accent marks (U+0300–U+036F). Regenerate older latin-ext packs from their original
@@ -70,8 +73,9 @@ There are three ways to install fonts:
 
 ### Option 1: Manual SD card copy (Fastest)
 
-1.  Download pre-built `.cpfont` files from [Inky](https://inky.crossink.dev/#downloads),
-    or use your own static `.ttf` or `.otf` files on an X4 Classic, X4 Pro, or Sticky.
+1.  Download a family's ZIP from the project site's
+    [Fonts page](https://inkdex.thebitsworld.com/fonts.html) (pick your reader
+    first: the Metalio Plus has its own sizes), or use `.cpfont` files you made.
     - If you downloaded a `.zip`, extract it first.
 2.  Copy font family folders to one of two locations on your SD card:
     - `/.fonts/` - hidden folder (preferred; keeps the SD card tidy when
@@ -83,8 +87,7 @@ There are three ways to install fonts:
     combined: a family installed in `/fonts/` shows up even when `/.fonts/` also
     exists, and the other way round. If the same family name appears in both,
     the copy in `/.fonts/` wins and the duplicate in `/fonts/` is ignored. Put
-    each font family in its own folder, including `.ttf` and `.otf` families.
-    Do not mix `.cpfont` with `.ttf` or `.otf` files in one family folder.
+    each font family in its own folder.
 
         SD Card Root/
         ├── .fonts/                     <- Hidden folder (preferred)
@@ -98,9 +101,7 @@ There are three ways to install fonts:
                 ├── Merriweather_12.cpfont
                 └── ...
 
-    On an X4 Classic, X4 Pro, or Sticky, a `.ttf` or `.otf` family can look like
-    `/fonts/MyFont/MyFont-Regular.ttf` alongside its bold, italic, and bold
-    italic files.
+>>>
 
 3.  Insert the SD card and power on your CrossInk device. If it was already on,
     restart it so the new fonts are found.
@@ -122,17 +123,12 @@ This option downloads pre-built `.cpfont` packs straight to the reader.
 
 ### Option 3: Upload via web browser
 
-1. Start **File Transfer** and connect through **Join a Network** or **Create Hotspot**
+1. Start **File Transfer** (Library tab > **More**) and connect through **Join a Network** or **Create Hotspot**
 2. Open the web address shown on the reader (see the [Web Server Guide](./webserver.md))
 3. Open the **Fonts** tab
-4. Select a folder containing one font family, then upload its `.cpfont` files
-   or, on an X4 Classic, X4 Pro, or Sticky, its static `.ttf` or `.otf` files. The
-   page only offers `.ttf` and `.otf` uploads on readers that support them.
-
-For the full range of text styles with a `.ttf` or `.otf` family, include regular,
-bold, italic, and bold italic files. Variable fonts are not supported. Each file
-must be 2 MiB or smaller, and the family must total 6 MiB or less. See
-[Scalable Fonts](./scalable-fonts.md) for more about using them.
+4. Select a folder containing one font family, then upload its `.cpfont` files.
+   (The page offers `.ttf` and `.otf` uploads only on builds with scalable fonts,
+   which this firmware does not have.)
 
 ## Dictionary Fonts
 

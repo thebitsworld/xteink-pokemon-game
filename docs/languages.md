@@ -7,9 +7,9 @@ nav_order: 11
 
 > In this firmware, every language and hyphenation pack comes in one file, `xteink-pokemon-languages.zip`: download it from Settings or copy it to the root of the SD card, as [Installation](installation.md#step-27--other-languages-optional) describes. Single files you add to `.crossink/languages` by hand work as described below.
 
-CrossInk includes English. You can download other menu languages on the reader
-or install them from your SD card. You can also edit a translation or create your
-own.
+This firmware includes English and Vietnamese. You can download the other menu
+languages on the reader or install them from your SD card. You can also edit a
+translation or create your own.
 
 Hyphenation packs help split long words at the end of a line. They follow the
 book's language, independently of your menu language.
@@ -18,10 +18,13 @@ SD language files and hyphenation packs are new in CrossInk v2.0.0.
 
 ## Download a language on the reader
 
-1. Open **Settings > System > Device > Download Languages**.
+1. Open **Settings > System > Device > Download more languages**.
 2. Select a language marked **Install**.
-3. Follow the Wi-Fi screen to download and activate it. The reader restarts to
-   Home; reopen your book to continue reading.
+3. Follow the Wi-Fi screen. The reader downloads the whole
+   `xteink-pokemon-languages.zip` from this project's latest stable release (not
+   just the language you picked), checks it, and restarts to install every
+   language and hyphenation pack in it. Then choose your language in
+   **Settings > System > Device > Language**.
 
 English is marked **Built in**. Other languages may be marked **Current** (in
 use), **Installed** (already on the reader or SD card), or **Install**.
@@ -44,11 +47,14 @@ Keep a separate copy of any translation you want to save.
 
 ## Install a language from SD
 
-1. Download `crossink-languages-<version>.zip` for your firmware from the
-   [releases page](https://github.com/uxjulia/CrossInk/releases).
-2. Unzip it and copy the `.crossink/languages` folder to the root of your SD
-   card. You only need the language files you want. Turn on **Show hidden files**
-   in your file manager if you cannot see the `.crossink` folder.
+1. Download `xteink-pokemon-languages.zip` from this project's
+   [releases page](https://github.com/thebitsworld/xteink-pokemon-game/releases).
+2. Copy the ZIP, as it is, to the root of your SD card. At the next start the
+   reader unpacks every language file into `.crossink/languages` and every
+   hyphenation pack into `.crossink/hyphenation`, then removes the ZIP. (You can
+   also unzip it yourself and copy only the files you want into those folders.
+   Turn on **Show hidden files** in your file manager if you cannot see the
+   `.crossink` folder.)
 3. On the reader, open **Settings > System > Device > Language** and select the
    language. The reader prepares it, saves your choice, and restarts to Home.
 
@@ -70,10 +76,10 @@ Good to know:
 
 ## Hyphenation packs
 
-English hyphenation is included. **Hyphenation Packs** shows what your firmware
-can download. You can also install compatible packs from SD, even if they are
-not in the download catalog. Finnish is available both over Wi-Fi and in the
-release ZIP.
+English hyphenation is included. **Hyphenation Packs** lists the packs your
+firmware knows. A download fetches the same `xteink-pokemon-languages.zip` as a
+language download, which carries 24 packs. You can also install compatible packs
+from SD, even if they are not in the catalog.
 
 A book uses the pack for its own language, regardless of your menu language.
 If a downloadable pack is missing, CrossInk offers once per reading session to open
@@ -92,10 +98,11 @@ replaced. English is always available and cannot be removed.
 
 ### Install from SD
 
-1. Download `crossink-languages-<version>.zip` from the
-   [CrossInk release](https://github.com/uxjulia/CrossInk/releases) that matches your
-   firmware. Unzip it and copy just the `hyph-xx.cphyph` files you want from
-   its `.crossink/hyphenation` folder into the same folder on your SD card.
+1. Copy `xteink-pokemon-languages.zip` from this project's
+   [releases page](https://github.com/thebitsworld/xteink-pokemon-game/releases)
+   to the root of the SD card (it is unpacked at the next start), or unzip it
+   and copy just the `hyph-xx.cphyph` files you want from its
+   `.crossink/hyphenation` folder into the same folder on your SD card.
    Create it if it is missing. Show hidden files if you cannot see `.crossink`.
 2. Open **Settings > Reader > Page Layout > Hyphenation Packs**.
 3. Select the pack marked **Install**. The reader installs it and restarts to
@@ -104,9 +111,8 @@ replaced. English is always available and cannot be removed.
 The [CrossPoint hyphenation asset archive](https://github.com/crosspoint-reader/crosspoint-assets/releases/expanded_assets/hyphenation-v1-d81cc50)
 also has compatible [Danish](https://github.com/crosspoint-reader/crosspoint-assets/releases/download/hyphenation-v1-d81cc50/hyph-da.cphyph)
 and [Finnish](https://github.com/crosspoint-reader/crosspoint-assets/releases/download/hyphenation-v1-d81cc50/hyph-fi.cphyph) packs.
-Not every pack in that archive is compatible. Use the CrossInk release ZIP
-first; its extra packs are for SD installation and do not appear in Wi-Fi
-downloads. The extra packs cover Albanian, Bulgarian, Catalan, Croatian,
+Not every pack in that archive is compatible. Use the release ZIP first: besides
+the packs listed for download, it carries packs for Albanian, Bulgarian, Catalan, Croatian,
 Czech, Danish, Dutch, Galician, Icelandic, Kurmanji, Latin,
 Lithuanian, Norwegian, and Slovenian.
 
@@ -207,7 +213,10 @@ before downloading an update. Missing translations appear in English.
 
 ## Add missing characters with UI Fallback Font
 
-On supported devices such as the X4 Classic, X4 Pro, and Sticky, **UI Fallback Font**
+This firmware is built without scalable fonts, so **UI Fallback Font** is not
+available on any reader (X3/X4, X4 Pro, X4 Classic or Metalio Plus); the rest of
+this section describes CrossInk builds that have it. In upstream CrossInk, on
+devices such as the X4 Classic, X4 Pro, and Sticky, **UI Fallback Font**
 can fill in characters missing from the built-in font, such as Chinese characters
 in menu text or book titles.
 It also applies to filenames, dialogs, keyboards, chapter lists, bookmarks, and

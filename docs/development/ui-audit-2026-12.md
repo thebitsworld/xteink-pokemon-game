@@ -21,6 +21,17 @@ Vietnamese) on the units over serial (`scripts/dev/serial_input.py`). Screenshot
   shared menu and 2048 (may need `get_metrics().safe_*`); Desk settings section headers are the overline style
   used everywhere.
 
+## Status (4 December)
+
+- Plus review of the Pokemon screens and Lua games (58fd1f4ba..9e050f82f): sprites and art at x2, menu grid rows fit
+  two lines, Summary and message lines step by the font's line height, battle buttons fit two lines, trainer text
+  below the portrait, bigger badge tiles and bag icons. Lua apps on the Plus draw with 1-bit Noto at the X3/X4 sizes
+  (`LuaRunner` `resolveFont`), so their layouts match the X4; labels centred in their boxes, Wordle's strip above the
+  bezel, Chess board margins. On the unit only 2048, Chess, Minesweeper, Solitaire, Sudoku and Wordle were opened.
+- Today's minutes line no longer cut; the Pokedex card sits below the touch back button.
+- Screen Calibration gained a Panel VCOM button on the Plus (it stays full-screen).
+- Still open from this audit: the items listed as left above, and "Not reached" below.
+
 ## 1. Broken behaviour (fix first)
 
 - Library > More > Folders shows only "Memory error" (X4 Pro).

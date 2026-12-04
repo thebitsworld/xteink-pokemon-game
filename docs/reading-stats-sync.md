@@ -34,9 +34,9 @@ and filename are shared with the server.
 
 | Action | Where to find it | What it shares |
 | --- | --- | --- |
-| **Sync Book** | Reader Menu, frontlight panel where available, or a book's menu in Library / Browse Files | That book's progress, plus enabled stats and clippings |
-| **Sync Folder** | Touch and hold a folder in Browse Files, or highlight it and hold Confirm | Books in that folder and its subfolders |
-| **Sync Books** | Home > File Transfer > Sync Server | Books across the SD card |
+| **Sync Book** | Reader Menu, frontlight panel where available, or a book's menu in Library / Folders | That book's progress, plus enabled stats and clippings |
+| **Sync Folder** | Touch and hold a folder in Library > More > Folders, or highlight it and hold Confirm | Books in that folder and its subfolders |
+| **Sync Books** | Library > More > File Transfer > Sync Server | Books across the SD card |
 | **Sync Reading Stats** | File Transfer > Sync Server, or the upload control on Reading Stats > This Device | Overall totals and saved book stats |
 | **Sync Clippings** | File Transfer > Sync Server | Saved clippings |
 
@@ -109,7 +109,7 @@ identity, so avoid syncing on untrusted networks.
 
 ## Catch Up a Folder
 
-1. In **Browse Files**, touch and hold a folder, or highlight it and hold
+1. In **Library > More > Folders**, touch and hold a folder, or highlight it and hold
    **Confirm** on button devices.
 2. Choose **Sync Folder** and confirm.
 3. Connect to Wi-Fi if asked, then wait while the folder and its subfolders
@@ -141,9 +141,9 @@ clipping on the server.
 
 ## Sync a Selected Book
 
-Touch and hold an EPUB or XTC in **Library** or **Browse Files**, or highlight it
+Touch and hold an EPUB or XTC in **Library** or **Folders**, or highlight it
 and hold **Confirm**, then choose **Sync Book**. EPUB sync opens that book when
-finished. XTC sync sends stats and returns Home.
+finished. XTC sync sends stats and returns to where you started it.
 
 If account settings open instead, finish setup there, then return to the book's
 menu and try **Sync Book** again.

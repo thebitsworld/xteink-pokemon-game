@@ -27,17 +27,28 @@ the web flasher's Full install writes with the app (`site/flash.html`); after th
 all three next to the site. A failed Plus build does not stop the release: it goes out without the Plus files
 and the job log says so, so check the release's asset list before announcing a Plus update.
 
+Every release also carries `xteink-pokemon-languages.zip` (with its `.sha256`) and
+`xteink-pokemon-languages-sources-v<version>.zip`, built by `scripts/package_languages.py`: the reader's language
+download takes the bundle from `releases/latest`, which skips prereleases.
+
 If a firmware-only asset is ever published by hand instead of through this
 workflow, re-upload the same three `-latest.bin` aliases to that release too -
 the stable per-device download links depend on every release consistently
 carrying them.
 
-This only automates the firmware assets. It does **not** run the full
+This only automates the firmware and language assets. It does **not** run the full
 release checklist below, and it does **not** build the artwork archive - the
 Pokémon artwork pack is deliberately not committed to this repository (see
 "Artwork archive" below). Build and upload
-`xteink-pokemon-sd-card-assets.zip` to the same release by hand, same as
+`xteink-pokemon-sd-card-assets.zip` and `xteink-pokemon-apps.zip` (every app in
+`apps/` under `.crosspoint/apps/`) to the same release by hand, same as
 before.
+
+SD-card fonts are not part of a firmware release: they live in the release-only repo
+thebitsworld/xteink-pokemon-fonts, published by `.github/workflows/release-fonts.yml` (run by hand, needs the
+`FONTS_REPO_TOKEN` secret). The site (`site/`, including the web flasher and the font page) is deployed by
+`.github/workflows/pages.yml`, which copies the latest stable release's firmware next to it; it runs by itself after
+the Release and Fonts workflows (GitHub Pages must be set to "GitHub Actions" in the repository settings).
 
 Before pushing the tag:
 - `CHANGELOG.md` must already have a `## [<version>]` section (without a
@@ -95,12 +106,19 @@ artwork archive (`xteink-pokemon-sd-card-assets.zip`) contains only the
 
 ## Automated checks
 
-- [ ] Pokémon host tests pass.
+- [ ] Pokémon host tests pass (the whole `test/` ctest suite passes since 2026-12-04; keep it so).
+- [ ] The SDK host scripts pass when the Plus display or board code changed:
+      `freeink-sdk/libs/display/EpdiyLcd/test/host/run.sh`,
+      `freeink-sdk/libs/hardware/BoardConfig/test/host/run_metalio_plus.sh`,
+      `freeink-sdk/libs/hardware/BoardMetalioPlus/test/host/run.sh`.
+- [ ] Simulator smoke routes after a UI change: `--pokemon`, `--lua-apps` (X3 and X4 Pro) and
+      `--home-navigation` (X3), plus the X3 base route.
 - [ ] Artwork generator and packager tests pass (path-safety, manifest, and
       checksum coverage for the artwork pack).
 - [ ] Portrait Pokémon simulator smoke route passes.
 - [ ] Landscape Pokémon simulator smoke route passes.
-- [ ] `pio run -e pokemon-x3` succeeds.
+- [ ] `pio run -e pokemon-x3` succeeds (and `pokemon-x4-pro`, `pokemon-x4-classic`, `pokemon-metalio-plus` with
+      PlatformIO Core 6.2.0, one at a time).
 - [ ] The SHA-256 of the tested firmware binary is recorded.
 - [ ] Test commands and results are copied into the draft release notes.
 
@@ -135,8 +153,9 @@ Automated checks do not approve a hardware release.
 - [ ] Confirm converted artwork is present only in the
       `xteink-pokemon-sd-card-assets.zip` release asset and is not committed
       to Git history.
-- [ ] Confirm the release includes all three firmware binaries (plus their
-      `-latest.bin` aliases), `xteink-pokemon-sd-card-assets.zip`, and
+- [ ] Confirm the release includes all three Xteink firmware binaries (plus their
+      `-latest.bin` aliases), the Metalio Plus files (app, bootloader, partition table),
+      the language bundle ZIPs, `xteink-pokemon-sd-card-assets.zip`, `xteink-pokemon-apps.zip`, and
       `SHA256SUMS.txt` (firmware only) with the approved public filenames.
 - [ ] Confirm release notes link to `RIGHTS_AND_ATTRIBUTION.md` and the Rights
       or Attribution issue form.

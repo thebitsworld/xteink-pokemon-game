@@ -68,7 +68,7 @@
   <section class="step-card" id="backup-step">
     <h2><span class="num">4</span>Backup</h2>
     <label class="check"><input type="checkbox" id="do-backup" checked><span><strong>Back up the whole flash first</strong> (on by default for the Metalio Plus, optional on Xteink readers). The page reads the reader's memory into a file on this computer before it writes anything. It can take up to about 25 minutes, and the file is as large as the flash (16 MB).</span></label>
-    <p class="muted" id="backup-plus-note">On the Metalio Plus the screen's calibration (VCOM) is stored in the Bluetooth chip, not in the flash, so a full install loses nothing the reader needs. The backup is your only way back to the <b>stock Metalio firmware</b>: Metalio publishes no download of it.</p>
+    <p class="muted" id="backup-plus-note">On the Metalio Plus the screen's factory calibration (VCOM) is stored in the Bluetooth chip, not in the flash, so a full install loses nothing the reader needs. (Some units' chips carry no such record; if you measured or typed the value in <b>Settings → Display → Screen Calibration → Panel VCOM</b>, do it again after a full install.) The backup is your only way back to the <b>stock Metalio firmware</b>: Metalio publishes no download of it.</p>
     <div class="notice warn" id="no-backup-ack" hidden>
       <label class="check" style="margin:0"><input type="checkbox"><span>I install <b>without a backup</b>. I understand that the firmware now on the reader cannot be brought back from this page, and I take responsibility for that.</span></label>
     </div>
@@ -114,7 +114,7 @@
   <h2>After the install</h2>
   <ul>
     <li>Copy the Pokémon artwork to the SD card once: see <a href="install.html#artwork">Install → artwork</a>.</li>
-    <li>Later updates can come over Wi-Fi: <b>Settings → System → Updates → Check for Updates</b>.</li>
+    <li>Later updates can come over Wi-Fi: <b>Settings → System → Check for Updates</b>.</li>
     <li>New here? The <a href="manual.html">manual</a> walks through every screen.</li>
   </ul>
 </main>

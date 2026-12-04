@@ -131,11 +131,14 @@ tools/desk-agent/             the PC agent (Python)
 
 ```json
 {"v": 1, "host": "DESKTOP-VU", "ts": 1795174800,
- "cpu": 23, "ram": [19.5, 32.0], "disks": [["C:", 412, 1000], ["D:", 1638, 2000]],
+ "cpu": 23, "ram": [19.5, 32.0], "disks": [["D:", 1638, 2000], ["C:", 412, 1000]], "disk_total": 2,
  "net": [2400000, 310000], "uptime": 274000,
  "claude": {"session": [42, 1795183200], "week": [18, 1795417200]}}
 ```
 
+- `disks` holds at most 4 drives (`MAX_DISKS`), fullest first; `disk_total` counts every drive (since 2026-12-04,
+  1ce3cca96). The PC page draws what fits (2-4) and "+N drives" for the rest; an older agent without `disk_total`
+  counts what it lists.
 - `claude` is `null` until its source is settled (open question 1). Units: GB, bytes/s, seconds,
   percent; reset times are Unix seconds, formatted on the reader.
 
@@ -266,6 +269,10 @@ the commit message, host tests green, simulator check where it applies.
    the weather card; quiet nights (no weather/PC rounds, battery ticks every 30 min); photos from
    the agent's `--photos` folder. Desk is in every pokemon firmware; the battery loop only on
    the X3. *Left:* quiet nights and the other boards on real readers.
+
+8. **After v2.2.0 (unreleased, 2026-12):** Desk on the Metalio Plus, scaled by `px()` (PC page up to 4 drives);
+   the network job outlives Desk so Back closes at once; Desk pauses Bluetooth while open (X4 Pro: Wi-Fi did not start
+   beside the radio); Today shows Desk's cached weather; the PC page shows the fullest drives first and "+N drives".
 
 ## Open questions
 

@@ -51,9 +51,9 @@
     <h2 id="start">1. First steps</h2>
     <ol class="steps">
       <li><b>Install the firmware</b> as described in <a href="install.html">Install</a>, and copy the Pokémon artwork to the SD card once.</li>
-      <li><b>Put books on the SD card.</b> Any folder works; a <code>books</code> folder keeps things tidy. See <a href="#books">Adding books</a>.</li>
+      <li><b>Put books on the SD card.</b> Any folder works; with a <code>books</code> (or <code>book</code>) folder on the card, the Library lists only that folder and its subfolders. See <a href="#books">Adding books</a>.</li>
       <li><b>Wake the reader.</b> Hold <kbd>Power</kbd> for about half a second. The first start opens the <b>Today</b> tab; later starts reopen the book you were reading.</li>
-      <li><b>Pick a language</b> in <b>Settings → Language</b>. English and Vietnamese are built in; others are a free download (see <a href="#fonts">Fonts and languages</a>).</li>
+      <li><b>Pick a language</b> in <b>Settings → System → Device → Language</b>. English and Vietnamese are built in; others are a free download (see <a href="#fonts">Fonts and languages</a>).</li>
       <li><b>Choose your first Pokémon</b> in the <b>Pokémon</b> tab, then open a book and read. That is the whole game loop.</li>
     </ol>
 
@@ -77,7 +77,7 @@
       <li>Tap a tab in the bar at the bottom to switch tabs; tap a row to open it; swipe to scroll lists.</li>
       <li>Tap <b>&lt; Back</b> at the top left to go back.</li>
       <li>X4 Pro: the <kbd>Home</kbd> key goes back or home (tap), toggles the frontlight (double tap) and opens the reader menu (hold). Change these in <b>Settings → Controls → Home Button</b>.</li>
-      <li>Metalio Plus: the keys printed on the cover glass (Home, Back, Next) and the volume keys work too; in a book the side keys turn pages or change the volume (<b>Settings</b>).</li>
+      <li>Metalio Plus: the two touch keys below the screen go to the previous page (Back outside a book) and the next page; give a tap and a hold of each its own action in <b>Settings → Controls → Side Buttons</b>. In a book the side keys turn pages or change the volume (<b>Side keys in a book</b>, same page).</li>
     </ul>
 
     <h3 id="tabs">The five tabs</h3>
@@ -86,17 +86,17 @@
       <div class="card"><h3>Library</h3><p>Your books as covers, with filter chips (reading, finished, …). <b>More</b> holds Folders, File Transfer, OPDS catalogues, Bookmarks &amp; Clippings and Reading Stats.</p></div>
       <div class="card"><h3>Pokémon</h3><p>Party, Pokédex, PC Box, Bag, Gym Battle and Trainer Card. A <b>!</b> means something is waiting for you.</p></div>
       <div class="card"><h3>Apps</h3><p>Games and tools, Desk mode, Photo Slideshow, Plugins, the App Store, and on the X4 Pro the Game Boy.</p></div>
-      <div class="card"><h3>Settings</h3><p>Display, Reader, Controls, System (Wi-Fi, Bluetooth, updates, Desk, device), Language.</p></div>
+      <div class="card"><h3>Settings</h3><p>Four pages: Display, Reader, Controls and System (Wi-Fi, Bluetooth, updates, Desk, device and language).</p></div>
     </div>
 
     <h2 id="books">3. Adding books</h2>
-    <p>EPUB is the best format; TXT and XTC books open too. Pick whichever way is easiest:</p>
+    <p>EPUB is the best format; TXT and XTC books open too. If the card has a <code>books</code> (or <code>book</code>) folder, the Library lists only the books in it and its subfolders; without one it lists the whole card. Pick whichever way is easiest:</p>
     <div class="table-wrap"><table>
       <thead><tr><th>Way</th><th>How</th></tr></thead>
       <tbody>
         <tr><td>SD card</td><td>Power off, take the card out, copy books on a computer, put it back.</td></tr>
         <tr><td>From a browser (Wi-Fi)</td><td><b>Library → More → File Transfer → Join a Network</b>. The reader shows an address; open it on a phone or computer on the same Wi-Fi and drag books in. <b>Create Hotspot</b> works without a router.</td></tr>
-        <tr><td>USB Drive (X4 Pro, X4 Classic, Metalio Plus)</td><td><b>File Transfer → USB Drive</b>: the card shows up as a disk on the computer. Eject it before unplugging; the reader restarts.</td></tr>
+        <tr><td>USB Drive (X4 Pro, X4 Classic, Metalio Plus)</td><td><b>Library → More → File Transfer → USB Drive</b>: the card shows up as a disk on the computer. Eject it before unplugging; the reader restarts. The Plus also shows up in an Android phone's file manager through a USB OTG adapter (some USB-C to USB-C cables only charge).</td></tr>
         <tr><td>Calibre</td><td><b>File Transfer → Calibre Wireless</b> with the CrossPoint Calibre plugin.</td></tr>
         <tr><td>Online catalogues</td><td>Add an OPDS server in Settings (or on the web settings page) and browse it from <b>Library → More → OPDS</b>.</td></tr>
         <tr><td>Another reader</td><td><b>Nearby</b> options in File Transfer send a book, your save and stats to a reader next to you, without Wi-Fi.</td></tr>
@@ -115,7 +115,7 @@
         <tr><td>Leave the book</td><td><kbd>Back</kbd></td><td>&lt; Back in the menu, or tap Home</td></tr>
       </tbody>
     </table></div>
-    <p>Tap the status bar to hide it for this session. On the X3, tilting the reader can turn pages (<b>Settings → Controls → Tilt Page Turn</b>). Two-finger swipes and edge slides can be given jobs such as brightness or font size in <b>Settings → Controls → Taps &amp; Gestures</b>.</p>
+    <p>Tap the status bar to hide it for this session. On the X3 and the Metalio Plus, tilting the reader can turn pages (<b>Settings → Controls → Tilt Page Turn</b>); on the Plus, <b>Auto-rotate in a book</b> in the same page turns the book to the way you hold the reader. Two-finger swipes and edge slides can be given jobs such as brightness or font size in <b>Settings → Controls → Taps &amp; Gestures</b>.</p>
 
     <h3 id="reader-menu">The reader menu</h3>
     <p>Opened from inside a book. Changes show straight away, with a live preview:</p>
@@ -136,8 +136,9 @@
 
     <h3 id="fonts">Fonts and languages</h3>
     <ul>
-      <li>The built-in font covers Latin, Vietnamese and Cyrillic. For Chinese, Japanese, Korean, Greek or Hebrew books, add an SD-card font (<code>.fonts</code> folder); the web File Transfer page can upload fonts too.</li>
+      <li>The built-in font, Noto Sans, covers Latin, Vietnamese, Cyrillic, Hebrew and Arabic in regular and bold. It has no italics: italic text draws upright unless you read in an SD-card font. On the Metalio Plus it comes in 14 and 16 pt. For Chinese, Japanese, Korean or Greek books, add an SD-card font (<code>.fonts</code> folder); the web File Transfer page can upload fonts too.</li>
       <li>Ready-made font families, sized for each reader, are on the <a href="fonts.html">Fonts</a> page: download one there and copy it to the card, or install it over Wi-Fi from <b>Settings → Reader → Font Options → Download Fonts</b>.</li>
+      <li>Typing Vietnamese: add the <b>Tiếng Việt</b> layout in <b>Settings → System → Device → Keyboard Layouts</b>; it types with Telex (<code>aa</code> → â, <code>s</code> → sắc…). With more than one layout on, the space bar names the one in use and the globe key switches.</li>
       <li>Menu languages beyond English and Vietnamese, and hyphenation for German, Spanish, French, Italian, Polish, Portuguese, Russian, Swedish and Ukrainian: <b>Settings → System → Device → Download more languages</b>.</li>
     </ul>
 
@@ -179,20 +180,20 @@
     <ul>
       <li><b>Main:</b> big clock, date, lunar date, weather and air quality (Open-Meteo, no account needed).</li>
       <li><b>Calendar:</b> the month with lunar dates and the good hours of the day.</li>
-      <li><b>PC:</b> CPU, RAM, disks and Claude usage from the small desk agent you run on your computer.</li>
+      <li><b>PC:</b> CPU, RAM, disks (the fullest first, with "+N drives" for those without room) and Claude usage from the small desk agent you run on your computer.</li>
       <li><b>Photo frame</b> and <b>Pomodoro</b> timer.</li>
     </ul>
     <p>The side keys change page; <kbd>Confirm</kbd> refreshes or starts the timer; holding <kbd>Confirm</kbd> opens Desk settings (also in <b>Settings → System → Desk</b>). On battery, the X3 and X4 Pro keep the clock running in a power saver. Details: <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/desk.md">Desk mode</a>.</p>
 
     <h2 id="wifi">8. Wi-Fi, file transfer and updates</h2>
     <ul>
-      <li>The reader joins 2.4 GHz Wi-Fi only. Save networks in <b>Settings → System → Wi-Fi</b>; the reader picks any saved one in range. The Wi-Fi switch there turns the radio off completely.</li>
-      <li><b>Updates:</b> <b>Settings → System → Updates → Check for Updates</b>. Or put a <code>.bin</code> on the card and use <b>SD Card Firmware Update</b>.</li>
+      <li>The reader joins 2.4 GHz Wi-Fi only. Save networks in <b>Settings → System → Wi-Fi Networks</b>; the reader picks any saved one in range. The <b>Wi-Fi</b> switch above it turns the radio off completely.</li>
+      <li><b>Updates:</b> <b>Settings → System → Check for Updates</b>. Or put a <code>.bin</code> on the card and use <b>SD Card Firmware Update</b>.</li>
       <li><b>Web page:</b> while File Transfer runs, the reader's address opens a page to manage files, settings, saved networks, fonts, apps and plugins.</li>
     </ul>
 
     <h2 id="bluetooth">9. Bluetooth</h2>
-    <p>Pair a Bluetooth LE page turner, keyboard or gamepad in <b>Settings → System → Bluetooth</b>. The reader can learn which button does what. On the X4 Pro and X4 Classic it works everywhere (menus, the game, apps, the Game Boy); on the X3/X4, which have little memory, it turns pages while you read.</p>
+    <p>Pair a Bluetooth LE page turner, keyboard or gamepad in <b>Settings → System → Bluetooth</b>. The reader can learn which button does what. On the X4 Pro, X4 Classic and Metalio Plus it works everywhere (menus, the game, apps, the Game Boy on the X4 Pro); on the X3/X4, which have little memory, it turns pages while you read.</p>
 
     <h2 id="power">10. Power, sleep and screenshots</h2>
     <ul>
@@ -209,7 +210,12 @@
       <li><b>Ask AI:</b> explain, translate or summarise a passage, a page or the chapter so far with Claude, Gemini or ChatGPT. Add your own key in <b>Settings → System → AI</b>: the reader shows a page with a QR code and a pairing code so you can paste the key from a phone. Also on the X4 Pro.</li>
       <li><b>Voice assistant:</b> talk to an assistant through the mic and speaker (<b>Apps → AI assistant</b>), which can read the page you are on.</li>
       <li><b>Speaker volume:</b> <b>Settings → System → Device</b>, or the volume keys while audio plays.</li>
-      <li><b>Screen:</b> the Plus has refresh choices for its 4.7" panel in <b>Settings → Display</b>, such as how often the page is fully cleaned.</li>
+      <li><b>Front touch keys:</b> the two keys below the screen turn pages by default; a tap and a hold of each can run another action (<b>Settings → Controls → Side Buttons</b>).</li>
+      <li><b>Vibration</b> when you touch the screen or a front key: Off, Weak, Medium or Strong, in the same page.</li>
+      <li><b>Tilt and auto-rotate:</b> tilt page turns and <b>Auto-rotate in a book</b> in <b>Settings → Controls</b>; pinch to change the font size in a book.</li>
+      <li><b>USB Drive</b> on a computer, or on an Android phone through a USB OTG adapter.</li>
+      <li><b>Screen:</b> page turns use the panel maker's waveform, with full cleans; <b>Settings → Display → Refresh Frequency</b> sets how often the page is fully cleaned. <b>Screen Calibration → Panel VCOM</b> measures the panel's VCOM (or takes the number on the panel's label) when the Bluetooth chip has no factory value.</li>
+      <li><b>Standby before power off</b> (30 min, 2 h, 8 h or never): <b>Settings → System → Device</b>.</li>
     </ul>
 
     <h2 id="trouble">12. Troubleshooting</h2>

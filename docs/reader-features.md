@@ -5,7 +5,7 @@ nav_order: 5
 
 # Reader Features
 
-This page covers reader features that go beyond basic page turning. It is not a complete list of every reader setting. For everything that changed in each version, see the [releases page](https://github.com/uxjulia/CrossInk/releases).
+This page covers reader features that go beyond basic page turning. It is not a complete list of every reader setting. For everything that changed in each version, see the [CHANGELOG](../CHANGELOG.md).
 
 ## In-book Reader Options
 
@@ -33,6 +33,10 @@ and they win over your global defaults. Status bar settings are always global.
 See [Global settings and individual books](./user-guide.md#362-reader) to
 restore a book to your global defaults.
 
+An EPUB with a cover opens on a page showing the cover the first time, and
+**Back** from the first page shows it again. It does not count towards your
+progress.
+
 If a book is slow to open or will not open because of complex publisher
 styling, see [EPUB Indexing Methods](./epub-indexing.md) and
 [EPUB Render Modes](./epub-render-modes.md).
@@ -46,7 +50,7 @@ stay engaged with the text and reduces mind-wandering.
 
 ### Enabling Focus Reading
 
-1. Open **Settings > Reader**.
+1. Open **Settings > Reader > Font Options**.
 2. Turn **Focus Reading** on.
 
 You can also turn it on from the Reader Menu's **Font** tab. The book is laid
@@ -80,7 +84,13 @@ headings and emphasis, is left unchanged.
 
 CrossInk offers a wide range of font sizes, from small for dense pages to very large text.
 
-The reader can also use font packs stored on the SD card, with a choice of size ranges. This keeps the device's built-in storage free while still giving you extra sizes and custom fonts.
+The built-in reading font is Noto Sans, Regular and Bold only: italics in a book are
+drawn upright unless you read in an SD-card font. On the Metalio E-INK4 Plus the
+built-in font comes in 14 and 16 pt, and the Tiny and Small sizes read at 14 pt.
+
+The reader can also use font packs stored on the SD card, with a choice of size ranges
+(**Settings > Reader > Font Options > Download Fonts**; the Plus gets its own 16-32 pt set).
+This keeps the device's built-in storage free while still giving you extra sizes and custom fonts.
 
 Related docs:
 
@@ -88,18 +98,10 @@ Related docs:
 
 ## Custom Scalable Fonts
 
-On X4 Classic, X4 Pro, and Sticky, you can use your own TrueType
-(`.ttf`) or OpenType (`.otf`) fonts. Copy the files into the `/fonts` folder on
-the SD card, either together or in a folder named after the font family. Restart
-the reader or refresh its font list, then choose the family from the font
-picker.
-
-For the full range of text styles, include all four faces: regular, bold,
-italic, and bold italic. A family with fewer faces still works, but some styles
-fall back to another face. Variable fonts and font collections are not
-supported.
-
-See [Scalable Fonts](./scalable-fonts.md) for installation details and limits.
+Upstream CrossInk can read your own TrueType (`.ttf`) or OpenType (`.otf`) fonts
+on PSRAM readers. This firmware is built without that support on every reader;
+use `.cpfont` packs instead (see [SD Card Fonts](./sd-card-fonts.md) and
+[Scalable Fonts](./scalable-fonts.md)).
 
 ## Reader Status Bars
 
@@ -221,7 +223,7 @@ open the list directly. See [Controls](./controls.md).
 
 Guide Dots adds small dots between words. The idea comes from speed-reading guidance where focusing on the space between words can help peripheral vision pick up more of the surrounding text.
 
-Turn it on from **Settings > Reader > Guide Dots**, or from the Reader Menu's
+Turn it on from **Settings > Reader > Font Options > Guide Dots**, or from the Reader Menu's
 **Font** tab.
 
 ## Force Paragraph Indents
@@ -313,8 +315,8 @@ clipping and its highlight, not an entry already exported to
 
 CrossInk keeps track of your reading time for each EPUB and XTC book and adds
 it up into all-time totals. To see a book's **Reading Stats** without opening
-it, long-press the book in **Library** or **Browse Files** and choose **Reading
-Stats**.
+it, long-press the book in **Library** or **Folders** and choose **Reading
+Stats**, or open **Library > More > Reading Stats** for the totals.
 
 Tracked stats include:
 
@@ -328,7 +330,8 @@ Tracked stats include:
 
 Newer versions add reading-streak and time charts, editable stat dates, idle-time
 filtering, reset controls, and backups. Reading stats can also be shown as a
-sleep screen, including **Minimal Stats**.
+sleep screen (**Reading Stats**, and on the X3 **Book card + stats**). The
+**Today** tab shows your reading minutes, streak and last 7 days.
 
 > [!NOTE]
 > Date-based stats need a device with a real-time clock (RTC). The X4 does not
@@ -343,16 +346,15 @@ Stats**. When it is off, CrossInk stops recording new stats. It does not delete
 anything you have saved. Turn it back on and your history returns and recording
 resumes. Reading done while tracking was off is not added afterwards.
 
-While tracking is off, the menus and Home screens that show stats hide them. The
-Dashboard can still show a saved Time Left estimate. The **Reading Stats** and
-**Minimal Stats** sleep screens fall back to the regular **Minimal** sleep
+While tracking is off, the menus and screens that show stats hide them. The
+**Reading Stats** sleep screen falls back to the plain **Book card** sleep
 screen. The switch itself always stays in Settings so you can turn tracking back
 on.
 
 You can also pause stats for a single book while tracking is on. For an EPUB,
 use **Track Reading Stats** in the Reader Menu's **Settings** tab. For an XTC
 book, use it in its Reader Menu. You can also find it in the book's **Library**
-or **Browse Files** menu. Pausing keeps the book's saved stats, stops adding new
+or **Folders** menu. Pausing keeps the book's saved stats, stops adding new
 ones (including to the all-time totals), and hides that book's **Reading
 Stats** view. Turn it back on to show the history and resume recording.
 
@@ -375,16 +377,26 @@ You can mark a book as finished from the Reader Menu's **Settings** tab (the
 same row changes to **Mark as Unfinished** afterwards). At 99% progress,
 CrossInk also asks whether to mark the book as finished.
 
-Finished EPUB and XTC books show a checkmarked book icon in **Browse Files** and
-in the **Library** list, so you can see at a glance what you have read.
+Finished EPUB and XTC books show a checkmarked book icon in **Folders**, and the
+**Library** tab's **Done** chip lists them, so you can see at a glance what you have read.
 
 Marking a book as finished also counts toward your total **Books Read** stat.
-You can mark books as finished from **Browse Files** without opening them.
+You can mark books as finished from **Folders** (Library > More) without opening them.
 
 Two optional settings in **Settings > System > Files & Cache** tidy up after
 finished books: **Move Finished Books to Read Folder** moves them to `/Read/` on
 the SD card, and **Clear Finished Books from History** removes a book from your
 recent books once you reach its end.
+
+## Ask AI And Read Aloud
+
+On the X4 Pro and the Metalio E-INK4 Plus, **Ask AI** on the Reader Menu's
+**More** tab explains, translates or summarizes the selected passage, the
+page, or the chapter so far, with your own Claude, Gemini or ChatGPT key (set
+in **Settings > System > AI**). Answers come in your interface language.
+
+On the Plus, **Read aloud** on the same tab reads the book aloud offline
+through the speaker, with voices from the card's `/voices/` folder.
 
 ## Reader Controls And Shortcuts
 
@@ -394,7 +406,7 @@ Examples include:
 
 - Reader-only front-button actions
 - Front and side button mappings that follow the current orientation
-- Tilt page turns (X3 and Sticky)
+- Tilt page turns (X3 and Metalio E-INK4 Plus), and on the Plus **Auto-rotate in a book**
 - Shortcut actions on the Power button and button combinations
 - Touch gestures such as pinch to resize the font (touchscreen devices)
 - Side-button shortcuts for changing font size, chapter, or orientation

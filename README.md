@@ -12,7 +12,7 @@ shiny Pokémon, and an honest list of what's simplified from the original games 
 
 Put the Pokémon you want to train at the top of your Party. As you read, it gains experience and levels up, learning new moves along the way.
 
-While you read, wild Pokémon encounters, trainers and item finds happen on their own — a `!` on the dashboard tells you something is waiting in the Pokémon menu. Meeting a wild Pokémon starts a short turn-based battle: weaken it, then throw a Poké Ball to try to catch it. Every half hour or so a trainer on the road may challenge you too; beat them for experience and an item. Balls, potions, status-curing items, TMs/HMs and evolution stones go straight into your Bag, and an **Items received** screen lists them the next time you open the Pokémon menu.
+While you read, wild Pokémon encounters, trainers and item finds happen on their own — open the Pokémon tab to see what is waiting (the Pokémon card on the Today tab also says when a trainer is waiting). Meeting a wild Pokémon starts a short turn-based battle: weaken it, then throw a Poké Ball to try to catch it. Every half hour or so a trainer on the road may challenge you too; beat them for experience and an item. Balls, potions, status-curing items, TMs/HMs and evolution stones go straight into your Bag, and an **Items received** screen lists them the next time you open the Pokémon menu.
 
 Reading is the main way your Pokémon grow; battles add experience scaled by the level gap, so beating a stronger opponent is worth more and a much weaker one very little. Your Party heals while you read.
 
@@ -22,11 +22,17 @@ Only active reading counts — leaving a book open without turning pages does no
 
 ## More on the reader
 
-- **Desk mode:** turn a reader on your desk into a clock and dashboard: the time, the Gregorian and Vietnamese lunar calendar, the weather (Open-Meteo, no key), your PC's CPU, RAM and Claude usage limits from a small agent on the PC, a photo frame and a Pomodoro timer. On battery, the X3 and X4 Pro keep the clock running in a battery saver; the power button brings Desk back. Open it from Applications → Desk. See [Desk mode](docs/desk.md).
-- **Applications:** 52 small games and tools (Chess, Go, Xiangqi, Tien Len, Caro, Hearts, Sudoku, Logic Puzzles, a calculator, a desk clock and more, many with a How to play guide), installed from the on-device App Store over Wi-Fi or from the `xteink-pokemon-apps.zip` attached to each release. See [Applications](docs/applications.md).
+- **Inkdex interface:** five tabs - Today (your book, reading minutes and streak, your Pokémon, the weather), Library (a grid of covers with filters; "More" holds Folders, File Transfer, OPDS, Bookmarks & Clippings and Reading Stats), Pokémon, Apps and Settings. Touch readers have a tab bar at the bottom; on button readers Left/Right change tab and Up/Down move.
+- **Library:** if the SD card has a `book` (or `books`) folder, the Library lists only the books in it and its subfolders; otherwise it lists the whole card.
+- **Desk mode:** turn a reader on your desk into a clock and dashboard: the time, the Gregorian and Vietnamese lunar calendar, the weather (Open-Meteo, no key), your PC's CPU, RAM and Claude usage limits from a small agent on the PC, a photo frame and a Pomodoro timer. On battery, the X3 and X4 Pro keep the clock running in a battery saver; the power button brings Desk back. Open it from Apps → Desk. See [Desk mode](docs/desk.md).
+- **Apps:** 52 small games and tools (Chess, Go, Xiangqi, Tien Len, Caro, Hearts, Sudoku, Logic Puzzles, a calculator, a desk clock and more, many with a How to play guide), installed from the on-device App Store over Wi-Fi or from the `xteink-pokemon-apps.zip` attached to each release. See [Applications](docs/applications.md).
 - **Game Boy (X4 Pro only):** open a `.gb` ROM you own from the game library or the file browser and play it. See [Game Boy](docs/gameboy.md).
-- **Bluetooth controllers and page turners:** pair a Bluetooth LE gamepad, keyboard or page turner in Settings → System → Bluetooth. On the X4 Pro and X4 Classic it works everywhere (menus, the Pokémon game, apps, the Game Boy); on the X3/X4, which have little memory, it turns pages while you read.
-- **Languages:** English and Vietnamese are built in; the other 26 languages come in `xteink-pokemon-languages.zip` (Settings → System → Device → Download more languages, or copy it to the root of the SD card). See [Installation](docs/installation.md#step-27--other-languages-optional).
+- **Bluetooth controllers and page turners:** pair a Bluetooth LE gamepad, keyboard or page turner in Settings → System → Bluetooth. On the X4 Pro, X4 Classic and Metalio E-INK4 Plus it works everywhere (menus, the Pokémon game, apps, the Game Boy on the X4 Pro); on the X3/X4, which have little memory, it turns pages while you read.
+- **Ask AI (X4 Pro and Metalio Plus):** explain, translate or summarize a passage, the page or the chapter so far with your own Claude, Gemini or ChatGPT key (Settings → System → AI). The Plus also has a voice assistant (Apps → AI assistant).
+- **Metalio E-INK4 Plus:** touch, the two touch keys below the screen and the side keys, tilt page turns and auto-rotate, vibration, USB Drive (also on Android phones through an OTG adapter), offline read aloud, Desk and Bluetooth remotes.
+- **Fonts:** the built-in font is Noto Sans (Regular and Bold; italics in books draw upright). More reading fonts, Lexend Deca and Inter among them, download to the SD card from Settings → Reader → Font Options → Download Fonts. See [SD Card Fonts](docs/sd-card-fonts.md).
+- **Vietnamese Telex typing** on the on-screen keyboard: add the Tiếng Việt layout in Settings → System → Device → Keyboard Layouts.
+- **Languages:** English and Vietnamese are built in; the other languages come in `xteink-pokemon-languages.zip` (Settings → System → Device → Download more languages, or copy it to the root of the SD card). See [Installation](docs/installation.md#step-27--other-languages-optional).
 - **Nearby Sync:** send your Pokémon save, reading stats and the book you are reading to another reader nearby, without Wi-Fi.
 
 ## Screenshots
@@ -71,26 +77,27 @@ These are current X3 simulator captures using the artwork from `xteink-pokemon-s
 
 ## Download and install
 
-- [Install guide, web flasher and manual](https://thebitsworld.github.io/xteink-pokemon-game/) - install from the
+- [Install guide, web flasher and manual](https://inkdex.thebitsworld.com/) - install from the
   browser over USB, the SD-card route for USB-locked readers, and a user manual for every screen
 - [Download from GitHub Releases](https://github.com/thebitsworld/xteink-pokemon-game/releases)
 
-Confirmed working on physical hardware on **Xteink X3**, **Xteink X4**, and **Xteink X4
-Pro** (X4 Pro has a touch-only UI, portrait orientation), including both locked and
-unlocked devices. An **Xteink X4 Classic** build is new in 2.0 and **has not been tried on a
-real X4 Classic yet** — install it only if you are fine with testing. **X3/X4 and X4 Pro/X4
-Classic firmware are not interchangeable** — they target different chips (ESP32-C3 vs.
-ESP32-S3), though the updater checks for this and refuses a mismatched file rather than
-bricking anything. The X4 Pro and X4 Classic share a chip, so pick between those two with
-care. Do not install on Sticky or another device.
+Confirmed working on physical hardware on **Xteink X3**, **Xteink X4**, **Xteink X4
+Pro** (X4 Pro has a touch-only UI, portrait orientation) and the **Metalio E-INK4 Plus**,
+including both locked and unlocked Xteink devices. The **Xteink X4 Classic** build **has not
+been tried on a real X4 Classic yet** — install it only if you are fine with testing. **X3/X4
+and X4 Pro/X4 Classic firmware are not interchangeable** — they target different chips
+(ESP32-C3 vs. ESP32-S3), though the updater checks for this and refuses a mismatched file
+rather than bricking anything. The X4 Pro and X4 Classic share a chip, so pick between those
+two with care. Do not install on Sticky or another device.
 
 | Your device | Download |
 | --- | --- |
 | Xteink X3 or Xteink X4 | [Latest X3/X4 firmware](https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-x3-x4-firmware-latest.bin) |
 | Xteink X4 Pro | [Latest X4 Pro firmware](https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-x4-pro-firmware-latest.bin) |
 | Xteink X4 Classic | [Latest X4 Classic firmware](https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-x4-classic-firmware-latest.bin) |
+| Metalio E-INK4 Plus | The [web flasher](https://inkdex.thebitsworld.com/flash.html?device=metalio-plus) (the first install also writes the bootloader and partition table) |
 
-Install it over Wi-Fi from **Settings → System → Updates → Check for Updates**, or copy
+Install it over Wi-Fi from **Settings → System → Check for Updates**, or copy
 the `.bin` to the SD card and use **Settings → System → SD Card Firmware Update**. Either
 way, also grab that release's `xteink-pokemon-sd-card-assets.zip` and copy its `pokemon`
 folder to the SD card root — that's the Pokémon sprites, item icons, badges, and Pokédex
