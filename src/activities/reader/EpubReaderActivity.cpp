@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <BidiUtils.h>
+#include <Bitmap.h>
 #include <BookKey.h>
 #include <Epub/Page.h>
 #include <Epub/PageCountEstimator.h>
@@ -29,6 +30,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cmath>
 #include <cstring>
 #include <iterator>
 #include <limits>
@@ -39,6 +41,7 @@
 
 #include "../settings/DictionarySelectActivity.h"
 #include "../settings/KOReaderSettingsActivity.h"
+#include "../util/ImageViewerGrayscale.h"
 #include "BookFontSystem.h"
 #include "BookStatsActivity.h"
 #include "BookStatsTracking.h"
@@ -2652,6 +2655,13 @@ void EpubReaderActivity::onEnter() {
       currentSpineIndex = textSpineIndex;
     }
   }
+  coverPageAvailable = epub->hasCoverImage();
+  // A first open starts on the virtual cover page; a forward turn shows the page chosen above.
+  if (coverPageAvailable && !progressLoaded && !pendingPercentJump && !resumePageBuildAfterRestart) {
+    onCoverPage = true;
+    coverReturnSpine = currentSpineIndex;
+    coverReturnPage = 0;
+  }
 
   if (resumePageBuildAfterRestart) {
     if (static_cast<int>(restartPageBuildSpine) < epub->getSpineItemsCount()) {
@@ -4184,8 +4194,16 @@ bool EpubReaderActivity::handleTwoFingerRotation(const bool clockwise) {
   return true;
 }
 
+bool EpubReaderActivity::handleAutoOrientation(const uint8_t orientation) {
+  if (orientation >= CrossPointSettings::ORIENTATION_COUNT || orientation == SETTINGS.orientation) return false;
+  applyOrientation(orientation);
+  requestUpdate();
+  return true;
+}
+
 bool EpubReaderActivity::handleTouchDictionaryLookup() {
-  if (!mappedInput.hasTouch() || RenderLock::peek() || activeFootnotePreview || !epub) {
+  // The cover page has no words to look up.
+  if (!mappedInput.hasTouch() || RenderLock::peek() || activeFootnotePreview || !epub || onCoverPage) {
     return false;
   }
 
@@ -6642,9 +6660,95 @@ bool EpubReaderActivity::isAtBookStart() const {
   return !activeFootnotePreview && section && currentSpineIndex == 0 && section->currentPage == 0;
 }
 
+bool EpubReaderActivity::renderVirtualCoverPage() {
+  if (!epub) return false;
+  // The same uncropped cover BMP the sleep screen's Fit mode uses (no filter): generated once, then reused.
+  const ImageToneProfile toneProfile = imageToneProfile(renderer.supportsAbsoluteGrayscale());
+  const std::string coverPath = epub->getCoverBmpPath(/*cropped=*/false, toneProfile);
+  if (!Storage.exists(coverPath.c_str()) && !epub->generateCoverBmp(/*cropped=*/false, nullptr, 0, toneProfile)) {
+    return false;
+  }
+  FsFile file;
+  if (!Storage.openFileForRead("ERS", coverPath, file)) return false;
+  const bool useImageLevels = toneProfile != ImageToneProfile::Legacy;
+  Bitmap bitmap(file, useImageLevels, imageToneProfile(useImageLevels));
+  if (bitmap.parseHeaders() != BmpReaderError::Ok || bitmap.getWidth() <= 0 || bitmap.getHeight() <= 0) {
+    file.close();
+    return false;
+  }
+
+  // Contain: scale down to fit, centred, white margins (as SleepActivity::prepareSleepBitmap's Fit mode).
+  const int pageWidth = renderer.getScreenWidth();
+  const int pageHeight = renderer.getScreenHeight();
+  if (bitmap.getWidth() > pageWidth || bitmap.getHeight() > pageHeight) {
+    const float scale = std::min(static_cast<float>(pageWidth) / bitmap.getWidth(),
+                                 static_cast<float>(pageHeight) / bitmap.getHeight());
+    const int targetWidth = static_cast<int>(std::floor((bitmap.getWidth() - 1) * scale)) + 1;
+    const int targetHeight = static_cast<int>(std::floor((bitmap.getHeight() - 1) * scale)) + 1;
+    bitmap.setDitheredOutputSize(targetWidth, targetHeight);
+  }
+  int x = 0;
+  int y = 0;
+  if (bitmap.getWidth() > pageWidth || bitmap.getHeight() > pageHeight) {
+    const float ratio = static_cast<float>(bitmap.getWidth()) / static_cast<float>(bitmap.getHeight());
+    const float screenRatio = static_cast<float>(pageWidth) / static_cast<float>(pageHeight);
+    if (ratio > screenRatio) {
+      y = static_cast<int>(std::round((static_cast<float>(pageHeight) - static_cast<float>(pageWidth) / ratio) / 2));
+    } else {
+      x = static_cast<int>(std::round((static_cast<float>(pageWidth) - static_cast<float>(pageHeight) * ratio) / 2));
+    }
+  } else {
+    x = (pageWidth - bitmap.getWidth()) / 2;
+    y = (pageHeight - bitmap.getHeight()) / 2;
+  }
+
+  openingFeedback.finish();
+  const auto drawCover = [&](bool, bool) {
+    if (bitmap.rewindToData() != BmpReaderError::Ok) return false;
+    return renderer.drawBitmap(bitmap, x, y, pageWidth, pageHeight);
+  };
+  bool drawn = false;
+  if (bitmap.hasGreyscale()) {
+    drawn = renderImageViewerGrayscale(renderer, drawCover);
+  } else {
+    renderer.setRenderMode(GfxRenderer::BW);
+    renderer.clearScreen();
+    drawn = drawCover(false, true);
+    if (drawn) {
+      renderer.cleanupGrayscaleWithFrameBuffer();
+      renderer.displayBuffer(HalDisplay::HALF_REFRESH);
+    }
+  }
+  file.close();
+  renderer.setRenderMode(GfxRenderer::BW);
+  if (!drawn) return false;
+
+  // The cover is not a page: no footnotes or words to tap, no reading time, no progress save.
+  currentPageFootnotes.clear();
+#if CROSSINK_APP_CAP_TOUCH
+  currentPageFootnoteTouchTargets.fill({});
+#endif
+  pageShownAtMs = 0UL;
+  // The page after the cover gets a clean (HALF) refresh, as after the opening feedback.
+  pagesUntilFullRefresh = 0;
+  pageBufferStale.store(false, std::memory_order_relaxed);
+  lastRenderCompleteMs = millis();
+  return true;
+}
+
 void EpubReaderActivity::pageTurn(bool isForwardTurn, const char* source) {
   // Keep the chapter alive while the render task can replace it during loading.
   RenderLock lock(*this);
+  if (onCoverPage && !activeFootnotePreview) {
+    // Nothing comes before the cover; forward shows the page it stands in front of.
+    clearPendingManualPageTurns();
+    if (isForwardTurn) {
+      onCoverPage = false;
+      lastPageTurnTime = millis();
+      requestUpdate();
+    }
+    return;
+  }
   if (!activeFootnotePreview) statusBarRelayoutOffset.reset();
   if (!section) {
     clearPendingManualPageTurns();
@@ -6653,6 +6757,14 @@ void EpubReaderActivity::pageTurn(bool isForwardTurn, const char* source) {
   }
   if (!isForwardTurn && isAtBookStart()) {
     clearPendingManualPageTurns();
+    if (coverPageAvailable) {
+      recordCurrentPageReadingTime(source, /*deferStorage=*/true);
+      onCoverPage = true;
+      coverReturnSpine = currentSpineIndex;
+      coverReturnPage = section->currentPage;
+      lastPageTurnTime = millis();
+      requestUpdate();
+    }
     return;
   }
   pageLoadRetryCount = 0;
@@ -7513,6 +7625,19 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     refreshStableTextProgress();
     refreshBookPageEstimate();
     refreshChapterGroupEstimate(viewportWidth, viewportHeight);
+  }
+
+  if (onCoverPage && !activeFootnotePreview) {
+    // Any navigation other than a page turn (TOC, percent, links, kept position) lands elsewhere: leave the cover.
+    if (currentSpineIndex != coverReturnSpine || section->currentPage != coverReturnPage) {
+      onCoverPage = false;
+    } else if (renderVirtualCoverPage()) {
+      return;
+    } else {
+      LOG_ERR("ERS", "Cover page could not be drawn; showing the first page");
+      onCoverPage = false;
+      coverPageAvailable = false;
+    }
   }
 
   showOpeningFeedback();

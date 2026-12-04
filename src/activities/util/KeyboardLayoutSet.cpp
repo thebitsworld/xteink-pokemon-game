@@ -5,26 +5,16 @@
 namespace keyboard_layouts {
 namespace {
 
-uint8_t indexOf(const freeink::ui::KeyboardLayoutId id) {
+uint8_t forLanguage(const Language language) {
   for (uint8_t i = 0; i < COUNT; ++i) {
-    if (ALL[i].id == id) return i;
+    if (ALL[i].language == language) return i;
   }
-  return COUNT;
-}
-
-freeink::ui::KeyboardLayoutId forLanguage(const Language language) {
-  for (uint8_t i = 0; i < COUNT; ++i) {
-    if (ALL[i].language == language) return ALL[i].id;
-  }
-  return freeink::ui::KeyboardLayoutId::QwertyEn;
+  return 0;  // English
 }
 
 constexpr uint16_t ALL_BITS = static_cast<uint16_t>((uint32_t{1} << COUNT) - 1);
 
-uint16_t layoutBit(const freeink::ui::KeyboardLayoutId id) {
-  const uint8_t i = indexOf(id);
-  return i < COUNT ? bitAt(i) : 0;
-}
+uint16_t layoutBit(const uint8_t i) { return i < COUNT ? bitAt(i) : 0; }
 
 }  // namespace
 
@@ -35,26 +25,24 @@ uint16_t enabled() {
     // file was hand-edited to contain only Cyrillic or Hebrew.
     return (configured & LATIN_BITS) != 0
                ? configured
-               : static_cast<uint16_t>(configured | layoutBit(freeink::ui::KeyboardLayoutId::QwertyEn));
+               : static_cast<uint16_t>(configured | layoutBit(0));
   }
 
-  return static_cast<uint16_t>(layoutBit(forLanguage(I18N.getLanguage())) |
-                               layoutBit(freeink::ui::KeyboardLayoutId::QwertyEn));
+  return static_cast<uint16_t>(layoutBit(forLanguage(I18N.getLanguage())) | layoutBit(0));
 }
 
-freeink::ui::KeyboardLayoutId startingLayout() {
-  const auto preferred = forLanguage(I18N.getLanguage());
+uint8_t startingIndex() {
+  const uint8_t preferred = forLanguage(I18N.getLanguage());
   if (enabled() & layoutBit(preferred)) return preferred;
-  return next(preferred);
+  return nextIndex(preferred);
 }
 
-freeink::ui::KeyboardLayoutId next(const freeink::ui::KeyboardLayoutId current) {
+uint8_t nextIndex(const uint8_t current) {
   const uint16_t mask = enabled();
-  const uint8_t from = indexOf(current);
-  const uint8_t start = from < COUNT ? from : 0;
+  const uint8_t start = current < COUNT ? current : 0;
   for (uint8_t step = 1; step <= COUNT; ++step) {
     const uint8_t i = static_cast<uint8_t>((start + step) % COUNT);
-    if (mask & bitAt(i)) return ALL[i].id;
+    if (mask & bitAt(i)) return i;
   }
   return current;
 }

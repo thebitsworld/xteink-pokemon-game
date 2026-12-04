@@ -57,6 +57,8 @@ class KeyboardEntryActivity : public Activity {
   // layouts (with the always-visible number row); the URL layers are
   // app-defined tables in the .cpp.
   freeink::ui::KeyboardLayoutId layoutId = freeink::ui::KeyboardLayoutId::QwertyEn;
+  uint8_t layoutIndex = 0;  // keyboard_layouts::ALL; Vietnamese types through Telex
+  bool telexActive() const;
   bool showLangKey = false;
   bool shifted = false;
   bool symbols = false;

@@ -136,6 +136,10 @@ class TxtReaderActivity final : public Activity {
   void render(RenderLock&&) override;
   bool handleTwoFingerSwipeAction(CrossPointSettings::TWO_FINGER_SWIPE_ACTION action) override;
   bool handleTwoFingerRotation(bool clockwise) override;
+  bool handleAutoOrientation(uint8_t orientation) override {
+    return orientation < CrossPointSettings::ORIENTATION_COUNT && orientation != SETTINGS.orientation &&
+           applyReaderOrientation(orientation);
+  }
   bool prepareManualRefresh() override {
     pagesUntilFullRefresh = -1;
     return true;

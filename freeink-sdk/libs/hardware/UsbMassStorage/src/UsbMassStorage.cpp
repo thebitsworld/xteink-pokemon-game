@@ -184,6 +184,9 @@ bool UsbMassStorage::begin(FsBlockDeviceInterface* dev) {
     if (!gMsc.begin(sectors, kBlockSize)) return false;
     gConfiguredSectors = sectors;
   }
+  // xteink-pokemon: ask a phone or tablet for 100 mA, not Arduino's 500: an iPhone/iPad refuses a device that wants
+  // more than it can give ("accessory uses too much power"). The reader runs on its own battery.
+  USB.usbPower(100);
   if (!USB.begin()) return false;
   gDev = dev;
   gOwner = this;

@@ -33,6 +33,7 @@ extern GfxRenderer renderer;
 #include <string>
 
 #include "BluetoothInput.h"
+#include "HalTiltSensor.h"
 #if defined(FREEINK_DEVICE_METALIO_PLUS) && FREEINK_DEVICE_METALIO_PLUS
 #include <BoardMetalioPlus.h>
 #include <MetalioPlusBoard.h>
@@ -975,6 +976,24 @@ ProcessResult handleLine() {
     return ProcessResult::None;
   }
 #if defined(FREEINK_DEVICE_METALIO_PLUS) && FREEINK_DEVICE_METALIO_PLUS
+  if (strcmp(lineBuffer, "CMD:IMU") == 0) {
+    // xteink-pokemon: the accelerometer's board-frame sample (g), for calibrating its mount (HalTiltSensor).
+    char line[96];
+    if (!halTiltSensor.isAvailable()) {
+      writeLine("IMU none\n");
+      return ProcessResult::None;
+    }
+    halTiltSensor.wake();
+    float ax = 0, ay = 0, az = 0;
+    bool ok = false;
+    for (int i = 0; i < 20 && !ok; ++i) {
+      delay(15);
+      ok = halTiltSensor.debugSample(ax, ay, az);
+    }
+    snprintf(line, sizeof(line), ok ? "IMU ax %.2f ay %.2f az %.2f\n" : "IMU read failed\n", ax, ay, az);
+    writeLine(line);
+    return ProcessResult::None;
+  }
   if (strcmp(lineBuffer, "CMD:BOARD") == 0) {
     // The Plus's board report (plus_bringup::boardLines): the TPS65185's factory VCOM, the VCOM in use and its source
     // (ble_chip / nvs_key / tps / fallback), the charger and the gauge; then the BLE chip's panel record.

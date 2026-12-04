@@ -425,6 +425,10 @@ void SettingsActivity::buildSettingsList(std::vector<SettingInfo>* const target)
                                        (hasSettingByName(allSettings, StrId::STR_TILT_PAGE_TURN_DIRECTION) ? 1u : 0u) +
                                        (hasSettingByName(allSettings, StrId::STR_TILT_NEXT_PAGE_ONLY) ? 1u : 0u) +
                                        (hasSettingByName(allSettings, StrId::STR_TILT_SENSITIVITY) ? 1u : 0u) +
+#if FREEINK_DEVICE_METALIO_PLUS
+                                       // xteink-pokemon: Auto-rotate, listed with the tilt rows
+                                       (hasSettingByName(allSettings, StrId::STR_TILT_PAGE_TURN) ? 1u : 0u) +
+#endif
                                        (hasSettingByName(allSettings, StrId::STR_NEXT_PAGE) ? 1u : 0u);
   const size_t expectedFrontButtonCount = deviceHasFrontButtons() ? controlsFrontButtonCount : 0u;
 #else

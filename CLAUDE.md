@@ -7,6 +7,24 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-04, v2.2.0 + unreleased Inkdex UI)
 
+- DONE 2026-12-04 (branch feat/plus-tilt-telex-usb, not merged, not pushed; on the owner's Plus as a test build, all
+  tried by the owner except the virtual cover page and the space-bar language name):
+  - SC7A20H accelerometer through the SDK Imu (0x19, mount = swap X/Y, measured position by position): HalTiltSensor's
+    accel mode (rates from roll/pitch change), tilt page turn, Settings > Controls > Auto-rotate in a book
+    (`plusAutoRotate`, `Activity::handleAutoOrientation`, Epub/Txt readers). `CMD:IMU` prints raw samples.
+  - FT6336U two contacts on the Plus (pinch). EPUB images: DirectPixelWriter's byte index was 16-bit on a 1216 px panel.
+  - Telex (`lib/Utf8/Telex`, keyboard layout VI at index 9; the space bar names the layout's language).
+  - Virtual cover page in EpubReaderActivity (first open, or Back from the first page; not counted in progress).
+  - USB Drive for phones: `USB.usbPower(100)`, `--wrap=tud_msc_scsi_cb` (src/platform/UsbMscScsi.cpp: MODE SENSE(10),
+    SYNC CACHE, PREVENT/ALLOW; else ILLEGAL REQUEST). Works on the owner's Samsung through an OTG adapter; their C-C
+    cable has no data lines (phone showed a power-only device, bus never reset). A pulled cable ends USB Drive when the
+    BQ27220 reads under -15 mA for 2 s: on the Plus the OTG VBUS is forced, the bus neither suspends nor resets on a
+    pull, and the CX25601N's VBUS_STAT reads 0 with a cable in (`HalGPIO::isUsbConnected` is wrong there too).
+    Test builds draw a diagnostics line (battery mA, GOTGCTL/GINTSTS/DCTL/DSTS bits, tud state) on the USB screens.
+  - A long Power hold to escape a hung screen cut the RTC (no backup cell): Today then hides the clock, reading and
+    weather cards until Settings > Clock sync. Today now reloads after Apps closes (Desk's weather).
+  - Still to do before merging: build X4 Pro and X3 (keyboard, USB, cover changes reach them), CHANGELOG.
+
 - DONE 2026-12-04 (merged into main and pushed at 35cca7870; CHANGELOG [Unreleased] written and pushed at 87032b5c3):
   - Plus front touch keys (`src/platform/PlusFrontKeys`): the FT6336U reports them below the panel (raw Y ~1600 on
     the owner's unit; a key is any point in raw Y 1216-1750, X split at the midpoints of 100/200/300 -
@@ -576,6 +594,9 @@ is in git history (before 2026-10-08).
     `sidePadding` (Pokemon art rows pad the leading side only, so subtitles get the width).
   - `InputManager::pollFt6336u` sets `touchMovedBeyondTapReleaseSlop` like the other touch drivers (without it
     every swipe on the Plus/Murphy M4 also ended as a tap).
+  - Plus sensors (2026-12-04): BoardConfig.h METALIO_PLUS in FREEINK_CAP_IMU and its sensors line (SC7A20H 0x19,
+    imuSwapXY); Imu.cpp applies swap/flip on the SC7 path; InputManager reads both FT6336U contacts on the Plus
+    (`supportsMultiTouch`, `updateMultiTouchGesture`); UsbMassStorage `USB.usbPower(100)`.
   - `RefreshTimings` reports the last COMPLETED refresh with running `refreshes`/`skipped` counts (an
     overlapped refresh completes on the next call). Not an SDK file but related:
     `HalDisplay::displayBufferOverlapped`/`finishOverlapped` (SPI-locked shadow-free async refresh).

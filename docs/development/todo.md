@@ -22,15 +22,17 @@ One list of what is left, gathered 2026-12-04 from CLAUDE.md, [inkdesk-backlog.m
       remote button maps (Free 2, Free3-R, Smart 1-E, HBTR002-X, HBTR003-X) as presets.
 - [ ] Judge by ear: read-aloud stutter, answers read aloud; Vietnamese voices for read aloud.
 - [ ] Battery gauge (BQ27220) and charge current (CX25601N).
-- [ ] Accelerometer (SC7A20H): auto-rotate, shake to turn a page, the tilt page turn.
+- [ ] Accelerometer (SC7A20H): shake to turn a page. Auto-rotate and the tilt page turn are done.
 - [ ] Refresh modes Clear / Balanced / Fast.
 - [ ] Game Boy on the Plus.
 - [ ] Voice assistant tools still answering "not available yet": dictionary, Pomodoro, list / open books.
+- [ ] Owner to try: the virtual cover page (a never-opened book with a cover), the space bar's language name.
+- [ ] Full UI pass on the Plus: Pokemon screens and Lua games (owner says some still draw wrong).
 - [ ] Checks: PSRAM intact after hundreds of standby wakes; Wi-Fi WPA key SHA faults (only if joining ever fails).
 
 ## Features for every reader
 
-- [ ] Vietnamese: Telex on the on-screen keyboard; legacy TXT encodings (TCVN3, VNI, Windows-1258).
+- [ ] Vietnamese: legacy TXT encodings (TCVN3, VNI, Windows-1258). Telex is done.
 - [ ] Highlights with notes exported to `/notes/*.md`; a Kindle `My Clippings.txt` export.
 - [ ] Two-device play for Lua apps over ESP-NOW (caro, xiangqi, tiến lên).
 - [ ] Faster Lua drawing.
@@ -44,7 +46,7 @@ One list of what is left, gathered 2026-12-04 from CLAUDE.md, [inkdesk-backlog.m
   (Vietnamese - English).
 - ICS calendar on Desk; word of the day on the standby face.
 - English learning with spaced repetition (FSRS) from the words looked up while reading.
-- Reader gestures: pinch for the font size, a long edge swipe to jump 10 pages.
+- Reader gestures: a long edge swipe to jump 10 pages (pinch for the font size works on the Plus now).
 - Reading stats: time left in the book, a 30-day chart.
 - Send books to the reader through a Telegram bot.
 - More games: [game-ideas.md](game-ideas.md).
@@ -72,3 +74,6 @@ One list of what is left, gathered 2026-12-04 from CLAUDE.md, [inkdesk-backlog.m
   touch; standby power-off choice; USB Drive, speaker and microphone, Ask AI and the voice assistant work on the unit.
 - Library scans only `/book` or `/books` (with subfolders) when the card has one.
 - CHANGELOG [Unreleased] written.
+- Plus (branch feat/plus-tilt-telex-usb): auto-rotate and tilt from the SC7A20H, two-finger pinch, Telex with the
+  language on the space bar, EPUB images fixed, USB Drive on an Android phone (through an OTG adapter; the owner's C-C
+  cable carried no data) and leaving when the cable is pulled; a virtual cover page before a book's first page.

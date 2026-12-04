@@ -4,6 +4,7 @@
 #include <FreeInkUIIcon.h>
 #include <HalGPIO.h>
 #include <I18n.h>
+#include <Telex.h>
 
 #include <algorithm>
 #include <cstring>
@@ -145,7 +146,8 @@ void KeyboardEntryActivity::onEnter() {
   feedbackSequence = 0;
 #endif
   cursorPos = text.length();
-  layoutId = inputType == InputType::Url ? fui::KeyboardLayoutId::QwertyEn : keyboard_layouts::startingLayout();
+  layoutIndex = inputType == InputType::Url ? 0 : keyboard_layouts::startingIndex();
+  layoutId = keyboard_layouts::ALL[layoutIndex].id;
   const uint16_t enabledLayouts = keyboard_layouts::enabled();
   showLangKey = (enabledLayouts & (enabledLayouts - 1)) != 0;
   shifted = false;
@@ -275,6 +277,10 @@ size_t KeyboardEntryActivity::utf8Next(const std::string& s, size_t pos) {
   return pos;
 }
 
+bool KeyboardEntryActivity::telexActive() const {
+  return inputType == InputType::Text && !symbols && keyboard_layouts::isTelex(layoutIndex);
+}
+
 void KeyboardEntryActivity::insertUtf8(const char* out) {
   if (!out || !*out) return;
   const size_t n = strlen(out);
@@ -315,9 +321,10 @@ bool KeyboardEntryActivity::activateValue(const int16_t value, const bool longPr
     case fui::QWERTY_KEY_LANG: {
       delPressCount = 0;
       hintVisible = false;
-      const auto nextLayout = keyboard_layouts::next(layoutId);
-      if (nextLayout == layoutId) return false;
-      layoutId = nextLayout;
+      const uint8_t nextLayout = keyboard_layouts::nextIndex(layoutIndex);
+      if (nextLayout == layoutIndex) return false;
+      layoutIndex = nextLayout;
+      layoutId = keyboard_layouts::ALL[layoutIndex].id;
       shifted = false;
       clampSelection();
       return true;
@@ -355,7 +362,8 @@ bool KeyboardEntryActivity::activateValue(const int16_t value, const bool longPr
       const char* out = longPress ? fui::keyboardAltOutputFor(layer, value) : nullptr;
       if (!out) out = fui::keyboardOutputFor(layer, value);
       if (!out) return false;
-      insertUtf8(out);
+      // Vietnamese: letters go through Telex (aa -> â, s -> sắc...), the rest as typed.
+      if (!(telexActive() && out[0] && !out[1] && telex::type(text, cursorPos, out[0], maxLength))) insertUtf8(out);
       if (shifted && !symbols) {
         shifted = false;  // shift auto-releases after one character
         clampSelection();
@@ -812,10 +820,12 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   const auto& metrics = UITheme::getInstance().getMetrics();
 
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
+  // Vietnamese (Telex) and English share the same keys: the title says which one types.
+  const std::string shownTitle = telexActive() ? title + " - Telex" : title;
   if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, header, title.c_str(), false);
+    TouchHeaderBackButton::draw(renderer, header, shownTitle.c_str(), false);
   } else {
-    GUI.drawHeader(renderer, header, title.c_str());
+    GUI.drawHeader(renderer, header, shownTitle.c_str());
   }
 
   const int lineHeight = inputLineHeight;
@@ -1111,6 +1121,9 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   }
   props.keyAction = ACTION_KEY;  // one action id; loop() dispatches on key value
   props.okLabel = tr(STR_OK);
+  // With more than one layout, the space bar names the one typing (English and Vietnamese share the keys).
+  if (showLangKey && !symbols && layoutIndex < keyboard_layouts::COUNT)
+    props.spaceLabel = I18N.getLanguageName(keyboard_layouts::ALL[layoutIndex].language);
   // Match the label to the layer the mode key leads back from: the symbols
   // layer and the URL snippet panel both label it "abc" in the static tables.
   props.modeLabel =

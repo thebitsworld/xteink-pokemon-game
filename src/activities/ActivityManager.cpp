@@ -1673,3 +1673,7 @@ bool ActivityManager::prepareSleepPlugins(bool quickResume, bool fromReaderOrHom
   pluginevents::deliverSleepEvents();
   return false;
 }
+
+bool ActivityManager::applyAutoOrientation(const uint8_t orientation) {
+  return currentActivity && currentActivity->handleAutoOrientation(orientation);
+}
