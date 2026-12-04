@@ -19,11 +19,13 @@ constexpr uint16_t kPagePermille = 140;
 constexpr uint16_t kBigPermille = 100;
 // Experiment on by default in this branch's test builds (owner judges by eye, 2026-12-04): A3 re-presses black that
 // stays black with 2 white then 2 black pushes, against text that came out fainter where it overlapped the old page's.
-constexpr int kA3BlackTopup = 2;
+// Raised from 2 to 4 after the owner still saw darker and fainter letters side by side (2026-12-04).
+constexpr int kA3BlackTopup = 4;
 // Pushes past the black rail for A3 and the clean pass (EpdiyLcd epdiyLcdSetBlackDepth, DC-balanced). Owner,
 // 2026-12-04: text redrawn after a menu closed came out darker than the text around it that had stayed - black fades
-// back after a push that does not go deep enough. 4 = Φ(0) 18 -> 22; A3 stays 34 phases, the clean pass 50 -> 56.
-constexpr int kBlackDepth = 4;
+// back after a push that does not go deep enough. 4 (Φ(0) 18 -> 22) was not enough by eye; 8 = Φ(0) 26, the most the
+// builder takes: A3 stays 34 phases, the clean pass 50 -> 64.
+constexpr int kBlackDepth = 8;
 // Test builds: CMD:BLACKDEPTH:<n>. Hold the render lock. False when refused.
 bool setBlackDepth(int pushes, int& a3Phases, int& cleanPhases);
 
@@ -39,6 +41,8 @@ void syncFromSettings();
 // Test builds, experiment: A3 re-presses black that stays black (EpdiyLcd epdiyLcdSetA3BlackTopup); 0 = held. Returns
 // the A3 phase count, 0 when refused. Hold the render lock around it.
 int setA3BlackTopup(int pushes);
+// The next page-turn-type push runs the clean pass instead (a menu over the book just closed).
+void cleanNext();
 // Apps that draw fast (Lua games) keep A3 only while they run; the residue is still counted.
 void suspend(bool suspended);
 // Test builds: change the thresholds until the setting is read again (the reader's next clean, or a restart).

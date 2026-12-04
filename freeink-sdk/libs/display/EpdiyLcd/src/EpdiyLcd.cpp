@@ -30,6 +30,7 @@ extern "C" int esp_rom_printf(const char* format, ...);
 #endif
 #include <esp_log.h>
 
+#include <atomic>
 #include <cstring>
 #include <initializer_list>
 
@@ -676,6 +677,7 @@ uint16_t g_cleanBigPermille = 0;
 bool g_autoCleanSuspended = false;
 uint32_t g_autoCleans = 0;
 bool (*g_bigCleanGate)() = nullptr;  // epdiyLcdSetBigCleanGate
+std::atomic<bool> g_cleanNext{false};  // epdiyLcdCleanNext: set by the app task, taken by the render task
 
 bool pushFrame(EpdiyLcdRefresh mode, bool turnOff) {
   // The first push after a rebuild that matched turns from the sleep screen with A3, whatever
@@ -696,6 +698,8 @@ bool pushFrame(EpdiyLcdRefresh mode, bool turnOff) {
   } else {
     g_lastWeightPermille = 0;
   }
+  // A clean asked for (epdiyLcdCleanNext) is taken by this push whatever it is: a Half or Full is that clean already.
+  if (g_cleanNext.exchange(false) && turn && !g_wakeTurn) autoClean = true;
   if (autoClean) mode = EpdiyLcdRefresh::Full;
   // xteink-pokemon: Half is the clean pass over the whole panel, as Full. Over the changed lines only (epdiy's
   // differential update) it left every ghost in a row the new frame did not touch - blank rows, margins, the gaps
@@ -903,6 +907,8 @@ void epdiyLcdSetAutoClean(const uint16_t budgetPermille, const uint16_t bigPermi
 void epdiyLcdSuspendAutoClean(const bool suspended) { g_autoCleanSuspended = suspended; }
 
 void epdiyLcdSetBigCleanGate(bool (*gate)()) { g_bigCleanGate = gate; }
+
+void epdiyLcdCleanNext() { g_cleanNext.store(true); }
 
 bool epdiyLcdSetBlackDepth(const int pushes, int* a3Phases, int* cleanPhases) {
 #if defined(ESP_PLATFORM)

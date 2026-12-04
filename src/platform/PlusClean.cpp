@@ -63,6 +63,8 @@ bool setBlackDepth(const int pushes, int& a3Phases, int& cleanPhases) {
 
 void suspend(const bool suspended) { freeink::epdiyLcdSuspendAutoClean(suspended); }
 
+void cleanNext() { freeink::epdiyLcdCleanNext(); }
+
 void setThresholds(const uint16_t budgetPermille, const uint16_t bigPermille) {
   s_budget = budgetPermille;
   s_big = bigPermille;
@@ -88,6 +90,7 @@ bool setBlackDepth(int, int& a3Phases, int& cleanPhases) {
   return false;
 }
 void suspend(bool) {}
+void cleanNext() {}
 void setThresholds(uint16_t, uint16_t) {}
 void status(uint32_t& lastWeight, uint32_t& dirt, uint32_t& autoCleans, uint16_t& budget, uint16_t& big) {
   lastWeight = dirt = autoCleans = 0;

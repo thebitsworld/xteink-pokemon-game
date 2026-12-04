@@ -216,6 +216,9 @@ void epdiyLcdSuspendAutoClean(bool suspended);
 /// The one-push rule (`bigPermille`) applies only while `gate` returns true (nullptr: always). The Plus app gates it
 /// off inside a book, where a dense page weighs as much as a screen change.
 void epdiyLcdSetBigCleanGate(bool (*gate)());
+/// The next Fast / TextTurn push runs the clean pass over the whole panel instead (xteink-pokemon: a menu over the book
+/// just closed). A Half / Full push meanwhile also takes it.
+void epdiyLcdCleanNext();
 /// Experiment (xteink-pokemon): A3 re-drives a black pixel that stays black with `pushes` white then `pushes` black
 /// pushes (net 0, so the Φ gate still holds), so black text that overlaps the old page's black is as fresh as new
 /// text. 0 = held, as built. Rebuilds the table and re-runs its gates; returns the A3 phase count, 0 when refused (the
