@@ -19,6 +19,8 @@
 #if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
 #include <soc/reg_base.h>
 #include <soc/soc.h>
+
+#include <MetalioPlusBoard.h>
 extern "C" bool tud_connected(void);
 extern "C" bool tud_mounted(void);
 extern "C" bool tud_suspended(void);
@@ -51,8 +53,19 @@ void UsbDriveActivity::sampleUsbDiag() {
 
 bool UsbDriveActivity::cableGone() {
 #if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
+  // Only a host that stopped talking (suspended or gone) and a charger that answers "no input" count: a failed I2C read
+  // or a quirk of VBUS_STAT must never pull the drive from under a PC that is copying.
   constexpr unsigned long kCableGoneMs = 1500;
-  if (gpio.isUsbConnected()) {
+  static unsigned long checkedAt = 0;  // the charger shares the I2C bus: four reads a second at most
+  if (millis() - checkedAt < 250) return cableGoneSince != 0 && millis() - cableGoneSince >= kCableGoneMs;
+  checkedAt = millis();
+  namespace plus = freeink::metalio_plus;
+  uint8_t status = 0;
+  const bool hostQuiet = tud_suspended() || !tud_mounted();
+  const bool noInput = plus::readRegister8(plus::CHARGER_ADDR, plus::CHARGER_REG_STATUS1, status) &&
+                       plus::vbusStatFromStatus1(status) == 0;
+  if (!hostQuiet || !noInput) {
+    if (cableGoneSince != 0) LOG_INF("USB", "cable check: host quiet %d, no input %d", hostQuiet, noInput);
     cableGoneSince = 0;
     return false;
   }
