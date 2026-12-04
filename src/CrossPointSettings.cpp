@@ -992,6 +992,7 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
 
   const uint8_t storedFontFamily = doc["fontFamily"] | static_cast<uint8_t>(0);
   fontFamily = clamp(storedFontFamily, BUILTIN_FONT_COUNT, 0);
+  if (fontFamily == BITTER) fontFamily = NOTOSANS;  // Bitter is no longer built in
   const char* sdFamily = doc["sdFontFamilyName"] | "";
   strncpy(sdFontFamilyName, sdFamily, sizeof(sdFontFamilyName) - 1);
   sdFontFamilyName[sizeof(sdFontFamilyName) - 1] = '\0';
@@ -1023,7 +1024,7 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
     quickActionsTrigger = static_cast<uint8_t>(QuickActions::Trigger::None);
     needsResave = true;
   }
-  if (storedFontFamily >= BUILTIN_FONT_COUNT) needsResave = true;
+  if (storedFontFamily >= BUILTIN_FONT_COUNT || storedFontFamily == BITTER) needsResave = true;
   if (doc["lineHeightPercent"].isNull() && !doc["lineSpacing"].isNull()) {
     const uint8_t legacySpacing =
         clamp(doc["lineSpacing"] | static_cast<uint8_t>(NORMAL), LINE_COMPRESSION_COUNT, static_cast<uint8_t>(NORMAL));
@@ -1222,7 +1223,7 @@ bool CrossPointSettings::loadFromBinaryFile() {
       uint8_t legacyFontFamily;
       serialization::readPod(inputFile, legacyFontFamily);
       if (legacyFontFamily < BUILTIN_FONT_COUNT) {
-        fontFamily = legacyFontFamily;
+        fontFamily = legacyFontFamily == BITTER ? NOTOSANS : legacyFontFamily;
       }
     }
     if (++settingsRead >= fileSettingsCount) break;

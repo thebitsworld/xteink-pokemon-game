@@ -1940,14 +1940,14 @@ void CrossPointWebServer::handleGetSettings() const {
           doc["footnotesIndex"] = enumDisplayIndexForWeb(s, CrossPointSettings::LONG_MENU_FOOTNOTES);
         }
         if (s.nameId == StrId::STR_FONT_FAMILY && !fontFamilies.empty()) {
-          uint8_t selected = SETTINGS.fontFamily < CrossPointSettings::BUILTIN_FONT_COUNT ? SETTINGS.fontFamily : 0;
+          // Options as buildFontFamilySetting lists them: Noto Sans, then the SD families.
+          uint8_t selected = 0;
           if (selectedSdFamily) {
             const auto it = std::find_if(
                 fontFamilies.begin(), fontFamilies.end(),
                 [](const SdCardFontFamilyInfo& family) { return family.name == SETTINGS.sdFontFamilyName; });
             if (it != fontFamilies.end()) {
-              selected = static_cast<uint8_t>(CrossPointSettings::BUILTIN_FONT_COUNT +
-                                              std::distance(fontFamilies.begin(), it));
+              selected = static_cast<uint8_t>(1 + std::distance(fontFamilies.begin(), it));
             }
           }
           doc["value"] = selected;
@@ -1965,7 +1965,6 @@ void CrossPointWebServer::handleGetSettings() const {
         if (s.nameId == StrId::STR_FONT_FAMILY && !fontFamilies.empty()) {
           constexpr auto builtinRange = BUILTIN_FONT_POINT_SIZE_RANGE;
           options.add(fontFamilyLabel(I18N.get(StrId::STR_NOTO_SANS), builtinRange));
-          options.add(fontFamilyLabel(I18N.get(StrId::STR_BITTER), builtinRange));
           for (const auto& family : fontFamilies) {
             options.add(fontFamilyLabel(family.name, fontFamilyPointSizeRange(family)));
           }

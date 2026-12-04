@@ -151,9 +151,10 @@ inline uint8_t closestPointSizeIndex(const std::vector<uint8_t>& sizes, const ui
 
 // Build the font family setting dynamically. When registry is non-null, SD card fonts
 // are appended after the built-in fonts. Otherwise only built-in fonts are listed.
+// Option 0 is Noto Sans and option 1 + i the SD family i: Bitter's FONT_FAMILY slot (value 1) is not offered.
 inline SettingInfo buildFontFamilySetting(const SdCardFontRegistry* registry) {
   // Built-in font labels (StrId)
-  std::vector<StrId> enumValues = {StrId::STR_NOTO_SANS, StrId::STR_BITTER};
+  std::vector<StrId> enumValues = {StrId::STR_NOTO_SANS};
   // Runtime string labels for SD card fonts
   std::vector<std::string> enumStringValues;
 
@@ -176,7 +177,6 @@ inline SettingInfo buildFontFamilySetting(const SdCardFontRegistry* registry) {
   if (sdFontCount > 0) {
     constexpr auto builtinRange = BUILTIN_FONT_POINT_SIZE_RANGE;
     allStringValues.push_back(fontFamilyLabel(I18N.get(StrId::STR_NOTO_SANS), builtinRange));
-    allStringValues.push_back(fontFamilyLabel(I18N.get(StrId::STR_BITTER), builtinRange));
     allStringValues.insert(allStringValues.end(), enumStringValues.begin(), enumStringValues.end());
   }
 
@@ -204,23 +204,23 @@ inline SettingInfo buildFontFamilySetting(const SdCardFontRegistry* registry) {
     if (SETTINGS.sdFontFamilyName[0] != '\0') {
       for (int i = 0; i < static_cast<int>(sdFamilyNames.size()); i++) {
         if (sdFamilyNames[i] == SETTINGS.sdFontFamilyName) {
-          return static_cast<uint8_t>(CrossPointSettings::BUILTIN_FONT_COUNT + i);
+          return static_cast<uint8_t>(1 + i);
         }
       }
       // SD font name not found in registry — fall through to built-in
     }
-    return SETTINGS.fontFamily < CrossPointSettings::BUILTIN_FONT_COUNT ? SETTINGS.fontFamily : 0;
+    return 0;
   };
 
   s.valueSetter = [sdFamilyNames, registry](uint8_t v) {
     const uint8_t targetPointSize = SETTINGS.readerFontPointSize;
 
-    if (v < CrossPointSettings::BUILTIN_FONT_COUNT) {
-      SETTINGS.fontFamily = v;
+    if (v == 0) {
+      SETTINGS.fontFamily = CrossPointSettings::NOTOSANS;
       SETTINGS.sdFontFamilyName[0] = '\0';
       SETTINGS.readerFontPointSize = closestBuiltinReaderPointSize(targetPointSize);
     } else {
-      int sdIdx = v - CrossPointSettings::BUILTIN_FONT_COUNT;
+      int sdIdx = v - 1;
       if (sdIdx < static_cast<int>(sdFamilyNames.size())) {
         const auto* family = registry ? registry->findFamily(sdFamilyNames[sdIdx]) : nullptr;
         const auto sizes = family ? family->availableSizes() : std::vector<uint8_t>{};

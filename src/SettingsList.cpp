@@ -75,9 +75,10 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
 
   // --- Reader ---
   // Built-in font-family entry. Replaced per-call with a registry-aware
-  // version when SD fonts are installed.
-  add(SettingInfo::Enum(StrId::STR_FONT_FAMILY, &CrossPointSettings::fontFamily,
-                        {StrId::STR_NOTO_SANS, StrId::STR_BITTER}, "fontFamily", StrId::STR_CAT_READER));
+  // version when SD fonts are installed. Noto Sans is the only built-in family (Bitter's slot stays reserved in
+  // FONT_FAMILY; a saved Bitter loads as Noto Sans).
+  add(SettingInfo::Enum(StrId::STR_FONT_FAMILY, &CrossPointSettings::fontFamily, {StrId::STR_NOTO_SANS}, "fontFamily",
+                        StrId::STR_CAT_READER));
   add(buildBuiltinFontSizeSetting());
 #if !((defined(FREEINK_DEVICE_METALIO_PLUS) && FREEINK_DEVICE_METALIO_PLUS) || defined(SIMULATOR_DEVICE_METALIO_PLUS))
   // xteink-pokemon: the Plus downloads only its own size set (SD_FONT_RANGE_PLUS), so no choice there.

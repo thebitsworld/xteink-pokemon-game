@@ -917,7 +917,8 @@
         "ui.lua"
       ],
       "devices": [
-        "x4pro"
+        "x4pro",
+        "plus"
       ]
     },
     {

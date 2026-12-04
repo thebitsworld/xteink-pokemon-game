@@ -2723,7 +2723,7 @@ void EpubReaderDrawerActivity::renderPreviewContents(const ReaderSettingsDraft& 
     const int noteHeight = showAaNote ? labelTextHeight + 2 : 0;
     const char* name = previewSettings.sdFontFamilyName[0]
                            ? previewSettings.sdFontFamilyName.data()
-                           : (previewSettings.fontFamily == 0 ? tr(STR_NOTO_SANS) : tr(STR_BITTER));
+                           : tr(STR_NOTO_SANS);  // the only built-in family
     char label[128];
     std::snprintf(label, sizeof(label), "%s \"%s\", %upt", tr(STR_PREVIEW), name, previewSettings.readerFontPointSize);
     const int labelY = preview.bottom() - metrics.previewPadding - labelTextHeight - noteHeight;
@@ -3453,10 +3453,7 @@ const char* EpubReaderDrawerActivity::rowValue(const RowId row, char* buffer, co
       if (publisherBodyFontActive()) return publisherBodyFontName;
 #endif
       if (draft.sdFontFamilyName[0] != '\0') return draft.sdFontFamilyName.data();
-      static constexpr std::array<StrId, CrossPointSettings::BUILTIN_FONT_COUNT> labels = {StrId::STR_NOTO_SANS,
-                                                                                           StrId::STR_BITTER};
-      if (draft.fontFamily >= labels.size()) return tr(STR_UNAVAILABLE);
-      return I18N.get(labels[draft.fontFamily]);
+      return tr(STR_NOTO_SANS);  // the only built-in family (a saved Bitter reads as Noto Sans)
     }
     case RowId::RuledLines: {
       static constexpr StrId labels[] = {StrId::STR_OFF, StrId::STR_LIGHT, StrId::STR_MEDIUM, StrId::STR_DARK};
