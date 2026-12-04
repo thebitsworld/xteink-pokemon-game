@@ -276,7 +276,11 @@ void InkHomeActivity::openTab(int tab) {
         LOG_ERR("HOME", "Could not allocate Applications activity");
         break;
       }
-      startActivityForResult(std::move(screen), [](const ActivityResult&) {});
+      // An app may have changed what Today shows (Desk fetches the weather and sets the clock).
+      startActivityForResult(std::move(screen), [this](const ActivityResult&) {
+        loadData();
+        buildTargets();
+      });
       break;
     }
 #endif

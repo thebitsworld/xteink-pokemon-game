@@ -44,9 +44,12 @@ void UsbDriveActivity::sampleUsbDiag() {
            static_cast<unsigned>((gintsts >> 0) & 1), static_cast<unsigned>((dctl >> 1) & 1),
            tud_connected() ? 1u : 0u, tud_mounted() ? 1u : 0u, tud_suspended() ? 1u : 0u,
            static_cast<unsigned>((dsts >> 1) & 3));
-  if (strcmp(next, usbDiag) != 0) {
+  // The battery current moves on every sample: redraw at most every 3 s.
+  static unsigned long drawnAt = 0;
+  if (strcmp(next, usbDiag) != 0 && millis() - drawnAt >= 3000) {
     strcpy(usbDiag, next);
     LOG_INF("USB", "diag %s", usbDiag);
+    drawnAt = millis();
     requestUpdate();
   }
 #endif
@@ -54,24 +57,24 @@ void UsbDriveActivity::sampleUsbDiag() {
 
 bool UsbDriveActivity::cableGone() {
 #if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
-  // Only a host that stopped talking (suspended or gone) and a battery that is discharging count. The charger's
-  // VBUS_STAT is no use here: it reads 0 with a cable in once its USB detection is done (MetalioPlusLogic.h,
-  // shouldCutBatfet), and the controller's VBUS is forced. A PC asleep with the cable in still powers the unit, so the
-  // gauge's Current() stays at or above zero there.
+  // The battery discharging is the sign. The host going quiet is not: with the controller's VBUS forced, a pulled
+  // cable leaves the bus neither suspended nor reset (seen on the unit). The charger's VBUS_STAT is no use either: it
+  // reads 0 with a cable in once its USB detection is done (MetalioPlusLogic.h, shouldCutBatfet). A PC, awake or
+  // asleep, powers the unit while the cable is in, so the gauge's Current() stays at or above zero.
   constexpr unsigned long kCableGoneMs = 2000;
   constexpr int kDischargeMa = -15;
   static unsigned long checkedAt = 0;  // the gauge shares the I2C bus: four reads a second at most
   if (millis() - checkedAt < 250) return cableGoneSince != 0 && millis() - cableGoneSince >= kCableGoneMs;
   checkedAt = millis();
-  const bool hostQuiet = tud_suspended() || !tud_mounted();
   uint8_t c[2] = {0, 0};
-  const bool noInput = freeink::metalio_plus::readRegisters(0x55, 0x0C, c, 2) &&  // BQ27220 Current(), mA, signed
-                       static_cast<int16_t>(c[0] | (c[1] << 8)) < kDischargeMa;
-  if (!hostQuiet || !noInput) {
-    if (cableGoneSince != 0) LOG_INF("USB", "cable check: host quiet %d, no input %d", hostQuiet, noInput);
+  const bool read = freeink::metalio_plus::readRegisters(0x55, 0x0C, c, 2);  // BQ27220 Current(), mA, signed
+  const int ma = read ? static_cast<int16_t>(c[0] | (c[1] << 8)) : 0;
+  if (!read || ma >= kDischargeMa) {
+    if (cableGoneSince != 0) LOG_INF("USB", "cable check: battery %d mA (read %d)", ma, read);
     cableGoneSince = 0;
     return false;
   }
+  if (cableGoneSince == 0) LOG_INF("USB", "cable check: battery %d mA, cable gone?", ma);
   if (cableGoneSince == 0) cableGoneSince = millis() | 1;
   return millis() - cableGoneSince >= kCableGoneMs;
 #else
@@ -142,7 +145,12 @@ void UsbDriveActivity::loop() {
   }
 #endif
 
+  // Test builds keep the line on the connected screen too (the serial port is off while the drive is up).
+#if CROSSINK_SERIAL_INPUT
+  if (state == State::WaitingForHost || state == State::Connected || state == State::Accessed) sampleUsbDiag();
+#else
   if (state == State::WaitingForHost) sampleUsbDiag();
+#endif
 
   if ((state == State::Connected || state == State::Accessed) && cableGone()) {
     LOG_INF("USB", "USB Drive cable pulled without eject");
@@ -223,6 +231,9 @@ void UsbDriveActivity::render(RenderLock&&) {
       case State::Connected:
       case State::Accessed:
         renderMessage(tr(STR_USB_DRIVE_CONNECTED), tr(STR_USB_DRIVE_EJECT_HINT));
+#if CROSSINK_SERIAL_INPUT
+        if (usbDiag[0]) renderer.drawCenteredText(UI_10_FONT_ID, renderer.getScreenHeight() * 3 / 4, usbDiag);
+#endif
         break;
       case State::IoError:
         renderMessage(startFailed ? tr(STR_USB_DRIVE_START_ERROR) : tr(STR_USB_DRIVE_ERROR));
