@@ -245,6 +245,17 @@ async function verifyWrites(loader, files) {
   }
 }
 
+// The ROM loader assumes a small flash until told its size (esptool's flash_set_parameters, SPI_SET_PARAMS 0x0b,
+// sent before every write); esptool-js never sends it, so on the S31 the bootloader area (first 64 KB) wrote but
+// FLASH_BEGIN for the app at 0x10000 (6.9 MB) failed with "status 1,6".
+async function setRomFlashSize(loader, totalBytes) {
+  const words = [0, totalBytes, 64 * 1024, 4 * 1024, 256, 0xffff]; // id, size, block, sector, page, status mask
+  const data = new Uint8Array(words.length * 4);
+  const view = new DataView(data.buffer);
+  words.forEach((w, i) => view.setUint32(i * 4, w, true));
+  await loader.checkCommand('set SPI params', 0x0b, data);
+}
+
 // esptool-js keeps the stub's 16 KB write blocks even when no stub runs; the ROM loader takes 1 KB blocks (esptool's
 // ESPLoader.FLASH_WRITE_SIZE) and refuses bigger ones with "status 1,5" (invalid message), as the S31 did.
 const ROM_FLASH_WRITE_SIZE = 0x400;
@@ -390,6 +401,7 @@ async function runPlus(port, device, fw) {
     const mac = await loader.chip.readMac(loader);
     log(t('connected', { chip: 'ESP32-S31', mac }));
     await loader.flashSpiAttach(0);
+    await setRomFlashSize(loader, PLUS.flashBytes);
 
     if (state.action === 'backup') {
       await loader.runStub();
