@@ -7,7 +7,7 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-04, v2.2.0 + unreleased Inkdex UI)
 
-- DONE 2026-12-04 (branch feat/plus-tilt-telex-usb, not merged, not pushed; on the owner's Plus as a test build, all
+- DONE 2026-12-04 (branch feat/plus-tilt-telex-usb, merged into main and pushed at 2b611121b; on the owner's Plus as a test build, all
   tried by the owner except the virtual cover page and the space-bar language name):
   - SC7A20H accelerometer through the SDK Imu (0x19, mount = swap X/Y, measured position by position): HalTiltSensor's
     accel mode (rates from roll/pitch change), tilt page turn, Settings > Controls > Auto-rotate in a book
@@ -23,7 +23,7 @@ is in git history (before 2026-10-08).
     Test builds draw a diagnostics line (battery mA, GOTGCTL/GINTSTS/DCTL/DSTS bits, tud state) on the USB screens.
   - A long Power hold to escape a hung screen cut the RTC (no backup cell): Today then hides the clock, reading and
     weather cards until Settings > Clock sync. Today now reloads after Apps closes (Desk's weather).
-  - Still to do before merging: build X4 Pro and X3 (keyboard, USB, cover changes reach them), CHANGELOG.
+  - X4 Pro (desk-test) and X3 (SD card) got 040b51a76; CHANGELOG has no entry for this branch yet.
 
 - DONE 2026-12-04 (merged into main and pushed at 35cca7870; CHANGELOG [Unreleased] written and pushed at 87032b5c3):
   - Plus front touch keys (`src/platform/PlusFrontKeys`): the FT6336U reports them below the panel (raw Y ~1600 on
