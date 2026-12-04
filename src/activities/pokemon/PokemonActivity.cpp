@@ -62,7 +62,7 @@ int R(const int) { return inkUiTheme().radius; }  // corner radius
 int B(const int) { return inkUiTheme().border; }  // outline width
 #define MENU_GRID_ROW_HEIGHT S(MENU_GRID_ROW_HEIGHT_PX)
 #define STARTER_BUTTON_ROW_HEIGHT S(STARTER_BUTTON_ROW_HEIGHT_PX)
-#define BATTLE_MENU_ROW_HEIGHT S(BATTLE_MENU_ROW_HEIGHT_PX)
+#define BATTLE_MENU_ROW_HEIGHT battleRowHeight(renderer)
 // An artwork list row reads left to right as: selection triangle (drawn by
 // fui::list at markerInset=4, see pokemonListPresentation()), then the icon,
 // then any text. This is the icon's left edge, offset far enough from the
@@ -72,6 +72,8 @@ int B(const int) { return inkUiTheme().border; }  // outline width
 constexpr int ROW_ICON_X = 24;
 // Where the row art starts: on the Plus clear of the 12 px selection triangle at the row's left edge.
 // A Pokemon's 120x90 hero art on a screen of its own: x2 on the Plus (PokemonArt scales it up pixel for pixel).
+// Space between a bold name and its gender sign (4 px left them touching at the Plus's font size).
+int nameSignGap() { return inkUiTheme().ppi >= 280 ? 10 : 4; }
 int heroW() { return inkUiTheme().ppi >= 280 ? 240 : 120; }
 int heroH() { return inkUiTheme().ppi >= 280 ? 180 : 90; }
 int iconX() { return inkUiTheme().ppi >= 280 ? A(ROW_ICON_X) + 24 : ROW_ICON_X; }
@@ -1232,8 +1234,9 @@ int PokemonActivity::listTop() const {
   if (screen_ == Screen::Starter || screen_ == Screen::ResetFirst || screen_ == Screen::ResetFinal ||
       screen_ == Screen::PcReleaseConfirm || screen_ == Screen::EvolveConfirm)
     top += 72;
-  if (screen_ == Screen::Gender) top += 180;
-  if (screen_ == Screen::NicknameQuestion) top += 210;
+  // The hero art is 90 px high except on the Plus (x2): the buttons move down by the difference.
+  if (screen_ == Screen::Gender) top += 180 + heroH() - 90;
+  if (screen_ == Screen::NicknameQuestion) top += 210 + heroH() - 90;
   return top;
 }
 
@@ -4304,7 +4307,7 @@ void PokemonActivity::renderFocused() {
       const std::string text = end == nullptr ? std::string(paragraph) : std::string(paragraph, end);
       for (const auto& line : renderer.wrappedText(UI_12_FONT_ID, text.c_str(), maxWidth, 6, EpdFontFamily::BOLD)) {
         centered(renderer, UI_12_FONT_ID, messageLineY, line.c_str(), EpdFontFamily::BOLD);
-        messageLineY += 28;
+        messageLineY += std::max(28, renderer.getLineHeight(UI_12_FONT_ID));
       }
       paragraph = end == nullptr ? nullptr : end + 1;
     }
@@ -4599,9 +4602,9 @@ void PokemonActivity::renderFocused() {
                                      Rect{(renderer.getScreenWidth() - artW) / 2, contentTop + S(15), artW, artH});
     }
     snprintf(line, sizeof(line), tr(STR_POKEMON_TRAINER_WANTS_TO_BATTLE), trainerClassName(classId));
-    centered(renderer, titleFont, contentTop + S(132) + below, line, EpdFontFamily::BOLD);
+    centered(renderer, titleFont, contentTop + S(132) + (portraitSize - S(112)), line, EpdFontFamily::BOLD);
     snprintf(line, sizeof(line), tr(STR_POKEMON_TRAINER_TEAM_INFO), pending.level, static_cast<unsigned>(team.count));
-    centered(renderer, bodyFont, contentTop + S(168) + below, line);
+    centered(renderer, bodyFont, contentTop + S(168) + (portraitSize - S(112)), line);
   } else if (pending.kind == pokemon::PendingEventKind::Evolution) {
     pokemon::PokemonRecord record{};
     if (service_.readRecord(pending.recordId, record) != pokemon::ServiceStatus::Ok) return;
@@ -4634,6 +4637,17 @@ void PokemonActivity::renderFocused() {
 // otherwise reflow - and visually shift - the whole HUD every time FIGHT is
 // opened, instead of just showing fewer buttons in an otherwise fixed-size
 // grid.
+namespace {
+// A battle button row: name + PP over type/power. On the Plus its fonts are taller than
+// S() scales, so the row grows to fit both lines.
+int battleRowHeight(const GfxRenderer& renderer) {
+  const int scaled = S(BATTLE_MENU_ROW_HEIGHT_PX);
+  if (inkUiTheme().ppi < 280) return scaled;
+  const int content = renderer.getLineHeight(UI_10_FONT_ID) + 2 + renderer.getLineHeight(SMALL_FONT_ID);
+  return std::max(scaled, content + S(8) + 16);
+}
+}  // namespace
+
 int PokemonActivity::battleMenuTop() const {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int count = screen_ == Screen::BattleMoves ? static_cast<int>(pokemon::BATTLE_MOVE_SLOTS) : logicalCount();
@@ -5987,14 +6001,14 @@ void PokemonActivity::renderPartyRowHealth(const int rowY, const pokemon::Pokemo
   char gender[8];
   genderShinySuffix(gender, sizeof(gender), record.gender, pokemon::isRecordShiny(record),
                     record.nickname[0] == '\0' ? speciesName(record.speciesId) : record.nickname.data());
-  const int genderWidth = gender[0] == '\0' ? 0 : renderer.getTextWidth(UI_12_FONT_ID, gender) + 4;
+  const int genderWidth = gender[0] == '\0' ? 0 : renderer.getTextWidth(UI_12_FONT_ID, gender) + nameSignGap();
   const int nameMaxWidth = std::max(0, textRight - textX - metaWidth - genderWidth - 10);
   const std::string name = renderer.truncatedText(
       UI_12_FONT_ID, record.nickname[0] == '\0' ? speciesName(record.speciesId) : record.nickname.data(),
       nameMaxWidth, EpdFontFamily::BOLD);
   const int nameWidth = renderer.getTextWidth(UI_12_FONT_ID, name.c_str(), EpdFontFamily::BOLD);
   renderer.drawText(UI_12_FONT_ID, textX, blockTop, name.c_str(), true, EpdFontFamily::BOLD);
-  if (gender[0] != '\0') renderer.drawText(UI_12_FONT_ID, textX + nameWidth + 4, blockTop, gender);
+  if (gender[0] != '\0') renderer.drawText(UI_12_FONT_ID, textX + nameWidth + nameSignGap(), blockTop, gender);
   renderer.drawText(UI_12_FONT_ID, textRight - metaWidth, blockTop, meta);
 
   barX = textX;
@@ -6044,14 +6058,14 @@ void PokemonActivity::renderPartyRowMachineCapability(const int rowY, const poke
   char gender[8];
   genderShinySuffix(gender, sizeof(gender), record.gender, pokemon::isRecordShiny(record),
                     record.nickname[0] == '\0' ? speciesName(record.speciesId) : record.nickname.data());
-  const int genderWidth = gender[0] == '\0' ? 0 : renderer.getTextWidth(UI_12_FONT_ID, gender) + 4;
+  const int genderWidth = gender[0] == '\0' ? 0 : renderer.getTextWidth(UI_12_FONT_ID, gender) + nameSignGap();
   const int nameMaxWidth = std::max(0, textRight - textX - metaWidth - genderWidth - 10);
   const std::string name = renderer.truncatedText(
       UI_12_FONT_ID, record.nickname[0] == '\0' ? speciesName(record.speciesId) : record.nickname.data(),
       nameMaxWidth, EpdFontFamily::BOLD);
   const int nameWidth = renderer.getTextWidth(UI_12_FONT_ID, name.c_str(), EpdFontFamily::BOLD);
   renderer.drawText(UI_12_FONT_ID, textX, blockTop, name.c_str(), true, EpdFontFamily::BOLD);
-  if (gender[0] != '\0') renderer.drawText(UI_12_FONT_ID, textX + nameWidth + 4, blockTop, gender);
+  if (gender[0] != '\0') renderer.drawText(UI_12_FONT_ID, textX + nameWidth + nameSignGap(), blockTop, gender);
   renderer.drawText(UI_12_FONT_ID, textRight - metaWidth, blockTop, meta);
 
   if (bagCategory_ == BagCategory::Evolution) {
