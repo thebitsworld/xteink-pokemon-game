@@ -980,8 +980,7 @@ ProcessResult handleLine() {
     // xteink-pokemon: the accelerometer's board-frame sample (g), for calibrating its mount (HalTiltSensor).
     char line[96];
     if (!halTiltSensor.isAvailable()) {
-      writeLine("IMU none
-");
+      writeLine("IMU none\n");
       return ProcessResult::None;
     }
     halTiltSensor.wake();
@@ -991,9 +990,7 @@ ProcessResult handleLine() {
       delay(15);
       ok = halTiltSensor.debugSample(ax, ay, az);
     }
-    snprintf(line, sizeof(line), ok ? "IMU ax %.2f ay %.2f az %.2f
-" : "IMU read failed
-", ax, ay, az);
+    snprintf(line, sizeof(line), ok ? "IMU ax %.2f ay %.2f az %.2f\n" : "IMU read failed\n", ax, ay, az);
     writeLine(line);
     return ProcessResult::None;
   }
