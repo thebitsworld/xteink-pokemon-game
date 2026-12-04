@@ -7,6 +7,15 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-04, v2.2.0 + unreleased Inkdex UI)
 
+- DONE 2026-12-04 (main, pushed): Plus UI review of the Pokemon screens and Lua games. Pokemon: x2 sprites/art
+  (`A()`, `heroW/H`, PokemonArt `drawUpscaled`), grid rows fit two lines (`gridRowHeight`), Summary/message lines
+  step by the font's line height. Lua apps on the Plus get 1-bit Noto at the X3/X4 sizes (owner's choice over fixing
+  each app: notoui_8/10 + INK_UI_12, LuaRunner `resolveFont`; flash 95.9%), so app layouts match the X4 pixel for
+  pixel. Only 2048, Chess, Minesweeper, Solitaire, Sudoku, Wordle were opened on the unit. Test tooling:
+  `CMD:SWIPE` + `serial_input.py swipe:`; SD files over serial (CMND T/W, only on the Today tab) - from Git Bash set
+  `MSYS_NO_PATHCONV=1`, else `/.crosspoint/...` arguments become Windows paths (ERR:fopen). The last commit
+  (Today minutes line, Pokedex card under the back button) was built but not yet flashed: the unit was in standby.
+
 - DONE 2026-12-04 (branch feat/plus-tilt-telex-usb, merged into main and pushed at 2b611121b; on the owner's Plus as a test build, all
   tried by the owner except the virtual cover page and the space-bar language name):
   - SC7A20H accelerometer through the SDK Imu (0x19, mount = swap X/Y, measured position by position): HalTiltSensor's
