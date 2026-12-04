@@ -40,7 +40,8 @@ struct AgentStats {
   float ramUsedGb = 0;
   float ramTotalGb = 0;
   int diskCount = 0;
-  AgentDisk disks[kMaxAgentDisks];
+  AgentDisk disks[kMaxAgentDisks];  // the fullest first (agents from 2026-12-04 sort them)
+  int diskTotal = 0;                // drives the PC has, shown or not (>= diskCount)
   uint32_t netDownBps = 0;
   uint32_t netUpBps = 0;
   uint32_t uptimeSec = 0;

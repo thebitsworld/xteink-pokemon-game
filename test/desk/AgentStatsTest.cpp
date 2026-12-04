@@ -32,11 +32,23 @@ TEST(AgentStats, ClaudeBlockAndLimits) {
   ASSERT_TRUE(desk::parseAgentStats(json, std::strlen(json), 1, s));
   EXPECT_EQ(s.cpuPct, 100);  // clamped
   EXPECT_EQ(s.diskCount, desk::kMaxAgentDisks);
+  EXPECT_EQ(s.diskTotal, 5);  // no disk_total: every listed drive counts
   ASSERT_TRUE(s.claude.known);
   EXPECT_EQ(s.claude.sessionPct, 42);
   EXPECT_EQ(s.claude.weekReset, 1795417200u);
   EXPECT_TRUE(s.claude.sessionKnown);
   EXPECT_TRUE(s.claude.weekKnown);
+}
+
+TEST(AgentStats, DiskTotalCountsDrivesNotSent) {
+  const char* json =
+      R"({"v":1,"host":"H","cpu":1,"ram":[1,2],"disks":[["D:",9,10],["C:",1,2]],"disk_total":6,)"
+      R"("net":[0,0],"uptime":0})";
+  desk::AgentStats s;
+  ASSERT_TRUE(desk::parseAgentStats(json, std::strlen(json), 1, s));
+  EXPECT_EQ(s.diskCount, 2);
+  EXPECT_EQ(s.diskTotal, 6);
+  EXPECT_STREQ(s.disks[0].name, "D:");
 }
 
 TEST(AgentStats, ClaudeWindowLeftOut) {

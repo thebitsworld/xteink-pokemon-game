@@ -2,6 +2,7 @@
 
 #include <ArduinoJson.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
@@ -35,13 +36,17 @@ bool parseAgentStats(const char* json, const size_t length, const uint32_t recei
   s.cpuPct = clampPct(doc["cpu"].as<int>());
   s.ramUsedGb = doc["ram"][0].as<float>();
   s.ramTotalGb = doc["ram"][1].as<float>();
+  int listed = 0;
   for (const JsonVariantConst d : doc["disks"].as<JsonArrayConst>()) {
-    if (s.diskCount >= kMaxAgentDisks) break;
+    ++listed;
+    if (s.diskCount >= kMaxAgentDisks) continue;
     AgentDisk& disk = s.disks[s.diskCount++];
     std::snprintf(disk.name, sizeof(disk.name), "%s", d[0].as<const char*>() ? d[0].as<const char*>() : "?");
     disk.usedGb = d[1].as<float>();
     disk.totalGb = d[2].as<float>();
   }
+  // Older agents send no total: then every drive they listed is the total.
+  s.diskTotal = std::max(listed, doc["disk_total"].isNull() ? 0 : doc["disk_total"].as<int>());
   s.netDownBps = doc["net"][0].as<uint32_t>();
   s.netUpBps = doc["net"][1].as<uint32_t>();
   s.uptimeSec = doc["uptime"].as<uint32_t>();

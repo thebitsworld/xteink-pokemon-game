@@ -1657,7 +1657,17 @@ void DeskActivity::renderPc(const uint32_t nowUnix) {
       }
     }
     y = cy + px(122);
-    renderer.drawLine(kMargin, y, w - kMargin, y, 1, true);
+    // Drives the page has no room for: "+N drives" at the divider's right end (the agent sends the fullest first).
+    const int hiddenDisks = std::max(pc.diskTotal, pc.diskCount) - shownDisks;
+    int lineEnd = w - kMargin;
+    if (hiddenDisks > 0) {
+      snprintf(buf, sizeof(buf), tr(STR_DESK_MORE_DISKS), hiddenDisks);
+      const int moreW = renderer.getTextWidth(SMALL_FONT_ID, buf);
+      lineEnd -= moreW + px(8);
+      const auto bounds = renderer.getTextVerticalBounds(SMALL_FONT_ID, "Hx");
+      renderer.drawText(SMALL_FONT_ID, w - kMargin - moreW, y - (bounds.top + bounds.bottom) / 2, buf);
+    }
+    renderer.drawLine(kMargin, y, lineEnd, y, 1, true);
     y += px(12);
 
     // Disks: thin bars (up to 3; 2 when the Claude card needs the room; on a tall screen what fits, see above).

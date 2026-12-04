@@ -652,6 +652,7 @@ STR_DESK_PC_HINT2: "Đồng hồ, lịch và thời tiết vẫn hoạt động.
 STR_DESK_LAST_SEEN: "Lần cuối thấy lúc %s"
 STR_DESK_UPDATED: "cập nhật %s"
 STR_DESK_DISK: "Ổ %s"
+STR_DESK_MORE_DISKS: "+%d ổ"
 STR_DESK_DISK_ANY: "Ổ đĩa"
 STR_DESK_NETWORK: "Mạng ↓ %s   ↑ %s"
 STR_DESK_UP_FOR: "Đã chạy %s"
