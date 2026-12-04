@@ -7,6 +7,16 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-04, v2.2.0 + unreleased Inkdex UI)
 
+- OPEN BUG (owner, 2026-12-05, v2.4.0 on the Plus): Bluetooth headphones CONNECT (the V1.00 chip answers mode 2:
+  scan, connect, music start), but Read aloud then fails with STR_TTS_ERR_OUTPUT ("Speaker not available"):
+  ReadAloudService gets false from `plusaudio::open()` or sees the output stall (no I2S progress). Suspects, from
+  EchoPoint's HalAudio (scratchpad copy gone; hva-org/echopoint feat/metalio-eink4-plus lib/hal/HalAudio.cpp): (1) we
+  judge the clock by RX blocks (`s_blocks` in IoTask, 1500 ms in mode 2) - EchoPoint probes TX (writes silence and
+  counts frames written), the chip may not feed RX in mode 2; (2) EchoPoint waits MUSIC_SETTLE after AT+PP=1 and creates
+  fresh I2S channels per stream "while the module clocks in its current mode"; (3) its wake steps when no clock: wait,
+  then mode 2 again + reconnect. Next: a test build (`CROSSINK_SERIAL_INPUT`) with headphones connected, then read
+  aloud, read `[BTHS]` lines and PlusAudio's log ("open failed"/"no I2S clock"); then fix (likely TX-based clock check
+  in mode 2 + longer settle + the wake steps).
 - NEXT (2026-12-04 night, main, not pushed): Bluetooth headphones on the Plus built (9a8bba04e, owner's choice over
   USB-C audio; 4G/camera "later"), not yet tried: flash a test build (`CROSSINK_SERIAL_INPUT`) and run
   `CMD:BTHS SCAN` / `CMD:BTHS CONNECT <addr>` with real headphones; watch `[BTHS]` lines (does the V1.00 chip answer

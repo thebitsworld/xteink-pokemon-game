@@ -503,6 +503,8 @@ moves up.
   the chip's lines logged as `[BTHS]`. First check on the unit: does the owner's V1.00 chip answer `AT+TX=1` /
   `AT+MODE=2` / `AT+INQUIRING`, and does the I2S clock run in mode 2 (read aloud through the headphones). Unknown: the
   microphone in mode 2 (the assistant may need the speaker).
+  Tried 2026-12-05 (v2.4.0, owner): the V1.00 chip scans and connects headphones, but Read aloud then reports the
+  speaker missing (no I2S clock seen by PlusAudio in mode 2, or it stalls). Open; see CLAUDE.md "OPEN BUG".
 - **The S31's own Bluetooth** has BR/EDR and LE Audio in silicon (esp-idf `soc_caps.h` for esp32s31), but the prebuilt
   Arduino libs enable NimBLE only; A2DP there means a framework rebuild (Bluedroid) and much internal RAM. Not pursued.
 - **USB-C audio (not built).** Only digital USB-C earbuds or a USB-C DAC dongle (UAC): mzhBIT/MyPaperS31 does it on this
