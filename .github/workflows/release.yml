@@ -358,6 +358,21 @@ jobs:
             --output "dist/xteink-pokemon-languages-sources-v${version}.zip" \
             --bundle-output dist/xteink-pokemon-languages.zip
 
+      # Desk's PC agent (tools/desk-agent) for people who do not clone the repository, and every Lua app in
+      # apps/ laid out as on the SD card (.crosspoint/apps/<id>/) for installing without Wi-Fi.
+      - name: Package desk agent and apps
+        run: |
+          set -euo pipefail
+          mkdir -p dist stage/desk-agent stage/apps/.crosspoint/apps
+          cp tools/desk-agent/desk_agent.py tools/desk-agent/desk_statusline.py              tools/desk-agent/requirements.txt tools/desk-agent/README.md stage/desk-agent/
+          (cd stage && zip -qr ../dist/xteink-desk-agent.zip desk-agent)
+          for dir in apps/*/; do
+            [ -f "${dir}manifest.json" ] && cp -r "${dir%/}" stage/apps/.crosspoint/apps/
+          done
+          (cd stage/apps && zip -qr ../../dist/xteink-pokemon-apps.zip .crosspoint)
+          unzip -l dist/xteink-desk-agent.zip
+          echo "apps: $(unzip -l dist/xteink-pokemon-apps.zip | grep -c 'manifest.json$')"
+
       - name: Package firmware assets
         id: package
         run: |
@@ -452,6 +467,8 @@ jobs:
             dist/xteink-pokemon-languages.zip
             dist/xteink-pokemon-languages.zip.sha256
             dist/xteink-pokemon-languages-sources-v*.zip
+            dist/xteink-desk-agent.zip
+            dist/xteink-pokemon-apps.zip
             dist/SHA256SUMS.txt
           )
           if [ -f "dist/xteink-pokemon-x3-x4-firmware-v${version}.bin" ]; then
