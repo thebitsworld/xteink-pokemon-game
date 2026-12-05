@@ -18,6 +18,7 @@
 #include <memory>
 #include <mutex>
 
+#include "PlusAudio.h"
 #include "PlusBtUart.h"
 
 #define TAG "PlusHeadset"
@@ -44,6 +45,8 @@ int s_deviceCount = 0;
 Device s_current;
 std::atomic<Link> s_link{Link::Speaker};
 std::atomic<uint32_t> s_generation{0};
+std::atomic<int64_t> s_musicAtUs{0};  // when AT+PP=1 went out on this link; 0 = not on this link
+std::atomic<int64_t> s_musicDueUs{0};  // connected, music commands not sent yet: send by then; 0 = none due
 
 // Task-only state.
 bt_uart::Session* s_port = nullptr;
@@ -113,6 +116,18 @@ bool send(const char* line) {
 }
 
 void disconnectedToSpeaker();
+void pump(int ms);
+
+// A2DP music to the connected headset, the vendor's sequence: AT+BTSCO=0, 200 ms, AT+PP=1 (once per link: it toggles).
+void startMusic() {
+  s_musicDueUs.store(0);
+  if (s_musicSent) return;
+  s_musicSent = true;
+  send(btmod::CMD_MUSIC_PROFILE);
+  pump(btmod::MUSIC_STEP_DELAY_MS);
+  send(btmod::CMD_MUSIC_START);
+  s_musicAtUs.store(nowUs());
+}
 
 void handleEvent(const btmod::Event& event) {
   const Link link = s_link.load();
@@ -149,11 +164,10 @@ void handleEvent(const btmod::Event& event) {
       }
       break;
     case btmod::EventType::Connected:
-      if (s_musicSent) break;  // the hands-free link after the audio link, or a repeat
-      send(btmod::CMD_MUSIC_PROFILE);
-      vTaskDelay(pdMS_TO_TICKS(btmod::MUSIC_STEP_DELAY_MS));
-      send(btmod::CMD_MUSIC_START);
-      s_musicSent = true;
+      if (s_musicSent || s_musicDueUs.load()) break;  // a repeat
+      // The music commands follow "SLC CONNECT SUCCESS" (or MUSIC_AFTER_CONNECT_MS), as late as the vendor's
+      // firmware sends them (on a user action), not at once after the connect.
+      s_musicDueUs.store(nowUs() + int64_t(btmod::MUSIC_AFTER_CONNECT_MS) * 1000);
       setLink(Link::Connected);
       {
         std::lock_guard<std::mutex> lock(s_lock);
@@ -161,8 +175,13 @@ void handleEvent(const btmod::Event& event) {
       }
       ESP_LOGI(TAG, "headphones connected: %s", s_current.address);
       break;
+    case btmod::EventType::ServiceLinkUp:
+      if (s_musicDueUs.load()) startMusic();
+      break;
     case btmod::EventType::Disconnected:
       s_musicSent = false;
+      s_musicAtUs.store(0);
+      s_musicDueUs.store(0);
       if (link == Link::Connected || link == Link::Connecting) disconnectedToSpeaker();
       break;
     case btmod::EventType::ConnectTimeout:
@@ -204,6 +223,7 @@ bool toHeadsetMode(bool forScan) {
   waitModeGap();
   s_musicSent = false;
   s_mode2Ack = false;
+  plusaudio::releaseForModeSwitch();  // a mode-1 stream ends: the chip's clock goes away
   if (!send(btmod::CMD_HEADSET_ROLE)) return false;
   pump(btmod::ROLE_TO_MODE_DELAY_MS);
   if (!send(btmod::CMD_HEADSET_MODE)) return false;
@@ -222,6 +242,7 @@ bool toSpeakerMode() {
   for (int attempt = 0; attempt < 2; ++attempt) {
     if (attempt) pump(1000);
     s_mode1Ack = false;
+    plusaudio::releaseForModeSwitch();  // a mode-2 stream drives the clock pins, which the chip takes back in mode 1
     if (!send(btmod::CMD_SPEAKER_ROLE)) break;
     pump(btmod::ROLE_TO_MODE_DELAY_MS);
     if (!send(btmod::CMD_SPEAKER_MODE)) break;
@@ -240,6 +261,8 @@ bool toSpeakerMode() {
 }
 
 void disconnectedToSpeaker() {
+  s_musicAtUs.store(0);
+  s_musicDueUs.store(0);
   setLink(Link::Switching);
   toSpeakerMode();
   setLink(Link::Speaker);
@@ -324,6 +347,8 @@ void task(void*) {
     }
     if (s_port) {
       pump(0);
+      const int64_t due = s_musicDueUs.load();
+      if (due && nowUs() >= due) startMusic();
       checkDeadlines();
       const Link link = s_link.load();
       // Speaker in use and nothing running: let the port go (PlusAudio may need it for mode 1).
@@ -408,6 +433,12 @@ void leaveScreen() {
   if (s_task) post(CmdType::LeaveScreen);
 }
 
+int64_t musicStartedMsAgo() {
+  if (s_musicDueUs.load()) return -2;
+  const int64_t at = s_musicAtUs.load();
+  return at ? (nowUs() - at) / 1000 : -1;
+}
+
 }  // namespace plus_headset
 
 #else  // not the Plus
@@ -426,6 +457,7 @@ void useSpeaker() {}
 void forget() {}
 bool saved(Device&) { return false; }
 void leaveScreen() {}
+int64_t musicStartedMsAgo() { return -1; }
 }  // namespace plus_headset
 
 #endif

@@ -41,6 +41,16 @@ void setVolume(int percent);
 int volume();
 /** Volume up or down by `steps` x 10 %, saved to Settings and applied at once; returns the new percent. */
 int stepVolume(int steps);
+/** Since the last open(): blocks read from RX, frames the TX DMA took, and whether TX paces the loop (mode 2). */
+void debugCounts(uint32_t& rxBlocks, uint32_t& txFrames, bool& txPaced);
+/**
+ * Closes an open stream before the chip changes mode (PlusHeadset): in mode 2 the ESP drives the I2S clock, in mode 1
+ * the chip does. Waits at most ~0.5 s for open()/close() in another task.
+ */
+void releaseForModeSwitch();
+/** Mode 2: the I2S rate the ESP clocks for the headphones (default 48 kHz; the 16 kHz queue is stretched to it). */
+void setHeadsetRate(int hz);
+int headsetRate();
 
 /** This unit's panel calibration as the factory wrote it into the Bluetooth chip (slot 470). */
 struct PanelCalibration {

@@ -61,4 +61,10 @@ bool saved(Device& out);
 /** After leaving the headphones screen: back to the speaker unless connected or connecting. */
 void leaveScreen();
 
+/**
+ * Milliseconds since AT+PP=1 went to the connected headset; -2 while it is still due (connected, waiting for the
+ * hands-free link); -1 when none was sent on this link.
+ */
+int64_t musicStartedMsAgo();
+
 }  // namespace plus_headset

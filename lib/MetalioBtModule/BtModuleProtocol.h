@@ -30,7 +30,13 @@ inline constexpr char CMD_MUSIC_START[] = "AT+PP=1\r\n";
 // E-Ink 4: role to mode, after headset mode, and between the music commands.
 inline constexpr uint32_t ROLE_TO_MODE_DELAY_MS = 700;
 inline constexpr uint32_t HEADSET_MODE_SETTLE_MS = 300;
-inline constexpr uint32_t MUSIC_STEP_DELAY_MS = 20;
+// xteink-pokemon: 200 ms, as the vendor's own firmware (CloudZao Metalio-E-INK4-Plus bluetooth_control.cc
+// BluetoothSetCallMode: AT+BTSCO=0, 200 ms, AT+PP=1). Taken while chasing the silent headphones (2026-12-05), whose
+// cause was elsewhere (the chip drives no I2S clock in mode 2: PlusAudio StartI2s); kept as the vendor does it.
+inline constexpr uint32_t MUSIC_STEP_DELAY_MS = 200;
+// After "CONNECT SUCCESS" the music commands wait for "SLC CONNECT SUCCESS" (the hands-free link that follows),
+// at most this long: the vendor sends them on a user action, long after the connect.
+inline constexpr uint32_t MUSIC_AFTER_CONNECT_MS = 1500;
 // After AT+MODE=1, before the clock is checked. Our choice: no source gives
 // how long the module takes to start clocking.
 inline constexpr uint32_t SPEAKER_MODE_SETTLE_MS = 500;
@@ -58,6 +64,7 @@ enum class EventType : uint8_t {
   ConnectTimeout,
   Reconnect,
   Disconnected,  // "REMOTE DISCON": the headset dropped the link
+  ServiceLinkUp,  // "SLC CONNECT SUCCESS": the hands-free link after the audio link
 };
 
 struct Event {

@@ -10,6 +10,7 @@
 
 #include "CrossPointSettings.h"
 #include "PlusBtUart.h"
+#include "PlusHeadset.h"
 #include "PlusUsbAudio.h"
 #include <driver/i2s_std.h>
 #include <driver/uart.h>
@@ -215,6 +216,10 @@ constexpr size_t kQueueSamples = kRate * 2; // 2 s each way, in PSRAM
 constexpr size_t kCaptureQueueSamples = kRate * 6;
 constexpr int kTaskPriority = configMAX_PRIORITIES - 2; // under the panel feeders only
 constexpr int kNoClockMs = 400;            // first DMA block expected by then
+// xteink-pokemon: mode 2. Bounded so that ReadAloudService's stop (STOP_WAIT_MS 4 s) still finds open() done.
+constexpr int kHeadsetClockMs = 1000;      // mode 2: the ESP's own clock; a block is in within ~60 ms
+constexpr int kMusicDueWaitMs = 1600;     // connected, the music commands not sent yet: wait this long for them
+constexpr int kMusicSettleMs = 300;        // after AT+PP=1 before the clock is judged (EchoPoint MUSIC_SETTLE_MS)
 // xteink-pokemon: USB-C earbuds / DACs (PlusUsbAudio) get the speaker's volume curve x 0.2 (-14 dB): a DAC's full
 // scale is far louder in the ear than the board's speaker.
 constexpr int32_t kUsbGainDivisor = 5;
@@ -275,7 +280,12 @@ SemaphoreHandle_t s_done = nullptr;
 Queue s_capture, s_play;
 
 std::atomic<bool> s_open{false}, s_stop{false}, s_capturing{false}, s_pa_on{false}, s_pa_known{false}, s_flush{false};
-std::atomic<uint32_t> s_blocks{0};          // DMA blocks read since open
+std::atomic<uint32_t> s_blocks{0};          // DMA blocks through since open (read, or written when TX-paced)
+std::atomic<uint32_t> s_rx_blocks{0};       // blocks read since open (diagnostics)
+std::atomic<uint32_t> s_tx_frames{0};       // frames the TX DMA took since open (diagnostics)
+std::atomic<bool> s_tx_paced{false};        // this open runs in mode 2: TX paces the loop
+std::atomic<bool> s_master{false};          // this open drives BCLK/WS itself (mode 2, see StartI2s)
+std::atomic<int> s_headset_rate{48000};     // the I2S rate the ESP clocks in mode 2 (FillTxResampled)
 std::atomic<size_t> s_dropped{0};
 std::atomic<int> s_peak_play{0}, s_peak_cap{0}; // since the last level()
 std::atomic<int> s_peak_left{0}, s_peak_right{0}; // of this capture, for the log
@@ -292,18 +302,149 @@ int Clip16(int32_t v) {
     return v > INT16_MAX ? INT16_MAX : v < -INT16_MAX ? -INT16_MAX : v;
 }
 
+// One received block into the capture queue (when capturing).
+void TakeCapture(int frames) {
+    if (!s_capturing.load(std::memory_order_relaxed)) return;
+    int peak = 0, peak_r = 0;
+    for (int i = 0; i < frames; ++i) {
+        const int v = Clip16(s_rx_buf[2 * i] >> 12);
+        s_mono[i] = static_cast<int16_t>(v);
+        peak = std::max(peak, std::abs(v));
+        peak_r = std::max(peak_r, std::abs(Clip16(s_rx_buf[2 * i + 1] >> 12)));
+    }
+    Max(s_peak_cap, peak);
+    Max(s_peak_left, peak);
+    Max(s_peak_right, peak_r);
+    const size_t pushed = s_capture.Push(s_mono, frames);
+    if (pushed < static_cast<size_t>(frames)) s_dropped.fetch_add(frames - pushed, std::memory_order_relaxed);
+}
+
+// The next `frames` of the play queue into s_tx_buf (silence where it runs short); returns the samples taken.
+size_t FillTx(int frames) {
+    if (s_flush.exchange(false)) s_play.Drop();
+    const size_t n = s_play.Pop(s_mono, frames);
+    const int32_t gain = static_cast<int32_t>(std::lround(std::pow(s_volume.load() / 100.0, 2) * 65536.0));
+    // xteink-pokemon: with USB-C earbuds in use the speaker gets silence and the samples go to USB, the I2S clock
+    // still pacing this loop (and the microphone).
+    const bool usb = plus_usb_audio::routing();
+    const int32_t usbGain = gain / kUsbGainDivisor;
+    int peak = 0;
+    for (int i = 0; i < frames; ++i) {
+        const int32_t s = i < static_cast<int>(n) ? s_mono[i] : 0;
+        peak = std::max(peak, std::abs(static_cast<int>(s)));
+        const int32_t v = usb ? 0 : s * gain; // at most 32767 * 65536: fits
+        if (usb && i < static_cast<int>(n)) s_mono[i] = static_cast<int16_t>((s * usbGain) >> 16);
+        s_tx_buf[2 * i] = v;
+        s_tx_buf[2 * i + 1] = v;
+    }
+    if (usb && n > 0) plus_usb_audio::pushMono(s_mono, n);
+    if (n > 0) {
+        Max(s_peak_play, peak);
+        s_played_until.store(esp_timer_get_time() + int64_t(kDmaBlocks + 1) * kFrames * 1000000 / kRate);
+    }
+    return n;
+}
+
+// xteink-pokemon: mode 2. The ESP clocks I2S at s_headset_rate (the chip sends the stream to the headset as A2DP and
+// played our 16 kHz garbled, "fast-forwarded", 2026-12-05), so the 16 kHz queue is stretched to that rate by linear
+// interpolation into s_tx_buf. Returns the queue samples taken.
+int32_t s_rs_prev = 0, s_rs_next = 0; // the two queue samples the output phase sits between
+uint32_t s_rs_phase = 0;              // Q16 position between them
+size_t FillTxResampled(int frames, int rate) {
+    if (s_flush.exchange(false)) s_play.Drop();
+    const uint32_t step = static_cast<uint32_t>((static_cast<uint64_t>(kRate) << 16) / rate);
+    const int32_t gain = static_cast<int32_t>(std::lround(std::pow(s_volume.load() / 100.0, 2) * 65536.0));
+    size_t taken = 0;
+    int peak = 0;
+    for (int i = 0; i < frames; ++i) {
+        while (s_rs_phase >= 0x10000) {
+            s_rs_phase -= 0x10000;
+            s_rs_prev = s_rs_next;
+            int16_t next = 0;
+            if (s_play.Pop(&next, 1) == 1) ++taken;
+            s_rs_next = next; // an empty queue fades into silence
+        }
+        const int32_t s = s_rs_prev + static_cast<int32_t>((static_cast<int64_t>(s_rs_next - s_rs_prev) * s_rs_phase) >> 16);
+        s_rs_phase += step;
+        peak = std::max(peak, std::abs(static_cast<int>(s)));
+        const int32_t v = s * gain; // at most 32767 * 65536: fits
+        s_tx_buf[2 * i] = v;
+        s_tx_buf[2 * i + 1] = v;
+    }
+    if (taken > 0) {
+        Max(s_peak_play, peak);
+        s_played_until.store(esp_timer_get_time() + int64_t(kDmaBlocks + 1) * kFrames * 1000000 / rate);
+    }
+    return taken;
+}
+
 void IoTask(void*) {
 #if CROSSINK_SERIAL_INPUT
     int64_t lastBlock = 0;
     int silentWhilePlaying = 0;
 #endif
+    const size_t blockBytes = kFrames * 2 * sizeof(int32_t);
+    // xteink-pokemon: in mode 2 (Bluetooth headphones) the ESP clocks I2S itself (StartI2s) and the loop is paced by
+    // what TX takes, as EchoPoint's HalAudio does; RX is drained without waiting for it.
+    const bool txPaced = s_tx_paced.load();
+    const bool master = s_master.load();
+    const int masterRate = s_headset_rate.load();
+    s_rs_prev = s_rs_next = 0;
+    s_rs_phase = 0x10000; // the first output takes the first queue sample
+    size_t txLeft = 0; // bytes of s_tx_buf not yet taken by the DMA (TX-paced only)
     while (!s_stop.load()) {
-        size_t got = 0;
-        const esp_err_t err =
-            i2s_channel_read(s_rx, s_rx_buf, kFrames * 2 * sizeof(int32_t), &got, pdMS_TO_TICKS(100));
-        if (err != ESP_OK || got == 0) continue; // no clock (yet): nothing to write either
-        const int frames = static_cast<int>(got / (2 * sizeof(int32_t)));
-        s_blocks.fetch_add(1, std::memory_order_relaxed);
+        int frames = 0;
+        if (txPaced) {
+            // Refill only once the last block is in: without a clock the queue keeps its samples, so the reader
+            // sees no progress and reports the stall instead of playing into nothing.
+            if (txLeft == 0) {
+                if (master && masterRate != kRate) {
+                    FillTxResampled(kFrames, masterRate);
+                } else {
+                    FillTx(kFrames);
+                }
+                txLeft = blockBytes;
+            }
+            size_t written = 0;
+            i2s_channel_write(s_tx, reinterpret_cast<uint8_t*>(s_tx_buf) + (blockBytes - txLeft), txLeft, &written,
+                              pdMS_TO_TICKS(100));
+            txLeft -= std::min(written, txLeft);
+            if (written == 0) continue; // no clock (yet)
+            s_tx_frames.fetch_add(written / (2 * sizeof(int32_t)), std::memory_order_relaxed);
+            if (txLeft == 0) s_blocks.fetch_add(1, std::memory_order_relaxed);
+            // Whatever RX has, without waiting for it.
+            size_t got = 0;
+            while (i2s_channel_read(s_rx, s_rx_buf, blockBytes, &got, 0) == ESP_OK && got > 0) {
+                s_rx_blocks.fetch_add(1, std::memory_order_relaxed);
+                // At the headset rate the RX samples are not 16 kHz (and the chip's mode-2 microphone is unknown):
+                // drained, not captured.
+                if (!master || masterRate == kRate) TakeCapture(static_cast<int>(got / (2 * sizeof(int32_t))));
+                got = 0;
+            }
+        } else {
+            size_t got = 0;
+            const esp_err_t err = i2s_channel_read(s_rx, s_rx_buf, blockBytes, &got, pdMS_TO_TICKS(100));
+            if (err != ESP_OK || got == 0) continue; // no clock (yet): nothing to write either
+            frames = static_cast<int>(got / (2 * sizeof(int32_t)));
+            s_blocks.fetch_add(1, std::memory_order_relaxed);
+            s_rx_blocks.fetch_add(1, std::memory_order_relaxed);
+            TakeCapture(frames);
+            // One block out per block in.
+            const size_t n = FillTx(frames);
+#if CROSSINK_SERIAL_INPUT
+            if (s_pa_on.load() && n < static_cast<size_t>(frames)) {
+                if (++silentWhilePlaying % 20 == 1) {
+                    esp_rom_printf("[VDIAG %lu] i2s underrun (%d blocks so far)\n",
+                                   (unsigned long)(esp_timer_get_time() / 1000), silentWhilePlaying);
+                }
+            }
+#else
+            (void)n;
+#endif
+            size_t written = 0;
+            i2s_channel_write(s_tx, s_tx_buf, frames * 2 * sizeof(int32_t), &written, pdMS_TO_TICKS(100));
+            s_tx_frames.fetch_add(written / (2 * sizeof(int32_t)), std::memory_order_relaxed);
+        }
 #if CROSSINK_SERIAL_INPUT
         {
             const int64_t now = esp_timer_get_time();
@@ -314,54 +455,6 @@ void IoTask(void*) {
             lastBlock = now;
         }
 #endif
-
-        if (s_capturing.load(std::memory_order_relaxed)) {
-            int peak = 0, peak_r = 0;
-            for (int i = 0; i < frames; ++i) {
-                const int v = Clip16(s_rx_buf[2 * i] >> 12);
-                s_mono[i] = static_cast<int16_t>(v);
-                peak = std::max(peak, std::abs(v));
-                peak_r = std::max(peak_r, std::abs(Clip16(s_rx_buf[2 * i + 1] >> 12)));
-            }
-            Max(s_peak_cap, peak);
-            Max(s_peak_left, peak);
-            Max(s_peak_right, peak_r);
-            const size_t pushed = s_capture.Push(s_mono, frames);
-            if (pushed < static_cast<size_t>(frames)) s_dropped.fetch_add(frames - pushed, std::memory_order_relaxed);
-        }
-
-        // One block out per block in.
-        if (s_flush.exchange(false)) s_play.Drop();
-        const size_t n = s_play.Pop(s_mono, frames);
-#if CROSSINK_SERIAL_INPUT
-        if (s_pa_on.load() && n < static_cast<size_t>(frames)) {
-            if (++silentWhilePlaying % 20 == 1) {
-                esp_rom_printf("[VDIAG %lu] i2s underrun (%d blocks so far)\n",
-                               (unsigned long)(esp_timer_get_time() / 1000), silentWhilePlaying);
-            }
-        }
-#endif
-        const int32_t gain = static_cast<int32_t>(std::lround(std::pow(s_volume.load() / 100.0, 2) * 65536.0));
-        // xteink-pokemon: with USB-C earbuds in use the speaker gets silence and the samples go to USB, the I2S clock
-        // still pacing this loop (and the microphone).
-        const bool usb = plus_usb_audio::routing();
-        const int32_t usbGain = gain / kUsbGainDivisor;
-        int peak = 0;
-        for (int i = 0; i < frames; ++i) {
-            const int32_t s = i < static_cast<int>(n) ? s_mono[i] : 0;
-            peak = std::max(peak, std::abs(static_cast<int>(s)));
-            const int32_t v = usb ? 0 : s * gain; // at most 32767 * 65536: fits
-            if (usb && i < static_cast<int>(n)) s_mono[i] = static_cast<int16_t>((s * usbGain) >> 16);
-            s_tx_buf[2 * i] = v;
-            s_tx_buf[2 * i + 1] = v;
-        }
-        if (usb && n > 0) plus_usb_audio::pushMono(s_mono, n);
-        if (n > 0) {
-            Max(s_peak_play, peak);
-            s_played_until.store(esp_timer_get_time() + int64_t(kDmaBlocks + 1) * kFrames * 1000000 / kRate);
-        }
-        size_t written = 0;
-        i2s_channel_write(s_tx, s_tx_buf, frames * 2 * sizeof(int32_t), &written, pdMS_TO_TICKS(100));
     }
     xSemaphoreGive(s_done);
     vTaskSuspend(nullptr); // deleted by Teardown once it has seen s_done
@@ -395,6 +488,11 @@ void Teardown() {
         i2s_del_channel(*h);
         *h = nullptr;
     }
+    if (s_master.exchange(false)) {
+        // We drove BCLK/WS (mode 2): hand them back as inputs before the chip drives them again in mode 1.
+        gpio_reset_pin(GPIO_NUM_42);
+        gpio_reset_pin(GPIO_NUM_43);
+    }
     heap_caps_free(s_rx_buf);
     heap_caps_free(s_tx_buf);
     heap_caps_free(s_mono);
@@ -406,7 +504,13 @@ void Teardown() {
 }
 
 esp_err_t StartI2s() {
-    i2s_chan_config_t chan = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_SLAVE);
+    // xteink-pokemon: in mode 2 (Bluetooth headphones) the chip's V1.00 firmware drives no I2S clock: BCLK/WS float
+    // (an ESP pull-down takes them low) and a slave channel never moves. The ESP is the master there, at the same
+    // 16 kHz stereo 32-bit format; the owner heard a tone in the headphones that way (2026-12-05). In mode 1 the chip
+    // drives the clock and the ESP stays the slave. PlusHeadset closes this before any mode command
+    // (releaseForModeSwitch), so the two never drive the pins together.
+    const bool master = s_master.load();
+    i2s_chan_config_t chan = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, master ? I2S_ROLE_MASTER : I2S_ROLE_SLAVE);
     chan.dma_desc_num = kDmaBlocks;
     chan.dma_frame_num = kFrames;
     chan.auto_clear_after_cb = true; // an underrun plays silence
@@ -414,14 +518,14 @@ esp_err_t StartI2s() {
     if (err != ESP_OK) return err;
 
     i2s_std_config_t std = {};
-    std.clk_cfg.sample_rate_hz = kRate;
+    std.clk_cfg.sample_rate_hz = master ? static_cast<uint32_t>(s_headset_rate.load()) : kRate;
     std.clk_cfg.clk_src = I2S_CLK_SRC_DEFAULT;
 #if SOC_I2S_HW_VERSION_2
     std.clk_cfg.ext_clk_freq_hz = 0;
 #endif
     std.clk_cfg.mclk_multiple = I2S_MCLK_MULTIPLE_256;
 #if SOC_I2S_HW_VERSION_2
-    std.clk_cfg.bclk_div = 8; // slave: the driver's minimum (it sets 8 itself, with a warning)
+    if (!master) std.clk_cfg.bclk_div = 8; // slave: the driver's minimum (it sets 8 itself, with a warning)
 #endif
     std.slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_32BIT, I2S_SLOT_MODE_STEREO);
     std.gpio_cfg.mclk = I2S_GPIO_UNUSED;
@@ -455,6 +559,9 @@ esp_err_t OpenOnce() {
     s_mono = static_cast<int16_t*>(heap_caps_malloc(kFrames * sizeof(int16_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
     if (!s_rx_buf || !s_tx_buf || !s_mono || !s_capture.Alloc(kCaptureQueueSamples) || !s_play.Alloc(kQueueSamples))
         return ESP_ERR_NO_MEM;
+    const bool headset = bt_uart::CurrentMode() == 2;
+    s_master.store(headset); // StartI2s reads it
+    s_tx_paced.store(headset);
     esp_err_t err = StartI2s();
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "I2S start failed: %s", esp_err_to_name(err));
@@ -465,12 +572,22 @@ esp_err_t OpenOnce() {
     s_stop.store(false);
     s_flush.store(false);
     s_blocks.store(0);
+    s_rx_blocks.store(0);
+    s_tx_frames.store(0);
     if (xTaskCreate(IoTask, "audio_io", 4096, nullptr, kTaskPriority, &s_task) != pdPASS) {
         s_task = nullptr;
         return ESP_ERR_NO_MEM;
     }
-    const int64_t deadline = esp_timer_get_time() + (bt_uart::CurrentMode() == 2 ? 1500 : kNoClockMs) * 1000;
+    // Mode 2: the preloaded silence (kDmaBlocks) goes first, then one more block proves the clock; the chip may need a
+    // moment after AT+PP=1 (EchoPoint waits, then checks again before it reconnects).
+    const int64_t deadline = esp_timer_get_time() + (headset ? kHeadsetClockMs : kNoClockMs) * 1000;
     while (s_blocks.load() == 0 && esp_timer_get_time() < deadline) vTaskDelay(pdMS_TO_TICKS(10));
+#if CROSSINK_SERIAL_INPUT
+    esp_rom_printf("[AUDIO] clock check (%s): %u blocks, rx %u, tx frames %u, music %d ms ago\n",
+                   headset ? "headphones" : "speaker", static_cast<unsigned>(s_blocks.load()),
+                   static_cast<unsigned>(s_rx_blocks.load()), static_cast<unsigned>(s_tx_frames.load()),
+                   static_cast<int>(plus_headset::musicStartedMsAgo()));
+#endif
     return s_blocks.load() > 0 ? ESP_OK : ESP_ERR_TIMEOUT;
 }
 
@@ -482,6 +599,13 @@ bool open() {
     s_volume.store(std::clamp<int>(SETTINGS.plusSpeakerVolume, 0, 100));
     if (s_open.load()) return true;
     const int64_t t0 = esp_timer_get_time();
+    if (bt_uart::CurrentMode() == 2) {
+        // The headset was just told to play (AT+PP=1): give the chip its moment before judging the clock.
+        const int64_t dueUntil = esp_timer_get_time() + int64_t(kMusicDueWaitMs) * 1000;
+        while (plus_headset::musicStartedMsAgo() == -2 && esp_timer_get_time() < dueUntil) vTaskDelay(pdMS_TO_TICKS(20));
+        const int64_t sinceMs = plus_headset::musicStartedMsAgo();
+        if (sinceMs >= 0 && sinceMs < kMusicSettleMs) vTaskDelay(pdMS_TO_TICKS(kMusicSettleMs - sinceMs));
+    }
     esp_err_t err = OpenOnce();
     if (err == ESP_ERR_TIMEOUT && bt_uart::Mode1Confirmed() && bt_uart::CurrentMode() != 2) {
         // No I2S clock although mode 1 was set at boot: the chip may have
@@ -601,6 +725,36 @@ int volume() {
     return s_volume.load();
 }
 
+void setHeadsetRate(int hz) {
+    s_headset_rate.store(std::clamp(hz, 8000, 96000));
+}
+
+int headsetRate() {
+    return s_headset_rate.load();
+}
+
+void releaseForModeSwitch() {
+    // open() may be waiting for the chip's UART, which the caller holds: never wait long for it.
+    for (int i = 0; i < 50; ++i) {
+        if (s_api.try_lock()) {
+            if (s_open.load() || s_task || s_tx || s_rx) {
+                Teardown();
+                ESP_LOGI(TAG, "closed for a mode switch");
+            }
+            s_api.unlock();
+            return;
+        }
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+    ESP_LOGW(TAG, "mode switch: audio busy, not closed");
+}
+
+void debugCounts(uint32_t& rxBlocks, uint32_t& txFrames, bool& txPaced) {
+    rxBlocks = s_rx_blocks.load();
+    txFrames = s_tx_frames.load();
+    txPaced = s_tx_paced.load();
+}
+
 int stepVolume(int steps) {
     const int next = std::clamp(static_cast<int>(SETTINGS.plusSpeakerVolume) + steps * 10, 0, 100);
     SETTINGS.plusSpeakerVolume = static_cast<uint8_t>(next);
@@ -674,6 +828,13 @@ bool playFinish(uint32_t) { return true; }
 int level() { return 0; }
 void setVolume(int) {}
 int volume() { return 0; }
+void releaseForModeSwitch() {}
+void setHeadsetRate(int) {}
+int headsetRate() { return 0; }
+void debugCounts(uint32_t& rxBlocks, uint32_t& txFrames, bool& txPaced) {
+  rxBlocks = txFrames = 0;
+  txPaced = false;
+}
 int stepVolume(int) { return 0; }
 bool readPanelCalibration(PanelCalibration& out) {
   out = PanelCalibration{};
