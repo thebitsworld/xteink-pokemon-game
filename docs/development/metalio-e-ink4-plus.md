@@ -702,6 +702,14 @@ animation (`plusPageAnimation`, Plus only, default on).
   name ("RECONNECT DEVICE NAME:") and AT+CONNECT ends in CONNECT TIMEOUT, while every scan that night linked (the chip's
   relink finishing during AT+INQUIRING) - and still no clock either way. If rounds are kept, a scan instead of
   AT+CONNECT inside a round is the next thing to try.
+  EchoPoint counted (owner's request, plus-2.2.0-echo.2 full-flashed without a backup, driven over serial with its
+  `CMD:TAP`/`CMD:KEY`/`CMD:SCREENSHOT`; script in the session scratchpad, eploop.py): each attempt = Audio Output to
+  Speaker and back to Headphones (connects the saved headset), Test Sound (EchoPoint's wake steps: wait, then drop the
+  link and connect again), read "Audio clock" in its Module Log. Attempt 1 (by hand) and 2: linked, "no clock after all
+  steps". Attempt 3: "clock ok (step 2)", "stream start: clock ok", "test tone played" - the clock came 1.6 s after
+  AT+PP=1 on a link made by AT+CONNECT ("CONNECTING" then "CONNECT SUCCESS" 0.1 s later); the failed ones linked through
+  the chip's own relink ("RECONNECT DEVICE NAME" then "CONNECT SUCCESS"). The owner was not wearing the earbuds then.
+  One success in three is a small sample.
 - **The S31's own Bluetooth** has BR/EDR and LE Audio in silicon (esp-idf `soc_caps.h` for esp32s31), but the prebuilt
   Arduino libs enable NimBLE only; A2DP there means a framework rebuild (Bluedroid) and much internal RAM. Not pursued.
 - **USB-C audio (built 2026-12-05, branch feat/usb-audio, not yet tried on a unit).** See "USB-C earbuds" below.
