@@ -2511,3 +2511,25 @@ The defined-property mask uses bit 31 for CSS visibility. In the background byte
 Mixed-case selectors now use the same comparison when merging and matching
 rules. Revision 24 rebuilds the rules and chapter layouts on book reopen so
 cached pages pick up the corrected styling. The binary format is unchanged.
+
+## `/.crosspoint/zip-repair/<hash>.bin`
+
+A rebuilt ZIP central directory for an EPUB whose own one is missing (a cut
+download loses the end of the file) or damaged (the end record points past
+itself, or at bytes that are not a directory entry). `ZipFile` writes it once,
+by walking the local file headers from the start of the book (sizes from the
+header, or from the data descriptor after the data when flag bit 3 is set; an
+entry cut inside its data is dropped), and reuses it while the book keeps the
+same size and modification time. `<hash>` is the 16-hex-digit FNV-1a 64 hash
+of the book's path. Deleting the folder is always safe.
+
+| Offset | Size | Field |
+| ---: | ---: | --- |
+| 0 | 4 | Magic `CXZR` (`0x525a5843`) |
+| 4 | 2 | Version (`1`) |
+| 6 | 2 | Entry count |
+| 8 | 4 | Book size in bytes |
+| 12 | 4 | Book modification time (packed FAT date/time) |
+| 16 | 4 | Directory size in bytes |
+| 20 | 4 | End of the last whole local entry in the book |
+| 24 | n | Central-directory records (46 bytes + name each, no extra field or comment) |
