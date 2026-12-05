@@ -2037,6 +2037,9 @@ void EpubReaderDrawerActivity::activateRow(const RowId row) {
     case RowId::AskAi:
       action = EpubReaderMenuAction::ASK_AI;
       break;
+    case RowId::SearchBook:
+      action = EpubReaderMenuAction::SEARCH_BOOK;
+      break;
 #if CROSSINK_TTS
     case RowId::ReadAloud:
       action = EpubReaderMenuAction::READ_ALOUD_PLAY;
@@ -3341,6 +3344,8 @@ const char* EpubReaderDrawerActivity::rowLabel(const RowId row) const {
       return tr(STR_SAVE_CLIPPING);
     case RowId::AskAi:
       return tr(STR_ASK_AI);
+    case RowId::SearchBook:
+      return tr(STR_SEARCH_IN_BOOK);
 #if CROSSINK_TTS
     case RowId::ReadAloud:
       return !READ_ALOUD.isActive() ? tr(STR_TTS_START) : READ_ALOUD.isPaused() ? tr(STR_TTS_RESUME) : tr(STR_TTS_PAUSE);

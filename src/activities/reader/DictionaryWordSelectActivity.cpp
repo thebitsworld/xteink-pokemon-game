@@ -20,6 +20,7 @@
 #include "ClipSelectionPaging.h"
 #include "CrossPointSettings.h"
 #include "DictionaryDefinitionActivity.h"
+#include "DictionaryNotice.h"
 #include "DictionaryWordParts.h"
 #include "MappedInputManager.h"
 #include "Memory.h"
@@ -1037,7 +1038,8 @@ TextSelectionOverlay::Layout DictionaryWordSelectActivity::touchSelectionLayout(
 #else
     constexpr bool aiBuilt = false;
 #endif
-    TextSelectionOverlay::placeActions(renderer, layout, firstRect, lastRect, touchLookupEnabled_,
+    // Look up is offered without a dictionary too; choosing it explains where to get one.
+    TextSelectionOverlay::placeActions(renderer, layout, firstRect, lastRect, /*lookupEnabled=*/true,
                                        aiBuilt && hasPendingClippingRequest_);
   }
   return layout;
@@ -1049,7 +1051,13 @@ void DictionaryWordSelectActivity::drawTouchSelection() const {
 
 void DictionaryWordSelectActivity::performTouchSelectionAction(const int action) {
   RenderLock lock(*this);
-  if (action == TextSelectionOverlay::lookupAction && !touchLookupEnabled_) return;
+  if (action == TextSelectionOverlay::lookupAction && !touchLookupEnabled_) {
+    // Keep the selection (Clip and Ask AI still work) and say why nothing is looked up.
+    DictionaryNotice::show(renderer);
+    forceFullRepaintOnNextRender();
+    requestUpdate();
+    return;
+  }
   if ((action == TextSelectionOverlay::clipAction || action == TextSelectionOverlay::aiAction) &&
       !hasPendingClippingRequest_) {
     return;
@@ -1142,7 +1150,7 @@ void DictionaryWordSelectActivity::updateTouchDrag() {
   hasPendingClippingRequest_ = false;
   captureClippingRequest();
   touchLookupEnabled_ = Dictionary::exists(cachePath.c_str());
-  if (applyAction && ((wordHoldAction_ == CrossPointSettings::WORD_HOLD_LOOKUP && touchLookupEnabled_) ||
+  if (applyAction && (wordHoldAction_ == CrossPointSettings::WORD_HOLD_LOOKUP ||
                       (wordHoldAction_ == CrossPointSettings::WORD_HOLD_CLIP && hasPendingClippingRequest_))) {
     lock.unlock();
     performTouchSelectionAction(wordHoldAction_ == CrossPointSettings::WORD_HOLD_LOOKUP

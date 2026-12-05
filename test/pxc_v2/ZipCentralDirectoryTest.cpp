@@ -438,8 +438,8 @@ TEST_F(ZipCentralDirectory, EntryCutInsideItsDataIsDropped) {
   bytes.resize(bytes.size() - 3);  // the last entry's data is incomplete
   Storage.put(path, bytes);
   size_t size = 0;
-  EXPECT_TRUE(ZipFile(path).getInflatedFileSize(entries[598].name.c_str(), &size));
-  EXPECT_FALSE(ZipFile(path).getInflatedFileSize(entries[599].name.c_str(), &size));
+  EXPECT_TRUE(ZipFile(path).getInflatedFileSize(entries[entries.size() - 2].name.c_str(), &size));
+  EXPECT_FALSE(ZipFile(path).getInflatedFileSize(entries.back().name.c_str(), &size));
 }
 
 TEST_F(ZipCentralDirectory, DataDescriptorsGiveTheSizes) {
