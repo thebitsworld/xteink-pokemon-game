@@ -1067,7 +1067,7 @@ void DictionaryWordSelectActivity::performTouchSelectionAction(const int action)
     pendingClippingRequest_.intent = DictionaryClippingRequest::Intent::Clip;
     finishWithClippingRequest();
   } else if (action == TextSelectionOverlay::aiAction) {
-    // The reader resolves the range to text, then offers Explain / Translate / Summarize (EpubReaderActivity).
+    // The reader resolves the range to text, then offers its Ask AI list for a passage (EpubReaderActivity).
     pendingClippingRequest_.intent = DictionaryClippingRequest::Intent::AskAi;
     finishWithClippingRequest();
   }

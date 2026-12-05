@@ -14,6 +14,8 @@
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "CrossPointSettings.h"
+#include "activities/home/BookActions.h"  // drawToast
+#include "clippings/ClippingsManager.h"
 #include "fontIds.h"
 #include "platform/PlusAudio.h"
 #if CROSSINK_TTS
@@ -23,6 +25,14 @@
 namespace {
 // While the answer streams the page is redrawn at most this often (an e-ink refresh per token would flicker).
 constexpr uint32_t kStreamRedrawMs = 1000;
+
+// A held Confirm changes who answers (a short press saves the answer to the notes).
+constexpr unsigned long kChangeAiHoldMs = 700;
+// A saved answer may be long (a recap): more than a highlight's 2000 bytes.
+constexpr size_t kNoteMaxBytes = 8000;
+// The "Save" button's padding around its label and the room it adds to the footer row.
+constexpr int kSavePadX = 12;
+constexpr int kSavePadY = 4;
 
 // The answer so far up to its last finished sentence (an end mark followed by a space, or a line break), so the
 // page grows by sentences rather than by a few words at a time. Empty when no sentence is finished yet.
@@ -40,8 +50,11 @@ size_t lastSentenceEnd(const std::string& text) {
 }  // namespace
 
 AiAnswerActivity::AiAnswerActivity(GfxRenderer& renderer, MappedInputManager& input, std::string title,
-                                   std::string question)
-    : Activity("AiAnswer", renderer, input), title(std::move(title)), question(std::move(question)) {}
+                                   std::string question, AiAnswerNote note)
+    : Activity("AiAnswer", renderer, input),
+      title(std::move(title)),
+      question(std::move(question)),
+      note(std::move(note)) {}
 
 void AiAnswerActivity::onEnter() {
   Activity::onEnter();
@@ -60,6 +73,8 @@ void AiAnswerActivity::startJob() {
   if (AiConfig::Get().ReadAloud()) READ_ALOUD.stop();
 #endif
   doneSeen = false;
+  answer.clear();
+  saved = false;
   seenVersion = -1;
   shownTextLen = 0;
   shownComplete = false;
@@ -90,12 +105,33 @@ void AiAnswerActivity::openPicker() {
   startActivityForResult(
       std::make_unique<AiSettingsActivity>(renderer, mappedInput, AiSettingsActivity::Mode::PickText),
       [this](const ActivityResult&) {
+        confirmHoldHandled = false;
         if (aiPickSummary(false) != picked) {
           startJob();
         } else {
           requestUpdate();
         }
       });
+}
+
+// The answer, headed by what was asked, into the book's clippings; a toast says how it went.
+void AiAnswerActivity::saveNote() {
+  const char* message = nullptr;
+  if (saved) {
+    message = tr(STR_AI_NOTE_SAVED);
+  } else if (answer.empty()) {
+    message = tr(STR_AI_NOTHING_TO_SAVE);
+  } else {
+    std::string body = note.heading.empty() ? answer : note.heading + "\n\n" + answer;
+    saved = ClippingsManager::saveClipping(note.title, note.author, note.chapter, note.page, body, kNoteMaxBytes);
+    message = saved ? tr(STR_AI_NOTE_SAVED) : tr(STR_AI_NOTE_FAILED);
+  }
+  {
+    RenderLock lock;
+    BookActions::drawToast(renderer, message);
+  }
+  delay(1000);
+  requestUpdate();
 }
 
 void AiAnswerActivity::onExit() {
@@ -120,7 +156,8 @@ void AiAnswerActivity::layout() {
   const auto& metrics = theme.getMetrics();
   const Rect safe = theme.getScreenSafeArea(renderer, !mappedInput.hasTouch(), false);
   header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  const int footerH = renderer.getLineHeight(SMALL_FONT_ID) + metrics.verticalSpacing;
+  const int footerH = renderer.getLineHeight(SMALL_FONT_ID) + metrics.verticalSpacing +
+                      (note.title.empty() ? 0 : 2 * kSavePadY);
   const int bottom = safe.y + safe.height - metrics.buttonHintsHeight - footerH;
   body = Rect{safe.x + metrics.contentSidePadding, header.y + header.height + metrics.verticalSpacing,
               std::max(1, safe.width - 2 * metrics.contentSidePadding),
@@ -180,13 +217,38 @@ void AiAnswerActivity::loop() {
     finish();
     return;
   }
-  // "Answered by Gemini · ... ›" (a tap) or Confirm: change who answers, then ask again.
-  int tx = 0, ty = 0;
-  if (mappedInput.wasReleased(MappedInputManager::Button::Confirm) ||
-      (mappedInput.wasScreenTapped(tx, ty) && ty >= footerRect.y - 8 && ty < footerRect.y + footerRect.height + 8 &&
-       tx >= footerRect.x && tx < footerRect.x + footerRect.width)) {
+  // "Answered by Gemini · ... ›" (a tap) or a held Confirm: change who answers, then ask again. "Save" (a tap) or
+  // Confirm: the answer into the book's notes. Without a book (no note) Confirm changes the AI, as before.
+  const bool canSave = !note.title.empty();
+  if (canSave && mappedInput.isPressed(MappedInputManager::Button::Confirm) &&
+      mappedInput.getHeldTime() >= kChangeAiHoldMs && !confirmHoldHandled) {
+    confirmHoldHandled = true;
     openPicker();
     return;
+  }
+  if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+    if (confirmHoldHandled) {
+      confirmHoldHandled = false;
+    } else if (canSave) {
+      saveNote();
+      return;
+    } else {
+      openPicker();
+      return;
+    }
+  }
+  int tx = 0, ty = 0;
+  if (mappedInput.wasScreenTapped(tx, ty)) {
+    if (canSave && ty >= saveRect.y - 8 && ty < saveRect.y + saveRect.height + 8 && tx >= saveRect.x - 8 &&
+        tx < saveRect.x + saveRect.width + 8) {
+      saveNote();
+      return;
+    }
+    if (ty >= footerRect.y - 8 && ty < footerRect.y + footerRect.height + 8 && tx >= footerRect.x &&
+        tx < footerRect.x + footerRect.width) {
+      openPicker();
+      return;
+    }
   }
 
   if (job && !doneSeen) {
@@ -225,6 +287,7 @@ void AiAnswerActivity::loop() {
       }
       if (done) {
         doneSeen = true;
+        if (snap.error.empty()) answer = snap.text;
         // Wi-Fi is not needed any more: off now, so the reader does not keep it up while the answer is read.
         if (wifiStarted) AiWifiDown();
         wifiStarted = false;
@@ -272,16 +335,35 @@ void AiAnswerActivity::render(RenderLock&&) {
     foot += std::string(tr(STR_VOLUME)) + " " + std::to_string(SETTINGS.plusSpeakerVolume) + "%  ";
   }
   foot += footer;
-  const int footY = body.y + body.height + UITheme::getInstance().getMetrics().verticalSpacing;
+  const bool canSave = !note.title.empty();
+  const int smallH = renderer.getLineHeight(SMALL_FONT_ID);
+  const int footY =
+      body.y + body.height + UITheme::getInstance().getMetrics().verticalSpacing + (canSave ? kSavePadY : 0);
+  // "Save" at the right end of the row (inverted once saved), "Answered by ... ›" in what is left.
+  int footW = body.width;
+  saveRect = Rect{};
+  const char* saveLabel = saved ? tr(STR_AI_SAVED) : tr(STR_AI_SAVE_NOTE);
+  if (canSave) {
+    const int labelW = renderer.getTextWidth(SMALL_FONT_ID, saveLabel);
+    saveRect = Rect{body.x + body.width - labelW - 2 * kSavePadX, footY - kSavePadY, labelW + 2 * kSavePadX,
+                    smallH + 2 * kSavePadY};
+    if (saved) {
+      renderer.fillRect(saveRect.x, saveRect.y, saveRect.width, saveRect.height, true);
+    } else {
+      renderer.drawRoundedRect(saveRect.x, saveRect.y, saveRect.width, saveRect.height, 2, 6, true);
+    }
+    renderer.drawText(SMALL_FONT_ID, saveRect.x + kSavePadX, footY, saveLabel, !saved);
+    footW -= saveRect.width + 16;
+  }
   const char* arrow = "\xE2\x80\xBA";
   const int arrowW = renderer.getTextWidth(SMALL_FONT_ID, arrow);
   renderer.drawText(SMALL_FONT_ID, body.x, footY,
-                    renderer.truncatedText(SMALL_FONT_ID, foot.c_str(), body.width - arrowW - 12).c_str());
-  renderer.drawText(SMALL_FONT_ID, body.x + body.width - arrowW, footY, arrow);
-  footerRect = Rect{body.x, footY, body.width, renderer.getLineHeight(SMALL_FONT_ID)};
-  const auto hints =
-      mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), tr(STR_AI_CHANGE), tr(STR_PREV_PAGE),
-                            tr(STR_NEXT_PAGE));
+                    renderer.truncatedText(SMALL_FONT_ID, foot.c_str(), footW - arrowW - 12).c_str());
+  renderer.drawText(SMALL_FONT_ID, body.x + footW - arrowW, footY, arrow);
+  footerRect = Rect{body.x, footY, footW, smallH};
+  const auto hints = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)),
+                                           canSave ? saveLabel : tr(STR_AI_CHANGE), tr(STR_PREV_PAGE),
+                                           tr(STR_NEXT_PAGE));
   GUI.drawButtonHints(renderer, hints.btn1, hints.btn2, hints.btn3, hints.btn4);
   renderer.displayBuffer();
 }

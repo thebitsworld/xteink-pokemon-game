@@ -391,9 +391,13 @@ recent books once you reach its end.
 ## Ask AI And Read Aloud
 
 On the X4 Pro and the Metalio E-INK4 Plus, **Ask AI** on the Reader Menu's
-**More** tab explains, translates or summarizes the selected passage, the
-page, or the chapter so far, with your own Claude, Gemini or ChatGPT key (set
-in **Settings > System > AI**). Answers come in your interface language.
+**More** tab offers, for the page: **Recap the story so far** (the book up to
+your page, never past it), **Ask about this page** (a question you type),
+**Translate this page** and **Vocabulary on this page**; and for a passage you
+select: **Explain**, **Translate**, **Who or what is this?** and **Meaning in
+this sentence**. It needs your own Claude, Gemini or ChatGPT key (set in
+**Settings > System > AI**). Answers come in your interface language;
+**Save to notes** on the answer adds it to the book's clippings.
 
 On the Plus, **Read aloud** on the same tab reads the book aloud offline
 through the speaker, with voices from the card's `/voices/` folder.

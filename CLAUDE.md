@@ -7,6 +7,14 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-04, v2.2.0 + unreleased Inkdex UI)
 
+- DONE 2026-12-05 (branch feat/reader-ai, local): Ask AI in the reader reworked (owner's list): Recap the story so
+  far (book-wide, spoiler-free: contents titles, this chapter's pages, earlier spine items' ends from the EPUB in a
+  12 KB budget), Ask about this page (KeyboardEntryActivity), Translate this page, Vocabulary, and passage tasks
+  Explain / Translate / Who or what / Meaning in this sentence (toolbar too). Prompts in `lib/AiCore/ai_reader.*`
+  (host-tested), EPUB text in `src/ai/ai_book_text.*` (CROSSINK_AI, was AiAssistantTools-only). AiAnswerActivity
+  "Save to notes" (`AiAnswerNote`, Confirm / Save button; held Confirm = Change AI) -> ClippingsManager::saveClipping
+  (now takes a max, 8000 for answers). TXT reader has no Ask AI. Not yet judged with a real key or on a unit.
+
 - USB-C earbuds on the Plus (2026-12-05, branch feat/usb-audio, built, NOT yet tried on a unit; owner's choice):
   Sound output (was Bluetooth headphones) > USB-C earbuds, `CROSSINK_USB_AUDIO`, `src/platform/PlusUsbAudio.*`,
   `lib/UsbAudio` (host test test/usb_audio). The owner's ONE charger exception: the CX25601N's OTG boost on/off only,
