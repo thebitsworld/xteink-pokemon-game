@@ -21,6 +21,10 @@
 - Answers saved from Ask AI and notes from the voice assistant now appear in Bookmarks & Clippings.
 - **Reading Stats: Last 30 Days** - minutes read per day as a chart, with total, daily average, days read and best day.
 
+- **Bold reading text**: Text Darkness gains **Bold** and **Bolder**, which thicken the strokes without changing the page layout.
+- **Page Background** (was Ruled Lines): lines, grid or dots, each in three shades.
+- X4 Pro and Metalio Plus: progressive JPEGs in books and covers show at full resolution when memory allows, and the next page is read ahead while you read.
+
 ### Fixed
 
 - Metalio Plus: Bluetooth headphones now get read aloud, audiobooks and the AI's answers (before, they connected but read aloud said the speaker was not available), and the sound is clean.
