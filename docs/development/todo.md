@@ -31,9 +31,9 @@ default) and re-enter Wi-Fi first.
       timer, speed, ID3 titles and covers, places kept.
 - [ ] USB-C earbuds / DACs (Settings > Sound output): in this order - 5 V on the port with a meter, enumeration,
       sound. The charger's OTG exception is in use here (docs: metalio-e-ink4-plus.md "USB-C earbuds").
-- [ ] Battery page (Settings > System > Device > Battery): opens on the unit (owner, 2026-12-05: 1835 mAh, 4.3 V).
-      Still to check: which line read 1835 and the DesignCapacity it shows (TI default 3000 vs the real cell),
-      charging state with and without a cable.
+- [ ] Battery page (Settings > System > Device > Battery): works on the unit (owner, 2026-12-05: level 100%,
+      1835 mAh left, 4.3 V, health 100% - the gauge is sized for the real cell, not TI's 3000). Still to check: the
+      state line with a wall charger, a PC port and unplugged; the bolt in the reader's status bar on a cable.
 - [ ] Voice assistant tools (look up a word, Pomodoro, list / open books) in a real session (xiaozhi, Gemini Live,
       ChatGPT Realtime).
 - [ ] Reworked Ask AI (also X4 Pro): recap, ask about the page, translate the page, vocabulary, who/what, meaning
