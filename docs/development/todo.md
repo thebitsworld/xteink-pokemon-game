@@ -7,16 +7,20 @@ One list of what is left, gathered 2026-12-04 from CLAUDE.md, [inkdesk-backlog.m
 ## Release and checks
 
 - [ ] Release: CHANGELOG [Unreleased] is written; tag when the owner says so.
-- [ ] Web flasher (`site/`): set GitHub Pages to "GitHub Actions", run `pages.yml` once, try a flash from the browser
-      on a real reader. `release.yml`'s Plus job has never run on GitHub.
-- [ ] SD-card fonts: the owner adds the `FONTS_REPO_TOKEN` secret, then `release-fonts.yml` (run by hand) publishes
-      release `sd-fonts-m1-b4` to thebitsworld/xteink-pokemon-fonts; the firmware's Download Fonts and the site's font
-      page read from there.
-- [ ] Screens not reviewed since Inkdex: OTA / Check for updates, KOReader sync, dictionary lookup and its settings,
-      Game Boy settings, keyboard entry, confirmation dialogs.
-- [ ] Tests: drop `--theme`, `--home-themes`, `--theme-calibration` from the smoke script (meaningless since
-      Inkdex). Done 2026-12-04: the X3 base smoke route walks the Inkdex Settings; host tests pass (ctest 2851/2851,
-      `test/eego_*` deleted; the EpdiyLcd, BoardConfig Plus and BoardMetalioPlus host scripts build and pass).
+- [x] Web flasher (`site/`): Pages runs, the Plus job runs in release.yml (v2.3.0 on), and a Plus full install from
+      the browser worked on the owner's unit (2026-12-05, after the ROM block size / flash size fixes). Still untried
+      on a unit: Update, Restore, Backup only, the watchdog restart; Xteink flashing from the browser.
+- [x] SD-card fonts: the owner added `FONTS_REPO_TOKEN` (2026-12-05).
+- [x] Screens not reviewed since Inkdex (2026-12-05, X4 Pro simulator, Vietnamese): KOReader sync (labels squeezed by
+      long values - fixed in FreeInkUI lists), clear-cache confirmation (text ran off the page - fixed), keyboard,
+      Game Boy library fine. Not reachable in the simulator: Check for updates (network boot), Game Boy in-game
+      settings (needs a ROM). The dictionary row does nothing when no dictionary is installed.
+- [x] Tests: the smoke script's `--theme`, `--home-themes`, `--theme-calibration` dropped (2026-12-05).
+- [ ] Vietnamese tab labels on the 480 px panels sit close (now evenly spaced, no longer touching); shorter tab-only
+      labels ("Sách" for "Thư viện") would give them air - owner to decide.
+- [ ] Remote branches already merged into main (origin feat/metalio-plus, feat/plus-fonts, feat/plus-gl16-pageturn,
+      feat/x3-lite): delete when the owner confirms. Not merged: feat/pokemon-lazy-ram, feat/reader-speed-1,
+      fix/x3-ota.
 - [ ] docs/user-guide.md: the Library section describes the old Library and not `/book`.
 
 ## Metalio Plus

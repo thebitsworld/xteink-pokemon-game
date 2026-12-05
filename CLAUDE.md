@@ -7,6 +7,14 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-04, v2.2.0 + unreleased Inkdex UI)
 
+- DONE 2026-12-05 (main, not pushed): MP3 audiobook player on the Plus (6201b2fca; Apps > Audiobooks, /audiobooks/<book>/*.mp3,
+  `CROSSINK_AUDIOBOOK` Plus envs only; lib/Audiobook + test/audiobook, src/audio/AudiobookEngine, src/activities/audiobook;
+  minimp3 in third_party; places in /.crosspoint/audiobooks.txt; listening credited as reading; Power = "Now playing"
+  lock screen while it plays). Never played on the unit. Owner's open questions from the build: cover art, ID3 chapter
+  titles, leaving the player stops playback (no background play), output switch only in Settings. UI fixes
+  (04055852c): Vietnamese tab labels spread evenly, starter prompt, day-first dates (STR_DATE_DAY_FIRST), FreeInkUI
+  list values no longer squeeze labels (SDK edit), clear-cache text wraps. Local merged branches and worktrees removed;
+  4 merged remote branches wait for the owner's OK to delete. FONTS_REPO_TOKEN added by the owner.
 - OPEN BUG (owner, 2026-12-05, v2.4.0 on the Plus): Bluetooth headphones CONNECT (the V1.00 chip answers mode 2:
   scan, connect, music start), but Read aloud then fails with STR_TTS_ERR_OUTPUT ("Speaker not available"):
   ReadAloudService gets false from `plusaudio::open()` or sees the output stall (no I2S progress). Suspects, from
@@ -618,6 +626,7 @@ is in git history (before 2026-10-08).
     `sidePadding` (Pokemon art rows pad the leading side only, so subtitles get the width).
   - `InputManager::pollFt6336u` sets `touchMovedBeyondTapReleaseSlop` like the other touch drivers (without it
     every swipe on the Plus/Murphy M4 also ended as a tap).
+  - FreeInkUI lists/list.h: a long text value is capped so the label keeps up to 2/5 of the row (KOReader sync).
   - MetalioPlusLogic.h BLE chip allowed lines: the mode-2 headset commands and `AT+CONNECT=<12 hex>`
     (`bleChipConnectCommand`) beside the read-only ones (PlusHeadset).
   - Plus sensors (2026-12-04): BoardConfig.h METALIO_PLUS in FREEINK_CAP_IMU and its sensors line (SC7A20H 0x19,

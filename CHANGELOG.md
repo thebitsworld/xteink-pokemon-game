@@ -1,3 +1,16 @@
+## [Unreleased]
+
+### New
+
+- **Audiobooks on the Metalio Plus** (Apps → Audiobooks): put each book in its own folder under `/audiobooks` on the card, one MP3 per chapter. Chapter skips, ±30 s, speed 0.8–2×, a sleep timer, and your place kept per book; through the speaker or Bluetooth headphones. Listening counts as reading time, for your stats, streak and Pokémon. Press Power while it plays to lock the screen and keep listening.
+
+### Fixed
+
+- Vietnamese on the 480 px readers: the tab bar's labels no longer run into each other, and the first-partner prompt stays on one line.
+- Dates in Vietnamese read day first ("04 thg 12, 2026").
+- Settings lists keep their labels readable next to long values (sync server settings).
+- The clear-reading-cache warning wraps instead of running off the screen.
+
 ## [2.4.0] - 2026-12-04
 
 > **New and not yet tried with many headphones:** Bluetooth headphones on the Metalio Plus go through its own Bluetooth audio chip, whose older firmware may not support them. If yours do not connect, please open an issue with the headphones' name.
