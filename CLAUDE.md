@@ -30,16 +30,16 @@ is in git history (before 2026-10-08).
   (04055852c): Vietnamese tab labels spread evenly, starter prompt, day-first dates (STR_DATE_DAY_FIRST), FreeInkUI
   list values no longer squeeze labels (SDK edit), clear-cache text wraps. Local merged branches and worktrees removed;
   4 merged remote branches wait for the owner's OK to delete. FONTS_REPO_TOKEN added by the owner.
-- OPEN BUG (owner, 2026-12-05, v2.4.0 on the Plus): Bluetooth headphones CONNECT (the V1.00 chip answers mode 2:
-  scan, connect, music start), but Read aloud then fails with STR_TTS_ERR_OUTPUT ("Speaker not available"):
-  ReadAloudService gets false from `plusaudio::open()` or sees the output stall (no I2S progress). Suspects, from
-  EchoPoint's HalAudio (scratchpad copy gone; hva-org/echopoint feat/metalio-eink4-plus lib/hal/HalAudio.cpp): (1) we
-  judge the clock by RX blocks (`s_blocks` in IoTask, 1500 ms in mode 2) - EchoPoint probes TX (writes silence and
-  counts frames written), the chip may not feed RX in mode 2; (2) EchoPoint waits MUSIC_SETTLE after AT+PP=1 and creates
-  fresh I2S channels per stream "while the module clocks in its current mode"; (3) its wake steps when no clock: wait,
-  then mode 2 again + reconnect. Next: a test build (`CROSSINK_SERIAL_INPUT`) with headphones connected, then read
-  aloud, read `[BTHS]` lines and PlusAudio's log ("open failed"/"no I2S clock"); then fix (likely TX-based clock check
-  in mode 2 + longer settle + the wake steps).
+- FIXED 2026-12-05 (branch fix/plus-bt-headphones-audio, faaf18326, not merged, test build on the owner's Plus):
+  Bluetooth headphones were silent ("Speaker not available") because the BH1098G (V1.00) drives NO I2S clock in
+  mode 2 - measured with `CMD:AUDIO PINS` (BCLK/WS still, they fall low under an ESP pull-down). PlusAudio now makes
+  the ESP the I2S master in mode 2 at 48 kHz (`s_headset_rate`, `CMD:AUDIO RATE`; at 16 kHz the chip played it
+  "fast-forwarded"), stretching the 16 kHz queue linearly (`FillTxResampled`); PlusHeadset closes the stream before
+  every mode command (`plusaudio::releaseForModeSwitch`, GPIO42/43 back to inputs) so both never drive the clock.
+  Music commands as the vendor: AT+BTSCO=0, 200 ms, AT+PP=1 after "SLC CONNECT SUCCESS". Owner heard tones and read
+  aloud in SOUNDPEATS PearlClip Pro. Left: read aloud has gaps (TTS `und=6-7` per utterance, rtf ~0.9 - check the
+  speaker for the same), the two earbuds uneven / "weak signal" (TWS relay or link), mic in mode 2 not captured, and a
+  stream opened while the headset is still connecting plays into nothing (no error).
 - NEXT (2026-12-04 night, main, not pushed): Bluetooth headphones on the Plus built (9a8bba04e, owner's choice over
   USB-C audio; 4G/camera "later"), not yet tried: flash a test build (`CROSSINK_SERIAL_INPUT`) and run
   `CMD:BTHS SCAN` / `CMD:BTHS CONNECT <addr>` with real headphones; watch `[BTHS]` lines (does the V1.00 chip answer

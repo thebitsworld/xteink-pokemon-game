@@ -625,7 +625,14 @@ animation (`plusPageAnimation`, Plus only, default on).
   `AT+MODE=2` / `AT+INQUIRING`, and does the I2S clock run in mode 2 (read aloud through the headphones). Unknown: the
   microphone in mode 2 (the assistant may need the speaker).
   Tried 2026-12-05 (v2.4.0, owner): the V1.00 chip scans and connects headphones, but Read aloud then reports the
-  speaker missing (no I2S clock seen by PlusAudio in mode 2, or it stalls). Open; see CLAUDE.md "OPEN BUG".
+  speaker missing (no I2S clock seen by PlusAudio in mode 2, or it stalls).
+  Fixed 2026-12-05 (fix/plus-bt-headphones-audio): in mode 2 the chip drives no I2S clock at all (`CMD:AUDIO PINS`:
+  BCLK/WS still, low under the ESP's pull-down, so undriven), unlike mode 1 (WS at 16 kHz). The ESP is the master
+  there, at 48 kHz (16 kHz came out "fast-forwarded" in the headphones), the 16 kHz queue stretched linearly; the
+  stream is closed before every mode command so the ESP and the chip never drive BCLK/WS together. Music commands
+  follow the vendor (AT+BTSCO=0, 200 ms, AT+PP=1, after "SLC CONNECT SUCCESS"). Heard on the owner's unit with
+  SOUNDPEATS PearlClip Pro; read aloud still has gaps and the earbuds sounded uneven. 44.1 kHz untried
+  (`CMD:AUDIO RATE 44100`).
 - **The S31's own Bluetooth** has BR/EDR and LE Audio in silicon (esp-idf `soc_caps.h` for esp32s31), but the prebuilt
   Arduino libs enable NimBLE only; A2DP there means a framework rebuild (Bluedroid) and much internal RAM. Not pursued.
 - **USB-C audio (built 2026-12-05, branch feat/usb-audio, not yet tried on a unit).** See "USB-C earbuds" below.

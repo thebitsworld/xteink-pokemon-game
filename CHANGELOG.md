@@ -11,6 +11,7 @@
 
 ### Fixed
 
+- Metalio Plus: Bluetooth headphones now play read aloud, audiobooks and the AI's answers; before, they connected but read aloud said the speaker was not available.
 - Metalio Plus: the charging sign in the reader's status bar shows while charging even when the charger chip does not report the cable.
 - Vietnamese on the 480 px readers: the tab bar's labels no longer run into each other, and the first-partner prompt stays on one line.
 - Dates in Vietnamese read day first ("04 thg 12, 2026").
