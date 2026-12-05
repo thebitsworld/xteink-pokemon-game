@@ -974,6 +974,65 @@ int chain() {
 
 }  // namespace
 
+// xteink-pokemon: the page-turn wipe (epdiyLcdWipeNext) on the real core. The bands start the GL16V turn one after
+// another, in the order asked, stepPhases apart; the glass ends on the new page and every pixel nets its own row once,
+// as in the plain turn; the turn is longer by the last band's offset.
+void wipe() {
+  const char* t = "wipe";
+  static Page from, to;
+  textPage(from, 5);
+  check(draw(from, freeink::EpdiyLcdRefresh::Half, clean()), t, "start from a clean page");
+  const freeink::EpdiyLcdWipe wipes[] = {
+      {freeink::EpdiyLcdWipeAxis::Rows, false, 3, 6},
+      {freeink::EpdiyLcdWipeAxis::Rows, true, 3, 6},
+      {freeink::EpdiyLcdWipeAxis::Columns, false, 4, 5},
+      {freeink::EpdiyLcdWipeAxis::Columns, true, 2, 10},
+  };
+  unsigned seed = 11;
+  for (const freeink::EpdiyLcdWipe& w : wipes) {
+    textPage(to, seed += 6);
+    const bool columns = w.axis == freeink::EpdiyLcdWipeAxis::Columns;
+    const int extra = (w.bands - 1) * w.stepPhases;
+    char what[96];
+    std::snprintf(what, sizeof(what), "%s, %d bands, %d phases apart%s", columns ? "columns" : "rows", w.bands,
+                  w.stepPhases, w.fromEnd ? ", last band first" : "");
+    vp_net_reset();
+    vp_expect_shifted(true);
+    freeink::epdiyLcdWipeNext(&w);
+    const bool ok = draw(to, freeink::EpdiyLcdRefresh::Fast, a3());
+    vp_expect_shifted(false);
+    check(ok, t, what);
+    check(vp_last_frames() == a3()->phases + extra && freeink::epdiyLcdLastWipePhases() == extra, t,
+          "the turn is longer by the last band's offset");
+    check(comparePage(to, t) == 0, t, "the glass shows the new page");
+    check(offRow(from, to, a3()) == 0, t, "every pixel nets its GL16V row once");
+    // The first frame any pixel of a band is driven in: band k (in wipe order) k steps after the first.
+    int firstOf[EPD_STAGGER_MAX_BANDS];
+    for (int b = 0; b < w.bands; ++b) firstOf[b] = 1000;
+    const int span = columns ? W : H;
+    for (int y = 0; y < H; ++y)
+      for (int x = 0; x < W; ++x) {
+        const int f = vp_first_frame(x, y);
+        if (f < 0) continue;
+        const int pos = columns ? x : y;
+        int b = 0;
+        while (b + 1 < w.bands && pos >= (columns ? span * (b + 1) / w.bands / 16 * 16 : span * (b + 1) / w.bands)) ++b;
+        const int order = w.fromEnd ? w.bands - 1 - b : b;
+        if (f < firstOf[order]) firstOf[order] = f;
+      }
+    bool ordered = true;
+    for (int k = 1; k < w.bands; ++k) ordered = ordered && firstOf[k] - firstOf[0] == k * w.stepPhases;
+    std::printf("  %s: first driven frame per band in wipe order:", what);
+    for (int k = 0; k < w.bands; ++k) std::printf(" %d", firstOf[k]);
+    std::printf("\n");
+    check(ordered, t, "each band starts its step after the band before it");
+    check(vp_faults() == 0, t, "no bus faults");
+    from = to;
+  }
+  check(draw(from, freeink::EpdiyLcdRefresh::Fast, a3()) && freeink::epdiyLcdLastWipePhases() == 0, t,
+        "a push without a wipe armed runs plain");
+}
+
 int main(int argc, char** argv) {
   const bool chainOnly = argc > 1 && std::strcmp(argv[1], "--chain") == 0;
   if (argc > 1 && !chainOnly) outDir = argv[1];
@@ -998,6 +1057,7 @@ int main(int argc, char** argv) {
   wake();
   patchWake();
   phigrid();
+  wipe();
   freeink::epdiyLcdEnd();
   ladder16();
   a3grid();

@@ -3,6 +3,7 @@
 ### New
 
 - **Audiobooks on the Metalio Plus** (Apps → Audiobooks): put each book in its own folder under `/audiobooks` on the card, one MP3 per chapter. Chapter skips, ±30 s, speed 0.8–2×, a sleep timer, and your place kept per book; through the speaker or Bluetooth headphones. Listening counts as reading time, for your stats, streak and Pokémon. Press Power while it plays to lock the screen and keep listening.
+- **Page turn animation on the Metalio Plus** (Settings → Reader → Page turn animation, on by default): the new page sweeps in from the right on a forward turn and from the left on a turn back. The page ends exactly as before, just as even; a turn takes about a quarter of a second longer.
 
 - **The Plus voice assistant does more on the reader**: it looks words up in your dictionary, starts, pauses and stops the Pomodoro timer (the same one as Desk's, which now keeps running when you leave Desk), lists your books (all, being read, unread or finished, with progress) and opens one by title or by its number in the list.
 - **Battery page on the Metalio Plus** (Settings → System → Device → Battery): charge level, whether it is charging (and from what: computer port, wall charger...), voltage, current, temperature, battery health, charge cycles, and time to full or time left. Read only from the battery chips, nothing is changed on them.

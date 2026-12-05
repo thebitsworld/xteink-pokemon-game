@@ -115,6 +115,37 @@ int epd_last_leading_skip(void) {
     return s_last_leading_skip;
 }
 
+// ---- xteink-pokemon: staggered update (epd_set_stagger) ----
+
+static EpdStagger s_stagger;  // bands 0: none
+static uint8_t* s_stagger_luts;  // EPD_STAGGER_MAX_BANDS x 1 KB, internal RAM like the shared LUT, kept once made
+static int s_last_stagger_frames;
+
+bool epd_set_stagger(const EpdStagger* stagger) {
+    s_stagger.bands = 0;
+    if (stagger == NULL) return true;
+    s_last_stagger_frames = 0;  // an update with nothing to drive never reaches epd_draw_base
+    const int n = stagger->bands;
+    if (n < 2 || n > EPD_STAGGER_MAX_BANDS) return false;
+    const int span = stagger->columns ? epd_width() : epd_height();
+    if (stagger->edge[0] != 0 || stagger->edge[n] != span) return false;
+    for (int b = 0; b < n; b++) {
+        if (stagger->edge[b + 1] <= stagger->edge[b]) return false;
+        if (stagger->columns && stagger->edge[b] % 16 != 0) return false;
+        if (stagger->offset[b] < 0 || stagger->offset[b] > EPD_STAGGER_MAX_OFFSET) return false;
+    }
+    if (s_stagger_luts == NULL) {
+        s_stagger_luts = heap_caps_aligned_alloc(16, EPD_STAGGER_MAX_BANDS * 1024, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+        if (s_stagger_luts == NULL) return false;
+    }
+    s_stagger = *stagger;
+    return true;
+}
+
+int epd_last_stagger_frames(void) {
+    return s_last_stagger_frames;
+}
+
 static void build_first_active(const EpdWaveformPhases* phases) {
     const uint8_t(*luts)[16][4] = (const uint8_t(*)[16][4])phases->luts;
     for (int to = 0; to < 16; to++) {
@@ -352,6 +383,28 @@ enum EpdDrawError IRAM_ATTR epd_draw_base(
     }
     s_last_cycle_frames = frame_count - skip;
 #endif
+    // xteink-pokemon: a stagger (epd_set_stagger) runs each band at its own offset, so the update takes the largest
+    // offset in frames more. Phases before the leading skip hold every pair present, so a band whose own phase is
+    // still below it is held either way.
+    render_context.stagger_bands = 0;
+    s_last_stagger_frames = 0;
+    if (s_stagger.bands >= 2 && s_stagger_luts != NULL && waveform_phases != NULL
+        && waveform_phases->phase_times == NULL && (mode & MODE_PACKING_1PPB_DIFFERENCE)
+        && lut_functions.build_func == &epd_build_1ppB_lut_1k) {
+        int extra = 0;
+        for (int b = 0; b < s_stagger.bands; b++) {
+            if (s_stagger.offset[b] > extra) extra = s_stagger.offset[b];
+        }
+        if (frame_count + extra <= UINT8_MAX) {
+            render_context.stagger_bands = s_stagger.bands;
+            render_context.stagger_columns = s_stagger.columns;
+            memcpy(render_context.stagger_edge, s_stagger.edge, sizeof(render_context.stagger_edge));
+            memcpy(render_context.stagger_offset, s_stagger.offset, sizeof(render_context.stagger_offset));
+            render_context.stagger_luts = s_stagger_luts;
+            frame_count = (uint8_t)(frame_count + extra);
+            s_last_stagger_frames = extra;
+        }
+    }
 #line 298
     s_present_for = NULL;
 

@@ -81,8 +81,20 @@ void epd_set_tail_cut(bool enable) { g_tailCut = enable; }
 static bool g_claimDuringScan = false;
 // Set to fail the first record write after the next scan, the one that names the new frame.
 static bool g_failWriteAfterScan = false;
+// xteink-pokemon: the stagger (page-turn wipe) set for the core, and the one the last scan ran with.
+static EpdStagger g_stagger = {}, g_staggerAtScan = {};
+bool epd_set_stagger(const EpdStagger* s) {
+  g_stagger = s != nullptr ? *s : EpdStagger{};
+  return true;
+}
+int epd_last_stagger_frames(void) {
+  int extra = 0;
+  for (int b = 0; b < g_staggerAtScan.bands; ++b) extra = g_staggerAtScan.offset[b] > extra ? g_staggerAtScan.offset[b] : extra;
+  return extra;
+}
 static void noteScan() {
   ++g_pushes;
+  g_staggerAtScan = g_stagger;
   g_cutAtScan = g_tailCut;
   if (g_failWriteAfterScan) nvs_stub()->fail_writes = 1, g_failWriteAfterScan = false;
   const nvs_stub_t* nv = nvs_stub();
@@ -477,6 +489,64 @@ static void scanRetry(const uint8_t* page) {
   freeink::epdiyLcdEnd();
 }
 
+// xteink-pokemon: the page-turn wipe reaches the core as a stagger on a GL16V differential push only, once per arm, and
+// leaves the push's weight (the clean budget) as it is.
+static void pageWipe() {
+  static freeink::EpdiyLcdConfig plus = config(true);
+  static uint8_t a[1216 / 8 * 684], b[1216 / 8 * 684];
+  memset(a, 0xFF, sizeof(a));
+  for (size_t i = 0; i < sizeof(b); ++i) b[i] = static_cast<uint8_t>(i * 29);
+  const freeink::EpdiyLcdWipe rows{freeink::EpdiyLcdWipeAxis::Rows, false, 3, 6};
+  const freeink::EpdiyLcdWipe cols{freeink::EpdiyLcdWipeAxis::Columns, true, 3, 6};
+  CHECK(freeink::epdiyLcdBegin(plus, 1216, 684, true));
+  // Blind first push: the clean pass, no wipe; the arm is spent.
+  freeink::epdiyLcdWipeNext(&rows);
+  CHECK(freeink::epdiyLcdDraw(a, freeink::EpdiyLcdRefresh::Fast, false));
+  CHECK(g_lastFull && g_staggerAtScan.bands == 0 && freeink::epdiyLcdLastWipePhases() == 0);
+  CHECK(freeink::epdiyLcdDraw(b, freeink::EpdiyLcdRefresh::Fast, false));
+  CHECK(g_staggerAtScan.bands == 0);
+  // Rows, first band first: 3 equal bands, 6 phases apart; the core's stagger is cleared after the push.
+  freeink::epdiyLcdWipeNext(&rows);
+  CHECK(freeink::epdiyLcdDraw(a, freeink::EpdiyLcdRefresh::Fast, false));
+  CHECK(g_lastWaveform == &E0470_GL16V_WAVEFORM && !g_lastFull);
+  CHECK(g_staggerAtScan.bands == 3 && !g_staggerAtScan.columns);
+  CHECK(g_staggerAtScan.edge[0] == 0 && g_staggerAtScan.edge[1] == 228 && g_staggerAtScan.edge[2] == 456 &&
+        g_staggerAtScan.edge[3] == 684);
+  CHECK(g_staggerAtScan.offset[0] == 0 && g_staggerAtScan.offset[1] == 6 && g_staggerAtScan.offset[2] == 12);
+  CHECK(freeink::epdiyLcdLastWipePhases() == 12 && g_stagger.bands == 0);
+  uint32_t wipedWeight = 0, plainWeight = 0;
+  freeink::epdiyLcdDirt(&wipedWeight, nullptr, nullptr);
+  // Taken once: the next push runs plain.
+  CHECK(freeink::epdiyLcdDraw(b, freeink::EpdiyLcdRefresh::Fast, false));
+  CHECK(g_staggerAtScan.bands == 0 && freeink::epdiyLcdLastWipePhases() == 0);
+  CHECK(freeink::epdiyLcdDraw(a, freeink::EpdiyLcdRefresh::Fast, false));
+  freeink::epdiyLcdDirt(&plainWeight, nullptr, nullptr);
+  CHECK(wipedWeight == plainWeight && plainWeight > 0);
+  // Columns from the last band: edges on multiples of 16, the last band starts first.
+  freeink::epdiyLcdWipeNext(&cols);
+  CHECK(freeink::epdiyLcdDrawGray(b, b, freeink::EpdiyLcdRefresh::TextTurn, false));
+  CHECK(g_staggerAtScan.bands == 3 && g_staggerAtScan.columns);
+  CHECK(g_staggerAtScan.edge[1] == 400 && g_staggerAtScan.edge[2] == 800 && g_staggerAtScan.edge[3] == 1216);
+  CHECK(g_staggerAtScan.offset[0] == 12 && g_staggerAtScan.offset[1] == 6 && g_staggerAtScan.offset[2] == 0);
+  // A clean push (asked for, or turned into one by the budget) runs plain and spends the arm.
+  freeink::epdiyLcdWipeNext(&rows);
+  CHECK(freeink::epdiyLcdDraw(a, freeink::EpdiyLcdRefresh::Half, false));
+  CHECK(g_lastFull && g_staggerAtScan.bands == 0);
+  CHECK(freeink::epdiyLcdDraw(b, freeink::EpdiyLcdRefresh::Fast, false));
+  CHECK(g_staggerAtScan.bands == 0);
+  freeink::epdiyLcdSetAutoClean(1, 0);
+  freeink::epdiyLcdWipeNext(&rows);
+  CHECK(freeink::epdiyLcdDraw(a, freeink::EpdiyLcdRefresh::Fast, false));
+  CHECK(g_lastFull && g_staggerAtScan.bands == 0 && freeink::epdiyLcdLastClean());
+  freeink::epdiyLcdSetAutoClean(0, 0);
+  // Withdrawn before the push: plain.
+  freeink::epdiyLcdWipeNext(&rows);
+  freeink::epdiyLcdWipeNext(nullptr);
+  CHECK(freeink::epdiyLcdDraw(b, freeink::EpdiyLcdRefresh::Fast, false));
+  CHECK(g_staggerAtScan.bands == 0);
+  freeink::epdiyLcdEnd();
+}
+
 int main() {
   static uint8_t page[1216 / 8 * 684];
   memset(page, 0xFF, sizeof(page));
@@ -491,6 +561,7 @@ int main() {
   wakeRtc(page);
 #endif
   scanRetry(page);
+  pageWipe();
   g_onCalls = g_offCalls = 0;
 
   // Metalio Plus: rails down after every frame, turnOff or not.

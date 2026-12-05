@@ -82,7 +82,19 @@ void IRAM_ATTR prepare_context_for_next_frame(RenderContext_t* ctx) {
         = ctx->waveform->mode_data[ctx->waveform_index]->range_data[ctx->waveform_range];
 
     assert(ctx->lut_build_func != NULL);
-    ctx->lut_build_func(ctx->conversion_lut, phases, ctx->current_frame);
+    if (ctx->stagger_bands > 0) {
+        // xteink-pokemon: each band at its own phase (epd_set_stagger); a band before or past its run is held. The
+        // shared LUT is not used, and current_frame may run past the table here.
+        for (int b = 0; b < ctx->stagger_bands; b++) {
+            const int phase = ctx->current_frame - ctx->stagger_offset[b];
+            ctx->stagger_live[b] = phase >= 0 && phase < phases->phases;
+            if (ctx->stagger_live[b]) {
+                ctx->lut_build_func(ctx->stagger_luts + (size_t)b * 1024, phases, phase);
+            }
+        }
+    } else {
+        ctx->lut_build_func(ctx->conversion_lut, phases, ctx->current_frame);
+    }
 
     ctx->lines_prepared = 0;
     ctx->lines_consumed = 0;

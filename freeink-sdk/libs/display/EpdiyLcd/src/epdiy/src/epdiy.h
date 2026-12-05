@@ -609,6 +609,33 @@ int epd_last_cycle_frames(void);
  *  别的绘制误用；`epd_draw_base` 自己用完也会作废。 */
 void epd_leading_skip_discard(void);
 
+// xteink-pokemon: staggered update (the Metalio Plus page-turn wipe). The panel is split into up to
+// EPD_STAGGER_MAX_BANDS bands of rows or of columns; band b runs the same waveform as an ordinary update, started
+// offset[b] frames after the update's first frame, and is held (driven nothing) before and after its own run. Every
+// pixel still receives its table row once, in order, so the image reached is the plain update's; the update takes
+// max(offset) frames more. Only for differential updates on the 1 KB LUT (MODE_PACKING_1PPB_DIFFERENCE) of a waveform
+// without per-phase times; any other update ignores it.
+#define EPD_STAGGER_MAX_BANDS 4
+#define EPD_STAGGER_MAX_OFFSET 60
+typedef struct {
+    /// 2..EPD_STAGGER_MAX_BANDS; anything else is no stagger.
+    int bands;
+    /// true: the bands split the columns, false: the rows.
+    bool columns;
+    /// Band b covers [edge[b], edge[b + 1]); edge[0] = 0, edge[bands] = the panel's width (columns) or height (rows).
+    /// Column edges are multiples of 16.
+    int edge[EPD_STAGGER_MAX_BANDS + 1];
+    /// Frames band b starts after the first, 0..EPD_STAGGER_MAX_OFFSET.
+    int offset[EPD_STAGGER_MAX_BANDS];
+} EpdStagger;
+
+/** xteink-pokemon: stagger the following updates as `stagger` says (copied); NULL ends it. False (and no stagger) when
+ *  the description is invalid or its LUT space cannot be allocated. */
+bool epd_set_stagger(const EpdStagger* stagger);
+
+/** xteink-pokemon: the frames the last epd_draw_base added for its stagger (0: it ran plain). */
+int epd_last_stagger_frames(void);
+
 /**
  * 差分实际计算的列范围：crop_to 的列区间向外对齐到 32 像素。`epd_difference_image_cropped`
  * 只在这段列里算差分、标脏列，段外像素不会被驱动，回写 back_fb 也只应回写这一段。

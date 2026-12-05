@@ -624,7 +624,7 @@ inline constexpr size_t BLUETOOTH_SETTINGS_COUNT = 1;
 inline constexpr size_t BLUETOOTH_SETTINGS_COUNT = 0;
 #endif
 #if FREEINK_DEVICE_METALIO_PLUS
-inline constexpr size_t PLUS_SETTINGS_COUNT = 9;  // standby before power off, speaker volume, side keys, 4 front keys, vibration, auto-rotate (SettingsList.cpp)
+inline constexpr size_t PLUS_SETTINGS_COUNT = 10;  // standby before power off, speaker volume, side keys, 4 front keys, vibration, auto-rotate, page turn animation (SettingsList.cpp)
 #else
 inline constexpr size_t PLUS_SETTINGS_COUNT = 0;
 #endif
@@ -845,6 +845,9 @@ inline void addSettingByName(std::vector<SettingInfo>& target, const std::vector
   }
 }
 
+inline void addSettingByKey(std::vector<SettingInfo>& target, const std::vector<SettingInfo>& allSettings,
+                            const char* key);
+
 inline std::vector<SettingInfo> buildReaderSettingsParentList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> readerSettings;
   readerSettings.reserve(11);
@@ -855,6 +858,10 @@ inline std::vector<SettingInfo> buildReaderSettingsParentList(const std::vector<
   addSettingByName(readerSettings, allSettings, StrId::STR_DISABLE_TOUCHSCREEN);
   addSettingByName(readerSettings, allSettings, StrId::STR_EMBEDDED_STYLE);
   addSettingByName(readerSettings, allSettings, StrId::STR_IMAGES);
+#if FREEINK_DEVICE_METALIO_PLUS
+  // xteink-pokemon: the page-turn wipe (src/platform/PlusPageWipe).
+  addSettingByKey(readerSettings, allSettings, "plusPageAnimation");
+#endif
   addSettingByName(readerSettings, allSettings, StrId::STR_DICTIONARY);
   addSettingByName(readerSettings, allSettings, StrId::STR_INDEXING_METHOD);
   return readerSettings;

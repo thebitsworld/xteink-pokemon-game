@@ -496,6 +496,41 @@ Quick owner-side checks that need no build: Bookerly (on the Plus card in /.font
 "Độ đậm chữ", and text anti-aliasing off - if AA off evens the text clearly, the grey edges are the larger share and 3
 moves up.
 
+### Page turn animation (branch feat/page-anim, 2026-12-05; not yet seen on a unit)
+
+Owner's choice: a quick wipe on a page turn, the new page coming in from the right edge on a forward turn and from the
+left on a turn back, ending on exactly the page and the quality of a plain turn. Settings > Reader > Page turn
+animation (`plusPageAnimation`, Plus only, default on).
+
+- Why not several partial pushes: every epdiy update scans all 684 panel rows in every phase (lines outside the area
+  go out undriven, `render_lcd.c`; cutting the frame short broke the gate reset, see the note in `render.c`), so a
+  push of a strip costs as much as a push of the page: three GL16V pushes would take ~2.5 s, and the pixels of each
+  strip would be driven by a separate push.
+- What is built: one GL16V push whose bands start one after another. `epd_set_stagger()` (epdiy core) splits the panel
+  into 2-4 bands of rows or columns; band b runs the same table `offset[b]` frames after the first, its 1 KB LUT built
+  each frame for its own phase (`prepare_context_for_next_frame`), and a band before or past its run goes out
+  undriven (`lcd_calculate_frame`: a held row band is a zero line, column bands are looked up piece by piece, edges on
+  16 px). EpdiyLcd `epdiyLcdWipeNext()` arms it for the next `epdiyLcdDraw` / `epdiyLcdDrawGray`; it runs only when
+  that push is a GL16V turn (not the clean pass, not a blind push), and is spent either way. The readers
+  (EpubReaderActivity `renderContents`, TxtReaderActivity `render`) arm it through `plus_page_wipe::Scope` for the
+  render that follows a turn only; the scope withdraws it when the page is up.
+- Layout (`src/platform/PlusPageWipe.cpp`): the page's x runs along the panel's rows in portrait (Portrait: row = 683 -
+  x, PortraitInverted: row = x) and along its columns in landscape, so a portrait wipe is 3 bands of rows, a landscape
+  one 3 bands of columns; the band holding the edge the turn starts from goes first.
+- Cleans and ghosting: each pixel still runs its own GL16V row once, in order (the virtual panel checks the page and
+  every pixel's net against a plain turn, test_virtual_panel `wipe`), so the push weighs the same against the clean
+  budget (test_power `pageWipe`), and a clean pass, when the budget asks for one, runs plain. No extra push, no extra
+  clean.
+- Timing (estimate from the unit's numbers: A3 34 phases ~0.78 s, the clean 56 phases ~1.27 s, so ~22 ms a phase):
+  `kBands` 3, `kStepPhases` 6 - the bands start 0 / ~130 / ~265 ms into the turn, the turn grows from 37 to 49 phases
+  (~0.85 s -> ~1.1 s). `[EPDD]` (test builds) prints `wipe=<added phases>`.
+- On the virtual panel a text page's first drive comes at phase 16 of GL16V (the first 16 phases hold every B/W pair),
+  so the first band starts to change ~0.35 s into the turn and the next ones 6 and 12 phases later.
+- To judge on the unit: whether the sweep reads as a wipe (each band's change shows over the second half of its run
+  and the bands overlap), whether 0.26 s more per turn is acceptable, and
+  band seams after many turns (there should be none: the drive per pixel is unchanged). Knobs: `kBands` (2-4) and
+  `kStepPhases` (1-20, at most 60 phases added).
+
 ### Bluetooth headphones, USB-C audio, 4G, camera (research and first build 2026-12-04)
 
 - **Bluetooth headphones (built, not yet tried on a unit).** The BH1098G's mode 2 sends the ESP's I2S audio to a

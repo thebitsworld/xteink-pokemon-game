@@ -264,6 +264,8 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
 #if FREEINK_DEVICE_METALIO_PLUS
   add(SettingInfo::Toggle(StrId::STR_PLUS_AUTO_ROTATE, &CrossPointSettings::plusAutoRotate, "plusAutoRotate",
                           StrId::STR_CAT_CONTROLS));
+  add(SettingInfo::Toggle(StrId::STR_PLUS_PAGE_ANIMATION, &CrossPointSettings::plusPageAnimation, "plusPageAnimation",
+                          StrId::STR_CAT_READER));
 #endif
   add(buildShortcutSetting(StrId::STR_LONG_PRESS_ACTION, &CrossPointSettings::longPwrBtn, "longPwrBtn",
                            ShortcutOptionCatalog::PowerButton));

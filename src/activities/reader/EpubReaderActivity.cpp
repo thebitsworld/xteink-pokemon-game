@@ -98,6 +98,7 @@
 #include "components/TouchHeaderBackButton.h"
 #endif
 #include "fontIds.h"
+#include "platform/PlusPageWipe.h"
 #if defined(CROSSINK_ENABLE_POKEMON)
 #include "pokemon/PokemonService.h"
 #endif
@@ -6768,6 +6769,7 @@ void EpubReaderActivity::pageTurn(bool isForwardTurn, const char* source) {
     return;
   }
   pageLoadRetryCount = 0;
+  pendingPageWipeTurn = isForwardTurn ? 1 : -1;  // xteink-pokemon: Metalio Plus page-turn wipe
   if (activeFootnotePreview) {
     if (isForwardTurn) {
       if (section && section->currentPage < section->pageCount - 1) {
@@ -6878,6 +6880,9 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     EpubReaderActivity& reader;
     ~FlushStatsOnReturn() { reader.flushDeferredReadingStats(false); }
   } flushStats{*this};
+  // xteink-pokemon (Metalio Plus): only the render that follows a turn wipes its page in.
+  renderPageWipeTurn = pendingPageWipeTurn;
+  pendingPageWipeTurn = 0;
 #if CROSSINK_TTS
   // Only the read aloud highlight moved: a fast refresh that leaves the cleanup cycle and the page's reading time
   // as they were (the guard puts both back).
@@ -8468,6 +8473,9 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
   if (!updatePanel) {
     return true;
   }
+  // xteink-pokemon (Metalio Plus): the page's first push comes in as a wipe after a turn (src/platform/PlusPageWipe).
+  const plus_page_wipe::Scope pageWipe(renderer, renderPageWipeTurn);
+  renderPageWipeTurn = 0;
   const auto displayMonochromePage = [&]() {
     renderer.setRenderMode(GfxRenderer::BW);
     // An optimizer Gray hit may never have extracted the original. Let ZIP

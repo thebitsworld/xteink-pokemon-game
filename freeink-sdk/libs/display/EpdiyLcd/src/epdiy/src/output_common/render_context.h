@@ -85,6 +85,16 @@ typedef struct {
 
     /// line buffer when using epd_push_pixels
     uint8_t* static_line_buffer;
+
+    // xteink-pokemon: the stagger of this update (epd_set_stagger); stagger_bands 0 = none. stagger_luts holds one
+    // 1 KB LUT per band, built for the band's own phase each frame; stagger_live says whether a band runs a phase in
+    // this frame (else it is held, its lines or columns zero).
+    int stagger_bands;
+    bool stagger_columns;
+    int stagger_edge[EPD_STAGGER_MAX_BANDS + 1];
+    int stagger_offset[EPD_STAGGER_MAX_BANDS];
+    bool stagger_live[EPD_STAGGER_MAX_BANDS];
+    uint8_t* stagger_luts;
 } RenderContext_t;
 
 /**

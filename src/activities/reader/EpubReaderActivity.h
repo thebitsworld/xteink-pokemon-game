@@ -167,6 +167,10 @@ class EpubReaderActivity final : public Activity {
   std::string pendingFootnotePreviewAnchor;
   bool activeFootnotePreview = false;
   int pagesUntilFullRefresh = 0;
+  // xteink-pokemon (Metalio Plus): the turn the next render shows (+1 forward, -1 back), for the page-turn wipe
+  // (src/platform/PlusPageWipe): set by pageTurn, taken by render, used by renderContents for the page's push.
+  int8_t pendingPageWipeTurn = 0;
+  int8_t renderPageWipeTurn = 0;
   // A Sync Progress return can leave non-reader UI on the panel. This is a
   // one-shot clean base for its first image page; normal image-page cleanup
   // uses pagesUntilFullRefresh independently.
