@@ -178,6 +178,10 @@ and register map were read and nothing was copied; its `uac2_host` is MIT but no
 - **Ends.** Unplugged (DEV_GONE), the row tapped again, Speaker, a Bluetooth search/connect, sleep and standby
   (`enterDeepSleep` stops it before the standby, which would otherwise see our 5 V as a cable), USB Drive, and
   `esp_restart` (a shutdown handler: boost off, cable back). After a failure the screen says why and the speaker plays.
+- **Other readers of STATUS1.** The battery page and `HalGPIO::isUsbConnected` (PlusBatteryLogic.h `inputFromStatus1`)
+  already count VBUS_STAT 7 as OTG, not a cable; the standby and the USB hold in HalPowerManager.cpp now do too.
+- **Build (2026-12-05, test build):** Plus flash 89.6% (7,396,310 B), static RAM 36.3%; esp_usb_enum's `enum.c.o`
+  linked, the prebuilt one not (firmware.map); stamp `PLUS-WRITES:gauge=0;charger=otg;...`.
 - **Memory.** USB host and the transfers take internal DMA RAM (the HCD's buffers, ~1 KB enumeration buffer, 4 x
   ~0.8 KB transfers at 48 kHz stereo); the ring and the resampler's output are in PSRAM, its coefficients (8 KB) in
   the default heap (PSRAM above 256 B on this env). The log prints internal free / largest block when the host is up
