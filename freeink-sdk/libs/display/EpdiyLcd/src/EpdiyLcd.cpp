@@ -494,6 +494,33 @@ bool adoptRebuilt() {
   return false;
 }
 
+// xteink-pokemon: page-turn wipe (epdiyLcdWipeNext). Armed by the app, taken by the next pushFrame, which hands it to
+// its pushWith only when that push runs GL16V; pushWith staggers a differential update with it.
+bool g_wipeArmed = false;
+EpdiyLcdWipe g_wipe{};
+const EpdiyLcdWipe* g_wipeThisPush = nullptr;
+int g_lastWipePhases = 0;
+
+// The wipe as epdiy's stagger: equal bands along the axis (column edges on multiples of 16 px, as the lookup wants),
+// band b starting b steps after the first, or the last band first when fromEnd.
+bool staggerFor(const EpdiyLcdWipe& wipe, EpdStagger* out) {
+  const int n = wipe.bands;
+  if (n < 2 || n > EPD_STAGGER_MAX_BANDS || wipe.stepPhases < 1 || wipe.stepPhases > 20) return false;
+  if ((n - 1) * wipe.stepPhases > EPD_STAGGER_MAX_OFFSET) return false;
+  const bool columns = wipe.axis == EpdiyLcdWipeAxis::Columns;
+  const int span = columns ? epd_width() : epd_height();
+  *out = EpdStagger{};
+  out->bands = n;
+  out->columns = columns;
+  for (int b = 0; b <= n; ++b) {
+    int edge = span * b / n;
+    if (columns) edge = edge / 16 * 16;
+    out->edge[b] = b == n ? span : edge;
+  }
+  for (int b = 0; b < n; ++b) out->offset[b] = (wipe.fromEnd ? n - 1 - b : b) * wipe.stepPhases;
+  return true;
+}
+
 // `logMode` only names the push in the diagnostics line.
 #ifdef TENOR_PRESS_PROBE
 bool g_probeHold = false;
@@ -561,8 +588,15 @@ bool pushWith(const EpdWaveform* waveform, enum EpdDrawMode drawMode, bool full,
 #if EPDIYLCD_TIME_MARKS
   const uint32_t updateStartUs = static_cast<uint32_t>(esp_timer_get_time());
 #endif
+  // xteink-pokemon: the page-turn wipe, on a differential push only (a blind push above is the clean pass).
+  EpdStagger stagger;
+  const bool wipe = !full && g_wipeThisPush != nullptr && staggerFor(*g_wipeThisPush, &stagger) && epd_set_stagger(&stagger);
   const auto err = full ? epd_hl_update_screen_full(&g_hl, drawMode, temperature)
                         : epd_hl_update_screen(&g_hl, drawMode, temperature);
+  if (wipe) {
+    g_lastWipePhases = epd_last_stagger_frames();
+    epd_set_stagger(nullptr);
+  }
 #if EPDIYLCD_TIME_MARKS
   const uint32_t updateEndUs = static_cast<uint32_t>(esp_timer_get_time());
 #endif
@@ -705,7 +739,13 @@ bool pushFrame(EpdiyLcdRefresh mode, bool turnOff) {
   // differential update) it left every ghost in a row the new frame did not touch - blank rows, margins, the gaps
   // between paragraphs - and drew the clean flash over the text rows alone.
   const bool clean = mode == EpdiyLcdRefresh::Full || mode == EpdiyLcdRefresh::Half;
+  // xteink-pokemon: an armed wipe is taken by this push, and runs only if the push is a GL16V turn.
+  const bool wipeArmed = g_wipeArmed;
+  g_wipeArmed = false;
+  g_lastWipePhases = 0;
+  g_wipeThisPush = wipeArmed && !clean ? &g_wipe : nullptr;
   const bool ok = pushWith(waveformFor(mode), drawModeFor(mode), clean, static_cast<unsigned>(mode), turnOff);
+  g_wipeThisPush = nullptr;
   if (ok && g_lastClean) {
     g_dirtPermille = 0;
     if (autoClean) ++g_autoCleans;
@@ -716,10 +756,11 @@ bool pushFrame(EpdiyLcdRefresh mode, bool turnOff) {
   // temp: the board's reading (from the power-off of the push before this one), -100 when it has none.
   const int boardTemp =
       g_cfg != nullptr && g_cfg->power.getTemperature != nullptr ? static_cast<int>(g_cfg->power.getTemperature()) : -100;
-  esp_rom_printf("[EPDD] mode=%u weight=%u dirt=%u clean=%d auto=%d budget=%u big=%u temp=%d\r\n",
+  esp_rom_printf("[EPDD] mode=%u weight=%u dirt=%u clean=%d auto=%d budget=%u big=%u temp=%d wipe=%d\r\n",
                  static_cast<unsigned>(mode), static_cast<unsigned>(g_lastWeightPermille),
                  static_cast<unsigned>(g_dirtPermille), g_lastClean ? 1 : 0, autoClean ? 1 : 0,
-                 static_cast<unsigned>(g_cleanBudgetPermille), static_cast<unsigned>(g_cleanBigPermille), boardTemp);
+                 static_cast<unsigned>(g_cleanBudgetPermille), static_cast<unsigned>(g_cleanBigPermille), boardTemp,
+                 g_lastWipePhases);
 #endif
   return ok;
 }
@@ -915,6 +956,13 @@ void epdiyLcdDirt(uint32_t* lastWeightPermille, uint32_t* dirtPermille, uint32_t
   if (dirtPermille) *dirtPermille = g_dirtPermille;
   if (autoCleans) *autoCleans = g_autoCleans;
 }
+
+void epdiyLcdWipeNext(const EpdiyLcdWipe* wipe) {
+  g_wipeArmed = wipe != nullptr;
+  if (wipe != nullptr) g_wipe = *wipe;
+}
+
+int epdiyLcdLastWipePhases() { return g_lastWipePhases; }
 
 bool epdiyLcdHoldPower(const bool on) {
   if (!g_started || g_halted) return false;

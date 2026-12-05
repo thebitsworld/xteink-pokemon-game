@@ -338,7 +338,18 @@ lcd_calculate_frame(RenderContext_t* ctx, int thread_id) {
             epd_lcd_start_frame();
         }
 
-        if (l < min_y || l >= max_y
+        // xteink-pokemon: a staggered update (epd_set_stagger) looks a row band's line up in that band's LUT, and
+        // sends a band that is held in this frame as an undriven line.
+        const uint8_t* lut = ctx->conversion_lut;
+        bool held_band = false;
+        if (ctx->stagger_bands > 0 && !ctx->stagger_columns) {
+            int b = 0;
+            while (b + 1 < ctx->stagger_bands && l >= ctx->stagger_edge[b + 1]) b++;
+            held_band = !ctx->stagger_live[b];
+            lut = ctx->stagger_luts + (size_t)b * 1024;
+        }
+
+        if (l < min_y || l >= max_y || held_band
             || (ctx->drawn_lines != NULL && !ctx->drawn_lines[l - area.y])) {
             uint8_t* buf = NULL;
             while (buf == NULL) {
@@ -378,7 +389,20 @@ lcd_calculate_frame(RenderContext_t* ctx, int thread_id) {
         }
 
         const uint32_t started = esp_cpu_get_cycle_count();
-        ctx->lut_lookup_func(lp, buf, ctx->conversion_lut, ctx->display_width);
+        if (ctx->stagger_bands > 0 && ctx->stagger_columns) {
+            // xteink-pokemon: column bands, each through its own LUT; edges are multiples of 16 px, so every piece
+            // starts 16-byte aligned in the difference line (1 px a byte) and on a whole byte of output (4 px a byte).
+            for (int b = 0; b < ctx->stagger_bands; b++) {
+                const int x0 = ctx->stagger_edge[b], x1 = ctx->stagger_edge[b + 1];
+                if (ctx->stagger_live[b]) {
+                    ctx->lut_lookup_func(lp + x0 / 4, buf + x0 / 4, ctx->stagger_luts + (size_t)b * 1024, x1 - x0);
+                } else {
+                    memset(buf + x0 / 4, 0x00, (size_t)(x1 - x0) / 4);
+                }
+            }
+        } else {
+            ctx->lut_lookup_func(lp, buf, lut, ctx->display_width);
+        }
 
         // apply the line mask
         epd_apply_line_mask_VE(buf, ctx->line_mask, ctx->display_width / 4);

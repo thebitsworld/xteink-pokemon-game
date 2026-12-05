@@ -31,6 +31,13 @@ void vp_reset(int xoe_pin, int mode_pin);
 /// the rail model only; a uniform push (epd_clear) always does.
 void vp_expect(const EpdWaveformPhases* phases);
 
+/// xteink-pokemon: decode the following updates as staggered (epd_set_stagger): each pixel's row may start after the
+/// update's first frame and end before its last, so rows are matched without their leading and trailing holds.
+void vp_expect_shifted(bool on);
+
+/// xteink-pokemon: the frame of the last update a native-frame pixel was first driven in, -1 when it was not.
+int vp_first_frame(int x, int y);
+
 /// Net push a native-frame pixel received since vp_net_reset() (or vp_reset()): black
 /// pushes count +1, white pushes -1, the unit of the potential Φ.
 int vp_net(int x, int y);

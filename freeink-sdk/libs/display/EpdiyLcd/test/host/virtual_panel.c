@@ -184,6 +184,8 @@ static struct {
     int8_t rail[VP_H][VP_W];
     int16_t net[VP_H][VP_W];  // black pushes minus white pushes since vp_net_reset
     bool driven[VP_H][VP_W];
+    int8_t first[VP_H][VP_W];  // xteink-pokemon: frame of the last update a pixel was first driven in, -1 none
+    bool shifted;              // xteink-pokemon: vp_expect_shifted
     bool uniform;             // this update is a uniform push (epd_clear): decoded on the rail model
     uint8_t frames[MAX_FRAMES][VP_H][LINE_BYTES];
     int nframes, last_frames, updates, faults;
@@ -198,6 +200,7 @@ void vp_reset(int xoe_pin, int mode_pin) {
     memset(g.level, VP_UNKNOWN, sizeof(g.level));
     memset(g.rail, RAIL / 2, sizeof(g.rail));
     memset(g.driven, 0, sizeof(g.driven));
+    memset(g.first, -1, sizeof(g.first));
     memset(g.net, 0, sizeof(g.net));
     g.nframes = g.last_frames = g.updates = g.faults = 0;
 }
@@ -207,6 +210,10 @@ void vp_net_reset(void) { memset(g.net, 0, sizeof(g.net)); }
 int vp_net(int x, int y) { return g.net[y][x]; }
 
 void vp_expect(const EpdWaveformPhases* phases) { g.expect = phases; }
+
+void vp_expect_shifted(bool on) { g.shifted = on; }
+
+int vp_first_frame(int x, int y) { return g.first[y][x]; }
 
 int vp_level(int x, int y) { return g.level[y][x]; }
 
@@ -247,6 +254,15 @@ static key_t_ row_key(int to, int from, int n, bool* valid) {
     return k;
 }
 
+// xteink-pokemon: a key without its trailing holds (vp_expect_shifted).
+static key_t_ key_trim(key_t_ k) {
+    while ((k.hi || k.lo) && (k.lo & 3) == 0) {
+        k.lo = (k.lo >> 2) | (k.hi << 62);
+        k.hi >>= 2;
+    }
+    return k;
+}
+
 static void update_end(void) {
     const int n = g.nframes;
     g.last_frames = n;
@@ -258,15 +274,25 @@ static void update_end(void) {
     bool ok[16][16];
     if (g.expect) {
         for (int to = 0; to < 16; to++)
-            for (int from = 0; from < 16; from++) rows[to][from] = row_key(to, from, n, &ok[to][from]);
+            for (int from = 0; from < 16; from++) {
+                if (g.shifted) {
+                    // A staggered update: the row may start late and end before the update does.
+                    rows[to][from] = key_trim(row_key(to, from, g.expect->phases, &ok[to][from]));
+                    ok[to][from] = ok[to][from] && n >= g.expect->phases;
+                } else {
+                    rows[to][from] = row_key(to, from, n, &ok[to][from]);
+                }
+            }
     }
     for (int y = 0; y < VP_H; y++) {
         for (int x = 0; x < VP_W; x++) {
             key_t_ k = {0, 0};
             int r = g.rail[y][x], net = 0;
+            g.first[y][x] = -1;
             for (int f = 0; f < n; f++) {
                 const int a = action_at(g.frames[f][y], x);
                 key_push(&k, a);
+                if (a != 0 && g.first[y][x] < 0) g.first[y][x] = (int8_t)f;
                 if (a == 1 && r > 0) r--;
                 if (a == 2 && r < RAIL) r++;
                 net += a == 1 ? 1 : a == 2 ? -1 : 0;
@@ -275,6 +301,7 @@ static void update_end(void) {
             g.net[y][x] = (int16_t)(g.net[y][x] + net);
             g.driven[y][x] = k.hi || k.lo;
             if (!g.driven[y][x]) continue;
+            if (g.shifted) k = key_trim(k);
             int found = VP_UNKNOWN;
             if (!g.expect || g.uniform) {
                 found = r == 0 ? 0 : r == RAIL ? 15 : VP_UNKNOWN;

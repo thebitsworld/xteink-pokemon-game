@@ -222,6 +222,23 @@ void epdiyLcdCleanNext();
 /// The weight of the last push, the residue since the last clean pass and how many pushes the rule above turned clean.
 void epdiyLcdDirt(uint32_t* lastWeightPermille, uint32_t* dirtPermille, uint32_t* autoCleans);
 
+/// xteink-pokemon: page-turn wipe. The panel's bands (`bands` equal bands of rows or of columns, in the panel's own
+/// frame) start the push's waveform one after another, `stepPhases` phases apart, from the first band (or from the
+/// last, `fromEnd`). Every pixel still runs its table row once, so the page reached, the glass record and the clean
+/// budget are those of the plain push; the push takes (bands - 1) x stepPhases phases more.
+enum class EpdiyLcdWipeAxis : uint8_t { Rows, Columns };
+struct EpdiyLcdWipe {
+  EpdiyLcdWipeAxis axis;
+  bool fromEnd;
+  uint8_t bands;       ///< 2..4
+  uint8_t stepPhases;  ///< 1..20
+};
+/// The next epdiyLcdDraw / epdiyLcdDrawGray push runs as `wipe` says, if it runs GL16V (Fast / TextTurn, not turned
+/// into the clean pass, not blind); otherwise it runs plain. Taken by that push either way; nullptr withdraws it.
+void epdiyLcdWipeNext(const EpdiyLcdWipe* wipe);
+/// Phases the last push added for its wipe (0: it ran plain).
+int epdiyLcdLastWipePhases();
+
 /// For measuring the panel (xteink-pokemon: the TPS65185 kick-back): `on` brings the rails up through the board's
 /// powerOn hook and keeps them up across epdiyLcdPushNull() calls; false drops them. The caller must keep every other
 /// push out meanwhile (the app's render lock). False when the rails did not come up.
