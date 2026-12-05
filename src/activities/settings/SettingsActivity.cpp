@@ -26,6 +26,7 @@
 #include "ClearCacheActivity.h"
 #include "ClockOffsetActivity.h"
 #include "ClockSyncActivity.h"
+#include "PlusBatteryActivity.h"
 #include "PlusHeadsetActivity.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
@@ -1665,6 +1666,9 @@ void SettingsActivity::toggleCurrentSetting() {
         break;
       case SettingAction::PlusHeadphones:
         startActivityForResult(std::make_unique<PlusHeadsetActivity>(renderer, mappedInput), resultHandler);
+        break;
+      case SettingAction::PlusBattery:
+        startActivityForResult(std::make_unique<PlusBatteryActivity>(renderer, mappedInput), resultHandler);
         break;
       case SettingAction::Bluetooth:
 #if CROSSINK_BLUETOOTH

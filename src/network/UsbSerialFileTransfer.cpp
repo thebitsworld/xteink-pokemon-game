@@ -39,6 +39,7 @@ extern GfxRenderer renderer;
 #include <MetalioPlusBoard.h>
 
 #include "activities/RenderLock.h"
+#include "platform/PlusBattery.h"
 #include "platform/PlusClean.h"
 #include "platform/PlusHeadset.h"
 #include "platform/PlusVcom.h"
@@ -1034,6 +1035,12 @@ ProcessResult handleLine() {
       writeLine("\n");
     });
     plus_vcom::reportLines([](const char* line) {
+      writeLine("BOARD ");
+      writeLine(line);
+      writeLine("\n");
+    });
+    // The gauge's and the charger's registers as the battery page reads them (read-only).
+    plus_battery::reportLines([](const char* line) {
       writeLine("BOARD ");
       writeLine(line);
       writeLine("\n");

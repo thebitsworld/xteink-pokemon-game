@@ -14,6 +14,7 @@
 #if FREEINK_DEVICE_METALIO_PLUS
 #include <BoardMetalioPlus.h>
 #include <HalFrontlight.h>
+#include <PlusBatteryLogic.h>
 #include <driver/gpio.h>
 #include <driver/rtc_io.h>
 #include <esp_rom_sys.h>
@@ -658,9 +659,20 @@ uint16_t HalPowerManager::getBatteryPercentage() const {
   if (hasGauge) {
     _batteryPollStarted = true;
     uint16_t percent = 0;
+#if FREEINK_DEVICE_METALIO_PLUS
+    // xteink-pokemon: the BQ27220's StateOfCharge; the vendor's voltage line when the SoC does not answer or cannot be
+    // right (PlusBatteryLogic.h displayPercent). Read-only: both are standard gauge commands.
+    uint16_t soc = 0;
+    const bool socKnown = battery.readPercentageChecked(soc);
+    const uint16_t mv = battery.readMillivolts();
+    if (!plus_battery::displayPercent(socKnown, soc, mv != 0, mv, percent)) {
+      return _batteryCachedPercent;
+    }
+#else
     if (!battery.readPercentageChecked(percent)) {
       return _batteryCachedPercent;
     }
+#endif
     _batteryCachedPercent = percent;
     return _batteryCachedPercent;
   }

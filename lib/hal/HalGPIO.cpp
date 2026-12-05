@@ -20,6 +20,10 @@
 extern "C" bool tud_mounted(void);
 #endif
 
+#if FREEINK_DEVICE_METALIO_PLUS
+#include <PlusBatteryLogic.h>  // xteink-pokemon: charger/gauge decoding for isUsbConnected()
+#endif
+
 // Global HalGPIO instance
 HalGPIO gpio;
 
@@ -497,21 +501,34 @@ bool HalGPIO::isUsbConnected() const {
   }
 #if FREEINK_DEVICE_METALIO_PLUS
   // xteink-pokemon: the Plus charger (CX25601N) reports VBUS directly; sampled at most every 500 ms because
-  // it shares the one I2C bus. A failed read keeps the last answer.
+  // it shares the one I2C bus. A failed read keeps the last answer. VBUS_STAT reads 0 with a cable in once the
+  // charger's D+/D- detection is off (the vendor firmware turns it off; seen here in USB Drive), so while it reads
+  // no input the gauge's charge current also counts, read at most every 5 s (PlusBatteryLogic.h externalPower).
+  // Read-only: no register of either chip is written.
   {
     namespace plus = freeink::metalio_plus;
-    static bool sampled = false, present = false;
-    static unsigned long lastMs = 0;
+    static bool sampled = false, vbus = false;
+    static bool gaugeSampled = false, gaugeIn = false;
+    static unsigned long lastMs = 0, lastGaugeMs = 0;
     const unsigned long now = millis();
     if (!sampled || now - lastMs >= 500) {
       uint8_t status = 0;
-      if (plus::readRegister8(plus::CHARGER_ADDR, plus::CHARGER_REG_STATUS1, status)) {
-        present = plus::vbusStatFromStatus1(status) != 0;
+      if (plus::readRegister8(plus_battery::CHARGER_ADDR, plus_battery::CHARGER_STATUS1, status)) {
+        vbus = plus_battery::inputFromStatus1(status);
         sampled = true;
       }
       lastMs = now;
     }
-    if (sampled) return present;
+    if (sampled && vbus) gaugeSampled = false;  // read the gauge afresh once VBUS_STAT reads no input
+    if (sampled && !vbus && (!gaugeSampled || now - lastGaugeMs >= 5000)) {
+      uint8_t c[2] = {};
+      if (plus::readRegisters(plus_battery::GAUGE_ADDR, plus_battery::BQ_CURRENT, c, 2)) {
+        gaugeIn = static_cast<int16_t>(c[0] | (c[1] << 8)) > plus_battery::CURRENT_DEADBAND_MA;
+        gaugeSampled = true;
+      }
+      lastGaugeMs = now;
+    }
+    if (sampled) return vbus || (gaugeSampled && gaugeIn);
   }
 #endif
 #if FREEINK_MCU_S3 || FREEINK_MCU_S31

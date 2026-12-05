@@ -68,6 +68,7 @@ enum class SettingAction {
   Bluetooth,
   AiAssistant,
   PlusHeadphones,  // xteink-pokemon: Metalio Plus Bluetooth headphones (PlusHeadsetActivity)
+  PlusBattery,     // xteink-pokemon: Metalio Plus battery and charger info (PlusBatteryActivity)
 };
 
 struct SettingInfo {
