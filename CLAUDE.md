@@ -37,10 +37,14 @@ is in git history (before 2026-10-08).
   PearlClip Pro (94C5E960AC84). The clock runs only while the headset's stream plays and AT+PP=1 toggles it (BCLK
   on/off/on, `CMD:BTHS PLAY` + `CMD:AUDIO PINS`); PlusHeadset watches BCLK for 8 s after each AT+PP=1 and sends one more
   (2 at most), never doubles the chip's own relink with AT+CONNECT. Open: after the owner took the earbuds off for a
-  while no AT+PP=1 started the clock (not after CHIPRESET either); owner stopped there - next try: earbuds through their
-  case first. The unit was full-flashed back from EchoPoint (its NVS restored from
-  C:/Users/quang/plus-backup/plus-backup-2026-12-05-before-echopoint.bin first). Details: metalio-e-ink4-plus.md
-  "Superseded the same evening".
+  while no AT+PP=1 started the clock (not after CHIPRESET either). Later that night: earbuds through their case, a fresh
+  pairing, 9 hand resets and EchoPoint flashed again - no clock anywhere (EchoPoint: "no audio output"); its author is
+  stuck too ("reset a few times, sometimes it works"). Owner chose retry rounds (c5eecb785: up to 5 rounds of speaker
+  mode + chip power reset + connect, then the speaker; resetChipPower holds the render lock - a reset under a refresh
+  tripped the task watchdog). On the unit the rounds run and count on screen, but none linked or played; next idea: a
+  scan instead of AT+CONNECT inside a round (every scan linked). The unit runs this build (plus-test-retry) with our NVS
+  (C:/Users/quang/plus-backup/nvs-before-echopoint-2.bin). Details: metalio-e-ink4-plus.md "Superseded the same
+  evening".
 - NEXT (2026-12-04 night, main, not pushed): Bluetooth headphones on the Plus built (9a8bba04e, owner's choice over
   USB-C audio; 4G/camera "later"), not yet tried: flash a test build (`CROSSINK_SERIAL_INPUT`) and run
   `CMD:BTHS SCAN` / `CMD:BTHS CONNECT <addr>` with real headphones; watch `[BTHS]` lines (does the V1.00 chip answer
