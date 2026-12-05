@@ -19,7 +19,7 @@ TEST(PclkBackoff, PlusLineTimingPicksTenMegahertz) {
   EXPECT_FALSE(pclkKeepsLineTiming(kPlusLine, 17));  // whole ticks, but 160 MHz / 17 is not a whole divider
   EXPECT_TRUE(pclkKeepsLineTiming(kPlusLine, 10));
   EXPECT_EQ(slowerPclkMhz(kPlusLine, 20), 10);
-  EXPECT_EQ(slowerPclkMhz(7, 20, 5), 0);  // nothing fits: the policy stays off
+  EXPECT_EQ(slowerPclkMhz(7, 20, 11), 0);  // 11-15 MHz: none keeps the timing, the policy stays off
 }
 
 TEST(PclkBackoff, OffWithoutASlowClock) {
