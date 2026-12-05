@@ -7,9 +7,9 @@
 // 2 s between mode switches, scans 20 s, connects 15 s, the music commands at once on "CONNECT SUCCESS". The chip then
 // clocks I2S in mode 2 as in mode 1 (the ESP stays the slave, PlusAudio) - but only while the headset's stream plays:
 // AT+PP=1 toggles it, so after each one the clock is looked for on BCLK and AT+PP=1 sent again while there is none.
-// A relink the chip starts by itself ("RECONNECT DEVICE NAME") is waited for, never doubled with AT+CONNECT.
+// Only a link the chip answers our AT+CONNECT for ("CONNECTING") is used: its own relinks never played.
 // The chip plays for a headset only some of the time (EchoPoint's author sees the same): while headphones are wanted, a
-// link that fails or gives no clock starts a retry round (speaker mode, the chip's power reset, headset mode, connect),
+// link that fails, that the chip made by itself or that gives no clock starts a retry round (headset mode again, connect),
 // at most 5 rounds, then the speaker (gaveUp()).
 //
 // One task owns the chip's AT port while headphones are in use (mode 2) or a scan/connect runs; with the speaker in use

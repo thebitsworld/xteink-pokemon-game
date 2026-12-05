@@ -55,15 +55,19 @@ bool s_musicSent = false;    // AT+PP=1 toggles: once per link, a second one pau
 int64_t s_clockCheckUs = 0;  // when to look for the I2S clock after an AT+PP=1; 0 = no check due
 int s_playToggles = 0;       // AT+PP=1 sent again on this link to start the clock
 bool s_mode2Ack = false, s_mode1Ack = false;
-// "RECONNECT DEVICE NAME:<name>": the chip relinking its last headset by itself (seen at once after AT+TX=1).
-bool s_chipRelinking = false;
-char s_chipRelinkName[32] = {};
+// Only a link the chip makes for our AT+CONNECT plays: in 22 tries with EchoPoint on the owner's unit (2026-12-05)
+// every link that played began with the chip answering AT+CONNECT with "CONNECTING"; every link the chip made by
+// itself ("RECONNECT DEVICE NAME", then "CONNECT SUCCESS" with AT+CONNECT unanswered) stayed without an I2S clock.
+bool s_connectSent = false;      // AT+CONNECT went out on this attempt
+bool s_connectAnswered = false;  // and the chip answered "CONNECTING"
+int64_t s_answerDueUs = 0;       // "CONNECTING" must come by then, else the next round; 0 = not waiting
+constexpr int kConnectAnswerMs = 4000;
 
-// Retries (owner's choice, 2026-12-05): EchoPoint's author and our own tries found that the chip clocks I2S for a
-// headset only some of the time, and a chip power reset + reconnect sometimes brings it. While headphones are wanted
-// (connect() or the boot reconnect until useSpeaker(), forget(), a scan or giving up), a link that fails or stays
-// without a clock starts a round: speaker mode, the chip's power reset, headset mode, connect. At most kMaxRetryRounds
-// rounds, counted afresh after each clock seen; then back to the speaker.
+// Retries (owner's choice, 2026-12-05): the chip clocks I2S for a headset only some of the time (EchoPoint: 5 of 22).
+// While headphones are wanted (connect() or the boot reconnect until useSpeaker(), forget(), a scan or giving up), a
+// link that fails, that the chip made by itself, or that stays without a clock starts a round: EchoPoint's wake step
+// 2 - the headset-mode commands again (they drop the chip's link) and AT+CONNECT. No chip power reset (it never
+// linked). At most kMaxRetryRounds rounds, counted afresh after each clock seen; then back to the speaker.
 constexpr int kMaxRetryRounds = 5;
 constexpr int kRoundGapMs = 500;
 std::atomic<bool> s_want{false};         // headphones wanted: failures start rounds
@@ -252,6 +256,12 @@ void handleEvent(const btmod::Event& event) {
       if (link == Link::Scanning) setLink(Link::Ready);
       break;
     case btmod::EventType::Connecting:
+      if (s_connectSent && !s_connectAnswered) {
+        s_connectAnswered = true;
+        s_answerDueUs = 0;
+        trace("!", "the chip answered AT+CONNECT");
+      }
+      [[fallthrough]];
     case btmod::EventType::Reconnect:
       // Repeats keep the deadline: the chip may relink in a loop without ever linking.
       if (link != Link::Scanning && link != Link::Connected && link != Link::Connecting) {
@@ -261,6 +271,13 @@ void handleEvent(const btmod::Event& event) {
       break;
     case btmod::EventType::Connected:
       if (s_musicSent) break;  // a repeat: a second AT+PP=1 would pause the stream
+      if (s_roundDueUs) break;  // a round is coming: it drops this link
+      if (!s_connectAnswered) {
+        trace("!", "chip linked by itself, not for AT+CONNECT: drop it");
+        s_deadlineUs = INT64_MAX;
+        linkFailed("relink");
+        break;
+      }
       s_clockOk.store(false);
       setLink(Link::Connected);
       {
@@ -275,6 +292,8 @@ void handleEvent(const btmod::Event& event) {
       s_musicAtUs.store(0);
       s_clockCheckUs = 0;
       s_clockOk.store(false);
+      s_connectAnswered = false;  // the chip's own relink that follows plays nothing: a round instead
+      s_connectSent = false;
       // As EchoPoint: the chip stays in mode 2 and retries the link itself ("RECONNECT"); back to the speaker only if
       // nothing comes within CONNECT_TIMEOUT_MS (checkDeadlines). Fewer mode switches, which this chip handles badly.
       // Only a link that was up starts the deadline: "REMOTE DISCON" came dozens of times a second on the owner's unit
@@ -306,11 +325,6 @@ void pump(int ms) {
   do {
     if (s_port->ReadLine(line, sizeof(line), 10)) {
       trace("<", line);
-      static constexpr char kRelink[] = "RECONNECT DEVICE NAME:";
-      if (strncmp(line, kRelink, sizeof(kRelink) - 1) == 0) {
-        s_chipRelinking = true;
-        snprintf(s_chipRelinkName, sizeof(s_chipRelinkName), "%s", line + sizeof(kRelink) - 1);
-      }
       handleEvent(btmod::parseLine(line));
     }
   } while (nowUs() < until);
@@ -404,29 +418,38 @@ void doConnect(const Device& device) {
     if (s_link.load() == Link::Connected && strcmp(s_current.address, wanted.address) == 0) return;
     s_current = wanted;
   }
-  s_chipRelinking = false;
+  s_connectSent = false;
+  s_connectAnswered = false;
+  s_answerDueUs = 0;
   s_clockOk.store(false);
   if (!toHeadsetMode(false)) {
     linkFailed("mode 2 failed");
     return;
   }
-  if (s_link.load() == Link::Connected) return;  // the chip's own relink finished during the mode switch
-  // The chip relinks its last headset by itself after the mode commands. An AT+CONNECT on top of that left a link
-  // without an I2S clock on the owner's unit (2026-12-05, every time); the chip's own relink, finished while a scan
-  // ran, played clean ("AT+AVRCP=2" after AT+PP=1). So a relink of this headset is waited for, not doubled.
-  if (s_chipRelinking && (!wanted.name[0] || strcmp(s_chipRelinkName, wanted.name) == 0)) {
-    trace("!", "chip relinks this headset itself: no AT+CONNECT");
-  } else if (!send(command)) {
+  if (s_roundDueUs) return;  // the chip linked by itself during the mode switch: the round drops it
+  // Always AT+CONNECT, as EchoPoint's wake step 2 (the only step that played on the owner's unit). The chip's own
+  // relink that the mode commands start is not waited for: it never played.
+  s_musicSent = false;
+  s_connectSent = true;
+  if (!send(command)) {
     linkFailed("AT+CONNECT not sent");
     return;
   }
-  s_musicSent = false;
   setLink(Link::Connecting);
+  s_answerDueUs = nowUs() + int64_t(kConnectAnswerMs) * 1000;
   s_deadlineUs = nowUs() + int64_t(btmod::CONNECT_TIMEOUT_MS) * 1000;
 }
 
 void checkDeadlines() {
   const Link link = s_link.load();
+  if (s_answerDueUs && nowUs() > s_answerDueUs) {
+    s_answerDueUs = 0;
+    if (!s_connectAnswered && link != Link::Connected) {
+      s_deadlineUs = INT64_MAX;
+      linkFailed("AT+CONNECT unanswered");
+      return;
+    }
+  }
   if ((link == Link::Scanning || link == Link::Connecting) && nowUs() > s_deadlineUs) {
     if (link == Link::Scanning) {
       setLink(Link::Ready);
@@ -448,8 +471,8 @@ bool openPort() {
   return false;
 }
 
-// One retry round, as tried by hand on the owner's unit: speaker mode, the chip's power reset (the vendor's BT reset;
-// ~3 s with the vibration motor draining the rail), then headset mode and a connect.
+// One retry round, EchoPoint's wake step 2: the headset-mode commands again although the chip is in mode 2 (they drop
+// the link it holds), then AT+CONNECT.
 void runRound() {
   s_roundDueUs = 0;
   if (!s_want.load() || s_roundCancelGen != s_cancelGen.load()) return;
@@ -463,26 +486,14 @@ void runRound() {
   s_musicAtUs.store(0);
   s_clockCheckUs = 0;
   s_clockOk.store(false);
-  if (openPort()) {
-    setLink(Link::Switching);
-    toSpeakerMode();
-  }
-  setLink(Link::Switching);
-  // resetChipPower() takes the chip's UART itself.
-  delete s_port;
-  s_port = nullptr;
-  if (!plusaudio::resetChipPower()) trace("!", "chip power reset failed");
-  s_lastModeUs = 0;
   if (!openPort()) {
     stopWanting();
     s_gaveUp.store(true);
     setLink(Link::Failed);
     return;
   }
-  if (!s_want.load() || s_roundCancelGen != s_cancelGen.load()) {  // the speaker was chosen during the reset
-    disconnectedToSpeaker();
-    return;
-  }
+  setLink(Link::Switching);
+  bt_uart::ForgetMode();  // toHeadsetMode() sends AT+TX=1 / AT+MODE=2 again
   doConnect(s_wantDevice);
 }
 
