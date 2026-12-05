@@ -76,6 +76,13 @@ const char* AiTaskName(AiTask t);
 const std::string& AiLanguageName();
 /** The system prompt every text answer uses (the UI language, short, plain text). */
 std::string AiSystemPrompt();
+/**
+ * Live interpreting (the assistant screen's "Interpret" mode): the system prompt that makes a live voice model
+ * translate Vietnamese to English and English to Vietnamese, and nothing else.
+ */
+std::string AiInterpretPrompt();
+/** The same for xiaozhi, which takes no system prompt from the device: sent as the session's first words. */
+std::string AiInterpretKickoff();
 /** The question for a task on `text` from the book `title` (`text` is cut to a sane size). */
 std::string AiTaskPrompt(AiTask t, const std::string& text, const std::string& title);
 /** Answer text made fit for the e-ink page: Markdown marks (**, #, `, bullets) dropped. */
