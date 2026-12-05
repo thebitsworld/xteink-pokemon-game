@@ -73,7 +73,7 @@ docs/development/metalio-e-ink4-plus.md lists them as left out; the vendor firmw
       the page or chapter, with the owner's Gemini, ChatGPT or Claude key (`main/ai_provider.*`, branch
       `claude/feat-ai-*`; built, host-tested, not tried on the device). Keys pasted on the device's own Wi-Fi page via
       a QR code with a pairing code, kept in NVS, sent only in headers, never logged.
-- [x] **Voice assistant** (2 December 2026, Plus; xiaozhi read a book page after page on the unit on 3 December; tools left: dictionary, Pomodoro, list/open books): xiaozhi by default (activation code from xiaozhi.me),
+- [x] **Voice assistant** (2 December 2026, Plus; xiaozhi read a book page after page on the unit on 3 December; dictionary, Pomodoro, list/open books since feat/assistant-tools, 5 December, not yet tried in a session): xiaozhi by default (activation code from xiaozhi.me),
       Gemini Live, ChatGPT Realtime; device tools (current page, add a note, dictionary, Pomodoro, open a book)
       (`main/ai_voice.*`, `main/ai_xiaozhi.*`).
 - [ ] **Desk**: a landscape main page when the reader stands sideways (needs the accelerometer); a "reading and tasks"

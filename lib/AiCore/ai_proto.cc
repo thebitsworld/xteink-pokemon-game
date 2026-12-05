@@ -814,14 +814,26 @@ const std::vector<AiTool>& AiDeviceTools() {
         {"get_selection", "The passage the user selected most recently in the open book.", {}},
         {"add_note", "Add a note to the open book, attached to the selected passage (or the top of the page).",
          {{"text", "string", "The note's text", true}}},
-        {"lookup_word", "Look a word up in the dictionary on the reader's SD card.",
-         {{"word", "string", "The word to look up", true}}},
-        {"pomodoro", "The reader's Pomodoro timer: start or pause (toggle), stop, or ask its state (status).",
-         {{"action", "string", "toggle, stop or status", true}}},
-        {"list_books", "List the titles of the books in the library (at most 40, optionally filtered by part of a title).",
-         {{"query", "string", "Part of a title to filter by (may be empty)", false}}},
-        {"open_book", "Open a book from the library by title (part of a title is enough); it opens once the assistant closes.",
-         {{"title", "string", "The title or part of it", true}}},
+        {"lookup_word",
+         "Look a word up in the dictionary installed on the reader's SD card (the one the reader uses for the open "
+         "book); returns the start of the definition.",
+         {{"word", "string", "The word to look up, as it is written", true}}},
+        {"pomodoro",
+         "The reader's Pomodoro timer (the same one as on Desk's Pomodoro page): start a focus round (or resume "
+         "it), pause it, stop it, or ask how much time is left (status).",
+         {{"action", "string", "start, pause, stop or status", true},
+          {"minutes", "integer", "start: the focus round's length in minutes (default 25)", false}}},
+        {"list_books",
+         "List the books in the library, numbered, with author and reading progress. filter: reading (started, not "
+         "finished; most recent first), unread, finished, or all (by title).",
+         {{"filter", "string", "all, reading, unread or finished (default all)", false},
+          {"query", "string", "Part of a title or author to filter by (may be empty)", false},
+          {"limit", "integer", "How many books at most (default 20, at most 40)", false}}},
+        {"open_book",
+         "Open a book in the reader: by title (part of a title is enough) or by its number in the last list_books "
+         "answer. It opens once your answer has been spoken and the assistant closes.",
+         {{"title", "string", "The title or part of it", false},
+          {"number", "integer", "The book's number in the last list_books answer", false}}},
     };
     return kTools;
 }
@@ -851,6 +863,12 @@ bool AiToolArgsFrom(const AiTool& tool, const Node* args, AiToolArgs* out, std::
             continue;
         }
         if (strcmp(p.type, "integer") == 0) {
+            // Some models send a number as text ("25").
+            if (v->type == Node::Type::kString && !v->text.empty() && v->text.size() < 10 &&
+                std::all_of(v->text.begin(), v->text.end(), [](char c) { return c >= '0' && c <= '9'; })) {
+                (*out)[p.name] = v->text;
+                continue;
+            }
             if (v->type != Node::Type::kNumber) {
                 *error = std::string("not an integer: ") + p.name;
                 return false;

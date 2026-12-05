@@ -4,6 +4,8 @@
 
 - **Audiobooks on the Metalio Plus** (Apps → Audiobooks): put each book in its own folder under `/audiobooks` on the card, one MP3 per chapter. Chapter skips, ±30 s, speed 0.8–2×, a sleep timer, and your place kept per book; through the speaker or Bluetooth headphones. Listening counts as reading time, for your stats, streak and Pokémon. Press Power while it plays to lock the screen and keep listening.
 
+- **The Plus voice assistant does more on the reader**: it looks words up in your dictionary, starts, pauses and stops the Pomodoro timer (the same one as Desk's, which now keeps running when you leave Desk), lists your books (all, being read, unread or finished, with progress) and opens one by title or by its number in the list.
+
 ### Fixed
 
 - Vietnamese on the 480 px readers: the tab bar's labels no longer run into each other, and the first-partner prompt stays on one line.
