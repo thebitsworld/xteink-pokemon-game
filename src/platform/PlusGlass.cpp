@@ -36,8 +36,8 @@ bool saveBeforeSleep() {
 }
 
 bool restoreAfterWake() {
-  // Only the standby's restart keeps the RTC record; a power-on has none to match.
-  if (!HalPowerManager::plusStandbyWake() || !Storage.ready()) return false;
+  // Only the standby's restart (Power, or the end of a Desk tick) keeps the RTC record; a power-on has none.
+  if ((!HalPowerManager::plusStandbyWake() && !HalPowerManager::plusDeskTickWake()) || !Storage.ready()) return false;
   const unsigned long t0 = millis();
   uint8_t* frame = freeink::epdiyLcdFrame4bpp();
   HalFile f;

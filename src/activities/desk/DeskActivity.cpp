@@ -804,9 +804,11 @@ void DeskActivity::resumeBatteryFromBoot() {
   const bool haveTick = deskpower::loadTickState(tick);
   deskpower::clearTickState();
   if (wake == deskpower::BootWake::PowerButton) {
-    // The press that woke a deep-sleep tick: millis() is about how long it has been down.
+    // The press that woke a deep-sleep tick: millis() is about how long it has been down. The Plus's sleep waited
+    // for the release itself and measured the hold (its key is on the I2C expander, already up by now).
     batteryMode = true;
-    leaveBatteryLoop(false, millis());
+    const uint32_t measuredMs = deskpower::powerHeldAtWakeMs();
+    leaveBatteryLoop(false, measuredMs > 0 ? measuredMs : millis(), measuredMs > 0);
   }
   if (wake == deskpower::BootWake::Timer && haveTick) runBatteryLoop(true, &tick);
   deskpower::countBatteryReset();
@@ -825,13 +827,13 @@ void batteryLogNow(const char* event) {
 }
 }  // namespace
 
-void DeskActivity::leaveBatteryLoop(const bool touch, const uint32_t heldBeforeMs) {
+void DeskActivity::leaveBatteryLoop(const bool touch, const uint32_t heldBeforeMs, const bool heldMeasured) {
   deskpower::clearTickState();
   // The press that woke the sleep is still held: restarting now would hand its release to the
   // new boot as a short press, i.e. a sleep (owner's report, 2026-11-23).
   // A press let go before now counts as short (a wake's boot takes longer than a tap).
   const uint32_t waitedMs = deskpower::waitPowerButtonRelease();
-  const uint32_t heldMs = waitedMs > 0 ? heldBeforeMs + waitedMs : 0;
+  const uint32_t heldMs = heldMeasured ? heldBeforeMs : waitedMs > 0 ? heldBeforeMs + waitedMs : 0;
   // A long press powers off (a real sleep from a fresh boot, so the RAM a long run has split
   // up starts whole again); a short one opens the full Desk (owner's request, 2026-11-24).
   const bool powerOff =

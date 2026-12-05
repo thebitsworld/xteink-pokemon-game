@@ -514,7 +514,7 @@ bool HalGPIO::isUsbConnected() const {
     if (!sampled || now - lastMs >= 500) {
       uint8_t status = 0;
       if (plus::readRegister8(plus_battery::CHARGER_ADDR, plus_battery::CHARGER_STATUS1, status)) {
-        vbus = plus_battery::inputFromStatus1(status);
+        vbus = plus_battery::cableFromStatus1(status);  // VBUS_STAT, or a charge phase (a full cell on a cable)
         sampled = true;
       }
       lastMs = now;

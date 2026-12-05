@@ -25,6 +25,9 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <hal/wdt_hal.h>
+#if FREEINK_DEVICE_METALIO_PLUS
+#include "platform/PlusGlass.h"
+#endif
 #endif
 
 namespace deskpower {
@@ -121,9 +124,9 @@ bool batteryLoopSupported() {
 #if defined(CROSSINK_DESK_BATTERY_TEST)
   return true;  // a test build for a reader the loop is being tried on
 #elif !defined(SIMULATOR)
-  // The X3 (light-sleep ticks) and, since v2.2.0, the X4 Pro (deep-sleep ticks, tried through
-  // the -desktest-x4pro builds). The X4 Classic has not been tried.
-  return gpio.deviceIsX3() || BoardConfig::isX4Pro();
+  // The X3 (light-sleep ticks), since v2.2.0 the X4 Pro (deep-sleep ticks, tried through the
+  // -desktest-x4pro builds) and the Metalio Plus (standby ticks). The X4 Classic has not been tried.
+  return gpio.deviceIsX3() || BoardConfig::isX4Pro() || BoardConfig::isMetalioPlus();
 #else
   return false;
 #endif
@@ -433,7 +436,7 @@ bool consumeOpenDeskRequest() {
 }
 
 bool deepSleepTicks() {
-#if !defined(SIMULATOR) && CONFIG_IDF_TARGET_ESP32S3
+#if !defined(SIMULATOR) && (CONFIG_IDF_TARGET_ESP32S3 || FREEINK_DEVICE_METALIO_PLUS)
   return true;
 #else
   return false;
@@ -441,7 +444,12 @@ bool deepSleepTicks() {
 }
 
 BootWake bootWake() {
-#ifndef SIMULATOR
+#if !defined(SIMULATOR) && FREEINK_DEVICE_METALIO_PLUS
+  // The Plus's tick ends in a system restart, which leaves no wakeup cause: its standby record says why.
+  if (HalPowerManager::plusDeskTickWake()) return tickMagic == kTickMagic ? BootWake::Timer : BootWake::Reset;
+  if (HalPowerManager::plusStandbyWake()) return BootWake::PowerButton;
+  return BootWake::Reset;
+#elif !defined(SIMULATOR)
   switch (esp_sleep_get_wakeup_cause()) {
     case ESP_SLEEP_WAKEUP_TIMER:
       return tickMagic == kTickMagic ? BootWake::Timer : BootWake::Reset;
@@ -454,6 +462,14 @@ BootWake bootWake() {
   }
 #else
   return BootWake::Reset;
+#endif
+}
+
+uint32_t powerHeldAtWakeMs() {
+#if !defined(SIMULATOR) && FREEINK_DEVICE_METALIO_PLUS
+  return HalPowerManager::plusWakeHeldMs();
+#else
+  return 0;
 #endif
 }
 
@@ -509,10 +525,19 @@ void deepSleepFor(const TickState& state, const uint32_t ms) {
   watchdogDisarm();  // it would keep counting through the sleep
   setCrumb(7);
   if (WiFi.getMode() != WIFI_MODE_NULL) WiFi.mode(WIFI_OFF);
+#if FREEINK_DEVICE_METALIO_PLUS
+  // The frame on the glass goes to the card first: the next tick's boot loads it as the panel's old image, so its
+  // page turn changes only the digits instead of clearing the whole screen.
+  plus_glass::saveBeforeSleep();
+  Storage.shutdown();
+  display.deepSleep();
+  HalPowerManager::plusDeskTick(ms);
+#else
   Storage.shutdown();
   display.deepSleep();
   esp_sleep_enable_timer_wakeup(static_cast<uint64_t>(ms) * 1000ULL);
   powerManager.startDeepSleep(gpio);  // also arms the power-button wake
+#endif
 #else
   (void)state;
   (void)ms;

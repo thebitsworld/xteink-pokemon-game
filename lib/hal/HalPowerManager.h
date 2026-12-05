@@ -30,6 +30,14 @@ class HalPowerManager {
  public:
   // xteink-pokemon: this boot is the restart of a light-sleep standby woken by Power (its RTC record says so).
   static bool plusStandbyWake();
+  // xteink-pokemon: Desk's battery loop on the Plus. Parks the unit as the standby does and light-sleeps for ms (or
+  // until Power), then restarts the firmware: the next minute's tick runs in a fresh boot, as the X4 Pro's deep-sleep
+  // ticks do. The SD card and the panel must already be down. Does not return.
+  [[noreturn]] static void plusDeskTick(uint32_t ms);
+  // This boot is the restart of a Desk tick whose timer ran out (not Power).
+  static bool plusDeskTickWake();
+  // How long Power was held when it woke the last standby or Desk tick (ms, measured before the restart; 0 unknown).
+  static uint32_t plusWakeHeldMs();
   // How long the light-sleep standby lasts before the unit powers off (Settings > System > Standby before power off);
   // 0 = never. Read when the next standby starts.
   static void setPlusStandbyPowerOffSeconds(uint32_t seconds);

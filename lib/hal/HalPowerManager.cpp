@@ -83,9 +83,10 @@ struct PlusStandbyRecord {
   uint32_t sleptS;
   int32_t lastErr;
   uint32_t lastCause;
-  uint32_t result;  // 0 running, 1 Power wake, 2 long standby -> power-off, 3 could not park
+  uint32_t result;  // 0 running, 1 Power wake, 2 long standby -> power-off, 3 could not park, 4 Desk tick ran out
   uint32_t timerWakes;  // slices that ran out
   uint32_t strayWakes;  // EXT1 (GPIO2 low) without the power key down: the RTC INT, the accelerometer, a bounce
+  uint32_t heldMs;      // how long Power was held on a Power wake (result 1)
 };
 static constexpr uint32_t PLUS_STANDBY_MAGIC = 0x50535442;
 RTC_NOINIT_ATTR static PlusStandbyRecord g_plusStandby;
@@ -162,7 +163,9 @@ static void plusRestoreIntPin() {
   gpio_pulldown_dis(intPin);
 }
 
-static void plusStandby() {
+// tickMs > 0: Desk's battery loop (plusDeskTick) - the slices end when tickMs has passed, which restarts the firmware
+// like Power does (result 4), and the long-standby power-off does not apply.
+static void plusStandby(const uint32_t tickMs = 0) {
   namespace plus = freeink::metalio_plus;
   const auto powerDown = [] {
     uint16_t in = 0xFFFF;
@@ -183,7 +186,8 @@ static void plusStandby() {
 
   uint32_t asleepS = 0;
   bool railCut = false;
-  g_plusStandby = {PLUS_STANDBY_MAGIC, 0, 0, 0, 0, 0, 0, 0};
+  g_plusStandby = {PLUS_STANDBY_MAGIC, 0, 0, 0, 0, 0, 0, 0, 0};
+  const uint64_t tickStartUs = esp_rtc_get_time_us();
   for (;;) {
     if (!plus::expanderWrite16(6, sleepConfig)) {
       LOG_ERR("PWR", "Plus standby: expander config failed");
@@ -197,9 +201,17 @@ static void plusStandby() {
       LOG_ERR("PWR", "Plus standby: GPIO2 stays low");
       break;
     }
+    uint64_t sliceUs = static_cast<uint64_t>(PLUS_STANDBY_SLICE_S) * 1000000ULL;
+    if (tickMs != 0) {
+      // What is left of the tick by the RTC clock (stray EXT1 wakes come back here with less to go).
+      const uint64_t goneUs = esp_rtc_get_time_us() - tickStartUs;
+      const uint64_t tickUs = static_cast<uint64_t>(tickMs) * 1000ULL;
+      const uint64_t leftUs = goneUs + 20000ULL < tickUs ? tickUs - goneUs : 20000ULL;
+      if (leftUs < sliceUs) sliceUs = leftUs;
+    }
     esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
     if (esp_sleep_enable_ext1_wakeup_io(1ULL << plus::EXPANDER_INT_GPIO, ESP_EXT1_WAKEUP_ANY_LOW) != ESP_OK ||
-        esp_sleep_enable_timer_wakeup(static_cast<uint64_t>(PLUS_STANDBY_SLICE_S) * 1000000ULL) != ESP_OK) {
+        esp_sleep_enable_timer_wakeup(sliceUs) != ESP_OK) {
       LOG_ERR("PWR", "Plus standby: wake sources refused");
       break;
     }
@@ -228,19 +240,24 @@ static void plusStandby() {
       if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER) ++g_plusStandby.timerWakes;
       else ++g_plusStandby.strayWakes;
     }
-    if (power) {
-      g_plusStandby.result = 1;
+    const bool tickDone = tickMs != 0 && !power && esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER &&
+                          esp_rtc_get_time_us() - tickStartUs + 50000ULL >= static_cast<uint64_t>(tickMs) * 1000ULL;
+    if (power || tickDone) {
+      g_plusStandby.result = power ? 1 : 4;
       // Back to the firmware's own boot: P5 up for the touch controller, the keys as inputs again, and the press
-      // released first, so the restarted firmware does not read it as a new Power press.
+      // released first, so the restarted firmware does not read it as a new Power press. Desk's tick judges a short
+      // press from a long one by the time measured here (its own wait sees the key already up).
       esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
       if (railCut) plus::setOutput(plus::PIN_CAM_SCREEN_POWER, true);
       plus::expanderWrite16(6, normalConfig);
       plusUsbSwitchToSerial();
-      for (unsigned long t = millis(); powerDown() && millis() - t < 5000;) delay(20);
+      const unsigned long heldStart = millis();
+      while (power && powerDown() && millis() - heldStart < 5000) delay(20);
+      g_plusStandby.heldMs = power ? static_cast<uint32_t>(millis() - heldStart) : 0;
       plusSystemRestart();
     }
     asleepS += sleptS;
-    if (s_plusStandbyPowerOffS != 0 && asleepS >= s_plusStandbyPowerOffS) break;
+    if (tickMs == 0 && s_plusStandbyPowerOffS != 0 && asleepS >= s_plusStandbyPowerOffS) break;
   }
   esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
   plusRestoreIntPin();
@@ -272,6 +289,22 @@ static void plusStandbyReport(void*) {
 void HalPowerManager::setPlusStandbyPowerOffSeconds(const uint32_t seconds) { s_plusStandbyPowerOffS = seconds; }
 
 bool HalPowerManager::plusStandbyWake() { return s_lastStandby.magic == PLUS_STANDBY_MAGIC && s_lastStandby.result == 1; }
+
+bool HalPowerManager::plusDeskTickWake() {
+  return s_lastStandby.magic == PLUS_STANDBY_MAGIC && s_lastStandby.result == 4;
+}
+
+uint32_t HalPowerManager::plusWakeHeldMs() {
+  return s_lastStandby.magic == PLUS_STANDBY_MAGIC && s_lastStandby.result == 1 ? s_lastStandby.heldMs : 0;
+}
+
+void HalPowerManager::plusDeskTick(const uint32_t ms) {
+  if (esp_task_wdt_status(nullptr) == ESP_OK) esp_task_wdt_delete(nullptr);
+  plusStandby(ms == 0 ? 1000 : ms);
+  // Could not park (result 3): restart anyway; Desk's run is armed in RTC memory and the boot resumes it.
+  plusUsbSwitchToSerial();
+  plusSystemRestart();
+}
 
 // ---- USB Drive (PlusUsbRoute.h) ----
 
