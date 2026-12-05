@@ -316,6 +316,19 @@ bool plusUsbRouteToOtg() {
   plusSystemRestart();
 }
 
+bool plusUsbRouteToOtgHost() {
+  constexpr auto ANA_SW = GPIO_NUM_36;
+  gpio_hold_dis(ANA_SW);  // held high by plusUsbSwitchToSerial
+  gpio_set_level(ANA_SW, 0);
+  esp_rom_delay_us(50);
+  const int level = gpio_get_level(ANA_SW);
+  gpio_hold_en(ANA_SW);
+  delay(20);
+  return level == 0;
+}
+
+void plusUsbRouteHostBackToSerial() { plusUsbSwitchToSerial(); }
+
 static void plusStandbyBoot() {
   plusUsbSwitchToSerial();
   s_lastStandby = g_plusStandby;

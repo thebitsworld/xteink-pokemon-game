@@ -320,6 +320,73 @@ static void chargeCurrent() {
   CHECK(chargerWdtOff(0xA1) == 0xA0 && chargerWdtOff(0xA3) == 0xA0 && chargerWdtOff(0xA0) == 0xA0);
 }
 
+// xteink-pokemon: the owner's one charger exception, USB-C audio's OTG boost.
+static void chargerOtg() {
+  // The whitelist: exactly six fields, masked.
+  CHECK(chargerOtgWriteAllowed(0x0A, 0xF0) && chargerOtgWriteAllowed(0x0B, 0x0F));
+  CHECK(chargerOtgWriteAllowed(0x0C, 0xC0) && chargerOtgWriteAllowed(0x0D, 0x1F));
+  CHECK(chargerOtgWriteAllowed(0x16, 0x33) && chargerOtgWriteAllowed(0x16, 0x20) && chargerOtgWriteAllowed(0x18, 0x40));
+  CHECK(!chargerOtgWriteAllowed(0x18, 0x01));  // the BATFET cut
+  CHECK(!chargerOtgWriteAllowed(0x18, 0x41) && !chargerOtgWriteAllowed(0x18, 0xFF));
+  CHECK(!chargerOtgWriteAllowed(0x16, 0x34) && !chargerOtgWriteAllowed(0x0A, 0x0F) && !chargerOtgWriteAllowed(0x0D, 0x20));
+  CHECK(!chargerOtgWriteAllowed(0x0A, 0x00));
+  for (int reg = 0; reg < 256; ++reg) {
+    const bool listed = reg == 0x0A || reg == 0x0B || reg == 0x0C || reg == 0x0D || reg == 0x16 || reg == 0x18;
+    if (!listed) CHECK(!chargerOtgWriteAllowed(static_cast<uint8_t>(reg), 0x01) && !chargerOtgWriteAllowed(static_cast<uint8_t>(reg), 0xFF));
+  }
+  // VREG, ICHG, the gauge's address range: never.
+  CHECK(!chargerOtgWriteAllowed(CHARGER_REG_VREG_LO, 0xF8) && !chargerOtgWriteAllowed(CHARGER_REG_ICHG_LO, 0xC0));
+
+  // Boost on: charging off first, EN_OTG last, every step inside the whitelist.
+  ChargerWrite on[CHARGER_OTG_STEPS];
+  chargerOtgOnSteps(on);
+  for (const auto& w : on) CHECK(chargerOtgWriteAllowed(w.reg, w.mask) && (w.bits & ~w.mask) == 0);
+  CHECK(on[0].reg == 0x16 && on[0].mask == 0x33 && on[0].bits == 0);
+  CHECK(on[5].reg == 0x18 && on[5].mask == 0x40 && on[5].bits == 0x40);
+  // 1000 mA = code 50 = 0x32: 0x0A[7:4] = 2, 0x0B[3:0] = 3. 5040 mV = code 63: 0x0C[7:6] = 3, 0x0D[4:0] = 15.
+  CHECK(on[1].bits == 0x20 && on[2].bits == 0x03 && on[3].bits == 0xC0 && on[4].bits == 0x0F);
+  CHECK(chargerMerge(0x5A, on[1].mask, on[1].bits) == 0x2A);
+  CHECK(chargerMerge(0xA1, on[0].mask, on[0].bits) == 0x80);  // CTRL1 0xA1: EN_CHG and WDT off, bit 7 kept
+  CHECK(chargerMerge(0x8B, on[5].mask, on[5].bits) == 0xCB);  // CTRL3: BATFET bit and the rest kept
+
+  // Boost off: EN_OTG first, then the saved limits, charging on with HIZ / watchdog as they were.
+  ChargerOtgSaved saved;
+  saved.regs[0] = 0x7A; saved.regs[1] = 0xC5; saved.regs[2] = 0x40; saved.regs[3] = 0xE3;
+  saved.regs[4] = 0x91; saved.regs[5] = 0x08;
+  saved.valid = true;
+  ChargerWrite off[CHARGER_OTG_STEPS];
+  chargerOtgOffSteps(saved, off);
+  for (const auto& w : off) CHECK(chargerOtgWriteAllowed(w.reg, w.mask));
+  CHECK(off[0].reg == 0x18 && off[0].mask == 0x40 && off[0].bits == 0);
+  CHECK(chargerMerge(0x2A, off[1].mask, off[1].bits) == 0x7A);
+  CHECK(chargerMerge(0x13, off[2].mask, off[2].bits) == 0x15);
+  CHECK(chargerMerge(0xC0, off[3].mask, off[3].bits) == 0x40);
+  CHECK(chargerMerge(0x0F, off[4].mask, off[4].bits) == 0x03);
+  CHECK(off[5].reg == 0x16 && chargerMerge(0x80, off[5].mask, off[5].bits) == (0x80 | 0x20 | 0x10 | 0x01));
+
+  ChargerWrite boot[CHARGER_OTG_BOOT_STEPS];
+  chargerOtgBootOffSteps(boot);
+  for (const auto& w : boot) CHECK(chargerOtgWriteAllowed(w.reg, w.mask));
+  CHECK(boot[0].reg == 0x18 && boot[0].bits == 0 && boot[1].reg == 0x16 && boot[1].bits == 0x20);
+
+  // Refusals: another part, any input, a PC on the serial port, a charging cell, a boost already on.
+  CHECK(chargerOtgRefusal(0x02, 0x00, 0x00, -120, false) == OtgRefusal::None);
+  CHECK(chargerOtgRefusal(0x02, 0x00, 0x00, GAUGE_CURRENT_UNKNOWN, false) == OtgRefusal::None);
+  CHECK(chargerOtgRefusal(0x03, 0x00, 0x00, -120, false) == OtgRefusal::WrongPart);
+  CHECK(chargerOtgRefusal(0x02, 0x01, 0x00, -120, false) == OtgRefusal::ExternalPower);
+  CHECK(chargerOtgRefusal(0x02, 0x07, 0x00, -120, false) == OtgRefusal::ExternalPower);
+  CHECK(chargerOtgRefusal(0x02, 0x00, 0x00, -120, true) == OtgRefusal::ExternalPower);
+  CHECK(chargerOtgRefusal(0x02, 0x00, 0x00, 300, false) == OtgRefusal::Charging);
+  CHECK(chargerOtgRefusal(0x02, 0x00, 0x00, 5, false) == OtgRefusal::None);  // the gauge's dead band
+  CHECK(chargerOtgRefusal(0x02, 0x00, 0x40, -120, false) == OtgRefusal::AlreadyOn);
+
+  CHECK(chargerOtgRunning(0x07, 0x40) && chargerOtgRunning(0x00, 0x40));
+  CHECK(!chargerOtgRunning(0x07, 0x00) && !chargerOtgRunning(0x01, 0x40));
+  CHECK(!chargerOtgShouldStop(true, 0x07, -200) && !chargerOtgShouldStop(true, 0x00, GAUGE_CURRENT_UNKNOWN));
+  CHECK(chargerOtgShouldStop(false, 0x07, -200) && chargerOtgShouldStop(true, 0x02, -200));
+  CHECK(chargerOtgShouldStop(true, 0x07, 150));
+}
+
 int main() {
   coverKeys();
   batfet();
@@ -332,6 +399,7 @@ int main() {
   gaugePlan();
   chargerHold();
   chargeCurrent();
+  chargerOtg();
   if (failures) {
     std::printf("%d check(s) failed\n", failures);
     return 1;

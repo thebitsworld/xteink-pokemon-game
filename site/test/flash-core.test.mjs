@@ -57,7 +57,7 @@ const plusTable = table([
   tableRow(1, 0x03, 0xff0000, 0x10000, 'coredump'),
 ]);
 
-const plusApp = image(32, 'xxCROSSPOINT-BOARD-V1:metalio_plus;yy PLUS-WRITES:gauge=0;charger=0 zz');
+const plusApp = image(32, 'xxCROSSPOINT-BOARD-V1:metalio_plus;yy PLUS-WRITES:gauge=0;charger=0;ichg=0 zz');
 
 test('crc matches python zlib.crc32', () => {
   assert.equal(zlibCrc32(enc('123456789')), 0xcbf43926);
@@ -91,6 +91,12 @@ test('app image checks chip, tag and stamp', () => {
   assert.equal(result.warnings.length, 1);
   assert.match(checkAppImage(image(32, 'CROSSPOINT-BOARD-V1:metalio_plus;'), DEVICES['metalio-plus']).errors.join(), /PLUS-WRITES/);
   assert.match(checkAppImage(enc('not an image at all, nope'), DEVICES['x4-pro']).errors.join(), /not an ESP32/);
+  // USB-C audio builds switch only the charger's OTG boost: charger=otg is accepted, other values are not.
+  const plusTag = 'CROSSPOINT-BOARD-V1:metalio_plus;';
+  assert.deepEqual(checkAppImage(image(32, plusTag + ' PLUS-WRITES:gauge=0;charger=otg;ichg=0'), DEVICES['metalio-plus']).errors, []);
+  assert.match(checkAppImage(image(32, plusTag + ' PLUS-WRITES:gauge=0;charger=1;ichg=0'), DEVICES['metalio-plus']).errors.join(), /PLUS-WRITES/);
+  assert.match(checkAppImage(image(32, plusTag + ' PLUS-WRITES:gauge=1;charger=otg;ichg=0'), DEVICES['metalio-plus']).errors.join(), /PLUS-WRITES/);
+  assert.match(checkAppImage(image(32, plusTag + ' PLUS-WRITES:gauge=0;charger=0; PLUS-WRITES:gauge=0;charger=0;'), DEVICES['metalio-plus']).errors.join(), /PLUS-WRITES/);
 });
 
 test('partition table parses and the Plus table is recognised', () => {

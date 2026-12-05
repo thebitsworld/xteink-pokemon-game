@@ -10,6 +10,7 @@
 
 #include "CrossPointSettings.h"
 #include "PlusBtUart.h"
+#include "PlusUsbAudio.h"
 #include <driver/i2s_std.h>
 #include <driver/uart.h>
 #include <esp_heap_caps.h>
@@ -214,6 +215,9 @@ constexpr size_t kQueueSamples = kRate * 2; // 2 s each way, in PSRAM
 constexpr size_t kCaptureQueueSamples = kRate * 6;
 constexpr int kTaskPriority = configMAX_PRIORITIES - 2; // under the panel feeders only
 constexpr int kNoClockMs = 400;            // first DMA block expected by then
+// xteink-pokemon: USB-C earbuds / DACs (PlusUsbAudio) get the speaker's volume curve x 0.2 (-14 dB): a DAC's full
+// scale is far louder in the ear than the board's speaker.
+constexpr int32_t kUsbGainDivisor = 5;
 
 // Single producer, single consumer queue of samples; counters only grow.
 class Queue {
@@ -338,14 +342,20 @@ void IoTask(void*) {
         }
 #endif
         const int32_t gain = static_cast<int32_t>(std::lround(std::pow(s_volume.load() / 100.0, 2) * 65536.0));
+        // xteink-pokemon: with USB-C earbuds in use the speaker gets silence and the samples go to USB, the I2S clock
+        // still pacing this loop (and the microphone).
+        const bool usb = plus_usb_audio::routing();
+        const int32_t usbGain = gain / kUsbGainDivisor;
         int peak = 0;
         for (int i = 0; i < frames; ++i) {
             const int32_t s = i < static_cast<int>(n) ? s_mono[i] : 0;
             peak = std::max(peak, std::abs(static_cast<int>(s)));
-            const int32_t v = s * gain; // at most 32767 * 65536: fits
+            const int32_t v = usb ? 0 : s * gain; // at most 32767 * 65536: fits
+            if (usb && i < static_cast<int>(n)) s_mono[i] = static_cast<int16_t>((s * usbGain) >> 16);
             s_tx_buf[2 * i] = v;
             s_tx_buf[2 * i + 1] = v;
         }
+        if (usb && n > 0) plus_usb_audio::pushMono(s_mono, n);
         if (n > 0) {
             Max(s_peak_play, peak);
             s_played_until.store(esp_timer_get_time() + int64_t(kDmaBlocks + 1) * kFrames * 1000000 / kRate);
@@ -542,7 +552,8 @@ size_t captureDropped() {
 
 size_t write(const int16_t* src, size_t samples, uint32_t timeout_ms) {
     if (!s_open.load() || !src) return 0;
-    SetPa(bt_uart::CurrentMode() != 2); // headphones: the board's amplifier stays off
+    // headphones or USB-C earbuds: the board's amplifier stays off
+    SetPa(bt_uart::CurrentMode() != 2 && !plus_usb_audio::routing());
     const int64_t deadline = esp_timer_get_time() + int64_t(timeout_ms) * 1000;
     size_t done = 0;
     while (done < samples) {
@@ -565,7 +576,8 @@ bool playFinish(uint32_t timeout_ms) {
     const int64_t deadline = esp_timer_get_time() + int64_t(timeout_ms) * 1000;
     bool drained = !s_open.load();
     while (!drained && esp_timer_get_time() < deadline) {
-        drained = s_play.Used() == 0 && !s_flush.load() && esp_timer_get_time() >= s_played_until.load();
+        drained = s_play.Used() == 0 && !s_flush.load() && esp_timer_get_time() >= s_played_until.load() &&
+                  plus_usb_audio::bufferedMs() <= 20; // xteink-pokemon: USB-C earbuds' queue played out too
         if (!drained) vTaskDelay(pdMS_TO_TICKS(10));
     }
     SetPa(false);

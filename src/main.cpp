@@ -127,6 +127,7 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #include "platform/PlusHaptics.h"
 #include "platform/PlusGlass.h"
 #include "platform/PlusVcom.h"
+#include "platform/PlusUsbAudio.h"
 #if CROSSINK_AUDIOBOOK
 #include "activities/audiobook/AudiobookPower.h"
 #endif
@@ -1343,6 +1344,9 @@ void enterDeepSleep(bool fromTimeout) {
 #if CROSSINK_AUDIOBOOK
   audiobook::stopForSleep();  // saves the place, closes the speaker
 #endif
+  // USB-C earbuds: host down, the cable back to the serial port, the charger's boost off (the standby must not see
+  // our own 5 V as a cable).
+  plus_usb_audio::stopNow();
   bt::stopForSleep();
   [[maybe_unused]] const bool monochromeSleepFrame = activityManager.goToSleep(fromTimeout);
   trustedtime::note();
@@ -2141,6 +2145,8 @@ void setup() {
   if (!isNetworkResume) bt::begin(!mappedInputManager.isPressed(MappedInputManager::Button::Back));
   // Metalio Plus: read this unit's VCOM record from the BLE chip (background, a few seconds on UART1).
   plus_vcom::startRead();
+  // Metalio Plus, USB-C audio builds: a charger boost the last session left on through a reset goes off.
+  plus_usb_audio::begin();
 #if CROSSINK_TTS
   readaloud::ReadAloudService::logBoot();
 #endif
