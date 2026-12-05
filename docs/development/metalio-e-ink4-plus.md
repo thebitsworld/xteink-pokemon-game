@@ -688,6 +688,20 @@ animation (`plusPageAnimation`, Plus only, default on).
   4 linked (one with the clean run's "AT+TX=0" / "SET MODE 2" replies) - none clocked I2S, none sent "AT+AVRCP". So
   far 2 clean plays in roughly 20 tries over the evening. Open question for the author: which BLE chip firmware their
   unit has (the owner's answers V1.00) and how often it plays.
+  Retry rounds (owner's choice the same night, c5eecb785): while headphones are wanted (connect or the boot reconnect,
+  until "Use the speaker", Forget, a scan or giving up), a link that fails or gives no clock after the AT+PP=1 watch
+  starts a round in PlusHeadset: speaker mode, `plusaudio::resetChipPower()` (~3 s, the motor buzzes), headset mode,
+  connect. 5 rounds at most, counted again after each clock seen, then the speaker and "No sound from the headphones:
+  try again or use the speaker". Sound output shows "No sound yet: retrying (n/5)" ("Use the speaker" cancels), so does
+  the audiobook player's output row. `plusaudio::open()` waits for the rounds outside its lock and opens on what they
+  end with; `cancelOpen()` from the audiobook and read aloud stops. The clock watch is now checked on a running clock:
+  `CMD:AUDIO CLOCK` says "running" in mode 1 where `CMD:AUDIO PINS` counts ~8-9k BCLK edges. A chip reset under a
+  panel refresh starved IDLE0 in epd_prep (task watchdog reset): epd_poweron runs before the scan lock, so
+  resetChipPower() now also holds the render lock. Tried on the unit (earbuds worn, boot reconnect): all 5 rounds ran,
+  no reset, the screen counted them, back to the speaker - but no round linked: after a reset the chip relinks with no
+  name ("RECONNECT DEVICE NAME:") and AT+CONNECT ends in CONNECT TIMEOUT, while every scan that night linked (the chip's
+  relink finishing during AT+INQUIRING) - and still no clock either way. If rounds are kept, a scan instead of
+  AT+CONNECT inside a round is the next thing to try.
 - **The S31's own Bluetooth** has BR/EDR and LE Audio in silicon (esp-idf `soc_caps.h` for esp32s31), but the prebuilt
   Arduino libs enable NimBLE only; A2DP there means a framework rebuild (Bluedroid) and much internal RAM. Not pursued.
 - **USB-C audio (built 2026-12-05, branch feat/usb-audio, not yet tried on a unit).** See "USB-C earbuds" below.
