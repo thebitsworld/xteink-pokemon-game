@@ -59,7 +59,7 @@ namespace {
 constexpr int TAB_TODAY = 0, TAB_LIBRARY = 1, TAB_POKEMON = 2, TAB_APPS = 3, TAB_SETTINGS = 4;
 
 ink::Tabs tabs(int selected) {
-  return {{tr(STR_INK_TODAY), tr(STR_LIBRARY), tr(STR_POKEMON), tr(STR_INK_APPS), tr(STR_SETTINGS_TITLE)}, selected};
+  return {{tr(STR_INK_TODAY), tr(STR_TAB_LIBRARY), tr(STR_POKEMON), tr(STR_INK_APPS), tr(STR_SETTINGS_TITLE)}, selected};
 }
 
 float bookPercent(const RecentBook& book) {

@@ -24,7 +24,7 @@ constexpr int TAB_TODAY = 0, TAB_APPS = 3;
 constexpr unsigned long HOLD_MS = 600;
 
 ink::Tabs tabs() {
-  return {{tr(STR_INK_TODAY), tr(STR_LIBRARY), tr(STR_POKEMON), tr(STR_INK_APPS), tr(STR_SETTINGS_TITLE)}, TAB_APPS};
+  return {{tr(STR_INK_TODAY), tr(STR_TAB_LIBRARY), tr(STR_POKEMON), tr(STR_INK_APPS), tr(STR_SETTINGS_TITLE)}, TAB_APPS};
 }
 
 // A framed square button with an icon, as in the Library title.

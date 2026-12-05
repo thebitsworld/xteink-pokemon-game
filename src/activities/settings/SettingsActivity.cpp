@@ -1897,7 +1897,7 @@ StrId inkCategoryHint(int index) {
 }
 
 ink::Tabs inkTabs() {
-  return {{tr(STR_INK_TODAY), tr(STR_LIBRARY), tr(STR_POKEMON), tr(STR_INK_APPS), tr(STR_SETTINGS_TITLE)},
+  return {{tr(STR_INK_TODAY), tr(STR_TAB_LIBRARY), tr(STR_POKEMON), tr(STR_INK_APPS), tr(STR_SETTINGS_TITLE)},
           INK_SETTINGS_TAB};
 }
 }  // namespace

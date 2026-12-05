@@ -48,7 +48,7 @@ constexpr unsigned long REPAINT_MS = 2000;
 constexpr unsigned long FILTER_SLICE_MS = 20;
 
 ink::Tabs tabs() {
-  return {{tr(STR_INK_TODAY), tr(STR_LIBRARY), tr(STR_POKEMON), tr(STR_INK_APPS), tr(STR_SETTINGS_TITLE)}, TAB_LIBRARY};
+  return {{tr(STR_INK_TODAY), tr(STR_TAB_LIBRARY), tr(STR_POKEMON), tr(STR_INK_APPS), tr(STR_SETTINGS_TITLE)}, TAB_LIBRARY};
 }
 
 float progressOf(const RecentBook& book) {
