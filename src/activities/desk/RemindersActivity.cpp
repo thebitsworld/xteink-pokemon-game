@@ -413,7 +413,7 @@ void RemindersActivity::render(RenderLock&&) {
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput, safe);
   const char* title = editing ? (editIndex >= 0 ? tr(STR_REMINDER_EDIT) : tr(STR_REMINDER_ADD)) : tr(STR_REMINDERS);
   if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, uiTarget, header, title, true);
+    TouchHeaderBackButton::draw(renderer, uiTarget, header, title, false);
   } else {
     GUI.drawHeader(renderer, header, title);
   }
