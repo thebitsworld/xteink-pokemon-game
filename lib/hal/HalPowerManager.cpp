@@ -194,7 +194,10 @@ static void plusStandby(const uint32_t tickMs = 0) {
       break;
     }
     delay(10);
-    if (powerDown()) break;  // pressed while parking: wake now (the restart below)
+    if (powerDown()) {  // pressed while parking: wake now (the restart below)
+      if (tickMs != 0) g_plusStandby.result = 1;  // a Desk tick: the press is Desk's (plusDeskTick measures it)
+      break;
+    }
     bool intHigh = false;
     for (int i = 0; i < 30 && !(intHigh = gpio_get_level(intPin) != 0); ++i) delay(20);
     if (!intHigh) {
@@ -263,7 +266,9 @@ static void plusStandby(const uint32_t tickMs = 0) {
   plusRestoreIntPin();
   if (railCut) plus::setOutput(plus::PIN_CAM_SCREEN_POWER, true);
   plus::expanderWrite16(6, normalConfig);
-  g_plusStandby.result = s_plusStandbyPowerOffS != 0 && asleepS >= s_plusStandbyPowerOffS ? 2 : 3;
+  if (g_plusStandby.result != 1) {  // 1: Power while a Desk tick parked (kept for plusDeskTick)
+    g_plusStandby.result = s_plusStandbyPowerOffS != 0 && asleepS >= s_plusStandbyPowerOffS ? 2 : 3;
+  }
   LOG_INF("PWR", "Plus standby over after %us: powering off", static_cast<unsigned>(asleepS));
 }
 
@@ -301,7 +306,17 @@ uint32_t HalPowerManager::plusWakeHeldMs() {
 void HalPowerManager::plusDeskTick(const uint32_t ms) {
   if (esp_task_wdt_status(nullptr) == ESP_OK) esp_task_wdt_delete(nullptr);
   plusStandby(ms == 0 ? 1000 : ms);
-  // Could not park (result 3): restart anyway; Desk's run is armed in RTC memory and the boot resumes it.
+  // Back here only when Power came while parking (result 1) or the park failed (3): restart either way; Desk's run is
+  // armed in RTC memory and the boot resumes it.
+  if (g_plusStandby.result == 1) {
+    namespace plus = freeink::metalio_plus;
+    const unsigned long heldStart = millis();
+    for (uint16_t in = 0; plus::readInputs(in) && !(in & plus::pinMask(plus::PIN_POWER_KEY)) &&
+                          millis() - heldStart < 5000;) {
+      delay(20);
+    }
+    g_plusStandby.heldMs = static_cast<uint32_t>(millis() - heldStart);
+  }
   plusUsbSwitchToSerial();
   plusSystemRestart();
 }
