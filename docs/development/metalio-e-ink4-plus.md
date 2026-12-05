@@ -726,6 +726,19 @@ animation (`plusPageAnimation`, Plus only, default on).
   it: 3 unanswered, 2 chip relinks (dropped). So "CONNECTING" alone does not mean a stream: 1 answered link in 12 tries
   here, and it did not play. EchoPoint probes the clock by writing I2S frames and never sends a lone AT+PP=1 (it
   toggles); ours counts BCLK edges and sends AT+PP=1 again after 8 s.
+  Owner then asked for EchoPoint exactly (80525a657, plus-test-echo): AT+PP=1 once per link on "CONNECT SUCCESS" (never
+  a lone one; "CONNECTING"/"RECONNECT" make the next link send its own), EchoPoint's wake steps after it (step 0: clock
+  on BCLK once AT+PP=1 is 300 ms old; step 1: 1.5 s later again; step 2: headset-mode commands again + AT+CONNECT, up to
+  25 s for the new link, then look), PlusAudio's no-clock call starts them instead of sending AT+PP=1; a round = one
+  EchoPoint try (speaker mode, headset mode, AT+CONNECT, wake steps), 5 rounds. A link while a round's speaker step
+  runs is ignored (round 3 of the first run got one and its music upset the wake steps). On the unit, earbuds worn,
+  boot reconnect: clock at round 5 (first run) and round 4 (second run, with the fix); the owner heard the audiobook
+  through the earbuds. Both successes look like EchoPoint's: a live link dropped by the headset-mode commands, then
+  AT+CONNECT answered "CONNECTING", "CONNECT SUCCESS" 0.5 s later, clock at step 0. Tries where the chip had no link
+  before the mode commands left AT+CONNECT unanswered (CONNECT TIMEOUT or the chip's relink ~6.6 s later). Names: a
+  headset connected by address alone (serial) was saved nameless; the name now comes from scan lines (`AT+BT:` +
+  name) and a non-empty "RECONNECT DEVICE NAME:", and a save never replaces a name with none. Later in the second run
+  the headset dropped the link ("REMOTE DISCON", "SLC CONNECT TIMEOUT") and the rounds started again, as designed.
 - **The S31's own Bluetooth** has BR/EDR and LE Audio in silicon (esp-idf `soc_caps.h` for esp32s31), but the prebuilt
   Arduino libs enable NimBLE only; A2DP there means a framework rebuild (Bluedroid) and much internal RAM. Not pursued.
 - **USB-C audio (built 2026-12-05, branch feat/usb-audio, not yet tried on a unit).** See "USB-C earbuds" below.

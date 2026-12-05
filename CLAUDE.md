@@ -30,30 +30,15 @@ is in git history (before 2026-10-08).
   (04055852c): Vietnamese tab labels spread evenly, starter prompt, day-first dates (STR_DATE_DAY_FIRST), FreeInkUI
   list values no longer squeeze labels (SDK edit), clear-cache text wraps. Local merged branches and worktrees removed;
   4 merged remote branches wait for the owner's OK to delete. FONTS_REPO_TOKEN added by the owner.
-- 2026-12-05 night (branch fix/plus-bt-headphones-audio, not merged, on the owner's Plus as a test build, NOT pushed):
-  Bluetooth headphones on EchoPoint's way - the ESP is the I2S slave at 16 kHz in mode 2 too (TX only), the music
-  commands at once on "CONNECT SUCCESS". The earlier ESP-master/44.1 kHz work (faaf18326, c49c1d445) was wrong: EchoPoint
-  flashed on the unit played clean, so the V1.00 chip does clock mode 2. Owner heard a clean tone twice with SOUNDPEATS
-  PearlClip Pro (94C5E960AC84). The clock runs only while the headset's stream plays and AT+PP=1 toggles it (BCLK
-  on/off/on, `CMD:BTHS PLAY` + `CMD:AUDIO PINS`); PlusHeadset watches BCLK for 8 s after each AT+PP=1 and sends one more
-  (2 at most), never doubles the chip's own relink with AT+CONNECT. Open: after the owner took the earbuds off for a
-  while no AT+PP=1 started the clock (not after CHIPRESET either). Later that night: earbuds through their case, a fresh
-  pairing, 9 hand resets and EchoPoint flashed again - no clock anywhere (EchoPoint: "no audio output"); its author is
-  stuck too ("reset a few times, sometimes it works"). Owner chose retry rounds (c5eecb785: up to 5 rounds of speaker
-  mode + chip power reset + connect, then the speaker; resetChipPower holds the render lock - a reset under a refresh
-  tripped the task watchdog). On the unit the rounds run and count on screen, but none linked or played; next idea: a
-  scan instead of AT+CONNECT inside a round (every scan linked). The unit runs this build (plus-test-retry) with our NVS
-  (C:/Users/quang/plus-backup/nvs-before-echopoint-2.bin). Details: metalio-e-ink4-plus.md "Superseded the same
-  evening".
-- NEXT (2026-12-04 night, main, not pushed): Bluetooth headphones on the Plus built (9a8bba04e, owner's choice over
-  USB-C audio; 4G/camera "later"), not yet tried: flash a test build (`CROSSINK_SERIAL_INPUT`) and run
-  `CMD:BTHS SCAN` / `CMD:BTHS CONNECT <addr>` with real headphones; watch `[BTHS]` lines (does the V1.00 chip answer
-  mode 2? does I2S clock in mode 2?), then read aloud through them. Research for USB-C audio, 4G and the camera:
-  metalio-e-ink4-plus.md "Bluetooth headphones, USB-C audio, 4G, camera". Also on main since v2.3.1: nothing else.
-- State at the end of 2026-12-04: everything below is merged into main and pushed (no local-only branch has work
-  left; feat/* branches are merged copies). The owner's Plus runs main with the RTC fix (flashed over COM7 on the
-  first dev machine), Panel VCOM 1680 mV measured. Docs, site and CHANGELOG [Unreleased] were brought in line with
-  the code the same evening. Next release not scheduled: tag only when the owner says so.
+- 2026-12-05 night (branch fix/plus-bt-headphones-audio, not merged, NOT pushed; on the owner's Plus as a test build
+  plus-test-echo with our NVS): Bluetooth headphones PLAY. PlusHeadset now follows EchoPoint exactly (80525a657, with the
+  speaker-step fix): one AT+PP=1 per link, EchoPoint's wake steps 0/1/2 (look on BCLK, wait 1.5 s, headset mode +
+  AT+CONNECT), retry round = one EchoPoint try (speaker mode, headset mode, connect, wake steps), 5 rounds then the
+  speaker. On the unit: clock at round 5 and round 4 of the boot reconnect, owner heard the audiobook. Plays only when
+  the chip answers AT+CONNECT with "CONNECTING" right after the mode commands dropped a live link; its own relinks
+  never stream. EchoPoint counted 5 of 22. Headset names now kept (scan lines, relink line). Superseded experiments
+  (chip power reset rounds, answered-link-only) are in git history. Details: metalio-e-ink4-plus.md "Superseded the
+  same evening". Owner's NVS backup: C:/Users/quang/plus-backup/nvs-before-echopoint-2.bin.
 
 - DONE 2026-12-04 evening (main): owner's list. X3 base smoke route rewritten for the Inkdex Settings (passes end to
   end); simulators on our crossink-simulator fork (auto-rotate stub, 5217ecc); Desk PC page = fullest drives first +
