@@ -309,7 +309,7 @@ individual global changes. **Delete Book Cache** does not reset these choices.
   - **Word Spacing**: In EPUB books, a slider from -4 (tighter) to +4 (wider) with a live preview; 0 is normal. You can also reach it in the Reader Menu under **Font > Line/Word Spacing**. Changing it reflows the current book, so page positions may change.
   - **Character Spacing**: A slider from -5 (tighter) to +5 (wider) with a live preview; 0 is normal. It is also in the Reader Menu under **Font > Reader Font**.
   - **Text Anti-Aliasing**: Smooths the edges of text using shades of gray.
-  - **Text Darkness**, **Focus Reading**, **Guide Dots**, and **Ruled Lines** are also here; see [Reader Features](./reader-features.md) for Focus Reading and Guide Dots.
+  - **Text Darkness**, **Focus Reading**, **Guide Dots**, and **Page Background** are also here; see [Reader Features](./reader-features.md) for Focus Reading and Guide Dots. Text Darkness Normal / Dark / Darker deepen the gray edges of letters; Bold and Bolder also thicken every stroke without changing the page layout. Page Background draws light, medium or dark ruled lines, a grid or dots under the text.
   - **Download Fonts**: Download reading-font families over Wi-Fi from this project's font release. **Download Font Size Range** sets which sizes are downloaded to save space (8-12pt, 10-16pt, 14-20pt, or 8-20pt). The Metalio E-INK4 Plus has no range setting: it downloads its own set of larger sizes.
 
 - **Page Layout**: Opens a submenu with these choices:
@@ -782,7 +782,7 @@ EPUB books use the same five icon tabs on touch and button devices:
 
 | Tab (icon)               | Main options                                                                                                                                                    |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Font** (letters)       | Reader Font (family, size, character spacing), Dictionary Font, Line/Word Spacing, Text Anti-Aliasing, Text Darkness, Focus Reading, Guide Dots, Ruled Lines    |
+| **Font** (letters)       | Reader Font (family, size, character spacing), Dictionary Font, Line/Word Spacing, Text Anti-Aliasing, Text Darkness, Focus Reading, Guide Dots, Page Background |
 | **Layout** (text lines)  | Margins, Orientation, Alignment, Images, Hyphenation, Publisher Page Numbers, paragraph spacing and publisher styling                                           |
 | **More** (three dots)    | Ask AI (X4 Pro, Metalio Plus), Read aloud (Metalio Plus), Word lookup, Select Chapter, Go to %, Go to Stable Page when available, Auto Page Turn, Footnotes; Reading Stats on button devices when tracking is enabled |
 | **Bookmarks** (bookmark) | Add/remove and view bookmarks, create/view clippings, screenshot, position QR; Sync Book, Nearby Position Sync, and Send Nearby Book on button devices          |
@@ -860,7 +860,7 @@ CrossInk is in active development. These are the current limits:
   seconds to convert for the sleep screen and the Library and Today covers. If a book
   is slow to open, use the built-in [EPUB optimization](./webserver.md#epub-optimization)
   before uploading it.
-- **Image formats:** Most JPG, PNG, and non-interlaced GIF images in EPUBs display correctly. GIF covers and thumbnails are supported; animated GIFs show their first frame. Damaged, oversized, interlaced GIFs and progressive JPEGs are not supported.
+- **Image formats:** Most JPG, PNG, and non-interlaced GIF images in EPUBs display correctly. GIF covers and thumbnails are supported; animated GIFs show their first frame. Damaged, oversized, interlaced GIFs are not supported. Progressive JPEGs show at full resolution on the X4 Pro and Metalio Plus when there is memory for them, and blurrier (decoded at 1/8 size) otherwise and on the X3/X4.
 - **Built-in reader fonts:** Chinese, Japanese, Korean, and Greek need a custom SD card font, and italics need one too; see [Supported Languages](#supported-languages).
 
 ---
