@@ -30,7 +30,7 @@ class BookSearchActivity final : public Activity {
   bool isReaderActivity() const override { return true; }
   bool allowPowerAsConfirmInReaderMode() const override { return true; }
 
-  static constexpr size_t MAX_HITS = 80;
+  static constexpr size_t MAX_HITS = 50;  // ~10 KB of snippets: the X3 has no PSRAM
 
  private:
   using UiApp = freeink::ui::FreeInkApp<20, 4>;
