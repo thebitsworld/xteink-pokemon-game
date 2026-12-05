@@ -188,9 +188,16 @@ const char* AiTaskName(AiTask t) {
     case AiTask::kExplain: return AiText("Explain", "Giải thích");
     case AiTask::kTranslate: return AiText("Translate", "Dịch");
     case AiTask::kSummarize: return AiText("Summarize", "Tóm tắt");
+    case AiTask::kRecap: return AiText("Recap the story so far", "Tóm tắt truyện đến đây");
+    case AiTask::kWhoWhat: return AiText("Who or what is this?", "Đây là ai, là gì?");
+    case AiTask::kMeaning: return AiText("Meaning in this sentence", "Nghĩa trong câu này");
+    case AiTask::kAskPage: return AiText("Ask about this page", "Hỏi về trang này");
+    case AiTask::kVocabulary: return AiText("Vocabulary on this page", "Từ vựng trang này");
     default: return AiText("Ask", "Hỏi");
     }
 }
+
+const std::string& AiLanguageName() { return g_langName; }
 
 std::string AiSystemPrompt() {
     // One prompt for every vendor (the voice prompt adds to it). No length limit: a cap such as "1 to 4 sentences"

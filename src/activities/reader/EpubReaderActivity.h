@@ -521,13 +521,20 @@ class EpubReaderActivity final : public Activity {
   void startClipSelection(const DictionaryClippingRequest* dictionaryRequest = nullptr,
                           bool ignoreInitialBackRelease = false);
 #if CROSSINK_AI
-  // Ask AI (reader drawer > More): a passage (picked with the clipping selection), this page, or the chapter so far.
+  // Ask AI (reader drawer > More): the story so far, this page (a question, a translation, its vocabulary), or a
+  // passage picked with the clipping selection (explain, translate, who or what, meaning in its sentence).
   int8_t pendingAiTask = -1;  // AiTask to ask once the clipping selection returns
   static constexpr int8_t kAiPassageMenu = 100;  // pendingAiTask: offer the Ask AI list for the selected passage
   void openAskAiMenu(bool returnToReaderMenu);
-  void openAiPassageMenu(std::string text);
-  void openAiAnswer(int task, const std::string& text);
+  void openAiPassageMenu(std::string text, int pageIdx);
+  void openAiQuestion(bool returnToReaderMenu);
+  void askAi(int task, const std::string& selection, int pageIdx, const std::string& question = std::string());
+#if CROSSINK_AI_VOICE
+  void openAiAssistant(const std::string& selection);
+#endif
+  void fillAiPlace(struct AiReadingPlace* place);
   std::string sectionPageText(int pageIdx);
+  std::string chapterTextUpTo(int lastPage, size_t maxBytes);
 #endif
 #if CROSSINK_TTS
   // Read aloud (Metalio Plus): the session and sentence logic are in ReadAloudReader; this is the glue to the page.

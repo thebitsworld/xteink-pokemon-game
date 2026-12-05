@@ -9,6 +9,7 @@
 
 #include "ai_json.h"
 #include "ai_proto.h"
+#include "ai_reader.h"
 #include "ai_tool_text.h"
 
 namespace {
@@ -455,8 +456,108 @@ void TestLanguage() {
     CHECK_EQ(std::string(AiTaskName(AiTask::kSummarize)), std::string("Tóm tắt"));
 }
 
+void TestReader() {
+    AiSetLanguage("English", "en-US", false);
+    CHECK_EQ(std::string(AiTaskName(AiTask::kRecap)), std::string("Recap the story so far"));
+    CHECK_EQ(std::string(AiTaskName(AiTask::kMeaning)), std::string("Meaning in this sentence"));
+
+    // Cuts land between words and on UTF-8 characters.
+    CHECK_EQ(AiHead("one two three", 9), std::string("one two"));
+    CHECK_EQ(AiTail("one two three", 9), std::string("three"));
+    CHECK_EQ(AiHead("short", 50), std::string("short"));
+    const std::string viet = "Tiếng Việt";  // "ế" is 3 bytes at 3..5
+    CHECK_EQ(AiHead("Tiếng", 4), std::string("Ti"));
+    CHECK_EQ(AiTail(viet, 6), std::string("Việt"));
+
+    AiReadingPlace place;
+    place.title = "Le Petit Prince";
+    place.author = "Antoine de Saint-Exupéry";
+    place.language = "fr";
+    place.chapter = "Chapitre IV";
+    place.contents = {"Chapitre I", "Chapitre II", "Chapitre III", "Chapitre IV"};
+    place.percent = 18;
+    place.page = 3;
+    place.pages = 7;
+    const std::string where = AiPlaceText(place);
+    CHECK(Has(where, "Book: \"Le Petit Prince\" by Antoine de Saint-Exupéry (language: fr)."));
+    CHECK(Has(where, "chapter \"Chapitre IV\", page 3 of 7 of the chapter, about 18% into the book."));
+    CHECK_EQ(AiPlaceText(AiReadingPlace()), std::string());
+
+    // Recap: the current chapter's end first, then the nearest earlier chapter's end, oldest text first in the prompt.
+    std::string chapter;
+    for (int i = 0; i < 2000; ++i) chapter += "word" + std::to_string(i % 10) + " ";
+    chapter += "LASTWORDS";
+    const std::string recap = AiRecapPrompt(place, chapter, {"nearest chapter END1", "older chapter END2"});
+    CHECK(Has(recap, "no spoilers"));
+    CHECK(Has(recap, "Answer in English"));
+    CHECK(Has(recap, "LASTWORDS"));
+    CHECK(Has(recap, "(its last part)"));
+    CHECK(Has(recap, "- Chapitre I\n- Chapitre II\n- Chapitre III\n- Chapitre IV\n"));
+    CHECK(Has(recap, "END1") && Has(recap, "END2"));
+    CHECK(recap.find("END2") < recap.find("END1"));
+    CHECK(recap.find("END1") < recap.find("LASTWORDS"));
+    CHECK(recap.size() < kAiRecapTextBytes + 3000);
+    CHECK_EQ(AiRecapEarlierRoom(100), kAiRecapTextBytes - 100);
+    CHECK_EQ(AiRecapEarlierRoom(50000), kAiRecapTextBytes - kAiRecapChapterBytes);
+    // Earlier text only fills the room left: a long earlier chapter keeps its end.
+    std::string longEarlier = "START ";
+    for (int i = 0; i < 3000; ++i) longEarlier += "abc ";
+    longEarlier += "TAIL";
+    const std::string recap2 = AiRecapPrompt(place, "short chapter", {longEarlier, "FAR"});
+    CHECK(Has(recap2, "TAIL") && !Has(recap2, "START") && !Has(recap2, "FAR"));
+    CHECK(!Has(recap2, "(its last part)"));
+    // Many contents titles: the last ones stay.
+    AiReadingPlace many = place;
+    many.contents.clear();
+    for (int i = 0; i < 400; ++i) many.contents.push_back("Chapter number " + std::to_string(i));
+    const std::string recap3 = AiRecapPrompt(many, "x", {});
+    CHECK(Has(recap3, "- ...\n") && Has(recap3, "Chapter number 399\n") && !Has(recap3, "Chapter number 3\n"));
+
+    // The sentence around a selection.
+    const std::string page = "He came in. \"Who is the fox?\" asked the little prince. The fox smiled! Then night fell";
+    CHECK_EQ(AiSentenceAround(page, "little prince"), std::string("\"Who is the fox?\" asked the little prince."));
+    CHECK_EQ(AiSentenceAround(page, "smiled"), std::string("The fox smiled!"));
+    CHECK_EQ(AiSentenceAround(page, "night"), std::string("Then night fell"));
+    CHECK_EQ(AiSentenceAround(page, "He"), std::string("He came in."));
+    CHECK_EQ(AiSentenceAround(page, "\"smiled, grinning"), std::string("The fox smiled!"));  // by its first word
+    CHECK_EQ(AiSentenceAround(page, "elephant"), std::string());
+    CHECK_EQ(AiSentenceAround("Il dit\xE2\x80\xA6 Elle rit. Fin", "rit"), std::string("Elle rit."));
+    CHECK_EQ(AiSentenceAround("First line\nsecond line here. Next", "here"), std::string("second line here."));
+    std::string run(3000, 'a');
+    run[1500] = ' ';
+    run.replace(1501, 3, "KEY");
+    CHECK(AiSentenceAround(run, "KEY").size() < 1100);
+
+    const std::string meaning = AiMeaningPrompt(place, "apprivoiser", "Viens jouer avec moi, il faut m'apprivoiser.");
+    CHECK(Has(meaning, "\"apprivoiser\""));
+    CHECK(Has(meaning, "IPA"));
+    CHECK(Has(meaning, "part of speech"));
+    CHECK(Has(meaning, "il faut m'apprivoiser."));
+
+    const std::string who = AiWhoWhatPrompt(place, "le renard", "C'est alors qu'apparut le renard.");
+    CHECK(Has(who, "who or what is \"le renard\""));
+    CHECK(Has(who, "no spoilers"));
+    CHECK(Has(who, "apparut le renard"));
+    CHECK(Has(who, "- Chapitre IV"));
+
+    const std::string ask = AiAskPagePrompt(place, "  Why is the rose proud? ", "page text", "chapter text");
+    CHECK(Has(ask, "The reader's question: Why is the rose proud?\n"));
+    CHECK(ask.find("chapter text") < ask.find("page text"));
+    CHECK(Has(ask, "no spoilers"));
+
+    const std::string vocab = AiVocabularyPrompt(place, "Les grandes personnes ne comprennent jamais rien.");
+    CHECK(Has(vocab, "\" - \""));
+    CHECK(Has(vocab, "no table"));
+    CHECK(Has(vocab, "comprennent jamais"));
+
+    AiSetLanguage("Vietnamese", "vi-VN", true);
+    CHECK(Has(AiVocabularyPrompt(place, "x"), "short meaning in Vietnamese"));
+    CHECK_EQ(std::string(AiTaskName(AiTask::kWhoWhat)), std::string("Đây là ai, là gì?"));
+}
+
 int main() {
     TestLanguage();  // leaves Vietnamese on, as the checks below expect
+    TestReader();    // so does this
     TestJson();
     TestKeys();
     TestRequests();

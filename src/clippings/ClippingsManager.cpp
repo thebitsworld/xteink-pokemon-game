@@ -113,7 +113,7 @@ bool formatKindleAddedOn(char* buf, const size_t bufSize) {
 
 bool ClippingsManager::saveClipping(const std::string& bookTitle, const std::string& author,
                                     const std::string& chapterTitle, const int pageNumber,
-                                    const std::string& selectedText) {
+                                    const std::string& selectedText, const size_t maxTextBytes) {
   FsFile file = Storage.open(CLIPPINGS_PATH, O_RDWR | O_CREAT | O_AT_END);
   if (!file) {
     LOG_ERR("CLIP", "Failed to open %s for append", CLIPPINGS_PATH);
@@ -131,9 +131,8 @@ bool ClippingsManager::saveClipping(const std::string& bookTitle, const std::str
   }
   location += "\n";
 
-  static constexpr size_t MAX_TEXT_BYTES = 2000;
   const size_t textLen = static_cast<size_t>(
-      utf8SafeTruncateBuffer(selectedText.data(), static_cast<int>(std::min(selectedText.size(), MAX_TEXT_BYTES))));
+      utf8SafeTruncateBuffer(selectedText.data(), static_cast<int>(std::min(selectedText.size(), maxTextBytes))));
   static constexpr char separator[] = "\n==========\n";
 
   std::string buffer;
