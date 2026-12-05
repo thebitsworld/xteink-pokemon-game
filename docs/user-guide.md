@@ -812,6 +812,16 @@ the book on, add a note, look a word up in your dictionary, start, pause or
 stop the Pomodoro timer (the same timer as Desk's Pomodoro page), list your
 books (all, being read, unread or finished) and open one by its title or its
 number in the list. A book opens once the assistant has finished speaking.
+It also sets alarms and reminders ("wake me at 6:30", "remind me in 20 minutes
+to take the tea out", "every weekday at 8"), lists them and cancels them (see
+[Desk: reminders and alarms](desk.md#reminders-and-alarms)). A note said with no
+book open goes into `/notes/voice-notes.md` on the SD card, under the date and
+time.
+
+**Interpret (Việt – English)**, the second chip at the top of the assistant
+screen, turns the session into a live interpreter: say something in Vietnamese
+and it says it in English, and the other way round. The screen shows the last
+words heard and their translation. Tap the chip again for the assistant.
 
 **Read aloud** (Metalio E-INK4 Plus) reads the book offline through the
 speaker, with voices from the `/voices/` folder on the SD card. Its voice,
