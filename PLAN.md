@@ -42,17 +42,16 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     Desk" -> Desk tiết kiệm pin, mỗi phút chờ light-sleep rồi khởi động lại vẽ phút mới (chỉ đổi số); bấm ngắn = Desk
     đầy đủ, giữ = tắt máy. Cắm cáp khi pin đầy giờ được nhận (pha sạc của chip sạc). Thử: đồng hồ chạy đúng phút,
     không nháy cả màn, pin tụt bao nhiêu mỗi giờ (`/.crosspoint/desk-battery.csv`).
+73. (máy) **Phần cứng Plus 14-17** (2026-12-05, trên main, chưa chạy trên máy): Cài đặt > Hệ thống > Thiết bị >
+    "Kiểu chờ" Ngủ nhẹ / **Ngủ sâu** (thức dậy, sáng màn, mở lại sách, hao pin qua đêm so với ngủ nhẹ) và "Tiết kiệm
+    điện CPU" (tắt mặc định; 80 MHz khi rảnh, đổi tốc độ PSRAM cùng lúc - xem có treo / hỏng trang không khi đọc,
+    quét thư viện, đọc to, USB Drive). Hai cờ build: `FREEINK_EPDIY_S31_PAIR_LUT` (bảng tra nhanh của PR #166, tốn
+    64 KB RAM trong) và `FREEINK_EPDIY_PCLK_BACKOFF` (hạ xung 20 -> 10 MHz khi thiếu dữ liệu quét). So sánh PR #166 /
+    #4277: metalio-e-ink4-plus.md "Pixel lookup, pixel clock, deep sleep, CPU clock".
 12. (máy) **Kiểm tra dài hạn**: PSRAM còn nguyên sau hàng trăm lần thức dậy từ chế độ chờ; lỗi SHA khi nối Wi-Fi WPA.
 
 ## D. Plus: phần cứng, độ bền
 
-14. [nhỏ] **Đọc PR FreeInk SDK #166** (bảng tra cặp điểm ảnh cho S31, hàng đợi dòng) và CrossPoint #4277 (Plus +
-    phóng to giao diện), so với EpdiyLcd của mình.
-15. [nhỏ] **Hạ xung 20 -> 12 MHz khi "line buffer underrun"** rồi tăng lại (mogo). Hiện chỉ đếm, ghi log và đẩy lại
-    một lần cùng xung; `epd_set_lcd_pixel_clock_MHz` có sẵn nhưng chưa ai gọi.
-16. [nhỏ] **Ngủ sâu thật trên S31**: hiện chỉ có chế độ chờ light-sleep rồi tắt máy; cần ép bật bộ nhớ RMT qua giấc
-    ngủ (Mikeung PATCHES.md #35) và đánh thức bằng ext1 từ INT của TCA9555.
-17. [vừa] **Chính sách xung CPU** của hãng (`power_policy_cpu.cc`, v2.0.86) - lần trước hạ xung khi rảnh làm treo máy.
 19. [lớn] **Game Boy trên Plus**: quét xung từng điểm ảnh (~30 lần/s ước tính).
 20. [nhỏ] **Sạc nhanh hơn** (dpReader có vẻ ghi chip sạc) - hiện cấm ghi chip sạc ngoài ngoại lệ OTG; chỉ làm nếu chủ
     dự án đồng ý.
