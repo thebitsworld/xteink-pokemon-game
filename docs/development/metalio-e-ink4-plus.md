@@ -155,6 +155,17 @@ cap, full diacritics, no greeting, CJK only romanised (the UI fonts have no CJK)
 - Gemini quotas: `gemini-flash-latest` answered 503 (overloaded) at times; `gemini-flash-lite-latest` worked. Live
   (voice) models are a separate list; flash-lite is not one.
 - Test builds (`CROSSINK_SERIAL_INPUT`) log each tool call and what xiaozhi heard and said (`[VDIAG]` lines).
+- **Device tools** (`AiDeviceTools` in `lib/AiCore`, the same list for xiaozhi MCP, Gemini Live and ChatGPT
+  Realtime; run on the app task by `AiAssistantActivity::runTool`, code in `aitools::` and the pure parts in
+  `lib/AiCore/ai_tool_text.*`): get_current_page, get_time, get_weather, get_selection, add_note, and since
+  feat/assistant-tools (5 December, not yet tried in a session) `lookup_word` (the dictionary the reader uses for
+  the last book, else any installed one; stem variants and alternate forms; the entry as ~700 bytes of plain
+  text), `pomodoro` (start with minutes / pause / stop / status of Desk's timer, now one shared instance
+  `desk::sharedPomodoro()` that keeps running when Desk closes - only Desk's page tells when a round ends),
+  `list_books` (filter all / reading / unread / finished, query, limit 20 up to 40; numbered lines with author,
+  progress and state; unread / finished stop after 4 s on a large library) and `open_book` (by title, folded and
+  scored by `AiTitleScore`, or by its number in the last list; opens once the answer has been spoken).
+  Integer arguments are taken as text too ("25").
 
 ### Panel VCOM (measured 2026-12-03; read from the BLE chip since feat/plus-vcom-ble-chip; the owner's chip V1.00 has no record)
 

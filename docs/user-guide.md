@@ -799,6 +799,12 @@ language. It needs your own Claude, Gemini or ChatGPT key, set in **Settings >
 System > AI**. On the Plus, Ask AI also offers "Talk to the assistant about this
 page", which opens the voice assistant.
 
+The voice assistant can also use the reader itself: ask it to read the page or
+the book on, add a note, look a word up in your dictionary, start, pause or
+stop the Pomodoro timer (the same timer as Desk's Pomodoro page), list your
+books (all, being read, unread or finished) and open one by its title or its
+number in the list. A book opens once the assistant has finished speaking.
+
 **Read aloud** (Metalio E-INK4 Plus) reads the book offline through the
 speaker, with voices from the `/voices/` folder on the SD card. Its voice,
 speed and highlight settings are in the same tab.

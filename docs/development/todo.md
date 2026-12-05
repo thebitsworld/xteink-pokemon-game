@@ -32,7 +32,8 @@ One list of what is left, gathered 2026-12-04 from CLAUDE.md, [inkdesk-backlog.m
 - [ ] Accelerometer (SC7A20H): shake to turn a page. Auto-rotate and the tilt page turn are done.
 - [ ] Refresh modes Clear / Balanced / Fast (today every partial push is GL16V and every clean GC16 48).
 - [ ] Game Boy on the Plus.
-- [ ] Voice assistant tools still answering "not available yet": dictionary, Pomodoro, list / open books.
+- [ ] Voice assistant tools done on branch feat/assistant-tools (dictionary, Pomodoro, list / open books): try
+      them in a real session on the unit (xiaozhi, Gemini Live, ChatGPT Realtime).
 - [ ] Owner to try: the virtual cover page (a never-opened book with a cover), the space bar's language name.
 - [ ] Plus UI: the Pokemon screens and Lua games were reviewed (x2 sprites and art, two-line grid rows, Lua apps on
       the X3/X4 font sizes); only 2048, Chess, Minesweeper, Solitaire, Sudoku and Wordle were opened on the unit -
