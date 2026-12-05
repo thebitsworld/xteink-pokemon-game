@@ -25,6 +25,7 @@
 #include "CrossPointState.h"
 #include "RecentBooksStore.h"
 #include "activities/home/BookActions.h"
+#include "clippings/NotesExport.h"
 #include "activities/home/RecentBookProgress.h"
 #include "activities/reader/EpubReaderUtils.h"
 #include "util/Dictionary.h"
@@ -588,7 +589,7 @@ bool saveVoiceNote(const std::string& text, const std::string& book) {
     minute = tod % 60;
   }
 #endif
-  Storage.mkdir("/notes");
+  Storage.mkdir(notesexport::NOTES_DIR);  // the books' notes live there too (NotesExport)
   std::string out;
   if (!Storage.exists(kVoiceNotesPath)) out = AiVoiceNotesHeader();
   out += AiVoiceNoteEntry(year, month, day, hour, minute, text, book);

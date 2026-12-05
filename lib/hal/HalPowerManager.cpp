@@ -95,6 +95,7 @@ struct PlusStandbyRecord {
   uint32_t deep;
   uint64_t sleepStartUs;
   uint64_t deadlineUs;
+  uint64_t alarmUs;  // xteink-pokemon: a reminder due then (RTC clock), 0 none: the deep standby wakes for it
 };
 static constexpr uint32_t PLUS_STANDBY_MAGIC = 0x50535442;
 RTC_NOINIT_ATTR static PlusStandbyRecord g_plusStandby;
@@ -327,6 +328,13 @@ static void plusDeepStandbySleep(const bool firstEntry) {
     const uint64_t now = esp_rtc_get_time_us();
     r = {PLUS_STANDBY_MAGIC, 0, 0, 0, 0, 0, 0, 0, 0, 1, now, 0};
     if (s_plusStandbyPowerOffS != 0) r.deadlineUs = now + static_cast<uint64_t>(s_plusStandbyPowerOffS) * 1000000ULL;
+    // A reminder within a day (PLAN 40): wake for it, and no power-off before it.
+    if (s_plusStandbyAlarmMs != 0 && s_plusStandbyAlarmMs <= 24ULL * 3600 * 1000) {
+      r.alarmUs = now + s_plusStandbyAlarmMs * 1000ULL;
+      if (r.deadlineUs != 0 && r.deadlineUs < r.alarmUs) {
+        r.deadlineUs = r.alarmUs + static_cast<uint64_t>(s_plusStandbyPowerOffS) * 1000000ULL;
+      }
+    }
   }
   const auto wakeNow = [&] {  // Power while parking: back as a Power wake, through the restart the light path uses
     r.result = 1;
@@ -362,8 +370,9 @@ static void plusDeepStandbySleep(const bool firstEntry) {
   esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);
 #endif
   const uint64_t now = esp_rtc_get_time_us();
-  if (r.deadlineUs != 0) {
-    const uint64_t leftUs = r.deadlineUs > now + 1000000ULL ? r.deadlineUs - now : 1000000ULL;
+  const uint64_t wakeAtUs = r.alarmUs != 0 && (r.deadlineUs == 0 || r.alarmUs < r.deadlineUs) ? r.alarmUs : r.deadlineUs;
+  if (wakeAtUs != 0) {
+    const uint64_t leftUs = wakeAtUs > now + 1000000ULL ? wakeAtUs - now : 1000000ULL;
     esp_sleep_enable_timer_wakeup(leftUs);
   }
   plus::setOutput(plus::PIN_CAM_SCREEN_POWER, false);
@@ -403,6 +412,11 @@ static void plusDeepStandbyBoot() {
     for (uint16_t i = 0; plus::readInputs(i) && !(i & plus::pinMask(plus::PIN_POWER_KEY)) && millis() - heldStart < 5000;)
       delay(20);
     r.heldMs = static_cast<uint32_t>(millis() - heldStart);
+    return;
+  }
+  if (r.alarmUs != 0 && now + 1000000ULL >= r.alarmUs) {
+    r.result = 5;  // a reminder: the boot goes on, as after Power, and shows it (plusStandbyWake)
+    r.alarmUs = 0;
     return;
   }
   if (cause == ESP_SLEEP_WAKEUP_TIMER || (r.deadlineUs != 0 && now + 1000000ULL >= r.deadlineUs)) {
