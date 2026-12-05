@@ -664,6 +664,15 @@ animation (`plusPageAnimation`, Plus only, default on).
   printed nothing for AT+PP=1. Next: put the earbuds through their case (power them off), connect, and watch the
   "[BTHS] ! I2S clock running, N ms after AT+PP=1" line; if a headset can refuse to stream, a "press play on the
   headphones" hint may be needed.
+  Tried the same night with the earbuds through their case (10 s closed, then worn): no clock either way - the chip's
+  own relink, `CHIPRESET` + connect, `CHIPRESET` + scan (the order of the clean run). BCLK stays high (`CMD:AUDIO PINS`:
+  0 edges, high every sample) after each of three `CMD:BTHS PLAY`. What still differs from the one clean run with a
+  log: there the chip answered AT+TX=1 with "AT+TX=0", then "SET MODE 2", and after AT+PP=1 "AT+AVRCP=2"; now it answers
+  "AT+TX=1", sends no "SET MODE 2" and nothing after AT+PP=1 - it seems to keep TX=1 across `CHIPRESET` and
+  AT+RX=2, and the headset seems to give HFP (SLC) but no AVRCP/A2DP. The 8 s clock watch never once saw a clock, so it
+  is not yet proven on a running clock either. Next ideas: another headset; the earbuds' pairing cleared and paired
+  fresh (scan + AT+CONNECT, no relink); EchoPoint flashed again to see whether it plays in this state (the owner saw
+  it refuse headphones in a book before).
 - **The S31's own Bluetooth** has BR/EDR and LE Audio in silicon (esp-idf `soc_caps.h` for esp32s31), but the prebuilt
   Arduino libs enable NimBLE only; A2DP there means a framework rebuild (Bluedroid) and much internal RAM. Not pursued.
 - **USB-C audio (built 2026-12-05, branch feat/usb-audio, not yet tried on a unit).** See "USB-C earbuds" below.
