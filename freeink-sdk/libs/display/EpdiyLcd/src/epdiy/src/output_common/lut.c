@@ -427,12 +427,88 @@ void IRAM_ATTR epd_apply_line_mask(uint8_t* buf, const uint8_t* mask, int len) {
     }
 }
 
+#if defined(CONFIG_IDF_TARGET_ESP32S31)
+// xteink-pokemon: the S31 pixel-pair lookup of FreeInk's epdiy fork (github.com/Free-Ink/epdiy, branch esp32s31, FreeInk SDK
+// PR #166; LGPL-3.0 like this copy). The 1K lookup does four byte loads per output byte, ~37 us per 1216-pixel row on the
+// S31; a 64K table indexed by two pixels at once (a little-endian 16-bit load of their difference bytes) halves the loads
+// (~21 us a row there). Used only when epdiy is initialized with EPD_LUT_64K (EpdiyLcd: FREEINK_EPDIY_S31_PAIR_LUT): the
+// table takes 64 KB of internal RAM. It is rebuilt from the 1K table before every phase, so its actions and the S31 bit
+// order (p0 in bits 7:6) are exactly those of lookup_pixels_in_VE_LUT; epd_pair_lookup_selftest() checks that.
+__attribute__((optimize("O3"))) void IRAM_ATTR epd_expand_1k_to_pairs_s31(uint8_t* lut) {
+    // The 1K table holds each action in the low byte of a 32-bit slot; take them out first, the expansion overwrites it.
+    uint8_t act[256];
+    for (int i = 0; i < 256; i++) act[i] = lut[i << 2] & 3;
+    // Entry (p1 << 8 | p0) = act(p0) << 2 | act(p1). One 256-byte row per p1, four entries a word: the first pixel's
+    // actions pre-shifted, the second's splatted into every byte.
+    uint32_t first[64];
+    for (int w = 0; w < 64; w++) {
+        first[w] = (uint32_t)act[4 * w] << 2 | (uint32_t)act[4 * w + 1] << 10 | (uint32_t)act[4 * w + 2] << 18
+            | (uint32_t)act[4 * w + 3] << 26;
+    }
+    uint32_t* lut32 = (uint32_t*)lut;
+    for (int p1 = 0; p1 < 256; p1++) {
+        const uint32_t splat = act[p1] * 0x01010101u;
+        uint32_t* row = lut32 + (p1 << 6);
+        for (int w = 0; w < 64; w++) row[w] = first[w] | splat;
+    }
+}
+
+static void IRAM_ATTR build_1ppB_pairs_s31(uint8_t* lut, const EpdWaveformPhases* phases, int frame) {
+    epd_build_1ppB_lut_1k(lut, phases, frame);
+    epd_expand_1k_to_pairs_s31(lut);
+}
+
+__attribute__((optimize("O3"))) void IRAM_ATTR epd_calc_epd_input_1ppB_pairs_s31(
+    const uint32_t* ld, uint8_t* epd_input, const uint8_t* conversion_lut, uint32_t epd_width
+) {
+    const uint16_t* pairs = (const uint16_t*)ld;
+    for (uint32_t j = 0; j < epd_width / 4; j++) {
+        epd_input[j] = (uint8_t)(conversion_lut[pairs[2 * j]] << 4 | conversion_lut[pairs[2 * j + 1]]);
+    }
+}
+
+bool epd_pair_lookup_selftest(void) {
+    // A 1K table with every action spread over the 256 entries, expanded; then every pair of the 4-pixel group (and its
+    // mirror in the other half) looked up both ways.
+    uint8_t* lut1k = heap_caps_aligned_calloc(16, 1, EPD_1PPB_LUT_1K_SIZE, MALLOC_CAP_INTERNAL);
+    uint8_t* lut64k = heap_caps_aligned_calloc(16, 1, 1 << 16, MALLOC_CAP_INTERNAL);
+    bool ok = lut1k != NULL && lut64k != NULL;
+    if (ok) {
+        for (int b = 0; b < 256; b++) lut1k[b * 4] = (uint8_t)((b * 7 + (b >> 5)) & 3);
+        memcpy(lut64k, lut1k, EPD_1PPB_LUT_1K_SIZE);
+        epd_expand_1k_to_pairs_s31(lut64k);
+        for (uint32_t p = 0; p < 0x10000u && ok; p++) {
+            uint32_t in[4];
+            in[0] = p | (p ^ 0x5AA5u) << 16;
+            in[1] = (p << 16) | (p >> 8 ^ 0x3Cu);
+            in[2] = in[0] ^ 0xFFFFFFFFu;
+            in[3] = in[1] * 2654435761u;
+            uint8_t fast[4], slow[4];
+            epd_calc_epd_input_1ppB_pairs_s31(in, fast, lut64k, 16);
+            for (int w = 0; w < 4; w++) slow[w] = lookup_pixels_in_VE_LUT(in[w], lut1k);
+            ok = memcmp(fast, slow, sizeof fast) == 0;
+        }
+    }
+    heap_caps_free(lut64k);
+    heap_caps_free(lut1k);
+    return ok;
+}
+#endif
+
 LutFunctionPair find_lut_functions(enum EpdDrawMode mode, uint32_t lut_size) {
     LutFunctionPair pair;
     pair.build_func = NULL;
     pair.lookup_func = NULL;
 
     if (mode & MODE_PACKING_1PPB_DIFFERENCE) {
+#if defined(CONFIG_IDF_TARGET_ESP32S31)
+        // xteink-pokemon: the pixel-pair lookup when epdiy was given the 64K table (EPD_LUT_64K).
+        if (!(mode & MODE_FORCE_NO_PIE) && lut_size >= 1 << 16) {
+            pair.build_func = &build_1ppB_pairs_s31;
+            pair.lookup_func = &epd_calc_epd_input_1ppB_pairs_s31;
+            return pair;
+        }
+#endif
         if (!(mode & MODE_FORCE_NO_PIE) && lut_size >= 1024) {
             pair.build_func = &epd_build_1ppB_lut_1k;
             pair.lookup_func = &calc_epd_input_1ppB_1k_S3_VE;

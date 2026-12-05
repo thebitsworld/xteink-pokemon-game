@@ -7,6 +7,7 @@
 #include <Utf8.h>
 #include <XmlParserUtils.h>
 
+#include <algorithm>
 #include <cctype>
 #include <cstring>
 
@@ -156,6 +157,16 @@ bool ContentOpfParser::appendItemIndexEntry(const ItemIndexEntry& entry) {
   itemIndexTail->entries[itemIndexTail->count++] = entry;
   ++itemIndexCount;
   return true;
+}
+
+bool ContentOpfParser::hasItemId(const uint64_t idHash, const size_t idLen) const {
+  // Runs while the manifest is still being read, before the chunks are sorted.
+  for (const auto* chunk = itemIndexHead; chunk; chunk = chunk->next) {
+    for (uint16_t i = 0; i < chunk->count; ++i) {
+      if (chunk->entries[i].idHash == idHash && chunk->entries[i].idLen == idLen) return true;
+    }
+  }
+  return false;
 }
 
 void ContentOpfParser::sortItemIndexChunks() {
@@ -512,6 +523,14 @@ void XMLCALL ContentOpfParser::startElement(void* userData, const XML_Char* name
       }
     }
 
+    // A repeated manifest id keeps its first item: the later one is ignored
+    // whole (spine lookups, stylesheets, cover and nav), instead of the spine
+    // resolving to whichever copy the index sort happened to put first.
+    if (self->tempItemStore && !itemId.empty() && self->hasItemId(fnvHash(itemId), itemId.size())) {
+      LOG_DBG("COF", "Ignoring duplicate manifest id '%s' (%s)", itemId.c_str(), href.c_str());
+      return;
+    }
+
     // Record index entry for fast lookup later
     if (self->tempItemStore) {
       ItemIndexEntry entry;
@@ -556,7 +575,8 @@ void XMLCALL ContentOpfParser::startElement(void* userData, const XML_Char* name
     }
 
     // Collect CSS files
-    if (self->collectCssFiles && mediaType == MEDIA_TYPE_CSS) {
+    if (self->collectCssFiles && mediaType == MEDIA_TYPE_CSS &&
+        std::find(self->cssFiles.begin(), self->cssFiles.end(), href) == self->cssFiles.end()) {
       self->cssFiles.push_back(href);
     }
 

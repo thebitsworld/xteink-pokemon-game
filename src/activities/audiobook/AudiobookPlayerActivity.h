@@ -29,6 +29,7 @@ class AudiobookPlayerActivity final : public Activity {
   unsigned long lastDrawMs = 0;
   uint32_t drawnSecond = UINT32_MAX;
   uint32_t drawnRevision = UINT32_MAX;
+  uint32_t drawnHeadsetGeneration = UINT32_MAX;  // the output row shows the headphones' retry rounds
   std::string coverPath;
   bool coverTried = false;
   std::string chapterName;  // the shown chapter's title, read in loop() (never from the render task)

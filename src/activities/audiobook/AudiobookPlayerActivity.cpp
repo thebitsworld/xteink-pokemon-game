@@ -145,7 +145,8 @@ void AudiobookPlayerActivity::loop() {
 
   // Redraw: state, chapter or settings at once, the time every few seconds.
   const uint32_t second = book.positionMs() / 1000;
-  if (book.revision() != drawnRevision || (second != drawnSecond && millis() - lastDrawMs >= REDRAW_EVERY_MS)) {
+  if (book.revision() != drawnRevision || plus_headset::generation() != drawnHeadsetGeneration ||
+      (second != drawnSecond && millis() - lastDrawMs >= REDRAW_EVERY_MS)) {
     requestUpdate();
   }
 
@@ -336,7 +337,9 @@ void AudiobookPlayerActivity::render(RenderLock&&) {
   }
   y += t.rowH;
 
-  if (plus_headset::connected()) {
+  if (plus_headset::retryRound() > 0) {
+    std::snprintf(text, sizeof(text), tr(STR_HS_RETRYING), plus_headset::retryRound(), plus_headset::maxRetryRounds());
+  } else if (plus_headset::connected()) {
     const plus_headset::Device device = plus_headset::current();
     std::snprintf(text, sizeof(text), "%s", device.name[0] ? device.name : device.address);
   } else {
@@ -386,6 +389,7 @@ void AudiobookPlayerActivity::render(RenderLock&&) {
   lastDrawMs = millis();
   drawnSecond = position / 1000;
   drawnRevision = revision;
+  drawnHeadsetGeneration = plus_headset::generation();
 }
 
 // ============================================================================ the lock screen

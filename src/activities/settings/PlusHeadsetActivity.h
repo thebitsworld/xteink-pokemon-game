@@ -13,7 +13,8 @@
 // Metalio Plus: Settings > System > Device > Sound output (src/platform/PlusHeadset, PlusUsbAudio). Where the sound
 // goes, back to the speaker, USB-C earbuds (CROSSINK_USB_AUDIO builds and the Plus simulator), a search for Bluetooth
 // headphones listing what it finds (tap one to connect), and forgetting the saved pair. The list follows both states
-// as they change; leaving the screen without a Bluetooth connection puts the chip back on the speaker.
+// as they change; leaving the screen without a Bluetooth connection puts the chip back on the speaker, unless retry
+// rounds run (shown as "retrying (n/5)"; "Use the speaker" cancels them).
 class PlusHeadsetActivity final : public Activity {
   using UiApp = freeink::ui::FreeInkApp<28, 4>;
 
@@ -47,7 +48,8 @@ class PlusHeadsetActivity final : public Activity {
   bool searched = false;
 
   char outputValue[40] = {};
-  char outputSubtitle[48] = {};
+  char outputSubtitle[96] = {};
+  char retryText[64] = {};
   char forgetLabel[64] = {};
   char usbValue[48] = {};
   char usbSubtitle[112] = {};

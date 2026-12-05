@@ -137,6 +137,7 @@ void AudiobookEngine::end() {
   while (taskAlive_.load() && millis() - start < STOP_WAIT_MS) delay(10);
   if (taskAlive_.load()) LOG_ERR("ABK", "The decode task did not stop");
   start = millis();
+  if (openerAlive_.load()) plusaudio::cancelOpen();  // it may be waiting for the headphones' retry rounds
   while (openerAlive_.load() && millis() - start < OPENER_WAIT_MS) delay(10);
   if (speakerReady_.load() && speakerOpened_) {
     plusaudio::playFlush();

@@ -38,22 +38,15 @@ is in git history (before 2026-10-08).
   (04055852c): Vietnamese tab labels spread evenly, starter prompt, day-first dates (STR_DATE_DAY_FIRST), FreeInkUI
   list values no longer squeeze labels (SDK edit), clear-cache text wraps. Local merged branches and worktrees removed;
   4 merged remote branches wait for the owner's OK to delete. FONTS_REPO_TOKEN added by the owner.
-- OPEN BUG (owner, 2026-12-05, v2.4.0 on the Plus): Bluetooth headphones CONNECT (the V1.00 chip answers mode 2:
-  scan, connect, music start), but Read aloud then fails with STR_TTS_ERR_OUTPUT ("Speaker not available"):
-  ReadAloudService gets false from `plusaudio::open()` or sees the output stall (no I2S progress). Suspects, from
-  EchoPoint's HalAudio (scratchpad copy gone; hva-org/echopoint feat/metalio-eink4-plus lib/hal/HalAudio.cpp): (1) we
-  judge the clock by RX blocks (`s_blocks` in IoTask, 1500 ms in mode 2) - EchoPoint probes TX (writes silence and
-  counts frames written), the chip may not feed RX in mode 2; (2) EchoPoint waits MUSIC_SETTLE after AT+PP=1 and creates
-  fresh I2S channels per stream "while the module clocks in its current mode"; (3) its wake steps when no clock: wait,
-  then mode 2 again + reconnect. EchoPoint's lead (keep the I2S channel open for the
-  whole session) is already how ReadAloudService works (one plusaudio::open per session). Next: a test build (`CROSSINK_SERIAL_INPUT`) with headphones connected, then read
-  aloud, read `[BTHS]` lines and PlusAudio's log ("open failed"/"no I2S clock"); then fix (likely TX-based clock check
-  in mode 2 + longer settle + the wake steps).
-- NEXT (2026-12-04 night, main, not pushed): Bluetooth headphones on the Plus built (9a8bba04e, owner's choice over
-  USB-C audio; 4G/camera "later"), not yet tried: flash a test build (`CROSSINK_SERIAL_INPUT`) and run
-  `CMD:BTHS SCAN` / `CMD:BTHS CONNECT <addr>` with real headphones; watch `[BTHS]` lines (does the V1.00 chip answer
-  mode 2? does I2S clock in mode 2?), then read aloud through them. Research for USB-C audio, 4G and the camera:
-  metalio-e-ink4-plus.md "Bluetooth headphones, USB-C audio, 4G, camera". Also on main since v2.3.1: nothing else.
+- 2026-12-05 night (branch fix/plus-bt-headphones-audio, merged into main and pushed; on the owner's Plus as a test build
+  plus-test-echo with our NVS): Bluetooth headphones PLAY. PlusHeadset now follows EchoPoint exactly (80525a657, with the
+  speaker-step fix): one AT+PP=1 per link, EchoPoint's wake steps 0/1/2 (look on BCLK, wait 1.5 s, headset mode +
+  AT+CONNECT), retry round = one EchoPoint try (speaker mode, headset mode, connect, wake steps), 5 rounds then the
+  speaker. On the unit: clock at round 5 and round 4 of the boot reconnect, owner heard the audiobook. Plays only when
+  the chip answers AT+CONNECT with "CONNECTING" right after the mode commands dropped a live link; its own relinks
+  never stream. EchoPoint counted 5 of 22. Headset names now kept (scan lines, relink line). Superseded experiments
+  (chip power reset rounds, answered-link-only) are in git history. Details: metalio-e-ink4-plus.md "Superseded the
+  same evening". This fixes the v2.4.0 "OPEN BUG" (headphones linked, no sound). Owner's NVS backup: C:/Users/quang/plus-backup/nvs-before-echopoint-2.bin.
 - State at the end of 2026-12-04: everything below is merged into main and pushed (no local-only branch has work
   left; feat/* branches are merged copies). The owner's Plus runs main with the RTC fix (flashed over COM7 on the
   first dev machine), Panel VCOM 1680 mV measured. Docs, site and CHANGELOG [Unreleased] were brought in line with
@@ -665,6 +658,10 @@ is in git history (before 2026-10-08).
     `chargerOtgWriteAllowed`, step plans, `chargerOtgRefusal`/`Running`/`ShouldStop`, host test in
     test_metalio_plus.cpp); BoardMetalioPlus `FREEINK_PLUS_CHARGER_OTG`: `chargerOtgOn/Off/OffAtBoot/StillAlone`
     through the one `chargerOtgWrite`.
+  - EpdiyLcd (2026-12-05, feat/plus-hw): lut.c/lut.h the S31 pixel-pair lookup (`epd_expand_1k_to_pairs_s31`,
+    `epd_calc_epd_input_1ppB_pairs_s31`, `epd_pair_lookup_selftest`, picked by EPD_LUT_64K; EpdiyLcd.cpp passes it only
+    with `FREEINK_EPDIY_S31_PAIR_LUT=1`); `include/EpdiyPclkBackoff.h` + EpdiyLcd.cpp pixel-clock backoff on scan
+    faults (`FREEINK_EPDIY_PCLK_BACKOFF=1`); rmt_compat.c forces the S31 RMT memory powered (Mikeung PATCHES.md #35).
   - `RefreshTimings` reports the last COMPLETED refresh with running `refreshes`/`skipped` counts (an
     overlapped refresh completes on the next call). Not an SDK file but related:
     `HalDisplay::displayBufferOverlapped`/`finishOverlapped` (SPI-locked shadow-free async refresh).
