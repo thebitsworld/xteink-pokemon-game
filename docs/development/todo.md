@@ -30,7 +30,6 @@ One list of what is left, gathered 2026-12-04 from CLAUDE.md, [inkdesk-backlog.m
 - [ ] Judge by ear: read-aloud stutter, answers read aloud; Vietnamese voices for read aloud.
 - [ ] Battery gauge (BQ27220) and charge current (CX25601N).
 - [ ] Accelerometer (SC7A20H): shake to turn a page. Auto-rotate and the tilt page turn are done.
-- [ ] Refresh modes Clear / Balanced / Fast (today every partial push is GL16V and every clean GC16 48).
 - [ ] Game Boy on the Plus.
 - [ ] Voice assistant tools still answering "not available yet": dictionary, Pomodoro, list / open books.
 - [ ] Owner to try: the virtual cover page (a never-opened book with a cover), the space bar's language name.
@@ -41,10 +40,8 @@ One list of what is left, gathered 2026-12-04 from CLAUDE.md, [inkdesk-backlog.m
 
 ## Features for every reader
 
-- [ ] Vietnamese: legacy TXT encodings (TCVN3, VNI, Windows-1258). Telex is done.
 - [ ] Highlights with notes exported to `/notes/*.md`; a Kindle `My Clippings.txt` export.
 - [ ] Two-device play for Lua apps over ESP-NOW (caro, xiangqi, tiến lên).
-- [ ] Faster Lua drawing.
 - [ ] From other Metalio firmwares: Kindle-style text weight, a sleep screen with clock and % read, OTA from a
       SHA-256 manifest, KOReader-compatible book IDs, progressive JPEG, OneDrive sync, books pushed through a web
       portal.
@@ -92,3 +89,10 @@ One list of what is left, gathered 2026-12-04 from CLAUDE.md, [inkdesk-backlog.m
 - Desk's PC page: the agent sends the fullest drives first and `disk_total`; the page shows "+N drives" for the rest.
 - Tests: X3 base smoke route on the Inkdex Settings; all host tests pass; every simulator env on our fork
   thebitsworld/crossink-simulator pinned at 5217ecc.
+
+## Dropped (owner, 2026-12-05)
+
+- 4G and the camera on the Plus (research kept in metalio-e-ink4-plus.md).
+- Refresh modes Clear / Balanced / Fast on the Plus.
+- Vietnamese legacy TXT encodings (TCVN3, VNI, Windows-1258).
+- Faster Lua drawing.
