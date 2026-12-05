@@ -14,6 +14,7 @@
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "platform/PlusUsbAudio.h"
 
 #if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
 #include <soc/reg_base.h>
@@ -106,6 +107,7 @@ void UsbDriveActivity::onEnter() {
   // Invalidate while FAT is still mounted. USB writes bypass firmware hooks,
   // and endUsbDrive() leaves the filesystem detached until the reboot.
   ImageFolderIndex::invalidate();
+  plus_usb_audio::stopForUsbDrive();  // the Plus's USB-C port: earbuds off, the drive takes the OTG controller
   if (!Storage.beginUsbDrive()) {
     LOG_ERR("USB", "Unable to start USB Drive");
     preparing = false;

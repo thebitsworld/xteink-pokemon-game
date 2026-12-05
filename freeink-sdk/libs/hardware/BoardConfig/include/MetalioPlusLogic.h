@@ -164,6 +164,129 @@ inline ChargerStep chargerStep(int32_t vbatMv, uint16_t vregMv, bool statKnown, 
           below && !discharging ? 2000u : 10000u};
 }
 
+// --- CX25601N OTG boost for USB-C audio (xteink-pokemon) ------------------------------
+// The owner's one exception (2026-12-05) to the read-only charger: the firmware may switch the charger's 5 V boost on
+// to power USB-C earbuds / a USB DAC from the port, and off again, as mzhBIT/MyPaperS31 does on this board (register
+// map and sequence from its docs/S31_USB_AUDIO.md and board file): charging, HIZ and the charger's I2C watchdog off,
+// OTG 5,040 mV / 1,000 mA, EN_OTG; back: EN_OTG off, the OTG limits and HIZ / watchdog as they were, charging on.
+// Only with no external power. CHARGER_OTG_FIELDS is the whole list of what may change: every write goes through
+// chargerOtgWriteAllowed() (BoardMetalioPlus chargerOtgWrite), read-modify-write of the masked bits only. Nothing
+// else of the charger (VREG, ICHG, IINDPM, BATFET, ...) and nothing of the gauge is ever written by it.
+constexpr uint8_t CHARGER_REG_OTG_I_LO = 0x0A;  // [7:4] OTG current limit code bits 3:0, 20 mA a step
+constexpr uint8_t CHARGER_REG_OTG_I_HI = 0x0B;  // [3:0] code bits 7:4
+constexpr uint8_t CHARGER_REG_OTG_V_LO = 0x0C;  // [7:6] OTG voltage code bits 1:0, 80 mV a step
+constexpr uint8_t CHARGER_REG_OTG_V_HI = 0x0D;  // [4:0] code bits 6:2
+constexpr uint8_t CHARGER_EN_OTG = 0x40;        // CTRL3 (0x18) bit 6; bit 0 there is the BATFET cut, never touched
+constexpr uint8_t CHARGER_VBUS_STAT_OTG = 7;    // STATUS1 VBUS_STAT while the boost runs
+constexpr uint16_t CHARGER_OTG_MV = 5040;
+constexpr uint16_t CHARGER_OTG_MA = 1000;
+
+struct ChargerField {
+  uint8_t reg;
+  uint8_t mask;
+};
+
+// Order = ChargerOtgSaved::regs.
+constexpr ChargerField CHARGER_OTG_FIELDS[] = {
+    {CHARGER_REG_OTG_I_LO, 0xF0},
+    {CHARGER_REG_OTG_I_HI, 0x0F},
+    {CHARGER_REG_OTG_V_LO, 0xC0},
+    {CHARGER_REG_OTG_V_HI, 0x1F},
+    {CHARGER_REG_CTRL1, CHARGER_EN_CHG | CHARGER_HIZ | CHARGER_WDT_MASK},
+    {CHARGER_REG_CTRL3, CHARGER_EN_OTG},
+};
+constexpr size_t CHARGER_OTG_FIELD_COUNT = sizeof(CHARGER_OTG_FIELDS) / sizeof(CHARGER_OTG_FIELDS[0]);
+
+// True only for a register of the list and a non-empty mask inside that register's field.
+constexpr bool chargerOtgWriteAllowed(uint8_t reg, uint8_t mask) {
+  for (size_t i = 0; i < CHARGER_OTG_FIELD_COUNT; ++i) {
+    if (CHARGER_OTG_FIELDS[i].reg == reg) return mask != 0 && (mask & static_cast<uint8_t>(~CHARGER_OTG_FIELDS[i].mask)) == 0;
+  }
+  return false;
+}
+
+constexpr uint8_t chargerMerge(uint8_t current, uint8_t mask, uint8_t bits) {
+  return static_cast<uint8_t>((current & static_cast<uint8_t>(~mask)) | (bits & mask));
+}
+
+struct ChargerWrite {
+  uint8_t reg;
+  uint8_t mask;
+  uint8_t bits;
+};
+
+// The six registers of CHARGER_OTG_FIELDS as read before the boost went on.
+struct ChargerOtgSaved {
+  uint8_t regs[CHARGER_OTG_FIELD_COUNT] = {};
+  bool valid = false;
+};
+
+constexpr size_t CHARGER_OTG_STEPS = 6;
+constexpr uint8_t chargerOtgCurrentCode(uint16_t ma) { return static_cast<uint8_t>(ma / 20); }
+constexpr uint8_t chargerOtgVoltageCode(uint16_t mv) { return static_cast<uint8_t>(mv / 80); }
+
+// Boost on, in order: charging (with HIZ and the I2C watchdog) off first, then the limits, then EN_OTG.
+inline void chargerOtgOnSteps(ChargerWrite out[CHARGER_OTG_STEPS]) {
+  const uint8_t i = chargerOtgCurrentCode(CHARGER_OTG_MA);
+  const uint8_t v = chargerOtgVoltageCode(CHARGER_OTG_MV);
+  out[0] = {CHARGER_REG_CTRL1, CHARGER_EN_CHG | CHARGER_HIZ | CHARGER_WDT_MASK, 0};
+  out[1] = {CHARGER_REG_OTG_I_LO, 0xF0, static_cast<uint8_t>((i & 0x0F) << 4)};
+  out[2] = {CHARGER_REG_OTG_I_HI, 0x0F, static_cast<uint8_t>((i >> 4) & 0x0F)};
+  out[3] = {CHARGER_REG_OTG_V_LO, 0xC0, static_cast<uint8_t>((v & 0x03) << 6)};
+  out[4] = {CHARGER_REG_OTG_V_HI, 0x1F, static_cast<uint8_t>((v >> 2) & 0x1F)};
+  out[5] = {CHARGER_REG_CTRL3, CHARGER_EN_OTG, CHARGER_EN_OTG};
+}
+
+// Boost off, in order: EN_OTG off first, the OTG limits as saved, then HIZ / watchdog as saved and charging on.
+inline void chargerOtgOffSteps(const ChargerOtgSaved& s, ChargerWrite out[CHARGER_OTG_STEPS]) {
+  out[0] = {CHARGER_REG_CTRL3, CHARGER_EN_OTG, 0};
+  for (size_t k = 0; k < 4; ++k) out[k + 1] = {CHARGER_OTG_FIELDS[k].reg, CHARGER_OTG_FIELDS[k].mask, s.regs[k]};
+  out[5] = {CHARGER_REG_CTRL1, CHARGER_EN_CHG | CHARGER_HIZ | CHARGER_WDT_MASK,
+            static_cast<uint8_t>((s.regs[4] & (CHARGER_HIZ | CHARGER_WDT_MASK)) | CHARGER_EN_CHG)};
+}
+
+// A boost found on at boot (the reader restarted with earbuds in): EN_OTG off and charging on; nothing saved survives
+// a reset, so the limits stay as they are (they only matter while EN_OTG is set).
+constexpr size_t CHARGER_OTG_BOOT_STEPS = 2;
+inline void chargerOtgBootOffSteps(ChargerWrite out[CHARGER_OTG_BOOT_STEPS]) {
+  out[0] = {CHARGER_REG_CTRL3, CHARGER_EN_OTG, 0};
+  out[1] = {CHARGER_REG_CTRL1, CHARGER_EN_CHG, CHARGER_EN_CHG};
+}
+
+enum class OtgRefusal : uint8_t {
+  None,
+  WrongPart,      // REG38 is not the CX25601N's part code
+  ExternalPower,  // VBUS_STAT reports an input, or a PC is on the serial port
+  Charging,       // the gauge reads charge current: a cable is in although VBUS_STAT reads 0
+  AlreadyOn,      // EN_OTG already set: not ours to take over
+};
+
+// Whether the boost may go on. hostLink: the chip's USB-Serial/JTAG sees a PC (start-of-frame packets). VBUS_STAT
+// alone is not enough on the Plus: it reads 0 with a cable in once DPDM detection is off, hence the gauge current.
+constexpr OtgRefusal chargerOtgRefusal(uint8_t part, uint8_t status1, uint8_t ctrl3, int32_t gaugeCurrentMa,
+                                       bool hostLink) {
+  return part != CHARGER_PART_INFO                 ? OtgRefusal::WrongPart
+         : vbusStatFromStatus1(status1) != 0 || hostLink ? OtgRefusal::ExternalPower
+         : gaugeCurrentMa != GAUGE_CURRENT_UNKNOWN && gaugeCurrentMa > GAUGE_CURRENT_DEADBAND_MA
+             ? OtgRefusal::Charging
+         : (ctrl3 & CHARGER_EN_OTG) != 0 ? OtgRefusal::AlreadyOn
+                                         : OtgRefusal::None;
+}
+
+// After EN_OTG: the boost counts as running only with EN_OTG read back and VBUS_STAT 7 (boosting) or 0 (this chip
+// may not report it); any other VBUS_STAT is an input source on the port.
+constexpr bool chargerOtgRunning(uint8_t status1, uint8_t ctrl3) {
+  return (ctrl3 & CHARGER_EN_OTG) != 0 &&
+         (vbusStatFromStatus1(status1) == CHARGER_VBUS_STAT_OTG || vbusStatFromStatus1(status1) == 0);
+}
+
+// While the boost runs (polled): stop at once when an input appears or the cell charges (a charger was plugged in).
+constexpr int32_t CHARGER_OTG_STOP_CHARGE_MA = 4 * GAUGE_CURRENT_DEADBAND_MA;
+constexpr bool chargerOtgShouldStop(bool statusRead, uint8_t status1, int32_t gaugeCurrentMa) {
+  return !statusRead || !(vbusStatFromStatus1(status1) == CHARGER_VBUS_STAT_OTG || vbusStatFromStatus1(status1) == 0) ||
+         (gaugeCurrentMa != GAUGE_CURRENT_UNKNOWN && gaugeCurrentMa > CHARGER_OTG_STOP_CHARGE_MA);
+}
+
 // --- BQ27220 data memory for the Plus cell ------------------------------------------
 // The vendor firmware never configures the gauge: it reads Voltage() (0x08) and
 // Current() (0x0C) only and maps 3,300-4,330 mV to 0-100% itself

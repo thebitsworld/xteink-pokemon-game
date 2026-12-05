@@ -18,6 +18,11 @@
 #ifndef FREEINK_PLUS_CHARGER_WRITE
 #define FREEINK_PLUS_CHARGER_WRITE 0
 #endif
+// xteink-pokemon: USB-C audio (the owner's one exception, 2026-12-05): the charger's OTG boost on and off, nothing else
+// (MetalioPlusLogic.h CHARGER_OTG_FIELDS). The image's stamp reads "charger=otg".
+#ifndef FREEINK_PLUS_CHARGER_OTG
+#define FREEINK_PLUS_CHARGER_OTG 0
+#endif
 // Charge current only (ICHG 480 mA, charger watchdog off), VREG left as the chip holds it.
 #ifndef FREEINK_PLUS_CHARGER_ICHG
 #define FREEINK_PLUS_CHARGER_ICHG 0
@@ -157,6 +162,34 @@ struct ChargerRegisters {
   uint8_t status1;        // 0x1E
 };
 bool readChargerRegisters(ChargerRegisters& out);
+
+#if FREEINK_PLUS_CHARGER_OTG
+// xteink-pokemon: the 5 V boost for USB-C earbuds (MetalioPlusLogic.h "CX25601N OTG boost"). Every charger write of
+// these goes through one function that checks chargerOtgWriteAllowed() and changes only the masked bits.
+enum class OtgResult : uint8_t {
+  On,             // boosting; `saved` holds what to put back
+  NoCharger,      // the charger or the gauge did not answer
+  WrongPart,      // not the CX25601N
+  ExternalPower,  // VBUS_STAT reports an input, or a PC is on the serial port
+  Charging,       // the cell is charging: a cable is in
+  AlreadyOn,      // EN_OTG was already set
+  WriteFailed,    // a write or its read-back failed (rolled back)
+  NoBoost,        // EN_OTG written but the charger does not report boosting (rolled back)
+};
+struct OtgDiag {
+  uint8_t status1 = 0, ctrl1 = 0, ctrl3 = 0;  // before (On: STATUS1 after)
+  int32_t currentMa = GAUGE_CURRENT_UNKNOWN;
+};
+// Checks (part, STATUS1, CTRL3, gauge current, `hostLink`), saves the six registers, then the boost-on steps; waits
+// 30 ms and checks the boost. A failure after the first write puts the saved values back.
+OtgResult chargerOtgOn(bool hostLink, ChargerOtgSaved& saved, OtgDiag& diag);
+// EN_OTG off, the saved limits back, charging on. Three tries; false when a write still failed.
+bool chargerOtgOff(const ChargerOtgSaved& saved);
+// At boot: a boost left on by a reset is switched off and charging enabled. True when it found one.
+bool chargerOtgOffAtBoot();
+// While boosting, every ~1 s: false = an input appeared or the cell charges (switch off now).
+bool chargerOtgStillAlone(OtgDiag& diag);
+#endif
 
 }  // namespace metalio_plus
 }  // namespace freeink

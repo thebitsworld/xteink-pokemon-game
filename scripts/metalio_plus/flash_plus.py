@@ -15,7 +15,7 @@ plus.py two-slots moves a unit to. Moving a unit off the vendor table stays with
 backup   reads the whole flash (16 MB) and writes BACKUP plus BACKUP.sha256 (sha256, the chip's MAC, the flash size),
          then verifies the flash against it. Take one before the first flash and keep it: restore writes it back.
 flash    checks the build before it opens the port: firmware.bin is an ESP32-S31 image with exactly one
-         "CROSSPOINT-BOARD-V1:metalio_plus;" tag and one "PLUS-WRITES:gauge=0;charger=0" stamp, it fits ota_0, and the
+         "CROSSPOINT-BOARD-V1:metalio_plus;" tag and one "PLUS-WRITES:gauge=0;charger=0" (or charger=otg, USB-C audio) stamp, it fits ota_0, and the
          build's partitions.bin is the two-slot table. On the chip it refuses unless the MAC matches the backup, the
          chip has no secure boot / flash encryption / secure download mode / USB disabled, and the table on the flash
          is byte for byte the build's. Then it writes the app into ota_0 and otadata (seq 1, VALID: boot ota_0), in
@@ -49,7 +49,9 @@ SECTOR = 0x1000
 OTA0, SLOT_BYTES = 0x10000, 0x7E0000  # partitions_metalio_plus.csv
 OTA_VALID = 2
 BOARD_TAG = b'CROSSPOINT-BOARD-V1:metalio_plus;'
-WRITES_STAMP = b'PLUS-WRITES:gauge=0;charger=0'
+# The charger is read-only, or (USB-C audio builds) writes only its OTG boost on/off (charger=otg, the owner's one
+# exception: MetalioPlusLogic.h CHARGER_OTG_FIELDS). The ';' after the value keeps "charger=0x"/"charger=otgx" out.
+WRITES_STAMPS = (b'PLUS-WRITES:gauge=0;charger=0;', b'PLUS-WRITES:gauge=0;charger=otg;')
 # RTC watchdog (from plus.py, measured 30/10): a firmware that armed it keeps it running in ROM download mode and it
 # resets the chip halfway through a long write. Cleared before every write.
 RTC_WDT_CONFIG0, RTC_WDT_WPROTECT, RTC_WDT_WKEY = 0x20801000, 0x20801018, 0x50D83AA1
@@ -144,8 +146,9 @@ def check_build(folder):
         raise Stop(f'firmware.bin: {len(app)} B does not fit ota_0 ({SLOT_BYTES} B)')
     if app.count(b'CROSSPOINT-BOARD-V1:') != 1 or BOARD_TAG not in app:
         raise Stop('firmware.bin: no single metalio_plus board tag')
-    if app.count(b'PLUS-WRITES:') != 1 or WRITES_STAMP not in app:
-        raise Stop(f'firmware.bin: no single {WRITES_STAMP.decode()} stamp (this tool flashes no gauge/charger writes)')
+    if app.count(b'PLUS-WRITES:') != 1 or not any(s in app for s in WRITES_STAMPS):
+        raise Stop('firmware.bin: no single PLUS-WRITES:gauge=0;charger=0 (or charger=otg) stamp '
+                   '(this tool flashes no other gauge/charger writes)')
     table = table_path.read_bytes()
     apps = []
     for i in range(0, TABLE_BYTES, 32):

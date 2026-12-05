@@ -17,6 +17,23 @@ namespace {
 constexpr fui::ActionId ACTION_ROW = 1;
 
 const char* deviceName(const plus_headset::Device& d) { return d.name[0] ? d.name : tr(STR_HS_UNNAMED); }
+
+const char* usbErrorText(plus_usb_audio::Error e) {
+  using E = plus_usb_audio::Error;
+  switch (e) {
+    case E::ExternalPower: return tr(STR_USBA_ERR_POWER);
+    case E::ChargerRefused: return tr(STR_USBA_ERR_CHARGER);
+    case E::UsbDriveBusy: return tr(STR_USBA_ERR_DRIVE);
+    case E::HostFailed: return tr(STR_USBA_ERR_HOST);
+    case E::NoDevice: return tr(STR_USBA_ERR_NODEVICE);
+    case E::NotAudio: return tr(STR_USBA_ERR_NOTAUDIO);
+    case E::Unsupported: return tr(STR_USBA_ERR_FORMAT);
+    case E::DeviceError: return tr(STR_USBA_ERR_DEVICE);
+    case E::Unplugged: return tr(STR_USBA_ERR_UNPLUGGED);
+    case E::PowerLost: return tr(STR_USBA_ERR_POWERLOST);
+    default: return tr(STR_USBA_NOTE);
+  }
+}
 }  // namespace
 
 PlusHeadsetActivity::PlusHeadsetActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -37,7 +54,44 @@ void PlusHeadsetActivity::onExit() {
   Activity::onExit();
 }
 
+// The USB-C row's value and subtitle; `active` when the USB session is up or on its way (sound not on Bluetooth).
+void PlusHeadsetActivity::describeUsb(bool& active) {
+  using S = plus_usb_audio::State;
+  seenUsbGeneration = plus_usb_audio::generation();
+  const S st = plus_usb_audio::state();
+  active = st == S::Starting || st == S::Waiting || st == S::Playing || st == S::Stopping;
+  usbValue[0] = 0;
+  switch (st) {
+    case S::Starting:
+      std::snprintf(usbSubtitle, sizeof(usbSubtitle), "%s", tr(STR_USBA_STARTING));
+      break;
+    case S::Waiting:
+      std::snprintf(usbSubtitle, sizeof(usbSubtitle), "%s", tr(STR_USBA_WAITING));
+      break;
+    case S::Stopping:
+      std::snprintf(usbSubtitle, sizeof(usbSubtitle), "%s", tr(STR_USBA_STOPPING));
+      break;
+    case S::Playing: {
+      const plus_usb_audio::Info i = plus_usb_audio::info();
+      std::snprintf(usbValue, sizeof(usbValue), "%s", tr(STR_USBA_PLAYING));
+      std::snprintf(usbSubtitle, sizeof(usbSubtitle), tr(STR_USBA_FORMAT), static_cast<unsigned>(i.rate),
+                    static_cast<unsigned>(i.bits), static_cast<unsigned>(i.channels));
+      break;
+    }
+    case S::Failed:
+      std::snprintf(usbValue, sizeof(usbValue), "%s", tr(STR_USBA_TAP));
+      std::snprintf(usbSubtitle, sizeof(usbSubtitle), "%s", usbErrorText(plus_usb_audio::error()));
+      break;
+    default:
+      std::snprintf(usbValue, sizeof(usbValue), "%s", tr(STR_USBA_TAP));
+      std::snprintf(usbSubtitle, sizeof(usbSubtitle), "%s", tr(STR_USBA_NOTE));
+      break;
+  }
+}
+
 void PlusHeadsetActivity::rebuildRows() {
+  bool usbActive = false;
+  if (plus_usb_audio::available()) describeUsb(usbActive);
   seenGeneration = plus_headset::generation();
   const plus_headset::Link link = plus_headset::link();
   hasSaved = plus_headset::saved(savedDevice);
@@ -68,6 +122,12 @@ void PlusHeadsetActivity::rebuildRows() {
       status = tr(STR_HS_NOTE);
       break;
   }
+  if (usbActive) {
+    const plus_usb_audio::Info i = plus_usb_audio::info();
+    std::snprintf(outputValue, sizeof(outputValue), "%s",
+                  plus_usb_audio::state() == plus_usb_audio::State::Playing && i.name[0] ? i.name : tr(STR_USBA_ROW));
+    status = usbSubtitle;
+  }
   std::snprintf(outputSubtitle, sizeof(outputSubtitle), "%s", status);
 
   rowCount = 0;
@@ -82,10 +142,11 @@ void PlusHeadsetActivity::rebuildRows() {
     ++rowCount;
   };
   add(RowKind::Output, tr(STR_HS_OUTPUT), outputValue, outputSubtitle);
-  if (link == plus_headset::Link::Connected || link == plus_headset::Link::Connecting ||
+  if (usbActive || link == plus_headset::Link::Connected || link == plus_headset::Link::Connecting ||
       link == plus_headset::Link::Ready || link == plus_headset::Link::Scanning) {
     add(RowKind::Speaker, tr(STR_HS_USE_SPEAKER), nullptr, nullptr);
   }
+  if (plus_usb_audio::available()) add(RowKind::UsbC, tr(STR_USBA_ROW), usbValue, usbSubtitle);
   const bool scanning = link == plus_headset::Link::Scanning;
   const char* searchSubtitle = scanning ? tr(STR_HS_SEARCHING)
                                : (searched && foundCount == 0 && link == plus_headset::Link::Ready)
@@ -113,13 +174,26 @@ void PlusHeadsetActivity::activate(const int row) {
   selectedIndex = row;
   switch (kinds[row]) {
     case RowKind::Speaker:
+      plus_usb_audio::stop();
       plus_headset::useSpeaker();
       break;
+    case RowKind::UsbC: {
+      using S = plus_usb_audio::State;
+      const S st = plus_usb_audio::state();
+      if (st == S::Off || st == S::Failed) {
+        plus_usb_audio::start();  // Bluetooth headphones go back to the speaker first
+      } else {
+        plus_usb_audio::stop();
+      }
+      break;
+    }
     case RowKind::Search:
       searched = true;
+      plus_usb_audio::stop();  // another output chosen: USB-C earbuds off
       plus_headset::startScan();
       break;
     case RowKind::Device: {
+      plus_usb_audio::stop();
       int deviceIndex = 0;
       for (int i = 0; i < row; ++i) deviceIndex += kinds[i] == RowKind::Device ? 1 : 0;
       if (deviceIndex < foundCount) plus_headset::connect(found[deviceIndex]);
@@ -142,7 +216,7 @@ void PlusHeadsetActivity::onRowEvent(const fui::ActionEvent& event, void* user) 
 }
 
 void PlusHeadsetActivity::loop() {
-  if (plus_headset::generation() != seenGeneration) {
+  if (plus_headset::generation() != seenGeneration || plus_usb_audio::generation() != seenUsbGeneration) {
     rebuildRows();
     requestUpdate();
   }

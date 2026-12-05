@@ -44,7 +44,8 @@
   const auto inputPresent = [] {
     uint8_t status = 0;
     return !plus::readRegister8(plus::CHARGER_ADDR, plus::CHARGER_REG_STATUS1, status) ||
-           plus::vbusStatFromStatus1(status) != 0;
+           (plus::vbusStatFromStatus1(status) != 0 &&
+           plus::vbusStatFromStatus1(status) != plus::CHARGER_VBUS_STAT_OTG);  // 7: our own boost (USB-C audio)
   };
   LOG_INF("PWR", "Plus: USB holds the unit up; awake with the panel off until Power or unplug");
   while (powerDown()) delay(20);  // the press that asked for sleep
@@ -63,7 +64,8 @@ static bool plusUsbInputPresent() {
   namespace plus = freeink::metalio_plus;
   uint8_t status = 0;
   return !plus::readRegister8(plus::CHARGER_ADDR, plus::CHARGER_REG_STATUS1, status) ||
-         plus::vbusStatFromStatus1(status) != 0;
+         (plus::vbusStatFromStatus1(status) != 0 &&
+           plus::vbusStatFromStatus1(status) != plus::CHARGER_VBUS_STAT_OTG);  // 7: our own boost (USB-C audio)
 }
 
 // xteink-pokemon: light-sleep standby on battery, after inkdesk-metalio's metalio_standby.cc (CloudZao v2.0.83
@@ -315,6 +317,19 @@ bool plusUsbRouteToOtg() {
   delay(100);
   plusSystemRestart();
 }
+
+bool plusUsbRouteToOtgHost() {
+  constexpr auto ANA_SW = GPIO_NUM_36;
+  gpio_hold_dis(ANA_SW);  // held high by plusUsbSwitchToSerial
+  gpio_set_level(ANA_SW, 0);
+  esp_rom_delay_us(50);
+  const int level = gpio_get_level(ANA_SW);
+  gpio_hold_en(ANA_SW);
+  delay(20);
+  return level == 0;
+}
+
+void plusUsbRouteHostBackToSerial() { plusUsbSwitchToSerial(); }
 
 static void plusStandbyBoot() {
   plusUsbSwitchToSerial();

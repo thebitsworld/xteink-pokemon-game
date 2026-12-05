@@ -293,7 +293,8 @@ jobs:
           test "$(grep -a -o 'CROSSPOINT-BOARD-V1:[^;]*;' "$out/firmware-metalio-plus.bin" | sort -u)" = 'CROSSPOINT-BOARD-V1:metalio_plus;'
           test "$(grep -a -o 'CROSSPOINT-BOARD-V1:' "$out/firmware-metalio-plus.bin" | wc -l)" = 1
           test "$(grep -a -o 'PLUS-WRITES:' "$out/firmware-metalio-plus.bin" | wc -l)" = 1
-          grep -q -a -F 'PLUS-WRITES:gauge=0;charger=0' "$out/firmware-metalio-plus.bin"
+          # Charger read-only, or only its OTG boost switched (USB-C audio, charger=otg: the owner's one exception).
+          grep -q -a -E 'PLUS-WRITES:gauge=0;charger=(0|otg);' "$out/firmware-metalio-plus.bin"
           mkdir -p plus-dist
           cp "$out/firmware-metalio-plus.bin" plus-dist/firmware-metalio-plus.bin
           cp "$out/bootloader.bin" plus-dist/metalio-plus-bootloader.bin

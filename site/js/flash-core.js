@@ -55,7 +55,8 @@ export const PLUS = {
   otadata: 0xd000,
   app: 0x10000,
   slotBytes: 0x7e0000,
-  writesStamp: 'PLUS-WRITES:gauge=0;charger=0',
+  // Charger read-only, or (USB-C audio builds) only its OTG boost switched on and off: the owner's one exception.
+  writesStamps: ['PLUS-WRITES:gauge=0;charger=0;', 'PLUS-WRITES:gauge=0;charger=otg;'],
   // RTC watchdog: a firmware that armed it keeps it running in ROM download mode, where it resets the chip
   // halfway through a long write (scripts/metalio_plus/flash_plus.py). Cleared before every write.
   rtcWdt: { config0: 0x20801000, wprotect: 0x20801018, wkey: 0x50d83aa1 },
@@ -142,8 +143,9 @@ export function checkAppImage(image, device, slotBytes = null) {
       warnings.push('The firmware has no board tag, so it cannot be checked against your model. Make sure you picked the right file.');
     }
   }
-  if (device.family === 'metalio' && countBytes(image, PLUS.writesStamp) !== 1) {
-    errors.push(`The firmware lacks the "${PLUS.writesStamp}" stamp this flasher requires.`);
+  if (device.family === 'metalio' &&
+      (countBytes(image, 'PLUS-WRITES:') !== 1 || !PLUS.writesStamps.some((s) => countBytes(image, s) === 1))) {
+    errors.push('The firmware lacks the "PLUS-WRITES:gauge=0;charger=0" (or charger=otg) stamp this flasher requires.');
   }
   return { errors, warnings };
 }

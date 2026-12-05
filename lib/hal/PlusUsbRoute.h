@@ -14,4 +14,10 @@ bool plusUsbRouteToOtg();
 // as esp_restart() leaves the S31's USB-Serial/JTAG enumerated but not answering.
 [[noreturn]] void plusUsbRouteToSerialAndRestart();
 
+// USB-C audio (xteink-pokemon, src/platform/PlusUsbAudio): the cable to the OTG controller for IDF's USB host, no
+// TinyUSB, no restart; and back to the serial port. The serial console is gone in between. Returns false if the
+// switch did not read back low.
+bool plusUsbRouteToOtgHost();
+void plusUsbRouteHostBackToSerial();
+
 #endif

@@ -631,6 +631,108 @@ bool startBatteryGuard() {
 }
 #endif
 
+#if FREEINK_PLUS_CHARGER_OTG
+// xteink-pokemon: USB-C audio's boost. The ONLY charger write path of this build: whitelisted register and mask
+// (chargerOtgWriteAllowed), read-modify-write of the masked bits, read back.
+static bool chargerOtgWrite(const ChargerWrite& w) {
+  if (!chargerOtgWriteAllowed(w.reg, w.mask)) {
+    ESP_LOGE(TAG, "charger write refused: reg 0x%02x mask 0x%02x", w.reg, w.mask);
+    return false;
+  }
+  std::lock_guard<std::recursive_mutex> guard(i2cLock());
+  uint8_t cur = 0;
+  if (!readRegister8(CHARGER_ADDR, w.reg, cur)) return false;
+  const uint8_t next = chargerMerge(cur, w.mask, w.bits);
+  if (next != cur && !writeRegister8(CHARGER_ADDR, w.reg, next)) return false;
+  uint8_t back = 0;
+  return readRegister8(CHARGER_ADDR, w.reg, back) && (back & w.mask) == (next & w.mask);
+}
+
+static int32_t gaugeCurrentMa() {
+  uint8_t c[2] = {};
+  return readRegisters(BQ27220_ADDR, BQ27220_CURRENT, c, 2) ? static_cast<int16_t>(c[0] | (c[1] << 8))
+                                                             : GAUGE_CURRENT_UNKNOWN;
+}
+
+bool chargerOtgOff(const ChargerOtgSaved& saved) {
+  ChargerWrite steps[CHARGER_OTG_STEPS];
+  chargerOtgOffSteps(saved, steps);
+  for (int attempt = 0; attempt < 3; ++attempt) {
+    bool ok = true;
+    for (const auto& w : steps) ok = chargerOtgWrite(w) && ok;  // every step tried, EN_OTG first
+    if (ok) {
+      ESP_LOGI(TAG, "charger: OTG boost off, charging on");
+      return true;
+    }
+    vTaskDelay(pdMS_TO_TICKS(10));
+  }
+  ESP_LOGE(TAG, "charger: OTG off incomplete");
+  return false;
+}
+
+OtgResult chargerOtgOn(bool hostLink, ChargerOtgSaved& saved, OtgDiag& diag) {
+  saved = ChargerOtgSaved{};
+  diag = OtgDiag{};
+  std::lock_guard<std::recursive_mutex> guard(i2cLock());
+  uint8_t part = 0;
+  if (!readRegister8(CHARGER_ADDR, CHARGER_REG_PART_INFO, part) ||
+      !readRegister8(CHARGER_ADDR, CHARGER_REG_STATUS1, diag.status1) ||
+      !readRegister8(CHARGER_ADDR, CHARGER_REG_CTRL1, diag.ctrl1) ||
+      !readRegister8(CHARGER_ADDR, CHARGER_REG_CTRL3, diag.ctrl3)) {
+    return OtgResult::NoCharger;
+  }
+  diag.currentMa = gaugeCurrentMa();
+  switch (chargerOtgRefusal(part, diag.status1, diag.ctrl3, diag.currentMa, hostLink)) {
+    case OtgRefusal::WrongPart: return OtgResult::WrongPart;
+    case OtgRefusal::ExternalPower: return OtgResult::ExternalPower;
+    case OtgRefusal::Charging: return OtgResult::Charging;
+    case OtgRefusal::AlreadyOn: return OtgResult::AlreadyOn;
+    case OtgRefusal::None: break;
+  }
+  for (size_t i = 0; i < CHARGER_OTG_FIELD_COUNT; ++i) {
+    if (!readRegister8(CHARGER_ADDR, CHARGER_OTG_FIELDS[i].reg, saved.regs[i])) return OtgResult::NoCharger;
+  }
+  saved.valid = true;  // all of the rollback is known before the first write
+  ChargerWrite steps[CHARGER_OTG_STEPS];
+  chargerOtgOnSteps(steps);
+  for (const auto& w : steps) {
+    if (!chargerOtgWrite(w)) {
+      chargerOtgOff(saved);
+      return OtgResult::WriteFailed;
+    }
+  }
+  vTaskDelay(pdMS_TO_TICKS(30));
+  uint8_t status1 = 0, ctrl3 = 0;
+  const bool read = readRegister8(CHARGER_ADDR, CHARGER_REG_STATUS1, status1) &&
+                    readRegister8(CHARGER_ADDR, CHARGER_REG_CTRL3, ctrl3);
+  diag.status1 = status1;
+  if (!read || !chargerOtgRunning(status1, ctrl3)) {
+    ESP_LOGW(TAG, "charger: no boost after EN_OTG (STATUS1 0x%02x CTRL3 0x%02x)", status1, ctrl3);
+    chargerOtgOff(saved);
+    return OtgResult::NoBoost;
+  }
+  ESP_LOGI(TAG, "charger: OTG boost on, %u mV / %u mA (STATUS1 0x%02x)", CHARGER_OTG_MV, CHARGER_OTG_MA, status1);
+  return OtgResult::On;
+}
+
+bool chargerOtgOffAtBoot() {
+  uint8_t ctrl3 = 0;
+  if (!readRegister8(CHARGER_ADDR, CHARGER_REG_CTRL3, ctrl3) || !(ctrl3 & CHARGER_EN_OTG)) return false;
+  ChargerWrite steps[CHARGER_OTG_BOOT_STEPS];
+  chargerOtgBootOffSteps(steps);
+  bool ok = true;
+  for (const auto& w : steps) ok = chargerOtgWrite(w) && ok;
+  ESP_LOGW(TAG, "charger: OTG boost left on by a reset: %s", ok ? "off, charging on" : "switch-off FAILED");
+  return true;
+}
+
+bool chargerOtgStillAlone(OtgDiag& diag) {
+  const bool read = readRegister8(CHARGER_ADDR, CHARGER_REG_STATUS1, diag.status1);
+  diag.currentMa = gaugeCurrentMa();
+  return !chargerOtgShouldStop(read, diag.status1, diag.currentMa);
+}
+#endif
+
 bool readChargerRegisters(ChargerRegisters& out) {
   return readRegisters(CHARGER_ADDR, 0x02, out.ichgIindpm, sizeof(out.ichgIindpm)) &&
          readRegisters(CHARGER_ADDR, 0x14, out.ctrl, sizeof(out.ctrl)) &&
