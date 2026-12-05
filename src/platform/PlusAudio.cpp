@@ -577,8 +577,8 @@ bool OpenLocked(bool& waitForRounds) {
     }
     esp_err_t err = OpenOnce();
     if (err == ESP_ERR_TIMEOUT && headset) {
-        // The headset's play state was "paused" (AT+PP=1 toggles it): PlusHeadset sends it once more if the pins
-        // still show no clock, then one more try.
+        // No clock yet: PlusHeadset runs EchoPoint's wake steps (wait, then drop the link and connect again) unless
+        // they run already; one more try here, then open() waits while PlusHeadset still tries.
         Teardown();
         ESP_LOGW(TAG, "headphones: no I2S clock, asking for play");
         plus_headset::ensureClock();

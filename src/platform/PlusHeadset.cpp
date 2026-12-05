@@ -52,22 +52,18 @@ bt_uart::Session* s_port = nullptr;
 int64_t s_lastModeUs = 0;    // the last mode command; the chip ignores a switch sooner than MODE_GAP_MS after it
 int64_t s_deadlineUs = 0;    // of the running scan or connect
 bool s_musicSent = false;    // AT+PP=1 toggles: once per link, a second one pauses the stream
-int64_t s_clockCheckUs = 0;  // when to look for the I2S clock after an AT+PP=1; 0 = no check due
-int s_playToggles = 0;       // AT+PP=1 sent again on this link to start the clock
 bool s_mode2Ack = false, s_mode1Ack = false;
-// Only a link the chip makes for our AT+CONNECT plays: in 22 tries with EchoPoint on the owner's unit (2026-12-05)
-// every link that played began with the chip answering AT+CONNECT with "CONNECTING"; every link the chip made by
-// itself ("RECONNECT DEVICE NAME", then "CONNECT SUCCESS" with AT+CONNECT unanswered) stayed without an I2S clock.
-bool s_connectSent = false;      // AT+CONNECT went out on this attempt
-bool s_connectAnswered = false;  // and the chip answered "CONNECTING"
-int64_t s_answerDueUs = 0;       // "CONNECTING" must come by then, else the next round; 0 = not waiting
-constexpr int kConnectAnswerMs = 4000;
+bool s_roundSpeakerStep = false;  // a round's speaker step runs: a link now is not one to play on (EchoPoint: output
+                                  // is the speaker then, and it ignores a link)
+int s_wakeStep = -1;            // EchoPoint's wake step running (0-2), -1 = none
+int64_t s_wakeCheckUs = 0;      // when the step looks for the clock
+int64_t s_wakeDeadlineUs = 0;   // until when the step waits for a ready headset
 
-// Retries (owner's choice, 2026-12-05): the chip clocks I2S for a headset only some of the time (EchoPoint: 5 of 22).
-// While headphones are wanted (connect() or the boot reconnect until useSpeaker(), forget(), a scan or giving up), a
-// link that fails, that the chip made by itself, or that stays without a clock starts a round: EchoPoint's wake step
-// 2 - the headset-mode commands again (they drop the chip's link) and AT+CONNECT. No chip power reset (it never
-// linked). At most kMaxRetryRounds rounds, counted afresh after each clock seen; then back to the speaker.
+// Retries (owner's choice, 2026-12-05): the chip clocks I2S for a headset only some of the time (EchoPoint: 5 of 22
+// tries, each a speaker -> headphones switch and its wake steps). While headphones are wanted (connect() or the boot
+// reconnect until useSpeaker(), forget(), a scan or giving up), a link that fails or whose wake steps end without a
+// clock starts a round = one such EchoPoint try: speaker mode, headset mode, AT+CONNECT, the wake steps. At most
+// kMaxRetryRounds rounds, counted afresh after each clock seen; then back to the speaker.
 constexpr int kMaxRetryRounds = 5;
 constexpr int kRoundGapMs = 500;
 std::atomic<bool> s_want{false};         // headphones wanted: failures start rounds
@@ -143,54 +139,93 @@ void disconnectedToSpeaker();
 void pump(int ms);
 void linkFailed(const char* why);
 
-// The chip clocks I2S in mode 2 only while the headset's A2DP stream plays, and AT+PP=1 toggles play/pause: on the
-// owner's unit (2026-12-05) AT+PP=1 sent every ~6 s turned BCLK on, off, on. Where a link starts (playing or paused)
-// varies, so after each AT+PP=1 the clock is looked for every second for kClockWaitMs, and only then is AT+PP=1 sent
-// again: sent every 1.5 s it never started.
-constexpr int kClockStepMs = 1000;
-constexpr int kClockWaitMs = 8000;
-constexpr int kMaxPlayToggles = 2;
+// As EchoPoint (hva-org/echopoint plus-2.2.0-echo.2, lib/hal/HalAudio.cpp), the only firmware heard playing on the
+// owner's unit: AT+PP=1 once per link, on "CONNECT SUCCESS" (it toggles play/pause; EchoPoint never sends a lone one),
+// then its wake steps (pollWake): step 0 looks for the clock once the headset is ready (linked, AT+PP=1 sent
+// kMusicSettleMs ago); step 1 waits kWakeCheckMs and looks again; step 2 drops the link (the headset-mode commands
+// again) and connects, waits for the new link (up to kWakeReconnectMs) and looks again; no clock then = this try
+// failed. Every EchoPoint success on the unit came at step 2.
+constexpr int kMusicSettleMs = 300;
+constexpr int kWakeCheckMs = 1500;
+constexpr int kWakeReadyMs = 10000;
+constexpr int kWakeReconnectMs = 25000;
+
+void doConnect(const Device& device);
 
 void sendPlay() {
   send(btmod::CMD_MUSIC_START);
   s_musicSent = true;
   s_musicAtUs.store(nowUs());
-  s_clockCheckUs = nowUs() + int64_t(kClockStepMs) * 1000;
+}
+
+void startWake() {
+  if (s_wakeStep >= 0 || s_clockOk.load()) return;
+  s_wakeStep = 0;
+  s_wakeCheckUs = nowUs();
+  s_wakeDeadlineUs = s_wakeCheckUs + int64_t(kWakeReadyMs) * 1000;
 }
 
 // A2DP music to the connected headset, as EchoPoint sends it on "CONNECT SUCCESS": AT+BTSCO=0, 20 ms, AT+PP=1.
+// The first link of a try starts the wake steps (EchoPoint runs them before every stream).
 void startMusic() {
   if (s_musicSent) return;
-  s_playToggles = 0;
   send(btmod::CMD_MUSIC_PROFILE);
   pump(btmod::MUSIC_STEP_DELAY_MS);
   sendPlay();
+  startWake();
 }
 
-void checkClock() {
-  if (!s_clockCheckUs || nowUs() < s_clockCheckUs) return;
-  s_clockCheckUs = 0;
-  if (s_link.load() != Link::Connected) return;
-  const int64_t sinceMs = (nowUs() - s_musicAtUs.load()) / 1000;
+bool headsetReady() {
+  const int64_t at = s_musicAtUs.load();
+  return s_link.load() == Link::Connected && s_musicSent && at && nowUs() - at >= int64_t(kMusicSettleMs) * 1000;
+}
+
+void pollWake() {
+  if (s_wakeStep < 0 || nowUs() < s_wakeCheckUs) return;
+  if (!headsetReady()) {
+    if (nowUs() >= s_wakeDeadlineUs || s_link.load() == Link::Failed) {
+      trace("!", "wake: headset not ready");
+      s_wakeStep = -1;
+      linkFailed("headset not ready");
+    }
+    return;
+  }
   char note[64];
   if (plusaudio::clockRunning()) {
-    snprintf(note, sizeof(note), "I2S clock running, %d ms after AT+PP=1 (round %d)", static_cast<int>(sinceMs),
-             s_round.load());
-    trace("!", note);
-    ESP_LOGI(TAG, "headphones play (round %d)", s_round.load());
+    snprintf(note, sizeof(note), "clock ok (step %d, round %d)", s_wakeStep, s_round.load());
+    trace("~", note);
+    ESP_LOGI(TAG, "headphones play (step %d, round %d)", s_wakeStep, s_round.load());
+    s_wakeStep = -1;
     s_clockOk.store(true);
     s_round.store(0);  // a later failure starts the count again
     s_gaveUp.store(false);
     bump();
-  } else if (sinceMs < kClockWaitMs) {
-    s_clockCheckUs = nowUs() + int64_t(kClockStepMs) * 1000;  // not yet: look again
-  } else if (s_playToggles < kMaxPlayToggles) {
-    ++s_playToggles;
-    trace("!", "no I2S clock: AT+PP=1 again");
-    sendPlay();
+    return;
+  }
+  ++s_wakeStep;
+  s_wakeCheckUs = nowUs() + int64_t(kWakeCheckMs) * 1000;
+  s_wakeDeadlineUs = nowUs() + int64_t(kWakeReadyMs) * 1000;
+  if (s_wakeStep == 1) {
+    trace("!", "no clock: waiting");  // a stream just started may need a moment
+  } else if (s_wakeStep == 2) {
+    // Headset mode as at boot, then a connect: the step after which EchoPoint played on the owner's unit.
+    trace("!", "no clock: reconnect");
+    Device d;
+    {
+      std::lock_guard<std::mutex> lock(s_lock);
+      d = s_current;
+    }
+    s_musicSent = false;
+    s_musicAtUs.store(0);
+    setLink(Link::Switching);
+    bt_uart::ForgetMode();  // toHeadsetMode() sends AT+TX=1 / AT+MODE=2 again: they drop the link
+    doConnect(d);
+    s_wakeCheckUs = nowUs() + int64_t(kWakeCheckMs) * 1000;  // counted from the last command, as EchoPoint
+    s_wakeDeadlineUs = nowUs() + int64_t(kWakeReconnectMs) * 1000;
   } else {
-    trace("!", "no I2S clock after the last AT+PP=1");
+    trace("!", "no clock after all steps");
     ESP_LOGW(TAG, "headphones connected but the chip gives no I2S clock");
+    s_wakeStep = -1;
     linkFailed("no I2S clock");
   }
 }
@@ -204,7 +239,7 @@ void stopWanting() {
 
 // A link that failed or plays nothing: the next round while headphones are wanted, else back to the speaker.
 void linkFailed(const char* why) {
-  s_clockCheckUs = 0;
+  s_wakeStep = -1;
   if (!s_want.load()) {
     disconnectedToSpeaker();
     setLink(Link::Failed);
@@ -228,6 +263,20 @@ void linkFailed(const char* why) {
   s_roundDueUs = nowUs() + int64_t(kRoundGapMs) * 1000;
 }
 
+// A name the chip gave for an address (scan line): the current and the saved headset take it when they have none
+// (one connected over serial by address alone was saved nameless and showed as "unnamed" everywhere). Under s_lock.
+void learnName(const char* address, const char* name) {
+  if (strcmp(s_current.address, address) == 0 && strcmp(s_current.name, name) != 0) {
+    snprintf(s_current.name, sizeof(s_current.name), "%s", name);
+  }
+  Device saved;
+  bool prefer = false;
+  if (loadHeadset(saved, prefer) && strcmp(saved.address, address) == 0 && strcmp(saved.name, name) != 0) {
+    snprintf(saved.name, sizeof(saved.name), "%s", name);
+    saveHeadset(saved, prefer);
+  }
+}
+
 void handleEvent(const btmod::Event& event) {
   const Link link = s_link.load();
   switch (event.type) {
@@ -237,6 +286,7 @@ void handleEvent(const btmod::Event& event) {
       break;
     case btmod::EventType::DeviceFound: {
       std::lock_guard<std::mutex> lock(s_lock);
+      if (event.name[0]) learnName(event.address, event.name);
       for (int i = 0; i < s_deviceCount; ++i) {
         if (strcmp(s_devices[i].address, event.address) == 0) {
           if (event.name[0]) snprintf(s_devices[i].name, sizeof(s_devices[i].name), "%s", event.name);
@@ -256,32 +306,32 @@ void handleEvent(const btmod::Event& event) {
       if (link == Link::Scanning) setLink(Link::Ready);
       break;
     case btmod::EventType::Connecting:
-      if (s_connectSent && !s_connectAnswered) {
-        s_connectAnswered = true;
-        s_answerDueUs = 0;
-        trace("!", "the chip answered AT+CONNECT");
-      }
-      [[fallthrough]];
     case btmod::EventType::Reconnect:
+      // As EchoPoint: also the chip retrying a link it lost; the link that follows gets its own AT+PP=1.
+      s_musicSent = false;
+      s_musicAtUs.store(0);
+      s_clockOk.store(false);
       // Repeats keep the deadline: the chip may relink in a loop without ever linking.
-      if (link != Link::Scanning && link != Link::Connected && link != Link::Connecting) {
+      if (link != Link::Scanning && link != Link::Connecting) {
         setLink(Link::Connecting);
         s_deadlineUs = nowUs() + int64_t(btmod::CONNECT_TIMEOUT_MS) * 1000;
       }
       break;
     case btmod::EventType::Connected:
       if (s_musicSent) break;  // a repeat: a second AT+PP=1 would pause the stream
-      if (s_roundDueUs) break;  // a round is coming: it drops this link
-      if (!s_connectAnswered) {
-        trace("!", "chip linked by itself, not for AT+CONNECT: drop it");
-        s_deadlineUs = INT64_MAX;
-        linkFailed("relink");
+      if (s_roundSpeakerStep || (!s_want.load() && (link == Link::Speaker || link == Link::Failed))) {
+        trace("!", "late connect ignored");
         break;
       }
       s_clockOk.store(false);
-      setLink(Link::Connected);
+      if (link != Link::Scanning) setLink(Link::Connected);
       {
         std::lock_guard<std::mutex> lock(s_lock);
+        Device saved;
+        bool prefer = false;
+        if (!s_current.name[0] && loadHeadset(saved, prefer) && strcmp(saved.address, s_current.address) == 0) {
+          snprintf(s_current.name, sizeof(s_current.name), "%s", saved.name);  // never save over a name with none
+        }
         saveHeadset(s_current, true);
       }
       ESP_LOGI(TAG, "headphones connected: %s", s_current.address);
@@ -290,10 +340,7 @@ void handleEvent(const btmod::Event& event) {
     case btmod::EventType::Disconnected:
       s_musicSent = false;
       s_musicAtUs.store(0);
-      s_clockCheckUs = 0;
       s_clockOk.store(false);
-      s_connectAnswered = false;  // the chip's own relink that follows plays nothing: a round instead
-      s_connectSent = false;
       // As EchoPoint: the chip stays in mode 2 and retries the link itself ("RECONNECT"); back to the speaker only if
       // nothing comes within CONNECT_TIMEOUT_MS (checkDeadlines). Fewer mode switches, which this chip handles badly.
       // Only a link that was up starts the deadline: "REMOTE DISCON" came dozens of times a second on the owner's unit
@@ -325,6 +372,11 @@ void pump(int ms) {
   do {
     if (s_port->ReadLine(line, sizeof(line), 10)) {
       trace("<", line);
+      static constexpr char kRelink[] = "RECONNECT DEVICE NAME:";
+      if (strncmp(line, kRelink, sizeof(kRelink) - 1) == 0 && line[sizeof(kRelink) - 1]) {
+        std::lock_guard<std::mutex> lock(s_lock);
+        if (!s_current.name[0]) snprintf(s_current.name, sizeof(s_current.name), "%s", line + sizeof(kRelink) - 1);
+      }
       handleEvent(btmod::parseLine(line));
     }
   } while (nowUs() < until);
@@ -384,6 +436,7 @@ bool toSpeakerMode() {
 }
 
 void disconnectedToSpeaker() {
+  s_wakeStep = -1;
   s_musicAtUs.store(0);
   setLink(Link::Switching);
   toSpeakerMode();
@@ -415,41 +468,34 @@ void doConnect(const Device& device) {
   }
   {
     std::lock_guard<std::mutex> lock(s_lock);
+    for (int i = 0; !wanted.name[0] && i < s_deviceCount; ++i) {
+      if (strcmp(s_devices[i].address, wanted.address) == 0) {
+        snprintf(wanted.name, sizeof(wanted.name), "%s", s_devices[i].name);
+      }
+    }
     if (s_link.load() == Link::Connected && strcmp(s_current.address, wanted.address) == 0) return;
     s_current = wanted;
   }
-  s_connectSent = false;
-  s_connectAnswered = false;
-  s_answerDueUs = 0;
   s_clockOk.store(false);
   if (!toHeadsetMode(false)) {
     linkFailed("mode 2 failed");
     return;
   }
-  if (s_roundDueUs) return;  // the chip linked by itself during the mode switch: the round drops it
-  // Always AT+CONNECT, as EchoPoint's wake step 2 (the only step that played on the owner's unit). The chip's own
-  // relink that the mode commands start is not waited for: it never played.
+  if (s_link.load() == Link::Connected) return;  // the chip's own relink finished during the mode switch: music sent
+  // Always AT+CONNECT, as EchoPoint's connect(), even while the chip relinks by itself after the mode commands.
   s_musicSent = false;
-  s_connectSent = true;
+  s_musicAtUs.store(0);
   if (!send(command)) {
     linkFailed("AT+CONNECT not sent");
     return;
   }
   setLink(Link::Connecting);
-  s_answerDueUs = nowUs() + int64_t(kConnectAnswerMs) * 1000;
   s_deadlineUs = nowUs() + int64_t(btmod::CONNECT_TIMEOUT_MS) * 1000;
 }
 
 void checkDeadlines() {
   const Link link = s_link.load();
-  if (s_answerDueUs && nowUs() > s_answerDueUs) {
-    s_answerDueUs = 0;
-    if (!s_connectAnswered && link != Link::Connected) {
-      s_deadlineUs = INT64_MAX;
-      linkFailed("AT+CONNECT unanswered");
-      return;
-    }
-  }
+
   if ((link == Link::Scanning || link == Link::Connecting) && nowUs() > s_deadlineUs) {
     if (link == Link::Scanning) {
       setLink(Link::Ready);
@@ -471,8 +517,8 @@ bool openPort() {
   return false;
 }
 
-// One retry round, EchoPoint's wake step 2: the headset-mode commands again although the chip is in mode 2 (they drop
-// the link it holds), then AT+CONNECT.
+// One retry round = one EchoPoint try as counted on the owner's unit: Audio Output to the speaker (mode 1), back to
+// the headphones (mode 2, AT+CONNECT), then the wake steps once the link plays.
 void runRound() {
   s_roundDueUs = 0;
   if (!s_want.load() || s_roundCancelGen != s_cancelGen.load()) return;
@@ -484,7 +530,7 @@ void runRound() {
   ESP_LOGW(TAG, "headphones: %s", note);
   s_musicSent = false;
   s_musicAtUs.store(0);
-  s_clockCheckUs = 0;
+  s_wakeStep = -1;
   s_clockOk.store(false);
   if (!openPort()) {
     stopWanting();
@@ -493,7 +539,11 @@ void runRound() {
     return;
   }
   setLink(Link::Switching);
-  bt_uart::ForgetMode();  // toHeadsetMode() sends AT+TX=1 / AT+MODE=2 again
+  s_roundSpeakerStep = true;
+  toSpeakerMode();
+  s_roundSpeakerStep = false;
+  s_musicSent = false;
+  setLink(Link::Switching);
   doConnect(s_wantDevice);
 }
 
@@ -522,10 +572,10 @@ void task(void*) {
           doConnect(cmd.device);
           break;
         case CmdType::EnsureClock:
-          // PlusAudio found no clock: AT+PP=1 now unless a check is already due or the clock came meanwhile.
-          if (s_link.load() == Link::Connected && !s_clockCheckUs && !plusaudio::clockRunning()) {
-            trace("!", "no I2S clock (audio): AT+PP=1 again");
-            sendPlay();
+          // PlusAudio found no clock: EchoPoint's wakeOutput() - the wake steps, unless they run already.
+          if (s_link.load() == Link::Connected && !plusaudio::clockRunning()) {
+            s_clockOk.store(false);
+            startWake();
           }
           break;
         case CmdType::Play:
@@ -546,7 +596,7 @@ void task(void*) {
     if (s_roundDueUs && nowUs() >= s_roundDueUs) runRound();
     if (s_port) {
       pump(0);
-      checkClock();
+      pollWake();
       checkDeadlines();
       const Link link = s_link.load();
       // Speaker in use and nothing running: let the port go (PlusAudio may need it for mode 1).
