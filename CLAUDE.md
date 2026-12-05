@@ -24,7 +24,7 @@ is in git history (before 2026-10-08).
   try on the unit (5 V first, then enumeration, then sound) and the design: docs/development/metalio-e-ink4-plus.md
   "USB-C earbuds".
 
-- DONE 2026-12-05 (branch feat/battery, not merged, not flashed): Plus battery page (Settings > System > Device >
+- DONE 2026-12-05 (merged, tried on the owner's unit: fine): Plus battery page (Settings > System > Device >
   Battery, `PlusBatteryActivity`), read-only BQ27220 + CX25601N STATUS1 (`lib/PlusBattery/PlusBatteryLogic.h`, host test
   test/plus_battery; `src/platform/PlusBattery`; `CMD:BOARD` "battery" line). Charging decided by the gauge's Current()
   first (VBUS_STAT reads 0 with a cable once the vendor turned D+/D- detection off); `isUsbConnected` adds gauge charge
