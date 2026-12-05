@@ -7,6 +7,15 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-04, v2.2.0 + unreleased Inkdex UI)
 
+- USB-C earbuds on the Plus (2026-12-05, branch feat/usb-audio, built, NOT yet tried on a unit; owner's choice):
+  Sound output (was Bluetooth headphones) > USB-C earbuds, `CROSSINK_USB_AUDIO`, `src/platform/PlusUsbAudio.*`,
+  `lib/UsbAudio` (host test test/usb_audio). The owner's ONE charger exception: the CX25601N's OTG boost on/off only,
+  `CHARGER_OTG_FIELDS` + `chargerOtgWrite` (whitelist, host-tested), `FREEINK_PLUS_CHARGER_OTG`, stamp
+  `charger=otg` (flash_plus.py, web flasher, release.yml accept it). Never widen that list. Esp-usb 1.5.0 `enum.c`
+  rebuilt with a 1 KB control buffer (third_party/esp_usb_enum). The serial console is gone while it runs. Order to
+  try on the unit (5 V first, then enumeration, then sound) and the design: docs/development/metalio-e-ink4-plus.md
+  "USB-C earbuds".
+
 - DONE 2026-12-05 (branch feat/battery, not merged, not flashed): Plus battery page (Settings > System > Device >
   Battery, `PlusBatteryActivity`), read-only BQ27220 + CX25601N STATUS1 (`lib/PlusBattery/PlusBatteryLogic.h`, host test
   test/plus_battery; `src/platform/PlusBattery`; `CMD:BOARD` "battery" line). Charging decided by the gauge's Current()
@@ -640,6 +649,10 @@ is in git history (before 2026-10-08).
     (`supportsMultiTouch`, `updateMultiTouchGesture`); UsbMassStorage `USB.usbPower(100)`.
   - Rtc.cpp (Plus PCF8563): `set()` clears STOP after the time; `now()` refuses frames that are not BCD or out of
     range and logs `APP rtc bad_bcd` at most once a second (BoardMetalioPlus test_rtc).
+  - USB-C audio (2026-12-05): MetalioPlusLogic.h "CX25601N OTG boost" (`CHARGER_OTG_FIELDS`,
+    `chargerOtgWriteAllowed`, step plans, `chargerOtgRefusal`/`Running`/`ShouldStop`, host test in
+    test_metalio_plus.cpp); BoardMetalioPlus `FREEINK_PLUS_CHARGER_OTG`: `chargerOtgOn/Off/OffAtBoot/StillAlone`
+    through the one `chargerOtgWrite`.
   - `RefreshTimings` reports the last COMPLETED refresh with running `refreshes`/`skipped` counts (an
     overlapped refresh completes on the next call). Not an SDK file but related:
     `HalDisplay::displayBufferOverlapped`/`finishOverlapped` (SPI-locked shadow-free async refresh).

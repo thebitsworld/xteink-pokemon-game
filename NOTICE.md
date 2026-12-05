@@ -12,6 +12,8 @@ Metalio E-Ink4 Plus support comes from [thebitsworld/reader](https://github.com/
 
 The Plus audiobook player decodes MP3 with [minimp3](https://github.com/lieff/minimp3) by lieff (CC0 1.0, `third_party/minimp3`) and changes the speed with [Sonic](https://github.com/waywardgeek/sonic) by Bill Cox (Apache License 2.0, `third_party/sonic`); its MP3 frame reader (`lib/Audiobook`) and speed pipeline (`third_party/ReadAloudText/PcmPipeline`) come from [EchoPoint](https://github.com/hva-org/echopoint) (MIT).
 
+USB-C earbuds on the Plus link IDF's USB Host library, with its `enum.c` rebuilt from [esp-usb](https://github.com/espressif/esp-usb) 1.5.0 (Espressif, Apache License 2.0, `third_party/esp_usb_enum`, enumeration buffer enlarged). The approach (charger OTG boost, port switch, USB Audio Class host) follows [mzhBIT/MyPaperS31](https://github.com/mzhBIT/MyPaperS31)'s documentation; no code was copied from it.
+
 Artwork provenance:
 
 - Pokémon menu sprites: [PokeAPI Sprites](https://github.com/PokeAPI/sprites), revision `4bc9d60186fe2e499ee2f3d4d1b796806cb99a67`

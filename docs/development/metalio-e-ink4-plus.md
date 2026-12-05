@@ -129,7 +129,76 @@ varies). An eject that Windows sends again succeeds, and after it the card repor
 marked `xteink-pokemon:`). "The drive is busy" on the first eject comes from Windows (an Explorer window on the
 drive, a flush still running), not from the reader.
 
-### Side keys and the speaker volume
+### USB-C earbuds (built 2026-12-05, branch feat/usb-audio; not yet tried on a unit)
+
+Settings > System > Device > Sound output (was "Bluetooth headphones") > USB-C earbuds: digital USB-C earbuds or a
+USB-C DAC dongle (USB Audio Class 1 or 2). A passive USB-C-to-3.5 mm adapter cannot work: the board has no analog
+path or CC detection on the port, so nothing enumerates (the screen says so). `CROSSINK_USB_AUDIO` in
+`pokemon-metalio-plus` (and the Plus simulator, a stub for the screen); `src/platform/PlusUsbAudio.*`. Plan after
+mzhBIT/MyPaperS31 (docs/S31_USB_AUDIO.md, docs/USB_AUDIO_OUTPUT_DESIGN.md there; the repo has no licence, so its docs
+and register map were read and nothing was copied; its `uac2_host` is MIT but not used).
+
+- **Power: the owner's one charger exception.** The port gets 5 V from the CX25601N's OTG boost. Allowed writes
+  (MetalioPlusLogic.h `CHARGER_OTG_FIELDS`, host-tested): 0x0A [7:4] / 0x0B [3:0] OTG current (20 mA steps, 1000 mA),
+  0x0C [7:6] / 0x0D [4:0] OTG voltage (80 mV steps, 5040 mV), 0x16 [5] EN_CHG [4] HIZ [1:0] I2C watchdog, 0x18 [6]
+  EN_OTG. Nothing else of the charger (VREG, ICHG, IINDPM, the BATFET bit 0 of 0x18) and nothing of the gauge.
+  Every write goes through BoardMetalioPlus `chargerOtgWrite` (whitelist check, read-modify-write of the masked bits,
+  read back). On: charging/HIZ/watchdog off, limits, EN_OTG, 30 ms, then EN_OTG read back and VBUS_STAT 7 (or 0),
+  else rolled back. Off: EN_OTG off first, the saved limits, HIZ/watchdog as saved, charging on. Refused (screen:
+  "Unplug the charger or PC cable first") when VBUS_STAT reads an input, the gauge reads charge current (VBUS_STAT
+  reads 0 with a cable in on the Plus), or the USB-Serial/JTAG sees a PC; while it runs the charger and gauge are
+  polled every second and a cable or charge current ends it. A boost found on at boot (reset during a session) is
+  switched off with charging on (`chargerOtgOffAtBoot`). The image's stamp reads `PLUS-WRITES:gauge=0;charger=otg`;
+  `flash_plus.py`, the web flasher and release.yml accept exactly that besides `charger=0`. The watchdog bits follow
+  MyPaperS31: with the charger's I2C watchdog running and never kicked, it would reset the charger (boost off)
+  mid-play.
+- **Port.** ANA_SW (GPIO36) low = the OTG controller (`plusUsbRouteToOtgHost`, lib/hal/PlusUsbRoute.h), high again
+  afterwards (`plusUsbRouteHostBackToSerial`, no restart, unlike USB Drive). The serial console is gone while it
+  runs: the last line before the switch is "USB-C to the earbuds now: the serial console stops here", with internal
+  RAM free. Exclusive with USB Drive (`stopForUsbDrive`: USB Drive stops it and refuses it until its restart).
+- **USB host.** IDF's USB Host library 1.5.0 (prebuilt in the S31 Arduino libs, `libespressif__usb.a`), interrupt
+  LEVEL1 without IRAM (MyPaperS31: the IRAM flag fails with this library's handler in flash). Its enumeration reads
+  configuration descriptors of at most 256 bytes (sdkconfig `CONFIG_USB_HOST_CONTROL_TRANSFER_MAX_SIZE`), too short
+  for a headset with a microphone and buttons: `third_party/esp_usb_enum` is esp-usb's 1.5.0 `enum.c` (0ebd996,
+  Apache-2.0) with 1 KB, linked ahead of the prebuilt one (PlusUsbAudio references its `xpg_usb_enum_ctrl_max`; the
+  "host up" log line prints it: 1024 means ours was linked). Tasks: `usb_lib`, `usb_audio` (client and transfer
+  callbacks), `usb_audio_ctl` (start/stop/plug state machine).
+- **Device.** `lib/UsbAudio/UacDescriptors.h` (host test `test/usb_audio`): the playback alternate with an
+  isochronous OUT data endpoint and Type I PCM, preferring stereo, 16-bit, then 32/24; UAC1 rates from the format
+  descriptor (48k, 44.1k, ... preferred), UAC2 rate through the clock source behind the terminal (CUR 48k, then
+  44.1k, 96k, 32k, 16k, read back). SET_INTERFACE, rate, then 4 isochronous transfers of ~4 ms (`PacketClock`
+  carries 44.1 kHz remainders) kept in flight. Asynchronous endpoints are fed at the nominal rate (the feedback
+  endpoint is not read): expect a rare click on such DACs. No hardware volume (Feature Unit) yet.
+- **Sound.** PlusAudio keeps its API and its I2S loop (the chip's I2S clock paces it, and the microphone still works):
+  with USB routing on, the speaker gets silence and the amplifier stays off, the samples (volume curve x 0.2, -14 dB:
+  a DAC's full scale is far louder in the ear than the speaker) go to `pushMono`: a 32-tap, 128-phase windowed-sinc
+  resampler (`UacResampler.h`, image -49 dB at 6 kHz in the host test) to the device's rate, duplicated to stereo,
+  into a 400 ms PSRAM ring. The transfer callbacks take from it; empty = silence until 40 ms are queued again; over
+  160 ms one frame a packet is dropped (the I2S and USB clocks drift). `playFinish` also waits for the ring.
+- **Ends.** Unplugged (DEV_GONE), the row tapped again, Speaker, a Bluetooth search/connect, sleep and standby
+  (`enterDeepSleep` stops it before the standby, which would otherwise see our 5 V as a cable), USB Drive, and
+  `esp_restart` (a shutdown handler: boost off, cable back). After a failure the screen says why and the speaker plays.
+- **Memory.** USB host and the transfers take internal DMA RAM (the HCD's buffers, ~1 KB enumeration buffer, 4 x
+  ~0.8 KB transfers at 48 kHz stereo); the ring and the resampler's output are in PSRAM, its coefficients (8 KB) in
+  the default heap (PSRAM above 256 B on this env). The log prints internal free / largest block when the host is up
+  and when streaming starts.
+
+To try on the unit, in order (a test build, `CROSSINK_SERIAL_INPUT`; the console goes away at step 2, so read the log
+up to "the serial console stops here" and use the screen after):
+
+1. **5 V on the port first**, nothing plugged in: Sound output > USB-C earbuds with no cable; measure VBUS on a
+   USB-C breakout (or a USB power meter) at ~5 V; it lasts 10 s, then "No earbuds found" and the boost goes off
+   (VBUS back to 0). Before that, with the PC cable in, the row must refuse ("Unplug the charger or PC cable
+   first"); and with a charger (no data) too - check that the gauge current refusal catches it.
+2. **Enumeration**: a known UAC1 dongle (a C-Media one) plugged in before tapping: the screen shows its name and
+   "48000 Hz, 16-bit, 2 ch". Then a UAC2 one (Apple's USB-C dongle or similar). Unplug -> "Unplugged: back to the
+   speaker"; plug the PC cable back -> the COM port returns (if it does not without a restart, note it).
+3. **Sound**: read aloud, an audiobook, an AI answer through the earbuds; volume keys; level (-14 dB cap). Listen
+   for clicks during page refreshes (the panel's PSRAM traffic against the transfer callbacks).
+4. Sleep while playing, wake: no boost left (charger CTRL3 bit 6 clear: `CMD:BOARD` shows the charger registers);
+   battery drain while playing (gauge current in the log).
+
+
 
 The two side keys are Up/Down (TCA9555 P1.0/P1.1). In a book they turn pages, or step the speaker volume by 10%
 with Settings > Controls > Side buttons > "Side keys in a book: Volume" (`plusSideButtons`,
@@ -518,11 +587,7 @@ moves up.
   speaker missing (no I2S clock seen by PlusAudio in mode 2, or it stalls). Open; see CLAUDE.md "OPEN BUG".
 - **The S31's own Bluetooth** has BR/EDR and LE Audio in silicon (esp-idf `soc_caps.h` for esp32s31), but the prebuilt
   Arduino libs enable NimBLE only; A2DP there means a framework rebuild (Bluedroid) and much internal RAM. Not pursued.
-- **USB-C audio (not built).** Only digital USB-C earbuds or a USB-C DAC dongle (UAC): mzhBIT/MyPaperS31 does it on this
-  board (USB Host, `usb_host_uac` for UAC1, its own UAC2 driver), powering the port from the CX25601N's OTG boost (I2C
-  0x6B reg 0x1E: charging off, EN_OTG 5040 mV / 1 A, then ANA_SW GPIO36 low, then the host). No charging while
-  earbuds are in; exclusive with USB Drive; passive USB-C-to-3.5 mm adapters cannot work (no CC detection or analog
-  switches on the board). Our "OTG VBUS forced" is the GOTGCTL session override, not power. Estimate 1-2 weeks.
+- **USB-C audio (built 2026-12-05, branch feat/usb-audio, not yet tried on a unit).** See "USB-C earbuds" below.
 - **4G (not built).** The board is wired for an "NT26" Cat.1 module (Eigencomm `AT+EC*` commands): UART GPIO58 TX /
   59 RX at 3 Mbaud with UHCI DMA as Ethernet frames (vendor `uart_eth_modem`, not PPP), MRDY GPIO60, SRDY GPIO3, power
   TCA P1.4 (shared with Bluetooth and the amplifier), reset TCA P1.2 (shared with touch), two SIMs. The vendor's global
