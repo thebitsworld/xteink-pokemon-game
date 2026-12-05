@@ -31,6 +31,9 @@ class TxtReaderActivity final : public Activity {
   int currentPage = 0;
   int totalPages = 1;
   int pagesUntilFullRefresh = 0;
+  // xteink-pokemon (Metalio Plus): the turn the next render shows (+1 forward, -1 back), for the page-turn wipe
+  // (src/platform/PlusPageWipe).
+  int8_t pendingPageWipeTurn = 0;
   // Session-only display toggle; cached page layout remains unchanged.
   bool statusBarVisible = true;
   ReaderButtonShortcuts readerButtonShortcuts;

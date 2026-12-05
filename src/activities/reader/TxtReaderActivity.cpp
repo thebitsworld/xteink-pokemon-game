@@ -27,6 +27,7 @@
 #include "activities/boot_sleep/SleepCoverAssets.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "platform/PlusPageWipe.h"
 #if defined(CROSSINK_ENABLE_POKEMON)
 #include "pokemon/PokemonService.h"
 #endif
@@ -373,9 +374,11 @@ void TxtReaderActivity::requestPageTurn(const bool previous, const bool next) {
     RenderLock lock(*this);
     if (previous && currentPage > 0) {
       --currentPage;
+      pendingPageWipeTurn = -1;  // xteink-pokemon: Metalio Plus page-turn wipe
       pluginEvents.noteTurn(false);
     } else if (next && currentPage < totalPages - 1) {
       ++currentPage;
+      pendingPageWipeTurn = 1;
       pluginEvents.noteTurn(true);
     } else {
       return;
@@ -817,6 +820,9 @@ bool TxtReaderActivity::loadPageAtOffset(size_t offset, std::vector<PageLine>* o
 }
 
 void TxtReaderActivity::render(RenderLock&&) {
+  // xteink-pokemon (Metalio Plus): only the render that follows a turn wipes its page in.
+  const plus_page_wipe::Turn pageWipeTurn = pendingPageWipeTurn;
+  pendingPageWipeTurn = 0;
   showOpeningFeedback();
   if (!txt) {
     return;
@@ -874,7 +880,10 @@ void TxtReaderActivity::render(RenderLock&&) {
   showOpeningFeedback();
 
   renderer.clearScreen(ReaderUtils::readerBackgroundColor());
-  renderPage();
+  {
+    const plus_page_wipe::Scope pageWipe(renderer, pageWipeTurn);
+    renderPage();
+  }
 
   if (!queueProgressSave()) {
     LOG_ERR("TRS", "Failed to save debounced reader progress");
