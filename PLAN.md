@@ -38,7 +38,7 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 9. (máy) **Nghe thử bằng tai**: đọc to có giật không, câu trả lời AI đọc to.
 10. (máy) **Trang bìa ảo** của sách chưa mở, **tên ngôn ngữ trên phím cách**.
 11. (máy) **Game Lua** ngoài 2048, Cờ vua, Dò mìn, Solitaire, Sudoku, Wordle chưa mở trên Plus.
-72. (máy) **Desk trên Plus khi chạy pin** (2026-12-05, nhánh feat/plus-desk-battery): bấm nguồn khi bật "Ngủ mở
+72. (máy) **Desk trên Plus khi chạy pin** (2026-12-05, trên main): bấm nguồn khi bật "Ngủ mở
     Desk" -> Desk tiết kiệm pin, mỗi phút chờ light-sleep rồi khởi động lại vẽ phút mới (chỉ đổi số); bấm ngắn = Desk
     đầy đủ, giữ = tắt máy. Cắm cáp khi pin đầy giờ được nhận (pha sạc của chip sạc). Thử: đồng hồ chạy đúng phút,
     không nháy cả màn, pin tụt bao nhiêu mỗi giờ (`/.crosspoint/desk-battery.csv`).
