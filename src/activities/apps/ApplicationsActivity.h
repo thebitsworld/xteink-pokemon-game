@@ -35,6 +35,9 @@
 #if CROSSINK_AI_VOICE
 #include "activities/ai/AiAssistantActivity.h"
 #endif
+#if CROSSINK_AUDIOBOOK
+#include "activities/audiobook/AudiobookListActivity.h"
+#endif
 #if CROSSINK_DESK
 #include "activities/desk/DeskActivity.h"
 #endif
@@ -247,6 +250,16 @@ class ApplicationsActivity : public Activity {
       return;
     }
 #endif
+#if CROSSINK_AUDIOBOOK
+    if (app.audiobooks) {
+      startActivityForResult(std::make_unique<AudiobookListActivity>(renderer, mappedInput),
+                             [this](const ActivityResult&) {
+                               refreshMenuList();
+                               requestUpdate();
+                             });
+      return;
+    }
+#endif
 #if CROSSINK_DESK
     if (app.desk) {
       startActivityForResult(std::make_unique<DeskActivity>(renderer, mappedInput),
@@ -319,6 +332,7 @@ class ApplicationsActivity : public Activity {
     bool deskProbe = false;  // Desk mode phase-0 power probe (CROSSINK_DESK_PROBE builds)
     bool desk = false;       // Desk mode (CROSSINK_DESK builds: X3 Lite)
     bool assistant = false;  // the AI voice assistant (CROSSINK_AI_VOICE: the Metalio Plus)
+    bool audiobooks = false;  // the MP3 audiobook player (CROSSINK_AUDIOBOOK: the Metalio Plus)
     bool pokemon = false;    // the built-in Pokemon game
     bool hasGuide = false;   // a "How to play" guide in its folder (GuideViewerActivity)
     std::string dir;        // SD-card app: its folder and entry script
@@ -497,6 +511,17 @@ class ApplicationsActivity : public Activity {
       assistantApp.builtIn = true;
       assistantApp.assistant = true;
       visibleApps.insert(visibleApps.begin(), std::move(assistantApp));
+    }
+#endif
+#if CROSSINK_AUDIOBOOK && (FREEINK_DEVICE_METALIO_PLUS || defined(SIMULATOR_DEVICE_METALIO_PLUS))
+    {
+      AppEntry audiobookApp;
+      audiobookApp.name = tr(STR_AUDIOBOOKS);
+      audiobookApp.detail = tr(STR_ABK_APP_DETAIL);
+      audiobookApp.icon = UIIcon::Library;
+      audiobookApp.builtIn = true;
+      audiobookApp.audiobooks = true;
+      visibleApps.insert(visibleApps.begin(), std::move(audiobookApp));
     }
 #endif
 #if CROSSINK_DESK_PROBE

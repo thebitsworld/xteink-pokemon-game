@@ -127,6 +127,9 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #include "platform/PlusHaptics.h"
 #include "platform/PlusGlass.h"
 #include "platform/PlusVcom.h"
+#if CROSSINK_AUDIOBOOK
+#include "activities/audiobook/AudiobookPower.h"
+#endif
 #if CROSSINK_TTS
 #include "audio/ReadAloudService.h"
 #endif
@@ -719,6 +722,10 @@ bool handleGlobalPowerButtonAction(const CrossPointSettings::SHORT_PWRBTN action
   switch (action) {
     case CrossPointSettings::SHORT_PWRBTN::SLEEP:
     case CrossPointSettings::SHORT_PWRBTN::SLEEP_ONLY:
+#if CROSSINK_AUDIOBOOK
+      // A playing audiobook: the "Now playing" lock screen instead, the sound goes on (AudiobookPower.h).
+      if (audiobook::claimPowerPress(action)) return true;
+#endif
       // A long press acts while the button is still down (a short one on its release, the idle
       // timeout with it up): with "Sleep opens Desk", the short press opens Desk and the long
       // one still sleeps for real, which also gives back the RAM a long Desk run has split up.
@@ -2231,7 +2238,12 @@ void loop() {
   mappedInputManager.remoteBeginFrame();
 #endif
   // Metalio Plus: the cover keys below the panel run their Settings actions (page turns go in as remote input).
-  if (!buttonShortcutController.isQuickLocked()) plus_front_keys::tick();
+  // Not under the audiobook's lock screen either: there only Power acts.
+  bool frontKeysLocked = buttonShortcutController.isQuickLocked();
+#if CROSSINK_AUDIOBOOK
+  frontKeysLocked = frontKeysLocked || audiobook::screenLocked();
+#endif
+  if (!frontKeysLocked) plus_front_keys::tick();
   plus_haptics::tick();  // Metalio Plus: a buzz when a touch begins on the panel
 #ifdef SIMULATOR
   simulatorHomeKeyInput.update();
@@ -2418,6 +2430,13 @@ void loop() {
     }
   }
 #endif
+#if CROSSINK_AUDIOBOOK
+  // A playing audiobook is work too: no idle sleep, full CPU speed. Once it stops the idle timer runs again.
+  if (audiobook::keepsAwake()) {
+    lastActivityTime = millis();
+    powerManager.setPowerSaving(false);
+  }
+#endif
   if (userInputReceived) {
     activityManager.notifyUserInput();
   }
@@ -2579,6 +2598,13 @@ void loop() {
     }
   } else if (millis() >= allowSleepAt) {
     const auto powerAction = getPowerButtonAction();
+#if CROSSINK_AUDIOBOOK
+    // While a book plays (or on its lock screen) Power belongs to the player.
+    if (powerAction != CrossPointSettings::SHORT_PWRBTN::IGNORE && audiobook::claimPowerPress(powerAction)) {
+      lastActivityTime = millis();
+      return;
+    }
+#endif
     if (powerAction == CrossPointSettings::SHORT_PWRBTN::QUICK_LOCK) {
       const bool longPower = gpio.getPowerButtonHeldTime() >= SETTINGS.getPowerButtonLongPressDuration();
       if (handleGlobalPowerButtonAction(powerAction,

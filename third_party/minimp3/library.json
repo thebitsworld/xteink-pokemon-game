@@ -1,0 +1,9 @@
+{
+  "name": "minimp3",
+  "version": "0.0.0",
+  "description": "minimp3 MPEG-1/2/2.5 Layer III decoder (lieff/minimp3, CC0). Vendored unmodified; see README.md.",
+  "license": "CC0-1.0",
+  "build": {
+    "flags": ["-w"]
+  }
+}

@@ -45,7 +45,8 @@ std::vector<int> ApplicationsActivity::inkGridApps() const {
     const auto& app = visibleApps[i];
     if (app.pokemon || app.gameBoy) continue;  // own tab / the card
     const bool tile =
-        app.slideshow || app.pulseTest || app.desk || app.deskProbe || app.assistant || app.plugins || storeTiles;
+        app.slideshow || app.pulseTest || app.desk || app.deskProbe || app.assistant || app.audiobooks || app.plugins ||
+        storeTiles;
     if (app.builtIn && !tile) continue;
     apps.push_back(i);
   }
@@ -113,6 +114,7 @@ void ApplicationsActivity::drawAppIcon(const AppEntry& app, const int cx, const 
   }
   const freeink::Icon& icon = app.gameBoy     ? icon_gamepad_32
                               : app.slideshow ? icon_image_32
+                              : app.audiobooks ? icon_book_open_32
                               : app.plugins   ? icon_puzzle_32
                               : app.builtIn && app.icon == UIIcon::Settings ? icon_cog_32
                               : app.builtIn   ? icon_lyra_library_32
