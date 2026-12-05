@@ -25,8 +25,12 @@
 - **Page Background** (was Ruled Lines): lines, grid or dots, each in three shades.
 - X4 Pro and Metalio Plus: progressive JPEGs in books and covers show at full resolution when memory allows, and the next page is read ahead while you read.
 
+- **Metalio Plus: the AI key opens the voice assistant from any screen** (in a book it gets the page). Settings → Controls → "AI key opens the assistant" (on by default).
+- **Audiobook controls in the pull-down panel** while a book is open: its title (tap for the player), previous / next chapter, back / forward 30 s, play / pause.
+
 ### Fixed
 
+- Metalio Plus: the reader's status bar (battery, page numbers) no longer runs off the bottom of the screen.
 - Metalio Plus: Bluetooth headphones now get read aloud, audiobooks and the AI's answers (before, they connected but read aloud said the speaker was not available), and the sound is clean.
 - Metalio Plus: switching between the speaker and Bluetooth headphones no longer leaves the Bluetooth chip unresponsive every other time.
 - Metalio Plus: with **Sleep opens Desk** on, the power button opens Desk on battery too, in its battery saver (the clock moves every minute, only the digits change; a short press brings the full Desk back, a hold powers off). It used to sleep instead. A cable on a full battery now counts as plugged in.

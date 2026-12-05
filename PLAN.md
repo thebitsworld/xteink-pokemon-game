@@ -17,16 +17,6 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
    Thêm: trình đọc nên báo "Đang kết nối tai nghe…" thay vì lỗi ngay. Bước tiếp: bản test `CROSSINK_SERIAL_INPUT`,
    đọc log `[BTHS]` / PlusAudio rồi sửa.
 
-## A2. Việc mới của chủ dự án (2026-12-06)
-
-77. [nhỏ] **Thanh trạng thái trình đọc tràn khỏi màn hình**: góc dưới, chỗ hiện pin và số trang bị tràn ra ngoài mép
-    dưới - dịch lên trên (chủ dự án thấy trên Plus; kiểm cả X3 / X4 Pro). Liên quan 69 (thanh trạng thái kiểu cũ).
-78. [vừa] **Điều khiển sách nói khi đã thoát trình phát**: sách nói phát nền được nhưng ra ngoài thì không còn chỗ
-    điều khiển - thêm vào menu kéo từ trên xuống (quick panel): phát / dừng, chương trước / sau, tua, tên sách, mở
-    trình phát.
-79. [vừa] **Nút AI gọi nhanh trợ lý ở bất kỳ đâu** (Plus có nút AI): gán nút này mở trợ lý AI từ mọi màn hình (trong
-    sách thì kèm trang đang đọc như "Nói chuyện với trợ lý về trang này").
-
 ## B. Phát hành
 
 2. **Bản phát hành tiếp theo**: main đã có sách nói MP3, trang pin, hiệu ứng lật trang, tai nghe USB-C, công cụ trợ lý,
@@ -71,6 +61,10 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     progressive đủ nét trên X4 Pro và Plus (ảnh lớn có thể mất vài giây); đọc trước trang kế khi rảnh (X4 Pro, Plus).
     Chưa làm được: dựng trang kế ngay trong lúc màn hình làm mới (khóa SPI giữ suốt lần làm mới). Lưu ý: firmware cũ
     hơn không đọc được cài đặt sách có giá trị mới (hạ cấp thì mất cài đặt của sách đó).
+77-79. (máy) **Việc mới 2026-12-06** (trên main): thanh trạng thái trình đọc trên Plus nằm gọn trong màn (chỗ dành
+    cho chữ theo cỡ font 34 px, X3/X4 không đổi); menu kéo xuống có điều khiển sách nói khi sách đang mở (tên + trạng
+    thái - chạm mở trình phát; chương trước, -30 s, phát/dừng, +30 s, chương sau); nút AI (BOOT) mở trợ lý từ mọi màn,
+    trong sách kèm trang (Cài đặt > Điều khiển > "Nút AI mở trợ lý", bật mặc định; trên màn trợ lý vẫn là Chọn).
 12. (máy) **Kiểm tra dài hạn**: PSRAM còn nguyên sau hàng trăm lần thức dậy từ chế độ chờ; lỗi SHA khi nối Wi-Fi WPA.
 
 ## D. Plus: phần cứng, độ bền
