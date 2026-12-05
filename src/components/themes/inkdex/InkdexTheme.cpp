@@ -91,7 +91,7 @@ void InkdexTheme::drawHeader(const GfxRenderer& renderer, const Rect rect, const
   const int left = std::max(rect.x, t.margin);
   const int right = std::min(rect.x + rect.width, renderer.getScreenWidth() - t.margin);
   if (showStatus) {
-    char clock[48];
+    char clock[64];
     char battery[8];
     formatInkStatus(clock, sizeof(clock), battery, sizeof(battery));
     const int y = ink::textTopForCentre(renderer, t.caption, rect.y + t.statusTop + (t.statusH - t.statusTop) / 2);

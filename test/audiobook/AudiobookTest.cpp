@@ -5,6 +5,7 @@
 
 #include "AudioByteSource.h"
 #include "AudiobookProgress.h"
+#include "Id3Tags.h"
 #include "Mp3Reader.h"
 
 using namespace audiobook;
@@ -206,4 +207,139 @@ TEST(Mp3Reader, RejectsNonMp3) {
   ASSERT_TRUE(cache.init(&source, 4096));
   Mp3Reader reader;
   EXPECT_FALSE(reader.open(cache));
+}
+
+namespace {
+
+void putSize(std::vector<uint8_t>& out, const uint32_t size, const bool syncsafe) {
+  if (syncsafe) {
+    out.push_back((size >> 21) & 0x7F);
+    out.push_back((size >> 14) & 0x7F);
+    out.push_back((size >> 7) & 0x7F);
+    out.push_back(size & 0x7F);
+  } else {
+    out.push_back(size >> 24);
+    out.push_back((size >> 16) & 0xFF);
+    out.push_back((size >> 8) & 0xFF);
+    out.push_back(size & 0xFF);
+  }
+}
+
+// An ID3v2.3/2.4 frame.
+void frame(std::vector<uint8_t>& out, const char* id, const std::vector<uint8_t>& body, const uint8_t version) {
+  out.insert(out.end(), id, id + 4);
+  putSize(out, static_cast<uint32_t>(body.size()), version == 4);
+  out.push_back(0);
+  out.push_back(0);
+  out.insert(out.end(), body.begin(), body.end());
+}
+
+std::vector<uint8_t> bytes(std::initializer_list<int> list) {
+  std::vector<uint8_t> v;
+  for (int b : list) v.push_back(static_cast<uint8_t>(b));
+  return v;
+}
+
+std::vector<uint8_t> withTag(const std::vector<uint8_t>& frames, const uint8_t version, const size_t padding) {
+  std::vector<uint8_t> out = {'I', 'D', '3', version, 0, 0};
+  putSize(out, static_cast<uint32_t>(frames.size() + padding), true);
+  out.insert(out.end(), frames.begin(), frames.end());
+  out.insert(out.end(), padding, 0);
+  return out;
+}
+
+}  // namespace
+
+TEST(Id3, TextEncodings) {
+  const auto latin = bytes({0, 'C', 'a', 'f', 0xE9, ' ', ' '});
+  EXPECT_EQ(id3Text(latin.data(), latin.size()), "Caf\xC3\xA9");
+  const auto utf16 = bytes({1, 0xFF, 0xFE, 'H', 0, 0xD9, 0x1E, 'i', 0, 0, 0, 'x', 0});  // "Hội", then a second value
+  EXPECT_EQ(id3Text(utf16.data(), utf16.size()), "H\xE1\xBB\x99i");
+  const auto utf16be = bytes({2, 0, 'A', 0xD8, 0x3D, 0xDE, 0x00});  // "A" + U+1F600
+  EXPECT_EQ(id3Text(utf16be.data(), utf16be.size()), "A\xF0\x9F\x98\x80");
+  const auto utf8 = bytes({3, 'T', 0xE1, 0xBA, 0xA1, 0});
+  EXPECT_EQ(id3Text(utf8.data(), utf8.size()), "T\xE1\xBA\xA1");
+}
+
+TEST(Id3, ReadsV23TagWithCoverAndAudioAfterIt) {
+  std::vector<uint8_t> frames;
+  frame(frames, "TIT2", bytes({1, 0xFF, 0xFE, 'O', 0, 'n', 0, 'e', 0}), 3);
+  frame(frames, "TALB", bytes({0, 'B', 'o', 'o', 'k'}), 3);
+  frame(frames, "TPE1", bytes({3, 'N', 'g', 'u', 'y', 0xE1, 0xBB, 0x85, 'n'}), 3);
+  // A back cover first, then the front cover: the front one wins.
+  std::vector<uint8_t> back = {0};
+  for (const char c : std::string("image/png")) back.push_back(c);
+  back.push_back(0);
+  back.push_back(4);
+  back.push_back(0);
+  back.insert(back.end(), {0x89, 'P', 'N', 'G'});
+  frame(frames, "APIC", back, 3);
+  std::vector<uint8_t> front = {1};
+  for (const char c : std::string("image/jpeg")) front.push_back(c);
+  front.push_back(0);
+  front.push_back(3);
+  front.insert(front.end(), {0xFF, 0xFE, 'c', 0, 0, 0});  // UTF-16 description "c"
+  const size_t imageStartInFrame = front.size();
+  front.insert(front.end(), {0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3});
+  frame(frames, "APIC", front, 3);
+
+  auto data = withTag(frames, 3, 50);
+  const size_t frontBody = data.size() - 50 - front.size();
+  const auto audio = cbrStream(5, 0, false);
+  data.insert(data.end(), audio.begin(), audio.end());
+  MemorySource source(data);
+
+  Id3Info info;
+  ASSERT_TRUE(readId3(source, info));
+  EXPECT_TRUE(info.found);
+  EXPECT_EQ(info.title, "One");
+  EXPECT_EQ(info.album, "Book");
+  EXPECT_EQ(info.artist, "Nguy\xE1\xBB\x85" "n");
+  EXPECT_FALSE(info.picture.png);
+  EXPECT_EQ(info.picture.offset, frontBody + imageStartInFrame);
+  EXPECT_EQ(info.picture.length, 7u);
+
+  CachedReader cache;
+  ASSERT_TRUE(cache.init(&source, 4096));
+  Mp3Reader reader;
+  ASSERT_TRUE(reader.open(cache));
+  std::vector<uint8_t> buffer(MAX_MP3_FRAME_BYTES);
+  uint64_t ms = 0, byte = 0;
+  ASSERT_GT(reader.nextFrame(buffer.data(), buffer.size(), ms, byte), 0);
+  EXPECT_EQ(byte, data.size() - audio.size());
+}
+
+TEST(Id3, ReadsV24AndV22) {
+  std::vector<uint8_t> frames;
+  frame(frames, "TIT2", bytes({3, 'C', 'h', 'a', 'p', 't', 'e', 'r', ' ', '1', 0}), 4);
+  std::vector<uint8_t> pic = {0};
+  for (const char c : std::string("image/png")) pic.push_back(c);
+  pic.insert(pic.end(), {0, 3, 0, 0x89, 'P', 'N', 'G'});
+  frame(frames, "APIC", pic, 4);
+  MemorySource v24(withTag(frames, 4, 0));
+  Id3Info info;
+  ASSERT_TRUE(readId3(v24, info));
+  EXPECT_EQ(info.title, "Chapter 1");
+  EXPECT_TRUE(info.picture.png);
+  EXPECT_EQ(info.picture.length, 4u);
+
+  // v2.2: three-letter ids, three-byte sizes, PIC with a format code.
+  std::vector<uint8_t> old = {'T', 'T', '2', 0, 0, 4, 0, 'O', 'l', 'd'};
+  old.insert(old.end(), {'P', 'I', 'C', 0, 0, 9, 0, 'J', 'P', 'G', 3, 0, 0xFF, 0xD8, 0xFF});
+  std::vector<uint8_t> tag = {'I', 'D', '3', 2, 0, 0};
+  putSize(tag, static_cast<uint32_t>(old.size()), true);
+  tag.insert(tag.end(), old.begin(), old.end());
+  MemorySource v22(tag);
+  ASSERT_TRUE(readId3(v22, info));
+  EXPECT_EQ(info.title, "Old");
+  EXPECT_FALSE(info.picture.png);
+  EXPECT_EQ(info.picture.length, 3u);
+}
+
+TEST(Id3, NoTag) {
+  MemorySource source(cbrStream(3, 0, false));
+  Id3Info info;
+  EXPECT_FALSE(readId3(source, info));
+  EXPECT_FALSE(info.found);
+  EXPECT_EQ(info.picture.length, 0u);
 }

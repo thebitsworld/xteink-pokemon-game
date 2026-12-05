@@ -7,322 +7,151 @@
 #include <I18n.h>
 #include <InkUi.h>
 #include <Logging.h>
+#include <Memory.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
+#include "activities/ActivityManager.h"
 #include "activities/audiobook/AudiobookLibrary.h"
 #include "activities/audiobook/AudiobookPower.h"
+#include "activities/audiobook/AudiobookSession.h"
 #include "components/InkTheme.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
-#include "platform/PlusAudio.h"
 #include "platform/PlusHeadset.h"
 
-namespace {
-// The one player on screen, for the main loop's questions (AudiobookPower.h).
-AudiobookPlayerActivity* s_player = nullptr;
+extern GfxRenderer renderer;
+extern MappedInputManager mappedInputManager;
 
-constexpr unsigned long SAVE_EVERY_MS = 30 * 1000;
+namespace {
 // The time on screen moves at most this often (a partial refresh each time).
 constexpr unsigned long REDRAW_EVERY_MS = 5 * 1000;
 constexpr int SKIP_SECONDS = 30;
-// "Previous chapter" this far into a chapter goes back to its start first.
-constexpr uint32_t RESTART_CHAPTER_MS = 5 * 1000;
+constexpr const char* LOCK_NAME = "AudiobookLock";
+
+std::atomic<bool> s_closeLock{false};
 
 bool contains(const Rect& r, const int x, const int y) {
   return r.width > 0 && x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
 }
+
+// The cover's side on the player and the lock screen.
+int coverSide(const ink::Theme& t) { return ink::mm(t, 19.0f); }
+
+// A placeholder where a book has no cover: a frame with the firmware's mark.
+void drawNoCover(const GfxRenderer& r, const ink::Theme& t, const int x, const int y, const int side) {
+  r.drawRoundedRect(x, y, side, side, t.border, t.radius, true);
+  ink::brandMark(r, x + side / 2, y + side / 2, side / 2);
+}
 }  // namespace
 
+// ============================================================================ AudiobookPower.h
 namespace audiobook {
-bool keepsAwake() { return s_player && s_player->keepsAwake(); }
-bool screenLocked() { return s_player && s_player->isLocked(); }
+bool keepsAwake() { return session().keepsAwake(); }
+
+bool screenLocked() { return activityManager.isCurrentActivityNamed(LOCK_NAME); }
+
 bool claimPowerPress(const CrossPointSettings::SHORT_PWRBTN action) {
-  return s_player && s_player->claimPower(action);
+  if (screenLocked()) {
+    AudiobookLockActivity::requestClose();  // any Power press leaves the lock screen
+    return true;
+  }
+  const bool sleepAction = action == CrossPointSettings::SHORT_PWRBTN::SLEEP ||
+                           action == CrossPointSettings::SHORT_PWRBTN::SLEEP_ONLY ||
+                           action == CrossPointSettings::SHORT_PWRBTN::IGNORE;
+  if (!sleepAction || !keepsAwake()) return false;  // paused: Power sleeps as usual (the place is saved)
+  auto lock = makeUniqueNoThrow<AudiobookLockActivity>(renderer, mappedInputManager);
+  if (!lock) return false;
+  activityManager.pushActivity(std::move(lock));
+  return true;
 }
+
+void tickSession() { session().tick(); }
+void releaseSpeaker() { session().releaseSpeaker(); }
+void stopForSleep() { session().stopForSleep(); }
 }  // namespace audiobook
 
-AudiobookPlayerActivity::AudiobookPlayerActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
-                                                 std::string folder, std::string folderPath)
-    : Activity("AudiobookPlayer", renderer, mappedInput),
-      folder(std::move(folder)),
-      folderPath(std::move(folderPath)) {}
-
-AudiobookPlayerActivity::~AudiobookPlayerActivity() {
-  if (s_player == this) s_player = nullptr;
-}
+// ============================================================================ the player
+AudiobookPlayerActivity::AudiobookPlayerActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
+    : Activity("AudiobookPlayer", renderer, mappedInput) {}
 
 void AudiobookPlayerActivity::onEnter() {
   Activity::onEnter();
-  chapterNames = audiobook::chapterFiles(folderPath);
-  std::vector<std::string> paths;
-  paths.reserve(chapterNames.size());
-  for (const auto& name : chapterNames) paths.push_back(folderPath + "/" + name);
-
-  uint16_t chapter = 0;
-  uint32_t positionMs = 0;
-  uint64_t positionByte = 0;
-  const auto progress = audiobook::loadAllProgress();
-  if (const auto* saved = audiobook::findProgress(progress, folder)) {
-    speedIndex = saved->speedIndex < audiobook::SPEED_COUNT ? saved->speedIndex : audiobook::NORMAL_SPEED_INDEX;
-    if (!saved->finished && saved->chapter < chapterNames.size()) {
-      chapter = saved->chapter;
-      positionMs = saved->positionMs;
-      // The saved frame is only valid for the same file: a changed chapter count may have shifted the names.
-      positionByte = saved->chapterCount == chapterNames.size() ? saved->positionByte : 0;
-    }
-  }
-  engine.setSpeed(audiobook::speedAt(speedIndex));
-  engine.begin(std::move(paths), chapter, positionMs, positionByte);
-  credit.begin();
-  savedChapter = chapter;
-  s_player = this;
-  lastSaveMs = millis();
-  LOG_INF("ABK", "Open \"%s\": %u chapters, at %u %lu ms", folder.c_str(),
-          static_cast<unsigned>(chapterNames.size()), static_cast<unsigned>(chapter),
-          static_cast<unsigned long>(positionMs));
+  coverTried = false;
+  refreshChapterName();
   requestUpdate();
 }
 
-void AudiobookPlayerActivity::onExit() {
-  if (locked) setLocked(false);
-  engine.pause();
-  credit.end(bookPercent());
-  saveProgress();
-  engine.end();
-  if (s_player == this) s_player = nullptr;
-  Activity::onExit();
-}
-
-bool AudiobookPlayerActivity::keepsAwake() const {
-  const auto state = engine.state();
-  return state == audiobook::EngineState::Playing || state == audiobook::EngineState::Starting;
-}
-
-bool AudiobookPlayerActivity::claimPower(const CrossPointSettings::SHORT_PWRBTN action) {
-  if (locked) {
-    powerPending = true;  // any Power press leaves the lock screen
-    return true;
-  }
-  const bool sleepAction =
-      action == CrossPointSettings::SHORT_PWRBTN::SLEEP || action == CrossPointSettings::SHORT_PWRBTN::SLEEP_ONLY;
-  if (sleepAction && keepsAwake()) {
-    powerPending = true;
-    return true;
-  }
-  return false;  // paused: Power sleeps as usual (the place was saved on pause)
-}
-
-uint8_t AudiobookPlayerActivity::bookPercent() const {
-  audiobook::BookProgress p;
-  p.chapter = engine.chapter();
-  p.chapterCount = static_cast<uint16_t>(chapterNames.size());
-  p.positionMs = engine.positionMs();
-  p.chapterMs = engine.chapterLengthMs();
-  p.finished = engine.state() == audiobook::EngineState::Finished;
-  return static_cast<uint8_t>(audiobook::bookPercent(p));
-}
-
-void AudiobookPlayerActivity::saveProgress() {
-  if (chapterNames.empty()) return;
-  auto all = audiobook::loadAllProgress();
-  audiobook::BookProgress p;
-  p.folder = folder;
-  p.chapter = engine.chapter();
-  p.chapterCount = static_cast<uint16_t>(chapterNames.size());
-  p.positionMs = engine.positionMs();
-  p.positionByte = engine.positionByte();
-  p.chapterMs = engine.chapterLengthMs();
-  p.speedIndex = speedIndex;
-  p.finished = engine.state() == audiobook::EngineState::Finished;
-  audiobook::upsertProgress(all, p);
-  audiobook::saveAllProgress(all);
-  lastSaveMs = millis();
-}
-
-std::string AudiobookPlayerActivity::chapterName(const uint16_t index) const {
-  return index < chapterNames.size() ? audiobook::chapterTitle(chapterNames[index]) : std::string();
-}
-
-void AudiobookPlayerActivity::togglePlay() {
-  timerStopped = false;
-  if (keepsAwake()) {
-    engine.pause();
-  } else {
-    engine.play();
-    if (sleepTimer != audiobook::SleepTimer::Off && sleepTimer != audiobook::SleepTimer::EndOfChapter) {
-      sleepDeadlineMs = millis() + audiobook::sleepTimerMinutes(sleepTimer) * 60UL * 1000UL;
-    }
-  }
-}
-
-void AudiobookPlayerActivity::skip(const int seconds) {
-  const int64_t target = static_cast<int64_t>(engine.positionMs()) + static_cast<int64_t>(seconds) * 1000;
-  if (target < 0) {
-    // Back past the start of a chapter: into the end of the one before.
-    if (engine.chapter() > 0) {
-      const uint16_t prev = static_cast<uint16_t>(engine.chapter() - 1);
-      std::string path = folderPath + "/" + chapterNames[prev];
-      const uint32_t length = audiobook::probeMp3LengthMs(path);
-      const int64_t into = static_cast<int64_t>(length) + target;
-      engine.seekTo(prev, into > 0 ? static_cast<uint32_t>(into) : 0);
-    } else {
-      engine.seekTo(0, 0);
-    }
-  } else if (engine.chapterLengthMs() > 0 && target >= engine.chapterLengthMs()) {
-    if (static_cast<size_t>(engine.chapter()) + 1 < chapterNames.size()) {
-      engine.seekTo(static_cast<uint16_t>(engine.chapter() + 1),
-                    static_cast<uint32_t>(target - engine.chapterLengthMs()));
-    } else {
-      engine.seekTo(engine.chapter(), engine.chapterLengthMs());  // clamped to a second before the end
-    }
-  } else {
-    engine.seekTo(engine.chapter(), static_cast<uint32_t>(target));
-  }
-  requestUpdate();
-}
-
-void AudiobookPlayerActivity::changeChapter(const int delta) {
-  const int count = static_cast<int>(chapterNames.size());
-  if (count == 0) return;
-  int target = static_cast<int>(engine.chapter()) + delta;
-  if (delta < 0 && engine.positionMs() > RESTART_CHAPTER_MS) target = engine.chapter();
-  target = std::max(0, std::min(count - 1, target));
-  engine.seekTo(static_cast<uint16_t>(target), 0);
-  saveProgress();
-  requestUpdate();
-}
-
-void AudiobookPlayerActivity::cycleSpeed() {
-  speedIndex = static_cast<uint8_t>((speedIndex + 1) % audiobook::SPEED_COUNT);
-  engine.setSpeed(audiobook::speedAt(speedIndex));
-  requestUpdate();
-}
-
-void AudiobookPlayerActivity::cycleSleepTimer() {
-  sleepTimer = static_cast<audiobook::SleepTimer>((static_cast<uint8_t>(sleepTimer) + 1) % audiobook::SLEEP_TIMER_COUNT);
-  engine.setStopAtChapterEnd(sleepTimer == audiobook::SleepTimer::EndOfChapter);
-  sleepDeadlineMs = millis() + audiobook::sleepTimerMinutes(sleepTimer) * 60UL * 1000UL;
-  timerStopped = false;
-  requestUpdate();
-}
-
-void AudiobookPlayerActivity::stepVolume(const int steps) {
-#if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
-  plusaudio::stepVolume(steps);
-#else
-  // No speaker here: the setting alone, so the screen can be tried.
-  SETTINGS.plusSpeakerVolume = static_cast<uint8_t>(std::max(0, std::min(100, SETTINGS.plusSpeakerVolume + steps * 10)));
-#endif
-  requestUpdate();
+void AudiobookPlayerActivity::refreshChapterName() {
+  auto& book = audiobook::session();
+  const uint16_t chapter = book.chapter();
+  if (chapter == chapterNameFor) return;
+  chapterName = book.chapterTitle(chapter);
+  chapterNameFor = chapter;
 }
 
 void AudiobookPlayerActivity::activate(const int control) {
+  auto& book = audiobook::session();
   switch (control) {
     case PrevChapter:
-      changeChapter(-1);
+      book.changeChapter(-1);
       break;
     case Back30:
-      skip(-SKIP_SECONDS);
+      book.skip(-SKIP_SECONDS);
       break;
     case PlayPause:
-      togglePlay();
-      requestUpdate();
+      book.togglePlay();
       break;
     case Forward30:
-      skip(SKIP_SECONDS);
+      book.skip(SKIP_SECONDS);
       break;
     case NextChapter:
-      changeChapter(1);
+      book.changeChapter(1);
       break;
     case Speed:
-      cycleSpeed();
+      book.cycleSpeed();
       break;
     case Sleep:
-      cycleSleepTimer();
+      book.cycleSleepTimer();
       break;
     default:
       break;
   }
-}
-
-void AudiobookPlayerActivity::setLocked(const bool lock) {
-  if (lock == locked) return;
-  locked = lock;
-  if (lock) {
-    // The light goes off with the screen "off"; it comes back with the player.
-    lockLightWasOn = Frontlight.isOn();
-    if (lockLightWasOn) Frontlight.setOn(false);
-  } else if (lockLightWasOn) {
-    Frontlight.setOn(true);
-    lockLightWasOn = false;
-  }
-  drawnSecond = UINT32_MAX;
   requestUpdate();
 }
 
 void AudiobookPlayerActivity::loop() {
-  engine.tick();
-  const auto state = engine.state();
-  const bool playing = state == audiobook::EngineState::Playing;
-  const uint8_t percent = bookPercent();
-
-  // Reading credit follows the sound, not the screen.
-  if (playing && !credit.running()) credit.start();
-  if (!playing && credit.running()) credit.stop(percent);
-  credit.tick(percent);
-
-  if (engine.takeChapterStop()) {
-    // The sleep timer's "end of chapter".
-    sleepTimer = audiobook::SleepTimer::Off;
-    engine.setStopAtChapterEnd(false);
-    timerStopped = true;
-  }
-  if (playing && sleepDeadlineMs != 0 && sleepTimer != audiobook::SleepTimer::Off &&
-      sleepTimer != audiobook::SleepTimer::EndOfChapter && static_cast<long>(millis() - sleepDeadlineMs) >= 0) {
-    engine.pause();
-    sleepTimer = audiobook::SleepTimer::Off;
-    timerStopped = true;
-  }
-
-  // Saves: a pause or an end, a new chapter, and every 30 s while playing.
-  const bool chapterChanged = engine.chapter() != savedChapter;
-  if ((wasPlaying && !playing) || chapterChanged || (playing && millis() - lastSaveMs >= SAVE_EVERY_MS)) {
-    saveProgress();
-    savedChapter = engine.chapter();
-  }
-  wasPlaying = playing;
-
-  // Power set to Sleep reaches claimPower() from the main loop; with no short action set (Power as Confirm), the
-  // release arrives here.
-  if (!powerPending && (locked || keepsAwake()) && mappedInput.wasReleased(MappedInputManager::Button::Power)) {
-    powerPending = true;
-  }
-  if (powerPending) {
-    powerPending = false;
-    setLocked(!locked);
+  auto& book = audiobook::session();
+  if (!book.isOpen()) {
+    finish();
     return;
   }
+  refreshChapterName();
 
-  if (locked) {
-    // Only Power acts (claimPower). The lock screen stays until Power, even after the sound stops: the usual idle
-    // sleep follows from here.
-    return;
+  // The cover is made once per book and size, after the first draw (about a second for a JPEG).
+  if (!coverTried && lastDrawMs != 0) {
+    coverTried = true;
+    const ink::Theme& t = inkTheme(renderer);
+    std::string path;
+    if (audiobook::coverThumb(book.folderPath(), book.firstChapterPath(), coverSide(t), coverSide(t), true, path)) {
+      coverPath = path;
+      requestUpdate();
+    }
   }
 
-  // Redraw: state or chapter changes at once, the time every few seconds.
-  const uint32_t second = engine.positionMs() / 1000;
-  if (state != drawnState || engine.chapter() != drawnChapter ||
-      (second != drawnSecond && millis() - lastDrawMs >= REDRAW_EVERY_MS)) {
+  // Redraw: state, chapter or settings at once, the time every few seconds.
+  const uint32_t second = book.positionMs() / 1000;
+  if (book.revision() != drawnRevision || (second != drawnSecond && millis() - lastDrawMs >= REDRAW_EVERY_MS)) {
     requestUpdate();
   }
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
       TouchHeaderBackButton::wasTapped(mappedInput, header)) {
-    finish();
+    finish();  // the book plays on
     return;
   }
 
@@ -335,14 +164,14 @@ void AudiobookPlayerActivity::loop() {
         return;
       }
     }
-    if (contains(volumeDown, x, y)) stepVolume(-1);
-    if (contains(volumeUp, x, y)) stepVolume(1);
+    if (contains(volumeDown, x, y)) book.stepVolume(-1);
+    if (contains(volumeUp, x, y)) book.stepVolume(1);
     return;
   }
 
   // Buttons: the side keys are the volume keys; Left/Right (and the page keys) walk the controls.
-  if (mappedInput.wasPressed(MappedInputManager::Button::Up)) stepVolume(1);
-  if (mappedInput.wasPressed(MappedInputManager::Button::Down)) stepVolume(-1);
+  if (mappedInput.wasPressed(MappedInputManager::Button::Up)) book.stepVolume(1);
+  if (mappedInput.wasPressed(MappedInputManager::Button::Down)) book.stepVolume(-1);
   if (mappedInput.wasPressed(MappedInputManager::Button::Right) ||
       mappedInput.wasPressed(MappedInputManager::Button::PageForward)) {
     focus = (focus + 1) % CONTROL_COUNT;
@@ -357,81 +186,55 @@ void AudiobookPlayerActivity::loop() {
 }
 
 void AudiobookPlayerActivity::render(RenderLock&&) {
-  if (locked) {
-    renderLockScreen();
-  } else {
-    renderPlayer();
-  }
-}
-
-void AudiobookPlayerActivity::renderLockScreen() {
+  auto& book = audiobook::session();
   const ink::Theme& t = inkTheme(renderer);
-  renderer.clearScreen();
-  const int w = renderer.getScreenWidth() - 2 * t.margin;
-  const int x = t.margin;
-  int y = renderer.getScreenHeight() / 4;
-  ink::brandMark(renderer, renderer.getScreenWidth() / 2, y, ink::mm(t, 14.0f));
-  y += ink::mm(t, 12.0f);
-  y = ink::overline(renderer, t, x, y, tr(STR_ABK_NOW_PLAYING));
-  y += t.gap;
-  for (const auto& line : renderer.wrappedText(t.title.id, folder.c_str(), w, 3, t.title.style)) {
-    ink::text(renderer, t.title, x, y, line.c_str());
-    y += renderer.getLineHeight(t.title.id);
-  }
-  y += t.gap;
-  for (const auto& line : renderer.wrappedText(t.body.id, chapterName(engine.chapter()).c_str(), w, 2)) {
-    ink::text(renderer, t.body, x, y, line.c_str());
-    y += renderer.getLineHeight(t.body.id);
-  }
-  char text[64];
-  std::snprintf(text, sizeof(text), tr(STR_ABK_CHAPTER_OF), static_cast<unsigned>(engine.chapter() + 1),
-                static_cast<unsigned>(chapterNames.size()));
-  ink::text(renderer, t.secondary, x, y, text);
-  y += renderer.getLineHeight(t.secondary.id) + 3 * t.gap;
-  for (const auto& line : renderer.wrappedText(t.secondary.id, tr(STR_ABK_LOCK_HINT), w, 3)) {
-    ink::text(renderer, t.secondary, x, y, line.c_str());
-    y += renderer.getLineHeight(t.secondary.id);
-  }
-  // Drawn once; a clean refresh, since nothing replaces it until Power.
-  renderer.displayBuffer(HalDisplay::HALF_REFRESH);
-  drawnState = engine.state();
-  drawnChapter = engine.chapter();
-}
-
-void AudiobookPlayerActivity::renderPlayer() {
-  const ink::Theme& t = inkTheme(renderer);
+  const uint32_t revision = book.revision();
   renderer.clearScreen();
   header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
   if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, header, folder.c_str(), false);
+    TouchHeaderBackButton::draw(renderer, header, tr(STR_AUDIOBOOKS), false);
   } else {
-    GUI.drawHeader(renderer, header, folder.c_str());
+    GUI.drawHeader(renderer, header, tr(STR_AUDIOBOOKS));
   }
   const bool buttons = !mappedInput.hasTouch();
   const int x = t.margin;
   const int w = renderer.getScreenWidth() - 2 * t.margin;
   int y = header.y + header.height + t.gap;
-  const auto state = engine.state();
+  const auto state = book.state();
   const bool playing = state == audiobook::EngineState::Playing || state == audiobook::EngineState::Starting;
-  const uint16_t chapter = engine.chapter();
+  const uint16_t chapter = book.chapter();
   char text[96];
 
-  // --- chapter
-  std::snprintf(text, sizeof(text), tr(STR_ABK_CHAPTER_OF), static_cast<unsigned>(chapter + 1),
-                static_cast<unsigned>(chapterNames.size()));
-  y = ink::overline(renderer, t, x, y, text);
-  const int titleH = renderer.getLineHeight(t.cardTitle.id);
-  int lines = 0;
-  for (const auto& line : renderer.wrappedText(t.cardTitle.id, chapterName(chapter).c_str(), w, 2, t.cardTitle.style)) {
-    ink::text(renderer, t.cardTitle, x, y, line.c_str());
-    y += titleH;
-    ++lines;
+  // --- the cover, and beside it the book and the chapter
+  const int side = coverSide(t);
+  if (coverPath.empty() || !audiobook::drawCoverThumb(renderer, coverPath, x, y, side, side)) {
+    drawNoCover(renderer, t, x, y, side);
   }
-  y += (2 - lines) * titleH + t.gap;  // the controls stay put whatever the title's length
+  const int tx = x + side + t.gap;
+  const int tw = w - side - t.gap;
+  int ty = y;
+  for (const auto& line : renderer.wrappedText(t.cardTitle.id, book.title().c_str(), tw, 2, t.cardTitle.style)) {
+    ink::text(renderer, t.cardTitle, tx, ty, line.c_str());
+    ty += renderer.getLineHeight(t.cardTitle.id);
+  }
+  if (!book.author().empty()) {
+    ink::textFit(renderer, t.secondary, tx, ty, book.author().c_str(), tw);
+    ty += renderer.getLineHeight(t.secondary.id);
+  }
+  ty += t.pad;
+  std::snprintf(text, sizeof(text), tr(STR_ABK_CHAPTER_OF), static_cast<unsigned>(chapter + 1),
+                static_cast<unsigned>(book.chapterCount()));
+  ty = ink::overline(renderer, t, tx, ty, text);
+  const std::string name = chapterNameFor == chapter ? chapterName : std::string();
+  for (const auto& line : renderer.wrappedText(t.body.id, name.c_str(), tw, 1)) {
+    ink::text(renderer, t.body, tx, ty, line.c_str());
+    ty += renderer.getLineHeight(t.body.id);
+  }
+  y = std::max(y + side, ty) + t.gap;
 
   // --- where in the chapter
-  const uint32_t position = engine.positionMs();
-  const uint32_t length = engine.chapterLengthMs();
+  const uint32_t position = book.positionMs();
+  const uint32_t length = book.chapterLengthMs();
   const int barH = std::max(4, ink::mm(t, 1.5f));
   const int permille = length > 0 ? static_cast<int>(std::min<uint64_t>(1000, uint64_t(position) * 1000 / length)) : 0;
   ink::progressBar(renderer, t, x, y, w, barH, permille);
@@ -442,9 +245,9 @@ void AudiobookPlayerActivity::renderPlayer() {
     audiobook::formatClock(length, text, sizeof(text));
     ink::text(renderer, t.secondary, x + w - ink::textWidth(renderer, t.secondary, text), y, text);
   }
-  y += renderer.getLineHeight(t.secondary.id) + 2 * t.gap;
+  y += renderer.getLineHeight(t.secondary.id) + t.gap;
 
-  // --- transport: |◀  -30  ▶/❚❚  +30  ▶|
+  // --- transport: |<  -30  play/pause  +30  >|
   const int gap = t.gap / 2;
   const int btnW = (w - 4 * gap) / 5;
   const int btnH = ink::mm(t, 12.0f);
@@ -490,17 +293,17 @@ void AudiobookPlayerActivity::renderPlayer() {
         break;
     }
   }
-  y += btnH + 2 * t.gap;
+  y += btnH + t.gap;
 
   // --- speed, sleep timer, volume, output
-  audiobook::formatSpeed(speedIndex, text, sizeof(text));
+  audiobook::formatSpeed(book.speedIndex(), text, sizeof(text));
   ink::RowStyle style;
   style.selected = buttons && focus == Speed;
   ink::row(renderer, t, x, y, w, tr(STR_ABK_SPEED), text, style);
   controls[Speed] = Rect{x, y, w, t.rowH};
   y += t.rowH;
 
-  switch (sleepTimer) {
+  switch (book.sleepTimer()) {
     case audiobook::SleepTimer::Off:
       std::snprintf(text, sizeof(text), "%s", tr(STR_ABK_OFF));
       break;
@@ -508,14 +311,8 @@ void AudiobookPlayerActivity::renderPlayer() {
       std::snprintf(text, sizeof(text), "%s", tr(STR_ABK_END_OF_CHAPTER));
       break;
     default:
-      if (playing && sleepDeadlineMs != 0) {
-        const long left = static_cast<long>(sleepDeadlineMs - millis());
-        const unsigned minutes = left > 0 ? static_cast<unsigned>((left + 59999) / 60000) : 0;
-        std::snprintf(text, sizeof(text), tr(STR_ABK_MINUTES_LEFT), minutes);
-      } else {
-        std::snprintf(text, sizeof(text), tr(STR_ABK_MINUTES),
-                      static_cast<unsigned>(audiobook::sleepTimerMinutes(sleepTimer)));
-      }
+      std::snprintf(text, sizeof(text), playing ? tr(STR_ABK_MINUTES_LEFT) : tr(STR_ABK_MINUTES),
+                    static_cast<unsigned>(book.sleepMinutesLeft()));
       break;
   }
   style.selected = buttons && focus == Sleep;
@@ -523,7 +320,7 @@ void AudiobookPlayerActivity::renderPlayer() {
   controls[Sleep] = Rect{x, y, w, t.rowH};
   y += t.rowH;
 
-  // Volume: [−] [+] at the right (touch); the side keys too.
+  // Volume: [-] [+] at the right (touch); the side keys too.
   const int box = t.rowH * 3 / 4;
   std::snprintf(text, sizeof(text), "%d%%", static_cast<int>(SETTINGS.plusSpeakerVolume));
   style = ink::RowStyle{};
@@ -552,7 +349,7 @@ void AudiobookPlayerActivity::renderPlayer() {
   // --- what is happening
   const char* status = nullptr;
   if (state == audiobook::EngineState::Error) {
-    switch (engine.error()) {
+    switch (book.error()) {
       case audiobook::EngineError::Busy:
         status = tr(STR_ABK_ERR_BUSY);
         break;
@@ -570,7 +367,7 @@ void AudiobookPlayerActivity::renderPlayer() {
     status = tr(STR_ABK_STARTING);
   } else if (state == audiobook::EngineState::Finished) {
     status = tr(STR_ABK_FINISHED);
-  } else if (timerStopped) {
+  } else if (book.timerStopped()) {
     status = tr(STR_ABK_TIMER_STOPPED);
   } else {
     status = playing ? tr(STR_ABK_PLAYING) : tr(STR_ABK_PAUSED);
@@ -588,8 +385,83 @@ void AudiobookPlayerActivity::renderPlayer() {
 
   lastDrawMs = millis();
   drawnSecond = position / 1000;
-  drawnState = state;
-  drawnChapter = chapter;
+  drawnRevision = revision;
+}
+
+// ============================================================================ the lock screen
+AudiobookLockActivity::AudiobookLockActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
+    : Activity(LOCK_NAME, renderer, mappedInput) {}
+
+void AudiobookLockActivity::requestClose() { s_closeLock = true; }
+
+void AudiobookLockActivity::onEnter() {
+  Activity::onEnter();
+  s_closeLock = false;
+  auto& book = audiobook::session();
+  chapterName = book.chapterTitle(book.chapter());
+  const ink::Theme& t = inkTheme(renderer);
+  std::string path;
+  // Only a cover already made: the lock screen must come up at once.
+  if (audiobook::coverThumb(book.folderPath(), book.firstChapterPath(), coverSide(t), coverSide(t), false, path)) {
+    coverPath = path;
+  }
+  // The light goes off with the screen "off"; it comes back when the lock screen closes.
+  lightWasOn = Frontlight.isOn();
+  if (lightWasOn) Frontlight.setOn(false);
+  requestUpdate();
+}
+
+void AudiobookLockActivity::onExit() {
+  if (lightWasOn) Frontlight.setOn(true);
+  lightWasOn = false;
+  Activity::onExit();
+}
+
+void AudiobookLockActivity::loop() {
+  // Only Power acts (audiobook::claimPowerPress). The lock screen stays after the sound stops: the usual idle sleep
+  // follows from here.
+  if (s_closeLock.exchange(false)) finish();
+}
+
+void AudiobookLockActivity::render(RenderLock&&) {
+  auto& book = audiobook::session();
+  const ink::Theme& t = inkTheme(renderer);
+  renderer.clearScreen();
+  const int w = renderer.getScreenWidth() - 2 * t.margin;
+  const int x = t.margin;
+  const int side = coverSide(t);
+  int y = renderer.getScreenHeight() / 6;
+  const int cx = (renderer.getScreenWidth() - side) / 2;
+  if (coverPath.empty() || !audiobook::drawCoverThumb(renderer, coverPath, cx, y, side, side)) {
+    drawNoCover(renderer, t, cx, y, side);
+  }
+  y += side + 2 * t.gap;
+  y = ink::overline(renderer, t, x, y, tr(STR_ABK_NOW_PLAYING));
+  y += t.gap / 2;
+  for (const auto& line : renderer.wrappedText(t.title.id, book.title().c_str(), w, 3, t.title.style)) {
+    ink::text(renderer, t.title, x, y, line.c_str());
+    y += renderer.getLineHeight(t.title.id);
+  }
+  if (!book.author().empty()) {
+    ink::textFit(renderer, t.secondary, x, y, book.author().c_str(), w);
+    y += renderer.getLineHeight(t.secondary.id);
+  }
+  y += t.gap;
+  for (const auto& line : renderer.wrappedText(t.body.id, chapterName.c_str(), w, 2)) {
+    ink::text(renderer, t.body, x, y, line.c_str());
+    y += renderer.getLineHeight(t.body.id);
+  }
+  char text[64];
+  std::snprintf(text, sizeof(text), tr(STR_ABK_CHAPTER_OF), static_cast<unsigned>(book.chapter() + 1),
+                static_cast<unsigned>(book.chapterCount()));
+  ink::text(renderer, t.secondary, x, y, text);
+  y += renderer.getLineHeight(t.secondary.id) + 2 * t.gap;
+  for (const auto& line : renderer.wrappedText(t.secondary.id, tr(STR_ABK_LOCK_HINT), w, 3)) {
+    ink::text(renderer, t.secondary, x, y, line.c_str());
+    y += renderer.getLineHeight(t.secondary.id);
+  }
+  // Drawn once; a clean refresh, since nothing replaces it until Power.
+  renderer.displayBuffer(HalDisplay::HALF_REFRESH);
 }
 
 #endif  // CROSSINK_AUDIOBOOK

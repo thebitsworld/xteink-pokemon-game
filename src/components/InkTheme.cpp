@@ -15,6 +15,11 @@
 #include "components/UITheme.h"
 #include "components/themes/inkdex/InkdexTheme.h"
 #include "fontIds.h"
+#if CROSSINK_AUDIOBOOK
+#include <I18n.h>
+
+#include "activities/audiobook/AudiobookPower.h"
+#endif
 
 #include <cstdio>
 #include <cstring>
@@ -75,11 +80,18 @@ void formatInkStatus(char* left, const size_t leftSize, char* right, const size_
     const size_t used = strlen(left);
     snprintf(left + used, leftSize - used, "%s%s", used ? " · " : "", date);
   }
+#if CROSSINK_AUDIOBOOK
+  // An audiobook playing in the background (Apps > Audiobooks goes back to it).
+  if (audiobook::keepsAwake()) {
+    const size_t used = strlen(left);
+    snprintf(left + used, leftSize - used, "%s%s", used ? " · " : "", tr(STR_ABK_PLAYING));
+  }
+#endif
   snprintf(right, rightSize, "%u%%", static_cast<unsigned>(powerManager.getBatteryPercentage()));
 }
 
 void drawInkStatusBar(const GfxRenderer& renderer) {
-  char clock[48];
+  char clock[64];
   char battery[8];
   formatInkStatus(clock, sizeof(clock), battery, sizeof(battery));
   ink::statusBar(renderer, inkTheme(renderer), clock, battery);

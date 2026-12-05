@@ -5,27 +5,14 @@
 #include <Arduino.h>
 #include <Logging.h>
 
-#include <algorithm>
-
 #include "CrossPointSettings.h"
-#include "FeatureToggles.h"
 #include "activities/reader/BookReadingStats.h"
 #include "activities/reader/GlobalReadingStats.h"
 #include "activities/reader/ReadingStatsUtils.h"
-#if defined(CROSSINK_ENABLE_POKEMON)
-#include "pokemon/PokemonService.h"
-#endif
-
-void AudiobookReadingCredit::begin() {
-#if defined(CROSSINK_ENABLE_POKEMON)
-  // Opens the save (no tracker credit follows: no page turns here; the minutes go through creditMinutes()).
-  if (features::pokemonGame()) pokemon::devicePokemonService().beginReadingSession();
-#endif
-}
 
 void AudiobookReadingCredit::restartInterval() {
   ReadingStatsDateTime local;
-  getCurrentLocalDailyReadingDateTime(local);  // stays invalid without a set clock: then only totals and Pokemon
+  getCurrentLocalDailyReadingDateTime(local);  // stays invalid without a set clock: then only the totals
   daily_.start(local, SETTINGS.clockUtcOffsetQ);
   dates_.start(local, SETTINGS.clockUtcOffsetQ);
 }
@@ -37,7 +24,7 @@ void AudiobookReadingCredit::start() {
   restartInterval();
 }
 
-void AudiobookReadingCredit::acceptInterval(const uint8_t bookPercent) {
+void AudiobookReadingCredit::acceptInterval() {
   const unsigned long now = millis();
   const uint32_t seconds = static_cast<uint32_t>((now - intervalStartMs_) / 1000);
   if (seconds == 0) return;
@@ -53,27 +40,6 @@ void AudiobookReadingCredit::acceptInterval(const uint8_t bookPercent) {
   }
   daily_.start(end, SETTINGS.clockUtcOffsetQ);
   dates_.start(end, SETTINGS.clockUtcOffsetQ);
-  pokemonSeconds_ += seconds;
-  creditPokemon(bookPercent, POKEMON_CHECKPOINT_SECONDS);
-}
-
-void AudiobookReadingCredit::creditPokemon(const uint8_t bookPercent, const uint32_t minimumSeconds) {
-#if defined(CROSSINK_ENABLE_POKEMON)
-  if (!features::pokemonGame()) {
-    pokemonSeconds_ = 0;
-    return;
-  }
-  if (pokemonSeconds_ < minimumSeconds || pokemonSeconds_ < 60) return;
-  const uint16_t minutes = static_cast<uint16_t>(std::min<uint32_t>(pokemonSeconds_ / 60, 0xFFFF));
-  if (pokemon::devicePokemonService().creditMinutes(minutes, bookPercent > 100 ? 100 : bookPercent)) {
-    pokemonSeconds_ -= static_cast<uint32_t>(minutes) * 60;
-    LOG_INF("ABK", "Pokemon credited %u listening minute(s)", static_cast<unsigned>(minutes));
-  }
-#else
-  (void)bookPercent;
-  (void)minimumSeconds;
-  pokemonSeconds_ = 0;
-#endif
 }
 
 void AudiobookReadingCredit::commitSession() {
@@ -90,23 +56,15 @@ void AudiobookReadingCredit::commitSession() {
   daily_.reset();
 }
 
-void AudiobookReadingCredit::tick(const uint8_t bookPercent) {
-  if (running_ && millis() - intervalStartMs_ >= ACCEPT_EVERY_MS) acceptInterval(bookPercent);
+void AudiobookReadingCredit::tick() {
+  if (running_ && millis() - intervalStartMs_ >= ACCEPT_EVERY_MS) acceptInterval();
 }
 
-void AudiobookReadingCredit::stop(const uint8_t bookPercent) {
+void AudiobookReadingCredit::stop() {
   if (!running_) return;
-  acceptInterval(bookPercent);
+  acceptInterval();
   running_ = false;
   commitSession();
-  creditPokemon(bookPercent, 60);
-}
-
-void AudiobookReadingCredit::end(const uint8_t bookPercent) {
-  stop(bookPercent);
-#if defined(CROSSINK_ENABLE_POKEMON)
-  if (features::pokemonGame()) pokemon::devicePokemonService().flushOnExit(millis());
-#endif
 }
 
 #endif  // CROSSINK_AUDIOBOOK

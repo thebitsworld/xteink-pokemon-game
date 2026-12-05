@@ -21,6 +21,9 @@
 #include <cstring>
 
 #include "platform/PlusAudio.h"
+#if CROSSINK_AUDIOBOOK
+#include "activities/audiobook/AudiobookPower.h"
+#endif
 
 namespace readaloud {
 namespace {
@@ -300,6 +303,10 @@ Error ReadAloudService::start(const Config& requested) {
   silentFailures_ = 0;  // no synth task runs yet
   const Error error = prepare(config);
   if (error != Error::None) return error;
+#if CROSSINK_AUDIOBOOK
+  // An audiobook playing in the background gives the speaker up (paused, its place saved).
+  audiobook::releaseSpeaker();
+#endif
   // The AI's spoken answer or the voice assistant has the speaker.
   if (plusaudio::isOpen()) return Error::AudioBusy;
 

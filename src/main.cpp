@@ -1340,6 +1340,9 @@ void enterDeepSleep(bool fromTimeout) {
 #if CROSSINK_TTS
   READ_ALOUD.stop();  // before the speaker and the card go
 #endif
+#if CROSSINK_AUDIOBOOK
+  audiobook::stopForSleep();  // saves the place, closes the speaker
+#endif
   bt::stopForSleep();
   [[maybe_unused]] const bool monochromeSleepFrame = activityManager.goToSleep(fromTimeout);
   trustedtime::note();
@@ -2431,6 +2434,8 @@ void loop() {
   }
 #endif
 #if CROSSINK_AUDIOBOOK
+  // The open audiobook plays on whatever the screen: its saves, sleep timer and reading stats run here.
+  audiobook::tickSession();
   // A playing audiobook is work too: no idle sleep, full CPU speed. Once it stops the idle timer runs again.
   if (audiobook::keepsAwake()) {
     lastActivityTime = millis();
@@ -2599,8 +2604,12 @@ void loop() {
   } else if (millis() >= allowSleepAt) {
     const auto powerAction = getPowerButtonAction();
 #if CROSSINK_AUDIOBOOK
-    // While a book plays (or on its lock screen) Power belongs to the player.
-    if (powerAction != CrossPointSettings::SHORT_PWRBTN::IGNORE && audiobook::claimPowerPress(powerAction)) {
+    // While a book plays (or on its lock screen) Power belongs to the audiobook - also a short press with no action
+    // set (which would otherwise act as Confirm).
+    const bool shortPowerUp = mappedInputManager.wasReleased(MappedInputManager::Button::Power) &&
+                              mappedInputManager.getHeldTime() < SETTINGS.getPowerButtonLongPressDuration();
+    if ((powerAction != CrossPointSettings::SHORT_PWRBTN::IGNORE || shortPowerUp) &&
+        audiobook::claimPowerPress(powerAction)) {
       lastActivityTime = millis();
       return;
     }

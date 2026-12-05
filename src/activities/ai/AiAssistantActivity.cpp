@@ -24,6 +24,9 @@
 #if CROSSINK_TTS
 #include "audio/ReadAloudService.h"
 #endif
+#if CROSSINK_AUDIOBOOK
+#include "activities/audiobook/AudiobookPower.h"
+#endif
 #include "util/QrUtils.h"
 
 namespace {
@@ -56,6 +59,9 @@ void AiAssistantActivity::onEnter() {
 #if CROSSINK_TTS
   // The assistant takes the speaker and the microphone: the book's read aloud ends first.
   READ_ALOUD.stop();
+#endif
+#if CROSSINK_AUDIOBOOK
+  audiobook::releaseSpeaker();  // an audiobook playing in the background pauses (its place saved)
 #endif
   aiPrepare();
   vendor = AiConfig::Get().Provider();

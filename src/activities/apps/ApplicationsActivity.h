@@ -252,7 +252,8 @@ class ApplicationsActivity : public Activity {
 #endif
 #if CROSSINK_AUDIOBOOK
     if (app.audiobooks) {
-      startActivityForResult(std::make_unique<AudiobookListActivity>(renderer, mappedInput),
+      // A book already open (playing or paused in the background) opens straight in its player.
+      startActivityForResult(std::make_unique<AudiobookListActivity>(renderer, mappedInput, true),
                              [this](const ActivityResult&) {
                                refreshMenuList();
                                requestUpdate();

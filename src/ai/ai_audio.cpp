@@ -16,6 +16,9 @@
 #include <freertos/task.h>
 
 #include "platform/PlusAudio.h"
+#if CROSSINK_AUDIOBOOK
+#include "activities/audiobook/AudiobookPower.h"
+#endif
 
 #define TAG "AiAudio"
 
@@ -71,6 +74,9 @@ AiSpeaker::~AiSpeaker() { Stop(); }
 
 bool AiSpeaker::Start(PcmRing* ring) {
     Stop();
+#if CROSSINK_AUDIOBOOK
+    audiobook::releaseSpeaker();  // runs on the app's task: an audiobook playing in the background pauses first
+#endif
     ring_ = ring;
     finish_ = false;
     stop_ = false;
