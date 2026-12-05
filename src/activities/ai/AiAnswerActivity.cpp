@@ -122,8 +122,10 @@ void AiAnswerActivity::saveNote() {
   } else if (answer.empty()) {
     message = tr(STR_AI_NOTHING_TO_SAVE);
   } else {
-    std::string body = note.heading.empty() ? answer : note.heading + "\n\n" + answer;
-    saved = ClippingsManager::saveClipping(note.title, note.author, note.chapter, note.page, body, kNoteMaxBytes);
+    // "what was asked\n\nNote: the answer": the Markdown in /notes shows the answer as the note.
+    std::string body = note.heading.empty() ? "Note: " + answer : note.heading + "\n\nNote: " + answer;
+    saved = ClippingsManager::saveNote(note.path, note.title, note.author, note.chapter, note.spine, note.page,
+                                       note.pageCount, body, kNoteMaxBytes);
     message = saved ? tr(STR_AI_NOTE_SAVED) : tr(STR_AI_NOTE_FAILED);
   }
   {

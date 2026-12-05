@@ -59,6 +59,20 @@ void drawToast(const GfxRenderer& renderer, const char* msg) {
   renderer.drawText(UI_10_FONT_ID, toastX + toastPadX, toastY + toastPadY, msg, !toastBackgroundBlack);
   renderer.displayBuffer();
 }
+
+// The page background goes on after all the text, so rules and the grid's columns see every
+// letter they must keep clear of: the grid's columns first, then each text row's rule or dots.
+template <typename Lines>
+void drawPageBackground(const GfxRenderer& renderer, const ReaderRuling& ruling, const Lines& lines, const int top,
+                        const int rowsBottom, const int pitch) {
+  if (!ruling.enabled(renderer)) return;
+  ruling.drawColumns(renderer, top, rowsBottom, pitch);
+  int y = top;
+  for (const auto& [line, row] : lines) {
+    y += row.height;
+    if (!line.empty()) ruling.drawRow(renderer, y, pitch);
+  }
+}
 }  // namespace
 
 // Parses and word-wraps lines from a file chunk into outLines.
@@ -921,8 +935,8 @@ void TxtReaderActivity::renderPage() {
                           SETTINGS.characterSpacingLevel(SETTINGS.characterSpacing));
       }
       y += row.height;
-      if (!line.empty() && ruling.enabled(renderer)) ruling.draw(renderer, y);
     }
+    drawPageBackground(renderer, ruling, currentPageLines, cachedOrientedMarginTop, y, cachedRowHeight);
   };
 
   // Font prewarm: scan pass accumulates text, then prewarm, then real render
@@ -1407,8 +1421,8 @@ bool TxtReaderActivity::drawCurrentPageToBuffer(const std::string& filePath, Gfx
                         SETTINGS.characterSpacingLevel(SETTINGS.characterSpacing));
     }
     y += row.height;
-    if (!line.empty() && ruling.enabled(renderer)) ruling.draw(renderer, y);
   }
+  drawPageBackground(renderer, ruling, pageLines, marginTop, y, lineHeight);
   return true;
 }
 

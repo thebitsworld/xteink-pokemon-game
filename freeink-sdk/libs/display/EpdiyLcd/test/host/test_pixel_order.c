@@ -16,6 +16,11 @@ int main(void) {
     printf("FAIL epd_line_mask_bits order\n");
     return 1;
   }
+  // xteink-pokemon: the pixel-pair lookup (EPD_LUT_64K) against the 1K one.
+  if (!epd_pair_lookup_selftest()) {
+    printf("FAIL epd_pair_lookup_selftest (S31)\n");
+    return 1;
+  }
   printf("pixel order S31: ok\n");
   return 0;
 }

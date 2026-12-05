@@ -47,10 +47,38 @@ extern "C" {
 #include "epdiy/src/epd_highlevel.h"
 #include "epdiy/src/epdiy.h"
 #include "epdiy/src/output_common/lut.h"
+// xteink-pokemon: output_lcd/lcd_driver.h (the pixel-clock backoff changes the clock between scans only).
+void epd_scan_lock(void);
+void epd_scan_unlock(void);
 }
+
+#include "EpdiyPclkBackoff.h"
+
+// xteink-pokemon: a slower pixel clock after a scan fault, back up after a cooldown (EpdiyPclkBackoff.h). Off unless
+// the build sets FREEINK_EPDIY_PCLK_BACKOFF=1: a frame then runs longer per phase, which the waveform was not timed for.
+#ifndef FREEINK_EPDIY_PCLK_BACKOFF
+#define FREEINK_EPDIY_PCLK_BACKOFF 0
+#endif
 
 namespace freeink {
 namespace {
+
+#if FREEINK_EPDIY_PCLK_BACKOFF
+PclkBackoff g_pclk;
+uint8_t g_pclkApplied = 0;
+uint32_t nowMs32() { return static_cast<uint32_t>(esp_timer_get_time() / 1000); }
+// Between updates only (the scan lock keeps a push out); logs on the ROM console like the other [EPD*] lines.
+void applyPclk(const uint8_t mhz) {
+  if (mhz == 0 || mhz == g_pclkApplied) return;
+  epd_scan_lock();
+  epd_set_lcd_pixel_clock_MHz(mhz);
+  epd_scan_unlock();
+  esp_rom_printf("[EPDE] pclk %u -> %u MHz (backoff level %u, cooldown %u s)\r\n", static_cast<unsigned>(g_pclkApplied),
+                 static_cast<unsigned>(mhz), static_cast<unsigned>(g_pclk.level()),
+                 static_cast<unsigned>(g_pclk.cooldownMs() / 1000));
+  g_pclkApplied = mhz;
+}
+#endif
 
 const EpdiyLcdConfig* g_cfg = nullptr;
 EpdiyHighlevelState g_hl = {};
@@ -100,6 +128,11 @@ size_t frameBytes() { return static_cast<size_t>(epd_width()) / 2 * static_cast<
 
 // The glass record lives in the NVS partition, which on the Metalio Plus also holds the vendor's VCOM and calibration.
 // tenor/reader writes nothing there, so by default the record lives in RTC memory instead (RtcRecord below).
+// xteink-pokemon: the S31 pixel-pair lookup (64 KB of internal RAM), see epdiyLcdBegin.
+#ifndef FREEINK_EPDIY_S31_PAIR_LUT
+#define FREEINK_EPDIY_S31_PAIR_LUT 0
+#endif
+
 #ifndef FREEINK_EPDIY_GLASS_NVS
 #define FREEINK_EPDIY_GLASS_NVS 0
 #endif
@@ -315,7 +348,10 @@ bool epdiyLcdBegin(const EpdiyLcdConfig& cfg, uint16_t width, uint16_t height, b
   }
 
   epd_set_board(&kBoard);
-  if (!epd_init(&kBoard, &E0470_DISPLAY, EPD_OPTIONS_DEFAULT)) {
+  // xteink-pokemon: FREEINK_EPDIY_S31_PAIR_LUT=1 takes the S31 pixel-pair lookup (FreeInk SDK PR #166, lut.c): about
+  // half the conversion time per row for a 64 KB table in internal RAM. Off by default: the line queues in PSRAM already
+  // cover the feeders' lag, and the page-turn wipe (epd_set_stagger) only runs on the 1K table.
+  if (!epd_init(&kBoard, &E0470_DISPLAY, FREEINK_EPDIY_S31_PAIR_LUT ? EPD_LUT_64K : EPD_OPTIONS_DEFAULT)) {
     ESP_LOGE("EpdiyLcd", "LCD renderer initialization failed");
     return false;
   }
@@ -350,6 +386,19 @@ bool epdiyLcdBegin(const EpdiyLcdConfig& cfg, uint16_t width, uint16_t height, b
     return false;
   }
   memset(g_base, 0xFF, baseBytes);  // 起始为白纸 / starts as white paper
+
+#if FREEINK_EPDIY_PCLK_BACKOFF
+  {
+    // The line in pixel clocks as lcd_driver.c rebuild_line_geometry counts it (4 px a byte on an 8-bit bus).
+    const int data = static_cast<int>(width) / 4 / (g_cfg->busWidth / 8);
+    const int lineCycles = data + g_cfg->line.leHighTime + g_cfg->line.lineFrontPorch +
+                           (g_cfg->line.lineEnd > 0 ? g_cfg->line.lineEnd : 4);
+    const int slow = slowerPclkMhz(lineCycles, g_cfg->pclkMhz);
+    g_pclk.reset(static_cast<uint8_t>(g_cfg->pclkMhz), static_cast<uint8_t>(slow));
+    g_pclkApplied = static_cast<uint8_t>(g_cfg->pclkMhz);
+    esp_rom_printf("[EPD] pclk backoff: %d MHz on a scan fault (line %d clocks)\r\n", slow, lineCycles);
+  }
+#endif
 
   buildExpandTable();
 
@@ -539,6 +588,9 @@ bool pushWith(const EpdWaveform* waveform, enum EpdDrawMode drawMode, bool full,
 #endif
   if (g_rebuild) return adoptRebuilt();
   g_wakeTurn = false;  // pushFrame has read it; any push, the door's included, ends the wake turn
+#if FREEINK_EPDIY_PCLK_BACKOFF
+  applyPclk(g_pclk.beforePush(nowMs32()));
+#endif
   // Rails already up (a caller holding power between frames): never sequence
   // the PMIC a second time.
   if (!g_powerReady) epd_poweron();
@@ -655,6 +707,11 @@ bool pushWith(const EpdWaveform* waveform, enum EpdDrawMode drawMode, bool full,
 #endif
 #endif
   const bool scanFault = err != EPD_DRAW_SUCCESS && noteScanFault(err);
+#if FREEINK_EPDIY_PCLK_BACKOFF
+  // xteink-pokemon: every scan fault (the push again's too) slows the clock or restarts its cooldown; the push again
+  // below then runs at the slower clock (its beforePush applies it).
+  if (scanFault) g_pclk.onScanFault(nowMs32());
+#endif
   g_lastClean = err == EPD_DRAW_SUCCESS && full && waveform == &E0470_FULL_WAVEFORM;  // the push again below sets it for itself
   g_baselineKnown = err == EPD_DRAW_SUCCESS;
   if (!g_baselineKnown) ESP_LOGE("EpdiyLcd", "Frame failed (%u); clean retry required", static_cast<unsigned>(err));
@@ -662,6 +719,9 @@ bool pushWith(const EpdWaveform* waveform, enum EpdDrawMode drawMode, bool full,
   if (g_baselineKnown) {
     g_failedFrames = 0;
     ++g_goodFrames;
+#if FREEINK_EPDIY_PCLK_BACKOFF
+    g_pclk.onGoodPush();
+#endif
     // The CRC is a pass over the whole frame in PSRAM. In RTC memory the record names the glass only once the app seals
     // it (epdiyLcdSealGlass), so the pass is made there, once a sleep.
     if (FREEINK_EPDIY_GLASS_NVS) g_rec.crc = esp_rom_crc32_le(0, g_hl.back_fb, frameBytes());

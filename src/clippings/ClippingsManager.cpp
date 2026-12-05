@@ -9,7 +9,9 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "ClippingStore.h"
 #include "CrossPointSettings.h"
+#include "NotesExport.h"
 
 namespace {
 constexpr const char* WEEKDAY_NAMES[] = {"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"};
@@ -156,4 +158,26 @@ bool ClippingsManager::saveClipping(const std::string& bookTitle, const std::str
   }
 
   return true;
+}
+
+bool ClippingsManager::saveNote(const std::string& bookPath, const std::string& bookTitle, const std::string& author,
+                                const std::string& chapterTitle, const int spineIndex, const int pageNumber,
+                                const int pageCount, const std::string& text, const size_t maxTextBytes) {
+  const bool exported = saveClipping(bookTitle, author, chapterTitle, pageNumber, text, maxTextBytes);
+  if (bookPath.empty()) return exported;
+  const auto spine = static_cast<uint16_t>(std::clamp(spineIndex, 0, 0xFFFF));
+  const auto page = static_cast<uint16_t>(std::clamp(pageNumber - 1, 0, 0xFFFF));
+  const auto pages = static_cast<uint16_t>(std::clamp(pageCount, 1, 0xFFFF));
+  bool stored = false;
+  if (CLIPPINGS.isLoaded() && CLIPPINGS.loadedBookPath() == bookPath) {
+    // The open book's own store, so the reader's lists see it at once (it rewrites the Markdown itself).
+    stored = CLIPPINGS.addNote(spine, page, pages, chapterTitle.c_str(), text) == ClippingStore::AddResult::Added;
+  } else {
+    ClippingStore store;
+    stored = store.loadForBook(bookPath, bookTitle, author, "epub") &&
+             store.addNote(spine, page, pages, chapterTitle.c_str(), text) == ClippingStore::AddResult::Added;
+    if (stored) notesexport::writeForBook(bookPath, "epub", bookTitle, author);
+  }
+  if (!stored) LOG_ERR("CLIP", "Note kept in %s only", CLIPPINGS_PATH);
+  return exported || stored;
 }

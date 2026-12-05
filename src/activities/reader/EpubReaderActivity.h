@@ -237,6 +237,9 @@ class EpubReaderActivity final : public Activity {
   int idlePrewarmSpine = -1;
   int idlePrewarmPage = -1;
   int idlePrewarmFontId = 0;
+  // The visible page the next page was last read ahead for (once per visible page).
+  int idleReadAheadSpine = -1;
+  int idleReadAheadPage = -1;
   bool paceSampleWarmupPending = true;
   uint32_t sessionStartPaceMillis = 0;
   uint16_t sessionStartPaceSampleCount = 0;
@@ -288,6 +291,8 @@ class EpubReaderActivity final : public Activity {
   // Signals that the next render should reposition within the newly loaded section
   // based on a cross-book percentage jump.
   bool pendingPercentJump = false;
+  std::string lastSearchQuery;      // offered again on the keyboard
+  std::string pendingSearchFolded;  // folded query whose page a search jump still has to find
   // Normalized 0.0-1.0 progress within the target spine item, computed from book percentage.
   float pendingSpineProgress = 0.0f;
   std::optional<uint32_t> pendingReferenceUnitOffset;
@@ -520,6 +525,10 @@ class EpubReaderActivity final : public Activity {
   void openAutoPageTurnIntervalPicker(bool ignoreInitialConfirmRelease = false, bool returnToReaderMenu = false);
   void startClipSelection(const DictionaryClippingRequest* dictionaryRequest = nullptr,
                           bool ignoreInitialBackRelease = false);
+  // Reader menu > More > Search in book: the keyboard, then BookSearchActivity; a chosen hit jumps to its chapter
+  // position and the page that holds the query (pendingSearchFolded, resolved once the section is laid out).
+  void openBookSearch(bool returnToReaderMenu);
+  void startBookSearch(const std::string& query, bool returnToReaderMenu);
 #if CROSSINK_AI
   // Ask AI (reader drawer > More): the story so far, this page (a question, a translation, its vocabulary), or a
   // passage picked with the clipping selection (explain, translate, who or what, meaning in its sentence).
@@ -641,6 +650,11 @@ class EpubReaderActivity final : public Activity {
 
   // Footnote navigation
   void navigateToHref(const std::string& href, bool savePosition = false, bool preferFootnotePreview = false);
+  // A footnote link opens its text in FootnoteSheetActivity over the page when the note's text can be read from the
+  // EPUB; false sends the caller on to the full-page footnote preview. "Open full page" there sets
+  // footnoteSheetBypass for the one navigateToHref that follows.
+  bool tryShowFootnoteSheet(const std::string& href, int targetSpineIndex, const std::string& anchor);
+  bool footnoteSheetBypass = false;
   bool restoreSavedPosition(int deferredDepth = 0);
 
   BookLoadingFeedback openingFeedback;

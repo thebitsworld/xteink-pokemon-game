@@ -126,6 +126,9 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #include "platform/PlusFrontKeys.h"
 #include "platform/PlusHaptics.h"
 #include "platform/PlusGlass.h"
+#if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
+#include "platform/PlusAudio.h"
+#endif
 #include "platform/PlusVcom.h"
 #include "platform/PlusUsbAudio.h"
 #if CROSSINK_AUDIOBOOK
@@ -1451,6 +1454,7 @@ void enterDeepSleep(bool fromTimeout) {
 #if CROSSINK_DESK
     HalPowerManager::setPlusStandbyAlarmMs(reminderWakeMs);
 #endif
+    HalPowerManager::setPlusDeepStandby(SETTINGS.plusStandbyDeep == 1);
   }
 #endif
 #if CROSSINK_DESK && CONFIG_IDF_TARGET_ESP32S3 && !defined(SIMULATOR)
@@ -2219,6 +2223,10 @@ void loop() {
   static unsigned long maxLoopDuration = 0;
   const unsigned long loopStartTime = millis();
   static unsigned long lastMemPrint = 0;
+#if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
+  // CPU power saving (Settings > System > Device, default off); never while the speaker or headphones path is open.
+  HalPowerManager::setPlusCpuSaving(SETTINGS.plusCpuSaving == 1 && !plusaudio::isOpen());
+#endif
 
 #ifndef SIMULATOR
   // The main task owns calibration. Exclude render-task battery/clock reads

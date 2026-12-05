@@ -127,12 +127,17 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                           StrId::STR_CAT_READER));
   add(SettingInfo::Toggle(StrId::STR_HYPHENATION, &CrossPointSettings::hyphenationEnabled, "hyphenationEnabled",
                           StrId::STR_CAT_READER));
+  // Page Background (pageBackground:: in Epub/PageBackground.h): Off, then lines, grid, dots.
   add(SettingInfo::Enum(StrId::STR_RULED_LINES, &CrossPointSettings::ruledLines,
-                        {StrId::STR_OFF, StrId::STR_LIGHT, StrId::STR_MEDIUM, StrId::STR_DARK}, "ruledLines",
-                        StrId::STR_CAT_READER));
+                        {StrId::STR_OFF, StrId::STR_BG_LINES_LIGHT, StrId::STR_BG_LINES_MEDIUM, StrId::STR_BG_LINES_DARK,
+                         StrId::STR_BG_GRID_LIGHT, StrId::STR_BG_GRID_MEDIUM, StrId::STR_BG_GRID_DARK,
+                         StrId::STR_BG_DOTS_LIGHT, StrId::STR_BG_DOTS_MEDIUM, StrId::STR_BG_DOTS_DARK},
+                        "ruledLines", StrId::STR_CAT_READER));
+  // Bold and Bolder also widen strokes (textDarkness::emboldenPixels).
   add(SettingInfo::Enum(StrId::STR_TEXT_DARKNESS, &CrossPointSettings::textDarkness,
-                        {StrId::STR_SENSITIVITY_NORMAL, StrId::STR_DARK, StrId::STR_DARKER}, "textDarkness",
-                        StrId::STR_CAT_READER));
+                        {StrId::STR_SENSITIVITY_NORMAL, StrId::STR_DARK, StrId::STR_DARKER, StrId::STR_TEXT_BOLD,
+                         StrId::STR_TEXT_BOLDER},
+                        "textDarkness", StrId::STR_CAT_READER));
   add(SettingInfo::Toggle(StrId::STR_TEXT_AA, &CrossPointSettings::textAntiAliasing, "textAntiAliasing",
                           StrId::STR_CAT_READER));
 #if FREEINK_DEVICE_EEGO_A4
@@ -332,6 +337,11 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                         {StrId::STR_PLUS_STANDBY_30MIN, StrId::STR_PLUS_STANDBY_2H, StrId::STR_PLUS_STANDBY_8H,
                          StrId::STR_PLUS_STANDBY_NEVER},
                         "plusStandbyPowerOff", StrId::STR_CAT_SYSTEM));
+  add(SettingInfo::Enum(StrId::STR_PLUS_STANDBY_TYPE, &CrossPointSettings::plusStandbyDeep,
+                        {StrId::STR_PLUS_STANDBY_LIGHT, StrId::STR_PLUS_STANDBY_DEEP}, "plusStandbyDeep",
+                        StrId::STR_CAT_SYSTEM));
+  add(SettingInfo::Toggle(StrId::STR_PLUS_CPU_SAVING, &CrossPointSettings::plusCpuSaving, "plusCpuSaving",
+                          StrId::STR_CAT_SYSTEM));
   add(SettingInfo::Value(StrId::STR_PLUS_SPEAKER_VOLUME, &CrossPointSettings::plusSpeakerVolume, {0, 100, 10},
                          "plusSpeakerVolume", StrId::STR_CAT_SYSTEM));
   add(SettingInfo::Enum(StrId::STR_PLUS_SIDE_BUTTONS, &CrossPointSettings::plusSideButtons,

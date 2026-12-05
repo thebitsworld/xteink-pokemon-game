@@ -231,9 +231,12 @@ std::string AiAssistantActivity::runTool(const AiVoice::ToolCall& call, bool* er
       return std::string("No book is open, so it was saved in the voice notes file on the SD card (") +
              aitools::kVoiceNotesPath + "), with today's date and time. Tell the user so.";
     }
-    // Saved with the book's clippings (My Clippings), the selection first when there is one.
-    const std::string text = book.selection.empty() ? it->second : book.selection + "\n\nNote: " + it->second;
-    if (!ClippingsManager::saveClipping(book.title, book.author, book.chapter, book.page, text)) {
+    // Saved with the book's clippings (My Clippings, Bookmarks & Clippings, /notes), the selection first when there
+    // is one.
+    const std::string text =
+        book.selection.empty() ? "Note: " + it->second : book.selection + "\n\nNote: " + it->second;
+    if (!ClippingsManager::saveNote(book.path, book.title, book.author, book.chapter, std::max(0, book.spine),
+                                    book.page, 0, text)) {
       *error = true;
       return "The note could not be saved.";
     }

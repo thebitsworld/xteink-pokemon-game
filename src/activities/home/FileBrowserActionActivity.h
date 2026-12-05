@@ -35,6 +35,8 @@ enum class FileBrowserAction : int {
   ClearSlideshowFolder = 22,
   UploadFolderProgress = 23,
   SyncProgress = 24,
+  ImportKindleOnCard = 25,  // xteink-pokemon: Bookmarks & Clippings > Import Kindle clippings
+  ImportKindleChooseFile = 26,
 };
 
 class FileBrowserActionActivity final : public Activity {

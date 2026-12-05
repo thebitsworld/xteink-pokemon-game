@@ -46,6 +46,14 @@ class HalPowerManager {
   static void setPlusStandbyAlarmMs(uint64_t ms);
   // This boot is the restart of a standby for a reminder (plusStandbyWake() is true for it too).
   static bool plusAlarmWake();
+  // xteink-pokemon: Settings > System > Device > Standby type. false (default): the light-sleep standby, Power wakes the
+  // reader in about a second. true: a real deep sleep (lower drain; each wake is a fresh boot that reopens the book).
+  // Read when the next standby starts. Desk's ticks stay on light sleep either way.
+  static void setPlusDeepStandby(bool deep);
+  // xteink-pokemon: Settings > System > Device > CPU power saving (default off). On: after a second without input the
+  // CPU drops to LOW_POWER_FREQ with the MSPI (flash/PSRAM) speed mode switched as esp_pm does, the step whose absence
+  // froze the unit before. Read at each setPowerSaving call.
+  static void setPlusCpuSaving(bool on);
 
  private:
 #endif

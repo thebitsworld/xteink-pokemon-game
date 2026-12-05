@@ -17,8 +17,16 @@ namespace plusaudio {
 constexpr int kRate = 16000;
 
 bool available();
-/** Mode 1 if not yet confirmed since boot, I2S duplex, queues, the I/O task. Blocks up to ~3 s. Idempotent. */
+/**
+ * Mode 1 if not yet confirmed since boot, I2S duplex, queues, the I/O task. Blocks up to ~3 s. Idempotent. In mode 2
+ * (Bluetooth headphones, PlusHeadset) TX only, the chip clocking it as in mode 1; without a clock it asks
+ * PlusHeadset for play (plus_headset::ensureClock) and tries once more, ~1.8 s later. Still none while PlusHeadset's
+ * retry rounds run (plus_headset::waitingForSound): waits for them - up to a few minutes - and opens on whatever they
+ * end with (the headphones, or the speaker after the last round), unless cancelOpen() is called meanwhile.
+ */
 bool open();
+/** An open() waiting for the headphones' retry rounds returns false soon (a player or read aloud stopping). */
+void cancelOpen();
 void close();
 bool isOpen();
 
@@ -41,6 +49,17 @@ void setVolume(int percent);
 int volume();
 /** Volume up or down by `steps` x 10 %, saved to Settings and applied at once; returns the new percent. */
 int stepVolume(int steps);
+/** Since the last open(): blocks read from RX, frames the TX DMA took, and whether TX paces the loop (mode 2). */
+void debugCounts(uint32_t& rxBlocks, uint32_t& txFrames, bool& txPaced);
+/**
+ * Closes an open stream before the chip changes mode (PlusHeadset): the next open() makes a fresh channel for the new
+ * mode, as EchoPoint does per stream. Waits at most ~0.5 s for open()/close() in another task.
+ */
+void releaseForModeSwitch();
+/** Times the TX DMA ran out of samples since the last open() (it then sends silence). */
+uint32_t txUnderruns();
+/** Whether the chip clocks I2S now (edges on BCLK within 2 ms), open or not. */
+bool clockRunning();
 
 /** This unit's panel calibration as the factory wrote it into the Bluetooth chip (slot 470). */
 struct PanelCalibration {
@@ -55,5 +74,12 @@ struct PanelCalibration {
  * the record. Shares the UART lock with open(); blocks up to ~15 s. Old chip firmware (< 1.08) has no record.
  */
 bool readPanelCalibration(PanelCalibration& out);
+
+/**
+ * Power-cycles the Bluetooth/audio chip as the vendor's BT reset does: its rail (P1.4, shared with 4G and the
+ * amplifier) low for 3 s with the motor draining it, then back. Blocks ~3.2 s and holds panel scans off meanwhile.
+ * For a chip that stopped answering its UART.
+ */
+bool resetChipPower();
 
 }  // namespace plusaudio

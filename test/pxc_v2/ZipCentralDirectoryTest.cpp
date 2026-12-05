@@ -208,9 +208,10 @@ TEST_F(ZipCentralDirectory, BatchSizeAndIdentityLookupsMatchEveryAddressableEntr
   }
 }
 
-TEST_F(ZipCentralDirectory, TruncatedCentralDirectoryStopsCleanly) {
+TEST_F(ZipCentralDirectory, TruncatedCentralDirectoryIsRebuilt) {
   auto bytes = buildZip(entries);
-  // Keep the EOCD but cut the directory short: lookups must fail, not overrun.
+  // Keep the EOCD but cut the directory short: the entry list is rebuilt from
+  // the local headers, so even entries past the cut are found.
   const std::vector<uint8_t> eocd(bytes.end() - 22, bytes.end());
   uint32_t centralOffset = 0;
   memcpy(&centralOffset, eocd.data() + 16, 4);
@@ -219,7 +220,8 @@ TEST_F(ZipCentralDirectory, TruncatedCentralDirectoryStopsCleanly) {
   Storage.put(path, bytes);
   size_t size = 0;
   EXPECT_TRUE(ZipFile(path).getInflatedFileSize(entries[0].name.c_str(), &size));
-  EXPECT_FALSE(ZipFile(path).getInflatedFileSize(entries[599].name.c_str(), &size));
+  EXPECT_TRUE(ZipFile(path).getInflatedFileSize(entries[599].name.c_str(), &size));
+  EXPECT_EQ(size, entries[599].data.size());
 }
 
 TEST_F(ZipCentralDirectory, EnumerationUsesChunksAndPreservesNamesAndOwnership) {
@@ -245,13 +247,15 @@ TEST_F(ZipCentralDirectory, EnumerationUsesChunksAndPreservesNamesAndOwnership) 
   zip.close();
 }
 
-TEST_F(ZipCentralDirectory, EnumerationRejectsTruncatedDirectory) {
+TEST_F(ZipCentralDirectory, EnumerationRejectsUnrepairableDirectory) {
   auto bytes = buildZip(entries);
-  // Preserve the EOCD and its declared count but replace a central signature.
+  // Preserve the EOCD and its declared count but replace a central signature,
+  // and break the first local header so the list cannot be rebuilt either.
   const size_t eocd = bytes.size() - 22;
   uint32_t centralOffset = 0;
   for (int i = 0; i < 4; ++i) centralOffset |= uint32_t(bytes[eocd + 16 + i]) << (8 * i);
   bytes[centralOffset] = 0;
+  bytes[0] = 0;
   Storage.put(path, std::move(bytes));
   ZipFile zip(path);
   EXPECT_FALSE(zip.enumerateFilePaths([](std::string_view) { ADD_FAILURE(); }));
@@ -278,6 +282,7 @@ TEST_F(ZipCentralDirectory, IdentityLookupDistinguishesAbsentFromUnreadable) {
   // Keep the EOCD intact so loading the ZIP succeeds, but break its directory.
   const size_t directory = 30 + std::string("chapter.html").size() + 4;
   corrupt[directory] = 0;
+  corrupt[0] = 0;  // and its local header, so nothing can be rebuilt
   Storage.put(path, corrupt);
   EXPECT_LT(ZipFile(path).fillEntryIdentities(&target, 1, &identity, 1), 0);
   Storage.put(path, buildZip({{name, "manifest", 0, 0, 123}}));
@@ -334,4 +339,149 @@ TEST_F(ZipCentralDirectory, InvalidLastEntryNeverInstallsPartialCache) {
   size_t size = 0;
   ZipFile(path, &cache).getInflatedFileSize(entries[0].name.c_str(), &size);
   EXPECT_EQ(cache.bytes.get(), nullptr);
+}
+
+namespace {
+
+// Cuts a ZIP at the start of its central directory (EOCD and directory gone),
+// as an interrupted download leaves it.
+std::vector<uint8_t> cutAtDirectory(std::vector<uint8_t> bytes) {
+  const size_t eocd = bytes.size() - 22;
+  uint32_t centralOffset = 0;
+  for (int i = 0; i < 4; ++i) centralOffset |= uint32_t(bytes[eocd + 16 + i]) << (8 * i);
+  bytes.resize(centralOffset);
+  return bytes;
+}
+
+// Local entries written with flag bit 3: zero sizes in the header, a data
+// descriptor (signed or not) after the data. No directory, no EOCD.
+std::vector<uint8_t> buildStreamedLocals(const std::vector<TestEntry>& entries, const bool signedDescriptor) {
+  std::vector<uint8_t> out;
+  for (const auto& entry : entries) {
+    putLe32(out, 0x04034b50);
+    putLe16(out, 20);
+    putLe16(out, 0x08);
+    putLe16(out, 0);  // stored
+    putLe16(out, 0);
+    putLe16(out, 0);
+    putLe32(out, 0);
+    putLe32(out, 0);
+    putLe32(out, 0);
+    putLe16(out, static_cast<uint16_t>(entry.name.size()));
+    putLe16(out, 0);
+    out.insert(out.end(), entry.name.begin(), entry.name.end());
+    out.insert(out.end(), entry.data.begin(), entry.data.end());
+    if (signedDescriptor) putLe32(out, 0x08074b50);
+    putLe32(out, entry.crc);
+    putLe32(out, static_cast<uint32_t>(entry.data.size()));
+    putLe32(out, static_cast<uint32_t>(entry.data.size()));
+  }
+  return out;
+}
+
+std::vector<TestEntry> smallEntries() {
+  std::vector<TestEntry> entries;
+  entries.push_back({"mimetype", "application/epub+zip", 0, 0, 1});
+  entries.push_back({"META-INF/container.xml", std::string(700, 'c'), 0, 0, 2});
+  // Data that looks like a descriptor signature must not end the entry early.
+  entries.push_back({"OEBPS/a.xhtml", std::string("PK\x07\x08", 4) + std::string(1500, 'a'), 0, 0, 3});
+  entries.push_back({"OEBPS/b.xhtml", "", 0, 0, 4});
+  entries.push_back({"OEBPS/c.xhtml", std::string(2000, 'z'), 0, 0, 5});
+  return entries;
+}
+
+}  // namespace
+
+TEST_F(ZipCentralDirectory, MissingDirectoryIsRebuiltFromLocalHeaders) {
+  Storage.put(path, cutAtDirectory(buildZip(entries)));
+  for (const auto& entry : entries) {
+    size_t size = 0;
+    const bool found = ZipFile(path).getInflatedFileSize(entry.name.c_str(), &size);
+    if (entry.name.size() > 255) {
+      EXPECT_FALSE(found);
+      continue;
+    }
+    ASSERT_TRUE(found) << entry.name;
+    EXPECT_EQ(size, entry.data.size());
+  }
+  ZipFile zip(path);
+  ASSERT_TRUE(zip.open());
+  for (const size_t index : {599U, 0U, 250U, 401U}) {
+    CountingOutput output;
+    ASSERT_TRUE(zip.readStoredFileToStream(entries[index].name.c_str(), output)) << entries[index].name;
+    EXPECT_EQ(output.bytes, entries[index].data);
+  }
+  zip.close();
+  EXPECT_TRUE(Storage.exists(ZipFile::repairPathFor(path).c_str()));
+}
+
+TEST_F(ZipCentralDirectory, RebuiltDirectoryIsReusedUntilTheBookChanges) {
+  auto cut = cutAtDirectory(buildZip(entries));
+  Storage.put(path, cut);
+  size_t size = 0;
+  ASSERT_TRUE(ZipFile(path).getInflatedFileSize(entries[10].name.c_str(), &size));
+  const auto sidecar = ZipFile::repairPathFor(path);
+  const auto sidecarBytes = Storage.bytes(sidecar);
+  // A second open reads the sidecar, not every local header of the book.
+  const auto before = Storage.readCalls(path);
+  ASSERT_TRUE(ZipFile(path).getInflatedFileSize(entries[20].name.c_str(), &size));
+  EXPECT_LT(Storage.readCalls(path) - before, 5u);
+  // A replaced book (new time) gets a new list.
+  cut.resize(cut.size() / 2);
+  Storage.put(path, cut);
+  ZipFile(path).getInflatedFileSize(entries[0].name.c_str(), &size);
+  EXPECT_NE(Storage.bytes(sidecar), sidecarBytes);
+}
+
+TEST_F(ZipCentralDirectory, EntryCutInsideItsDataIsDropped) {
+  auto bytes = cutAtDirectory(buildZip(entries));
+  bytes.resize(bytes.size() - 3);  // the last entry's data is incomplete
+  Storage.put(path, bytes);
+  size_t size = 0;
+  EXPECT_TRUE(ZipFile(path).getInflatedFileSize(entries[entries.size() - 2].name.c_str(), &size));
+  EXPECT_FALSE(ZipFile(path).getInflatedFileSize(entries.back().name.c_str(), &size));
+}
+
+TEST_F(ZipCentralDirectory, DataDescriptorsGiveTheSizes) {
+  for (const bool signedDescriptor : {true, false}) {
+    Storage.reset();
+    const auto small = smallEntries();
+    Storage.put(path, buildStreamedLocals(small, signedDescriptor));
+    std::vector<std::string> names;
+    ASSERT_TRUE(ZipFile(path).enumerateFilePaths([&](std::string_view name) { names.emplace_back(name); }));
+    if (!signedDescriptor) {
+      // The last unsigned descriptor has no following header to confirm it.
+      ASSERT_EQ(names.size(), small.size() - 1);
+    } else {
+      ASSERT_EQ(names.size(), small.size());
+    }
+    for (size_t i = 0; i < names.size(); ++i) {
+      EXPECT_EQ(names[i], small[i].name);
+      CountingOutput output;
+      ASSERT_TRUE(ZipFile(path).readStoredFileToStream(small[i].name.c_str(), output)) << small[i].name;
+      EXPECT_EQ(output.bytes, small[i].data);
+    }
+    const ZipFile::EntryTarget target{ZipFile::fnvHash64("OEBPS/a.xhtml", 13), 13, 0, "OEBPS/a.xhtml"};
+    ZipFile::EntryIdentity identity;
+    EXPECT_EQ(ZipFile(path).fillEntryIdentities(&target, 1, &identity, 1, 16), 1);
+    EXPECT_EQ(identity.crc32, 3u);
+  }
+}
+
+TEST_F(ZipCentralDirectory, RebuiltDirectoryFillsThePsramCache) {
+  Storage.put(path, cutAtDirectory(buildZip(entries)));
+  ZipDirectoryCache cache;
+  size_t size = 0;
+  ASSERT_TRUE(ZipFile(path, &cache).getInflatedFileSize(entries[0].name.c_str(), &size));
+  ASSERT_NE(cache.bytes.get(), nullptr);
+  for (const size_t index : {1U, 300U, 599U}) {
+    ASSERT_TRUE(ZipFile(path, &cache).getInflatedFileSize(entries[index].name.c_str(), &size));
+    EXPECT_EQ(size, entries[index].data.size());
+  }
+}
+
+TEST_F(ZipCentralDirectory, NotAZipStillFails) {
+  Storage.put(path, std::vector<uint8_t>(4096, 0x20));
+  size_t size = 0;
+  EXPECT_FALSE(ZipFile(path).getInflatedFileSize("mimetype", &size));
 }

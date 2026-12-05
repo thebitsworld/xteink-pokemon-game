@@ -10,8 +10,25 @@
 - **Ask AI in the reader, reworked** (X4 Pro and Plus): **Recap the story so far** (the whole book up to your page, without spoilers, in place of "Summarize the chapter so far"), **Ask about this page** (type your own question), **Translate this page**, **Vocabulary on this page** (the harder words, each with a short meaning), and for a selected passage **Explain**, **Translate**, **Who or what is this?** (a name, place or term, as far as the book has shown it) and **Meaning in this sentence** (meaning, pronunciation, part of speech and an example). The selection toolbar's Ask AI offers the passage ones. "Summarize a passage" and "Explain this page" are gone. On the answer screen, **Save to notes** (Confirm, or the Save button) adds the question and the answer to the book's clippings (`My Clippings.txt`); hold Confirm to change the AI.
 - **Battery page on the Metalio Plus** (Settings → System → Device → Battery): charge level, whether it is charging (and from what: computer port, wall charger...), voltage, current, temperature, battery health, charge cycles, and time to full or time left. Read only from the battery chips, nothing is changed on them.
 
+- **Metalio Plus power options** (Settings → System → Device): **Standby type** Light sleep (as before) or Deep sleep, and **CPU power saving** (off by default; the CPU slows down when idle, switching the PSRAM speed with it, which stops the freeze an earlier attempt caused). Both untried on a unit; the panel now keeps its gate-clock memory powered so it is not left blank after a deep sleep.
+
+- **Search inside a book** (reader menu → More → Search in book): ignores accents and case ("tieng viet" finds "tiếng Việt"), lists each match with its surrounding words and chapter, and jumps to its page.
+- **Footnotes open in a sheet over the page** (paged when long); "Open full page" keeps the old full view.
+- **Look Up is always offered**: without a dictionary it says where to install one or how to choose it.
+- EPUBs whose ZIP directory is cut off or damaged now open (the file list is rebuilt once); a manifest id listed twice keeps its first item.
+
+- **Notes as Markdown**: every book's highlights, notes and bookmarks are kept in `/notes/<title>.md` on the card, rewritten on each change. Bookmarks & Clippings adds **Export all to /notes** and **Import Kindle clippings** (a Kindle My Clippings.txt, matched to your books by title and author, duplicates skipped).
+- Answers saved from Ask AI and notes from the voice assistant now appear in Bookmarks & Clippings.
+- **Reading Stats: Last 30 Days** - minutes read per day as a chart, with total, daily average, days read and best day.
+
+- **Bold reading text**: Text Darkness gains **Bold** and **Bolder**, which thicken the strokes without changing the page layout.
+- **Page Background** (was Ruled Lines): lines, grid or dots, each in three shades.
+- X4 Pro and Metalio Plus: progressive JPEGs in books and covers show at full resolution when memory allows, and the next page is read ahead while you read.
+
 ### Fixed
 
+- Metalio Plus: Bluetooth headphones now get read aloud, audiobooks and the AI's answers (before, they connected but read aloud said the speaker was not available), and the sound is clean.
+- Metalio Plus: switching between the speaker and Bluetooth headphones no longer leaves the Bluetooth chip unresponsive every other time.
 - Metalio Plus: with **Sleep opens Desk** on, the power button opens Desk on battery too, in its battery saver (the clock moves every minute, only the digits change; a short press brings the full Desk back, a hold powers off). It used to sleep instead. A cable on a full battery now counts as plugged in.
 - Metalio Plus: the charging sign in the reader's status bar shows while charging even when the charger chip does not report the cable.
 - Vietnamese on the 480 px readers: the tab bar's labels no longer run into each other, and the first-partner prompt stays on one line.

@@ -39,10 +39,10 @@ struct Rect {
 };
 
 void compare(int orientation, int rotation, bool twoBit, Plane plane, bool state, int width, int height, int x, int y,
-             int originY, int rows, Rect clip, bool absolute = false, uint8_t darkness = 0) {
+             int originY, int rows, Rect clip, bool absolute = false, uint8_t darkness = 0, uint8_t embolden = 0) {
   SCOPED_TRACE(::testing::Message() << orientation << ',' << rotation << ',' << twoBit << ',' << static_cast<int>(plane)
                                     << ',' << state << " size=" << width << 'x' << height << " at=" << x << ',' << y
-                                    << " band=" << originY << ',' << rows);
+                                    << " band=" << originY << ',' << rows << " embolden=" << int(embolden));
   const auto [dxX, dxY, dyX, dyY] = AXES[rotation];
   const glyphBitmap::Frame logical{x, y, dxX, dxY, dyX, dyY};
   std::vector<uint8_t> bitmap((width * height * (twoBit ? 2 : 1) + 7) / 8);
@@ -51,18 +51,28 @@ void compare(int orientation, int rotation, bool twoBit, Plane plane, bool state
   std::vector<uint8_t> expected(rows * STRIDE + 32);
   for (size_t i = 0; i < expected.size(); ++i) expected[i] = static_cast<uint8_t>(i * 53 + 0xa5);
   auto actual = expected;
+  // Emboldened glyphs reach `embolden` pixels further along their x axis.
+  const auto sourceInk = [&](int gx, int gy) {
+    int ink = 0;
+    for (int sx = std::max(0, gx - embolden); sx <= std::min(width - 1, gx); ++sx) {
+      const int source = gy * width + sx;
+      const int value =
+          twoBit ? (bitmap[source / 4] >> ((3 - source % 4) * 2)) & 3 : (bitmap[source / 8] >> (7 - source % 8)) & 1;
+      ink = std::max(ink, value);
+    }
+    return ink;
+  };
   for (int gy = 0; gy < height; ++gy) {
-    for (int gx = 0; gx < width; ++gx) {
+    for (int gx = 0; gx < width + embolden; ++gx) {
       const int lx = x + gx * dxX + gy * dyX;
       const int ly = y + gx * dxY + gy * dyY;
       if (lx < clip.left || ly < clip.top || lx >= clip.right || ly >= clip.bottom) continue;
       const auto [px, py] = physical(orientation, lx, ly);
       if (px < 0 || px >= PANEL_WIDTH || py < originY || py >= originY + rows) continue;
-      const int source = gy * width + gx;
       bool draw = false;
       bool black = state;
       if (twoBit) {
-        int ink = (bitmap[source / 4] >> ((3 - source % 4) * 2)) & 3;
+        int ink = sourceInk(gx, gy);
         if (plane != Plane::BW && darkness == 1 && ink == 1)
           ink = 2;
         else if (plane != Plane::BW && darkness == 2 && ink > 0 && ink < 3)
@@ -80,7 +90,7 @@ void compare(int orientation, int rotation, bool twoBit, Plane plane, bool state
           }
         }
       } else {
-        draw = (bitmap[source / 8] >> (7 - source % 8)) & 1;
+        draw = sourceInk(gx, gy) != 0;
       }
       if (!draw) continue;
       auto& byte = expected[16 + (py - originY) * STRIDE + px / 8];
@@ -91,7 +101,7 @@ void compare(int orientation, int rotation, bool twoBit, Plane plane, bool state
     }
   }
 
-  glyphBitmap::Clip local{0, 0, width, height};
+  glyphBitmap::Clip local{0, 0, width + embolden, height};
   glyphBitmap::clipToRect(logical, clip.left, clip.top, clip.right, clip.bottom, local);
 
   const auto [px, py] = physical(orientation, x, y);
@@ -99,7 +109,7 @@ void compare(int orientation, int rotation, bool twoBit, Plane plane, bool state
   const auto [yx, yy] = physical(orientation, x + dyX, y + dyY);
   const glyphBitmap::Target target{
       actual.data() + 16, PANEL_WIDTH, STRIDE, originY, rows, {px, py, xx - px, xy - py, yx - px, yy - py}};
-  glyphBitmap::draw(bitmap.data(), width, height, twoBit, plane, state, target, local, absolute, darkness);
+  glyphBitmap::draw(bitmap.data(), width, height, twoBit, plane, state, target, local, absolute, darkness, embolden);
   EXPECT_EQ(expected, actual);
 }
 }  // namespace
@@ -175,4 +185,51 @@ TEST(GlyphBitmap, StrongerTextRetainsGrayEdgesAndSolidCores) {
     EXPECT_LT(textDarkness::coverage(1, level), 3);
     for (uint8_t ink = 1; ink < 3; ++ink) EXPECT_GE(textDarkness::coverage(ink, level), ink);
   }
+}
+
+TEST(GlyphBitmap, EmboldenWidensStrokesAcrossRotationsPlanesAndClipping) {
+  for (uint8_t embolden : {1, 2, 4}) {
+    for (uint8_t darkness : {0, 2}) {
+      for (int orientation = 0; orientation < 4; ++orientation) {
+        for (int rotation = 0; rotation < 2; ++rotation) {
+          for (bool twoBit : {false, true}) {
+            for (bool state : {false, true}) {
+              for (Plane plane : {Plane::BW, Plane::GrayLSB, Plane::GrayMSB}) {
+                compare(orientation, rotation, twoBit, plane, state, 13, 11, 9, 11, 0, 32, {-20, -20, 60, 60}, false,
+                        darkness, embolden);
+                compare(orientation, rotation, twoBit, plane, state, 31, 13, 9, 11, 7, 11, {2, 3, 28, 25}, false,
+                        darkness, embolden);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+TEST(GlyphBitmap, TextDarknessSettingsMapToGrayLevelsAndStrokeWidths) {
+  EXPECT_EQ(textDarkness::grayLevel(0), 0);
+  EXPECT_EQ(textDarkness::grayLevel(1), 1);
+  EXPECT_EQ(textDarkness::grayLevel(2), 2);
+  EXPECT_EQ(textDarkness::grayLevel(3), 1);
+  EXPECT_EQ(textDarkness::grayLevel(4), 2);
+  for (uint8_t setting : {0, 1, 2, 5, 255}) EXPECT_EQ(textDarkness::emboldenPixels(setting, 60), 0);
+  // At least a pixel, growing with the font, Bolder at least as wide as Bold, capped.
+  int previousBold = 0;
+  int previousBolder = 0;
+  for (int advance = 1; advance <= 255; ++advance) {
+    const int bold = textDarkness::emboldenPixels(3, advance);
+    const int bolder = textDarkness::emboldenPixels(4, advance);
+    EXPECT_GE(bold, 1);
+    EXPECT_LE(bold, 3);
+    EXPECT_GE(bolder, bold);
+    EXPECT_LE(bolder, 4);
+    EXPECT_GE(bold, previousBold);
+    EXPECT_GE(bolder, previousBolder);
+    previousBold = bold;
+    previousBolder = bolder;
+  }
+  EXPECT_EQ(textDarkness::emboldenPixels(3, 40), 1);  // X4 reading size
+  EXPECT_EQ(textDarkness::emboldenPixels(4, 40), 2);
 }

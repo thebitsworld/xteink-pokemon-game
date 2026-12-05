@@ -19,6 +19,9 @@ struct AiAnswerNote {
   std::string title, author, chapter;
   int page = 0;  // 1-based page in the chapter
   std::string heading;
+  std::string path;   // the EPUB: the note joins its clippings (Bookmarks & Clippings, /notes)
+  int spine = 0;      // its spine item, and the item's page count when the answer was asked
+  int pageCount = 0;
 };
 
 // An AI answer, streamed onto pages (xteink-pokemon, from inkdesk-metalio's ai_answer_view). Joins the last Wi-Fi

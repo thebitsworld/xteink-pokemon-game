@@ -44,6 +44,7 @@ This guide covers day-to-day device use. Your books, settings, and reading progr
     - [Tilt Page Turn (X3, X4 Classic and Metalio Plus)](#tilt-page-turn-x3-x4-classic-and-metalio-plus)
     - [Touch Reader Controls](#touch-reader-controls)
     - [Slider Controls](#slider-controls)
+    - [Search in Book](#search-in-book)
     - [Footnote Navigation](#footnote-navigation)
     - [System Navigation](#system-navigation)
     - [Supported Languages](#supported-languages)
@@ -309,7 +310,7 @@ individual global changes. **Delete Book Cache** does not reset these choices.
   - **Word Spacing**: In EPUB books, a slider from -4 (tighter) to +4 (wider) with a live preview; 0 is normal. You can also reach it in the Reader Menu under **Font > Line/Word Spacing**. Changing it reflows the current book, so page positions may change.
   - **Character Spacing**: A slider from -5 (tighter) to +5 (wider) with a live preview; 0 is normal. It is also in the Reader Menu under **Font > Reader Font**.
   - **Text Anti-Aliasing**: Smooths the edges of text using shades of gray.
-  - **Text Darkness**, **Focus Reading**, **Guide Dots**, and **Ruled Lines** are also here; see [Reader Features](./reader-features.md) for Focus Reading and Guide Dots.
+  - **Text Darkness**, **Focus Reading**, **Guide Dots**, and **Page Background** are also here; see [Reader Features](./reader-features.md) for Focus Reading and Guide Dots. Text Darkness Normal / Dark / Darker deepen the gray edges of letters; Bold and Bolder also thicken every stroke without changing the page layout. Page Background draws light, medium or dark ruled lines, a grid or dots under the text.
   - **Download Fonts**: Download reading-font families over Wi-Fi from this project's font release. **Download Font Size Range** sets which sizes are downloaded to save space (8-12pt, 10-16pt, 14-20pt, or 8-20pt). The Metalio E-INK4 Plus has no range setting: it downloads its own set of larger sizes.
 
 - **Page Layout**: Opens a submenu with these choices:
@@ -744,6 +745,16 @@ resized. Pinch input also requires reader touch input to remain enabled.
 For sliders with five-unit increments in the Reader Menu and Settings, tapping
 the slider track rounds the selected value to the nearest multiple of five.
 
+### Search in Book
+
+Reader Menu > **More** > **Search in book** asks for a word or phrase and lists
+every place it appears, starting from the chapter you are reading and going on
+round to the one before it. Case and accents do not matter: `tieng viet` finds
+"tiếng Việt", `duong` finds "đường", `cafe` finds "café". Each result shows the
+words around it and its chapter; choose one to jump to that page. The list
+grows while the search runs; **Back** stops it (and keeps the results found so
+far), a second **Back** returns to the page. At most 50 results are listed.
+
 ### Footnote Navigation
 
 When reading an EPUB that contains footnotes, tap a reference or choose
@@ -751,8 +762,15 @@ When reading an EPUB that contains footnotes, tap a reference or choose
 If there is one footnote, it opens directly. With several visible references,
 CrossInk highlights them on the reading page: use the direction buttons to
 choose one and **Confirm** to open it, or tap the reference. Links without a
-visible target use a list instead. Press **Back** to return to your original
-reading position.
+visible target use a list instead.
+
+The note's text opens in a sheet over the bottom of the page, so the page you
+were reading stays on screen. A long note is split into pages: use the
+direction buttons, swipe, or tap the right/left half of the sheet. **Back** (or
+a tap above the sheet) closes it; **Confirm** (or the **Open full page** button)
+opens the note's full-page view as before, and **Back** from there returns to
+your original reading position. When the note's text cannot be read on its own,
+the full-page view opens directly.
 
 After following an in-book link to a full chapter, sleeping or closing the book reopens on the last page read. Back retains the three most recent link origins across reopening and KOReader sync. If you close a transient footnote preview, the book resumes on the page that opened that preview, with any earlier link origins still available through Back.
 
@@ -782,9 +800,9 @@ EPUB books use the same five icon tabs on touch and button devices:
 
 | Tab (icon)               | Main options                                                                                                                                                    |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Font** (letters)       | Reader Font (family, size, character spacing), Dictionary Font, Line/Word Spacing, Text Anti-Aliasing, Text Darkness, Focus Reading, Guide Dots, Ruled Lines    |
+| **Font** (letters)       | Reader Font (family, size, character spacing), Dictionary Font, Line/Word Spacing, Text Anti-Aliasing, Text Darkness, Focus Reading, Guide Dots, Page Background |
 | **Layout** (text lines)  | Margins, Orientation, Alignment, Images, Hyphenation, Publisher Page Numbers, paragraph spacing and publisher styling                                           |
-| **More** (three dots)    | Ask AI (X4 Pro, Metalio Plus), Read aloud (Metalio Plus), Word lookup, Select Chapter, Go to %, Go to Stable Page when available, Auto Page Turn, Footnotes; Reading Stats on button devices when tracking is enabled |
+| **More** (three dots)    | Ask AI (X4 Pro, Metalio Plus), Read aloud (Metalio Plus), Word lookup, Search in book, Select Chapter, Go to %, Go to Stable Page when available, Auto Page Turn, Footnotes; Reading Stats on button devices when tracking is enabled |
 | **Bookmarks** (bookmark) | Add/remove and view bookmarks, create/view clippings, screenshot, position QR; Sync Book, Nearby Position Sync, and Send Nearby Book on button devices          |
 | **Settings** (gear)      | Status Bars, Controls, Long-press Text for this book (touch), Book Dictionary, EPUB Render Mode, Indexing Method, finished status, Track Reading Stats, cache/stats resets, Reset Book Reader Settings |
 
@@ -870,7 +888,7 @@ CrossInk is in active development. These are the current limits:
   seconds to convert for the sleep screen and the Library and Today covers. If a book
   is slow to open, use the built-in [EPUB optimization](./webserver.md#epub-optimization)
   before uploading it.
-- **Image formats:** Most JPG, PNG, and non-interlaced GIF images in EPUBs display correctly. GIF covers and thumbnails are supported; animated GIFs show their first frame. Damaged, oversized, interlaced GIFs and progressive JPEGs are not supported.
+- **Image formats:** Most JPG, PNG, and non-interlaced GIF images in EPUBs display correctly. GIF covers and thumbnails are supported; animated GIFs show their first frame. Damaged, oversized, interlaced GIFs are not supported. Progressive JPEGs show at full resolution on the X4 Pro and Metalio Plus when there is memory for them, and blurrier (decoded at 1/8 size) otherwise and on the X3/X4.
 - **Built-in reader fonts:** Chinese, Japanese, Korean, and Greek need a custom SD card font, and italics need one too; see [Supported Languages](#supported-languages).
 
 ---

@@ -352,6 +352,7 @@ bool Section::writeSectionFileHeader(const ReaderRenderSpec& spec) {
 }
 
 bool Section::loadSectionFile(const ReaderRenderSpec& spec) {
+  dropPrefetchedPage();
   if (!Storage.openFileForRead("SCT", filePath, file)) {
     return false;
   }
@@ -544,6 +545,7 @@ bool Section::clearCache() const {
 bool Section::createSectionFile(const ReaderRenderSpec& spec, const std::function<void()>& popupFn,
                                 bool* imagesWereSuppressed, bool* layoutAbortedForLowMemory,
                                 const SectionBuildOptions buildOptions) {
+  dropPrefetchedPage();
   const LayoutHookScope layoutHook;
   const int fontId = spec.fontId;
   const float lineCompression = spec.lineCompression;
@@ -912,6 +914,7 @@ bool Section::createSectionFile(const ReaderRenderSpec& spec, const std::functio
 
 bool Section::startBuild(const ReaderRenderSpec& spec, const SectionBuildOptions buildOptions,
                          const std::function<void()>& popupFn) {
+  dropPrefetchedPage();
   const LayoutHookScope layoutHook;
   const int fontId = spec.fontId;
   const float lineCompression = spec.lineCompression;
@@ -1502,6 +1505,7 @@ void Section::suspendBuild() {
 }
 
 void Section::abandonBuild() {
+  dropPrefetchedPage();
   if (!build_) return;
   if (build_->parser) {
     build_->parser->abortParse();
@@ -1588,6 +1592,10 @@ std::unique_ptr<Page> Section::loadPage(const int page) {
   if (page < 0) {
     return nullptr;
   }
+  if (hasPrefetchedPage(page) && !build_ && !partial_) {
+    prefetchedPageIndex_ = -1;
+    return std::move(prefetchedPage_);
+  }
   if (build_ && static_cast<size_t>(page) < build_->pageIndex.size()) {
     return loadPageDuringBuild(page);
   }
@@ -1601,6 +1609,20 @@ std::unique_ptr<Page> Section::loadPage(const int page) {
 }
 
 std::unique_ptr<Page> Section::loadPageFromSectionFile() { return loadPage(currentPage); }
+
+void Section::dropPrefetchedPage() {
+  prefetchedPage_.reset();
+  prefetchedPageIndex_ = -1;
+}
+
+void Section::keepPrefetchedPage(const int page, std::unique_ptr<Page> loaded) {
+  if (!loaded || build_ || partial_ || page < 0 || page >= pageCount) {
+    dropPrefetchedPage();
+    return;
+  }
+  prefetchedPage_ = std::move(loaded);
+  prefetchedPageIndex_ = page;
+}
 
 std::optional<uint16_t> Section::getCachedPageCount() const {
   FsFile f;

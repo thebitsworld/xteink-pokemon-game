@@ -624,7 +624,7 @@ inline constexpr size_t BLUETOOTH_SETTINGS_COUNT = 1;
 inline constexpr size_t BLUETOOTH_SETTINGS_COUNT = 0;
 #endif
 #if FREEINK_DEVICE_METALIO_PLUS
-inline constexpr size_t PLUS_SETTINGS_COUNT = 10;  // standby before power off, speaker volume, side keys, 4 front keys, vibration, auto-rotate, page turn animation (SettingsList.cpp)
+inline constexpr size_t PLUS_SETTINGS_COUNT = 12;  // standby before power off, standby type, CPU power saving, speaker volume, side keys, 4 front keys, vibration, auto-rotate, page turn animation (SettingsList.cpp)
 #else
 inline constexpr size_t PLUS_SETTINGS_COUNT = 0;
 #endif
@@ -1211,6 +1211,8 @@ inline std::vector<SettingInfo> buildSystemDeviceSettingsList(const std::vector<
   addSettingByName(settings, allSettings, StrId::STR_TIME_TO_SLEEP);
 #if FREEINK_DEVICE_METALIO_PLUS
   addSettingByName(settings, allSettings, StrId::STR_PLUS_STANDBY_POWER_OFF);
+  addSettingByName(settings, allSettings, StrId::STR_PLUS_STANDBY_TYPE);
+  addSettingByName(settings, allSettings, StrId::STR_PLUS_CPU_SAVING);
   addSettingByName(settings, allSettings, StrId::STR_PLUS_SPEAKER_VOLUME);
 #endif
 #if FREEINK_DEVICE_METALIO_PLUS || defined(SIMULATOR_DEVICE_METALIO_PLUS)
