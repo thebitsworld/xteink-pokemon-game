@@ -673,6 +673,10 @@ animation (`plusPageAnimation`, Plus only, default on).
   is not yet proven on a running clock either. Next ideas: another headset; the earbuds' pairing cleared and paired
   fresh (scan + AT+CONNECT, no relink); EchoPoint flashed again to see whether it plays in this state (the owner saw
   it refuse headphones in a book before).
+  EchoPoint flashed again in that state (plus-2.2.0-echo.2 full image; NVS saved first to
+  C:/Users/quang/plus-backup/nvs-before-echopoint-2.bin): its Settings connects the SOUNDPEATS, but an audiobook says
+  "no audio output" and its log has `[ERR] [AUD] Connect got no reply` twice. So both firmwares fail the same way now:
+  the state is in the chip or the headset, not in our port.
 - **The S31's own Bluetooth** has BR/EDR and LE Audio in silicon (esp-idf `soc_caps.h` for esp32s31), but the prebuilt
   Arduino libs enable NimBLE only; A2DP there means a framework rebuild (Bluedroid) and much internal RAM. Not pursued.
 - **USB-C audio (built 2026-12-05, branch feat/usb-audio, not yet tried on a unit).** See "USB-C earbuds" below.
