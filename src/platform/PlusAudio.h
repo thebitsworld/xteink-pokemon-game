@@ -48,9 +48,14 @@ void debugCounts(uint32_t& rxBlocks, uint32_t& txFrames, bool& txPaced);
  * the chip does. Waits at most ~0.5 s for open()/close() in another task.
  */
 void releaseForModeSwitch();
-/** Mode 2: the I2S rate the ESP clocks for the headphones (default 48 kHz; the 16 kHz queue is stretched to it). */
+/** Mode 2: the I2S rate the ESP clocks for the headphones (default 44.1 kHz; the 16 kHz queue is stretched to it). */
 void setHeadsetRate(int hz);
 int headsetRate();
+/** Mode 2: slot width the ESP clocks for the headphones, 32 (default, as mode 1) or 16; from the next open. */
+void setHeadsetBits(int bits);
+int headsetBits();
+/** Times the TX DMA ran out of samples since the last open() (it then sends silence). */
+uint32_t txUnderruns();
 
 /** This unit's panel calibration as the factory wrote it into the Bluetooth chip (slot 470). */
 struct PanelCalibration {
@@ -65,5 +70,12 @@ struct PanelCalibration {
  * the record. Shares the UART lock with open(); blocks up to ~15 s. Old chip firmware (< 1.08) has no record.
  */
 bool readPanelCalibration(PanelCalibration& out);
+
+/**
+ * Power-cycles the Bluetooth/audio chip as the vendor's BT reset does: its rail (P1.4, shared with 4G and the
+ * amplifier) low for 3 s with the motor draining it, then back. Blocks ~3.2 s and holds panel scans off meanwhile.
+ * For a chip that stopped answering its UART.
+ */
+bool resetChipPower();
 
 }  // namespace plusaudio

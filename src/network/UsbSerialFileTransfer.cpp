@@ -1069,6 +1069,16 @@ ProcessResult handleLine() {
                static_cast<unsigned>(rx),
                static_cast<unsigned>(tx), paced ? 1 : 0, plus_headset::connected() ? "connected" : "no",
                static_cast<unsigned long>(millis() - t0));
+    } else if (strncmp(arg, "BITS", 4) == 0) {
+      // "CMD:AUDIO BITS [16|32]": the slot width the ESP clocks for the headphones (mode 2), from the next open.
+      const long bits = strtol(arg + 4, nullptr, 10);
+      if (bits > 0) plusaudio::setHeadsetBits(static_cast<int>(bits));
+      snprintf(line, sizeof(line), "AUDIO headset bits %d\n", plusaudio::headsetBits());
+    } else if (strcmp(arg, "CHIPRESET") == 0) {
+      // "CMD:AUDIO CHIPRESET": power-cycle the Bluetooth/audio chip (the vendor's BT reset), for a chip whose UART went
+      // silent; the next audio open sets its mode again.
+      const bool ok = plusaudio::resetChipPower();
+      snprintf(line, sizeof(line), "AUDIO chip reset %s\n", ok ? "done" : "failed");
     } else if (strncmp(arg, "RATE", 4) == 0) {
       // "CMD:AUDIO RATE [hz]": the I2S rate the ESP clocks for the headphones (mode 2), from the next open.
       const long hz = strtol(arg + 4, nullptr, 10);

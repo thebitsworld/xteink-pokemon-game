@@ -54,6 +54,7 @@ int64_t s_lastModeUs = 0;    // the last mode command; the chip ignores a switch
 int64_t s_deadlineUs = 0;    // of the running scan or connect
 bool s_musicSent = false;    // AT+PP=1 toggles: once per link, a second one pauses the stream
 bool s_mode2Ack = false, s_mode1Ack = false;
+char s_roleReply = 0;  // the digit of the last "AT+TX=<d>" / "AT+RX=<d>" reply, 0 = none since cleared
 
 int64_t nowUs() { return esp_timer_get_time(); }
 
@@ -207,9 +208,25 @@ void pump(int ms) {
   do {
     if (s_port->ReadLine(line, sizeof(line), 10)) {
       trace("<", line);
+      if ((strncmp(line, "AT+TX=", 6) == 0 || strncmp(line, "AT+RX=", 6) == 0) && line[6]) s_roleReply = line[6];
       handleEvent(btmod::parseLine(line));
     }
   } while (nowUs() < until);
+}
+
+// The role command (AT+TX=1 before mode 2, AT+RX=2 before mode 1) flips a flag in the V1.00 chip, answered as
+// "AT+TX=0"/"AT+TX=1" (or AT+RX=...) in turn: after a "=1" answer the mode command is never acknowledged, and after
+// AT+MODE=2 the chip went silent on its UART until its power was cut (owner's unit, 2026-12-05, every other switch).
+// So the role command goes out again until the chip answers "=0".
+bool sendRole(const char* role) {
+  for (int attempt = 0; attempt < 3; ++attempt) {
+    s_roleReply = 0;
+    if (!send(role)) return false;
+    pump(btmod::ROLE_TO_MODE_DELAY_MS);
+    if (s_roleReply != '1') return true;  // "=0", or no answer: go on as before
+    ESP_LOGW(TAG, "role answered 1: sending it again");
+  }
+  return true;
 }
 
 void waitModeGap() {
@@ -224,8 +241,7 @@ bool toHeadsetMode(bool forScan) {
   s_musicSent = false;
   s_mode2Ack = false;
   plusaudio::releaseForModeSwitch();  // a mode-1 stream ends: the chip's clock goes away
-  if (!send(btmod::CMD_HEADSET_ROLE)) return false;
-  pump(btmod::ROLE_TO_MODE_DELAY_MS);
+  if (!sendRole(btmod::CMD_HEADSET_ROLE)) return false;
   if (!send(btmod::CMD_HEADSET_MODE)) return false;
   s_lastModeUs = nowUs();
   bt_uart::SetMode(2);
@@ -243,8 +259,7 @@ bool toSpeakerMode() {
     if (attempt) pump(1000);
     s_mode1Ack = false;
     plusaudio::releaseForModeSwitch();  // a mode-2 stream drives the clock pins, which the chip takes back in mode 1
-    if (!send(btmod::CMD_SPEAKER_ROLE)) break;
-    pump(btmod::ROLE_TO_MODE_DELAY_MS);
+    if (!sendRole(btmod::CMD_SPEAKER_ROLE)) break;
     if (!send(btmod::CMD_SPEAKER_MODE)) break;
     s_lastModeUs = nowUs();
     const int64_t until = nowUs() + 1000 * 1000;
