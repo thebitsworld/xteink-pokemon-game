@@ -17,7 +17,11 @@ namespace plusaudio {
 constexpr int kRate = 16000;
 
 bool available();
-/** Mode 1 if not yet confirmed since boot, I2S duplex, queues, the I/O task. Blocks up to ~3 s. Idempotent. */
+/**
+ * Mode 1 if not yet confirmed since boot, I2S duplex, queues, the I/O task. Blocks up to ~3 s. Idempotent. In mode 2
+ * (Bluetooth headphones, PlusHeadset) TX only, the chip clocking it as in mode 1; without a clock it asks
+ * PlusHeadset for play (plus_headset::ensureClock) and tries once more, ~1.8 s later.
+ */
 bool open();
 void close();
 bool isOpen();
@@ -44,18 +48,14 @@ int stepVolume(int steps);
 /** Since the last open(): blocks read from RX, frames the TX DMA took, and whether TX paces the loop (mode 2). */
 void debugCounts(uint32_t& rxBlocks, uint32_t& txFrames, bool& txPaced);
 /**
- * Closes an open stream before the chip changes mode (PlusHeadset): in mode 2 the ESP drives the I2S clock, in mode 1
- * the chip does. Waits at most ~0.5 s for open()/close() in another task.
+ * Closes an open stream before the chip changes mode (PlusHeadset): the next open() makes a fresh channel for the new
+ * mode, as EchoPoint does per stream. Waits at most ~0.5 s for open()/close() in another task.
  */
 void releaseForModeSwitch();
-/** Mode 2: the I2S rate the ESP clocks for the headphones (default 44.1 kHz; the 16 kHz queue is stretched to it). */
-void setHeadsetRate(int hz);
-int headsetRate();
-/** Mode 2: slot width the ESP clocks for the headphones, 32 (default, as mode 1) or 16; from the next open. */
-void setHeadsetBits(int bits);
-int headsetBits();
 /** Times the TX DMA ran out of samples since the last open() (it then sends silence). */
 uint32_t txUnderruns();
+/** Whether the chip clocks I2S now (edges on BCLK within 2 ms), open or not. */
+bool clockRunning();
 
 /** This unit's panel calibration as the factory wrote it into the Bluetooth chip (slot 470). */
 struct PanelCalibration {

@@ -1004,7 +1004,8 @@ ProcessResult handleLine() {
   }
   if (strncmp(lineBuffer, "CMD:BTHS", 8) == 0) {
     // xteink-pokemon: Bluetooth headphones through the BH1098G (PlusHeadset), for trying the chip's mode 2 on a unit:
-    // "CMD:BTHS SCAN", "CMD:BTHS CONNECT <12 hex>", "CMD:BTHS SPEAKER", "CMD:BTHS" (status and the devices found).
+    // "CMD:BTHS SCAN", "CMD:BTHS CONNECT <12 hex>", "CMD:BTHS SPEAKER", "CMD:BTHS PLAY" (AT+PP=1 again: it toggles),
+    // "CMD:BTHS" (status and the devices found).
     // The chip's lines appear in the log as "[BTHS] < ..." in test builds.
     const char* arg = lineBuffer + 8;
     while (*arg == ' ') ++arg;
@@ -1016,6 +1017,8 @@ ProcessResult handleLine() {
       plus_headset::connect(d);
     } else if (strcmp(arg, "SPEAKER") == 0) {
       plus_headset::useSpeaker();
+    } else if (strcmp(arg, "PLAY") == 0) {
+      plus_headset::playToggle();
     }
     static const char* const kLinks[] = {"speaker", "switching", "scanning", "ready", "connecting", "connected", "failed"};
     char line[96];
@@ -1069,21 +1072,11 @@ ProcessResult handleLine() {
                static_cast<unsigned>(rx),
                static_cast<unsigned>(tx), paced ? 1 : 0, plus_headset::connected() ? "connected" : "no",
                static_cast<unsigned long>(millis() - t0));
-    } else if (strncmp(arg, "BITS", 4) == 0) {
-      // "CMD:AUDIO BITS [16|32]": the slot width the ESP clocks for the headphones (mode 2), from the next open.
-      const long bits = strtol(arg + 4, nullptr, 10);
-      if (bits > 0) plusaudio::setHeadsetBits(static_cast<int>(bits));
-      snprintf(line, sizeof(line), "AUDIO headset bits %d\n", plusaudio::headsetBits());
     } else if (strcmp(arg, "CHIPRESET") == 0) {
       // "CMD:AUDIO CHIPRESET": power-cycle the Bluetooth/audio chip (the vendor's BT reset), for a chip whose UART went
       // silent; the next audio open sets its mode again.
       const bool ok = plusaudio::resetChipPower();
       snprintf(line, sizeof(line), "AUDIO chip reset %s\n", ok ? "done" : "failed");
-    } else if (strncmp(arg, "RATE", 4) == 0) {
-      // "CMD:AUDIO RATE [hz]": the I2S rate the ESP clocks for the headphones (mode 2), from the next open.
-      const long hz = strtol(arg + 4, nullptr, 10);
-      if (hz > 0) plusaudio::setHeadsetRate(static_cast<int>(hz));
-      snprintf(line, sizeof(line), "AUDIO headset rate %d\n", plusaudio::headsetRate());
     } else if (strcmp(arg, "PINS") == 0) {
       // Whether the audio chip drives the I2S clock at all now: edges on BCLK (GPIO42) and WS (GPIO43) over ~20 ms,
       // read as plain inputs while plusaudio is closed.
@@ -1121,7 +1114,7 @@ ProcessResult handleLine() {
                  edgesW, pdB, pdW);
       }
     } else {
-      snprintf(line, sizeof(line), "AUDIO usage: CMD:AUDIO TONE [ms] | RATE [hz] | PINS\n");
+      snprintf(line, sizeof(line), "AUDIO usage: CMD:AUDIO TONE [ms] | CHIPRESET | PINS\n");
     }
     writeLine(line);
     return ProcessResult::None;

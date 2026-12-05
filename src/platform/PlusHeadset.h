@@ -3,11 +3,15 @@
 // xteink-pokemon: Bluetooth headphones on the Metalio E-INK4 Plus. The Bluetooth audio chip (BH1098G) has a mode 2
 // that sends the ESP's I2S audio (the same 16 kHz mono stream PlusAudio plays) to a Bluetooth headset (A2DP): AT+TX=1,
 // 700 ms, AT+MODE=2; AT+INQUIRING scans, AT+CONNECT=<address> connects, AT+BTSCO=0 + AT+PP=1 start music once per link.
-// Protocol and timings from the vendor's docs/ble_chip-audio-protocol and EchoPoint (lib/MetalioBtModule): 2 s between
-// mode switches, scans 20 s, connects 15 s.
+// Protocol, timings and order from EchoPoint (lib/MetalioBtModule, src HalAudio), which plays clean on the owner's unit:
+// 2 s between mode switches, scans 20 s, connects 15 s, the music commands at once on "CONNECT SUCCESS". The chip then
+// clocks I2S in mode 2 as in mode 1 (the ESP stays the slave, PlusAudio) - but only while the headset's stream plays:
+// AT+PP=1 toggles it, so after each one the clock is looked for on BCLK and AT+PP=1 sent again while there is none.
+// A relink the chip starts by itself ("RECONNECT DEVICE NAME") is waited for, never doubled with AT+CONNECT.
 //
 // One task owns the chip's AT port while headphones are in use (mode 2) or a scan/connect runs; with the speaker in use
-// it lets the port go. A headset that drops the link, a failed connect, or useSpeaker() puts the chip back in mode 1.
+// it lets the port go. A failed connect, a dropped link the chip does not restore within 15 s, or useSpeaker() puts the
+// chip back in mode 1.
 // The last connected headset is kept in NVS ("plus_hs") and reconnected at boot when it was in use at power-off.
 // Only on the Plus; available() is false elsewhere and every call does nothing.
 
@@ -51,6 +55,13 @@ void startScan();
 int devices(Device* out, int max);
 /** Connect to `device` (mode 2 first); saved and used again at boot once connected. */
 void connect(const Device& device);
+/**
+ * Connected but PlusAudio found no I2S clock: AT+PP=1 once more (it toggles the headset's play state) unless the pins
+ * show a clock by now or a check is already due. Does nothing unless connected.
+ */
+void ensureClock();
+/** Connected: AT+PP=1 once more (it toggles the headset's play/pause). For trying a link without a clock. */
+void playToggle();
 /** Back to the board's speaker (mode 1); the saved headset stays saved but is not reconnected at boot. */
 void useSpeaker();
 /** Speaker, and the saved headset forgotten. */
@@ -61,10 +72,7 @@ bool saved(Device& out);
 /** After leaving the headphones screen: back to the speaker unless connected or connecting. */
 void leaveScreen();
 
-/**
- * Milliseconds since AT+PP=1 went to the connected headset; -2 while it is still due (connected, waiting for the
- * hands-free link); -1 when none was sent on this link.
- */
+/** Milliseconds since AT+PP=1 went to the connected headset; -1 when none was sent on this link. */
 int64_t musicStartedMsAgo();
 
 }  // namespace plus_headset

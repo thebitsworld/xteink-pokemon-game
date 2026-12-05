@@ -31,7 +31,7 @@ namespace btmod = metalio_bt;
 constexpr char kNs[] = "plus_hs";
 constexpr int kPortWaitMs = 5000;  // a mode-1 exchange of PlusAudio may hold the port this long
 
-enum class CmdType : uint8_t { Scan, Connect, Speaker, LeaveScreen };
+enum class CmdType : uint8_t { Scan, Connect, EnsureClock, Play, Speaker, LeaveScreen };
 struct Cmd {
   CmdType type;
   Device device;
@@ -46,15 +46,18 @@ Device s_current;
 std::atomic<Link> s_link{Link::Speaker};
 std::atomic<uint32_t> s_generation{0};
 std::atomic<int64_t> s_musicAtUs{0};  // when AT+PP=1 went out on this link; 0 = not on this link
-std::atomic<int64_t> s_musicDueUs{0};  // connected, music commands not sent yet: send by then; 0 = none due
 
 // Task-only state.
 bt_uart::Session* s_port = nullptr;
 int64_t s_lastModeUs = 0;    // the last mode command; the chip ignores a switch sooner than MODE_GAP_MS after it
 int64_t s_deadlineUs = 0;    // of the running scan or connect
 bool s_musicSent = false;    // AT+PP=1 toggles: once per link, a second one pauses the stream
+int64_t s_clockCheckUs = 0;  // when to look for the I2S clock after an AT+PP=1; 0 = no check due
+int s_playToggles = 0;       // AT+PP=1 sent again on this link to start the clock
 bool s_mode2Ack = false, s_mode1Ack = false;
-char s_roleReply = 0;  // the digit of the last "AT+TX=<d>" / "AT+RX=<d>" reply, 0 = none since cleared
+// "RECONNECT DEVICE NAME:<name>": the chip relinking its last headset by itself (seen at once after AT+TX=1).
+bool s_chipRelinking = false;
+char s_chipRelinkName[32] = {};
 
 int64_t nowUs() { return esp_timer_get_time(); }
 
@@ -119,15 +122,49 @@ bool send(const char* line) {
 void disconnectedToSpeaker();
 void pump(int ms);
 
-// A2DP music to the connected headset, the vendor's sequence: AT+BTSCO=0, 200 ms, AT+PP=1 (once per link: it toggles).
-void startMusic() {
-  s_musicDueUs.store(0);
-  if (s_musicSent) return;
+// The chip clocks I2S in mode 2 only while the headset's A2DP stream plays, and AT+PP=1 toggles play/pause: on the
+// owner's unit (2026-12-05) AT+PP=1 sent every ~6 s turned BCLK on, off, on. Where a link starts (playing or paused)
+// varies, so after each AT+PP=1 the clock is looked for every second for kClockWaitMs, and only then is AT+PP=1 sent
+// again: sent every 1.5 s it never started.
+constexpr int kClockStepMs = 1000;
+constexpr int kClockWaitMs = 8000;
+constexpr int kMaxPlayToggles = 2;
+
+void sendPlay() {
+  send(btmod::CMD_MUSIC_START);
   s_musicSent = true;
+  s_musicAtUs.store(nowUs());
+  s_clockCheckUs = nowUs() + int64_t(kClockStepMs) * 1000;
+}
+
+// A2DP music to the connected headset, as EchoPoint sends it on "CONNECT SUCCESS": AT+BTSCO=0, 20 ms, AT+PP=1.
+void startMusic() {
+  if (s_musicSent) return;
+  s_playToggles = 0;
   send(btmod::CMD_MUSIC_PROFILE);
   pump(btmod::MUSIC_STEP_DELAY_MS);
-  send(btmod::CMD_MUSIC_START);
-  s_musicAtUs.store(nowUs());
+  sendPlay();
+}
+
+void checkClock() {
+  if (!s_clockCheckUs || nowUs() < s_clockCheckUs) return;
+  s_clockCheckUs = 0;
+  if (s_link.load() != Link::Connected) return;
+  const int64_t sinceMs = (nowUs() - s_musicAtUs.load()) / 1000;
+  char note[64];
+  if (plusaudio::clockRunning()) {
+    snprintf(note, sizeof(note), "I2S clock running, %d ms after AT+PP=1", static_cast<int>(sinceMs));
+    trace("!", note);
+  } else if (sinceMs < kClockWaitMs) {
+    s_clockCheckUs = nowUs() + int64_t(kClockStepMs) * 1000;  // not yet: look again
+  } else if (s_playToggles < kMaxPlayToggles) {
+    ++s_playToggles;
+    trace("!", "no I2S clock: AT+PP=1 again");
+    sendPlay();
+  } else {
+    trace("!", "no I2S clock after the last AT+PP=1");
+    ESP_LOGW(TAG, "headphones connected but the chip gives no I2S clock");
+  }
 }
 
 void handleEvent(const btmod::Event& event) {
@@ -165,25 +202,25 @@ void handleEvent(const btmod::Event& event) {
       }
       break;
     case btmod::EventType::Connected:
-      if (s_musicSent || s_musicDueUs.load()) break;  // a repeat
-      // The music commands follow "SLC CONNECT SUCCESS" (or MUSIC_AFTER_CONNECT_MS), as late as the vendor's
-      // firmware sends them (on a user action), not at once after the connect.
-      s_musicDueUs.store(nowUs() + int64_t(btmod::MUSIC_AFTER_CONNECT_MS) * 1000);
+      if (s_musicSent) break;  // a repeat: a second AT+PP=1 would pause the stream
       setLink(Link::Connected);
       {
         std::lock_guard<std::mutex> lock(s_lock);
         saveHeadset(s_current, true);
       }
       ESP_LOGI(TAG, "headphones connected: %s", s_current.address);
-      break;
-    case btmod::EventType::ServiceLinkUp:
-      if (s_musicDueUs.load()) startMusic();
+      startMusic();
       break;
     case btmod::EventType::Disconnected:
       s_musicSent = false;
       s_musicAtUs.store(0);
-      s_musicDueUs.store(0);
-      if (link == Link::Connected || link == Link::Connecting) disconnectedToSpeaker();
+      s_clockCheckUs = 0;
+      // As EchoPoint: the chip stays in mode 2 and retries the link itself ("RECONNECT"); back to the speaker only if
+      // nothing comes within CONNECT_TIMEOUT_MS (checkDeadlines). Fewer mode switches, which this chip handles badly.
+      if (link == Link::Connected || link == Link::Connecting) {
+        setLink(Link::Connecting);
+        s_deadlineUs = nowUs() + int64_t(btmod::CONNECT_TIMEOUT_MS) * 1000;
+      }
       break;
     case btmod::EventType::ConnectTimeout:
       if (link == Link::Connecting) {
@@ -208,24 +245,20 @@ void pump(int ms) {
   do {
     if (s_port->ReadLine(line, sizeof(line), 10)) {
       trace("<", line);
-      if ((strncmp(line, "AT+TX=", 6) == 0 || strncmp(line, "AT+RX=", 6) == 0) && line[6]) s_roleReply = line[6];
+      static constexpr char kRelink[] = "RECONNECT DEVICE NAME:";
+      if (strncmp(line, kRelink, sizeof(kRelink) - 1) == 0) {
+        s_chipRelinking = true;
+        snprintf(s_chipRelinkName, sizeof(s_chipRelinkName), "%s", line + sizeof(kRelink) - 1);
+      }
       handleEvent(btmod::parseLine(line));
     }
   } while (nowUs() < until);
 }
 
-// The role command (AT+TX=1 before mode 2, AT+RX=2 before mode 1) flips a flag in the V1.00 chip, answered as
-// "AT+TX=0"/"AT+TX=1" (or AT+RX=...) in turn: after a "=1" answer the mode command is never acknowledged, and after
-// AT+MODE=2 the chip went silent on its UART until its power was cut (owner's unit, 2026-12-05, every other switch).
-// So the role command goes out again until the chip answers "=0".
+// The role command (AT+TX=1 before mode 2, AT+RX=2 before mode 1) once, then ROLE_TO_MODE_DELAY_MS, as EchoPoint.
 bool sendRole(const char* role) {
-  for (int attempt = 0; attempt < 3; ++attempt) {
-    s_roleReply = 0;
-    if (!send(role)) return false;
-    pump(btmod::ROLE_TO_MODE_DELAY_MS);
-    if (s_roleReply != '1') return true;  // "=0", or no answer: go on as before
-    ESP_LOGW(TAG, "role answered 1: sending it again");
-  }
+  if (!send(role)) return false;
+  pump(btmod::ROLE_TO_MODE_DELAY_MS);
   return true;
 }
 
@@ -277,7 +310,6 @@ bool toSpeakerMode() {
 
 void disconnectedToSpeaker() {
   s_musicAtUs.store(0);
-  s_musicDueUs.store(0);
   setLink(Link::Switching);
   toSpeakerMode();
   setLink(Link::Speaker);
@@ -300,12 +332,30 @@ void doScan() {
 void doConnect(const Device& device) {
   char command[32];
   if (btmod::formatConnect(device.address, command, sizeof(command)) == 0) return;
+  Device wanted = device;
+  Device saved;
+  bool prefer = false;
+  if (!wanted.name[0] && loadHeadset(saved, prefer) && strcmp(saved.address, wanted.address) == 0) {
+    snprintf(wanted.name, sizeof(wanted.name), "%s", saved.name);
+  }
   {
     std::lock_guard<std::mutex> lock(s_lock);
-    if (s_link.load() == Link::Connected && strcmp(s_current.address, device.address) == 0) return;
-    s_current = device;
+    if (s_link.load() == Link::Connected && strcmp(s_current.address, wanted.address) == 0) return;
+    s_current = wanted;
   }
-  if (!toHeadsetMode(false) || !send(command)) {
+  s_chipRelinking = false;
+  if (!toHeadsetMode(false)) {
+    disconnectedToSpeaker();
+    setLink(Link::Failed);
+    return;
+  }
+  if (s_link.load() == Link::Connected) return;  // the chip's own relink finished during the mode switch
+  // The chip relinks its last headset by itself after the mode commands. An AT+CONNECT on top of that left a link
+  // without an I2S clock on the owner's unit (2026-12-05, every time); the chip's own relink, finished while a scan
+  // ran, played clean ("AT+AVRCP=2" after AT+PP=1). So a relink of this headset is waited for, not doubled.
+  if (s_chipRelinking && (!wanted.name[0] || strcmp(s_chipRelinkName, wanted.name) == 0)) {
+    trace("!", "chip relinks this headset itself: no AT+CONNECT");
+  } else if (!send(command)) {
     disconnectedToSpeaker();
     setLink(Link::Failed);
     return;
@@ -350,6 +400,16 @@ void task(void*) {
         case CmdType::Connect:
           doConnect(cmd.device);
           break;
+        case CmdType::EnsureClock:
+          // PlusAudio found no clock: AT+PP=1 now unless a check is already due or the clock came meanwhile.
+          if (s_link.load() == Link::Connected && !s_clockCheckUs && !plusaudio::clockRunning()) {
+            trace("!", "no I2S clock (audio): AT+PP=1 again");
+            sendPlay();
+          }
+          break;
+        case CmdType::Play:
+          if (s_link.load() == Link::Connected) sendPlay();
+          break;
         case CmdType::Speaker:
           disconnectedToSpeaker();
           break;
@@ -362,8 +422,7 @@ void task(void*) {
     }
     if (s_port) {
       pump(0);
-      const int64_t due = s_musicDueUs.load();
-      if (due && nowUs() >= due) startMusic();
+      checkClock();
       checkDeadlines();
       const Link link = s_link.load();
       // Speaker in use and nothing running: let the port go (PlusAudio may need it for mode 1).
@@ -424,6 +483,14 @@ int devices(Device* out, int max) {
 
 void connect(const Device& device) { post(CmdType::Connect, &device); }
 
+void playToggle() {
+  if (s_link.load() == Link::Connected) post(CmdType::Play);
+}
+
+void ensureClock() {
+  if (s_link.load() == Link::Connected) post(CmdType::EnsureClock);
+}
+
 void useSpeaker() {
   savePrefer(false);
   post(CmdType::Speaker);
@@ -449,7 +516,6 @@ void leaveScreen() {
 }
 
 int64_t musicStartedMsAgo() {
-  if (s_musicDueUs.load()) return -2;
   const int64_t at = s_musicAtUs.load();
   return at ? (nowUs() - at) / 1000 : -1;
 }
@@ -468,6 +534,8 @@ Device current() { return Device{}; }
 void startScan() {}
 int devices(Device*, int) { return 0; }
 void connect(const Device&) {}
+void ensureClock() {}
+void playToggle() {}
 void useSpeaker() {}
 void forget() {}
 bool saved(Device&) { return false; }
