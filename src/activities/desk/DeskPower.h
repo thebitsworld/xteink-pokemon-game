@@ -19,8 +19,8 @@
 // build).
 namespace deskpower {
 
-// The battery loop runs on the X3 (light-sleep ticks) and the X4 Pro (deep-sleep ticks).
-// Elsewhere (X4, X4 Classic) Desk leaves sleeping on battery to the reader's own sleep.
+// The battery loop runs on the X3 (light-sleep ticks), the X4 Pro (deep-sleep ticks) and the Metalio Plus (standby
+// ticks: a light sleep, then a restart). Elsewhere (X4, X4 Classic) Desk leaves sleeping on battery to the reader.
 bool batteryLoopSupported();
 
 // USB power: the X3 has no USB-detect pin and HalGPIO infers USB from a charging current, which
@@ -81,12 +81,16 @@ uint8_t lastCrumb();
 // not bring it back (battery logs, 2026-11-23/24). It keeps its power latch through deep sleep,
 // which the X3 cannot, so there each tick is a deep sleep with a timer wake: the minute's tick
 // runs in a fresh boot (with whole RAM), and the loop's state waits in RTC memory.
+// The Metalio Plus works the same way: each tick is its light-sleep standby (panel and card down, woken by the timer
+// or Power) followed by a system restart, with the frame on the glass kept for the next boot (PlusGlass).
 bool deepSleepTicks();
 
 enum class BootWake : uint8_t { Reset, Timer, PowerButton };
 // Why a boot inside a battery run began: a deep-sleep tick, the power button during one, or a
 // reset (the watchdog...).
 BootWake bootWake();
+// How long Power was held when it woke this boot's tick, where the sleep measured it (the Plus); 0 elsewhere.
+uint32_t powerHeldAtWakeMs();
 
 struct TickState {
   int32_t ticksSinceHalf;

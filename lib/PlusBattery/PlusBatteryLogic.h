@@ -45,6 +45,12 @@ constexpr Phase phaseFromStatus1(uint8_t reg) { return static_cast<Phase>((reg >
 constexpr Source sourceFromStatus1(uint8_t reg) { return static_cast<Source>(reg & 0x07); }
 // A cable that supplies the board: any VBUS_STAT but "none" and OTG.
 constexpr bool inputFromStatus1(uint8_t reg) { return (reg & 0x07) != 0 && (reg & 0x07) != 7; }
+// A cable by either field: VBUS_STAT, or a charge phase (the charger only runs one, or reports the top-off / done
+// phase, with an input; with D+/D- detection off VBUS_STAT reads 0 even then). A full cell on a cable draws no
+// current, so the gauge cannot tell there; the phase can.
+constexpr bool cableFromStatus1(uint8_t reg) {
+  return inputFromStatus1(reg) || ((reg & 0x07) != 7 && phaseFromStatus1(reg) != Phase::Idle);
+}
 
 // One sample of both chips. Every field has its own "known": a register that did not answer stays unknown.
 struct Reading {
@@ -104,10 +110,10 @@ constexpr Charge chargeState(const Reading& r) {
   return Charge::Unknown;
 }
 
-// External power for the USB/charging signal: the charger sees an input, or the gauge sees charge current. Stricter
-// than chargeState(): a quiet current alone does not count (a sleeping board can draw under 5 mA).
+// External power for the USB/charging signal: the charger sees an input or runs a phase, or the gauge sees charge
+// current. Stricter than chargeState(): a quiet current alone does not count (a sleeping board can draw under 5 mA).
 constexpr bool externalPower(const Reading& r) {
-  return (r.chargerKnown && inputFromStatus1(r.status1)) || (r.currentKnown && r.currentMa > CURRENT_DEADBAND_MA);
+  return (r.chargerKnown && cableFromStatus1(r.status1)) || (r.currentKnown && r.currentMa > CURRENT_DEADBAND_MA);
 }
 
 // Degrees C x10 from the gauge's 0.1 K.

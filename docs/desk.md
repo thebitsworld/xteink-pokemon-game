@@ -62,7 +62,7 @@ On USB power the forecast refreshes every 10 minutes; on battery, as set in **We
 battery** (every 30 minutes, hour or 2 hours). A failed update is tried again up to three
 times at once; failures in a row wait 15, then 30, then 60 minutes.
 
-## Battery saver (X3 and X4 Pro)
+## Battery saver (X3, X4 Pro and Metalio Plus)
 
 On battery, after 30 seconds without a button press on the Main page, Desk switches to its
 battery saver: the clock moves every minute, the weather follows **Weather on battery**, and
@@ -72,9 +72,11 @@ the PC strip is off. The bottom line reads *Battery saver · press power to use*
 - **Hold the power button** to power the reader off.
 - **Plug in USB** to leave the saver.
 
-The X3 light-sleeps between minutes; the X4 Pro deep-sleeps and redraws on each wake. The
-screen gets a clean refresh every 3 hours on the X3 and every 15 minutes on the X4 Pro. On
-the X4, X4 Classic and Metalio Plus, Desk on battery leaves sleeping to the reader's own sleep.
+The X3 light-sleeps between minutes; the X4 Pro deep-sleeps and redraws on each wake; the
+Metalio Plus parks in its standby and restarts each minute to redraw (only the changed digits
+move). The screen gets a clean refresh every 3 hours on the X3 and every 15 minutes on the
+X4 Pro and the Plus. On the X4 and X4 Classic, Desk on battery leaves sleeping to the reader's
+own sleep.
 
 **Quiet nights** slow the clock to every 30 minutes and stop the weather between the hours
 you set.

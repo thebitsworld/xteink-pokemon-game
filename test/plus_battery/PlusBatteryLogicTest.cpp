@@ -58,6 +58,12 @@ TEST(PlusBatteryLogic, OnBatteryAndPluggedIdle) {
   r.chargerKnown = true;  // VBUS_STAT 0, the current at rest: the board runs from the cable
   EXPECT_EQ(pb::chargeState(r), pb::Charge::NotCharging);
   EXPECT_FALSE(pb::externalPower(r));  // the USB signal does not trust a quiet current
+
+  r.status1 = status1(pb::Phase::TopOff, pb::Source::None);  // full on a cable: no current, VBUS_STAT 0, phase done
+  EXPECT_TRUE(pb::cableFromStatus1(r.status1));
+  EXPECT_TRUE(pb::externalPower(r));
+  EXPECT_FALSE(pb::cableFromStatus1(status1(pb::Phase::Idle, pb::Source::None)));
+  EXPECT_FALSE(pb::cableFromStatus1(status1(pb::Phase::Idle, pb::Source::Otg)));  // our own boost is no cable
 }
 
 TEST(PlusBatteryLogic, FullFromFlagOrLevel) {
