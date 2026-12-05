@@ -122,7 +122,6 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 62. [vừa] **Thêm vào Logic Puzzles**: KenKen, Nurikabe, Masyu, Star Battle (X3 gần giới hạn ~64 KB).
 63. [nhỏ] **Peg Solitaire** (bàn Anh và châu Âu).
 64. [nhỏ] **Cược gấp đôi cho Backgammon, Texas Hold'em, Cribbage, Gin Rummy**; Cờ vây đã có cỡ 9x9, thiếu chế độ nhanh.
-65. **Cần dữ liệu trước**: Sokoban (bộ màn có giấy phép), trò chơi chữ (cần danh sách từ, bản tiếng Việt riêng).
 
 ## J. Bộ nhớ (chi tiết: [memory-optimization-plan.md](docs/development/memory-optimization-plan.md))
 
@@ -131,11 +130,9 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 
 ## K. Chờ chủ dự án quyết
 
-67. **Cơ chế dịch cho app Lua** (2026-12-04: tạm giữ tiếng Anh).
 68. **Theme**: biến thể Inkdex, theme trên thẻ, bố cục riêng (2026-12-04: chưa cần).
 69. **Thanh trạng thái trình đọc** vẫn kiểu cũ (BaseTheme); vài khoảng cách trong
     [ui-audit-2026-12.md](docs/development/ui-audit-2026-12.md). (Thanh trượt giãn dòng / lề đã sang kiểu Ink.)
-70. **Nhánh chưa gộp trên GitHub**: feat/pokemon-lazy-ram, feat/reader-speed-1, fix/x3-ota - giữ hay xóa.
 71. **Hai màn chưa theo kiểu Inkdex**: Kiểm tra cập nhật (dùng giao diện chung) và menu cài đặt trong game Game Boy
     (vẽ tay) - chưa xem lại.
 
@@ -181,6 +178,8 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 - 2026-12-05: 4G và camera trên Plus (nghiên cứu giữ trong metalio-e-ink4-plus.md); chế độ làm mới Rõ / Cân bằng /
   Nhanh; mã hóa TXT tiếng Việt cũ (TCVN3, VNI, Windows-1258); vẽ Lua nhanh hơn; tắt Plugins trên X3.
 - 2026-12-05: nghe sách nói không tính giờ đọc cho Pokémon (có thể gian lận).
+- 2026-12-05: 65 Sokoban và trò chơi chữ; 67 dịch chữ trong app Lua (giữ tiếng Anh); 70 xóa ba nhánh chưa gộp
+  (feat/pokemon-lazy-ram bec14e9a3, feat/reader-speed-1 59bf66ab8, fix/x3-ota 8a7f6e9ee - khôi phục được bằng SHA).
 
 ## Đã xong
 

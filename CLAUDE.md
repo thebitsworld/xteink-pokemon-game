@@ -559,8 +559,7 @@ is in git history (before 2026-10-08).
   the Plus, and says nothing about the rest. Proposed, not chosen: A) a "+N more drives" line; B) the agent sends the
   fullest drives first plus the total count (agent-only change); C) a compact one-line-per-drive list so the X3/X4
   show all four. The owner asked to keep the question for later.
-- Open, undecided: a translation mechanism for Lua apps (all English today; the user wants to discuss it
-  first). Firmware strings: the fork's own Pokémon strings are untranslated in most languages (fall back
+- Dropped (owner, 2026-12-05): a translation mechanism for Lua apps - app strings stay English. Firmware strings: the fork's own Pokémon strings are untranslated in most languages (fall back
   to English); Vietnamese is complete.
 
 ## Standing conventions
