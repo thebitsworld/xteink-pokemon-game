@@ -52,6 +52,10 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     dấu, tối đa 50 kết quả - thử trên X3 với sách lớn: bộ nhớ, tốc độ, nhảy đúng trang); chú thích hiện dạng tấm trượt
     (trang còn thấy phía trên, chế độ tối); Tra từ khi chưa có từ điển báo cách cài / chọn (chạm, nút, menu); EPUB bị
     cắt ZIP mở được (danh sách file dựng lại, lưu ở `/.crosspoint/zip-repair/`).
+75. (máy) **Ghi chú và thống kê 29, 30, 33** (2026-12-06, trên main): `/notes/<tên sách>.md` tự ghi lại sau mỗi
+    lần thêm / xóa đoạn trích, đánh dấu (xem độ trễ trên X3 với sách nhiều đoạn trích); Đánh dấu & Đoạn trích > "Xuất
+    tất cả ra /notes", "Nhập đoạn trích Kindle" (thử một My Clippings.txt thật); ghi chú từ Hỏi AI / trợ lý hiện trong
+    danh sách và nhảy đúng trang; Thống kê đọc > "30 ngày qua". Còn mở: câu bị ngắt sang trang sau gửi AI bị cụt.
 12. (máy) **Kiểm tra dài hạn**: PSRAM còn nguyên sau hàng trăm lần thức dậy từ chế độ chờ; lỗi SHA khi nối Wi-Fi WPA.
 
 ## D. Plus: phần cứng, độ bền
@@ -69,14 +73,8 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 25. [nhỏ] (một phần) **Nền trang kẻ ô / chấm**: đã có "Dòng kẻ" (Tắt / Nhạt / Vừa / Đậm); thiếu ô và chấm.
 27. [nhỏ] (một phần) **Tiến độ trên từng bìa** ở lưới Thư viện: hiện chỉ sách đang chọn hiện %, danh sách có dấu
     hoàn thành.
-29. [vừa] (một phần) **Xuất highlight + ghi chú ra `/notes/<tên>.md`; nhập `My Clippings.txt` của Kindle**. Đã có:
-    mọi đoạn trích được ghi thêm vào `/My Clippings.txt` kiểu Kindle.
-30. [nhỏ] **Ghi chú lưu từ Hỏi AI / trợ lý hiện trong Đánh dấu & Đoạn trích**: hiện chỉ ghi vào file .txt, chưa vào
-    `ClippingStore`. Câu bị ngắt sang trang sau gửi AI bị cụt.
 31. [vừa] (một phần) **JPEG progressive độ phân giải đầy đủ** (hiện giải 1/8 rồi phóng to; bộ giải đầy đủ có trong
     SDK `ProgressiveJpeg` nhưng chưa dùng); **dựng trang kế trong lúc màn hình làm mới** (hiện chỉ làm nóng glyph).
-33. [nhỏ] (một phần) **Biểu đồ 30 ngày** trong thống kê đọc (thời gian còn lại đã có; biểu đồ hiện theo giờ trong ngày
-    và ngày trong tuần, 7 ngày).
 
 ## F. Âm thanh, AI, giọng nói (Plus trừ khi ghi chú)
 

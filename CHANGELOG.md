@@ -17,6 +17,10 @@
 - **Look Up is always offered**: without a dictionary it says where to install one or how to choose it.
 - EPUBs whose ZIP directory is cut off or damaged now open (the file list is rebuilt once); a manifest id listed twice keeps its first item.
 
+- **Notes as Markdown**: every book's highlights, notes and bookmarks are kept in `/notes/<title>.md` on the card, rewritten on each change. Bookmarks & Clippings adds **Export all to /notes** and **Import Kindle clippings** (a Kindle My Clippings.txt, matched to your books by title and author, duplicates skipped).
+- Answers saved from Ask AI and notes from the voice assistant now appear in Bookmarks & Clippings.
+- **Reading Stats: Last 30 Days** - minutes read per day as a chart, with total, daily average, days read and best day.
+
 ### Fixed
 
 - Metalio Plus: Bluetooth headphones now get read aloud, audiobooks and the AI's answers (before, they connected but read aloud said the speaker was not available), and the sound is clean.
