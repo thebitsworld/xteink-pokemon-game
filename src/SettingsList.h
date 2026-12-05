@@ -624,7 +624,11 @@ inline constexpr size_t BLUETOOTH_SETTINGS_COUNT = 1;
 inline constexpr size_t BLUETOOTH_SETTINGS_COUNT = 0;
 #endif
 #if FREEINK_DEVICE_METALIO_PLUS
+#if CROSSINK_AI_VOICE
+inline constexpr size_t PLUS_SETTINGS_COUNT = 13;  // standby before power off, standby type, CPU power saving, speaker volume, side keys, 4 front keys, vibration, auto-rotate, page turn animation, AI key (SettingsList.cpp)
+#else
 inline constexpr size_t PLUS_SETTINGS_COUNT = 12;  // standby before power off, standby type, CPU power saving, speaker volume, side keys, 4 front keys, vibration, auto-rotate, page turn animation (SettingsList.cpp)
+#endif
 #else
 inline constexpr size_t PLUS_SETTINGS_COUNT = 0;
 #endif

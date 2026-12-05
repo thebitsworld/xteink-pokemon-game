@@ -2470,6 +2470,17 @@ void loop() {
 
   const bool modalOwnsInput = activityManager.blocksGlobalInput();
 
+#if FREEINK_DEVICE_METALIO_PLUS && CROSSINK_AI_VOICE
+  // The AI key (BOOT, GPIO61, read as Confirm) opens the voice assistant from any screen (owner, 2026-12-06); a reader
+  // passes its page. Its release is the assistant's no more than the screen's below.
+  if (SETTINGS.plusAiKey && !modalOwnsInput && !buttonShortcutController.isQuickLocked() &&
+      gpio.wasPressed(HalGPIO::BTN_CONFIRM) && activityManager.openAiAssistantFromKey()) {
+    mappedInputManager.suppressNextConfirmRelease();
+    lastActivityTime = millis();
+    return;
+  }
+#endif
+
   // Keep Power + Down screenshot-only. The configurable chord below uses Up,
   // so it cannot replace or double-fire this one. The controller consumes both
   // release orders even when an open modal blocks the screenshot itself.

@@ -33,6 +33,7 @@ struct AiBookContext {
 class AiAssistantActivity final : public Activity {
  public:
   AiAssistantActivity(GfxRenderer& renderer, MappedInputManager& input, AiBookContext book = {});
+  bool isAiAssistant() const override { return true; }  // the AI key stays Confirm here
   void onEnter() override;
   void onExit() override;
   void loop() override;

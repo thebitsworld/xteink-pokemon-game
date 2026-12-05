@@ -24,8 +24,9 @@ class FrontlightPanelActivity final : public Activity {
   // slots. Keep small headroom for the panel's fixed controls.
   // Handlers: one per ACTION_* id (1..9). FreeInkApp drops handlers past its capacity without a word: at 7 the
   // speaker volume's slider and -/+ (ids 8, 9) did nothing. Interactions: 6 quick actions, the light toggle, the
-  // close handle and three -/+/slider rows.
-  using UiApp = freeink::ui::FreeInkApp<24, 10>;
+  // close handle and three -/+/slider rows; with an audiobook open (Metalio Plus) its title line and five buttons
+  // (handler id 10).
+  using UiApp = freeink::ui::FreeInkApp<32, 12>;
 
   ButtonNavigator buttonNavigator;
 
@@ -69,6 +70,11 @@ class FrontlightPanelActivity final : public Activity {
   static void onVolumeEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onVolumeStepEvent(const freeink::ui::ActionEvent& event, void* user);
   void setVolume(int percent);
+  // xteink-pokemon: the open audiobook's controls (CROSSINK_AUDIOBOOK): 0 open the player, 1 previous chapter,
+  // 2 back 30 s, 3 play/pause, 4 forward 30 s, 5 next chapter.
+  static void onAudiobookEvent(const freeink::ui::ActionEvent& event, void* user);
+  void audiobookAction(int which);
+  bool showsAudiobook() const;
   static void onQuickActionEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onDismissEvent(const freeink::ui::ActionEvent& event, void* user);
   void buildPanelScreen(UiApp::ScreenType& screen);
