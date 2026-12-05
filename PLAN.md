@@ -44,19 +44,16 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     Desk" -> Desk tiết kiệm pin, mỗi phút chờ light-sleep rồi khởi động lại vẽ phút mới (chỉ đổi số); bấm ngắn = Desk
     đầy đủ, giữ = tắt máy. Cắm cáp khi pin đầy giờ được nhận (pha sạc của chip sạc). Thử: đồng hồ chạy đúng phút,
     không nháy cả màn, pin tụt bao nhiêu mỗi giờ (`/.crosspoint/desk-battery.csv`).
+73. (máy) **Phần cứng Plus 14-17** (2026-12-05, trên main, chưa chạy trên máy): Cài đặt > Hệ thống > Thiết bị >
+    "Kiểu chờ" Ngủ nhẹ / **Ngủ sâu** (thức dậy, sáng màn, mở lại sách, hao pin qua đêm so với ngủ nhẹ) và "Tiết kiệm
+    điện CPU" (tắt mặc định; 80 MHz khi rảnh, đổi tốc độ PSRAM cùng lúc - xem có treo / hỏng trang không khi đọc,
+    quét thư viện, đọc to, USB Drive). Hai cờ build: `FREEINK_EPDIY_S31_PAIR_LUT` (bảng tra nhanh của PR #166, tốn
+    64 KB RAM trong) và `FREEINK_EPDIY_PCLK_BACKOFF` (hạ xung 20 -> 10 MHz khi thiếu dữ liệu quét). So sánh PR #166 /
+    #4277: metalio-e-ink4-plus.md "Pixel lookup, pixel clock, deep sleep, CPU clock".
 12. (máy) **Kiểm tra dài hạn**: PSRAM còn nguyên sau hàng trăm lần thức dậy từ chế độ chờ; lỗi SHA khi nối Wi-Fi WPA.
 
 ## D. Plus: phần cứng, độ bền
 
-14. [nhỏ] **Đọc PR FreeInk SDK #166** (bảng tra cặp điểm ảnh cho S31, hàng đợi dòng) và CrossPoint #4277 (Plus +
-    phóng to giao diện), so với EpdiyLcd của mình.
-15. [nhỏ] **Hạ xung 20 -> 12 MHz khi "line buffer underrun"** rồi tăng lại (mogo). Hiện chỉ đếm, ghi log và đẩy lại
-    một lần cùng xung; `epd_set_lcd_pixel_clock_MHz` có sẵn nhưng chưa ai gọi.
-16. [nhỏ] **Ngủ sâu thật trên S31**: hiện chỉ có chế độ chờ light-sleep rồi tắt máy; cần ép bật bộ nhớ RMT qua giấc
-    ngủ (Mikeung PATCHES.md #35) và đánh thức bằng ext1 từ INT của TCA9555.
-17. [vừa] **Chính sách xung CPU** của hãng (`power_policy_cpu.cc`, v2.0.86) - lần trước hạ xung khi rảnh làm treo máy.
-18. [nhỏ] (một phần) **Lắc máy để lật trang**: đã có nghiêng để lật trang (Cài đặt > Nghiêng lật trang) trên SC7A20H;
-    thiếu nhận dạng cú lắc.
 19. [lớn] **Game Boy trên Plus**: quét xung từng điểm ảnh (~30 lần/s ước tính).
 20. [nhỏ] **Sạc nhanh hơn** (dpReader có vẻ ghi chip sạc) - hiện cấm ghi chip sạc ngoài ngoại lệ OTG; chỉ làm nếu chủ
     dự án đồng ý.
@@ -90,8 +87,6 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 
 37. [nhỏ] (một phần) **Ngắt câu riêng cho tiếng Việt** khi đọc to (giọng Việt S/M và tự nhận tiếng Việt đã có).
 38. [vừa/lớn] **Sách EPUB 3 có giọng đọc sẵn** (Media Overlay MP3/M4A, sáng câu đang đọc) (EchoPoint).
-39. [vừa] (một phần) **Đọc chương bằng giọng của nhà cung cấp AI** trong Đọc to: hiện chỉ trợ lý realtime đọc theo
-    trang; giọng Gemini/ChatGPT chỉ đọc câu trả lời.
 40. [vừa] **Nhắc việc và báo thức** (bằng giọng nói), hẹn giờ thức dậy từ chế độ chờ, loa reo hoặc đèn nháy.
 41. [nhỏ] (một phần) **Ghi chú bằng giọng nói khi không mở sách**: trợ lý đã có `add_note` vào sách đang mở.
 42. [vừa] (một phần) **Phiên dịch trực tiếp Việt ⇄ Anh** trên màn trợ lý (dịch văn bản trong trình đọc đã có).
@@ -155,6 +150,8 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 - 50. Chụp màn hình lưu vào `/screenshots/` (gán nút Nguồn hoặc Nguồn+Xuống).
 - 55. ID sách kiểu KOReader (MD5 từng phần) trong Đồng bộ KOReader.
 - 56. Tải file từ thẻ qua Wi-Fi (trang quản lý file, WebDAV).
+- 18. Lắc / hất cổ tay để lật trang: "Lật trang bằng cách nghiêng" bắt cú hất nhanh (từ 270°/s, HalTiltSensor), trên Plus
+  dùng SC7A20H (chủ dự án xác nhận 2026-12-05).
 
 ## Nguồn tham khảo (firmware cho Metalio Plus, xem lại 2026-12-05)
 
@@ -184,6 +181,7 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 - 2026-12-05: 4G và camera trên Plus (nghiên cứu giữ trong metalio-e-ink4-plus.md); chế độ làm mới Rõ / Cân bằng /
   Nhanh; mã hóa TXT tiếng Việt cũ (TCVN3, VNI, Windows-1258); vẽ Lua nhanh hơn; tắt Plugins trên X3.
 - 2026-12-05: nghe sách nói không tính giờ đọc cho Pokémon (có thể gian lận).
+- 2026-12-05: 39 đọc chương bằng giọng của nhà cung cấp AI.
 - 2026-12-05: 65 Sokoban và trò chơi chữ; 67 dịch chữ trong app Lua (giữ tiếng Anh); 70 xóa ba nhánh chưa gộp
   (feat/pokemon-lazy-ram bec14e9a3, feat/reader-speed-1 59bf66ab8, fix/x3-ota 8a7f6e9ee - khôi phục được bằng SHA).
 

@@ -332,6 +332,11 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                         {StrId::STR_PLUS_STANDBY_30MIN, StrId::STR_PLUS_STANDBY_2H, StrId::STR_PLUS_STANDBY_8H,
                          StrId::STR_PLUS_STANDBY_NEVER},
                         "plusStandbyPowerOff", StrId::STR_CAT_SYSTEM));
+  add(SettingInfo::Enum(StrId::STR_PLUS_STANDBY_TYPE, &CrossPointSettings::plusStandbyDeep,
+                        {StrId::STR_PLUS_STANDBY_LIGHT, StrId::STR_PLUS_STANDBY_DEEP}, "plusStandbyDeep",
+                        StrId::STR_CAT_SYSTEM));
+  add(SettingInfo::Toggle(StrId::STR_PLUS_CPU_SAVING, &CrossPointSettings::plusCpuSaving, "plusCpuSaving",
+                          StrId::STR_CAT_SYSTEM));
   add(SettingInfo::Value(StrId::STR_PLUS_SPEAKER_VOLUME, &CrossPointSettings::plusSpeakerVolume, {0, 100, 10},
                          "plusSpeakerVolume", StrId::STR_CAT_SYSTEM));
   add(SettingInfo::Enum(StrId::STR_PLUS_SIDE_BUTTONS, &CrossPointSettings::plusSideButtons,
