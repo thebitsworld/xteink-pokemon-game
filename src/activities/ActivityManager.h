@@ -230,6 +230,9 @@ class ActivityManager {
   bool handleHomeButtonBackOrHome();
   bool openReaderMenuFromShortcut();
   bool handleShortcutAction(uint8_t action);
+  // xteink-pokemon: the Metalio Plus's AI key: the current screen opens the voice assistant (with its context), else a
+  // plain assistant is pushed over it. False when nothing could be opened (an action pending, no assistant built).
+  bool openAiAssistantFromKey();
   bool hasActivityNamed(const char* activityName) const;
   bool isCurrentActivityNamed(const char* activityName) const;
 #ifdef SIMULATOR

@@ -127,6 +127,11 @@ class Activity {
   virtual bool handleAutoOrientation(uint8_t orientation) { return false; }
   virtual bool openReaderSettingsMenu() { return false; }
   virtual bool handleShortcutAction(uint8_t) { return false; }
+  // xteink-pokemon: the Metalio Plus's AI key. True when this screen opened the voice assistant itself (a reader passes
+  // its page), or is the assistant; false lets the key open a plain assistant over it.
+  virtual bool openAiAssistantFromKey() { return false; }
+  // The voice assistant itself: there the AI key stays its own (Confirm).
+  virtual bool isAiAssistant() const { return false; }
   virtual bool handleShortcutAction(CrossPointSettings::SHORT_PWRBTN) { return false; }
   virtual std::string getCurrentBookPath() const { return {}; }
   virtual std::string getCurrentBookTitle() const { return {}; }

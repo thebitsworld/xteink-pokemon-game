@@ -734,6 +734,12 @@ class EpubReaderActivity final : public Activity {
     return true;
   }
   bool handleShortcutAction(uint8_t action) override;
+#if CROSSINK_AI_VOICE
+  bool openAiAssistantFromKey() override {
+    openAiAssistant(std::string());
+    return true;
+  }
+#endif
   std::string getCurrentBookPath() const override { return epub ? epub->getPath() : std::string{}; }
   std::string getCurrentBookTitle() const override { return epub ? epub->getTitle() : std::string{}; }
   bool getFrontlightPanelBookDetails(FrontlightPanelBookDetails& details) override;
