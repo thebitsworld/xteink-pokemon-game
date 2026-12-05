@@ -501,6 +501,7 @@ bool ReadAloudService::startTasks() {
 bool ReadAloudService::joinTasks() {
   // No notify: the synth task may have deleted itself already, and it wakes every WAIT_TICKS.
   quit_ = true;
+  if (outAlive_) plusaudio::cancelOpen();  // the output task may be in open(), waiting for the headphones' retries
   const unsigned long start = millis();
   while ((synthAlive_ || outAlive_) && millis() - start < STOP_WAIT_MS) vTaskDelay(pdMS_TO_TICKS(10));
   if (synthAlive_ || outAlive_) {

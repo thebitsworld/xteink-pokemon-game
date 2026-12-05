@@ -692,7 +692,120 @@ animation (`plusPageAnimation`, Plus only, default on).
   `AT+MODE=2` / `AT+INQUIRING`, and does the I2S clock run in mode 2 (read aloud through the headphones). Unknown: the
   microphone in mode 2 (the assistant may need the speaker).
   Tried 2026-12-05 (v2.4.0, owner): the V1.00 chip scans and connects headphones, but Read aloud then reports the
-  speaker missing (no I2S clock seen by PlusAudio in mode 2, or it stalls). Open; see CLAUDE.md "OPEN BUG".
+  speaker missing (no I2S clock seen by PlusAudio in mode 2, or it stalls).
+  Fixed 2026-12-05 (fix/plus-bt-headphones-audio): in mode 2 the chip drives no I2S clock at all (`CMD:AUDIO PINS`:
+  BCLK/WS still, low under the ESP's pull-down, so undriven), unlike mode 1 (WS at 16 kHz). The ESP is the master
+  there, at 48 kHz (16 kHz came out "fast-forwarded" in the headphones), the 16 kHz queue stretched linearly; the
+  stream is closed before every mode command so the ESP and the chip never drive BCLK/WS together. Music commands
+  follow the vendor (AT+BTSCO=0, 200 ms, AT+PP=1, after "SLC CONNECT SUCCESS"). Heard on the owner's unit with
+  SOUNDPEATS PearlClip Pro; read aloud still has gaps and the earbuds sounded uneven.
+  Rates and formats tried by ear the same afternoon (tone `CMD:AUDIO TONE`, then read aloud): 16 kHz fast and high
+  (a tone sounds whole, speech "fast-forwarded"), 32 kHz crackles, 44.1 kHz right pitch but a steady hiss, 48 kHz the
+  same plus a regular drop - the chip reads at its own rate near 44.1 kHz and its clock and the ESP's are not locked.
+  16-bit slots (BCLK 32 x rate) no better; the device held next to the earbuds no better (not the radio). TX underruns
+  were real with 4 x 240 frames at 44.1/48 kHz (20 ms of DMA); 10 x 10 ms gives 0, but the hiss stayed. `AT+SAMPLE=`
+  (vendor docs, "mode 1") had no effect: no answer in mode 2, "AT ERROR" in mode 1. The vendor, EchoPoint, bartiprime
+  and Mikeung are all I2S slaves (32-bit stereo Philips) in every mode, so on their units the chip clocks mode 2; on
+  this V1.00 chip it does not. Default now 44.1 kHz, 32-bit, TX only.
+  Chip that went silent: the answer to the role command alternates ("AT+TX=0", "AT+TX=1", ...; AT+RX=2 the same).
+  After "=1" the mode command is never acknowledged, and after "=1" + AT+MODE=2 the chip answered nothing more, even
+  after a reboot, until its power was cut (the vendor's BT reset: TCA9555 P1.4 - 4G + Bluetooth + amplifier rail -
+  low 3 s with the motor on to drain it, then 80 ms; `CMD:AUDIO CHIPRESET` in test builds). PlusHeadset now sends the
+  role command again until the chip answers "=0"; tried on the unit, both modes switch every time.
+  **Superseded the same evening: EchoPoint's way, the ESP a slave in mode 2 too.** EchoPoint (flashed on the owner's unit
+  for comparison) played clean ("clock ok (step 0)" right after AT+BTSCO=0 / AT+PP=1): the V1.00 chip does clock mode 2.
+  PlusAudio is the I2S slave at 16 kHz in both modes (mode 2 TX only, 6 x 240 frames), the master/resample code, RATE/
+  BITS and the role resend are gone, the music commands go out at once on "CONNECT SUCCESS" (20 ms apart, EchoPoint's
+  BtModuleProtocol unchanged). Heard on the unit: a 5 s tone **clean** (owner: "sạch, rõ"). What was learnt on the way:
+  - The chip clocks mode 2 only while the headset's A2DP stream plays, and AT+PP=1 toggles it: sent every ~6 s, BCLK
+    went off, on, off (`CMD:AUDIO PINS`, new `CMD:BTHS PLAY`). Whether a link starts playing after the first AT+PP=1
+    varies; the clean runs printed "AT+AVRCP=2" after it.
+  - The chip relinks its last headset by itself after AT+TX=1 ("RECONNECT DEVICE NAME:<name>"); PlusHeadset then sends
+    no AT+CONNECT (one on top gave links without a clock - but so did later runs without it, so not proven the cause).
+  - "AT+TX=1" answers no longer led to a silent chip once the role command was sent once.
+  - PlusHeadset looks for the clock (`plusaudio::clockRunning`, BCLK edges, no reconfiguring) every second for 8 s after
+    each AT+PP=1, then sends one more (2 at most); PlusAudio's open() without a clock asks it (`ensureClock`) and tries
+    once more 1.8 s later. Sent every 1.5 s, the toggles never started the clock.
+  Open (stopped by the owner, 2026-12-05 night): after the owner took the earbuds off for a while, no AT+PP=1 started
+  the clock any more - not after `CMD:AUDIO CHIPRESET`, a scan, the earbuds worn again or a tap on them, and the chip
+  printed nothing for AT+PP=1. Next: put the earbuds through their case (power them off), connect, and watch the
+  "[BTHS] ! I2S clock running, N ms after AT+PP=1" line; if a headset can refuse to stream, a "press play on the
+  headphones" hint may be needed.
+  Tried the same night with the earbuds through their case (10 s closed, then worn): no clock either way - the chip's
+  own relink, `CHIPRESET` + connect, `CHIPRESET` + scan (the order of the clean run). BCLK stays high (`CMD:AUDIO PINS`:
+  0 edges, high every sample) after each of three `CMD:BTHS PLAY`. What still differs from the one clean run with a
+  log: there the chip answered AT+TX=1 with "AT+TX=0", then "SET MODE 2", and after AT+PP=1 "AT+AVRCP=2"; now it answers
+  "AT+TX=1", sends no "SET MODE 2" and nothing after AT+PP=1 - it seems to keep TX=1 across `CHIPRESET` and
+  AT+RX=2, and the headset seems to give HFP (SLC) but no AVRCP/A2DP. The 8 s clock watch never once saw a clock, so it
+  is not yet proven on a running clock either. Next ideas: another headset; the earbuds' pairing cleared and paired
+  fresh (scan + AT+CONNECT, no relink); EchoPoint flashed again to see whether it plays in this state (the owner saw
+  it refuse headphones in a book before).
+  EchoPoint flashed again in that state (plus-2.2.0-echo.2 full image; NVS saved first to
+  C:/Users/quang/plus-backup/nvs-before-echopoint-2.bin): its Settings connects the SOUNDPEATS, but an audiobook says
+  "no audio output" and its log has `[ERR] [AUD] Connect got no reply` twice. So both firmwares fail the same way now:
+  the state is in the chip or the headset, not in our port.
+  Paired from scratch (our build flashed back with that NVS): the earbuds reset (case button held ~10 s, then 2 s for
+  pairing mode). The chip still relinks with its old key and gets "REMOTE DISCON" over and over (dozens a second); no
+  documented AT command clears the chip's pairing. With the earbuds out of the case a scan found them
+  ("AT+BT:94c5e960ac84SOUNDPEATS PearlClip Pro") and AT+CONNECT paired fresh: CONNECT SUCCESS, SLC CONNECT SUCCESS -
+  and again no clock and no "AT+AVRCP" after three AT+PP=1 (BCLK high). A fresh pairing does not bring the stream back.
+  EchoPoint's author says headphones are hard to connect there too: a few resets and it works some of the time. Tried
+  that way (earbuds worn): 9 rounds of `CMD:BTHS SPEAKER` + `CMD:AUDIO CHIPRESET` + `CMD:BTHS CONNECT`, plus play
+  toggles. 5 rounds failed to link (the chip's empty "RECONNECT DEVICE NAME:", then our 15 s fallback to the speaker),
+  4 linked (one with the clean run's "AT+TX=0" / "SET MODE 2" replies) - none clocked I2S, none sent "AT+AVRCP". So
+  far 2 clean plays in roughly 20 tries over the evening. Open question for the author: which BLE chip firmware their
+  unit has (the owner's answers V1.00) and how often it plays.
+  Retry rounds (owner's choice the same night, c5eecb785): while headphones are wanted (connect or the boot reconnect,
+  until "Use the speaker", Forget, a scan or giving up), a link that fails or gives no clock after the AT+PP=1 watch
+  starts a round in PlusHeadset: speaker mode, `plusaudio::resetChipPower()` (~3 s, the motor buzzes), headset mode,
+  connect. 5 rounds at most, counted again after each clock seen, then the speaker and "No sound from the headphones:
+  try again or use the speaker". Sound output shows "No sound yet: retrying (n/5)" ("Use the speaker" cancels), so does
+  the audiobook player's output row. `plusaudio::open()` waits for the rounds outside its lock and opens on what they
+  end with; `cancelOpen()` from the audiobook and read aloud stops. The clock watch is now checked on a running clock:
+  `CMD:AUDIO CLOCK` says "running" in mode 1 where `CMD:AUDIO PINS` counts ~8-9k BCLK edges. A chip reset under a
+  panel refresh starved IDLE0 in epd_prep (task watchdog reset): epd_poweron runs before the scan lock, so
+  resetChipPower() now also holds the render lock. Tried on the unit (earbuds worn, boot reconnect): all 5 rounds ran,
+  no reset, the screen counted them, back to the speaker - but no round linked: after a reset the chip relinks with no
+  name ("RECONNECT DEVICE NAME:") and AT+CONNECT ends in CONNECT TIMEOUT, while every scan that night linked (the chip's
+  relink finishing during AT+INQUIRING) - and still no clock either way. If rounds are kept, a scan instead of
+  AT+CONNECT inside a round is the next thing to try.
+  EchoPoint counted (owner's request, plus-2.2.0-echo.2 full-flashed without a backup, driven over serial with its
+  `CMD:TAP`/`CMD:KEY`/`CMD:SCREENSHOT`; script in the session scratchpad, eploop.py): each attempt = Audio Output to
+  Speaker and back to Headphones (connects the saved headset), Test Sound (EchoPoint's wake steps: wait, then drop the
+  link and connect again), read "Audio clock" in its Module Log. Attempt 1 (by hand) and 2: linked, "no clock after all
+  steps". Attempt 3: "clock ok (step 2)", "stream start: clock ok", "test tone played" - the clock came 1.6 s after
+  AT+PP=1 on a link made by AT+CONNECT ("CONNECTING" then "CONNECT SUCCESS" 0.1 s later); the failed ones linked through
+  the chip's own relink ("RECONNECT DEVICE NAME" then "CONNECT SUCCESS"). The owner was not wearing the earbuds then.
+  One success in three is a small sample. 20 more without stopping: clock and tone at attempts 2, 3, 8 and 11 (4 of 20;
+  5 of 22 over both runs, ~1 in 4-5). Every success came at EchoPoint's step 2 (link dropped by headset mode again, then
+  AT+CONNECT) and every one shows the chip answering that AT+CONNECT itself: "< CONNECTING", "< CONNECT SUCCESS" 0.1-0.3
+  s later, AT+BTSCO=0 + AT+PP=1 at once, "SLC CONNECT SUCCESS", clock ~1.6 s after AT+PP=1. Every failure checked (4,
+  15, run 1's 1) shows AT+CONNECT with no "CONNECTING": ~6.6 s later the chip's own relink ("RECONNECT DEVICE NAME"),
+  then "CONNECT SUCCESS" and the same music commands - and no clock. So the link to want is the one the chip makes for
+  AT+CONNECT; its own relink links but never streamed here. PlusHeadset does the opposite today (waits for the relink
+  instead of sending AT+CONNECT), and its rounds' AT+CONNECT after a power reset ended in CONNECT TIMEOUT.
+  Changed that way the same night (plus-test-answered, our NVS restored): only a link the chip answers AT+CONNECT
+  for ("CONNECTING") gets the music commands; a link it makes by itself, or an AT+CONNECT unanswered after 4 s, starts
+  a round = EchoPoint's step 2 (AT+TX=1, AT+MODE=2 again, AT+CONNECT; no power reset, ~5 s a round), 5 rounds. On the
+  unit, earbuds worn: boot reconnect, 6 AT+CONNECT, none answered. `CMD:BTHS CONNECT`: the first AT+CONNECT was
+  answered ("RECONNECT DEVICE NAME:" 0.5 s before it, then "CONNECTING" and "CONNECT SUCCESS" together, AT+BTSCO=0 +
+  AT+PP=1, "DISC SCO", "SLC CONNECT SUCCESS") and still no clock in 8 s, nor after two more AT+PP=1; the 5 rounds after
+  it: 3 unanswered, 2 chip relinks (dropped). So "CONNECTING" alone does not mean a stream: 1 answered link in 12 tries
+  here, and it did not play. EchoPoint probes the clock by writing I2S frames and never sends a lone AT+PP=1 (it
+  toggles); ours counts BCLK edges and sends AT+PP=1 again after 8 s.
+  Owner then asked for EchoPoint exactly (80525a657, plus-test-echo): AT+PP=1 once per link on "CONNECT SUCCESS" (never
+  a lone one; "CONNECTING"/"RECONNECT" make the next link send its own), EchoPoint's wake steps after it (step 0: clock
+  on BCLK once AT+PP=1 is 300 ms old; step 1: 1.5 s later again; step 2: headset-mode commands again + AT+CONNECT, up to
+  25 s for the new link, then look), PlusAudio's no-clock call starts them instead of sending AT+PP=1; a round = one
+  EchoPoint try (speaker mode, headset mode, AT+CONNECT, wake steps), 5 rounds. A link while a round's speaker step
+  runs is ignored (round 3 of the first run got one and its music upset the wake steps). On the unit, earbuds worn,
+  boot reconnect: clock at round 5 (first run) and round 4 (second run, with the fix); the owner heard the audiobook
+  through the earbuds. Both successes look like EchoPoint's: a live link dropped by the headset-mode commands, then
+  AT+CONNECT answered "CONNECTING", "CONNECT SUCCESS" 0.5 s later, clock at step 0. Tries where the chip had no link
+  before the mode commands left AT+CONNECT unanswered (CONNECT TIMEOUT or the chip's relink ~6.6 s later). Names: a
+  headset connected by address alone (serial) was saved nameless; the name now comes from scan lines (`AT+BT:` +
+  name) and a non-empty "RECONNECT DEVICE NAME:", and a save never replaces a name with none. Later in the second run
+  the headset dropped the link ("REMOTE DISCON", "SLC CONNECT TIMEOUT") and the rounds started again, as designed.
 - **The S31's own Bluetooth** has BR/EDR and LE Audio in silicon (esp-idf `soc_caps.h` for esp32s31), but the prebuilt
   Arduino libs enable NimBLE only; A2DP there means a framework rebuild (Bluedroid) and much internal RAM. Not pursued.
 - **USB-C audio (built 2026-12-05, branch feat/usb-audio, not yet tried on a unit).** See "USB-C earbuds" below.
