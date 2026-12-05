@@ -1264,7 +1264,8 @@ inline std::vector<SettingInfo> buildSystemFeaturesSettingsList(const std::vecto
 // Settings > System > Desk; Desk opens it straight away on a held Select.
 inline std::vector<SettingInfo> buildSystemDeskSettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> settings;
-  settings.reserve(DESK_SETTINGS_COUNT + 5);
+  settings.reserve(DESK_SETTINGS_COUNT + 6);
+  settings.push_back(SettingInfo::Action(StrId::STR_REMINDERS, SettingAction::DeskReminders));
   settings.push_back(SettingInfo::SectionHeader(StrId::STR_DESK_GROUP_DISPLAY));
   addSettingByName(settings, allSettings, StrId::STR_DESK_TEMP_UNIT);
   addSettingByName(settings, allSettings, StrId::STR_DESK_SHOW_CALENDAR);

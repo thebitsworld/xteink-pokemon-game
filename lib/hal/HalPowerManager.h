@@ -41,6 +41,11 @@ class HalPowerManager {
   // How long the light-sleep standby lasts before the unit powers off (Settings > System > Standby before power off);
   // 0 = never. Read when the next standby starts.
   static void setPlusStandbyPowerOffSeconds(uint32_t seconds);
+  // xteink-pokemon: a reminder or alarm (Desk, PLAN 40) due this long after the next standby starts (0: none). The
+  // standby then restarts the firmware at that time, as Power does, and does not power off before it.
+  static void setPlusStandbyAlarmMs(uint64_t ms);
+  // This boot is the restart of a standby for a reminder (plusStandbyWake() is true for it too).
+  static bool plusAlarmWake();
 
  private:
 #endif

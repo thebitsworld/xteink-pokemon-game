@@ -571,6 +571,34 @@ std::string localTime(bool* error) {
 #endif
 }
 
+bool saveVoiceNote(const std::string& text, const std::string& book) {
+  if (!Storage.ready()) return false;
+  int year = 0, month = 0, day = 0, hour = 0, minute = 0;
+#if CROSSINK_DESK
+  uint16_t y = 0;
+  uint8_t mo = 0, d = 0, h = 0, mi = 0;
+  if (halClock.getDateTime(y, mo, d, h, mi) && y >= 2024) {
+    // UTC from the clock, then Settings' offset (quarter hours biased by 48), carried into the date.
+    const int offset = (std::min<int>(SETTINGS.clockUtcOffsetQ, 104) - 48) * 15;
+    int64_t total = static_cast<int64_t>(desk::julianDay(d, mo, y)) * 1440 + h * 60 + mi + offset;
+    const int32_t jd = static_cast<int32_t>(total / 1440);
+    const int tod = static_cast<int>(total % 1440);
+    desk::gregorianFromJulianDay(jd, day, month, year);
+    hour = tod / 60;
+    minute = tod % 60;
+  }
+#endif
+  Storage.mkdir("/notes");
+  std::string out;
+  if (!Storage.exists(kVoiceNotesPath)) out = AiVoiceNotesHeader();
+  out += AiVoiceNoteEntry(year, month, day, hour, minute, text, book);
+  HalFile f = Storage.open(kVoiceNotesPath, O_WRONLY | O_CREAT | O_APPEND);
+  if (!f) return false;
+  bool ok = f.write(reinterpret_cast<const uint8_t*>(out.data()), out.size()) == out.size();
+  ok = f.close() && ok;
+  return ok;
+}
+
 }  // namespace aitools
 
 #endif  // CROSSINK_AI_VOICE

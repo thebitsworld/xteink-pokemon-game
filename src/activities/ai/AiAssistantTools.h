@@ -52,6 +52,11 @@ std::string weather(bool* error);
 // is UTC).
 std::string localTime(bool* error);
 
+// add_note with no book open (PLAN 41): appends the note to /notes/voice-notes.md with the local date and time
+// (`book`: the last book read, when the talk was about it). False when the card cannot be written.
+bool saveVoiceNote(const std::string& text, const std::string& book);
+constexpr const char* kVoiceNotesPath = "/notes/voice-notes.md";
+
 }  // namespace aitools
 
 #endif  // CROSSINK_AI_VOICE

@@ -214,6 +214,21 @@ std::string AiSystemPrompt() {
            "romanisation (pinyin, romaji, ...) or translated, never in their own script.";
 }
 
+std::string AiInterpretPrompt() {
+    // xteink-pokemon (PLAN 42): live interpreting on the assistant screen.
+    return "You are a live interpreter between Vietnamese and English, speaking through a small e-reader. When you "
+           "hear Vietnamese, say it in English; when you hear English, say it in Vietnamese. Translate only: never "
+           "answer the words, never comment, greet, explain or add anything, even when they are a question or are "
+           "addressed to you. Keep the speaker's meaning, tone and person (\"I\" stays \"I\"), and write "
+           "Vietnamese with all its tone marks. If you could not make the words out, say only \"Sorry, again "
+           "please\" in English and \"Xin nói lại\" in Vietnamese. No Markdown, no emoji.";
+}
+
+std::string AiInterpretKickoff() {
+    return AiInterpretPrompt() + " Starting now: from my next words on, only translate. Reply to this message with "
+                                 "just \"OK\".";
+}
+
 std::string AiTaskPrompt(AiTask t, const std::string& text, const std::string& title) {
     const std::string book = title.empty() ? std::string() : " from the book \"" + title + "\"";
     const std::string quoted = "\n\n\"\"\"\n" + CutUtf8(text, kMaxTaskText) + "\n\"\"\"";
@@ -819,7 +834,10 @@ const std::vector<AiTool>& AiDeviceTools() {
                         "quality.",
          {}},
         {"get_selection", "The passage the user selected most recently in the open book.", {}},
-        {"add_note", "Add a note to the open book, attached to the selected passage (or the top of the page).",
+        {"add_note",
+         "Save a note. With a book open it goes into that book's notes, attached to the selected passage (or the "
+         "top of the page); with no book open it goes into the reader's voice notes file (/notes/voice-notes.md), "
+         "with the date and time.",
          {{"text", "string", "The note's text", true}}},
         {"lookup_word",
          "Look a word up in the dictionary installed on the reader's SD card (the one the reader uses for the open "
@@ -841,6 +859,28 @@ const std::vector<AiTool>& AiDeviceTools() {
          "answer. It opens once your answer has been spoken and the assistant closes.",
          {{"title", "string", "The title or part of it", false},
           {"number", "integer", "The book's number in the last list_books answer", false}}},
+        // xteink-pokemon: reminders and alarms (Desk's list, lib/Desk/Reminders.h). Times are the reader's local time.
+        {"set_alarm",
+         "Set an alarm on the reader: it rings (speaker, vibration, light) at that local time until dismissed. Once "
+         "(the next time that clock time comes, or on a date) or repeating on days.",
+         {{"time", "string", "The time of day, HH:MM in 24-hour form (local time)", true},
+          {"days", "string", "Repeat: daily, weekdays, weekends, or days such as mon,wed,fri; empty for once", false},
+          {"date", "string", "Once: YYYY-MM-DD, today or tomorrow (default: the next time that clock time comes)",
+           false},
+          {"label", "string", "What the alarm is for (may be empty)", false}}},
+        {"add_reminder",
+         "Add a reminder: at a time of day (once, on a date, or repeating on days) or in a number of minutes from "
+         "now, the reader chimes and shows the text.",
+         {{"text", "string", "What to remind about", true},
+          {"time", "string", "The time of day, HH:MM in 24-hour form (local time); or give in_minutes", false},
+          {"in_minutes", "integer", "Instead of time: this many minutes from now", false},
+          {"days", "string", "Repeat: daily, weekdays, weekends, or days such as mon,wed,fri; empty for once", false},
+          {"date", "string", "Once: YYYY-MM-DD, today or tomorrow (default: the next time that clock time comes)",
+           false}}},
+        {"list_reminders", "List the reminders and alarms set on the reader, numbered, with when each rings next.", {}},
+        {"cancel_reminder", "Cancel (delete) a reminder or an alarm: by its number in list_reminders, or by its label.",
+         {{"number", "integer", "Its number in the last list_reminders answer", false},
+          {"text", "string", "Part of its label (or its time, HH:MM)", false}}},
     };
     return kTools;
 }

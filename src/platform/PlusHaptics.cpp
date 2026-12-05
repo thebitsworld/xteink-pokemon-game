@@ -57,6 +57,14 @@ void pulse() {
   xTaskNotify(s_task, level, eSetValueWithoutOverwrite);
 }
 
+void alarmPulse() {
+  if (!s_task && xTaskCreate(hapticTask, "haptic", 2048, nullptr, 5, &s_task) != pdPASS) {
+    s_task = nullptr;
+    return;
+  }
+  xTaskNotify(s_task, 3, eSetValueWithoutOverwrite);
+}
+
 void tick() {
   float nx = 0, ny = 0;
   if (gpio.wasTouchDown(nx, ny)) pulse();
@@ -68,6 +76,7 @@ void tick() {
 
 namespace plus_haptics {
 void pulse() {}
+void alarmPulse() {}
 void tick() {}
 }  // namespace plus_haptics
 

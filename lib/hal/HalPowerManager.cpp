@@ -83,7 +83,8 @@ struct PlusStandbyRecord {
   uint32_t sleptS;
   int32_t lastErr;
   uint32_t lastCause;
-  uint32_t result;  // 0 running, 1 Power wake, 2 long standby -> power-off, 3 could not park, 4 Desk tick ran out
+  uint32_t result;  // 0 running, 1 Power wake, 2 long standby -> power-off, 3 could not park, 4 Desk tick ran out,
+                    // 5 a reminder came due (xteink-pokemon)
   uint32_t timerWakes;  // slices that ran out
   uint32_t strayWakes;  // EXT1 (GPIO2 low) without the power key down: the RTC INT, the accelerometer, a bounce
   uint32_t heldMs;      // how long Power was held on a Power wake (result 1)
@@ -95,6 +96,8 @@ static constexpr uint32_t PLUS_STANDBY_SLICE_S = 600;
 // After this long asleep the standby powers the unit off (then Power cold-boots it). The vendor firmware and
 // inkdesk-metalio use 30 min; the owner picks it in Settings (setPlusStandbyPowerOffSeconds, 0 = never).
 static uint32_t s_plusStandbyPowerOffS = 30 * 60;
+// xteink-pokemon: a reminder due this long after the standby starts (setPlusStandbyAlarmMs); 0 none.
+static uint64_t s_plusStandbyAlarmMs = 0;
 
 // GPIO36 on the V1.4 boards this build drives (panel MODE on GPIO19) is ANA_SW, the analog switch that routes the
 // USB-C data lines: high to the chip's USB-Serial/JTAG, low to the virtual-disk path. The vendor firmware and
@@ -205,6 +208,13 @@ static void plusStandby(const uint32_t tickMs = 0) {
       break;
     }
     uint64_t sliceUs = static_cast<uint64_t>(PLUS_STANDBY_SLICE_S) * 1000000ULL;
+    // A reminder due before the slice ends: wake for it (xteink-pokemon, PLAN 40).
+    const uint64_t alarmUs = tickMs == 0 ? s_plusStandbyAlarmMs * 1000ULL : 0;
+    if (alarmUs != 0) {
+      const uint64_t goneUs = esp_rtc_get_time_us() - tickStartUs;
+      const uint64_t leftUs = goneUs + 20000ULL < alarmUs ? alarmUs - goneUs : 20000ULL;
+      if (leftUs < sliceUs) sliceUs = leftUs;
+    }
     if (tickMs != 0) {
       // What is left of the tick by the RTC clock (stray EXT1 wakes come back here with less to go).
       const uint64_t goneUs = esp_rtc_get_time_us() - tickStartUs;
@@ -245,8 +255,11 @@ static void plusStandby(const uint32_t tickMs = 0) {
     }
     const bool tickDone = tickMs != 0 && !power && esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER &&
                           esp_rtc_get_time_us() - tickStartUs + 50000ULL >= static_cast<uint64_t>(tickMs) * 1000ULL;
-    if (power || tickDone) {
-      g_plusStandby.result = power ? 1 : 4;
+    const bool alarmDue = tickMs == 0 && alarmUs != 0 && !power &&
+                          esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER &&
+                          esp_rtc_get_time_us() - tickStartUs + 50000ULL >= alarmUs;
+    if (power || tickDone || alarmDue) {
+      g_plusStandby.result = power ? 1 : alarmDue ? 5 : 4;
       // Back to the firmware's own boot: P5 up for the touch controller, the keys as inputs again, and the press
       // released first, so the restarted firmware does not read it as a new Power press. Desk's tick judges a short
       // press from a long one by the time measured here (its own wait sees the key already up).
@@ -260,7 +273,9 @@ static void plusStandby(const uint32_t tickMs = 0) {
       plusSystemRestart();
     }
     asleepS += sleptS;
-    if (tickMs == 0 && s_plusStandbyPowerOffS != 0 && asleepS >= s_plusStandbyPowerOffS) break;
+    // Not before a reminder due within a day: the unit would be off when it comes.
+    const bool alarmAhead = alarmUs != 0 && alarmUs <= 24ULL * 3600 * 1000000ULL;
+    if (tickMs == 0 && !alarmAhead && s_plusStandbyPowerOffS != 0 && asleepS >= s_plusStandbyPowerOffS) break;
   }
   esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
   plusRestoreIntPin();
@@ -293,7 +308,13 @@ static void plusStandbyReport(void*) {
 
 void HalPowerManager::setPlusStandbyPowerOffSeconds(const uint32_t seconds) { s_plusStandbyPowerOffS = seconds; }
 
-bool HalPowerManager::plusStandbyWake() { return s_lastStandby.magic == PLUS_STANDBY_MAGIC && s_lastStandby.result == 1; }
+void HalPowerManager::setPlusStandbyAlarmMs(const uint64_t ms) { s_plusStandbyAlarmMs = ms; }
+
+bool HalPowerManager::plusStandbyWake() {
+  return s_lastStandby.magic == PLUS_STANDBY_MAGIC && (s_lastStandby.result == 1 || s_lastStandby.result == 5);
+}
+
+bool HalPowerManager::plusAlarmWake() { return s_lastStandby.magic == PLUS_STANDBY_MAGIC && s_lastStandby.result == 5; }
 
 bool HalPowerManager::plusDeskTickWake() {
   return s_lastStandby.magic == PLUS_STANDBY_MAGIC && s_lastStandby.result == 4;

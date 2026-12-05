@@ -34,6 +34,7 @@
 #include "DeskFonts.h"
 #include "DeskPower.h"
 #include "Lunar.h"
+#include "ReminderService.h"
 #include "components/InkTheme.h"
 #include "components/WeatherGlyph.h"
 #include "MappedInputManager.h"
@@ -953,6 +954,17 @@ void DeskActivity::runBatteryLoop(const bool fromBoot, const deskpower::TickStat
     }
     deskpower::setCrumb(4);
 
+    // A reminder or an alarm came due (PLAN 40): out of the saver, as a short Power press does. The restart opens
+    // Desk, and the main loop shows the alert (the last minute checked is kept in RTC memory).
+    if (reminders::dueNow()) {
+      batteryLogNow("exit-reminder");
+      deskpower::clearTickState();
+      deskpower::watchdogDisarm();
+      deskpower::setBatteryRunArmed(false);
+      deskpower::requestOpenDeskAfterRestart();
+      ESP.restart();
+    }
+
     const LocalTime t = readLocalTime();
     const bool newDay = t.day != shown.day || t.month != shown.month || t.year != shown.year;
     shown = t;
@@ -1027,6 +1039,12 @@ void DeskActivity::runBatteryLoop(const bool fromBoot, const deskpower::TickStat
       // At night the clock moves on the half hour: sleep to the next :00 or :30.
       const int minutesLeft = kNightTickMinutes - (t.minute % kNightTickMinutes);
       sleepMs += static_cast<uint32_t>(minutesLeft - 1) * 60000u;
+    }
+    // Not past the next reminder (the night ticks are half an hour apart).
+    const int64_t reminderIn = reminders::minutesToNext();
+    if (reminderIn >= 0 && reminderIn < 24 * 60) {
+      const uint32_t untilReminder = deskpower::msToNextMinute() + static_cast<uint32_t>(reminderIn) * 60000u;
+      if (untilReminder < sleepMs) sleepMs = untilReminder;
     }
     if (deskpower::deepSleepTicks()) {
       deskpower::TickState next{};
@@ -1493,8 +1511,27 @@ void DeskActivity::renderMain(const uint32_t nowUnix) {
     drawCentered(UI_10_FONT_ID, y, buf);
     y += px(38);
 
+    // The next reminder within a day (PLAN 40) takes this line; otherwise the next calendar event.
+    int64_t reminderAt = 0;
+    int64_t nowLocal = 0;
+    const int reminderIndex = reminders::nowLocalMinute(&nowLocal) ? reminders::next(&reminderAt) : -1;
     const desk::CalendarEvent ev = desk::nextCalendarEvent(shown.day, shown.month, shown.year);
-    if (ev.found) {
+    if (reminderIndex >= 0 && reminderAt - nowLocal <= 24 * 60) {
+      const desk::Reminder& r = reminders::list()[reminderIndex];
+      char pill[40];
+      const bool today = reminderAt / 1440 == nowLocal / 1440;
+      snprintf(pill, sizeof(pill), "%s %s", today ? tr(STR_DESK_TODAY) : tr(STR_DESK_TOMORROW),
+               desk::clockText(r).c_str());
+      const std::string label =
+          r.label.empty() ? std::string(r.alarm ? tr(STR_ALARM) : tr(STR_REMINDER)) : r.label;
+      const int pillW = renderer.getTextWidth(UI_10_FONT_ID, pill, EpdFontFamily::BOLD) + px(20);
+      const std::string name = renderer.truncatedText(UI_10_FONT_ID, label.c_str(), w - 2 * kMargin - pillW - px(10));
+      const int nameW = renderer.getTextWidth(UI_10_FONT_ID, name.c_str());
+      const int x0 = (w - (pillW + px(10) + nameW)) / 2;
+      renderer.fillRect(x0, y - px(4), pillW, std::max(px(30), renderer.getLineHeight(UI_10_FONT_ID) + px(8)), true);
+      renderer.drawText(UI_10_FONT_ID, x0 + px(10), y, pill, false, EpdFontFamily::BOLD);
+      renderer.drawText(UI_10_FONT_ID, x0 + pillW + px(10), y, name.c_str());
+    } else if (ev.found) {
       char pill[32];
       if (ev.daysUntil == 0) {
         snprintf(pill, sizeof(pill), "%s", tr(STR_DESK_TODAY));

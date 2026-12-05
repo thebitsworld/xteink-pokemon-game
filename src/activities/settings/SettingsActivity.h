@@ -68,6 +68,7 @@ enum class SettingAction {
   Bluetooth,
   AiAssistant,
   PlusHeadphones,  // xteink-pokemon: Metalio Plus Bluetooth headphones (PlusHeadsetActivity)
+  DeskReminders,   // xteink-pokemon: Settings > System > Desk > Reminders and alarms (RemindersActivity)
   PlusBattery,     // xteink-pokemon: Metalio Plus battery and charger info (PlusBatteryActivity)
 };
 
