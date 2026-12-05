@@ -139,6 +139,14 @@ struct ReaderRuling {
     return true;
   }
 
+  // One block's rule or dots (no grid columns: drawPage draws those for a whole page).
+  void drawBlock(const GfxRenderer& renderer, const TextBlock& block, int fontId, int top) const {
+    int rowTop = 0;
+    int rowBottom = 0;
+    if (blockRow(renderer, block, fontId, top, rowTop, rowBottom))
+      drawRow(renderer, rowBottom, pitch > 0 ? pitch : regularRowHeight(renderer, fontId));
+  }
+
   void drawPage(const GfxRenderer& renderer, const Page& page, int fontId, int top) const {
     if (!enabled(renderer)) return;
     const int columnPitch = pitch > 0 ? pitch : regularRowHeight(renderer, fontId);

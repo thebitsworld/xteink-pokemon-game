@@ -173,7 +173,7 @@ class ReaderPreviewModel {
     }
     const int fontHeight = renderer.getLineHeight(fontId);
     const int currentLineHeight = std::max(1, (fontHeight * lineHeightPercent + 50) / 100);
-    const ReaderRuling ruling{ruledLines, xOffset, contentWidth, bottom, lineHeightPercent};
+    const ReaderRuling ruling{ruledLines, xOffset, contentWidth, bottom, lineHeightPercent, currentLineHeight};
     const bool drawRules = ruling.enabled(renderer);
     std::optional<int> pendingRule;
     const auto flushRule = [&]() {
