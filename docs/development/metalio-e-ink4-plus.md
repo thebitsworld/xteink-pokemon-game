@@ -682,6 +682,12 @@ animation (`plusPageAnimation`, Plus only, default on).
   documented AT command clears the chip's pairing. With the earbuds out of the case a scan found them
   ("AT+BT:94c5e960ac84SOUNDPEATS PearlClip Pro") and AT+CONNECT paired fresh: CONNECT SUCCESS, SLC CONNECT SUCCESS -
   and again no clock and no "AT+AVRCP" after three AT+PP=1 (BCLK high). A fresh pairing does not bring the stream back.
+  EchoPoint's author says headphones are hard to connect there too: a few resets and it works some of the time. Tried
+  that way (earbuds worn): 9 rounds of `CMD:BTHS SPEAKER` + `CMD:AUDIO CHIPRESET` + `CMD:BTHS CONNECT`, plus play
+  toggles. 5 rounds failed to link (the chip's empty "RECONNECT DEVICE NAME:", then our 15 s fallback to the speaker),
+  4 linked (one with the clean run's "AT+TX=0" / "SET MODE 2" replies) - none clocked I2S, none sent "AT+AVRCP". So
+  far 2 clean plays in roughly 20 tries over the evening. Open question for the author: which BLE chip firmware their
+  unit has (the owner's answers V1.00) and how often it plays.
 - **The S31's own Bluetooth** has BR/EDR and LE Audio in silicon (esp-idf `soc_caps.h` for esp32s31), but the prebuilt
   Arduino libs enable NimBLE only; A2DP there means a framework rebuild (Bluedroid) and much internal RAM. Not pursued.
 - **USB-C audio (built 2026-12-05, branch feat/usb-audio, not yet tried on a unit).** See "USB-C earbuds" below.
