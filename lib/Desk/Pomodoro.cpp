@@ -69,6 +69,10 @@ void Pomodoro::reset() {
   round_ = 1;
 }
 
+void Pomodoro::setFocusMinutes(const uint16_t minutes) {
+  cfg.focusMin = minutes < 1 ? 1 : (minutes > 180 ? 180 : minutes);
+}
+
 Pomodoro::Event Pomodoro::update(const uint32_t nowSec) {
   if (!running() || nowSec < endsAt_) return Event::None;
   finishPhase(nowSec, true);
@@ -87,6 +91,11 @@ const char* pomodoroPhaseLabel(const Pomodoro::Phase phase) {
       break;
   }
   return "Ready";
+}
+
+Pomodoro& sharedPomodoro() {
+  static Pomodoro pomodoro;
+  return pomodoro;
 }
 
 }  // namespace desk

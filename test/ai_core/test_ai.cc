@@ -9,6 +9,7 @@
 
 #include "ai_json.h"
 #include "ai_proto.h"
+#include "ai_tool_text.h"
 
 namespace {
 
@@ -275,7 +276,61 @@ void TestTools() {
     CHECK(McpHandle(p, "inkdesk", "1.0", &reply, &call) == McpAction::kReply && Has(reply, "Unknown tool"));
     CHECK(aijson::Parse("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}", &p));
     CHECK(McpHandle(p, "inkdesk", "1.0", &reply, &call) == McpAction::kNone);
+    CHECK(aijson::Parse("{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"tools/call\",\"params\":{\"name\":\"self.reader.pomodoro\",\"arguments\":{\"action\":\"start\",\"minutes\":\"30\"}}}", &p));
+    CHECK(McpHandle(p, "inkdesk", "1.0", &reply, &call) == McpAction::kCall && call.args["minutes"] == "30");
+    CHECK(aijson::Parse("{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\",\"params\":{\"name\":\"self.reader.open_book\",\"arguments\":{\"number\":2}}}", &p));
+    CHECK(McpHandle(p, "inkdesk", "1.0", &reply, &call) == McpAction::kCall && call.args["number"] == "2" &&
+          call.args.count("title") == 0);
     CHECK(ValidJson(McpResult(3, "kết quả \"x\"", false)));
+}
+
+void TestToolText() {
+    // Titles: the same title, then the words as one phrase (shorter first), then every word, then half of them.
+    CHECK_EQ(AiTitleScore("dune", "dune"), 1000);
+    CHECK(AiTitleScore("dune messiah", "dune") > AiTitleScore("children of dune", "dune"));
+    CHECK(AiTitleScore("children of dune", "dune") > AiTitleScore("the lord of the rings", "lord rings"));
+    CHECK(AiTitleScore("the lord of the rings", "rings lord") > 0);
+    CHECK(AiTitleScore("the lord of the rings", "lord of rings") > 0);
+    CHECK(AiTitleScore("harry potter and the goblet of fire", "harry potter fire") >
+          AiTitleScore("harry potter and the goblet of fire", "potter stone"));
+    CHECK(AiTitleScore("harry potter and the goblet of fire", "potter stone") > 0);  // half of the words
+    CHECK_EQ(AiTitleScore("dune", "war and peace"), -1);
+    CHECK_EQ(AiTitleScore("dune", ""), -1);
+    CHECK_EQ(AiTitleScore("dune", "  dune  "), 1000);
+    CHECK(AiTitleScore("dunes of sand", "dune") > 0);  // inside a word: still found, ranked lower
+    CHECK(AiTitleScore("dune", "dune") > AiTitleScore("dunes of sand", "dune"));
+    CHECK(AiTitleScore("so do", "so do") > AiTitleScore("so dong", "so do"));
+
+    // Book lines.
+    CHECK_EQ(AiBookLine(3, "Dune", "Frank Herbert", 42.4f, ""), std::string("3. Dune - Frank Herbert (42%)"));
+    CHECK_EQ(AiBookLine(1, "Dune", "", -1.0f, "not started"), std::string("1. Dune (not started)"));
+    CHECK_EQ(AiBookLine(2, "Dune", "F", 99.6f, "finished"), std::string("2. Dune - F (100%, finished)"));
+    CHECK_EQ(AiBookLine(4, "Dune", "", -1.0f, nullptr), std::string("4. Dune"));
+
+    // Dictionary entries as plain text.
+    CHECK_EQ(AiPlainDefinition("<b>book</b><br>a written work&nbsp;&amp; more", true, 200),
+             std::string("book; a written work & more"));
+    CHECK_EQ(AiPlainDefinition("line one\n  line two\n\n", false, 200), std::string("line one; line two"));
+    CHECK_EQ(AiPlainDefinition("a <i>b</i> &lt;c&gt; &#233;&#x1EA1;", true, 200), std::string("a b <c> éạ"));
+    CHECK_EQ(AiPlainDefinition("x < y", false, 200), std::string("x < y"));
+    const std::string longer = AiPlainDefinition("word word word word word word word word", false, 17);
+    CHECK_EQ(longer, std::string("word word word..."));
+    const std::string vi = AiPlainDefinition("sách sách sách", false, 7);  // cut inside a letter: whole letters kept
+    CHECK(vi.size() <= 10 && vi.compare(vi.size() - 3, 3, "...") == 0);
+    CHECK_EQ(AiPlainDefinition("<p>one</p><p>two</p>", true, 200), std::string("one; two"));
+
+    // Pomodoro.
+    AiPomodoroState s;
+    CHECK(Has(AiPomodoroText(s), "not running") && Has(AiPomodoroText(s), "25 minutes"));
+    s.idle = false;
+    s.phase = "Focus";
+    s.remaining_sec = 125;
+    s.round = 2;
+    s.paused = true;
+    s.rounds_today = 1;
+    s.minutes_today = 25;
+    const std::string t = AiPomodoroText(s);
+    CHECK(Has(t, "Focus, round 2 of 4, 2 min 5 s left, paused.") && Has(t, "Today: 1 focus round(s), 25 minutes."));
 }
 
 void TestXiaozhi() {
@@ -411,6 +466,7 @@ int main() {
     TestResample();
     TestVoiceRest();
     TestTools();
+    TestToolText();
     TestXiaozhi();
     TestLive();
     printf("%d checks, %d failed\n", checks, failures);

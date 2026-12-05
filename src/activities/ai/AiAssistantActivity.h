@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "AiAssistantTools.h"
 #include "activities/Activity.h"
 #include "ai/ai_voice.h"
 #include "components/TouchActionButtons.h"  // Rect
@@ -58,6 +59,7 @@ class AiAssistantActivity final : public Activity {
   AiBookContext readOn;
   bool readOnLoaded = false;
   std::string openBookPath;     // open_book: opened once the answer has been spoken
+  std::vector<aitools::ListedBook> listed;  // the last list_books answer, for open_book's "number"
   uint32_t openBookAskedMs = 0;
 
   void setTalk(bool down);

@@ -2,12 +2,15 @@
 
 #if CROSSINK_AI_VOICE
 
+#include <Arduino.h>
 #include <Epub.h>
 #include <Epub/htmlEntities.h>
 #include <FsHelpers.h>
 #include <HalStorage.h>
 #include <LibraryBuilder.h>
 #include <LibraryIndexFile.h>
+#include <LibraryText.h>
+#include <ai_tool_text.h>
 
 #include <algorithm>
 #include <cctype>
@@ -20,12 +23,18 @@
 #include "AiAssistantActivity.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
+#include "RecentBooksStore.h"
+#include "activities/home/BookActions.h"
+#include "activities/home/RecentBookProgress.h"
 #include "activities/reader/EpubReaderUtils.h"
+#include "util/Dictionary.h"
+#include "util/DictionaryRegistry.h"
 
 #if CROSSINK_DESK
 #include <DeskWeather.h>
 #include <HalClock.h>
 #include <Lunar.h>
+#include <Pomodoro.h>
 
 #include "activities/desk/DeskWeatherService.h"
 #endif
@@ -308,50 +317,277 @@ bool nextPart(AiBookContext* book) {
   return true;
 }
 
-std::string listBooks(const std::string& query) {
-  const std::string q = lower(query);
-  std::string list;
-  int shown = 0, total = 0;
-  const bool ok = forEachBook([&](const std::string& title, const std::string& author, const library::ClixRecord&,
-                                  library::LibraryIndexFile&) {
-    if (!q.empty() && lower(title).find(q) == std::string::npos && lower(author).find(q) == std::string::npos) {
-      return true;
-    }
+namespace {
+
+enum class BookFilter { All, Reading, Unread, Finished };
+
+BookFilter filterFrom(const std::string& name) {
+  const std::string f = lower(name);
+  if (f == "reading" || f == "started" || f == "in progress") return BookFilter::Reading;
+  if (f == "unread" || f == "new" || f == "not started") return BookFilter::Unread;
+  if (f == "finished" || f == "read" || f == "done") return BookFilter::Finished;
+  return BookFilter::All;
+}
+
+float percentOf(const RecentBook& book) {
+  return FsHelpers::hasEpubExtension(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
+                                                : RecentBookProgress::loadPercent(book);
+}
+
+const char* stateWord(const BookActions::ListReadState state, const float percent) {
+  switch (state) {
+    case BookActions::ListReadState::Finished:
+      return "finished";
+    case BookActions::ListReadState::Unread:
+      return "not started";
+    case BookActions::ListReadState::Opened:
+      return percent < 0 ? "started" : "";
+  }
+  return "";
+}
+
+// Unread / Finished read one or two files a book: a large library is cut after this long.
+constexpr uint32_t kListBudgetMs = 4000;
+
+}  // namespace
+
+std::string listBooks(const std::string& filterName, const std::string& query, int limit,
+                      std::vector<ListedBook>* listed) {
+  listed->clear();
+  limit = std::clamp(limit <= 0 ? 20 : limit, 1, 40);
+  const BookFilter filter = filterFrom(filterName);
+  const std::string q = library::fold(query);
+  const auto matches = [&q](const std::string& title, const std::string& author) {
+    return q.empty() || library::fold(title).find(q) != std::string::npos ||
+           library::fold(author).find(q) != std::string::npos;
+  };
+  const auto& recents = RECENT_BOOKS.getBooks();
+  std::string lines;
+  int total = 0;
+  bool cut = false;  // stopped early: more books may match
+  const auto add = [&](const std::string& title, const std::string& author, const std::string& path,
+                       const float percent, const char* state) {
     ++total;
-    if (shown < 40) {
-      list += "- " + title + (author.empty() ? "" : " (" + author + ")") + "\n";
-      ++shown;
+    if (static_cast<int>(listed->size()) >= limit) return;
+    listed->push_back({path, title});
+    lines += AiBookLine(static_cast<int>(listed->size()), title, author, percent, state) + "\n";
+  };
+
+  if (filter == BookFilter::Reading) {
+    // As the Library tab's Reading chip: recent books still in progress, newest first.
+    for (const RecentBook& book : recents) {
+      if (RecentBooksStore::isMissing(book) || book.path.find("/.") != std::string::npos) continue;
+      if (!matches(book.title, book.author) || !Storage.exists(book.path.c_str())) continue;
+      if (BookActions::isBookCompletedForList(book.path)) continue;
+      const float percent = percentOf(book);
+      add(book.title, book.author, book.path, percent, percent < 0 ? "started" : "");
     }
-    return true;
-  });
-  if (!ok) return "The library has not been indexed yet: open the Library tab once.";
-  if (total == 0) return q.empty() ? "The library is empty." : "No book matches \"" + query + "\".";
-  char head[64];
-  std::snprintf(head, sizeof(head), "%d book(s)%s:\n", total, total > shown ? ", the first 40" : "");
-  return head + list;
+  } else {
+    library::LibraryIndexFile index;
+    if (!index.open(library::libraryIndexPath())) {
+      return "The library has not been indexed yet: open the Library tab once.";
+    }
+    library::ClixRecord record;
+    std::string title, author, path;
+    const uint32_t start = millis();
+    const uint16_t count = index.bookCount();
+    for (uint16_t row = 0; row < count; ++row) {
+      if (filter != BookFilter::All && static_cast<int>(listed->size()) >= limit) {
+        cut = true;
+        break;
+      }
+      if (millis() - start > kListBudgetMs) {
+        cut = true;
+        break;
+      }
+      const uint16_t ordinal = index.ordinalForRow(library::SortOrder::TitleAsc, row);
+      if (ordinal == UINT16_MAX || !index.readRecord(ordinal, record) ||
+          !index.readDisplayText(record, title, author) || !matches(title, author)) {
+        continue;
+      }
+      if (filter == BookFilter::All && static_cast<int>(listed->size()) >= limit) {
+        ++total;  // counted, not listed: no file reads for it
+        continue;
+      }
+      if (!index.readPath(record, path)) continue;
+      const auto state = BookActions::readStateForList(path);
+      if (filter == BookFilter::Unread && state != BookActions::ListReadState::Unread) continue;
+      if (filter == BookFilter::Finished && state != BookActions::ListReadState::Finished) continue;
+      const auto recent =
+          std::find_if(recents.begin(), recents.end(), [&path](const RecentBook& r) { return r.path == path; });
+      const float percent =
+          recent != recents.end() && state == BookActions::ListReadState::Opened ? percentOf(*recent) : -1.0f;
+      add(title, author, path, percent, stateWord(state, percent));
+    }
+  }
+
+  static const char* const kKinds[] = {"", "being read ", "unread ", "finished "};
+  const std::string kind = kKinds[static_cast<int>(filter)];
+  if (total == 0) {
+    std::string none = "No " + kind + "book";
+    if (!q.empty()) none += " matches \"" + query + "\"";
+    return none + (cut ? " among the books checked." : " in the library.");
+  }
+  const int shown = static_cast<int>(listed->size());
+  std::string head;
+  if (cut) {
+    head = "The first " + std::to_string(shown) + " " + kind + "book(s) (there may be more):\n";
+  } else if (total > shown) {
+    head = std::to_string(total) + " " + kind + "book(s), the first " + std::to_string(shown) + ":\n";
+  } else {
+    head = std::to_string(total) + " " + kind + "book(s):\n";
+  }
+  return head + lines + "(open_book takes a number from this list.)";
 }
 
 bool findBook(const std::string& title, std::string* path, std::string* shownTitle) {
-  const std::string q = lower(title);
+  const std::string q = library::fold(title);
   if (q.empty()) return false;
-  size_t best = SIZE_MAX;
+  int bestScore = -1;
+  size_t bestLength = SIZE_MAX;
   forEachBook([&](const std::string& t, const std::string&, const library::ClixRecord& record,
                   library::LibraryIndexFile& index) {
-    const std::string lt = lower(t);
-    if (lt.find(q) == std::string::npos) return true;
-    // The closest match: the shortest title that contains the words asked for.
-    if (lt.size() < best) {
-      std::string p;
-      if (index.readPath(record, p)) {
-        best = lt.size();
-        *path = p;
-        *shownTitle = t;
-      }
+    const std::string folded = library::fold(t);
+    const int score = AiTitleScore(folded, q);
+    // The best score; among equals the shortest title.
+    if (score < 0 || score < bestScore || (score == bestScore && folded.size() >= bestLength)) return true;
+    std::string p;
+    if (index.readPath(record, p)) {
+      bestScore = score;
+      bestLength = folded.size();
+      *path = p;
+      *shownTitle = t;
     }
-    return lt.size() != q.size();  // an exact title ends the search
+    return score < 1000;  // the very title ends the search
   });
-  return best != SIZE_MAX;
+  return bestScore >= 0;
 }
+
+std::string lookupWord(const std::string& asked, bool* error) {
+  *error = false;
+  const std::string word = Dictionary::cleanWord(asked);
+  if (word.empty()) {
+    *error = true;
+    return "No word was given.";
+  }
+  // The dictionary the reader uses for the last book (the book's own choice, else the global one), then any other
+  // installed one, as the reader's lookup falls back.
+  std::string cachePath;
+  if (FsHelpers::hasEpubExtension(APP_STATE.openEpubPath)) {
+    cachePath = Epub::cachePathForFilePath(APP_STATE.openEpubPath, "/.crosspoint");
+  }
+  std::vector<std::string> folders;
+  const std::string chosen = Dictionary::readDictPath(cachePath.c_str());
+  if (!chosen.empty() && Dictionary::existsAt(chosen)) folders.push_back(chosen);
+  {
+    DictionaryRegistry installed;
+    installed.scan({});
+    for (const auto& entry : installed.getEntries()) {
+      if (entry.basePath != chosen && Dictionary::existsAt(entry.basePath)) folders.push_back(entry.basePath);
+    }
+  }
+  if (folders.empty()) {
+    *error = true;
+    return "No dictionary is installed on the reader (StarDict files on the SD card, chosen in the reader's "
+           "dictionary settings).";
+  }
+  DictLocation found;
+  bool stem = false;
+  bool readError = false;
+  for (const std::string& folder : folders) {
+    Dictionary::prepareQuickIndexIn(folder, {});
+    stem = false;
+    found = Dictionary::locateWithStemVariantsIn(folder, word, &stem, {});
+    if (!found.found && !found.readError && Dictionary::hasAltFormsAt(folder)) {
+      found = Dictionary::resolveAltFormIn(folder, word, {});
+    }
+    if (found.found) break;
+    readError = readError || found.readError;
+  }
+  if (!found.found) {
+    if (readError) {
+      *error = true;
+      return "The dictionary could not be read.";
+    }
+    return "\"" + word + "\" is not in the dictionary.";
+  }
+  const DictInfo info = Dictionary::readInfo(found.folderPath.c_str());
+  DictionaryDefinitionSource source;
+  DictDefinitionSlice slice;
+  if (source.open(found)) slice = Dictionary::resolveDefinitionSlice(found, info, source);
+  std::string raw;
+  HalFile file;
+  if (slice.found && Storage.openFileForRead("AI", source.path().c_str(), file)) {
+    raw.resize(std::min<uint32_t>(slice.size, 3000));
+    const int n = file.seekSet(slice.offset) ? file.read(reinterpret_cast<uint8_t*>(&raw[0]), raw.size()) : -1;
+    file.close();
+    raw.resize(n > 0 ? static_cast<size_t>(n) : 0);
+  }
+  if (raw.empty()) {
+    *error = true;
+    return "The dictionary entry could not be read.";
+  }
+  const bool markup = slice.isHtml || slice.type == 'g' || slice.type == 'h' || slice.type == 'x';
+  std::string head = info.bookname[0] ? std::string("Dictionary: ") + info.bookname + ". " : std::string();
+  head += found.headword.empty() ? word : found.headword;
+  if (stem || (!found.headword.empty() && library::fold(found.headword) != library::fold(word))) {
+    head += " (found for \"" + word + "\")";
+  }
+  return head + ": " + AiPlainDefinition(raw, markup, 700);
+}
+
+#if CROSSINK_DESK
+std::string pomodoro(const std::string& actionName, const std::string& minutes, bool* error) {
+  *error = false;
+  desk::Pomodoro& timer = desk::sharedPomodoro();
+  const uint32_t now = millis() / 1000;  // Desk's clock (DeskActivity::nowSec)
+  timer.update(now);                     // a phase that ended while Desk was closed moves on
+  const std::string action = lower(actionName);
+  std::string done;
+  if (action == "start" || action == "resume" || action == "toggle") {
+    if (timer.phase() == desk::Pomodoro::Phase::Idle) {
+      const int m = minutes.empty() ? 0 : std::atoi(minutes.c_str());
+      timer.setFocusMinutes(static_cast<uint16_t>(m > 0 ? std::min(m, 180) : desk::Pomodoro::Config{}.focusMin));
+      timer.toggle(now);
+      done = "Started a " + std::to_string(timer.focusMinutes()) +
+             "-minute focus round. Desk's Pomodoro page (Apps > Desk) shows it and tells when a round ends. ";
+    } else if (timer.paused()) {
+      timer.toggle(now);
+      done = "Resumed. ";
+    } else if (action == "toggle") {
+      timer.toggle(now);
+      done = "Paused. ";
+    } else {
+      done = "It was already running. ";
+    }
+  } else if (action == "pause") {
+    if (timer.running()) {
+      timer.toggle(now);
+      done = "Paused. ";
+    }
+  } else if (action == "stop" || action == "reset") {
+    if (timer.phase() != desk::Pomodoro::Phase::Idle) {
+      timer.reset();
+      done = "Stopped. ";
+    }
+    timer.setFocusMinutes(desk::Pomodoro::Config{}.focusMin);
+  } else if (action != "status") {
+    *error = true;
+    return "Unknown action \"" + actionName + "\": use start, pause, stop or status.";
+  }
+  AiPomodoroState s;
+  s.phase = desk::pomodoroPhaseLabel(timer.phase());
+  s.idle = timer.phase() == desk::Pomodoro::Phase::Idle;
+  s.paused = timer.paused();
+  s.remaining_sec = timer.remainingSec(now);
+  s.phase_minutes = timer.phaseLengthSec() / 60;
+  s.round = timer.round();
+  s.rounds = timer.rounds();
+  s.rounds_today = timer.focusRoundsToday();
+  s.minutes_today = timer.focusMinutesToday();
+  return done + AiPomodoroText(s);
+}
+#endif
 
 std::string weather(bool* error) {
 #if CROSSINK_DESK

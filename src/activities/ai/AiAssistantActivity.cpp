@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 
 #include "AiAssistantTools.h"
 #include "AiSettingsActivity.h"
@@ -93,8 +94,8 @@ void AiAssistantActivity::setTalk(const bool down) {
   requestUpdate();
 }
 
-// The device tools (AiDeviceTools in lib/AiCore). Those this reader cannot do yet say so, and the assistant tells the
-// owner.
+// The device tools (AiDeviceTools in lib/AiCore), on the app's task (loop() pops the calls the session's task
+// queued), so they may read the SD card and queue a book to open. A tool this build lacks says so.
 std::string AiAssistantActivity::runTool(const AiVoice::ToolCall& call, bool* error) {
   *error = false;
   const std::string name = call.tool ? call.tool->name : "";
@@ -151,20 +152,50 @@ std::string AiAssistantActivity::runTool(const AiVoice::ToolCall& call, bool* er
   if (name == "get_weather") return aitools::weather(error);
   if (name == "get_time") return aitools::localTime(error);
   if (name == "list_books") {
-    const auto it = call.args.find("query");
-    return aitools::listBooks(it == call.args.end() ? std::string() : it->second);
+    const auto arg = [&call](const char* key) {
+      const auto it = call.args.find(key);
+      return it == call.args.end() ? std::string() : it->second;
+    };
+    const std::string limit = arg("limit");
+    return aitools::listBooks(arg("filter"), arg("query"), limit.empty() ? 0 : std::atoi(limit.c_str()), &listed);
   }
   if (name == "open_book") {
-    const auto it = call.args.find("title");
-    std::string path, title;
-    if (it == call.args.end() || !aitools::findBook(it->second, &path, &title)) {
+    // By its number in the last list_books answer, else by title.
+    const auto number = call.args.find("number");
+    const auto title = call.args.find("title");
+    std::string path, shown;
+    if (number != call.args.end() && !number->second.empty()) {
+      const int n = std::atoi(number->second.c_str());
+      if (n < 1 || n > static_cast<int>(listed.size())) {
+        *error = true;
+        return listed.empty() ? "Call list_books first: open_book's number is a book's number in that list."
+                              : "There is no book " + number->second + " in the last list.";
+      }
+      path = listed[n - 1].path;
+      shown = listed[n - 1].title;
+    } else if (title == call.args.end() || title->second.empty()) {
+      *error = true;
+      return "Give the book's title or its number in the last list_books answer.";
+    } else if (!aitools::findBook(title->second, &path, &shown)) {
       *error = true;
       return "No book in the library has that title (list_books shows them).";
     }
     openBookPath = path;
     openBookAskedMs = millis();
-    return "Opening \"" + title + "\" when this answer has been spoken.";
+    return "Opening \"" + shown + "\" when this answer has been spoken.";
   }
+  if (name == "lookup_word") {
+    const auto it = call.args.find("word");
+    return aitools::lookupWord(it == call.args.end() ? std::string() : it->second, error);
+  }
+#if CROSSINK_DESK
+  if (name == "pomodoro") {
+    const auto action = call.args.find("action");
+    const auto minutes = call.args.find("minutes");
+    return aitools::pomodoro(action == call.args.end() ? std::string("status") : action->second,
+                             minutes == call.args.end() ? std::string() : minutes->second, error);
+  }
+#endif
   if (name == "get_selection") {
     if (book.selection.empty()) {
       *error = true;

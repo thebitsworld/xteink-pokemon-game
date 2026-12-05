@@ -3,6 +3,7 @@ add_executable(AiCoreTest
   ${REPO_ROOT}/lib/AiCore/ai_proto.cc
   ${REPO_ROOT}/lib/AiCore/ai_json.cc
   ${REPO_ROOT}/lib/AiCore/ai_json_lite.cc
+  ${REPO_ROOT}/lib/AiCore/ai_tool_text.cc
 )
 
 target_include_directories(AiCoreTest PRIVATE

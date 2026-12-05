@@ -144,7 +144,7 @@ class DeskActivity final : public Activity {
   int touchHintAt(int x, int y) const;
   mutable uint8_t touchBarMask = 0;  // bit i: the touch bar shows button i (none on a photo)
 
-  desk::Pomodoro pomodoro;
+  desk::Pomodoro& pomodoro = desk::sharedPomodoro();  // shared with the voice assistant, runs on after Desk closes
   uint32_t shownPomodoroMinutes = 0;
 
   uint32_t lastInputMs = 0;
