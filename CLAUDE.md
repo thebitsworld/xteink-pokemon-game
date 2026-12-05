@@ -45,7 +45,8 @@ is in git history (before 2026-10-08).
   judge the clock by RX blocks (`s_blocks` in IoTask, 1500 ms in mode 2) - EchoPoint probes TX (writes silence and
   counts frames written), the chip may not feed RX in mode 2; (2) EchoPoint waits MUSIC_SETTLE after AT+PP=1 and creates
   fresh I2S channels per stream "while the module clocks in its current mode"; (3) its wake steps when no clock: wait,
-  then mode 2 again + reconnect. Next: a test build (`CROSSINK_SERIAL_INPUT`) with headphones connected, then read
+  then mode 2 again + reconnect. New lead (EchoPoint plus-2.2.0-echo.1): keep
+  the I2S channel open for the whole read-aloud session. Next: a test build (`CROSSINK_SERIAL_INPUT`) with headphones connected, then read
   aloud, read `[BTHS]` lines and PlusAudio's log ("open failed"/"no I2S clock"); then fix (likely TX-based clock check
   in mode 2 + longer settle + the wake steps).
 - NEXT (2026-12-04 night, main, not pushed): Bluetooth headphones on the Plus built (9a8bba04e, owner's choice over

@@ -2,14 +2,16 @@
 
 One list of what is left, gathered 2026-12-04 from CLAUDE.md, [inkdesk-backlog.md](inkdesk-backlog.md),
 [ui-audit-2026-12.md](ui-audit-2026-12.md), [memory-optimization-plan.md](memory-optimization-plan.md) and
-[game-ideas.md](game-ideas.md) - those files keep the details. Tick or remove an item here when it is done.
+[game-ideas.md](game-ideas.md) - those files keep the details. Everything other Metalio firmwares do that
+could come here: [metalio-ideas.md](metalio-ideas.md). Tick or remove an item here when it is done.
 Last updated 2026-12-05 (main at 5b2587e1c, 28 commits after v2.4.0).
 
 ## Open bug
 
 - [ ] Plus, v2.4.0: Bluetooth headphones connect, but Read aloud then says "Speaker not available"
       (STR_TTS_ERR_OUTPUT). Suspects: the I2S clock judged by RX blocks in mode 2 (EchoPoint probes TX), no settle
-      after AT+PP=1, no wake / reconnect steps. Next: a `CROSSINK_SERIAL_INPUT` build with headphones connected, read
+      after AT+PP=1, no wake / reconnect steps; EchoPoint (2026-12-05) keeps the I2S channel open for the
+      whole read-aloud session and says "Connecting headphones..." instead of failing. Next: a `CROSSINK_SERIAL_INPUT` build with headphones connected, read
       the `[BTHS]` and PlusAudio lines, then fix. Details in CLAUDE.md.
 
 ## Release and checks
