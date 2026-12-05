@@ -12,6 +12,11 @@
 
 - **Metalio Plus power options** (Settings → System → Device): **Standby type** Light sleep (as before) or Deep sleep, and **CPU power saving** (off by default; the CPU slows down when idle, switching the PSRAM speed with it, which stops the freeze an earlier attempt caused). Both untried on a unit; the panel now keeps its gate-clock memory powered so it is not left blank after a deep sleep.
 
+- **Search inside a book** (reader menu → More → Search in book): ignores accents and case ("tieng viet" finds "tiếng Việt"), lists each match with its surrounding words and chapter, and jumps to its page.
+- **Footnotes open in a sheet over the page** (paged when long); "Open full page" keeps the old full view.
+- **Look Up is always offered**: without a dictionary it says where to install one or how to choose it.
+- EPUBs whose ZIP directory is cut off or damaged now open (the file list is rebuilt once); a manifest id listed twice keeps its first item.
+
 ### Fixed
 
 - Metalio Plus: Bluetooth headphones now get read aloud, audiobooks and the AI's answers (before, they connected but read aloud said the speaker was not available), and the sound is clean.

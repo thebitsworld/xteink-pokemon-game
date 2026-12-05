@@ -48,6 +48,10 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     quét thư viện, đọc to, USB Drive). Hai cờ build: `FREEINK_EPDIY_S31_PAIR_LUT` (bảng tra nhanh của PR #166, tốn
     64 KB RAM trong) và `FREEINK_EPDIY_PCLK_BACKOFF` (hạ xung 20 -> 10 MHz khi thiếu dữ liệu quét). So sánh PR #166 /
     #4277: metalio-e-ink4-plus.md "Pixel lookup, pixel clock, deep sleep, CPU clock".
+74. (máy) **Đọc sách 24, 26, 34, 35** (2026-12-06, trên main): Tìm trong sách (menu > Thêm > Tìm trong sách, không
+    dấu, tối đa 50 kết quả - thử trên X3 với sách lớn: bộ nhớ, tốc độ, nhảy đúng trang); chú thích hiện dạng tấm trượt
+    (trang còn thấy phía trên, chế độ tối); Tra từ khi chưa có từ điển báo cách cài / chọn (chạm, nút, menu); EPUB bị
+    cắt ZIP mở được (danh sách file dựng lại, lưu ở `/.crosspoint/zip-repair/`).
 12. (máy) **Kiểm tra dài hạn**: PSRAM còn nguyên sau hàng trăm lần thức dậy từ chế độ chờ; lỗi SHA khi nối Wi-Fi WPA.
 
 ## D. Plus: phần cứng, độ bền
@@ -62,10 +66,7 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     không làm dày nét (Mikeung `ttf_font.c`, MIT).
 23. [nhỏ] (một phần) **Cử chỉ**: đã có giữ giữa trang = chọn từ / từ điển và hành động cho vuốt mép; thiếu hành động
     "nhảy 10 trang", "đánh dấu" cho vuốt mép, giữ mép dưới = đánh dấu.
-24. [nhỏ] **Tự sửa EPUB hỏng**: ZIP thiếu mục lục cuối (dựng lại từ header từng file), trùng id trong manifest. Hiện
-    báo lỗi "EOCD signature not found".
 25. [nhỏ] (một phần) **Nền trang kẻ ô / chấm**: đã có "Dòng kẻ" (Tắt / Nhạt / Vừa / Đậm); thiếu ô và chấm.
-26. [nhỏ] (một phần) **Tìm kiếm không dấu trong sách** (Thư viện đã tìm không dấu; tự lật trang đã có).
 27. [nhỏ] (một phần) **Tiến độ trên từng bìa** ở lưới Thư viện: hiện chỉ sách đang chọn hiện %, danh sách có dấu
     hoàn thành.
 29. [vừa] (một phần) **Xuất highlight + ghi chú ra `/notes/<tên>.md`; nhập `My Clippings.txt` của Kindle**. Đã có:
@@ -76,10 +77,6 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     SDK `ProgressiveJpeg` nhưng chưa dùng); **dựng trang kế trong lúc màn hình làm mới** (hiện chỉ làm nóng glyph).
 33. [nhỏ] (một phần) **Biểu đồ 30 ngày** trong thống kê đọc (thời gian còn lại đã có; biểu đồ hiện theo giờ trong ngày
     và ngày trong tuần, 7 ngày).
-34. [nhỏ] (một phần) **Báo "chưa cài từ điển"** khi giữ chạm / từ menu (đường nút bấm đã báo; chạm thì nút Tra từ bị
-    ẩn lặng lẽ).
-35. [nhỏ] (một phần) **Chú thích dạng tấm trượt trên trang**: hiện mở cả trang xem trước chú thích, có danh sách chú
-    thích.
 
 ## F. Âm thanh, AI, giọng nói (Plus trừ khi ghi chú)
 
