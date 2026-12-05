@@ -180,6 +180,7 @@ const VI_MESSAGES = [
   [/^The firmware has no Metalio Plus board tag\.$/, () => 'Firmware không có thẻ dòng máy Metalio Plus.'],
   [/^The firmware has no board tag, so it cannot be checked against your model\. Make sure you picked the right file\.$/, () => 'Firmware không có thẻ dòng máy nên không đối chiếu được với máy của bạn. Hãy chắc rằng bạn đã chọn đúng tệp.'],
   [/^The firmware lacks the "(.*)" stamp this flasher requires\.$/, (m) => `Firmware thiếu dấu "${m[1]}" mà trang nạp này yêu cầu.`],
+  [/^The firmware lacks the "(.*)" \(or (.*)\) stamp this flasher requires\.$/, (m) => `Firmware thiếu dấu "${m[1]}" (hoặc ${m[2]}) mà trang nạp này yêu cầu.`],
   [/^bootloader\.bin is not an ESP32-S31 bootloader\.$/, () => 'bootloader.bin không phải bootloader cho ESP32-S31.'],
   [/^bootloader\.bin does not say 16 MB of flash\.$/, () => 'bootloader.bin không ghi kích thước flash 16 MB.'],
   [/^bootloader\.bin is too big: it would overrun the partition table\.$/, () => 'bootloader.bin quá lớn: nó sẽ đè lên bảng phân vùng.'],
