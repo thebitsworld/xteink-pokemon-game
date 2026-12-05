@@ -709,7 +709,14 @@ animation (`plusPageAnimation`, Plus only, default on).
   steps". Attempt 3: "clock ok (step 2)", "stream start: clock ok", "test tone played" - the clock came 1.6 s after
   AT+PP=1 on a link made by AT+CONNECT ("CONNECTING" then "CONNECT SUCCESS" 0.1 s later); the failed ones linked through
   the chip's own relink ("RECONNECT DEVICE NAME" then "CONNECT SUCCESS"). The owner was not wearing the earbuds then.
-  One success in three is a small sample.
+  One success in three is a small sample. 20 more without stopping: clock and tone at attempts 2, 3, 8 and 11 (4 of 20;
+  5 of 22 over both runs, ~1 in 4-5). Every success came at EchoPoint's step 2 (link dropped by headset mode again, then
+  AT+CONNECT) and every one shows the chip answering that AT+CONNECT itself: "< CONNECTING", "< CONNECT SUCCESS" 0.1-0.3
+  s later, AT+BTSCO=0 + AT+PP=1 at once, "SLC CONNECT SUCCESS", clock ~1.6 s after AT+PP=1. Every failure checked (4,
+  15, run 1's 1) shows AT+CONNECT with no "CONNECTING": ~6.6 s later the chip's own relink ("RECONNECT DEVICE NAME"),
+  then "CONNECT SUCCESS" and the same music commands - and no clock. So the link to want is the one the chip makes for
+  AT+CONNECT; its own relink links but never streamed here. PlusHeadset does the opposite today (waits for the relink
+  instead of sending AT+CONNECT), and its rounds' AT+CONNECT after a power reset ended in CONNECT TIMEOUT.
 - **The S31's own Bluetooth** has BR/EDR and LE Audio in silicon (esp-idf `soc_caps.h` for esp32s31), but the prebuilt
   Arduino libs enable NimBLE only; A2DP there means a framework rebuild (Bluedroid) and much internal RAM. Not pursued.
 - **USB-C audio (built 2026-12-05, branch feat/usb-audio, not yet tried on a unit).** See "USB-C earbuds" below.
