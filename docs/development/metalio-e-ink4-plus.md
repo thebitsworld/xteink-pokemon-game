@@ -129,7 +129,39 @@ varies). An eject that Windows sends again succeeds, and after it the card repor
 marked `xteink-pokemon:`). "The drive is busy" on the first eject comes from Windows (an Explorer window on the
 drive, a flush still running), not from the reader.
 
-### USB-C earbuds (built 2026-12-05, branch feat/usb-audio; not yet tried on a unit)
+### USB-C earbuds (built 2026-12-05; plays on the owner's unit since 2026-12-06)
+
+**Tried on the unit 2026-12-06** (UGREEN CM720 USB Audio, VID 2b89 PID 64ec, UAC2, high speed, 48 kHz 16-bit stereo,
+config descriptor 285 B): test tone, read aloud and an audiobook play through it; unplugging ends the session cleanly
+and the COM port comes back without a restart. Audiobooks at 1.5x crackle now and then (one session: 8 underruns and 3
+skipped packets in ~100 s). Two bugs found on the way, both fixed (22ddc569f):
+
+- **No device ever enumerated.** The S31 framework is built with `CONFIG_USB_HOST_ENABLE_ENUM_FILTER_CALLBACK=y`; with
+  no `enum_filter_cb` in `usb_host_config_t`, enum.c 1.5.0 cancels every device at SELECT_CONFIG ("Canceled
+  enumeration of the device 0x64ec:0x2b89, configuration value=1"), retrying every ~2.5 s, and the screen says "No
+  earbuds found" after 10 s. PlusUsbAudio's `enumFilter` takes every device in its first configuration.
+- **The crash** ("System crash", no reason, task IDLE0, MCAUSE 5 at address 0, `proc_req_callback` usb_host.c:347 from
+  hcd_dwc `intr_hdlr_main`): every session that ended (here after "No earbuds found") ran `usb_host_uninstall()`, which
+  powers the root port off and clears `p_host_lib_obj` right after; the port's interrupt arrived after that. The
+  teardown now calls `usb_host_lib_set_root_port_power(false)` while usb_lib still handles events, waits 200 ms, then
+  uninstalls (its own root stop is then a no-op). The owner's first report ("crashed in read aloud") was this crash:
+  read aloud was only what ran when the 10 s wait ended.
+
+Diagnostics kept (the serial console is gone during a session):
+
+- **Session log** `/.crosspoint/usb-audio-log.txt` (appended per session, cut at 64 KB): the host library's ESP_LOG
+  lines (the framework's maximum level is ERROR), every enum.c line at all levels (its ESP_LOG macros call
+  `xpg_usb_enum_log`), the DWC registers GOTGCTL/GUSBCFG/GINTSTS/HPRT every second while waiting and every 10 s while
+  playing, a health line every 5 s (ring, underruns, drops, skipped, internal RAM, battery mA). HPRT reads 0x1000
+  powered and empty, 0x21401 a full-speed connect, 0x1005 enabled at high speed, 0x1901 in reset.
+- **Reset report**: a reset in the middle of a session (or any brownout) leaves stage, RAM, battery current and the
+  counters in RTC memory; `captureResetEvidence()` (before HalSystem::begin clears the log ring) and `begin()` append
+  them and the last 16 log lines to `/crash_report.txt`.
+- Read the files with `CMND T` over serial at Home; from Git Bash set `MSYS_NO_PATHCONV=1`, else `/crash_report.txt`
+  becomes a Windows path and the reader answers ERR:fopen.
+
+Sound output also has **Play a test tone** (2 s, 440 then 660 Hz, through whatever plusaudio drives): the serial
+`CMD:AUDIO TONE` cannot reach a unit whose port is on the earbuds.
 
 Settings > System > Device > Sound output (was "Bluetooth headphones") > USB-C earbuds: digital USB-C earbuds or a
 USB-C DAC dongle (USB Audio Class 1 or 2). A passive USB-C-to-3.5 mm adapter cannot work: the board has no analog
@@ -741,7 +773,7 @@ animation (`plusPageAnimation`, Plus only, default on).
   the headset dropped the link ("REMOTE DISCON", "SLC CONNECT TIMEOUT") and the rounds started again, as designed.
 - **The S31's own Bluetooth** has BR/EDR and LE Audio in silicon (esp-idf `soc_caps.h` for esp32s31), but the prebuilt
   Arduino libs enable NimBLE only; A2DP there means a framework rebuild (Bluedroid) and much internal RAM. Not pursued.
-- **USB-C audio (built 2026-12-05, branch feat/usb-audio, not yet tried on a unit).** See "USB-C earbuds" below.
+- **USB-C audio (plays on the owner's unit since 2026-12-06).** See "USB-C earbuds" below.
 - **4G (not built).** The board is wired for an "NT26" Cat.1 module (Eigencomm `AT+EC*` commands): UART GPIO58 TX /
   59 RX at 3 Mbaud with UHCI DMA as Ethernet frames (vendor `uart_eth_modem`, not PPP), MRDY GPIO60, SRDY GPIO3, power
   TCA P1.4 (shared with Bluetooth and the amplifier), reset TCA P1.2 (shared with touch), two SIMs. The vendor's global
