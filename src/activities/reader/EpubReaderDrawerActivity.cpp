@@ -1,6 +1,7 @@
 #include "EpubReaderDrawerActivity.h"
 
 #include <Epub/Page.h>
+#include <Epub/PageBackground.h>
 #include <FontCacheManager.h>
 #include <FreeInkUIIcon.h>
 #include <GfxRenderer.h>
@@ -75,6 +76,13 @@ void applyInkSlider(fui::SliderProps& slider) {
 }
 constexpr std::array<StrId, 4> WORD_HOLD_LABELS = {StrId::STR_LOOKUP_SHORT, StrId::STR_CLIP, StrId::STR_ASK,
                                                    StrId::STR_DICT_USE_GLOBAL};
+// Page Background values (Epub/PageBackground.h) and Text Darkness values (TextDarkness.h).
+constexpr std::array<StrId, pageBackground::SETTING_COUNT> PAGE_BACKGROUND_LABELS = {
+    StrId::STR_OFF,          StrId::STR_BG_LINES_LIGHT, StrId::STR_BG_LINES_MEDIUM, StrId::STR_BG_LINES_DARK,
+    StrId::STR_BG_GRID_LIGHT, StrId::STR_BG_GRID_MEDIUM, StrId::STR_BG_GRID_DARK, StrId::STR_BG_DOTS_LIGHT,
+    StrId::STR_BG_DOTS_MEDIUM, StrId::STR_BG_DOTS_DARK};
+constexpr std::array<StrId, textDarkness::SETTING_COUNT> TEXT_DARKNESS_LABELS = {
+    StrId::STR_SENSITIVITY_NORMAL, StrId::STR_DARK, StrId::STR_DARKER, StrId::STR_TEXT_BOLD, StrId::STR_TEXT_BOLDER};
 
 constexpr int16_t TAB_BAR_HEIGHT = 58;
 constexpr int16_t SLIDER_CONTROL_HEIGHT = 30;
@@ -2145,14 +2153,18 @@ void EpubReaderDrawerActivity::showEnumOptions(const RowId row) {
   switch (row) {
     case RowId::RuledLines:
       title = StrId::STR_RULED_LINES;
-      labels = {tr(STR_OFF), tr(STR_LIGHT), tr(STR_MEDIUM), tr(STR_DARK)};
-      raw = {0, 1, 2, 3};
+      for (uint8_t value = 0; value < PAGE_BACKGROUND_LABELS.size(); ++value) {
+        labels.emplace_back(I18N.get(PAGE_BACKGROUND_LABELS[value]));
+        raw.push_back(value);
+      }
       currentRaw = draft.ruledLines;
       break;
     case RowId::TextDarkness:
       title = StrId::STR_TEXT_DARKNESS;
-      labels = {tr(STR_SENSITIVITY_NORMAL), tr(STR_DARK), tr(STR_DARKER)};
-      raw = {0, 1, 2};
+      for (uint8_t value = 0; value < TEXT_DARKNESS_LABELS.size(); ++value) {
+        labels.emplace_back(I18N.get(TEXT_DARKNESS_LABELS[value]));
+        raw.push_back(value);
+      }
       currentRaw = draft.textDarkness;
       break;
     case RowId::Orientation:
@@ -3460,14 +3472,11 @@ const char* EpubReaderDrawerActivity::rowValue(const RowId row, char* buffer, co
       if (draft.sdFontFamilyName[0] != '\0') return draft.sdFontFamilyName.data();
       return tr(STR_NOTO_SANS);  // the only built-in family (a saved Bitter reads as Noto Sans)
     }
-    case RowId::RuledLines: {
-      static constexpr StrId labels[] = {StrId::STR_OFF, StrId::STR_LIGHT, StrId::STR_MEDIUM, StrId::STR_DARK};
-      return I18N.get(labels[draft.ruledLines <= 3 ? draft.ruledLines : 0]);
-    }
+    case RowId::RuledLines:
+      return I18N.get(PAGE_BACKGROUND_LABELS[draft.ruledLines < PAGE_BACKGROUND_LABELS.size() ? draft.ruledLines : 0]);
     case RowId::TextDarkness:
-      return draft.textDarkness == 2   ? tr(STR_DARKER)
-             : draft.textDarkness == 1 ? tr(STR_DARK)
-                                       : tr(STR_SENSITIVITY_NORMAL);
+      return I18N.get(
+          TEXT_DARKNESS_LABELS[draft.textDarkness < TEXT_DARKNESS_LABELS.size() ? draft.textDarkness : 0]);
     case RowId::CharacterSpacing:
       CrossPointSettings::formatCharacterSpacing(draft.characterSpacing, buffer, bufferSize);
       return buffer;

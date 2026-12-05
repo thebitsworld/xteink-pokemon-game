@@ -27,6 +27,7 @@ class SdCardFont;
 
 #include "../ScreenCalibration/ScreenInsets.h"
 #include "Bitmap.h"
+#include "TextDarkness.h"
 
 namespace glyphBitmap {
 struct Frame;
@@ -300,8 +301,10 @@ class GfxRenderer {
   bool hasBlackPixels(int x, int y, int width, int height) const;
   void drawPixel(int x, int y, bool state = true) const;
   // Unscaled glyphs share one clipped, orientation-aware rasterizer.
+  // embolden widens strokes by that many pixels (Text Darkness Bold/Bolder); the glyph then
+  // covers width + embolden pixels along its x axis.
   void drawGlyphBitmap(const uint8_t* bitmap, int width, int height, const glyphBitmap::Frame& frame, bool twoBit,
-                       RenderMode mode, bool state) const;
+                       RenderMode mode, bool state, uint8_t embolden = 0) const;
   void drawLine(int x1, int y1, int x2, int y2, bool state = true) const;
   void drawLine(int x1, int y1, int x2, int y2, int lineWidth, bool state) const;
   void drawArc(int maxRadius, int cx, int cy, int xDir, int yDir, int lineWidth, bool state) const;
@@ -479,7 +482,7 @@ class GfxRenderer {
   class TextDarknessScope {
    public:
     TextDarknessScope(GfxRenderer& renderer, uint8_t level) : renderer_(renderer), previous_(renderer.textDarkness_) {
-      renderer_.textDarkness_ = level <= 2 ? level : 0;
+      renderer_.textDarkness_ = level < textDarkness::SETTING_COUNT ? level : 0;
     }
     ~TextDarknessScope() { renderer_.textDarkness_ = previous_; }
     TextDarknessScope(const TextDarknessScope&) = delete;
