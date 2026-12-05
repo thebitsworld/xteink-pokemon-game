@@ -93,6 +93,9 @@ class Section {
   // available to read and may include a loaded partial file's pages.
   uint16_t builtPageCount_ = 0;
   bool partial_ = false;
+  // The next page, read ahead while the reader idles (keepPrefetchedPage); -1 when none.
+  std::unique_ptr<Page> prefetchedPage_;
+  int prefetchedPageIndex_ = -1;
   uint16_t partialPageCount_ = 0;
   uint32_t partialProtectedImageUnits_ = 0;
   uint32_t partialBytesConsumed_ = 0;
@@ -171,6 +174,13 @@ class Section {
   std::unique_ptr<Page> loadPage(int page);
 
   std::unique_ptr<Page> loadPageFromSectionFile();
+
+  // A page read ahead from a finished section while the reader idles after a page turn: the next
+  // loadPage() of that page takes it instead of reading and decoding it from the SD card again.
+  // Ignored while a build runs or for a partial file; any build or reload drops it.
+  void keepPrefetchedPage(int page, std::unique_ptr<Page> loaded);
+  bool hasPrefetchedPage(int page) const { return prefetchedPage_ && prefetchedPageIndex_ == page; }
+  void dropPrefetchedPage();
 
   // Resolve an anchor from the in-progress build first, then the on-disk anchor map
   // (covers finalized sections and partials from a previous session).

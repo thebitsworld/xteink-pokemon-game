@@ -237,6 +237,9 @@ class EpubReaderActivity final : public Activity {
   int idlePrewarmSpine = -1;
   int idlePrewarmPage = -1;
   int idlePrewarmFontId = 0;
+  // The visible page the next page was last read ahead for (once per visible page).
+  int idleReadAheadSpine = -1;
+  int idleReadAheadPage = -1;
   bool paceSampleWarmupPending = true;
   uint32_t sessionStartPaceMillis = 0;
   uint16_t sessionStartPaceSampleCount = 0;

@@ -95,8 +95,12 @@ __attribute__((always_inline)) inline void paint(uint8_t* buffer, int destinatio
 // Absolute gray planes replace nonzero coverage with the complete shade;
 // zero coverage leaves the seeded background untouched.
 // Clipping happens before pixel decoding, so fully hidden glyphs cost nothing.
+// embolden > 0 widens every stroke by that many pixels to the right: a pixel takes the
+// strongest coverage among itself and the `embolden` source pixels to its left, so the
+// glyph is drawn `embolden` pixels wider than its bitmap (callers clip to width + embolden).
 inline void draw(const uint8_t* bitmap, int width, int height, bool twoBit, Plane plane, bool state,
-                 const Target& target, Clip clip, bool absolute = false, uint8_t darkness = 0) {
+                 const Target& target, Clip clip, bool absolute = false, uint8_t darkness = 0,
+                 uint8_t embolden = 0) {
   // Bit n of levels set means source value n is painted.
   uint8_t levels = 0x02;
   uint8_t clearLevels = state ? 0xff : 0;
@@ -130,7 +134,7 @@ inline void draw(const uint8_t* bitmap, int width, int height, bool twoBit, Plan
   // buffered row band.
   clip.left = std::max(clip.left, 0);
   clip.top = std::max(clip.top, 0);
-  clip.right = std::min(clip.right, width);
+  clip.right = std::min(clip.right, width + embolden);
   clip.bottom = std::min(clip.bottom, height);
   clipToRect(target.frame, 0, target.originY, target.width, target.originY + target.rows, clip);
   if (clip.left >= clip.right || clip.top >= clip.bottom) return;
@@ -143,6 +147,27 @@ inline void draw(const uint8_t* bitmap, int width, int height, bool twoBit, Plan
   const int stepX = frame.dxY * strideBits + frame.dxX;
   const int stepY = frame.dyY * strideBits + frame.dyX;
   int rowBit = (frame.y - target.originY) * strideBits + frame.x + clip.left * stepX + clip.top * stepY;
+  if (embolden != 0) {
+    const auto sample = [&](int source) -> uint8_t {
+      return twoBit ? ((bitmap[source >> 2] >> (6 - (source & 3) * 2)) & 3)
+                    : ((bitmap[source >> 3] >> (7 - (source & 7))) & 1);
+    };
+    for (int y = clip.top; y < clip.bottom; ++y, rowBit += stepY) {
+      const int rowStart = y * width;
+      int destination = rowBit;
+      for (int x = clip.left; x < clip.right; ++x, destination += stepX) {
+        uint8_t ink = 0;
+        const int first = std::max(0, x - embolden);
+        const int last = std::min(width - 1, x);
+        for (int sx = first; sx <= last && ink != (twoBit ? 3 : 1); ++sx) {
+          const uint8_t value = sample(rowStart + sx);
+          if (value > ink) ink = value;
+        }
+        if (ink) paint(target.buffer, destination, ink, levels, clearLevels);
+      }
+    }
+    return;
+  }
   for (int y = clip.top; y < clip.bottom; ++y, rowBit += stepY) {
     int source = y * width + clip.left;
     int destination = rowBit;

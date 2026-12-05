@@ -176,6 +176,11 @@ constexpr unsigned long TRANSIENT_FEEDBACK_MS = 1000UL;
 constexpr unsigned long IDLE_SD_FONT_PREWARM_DELAY_MS = 400UL;
 constexpr uint32_t IDLE_SD_FONT_PREWARM_MIN_FREE = 64U * 1024U;
 constexpr uint32_t IDLE_SD_FONT_PREWARM_MIN_MAX_ALLOC = 40U * 1024U;
+// Keeping the next page between turns on a reader without PSRAM: only with this much to spare
+// (the X3's Bluetooth radio wants 80 KB free and a 48 KB block to start).
+constexpr uint32_t IDLE_PAGE_READ_AHEAD_MIN_FREE_NO_PSRAM = 100U * 1024U;
+constexpr uint32_t IDLE_PAGE_READ_AHEAD_MIN_MAX_ALLOC_NO_PSRAM = 56U * 1024U;
+constexpr uint32_t IDLE_PAGE_READ_AHEAD_MIN_FREE_PSRAM = 512U * 1024U;
 constexpr unsigned long MIN_READING_STATS_PAGE_MS = 2000UL;
 constexpr uint32_t MIN_READING_PACE_SAMPLE_SECONDS = 2;
 constexpr uint16_t FOOTNOTE_PREVIEW_MAX_PAGES = 3;
@@ -1317,8 +1322,8 @@ void applyReaderSettings(const EpubReaderActivity::ReaderSettingsSnapshot& in) {
   SETTINGS.hyphenationEnabled = in.hyphenationEnabled ? 1 : 0;
   SETTINGS.textAntiAliasing = in.textAntiAliasing ? 1 : 0;
   SETTINGS.twoToneTextAA = in.twoToneTextAA != 0;
-  SETTINGS.textDarkness = in.textDarkness <= 2 ? in.textDarkness : 0;
-  SETTINGS.ruledLines = in.ruledLines <= 3 ? in.ruledLines : 0;
+  SETTINGS.textDarkness = in.textDarkness < textDarkness::SETTING_COUNT ? in.textDarkness : 0;
+  SETTINGS.ruledLines = in.ruledLines < pageBackground::SETTING_COUNT ? in.ruledLines : 0;
   SETTINGS.imageRendering =
       in.imageRendering < CrossPointSettings::IMAGE_RENDERING_COUNT ? in.imageRendering : SETTINGS.imageRendering;
   SETTINGS.imageGrayscale = in.imageGrayscale ? 1 : 0;
@@ -1562,13 +1567,13 @@ BookReaderSettingsData loadBookReaderSettingsFile(const std::string& cachePath,
     ok = readU8(file, snapshot.publisherFonts) && snapshot.publisherFonts <= static_cast<uint8_t>(PublisherFonts::All);
   }
   if (ok && version >= PRE_TWO_TONE_AA_READER_SETTINGS_FILE_VERSION) {
-    ok = readU8(file, snapshot.textDarkness) && snapshot.textDarkness <= 2;
+    ok = readU8(file, snapshot.textDarkness) && snapshot.textDarkness < textDarkness::SETTING_COUNT;
   }
   if (ok && version >= PRE_RULED_LINES_READER_SETTINGS_FILE_VERSION) {
     ok = readU8(file, snapshot.twoToneTextAA) && snapshot.twoToneTextAA <= 1;
   }
   if (ok && version >= PRE_WORD_HOLD_ACTION_READER_SETTINGS_FILE_VERSION) {
-    ok = readU8(file, snapshot.ruledLines) && snapshot.ruledLines <= 3;
+    ok = readU8(file, snapshot.ruledLines) && snapshot.ruledLines < pageBackground::SETTING_COUNT;
   }
   uint8_t wordHoldAction = CrossPointSettings::WORD_HOLD_USE_GLOBAL;
   if (ok && version >= READER_SETTINGS_FILE_VERSION) {
@@ -1649,9 +1654,13 @@ bool saveBookReaderSettingsFile(const std::string& cachePath, const BookReaderSe
       writeU8(file, std::min<uint8_t>(normalizedReaderSettings.characterSpacing,
                                       CrossPointSettings::MAX_CHARACTER_SPACING)) &&
       writeU8(file, normalizedReaderSettings.publisherFonts) &&
-      writeU8(file, normalizedReaderSettings.textDarkness <= 2 ? normalizedReaderSettings.textDarkness : 0) &&
+      writeU8(file, normalizedReaderSettings.textDarkness < textDarkness::SETTING_COUNT
+                        ? normalizedReaderSettings.textDarkness
+                        : 0) &&
       writeU8(file, normalizedReaderSettings.twoToneTextAA != 0) &&
-      writeU8(file, normalizedReaderSettings.ruledLines <= 3 ? normalizedReaderSettings.ruledLines : 0) &&
+      writeU8(file, normalizedReaderSettings.ruledLines < pageBackground::SETTING_COUNT
+                        ? normalizedReaderSettings.ruledLines
+                        : 0) &&
       (!hasWordHoldOverride || writeU8(file, data.wordHoldAction));
   file.close();
   if (!ok) {
@@ -3137,45 +3146,69 @@ void EpubReaderActivity::idlePrewarmNextPage() {
   }
 
   const int renderFontId = activeSectionFontId != 0 ? activeSectionFontId : SETTINGS.getReaderFontId();
-  if (!renderer.isSdCardFont(renderFontId) ||
-      (idlePrewarmSpine == currentSpineIndex && idlePrewarmPage == section->currentPage &&
-       idlePrewarmFontId == renderFontId)) {
-    return;
-  }
-
   const int nextPage = section->currentPage + 1;
   if (nextPage >= section->pageCount) {
     return;
   }
 
   const auto heap = MemoryBudget::snapshot();
-  if (!MemoryBudget::hasHeap(heap, IDLE_SD_FONT_PREWARM_MIN_FREE, IDLE_SD_FONT_PREWARM_MIN_MAX_ALLOC)) {
+  const bool fontPrewarmDue = renderer.isSdCardFont(renderFontId) &&
+                              !(idlePrewarmSpine == currentSpineIndex && idlePrewarmPage == section->currentPage &&
+                                idlePrewarmFontId == renderFontId) &&
+                              MemoryBudget::hasHeap(heap, IDLE_SD_FONT_PREWARM_MIN_FREE,
+                                                    IDLE_SD_FONT_PREWARM_MIN_MAX_ALLOC);
+  // Read the next page ahead too, so the next turn draws without an SD read. The page then stays
+  // in RAM between turns: in PSRAM where there is some (X4 Pro, Plus: CROSSINK_EXTMEM_MALLOC_BYTES),
+  // and on readers without it (X3/X4) only with internal RAM to spare.
+  const auto psram = MemoryBudget::psramSnapshot();
+  const bool pageReadAheadDue =
+      !section->isPartial() && !section->hasPrefetchedPage(nextPage) &&
+      !(idleReadAheadSpine == currentSpineIndex && idleReadAheadPage == section->currentPage) &&
+      (psram.totalHeap > 0 ? psram.freeHeap >= IDLE_PAGE_READ_AHEAD_MIN_FREE_PSRAM
+                           : MemoryBudget::hasHeap(heap, IDLE_PAGE_READ_AHEAD_MIN_FREE_NO_PSRAM,
+                                                   IDLE_PAGE_READ_AHEAD_MIN_MAX_ALLOC_NO_PSRAM));
+  const bool hadReadAhead = section->hasPrefetchedPage(nextPage);
+  if (!fontPrewarmDue && !pageReadAheadDue) {
     return;
   }
 
   // The scan loads one serialized page and may grow persistent SD-font mini buffers. Keep it
   // behind both free-heap and contiguous-block gates, and run it once per visible page/font.
-  idlePrewarmSpine = currentSpineIndex;
-  idlePrewarmPage = section->currentPage;
-  idlePrewarmFontId = renderFontId;
+  if (fontPrewarmDue) {
+    idlePrewarmSpine = currentSpineIndex;
+    idlePrewarmPage = section->currentPage;
+    idlePrewarmFontId = renderFontId;
+  }
+  if (pageReadAheadDue) {
+    idleReadAheadSpine = currentSpineIndex;
+    idleReadAheadPage = section->currentPage;
+  }
 
+  const unsigned long loadStartedAt = millis();
   auto page = section->loadPage(nextPage);
   if (!page) {
-    LOG_DBG("ERS", "Idle SD font prewarm skipped: failed to load spine=%d page=%d", currentSpineIndex, nextPage);
+    LOG_DBG("ERS", "Idle next-page read skipped: failed to load spine=%d page=%d", currentSpineIndex, nextPage);
     return;
   }
+  const unsigned long loadMs = millis() - loadStartedAt;
 
-  auto* fcm = renderer.getFontCacheManager();
-  if (!fcm) {
-    LOG_DBG("ERS", "Idle SD font prewarm skipped: no font cache manager");
-    return;
+  if (fontPrewarmDue) {
+    if (auto* fcm = renderer.getFontCacheManager()) {
+      const unsigned long startedAt = millis();
+      auto scope = fcm->createPrewarmScope();
+      page->renderText(renderer, renderFontId, 0, 0);
+      scope.endScanAndPrewarm();
+      LOG_DBG("ERS", "Idle SD font prewarm: spine=%d page=%d in %lums", currentSpineIndex, nextPage,
+              millis() - startedAt);
+    } else {
+      LOG_DBG("ERS", "Idle SD font prewarm skipped: no font cache manager");
+    }
   }
 
-  const unsigned long startedAt = millis();
-  auto scope = fcm->createPrewarmScope();
-  page->renderText(renderer, renderFontId, 0, 0);
-  scope.endScanAndPrewarm();
-  LOG_DBG("ERS", "Idle SD font prewarm: spine=%d page=%d in %lums", currentSpineIndex, nextPage, millis() - startedAt);
+  if (pageReadAheadDue || hadReadAhead) {
+    section->keepPrefetchedPage(nextPage, std::move(page));
+    LOG_DBG("ERS", "Next page read ahead: spine=%d page=%d in %lums", currentSpineIndex, nextPage, loadMs);
+  }
 }
 
 #if CROSSINK_SCALABLE_FONTS
@@ -8864,6 +8897,8 @@ void EpubReaderActivity::renderStatusBar() const {
   if (!statusBarVisible) {
     return;
   }
+  // Bold/Bolder widen the book's strokes only; the status bar keeps the plain shading.
+  const GfxRenderer::TextDarknessScope statusDarkness(renderer, textDarkness::grayLevel(renderer.getTextDarkness()));
 
   const int estimatedPageCount = section->estimatedTotalPages();
   int currentPage = section->currentPage + 1;

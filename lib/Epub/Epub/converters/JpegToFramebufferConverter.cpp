@@ -9,6 +9,11 @@
 #include <MemoryBudget.h>
 
 #include <cstddef>
+#include <cstring>
+
+#if CROSSINK_PROGRESSIVE_JPEG
+#include <ProgressiveJpeg.h>
+#endif
 
 #include "DirectPixelWriter.h"
 #include "DitherUtils.h"
@@ -392,6 +397,148 @@ int jpegDrawCallback(JPEGDRAW* pDraw) {
   return 1;
 }
 
+#if CROSSINK_PROGRESSIVE_JPEG
+// Progressive JPEGs at full resolution (freeink-sdk ProgressiveJpeg) on readers with PSRAM: JPEGDEC
+// decodes them from their DC coefficients only, at 1/8 scale, which the draw callback then blows
+// up (blurry pictures and text in images). The full decoder holds every luma coefficient of the
+// image in PSRAM (about 2 bytes a pixel) until the last scan, so it runs only when PSRAM has a
+// block that size plus a margin; otherwise, or on any decoder error, the 1/8 path runs as before.
+constexpr size_t PROGRESSIVE_MAX_STORE_BYTES = 4u * 1024u * 1024u;
+constexpr size_t PROGRESSIVE_PSRAM_MARGIN_BYTES = 512u * 1024u;
+constexpr int PROGRESSIVE_BLOCK_ROWS = 16;  // rows handed to jpegDrawCallback at a time, as a JPEGDEC MCU row
+
+struct ProgressiveSource {
+  const uint8_t* data = nullptr;  // in-memory image (RenderConfig::sourceData), or
+  size_t size = 0;
+  size_t pos = 0;
+  FsFile* file = nullptr;  // the image file
+
+  bool rewind() {
+    pos = 0;
+    return !file || file->seek(0);
+  }
+
+  static int32_t read(void* context, uint8_t* dst, uint32_t n) {
+    auto* source = static_cast<ProgressiveSource*>(context);
+    if (source->file) {
+      const int got = source->file->read(dst, n);
+      return got < 0 ? -1 : got;
+    }
+    const size_t left = source->size - source->pos;
+    const size_t count = n < left ? n : left;
+    memcpy(dst, source->data + source->pos, count);
+    source->pos += count;
+    return static_cast<int32_t>(count);
+  }
+};
+
+struct ProgressiveRows {
+  JpegContext* ctx = nullptr;
+  uint8_t* block = nullptr;  // PROGRESSIVE_BLOCK_ROWS rows of the image's width
+  int width = 0;
+  int height = 0;
+  int blockStart = 0;
+  int rowsInBlock = 0;
+  bool failed = false;
+
+  bool flush() {
+    if (rowsInBlock == 0) return true;
+    JPEGDRAW draw{};
+    draw.x = 0;
+    draw.y = blockStart;
+    draw.iWidth = width;
+    draw.iHeight = rowsInBlock;
+    draw.iWidthUsed = width;
+    draw.iBpp = 8;
+    draw.pPixels = reinterpret_cast<uint16_t*>(block);
+    draw.pUser = ctx;
+    blockStart += rowsInBlock;
+    rowsInBlock = 0;
+    if (jpegDrawCallback(&draw) != 1) failed = true;
+    return !failed;
+  }
+
+  static bool row(void* user, uint16_t y, const uint8_t* pixels, uint16_t rowWidth) {
+    auto* rows = static_cast<ProgressiveRows*>(user);
+    if (rows->failed || rowWidth != rows->width || y != rows->blockStart + rows->rowsInBlock) return false;
+    memcpy(rows->block + static_cast<size_t>(rows->rowsInBlock) * rows->width, pixels, rowWidth);
+    ++rows->rowsInBlock;
+    if (rows->rowsInBlock == PROGRESSIVE_BLOCK_ROWS || y + 1 == rows->height) return rows->flush();
+    return true;
+  }
+};
+
+// True when the picture was drawn (and cached, when asked) from the full-resolution decode.
+bool decodeProgressiveFull(const std::string& imagePath, const RenderConfig& config, JpegContext& ctx, int srcWidth,
+                           int srcHeight) {
+  const size_t storeBytes =
+      freeink::ProgressiveJpeg::storeBytes(static_cast<uint16_t>(srcWidth), static_cast<uint16_t>(srcHeight));
+  const auto psram = byteHeapSnapshot(MemoryPool::Psram);
+  if (storeBytes == 0 || storeBytes > PROGRESSIVE_MAX_STORE_BYTES ||
+      psram.largest < storeBytes + PROGRESSIVE_PSRAM_MARGIN_BYTES) {
+    LOG_DBG("JPG", "Progressive full decode skipped: store=%u psram largest=%u", static_cast<unsigned>(storeBytes),
+            static_cast<unsigned>(psram.largest));
+    return false;
+  }
+
+  FsFile file;
+  ProgressiveSource source;
+  if (config.sourceData) {
+    source.data = config.sourceData;
+    source.size = config.sourceSize;
+  } else {
+    if (!Storage.openFileForRead("JPG", imagePath, file)) return false;
+    source.file = &file;
+  }
+
+  freeink::ProgressiveJpeg decoder;
+  auto status = decoder.begin(&ProgressiveSource::read, &source);
+  if (status != freeink::ProgressiveJpeg::Status::Ok || decoder.width() != srcWidth ||
+      decoder.height() != srcHeight || !source.rewind()) {
+    LOG_DBG("JPG", "Progressive full decode unavailable (status=%d)", static_cast<int>(status));
+    return false;
+  }
+
+  const auto block = makeUniqueNoThrow<uint8_t[]>(static_cast<size_t>(srcWidth) * PROGRESSIVE_BLOCK_ROWS);
+  if (!block) return false;
+
+  ctx.scaledSrcWidth = srcWidth;
+  ctx.scaledSrcHeight = srcHeight;
+  ctx.fineScaleFPX = (int32_t)((int64_t)ctx.dstWidth * FP_ONE / srcWidth);
+  ctx.fineScaleFPY = (int32_t)((int64_t)ctx.dstHeight * FP_ONE / srcHeight);
+  ctx.invScaleFPX = (int32_t)((int64_t)srcWidth * FP_ONE / ctx.dstWidth);
+  ctx.invScaleFPY = (int32_t)((int64_t)srcHeight * FP_ONE / ctx.dstHeight);
+  ctx.caching = !config.cachePath.empty();
+  if (ctx.caching) {
+    const int maxBlockDstRows = (int)(((int64_t)PROGRESSIVE_BLOCK_ROWS * ctx.fineScaleFPY) >> FP_SHIFT) + 2;
+    if (!ctx.cache.begin(config.cachePath, ctx.dstWidth, ctx.dstHeight, config.x, config.y, maxBlockDstRows)) {
+      ctx.caching = false;
+    }
+  }
+
+  ProgressiveRows rows;
+  rows.ctx = &ctx;
+  rows.block = block.get();
+  rows.width = srcWidth;
+  rows.height = srcHeight;
+  ctx.lastYieldMs = millis();
+  const uint32_t started = millis();
+  status = decoder.decode(&ProgressiveSource::read, &source, &ProgressiveRows::row, &rows);
+  const bool ok = status == freeink::ProgressiveJpeg::Status::Ok && !rows.failed && rows.blockStart == srcHeight;
+  LOG_DBG("JPG", "Progressive full decode %s: %dx%d -> %dx%d status=%d time=%ums", imagePath.c_str(), srcWidth,
+          srcHeight, ctx.dstWidth, ctx.dstHeight, static_cast<int>(status), static_cast<unsigned>(millis() - started));
+  if (ctx.caching) {
+    if (ok) {
+      ctx.cache.finalize();
+    } else {
+      ctx.cache.abort();
+    }
+    ctx.caching = false;
+  }
+  return ok;
+}
+#endif
+
 }  // namespace
 
 bool JpegToFramebufferConverter::getDimensionsStatic(const std::string& imagePath, ImageDimensions& out) {
@@ -494,6 +641,16 @@ bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePat
             imagePath.c_str());
     return false;
   }
+
+#if CROSSINK_PROGRESSIVE_JPEG
+  // Worth it only when the picture is drawn larger than the 1/8 DC image.
+  if (isProgressive && (destWidth > (srcWidth + 7) / 8 || destHeight > (srcHeight + 7) / 8)) {
+    ctx.dstWidth = destWidth;
+    ctx.dstHeight = destHeight;
+    if (decodeProgressiveFull(imagePath, config, ctx, srcWidth, srcHeight)) return true;
+    LOG_INF("JPG", "Progressive JPEG: full decode not possible, decoding DC coefficients only");
+  }
+#endif
 
   ctx.scaledSrcWidth = (srcWidth + jpegScaleDenom - 1) / jpegScaleDenom;
   ctx.scaledSrcHeight = (srcHeight + jpegScaleDenom - 1) / jpegScaleDenom;

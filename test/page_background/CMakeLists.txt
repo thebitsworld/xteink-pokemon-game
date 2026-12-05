@@ -1,0 +1,3 @@
+add_executable(PageBackgroundTest PageBackgroundTest.cpp)
+target_link_libraries(PageBackgroundTest PRIVATE crosspoint_test_common GTest::gtest_main)
+gtest_discover_tests(PageBackgroundTest)
