@@ -133,7 +133,7 @@ is in git history (before 2026-10-08).
   clean are gone (owner: text even, tabs smooth, no ghost). History: before it the plan was fix uneven text on the Plus - page turns on the real GL16 trimmed to
   37 ticks with black drives for 0->0 (as the vendor, Mikeung and bartiprime do) and full GC16 48 every N turns, with a
   switch to A/B against A3/A3R. Research, file refs and the ordered plan: docs/development/metalio-e-ink4-plus.md
-  "Uneven text". Features to borrow from other Metalio firmwares: docs/development/inkdesk-backlog.md section 5.
+  "Uneven text". Features to borrow from other Metalio firmwares: PLAN.md (details in docs/development/inkdesk-backlog.md).
   Bookerly .cpfont 8-40 pt is on the Plus card (/.fonts/Bookerly); source TTFs and the .cpfont set live in the
   untracked fonts/ folder (never git add them).
 
@@ -565,6 +565,10 @@ is in git history (before 2026-10-08).
 
 ## Standing conventions
 
+- **PLAN.md is the one list** of open work, on-unit checks, ideas, owner decisions and what was dropped (owner,
+  2026-12-05: "every time I ask I must have the list rebuilt"). Items keep their numbers (the owner picks by number);
+  update it in the same session whenever something is done, tried on a unit, decided, dropped or newly proposed, and
+  answer "what is left" from it. Do not start other to-do files.
 - Commit locally; push, tag or release only when the user says so in that session. A `v*.*.*` tag push
   builds the firmwares (X3/X4, X4 Pro, X4 Classic, Metalio Plus) in CI and publishes a release (a hyphenated tag is a prerelease). Push with
   `git -c credential.helper='!gh auth git-credential' push origin <ref>`; never run `gh auth setup-git`.
