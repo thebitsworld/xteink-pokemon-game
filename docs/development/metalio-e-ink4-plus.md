@@ -522,6 +522,41 @@ moves up.
   `esp_driver_cam` (DVP) and `esp_cam_sensor`. A probe (P0.5 on, MCLK on 55, read 0xF0/0xF1 = 0x21/0x45) tells whether
   the unit has one. Owner: later.
 
+### Battery page and charger state (built 2026-12-05, branch feat/battery; read-only, not yet tried on a unit)
+
+Settings > System > Device > Battery (`PlusBatteryActivity`, also in the Plus simulator with sample values): charge
+level (+ mAh left), status (charging / fully charged / plugged in, not charging / on battery, with the charger's input
+and phase), voltage, current (into / drawn from the battery), temperature, health (FullChargeCapacity over
+DesignCapacity, "holds N of M mAh"), charge cycles, time to full or time left when the gauge reports one. Read every
+5 s while the page is open, repainted only when a text changed. Test builds print the same registers as one
+`BOARD battery ...` line on `CMD:BOARD`.
+
+- Registers, all read-only (`lib/PlusBattery/PlusBatteryLogic.h`, reads in `src/platform/PlusBattery.cpp` under
+  `metalio_plus::i2cLock`): BQ27220 0x55 standard commands 0x06 Temperature (0.1 K), 0x08 Voltage, 0x0A
+  BatteryStatus (FC bit 9), 0x0C Current, 0x10 RemainingCapacity, 0x12 FullChargeCapacity, 0x14 AverageCurrent,
+  0x16 TimeToEmpty, 0x18 TimeToFull (0xFFFF = none), 0x2A CycleCount, 0x2C StateOfCharge, 0x3C DesignCapacity;
+  CX25601N 0x6B REG 0x1E STATUS1 only: CHG_STAT [4:3] (0 idle/done, 1 pre-charge/CC, 2 CV, 3 top-off), VBUS_STAT
+  [2:0] (0 none, 1 SDP, 2 CDP, 3 DCP, 4 unknown adapter, 5 non-standard, 6 adapter, 7 OTG), from the vendor's
+  cx25601n.cc. The part is not a BQ25601 register for register (no REG08); bits 7:5 of 0x1E are unknown, so they
+  are ignored. Nothing else of the charger is read (some charger status registers clear on read).
+- VBUS_STAT is not trustworthy: the vendor firmware turns the charger's D+/D- detection off, after which it reads 0
+  with a cable in (inkdesk-metalio docs/battery-soc-and-charge.md 4.1 and 5; seen here in USB Drive). So the gauge's
+  Current() decides first (> +5 mA = charging), and a current inside +-5 mA while awake counts as "plugged in" (full
+  when BatteryStatus FC is set or SoC >= 95). `HalGPIO::isUsbConnected()` (the reader status bar's bolt, sleep holds)
+  now = VBUS_STAT 1-6 (OTG no longer counts) or charge current from the gauge, read at most every 5 s while VBUS_STAT
+  reads none. A full battery on a cable with VBUS_STAT 0 still reads as unplugged there (no signal shows it).
+- Battery percent (status line, Today, sleep screens, Desk): StateOfCharge, as before this branch (BatteryMonitor's
+  BQ27220 path, every 30 s). New: when SoC does not answer, reads above 100, or reads 0 on a cell above 3,600 mV
+  (a gauge that has not measured since the cell was connected), the vendor's voltage curve is shown instead (its
+  measured 1 A discharge of the 2,000 mAh cell, a point every 10%; 3,300-4,300 mV linear while charging).
+- Caveat: the vendor firmware never uses the gauge's SoC ("uncalibrated, distorts") and never configures the gauge,
+  which then runs on TI's defaults (Design Capacity 3,000 mAh for a 2,000 mAh cell, default EDVs). DesignCapacity on
+  the page tells: 3000 means the defaults, and health / time left / SoC near empty are off by that much. Writing the
+  data memory (`FREEINK_PLUS_GAUGE_WRITE`) stays off.
+- To check on the unit: the page's values against `CMD:BOARD`; status with a wall charger, a PC port, unplugged, and
+  at 100%; whether VBUS_STAT reads 0 with a cable in outside USB Drive on the owner's unit; the bolt in the reader's
+  status bar on a cable.
+
 ### Web flasher (built 2026-12-04, branch feat/flash-site, merged into main; not yet run against a unit)
 
 - Done: `site/flash.html` (+ `site/js/flash-core.js`, `site/js/flasher.js`), esptool-js 0.7.1 vendored in

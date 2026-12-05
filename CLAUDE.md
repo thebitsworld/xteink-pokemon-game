@@ -7,6 +7,12 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-04, v2.2.0 + unreleased Inkdex UI)
 
+- DONE 2026-12-05 (branch feat/battery, not merged, not flashed): Plus battery page (Settings > System > Device >
+  Battery, `PlusBatteryActivity`), read-only BQ27220 + CX25601N STATUS1 (`lib/PlusBattery/PlusBatteryLogic.h`, host test
+  test/plus_battery; `src/platform/PlusBattery`; `CMD:BOARD` "battery" line). Charging decided by the gauge's Current()
+  first (VBUS_STAT reads 0 with a cable once the vendor turned D+/D- detection off); `isUsbConnected` adds gauge charge
+  current. Percent stays StateOfCharge, vendor voltage curve as fallback. The vendor never trusts SoC (gauge on TI
+  defaults, DesignCapacity 3000): check DesignCapacity on the page. Details: metalio-e-ink4-plus.md "Battery page".
 - DONE 2026-12-05 (main, not pushed): MP3 audiobook player on the Plus (6201b2fca; Apps > Audiobooks, /audiobooks/<book>/*.mp3,
   `CROSSINK_AUDIOBOOK` Plus envs only; lib/Audiobook + test/audiobook, src/audio/AudiobookEngine, src/activities/audiobook;
   minimp3 in third_party; places in /.crosspoint/audiobooks.txt; listening credited as reading; Power = "Now playing"
