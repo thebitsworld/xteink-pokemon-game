@@ -1,0 +1,3 @@
+add_executable(PlusCpuPolicyTest PlusCpuPolicyTest.cpp)
+target_link_libraries(PlusCpuPolicyTest PRIVATE crosspoint_test_common GTest::gtest_main)
+gtest_discover_tests(PlusCpuPolicyTest)

@@ -699,6 +699,12 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // xteink-pokemon (Metalio Plus): the new page comes in as a wipe across the page on a turn (src/platform/PlusPageWipe):
   // 0 off, 1 on.
   uint8_t plusPageAnimation = 1;
+  // xteink-pokemon (Metalio Plus): the standby after Power: 0 light sleep (Power wakes in about a second, as before),
+  // 1 deep sleep (lower drain; each wake is a fresh boot). HalPowerManager::setPlusDeepStandby.
+  uint8_t plusStandbyDeep = 0;
+  // xteink-pokemon (Metalio Plus): lower the CPU clock after a second without input (0 off, the default; 1 on),
+  // HalPowerManager::setPlusCpuSaving and lib/PlusPower/PlusCpuPolicy.h.
+  uint8_t plusCpuSaving = 0;
   char deskCity[48] = "";          // weather place by name; empty = locate by IP
   uint8_t deskAirQuality = 1;      // AQI / PM2.5 on the weather card
   char deskPcAddress[64] = "";     // PC agent "host:port"; empty = find it by mDNS

@@ -1,0 +1,4 @@
+add_executable(PlusPclkBackoffTest PlusPclkBackoffTest.cpp)
+target_include_directories(PlusPclkBackoffTest PRIVATE ${REPO_ROOT}/freeink-sdk/libs/display/EpdiyLcd/include)
+target_link_libraries(PlusPclkBackoffTest PRIVATE crosspoint_test_common GTest::gtest_main)
+gtest_discover_tests(PlusPclkBackoffTest)

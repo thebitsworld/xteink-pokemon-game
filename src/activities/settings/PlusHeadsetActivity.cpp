@@ -122,6 +122,15 @@ void PlusHeadsetActivity::rebuildRows() {
       status = tr(STR_HS_NOTE);
       break;
   }
+  // Retry rounds (PlusHeadset): the headset still wanted while the chip is reset and the link made again.
+  const int round = plus_headset::retryRound();
+  if (round > 0) {
+    std::snprintf(outputValue, sizeof(outputValue), "%s", deviceName(cur));
+    std::snprintf(retryText, sizeof(retryText), tr(STR_HS_RETRYING), round, plus_headset::maxRetryRounds());
+    status = retryText;
+  } else if (link == plus_headset::Link::Speaker && plus_headset::gaveUp()) {
+    status = tr(STR_HS_GAVE_UP);
+  }
   if (usbActive) {
     const plus_usb_audio::Info i = plus_usb_audio::info();
     std::snprintf(outputValue, sizeof(outputValue), "%s",
@@ -142,7 +151,7 @@ void PlusHeadsetActivity::rebuildRows() {
     ++rowCount;
   };
   add(RowKind::Output, tr(STR_HS_OUTPUT), outputValue, outputSubtitle);
-  if (usbActive || link == plus_headset::Link::Connected || link == plus_headset::Link::Connecting ||
+  if (usbActive || round > 0 || link == plus_headset::Link::Connected || link == plus_headset::Link::Connecting ||
       link == plus_headset::Link::Ready || link == plus_headset::Link::Scanning) {
     add(RowKind::Speaker, tr(STR_HS_USE_SPEAKER), nullptr, nullptr);
   }

@@ -27,6 +27,7 @@ extern GfxRenderer renderer;
 #include <freertos/task.h>
 
 #include <algorithm>
+#include <cmath>
 #include <atomic>
 #include <cstring>
 #include <memory>
@@ -42,6 +43,10 @@ extern GfxRenderer renderer;
 #include "platform/PlusBattery.h"
 #include "platform/PlusClean.h"
 #include "platform/PlusHeadset.h"
+#include "platform/PlusAudio.h"
+#include "platform/PlusBtUart.h"
+#include <driver/gpio.h>
+#include <esp_timer.h>
 #include "platform/PlusVcom.h"
 #endif
 #include "CrossPointSettings.h"
@@ -999,7 +1004,8 @@ ProcessResult handleLine() {
   }
   if (strncmp(lineBuffer, "CMD:BTHS", 8) == 0) {
     // xteink-pokemon: Bluetooth headphones through the BH1098G (PlusHeadset), for trying the chip's mode 2 on a unit:
-    // "CMD:BTHS SCAN", "CMD:BTHS CONNECT <12 hex>", "CMD:BTHS SPEAKER", "CMD:BTHS" (status and the devices found).
+    // "CMD:BTHS SCAN", "CMD:BTHS CONNECT <12 hex>", "CMD:BTHS SPEAKER", "CMD:BTHS PLAY" (AT+PP=1 again: it toggles),
+    // "CMD:BTHS" (status and the devices found).
     // The chip's lines appear in the log as "[BTHS] < ..." in test builds.
     const char* arg = lineBuffer + 8;
     while (*arg == ' ') ++arg;
@@ -1011,12 +1017,15 @@ ProcessResult handleLine() {
       plus_headset::connect(d);
     } else if (strcmp(arg, "SPEAKER") == 0) {
       plus_headset::useSpeaker();
+    } else if (strcmp(arg, "PLAY") == 0) {
+      plus_headset::playToggle();
     }
     static const char* const kLinks[] = {"speaker", "switching", "scanning", "ready", "connecting", "connected", "failed"};
-    char line[96];
+    char line[160];
     const plus_headset::Device cur = plus_headset::current();
-    snprintf(line, sizeof(line), "BTHS link %s headset %s %s\n", kLinks[static_cast<int>(plus_headset::link())],
-             cur.address[0] ? cur.address : "-", cur.name);
+    snprintf(line, sizeof(line), "BTHS link %s headset %s %s round %d gaveup %d waiting %d\n",
+             kLinks[static_cast<int>(plus_headset::link())], cur.address[0] ? cur.address : "-", cur.name,
+             plus_headset::retryRound(), plus_headset::gaveUp() ? 1 : 0, plus_headset::waitingForSound() ? 1 : 0);
     writeLine(line);
     plus_headset::Device found[plus_headset::kMaxDevices];
     const int n = plus_headset::devices(found, plus_headset::kMaxDevices);
@@ -1024,6 +1033,95 @@ ProcessResult handleLine() {
       snprintf(line, sizeof(line), "BTHS dev %s %s\n", found[i].address, found[i].name);
       writeLine(line);
     }
+    return ProcessResult::None;
+  }
+  if (strncmp(lineBuffer, "CMD:AUDIO", 9) == 0) {
+    // xteink-pokemon: "CMD:AUDIO TONE [ms]" plays a 440 Hz tone through what plusaudio drives now (speaker, Bluetooth
+    // headphones or USB-C earbuds) and reports whether it opened and what the I2S clock did; for the mode-2 bug.
+    const char* arg = lineBuffer + 9;
+    while (*arg == ' ') ++arg;
+    char line[224];
+    if (strncmp(arg, "TONE", 4) == 0) {
+      const char* rest = arg + 4;
+      const long ms = strtol(rest, nullptr, 10);
+      const uint32_t total = static_cast<uint32_t>(plusaudio::kRate) * static_cast<uint32_t>(ms > 0 ? ms : 2000) / 1000;
+      const unsigned long t0 = millis();
+      const bool opened = plusaudio::open();
+      size_t queued = 0;
+      bool drained = false;
+      if (opened) {
+        int16_t block[256];
+        uint32_t n = 0;
+        while (n < total) {
+          const size_t count = std::min<uint32_t>(256, total - n);
+          for (size_t i = 0; i < count; ++i) {
+            block[i] = static_cast<int16_t>(8000.0f * sinf(2.0f * 3.14159265f * 440.0f * (n + i) / plusaudio::kRate));
+          }
+          const size_t put = plusaudio::write(block, count, 500);
+          queued += put;
+          n += count;
+          if (put < count) break;
+        }
+        drained = plusaudio::playFinish(3000);
+      }
+      uint32_t rx = 0, tx = 0;
+      bool paced = false;
+      plusaudio::debugCounts(rx, tx, paced);
+      if (opened) plusaudio::close();
+      snprintf(line, sizeof(line), "AUDIO tone open %d queued %u drained %d rx_blocks %u tx_frames %u tx_paced %d hs %s %lu ms\n",
+               opened ? 1 : 0, static_cast<unsigned>(queued), drained ? 1 : 0,
+               static_cast<unsigned>(rx),
+               static_cast<unsigned>(tx), paced ? 1 : 0, plus_headset::connected() ? "connected" : "no",
+               static_cast<unsigned long>(millis() - t0));
+    } else if (strcmp(arg, "CHIPRESET") == 0) {
+      // "CMD:AUDIO CHIPRESET": power-cycle the Bluetooth/audio chip (the vendor's BT reset), for a chip whose UART went
+      // silent; the next audio open sets its mode again.
+      const bool ok = plusaudio::resetChipPower();
+      snprintf(line, sizeof(line), "AUDIO chip reset %s\n", ok ? "done" : "failed");
+    } else if (strcmp(arg, "CLOCK") == 0) {
+      // "CMD:AUDIO CLOCK": what PlusHeadset's clock watch sees now (plusaudio::clockRunning), to set beside PINS.
+      snprintf(line, sizeof(line), "AUDIO clock %s (open %d)\n", plusaudio::clockRunning() ? "running" : "none",
+               plusaudio::isOpen() ? 1 : 0);
+    } else if (strcmp(arg, "PINS") == 0) {
+      // Whether the audio chip drives the I2S clock at all now: edges on BCLK (GPIO42) and WS (GPIO43) over ~20 ms,
+      // read as plain inputs while plusaudio is closed.
+      if (plusaudio::isOpen()) {
+        snprintf(line, sizeof(line), "AUDIO pins: plusaudio is open\n");
+      } else {
+        gpio_reset_pin(GPIO_NUM_42);
+        gpio_reset_pin(GPIO_NUM_43);
+        gpio_set_direction(GPIO_NUM_42, GPIO_MODE_INPUT);
+        gpio_set_direction(GPIO_NUM_43, GPIO_MODE_INPUT);
+        gpio_set_pull_mode(GPIO_NUM_42, GPIO_FLOATING);
+        gpio_set_pull_mode(GPIO_NUM_43, GPIO_FLOATING);
+        int lastB = gpio_get_level(GPIO_NUM_42), lastW = gpio_get_level(GPIO_NUM_43);
+        unsigned edgesB = 0, edgesW = 0, highB = 0, samples = 0;
+        const int64_t until = esp_timer_get_time() + 20000;
+        while (esp_timer_get_time() < until) {
+          const int b = gpio_get_level(GPIO_NUM_42), w = gpio_get_level(GPIO_NUM_43);
+          edgesB += b != lastB;
+          edgesW += w != lastW;
+          highB += b;
+          lastB = b;
+          lastW = w;
+          ++samples;
+        }
+        // Driven or floating: with the ESP's pull-down on, an undriven pin falls low.
+        gpio_set_pull_mode(GPIO_NUM_42, GPIO_PULLDOWN_ONLY);
+        gpio_set_pull_mode(GPIO_NUM_43, GPIO_PULLDOWN_ONLY);
+        delayMicroseconds(200);
+        const int pdB = gpio_get_level(GPIO_NUM_42), pdW = gpio_get_level(GPIO_NUM_43);
+        gpio_set_pull_mode(GPIO_NUM_42, GPIO_FLOATING);
+        gpio_set_pull_mode(GPIO_NUM_43, GPIO_FLOATING);
+        snprintf(line, sizeof(line),
+                 "AUDIO pins mode %d hs %s: bclk edges %u (high %u of %u) ws edges %u in 20 ms; pulled down: bclk %d ws %d\n",
+                 bt_uart::CurrentMode(), plus_headset::connected() ? "connected" : "no", edgesB, highB, samples,
+                 edgesW, pdB, pdW);
+      }
+    } else {
+      snprintf(line, sizeof(line), "AUDIO usage: CMD:AUDIO TONE [ms] | CHIPRESET | PINS | CLOCK\n");
+    }
+    writeLine(line);
     return ProcessResult::None;
   }
   if (strcmp(lineBuffer, "CMD:BOARD") == 0) {

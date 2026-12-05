@@ -42,6 +42,7 @@ enum class EpubReaderMenuAction : uint8_t {
   READ_ALOUD_GO_TO_POSITION,
   READ_ALOUD_SETTINGS,
 #endif
+  SEARCH_BOOK,  // appended: earlier values are kept in saved overlay state
 };
 
 enum class ReaderDrawerTab : uint8_t { Font = 0, Layout = 1, More = 2, Location = 3, Settings = 4, Count };
@@ -165,6 +166,7 @@ enum class ReaderDrawerCatalogItem : uint8_t {
   SendNearbyBook,
   BookWordHoldAction,
   AskAi,
+  SearchBook,
 #if CROSSINK_TTS
   ReadAloud,  // Start / Pause / Resume
   ReadAloudStop,
@@ -243,10 +245,10 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
   }
   more.add(ReaderDrawerCatalogItem::ReadAloudSettings);
 #endif
-  if (available.hasDictionary) {
-    more.add(ReaderDrawerCatalogItem::Lookup);
-    more.add(ReaderDrawerCatalogItem::LookupHistory);
-  }
+  // Look Up is listed without a dictionary too: choosing it says where to get one.
+  more.add(ReaderDrawerCatalogItem::Lookup);
+  if (available.hasDictionary) more.add(ReaderDrawerCatalogItem::LookupHistory);
+  more.add(ReaderDrawerCatalogItem::SearchBook);
   more.add(ReaderDrawerCatalogItem::SelectChapter);
   more.add(ReaderDrawerCatalogItem::GoToPercent);
   if (available.hasStablePageNumbers) more.add(ReaderDrawerCatalogItem::GoToStablePage);

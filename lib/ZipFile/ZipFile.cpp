@@ -7,6 +7,7 @@
 #include <Memory.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 
 struct ZipInflateCtx {
@@ -424,7 +425,9 @@ bool ZipFile::enumerateFilePathsImpl(void* context, void (*callback)(void*, std:
   }
   ScopedOpenClose guard(*this);
   if (!guard || !loadZipDetails()) return false;
-  CentralDirCursor cursor(file, zipDetails.centralDirOffset);
+  HalFile* const dir = directoryFile();
+  if (!dir) return false;
+  CentralDirCursor cursor(*dir, zipDetails.centralDirOffset);
   CentralDirEntry entry;
   char name[ZIP_MAX_STORED_NAME_LEN + 1];
   for (uint16_t i = 0; i < zipDetails.totalEntries; ++i) {
@@ -444,7 +447,9 @@ bool ZipFile::loadAllFileStatSlims() {
   fileStatSlimCache.clear();
   fileStatSlimCache.reserve(zipDetails.totalEntries);
 
-  CentralDirCursor cursor(file, zipDetails.centralDirOffset);
+  HalFile* const dir = directoryFile();
+  if (!dir) return false;
+  CentralDirCursor cursor(*dir, zipDetails.centralDirOffset);
   CentralDirEntry entry;
   while (cursor.next(entry, itemName)) {
     if (!entry.nameStored) continue;  // oversized names cannot be looked up
@@ -493,8 +498,8 @@ bool ZipFile::prepareDirectoryCache() {
   constexpr size_t reserveBytes = 1024 * 1024;
   const auto heap = byteHeapSnapshot(MemoryPool::Psram);
   if (!cache.count || cache.count == UINT16_MAX || cache.length > maxDirectoryBytes ||
-      cache.length < static_cast<size_t>(cache.count) * 46 || cache.offset > cache.fileSize ||
-      cache.length > cache.fileSize - cache.offset || heap.free < reserveBytes + cache.length ||
+      cache.length < static_cast<size_t>(cache.count) * 46 ||
+      (!zipDetails.repaired && (cache.offset > cache.fileSize || cache.length > cache.fileSize - cache.offset)) || heap.free < reserveBytes + cache.length ||
       heap.largest < cache.length)
     return false;
   auto bytes = makePsramByteBufferNoThrow(cache.length);
@@ -502,7 +507,8 @@ bool ZipFile::prepareDirectoryCache() {
     LOG_ERR("ZIP", "Directory cache allocation failed; using SD scan");
     return false;
   }
-  if (!file.seek(cache.offset) || file.read(bytes.get(), cache.length) != static_cast<int>(cache.length)) {
+  HalFile* const dir = directoryFile();
+  if (!dir || !dir->seek(cache.offset) || dir->read(bytes.get(), cache.length) != static_cast<int>(cache.length)) {
     LOG_ERR("ZIP", "Directory cache read failed; using SD scan");
     return false;
   }
@@ -515,7 +521,7 @@ bool ZipFile::prepareDirectoryCache() {
     const uint8_t* entry = bytes.get() + offset;
     const size_t length = 46u + directoryU16(entry + 28) + directoryU16(entry + 30) + directoryU16(entry + 32);
     if (length > cache.length - offset || directoryU16(entry + 34) != 0 || directoryU32(entry + 20) == UINT32_MAX ||
-        directoryU32(entry + 24) == UINT32_MAX || directoryU32(entry + 42) >= cache.offset)
+        directoryU32(entry + 24) == UINT32_MAX || directoryU32(entry + 42) >= zipDetails.localLimit)
       return false;
     offset += length;
   }
@@ -563,7 +569,9 @@ bool ZipFile::loadFileStatSlim(const char* filename, FileStatSlim* fileStat) {
   bool found = false;
 
   char itemName[ZIP_MAX_STORED_NAME_LEN + 1];
-  CentralDirCursor cursor(file, startPos);
+  HalFile* const dir = directoryFile();
+  if (!dir) return false;
+  CentralDirCursor cursor(*dir, startPos);
   CentralDirEntry entry;
 
   while (true) {
@@ -669,9 +677,10 @@ bool ZipFile::loadZipDetails() {
   }
 
   if (foundOffset == -1) {
-    LOG_ERR("ZIP", "EOCD signature not found in zip file");
     free(buffer);
-    return false;
+    // A cut download loses the directory at the end of the file: rebuild it.
+    LOG_INF("ZIP", "EOCD signature not found; rebuilding the entry list");
+    return repairDirectory();
   }
 
   // Now extract the values we need from the EOCD record
@@ -682,10 +691,242 @@ bool ZipFile::loadZipDetails() {
   memcpy(&zipDetails.centralDirOffset, buffer + foundOffset + 16, sizeof(zipDetails.centralDirOffset));
   memcpy(&zipDetails.centralDirSize, buffer + foundOffset + 12, sizeof(zipDetails.centralDirSize));
   zipDetails.eocdOffset = fileSize - scanRange + static_cast<size_t>(foundOffset);
-  zipDetails.isSet = true;
-
+  zipDetails.localLimit = zipDetails.centralDirOffset;
+  zipDetails.repaired = false;
   free(buffer);
+
+  // A directory that overlaps the EOCD or does not start with a directory
+  // header was cut or overwritten: rebuild the list from the local headers.
+  bool damaged = zipDetails.centralDirOffset > zipDetails.eocdOffset ||
+                 zipDetails.centralDirSize > zipDetails.eocdOffset - zipDetails.centralDirOffset;
+  if (!damaged && zipDetails.totalEntries > 0) {
+    uint8_t sig[4] = {};
+    damaged = !file.seek(zipDetails.centralDirOffset) || file.read(sig, 4) != 4 ||
+              directoryU32(sig) != ZIP_CENTRAL_DIR_SIGNATURE;
+  }
+  if (damaged) {
+    LOG_INF("ZIP", "Central directory damaged; rebuilding the entry list");
+    return repairDirectory();
+  }
+  zipDetails.isSet = true;
   return true;
+}
+
+std::string ZipFile::repairPathFor(const std::string& zipPath) {
+  char name[17];
+  const uint64_t hash = fnvHash64(zipPath.data(), zipPath.size());
+  snprintf(name, sizeof(name), "%08x%08x", static_cast<unsigned>(hash >> 32), static_cast<unsigned>(hash));
+  return std::string(REPAIR_DIR) + "/" + name + ".bin";
+}
+
+HalFile* ZipFile::directoryFile() {
+  if (!zipDetails.repaired) return &file;
+  if (!repairFile && !Storage.openFileForRead("ZIP", repairPathFor(filePath), repairFile)) return nullptr;
+  return &repairFile;
+}
+
+namespace {
+// Sidecar: header, then central-directory records (46 bytes + name each).
+constexpr uint32_t ZIP_REPAIR_MAGIC = 0x525a5843;  // "CXZR"
+constexpr uint16_t ZIP_REPAIR_VERSION = 1;
+constexpr size_t ZIP_REPAIR_HEADER_SIZE = 24;
+constexpr uint32_t ZIP_LOCAL_SIGNATURE = 0x04034b50;
+constexpr uint32_t ZIP_DESCRIPTOR_SIGNATURE = 0x08074b50;
+constexpr size_t ZIP_LOCAL_HEADER_SIZE = 30;
+
+struct RepairHeader {
+  uint16_t count = 0;
+  uint32_t sourceSize = 0;
+  uint32_t sourceModified = 0;
+  uint32_t directorySize = 0;
+  uint32_t localLimit = 0;
+};
+
+void putU16(uint8_t* p, const uint16_t v) {
+  p[0] = static_cast<uint8_t>(v);
+  p[1] = static_cast<uint8_t>(v >> 8);
+}
+void putU32(uint8_t* p, const uint32_t v) {
+  putU16(p, static_cast<uint16_t>(v));
+  putU16(p + 2, static_cast<uint16_t>(v >> 16));
+}
+
+void encodeRepairHeader(const RepairHeader& h, uint8_t* out) {
+  putU32(out, ZIP_REPAIR_MAGIC);
+  putU16(out + 4, ZIP_REPAIR_VERSION);
+  putU16(out + 6, h.count);
+  putU32(out + 8, h.sourceSize);
+  putU32(out + 12, h.sourceModified);
+  putU32(out + 16, h.directorySize);
+  putU32(out + 20, h.localLimit);
+}
+
+bool decodeRepairHeader(const uint8_t* in, RepairHeader& h) {
+  if (directoryU32(in) != ZIP_REPAIR_MAGIC || directoryU16(in + 4) != ZIP_REPAIR_VERSION) return false;
+  h.count = directoryU16(in + 6);
+  h.sourceSize = directoryU32(in + 8);
+  h.sourceModified = directoryU32(in + 12);
+  h.directorySize = directoryU32(in + 16);
+  h.localLimit = directoryU32(in + 20);
+  return true;
+}
+
+// Finds the data descriptor of an entry written with flag bit 3 (sizes after
+// the data). Accepts a signed descriptor whose compressed size matches its
+// distance from the data start, or an unsigned one followed by the next header.
+bool findDataDescriptor(HalFile& file, const uint32_t dataStart, const size_t fileSize, uint32_t& crc,
+                        uint32_t& compressedSize, uint32_t& uncompressedSize, uint32_t& next) {
+  constexpr size_t WINDOW = 16;
+  constexpr size_t CHUNK = 512;
+  uint8_t buf[CHUNK + WINDOW];
+  if (!file.seek(dataStart)) return false;
+  uint32_t base = dataStart;  // file offset of buf[0]
+  size_t have = 0;
+  while (true) {
+    const int got = file.read(buf + have, sizeof(buf) - have);
+    if (got > 0) have += static_cast<size_t>(got);
+    if (have < WINDOW) return false;
+    for (size_t i = 0; i + WINDOW <= have; ++i) {
+      const uint8_t* p = buf + i;
+      const uint32_t at = base + static_cast<uint32_t>(i);
+      const uint32_t distance = at - dataStart;
+      if (directoryU32(p) == ZIP_DESCRIPTOR_SIGNATURE && directoryU32(p + 8) == distance) {
+        crc = directoryU32(p + 4);
+        compressedSize = distance;
+        uncompressedSize = directoryU32(p + 12);
+        next = at + 16;
+        return next <= fileSize;
+      }
+      const uint32_t following = directoryU32(p + 12);
+      if (directoryU32(p + 4) == distance &&
+          (following == ZIP_LOCAL_SIGNATURE || following == ZIP_CENTRAL_DIR_SIGNATURE)) {
+        crc = directoryU32(p);
+        compressedSize = distance;
+        uncompressedSize = directoryU32(p + 8);
+        next = at + 12;
+        return true;
+      }
+    }
+    if (got <= 0) return false;
+    const size_t keep = WINDOW - 1;
+    const size_t consumed = have - keep;
+    memmove(buf, buf + consumed, keep);
+    base += static_cast<uint32_t>(consumed);
+    have = keep;
+  }
+}
+}  // namespace
+
+bool ZipFile::repairDirectory() {
+  const std::string sidecar = repairPathFor(filePath);
+  const auto fileSize = static_cast<uint32_t>(file.size());
+  const uint32_t modified = file.modificationTime();
+  if (repairFile) repairFile.close();
+
+  const auto install = [this](const RepairHeader& h) {
+    zipDetails.centralDirOffset = ZIP_REPAIR_HEADER_SIZE;
+    zipDetails.centralDirSize = h.directorySize;
+    zipDetails.eocdOffset = ZIP_REPAIR_HEADER_SIZE + h.directorySize;
+    zipDetails.totalEntries = h.count;
+    zipDetails.localLimit = h.localLimit;
+    zipDetails.repaired = true;
+    zipDetails.isSet = true;
+    return true;
+  };
+
+  // Reuse a sidecar made for this very file (same size and time).
+  {
+    HalFile existing;
+    if (Storage.openFileForRead("ZIP", sidecar, existing)) {
+      uint8_t raw[ZIP_REPAIR_HEADER_SIZE];
+      RepairHeader h;
+      const bool ok = existing.read(raw, sizeof(raw)) == static_cast<int>(sizeof(raw)) &&
+                      decodeRepairHeader(raw, h) && h.sourceSize == fileSize && h.sourceModified == modified &&
+                      h.count > 0 && existing.size() == ZIP_REPAIR_HEADER_SIZE + h.directorySize;
+      existing.close();
+      if (ok) return install(h);
+    }
+  }
+
+  Storage.mkdir(REPAIR_DIR);
+  const std::string temp = sidecar + ".tmp";
+  HalFile out;
+  if (!Storage.openFileForWrite("ZIP", temp, out)) {
+    LOG_ERR("ZIP", "Cannot write the rebuilt directory %s", temp.c_str());
+    return false;
+  }
+  uint8_t header[ZIP_REPAIR_HEADER_SIZE] = {};
+  bool ok = out.write(header, sizeof(header)) == sizeof(header);
+
+  RepairHeader h;
+  h.sourceSize = fileSize;
+  h.sourceModified = modified;
+  uint32_t pos = 0;
+  char name[ZIP_MAX_STORED_NAME_LEN + 1];
+  while (ok && h.count < UINT16_MAX - 1 && static_cast<size_t>(pos) + ZIP_LOCAL_HEADER_SIZE <= fileSize) {
+    uint8_t local[ZIP_LOCAL_HEADER_SIZE];
+    if (!file.seek(pos) || file.read(local, sizeof(local)) != static_cast<int>(sizeof(local)) ||
+        directoryU32(local) != ZIP_LOCAL_SIGNATURE)
+      break;
+    const uint16_t flags = directoryU16(local + 6);
+    const uint16_t nameLen = directoryU16(local + 26);
+    const uint16_t extraLen = directoryU16(local + 28);
+    uint32_t crc = directoryU32(local + 14);
+    uint32_t compressedSize = directoryU32(local + 18);
+    uint32_t uncompressedSize = directoryU32(local + 22);
+    const uint64_t dataStart = static_cast<uint64_t>(pos) + ZIP_LOCAL_HEADER_SIZE + nameLen + extraLen;
+    if (dataStart > fileSize) break;
+    const bool storeName = nameLen <= ZIP_MAX_STORED_NAME_LEN;
+    if (storeName && file.read(name, nameLen) != static_cast<int>(nameLen)) break;
+    uint32_t next = 0;
+    if (flags & 0x08) {
+      if (!findDataDescriptor(file, static_cast<uint32_t>(dataStart), fileSize, crc, compressedSize,
+                              uncompressedSize, next))
+        break;  // cut inside this entry's data
+    } else {
+      const uint64_t end = dataStart + compressedSize;
+      if (end > fileSize) break;  // cut inside this entry's data
+      next = static_cast<uint32_t>(end);
+    }
+    if (storeName) {
+      uint8_t record[ZIP_CENTRAL_DIR_HEADER_SIZE] = {};
+      putU32(record, ZIP_CENTRAL_DIR_SIGNATURE);
+      putU16(record + 4, 20);            // version made by
+      memcpy(record + 6, local + 4, 2);  // version needed
+      putU16(record + 8, flags);
+      memcpy(record + 10, local + 8, 6);  // method, time, date
+      putU32(record + 16, crc);
+      putU32(record + 20, compressedSize);
+      putU32(record + 24, uncompressedSize);
+      putU16(record + 28, nameLen);
+      putU32(record + 42, pos);
+      ok = out.write(record, sizeof(record)) == sizeof(record) &&
+           out.write(reinterpret_cast<const uint8_t*>(name), nameLen) == nameLen;
+      h.directorySize += ZIP_CENTRAL_DIR_HEADER_SIZE + nameLen;
+      ++h.count;
+    }
+    pos = next;
+  }
+  h.localLimit = pos;
+  if (ok && h.count > 0) {
+    encodeRepairHeader(h, header);
+    ok = out.seek(0) && out.write(header, sizeof(header)) == sizeof(header);
+  } else {
+    ok = false;
+  }
+  ok = out.close() && ok;
+  if (!ok) {
+    LOG_ERR("ZIP", "No entries could be rebuilt for %s", filePath.c_str());
+    Storage.remove(temp.c_str());
+    return false;
+  }
+  Storage.remove(sidecar.c_str());
+  if (!Storage.rename(temp.c_str(), sidecar.c_str())) {
+    Storage.remove(temp.c_str());
+    return false;
+  }
+  LOG_INF("ZIP", "Rebuilt %u entries of %s", static_cast<unsigned>(h.count), filePath.c_str());
+  return install(h);
 }
 
 bool ZipFile::open() {
@@ -700,6 +941,7 @@ bool ZipFile::close() {
     // Explicit close() required: member variable persists beyond function scope
     file.close();
   }
+  if (repairFile) repairFile.close();
   lastCentralDirPos = 0;
   lastCentralDirPosValid = false;
   return true;
@@ -730,7 +972,9 @@ int ZipFile::fillUncompressedSizes(const SizeTarget* targets, const size_t targe
   const auto expectedMatches = static_cast<int>(targetCount);
   const SizeTarget* const targetEnd = targets + targetCount;
   char itemName[ZIP_MAX_STORED_NAME_LEN + 1];
-  CentralDirCursor cursor(file, zipDetails.centralDirOffset);
+  HalFile* const dir = directoryFile();
+  if (!dir) return 0;
+  CentralDirCursor cursor(*dir, zipDetails.centralDirOffset);
   CentralDirEntry entry;
 
   while (cursor.next(entry, itemName)) {
@@ -781,7 +1025,9 @@ int ZipFile::fillEntryIdentities(const EntryTarget* targets, const size_t target
   const auto expectedMatches = static_cast<int>(targetCount);
   const EntryTarget* const targetEnd = targets + targetCount;
   char itemName[ZIP_MAX_STORED_NAME_LEN + 1];
-  CentralDirCursor cursor(file, zipDetails.centralDirOffset);
+  HalFile* const dir = directoryFile();
+  if (!dir) return -1;
+  CentralDirCursor cursor(*dir, zipDetails.centralDirOffset);
   CentralDirEntry entry;
   if (!cursor.valid()) {
     LOG_ERR("ZIP", "Failed to seek ZIP central directory");

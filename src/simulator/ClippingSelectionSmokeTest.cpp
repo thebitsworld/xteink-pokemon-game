@@ -440,7 +440,8 @@ bool ClippingSelectionSmokeTest::tick() {
     const auto& lookup = layout.actions[TextSelectionOverlay::lookupAction];
     const auto& clip = layout.actions[TextSelectionOverlay::clipAction];
     require(!clip.empty() && (lookup.empty() || lookup.y == clip.y), "Actions are not horizontal");
-    require(lookup.empty() != selection->touchLookupEnabled_, "Look Up visibility does not follow the dictionary");
+    // Look Up is offered with or without a dictionary (without one, choosing it says where to get one).
+    require(!lookup.empty(), "Look Up is missing from the toolbar");
   };
   const auto moveEndpoint = [&](int index) {
     require(selection && selection->touchDragLookup_, "Handle did not start a drag");
