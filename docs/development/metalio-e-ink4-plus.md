@@ -631,8 +631,20 @@ animation (`plusPageAnimation`, Plus only, default on).
   there, at 48 kHz (16 kHz came out "fast-forwarded" in the headphones), the 16 kHz queue stretched linearly; the
   stream is closed before every mode command so the ESP and the chip never drive BCLK/WS together. Music commands
   follow the vendor (AT+BTSCO=0, 200 ms, AT+PP=1, after "SLC CONNECT SUCCESS"). Heard on the owner's unit with
-  SOUNDPEATS PearlClip Pro; read aloud still has gaps and the earbuds sounded uneven. 44.1 kHz untried
-  (`CMD:AUDIO RATE 44100`).
+  SOUNDPEATS PearlClip Pro; read aloud still has gaps and the earbuds sounded uneven.
+  Rates and formats tried by ear the same afternoon (tone `CMD:AUDIO TONE`, then read aloud): 16 kHz fast and high
+  (a tone sounds whole, speech "fast-forwarded"), 32 kHz crackles, 44.1 kHz right pitch but a steady hiss, 48 kHz the
+  same plus a regular drop - the chip reads at its own rate near 44.1 kHz and its clock and the ESP's are not locked.
+  16-bit slots (BCLK 32 x rate) no better; the device held next to the earbuds no better (not the radio). TX underruns
+  were real with 4 x 240 frames at 44.1/48 kHz (20 ms of DMA); 10 x 10 ms gives 0, but the hiss stayed. `AT+SAMPLE=`
+  (vendor docs, "mode 1") had no effect: no answer in mode 2, "AT ERROR" in mode 1. The vendor, EchoPoint, bartiprime
+  and Mikeung are all I2S slaves (32-bit stereo Philips) in every mode, so on their units the chip clocks mode 2; on
+  this V1.00 chip it does not. Default now 44.1 kHz, 32-bit, TX only.
+  Chip that went silent: the answer to the role command alternates ("AT+TX=0", "AT+TX=1", ...; AT+RX=2 the same).
+  After "=1" the mode command is never acknowledged, and after "=1" + AT+MODE=2 the chip answered nothing more, even
+  after a reboot, until its power was cut (the vendor's BT reset: TCA9555 P1.4 - 4G + Bluetooth + amplifier rail -
+  low 3 s with the motor on to drain it, then 80 ms; `CMD:AUDIO CHIPRESET` in test builds). PlusHeadset now sends the
+  role command again until the chip answers "=0"; tried on the unit, both modes switch every time.
 - **The S31's own Bluetooth** has BR/EDR and LE Audio in silicon (esp-idf `soc_caps.h` for esp32s31), but the prebuilt
   Arduino libs enable NimBLE only; A2DP there means a framework rebuild (Bluedroid) and much internal RAM. Not pursued.
 - **USB-C audio (built 2026-12-05, branch feat/usb-audio, not yet tried on a unit).** See "USB-C earbuds" below.

@@ -37,9 +37,17 @@ is in git history (before 2026-10-08).
   "fast-forwarded"), stretching the 16 kHz queue linearly (`FillTxResampled`); PlusHeadset closes the stream before
   every mode command (`plusaudio::releaseForModeSwitch`, GPIO42/43 back to inputs) so both never drive the clock.
   Music commands as the vendor: AT+BTSCO=0, 200 ms, AT+PP=1 after "SLC CONNECT SUCCESS". Owner heard tones and read
-  aloud in SOUNDPEATS PearlClip Pro. Left: read aloud has gaps (TTS `und=6-7` per utterance, rtf ~0.9 - check the
-  speaker for the same), the two earbuds uneven / "weak signal" (TWS relay or link), mic in mode 2 not captured, and a
-  stream opened while the headset is still connecting plays into nothing (no error).
+  aloud in SOUNDPEATS PearlClip Pro. Later the same day (c49c1d445, flashed): the sound is still NOT usable - by ear
+  the chip reads mode 2's I2S at its own fixed rate near 44.1 kHz (16 kHz = fast/high, 32 kHz crackles, 48 kHz drops a
+  piece every second or so) and stays hissy ("boiling water") at 44.1 kHz with 32- or 16-bit slots, also held next to
+  the earbuds: two unlocked clocks. Every reference firmware (vendor, EchoPoint, bartiprime, Mikeung) is the I2S slave
+  in both modes, i.e. their chips clock mode 2; this V1.00 chip does not, and `AT+SAMPLE=` (vendor docs) got no answer
+  or "AT ERROR" (tried once, owner's OK; not in the allowed list). Fixed on the way: the role command's answer
+  alternates "=0"/"=1" and after "=1" + AT+MODE=2 the chip went silent until power-cut - PlusHeadset resends the role
+  until "=0" (`sendRole`); `CMD:AUDIO CHIPRESET` (test builds) is the vendor's BT reset (P1.4 low 3 s + motor). Mode 2
+  is TX only with 100 ms of DMA (`[AUDIO] headset stream closed: TX underruns N`, 0 seen), 44.1 kHz default,
+  `CMD:AUDIO BITS 16|32`. Open: a newer BH1098G firmware, or the S31's own Bluetooth (Bluedroid A2DP), are the only
+  roads left; mic in mode 2 not captured.
 - NEXT (2026-12-04 night, main, not pushed): Bluetooth headphones on the Plus built (9a8bba04e, owner's choice over
   USB-C audio; 4G/camera "later"), not yet tried: flash a test build (`CROSSINK_SERIAL_INPUT`) and run
   `CMD:BTHS SCAN` / `CMD:BTHS CONNECT <addr>` with real headphones; watch `[BTHS]` lines (does the V1.00 chip answer
