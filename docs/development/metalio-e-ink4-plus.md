@@ -783,6 +783,11 @@ DesignCapacity, "holds N of M mAh"), charge cycles, time to full or time left wh
   which then runs on TI's defaults (Design Capacity 3,000 mAh for a 2,000 mAh cell, default EDVs). DesignCapacity on
   the page tells: 3000 means the defaults, and health / time left / SoC near empty are off by that much. Writing the
   data memory (`FREEINK_PLUS_GAUGE_WRITE`) stays off.
+- Seen on the owner's unit (2026-12-05, v2.4.0 + main): level 100%, "1835 mAh left", 4.3 V, health 100%. At 100%
+  the capacity left is the full-charge capacity, and health 100% puts DesignCapacity at about the same 1835 mAh - so
+  this gauge is not on TI's 3,000 mAh default (sized for the ~1,870 mAh the vendor measured); SoC can be trusted.
+  Health 100% may only mean the gauge has not learned the cell's ageing yet. The state line shows charging and
+  discharging, and the reader's status bar draws the battery with a bolt on a cable.
 - To check on the unit: the page's values against `CMD:BOARD`; status with a wall charger, a PC port, unplugged, and
   at 100%; whether VBUS_STAT reads 0 with a cable in outside USB Drive on the owner's unit; the bolt in the reader's
   status bar on a cable.

@@ -793,10 +793,18 @@ screens, tap a tab and then an option. On button devices, **Left/Right** switch
 tabs, **Up/Down** select rows, and **Confirm** opens the selected option. Font,
 spacing, and margin changes have a live preview.
 
-**Ask AI** (X4 Pro and Metalio E-INK4 Plus) explains, translates or summarizes
-the selected passage, the page, or the chapter so far, in your interface
-language. It needs your own Claude, Gemini or ChatGPT key, set in **Settings >
-System > AI**. On the Plus, Ask AI also offers "Talk to the assistant about this
+**Ask AI** (X4 Pro and Metalio E-INK4 Plus) answers in your interface language
+with your own Claude, Gemini or ChatGPT key, set in **Settings > System > AI**.
+For the page: **Recap the story so far** (the whole book up to your page,
+without spoilers), **Ask about this page** (type a question on the keyboard),
+**Translate this page**, **Vocabulary on this page** (its harder words, one
+"word - meaning" line each). For a passage, which you select next: **Explain**,
+**Translate**, **Who or what is this?** (a name, place or term as far as the
+book has shown it) and **Meaning in this sentence** (meaning, pronunciation,
+part of speech, an example). The selection toolbar's **Ask AI** offers the
+passage ones. On the answer, **Confirm** or the **Save** button adds the
+question and the answer to `My Clippings.txt` with the book's other clippings;
+hold **Confirm** (or tap "Answered by ...") to ask another AI. On the Plus, Ask AI also offers "Talk to the assistant about this
 page", which opens the voice assistant.
 
 The voice assistant can also use the reader itself: ask it to read the page or

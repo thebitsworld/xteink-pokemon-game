@@ -109,9 +109,12 @@
 #include "util/ScreenshotUtil.h"
 #if CROSSINK_AI
 #include <ai_proto.h>
+#include <ai_reader.h>
 
 #include "activities/ai/AiAnswerActivity.h"
 #include "activities/ai/AiSettingsActivity.h"
+#include "activities/util/KeyboardEntryActivity.h"
+#include "ai/ai_book_text.h"
 #include "ai/ai_setup.h"
 #if CROSSINK_AI_VOICE
 #include "activities/ai/AiAssistantActivity.h"
@@ -5577,9 +5580,9 @@ void EpubReaderActivity::startClipSelection(const DictionaryClippingRequest* dic
       const auto* clip = result.isCancelled ? nullptr : std::get_if<ClippingResult>(&result.data);
       if (clip && !clip->memoryError && !clip->text.empty()) {
         if (task == kAiPassageMenu) {
-          openAiPassageMenu(clip->text);
+          openAiPassageMenu(clip->text, clip->sectionPage);
         } else {
-          openAiAnswer(task, clip->text);
+          askAi(task, clip->text, clip->sectionPage);
         }
       } else {
         requestUpdate();
@@ -9530,11 +9533,134 @@ std::string EpubReaderActivity::sectionPageText(const int pageIdx) {
   return text;
 }
 
-void EpubReaderActivity::openAiAnswer(const int task, const std::string& text) {
-  const std::string title = epub ? epub->getTitle() : std::string();
+// The chapter's pages up to `lastPage`, a line each; a long one keeps its end (the pages just read) in `maxBytes`.
+std::string EpubReaderActivity::chapterTextUpTo(const int lastPage, const size_t maxBytes) {
+  std::string text;
+  for (int p = 0; p <= lastPage; ++p) {
+    const std::string pageText = sectionPageText(p);
+    if (pageText.empty()) continue;
+    if (!text.empty()) text += "\n";
+    text += pageText;
+    if (text.size() > maxBytes) {
+      size_t cut = text.size() - maxBytes;
+      while (cut < text.size() && (static_cast<unsigned char>(text[cut]) & 0xC0) == 0x80) ++cut;
+      text.erase(0, cut);
+    }
+  }
+  return text;
+}
+
+// The book and where the reader is in it, for the questions that must stop at this point (no spoilers).
+void EpubReaderActivity::fillAiPlace(AiReadingPlace* place) {
+  if (!epub) return;
+  place->title = epub->getTitle();
+  place->author = epub->getAuthor();
+  place->language = epub->getLanguage();
+  const int tocIndex = epub->getTocIndexForSpineIndex(currentSpineIndex);
+  if (tocIndex >= 0) place->chapter = epub->getTocItem(tocIndex).title;
+  // The contents up to this chapter (AiCore keeps the last ones that fit).
+  constexpr int kMaxTocTitles = 400;
+  const int tocCount = epub->getTocItemsCount();
+  for (int i = 0; i < tocCount && i < kMaxTocTitles; ++i) {
+    if (tocIndex >= 0 && i > tocIndex) break;
+    const auto item = epub->getTocItem(i);
+    if (tocIndex < 0 && item.spineIndex > currentSpineIndex) break;
+    place->contents.push_back(item.title);
+  }
+  if (section) {
+    place->percent = static_cast<int>(getCurrentBookProgressPercent() + 0.5f);
+    place->page = section->currentPage + 1;
+    place->pages = section->pageCount;
+  }
+}
+
+// Builds the question for `task` from the book (under the render lock: the section's pages and the EPUB) and opens
+// the answer. `selection` and `pageIdx` (the page the selection starts on) for the passage tasks, `question` for
+// "Ask about this page".
+void EpubReaderActivity::askAi(const int task, const std::string& selection, const int pageIdx,
+                               const std::string& question) {
+  const AiTask aiTask = static_cast<AiTask>(task);
+  std::string prompt;
+  AiAnswerNote note;
+  bool noText = false;
+  {
+    RenderLock lock(*this);
+    AiReadingPlace place;
+    fillAiPlace(&place);
+    const int current = section ? section->currentPage : -1;
+    const int page = pageIdx >= 0 ? pageIdx : current;
+    switch (aiTask) {
+      case AiTask::kRecap: {
+        // This chapter up to the end of this page, then the chapters before it (their ends) in the room left.
+        const std::string chapter = chapterTextUpTo(current, kAiRecapChapterBytes);
+        std::vector<std::string> earlier;
+        size_t room = AiRecapEarlierRoom(chapter.size());
+        constexpr int kMaxEarlierItems = 12;  // spine items read at most (covers, title pages and notes are short)
+        for (int spine = currentSpineIndex - 1, n = 0; epub && spine >= 0 && room >= 200 && n < kMaxEarlierItems;
+             --spine, ++n) {
+          std::string text;
+          if (!aibook::spineText(*epub, spine, &text)) continue;
+          text = AiTail(text, room);
+          if (text.size() < 40) continue;
+          room -= std::min(room, text.size());
+          earlier.push_back(std::move(text));
+        }
+        noText = chapter.empty() && earlier.empty();
+        prompt = AiRecapPrompt(place, chapter, earlier);
+        break;
+      }
+      case AiTask::kWhoWhat:
+        prompt = AiWhoWhatPrompt(place, selection, sectionPageText(page));
+        break;
+      case AiTask::kMeaning: {
+        const std::string pageText = sectionPageText(page);
+        std::string sentence = AiSentenceAround(pageText, selection);
+        if (sentence.empty()) sentence = AiHead(pageText, 1500);
+        prompt = AiMeaningPrompt(place, selection, sentence);
+        break;
+      }
+      case AiTask::kAskPage: {
+        const std::string pageText = sectionPageText(current);
+        noText = pageText.empty();
+        prompt = AiAskPagePrompt(place, question, pageText, chapterTextUpTo(current - 1, 6000));
+        break;
+      }
+      case AiTask::kVocabulary: {
+        const std::string pageText = sectionPageText(current);
+        noText = pageText.empty();
+        prompt = AiVocabularyPrompt(place, pageText);
+        break;
+      }
+      default: {
+        // Explain / translate the selected passage, or translate this page (no selection).
+        const std::string text = selection.empty() ? sectionPageText(current) : selection;
+        noText = text.empty();
+        prompt = AiTaskPrompt(aiTask, text, place.title);
+        break;
+      }
+    }
+    note.title = place.title;
+    note.author = place.author;
+    note.chapter = place.chapter;
+    note.page = page + 1;
+    // The note's heading: what was asked ("Who or what is this?: the fox", "Ask about this page: why ...").
+    note.heading = std::string(tr(STR_ASK_AI)) + " - " + AiTaskName(aiTask);
+    if (aiTask == AiTask::kTranslate && selection.empty()) note.heading = tr(STR_AI_TRANSLATE_PAGE);
+    if (!selection.empty()) note.heading += ": " + AiHead(selection, 300);
+    if (!question.empty()) note.heading += ": " + question;
+  }
+  if (noText) {
+    {
+      RenderLock lock(*this);
+      drawToast(renderer, tr(STR_AI_NO_TEXT));
+    }
+    delay(1000);
+    requestUpdate();
+    return;
+  }
   pauseReadingPaceTimer("ask_ai");
-  auto answer = makeUniqueNoThrow<AiAnswerActivity>(renderer, mappedInput, tr(STR_ASK_AI),
-                                                    AiTaskPrompt(static_cast<AiTask>(task), text, title));
+  auto answer =
+      makeUniqueNoThrow<AiAnswerActivity>(renderer, mappedInput, tr(STR_ASK_AI), std::move(prompt), std::move(note));
   if (!answer) {
     resumeReadingPaceTimer("ask_ai_alloc_failed");
     requestUpdate();
@@ -9546,11 +9672,63 @@ void EpubReaderActivity::openAiAnswer(const int task, const std::string& text) {
   });
 }
 
+// "Ask about this page": the reader's question on the keyboard, then the answer; cancelled, the Ask AI list again.
+void EpubReaderActivity::openAiQuestion(const bool returnToReaderMenu) {
+  auto keyboard = makeUniqueNoThrow<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_AI_YOUR_QUESTION), "", 300,
+                                                           InputType::Text);
+  if (!keyboard) {
+    requestUpdate();
+    return;
+  }
+  pauseReadingPaceTimer("ai_question");
+  startActivityForResult(std::move(keyboard), [this, returnToReaderMenu](const ActivityResult& result) {
+    resumeReadingPaceTimer("ai_question_return");
+    const auto* typed = result.isCancelled ? nullptr : std::get_if<KeyboardResult>(&result.data);
+    if (!typed || typed->text.find_first_not_of(" \t\r\n") == std::string::npos) {
+      openAskAiMenu(returnToReaderMenu);
+      return;
+    }
+    askAi(static_cast<int>(AiTask::kAskPage), std::string(), -1, typed->text);
+  });
+}
+
+#if CROSSINK_AI_VOICE
+// The voice assistant with this page for its device tools (get_current_page, add_note), and the selected passage
+// (get_selection) when there is one.
+void EpubReaderActivity::openAiAssistant(const std::string& selection) {
+  AiBookContext context;
+  {
+    RenderLock lock(*this);
+    if (epub) {
+      context.title = epub->getTitle();
+      context.author = epub->getAuthor();
+      const int tocIndex = epub->getTocIndexForSpineIndex(currentSpineIndex);
+      if (tocIndex >= 0) context.chapter = epub->getTocItem(tocIndex).title;
+    }
+    context.page = section ? section->currentPage + 1 : 0;
+    context.pageText = sectionPageText(section ? section->currentPage : -1);
+  }
+  context.selection = selection;
+  // get_current_page "next" reads on from the saved position: save this page first.
+  if (epub) {
+    saveProgress(currentSpineIndex, section ? section->currentPage : nextPageNumber,
+                 section ? section->estimatedTotalPages() : cachedChapterTotalPageCount);
+  }
+  pauseReadingPaceTimer("ai_assistant");
+  startActivityForResult(std::make_unique<AiAssistantActivity>(renderer, mappedInput, std::move(context)),
+                         [this](const ActivityResult&) {
+                           resumeReadingPaceTimer("ai_assistant_return");
+                           requestUpdate();
+                         });
+}
+#endif
+
 // The selection toolbar's Ask AI: what to do with the selected passage, then who answers ("Change AI", the list comes
 // back afterwards).
-void EpubReaderActivity::openAiPassageMenu(std::string text) {
-  std::vector<std::string> options = {AiTaskName(AiTask::kExplain), AiTaskName(AiTask::kTranslate),
-                                      AiTaskName(AiTask::kSummarize)};
+void EpubReaderActivity::openAiPassageMenu(std::string text, const int pageIdx) {
+  static constexpr AiTask kTasks[] = {AiTask::kExplain, AiTask::kTranslate, AiTask::kWhoWhat, AiTask::kMeaning};
+  std::vector<std::string> options;
+  for (const AiTask task : kTasks) options.push_back(AiTaskName(task));
 #if CROSSINK_AI_VOICE
   const size_t talkIndex = options.size();
   options.push_back(tr(STR_AI_TALK_ABOUT_PASSAGE));
@@ -9564,7 +9742,7 @@ void EpubReaderActivity::openAiPassageMenu(std::string text) {
   startActivityForResult(
       std::make_unique<OptionSelectionActivity>(renderer, mappedInput, "AiPassage", StrId::STR_ASK_AI,
                                                 std::move(options), 0xFF, true, true),
-      [this, passage, talkIndex, changeIndex](const ActivityResult& result) {
+      [this, passage, pageIdx, talkIndex, changeIndex](const ActivityResult& result) {
         resumeReadingPaceTimer("ai_passage_menu_return");
         if (result.isCancelled) {
           requestUpdate();
@@ -9574,44 +9752,19 @@ void EpubReaderActivity::openAiPassageMenu(std::string text) {
         if (index == changeIndex) {
           startActivityForResult(
               std::make_unique<AiSettingsActivity>(renderer, mappedInput, AiSettingsActivity::Mode::PickText),
-              [this, passage](const ActivityResult&) { openAiPassageMenu(*passage); });
+              [this, passage, pageIdx](const ActivityResult&) { openAiPassageMenu(*passage, pageIdx); });
           return;
         }
 #if CROSSINK_AI_VOICE
         if (index == talkIndex) {
-          // The assistant with this passage as the selection (get_selection) and the page around it.
-          AiBookContext context;
-          {
-            RenderLock lock(*this);
-            if (epub) {
-              context.title = epub->getTitle();
-              context.author = epub->getAuthor();
-              const int tocIndex = epub->getTocIndexForSpineIndex(currentSpineIndex);
-              if (tocIndex >= 0) context.chapter = epub->getTocItem(tocIndex).title;
-            }
-            context.page = section ? section->currentPage + 1 : 0;
-            context.pageText = sectionPageText(section ? section->currentPage : -1);
-          }
-          context.selection = *passage;
-          // get_current_page "next" reads on from the saved position: save this page first.
-          if (epub) {
-            saveProgress(currentSpineIndex, section ? section->currentPage : nextPageNumber,
-                         section ? section->estimatedTotalPages() : cachedChapterTotalPageCount);
-          }
-          pauseReadingPaceTimer("ai_assistant");
-          startActivityForResult(std::make_unique<AiAssistantActivity>(renderer, mappedInput, std::move(context)),
-                                 [this](const ActivityResult&) {
-                                   resumeReadingPaceTimer("ai_assistant_return");
-                                   requestUpdate();
-                                 });
+          openAiAssistant(*passage);
           return;
         }
 #else
         (void)talkIndex;
 #endif
-        static constexpr AiTask kTasks[] = {AiTask::kExplain, AiTask::kTranslate, AiTask::kSummarize};
-        if (index < 3) {
-          openAiAnswer(static_cast<int>(kTasks[index]), *passage);
+        if (index < sizeof(kTasks) / sizeof(kTasks[0])) {
+          askAi(static_cast<int>(kTasks[index]), *passage, pageIdx);
         } else {
           requestUpdate();
         }
@@ -9619,13 +9772,27 @@ void EpubReaderActivity::openAiPassageMenu(std::string text) {
 }
 
 void EpubReaderActivity::openAskAiMenu(const bool returnToReaderMenu) {
-  // Index order = what the result handler below does with it.
-  std::vector<std::string> options = {tr(STR_AI_EXPLAIN_PASSAGE), tr(STR_AI_TRANSLATE_PASSAGE),
-                                      tr(STR_AI_SUMMARIZE_PASSAGE), tr(STR_AI_EXPLAIN_PAGE),
-                                      tr(STR_AI_TRANSLATE_PAGE),    tr(STR_AI_SUMMARIZE_CHAPTER)};
+  // The page first, then the passages (they start a selection). Index order = kItems below.
+  enum class Item : uint8_t { Recap, AskPage, TranslatePage, Vocabulary, Explain, Translate, WhoWhat, Meaning, Talk };
+  std::vector<Item> items = {Item::Recap,   Item::AskPage,   Item::TranslatePage, Item::Vocabulary,
+                             Item::Explain, Item::Translate, Item::WhoWhat,       Item::Meaning};
 #if CROSSINK_AI_VOICE
-  options.push_back(tr(STR_AI_TALK_ABOUT_PAGE));  // index 6
+  items.push_back(Item::Talk);
 #endif
+  std::vector<std::string> options;
+  for (const Item item : items) {
+    switch (item) {
+      case Item::Recap: options.push_back(tr(STR_AI_RECAP)); break;
+      case Item::AskPage: options.push_back(tr(STR_AI_ASK_PAGE)); break;
+      case Item::TranslatePage: options.push_back(tr(STR_AI_TRANSLATE_PAGE)); break;
+      case Item::Vocabulary: options.push_back(tr(STR_AI_VOCABULARY)); break;
+      case Item::Explain: options.push_back(tr(STR_AI_EXPLAIN_PASSAGE)); break;
+      case Item::Translate: options.push_back(tr(STR_AI_TRANSLATE_PASSAGE)); break;
+      case Item::WhoWhat: options.push_back(tr(STR_AI_WHO_WHAT)); break;
+      case Item::Meaning: options.push_back(tr(STR_AI_MEANING)); break;
+      case Item::Talk: options.push_back(tr(STR_AI_TALK_ABOUT_PAGE)); break;
+    }
+  }
   // Last: who answers, "Change AI: Gemini · ... ›"; the menu comes back after the choice.
   const size_t changeIndex = options.size();
   options.push_back(std::string(tr(STR_AI_CHANGE)) + ": " + aiPickSummary(false) + "  \xE2\x80\xBA");
@@ -9633,7 +9800,7 @@ void EpubReaderActivity::openAskAiMenu(const bool returnToReaderMenu) {
   startActivityForResult(
       std::make_unique<OptionSelectionActivity>(renderer, mappedInput, "AskAi", StrId::STR_ASK_AI, std::move(options),
                                                 0xFF, true, true),  // a plain menu: nothing marked "Selected"
-      [this, returnToReaderMenu, changeIndex](const ActivityResult& result) {
+      [this, returnToReaderMenu, changeIndex, items](const ActivityResult& result) {
         resumeReadingPaceTimer("ask_ai_menu_return");
         if (result.isCancelled) {
           if (returnToReaderMenu)
@@ -9642,83 +9809,37 @@ void EpubReaderActivity::openAskAiMenu(const bool returnToReaderMenu) {
             requestUpdate();
           return;
         }
-        const int index = std::get<OptionSelectionResult>(result.data).index;
-        if (index == static_cast<int>(changeIndex)) {
+        const size_t index = std::get<OptionSelectionResult>(result.data).index;
+        if (index == changeIndex) {
           startActivityForResult(
               std::make_unique<AiSettingsActivity>(renderer, mappedInput, AiSettingsActivity::Mode::PickText),
               [this, returnToReaderMenu](const ActivityResult&) { openAskAiMenu(returnToReaderMenu); });
           return;
         }
-#if CROSSINK_AI_VOICE
-        if (index == 6) {
-          // The voice assistant, with this page for its device tools (get_current_page, add_note).
-          AiBookContext context;
-          {
-            RenderLock lock(*this);
-            if (epub) {
-              context.title = epub->getTitle();
-              context.author = epub->getAuthor();
-              const int tocIndex = epub->getTocIndexForSpineIndex(currentSpineIndex);
-              if (tocIndex >= 0) context.chapter = epub->getTocItem(tocIndex).title;
-            }
-            context.page = section ? section->currentPage + 1 : 0;
-            context.pageText = sectionPageText(section ? section->currentPage : -1);
-          }
-          // get_current_page "next" reads on from the saved position: save this page first.
-          if (epub) {
-            saveProgress(currentSpineIndex, section ? section->currentPage : nextPageNumber,
-                         section ? section->estimatedTotalPages() : cachedChapterTotalPageCount);
-          }
-          pauseReadingPaceTimer("ai_assistant");
-          startActivityForResult(std::make_unique<AiAssistantActivity>(renderer, mappedInput, std::move(context)),
-                                 [this](const ActivityResult&) {
-                                   resumeReadingPaceTimer("ai_assistant_return");
-                                   requestUpdate();
-                                 });
-          return;
-        }
-#endif
-        static constexpr AiTask kPassage[] = {AiTask::kExplain, AiTask::kTranslate, AiTask::kSummarize};
-        if (index < 3) {
-          pendingAiTask = static_cast<int8_t>(kPassage[index]);
-          startClipSelection();
-          return;
-        }
-        std::string text;
-        AiTask task = AiTask::kExplain;
-        {
-          RenderLock lock(*this);
-          if (index == 5) {
-            // The chapter up to this page; a long one keeps its end (the pages just read) within the prompt's limit.
-            task = AiTask::kSummarize;
-            const int current = section ? section->currentPage : -1;
-            for (int p = 0; p <= current; ++p) {
-              const std::string pageText = sectionPageText(p);
-              if (pageText.empty()) continue;
-              if (!text.empty()) text += "\n";
-              text += pageText;
-              constexpr size_t kMaxChapterText = 11000;
-              if (text.size() > kMaxChapterText) {
-                size_t cut = text.size() - kMaxChapterText;
-                while (cut < text.size() && (static_cast<unsigned char>(text[cut]) & 0xC0) == 0x80) ++cut;
-                text.erase(0, cut);
-              }
-            }
-          } else {
-            task = index == 4 ? AiTask::kTranslate : AiTask::kExplain;
-            text = sectionPageText(section ? section->currentPage : -1);
-          }
-        }
-        if (text.empty()) {
-          {
-            RenderLock lock(*this);
-            drawToast(renderer, tr(STR_AI_NO_TEXT));
-          }
-          delay(1000);
+        if (index >= items.size()) {
           requestUpdate();
           return;
         }
-        openAiAnswer(static_cast<int>(task), text);
+        // A passage task: the clipping selection first, then the answer (see startClipSelection's result).
+        auto selectThen = [this](const AiTask task) {
+          pendingAiTask = static_cast<int8_t>(task);
+          startClipSelection();
+        };
+        switch (items[index]) {
+          case Item::Recap: askAi(static_cast<int>(AiTask::kRecap), std::string(), -1); break;
+          case Item::AskPage: openAiQuestion(returnToReaderMenu); break;
+          case Item::TranslatePage: askAi(static_cast<int>(AiTask::kTranslate), std::string(), -1); break;
+          case Item::Vocabulary: askAi(static_cast<int>(AiTask::kVocabulary), std::string(), -1); break;
+          case Item::Explain: selectThen(AiTask::kExplain); break;
+          case Item::Translate: selectThen(AiTask::kTranslate); break;
+          case Item::WhoWhat: selectThen(AiTask::kWhoWhat); break;
+          case Item::Meaning: selectThen(AiTask::kMeaning); break;
+          case Item::Talk:
+#if CROSSINK_AI_VOICE
+            openAiAssistant(std::string());
+#endif
+            break;
+        }
       });
 }
 #endif  // CROSSINK_AI

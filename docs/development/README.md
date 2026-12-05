@@ -27,7 +27,7 @@ It is written for software developers who may be new to embedded development.
 - [Plugin Development Guide](./plugin-development.md)
 - [EEGO A4 Hardware and Validation](./eego-a4-hardware.md)
 - [Picco Hardware and Validation](./picco-hardware.md) (upstream; this fork builds no EEGO or Picco env)
-- [To do and ideas](./todo.md), [UI audit (December 2026)](./ui-audit-2026-12.md),
+- [Project plan](../../PLAN.md), [UI audit (December 2026)](./ui-audit-2026-12.md),
   [Flash and RAM plan](./memory-optimization-plan.md), [Backlog from inkdesk and the vendor](./inkdesk-backlog.md),
   [Desk mode plan](./desk-mode-plan.md)
 

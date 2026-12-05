@@ -1,5 +1,8 @@
 # Backlog from inkdesk-metalio and the vendor firmware
 
+> The one list of what is left is [PLAN.md](../../PLAN.md) (since 2026-12-05). This file keeps the details: where
+> each idea's code lives in the other firmwares.
+
 What could come into this repo next from two neighbours of the Metalio E-INK4 Plus port, collected on
 1 December 2026. Each item says where its code or notes are; [x] marks what this repo has since built (status as of
 4 December 2026).

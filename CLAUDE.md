@@ -7,6 +7,14 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-04, v2.2.0 + unreleased Inkdex UI)
 
+- DONE 2026-12-05 (branch feat/reader-ai, local): Ask AI in the reader reworked (owner's list): Recap the story so
+  far (book-wide, spoiler-free: contents titles, this chapter's pages, earlier spine items' ends from the EPUB in a
+  12 KB budget), Ask about this page (KeyboardEntryActivity), Translate this page, Vocabulary, and passage tasks
+  Explain / Translate / Who or what / Meaning in this sentence (toolbar too). Prompts in `lib/AiCore/ai_reader.*`
+  (host-tested), EPUB text in `src/ai/ai_book_text.*` (CROSSINK_AI, was AiAssistantTools-only). AiAnswerActivity
+  "Save to notes" (`AiAnswerNote`, Confirm / Save button; held Confirm = Change AI) -> ClippingsManager::saveClipping
+  (now takes a max, 8000 for answers). TXT reader has no Ask AI. Not yet judged with a real key or on a unit.
+
 - USB-C earbuds on the Plus (2026-12-05, branch feat/usb-audio, built, NOT yet tried on a unit; owner's choice):
   Sound output (was Bluetooth headphones) > USB-C earbuds, `CROSSINK_USB_AUDIO`, `src/platform/PlusUsbAudio.*`,
   `lib/UsbAudio` (host test test/usb_audio). The owner's ONE charger exception: the CX25601N's OTG boost on/off only,
@@ -16,12 +24,12 @@ is in git history (before 2026-10-08).
   try on the unit (5 V first, then enumeration, then sound) and the design: docs/development/metalio-e-ink4-plus.md
   "USB-C earbuds".
 
-- DONE 2026-12-05 (branch feat/battery, not merged, not flashed): Plus battery page (Settings > System > Device >
+- DONE 2026-12-05 (merged, tried on the owner's unit: fine): Plus battery page (Settings > System > Device >
   Battery, `PlusBatteryActivity`), read-only BQ27220 + CX25601N STATUS1 (`lib/PlusBattery/PlusBatteryLogic.h`, host test
   test/plus_battery; `src/platform/PlusBattery`; `CMD:BOARD` "battery" line). Charging decided by the gauge's Current()
   first (VBUS_STAT reads 0 with a cable once the vendor turned D+/D- detection off); `isUsbConnected` adds gauge charge
-  current. Percent stays StateOfCharge, vendor voltage curve as fallback. The vendor never trusts SoC (gauge on TI
-  defaults, DesignCapacity 3000): check DesignCapacity on the page. Details: metalio-e-ink4-plus.md "Battery page".
+  current. Percent stays StateOfCharge, vendor voltage curve as fallback. On the owner's unit (2026-12-05) the page
+  reads 100%, 1835 mAh left, 4.3 V, health 100%: DesignCapacity ~1835, not TI's 3000 - SoC is usable. Details: metalio-e-ink4-plus.md "Battery page".
 - DONE 2026-12-05 (main, not pushed): MP3 audiobook player on the Plus (6201b2fca; Apps > Audiobooks, /audiobooks/<book>/*.mp3,
   `CROSSINK_AUDIOBOOK` Plus envs only; lib/Audiobook + test/audiobook, src/audio/AudiobookEngine, src/activities/audiobook;
   minimp3 in third_party; places in /.crosspoint/audiobooks.txt; listening credited as reading; Power = "Now playing"
@@ -30,7 +38,7 @@ is in git history (before 2026-10-08).
   (04055852c): Vietnamese tab labels spread evenly, starter prompt, day-first dates (STR_DATE_DAY_FIRST), FreeInkUI
   list values no longer squeeze labels (SDK edit), clear-cache text wraps. Local merged branches and worktrees removed;
   4 merged remote branches wait for the owner's OK to delete. FONTS_REPO_TOKEN added by the owner.
-- 2026-12-05 night (branch fix/plus-bt-headphones-audio, not merged, NOT pushed; on the owner's Plus as a test build
+- 2026-12-05 night (branch fix/plus-bt-headphones-audio, merged into main and pushed; on the owner's Plus as a test build
   plus-test-echo with our NVS): Bluetooth headphones PLAY. PlusHeadset now follows EchoPoint exactly (80525a657, with the
   speaker-step fix): one AT+PP=1 per link, EchoPoint's wake steps 0/1/2 (look on BCLK, wait 1.5 s, headset mode +
   AT+CONNECT), retry round = one EchoPoint try (speaker mode, headset mode, connect, wake steps), 5 rounds then the
@@ -38,7 +46,11 @@ is in git history (before 2026-10-08).
   the chip answers AT+CONNECT with "CONNECTING" right after the mode commands dropped a live link; its own relinks
   never stream. EchoPoint counted 5 of 22. Headset names now kept (scan lines, relink line). Superseded experiments
   (chip power reset rounds, answered-link-only) are in git history. Details: metalio-e-ink4-plus.md "Superseded the
-  same evening". Owner's NVS backup: C:/Users/quang/plus-backup/nvs-before-echopoint-2.bin.
+  same evening". This fixes the v2.4.0 "OPEN BUG" (headphones linked, no sound). Owner's NVS backup: C:/Users/quang/plus-backup/nvs-before-echopoint-2.bin.
+- State at the end of 2026-12-04: everything below is merged into main and pushed (no local-only branch has work
+  left; feat/* branches are merged copies). The owner's Plus runs main with the RTC fix (flashed over COM7 on the
+  first dev machine), Panel VCOM 1680 mV measured. Docs, site and CHANGELOG [Unreleased] were brought in line with
+  the code the same evening. Next release not scheduled: tag only when the owner says so.
 
 - DONE 2026-12-04 evening (main): owner's list. X3 base smoke route rewritten for the Inkdex Settings (passes end to
   end); simulators on our crossink-simulator fork (auto-rotate stub, 5217ecc); Desk PC page = fullest drives first +
@@ -114,7 +126,7 @@ is in git history (before 2026-10-08).
   clean are gone (owner: text even, tabs smooth, no ghost). History: before it the plan was fix uneven text on the Plus - page turns on the real GL16 trimmed to
   37 ticks with black drives for 0->0 (as the vendor, Mikeung and bartiprime do) and full GC16 48 every N turns, with a
   switch to A/B against A3/A3R. Research, file refs and the ordered plan: docs/development/metalio-e-ink4-plus.md
-  "Uneven text". Features to borrow from other Metalio firmwares: docs/development/inkdesk-backlog.md section 5.
+  "Uneven text". Features to borrow from other Metalio firmwares: PLAN.md (details in docs/development/inkdesk-backlog.md).
   Bookerly .cpfont 8-40 pt is on the Plus card (/.fonts/Bookerly); source TTFs and the .cpfont set live in the
   untracked fonts/ folder (never git add them).
 
@@ -540,12 +552,15 @@ is in git history (before 2026-10-08).
   the Plus, and says nothing about the rest. Proposed, not chosen: A) a "+N more drives" line; B) the agent sends the
   fullest drives first plus the total count (agent-only change); C) a compact one-line-per-drive list so the X3/X4
   show all four. The owner asked to keep the question for later.
-- Open, undecided: a translation mechanism for Lua apps (all English today; the user wants to discuss it
-  first). Firmware strings: the fork's own Pokémon strings are untranslated in most languages (fall back
+- Dropped (owner, 2026-12-05): a translation mechanism for Lua apps - app strings stay English. Firmware strings: the fork's own Pokémon strings are untranslated in most languages (fall back
   to English); Vietnamese is complete.
 
 ## Standing conventions
 
+- **PLAN.md is the one list** of open work, on-unit checks, ideas, owner decisions and what was dropped (owner,
+  2026-12-05: "every time I ask I must have the list rebuilt"). Items keep their numbers (the owner picks by number);
+  update it in the same session whenever something is done, tried on a unit, decided, dropped or newly proposed, and
+  answer "what is left" from it. Do not start other to-do files.
 - Commit locally; push, tag or release only when the user says so in that session. A `v*.*.*` tag push
   builds the firmwares (X3/X4, X4 Pro, X4 Classic, Metalio Plus) in CI and publishes a release (a hyphenated tag is a prerelease). Push with
   `git -c credential.helper='!gh auth git-credential' push origin <ref>`; never run `gh auth setup-git`.

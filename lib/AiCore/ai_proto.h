@@ -67,9 +67,13 @@ struct AiMessage {
 
 // ---- Reader tasks -------------------------------------------------------------
 
-enum class AiTask { kExplain, kTranslate, kSummarize, kAsk };
-/** "Explain", "Translate", "Summarize", "Ask" (AiText). */
+// The reader's Ask AI list. kSummarize is no longer offered there (kept for AiTaskPrompt). The tasks from kRecap on
+// take the reading position and more of the book: their questions come from ai_reader.h.
+enum class AiTask { kExplain, kTranslate, kSummarize, kAsk, kRecap, kWhoWhat, kMeaning, kAskPage, kVocabulary };
+/** "Explain", "Translate", "Summarize", "Ask", "Recap the story so far", "Who or what is this?", ... (AiText). */
 const char* AiTaskName(AiTask t);
+/** The English name of the language answers are asked in (AiSetLanguage). */
+const std::string& AiLanguageName();
 /** The system prompt every text answer uses (the UI language, short, plain text). */
 std::string AiSystemPrompt();
 /** The question for a task on `text` from the book `title` (`text` is cut to a sane size). */
