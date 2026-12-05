@@ -65,6 +65,12 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     cho chữ theo cỡ font 34 px, X3/X4 không đổi); menu kéo xuống có điều khiển sách nói khi sách đang mở (tên + trạng
     thái - chạm mở trình phát; chương trước, -30 s, phát/dừng, +30 s, chương sau); nút AI (BOOT) mở trợ lý từ mọi màn,
     trong sách kèm trang (Cài đặt > Điều khiển > "Nút AI mở trợ lý", bật mặc định; trên màn trợ lý vẫn là Chọn).
+80. (máy) **Trợ lý và thời gian 40-42** (2026-12-06, trên main): Nhắc việc và báo thức (Cài đặt > Hệ thống > Desk >
+    "Nhắc việc và báo thức", hoặc sửa `/.crosspoint/reminders.txt` từ máy tính); Desk hiện cái kế tiếp; đến giờ hiện
+    cả màn với Hoãn 10 phút / Tắt; Plus kêu loa + rung, đèn nháy nếu có. Thức dậy: X4 Pro (hẹn giờ), Plus (chờ nhẹ và
+    ngủ sâu), Desk tiết kiệm pin; X3 / X4 Classic đang ngủ thì không thức được (dùng "Ngủ mở Desk"). Trợ lý: đặt /
+    liệt kê / hủy báo thức bằng giọng; ghi chú giọng nói khi không mở sách vào `/notes/voice-notes.md`; chế độ
+    "Phiên dịch (Việt – English)" trên màn trợ lý. Thử: tiếng chuông, rung, đèn; thức dậy đúng giờ; chất lượng dịch.
 12. (máy) **Kiểm tra dài hạn**: PSRAM còn nguyên sau hàng trăm lần thức dậy từ chế độ chờ; lỗi SHA khi nối Wi-Fi WPA.
 
 ## D. Plus: phần cứng, độ bền
@@ -84,9 +90,6 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 
 37. [nhỏ] (một phần) **Ngắt câu riêng cho tiếng Việt** khi đọc to (giọng Việt S/M và tự nhận tiếng Việt đã có).
 38. [vừa/lớn] **Sách EPUB 3 có giọng đọc sẵn** (Media Overlay MP3/M4A, sáng câu đang đọc) (EchoPoint).
-40. [vừa] **Nhắc việc và báo thức** (bằng giọng nói), hẹn giờ thức dậy từ chế độ chờ, loa reo hoặc đèn nháy.
-41. [nhỏ] (một phần) **Ghi chú bằng giọng nói khi không mở sách**: trợ lý đã có `add_note` vào sách đang mở.
-42. [vừa] (một phần) **Phiên dịch trực tiếp Việt ⇄ Anh** trên màn trợ lý (dịch văn bản trong trình đọc đã có).
 43. [vừa] **Plus làm loa Bluetooth** (mode 3 của chip: điện thoại phát qua Plus).
 44. [nhỏ] (một phần) **Sách nói**: dòng "Âm thanh ra" trong trình phát mới chỉ hiển thị - cho đổi ngay tại đó (cả
     USB-C); tên chương từ khung ID3 CHAP/CTOC.
