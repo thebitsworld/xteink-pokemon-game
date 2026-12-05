@@ -59,6 +59,22 @@ bool s_mode2Ack = false, s_mode1Ack = false;
 bool s_chipRelinking = false;
 char s_chipRelinkName[32] = {};
 
+// Retries (owner's choice, 2026-12-05): EchoPoint's author and our own tries found that the chip clocks I2S for a
+// headset only some of the time, and a chip power reset + reconnect sometimes brings it. While headphones are wanted
+// (connect() or the boot reconnect until useSpeaker(), forget(), a scan or giving up), a link that fails or stays
+// without a clock starts a round: speaker mode, the chip's power reset, headset mode, connect. At most kMaxRetryRounds
+// rounds, counted afresh after each clock seen; then back to the speaker.
+constexpr int kMaxRetryRounds = 5;
+constexpr int kRoundGapMs = 500;
+std::atomic<bool> s_want{false};         // headphones wanted: failures start rounds
+std::atomic<bool> s_clockOk{false};      // the I2S clock was seen on this link
+std::atomic<int> s_round{0};             // the round running (1..kMaxRetryRounds), 0 = none
+std::atomic<bool> s_gaveUp{false};       // the last rounds ended on the speaker
+std::atomic<uint32_t> s_cancelGen{0};    // useSpeaker()/forget() bump it: a round not yet started does not start
+int64_t s_roundDueUs = 0;                // task-only: when the next round starts; 0 = none due
+uint32_t s_roundCancelGen = 0;           // task-only: s_cancelGen when the round was scheduled
+Device s_wantDevice;                     // task-only: the headset the rounds connect to
+
 int64_t nowUs() { return esp_timer_get_time(); }
 
 void bump() { s_generation.fetch_add(1, std::memory_order_relaxed); }
@@ -121,6 +137,7 @@ bool send(const char* line) {
 
 void disconnectedToSpeaker();
 void pump(int ms);
+void linkFailed(const char* why);
 
 // The chip clocks I2S in mode 2 only while the headset's A2DP stream plays, and AT+PP=1 toggles play/pause: on the
 // owner's unit (2026-12-05) AT+PP=1 sent every ~6 s turned BCLK on, off, on. Where a link starts (playing or paused)
@@ -153,8 +170,14 @@ void checkClock() {
   const int64_t sinceMs = (nowUs() - s_musicAtUs.load()) / 1000;
   char note[64];
   if (plusaudio::clockRunning()) {
-    snprintf(note, sizeof(note), "I2S clock running, %d ms after AT+PP=1", static_cast<int>(sinceMs));
+    snprintf(note, sizeof(note), "I2S clock running, %d ms after AT+PP=1 (round %d)", static_cast<int>(sinceMs),
+             s_round.load());
     trace("!", note);
+    ESP_LOGI(TAG, "headphones play (round %d)", s_round.load());
+    s_clockOk.store(true);
+    s_round.store(0);  // a later failure starts the count again
+    s_gaveUp.store(false);
+    bump();
   } else if (sinceMs < kClockWaitMs) {
     s_clockCheckUs = nowUs() + int64_t(kClockStepMs) * 1000;  // not yet: look again
   } else if (s_playToggles < kMaxPlayToggles) {
@@ -164,7 +187,41 @@ void checkClock() {
   } else {
     trace("!", "no I2S clock after the last AT+PP=1");
     ESP_LOGW(TAG, "headphones connected but the chip gives no I2S clock");
+    linkFailed("no I2S clock");
   }
+}
+
+void stopWanting() {
+  s_want.store(false);
+  s_round.store(0);
+  s_roundDueUs = 0;
+  bump();
+}
+
+// A link that failed or plays nothing: the next round while headphones are wanted, else back to the speaker.
+void linkFailed(const char* why) {
+  s_clockCheckUs = 0;
+  if (!s_want.load()) {
+    disconnectedToSpeaker();
+    setLink(Link::Failed);
+    return;
+  }
+  if (s_roundDueUs) return;  // one is due already
+  if (s_round.load() >= kMaxRetryRounds) {
+    char note[64];
+    snprintf(note, sizeof(note), "%s after %d rounds: back to the speaker", why, kMaxRetryRounds);
+    trace("!", note);
+    ESP_LOGW(TAG, "headphones: %s after %d rounds, speaker", why, kMaxRetryRounds);
+    stopWanting();
+    s_gaveUp.store(true);
+    disconnectedToSpeaker();
+    return;
+  }
+  char note[64];
+  snprintf(note, sizeof(note), "%s: round %d of %d next", why, s_round.load() + 1, kMaxRetryRounds);
+  trace("!", note);
+  s_roundCancelGen = s_cancelGen.load();
+  s_roundDueUs = nowUs() + int64_t(kRoundGapMs) * 1000;
 }
 
 void handleEvent(const btmod::Event& event) {
@@ -196,13 +253,15 @@ void handleEvent(const btmod::Event& event) {
       break;
     case btmod::EventType::Connecting:
     case btmod::EventType::Reconnect:
-      if (link != Link::Scanning && link != Link::Connected) {
+      // Repeats keep the deadline: the chip may relink in a loop without ever linking.
+      if (link != Link::Scanning && link != Link::Connected && link != Link::Connecting) {
         setLink(Link::Connecting);
         s_deadlineUs = nowUs() + int64_t(btmod::CONNECT_TIMEOUT_MS) * 1000;
       }
       break;
     case btmod::EventType::Connected:
       if (s_musicSent) break;  // a repeat: a second AT+PP=1 would pause the stream
+      s_clockOk.store(false);
       setLink(Link::Connected);
       {
         std::lock_guard<std::mutex> lock(s_lock);
@@ -215,9 +274,12 @@ void handleEvent(const btmod::Event& event) {
       s_musicSent = false;
       s_musicAtUs.store(0);
       s_clockCheckUs = 0;
+      s_clockOk.store(false);
       // As EchoPoint: the chip stays in mode 2 and retries the link itself ("RECONNECT"); back to the speaker only if
       // nothing comes within CONNECT_TIMEOUT_MS (checkDeadlines). Fewer mode switches, which this chip handles badly.
-      if (link == Link::Connected || link == Link::Connecting) {
+      // Only a link that was up starts the deadline: "REMOTE DISCON" came dozens of times a second on the owner's unit
+      // when the headset refused the chip's key, and each must not push the deadline on.
+      if (link == Link::Connected) {
         setLink(Link::Connecting);
         s_deadlineUs = nowUs() + int64_t(btmod::CONNECT_TIMEOUT_MS) * 1000;
       }
@@ -225,8 +287,7 @@ void handleEvent(const btmod::Event& event) {
     case btmod::EventType::ConnectTimeout:
       if (link == Link::Connecting) {
         s_musicSent = false;
-        disconnectedToSpeaker();
-        setLink(Link::Failed);
+        linkFailed("connect timeout");
       }
       break;
     default:
@@ -344,9 +405,9 @@ void doConnect(const Device& device) {
     s_current = wanted;
   }
   s_chipRelinking = false;
+  s_clockOk.store(false);
   if (!toHeadsetMode(false)) {
-    disconnectedToSpeaker();
-    setLink(Link::Failed);
+    linkFailed("mode 2 failed");
     return;
   }
   if (s_link.load() == Link::Connected) return;  // the chip's own relink finished during the mode switch
@@ -356,8 +417,7 @@ void doConnect(const Device& device) {
   if (s_chipRelinking && (!wanted.name[0] || strcmp(s_chipRelinkName, wanted.name) == 0)) {
     trace("!", "chip relinks this headset itself: no AT+CONNECT");
   } else if (!send(command)) {
-    disconnectedToSpeaker();
-    setLink(Link::Failed);
+    linkFailed("AT+CONNECT not sent");
     return;
   }
   s_musicSent = false;
@@ -372,32 +432,82 @@ void checkDeadlines() {
       setLink(Link::Ready);
     } else {
       ESP_LOGW(TAG, "connect timed out");
-      disconnectedToSpeaker();
-      setLink(Link::Failed);
+      s_deadlineUs = INT64_MAX;  // linkFailed() may only schedule a round: no second timeout meanwhile
+      linkFailed("no link");
     }
   }
+}
+
+bool openPort() {
+  if (s_port) return true;
+  s_port = new bt_uart::Session(kPortWaitMs);
+  if (s_port->ok()) return true;
+  ESP_LOGW(TAG, "chip port busy");
+  delete s_port;
+  s_port = nullptr;
+  return false;
+}
+
+// One retry round, as tried by hand on the owner's unit: speaker mode, the chip's power reset (the vendor's BT reset;
+// ~3 s with the vibration motor draining the rail), then headset mode and a connect.
+void runRound() {
+  s_roundDueUs = 0;
+  if (!s_want.load() || s_roundCancelGen != s_cancelGen.load()) return;
+  const int round = s_round.fetch_add(1) + 1;
+  bump();
+  char note[48];
+  snprintf(note, sizeof(note), "retry round %d of %d", round, kMaxRetryRounds);
+  trace("!", note);
+  ESP_LOGW(TAG, "headphones: %s", note);
+  s_musicSent = false;
+  s_musicAtUs.store(0);
+  s_clockCheckUs = 0;
+  s_clockOk.store(false);
+  if (openPort()) {
+    setLink(Link::Switching);
+    toSpeakerMode();
+  }
+  setLink(Link::Switching);
+  // resetChipPower() takes the chip's UART itself.
+  delete s_port;
+  s_port = nullptr;
+  if (!plusaudio::resetChipPower()) trace("!", "chip power reset failed");
+  s_lastModeUs = 0;
+  if (!openPort()) {
+    stopWanting();
+    s_gaveUp.store(true);
+    setLink(Link::Failed);
+    return;
+  }
+  if (!s_want.load() || s_roundCancelGen != s_cancelGen.load()) {  // the speaker was chosen during the reset
+    disconnectedToSpeaker();
+    return;
+  }
+  doConnect(s_wantDevice);
 }
 
 void task(void*) {
   for (;;) {
     Cmd cmd;
-    const TickType_t wait = s_port ? pdMS_TO_TICKS(20) : portMAX_DELAY;
+    const TickType_t wait = (s_port || s_roundDueUs) ? pdMS_TO_TICKS(20) : portMAX_DELAY;
     if (xQueueReceive(s_queue, &cmd, wait) == pdTRUE) {
-      if (!s_port) {
-        s_port = new bt_uart::Session(kPortWaitMs);
-        if (!s_port->ok()) {
-          ESP_LOGW(TAG, "chip port busy");
-          delete s_port;
-          s_port = nullptr;
-          setLink(Link::Failed);
-          continue;
-        }
+      if (!openPort()) {
+        if (cmd.type == CmdType::Connect || cmd.type == CmdType::Scan) stopWanting();
+        setLink(Link::Failed);
+        continue;
       }
       switch (cmd.type) {
         case CmdType::Scan:
+          stopWanting();
+          s_gaveUp.store(false);
           doScan();
           break;
         case CmdType::Connect:
+          s_want.store(true);
+          s_round.store(0);
+          s_roundDueUs = 0;
+          s_gaveUp.store(false);
+          s_wantDevice = cmd.device;
           doConnect(cmd.device);
           break;
         case CmdType::EnsureClock:
@@ -411,23 +521,26 @@ void task(void*) {
           if (s_link.load() == Link::Connected) sendPlay();
           break;
         case CmdType::Speaker:
+          stopWanting();
+          s_gaveUp.store(false);
           disconnectedToSpeaker();
           break;
         case CmdType::LeaveScreen: {
           const Link link = s_link.load();
-          if (link != Link::Connected && link != Link::Connecting) disconnectedToSpeaker();
+          if (link != Link::Connected && link != Link::Connecting && !s_want.load()) disconnectedToSpeaker();
           break;
         }
       }
     }
+    if (s_roundDueUs && nowUs() >= s_roundDueUs) runRound();
     if (s_port) {
       pump(0);
       checkClock();
       checkDeadlines();
       const Link link = s_link.load();
       // Speaker in use and nothing running: let the port go (PlusAudio may need it for mode 1).
-      if (bt_uart::CurrentMode() != 2 && (link == Link::Speaker || link == Link::Failed) &&
-          uxQueueMessagesWaiting(s_queue) == 0) {
+      if (bt_uart::CurrentMode() != 2 && (link == Link::Speaker || link == Link::Failed) && !s_want.load() &&
+          !s_roundDueUs && uxQueueMessagesWaiting(s_queue) == 0) {
         delete s_port;
         s_port = nullptr;
       }
@@ -492,6 +605,8 @@ void ensureClock() {
 }
 
 void useSpeaker() {
+  s_cancelGen.fetch_add(1);
+  s_want.store(false);  // at once: plusaudio::open() stops waiting for the rounds
   savePrefer(false);
   post(CmdType::Speaker);
 }
@@ -503,6 +618,8 @@ void forget() {
     nvs_commit(h);
     nvs_close(h);
   }
+  s_cancelGen.fetch_add(1);
+  s_want.store(false);
   post(CmdType::Speaker);
 }
 
@@ -519,6 +636,11 @@ int64_t musicStartedMsAgo() {
   const int64_t at = s_musicAtUs.load();
   return at ? (nowUs() - at) / 1000 : -1;
 }
+
+int retryRound() { return s_round.load(); }
+int maxRetryRounds() { return kMaxRetryRounds; }
+bool gaveUp() { return s_gaveUp.load(); }
+bool waitingForSound() { return s_want.load() && !s_clockOk.load(); }
 
 }  // namespace plus_headset
 
@@ -541,6 +663,10 @@ void forget() {}
 bool saved(Device&) { return false; }
 void leaveScreen() {}
 int64_t musicStartedMsAgo() { return -1; }
+int retryRound() { return 0; }
+int maxRetryRounds() { return 0; }
+bool gaveUp() { return false; }
+bool waitingForSound() { return false; }
 }  // namespace plus_headset
 
 #endif

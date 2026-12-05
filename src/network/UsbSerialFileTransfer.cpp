@@ -1021,10 +1021,11 @@ ProcessResult handleLine() {
       plus_headset::playToggle();
     }
     static const char* const kLinks[] = {"speaker", "switching", "scanning", "ready", "connecting", "connected", "failed"};
-    char line[96];
+    char line[160];
     const plus_headset::Device cur = plus_headset::current();
-    snprintf(line, sizeof(line), "BTHS link %s headset %s %s\n", kLinks[static_cast<int>(plus_headset::link())],
-             cur.address[0] ? cur.address : "-", cur.name);
+    snprintf(line, sizeof(line), "BTHS link %s headset %s %s round %d gaveup %d waiting %d\n",
+             kLinks[static_cast<int>(plus_headset::link())], cur.address[0] ? cur.address : "-", cur.name,
+             plus_headset::retryRound(), plus_headset::gaveUp() ? 1 : 0, plus_headset::waitingForSound() ? 1 : 0);
     writeLine(line);
     plus_headset::Device found[plus_headset::kMaxDevices];
     const int n = plus_headset::devices(found, plus_headset::kMaxDevices);
@@ -1077,6 +1078,10 @@ ProcessResult handleLine() {
       // silent; the next audio open sets its mode again.
       const bool ok = plusaudio::resetChipPower();
       snprintf(line, sizeof(line), "AUDIO chip reset %s\n", ok ? "done" : "failed");
+    } else if (strcmp(arg, "CLOCK") == 0) {
+      // "CMD:AUDIO CLOCK": what PlusHeadset's clock watch sees now (plusaudio::clockRunning), to set beside PINS.
+      snprintf(line, sizeof(line), "AUDIO clock %s (open %d)\n", plusaudio::clockRunning() ? "running" : "none",
+               plusaudio::isOpen() ? 1 : 0);
     } else if (strcmp(arg, "PINS") == 0) {
       // Whether the audio chip drives the I2S clock at all now: edges on BCLK (GPIO42) and WS (GPIO43) over ~20 ms,
       // read as plain inputs while plusaudio is closed.
@@ -1114,7 +1119,7 @@ ProcessResult handleLine() {
                  edgesW, pdB, pdW);
       }
     } else {
-      snprintf(line, sizeof(line), "AUDIO usage: CMD:AUDIO TONE [ms] | CHIPRESET | PINS\n");
+      snprintf(line, sizeof(line), "AUDIO usage: CMD:AUDIO TONE [ms] | CHIPRESET | PINS | CLOCK\n");
     }
     writeLine(line);
     return ProcessResult::None;

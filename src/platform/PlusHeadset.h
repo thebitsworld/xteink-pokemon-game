@@ -8,6 +8,9 @@
 // clocks I2S in mode 2 as in mode 1 (the ESP stays the slave, PlusAudio) - but only while the headset's stream plays:
 // AT+PP=1 toggles it, so after each one the clock is looked for on BCLK and AT+PP=1 sent again while there is none.
 // A relink the chip starts by itself ("RECONNECT DEVICE NAME") is waited for, never doubled with AT+CONNECT.
+// The chip plays for a headset only some of the time (EchoPoint's author sees the same): while headphones are wanted, a
+// link that fails or gives no clock starts a retry round (speaker mode, the chip's power reset, headset mode, connect),
+// at most 5 rounds, then the speaker (gaveUp()).
 //
 // One task owns the chip's AT port while headphones are in use (mode 2) or a scan/connect runs; with the speaker in use
 // it lets the port go. A failed connect, a dropped link the chip does not restore within 15 s, or useSpeaker() puts the
@@ -74,5 +77,13 @@ void leaveScreen();
 
 /** Milliseconds since AT+PP=1 went to the connected headset; -1 when none was sent on this link. */
 int64_t musicStartedMsAgo();
+
+/** The retry round running (1..maxRetryRounds()), 0 when none. */
+int retryRound();
+int maxRetryRounds();
+/** The last rounds found no sound and went back to the speaker (until the next connect, scan or speaker choice). */
+bool gaveUp();
+/** Headphones wanted and no I2S clock seen yet on this link: the link or a retry round may still bring it. */
+bool waitingForSound();
 
 }  // namespace plus_headset

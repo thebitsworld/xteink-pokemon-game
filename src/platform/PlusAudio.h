@@ -20,9 +20,13 @@ bool available();
 /**
  * Mode 1 if not yet confirmed since boot, I2S duplex, queues, the I/O task. Blocks up to ~3 s. Idempotent. In mode 2
  * (Bluetooth headphones, PlusHeadset) TX only, the chip clocking it as in mode 1; without a clock it asks
- * PlusHeadset for play (plus_headset::ensureClock) and tries once more, ~1.8 s later.
+ * PlusHeadset for play (plus_headset::ensureClock) and tries once more, ~1.8 s later. Still none while PlusHeadset's
+ * retry rounds run (plus_headset::waitingForSound): waits for them - up to a few minutes - and opens on whatever they
+ * end with (the headphones, or the speaker after the last round), unless cancelOpen() is called meanwhile.
  */
 bool open();
+/** An open() waiting for the headphones' retry rounds returns false soon (a player or read aloud stopping). */
+void cancelOpen();
 void close();
 bool isOpen();
 

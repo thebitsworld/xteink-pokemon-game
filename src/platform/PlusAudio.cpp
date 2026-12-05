@@ -12,6 +12,7 @@
 #include "PlusBtUart.h"
 #include "PlusHeadset.h"
 #include "PlusUsbAudio.h"
+#include "activities/RenderLock.h"
 #include <driver/gpio.h>
 #include <driver/i2s_std.h>
 #include <driver/uart.h>
@@ -29,6 +30,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
+#include <optional>
 
 extern "C" {
 void epd_scan_lock(void);  // EpdiyLcd lcd_driver.c (see PlusFlashScanGuard.cpp)
@@ -295,6 +297,7 @@ std::atomic<uint32_t> s_tx_frames{0};       // frames the TX DMA took since open
 std::atomic<bool> s_tx_paced{false};        // this open runs in mode 2: TX only, TX paces the loop
 int s_dma_blocks = kDmaBlocks;              // this open's DMA blocks a direction
 std::atomic<uint32_t> s_tx_underruns{0};    // TX DMA ran out of data since open (on_send_q_ovf)
+std::atomic<uint32_t> s_cancelOpen{0};      // cancelOpen() bumps it: an open() waiting for headphones gives up
 std::atomic<size_t> s_dropped{0};
 std::atomic<int> s_peak_play{0}, s_peak_cap{0}; // since the last level()
 std::atomic<int> s_peak_left{0}, s_peak_right{0}; // of this capture, for the log
@@ -558,7 +561,10 @@ esp_err_t OpenOnce() {
 } // namespace
 
 
-bool open() {
+// One try at opening (under s_api). `waitForRounds` is set when it failed with headphones that PlusHeadset is still
+// trying to bring (retry rounds): open() then waits outside the lock and tries again.
+bool OpenLocked(bool& waitForRounds) {
+    waitForRounds = false;
     std::lock_guard<std::mutex> lock(s_api);
     s_volume.store(std::clamp<int>(SETTINGS.plusSpeakerVolume, 0, 100));
     if (s_open.load()) return true;
@@ -589,6 +595,7 @@ bool open() {
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "open failed: %s", esp_err_to_name(err));
         Teardown();
+        waitForRounds = err == ESP_ERR_TIMEOUT && plus_headset::waitingForSound();
         return false;
     }
     s_open.store(true);
@@ -596,6 +603,27 @@ bool open() {
              static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
     return true;
 }
+
+bool open() {
+    const uint32_t cancelAtStart = s_cancelOpen.load();
+    for (;;) {
+        bool waitForRounds = false;
+        if (OpenLocked(waitForRounds)) return true;
+        if (!waitForRounds) return false;
+        // PlusHeadset's retry rounds may still bring the headphones' clock, or end on the speaker: wait for either
+        // (a few minutes at most), then try again. Outside s_api: a round's chip reset closes this module.
+        ESP_LOGW(TAG, "headphones: waiting for the retry rounds");
+        while (plus_headset::waitingForSound() && s_cancelOpen.load() == cancelAtStart) {
+            vTaskDelay(pdMS_TO_TICKS(200));
+        }
+        if (s_cancelOpen.load() != cancelAtStart) {
+            ESP_LOGI(TAG, "open cancelled");
+            return false;
+        }
+    }
+}
+
+void cancelOpen() { s_cancelOpen.fetch_add(1); }
 
 void close() {
     std::lock_guard<std::mutex> lock(s_api);
@@ -800,11 +828,15 @@ bool resetChipPower() {
     // The vendor's BT reset (epd_board_adapter_bt_power_reset, config.h POWER_BT_RESET_LOW_MS 3000,
     // POWER_DISCHARGE_MOTOR_PULSE_MS 3000, POWER_RAIL_SETTLE_MS 80): amplifier and motor off, the shared rail (P1.4)
     // low with the motor on to drain it, the rail back, a settle. The rail also feeds the 4G module and the panel's
-    // TPS start, so no scan may run meanwhile.
+    // TPS start, so no scan may run meanwhile - nor a refresh at all: epd_poweron comes before the scan lock, and a
+    // reset from PlusHeadset's retry rounds under a refresh starved IDLE0 in epd_prep (task watchdog, 2026-12-05). The
+    // render lock keeps the screen's refreshes out (the render task draws under it).
     namespace mp = freeink::metalio_plus;
     close();
     bt_uart::Session uart(5000);
     if (!uart.ok()) return false;
+    std::optional<RenderLock> render;
+    if (!RenderLock::heldByCurrentTask()) render.emplace(RenderLock::Mode::Blocking);
     epd_scan_lock();
     bool ok = mp::setOutput(mp::PIN_AMP_ENABLE, false) && mp::setOutput(mp::PIN_RADIO_POWER, false);
     if (ok) {
@@ -815,6 +847,7 @@ bool resetChipPower() {
     ok = mp::setOutput(mp::PIN_RADIO_POWER, true) && ok;
     vTaskDelay(pdMS_TO_TICKS(80));
     epd_scan_unlock();
+    render.reset();
     bt_uart::ForgetMode();
     ESP_LOGW(TAG, "chip power reset %s", ok ? "done" : "failed");
     return ok;
@@ -827,6 +860,7 @@ bool resetChipPower() {
 namespace plusaudio {
 bool available() { return false; }
 bool open() { return false; }
+void cancelOpen() {}
 void close() {}
 bool isOpen() { return false; }
 bool captureStart() { return false; }
