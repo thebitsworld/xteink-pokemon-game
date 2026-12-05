@@ -1578,6 +1578,8 @@ void setup() {
 #endif
 #endif
 
+  // Metalio Plus, USB-C audio builds: a reset during an earbuds session, kept before begin() clears the log ring.
+  plus_usb_audio::captureResetEvidence(static_cast<int>(rawResetReason), resetReasonName(rawResetReason));
   HalSystem::begin();
   // checkPanic() clears the watchdog capture marker after a successful SD
   // dump, so retain the boot classification for the later activity route.

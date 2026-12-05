@@ -65,7 +65,11 @@ void stop();
 void stopNow();
 /** USB Drive takes the port (until its restart): stopNow(), and start() refused from then on. */
 void stopForUsbDrive();
-/** At boot: a boost a reset left on is switched off (charger CTRL3 EN_OTG), charging on. */
+/** At boot, before HalSystem::begin() clears the log ring: when the last reset came in the middle of a session, keeps
+ * what the session left in RTC memory and the last log lines for begin(). */
+void captureResetEvidence(int resetReason, const char* resetName);
+/** At boot (SD card up): a boost a reset left on is switched off (charger CTRL3 EN_OTG), charging on; the reset report
+ * captureResetEvidence() kept goes to /crash_report.txt. */
 void begin();
 
 /** True while PlusAudio's output goes to USB (state Playing). */

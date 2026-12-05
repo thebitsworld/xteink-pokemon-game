@@ -2,11 +2,18 @@
 
 #include <GfxRenderer.h>
 #include <I18n.h>
+#ifndef SIMULATOR
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+#endif
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
 #include "MappedInputManager.h"
+#include "platform/PlusAudio.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
@@ -33,6 +40,43 @@ const char* usbErrorText(plus_usb_audio::Error e) {
     case E::PowerLost: return tr(STR_USBA_ERR_POWERLOST);
     default: return tr(STR_USBA_NOTE);
   }
+}
+// The test tone: two seconds, 440 Hz then 660 Hz, through whatever plusaudio drives now (speaker, Bluetooth headphones
+// or USB-C earbuds). Its own task, so the list keeps answering; one at a time.
+std::atomic<bool> s_tonePlaying{false};
+
+#ifndef SIMULATOR
+void toneTask(void*) {
+  if (plusaudio::open()) {
+    int16_t block[256];
+    const uint32_t total = plusaudio::kRate * 2;
+    float phase = 0;
+    for (uint32_t n = 0; n < total;) {
+      const size_t count = std::min<uint32_t>(256, total - n);
+      for (size_t i = 0; i < count; ++i) {
+        const float hz = n + i < total / 2 ? 440.0f : 660.0f;
+        phase += 2.0f * 3.14159265f * hz / plusaudio::kRate;
+        if (phase > 2.0f * 3.14159265f) phase -= 2.0f * 3.14159265f;
+        block[i] = static_cast<int16_t>(8000.0f * std::sin(phase));
+      }
+      const size_t put = plusaudio::write(block, count, 500);
+      n += count;
+      if (put < count) break;
+    }
+    plusaudio::playFinish(3000);
+    plusaudio::close();
+  }
+  s_tonePlaying.store(false);
+  vTaskDelete(nullptr);
+}
+#endif
+
+void playTestTone() {
+  if (s_tonePlaying.exchange(true)) return;
+#ifndef SIMULATOR
+  if (xTaskCreate(toneTask, "test_tone", 4096, nullptr, 4, nullptr) == pdPASS) return;
+#endif
+  s_tonePlaying.store(false);
 }
 }  // namespace
 
@@ -156,6 +200,8 @@ void PlusHeadsetActivity::rebuildRows() {
     add(RowKind::Speaker, tr(STR_HS_USE_SPEAKER), nullptr, nullptr);
   }
   if (plus_usb_audio::available()) add(RowKind::UsbC, tr(STR_USBA_ROW), usbValue, usbSubtitle);
+  toneShown = s_tonePlaying.load();
+  add(RowKind::TestTone, tr(STR_HS_TEST_TONE), nullptr, toneShown ? tr(STR_HS_TEST_TONE_PLAYING) : nullptr);
   const bool scanning = link == plus_headset::Link::Scanning;
   const char* searchSubtitle = scanning ? tr(STR_HS_SEARCHING)
                                : (searched && foundCount == 0 && link == plus_headset::Link::Ready)
@@ -196,6 +242,9 @@ void PlusHeadsetActivity::activate(const int row) {
       }
       break;
     }
+    case RowKind::TestTone:
+      playTestTone();
+      break;
     case RowKind::Search:
       searched = true;
       plus_usb_audio::stop();  // another output chosen: USB-C earbuds off
@@ -225,7 +274,8 @@ void PlusHeadsetActivity::onRowEvent(const fui::ActionEvent& event, void* user) 
 }
 
 void PlusHeadsetActivity::loop() {
-  if (plus_headset::generation() != seenGeneration || plus_usb_audio::generation() != seenUsbGeneration) {
+  if (plus_headset::generation() != seenGeneration || plus_usb_audio::generation() != seenUsbGeneration ||
+      s_tonePlaying.load() != toneShown) {
     rebuildRows();
     requestUpdate();
   }
