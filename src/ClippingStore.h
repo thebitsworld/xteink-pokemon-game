@@ -166,6 +166,14 @@ class ClippingStore {
 
   static ClippingStore& getInstance() { return instance; }
 
+  // xteink-pokemon: the loaded book, for the notes export (clippings/NotesExport), and a hook it sets that runs after
+  // the shared store (CLIPPINGS) adds, removes or clears clippings.
+  bool isLoaded() const { return loaded; }
+  const std::string& loadedBookPath() const { return bookFilePath; }
+  const std::string& loadedTitle() const { return bookTitle; }
+  const std::string& loadedAuthor() const { return bookAuthor; }
+  static void (*changeHook)(const ClippingStore& store);
+
   bool loadForBook(const std::string& filePath, const std::string& title, const std::string& author,
                    const std::string& bookType);
   void unload();
@@ -173,7 +181,13 @@ class ClippingStore {
   AddResult addClipping(uint16_t spineIndex, uint16_t startPage, uint16_t endPage, uint16_t pageCount,
                         uint16_t startWordIndex, uint16_t endWordIndex, uint16_t wordCount, const char* chapterTitle,
                         uint16_t paragraphIndex, const std::string& text, uint16_t tableSelection,
-                        uint32_t layoutSignature, uint32_t sourceStart = UINT32_MAX, uint32_t sourceEnd = UINT32_MAX);
+                        uint32_t layoutSignature, uint32_t sourceStart = UINT32_MAX, uint32_t sourceEnd = UINT32_MAX,
+                        uint32_t timestamp = 0);
+  // xteink-pokemon: a saved text that is not a selection on the page (an AI answer, a voice-assistant note, a Kindle
+  // clipping): kept at `page` of the spine item for the jump, never painted or matched on the page.
+  // `timestamp` 0 = now.
+  AddResult addNote(uint16_t spineIndex, uint16_t page, uint16_t pageCount, const char* chapterTitle,
+                    const std::string& text, uint32_t timestamp = 0);
   bool removeClippingAt(size_t index);
   bool saveToFile();
   void clearAll();
@@ -250,6 +264,7 @@ class ClippingStore {
     UploadBinding* binding = nullptr;
   };
   bool writeToFile(const Rewrite& rewrite);
+  void notifyChange() const;
 };
 
 inline bool clippingSourceRangeBlocked(const Clipping& clipping) {

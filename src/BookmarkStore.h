@@ -160,11 +160,21 @@ class BookmarkStore {
   // Caller should reserve `out` before calling.
   static bool getAllBookmarkedBooks(std::vector<BookmarkedBookEntry>& out);
 
+  // xteink-pokemon: the loaded book, for the notes export (clippings/NotesExport), and a hook it sets that runs after
+  // the shared store (BOOKMARKS) adds, removes or clears bookmarks.
+  const std::string& loadedBookPath() const { return bookFilePath; }
+  const std::string& loadedBookType() const { return bookType; }
+  const std::string& loadedTitle() const { return bookTitle; }
+  const std::string& loadedAuthor() const { return bookAuthor; }
+  bool isWritable() const { return writable; }
+  static void (*changeHook)(const BookmarkStore& store);
+
  private:
   static BookmarkStore instance;
 
   BookmarkRecords bookmarks;
   std::string bookFilePath;
+  std::string bookType;
   std::string bookTitle;
   std::string bookAuthor;
   std::string storeFilePath;
@@ -175,6 +185,7 @@ class BookmarkStore {
   bool readFromFile();
   bool readFromFile(const std::string& path, BookmarkRecords& out, bool& needsRewrite) const;
   bool writeToFile() const;
+  void notifyChange() const;
 };
 
 #define BOOKMARKS BookmarkStore::getInstance()
