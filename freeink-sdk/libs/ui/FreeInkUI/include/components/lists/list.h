@@ -482,6 +482,14 @@ inline ListRowLayout measureListRow(const DrawTarget &target, AssetResolver *ass
   } else if (listItemHasValueIcon(item)) {
     result.valueWidth = static_cast<int16_t>(item.valueIcon->width);
   }
+  // xteink-pokemon: a long text value ("Default: sync.example.com", "[Set credentials first]") took the whole row and
+  // left its label as "U...". The label keeps its own width up to two fifths of the row; the value is cut instead.
+  if (item.value && !item.toggle && item.label) {
+    const int16_t labelNatural = target.measureText(labelStyle.font, item.label, labelStyle).width;
+    const int16_t labelMin = labelNatural < contentWidth * 2 / 5 ? labelNatural : static_cast<int16_t>(contentWidth * 2 / 5);
+    const int16_t maxValue = static_cast<int16_t>(contentWidth - labelMin - props.valueInset - props.textGap);
+    if (maxValue > 0 && result.valueWidth > maxValue) result.valueWidth = maxValue;
+  }
   const bool hasValueSlot = item.toggle || item.value || listItemHasValueIcon(item);
   if (hasValueSlot)
     result.labelWidth = static_cast<int16_t>(result.labelWidth - result.valueWidth -

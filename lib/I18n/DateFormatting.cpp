@@ -17,6 +17,10 @@ bool formatDateParts(char* buf, const size_t bufSize, const uint16_t year, const
                                              StrId::STR_MONTH_JUL, StrId::STR_MONTH_AUG, StrId::STR_MONTH_SEP,
                                              StrId::STR_MONTH_OCT, StrId::STR_MONTH_NOV, StrId::STR_MONTH_DEC};
   const char separator = numericSeparator == '.' || numericSeparator == '-' ? numericSeparator : '/';
+  // xteink-pokemon: languages that put the day before the month in speech (STR_DATE_DAY_FIRST "1", e.g. Vietnamese:
+  // "04 thg 12, 2026", not "thg 12 04, 2026") turn the two "month day" long formats around.
+  const char* dayFirstFlag = I18N.get(StrId::STR_DATE_DAY_FIRST);
+  const bool dayFirst = dayFirstFlag && dayFirstFlag[0] == '1';
   int length = 0;
   switch (dateFormat) {
     case 1:  // Day month year, long
@@ -38,14 +42,16 @@ bool formatDateParts(char* buf, const size_t bufSize, const uint16_t year, const
       length = std::snprintf(buf, bufSize, "%02u%c%02u", day, separator, month);
       break;
     case 7:  // Month day, long
-      length = std::snprintf(buf, bufSize, "%s %02u", I18N.get(fullMonthNames[month - 1]), day);
+      length = dayFirst ? std::snprintf(buf, bufSize, "%02u %s", day, I18N.get(fullMonthNames[month - 1]))
+                        : std::snprintf(buf, bufSize, "%s %02u", I18N.get(fullMonthNames[month - 1]), day);
       break;
     case 8:  // Day month, long
       length = std::snprintf(buf, bufSize, "%02u %s", day, I18N.get(fullMonthNames[month - 1]));
       break;
     case 0:  // Month day year, long
     default:
-      length = std::snprintf(buf, bufSize, "%s %02u, %u", I18N.get(monthNames[month - 1]), day, year);
+      length = dayFirst ? std::snprintf(buf, bufSize, "%02u %s, %u", day, I18N.get(monthNames[month - 1]), year)
+                        : std::snprintf(buf, bufSize, "%s %02u, %u", I18N.get(monthNames[month - 1]), day, year);
       break;
   }
   return length >= 0 && static_cast<size_t>(length) < bufSize;

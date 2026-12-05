@@ -374,19 +374,47 @@ int tabBar(const GfxRenderer& r, const Theme& t, const Tabs& tabs) {
   const int iconSize = mm(t, 4.2f);
   const int labelH = r.getLineHeight(t.caption.id);
   const int blockH = iconSize + mm(t, 0.6f) + labelH;
+  // Label widths first. The current tab's label is bold where it fits; on the 480 px panels "Pokémon" does not, so
+  // it stays regular (the black cell already marks it) instead of being cut short.
+  Font fonts[TAB_COUNT];
+  int widths[TAB_COUNT];
+  int total = 0;
+  bool crowded = false;
   for (int i = 0; i < TAB_COUNT; ++i) {
-    const int cx = inset + i * cellW;
     const bool sel = i == tabs.selected;
-    // The current tab's label is bold where it fits; on the 480 px panels "Pokémon" does not, so it stays regular
-    // (the black cell already marks it) instead of being cut short.
-    Font f{t.caption.id, sel ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
-    if (sel && textWidth(r, f, tabs.labels[i]) + t.pad > cellW - inset) f.style = EpdFontFamily::REGULAR;
-    const int lw = std::min(textWidth(r, f, tabs.labels[i]), cellW + 2 * inset);
+    fonts[i] = Font{t.caption.id, sel ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
+    if (sel && textWidth(r, fonts[i], tabs.labels[i]) + t.pad > cellW - inset) fonts[i].style = EpdFontFamily::REGULAR;
+    widths[i] = textWidth(r, fonts[i], tabs.labels[i]);
+    total += widths[i];
+    if (widths[i] + t.pad / 2 > cellW) crowded = true;
+  }
+  // xteink-pokemon: longer labels (Vietnamese "Thư viện", "Ứng dụng" at 480 px) ran into each other when each sat in
+  // the middle of its fixed cell. Then the labels share the bar's width with equal gaps between them instead (the
+  // tap targets stay the fixed cells, tabBarCell()).
+  int centres[TAB_COUNT];
+  const int spare = sw - 2 * inset - total;
+  if (crowded && spare > 0) {
+    const int gap = spare / TAB_COUNT;
+    int x = inset + gap / 2;
+    for (int i = 0; i < TAB_COUNT; ++i) {
+      centres[i] = x + widths[i] / 2;
+      x += widths[i] + gap;
+    }
+  } else {
+    for (int i = 0; i < TAB_COUNT; ++i) centres[i] = inset + i * cellW + cellW / 2;
+  }
+  for (int i = 0; i < TAB_COUNT; ++i) {
+    const int cx = centres[i] - cellW / 2;
+    const bool sel = i == tabs.selected;
+    const Font f = fonts[i];
+    const int lw = std::min(widths[i], cellW + 2 * inset);
     if (sel) {
       // White on black: the black cell grows past its slot (into the neighbours' empty margins) when the label is
       // wider, or the label's ends would vanish on the white bar.
       // Some air either side of the label (the pill used to touch "Pokémon" and "Settings").
-      const int fillW = std::min(std::max(cellW - inset, lw + t.pad), cellW + 2 * inset + t.pad / 2);
+      // Crowded labels: the pill hugs its label so it does not reach the neighbours' text.
+      const int fillW = crowded && spare > 0 ? lw + t.pad
+                                             : std::min(std::max(cellW - inset, lw + t.pad), cellW + 2 * inset + t.pad / 2);
       const int fillX = std::max(0, std::min(sw - fillW, cx + (cellW - fillW) / 2));
       roundFill(r, fillX, top + t.border + inset, fillW, t.tabBarH - t.border - 2 * inset, t.radius, true);
     }

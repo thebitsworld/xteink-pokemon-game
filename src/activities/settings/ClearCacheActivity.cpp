@@ -1,5 +1,8 @@
 #include "ClearCacheActivity.h"
 
+#include <string>
+#include <vector>
+
 #include <GfxRenderer.h>
 #include <HalStorage.h>
 #include <I18n.h>
@@ -54,11 +57,33 @@ void ClearCacheActivity::render(RenderLock&&) {
   }
 
   if (state == WARNING) {
-    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 60, tr(STR_CLEAR_CACHE_WARNING_1), true);
-    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 30, tr(STR_CLEAR_CACHE_WARNING_2), true,
-                              EpdFontFamily::BOLD);
-    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 + 10, tr(STR_CLEAR_CACHE_WARNING_3), true);
-    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 + 30, tr(STR_CLEAR_CACHE_WARNING_4), true);
+    // Each warning line wraps to the page (a long translation ran off both sides) and the block is centred a little
+    // above the middle; a gap separates the "progress will be lost" pair from the re-index note.
+    struct Para {
+      const char* text;
+      EpdFontFamily::Style style;
+      int gapBefore;
+    };
+    const Para paras[] = {{tr(STR_CLEAR_CACHE_WARNING_1), EpdFontFamily::REGULAR, 0},
+                          {tr(STR_CLEAR_CACHE_WARNING_2), EpdFontFamily::BOLD, 6},
+                          {tr(STR_CLEAR_CACHE_WARNING_3), EpdFontFamily::REGULAR, 16},
+                          {tr(STR_CLEAR_CACHE_WARNING_4), EpdFontFamily::REGULAR, 0}};
+    const int lineH = renderer.getLineHeight(UI_10_FONT_ID) + 2;
+    const int textWidth = pageWidth - 2 * metrics.contentSidePadding;
+    std::vector<std::string> wrapped[4];
+    int blockH = 0;
+    for (int i = 0; i < 4; ++i) {
+      wrapped[i] = renderer.wrappedText(UI_10_FONT_ID, paras[i].text, textWidth, 4, paras[i].style);
+      blockH += paras[i].gapBefore + static_cast<int>(wrapped[i].size()) * lineH;
+    }
+    int y = pageHeight / 2 - 20 - blockH / 2;
+    for (int i = 0; i < 4; ++i) {
+      y += paras[i].gapBefore;
+      for (const auto& line : wrapped[i]) {
+        renderer.drawCenteredText(UI_10_FONT_ID, y, line.c_str(), true, paras[i].style);
+        y += lineH;
+      }
+    }
 
     if (mappedInput.hasTouch()) {
       const auto actions = touchActionLayout(renderer);
