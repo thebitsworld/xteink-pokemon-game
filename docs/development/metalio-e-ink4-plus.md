@@ -89,6 +89,73 @@ BoardMetalioPlus `test_rtc` covers both.
 two-slots`, over the cable, once). Never write a full flash image or erase flash: NVS holds the panel's
 VCOM calibration.
 
+### Pixel lookup, pixel clock, deep sleep, CPU clock (branch feat/plus-hw, 2026-12-05; nothing tried on a unit)
+
+PLAN items 14-17. Everything that changes the unit's behaviour is off by default: a setting or a build flag.
+
+**Upstream PRs compared (FreeInk SDK #166, CrossPoint #4277, both open 2026-12-03).**
+
+| | FreeInk SDK #166 / CrossPoint #4277 | ours (EpdiyLcd, BoardMetalioPlus) |
+|---|---|---|
+| epdiy | a submodule, Free-Ink/epdiy branch `esp32s31` (2.1.3 + the vendor's S31 port), vendor waveforms through `epd_hl_*` | our own trimmed copy (vendor + mogo LCD path), manufacturer tables E0470 GL16V / GC16 48 |
+| Line queues | 104 rows per producer in internal RAM (vendor 128; the 192-row prefill needs 96) | 344 rows each in PSRAM, prefill 400: a whole frame between the two, so the feeders may lag |
+| Lookup | `EPD_LUT_64K` = an S31 pixel-pair table expanded from the 1K one each phase (~21 us a row against ~37 us; 34 us is a feeder's budget at 20 MHz) | 1K lookup (C stub); the pair lookup now behind `FREEINK_EPDIY_S31_PAIR_LUT=1` |
+| CPU | 320 MHz set once at boot (`setCpuFrequencyMhz(320)` in HalPowerManager::begin): "the producers keep the stream fed only at 320" | 240 MHz (Arduino default); never changed while running unless CPU power saving is on |
+| Fault | a line-stream fault redraws the frame once; still failing, the next frame drives every pixel | the same (N058 push again, then the clean pass), plus the pixel-clock backoff below behind a flag |
+| Sleep | power-off pulses; if they fail, deep sleep woken by EXT1 on GPIO2 after `prepareKeyWake()`, stray wakes sleep again at the top of `setup()` | light-sleep standby, now also a deep-sleep standby (below); no RMT fix in the PRs |
+| Light sleep | "not usable yet": PSRAM frame buffers came back corrupted on IDF 6.1 | works since 30/11 through `lib/hal/S31Sleep.cpp` (the vendor's S31 sleep fixes) |
+| UI scaling (#4277) | CrossPoint's scaled fonts and layouts for the 1216x684 panel | not needed: the Inkdex UI sizes per device (`ink::Theme`, `px()`) |
+
+Brought over: the pair lookup (behind its flag: 64 KB of internal RAM, which the Plus needs for Wi-Fi + TLS, and our
+PSRAM queues already absorb the feeders' lag; the page-turn wipe's stagger runs only on the 1K table, so with the
+flag on the wipe is skipped). Not brought over: 104-row internal queues (ours are in PSRAM on purpose), 320 MHz at
+boot (would need the MSPI handling below for nothing measured; worth a try if `[EPDF]` ever shows underruns again).
+`epd_pair_lookup_selftest()` checks the pair table against the 1K lookup for every pixel pair
+(`freeink-sdk/libs/display/EpdiyLcd/test/host/run.sh`, test_pixel_order).
+
+**Pixel clock backoff (`FREEINK_EPDIY_PCLK_BACKOFF=1`, build flag, default off).** After a scan fault (`[EPDE]`, an
+underrun or a short frame) the push again and the frames after it run at a slower LCD clock, then the clock goes back
+to 20 MHz after a cooldown of 1 min, doubled on each fault (up to 30 min); 50 good frames at 20 MHz forget one step
+(`EpdiyPclkBackoff.h`, host test `test/plus_pclk_backoff`). The idea is mogo-e4p's (20 -> 12 MHz; its licence is
+non-commercial, nothing copied). 12 MHz does not fit our line: CKV is an RMT free run in 0.1 us ticks, and 340 clocks
+at 12 MHz is 28.33 us, so the gate clock would slide every row (LINE_TIMING_MISMATCH); the policy takes the fastest
+clock at or below 3/4 of 20 that keeps whole ticks and a whole 160 MHz divider: 10 MHz (34 us a line). Each phase then
+lasts twice as long, a drive the waveform tables were not timed for - judge the glass on a unit before turning it on
+for everyone. Logged as `[EPDE] pclk 20 -> 10 MHz (backoff level n, cooldown s)`.
+
+**Deep-sleep standby (Settings > System > Device > Standby type: Light sleep / Deep sleep, default Light).** Deep sleep:
+the same parking as the light standby, then `esp_deep_sleep_start()` woken by EXT1 on GPIO2 (any low; GPIO2's RTC
+pull-up kept) or the timer at the "Standby before power off" deadline (none for Never). Every wake is a fresh boot;
+`plusDeepStandbyBoot()` (HalPowerManager::begin, before the panel and the card start) reads the RTC record: Power down
+-> a standby wake (result 1, the book and the glass record come back as after the light standby's restart); the
+deadline -> power-off; anything else (the RTC INT, the accelerometer's INT1 on the same line, a bounce) -> park and
+sleep again (counted as `stray`). A reset that is not a deep-sleep wake ends it as an ordinary boot. The standby report
+line has `deep=2` after one. Desk's battery ticks stay on light sleep. Mikeung/metalio-4plus-firmware (MIT) found that
+after a deep sleep the S31's RMT memory stayed powered down even across chip resets, so CKV (GPIO40) never toggled and
+the panel stayed blank while every draw reported success (their PATCHES.md #35); `rmt_compat.c` now forces it on
+whenever the RMT clock is enabled (`RMT.sys_conf.mem_force_pu`, `HP_SYSTEM.sys_rmt_mem_lp_ctrl` force_ctrl=1 / lp_en=0,
+`peri_mem_clk_force_on.rmt_mem_clk_force_on`), on every boot. To try on a unit: drain over a night against the light
+standby, the wake time (a full boot, ~2-3 s?), the panel after the wake (the RMT fix), that the book and its page come
+back, that stray wakes go back to sleep (report line), and that the deadline powers off.
+
+**CPU power saving (Settings > System > Device > CPU power saving, default off).** The vendor's policy
+(CloudZao/Metalio-E-INK4-Plus v2.0.86 `main/sysmgmt/power/policy/power_policy_cpu.cc`, MIT): three states - critical
+work (display refresh, network, audio) 320 MHz, active (input within 1.5 s) 320, idle 53 MHz in its Normal mode -
+applied through `esp_pm_configure(min = max = target)`. What explains our freeze (240 -> 80 MHz froze the unit 2-4 s
+later, a white screen after raising it again): Arduino's `setCpuFrequencyMhz()` switches only the CPU clock, while
+esp_pm's `do_switch()` also puts the MSPI into its low-speed mode first
+(`esp_clk_utils_mspi_speed_mode_sync_before/after_cpu_freq_switching`). On the S31 the AXI bus follows the CPU clock,
+and below 3/4 of the PSRAM clock / 4 (PSRAM runs at 250 MHz here, so below 188 MHz) MSPI writes overflow: PSRAM - the
+frame buffers and epdiy's line queues - is corrupted. The prebuilt Arduino S31 libraries leave `CONFIG_PM_ENABLE` out,
+so esp_pm itself is unavailable; `s31SetCpuFrequencyMhz()` (HalPowerManager.cpp) makes the same two calls around
+`setCpuFrequencyMhz()`. Differences from the vendor: our normal clock stays 240 (not 320), the idle clock is 80 (not
+53), "idle" is the main loop's existing second without input, critical = a `HalPowerManager::Lock` (every render),
+Wi-Fi, or the speaker/headphones path open (`plusaudio::isOpen()`); at 80 MHz flash and PSRAM run in the low-speed
+mode (20 MHz), so anything that runs in the background then is slow. Pure logic and the MSPI threshold:
+`lib/PlusPower/PlusCpuPolicy.h`, host test `test/plus_cpu_policy`. To try on a unit: turn it on, leave a book idle for
+minutes and page on (the log prints `Plus CPU 80 MHz` / `240 MHz`), then the same with the card busy (library scan),
+read aloud and USB Drive; watch for a freeze or garbage in a page.
+
 ### Read aloud (offline TTS)
 
 Ported from EchoPoint (hva-org/echopoint, `feat/metalio-eink4-plus` a4238f4), Plus only (`-DCROSSINK_TTS=1` in

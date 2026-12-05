@@ -11,6 +11,10 @@
 #include <hal/rmt_ll.h>
 #include <soc/rmt_reg.h>
 #include <soc/rmt_struct.h>
+#if CONFIG_IDF_TARGET_ESP32S31
+#include <esp_rom_sys.h>
+#include <soc/hp_system_struct.h>
+#endif
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
 #include <esp_clk_tree.h>
 // esp-idf-configdep may strip esp_private headers; declare the needed API locally.
@@ -63,6 +67,22 @@ static void rmt_compat_set_periph_clock_enabled(bool enable) {
 #if CONFIG_IDF_TARGET_ESP32S3
     RMT.sys_conf.clk_en = enable;
     RMT.sys_conf.mem_clk_force_on = enable;
+#endif
+#if CONFIG_IDF_TARGET_ESP32S31
+    // xteink-pokemon: keep the RMT memory powered, whatever the PMU last did with it (Mikeung/metalio-4plus-firmware,
+    // MIT, PATCHES.md #35). After a deep sleep the RMT RAM stayed powered down even across a chip reset: CKV's
+    // waveform read back as zeros, the RMT ended at once, CKV (GPIO40) never toggled and the panel stayed blank while
+    // every draw reported success. Forced on whenever the clock is enabled; harmless without a deep sleep.
+    if (enable) {
+        RMT.sys_conf.mem_force_pd = 0;
+        RMT.sys_conf.mem_force_pu = 1;
+        HP_SYSTEM.sys_rmt_mem_lp_ctrl.sys_rmt_mem_lp_force_ctrl = 1;
+        HP_SYSTEM.sys_rmt_mem_lp_ctrl.sys_rmt_mem_lp_en = 0;
+        HP_SYSTEM.peri_mem_clk_force_on.rmt_mem_clk_force_on = 1;
+        esp_rom_delay_us(10);
+    } else {
+        RMT.sys_conf.mem_force_pu = 0;
+    }
 #endif
 #else
     rmt_ll_enable_periph_clock(&RMT, enable);
