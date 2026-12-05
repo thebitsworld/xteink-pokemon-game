@@ -3,6 +3,7 @@
 ### New
 
 - **Audiobooks on the Metalio Plus** (Apps → Audiobooks): put each book in its own folder under `/audiobooks` on the card, one MP3 per chapter. Chapter skips, ±30 s, speed 0.8–2×, a sleep timer, and your place kept per book; through the speaker or Bluetooth headphones. Listening counts as reading time, for your stats, streak and Pokémon. Press Power while it plays to lock the screen and keep listening.
+- **Page turn animation on the Metalio Plus** (Settings → Reader → Page turn animation, on by default): the new page sweeps in from the right on a forward turn and from the left on a turn back. The page ends exactly as before, just as even; a turn takes about a quarter of a second longer.
 
 ### Fixed
 
