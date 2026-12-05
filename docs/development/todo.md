@@ -31,9 +31,9 @@ default) and re-enter Wi-Fi first.
       timer, speed, ID3 titles and covers, places kept.
 - [ ] USB-C earbuds / DACs (Settings > Sound output): in this order - 5 V on the port with a meter, enumeration,
       sound. The charger's OTG exception is in use here (docs: metalio-e-ink4-plus.md "USB-C earbuds").
-- [ ] Battery page (Settings > System > Device > Battery): check DesignCapacity (TI default 3000 vs the real cell),
+- [ ] Battery page (Settings > System > Device > Battery): opens on the unit (owner, 2026-12-05: 1835 mAh, 4.3 V).
+      Still to check: which line read 1835 and the DesignCapacity it shows (TI default 3000 vs the real cell),
       charging state with and without a cable.
-- [ ] Page-turn wipe (Settings > Reader > Page animation): judge the look and the ~0.26 s it adds per turn.
 - [ ] Voice assistant tools (look up a word, Pomodoro, list / open books) in a real session (xiaozhi, Gemini Live,
       ChatGPT Realtime).
 - [ ] Reworked Ask AI (also X4 Pro): recap, ask about the page, translate the page, vocabulary, who/what, meaning
@@ -83,7 +83,6 @@ default) and re-enter Wi-Fi first.
 
 - [ ] A translation mechanism for Lua apps (owner, 2026-12-04: app strings stay English for now).
 - [ ] Themes: Inkdex token variants, SD-card themes or own layouts (owner, 2026-12-04: not wanted now).
-- [ ] Plugins off on the X3 (~85 KB) (owner, 2026-12-04: not wanted now).
 - [ ] Old-style leftovers: the reader's sliders (spacing, margins), the reader's status bar, small spacing items in
       [ui-audit-2026-12.md](ui-audit-2026-12.md).
 - [ ] Remote branches not merged: feat/pokemon-lazy-ram, feat/reader-speed-1, fix/x3-ota - keep or delete.
@@ -91,7 +90,7 @@ default) and re-enter Wi-Fi first.
 ## Done recently (2026-12-05, on main, not released)
 
 - Plus: MP3 audiobooks (background play, lock screen, ID3, no Pokemon credit - owner: listening could be used to
-  cheat); battery page, read-only; page-turn wipe; USB-C earbuds through the charger's OTG boost (owner's one
+  cheat); battery page, read-only; page-turn wipe (owner on the unit: fine); USB-C earbuds through the charger's OTG boost (owner's one
   charger exception); voice assistant tools.
 - Ask AI in the reader reworked: recap the story so far (spoiler-free), ask about this page, translate this page,
   vocabulary, explain / translate a passage, who or what is this, meaning in this sentence, save an answer to notes.
@@ -115,3 +114,4 @@ default) and re-enter Wi-Fi first.
 - Refresh modes Clear / Balanced / Fast on the Plus.
 - Vietnamese legacy TXT encodings (TCVN3, VNI, Windows-1258).
 - Faster Lua drawing.
+- Plugins off on the X3 (~85 KB).
