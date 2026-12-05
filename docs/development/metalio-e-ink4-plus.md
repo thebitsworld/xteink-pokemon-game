@@ -717,6 +717,15 @@ animation (`plusPageAnimation`, Plus only, default on).
   then "CONNECT SUCCESS" and the same music commands - and no clock. So the link to want is the one the chip makes for
   AT+CONNECT; its own relink links but never streamed here. PlusHeadset does the opposite today (waits for the relink
   instead of sending AT+CONNECT), and its rounds' AT+CONNECT after a power reset ended in CONNECT TIMEOUT.
+  Changed that way the same night (plus-test-answered, our NVS restored): only a link the chip answers AT+CONNECT
+  for ("CONNECTING") gets the music commands; a link it makes by itself, or an AT+CONNECT unanswered after 4 s, starts
+  a round = EchoPoint's step 2 (AT+TX=1, AT+MODE=2 again, AT+CONNECT; no power reset, ~5 s a round), 5 rounds. On the
+  unit, earbuds worn: boot reconnect, 6 AT+CONNECT, none answered. `CMD:BTHS CONNECT`: the first AT+CONNECT was
+  answered ("RECONNECT DEVICE NAME:" 0.5 s before it, then "CONNECTING" and "CONNECT SUCCESS" together, AT+BTSCO=0 +
+  AT+PP=1, "DISC SCO", "SLC CONNECT SUCCESS") and still no clock in 8 s, nor after two more AT+PP=1; the 5 rounds after
+  it: 3 unanswered, 2 chip relinks (dropped). So "CONNECTING" alone does not mean a stream: 1 answered link in 12 tries
+  here, and it did not play. EchoPoint probes the clock by writing I2S frames and never sends a lone AT+PP=1 (it
+  toggles); ours counts BCLK edges and sends AT+PP=1 again after 8 s.
 - **The S31's own Bluetooth** has BR/EDR and LE Audio in silicon (esp-idf `soc_caps.h` for esp32s31), but the prebuilt
   Arduino libs enable NimBLE only; A2DP there means a framework rebuild (Bluedroid) and much internal RAM. Not pursued.
 - **USB-C audio (built 2026-12-05, branch feat/usb-audio, not yet tried on a unit).** See "USB-C earbuds" below.
