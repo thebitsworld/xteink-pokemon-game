@@ -40,6 +40,16 @@ void epd_build_1ppB_lut_1k(uint8_t* lut, const EpdWaveformPhases* phases, int fr
 /// the same bit pairs. Allocates ~1 KB briefly.
 bool epd_pixel_order_selftest(void);
 
+#if defined(CONFIG_IDF_TARGET_ESP32S31)
+// xteink-pokemon: the S31 pixel-pair lookup (lut.c, selected by a 64K LUT). The expansion turns a 1K table built by
+// epd_build_1ppB_lut_1k (in the first 1 KB of `lut`) into the 64K pair table in place.
+void epd_expand_1k_to_pairs_s31(uint8_t* lut);
+void epd_calc_epd_input_1ppB_pairs_s31(const uint32_t* ld, uint8_t* epd_input, const uint8_t* conversion_lut,
+                                       uint32_t epd_width);
+/// True when the pair lookup gives the same output as the 1K lookup for every pixel pair. Allocates 65 KB briefly.
+bool epd_pair_lookup_selftest(void);
+#endif
+
 /**
  * Apply a mask to a line buffer.
  * `len` must be divisible by 4.
