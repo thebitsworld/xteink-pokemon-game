@@ -168,6 +168,14 @@ bool acceptGameBoyRom(const char* name, const bool isDir) {
          FsHelpers::checkFileExtension(std::string_view{name}, ".gbc");
 }
 
+// Folders and .txt files, for Mode::PickTextFile (a Kindle "My Clippings.txt" to import).
+bool acceptTextFile(const char* name, const bool isDir) {
+  if (isMacOSMetadataEntry(name) || isWindowsMetadataEntry(name) || (!SETTINGS.showHiddenFiles && name[0] == '.')) {
+    return false;
+  }
+  return isDir || FsHelpers::checkFileExtension(std::string_view{name}, ".txt");
+}
+
 bool acceptDirectory(const char* name, const bool isDir) {
   return isDir && !isMacOSMetadataEntry(name) && !isWindowsMetadataEntry(name) &&
          (SETTINGS.showHiddenFiles || name[0] != '.');
@@ -259,6 +267,7 @@ bool FileBrowserActivity::loadFilesIntoVector(size_t cap, bool& overflow) {
   const auto accept = mode == Mode::PickFirmware     ? acceptFirmware
                      : mode == Mode::PickDirectory  ? acceptDirectory
                      : mode == Mode::PickGameBoyRom ? acceptGameBoyRom
+                     : mode == Mode::PickTextFile   ? acceptTextFile
                                                     : acceptCommon;
 
   files.reserve(std::min<size_t>(cap, INDEX_THRESHOLD));
@@ -362,6 +371,7 @@ void FileBrowserActivity::loadFilesLocked() {
     const auto accept = mode == Mode::PickFirmware     ? acceptFirmware
                        : mode == Mode::PickDirectory  ? acceptDirectory
                        : mode == Mode::PickGameBoyRom ? acceptGameBoyRom
+                       : mode == Mode::PickTextFile   ? acceptTextFile
                                                       : acceptCommon;
     if (fileIndex->open(basepath.c_str(), accept)) {
       usingIndex = true;
@@ -1221,7 +1231,7 @@ void FileBrowserActivity::activateSelected() {
   const bool isDirectory = (entry.back() == '/');
 
   // Firmware and ROM pickers: select file -> return path; navigate into directories normally.
-  if ((mode == Mode::PickFirmware || mode == Mode::PickGameBoyRom) && !isDirectory) {
+  if ((mode == Mode::PickFirmware || mode == Mode::PickGameBoyRom || mode == Mode::PickTextFile) && !isDirectory) {
     std::string cleanBasePath = basepath;
     if (cleanBasePath.back() != '/') cleanBasePath += "/";
     ActivityResult res{FilePathResult{cleanBasePath + entry}};
@@ -1707,6 +1717,7 @@ void FileBrowserActivity::render(RenderLock&&) {
   std::string folderName =
       mode == Mode::PickFirmware     ? std::string(tr(STR_SELECT_FIRMWARE_FILE))
       : mode == Mode::PickGameBoyRom ? std::string(tr(STR_SELECT_GAME_ROM))
+      : mode == Mode::PickTextFile   ? std::string(tr(STR_NOTEFILES_IMPORT_KINDLE))
           : (mode == Mode::PickDirectory
                  ? std::string(tr(STR_SELECT_FOLDER))
                  : ((basepath == "/") ? std::string(tr(STR_SD_CARD)) : basepath.substr(basepath.rfind('/') + 1)));
@@ -1737,7 +1748,8 @@ void FileBrowserActivity::render(RenderLock&&) {
                                            : mappedInput.withBackArrow(tr(STR_BACK));
   // In PickFirmware mode, Confirm on a .bin returns the path to the caller (not "open"); show
   // STR_SELECT instead. Directories in the same picker still descend, so keep STR_OPEN there.
-  const bool selectingFirmwareFile = (mode == Mode::PickFirmware || mode == Mode::PickGameBoyRom) &&
+  const bool selectingFirmwareFile =
+      (mode == Mode::PickFirmware || mode == Mode::PickGameBoyRom || mode == Mode::PickTextFile) &&
                                      visibleEntries > 0 && std::string(entryNameAt(selectorIndex)).back() != '/';
   const char* confirmLabel = visibleEntries == 0 ? "" : (selectingFirmwareFile ? tr(STR_SELECT) : tr(STR_OPEN));
   const auto labels = mappedInput.mapLabels(

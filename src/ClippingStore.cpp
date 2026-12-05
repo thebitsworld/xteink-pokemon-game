@@ -262,7 +262,8 @@ ClippingStore::AddResult ClippingStore::addClipping(const uint16_t spineIndex, c
                                                     const uint16_t wordCount, const char* chapterTitle,
                                                     const uint16_t paragraphIndex, const std::string& text,
                                                     const uint16_t tableSelection, const uint32_t layoutSignature,
-                                                    const uint32_t sourceStart, const uint32_t sourceEnd) {
+                                                    const uint32_t sourceStart, const uint32_t sourceEnd,
+                                                    const uint32_t timestamp) {
   if (!loaded) {
     LOG_ERR("CLIP", "Cannot add clipping after failed load");
     return AddResult::SaveFailed;
@@ -281,7 +282,7 @@ ClippingStore::AddResult ClippingStore::addClipping(const uint16_t spineIndex, c
   clipping.endWordIndex = endWordIndex;
   clipping.wordCount = wordCount;
   clipping.paragraphIndex = paragraphIndex;
-  clipping.timestamp = creationTimeUtc();
+  clipping.timestamp = timestamp ? timestamp : creationTimeUtc();
   clipping.layoutSignature = layoutSignature;
   if ((sourceStart < sourceEnd && sourceEnd != UINT32_MAX) || (sourceStart == UINT32_MAX && sourceEnd == 0)) {
     clipping.sourceStart = sourceStart;
@@ -304,7 +305,22 @@ ClippingStore::AddResult ClippingStore::addClipping(const uint16_t spineIndex, c
   }
   dirty = false;
   pendingSync.mark(bookFilePath, SyncPending::CLIPPINGS_BIT);
+  notifyChange();
   return AddResult::Added;
+}
+
+ClippingStore::AddResult ClippingStore::addNote(const uint16_t spineIndex, const uint16_t page,
+                                                const uint16_t pageCount, const char* chapterTitle,
+                                                const std::string& text, const uint32_t timestamp) {
+  // No word range and a blocked source range: the reader neither paints nor searches for it.
+  return addClipping(spineIndex, page, page, pageCount, 0, 0, 0, chapterTitle, UINT16_MAX, text, UINT16_MAX, 0,
+                     UINT32_MAX, 0, timestamp);
+}
+
+void (*ClippingStore::changeHook)(const ClippingStore&) = nullptr;
+
+void ClippingStore::notifyChange() const {
+  if (this == &instance && changeHook) changeHook(*this);
 }
 
 bool ClippingStore::removeClippingAt(const size_t index) {
@@ -331,6 +347,7 @@ bool ClippingStore::removeClippingAt(const size_t index) {
     return false;
   }
   pendingSync.mark(bookFilePath, SyncPending::CLIPPINGS_BIT);
+  notifyChange();
   return true;
 }
 
@@ -499,6 +516,7 @@ void ClippingStore::clearAll() {
     return;
   }
   pendingSync.mark(bookFilePath, SyncPending::CLIPPINGS_BIT);
+  notifyChange();
 }
 
 bool ClippingStore::readFromFile(const std::string& path, ClippingRecords& out, const size_t onlyIndex,

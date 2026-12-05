@@ -1,5 +1,6 @@
 #include "SavedItemsHomeActivity.h"
 
+#include <Arduino.h>
 #include <Epub.h>
 #include <GfxRenderer.h>
 #include <I18n.h>
@@ -15,9 +16,11 @@
 #include "ClippingStore.h"
 #include "CrossPointState.h"
 #include "FileBrowserActionActivity.h"
+#include "FileBrowserActivity.h"
 #include "FilenameFontSystem.h"
 #include "MappedInputManager.h"
 #include "activities/util/ConfirmationActivity.h"
+#include "clippings/NotesExport.h"
 #include "components/CompactHeader.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
@@ -99,11 +102,8 @@ void SavedItemsHomeActivity::reloadSavedBooks() {
     if (entry.bookTitle.empty()) entry.bookTitle = entry.bookPath.substr(entry.bookPath.find_last_of('/') + 1);
   }
 
-  if (books.empty()) {
-    selectedIndex = 0;
-  } else if (selectedIndex >= static_cast<int>(books.size())) {
-    selectedIndex = static_cast<int>(books.size()) - 1;
-  }
+  if (selectedIndex >= rowCount()) selectedIndex = rowCount() - 1;
+  if (selectedIndex < 0) selectedIndex = 0;
 }
 
 void SavedItemsHomeActivity::onEnter() {
@@ -138,7 +138,8 @@ void SavedItemsHomeActivity::loop() {
     return;
   }
 
-  if (!books.empty() && !longPressOpenHandled && mappedInput.isPressed(MappedInputManager::Button::Confirm) &&
+  if (selectedIndex < static_cast<int>(books.size()) && !longPressOpenHandled &&
+      mappedInput.isPressed(MappedInputManager::Button::Confirm) &&
       mappedInput.getHeldTime() >= SAVED_ITEM_DELETE_HOLD_MS) {
     longPressOpenHandled = true;
     showSavedBookActionMenu(selectedIndex, true);
@@ -150,13 +151,11 @@ void SavedItemsHomeActivity::loop() {
       longPressOpenHandled = false;
       return;
     }
-    if (!books.empty() && selectedIndex >= 0 && selectedIndex < static_cast<int>(books.size())) {
-      openSavedItems(selectedIndex);
-    }
+    if (selectedIndex >= 0 && selectedIndex < rowCount()) activateRow(selectedIndex);
     return;
   }
 
-  const int listSize = static_cast<int>(books.size());
+  const int listSize = rowCount();
   if (listSize == 0) return;
 
   if (uiReady) {
@@ -198,15 +197,16 @@ void SavedItemsHomeActivity::loop() {
 
 void SavedItemsHomeActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
   auto* self = static_cast<SavedItemsHomeActivity*>(user);
-  if (event.value < 0 || event.value >= static_cast<int16_t>(self->books.size())) return;
+  if (event.value < 0 || event.value >= static_cast<int16_t>(self->rowCount())) return;
   self->selectedIndex = event.value;
-  if (event.longPress) {
+  const bool bookRow = event.value < static_cast<int16_t>(self->books.size());
+  if (event.longPress && bookRow) {
     self->app.clearTapFlash();
     self->showSavedBookActionMenu(self->selectedIndex, false);
     return;
   }
   self->app.clearTapFlash();
-  self->openSavedItems(self->selectedIndex);
+  self->activateRow(self->selectedIndex);
 }
 
 void SavedItemsHomeActivity::listScreen(UiApp::ScreenType& screen, void* user) {
@@ -219,17 +219,24 @@ void SavedItemsHomeActivity::buildListScreen(UiApp::ScreenType& screen) {
                      fui::Insets{static_cast<int16_t>(CompactHeader::contentTop(renderer)), 0,
                                  static_cast<int16_t>(UITheme::getButtonHintsReserve(renderer)), 0});
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
-  if (books.empty()) {
-    screen.centeredText(tr(STR_NO_BOOKMARKS), screen.theme().bodyText);
-    return;
-  }
   std::vector<fui::ListItem> items;
-  items.reserve(books.size());
+  items.reserve(rowCount());
   for (size_t i = 0; i < books.size(); ++i) {
     fui::ListItem item;
     item.label = books[i].bookTitle.c_str();
     if (!books[i].bookAuthor.empty()) item.subtitle = books[i].bookAuthor.c_str();
     item.actionValue = static_cast<int16_t>(i);
+    items.push_back(item);
+  }
+  {
+    fui::ListItem item;
+    item.label = tr(STR_NOTEFILES_EXPORT_ALL);
+    item.subtitle = books.empty() ? tr(STR_NO_BOOKMARKS) : notesexport::NOTES_DIR;
+    item.actionValue = static_cast<int16_t>(books.size());
+    items.push_back(item);
+    item.label = tr(STR_NOTEFILES_IMPORT_KINDLE);
+    item.subtitle = "My Clippings.txt";
+    item.actionValue = static_cast<int16_t>(books.size() + 1);
     items.push_back(item);
   }
   FilenameUiFontScope fonts(uiTarget, renderer);
@@ -244,7 +251,7 @@ void SavedItemsHomeActivity::buildListScreen(UiApp::ScreenType& screen) {
   const fui::Rect bounds = screen.body();
   const auto rows = configureUiList(props, screen.theme(), bounds, UiListRowType::WithSubtitle);
   visibleRows = rows > 0 ? rows : 1;
-  topIndex = scrollListBy(topIndex, 0, visibleRows, static_cast<int>(books.size()));
+  topIndex = scrollListBy(topIndex, 0, visibleRows, rowCount());
   props.topIndex = static_cast<uint16_t>(topIndex);
   screen.list(props);
 }
@@ -428,4 +435,82 @@ void SavedItemsHomeActivity::openClippingList(const SavedBookEntry& entry) {
                              requestUpdate();
                            }
                          });
+}
+
+void SavedItemsHomeActivity::activateRow(const int row) {
+  const int bookCount = static_cast<int>(books.size());
+  if (row < bookCount) {
+    openSavedItems(row);
+  } else if (row == bookCount) {
+    exportAllNotes();
+  } else if (row == bookCount + 1) {
+    chooseKindleImport();
+  }
+}
+
+void SavedItemsHomeActivity::showResult(const char* message, const char* detail) {
+  {
+    RenderLock lock(*this);
+    BookActions::drawToast(renderer, message, detail);
+  }
+  delay(detail ? 2500 : 1500);
+  requestUpdate();
+}
+
+void SavedItemsHomeActivity::exportAllNotes() {
+  {
+    RenderLock lock(*this);
+    BookActions::drawToast(renderer, tr(STR_NOTEFILES_EXPORTING));
+  }
+  const auto result = notesexport::exportAll();
+  char detail[64];
+  snprintf(detail, sizeof(detail), tr(STR_NOTEFILES_EXPORTED), result.books, notesexport::NOTES_DIR);
+  showResult(result.failed > 0 ? tr(STR_NOTEFILES_EXPORT_FAILED) : tr(STR_NOTEFILES_EXPORT_ALL), detail);
+}
+
+void SavedItemsHomeActivity::chooseKindleImport() {
+  const std::string onCard = notesexport::findKindleClippingsFile();
+  std::vector<FileBrowserActionActivity::MenuItem> items;
+  items.reserve(2);
+  if (!onCard.empty()) items.push_back({FileBrowserAction::ImportKindleOnCard, StrId::STR_NOTEFILES_IMPORT_ON_CARD});
+  items.push_back({FileBrowserAction::ImportKindleChooseFile, StrId::STR_NOTEFILES_IMPORT_CHOOSE_FILE});
+  startActivityForResult(
+      std::make_unique<FileBrowserActionActivity>(renderer, mappedInput, tr(STR_NOTEFILES_IMPORT_KINDLE), std::move(items)),
+      [this, onCard](const ActivityResult& result) {
+        const auto* actionResult = std::get_if<FileBrowserActionResult>(&result.data);
+        if (result.isCancelled || !actionResult) {
+          requestUpdate();
+          return;
+        }
+        if (static_cast<FileBrowserAction>(actionResult->action) == FileBrowserAction::ImportKindleOnCard) {
+          importKindle(onCard);
+          return;
+        }
+        startActivityForResult(
+            std::make_unique<FileBrowserActivity>(renderer, mappedInput, "/", FileBrowserActivity::Mode::PickTextFile),
+            [this](const ActivityResult& picked) {
+              const auto* file = std::get_if<FilePathResult>(&picked.data);
+              if (!picked.isCancelled && file && !file->path.empty()) {
+                importKindle(file->path);
+                return;
+              }
+              requestUpdate();
+            });
+      });
+}
+
+void SavedItemsHomeActivity::importKindle(const std::string& path) {
+  {
+    RenderLock lock(*this);
+    BookActions::drawToast(renderer, tr(STR_NOTEFILES_IMPORTING));
+  }
+  const auto result = notesexport::importKindle(path);
+  reloadSavedBooks();
+  if (!result.opened) {
+    showResult(tr(STR_NOTEFILES_IMPORT_NO_FILE));
+    return;
+  }
+  char detail[120];
+  snprintf(detail, sizeof(detail), tr(STR_NOTEFILES_IMPORT_RESULT), result.added, result.duplicates, result.unmatchedBooks);
+  showResult(tr(STR_NOTEFILES_IMPORT_KINDLE), detail);
 }

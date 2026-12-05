@@ -92,7 +92,25 @@ void BookStatsActivity::loadDailySummary() {
   }
 
   dailySummary = DailyReadingStats::summarize(readingStatsDayIndex(now.date));
+  recentLastDay = readingStatsDayIndex(now.date);
+  hasRecentDays = true;
+  DailyReadingStats::secondsForDays(recentLastDay, DailyReadingStats::RECENT_DAYS, recentDays);
 }
+
+int BookStatsActivity::pageNumber() const {
+  switch (page) {
+    case Page::PerBook:
+      return 0;
+    case Page::ThisDevice:
+      return 1;
+    case Page::RecentDays:
+      return 2;
+    default:
+      return hasRecentDays ? 3 : 2;
+  }
+}
+
+int BookStatsActivity::pageTotal() const { return 2 + (hasRecentDays ? 1 : 0) + (showAllDevicesStats ? 1 : 0); }
 
 void BookStatsActivity::saveStats() {
   if (!didChangeStats || !hasEditableBook()) {
@@ -337,7 +355,13 @@ bool BookStatsActivity::showNextStatsPage() {
     return true;
   }
 
-  if (page == Page::ThisDevice && showAllDevicesStats) {
+  if (page == Page::ThisDevice && hasRecentDays) {
+    page = Page::RecentDays;
+    requestUpdate();
+    return true;
+  }
+
+  if ((page == Page::ThisDevice || page == Page::RecentDays) && showAllDevicesStats) {
     page = Page::AllDevices;
     requestUpdate();
     return true;
@@ -348,6 +372,12 @@ bool BookStatsActivity::showNextStatsPage() {
 
 bool BookStatsActivity::showPreviousStatsPage() {
   if (page == Page::AllDevices) {
+    page = hasRecentDays ? Page::RecentDays : Page::ThisDevice;
+    requestUpdate();
+    return true;
+  }
+
+  if (page == Page::RecentDays) {
     page = Page::ThisDevice;
     requestUpdate();
     return true;
@@ -562,7 +592,7 @@ void BookStatsActivity::loop() {
     return;
   }
 
-  if (page == Page::ThisDevice && showAllDevicesStats && downOrRightPressed) {
+  if ((page == Page::ThisDevice || page == Page::RecentDays) && downOrRightPressed) {
     showNextStatsPage();
   }
 }
@@ -585,6 +615,10 @@ void BookStatsActivity::render(RenderLock&&) {
       renderGlobalStatsPage(renderer, &mappedInput, tr(STR_STATS_THIS_DEVICE_SCREEN), globalStats, true,
                             showAllDevicesStats, &dailySummary, canSyncReadingStats());
       break;
+    case Page::RecentDays:
+      renderRecentDaysPage(renderer, &mappedInput, recentDays, DailyReadingStats::RECENT_DAYS, recentLastDay, true,
+                           showAllDevicesStats);
+      break;
     case Page::AllDevices:
       renderGlobalStatsPage(renderer, &mappedInput, tr(STR_STATS_ALL_DEVICES_SCREEN), allDevicesStats, true, false);
       break;
@@ -593,7 +627,7 @@ void BookStatsActivity::render(RenderLock&&) {
       break;
   }
   if (page != Page::EditDates) {
-    drawPageIndicators(renderer, static_cast<int>(page), showAllDevicesStats ? 3 : 2);
+    drawPageIndicators(renderer, pageNumber(), pageTotal());
   }
   renderer.displayBuffer();
 }

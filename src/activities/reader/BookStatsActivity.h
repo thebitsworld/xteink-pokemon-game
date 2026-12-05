@@ -10,7 +10,7 @@
 #include "GlobalReadingStats.h"
 
 class BookStatsActivity final : public Activity {
-  enum class Page : uint8_t { PerBook, ThisDevice, AllDevices, EditDates };
+  enum class Page : uint8_t { PerBook, ThisDevice, RecentDays, AllDevices, EditDates };
 
   std::string bookTitle;
   std::string bookCachePath;
@@ -20,6 +20,12 @@ class BookStatsActivity final : public Activity {
   GlobalReadingStats globalStats;
   GlobalReadingStats allDevicesStats;
   DailyReadingStats::Summary dailySummary;
+  // xteink-pokemon (PLAN 33): the "Last 30 Days" page after "This Device" (readers with a clock).
+  uint32_t recentDays[DailyReadingStats::RECENT_DAYS]{};
+  uint32_t recentLastDay = 0;
+  bool hasRecentDays = false;
+  int pageNumber() const;
+  int pageTotal() const;
   bool showAllDevicesStats = false;
   bool returnToHomeOnExit = false;
   float progressPercent = -1.0f;

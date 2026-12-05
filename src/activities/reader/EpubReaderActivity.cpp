@@ -9850,6 +9850,9 @@ void EpubReaderActivity::askAi(const int task, const std::string& selection, con
     note.author = place.author;
     note.chapter = place.chapter;
     note.page = page + 1;
+    note.path = epub ? epub->getPath() : std::string();
+    note.spine = currentSpineIndex;
+    note.pageCount = section ? section->pageCount : 0;
     // The note's heading: what was asked ("Who or what is this?: the fox", "Ask about this page: why ...").
     note.heading = std::string(tr(STR_ASK_AI)) + " - " + AiTaskName(aiTask);
     if (aiTask == AiTask::kTranslate && selection.empty()) note.heading = tr(STR_AI_TRANSLATE_PAGE);
@@ -9911,6 +9914,8 @@ void EpubReaderActivity::openAiAssistant(const std::string& selection) {
       context.author = epub->getAuthor();
       const int tocIndex = epub->getTocIndexForSpineIndex(currentSpineIndex);
       if (tocIndex >= 0) context.chapter = epub->getTocItem(tocIndex).title;
+      context.path = epub->getPath();  // for add_note: the note joins this book's clippings
+      context.spine = currentSpineIndex;
     }
     context.page = section ? section->currentPage + 1 : 0;
     context.pageText = sectionPageText(section ? section->currentPage : -1);

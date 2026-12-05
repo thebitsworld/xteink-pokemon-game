@@ -21,7 +21,7 @@ class FileBrowserActivity final : public Activity {
  public:
   // Picker modes return their selected path via ActivityResult.
   // PickGameBoyRom lists folders and Game Boy ROMs only (Applications > Game Boy).
-  enum class Mode { Books, PickFirmware, PickDirectory, PickGameBoyRom };
+  enum class Mode { Books, PickFirmware, PickDirectory, PickGameBoyRom, PickTextFile };
 
  private:
   // FreeInkApp hosts the file list (themed rows, icons, touch routing); the
