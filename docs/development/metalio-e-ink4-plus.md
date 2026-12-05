@@ -145,6 +145,8 @@ and register map were read and nothing was copied; its `uac2_host` is MIT but no
   Every write goes through BoardMetalioPlus `chargerOtgWrite` (whitelist check, read-modify-write of the masked bits,
   read back). On: charging/HIZ/watchdog off, limits, EN_OTG, 30 ms, then EN_OTG read back and VBUS_STAT 7 (or 0),
   else rolled back. Off: EN_OTG off first, the saved limits, HIZ/watchdog as saved, charging on. Refused (screen:
+  Owner (2026-12-05): HIZ and the I2C watchdog off while it plays are approved as part of the exception (without
+  them the charger could reset and cut the boost mid-play); both are restored when it stops.
   "Unplug the charger or PC cable first") when VBUS_STAT reads an input, the gauge reads charge current (VBUS_STAT
   reads 0 with a cable in on the Plus), or the USB-Serial/JTAG sees a PC; while it runs the charger and gauge are
   polled every second and a cable or charge current ends it. A boost found on at boot (reset during a session) is
