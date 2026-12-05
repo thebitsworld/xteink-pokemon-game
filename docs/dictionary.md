@@ -53,7 +53,10 @@ lookup, the reader can try preparing it again next time.
 
 ## Looking Up a Word
 
-The **Look Up Word** option in the reader menu is only visible when a dictionary is active.
+The **Look Up Word** option is always in the reader menu. Without an active dictionary, choosing it (from the menu,
+a shortcut, or the touch toolbar) shows where to get one: **No dictionary installed** (copy a StarDict folder into
+`/dictionaries` on the SD card) or, when the card has dictionaries but this book has none chosen, **No dictionary
+set** (choose one in the reader menu: **Settings > Book Dictionary**).
 
 ### Buttons
 
@@ -75,7 +78,8 @@ Drag either selection handle to adjust the highlighted range. To select a phrase
 keep holding after selection opens, drag to the last word, then lift your
 finger. Hold on the page's final word for about one second to continue onto
 the next page. You do not need to open the reader menu first. **Clip**
-is available without a dictionary; **Look Up** is disabled until one is active.
+is available without a dictionary; **Look Up** stays on the toolbar and, until a
+dictionary is active, says where to install or choose one.
 The toolbar sits near the selection and hides while you drag. Press **Back** to clear the range,
 or tap outside the selection and toolbar to return to reading.
 
