@@ -12,6 +12,7 @@
 
 ### Fixed
 
+- Metalio Plus: with **Sleep opens Desk** on, the power button opens Desk on battery too, in its battery saver (the clock moves every minute, only the digits change; a short press brings the full Desk back, a hold powers off). It used to sleep instead. A cable on a full battery now counts as plugged in.
 - Metalio Plus: the charging sign in the reader's status bar shows while charging even when the charger chip does not report the cable.
 - Vietnamese on the 480 px readers: the tab bar's labels no longer run into each other, and the first-partner prompt stays on one line.
 - Dates in Vietnamese read day first ("04 thg 12, 2026").
