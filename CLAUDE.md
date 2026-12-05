@@ -30,24 +30,17 @@ is in git history (before 2026-10-08).
   (04055852c): Vietnamese tab labels spread evenly, starter prompt, day-first dates (STR_DATE_DAY_FIRST), FreeInkUI
   list values no longer squeeze labels (SDK edit), clear-cache text wraps. Local merged branches and worktrees removed;
   4 merged remote branches wait for the owner's OK to delete. FONTS_REPO_TOKEN added by the owner.
-- FIXED 2026-12-05 (branch fix/plus-bt-headphones-audio, faaf18326, not merged, test build on the owner's Plus):
-  Bluetooth headphones were silent ("Speaker not available") because the BH1098G (V1.00) drives NO I2S clock in
-  mode 2 - measured with `CMD:AUDIO PINS` (BCLK/WS still, they fall low under an ESP pull-down). PlusAudio now makes
-  the ESP the I2S master in mode 2 at 48 kHz (`s_headset_rate`, `CMD:AUDIO RATE`; at 16 kHz the chip played it
-  "fast-forwarded"), stretching the 16 kHz queue linearly (`FillTxResampled`); PlusHeadset closes the stream before
-  every mode command (`plusaudio::releaseForModeSwitch`, GPIO42/43 back to inputs) so both never drive the clock.
-  Music commands as the vendor: AT+BTSCO=0, 200 ms, AT+PP=1 after "SLC CONNECT SUCCESS". Owner heard tones and read
-  aloud in SOUNDPEATS PearlClip Pro. Later the same day (c49c1d445, flashed): the sound is still NOT usable - by ear
-  the chip reads mode 2's I2S at its own fixed rate near 44.1 kHz (16 kHz = fast/high, 32 kHz crackles, 48 kHz drops a
-  piece every second or so) and stays hissy ("boiling water") at 44.1 kHz with 32- or 16-bit slots, also held next to
-  the earbuds: two unlocked clocks. Every reference firmware (vendor, EchoPoint, bartiprime, Mikeung) is the I2S slave
-  in both modes, i.e. their chips clock mode 2; this V1.00 chip does not, and `AT+SAMPLE=` (vendor docs) got no answer
-  or "AT ERROR" (tried once, owner's OK; not in the allowed list). Fixed on the way: the role command's answer
-  alternates "=0"/"=1" and after "=1" + AT+MODE=2 the chip went silent until power-cut - PlusHeadset resends the role
-  until "=0" (`sendRole`); `CMD:AUDIO CHIPRESET` (test builds) is the vendor's BT reset (P1.4 low 3 s + motor). Mode 2
-  is TX only with 100 ms of DMA (`[AUDIO] headset stream closed: TX underruns N`, 0 seen), 44.1 kHz default,
-  `CMD:AUDIO BITS 16|32`. Open: a newer BH1098G firmware, or the S31's own Bluetooth (Bluedroid A2DP), are the only
-  roads left; mic in mode 2 not captured.
+- 2026-12-05 night (branch fix/plus-bt-headphones-audio, not merged, on the owner's Plus as a test build, NOT pushed):
+  Bluetooth headphones on EchoPoint's way - the ESP is the I2S slave at 16 kHz in mode 2 too (TX only), the music
+  commands at once on "CONNECT SUCCESS". The earlier ESP-master/44.1 kHz work (faaf18326, c49c1d445) was wrong: EchoPoint
+  flashed on the unit played clean, so the V1.00 chip does clock mode 2. Owner heard a clean tone twice with SOUNDPEATS
+  PearlClip Pro (94C5E960AC84). The clock runs only while the headset's stream plays and AT+PP=1 toggles it (BCLK
+  on/off/on, `CMD:BTHS PLAY` + `CMD:AUDIO PINS`); PlusHeadset watches BCLK for 8 s after each AT+PP=1 and sends one more
+  (2 at most), never doubles the chip's own relink with AT+CONNECT. Open: after the owner took the earbuds off for a
+  while no AT+PP=1 started the clock (not after CHIPRESET either); owner stopped there - next try: earbuds through their
+  case first. The unit was full-flashed back from EchoPoint (its NVS restored from
+  C:/Users/quang/plus-backup/plus-backup-2026-12-05-before-echopoint.bin first). Details: metalio-e-ink4-plus.md
+  "Superseded the same evening".
 - NEXT (2026-12-04 night, main, not pushed): Bluetooth headphones on the Plus built (9a8bba04e, owner's choice over
   USB-C audio; 4G/camera "later"), not yet tried: flash a test build (`CROSSINK_SERIAL_INPUT`) and run
   `CMD:BTHS SCAN` / `CMD:BTHS CONNECT <addr>` with real headphones; watch `[BTHS]` lines (does the V1.00 chip answer

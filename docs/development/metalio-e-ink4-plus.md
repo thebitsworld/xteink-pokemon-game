@@ -645,6 +645,25 @@ animation (`plusPageAnimation`, Plus only, default on).
   after a reboot, until its power was cut (the vendor's BT reset: TCA9555 P1.4 - 4G + Bluetooth + amplifier rail -
   low 3 s with the motor on to drain it, then 80 ms; `CMD:AUDIO CHIPRESET` in test builds). PlusHeadset now sends the
   role command again until the chip answers "=0"; tried on the unit, both modes switch every time.
+  **Superseded the same evening: EchoPoint's way, the ESP a slave in mode 2 too.** EchoPoint (flashed on the owner's unit
+  for comparison) played clean ("clock ok (step 0)" right after AT+BTSCO=0 / AT+PP=1): the V1.00 chip does clock mode 2.
+  PlusAudio is the I2S slave at 16 kHz in both modes (mode 2 TX only, 6 x 240 frames), the master/resample code, RATE/
+  BITS and the role resend are gone, the music commands go out at once on "CONNECT SUCCESS" (20 ms apart, EchoPoint's
+  BtModuleProtocol unchanged). Heard on the unit: a 5 s tone **clean** (owner: "sạch, rõ"). What was learnt on the way:
+  - The chip clocks mode 2 only while the headset's A2DP stream plays, and AT+PP=1 toggles it: sent every ~6 s, BCLK
+    went off, on, off (`CMD:AUDIO PINS`, new `CMD:BTHS PLAY`). Whether a link starts playing after the first AT+PP=1
+    varies; the clean runs printed "AT+AVRCP=2" after it.
+  - The chip relinks its last headset by itself after AT+TX=1 ("RECONNECT DEVICE NAME:<name>"); PlusHeadset then sends
+    no AT+CONNECT (one on top gave links without a clock - but so did later runs without it, so not proven the cause).
+  - "AT+TX=1" answers no longer led to a silent chip once the role command was sent once.
+  - PlusHeadset looks for the clock (`plusaudio::clockRunning`, BCLK edges, no reconfiguring) every second for 8 s after
+    each AT+PP=1, then sends one more (2 at most); PlusAudio's open() without a clock asks it (`ensureClock`) and tries
+    once more 1.8 s later. Sent every 1.5 s, the toggles never started the clock.
+  Open (stopped by the owner, 2026-12-05 night): after the owner took the earbuds off for a while, no AT+PP=1 started
+  the clock any more - not after `CMD:AUDIO CHIPRESET`, a scan, the earbuds worn again or a tap on them, and the chip
+  printed nothing for AT+PP=1. Next: put the earbuds through their case (power them off), connect, and watch the
+  "[BTHS] ! I2S clock running, N ms after AT+PP=1" line; if a headset can refuse to stream, a "press play on the
+  headphones" hint may be needed.
 - **The S31's own Bluetooth** has BR/EDR and LE Audio in silicon (esp-idf `soc_caps.h` for esp32s31), but the prebuilt
   Arduino libs enable NimBLE only; A2DP there means a framework rebuild (Bluedroid) and much internal RAM. Not pursued.
 - **USB-C audio (built 2026-12-05, branch feat/usb-audio, not yet tried on a unit).** See "USB-C earbuds" below.
