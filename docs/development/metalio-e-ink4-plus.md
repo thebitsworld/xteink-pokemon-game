@@ -677,6 +677,11 @@ animation (`plusPageAnimation`, Plus only, default on).
   C:/Users/quang/plus-backup/nvs-before-echopoint-2.bin): its Settings connects the SOUNDPEATS, but an audiobook says
   "no audio output" and its log has `[ERR] [AUD] Connect got no reply` twice. So both firmwares fail the same way now:
   the state is in the chip or the headset, not in our port.
+  Paired from scratch (our build flashed back with that NVS): the earbuds reset (case button held ~10 s, then 2 s for
+  pairing mode). The chip still relinks with its old key and gets "REMOTE DISCON" over and over (dozens a second); no
+  documented AT command clears the chip's pairing. With the earbuds out of the case a scan found them
+  ("AT+BT:94c5e960ac84SOUNDPEATS PearlClip Pro") and AT+CONNECT paired fresh: CONNECT SUCCESS, SLC CONNECT SUCCESS -
+  and again no clock and no "AT+AVRCP" after three AT+PP=1 (BCLK high). A fresh pairing does not bring the stream back.
 - **The S31's own Bluetooth** has BR/EDR and LE Audio in silicon (esp-idf `soc_caps.h` for esp32s31), but the prebuilt
   Arduino libs enable NimBLE only; A2DP there means a framework rebuild (Bluedroid) and much internal RAM. Not pursued.
 - **USB-C audio (built 2026-12-05, branch feat/usb-audio, not yet tried on a unit).** See "USB-C earbuds" below.
