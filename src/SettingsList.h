@@ -1199,7 +1199,7 @@ inline std::vector<SettingInfo> buildSystemAdvancedSettingsList(const std::vecto
 
 inline std::vector<SettingInfo> buildSystemDeviceSettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> settings;
-  settings.reserve(11);
+  settings.reserve(12);
   addSettingByName(settings, allSettings, StrId::STR_DEVICE_NAME);
   addSettingByName(settings, allSettings, StrId::STR_TIME_TO_SLEEP);
 #if FREEINK_DEVICE_METALIO_PLUS
@@ -1208,6 +1208,7 @@ inline std::vector<SettingInfo> buildSystemDeviceSettingsList(const std::vector<
 #endif
 #if FREEINK_DEVICE_METALIO_PLUS || defined(SIMULATOR_DEVICE_METALIO_PLUS)
   settings.push_back(SettingInfo::Action(StrId::STR_PLUS_HEADPHONES, SettingAction::PlusHeadphones));
+  settings.push_back(SettingInfo::Action(StrId::STR_BATTERY, SettingAction::PlusBattery));
 #endif
   addSettingByName(settings, allSettings, StrId::STR_CUSTOM_BOOTSCREEN);
   settings.push_back(SettingInfo::Action(StrId::STR_LANGUAGE, SettingAction::Language));
