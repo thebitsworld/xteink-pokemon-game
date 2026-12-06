@@ -177,6 +177,14 @@ void ReadAloudReader::finish() {
   std::vector<Utterance>().swap(sentences_);
 }
 
+VoiceId ReadAloudReader::voiceFor(const Voice language) {
+  const auto choice = static_cast<VoiceChoice>(
+      std::min<uint8_t>(SETTINGS.readAloudVoice, static_cast<uint8_t>(VOICE_CHOICE_COUNT - 1)));
+  const auto size =
+      static_cast<VoiceSize>(std::min<uint8_t>(SETTINGS.readAloudVoiceSize, static_cast<uint8_t>(VOICE_SIZE_COUNT - 1)));
+  return pickVoice(choice, size, language);
+}
+
 std::string ReadAloudReader::errorText(const Error error, const VoiceId voice) {
   char text[200];
   switch (error) {

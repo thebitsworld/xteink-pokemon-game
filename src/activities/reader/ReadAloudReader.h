@@ -84,6 +84,9 @@ class ReadAloudReader {
 
   // The text of a popup for a failed start or an unexpected stop.
   static std::string errorText(Error error, VoiceId voice);
+  // The voice the saved choices (Read aloud settings: voice, size) give for text in `language` (Auto picks by it).
+  // The AI's answers read aloud with the reader's voice use it too (PLAN 106a).
+  static VoiceId voiceFor(Voice language);
 
  private:
   struct Meta {
