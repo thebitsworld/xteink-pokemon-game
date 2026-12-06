@@ -26,6 +26,7 @@
 #include "RecentBooksStore.h"
 #include "activities/reader/BookReadingStats.h"
 #include "components/HeaderDate.h"
+#include "components/InkTheme.h"
 #include "components/TouchActionButtons.h"
 #include "components/TouchRegistry.h"
 #include "components/UIScale.h"
@@ -38,7 +39,56 @@ namespace {
 constexpr int homeMenuMargin = 20;
 constexpr int homeMarginTop = 30;
 
+// xteink-pokemon: the reader status bar's battery in the Inkdex style - a rounded ink outline as tall as the status
+// font's capitals (so it grows with the Plus's 34 px line), a nub, and a fill in proportion to the charge.
+struct InkBattery {
+  int w = 0;       // body and nub
+  int h = 0;
+  int stroke = 1;
+  int capTop = 0;  // the capitals' top, from the text's y
+};
+
+InkBattery inkBatteryFor(const GfxRenderer& renderer, const int fontId) {
+  InkBattery b;
+  const auto caps = renderer.getTextVerticalBounds(fontId, "H");
+  const int capH = std::max(6, caps.bottom - caps.top);
+  b.stroke = std::max(1, inkTheme(renderer).border - 1);
+  b.h = capH + 2 * b.stroke;
+  b.w = b.h * 2 + std::max(2, b.h / 6);
+  b.capTop = caps.top - b.stroke;
+  return b;
+}
+
+void drawInkBattery(const GfxRenderer& renderer, const InkBattery& b, const int x, const int textY,
+                    const uint16_t percentage, const bool black) {
+  const int y = textY + b.capTop;
+  const int nubW = std::max(2, b.h / 6);
+  const int bodyW = b.w - nubW;
+  const int radius = std::max(1, b.h / 4);
+  renderer.drawRoundedRect(x, y, bodyW, b.h, b.stroke, radius, black);
+  const int nubH = std::max(2, b.h / 2 - b.stroke);
+  renderer.fillRect(x + bodyW, y + (b.h - nubH) / 2, nubW, nubH, black);
+  const int gap = b.stroke + 1;
+  const int innerW = bodyW - 2 * gap;
+  const int innerH = b.h - 2 * gap;
+  if (innerW <= 0 || innerH <= 0) return;
+  if (gpio.isUsbConnected()) {
+    // Charging: full, with the bolt cut out where it fits.
+    renderer.fillRect(x + gap, y + gap, innerW, innerH, black);
+    if (innerW >= 8 && innerH >= 8) {
+      BaseTheme::drawBatteryLightningBolt(renderer, x + gap + (innerW - 7) / 2, y + gap + (innerH - 8) / 2, !black);
+    }
+    return;
+  }
+  const int fill = innerW * std::min<int>(percentage, 100) / 100;
+  if (fill > 0) renderer.fillRect(x + gap, y + gap, std::max(fill, 2), innerH, black);
+}
+
 }  // namespace
+
+int BaseTheme::readerBatteryIconWidth(const GfxRenderer& renderer, const int fontId) {
+  return inkBatteryFor(renderer, fontId).w;
+}
 
 void BaseTheme::drawBatteryOutline(const GfxRenderer& renderer, int x, int y, int battWidth, int rectHeight,
                                    const bool foregroundBlack) {
@@ -346,6 +396,10 @@ void BaseTheme::drawReaderStatusBar(const GfxRenderer& renderer, const ReaderSta
     const int barWidth = std::max(0, screenWidth - marginLeft - marginRight - bookmarkOffset);
     const int filled = static_cast<int>(barWidth * std::clamp(percent, 0.0f, 100.0f) / 100.0f);
     const int barY = top ? edgeY : edgeY + totalHeight - progressHeight;
+    // xteink-pokemon: the Inkdex progress bar - a hairline track the whole way, the read part in full ink.
+    const int track = inkTheme(renderer).hairline;
+    renderer.fillRect(marginLeft + bookmarkOffset, barY + (progressHeight - track) / 2, barWidth, track,
+                      foregroundBlack);
     renderer.fillRect(marginLeft + bookmarkOffset, barY, filled, progressHeight, foregroundBlack);
   }
   int bookmarkReserve = 0;
@@ -366,6 +420,7 @@ void BaseTheme::drawReaderStatusBar(const GfxRenderer& renderer, const ReaderSta
 
   const bool batteryIcon = config.batteryStyle != ReaderStatusBarBatteryStyle::PercentOnly;
   const bool batteryPercent = config.batteryStyle != ReaderStatusBarBatteryStyle::IconOnly;
+  const InkBattery inkBattery = inkBatteryFor(renderer, fontId);
   // Measure and draw the same value even when the battery poll interval expires mid-render.
   const uint16_t batteryPercentage =
       content.batteryPercentage >= 0
@@ -416,7 +471,7 @@ void BaseTheme::drawReaderStatusBar(const GfxRenderer& renderer, const ReaderSta
   };
   const auto measureItem = [&](const ReaderStatusBarItem item, const int maxWidth) {
     if (item == ReaderStatusBarItem::Battery && batteryIcon) {
-      int width = metrics.batteryWidth;
+      int width = inkBattery.w;
       if (batteryPercent) {
         char percent[8];
         snprintf(percent, sizeof(percent), "%u%%", static_cast<unsigned>(batteryPercentage));
@@ -431,22 +486,27 @@ void BaseTheme::drawReaderStatusBar(const GfxRenderer& renderer, const ReaderSta
   const auto drawItem = [&](const ReaderStatusBarItem item, const int x, const int allowedWidth,
                             const bool alignRight) {
     if (item == ReaderStatusBarItem::Battery && batteryIcon) {
-      if (allowedWidth < metrics.batteryWidth) return;
+      if (allowedWidth < inkBattery.w) return;
       char percent[8];
       snprintf(percent, sizeof(percent), "%u%%", static_cast<unsigned>(batteryPercentage));
-      const bool showPercent = batteryPercent && allowedWidth >= metrics.batteryWidth + batteryPercentSpacing +
-                                                                     renderer.getTextWidth(fontId, percent);
+      const int percentW = renderer.getTextWidth(fontId, percent);
+      const bool showPercent = batteryPercent && allowedWidth >= inkBattery.w + batteryPercentSpacing + percentW;
 #if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
       if (showPercent && !content.previewClock)
         BatteryDiagnosticLog::noteDisplayPercent(batteryPercentage, textY + renderer.getLineHeight(fontId));
 #endif
+      // Top right: the percentage, then the icon at the edge; elsewhere the icon, then the percentage.
       if (top && alignRight) {
-        drawBatteryRight(
-            renderer, Rect{x + allowedWidth - metrics.batteryWidth, textY, metrics.batteryWidth, metrics.batteryHeight},
-            batteryPercentage, showPercent, foregroundBlack, fontId);
+        const int iconX = x + allowedWidth - inkBattery.w;
+        drawInkBattery(renderer, inkBattery, iconX, textY, batteryPercentage, foregroundBlack);
+        if (showPercent) {
+          renderer.drawText(fontId, iconX - batteryPercentSpacing - percentW, textY, percent, foregroundBlack);
+        }
       } else {
-        drawBatteryLeft(renderer, Rect{x, textY, metrics.batteryWidth, metrics.batteryHeight}, batteryPercentage,
-                        showPercent, foregroundBlack, fontId);
+        drawInkBattery(renderer, inkBattery, x, textY, batteryPercentage, foregroundBlack);
+        if (showPercent) {
+          renderer.drawText(fontId, x + inkBattery.w + batteryPercentSpacing, textY, percent, foregroundBlack);
+        }
       }
       return;
     }
@@ -498,7 +558,7 @@ void BaseTheme::drawReaderStatusBar(const GfxRenderer& renderer, const ReaderSta
       if (group.widths[i] <= 0 || group.widths[i] >= itemWidths[i]) continue;
       if (items[i] == ReaderStatusBarItem::Battery && batteryIcon) {
         // A squeezed battery drops its percentage, or disappears, so no separator sits beside a gap.
-        itemWidths[i] = group.widths[i] >= metrics.batteryWidth ? metrics.batteryWidth : 0;
+        itemWidths[i] = group.widths[i] >= inkBattery.w ? inkBattery.w : 0;
         trimmed = true;
         continue;
       }
