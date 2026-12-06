@@ -92,7 +92,7 @@ Button layout can be customized in **Settings > Controls**.
 
 Press the **Power** and **Down** buttons at the same time to take a screenshot. It is saved as a `.bmp` image in the `screenshots` folder on the SD card.
 
-You can also open the Reader Menu while reading, go to the **Bookmarks** tab, and choose **Take Screenshot**, or assign **Screenshot** to a Power button action.
+You can also open the Reader Menu while reading, go to the **Tools** tab, and choose **Take Screenshot**, or assign **Screenshot** to a Power button action.
 
 ---
 
@@ -134,14 +134,25 @@ either end). Home is the **Today** tab.
   stats tracking is on).
 - **Pokémon**: your leader, party, the road and every part of the
   [Pokémon game](./pokemon-game.md).
-- **Apps**: a grid of tiles for the Lua games and tools, Desk, Plugins and, on
-  the X4 Pro, the Game Boy. Touch readers have **Store** and App Settings
+- **Apps**: a grid of tiles for the Lua games and tools, Desk, Plugins, on
+  the X4 Pro the Game Boy, and on the Metalio E-INK4 Plus **Audiobooks** and the
+  **AI assistant**. Touch readers have **Store** and App Settings
   buttons at the top; button readers have **Store** and **App Settings** as the
   last tiles. Hold an app to read its How to play guide. See
   [Applications](./applications.md).
-- **[Settings](#36-settings)**: Display, Reader, Controls and System.
+- **[Settings](#36-settings)**: Display, Reader, Controls, Connections, Apps &
+  features and System.
 
 To start reading, see **[Reading Mode](#4-reading-mode)**.
+
+On the X4 Pro and the Metalio E-INK4 Plus, swipe down from the top edge for the
+**pull-down panel**: the time and date, a row of switches (**Wi-Fi** stays
+connected, **Bluetooth**, **Touch**, **Dark** and, on the Plus, **Headset**,
+which opens Sound output), filled black while on, the **Brightness** and
+**Warmth** sliders, the speaker volume on the Plus, and a bar with **Stats**,
+**Sync & send** and **Settings**. While an audiobook is open on the Plus, the
+panel also shows its title (tap it for the player), previous / next chapter,
+back / forward 30 s and play / pause.
 
 To add extra services, enable **Settings > Apps & features > Plugins**, then open
 **Apps > Plugins**. See [Plugins](./sd-plugins.md) for Plugin Hub, manual
@@ -180,6 +191,15 @@ reuse it and refresh after file changes or transfers.
 - **More:** **Folders**, **File Transfer**, **OPDS Browser** (once you have
   added an OPDS server), **Bookmarks & Clippings**, and **Reading Stats** (while
   stats tracking is on).
+- **Bookmarks & Clippings** lists every book's bookmarks and clippings, answers
+  saved from Ask AI and notes from the voice assistant. Each book's highlights,
+  notes and bookmarks are also kept as a Markdown file, `/notes/<title>.md` on
+  the card, rewritten on each change. **Export all to /notes** writes the file
+  for every book at once; **Import Kindle clippings** reads a Kindle
+  `My Clippings.txt` (the one on the card, or a file you choose), matches each
+  entry to your books by title and author, and skips the ones already saved.
+- **Reading Stats** includes a **Last 30 Days** page: minutes read per day as a
+  chart, with the total, daily average, days read and best day.
 - **Buttons:** **Up/Down** walk the filter chips and then the covers one at a
   time; **More** is the last chip. **Confirm** opens the selected book or chip;
   hold **Confirm** on a book for its actions. Hold a side button to turn a whole
@@ -214,6 +234,8 @@ The web file manager can upload, download, rename, move, and delete files on the
 The web interface also supports **WebDAV**, allowing you to mount the device as a network drive and manage files directly from your computer's file manager.
 
 Download links for files already on the device are available in the web interface, so you can retrieve books or screenshots over Wi-Fi without connecting a cable.
+
+The web page's **Home** tab can also update the firmware: upload a `.bin`, the reader checks it as it would an SD-card update, then asks you to confirm on its own screen before it flashes and restarts.
 
 A **Wi-Fi signal strength indicator** is displayed on-screen during joined-network web server sessions.
 
@@ -261,9 +283,11 @@ exact choices can vary by device model and build.
   Reading Stats, Book card, Book card + stats, or Quick Resume), **Cover Mode**,
   **Cover Filter**, and **Quick Resume on Timeout**. The old **Minimal**,
   **Minimal Stats** and **Dashboard** sleep screens became the Book card ones.
+  **Word of the Day** (off by default) adds a word you looked up in the book,
+  with a short definition, to the Book card sleep screens.
   See [Sleep Screen](#37-sleep-screen) below.
 
-- **Frontlight** (devices with a frontlight): Opens **Restore Light on Wake** and, on devices with a real-time clock, a daily **Frontlight Schedule**.
+- **Frontlight** (devices with a frontlight): Opens **Restore Light on Wake** and, on devices with a real-time clock, a daily **Frontlight Schedule**. Below 25% brightness each step is smaller and dimmer than above it, for reading in the dark.
   - **Restore Light on Wake**: When on, a frontlight that was on before sleep turns back on when the device wakes. If the light was off before sleep, a complete schedule can still decide whether it turns on.
   - **Frontlight Schedule**: Turn on the daily schedule, then set **Start** and **End** in local time, in one-minute steps. The schedule includes the Start time and excludes the End time, and it can cross midnight (for example, 9:00 PM to 7:00 AM). Start and End must both be set and different; otherwise the schedule does nothing.
   - The schedule is checked when the device starts or wakes, not while it is already awake. **Restore Light on Wake** takes precedence when the light was on before sleep. Set the device's time and UTC offset under **Settings > System > Device** so the schedule uses the right clock. An unset time shows as `--`; saved times are kept for when you turn the schedule back on.
@@ -326,6 +350,8 @@ individual global changes. **Delete Book Cache** does not reset these choices.
 - **Publisher Page Numbers**: Show page numbers supplied by the EPUB when the book includes them. This reserves 5 pixels of left margin for the numbers, which is only noticeable when your left/right margin is 5. If a page has no publisher page number, your margins may look uneven.
 
 - **Embedded Style**, **Images** (including **Display (B&W)**), **Dictionary**, and **Indexing Method** are also in the Reader settings. See [Reader Features](./reader-features.md) for what they do.
+
+- **Page turn animation** (Metalio E-INK4 Plus, on by default): the new page sweeps in from the right on a forward turn and from the left on a turn back. The finished page is the same as without it; a turn takes about a quarter of a second longer.
 
 - **Disable Touchscreen** (touch devices): Block screen-touch input while a book is open, while leaving touch available in reader menus so you can turn it back on. To disable only touch page turns, use **Next Page** and **Previous Page** in **Settings > Controls > Taps & Gestures**.
 
@@ -402,9 +428,9 @@ Which entries you see depends on your device. Button devices show **Front Button
 
 - **Wi-Fi Transmit Power**: Lower it if the reader drops off a nearby router; the default suits most homes.
 
-- **Bluetooth** (X3/X4, X4 Pro, X4 Classic, Metalio E-INK4 Plus): Pair a Bluetooth LE page turner, keyboard or gamepad. The page turners Free 2, Free2-R, Free3-R, Smart 1-E and BOOX Keypage turn pages without learning their buttons.
+- **Remotes & controllers** (under **Bluetooth**; X3/X4, X4 Pro, X4 Classic, Metalio E-INK4 Plus): Pair a Bluetooth LE page turner, keyboard or gamepad. The page turners Free 2, Free2-R, Free3, Free3-R, Smart 1-E and BOOX Keypage turn pages without learning their buttons. Besides the page and menu controls, learned buttons can toggle the frontlight, Quick Lock (and unlock), refresh the screen or take a screenshot.
 
-- **Sound output** and **Speaker volume** (Metalio E-INK4 Plus): Where read aloud, audiobooks and the AI's answers play (the speaker, Bluetooth headphones or USB-C earbuds), with a test tone, and the speaker's volume.
+- **Sound output** and **Speaker volume** (Metalio E-INK4 Plus, under **Sound**): Where read aloud, audiobooks and the AI's answers play (the speaker, Bluetooth headphones or USB-C earbuds), with **Play a test tone**, and the speaker's volume. Each of them picks the output when it starts: USB-C earbuds if plugged in, else the saved Bluetooth headphones if they connect, else the speaker (the voice assistant: USB-C earbuds or the speaker). USB-C earbuds are digital USB-C earbuds or a USB-C DAC dongle; passive USB-C-to-3.5 mm adapters do not work. Unplug any charger or computer cable first: the Plus powers the earbuds from its battery and does not charge meanwhile. Unplugging the earbuds goes back to the speaker.
 
 - **Sync Server**: Account and options for syncing book progress with CrossPoint Sync or a KOReader-compatible server, plus reading stats and clippings on CrossPoint Sync. The sync actions themselves are in [File Transfer](#35-file-transfer-screen). See [Reading Stats Sync](reading-stats-sync.md). **Smart sync** is the default for new setups and settles simple cases for you. Setups migrated from older versions keep **Ask on conflicts**; you can switch **Sync Behavior** at any time.
 
@@ -414,7 +440,7 @@ Which entries you see depends on your device. Button devices show **Front Button
 
 - **Pokémon**, **Applications** and **Photo Slideshow**: Turn each feature on or off.
 
-- **Desk Settings**: What Desk shows and how it behaves; see [Desk mode](./desk.md).
+- **Desk Settings**: What Desk shows and how it behaves (including the **Reading Strip** and, on the Metalio E-INK4 Plus, **Reminders and alarms**); see [Desk mode](./desk.md).
 
 - **AI** (X4 Pro and Metalio E-INK4 Plus): Keys and models for **Ask AI** in the reader (Claude, Gemini, ChatGPT or an **OpenAI-compatible service** such as Groq, OpenRouter or Cerebras; paste a key on a web page opened from a QR code) and, on the Plus, the voice assistant. On the Plus, **Answered by** can also be **Xiaozhi (free)**, and **Answer voice** picks who reads answers aloud: **On the reader** (the read-aloud voices in `/voices/`, no request to the AI service), **AI service**, or **Automatic** (the reader's voices when they are on the card).
 
@@ -432,7 +458,7 @@ Which entries you see depends on your device. Button devices show **Front Button
 
 - **Date & time** (devices with a real-time clock): **Clock Format**, **Clock UTC Offset**, **Date Format**, **Date Separator**, and **Sync Date/Time**.
 
-- **Power & battery**: **Time to Sleep**. The Metalio E-INK4 Plus adds **Standby before power off** (30 min, 2 hours, 8 hours, or Never), **Standby type**, **CPU power saving** and the **Battery** page.
+- **Power & battery**: **Time to Sleep**. The Metalio E-INK4 Plus adds **Standby before power off** (30 min, 2 hours, 8 hours, or Never), **Standby type** (**Light sleep**, as before, or **Deep sleep**), **CPU power saving** (off by default; the CPU slows down when idle) and the **Battery** page: charge level, whether it is charging and from what, voltage, current, temperature, battery health, charge cycles, and time to full or time left, read from the battery chips without changing anything on them. Standby type and CPU power saving have not been tried on a unit yet.
   - **Time to Sleep**: How long the device stays idle before it goes to sleep on its own, in minutes, or **Never**.
 
 - **Files & Cache**: **Show Hidden Files**, **Hide File Extension**, **File Browser Display** (1 or 2 lines per file), **Clear Finished Books from History**, **Move Finished Books to Read Folder**, and **Clear Reading Cache** (frees space and fixes books that look wrong; your progress and bookmarks are kept).
@@ -441,7 +467,7 @@ Which entries you see depends on your device. Button devices show **Front Button
 
 - **Updates**: **Check for Updates** and **SD Card Firmware Update** (check for new firmware over Wi-Fi, or install a `firmware.bin` file you placed on the SD card), and **Release Notes** (what changed in the firmware you run).
 
-- **About**: Shows the device model, software version, screen, storage, and memory details. Use the buttons or swipe to scroll; **Back** returns to Settings. The figures are captured when the screen opens; reopen it for a fresh snapshot. See [Troubleshooting](./troubleshooting.md#device-information). You can also choose **Export** to save a support file (`/crossink-support.json`) to the SD card, with device and global settings alone or with the last opened EPUB's saved settings without its title or filename. Nothing is uploaded. See [export coverage and privacy](./troubleshooting.md#export-support-information).
+- **About**: Shows the device model, software version, screen, storage, and memory details. Use the buttons or swipe to scroll; **Back** returns to Settings. The figures are captured when the screen opens; reopen it for a fresh snapshot. See [Troubleshooting](./troubleshooting.md#device-information). You can also choose **Export** to save a support file (`/crossink-support.json`) to the SD card, with device and global settings alone or with the last opened EPUB's saved settings without its title or filename. Nothing is uploaded. The last Export choice, **Report an issue (QR code)**, shows a QR code that opens a new GitHub issue with your firmware version and device filled in; nothing is sent from the reader. See [export coverage and privacy](./troubleshooting.md#export-support-information).
 
 #### 3.6.7 OPDS Servers (Multiple Libraries)
 
@@ -550,7 +576,7 @@ to remove it; saved values are hidden.
 
 ##### Syncing While Reading
 
-Once any of the options above is set up, press **Confirm** while reading to open the Reader Menu and select **Sync Book** (on button devices it is in the **Bookmarks** tab). You can also set **Settings > Controls > Front Buttons > Long-press Menu** to **Sync Book** (or assign **Sync Book** to a Power button action) and hold **Confirm** to start a sync directly.
+Once any of the options above is set up, press **Confirm** while reading to open the Reader Menu and select **Sync Book** (on button devices it is in the **Tools** tab). You can also set **Settings > Controls > Front Buttons > Long-press Menu** to **Sync Book** (or assign **Sync Book** to a Power button action) and hold **Confirm** to start a sync directly.
 
 - With **Sync Behavior** set to **Ask on conflicts**, CrossInk asks only when the server's position differs from yours: choose **Apply Remote** to jump to remote progress or **Upload Local** to push current progress. With no remote position it uploads without asking, and matching positions show **Already synced**.
 - With **Sync Behavior** set to **Smart sync**, CrossInk auto-resolves simple cases: upload when no remote progress exists, confirm and leave both unchanged when local and remote progress are already synchronized, upload when local progress is further ahead, or apply remote when remote progress is further ahead.
@@ -710,8 +736,8 @@ across the page turn in that direction. The top and bottom gesture bands are
 reserved for vertical gestures, so taps in those bands do not turn pages.
 
 In **EPUB books**, swipe up to open the reader menu and swipe down to open the
-top panel, which also shows chapter pages and book progress while reading; use
-that panel's header to return Home. On the **X4 Pro**, the capacitive Home key
+pull-down panel (see [Home Screen](#31-home-screen)), which also shows chapter
+pages and book progress while reading; use that panel's header to return Home. On the **X4 Pro**, the capacitive Home key
 returns Home on a short press and opens the reader menu on a long press by
 default. Configure these actions, or disable the key while reading, in
 **Settings > Controls > Home Button**. On the **Metalio E-INK4 Plus**, the two
@@ -870,8 +896,14 @@ and it says it in English, and the other way round. The screen shows the last
 words heard and their translation. Tap the chip again for the assistant.
 
 **Read aloud** (Metalio E-INK4 Plus) reads the book offline through the
-speaker, with voices from the `/voices/` folder on the SD card. Its voice,
-speed and highlight settings are in the same tab.
+speaker, Bluetooth headphones or USB-C earbuds (see **Sound output** in
+[Connections](#364-connections)), with voices from the `/voices/` folder on the
+SD card. Its voice, speed and highlight settings are in the same tab and in
+**Settings > Apps & features > Read aloud settings**.
+
+On the Plus, the **AI key** opens the voice assistant from any screen (in a book
+it gets the page), unless **Settings > Controls > AI key opens the assistant**
+is off.
 
 **Reset Book Reader Settings** restores the current EPUB's inherited global
 reader defaults without deleting progress, bookmarks, clippings, or stats.
@@ -898,9 +930,9 @@ In EPUB books, open the Reader Menu's **Go to** tab and select **Select Chapter*
 
 Bookmarks save your place in an EPUB so you can return to it later.
 
-To add or remove a bookmark: press **Confirm** to open the Reader Menu, open the **Bookmarks** tab, and choose **Add Bookmark** (or **Remove Bookmark** if the page already has one). A short popup confirms the change. You can also assign **Toggle Bookmark** to a button; see [Controls](#363-controls).
+To add or remove a bookmark: press **Confirm** to open the Reader Menu, open the **Go to** tab, and choose **Add Bookmark** (or **Remove Bookmark** if the page already has one). A short popup confirms the change. You can also assign **Toggle Bookmark** to a button; see [Controls](#363-controls).
 
-To go to a bookmark: open the Reader Menu, open the **Bookmarks** tab, choose **View Bookmarks**, select a bookmark, and press **Confirm**. To delete all of a book's bookmarks, choose **Clear Bookmark List** in the same tab; you will be asked to confirm.
+To go to a bookmark: open the Reader Menu, open the **Go to** tab, choose **View Bookmarks**, select a bookmark, and press **Confirm**. To delete all of a book's bookmarks, choose **Clear Bookmark List** in the same tab; you will be asked to confirm.
 
 Each book's bookmarks are saved on the SD card in the `.crosspoint/bookmarks` folder.
 

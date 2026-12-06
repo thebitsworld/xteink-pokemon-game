@@ -24,6 +24,21 @@ that have the matching hardware:
 | **AI key opens the assistant** | Metalio E-INK4 Plus |
 | **Menu Navigation** | Button devices |
 
+## AI Key (Metalio E-INK4 Plus)
+
+With **AI key opens the assistant** on (the default), the Plus's AI key opens
+the voice assistant from any screen; in a book the assistant gets the page you
+are on.
+
+## Bluetooth Remotes
+
+Pair a page turner, keyboard or gamepad in **Settings > Connections >
+Remotes & controllers**. The page turners Free 2, Free2-R, Free3, Free3-R,
+Smart 1-E and BOOX Keypage work by name, without learning their buttons. For
+others, the reader learns which button does what; besides the direction, select
+and back controls, a learned button can toggle the frontlight, Quick Lock (and
+unlock), refresh the screen or take a screenshot.
+
 ## Moving Through Lists (Button Devices)
 
 Outside the reader, the buttons work the same way on every tab and list:

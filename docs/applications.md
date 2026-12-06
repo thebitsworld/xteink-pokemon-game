@@ -55,8 +55,8 @@ saved data in `apps-data/`, the list settings in `apps-settings.bin`, and the Ap
 ## Using apps
 
 - The **Apps** tab shows a grid of tiles: what is built into the firmware - **Desk**, **Photo Slideshow**,
-  **Plugins** (when switched on in Settings > Apps & features > Plugins) and on the Plus the **AI assistant** - then every
-  installed app with its icon. On the X4 Pro a **Game Boy** card sits above the grid (see
+  **Plugins** (when switched on in Settings > Apps & features > Plugins) and on the Plus **Audiobooks** and the
+  **AI assistant** - then every installed app with its icon. On the X4 Pro a **Game Boy** card sits above the grid (see
   [Game Boy](gameboy.md)). The Pokémon game has its own tab. The **Store** and **App Settings** are buttons
   beside the title on touch readers and the last tiles on button readers. App Settings sorts the installed
   apps alphabetically or by how often each one is used. Settings > Apps & features switches the Pokémon
@@ -73,6 +73,25 @@ saved data in `apps-data/`, the list settings in `apps-settings.bin`, and the Ap
 - Each app runs with at most 75 KB of memory on the X3/X4 (2 MB on readers with PSRAM: X4 Pro, X4 Classic,
   Metalio Plus). Apps keep their own saved data, separate from your
   books and your Pokémon save.
+
+## Audiobooks (Metalio Plus)
+
+**Apps > Audiobooks** plays MP3 audiobooks from the SD card. Put each book in its own folder
+under `/audiobooks`, one MP3 per chapter (the files play in name order). The list shows each
+book's cover, title, author and where you left it. Titles, chapter names and the cover come
+from the MP3s' ID3 tags when they have them, else from the folder's name and a `cover.jpg`,
+`folder.jpg` or `cover.png` in the folder; MP3s with ID3 chapters show the chapter titles,
+and previous / next steps through them.
+
+The player has previous / next chapter, back / forward 30 seconds, play / pause, the speed
+(0.8x to 2x), a sleep timer (15, 30 or 60 minutes, or the end of the chapter), the volume
+(also on the side keys) and **Sound output**, which opens the output screen (speaker,
+Bluetooth headphones, USB-C earbuds) while the book keeps playing. Your place is kept per
+book (in `/.crosspoint/audiobooks.txt`). Leaving the player leaves the book playing; the
+pull-down panel then shows its title and controls, and the Apps tile goes back to the player.
+Press **Power** while it plays to lock the screen ("Now playing", frontlight off) and keep
+listening; Power again unlocks. Listening counts as reading time for your stats, streak and
+Pokémon.
 
 ## Writing apps
 
