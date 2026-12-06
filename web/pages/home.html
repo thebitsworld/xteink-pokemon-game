@@ -21,3 +21,14 @@
         <span class="value" id="free-heap"></span>
       </div>
     </div>
+
+    <div class="card">
+      <h2>Firmware Update</h2>
+      <p class="fw-note">Upload a firmware .bin for this reader. It is checked here, then the reader asks you to confirm
+        on its own screen before it flashes and restarts.</p>
+      <form class="fw-form" id="fwForm">
+        <input type="file" id="fwFile" accept=".bin" required />
+        <button type="submit" class="fw-btn" id="fwButton">Upload</button>
+      </form>
+      <p class="fw-note" id="fwStatus" role="status"></p>
+    </div>

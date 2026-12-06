@@ -32,3 +32,16 @@ h2 {
         font-size: 0.85em;
         font-weight: 600;
       }
+.fw-note { color: var(--label-color); font-size: 0.9em; margin: 8px 0; }
+.fw-form { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.fw-btn {
+        padding: 8px 18px;
+        border: 1px solid var(--accent-color);
+        border-radius: var(--radius-sm);
+        background: var(--accent-color);
+        color: white;
+        cursor: pointer;
+        font-size: 0.9em;
+        font-weight: 600;
+      }
+.fw-btn:disabled { opacity: 0.6; cursor: default; }
