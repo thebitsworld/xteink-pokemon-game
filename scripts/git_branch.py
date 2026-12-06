@@ -186,6 +186,14 @@ def inject_download_endpoints(env):
         env.Append(CPPDEFINES=[(define, '\\\"' + base + '\\\"')])
 
 
+# Every firmware this fork ships or flashes: each must carry a parseable CROSSINK_VERSION (the release tag in CI),
+# or the device's Wi-Fi update check compares against "dev" and never finds a newer release (the Metalio Plus
+# shipped as "dev" through v2.5.0 because it was missing here).
+POKEMON_RELEASE_ENVS = {
+    'pokemon-x3', 'pokemon-x4-pro', 'pokemon-x4-classic', 'pokemon-metalio-plus', 'pokemon-x4-pro-desk-test',
+}
+
+
 def inject_version(env):
     inject_download_endpoints(env)
     project_dir = env['PROJECT_DIR']
@@ -271,7 +279,7 @@ def inject_version(env):
         scoped.append(('CROSSINK_VERSION', f'\\"{version_string}\\"'))
         print(f'CrossInk RC build version: {version_string}')
 
-    elif pioenv in {'pokemon-x3', 'pokemon-x4-pro', 'pokemon-x4-classic'}:
+    elif pioenv in POKEMON_RELEASE_ENVS:
         # This fork's own release versioning (see [pokemon] in
         # platformio.ini), independent of the upstream CrossInk engine
         # version - these environments are the only ones actually
