@@ -986,6 +986,16 @@ void DeskActivity::runBatteryLoop(const bool fromBoot, const deskpower::TickStat
       snprintf(tickEvent, sizeof(tickEvent), "tick-s%lu-j%lu-e%x-w%d-z%lu", static_cast<unsigned long>(ok),
                static_cast<unsigned long>(rejected), static_cast<unsigned>(lastErr), rejectCause,
                static_cast<unsigned long>(slept / 1000));
+#if !defined(SIMULATOR) && FREEINK_DEVICE_METALIO_PLUS
+      // The Plus ticks in a fresh boot: what the standby before it did - "p" slices (deep: wakes), "z" seconds
+      // asleep, "t" timer ends, "y" stray wakes, "d" 2 deep / 0 light.
+      HalPowerManager::StandbyStats st;
+      if (HalPowerManager::plusLastStandbyStats(st)) {
+        snprintf(tickEvent, sizeof(tickEvent), "tick-p%lu-z%lu-t%lu-y%lu-d%lu", static_cast<unsigned long>(st.slices),
+                 static_cast<unsigned long>(st.sleptS), static_cast<unsigned long>(st.timerWakes),
+                 static_cast<unsigned long>(st.strayWakes), static_cast<unsigned long>(st.deep));
+      }
+#endif
       batteryLogNow(tickEvent);
     }
     deskpower::setCrumb(4);
@@ -1069,8 +1079,10 @@ void DeskActivity::runBatteryLoop(const bool fromBoot, const deskpower::TickStat
     uc8279 = BoardConfig::ACTIVE.board == BoardConfig::Board::XteinkX3Uc8279 ||
              BoardConfig::ACTIVE.displayController == BoardConfig::DisplayController::UC8279;
 #endif
-    snprintf(drawnEvent, sizeof(drawnEvent), "drawn-%lums%s%s-b%lu", static_cast<unsigned long>(drawMs),
-             drewHalf ? "-h" : "", uc8279 ? "-u" : "", static_cast<unsigned long>(busyMs));
+    // "-a": ms since boot - on the Plus and the X4 Pro, whose ticks are fresh boots, how long each tick is awake.
+    snprintf(drawnEvent, sizeof(drawnEvent), "drawn-%lums%s%s-b%lu-a%lu", static_cast<unsigned long>(drawMs),
+             drewHalf ? "-h" : "", uc8279 ? "-u" : "", static_cast<unsigned long>(busyMs),
+             static_cast<unsigned long>(millis()));
     batteryLogNow(drawnEvent);
     uint32_t sleepMs = deskpower::msToNextMinute();
     if (night && t.valid) {
