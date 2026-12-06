@@ -174,6 +174,11 @@ chưa gửi ảnh cho AI.
     nhịp đọc to (câu dài thì chậm), ngắn kiểu nói, giọng / mô hình / ngôn ngữ do trang xiaozhi.me quyết, hạn mức gói
     miễn phí; Ôn lại truyện (cần cả chương) khó. Thay thế rẻ khác: key Gemini miễn phí của Google AI Studio (đã hỗ
     trợ, chất lượng đầy đủ). inkdesk-metalio từng có đường chữ cho xiaozhi (bỏ khi port).
+106. [nhỏ-vừa] **Hỏi AI tốn ít hạn mức hơn** (chủ dự án 2026-12-06: Gemini miễn phí hết sau vài câu): (a) câu trả lời
+    đọc to bằng giọng offline vtts của máy thay vì TTS của Gemini / ChatGPT (hiện "Đọc to câu trả lời" gọi TTS một lần
+    mỗi câu, hạn mức TTS miễn phí rất thấp); (b) báo rõ khi hết hạn mức (lỗi 429) và tự chuyển sang AI khác có key /
+    xiaozhi (105); (c) lưu câu trả lời theo trang + việc trên thẻ, hỏi lại không gọi mạng; (d) thêm nhà cung cấp kiểu
+    OpenAI có gói miễn phí rộng hơn (Groq, OpenRouter, Cerebras - chỉ cần địa chỉ + key; kiểm lại hạn mức hiện tại).
 
 ## Đã có trong code (đối chiếu 2026-12-05, bỏ khỏi danh sách việc)
 
