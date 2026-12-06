@@ -36,7 +36,7 @@ language or reading position.
 
 After a firmware update, **What's New** offers **Update** when your active
 language pack is older than the firmware. You can also open this screen through
-**Settings > System > Release Notes**.
+**Settings > System > Updates > Release Notes**.
 
 If you see **Downloads unavailable**, use the SD-card instructions below. If no
 compatible download is available for your firmware, update the firmware or

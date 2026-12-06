@@ -94,6 +94,10 @@ The browser page has five tabs along the top: **Home**, **File Manager**,
 The Home tab shows the reader's serial number, firmware version, Wi-Fi status,
 IP address, and free memory.
 
+Its **Firmware Update** card installs new firmware: choose a `.bin` and press
+**Upload**. The reader checks the file as it would an SD-card update, then asks
+you to confirm on its own screen before it flashes and restarts.
+
 ### File Manager
 
 The File Manager tab can:

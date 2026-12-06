@@ -21,6 +21,7 @@ such as:
 - Image display and [image grayscale](#images-and-grayscale)
 - [Publisher Page Numbers](#publisher-page-numbers)
 - [Focus Reading](#focus-reading) and [Guide Dots](#guide-dots)
+- [Text Darkness and Page Background](#text-darkness-and-page-background)
 
 Changes take effect straight away, with a live preview for font, spacing, and
 margin choices. The **Go to**, **Tools**, and **Settings** tabs hold
@@ -212,12 +213,47 @@ Gray usually looks better for photos. These options are separate from
 **Text Anti-Aliasing**, which only smooths text. Existing global and per-book
 image preferences are preserved.
 
+On the X4 Pro and the Metalio E-INK4 Plus, progressive JPEGs in books and covers
+show at full resolution when there is memory for them (otherwise, and on the
+X3/X4, they are decoded at 1/8 size and look blurrier), and the next page is
+read ahead while you read.
+
+## Text Darkness And Page Background
+
+**Text Darkness** (**Settings > Reader > Font Options**, or the Reader Menu's
+**Font** tab): **Normal**, **Dark** and **Darker** deepen the gray edges of
+letters; **Bold** and **Bolder** also thicken every stroke, without changing
+the page layout or page breaks.
+
+**Page Background** (was Ruled Lines) draws ruled lines, a grid or dots under
+the text, each in a light, medium or dark shade.
+
+## Page Turn Animation (Metalio E-INK4 Plus)
+
+**Settings > Reader > Page turn animation** (on by default): the new page
+sweeps in from the right on a forward turn and from the left on a turn back.
+The finished page is the same as without it; a turn takes about a quarter of a
+second longer.
+
 ## Select Chapter
 
 To jump to a chapter, open the Reader Menu's **Go to** tab and select **Select
 Chapter**. It works in EPUB and XTC books that have a chapter list. You can also
 give **Select Chapter** to a button, a Quick Actions slot, or a touch gesture to
 open the list directly. See [Controls](./controls.md).
+
+## Search In Book
+
+**Search in book** on the Reader Menu's **Go to** tab finds a word or phrase in
+an EPUB, ignoring accents and case (`tieng viet` finds "tiếng Việt"). Each match
+is listed with the words around it and its chapter; choose one to jump to its
+page. See [Search in Book](./user-guide.md#search-in-book).
+
+## Footnotes
+
+A footnote opens in a sheet over the bottom of the page, split into pages when
+it is long; **Open full page** shows the old full-page view. See
+[Footnote Navigation](./user-guide.md#footnote-navigation).
 
 ## Guide Dots
 
@@ -269,11 +305,15 @@ CrossInk supports EPUB bookmarks from the reader.
 
 You can:
 
-- Add a bookmark while reading
+- Add a bookmark while reading (Reader Menu's **Go to** tab, or a shortcut)
 - See bookmark indicators in the reader
 - Open a bookmark list
 - Jump back to saved locations
 - Delete individual bookmarks
+
+All books' bookmarks and clippings are also listed in **Library > More >
+Bookmarks & Clippings**, and each book's are written to a Markdown file (see
+[Notes As Markdown](#notes-as-markdown)).
 
 ## Clippings And Highlights
 
@@ -303,13 +343,31 @@ clipping from CrossInk removes the saved clipping and highlight from the device
 UI, but it does not rewrite old entries that were already appended to
 `/My Clippings.txt`.
 
-Open **Clippings** from the Reader Menu's **Bookmarks** tab after saving a
+Open **Clippings** from the Reader Menu's **Tools** tab after saving a
 clipping. On touchscreen devices, tap a clipping to read its full text, swipe
 up or down to move through a long clipping, and tap **Open** to return to its
 location in the book. Touch and hold a clipping in the list, or its text in
 the detail view, to open the delete action. Deleting removes the in-app
 clipping and its highlight, not an entry already exported to
 `/My Clippings.txt`.
+
+Answers saved from Ask AI (**Save to notes**) and notes from the voice
+assistant on the Metalio Plus are saved as clippings too.
+
+## Notes As Markdown
+
+Every book's highlights, notes and bookmarks are kept in `/notes/<title>.md` on
+the SD card, rewritten each time one changes, so you can read or copy them on a
+computer. A note said to the voice assistant with no book open goes to
+`/notes/voice-notes.md`.
+
+**Library > More > Bookmarks & Clippings** has two more rows:
+
+- **Export all to /notes** writes the file for every book at once.
+- **Import Kindle clippings** reads a Kindle `My Clippings.txt` (the one on the
+  card, or a file you choose), matches each entry to your books by title and
+  author, and adds them, skipping the ones already saved. It reports how many
+  were added, already saved, or belong to books that are not on the card.
 
 ## Reading Stats
 
@@ -327,6 +385,8 @@ Tracked stats include:
 - All-time totals, including total books read
 - Reading time for each day, with today's total and a 7-day average on the
   **This Device** stats page
+- **Last 30 Days**: minutes read per day as a chart, with the total, daily
+  average, days read and best day
 
 Newer versions add reading-streak and time charts, editable stat dates, idle-time
 filtering, reset controls, and backups. Reading stats can also be shown as a
@@ -363,7 +423,7 @@ Stats** view. Turn it back on to show the history and resume recording.
 CrossInk can copy your place in an EPUB from one nearby CrossInk reader to
 another, directly and without Wi-Fi or an account. Open the same EPUB on both
 readers, then open **Nearby Position Sync** on both. On button devices it is in
-the Reader Menu's **Bookmarks** tab. You can also give it to a shortcut. Press
+the Reader Menu's **Tools** tab. You can also give it to a shortcut. Press
 **Share** on the reader that is already at the correct page.
 
 The receiving reader shows the incoming position and only applies it after you
@@ -395,12 +455,18 @@ On the X4 Pro and the Metalio E-INK4 Plus, **Ask AI** on the Reader Menu's
 your page, never past it), **Ask about this page** (a question you type),
 **Translate this page** and **Vocabulary on this page**; and for a passage you
 select: **Explain**, **Translate**, **Who or what is this?** and **Meaning in
-this sentence**. It needs your own Claude, Gemini or ChatGPT key (set in
-**Settings > Apps & features > AI**). Answers come in your interface language;
-**Save to notes** on the answer adds it to the book's clippings.
+this sentence**. It needs your own Claude, Gemini or ChatGPT key, or an
+OpenAI-compatible service such as Groq, OpenRouter or Cerebras (set in
+**Settings > Apps & features > AI**); on the Plus it can also use xiaozhi.me
+for free. Answers come in your interface language and are kept on the SD card,
+so asking the same thing on the same page again costs no quota (**Ask again**
+asks anyway); a quota or rate-limit error offers to ask another AI you have set
+up. **Save to notes** on the answer adds it to the book's clippings. See
+[Reader Menu](./user-guide.md#5-reader-menu) for the details.
 
 On the Plus, **Read aloud** on the same tab reads the book aloud offline
-through the speaker, with voices from the card's `/voices/` folder.
+through the speaker, Bluetooth headphones or USB-C earbuds, with voices from the
+card's `/voices/` folder.
 
 ## Reader Controls And Shortcuts
 

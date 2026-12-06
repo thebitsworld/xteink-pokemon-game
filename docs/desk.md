@@ -41,7 +41,8 @@ Open it from the **Desk** tile on the **Apps** tab, or from the weather card on 
   settings, and a strip with the date, lunar date and weather. Or photos from the PC (see
   below).
 - **Pomodoro**: 25 minutes of focus, short breaks, four rounds; it keeps running on the
-  other pages and the screen jumps to it when a phase ends.
+  other pages, and after you leave Desk, and the screen jumps to it when a phase ends. On the
+  Metalio Plus the voice assistant can start, pause and stop the same timer.
 
 Each page except Main can be hidden in the settings.
 
@@ -51,7 +52,7 @@ Each page except Main can be hidden in the settings.
 | --- | --- |
 | Side keys, or the two right front buttons | Previous / next page |
 | Select | Refresh (Main, PC), start or pause (Pomodoro), next photo |
-| Hold Select | Desk settings (also in Settings → System → Desk Settings) |
+| Hold Select | Desk settings (also in Settings → Apps & features → Desk Settings) |
 | Back | Back to Main, then out of Desk |
 
 On touch readers (X4 Pro, Metalio Plus), Desk draws a bar of buttons to tap at the bottom, and
@@ -110,7 +111,7 @@ with a bug report about the saver.
 ## Reminders and alarms (Metalio Plus)
 
 Only the Metalio Plus has them: the X3/X4 have no speaker and lose power when asleep.
-Settings > Apps & features > Desk > **Reminders and alarms** (hold Select on any Desk page to get there)
+Settings > Apps & features > Desk Settings > **Reminders and alarms** (hold Select on any Desk page to get there)
 lists them and adds or edits one: the time, **Repeat** (once on a day, every day, weekdays,
 weekends or the days you tick), **Kind** (an **alarm** rings until you answer it, for up to a
 minute; a **reminder** chimes for a few seconds), a label, and whether it is on. The voice
@@ -145,7 +146,7 @@ date for a one-off), then `alarm` or `reminder` (optional, reminder by default),
   off (Standby before power off) while a reminder is due within a day.
 - A reminder missed by more than five minutes (woken late, up to 12 hours back) is shown without
   ringing.
-- The reader needs its clock set (Settings > System > Sync Date/Time).
+- The reader needs its clock set (Settings > System > Date & time > Sync Date/Time).
 
 ## PC page and the desk agent
 

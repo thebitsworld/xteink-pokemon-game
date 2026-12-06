@@ -57,7 +57,7 @@ now.
 
 ### Option A — Over Wi-Fi (easiest, no computer needed)
 
-1. On the device, open **Settings → System → Check for Updates**.
+1. On the device, open **Settings → System → Updates → Check for Updates**.
 2. If a newer version is available, follow the on-screen prompt to download and install it.
 
 This checks GitHub directly and always offers the newest release for your exact device —
@@ -72,8 +72,16 @@ there's nothing to download by hand.
    existing folder** — your books, settings, reading progress, and Pokémon save all stay
    exactly where they are.
 4. Return the card to the device (or reconnect it) and power it back on.
-5. Open **Settings → System → SD Card Firmware Update**, pick the `.bin` file you just
-   copied, and confirm.
+5. Open **Settings → System → Updates → SD Card Firmware Update**, pick the `.bin` file you
+   just copied, and confirm. (On plain CrossInk or CrossPoint the entry is directly under
+   **Settings → System**.)
+
+### Option C — From a browser
+
+Start **Library → More → File Transfer** on the reader and open its address in a browser.
+On the page's **Home** tab, under **Firmware Update**, choose the `.bin` and press
+**Upload**. The reader checks the file as it would an SD-card update and asks you to
+confirm on its own screen before it flashes and restarts.
 
 ### Metalio E-INK4 Plus
 

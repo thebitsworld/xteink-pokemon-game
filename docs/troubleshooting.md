@@ -94,6 +94,8 @@ The easiest way to give a developer what they need is a support file. It is save
 
 The reader saves `/crossink-support.json` in the top folder of the SD card. A new export replaces the previous one. Attach that file to your report.
 
+The last choice in the Export menu, **Report an issue (QR code)**, shows a QR code. Scan it with a phone to open a new GitHub issue with your firmware version and device already filled in. Nothing is sent from the reader.
+
 The file leaves out passwords, Wi-Fi and server names, usernames, device names, custom font names, folder and book paths, book titles and authors, bookmarks, clippings, reading history, and logs. It still shows your device model and your preference choices, so give it a quick look before sharing.
 
 If the reader says a previous export was kept as `.bak`, check
