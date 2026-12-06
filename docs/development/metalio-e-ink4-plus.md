@@ -130,7 +130,10 @@ pull-up kept) or the timer at the "Standby before power off" deadline (none for 
 -> a standby wake (result 1, the book and the glass record come back as after the light standby's restart); the
 deadline -> power-off; anything else (the RTC INT, the accelerometer's INT1 on the same line, a bounce) -> park and
 sleep again (counted as `stray`). A reset that is not a deep-sleep wake ends it as an ordinary boot. The standby report
-line has `deep=2` after one. Desk's battery ticks stay on light sleep. Mikeung/metalio-4plus-firmware (MIT) found that
+line has `deep=2` after one. Since 2.5.1 Desk's battery ticks deep-sleep too (`plusDeepStandbySleep(true, tickMs)`, deep = 3:
+the timer wake goes on as a tick, result 4; the light-sleep tick stays as the fallback), and every standby cuts the
+radio rail TCA P1.4 (`plusRadioRail`: Bluetooth chip, amplifier, 4G) - the owner's Desk log of 2026-12-06 read ~55 mA
+average, ~45 mA of it asleep. Desk's tick lines log `p/z/t/y/d` (the standby record) and the drawn lines `-a` (ms awake). Mikeung/metalio-4plus-firmware (MIT) found that
 after a deep sleep the S31's RMT memory stayed powered down even across chip resets, so CKV (GPIO40) never toggled and
 the panel stayed blank while every draw reported success (their PATCHES.md #35); `rmt_compat.c` now forces it on
 whenever the RMT clock is enabled (`RMT.sys_conf.mem_force_pu`, `HP_SYSTEM.sys_rmt_mem_lp_ctrl` force_ctrl=1 / lp_en=0,

@@ -13,6 +13,7 @@
 
 ### Fixed
 
+- **Metalio Plus battery while asleep**: the Bluetooth chip, amplifier and 4G rail is now switched off during standby (it stayed on), and Desk's battery saver deep-sleeps between minutes instead of light-sleeping. Desk on battery drew about 55 mA (3% an hour, about 31 hours from full) on the owner's unit. New and only lightly tried: if the screen, Power or sound misbehave after a wake, please report it with `/.crosspoint/desk-battery.csv`.
 - Metalio Plus: release builds carry their version number, so Check for Updates finds new releases.
 - The hotspot and File Transfer screens: the QR codes, network name and addresses no longer overlap or run off the screen on the Plus or in landscape; the codes are larger on the X3 and X4 Pro.
 - Wi-Fi screens (connected, save, forget, connecting): lines and buttons no longer overlap on the Plus or run into the header in landscape.

@@ -99,8 +99,8 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 109. (máy) **Màn điểm phát và màn sâu** (2026-12-06, v2.5.1): điểm phát tên Inkdex, http://inkdex.local/
     (Calibre cũng vậy; router thấy Inkdex-<MAC>); điểm phát / chuyển file, các màn Wi-Fi (đã nối, lưu, quên, đang nối),
     thống kê (sửa ngày, Máy này trên X3), gói gạch nối, Sync Books, đồng bộ gần dàn theo cỡ chữ. Xem trên X3, X4 Pro, Plus.
-110. (máy) **Desk trên Plus tốn pin** (nhánh fix/plus-desk-battery, bản test plus-desk-battery-d1f4d1336.bin, chưa
-    gộp; v2.5.1 đã có phần ghi log): nhật ký pin 2026-12-06 cho ~55 mA trung bình (3%/giờ, ~31 giờ), ~45 mA lúc ngủ. Bản test tắt đường nguồn
+110. (máy) **Desk trên Plus tốn pin** (có trong v2.5.1: tắt nguồn radio khi ngủ, Desk ngủ sâu, log mới;
+    chưa thử trên máy): nhật ký pin 2026-12-06 cho ~55 mA trung bình (3%/giờ, ~31 giờ), ~45 mA lúc ngủ. Bản test tắt đường nguồn
     Bluetooth + loa + 4G khi ngủ (mọi chế độ chờ) và cho Desk ngủ sâu giữa các phút; nhật ký ghi số giây ngủ, đánh thức
     lạc, nhẹ/sâu, thời gian thức. Thử 1-2 giờ, gửi lại desk-battery.csv; xem màn hình sau mỗi lần thức, Power mở Desk,
     tai nghe / loa sau khi thức.
@@ -252,7 +252,7 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
-- **2026-12-06: phát hành v2.5.1** (bản sửa nhanh): Plus mang đúng số phiên bản (cập nhật qua Wi-Fi được), tên
+- **2026-12-06: phát hành v2.5.1** (bản sửa nhanh): pin Plus khi ngủ (tắt nguồn radio, Desk ngủ sâu), ID sách ở màn KOSync, Plus mang đúng số phiên bản (cập nhật qua Wi-Fi được), tên
   Inkdex trên màn hình, điểm phát Inkdex / inkdex.local, rà và sửa bố cục các màn sâu, "Có gì mới" 2.5, nút chạm
   to hơn trên Plus, câu đổi nút 2 dòng, log pin Desk trên Plus.
 - **2026-12-06: phát hành v2.5.0** (mọi thứ trong CHANGELOG [2.5.0]; tài liệu, README và trang web cập nhật theo
