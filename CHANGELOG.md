@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-06
+
+> **Settings moved:** the Settings screen is regrouped into six groups (Display, Reader, Controls, Connections, Apps & features, System); your settings are kept. Several Metalio Plus features in this release (audiobooks, USB-C earbuds, reminders, Ask AI through xiaozhi or an OpenAI-compatible service) are new and have had little testing on a unit: if something misbehaves, Settings → System → About → Report an issue opens a pre-filled GitHub issue.
+
 ### New
 
 - **Audiobooks on the Metalio Plus** (Apps → Audiobooks): put each book in its own folder under `/audiobooks` on the card, one MP3 per chapter. Chapter skips, ±30 s, speed 0.8–2×, a sleep timer, and your place kept per book; through the speaker or Bluetooth headphones. Listening counts as reading time, for your stats, streak and Pokémon. Press Power while it plays to lock the screen and keep listening.

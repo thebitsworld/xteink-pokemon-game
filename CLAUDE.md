@@ -5,9 +5,13 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. The long session-by-session narrative it used to hold
 is in git history (before 2026-10-08).
 
-## Where things stand (2026-12-04, v2.2.0 + unreleased Inkdex UI)
+## Where things stand (2026-12-06, v2.5.0 released)
 
-- DONE 2026-12-06 (branch feat/plan-ai, local, built; NOT tried with real keys or on a unit): PLAN 105 + 106, Ask AI on
+- v2.5.0 tagged 2026-12-06 from main: everything in CHANGELOG [2.5.0] (Settings regrouped into six groups, Plus
+  audiobooks / USB-C earbuds / reminders / AI work, docs and site brought in line). Most Plus items are still untried on
+  a unit: PLAN.md section C.
+
+- DONE 2026-12-06 (merged, released in v2.5.0; NOT tried with real keys or on a unit): PLAN 105 + 106, Ask AI on
   less quota. Answer voice (Settings > System > AI, Plus: Automatic / On the reader / AI service; `src/ai/ai_local_voice`
   drives READ_ALOUD from AiAnswerActivity), answers kept on the card (`lib/AiCore/ai_cache`, `src/ai/ai_answer_cache`,
   /.crosspoint/ai-cache, 200 / 1 MB; "Ask again"), quota / rate errors classified (`AiClassifyError`) with "Ask <another

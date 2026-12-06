@@ -15,10 +15,7 @@ Không có lỗi đang mở. (1 - tai nghe Bluetooth không có tiếng - đã s
 
 ## B. Phát hành
 
-2. **Bản phát hành tiếp theo**: main đã có sách nói MP3, trang pin, hiệu ứng lật trang, tai nghe USB-C, sửa tai nghe
-   Bluetooth, công cụ trợ lý, Hỏi AI mới, Desk chạy pin trên Plus, các mục 14-17, 21, 24-26, 29-31, 33-35, 40-42,
-   44, 46, 48, 51, 52, 57, 77-79, sửa giao diện (CHANGELOG [Unreleased]). Đã push 2026-12-06, chưa tag. Chỉ tag khi
-   chủ dự án bảo, nên thử nhóm C trước.
+2. **Bản phát hành tiếp theo** (sau v2.5.0, 2026-12-06): chưa có gì mới trên main. Nhóm C vẫn chờ thử trên máy.
 3. **Web flasher**: Plus có Update / Full / Restore / Backup (đã chạy Full và Update trên máy; Restore, Backup only
    chưa thử). Xteink chỉ có Cài đặt + Backup (chưa thử từ trình duyệt); [nhỏ] **thiếu Restore cho Xteink**.
 
@@ -243,6 +240,8 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
+- **2026-12-06: phát hành v2.5.0** (mọi thứ trong CHANGELOG [2.5.0]; tài liệu, README và trang web cập nhật theo
+  Settings mới).
 - **2026-12-06 (đã push, chưa thử trên máy - xem C 108)**: 105 xiaozhi trả lời Hỏi AI bằng chữ; 106 chọn giọng
   đọc câu trả lời (trên máy / dịch vụ AI), lưu câu trả lời, báo hết hạn mức + hỏi AI khác, dịch vụ kiểu OpenAI
   (Groq, OpenRouter, Cerebras).
