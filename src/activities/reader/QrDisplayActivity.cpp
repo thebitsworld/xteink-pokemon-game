@@ -3,9 +3,6 @@
 #include <GfxRenderer.h>
 #include <I18n.h>
 
-#include <string>
-#include <vector>
-
 #include "MappedInputManager.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
@@ -45,23 +42,10 @@ void QrDisplayActivity::render(RenderLock&&) {
 
   const int availableWidth = safe.width - 40;
   const int startY = TouchHeaderBackButton::contentTop(renderer, mappedInput) + metrics.verticalSpacing;
-  int availableHeight = safe.y + safe.height - startY - metrics.verticalSpacing - 40;
-
-  // The caption under the code: up to four lines, the code takes what is left.
-  std::vector<std::string> lines;
-  const int lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
-  if (!caption.empty()) {
-    lines = renderer.wrappedText(UI_10_FONT_ID, caption.c_str(), availableWidth, 4);
-    availableHeight -= static_cast<int>(lines.size()) * lineHeight + metrics.verticalSpacing;
-  }
+  const int availableHeight = safe.y + safe.height - startY - metrics.verticalSpacing - 40;
 
   const Rect qrBounds(safe.x + 20, startY, availableWidth, availableHeight);
   QrUtils::drawQrCode(renderer, qrBounds, textPayload);
-  int y = startY + availableHeight + metrics.verticalSpacing;
-  for (const auto& line : lines) {
-    renderer.drawCenteredText(UI_10_FONT_ID, y, line.c_str());
-    y += lineHeight;
-  }
 
   const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), "", "", "");
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
