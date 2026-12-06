@@ -132,6 +132,27 @@ Không còn việc (62-64 bỏ, 2026-12-06).
 
 Không còn việc (68 bỏ, 69 và 71 xong 2026-12-06).
 
+## L. Ý tưởng AI cho Plus (đề xuất 2026-12-06, chờ chủ dự án chọn)
+
+Đã có: Hỏi AI (ôn truyện, hỏi trang, dịch, từ vựng, giải thích đoạn chọn, lưu ghi chú), trợ lý giọng nói (tra từ,
+Pomodoro, sách, nhắc việc, ghi chú, giờ, thời tiết, phiên dịch). Mỗi câu hỏi hiện là một lượt, không hỏi tiếp được;
+chưa gửi ảnh cho AI.
+
+84. [nhỏ] **Điều khiển máy bằng giọng nói**: thêm công cụ cho trợ lý - lật trang, sang chương N, đánh dấu trang, chỉnh
+    đèn / âm lượng, bắt đầu / dừng đọc to, mở sách nói.
+85. [vừa] **Hỏi tiếp** trên màn câu trả lời Hỏi AI (giữ vài lượt hội thoại, cùng ngữ cảnh trang / sách).
+86. [nhỏ] **Nhân vật đến trang này** (không tiết lộ): ai là ai, quan hệ - cùng cách lấy chữ như Ôn lại truyện.
+87. [nhỏ] **Câu hỏi ôn tập** cuối chương (trắc nghiệm / tự luận ngắn, chấm bằng AI) - cho sách học, sách ngoại ngữ.
+88. [vừa] **Thẻ từ vựng từ AI** + ôn kiểu FSRS (gộp với 60): từ đã tra + nghĩa trong câu do AI viết.
+89. [vừa] **Đọc song ngữ**: dịch cả chương ở nền, lưu ra thẻ, hiện câu dịch dưới từng đoạn hoặc đọc to bản dịch.
+90. [nhỏ] **Tóm tắt ghi chú của sách**: AI gom đoạn trích / ghi chú trong `/notes/<sách>.md` thành bản tóm tắt.
+91. [nhỏ] **Gợi ý sách tiếp theo** từ Thư viện và lịch sử đọc (chỉ gửi tên sách / tác giả).
+92. [vừa] **Giải thích hình trong sách** (sơ đồ, bảng, công thức): gửi ảnh cho Claude / Gemini / ChatGPT - cần thêm
+    phần gửi ảnh vào lib/AiCore.
+93. [nhỏ] **Bản tin buổi sáng** khi báo thức kêu: thời tiết, nhắc việc trong ngày, mục tiêu đọc - trợ lý đọc to.
+94. [vừa] **Luyện nói tiếng Anh**: chế độ hội thoại (như Phiên dịch) - trợ lý sửa câu, gợi ý cách nói.
+95. [lớn] **Bài báo thành sách**: gửi link từ điện thoại (trang Wi-Fi của máy), AI lọc nội dung, lưu EPUB vào Thư viện.
+
 ## Đã có trong code (đối chiếu 2026-12-05, bỏ khỏi danh sách việc)
 
 - 13. Cấp nguồn màn hình an toàn: chờ sau WAKEUP, chờ PWR_GOOD 200 ms, thử lại 3 lần có tắt nguồn
