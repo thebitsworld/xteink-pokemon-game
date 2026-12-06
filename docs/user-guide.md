@@ -832,7 +832,7 @@ books (all, being read, unread or finished) and open one by its title or its
 number in the list. A book opens once the assistant has finished speaking.
 It also sets alarms and reminders ("wake me at 6:30", "remind me in 20 minutes
 to take the tea out", "every weekday at 8"), lists them and cancels them (see
-[Desk: reminders and alarms](desk.md#reminders-and-alarms)). A note said with no
+[Desk: reminders and alarms](desk.md#reminders-and-alarms-metalio-plus)). A note said with no
 book open goes into `/notes/voice-notes.md` on the SD card, under the date and
 time.
 

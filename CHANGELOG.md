@@ -28,7 +28,7 @@
 - **Metalio Plus: the AI key opens the voice assistant from any screen** (in a book it gets the page). Settings → Controls → "AI key opens the assistant" (on by default).
 - **Audiobook controls in the pull-down panel** while a book is open: its title (tap for the player), previous / next chapter, back / forward 30 s, play / pause.
 
-- **Reminders and alarms** (Settings → System → Desk → Reminders and alarms, or `/.crosspoint/reminders.txt` edited on a computer): Desk shows the next one; when due, a full-screen alert offers Snooze 10 min or Dismiss, with a tone and vibration on the Metalio Plus and a blinking frontlight where there is one. The X4 Pro, the Plus and Desk's battery saver wake for them.
+- **Reminders and alarms** on the Metalio Plus (Settings → System → Desk → Reminders and alarms, or `/.crosspoint/reminders.txt` edited on a computer): Desk shows the next one; when due, a full-screen alert offers Snooze 10 min or Dismiss, with a tone, vibration and a blinking frontlight. The standby and Desk's battery saver wake for them.
 - The voice assistant sets, lists and cancels alarms and reminders; a note said with no book open goes to `/notes/voice-notes.md`; **Interpret (Việt – English)** on the assistant screen translates what it hears.
 
 ### Fixed

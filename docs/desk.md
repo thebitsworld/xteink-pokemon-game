@@ -101,19 +101,20 @@ Desk writes what its battery saver does to `/.crosspoint/desk-battery.csv` on th
 each tick, draw, weather update and wake. It is there to diagnose battery life; send it along
 with a bug report about the saver.
 
-## Reminders and alarms
+## Reminders and alarms (Metalio Plus)
 
+Only the Metalio Plus has them: the X3/X4 have no speaker and lose power when asleep.
 Settings > System > Desk > **Reminders and alarms** (hold Select on any Desk page to get there)
 lists them and adds or edits one: the time, **Repeat** (once on a day, every day, weekdays,
 weekends or the days you tick), **Kind** (an **alarm** rings until you answer it, for up to a
-minute; a **reminder** chimes for a few seconds), a label, and whether it is on. On the Metalio
-Plus the voice assistant sets, lists and cancels them too.
+minute; a **reminder** chimes for a few seconds), a label, and whether it is on. The voice
+assistant sets, lists and cancels them too.
 
 The next one due within a day replaces the calendar line on Desk's main page. When it is due,
 whatever is on screen, the reader shows it full screen with **Snooze 10 min** (Select) and
-**Dismiss** (Back): on the Plus with a tone through the speaker (unless read aloud, an audiobook
-or the assistant holds it) and the vibration motor; the frontlight blinks on readers that have
-one. A one-off reminder is removed once it has rung.
+**Dismiss** (Back), with a tone through the speaker (unless read aloud, an audiobook or the
+assistant holds it), the vibration motor and a blinking frontlight. A one-off reminder is
+removed once it has rung.
 
 They are kept in `/.crosspoint/reminders.txt`, one per line, and the file can be edited from a
 PC (the reader reads it again every few minutes):
@@ -131,16 +132,12 @@ date for a one-off), then `alarm` or `reminder` (optional, reminder by default),
 
 ### When the reader is asleep
 
-- **Desk's battery saver** (X3, X4 Pro, Plus) wakes for a reminder: it never sleeps past one,
-  even at night, and leaves the saver for it as a short Power press does.
-- **X4 Pro** asleep: a timer wakes it for the next reminder; it starts up, shows the reminder and
-  goes back to sleep later as usual.
-- **Metalio Plus** in standby: it restarts for the next reminder as it does for Power, and does not
-  power off (Standby before power off) while a reminder is due within a day.
-- **X3** (and X4 Classic) asleep: the reader is off and cannot wake, and a reminder due meanwhile is
-  lost. Use Desk's battery saver ("Sleep opens Desk") for alarms on these readers.
-- A reminder missed by more than five minutes (the X4 Pro or the Plus woken late, up to 12 hours
-  back) is shown without ringing.
+- **Desk's battery saver** wakes for a reminder: it never sleeps past one, even at night, and
+  leaves the saver for it as a short Power press does.
+- **Standby**: the reader restarts for the next reminder as it does for Power, and does not power
+  off (Standby before power off) while a reminder is due within a day.
+- A reminder missed by more than five minutes (woken late, up to 12 hours back) is shown without
+  ringing.
 - The reader needs its clock set (Settings > System > Sync Date/Time).
 
 ## PC page and the desk agent

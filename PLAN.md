@@ -65,10 +65,11 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     cho chữ theo cỡ font 34 px, X3/X4 không đổi); menu kéo xuống có điều khiển sách nói khi sách đang mở (tên + trạng
     thái - chạm mở trình phát; chương trước, -30 s, phát/dừng, +30 s, chương sau); nút AI (BOOT) mở trợ lý từ mọi màn,
     trong sách kèm trang (Cài đặt > Điều khiển > "Nút AI mở trợ lý", bật mặc định; trên màn trợ lý vẫn là Chọn).
-80. (máy) **Trợ lý và thời gian 40-42** (2026-12-06, trên main): Nhắc việc và báo thức (Cài đặt > Hệ thống > Desk >
+80. (máy) **Trợ lý và thời gian 40-42** (2026-12-06, trên main): Nhắc việc và báo thức, chỉ trên Plus (chủ dự án
+    2026-12-06; X3/X4 không loa, ngủ là mất nguồn) (Cài đặt > Hệ thống > Desk >
     "Nhắc việc và báo thức", hoặc sửa `/.crosspoint/reminders.txt` từ máy tính); Desk hiện cái kế tiếp; đến giờ hiện
-    cả màn với Hoãn 10 phút / Tắt; Plus kêu loa + rung, đèn nháy nếu có. Thức dậy: X4 Pro (hẹn giờ), Plus (chờ nhẹ và
-    ngủ sâu), Desk tiết kiệm pin; X3 / X4 Classic đang ngủ thì không thức được (dùng "Ngủ mở Desk"). Trợ lý: đặt /
+    cả màn với Hoãn 10 phút / Tắt; kêu loa + rung, đèn nháy. Thức dậy từ chờ nhẹ, ngủ sâu và Desk tiết kiệm pin.
+    Trợ lý: đặt /
     liệt kê / hủy báo thức bằng giọng; ghi chú giọng nói khi không mở sách vào `/notes/voice-notes.md`; chế độ
     "Phiên dịch (Việt – English)" trên màn trợ lý. Thử: tiếng chuông, rung, đèn; thức dậy đúng giờ; chất lượng dịch.
 12. (máy) **Kiểm tra dài hạn**: PSRAM còn nguyên sau hàng trăm lần thức dậy từ chế độ chờ; lỗi SHA khi nối Wi-Fi WPA.
@@ -177,6 +178,8 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 [metalio-e-ink4-plus.md](docs/development/metalio-e-ink4-plus.md). mogo, dpReader, metalio-home chỉ lấy ý tưởng.
 
 ## Đã bỏ (quyết định của chủ dự án)
+
+- Nhắc việc và báo thức trên X3/X4, X4 Pro, X4 Classic (2026-12-06): chỉ giữ trên Plus.
 
 - 2026-12-05: 4G và camera trên Plus (nghiên cứu giữ trong metalio-e-ink4-plus.md); chế độ làm mới Rõ / Cân bằng /
   Nhanh; mã hóa TXT tiếng Việt cũ (TCVN3, VNI, Windows-1258); vẽ Lua nhanh hơn; tắt Plugins trên X3.
