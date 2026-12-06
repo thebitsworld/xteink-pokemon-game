@@ -1663,7 +1663,10 @@ void StatsUploadActivity::render(RenderLock&&) {
     TouchHeaderBackButton::draw(renderer, header, heading, false);
   else
     GUI.drawHeader(renderer, header, heading);
-  const auto area = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+  // xteink-pokemon: text keeps the side padding (wrapped lines ran to the panel edges).
+  const auto safeArea = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+  const int sidePadding = UITheme::getInstance().getMetrics().contentSidePadding;
+  const Rect area{safeArea.x + sidePadding, safeArea.y, safeArea.width - sidePadding * 2, safeArea.height};
   const bool listFailures = state == State::Done && !failures.empty();
   // A failure list needs the room below the results.
   const int y = std::max(area.y + (listFailures ? area.height / 6 : area.height / 3),
@@ -1773,8 +1776,7 @@ void StatsUploadActivity::render(RenderLock&&) {
       // Each failed book with what failed and why, as far as the screen allows.
       const int bottom = area.y + area.height - (mappedInput.hasTouchHardware() ? 90 : 60);
       const int lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
-      const int padding = UITheme::getInstance().getMetrics().contentSidePadding;
-      const Rect listArea{area.x + padding, area.y, area.width - padding * 2, area.height};
+      const Rect listArea = area;  // already inside the side padding
       rowY += 8;
       rowY += UITheme::drawCenteredWrappedText(renderer, area, UI_10_FONT_ID, rowY, tr(STR_FAILED_BOOKS), 1, true,
                                                EpdFontFamily::BOLD, 4) +

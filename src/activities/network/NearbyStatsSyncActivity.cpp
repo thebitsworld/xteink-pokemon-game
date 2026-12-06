@@ -670,15 +670,19 @@ void NearbyStatsSyncActivity::render(RenderLock&&) {
     return;
   }
 
-  renderer.drawCenteredText(UI_10_FONT_ID, centerY, primary.c_str(), true, EpdFontFamily::BOLD);
+  // xteink-pokemon: wrapped inside the side padding and stepped by the lines drawn (long messages, Vietnamese in
+  // particular, ran off both edges).
+  const Rect textArea{metrics.contentSidePadding, 0, pageWidth - metrics.contentSidePadding * 2, pageHeight};
+  int y = centerY;
+  y += UITheme::drawCenteredWrappedText(renderer, textArea, UI_10_FONT_ID, y, primary.c_str(), 2, true,
+                                        EpdFontFamily::BOLD) +
+       metrics.verticalSpacing;
   if (!detailPrimary.empty()) {
-    renderer.drawCenteredText(UI_10_FONT_ID, centerY + renderer.getLineHeight(UI_10_FONT_ID) + 8,
-                              detailPrimary.c_str());
+    y += UITheme::drawCenteredWrappedText(renderer, textArea, UI_10_FONT_ID, y, detailPrimary.c_str(), 2) +
+         metrics.verticalSpacing;
   }
   if (!detailSecondary.empty()) {
-    renderer.drawCenteredText(
-        SMALL_FONT_ID, centerY + renderer.getLineHeight(UI_10_FONT_ID) + renderer.getLineHeight(SMALL_FONT_ID) + 14,
-        detailSecondary.c_str());
+    UITheme::drawCenteredWrappedText(renderer, textArea, SMALL_FONT_ID, y, detailSecondary.c_str(), 2);
   }
   const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), "", "", "");
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);

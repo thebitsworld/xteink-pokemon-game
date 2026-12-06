@@ -88,8 +88,11 @@ void InkdexTheme::drawHeader(const GfxRenderer& renderer, const Rect rect, const
   (void)readerContext;
   const auto& t = inkTheme(renderer);
   renderer.fillRect(rect.x, rect.y, rect.width, rect.height, false);
-  const int left = std::max(rect.x, t.margin);
-  const int right = std::min(rect.x + rect.width, renderer.getScreenWidth() - t.margin);
+  // xteink-pokemon: kept clear of the key hints, which stand at the side in landscape (the battery and the title's
+  // rule ran under them).
+  const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+  const int left = std::max(rect.x, safe.x + t.margin);
+  const int right = std::min(rect.x + rect.width, safe.x + safe.width - t.margin);
   if (showStatus) {
     char clock[64];
     char battery[8];

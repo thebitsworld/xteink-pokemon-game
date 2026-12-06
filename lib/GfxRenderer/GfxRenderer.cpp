@@ -1276,7 +1276,17 @@ GfxRenderer::TextVerticalBounds GfxRenderer::getTextVerticalBounds(const int fon
 
 void GfxRenderer::drawCenteredText(const int fontId, const int y, const char* text, const bool black,
                                    const EpdFontFamily::Style style, const BidiUtils::BidiBaseDir baseDir) const {
-  const int x = (getScreenWidth() - getTextWidth(fontId, text, style, baseDir)) / 2;
+  const int screenWidth = getScreenWidth();
+  const int width = getTextWidth(fontId, text, style, baseDir);
+  // xteink-pokemon: a line wider than the screen (long translations, the Plus's bigger fonts) ends in an ellipsis
+  // inside a small margin instead of running off both edges.
+  if (width > screenWidth) {
+    const std::string fitted = truncatedText(fontId, text, screenWidth - 2 * (screenWidth / 32), style);
+    const int x = (screenWidth - getTextWidth(fontId, fitted.c_str(), style, baseDir)) / 2;
+    drawText(fontId, x, y, fitted.c_str(), black, style, baseDir);
+    return;
+  }
+  const int x = (screenWidth - width) / 2;
   drawText(fontId, x, y, text, black, style, baseDir);
 }
 
