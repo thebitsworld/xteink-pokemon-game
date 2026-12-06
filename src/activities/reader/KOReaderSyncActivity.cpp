@@ -989,6 +989,18 @@ void KOReaderSyncActivity::render(RenderLock&&) {
                 : screen.y + screen.height / 2 - 40;
   const Rect textArea{screen.x + metrics.contentSidePadding, screen.y, screen.width - metrics.contentSidePadding * 2,
                       screen.height};
+  // xteink-pokemon: the book's sync id and its matching method at the foot of the result screens, so two readers that
+  // do not find each other's position can be compared (owner's report 2026-12-06: the Plus uploaded where the X4 Pro
+  // had a position for the same book, both on binary matching).
+  if (!folderSync && !documentHash.empty() &&
+      (state == UPLOAD_COMPLETE || state == SYNC_COMPLETE || state == SYNC_FAILED)) {
+    const std::string idLine = std::string("ID ") + matchMethodName(primaryMatchMethod) + " " + documentHash;
+    const int lineH = renderer.getLineHeight(SMALL_FONT_ID);
+    const int bottom = screen.y + screen.height - (mappedInput.hasTouchHardware() ? 0 : metrics.buttonHintsHeight);
+    const std::string shown = renderer.truncatedText(SMALL_FONT_ID, idLine.c_str(), textArea.width);
+    const int x = textArea.x + (textArea.width - renderer.getTextWidth(SMALL_FONT_ID, shown.c_str())) / 2;
+    renderer.drawText(SMALL_FONT_ID, x, bottom - lineH - metrics.verticalSpacing, shown.c_str());
+  }
   if (state == NO_CREDENTIALS) {
     top += UITheme::drawCenteredWrappedText(renderer, textArea, UI_10_FONT_ID, top, tr(STR_NO_CREDENTIALS_MSG), 2, true,
                                             EpdFontFamily::BOLD, 4) +
