@@ -152,6 +152,15 @@ class KOReaderSyncClient {
   static Error updateProgress(const KOReaderProgress& progress);
 
   /**
+   * xteink-pokemon: the reader's explicit "Upload local progress". CrossPoint Sync drops a kosync PUT whose
+   * position is behind the book's newest one ("devices only move a book forward") yet answers 200, so a
+   * chosen move back never reached the server (owner's report 2026-12-06). On a server confirmed to be
+   * CrossPoint Sync this writes through PUT /api/v1/progress, which stores the position as given; elsewhere,
+   * or when that route answers 404, it is updateProgress().
+   */
+  static Error setProgress(const KOReaderProgress& progress);
+
+  /**
    * PUT /api/v1/progress/batch (CrossPoint Sync): up to MAX_PROGRESS_BATCH
    * positions in one request, all accepted or none. Consumes `items` (cleared
    * before the request, so only the serialized body is alive during TLS).

@@ -595,7 +595,7 @@ void KOReaderSyncActivity::finishComparison(const KOReaderSyncClient::Error resu
   requestUpdate(true);
 }
 
-void KOReaderSyncActivity::performUpload() {
+void KOReaderSyncActivity::performUpload(const bool explicitChoice) {
   if (!localProgress.valid || localPositionUnavailable) {
     LOG_ERR("KOSync", "Refusing to upload without a validated saved position");
     RenderLock lock(*this);
@@ -683,7 +683,7 @@ void KOReaderSyncActivity::performUpload() {
     // (consistent with the release-before-sync pattern in performSync); nothing below needs it.
     epub.reset();
 
-    result = KOReaderSyncClient::updateProgress(progress);
+    result = explicitChoice ? KOReaderSyncClient::setProgress(progress) : KOReaderSyncClient::updateProgress(progress);
   }  // Destroy all payload strings before stats/clipping work below.
   preparedMetadata.reset();
 
@@ -1198,7 +1198,7 @@ void KOReaderSyncActivity::loop() {
         saveProgressAndReturn(remotePosition);
       } else if (selectedOption == 1) {
         if (localProgress.valid)
-          performUpload();
+          performUpload(true);
         else
           returnToSource();
       } else if (selectedOption == 2) {

@@ -660,6 +660,29 @@ KOReaderSyncClient::Error KOReaderSyncClient::updateProgress(const KOReaderProgr
   return request.finish(putResult(httpCode));
 }
 
+KOReaderSyncClient::Error KOReaderSyncClient::setProgress(const KOReaderProgress& progress) {
+  if (KOREADER_STORE.getServerSupport() != SyncServerSupport::SUPPORTED) return updateProgress(progress);
+  {
+    ProgressRequest request("PUT", "/api/v1/progress", lastHttpCode);
+    lastHttpCode = 0;
+    lastTransportError = 0;
+    if (!KOREADER_STORE.hasCredentials()) return request.finish(NO_CREDENTIALS);
+    const std::string url = KOREADER_STORE.getBaseUrl() + "/api/v1/progress";
+    if (insufficientHeap()) return request.finish(LOW_MEMORY);
+    std::string body;
+    {
+      JsonDocument doc;
+      fillProgressJson(doc.to<JsonObject>(), progress);
+      serializeJson(doc, body);
+    }
+    const int httpCode = putJson(url, body);
+    LOG_DBG("KOSync", "Set progress response: %d", httpCode);
+    // An older or self-hosted server without the route: the kosync PUT below.
+    if (httpCode != 404) return request.finish(putResult(httpCode));
+  }
+  return updateProgress(progress);
+}
+
 KOReaderSyncClient::Error KOReaderSyncClient::updateProgressBatch(std::vector<KOReaderProgress>& items) {
   ProgressRequest request("PUT", "/api/v1/progress/batch", lastHttpCode);
 
