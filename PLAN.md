@@ -153,6 +153,22 @@ chưa gửi ảnh cho AI.
 94. [vừa] **Luyện nói tiếng Anh**: chế độ hội thoại (như Phiên dịch) - trợ lý sửa câu, gợi ý cách nói.
 95. [lớn] **Bài báo thành sách**: gửi link từ điện thoại (trang Wi-Fi của máy), AI lọc nội dung, lưu EPUB vào Thư viện.
 
+Ứng dụng xoay quanh AI (ô riêng trong Ứng dụng; Plus, phần chữ cũng chạy trên X4 Pro):
+
+96. [vừa] **Trò chuyện với Pokémon của bạn**: trợ lý đóng vai Pokémon đang theo bạn (tên, hệ, cấp, sách vừa đọc) -
+    khen chuỗi ngày đọc, hỏi về sách, nhắc mục tiêu. Gắn trò chơi với việc đọc.
+97. [vừa] **Ghi âm bài giảng / cuộc họp**: micro của Plus ghi, AI chép lời và tóm tắt vào `/notes/` (chép lời theo đoạn
+    khi có Wi-Fi; giới hạn độ dài do RAM / mạng).
+98. [vừa] **Nhật ký bằng giọng nói**: mỗi tối nói vài câu, AI viết thành nhật ký ngày, cuối tuần tóm tắt.
+99. [vừa] **Truyện tương tác**: AI kể, người đọc chọn hướng đi (bàn phím hoặc giọng nói); truyện trước giờ ngủ cho trẻ,
+    đọc to bằng giọng có sẵn.
+100. [vừa] **Gia sư ngoại ngữ**: bài học ngắn mỗi ngày từ chính sách đang đọc, hội thoại, thẻ từ (gộp 88 / 94).
+101. [nhỏ] **Trò chơi với AI**: 20 câu hỏi, nối từ, đố vui theo chủ đề - bằng giọng nói.
+102. [vừa] **Tin tức đọc to**: lấy RSS / trang tin, AI tóm tắt, đọc to như bản tin.
+103. [vừa] **Trò chuyện bằng chữ** với lịch sử lưu trên thẻ (bàn phím, như ChatGPT) - cho khi không tiện nói.
+104. [lớn] **AI cho app Lua** (`smudge.ai_ask()`): app trong App Store tự gọi AI qua key của máy - app AI mới không cần
+    bản firmware mới. Chỉ X4 Pro / Plus; cần giới hạn số lần gọi và hỏi người dùng trước khi gửi.
+
 ## Đã có trong code (đối chiếu 2026-12-05, bỏ khỏi danh sách việc)
 
 - 13. Cấp nguồn màn hình an toàn: chờ sau WAKEUP, chờ PWR_GOOD 200 ms, thử lại 3 lần có tắt nguồn
