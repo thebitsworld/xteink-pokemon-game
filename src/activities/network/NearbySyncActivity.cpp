@@ -56,7 +56,7 @@ TouchActionButtons::Layout touchActionLayout(const Rect& screen, const uint8_t c
   constexpr int sideMargin = 24;
   constexpr int bottomMargin = 12;
   const int totalHeight =
-      TouchActionButtons::kDefaultHeight * count + TouchActionButtons::kDefaultGap * (count > 0 ? count - 1 : 0);
+      TouchActionButtons::defaultHeight() * count + TouchActionButtons::defaultGap() * (count > 0 ? count - 1 : 0);
   return TouchActionButtons::vertical(Rect{screen.x + sideMargin, screen.y + screen.height - bottomMargin - totalHeight,
                                            std::max(1, screen.width - sideMargin * 2), totalHeight},
                                       count);

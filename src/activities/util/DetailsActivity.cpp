@@ -48,8 +48,8 @@ void DetailsActivity::layout() {
   header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
   actions = TouchActionButtons::vertical(
       Rect{safe.x + metrics.contentSidePadding,
-           safe.y + safe.height - metrics.verticalSpacing - TouchActionButtons::kDefaultHeight,
-           std::max(1, safe.width - 2 * metrics.contentSidePadding), TouchActionButtons::kDefaultHeight},
+           safe.y + safe.height - metrics.verticalSpacing - TouchActionButtons::defaultHeight(),
+           std::max(1, safe.width - 2 * metrics.contentSidePadding), TouchActionButtons::defaultHeight()},
       1);
   body = Rect{actions.container.x, header.y + header.height + metrics.verticalSpacing, actions.container.width,
               std::max(1, actions.container.y - header.y - header.height - 2 * metrics.verticalSpacing)};

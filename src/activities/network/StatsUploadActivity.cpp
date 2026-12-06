@@ -37,6 +37,12 @@
 #include "util/InputReleaseGuard.h"
 
 namespace {
+// The one touch action (Sync / Back) at the foot of the screen, its bottom 24 px above the safe area's.
+Rect statsActionRect(const Rect& area) {
+  const int height = TouchActionButtons::defaultHeight();
+  return Rect{area.x + 20, area.y + area.height - 24 - height, area.width - 40, height};
+}
+
 // Fits about a dozen books per stats request; allocated only for bulk syncs.
 constexpr size_t STATS_BATCH_CAPACITY = 4096;
 // Changes per feed page: each parsed change stays in RAM until its page is
@@ -1634,8 +1640,7 @@ void StatsUploadActivity::loop() {
     bool actionTapped = false;
     if (mappedInput.wasScreenTapped(x, y)) {
       const auto area = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-      const auto layout =
-          TouchActionButtons::vertical(Rect{area.x + 20, area.y + area.height - 80, area.width - 40, 56}, 1);
+      const auto layout = TouchActionButtons::vertical(statsActionRect(area), 1);
       actionTapped = TouchActionButtons::indexAt(layout, x, y) == 0;
     }
     if (mappedInput.wasReleased(MappedInputManager::Button::Confirm) || actionTapped) {
@@ -1774,7 +1779,8 @@ void StatsUploadActivity::render(RenderLock&&) {
       rowY += UITheme::drawCenteredStatusRow(renderer, area, UI_10_FONT_ID, rowY, tr(STR_CLIPPINGS), clippingsText) + 8;
     if (listFailures) {
       // Each failed book with what failed and why, as far as the screen allows.
-      const int bottom = area.y + area.height - (mappedInput.hasTouchHardware() ? 90 : 60);
+      const int bottom =
+          area.y + area.height - (mappedInput.hasTouchHardware() ? TouchActionButtons::defaultHeight() + 34 : 60);
       const int lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
       const Rect listArea = area;  // already inside the side padding
       rowY += 8;
@@ -1812,8 +1818,7 @@ void StatsUploadActivity::render(RenderLock&&) {
   }
   const char* action = asking ? tr(STR_SYNC) : state == State::Done ? tr(STR_BACK) : "";
   if (action[0] && mappedInput.hasTouchHardware()) {
-    const auto layout =
-        TouchActionButtons::vertical(Rect{area.x + 20, area.y + area.height - 80, area.width - 40, 56}, 1);
+    const auto layout = TouchActionButtons::vertical(statsActionRect(area), 1);
     const char* labels[] = {action};
     TouchActionButtons::draw(renderer, layout, labels, 0);
   }

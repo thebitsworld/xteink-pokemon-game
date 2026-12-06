@@ -48,7 +48,7 @@ namespace {
 TouchActionButtons::Layout bottomActionLayout(const Rect& screen, const ThemeMetrics& metrics,
                                               const uint8_t buttonCount) {
   const int totalHeight =
-      TouchActionButtons::kDefaultHeight * buttonCount + TouchActionButtons::kDefaultGap * (buttonCount - 1);
+      TouchActionButtons::defaultHeight() * buttonCount + TouchActionButtons::defaultGap() * (buttonCount - 1);
   const Rect container{screen.x + metrics.contentSidePadding,
                        screen.y + screen.height - metrics.verticalSpacing - totalHeight,
                        std::max(1, screen.width - metrics.contentSidePadding * 2), totalHeight};

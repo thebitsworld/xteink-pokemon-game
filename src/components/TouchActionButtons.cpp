@@ -9,6 +9,14 @@
 
 namespace TouchActionButtons {
 
+namespace {
+int scaled(const int px) { return inkUiTheme().ppi >= 280 ? px * 135 / 100 : px; }
+}  // namespace
+
+int defaultHeight() { return scaled(56); }
+
+int defaultGap() { return scaled(16); }
+
 Layout vertical(const Rect container, const uint8_t count, const int buttonHeight, const int gap) {
   Layout result;
   result.container = container;

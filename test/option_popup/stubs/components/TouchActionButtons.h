@@ -4,8 +4,8 @@
 
 namespace TouchActionButtons {
 
-constexpr int kDefaultHeight = 56;
-constexpr int kDefaultGap = 16;
+inline int defaultHeight() { return 56; }
+inline int defaultGap() { return 16; }
 
 struct Layout {
   Rect buttons[2];

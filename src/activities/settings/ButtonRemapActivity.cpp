@@ -4,9 +4,12 @@
 #include <I18n.h>
 
 #include <cstdio>
+#include <string>
+#include <vector>
 
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
+#include "components/InkTheme.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
@@ -20,6 +23,20 @@ constexpr uint8_t kRoleCount = 4;
 constexpr uint8_t kUnassigned = 0xFF;
 // Duration to show temporary error text when reassigning a button.
 constexpr unsigned long kErrorDisplayMs = 1500;
+
+// The prompt above the list, wrapped onto two lines where one is too narrow (the X3 cut the Vietnamese text short).
+// Drawn in the sub-header's bold body font, with its side margins.
+std::vector<std::string> promptLines(const GfxRenderer& renderer) {
+  const auto& t = inkTheme(renderer);
+  const int width = renderer.getScreenWidth() - 2 * t.margin;
+  return renderer.wrappedText(t.body.id, tr(STR_REMAP_PROMPT), width, 2, EpdFontFamily::BOLD);
+}
+
+// How far the second prompt line pushes the list and hints down.
+int promptExtraHeight(const GfxRenderer& renderer) {
+  const auto lines = promptLines(renderer).size();
+  return lines > 1 ? static_cast<int>(lines - 1) * renderer.getLineHeight(inkTheme(renderer).body.id) : 0;
+}
 }  // namespace
 
 namespace fui = freeink::ui;
@@ -146,12 +163,20 @@ void ButtonRemapActivity::render(RenderLock&&) {
   } else {
     GUI.drawHeader(renderer, headerRect, header, nullptr, headerReaderContext);
   }
-  GUI.drawSubHeader(renderer,
-                    Rect{0, TouchHeaderBackButton::contentTop(renderer, mappedInput), pageWidth, metrics.tabBarHeight},
-                    tr(STR_REMAP_PROMPT));
+  {
+    // The sub-header's look (bold body font at its margin), on up to two lines.
+    const auto& t = inkTheme(renderer);
+    const ink::Font font{t.body.id, EpdFontFamily::BOLD};
+    const int lineHeight = renderer.getLineHeight(t.body.id);
+    int y = TouchHeaderBackButton::contentTop(renderer, mappedInput);
+    for (const auto& line : promptLines(renderer)) {
+      ink::text(renderer, font, t.margin, y, line.c_str());
+      y += lineHeight;
+    }
+  }
 
-  const int topOffset =
-      TouchHeaderBackButton::contentTop(renderer, mappedInput) + metrics.tabBarHeight + metrics.verticalSpacing;
+  const int topOffset = TouchHeaderBackButton::contentTop(renderer, mappedInput) + metrics.tabBarHeight +
+                        promptExtraHeight(renderer) + metrics.verticalSpacing;
   ui.render();
 
   // Temporary warning banner for duplicates.
@@ -185,8 +210,8 @@ void ButtonRemapActivity::listScreen(UiApp::ScreenType& screen, void* user) {
 
 void ButtonRemapActivity::buildListScreen(UiApp::ScreenType& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const int topOffset =
-      TouchHeaderBackButton::contentTop(renderer, mappedInput) + metrics.tabBarHeight + metrics.verticalSpacing;
+  const int topOffset = TouchHeaderBackButton::contentTop(renderer, mappedInput) + metrics.tabBarHeight +
+                        promptExtraHeight(renderer) + metrics.verticalSpacing;
   setUiContentMargin(
       screen, renderer,
       fui::Insets{static_cast<int16_t>(topOffset), 0,

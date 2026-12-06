@@ -24,8 +24,8 @@ static int secondLineStep(const GfxRenderer& renderer) {
 namespace {
 TouchActionButtons::Layout backupActions(const GfxRenderer& renderer, const ThemeMetrics& metrics) {
   constexpr uint8_t buttonCount = 2;
-  constexpr int totalHeight =
-      TouchActionButtons::kDefaultHeight * buttonCount + TouchActionButtons::kDefaultGap * (buttonCount - 1);
+  const int totalHeight =
+      TouchActionButtons::defaultHeight() * buttonCount + TouchActionButtons::defaultGap() * (buttonCount - 1);
   const Rect screen = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   const Rect container{screen.x + metrics.contentSidePadding,
                        screen.y + screen.height - metrics.verticalSpacing - totalHeight,
@@ -117,7 +117,7 @@ void BackupStatsActivity::loop() {
       const auto actions = backupActions(renderer, metrics);
       int touchedOption = -1;
       const auto touch = mappedInput.rowTouch(
-          touchedOption, actions.buttons[0].y, TouchActionButtons::kDefaultHeight + TouchActionButtons::kDefaultGap,
+          touchedOption, actions.buttons[0].y, TouchActionButtons::defaultHeight() + TouchActionButtons::defaultGap(),
           actions.count, actions.buttons[0].x, actions.buttons[0].x + actions.buttons[0].width,
           actions.buttons[0].height);
       if (touch == MappedInputManager::RowTouch::Down) return;
