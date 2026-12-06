@@ -45,6 +45,8 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     Desk" -> Desk tiết kiệm pin, mỗi phút chờ light-sleep rồi khởi động lại vẽ phút mới (chỉ đổi số); bấm ngắn = Desk
     đầy đủ, giữ = tắt máy. Cắm cáp khi pin đầy giờ được nhận (pha sạc của chip sạc). Thử: đồng hồ chạy đúng phút,
     không nháy cả màn, pin tụt bao nhiêu mỗi giờ (`/.crosspoint/desk-battery.csv`).
+    2026-12-06: thời tiết tràn khung trên màn tiết kiệm pin (chủ máy) - đã sửa: lần khởi động mỗi phút không đặt tỉ lệ
+    x1,35 của Plus; thử lại.
 73. (máy) **Phần cứng Plus 14-17** (2026-12-05, trên main, chưa chạy trên máy): Cài đặt > Hệ thống > Thiết bị >
     "Kiểu chờ" Ngủ nhẹ / **Ngủ sâu** (thức dậy, sáng màn, mở lại sách, hao pin qua đêm so với ngủ nhẹ) và "Tiết kiệm
     điện CPU" (tắt mặc định; 80 MHz khi rảnh, đổi tốc độ PSRAM cùng lúc - xem có treo / hỏng trang không khi đọc,
@@ -126,13 +128,6 @@ Không còn việc (44 xong 2026-12-06).
 
 66. [vừa] **D** ngăn xếp render sang PSRAM, **E** RAM mất sau một vòng Wi-Fi (X4 Pro), **F/G** bảng glyph và bảng i18n
     nhỏ hơn. Flash hiện (2026-12-06, 1bafc3487): X3 93,3%, X4 Pro 91,1%, Plus 91,3%.
-82. [nhỏ] **Bảng chuỗi giao diện đầy** (2048/2048 khóa; chủ dự án 2026-12-06: nâng sau; khi gộp đã bỏ 2 khóa cũ
-    không dùng STR_LANGUAGE_PACK_NO_ROOM/DAMAGED, còn ~61 khóa không dùng). Giới hạn của CrossInk gốc:
-    `MAX_KEYS` trong `lib/LanguageCache/LanguageCache.h` và `"maxKeys"` trong `scripts/generate_language_template.py`
-    (test `test/language_cache/language_template_test.py` so hai số này). Chỉ định cỡ hai bitset 1 bit/khóa trên
-    ngăn xếp (4096 = 512 byte) và số khóa u16 của ô ngôn ngữ; bản dịch vẫn phải vừa ô 64 KB. Đã thử nâng lên 4096
-    (4478816d5, đã revert). Khi nâng: revert luôn 634aa2445 để lấy lại chú thích dưới mã QR báo lỗi và dòng "Bỏ
-    qua thì hành động này không có nút" khi học nút tay bấm.
 
 ## K. Chờ chủ dự án quyết
 
@@ -203,6 +198,8 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
   46 từ của ngày trên màn chờ; 48 (một phần) hồ sơ tay bấm theo tên + nút hành động; 51 đèn dịu ở mức thấp;
   52 mã QR báo lỗi trên GitHub (không gửi log); 57 tải firmware qua trang web. Flash: X3 93,2%, X4 Pro 91,1%,
   Plus 91,1%; 2945 host test qua.
+  82: bảng chuỗi giao diện nâng từ 2048 lên 4096 khóa (giới hạn của CrossInk gốc; 512 byte ngăn xếp, vùng cài
+  ngôn ngữ 5,25 KB); lấy lại chú thích dưới mã QR báo lỗi và dòng hướng dẫn học nút.
 - **2026-12-06 (đã push, chưa thử trên máy - xem C 72-80)**: Desk chạy pin trên Plus (nút nguồn không còn
   ngủ); phần cứng Plus 14-17 (Ngủ sâu, Tiết kiệm điện CPU, bảng tra điểm ảnh, hạ xung màn khi lỗi quét); đọc sách 24,
   26, 34, 35 (tìm trong sách, chú thích dạng tấm, tra từ khi chưa có từ điển, sửa EPUB hỏng ZIP); ghi chú và thống kê
