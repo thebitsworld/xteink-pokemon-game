@@ -168,6 +168,12 @@ chưa gửi ảnh cho AI.
 103. [vừa] **Trò chuyện bằng chữ** với lịch sử lưu trên thẻ (bàn phím, như ChatGPT) - cho khi không tiện nói.
 104. [lớn] **AI cho app Lua** (`smudge.ai_ask()`): app trong App Store tự gọi AI qua key của máy - app AI mới không cần
     bản firmware mới. Chỉ X4 Pro / Plus; cần giới hạn số lần gọi và hỏi người dùng trước khi gửi.
+105. [vừa] **Hỏi AI qua xiaozhi (miễn phí)**: gửi câu hỏi dạng chữ qua lệnh `listen detect` (Phiên dịch đã dùng,
+    `XzDetect`), đọc câu trả lời từ các tin `tts sentence_start`, bỏ âm thanh; chữ của trang / đoạn chọn lấy qua công
+    cụ MCP sẵn có (`get_current_page`, `get_selection`) thay vì nhét 12 KB vào câu hỏi. Hạn chế: câu trả lời về theo
+    nhịp đọc to (câu dài thì chậm), ngắn kiểu nói, giọng / mô hình / ngôn ngữ do trang xiaozhi.me quyết, hạn mức gói
+    miễn phí; Ôn lại truyện (cần cả chương) khó. Thay thế rẻ khác: key Gemini miễn phí của Google AI Studio (đã hỗ
+    trợ, chất lượng đầy đủ). inkdesk-metalio từng có đường chữ cho xiaozhi (bỏ khi port).
 
 ## Đã có trong code (đối chiếu 2026-12-05, bỏ khỏi danh sách việc)
 
