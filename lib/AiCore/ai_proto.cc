@@ -28,6 +28,7 @@ constexpr const char* kMcpPrefix = "self.reader.";
 constexpr size_t kMaxTaskText = 12000; // bytes of book text sent with a task
 
 std::string g_langName = "English";
+std::string g_customName;
 std::string g_langCode = "en-US";
 bool g_vietnamese = false;
 
@@ -96,9 +97,12 @@ const char* AiVendorName(AiVendor v) {
     case AiVendor::kGemini: return "Gemini";
     case AiVendor::kChatGpt: return "ChatGPT";
     case AiVendor::kClaude: return "Claude";
+    case AiVendor::kCustom: return g_customName.empty() ? "Custom" : g_customName.c_str();
     default: return "?";
     }
 }
+
+void AiSetCustomName(const std::string& name) { g_customName = name.size() <= 40 ? name : name.substr(0, 40); }
 
 const char* AiVendorId(AiVendor v) {
     switch (v) {
@@ -106,6 +110,7 @@ const char* AiVendorId(AiVendor v) {
     case AiVendor::kGemini: return "gemini";
     case AiVendor::kChatGpt: return "openai";
     case AiVendor::kClaude: return "claude";
+    case AiVendor::kCustom: return "custom";
     default: return "";
     }
 }
@@ -151,6 +156,59 @@ const char* AiDefaultVoiceModel(AiVendor v) {
     case AiVendor::kChatGpt: return "gpt-realtime";
     default: return "";
     }
+}
+
+// ---- OpenAI-compatible services -----------------------------------------------------
+
+const std::vector<AiCustomPreset>& AiCustomPresets() {
+    // Base URLs and production models as their docs listed them on 2026-12-06 (console.groq.com/docs/models,
+    // openrouter.ai/docs/faq, inference-docs.cerebras.ai). OpenRouter's "openrouter/free" routes to a free model.
+    static const std::vector<AiCustomPreset> kPresets = {
+        {"Groq", "https://api.groq.com/openai/v1",
+         {"llama-3.3-70b-versatile", "openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.1-8b-instant"},
+         "console.groq.com/keys"},
+        {"OpenRouter", "https://openrouter.ai/api/v1", {"openrouter/free"}, "openrouter.ai/keys"},
+        {"Cerebras", "https://api.cerebras.ai/v1", {"gpt-oss-120b", "qwen-3.8-27b"}, "cloud.cerebras.ai"},
+    };
+    return kPresets;
+}
+
+std::string AiCleanBaseUrl(const std::string& url) {
+    std::string u = AiCleanKey(url);
+    while (!u.empty() && u.back() == '/') u.pop_back();
+    if (u.size() > 200) return {};
+    size_t host = 0;
+    if (StartsWith(u, "https://")) host = 8;
+    else if (StartsWith(u, "http://")) host = 7;
+    else return {};
+    if (u.size() <= host || u[host] == '/' || u.find('.', host) == std::string::npos) return {};
+    return u;
+}
+
+const AiCustomPreset* AiFindCustomPreset(const std::string& base_url) {
+    const std::string u = AiCleanBaseUrl(base_url);
+    if (u.empty()) return nullptr;
+    for (const AiCustomPreset& p : AiCustomPresets()) {
+        if (u == p.base_url) return &p;
+    }
+    return nullptr;
+}
+
+std::string AiCustomNameFor(const std::string& base_url) {
+    if (const AiCustomPreset* p = AiFindCustomPreset(base_url)) return p->name;
+    const std::string u = AiCleanBaseUrl(base_url);
+    if (u.empty()) return {};
+    const size_t host = u.find("://") + 3;
+    const size_t end = u.find('/', host);
+    return u.substr(host, end == std::string::npos ? std::string::npos : end - host);
+}
+
+std::vector<std::string> AiCustomModelChoices(const std::string& base_url) {
+    std::vector<std::string> out;
+    if (const AiCustomPreset* p = AiFindCustomPreset(base_url)) {
+        for (const char* m : p->models) out.push_back(m);
+    }
+    return out;
 }
 
 std::string AiKeyTail(const std::string& key) {
@@ -289,7 +347,7 @@ std::string AiPlainText(const std::string& s) {
 
 // ---- Text requests ------------------------------------------------------------------
 
-AiRequest AiBuildModelsRequest(AiVendor v, const std::string& key) {
+AiRequest AiBuildModelsRequest(AiVendor v, const std::string& key, const std::string& base_url) {
     AiRequest r;
     r.method = "GET";
     switch (v) {
@@ -304,6 +362,10 @@ AiRequest AiBuildModelsRequest(AiVendor v, const std::string& key) {
     case AiVendor::kClaude:
         r.url = "https://api.anthropic.com/v1/models?limit=100";
         r.headers = {{"x-api-key", key}, {"anthropic-version", kAnthropicVersion}};
+        break;
+    case AiVendor::kCustom:
+        r.url = AiCleanBaseUrl(base_url) + "/models";
+        r.headers = {{"Authorization", "Bearer " + key}};
         break;
     default:
         break;
@@ -369,6 +431,12 @@ bool AiParseModels(AiVendor v, const std::string& body, std::vector<std::string>
                 if (StartsWith(id, "claude-")) text->push_back(id);
                 continue;
             }
+            if (v == AiVendor::kCustom) { // any service: its chat models; speech, embedding and guard ones left out
+                if (!HasAny(id, {"whisper", "tts", "embed", "guard", "audio", "image", "transcribe", "moderation",
+                                 "orpheus", "playai"}))
+                    text->push_back(id);
+                continue;
+            }
             const bool chat = StartsWith(id, "gpt-") || StartsWith(id, "o3") || StartsWith(id, "o4");
             if (!chat) continue;
             if (id.find("realtime") != std::string::npos) {
@@ -413,7 +481,8 @@ bool AiTakesEffort(AiVendor v, const std::string& model) {
 }
 
 AiRequest AiBuildTextRequest(AiVendor v, const std::string& key, const std::string& model,
-                             const std::string& system, const std::vector<AiMessage>& messages, AiEffort effort) {
+                             const std::string& system, const std::vector<AiMessage>& messages, AiEffort effort,
+                             const std::string& base_url) {
     AiRequest r;
     const std::string m = model.empty() ? AiDefaultModel(v) : model;
     std::string body;
@@ -450,6 +519,23 @@ AiRequest AiBuildTextRequest(AiVendor v, const std::string& key, const std::stri
             body += std::string(",\"reasoning_effort\":\"") + e + "\"";
         }
         body += "}";
+        break;
+    }
+    case AiVendor::kCustom: {
+        // Plain Chat Completions (every OpenAI-compatible service has it): no reasoning_effort, which some reject.
+        r.url = AiCleanBaseUrl(base_url) + "/chat/completions";
+        r.headers = {{"Authorization", "Bearer " + key}};
+        const AiCustomPreset* preset = AiFindCustomPreset(base_url);
+        if (preset != nullptr && strcmp(preset->name, "OpenRouter") == 0) {
+            r.headers.push_back({"X-OpenRouter-Title", "e-reader"});
+        }
+        body = "{\"model\":" + Quote(m) + ",\"stream\":true,\"messages\":[{\"role\":\"system\",\"content\":" +
+               Quote(system) + "}";
+        for (const AiMessage& msg : messages) {
+            body += std::string(",{\"role\":\"") + (msg.user ? "user" : "assistant") + "\",\"content\":" +
+                    Quote(msg.text) + "}";
+        }
+        body += "]}";
         break;
     }
     case AiVendor::kClaude: {
@@ -537,7 +623,7 @@ bool SseParser::Finish(const Fn& fn) {
 
 AiDelta AiParseStreamEvent(AiVendor v, const std::string& event, const std::string& data) {
     AiDelta d;
-    if (v == AiVendor::kChatGpt && data == "[DONE]") {
+    if ((v == AiVendor::kChatGpt || v == AiVendor::kCustom) && data == "[DONE]") {
         d.done = true;
         return d;
     }
@@ -570,12 +656,14 @@ AiDelta AiParseStreamEvent(AiVendor v, const std::string& event, const std::stri
         }
         break;
     }
-    case AiVendor::kChatGpt: {
+    case AiVendor::kChatGpt:
+    case AiVendor::kCustom: {
         const Node* choice = At(At(&root, "choices"), 0);
         d.text = Str(At(At(choice, "delta"), "content"));
         const std::string finish = Str(At(choice, "finish_reason"));
         if (finish == "content_filter") {
-            d.error = AiText("ChatGPT declined to answer this passage.", "ChatGPT từ chối trả lời đoạn này.");
+            d.error = std::string(AiVendorName(v)) +
+                      AiText(" declined to answer this passage.", " từ chối trả lời đoạn này.");
         }
         break;
     }
@@ -609,21 +697,76 @@ std::string AiErrorText(AiVendor v, int status, const std::string& body) {
     std::string what;
     if (status == 0) {
         what = AiText("Could not reach ", "Không nối được tới ") + name + ".";
+    } else if (AiErrorSwitchable(AiClassifyError(status, body))) {
+        what = AiSwitchableErrorText(v, AiClassifyError(status, body)) + code;
     } else if (status == 400) {
         what = name + AiText(" did not accept the request (wrong model?)", " không nhận yêu cầu (mô hình sai?)") + code;
     } else if (status == 401 || status == 403) {
         what = name + AiText(": the key is wrong or not allowed", ": key sai hoặc không có quyền") + code;
     } else if (status == 404) {
         what = name + AiText(" has no such model", " không có mô hình này") + code;
-    } else if (status == 429) {
-        what = name + AiText(" says the quota is used up or requests come too fast",
-                             " báo hết hạn mức hoặc gửi quá nhanh") + code;
     } else if (status >= 500) {
         what = name + AiText(" is failing or overloaded", " đang lỗi hoặc quá tải") + code;
     } else {
         what = name + AiText(" answered with an error", " trả lời lỗi") + code;
     }
     return server.empty() ? what : what + ": " + server;
+}
+
+namespace {
+std::string Lower(const std::string& s) {
+    std::string out = s;
+    for (char& c : out) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return out;
+}
+} // namespace
+
+AiErrorKind AiClassifyError(int status, const std::string& body) {
+    const std::string b = Lower(body);
+    const bool rate = HasAny(b, {"rate_limit", "rate limit", "too many requests", "requests per", "tokens per"});
+    const bool quota = HasAny(b, {"insufficient_quota", "exceeded your current quota", "quota exceeded",
+                                  "credit balance", "insufficient credits", "out of credits"}) ||
+                       (b.find("quota") != std::string::npos && !rate);
+    const bool busy = HasAny(b, {"overloaded", "high demand", "unavailable", "capacity"});
+    if (status == 401 || status == 403) return AiErrorKind::kAuth;
+    if (status == 402) return AiErrorKind::kQuota; // OpenRouter: no credits left
+    if (status == 429) {
+        if (quota) return AiErrorKind::kQuota;
+        if (busy && !rate) return AiErrorKind::kBusy;
+        return AiErrorKind::kRate; // RESOURCE_EXHAUSTED without "quota", rate_limit_exceeded, rate_limit_error
+    }
+    if (status == 529 || status == 500 || status == 502 || status == 503 || status == 504) return AiErrorKind::kBusy;
+    if (status == 400 && quota) return AiErrorKind::kQuota; // Anthropic: "Your credit balance is too low"
+    if (status == 0) { // an error the stream itself reported (its message)
+        if (b.empty()) return AiErrorKind::kNone;
+        if (quota) return AiErrorKind::kQuota;
+        if (rate || b.find("resource_exhausted") != std::string::npos) return AiErrorKind::kRate;
+        if (busy) return AiErrorKind::kBusy;
+        return AiErrorKind::kOther;
+    }
+    if (status >= 200 && status < 300) return AiErrorKind::kNone;
+    return AiErrorKind::kOther;
+}
+
+bool AiErrorSwitchable(AiErrorKind k) {
+    return k == AiErrorKind::kQuota || k == AiErrorKind::kRate || k == AiErrorKind::kBusy;
+}
+
+std::string AiSwitchableErrorText(AiVendor v, AiErrorKind k) {
+    const std::string name = AiVendorName(v);
+    switch (k) {
+    case AiErrorKind::kQuota:
+        return AiText("", "Đã hết hạn mức của ") + name +
+               AiText("'s quota is used up - try again later or switch AI.", " - thử lại sau hoặc đổi AI khác.");
+    case AiErrorKind::kRate:
+        return name + AiText(" is getting too many requests - wait a minute or switch AI.",
+                             " đang nhận quá nhiều yêu cầu - chờ một phút hoặc đổi AI khác.");
+    case AiErrorKind::kBusy:
+        return name + AiText(" is overloaded - try again later or switch AI.",
+                             " đang quá tải - thử lại sau hoặc đổi AI khác.");
+    default:
+        return name + AiText(" answered with an error.", " trả lời lỗi.");
+    }
 }
 
 // ---- Reading aloud ----------------------------------------------------------------------
