@@ -109,7 +109,8 @@ each tick, draw, weather update and wake. It is there to diagnose battery life; 
 with a bug report about the saver.
 
 On the Metalio Plus each tick line also records the standby before it as
-`tick-p<slices>-z<seconds asleep>-t<timer ends>-y<stray wakes>-d<0 light / 2 deep>`, and each
+`tick-p<slices>-z<seconds asleep>-t<timer ends>-y<stray wakes>-d<0 light / 2 deep>-i<expander inputs at
+the last stray wake, hex>`, and each
 drawn line ends with `-a<ms since boot>`, how long that tick was awake. These are what to send
 when the saver drains the battery too fast.
 

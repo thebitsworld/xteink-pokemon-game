@@ -991,9 +991,10 @@ void DeskActivity::runBatteryLoop(const bool fromBoot, const deskpower::TickStat
       // asleep, "t" timer ends, "y" stray wakes, "d" 2 deep / 0 light.
       HalPowerManager::StandbyStats st;
       if (HalPowerManager::plusLastStandbyStats(st)) {
-        snprintf(tickEvent, sizeof(tickEvent), "tick-p%lu-z%lu-t%lu-y%lu-d%lu", static_cast<unsigned long>(st.slices),
-                 static_cast<unsigned long>(st.sleptS), static_cast<unsigned long>(st.timerWakes),
-                 static_cast<unsigned long>(st.strayWakes), static_cast<unsigned long>(st.deep));
+        snprintf(tickEvent, sizeof(tickEvent), "tick-p%lu-z%lu-t%lu-y%lu-d%lu-i%04lx",
+                 static_cast<unsigned long>(st.slices), static_cast<unsigned long>(st.sleptS),
+                 static_cast<unsigned long>(st.timerWakes), static_cast<unsigned long>(st.strayWakes),
+                 static_cast<unsigned long>(st.deep), static_cast<unsigned long>(st.strayInputs & 0xFFFF));
       }
 #endif
       batteryLogNow(tickEvent);

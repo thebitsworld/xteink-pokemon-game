@@ -96,6 +96,7 @@ struct PlusStandbyRecord {
   uint64_t sleepStartUs;
   uint64_t deadlineUs;
   uint64_t alarmUs;  // xteink-pokemon: a reminder due then (RTC clock), 0 none: the deep standby wakes for it
+  uint32_t strayInputs;  // xteink-pokemon: the expander's inputs (port 1 << 8 | port 0) at the last stray wake
 };
 static constexpr uint32_t PLUS_STANDBY_MAGIC = 0x50535442;
 RTC_NOINIT_ATTR static PlusStandbyRecord g_plusStandby;
@@ -191,10 +192,13 @@ static void plusStandby(const uint32_t tickMs = 0) {
     uint16_t in = 0xFFFF;
     return plus::readInputs(in) && !(in & plus::pinMask(plus::PIN_POWER_KEY));
   };
-  // Only the power key (P1.7) and the RTC INT (P1.6) stay inputs on port 1 while asleep; port 0 keeps its inputs.
   const uint16_t normalConfig = static_cast<uint16_t>(~plus::OUTPUT_MASK);
-  const uint16_t sleepConfig =
-      static_cast<uint16_t>((normalConfig & 0x00FF) | plus::pinMask(plus::PIN_POWER_KEY) | plus::pinMask(plus::PIN_RTC_INT));
+  // xteink-pokemon: only the power key stays an input while asleep (it was the power key and the RTC INT on port 1,
+  // and every port 0 input). The owner's Desk log (2026-12-06, deep-sleep ticks) counted ~3 stray EXT1 wakes a second:
+  // an input left floating once the rails are cut (port 0's P0.6 / P0.7 TPS power-good, whose pull-up is on a cut rail)
+  // keeps pulling the shared INT. Every other pin is driven at its output latch (low unless BOOT_OUTPUTS sets it). The
+  // RTC INT is not a wake source: reminders and Desk ticks use the chip's own timer.
+  const uint16_t sleepConfig = plus::pinMask(plus::PIN_POWER_KEY);
   const auto intPin = static_cast<gpio_num_t>(plus::EXPANDER_INT_GPIO);
 
   Frontlight.setOn(false);
@@ -268,8 +272,13 @@ static void plusStandby(const uint32_t tickMs = 0) {
     g_plusStandby.lastCause = static_cast<uint32_t>(esp_sleep_get_wakeup_cause());
     if (err != ESP_OK) break;
     if (!power) {
-      if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER) ++g_plusStandby.timerWakes;
-      else ++g_plusStandby.strayWakes;
+      if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER) {
+        ++g_plusStandby.timerWakes;
+      } else {
+        ++g_plusStandby.strayWakes;
+        uint16_t in = 0;
+        if (plus::readInputs(in)) g_plusStandby.strayInputs = in;
+      }
     }
     const bool tickDone = tickMs != 0 && !power && esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER &&
                           esp_rtc_get_time_us() - tickStartUs + 50000ULL >= static_cast<uint64_t>(tickMs) * 1000ULL;
@@ -326,8 +335,12 @@ static void plusDeepStandbySleep(const bool firstEntry, const uint32_t tickMs = 
     return plus::readInputs(in) && !(in & plus::pinMask(plus::PIN_POWER_KEY));
   };
   const uint16_t normalConfig = static_cast<uint16_t>(~plus::OUTPUT_MASK);
-  const uint16_t sleepConfig =
-      static_cast<uint16_t>((normalConfig & 0x00FF) | plus::pinMask(plus::PIN_POWER_KEY) | plus::pinMask(plus::PIN_RTC_INT));
+  // xteink-pokemon: only the power key stays an input while asleep (it was the power key and the RTC INT on port 1,
+  // and every port 0 input). The owner's Desk log (2026-12-06, deep-sleep ticks) counted ~3 stray EXT1 wakes a second:
+  // an input left floating once the rails are cut (port 0's P0.6 / P0.7 TPS power-good, whose pull-up is on a cut rail)
+  // keeps pulling the shared INT. Every other pin is driven at its output latch (low unless BOOT_OUTPUTS sets it). The
+  // RTC INT is not a wake source: reminders and Desk ticks use the chip's own timer.
+  const uint16_t sleepConfig = plus::pinMask(plus::PIN_POWER_KEY);
   const auto intPin = static_cast<gpio_num_t>(plus::EXPANDER_INT_GPIO);
 
   if (firstEntry) Frontlight.setOn(false);  // a boot back into the standby has not started the light
@@ -452,6 +465,7 @@ static void plusDeepStandbyBoot() {
     return;
   }
   ++r.strayWakes;  // the RTC or accelerometer INT, a bounce: park and sleep again
+  r.strayInputs = in;
   r.deep = tick ? 3 : 1;
   plusDeepStandbySleep(false);
   r.deep = 2;
@@ -525,6 +539,7 @@ bool HalPowerManager::plusLastStandbyStats(StandbyStats& out) {
   out.sleptS = r.sleptS;
   out.timerWakes = r.timerWakes;
   out.strayWakes = r.strayWakes;
+  out.strayInputs = r.strayInputs;
   out.deep = r.deep;
   return true;
 }
