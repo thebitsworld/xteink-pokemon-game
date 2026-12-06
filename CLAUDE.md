@@ -662,6 +662,10 @@ is in git history (before 2026-10-08).
     `epd_calc_epd_input_1ppB_pairs_s31`, `epd_pair_lookup_selftest`, picked by EPD_LUT_64K; EpdiyLcd.cpp passes it only
     with `FREEINK_EPDIY_S31_PAIR_LUT=1`); `include/EpdiyPclkBackoff.h` + EpdiyLcd.cpp pixel-clock backoff on scan
     faults (`FREEINK_EPDIY_PCLK_BACKOFF=1`); rmt_compat.c forces the S31 RMT memory powered (Mikeung PATCHES.md #35).
+  - FrontlightManager (2026-12-06, feat/plan-g): `include/FrontlightCurve.h` holds the percent -> duty mapping (the
+    gamma table moved out of FrontlightManager.cpp) with a gentler bottom below 25% (never brighter than the old curve,
+    each 1% at least one LSB where the PWM has room); `apply()` uses it for the percent path, the level path keeps its
+    own floor/cap. Host test test/frontlight_curve.
   - `RefreshTimings` reports the last COMPLETED refresh with running `refreshes`/`skipped` counts (an
     overlapped refresh completes on the next call). Not an SDK file but related:
     `HalDisplay::displayBufferOverlapped`/`finishOverlapped` (SPI-locked shadow-free async refresh).
