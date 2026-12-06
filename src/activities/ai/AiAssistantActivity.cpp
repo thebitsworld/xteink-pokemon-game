@@ -29,7 +29,7 @@
 #include "activities/audiobook/AudiobookPower.h"
 #endif
 #include "util/QrUtils.h"
-#if CROSSINK_DESK
+#if CROSSINK_REMINDERS
 #include "activities/desk/ReminderService.h"
 #endif
 
@@ -242,7 +242,7 @@ std::string AiAssistantActivity::runTool(const AiVoice::ToolCall& call, bool* er
     }
     return "Saved with the book's clippings.";
   }
-#if CROSSINK_DESK
+#if CROSSINK_REMINDERS
   if (name == "set_alarm" || name == "add_reminder" || name == "list_reminders" || name == "cancel_reminder") {
     return reminders::runTool(name, call.args, error);
   }

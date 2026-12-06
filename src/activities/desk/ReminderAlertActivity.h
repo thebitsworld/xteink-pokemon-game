@@ -1,6 +1,6 @@
 #pragma once
 
-#if CROSSINK_DESK
+#if CROSSINK_DESK && CROSSINK_REMINDERS
 
 #include <vector>
 
@@ -45,4 +45,4 @@ class ReminderAlertActivity final : public Activity {
   void close(bool snoozeThem);
 };
 
-#endif  // CROSSINK_DESK
+#endif  // CROSSINK_DESK && CROSSINK_REMINDERS

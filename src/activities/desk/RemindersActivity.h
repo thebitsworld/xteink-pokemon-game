@@ -1,6 +1,6 @@
 #pragma once
 
-#if CROSSINK_DESK
+#if CROSSINK_DESK && CROSSINK_REMINDERS
 
 #include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
@@ -66,4 +66,4 @@ class RemindersActivity final : public Activity {
   void buildScreen(UiApp::ScreenType& screen);
 };
 
-#endif  // CROSSINK_DESK
+#endif  // CROSSINK_DESK && CROSSINK_REMINDERS

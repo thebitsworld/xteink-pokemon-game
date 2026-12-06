@@ -1,6 +1,6 @@
 #pragma once
 
-#if CROSSINK_DESK
+#if CROSSINK_DESK && CROSSINK_REMINDERS
 
 #include <Reminders.h>
 
@@ -50,4 +50,4 @@ std::string runTool(const std::string& tool, const std::map<std::string, std::st
 
 }  // namespace reminders
 
-#endif  // CROSSINK_DESK
+#endif  // CROSSINK_DESK && CROSSINK_REMINDERS

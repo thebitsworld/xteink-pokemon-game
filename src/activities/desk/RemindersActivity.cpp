@@ -1,6 +1,6 @@
 #include "RemindersActivity.h"
 
-#if CROSSINK_DESK
+#if CROSSINK_DESK && CROSSINK_REMINDERS
 
 #include <GfxRenderer.h>
 #include <I18n.h>
@@ -426,4 +426,4 @@ void RemindersActivity::render(RenderLock&&) {
   renderer.displayBuffer();
 }
 
-#endif  // CROSSINK_DESK
+#endif  // CROSSINK_DESK && CROSSINK_REMINDERS

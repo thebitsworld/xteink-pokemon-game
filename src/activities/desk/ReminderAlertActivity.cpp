@@ -1,6 +1,6 @@
 #include "ReminderAlertActivity.h"
 
-#if CROSSINK_DESK
+#if CROSSINK_DESK && CROSSINK_REMINDERS
 
 #include <CrossInkHalFrontlight.h>
 #include <GfxRenderer.h>
@@ -207,4 +207,4 @@ void ReminderAlertActivity::render(RenderLock&&) {
   renderer.displayBuffer();
 }
 
-#endif  // CROSSINK_DESK
+#endif  // CROSSINK_DESK && CROSSINK_REMINDERS

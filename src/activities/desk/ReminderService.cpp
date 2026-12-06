@@ -1,6 +1,6 @@
 #include "ReminderService.h"
 
-#if CROSSINK_DESK
+#if CROSSINK_DESK && CROSSINK_REMINDERS
 
 #include <Arduino.h>
 #include <HalClock.h>
@@ -162,4 +162,4 @@ std::string runTool(const std::string& tool, const std::map<std::string, std::st
 
 }  // namespace reminders
 
-#endif  // CROSSINK_DESK
+#endif  // CROSSINK_DESK && CROSSINK_REMINDERS

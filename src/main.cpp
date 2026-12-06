@@ -300,8 +300,10 @@ EpdFontFamily ui12FontFamily(&notosans12RegularFont, &notosans12BoldFont, nullpt
 #include "activities/desk/DeskActivity.h"
 #include "activities/desk/DeskFonts.h"
 #include "activities/desk/DeskPower.h"
+#if CROSSINK_REMINDERS
 #include "activities/desk/ReminderAlertActivity.h"
 #include "activities/desk/ReminderService.h"
+#endif
 EpdFont deskClockFont(&desk_clock_72);
 EpdFontFamily deskClockFontFamily(&deskClockFont);
 EpdFont deskDigitsFont(&desk_digits_28);
@@ -1331,8 +1333,8 @@ void enterDeepSleep(bool fromTimeout) {
 #endif
   HalPowerManager::Lock powerLock;  // Ensure we are at normal CPU frequency for sleep preparation
   APP_STATE.lastSleepFromReader = activityManager.isReaderActivity();
-#if CROSSINK_DESK
-  // The next reminder, read while the card is up: the X4 Pro and the Plus wake for it (PLAN 40). 0 = none.
+#if CROSSINK_DESK && CROSSINK_REMINDERS
+  // The next reminder, read while the card is up: the Plus wakes for it (PLAN 40). 0 = none.
   uint64_t reminderWakeMs = 0;
   {
     const int64_t minutes = reminders::minutesToNext();
@@ -1451,16 +1453,11 @@ void enterDeepSleep(bool fromTimeout) {
     static constexpr uint32_t kStandbyPowerOffS[] = {30 * 60, 2 * 3600, 8 * 3600, 0};
     const uint8_t choice = SETTINGS.plusStandbyPowerOff < 4 ? SETTINGS.plusStandbyPowerOff : 0;
     HalPowerManager::setPlusStandbyPowerOffSeconds(kStandbyPowerOffS[choice]);
-#if CROSSINK_DESK
+#if CROSSINK_DESK && CROSSINK_REMINDERS
     HalPowerManager::setPlusStandbyAlarmMs(reminderWakeMs);
 #endif
     HalPowerManager::setPlusDeepStandby(SETTINGS.plusStandbyDeep == 1);
   }
-#endif
-#if CROSSINK_DESK && CONFIG_IDF_TARGET_ESP32S3 && !defined(SIMULATOR)
-  // The X4 Pro keeps its power latch through deep sleep (as Desk's ticks use): a timer wake boots it for the
-  // reminder, whose alert then shows. The X4 Classic has not been tried, the X3 loses power when asleep.
-  if (reminderWakeMs != 0 && BoardConfig::isX4Pro()) esp_sleep_enable_timer_wakeup(reminderWakeMs * 1000ULL);
 #endif
   powerManager.startDeepSleep(gpio);
 }
@@ -2280,7 +2277,7 @@ void loop() {
 #endif
   if (!frontKeysLocked) plus_front_keys::tick();
   plus_haptics::tick();  // Metalio Plus: a buzz when a touch begins on the panel
-#if CROSSINK_DESK
+#if CROSSINK_DESK && CROSSINK_REMINDERS
   // Reminders and alarms (PLAN 40): one that came due opens its alert over whatever is on screen (not over USB
   // Drive, which owns the card, nor over an alert already showing).
   if (!activityManager.requiresExclusiveStorageLoop() &&
