@@ -78,24 +78,15 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 
 ## E. Đọc sách (mọi máy trừ khi ghi chú)
 
-23. [nhỏ] (một phần) **Cử chỉ**: đã có giữ giữa trang = chọn từ / từ điển và hành động cho vuốt mép; thiếu hành động
-    "nhảy 10 trang", "đánh dấu" cho vuốt mép, giữ mép dưới = đánh dấu.
-27. [nhỏ] (một phần) **Tiến độ trên từng bìa** ở lưới Thư viện: hiện chỉ sách đang chọn hiện %, danh sách có dấu
-    hoàn thành.
 
 ## F. Âm thanh, AI, giọng nói (Plus trừ khi ghi chú)
 
-37. [nhỏ] (một phần) **Ngắt câu riêng cho tiếng Việt** khi đọc to (giọng Việt S/M và tự nhận tiếng Việt đã có).
-38. [vừa/lớn] **Sách EPUB 3 có giọng đọc sẵn** (Media Overlay MP3/M4A, sáng câu đang đọc) (EchoPoint).
-43. [vừa] **Plus làm loa Bluetooth** (mode 3 của chip: điện thoại phát qua Plus).
 44. [nhỏ] (một phần) **Sách nói**: dòng "Âm thanh ra" trong trình phát mới chỉ hiển thị - cho đổi ngay tại đó (cả
     USB-C); tên chương từ khung ID3 CHAP/CTOC.
 
 ## G. Chế độ chờ, điều khiển, hệ thống
 
-45. [nhỏ] (một phần) **Vẽ đồng hồ, pin, % đã đọc lên ảnh chờ tự chọn**: ảnh `.bmp` tự chọn đã có (Tùy chỉnh).
 46. [nhỏ] **Từ của ngày trên màn hình chờ** (thẻ sách đang đọc kèm % đã có ở các kiểu Tối giản / Thống kê).
-47. [nhỏ] (một phần) **Bấm nguồn 2 lần để khóa / mở**: đã có Khóa nhanh (gán cho bấm nguồn ngắn hoặc Nguồn+Lên).
 48. [nhỏ] (một phần) **Tay bấm Bluetooth**: đã có học nút cho 8 điều khiển; thiếu mẫu cài sẵn (Free 2, Free3-R,
     Smart 1-E, HBTR002-X, HBTR003-X, JX-11) và gán nút cho hành động (đèn, khóa, làm mới, chụp màn hình).
 49. (máy) **Phím chạm phía trước khi tắt cảm ứng**: code chỉ chặn chúng khi Khóa nhanh / màn khóa sách nói, nên chắc
@@ -147,6 +138,10 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 - 50. Chụp màn hình lưu vào `/screenshots/` (gán nút Nguồn hoặc Nguồn+Xuống).
 - 55. ID sách kiểu KOReader (MD5 từng phần) trong Đồng bộ KOReader.
 - 56. Tải file từ thẻ qua Wi-Fi (trang quản lý file, WebDAV).
+- 27. Tiến độ trong Thư viện: sách đang chọn trên lưới bìa hiện %, sách đã đọc xong có dấu hoàn thành, có tùy chọn
+  ẩn sách đã xong (chủ dự án 2026-12-06: đủ dùng).
+- 37. Ngắt câu khi đọc to: bộ đọc vtts tự tách câu và chuẩn hóa tiếng Việt (giờ, số, dấu câu) trước khi đọc
+  (`third_party/vtts/include/vtts_text.h`; chủ dự án 2026-12-06).
 - 18. Lắc / hất cổ tay để lật trang: "Lật trang bằng cách nghiêng" bắt cú hất nhanh (từ 270°/s, HalTiltSensor), trên Plus
   dùng SC7A20H (chủ dự án xác nhận 2026-12-05).
 
@@ -175,6 +170,8 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã bỏ (quyết định của chủ dự án)
 
+- 2026-12-06: 23 cử chỉ thêm (nhảy 10 trang, đánh dấu bằng vuốt mép); 45 vẽ đồng hồ / pin lên ảnh chờ tự chọn;
+  47 bấm nguồn 2 lần để khóa; 38 EPUB 3 có giọng đọc sẵn (ít gặp); 43 Plus làm loa Bluetooth (không đáng).
 - 2026-12-06: nhắc việc và báo thức trên X3/X4, X4 Pro, X4 Classic (chỉ giữ trên Plus).
 - 2026-12-05: 4G và camera trên Plus (nghiên cứu giữ trong metalio-e-ink4-plus.md); chế độ làm mới Rõ / Cân bằng /
   Nhanh; mã hóa TXT tiếng Việt cũ (TCVN3, VNI, Windows-1258); vẽ Lua nhanh hơn; tắt Plugins trên X3.
