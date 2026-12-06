@@ -24,6 +24,7 @@
 
 ### Diagnostics
 
+- **KOReader sync** result screens show the book's sync ID and matching method at the bottom ("ID bin 1a2b..."): when two readers do not find each other's position for the same book, compare the IDs - different IDs mean the two files differ (copy the same file to both).
 - Metalio Plus: Desk's battery log (`/.crosspoint/desk-battery.csv`) records how each tick's standby went and how long the tick was awake, to track down the battery saver's drain (about 3% an hour on the owner's unit).
 
 ## [2.5.0] - 2026-12-06
