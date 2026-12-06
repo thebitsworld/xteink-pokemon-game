@@ -200,8 +200,8 @@ drive, a flush still running), not from the reader.
 
 **Tried on the unit 2026-12-06** (UGREEN CM720 USB Audio, VID 2b89 PID 64ec, UAC2, high speed, 48 kHz 16-bit stereo,
 config descriptor 285 B): test tone, read aloud and an audiobook play through it; unplugging ends the session cleanly
-and the COM port comes back without a restart. Audiobooks at 1.5x crackle now and then (one session: 8 underruns and 3
-skipped packets in ~100 s). Two bugs found on the way, both fixed (22ddc569f):
+and the COM port comes back without a restart. Audiobooks at 1.5x crackled now and then (one session: 8 underruns and 3
+skipped packets in ~100 s): see "Crackle and stumbles under load" below. Two bugs found on the way, both fixed (22ddc569f):
 
 - **No device ever enumerated.** The S31 framework is built with `CONFIG_USB_HOST_ENABLE_ENUM_FILTER_CALLBACK=y`; with
   no `enum_filter_cb` in `usb_host_config_t`, enum.c 1.5.0 cancels every device at SELECT_CONFIG ("Canceled
@@ -219,13 +219,38 @@ Diagnostics kept (the serial console is gone during a session):
 - **Session log** `/.crosspoint/usb-audio-log.txt` (appended per session, cut at 64 KB): the host library's ESP_LOG
   lines (the framework's maximum level is ERROR), every enum.c line at all levels (its ESP_LOG macros call
   `xpg_usb_enum_log`), the DWC registers GOTGCTL/GUSBCFG/GINTSTS/HPRT every second while waiting and every 10 s while
-  playing, a health line every 5 s (ring, underruns, drops, skipped, internal RAM, battery mA). HPRT reads 0x1000
+  playing, a health line every 5 s (ring, PlusAudio's queue, servo trim, underruns, cuts, skipped, the longest wait
+  between transfer callbacks and between producer blocks, internal RAM, battery mA). HPRT reads 0x1000
   powered and empty, 0x21401 a full-speed connect, 0x1005 enabled at high speed, 0x1901 in reset.
 - **Reset report**: a reset in the middle of a session (or any brownout) leaves stage, RAM, battery current and the
   counters in RTC memory; `captureResetEvidence()` (before HalSystem::begin clears the log ring) and `begin()` append
   them and the last 16 log lines to `/crash_report.txt`.
 - Read the files with `CMND T` over serial at Home; from Git Bash set `MSYS_NO_PATHCONV=1`, else `/crash_report.txt`
   becomes a Windows path and the reader answers ERR:fopen.
+
+**Crackle and stumbles under load (2026-12-06, 50cf518c0).** The owner played audiobooks at x1.5 and x2 while
+browsing menus. The health lines showed three things in turn:
+
+- The clocks barely drift: in calm stretches the servo settles within +-500 ppm. A drift servo (`uac::DriftServo` in
+  lib/UsbAudio/UacResampler.h, PI on the ring's fill, trims the resampler by up to 0.5%) keeps the ring near 100 ms
+  anyway; host test with +-0.45% drift and 300 ms stalls.
+- The heavy crackle that faded by itself: the panel's feeders (`epd_prep`, configMAX_PRIORITIES - 1, one per core)
+  spin while their line queue is full, so nothing below them runs on either core for a whole refresh (~0.7 s). The
+  USB tasks went without CPU, the DAC ran dry, the ring overfilled to ~290 ms and was trimmed a frame a packet (1 in
+  6) for seconds. Now the USB tasks run at the feeders' level (time-sliced: longest callback wait 5 ms), 8 transfers
+  are in flight, and an overfull ring is cut back to the target once.
+- What is left, stumbles while switching screens nonstop: the audiobook decoder (priority 5) gets too little CPU
+  under the feeders; PlusAudio's queue (now 4 s, the audiobook keeps ~3 s) drains from ~2.5 s to 0 over 20-30 s of
+  constant switching. Raising `audio_io` did nothing (its "producer wait" is an empty play queue). Letting a feeder
+  sleep one tick when its queue is full was tried (no stripes on the panel) but changed little, and the owner chose
+  to leave the panel driver alone. Accepted for now (owner: normal use does not switch screens that fast).
+
+**Output chosen at playback (2026-12-06, owner's choice).** `src/platform/PlusAutoOutput.*`: before audiobooks and
+read aloud open PlusAudio, `plus_auto_output::choose()` probes USB-C (`plus_usb_audio::probe()`: the boost on, 2.5 s
+for a device; nothing found, or a charger/PC on the port, ends in Off without an error on the screen), then connects
+the saved Bluetooth headset (10 s), else the speaker. Neither can be seen while idle: a dongle needs 5 V to show up,
+headphones link only in the chip's mode 2. The AI assistant does not probe (mode 2 has no microphone; the USB host
+beside Wi-Fi and TLS is untried for internal RAM).
 
 Sound output also has **Play a test tone** (2 s, 440 then 660 Hz, through whatever plusaudio drives): the serial
 `CMD:AUDIO TONE` cannot reach a unit whose port is on the earbuds.
