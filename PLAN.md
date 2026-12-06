@@ -2,8 +2,8 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-06 (main, chưa push: 14-17, 21, 24-26, 29-31, 33-35,
-40-42, 77-79 đã gộp; nhắc việc chỉ còn trên Plus). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-06 (main đã push 1bafc3487: 14-17, 21, 24-26, 29-31,
+33-35, 40-42, 44, 46, 48 một phần, 51, 52, 57, 77-79; nhắc việc chỉ còn trên Plus; chưa tag). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
 chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
@@ -17,7 +17,8 @@ Không có lỗi đang mở. (1 - tai nghe Bluetooth không có tiếng - đã s
 
 2. **Bản phát hành tiếp theo**: main đã có sách nói MP3, trang pin, hiệu ứng lật trang, tai nghe USB-C, sửa tai nghe
    Bluetooth, công cụ trợ lý, Hỏi AI mới, Desk chạy pin trên Plus, các mục 14-17, 21, 24-26, 29-31, 33-35, 40-42,
-   77-79, sửa giao diện (CHANGELOG [Unreleased]). Main chưa push. Chỉ tag khi chủ dự án bảo, nên thử nhóm C trước.
+   44, 46, 48, 51, 52, 57, 77-79, sửa giao diện (CHANGELOG [Unreleased]). Đã push 2026-12-06, chưa tag. Chỉ tag khi
+   chủ dự án bảo, nên thử nhóm C trước.
 3. **Web flasher**: Plus có Update / Full / Restore / Backup (đã chạy Full và Update trên máy; Restore, Backup only
    chưa thử). Xteink chỉ có Cài đặt + Backup (chưa thử từ trình duyệt); [nhỏ] **thiếu Restore cho Xteink**.
 
@@ -124,8 +125,9 @@ Không còn việc (44 xong 2026-12-06).
 ## J. Bộ nhớ (chi tiết: [memory-optimization-plan.md](docs/development/memory-optimization-plan.md))
 
 66. [vừa] **D** ngăn xếp render sang PSRAM, **E** RAM mất sau một vòng Wi-Fi (X4 Pro), **F/G** bảng glyph và bảng i18n
-    nhỏ hơn. Flash hiện (2026-12-06): X3 93,2%, X4 Pro 91,1%, Plus 91,1%.
-82. [nhỏ] **Bảng chuỗi giao diện đầy** (2048/2048 khóa; chủ dự án 2026-12-06: nâng sau). Giới hạn của CrossInk gốc:
+    nhỏ hơn. Flash hiện (2026-12-06, 1bafc3487): X3 93,3%, X4 Pro 91,1%, Plus 91,3%.
+82. [nhỏ] **Bảng chuỗi giao diện đầy** (2048/2048 khóa; chủ dự án 2026-12-06: nâng sau; khi gộp đã bỏ 2 khóa cũ
+    không dùng STR_LANGUAGE_PACK_NO_ROOM/DAMAGED, còn ~61 khóa không dùng). Giới hạn của CrossInk gốc:
     `MAX_KEYS` trong `lib/LanguageCache/LanguageCache.h` và `"maxKeys"` trong `scripts/generate_language_template.py`
     (test `test/language_cache/language_template_test.py` so hai số này). Chỉ định cỡ hai bitset 1 bit/khóa trên
     ngăn xếp (4096 = 512 byte) và số khóa u16 của ô ngôn ngữ; bản dịch vẫn phải vừa ô 64 KB. Đã thử nâng lên 4096
@@ -197,11 +199,11 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
-- **2026-12-06 (main, chưa push, chưa thử trên máy - xem C 81)**: 44 trình phát sách nói đổi đầu ra + chương ID3;
+- **2026-12-06 (đã push, chưa thử trên máy - xem C 81)**: 44 trình phát sách nói đổi đầu ra + chương ID3;
   46 từ của ngày trên màn chờ; 48 (một phần) hồ sơ tay bấm theo tên + nút hành động; 51 đèn dịu ở mức thấp;
   52 mã QR báo lỗi trên GitHub (không gửi log); 57 tải firmware qua trang web. Flash: X3 93,2%, X4 Pro 91,1%,
   Plus 91,1%; 2945 host test qua.
-- **2026-12-06 (main, chưa push, chưa thử trên máy - xem C 72-80)**: Desk chạy pin trên Plus (nút nguồn không còn
+- **2026-12-06 (đã push, chưa thử trên máy - xem C 72-80)**: Desk chạy pin trên Plus (nút nguồn không còn
   ngủ); phần cứng Plus 14-17 (Ngủ sâu, Tiết kiệm điện CPU, bảng tra điểm ảnh, hạ xung màn khi lỗi quét); đọc sách 24,
   26, 34, 35 (tìm trong sách, chú thích dạng tấm, tra từ khi chưa có từ điển, sửa EPUB hỏng ZIP); ghi chú và thống kê
   29, 30, 33 (`/notes/*.md`, nhập Kindle, 30 ngày); hiển thị 21, 25, 31 (chữ đậm nét, nền trang, JPEG progressive,
