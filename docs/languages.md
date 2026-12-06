@@ -82,7 +82,7 @@ language download, which carries 24 packs. You can also install compatible packs
 from SD, even if they are not in the catalog.
 
 A book uses the pack for its own language, regardless of your menu language.
-If a downloadable pack is missing, CrossInk offers once per reading session to open
+If a downloadable pack is missing, Inkdex offers once per reading session to open
 **Hyphenation Packs**. You can cancel and keep reading.
 
 ### Download and install
@@ -130,7 +130,7 @@ Latin or Cyrillic character ranges already supported by the reader's
 hyphenation engine. A pack does not add a font or support for a new script.
 
 Copying the file does not install it. Open **Hyphenation Packs** and select
-**Install**; CrossInk checks the filename and pack header when listing a
+**Install**; Inkdex checks the filename and pack header when listing a
 file, then verifies the full pack before installing it. The list shows up
 to 16 local-only entries and keeps installed packs visible even if their SD
 files are missing. You can install up to 10 packs, depending on their combined
@@ -242,7 +242,7 @@ Some large fonts may still be too demanding to open. If the picker reports
 insufficient font memory, try a smaller or prepared static font.
 
 Keep fonts for book text in `/fonts` or `/.fonts`. A UI fallback font's first use can take
-longer than later redraws. If a font is missing or unreadable, CrossInk uses its
+longer than later redraws. If a font is missing or unreadable, Inkdex uses its
 built-in font while keeping your saved choice. After changing font files on a
 computer, select the family again or restart the reader.
 
@@ -257,7 +257,7 @@ SD. Keep this file on the card. You do not need to erase the reader to use langu
 
 The original YAML and hyphenation source files can be removed after installation,
 but a replacement SD card needs its own installed packs. If installed packs stop
-loading, CrossInk falls back to English and built-in hyphenation.
+loading, Inkdex falls back to English and built-in hyphenation.
 
 To recover a damaged installed-pack cache, remove only
 `/.crosspoint/asset-cache.bin`, then reinstall your language and hyphenation packs.

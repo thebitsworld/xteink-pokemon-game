@@ -3,11 +3,11 @@ title: User Guide
 nav_order: 1.5
 ---
 
-# CrossInk User Guide
+# Inkdex User Guide
 
 This guide covers day-to-day device use. Your books, settings, and reading progress are stored on the SD card, the small memory card inside the device. For focused reference material, see [Reader Features](./reader-features.md), [Controls](./controls.md), [SD Card Fonts](./sd-card-fonts.md), [File Transfer](./webserver.md), [Plugins](./sd-plugins.md), and [Troubleshooting](./troubleshooting.md). For touch gestures, see [Touch Navigation](./touch-navigation.md).
 
-- [CrossInk User Guide](#crossink-user-guide)
+- [Inkdex User Guide](#inkdex-user-guide)
   - [1. Hardware Overview](#1-hardware-overview)
     - [Button Layout](#button-layout)
     - [Taking a Screenshot](#taking-a-screenshot)
@@ -61,7 +61,7 @@ This guide covers day-to-day device use. Your books, settings, and reading progr
 
 ### Button Layout
 
-CrossInk supports many devices with various button layouts. For the X3/X4 devices with front buttons, by default they will use the following layout from left to right, and this guide will refer to them by those names.
+Inkdex supports many devices with various button layouts. For the X3/X4 devices with front buttons, by default they will use the following layout from left to right, and this guide will refer to them by those names.
 
 <table>
   <thead>
@@ -109,7 +109,7 @@ If the device freezes, or after a firmware update, restart it: press and release
 Upon turning the device on for the first time, you will be placed on the **[Home](#31-home-screen)** screen.
 
 > [!NOTE]
-> On subsequent restarts, CrossInk will automatically reopen the last book you were reading.
+> On subsequent restarts, Inkdex will automatically reopen the last book you were reading.
 
 ---
 
@@ -246,7 +246,7 @@ Clippings** upload only that data. The last two appear when that data is turned
 on under **What to Sync**. See [Reading Stats Sync](./reading-stats-sync.md#ways-to-sync).
 
 Below it, the **Nearby Device** section has **Receive File**, which receives a supported
-book or image directly from another nearby CrossInk reader without joining a
+book or image directly from another nearby Inkdex reader without joining a
 Wi-Fi network. See [Nearby File Transfer](./nearby-file-transfer.md) for the
 complete sender and receiver workflow.
 
@@ -258,7 +258,7 @@ disconnect behavior.
 
 ### 3.5.1 Calibre Wireless Transfers
 
-CrossInk supports sending books from Calibre using the CrossPoint Reader device plugin.
+Inkdex supports sending books from Calibre using the CrossPoint Reader device plugin.
 
 1. Download the current `crosspoint_reader` plugin ZIP from the
    [CrossPoint Reader plugin releases](https://github.com/crosspoint-reader/calibre-plugins/releases).
@@ -450,8 +450,8 @@ Which entries you see depends on your device. Button devices show **Front Button
 
 #### 3.6.6 System
 
-- **Device**: **Device Name**, **Language**, **Download more languages**, **Keyboard Layouts** and **Custom Boot Screen**.
-  - **Custom Boot Screen**: On by default. When it is off, CrossInk shows the standard logo at startup and keeps the current sleep screen visible when you wake it with the Power button, even if a custom image or boot-screen folder is set up. Turning it off does not delete your image or folders; turn it back on to use them again. See [Boot Screen](#38-boot-screen).
+- **Device**: **Device Name** (by default Inkdex X3, Inkdex X4, Inkdex X4 Pro or Metalio Plus), **Language**, **Download more languages**, **Keyboard Layouts** and **Custom Boot Screen**.
+  - **Custom Boot Screen**: On by default. When it is off, Inkdex shows the standard logo at startup and keeps the current sleep screen visible when you wake it with the Power button, even if a custom image or boot-screen folder is set up. Turning it off does not delete your image or folders; turn it back on to use them again. See [Boot Screen](#38-boot-screen).
   - **Keyboard Layouts**: The layouts the on-screen keyboard offers. The **Tiếng Việt** layout types Vietnamese with Telex (`aa` gives â, `s` adds the acute tone). With more than one layout on, the space bar names the one in use and the globe key switches between them.
 
 - **Language** (in **Device**): Set the menu language. English and Vietnamese are built in. **Download more languages** fetches the other interface languages and hyphenation packs, or copy `xteink-pokemon-languages.zip` to the SD card root; see [Installation](./installation.md#step-27--other-languages-optional). Text that has not been translated appears in English.
@@ -465,13 +465,13 @@ Which entries you see depends on your device. Button devices show **Front Button
 
 - **Reading Stats**: Turn device-wide stats tracking on or off with **Track Reading Stats**. When tracking is on, you also get **Idle Time Threshold** and **All-time Stats** (**Automatic Backups** on devices with a clock, **Backup Now**, and **Reset All-time Stats**). Turning tracking off pauses new per-book and all-time stats but keeps the history and Time Left pace estimates already saved on the device. Stats entries and recorded-stat displays in menus are hidden while tracking is off. Turn tracking back on to see the saved history and resume recording. Time and pages from the off period are not added later. See [Reader Features](./reader-features.md#turn-tracking-on-or-off) for per-book controls.
 
-- **Updates**: **Check for Updates** and **SD Card Firmware Update** (check for new firmware over Wi-Fi, or install a `firmware.bin` file you placed on the SD card), and **Release Notes** (what changed in the firmware you run).
+- **Updates**: **Check for Updates** and **SD Card Firmware Update** (check for new firmware over Wi-Fi, or install a `firmware.bin` file you placed on the SD card), and **Release Notes** (what changed in the firmware you run; the same **What's New** screen also shows once by itself after you update to 2.5.x).
 
 - **About**: Shows the device model, software version, screen, storage, and memory details. Use the buttons or swipe to scroll; **Back** returns to Settings. The figures are captured when the screen opens; reopen it for a fresh snapshot. See [Troubleshooting](./troubleshooting.md#device-information). You can also choose **Export** to save a support file (`/crossink-support.json`) to the SD card, with device and global settings alone or with the last opened EPUB's saved settings without its title or filename. Nothing is uploaded. The last Export choice, **Report an issue (QR code)**, shows a QR code that opens a new GitHub issue with your firmware version and device filled in; nothing is sent from the reader. See [export coverage and privacy](./troubleshooting.md#export-support-information).
 
 #### 3.6.7 OPDS Servers (Multiple Libraries)
 
-CrossInk supports saving multiple OPDS servers and switching between them when browsing catalogs.
+Inkdex supports saving multiple OPDS servers and switching between them when browsing catalogs.
 
 1. Open **Settings > Connections > OPDS Servers**.
 
@@ -530,7 +530,7 @@ Behavior notes:
 
 #### 3.6.9 Sync Server Quick Setup
 
-CrossInk can sync your reading progress between devices using a sync server. It also works with KOReader apps and devices that use the same server and account.
+Inkdex can sync your reading progress between devices using a sync server. It also works with KOReader apps and devices that use the same server and account.
 
 Use the same server and account on every device you want to sync.
 
@@ -578,8 +578,8 @@ to remove it; saved values are hidden.
 
 Once any of the options above is set up, press **Confirm** while reading to open the Reader Menu and select **Sync Book** (on button devices it is in the **Tools** tab). You can also set **Settings > Controls > Front Buttons > Long-press Menu** to **Sync Book** (or assign **Sync Book** to a Power button action) and hold **Confirm** to start a sync directly.
 
-- With **Sync Behavior** set to **Ask on conflicts**, CrossInk asks only when the server's position differs from yours: choose **Apply Remote** to jump to remote progress or **Upload Local** to push current progress. With no remote position it uploads without asking, and matching positions show **Already synced**.
-- With **Sync Behavior** set to **Smart sync**, CrossInk auto-resolves simple cases: upload when no remote progress exists, confirm and leave both unchanged when local and remote progress are already synchronized, upload when local progress is further ahead, or apply remote when remote progress is further ahead.
+- With **Sync Behavior** set to **Ask on conflicts**, Inkdex asks only when the server's position differs from yours: choose **Apply Remote** to jump to remote progress or **Upload Local** to push current progress. With no remote position it uploads without asking, and matching positions show **Already synced**.
+- With **Sync Behavior** set to **Smart sync**, Inkdex auto-resolves simple cases: upload when no remote progress exists, confirm and leave both unchanged when local and remote progress are already synchronized, upload when local progress is further ahead, or apply remote when remote progress is further ahead.
 
 ### 3.7 Sleep Screen
 
@@ -588,8 +588,8 @@ The sleep screen is what the display shows while the device sleeps. To change it
 | Mode               | Behavior                                                                                                                                               |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **None**           | A blank screen.                                                                                                                                        |
-| **Dark** (default) | The CrossInk logo on a dark background.                                                                                                                |
-| **Light**          | The CrossInk logo on a white background.                                                                                                               |
+| **Dark** (default) | The Inkdex logo on a dark background.                                                                                                                  |
+| **Light**          | The Inkdex logo on a white background.                                                                                                                 |
 | **Custom**         | A custom image from the SD card (see below). Falls back to **Dark** if no custom image is found.                                                       |
 | **Cover**          | The cover of the currently open book. Falls back to **Dark** if no book is open.                                                                       |
 | **Cover + Custom** | The cover of the currently open book, shown only while actively reading. Falls back to **Custom** behavior when not reading.                           |
@@ -631,12 +631,12 @@ In **Page Overlay** mode, white BMP pixels and transparent PNG pixels let the cu
 ### 3.8 Boot Screen
 
 The **Custom Boot Screen** toggle is in **Settings > System > Device** and is enabled by
-default. When it is on, you can replace the default CrossInk logo shown during
+default. When it is on, you can replace the default Inkdex logo shown during
 a cold boot with BMP images stored on the SD card. A configured custom boot
 screen is also shown after a power-button wake. This is separate from the
 sleep screen.
 
-CrossInk supports two ways to choose a custom boot screen:
+Inkdex supports two ways to choose a custom boot screen:
 
 - **One fixed image:** In **[Browse Files](#33-browse-files-screen)**, open a
   BMP image from any folder, open its context menu, and choose **Set Boot
@@ -644,7 +644,7 @@ CrossInk supports two ways to choose a custom boot screen:
   folder. To stop using it, open the same image and choose **Clear Boot Screen**.
 
 - **Rotating images:** Create a `/.bootscreen` folder in the root of the SD card
-  and place BMP files directly inside it. CrossInk randomly selects an image
+  and place BMP files directly inside it. Inkdex randomly selects an image
   each time it starts and avoids recently used images where possible. A
   `/bootscreen` folder is also supported. Folder names are case-insensitive; if
   both folders exist, `/.bootscreen` takes priority.
@@ -652,7 +652,7 @@ CrossInk supports two ways to choose a custom boot screen:
 If you keep both boot-screen folders, `/.bootscreen` takes priority even when
 it is empty. Remove or rename it to use `/bootscreen` instead.
 
-If an image cannot be opened, CrossInk uses another available boot image or its
+If an image cannot be opened, Inkdex uses another available boot image or its
 standard logo. With no custom image or boot-screen folder, waking normally
 keeps the sleep screen visible.
 
@@ -666,7 +666,7 @@ If new images are not being picked, upload them through **File Transfer** or
 
 ### 3.9 Custom Fonts (SD Card)
 
-CrossInk can load extra fonts from the SD card, beyond the built-in Noto Sans family. Custom fonts can cover more scripts, including CJK (Chinese, Japanese, Korean).
+Inkdex can load extra fonts from the SD card, beyond the built-in Noto Sans family. Custom fonts can cover more scripts, including CJK (Chinese, Japanese, Korean).
 
 There are three ways to install fonts:
 
@@ -798,7 +798,7 @@ far), a second **Back** returns to the page. At most 50 results are listed.
 When reading an EPUB that contains footnotes, tap a reference or choose
 **Footnotes** from the Reader Menu's **Go to** tab (or an assigned shortcut).
 If there is one footnote, it opens directly. With several visible references,
-CrossInk highlights them on the reading page: use the direction buttons to
+Inkdex highlights them on the reading page: use the direction buttons to
 choose one and **Confirm** to open it, or tap the reference. Links without a
 visible target use a list instead.
 
@@ -942,7 +942,7 @@ Dictionary lookup supports word selection, recent per-book history, chained look
 
 ## 6. Current Limitations & Roadmap
 
-CrossInk is in active development. These are the current limits:
+Inkdex is in active development. These are the current limits:
 
 - **Cover images:** Large cover images embedded in an EPUB can take several
   seconds to convert for the sleep screen and the Library and Today covers. If a book
@@ -957,7 +957,7 @@ CrossInk is in active development. These are the current limits:
 
 For network, upload, and settings problems, see [Troubleshooting](./troubleshooting.md).
 
-**Reporting a bug or crash:** If something goes wrong, [open an issue](https://github.com/thebitsworld/xteink-pokemon-game/issues) and describe what you were doing. After a crash, CrossInk shows a **System Crash** screen and saves a report to the SD card. Look for `crash_report.txt` in the top (root) folder of the SD card and attach it to your report. Press **Back** (or tap the screen) to leave the crash screen. You can also open **Settings > System > About** and choose **Export** to save a settings summary you can share; nothing is uploaded. See [Export Support Information](./troubleshooting.md#export-support-information).
+**Reporting a bug or crash:** If something goes wrong, [open an issue](https://github.com/thebitsworld/xteink-pokemon-game/issues) and describe what you were doing. After a crash, Inkdex shows a **System Crash** screen and saves a report to the SD card. Look for `crash_report.txt` in the top (root) folder of the SD card and attach it to your report. Press **Back** (or tap the screen) to leave the crash screen. You can also open **Settings > System > About** and choose **Export** to save a settings summary you can share; nothing is uploaded. See [Export Support Information](./troubleshooting.md#export-support-information).
 
 **If the device keeps restarting (a "bootloop"):**
 
@@ -966,4 +966,4 @@ For network, upload, and settings problems, see [Troubleshooting](./troubleshoot
 
 **If the Home screen also fails**, the saved settings or cache may be damaged. Turn the device off, put the SD card in a computer, and delete the `.crosspoint` folder on the SD card. This resets settings, reading progress, bookmarks, and caches (see [Data and Cache](./data-cache.md)). To lose less, delete only `crossink-settings.json`, `settings.json`, `state.json`, or the `epub_*` folders inside `.crosspoint/`.
 
-**If a firmware update went wrong:** Put a working `firmware.bin` on the root of the SD card, turn the device off, then hold **Power** and **Up** while turning it on (use **Down** instead of **Up** on X4 Pro and X4 Classic). CrossInk opens a screen where you pick the `.bin` file to install. You can also reflash over USB; see [Installation](./installation.md).
+**If a firmware update went wrong:** Put a working `firmware.bin` on the root of the SD card, turn the device off, then hold **Power** and **Up** while turning it on (use **Down** instead of **Up** on X4 Pro and X4 Classic). Inkdex opens a screen where you pick the `.bin` file to install. You can also reflash over USB; see [Installation](./installation.md).

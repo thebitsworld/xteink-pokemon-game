@@ -5,7 +5,7 @@ nav_order: 2
 
 # Touch Navigation
 
-This page covers how to get around CrossInk with your fingers on touchscreen
+This page covers how to get around Inkdex with your fingers on touchscreen
 devices (including Sticky, X4 Pro, and EEGO). For turning pages and other
 gestures while reading,
 see [Controls](./controls.md) and

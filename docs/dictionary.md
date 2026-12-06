@@ -35,7 +35,7 @@ Example folder structure: `SDCARD/.dictionaries/Cambridge/*.dict`. Make sure the
 ### Preparing Compressed or Large Dictionaries
 
 Dictzip-compressed `.dict.dz` files work directly. Keep the matching uncompressed
-`.idx` alongside them. CrossInk decompresses only the selected entry to a temporary
+`.idx` alongside them. Inkdex decompresses only the selected entry to a temporary
 SD file, then reuses it for paging. The file is removed when changing definitions
 or leaving the viewer. If both `.dict` and `.dict.dz` exist, `.dict` is preferred.
 
@@ -98,7 +98,7 @@ When you select a word, the reader searches for it in this order:
 
 1. **Direct match** - the cleaned word is searched first, preserving pointed headwords, capitalization preference, and existing NFC normalization. If it is absent, Hebrew niqqud and cantillation marks and basic Arabic vowel marks (U+064B–U+0650, U+0652, U+0670) are removed from the query and it is retried. Arabic shaddah, hamza, and maddah remain significant. Exact pointed spellings win when both pointed and unpointed headwords exist. Dictionary indexes and their sort order are unchanged; this fallback does not merge differently pointed headwords.
 2. **Stemming** - the reader automatically tries common word forms (plurals, verb conjugations, comparatives). For example, "running" finds "run".
-3. **Other installed dictionaries** - if the selected dictionary has no match, CrossInk searches the remaining dictionaries one at a time in alphabetical order by folder name. The first match opens and its dictionary name appears below the definition. Using **Switch Dictionary** limits that lookup to the dictionary you choose.
+3. **Other installed dictionaries** - if the selected dictionary has no match, Inkdex searches the remaining dictionaries one at a time in alphabetical order by folder name. The first match opens and its dictionary name appears below the definition. Using **Switch Dictionary** limits that lookup to the dictionary you choose.
 4. **Alternate forms** - if any searched dictionary includes a synonym file and no match was found, a prompt appears. Press **Confirm** to search alternate forms, or **Back** to skip. Alternate forms also try the supplied spelling before the vowel-stripped fallback.
 5. **Suggestions** - if nothing matched, a list of similar words from the dictionary is shown. Select one to view its definition.
 6. **Not found** - if no matches or suggestions exist, a not-found message appears. Press **Back** to return to word-select, or **Confirm** to exit to the reader.

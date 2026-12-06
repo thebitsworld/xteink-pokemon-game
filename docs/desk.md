@@ -108,6 +108,11 @@ Desk writes what its battery saver does to `/.crosspoint/desk-battery.csv` on th
 each tick, draw, weather update and wake. It is there to diagnose battery life; send it along
 with a bug report about the saver.
 
+On the Metalio Plus each tick line also records the standby before it as
+`tick-p<slices>-z<seconds asleep>-t<timer ends>-y<stray wakes>-d<0 light / 2 deep>`, and each
+drawn line ends with `-a<ms since boot>`, how long that tick was awake. These are what to send
+when the saver drains the battery too fast.
+
 ## Reminders and alarms (Metalio Plus)
 
 Only the Metalio Plus has them: the X3/X4 have no speaker and lose power when asleep.
