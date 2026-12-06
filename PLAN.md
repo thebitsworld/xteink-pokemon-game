@@ -33,7 +33,8 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 5. (máy) **Tai nghe / DAC USB-C** (Cài đặt > Đầu ra âm thanh): đã có tiếng trên máy 2026-12-06 (dongle UGREEN CM720:
    âm thử, đọc thành tiếng, sách nói; hết crash khi tắt phiên). Rè khi sách nói 1.5x/x2 + duyệt menu: đã sửa
    (50cf518c0, chủ máy nghe: hết rè); còn vấp nhẹ khi chuyển màn liên tục - chủ máy chấp nhận tạm, không đụng driver màn
-   hình. Tự chọn đầu ra khi bắt đầu phát (USB-C, rồi tai Bluetooth đã lưu, rồi loa): đã nạp, chưa xác nhận trên máy.
+   hình. Tự chọn đầu ra khi bắt đầu phát (USB-C, rồi tai Bluetooth đã lưu, rồi loa): chủ máy thử với tai USB-C: ổn
+   (nhánh Bluetooth chưa thử).
    Chưa thử: tai nghe USB-C có micro, ngủ khi đang phát, pin tụt bao nhiêu khi phát; trợ lý AI chưa tự chọn đầu ra.
 6. (máy) **Công cụ trợ lý giọng nói**: tra từ, Pomodoro, liệt kê / mở sách - với xiaozhi, Gemini Live, ChatGPT Realtime.
 7. (máy) **Hỏi AI mới** (cả X4 Pro): ôn lại truyện, hỏi về trang, dịch trang, từ vựng, ai/cái gì, nghĩa trong câu,
