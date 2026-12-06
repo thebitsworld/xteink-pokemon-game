@@ -16,7 +16,8 @@
 
 // Settings > System > Bluetooth: the on/off switch, searching for and pairing
 // a controller or page turner (BLE HID), paired devices, and learning which of
-// the controller's buttons is which (Game Boy Up..Select).
+// the controller's buttons is which (Game Boy Up..Select), then buttons for the
+// frontlight, Quick Lock, a full refresh and a screenshot.
 class BluetoothActivity final : public Activity {
  public:
   explicit BluetoothActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
@@ -55,7 +56,7 @@ class BluetoothActivity final : public Activity {
   // Learning the controller's buttons, one control at a time.
   bool learning = false;
   uint8_t learnStep = 0;
-  uint32_t learnCodes[bt::ControlCount] = {};
+  uint32_t learnCodes[bt::LearnSlotCount] = {};
 
   static void listScreen(UiApp::ScreenType& screen, void* user);
   static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
