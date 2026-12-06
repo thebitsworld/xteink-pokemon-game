@@ -489,6 +489,17 @@ bool HalPowerManager::plusDeskTickWake() {
   return s_lastStandby.magic == PLUS_STANDBY_MAGIC && s_lastStandby.result == 4;
 }
 
+bool HalPowerManager::plusLastStandbyStats(StandbyStats& out) {
+  const auto& r = s_lastStandby;
+  if (r.magic != PLUS_STANDBY_MAGIC) return false;
+  out.slices = r.slices;
+  out.sleptS = r.sleptS;
+  out.timerWakes = r.timerWakes;
+  out.strayWakes = r.strayWakes;
+  out.deep = r.deep;
+  return true;
+}
+
 uint32_t HalPowerManager::plusWakeHeldMs() {
   return s_lastStandby.magic == PLUS_STANDBY_MAGIC && s_lastStandby.result == 1 ? s_lastStandby.heldMs : 0;
 }

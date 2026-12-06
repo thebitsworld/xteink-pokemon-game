@@ -36,6 +36,12 @@ class HalPowerManager {
   [[noreturn]] static void plusDeskTick(uint32_t ms);
   // This boot is the restart of a Desk tick whose timer ran out (not Power).
   static bool plusDeskTickWake();
+  // xteink-pokemon: what the standby before this boot did, for Desk's battery log: light-sleep slices (or deep-sleep
+  // wakes), seconds asleep, slices ended by the timer, stray wakes (EXT1 without Power), deep (0 light, 2 deep).
+  struct StandbyStats {
+    uint32_t slices = 0, sleptS = 0, timerWakes = 0, strayWakes = 0, deep = 0;
+  };
+  static bool plusLastStandbyStats(StandbyStats& out);
   // How long Power was held when it woke the last standby or Desk tick (ms, measured before the restart; 0 unknown).
   static uint32_t plusWakeHeldMs();
   // How long the light-sleep standby lasts before the unit powers off (Settings > System > Standby before power off);
