@@ -87,6 +87,14 @@ class EpubReaderDrawerActivity final : public Activity {
                                                                             : freeink::ui::Rect{};
   }
   freeink::ui::Rect simulatorBackRect() const { return simulatorBackButton; }
+  // Index of a catalog item in the active tab's list, or -1: smoke routes tap rows by what they are.
+  int simulatorRowIndexOf(const ReaderDrawerCatalogItem item) const {
+    const auto& rows = activeRows();
+    for (size_t i = 0; i < rows.size(); ++i) {
+      if (rows[i] == item) return static_cast<int>(i);
+    }
+    return -1;
+  }
   bool simulatorFocusedRowVisible() const {
     return buttonFocusActive && state.selectedIndex >= activeTopIndex() &&
            state.selectedIndex < activeTopIndex() + visibleRows;

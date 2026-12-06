@@ -45,9 +45,7 @@ enum class SettingAction {
   ReleaseNotes,
   About,
   SystemDevice,
-  SystemAdvanced,
   SystemFilesCache,
-  SystemFeatures,
   SystemDesk,
   SystemReadingStats,
   SystemGlobalStats,
@@ -70,6 +68,12 @@ enum class SettingAction {
   PlusHeadphones,  // xteink-pokemon: Metalio Plus Bluetooth headphones (PlusHeadsetActivity)
   DeskReminders,   // xteink-pokemon: Settings > System > Desk > Reminders and alarms (RemindersActivity)
   PlusBattery,     // xteink-pokemon: Metalio Plus battery and charger info (PlusBatteryActivity)
+  // xteink-pokemon: pages of the settings regroup (2026-12-06)
+  ControlsTilt,        // Controls > Tilt & rotation
+  SystemDateTime,      // System > Date & time
+  SystemPower,         // System > Power & battery
+  SystemUpdates,       // System > Updates
+  ReadAloudSettings,   // Apps & features > Read aloud settings (ReadAloudSettingsActivity)
 };
 
 struct SettingInfo {
@@ -276,11 +280,15 @@ class SettingsActivity final : public Activity {
   std::vector<SettingInfo> controlsTapsGesturesSettings;
   std::vector<SettingInfo> controlsTwoFingerSwipeSettings;
   std::vector<SettingInfo> controlsEdgeGestureSettings;
+  std::vector<SettingInfo> controlsTiltSettings;
+  std::vector<SettingInfo> connectionsSettings;
+  std::vector<SettingInfo> appsSettings;
   std::vector<SettingInfo> systemSettings;
   std::vector<SettingInfo> systemDeviceSettings;
-  std::vector<SettingInfo> systemAdvancedSettings;
+  std::vector<SettingInfo> systemDateTimeSettings;
+  std::vector<SettingInfo> systemPowerSettings;
+  std::vector<SettingInfo> systemUpdatesSettings;
   std::vector<SettingInfo> systemFilesCacheSettings;
-  std::vector<SettingInfo> systemFeatureSettings;
   std::vector<SettingInfo> systemDeskSettings;
   std::vector<SettingInfo> fileBrowserSettings;
   std::vector<SettingInfo> systemReadingStatsSettings;
@@ -328,8 +336,19 @@ class SettingsActivity final : public Activity {
 #endif
   MenuNavigationNote menuNavigationNote;
 
-  static constexpr int categoryCount = 4;
+  // xteink-pokemon: six categories since the settings regroup (2026-12-06).
+  static constexpr int categoryCount = 6;
   static const StrId categoryNames[categoryCount];
+
+ public:
+  static constexpr int CATEGORY_DISPLAY = 0;
+  static constexpr int CATEGORY_READER = 1;
+  static constexpr int CATEGORY_CONTROLS = 2;
+  static constexpr int CATEGORY_CONNECTIONS = 3;
+  static constexpr int CATEGORY_APPS = 4;
+  static constexpr int CATEGORY_SYSTEM = 5;
+
+ private:
 
   // FreeInkApp hosts the tab bar + settings list (themed, touch-routed); the
   // header stays on GUI.drawHeader for the battery, OptionPopup stays legacy.

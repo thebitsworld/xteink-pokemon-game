@@ -7,6 +7,7 @@
 #include <Memory.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 
 #include "CrossPointSettings.h"
@@ -29,7 +30,11 @@
 #include "components/icons/tablerIcons.h"
 #include "components/icons/touchscreenStateIcons.h"
 #include "WifiControl.h"
+#include "activities/settings/PlusHeadsetActivity.h"
 #include "platform/PlusAudio.h"
+#if CROSSINK_BLUETOOTH
+#include "BluetoothInput.h"
+#endif
 #if CROSSINK_AUDIOBOOK
 #include "activities/audiobook/AudiobookPlayerActivity.h"
 #include "activities/audiobook/AudiobookSession.h"
@@ -55,6 +60,51 @@ constexpr int HEADER_ICON_SIZE = 24;
 constexpr int HEADER_BUTTON_WIDTH = 64;
 constexpr int HEADER_CONTENT_BOTTOM_GAP = 8;
 constexpr int ACTION_BAR_HEIGHT = 58;
+// xteink-pokemon (settings regroup, 2026-12-06): the quick actions. Switches sit in a row of labelled tiles under the
+// header, shortcuts to other screens in the labelled bar at the bottom. The numbers are the ACTION_QUICK values.
+constexpr int QUICK_STATS = 0;
+constexpr int QUICK_SYNC = 1;
+constexpr int QUICK_DARK = 2;
+constexpr int QUICK_SETTINGS = 3;
+constexpr int QUICK_TOUCH = 4;
+constexpr int QUICK_WIFI = 5;
+constexpr int QUICK_BLUETOOTH = 6;
+constexpr int QUICK_SOUND = 7;  // Metalio Plus: the Sound output page
+constexpr int QUICK_COUNT = 8;
+constexpr int TILE_ICON = 24;
+constexpr int TILE_PAD = 6;
+constexpr int TILE_GAP = 6;
+
+struct QuickTile {
+  int index;
+  fui::BitmapRef icon;
+  const char* label;
+  bool on;
+};
+
+// The switch tiles, in order: Wi-Fi, Bluetooth, touch, dark screen, sound output (Plus). Returns how many.
+int quickTiles(std::array<QuickTile, 5>& tiles) {
+  int count = 0;
+  tiles[count++] = {QUICK_WIFI, fui::bitmapFromIcon(icon_wifi_24), tr(STR_WIFI_RADIO), wifictl::stayConnected()};
+#if CROSSINK_BLUETOOTH
+  tiles[count++] = {QUICK_BLUETOOTH, fui::bitmapFromIcon(icon_radio_tower_24), tr(STR_BLUETOOTH),
+                    SETTINGS.bluetoothEnabled != 0};
+#endif
+  tiles[count++] = {QUICK_TOUCH,
+                    fui::bitmapFromIcon(SETTINGS.disableReaderTouchscreen ? icon_device_tablet_off_24
+                                                                          : icon_device_tablet_24),
+                    tr(STR_QP_TOUCH), SETTINGS.disableReaderTouchscreen == 0};
+  tiles[count++] = {QUICK_DARK, fui::bitmapFromIcon(icon_tabler_moon_filled_24), tr(STR_QP_DARK),
+                    SETTINGS.screenInverted != 0};
+  if (plusaudio::available()) {
+    tiles[count++] = {QUICK_SOUND, fui::bitmapFromIcon(icon_sliders_horizontal_24), tr(STR_QP_HEADSET), false};
+  }
+  return count;
+}
+
+int16_t quickTileRowHeight(const fui::DrawTarget& target, const fui::ThemeTokens& theme) {
+  return static_cast<int16_t>(TILE_PAD * 2 + TILE_ICON + 2 + target.lineHeight(theme.smallText.font));
+}
 
 uint8_t percentFromPermille(const int16_t permille) {
   int value = (static_cast<int>(permille) * 100 + 500) / 1000;
@@ -355,8 +405,8 @@ void FrontlightPanelActivity::closeSyncDialog() {
 }
 
 void FrontlightPanelActivity::activateQuickAction(const int index) {
-  if (index < 0 || index >= 6) return;
-  if (index == 0 && !context.showReadingStatsAction) return;
+  if (index < 0 || index >= QUICK_COUNT) return;
+  if (index == QUICK_STATS && !context.showReadingStatsAction) return;
   drawerState.selectedAction = static_cast<int8_t>(index);
   switch (index) {
     case 0:
@@ -384,6 +434,25 @@ void FrontlightPanelActivity::activateQuickAction(const int index) {
       requestUpdate();
       return;
     }
+    case QUICK_BLUETOOTH:
+#if CROSSINK_BLUETOOTH
+      // xteink-pokemon: the remotes' radio, as Settings > Connections > Remotes & controllers switches it.
+      if (!bt::setEnabled(!bt::running())) {
+        BookActions::drawToast(renderer, tr(STR_BT_START_FAILED));
+        delay(800);
+      }
+      requestUpdate();
+#endif
+      return;
+    case QUICK_SOUND:
+      // xteink-pokemon: the Plus's Sound output page (speaker, Bluetooth headphones, USB-C earbuds).
+      if (!plusaudio::available()) return;
+      startActivityForResult(std::make_unique<PlusHeadsetActivity>(renderer, mappedInput),
+                             [this](const ActivityResult&) {
+                               SETTINGS.saveToFile();
+                               requestUpdate();
+                             });
+      return;
   }
 }
 
@@ -475,7 +544,7 @@ int FrontlightPanelActivity::computePanelBottom() {
       y += lh + tokens.spaceLg;
     }
     y += lh;
-    y += tokens.spaceLg * 3 + ACTION_BAR_HEIGHT;
+    y += tokens.spaceLg * 3 + quickTileRowHeight(uiTarget, tokens) + TILE_GAP + ACTION_BAR_HEIGHT;
     const auto sheet = frontlightSheetProps();
     return y + DrawerHandle::bandHeight(sheet);
   }
@@ -489,9 +558,11 @@ int FrontlightPanelActivity::computePanelBottom() {
   const auto sheet = frontlightSheetProps();
   const auto safe = uiTarget.deviceContext().safeArea;
   const int maxBottom = renderer.getScreenHeight() - safe.bottom;
+  const int tileRow = quickTileRowHeight(uiTarget, tokens);
   const auto bottom = [&] {
-    return y + bookSummaryHeight() + rowCount * panelRowHeight + warmthRows * lh + largeGapCount * panelSpaceLg +
-           smallGapCount * panelSpaceSm + ACTION_BAR_HEIGHT + DrawerHandle::bandHeight(sheet);
+    return y + bookSummaryHeight() + tileRow + rowCount * panelRowHeight + warmthRows * lh +
+           largeGapCount * panelSpaceLg + smallGapCount * panelSpaceSm + ACTION_BAR_HEIGHT +
+           DrawerHandle::bandHeight(sheet);
   };
   const int minRowHeight = std::max<int>(tokens.minTouchSize, lh);
   const auto fit = [&] {
@@ -582,42 +653,84 @@ void FrontlightPanelActivity::buildPanelScreen(UiApp::ScreenType& screen) {
 #ifdef SIMULATOR
   simulatorActionBarTop = actionBar.y;
 #endif
-  const bool showStats = context.showReadingStatsAction;
-  const int16_t slotCount = showStats ? 6 : 5;
-  const int16_t slotWidth = static_cast<int16_t>(actionBar.width / slotCount);
-  const std::array<fui::BitmapRef, 6> icons = {
-      fui::bitmapFromIcon(icon_reading_stats_24), fui::bitmapFromIcon(icon_transfer_24),
-      fui::bitmapFromIcon(icon_tabler_moon_filled_24), fui::bitmapFromIcon(icon_sliders_horizontal_24),
-      fui::bitmapFromIcon(SETTINGS.disableReaderTouchscreen ? icon_device_tablet_off_24 : icon_device_tablet_24),
-      fui::bitmapFromIcon(icon_wifi_24)};
-  for (int16_t slotIndex = 0; slotIndex < slotCount; ++slotIndex) {
-    const int16_t i = showStats ? slotIndex : slotIndex + 1;
-    const int16_t x = static_cast<int16_t>(actionBar.x + slotIndex * slotWidth);
-    const int16_t width = slotIndex == slotCount - 1 ? static_cast<int16_t>(actionBar.right() - x) : slotWidth;
-    const fui::Rect slot{x, actionBar.y, width, actionBar.height};
-    screen.frame().hit(slot, ACTION_QUICK, i);
-    screen.target().bitmap(slot, icons[static_cast<size_t>(i)], fui::BitmapMode::Center);
-    // xteink-pokemon: the Wi-Fi button is underlined while "stay connected" is on.
-    if (i == 5 && wifictl::stayConnected()) {
-      const int16_t barW = static_cast<int16_t>(std::min<int>(slot.width / 2, 28));
-      screen.target().fill(fui::Rect{static_cast<int16_t>(slot.x + (slot.width - barW) / 2),
-                                     static_cast<int16_t>(slot.bottom() - 6), barW, 3},
-                           fui::Paint::solid(fui::Color::Black));
+  // Shortcuts to other screens: icon and name side by side.
+  {
+    const bool showStats = context.showReadingStatsAction;
+    const std::array<int, 3> order = {QUICK_STATS, QUICK_SYNC, QUICK_SETTINGS};
+    const std::array<fui::BitmapRef, 3> icons = {fui::bitmapFromIcon(icon_reading_stats_24),
+                                                 fui::bitmapFromIcon(icon_transfer_24),
+                                                 fui::bitmapFromIcon(icon_sliders_horizontal_24)};
+    const std::array<const char*, 3> labels = {tr(STR_QP_STATS), tr(STR_QP_SYNC), tr(STR_SETTINGS_TITLE)};
+    const int16_t first = showStats ? 0 : 1;
+    const int16_t slotCount = static_cast<int16_t>(3 - first);
+    const int16_t slotWidth = static_cast<int16_t>(actionBar.width / slotCount);
+    fui::TextStyle caption = theme.smallText;
+    const int16_t captionLh = screen.target().lineHeight(caption.font);
+    for (int16_t slotIndex = 0; slotIndex < slotCount; ++slotIndex) {
+      const size_t i = static_cast<size_t>(first + slotIndex);
+      const int16_t x = static_cast<int16_t>(actionBar.x + slotIndex * slotWidth);
+      const int16_t width = slotIndex == slotCount - 1 ? static_cast<int16_t>(actionBar.right() - x) : slotWidth;
+      const fui::Rect slot{x, actionBar.y, width, actionBar.height};
+      screen.frame().hit(slot, ACTION_QUICK, order[i]);
+      const int16_t textW = std::min<int16_t>(
+          static_cast<int16_t>(renderer.getTextWidth(caption.font, labels[i])),
+          static_cast<int16_t>(std::max(0, width - TILE_ICON - TILE_GAP * 3)));
+      const int16_t groupW = static_cast<int16_t>(TILE_ICON + TILE_GAP + textW);
+      const int16_t gx = static_cast<int16_t>(slot.x + std::max(0, (width - groupW) / 2));
+      screen.target().bitmap(fui::Rect{gx, slot.y, TILE_ICON, slot.height}, icons[i], fui::BitmapMode::Center);
+      screen.target().text(fui::Rect{static_cast<int16_t>(gx + TILE_ICON + TILE_GAP),
+                                     static_cast<int16_t>(slot.y + (slot.height - captionLh) / 2), textW, captionLh},
+                           labels[i], caption);
     }
   }
   screen.target().fill(fui::Rect{actionBar.x, actionBar.y, actionBar.width, 1}, fui::Paint::solid(fui::Color::Black));
 
+  // Switches: labelled tiles, filled black while on. Under the header; with the book details, above the shortcuts.
+  const auto drawTiles = [&](const fui::Rect row) {
+    std::array<QuickTile, 5> tiles{};
+    const int count = quickTiles(tiles);
+    if (count <= 0) return;
+    const int16_t tileW = static_cast<int16_t>((row.width - TILE_GAP * (count - 1)) / count);
+    fui::TextStyle caption = theme.smallText;
+    caption.align = fui::TextAlign::Center;
+    const int16_t captionLh = screen.target().lineHeight(caption.font);
+    const uint8_t radius = static_cast<uint8_t>(std::min<int>(theme.controlRadius, 10));
+    for (int i = 0; i < count; ++i) {
+      const QuickTile& tile = tiles[static_cast<size_t>(i)];
+      const int16_t x = static_cast<int16_t>(row.x + i * (tileW + TILE_GAP));
+      const int16_t w = i == count - 1 ? static_cast<int16_t>(row.right() - x) : tileW;
+      const fui::Rect cell{x, row.y, w, row.height};
+      if (tile.on) {
+        screen.target().fill(cell, fui::Paint::solid(fui::Color::Black), radius);
+      } else {
+        screen.target().stroke(cell, fui::Paint::solid(fui::Color::Black), 1, radius);
+      }
+      const fui::Rect iconRect{x, static_cast<int16_t>(row.y + TILE_PAD), w, TILE_ICON};
+      fui::TextStyle label = caption;
+      if (tile.on) label.color = fui::Color::White;
+      screen.target().bitmap(iconRect, tile.icon, fui::BitmapMode::Center,
+                             fui::Paint::solid(tile.on ? fui::Color::White : fui::Color::Black));
+      screen.target().text(fui::Rect{static_cast<int16_t>(x + 2), static_cast<int16_t>(iconRect.bottom() + 2),
+                                     static_cast<int16_t>(std::max(0, w - 4)), captionLh},
+                           tile.label, label);
+      screen.frame().hit(cell, ACTION_QUICK, tile.index);
+    }
+  };
+  const fui::Insets sideInset{0, static_cast<int16_t>(theme.spaceLg * 2), 0, static_cast<int16_t>(theme.spaceLg * 2)};
+  const int16_t tileRowH = quickTileRowHeight(screen.target(), theme);
+
   if (context.showReaderDetails) {
+    drawTiles(screen.takeBottom(tileRowH, TILE_GAP).inset(sideInset));
     drawReaderDetails(screen);
     return;
   }
 
   const int16_t lh = screen.target().lineHeight(theme.bodyText.font);
   const int16_t rowH = panelRowHeight;
-  const fui::Insets sideInset{0, static_cast<int16_t>(theme.spaceLg * 2), 0, static_cast<int16_t>(theme.spaceLg * 2)};
   char line[112];  // the audiobook line holds a title
 
   screen.spacer(panelSpaceLg);
+  drawTiles(screen.takeTop(tileRowH, panelSpaceLg).inset(sideInset));
 
   // Header row: "Brightness NN%" on the left, a tappable bulb icon on the right
   // that toggles the light — `lightbulb` when on, `lightbulb-off` when off (the
@@ -808,7 +921,7 @@ void FrontlightPanelActivity::render(RenderLock&&) {
 #ifdef SIMULATOR
 freeink::ui::Rect FrontlightPanelActivity::simulatorQuickActionRect(const int index) const {
   freeink::ui::Interaction hit;
-  for (int y = simulatorActionBarTop; y < renderer.getScreenHeight(); y += 4) {
+  for (int y = 0; y < renderer.getScreenHeight(); y += 4) {
     for (int x = 0; x < renderer.getScreenWidth(); x += 4) {
       if (app.hitPublished(x, y, ACTION_QUICK, hit) && hit.value == index) return hit.rect;
     }

@@ -4117,9 +4117,12 @@ class SimulatorSmokeTest {
     JsonDocument saved;
     SETTINGS.toJson(saved);
     const auto all = getSettingsList();
-    const auto advanced = buildSystemAdvancedSettingsList(all);
-    if (advanced.size() != 1 || advanced[0].valuePtr != &CrossPointSettings::wifiTransmitPower ||
-        advanced[0].enumRawValues != std::vector<uint8_t>({0, 60, 34, 20, 8}))
+    // Settings > Connections holds the Wi-Fi power row since the settings regroup (2026-12-06).
+    const auto connections = buildConnectionsSettingsList(all);
+    const auto powerRow = std::find_if(connections.begin(), connections.end(), [](const SettingInfo& setting) {
+      return setting.valuePtr == &CrossPointSettings::wifiTransmitPower;
+    });
+    if (powerRow == connections.end() || powerRow->enumRawValues != std::vector<uint8_t>({0, 60, 34, 20, 8}))
       fail("Wi-Fi power menu does not expose the supported driver limits");
 
     for (const uint8_t power : WifiTransmitPower::TRANSMIT_POWER_LEVELS) {
@@ -4154,16 +4157,12 @@ class SimulatorSmokeTest {
       mappedInputManager.simulatorClearInputFrame();
     };
     for (int i = 0; i < 3; ++i) press(MappedInputManager::Button::Confirm);
-    if (editor.simulatorCategoryIndex() != 3) fail("Cannot reach System settings");
-    const auto system = buildSystemSettingsParentList(all);
-    const auto row = std::find_if(system.begin(), system.end(), [](const SettingInfo& setting) {
-      return setting.action == SettingAction::SystemAdvanced;
-    });
-    if (row == system.end()) fail("Advanced settings submenu is missing");
-    for (size_t i = 0; i <= static_cast<size_t>(row - system.begin()); ++i)
+    if (editor.simulatorCategoryIndex() != SettingsActivity::CATEGORY_CONNECTIONS)
+      fail("Cannot reach Connections settings");
+    const int powerIndex = static_cast<int>(powerRow - connections.begin()) + 1;
+    for (int i = 0; i < 24 && editor.simulatorSelectedIndex() != powerIndex; ++i)
       press(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-    press(MappedInputManager::Button::Confirm);
-    if (editor.simulatorActiveSubmenu() != SettingAction::SystemAdvanced) fail("Cannot open Advanced settings");
+    if (editor.simulatorSelectedIndex() != powerIndex) fail("Cannot reach the Wi-Fi power row");
     editor.render(std::move(lock));
     captureStatusBarScreen("wifi-power-advanced");
     press(MappedInputManager::Button::Confirm);
@@ -4269,7 +4268,11 @@ class SimulatorSmokeTest {
         fail("Tilt Next Page Only row order, binding, or availability mismatch");
     };
     verifyRows(all);
-    verifyRows(controls);
+    // The tilt rows live on Controls > Tilt & rotation since the settings regroup (2026-12-06).
+    const auto tiltRows = buildControlsTiltSettingsList(all);
+    verifyRows(tiltRows);
+    if (std::any_of(controls.begin(), controls.end(), isTiltPageTurnSetting))
+      fail("Tilt rows must sit behind Controls > Tilt & rotation");
     if (SETTINGS.tiltSensitivity != TiltSensitivity::NORMAL) fail("Tilt sensitivity must default to Normal");
     JsonDocument sensitivitySettings;
     SETTINGS.toJson(sensitivitySettings);
@@ -4338,10 +4341,23 @@ class SimulatorSmokeTest {
     press(MappedInputManager::Button::Confirm);
     press(MappedInputManager::Button::Confirm);
     if (editor.simulatorCategoryIndex() != 2) fail("Cannot reach Controls for tilt preference");
-    const auto row = std::find_if(controls.begin(), controls.end(),
+    const auto selectRow = [&](const int target) {
+      for (int guard = 0; guard < 64 && editor.simulatorSelectedIndex() != target; ++guard) {
+        press(mappedInputManager.menuButton(editor.simulatorSelectedIndex() < target ? MappedInputManager::Button::Down
+                                                                                      : MappedInputManager::Button::Up));
+      }
+      if (editor.simulatorSelectedIndex() != target) fail("Settings row %d unreachable", target);
+    };
+    const auto tiltMenu = std::find_if(controls.begin(), controls.end(), [](const SettingInfo& setting) {
+      return setting.action == SettingAction::ControlsTilt;
+    });
+    if (tiltMenu == controls.end()) fail("Tilt & rotation submenu missing");
+    selectRow(static_cast<int>(tiltMenu - controls.begin()) + 1);
+    press(MappedInputManager::Button::Confirm);
+    if (editor.simulatorActiveSubmenu() != SettingAction::ControlsTilt) fail("Cannot open Tilt & rotation");
+    const auto row = std::find_if(tiltRows.begin(), tiltRows.end(),
                                   [](const SettingInfo& setting) { return settingKeyIs(setting, "tiltNextPageOnly"); });
-    for (size_t i = 0; i <= static_cast<size_t>(row - controls.begin()); ++i)
-      press(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+    selectRow(static_cast<int>(row - tiltRows.begin()) + 1);
     editor.render(std::move(lock));
     captureStatusBarScreen("tilt-next-page-only-off");
     press(MappedInputManager::Button::Confirm);
@@ -4486,9 +4502,11 @@ class SimulatorSmokeTest {
            expectedBaseSettingsCapacity, base.capacity());
     }
     const auto device = buildSystemDeviceSettingsList(all);
-    if (device.size() < 3 || device[1].nameId != StrId::STR_TIME_TO_SLEEP ||
-        device[2].nameId != StrId::STR_CUSTOM_BOOTSCREEN) {
-      fail("Custom bootscreen setting order mismatch");
+    const auto power = buildSystemPowerSettingsList(all);
+    if (device.size() < 3 || device[0].nameId != StrId::STR_DEVICE_NAME ||
+        device.back().nameId != StrId::STR_CUSTOM_BOOTSCREEN || power.empty() ||
+        power[0].nameId != StrId::STR_TIME_TO_SLEEP) {
+      fail("Custom bootscreen / sleep timer setting order mismatch");
     }
     JsonDocument original;
     SETTINGS.toJson(original);
@@ -6695,11 +6713,11 @@ class SimulatorSmokeTest {
         const auto fontSetting = std::find_if(device.begin(), device.end(), [](const SettingInfo& setting) {
           return setting.action == SettingAction::FilenameFallbackFont;
         });
-        for (int i = 0; i < 3; ++i) addTap(MappedInputManager::Button::Confirm);
+        for (int i = 0; i < SettingsActivity::CATEGORY_SYSTEM; ++i) addTap(MappedInputManager::Button::Confirm);
         addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
         addTap(MappedInputManager::Button::Confirm);
         inputScript.push_back(render("Filename Device settings", 4));
-        inputScript.push_back(assertSettingsNavigation(3, 1));
+        inputScript.push_back(assertSettingsNavigation(SettingsActivity::CATEGORY_SYSTEM, 1));
         for (int i = 0; i < std::distance(device.begin(), fontSetting); ++i)
           addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
         inputScript.push_back(render("Filename fallback setting", 4));
@@ -7752,15 +7770,23 @@ class SimulatorSmokeTest {
         break;
       }
       case 3: {
+        // Release Notes sit last in System > Updates, which is directly above About (settings regroup, 2026-12-06).
         const auto settings = buildSystemSettingsParentList(getSettingsList());
-        if (settings.size() < 2 || settings[settings.size() - 2].action != SettingAction::ReleaseNotes ||
+        if (settings.size() < 2 || settings[settings.size() - 2].action != SettingAction::SystemUpdates ||
             settings.back().action != SettingAction::About)
-          fail("Release Notes row is not directly above About");
-        for (int i = 0; i < 3; ++i) addTap(MappedInputManager::Button::Confirm);
+          fail("Updates row is not directly above About");
+        const auto updates = buildSystemUpdatesSettingsList(getSettingsList());
+        if (updates.empty() || updates.back().action != SettingAction::ReleaseNotes)
+          fail("Release Notes row is not last in Updates");
+        for (int i = 0; i < SettingsActivity::CATEGORY_SYSTEM; ++i) addTap(MappedInputManager::Button::Confirm);
         inputScript.push_back(render("Release Notes System tab", 3));
         for (size_t i = 0; i < settings.size(); ++i)
           addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
         addTap(mappedInputManager.menuButton(MappedInputManager::Button::Up));
+        addTap(MappedInputManager::Button::Confirm);
+        inputScript.push_back(render("Updates opened from System", 3));
+        for (size_t i = 1; i < updates.size(); ++i)
+          addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
         addTap(MappedInputManager::Button::Confirm);
         inputScript.push_back(render("Release Notes opened from Settings", 4));
         inputScript.push_back(assertActivity("ReleaseNotes"));
@@ -8126,11 +8152,11 @@ class SimulatorSmokeTest {
       case 1: {
         const auto settings = buildSystemSettingsParentList(getSettingsList());
         if (settings.back().action != SettingAction::About) fail("About missing from System");
-        for (int i = 0; i < 3; ++i) addTap(MappedInputManager::Button::Confirm);
+        for (int i = 0; i < SettingsActivity::CATEGORY_SYSTEM; ++i) addTap(MappedInputManager::Button::Confirm);
         inputScript.push_back(render("About System tab", 3));
         for (size_t i = 0; i < settings.size(); ++i)
           addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-        inputScript.push_back(assertSettingsNavigation(3, static_cast<int>(settings.size())));
+        inputScript.push_back(assertSettingsNavigation(SettingsActivity::CATEGORY_SYSTEM, static_cast<int>(settings.size())));
         addTap(MappedInputManager::Button::Confirm);
         inputScript.push_back(render("About opened from Settings", 4));
         inputScript.push_back(assertActivity("About"));
@@ -8328,7 +8354,7 @@ class SimulatorSmokeTest {
 #endif
         inputScript.push_back(render("About returns to Settings", 4));
         inputScript.push_back(
-            assertSettingsNavigation(3, static_cast<int>(buildSystemSettingsParentList(getSettingsList()).size())));
+            assertSettingsNavigation(SettingsActivity::CATEGORY_SYSTEM, static_cast<int>(buildSystemSettingsParentList(getSettingsList()).size())));
         break;
       }
       case 14:
@@ -10440,7 +10466,8 @@ class SimulatorSmokeTest {
           inputScript.push_back(press(MappedInputManager::Button::Right));
           inputScript.push_back({ScriptActionType::WaitForSettingsCategory, down, nullptr, 0, 3, 0});
           inputScript.push_back(release(MappedInputManager::Button::Right));
-          inputScript.push_back(assertSettingsNavigation(3, 1));
+          // Connections opens on its first setting, below the "Wi-Fi" section header.
+          inputScript.push_back(assertSettingsNavigation(SettingsActivity::CATEGORY_CONNECTIONS, 2));
           inputScript.push_back(press(MappedInputManager::Button::Left));
           inputScript.push_back({ScriptActionType::WaitForSettingsCategory, down, nullptr, 0, 2, 0});
           inputScript.push_back(release(MappedInputManager::Button::Left));
@@ -10998,6 +11025,8 @@ class SimulatorSmokeTest {
   // (READER_DRAWER_BACK) or the drawer handle (READER_DRAWER_HANDLE).
   static constexpr int READER_DRAWER_BACK = -1;
   static constexpr int READER_DRAWER_HANDLE = -2;
+  // Targets from here on name a catalog item (READER_DRAWER_ITEM + item): the row it sits on is looked up.
+  static constexpr int READER_DRAWER_ITEM = 1000;
   static ScriptAction touchReaderDrawerTarget(const int target) {
     return {ScriptActionType::TouchReaderDrawerTarget, MappedInputManager::Button::Back, nullptr, 0, target, 0};
   }
@@ -11532,23 +11561,24 @@ class SimulatorSmokeTest {
         inputScript.push_back(assertActivity("EpubReaderDrawer"));
       }
 
-      // More tab rows: Select Chapter, Go to %, Auto Page Turn. Taps land on what the menu drew.
+      // Go to tab rows: Select Chapter, Go to %, ..., Auto Page Turn. Taps land on what the menu drew.
       const int moreTabX = width / 2;
       inputScript.push_back(touchDown(moreTabX, tabY));
       inputScript.push_back(touchRelease(moreTabX, tabY));
       inputScript.push_back(render("Touch Reader Menu More tab", 3));
       inputScript.push_back(touchReaderDrawerTarget(1));
       inputScript.push_back(render("Touch Reader Go to Percent pane", 4));
-      inputScript.push_back(assertReaderMenu(ReaderDrawerTab::More, ReaderDrawerPane::Percent, ANY_READER_ROW));
+      inputScript.push_back(assertReaderMenu(ReaderDrawerTab::GoTo, ReaderDrawerPane::Percent, ANY_READER_ROW));
       inputScript.push_back(touchReaderDrawerTarget(READER_DRAWER_BACK));
       inputScript.push_back(render("Touch Reader More tab restored", 3));
-      inputScript.push_back(assertReaderMenu(ReaderDrawerTab::More, ReaderDrawerPane::Root, ANY_READER_ROW));
-      inputScript.push_back(touchReaderDrawerTarget(2));
+      inputScript.push_back(assertReaderMenu(ReaderDrawerTab::GoTo, ReaderDrawerPane::Root, ANY_READER_ROW));
+      inputScript.push_back(
+          touchReaderDrawerTarget(READER_DRAWER_ITEM + static_cast<int>(ReaderDrawerCatalogItem::AutoPageTurn)));
       inputScript.push_back(render("Touch Reader Auto Page Turn pane", 4));
-      inputScript.push_back(assertReaderMenu(ReaderDrawerTab::More, ReaderDrawerPane::AutoPageTurn, ANY_READER_ROW));
+      inputScript.push_back(assertReaderMenu(ReaderDrawerTab::GoTo, ReaderDrawerPane::AutoPageTurn, ANY_READER_ROW));
       inputScript.push_back(touchReaderDrawerTarget(READER_DRAWER_BACK));
       inputScript.push_back(render("Touch Reader More tab restored", 3));
-      inputScript.push_back(assertReaderMenu(ReaderDrawerTab::More, ReaderDrawerPane::Root, ANY_READER_ROW));
+      inputScript.push_back(assertReaderMenu(ReaderDrawerTab::GoTo, ReaderDrawerPane::Root, ANY_READER_ROW));
       inputScript.push_back(touchDown(width / 2, height * 3 / 4));
       inputScript.push_back(touchMove(width / 2, height - 8));
       inputScript.push_back(touchRelease(width / 2, height - 8));
@@ -11590,7 +11620,7 @@ class SimulatorSmokeTest {
 
     addTap(MappedInputManager::Button::Confirm);
     inputScript.push_back(render("Reader Menu opened from EPUB", 4));
-    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::More, ReaderDrawerPane::Root, 0));
+    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::GoTo, ReaderDrawerPane::Root, 0));
     // Change the shared setting through the real in-reader Controls screen.
     addTap(MappedInputManager::Button::Confirm);  // Location
     addTap(MappedInputManager::Button::Confirm);  // Settings
@@ -11613,20 +11643,20 @@ class SimulatorSmokeTest {
     inputScript.push_back(assertReaderMenu(ReaderDrawerTab::Settings, ReaderDrawerPane::Root, 1));
     for (int i = 0; i < 3; ++i) addTap(MappedInputManager::Button::Confirm);
     addTap(MappedInputManager::Button::Right);
-    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::More, ReaderDrawerPane::Root, 0));
+    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::GoTo, ReaderDrawerPane::Root, 0));
     addTap(MappedInputManager::Button::Down);
-    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::More, ReaderDrawerPane::Root, 1));
+    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::GoTo, ReaderDrawerPane::Root, 1));
     addTap(MappedInputManager::Button::Left);
-    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::More, ReaderDrawerPane::Root, 0));
+    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::GoTo, ReaderDrawerPane::Root, 0));
     inputScript.push_back(render("Classic reader menu row navigation", 3));
     inputScript.push_back(
         {ScriptActionType::CaptureMenuNavigation, menuDown, "menu-navigation-reader-classic", 0, 0, 0});
     addTap(MappedInputManager::Button::Back);
     addTap(MappedInputManager::Button::Confirm);
-    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::Location, ReaderDrawerPane::Root, 0));
+    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::Tools, ReaderDrawerPane::Root, 0));
     // Restore the starting tab via Select, the classic tab-band control.
     for (int i = 0; i < 4; ++i) addTap(MappedInputManager::Button::Confirm);
-    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::More, ReaderDrawerPane::Root, 0));
+    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::GoTo, ReaderDrawerPane::Root, 0));
     addTap(MappedInputManager::Button::Confirm);  // Location
     addTap(MappedInputManager::Button::Confirm);  // Settings
     addTap(MappedInputManager::Button::Down);
@@ -11643,10 +11673,10 @@ class SimulatorSmokeTest {
     addTap(MappedInputManager::Button::Back);
     inputScript.push_back(render("Reader menu after restoring Directional", 5));
     for (int i = 0; i < 3; ++i) addTap(MappedInputManager::Button::Confirm);
-    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::More, ReaderDrawerPane::Root, 0));
+    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::GoTo, ReaderDrawerPane::Root, 0));
     // Select retains its original tab-band behavior, including wraparound.
-    for (const auto tab : {ReaderDrawerTab::Location, ReaderDrawerTab::Settings, ReaderDrawerTab::Font,
-                           ReaderDrawerTab::Layout, ReaderDrawerTab::More}) {
+    for (const auto tab : {ReaderDrawerTab::Tools, ReaderDrawerTab::Settings, ReaderDrawerTab::Font,
+                           ReaderDrawerTab::Layout, ReaderDrawerTab::GoTo}) {
       addTap(MappedInputManager::Button::Confirm);
       inputScript.push_back(render("Reader Menu Select advances tab", 3));
       inputScript.push_back(assertReaderMenu(tab, ReaderDrawerPane::Root, 0));
@@ -11768,7 +11798,7 @@ class SimulatorSmokeTest {
     inputScript.push_back(assertActivity("EpubReader"));
     addTap(MappedInputManager::Button::Confirm);
     inputScript.push_back(render("Reader Menu reopened on More", 4));
-    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::More, ReaderDrawerPane::Root, 0));
+    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::GoTo, ReaderDrawerPane::Root, 0));
     addTap(MappedInputManager::Button::Back);
     inputScript.push_back(render("Reader restored after checking default tab", 4));
 
@@ -12510,9 +12540,12 @@ class SimulatorSmokeTest {
       case ScriptActionType::TouchReaderDrawerTarget:
 #if CROSSINK_APP_CAP_TOUCH
         if (auto* drawer = dynamic_cast<EpubReaderDrawerActivity*>(activityManager.simulatorCurrentActivity())) {
+          const int row = action.x >= READER_DRAWER_ITEM
+                              ? drawer->simulatorRowIndexOf(static_cast<ReaderDrawerCatalogItem>(action.x - READER_DRAWER_ITEM))
+                              : action.x;
           const auto hit = action.x == READER_DRAWER_BACK     ? drawer->simulatorBackRect()
                            : action.x == READER_DRAWER_HANDLE ? drawer->simulatorHandleRect()
-                                                              : drawer->simulatorRowRect(action.x);
+                                                              : drawer->simulatorRowRect(row);
           if (hit.width <= 0 || hit.height <= 0) fail("Reader menu target %d is not on screen", action.x);
           mappedInputManager.simulatorInjectTouchDown(hit.x + hit.width / 2, hit.y + hit.height / 2);
           inputScript.insert(inputScript.begin() + scriptIndex,

@@ -95,6 +95,7 @@ void ControlsOptionsActivity::rebuildSettingsList() {
   tapsGesturesSettings.clear();
   twoFingerSwipeSettings.clear();
   edgeGestureSettings.clear();
+  tiltSettings.clear();
 
   const auto allSettings = getSettingsList();
   settings = buildControlsSettingsParentList(allSettings);
@@ -103,6 +104,7 @@ void ControlsOptionsActivity::rebuildSettingsList() {
   tapsGesturesSettings = buildControlsTapsGesturesSettingsList(allSettings);
   twoFingerSwipeSettings = buildControlsTwoFingerSwipeSettingsList(allSettings);
   edgeGestureSettings = buildControlsEdgeGestureSettingsList(allSettings);
+  tiltSettings = buildControlsTiltSettingsList(allSettings);
 #if CROSSINK_APP_CAP_TOUCH
   if (!gpio.hasTouch()) {
     frontButtonSettings = buildControlsFrontButtonSettingsList(allSettings);
@@ -139,6 +141,9 @@ void ControlsOptionsActivity::setCurrentSettings() {
     case SettingAction::ControlsEdgeGestures:
       currentSettings = &edgeGestureSettings;
       break;
+    case SettingAction::ControlsTilt:
+      currentSettings = &tiltSettings;
+      break;
     default:
       currentSettings = &settings;
       break;
@@ -162,6 +167,8 @@ StrId ControlsOptionsActivity::activeSubmenuTitleId() const {
       return StrId::STR_TWO_FINGER_SWIPE;
     case SettingAction::ControlsEdgeGestures:
       return StrId::STR_EDGE_GESTURES;
+    case SettingAction::ControlsTilt:
+      return StrId::STR_TILT_AND_ROTATION;
     default:
       return StrId::STR_NONE_OPT;
   }

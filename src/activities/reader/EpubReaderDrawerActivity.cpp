@@ -1126,7 +1126,7 @@ void EpubReaderDrawerActivity::drawButtonBookHeader() {
 void EpubReaderDrawerActivity::buildTabBar(UiApp::ScreenType& screen, const fui::Rect rect, const bool drawBottomRule) {
   const std::array<fui::BitmapRef, READER_DRAWER_TAB_COUNT> icons = {
       fui::bitmapFromIcon(icon_case_sensitive_32), fui::bitmapFromIcon(icon_text_align_start_24),
-      fui::bitmapFromIcon(icon_ellipsis_24), fui::bitmapFromIcon(icon_bookmark_24), fui::bitmapFromIcon(icon_cog_24)};
+      fui::bitmapFromIcon(icon_book_marked_24), fui::bitmapFromIcon(icon_ellipsis_24), fui::bitmapFromIcon(icon_cog_24)};
   std::array<fui::TabItem, READER_DRAWER_TAB_COUNT> tabs{};
   for (size_t i = 0; i < tabs.size(); ++i) {
     tabs[i].icon = icons[i];
