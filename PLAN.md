@@ -136,7 +136,7 @@ Không còn việc (62-64 bỏ, 2026-12-06).
 ## J. Bộ nhớ (chi tiết: [memory-optimization-plan.md](docs/development/memory-optimization-plan.md))
 
 66. [vừa] **D** ngăn xếp render sang PSRAM, **E** RAM mất sau một vòng Wi-Fi (X4 Pro), **F/G** bảng glyph và bảng i18n
-    nhỏ hơn. Flash hiện (2026-12-06, 53e0b2270): X3 93,4%, X4 Pro 91,5%, Plus 91,7%.
+    nhỏ hơn. Flash hiện (2026-12-06, 4629bc9ef): X3 93,4%, X4 Pro 91,5%, Plus 91,8%.
     Chủ dự án 2026-12-06: chưa làm. Rủi ro: F font vẽ sai / font trên thẻ, sách dàn trang lại một lần; G ngôn ngữ
     cài từ thẻ phải cài lại; B giao diện Plus chậm hơn chút ở lần vẽ đầu.
 
