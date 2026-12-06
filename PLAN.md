@@ -124,7 +124,7 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 ## J. Bộ nhớ (chi tiết: [memory-optimization-plan.md](docs/development/memory-optimization-plan.md))
 
 66. [vừa] **D** ngăn xếp render sang PSRAM, **E** RAM mất sau một vòng Wi-Fi (X4 Pro), **F/G** bảng glyph và bảng i18n
-    nhỏ hơn. Flash hiện (2026-12-06): X3 93,1%, X4 Pro 91,4%, Plus 91,1%.
+    nhỏ hơn. Flash hiện (2026-12-06): X3 93,1%, X4 Pro 91,0%, Plus 91,1%.
 
 ## K. Chờ chủ dự án quyết
 
