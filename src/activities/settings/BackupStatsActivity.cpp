@@ -24,7 +24,7 @@ static int secondLineStep(const GfxRenderer& renderer) {
 namespace {
 TouchActionButtons::Layout backupActions(const GfxRenderer& renderer, const ThemeMetrics& metrics) {
   constexpr uint8_t buttonCount = 2;
-  constexpr int totalHeight =
+  const int totalHeight =
       TouchActionButtons::defaultHeight() * buttonCount + TouchActionButtons::defaultGap() * (buttonCount - 1);
   const Rect screen = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   const Rect container{screen.x + metrics.contentSidePadding,

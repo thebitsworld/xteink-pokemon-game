@@ -109,7 +109,7 @@ TouchActionButtons::Layout touchActionLayout(const GfxRenderer& renderer) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const Rect screen = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   constexpr uint8_t buttonCount = 2;
-  constexpr int totalHeight =
+  const int totalHeight =
       TouchActionButtons::defaultHeight() * buttonCount + TouchActionButtons::defaultGap() * (buttonCount - 1);
   const Rect container{screen.x + metrics.contentSidePadding,
                        screen.y + screen.height - metrics.verticalSpacing - totalHeight,
