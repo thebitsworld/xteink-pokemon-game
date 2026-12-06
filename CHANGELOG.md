@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+## [2.5.2] - 2026-12-06
+
+### Fixed
+
+- **KOReader sync: Upload local progress now moves a book back.** CrossPoint Sync keeps a book's position from going backwards on ordinary uploads, and the reader said "uploaded" while the server kept the further position. When you choose **Upload local progress** yourself, the reader now sets the server to your position (on CrossPoint Sync; other KOSync servers as before). Automatic sync still only moves a book forward.
+
 ## [2.5.1] - 2026-12-06
 
 > **Metalio Plus owners: install 2.5.1 once by hand.** The Plus builds of 2.4.0 and 2.5.0 reported their version as "dev", so Check for Updates never offered a newer release. Install this one with the web flasher (**Update**) or from the SD card (Settings → System → Updates → SD card update); later releases come over Wi-Fi again. The X3/X4 and X4 Pro were not affected.

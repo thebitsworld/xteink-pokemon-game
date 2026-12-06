@@ -149,7 +149,7 @@ Không còn việc (62-64 bỏ, 2026-12-06).
 ## J. Bộ nhớ (chi tiết: [memory-optimization-plan.md](docs/development/memory-optimization-plan.md))
 
 66. [vừa] **D** ngăn xếp render sang PSRAM, **E** RAM mất sau một vòng Wi-Fi (X4 Pro), **F/G** bảng glyph và bảng i18n
-    nhỏ hơn. Flash hiện (2026-12-06, 44cb74b20): X3 93,5%, X4 Pro 91,6%, Plus 91,9%.
+    nhỏ hơn. Flash hiện (2026-12-06, e9ea9d04c): X3 93,5%, X4 Pro 91,6%, Plus 91,9%.
     Chủ dự án 2026-12-06: chưa làm. Rủi ro: F font vẽ sai / font trên thẻ, sách dàn trang lại một lần; G ngôn ngữ
     cài từ thẻ phải cài lại; B giao diện Plus chậm hơn chút ở lần vẽ đầu.
 
@@ -257,6 +257,9 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
+- **2026-12-06: phát hành v2.5.2**: KOSync - bấm "Tải lên tiến độ cục bộ" lùi được vị trí trên CrossPoint Sync (máy chủ
+  bỏ qua vị trí lùi khi tải lên thường mà vẫn trả 200; nay dùng PUT /api/v1/progress). ID sách hai máy trùng nhau:
+  không phải lỗi MD5.
 - **2026-12-06: phát hành v2.5.1** (bản sửa nhanh): pin Plus khi ngủ (tắt nguồn radio, Desk ngủ sâu), ID sách ở màn KOSync, Plus mang đúng số phiên bản (cập nhật qua Wi-Fi được), tên
   Inkdex trên màn hình, điểm phát Inkdex / inkdex.local, rà và sửa bố cục các màn sâu, "Có gì mới" 2.5, nút chạm
   to hơn trên Plus, câu đổi nút 2 dòng, log pin Desk trên Plus.
