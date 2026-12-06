@@ -31,6 +31,13 @@
 - **Reminders and alarms** on the Metalio Plus (Settings → System → Desk → Reminders and alarms, or `/.crosspoint/reminders.txt` edited on a computer): Desk shows the next one; when due, a full-screen alert offers Snooze 10 min or Dismiss, with a tone, vibration and a blinking frontlight. The standby and Desk's battery saver wake for them.
 - The voice assistant sets, lists and cancels alarms and reminders; a note said with no book open goes to `/notes/voice-notes.md`; **Interpret (Việt – English)** on the assistant screen translates what it hears.
 
+- **Audiobook player: Sound output** opens the output screen in place (speaker, Bluetooth headphones, USB-C earbuds) while the book keeps playing; MP3s with ID3 chapters show the chapter titles, and previous / next steps through them.
+- **Word of the Day** on the book-card sleep screens (Settings → Display → Sleep Screen, off by default): a word you looked up in the book, with a short definition.
+- **Bluetooth remotes**: learned buttons can also toggle the frontlight, Quick Lock (and unlock), refresh the screen or take a screenshot; known remotes (Free3, BOOX Keypage) work by name.
+- **Gentler frontlight at low levels** on the X4 Pro and other readers with a frontlight: below 25% each step is smaller and dimmer.
+- **Report an issue**: Settings → System → About → Export → Report an issue (QR code) opens a GitHub issue with your firmware version and device filled in. Nothing is sent from the reader.
+- **Firmware update from the web page** (File Transfer): upload a .bin, the reader checks it like an SD-card update and asks you to confirm before flashing.
+
 ### Fixed
 
 - Metalio Plus: the reader's status bar (battery, page numbers) no longer runs off the bottom of the screen.

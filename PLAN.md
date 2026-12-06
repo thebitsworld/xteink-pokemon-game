@@ -68,6 +68,13 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     đến giờ hiện cả màn với Hoãn 10 phút / Tắt, kêu loa + rung, đèn nháy; thức dậy từ chờ nhẹ, ngủ sâu và Desk tiết
     kiệm pin. Trợ lý: đặt / liệt kê / hủy báo thức bằng giọng; ghi chú giọng nói khi không mở sách vào
     `/notes/voice-notes.md`; chế độ "Phiên dịch (Việt – English)". Thử: chuông, rung, đèn; thức dậy đúng giờ; dịch.
+81. (máy) **44, 46, 48, 51, 52, 57** (2026-12-06, trên main): Plus - dòng "Âm thanh ra" trong trình phát sách nói
+    mở màn Đầu ra âm thanh, đổi loa / tai nghe / USB-C khi đang phát; MP3 có chương ID3 CHAP (tên chương, chương
+    trước/sau trong một file). Mọi máy - Cài đặt > Hiển thị > Màn hình chờ > "Từ của ngày" (tắt mặc định; từ đã
+    tra trong sách, kèm nghĩa ngắn); Giới thiệu > Xuất > "Báo lỗi (mã QR)" quét ra trang GitHub điền sẵn; tải
+    firmware qua trang web (thẻ "Firmware Update", máy hỏi xác nhận, file hỏng bị từ chối). X4 Pro - đèn 1-25% dịu
+    hơn, bước nào cũng đổi; học 4 nút hành động trên tay bấm, khóa / mở khóa nhanh từ tay bấm. Plus: đèn thấp không
+    đổi (trần 20% PWM, 1-5% cùng 1 mức - chỉ phần cứng PWM mịn hơn mới sửa được).
 12. (máy) **Kiểm tra dài hạn**: PSRAM còn nguyên sau hàng trăm lần thức dậy từ chế độ chờ; lỗi SHA khi nối Wi-Fi WPA.
 
 ## D. Plus: phần cứng, độ bền
@@ -82,25 +89,21 @@ Không còn việc (23 bỏ, 27 đã có, 2026-12-06).
 
 ## F. Âm thanh, AI, giọng nói (Plus trừ khi ghi chú)
 
-44. [nhỏ] (một phần) **Sách nói**: dòng "Âm thanh ra" trong trình phát mới chỉ hiển thị - cho đổi ngay tại đó (cả
-    USB-C); tên chương từ khung ID3 CHAP/CTOC.
+Không còn việc (44 xong 2026-12-06).
 
 ## G. Chế độ chờ, điều khiển, hệ thống
 
-46. [nhỏ] **Từ của ngày trên màn hình chờ** (thẻ sách đang đọc kèm % đã có ở các kiểu Tối giản / Thống kê).
-48. [nhỏ] (một phần) **Tay bấm Bluetooth**: đã có học nút cho 8 điều khiển; thiếu mẫu cài sẵn (Free 2, Free3-R,
-    Smart 1-E, HBTR002-X, HBTR003-X, JX-11) và gán nút cho hành động (đèn, khóa, làm mới, chụp màn hình).
+48. [nhỏ] (một phần) **Mẫu nút cài sẵn cho tay bấm Bluetooth** Free 2, Free3-R, Smart 1-E, HBTR002-X, HBTR003-X,
+    JX-11: chưa có mã nút của các tay bấm này ở đâu (firmware gốc chỉ có tên) - cần mã đọc từ tay bấm thật
+    (`-DFREEINK_BLE_HID_REPORT_DEBUG=1`). Đã có: hồ sơ Free3 / BOOX Keypage của SDK tự áp theo tên; nút học được
+    gán cho đèn, khóa nhanh, làm mới, chụp màn hình (2026-12-06).
 49. (máy) **Phím chạm phía trước khi tắt cảm ứng**: code chỉ chặn chúng khi Khóa nhanh / màn khóa sách nói, nên chắc
     vẫn chạy khi tắt cảm ứng - thử trên máy.
-51. [nhỏ] (một phần) **Đèn nền dịu hơn ở mức thấp**: đã có đường cong gamma cố định; thiếu tinh chỉnh vùng thấp.
-52. [nhỏ] (một phần) **Gửi phản hồi kèm log lên mạng; QR trên trang Giới thiệu**: "Xuất" thông tin hỗ trợ ra thẻ đã có.
 53. [vừa/lớn] **Chọn kiểu màn hình chính** (Mikeung có 12 kiểu).
 54. [vừa] **Desk**: trang ngang khi dựng máy nằm ngang; dải "đang đọc và việc cần làm".
 
 ## H. Mạng và nội dung
 
-57. [nhỏ] (một phần) **Tải firmware lên qua trang web** (`POST /ota`): Kiểm tra cập nhật từ GitHub có SHA-256 và cập
-    nhật từ thẻ đã có.
 58. [vừa] **Chơi Lua hai máy qua ESP-NOW** (`smudge.link_*`; ESP-NOW hiện chỉ dùng cho Gửi sách gần đây).
 59. [vừa] **Danh sách việc cần làm trên Desk; lịch ICS** (app Lua Notes là checklist riêng, không trên Desk).
 60. [vừa] (một phần) **Ôn từ vựng kiểu FSRS** từ các từ đã tra (danh sách từ đã tra đã có) - có thể là app Lua.
@@ -116,7 +119,9 @@ Không còn việc (23 bỏ, 27 đã có, 2026-12-06).
 ## J. Bộ nhớ (chi tiết: [memory-optimization-plan.md](docs/development/memory-optimization-plan.md))
 
 66. [vừa] **D** ngăn xếp render sang PSRAM, **E** RAM mất sau một vòng Wi-Fi (X4 Pro), **F/G** bảng glyph và bảng i18n
-    nhỏ hơn. Flash hiện (2026-12-06): X3 93,1%, X4 Pro 91,0%, Plus 91,1%.
+    nhỏ hơn. Flash hiện (2026-12-06): X3 93,2%, X4 Pro 91,1%, Plus 91,1%.
+82. [nhỏ] **Bảng chuỗi giao diện đầy** (2048/2048 khóa, `MAX_KEYS` của I18n): chuỗi mới tiếp theo cần nâng giới hạn
+    hoặc bỏ ~64 khóa tiếng Anh không dùng. Chờ chủ dự án chọn.
 
 ## K. Chờ chủ dự án quyết
 
@@ -183,6 +188,10 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
+- **2026-12-06 (main, chưa push, chưa thử trên máy - xem C 81)**: 44 trình phát sách nói đổi đầu ra + chương ID3;
+  46 từ của ngày trên màn chờ; 48 (một phần) hồ sơ tay bấm theo tên + nút hành động; 51 đèn dịu ở mức thấp;
+  52 mã QR báo lỗi trên GitHub (không gửi log); 57 tải firmware qua trang web. Flash: X3 93,2%, X4 Pro 91,1%,
+  Plus 91,1%; 2945 host test qua.
 - **2026-12-06 (main, chưa push, chưa thử trên máy - xem C 72-80)**: Desk chạy pin trên Plus (nút nguồn không còn
   ngủ); phần cứng Plus 14-17 (Ngủ sâu, Tiết kiệm điện CPU, bảng tra điểm ảnh, hạ xung màn khi lỗi quét); đọc sách 24,
   26, 34, 35 (tìm trong sách, chú thích dạng tấm, tra từ khi chưa có từ điển, sửa EPUB hỏng ZIP); ghi chú và thống kê
