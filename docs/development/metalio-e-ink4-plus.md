@@ -249,8 +249,11 @@ browsing menus. The health lines showed three things in turn:
 read aloud open PlusAudio, `plus_auto_output::choose()` probes USB-C (`plus_usb_audio::probe()`: the boost on, 2.5 s
 for a device; nothing found, or a charger/PC on the port, ends in Off without an error on the screen), then connects
 the saved Bluetooth headset (10 s), else the speaker. Neither can be seen while idle: a dongle needs 5 V to show up,
-headphones link only in the chip's mode 2. The AI assistant does not probe (mode 2 has no microphone; the USB host
-beside Wi-Fi and TLS is untried for internal RAM).
+headphones link only in the chip's mode 2. The AI does too (built 2026-12-06, not yet tried on the unit): AiSpeaker
+(spoken answers) as it starts, while the first sentence is fetched; the voice assistant USB-C only (mode 2 has no
+microphone), before its TLS connect so the USB host takes its internal RAM first - internal RAM with the USB host,
+Wi-Fi and TLS together is still unmeasured. The AI's tasks have PSRAM stacks, so a failed Bluetooth try goes back
+through `plus_headset::stopTrying()` (useSpeaker() without its NVS write).
 
 Sound output also has **Play a test tone** (2 s, 440 then 660 Hz, through whatever plusaudio drives): the serial
 `CMD:AUDIO TONE` cannot reach a unit whose port is on the earbuds.
