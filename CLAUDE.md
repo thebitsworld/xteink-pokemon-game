@@ -5,7 +5,13 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. The long session-by-session narrative it used to hold
 is in git history (before 2026-10-08).
 
-## Where things stand (2026-12-06, v2.5.0 released)
+## Where things stand (2026-12-06, v2.5.1 released)
+
+- v2.5.1 (2026-12-06, hotfix): the Plus's release builds had CROSSINK_VERSION "dev" (scripts/git_branch.py
+  POKEMON_RELEASE_ENVS now lists every shipped env), the visible name is Inkdex (CROSSINK_PRODUCT_NAME, default device
+  names, web portal; SD paths unchanged), hotspot Inkdex / inkdex.local, deep screens laid out from font heights,
+  What's New revision 3, TouchActionButtons::defaultHeight() x1.35 on the Plus, Desk battery log tick/standby fields.
+  Branch fix/plus-desk-battery (radio rail cut in standby + deep-sleep Desk ticks) waits for the owner's battery test.
 
 - v2.5.0 tagged 2026-12-06 from main: everything in CHANGELOG [2.5.0] (Settings regrouped into six groups, Plus
   audiobooks / USB-C earbuds / reminders / AI work, docs and site brought in line). Most Plus items are still untried on

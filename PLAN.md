@@ -96,14 +96,17 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     trả lời lưu trên thẻ (/.crosspoint/ai-cache), mở lại cùng trang + việc không tốn lượt, "Hỏi lại" để hỏi mới;
     hết hạn mức (429) báo rõ kèm nút "Hỏi <AI khác>"; dịch vụ kiểu OpenAI (Groq / OpenRouter / Cerebras, địa chỉ +
     model trên trang key); xiaozhi trả lời bằng chữ các việc Hỏi AI trong sách (trừ Ôn lại truyện).
-109. (máy) **Màn điểm phát và màn sâu** (2026-12-06, trên main, chưa push): điểm phát tên Inkdex, http://inkdex.local/
+109. (máy) **Màn điểm phát và màn sâu** (2026-12-06, v2.5.1): điểm phát tên Inkdex, http://inkdex.local/
     (Calibre cũng vậy; router thấy Inkdex-<MAC>); điểm phát / chuyển file, các màn Wi-Fi (đã nối, lưu, quên, đang nối),
     thống kê (sửa ngày, Máy này trên X3), gói gạch nối, Sync Books, đồng bộ gần dàn theo cỡ chữ. Xem trên X3, X4 Pro, Plus.
 110. (máy) **Desk trên Plus tốn pin** (nhánh fix/plus-desk-battery, bản test plus-desk-battery-d1f4d1336.bin, chưa
-    gộp): nhật ký pin 2026-12-06 cho ~55 mA trung bình (3%/giờ, ~31 giờ), ~45 mA lúc ngủ. Bản test tắt đường nguồn
+    gộp; v2.5.1 đã có phần ghi log): nhật ký pin 2026-12-06 cho ~55 mA trung bình (3%/giờ, ~31 giờ), ~45 mA lúc ngủ. Bản test tắt đường nguồn
     Bluetooth + loa + 4G khi ngủ (mọi chế độ chờ) và cho Desk ngủ sâu giữa các phút; nhật ký ghi số giây ngủ, đánh thức
     lạc, nhẹ/sâu, thời gian thức. Thử 1-2 giờ, gửi lại desk-battery.csv; xem màn hình sau mỗi lần thức, Power mở Desk,
     tai nghe / loa sau khi thức.
+113. (máy) **v2.5.1** (2026-12-06): Plus cập nhật lần này bằng tay (web flasher Cập nhật / thẻ nhớ), rồi kiểm tra
+    "Kiểm tra cập nhật" thấy phiên bản đúng (không còn "dev"); tên Inkdex ở màn khởi động, chân trang Settings, trang
+    web; "Có gì mới" tự hiện một lần; nút chạm to hơn trên Plus; câu đổi nút 2 dòng trên X3.
 12. (máy) **Kiểm tra dài hạn**: PSRAM còn nguyên sau hàng trăm lần thức dậy từ chế độ chờ; lỗi SHA khi nối Wi-Fi WPA.
 
 ## D. Plus: phần cứng, độ bền
@@ -141,16 +144,14 @@ Không còn việc (62-64 bỏ, 2026-12-06).
 ## J. Bộ nhớ (chi tiết: [memory-optimization-plan.md](docs/development/memory-optimization-plan.md))
 
 66. [vừa] **D** ngăn xếp render sang PSRAM, **E** RAM mất sau một vòng Wi-Fi (X4 Pro), **F/G** bảng glyph và bảng i18n
-    nhỏ hơn. Flash hiện (2026-12-06, 4629bc9ef): X3 93,4%, X4 Pro 91,5%, Plus 91,8%.
+    nhỏ hơn. Flash hiện (2026-12-06, 44cb74b20): X3 93,5%, X4 Pro 91,6%, Plus 91,9%.
     Chủ dự án 2026-12-06: chưa làm. Rủi ro: F font vẽ sai / font trên thẻ, sách dàn trang lại một lần; G ngôn ngữ
     cài từ thẻ phải cài lại; B giao diện Plus chậm hơn chút ở lần vẽ đầu.
 
 ## K. Chờ chủ dự án quyết
 
-111. [nhỏ] **Ra v2.5.1**: bản Plus của v2.4.0 / v2.5.0 mang phiên bản "dev" nên không tự cập nhật qua Wi-Fi (đã sửa trên
-    main, 248897e87); Plus phải flash 2.5.1 bằng tay một lần. Chờ chủ dự án bảo phát hành.
-112. [nhỏ] Từ rà giao diện 2026-12-06: câu "Nhấn một nút mặt trước cho từng vai trò" (đổi nút) bị cắt trên X3 - rút gọn
-    hay hai dòng; nút chạm cao cố định 56 px trông mỏng trên Plus; màn Có gì mới còn ghi v2.3.0.
+Không còn việc (111 và 112 xong 2026-12-06).
+
 
 ## L. Ý tưởng AI cho Plus (đề xuất 2026-12-06, chờ chủ dự án chọn)
 
@@ -251,6 +252,9 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
+- **2026-12-06: phát hành v2.5.1** (bản sửa nhanh): Plus mang đúng số phiên bản (cập nhật qua Wi-Fi được), tên
+  Inkdex trên màn hình, điểm phát Inkdex / inkdex.local, rà và sửa bố cục các màn sâu, "Có gì mới" 2.5, nút chạm
+  to hơn trên Plus, câu đổi nút 2 dòng, log pin Desk trên Plus.
 - **2026-12-06: phát hành v2.5.0** (mọi thứ trong CHANGELOG [2.5.0]; tài liệu, README và trang web cập nhật theo
   Settings mới).
 - **2026-12-06 (đã push, chưa thử trên máy - xem C 108)**: 105 xiaozhi trả lời Hỏi AI bằng chữ; 106 chọn giọng

@@ -1,5 +1,31 @@
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-06
+
+> **Metalio Plus owners: install 2.5.1 once by hand.** The Plus builds of 2.4.0 and 2.5.0 reported their version as "dev", so Check for Updates never offered a newer release. Install this one with the web flasher (**Update**) or from the SD card (Settings → System → Updates → SD card update); later releases come over Wi-Fi again. The X3/X4 and X4 Pro were not affected.
+
+### Changed
+
+- **The firmware is called Inkdex on screen**: the boot screen, the version in the Settings footer, the default device names (Inkdex X3 / X4 / X4 Pro), the web page's title and header, and the EPUB error messages. Files on the card keep their names.
+- **Wi-Fi hotspot "Inkdex"**, page at **http://inkdex.local/** (File Transfer and Calibre; it was CrossPoint-Reader / crosspoint.local).
+- **What's New** describes 2.5: it shows once after this update, and again from Settings → System → Updates → Release Notes.
+- Metalio Plus: on-screen action buttons are larger, in proportion to the rest of the Plus's screens.
+
+### Fixed
+
+- Metalio Plus: release builds carry their version number, so Check for Updates finds new releases.
+- The hotspot and File Transfer screens: the QR codes, network name and addresses no longer overlap or run off the screen on the Plus or in landscape; the codes are larger on the X3 and X4 Pro.
+- Wi-Fi screens (connected, save, forget, connecting): lines and buttons no longer overlap on the Plus or run into the header in landscape.
+- In landscape, screen headers stop before the side key hints; a centred line too long for the screen ends in "…".
+- Reading Stats: the date fields no longer cut the month and year; on the X3 the This device page no longer runs under the key hints.
+- The hyphenation packs note, Sync Books, nearby stats sync, Backup Stats, Clear Cache and Bluetooth button learning keep their text inside the screen.
+- The button remap prompt wraps onto two lines instead of being cut (X3, Vietnamese).
+- Messages that pointed to the old Settings paths (Ask AI without a key, Wi-Fi off, Desk's city for the assistant) give the new ones.
+
+### Diagnostics
+
+- Metalio Plus: Desk's battery log (`/.crosspoint/desk-battery.csv`) records how each tick's standby went and how long the tick was awake, to track down the battery saver's drain (about 3% an hour on the owner's unit).
+
 ## [2.5.0] - 2026-12-06
 
 > **Settings moved:** the Settings screen is regrouped into six groups (Display, Reader, Controls, Connections, Apps & features, System); your settings are kept. Several Metalio Plus features in this release (audiobooks, USB-C earbuds, reminders, Ask AI through xiaozhi or an OpenAI-compatible service) are new and have had little testing on a unit: if something misbehaves, Settings → System → About → Report an issue opens a pre-filled GitHub issue.
