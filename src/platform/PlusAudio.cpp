@@ -221,7 +221,9 @@ constexpr int kDmaBlocks = 4;              // 60 ms each way (xteink-pokemon: 8 
 // xteink-pokemon: mode 2 (Bluetooth headphones) is TX only, as EchoPoint (its mic is not used), so it can afford more
 // DMA: the driver's default 6 blocks, 90 ms, against a read-aloud engine or panel refresh holding the CPU.
 constexpr int kHeadsetDmaBlocks = 6;
-constexpr size_t kQueueSamples = kRate * 2; // 2 s each way, in PSRAM
+// xteink-pokemon: 4 s (was 2): the audiobook keeps ~3 s here so that a decoder held up by a busy UI (menus, panel
+// refreshes: up to ~750 ms without a sample at x2, 2026-12-06) does not run the output dry.
+constexpr size_t kQueueSamples = kRate * 4; // the play queue, in PSRAM
 // xteink-pokemon: the mic's queue holds 6 s: the assistant reconnects when it is talked over (~2-3 s, Gemini Live)
 // and the question waits here meanwhile.
 constexpr size_t kCaptureQueueSamples = kRate * 6;

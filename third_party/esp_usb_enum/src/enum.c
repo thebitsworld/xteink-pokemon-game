@@ -16,11 +16,26 @@
 #include "enum.h"
 #include "usb/usb_helpers.h"
 
+// xteink-pokemon: every log line of this file, the debug ones too, goes to xpg_usb_enum_log() (src/platform/
+// PlusUsbAudio.cpp: the USB-C earbuds' session log on the SD card). The serial console is off while the port is on
+// the earbuds, and the framework is built with ERROR as the maximum log level.
+extern void xpg_usb_enum_log(const char *fmt, ...);
+#undef ESP_LOGE
+#undef ESP_LOGW
+#undef ESP_LOGI
+#undef ESP_LOGD
+#undef ESP_LOGV
+#define ESP_LOGE(tag, fmt, ...) xpg_usb_enum_log("enum E: " fmt, ##__VA_ARGS__)
+#define ESP_LOGW(tag, fmt, ...) xpg_usb_enum_log("enum W: " fmt, ##__VA_ARGS__)
+#define ESP_LOGI(tag, fmt, ...) xpg_usb_enum_log("enum I: " fmt, ##__VA_ARGS__)
+#define ESP_LOGD(tag, fmt, ...) xpg_usb_enum_log("enum D: " fmt, ##__VA_ARGS__)
+#define ESP_LOGV(tag, fmt, ...) xpg_usb_enum_log("enum V: " fmt, ##__VA_ARGS__)
+
 #define SET_ADDR_RECOVERY_INTERVAL_MS               CONFIG_USB_HOST_SET_ADDR_RECOVERY_MS
 
 // xteink-pokemon: 1024, not the prebuilt library's CONFIG_USB_HOST_CONTROL_TRANSFER_MAX_SIZE (256): a USB-C headset's
 // configuration descriptor (speaker, microphone, buttons) is often longer than 256 bytes, and enumeration then fails
-// with "Configuration descriptor larger than control transfer max length". The only change to this file.
+// with "Configuration descriptor larger than control transfer max length". Changed besides: the log lines (below).
 #define ENUM_CTRL_TRANSFER_MAX_DATA_LEN             1024
 #define ENUM_INIT_VALUE_DEV_ADDR                    1       // Init value for device address
 #define ENUM_DEFAULT_CONFIGURATION_VALUE            1       // Default configuration value for SetConfiguration() request

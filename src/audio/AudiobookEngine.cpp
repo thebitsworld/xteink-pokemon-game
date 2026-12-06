@@ -22,6 +22,7 @@
 #include <minimp3.h>
 
 #include "platform/PlusAudio.h"
+#include "platform/PlusAutoOutput.h"
 #if CROSSINK_TTS
 #include "audio/ReadAloudService.h"
 #endif
@@ -63,9 +64,10 @@ constexpr UBaseType_t TASK_PRIORITY = 5;
 constexpr BaseType_t AUDIO_CORE = 0;
 constexpr size_t READ_WINDOW = 16 * 1024;
 constexpr size_t OUT_CHUNK = 1024;
-// The speaker's queue is kept about this full (plusaudio holds 2 s): it rides over card stalls.
-constexpr size_t QUEUE_TARGET = plusaudio::kRate;
-constexpr size_t MARKS = 256;  // ~6 s of MP3 frames: more than the queue plus Sonic's buffer
+// The speaker's queue is kept about this full (plusaudio holds 4 s): it rides over card stalls and a decoder held up
+// by the UI (menus and panel refreshes while it plays at x2 left the output dry for up to ~750 ms with 1 s here).
+constexpr size_t QUEUE_TARGET = plusaudio::kRate * 3;
+constexpr size_t MARKS = 1024;  // ~26 s of MP3 frames: more than the queue (at up to x3) plus Sonic's buffer
 constexpr unsigned long STOP_WAIT_MS = 3000;
 constexpr unsigned long OPENER_WAIT_MS = 4000;
 
@@ -153,6 +155,8 @@ void AudiobookEngine::end() {
 
 void AudiobookEngine::openerEntry(void* self) {
   auto* engine = static_cast<AudiobookEngine*>(self);
+  // USB-C earbuds or the saved Bluetooth headphones when they are there (owner, 2026-12-06), else the speaker.
+  plus_auto_output::choose(true, &engine->quit_);
   const bool ok = plusaudio::open();
   if (ok) {
     engine->speakerReady_ = true;

@@ -1597,6 +1597,8 @@ void setup() {
 #endif
 #endif
 
+  // Metalio Plus, USB-C audio builds: a reset during an earbuds session, kept before begin() clears the log ring.
+  plus_usb_audio::captureResetEvidence(static_cast<int>(rawResetReason), resetReasonName(rawResetReason));
   HalSystem::begin();
   // checkPanic() clears the watchdog capture marker after a successful SD
   // dump, so retain the boot classification for the later activity route.
@@ -2221,8 +2223,12 @@ void loop() {
   const unsigned long loopStartTime = millis();
   static unsigned long lastMemPrint = 0;
 #if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
-  // CPU power saving (Settings > System > Device, default off); never while the speaker or headphones path is open.
-  HalPowerManager::setPlusCpuSaving(SETTINGS.plusCpuSaving == 1 && !plusaudio::isOpen());
+  // CPU power saving (Settings > System > Device, default off); never while the speaker or headphones path is open,
+  // nor during a USB-C earbuds session (the USB host's isochronous stream runs between sentences too, and the clock
+  // change switches the MSPI speed under it).
+  const auto usbAudio = plus_usb_audio::state();
+  const bool usbAudioSession = usbAudio != plus_usb_audio::State::Off && usbAudio != plus_usb_audio::State::Failed;
+  HalPowerManager::setPlusCpuSaving(SETTINGS.plusCpuSaving == 1 && !plusaudio::isOpen() && !usbAudioSession);
 #endif
 
 #ifndef SIMULATOR

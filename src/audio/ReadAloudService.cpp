@@ -21,6 +21,7 @@
 #include <cstring>
 
 #include "platform/PlusAudio.h"
+#include "platform/PlusAutoOutput.h"
 #if CROSSINK_AUDIOBOOK
 #include "activities/audiobook/AudiobookPower.h"
 #endif
@@ -962,6 +963,8 @@ void ReadAloudService::outputLoop() {
     }
   };
 
+  // USB-C earbuds or the saved Bluetooth headphones when they are there (owner, 2026-12-06), else the speaker.
+  plus_auto_output::choose(true, &quit_);
   // The speaker: mode 1 on the audio chip, I2S, the amplifier. Up to ~3 s the first time after boot.
   const bool opened = plusaudio::open();
   if (!opened) {

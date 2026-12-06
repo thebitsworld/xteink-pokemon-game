@@ -48,7 +48,7 @@ constexpr size_t kMaxLines = 40;
 // The answer's voice arrives in bursts, and a panel refresh holds both cores
 // for ~0.7 s: playback starts only with this much queued (or the whole answer
 // in), and when the queue runs dry mid-answer it waits for kRebuffer again.
-// What is written goes into the BSP's 2 s queue, which plays on through a refresh.
+// What is written goes into the BSP's queue (4 s), which plays on through a refresh.
 // xiaozhi sends its voice about as fast as it plays, with pauses between
 // sentences (seen on the device: 30 s of voice over ~40 s), so the margin is wide.
 // xteink-pokemon: 1.5 s / 0.3 s (inkdesk 2 s / 1.5 s). After its first second a Gemini Live answer comes at about

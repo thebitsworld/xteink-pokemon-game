@@ -27,8 +27,8 @@ class PlusHeadsetActivity final : public Activity {
   void render(RenderLock&&) override;
 
  private:
-  enum class RowKind : uint8_t { Output, Speaker, UsbC, Search, Device, Forget };
-  static constexpr int kMaxRows = 5 + plus_headset::kMaxDevices;
+  enum class RowKind : uint8_t { Output, Speaker, UsbC, TestTone, Search, Device, Forget };
+  static constexpr int kMaxRows = 6 + plus_headset::kMaxDevices;
 
   ButtonNavigator buttonNavigator;
   freeink::ui::GfxRendererTarget uiTarget;
@@ -46,6 +46,7 @@ class PlusHeadsetActivity final : public Activity {
   plus_headset::Device savedDevice{};
   bool hasSaved = false;
   bool searched = false;
+  bool toneShown = false;  // the tone row's subtitle says it plays
 
   char outputValue[40] = {};
   char outputSubtitle[96] = {};
