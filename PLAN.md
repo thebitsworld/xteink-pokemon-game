@@ -120,8 +120,12 @@ Không còn việc (44 xong 2026-12-06).
 
 66. [vừa] **D** ngăn xếp render sang PSRAM, **E** RAM mất sau một vòng Wi-Fi (X4 Pro), **F/G** bảng glyph và bảng i18n
     nhỏ hơn. Flash hiện (2026-12-06): X3 93,2%, X4 Pro 91,1%, Plus 91,1%.
-82. [nhỏ] **Bảng chuỗi giao diện đầy** (2048/2048 khóa, `MAX_KEYS` của I18n): chuỗi mới tiếp theo cần nâng giới hạn
-    hoặc bỏ ~64 khóa tiếng Anh không dùng. Chờ chủ dự án chọn.
+82. [nhỏ] **Bảng chuỗi giao diện đầy** (2048/2048 khóa; chủ dự án 2026-12-06: nâng sau). Giới hạn của CrossInk gốc:
+    `MAX_KEYS` trong `lib/LanguageCache/LanguageCache.h` và `"maxKeys"` trong `scripts/generate_language_template.py`
+    (test `test/language_cache/language_template_test.py` so hai số này). Chỉ định cỡ hai bitset 1 bit/khóa trên
+    ngăn xếp (4096 = 512 byte) và số khóa u16 của ô ngôn ngữ; bản dịch vẫn phải vừa ô 64 KB. Đã thử nâng lên 4096
+    (4478816d5, đã revert). Khi nâng: revert luôn 634aa2445 để lấy lại chú thích dưới mã QR báo lỗi và dòng "Bỏ
+    qua thì hành động này không có nút" khi học nút tay bấm.
 
 ## K. Chờ chủ dự án quyết
 
