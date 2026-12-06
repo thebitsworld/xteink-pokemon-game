@@ -40,7 +40,6 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 8. (máy) **Tay bấm Bluetooth** (shim NimBLEIdf, đã bật trong env Plus): chưa thử với tay bấm thật.
 9. (máy) **Nghe thử bằng tai**: đọc to có giật không, câu trả lời AI đọc to.
 10. (máy) **Trang bìa ảo** của sách chưa mở, **tên ngôn ngữ trên phím cách**.
-11. (máy) **Game Lua** ngoài 2048, Cờ vua, Dò mìn, Solitaire, Sudoku, Wordle chưa mở trên Plus.
 72. (máy) **Desk trên Plus khi chạy pin** (2026-12-05, trên main): bấm nguồn khi bật "Ngủ mở
     Desk" -> Desk tiết kiệm pin, mỗi phút chờ light-sleep rồi khởi động lại vẽ phút mới (chỉ đổi số); bấm ngắn = Desk
     đầy đủ, giữ = tắt máy. Cắm cáp khi pin đầy giờ được nhận (pha sạc của chip sạc). Thử: đồng hồ chạy đúng phút,
@@ -112,7 +111,6 @@ Không còn việc (44 xong 2026-12-06).
 
 ## H. Mạng và nội dung
 
-58. [vừa] **Chơi Lua hai máy qua ESP-NOW** (`smudge.link_*`; ESP-NOW hiện chỉ dùng cho Gửi sách gần đây).
 59. [vừa] **Danh sách việc cần làm trên Desk; lịch ICS** (app Lua Notes là checklist riêng, không trên Desk).
 60. [vừa] (một phần) **Ôn từ vựng kiểu FSRS** từ các từ đã tra (danh sách từ đã tra đã có) - có thể là app Lua.
 61. [lớn] (một phần) **OneDrive, bot Telegram, cổng web đẩy sách** (đã có OPDS, Calibre Wireless, tải lên qua web,
@@ -127,6 +125,8 @@ Không còn việc (62-64 bỏ, 2026-12-06).
 
 66. [vừa] **D** ngăn xếp render sang PSRAM, **E** RAM mất sau một vòng Wi-Fi (X4 Pro), **F/G** bảng glyph và bảng i18n
     nhỏ hơn. Flash hiện (2026-12-06, 964daffc4): X3 93,3%, X4 Pro 91,2%, Plus 91,4%.
+    Chủ dự án 2026-12-06: chưa làm. Rủi ro: F font vẽ sai / font trên thẻ, sách dàn trang lại một lần; G ngôn ngữ
+    cài từ thẻ phải cài lại; B giao diện Plus chậm hơn chút ở lần vẽ đầu.
 
 ## K. Chờ chủ dự án quyết
 
@@ -177,6 +177,7 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã bỏ (quyết định của chủ dự án)
 
+- 2026-12-06: 11 thử các game Lua còn lại trên Plus; 58 chơi Lua hai máy qua ESP-NOW (bỏ việc về game Lua).
 - 2026-12-06: 48 tay bấm HBTR002-X / HBTR003-X (cử chỉ vuốt) và JX-11 (không có mã); Free 2 / Free2-R / Free3-R /
   Smart 1-E đã có.
 - 2026-12-06: 62 Logic Puzzles thêm (KenKen, Nurikabe, Masyu, Star Battle); 63 Peg Solitaire; 64 cược gấp đôi
