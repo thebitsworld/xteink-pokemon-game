@@ -14,9 +14,9 @@ const char* gitDirtyFlag();
 
 #ifndef CROSSINK_PRODUCT_NAME
 #if defined(CROSSINK_PRODUCT_XTEINK_POKEMON)
-#define CROSSINK_PRODUCT_NAME "Xteink Pokemon"
+#define CROSSINK_PRODUCT_NAME "Inkdex"
 #else
-#define CROSSINK_PRODUCT_NAME "CrossInk"
+#define CROSSINK_PRODUCT_NAME "Inkdex"
 #endif
 #endif
 

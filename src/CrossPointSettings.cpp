@@ -292,10 +292,10 @@ const char* CrossPointSettings::getDefaultDeviceName() {
   return "Crossink EEGO A4";
 #endif
   if (BoardConfig::isSticky()) return "Sticky";
-  if (BoardConfig::isX4Pro()) return "CrossInk X4 Pro";
-  if (gpio.deviceIsX3()) return "CrossInk X3";
-  if (gpio.deviceIsX4()) return "CrossInk X4";
-  return "CrossInk";
+  if (BoardConfig::isX4Pro()) return "Inkdex X4 Pro";
+  if (gpio.deviceIsX3()) return "Inkdex X3";
+  if (gpio.deviceIsX4()) return "Inkdex X4";
+  return "Inkdex";
 }
 
 const char* CrossPointSettings::getEffectiveDeviceName() const {

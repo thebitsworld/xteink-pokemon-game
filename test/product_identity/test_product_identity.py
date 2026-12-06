@@ -9,15 +9,16 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 class ProductIdentityTest(unittest.TestCase):
-    def test_crossink_remains_the_default_product_name(self) -> None:
+    def test_inkdex_is_the_product_name(self) -> None:
         app_version = (REPO_ROOT / "lib" / "AppVersion" / "AppVersion.h").read_text(
             encoding="utf-8"
         )
 
         self.assertIn("#ifndef CROSSINK_PRODUCT_NAME", app_version)
         self.assertIn("#if defined(CROSSINK_PRODUCT_XTEINK_POKEMON)", app_version)
-        self.assertIn('#define CROSSINK_PRODUCT_NAME "Xteink Pokemon"', app_version)
-        self.assertIn('#define CROSSINK_PRODUCT_NAME "CrossInk"', app_version)
+        self.assertNotIn("Xteink Pokemon", app_version)
+        self.assertIn('#define CROSSINK_PRODUCT_NAME "Inkdex"', app_version)
+        self.assertNotIn('#define CROSSINK_PRODUCT_NAME "CrossInk"', app_version)
 
     def test_pokemon_x3_overrides_the_product_name(self) -> None:
         platformio = (REPO_ROOT / "platformio.ini").read_text(encoding="utf-8")
