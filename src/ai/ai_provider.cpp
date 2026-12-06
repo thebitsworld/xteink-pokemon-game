@@ -12,6 +12,9 @@
 #include "ai_config.h"
 #include "ai_net.h"
 #include "platform/PlusAudio.h"
+#if CROSSINK_AI_VOICE
+#include "ai_xiaozhi_text.h"
+#endif
 
 #define TAG "AiProvider"
 
@@ -20,13 +23,14 @@ namespace {
 // Gemini, ChatGPT, Claude: straight from the reader with the owner's key (inkdesk's DirectProvider).
 class DirectProvider : public AiProvider {
  public:
-  DirectProvider(AiVendor v, std::string key, std::string model, AiEffort effort)
-      : v_(v), key_(std::move(key)), model_(std::move(model)), effort_(effort) {}
+  DirectProvider(AiVendor v, std::string key, std::string model, AiEffort effort, std::string baseUrl)
+      : v_(v), key_(std::move(key)), model_(std::move(model)), effort_(effort), baseUrl_(std::move(baseUrl)) {}
   AiVendor Vendor() const override { return v_; }
 
   std::string TextAsk(const std::string& system, const std::vector<AiMessage>& messages, const TextFn& on_text,
                       const std::atomic<bool>* cancel) override {
-    const AiRequest req = AiBuildTextRequest(v_, key_, model_, system, messages, effort_);
+    errorKind_ = AiErrorKind::kNone;
+    const AiRequest req = AiBuildTextRequest(v_, key_, model_, system, messages, effort_, baseUrl_);
     SseParser sse;
     std::string stream_error;
     const SseParser::Fn on_event = [&](const std::string& ev, const std::string& data) {
@@ -53,15 +57,23 @@ class DirectProvider : public AiProvider {
             return sse.Feed(data, len, on_event);
           },
           cancel);
-      // A 429 over the quota ("exceeded your current quota") stays so: not tried again.
-      const bool quota = r.status == 429 && r.body.find("quota") != std::string::npos;
-      const bool busy = !quota && (r.status == 503 || r.status == 500 || r.status == 429);
+      // A 429 over the quota ("exceeded your current quota") stays so: not tried again (PLAN 106b: the screen offers
+      // another AI instead).
+      const AiErrorKind kind = AiClassifyError(r.status, r.body);
+      const bool busy = kind == AiErrorKind::kBusy || kind == AiErrorKind::kRate;
       if (!busy || streamed) break;
     }
     if (r.status == -1) return {};
     if (r.status >= 200 && r.status < 300) sse.Finish(on_event);
     if (r.status <= 0) return r.error;
-    if (r.status < 200 || r.status >= 300) return AiErrorText(v_, r.status, r.body);
+    if (r.status < 200 || r.status >= 300) {
+      errorKind_ = AiClassifyError(r.status, r.body);
+      return AiErrorText(v_, r.status, r.body);
+    }
+    if (!stream_error.empty()) {
+      errorKind_ = AiClassifyError(0, stream_error);
+      if (AiErrorSwitchable(errorKind_)) return AiSwitchableErrorText(v_, errorKind_) + " (" + stream_error + ")";
+    }
     return stream_error;
   }
 
@@ -69,6 +81,7 @@ class DirectProvider : public AiProvider {
   AiVendor v_;
   std::string key_, model_;
   AiEffort effort_;
+  std::string baseUrl_;  // kCustom: the service's Chat Completions base URL
 };
 
 std::string NoKeyText(AiVendor v) {
@@ -107,7 +120,8 @@ std::string AiRefreshModels(AiVendor v) {
   AiConfig& cfg = AiConfig::Get();
   if (v == AiVendor::kXiaozhi) return AiText("Xiaozhi picks its model on xiaozhi.me", "Xiaozhi chọn mô hình trên xiaozhi.me");
   if (!cfg.HasKey(v)) return NoKeyText(v);
-  const AiHttpResult r = AiHttp(AiBuildModelsRequest(v, cfg.Key(v)), nullptr, nullptr, 15000, 512 * 1024);
+  const AiHttpResult r =
+      AiHttp(AiBuildModelsRequest(v, cfg.Key(v), cfg.CustomUrl()), nullptr, nullptr, 15000, 512 * 1024);
   if (r.status <= 0) return r.error.empty() ? AiText("Could not connect", "Không kết nối được") : r.error;
   if (r.status < 200 || r.status >= 300) return AiErrorText(v, r.status, r.body);
   std::vector<std::string> text, live;
@@ -120,18 +134,46 @@ std::string AiRefreshModels(AiVendor v) {
   return {};
 }
 
-std::unique_ptr<AiProvider> AiMakeProvider(AiVendor v, std::string* why) {
+std::unique_ptr<AiProvider> AiMakeProvider(AiVendor v, std::string* why, const AiTaskContext* context) {
   AiConfig& cfg = AiConfig::Get();
   if (v == AiVendor::kXiaozhi) {
-    *why = AiText("Xiaozhi answers by voice only: add a Gemini, ChatGPT or Claude key for typed questions.",
-                  "Xiaozhi chỉ trả lời bằng giọng nói: hãy thêm key Gemini, ChatGPT hoặc Claude để hỏi bằng chữ.");
+#if CROSSINK_AI_VOICE
+    if (context != nullptr && context->task >= 0) return AiMakeXiaozhiTextProvider(*context, why);
+#endif
+    (void)context;
+    *why = AiText("Xiaozhi answers by voice only: add a Gemini, ChatGPT, Claude or OpenAI-compatible key for typed "
+                  "questions.",
+                  "Xiaozhi chỉ trả lời bằng giọng nói: hãy thêm key Gemini, ChatGPT, Claude hoặc dịch vụ kiểu OpenAI "
+                  "để hỏi bằng chữ.");
+    return nullptr;
+  }
+  if (v == AiVendor::kCustom && !cfg.Key(v).empty() && cfg.CustomUrl().empty()) {
+    *why = AiText("The OpenAI-compatible service has no address yet: set it on the key page (Settings > AI).",
+                  "Dịch vụ kiểu OpenAI chưa có địa chỉ: hãy đặt trên trang key (Cài đặt > AI).");
     return nullptr;
   }
   if (!cfg.HasKey(v)) {
     *why = NoKeyText(v);
     return nullptr;
   }
-  return std::make_unique<DirectProvider>(v, cfg.Key(v), cfg.Model(v), cfg.Effort(v));
+  if (v == AiVendor::kCustom && cfg.Model(v).empty()) {
+    *why = AiText("Pick a model for the OpenAI-compatible service first (Settings > AI > Model).",
+                  "Hãy chọn mô hình cho dịch vụ kiểu OpenAI trước (Cài đặt > AI > Mô hình).");
+    return nullptr;
+  }
+  return std::make_unique<DirectProvider>(v, cfg.Key(v), cfg.Model(v), cfg.Effort(v),
+                                          v == AiVendor::kCustom ? cfg.CustomUrl() : std::string());
+}
+
+bool AiCanAnswerText(AiVendor v) {
+  if (v == AiVendor::kXiaozhi) {
+#if CROSSINK_AI_VOICE
+    return true;
+#else
+    return false;
+#endif
+  }
+  return AiConfig::Get().HasKey(v);
 }
 
 bool AiCanSpeak() {
@@ -215,8 +257,8 @@ std::atomic<int> AiTextJob::running_{0};
 
 std::shared_ptr<AiTextJob> AiTextJob::Start(AiVendor vendor, const std::string& system,
                                             const std::vector<AiMessage>& messages, const bool speak,
-                                            std::string* why) {
-  std::unique_ptr<AiProvider> provider = AiMakeProvider(vendor, why);
+                                            std::string* why, const AiTaskContext* context) {
+  std::unique_ptr<AiProvider> provider = AiMakeProvider(vendor, why, context);
   if (!provider) return nullptr;
   std::shared_ptr<AiTextJob> job(new (std::nothrow) AiTextJob());
   if (!job) {
@@ -323,6 +365,7 @@ void AiTextJob::Run(std::unique_ptr<AiProvider> provider, std::string system, st
   {
     std::lock_guard<std::mutex> lock(mu_);
     snap_.error = cancel_.load() ? std::string() : error;
+    snap_.errorKind = snap_.error.empty() ? AiErrorKind::kNone : provider->LastErrorKind();
     if (snap_.error.empty() && snap_.text.empty() && !cancel_.load()) {
       snap_.error = AiText("No answer.", "Không có câu trả lời.");
     }

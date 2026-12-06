@@ -30,6 +30,17 @@
 #include "ai_audio.h"
 #endif
 
+/**
+ * What a reader task is about, beside its question (PLAN 105): xiaozhi is not sent the long question but a short
+ * message, and reads the page and the passage with the reader's MCP tools, which these fields answer.
+ */
+struct AiTaskContext {
+  int task = -1;  // AiTask; -1: not a reader task (xiaozhi cannot answer it in writing)
+  std::string title, chapter;
+  int page = 0;  // 1-based page in the chapter
+  std::string pageText, selection, sentence, question;
+};
+
 class AiProvider {
  public:
   using TextFn = std::function<void(const std::string& delta)>;
@@ -38,10 +49,20 @@ class AiProvider {
   /** Ask; the answer goes to `on_text` as it streams. Blocking; "" when answered, else why not. `cancel` stops it. */
   virtual std::string TextAsk(const std::string& system, const std::vector<AiMessage>& messages, const TextFn& on_text,
                               const std::atomic<bool>* cancel) = 0;
+  /** What kind of failure the last TextAsk ended with (quota, rate... PLAN 106b). */
+  AiErrorKind LastErrorKind() const { return errorKind_; }
+
+ protected:
+  AiErrorKind errorKind_ = AiErrorKind::kNone;
 };
 
-/** The provider for `v`; nullptr when it cannot work yet (`why` says what is missing). */
-std::unique_ptr<AiProvider> AiMakeProvider(AiVendor v, std::string* why);
+/**
+ * The provider for `v`; nullptr when it cannot work yet (`why` says what is missing). xiaozhi answers in writing only
+ * a reader task (`context`), on the Metalio Plus (CROSSINK_AI_VOICE).
+ */
+std::unique_ptr<AiProvider> AiMakeProvider(AiVendor v, std::string* why, const AiTaskContext* context = nullptr);
+/** `v` can answer typed questions now (a key, or xiaozhi where it can answer them). */
+bool AiCanAnswerText(AiVendor v);
 
 /** Ask the vendor which models the key may use and keep the lists in AiConfig. Wi-Fi up; blocking. "" when done. */
 std::string AiRefreshModels(AiVendor v);
@@ -71,11 +92,16 @@ class AiTextJob {
     Phase phase = Phase::Connecting;
     bool speaking = false;
     bool textDone = false;  // the whole answer is in (reading aloud may go on)
+    AiErrorKind errorKind = AiErrorKind::kNone;  // with `error`: quota, rate, overload... (PLAN 106b)
     int version = 0;  // counted up on every change
   };
-  /** Start asking `vendor`; with `speak` the answer is also read aloud (when someone can). Null if it could not start. */
+  /**
+   * Start asking `vendor`; with `speak` the answer is also read aloud by the AI service's voice (when someone can).
+   * `context`: the reader task (xiaozhi needs it). Null if it could not start.
+   */
   static std::shared_ptr<AiTextJob> Start(AiVendor vendor, const std::string& system,
-                                          const std::vector<AiMessage>& messages, bool speak, std::string* why);
+                                          const std::vector<AiMessage>& messages, bool speak, std::string* why,
+                                          const AiTaskContext* context = nullptr);
   Snapshot Get() const;
   /** Stop asking and speaking (returns at once; the task ends soon after). */
   void Cancel() {

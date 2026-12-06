@@ -22,7 +22,7 @@ namespace {
 constexpr uint32_t kJoinTimeoutMs = 20000;
 
 // The vendors whose keys the page takes, with the form field names (AiVendorId).
-constexpr AiVendor kKeyed[] = {AiVendor::kGemini, AiVendor::kChatGpt, AiVendor::kClaude};
+constexpr AiVendor kKeyed[] = {AiVendor::kGemini, AiVendor::kChatGpt, AiVendor::kClaude, AiVendor::kCustom};
 
 std::string htmlEscape(const std::string& s) {
   std::string out;
@@ -106,7 +106,33 @@ std::string AiKeyPageActivity::pageHtml(const char* message) const {
   html += htmlEscape(server ? server->arg("c").c_str() : "");
   html += "'>";
   for (const AiVendor v : kKeyed) {
-    html += std::string("<label>") + AiVendorName(v);
+    if (v == AiVendor::kCustom) {
+      // PLAN 106d: an OpenAI-compatible service - its address (a preset or any), its model, then its key below.
+      html += "<h3>";
+      html += AiText("OpenAI-compatible service (Groq, OpenRouter, Cerebras...)",
+                     "Dịch vụ kiểu OpenAI (Groq, OpenRouter, Cerebras...)");
+      html += "</h3><label>";
+      html += AiText("Address (base URL)", "Địa chỉ (base URL)");
+      html += "</label><input name=curl list=presets autocomplete=off spellcheck=false placeholder='https://.../v1' "
+              "value='";
+      html += htmlEscape(cfg.CustomUrl());
+      html += "'><datalist id=presets>";
+      for (const AiCustomPreset& p : AiCustomPresets()) {
+        html += std::string("<option value='") + p.base_url + "'>" + p.name + "</option>";
+      }
+      html += "</datalist><p>";
+      for (const AiCustomPreset& p : AiCustomPresets()) {
+        html += std::string(p.name) + ": " + p.base_url + " (" + AiText("key at ", "lấy key ở ") + p.key_url + ")<br>";
+      }
+      html += "</p><label>";
+      html += AiText("Model (empty: the service's default)", "Mô hình (để trống: mặc định của dịch vụ)");
+      html += "</label><input name=cmodel autocomplete=off spellcheck=false value='";
+      const std::string model = cfg.Model(AiVendor::kCustom);
+      html += htmlEscape(model);
+      html += "'>";
+    }
+    html += std::string("<label>") + (v == AiVendor::kCustom ? AiText("Key of that service", "Key của dịch vụ đó")
+                                                              : AiVendorName(v));
     const std::string tail = cfg.KeyTail(v);
     if (!tail.empty()) html += " (" + htmlEscape(tail) + ")";
     html += std::string("</label><input name=") + AiVendorId(v) + " autocomplete=off spellcheck=false>";
@@ -128,6 +154,20 @@ void AiKeyPageActivity::handleSave() {
     return;
   }
   int stored = 0, rejected = 0;
+  // The custom service's address and model first (its key below needs them to be usable).
+  const String customUrl = server->arg("curl");
+  if (customUrl.length() > 0 && customUrl.c_str() != AiConfig::Get().CustomUrl()) {
+    if (AiConfig::Get().SetCustomUrl(customUrl.c_str())) {
+      ++stored;
+    } else {
+      ++rejected;
+    }
+  }
+  const String customModel = server->arg("cmodel");
+  if (customModel.length() > 0 && customModel.c_str() != AiConfig::Get().Model(AiVendor::kCustom)) {
+    AiConfig::Get().SetModel(AiVendor::kCustom, customModel.c_str());
+    ++stored;
+  }
   for (const AiVendor v : kKeyed) {
     const String value = server->arg(AiVendorId(v));
     if (value.length() == 0) continue;
