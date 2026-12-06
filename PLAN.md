@@ -2,8 +2,8 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-06 (main đã push 1bafc3487: 14-17, 21, 24-26, 29-31,
-33-35, 40-42, 44, 46, 48 một phần, 51, 52, 57, 77-79; nhắc việc chỉ còn trên Plus; chưa tag). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-06 (main đã push fc55f3140: 14-17, 21, 24-26, 29-31,
+33-35, 40-42, 44, 46, 48 một phần, 51, 52, 57, 77-79; nhắc việc chỉ còn trên Plus; bảng chuỗi 4096 khóa; chưa tag). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
 chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
@@ -127,7 +127,7 @@ Không còn việc (44 xong 2026-12-06).
 ## J. Bộ nhớ (chi tiết: [memory-optimization-plan.md](docs/development/memory-optimization-plan.md))
 
 66. [vừa] **D** ngăn xếp render sang PSRAM, **E** RAM mất sau một vòng Wi-Fi (X4 Pro), **F/G** bảng glyph và bảng i18n
-    nhỏ hơn. Flash hiện (2026-12-06, 1bafc3487): X3 93,3%, X4 Pro 91,1%, Plus 91,3%.
+    nhỏ hơn. Flash hiện (2026-12-06, fc55f3140): X3 93,3%, X4 Pro 91,1%, Plus 91,4%.
 
 ## K. Chờ chủ dự án quyết
 
