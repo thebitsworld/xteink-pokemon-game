@@ -1,5 +1,6 @@
 #include "Id3Tags.h"
 
+#include <algorithm>
 #include <cstring>
 
 namespace audiobook {
@@ -197,6 +198,151 @@ bool readId3(ByteSource& source, Id3Info& out) {
     }
   }
   return true;
+}
+
+}  // namespace audiobook
+
+namespace audiobook {
+namespace {
+
+constexpr size_t MAX_CHAP_BYTES = 1024;  // the CHAP's fixed part and its first sub-frames (a TIT2 comes first)
+constexpr size_t MAX_CTOC_BYTES = 4096;
+
+struct ChapterEntry {
+  std::string element;
+  Id3Chapter chapter;
+};
+
+// The first TIT2 among the sub-frames in body[at, length) (tag version 3 or 4).
+std::string subframeTitle(const uint8_t* body, size_t at, const size_t length, const uint8_t version) {
+  while (at + 10 <= length) {
+    const uint8_t* fh = body + at;
+    if (fh[0] == 0) break;
+    const uint32_t size = version == 4 ? syncsafe(fh + 4) : be32(fh + 4);
+    const size_t start = at + 10;
+    if (size == 0) break;
+    const size_t avail = start < length ? length - start : 0;
+    if (std::memcmp(fh, "TIT2", 4) == 0) {
+      const uint8_t flags = fh[9];
+      if (version == 4 ? (flags & 0x0F) != 0 : (flags & 0xE0) != 0) return {};  // compressed, grouped, ...
+      return id3Text(fh + 10, size < avail ? size : avail);
+    }
+    if (size >= avail) break;
+    at = start + size;
+  }
+  return {};
+}
+
+}  // namespace
+
+bool readId3Chapters(ByteSource& source, std::vector<Id3Chapter>& out, const size_t maxChapters) {
+  out.clear();
+  uint8_t header[10];
+  if (!readExact(source, 0, header, sizeof(header)) || std::memcmp(header, "ID3", 3) != 0) return false;
+  const uint8_t version = header[3];
+  if (version < 3 || version > 4) return false;  // CHAP came with the v2.3 addendum
+  const uint8_t flags = header[5];
+  if (flags & 0x80) return false;  // tag-wide unsynchronisation: not handled
+  const uint64_t end = 10 + static_cast<uint64_t>(syncsafe(header + 6));
+
+  uint64_t pos = 10;
+  if (flags & 0x40) {
+    uint8_t ext[4];
+    if (!readExact(source, pos, ext, 4)) return false;
+    pos += version == 4 ? syncsafe(ext) : 4 + be32(ext);
+  }
+
+  std::vector<ChapterEntry> found;
+  std::vector<std::string> order;  // the top-level CTOC's children
+  std::vector<uint8_t> buffer;
+  for (int frames = 0; frames < MAX_FRAMES * 4 && pos + 10 <= end; ++frames) {
+    uint8_t fh[10];
+    if (!readExact(source, pos, fh, 10) || fh[0] == 0) break;
+    const uint32_t size = version == 4 ? syncsafe(fh + 4) : be32(fh + 4);
+    const uint64_t body = pos + 10;
+    if (size == 0 || body + size > end) break;
+    pos = body + size;
+    const uint8_t formatFlags = fh[9];
+    if (version == 4 ? (formatFlags & 0x0F) != 0 : (formatFlags & 0xE0) != 0) continue;
+
+    const bool chap = std::memcmp(fh, "CHAP", 4) == 0;
+    const bool ctoc = std::memcmp(fh, "CTOC", 4) == 0;
+    if (!chap && !ctoc) continue;
+    if (chap && found.size() >= maxChapters) continue;
+    const size_t n = std::min<size_t>(size, chap ? MAX_CHAP_BYTES : MAX_CTOC_BYTES);
+    buffer.resize(n);
+    if (!readExact(source, body, buffer.data(), n)) break;
+    const size_t idLength = terminatedLength(buffer.data(), n, 0);
+    if (idLength == 0 || buffer[idLength - 1] != 0) continue;  // element id runs past what was read
+    std::string element(reinterpret_cast<const char*>(buffer.data()), idLength - 1);
+
+    if (chap) {
+      if (idLength + 16 > n) continue;
+      ChapterEntry entry;
+      entry.element = std::move(element);
+      entry.chapter.startMs = be32(buffer.data() + idLength);
+      entry.chapter.endMs = be32(buffer.data() + idLength + 4);
+      entry.chapter.title = subframeTitle(buffer.data(), idLength + 16, n, version);
+      found.push_back(std::move(entry));
+    } else if (order.empty()) {
+      if (idLength + 2 > n) continue;
+      const uint8_t ctocFlags = buffer[idLength];
+      if (!(ctocFlags & 0x02)) continue;  // only the top-level table orders the chapters
+      int count = buffer[idLength + 1];
+      size_t at = idLength + 2;
+      while (count-- > 0 && at < n) {
+        const size_t len = terminatedLength(buffer.data() + at, n - at, 0);
+        if (len == 0 || buffer[at + len - 1] != 0) break;
+        order.emplace_back(reinterpret_cast<const char*>(buffer.data() + at), len - 1);
+        at += len;
+      }
+    }
+  }
+  if (found.empty()) return false;
+
+  if (!order.empty()) {
+    for (const auto& element : order) {
+      for (auto& entry : found) {
+        if (!entry.element.empty() && entry.element == element) {
+          out.push_back(std::move(entry.chapter));
+          entry.element.clear();  // taken
+          break;
+        }
+      }
+    }
+  }
+  if (out.empty()) {
+    std::stable_sort(found.begin(), found.end(), [](const ChapterEntry& a, const ChapterEntry& b) {
+      return a.chapter.startMs < b.chapter.startMs;
+    });
+    for (auto& entry : found) out.push_back(std::move(entry.chapter));
+  }
+  return true;
+}
+
+int id3ChapterAt(const std::vector<Id3Chapter>& chapters, const uint32_t ms) {
+  int at = -1;
+  for (size_t i = 0; i < chapters.size(); ++i) {
+    if (chapters[i].startMs <= ms && (at < 0 || chapters[i].startMs >= chapters[static_cast<size_t>(at)].startMs)) {
+      at = static_cast<int>(i);
+    }
+  }
+  return at;
+}
+
+int id3ChapterStep(const std::vector<Id3Chapter>& chapters, const uint32_t ms, const int delta,
+                   const uint32_t restartMs) {
+  if (chapters.size() < 2 || delta == 0) return -1;
+  const int count = static_cast<int>(chapters.size());
+  const int current = id3ChapterAt(chapters, ms);
+  if (delta < 0) {
+    if (current < 0) return -1;
+    if (ms - chapters[static_cast<size_t>(current)].startMs > restartMs) return current;
+    const int target = current + delta;
+    return target >= 0 ? target : -1;
+  }
+  const int target = current + delta;  // before the first chapter, current is -1: +1 goes to the first
+  return target < count ? target : -1;
 }
 
 }  // namespace audiobook

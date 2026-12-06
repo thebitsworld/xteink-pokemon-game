@@ -68,6 +68,11 @@ class ZipFile {
     size_t eocdOffset;
     uint16_t totalEntries;
     bool isSet;
+    // Local headers live below this offset of the book file (the central
+    // directory's offset, or the end of the scanned entries when repaired).
+    uint32_t localLimit;
+    // The directory comes from a rebuilt sidecar file (see repairDirectory).
+    bool repaired;
   };
 
   // Target for batch uncompressed size lookup (sorted by hash, then len)
@@ -107,6 +112,8 @@ class ZipFile {
  private:
   const std::string& filePath;
   HalFile file;
+  // Rebuilt central directory of a ZIP whose own one is missing or damaged.
+  HalFile repairFile;
   ZipDetails zipDetails = {};
   ZipDirectoryCache* directoryCache = nullptr;
   bool prepareDirectoryCache();
@@ -119,9 +126,18 @@ class ZipFile {
   bool loadFileStatSlim(const char* filename, FileStatSlim* fileStat);
   long getDataOffset(const FileStatSlim& fileStat);
   bool loadZipDetails();
+  // Rebuilds the entry list from the local file headers (and data descriptors)
+  // into a sidecar file under REPAIR_DIR, or reuses one made for this file.
+  bool repairDirectory();
+  // The file the central-directory cursor reads: the book or the sidecar.
+  HalFile* directoryFile();
   bool enumerateFilePathsImpl(void* context, void (*callback)(void*, std::string_view));
 
  public:
+  static constexpr const char* REPAIR_DIR = "/.crosspoint/zip-repair";
+  // Sidecar path for a book; exposed for tests and cache cleanup.
+  static std::string repairPathFor(const std::string& zipPath);
+
   explicit ZipFile(const std::string& filePath, ZipDirectoryCache* cache = nullptr)
       : filePath(filePath), directoryCache(cache) {}
   ~ZipFile() = default;

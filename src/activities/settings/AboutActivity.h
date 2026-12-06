@@ -48,6 +48,7 @@ class AboutActivity final : public Activity {
   bool uiReady = false;
   StrId exportStatus = StrId::STR_SUPPORT_EXPORT_SHORT;
   void chooseExportScope();
+  void showIssueQr();
   void confirmExport(bool includeBook);
   static void onExport(const freeink::ui::ActionEvent& event, void* user);
   int topIndex = 0;

@@ -12,8 +12,39 @@
 
 - **Metalio Plus power options** (Settings → System → Device): **Standby type** Light sleep (as before) or Deep sleep, and **CPU power saving** (off by default; the CPU slows down when idle, switching the PSRAM speed with it, which stops the freeze an earlier attempt caused). Both untried on a unit; the panel now keeps its gate-clock memory powered so it is not left blank after a deep sleep.
 
+- **Search inside a book** (reader menu → More → Search in book): ignores accents and case ("tieng viet" finds "tiếng Việt"), lists each match with its surrounding words and chapter, and jumps to its page.
+- **Footnotes open in a sheet over the page** (paged when long); "Open full page" keeps the old full view.
+- **Look Up is always offered**: without a dictionary it says where to install one or how to choose it.
+- EPUBs whose ZIP directory is cut off or damaged now open (the file list is rebuilt once); a manifest id listed twice keeps its first item.
+
+- **Notes as Markdown**: every book's highlights, notes and bookmarks are kept in `/notes/<title>.md` on the card, rewritten on each change. Bookmarks & Clippings adds **Export all to /notes** and **Import Kindle clippings** (a Kindle My Clippings.txt, matched to your books by title and author, duplicates skipped).
+- Answers saved from Ask AI and notes from the voice assistant now appear in Bookmarks & Clippings.
+- **Reading Stats: Last 30 Days** - minutes read per day as a chart, with total, daily average, days read and best day.
+
+- **Bold reading text**: Text Darkness gains **Bold** and **Bolder**, which thicken the strokes without changing the page layout.
+- **Page Background** (was Ruled Lines): lines, grid or dots, each in three shades.
+- X4 Pro and Metalio Plus: progressive JPEGs in books and covers show at full resolution when memory allows, and the next page is read ahead while you read.
+
+- **Metalio Plus: the AI key opens the voice assistant from any screen** (in a book it gets the page). Settings → Controls → "AI key opens the assistant" (on by default).
+- **Audiobook controls in the pull-down panel** while a book is open: its title (tap for the player), previous / next chapter, back / forward 30 s, play / pause.
+
+- **Reminders and alarms** on the Metalio Plus (Settings → System → Desk → Reminders and alarms, or `/.crosspoint/reminders.txt` edited on a computer): Desk shows the next one; when due, a full-screen alert offers Snooze 10 min or Dismiss, with a tone, vibration and a blinking frontlight. The standby and Desk's battery saver wake for them.
+- The voice assistant sets, lists and cancels alarms and reminders; a note said with no book open goes to `/notes/voice-notes.md`; **Interpret (Việt – English)** on the assistant screen translates what it hears.
+
+- **Audiobook player: Sound output** opens the output screen in place (speaker, Bluetooth headphones, USB-C earbuds) while the book keeps playing; MP3s with ID3 chapters show the chapter titles, and previous / next steps through them.
+- **Word of the Day** on the book-card sleep screens (Settings → Display → Sleep Screen, off by default): a word you looked up in the book, with a short definition.
+- **Bluetooth remotes**: learned buttons can also toggle the frontlight, Quick Lock (and unlock), refresh the screen or take a screenshot; known remotes (Free3, BOOX Keypage) work by name.
+- **Gentler frontlight at low levels** on the X4 Pro and other readers with a frontlight: below 25% each step is smaller and dimmer.
+- **Report an issue**: Settings → System → About → Export → Report an issue (QR code) opens a GitHub issue with your firmware version and device filled in. Nothing is sent from the reader.
+- **Firmware update from the web page** (File Transfer): upload a .bin, the reader checks it like an SD-card update and asks you to confirm before flashing.
+
+- **Desk turns to landscape** with Auto-rotate on the Metalio Plus (main page), and a **Reading strip** (Settings → System → Desk, on by default) shows the book you are reading with its progress and, on the Plus, the next reminder.
+- **Bluetooth page turners Free 2, Free2-R, Free3-R and Smart 1-E** work without learning their buttons.
+- The reader's status bar battery and progress bar, Check for Updates and the Game Boy settings menu follow the Inkdex look.
+
 ### Fixed
 
+- Metalio Plus: the reader's status bar (battery, page numbers) no longer runs off the bottom of the screen.
 - Metalio Plus: Bluetooth headphones now get read aloud, audiobooks and the AI's answers (before, they connected but read aloud said the speaker was not available), and the sound is clean.
 - Metalio Plus: switching between the speaker and Bluetooth headphones no longer leaves the Bluetooth chip unresponsive every other time.
 - Metalio Plus: with **Sleep opens Desk** on, the power button opens Desk on battery too, in its battery saver (the clock moves every minute, only the digits change; a short press brings the full Desk back, a hold powers off). It used to sleep instead. A cable on a full battery now counts as plugged in.

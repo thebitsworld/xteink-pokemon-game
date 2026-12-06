@@ -25,7 +25,13 @@ Open it from the **Desk** tile on the **Apps** tab, or from the weather card on 
 
 - **Main**: a large clock, the date, the lunar date with its day and month names, the next
   lunar milestone, a weather card (now, low and high, rain in the next 12 hours, air quality,
-  and the next 12 hours in 3-hour steps), and a CPU / RAM / Claude strip while the PC answers.
+  and the next 12 hours in 3-hour steps), the reading strip, and a CPU / RAM / Claude strip while
+  the PC answers. The reading strip (**Reading Strip** in the settings, on by default) shows the
+  book you read last with how far you are, and on the Metalio Plus the next reminder within a
+  day. On the X3/X4 the page has room for it or the PC strip, so it steps aside while the PC
+  answers. On the Metalio Plus with **Settings > Controls > Auto-rotate in a book** on, the
+  main page turns with the reader: on its side the clock sits on the left, the weather card on
+  the right and the reading strip across the bottom (the other pages stay upright).
 - **Month calendar**: the month with lunar dates under each day, today's lunar date and the
   good hours of the day. The front buttons change the month; **Today** goes back.
 - **PC**: CPU and RAM gauges, disks (the fullest first, and "+N drives" for the ones the page
@@ -100,6 +106,46 @@ awake uses much more battery.
 Desk writes what its battery saver does to `/.crosspoint/desk-battery.csv` on the SD card:
 each tick, draw, weather update and wake. It is there to diagnose battery life; send it along
 with a bug report about the saver.
+
+## Reminders and alarms (Metalio Plus)
+
+Only the Metalio Plus has them: the X3/X4 have no speaker and lose power when asleep.
+Settings > System > Desk > **Reminders and alarms** (hold Select on any Desk page to get there)
+lists them and adds or edits one: the time, **Repeat** (once on a day, every day, weekdays,
+weekends or the days you tick), **Kind** (an **alarm** rings until you answer it, for up to a
+minute; a **reminder** chimes for a few seconds), a label, and whether it is on. The voice
+assistant sets, lists and cancels them too.
+
+The next one due within a day shows in the main page's reading strip (or, with the strip off,
+replaces the calendar line). When it is due,
+whatever is on screen, the reader shows it full screen with **Snooze 10 min** (Select) and
+**Dismiss** (Back), with a tone through the speaker (unless read aloud, an audiobook or the
+assistant holds it), the vibration motor and a blinking frontlight. A one-off reminder is
+removed once it has rung.
+
+They are kept in `/.crosspoint/reminders.txt`, one per line, and the file can be edited from a
+PC (the reader reads it again every few minutes):
+
+```
+07:00 weekdays alarm Wake up
+18:30 2026-12-24 reminder Call mum
+08:00 mon,wed,fri Pills
+off 09:15 weekends alarm Gym
+```
+
+Time (24-hour), then when (`daily`, `weekdays`, `weekends`, days such as `mon,wed,fri`, or a
+date for a one-off), then `alarm` or `reminder` (optional, reminder by default), then the label.
+`off` in front keeps a line without it ringing.
+
+### When the reader is asleep
+
+- **Desk's battery saver** wakes for a reminder: it never sleeps past one, even at night, and
+  leaves the saver for it as a short Power press does.
+- **Standby**: the reader restarts for the next reminder as it does for Power, and does not power
+  off (Standby before power off) while a reminder is due within a day.
+- A reminder missed by more than five minutes (woken late, up to 12 hours back) is shown without
+  ringing.
+- The reader needs its clock set (Settings > System > Sync Date/Time).
 
 ## PC page and the desk agent
 

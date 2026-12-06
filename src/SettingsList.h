@@ -624,12 +624,16 @@ inline constexpr size_t BLUETOOTH_SETTINGS_COUNT = 1;
 inline constexpr size_t BLUETOOTH_SETTINGS_COUNT = 0;
 #endif
 #if FREEINK_DEVICE_METALIO_PLUS
+#if CROSSINK_AI_VOICE
+inline constexpr size_t PLUS_SETTINGS_COUNT = 13;  // standby before power off, standby type, CPU power saving, speaker volume, side keys, 4 front keys, vibration, auto-rotate, page turn animation, AI key (SettingsList.cpp)
+#else
 inline constexpr size_t PLUS_SETTINGS_COUNT = 12;  // standby before power off, standby type, CPU power saving, speaker volume, side keys, 4 front keys, vibration, auto-rotate, page turn animation (SettingsList.cpp)
+#endif
 #else
 inline constexpr size_t PLUS_SETTINGS_COUNT = 0;
 #endif
 #if CROSSINK_DESK
-inline constexpr size_t DESK_SETTINGS_COUNT = 15;  // Desk mode (SettingsList.cpp, under CROSSINK_DESK)
+inline constexpr size_t DESK_SETTINGS_COUNT = 16;  // Desk mode (SettingsList.cpp, under CROSSINK_DESK)
 #else
 inline constexpr size_t DESK_SETTINGS_COUNT = 0;
 #endif
@@ -639,10 +643,10 @@ inline constexpr size_t TTS_SETTINGS_COUNT = 4;  // read aloud voice, size, spee
 inline constexpr size_t TTS_SETTINGS_COUNT = 0;
 #endif
 #if CROSSINK_SCALABLE_FONTS
-inline constexpr size_t BASE_SETTINGS_CAPACITY = 119 + (CROSSINK_APP_CAP_TOUCH ? 5 : 0) + BLUETOOTH_SETTINGS_COUNT +
+inline constexpr size_t BASE_SETTINGS_CAPACITY = 120 + (CROSSINK_APP_CAP_TOUCH ? 5 : 0) + BLUETOOTH_SETTINGS_COUNT +
                                                  DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT + TTS_SETTINGS_COUNT;
 #else
-inline constexpr size_t BASE_SETTINGS_CAPACITY = 118 + (CROSSINK_APP_CAP_TOUCH ? 5 : 0) + BLUETOOTH_SETTINGS_COUNT +
+inline constexpr size_t BASE_SETTINGS_CAPACITY = 119 + (CROSSINK_APP_CAP_TOUCH ? 5 : 0) + BLUETOOTH_SETTINGS_COUNT +
                                                  DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT + TTS_SETTINGS_COUNT;
 #endif
 
@@ -1146,7 +1150,7 @@ inline std::vector<SettingInfo> buildDisplayFrontlightSettingsList(const std::ve
 
 inline std::vector<SettingInfo> buildDisplaySleepSettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> sleepSettings;
-  sleepSettings.reserve(4);
+  sleepSettings.reserve(5);
 
   auto addSleepSetting = [&](StrId nameId, StrId displayNameId) {
     const auto it = std::find_if(allSettings.begin(), allSettings.end(),
@@ -1161,6 +1165,7 @@ inline std::vector<SettingInfo> buildDisplaySleepSettingsList(const std::vector<
   addSleepSetting(StrId::STR_SLEEP_COVER_MODE, StrId::STR_SLEEP_COVER_MODE);
   addSleepSetting(StrId::STR_SLEEP_COVER_FILTER, StrId::STR_SLEEP_COVER_FILTER);
   addSleepSetting(StrId::STR_QUICK_RESUME_TIMEOUT, StrId::STR_QUICK_RESUME_TIMEOUT);
+  addSleepSetting(StrId::STR_WORD_OF_THE_DAY, StrId::STR_WORD_OF_THE_DAY);
 
   return sleepSettings;
 }
@@ -1266,7 +1271,10 @@ inline std::vector<SettingInfo> buildSystemFeaturesSettingsList(const std::vecto
 // Settings > System > Desk; Desk opens it straight away on a held Select.
 inline std::vector<SettingInfo> buildSystemDeskSettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> settings;
-  settings.reserve(DESK_SETTINGS_COUNT + 5);
+  settings.reserve(DESK_SETTINGS_COUNT + 6);
+#if CROSSINK_REMINDERS
+  settings.push_back(SettingInfo::Action(StrId::STR_REMINDERS, SettingAction::DeskReminders));
+#endif
   settings.push_back(SettingInfo::SectionHeader(StrId::STR_DESK_GROUP_DISPLAY));
   addSettingByName(settings, allSettings, StrId::STR_DESK_TEMP_UNIT);
   addSettingByName(settings, allSettings, StrId::STR_DESK_SHOW_CALENDAR);

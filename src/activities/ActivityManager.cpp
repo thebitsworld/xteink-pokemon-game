@@ -23,6 +23,9 @@
 #endif
 #include <Logging.h>
 #include <Memory.h>
+#if CROSSINK_AI_VOICE
+#include "activities/ai/AiAssistantActivity.h"
+#endif
 #include <Xtc.h>
 
 #include <algorithm>
@@ -935,6 +938,20 @@ bool ActivityManager::handleShortcutAction(const uint8_t action) {
   return currentActivity && pendingAction == PendingAction::None && currentActivity->handleShortcutAction(action);
 }
 
+bool ActivityManager::openAiAssistantFromKey() {
+#if CROSSINK_AI_VOICE
+  if (!currentActivity || pendingAction != PendingAction::None) return false;
+  if (currentActivity->isAiAssistant()) return false;  // the key stays Confirm on the assistant's own screen
+  if (currentActivity->openAiAssistantFromKey()) return true;
+  auto assistant = makeUniqueNoThrow<AiAssistantActivity>(renderer, mappedInput);
+  if (!assistant) return false;
+  pushActivity(std::move(assistant));
+  return true;
+#else
+  return false;
+#endif
+}
+
 bool ActivityManager::handleQuickLockUnlock(const QuickLockTrigger trigger) {
   return currentActivity && pendingAction == PendingAction::None && currentActivity->handleQuickLockUnlock(trigger);
 }
@@ -1677,3 +1694,5 @@ bool ActivityManager::prepareSleepPlugins(bool quickResume, bool fromReaderOrHom
 bool ActivityManager::applyAutoOrientation(const uint8_t orientation) {
   return currentActivity && currentActivity->handleAutoOrientation(orientation);
 }
+
+int ActivityManager::autoRotateFrom() const { return currentActivity ? currentActivity->autoRotateFrom() : -1; }

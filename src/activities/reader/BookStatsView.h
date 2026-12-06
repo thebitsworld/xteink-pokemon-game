@@ -32,6 +32,10 @@ void renderGlobalStatsPage(GfxRenderer& renderer, const MappedInputManager* mapp
                            const GlobalReadingStats& stats, bool showButtonHints, bool showMoreButton,
                            const DailyReadingStats::Summary* daily = nullptr, bool showSyncAction = false);
 
+// xteink-pokemon (PLAN 33): the 30-day chart page (this reader's daily reading time).
+void renderRecentDaysPage(GfxRenderer& renderer, const MappedInputManager* mappedInput, const uint32_t* seconds,
+                          uint8_t count, uint32_t lastDay, bool showButtonHints, bool showMoreButton);
+
 void renderNoRtcCombinedStatsPage(GfxRenderer& renderer, const MappedInputManager* mappedInput,
                                   const std::string& bookTitle, const BookReadingStats& bookStats,
                                   float progressPercent, bool hasEstimatedTimeLeft, uint32_t estimatedTimeLeftSeconds,

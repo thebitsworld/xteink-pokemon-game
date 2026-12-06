@@ -699,6 +699,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // xteink-pokemon (Metalio Plus): the new page comes in as a wipe across the page on a turn (src/platform/PlusPageWipe):
   // 0 off, 1 on.
   uint8_t plusPageAnimation = 1;
+  // xteink-pokemon: the Metalio Plus's AI key (BOOT, GPIO61): 1 opens the voice assistant from any screen, 0 keeps it
+  // as Confirm (owner, 2026-12-06).
+  uint8_t plusAiKey = 1;
   // xteink-pokemon (Metalio Plus): the standby after Power: 0 light sleep (Power wakes in about a second, as before),
   // 1 deep sleep (lower drain; each wake is a fresh boot). HalPowerManager::setPlusDeepStandby.
   uint8_t plusStandbyDeep = 0;
@@ -720,6 +723,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t deskShowPc = 1;
   uint8_t deskShowPhoto = 1;
   uint8_t deskShowPomodoro = 1;
+  uint8_t deskReadingStrip = 1;    // main page: the book open last (and the next reminder) under the weather
 #endif
   // Settings > System feature switches (see FeatureToggles.h).
   uint8_t slideshowEnabled = 1;
@@ -831,6 +835,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   char deviceName[21] = "";
   // Quick Resume: keep current content visible with moon icon instead of showing a static sleep screen.
   uint8_t quickResumeSleepScreen = QUICK_RESUME_NEVER;
+  // Word of the day on the book-card sleep screens: a word from the book's dictionary lookup history (off by default).
+  uint8_t sleepWordOfDay = 0;
   // Master switch for automatic reading statistics; Time Left pace remains independent.
   uint8_t trackReadingStats = 1;
 

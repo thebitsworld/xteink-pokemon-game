@@ -67,9 +67,10 @@ std::string VoiceSystemPrompt() {
            " Your answer is spoken aloud: talk naturally, in full sentences rather than bullet points, and say all "
            "of it. "
            "You have tools to read the book being read (its open page, or where the user stopped in the last book), "
-           "the selected passage, add a note, tell the weather where the reader is, list the library's books and open "
-           "one; use them when the user asks about those things. When the user asks you to read the book or the page "
-           "aloud, read the text get_current_page returns word for word and in full, in its own language, without "
+           "the selected passage, tell the weather where the reader is, list the library's books and open one, set "
+           "alarms and reminders (and list or cancel them), and save a note (into the open book, or with no book open "
+           "into the voice notes file); use them when the user asks about those things. When the user asks you to "
+           "read the book or the page aloud, read the text get_current_page returns word for word and in full, in its own language, without "
            "summarising or commenting; at its end call get_current_page with part \"next\" and go on reading until "
            "the user stops you. When you tell the weather, say which place it is for. For the date or the time, call "
            "get_time: it gives the reader's local time and time zone (yours is UTC).";
@@ -83,6 +84,8 @@ int64_t Now() { return esp_timer_get_time(); }
 
 struct AiVoice::Shared {
     std::mutex mu;
+    bool interpret = false;  // live interpreting (PLAN 42): its own prompt, no tools
+    std::string Prompt() const { return interpret ? AiInterpretPrompt() : VoiceSystemPrompt(); }
     View view;
     int user_line = -1, answer_line = -1;
     std::deque<ToolCall> tools;
@@ -259,6 +262,8 @@ public:
             return false;
         }
         if (!xiaozhi::Open(st.config, &link_, error)) return false;
+        // xiaozhi takes no system prompt from the device: interpreting is asked for as the first words.
+        if (sh_->interpret) link_.ws.SendText(XzDetect(link_.session_id, AiInterpretKickoff()));
         encoder_ = std::make_unique<OpusEncoderWrapper>(16000, 1, 60);
         encoder_->SetComplexity(3); // the default took 13 ms a 60 ms frame; lighter, the pump keeps up
         decoder_ = std::make_unique<OpusDecoderWrapper>(link_.server_rate, 1, link_.server_frame_ms);
@@ -373,7 +378,7 @@ public:
     bool Open(std::string* error) override {
         AiConfig& cfg = AiConfig::Get();
         if (!ws_.Connect(kGeminiLiveUrl, {{"x-goog-api-key", cfg.Key(AiVendor::kGemini)}}, 15000, error)) return false;
-        ws_.SendText(GlSetup(cfg.VoiceModel(AiVendor::kGemini), VoiceSystemPrompt(), true, resume_handle_));
+        ws_.SendText(GlSetup(cfg.VoiceModel(AiVendor::kGemini), sh_->Prompt(), !sh_->interpret, resume_handle_));
         return WaitReady(error, [](const std::string& m, std::vector<LiveEvent>* ev) { GlParse(m, ev); });
     }
     // Talking over an answer: the server generates far ahead of a slow link (a book read aloud: over a minute queued
@@ -489,7 +494,7 @@ public:
         AiConfig& cfg = AiConfig::Get();
         const std::string url = "wss://api.openai.com/v1/realtime?model=" + cfg.VoiceModel(AiVendor::kChatGpt);
         if (!ws_.Connect(url, {{"Authorization", "Bearer " + cfg.Key(AiVendor::kChatGpt)}}, 15000, error)) return false;
-        ws_.SendText(OaSessionUpdate(VoiceSystemPrompt(), true));
+        ws_.SendText(OaSessionUpdate(sh_->Prompt(), !sh_->interpret));
         return WaitReady(error, [](const std::string& m, std::vector<LiveEvent>* ev) { OaParse(m, ev); });
     }
     void BeginTalk() override {
@@ -638,7 +643,7 @@ private:
             }
         };
         const std::string err = claude->TextAsk(
-            VoiceSystemPrompt(), messages,
+            sh->Prompt(), messages,
             [&](const std::string& delta) {
                 if (t->cancel.load()) return;
                 t->answer += delta;
@@ -692,6 +697,7 @@ bool AiVoice::Start(AiVendor vendor, std::string* why) {
         return false;
     }
     vendor_ = vendor;
+    sh_->interpret = interpret_;
     sh_->view.state = State::kConnecting;
     sh_->running = true;
     TaskHandle_t t = nullptr;

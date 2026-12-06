@@ -29,6 +29,9 @@
 #include "activities/audiobook/AudiobookPower.h"
 #endif
 #include "util/QrUtils.h"
+#if CROSSINK_REMINDERS
+#include "activities/desk/ReminderService.h"
+#endif
 
 namespace {
 constexpr uint32_t kJoinTimeoutMs = 20000;
@@ -80,6 +83,15 @@ void AiAssistantActivity::onExit() {
   bt::resumeAfterWifi(&noJobRunning);
   AiConfig::Get().Flush();
   Activity::onExit();
+}
+
+void AiAssistantActivity::restartSession() {
+  if (voice) voice->Stop();
+  voice.reset();
+  startError.clear();
+  view = AiVoice::View{};
+  enteredMs = millis();
+  requestUpdate();
 }
 
 void AiAssistantActivity::stepVolume(const int steps) {
@@ -205,18 +217,36 @@ std::string AiAssistantActivity::runTool(const AiVoice::ToolCall& call, bool* er
   }
   if (name == "add_note") {
     const auto it = call.args.find("text");
-    if (book.title.empty() || it == call.args.end() || it->second.empty()) {
+    if (it == call.args.end() || it->second.empty()) {
       *error = true;
-      return "No book is open, or the note is empty.";
+      return "The note is empty.";
     }
-    // Saved with the book's clippings (My Clippings), the selection first when there is one.
-    const std::string text = book.selection.empty() ? it->second : book.selection + "\n\nNote: " + it->second;
-    if (!ClippingsManager::saveClipping(book.title, book.author, book.chapter, book.page, text)) {
+    // No book open (opened from Apps; a last book loaded for get_current_page is not open either): the voice notes
+    // file on the card (PLAN 41).
+    if (book.title.empty() || book.fromLastBook) {
+      if (!aitools::saveVoiceNote(it->second, book.fromLastBook ? book.title : std::string())) {
+        *error = true;
+        return "The note could not be saved.";
+      }
+      return std::string("No book is open, so it was saved in the voice notes file on the SD card (") +
+             aitools::kVoiceNotesPath + "), with today's date and time. Tell the user so.";
+    }
+    // Saved with the book's clippings (My Clippings, Bookmarks & Clippings, /notes), the selection first when there
+    // is one.
+    const std::string text =
+        book.selection.empty() ? "Note: " + it->second : book.selection + "\n\nNote: " + it->second;
+    if (!ClippingsManager::saveNote(book.path, book.title, book.author, book.chapter, std::max(0, book.spine),
+                                    book.page, 0, text)) {
       *error = true;
       return "The note could not be saved.";
     }
     return "Saved with the book's clippings.";
   }
+#if CROSSINK_REMINDERS
+  if (name == "set_alarm" || name == "add_reminder" || name == "list_reminders" || name == "cancel_reminder") {
+    return reminders::runTool(name, call.args, error);
+  }
+#endif
   *error = true;
   return "This tool is not available on this reader yet.";
 }
@@ -251,11 +281,24 @@ void AiAssistantActivity::loop() {
     }
   }
 
+  // "Interpret (Việt ⇄ English)": a new session in the other mode.
+  if (!talking) {
+    int px = 0, py = 0;
+    if (mappedInput.wasScreenTapped(px, py) && py >= interpretRect.y - 8 &&
+        py < interpretRect.y + interpretRect.height + 8 && px >= interpretRect.x &&
+        px < interpretRect.x + interpretRect.width) {
+      interpret = !interpret;
+      restartSession();
+      return;
+    }
+  }
+
   // Wi-Fi first, then the session.
   if (!voice && startError.empty()) {
     if (WiFi.status() == WL_CONNECTED) {
       voice = std::make_unique<AiVoice>();
       voice->SetIdleClose(180);  // 3 min without a turn (a press on the talk button opens it again)
+      voice->SetInterpret(interpret);
       std::string why;
       if (!voice->Start(vendor, &why)) {
         voice.reset();
@@ -337,6 +380,7 @@ void AiAssistantActivity::loop() {
       voice->Stop();
       voice = std::make_unique<AiVoice>();
       voice->SetIdleClose(180);
+      voice->SetInterpret(interpret);
       std::string why;
       if (!voice->Start(vendor, &why)) {
         voice.reset();
@@ -396,6 +440,18 @@ void AiAssistantActivity::render(RenderLock&&) {
     renderer.drawText(SMALL_FONT_ID, pickRect.x + pad, pickRect.y + pad, pick.c_str());
     renderer.drawText(SMALL_FONT_ID, pickRect.x + pickRect.width - pad - arrowW, pickRect.y + pad, arrow);
     y += pickRect.height + metrics.verticalSpacing;
+    // Live interpreting (PLAN 42): filled while on.
+    const std::string label = std::string(AiText("Interpret (Việt – English)", "Phiên dịch (Việt – English)")) +
+                              ": " + (interpret ? tr(STR_STATE_ON) : tr(STR_STATE_OFF));
+    interpretRect = Rect{safe.x + side, y, width, sh + 2 * pad};
+    if (interpret) {
+      renderer.fillRect(interpretRect.x, interpretRect.y, interpretRect.width, interpretRect.height, true);
+    } else {
+      renderer.drawRoundedRect(interpretRect.x, interpretRect.y, interpretRect.width, interpretRect.height, 1, pad, true);
+    }
+    const std::string fit = renderer.truncatedText(SMALL_FONT_ID, label.c_str(), width - 2 * pad);
+    renderer.drawText(SMALL_FONT_ID, interpretRect.x + pad, interpretRect.y + pad, fit.c_str(), !interpret);
+    y += interpretRect.height + metrics.verticalSpacing;
   }
 
   // The state line (or why it could not start).
@@ -434,6 +490,31 @@ void AiAssistantActivity::render(RenderLock&&) {
     const int qr = std::min(width, bottom - y - metrics.verticalSpacing);
     if (qr > 60) QrUtils::drawQrCode(renderer, Rect(safe.x + (safe.width - qr) / 2, y + metrics.verticalSpacing, qr, qr),
                                      "https://xiaozhi.me");
+  } else if (interpret) {
+    // The last words heard and their translation, large.
+    const AiVoice::Line* heard = nullptr;
+    const AiVoice::Line* said = nullptr;
+    for (auto it = view.lines.rbegin(); it != view.lines.rend() && (!heard || !said); ++it) {
+      if (it->user && !heard) heard = &*it;
+      if (!it->user && !said && !heard) said = &*it;  // the translation after the last words heard
+    }
+    const int lh12 = renderer.getLineHeight(UI_12_FONT_ID);
+    const int half = (bottom - y) / 2;
+    const auto block = [&](const char* title, const AiVoice::Line* line, const int top, const int height) {
+      int ly = top;
+      renderer.drawText(SMALL_FONT_ID, safe.x + side, ly, title, true, EpdFontFamily::BOLD);
+      ly += renderer.getLineHeight(SMALL_FONT_ID) + 4;
+      const int maxLines = std::max(1, (top + height - ly) / lh12);
+      if (!line) return;
+      for (const auto& w : renderer.wrappedText(UI_12_FONT_ID, line->text.c_str(), width, maxLines)) {
+        renderer.drawText(UI_12_FONT_ID, safe.x + side, ly, w.c_str());
+        ly += lh12;
+      }
+    };
+    block(AiText("Heard", "Nghe được"), heard, y, half);
+    renderer.drawLine(safe.x + side, y + half - metrics.verticalSpacing / 2, safe.x + side + width,
+                      y + half - metrics.verticalSpacing / 2, true);
+    block(AiText("Translation", "Bản dịch"), said, y + half, bottom - y - half);
   } else {
     // The conversation, latest at the bottom: as many lines as fit, counted from the end.
     std::vector<std::pair<bool, std::string>> shown;  // (bold = the owner's words, text)

@@ -7,6 +7,7 @@
 #include <HalDisplay.h>
 #include <HalStorage.h>
 #include <I18n.h>
+#include <InkUi.h>
 #include <Logging.h>
 #include <esp_heap_caps.h>
 #ifndef SIMULATOR
@@ -25,7 +26,10 @@
 #include "BluetoothInput.h"
 #include "CrossPointState.h"
 #include "GameLibraryStore.h"
+#include "components/InkTheme.h"
+#include "components/TouchHeaderBackButton.h"
 #include "components/TouchRegistry.h"
+#include "components/UITheme.h"
 #include "fontIds.h"
 
 namespace {
@@ -1054,14 +1058,17 @@ void GameBoyActivity::menuActivate(const MenuItem item) {
   menuChanged();
 }
 
-// The SETTINGS rows, in logical coordinates for the current orientation.
+/// The SETTINGS rows, in logical coordinates for the current orientation: under the Settings pages' header, as tall
+// as the Inkdex rows when they fit (landscape squeezes them), above the message line and the key hints.
 void GameBoyActivity::menuRowRect(const int row, int& x, int& y, int& w, int& h) const {
+  const auto& t = inkTheme(renderer);
   const int screenW = renderer.getScreenWidth();
   const int screenH = renderer.getScreenHeight();
-  constexpr int top = 56;
-  h = std::min(72, (screenH - top - 48) / static_cast<int>(MenuItem::Count));
-  x = 12;
-  w = screenW - 24;
+  const int top = TouchHeaderBackButton::contentTop(renderer, mappedInput);
+  const int bottom = screenH - (t.touch ? t.gap : t.hintBarH) - renderer.getLineHeight(t.secondary.id) - t.gap / 2;
+  h = std::min(t.rowH, (bottom - top) / static_cast<int>(MenuItem::Count));
+  x = t.margin;
+  w = screenW - 2 * t.margin;
   y = top + row * h;
 }
 
@@ -1075,12 +1082,18 @@ int GameBoyActivity::menuRowAt(const int x, const int y) const {
 }
 
 void GameBoyActivity::drawMenu() {
+  // The Inkdex Settings look (xteink-pokemon; was hand-drawn boxes): the header the Settings pages draw, with the
+  // game's name beside the title, Inkdex list rows (the row the buttons act on inverted), the key hints.
   renderer.clearScreen(0xFF);
-  renderer.drawText(UI_12_FONT_ID, 16, 14, tr(STR_GB_SETTINGS), true, EpdFontFamily::BOLD);
-  char presetLabel[48];
+  const auto& t = inkTheme(renderer);
   const char* gameName = title[0] ? title : "GAME BOY";
-  const int tw = renderer.getTextWidth(UI_10_FONT_ID, gameName);
-  renderer.drawText(UI_10_FONT_ID, renderer.getScreenWidth() - 16 - tw, 20, gameName, true);
+  const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
+  if (mappedInput.hasTouchHardware()) {
+    TouchHeaderBackButton::draw(renderer, header, tr(STR_GB_SETTINGS), false, 0, gameName);
+  } else {
+    GUI.drawHeader(renderer, header, tr(STR_GB_SETTINGS), gameName);
+  }
+  char presetLabel[48];
   for (int row = 0; row < static_cast<int>(MenuItem::Count); ++row) {
     const char* label = "";
     const char* value = "";
@@ -1123,18 +1136,21 @@ void GameBoyActivity::drawMenu() {
     }
     int x, y, w, h;
     menuRowRect(row, x, y, w, h);
-    // The row the buttons act on is drawn dark.
-    const bool selected = row == menuSel;
-    renderer.fillRect(x, y + 2, w, h - 4, selected);
-    renderer.drawRect(x, y + 2, w, h - 4, true);
-    const int textY = y + h / 2 - 9;
-    renderer.drawText(UI_10_FONT_ID, x + 12, textY, label, !selected, EpdFontFamily::BOLD);
-    const int vw = renderer.getTextWidth(UI_10_FONT_ID, value);
-    renderer.drawText(UI_10_FONT_ID, x + w - 12 - vw, textY, value, !selected);
+    ink::Theme rowTheme = t;
+    rowTheme.rowH = h;
+    ink::RowStyle style;
+    style.selected = row == menuSel;
+    style.divider = row + 1 < static_cast<int>(MenuItem::Count);
+    ink::row(renderer, rowTheme, x, y, w, label, value, style);
   }
   int x, y, w, h;
   menuRowRect(static_cast<int>(MenuItem::Count), x, y, w, h);
-  if (menuMessage[0]) renderer.drawText(UI_10_FONT_ID, x + 4, y + 10, menuMessage, true, EpdFontFamily::BOLD);
+  if (menuMessage[0]) {
+    ink::textFit(renderer, ink::Font{t.secondary.id, EpdFontFamily::BOLD}, x, y + t.gap / 2, menuMessage, w);
+  }
+  const auto labels =
+      mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
+  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 }
 
 // Turns the screen to kOrientations[value] and lays the controls out again
@@ -1622,6 +1638,9 @@ void GameBoyActivity::handleInput() {
         menuSel = row;
         menuActivate(static_cast<MenuItem>(row));
       }
+    } else if (mappedInput.hasTouchHardware() &&
+               TouchHeaderBackButton::wasTapped(mappedInput, TouchHeaderBackButton::headerRect(renderer, mappedInput))) {
+      closeMenu();  // the header's "< Back", as on the Settings pages
     }
 #endif
     return;

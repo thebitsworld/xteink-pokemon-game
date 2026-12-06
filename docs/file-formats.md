@@ -789,11 +789,11 @@ Long-press Text setting. Books that use the global setting are still saved as
 version 16. Versions 1–16 inherit the global action. This setting does not
 affect EPUB layout caches.
 
-Version 16 appends `u8 ruledLines` (0 Off, 1 Light, 2 Medium, 3 Dark), with override bit 24. Older books inherit the global setting. Changing the shade redraws the page using its existing layout.
+Version 16 appends `u8 ruledLines` (0 Off, 1 Light, 2 Medium, 3 Dark), with override bit 24. Older books inherit the global setting. Changing the shade redraws the page using its existing layout. Since the Page Background setting (same version, same field) the value also picks a pattern: 1-3 lines, 4-6 grid, 7-9 dots, each Light/Medium/Dark (`lib/Epub/Epub/PageBackground.h`); firmware before it rejects 4-9.
 
 Version 15 appends `u8 twoToneTextAA` (0 off, 1 on), with override bit 23. Older records inherit the global EEGO text AA quality. Changing it preserves the EPUB layout cache.
 
-Version 14 appends `u8 textDarkness` (0 Normal, 1 Dark, 2 Darker), with override bit 22. Older records inherit global text darkness. This affects glyph shading only; existing EPUB layout caches remain valid.
+Version 14 appends `u8 textDarkness` (0 Normal, 1 Dark, 2 Darker), with override bit 22. Older records inherit global text darkness. This affects glyph shading only; existing EPUB layout caches remain valid. Later firmware adds 3 Bold and 4 Bolder (Dark/Darker shading plus strokes widened by 1-4 px, advances unchanged) in the same field; firmware before it rejects 3-4.
 
 Version 13 appends `u8 publisherFonts` (0 Off, 1 Ignore Body Font, 2 All Text), with override bit 21. Versions 1–12 retain their previous fields and inherit the global publisher-font mode.
 
@@ -840,9 +840,9 @@ struct ReaderSettingsBin {
     u8 imageGrayscale; // 0 = BW only, 1 = grayscale (default)
     u8 characterSpacing; // 0..10 encodes -5..+5; override bit 20
     u8 publisherFonts; // 0..2; override bit 21
-    u8 textDarkness; // 0 Normal, 1 Dark, 2 Darker; override bit 22
+    u8 textDarkness; // 0 Normal, 1 Dark, 2 Darker, 3 Bold, 4 Bolder; override bit 22
     u8 twoToneTextAA; // 0 off, 1 on; override bit 23
-    u8 ruledLines; // 0 Off, 1 Light, 2 Medium, 3 Dark; override bit 24
+    u8 ruledLines; // Page Background: 0 Off, 1-3 lines, 4-6 grid, 7-9 dots (Light/Medium/Dark); bit 24
     u8 wordHoldAction; // version 17 only: 0 Look Up, 1 Clip, 2 Ask
 };
 ```
@@ -2511,3 +2511,25 @@ The defined-property mask uses bit 31 for CSS visibility. In the background byte
 Mixed-case selectors now use the same comparison when merging and matching
 rules. Revision 24 rebuilds the rules and chapter layouts on book reopen so
 cached pages pick up the corrected styling. The binary format is unchanged.
+
+## `/.crosspoint/zip-repair/<hash>.bin`
+
+A rebuilt ZIP central directory for an EPUB whose own one is missing (a cut
+download loses the end of the file) or damaged (the end record points past
+itself, or at bytes that are not a directory entry). `ZipFile` writes it once,
+by walking the local file headers from the start of the book (sizes from the
+header, or from the data descriptor after the data when flag bit 3 is set; an
+entry cut inside its data is dropped), and reuses it while the book keeps the
+same size and modification time. `<hash>` is the 16-hex-digit FNV-1a 64 hash
+of the book's path. Deleting the folder is always safe.
+
+| Offset | Size | Field |
+| ---: | ---: | --- |
+| 0 | 4 | Magic `CXZR` (`0x525a5843`) |
+| 4 | 2 | Version (`1`) |
+| 6 | 2 | Entry count |
+| 8 | 4 | Book size in bytes |
+| 12 | 4 | Book modification time (packed FAT date/time) |
+| 16 | 4 | Directory size in bytes |
+| 20 | 4 | End of the last whole local entry in the book |
+| 24 | n | Central-directory records (46 bytes + name each, no extra field or comment) |

@@ -300,6 +300,10 @@ EpdFontFamily ui12FontFamily(&notosans12RegularFont, &notosans12BoldFont, nullpt
 #include "activities/desk/DeskActivity.h"
 #include "activities/desk/DeskFonts.h"
 #include "activities/desk/DeskPower.h"
+#if CROSSINK_REMINDERS
+#include "activities/desk/ReminderAlertActivity.h"
+#include "activities/desk/ReminderService.h"
+#endif
 EpdFont deskClockFont(&desk_clock_72);
 EpdFontFamily deskClockFontFamily(&deskClockFont);
 EpdFont deskDigitsFont(&desk_digits_28);
@@ -1329,6 +1333,14 @@ void enterDeepSleep(bool fromTimeout) {
 #endif
   HalPowerManager::Lock powerLock;  // Ensure we are at normal CPU frequency for sleep preparation
   APP_STATE.lastSleepFromReader = activityManager.isReaderActivity();
+#if CROSSINK_DESK && CROSSINK_REMINDERS
+  // The next reminder, read while the card is up: the Plus wakes for it (PLAN 40). 0 = none.
+  uint64_t reminderWakeMs = 0;
+  {
+    const int64_t minutes = reminders::minutesToNext();
+    if (minutes >= 0) reminderWakeMs = static_cast<uint64_t>(minutes) * 60000ULL + deskpower::msToNextMinute() + 2000;
+  }
+#endif
   // Read by the Game Boy activity's onExit() (run by goToSleep() below), which
   // then saves the game for the next wake.
   APP_STATE.lastSleepFromGameBoy = activityManager.isGameBoyActivity();
@@ -1441,6 +1453,9 @@ void enterDeepSleep(bool fromTimeout) {
     static constexpr uint32_t kStandbyPowerOffS[] = {30 * 60, 2 * 3600, 8 * 3600, 0};
     const uint8_t choice = SETTINGS.plusStandbyPowerOff < 4 ? SETTINGS.plusStandbyPowerOff : 0;
     HalPowerManager::setPlusStandbyPowerOffSeconds(kStandbyPowerOffS[choice]);
+#if CROSSINK_DESK && CROSSINK_REMINDERS
+    HalPowerManager::setPlusStandbyAlarmMs(reminderWakeMs);
+#endif
     HalPowerManager::setPlusDeepStandby(SETTINGS.plusStandbyDeep == 1);
   }
 #endif
@@ -2256,6 +2271,26 @@ void loop() {
                                                                      : bt::Place::Other);
   if (gpio.wasAnyPressed()) bt::noteDeviceInput();
   bt::pump(mappedInputManager);
+#if CROSSINK_BLUETOOTH
+  // A remote button learned for an action (Settings > System > Bluetooth > Controller buttons) runs the power
+  // button's shortcut action; Quick Lock is let go by the same remote button, nothing else runs while locked.
+  {
+    uint8_t rawAction = 0;
+    if (bt::takeAction(rawAction)) {
+      const auto action = static_cast<CrossPointSettings::SHORT_PWRBTN>(rawAction);
+      if (action == CrossPointSettings::SHORT_PWRBTN::QUICK_LOCK) {
+        if (!buttonShortcutController.isQuickLocked()) {
+          handleGlobalPowerButtonAction(action, QuickLockTrigger::BluetoothButton);
+        } else if (buttonShortcutController.tryUnlockWithTrigger(mappedInputManager.buttonSampleTime(),
+                                                                 QuickLockTrigger::BluetoothButton)) {
+          notifyQuickLockChanged();
+        }
+      } else if (!buttonShortcutController.isQuickLocked()) {
+        dispatchShortcutAction(action);
+      }
+    }
+  }
+#endif
 #if CROSSINK_SERIAL_INPUT && !CROSSINK_BLUETOOTH
   // No radio to start each frame's injected edges (bt::pump does it): the serial keys need it too.
   mappedInputManager.remoteBeginFrame();
@@ -2268,6 +2303,18 @@ void loop() {
 #endif
   if (!frontKeysLocked) plus_front_keys::tick();
   plus_haptics::tick();  // Metalio Plus: a buzz when a touch begins on the panel
+#if CROSSINK_DESK && CROSSINK_REMINDERS
+  // Reminders and alarms (PLAN 40): one that came due opens its alert over whatever is on screen (not over USB
+  // Drive, which owns the card, nor over an alert already showing).
+  if (!activityManager.requiresExclusiveStorageLoop() &&
+      !activityManager.hasActivityNamed(ReminderAlertActivity::NAME)) {
+    std::vector<reminders::Due> due;
+    if (reminders::takeDue(&due)) {
+      activityManager.pushActivity(
+          std::make_unique<ReminderAlertActivity>(renderer, mappedInputManager, std::move(due)));
+    }
+  }
+#endif
 #ifdef SIMULATOR
   simulatorHomeKeyInput.update();
 #endif
@@ -2300,8 +2347,18 @@ void loop() {
   }
 #endif
   if (!buttonShortcutController.isQuickLocked()) {
-    halTiltSensor.update(SETTINGS.tiltPageTurn, SETTINGS.tiltPageTurnDirection, SETTINGS.orientation,
-                         activityManager.isReaderActivity(), SETTINGS.tiltSensitivity,
+#if FREEINK_DEVICE_METALIO_PLUS
+    // A screen outside the reader that turns with the device (Desk's main page): the sensor watches its orientation,
+    // and no tilt page turns there.
+    const int ownOrientation = SETTINGS.plusAutoRotate != 0 ? activityManager.autoRotateFrom() : -1;
+#else
+    const int ownOrientation = -1;
+#endif
+    halTiltSensor.update(ownOrientation >= 0 ? static_cast<uint8_t>(CrossPointTiltPageTurn::TILT_OFF)
+                                             : SETTINGS.tiltPageTurn,
+                         SETTINGS.tiltPageTurnDirection,
+                         ownOrientation >= 0 ? static_cast<uint8_t>(ownOrientation) : SETTINGS.orientation,
+                         activityManager.isReaderActivity() || ownOrientation >= 0, SETTINGS.tiltSensitivity,
 #if FREEINK_DEVICE_METALIO_PLUS
                          SETTINGS.plusAutoRotate != 0
 #else
@@ -2475,6 +2532,17 @@ void loop() {
   }
 
   const bool modalOwnsInput = activityManager.blocksGlobalInput();
+
+#if FREEINK_DEVICE_METALIO_PLUS && CROSSINK_AI_VOICE
+  // The AI key (BOOT, GPIO61, read as Confirm) opens the voice assistant from any screen (owner, 2026-12-06); a reader
+  // passes its page. Its release is the assistant's no more than the screen's below.
+  if (SETTINGS.plusAiKey && !modalOwnsInput && !buttonShortcutController.isQuickLocked() &&
+      gpio.wasPressed(HalGPIO::BTN_CONFIRM) && activityManager.openAiAssistantFromKey()) {
+    mappedInputManager.suppressNextConfirmRelease();
+    lastActivityTime = millis();
+    return;
+  }
+#endif
 
   // Keep Power + Down screenshot-only. The configurable chord below uses Up,
   // so it cannot replace or double-fire this one. The controller consumes both

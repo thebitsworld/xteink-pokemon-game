@@ -12,6 +12,7 @@
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Memory.h>
+#include <WordOfDay.h>
 #include <PNGdec.h>
 // PNGdec's bundled zlib internals leak this macro into later FreeInkUI headers.
 #undef local
@@ -46,6 +47,8 @@
 #include "fontIds.h"
 #include "images/Logo120.h"
 #include "images/MoonIcon.h"
+#include "util/Dictionary.h"
+#include "util/LookupHistory.h"
 
 namespace {
 
@@ -92,7 +95,10 @@ void hideOverlayBatteryStrip(const GfxRenderer& renderer) {
   // This keeps chapter/progress text readable while removing the battery glance target.
   static constexpr int bookmarkReserveWidth = 13;  // bookmark width + gap from BaseTheme::drawReaderStatusBar()
   static constexpr int batteryPercentSpacing = 4;  // matches BaseTheme::batteryPercentSpacing
-  const int clearWidth = bookmarkReserveWidth + (showBatteryIcon ? metrics.batteryWidth : 0) +
+  const int clearWidth = bookmarkReserveWidth +
+                         (showBatteryIcon ? BaseTheme::readerBatteryIconWidth(renderer,
+                                                                              UITheme::getReaderStatusBarFontId())
+                                          : 0) +
                          (showBatteryPercentage ? (showBatteryIcon ? batteryPercentSpacing : 0) +
                                                       renderer.getTextWidth(UITheme::getReaderStatusBarFontId(), "100%")
                                                 : 0);
@@ -991,6 +997,42 @@ void SleepActivity::renderReadingStatsSleepScreen() const {
   monochromeFrame = true;
 }
 
+namespace {
+// Word of the day (Settings > Display > Sleep Screen): one of the words looked up in this book's dictionary, picked
+// by date, with a short definition when the dictionary has it cheaply (see Dictionary::lookupBrief).
+constexpr uint32_t WORD_OF_DAY_MAX_ENTRY_BYTES = 4096;
+constexpr size_t WORD_OF_DAY_DEFINITION_BYTES = 160;
+
+bool loadWordOfDay(const std::string& cachePath, std::string& word, std::string& definition) {
+  if (!SETTINGS.sleepWordOfDay || cachePath.empty()) return false;
+  std::vector<std::string> words;
+  {
+    const auto entries = LookupHistory::load(cachePath);
+    words.reserve(entries.size());
+    for (const auto& e : entries) {
+      // Words the dictionary knew (a suggestion or a miss may be a misspelling).
+      if (e.status == LookupHistory::Status::Direct || e.status == LookupHistory::Status::Stem ||
+          e.status == LookupHistory::Status::AltForm) {
+        words.push_back(e.word);
+      }
+    }
+  }
+  words = word_of_day::uniqueWords(words);
+  if (words.empty()) return false;
+  ReadingStatsDateTime now;
+  const uint32_t day = getCurrentLocalReadingStatsDateTime(now)
+                           ? word_of_day::dayNumber(now.date.year, now.date.month, now.date.day)
+                           : 0;
+  word = words[static_cast<size_t>(word_of_day::pickIndex(day, words.size()))];
+  definition.clear();
+  if (Dictionary::exists(cachePath.c_str())) {
+    const std::string raw = Dictionary::lookupBrief(word, WORD_OF_DAY_MAX_ENTRY_BYTES, cachePath.c_str());
+    if (!raw.empty()) definition = word_of_day::shortDefinition(raw, word, WORD_OF_DAY_DEFINITION_BYTES);
+  }
+  return true;
+}
+}  // namespace
+
 void SleepActivity::renderBookCardSleepScreen(const bool withStats) const {
   const std::string& path = currentBookPath.empty() ? APP_STATE.openEpubPath : currentBookPath;
   if (path.empty()) {
@@ -1090,6 +1132,30 @@ void SleepActivity::renderBookCardSleepScreen(const bool withStats) const {
     y += t.gap / 2;
     const auto visible = renderer.truncatedText(t.caption.id, line, textW);
     ink::textCentred(renderer, t.caption, textX, textW, y + renderer.getLineHeight(t.caption.id) / 2, visible.c_str());
+    y += renderer.getLineHeight(t.caption.id);
+  }
+
+  std::string dayWord, dayDefinition;
+  if (loadWordOfDay(bookStatsCachePathFor(path), dayWord, dayDefinition)) {
+    const int bottom = renderer.getScreenHeight() - t.margin;
+    const int capLh = renderer.getLineHeight(t.caption.id);
+    const int bodyLh = renderer.getLineHeight(t.body.id);
+    y += t.gap * 2;
+    if (y + capLh + bodyLh <= bottom) {
+      ink::textCentred(renderer, t.caption, textX, textW, y + capLh / 2, tr(STR_WORD_OF_THE_DAY));
+      y += capLh;
+      const auto word = renderer.truncatedText(t.body.id, dayWord.c_str(), textW, EpdFontFamily::BOLD);
+      ink::textCentred(renderer, ink::Font{t.body.id, EpdFontFamily::BOLD}, textX, textW, y + bodyLh / 2,
+                       word.c_str());
+      y += bodyLh;
+      if (!dayDefinition.empty()) {
+        for (const auto& line : renderer.wrappedText(t.caption.id, dayDefinition.c_str(), textW, 3)) {
+          if (y + capLh > bottom) break;
+          ink::textCentred(renderer, t.caption, textX, textW, y + capLh / 2, line.c_str());
+          y += capLh;
+        }
+      }
+    }
   }
 
   if (sleepCoverFilterInvertsGeneratedScreen()) renderer.invertScreen();

@@ -1112,6 +1112,18 @@ std::string Dictionary::lookup(const std::string& word, const DictLookupCallback
   return readDefinition(source.path(), slice.offset, slice.size);
 }
 
+std::string Dictionary::lookupBrief(const std::string& word, const uint32_t maxEntryBytes, const char* cachePath) {
+  const auto loc = locate(word, {}, cachePath);
+  if (!loc.found || loc.size == 0 || loc.size > maxEntryBytes) return "";
+  const DictInfo info = readInfo(loc.folderPath.c_str());
+  if (info.isCompressed) return "";  // a .dict.dz would be unpacked to the card first
+  DictionaryDefinitionSource source;
+  if (!source.open(loc)) return "";
+  const DictDefinitionSlice slice = resolveDefinitionSlice(loc, info, source);
+  if (!slice.found || slice.size > maxEntryBytes) return "";
+  return readDefinition(source.path(), slice.offset, slice.size);
+}
+
 // ---------------------------------------------------------------------------
 // Alternate-form lookup (.syn)
 // ---------------------------------------------------------------------------

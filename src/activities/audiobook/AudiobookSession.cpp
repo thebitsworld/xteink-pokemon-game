@@ -9,6 +9,7 @@
 
 #include "CrossPointSettings.h"
 #include "activities/audiobook/AudiobookLibrary.h"
+#include "audio/AudiobookFileSource.h"
 #include "platform/PlusAudio.h"
 
 namespace audiobook {
@@ -78,6 +79,8 @@ void Session::close() {
   files_.clear();
   titles_.clear();
   titleRead_.clear();
+  marks_.clear();
+  marksFor_ = UINT16_MAX;
   bump();
 }
 
@@ -89,6 +92,31 @@ const std::string& Session::chapterTitle(const uint16_t index) {
     titleRead_[index] = true;
   }
   return titles_[index];
+}
+
+const std::vector<Id3Chapter>& Session::marks(const uint16_t index) {
+  if (index != marksFor_) {
+    marks_.clear();
+    marksFor_ = index;
+    FileSource source;
+    if (index < files_.size() && source.open(folderPath_ + "/" + files_[index])) {
+      readId3Chapters(source, marks_);
+      if (!marks_.empty()) LOG_DBG("ABK", "File %u has %u ID3 chapters", static_cast<unsigned>(index),
+                                  static_cast<unsigned>(marks_.size()));
+    }
+  }
+  return marks_;
+}
+
+int Session::markAt(const uint16_t index, const uint32_t ms) {
+  if (index >= files_.size()) return -1;
+  return id3ChapterAt(marks(index), ms);
+}
+
+const std::string& Session::chapterTitleAt(const uint16_t index, const uint32_t ms) {
+  const int at = markAt(index, ms);
+  if (at >= 0 && !marks_[static_cast<size_t>(at)].title.empty()) return marks_[static_cast<size_t>(at)].title;
+  return chapterTitle(index);
 }
 
 void Session::ensureEngine() {
@@ -226,6 +254,13 @@ void Session::skip(const int seconds) {
 void Session::changeChapter(const int delta) {
   if (!open_) return;
   ensureEngine();
+  // Chapters inside the file (ID3 CHAP) first; past its first or last one, the file before or after.
+  const int mark = id3ChapterStep(marks(engine_.chapter()), engine_.positionMs(), delta, RESTART_CHAPTER_MS);
+  if (mark >= 0) {
+    engine_.seekTo(engine_.chapter(), marks_[static_cast<size_t>(mark)].startMs);
+    bump();
+    return;
+  }
   const int count = static_cast<int>(files_.size());
   int target = static_cast<int>(engine_.chapter()) + delta;
   if (delta < 0 && engine_.positionMs() > RESTART_CHAPTER_MS) target = engine_.chapter();

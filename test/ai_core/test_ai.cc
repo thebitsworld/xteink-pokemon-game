@@ -332,6 +332,19 @@ void TestToolText() {
     s.minutes_today = 25;
     const std::string t = AiPomodoroText(s);
     CHECK(Has(t, "Focus, round 2 of 4, 2 min 5 s left, paused.") && Has(t, "Today: 1 focus round(s), 25 minutes."));
+
+    // Voice notes with no book open.
+    CHECK_EQ(AiVoiceNoteEntry(2026, 12, 5, 9, 7, "  Mua sữa\r\nvà trứng \n", ""),
+             std::string("## 2026-12-05 09:07\n\nMua sữa\nvà trứng\n\n"));
+    CHECK_EQ(AiVoiceNoteEntry(0, 0, 0, 0, 0, "x", "Dune"), std::string("## -\n\nAbout: Dune\n\nx\n\n"));
+    CHECK(Has(AiVoiceNotesHeader(), "# Voice notes"));
+
+    // Live interpreting: both directions, and translating only.
+    CHECK(Has(AiInterpretPrompt(), "Vietnamese, say it in English") && Has(AiInterpretPrompt(), "Translate only"));
+    CHECK(Has(AiInterpretKickoff(), "\"OK\""));
+    // The reminder tools are offered.
+    CHECK(AiFindTool("set_alarm") != nullptr && AiFindTool("self.reader.cancel_reminder") != nullptr);
+    CHECK(AiFindTool("add_reminder") != nullptr && AiFindTool("list_reminders") != nullptr);
 }
 
 void TestXiaozhi() {

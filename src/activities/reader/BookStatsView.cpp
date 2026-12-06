@@ -644,6 +644,106 @@ void renderPerBookStatsPage(GfxRenderer& renderer, const MappedInputManager* map
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
   }
 }
+
+// xteink-pokemon (PLAN 33): minutes read on each of the last 30 days, oldest on the left. A card with the totals,
+// then a card with one bar a day under a top line at a round number of minutes; Mondays get a tick under the base
+// line, the first and last day their dates.
+void renderRecentDaysPage(GfxRenderer& renderer, const MappedInputManager* mappedInput, const uint32_t* seconds,
+                          const uint8_t count, const uint32_t lastDay, const bool showButtonHints,
+                          const bool showMoreButton) {
+  renderer.clearScreen();
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& layout = getStatsLayout(renderer, mappedInput, true, showButtonHints, true);
+  drawStatsHeader(renderer, mappedInput, tr(STR_STATS_LAST_30_DAYS), showButtonHints);
+  const auto safe = statsSafeArea(renderer, showButtonHints);
+  const int cardX = safe.x + metrics.contentSidePadding;
+  const int cardW = safe.width - metrics.contentSidePadding * 2;
+  const int headerHeight = statsHeaderHeight(metrics, layout, mappedInput);
+  const auto header = UITheme::getHeaderRect(renderer, headerHeight, safe);
+  int y = header.y + header.height + layout.topGap;
+  const int bottom =
+      safe.y + metrics.topPadding + statsAvailableHeight(renderer, showButtonHints) - kPageIndicatorClearance;
+
+  const auto summary = DailyReadingStats::summarizeDays(seconds, count);
+  char buf[40];
+  // Totals: two rows of two.
+  const int cellH = renderer.getLineHeight(UI_12_FONT_ID) + 4 + renderer.getLineHeight(SMALL_FONT_ID) + 12;
+  const int totalsH = cellH * 2;
+  const int halfW = cardW / 2;
+  renderer.drawRect(cardX, y, cardW, totalsH);
+  formatDailyDuration(summary.totalSeconds, buf, sizeof(buf));
+  drawStatCell(renderer, cardX, halfW, y, cellH, buf, tr(STR_STATS_30_DAY_TOTAL_LBL));
+  formatDailyDuration(summary.averageSeconds, buf, sizeof(buf));
+  drawStatCell(renderer, cardX + halfW, halfW, y, cellH, buf, tr(STR_STATS_DAILY_AVG_LBL));
+  snprintf(buf, sizeof(buf), "%u / %u", static_cast<unsigned>(summary.daysRead), static_cast<unsigned>(count));
+  drawStatCell(renderer, cardX, halfW, y + cellH, cellH, buf, tr(STR_STATS_DAYS_READ_LBL));
+  formatDailyDuration(summary.bestSeconds, buf, sizeof(buf));
+  drawStatCell(renderer, cardX + halfW, halfW, y + cellH, cellH, buf, tr(STR_STATS_BEST_DAY_LBL));
+  y += totalsH + layout.cardGap;
+
+  // The chart card: title = the dates it covers.
+  ReadingStatsDate firstDate, lastDate;
+  char from[24], to[24], title[56];
+  const bool datesOk = count > 0 && lastDay + 1 >= count &&
+                       readingStatsDateFromDayIndex(lastDay - (count - 1), firstDate) &&
+                       readingStatsDateFromDayIndex(lastDay, lastDate);
+  if (datesOk) {
+    formatReadingStatsShortDate(firstDate, from, sizeof(from));
+    formatReadingStatsShortDate(lastDate, to, sizeof(to));
+    snprintf(title, sizeof(title), "%s - %s", from, to);
+  } else {
+    snprintf(title, sizeof(title), "%s", tr(STR_STATS_LAST_30_DAYS));
+  }
+  const int chartH = std::max(layout.sectionTitleH + 80, bottom - y);
+  drawSectionCard(renderer, cardX, y, cardW, chartH, title, layout);
+  if (showButtonHints && mappedInput) {
+    const auto labels = mappedInput->mapLabels(mappedInput->withBackArrow(tr(STR_EXIT)), "",
+                                               mappedInput->withBackArrow(tr(STR_BACK)),
+                                               showMoreButton ? tr(STR_MORE) : "");
+    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
+  }
+  if (count == 0) return;
+
+  const int labelFont = SMALL_FONT_ID;
+  const int labelH = renderer.getLineHeight(labelFont);
+  const uint32_t scale = DailyReadingStats::chartScaleMinutes(summary.bestSeconds);
+  snprintf(buf, sizeof(buf), tr(STR_DURATION_MINUTES), static_cast<unsigned long>(scale));
+  const int axisW = renderer.getTextWidth(labelFont, buf) + 12;
+  const int plotX = cardX + axisW;
+  const int plotW = cardW - axisW - 10;
+  const int plotTop = y + layout.sectionTitleH + layout.chartTopPadding + labelH / 2;
+  const int plotBottom = y + chartH - layout.chartBottomPadding - labelH - 8;
+  const int plotH = std::max(10, plotBottom - plotTop);
+  // Top line (dotted) with its value, base line solid.
+  renderer.drawText(labelFont, cardX + 6, plotTop - labelH / 2, buf);
+  for (int x = plotX; x < plotX + plotW; x += 4) renderer.drawPixel(x, plotTop, true);
+  renderer.drawLine(plotX, plotBottom, plotX + plotW, plotBottom);
+  renderer.drawText(labelFont, cardX + axisW - 6 - renderer.getTextWidth(labelFont, "0"), plotBottom - labelH / 2,
+                    "0");
+
+  const int slot = plotW / count;
+  const int barW = std::max(2, slot * 2 / 3);
+  const int startX = plotX + (plotW - slot * count) / 2;
+  for (uint8_t i = 0; i < count; ++i) {
+    const int x = startX + i * slot + (slot - barW) / 2;
+    const uint64_t minutes = (static_cast<uint64_t>(seconds[i]) + 59) / 60;
+    if (minutes > 0) {
+      const int h = std::max(2, static_cast<int>(std::min<uint64_t>(plotH, minutes * plotH / scale)));
+      renderer.fillRect(x, plotBottom - h, barW, h, true);
+    }
+    ReadingStatsDate date;
+    if (lastDay + 1 >= count && readingStatsDateFromDayIndex(lastDay - (count - 1 - i), date) &&
+        readingStatsDayOfWeekIndex(date) == 0) {
+      renderer.drawLine(x + barW / 2, plotBottom, x + barW / 2, plotBottom + 4);
+    }
+  }
+  if (datesOk) {
+    const int labelY = plotBottom + 6;
+    renderer.drawText(labelFont, startX, labelY, from);
+    const char* today = tr(STR_STATS_TODAY_LBL);
+    renderer.drawText(labelFont, startX + slot * count - renderer.getTextWidth(labelFont, today), labelY, today);
+  }
+}
 
 void renderGlobalStatsPage(GfxRenderer& renderer, const MappedInputManager* mappedInput, const char* screenTitle,
                            const GlobalReadingStats& stats, const bool showButtonHints, const bool showMoreButton,

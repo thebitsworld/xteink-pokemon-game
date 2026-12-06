@@ -205,3 +205,28 @@ std::string AiPomodoroText(const AiPomodoroState& s) {
     }
     return text;
 }
+
+std::string AiVoiceNotesHeader() { return "# Voice notes\n\nNotes said to the assistant with no book open.\n\n"; }
+
+std::string AiVoiceNoteEntry(int year, int month, int day, int hour, int minute, const std::string& text,
+                             const std::string& book) {
+    char head[48];
+    if (year > 0) {
+        snprintf(head, sizeof(head), "## %04d-%02d-%02d %02d:%02d\n\n", year, month, day, hour, minute);
+    } else {
+        snprintf(head, sizeof(head), "## -\n\n");
+    }
+    // The text with its line breaks, spaces and blank lines around it dropped.
+    const auto blank = [](char c) { return c == ' ' || c == '\n' || c == '\r' || c == '\t'; };
+    size_t end = text.size();
+    while (end > 0 && blank(text[end - 1])) --end;
+    size_t start = 0;
+    while (start < end && blank(text[start])) ++start;
+    std::string body;
+    for (size_t i = start; i < end; ++i) {
+        if (text[i] != '\r') body += text[i];
+    }
+    std::string out = head;
+    if (!book.empty()) out += "About: " + book + "\n\n";
+    return out + body + "\n\n";
+}

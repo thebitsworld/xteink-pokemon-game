@@ -130,6 +130,40 @@ TEST_F(DailyReading, SummarizesTodayAndSevenCalendarDays) {
   EXPECT_FALSE(summary.hasToday);
   EXPECT_FALSE(summary.hasSevenDayAverage);
 }
+TEST_F(DailyReading, ThirtyDaysAcrossMonthsOldestFirst) {
+  const auto day = [](uint8_t month, uint8_t d) { return readingStatsDayIndex({2026, month, d}); };
+  EXPECT_TRUE(write(day(10, 10), {900, 0}));  // 31 days before Nov 10: outside
+  EXPECT_TRUE(write(day(10, 12), {120, 0}));  // the window's first day
+  EXPECT_TRUE(write(day(10, 31), {600, 0}));
+  EXPECT_TRUE(write(day(11, 1), {59, 0}));    // under a minute: not a day read
+  EXPECT_TRUE(record(day(11, 10), 300));      // today, not yet checkpointed
+  uint32_t secs[RECENT_DAYS];
+  ASSERT_TRUE(secondsForDays(day(11, 10), RECENT_DAYS, secs));
+  EXPECT_EQ(secs[0], 120u);
+  EXPECT_EQ(secs[19], 600u);  // Oct 31
+  EXPECT_EQ(secs[20], 59u);   // Nov 1
+  EXPECT_EQ(secs[29], 300u);  // today
+  uint32_t sum = 0;
+  for (uint32_t v : secs) sum += v;
+  EXPECT_EQ(sum, 120u + 600u + 59u + 300u);
+  const RecentSummary summary = summarizeDays(secs, RECENT_DAYS);
+  EXPECT_EQ(summary.totalSeconds, 1079u);
+  EXPECT_EQ(summary.bestSeconds, 600u);
+  EXPECT_EQ(summary.daysRead, 3u);
+  EXPECT_EQ(summary.averageSeconds, 1079u / 30u);
+  // The first days of the calendar read as zero, not as wrapped indices.
+  uint32_t early[RECENT_DAYS];
+  EXPECT_TRUE(secondsForDays(3, RECENT_DAYS, early));
+  for (uint8_t i = 0; i < RECENT_DAYS - 4; ++i) EXPECT_EQ(early[i], 0u);
+}
+TEST_F(DailyReading, ChartScaleRoundsUp) {
+  EXPECT_EQ(chartScaleMinutes(0), 15u);
+  EXPECT_EQ(chartScaleMinutes(15 * 60), 15u);
+  EXPECT_EQ(chartScaleMinutes(15 * 60 + 1), 30u);
+  EXPECT_EQ(chartScaleMinutes(45 * 60), 60u);
+  EXPECT_EQ(chartScaleMinutes(61 * 60), 120u);
+  EXPECT_EQ(chartScaleMinutes(3 * 3600), 180u);
+}
 TEST_F(DailyReading, LocalOffsetAndDateValidation) {
   ReadingStatsDateTime out;
   SETTINGS.clockUtcOffsetQ = 47;

@@ -12,6 +12,7 @@
 #if CROSSINK_AUDIOBOOK
 
 #include <AudiobookProgress.h>
+#include <Id3Tags.h>
 
 #include <cstdint>
 #include <string>
@@ -40,6 +41,11 @@ class Session {
   uint16_t chapterCount() const { return static_cast<uint16_t>(files_.size()); }
   // The chapter's title tag, else its file name; read from the card the first time (main loop).
   const std::string& chapterTitle(uint16_t index);
+  // The title to show at `ms` into chapter file `index`: the file's own chapter (ID3 CHAP) playing there when it has
+  // titled ones, else chapterTitle(). Main loop only (reads the card once per file).
+  const std::string& chapterTitleAt(uint16_t index, uint32_t ms);
+  // Which CHAP chapter of file `index` plays at `ms` (-1 when the file has none): screens redraw when it moves.
+  int markAt(uint16_t index, uint32_t ms);
 
   // --- playback
   void play();
@@ -82,6 +88,8 @@ class Session {
   void ensureEngine();
   void releaseEngine();
   void bump() { ++revision_; }
+  // The CHAP chapters inside file `index` (read once per file; the last file's list is kept).
+  const std::vector<Id3Chapter>& marks(uint16_t index);
 
   bool open_ = false;
   std::string folder_;
@@ -92,6 +100,8 @@ class Session {
   std::vector<std::string> files_;
   std::vector<std::string> titles_;  // "" until read
   std::vector<bool> titleRead_;
+  std::vector<Id3Chapter> marks_;
+  uint16_t marksFor_ = UINT16_MAX;
 
   AudiobookEngine engine_;
   bool engineReady_ = false;

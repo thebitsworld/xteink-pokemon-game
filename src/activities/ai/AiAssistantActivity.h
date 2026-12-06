@@ -33,6 +33,7 @@ struct AiBookContext {
 class AiAssistantActivity final : public Activity {
  public:
   AiAssistantActivity(GfxRenderer& renderer, MappedInputManager& input, AiBookContext book = {});
+  bool isAiAssistant() const override { return true; }  // the AI key stays Confirm here
   void onEnter() override;
   void onExit() override;
   void loop() override;
@@ -54,6 +55,9 @@ class AiAssistantActivity final : public Activity {
   Rect talkButton;
   Rect header;
   Rect pickRect;  // "Gemini · model ›": tap to change AI
+  Rect interpretRect;  // "Interpret (Việt ⇄ English)": tap to switch live interpreting on or off
+  bool interpret = false;  // PLAN 42: the session translates what it hears instead of answering
+  void restartSession();
   bool lastBookTried = false;
   // The open book read on past its page (get_current_page): the EPUB's text after the page, loaded on the first call.
   AiBookContext readOn;

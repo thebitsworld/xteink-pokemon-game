@@ -10,6 +10,9 @@ namespace plus_haptics {
 // One buzz at the strength set in Settings (nothing when it is off). A pulse while one is running is dropped.
 void pulse();
 
+// A strong buzz whatever the Vibration setting says: a reminder or an alarm ringing (ReminderAlertActivity).
+void alarmPulse();
+
 // Once per main-loop frame: a buzz on the frame a touch begins on the panel.
 void tick();
 

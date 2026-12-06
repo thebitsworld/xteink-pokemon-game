@@ -30,6 +30,10 @@
 #include "components/icons/touchscreenStateIcons.h"
 #include "WifiControl.h"
 #include "platform/PlusAudio.h"
+#if CROSSINK_AUDIOBOOK
+#include "activities/audiobook/AudiobookPlayerActivity.h"
+#include "activities/audiobook/AudiobookSession.h"
+#endif
 #include "util/ReaderBookProgress.h"
 
 namespace fui = freeink::ui;
@@ -44,6 +48,7 @@ constexpr fui::ActionId ACTION_QUICK = 6;
 constexpr fui::ActionId ACTION_DISMISS = 7;
 constexpr fui::ActionId ACTION_VOLUME = 8;
 constexpr fui::ActionId ACTION_VOLUME_STEP = 9;
+constexpr fui::ActionId ACTION_AUDIOBOOK = 10;
 constexpr int BRIGHTNESS_STEP = 5;
 constexpr int FINE_STEP = 1;
 constexpr int HEADER_ICON_SIZE = 24;
@@ -105,6 +110,7 @@ void FrontlightPanelActivity::onEnter() {
   app.on(ACTION_DISMISS, &FrontlightPanelActivity::onDismissEvent, this);
   app.on(ACTION_VOLUME, &FrontlightPanelActivity::onVolumeEvent, this);
   app.on(ACTION_VOLUME_STEP, &FrontlightPanelActivity::onVolumeStepEvent, this);
+  app.on(ACTION_AUDIOBOOK, &FrontlightPanelActivity::onAudiobookEvent, this);
   volume = initialVolume = SETTINGS.plusSpeakerVolume;
   app.setScreen(&FrontlightPanelActivity::panelScreen, this);
   prepareReaderDetailsLayout();
@@ -184,6 +190,55 @@ void FrontlightPanelActivity::onVolumeEvent(const fui::ActionEvent& event, void*
 void FrontlightPanelActivity::onVolumeStepEvent(const fui::ActionEvent& event, void* user) {
   auto* self = static_cast<FrontlightPanelActivity*>(user);
   self->setVolume(self->volume + event.value * 10);
+}
+
+// xteink-pokemon: an audiobook left playing in the background (owner, 2026-12-06: no way to reach it once the player
+// was closed) gets its controls here, under the volume.
+bool FrontlightPanelActivity::showsAudiobook() const {
+#if CROSSINK_AUDIOBOOK
+  return audiobook::session().isOpen();
+#else
+  return false;
+#endif
+}
+
+void FrontlightPanelActivity::onAudiobookEvent(const fui::ActionEvent& event, void* user) {
+  static_cast<FrontlightPanelActivity*>(user)->audiobookAction(event.value);
+}
+
+void FrontlightPanelActivity::audiobookAction(const int which) {
+#if CROSSINK_AUDIOBOOK
+  auto& book = audiobook::session();
+  if (!book.isOpen()) return;
+  switch (which) {
+    case 0: {
+      auto player = makeUniqueNoThrow<AudiobookPlayerActivity>(renderer, mappedInput);
+      if (!player) return;
+      startActivityForResult(std::move(player), [this](const ActivityResult&) { close(); });
+      return;
+    }
+    case 1:
+      book.changeChapter(-1);
+      break;
+    case 2:
+      book.skip(-30);
+      break;
+    case 3:
+      book.togglePlay();
+      break;
+    case 4:
+      book.skip(30);
+      break;
+    case 5:
+      book.changeChapter(+1);
+      break;
+    default:
+      return;
+  }
+  requestUpdate();
+#else
+  (void)which;
+#endif
 }
 
 void FrontlightPanelActivity::onToggleEvent(const fui::ActionEvent&, void* user) {
@@ -426,7 +481,8 @@ int FrontlightPanelActivity::computePanelBottom() {
   }
   // The warmth row adds one row, its label line, and one gap of each size.
   // The speaker volume (Metalio Plus) takes a label line and a slider row like the warmth.
-  const int warmthRows = static_cast<int>(Frontlight.hasColorTemperature()) + (plusaudio::available() ? 1 : 0);
+  const int warmthRows = static_cast<int>(Frontlight.hasColorTemperature()) + (plusaudio::available() ? 1 : 0) +
+                         (showsAudiobook() ? 1 : 0);  // the audiobook: a title line and a button row
   const int rowCount = 2 + warmthRows;
   const int largeGapCount = 3 + warmthRows;
   const int smallGapCount = 1 + warmthRows;
@@ -559,7 +615,7 @@ void FrontlightPanelActivity::buildPanelScreen(UiApp::ScreenType& screen) {
   const int16_t lh = screen.target().lineHeight(theme.bodyText.font);
   const int16_t rowH = panelRowHeight;
   const fui::Insets sideInset{0, static_cast<int16_t>(theme.spaceLg * 2), 0, static_cast<int16_t>(theme.spaceLg * 2)};
-  char line[48];
+  char line[112];  // the audiobook line holds a title
 
   screen.spacer(panelSpaceLg);
 
@@ -604,6 +660,30 @@ void FrontlightPanelActivity::buildPanelScreen(UiApp::ScreenType& screen) {
     addStepSlider(screen, screen.takeTop(rowH, panelSpaceLg).inset(sideInset), volume, ACTION_VOLUME,
                   ACTION_VOLUME_STEP);
   }
+
+#if CROSSINK_AUDIOBOOK
+  if (showsAudiobook()) {
+    auto& book = audiobook::session();
+    // The title line opens the player; the row under it: previous chapter, -30 s, play/pause, +30 s, next chapter.
+    snprintf(line, sizeof(line), "%s · %s", book.title().c_str(),
+             book.playing() ? tr(STR_ABK_PLAYING) : tr(STR_ABK_PAUSED));
+    const fui::Rect titleRow = screen.takeTop(lh, panelSpaceSm).inset(sideInset);
+    screen.target().text(titleRow, line, theme.bodyText);
+    screen.frame().hit(titleRow, ACTION_AUDIOBOOK, 0, fui::InputTouch);
+    const fui::Rect row = screen.takeTop(rowH, panelSpaceLg).inset(sideInset);
+    const char* labels[5] = {"|<", "-30", book.playing() ? tr(STR_ABK_PAUSE) : tr(STR_ABK_PLAY), "+30", ">|"};
+    fui::TextStyle glyph = theme.bodyText;
+    glyph.align = fui::TextAlign::Center;
+    const int16_t glyphLh = screen.target().lineHeight(glyph.font);
+    const int16_t cellW = static_cast<int16_t>(row.width / 5);
+    for (int i = 0; i < 5; ++i) {
+      const fui::Rect cell{static_cast<int16_t>(row.x + i * cellW), row.y, cellW, row.height};
+      screen.target().text(fui::Rect{cell.x, static_cast<int16_t>(row.y + (row.height - glyphLh) / 2), cellW, glyphLh},
+                           labels[i], glyph);
+      screen.frame().hit(cell, ACTION_AUDIOBOOK, i + 1, fui::InputTouch);
+    }
+  }
+#endif
 
   screen.spacer(panelSpaceLg);
 #ifdef SIMULATOR

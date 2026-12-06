@@ -27,6 +27,9 @@
 #include "ClockOffsetActivity.h"
 #include "ClockSyncActivity.h"
 #include "PlusBatteryActivity.h"
+#if CROSSINK_DESK && CROSSINK_REMINDERS
+#include "activities/desk/RemindersActivity.h"
+#endif
 #include "PlusHeadsetActivity.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
@@ -1666,6 +1669,11 @@ void SettingsActivity::toggleCurrentSetting() {
         break;
       case SettingAction::PlusHeadphones:
         startActivityForResult(std::make_unique<PlusHeadsetActivity>(renderer, mappedInput), resultHandler);
+        break;
+      case SettingAction::DeskReminders:
+#if CROSSINK_DESK && CROSSINK_REMINDERS
+        startActivityForResult(std::make_unique<RemindersActivity>(renderer, mappedInput), resultHandler);
+#endif
         break;
       case SettingAction::PlusBattery:
         startActivityForResult(std::make_unique<PlusBatteryActivity>(renderer, mappedInput), resultHandler);

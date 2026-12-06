@@ -30,6 +30,8 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                         "sleepScreenCoverFilter", StrId::STR_CAT_DISPLAY));
   add(SettingInfo::Toggle(StrId::STR_QUICK_RESUME_TIMEOUT, &CrossPointSettings::quickResumeSleepScreen,
                           "quickResumeSleepScreen", StrId::STR_CAT_DISPLAY));
+  add(SettingInfo::Toggle(StrId::STR_WORD_OF_THE_DAY, &CrossPointSettings::sleepWordOfDay, "sleepWordOfDay",
+                          StrId::STR_CAT_DISPLAY));
   add(SettingInfo::Enum(StrId::STR_HIDE_CLOCK, &CrossPointSettings::hideClock,
                         {StrId::STR_NEVER, StrId::STR_IN_READER, StrId::STR_ALWAYS}, "hideClock",
                         StrId::STR_CAT_DISPLAY)
@@ -127,12 +129,17 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                           StrId::STR_CAT_READER));
   add(SettingInfo::Toggle(StrId::STR_HYPHENATION, &CrossPointSettings::hyphenationEnabled, "hyphenationEnabled",
                           StrId::STR_CAT_READER));
+  // Page Background (pageBackground:: in Epub/PageBackground.h): Off, then lines, grid, dots.
   add(SettingInfo::Enum(StrId::STR_RULED_LINES, &CrossPointSettings::ruledLines,
-                        {StrId::STR_OFF, StrId::STR_LIGHT, StrId::STR_MEDIUM, StrId::STR_DARK}, "ruledLines",
-                        StrId::STR_CAT_READER));
+                        {StrId::STR_OFF, StrId::STR_BG_LINES_LIGHT, StrId::STR_BG_LINES_MEDIUM, StrId::STR_BG_LINES_DARK,
+                         StrId::STR_BG_GRID_LIGHT, StrId::STR_BG_GRID_MEDIUM, StrId::STR_BG_GRID_DARK,
+                         StrId::STR_BG_DOTS_LIGHT, StrId::STR_BG_DOTS_MEDIUM, StrId::STR_BG_DOTS_DARK},
+                        "ruledLines", StrId::STR_CAT_READER));
+  // Bold and Bolder also widen strokes (textDarkness::emboldenPixels).
   add(SettingInfo::Enum(StrId::STR_TEXT_DARKNESS, &CrossPointSettings::textDarkness,
-                        {StrId::STR_SENSITIVITY_NORMAL, StrId::STR_DARK, StrId::STR_DARKER}, "textDarkness",
-                        StrId::STR_CAT_READER));
+                        {StrId::STR_SENSITIVITY_NORMAL, StrId::STR_DARK, StrId::STR_DARKER, StrId::STR_TEXT_BOLD,
+                         StrId::STR_TEXT_BOLDER},
+                        "textDarkness", StrId::STR_CAT_READER));
   add(SettingInfo::Toggle(StrId::STR_TEXT_AA, &CrossPointSettings::textAntiAliasing, "textAntiAliasing",
                           StrId::STR_CAT_READER));
 #if FREEINK_DEVICE_EEGO_A4
@@ -266,6 +273,10 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                           StrId::STR_CAT_CONTROLS));
   add(SettingInfo::Toggle(StrId::STR_PLUS_PAGE_ANIMATION, &CrossPointSettings::plusPageAnimation, "plusPageAnimation",
                           StrId::STR_CAT_READER));
+#if CROSSINK_AI_VOICE
+  add(SettingInfo::Toggle(StrId::STR_PLUS_AI_KEY, &CrossPointSettings::plusAiKey, "plusAiKey",
+                          StrId::STR_CAT_CONTROLS));
+#endif
 #endif
   add(buildShortcutSetting(StrId::STR_LONG_PRESS_ACTION, &CrossPointSettings::longPwrBtn, "longPwrBtn",
                            ShortcutOptionCatalog::PowerButton));
@@ -442,6 +453,8 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
   add(SettingInfo::Toggle(StrId::STR_DESK_SHOW_PHOTO, &CrossPointSettings::deskShowPhoto, "deskShowPhoto",
                           StrId::STR_CAT_DESK));
   add(SettingInfo::Toggle(StrId::STR_DESK_SHOW_POMODORO, &CrossPointSettings::deskShowPomodoro, "deskShowPomodoro",
+                          StrId::STR_CAT_DESK));
+  add(SettingInfo::Toggle(StrId::STR_DESK_READING_STRIP, &CrossPointSettings::deskReadingStrip, "deskReadingStrip",
                           StrId::STR_CAT_DESK));
 #endif
 

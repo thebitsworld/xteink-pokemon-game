@@ -39,3 +39,12 @@ struct AiPomodoroState {
     uint32_t minutes_today = 0;
 };
 std::string AiPomodoroText(const AiPomodoroState& s);
+
+/** The voice notes file (/notes/voice-notes.md) when it is new: a Markdown heading. */
+std::string AiVoiceNotesHeader();
+/**
+ * One note for that file (add_note with no book open): "## 2026-12-05 14:30" (the reader's local time; "## -" when
+ * `year` is 0, the clock not set), "About: <book>" when `book` is given, then the text and a blank line.
+ */
+std::string AiVoiceNoteEntry(int year, int month, int day, int hour, int minute, const std::string& text,
+                             const std::string& book);

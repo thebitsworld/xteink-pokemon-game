@@ -32,6 +32,23 @@ struct Summary {
 };
 Summary summarize(uint32_t today);
 
+// xteink-pokemon (PLAN 33): the last `count` days ending with `lastDay` (out[0] the oldest, out[count - 1] lastDay),
+// seconds read on each, from the monthly files (one read per month) and the time not yet checkpointed. Days before
+// the first day index read as zero. False when a month cannot be read (its days stay zero).
+constexpr uint8_t RECENT_DAYS = 30;
+bool secondsForDays(uint32_t lastDay, uint8_t count, uint32_t* out);
+
+// Totals over such a run of days, for the 30-day chart.
+struct RecentSummary {
+  uint32_t totalSeconds = 0;
+  uint32_t bestSeconds = 0;
+  uint8_t daysRead = 0;  // days with at least a minute
+  uint32_t averageSeconds = 0;  // over all `count` days, days without reading as zero
+};
+RecentSummary summarizeDays(const uint32_t* seconds, uint8_t count);
+// The chart's top line in minutes: the best day rounded up to 15, 30, 60, then whole hours (at least 15).
+uint32_t chartScaleMinutes(uint32_t bestSeconds);
+
 // Clock capture is paired with the existing page timer, including its pauses.
 // At most nine one-second dates can precede the existing 10-second session floor.
 class Session {

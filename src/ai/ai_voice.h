@@ -72,6 +72,8 @@ public:
     void ToolDone(const ToolCall& call, const std::string& result, bool error);
     /** The session closes this long after the last turn (default 60 s). */
     void SetIdleClose(int seconds) { idle_close_s_ = seconds; }
+    /** Live interpreting Vietnamese <-> English (PLAN 42) instead of the assistant; set before Start. */
+    void SetInterpret(bool on) { interpret_ = on; }
 
     // ---- for the sessions (ai_voice.cc) ----
     struct Shared;
@@ -83,6 +85,7 @@ private:
     AiVendor vendor_ = AiVendor::kXiaozhi;
     void* task_ = nullptr;
     int idle_close_s_ = 60;
+    bool interpret_ = false;
 };
 
 #endif  // CROSSINK_AI_VOICE

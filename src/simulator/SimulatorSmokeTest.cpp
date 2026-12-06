@@ -542,9 +542,9 @@ struct ReaderDrawerLayoutSmokeTest {
     bool valid = true;
     const auto settings = buildReaderFontSettingsList(getBaseSettingsList());
     valid &= std::any_of(settings.begin(), settings.end(), [](const SettingInfo& info) {
-      return settingKeyIs(info, "textDarkness") && info.enumValues.size() == 3;
+      return settingKeyIs(info, "textDarkness") && info.enumValues.size() == textDarkness::SETTING_COUNT;
     });
-    for (uint8_t level = 0; level <= 2; ++level) {
+    for (uint8_t level = 0; level < textDarkness::SETTING_COUNT; ++level) {
       SETTINGS.textDarkness = level;
       valid &= SETTINGS.saveToFile();
       SETTINGS.textDarkness = 255;
@@ -555,9 +555,9 @@ struct ReaderDrawerLayoutSmokeTest {
                                     false, false, false, false, true, true, 0, 0, 5, false);
     drawer.onEnter();
     drawer.state.tab = ReaderDrawerTab::Font;
-    for (uint8_t level = 0; level <= 2; ++level) {
+    for (uint8_t level = 0; level < textDarkness::SETTING_COUNT; ++level) {
       drawer.showEnumOptions(ReaderDrawerCatalogItem::TextDarkness);
-      valid &= drawer.enumOptionValues.size() == 3;
+      valid &= drawer.enumOptionValues.size() == textDarkness::SETTING_COUNT;
       drawer.selectEnumOption(level);
       valid &= drawer.draft.textDarkness == level;
     }
