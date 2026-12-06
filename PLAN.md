@@ -120,6 +120,8 @@ Không còn việc (44 xong 2026-12-06).
 
 66. [vừa] **D** ngăn xếp render sang PSRAM, **E** RAM mất sau một vòng Wi-Fi (X4 Pro), **F/G** bảng glyph và bảng i18n
     nhỏ hơn. Flash hiện (2026-12-06): X3 93,2%, X4 Pro 91,1%, Plus 91,1%.
+82. [nhỏ] **Bảng chuỗi giao diện đầy** (2048/2048 khóa, `MAX_KEYS` của I18n): chuỗi mới tiếp theo cần nâng giới hạn
+    hoặc bỏ ~64 khóa tiếng Anh không dùng. Chờ chủ dự án chọn.
 
 ## K. Chờ chủ dự án quyết
 
@@ -190,8 +192,6 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
   46 từ của ngày trên màn chờ; 48 (một phần) hồ sơ tay bấm theo tên + nút hành động; 51 đèn dịu ở mức thấp;
   52 mã QR báo lỗi trên GitHub (không gửi log); 57 tải firmware qua trang web. Flash: X3 93,2%, X4 Pro 91,1%,
   Plus 91,1%; 2945 host test qua.
-  82: bảng chuỗi giao diện nâng từ 2048 lên 4096 khóa (giới hạn của CrossInk gốc, chỉ tốn 512 byte ngăn xếp);
-  lấy lại chú thích dưới mã QR báo lỗi và dòng hướng dẫn học nút.
 - **2026-12-06 (main, chưa push, chưa thử trên máy - xem C 72-80)**: Desk chạy pin trên Plus (nút nguồn không còn
   ngủ); phần cứng Plus 14-17 (Ngủ sâu, Tiết kiệm điện CPU, bảng tra điểm ảnh, hạ xung màn khi lỗi quét); đọc sách 24,
   26, 34, 35 (tìm trong sách, chú thích dạng tấm, tra từ khi chưa có từ điển, sửa EPUB hỏng ZIP); ghi chú và thống kê
