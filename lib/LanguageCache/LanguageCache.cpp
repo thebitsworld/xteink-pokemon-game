@@ -48,7 +48,7 @@ bool space(char c) { return c == ' ' || c == '\t' || c == '\r'; }
 bool letter(char c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'); }
 bool digit(char c) { return c >= '0' && c <= '9'; }
 
-// Cold-path workspace: <5 KiB, allocated once per inspection/install. Too large
+// Cold-path workspace: ~5 KiB, allocated once per inspection/install. Too large
 // for an activity stack; keeping it resident would penalize C3 reading sessions.
 struct Workspace {
   char line[LINE_SIZE];
@@ -58,7 +58,8 @@ struct Workspace {
   uint8_t inputBuffer[256];
   size_t unknownCount = 0;
 };
-static_assert(sizeof(Workspace) < 5120);
+// xteink-pokemon: 5.25 KiB with MAX_KEYS 4096 (the seen bitset is 512 bytes); heap, once per install.
+static_assert(sizeof(Workspace) < 5376);
 
 class Reader {
   Input input;
