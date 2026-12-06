@@ -341,8 +341,8 @@ void BluetoothActivity::renderLearning() {
                 static_cast<unsigned>(bt::LearnSlotCount));
   renderer.drawCenteredText(UI_10_FONT_ID, midY - 40, line);
   renderer.drawCenteredText(UI_12_FONT_ID, midY, I18N.get(controlName(learnStep)), true, EpdFontFamily::BOLD);
-  // Skipping an action leaves it without a button; skipping a control keeps its default key.
-  if (learnStep < bt::ControlCount) renderer.drawCenteredText(UI_10_FONT_ID, midY + 40, tr(STR_BT_LEARN_HINT));
+  renderer.drawCenteredText(UI_10_FONT_ID, midY + 40,
+                            learnStep < bt::ControlCount ? tr(STR_BT_LEARN_HINT) : tr(STR_BT_LEARN_ACTION_HINT));
   const auto hints = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_CANCEL)), tr(STR_BT_SKIP),
                                            tr(STR_BT_RESET_BUTTONS), "");
   GUI.drawButtonHints(renderer, hints.btn1, hints.btn2, hints.btn3, hints.btn4);
