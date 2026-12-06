@@ -12,7 +12,7 @@
 // > Controller buttons), else by the key the report carries: arrows / WASD,
 // Enter / X / K = A, Esc / Backspace / Z / J = B, Space = Start, Tab = Select,
 // Page Down / Page Up = Right / Left (page turners turn pages). Remotes the SDK
-// knows by name (BleRemoteProfiles.h: Free3, BOOX Keypage) get their odd
+// knows by name (BleRemoteProfiles.h: Free 2, Free3-R, Smart 1-E, BOOX Keypage...) get their odd
 // buttons as Right / Left without learning.
 //
 // Four more buttons can be learned for actions (after the eight controls):

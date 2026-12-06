@@ -1150,7 +1150,7 @@ void testRemoteButtonProfiles() {
   CHECK(remoteButtonProfileIndex(nullptr) == -1);
   CHECK(remoteButtonProfileIndex("") == -1);
   CHECK(remoteButtonProfileIndex("Other") == -1);
-  const int free3 = remoteButtonProfileIndex("Free3-R");
+  const int free3 = remoteButtonProfileIndex("Free3");
   CHECK(free3 >= 0);
   const auto &third = kRemoteButtonProfiles[free3];
   CHECK(third.count == 2);
@@ -1159,6 +1159,24 @@ void testRemoteButtonProfiles() {
   CHECK(third.buttons[1].code == 0x000008 &&
         third.buttons[1].key == RemoteKey::PageUp);
   CHECK(third.buttons[0].anyReport && third.buttons[1].anyReport);
+  // xteink-pokemon: the Metalio page turners (vendor firmware codes).
+  const int free3r = remoteButtonProfileIndex("Free3-R");
+  CHECK(free3r >= 0 && free3r != free3);
+  const auto &r3 = kRemoteButtonProfiles[free3r];
+  CHECK(r3.count == 4);
+  CHECK(r3.buttons[0].code == 0x030002 && r3.buttons[0].key == RemoteKey::Left);
+  CHECK(r3.buttons[1].code == 0x030001 && r3.buttons[1].key == RemoteKey::Right);
+  CHECK(r3.buttons[2].code == 0x000102 && r3.buttons[2].anyReport);
+  const int free2 = remoteButtonProfileIndex("Free 2");
+  CHECK(free2 >= 0);
+  CHECK(kRemoteButtonProfiles[free2].buttons[0].key == RemoteKey::Left &&
+        kRemoteButtonProfiles[free2].buttons[0].anyReport);
+  CHECK(remoteButtonProfileIndex("Free2-R") >= 0);
+  const int smart = remoteButtonProfileIndex("Smart 1-E");
+  CHECK(smart >= 0);
+  CHECK(kRemoteButtonProfiles[smart].buttons[1].code == 0x010002 &&
+        kRemoteButtonProfiles[smart].buttons[1].key == RemoteKey::Right);
+  CHECK(remoteButtonProfileIndex("HBTR002-X") == -1);
   const int boox = remoteButtonProfileIndex("BOOX Keypage");
   CHECK(boox >= 0);
   const auto &keys = kRemoteButtonProfiles[boox];
