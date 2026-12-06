@@ -110,7 +110,7 @@ TouchActionButtons::Layout touchActionLayout(const GfxRenderer& renderer) {
   const Rect screen = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   constexpr uint8_t buttonCount = 2;
   constexpr int totalHeight =
-      TouchActionButtons::kDefaultHeight * buttonCount + TouchActionButtons::kDefaultGap * (buttonCount - 1);
+      TouchActionButtons::defaultHeight() * buttonCount + TouchActionButtons::defaultGap() * (buttonCount - 1);
   const Rect container{screen.x + metrics.contentSidePadding,
                        screen.y + screen.height - metrics.verticalSpacing - totalHeight,
                        std::max(1, screen.width - metrics.contentSidePadding * 2), totalHeight};
@@ -235,7 +235,7 @@ void NearbyStatsSyncActivity::loop() {
     const auto actions = touchActionLayout(renderer);
     int touchedAction = -1;
     const auto touch = mappedInput.rowTouch(touchedAction, actions.buttons[0].y,
-                                            TouchActionButtons::kDefaultHeight + TouchActionButtons::kDefaultGap,
+                                            TouchActionButtons::defaultHeight() + TouchActionButtons::defaultGap(),
                                             actions.count, actions.buttons[0].x,
                                             actions.buttons[0].x + actions.buttons[0].width, actions.buttons[0].height);
     if (touch == MappedInputManager::RowTouch::Down) return;

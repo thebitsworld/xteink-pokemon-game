@@ -391,7 +391,7 @@ void AboutActivity::aboutScreen(UiApp::ScreenType& screen, void* user) {
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
   self.exportButtonRect = Rect();
   if (self.mappedInput.hasTouchHardware()) {
-    const int actionHeight = std::max<int>(TouchActionButtons::kDefaultHeight, screen.theme().rowHeight);
+    const int actionHeight = std::max<int>(TouchActionButtons::defaultHeight(), screen.theme().rowHeight);
     const auto sideMargin = static_cast<int16_t>(metrics.listSidePadding);
     const auto actionRect = screen.take(fui::LayoutAnchor::Top, actionHeight, screen.theme().spaceSm)
                                 .inset(fui::Insets{0, sideMargin, 0, sideMargin});

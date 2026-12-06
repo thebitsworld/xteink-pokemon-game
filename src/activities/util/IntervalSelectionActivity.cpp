@@ -52,7 +52,7 @@ Rect touchStepLabelRect(const Rect& screen, const int index, const int top) {
 TouchActionButtons::Layout touchActionLayout(const Rect& screen) {
   constexpr int sideMargin = 24;
   constexpr int bottomMargin = 12;
-  constexpr int totalHeight = TouchActionButtons::kDefaultHeight * 2 + TouchActionButtons::kDefaultGap;
+  const int totalHeight = TouchActionButtons::defaultHeight() * 2 + TouchActionButtons::defaultGap();
   return TouchActionButtons::vertical(Rect{screen.x + sideMargin, screen.y + screen.height - bottomMargin - totalHeight,
                                            std::max(1, screen.width - sideMargin * 2), totalHeight},
                                       2);

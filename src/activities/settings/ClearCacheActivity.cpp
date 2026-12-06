@@ -30,7 +30,7 @@ TouchActionButtons::Layout touchActionLayout(const GfxRenderer& renderer) {
   const auto& metrics = theme.getMetrics();
   const Rect screen = theme.getScreenSafeArea(renderer, true, false);
   constexpr int buttonCount = 2;
-  const int totalHeight = TouchActionButtons::kDefaultHeight * buttonCount + TouchActionButtons::kDefaultGap;
+  const int totalHeight = TouchActionButtons::defaultHeight() * buttonCount + TouchActionButtons::defaultGap();
   const Rect container{screen.x + metrics.contentSidePadding,
                        screen.y + screen.height - metrics.verticalSpacing - totalHeight,
                        std::max(1, screen.width - metrics.contentSidePadding * 2), totalHeight};

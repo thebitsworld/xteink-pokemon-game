@@ -33,7 +33,7 @@ StrId failureMessageFor(const OtaUpdater::OtaUpdaterError error) {
 TouchActionButtons::Layout getOtaActionLayout(const GfxRenderer& renderer) {
   constexpr int sideMargin = 24;
   constexpr int bottomMargin = 12;
-  constexpr int totalHeight = TouchActionButtons::kDefaultHeight * 2 + TouchActionButtons::kDefaultGap;
+  const int totalHeight = TouchActionButtons::defaultHeight() * 2 + TouchActionButtons::defaultGap();
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   return TouchActionButtons::vertical(Rect{safe.x + sideMargin, safe.y + safe.height - bottomMargin - totalHeight,
                                            std::max(1, safe.width - sideMargin * 2), totalHeight},

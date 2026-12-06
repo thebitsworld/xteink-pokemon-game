@@ -27,8 +27,8 @@ long displayedTenths(const float percentage) { return std::lround(percentage * 1
 // progress cards can use the space above them. Rendering and hit testing share this layout.
 TouchActionButtons::Layout actionLayout(const GfxRenderer& renderer, const Rect& screen, const ThemeMetrics& metrics,
                                         const bool hasTouch, const uint8_t buttonCount) {
-  const int buttonHeight = hasTouch ? TouchActionButtons::kDefaultHeight : RESULT_NON_TOUCH_ACTION_HEIGHT;
-  const int buttonGap = hasTouch ? TouchActionButtons::kDefaultGap : RESULT_NON_TOUCH_ACTION_GAP;
+  const int buttonHeight = hasTouch ? TouchActionButtons::defaultHeight() : RESULT_NON_TOUCH_ACTION_HEIGHT;
+  const int buttonGap = hasTouch ? TouchActionButtons::defaultGap() : RESULT_NON_TOUCH_ACTION_GAP;
   const int reservedBottom =
       hasTouch ? metrics.verticalSpacing : UITheme::getButtonHintsReserve(renderer) + metrics.verticalSpacing;
   if (buttonCount == 3 && screen.width > screen.height) {

@@ -37,7 +37,7 @@ constexpr fui::ActionId ACTION_ROW = 1;
 
 // xteink-pokemon: the save and forget prompts (a bold title, two lines, then the two buttons) are one block centred
 // from the font heights; fixed 40/80 px steps let the lines and buttons overlap with the Plus's bigger fonts.
-constexpr int PROMPT_BUTTONS_HEIGHT = TouchActionButtons::kDefaultHeight * 2 + TouchActionButtons::kDefaultGap;
+int promptButtonsHeight() { return TouchActionButtons::defaultHeight() * 2 + TouchActionButtons::defaultGap(); }
 
 // Below the header and the MAC caption: where the status messages and prompts are centred (centred on the whole
 // screen they ran into the header in landscape).
@@ -54,7 +54,7 @@ int promptTextHeight(const GfxRenderer& renderer) {
 }
 
 int promptTop(const GfxRenderer& renderer, const Rect& screen) {
-  const int block = promptTextHeight(renderer) + promptGap(renderer) * 2 + PROMPT_BUTTONS_HEIGHT;
+  const int block = promptTextHeight(renderer) + promptGap(renderer) * 2 + promptButtonsHeight();
   return screen.y + std::max(0, (screen.height - block) / 2);
 }
 
@@ -63,7 +63,7 @@ TouchActionButtons::Layout promptActionLayout(const GfxRenderer& renderer, const
   const int top = promptTop(renderer, screen) + promptTextHeight(renderer) + promptGap(renderer) * 2;
   return TouchActionButtons::vertical(Rect{screen.x + metrics.contentSidePadding, top,
                                            std::max(1, screen.width - metrics.contentSidePadding * 2),
-                                           PROMPT_BUTTONS_HEIGHT},
+                                           promptButtonsHeight()},
                                       2);
 }
 

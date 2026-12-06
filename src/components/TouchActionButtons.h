@@ -13,8 +13,10 @@ class GfxRenderer;
 namespace TouchActionButtons {
 
 constexpr size_t kMaxButtons = 4;
-constexpr int kDefaultHeight = 56;
-constexpr int kDefaultGap = 16;
+// Button height and gap: 56/16 px on the X3/X4, x1.35 on panels of 280 PPI and more (the Metalio Plus), like the
+// rest of the UI there. Read from inkUiTheme(), so they hold once setupDisplayAndFonts() has run.
+int defaultHeight();
+int defaultGap();
 
 struct Layout {
   Rect container;
@@ -26,7 +28,10 @@ struct Layout {
   const Rect* data() const { return buttons; }
 };
 
-Layout vertical(Rect container, uint8_t count, int buttonHeight = kDefaultHeight, int gap = kDefaultGap);
+Layout vertical(Rect container, uint8_t count, int buttonHeight, int gap);
+inline Layout vertical(const Rect container, const uint8_t count) {
+  return vertical(container, count, defaultHeight(), defaultGap());
+}
 
 // Optional finger-placement margin; callers should keep it within half the gap between buttons.
 int indexAt(const Layout& layout, int x, int y, int touchPadding = 0);

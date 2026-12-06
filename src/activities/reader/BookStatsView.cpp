@@ -913,8 +913,8 @@ void renderEditBookDatesPage(GfxRenderer& renderer, const MappedInputManager* ma
   const bool landscape = statsLandscape(renderer);
   const bool showTouchControls = mappedInput && mappedInput->hasTouch();
   const int actionTotalHeight =
-      showTouchControls ? (landscape ? TouchActionButtons::kDefaultHeight
-                                     : TouchActionButtons::kDefaultHeight * 2 + TouchActionButtons::kDefaultGap)
+      showTouchControls ? (landscape ? TouchActionButtons::defaultHeight()
+                                     : TouchActionButtons::defaultHeight() * 2 + TouchActionButtons::defaultGap())
                         : 0;
 #else
   const int actionTotalHeight = 0;
@@ -923,7 +923,7 @@ void renderEditBookDatesPage(GfxRenderer& renderer, const MappedInputManager* ma
       std::max(safe.y + 96 + UITheme::getDisplayStatusBarHeightIncrease(), safe.y + CompactHeader::contentTop(metrics));
   const int cardY = titleY + renderer.getLineHeight(UI_12_FONT_ID) + 12;
   const int contentBottom = safe.y + safe.height - metrics.verticalSpacing - actionTotalHeight -
-                            (actionTotalHeight ? TouchActionButtons::kDefaultGap : 0);
+                            (actionTotalHeight ? TouchActionButtons::defaultGap() : 0);
   const int cardW = safe.width - 120;
   // xteink-pokemon: rows step by the font heights and fields fit their text (fixed 24/66 px rows and 46-68 px fields
   // cut the month and year and crowded the rows with the Plus's fonts); never smaller than the X3/X4 layout.
@@ -1014,12 +1014,12 @@ void renderEditBookDatesPage(GfxRenderer& renderer, const MappedInputManager* ma
                           safe.width - metrics.contentSidePadding * 2, actionTotalHeight};
     auto actions = TouchActionButtons::vertical(actionArea, 2);
     if (landscape) {
-      const int width = (actionArea.width - TouchActionButtons::kDefaultGap) / 2;
+      const int width = (actionArea.width - TouchActionButtons::defaultGap()) / 2;
       actions.container = actionArea;
       actions.count = 2;
       actions.buttons[0] = Rect{actionArea.x, actionArea.y, width, actionArea.height};
-      actions.buttons[1] = Rect{actionArea.x + width + TouchActionButtons::kDefaultGap, actionArea.y,
-                                actionArea.width - width - TouchActionButtons::kDefaultGap, actionArea.height};
+      actions.buttons[1] = Rect{actionArea.x + width + TouchActionButtons::defaultGap(), actionArea.y,
+                                actionArea.width - width - TouchActionButtons::defaultGap(), actionArea.height};
     }
     const char* labels[] = {tr(STR_SAVE), tr(STR_CANCEL)};
     TouchActionButtons::draw(renderer, actions, labels, 0, -1, UI_10_FONT_ID);

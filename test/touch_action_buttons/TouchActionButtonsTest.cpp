@@ -10,7 +10,7 @@ const ink::Theme& inkUiTheme() {
 }
 
 namespace {
-constexpr int padding = TouchActionButtons::kDefaultGap / 2;
+const int padding = TouchActionButtons::defaultGap() / 2;
 const auto actions = TouchActionButtons::vertical(Rect{20, 656, 440, 128}, 2);
 }  // namespace
 
