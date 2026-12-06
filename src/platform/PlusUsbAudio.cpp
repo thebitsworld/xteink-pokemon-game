@@ -48,16 +48,22 @@ namespace {
 namespace plus = freeink::metalio_plus;
 
 constexpr uint32_t kWaitDeviceMs = 10000;   // after the host is up: plug-in to enumerated
+constexpr uint32_t kProbeWaitMs = 2500;     // probe(): earbuds already in the port enumerate in ~1.2 s
 constexpr uint32_t kControlTimeoutMs = 1000;
 constexpr uint32_t kPowerPollMs = 1000;
-constexpr int kTransfers = 4;
+constexpr int kTransfers = 8;                // 32 ms queued at the controller: a late callback does not starve the DAC
 constexpr uint32_t kTransferUs = 4000;       // audio per transfer
 constexpr uint32_t kRingMs = 400;            // PSRAM ring, device-rate stereo frames
 constexpr uint32_t kPrimeMs = 40;            // after an underrun, wait for this much before sending audio again
-constexpr uint32_t kHighWaterMs = 160;       // above this, one frame a packet is dropped (the I2S clock runs fast)
-constexpr int kTaskPriority = configMAX_PRIORITIES - 3;  // under PlusAudio's I/O task and the panel feeders
+constexpr uint32_t kTargetMs = 100;          // the drift servo keeps the ring about this full
+constexpr uint32_t kHighWaterMs = 220;       // above this the excess goes at once, back to kTargetMs (one click, not a
+                                             // long stretch of frames dropped a packet at a time)
+// The panel's feeders (epd_prep, both cores) run at configMAX_PRIORITIES - 1 for a whole refresh: below them the USB
+// tasks went without CPU while the owner browsed menus, the DAC ran dry and the ring overfilled (2026-12-06). At
+// their level the scheduler time-slices: a transfer callback is a few tens of microseconds every 4 ms.
+constexpr int kTaskPriority = configMAX_PRIORITIES - 1;
 
-enum class Cmd : uint8_t { Start, Stop, NewDevice, DeviceGone };
+enum class Cmd : uint8_t { Start, Probe, Stop, NewDevice, DeviceGone };
 struct Msg {
   Cmd cmd;
   uint8_t address;
@@ -117,10 +123,24 @@ size_t s_ringFrames = 0;
 std::atomic<size_t> s_head{0}, s_tail{0};
 std::atomic<bool> s_primed{false};
 uac::Resampler s_resampler;
+uac::DriftServo s_servo;      // producer side: trims s_resampler to the DAC's clock
+uint32_t s_servoUnderruns = 0;  // underruns the servo has seen (a new one: hold)
 int16_t* s_scratch = nullptr;  // resampler output (mono)
 size_t s_scratchCap = 0;
 int16_t* s_packScratch = nullptr;  // stereo frames for one packet
-std::atomic<uint32_t> s_underruns{0}, s_drops{0}, s_skipped{0};
+std::atomic<uint32_t> s_underruns{0}, s_drops{0}, s_skipped{0}, s_cuts{0};
+// Longest wait between two transfer callbacks and between two producer blocks since the last health line (us).
+std::atomic<int64_t> s_lastCb{0}, s_lastPush{0};
+std::atomic<uint32_t> s_maxCbGapUs{0}, s_maxPushGapUs{0};
+void noteGap(std::atomic<int64_t>& last, std::atomic<uint32_t>& maxGap) {
+  const int64_t now = esp_timer_get_time();
+  const int64_t prev = last.exchange(now, std::memory_order_relaxed);
+  if (prev == 0) return;
+  const uint32_t gap = static_cast<uint32_t>(std::min<int64_t>(now - prev, UINT32_MAX));
+  uint32_t old = maxGap.load(std::memory_order_relaxed);
+  while (gap > old && !maxGap.compare_exchange_weak(old, gap, std::memory_order_relaxed)) {
+  }
+}
 std::atomic<int> s_pushers{0};  // PlusAudio's I/O task inside pushMono: the buffers stay until it leaves
 
 void bump() { s_generation.fetch_add(1, std::memory_order_relaxed); }
@@ -372,12 +392,14 @@ void fillTransfer(usb_transfer_t* t) {
   for (int p = 0; p < s_packets; ++p) {
     const uint32_t frames = s_clock.next();
     size_t have = s_primed.load(std::memory_order_relaxed) ? ringUsed() : 0;
-    // Drift: the I2S clock that feeds the ring runs a little fast or slow against the device's. Too full: one frame
-    // of this packet dropped; empty: silence and wait for the next prime.
+    // Drift is the servo's (pushMono); what is left: too full after a stall (the producer kept going while these
+    // callbacks were late): cut back to the target at once; empty: silence and wait for the next prime.
     if (have > msFrames(kHighWaterMs)) {
-      s_tail.fetch_add(1, std::memory_order_acq_rel);
-      s_drops.fetch_add(1, std::memory_order_relaxed);
-      --have;
+      const size_t cut = have - msFrames(kTargetMs);
+      s_tail.fetch_add(cut, std::memory_order_acq_rel);
+      s_drops.fetch_add(static_cast<uint32_t>(cut), std::memory_order_relaxed);
+      s_cuts.fetch_add(1, std::memory_order_relaxed);
+      have -= cut;
     }
     const size_t take = std::min<size_t>(frames, have);
     const size_t tail = s_tail.load(std::memory_order_relaxed);
@@ -403,6 +425,7 @@ void fillTransfer(usb_transfer_t* t) {
 }
 
 void isoDone(usb_transfer_t* t) {
+  noteGap(s_lastCb, s_maxCbGapUs);
   for (int p = 0; p < t->num_isoc_packets; ++p) {
     if (t->isoc_packet_desc[p].status == USB_TRANSFER_STATUS_SKIPPED) s_skipped.fetch_add(1, std::memory_order_relaxed);
   }
@@ -455,6 +478,8 @@ bool startStreaming(bool highSpeed) {
   s_ring = static_cast<int16_t*>(heap_caps_malloc(s_ringFrames * 2 * sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
   s_packScratch = static_cast<int16_t*>(heap_caps_malloc(maxFrames * 2 * sizeof(int16_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
   if (!s_resampler.configure(plusaudio::kRate, s_rate)) return false;
+  s_servo.configure(s_rate, kTargetMs);
+  s_servoUnderruns = 0;
   s_scratchCap = s_resampler.maxOutput(512);
   s_scratch = static_cast<int16_t*>(heap_caps_malloc(s_scratchCap * sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
   if (!s_ring || !s_packScratch || !s_scratch) return false;
@@ -464,6 +489,11 @@ bool startStreaming(bool highSpeed) {
   s_underruns.store(0);
   s_drops.store(0);
   s_skipped.store(0);
+  s_cuts.store(0);
+  s_lastCb.store(0);
+  s_lastPush.store(0);
+  s_maxCbGapUs.store(0);
+  s_maxPushGapUs.store(0);
   for (auto*& t : s_xfers) {
     if (usb_host_transfer_alloc(packetBytes * s_packets, s_packets, &t) != ESP_OK) return false;
     t->device_handle = s_dev;
@@ -695,7 +725,7 @@ Error startSession() {
   cc.async.callback_arg = nullptr;
   if (usb_host_client_register(&cc, &s_client) != ESP_OK) return Error::HostFailed;
   if (usb_host_transfer_alloc(sizeof(usb_setup_packet_t) + 64, 0, &s_ctrl) != ESP_OK) return Error::HostFailed;
-  if (xTaskCreate(clientTask, "usb_audio", 4096, nullptr, kTaskPriority + 1, &s_clientTask) != pdPASS) {
+  if (xTaskCreate(clientTask, "usb_audio", 4096, nullptr, kTaskPriority, &s_clientTask) != pdPASS) {
     s_clientTask = nullptr;
     return Error::HostFailed;
   }
@@ -715,6 +745,7 @@ void finishFailed(Error e) {
 
 void ctlTask(void*) {
   int64_t waitUntil = 0;
+  bool probing = false;  // a probe() session: nothing found ends quietly in Off
   while (true) {
     Msg m{};
     const bool got = xQueueReceive(s_queue, &m, pdMS_TO_TICKS(200)) == pdTRUE;
@@ -723,16 +754,23 @@ void ctlTask(void*) {
     if (got) {
       switch (m.cmd) {
         case Cmd::Start:
+        case Cmd::Probe:
           if (st != State::Off && st != State::Failed) break;
+          probing = m.cmd == Cmd::Probe;
           s_sessionStartUs = esp_timer_get_time();
           s_trail.batteryMa = 0;
           setState(State::Starting);
           if (const Error e = startSession(); e != Error::None) {
-            finishFailed(e);
+            if (probing && (e == Error::ExternalPower || e == Error::UsbDriveBusy)) {
+              teardown();  // a charger or a PC on the port: no earbuds there
+              setState(State::Off);
+            } else {
+              finishFailed(e);
+            }
             break;
           }
           s_lastPowerPoll = now;
-          waitUntil = esp_timer_get_time() + static_cast<int64_t>(kWaitDeviceMs) * 1000;
+          waitUntil = esp_timer_get_time() + static_cast<int64_t>(probing ? kProbeWaitMs : kWaitDeviceMs) * 1000;
           setState(State::Waiting);
           break;
         case Cmd::Stop:
@@ -750,6 +788,7 @@ void ctlTask(void*) {
             break;
           }
           s_routing.store(true);
+          probing = false;
           setState(State::Playing);
           break;
         case Cmd::DeviceGone:
@@ -762,7 +801,14 @@ void ctlTask(void*) {
     }
     if (st == State::Waiting && now > waitUntil) {
       slogRegisters("no device in time");
-      finishFailed(Error::NoDevice);
+      if (probing) {
+        slogf("probe: nothing in the port");
+        setState(State::Stopping);
+        teardown();
+        setState(State::Off);
+      } else {
+        finishFailed(Error::NoDevice);
+      }
     } else if ((st == State::Waiting || st == State::Playing) && now - s_lastPowerPoll > kPowerPollMs * 1000LL) {
       s_lastPowerPoll = now;
       plus::OtgDiag diag;
@@ -777,9 +823,14 @@ void ctlTask(void*) {
         // session log, the port registers every 10 s.
         if (st == State::Playing && ++s_healthTick % 5 == 0) {
           if (s_healthTick % 10 == 0) slogRegisters("playing");
-          slogf("playing: ring %u ms, underruns %u, dropped %u, skipped %u, internal %u (min %u), battery %ld mA",
-                static_cast<unsigned>(s_rate ? ringUsed() * 1000 / s_rate : 0), static_cast<unsigned>(s_underruns.load()),
+          slogf("playing: ring %u ms, queue %u ms, trim %ld ppm, underruns %u, cuts %u (%u frames), skipped %u, "
+                "longest wait: callback %u ms, producer %u ms; internal %u (min %u), battery %ld mA",
+                static_cast<unsigned>(s_rate ? ringUsed() * 1000 / s_rate : 0),
+                static_cast<unsigned>(plusaudio::playPending() * 1000 / plusaudio::kRate),
+                static_cast<long>(s_resampler.trimPpm()),
+                static_cast<unsigned>(s_underruns.load()), static_cast<unsigned>(s_cuts.load()),
                 static_cast<unsigned>(s_drops.load()), static_cast<unsigned>(s_skipped.load()),
+                static_cast<unsigned>(s_maxCbGapUs.exchange(0) / 1000), static_cast<unsigned>(s_maxPushGapUs.exchange(0) / 1000),
                 static_cast<unsigned>(s_trail.internalFree), static_cast<unsigned>(s_trail.internalMin),
                 static_cast<long>(diag.currentMa));
           LOG_INF("USBA", "playing: ring %u ms, underruns %u, dropped %u, skipped %u, internal %u (min %u, block %u), "
@@ -841,6 +892,11 @@ void start() {
     return;
   }
   post(Cmd::Start);
+}
+
+void probe() {
+  if (s_blocked.load()) return;
+  post(Cmd::Probe);
 }
 
 void stop() { post(Cmd::Stop); }
@@ -923,6 +979,7 @@ void pushMono(const int16_t* samples, size_t count) {
     ~Leave() { s_pushers.fetch_sub(1); }
   } leave;
   if (!s_routing.load() || !s_scratch || !s_ring) return;
+  noteGap(s_lastPush, s_maxPushGapUs);
   while (count > 0) {
     const size_t n = std::min<size_t>(count, 512);
     const size_t out = s_resampler.process(samples, n, s_scratch, s_scratchCap);
@@ -938,6 +995,15 @@ void pushMono(const int16_t* samples, size_t count) {
     }
     s_head.store(head + put, std::memory_order_release);
     if (put < out) s_drops.fetch_add(static_cast<uint32_t>(out - put), std::memory_order_relaxed);
+    // Clock drift: PlusAudio's I2S clock and the DAC's differ by a few parts per thousand; the servo trims the
+    // resampler so the ring stays near kTargetMs instead of draining into an underrun (a click) every few seconds.
+    const uint32_t underruns = s_underruns.load(std::memory_order_relaxed);
+    if (underruns != s_servoUnderruns) {
+      s_servoUnderruns = underruns;
+      s_servo.hold();
+    }
+    s_resampler.setTrimPpm(s_servo.update(static_cast<uint32_t>(ringUsed()),
+                                          static_cast<uint32_t>(n * 1000 / plusaudio::kRate)));
   }
 }
 
@@ -978,6 +1044,7 @@ void start() {
   s_state = State::Playing;
   ++s_gen;
 }
+void probe() {}
 void stop() {
   s_state = State::Off;
   ++s_gen;
@@ -991,6 +1058,7 @@ Error error() { return Error::None; }
 Info info() { return Info{}; }
 uint32_t generation() { return 0; }
 void start() {}
+void probe() {}
 void stop() {}
 void stopNow() {}
 void stopForUsbDrive() {}

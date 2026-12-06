@@ -59,6 +59,9 @@ uint32_t generation();
 
 /** Start (asynchronous): the steps above, ~1-10 s. Bluetooth headphones go back to the speaker first. */
 void start();
+/** start() for an automatic output choice (plus_auto_output): waits ~2.5 s for a device, and finding none (or a
+ * charger or PC on the port) ends quietly in Off, not Failed. */
+void probe();
 /** Back to the speaker (asynchronous). */
 void stop();
 /** Synchronous stop for sleep, deep sleep and USB Drive: everything off before it returns (up to ~2 s). */

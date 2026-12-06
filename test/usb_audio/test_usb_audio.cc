@@ -224,10 +224,95 @@ static void resampler() {
   r.process(sq.data(), sq.size(), out.data(), out.size());  // clipped, not wrapped: no check beyond running
 }
 
+// The trim changes the output count by its ppm.
+static void trim() {
+  uac::Resampler r;
+  r.configure(16000, 48000);
+  std::vector<int16_t> in(16000, 1000), out(50000);
+  r.setTrimPpm(5000);  // 0.5% fewer outputs
+  size_t n = r.process(in.data(), in.size(), out.data(), out.size());
+  CHECK(n >= 47760 - 2 && n <= 47760 + 2);
+  r.configure(16000, 48000);
+  r.setTrimPpm(-5000);
+  n = r.process(in.data(), in.size(), out.data(), out.size());
+  CHECK(n >= 48241 - 2 && n <= 48241 + 2);
+  CHECK(r.maxOutput(16000) >= n);
+  r.setTrimPpm(50000);
+  CHECK(r.trimPpm() == uac::Resampler::kMaxTrimPpm);
+}
+
+// PlusUsbAudio's ring between PlusAudio's I2S-paced blocks (240 samples at 16 kHz, its clock off by `drift`) and a
+// 48 kHz DAC taking 4 ms transfers, as in the firmware (prime 40 ms, cut back to 100 ms above 220 ms). With the servo:
+// no underrun and no cut once started, for ten minutes, at +-0.45% (the owner's unit: within +-0.05%). With `stalls`
+// the consumer misses 300 ms every 20 s (a panel refresh holding the CPU, as seen 2026-12-06): the ring overfills and
+// is cut back once, and the servo does not take it for a drift.
+static void drift(double drift, bool stalls = false) {
+  constexpr uint32_t rate = 48000;
+  uac::Resampler r;
+  r.configure(16000, rate);
+  uac::DriftServo servo;
+  servo.configure(rate, 100);
+  std::vector<int16_t> block(240, 0), out(1024);
+  const double blockUs = 15000.0 / (1.0 + drift);
+  double nextBlock = 0, nextTransfer = 0;
+  size_t fill = 0;
+  bool primed = false;
+  int underruns = 0, drops = 0;
+  double minMs = 1e9, maxMs = 0;
+  const double endUs = 600e6;
+  while (nextBlock < endUs || nextTransfer < endUs) {
+    if (nextBlock <= nextTransfer) {
+      const size_t got = r.process(block.data(), block.size(), out.data(), out.size());
+      fill += got;
+      r.setTrimPpm(servo.update(static_cast<uint32_t>(fill), 15));
+      nextBlock += blockUs;
+    } else {
+      if (!primed && fill >= rate / 1000 * 40) primed = true;
+      if (stalls && nextTransfer > 10e6 && static_cast<int64_t>(nextTransfer) % 20000000 == 0) {
+        nextTransfer += 300000;  // nothing taken meanwhile
+        continue;
+      }
+      if (primed) {
+        size_t want = rate / 1000 * 4;
+        if (fill > rate / 1000 * 220) {
+          fill = rate / 1000 * 100;
+          ++drops;
+        }
+        if (fill < want) {
+          fill = 0;
+          primed = false;
+          ++underruns;
+          servo.hold();
+        } else {
+          fill -= want;
+        }
+      }
+      if (nextTransfer > 5e6) {
+        minMs = std::min(minMs, fill * 1000.0 / rate);
+        maxMs = std::max(maxMs, fill * 1000.0 / rate);
+      }
+      nextTransfer += 4000;
+    }
+  }
+  std::printf("drift %+.2f%%%s: underruns %d, cuts %d, fill %.1f-%.1f ms, learnt %d ppm\n", drift * 100,
+              stalls ? " with stalls" : "", underruns, drops, minMs, maxMs, servo.learntPpm());
+  CHECK(underruns == 0);
+  if (!stalls) {
+    CHECK(drops == 0);
+    CHECK(minMs > 30 && maxMs < 200);
+  } else {
+    CHECK(drops <= 600 / 20);  // at most one cut a stall
+  }
+  CHECK(std::abs(servo.learntPpm() - drift * 1e6) < 600);
+}
+
 int main() {
   descriptors();
   packets();
   resampler();
+  trim();
+  for (double d : {-0.0045, -0.0033, 0.0, 0.0033, 0.0045}) drift(d);
+  for (double d : {-0.0005, 0.0, 0.0005}) drift(d, true);
   if (failures) {
     std::printf("%d check(s) failed\n", failures);
     return 1;
