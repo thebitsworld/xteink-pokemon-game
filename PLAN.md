@@ -120,9 +120,8 @@ Không còn việc (44 xong 2026-12-06).
 
 ## I. Game Lua (chi tiết: [game-ideas.md](docs/development/game-ideas.md))
 
-62. [vừa] **Thêm vào Logic Puzzles**: KenKen, Nurikabe, Masyu, Star Battle (X3 gần giới hạn ~64 KB).
-63. [nhỏ] **Peg Solitaire** (bàn Anh và châu Âu).
-64. [nhỏ] **Cược gấp đôi cho Backgammon, Texas Hold'em, Cribbage, Gin Rummy**; Cờ vây đã có cỡ 9x9, thiếu chế độ nhanh.
+Không còn việc (62-64 bỏ, 2026-12-06).
+
 
 ## J. Bộ nhớ (chi tiết: [memory-optimization-plan.md](docs/development/memory-optimization-plan.md))
 
@@ -131,7 +130,6 @@ Không còn việc (44 xong 2026-12-06).
 
 ## K. Chờ chủ dự án quyết
 
-68. **Theme**: biến thể Inkdex, theme trên thẻ, bố cục riêng (2026-12-04: chưa cần).
 69. **Thanh trạng thái trình đọc** vẫn kiểu cũ (BaseTheme); vài khoảng cách trong
     [ui-audit-2026-12.md](docs/development/ui-audit-2026-12.md). (Thanh trượt giãn dòng / lề đã sang kiểu Ink.)
 71. **Hai màn chưa theo kiểu Inkdex**: Kiểm tra cập nhật (dùng giao diện chung) và menu cài đặt trong game Game Boy
@@ -182,6 +180,8 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã bỏ (quyết định của chủ dự án)
 
+- 2026-12-06: 62 Logic Puzzles thêm (KenKen, Nurikabe, Masyu, Star Battle); 63 Peg Solitaire; 64 cược gấp đôi
+  Backgammon, Hold'em, Cribbage, Gin Rummy, cờ vây nhanh; 68 theme (biến thể Inkdex, theme trên thẻ, bố cục riêng).
 - 2026-12-06: 23 cử chỉ thêm (nhảy 10 trang, đánh dấu bằng vuốt mép); 45 vẽ đồng hồ / pin lên ảnh chờ tự chọn;
   47 bấm nguồn 2 lần để khóa; 38 EPUB 3 có giọng đọc sẵn (ít gặp); 43 Plus làm loa Bluetooth (không đáng).
 - 2026-12-06: nhắc việc và báo thức trên X3/X4, X4 Pro, X4 Classic (chỉ giữ trên Plus).
