@@ -7,6 +7,15 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-04, v2.2.0 + unreleased Inkdex UI)
 
+- DONE 2026-12-06 (branch feat/plan-ai, local, built; NOT tried with real keys or on a unit): PLAN 105 + 106, Ask AI on
+  less quota. Answer voice (Settings > System > AI, Plus: Automatic / On the reader / AI service; `src/ai/ai_local_voice`
+  drives READ_ALOUD from AiAnswerActivity), answers kept on the card (`lib/AiCore/ai_cache`, `src/ai/ai_answer_cache`,
+  /.crosspoint/ai-cache, 200 / 1 MB; "Ask again"), quota / rate errors classified (`AiClassifyError`) with "Ask <another
+  AI>", `AiVendor::kCustom` = OpenAI-compatible service (Groq / OpenRouter / Cerebras presets, base URL + model on the
+  key page; NVS `curl`, `k4`/`m4`; "tprov" migrated to "tp" because 4 used to mean "follow the provider"), xiaozhi
+  answers typed reader tasks in writing (`src/ai/ai_xiaozhi_text`, MCP get_current_page / get_selection from
+  `AiTaskContext`; not the recap). Details and what to try: metalio-e-ink4-plus.md "Ask AI on less quota".
+
 - DONE 2026-12-05 (branch feat/reader-ai, local): Ask AI in the reader reworked (owner's list): Recap the story so
   far (book-wide, spoiler-free: contents titles, this chapter's pages, earlier spine items' ends from the EPUB in a
   12 KB budget), Ask about this page (KeyboardEntryActivity), Translate this page, Vocabulary, and passage tasks

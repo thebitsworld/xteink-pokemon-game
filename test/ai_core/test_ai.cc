@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "ai_cache.h"
 #include "ai_json.h"
 #include "ai_proto.h"
 #include "ai_reader.h"
@@ -568,6 +569,185 @@ void TestReader() {
     CHECK_EQ(std::string(AiTaskName(AiTask::kWhoWhat)), std::string("Đây là ai, là gì?"));
 }
 
+// PLAN 106d: OpenAI-compatible services (kCustom).
+void TestCustom() {
+    const std::string key = "gsk_SECRET-KEY-123456";
+    CHECK_EQ(std::string(AiVendorId(AiVendor::kCustom)), std::string("custom"));
+    AiVendor v = AiVendor::kXiaozhi;
+    CHECK(AiVendorFromId("custom", &v) && v == AiVendor::kCustom);
+    CHECK_EQ(AiCleanBaseUrl(" https://api.groq.com/openai/v1/ "), std::string("https://api.groq.com/openai/v1"));
+    CHECK(AiCleanBaseUrl("ftp://x.y").empty());
+    CHECK(AiCleanBaseUrl("https://").empty());
+    CHECK(AiCleanBaseUrl("https://localhost").empty());
+    CHECK(AiFindCustomPreset("https://openrouter.ai/api/v1/") != nullptr);
+    CHECK_EQ(AiCustomNameFor("https://api.cerebras.ai/v1"), std::string("Cerebras"));
+    CHECK_EQ(AiCustomNameFor("https://llm.example.com/v1"), std::string("llm.example.com"));
+    CHECK(AiCustomNameFor("nope").empty());
+    CHECK_EQ(AiCustomModelChoices("https://api.groq.com/openai/v1").front(), std::string("llama-3.3-70b-versatile"));
+    CHECK(AiCustomModelChoices("https://llm.example.com/v1").empty());
+    for (const AiCustomPreset& p : AiCustomPresets()) {
+        CHECK(!AiCleanBaseUrl(p.base_url).empty() && !p.models.empty());
+    }
+
+    const std::vector<AiMessage> msgs = {{true, "Hỏi"}};
+    const AiRequest r = AiBuildTextRequest(AiVendor::kCustom, key, "llama-3.3-70b-versatile", "sys", msgs,
+                                           AiEffort::kHigh, "https://api.groq.com/openai/v1/");
+    CHECK_EQ(r.url, std::string("https://api.groq.com/openai/v1/chat/completions"));
+    CHECK(ValidJson(r.body) && Has(r.body, "\"stream\":true") && Has(r.body, "\"role\":\"system\""));
+    CHECK(!Has(r.body, "reasoning_effort"));
+    CHECK(!Has(r.url, key.c_str()) && !Has(r.body, key.c_str()));
+    bool bearer = false;
+    for (const auto& h : r.headers) bearer |= h.first == "Authorization" && h.second == "Bearer " + key;
+    CHECK(bearer);
+    const AiRequest orr = AiBuildTextRequest(AiVendor::kCustom, key, "openrouter/free", "s", msgs, AiEffort::kLow,
+                                             "https://openrouter.ai/api/v1");
+    bool title = false;
+    for (const auto& h : orr.headers) title |= h.first == "X-OpenRouter-Title";
+    CHECK(title);
+    const AiRequest models = AiBuildModelsRequest(AiVendor::kCustom, key, "https://api.cerebras.ai/v1");
+    CHECK(models.method == "GET" && models.url == "https://api.cerebras.ai/v1/models");
+
+    std::vector<std::string> text, live;
+    CHECK(AiParseModels(AiVendor::kCustom,
+                        "{\"object\":\"list\",\"data\":[{\"id\":\"llama-3.3-70b-versatile\"},{\"id\":\"whisper-large-v3\"},"
+                        "{\"id\":\"openai/gpt-oss-20b\"},{\"id\":\"meta-llama/llama-guard-4-12b\"}]}",
+                        &text, &live));
+    CHECK(text.size() == 2 && live.empty());
+
+    // The stream is ChatGPT's.
+    bool done = false;
+    std::string err;
+    CHECK_EQ(Collect(AiVendor::kCustom,
+                     "data: {\"choices\":[{\"delta\":{\"content\":\"Xin \"}}]}\n\n"
+                     "data: {\"choices\":[{\"delta\":{\"content\":\"chào\"}}]}\n\ndata: [DONE]\n\n",
+                     &done, &err, 5),
+             std::string("Xin chào"));
+    CHECK(done && err.empty());
+
+    AiSetCustomName("Groq");
+    CHECK_EQ(std::string(AiVendorName(AiVendor::kCustom)), std::string("Groq"));
+    AiSetCustomName("");
+    CHECK_EQ(std::string(AiVendorName(AiVendor::kCustom)), std::string("Custom"));
+}
+
+// PLAN 106b: quota and rate errors told apart.
+void TestErrorKinds() {
+    CHECK(AiClassifyError(429,
+                          "{\"error\":{\"code\":429,\"message\":\"You exceeded your current quota, please check your "
+                          "plan and billing details. Quota exceeded for metric: generativelanguage.googleapis.com/"
+                          "generate_content_free_tier_requests\",\"status\":\"RESOURCE_EXHAUSTED\"}}") ==
+          AiErrorKind::kQuota);
+    CHECK(AiClassifyError(429, "{\"error\":{\"code\":429,\"message\":\"Resource has been exhausted (e.g. check "
+                               "quota).\",\"status\":\"RESOURCE_EXHAUSTED\"}}") == AiErrorKind::kQuota);
+    CHECK(AiClassifyError(429, "{\"error\":{\"code\":429,\"status\":\"RESOURCE_EXHAUSTED\"}}") == AiErrorKind::kRate);
+    CHECK(AiClassifyError(429, "{\"error\":{\"message\":\"You exceeded your current quota\",\"type\":"
+                               "\"insufficient_quota\",\"code\":\"insufficient_quota\"}}") == AiErrorKind::kQuota);
+    CHECK(AiClassifyError(429, "{\"error\":{\"message\":\"Rate limit reached for gpt-5-mini on requests per min "
+                               "(RPM)\",\"type\":\"requests\",\"code\":\"rate_limit_exceeded\"}}") == AiErrorKind::kRate);
+    CHECK(AiClassifyError(429, "{\"type\":\"error\",\"error\":{\"type\":\"rate_limit_error\",\"message\":\"This "
+                               "request would exceed the rate limit\"}}") == AiErrorKind::kRate);
+    CHECK(AiClassifyError(529, "{\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":"
+                               "\"Overloaded\"}}") == AiErrorKind::kBusy);
+    CHECK(AiClassifyError(429, "{\"error\":{\"message\":\"The model is overloaded due to high demand\"}}") ==
+          AiErrorKind::kBusy);
+    CHECK(AiClassifyError(503, "") == AiErrorKind::kBusy);
+    CHECK(AiClassifyError(402, "{\"error\":{\"message\":\"Insufficient credits\"}}") == AiErrorKind::kQuota);
+    CHECK(AiClassifyError(400, "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":"
+                               "\"Your credit balance is too low to access the Anthropic API.\"}}") ==
+          AiErrorKind::kQuota);
+    CHECK(AiClassifyError(400, "{\"error\":{\"message\":\"model not found\"}}") == AiErrorKind::kOther);
+    CHECK(AiClassifyError(401, "invalid key") == AiErrorKind::kAuth);
+    CHECK(AiClassifyError(0, "Rate limit exceeded: free-models-per-day") == AiErrorKind::kRate);
+    CHECK(AiClassifyError(0, "") == AiErrorKind::kNone);
+    CHECK(AiClassifyError(200, "") == AiErrorKind::kNone);
+    CHECK(AiErrorSwitchable(AiErrorKind::kQuota) && AiErrorSwitchable(AiErrorKind::kBusy));
+    CHECK(!AiErrorSwitchable(AiErrorKind::kAuth) && !AiErrorSwitchable(AiErrorKind::kOther));
+
+    AiSetLanguage("English", "en-US", false);
+    CHECK_EQ(AiSwitchableErrorText(AiVendor::kGemini, AiErrorKind::kQuota),
+             std::string("Gemini's quota is used up - try again later or switch AI."));
+    CHECK(Has(AiErrorText(AiVendor::kGemini, 429, "{\"error\":{\"message\":\"You exceeded your current quota\"}}"),
+              "Gemini's quota is used up"));
+    CHECK(Has(AiErrorText(AiVendor::kClaude, 529, "{\"error\":{\"message\":\"Overloaded\"}}"), "Claude is overloaded"));
+    AiSetLanguage("Vietnamese", "vi-VN", true);
+    CHECK_EQ(AiSwitchableErrorText(AiVendor::kGemini, AiErrorKind::kQuota),
+             std::string("Đã hết hạn mức của Gemini - thử lại sau hoặc đổi AI khác."));
+}
+
+// PLAN 106c: the answer cache's keys, files and index.
+void TestCache() {
+    const std::string k1 = AiCacheKey(AiVendor::kGemini, "m", "sys", "question");
+    CHECK(AiCacheKeyValid(k1));
+    CHECK_EQ(k1, AiCacheKey(AiVendor::kGemini, "m", "sys", "question"));
+    CHECK(k1 != AiCacheKey(AiVendor::kChatGpt, "m", "sys", "question"));
+    CHECK(k1 != AiCacheKey(AiVendor::kGemini, "m2", "sys", "question"));
+    CHECK(k1 != AiCacheKey(AiVendor::kGemini, "m", "sys2", "question"));
+    CHECK(k1 != AiCacheKey(AiVendor::kGemini, "m", "sys", "question2"));
+    CHECK(AiCacheKey(AiVendor::kGemini, "ab", "c", "q") != AiCacheKey(AiVendor::kGemini, "a", "bc", "q"));
+    CHECK(!AiCacheKeyValid("../../etc/passwd"));
+    CHECK(!AiCacheKeyValid("0123456789ABCDEF"));
+
+    AiCachedAnswer a{"Gemini", "gemini-flash\nlite", "Dòng 1\nDòng 2"};
+    AiCachedAnswer b;
+    CHECK(AiCacheDecode(AiCacheEncode(a), &b));
+    CHECK(b.vendor == "Gemini" && b.model == "gemini-flash lite" && b.text == a.text);
+    CHECK(!AiCacheDecode("garbage", &b));
+    CHECK(!AiCacheDecode("AIC1\nGemini\nm\n", &b));
+
+    AiCacheIndex idx(3, 100);
+    const auto key = [](int i) { return AiCacheKey(AiVendor::kGemini, "m", "s", std::to_string(i)); };
+    CHECK(idx.Add(key(1), 10).empty());
+    CHECK(idx.Add(key(2), 10).empty());
+    CHECK(idx.Add(key(3), 10).empty());
+    CHECK(idx.Touch(key(1)));  // 1 is newest now
+    std::vector<std::string> dropped = idx.Add(key(4), 10);
+    CHECK(dropped.size() == 1 && dropped[0] == key(2));
+    CHECK(idx.Has(key(1)) && !idx.Has(key(2)) && idx.Count() == 3);
+    dropped = idx.Add(key(5), 85);  // over 100 bytes: the oldest go until it fits
+    CHECK(dropped.size() == 2 && dropped[0] == key(3) && dropped[1] == key(1));
+    CHECK(idx.Count() == 2 && idx.Bytes() == 95);
+    dropped = idx.Add(key(6), 500);  // alone over the size: kept, the rest dropped
+    CHECK(idx.Count() == 1 && idx.Has(key(6)));
+    CHECK(idx.Add("bad", 1).empty() && !idx.Has("bad"));
+
+    AiCacheIndex back;
+    back.Parse(idx.Serialize() + "junk line\n" + key(7) + " 12\r\n" + key(7) + " 13\nzz 1\n");
+    CHECK(back.Count() == 2 && back.Has(key(6)) && back.Has(key(7)) && back.Bytes() == 513);
+    back.Remove(key(6));
+    CHECK(back.Count() == 1 && !back.Touch(key(6)));
+}
+
+// PLAN 105: typed tasks asked of xiaozhi.
+void TestXiaozhiAsk() {
+    AiSetLanguage("Vietnamese", "vi-VN", true);
+    CHECK(!AiXiaozhiTaskSupported(static_cast<int>(AiTask::kRecap)));
+    CHECK(AiXiaozhiTaskSupported(static_cast<int>(AiTask::kExplain)));
+    AiXiaozhiAsk ask;
+    ask.task = static_cast<int>(AiTask::kExplain);
+    ask.title = "Le Petit Prince";
+    ask.selection = "On ne voit bien qu'avec le coeur.";
+    std::string t = AiXiaozhiTaskText(ask);
+    CHECK(Has(t, "qu'avec le coeur") && Has(t, "Answer in Vietnamese") && Has(t, "no greeting"));
+    CHECK(!Has(t, "get_selection"));
+    ask.selection = std::string(kAiXiaozhiInlineBytes + 10, 'a');
+    t = AiXiaozhiTaskText(ask);
+    CHECK(Has(t, "self.reader.get_selection") && !Has(t, "aaaaaaaaaa"));
+    ask.task = static_cast<int>(AiTask::kTranslate);
+    ask.selection.clear();
+    t = AiXiaozhiTaskText(ask);
+    CHECK(Has(t, "self.reader.get_current_page") && Has(t, "into Vietnamese"));
+    ask.task = static_cast<int>(AiTask::kAskPage);
+    ask.question = "Why is the fox sad?";
+    CHECK(Has(AiXiaozhiTaskText(ask), "Why is the fox sad?"));
+    ask.task = static_cast<int>(AiTask::kMeaning);
+    ask.selection = "apprivoiser";
+    ask.sentence = "Il faut m'apprivoiser.";
+    t = AiXiaozhiTaskText(ask);
+    CHECK(Has(t, "\"apprivoiser\"") && Has(t, "Il faut m'apprivoiser."));
+    ask.task = static_cast<int>(AiTask::kVocabulary);
+    CHECK(Has(AiXiaozhiTaskText(ask), "get_current_page"));
+}
+
 int main() {
     TestLanguage();  // leaves Vietnamese on, as the checks below expect
     TestReader();    // so does this
@@ -583,6 +763,10 @@ int main() {
     TestToolText();
     TestXiaozhi();
     TestLive();
+    TestCustom();
+    TestErrorKinds();
+    TestCache();
+    TestXiaozhiAsk();
     printf("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

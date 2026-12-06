@@ -286,3 +286,59 @@ std::string AiVocabularyPrompt(const AiReadingPlace& place, const std::string& p
     out += "\nThe page:\n" + Quoted(AiHead(Trim(page_text), kPageBytes * 2)) + "\n";
     return out;
 }
+
+// ---- Ask AI through xiaozhi ---------------------------------------------------------------
+
+bool AiXiaozhiTaskSupported(const int task) { return static_cast<AiTask>(task) != AiTask::kRecap; }
+
+std::string AiXiaozhiTaskText(const AiXiaozhiAsk& ask) {
+    const std::string& lang = AiLanguageName();
+    const std::string book = ask.title.empty() ? std::string("the book I am reading") : "the book \"" + ask.title + "\"";
+    const std::string sel = Trim(ask.selection);
+    const bool inline_sel = !sel.empty() && sel.size() <= kAiXiaozhiInlineBytes;
+    const std::string passage = inline_sel ? "this passage from " + book + ": \"" + sel + "\""
+                                           : "the passage I selected in " + book +
+                                                 " (read it with the tool self.reader.get_selection)";
+    const char* kPage = " (read it with the tool self.reader.get_current_page; use only that page's text)";
+    std::string out;
+    switch (static_cast<AiTask>(ask.task)) {
+    case AiTask::kExplain:
+        out = "Explain " + passage + ": its meaning, the difficult words or ideas, and context where it helps.";
+        break;
+    case AiTask::kTranslate:
+        if (sel.empty()) {
+            out = "Translate the page I am reading into " + lang + std::string(kPage) +
+                  ". Give only the translation, all of it, keeping the meaning and the tone.";
+        } else {
+            out = "Translate " + passage + " into " + lang + ". Give only the translation, keeping the meaning and "
+                  "the tone.";
+        }
+        break;
+    case AiTask::kWhoWhat:
+        out = "In " + book + ", who or what is \"" + AiHead(sel, kSelectionBytes) +
+              "\"? Say what it is and its role as far as the book has shown up to my page" + std::string(kPage) +
+              ". No spoilers: nothing from later in the book.";
+        break;
+    case AiTask::kMeaning: {
+        const std::string s = AiHead(Trim(ask.sentence), kAiXiaozhiInlineBytes);
+        out = "What does \"" + AiHead(sel, kSelectionBytes) + "\" mean" +
+              (s.empty() ? std::string(" here") : " in this sentence: \"" + s + "\"") +
+              "? Give its meaning in this sentence only, its pronunciation, its part of speech and one short example.";
+        break;
+    }
+    case AiTask::kAskPage:
+        out = "About the page I am reading in " + book + std::string(kPage) + ": " + AiHead(Trim(ask.question), 600) +
+              " Keep to what the book has shown up to this page (no spoilers).";
+        break;
+    case AiTask::kVocabulary:
+        out = "List the harder words on the page I am reading in " + book + std::string(kPage) +
+              ", one line each: the word, a dash, its short meaning in " + lang + ". At most 15 words.";
+        break;
+    default:
+        out = AiHead(Trim(ask.question.empty() ? sel : ask.question), 600);
+        break;
+    }
+    out += " Answer in " + lang + ". This answer is read on a screen: no greeting, do not introduce yourself, start "
+           "with the answer, no emoji, and do not ask me anything back.";
+    return out;
+}

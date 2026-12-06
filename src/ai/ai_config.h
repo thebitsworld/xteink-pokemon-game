@@ -59,6 +59,19 @@ public:
     bool ReadAloud() const;
     void SetReadAloud(bool on);
 
+    /**
+     * Whose voice reads answers aloud (PLAN 106a): kAuto (the reader's own read-aloud voices when they are on the
+     * card, else the AI service's), kReader (offline, no API call), kService (the vendor's text to speech).
+     */
+    enum class AnswerVoice : uint8_t { kAuto, kReader, kService, kCount };
+    AnswerVoice GetAnswerVoice() const;
+    void SetAnswerVoice(AnswerVoice v);
+
+    /** The OpenAI-compatible service (kCustom): its Chat Completions base URL ("" = none set). */
+    std::string CustomUrl() const;
+    /** Saved after AiCleanBaseUrl; false (nothing changed) if it is not an http(s) URL. "" clears it. */
+    bool SetCustomUrl(const std::string& url);
+
     /** The language the assistant is spoken to and answers in, a UI language code ("vi", "en"...); "" = the menus'. */
     std::string Language() const;
     void SetLanguage(const std::string& code);
@@ -99,6 +112,8 @@ private:
     int claude_voice_ = 0;
     int efforts_[static_cast<int>(AiVendor::kCount)] = {};
     bool read_aloud_ = false;
+    int answer_voice_ = 0;
+    std::string custom_url_;
     std::string language_;
     bool activated_ = false;
     int version_ = 0;

@@ -54,3 +54,25 @@ std::string AiAskPagePrompt(const AiReadingPlace& place, const std::string& ques
                             const std::string& chapter_before);
 /** "Vocabulary on this page": the page's harder words, one "word - meaning" line each. */
 std::string AiVocabularyPrompt(const AiReadingPlace& place, const std::string& page_text);
+
+// ---- Ask AI through xiaozhi (PLAN 105) ----------------------------------------------------
+
+/**
+ * A reader task asked of xiaozhi: one short message given as if it was heard (XzDetect). xiaozhi takes no system
+ * prompt from the device and its words are spoken, so the message carries the rules (the language, written for a
+ * screen, no greeting) and only a short passage; the page itself the server reads with the reader's MCP tools
+ * (self.reader.get_current_page, self.reader.get_selection), which the typed-question session answers itself.
+ */
+struct AiXiaozhiAsk {
+    int task = 0;              // AiTask
+    std::string title;         // the book
+    std::string selection;     // the passage (passage tasks)
+    std::string sentence;      // "Meaning in this sentence": the sentence around it
+    std::string question;      // "Ask about this page": the reader's words
+};
+/** Passages up to this many bytes go in the message itself; longer ones are read with get_selection. */
+constexpr size_t kAiXiaozhiInlineBytes = 600;
+/** The tasks xiaozhi can do: all but the recap (it needs whole chapters, far more than a tool answer holds). */
+bool AiXiaozhiTaskSupported(int task);
+/** The message for `ask` (English, asking for the answer in the UI language). */
+std::string AiXiaozhiTaskText(const AiXiaozhiAsk& ask);

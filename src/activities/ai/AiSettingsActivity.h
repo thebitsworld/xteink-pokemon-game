@@ -29,8 +29,21 @@ class AiSettingsActivity final : public Activity {
   void render(RenderLock&&) override;
 
  private:
-  using UiApp = freeink::ui::FreeInkApp<16, 4>;
-  enum class RowKind : uint8_t { Vendor, Model, Effort, ReadAloud, VoiceVendor, VoiceModel, Language, AddKeys, Key, Refresh };
+  using UiApp = freeink::ui::FreeInkApp<24, 4>;
+  enum class RowKind : uint8_t {
+    Vendor,
+    Model,
+    Effort,
+    ReadAloud,
+    AnswerVoice,
+    VoiceVendor,
+    VoiceModel,
+    Language,
+    AddKeys,
+    CustomService,
+    Key,
+    Refresh
+  };
   struct Row {
     RowKind kind;
     uint8_t vendor;  // Key rows: the AiVendor
@@ -64,6 +77,7 @@ class AiSettingsActivity final : public Activity {
   void pickVoiceVendor();
   void pickVoiceModel();
   void pickLanguage();
+  void pickCustomService();
   void askRemoveKey(uint8_t vendor);
   void startRefresh();
   void endRefresh();

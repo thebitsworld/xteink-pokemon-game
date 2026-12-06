@@ -9824,6 +9824,11 @@ void EpubReaderActivity::askAi(const int task, const std::string& selection, con
   const AiTask aiTask = static_cast<AiTask>(task);
   std::string prompt;
   AiAnswerNote note;
+  // What xiaozhi reads with its tools instead of the long question (PLAN 105).
+  AiTaskContext context;
+  context.task = task;
+  context.selection = selection;
+  context.question = question;
   bool noText = false;
   {
     RenderLock lock(*this);
@@ -9859,6 +9864,7 @@ void EpubReaderActivity::askAi(const int task, const std::string& selection, con
         std::string sentence = AiSentenceAround(pageText, selection);
         if (sentence.empty()) sentence = AiHead(pageText, 1500);
         prompt = AiMeaningPrompt(place, selection, sentence);
+        context.sentence = sentence;
         break;
       }
       case AiTask::kAskPage: {
@@ -9885,6 +9891,10 @@ void EpubReaderActivity::askAi(const int task, const std::string& selection, con
     note.author = place.author;
     note.chapter = place.chapter;
     note.page = page + 1;
+    context.title = place.title;
+    context.chapter = place.chapter;
+    context.page = page + 1;
+    if (aiTask != AiTask::kRecap) context.pageText = sectionPageText(page);
     note.path = epub ? epub->getPath() : std::string();
     note.spine = currentSpineIndex;
     note.pageCount = section ? section->pageCount : 0;
@@ -9905,7 +9915,8 @@ void EpubReaderActivity::askAi(const int task, const std::string& selection, con
   }
   pauseReadingPaceTimer("ask_ai");
   auto answer =
-      makeUniqueNoThrow<AiAnswerActivity>(renderer, mappedInput, tr(STR_ASK_AI), std::move(prompt), std::move(note));
+      makeUniqueNoThrow<AiAnswerActivity>(renderer, mappedInput, tr(STR_ASK_AI), std::move(prompt), std::move(note),
+                                          std::move(context));
   if (!answer) {
     resumeReadingPaceTimer("ask_ai_alloc_failed");
     requestUpdate();

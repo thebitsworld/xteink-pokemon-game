@@ -16,6 +16,9 @@
 #include "ai/ai_net.h"
 #include "ai/ai_provider.h"
 #include "ai/ai_setup.h"
+#if CROSSINK_TTS
+#include "ai/ai_local_voice.h"
+#endif
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
@@ -26,7 +29,15 @@ namespace fui = freeink::ui;
 
 namespace {
 constexpr fui::ActionId ACTION_ROW = 1;
-constexpr AiVendor kTextVendors[] = {AiVendor::kGemini, AiVendor::kChatGpt, AiVendor::kClaude};
+// The vendors with a key (the custom one: an OpenAI-compatible service, PLAN 106d).
+constexpr AiVendor kTextVendors[] = {AiVendor::kGemini, AiVendor::kChatGpt, AiVendor::kClaude, AiVendor::kCustom};
+// Who may answer typed questions: those, and xiaozhi where it can (PLAN 105, the Plus).
+#if CROSSINK_AI_VOICE
+constexpr AiVendor kAnswerVendors[] = {AiVendor::kGemini, AiVendor::kChatGpt, AiVendor::kClaude, AiVendor::kCustom,
+                                       AiVendor::kXiaozhi};
+#else
+constexpr AiVendor kAnswerVendors[] = {AiVendor::kGemini, AiVendor::kChatGpt, AiVendor::kClaude, AiVendor::kCustom};
+#endif
 std::atomic<int> g_refreshing{0};
 bool refreshRunning() { return g_refreshing.load() > 0; }
 }  // namespace
@@ -87,9 +98,9 @@ void AiSettingsActivity::rebuildRows() {
     return;
   }
   const AiVendor vendor = cfg.TextProvider();
-  const bool usable = vendor != AiVendor::kXiaozhi;
-  add(RowKind::Vendor, 0, tr(STR_AI_ANSWERED_BY), usable ? AiVendorName(vendor) : tr(STR_AI_NO_KEY));
-  if (usable) {
+  const bool keyed = vendor != AiVendor::kXiaozhi;
+  add(RowKind::Vendor, 0, tr(STR_AI_ANSWERED_BY), AiCanAnswerText(vendor) ? AiVendorName(vendor) : tr(STR_AI_NO_KEY));
+  if (keyed) {
     add(RowKind::Model, 0, tr(STR_AI_MODEL), cfg.Model(vendor));
     if (AiTakesEffort(vendor, cfg.Model(vendor))) add(RowKind::Effort, 0, tr(STR_AI_THINKING), AiEffortName(cfg.Effort(vendor)));
   }
@@ -100,10 +111,30 @@ void AiSettingsActivity::rebuildRows() {
     return;
   }
   if (AiCanSpeak()) {
-    // Read with the answering vendor's voice; Claude borrows Gemini's or ChatGPT's (a key for one of them is needed).
-    const bool canVoice = AiSpeakerFor(vendor) != AiVendor::kCount;
+    // Read with the reader's own voices (offline, PLAN 106a) or the answering vendor's; Claude borrows Gemini's or
+    // ChatGPT's (a key for one of them is needed).
+    const bool serviceVoice = AiSpeakerFor(vendor) != AiVendor::kCount;
+#if CROSSINK_TTS
+    const bool readerVoice = AiLocalVoice::voicesPresent();
+    const bool canVoice = serviceVoice || (readerVoice && cfg.GetAnswerVoice() != AiConfig::AnswerVoice::kService);
     add(RowKind::ReadAloud, 0, tr(STR_AI_READ_ALOUD),
-        !cfg.ReadAloud() ? tr(STR_STATE_OFF) : canVoice ? tr(STR_STATE_ON) : tr(STR_AI_NO_VOICE));
+        !cfg.ReadAloud() ? tr(STR_STATE_OFF) : canVoice ? tr(STR_STATE_ON) : tr(STR_AI_NEEDS_KEY_OR_LOCAL));
+    const char* voice = tr(STR_AI_VOICE_SERVICE);
+    switch (cfg.GetAnswerVoice()) {
+      case AiConfig::AnswerVoice::kAuto:
+        voice = readerVoice ? tr(STR_AI_VOICE_AUTO_READER) : tr(STR_AI_VOICE_AUTO_SERVICE);
+        break;
+      case AiConfig::AnswerVoice::kReader:
+        voice = tr(STR_AI_VOICE_READER);
+        break;
+      default:
+        break;
+    }
+    add(RowKind::AnswerVoice, 0, tr(STR_AI_ANSWER_VOICE), voice);
+#else
+    add(RowKind::ReadAloud, 0, tr(STR_AI_READ_ALOUD),
+        !cfg.ReadAloud() ? tr(STR_STATE_OFF) : serviceVoice ? tr(STR_STATE_ON) : tr(STR_AI_NO_VOICE));
+#endif
   }
 #if CROSSINK_AI_VOICE
   add(RowKind::VoiceVendor, 0, tr(STR_AI_ASSISTANT), AiVendorName(cfg.Provider()));
@@ -112,6 +143,10 @@ void AiSettingsActivity::rebuildRows() {
   add(RowKind::Language, 0, tr(STR_AI_LANGUAGE),
       language.empty() ? tr(STR_AI_LANGUAGE_MENUS) : aiLanguageNameOf(language));
   add(RowKind::AddKeys, 0, tr(STR_AI_ADD_KEYS), "");
+  {
+    const std::string url = cfg.CustomUrl();
+    add(RowKind::CustomService, 0, tr(STR_AI_CUSTOM_SERVICE), url.empty() ? tr(STR_AI_NOT_SET) : url);
+  }
   for (const AiVendor v : kTextVendors) {
     char label[48];
     std::snprintf(label, sizeof(label), tr(STR_AI_KEY_OF), AiVendorName(v));
@@ -135,11 +170,17 @@ void AiSettingsActivity::pickVendor() {
   std::vector<std::string> options;
   uint8_t current = 0;
   const AiVendor now = AiConfig::Get().TextProvider();
-  for (size_t i = 0; i < std::size(kTextVendors); ++i) {
-    std::string name = AiVendorName(kTextVendors[i]);
-    if (!AiConfig::Get().HasKey(kTextVendors[i])) name += std::string(" (") + tr(STR_AI_NO_KEY) + ")";
+  for (size_t i = 0; i < std::size(kAnswerVendors); ++i) {
+    const AiVendor v = kAnswerVendors[i];
+    std::string name = v == AiVendor::kCustom && AiConfig::Get().CustomUrl().empty() ? tr(STR_AI_CUSTOM_SERVICE)
+                                                                                      : AiVendorName(v);
+    if (v == AiVendor::kXiaozhi) {
+      name += std::string(" (") + tr(STR_AI_FREE) + ")";
+    } else if (!AiConfig::Get().HasKey(v)) {
+      name += std::string(" (") + tr(STR_AI_NO_KEY) + ")";
+    }
     options.push_back(std::move(name));
-    if (kTextVendors[i] == now) current = static_cast<uint8_t>(i);
+    if (v == now) current = static_cast<uint8_t>(i);
   }
   startActivityForResult(std::make_unique<OptionSelectionActivity>(renderer, mappedInput, "AiVendor",
                                                                    StrId::STR_AI_ANSWERED_BY, std::move(options),
@@ -147,7 +188,9 @@ void AiSettingsActivity::pickVendor() {
                          [this](const ActivityResult& result) {
                            if (!result.isCancelled) {
                              const auto index = std::get<OptionSelectionResult>(result.data).index;
-                             if (index < std::size(kTextVendors)) AiConfig::Get().SetTextProvider(kTextVendors[index]);
+                             if (index < std::size(kAnswerVendors)) {
+                               AiConfig::Get().SetTextProvider(kAnswerVendors[index]);
+                             }
                            }
                            rebuildRows();
                            requestUpdate();
@@ -186,7 +229,9 @@ void AiSettingsActivity::pickVoiceModel() {
 
 void AiSettingsActivity::pickModel(const AiVendor vendor) {
   std::vector<std::string> models = AiConfig::Get().ModelList(vendor, false);
-  if (models.empty()) models = AiModelChoices(vendor);
+  if (models.empty()) {
+    models = vendor == AiVendor::kCustom ? AiCustomModelChoices(AiConfig::Get().CustomUrl()) : AiModelChoices(vendor);
+  }
   const std::string current = AiConfig::Get().Model(vendor);
   uint8_t selected = 0;
   bool found = false;
@@ -196,10 +241,12 @@ void AiSettingsActivity::pickModel(const AiVendor vendor) {
       found = true;
     }
   }
-  if (!found) {
+  if (!found && !current.empty()) {
     models.insert(models.begin(), current);
     selected = 0;
   }
+  // An unknown service with no list yet: "Update the model list" first (or type the model on the key page).
+  if (models.empty()) return;
   if (models.size() > 250) models.resize(250);
   auto shared = std::make_shared<std::vector<std::string>>(models);
   startActivityForResult(std::make_unique<OptionSelectionActivity>(renderer, mappedInput, "AiModel", StrId::STR_AI_MODEL,
@@ -260,6 +307,45 @@ void AiSettingsActivity::pickLanguage() {
                                                              ? std::string()
                                                              : std::string(aiLanguageCode(index - 1)));
                              aiPrepare();
+                           }
+                           rebuildRows();
+                           requestUpdate();
+                         });
+}
+
+// The OpenAI-compatible service (PLAN 106d): one of the presets (Groq, OpenRouter, Cerebras), or none. Another
+// address is typed on the key page (Add keys from a phone).
+void AiSettingsActivity::pickCustomService() {
+  const auto& presets = AiCustomPresets();
+  std::vector<std::string> options;
+  const std::string url = AiConfig::Get().CustomUrl();
+  uint8_t selected = 0xFF;
+  for (size_t i = 0; i < presets.size(); ++i) {
+    options.push_back(presets[i].name);
+    if (url == presets[i].base_url) selected = static_cast<uint8_t>(i);
+  }
+  if (!url.empty() && selected == 0xFF) {
+    options.push_back(url);  // the address typed on the key page
+    selected = static_cast<uint8_t>(options.size() - 1);
+  }
+  const size_t noneIndex = options.size();
+  options.push_back(tr(STR_AI_NOT_SET));
+  if (url.empty()) selected = static_cast<uint8_t>(noneIndex);
+  startActivityForResult(std::make_unique<OptionSelectionActivity>(renderer, mappedInput, "AiCustom",
+                                                                   StrId::STR_AI_CUSTOM_SERVICE, std::move(options),
+                                                                   selected, false, true),
+                         [this, noneIndex](const ActivityResult& result) {
+                           if (!result.isCancelled) {
+                             const size_t index = std::get<OptionSelectionResult>(result.data).index;
+                             const auto& list = AiCustomPresets();
+                             if (index < list.size()) {
+                               if (AiConfig::Get().CustomUrl() != list[index].base_url) {
+                                 AiConfig::Get().SetCustomUrl(list[index].base_url);
+                                 AiConfig::Get().SetModel(AiVendor::kCustom, "");  // the preset's first model
+                               }
+                             } else if (index == noneIndex) {
+                               AiConfig::Get().SetCustomUrl("");
+                             }
                            }
                            rebuildRows();
                            requestUpdate();
@@ -340,6 +426,15 @@ void AiSettingsActivity::activate(const Row& row) {
     case RowKind::ReadAloud:
       AiConfig::Get().SetReadAloud(!AiConfig::Get().ReadAloud());
       break;
+    case RowKind::AnswerVoice: {
+      const int next = (static_cast<int>(AiConfig::Get().GetAnswerVoice()) + 1) %
+                       static_cast<int>(AiConfig::AnswerVoice::kCount);
+      AiConfig::Get().SetAnswerVoice(static_cast<AiConfig::AnswerVoice>(next));
+      break;
+    }
+    case RowKind::CustomService:
+      pickCustomService();
+      return;
     case RowKind::VoiceVendor:
       pickVoiceVendor();
       return;

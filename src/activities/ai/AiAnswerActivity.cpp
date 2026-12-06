@@ -3,11 +3,14 @@
 #if CROSSINK_AI
 
 #include <I18n.h>
+#include <ai_reader.h>
 
 #include <algorithm>
+#include <cstdio>
 
 #include "AiSettingsActivity.h"
 #include "BluetoothInput.h"
+#include "ai/ai_answer_cache.h"
 #include "ai/ai_config.h"
 #include "ai/ai_net.h"
 #include "ai/ai_setup.h"
@@ -26,7 +29,8 @@ namespace {
 // While the answer streams the page is redrawn at most this often (an e-ink refresh per token would flicker).
 constexpr uint32_t kStreamRedrawMs = 1000;
 
-// A held Confirm changes who answers (a short press saves the answer to the notes).
+// A held Confirm runs the action ("Ask again", "Ask Claude") or else changes who answers (a short press saves the
+// answer to the notes).
 constexpr unsigned long kChangeAiHoldMs = 700;
 // A saved answer may be long (a recap): more than a highlight's 2000 bytes.
 constexpr size_t kNoteMaxBytes = 8000;
@@ -47,14 +51,19 @@ size_t lastSentenceEnd(const std::string& text) {
   }
   return 0;
 }
+
+bool inRect(const Rect& r, const int x, const int y, const int slop) {
+  return r.width > 0 && x >= r.x - slop && x < r.x + r.width + slop && y >= r.y - slop && y < r.y + r.height + slop;
+}
 }  // namespace
 
 AiAnswerActivity::AiAnswerActivity(GfxRenderer& renderer, MappedInputManager& input, std::string title,
-                                   std::string question, AiAnswerNote note)
+                                   std::string question, AiAnswerNote note, AiTaskContext context)
     : Activity("AiAnswer", renderer, input),
       title(std::move(title)),
       question(std::move(question)),
-      note(std::move(note)) {}
+      note(std::move(note)),
+      context(std::move(context)) {}
 
 void AiAnswerActivity::onEnter() {
   Activity::onEnter();
@@ -64,14 +73,79 @@ void AiAnswerActivity::onEnter() {
   startJob();
 }
 
-// Asks the question (again, after "Change AI") with the AI chosen now. The question is kept for that.
-void AiAnswerActivity::startJob() {
+bool AiAnswerActivity::preventAutoSleep() { return (job && !doneSeen) || speakingNow(); }
+
+bool AiAnswerActivity::speakingNow() const {
+#if CROSSINK_TTS
+  if (localVoice.speaking()) return true;
+#endif
+  return job && job->Get().speaking;
+}
+
+void AiAnswerActivity::stopSpeaking() {
+#if CROSSINK_TTS
+  localVoice.stop();
+  localVoice = AiLocalVoice();
+#endif
+}
+
+// Who reads the answer aloud (PLAN 106a): the reader's own voices (no API call) or the AI service's text to speech,
+// by Settings > System > AI > Answer voice; the reader's when its voices are on the card and the choice is Automatic.
+void AiAnswerActivity::chooseSpeak(const AiVendor vendor) {
+  speak = Speak::None;
+  voiceNote.clear();
+  if (!AiConfig::Get().ReadAloud() || !AiCanSpeak()) return;
+  const bool service = AiSpeakerFor(vendor) != AiVendor::kCount;
+#if CROSSINK_TTS
+  const AiConfig::AnswerVoice pref = AiConfig::Get().GetAnswerVoice();
+  if (pref != AiConfig::AnswerVoice::kService) {
+    if (AiLocalVoice::voicesPresent()) {
+      speak = Speak::Reader;
+    } else if (pref == AiConfig::AnswerVoice::kReader) {
+      voiceNote = AiLocalVoice::missingText();
+      if (service) voiceNote += std::string(" ") + AiText("The AI service's voice reads it instead.",
+                                                          "Giọng của dịch vụ AI đọc thay.");
+    }
+  }
+  if (speak == Speak::None && service) speak = Speak::Service;
+  // A spoken answer takes the speaker: the book's read aloud ends first (they never play together).
+  if (speak != Speak::None) READ_ALOUD.stop();
+#else
+  if (service) speak = Speak::Service;
+#endif
+}
+
+// The answer kept on the card for this question and AI, shown without a network call (PLAN 106c).
+bool AiAnswerActivity::showCached() {
+  AiCachedAnswer cached;
+  if (cacheKey.empty() || !aicache::load(cacheKey, &cached)) return false;
+  fromCache = true;
+  doneSeen = true;
+  answer = cached.text;
+  footer = std::string(tr(STR_AI_SAVED_ANSWER)) + " \xC2\xB7 " + cached.vendor +
+           (cached.model.empty() ? std::string() : " \xC2\xB7 " + cached.model);
+  action = Action::AskAgain;
+  actionLabel = tr(STR_AI_ASK_AGAIN);
+  chooseSpeak(askedVendor);
+#if CROSSINK_TTS
+  if (speak == Speak::Reader) localVoice.feed(answer, true);
+#endif
+  // The service's voice would cost a request per sentence: a kept answer is read only by the reader's voices.
+  if (speak == Speak::Service) speak = Speak::None;
+  {
+    RenderLock lock;
+    setText(voiceNote.empty() ? answer : answer + "\n\n" + voiceNote);
+  }
+  requestUpdate();
+  return true;
+}
+
+// Asks the question (again, after "Change AI" or an action) with the AI chosen now, or `vendorOverride` for this
+// answer only ("Ask Claude" after Gemini's quota ran out). The question is kept for that.
+void AiAnswerActivity::startJob(const bool bypassCache, const AiVendor vendorOverride) {
   if (job) job->Cancel();
   job.reset();
-#if CROSSINK_TTS
-  // A spoken answer takes the speaker: the book's read aloud ends first (they never play together).
-  if (AiConfig::Get().ReadAloud()) READ_ALOUD.stop();
-#endif
+  stopSpeaking();
   doneSeen = false;
   answer.clear();
   saved = false;
@@ -80,14 +154,27 @@ void AiAnswerActivity::startJob() {
   shownComplete = false;
   page = 0;
   starts.assign(1, 0);
-  const AiVendor vendor = AiConfig::Get().TextProvider();
+  action = Action::None;
+  actionLabel.clear();
+  fromCache = false;
+  AiConfig& cfg = AiConfig::Get();
+  const AiVendor vendor = vendorOverride != AiVendor::kCount ? vendorOverride : cfg.TextProvider();
+  askedVendor = vendor;
+  askedModel = vendor == AiVendor::kXiaozhi ? std::string() : cfg.Model(vendor);
   picked = aiPickSummary(false);
-  footer = std::string(tr(STR_AI_ANSWERED_BY)) + " " + picked;
+  footer = std::string(tr(STR_AI_ANSWERED_BY)) + " " +
+           (vendorOverride != AiVendor::kCount
+                ? std::string(AiVendorName(vendor)) + (askedModel.empty() ? "" : " \xC2\xB7 " + askedModel)
+                : picked);
+  cacheKey = AiCacheKey(vendor, askedModel, AiSystemPrompt(), question);
+  if (!bypassCache && showCached()) return;
 
+  chooseSpeak(vendor);
   std::string why = AiWifiBegin(&wifiStarted);
   if (why.empty()) {
     const std::vector<AiMessage> messages = {{true, question}};
-    job = AiTextJob::Start(vendor, AiSystemPrompt(), messages, AiConfig::Get().ReadAloud(), &why);
+    job = AiTextJob::Start(vendor, AiSystemPrompt(), messages, speak == Speak::Service, &why,
+                           context.task >= 0 ? &context : nullptr);
   }
   {
     RenderLock lock;
@@ -99,6 +186,36 @@ void AiAnswerActivity::startJob() {
     }
   }
   requestUpdate();
+}
+
+// After a used-up quota, a rate limit or an overload: the next AI that can answer, offered as "Ask <it>" (PLAN 106b).
+void AiAnswerActivity::offerOtherVendor(const AiVendor failed) {
+  static constexpr AiVendor kOrder[] = {AiVendor::kGemini, AiVendor::kChatGpt, AiVendor::kClaude, AiVendor::kCustom,
+                                        AiVendor::kXiaozhi};
+  for (const AiVendor v : kOrder) {
+    if (v == failed) continue;
+    if (v == AiVendor::kXiaozhi && (context.task < 0 || !AiXiaozhiTaskSupported(context.task))) continue;
+    if (!AiCanAnswerText(v)) continue;
+    otherVendor = v;
+    action = Action::AskOther;
+    char label[64];
+    std::snprintf(label, sizeof(label), tr(STR_AI_ASK_OTHER), AiVendorName(v));
+    actionLabel = label;
+    return;
+  }
+}
+
+void AiAnswerActivity::runAction() {
+  switch (action) {
+    case Action::AskAgain:
+      startJob(true);
+      break;
+    case Action::AskOther:
+      startJob(false, otherVendor);
+      break;
+    case Action::None:
+      break;
+  }
 }
 
 void AiAnswerActivity::openPicker() {
@@ -139,6 +256,7 @@ void AiAnswerActivity::saveNote() {
 void AiAnswerActivity::onExit() {
   if (job) job->Cancel();
   job.reset();
+  stopSpeaking();
   if (wifiStarted) AiWifiDown();
   wifiStarted = false;
   bt::resumeAfterWifi(&AiTextJob::AnyRunning);
@@ -158,8 +276,7 @@ void AiAnswerActivity::layout() {
   const auto& metrics = theme.getMetrics();
   const Rect safe = theme.getScreenSafeArea(renderer, !mappedInput.hasTouch(), false);
   header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  const int footerH = renderer.getLineHeight(SMALL_FONT_ID) + metrics.verticalSpacing +
-                      (note.title.empty() ? 0 : 2 * kSavePadY);
+  const int footerH = renderer.getLineHeight(SMALL_FONT_ID) + metrics.verticalSpacing + 2 * kSavePadY;
   const int bottom = safe.y + safe.height - metrics.buttonHintsHeight - footerH;
   body = Rect{safe.x + metrics.contentSidePadding, header.y + header.height + metrics.verticalSpacing,
               std::max(1, safe.width - 2 * metrics.contentSidePadding),
@@ -214,18 +331,26 @@ void AiAnswerActivity::turn(const int direction) {
 }
 
 void AiAnswerActivity::loop() {
+#if CROSSINK_TTS
+  localVoice.tick();
+#endif
   if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
       TouchHeaderBackButton::wasTapped(mappedInput, header)) {
     finish();
     return;
   }
-  // "Answered by Gemini · ... ›" (a tap) or a held Confirm: change who answers, then ask again. "Save" (a tap) or
-  // Confirm: the answer into the book's notes. Without a book (no note) Confirm changes the AI, as before.
+  // A held Confirm: the action ("Ask again", "Ask Claude") when there is one, else change who answers. Confirm or
+  // "Save" (a tap): the answer into the book's notes; without a book Confirm runs the action or changes the AI.
+  // "Answered by Gemini · ... ›" (a tap): change who answers, then ask again.
   const bool canSave = !note.title.empty();
-  if (canSave && mappedInput.isPressed(MappedInputManager::Button::Confirm) &&
-      mappedInput.getHeldTime() >= kChangeAiHoldMs && !confirmHoldHandled) {
+  if (mappedInput.isPressed(MappedInputManager::Button::Confirm) && mappedInput.getHeldTime() >= kChangeAiHoldMs &&
+      !confirmHoldHandled) {
     confirmHoldHandled = true;
-    openPicker();
+    if (action != Action::None) {
+      runAction();
+    } else {
+      openPicker();
+    }
     return;
   }
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
@@ -234,6 +359,9 @@ void AiAnswerActivity::loop() {
     } else if (canSave) {
       saveNote();
       return;
+    } else if (action != Action::None) {
+      runAction();
+      return;
     } else {
       openPicker();
       return;
@@ -241,9 +369,12 @@ void AiAnswerActivity::loop() {
   }
   int tx = 0, ty = 0;
   if (mappedInput.wasScreenTapped(tx, ty)) {
-    if (canSave && ty >= saveRect.y - 8 && ty < saveRect.y + saveRect.height + 8 && tx >= saveRect.x - 8 &&
-        tx < saveRect.x + saveRect.width + 8) {
+    if (canSave && inRect(saveRect, tx, ty, 8)) {
       saveNote();
+      return;
+    }
+    if (action != Action::None && inRect(actionRect, tx, ty, 8)) {
+      runAction();
       return;
     }
     if (ty >= footerRect.y - 8 && ty < footerRect.y + footerRect.height + 8 && tx >= footerRect.x &&
@@ -258,6 +389,13 @@ void AiAnswerActivity::loop() {
     const uint32_t now = millis();
     const bool done = snap.phase == AiTextJob::Phase::Done;
     const bool complete = done || snap.textDone;
+#if CROSSINK_TTS
+    // The reader's voice gets each finished sentence at once (it keeps its own queue).
+    if (speak == Speak::Reader) localVoice.feed(snap.text, complete && snap.error.empty());
+    const bool localSpeaking = localVoice.speaking();
+#else
+    const bool localSpeaking = false;
+#endif
     // While it streams, only whole sentences: redraw when another one is finished.
     const size_t shownLen = complete ? snap.text.size() : lastSentenceEnd(snap.text);
     const bool grew = shownLen != shownTextLen || complete != shownComplete || !snap.error.empty();
@@ -265,8 +403,13 @@ void AiAnswerActivity::loop() {
     // and network tasks stall (~0.7 s on the Plus) and the voice breaks. So then redraw at most every 3 s, and only
     // with at least 1 s queued for the speaker (as the voice assistant does); the final page waits for that too,
     // up to 8 s.
-    const bool speaking = snap.speaking;
+    const bool speaking = snap.speaking || localSpeaking;
+#if CROSSINK_TTS
+    const bool speakerAhead =
+        !speaking || (localSpeaking ? !localVoice.bufferBelow(1000) : plusaudio::playPending() >= 16000);
+#else
     const bool speakerAhead = !speaking || plusaudio::playPending() >= 16000;
+#endif
     const uint32_t everyMs = speaking ? 3000 : kStreamRedrawMs;
     const bool drawNow = speaking ? (now - lastDrawMs >= everyMs && (speakerAhead || now - lastDrawMs >= 8000))
                                   : (done || now - lastDrawMs >= everyMs);
@@ -275,21 +418,36 @@ void AiAnswerActivity::loop() {
       shownTextLen = shownLen;
       shownComplete = complete;
       lastDrawMs = now;
-      {
-        RenderLock lock;
-        if (shownLen > 0) {
-          std::string shown = snap.text.substr(0, shownLen);
-          if (!snap.error.empty()) shown += "\n\n" + snap.error;
-          setText(std::move(shown));
-        } else if (!snap.error.empty()) {
-          setText(snap.error);
-        } else {
-          setText(snap.phase == AiTextJob::Phase::Connecting ? tr(STR_AI_CONNECTING) : tr(STR_AI_WAITING));
-        }
-      }
       if (done) {
         doneSeen = true;
-        if (snap.error.empty()) answer = snap.text;
+        if (snap.error.empty()) {
+          answer = snap.text;
+          // Kept on the card: the same question of the same AI is answered from there next time (PLAN 106c).
+          if (!answer.empty()) aicache::save(cacheKey, AiCachedAnswer{AiVendorName(askedVendor), askedModel, answer});
+        } else if (AiErrorSwitchable(snap.errorKind)) {
+          offerOtherVendor(askedVendor);
+        }
+      }
+      {
+        RenderLock lock;
+        std::string shown;
+        if (shownLen > 0) {
+          shown = snap.text.substr(0, shownLen);
+          if (!snap.error.empty()) shown += "\n\n" + snap.error;
+        } else if (!snap.error.empty()) {
+          shown = snap.error;
+        } else {
+          shown = snap.phase == AiTextJob::Phase::Connecting ? tr(STR_AI_CONNECTING) : tr(STR_AI_WAITING);
+        }
+        if (complete) {
+          if (!voiceNote.empty()) shown += "\n\n" + voiceNote;
+#if CROSSINK_TTS
+          if (!localVoice.error().empty()) shown += "\n\n" + localVoice.error();
+#endif
+        }
+        setText(std::move(shown));
+      }
+      if (done) {
         // Wi-Fi is not needed any more: off now, so the reader does not keep it up while the answer is read.
         if (wifiStarted) AiWifiDown();
         wifiStarted = false;
@@ -299,7 +457,7 @@ void AiAnswerActivity::loop() {
   }
 
   // Reading aloud: the volume keys (Up/Down on the Metalio Plus) change the volume, shown in the footer.
-  if (job && plusaudio::available() && job->Get().speaking) {
+  if (plusaudio::available() && speakingNow()) {
     int steps = 0;
     if (mappedInput.wasPressed(MappedInputManager::Button::Up)) steps = 1;
     if (mappedInput.wasPressed(MappedInputManager::Button::Down)) steps = -1;
@@ -333,38 +491,44 @@ void AiAnswerActivity::render(RenderLock&&) {
   // The page and the volume first, then who answered (cut to fit) and "›": a tap changes the AI.
   std::string foot;
   if (page > 0 || nextOffset < text.size()) foot += "(" + std::to_string(page + 1) + ")  ";
-  if (job && plusaudio::available() && job->Get().speaking) {
+  if (plusaudio::available() && speakingNow()) {
     foot += std::string(tr(STR_VOLUME)) + " " + std::to_string(SETTINGS.plusSpeakerVolume) + "%  ";
   }
   foot += footer;
   const bool canSave = !note.title.empty();
   const int smallH = renderer.getLineHeight(SMALL_FONT_ID);
-  const int footY =
-      body.y + body.height + UITheme::getInstance().getMetrics().verticalSpacing + (canSave ? kSavePadY : 0);
-  // "Save" at the right end of the row (inverted once saved), "Answered by ... ›" in what is left.
+  const int footY = body.y + body.height + UITheme::getInstance().getMetrics().verticalSpacing + kSavePadY;
+  // Buttons at the right end of the row: "Save" (inverted once saved), then the action before it; "Answered by ... ›"
+  // in what is left.
   int footW = body.width;
+  int right = body.x + body.width;
   saveRect = Rect{};
+  actionRect = Rect{};
   const char* saveLabel = saved ? tr(STR_AI_SAVED) : tr(STR_AI_SAVE_NOTE);
-  if (canSave) {
-    const int labelW = renderer.getTextWidth(SMALL_FONT_ID, saveLabel);
-    saveRect = Rect{body.x + body.width - labelW - 2 * kSavePadX, footY - kSavePadY, labelW + 2 * kSavePadX,
-                    smallH + 2 * kSavePadY};
-    if (saved) {
-      renderer.fillRect(saveRect.x, saveRect.y, saveRect.width, saveRect.height, true);
+  const auto button = [&](const char* label, const bool inverted) {
+    const int labelW = renderer.getTextWidth(SMALL_FONT_ID, label);
+    const Rect r{right - labelW - 2 * kSavePadX, footY - kSavePadY, labelW + 2 * kSavePadX, smallH + 2 * kSavePadY};
+    if (inverted) {
+      renderer.fillRect(r.x, r.y, r.width, r.height, true);
     } else {
-      renderer.drawRoundedRect(saveRect.x, saveRect.y, saveRect.width, saveRect.height, 2, 6, true);
+      renderer.drawRoundedRect(r.x, r.y, r.width, r.height, 2, 6, true);
     }
-    renderer.drawText(SMALL_FONT_ID, saveRect.x + kSavePadX, footY, saveLabel, !saved);
-    footW -= saveRect.width + 16;
-  }
+    renderer.drawText(SMALL_FONT_ID, r.x + kSavePadX, footY, label, !inverted);
+    right = r.x - 12;
+    footW -= r.width + 12;
+    return r;
+  };
+  if (canSave) saveRect = button(saveLabel, saved);
+  if (action != Action::None && !actionLabel.empty()) actionRect = button(actionLabel.c_str(), false);
+  if (canSave || action != Action::None) footW -= 4;
   const char* arrow = "\xE2\x80\xBA";
   const int arrowW = renderer.getTextWidth(SMALL_FONT_ID, arrow);
   renderer.drawText(SMALL_FONT_ID, body.x, footY,
                     renderer.truncatedText(SMALL_FONT_ID, foot.c_str(), footW - arrowW - 12).c_str());
   renderer.drawText(SMALL_FONT_ID, body.x + footW - arrowW, footY, arrow);
   footerRect = Rect{body.x, footY, footW, smallH};
-  const auto hints = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)),
-                                           canSave ? saveLabel : tr(STR_AI_CHANGE), tr(STR_PREV_PAGE),
+  const char* confirmLabel = canSave ? saveLabel : action != Action::None ? actionLabel.c_str() : tr(STR_AI_CHANGE);
+  const auto hints = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), confirmLabel, tr(STR_PREV_PAGE),
                                            tr(STR_NEXT_PAGE));
   GUI.drawButtonHints(renderer, hints.btn1, hints.btn2, hints.btn3, hints.btn4);
   renderer.displayBuffer();

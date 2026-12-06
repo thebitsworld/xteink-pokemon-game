@@ -20,7 +20,13 @@ constexpr size_t kMaxKey = 300;
 // NVS key names: k<i> key, m<i> model, v<i> voice model.
 std::string Name(char kind, AiVendor v) { return std::string(1, kind) + std::to_string(static_cast<int>(v)); }
 
-bool Keyed(AiVendor v) { return v == AiVendor::kGemini || v == AiVendor::kChatGpt || v == AiVendor::kClaude; }
+bool Keyed(AiVendor v) {
+    return v == AiVendor::kGemini || v == AiVendor::kChatGpt || v == AiVendor::kClaude || v == AiVendor::kCustom;
+}
+
+// "tp": who answers typed questions, 255 = follow the provider. The older "tprov" stored 4 (the vendor count then)
+// for that, which is kCustom now: read once and moved.
+constexpr uint8_t kFollowProvider = 255;
 
 } // namespace
 
@@ -105,7 +111,11 @@ void AiConfig::Load() {
     if (nvs_open(kNs, NVS_READONLY, &h) == ESP_OK) {
         if (nvs_get_u8(h, "prov", &u) == ESP_OK && u < kVendors) provider_ = u;
         if (nvs_get_u8(h, "cvoice", &u) == ESP_OK && u < kVendors) claude_voice_ = u;
-        if (nvs_get_u8(h, "tprov", &u) == ESP_OK && u <= kVendors) text_provider_ = u;
+        if (nvs_get_u8(h, "tp", &u) == ESP_OK) {
+            text_provider_ = u < kVendors ? u : kVendors;
+        } else if (nvs_get_u8(h, "tprov", &u) == ESP_OK && u < static_cast<int>(AiVendor::kCustom)) {
+            text_provider_ = u; // older builds: 4 meant "follow the provider"
+        }
         for (int i = 0; i < kVendors; ++i) {
             if (nvs_get_u8(h, Name('e', static_cast<AiVendor>(i)).c_str(), &u) == ESP_OK &&
                 u < static_cast<int>(AiEffort::kCount)) {
@@ -113,6 +123,7 @@ void AiConfig::Load() {
             }
         }
         if (nvs_get_u8(h, "aloud", &u) == ESP_OK) read_aloud_ = u != 0;
+        if (nvs_get_u8(h, "avoice", &u) == ESP_OK && u < static_cast<int>(AnswerVoice::kCount)) answer_voice_ = u;
         if (nvs_get_u8(h, "xzact", &u) == ESP_OK) activated_ = u != 0;
         nvs_close(h);
     }
@@ -125,6 +136,8 @@ void AiConfig::Load() {
         lists_[1][i] = GetStr(Name('L', v).c_str());
     }
     server_ = GetStr("xzsrv");
+    custom_url_ = GetStr("curl");
+    AiSetCustomName(AiCustomNameFor(custom_url_));
     language_ = GetStr("lang");
     uuid_ = GetStr("xzuuid");
     loaded_ = true;
@@ -134,8 +147,9 @@ void AiConfig::Load() {
         mu_.lock();
     }
     // Which keys are set, never what they are.
-    ESP_LOGI(TAG, "provider %s; keys: gemini %d, openai %d, claude %d", AiVendorId(static_cast<AiVendor>(provider_)),
-             !keys_[1].empty(), !keys_[2].empty(), !keys_[3].empty());
+    ESP_LOGI(TAG, "provider %s; keys: gemini %d, openai %d, claude %d, custom %d",
+             AiVendorId(static_cast<AiVendor>(provider_)), !keys_[1].empty(), !keys_[2].empty(), !keys_[3].empty(),
+             !keys_[4].empty());
 }
 
 AiVendor AiConfig::Provider() const {
@@ -148,18 +162,23 @@ AiVendor AiConfig::TextProvider() const {
     if (text_provider_ < kVendors) return static_cast<AiVendor>(text_provider_);
     const AiVendor v = static_cast<AiVendor>(provider_);
     if (v != AiVendor::kXiaozhi) return v;
-    for (const AiVendor k : {AiVendor::kGemini, AiVendor::kChatGpt, AiVendor::kClaude}) {
-        if (!keys_[static_cast<int>(k)].empty()) return k;
+    for (const AiVendor k : {AiVendor::kGemini, AiVendor::kChatGpt, AiVendor::kClaude, AiVendor::kCustom}) {
+        if (!keys_[static_cast<int>(k)].empty() && (k != AiVendor::kCustom || !custom_url_.empty())) return k;
     }
-    // No key yet: name Gemini, not xiaozhi (voice only, and absent on readers without a speaker such as the X4 Pro),
-    // so Ask AI says which key to add.
+#if CROSSINK_AI_VOICE
+    // No key: xiaozhi answers typed questions too (PLAN 105, free once the reader is bound at xiaozhi.me).
+    return AiVendor::kXiaozhi;
+#else
+    // No key yet: name Gemini, not xiaozhi (absent on readers without a speaker such as the X4 Pro), so Ask AI says
+    // which key to add.
     return AiVendor::kGemini;
+#endif
 }
 
 void AiConfig::SetTextProvider(AiVendor v) {
     std::lock_guard<std::mutex> lock(mu_);
     text_provider_ = static_cast<int>(v) < kVendors ? static_cast<int>(v) : kVendors;
-    PutU8("tprov", text_provider_);
+    PutU8("tp", text_provider_ < kVendors ? text_provider_ : kFollowProvider);
     ++version_;
 }
 
@@ -217,7 +236,8 @@ void AiConfig::SetProvider(AiVendor v) {
 
 bool AiConfig::HasKey(AiVendor v) const {
     std::lock_guard<std::mutex> lock(mu_);
-    return Keyed(v) && !keys_[static_cast<int>(v)].empty();
+    // The custom service needs its address too before it can answer.
+    return Keyed(v) && !keys_[static_cast<int>(v)].empty() && (v != AiVendor::kCustom || !custom_url_.empty());
 }
 
 std::string AiConfig::Key(AiVendor v) const {
@@ -248,9 +268,33 @@ void AiConfig::ClearKey(AiVendor v) {
 
 std::string AiConfig::KeyTail(AiVendor v) const { return AiKeyTail(Key(v)); }
 
+std::string AiConfig::CustomUrl() const {
+    std::lock_guard<std::mutex> lock(mu_);
+    return custom_url_;
+}
+
+bool AiConfig::SetCustomUrl(const std::string& url) {
+    const std::string u = AiCleanBaseUrl(url);
+    if (u.empty() && !AiCleanKey(url).empty()) return false;
+    std::lock_guard<std::mutex> lock(mu_);
+    if (u != custom_url_) {
+        custom_url_ = u;
+        lists_[0][static_cast<int>(AiVendor::kCustom)].clear(); // another service: its own models
+        PutStr(Name('l', AiVendor::kCustom).c_str(), "");
+    }
+    AiSetCustomName(AiCustomNameFor(u));
+    PutStr("curl", u);
+    ++version_;
+    return true;
+}
+
 std::string AiConfig::Model(AiVendor v) const {
     std::lock_guard<std::mutex> lock(mu_);
     const std::string& m = models_[static_cast<int>(v)];
+    if (m.empty() && v == AiVendor::kCustom) { // the preset's first model
+        const std::vector<std::string> choices = AiCustomModelChoices(custom_url_);
+        return choices.empty() ? std::string() : choices.front();
+    }
     return m.empty() ? std::string(AiDefaultModel(v)) : m;
 }
 
@@ -308,6 +352,19 @@ void AiConfig::SetReadAloud(bool on) {
     std::lock_guard<std::mutex> lock(mu_);
     read_aloud_ = on;
     PutU8("aloud", on ? 1 : 0);
+    ++version_;
+}
+
+AiConfig::AnswerVoice AiConfig::GetAnswerVoice() const {
+    std::lock_guard<std::mutex> lock(mu_);
+    return static_cast<AnswerVoice>(answer_voice_);
+}
+
+void AiConfig::SetAnswerVoice(AnswerVoice v) {
+    if (static_cast<int>(v) >= static_cast<int>(AnswerVoice::kCount)) return;
+    std::lock_guard<std::mutex> lock(mu_);
+    answer_voice_ = static_cast<int>(v);
+    PutU8("avoice", answer_voice_);
     ++version_;
 }
 

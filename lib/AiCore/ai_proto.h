@@ -23,7 +23,9 @@
 
 #include "ai_json.h"
 
-enum class AiVendor : int { kXiaozhi = 0, kGemini, kChatGpt, kClaude, kCount };
+// kCustom (xteink-pokemon, PLAN 106d): any OpenAI-compatible Chat Completions service at a base URL of the owner's
+// (Groq, OpenRouter, Cerebras presets). Appended: the values index NVS keys ("k4", "m4").
+enum class AiVendor : int { kXiaozhi = 0, kGemini, kChatGpt, kClaude, kCustom, kCount };
 
 /**
  * The UI language: `english_name` goes into the prompts ("Answer in Vietnamese."), `code` (BCP 47, e.g. "vi-VN")
@@ -33,9 +35,11 @@ void AiSetLanguage(const std::string& english_name, const std::string& code, boo
 /** `en` or `vi` by AiSetLanguage. */
 const char* AiText(const char* en, const char* vi);
 
-/** "Xiaozhi", "Gemini", "ChatGPT", "Claude". */
+/** "Xiaozhi", "Gemini", "ChatGPT", "Claude", and for kCustom the name AiSetCustomName gave ("Custom" by default). */
 const char* AiVendorName(AiVendor v);
-/** Short id for NVS and the web page: "xiaozhi", "gemini", "openai", "claude". */
+/** What kCustom is called on the screen (a preset's name, "Groq"; "" = "Custom"). */
+void AiSetCustomName(const std::string& name);
+/** Short id for NVS and the web page: "xiaozhi", "gemini", "openai", "claude", "custom". */
 const char* AiVendorId(AiVendor v);
 bool AiVendorFromId(const std::string& id, AiVendor* out);
 /** Text model used when none is set (the vendor's fast, cheap one, as the owner chose). */
@@ -46,6 +50,26 @@ std::vector<std::string> AiModelChoices(AiVendor v);
 const char* AiDefaultVoiceModel(AiVendor v);
 /** A few voice models to pick from (the first is the default); none for xiaozhi and Claude. */
 std::vector<std::string> AiVoiceModelChoices(AiVendor v);
+
+// ---- OpenAI-compatible services (kCustom) ----------------------------------------
+
+/** A ready-made OpenAI-compatible service: its name, Chat Completions base URL (".../v1") and a few models. */
+struct AiCustomPreset {
+    const char* name;
+    const char* base_url;
+    std::vector<const char*> models;  // the first is the default
+    const char* key_url;              // where a key is made (for the key page)
+};
+/** Groq, OpenRouter, Cerebras. */
+const std::vector<AiCustomPreset>& AiCustomPresets();
+/** The preset at `base_url` (trailing slashes ignored), nullptr if none. */
+const AiCustomPreset* AiFindCustomPreset(const std::string& base_url);
+/** The name for a base URL: the preset's, else the host ("api.example.com"), "" for none. */
+std::string AiCustomNameFor(const std::string& base_url);
+/** A base URL as typed: spaces and trailing slashes dropped; "" unless it is https:// (or http://) with a host. */
+std::string AiCleanBaseUrl(const std::string& url);
+/** Models to pick from for kCustom at `base_url` (the preset's; none for an unknown service). */
+std::vector<std::string> AiCustomModelChoices(const std::string& base_url);
 
 /** How hard the model thinks before it answers: low is fast and cheap. */
 enum class AiEffort { kLow, kMedium, kHigh, kCount };
@@ -98,8 +122,8 @@ struct AiRequest {
     std::string content_type = "application/json";
 };
 
-/** The models a key may use: Gemini models.list, OpenAI /v1/models, Claude /v1/models (GET). */
-AiRequest AiBuildModelsRequest(AiVendor v, const std::string& key);
+/** The models a key may use: Gemini models.list, OpenAI /v1/models, Claude /v1/models, `base_url`/models (GET). */
+AiRequest AiBuildModelsRequest(AiVendor v, const std::string& key, const std::string& base_url = std::string());
 /**
  * The models in a models-list answer: `text` the ones for typed questions,
  * `live` the voice (live) ones (Gemini bidiGenerateContent, OpenAI
@@ -109,10 +133,13 @@ AiRequest AiBuildModelsRequest(AiVendor v, const std::string& key);
 bool AiParseModels(AiVendor v, const std::string& body, std::vector<std::string>* text, std::vector<std::string>* live,
                    size_t max = 40);
 
-/** A streamed text answer: Gemini streamGenerateContent, Chat Completions, Claude Messages. */
+/**
+ * A streamed text answer: Gemini streamGenerateContent, Chat Completions (ChatGPT; kCustom at `base_url`/chat/completions),
+ * Claude Messages.
+ */
 AiRequest AiBuildTextRequest(AiVendor v, const std::string& key, const std::string& model,
                              const std::string& system, const std::vector<AiMessage>& messages,
-                             AiEffort effort = AiEffort::kLow);
+                             AiEffort effort = AiEffort::kLow, const std::string& base_url = std::string());
 
 /** Splits a server-sent event stream into (event, data) pairs. */
 class SseParser {
@@ -139,6 +166,19 @@ struct AiDelta {
 AiDelta AiParseStreamEvent(AiVendor v, const std::string& event, const std::string& data);
 /** Why a request failed, for the screen (AiText), from its status and body. */
 std::string AiErrorText(AiVendor v, int status, const std::string& body);
+
+/**
+ * What kind of failure (PLAN 106b): the quota used up (Gemini RESOURCE_EXHAUSTED "quota", OpenAI insufficient_quota,
+ * OpenRouter 402, Anthropic's credit balance), requests too fast (429 rate limits), the service overloaded (5xx,
+ * Anthropic 529, Gemini's "high demand"), the key refused, or anything else. `status` 0 with `body` = an error the
+ * stream itself reported (its message).
+ */
+enum class AiErrorKind : uint8_t { kNone, kQuota, kRate, kBusy, kAuth, kOther };
+AiErrorKind AiClassifyError(int status, const std::string& body);
+/** Quota, rate or overload: worth asking another AI instead. */
+bool AiErrorSwitchable(AiErrorKind k);
+/** The screen's words for a switchable kind: "Gemini's quota is used up - try again later or switch AI." (AiText). */
+std::string AiSwitchableErrorText(AiVendor v, AiErrorKind k);
 
 // ---- Reading aloud -----------------------------------------------------------------
 
