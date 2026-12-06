@@ -65,7 +65,7 @@ bool tryBluetooth(const std::atomic<bool>* cancel) {
     vTaskDelay(kStep);
   }
   if (plus_headset::connected()) return true;
-  plus_headset::useSpeaker();
+  plus_headset::stopTrying();  // not useSpeaker(): no NVS write from a PSRAM stack (the AI's tasks)
   const int64_t speakerBy = nowMs() + kSpeakerWaitMs;
   while (nowMs() < speakerBy && plus_headset::link() != plus_headset::Link::Speaker) vTaskDelay(kStep);
   return false;

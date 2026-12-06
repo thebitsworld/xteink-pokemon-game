@@ -672,6 +672,12 @@ void useSpeaker() {
   post(CmdType::Speaker);
 }
 
+void stopTrying() {
+  s_cancelGen.fetch_add(1);
+  s_want.store(false);
+  post(CmdType::Speaker);
+}
+
 void forget() {
   nvs_handle_t h;
   if (nvs_open(kNs, NVS_READWRITE, &h) == ESP_OK) {
@@ -720,6 +726,7 @@ void connect(const Device&) {}
 void ensureClock() {}
 void playToggle() {}
 void useSpeaker() {}
+void stopTrying() {}
 void forget() {}
 bool saved(Device&) { return false; }
 void leaveScreen() {}

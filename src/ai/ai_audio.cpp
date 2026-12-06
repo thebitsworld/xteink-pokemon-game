@@ -16,6 +16,7 @@
 #include <freertos/task.h>
 
 #include "platform/PlusAudio.h"
+#include "platform/PlusAutoOutput.h"
 #if CROSSINK_AUDIOBOOK
 #include "activities/audiobook/AudiobookPower.h"
 #endif
@@ -102,6 +103,9 @@ void AiSpeaker::Stop() {
 
 void AiSpeaker::Task(void* arg) {
     auto* self = static_cast<AiSpeaker*>(arg);
+    // xteink-pokemon: USB-C earbuds or the saved Bluetooth headphones when they are there, else the speaker; at the
+    // start, while the first sentence is still being fetched (the ring holds 90 s).
+    plus_auto_output::choose(true, &self->stop_);
     bool open = false;
     int16_t frame[480];
     while (!self->stop_.load()) {

@@ -27,6 +27,7 @@
 #include "ai_xiaozhi.h"
 #include "network/WifiPowerSaveGuard.h"
 #include "platform/PlusAudio.h"
+#include "platform/PlusAutoOutput.h"
 
 #define TAG "AiVoice"
 
@@ -813,6 +814,9 @@ void AiVoice::Run() {
     // Wi-Fi power save off for the session: with modem sleep the answer's voice came 40 ms every 1-3 s (the access
     // point holds the frames until the next beacon) and the speaker ran dry (measured on the Plus with Gemini Live).
     WifiPowerSaveGuard noPowerSave;
+    // xteink-pokemon: USB-C earbuds when they are there (Bluetooth's headset mode has no microphone), chosen before the
+    // TLS connect so the USB host takes its internal RAM first.
+    plus_auto_output::choose(false, &sh.stop);
     ESP_LOGI(TAG, "%s session: connecting (internal heap %u, largest %u)", AiVendorId(vendor_),
              static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),
              static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)));
