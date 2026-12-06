@@ -283,6 +283,7 @@ add_subdirectory(desk)
 add_subdirectory(ai_core)
 add_subdirectory(reader_notes)
 add_subdirectory(usb_audio)
+add_subdirectory(word_of_day)
 add_test(NAME PiccoDisplayIdleRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_picco_display_idle.py)
 add_test(NAME PluginNetworkBootRegression
