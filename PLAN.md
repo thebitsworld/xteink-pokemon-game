@@ -2,25 +2,22 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-05, **đã đối chiếu từng mục với code** (main sau v2.4.0):
-mục nào có sẵn thì chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-06 (main, chưa push: 14-17, 21, 24-26, 29-31, 33-35,
+40-42, 77-79 đã gộp; nhắc việc chỉ còn trên Plus). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
 **(một phần)** = code đã có một phần, mục ghi phần còn thiếu.
 
 ## A. Lỗi đang mở
 
-1. **Plus: tai nghe Bluetooth kết nối được nhưng Đọc to báo "không tìm thấy loa"** (v2.4.0). Đối chiếu code: đọc to
-   đã mở kênh I2S một lần cho cả phiên (`ReadAloudService.cpp` ~965), nên hướng của EchoPoint không phải nguyên nhân.
-   Còn nghi: đo xung theo khối RX (`PlusAudio.cpp` ~303, chờ 1500 ms ở mode 2 rồi quay về mode 1) trong khi chip có thể
-   không cấp RX ở mode 2 (EchoPoint đo TX); thiếu thời gian chờ sau AT+PP=1; không có bước đánh thức / kết nối lại.
-   Thêm: trình đọc nên báo "Đang kết nối tai nghe…" thay vì lỗi ngay. Bước tiếp: bản test `CROSSINK_SERIAL_INPUT`,
-   đọc log `[BTHS]` / PlusAudio rồi sửa.
+Không có lỗi đang mở. (1 - tai nghe Bluetooth không có tiếng - đã sửa 2026-12-05, xem "Đã xong".)
 
 ## B. Phát hành
 
-2. **Bản phát hành tiếp theo**: main đã có sách nói MP3, trang pin, hiệu ứng lật trang, tai nghe USB-C, công cụ trợ lý,
-   Hỏi AI mới, sửa giao diện (CHANGELOG [Unreleased]). Chỉ tag khi chủ dự án bảo, nên thử nhóm C trước.
+2. **Bản phát hành tiếp theo**: main đã có sách nói MP3, trang pin, hiệu ứng lật trang, tai nghe USB-C, sửa tai nghe
+   Bluetooth, công cụ trợ lý, Hỏi AI mới, Desk chạy pin trên Plus, các mục 14-17, 21, 24-26, 29-31, 33-35, 40-42,
+   77-79, sửa giao diện (CHANGELOG [Unreleased]). Main chưa push. Chỉ tag khi chủ dự án bảo, nên thử nhóm C trước.
 3. **Web flasher**: Plus có Update / Full / Restore / Backup (đã chạy Full và Update trên máy; Restore, Backup only
    chưa thử). Xteink chỉ có Cài đặt + Backup (chưa thử từ trình duyệt); [nhỏ] **thiếu Restore cho Xteink**.
 
@@ -65,13 +62,12 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     cho chữ theo cỡ font 34 px, X3/X4 không đổi); menu kéo xuống có điều khiển sách nói khi sách đang mở (tên + trạng
     thái - chạm mở trình phát; chương trước, -30 s, phát/dừng, +30 s, chương sau); nút AI (BOOT) mở trợ lý từ mọi màn,
     trong sách kèm trang (Cài đặt > Điều khiển > "Nút AI mở trợ lý", bật mặc định; trên màn trợ lý vẫn là Chọn).
-80. (máy) **Trợ lý và thời gian 40-42** (2026-12-06, trên main): Nhắc việc và báo thức, chỉ trên Plus (chủ dự án
-    2026-12-06; X3/X4 không loa, ngủ là mất nguồn) (Cài đặt > Hệ thống > Desk >
-    "Nhắc việc và báo thức", hoặc sửa `/.crosspoint/reminders.txt` từ máy tính); Desk hiện cái kế tiếp; đến giờ hiện
-    cả màn với Hoãn 10 phút / Tắt; kêu loa + rung, đèn nháy. Thức dậy từ chờ nhẹ, ngủ sâu và Desk tiết kiệm pin.
-    Trợ lý: đặt /
-    liệt kê / hủy báo thức bằng giọng; ghi chú giọng nói khi không mở sách vào `/notes/voice-notes.md`; chế độ
-    "Phiên dịch (Việt – English)" trên màn trợ lý. Thử: tiếng chuông, rung, đèn; thức dậy đúng giờ; chất lượng dịch.
+80. (máy) **Trợ lý và thời gian 40-42** (2026-12-06, trên main): **Nhắc việc và báo thức, chỉ trên Plus** (chủ dự
+    án 2026-12-06: X3/X4 không loa, ngủ là mất nguồn; cờ `CROSSINK_REMINDERS`). Tạo ở Cài đặt > Hệ thống > Desk >
+    "Nhắc việc và báo thức", sửa `/.crosspoint/reminders.txt` từ máy tính, hoặc nói với trợ lý; Desk hiện cái kế tiếp;
+    đến giờ hiện cả màn với Hoãn 10 phút / Tắt, kêu loa + rung, đèn nháy; thức dậy từ chờ nhẹ, ngủ sâu và Desk tiết
+    kiệm pin. Trợ lý: đặt / liệt kê / hủy báo thức bằng giọng; ghi chú giọng nói khi không mở sách vào
+    `/notes/voice-notes.md`; chế độ "Phiên dịch (Việt – English)". Thử: chuông, rung, đèn; thức dậy đúng giờ; dịch.
 12. (máy) **Kiểm tra dài hạn**: PSRAM còn nguyên sau hàng trăm lần thức dậy từ chế độ chờ; lỗi SHA khi nối Wi-Fi WPA.
 
 ## D. Plus: phần cứng, độ bền
@@ -128,7 +124,7 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 ## J. Bộ nhớ (chi tiết: [memory-optimization-plan.md](docs/development/memory-optimization-plan.md))
 
 66. [vừa] **D** ngăn xếp render sang PSRAM, **E** RAM mất sau một vòng Wi-Fi (X4 Pro), **F/G** bảng glyph và bảng i18n
-    nhỏ hơn. Flash hiện: X3 92,1%, X4 Pro 90,0%, Plus 89,8%.
+    nhỏ hơn. Flash hiện (2026-12-06): X3 93,1%, X4 Pro 91,4%, Plus 91,1%.
 
 ## K. Chờ chủ dự án quyết
 
@@ -179,8 +175,7 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã bỏ (quyết định của chủ dự án)
 
-- Nhắc việc và báo thức trên X3/X4, X4 Pro, X4 Classic (2026-12-06): chỉ giữ trên Plus.
-
+- 2026-12-06: nhắc việc và báo thức trên X3/X4, X4 Pro, X4 Classic (chỉ giữ trên Plus).
 - 2026-12-05: 4G và camera trên Plus (nghiên cứu giữ trong metalio-e-ink4-plus.md); chế độ làm mới Rõ / Cân bằng /
   Nhanh; mã hóa TXT tiếng Việt cũ (TCVN3, VNI, Windows-1258); vẽ Lua nhanh hơn; tắt Plugins trên X3.
 - 2026-12-05: nghe sách nói không tính giờ đọc cho Pokémon (có thể gian lận).
@@ -190,6 +185,14 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
+- **2026-12-06 (main, chưa push, chưa thử trên máy - xem C 72-80)**: Desk chạy pin trên Plus (nút nguồn không còn
+  ngủ); phần cứng Plus 14-17 (Ngủ sâu, Tiết kiệm điện CPU, bảng tra điểm ảnh, hạ xung màn khi lỗi quét); đọc sách 24,
+  26, 34, 35 (tìm trong sách, chú thích dạng tấm, tra từ khi chưa có từ điển, sửa EPUB hỏng ZIP); ghi chú và thống kê
+  29, 30, 33 (`/notes/*.md`, nhập Kindle, 30 ngày); hiển thị 21, 25, 31 (chữ đậm nét, nền trang, JPEG progressive,
+  đọc trước trang); trợ lý và thời gian 40-42; 77 thanh trạng thái Plus, 78 điều khiển sách nói trong menu kéo xuống,
+  79 nút AI mở trợ lý. Kiểm tra: X3, X4 Pro, Plus build được, 2930 host test qua.
+- **2026-12-05 tối (đã push)**: sửa tai nghe Bluetooth trên Plus (lỗi mở 1 của v2.4.0): theo đúng cách của EchoPoint,
+  chủ dự án đã nghe sách nói qua tai nghe.
 - **2026-12-05 (main, chưa phát hành)**: sách nói MP3 trên Plus; trang pin chỉ đọc (thử trên máy: 100%, 1835 mAh, chai
   100%, hiện sạc / xả, tia sét ở thanh trạng thái); hiệu ứng lật trang (thử trên máy: ổn); tai nghe USB-C; công cụ trợ
   lý; Hỏi AI làm lại; nhãn tab "Sách", ngày kiểu Việt, danh sách không bị ép nhãn; site tiếng Việt là site chính + /en/,
