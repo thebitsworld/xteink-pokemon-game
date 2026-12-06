@@ -552,7 +552,7 @@ public:
             return false;
         }
         if (lender_ == AiVendor::kXiaozhi) {
-            *error = AiText("Claude has no voice of its own: add a Gemini or ChatGPT key to borrow one (Settings > System > AI).", "Claude không có giọng riêng: thêm key Gemini hoặc ChatGPT để mượn giọng (Cài đặt > Hệ thống > AI).");
+            *error = AiText("Claude has no voice of its own: add a Gemini or ChatGPT key to borrow one (Settings > Apps & features > AI).", "Claude không có giọng riêng: thêm key Gemini hoặc ChatGPT để mượn giọng (Cài đặt > Ứng dụng & tính năng > AI).");
             return false;
         }
         return true;
@@ -687,7 +687,7 @@ bool AiVoice::Start(AiVendor vendor, std::string* why) {
     Stop();
     AiConfig& cfg = AiConfig::Get();
     if ((vendor == AiVendor::kGemini || vendor == AiVendor::kChatGpt || vendor == AiVendor::kClaude) && !cfg.HasKey(vendor)) {
-        *why = std::string(AiText("No key for ", "Chưa có key ")) + AiVendorName(vendor) + AiText(". Add one in Settings > System > AI.", ". Vào Cài đặt > Hệ thống > AI.");
+        *why = std::string(AiText("No key for ", "Chưa có key ")) + AiVendorName(vendor) + AiText(". Add one in Settings > Apps & features > AI.", ". Vào Cài đặt > Ứng dụng & tính năng > AI.");
         return false;
     }
     sh_ = std::make_shared<Shared>();

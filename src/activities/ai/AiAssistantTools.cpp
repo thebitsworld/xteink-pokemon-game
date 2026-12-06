@@ -510,9 +510,9 @@ std::string weather(bool* error) {
   const char* place = cfg.place.name[0] ? cfg.place.name : (cfg.city[0] ? cfg.city : "an unknown place");
   int n = std::snprintf(text, sizeof(text),
                         "Place: %s (%s). Weather now: %s, %d C (today %d to %d C).", place,
-                        cfg.city[0] ? "the city set in Settings > System > Desk"
+                        cfg.city[0] ? "the city set in Settings > Apps & features > Desk"
                                     : "found from the internet connection's IP address, may be approximate; a city "
-                                      "can be set in Settings > System > Desk",
+                                      "can be set in Settings > Apps & features > Desk",
                         desk::skyLabel(w.sky), w.tempC, w.tempMin, w.tempMax);
   if (w.aqi >= 0 && n < static_cast<int>(sizeof(text))) {
     n += std::snprintf(text + n, sizeof(text) - n, " Air quality: US AQI %d, PM2.5 %d.", w.aqi, w.pm25);
