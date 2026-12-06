@@ -174,6 +174,15 @@ static void plusRestoreIntPin() {
   gpio_pulldown_dis(intPin);
 }
 
+// xteink-pokemon: the 4G + Bluetooth chip + amplifier rail (TCA P1.4) and the amplifier off while a standby sleeps,
+// back on at the wake (the boot's expander init raises it again anyway: BOOT_OUTPUTS). It stayed on through every
+// standby before: the owner's Desk battery log (2026-12-06) showed ~55 mA average, ~45 mA of it while asleep.
+static void plusRadioRail(const bool on) {
+  namespace plus = freeink::metalio_plus;
+  if (!on) plus::setOutput(plus::PIN_AMP_ENABLE, false);
+  plus::setOutput(plus::PIN_RADIO_POWER, on);
+}
+
 // tickMs > 0: Desk's battery loop (plusDeskTick) - the slices end when tickMs has passed, which restarts the firmware
 // like Power does (result 4), and the long-standby power-off does not apply.
 static void plusStandby(const uint32_t tickMs = 0) {
@@ -238,6 +247,7 @@ static void plusStandby(const uint32_t tickMs = 0) {
     }
     if (!railCut) {
       railCut = plus::setOutput(plus::PIN_CAM_SCREEN_POWER, false);
+      plusRadioRail(false);
       plusSdPins(false, true);
       plus::panelBusLatch(true);
       // USB off for the whole standby: a cable plugged in while the chip sleeps then sees no device, instead of one
@@ -273,6 +283,7 @@ static void plusStandby(const uint32_t tickMs = 0) {
       // press from a long one by the time measured here (its own wait sees the key already up).
       esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
       if (railCut) plus::setOutput(plus::PIN_CAM_SCREEN_POWER, true);
+      if (railCut) plusRadioRail(true);
       plus::expanderWrite16(6, normalConfig);
       plusUsbSwitchToSerial();
       const unsigned long heldStart = millis();
@@ -288,6 +299,7 @@ static void plusStandby(const uint32_t tickMs = 0) {
   esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
   plusRestoreIntPin();
   if (railCut) plus::setOutput(plus::PIN_CAM_SCREEN_POWER, true);
+  if (railCut) plusRadioRail(true);
   plus::expanderWrite16(6, normalConfig);
   if (g_plusStandby.result != 1) {  // 1: Power while a Desk tick parked (kept for plusDeskTick)
     g_plusStandby.result = s_plusStandbyPowerOffS != 0 && asleepS >= s_plusStandbyPowerOffS ? 2 : 3;
@@ -305,7 +317,9 @@ static void plusStandby(const uint32_t tickMs = 0) {
 // after a deep sleep it stayed off and the panel stayed blank (Mikeung/metalio-4plus-firmware PATCHES.md #35).
 // Returns only when it cannot park; the caller then powers off as after the light-sleep standby.
 static bool s_plusDeepStandby = false;
-static void plusDeepStandbySleep(const bool firstEntry) {
+// tickMs > 0 (first entry only): a Desk battery tick (deep = 3). The timer wakes it after tickMs and the boot goes on
+// as a tick (result 4, plusDeskTickWake) - no power-off deadline, no reminder (Desk sizes the tick to the next one).
+static void plusDeepStandbySleep(const bool firstEntry, const uint32_t tickMs = 0) {
   namespace plus = freeink::metalio_plus;
   const auto powerDown = [] {
     uint16_t in = 0xFFFF;
@@ -327,9 +341,12 @@ static void plusDeepStandbySleep(const bool firstEntry) {
   if (firstEntry) {
     const uint64_t now = esp_rtc_get_time_us();
     r = {PLUS_STANDBY_MAGIC, 0, 0, 0, 0, 0, 0, 0, 0, 1, now, 0};
-    if (s_plusStandbyPowerOffS != 0) r.deadlineUs = now + static_cast<uint64_t>(s_plusStandbyPowerOffS) * 1000000ULL;
+    if (tickMs != 0) {
+      r.deep = 3;
+      r.alarmUs = now + static_cast<uint64_t>(tickMs) * 1000ULL;
+    } else if (s_plusStandbyPowerOffS != 0) r.deadlineUs = now + static_cast<uint64_t>(s_plusStandbyPowerOffS) * 1000000ULL;
     // A reminder within a day (PLAN 40): wake for it, and no power-off before it.
-    if (s_plusStandbyAlarmMs != 0 && s_plusStandbyAlarmMs <= 24ULL * 3600 * 1000) {
+    if (tickMs == 0 && s_plusStandbyAlarmMs != 0 && s_plusStandbyAlarmMs <= 24ULL * 3600 * 1000) {
       r.alarmUs = now + s_plusStandbyAlarmMs * 1000ULL;
       if (r.deadlineUs != 0 && r.deadlineUs < r.alarmUs) {
         r.deadlineUs = r.alarmUs + static_cast<uint64_t>(s_plusStandbyPowerOffS) * 1000000ULL;
@@ -376,6 +393,7 @@ static void plusDeepStandbySleep(const bool firstEntry) {
     esp_sleep_enable_timer_wakeup(leftUs);
   }
   plus::setOutput(plus::PIN_CAM_SCREEN_POWER, false);
+  plusRadioRail(false);
   plusSdPins(false, true);
   plus::panelBusLatch(true);
   usb_serial_jtag_ll_phy_enable_pad(false);
@@ -391,7 +409,8 @@ static void plusDeepStandbySleep(const bool firstEntry) {
 static void plusDeepStandbyBoot() {
   namespace plus = freeink::metalio_plus;
   auto& r = g_plusStandby;
-  if (r.magic != PLUS_STANDBY_MAGIC || r.deep != 1 || r.result != 0) return;
+  if (r.magic != PLUS_STANDBY_MAGIC || (r.deep != 1 && r.deep != 3) || r.result != 0) return;
+  const bool tick = r.deep == 3;
   r.deep = 2;  // handled; the report shows it was a deep standby
   if (esp_reset_reason() != ESP_RST_DEEPSLEEP) {
     r.result = 3;  // a reset ended it (a held Power, a flash): an ordinary boot
@@ -414,6 +433,12 @@ static void plusDeepStandbyBoot() {
     r.heldMs = static_cast<uint32_t>(millis() - heldStart);
     return;
   }
+  if (tick && (cause == ESP_SLEEP_WAKEUP_TIMER || now + 1000000ULL >= r.alarmUs)) {
+    ++r.timerWakes;
+    r.result = 4;  // Desk's tick ran out: the boot goes on and draws the next minute (plusDeskTickWake)
+    r.alarmUs = 0;
+    return;
+  }
   if (r.alarmUs != 0 && now + 1000000ULL >= r.alarmUs) {
     r.result = 5;  // a reminder: the boot goes on, as after Power, and shows it (plusStandbyWake)
     r.alarmUs = 0;
@@ -427,9 +452,13 @@ static void plusDeepStandbyBoot() {
     return;
   }
   ++r.strayWakes;  // the RTC or accelerometer INT, a bounce: park and sleep again
-  r.deep = 1;
+  r.deep = tick ? 3 : 1;
   plusDeepStandbySleep(false);
   r.deep = 2;
+  if (tick) {
+    r.result = 4;  // could not park again: draw the tick now rather than power off in Desk
+    return;
+  }
   r.result = 3;
   plus::powerOff();
 }
@@ -506,6 +535,10 @@ uint32_t HalPowerManager::plusWakeHeldMs() {
 
 void HalPowerManager::plusDeskTick(const uint32_t ms) {
   if (esp_task_wdt_status(nullptr) == ESP_OK) esp_task_wdt_delete(nullptr);
+  // Deep sleep between ticks (owner's battery log 2026-12-06: ~55 mA average with light-sleep ticks): every tick is a
+  // fresh boot either way, so the deep sleep costs no wake time. Returns only when it cannot park; the light-sleep
+  // tick then runs as before.
+  plusDeepStandbySleep(true, ms == 0 ? 1000 : ms);
   plusStandby(ms == 0 ? 1000 : ms);
   // Back here only when Power came while parking (result 1) or the park failed (3): restart either way; Desk's run is
   // armed in RTC memory and the boot resumes it.
