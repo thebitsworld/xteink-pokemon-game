@@ -898,7 +898,8 @@ words heard and their translation. Tap the chip again for the assistant.
 **Read aloud** (Metalio E-INK4 Plus) reads the book offline through the
 speaker, Bluetooth headphones or USB-C earbuds (see **Sound output** in
 [Connections](#364-connections)), with voices from the `/voices/` folder on the
-SD card. Its voice, speed and highlight settings are in the same tab and in
+SD card: download [xteink-pokemon-voices.zip](https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-voices.zip) (13 MB, six voices and
+the English word list) and unzip it to the root of the card. Its voice, speed and highlight settings are in the same tab and in
 **Settings > Apps & features > Read aloud settings**.
 
 On the Plus, the **AI key** opens the voice assistant from any screen (in a book

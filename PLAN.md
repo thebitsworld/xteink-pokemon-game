@@ -121,7 +121,12 @@ Không còn việc (23 bỏ, 27 đã có, 2026-12-06).
 
 ## F. Âm thanh, AI, giọng nói (Plus trừ khi ghi chú)
 
-Không còn việc (44 xong 2026-12-06).
+114. [nhỏ] **Đọc to: nhận mọi giọng trong /voices/** (Plus): bỏ danh sách 6 tên file cứng (ReadAloudService.cpp), đọc
+    token set từ file `.vtts`; ngôn ngữ khác (Hàn, Trung...) cần bật front-end vtts tương ứng (tốn flash).
+115. [lớn] **Giọng nam tiếng Việt**: upstream từng phát hành `nam-1` (v0.4.0, `vtts-vien-nam1-{s,m}-v0.4.q8.vtts`) nhưng
+    GitHub và Hugging Face của tuanpmt đã gỡ; chưa tìm được bản công khai (chủ dự án thử Wayback trên trình duyệt / hỏi tác
+    giả / EchoPoint). Không có thì tự huấn luyện bằng quy trình trong github.com/thebitsworld/vtts (VoxCPM2 ~98 h + GPU).
+
 
 ## G. Chế độ chờ, điều khiển, hệ thống
 

@@ -24,3 +24,13 @@ Check after a build that the S31 kernels are linked: `riscv32-esp-elf-objdump -d
 
 The firmware side (not vendored, adapted to CrossInk's reader): `src/audio/ReadAloudService.*`,
 `src/activities/reader/ReadAloudReader.*`, `ReadAloudPageWords.*`, `ReadAloudSettingsActivity.*`.
+
+## Upstream gone (2026-12-06)
+
+github.com/tuanpmt/vtts and huggingface.co/tuanpm/vtts are no longer public. This copy builds on its own. A full copy of
+upstream's source (runtime, training pipeline: `src/vtts/teacher`, `student`, `export`, data and eval scripts; v0.5.0,
+2026-11-19; no model files) is kept as the fork github.com/thebitsworld/vtts (of anhtannguyen1999/vtts). The six voices
+and `lex_en.bin` are published by this repository as `xteink-pokemon-voices.zip` on each release (same files as
+EchoPoint's 2.3.0-echo.1 pack, with LICENSE-vtts, NOTICE-vtts and cmudict). Upstream also released a male Vietnamese +
+English voice `nam-1` (v0.4.0, `vtts-vien-nam1-{s,m}-v0.4.q8.vtts`), Korean `nu-ko` and Chinese `nu-zh`; no public copy of
+those files was found.

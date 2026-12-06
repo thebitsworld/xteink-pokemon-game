@@ -40,7 +40,9 @@ This only automates the firmware and language assets. It does **not** run the fu
 release checklist below, and it does **not** build the artwork archive - the
 Pokémon artwork pack is deliberately not committed to this repository (see
 "Artwork archive" below). Build and upload
-`xteink-pokemon-sd-card-assets.zip` to the same release by hand (when the art did not change, re-upload the
+`xteink-pokemon-sd-card-assets.zip` and `xteink-pokemon-voices.zip` (+ `.sha256`; the Plus read-aloud voices, re-upload
+the previous release's copy: the docs and the site link to `/releases/latest/download/xteink-pokemon-voices.zip`)
+to the same release by hand (when the art did not change, re-upload the
 previous release's copy). The workflow itself attaches `xteink-pokemon-apps.zip` (every app in `apps/` with a
 manifest, under `.crosspoint/apps/`) and `xteink-desk-agent.zip` (`tools/desk-agent`: Desk's PC agent, linked
 from docs/desk.md and the site manual through `/releases/latest/download/`).

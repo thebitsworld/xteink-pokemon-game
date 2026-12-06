@@ -466,7 +466,8 @@ up. **Save to notes** on the answer adds it to the book's clippings. See
 
 On the Plus, **Read aloud** on the same tab reads the book aloud offline
 through the speaker, Bluetooth headphones or USB-C earbuds, with voices from the
-card's `/voices/` folder.
+card's `/voices/` folder ([xteink-pokemon-voices.zip](https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-voices.zip), unzipped to the
+card's root).
 
 ## Reader Controls And Shortcuts
 
