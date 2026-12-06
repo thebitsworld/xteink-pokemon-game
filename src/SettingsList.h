@@ -969,17 +969,33 @@ inline std::vector<SettingInfo> buildControlsSettingsParentList(const std::vecto
   if (hasTapsGestures) {
     settings.push_back(SettingInfo::Submenu(StrId::STR_TAPS_AND_GESTURES, SettingAction::ControlsTapsGestures));
   }
-  if (hasTiltPageTurnSetting) addSettingByName(settings, allSettings, StrId::STR_TILT_PAGE_TURN);
-  if (hasTiltPageTurnDirectionSetting) addSettingByName(settings, allSettings, StrId::STR_TILT_PAGE_TURN_DIRECTION);
-  if (hasTiltSensitivitySetting) addSettingByName(settings, allSettings, StrId::STR_TILT_SENSITIVITY);
-  if (hasTiltNextPageOnlySetting) addSettingByName(settings, allSettings, StrId::STR_TILT_NEXT_PAGE_ONLY);
-#if FREEINK_DEVICE_METALIO_PLUS
-  // xteink-pokemon: turn the book with the device (HalTiltSensor; hidden with the tilt rows when there is no sensor).
-  if (hasTiltPageTurnSetting) addSettingByKey(settings, allSettings, "plusAutoRotate");
+  // xteink-pokemon: the tilt rows (and the Plus's auto-rotate) live on their own page (settings regroup, 2026-12-06).
+  if (hasTiltPageTurnSetting || hasTiltPageTurnDirectionSetting || hasTiltSensitivitySetting ||
+      hasTiltNextPageOnlySetting) {
+    settings.push_back(SettingInfo::Submenu(StrId::STR_TILT_AND_ROTATION, SettingAction::ControlsTilt));
+  }
+#if FREEINK_DEVICE_METALIO_PLUS && CROSSINK_AI_VOICE
+  // xteink-pokemon: the AI key (BOOT) opens the voice assistant from any screen.
+  addSettingByKey(settings, allSettings, "plusAiKey");
 #endif
   if (hasFrontButtons) addSettingByKey(settings, allSettings, "menuNavigation");
 #if FREEINK_DEVICE_PICCO
   addSettingByKey(settings, allSettings, "slideSwitchAction");
+#endif
+  return settings;
+}
+
+// Controls > Tilt & rotation: page turns by tilting, and the Plus's auto-rotate.
+inline std::vector<SettingInfo> buildControlsTiltSettingsList(const std::vector<SettingInfo>& allSettings) {
+  std::vector<SettingInfo> settings;
+  settings.reserve(5);
+  addSettingByName(settings, allSettings, StrId::STR_TILT_PAGE_TURN);
+  addSettingByName(settings, allSettings, StrId::STR_TILT_PAGE_TURN_DIRECTION);
+  addSettingByName(settings, allSettings, StrId::STR_TILT_SENSITIVITY);
+  addSettingByName(settings, allSettings, StrId::STR_TILT_NEXT_PAGE_ONLY);
+#if FREEINK_DEVICE_METALIO_PLUS
+  // xteink-pokemon: turn the book with the device (HalTiltSensor; hidden with the tilt rows when there is no sensor).
+  addSettingByKey(settings, allSettings, "plusAutoRotate");
 #endif
   return settings;
 }
@@ -1170,74 +1186,128 @@ inline std::vector<SettingInfo> buildDisplaySleepSettingsList(const std::vector<
   return sleepSettings;
 }
 
-inline std::vector<SettingInfo> buildSystemSettingsParentList(const std::vector<SettingInfo>& allSettings) {
-  std::vector<SettingInfo> systemSettings;
-  systemSettings.reserve(14);
-  systemSettings.push_back(SettingInfo::Submenu(StrId::STR_SYSTEM_DEVICE, SettingAction::SystemDevice));
-  systemSettings.push_back(SettingInfo::Submenu(StrId::STR_SYSTEM_FILES_CACHE, SettingAction::SystemFilesCache));
-  systemSettings.push_back(SettingInfo::Submenu(StrId::STR_SYSTEM_FEATURES, SettingAction::SystemFeatures));
-#if CROSSINK_DESK
-  systemSettings.push_back(SettingInfo::Submenu(StrId::STR_DESK_SETTINGS, SettingAction::SystemDesk));
-#endif
-  systemSettings.push_back(SettingInfo::Submenu(StrId::STR_READING_STATS, SettingAction::SystemReadingStats));
-  systemSettings.push_back(SettingInfo::Submenu(StrId::STR_SYSTEM_ADVANCED, SettingAction::SystemAdvanced));
-  addSettingByName(systemSettings, allSettings, StrId::STR_WIFI_RADIO);
-  systemSettings.push_back(SettingInfo::Action(StrId::STR_WIFI_NETWORKS, SettingAction::Network));
+// xteink-pokemon: Settings > Connections (settings regroup, 2026-12-06): Wi-Fi, Bluetooth remotes, the Plus's sound
+// output and the sync/catalog servers, each under a section header.
+inline std::vector<SettingInfo> buildConnectionsSettingsList(const std::vector<SettingInfo>& allSettings) {
+  std::vector<SettingInfo> settings;
+  settings.reserve(14);
+  settings.push_back(SettingInfo::SectionHeader(StrId::STR_WIFI_RADIO));
+  addSettingByName(settings, allSettings, StrId::STR_WIFI_RADIO);
+  settings.push_back(SettingInfo::Action(StrId::STR_WIFI_NETWORKS, SettingAction::Network));
+  addSettingByKey(settings, allSettings, "wifiTransmitPower");
 #if CROSSINK_BLUETOOTH
-  systemSettings.push_back(SettingInfo::Action(StrId::STR_BLUETOOTH, SettingAction::Bluetooth));
+  settings.push_back(SettingInfo::SectionHeader(StrId::STR_BLUETOOTH));
+  settings.push_back(SettingInfo::Action(StrId::STR_BT_REMOTES, SettingAction::Bluetooth));
+#endif
+#if FREEINK_DEVICE_METALIO_PLUS || defined(SIMULATOR_DEVICE_METALIO_PLUS)
+  settings.push_back(SettingInfo::SectionHeader(StrId::STR_SET_GROUP_SOUND));
+  settings.push_back(SettingInfo::Action(StrId::STR_PLUS_HEADPHONES, SettingAction::PlusHeadphones));
+  addSettingByName(settings, allSettings, StrId::STR_PLUS_SPEAKER_VOLUME);
+#endif
+  settings.push_back(SettingInfo::SectionHeader(StrId::STR_SET_GROUP_SYNC));
+  settings.push_back(SettingInfo::Action(StrId::STR_SYNC_SERVER, SettingAction::KOReaderSync));
+  settings.push_back(SettingInfo::Action(StrId::STR_OPDS_SERVERS, SettingAction::OPDSBrowser));
+  return settings;
+}
+
+// xteink-pokemon: Settings > Apps & features: the feature switches (FeatureToggles.h), then Desk, AI, read aloud and
+// plugins.
+inline std::vector<SettingInfo> buildAppsSettingsList(const std::vector<SettingInfo>& allSettings) {
+  std::vector<SettingInfo> settings;
+  settings.reserve(10);
+  settings.push_back(SettingInfo::SectionHeader(StrId::STR_SYSTEM_FEATURES));
+#if defined(CROSSINK_ENABLE_POKEMON)
+  addSettingByName(settings, allSettings, StrId::STR_POKEMON);
+#endif
+#if defined(CROSSINK_ENABLE_LUA_APPS)
+  addSettingByName(settings, allSettings, StrId::STR_APPS_TITLE);
+#endif
+  addSettingByName(settings, allSettings, StrId::STR_SLIDESHOW);
+  settings.push_back(SettingInfo::SectionHeader(StrId::STR_INK_APPS));
+#if CROSSINK_DESK
+  settings.push_back(SettingInfo::Submenu(StrId::STR_DESK_SETTINGS, SettingAction::SystemDesk));
 #endif
 #if CROSSINK_AI
-  systemSettings.push_back(SettingInfo::Action(StrId::STR_AI, SettingAction::AiAssistant));
+  settings.push_back(SettingInfo::Action(StrId::STR_AI, SettingAction::AiAssistant));
 #endif
-  systemSettings.push_back(SettingInfo::Action(StrId::STR_SYNC_SERVER, SettingAction::KOReaderSync));
-  systemSettings.push_back(SettingInfo::Action(StrId::STR_OPDS_SERVERS, SettingAction::OPDSBrowser));
-  systemSettings.push_back(SettingInfo::Action(StrId::STR_PLUGINS, SettingAction::Plugins));
-#if !FREEINK_DEVICE_PICCO
-  // Picco retains the vendor recovery slot and has no spare application slot.
-  systemSettings.push_back(SettingInfo::Action(StrId::STR_CHECK_UPDATES, SettingAction::CheckForUpdates));
-  systemSettings.push_back(SettingInfo::Action(StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate));
+#if CROSSINK_TTS
+  settings.push_back(SettingInfo::Action(StrId::STR_TTS_SETTINGS, SettingAction::ReadAloudSettings));
 #endif
-  systemSettings.push_back(SettingInfo::Action(StrId::STR_RELEASE_NOTES, SettingAction::ReleaseNotes));
+  settings.push_back(SettingInfo::Action(StrId::STR_PLUGINS, SettingAction::Plugins));
+  return settings;
+}
+
+inline std::vector<SettingInfo> buildSystemSettingsParentList(const std::vector<SettingInfo>& allSettings) {
+  (void)allSettings;
+  std::vector<SettingInfo> systemSettings;
+  systemSettings.reserve(7);
+  systemSettings.push_back(SettingInfo::Submenu(StrId::STR_SYSTEM_DEVICE, SettingAction::SystemDevice));
+  if (halClock.isAvailable()) {
+    systemSettings.push_back(SettingInfo::Submenu(StrId::STR_DATE_TIME, SettingAction::SystemDateTime));
+  }
+  systemSettings.push_back(SettingInfo::Submenu(StrId::STR_POWER_BATTERY, SettingAction::SystemPower));
+  systemSettings.push_back(SettingInfo::Submenu(StrId::STR_SYSTEM_FILES_CACHE, SettingAction::SystemFilesCache));
+  systemSettings.push_back(SettingInfo::Submenu(StrId::STR_READING_STATS, SettingAction::SystemReadingStats));
+  systemSettings.push_back(SettingInfo::Submenu(StrId::STR_UPDATES, SettingAction::SystemUpdates));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_ABOUT, SettingAction::About));
   return systemSettings;
 }
 
-inline std::vector<SettingInfo> buildSystemAdvancedSettingsList(const std::vector<SettingInfo>& allSettings) {
-  std::vector<SettingInfo> settings;
-  settings.reserve(1);
-  addSettingByKey(settings, allSettings, "wifiTransmitPower");
-  return settings;
-}
-
+// System > Device: the reader's name, its languages and keyboards, the boot screen.
 inline std::vector<SettingInfo> buildSystemDeviceSettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> settings;
-  settings.reserve(12);
+  settings.reserve(6);
   addSettingByName(settings, allSettings, StrId::STR_DEVICE_NAME);
-  addSettingByName(settings, allSettings, StrId::STR_TIME_TO_SLEEP);
-#if FREEINK_DEVICE_METALIO_PLUS
-  addSettingByName(settings, allSettings, StrId::STR_PLUS_STANDBY_POWER_OFF);
-  addSettingByName(settings, allSettings, StrId::STR_PLUS_STANDBY_TYPE);
-  addSettingByName(settings, allSettings, StrId::STR_PLUS_CPU_SAVING);
-  addSettingByName(settings, allSettings, StrId::STR_PLUS_SPEAKER_VOLUME);
-#endif
-#if FREEINK_DEVICE_METALIO_PLUS || defined(SIMULATOR_DEVICE_METALIO_PLUS)
-  settings.push_back(SettingInfo::Action(StrId::STR_PLUS_HEADPHONES, SettingAction::PlusHeadphones));
-  settings.push_back(SettingInfo::Action(StrId::STR_BATTERY, SettingAction::PlusBattery));
-#endif
-  addSettingByName(settings, allSettings, StrId::STR_CUSTOM_BOOTSCREEN);
   settings.push_back(SettingInfo::Action(StrId::STR_LANGUAGE, SettingAction::Language));
   settings.push_back(SettingInfo::Action(StrId::STR_DOWNLOAD_LANGUAGES, SettingAction::DownloadLanguages));
 #if CROSSINK_SCALABLE_FONTS
   settings.push_back(SettingInfo::Action(StrId::STR_FILENAME_FALLBACK_FONT, SettingAction::FilenameFallbackFont));
 #endif
   settings.push_back(SettingInfo::Action(StrId::STR_KEYBOARD_LAYOUTS, SettingAction::KeyboardLayouts));
-  if (halClock.isAvailable()) {
-    addSettingByName(settings, allSettings, StrId::STR_CLOCK_FORMAT);
-    addSettingByName(settings, allSettings, StrId::STR_CLOCK_UTC_OFFSET);
-    addSettingByName(settings, allSettings, StrId::STR_DATE_FORMAT);
-    addSettingByName(settings, allSettings, StrId::STR_DATE_SEPARATOR);
-    settings.push_back(SettingInfo::Action(StrId::STR_CLOCK_SYNC_NOW, SettingAction::ClockSync));
-  }
+  addSettingByName(settings, allSettings, StrId::STR_CUSTOM_BOOTSCREEN);
+  return settings;
+}
+
+// System > Date & time (readers with a clock).
+inline std::vector<SettingInfo> buildSystemDateTimeSettingsList(const std::vector<SettingInfo>& allSettings) {
+  std::vector<SettingInfo> settings;
+  settings.reserve(5);
+  if (!halClock.isAvailable()) return settings;
+  addSettingByName(settings, allSettings, StrId::STR_CLOCK_FORMAT);
+  addSettingByName(settings, allSettings, StrId::STR_CLOCK_UTC_OFFSET);
+  addSettingByName(settings, allSettings, StrId::STR_DATE_FORMAT);
+  addSettingByName(settings, allSettings, StrId::STR_DATE_SEPARATOR);
+  settings.push_back(SettingInfo::Action(StrId::STR_CLOCK_SYNC_NOW, SettingAction::ClockSync));
+  return settings;
+}
+
+// System > Power & battery: sleep timer; on the Plus its standby and the battery page.
+inline std::vector<SettingInfo> buildSystemPowerSettingsList(const std::vector<SettingInfo>& allSettings) {
+  std::vector<SettingInfo> settings;
+  settings.reserve(5);
+  addSettingByName(settings, allSettings, StrId::STR_TIME_TO_SLEEP);
+#if FREEINK_DEVICE_METALIO_PLUS
+  addSettingByName(settings, allSettings, StrId::STR_PLUS_STANDBY_POWER_OFF);
+  addSettingByName(settings, allSettings, StrId::STR_PLUS_STANDBY_TYPE);
+  addSettingByName(settings, allSettings, StrId::STR_PLUS_CPU_SAVING);
+#endif
+#if FREEINK_DEVICE_METALIO_PLUS || defined(SIMULATOR_DEVICE_METALIO_PLUS)
+  settings.push_back(SettingInfo::Action(StrId::STR_BATTERY, SettingAction::PlusBattery));
+#endif
+  return settings;
+}
+
+// System > Updates.
+inline std::vector<SettingInfo> buildSystemUpdatesSettingsList(const std::vector<SettingInfo>& allSettings) {
+  (void)allSettings;
+  std::vector<SettingInfo> settings;
+  settings.reserve(3);
+#if !FREEINK_DEVICE_PICCO
+  // Picco retains the vendor recovery slot and has no spare application slot.
+  settings.push_back(SettingInfo::Action(StrId::STR_CHECK_UPDATES, SettingAction::CheckForUpdates));
+  settings.push_back(SettingInfo::Action(StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate));
+#endif
+  settings.push_back(SettingInfo::Action(StrId::STR_RELEASE_NOTES, SettingAction::ReleaseNotes));
   return settings;
 }
 
@@ -1253,22 +1323,8 @@ inline std::vector<SettingInfo> buildSystemFilesCacheSettingsList(const std::vec
   return settings;
 }
 
-// The feature switches (FeatureToggles.h): what this build has, each on or off.
-inline std::vector<SettingInfo> buildSystemFeaturesSettingsList(const std::vector<SettingInfo>& allSettings) {
-  std::vector<SettingInfo> settings;
-  settings.reserve(3);
-#if defined(CROSSINK_ENABLE_POKEMON)
-  addSettingByName(settings, allSettings, StrId::STR_POKEMON);
-#endif
-#if defined(CROSSINK_ENABLE_LUA_APPS)
-  addSettingByName(settings, allSettings, StrId::STR_APPS_TITLE);
-#endif
-  addSettingByName(settings, allSettings, StrId::STR_SLIDESHOW);
-  return settings;
-}
-
 #if CROSSINK_DESK
-// Settings > System > Desk; Desk opens it straight away on a held Select.
+// Settings > Apps & features > Desk; Desk opens it straight away on a held Select.
 inline std::vector<SettingInfo> buildSystemDeskSettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> settings;
   settings.reserve(DESK_SETTINGS_COUNT + 6);
@@ -1281,6 +1337,7 @@ inline std::vector<SettingInfo> buildSystemDeskSettingsList(const std::vector<Se
   addSettingByName(settings, allSettings, StrId::STR_DESK_SHOW_PC);
   addSettingByName(settings, allSettings, StrId::STR_DESK_SHOW_PHOTO);
   addSettingByName(settings, allSettings, StrId::STR_DESK_SHOW_POMODORO);
+  addSettingByName(settings, allSettings, StrId::STR_DESK_READING_STRIP);
   settings.push_back(SettingInfo::SectionHeader(StrId::STR_DESK_GROUP_WEATHER));
   addSettingByName(settings, allSettings, StrId::STR_DESK_CITY);
   addSettingByName(settings, allSettings, StrId::STR_DESK_AIR_QUALITY);

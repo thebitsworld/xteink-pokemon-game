@@ -67,6 +67,9 @@ void ensureClock();
 void playToggle();
 /** Back to the board's speaker (mode 1); the saved headset stays saved but is not reconnected at boot. */
 void useSpeaker();
+/** useSpeaker() without touching NVS (the boot preference stays): for plus_auto_output, which may run on a task whose
+ * stack is in PSRAM (the AI's), where a flash write must not happen. */
+void stopTrying();
 /** Speaker, and the saved headset forgotten. */
 void forget();
 /** The saved headset (last connected), false when none. */

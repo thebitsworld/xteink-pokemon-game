@@ -33,7 +33,8 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
    (50cf518c0, chủ máy nghe: hết rè); còn vấp nhẹ khi chuyển màn liên tục - chủ máy chấp nhận tạm, không đụng driver màn
    hình. Tự chọn đầu ra khi bắt đầu phát (USB-C, rồi tai Bluetooth đã lưu, rồi loa): chủ máy thử với tai USB-C: ổn
    (nhánh Bluetooth chưa thử).
-   Chưa thử: tai nghe USB-C có micro, ngủ khi đang phát, pin tụt bao nhiêu khi phát; trợ lý AI chưa tự chọn đầu ra.
+   Chưa thử: tai nghe USB-C có micro, ngủ khi đang phát, pin tụt bao nhiêu khi phát. Trợ lý AI tự chọn
+   đầu ra (câu trả lời đọc: USB-C rồi Bluetooth; trợ lý giọng nói: chỉ USB-C): đã build, chưa thử trên máy.
 6. (máy) **Công cụ trợ lý giọng nói**: tra từ, Pomodoro, liệt kê / mở sách - với xiaozhi, Gemini Live, ChatGPT Realtime.
 7. (máy) **Hỏi AI mới** (cả X4 Pro): ôn lại truyện, hỏi về trang, dịch trang, từ vựng, ai/cái gì, nghĩa trong câu,
    lưu vào ghi chú - cần key AI thật.
@@ -83,11 +84,17 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     hơn, bước nào cũng đổi; học 4 nút hành động trên tay bấm, khóa / mở khóa nhanh từ tay bấm. Plus: đèn thấp không
     đổi (trần 20% PWM, 1-5% cùng 1 mức - chỉ phần cứng PWM mịn hơn mới sửa được).
 83. (máy) **48, 54, 69, 71** (2026-12-06, trên main): Plus - Desk xoay ngang theo Tự xoay (trang chính; chạm thanh
-    dưới khi ngang, về dọc khi rời trang / mở Cài đặt), dải "Sách đang đọc" (Cài đặt > Hệ thống > Desk, bật mặc định)
+    dưới khi ngang, về dọc khi rời trang / mở Cài đặt), dải "Sách đang đọc" (Cài đặt > Ứng dụng & tính năng > Desk, bật mặc định)
     kèm nhắc việc kế tiếp; X3 - dải trên màn tiết kiệm pin, sau một lần thức dậy ngủ sâu. Tay bấm Free 2 / Free3-R /
     Smart 1-E lật trang không cần học. Thanh trạng thái trình đọc: pin kiểu Inkdex (mọi máy). X4 Pro - menu cài đặt
     Game Boy với ROM thật (nút "< Back"); Kiểm tra cập nhật khi cập nhật thật.
-107. (máy, cần key thật) **105, 106 Hỏi AI tốn ít hạn mức** (2026-12-06, trên main): Cài đặt > Hệ thống > AI >
+107. (máy) **Sắp xếp lại Settings và menu vuốt** (2026-12-06, đã push lên main; chi tiết
+    [settings-regroup-2026-12.md](docs/development/settings-regroup-2026-12.md)): Settings 6 nhóm (thêm Kết nối, Ứng dụng &
+    tính năng; Hệ thống chia Thiết bị / Ngày & giờ / Nguồn & pin / Cập nhật; Nghiêng & xoay thành trang con; hiện lại
+    "Dải đang đọc" của Desk và "Phím AI mở trợ lý" của Plus). Quick panel: hàng ô Wi-Fi / Bluetooth / Chạm / Tối /
+    Âm thanh (Plus) sáng đen khi bật, thanh dưới Thống kê / Đồng bộ & gửi / Cài đặt có chữ. Drawer trong sách: tab
+    Đi tới + Công cụ thay Thêm + Vị trí. Cần xem trên X3, X4 Pro, Plus: chữ có vừa không, ô Bluetooth bật/tắt radio.
+108. (máy, cần key thật) **105, 106 Hỏi AI tốn ít hạn mức** (2026-12-06, trên main): Cài đặt > Ứng dụng & tính năng > AI >
     "Giọng đọc câu trả lời" (Plus: Tự động / Trên máy / Dịch vụ AI) - Trên máy đọc bằng vtts, không gọi TTS; câu
     trả lời lưu trên thẻ (/.crosspoint/ai-cache), mở lại cùng trang + việc không tốn lượt, "Hỏi lại" để hỏi mới;
     hết hạn mức (429) báo rõ kèm nút "Hỏi <AI khác>"; dịch vụ kiểu OpenAI (Groq / OpenRouter / Cerebras, địa chỉ +
@@ -236,7 +243,7 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
-- **2026-12-06 (đã push, chưa thử trên máy - xem C 107)**: 105 xiaozhi trả lời Hỏi AI bằng chữ; 106 chọn giọng
+- **2026-12-06 (đã push, chưa thử trên máy - xem C 108)**: 105 xiaozhi trả lời Hỏi AI bằng chữ; 106 chọn giọng
   đọc câu trả lời (trên máy / dịch vụ AI), lưu câu trả lời, báo hết hạn mức + hỏi AI khác, dịch vụ kiểu OpenAI
   (Groq, OpenRouter, Cerebras).
 - **2026-12-06 (đã push, chưa thử trên máy - xem C 83)**: 48 tay bấm Free 2 / Free2-R / Free3-R / Smart 1-E theo tên;

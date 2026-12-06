@@ -22,6 +22,9 @@
 #if CROSSINK_AI
 #include "activities/ai/AiSettingsActivity.h"
 #endif
+#if CROSSINK_TTS
+#include "activities/reader/ReadAloudSettingsActivity.h"
+#endif
 #include "ButtonRemapActivity.h"
 #include "ClearCacheActivity.h"
 #include "ClockOffsetActivity.h"
@@ -100,8 +103,9 @@ StrId uiFontErrorString(const FontLoadError error) {
 #endif
 }  // namespace
 
-const StrId SettingsActivity::categoryNames[categoryCount] = {StrId::STR_CAT_DISPLAY, StrId::STR_CAT_READER,
-                                                              StrId::STR_CAT_CONTROLS, StrId::STR_CAT_SYSTEM};
+const StrId SettingsActivity::categoryNames[categoryCount] = {StrId::STR_CAT_DISPLAY,     StrId::STR_CAT_READER,
+                                                              StrId::STR_CAT_CONTROLS,    StrId::STR_CAT_CONNECTIONS,
+                                                              StrId::STR_CAT_APPS,        StrId::STR_CAT_SYSTEM};
 
 namespace {
 constexpr int systemVersionFooterSideMargin = 20;
@@ -340,9 +344,10 @@ void SettingsActivity::buildSettingsList(std::vector<SettingInfo>* const target)
        {&displaySettings, &displaySleepSettings, &displayFrontlightSettings, &readerSettings, &readerFontSettings,
         &readerPageLayoutSettings, &readerScreenMarginSettings, &controlsSettings, &controlsPowerSettings,
         &controlsHomeButtonSettings, &controlsFrontButtonSettings, &controlsSideButtonSettings,
-        &controlsTapsGesturesSettings, &controlsTwoFingerSwipeSettings, &controlsEdgeGestureSettings, &systemSettings,
-        &systemDeviceSettings, &systemFilesCacheSettings, &systemFeatureSettings, &systemDeskSettings, &fileBrowserSettings,
-        &systemReadingStatsSettings, &systemGlobalStatsSettings}) {
+        &controlsTapsGesturesSettings, &controlsTwoFingerSwipeSettings, &controlsEdgeGestureSettings,
+        &controlsTiltSettings, &connectionsSettings, &appsSettings, &systemSettings, &systemDeviceSettings,
+        &systemDateTimeSettings, &systemPowerSettings, &systemUpdatesSettings, &systemFilesCacheSettings,
+        &systemDeskSettings, &fileBrowserSettings, &systemReadingStatsSettings, &systemGlobalStatsSettings}) {
     std::vector<SettingInfo>().swap(*list);
   }
   builtSettings = target;
@@ -388,9 +393,13 @@ void SettingsActivity::buildSettingsList(std::vector<SettingInfo>* const target)
   }
   if (target == &systemSettings) systemSettings = buildSystemSettingsParentList(allSettings);
   if (target == &systemDeviceSettings) systemDeviceSettings = buildSystemDeviceSettingsList(allSettings);
-  if (target == &systemAdvancedSettings) systemAdvancedSettings = buildSystemAdvancedSettingsList(allSettings);
+  if (target == &systemDateTimeSettings) systemDateTimeSettings = buildSystemDateTimeSettingsList(allSettings);
+  if (target == &systemPowerSettings) systemPowerSettings = buildSystemPowerSettingsList(allSettings);
+  if (target == &systemUpdatesSettings) systemUpdatesSettings = buildSystemUpdatesSettingsList(allSettings);
   if (target == &systemFilesCacheSettings) systemFilesCacheSettings = buildSystemFilesCacheSettingsList(allSettings);
-  if (target == &systemFeatureSettings) systemFeatureSettings = buildSystemFeaturesSettingsList(allSettings);
+  if (target == &connectionsSettings) connectionsSettings = buildConnectionsSettingsList(allSettings);
+  if (target == &appsSettings) appsSettings = buildAppsSettingsList(allSettings);
+  if (target == &controlsTiltSettings) controlsTiltSettings = buildControlsTiltSettingsList(allSettings);
 #if CROSSINK_DESK
   if (target == &systemDeskSettings) systemDeskSettings = buildSystemDeskSettingsList(allSettings);
 #endif
@@ -414,6 +423,10 @@ void SettingsActivity::buildSettingsList(std::vector<SettingInfo>* const target)
   }
   const size_t expectedSideButtonCount =
       controlsSideButtonBaseCount + (hasSideButtonChordSetting(allSettings) ? 1u : 0u);
+  const bool hasTiltSettings = hasSettingByName(allSettings, StrId::STR_TILT_PAGE_TURN) ||
+                               hasSettingByName(allSettings, StrId::STR_TILT_PAGE_TURN_DIRECTION) ||
+                               hasSettingByName(allSettings, StrId::STR_TILT_SENSITIVITY) ||
+                               hasSettingByName(allSettings, StrId::STR_TILT_NEXT_PAGE_ONLY);
 #if CROSSINK_APP_CAP_TOUCH
   if (target == &controlsFrontButtonSettings) {
     controlsFrontButtonSettings = buildControlsFrontButtonSettingsList(allSettings);
@@ -426,13 +439,10 @@ void SettingsActivity::buildSettingsList(std::vector<SettingInfo>* const target)
   const size_t expectedControlsCount = controlsParentBaseCount + SLIDE_SWITCH_SETTINGS_COUNT +
                                        // cppcheck-suppress knownConditionTrueFalse
                                        (deviceHasFrontButtons() ? 2u : 0u) + (gpio.hasHomeKey() ? 1u : 0u) +
-                                       (hasSettingByName(allSettings, StrId::STR_TILT_PAGE_TURN) ? 1u : 0u) +
-                                       (hasSettingByName(allSettings, StrId::STR_TILT_PAGE_TURN_DIRECTION) ? 1u : 0u) +
-                                       (hasSettingByName(allSettings, StrId::STR_TILT_NEXT_PAGE_ONLY) ? 1u : 0u) +
-                                       (hasSettingByName(allSettings, StrId::STR_TILT_SENSITIVITY) ? 1u : 0u) +
-#if FREEINK_DEVICE_METALIO_PLUS
-                                       // xteink-pokemon: Auto-rotate, listed with the tilt rows
-                                       (hasSettingByName(allSettings, StrId::STR_TILT_PAGE_TURN) ? 1u : 0u) +
+                                       // xteink-pokemon: the tilt rows sit behind one "Tilt & rotation" row
+                                       (hasTiltSettings ? 1u : 0u) +
+#if FREEINK_DEVICE_METALIO_PLUS && CROSSINK_AI_VOICE
+                                       1u +  // xteink-pokemon: "AI key opens the assistant"
 #endif
                                        (hasSettingByName(allSettings, StrId::STR_NEXT_PAGE) ? 1u : 0u);
   const size_t expectedFrontButtonCount = deviceHasFrontButtons() ? controlsFrontButtonCount : 0u;
@@ -445,9 +455,7 @@ void SettingsActivity::buildSettingsList(std::vector<SettingInfo>* const target)
   }
 
   const size_t expectedControlsCount = controlsParentBaseCount + (gpio.hasHomeKey() ? 1u : 0u) +
-                                       (hasSettingByName(allSettings, StrId::STR_TILT_PAGE_TURN) ? 1u : 0u) +
-                                       (hasSettingByName(allSettings, StrId::STR_TILT_PAGE_TURN_DIRECTION) ? 1u : 0u) +
-                                       (hasSettingByName(allSettings, StrId::STR_TILT_NEXT_PAGE_ONLY) ? 1u : 0u) +
+                                       (hasTiltSettings ? 1u : 0u) +
                                        (hasSettingByName(allSettings, StrId::STR_NEXT_PAGE) ? 1u : 0u);
   constexpr size_t expectedFrontButtonCount = controlsFrontButtonCount;
 #endif
@@ -520,27 +528,36 @@ void SettingsActivity::setCurrentSettingsForCategory() {
           case SettingAction::ControlsEdgeGestures:
             target = &controlsEdgeGestureSettings;
             break;
+          case SettingAction::ControlsTilt:
+            target = &controlsTiltSettings;
+            break;
           default:
             target = &controlsSettings;
             break;
         }
         break;
-      case 3:
+      case CATEGORY_CONNECTIONS:
+        target = &connectionsSettings;
+        break;
+      case CATEGORY_APPS:
+        target = activeSubmenu == SettingAction::SystemDesk ? &systemDeskSettings : &appsSettings;
+        break;
+      case CATEGORY_SYSTEM:
         switch (activeSubmenu) {
           case SettingAction::SystemDevice:
             target = &systemDeviceSettings;
             break;
-          case SettingAction::SystemAdvanced:
-            target = &systemAdvancedSettings;
+          case SettingAction::SystemDateTime:
+            target = &systemDateTimeSettings;
+            break;
+          case SettingAction::SystemPower:
+            target = &systemPowerSettings;
+            break;
+          case SettingAction::SystemUpdates:
+            target = &systemUpdatesSettings;
             break;
           case SettingAction::SystemFilesCache:
             target = &systemFilesCacheSettings;
-            break;
-          case SettingAction::SystemFeatures:
-            target = &systemFeatureSettings;
-            break;
-          case SettingAction::SystemDesk:
-            target = &systemDeskSettings;
             break;
           case SettingAction::SystemReadingStats:
             target = &systemReadingStatsSettings;
@@ -594,14 +611,18 @@ StrId SettingsActivity::activeSubmenuTitleId() const {
       return StrId::STR_TWO_FINGER_SWIPE;
     case SettingAction::ControlsEdgeGestures:
       return StrId::STR_EDGE_GESTURES;
+    case SettingAction::ControlsTilt:
+      return StrId::STR_TILT_AND_ROTATION;
     case SettingAction::SystemDevice:
       return StrId::STR_SYSTEM_DEVICE;
-    case SettingAction::SystemAdvanced:
-      return StrId::STR_SYSTEM_ADVANCED;
+    case SettingAction::SystemDateTime:
+      return StrId::STR_DATE_TIME;
+    case SettingAction::SystemPower:
+      return StrId::STR_POWER_BATTERY;
+    case SettingAction::SystemUpdates:
+      return StrId::STR_UPDATES;
     case SettingAction::SystemFilesCache:
       return StrId::STR_SYSTEM_FILES_CACHE;
-    case SettingAction::SystemFeatures:
-      return StrId::STR_SYSTEM_FEATURES;
     case SettingAction::SystemDesk:
       return StrId::STR_DESK_SETTINGS;
     case SettingAction::SystemReadingStats:
@@ -1093,7 +1114,7 @@ void SettingsActivity::onEnter() {
     dictionaryRegistry.discover();
   }
 
-  selectedCategoryIndex = isFileBrowserView() ? 3 : 0;
+  selectedCategoryIndex = isFileBrowserView() ? CATEGORY_SYSTEM : CATEGORY_DISPLAY;
   selectedSettingIndex = 0;
   activeSubmenu = SettingAction::None;
   parentSubmenu = SettingAction::None;
@@ -1110,15 +1131,15 @@ void SettingsActivity::onEnter() {
   topIndex = 0;
 
   if (deskSettingsOnly && !isFileBrowserView()) {
-    // From Desk: straight to System > Desk.
-    enterCategory(categoryCount - 1);
+    // From Desk: straight to Apps & features > Desk.
+    enterCategory(CATEGORY_APPS);
     openSubmenu(SettingAction::SystemDesk);
   }
 
   if (openLanguageDownloadsPending && !isFileBrowserView()) {
     // Land on System > Device, then show the Download Languages popup from loop().
     openLanguageDownloadsPending = false;
-    enterCategory(categoryCount - 1);
+    enterCategory(CATEGORY_SYSTEM);
     openSubmenu(SettingAction::SystemDevice);
     pendingLanguageDownloads = true;
   }
@@ -1533,7 +1554,12 @@ void SettingsActivity::toggleCurrentSetting() {
         startActivityForResult(std::move(notes), [this](const ActivityResult& result) {
           const auto* menu = std::get_if<MenuResult>(&result.data);
           if (!result.isCancelled && menu && menu->action == ReleaseNotesActivity::RESULT_OPEN_LANGUAGE_DOWNLOADS) {
-            if (activeSubmenu == SettingAction::None) openSubmenu(SettingAction::SystemDevice);
+            // Release notes sit in System > Updates: land on System > Device (Back returns to System).
+            if (activeSubmenu != SettingAction::SystemDevice) {
+              activeSubmenu = SettingAction::None;
+              parentSubmenu = SettingAction::None;
+              openSubmenu(SettingAction::SystemDevice);
+            }
             pendingLanguageDownloads = true;  // Handled in loop(), once the Settings screen is current again.
           }
           requestUpdate();
@@ -1688,6 +1714,11 @@ void SettingsActivity::toggleCurrentSetting() {
         startActivityForResult(std::make_unique<AiSettingsActivity>(renderer, mappedInput), resultHandler);
 #endif
         break;
+      case SettingAction::ReadAloudSettings:
+#if CROSSINK_TTS
+        startActivityForResult(std::make_unique<ReadAloudSettingsActivity>(renderer, mappedInput), resultHandler);
+#endif
+        break;
       case SettingAction::QuickActions:
         startActivityForResult(std::make_unique<QuickActionsActivity>(renderer, mappedInput), resultHandler);
         break;
@@ -1701,10 +1732,12 @@ void SettingsActivity::toggleCurrentSetting() {
       case SettingAction::ControlsTapsGestures:
       case SettingAction::ControlsTwoFingerSwipe:
       case SettingAction::ControlsEdgeGestures:
+      case SettingAction::ControlsTilt:
       case SettingAction::SystemDevice:
-      case SettingAction::SystemAdvanced:
+      case SettingAction::SystemDateTime:
+      case SettingAction::SystemPower:
+      case SettingAction::SystemUpdates:
       case SettingAction::SystemFilesCache:
-      case SettingAction::SystemFeatures:
       case SettingAction::SystemDesk:
       case SettingAction::SystemReadingStats:
       case SettingAction::SystemGlobalStats:
@@ -1884,12 +1917,16 @@ constexpr int INK_SETTINGS_TAB = 4;
 
 ink::Icon inkCategoryIcon(int index) {
   switch (index) {
-    case 0:
+    case SettingsActivity::CATEGORY_DISPLAY:
       return ink::Icon::Display;
-    case 1:
+    case SettingsActivity::CATEGORY_READER:
       return ink::Icon::Book;
-    case 2:
+    case SettingsActivity::CATEGORY_CONTROLS:
       return ink::Icon::Gesture;
+    case SettingsActivity::CATEGORY_CONNECTIONS:
+      return ink::Icon::Wifi;
+    case SettingsActivity::CATEGORY_APPS:
+      return ink::Icon::Apps;
     default:
       return ink::Icon::Device;
   }
@@ -1903,6 +1940,10 @@ StrId inkCategoryHint(int index) {
       return StrId::STR_INK_CAT_READER_HINT;
     case 2:
       return StrId::STR_INK_CAT_CONTROLS_HINT;
+    case SettingsActivity::CATEGORY_CONNECTIONS:
+      return StrId::STR_INK_CAT_CONNECTIONS_HINT;
+    case SettingsActivity::CATEGORY_APPS:
+      return StrId::STR_INK_CAT_APPS_HINT;
     default:
       return StrId::STR_INK_CAT_SYSTEM_HINT;
   }

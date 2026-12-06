@@ -45,7 +45,7 @@ enum class EpubReaderMenuAction : uint8_t {
   SEARCH_BOOK,  // appended: earlier values are kept in saved overlay state
 };
 
-enum class ReaderDrawerTab : uint8_t { Font = 0, Layout = 1, More = 2, Location = 3, Settings = 4, Count };
+enum class ReaderDrawerTab : uint8_t { Font = 0, Layout = 1, GoTo = 2, Tools = 3, Settings = 4, Count };
 
 constexpr size_t READER_DRAWER_TAB_COUNT = static_cast<size_t>(ReaderDrawerTab::Count);
 constexpr ReaderDrawerTab adjacentReaderDrawerTab(const ReaderDrawerTab tab, const bool forward) {
@@ -193,7 +193,7 @@ struct ReaderDrawerAvailability {
 
 struct ReaderDrawerTabCatalog {
 #if CROSSINK_TTS
-  std::array<ReaderDrawerCatalogItem, 17> items{};  // the More tab's read aloud rows
+  std::array<ReaderDrawerCatalogItem, 17> items{};  // the Tools tab's read aloud rows
 #else
   std::array<ReaderDrawerCatalogItem, 13> items{};
 #endif
@@ -233,45 +233,48 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
   layout.add(ReaderDrawerCatalogItem::ForceIndents);
   layout.add(ReaderDrawerCatalogItem::EmbeddedStyle);
 
-  auto& more = catalog[static_cast<size_t>(ReaderDrawerTab::More)];
+  // xteink-pokemon: "Go to" (moving through the book) and "Tools" (doing something with it) replaced "More" and
+  // "Location" in the settings regroup (2026-12-06).
+  auto& goTo = catalog[static_cast<size_t>(ReaderDrawerTab::GoTo)];
+  goTo.add(ReaderDrawerCatalogItem::SelectChapter);
+  goTo.add(ReaderDrawerCatalogItem::GoToPercent);
+  if (available.hasStablePageNumbers) goTo.add(ReaderDrawerCatalogItem::GoToStablePage);
+  goTo.add(ReaderDrawerCatalogItem::SearchBook);
+  // Above footnotes and bookmarks, so a touch reader sees it without scrolling.
+  goTo.add(ReaderDrawerCatalogItem::AutoPageTurn);
+  if (available.hasFootnotes) goTo.add(ReaderDrawerCatalogItem::Footnotes);
+  goTo.add(ReaderDrawerCatalogItem::BookmarkToggle);
+  if (available.hasBookmarks) {
+    goTo.add(ReaderDrawerCatalogItem::ViewBookmarks);
+    goTo.add(ReaderDrawerCatalogItem::DeleteBookmarks);
+  }
+
+  auto& tools = catalog[static_cast<size_t>(ReaderDrawerTab::Tools)];
 #if CROSSINK_AI
-  more.add(ReaderDrawerCatalogItem::AskAi);
+  tools.add(ReaderDrawerCatalogItem::AskAi);
 #endif
 #if CROSSINK_TTS
-  more.add(ReaderDrawerCatalogItem::ReadAloud);
+  tools.add(ReaderDrawerCatalogItem::ReadAloud);
   if (available.readAloudActive) {
-    more.add(ReaderDrawerCatalogItem::ReadAloudStop);
-    if (!available.readAloudFollowing) more.add(ReaderDrawerCatalogItem::ReadAloudGoTo);
+    tools.add(ReaderDrawerCatalogItem::ReadAloudStop);
+    if (!available.readAloudFollowing) tools.add(ReaderDrawerCatalogItem::ReadAloudGoTo);
   }
-  more.add(ReaderDrawerCatalogItem::ReadAloudSettings);
+  tools.add(ReaderDrawerCatalogItem::ReadAloudSettings);
 #endif
   // Look Up is listed without a dictionary too: choosing it says where to get one.
-  more.add(ReaderDrawerCatalogItem::Lookup);
-  if (available.hasDictionary) more.add(ReaderDrawerCatalogItem::LookupHistory);
-  more.add(ReaderDrawerCatalogItem::SearchBook);
-  more.add(ReaderDrawerCatalogItem::SelectChapter);
-  more.add(ReaderDrawerCatalogItem::GoToPercent);
-  if (available.hasStablePageNumbers) more.add(ReaderDrawerCatalogItem::GoToStablePage);
-  more.add(ReaderDrawerCatalogItem::AutoPageTurn);
+  tools.add(ReaderDrawerCatalogItem::Lookup);
+  if (available.hasDictionary) tools.add(ReaderDrawerCatalogItem::LookupHistory);
+  tools.add(ReaderDrawerCatalogItem::SaveClipping);
+  if (available.hasClippings) tools.add(ReaderDrawerCatalogItem::ViewClippings);
   if (available.buttonDevice && available.globalStatsEnabled && available.bookStatsEnabled)
-    more.add(ReaderDrawerCatalogItem::ReadingStats);
-  if (available.hasFootnotes) more.add(ReaderDrawerCatalogItem::Footnotes);
-
-  auto& location = catalog[static_cast<size_t>(ReaderDrawerTab::Location)];
-  location.add(ReaderDrawerCatalogItem::BookmarkToggle);
-  if (available.hasBookmarks) {
-    location.add(ReaderDrawerCatalogItem::ViewBookmarks);
-    location.add(ReaderDrawerCatalogItem::DeleteBookmarks);
-  }
-  location.add(ReaderDrawerCatalogItem::SaveClipping);
-  if (available.hasClippings) location.add(ReaderDrawerCatalogItem::ViewClippings);
+    tools.add(ReaderDrawerCatalogItem::ReadingStats);
   if (available.buttonDevice) {
-    location.add(ReaderDrawerCatalogItem::SyncProgress);
-    location.add(ReaderDrawerCatalogItem::NearbyPositionSync);
-    location.add(ReaderDrawerCatalogItem::SendNearbyBook);
+    tools.add(ReaderDrawerCatalogItem::SyncProgress);
+    tools.add(ReaderDrawerCatalogItem::NearbyPositionSync);
+    tools.add(ReaderDrawerCatalogItem::SendNearbyBook);
   }
-  location.add(ReaderDrawerCatalogItem::Screenshot);
-  location.add(ReaderDrawerCatalogItem::DisplayQr);
+  tools.add(ReaderDrawerCatalogItem::Screenshot);
+  tools.add(ReaderDrawerCatalogItem::DisplayQr);
 
   auto& settings = catalog[static_cast<size_t>(ReaderDrawerTab::Settings)];
   settings.add(ReaderDrawerCatalogItem::StatusBar);
@@ -367,7 +370,7 @@ struct ReaderDrawerState {
 
 inline ReaderDrawerState initialReaderDrawerState(const bool hasTouchHardware) {
   ReaderDrawerState state;
-  state.tab = hasTouchHardware ? ReaderDrawerTab::Font : ReaderDrawerTab::More;
+  state.tab = hasTouchHardware ? ReaderDrawerTab::Font : ReaderDrawerTab::GoTo;
   return state;
 }
 

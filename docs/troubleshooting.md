@@ -21,7 +21,7 @@ This document shows common issues and possible solutions while using the device 
 
 **Solutions:**
 
-1. Check that **Settings > System > Wi-Fi** is on. When it is off, the reader does not start Wi-Fi at all (File Transfer, updates, downloads, Desk's weather and Ask AI all need it)
+1. Check that **Settings > Connections > Wi-Fi** is on. When it is off, the reader does not start Wi-Fi at all (File Transfer, updates, downloads, Desk's weather and Ask AI all need it)
 2. Verify both devices are on the correct network (it must be a 2.4 GHz network; 5 GHz is not supported)
    - Check your computer/phone Wi-Fi settings
    - In **Join a Network** mode, your computer/phone and CrossInk must be on the same Wi-Fi network

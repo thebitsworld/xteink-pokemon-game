@@ -23,7 +23,7 @@ such as:
 - [Focus Reading](#focus-reading) and [Guide Dots](#guide-dots)
 
 Changes take effect straight away, with a live preview for font, spacing, and
-margin choices. The **More**, **Bookmarks**, and **Settings** tabs hold
+margin choices. The **Go to**, **Tools**, and **Settings** tabs hold
 navigation, reading tools, and per-book settings. See the
 [Reader Menu](./user-guide.md#5-reader-menu) for the full tab map and button
 controls.
@@ -183,7 +183,7 @@ To turn them on:
 4. Choose a left, center, or right slot, then select **Stable Page Numbers**.
 
 You can then jump to a page with **Go to Stable Page** on the Reader Menu's
-**More** tab.
+**Go to** tab.
 
 A page number appears only if the EPUB contains this reference information. To
 add it, optimize the EPUB in the CrossInk web interface (see
@@ -214,7 +214,7 @@ image preferences are preserved.
 
 ## Select Chapter
 
-To jump to a chapter, open the Reader Menu's **More** tab and select **Select
+To jump to a chapter, open the Reader Menu's **Go to** tab and select **Select
 Chapter**. It works in EPUB and XTC books that have a chapter list. You can also
 give **Select Chapter** to a button, a Quick Actions slot, or a touch gesture to
 open the list directly. See [Controls](./controls.md).
@@ -247,7 +247,7 @@ Auto Page Turn advances pages on a timer while you read, which is handy for
 hands-free reading.
 
 You can pick any interval from 5 to 120 seconds, and the reader can remember a
-different interval for each book. Open the Reader Menu's **More** tab and select
+different interval for each book. Open the Reader Menu's **Go to** tab and select
 **Auto Page Turn** to set it up.
 
 ## Time Left
@@ -391,12 +391,12 @@ recent books once you reach its end.
 ## Ask AI And Read Aloud
 
 On the X4 Pro and the Metalio E-INK4 Plus, **Ask AI** on the Reader Menu's
-**More** tab offers, for the page: **Recap the story so far** (the book up to
+**Tools** tab offers, for the page: **Recap the story so far** (the book up to
 your page, never past it), **Ask about this page** (a question you type),
 **Translate this page** and **Vocabulary on this page**; and for a passage you
 select: **Explain**, **Translate**, **Who or what is this?** and **Meaning in
 this sentence**. It needs your own Claude, Gemini or ChatGPT key (set in
-**Settings > System > AI**). Answers come in your interface language;
+**Settings > Apps & features > AI**). Answers come in your interface language;
 **Save to notes** on the answer adds it to the book's clippings.
 
 On the Plus, **Read aloud** on the same tab reads the book aloud offline

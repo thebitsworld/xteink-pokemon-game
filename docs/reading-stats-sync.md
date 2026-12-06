@@ -11,7 +11,7 @@ nearby CrossInk readers, without an account.
 
 ## Server Sync Settings
 
-1. Open **Settings > System > Sync Server**.
+1. Open **Settings > Connections > Sync Server**.
 2. Enter your **Username** and **Password**. Choose **Sign Up** if you need an
    account, or **Authenticate** to check an existing one.
 3. Use the same server, account, and **Document Matching** choice on each reader.
@@ -20,7 +20,7 @@ nearby CrossInk readers, without an account.
 
 The default is CrossPoint Sync (`https://sync.crosspointreader.com`). You can
 change **Sync Server URL** to use another server. For setup choices, see the
-[User Guide](./user-guide.md#367-sync-server-quick-setup).
+[User Guide](./user-guide.md#369-sync-server-quick-setup).
 
 Progress can sync with a KOReader-compatible server. Reading stats and clippings
 need CrossPoint Sync support. If the settings show **Requires CrossPoint Sync**,
