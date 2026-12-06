@@ -2,17 +2,19 @@
 #include <I18n.h>
 
 #include <string>
+#include <utility>
 
 #include "activities/Activity.h"
 
 class QrDisplayActivity final : public Activity {
  public:
-  // title: the header (default "Display QR"); readerScreen false outside a book (xteink-pokemon, About's issue link).
+  // title: the header (default "Display QR"); caption: a few lines under the code (xteink-pokemon, About's issue link).
   explicit QrDisplayActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const std::string& textPayload,
-                             const char* title = nullptr, bool readerScreen = true)
+                             const char* title = nullptr, std::string caption = {}, bool readerScreen = true)
       : Activity("QrDisplay", renderer, mappedInput),
         textPayload(textPayload),
         title(title),
+        caption(std::move(caption)),
         readerScreen(readerScreen) {}
 
   void onEnter() override;
@@ -25,5 +27,6 @@ class QrDisplayActivity final : public Activity {
  private:
   std::string textPayload;
   const char* title = nullptr;
+  std::string caption;
   bool readerScreen = true;
 };
