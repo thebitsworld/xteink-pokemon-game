@@ -97,6 +97,10 @@ constexpr int kPhotoStripGapBase = 10;
 // Metalio Plus (297 PPI), so every page keeps its physical size; its UI fonts are already the larger ones there.
 int gDeskScale = 100;
 int px(const int v) { return v * gDeskScale / 100; }
+// x1.35 at 297 PPI (the Metalio Plus), x1 on the X3/X4. Set by every way into Desk: onEnter() and the battery loop's
+// boot (resumeBatteryFromBoot never runs onEnter: its pages were laid out at x1 with the Plus's fonts, the weather
+// overflowing its card - owner's report 2026-12-06).
+void setDeskScale() { gDeskScale = inkUiTheme().ppi >= 280 ? 135 : 100; }
 #define kMargin px(kMarginBase)
 #define kPhotoStripH px(kPhotoStripHBase)
 #define kBottomSafe px(kBottomSafeBase)
@@ -355,7 +359,7 @@ void DeskActivity::loadState() {
 
 void DeskActivity::onEnter() {
   Activity::onEnter();
-  gDeskScale = inkUiTheme().ppi >= 280 ? 135 : 100;  // see px()
+  setDeskScale();
   // Wi-Fi does not start beside the Bluetooth radio (X4 Pro: ESP_ERR_NO_MEM): Desk has no use for it.
   bt::pauseForWifi();
   open = true;
@@ -801,6 +805,7 @@ bool DeskActivity::pcFresh(const uint32_t nowUnix) const {
 // ---- battery loop (phase 5) ------------------------------------------------------------------
 
 void DeskActivity::resumeBatteryFromBoot() {
+  setDeskScale();
   loadState();
   const deskpower::BootWake wake = deskpower::bootWake();
   deskpower::TickState tick{};
