@@ -185,8 +185,8 @@ void AboutActivity::showIssueQr() {
   const std::string url = issue_link::newIssueUrl("thebitsworld/xteink-pokemon-game", AppVersion::version(),
                                                   AppVersion::gitSha(), CROSSINK_FIRMWARE_DEVICE_TYPE, snapshot.device,
                                                   "/crossink-support.json");
-  auto qr = makeUniqueNoThrow<QrDisplayActivity>(renderer, mappedInput, url, tr(STR_REPORT_ISSUE),
-                                                 std::string(tr(STR_REPORT_ISSUE_HINT)), false);
+  // The issue text itself asks for the exported support file (the string table is at its 2048-key limit).
+  auto qr = makeUniqueNoThrow<QrDisplayActivity>(renderer, mappedInput, url, tr(STR_REPORT_ISSUE), false);
   if (!qr) {
     LOG_ERR("SUPPORT", "OOM allocating the issue QR screen");
     return;
