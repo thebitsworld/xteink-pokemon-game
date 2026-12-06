@@ -57,6 +57,10 @@ class DeskActivity final : public Activity {
   void render(RenderLock&&) override;
   bool preventAutoSleep() override;
   bool needsFullPowerWhilePreventingSleep() override { return false; }
+  // The main page follows auto-rotate (Metalio Plus, Settings > Controls > Auto-rotate): landscape when the
+  // reader stands on its side. The other pages stay portrait.
+  bool handleAutoOrientation(uint8_t orientation) override;
+  int autoRotateFrom() const override;
 
  private:
   // The PC page comes last: it shows nothing until desk-agent runs on a computer.
@@ -73,6 +77,26 @@ class DeskActivity final : public Activity {
   bool forceHalfRefresh = true;  // next render cleans the panel
   uint32_t lastPollMs = 0;
   uint32_t enteredMs = 0;  // the Select that opened Desk must not also refresh it
+  uint8_t deskOrientation = 0;  // CrossPointOrientation of the main page (auto-rotate), PORTRAIT otherwise
+
+  // The reading strip (Settings > System > Desk > Reading strip): the book open last, as on Today's book card,
+  // and on readers with reminders the next one within a day.
+  std::string readingTitle;   // empty: no book
+  float readingPct = -1.0f;   // RecentBookProgress: negative = unknown
+  struct ReminderLine {
+    bool shown = false;
+    char pill[40] = "";       // "Today 18:00"
+    std::string label;
+  };
+  void loadReadingBook();
+  ReminderLine nextReminderLine() const;
+  int readingStripRows(const ReminderLine& reminder) const;
+  int readingStripHeight(const ReminderLine& reminder) const;
+  void drawReadingStrip(int x, int y, int w, const ReminderLine& reminder) const;
+  // drawCentered's column: colW 0 = the whole screen (portrait); the landscape page sets a half.
+  mutable int colX = 0, colW = 0;
+  bool landscape() const;
+  void uprightForSubScreen();
 
   deskweather::Config config;
   desk::WeatherReport weather;
@@ -179,7 +203,12 @@ class DeskActivity final : public Activity {
                           EpdFontFamily::Style style = EpdFontFamily::REGULAR) const;
   void drawBar(int x, int y, int w, int h, int pct) const;
   void drawGauge(int cx, int cy, int r, int pct, int thickness) const;
-  void drawWeatherCard(int top, int height, uint32_t nowUnix) const;
+  void drawWeatherCard(int top, int height, uint32_t nowUnix) const { drawWeatherCard(top, height, nowUnix, -1, 0); }
+  void drawWeatherCard(int top, int height, uint32_t nowUnix, int left, int cardW) const;
+  int drawClockBlock(int y, const ReminderLine& reminderOnLine);
+  int clockBlockHeight() const;
+  void drawPcStrip(int x, int y, int w, uint32_t nowUnix) const;
+  void drawEventPill(int y, const char* pill, const char* name) const;
   void drawSkyIcon(int x, int y, int size, desk::Sky sky, bool day) const;
   void renderMain(uint32_t nowUnix);
   void renderPc(uint32_t nowUnix);

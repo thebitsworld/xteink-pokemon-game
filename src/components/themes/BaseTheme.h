@@ -328,4 +328,6 @@ class BaseTheme {
   static void drawBatteryOutline(const GfxRenderer& renderer, int x, int y, int battWidth, int rectHeight,
                                  bool foregroundBlack = true);
   static void drawBatteryLightningBolt(const GfxRenderer& renderer, int boltX, int boltY, bool foregroundBlack = false);
+  // xteink-pokemon: the reader status bar's (Inkdex) battery icon width for that status font.
+  static int readerBatteryIconWidth(const GfxRenderer& renderer, int fontId);
 };

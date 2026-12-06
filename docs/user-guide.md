@@ -407,7 +407,7 @@ Which entries you see depends on your device. Button devices show **Front Button
 
 - **Wi-Fi**: A switch for the radio. When it is off, the reader does not start Wi-Fi at all.
 
-- **Bluetooth** (X3/X4, X4 Pro, X4 Classic, Metalio E-INK4 Plus): Pair a Bluetooth LE page turner, keyboard or gamepad.
+- **Bluetooth** (X3/X4, X4 Pro, X4 Classic, Metalio E-INK4 Plus): Pair a Bluetooth LE page turner, keyboard or gamepad. The page turners Free 2, Free2-R, Free3-R, Smart 1-E and BOOX Keypage turn pages without learning their buttons.
 
 - **AI** (X4 Pro and Metalio E-INK4 Plus): Keys and models for **Ask AI** in the reader (Claude, Gemini or ChatGPT; paste a key on a web page opened from a QR code) and, on the Plus, the voice assistant.
 

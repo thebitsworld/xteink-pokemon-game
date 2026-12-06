@@ -323,7 +323,7 @@ going back a page. **Tilt Page Turn** can also go on a shortcut or in Quick
 Actions.
 
 On the Metalio E-INK4 Plus, **Auto-rotate in a book** (off by default) turns
-the book to the way you hold the reader.
+the book to the way you hold the reader, and Desk's main page too.
 
 ## Home Button (X4 Pro)
 

@@ -95,7 +95,10 @@ void hideOverlayBatteryStrip(const GfxRenderer& renderer) {
   // This keeps chapter/progress text readable while removing the battery glance target.
   static constexpr int bookmarkReserveWidth = 13;  // bookmark width + gap from BaseTheme::drawReaderStatusBar()
   static constexpr int batteryPercentSpacing = 4;  // matches BaseTheme::batteryPercentSpacing
-  const int clearWidth = bookmarkReserveWidth + (showBatteryIcon ? metrics.batteryWidth : 0) +
+  const int clearWidth = bookmarkReserveWidth +
+                         (showBatteryIcon ? BaseTheme::readerBatteryIconWidth(renderer,
+                                                                              UITheme::getReaderStatusBarFontId())
+                                          : 0) +
                          (showBatteryPercentage ? (showBatteryIcon ? batteryPercentSpacing : 0) +
                                                       renderer.getTextWidth(UITheme::getReaderStatusBarFontId(), "100%")
                                                 : 0);

@@ -631,6 +631,10 @@ is in git history (before 2026-10-08).
   - UsbMassStorage `mscStartStop`: a repeated eject succeeds (`gEjected`) and an eject sets `mediaPresent(false)`;
     `begin()` resets both.
   - BleKeyboardHost `getInstance()`: in PSRAM on `CROSSINK_EXTMEM_MALLOC_BYTES` builds (X4 Pro, Plus).
+  - BleRemoteProfiles.h (2026-12-06): "Free 2", "Free2", "Free3-R" (before "Free3") and "Smart 1-E" entries with the
+    codes of the Metalio vendor firmware (CloudZao/Metalio-E-INK4-Plus main/boards/common/bluetooth/*_buttons.h,
+    docs/ble-pager.md); host test checks in test_ble_keyboard_host.cpp. HBTR002-X/003-X (swipes, no fixed code) and
+    JX-11 (no codes found anywhere) have none.
   - MetalioPlusLogic.h panel record of the BLE chip (`VcomSource::BleChip`, `parseBleChipVcomRecord`,
     `bleChipCommandAllowed`, 6-argument `chooseVcom`) and BoardMetalioPlus `setBleChipVcomMv`/`bleChipVcomMv`.
   - EpdiyLcd: Half over the whole panel, the automatic clean (`changeWeightPermille`, `epdiyLcdSetAutoClean`,

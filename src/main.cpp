@@ -2347,8 +2347,18 @@ void loop() {
   }
 #endif
   if (!buttonShortcutController.isQuickLocked()) {
-    halTiltSensor.update(SETTINGS.tiltPageTurn, SETTINGS.tiltPageTurnDirection, SETTINGS.orientation,
-                         activityManager.isReaderActivity(), SETTINGS.tiltSensitivity,
+#if FREEINK_DEVICE_METALIO_PLUS
+    // A screen outside the reader that turns with the device (Desk's main page): the sensor watches its orientation,
+    // and no tilt page turns there.
+    const int ownOrientation = SETTINGS.plusAutoRotate != 0 ? activityManager.autoRotateFrom() : -1;
+#else
+    const int ownOrientation = -1;
+#endif
+    halTiltSensor.update(ownOrientation >= 0 ? static_cast<uint8_t>(CrossPointTiltPageTurn::TILT_OFF)
+                                             : SETTINGS.tiltPageTurn,
+                         SETTINGS.tiltPageTurnDirection,
+                         ownOrientation >= 0 ? static_cast<uint8_t>(ownOrientation) : SETTINGS.orientation,
+                         activityManager.isReaderActivity() || ownOrientation >= 0, SETTINGS.tiltSensitivity,
 #if FREEINK_DEVICE_METALIO_PLUS
                          SETTINGS.plusAutoRotate != 0
 #else

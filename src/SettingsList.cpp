@@ -454,6 +454,8 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                           StrId::STR_CAT_DESK));
   add(SettingInfo::Toggle(StrId::STR_DESK_SHOW_POMODORO, &CrossPointSettings::deskShowPomodoro, "deskShowPomodoro",
                           StrId::STR_CAT_DESK));
+  add(SettingInfo::Toggle(StrId::STR_DESK_READING_STRIP, &CrossPointSettings::deskReadingStrip, "deskReadingStrip",
+                          StrId::STR_CAT_DESK));
 #endif
 
   // Frontlight quick-panel state: persisted + web-exposed, category-less so

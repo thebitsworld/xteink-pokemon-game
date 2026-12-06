@@ -2,7 +2,10 @@
 
 #include <GfxRenderer.h>
 #include <I18n.h>
+#include <InkUi.h>
 #include <WiFi.h>
+
+#include <string>
 
 #include "AppVersion.h"
 #include "MappedInputManager.h"
@@ -10,6 +13,7 @@
 #include "SilentRestart.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "components/CompactHeader.h"
+#include "components/InkTheme.h"
 #include "components/TouchActionButtons.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
@@ -118,30 +122,18 @@ void OtaUpdateActivity::onExit() {
 }
 
 void OtaUpdateActivity::render(RenderLock&&) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  const int pageWidth = safe.width;
-  const int pageHeight = safe.height;
-
-  renderer.clearScreen();
-
-  const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  const bool canGoBack = state == WAITING_CONFIRMATION || state == FAILED || state == NO_UPDATE;
-  if (mappedInput.hasTouchHardware()) {
-    if (canGoBack) {
-      TouchHeaderBackButton::draw(renderer, header, tr(STR_UPDATE), false);
-    } else {
-      CompactHeader::drawTitle(renderer, tr(STR_UPDATE));
-    }
-  } else {
-    GUI.drawHeader(renderer, header, tr(STR_UPDATE));
-  }
-  const auto height = renderer.getLineHeight(UI_10_FONT_ID);
-  const auto top = safe.y + (pageHeight - height) / 2;
+  // The Inkdex look of the other Settings pages: their header, then the state as a card title at the margin, the
+  // versions as list rows, an ink progress bar, and the key hints (xteink-pokemon; was centred generic text).
+  const auto& t = inkTheme(renderer);
+  const int pageWidth = renderer.getScreenWidth();
+  const int x = t.margin;
+  const int w = pageWidth - 2 * t.margin;
 
   float updaterProgress = 0;
   if (state == UPDATE_IN_PROGRESS) {
-    updaterProgress = static_cast<float>(updater.getProcessedSize()) / static_cast<float>(updater.getTotalSize());
+    updaterProgress = updater.getTotalSize() > 0 ? static_cast<float>(updater.getProcessedSize()) /
+                                                       static_cast<float>(updater.getTotalSize())
+                                                 : 0.0f;
     // Only update every 2% at the most
     if (static_cast<int>(updaterProgress * 50) == lastUpdaterPercentage / 2) {
       return;
@@ -149,15 +141,60 @@ void OtaUpdateActivity::render(RenderLock&&) {
     lastUpdaterPercentage = static_cast<int>(updaterProgress * 100);
   }
 
+  renderer.clearScreen();
+
+  const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
+  const bool canGoBack = state == WAITING_CONFIRMATION || state == FAILED || state == NO_UPDATE;
+  if (mappedInput.hasTouchHardware()) {
+    if (canGoBack) {
+      TouchHeaderBackButton::draw(renderer, header, tr(STR_CHECK_UPDATES), false);
+    } else {
+      CompactHeader::drawTitle(renderer, tr(STR_CHECK_UPDATES));
+    }
+  } else {
+    GUI.drawHeader(renderer, header, tr(STR_CHECK_UPDATES));
+  }
+  int y = TouchHeaderBackButton::contentTop(renderer, mappedInput) + t.gap;
+
+  // The state, as a card title; a line under it in the secondary face (wrapped to three lines).
+  const auto stateTitle = [&](const char* title) {
+    const auto lines = renderer.wrappedText(t.cardTitle.id, title, w, 2, t.cardTitle.style);
+    for (const auto& line : lines) {
+      ink::text(renderer, t.cardTitle, x, y, line.c_str());
+      y += renderer.getLineHeight(t.cardTitle.id);
+    }
+    y += t.gap / 2;
+  };
+  const auto note = [&](const char* text) {
+    const auto lines = renderer.wrappedText(t.secondary.id, text, w, 3, t.secondary.style);
+    for (const auto& line : lines) {
+      ink::text(renderer, t.secondary, x, y, line.c_str());
+      y += renderer.getLineHeight(t.secondary.id);
+    }
+    y += t.gap;
+  };
+  // "Current Version: " as a row label.
+  const auto rowLabel = [](const char* label) {
+    std::string s(label);
+    while (!s.empty() && (s.back() == ' ' || s.back() == ':')) s.pop_back();
+    return s;
+  };
+  const auto versionRows = [&](const bool withNew) {
+    ink::row(renderer, t, x, y, w, rowLabel(tr(STR_CURRENT_VERSION)).c_str(), AppVersion::version());
+    y += t.rowH;
+    if (withNew) {
+      ink::row(renderer, t, x, y, w, rowLabel(tr(STR_NEW_VERSION)).c_str(), updater.getLatestVersion().c_str());
+      y += t.rowH;
+    }
+    y += t.gap;
+  };
+
   if (state == CHECKING_FOR_UPDATE) {
-    UITheme::drawCenteredText(renderer, safe, UI_10_FONT_ID, top, tr(STR_CHECKING_UPDATE));
+    stateTitle(tr(STR_CHECKING_UPDATE));
+    versionRows(false);
   } else if (state == WAITING_CONFIRMATION) {
-    UITheme::drawCenteredText(renderer, safe, UI_10_FONT_ID, top, tr(STR_NEW_UPDATE), true, EpdFontFamily::BOLD);
-    renderer.drawText(UI_10_FONT_ID, safe.x + metrics.contentSidePadding, top + height + metrics.verticalSpacing,
-                      (std::string(tr(STR_CURRENT_VERSION)) + AppVersion::version()).c_str());
-    renderer.drawText(UI_10_FONT_ID, safe.x + metrics.contentSidePadding,
-                      top + height * 2 + metrics.verticalSpacing * 2,
-                      (std::string(tr(STR_NEW_VERSION)) + updater.getLatestVersion()).c_str());
+    stateTitle(tr(STR_NEW_UPDATE));
+    versionRows(true);
 
     if (mappedInput.hasTouch()) {
       const auto actions = getOtaActionLayout(renderer);
@@ -168,36 +205,31 @@ void OtaUpdateActivity::render(RenderLock&&) {
     const auto labels = mappedInput.mapLabels(tr(STR_CANCEL), tr(STR_UPDATE), "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   } else if (state == UPDATE_IN_PROGRESS) {
-    UITheme::drawCenteredText(renderer, safe, UI_10_FONT_ID, top, tr(STR_UPDATING));
-
-    int y = top + height + metrics.verticalSpacing;
-    GUI.drawProgressBar(renderer,
-                        Rect{safe.x + metrics.contentSidePadding, y, pageWidth - metrics.contentSidePadding * 2,
-                             metrics.progressBarHeight},
-                        static_cast<int>(updaterProgress * 100), 100);
-
-    y += metrics.progressBarHeight + metrics.verticalSpacing;
-    // BaseTheme::drawProgressBar draws the percentage. This line shows the
-    // monotonic combined staging-and-flashing work instead.
-    y += height + metrics.verticalSpacing;
-    UITheme::drawCenteredText(
-        renderer, safe, UI_10_FONT_ID, y,
-        (std::to_string(updater.getProcessedSize()) + " / " + std::to_string(updater.getTotalSize())).c_str());
+    stateTitle(tr(STR_UPDATING));
+    const int pct = static_cast<int>(updaterProgress * 100);
+    char pctText[8];
+    snprintf(pctText, sizeof(pctText), "%d%%", pct);
+    const int pctW = ink::textWidth(renderer, t.secondary, pctText);
+    const int barH = ink::mm(t, 2.0f);
+    const int lineH = renderer.getLineHeight(t.secondary.id);
+    ink::progressBar(renderer, t, x, y + (lineH - barH) / 2, w - pctW - t.pad, barH, pct * 10);
+    ink::text(renderer, t.secondary, x + w - pctW, y, pctText);
+    y += lineH + t.gap / 2;
+    // The combined staging-and-flashing work, in bytes.
+    note((std::to_string(updater.getProcessedSize()) + " / " + std::to_string(updater.getTotalSize())).c_str());
   } else if (state == NO_UPDATE) {
-    UITheme::drawCenteredText(renderer, safe, UI_10_FONT_ID, top, tr(STR_NO_UPDATE), true, EpdFontFamily::BOLD);
+    stateTitle(tr(STR_NO_UPDATE));
+    versionRows(false);
     const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   } else if (state == FAILED) {
-    UITheme::drawCenteredText(renderer, safe, UI_10_FONT_ID, top, I18n::getInstance().get(failureMessage), true,
-                              EpdFontFamily::BOLD);
+    stateTitle(I18n::getInstance().get(failureMessage));
+    versionRows(false);
     const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   } else if (state == FINISHED) {
-    UITheme::drawCenteredText(renderer, safe, UI_10_FONT_ID, top, tr(STR_UPDATE_COMPLETE), true, EpdFontFamily::BOLD);
-    const int hintY = top + height + metrics.verticalSpacing;
-    const Rect hintBounds{safe.x + metrics.contentSidePadding, hintY, pageWidth - metrics.contentSidePadding * 2,
-                          safe.y + pageHeight - hintY};
-    UITheme::drawCenteredWrappedText(renderer, hintBounds, UI_10_FONT_ID, hintY, tr(STR_POWER_ON_HINT), 3);
+    stateTitle(tr(STR_UPDATE_COMPLETE));
+    note(tr(STR_POWER_ON_HINT));
   }
 
   renderer.displayBuffer(screenTransitionRefresh.modeFor(static_cast<uint8_t>(state)));
