@@ -31,11 +31,11 @@ JS_OUT = os.path.join(OUT, "js")
 
 # slug -> (generated identifier, <title>, active nav, extra <head> markup)
 PAGES = {
-    "runner": ("RunnerPageHtml", "Plugins - CrossInk", "settings", '<script src="/plugin-host.js"></script>'),
-    "home":     ("HomePageHtml",     "CrossInk",                   "home",     ""),
-    "files":    ("FilesPageHtml",    "Files - CrossInk",           "files",    '  <script src="/js/jszip.min.js"></script><script src="/plugin-host.js"></script>'),
-    "settings": ("SettingsPageHtml", "Settings - CrossInk Reader", "settings", '<script src="/plugin-host.js"></script>'),
-    "fonts":    ("FontsPageHtml",    "Fonts - CrossInk",           "fonts",    ""),
+    "runner": ("RunnerPageHtml", "Plugins - Inkdex", "settings", '<script src="/plugin-host.js"></script>'),
+    "home":     ("HomePageHtml",     "Inkdex",                     "home",     ""),
+    "files":    ("FilesPageHtml",    "Files - Inkdex",           "files",    '  <script src="/js/jszip.min.js"></script><script src="/plugin-host.js"></script>'),
+    "settings": ("SettingsPageHtml", "Settings - Inkdex", "settings", '<script src="/plugin-host.js"></script>'),
+    "fonts":    ("FontsPageHtml",    "Fonts - Inkdex",           "fonts",    ""),
 }
 
 
