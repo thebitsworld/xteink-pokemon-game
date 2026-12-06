@@ -42,6 +42,10 @@
 - **Bluetooth page turners Free 2, Free2-R, Free3-R and Smart 1-E** work without learning their buttons.
 - The reader's status bar battery and progress bar, Check for Updates and the Game Boy settings menu follow the Inkdex look.
 
+- **Ask AI on less quota**: answers are kept on the SD card (opening the same task on the same page again costs nothing; Ask again for a fresh one); a quota or rate-limit error says so and offers to ask another AI you have a key for; a new OpenAI-compatible service (Groq, OpenRouter, Cerebras presets: address, model and key on the key page).
+- **Answer voice** (Metalio Plus, Settings → System → AI): read answers aloud with the reader's own offline voice or the AI service's voice; the reader's voice uses no quota.
+- **xiaozhi answers in writing** (Metalio Plus): the reader's Ask AI tasks (explain, translate, this page...) can go to xiaozhi.me for free, the answer shown as text.
+
 ### Fixed
 
 - Metalio Plus: the reader's status bar (battery, page numbers) no longer runs off the bottom of the screen.

@@ -87,6 +87,11 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     kèm nhắc việc kế tiếp; X3 - dải trên màn tiết kiệm pin, sau một lần thức dậy ngủ sâu. Tay bấm Free 2 / Free3-R /
     Smart 1-E lật trang không cần học. Thanh trạng thái trình đọc: pin kiểu Inkdex (mọi máy). X4 Pro - menu cài đặt
     Game Boy với ROM thật (nút "< Back"); Kiểm tra cập nhật khi cập nhật thật.
+107. (máy, cần key thật) **105, 106 Hỏi AI tốn ít hạn mức** (2026-12-06, trên main): Cài đặt > Hệ thống > AI >
+    "Giọng đọc câu trả lời" (Plus: Tự động / Trên máy / Dịch vụ AI) - Trên máy đọc bằng vtts, không gọi TTS; câu
+    trả lời lưu trên thẻ (/.crosspoint/ai-cache), mở lại cùng trang + việc không tốn lượt, "Hỏi lại" để hỏi mới;
+    hết hạn mức (429) báo rõ kèm nút "Hỏi <AI khác>"; dịch vụ kiểu OpenAI (Groq / OpenRouter / Cerebras, địa chỉ +
+    model trên trang key); xiaozhi trả lời bằng chữ các việc Hỏi AI trong sách (trừ Ôn lại truyện).
 12. (máy) **Kiểm tra dài hạn**: PSRAM còn nguyên sau hàng trăm lần thức dậy từ chế độ chờ; lỗi SHA khi nối Wi-Fi WPA.
 
 ## D. Plus: phần cứng, độ bền
@@ -124,7 +129,7 @@ Không còn việc (62-64 bỏ, 2026-12-06).
 ## J. Bộ nhớ (chi tiết: [memory-optimization-plan.md](docs/development/memory-optimization-plan.md))
 
 66. [vừa] **D** ngăn xếp render sang PSRAM, **E** RAM mất sau một vòng Wi-Fi (X4 Pro), **F/G** bảng glyph và bảng i18n
-    nhỏ hơn. Flash hiện (2026-12-06, 964daffc4): X3 93,3%, X4 Pro 91,2%, Plus 91,4%.
+    nhỏ hơn. Flash hiện (2026-12-06, 53e0b2270): X3 93,4%, X4 Pro 91,5%, Plus 91,7%.
     Chủ dự án 2026-12-06: chưa làm. Rủi ro: F font vẽ sai / font trên thẻ, sách dàn trang lại một lần; G ngôn ngữ
     cài từ thẻ phải cài lại; B giao diện Plus chậm hơn chút ở lần vẽ đầu.
 
@@ -168,17 +173,6 @@ chưa gửi ảnh cho AI.
 103. [vừa] **Trò chuyện bằng chữ** với lịch sử lưu trên thẻ (bàn phím, như ChatGPT) - cho khi không tiện nói.
 104. [lớn] **AI cho app Lua** (`smudge.ai_ask()`): app trong App Store tự gọi AI qua key của máy - app AI mới không cần
     bản firmware mới. Chỉ X4 Pro / Plus; cần giới hạn số lần gọi và hỏi người dùng trước khi gửi.
-105. [vừa] **Hỏi AI qua xiaozhi (miễn phí)**: gửi câu hỏi dạng chữ qua lệnh `listen detect` (Phiên dịch đã dùng,
-    `XzDetect`), đọc câu trả lời từ các tin `tts sentence_start`, bỏ âm thanh; chữ của trang / đoạn chọn lấy qua công
-    cụ MCP sẵn có (`get_current_page`, `get_selection`) thay vì nhét 12 KB vào câu hỏi. Hạn chế: câu trả lời về theo
-    nhịp đọc to (câu dài thì chậm), ngắn kiểu nói, giọng / mô hình / ngôn ngữ do trang xiaozhi.me quyết, hạn mức gói
-    miễn phí; Ôn lại truyện (cần cả chương) khó. Thay thế rẻ khác: key Gemini miễn phí của Google AI Studio (đã hỗ
-    trợ, chất lượng đầy đủ). inkdesk-metalio từng có đường chữ cho xiaozhi (bỏ khi port).
-106. [nhỏ-vừa] **Hỏi AI tốn ít hạn mức hơn** (chủ dự án 2026-12-06: Gemini miễn phí hết sau vài câu): (a) câu trả lời
-    đọc to bằng giọng offline vtts của máy thay vì TTS của Gemini / ChatGPT (hiện "Đọc to câu trả lời" gọi TTS một lần
-    mỗi câu, hạn mức TTS miễn phí rất thấp); (b) báo rõ khi hết hạn mức (lỗi 429) và tự chuyển sang AI khác có key /
-    xiaozhi (105); (c) lưu câu trả lời theo trang + việc trên thẻ, hỏi lại không gọi mạng; (d) thêm nhà cung cấp kiểu
-    OpenAI có gói miễn phí rộng hơn (Groq, OpenRouter, Cerebras - chỉ cần địa chỉ + key; kiểm lại hạn mức hiện tại).
 
 ## Đã có trong code (đối chiếu 2026-12-05, bỏ khỏi danh sách việc)
 
@@ -242,6 +236,9 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
+- **2026-12-06 (đã push, chưa thử trên máy - xem C 107)**: 105 xiaozhi trả lời Hỏi AI bằng chữ; 106 chọn giọng
+  đọc câu trả lời (trên máy / dịch vụ AI), lưu câu trả lời, báo hết hạn mức + hỏi AI khác, dịch vụ kiểu OpenAI
+  (Groq, OpenRouter, Cerebras).
 - **2026-12-06 (đã push, chưa thử trên máy - xem C 83)**: 48 tay bấm Free 2 / Free2-R / Free3-R / Smart 1-E theo tên;
   54 Desk ngang theo Tự xoay + dải sách đang đọc; 69 thanh trạng thái trình đọc kiểu Inkdex; 71 Kiểm tra cập nhật và
   menu Game Boy kiểu Inkdex.
