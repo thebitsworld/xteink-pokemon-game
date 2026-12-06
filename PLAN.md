@@ -106,10 +106,6 @@ Không còn việc (44 xong 2026-12-06).
 
 ## G. Chế độ chờ, điều khiển, hệ thống
 
-48. [vừa] (một phần) **Tay bấm Bluetooth còn lại**: HBTR002-X / HBTR003-X gửi cử chỉ vuốt (báo cáo 4 byte, hướng
-    theo độ dịch X) - cần bộ giải mã có trạng thái như `HbtrGestureButtonsDecoder` của firmware gốc; JX-11 không có mã ở
-    repo nào. Đã có (2026-12-06): Free 2, Free2-R, Free3-R, Smart 1-E tự nhận theo tên (mã từ CloudZao
-    `main/boards/common/bluetooth/*_buttons.h`).
 49. (máy) **Phím chạm phía trước khi tắt cảm ứng**: code chỉ chặn chúng khi Khóa nhanh / màn khóa sách nói, nên chắc
     vẫn chạy khi tắt cảm ứng - thử trên máy.
 53. [vừa/lớn] **Chọn kiểu màn hình chính** (Mikeung có 12 kiểu).
@@ -181,6 +177,8 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã bỏ (quyết định của chủ dự án)
 
+- 2026-12-06: 48 tay bấm HBTR002-X / HBTR003-X (cử chỉ vuốt) và JX-11 (không có mã); Free 2 / Free2-R / Free3-R /
+  Smart 1-E đã có.
 - 2026-12-06: 62 Logic Puzzles thêm (KenKen, Nurikabe, Masyu, Star Battle); 63 Peg Solitaire; 64 cược gấp đôi
   Backgammon, Hold'em, Cribbage, Gin Rummy, cờ vây nhanh; 68 theme (biến thể Inkdex, theme trên thẻ, bố cục riêng).
 - 2026-12-06: 23 cử chỉ thêm (nhảy 10 trang, đánh dấu bằng vuốt mép); 45 vẽ đồng hồ / pin lên ảnh chờ tự chọn;
