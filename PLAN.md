@@ -83,6 +83,11 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     firmware qua trang web (thẻ "Firmware Update", máy hỏi xác nhận, file hỏng bị từ chối). X4 Pro - đèn 1-25% dịu
     hơn, bước nào cũng đổi; học 4 nút hành động trên tay bấm, khóa / mở khóa nhanh từ tay bấm. Plus: đèn thấp không
     đổi (trần 20% PWM, 1-5% cùng 1 mức - chỉ phần cứng PWM mịn hơn mới sửa được).
+83. (máy) **48, 54, 69, 71** (2026-12-06, trên main): Plus - Desk xoay ngang theo Tự xoay (trang chính; chạm thanh
+    dưới khi ngang, về dọc khi rời trang / mở Cài đặt), dải "Sách đang đọc" (Cài đặt > Hệ thống > Desk, bật mặc định)
+    kèm nhắc việc kế tiếp; X3 - dải trên màn tiết kiệm pin, sau một lần thức dậy ngủ sâu. Tay bấm Free 2 / Free3-R /
+    Smart 1-E lật trang không cần học. Thanh trạng thái trình đọc: pin kiểu Inkdex (mọi máy). X4 Pro - menu cài đặt
+    Game Boy với ROM thật (nút "< Back"); Kiểm tra cập nhật khi cập nhật thật.
 12. (máy) **Kiểm tra dài hạn**: PSRAM còn nguyên sau hàng trăm lần thức dậy từ chế độ chờ; lỗi SHA khi nối Wi-Fi WPA.
 
 ## D. Plus: phần cứng, độ bền
@@ -101,14 +106,13 @@ Không còn việc (44 xong 2026-12-06).
 
 ## G. Chế độ chờ, điều khiển, hệ thống
 
-48. [nhỏ] (một phần) **Mẫu nút cài sẵn cho tay bấm Bluetooth** Free 2, Free3-R, Smart 1-E, HBTR002-X, HBTR003-X,
-    JX-11: chưa có mã nút của các tay bấm này ở đâu (firmware gốc chỉ có tên) - cần mã đọc từ tay bấm thật
-    (`-DFREEINK_BLE_HID_REPORT_DEBUG=1`). Đã có: hồ sơ Free3 / BOOX Keypage của SDK tự áp theo tên; nút học được
-    gán cho đèn, khóa nhanh, làm mới, chụp màn hình (2026-12-06).
+48. [vừa] (một phần) **Tay bấm Bluetooth còn lại**: HBTR002-X / HBTR003-X gửi cử chỉ vuốt (báo cáo 4 byte, hướng
+    theo độ dịch X) - cần bộ giải mã có trạng thái như `HbtrGestureButtonsDecoder` của firmware gốc; JX-11 không có mã ở
+    repo nào. Đã có (2026-12-06): Free 2, Free2-R, Free3-R, Smart 1-E tự nhận theo tên (mã từ CloudZao
+    `main/boards/common/bluetooth/*_buttons.h`).
 49. (máy) **Phím chạm phía trước khi tắt cảm ứng**: code chỉ chặn chúng khi Khóa nhanh / màn khóa sách nói, nên chắc
     vẫn chạy khi tắt cảm ứng - thử trên máy.
 53. [vừa/lớn] **Chọn kiểu màn hình chính** (Mikeung có 12 kiểu).
-54. [vừa] **Desk**: trang ngang khi dựng máy nằm ngang; dải "đang đọc và việc cần làm".
 
 ## H. Mạng và nội dung
 
@@ -130,10 +134,7 @@ Không còn việc (62-64 bỏ, 2026-12-06).
 
 ## K. Chờ chủ dự án quyết
 
-69. **Thanh trạng thái trình đọc** vẫn kiểu cũ (BaseTheme); vài khoảng cách trong
-    [ui-audit-2026-12.md](docs/development/ui-audit-2026-12.md). (Thanh trượt giãn dòng / lề đã sang kiểu Ink.)
-71. **Hai màn chưa theo kiểu Inkdex**: Kiểm tra cập nhật (dùng giao diện chung) và menu cài đặt trong game Game Boy
-    (vẽ tay) - chưa xem lại.
+Không còn việc (68 bỏ, 69 và 71 xong 2026-12-06).
 
 ## Đã có trong code (đối chiếu 2026-12-05, bỏ khỏi danh sách việc)
 
@@ -194,6 +195,9 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
+- **2026-12-06 (main, chưa thử trên máy - xem C 83)**: 48 tay bấm Free 2 / Free2-R / Free3-R / Smart 1-E theo tên;
+  54 Desk ngang theo Tự xoay + dải sách đang đọc; 69 thanh trạng thái trình đọc kiểu Inkdex; 71 Kiểm tra cập nhật và
+  menu Game Boy kiểu Inkdex.
 - **2026-12-06 (đã push, chưa thử trên máy - xem C 81)**: 44 trình phát sách nói đổi đầu ra + chương ID3;
   46 từ của ngày trên màn chờ; 48 (một phần) hồ sơ tay bấm theo tên + nút hành động; 51 đèn dịu ở mức thấp;
   52 mã QR báo lỗi trên GitHub (không gửi log); 57 tải firmware qua trang web. Flash: X3 93,2%, X4 Pro 91,1%,

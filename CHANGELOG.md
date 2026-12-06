@@ -38,6 +38,10 @@
 - **Report an issue**: Settings → System → About → Export → Report an issue (QR code) opens a GitHub issue with your firmware version and device filled in. Nothing is sent from the reader.
 - **Firmware update from the web page** (File Transfer): upload a .bin, the reader checks it like an SD-card update and asks you to confirm before flashing.
 
+- **Desk turns to landscape** with Auto-rotate on the Metalio Plus (main page), and a **Reading strip** (Settings → System → Desk, on by default) shows the book you are reading with its progress and, on the Plus, the next reminder.
+- **Bluetooth page turners Free 2, Free2-R, Free3-R and Smart 1-E** work without learning their buttons.
+- The reader's status bar battery and progress bar, Check for Updates and the Game Boy settings menu follow the Inkdex look.
+
 ### Fixed
 
 - Metalio Plus: the reader's status bar (battery, page numbers) no longer runs off the bottom of the screen.
