@@ -25,7 +25,13 @@ Open it from the **Desk** tile on the **Apps** tab, or from the weather card on 
 
 - **Main**: a large clock, the date, the lunar date with its day and month names, the next
   lunar milestone, a weather card (now, low and high, rain in the next 12 hours, air quality,
-  and the next 12 hours in 3-hour steps), and a CPU / RAM / Claude strip while the PC answers.
+  and the next 12 hours in 3-hour steps), the reading strip, and a CPU / RAM / Claude strip while
+  the PC answers. The reading strip (**Reading Strip** in the settings, on by default) shows the
+  book you read last with how far you are, and on the Metalio Plus the next reminder within a
+  day. On the X3/X4 the page has room for it or the PC strip, so it steps aside while the PC
+  answers. On the Metalio Plus with **Settings > Controls > Auto-rotate in a book** on, the
+  main page turns with the reader: on its side the clock sits on the left, the weather card on
+  the right and the reading strip across the bottom (the other pages stay upright).
 - **Month calendar**: the month with lunar dates under each day, today's lunar date and the
   good hours of the day. The front buttons change the month; **Today** goes back.
 - **PC**: CPU and RAM gauges, disks (the fullest first, and "+N drives" for the ones the page
@@ -110,7 +116,8 @@ weekends or the days you tick), **Kind** (an **alarm** rings until you answer it
 minute; a **reminder** chimes for a few seconds), a label, and whether it is on. The voice
 assistant sets, lists and cancels them too.
 
-The next one due within a day replaces the calendar line on Desk's main page. When it is due,
+The next one due within a day shows in the main page's reading strip (or, with the strip off,
+replaces the calendar line). When it is due,
 whatever is on screen, the reader shows it full screen with **Snooze 10 min** (Select) and
 **Dismiss** (Back), with a tone through the speaker (unless read aloud, an audiobook or the
 assistant holds it), the vibration motor and a blinking frontlight. A one-off reminder is

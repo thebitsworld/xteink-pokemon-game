@@ -32,6 +32,10 @@ docs/development/metalio-e-ink4-plus.md lists them as left out; the vendor firmw
       (`BleRemoteProfiles.h`: Free3's third button, BOOX Keypage) when no learned code matches. The vendor's five maps
       are still not here: their codes (`*_buttons.h`) are in no repo or doc we have - only the names. Learned buttons
       can now also run frontlight / Quick Lock / full refresh / screenshot.
+      Later on 6 December (feat/plan-h): the codes were found after all, in CloudZao/Metalio-E-INK4-Plus
+      `main/boards/common/bluetooth/{free2,free3r,smart1e,hbtr_gesture}_buttons.h` and `docs/ble-pager.md`:
+      Free 2 / Free2-R, Free3-R and Smart 1-E are SDK profiles now. Left: HBTR002-X/003-X send swipes on report 2
+      (a decoder that reads the X movement, not a code), JX-11 (no codes in any repo searched).
 - [x] **USB Drive** (2 December 2026, works on the unit since 2 December; lib/hal/PlusUsbRoute.h) (the SD card as a PC drive): TinyUSB on the S31's HS UTMI port, path switch on GPIO36
       (`main/boards/common/storage/usb_virtual_disk.cc`, ~1,000 lines). inkdesk needed a GPIO36 hold fix
       (`components/metalio_bsp/README.md` in the WSL clone).
