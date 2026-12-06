@@ -20,8 +20,8 @@ that have the matching hardware:
 | **Side Buttons** | All devices; on the Metalio E-INK4 Plus it also holds the front touch keys and vibration |
 | **Quick Actions** | All devices |
 | **Taps & Gestures** | Touchscreen devices (X4 Pro and Metalio E-INK4 Plus) |
-| **Tilt Page Turn**, **Tilt Direction**, **Tilt Sensitivity**, **Tilt: Next Page Only** | Devices with a tilt sensor (X3, X4 Classic and Metalio E-INK4 Plus) |
-| **Auto-rotate in a book** | Metalio E-INK4 Plus |
+| **Tilt & rotation**: **Tilt Page Turn**, **Tilt Direction**, **Tilt Sensitivity**, **Tilt: Next Page Only**; **Auto-rotate in a book** on the Plus | Devices with a tilt sensor (X3, X4 Classic and Metalio E-INK4 Plus) |
+| **AI key opens the assistant** | Metalio E-INK4 Plus |
 | **Menu Navigation** | Button devices |
 
 ## Moving Through Lists (Button Devices)
@@ -50,7 +50,7 @@ X4 Pro only. See [Home Button (X4 Pro)](#home-button-x4-pro) below.
 - **Power + Up Combo** action
 - **Quick-return from Footnotes** (appears only after you assign **Footnotes** to a button)
 
-When **Sleep opens Desk** is on (Settings > System > Desk Settings), Desk sets
+When **Sleep opens Desk** is on (Settings > Apps & features > Desk Settings), Desk sets
 both Power actions itself and the short- and long-press rows are hidden.
 
 ### Front Buttons
@@ -315,7 +315,7 @@ Page turns work in a book and in lists outside it.
 ## Tilt Page Turn and Auto-rotate
 
 On readers with a motion sensor (X3, X4 Classic and Metalio E-INK4 Plus), turn
-**Tilt Page Turn** on in **Settings > Controls** to turn pages by tilting the
+**Tilt Page Turn** on in **Settings > Controls > Tilt & rotation** to turn pages by tilting the
 reader. **Tilt Direction** picks the motion (**Left-Right**, **Right-Left**,
 **Forward-Back** or **Back-Forward**), **Tilt Sensitivity** how far you tilt
 (**Low**, **Normal** or **High**), and **Tilt: Next Page Only** stops tilts from

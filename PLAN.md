@@ -84,10 +84,16 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     hơn, bước nào cũng đổi; học 4 nút hành động trên tay bấm, khóa / mở khóa nhanh từ tay bấm. Plus: đèn thấp không
     đổi (trần 20% PWM, 1-5% cùng 1 mức - chỉ phần cứng PWM mịn hơn mới sửa được).
 83. (máy) **48, 54, 69, 71** (2026-12-06, trên main): Plus - Desk xoay ngang theo Tự xoay (trang chính; chạm thanh
-    dưới khi ngang, về dọc khi rời trang / mở Cài đặt), dải "Sách đang đọc" (Cài đặt > Hệ thống > Desk, bật mặc định)
+    dưới khi ngang, về dọc khi rời trang / mở Cài đặt), dải "Sách đang đọc" (Cài đặt > Ứng dụng & tính năng > Desk, bật mặc định)
     kèm nhắc việc kế tiếp; X3 - dải trên màn tiết kiệm pin, sau một lần thức dậy ngủ sâu. Tay bấm Free 2 / Free3-R /
     Smart 1-E lật trang không cần học. Thanh trạng thái trình đọc: pin kiểu Inkdex (mọi máy). X4 Pro - menu cài đặt
     Game Boy với ROM thật (nút "< Back"); Kiểm tra cập nhật khi cập nhật thật.
+107. (máy) **Sắp xếp lại Settings và menu vuốt** (2026-12-06, đã push lên main; chi tiết
+    [settings-regroup-2026-12.md](docs/development/settings-regroup-2026-12.md)): Settings 6 nhóm (thêm Kết nối, Ứng dụng &
+    tính năng; Hệ thống chia Thiết bị / Ngày & giờ / Nguồn & pin / Cập nhật; Nghiêng & xoay thành trang con; hiện lại
+    "Dải đang đọc" của Desk và "Phím AI mở trợ lý" của Plus). Quick panel: hàng ô Wi-Fi / Bluetooth / Chạm / Tối /
+    Âm thanh (Plus) sáng đen khi bật, thanh dưới Thống kê / Đồng bộ & gửi / Cài đặt có chữ. Drawer trong sách: tab
+    Đi tới + Công cụ thay Thêm + Vị trí. Cần xem trên X3, X4 Pro, Plus: chữ có vừa không, ô Bluetooth bật/tắt radio.
 12. (máy) **Kiểm tra dài hạn**: PSRAM còn nguyên sau hàng trăm lần thức dậy từ chế độ chờ; lỗi SHA khi nối Wi-Fi WPA.
 
 ## D. Plus: phần cứng, độ bền

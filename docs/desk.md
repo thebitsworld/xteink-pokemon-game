@@ -29,7 +29,7 @@ Open it from the **Desk** tile on the **Apps** tab, or from the weather card on 
   the PC answers. The reading strip (**Reading Strip** in the settings, on by default) shows the
   book you read last with how far you are, and on the Metalio Plus the next reminder within a
   day. On the X3/X4 the page has room for it or the PC strip, so it steps aside while the PC
-  answers. On the Metalio Plus with **Settings > Controls > Auto-rotate in a book** on, the
+  answers. On the Metalio Plus with **Settings > Controls > Tilt & rotation > Auto-rotate in a book** on, the
   main page turns with the reader: on its side the clock sits on the left, the weather card on
   the right and the reading strip across the bottom (the other pages stay upright).
 - **Month calendar**: the month with lunar dates under each day, today's lunar date and the
@@ -110,7 +110,7 @@ with a bug report about the saver.
 ## Reminders and alarms (Metalio Plus)
 
 Only the Metalio Plus has them: the X3/X4 have no speaker and lose power when asleep.
-Settings > System > Desk > **Reminders and alarms** (hold Select on any Desk page to get there)
+Settings > Apps & features > Desk > **Reminders and alarms** (hold Select on any Desk page to get there)
 lists them and adds or edits one: the time, **Repeat** (once on a day, every day, weekdays,
 weekends or the days you tick), **Kind** (an **alarm** rings until you answer it, for up to a
 minute; a **reminder** chimes for a few seconds), a label, and whether it is on. The voice

@@ -25,10 +25,12 @@ This guide covers day-to-day device use. Your books, settings, and reading progr
       - [3.6.1 Display](#361-display)
       - [3.6.2 Reader](#362-reader)
       - [3.6.3 Controls](#363-controls)
-      - [3.6.4 System](#364-system)
-      - [3.6.5 OPDS Servers (Multiple Libraries)](#365-opds-servers-multiple-libraries)
-      - [3.6.6 Web Settings (Wi-Fi + OPDS)](#366-web-settings-wi-fi--opds)
-      - [3.6.7 Sync Server Quick Setup](#367-sync-server-quick-setup)
+      - [3.6.4 Connections](#364-connections)
+      - [3.6.5 Apps & features](#365-apps--features)
+      - [3.6.6 System](#366-system)
+      - [3.6.7 OPDS Servers (Multiple Libraries)](#367-opds-servers-multiple-libraries)
+      - [3.6.8 Web Settings (Wi-Fi + OPDS)](#368-web-settings-wi-fi--opds)
+      - [3.6.9 Sync Server Quick Setup](#369-sync-server-quick-setup)
         - [Option A: CrossPoint Sync Server (`sync.crosspointreader.com`, default)](#option-a-crosspoint-sync-server-synccrosspointreadercom-default)
         - [Option B: Existing KOReader Account](#option-b-existing-koreader-account)
         - [Option C: Your Own Sync Server](#option-c-your-own-sync-server)
@@ -141,7 +143,7 @@ either end). Home is the **Today** tab.
 
 To start reading, see **[Reading Mode](#4-reading-mode)**.
 
-To add extra services, enable **Settings > System > Plugins**, then open
+To add extra services, enable **Settings > Apps & features > Plugins**, then open
 **Apps > Plugins**. See [Plugins](./sd-plugins.md) for Plugin Hub, manual
 installation, sign-in, updates, and removal.
 
@@ -216,7 +218,7 @@ Download links for files already on the device are available in the web interfac
 A **Wi-Fi signal strength indicator** is displayed on-screen during joined-network web server sessions.
 
 The **Sync Server** section syncs with your sync server account (set up in
-**Settings > System > Sync Server**): **Sync Books** syncs progress, reading
+**Settings > Connections > Sync Server**): **Sync Books** syncs progress, reading
 stats, and clippings for every book, while **Sync Reading Stats** and **Sync
 Clippings** upload only that data. The last two appear when that data is turned
 on under **What to Sync**. See [Reading Stats Sync](./reading-stats-sync.md#ways-to-sync).
@@ -247,8 +249,8 @@ CrossInk supports sending books from Calibre using the CrossPoint Reader device 
 
 ### 3.6 Settings
 
-The **Settings** tab opens on four categories: **Display**, **Reader**,
-**Controls**, and **System**. Each opens a page of grouped options, and some rows
+The **Settings** tab opens on six categories: **Display**, **Reader**,
+**Controls**, **Connections**, **Apps & features**, and **System**. Each opens a page of grouped options, and some rows
 open a further page. Sub-pages share a "< Back" header on touch readers. The
 exact choices can vary by device model and build.
 
@@ -346,7 +348,7 @@ which status-bar items are shown.
 
 #### 3.6.3 Controls
 
-Which entries you see depends on your device. Button devices show **Front Buttons** and **Menu Navigation**; touch devices show **Taps & Gestures**; X4 Pro also has **Home Button**; devices with a motion sensor (X3, X4 Classic, Metalio E-INK4 Plus) show the tilt rows, and the Plus also **Auto-rotate in a book**. For the full reference, see [Controls](./controls.md).
+Which entries you see depends on your device. Button devices show **Front Buttons** and **Menu Navigation**; touch devices show **Taps & Gestures**; X4 Pro also has **Home Button**; devices with a motion sensor (X3, X4 Classic, Metalio E-INK4 Plus) show **Tilt & rotation** (tilt page turns and, on the Plus, **Auto-rotate in a book**); the Plus also has **AI key opens the assistant**. For the full reference, see [Controls](./controls.md).
 
 - **Power Button**: Choose what a short press or a hold of about 0.4 seconds does, plus the **Power + Up Combo**. Available actions include:
   - "Ignore" (default short-press action) - Do nothing for this press length
@@ -392,50 +394,60 @@ Which entries you see depends on your device. Button devices show **Front Button
     multi-touch entries appear only when the hardware supports them. See [Touch
     Reader Controls](#touch-reader-controls) for the gesture details.
 
-#### 3.6.4 System
-
-- **Device**: Opens a submenu with **Device Name**, **Time to Sleep**, **Custom Boot Screen**, **Language**, **Download more languages**, and **Keyboard Layouts**. Devices with a real-time clock also show **Clock Format**, **Clock UTC Offset**, **Date Format**, **Date Separator**, and **Sync Date/Time**. The Metalio E-INK4 Plus adds **Standby before power off** (30 min, 2 hours, 8 hours, or Never) and **Speaker volume**.
-  - **Time to Sleep**: How long the device stays idle before it goes to sleep on its own, in minutes, or **Never**.
-  - **Custom Boot Screen**: On by default. When it is off, CrossInk shows the standard logo at startup and keeps the current sleep screen visible when you wake it with the Power button, even if a custom image or boot-screen folder is set up. Turning it off does not delete your image or folders; turn it back on to use them again. See [Boot Screen](#38-boot-screen).
-  - **Keyboard Layouts**: The layouts the on-screen keyboard offers. The **Tiếng Việt** layout types Vietnamese with Telex (`aa` gives â, `s` adds the acute tone). With more than one layout on, the space bar names the one in use and the globe key switches between them.
-
-- **Features**: Turn the Pokémon game, Applications and the Photo Slideshow on or off.
-
-- **Desk Settings**: What Desk shows and how it behaves; see [Desk mode](./desk.md).
-
-- **Advanced**: **Wi-Fi Transmit Power**.
+#### 3.6.4 Connections
 
 - **Wi-Fi**: A switch for the radio. When it is off, the reader does not start Wi-Fi at all.
 
+- **Wi-Fi Networks**: Save the Wi-Fi networks the device uses for file transfers, downloads and firmware updates. The reader joins any saved network in range.
+
+- **Wi-Fi Transmit Power**: Lower it if the reader drops off a nearby router; the default suits most homes.
+
 - **Bluetooth** (X3/X4, X4 Pro, X4 Classic, Metalio E-INK4 Plus): Pair a Bluetooth LE page turner, keyboard or gamepad. The page turners Free 2, Free2-R, Free3-R, Smart 1-E and BOOX Keypage turn pages without learning their buttons.
+
+- **Sound output** and **Speaker volume** (Metalio E-INK4 Plus): Where read aloud, audiobooks and the AI's answers play (the speaker, Bluetooth headphones or USB-C earbuds), with a test tone, and the speaker's volume.
+
+- **Sync Server**: Account and options for syncing book progress with CrossPoint Sync or a KOReader-compatible server, plus reading stats and clippings on CrossPoint Sync. The sync actions themselves are in [File Transfer](#35-file-transfer-screen). See [Reading Stats Sync](reading-stats-sync.md). **Smart sync** is the default for new setups and settles simple cases for you. Setups migrated from older versions keep **Ask on conflicts**; you can switch **Sync Behavior** at any time.
+
+- **OPDS Servers**: Manage one or more OPDS [(Open Publication Distribution System)](https://en.wikipedia.org/wiki/Open_Publication_Distribution_System) libraries (online book catalogs) for browsing and downloading books. See [OPDS Servers (Multiple Libraries)](#367-opds-servers-multiple-libraries) below.
+
+#### 3.6.5 Apps & features
+
+- **Pokémon**, **Applications** and **Photo Slideshow**: Turn each feature on or off.
+
+- **Desk Settings**: What Desk shows and how it behaves; see [Desk mode](./desk.md).
 
 - **AI** (X4 Pro and Metalio E-INK4 Plus): Keys and models for **Ask AI** in the reader (Claude, Gemini or ChatGPT; paste a key on a web page opened from a QR code) and, on the Plus, the voice assistant.
 
+- **Read aloud settings** (Metalio E-INK4 Plus): Voice, speed, size and highlight for reading a book aloud; the same page as in the Reader Menu.
+
 - **Plugins**: Turn plugins on or off; installed plugins open from **Apps > Plugins**.
 
-- **Release Notes**: What changed in the firmware you run.
+#### 3.6.6 System
+
+- **Device**: **Device Name**, **Language**, **Download more languages**, **Keyboard Layouts** and **Custom Boot Screen**.
+  - **Custom Boot Screen**: On by default. When it is off, CrossInk shows the standard logo at startup and keeps the current sleep screen visible when you wake it with the Power button, even if a custom image or boot-screen folder is set up. Turning it off does not delete your image or folders; turn it back on to use them again. See [Boot Screen](#38-boot-screen).
+  - **Keyboard Layouts**: The layouts the on-screen keyboard offers. The **Tiếng Việt** layout types Vietnamese with Telex (`aa` gives â, `s` adds the acute tone). With more than one layout on, the space bar names the one in use and the globe key switches between them.
+
+- **Language** (in **Device**): Set the menu language. English and Vietnamese are built in. **Download more languages** fetches the other interface languages and hyphenation packs, or copy `xteink-pokemon-languages.zip` to the SD card root; see [Installation](./installation.md#step-27--other-languages-optional). Text that has not been translated appears in English.
+
+- **Date & time** (devices with a real-time clock): **Clock Format**, **Clock UTC Offset**, **Date Format**, **Date Separator**, and **Sync Date/Time**.
+
+- **Power & battery**: **Time to Sleep**. The Metalio E-INK4 Plus adds **Standby before power off** (30 min, 2 hours, 8 hours, or Never), **Standby type**, **CPU power saving** and the **Battery** page.
+  - **Time to Sleep**: How long the device stays idle before it goes to sleep on its own, in minutes, or **Never**.
 
 - **Files & Cache**: **Show Hidden Files**, **Hide File Extension**, **File Browser Display** (1 or 2 lines per file), **Clear Finished Books from History**, **Move Finished Books to Read Folder**, and **Clear Reading Cache** (frees space and fixes books that look wrong; your progress and bookmarks are kept).
 
 - **Reading Stats**: Turn device-wide stats tracking on or off with **Track Reading Stats**. When tracking is on, you also get **Idle Time Threshold** and **All-time Stats** (**Automatic Backups** on devices with a clock, **Backup Now**, and **Reset All-time Stats**). Turning tracking off pauses new per-book and all-time stats but keeps the history and Time Left pace estimates already saved on the device. Stats entries and recorded-stat displays in menus are hidden while tracking is off. Turn tracking back on to see the saved history and resume recording. Time and pages from the off period are not added later. See [Reader Features](./reader-features.md#turn-tracking-on-or-off) for per-book controls.
 
-- **Wi-Fi Networks**: Save the Wi-Fi networks the device uses for file transfers, downloads and firmware updates. The reader joins any saved network in range.
-
-- **Sync Server**: Account and options for syncing book progress with CrossPoint Sync or a KOReader-compatible server, plus reading stats and clippings on CrossPoint Sync. The sync actions themselves are in [File Transfer](#35-file-transfer-screen). See [Reading Stats Sync](reading-stats-sync.md). **Smart sync** is the default for new setups and settles simple cases for you. Setups migrated from older versions keep **Ask on conflicts**; you can switch **Sync Behavior** at any time.
-
-- **OPDS Servers**: Manage one or more OPDS [(Open Publication Distribution System)](https://en.wikipedia.org/wiki/Open_Publication_Distribution_System) libraries (online book catalogs) for browsing and downloading books. See [OPDS Servers (Multiple Libraries)](#365-opds-servers-multiple-libraries) below.
-
-- **Check for Updates** and **SD Card Firmware Update**: Check for new firmware over Wi-Fi, or install a `firmware.bin` file you placed on the SD card.
+- **Updates**: **Check for Updates** and **SD Card Firmware Update** (check for new firmware over Wi-Fi, or install a `firmware.bin` file you placed on the SD card), and **Release Notes** (what changed in the firmware you run).
 
 - **About**: Shows the device model, software version, screen, storage, and memory details. Use the buttons or swipe to scroll; **Back** returns to Settings. The figures are captured when the screen opens; reopen it for a fresh snapshot. See [Troubleshooting](./troubleshooting.md#device-information). You can also choose **Export** to save a support file (`/crossink-support.json`) to the SD card, with device and global settings alone or with the last opened EPUB's saved settings without its title or filename. Nothing is uploaded. See [export coverage and privacy](./troubleshooting.md#export-support-information).
 
-- **Language** (in **Device**): Set the menu language. English and Vietnamese are built in. **Download more languages** fetches the other interface languages and hyphenation packs, or copy `xteink-pokemon-languages.zip` to the SD card root; see [Installation](./installation.md#step-27--other-languages-optional). Text that has not been translated appears in English.
-
-#### 3.6.5 OPDS Servers (Multiple Libraries)
+#### 3.6.7 OPDS Servers (Multiple Libraries)
 
 CrossInk supports saving multiple OPDS servers and switching between them when browsing catalogs.
 
-1. Open **Settings > System > OPDS Servers**.
+1. Open **Settings > Connections > OPDS Servers**.
 
 2. Select **Add Server** to create a new entry, or select an existing server to edit it.
 
@@ -475,7 +487,7 @@ The OPDS Browser supports browsing, searching, and downloading from compatible
 online catalogs. Some catalogs require an account. Buying books and signing in
 through services that need a separate approval flow are not supported here.
 
-#### 3.6.6 Web Settings (Wi-Fi + OPDS)
+#### 3.6.8 Web Settings (Wi-Fi + OPDS)
 
 While in **File Transfer** mode, the web settings page includes management cards for both **Wi-Fi Networks** and **OPDS Servers**.
 
@@ -490,7 +502,7 @@ Behavior notes:
 - Leaving Password blank while editing keeps the existing saved password unchanged.
 - The web UI can save hidden-network names, but connecting to hidden networks still depends on the device-side Wi-Fi connection flow.
 
-#### 3.6.7 Sync Server Quick Setup
+#### 3.6.9 Sync Server Quick Setup
 
 CrossInk can sync your reading progress between devices using a sync server. It also works with KOReader apps and devices that use the same server and account.
 
@@ -507,7 +519,7 @@ must be turned on separately. See [Reading Stats Sync](./reading-stats-sync.md).
 
 ##### Option A: CrossPoint Sync Server (`sync.crosspointreader.com`, default)
 
-1. Open **Settings > System > Sync Server**.
+1. Open **Settings > Connections > Sync Server**.
 2. Enter a **Username** and **Password**. Use the same details on every reader.
 3. Leave **Sync Server URL** empty to use `https://sync.crosspointreader.com`,
    and choose **CrossPoint** as the server type.
@@ -519,7 +531,7 @@ one on this server or keep using your existing server as described below.
 
 ##### Option B: Existing KOReader Account
 
-1. Open **Settings > System > Sync Server**.
+1. Open **Settings > Connections > Sync Server**.
 2. Set **Sync Server URL** to `https://sync.koreader.rocks` and choose **KOSync**
    as the server type.
 3. Enter your existing KOReader sync username and password.
@@ -670,7 +682,7 @@ Auto Page Turn automatically advances pages at a set interval, useful for hands-
 
 ### Tilt Page Turn (X3, X4 Classic and Metalio Plus)
 
-On devices with a motion sensor, the **Xteink X3**, **X4 Classic** and **Metalio E-INK4 Plus**, you can turn pages by tilting the device. Turn it on and choose the tilt direction (**Left-Right** or **Forward-Back**, or their reverses) and sensitivity in **Settings > Controls**. On the Plus, **Auto-rotate in a book** in the same menu turns the book to the way you hold the reader. See [Controls](./controls.md#tilt-page-turn-and-auto-rotate).
+On devices with a motion sensor, the **Xteink X3**, **X4 Classic** and **Metalio E-INK4 Plus**, you can turn pages by tilting the device. Turn it on and choose the tilt direction (**Left-Right** or **Forward-Back**, or their reverses) and sensitivity in **Settings > Controls > Tilt & rotation**. On the Plus, **Auto-rotate in a book** on the same page turns the book to the way you hold the reader. See [Controls](./controls.md#tilt-page-turn-and-auto-rotate).
 
 ### Touch Reader Controls
 
@@ -747,7 +759,7 @@ the slider track rounds the selected value to the nearest multiple of five.
 
 ### Search in Book
 
-Reader Menu > **More** > **Search in book** asks for a word or phrase and lists
+Reader Menu > **Go to** > **Search in book** asks for a word or phrase and lists
 every place it appears, starting from the chapter you are reading and going on
 round to the one before it. Case and accents do not matter: `tieng viet` finds
 "tiếng Việt", `duong` finds "đường", `cafe` finds "café". Each result shows the
@@ -758,7 +770,7 @@ far), a second **Back** returns to the page. At most 50 results are listed.
 ### Footnote Navigation
 
 When reading an EPUB that contains footnotes, tap a reference or choose
-**Footnotes** from the Reader Menu's **More** tab (or an assigned shortcut).
+**Footnotes** from the Reader Menu's **Go to** tab (or an assigned shortcut).
 If there is one footnote, it opens directly. With several visible references,
 CrossInk highlights them on the reading page: use the direction buttons to
 choose one and **Confirm** to open it, or tap the reference. Links without a
@@ -802,8 +814,8 @@ EPUB books use the same five icon tabs on touch and button devices:
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Font** (letters)       | Reader Font (family, size, character spacing), Dictionary Font, Line/Word Spacing, Text Anti-Aliasing, Text Darkness, Focus Reading, Guide Dots, Page Background |
 | **Layout** (text lines)  | Margins, Orientation, Alignment, Images, Hyphenation, Publisher Page Numbers, paragraph spacing and publisher styling                                           |
-| **More** (three dots)    | Ask AI (X4 Pro, Metalio Plus), Read aloud (Metalio Plus), Word lookup, Search in book, Select Chapter, Go to %, Go to Stable Page when available, Auto Page Turn, Footnotes; Reading Stats on button devices when tracking is enabled |
-| **Bookmarks** (bookmark) | Add/remove and view bookmarks, create/view clippings, screenshot, position QR; Sync Book, Nearby Position Sync, and Send Nearby Book on button devices          |
+| **Go to** (book)         | Select Chapter, Go to %, Go to Stable Page when available, Search in book, Auto Page Turn, Footnotes, add/remove and view bookmarks |
+| **Tools** (three dots)   | Ask AI (X4 Pro, Metalio Plus), Read aloud (Metalio Plus), Word lookup and history, create/view clippings, Reading Stats, Sync Book, Nearby Position Sync and Send Nearby Book on button devices, screenshot, position QR |
 | **Settings** (gear)      | Status Bars, Controls, Long-press Text for this book (touch), Book Dictionary, EPUB Render Mode, Indexing Method, finished status, Track Reading Stats, cache/stats resets, Reset Book Reader Settings |
 
 Some actions appear only when the book or device supports them. On touch
@@ -812,7 +824,7 @@ tabs, **Up/Down** select rows, and **Confirm** opens the selected option. Font,
 spacing, and margin changes have a live preview.
 
 **Ask AI** (X4 Pro and Metalio E-INK4 Plus) answers in your interface language
-with your own Claude, Gemini or ChatGPT key, set in **Settings > System > AI**.
+with your own Claude, Gemini or ChatGPT key, set in **Settings > Apps & features > AI**.
 For the page: **Recap the story so far** (the whole book up to your page,
 without spoilers), **Ask about this page** (type a question on the keyboard),
 **Translate this page**, **Vocabulary on this page** (its harder words, one
@@ -858,7 +870,7 @@ Press **Back** at any time to close the menu and return to your current page.
 
 ### 5.1 Chapter Selection
 
-In EPUB books, open the Reader Menu's **More** tab and select **Select Chapter**.
+In EPUB books, open the Reader Menu's **Go to** tab and select **Select Chapter**.
 
 1. Use **Left** (or **Up**), or **Right** (or **Down**) to highlight the desired chapter.
 2. Press **Confirm** to jump to that chapter.
