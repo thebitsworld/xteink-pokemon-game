@@ -30,6 +30,8 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                         "sleepScreenCoverFilter", StrId::STR_CAT_DISPLAY));
   add(SettingInfo::Toggle(StrId::STR_QUICK_RESUME_TIMEOUT, &CrossPointSettings::quickResumeSleepScreen,
                           "quickResumeSleepScreen", StrId::STR_CAT_DISPLAY));
+  add(SettingInfo::Toggle(StrId::STR_WORD_OF_THE_DAY, &CrossPointSettings::sleepWordOfDay, "sleepWordOfDay",
+                          StrId::STR_CAT_DISPLAY));
   add(SettingInfo::Enum(StrId::STR_HIDE_CLOCK, &CrossPointSettings::hideClock,
                         {StrId::STR_NEVER, StrId::STR_IN_READER, StrId::STR_ALWAYS}, "hideClock",
                         StrId::STR_CAT_DISPLAY)

@@ -2265,6 +2265,26 @@ void loop() {
                                                                      : bt::Place::Other);
   if (gpio.wasAnyPressed()) bt::noteDeviceInput();
   bt::pump(mappedInputManager);
+#if CROSSINK_BLUETOOTH
+  // A remote button learned for an action (Settings > System > Bluetooth > Controller buttons) runs the power
+  // button's shortcut action; Quick Lock is let go by the same remote button, nothing else runs while locked.
+  {
+    uint8_t rawAction = 0;
+    if (bt::takeAction(rawAction)) {
+      const auto action = static_cast<CrossPointSettings::SHORT_PWRBTN>(rawAction);
+      if (action == CrossPointSettings::SHORT_PWRBTN::QUICK_LOCK) {
+        if (!buttonShortcutController.isQuickLocked()) {
+          handleGlobalPowerButtonAction(action, QuickLockTrigger::BluetoothButton);
+        } else if (buttonShortcutController.tryUnlockWithTrigger(mappedInputManager.buttonSampleTime(),
+                                                                 QuickLockTrigger::BluetoothButton)) {
+          notifyQuickLockChanged();
+        }
+      } else if (!buttonShortcutController.isQuickLocked()) {
+        dispatchShortcutAction(action);
+      }
+    }
+  }
+#endif
 #if CROSSINK_SERIAL_INPUT && !CROSSINK_BLUETOOTH
   // No radio to start each frame's injected edges (bt::pump does it): the serial keys need it too.
   mappedInputManager.remoteBeginFrame();

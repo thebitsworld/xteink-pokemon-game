@@ -33,10 +33,11 @@ void QrDisplayActivity::render(RenderLock&&) {
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
 
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
+  const char* heading = title ? title : tr(STR_DISPLAY_QR);
   if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, header, tr(STR_DISPLAY_QR), false);
+    TouchHeaderBackButton::draw(renderer, header, heading, false);
   } else {
-    GUI.drawHeader(renderer, header, tr(STR_DISPLAY_QR), nullptr);
+    GUI.drawHeader(renderer, header, heading, nullptr);
   }
 
   const int availableWidth = safe.width - 40;

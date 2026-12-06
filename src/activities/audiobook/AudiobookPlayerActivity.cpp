@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <memory>
 #include <cstdio>
 
 #include "CrossPointSettings.h"
@@ -22,7 +23,9 @@
 #include "components/InkTheme.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
+#include "activities/settings/PlusHeadsetActivity.h"
 #include "platform/PlusHeadset.h"
+#include "platform/PlusUsbAudio.h"
 
 extern GfxRenderer renderer;
 extern MappedInputManager mappedInputManager;
@@ -89,9 +92,13 @@ void AudiobookPlayerActivity::onEnter() {
 void AudiobookPlayerActivity::refreshChapterName() {
   auto& book = audiobook::session();
   const uint16_t chapter = book.chapter();
-  if (chapter == chapterNameFor) return;
-  chapterName = book.chapterTitle(chapter);
+  const uint32_t ms = book.positionMs();
+  const int mark = book.markAt(chapter, ms);
+  if (chapter == chapterNameFor && mark == chapterMarkFor) return;
+  chapterName = book.chapterTitleAt(chapter, ms);
   chapterNameFor = chapter;
+  chapterMarkFor = mark;
+  requestUpdate();
 }
 
 void AudiobookPlayerActivity::activate(const int control) {
@@ -118,6 +125,12 @@ void AudiobookPlayerActivity::activate(const int control) {
     case Sleep:
       book.cycleSleepTimer();
       break;
+    case Output:
+      // Settings > System > Device > Sound output, over the player: the same screen and switching code. The engine
+      // follows plusaudio's route, so the book keeps playing while the output changes.
+      startActivityForResult(std::make_unique<PlusHeadsetActivity>(renderer, mappedInput),
+                             [this](const ActivityResult&) { requestUpdate(); });
+      return;
     default:
       break;
   }
@@ -146,6 +159,7 @@ void AudiobookPlayerActivity::loop() {
   // Redraw: state, chapter or settings at once, the time every few seconds.
   const uint32_t second = book.positionMs() / 1000;
   if (book.revision() != drawnRevision || plus_headset::generation() != drawnHeadsetGeneration ||
+      plus_usb_audio::generation() != drawnUsbGeneration ||
       (second != drawnSecond && millis() - lastDrawMs >= REDRAW_EVERY_MS)) {
     requestUpdate();
   }
@@ -337,7 +351,14 @@ void AudiobookPlayerActivity::render(RenderLock&&) {
   }
   y += t.rowH;
 
-  if (plus_headset::retryRound() > 0) {
+  using UsbState = plus_usb_audio::State;
+  const UsbState usbState = plus_usb_audio::available() ? plus_usb_audio::state() : UsbState::Off;
+  if (usbState == UsbState::Playing) {
+    const plus_usb_audio::Info info = plus_usb_audio::info();
+    std::snprintf(text, sizeof(text), "%s", info.name[0] ? info.name : tr(STR_USBA_ROW));
+  } else if (usbState == UsbState::Starting || usbState == UsbState::Waiting) {
+    std::snprintf(text, sizeof(text), "%s", tr(STR_USBA_ROW));
+  } else if (plus_headset::retryRound() > 0) {
     std::snprintf(text, sizeof(text), tr(STR_HS_RETRYING), plus_headset::retryRound(), plus_headset::maxRetryRounds());
   } else if (plus_headset::connected()) {
     const plus_headset::Device device = plus_headset::current();
@@ -346,7 +367,10 @@ void AudiobookPlayerActivity::render(RenderLock&&) {
     std::snprintf(text, sizeof(text), "%s", tr(STR_HS_SPEAKER));
   }
   style = ink::RowStyle{};
+  style.selected = buttons && focus == Output;
+  style.chevron = true;
   ink::row(renderer, t, x, y, w, tr(STR_HS_OUTPUT), text, style);
+  controls[Output] = Rect{x, y, w, t.rowH};
   y += t.rowH + t.gap;
 
   // --- what is happening
@@ -390,6 +414,7 @@ void AudiobookPlayerActivity::render(RenderLock&&) {
   drawnSecond = position / 1000;
   drawnRevision = revision;
   drawnHeadsetGeneration = plus_headset::generation();
+  drawnUsbGeneration = plus_usb_audio::generation();
 }
 
 // ============================================================================ the lock screen
@@ -402,7 +427,7 @@ void AudiobookLockActivity::onEnter() {
   Activity::onEnter();
   s_closeLock = false;
   auto& book = audiobook::session();
-  chapterName = book.chapterTitle(book.chapter());
+  chapterName = book.chapterTitleAt(book.chapter(), book.positionMs());
   const ink::Theme& t = inkTheme(renderer);
   std::string path;
   // Only a cover already made: the lock screen must come up at once.

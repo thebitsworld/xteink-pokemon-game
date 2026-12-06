@@ -343,3 +343,100 @@ TEST(Id3, NoTag) {
   EXPECT_FALSE(info.found);
   EXPECT_EQ(info.picture.length, 0u);
 }
+namespace {
+// A CHAP frame body: element id, start/end ms, unused offsets, then a TIT2 sub-frame when `title` is given.
+std::vector<uint8_t> chapBody(const std::string& element, const uint32_t startMs, const uint32_t endMs,
+                              const std::string& title, const uint8_t version) {
+  std::vector<uint8_t> body(element.begin(), element.end());
+  body.push_back(0);
+  for (const uint32_t v : {startMs, endMs, 0xFFFFFFFFu, 0xFFFFFFFFu}) {
+    body.push_back(static_cast<uint8_t>(v >> 24));
+    body.push_back(static_cast<uint8_t>(v >> 16));
+    body.push_back(static_cast<uint8_t>(v >> 8));
+    body.push_back(static_cast<uint8_t>(v));
+  }
+  if (!title.empty()) {
+    std::vector<uint8_t> text = {3};
+    text.insert(text.end(), title.begin(), title.end());
+    frame(body, "TIT2", text, version);
+  }
+  return body;
+}
+}  // namespace
+
+TEST(Id3, ReadsChaptersInTocOrder) {
+  for (const uint8_t version : {3, 4}) {
+    std::vector<uint8_t> frames;
+    frame(frames, "TIT2", bytes({3, 'B', 'o', 'o', 'k'}), version);
+    // Stored out of order; the top-level CTOC says ch1, ch0, ch2.
+    frame(frames, "CHAP", chapBody("ch0", 0, 60000, "Ch\xC6\xB0\xC6\xA1ng m\xE1\xBB\x99t", version), version);
+    frame(frames, "CHAP", chapBody("ch2", 120000, 180000, "", version), version);
+    frame(frames, "CHAP", chapBody("ch1", 60000, 120000, "Two", version), version);
+    std::vector<uint8_t> toc = {'t', 'o', 'c', 0, 0x03, 3};
+    for (const char* e : {"ch1", "ch0", "ch2"}) {
+      toc.insert(toc.end(), e, e + 3);
+      toc.push_back(0);
+    }
+    frame(frames, "CTOC", toc, version);
+    MemorySource source(withTag(frames, version, 20));
+    std::vector<Id3Chapter> chapters;
+    ASSERT_TRUE(readId3Chapters(source, chapters));
+    ASSERT_EQ(chapters.size(), 3u);
+    EXPECT_EQ(chapters[0].title, "Two");
+    EXPECT_EQ(chapters[0].startMs, 60000u);
+    EXPECT_EQ(chapters[1].title, "Ch\xC6\xB0\xC6\xA1ng m\xE1\xBB\x99t");
+    EXPECT_EQ(chapters[2].title, "");
+    EXPECT_EQ(chapters[2].endMs, 180000u);
+    // The plain tag reader still sees the book's own title.
+    Id3Info info;
+    ASSERT_TRUE(readId3(source, info));
+    EXPECT_EQ(info.title, "Book");
+  }
+}
+
+TEST(Id3, ChaptersWithoutTocSortByStartAndCap) {
+  std::vector<uint8_t> frames;
+  frame(frames, "CHAP", chapBody("b", 5000, 9000, "B", 3), 3);
+  frame(frames, "CHAP", chapBody("a", 0, 5000, "A", 3), 3);
+  frame(frames, "CHAP", chapBody("c", 9000, 12000, "C", 3), 3);
+  MemorySource source(withTag(frames, 3, 0));
+  std::vector<Id3Chapter> chapters;
+  ASSERT_TRUE(readId3Chapters(source, chapters));
+  ASSERT_EQ(chapters.size(), 3u);
+  EXPECT_EQ(chapters[0].title, "A");
+  EXPECT_EQ(chapters[1].title, "B");
+  EXPECT_EQ(chapters[2].title, "C");
+  ASSERT_TRUE(readId3Chapters(source, chapters, 2));
+  EXPECT_EQ(chapters.size(), 2u);
+
+  // No chapters, no tag: nothing.
+  std::vector<uint8_t> plain;
+  frame(plain, "TIT2", bytes({0, 'X'}), 3);
+  MemorySource noChap(withTag(plain, 3, 0));
+  EXPECT_FALSE(readId3Chapters(noChap, chapters));
+  EXPECT_TRUE(chapters.empty());
+  MemorySource noTag(cbrStream(2, 0, false));
+  EXPECT_FALSE(readId3Chapters(noTag, chapters));
+}
+
+TEST(Id3, ChapterAtAndStep) {
+  std::vector<Id3Chapter> c(3);
+  c[0].startMs = 0;
+  c[1].startMs = 60000;
+  c[2].startMs = 120000;
+  EXPECT_EQ(id3ChapterAt(c, 0), 0);
+  EXPECT_EQ(id3ChapterAt(c, 59999), 0);
+  EXPECT_EQ(id3ChapterAt(c, 60000), 1);
+  EXPECT_EQ(id3ChapterAt(c, 500000), 2);
+  EXPECT_EQ(id3ChapterAt({}, 10), -1);
+  // Next: the following chapter, -1 past the last (the next file).
+  EXPECT_EQ(id3ChapterStep(c, 1000, 1, 5000), 1);
+  EXPECT_EQ(id3ChapterStep(c, 130000, 1, 5000), -1);
+  // Previous: own start when well into it, else the one before, -1 before the first (the previous file).
+  EXPECT_EQ(id3ChapterStep(c, 90000, -1, 5000), 1);
+  EXPECT_EQ(id3ChapterStep(c, 62000, -1, 5000), 0);
+  EXPECT_EQ(id3ChapterStep(c, 2000, -1, 5000), -1);
+  // A single chapter is no list to step in.
+  std::vector<Id3Chapter> one(1);
+  EXPECT_EQ(id3ChapterStep(one, 0, 1, 5000), -1);
+}

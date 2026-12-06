@@ -20,6 +20,7 @@
 #include "activities/ActivityManager.h"
 #include "activities/network/CalibreConnectActivity.h"
 #include "activities/network/StatsUploadActivity.h"
+#include "activities/settings/SdFirmwareUpdateActivity.h"
 #include "components/CompactHeader.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
@@ -527,6 +528,16 @@ void CrossPointWebServerActivity::loop() {
         }
       }
       lastHandleClientTime = millis();
+    }
+
+    // A firmware image uploaded on the web page (POST /ota) and checked there: the reader asks for confirmation and
+    // flashes it (the SD-card update's screen); declined, it goes back to this screen.
+    std::string firmwarePath;
+    if (CrossPointWebServer::takeUploadedFirmware(firmwarePath)) {
+      startActivityForResult(
+          std::make_unique<SdFirmwareUpdateActivity>(renderer, mappedInput, false, std::move(firmwarePath)),
+          [this](const ActivityResult&) { requestUpdate(); });
+      return;
     }
   }
 }

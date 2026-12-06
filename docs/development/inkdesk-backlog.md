@@ -28,6 +28,10 @@ docs/development/metalio-e-ink4-plus.md lists them as left out; the vendor firmw
       (`main/boards/common/bluetooth/ble_page_turner.cc`, ~1,300 lines) with button maps for five remotes: Free 2,
       Free3-R, Smart 1-E, HBTR002-X, HBTR003-X (`*_buttons.h`). The maps could also become named presets in
       `src/BluetoothInput.*` on the X3/X4 Pro, so those remotes work without learning their buttons.
+      6 December 2026 (feat/plan-g): BluetoothInput applies the SDK's own profiles by remote name
+      (`BleRemoteProfiles.h`: Free3's third button, BOOX Keypage) when no learned code matches. The vendor's five maps
+      are still not here: their codes (`*_buttons.h`) are in no repo or doc we have - only the names. Learned buttons
+      can now also run frontlight / Quick Lock / full refresh / screenshot.
 - [x] **USB Drive** (2 December 2026, works on the unit since 2 December; lib/hal/PlusUsbRoute.h) (the SD card as a PC drive): TinyUSB on the S31's HS UTMI port, path switch on GPIO36
       (`main/boards/common/storage/usb_virtual_disk.cc`, ~1,000 lines). inkdesk needed a GPIO36 hold fix
       (`components/metalio_bsp/README.md` in the WSL clone).

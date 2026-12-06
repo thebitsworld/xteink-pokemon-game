@@ -128,6 +128,30 @@ class CrossPointWebServer {
   void handleGetStatusBars() const;
   void handlePostStatusBars();
 
+  // Firmware upload (xteink-pokemon, POST /ota): the image is saved to the card and checked as the SD update checks
+  // it; the reader then asks for confirmation on its own screen and flashes it (SdFirmwareUpdateActivity).
+  void handleOtaUpload();
+  void handleOtaUploadData();
+  void abortOtaUpload();
+  struct OtaUploadState {
+    HalFile file;
+    bool valid = false;
+    int errorStatus = 0;
+    const char* error = nullptr;
+    size_t bytesWritten = 0;
+    size_t limit = 0;  // the next OTA partition's size
+    static constexpr size_t BUFFER_SIZE = 4096;
+    std::vector<uint8_t> buffer;  // allocated for an upload only
+    size_t bufferPos = 0;
+  } otaUpload;
+
+ public:
+  // Where POST /ota leaves the uploaded image.
+  static constexpr const char* OTA_UPLOAD_PATH = "/.crosspoint/web-firmware.bin";
+  // A checked image waits for the reader to confirm it: true once, with its path.
+  static bool takeUploadedFirmware(std::string& path);
+
+ private:
   // Font management handlers
   void handleFontsPage() const;
   void handleFontList() const;

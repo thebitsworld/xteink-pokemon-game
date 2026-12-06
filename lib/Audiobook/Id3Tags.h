@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "AudioByteSource.h"
 
@@ -31,5 +32,26 @@ bool readId3(ByteSource& source, Id3Info& out);
 
 // Text frame body (encoding byte first) to UTF-8: the first value, trimmed. Exposed for tests.
 std::string id3Text(const uint8_t* body, size_t length);
+
+// Chapters inside one file (ID3v2.3/2.4 CHAP frames, the "ID3v2 Chapter Frame Addendum"): where each starts and ends
+// in the file's time, and its title (the CHAP's TIT2 sub-frame; may be empty). Ordered by the top-level CTOC when the
+// tag has one, else by start time. Single-file audiobooks carry these.
+struct Id3Chapter {
+  uint32_t startMs = 0;
+  uint32_t endMs = 0;
+  std::string title;
+};
+
+// Reads up to `maxChapters` CHAP frames from the tag at the start of `source`. False (and `out` empty) when the tag
+// has none.
+bool readId3Chapters(ByteSource& source, std::vector<Id3Chapter>& out, size_t maxChapters = 256);
+
+// The chapter playing at `ms` (the last one starting at or before it), or -1 before the first / for an empty list.
+int id3ChapterAt(const std::vector<Id3Chapter>& chapters, uint32_t ms);
+
+// "Previous / next chapter" inside a file: the chapter to seek to from `ms` for `delta` (-1 / +1), or -1 when the step
+// leaves the file (the caller moves to the file before / after). Going back more than `restartMs` into a chapter
+// returns to its own start first, as the player does with files.
+int id3ChapterStep(const std::vector<Id3Chapter>& chapters, uint32_t ms, int delta, uint32_t restartMs);
 
 }  // namespace audiobook

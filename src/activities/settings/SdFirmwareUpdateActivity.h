@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <utility>
 
 #include "activities/Activity.h"
 #include "network/FirmwareFlasher.h"
@@ -29,10 +30,16 @@ class SdFirmwareUpdateActivity : public Activity {
     FAILED,
   };
 
-  explicit SdFirmwareUpdateActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool recoveryMode = false)
-      : Activity("SdFirmwareUpdate", renderer, mappedInput), recoveryMode(recoveryMode) {}
+  // presetPath (xteink-pokemon): an image already on the card (the web page's upload, POST /ota) - no file picker;
+  // the file is removed when the screen closes or before the restart.
+  explicit SdFirmwareUpdateActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool recoveryMode = false,
+                                    std::string presetPath = {})
+      : Activity("SdFirmwareUpdate", renderer, mappedInput),
+        recoveryMode(recoveryMode),
+        presetPath(std::move(presetPath)) {}
 
   void onEnter() override;
+  void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
   bool preventAutoSleep() override { return state == State::UPDATING || state == State::VALIDATING; }
@@ -41,6 +48,7 @@ class SdFirmwareUpdateActivity : public Activity {
  private:
   State state = State::PICKING;
   bool recoveryMode = false;
+  std::string presetPath;
 
   std::string firmwarePath;
   size_t firmwareSize = 0;
@@ -51,6 +59,7 @@ class SdFirmwareUpdateActivity : public Activity {
 
   void launchPicker();
   void onPickerResult(const ActivityResult& result);
+  void startWithPath(const std::string& path);
   bool validateFirmware();
   void setError(firmware_flash::Result result);
   void promptConfirmation();
