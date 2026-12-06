@@ -409,7 +409,7 @@ Which entries you see depends on your device. Button devices show **Front Button
 
 - **Bluetooth** (X3/X4, X4 Pro, X4 Classic, Metalio E-INK4 Plus): Pair a Bluetooth LE page turner, keyboard or gamepad. The page turners Free 2, Free2-R, Free3-R, Smart 1-E and BOOX Keypage turn pages without learning their buttons.
 
-- **AI** (X4 Pro and Metalio E-INK4 Plus): Keys and models for **Ask AI** in the reader (Claude, Gemini or ChatGPT; paste a key on a web page opened from a QR code) and, on the Plus, the voice assistant.
+- **AI** (X4 Pro and Metalio E-INK4 Plus): Keys and models for **Ask AI** in the reader (Claude, Gemini, ChatGPT or an **OpenAI-compatible service** such as Groq, OpenRouter or Cerebras; paste a key on a web page opened from a QR code) and, on the Plus, the voice assistant. On the Plus, **Answered by** can also be **Xiaozhi (free)**, and **Answer voice** picks who reads answers aloud: **On the reader** (the read-aloud voices in `/voices/`, no request to the AI service), **AI service**, or **Automatic** (the reader's voices when they are on the card).
 
 - **Plugins**: Turn plugins on or off; installed plugins open from **Apps > Plugins**.
 
@@ -824,6 +824,22 @@ passage ones. On the answer, **Confirm** or the **Save** button adds the
 question and the answer to `My Clippings.txt` with the book's other clippings;
 hold **Confirm** (or tap "Answered by ...") to ask another AI. On the Plus, Ask AI also offers "Talk to the assistant about this
 page", which opens the voice assistant.
+
+To spend less of a free quota: each answer is kept on the SD card
+(`/.crosspoint/ai-cache/`, the last 200 answers or 1 MB) and asking the same
+thing of the same AI again shows it at once, marked "Saved answer", with an
+**Ask again** button to ask anyway. When a service says its quota is used up
+or it gets too many requests, the answer screen says so and offers **Ask
+<another AI>** with one tap (another service with a key, or xiaozhi on the
+Plus). On the Plus, xiaozhi (bound once at xiaozhi.me from the voice
+assistant) answers every Ask AI task in writing except **Recap the story so
+far**; its answers are short and spoken in style.
+
+For an OpenAI-compatible service, open **Add keys from a phone** and fill in
+its address (the page lists Groq `https://api.groq.com/openai/v1`, OpenRouter
+`https://openrouter.ai/api/v1` and Cerebras `https://api.cerebras.ai/v1`), a
+model (empty takes the preset's) and the key; or pick a preset under **AI >
+OpenAI-compatible service**.
 
 The voice assistant can also use the reader itself: ask it to read the page or
 the book on, add a note, look a word up in your dictionary, start, pause or

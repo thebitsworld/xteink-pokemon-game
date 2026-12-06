@@ -366,6 +366,40 @@ cap, full diacritics, no greeting, CJK only romanised (the UI fonts have no CJK)
   scored by `AiTitleScore`, or by its number in the last list; opens once the answer has been spoken).
   Integer arguments are taken as text too ("25").
 
+### Ask AI on less quota (PLAN 105, 106; branch feat/plan-ai, 2026-12-06, built, NOT yet tried with keys or on a unit)
+
+- **Answer voice** (Settings > System > AI, `AiConfig::AnswerVoice`, NVS `ai/avoice`): Automatic (default: the
+  reader's voices when `READ_ALOUD.prepare` finds them for the AI language), On the reader, AI service. The reader's
+  voice is `src/ai/ai_local_voice.*`: `READ_ALOUD` driven from `AiAnswerActivity::loop`, sentences cut with
+  `SentenceSplitter`, Vietnamese / English by `detectFromText` on the first ~300 bytes (else the AI language),
+  voice and size from the Read aloud settings (`ReadAloudReader::voiceFor`). Missing voices with "On the reader":
+  the answer says so and the AI service's voice reads it when it can. A kept (cached) answer is read only by the
+  reader's voice.
+- **Kept answers** (`lib/AiCore/ai_cache.*`, `src/ai/ai_answer_cache.*`): key = FNV-1a 64 of vendor, model, system
+  prompt (holds the language) and the question (holds the book, the page or passage, the task, a typed question);
+  `/.crosspoint/ai-cache/index.txt` ("key bytes", oldest first) + `<key>.txt` ("AIC1", vendor, model, answer); 200
+  answers / 1 MB, oldest dropped.
+- **Quota errors** (`AiClassifyError`): 429 with quota words (Gemini "exceeded your current quota", OpenAI
+  insufficient_quota) / 402 / Anthropic "credit balance" = quota; other 429 = rate; 5xx, 529, "high demand" = busy.
+  `AiProvider::LastErrorKind` -> `AiTextJob::Snapshot::errorKind`; the answer screen offers "Ask <next AI>" (Gemini,
+  ChatGPT, Claude, custom, xiaozhi). Quota answers are not retried by the provider any more; rate / busy still twice.
+- **OpenAI-compatible service** (`AiVendor::kCustom`, index 4: NVS `k4`/`m4`/`l4`, base URL `curl`): plain Chat
+  Completions at `<base>/chat/completions`, no reasoning_effort, OpenRouter gets `X-OpenRouter-Title`. Presets from
+  the services' docs on 2026-12-06: Groq `https://api.groq.com/openai/v1` (llama-3.3-70b-versatile, openai/gpt-oss-120b,
+  openai/gpt-oss-20b, llama-3.1-8b-instant), OpenRouter `https://openrouter.ai/api/v1` (openrouter/free: 50 requests a
+  day free), Cerebras `https://api.cerebras.ai/v1` (gpt-oss-120b, qwen-3.8-27b). The old NVS key "tprov" stored 4 for
+  "follow the provider"; it is read once and "tp" (255 = follow) written from then on.
+- **xiaozhi in writing** (`src/ai/ai_xiaozhi_text.*`, CROSSINK_AI_VOICE): one WebSocket session per question; waits up
+  to 3 s for the server's tools/list, sends `AiXiaozhiTaskText` with XzDetect (passages up to 600 bytes inline, else
+  "read it with self.reader.get_selection"; page tasks "read it with self.reader.get_current_page"), answers those two
+  MCP calls from `AiTaskContext` (the reader fills it in `askAi`), collects "tts sentence_start" texts, drops audio,
+  ends 1.5 s after "tts stop" (30 s idle / 120 s total time-outs). Not activated: says to open the AI assistant once.
+  Recap stays vendor-only. xiaozhi's own voice is not played for these answers ("AI service" voice = none for
+  xiaozhi); the reader's voice can read them.
+- To try on the unit: a Gemini free key until 429 (message + "Ask ..." button), Groq / OpenRouter / Cerebras keys via
+  the key page, xiaozhi typed tasks (does the server call get_current_page / get_selection? are the answers whole?),
+  the same task twice (second instant, "Saved answer"), Answer voice On the reader with and without /voices/.
+
 ### Panel VCOM (measured 2026-12-03; read from the BLE chip since feat/plus-vcom-ble-chip; the owner's chip V1.00 has no record)
 
 - Where it is: the vendor (CloudZao/Metalio-E-INK4-Plus, MIT, "Copyright (c) 2025 Shenzhen Xinzhi Future Technology
