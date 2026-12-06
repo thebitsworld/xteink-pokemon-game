@@ -7,6 +7,7 @@
 #include <GfxRenderer.h>
 #include <I18n.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -336,12 +337,15 @@ void BluetoothActivity::buildListScreen(UiApp::ScreenType& screen) {
 
 void BluetoothActivity::renderLearning() {
   const int midY = renderer.getScreenHeight() / 2;
+  // xteink-pokemon: lines step by the font heights (fixed 40 px overlapped with the Plus's bigger fonts).
+  const int above = std::max(40, renderer.getLineHeight(UI_10_FONT_ID) + 8);
+  const int below = std::max(40, renderer.getLineHeight(UI_12_FONT_ID) + 8);
   char line[96];
   std::snprintf(line, sizeof(line), "%s (%u/%u)", tr(STR_BT_PRESS_ON_CONTROLLER), static_cast<unsigned>(learnStep + 1),
                 static_cast<unsigned>(bt::LearnSlotCount));
-  renderer.drawCenteredText(UI_10_FONT_ID, midY - 40, line);
+  renderer.drawCenteredText(UI_10_FONT_ID, midY - above, line);
   renderer.drawCenteredText(UI_12_FONT_ID, midY, I18N.get(controlName(learnStep)), true, EpdFontFamily::BOLD);
-  renderer.drawCenteredText(UI_10_FONT_ID, midY + 40,
+  renderer.drawCenteredText(UI_10_FONT_ID, midY + below,
                             learnStep < bt::ControlCount ? tr(STR_BT_LEARN_HINT) : tr(STR_BT_LEARN_ACTION_HINT));
   const auto hints = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_CANCEL)), tr(STR_BT_SKIP),
                                            tr(STR_BT_RESET_BUTTONS), "");

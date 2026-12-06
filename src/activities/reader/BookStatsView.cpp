@@ -216,7 +216,22 @@ StatsLayout getStatsLayout(const GfxRenderer& renderer, const MappedInputManager
   if (defaultFitsCurrentPage && defaultMatchesPerBookCharts) {
     return defaultLayout;
   }
-  return compactLayout;
+  // xteink-pokemon: when even the compact charts do not fit (the X3 with its key hints), the gaps between bars and
+  // the chart padding give way, so the last weekday row and the page dots stay above the key hints.
+  auto layout = compactLayout;
+  if (showRtcStats) {
+    const int over = statsContentHeight(layout, statsHeaderHeight(metrics, layout, mappedInput), globalPage, true) +
+                     (showButtonHints ? kPageIndicatorClearance : 0) - availableHeight;
+    if (over > 0) {
+      const int gaps = static_cast<int>(TIME_BUCKET_LABELS.size() + DAY_LABELS.size()) - 2;
+      const int gapCut = std::min(layout.barGap - 2, (over + gaps - 1) / gaps);
+      layout.barGap -= gapCut;
+      const int paddingCut = std::min(layout.chartTopPadding - 2, (std::max(0, over - gapCut * gaps) + 3) / 4);
+      layout.chartTopPadding -= paddingCut;
+      layout.chartBottomPadding -= paddingCut;
+    }
+  }
+  return layout;
 }
 
 StatsLayout getNoRtcCombinedLayout(const GfxRenderer& renderer, const MappedInputManager* mappedInput,
@@ -910,7 +925,13 @@ void renderEditBookDatesPage(GfxRenderer& renderer, const MappedInputManager* ma
   const int contentBottom = safe.y + safe.height - metrics.verticalSpacing - actionTotalHeight -
                             (actionTotalHeight ? TouchActionButtons::kDefaultGap : 0);
   const int cardW = safe.width - 120;
-  const int cardH = std::min(250, contentBottom - cardY);
+  // xteink-pokemon: rows step by the font heights and fields fit their text (fixed 24/66 px rows and 46-68 px fields
+  // cut the month and year and crowded the rows with the Plus's fonts); never smaller than the X3/X4 layout.
+  const int labelH = renderer.getLineHeight(UI_10_FONT_ID);
+  const int fieldH = renderer.getLineHeight(UI_12_FONT_ID) + 10;
+  const int row1Offset = std::max(66, 24 + labelH + 12);
+  const int minSectionGap = labelH + fieldH + 24;
+  const int cardH = std::min(std::max(250, row1Offset + minSectionGap + fieldH + 24), contentBottom - cardY);
   const int cardX = safe.x + (safe.width - cardW) / 2;
   const std::string visibleTitle = renderer.truncatedText(renderer.filenameFontId(UI_12_FONT_ID), bookTitle.c_str(),
                                                           safe.width - 80, EpdFontFamily::BOLD);
@@ -918,12 +939,19 @@ void renderEditBookDatesPage(GfxRenderer& renderer, const MappedInputManager* ma
                     true);
   renderer.drawRect(cardX, cardY, cardW, cardH);
 
-  const int sectionGap = std::min(104, cardH - 126);
-  const int row1Y = cardY + 66;
+  const int sectionGap = std::max(std::min(104, cardH - 126), minSectionGap);
+  const int row1Y = cardY + row1Offset;
   const int row2Y = row1Y + sectionGap;
-  const int monthW = 52;
-  const int dayW = 46;
-  const int yearW = 68;
+  int widestMonth = 0;
+  for (uint8_t month = 1; month <= 12; ++month) {
+    char token[8];
+    formatReadingStatsMonthToken(ReadingStatsDate{2000, month, 1}, token, sizeof(token));
+    widestMonth = std::max(widestMonth, renderer.getTextWidth(UI_12_FONT_ID, token));
+  }
+  const int fieldPad = 16;  // drawCenteredLabel keeps 8 px clear, plus a little air
+  const int monthW = std::max(52, widestMonth + fieldPad);
+  const int dayW = std::max(46, renderer.getTextWidth(UI_12_FONT_ID, "00") + fieldPad);
+  const int yearW = std::max(68, renderer.getTextWidth(UI_12_FONT_ID, "0000") + fieldPad);
   const int gap = 14;
   const int totalFieldW = monthW + gap + dayW + gap + yearW;
 #if CROSSINK_APP_CAP_TOUCH
@@ -976,7 +1004,6 @@ void renderEditBookDatesPage(GfxRenderer& renderer, const MappedInputManager* ma
 
 #if CROSSINK_APP_CAP_TOUCH
   if (showTouchControls) {
-    const int fieldH = renderer.getLineHeight(UI_12_FONT_ID) + 10;
     drawDateAdjustButton(renderer, adjustButtonX, row1Y + (fieldH - adjustButtonSize) / 2, adjustButtonSize,
                          icon_chevron_up_32, BookStatsTouchTarget::DateAdjustUp);
     drawDateAdjustButton(renderer, adjustButtonX, row2Y + (fieldH - adjustButtonSize) / 2, adjustButtonSize,

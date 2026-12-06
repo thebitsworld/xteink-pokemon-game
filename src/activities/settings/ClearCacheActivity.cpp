@@ -17,6 +17,12 @@
 #include "fontIds.h"
 #include "util/BookCacheUtils.h"
 
+// xteink-pokemon: the line under a centred bold line steps by the font height (a fixed 30 px overlapped with
+// the Plus's bigger fonts); never less than the 30 px the X3/X4 used.
+static int secondLineStep(const GfxRenderer& renderer) {
+  return std::max(30, renderer.getLineHeight(UI_10_FONT_ID) + 6);
+}
+
 namespace {
 
 TouchActionButtons::Layout touchActionLayout(const GfxRenderer& renderer) {
@@ -109,7 +115,7 @@ void ClearCacheActivity::render(RenderLock&&) {
     if (failedCount > 0) {
       resultText += ", " + std::to_string(failedCount) + " " + std::string(tr(STR_FAILED_LOWER));
     }
-    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 + 10, resultText.c_str());
+    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 20 + secondLineStep(renderer), resultText.c_str());
 
     const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
@@ -120,7 +126,7 @@ void ClearCacheActivity::render(RenderLock&&) {
   if (state == FAILED) {
     renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 20, tr(STR_CLEAR_CACHE_FAILED), true,
                               EpdFontFamily::BOLD);
-    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 + 10, tr(STR_CHECK_SERIAL_OUTPUT));
+    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 20 + secondLineStep(renderer), tr(STR_CHECK_SERIAL_OUTPUT));
 
     const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);

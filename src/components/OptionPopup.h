@@ -453,10 +453,13 @@ class OptionPopup {
     const auto drawNote = [&](const char* label, const char* body) {
       if (!label || !body) return;
       const ink::Font bold{t.secondary.id, EpdFontFamily::BOLD};
-      const int lw = ink::textWidth(renderer, bold, label);
-      ink::text(renderer, bold, left, y, label);
-      ink::textFit(renderer, t.secondary, left + lw + renderer.getSpaceWidth(t.secondary.id), y, body,
-                   contentW - lw - renderer.getSpaceWidth(t.secondary.id));
+      // xteink-pokemon: a long label (a note with no body) is cut at the sheet's edge instead of running past it.
+      const int lw = std::min(ink::textWidth(renderer, bold, label), contentW);
+      ink::textFit(renderer, bold, left, y, label, contentW);
+      const int bodyW = contentW - lw - renderer.getSpaceWidth(t.secondary.id);
+      if (*body && bodyW > 0) {
+        ink::textFit(renderer, t.secondary, left + lw + renderer.getSpaceWidth(t.secondary.id), y, body, bodyW);
+      }
       y += renderer.getLineHeight(t.secondary.id);
     };
     if (note.visible()) {
