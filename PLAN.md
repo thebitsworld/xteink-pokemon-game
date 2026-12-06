@@ -78,6 +78,7 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 
 ## E. Đọc sách (mọi máy trừ khi ghi chú)
 
+Không còn việc (23 bỏ, 27 đã có, 2026-12-06).
 
 ## F. Âm thanh, AI, giọng nói (Plus trừ khi ghi chú)
 
