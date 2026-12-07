@@ -43,16 +43,171 @@ TEST(VanQuyenGame, SubStagesStopAtRealmEndUntilBreakthrough) {
   EXPECT_EQ(subStageProgress(s), 5U);
   s.linhKhi = 50000;  // past Trúc Cơ's and Kết Đan's thresholds
   EXPECT_EQ(subStage(s), 8);
-  EXPECT_FALSE(canBreakthrough(s));  // no finished book yet
+  EXPECT_FALSE(trialOpen(s));  // no finished book yet
   s.booksFinished = 1;
+  EXPECT_TRUE(trialOpen(s));
+  EXPECT_FALSE(breakthrough(s));  // the thiên kiếp trial is still ahead
+  s.trialDays = trialFor(1).days;
   EXPECT_TRUE(breakthrough(s));
   EXPECT_EQ(s.realm, 1);
+  EXPECT_EQ(s.trialDays, 0);  // each realm has its own trial
   EXPECT_EQ(subStage(s), 3);  // Trúc Cơ capped at Đại viên mãn
+  s.trialDays = trialFor(2).days;
   EXPECT_FALSE(breakthrough(s));  // Kết Đan needs 3 books
   s.booksFinished = 3;
   EXPECT_TRUE(breakthrough(s));
   EXPECT_EQ(s.realm, 2);
   EXPECT_EQ(subStage(s), 0);
+}
+
+// --- Reading rhythm (phase 2a) ---
+
+namespace {
+constexpr uint32_t MONDAY = 20430;  // 2025-12-08 is a Monday
+}
+
+TEST(VanQuyenRhythm, WeekStartsOnMonday) {
+  EXPECT_EQ(weekOf(MONDAY), weekOf(MONDAY + 6));
+  EXPECT_NE(weekOf(MONDAY - 1), weekOf(MONDAY));
+}
+
+TEST(VanQuyenRhythm, ReadingDaysBuildAStreak) {
+  State s{};
+  CreditEvents ev{};
+  creditMinutes(s, 19, Element::Kim, MONDAY, 100, &ev);
+  EXPECT_FALSE(ev.readingDay);
+  creditMinutes(s, 1, Element::Kim, MONDAY, 100, &ev);
+  EXPECT_TRUE(ev.readingDay);
+  EXPECT_EQ(s.streak, 1);
+  creditMinutes(s, 30, Element::Kim, MONDAY, 100, &ev);  // same day: counted once
+  EXPECT_FALSE(ev.readingDay);
+  creditMinutes(s, 20, Element::Kim, MONDAY + 1);
+  EXPECT_EQ(s.streak, 2);
+  creditMinutes(s, 20, Element::Kim, MONDAY + 3, 100, &ev);  // missed a day, no bùa
+  EXPECT_TRUE(ev.streakReset);
+  EXPECT_EQ(s.streak, 1);
+}
+
+TEST(VanQuyenRhythm, BuaCoversAMissedDay) {
+  State s{};
+  s.bua = 1;
+  creditMinutes(s, 20, Element::Kim, MONDAY);
+  CreditEvents ev{};
+  creditMinutes(s, 20, Element::Kim, MONDAY + 2, 100, &ev);
+  EXPECT_EQ(ev.buaUsed, 1);
+  EXPECT_FALSE(ev.streakReset);
+  EXPECT_EQ(s.streak, 2);
+  EXPECT_EQ(s.bua, 0);
+  // Two missed days with one bùa: not enough, and none is spent.
+  s.bua = 1;
+  creditMinutes(s, 20, Element::Kim, MONDAY + 5, 100, &ev);
+  EXPECT_TRUE(ev.streakReset);
+  EXPECT_EQ(s.bua, 1);
+}
+
+TEST(VanQuyenRhythm, FiveReadingDaysInAWeekGiveARewardOnce) {
+  State s{};
+  CreditEvents ev{};
+  for (uint32_t d = 0; d < 4; ++d) creditMinutes(s, 20, Element::Kim, MONDAY + d);
+  EXPECT_EQ(s.bua, 0);
+  const uint32_t before = s.linhKhi;
+  const uint32_t gained = creditMinutes(s, 20, Element::Kim, MONDAY + 4, 100, &ev);
+  EXPECT_TRUE(ev.weeklyReward);
+  EXPECT_EQ(ev.bonusLinhKhi, WEEKLY_LINH_KHI);
+  EXPECT_EQ(gained, 20U * 22U + WEEKLY_LINH_KHI);
+  EXPECT_EQ(s.linhKhi, before + gained);
+  EXPECT_EQ(s.bua, 1);
+  creditMinutes(s, 20, Element::Kim, MONDAY + 5, 100, &ev);  // a sixth day: no second reward
+  EXPECT_FALSE(ev.weeklyReward);
+  creditMinutes(s, 20, Element::Kim, MONDAY + 7);  // next week starts over
+  EXPECT_EQ(s.weekDays, 1);
+}
+
+TEST(VanQuyenRhythm, BuaAreCappedAtThree) {
+  State s{};
+  s.bua = MAX_BUA;
+  for (uint32_t d = 0; d < 5; ++d) creditMinutes(s, 20, Element::Kim, MONDAY + d);
+  EXPECT_EQ(s.bua, MAX_BUA);
+}
+
+TEST(VanQuyenRhythm, TrialNeedsItsMinutesOnConsecutiveDays) {
+  State s{};
+  s.linhKhi = 11000;
+  s.booksFinished = 1;  // trial into Trúc Cơ: 30 min x 3 days
+  CreditEvents ev{};
+  creditMinutes(s, 29, Element::Kim, MONDAY, 100, &ev);
+  EXPECT_FALSE(ev.trialDay);  // a reading day, but short of the trial's 30 minutes
+  creditMinutes(s, 1, Element::Kim, MONDAY, 100, &ev);
+  EXPECT_TRUE(ev.trialDay);
+  creditMinutes(s, 30, Element::Kim, MONDAY + 1);
+  EXPECT_EQ(s.trialDays, 2);
+  EXPECT_FALSE(canBreakthrough(s));
+  creditMinutes(s, 30, Element::Kim, MONDAY + 3, 100, &ev);  // missed a day
+  EXPECT_TRUE(ev.trialReset);
+  EXPECT_EQ(s.trialDays, 1);
+  creditMinutes(s, 30, Element::Kim, MONDAY + 4);
+  creditMinutes(s, 30, Element::Kim, MONDAY + 5);
+  EXPECT_TRUE(canBreakthrough(s));
+}
+
+TEST(VanQuyenRhythm, TrialStartsTheDayItOpens) {
+  State s{};
+  s.linhKhi = 11000 - 22 * 10;  // ten more minutes open the trial
+  s.booksFinished = 1;
+  creditMinutes(s, 25, Element::Kim, MONDAY);
+  EXPECT_EQ(s.trialDays, 0);
+  CreditEvents ev{};
+  creditMinutes(s, 5, Element::Kim, MONDAY, 100, &ev);  // 30 today, trial open since minute 10
+  EXPECT_TRUE(ev.trialDay);
+  EXPECT_EQ(s.trialDays, 1);
+}
+
+TEST(VanQuyenRhythm, OneBuaCoversTheStreakAndTheTrialTogether) {
+  State s{};
+  s.linhKhi = 11000;
+  s.booksFinished = 1;
+  s.bua = 1;
+  creditMinutes(s, 30, Element::Kim, MONDAY);
+  CreditEvents ev{};
+  creditMinutes(s, 30, Element::Kim, MONDAY + 2, 100, &ev);
+  EXPECT_EQ(ev.buaUsed, 1);
+  EXPECT_FALSE(ev.trialReset);
+  EXPECT_EQ(s.trialDays, 2);
+  EXPECT_EQ(s.streak, 2);
+}
+
+TEST(VanQuyenRhythm, NoClockNoRhythm) {
+  State s{};
+  creditMinutes(s, 60, Element::Kim, 0);
+  EXPECT_EQ(s.streak, 0);
+  EXPECT_EQ(s.weekDays, 0);
+}
+
+TEST(VanQuyenRhythm, LunarBonusScalesMinutes) {
+  State s{};
+  EXPECT_EQ(creditMinutes(s, 10, Element::Kim, 0, LUNAR_BONUS_PERCENT), 330U);
+}
+
+TEST(VanQuyenRhythm, CongPhapRisesOneTangPerCall) {
+  State s{};
+  s.realm = 1;
+  EXPECT_EQ(noteCongPhap(s, 77, 5), 0U);  // under a ninth: tầng 0
+  EXPECT_EQ(congPhapTang(s, 77), 0);
+  EXPECT_EQ(noteCongPhap(s, 77, 50), TANG_LINH_KHI * 2);  // aims at tầng 4, rises one
+  EXPECT_EQ(congPhapTang(s, 77), 1);
+  for (int i = 0; i < 10; ++i) noteCongPhap(s, 77, 50);
+  EXPECT_EQ(congPhapTang(s, 77), 4);
+  for (int i = 0; i < 10; ++i) noteCongPhap(s, 77, 100);
+  EXPECT_EQ(congPhapTang(s, 77), CONG_PHAP_TANG);
+  EXPECT_EQ(s.linhKhi, TANG_LINH_KHI * 2 * CONG_PHAP_TANG);
+}
+
+TEST(VanQuyenRhythm, CongPhapKeepsTheEightLatestBooks) {
+  State s{};
+  for (uint32_t book = 1; book <= CONG_PHAP_SLOTS + 1; ++book) noteCongPhap(s, book, 20);
+  EXPECT_EQ(congPhapTang(s, 1), 0);  // the oldest was replaced
+  EXPECT_EQ(congPhapTang(s, CONG_PHAP_SLOTS + 1), 1);
+  EXPECT_EQ(congPhapTang(s, 2), 1);
 }
 
 TEST(VanQuyenGame, LastRealmNeverBreaksThrough) {
@@ -114,4 +269,41 @@ TEST(VanQuyenGame, SaveRoundTripsAndRejectsDamage) {
   bytes[10] ^= 0x01;
   EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
   EXPECT_FALSE(decodeState(bytes, sizeof(bytes) - 1, back));
+}
+
+TEST(VanQuyenGame, SaveV2KeepsTheRhythm) {
+  State s{};
+  s.streak = 12;
+  s.bua = 2;
+  s.trialDays = 3;
+  s.lastReadingDay = MONDAY;
+  s.week = weekOf(MONDAY);
+  s.weekDays = 4;
+  noteCongPhap(s, 99, 30);
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.streak, 12);
+  EXPECT_EQ(back.bua, 2);
+  EXPECT_EQ(back.trialDays, 3);
+  EXPECT_EQ(back.lastReadingDay, MONDAY);
+  EXPECT_EQ(back.weekDays, 4);
+  EXPECT_EQ(congPhapTang(back, 99), 1);
+}
+
+TEST(VanQuyenGame, SaveV1FromPhaseOneStillLoads) {
+  // A phase-1 save: the v1 header and payload, CRC over both.
+  uint8_t v1[SAVE_V1_BYTES] = {'V', 'Q', 'S', '1', 1, 0, static_cast<uint8_t>(SAVE_PAYLOAD_V1_BYTES), 0};
+  v1[8] = 0x10;  // linhKhi = 10000 (0x2710)
+  v1[9] = 0x27;
+  v1[8 + SAVE_PAYLOAD_V1_BYTES - 2] = 1;  // realm
+  const uint32_t crc = crc32(0, v1, SAVE_V1_BYTES - 4);
+  for (int i = 0; i < 4; ++i) v1[SAVE_V1_BYTES - 4 + i] = static_cast<uint8_t>(crc >> (8 * i));
+  State back{};
+  ASSERT_TRUE(decodeState(v1, sizeof(v1), back));
+  EXPECT_EQ(back.linhKhi, 10000U);
+  EXPECT_EQ(back.realm, 1);
+  EXPECT_EQ(back.streak, 0);
+  EXPECT_EQ(back.bua, 0);
 }

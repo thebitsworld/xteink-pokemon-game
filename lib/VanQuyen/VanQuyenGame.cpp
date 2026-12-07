@@ -2,6 +2,7 @@
 
 #include "VanQuyenGame.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -27,6 +28,11 @@ constexpr RealmInfo REALMS[REALM_COUNT] = {
 constexpr const char* REALM_NAMES[REALM_COUNT] = {
     "Luyện Khí", "Trúc Cơ", "Kết Đan", "Nguyên Anh", "Hóa Thần",
     "Luyện Hư",  "Hợp Thể", "Đại Thừa", "Độ Kiếp",   "Phi Thăng",
+};
+
+// Thiên kiếp into each realm (index = target realm; 0 unused): longer as realms rise.
+constexpr Trial TRIALS[REALM_COUNT] = {
+    {0, 0},  {30, 3}, {30, 4}, {40, 4}, {40, 5}, {45, 5}, {50, 6}, {55, 6}, {60, 7}, {60, 7},
 };
 
 constexpr const char* STAGE_NAMES[4] = {"Sơ kỳ", "Trung kỳ", "Hậu kỳ", "Đại viên mãn"};
@@ -102,17 +108,86 @@ uint32_t subStageProgress(const State& state) {
   return state.linhKhi > start ? state.linhKhi - start : 0;
 }
 
-bool canBreakthrough(const State& state) {
+const Trial& trialFor(const uint8_t intoRealm) {
+  return TRIALS[intoRealm == 0 ? 1 : clampRealm(intoRealm)];
+}
+
+bool trialOpen(const State& state) {
   if (state.realm >= LAST_REALM) return false;
   const RealmInfo& next = REALMS[state.realm + 1];
   return state.linhKhi >= next.threshold && state.booksFinished >= next.booksNeeded;
 }
 
+bool canBreakthrough(const State& state) {
+  return trialOpen(state) && state.trialDays >= trialFor(state.realm + 1).days;
+}
+
 bool breakthrough(State& state) {
   if (!canBreakthrough(state)) return false;
   ++state.realm;
+  state.trialDays = 0;
+  state.lastTrialDay = 0;
   return true;
 }
+
+uint32_t weekOf(const uint32_t day) { return (day + 3U) / 7U; }
+
+namespace {
+
+// Bùa hộ pháp cover the days missed between `last` and `today` (a chain such as
+// the streak or the trial). Days already covered for another chain cost
+// nothing again. False when there are not enough bùa: none are spent then.
+bool coverMissedDays(State& state, const uint32_t last, const uint32_t today, uint8_t& spent) {
+  if (last == 0 || today <= last + 1) return true;
+  const uint32_t from = std::max(last, state.coveredThrough);
+  if (today <= from + 1) return true;
+  const uint32_t missed = today - from - 1;
+  if (missed > state.bua) return false;
+  state.bua = static_cast<uint8_t>(state.bua - missed);
+  spent = static_cast<uint8_t>(spent + missed);
+  state.coveredThrough = today - 1;
+  return true;
+}
+
+// Reading day, weekly challenge and thiên kiếp, once today's minutes are known.
+void applyRhythm(State& state, const uint32_t today, CreditEvents& events) {
+  if (state.minutesToday >= READING_DAY_MINUTES && state.lastReadingDay != today) {
+    if (!coverMissedDays(state, state.lastReadingDay, today, events.buaUsed)) {
+      state.streak = 0;
+      events.streakReset = true;
+    }
+    if (state.streak < 0xFFFFU) ++state.streak;
+    state.lastReadingDay = today;
+    events.readingDay = true;
+
+    const uint32_t week = weekOf(today);
+    if (week != state.week) {
+      state.week = week;
+      state.weekDays = 0;
+    }
+    if (state.weekDays < 7) ++state.weekDays;
+    if (state.weekDays == WEEKLY_DAYS) {
+      if (state.bua < MAX_BUA) ++state.bua;
+      const uint32_t reward = WEEKLY_LINH_KHI * (static_cast<uint32_t>(state.realm) + 1U);
+      state.linhKhi += reward;
+      events.weeklyReward = true;
+      events.bonusLinhKhi += reward;
+    }
+  }
+
+  if (trialOpen(state) && state.lastTrialDay != today &&
+      state.minutesToday >= trialFor(state.realm + 1).minutesPerDay) {
+    if (state.trialDays > 0 && !coverMissedDays(state, state.lastTrialDay, today, events.buaUsed)) {
+      state.trialDays = 0;
+      events.trialReset = true;
+    }
+    if (state.trialDays < 0xFF) ++state.trialDays;
+    state.lastTrialDay = today;
+    events.trialDay = true;
+  }
+}
+
+}  // namespace
 
 uint8_t dailyRatePercent(const uint16_t minutesBefore) {
   if (minutesBefore < FULL_RATE_MINUTES) return 100;
@@ -120,7 +195,10 @@ uint8_t dailyRatePercent(const uint16_t minutesBefore) {
   return 20;
 }
 
-uint32_t creditMinutes(State& state, const uint16_t minutes, const Element element, const uint32_t dayIndex) {
+uint32_t creditMinutes(State& state, const uint16_t minutes, const Element element, const uint32_t dayIndex,
+                       const uint8_t bonusPercent, CreditEvents* eventsOut) {
+  CreditEvents events{};
+  if (eventsOut != nullptr) *eventsOut = events;
   if (minutes == 0) return 0;
   if (dayIndex != 0 && dayIndex != state.dayIndex) {
     state.dayIndex = dayIndex;
@@ -133,7 +211,7 @@ uint32_t creditMinutes(State& state, const uint16_t minutes, const Element eleme
     const uint16_t before = static_cast<uint16_t>(state.minutesToday + i);
     percentUnits += dayIndex == 0 ? 100U : dailyRatePercent(before);
   }
-  const uint32_t gained = LINH_KHI_PER_MINUTE * percentUnits / 100U;
+  const uint32_t gained = LINH_KHI_PER_MINUTE * percentUnits * bonusPercent / 10000U;
 
   if (dayIndex != 0) {
     const uint32_t today = static_cast<uint32_t>(state.minutesToday) + minutes;
@@ -143,7 +221,38 @@ uint32_t creditMinutes(State& state, const uint16_t minutes, const Element eleme
   state.linhKhi += gained;
   const auto index = static_cast<uint8_t>(element);
   if (index < ELEMENT_COUNT) state.rootLinhKhi[index] += gained;
-  return gained;
+
+  // After the gain: it can open the trial, and that day's minutes then count.
+  if (dayIndex != 0) applyRhythm(state, dayIndex, events);
+  if (eventsOut != nullptr) *eventsOut = events;
+  return gained + events.bonusLinhKhi;
+}
+
+uint32_t noteCongPhap(State& state, const uint32_t hash, const uint8_t percent) {
+  if (hash == 0) return 0;
+  const uint8_t target =
+      static_cast<uint8_t>(std::min<uint32_t>(CONG_PHAP_TANG, static_cast<uint32_t>(percent) * CONG_PHAP_TANG / 100U));
+  CongPhap* entry = nullptr;
+  for (CongPhap& c : state.congPhap) {
+    if (c.bookHash == hash) entry = &c;
+  }
+  if (entry == nullptr) {
+    entry = &state.congPhap[state.congPhapNext % CONG_PHAP_SLOTS];
+    *entry = CongPhap{hash, 0};
+    state.congPhapNext = static_cast<uint8_t>((state.congPhapNext + 1) % CONG_PHAP_SLOTS);
+  }
+  if (target <= entry->tang) return 0;
+  ++entry->tang;
+  const uint32_t reward = TANG_LINH_KHI * (static_cast<uint32_t>(state.realm) + 1U);
+  state.linhKhi += reward;
+  return reward;
+}
+
+uint8_t congPhapTang(const State& state, const uint32_t hash) {
+  for (const CongPhap& c : state.congPhap) {
+    if (hash != 0 && c.bookHash == hash) return c.tang;
+  }
+  return 0;
 }
 
 bool noteBookProgress(State& state, const uint32_t hash, const uint8_t percent) {
@@ -207,19 +316,40 @@ void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]) {
   put16(p, state.booksFinished);
   *p++ = state.realm;
   *p++ = state.finishedNext;
+  // Version 2.
+  put32(p, state.lastReadingDay);
+  put32(p, state.lastTrialDay);
+  put32(p, state.coveredThrough);
+  put32(p, state.week);
+  put16(p, state.streak);
+  *p++ = state.trialDays;
+  *p++ = state.bua;
+  *p++ = state.weekDays;
+  *p++ = state.congPhapNext;
+  for (const CongPhap& c : state.congPhap) {
+    put32(p, c.bookHash);
+    *p++ = c.tang;
+  }
   const uint32_t crc = crc32(0, out, static_cast<size_t>(p - out));
   put32(p, crc);
 }
 
 bool decodeState(const uint8_t* data, const size_t size, State& out) {
-  if (data == nullptr || size < SAVE_BYTES || std::memcmp(data, MAGIC, 4) != 0) return false;
+  if (data == nullptr || size < SAVE_V1_BYTES || std::memcmp(data, MAGIC, 4) != 0) return false;
   const uint8_t* p = data + 4;
   const uint16_t version = get16(p);
   const uint16_t payload = get16(p);
-  if (version != SAVE_VERSION || payload != SAVE_PAYLOAD_BYTES) return false;
-  const uint8_t* crcAt = data + SAVE_BYTES - 4;
-  const uint8_t* q = crcAt;
-  if (crc32(0, data, SAVE_BYTES - 4) != get32(q)) return false;
+  size_t total = 0;
+  if (version == 1 && payload == SAVE_PAYLOAD_V1_BYTES) {
+    total = SAVE_V1_BYTES;
+  } else if (version == SAVE_VERSION && payload == SAVE_PAYLOAD_BYTES) {
+    total = SAVE_BYTES;
+  } else {
+    return false;
+  }
+  if (size < total) return false;
+  const uint8_t* q = data + total - 4;
+  if (crc32(0, data, total - 4) != get32(q)) return false;
 
   State s{};
   s.linhKhi = get32(p);
@@ -231,7 +361,25 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
   s.booksFinished = get16(p);
   s.realm = *p++;
   s.finishedNext = *p++;
-  if (s.realm > LAST_REALM || s.finishedNext >= FINISHED_RING) return false;
+  if (version >= 2) {
+    s.lastReadingDay = get32(p);
+    s.lastTrialDay = get32(p);
+    s.coveredThrough = get32(p);
+    s.week = get32(p);
+    s.streak = get16(p);
+    s.trialDays = *p++;
+    s.bua = *p++;
+    s.weekDays = *p++;
+    s.congPhapNext = *p++;
+    for (CongPhap& c : s.congPhap) {
+      c.bookHash = get32(p);
+      c.tang = *p++;
+    }
+  }
+  if (s.realm > LAST_REALM || s.finishedNext >= FINISHED_RING || s.congPhapNext >= CONG_PHAP_SLOTS ||
+      s.bua > MAX_BUA) {
+    return false;
+  }
   out = s;
   return true;
 }

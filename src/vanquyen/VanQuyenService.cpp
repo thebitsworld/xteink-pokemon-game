@@ -4,7 +4,10 @@
 
 #include <HalStorage.h>
 #include <Logging.h>
+#include <Lunar.h>
 #include <TrustedTime.h>
+
+#include "CrossPointSettings.h"
 
 namespace vanquyen {
 
@@ -28,10 +31,22 @@ ReadResult readSave(const char* path, State& out) {
   return ReadResult::Ok;
 }
 
-// Whole days of the trusted clock; 0 while it is unknown (no daily cap then).
-uint32_t trustedDayIndex() {
-  const int64_t now = trustedtime::trustedNow();
-  return now > 0 ? static_cast<uint32_t>(now / 86400) : 0;
+// Days between the Julian day number epoch and 1970-01-01.
+constexpr int32_t UNIX_EPOCH_JDN = 2440588;
+
+// The reader's UTC offset in minutes: quarter hours biased by 48 (CrossPointSettings).
+int utcOffsetMinutes() {
+  const uint8_t biased = SETTINGS.clockUtcOffsetQ > 104 ? 104 : SETTINGS.clockUtcOffsetQ;
+  return (static_cast<int>(biased) - 48) * 15;
+}
+
+// "Tên sách" from "/books/Tên sách.epub".
+std::string titleFromPath(const std::string& path) {
+  const size_t slash = path.find_last_of('/');
+  std::string name = slash == std::string::npos ? path : path.substr(slash + 1);
+  const size_t dot = name.find_last_of('.');
+  if (dot != std::string::npos && dot > 0) name.resize(dot);
+  return name;
 }
 
 // Hash of the book's first BOOK_HASH_HEAD_BYTES and its size, read in small
@@ -115,6 +130,7 @@ void VanQuyenService::beginReadingSession(const std::string& bookPath) {
   sessionActive_ = false;
   if (!ensureLoaded()) return;
   bookHash_ = hashBookFile(bookPath);
+  bookTitle_ = titleFromPath(bookPath);
   element_ = elementForHash(bookHash_);
   lastPercent_ = 0;
   if (!tracker_.beginSession()) {
@@ -159,14 +175,42 @@ bool VanQuyenService::creditFromTracker(void* context, const uint16_t minutes, c
 bool VanQuyenService::creditMinutes(const uint16_t minutes, const uint8_t bookProgressPercent) {
   if (minutes == 0 || !ensureLoaded()) return false;
   State next = state_;
-  vanquyen::creditMinutes(next, minutes, element_, trustedDayIndex());
+  const uint32_t day = localDay();
+  CreditEvents events{};
+  const uint32_t gained =
+      vanquyen::creditMinutes(next, minutes, element_, day, lunarBonusPercent(day), &events);
+  const uint32_t tangReward = noteCongPhap(next, bookHash_, bookProgressPercent);
   noteBookProgress(next, bookHash_, bookProgressPercent);
+  LOG_DBG("VanQuyen", "+%u min: +%lu linh khi (+%lu tang), streak %u, trial %u, bua %u%s", minutes,
+          static_cast<unsigned long>(gained), static_cast<unsigned long>(tangReward), next.streak, next.trialDays,
+          next.bua, events.weeklyReward ? ", weekly reward" : "");
   if (!save(next)) {
     LOG_ERR("VanQuyen", "Failed to save credited reading");
     return false;
   }
   state_ = next;
   return true;
+}
+
+uint32_t VanQuyenService::localDay() {
+  const int64_t now = trustedtime::trustedNow();
+  if (now <= 0) return 0;
+  const int64_t local = now + static_cast<int64_t>(utcOffsetMinutes()) * 60;
+  return local > 0 ? static_cast<uint32_t>(local / 86400) : 0;
+}
+
+int VanQuyenService::lunarDayOf(const uint32_t day) {
+  if (day == 0) return 0;
+  int d = 0;
+  int m = 0;
+  int y = 0;
+  desk::gregorianFromJulianDay(static_cast<int32_t>(day) + UNIX_EPOCH_JDN, d, m, y);
+  return desk::solarToLunar(d, m, y, utcOffsetMinutes() / 60.0).day;
+}
+
+uint8_t VanQuyenService::lunarBonusPercent(const uint32_t day) {
+  const int lunar = lunarDayOf(day);
+  return lunar == 1 || lunar == 15 ? LUNAR_BONUS_PERCENT : 100;
 }
 
 VanQuyenService& deviceVanQuyenService() {

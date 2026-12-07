@@ -139,14 +139,47 @@ void VanQuyenActivity::render(RenderLock&&) {
       y += 16 + gap;
     }
 
-    std::snprintf(line, sizeof(line), "%s: %u", tr(STR_VQ_BOOKS_DONE), static_cast<unsigned>(state_.booksFinished));
-    renderer.drawText(UI_12_FONT_ID, x, y, line, true);
-    y += renderer.getLineHeight(UI_12_FONT_ID) + 4;
-    std::snprintf(line, sizeof(line), "%s: %luh%02lu", tr(STR_VQ_READ_MINUTES),
+    const int small = renderer.getLineHeight(SMALL_FONT_ID) + 3;
+    std::snprintf(line, sizeof(line), "%s: %u · %s: %luh%02lu", tr(STR_VQ_BOOKS_DONE),
+                  static_cast<unsigned>(state_.booksFinished), tr(STR_VQ_READ_MINUTES),
                   static_cast<unsigned long>(state_.lifetimeMinutes / 60),
                   static_cast<unsigned long>(state_.lifetimeMinutes % 60));
-    renderer.drawText(UI_12_FONT_ID, x, y, line, true);
-    y += renderer.getLineHeight(UI_12_FONT_ID) + gap;
+    y += drawLines(SMALL_FONT_ID, x, y, width, line, 2) + gap - 3;
+
+    // Reading rhythm: streak, bùa, weekly challenge, rằm / mùng một, công pháp.
+    const uint32_t today = vanquyen::VanQuyenService::localDay();
+    if (today == 0) {
+      y += drawLines(SMALL_FONT_ID, x, y, width, tr(STR_VQ_NO_CLOCK), 2);
+    } else {
+      // A streak whose missed days the bùa cannot cover is already over.
+      const uint32_t missed = state_.lastReadingDay == 0 || today <= state_.lastReadingDay + 1
+                               ? 0
+                               : today - std::max(state_.lastReadingDay, state_.coveredThrough) - 1;
+      const unsigned streak = missed > state_.bua ? 0U : state_.streak;
+      std::snprintf(line, sizeof(line), tr(STR_VQ_STREAK_BUA), streak, static_cast<unsigned>(state_.bua),
+                    static_cast<unsigned>(vanquyen::MAX_BUA));
+      renderer.drawText(SMALL_FONT_ID, x, y, line, true);
+      y += small;
+      const unsigned weekDays = state_.week == vanquyen::weekOf(today) ? state_.weekDays : 0U;
+      std::snprintf(line, sizeof(line), tr(STR_VQ_WEEKLY), std::min(weekDays, 5U),
+                    static_cast<unsigned>(vanquyen::WEEKLY_DAYS));
+      renderer.drawText(SMALL_FONT_ID, x, y, line, true, weekDays >= vanquyen::WEEKLY_DAYS ? EpdFontFamily::BOLD
+                                                                                             : EpdFontFamily::REGULAR);
+      y += small;
+      const int lunar = vanquyen::VanQuyenService::lunarDayOf(today);
+      if (lunar == 1 || lunar == 15) {
+        renderer.drawText(SMALL_FONT_ID, x, y, lunar == 1 ? tr(STR_VQ_LUNAR_FIRST) : tr(STR_VQ_LUNAR_FULL), true,
+                          EpdFontFamily::BOLD);
+        y += small;
+      }
+    }
+    const auto& service = vanquyen::deviceVanQuyenService();
+    if (service.lastBookHash() != 0 && !service.lastBookTitle().empty()) {
+      std::snprintf(line, sizeof(line), tr(STR_VQ_CONG_PHAP), service.lastBookTitle().c_str(),
+                    static_cast<unsigned>(vanquyen::congPhapTang(state_, service.lastBookHash())));
+      y += drawLines(SMALL_FONT_ID, x, y, width, line, 1);
+    }
+    y += gap - 3;
 
     // Linh căn: one bar per element, scaled to the strongest.
     renderer.drawText(UI_12_FONT_ID, x, y, tr(STR_VQ_ROOTS), true, EpdFontFamily::BOLD);
@@ -165,6 +198,19 @@ void VanQuyenActivity::render(RenderLock&&) {
       drawLines(UI_12_FONT_ID, x, y, width, tr(STR_VQ_NO_SAVE), 3);
     } else if (state_.realm >= vanquyen::LAST_REALM) {
       drawLines(UI_12_FONT_ID, x, y, width, tr(STR_VQ_PEAK), 3);
+    } else if (vanquyen::canBreakthrough(state_)) {
+      std::snprintf(line, sizeof(line), tr(STR_VQ_TRIAL_DONE), vanquyen::realmName(state_.realm + 1));
+      drawLines(UI_12_FONT_ID, x, y, width, line, 3, true);
+    } else if (vanquyen::trialOpen(state_)) {
+      // Thiên kiếp: the reading trial runs.
+      const auto& trial = vanquyen::trialFor(state_.realm + 1);
+      const uint32_t today = vanquyen::VanQuyenService::localDay();
+      const unsigned minutesToday = today != 0 && state_.dayIndex == today ? state_.minutesToday : 0U;
+      std::snprintf(line, sizeof(line), tr(STR_VQ_TRIAL), vanquyen::realmName(state_.realm + 1),
+                    static_cast<unsigned>(trial.minutesPerDay), static_cast<unsigned>(state_.trialDays),
+                    static_cast<unsigned>(trial.days), minutesToday);
+      y += drawLines(UI_12_FONT_ID, x, y, width, line, 3, true) + 4;
+      drawBar(renderer, x, y, width, 16, state_.trialDays, trial.days);
     } else {
       const auto& next = vanquyen::realmInfo(state_.realm + 1);
       formatNumber(next.threshold, number, sizeof(number));
@@ -174,7 +220,7 @@ void VanQuyenActivity::render(RenderLock&&) {
       if (first != std::string::npos) text.replace(first, 2, number);
       std::snprintf(line, sizeof(line), text.c_str(), vanquyen::realmName(state_.realm + 1),
                     static_cast<unsigned>(next.booksNeeded));
-      drawLines(UI_12_FONT_ID, x, y, width, line, 3, vanquyen::canBreakthrough(state_));
+      drawLines(UI_12_FONT_ID, x, y, width, line, 3);
     }
   }
 

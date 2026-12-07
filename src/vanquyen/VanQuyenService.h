@@ -37,6 +37,18 @@ class VanQuyenService {
   // Seam for tests and the tracker: credit whole verified minutes.
   bool creditMinutes(uint16_t minutes, uint8_t bookProgressPercent);
 
+  // Local calendar day from the trusted clock and the reader's UTC offset
+  // (Settings > clock); 0 while the clock is unknown.
+  static uint32_t localDay();
+  // Lunar day of the month (1-30) of a local day; 0 for day 0.
+  static int lunarDayOf(uint32_t day);
+  // LUNAR_BONUS_PERCENT on lunar days 1 and 15 (rằm, mùng một), else 100.
+  static uint8_t lunarBonusPercent(uint32_t day);
+
+  // The book of the last reading session this boot, for Động phủ's công pháp line.
+  uint32_t lastBookHash() const { return bookHash_; }
+  const std::string& lastBookTitle() const { return bookTitle_; }
+
  private:
   static bool creditFromTracker(void* context, uint16_t minutes, uint8_t bookProgressPercent);
   bool ensureLoaded();
@@ -47,6 +59,7 @@ class VanQuyenService {
   bool loaded_ = false;
   bool sessionActive_ = false;
   uint32_t bookHash_ = 0;
+  std::string bookTitle_;
   Element element_ = Element::Kim;
   uint8_t lastPercent_ = 0;
 };
