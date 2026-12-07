@@ -10,7 +10,10 @@ Status: **phase 1 built** (2026-12-07, branch `feat/vanquyen`, not released): th
 credit shared with Pokémon, the cultivation core with host tests (`test/vanquyen_game`), the save and
 a text-only Động phủ screen with the breakthrough. The simulator smoke test's reader route switches
 Vạn Quyển on and checks that page turns credit both games. pokemon-x4-pro: 94.7% flash (+~9 KB).
-Not tried on a real reader yet.
+Phase 2a (reading rhythm) built too: rules in `lib/VanQuyen` with host tests, save v2 (reads v1),
+local day from the trusted clock and the clock's UTC offset setting, Động phủ shows the rhythm and
+the thiên kiếp trial. pokemon-x4-pro 94.8%. Still open for 2a: the balance re-run below. Not tried
+on a real reader yet.
 
 Vạn Quyển ("ten thousand books") is a second reading game beside Pokémon: a xianxia (tu tiên)
 cultivator grows from reading. It runs **side by side** with the Pokémon game; Settings > System has
