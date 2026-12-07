@@ -120,6 +120,10 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     ngủ sâu (vài µA) mà vẫn ~50 mA -> phần ăn pin là mạch, không phải chip; ngủ nhẹ đã tốt như ngủ sâu, khỏi cần tick
     ngủ sâu. Hãng mặc định tự tắt sau 30 phút chờ (vendor power-policy), có thể chính họ cũng chịu mức này. Tiếp: đo pin
     khi tắt hẳn máy 1 giờ (mAh trước/sau) để biết mức sàn của mạch, rồi dò từng đường nguồn nếu tắt máy thì ít hao.
+    Lần đo tắt máy (2026-12-07, 862 -> 750 mAh) không đo được: máy chưa hề tắt. Log: chờ ngủ nhẹ 2396 s (4 lát, cài
+    đặt tự tắt 30 phút), 09:03Z "enter-r14" (reset sụt nguồn ngay lúc lẽ ra powerOff() tắt máy?), Desk chạy pin
+    09:03-09:50 (811 -> 751 mAh), "exit-off" = lại vào chế độ chờ; bật lên đọc 750. Cần hỏi chủ: 16:03 có tự mở Desk
+    không. Nếu không: tự tắt sau chế độ chờ đang hỏng (reset thay vì tắt) - lỗi riêng, cần sửa.
 113. (máy) **v2.5.1** (2026-12-06): Plus cập nhật lần này bằng tay (web flasher Cập nhật / thẻ nhớ), rồi kiểm tra
     "Kiểm tra cập nhật" thấy phiên bản đúng (không còn "dev"); tên Inkdex ở màn khởi động, chân trang Settings, trang
     web; "Có gì mới" tự hiện một lần; nút chạm to hơn trên Plus; câu đổi nút 2 dòng trên X3.
