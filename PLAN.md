@@ -131,6 +131,8 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     Thử: lần 1 tắt thật (10:16Z r1); lần 2 tự bật lại (10:26Z r14, standby=1, result=0: reset lúc bật lại P5 +
     đường radio trước xung tắt). 9af08bf0a: hạn tắt để nguyên các đường nguồn đã cắt, boot-log thêm err=ff0 khi đã tới
     bước phát xung; đã flash, chờ chủ thử lại vài lần rồi mới đo hao pin khi tắt.
+    Chủ thử 3 lần (10:43Z, 10:53Z, 11:02Z): cả 3 tắt thật (r1, không tự bật lại). Đã merge vào main. Tiếp: đo hao
+    pin khi tắt hẳn (mAh trước/sau 1-2 giờ), rồi flash lại bản thường (bản thử tự tắt sau 2 phút).
 113. (máy) **v2.5.1** (2026-12-06): Plus cập nhật lần này bằng tay (web flasher Cập nhật / thẻ nhớ), rồi kiểm tra
     "Kiểm tra cập nhật" thấy phiên bản đúng (không còn "dev"); tên Inkdex ở màn khởi động, chân trang Settings, trang
     web; "Có gì mới" tự hiện một lần; nút chạm to hơn trên Plus; câu đổi nút 2 dòng trên X3.
