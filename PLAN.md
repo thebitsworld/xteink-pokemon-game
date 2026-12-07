@@ -111,6 +111,11 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     log 1-2 giờ chạy pin. Tốt thì phát hành v2.5.3. Vẫn nháy (log: resume-r14 cả tick đầu): ngủ sâu quá ~30 giây
     thì reset sụt nguồn, nên 7a2d6b140 cho tick Desk ngủ nhẹ lại (giữ cắt radio + cấu hình chân mới); đã flash, chờ log.
     Chưa rõ: tuỳ chọn "ngủ sâu" của chế độ chờ (plusStandbyDeep) chắc cũng bị như vậy.
+    Log 7a2d6b140 (2026-12-07, 2 giờ chạy pin): hết nháy, hết reset, hết thức lạc (y0, ngủ 56-57 s/phút, -g1-c0), nhưng
+    pin vẫn ~3%/giờ (46% -> 40%, ~55 mA): lúc ngủ nhẹ máy vẫn ăn ~50 mA, cắt radio không đổi gì. Bản đo
+    35ce5de1b (nhánh test/plus-sleep-probe, `CROSSINK_DESK_SLEEP_PROBE`, đã flash): mỗi 20 phút đổi ngủ nhẹ (d0) / thức
+    với cùng cách tắt (d9) / ngủ sâu 20 s (d3); log thêm mAh còn lại và dòng trung bình. Chờ log 2 giờ để biết phần
+    ăn pin là chip hay mạch.
 113. (máy) **v2.5.1** (2026-12-06): Plus cập nhật lần này bằng tay (web flasher Cập nhật / thẻ nhớ), rồi kiểm tra
     "Kiểm tra cập nhật" thấy phiên bản đúng (không còn "dev"); tên Inkdex ở màn khởi động, chân trang Settings, trang
     web; "Có gì mới" tự hiện một lần; nút chạm to hơn trên Plus; câu đổi nút 2 dòng trên X3.
