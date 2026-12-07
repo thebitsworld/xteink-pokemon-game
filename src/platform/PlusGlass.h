@@ -12,5 +12,8 @@ bool saveBeforeSleep();
 // After display.begin() and before the first push of a wake: loads the frame as the panel's old image when it
 // matches the sealed record (drives nothing). True when matched.
 bool restoreAfterWake();
+// What the last restoreAfterWake() found (Desk's battery log, "-g"): 0 not a standby wake, 1 matched, 2 no card / no
+// file, 3 the driver already knew the glass (a push had run), 4 the frame on the card was not the sealed one.
+int lastRestore();
 
 }  // namespace plus_glass
