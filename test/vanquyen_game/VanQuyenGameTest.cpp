@@ -132,11 +132,13 @@ TEST(VanQuyenRhythm, BuaAreCappedAtThree) {
 
 TEST(VanQuyenRhythm, TrialNeedsItsMinutesOnConsecutiveDays) {
   State s{};
-  s.linhKhi = 11000;
-  s.booksFinished = 1;  // trial into Trúc Cơ: 30 min x 3 days
+  s.linhKhi = realmInfo(1).threshold;
+  s.booksFinished = 1;  // trial into Trúc Cơ: 20 min x 3 days
+  ASSERT_EQ(trialFor(1).minutesPerDay, 20);
+  ASSERT_EQ(trialFor(1).days, 3);
   CreditEvents ev{};
-  creditMinutes(s, 29, Element::Kim, MONDAY, 100, &ev);
-  EXPECT_FALSE(ev.trialDay);  // a reading day, but short of the trial's 30 minutes
+  creditMinutes(s, 19, Element::Kim, MONDAY, 100, &ev);
+  EXPECT_FALSE(ev.trialDay);  // short of the trial's 20 minutes
   creditMinutes(s, 1, Element::Kim, MONDAY, 100, &ev);
   EXPECT_TRUE(ev.trialDay);
   creditMinutes(s, 30, Element::Kim, MONDAY + 1);
@@ -152,19 +154,19 @@ TEST(VanQuyenRhythm, TrialNeedsItsMinutesOnConsecutiveDays) {
 
 TEST(VanQuyenRhythm, TrialStartsTheDayItOpens) {
   State s{};
-  s.linhKhi = 11000 - 22 * 10;  // ten more minutes open the trial
+  s.linhKhi = realmInfo(1).threshold - 22 * 10;  // ten more minutes open the trial
   s.booksFinished = 1;
-  creditMinutes(s, 25, Element::Kim, MONDAY);
+  creditMinutes(s, 15, Element::Kim, MONDAY);
   EXPECT_EQ(s.trialDays, 0);
   CreditEvents ev{};
-  creditMinutes(s, 5, Element::Kim, MONDAY, 100, &ev);  // 30 today, trial open since minute 10
+  creditMinutes(s, 5, Element::Kim, MONDAY, 100, &ev);  // 20 today, trial open since minute 10
   EXPECT_TRUE(ev.trialDay);
   EXPECT_EQ(s.trialDays, 1);
 }
 
 TEST(VanQuyenRhythm, OneBuaCoversTheStreakAndTheTrialTogether) {
   State s{};
-  s.linhKhi = 11000;
+  s.linhKhi = realmInfo(1).threshold;
   s.booksFinished = 1;
   s.bua = 1;
   creditMinutes(s, 30, Element::Kim, MONDAY);
@@ -190,16 +192,16 @@ TEST(VanQuyenRhythm, LunarBonusScalesMinutes) {
 
 TEST(VanQuyenRhythm, CongPhapRisesOneTangPerCall) {
   State s{};
-  s.realm = 1;
+  s.realm = 1;                            // the reward is flat: the same in every realm
   EXPECT_EQ(noteCongPhap(s, 77, 5), 0U);  // under a ninth: tầng 0
   EXPECT_EQ(congPhapTang(s, 77), 0);
-  EXPECT_EQ(noteCongPhap(s, 77, 50), TANG_LINH_KHI * 2);  // aims at tầng 4, rises one
+  EXPECT_EQ(noteCongPhap(s, 77, 50), TANG_LINH_KHI);  // aims at tầng 4, rises one
   EXPECT_EQ(congPhapTang(s, 77), 1);
   for (int i = 0; i < 10; ++i) noteCongPhap(s, 77, 50);
   EXPECT_EQ(congPhapTang(s, 77), 4);
   for (int i = 0; i < 10; ++i) noteCongPhap(s, 77, 100);
   EXPECT_EQ(congPhapTang(s, 77), CONG_PHAP_TANG);
-  EXPECT_EQ(s.linhKhi, TANG_LINH_KHI * 2 * CONG_PHAP_TANG);
+  EXPECT_EQ(s.linhKhi, TANG_LINH_KHI * CONG_PHAP_TANG);
 }
 
 TEST(VanQuyenRhythm, CongPhapKeepsTheEightLatestBooks) {

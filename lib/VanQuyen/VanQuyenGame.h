@@ -30,9 +30,9 @@ constexpr uint8_t BOOK_DONE_PERCENT = 98;
 constexpr uint8_t FINISHED_RING = 16;
 
 struct RealmInfo {
-  uint32_t threshold;     // total linh khí needed to enter the realm
-  uint16_t booksNeeded;   // finished books needed to break through into it
-  uint8_t subStages;      // Luyện Khí has 9 layers, later realms 4 stages
+  uint32_t threshold;    // total linh khí needed to enter the realm
+  uint16_t booksNeeded;  // finished books needed to break through into it
+  uint8_t subStages;     // Luyện Khí has 9 layers, later realms 4 stages
 };
 
 const RealmInfo& realmInfo(uint8_t realm);
@@ -47,8 +47,8 @@ const char* elementName(Element element);
 constexpr uint16_t READING_DAY_MINUTES = 20;  // a "reading day" has this many verified minutes
 constexpr uint8_t MAX_BUA = 3;                // bùa hộ pháp held at most
 constexpr uint8_t WEEKLY_DAYS = 5;            // reading days in a Monday-Sunday week for the reward
-constexpr uint32_t WEEKLY_LINH_KHI = 300;     // weekly reward, times (realm + 1)
-constexpr uint32_t TANG_LINH_KHI = 100;       // each new tầng of a công pháp, times (realm + 1)
+constexpr uint32_t WEEKLY_LINH_KHI = 300;     // weekly reward (flat: reading itself does not grow with realm)
+constexpr uint32_t TANG_LINH_KHI = 100;       // each new tầng of a công pháp (flat)
 constexpr uint8_t CONG_PHAP_SLOTS = 8;        // books whose công pháp is remembered
 constexpr uint8_t CONG_PHAP_TANG = 9;
 constexpr uint8_t LUNAR_BONUS_PERCENT = 150;  // rằm and mùng một
@@ -67,8 +67,8 @@ struct CongPhap {
 };
 
 struct State {
-  uint32_t linhKhi = 0;          // total linh khí ever gathered
-  uint32_t lifetimeMinutes = 0;  // verified reading minutes credited
+  uint32_t linhKhi = 0;                      // total linh khí ever gathered
+  uint32_t lifetimeMinutes = 0;              // verified reading minutes credited
   uint32_t rootLinhKhi[ELEMENT_COUNT] = {};  // linh căn: linh khí by book element
   uint32_t finishedBooks[FINISHED_RING] = {};
   uint32_t dayIndex = 0;  // local day of minutesToday; 0 = clock unknown
@@ -77,27 +77,27 @@ struct State {
   uint8_t realm = 0;
   uint8_t finishedNext = 0;  // next slot of finishedBooks to overwrite
   // Save v2: reading rhythm.
-  uint32_t lastReadingDay = 0;   // last day that became a reading day
-  uint32_t lastTrialDay = 0;     // last day that counted for the thiên kiếp trial
-  uint32_t coveredThrough = 0;   // missed days up to here were covered by bùa
-  uint32_t week = 0;             // Monday-based week of weekDays
-  uint16_t streak = 0;           // reading days in a row
-  uint8_t trialDays = 0;         // trial days in a row so far
-  uint8_t bua = 0;               // bùa hộ pháp held
-  uint8_t weekDays = 0;          // reading days in `week`
-  uint8_t congPhapNext = 0;      // next slot of congPhap to overwrite
+  uint32_t lastReadingDay = 0;  // last day that became a reading day
+  uint32_t lastTrialDay = 0;    // last day that counted for the thiên kiếp trial
+  uint32_t coveredThrough = 0;  // missed days up to here were covered by bùa
+  uint32_t week = 0;            // Monday-based week of weekDays
+  uint16_t streak = 0;          // reading days in a row
+  uint8_t trialDays = 0;        // trial days in a row so far
+  uint8_t bua = 0;              // bùa hộ pháp held
+  uint8_t weekDays = 0;         // reading days in `week`
+  uint8_t congPhapNext = 0;     // next slot of congPhap to overwrite
   CongPhap congPhap[CONG_PHAP_SLOTS] = {};
 };
 
 // What a credit did besides adding linh khí, for the screens to tell.
 struct CreditEvents {
-  bool readingDay = false;     // today just became a reading day
-  bool trialDay = false;       // today just counted for the thiên kiếp trial
-  bool trialReset = false;     // the trial started over (a missed day, no bùa)
-  bool streakReset = false;    // the streak started over
-  uint8_t buaUsed = 0;         // bùa spent on missed days
-  bool weeklyReward = false;   // the weekly challenge was just met
-  uint32_t bonusLinhKhi = 0;   // weekly reward included in the gain
+  bool readingDay = false;    // today just became a reading day
+  bool trialDay = false;      // today just counted for the thiên kiếp trial
+  bool trialReset = false;    // the trial started over (a missed day, no bùa)
+  bool streakReset = false;   // the streak started over
+  uint8_t buaUsed = 0;        // bùa spent on missed days
+  bool weeklyReward = false;  // the weekly challenge was just met
+  uint32_t bonusLinhKhi = 0;  // weekly reward included in the gain
 };
 
 // Sub-stage reached inside the current realm; stops at the realm's last one
@@ -125,8 +125,8 @@ uint32_t weekOf(uint32_t day);
 // reading rhythm. `dayIndex` 0 (no trusted clock) skips the daily cap and the
 // rhythm. `bonusPercent` scales the minutes' linh khí (rằm and mùng một).
 // Returns the linh khí gained, rewards included.
-uint32_t creditMinutes(State& state, uint16_t minutes, Element element, uint32_t dayIndex,
-                       uint8_t bonusPercent = 100, CreditEvents* events = nullptr);
+uint32_t creditMinutes(State& state, uint16_t minutes, Element element, uint32_t dayIndex, uint8_t bonusPercent = 100,
+                       CreditEvents* events = nullptr);
 
 // Counts a book as finished the first time its progress passes
 // BOOK_DONE_PERCENT. Returns true when it was counted now.

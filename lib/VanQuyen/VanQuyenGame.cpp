@@ -13,26 +13,27 @@ namespace {
 // From the design's balance tables (tools/game_balance.py in the inkdex repo):
 // a 30-minutes-a-day reader reaches Trúc Cơ in ~2 weeks, Kết Đan in ~2 months.
 constexpr RealmInfo REALMS[REALM_COUNT] = {
-    {0, 0, 9},           // Luyện Khí
-    {11000, 1, 4},       // Trúc Cơ
-    {46000, 3, 4},       // Kết Đan
-    {110000, 6, 4},      // Nguyên Anh
-    {230000, 12, 4},     // Hóa Thần
-    {360000, 18, 4},     // Luyện Hư
-    {530000, 26, 4},     // Hợp Thể
-    {760000, 36, 4},     // Đại Thừa
-    {1000000, 48, 4},    // Độ Kiếp
-    {1400000, 60, 1},    // Phi Thăng
+    {0, 0, 9},         // Luyện Khí
+    {9500, 1, 4},      // Trúc Cơ
+    {46000, 3, 4},     // Kết Đan
+    {118000, 6, 4},    // Nguyên Anh
+    {240000, 12, 4},   // Hóa Thần
+    {385000, 18, 4},   // Luyện Hư
+    {560000, 26, 4},   // Hợp Thể
+    {800000, 36, 4},   // Đại Thừa
+    {1090000, 48, 4},  // Độ Kiếp
+    {1450000, 60, 1},  // Phi Thăng
 };
 
 constexpr const char* REALM_NAMES[REALM_COUNT] = {
-    "Luyện Khí", "Trúc Cơ", "Kết Đan", "Nguyên Anh", "Hóa Thần",
-    "Luyện Hư",  "Hợp Thể", "Đại Thừa", "Độ Kiếp",   "Phi Thăng",
+    "Luyện Khí", "Trúc Cơ", "Kết Đan",  "Nguyên Anh", "Hóa Thần",
+    "Luyện Hư",  "Hợp Thể", "Đại Thừa", "Độ Kiếp",    "Phi Thăng",
 };
 
-// Thiên kiếp into each realm (index = target realm; 0 unused): longer as realms rise.
+// Thiên kiếp into each realm (index = target realm; 0 unused): more days as realms rise,
+// never more than 30 minutes a day so the 30-minutes-a-day reader can always pass.
 constexpr Trial TRIALS[REALM_COUNT] = {
-    {0, 0},  {30, 3}, {30, 4}, {40, 4}, {40, 5}, {45, 5}, {50, 6}, {55, 6}, {60, 7}, {60, 7},
+    {0, 0}, {20, 3}, {25, 3}, {30, 4}, {30, 4}, {30, 5}, {30, 5}, {30, 6}, {30, 6}, {30, 7},
 };
 
 constexpr const char* STAGE_NAMES[4] = {"Sơ kỳ", "Trung kỳ", "Hậu kỳ", "Đại viên mãn"};
@@ -108,9 +109,7 @@ uint32_t subStageProgress(const State& state) {
   return state.linhKhi > start ? state.linhKhi - start : 0;
 }
 
-const Trial& trialFor(const uint8_t intoRealm) {
-  return TRIALS[intoRealm == 0 ? 1 : clampRealm(intoRealm)];
-}
+const Trial& trialFor(const uint8_t intoRealm) { return TRIALS[intoRealm == 0 ? 1 : clampRealm(intoRealm)]; }
 
 bool trialOpen(const State& state) {
   if (state.realm >= LAST_REALM) return false;
@@ -168,7 +167,7 @@ void applyRhythm(State& state, const uint32_t today, CreditEvents& events) {
     if (state.weekDays < 7) ++state.weekDays;
     if (state.weekDays == WEEKLY_DAYS) {
       if (state.bua < MAX_BUA) ++state.bua;
-      const uint32_t reward = WEEKLY_LINH_KHI * (static_cast<uint32_t>(state.realm) + 1U);
+      const uint32_t reward = WEEKLY_LINH_KHI;
       state.linhKhi += reward;
       events.weeklyReward = true;
       events.bonusLinhKhi += reward;
@@ -243,7 +242,7 @@ uint32_t noteCongPhap(State& state, const uint32_t hash, const uint8_t percent) 
   }
   if (target <= entry->tang) return 0;
   ++entry->tang;
-  const uint32_t reward = TANG_LINH_KHI * (static_cast<uint32_t>(state.realm) + 1U);
+  const uint32_t reward = TANG_LINH_KHI;
   state.linhKhi += reward;
   return reward;
 }
@@ -376,8 +375,7 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
       c.tang = *p++;
     }
   }
-  if (s.realm > LAST_REALM || s.finishedNext >= FINISHED_RING || s.congPhapNext >= CONG_PHAP_SLOTS ||
-      s.bua > MAX_BUA) {
+  if (s.realm > LAST_REALM || s.finishedNext >= FINISHED_RING || s.congPhapNext >= CONG_PHAP_SLOTS || s.bua > MAX_BUA) {
     return false;
   }
   out = s;
