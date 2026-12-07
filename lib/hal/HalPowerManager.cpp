@@ -564,10 +564,12 @@ uint32_t HalPowerManager::plusWakeHeldMs() {
 
 void HalPowerManager::plusDeskTick(const uint32_t ms) {
   if (esp_task_wdt_status(nullptr) == ESP_OK) esp_task_wdt_delete(nullptr);
-  // Deep sleep between ticks (owner's battery log 2026-12-06: ~55 mA average with light-sleep ticks): every tick is a
-  // fresh boot either way, so the deep sleep costs no wake time. Returns only when it cannot park; the light-sleep
-  // tick then runs as before.
-  plusDeepStandbySleep(true, ms == 0 ? 1000 : ms);
+  // xteink-pokemon: light sleep between ticks. Deep-sleep ticks (v2.5.1) ended in an ESP_RST_PWR_GLITCH reset whenever
+  // the chip slept more than ~30 s (owner's logs 2026-12-07: resume-r14 every minute once the stray wakes were gone;
+  // 24 s was fine), so Desk redrew each minute with a clean. Most of v2.5.0's drain was the radio rail and the stray
+  // wakes, both handled in plusStandby now. plusDeepStandbySleep's tick mode stays for when the glitch is understood.
+  constexpr bool kDeepSleepTicks = false;
+  if (kDeepSleepTicks) plusDeepStandbySleep(true, ms == 0 ? 1000 : ms);
   plusStandby(ms == 0 ? 1000 : ms);
   // Back here only when Power came while parking (result 1) or the park failed (3): restart either way; Desk's run is
   // armed in RTC memory and the boot resumes it.
