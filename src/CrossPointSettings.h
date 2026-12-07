@@ -680,6 +680,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
 #if defined(CROSSINK_ENABLE_POKEMON)
   uint8_t pokemonGameEnabled = 1;
 #endif
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+  // Off by default: existing readers see no change until they switch it on.
+  uint8_t vanQuyenEnabled = 0;
+#endif
 #if defined(CROSSINK_ENABLE_LUA_APPS)
   uint8_t applicationsEnabled = 1;
 #endif

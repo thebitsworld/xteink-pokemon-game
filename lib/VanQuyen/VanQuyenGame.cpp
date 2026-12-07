@@ -1,0 +1,241 @@
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+
+#include "VanQuyenGame.h"
+
+#include <cstdio>
+#include <cstring>
+
+namespace vanquyen {
+
+namespace {
+
+// From the design's balance tables (tools/game_balance.py in the inkdex repo):
+// a 30-minutes-a-day reader reaches Trúc Cơ in ~2 weeks, Kết Đan in ~2 months.
+constexpr RealmInfo REALMS[REALM_COUNT] = {
+    {0, 0, 9},           // Luyện Khí
+    {11000, 1, 4},       // Trúc Cơ
+    {46000, 3, 4},       // Kết Đan
+    {110000, 6, 4},      // Nguyên Anh
+    {230000, 12, 4},     // Hóa Thần
+    {360000, 18, 4},     // Luyện Hư
+    {530000, 26, 4},     // Hợp Thể
+    {760000, 36, 4},     // Đại Thừa
+    {1000000, 48, 4},    // Độ Kiếp
+    {1400000, 60, 1},    // Phi Thăng
+};
+
+constexpr const char* REALM_NAMES[REALM_COUNT] = {
+    "Luyện Khí", "Trúc Cơ", "Kết Đan", "Nguyên Anh", "Hóa Thần",
+    "Luyện Hư",  "Hợp Thể", "Đại Thừa", "Độ Kiếp",   "Phi Thăng",
+};
+
+constexpr const char* STAGE_NAMES[4] = {"Sơ kỳ", "Trung kỳ", "Hậu kỳ", "Đại viên mãn"};
+
+constexpr const char* ELEMENT_NAMES[ELEMENT_COUNT] = {"Kim", "Mộc", "Thủy", "Hỏa", "Thổ"};
+
+constexpr uint8_t MAGIC[4] = {'V', 'Q', 'S', '1'};
+
+uint8_t clampRealm(const uint8_t realm) { return realm > LAST_REALM ? LAST_REALM : realm; }
+
+void put16(uint8_t*& p, const uint16_t v) {
+  *p++ = static_cast<uint8_t>(v);
+  *p++ = static_cast<uint8_t>(v >> 8);
+}
+
+void put32(uint8_t*& p, const uint32_t v) {
+  for (int i = 0; i < 4; ++i) *p++ = static_cast<uint8_t>(v >> (8 * i));
+}
+
+uint16_t get16(const uint8_t*& p) {
+  const uint16_t v = static_cast<uint16_t>(p[0] | (p[1] << 8));
+  p += 2;
+  return v;
+}
+
+uint32_t get32(const uint8_t*& p) {
+  const uint32_t v = static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) |
+                     (static_cast<uint32_t>(p[2]) << 16) | (static_cast<uint32_t>(p[3]) << 24);
+  p += 4;
+  return v;
+}
+
+}  // namespace
+
+const RealmInfo& realmInfo(const uint8_t realm) { return REALMS[clampRealm(realm)]; }
+
+const char* realmName(const uint8_t realm) { return REALM_NAMES[clampRealm(realm)]; }
+
+void subStageName(const uint8_t realm, const uint8_t stage, char* out, const size_t outSize) {
+  if (out == nullptr || outSize == 0) return;
+  if (clampRealm(realm) == 0) {
+    std::snprintf(out, outSize, "Tầng %u", static_cast<unsigned>(stage) + 1U);
+  } else if (realm >= LAST_REALM) {
+    out[0] = '\0';
+  } else {
+    std::snprintf(out, outSize, "%s", STAGE_NAMES[stage < 4 ? stage : 3]);
+  }
+}
+
+const char* elementName(const Element element) {
+  const auto index = static_cast<uint8_t>(element);
+  return index < ELEMENT_COUNT ? ELEMENT_NAMES[index] : "";
+}
+
+uint32_t subStageSize(const uint8_t realm) {
+  const uint8_t r = clampRealm(realm);
+  if (r == LAST_REALM) return 1;
+  return (REALMS[r + 1].threshold - REALMS[r].threshold) / REALMS[r].subStages;
+}
+
+uint8_t subStage(const State& state) {
+  const uint8_t r = clampRealm(state.realm);
+  const RealmInfo& info = REALMS[r];
+  if (r == LAST_REALM || state.linhKhi <= info.threshold) return 0;
+  const uint32_t stage = (state.linhKhi - info.threshold) / subStageSize(r);
+  return static_cast<uint8_t>(stage >= info.subStages ? info.subStages - 1 : stage);
+}
+
+uint32_t subStageProgress(const State& state) {
+  const uint8_t r = clampRealm(state.realm);
+  if (r == LAST_REALM) return 0;
+  const uint32_t start = REALMS[r].threshold + static_cast<uint32_t>(subStage(state)) * subStageSize(r);
+  return state.linhKhi > start ? state.linhKhi - start : 0;
+}
+
+bool canBreakthrough(const State& state) {
+  if (state.realm >= LAST_REALM) return false;
+  const RealmInfo& next = REALMS[state.realm + 1];
+  return state.linhKhi >= next.threshold && state.booksFinished >= next.booksNeeded;
+}
+
+bool breakthrough(State& state) {
+  if (!canBreakthrough(state)) return false;
+  ++state.realm;
+  return true;
+}
+
+uint8_t dailyRatePercent(const uint16_t minutesBefore) {
+  if (minutesBefore < FULL_RATE_MINUTES) return 100;
+  if (minutesBefore < HALF_RATE_MINUTES) return 50;
+  return 20;
+}
+
+uint32_t creditMinutes(State& state, const uint16_t minutes, const Element element, const uint32_t dayIndex) {
+  if (minutes == 0) return 0;
+  if (dayIndex != 0 && dayIndex != state.dayIndex) {
+    state.dayIndex = dayIndex;
+    state.minutesToday = 0;
+  }
+
+  // Sum in percent-units so partial minutes at the reduced rates are not lost.
+  uint32_t percentUnits = 0;
+  for (uint16_t i = 0; i < minutes; ++i) {
+    const uint16_t before = static_cast<uint16_t>(state.minutesToday + i);
+    percentUnits += dayIndex == 0 ? 100U : dailyRatePercent(before);
+  }
+  const uint32_t gained = LINH_KHI_PER_MINUTE * percentUnits / 100U;
+
+  if (dayIndex != 0) {
+    const uint32_t today = static_cast<uint32_t>(state.minutesToday) + minutes;
+    state.minutesToday = static_cast<uint16_t>(today > 0xFFFFU ? 0xFFFFU : today);
+  }
+  state.lifetimeMinutes += minutes;
+  state.linhKhi += gained;
+  const auto index = static_cast<uint8_t>(element);
+  if (index < ELEMENT_COUNT) state.rootLinhKhi[index] += gained;
+  return gained;
+}
+
+bool noteBookProgress(State& state, const uint32_t hash, const uint8_t percent) {
+  if (hash == 0 || percent < BOOK_DONE_PERCENT) return false;
+  for (const uint32_t seen : state.finishedBooks) {
+    if (seen == hash) return false;
+  }
+  state.finishedBooks[state.finishedNext % FINISHED_RING] = hash;
+  state.finishedNext = static_cast<uint8_t>((state.finishedNext + 1) % FINISHED_RING);
+  if (state.booksFinished < 0xFFFFU) ++state.booksFinished;
+  return true;
+}
+
+uint32_t bookHashUpdate(uint32_t h, const uint8_t* data, const size_t size) {
+  for (size_t i = 0; data != nullptr && i < size; ++i) {
+    h ^= data[i];
+    h *= 16777619U;
+  }
+  return h;
+}
+
+uint32_t bookHashFinish(uint32_t h, const uint64_t fileSize) {
+  for (int i = 0; i < 8; ++i) {
+    h ^= static_cast<uint8_t>(fileSize >> (8 * i));
+    h *= 16777619U;
+  }
+  return h == 0 ? 1 : h;
+}
+
+uint32_t bookHash(const uint8_t* head, const size_t headSize, const uint64_t fileSize) {
+  return bookHashFinish(bookHashUpdate(BOOK_HASH_SEED, head, headSize), fileSize);
+}
+
+Element elementForHash(const uint32_t hash) { return static_cast<Element>(hash % ELEMENT_COUNT); }
+
+uint32_t crc32(uint32_t crc, const uint8_t* data, const size_t size) {
+  static constexpr uint32_t TABLE[16] = {
+      0x00000000, 0x1DB71064, 0x3B6E20C8, 0x26D930AC, 0x76DC4190, 0x6B6B51F4, 0x4DB26158, 0x5005713C,
+      0xEDB88320, 0xF00F9344, 0xD6D6A3E8, 0xCB61B38C, 0x9B64C2B0, 0x86D3D2D4, 0xA00AE278, 0xBDBDF21C,
+  };
+  crc = ~crc;
+  for (size_t i = 0; i < size; ++i) {
+    crc = TABLE[(crc ^ data[i]) & 0x0F] ^ (crc >> 4);
+    crc = TABLE[(crc ^ (data[i] >> 4)) & 0x0F] ^ (crc >> 4);
+  }
+  return ~crc;
+}
+
+void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]) {
+  uint8_t* p = out;
+  std::memcpy(p, MAGIC, 4);
+  p += 4;
+  put16(p, SAVE_VERSION);
+  put16(p, static_cast<uint16_t>(SAVE_PAYLOAD_BYTES));
+  put32(p, state.linhKhi);
+  put32(p, state.lifetimeMinutes);
+  for (const uint32_t v : state.rootLinhKhi) put32(p, v);
+  for (const uint32_t v : state.finishedBooks) put32(p, v);
+  put32(p, state.dayIndex);
+  put16(p, state.minutesToday);
+  put16(p, state.booksFinished);
+  *p++ = state.realm;
+  *p++ = state.finishedNext;
+  const uint32_t crc = crc32(0, out, static_cast<size_t>(p - out));
+  put32(p, crc);
+}
+
+bool decodeState(const uint8_t* data, const size_t size, State& out) {
+  if (data == nullptr || size < SAVE_BYTES || std::memcmp(data, MAGIC, 4) != 0) return false;
+  const uint8_t* p = data + 4;
+  const uint16_t version = get16(p);
+  const uint16_t payload = get16(p);
+  if (version != SAVE_VERSION || payload != SAVE_PAYLOAD_BYTES) return false;
+  const uint8_t* crcAt = data + SAVE_BYTES - 4;
+  const uint8_t* q = crcAt;
+  if (crc32(0, data, SAVE_BYTES - 4) != get32(q)) return false;
+
+  State s{};
+  s.linhKhi = get32(p);
+  s.lifetimeMinutes = get32(p);
+  for (uint32_t& v : s.rootLinhKhi) v = get32(p);
+  for (uint32_t& v : s.finishedBooks) v = get32(p);
+  s.dayIndex = get32(p);
+  s.minutesToday = get16(p);
+  s.booksFinished = get16(p);
+  s.realm = *p++;
+  s.finishedNext = *p++;
+  if (s.realm > LAST_REALM || s.finishedNext >= FINISHED_RING) return false;
+  out = s;
+  return true;
+}
+
+}  // namespace vanquyen
+
+#endif

@@ -42,6 +42,7 @@
 #if defined(CROSSINK_ENABLE_POKEMON)
 #include "pokemon/PokemonService.h"
 #endif
+#include "ReadingCompanions.h"
 #include "util/BookCacheUtils.h"
 
 namespace {
@@ -159,12 +160,7 @@ void XtcReaderActivity::onEnter() {
   showOpeningFeedback();
   SleepCoverAssets::prepareXtc(*xtc);
 
-#if defined(CROSSINK_ENABLE_POKEMON)
-  // Returns false when there's no starter yet (party empty) or the save isn't
-  // ready - both routine, not worth logging; PokemonService itself already
-  // logs the one real failure case (store I/O error).
-  if (features::pokemonGame()) pokemon::devicePokemonService().beginReadingSession();
-#endif
+  reading_companions::beginSession(getCurrentBookPath());
 
   showOpeningFeedback();
   // Trigger first update
@@ -187,12 +183,10 @@ void XtcReaderActivity::onExit() {
 
   finalizeReadingStatsOnExit();
 
-#if defined(CROSSINK_ENABLE_POKEMON)
   // Independent of any CrossInk reading-stats setting - Pokemon crediting is
   // its own feature. Flushes any not-yet-checkpointed credited minutes so a
   // normal exit loses nothing.
-  if (features::pokemonGame()) pokemon::devicePokemonService().flushOnExit(millis());
-#endif
+  reading_companions::flushOnExit(millis());
 
   // Generate carousel thumbnails while XTC is still loaded so the home screen
   // can display the cover on the very first render without a loading popup.
@@ -238,12 +232,10 @@ void XtcReaderActivity::loop() {
   if (!xtc) {
     return;
   }
-#if defined(CROSSINK_ENABLE_POKEMON)
   // Checked every loop iteration (not just on page turns) so credited time
   // accrues, and gets checkpointed to disk, even across a long stretch of
   // reading without an actual page turn in between.
-  if (features::pokemonGame()) pokemon::devicePokemonService().checkpointIfDue(millis());
-#endif
+  reading_companions::checkpointIfDue(millis());
   syncStatsTrackingState();
   if (quickActionsPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return;
 
@@ -560,14 +552,10 @@ void XtcReaderActivity::loop() {
       needsUpdate = true;
     }
   }
-#if defined(CROSSINK_ENABLE_POKEMON)
-  if (needsUpdate && features::pokemonGame()) {
-    auto& pokemonService = pokemon::devicePokemonService();
-    pokemonService.setBookProgressPercent(
-        static_cast<uint8_t>(std::clamp(static_cast<int>(getCurrentBookProgressPercent() + 0.5f), 0, 100)));
-    pokemonService.onSuccessfulPageTurn(millis());
+  if (needsUpdate && reading_companions::anyActive()) {
+    reading_companions::pageTurned(
+        static_cast<uint8_t>(std::clamp(static_cast<int>(getCurrentBookProgressPercent() + 0.5f), 0, 100)), millis());
   }
-#endif
   if (goHome) {
     onGoHome();
   } else if (needsUpdate) {

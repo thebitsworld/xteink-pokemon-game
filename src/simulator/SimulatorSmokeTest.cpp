@@ -140,6 +140,7 @@
 #include <Memory.h>
 
 #include "activities/pokemon/PokemonActivity.h"
+#include "ReadingCompanions.h"
 #if defined(CROSSINK_ENABLE_LUA_APPS)
 #include "activities/apps/ApplicationsActivity.h"
 #endif
@@ -11149,6 +11150,11 @@ class SimulatorSmokeTest {
           pokemonReadingCheck = true;
         }
 #endif
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+        // Vạn Quyển is off by default; the reader route switches it on so the
+        // same page turns must credit both games.
+        SETTINGS.vanQuyenEnabled = 1;
+#endif
         activityManager.goToReader(bookPath, true);
         queueStep("Reader", SmokeStep::Reader, 8);
         break;
@@ -13259,12 +13265,22 @@ class SimulatorSmokeTest {
         // reading time; wait up to 4 s for a whole second to be credited.
         static unsigned long since = 0;
         if (since == 0) since = millis();
-        if (pokemon::devicePokemonService().sessionCreditedSeconds() > 0) {
+        bool vanQuyenCredited = true;
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+        vanQuyenCredited = !features::vanQuyen() || vanquyen::deviceVanQuyenService().sessionCreditedSeconds() > 0;
+#endif
+        if (pokemon::devicePokemonService().sessionCreditedSeconds() > 0 && vanQuyenCredited) {
           LOG_INF("SMOKE", "Reading credited %u s of Pokemon time",
                   static_cast<unsigned>(pokemon::devicePokemonService().sessionCreditedSeconds()));
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+          LOG_INF("SMOKE", "Reading credited %u s of Van Quyen time",
+                  static_cast<unsigned>(vanquyen::deviceVanQuyenService().sessionCreditedSeconds()));
+#endif
           since = 0;
         } else if (millis() - since > 4000) {
-          fail("Reading the book credited no Pokemon time: is the reader still wired to the game?");
+          fail(vanQuyenCredited
+                   ? "Reading the book credited no Pokemon time: is the reader still wired to the game?"
+                   : "Reading the book credited no Van Quyen time: is the reader still wired to the game?");
         } else {
           --scriptIndex;
         }
