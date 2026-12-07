@@ -104,6 +104,11 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     Bluetooth + loa + 4G khi ngủ (mọi chế độ chờ) và cho Desk ngủ sâu giữa các phút; nhật ký ghi số giây ngủ, đánh thức
     lạc, nhẹ/sâu, thời gian thức. Thử 1-2 giờ, gửi lại desk-battery.csv; xem màn hình sau mỗi lần thức, Power mở Desk,
     tai nghe / loa sau khi thức.
+    2026-12-07: log v2.5.1 vẫn ~3,6%/giờ: ~3 lần đánh thức lạc mỗi giây (chân vào cổng 0 của bộ mở rộng thả nổi khi
+    cắt nguồn). Bản 9c8628851 (chỉ giữ nút nguồn là đầu vào) hết thức lạc nhưng kéo RTC INT xuống thấp làm mỗi tick sau
+    tick đầu reset nguồn (resume-r14) -> Desk vẽ clean, màn hình nháy mỗi phút. 9ad4f4135 làm như inkdesk/hãng (RTC INT
+    và nút nguồn là đầu vào, phím âm lượng kéo cao, cổng 0 thấp), log thêm -g/-c/-k; đã flash lên máy của chủ, chờ
+    log 1-2 giờ chạy pin. Tốt thì phát hành v2.5.3.
 113. (máy) **v2.5.1** (2026-12-06): Plus cập nhật lần này bằng tay (web flasher Cập nhật / thẻ nhớ), rồi kiểm tra
     "Kiểm tra cập nhật" thấy phiên bản đúng (không còn "dev"); tên Inkdex ở màn khởi động, chân trang Settings, trang
     web; "Có gì mới" tự hiện một lần; nút chạm to hơn trên Plus; câu đổi nút 2 dòng trên X3.
