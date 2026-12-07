@@ -124,6 +124,10 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     đặt tự tắt 30 phút), 09:03Z "enter-r14" (reset sụt nguồn ngay lúc lẽ ra powerOff() tắt máy?), Desk chạy pin
     09:03-09:50 (811 -> 751 mAh), "exit-off" = lại vào chế độ chờ; bật lên đọc 750. Cần hỏi chủ: 16:03 có tự mở Desk
     không. Nếu không: tự tắt sau chế độ chờ đang hỏng (reset thay vì tắt) - lỗi riêng, cần sửa.
+    Chủ: không tự mở Desk -> tự tắt hỏng. Nghi: powerOff() bật lại đường radio + P5 rồi phát xung ngay (inkdesk thoát chờ,
+    vẽ màn tắt rồi mới phát xung, chờ 3 s); "Sleep opens Desk" (deskOnSleep=1) có thể là lý do Desk mở sau reset. Bản thử
+    e6ce7dd6a (nhánh fix/plus-power-off, `CROSSINK_PLUS_POWEROFF_TEST`: tự tắt sau 2 phút chờ, lát 60 s; mỗi lần khởi động
+    ghi /.crosspoint/boot-log.csv: reset, kết quả chế độ chờ trước) đã flash, chờ chủ thử.
 113. (máy) **v2.5.1** (2026-12-06): Plus cập nhật lần này bằng tay (web flasher Cập nhật / thẻ nhớ), rồi kiểm tra
     "Kiểm tra cập nhật" thấy phiên bản đúng (không còn "dev"); tên Inkdex ở màn khởi động, chân trang Settings, trang
     web; "Có gì mới" tự hiện một lần; nút chạm to hơn trên Plus; câu đổi nút 2 dòng trên X3.
