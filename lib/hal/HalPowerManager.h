@@ -41,6 +41,7 @@ class HalPowerManager {
   struct StandbyStats {
     uint32_t slices = 0, sleptS = 0, timerWakes = 0, strayWakes = 0, deep = 0;
     uint32_t strayInputs = 0;  // the expander's inputs at the last stray wake (port 1 << 8 | port 0)
+    int32_t lastErr = 0;       // 0x0FF0: it reached the power-off pulses
     uint32_t result = 0;       // how it ended: 1 Power, 2 power-off deadline, 3 park failed, 4 Desk tick, 5 reminder
   };
   static bool plusLastStandbyStats(StandbyStats& out);
