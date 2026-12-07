@@ -1450,7 +1450,11 @@ void enterDeepSleep(bool fromTimeout) {
   wifictl::forgetStayConnected();
 #if FREEINK_DEVICE_METALIO_PLUS
   {
+#if defined(CROSSINK_PLUS_POWEROFF_TEST)
+    static constexpr uint32_t kStandbyPowerOffS[] = {2 * 60, 2 * 3600, 8 * 3600, 0};  // test builds: 2 min
+#else
     static constexpr uint32_t kStandbyPowerOffS[] = {30 * 60, 2 * 3600, 8 * 3600, 0};
+#endif
     const uint8_t choice = SETTINGS.plusStandbyPowerOff < 4 ? SETTINGS.plusStandbyPowerOff : 0;
     HalPowerManager::setPlusStandbyPowerOffSeconds(kStandbyPowerOffS[choice]);
 #if CROSSINK_DESK && CROSSINK_REMINDERS
@@ -1792,6 +1796,31 @@ void setup() {
     return;
   }
   if (!FilePublication::recoverAtBoot()) LOG_ERR("MAIN", "Interrupted SD transfer needs recovery");
+#if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
+  // xteink-pokemon: one line per boot with the reset reason and how the last standby ended (result 2 = its
+  // power-off deadline: a boot after that one means the power-off did not hold).
+  {
+    HalPowerManager::StandbyStats st;
+    const bool hadStandby = HalPowerManager::plusLastStandbyStats(st);
+    char line[160];
+    const time_t now = time(nullptr);
+    struct tm tmv {};
+    gmtime_r(&now, &tmv);
+    const int len = snprintf(line, sizeof(line), "%04d-%02d-%02d %02d:%02dZ,r%d,standby=%d,result=%lu,slices=%lu,slept=%lu,deep=%lu,usb=%d
+",
+                             tmv.tm_year + 1900, tmv.tm_mon + 1, tmv.tm_mday, tmv.tm_hour, tmv.tm_min,
+                             static_cast<int>(rawResetReason), hadStandby ? 1 : 0, static_cast<unsigned long>(st.result),
+                             static_cast<unsigned long>(st.slices), static_cast<unsigned long>(st.sleptS),
+                             static_cast<unsigned long>(st.deep), gpio.isUsbConnected() ? 1 : 0);
+    if (len > 0 && static_cast<size_t>(len) < sizeof(line)) {
+      HalFile f = Storage.open("/.crosspoint/boot-log.csv", O_WRONLY | O_CREAT | O_APPEND);
+      if (f) {
+        if (f.size() < 128 * 1024) f.write(line, static_cast<size_t>(len));
+        f.close();
+      }
+    }
+  }
+#endif
   logBootHeap("storage ready");
   display.startBegin();
 

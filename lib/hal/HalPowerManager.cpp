@@ -101,7 +101,11 @@ struct PlusStandbyRecord {
 static constexpr uint32_t PLUS_STANDBY_MAGIC = 0x50535442;
 RTC_NOINIT_ATTR static PlusStandbyRecord g_plusStandby;
 
+#if defined(CROSSINK_PLUS_POWEROFF_TEST)
+static constexpr uint32_t PLUS_STANDBY_SLICE_S = 60;  // test builds: the 2-minute power-off comes on time
+#else
 static constexpr uint32_t PLUS_STANDBY_SLICE_S = 600;
+#endif
 // After this long asleep the standby powers the unit off (then Power cold-boots it). The vendor firmware and
 // inkdesk-metalio use 30 min; the owner picks it in Settings (setPlusStandbyPowerOffSeconds, 0 = never).
 static uint32_t s_plusStandbyPowerOffS = 30 * 60;
@@ -555,6 +559,7 @@ bool HalPowerManager::plusLastStandbyStats(StandbyStats& out) {
   out.strayWakes = r.strayWakes;
   out.strayInputs = r.strayInputs;
   out.deep = r.deep;
+  out.result = r.result;
   return true;
 }
 
