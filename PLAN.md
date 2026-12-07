@@ -128,6 +128,9 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     vẽ màn tắt rồi mới phát xung, chờ 3 s); "Sleep opens Desk" (deskOnSleep=1) có thể là lý do Desk mở sau reset. Bản thử
     e6ce7dd6a (nhánh fix/plus-power-off, `CROSSINK_PLUS_POWEROFF_TEST`: tự tắt sau 2 phút chờ, lát 60 s; mỗi lần khởi động
     ghi /.crosspoint/boot-log.csv: reset, kết quả chế độ chờ trước) đã flash, chờ chủ thử.
+    Thử: lần 1 tắt thật (10:16Z r1); lần 2 tự bật lại (10:26Z r14, standby=1, result=0: reset lúc bật lại P5 +
+    đường radio trước xung tắt). 9af08bf0a: hạn tắt để nguyên các đường nguồn đã cắt, boot-log thêm err=ff0 khi đã tới
+    bước phát xung; đã flash, chờ chủ thử lại vài lần rồi mới đo hao pin khi tắt.
 113. (máy) **v2.5.1** (2026-12-06): Plus cập nhật lần này bằng tay (web flasher Cập nhật / thẻ nhớ), rồi kiểm tra
     "Kiểm tra cập nhật" thấy phiên bản đúng (không còn "dev"); tên Inkdex ở màn khởi động, chân trang Settings, trang
     web; "Có gì mới" tự hiện một lần; nút chạm to hơn trên Plus; câu đổi nút 2 dòng trên X3.
