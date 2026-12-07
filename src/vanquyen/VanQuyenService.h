@@ -22,7 +22,8 @@ class VanQuyenService {
  public:
   VanQuyenService() : tracker_(&VanQuyenService::creditFromTracker, this) {}
 
-  void beginReadingSession(const std::string& bookPath);
+  // bookTitle names the book's công pháp; empty falls back to the file name.
+  void beginReadingSession(const std::string& bookPath, const std::string& bookTitle);
   void setBookProgressPercent(uint8_t percent);
   void onSuccessfulPageTurn(uint32_t nowMs);
   void checkpointIfDue(uint32_t nowMs);

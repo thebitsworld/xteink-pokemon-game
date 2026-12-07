@@ -126,11 +126,11 @@ bool VanQuyenService::breakthrough(State& out) {
   return true;
 }
 
-void VanQuyenService::beginReadingSession(const std::string& bookPath) {
+void VanQuyenService::beginReadingSession(const std::string& bookPath, const std::string& bookTitle) {
   sessionActive_ = false;
   if (!ensureLoaded()) return;
   bookHash_ = hashBookFile(bookPath);
-  bookTitle_ = titleFromPath(bookPath);
+  bookTitle_ = bookTitle.empty() ? titleFromPath(bookPath) : bookTitle;
   element_ = elementForHash(bookHash_);
   lastPercent_ = 0;
   if (!tracker_.beginSession()) {
@@ -177,8 +177,7 @@ bool VanQuyenService::creditMinutes(const uint16_t minutes, const uint8_t bookPr
   State next = state_;
   const uint32_t day = localDay();
   CreditEvents events{};
-  const uint32_t gained =
-      vanquyen::creditMinutes(next, minutes, element_, day, lunarBonusPercent(day), &events);
+  const uint32_t gained = vanquyen::creditMinutes(next, minutes, element_, day, lunarBonusPercent(day), &events);
   const uint32_t tangReward = noteCongPhap(next, bookHash_, bookProgressPercent);
   noteBookProgress(next, bookHash_, bookProgressPercent);
   LOG_DBG("VanQuyen", "+%u min: +%lu linh khi (+%lu tang), streak %u, trial %u, bua %u%s", minutes,

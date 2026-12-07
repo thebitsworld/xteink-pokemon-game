@@ -160,7 +160,7 @@ void XtcReaderActivity::onEnter() {
   showOpeningFeedback();
   SleepCoverAssets::prepareXtc(*xtc);
 
-  reading_companions::beginSession(getCurrentBookPath());
+  reading_companions::beginSession(getCurrentBookPath(), getCurrentBookTitle());
 
   showOpeningFeedback();
   // Trigger first update

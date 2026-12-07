@@ -16,7 +16,7 @@
 // each commits its own credit (one failing does not stop the other).
 namespace reading_companions {
 
-inline void beginSession(const std::string& bookPath) {
+inline void beginSession(const std::string& bookPath, const std::string& bookTitle) {
 #if defined(CROSSINK_ENABLE_POKEMON)
   // Returns false when there's no starter yet (party empty) or the save isn't
   // ready - both routine, not worth logging; PokemonService itself already
@@ -24,9 +24,10 @@ inline void beginSession(const std::string& bookPath) {
   if (features::pokemonGame()) pokemon::devicePokemonService().beginReadingSession();
 #endif
 #if defined(CROSSINK_ENABLE_VANQUYEN)
-  if (features::vanQuyen()) vanquyen::deviceVanQuyenService().beginReadingSession(bookPath);
+  if (features::vanQuyen()) vanquyen::deviceVanQuyenService().beginReadingSession(bookPath, bookTitle);
 #endif
   (void)bookPath;
+  (void)bookTitle;
 }
 
 // A page the reader turned by hand (never auto page turn) has rendered.

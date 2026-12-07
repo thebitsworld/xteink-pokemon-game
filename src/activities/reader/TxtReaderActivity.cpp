@@ -173,7 +173,7 @@ void TxtReaderActivity::onEnter() {
     RECENT_BOOKS.addOrUpdateBook(filePath, fileName, "", coverBmpPath);
   }
 
-  reading_companions::beginSession(getCurrentBookPath());
+  reading_companions::beginSession(getCurrentBookPath(), getCurrentBookTitle());
 
   showOpeningFeedback();
   // Trigger first update

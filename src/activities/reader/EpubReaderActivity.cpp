@@ -2701,7 +2701,7 @@ void EpubReaderActivity::onEnter() {
 
   globalStats = GlobalReadingStats::load();
 
-  reading_companions::beginSession(getCurrentBookPath());
+  reading_companions::beginSession(getCurrentBookPath(), getCurrentBookTitle());
 
   initializeCompletionPromptTrigger();
 
