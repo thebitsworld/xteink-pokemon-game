@@ -1806,8 +1806,8 @@ void setup() {
     const time_t now = time(nullptr);
     struct tm tmv {};
     gmtime_r(&now, &tmv);
-    const int len = snprintf(line, sizeof(line), "%04d-%02d-%02d %02d:%02dZ,r%d,standby=%d,result=%lu,slices=%lu,slept=%lu,deep=%lu,usb=%d
-",
+    const int len = snprintf(line, sizeof(line),
+                             "%04d-%02d-%02d %02d:%02dZ,r%d,standby=%d,result=%lu,slices=%lu,slept=%lu,deep=%lu,usb=%d\n",
                              tmv.tm_year + 1900, tmv.tm_mon + 1, tmv.tm_mday, tmv.tm_hour, tmv.tm_min,
                              static_cast<int>(rawResetReason), hadStandby ? 1 : 0, static_cast<unsigned long>(st.result),
                              static_cast<unsigned long>(st.slices), static_cast<unsigned long>(st.sleptS),
