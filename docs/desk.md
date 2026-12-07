@@ -111,8 +111,12 @@ with a bug report about the saver.
 On the Metalio Plus each tick line also records the standby before it as
 `tick-p<slices>-z<seconds asleep>-t<timer ends>-y<stray wakes>-d<0 light / 2 deep>-i<expander inputs at
 the last stray wake, hex>`, and each
-drawn line ends with `-a<ms since boot>`, how long that tick was awake. These are what to send
-when the saver drains the battery too fast.
+drawn line ends with `-a<ms since boot>`, how long that tick was awake, then
+`-g<glass restore: 1 matched, 0 not a standby wake, 2 no card or file, 3 refused, 4 frame did not match>`,
+`-c1` when that draw was a clean (a whole-screen flash) and `-k<blind>/<mismatch>` (the panel driver's
+running counts of wakes that could not use the picture on the glass). A `resume-r14` line instead of a
+tick means the chip reset while asleep (a power glitch), and Desk redraws with a clean. These are what
+to send when the saver drains the battery too fast or the screen flashes every minute.
 
 ## Reminders and alarms (Metalio Plus)
 
