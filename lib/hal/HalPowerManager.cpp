@@ -175,6 +175,32 @@ static void plusRestoreIntPin() {
   gpio_pulldown_dis(intPin);
 }
 
+// xteink-pokemon: the expander while asleep, as inkdesk-metalio's ioexp_mask_for_sleep (from the vendor's): the power key
+// and the RTC INT stay inputs, every other pin is driven - port 0 low (TPS control, its nINT and PWR_GOOD: inputs left
+// there floated once the rails were cut and kept pulling the shared INT, ~3 stray EXT1 wakes a second in the owner's
+// Desk log of 2026-12-06), the volume keys high (their idle level). The RTC INT must not be driven low: on 2026-12-07
+// that (9c8628851) turned every deep-sleep tick after the first into an ESP_RST_PWR_GLITCH reset, so Desk redrew each
+// minute with a clean (the owner saw the screen flash every minute). plusSleepExpander() sets the latch first, then the
+// directions; plusWakeExpander() puts both back.
+static constexpr uint16_t PLUS_SLEEP_INPUTS = static_cast<uint16_t>(
+    freeink::metalio_plus::pinMask(freeink::metalio_plus::PIN_POWER_KEY) |
+    freeink::metalio_plus::pinMask(freeink::metalio_plus::PIN_RTC_INT));
+// The output register while asleep: the latch with the volume keys high. Written again after the rails are cut
+// (setOutput writes the latch alone).
+static bool plusSleepLatch() {
+  namespace plus = freeink::metalio_plus;
+  const uint16_t keysIdle = plus::pinMask(plus::PIN_VOLUME_UP) | plus::pinMask(plus::PIN_VOLUME_DOWN);
+  return plus::expanderWrite16(2, static_cast<uint16_t>(plus::outputLatch() | keysIdle));
+}
+static bool plusSleepExpander() {
+  return plusSleepLatch() && freeink::metalio_plus::expanderWrite16(6, PLUS_SLEEP_INPUTS);
+}
+static void plusWakeExpander() {
+  namespace plus = freeink::metalio_plus;
+  plus::expanderWrite16(6, static_cast<uint16_t>(~plus::OUTPUT_MASK));
+  plus::expanderWrite16(2, plus::outputLatch());
+}
+
 // xteink-pokemon: the 4G + Bluetooth chip + amplifier rail (TCA P1.4) and the amplifier off while a standby sleeps,
 // back on at the wake (the boot's expander init raises it again anyway: BOOT_OUTPUTS). It stayed on through every
 // standby before: the owner's Desk battery log (2026-12-06) showed ~55 mA average, ~45 mA of it while asleep.
@@ -192,13 +218,6 @@ static void plusStandby(const uint32_t tickMs = 0) {
     uint16_t in = 0xFFFF;
     return plus::readInputs(in) && !(in & plus::pinMask(plus::PIN_POWER_KEY));
   };
-  const uint16_t normalConfig = static_cast<uint16_t>(~plus::OUTPUT_MASK);
-  // xteink-pokemon: only the power key stays an input while asleep (it was the power key and the RTC INT on port 1,
-  // and every port 0 input). The owner's Desk log (2026-12-06, deep-sleep ticks) counted ~3 stray EXT1 wakes a second:
-  // an input left floating once the rails are cut (port 0's P0.6 / P0.7 TPS power-good, whose pull-up is on a cut rail)
-  // keeps pulling the shared INT. Every other pin is driven at its output latch (low unless BOOT_OUTPUTS sets it). The
-  // RTC INT is not a wake source: reminders and Desk ticks use the chip's own timer.
-  const uint16_t sleepConfig = plus::pinMask(plus::PIN_POWER_KEY);
   const auto intPin = static_cast<gpio_num_t>(plus::EXPANDER_INT_GPIO);
 
   Frontlight.setOn(false);
@@ -213,7 +232,7 @@ static void plusStandby(const uint32_t tickMs = 0) {
   g_plusStandby = {PLUS_STANDBY_MAGIC, 0, 0, 0, 0, 0, 0, 0, 0};
   const uint64_t tickStartUs = esp_rtc_get_time_us();
   for (;;) {
-    if (!plus::expanderWrite16(6, sleepConfig)) {
+    if (!plusSleepExpander()) {
       LOG_ERR("PWR", "Plus standby: expander config failed");
       break;
     }
@@ -252,6 +271,7 @@ static void plusStandby(const uint32_t tickMs = 0) {
     if (!railCut) {
       railCut = plus::setOutput(plus::PIN_CAM_SCREEN_POWER, false);
       plusRadioRail(false);
+      plusSleepLatch();
       plusSdPins(false, true);
       plus::panelBusLatch(true);
       // USB off for the whole standby: a cable plugged in while the chip sleeps then sees no device, instead of one
@@ -293,7 +313,7 @@ static void plusStandby(const uint32_t tickMs = 0) {
       esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
       if (railCut) plus::setOutput(plus::PIN_CAM_SCREEN_POWER, true);
       if (railCut) plusRadioRail(true);
-      plus::expanderWrite16(6, normalConfig);
+      plusWakeExpander();
       plusUsbSwitchToSerial();
       const unsigned long heldStart = millis();
       while (power && powerDown() && millis() - heldStart < 5000) delay(20);
@@ -309,7 +329,7 @@ static void plusStandby(const uint32_t tickMs = 0) {
   plusRestoreIntPin();
   if (railCut) plus::setOutput(plus::PIN_CAM_SCREEN_POWER, true);
   if (railCut) plusRadioRail(true);
-  plus::expanderWrite16(6, normalConfig);
+  plusWakeExpander();
   if (g_plusStandby.result != 1) {  // 1: Power while a Desk tick parked (kept for plusDeskTick)
     g_plusStandby.result = s_plusStandbyPowerOffS != 0 && asleepS >= s_plusStandbyPowerOffS ? 2 : 3;
   }
@@ -334,13 +354,6 @@ static void plusDeepStandbySleep(const bool firstEntry, const uint32_t tickMs = 
     uint16_t in = 0xFFFF;
     return plus::readInputs(in) && !(in & plus::pinMask(plus::PIN_POWER_KEY));
   };
-  const uint16_t normalConfig = static_cast<uint16_t>(~plus::OUTPUT_MASK);
-  // xteink-pokemon: only the power key stays an input while asleep (it was the power key and the RTC INT on port 1,
-  // and every port 0 input). The owner's Desk log (2026-12-06, deep-sleep ticks) counted ~3 stray EXT1 wakes a second:
-  // an input left floating once the rails are cut (port 0's P0.6 / P0.7 TPS power-good, whose pull-up is on a cut rail)
-  // keeps pulling the shared INT. Every other pin is driven at its output latch (low unless BOOT_OUTPUTS sets it). The
-  // RTC INT is not a wake source: reminders and Desk ticks use the chip's own timer.
-  const uint16_t sleepConfig = plus::pinMask(plus::PIN_POWER_KEY);
   const auto intPin = static_cast<gpio_num_t>(plus::EXPANDER_INT_GPIO);
 
   if (firstEntry) Frontlight.setOn(false);  // a boot back into the standby has not started the light
@@ -369,11 +382,11 @@ static void plusDeepStandbySleep(const bool firstEntry, const uint32_t tickMs = 
   const auto wakeNow = [&] {  // Power while parking: back as a Power wake, through the restart the light path uses
     r.result = 1;
     r.deep = 0;
-    plus::expanderWrite16(6, normalConfig);
+    plusWakeExpander();
     plusUsbSwitchToSerial();
     plusSystemRestart();
   };
-  if (!plus::expanderWrite16(6, sleepConfig)) {
+  if (!plusSleepExpander()) {
     LOG_ERR("PWR", "Plus deep standby: expander config failed");
     return;
   }
@@ -383,14 +396,14 @@ static void plusDeepStandbySleep(const bool firstEntry, const uint32_t tickMs = 
   for (int i = 0; i < 30 && !(intHigh = gpio_get_level(intPin) != 0); ++i) delay(20);
   if (!intHigh) {
     LOG_ERR("PWR", "Plus deep standby: GPIO2 stays low");
-    plus::expanderWrite16(6, normalConfig);
+    plusWakeExpander();
     return;
   }
   esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
   if (esp_sleep_enable_ext1_wakeup_io(1ULL << plus::EXPANDER_INT_GPIO, ESP_EXT1_WAKEUP_ANY_LOW) != ESP_OK) {
     LOG_ERR("PWR", "Plus deep standby: EXT1 refused");
     plusRestoreIntPin();
-    plus::expanderWrite16(6, normalConfig);
+    plusWakeExpander();
     return;
   }
   // Keep GPIO2's pull-up through the sleep (the board has an external one too).
@@ -407,6 +420,7 @@ static void plusDeepStandbySleep(const bool firstEntry, const uint32_t tickMs = 
   }
   plus::setOutput(plus::PIN_CAM_SCREEN_POWER, false);
   plusRadioRail(false);
+  plusSleepLatch();
   plusSdPins(false, true);
   plus::panelBusLatch(true);
   usb_serial_jtag_ll_phy_enable_pad(false);
