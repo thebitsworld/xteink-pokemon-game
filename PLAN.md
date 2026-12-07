@@ -116,6 +116,10 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     35ce5de1b (nhánh test/plus-sleep-probe, `CROSSINK_DESK_SLEEP_PROBE`, đã flash): mỗi 20 phút đổi ngủ nhẹ (d0) / thức
     với cùng cách tắt (d9) / ngủ sâu 20 s (d3); log thêm mAh còn lại và dòng trung bình. Chờ log 2 giờ để biết phần
     ăn pin là chip hay mạch.
+    Kết quả (05:05-07:02, mAh của BQ27220): ngủ nhẹ 56,8 mA, ngủ sâu 20 s 56,8 mA, thức (cùng cách tắt) 101 mA. Chip
+    ngủ sâu (vài µA) mà vẫn ~50 mA -> phần ăn pin là mạch, không phải chip; ngủ nhẹ đã tốt như ngủ sâu, khỏi cần tick
+    ngủ sâu. Hãng mặc định tự tắt sau 30 phút chờ (vendor power-policy), có thể chính họ cũng chịu mức này. Tiếp: đo pin
+    khi tắt hẳn máy 1 giờ (mAh trước/sau) để biết mức sàn của mạch, rồi dò từng đường nguồn nếu tắt máy thì ít hao.
 113. (máy) **v2.5.1** (2026-12-06): Plus cập nhật lần này bằng tay (web flasher Cập nhật / thẻ nhớ), rồi kiểm tra
     "Kiểm tra cập nhật" thấy phiên bản đúng (không còn "dev"); tên Inkdex ở màn khởi động, chân trang Settings, trang
     web; "Có gì mới" tự hiện một lần; nút chạm to hơn trên Plus; câu đổi nút 2 dòng trên X3.
