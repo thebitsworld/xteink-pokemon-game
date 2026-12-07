@@ -12,8 +12,9 @@ a text-only Động phủ screen with the breakthrough. The simulator smoke test
 Vạn Quyển on and checks that page turns credit both games. pokemon-x4-pro: 94.7% flash (+~9 KB).
 Phase 2a (reading rhythm) built too: rules in `lib/VanQuyen` with host tests, save v2 (reads v1),
 local day from the trusted clock and the clock's UTC offset setting, Động phủ shows the rhythm and
-the thiên kiếp trial. pokemon-x4-pro 94.8%. Still open for 2a: the balance re-run below. Not tried
-on a real reader yet.
+the thiên kiếp trial. pokemon-x4-pro 94.8%. Balance re-run on the real rules ("Balance" below):
+flat rewards, trials capped at 30 minutes a day, thresholds recalibrated. Tried in the simulator with
+a Project Gutenberg EPUB (Alice's Adventures in Wonderland). Not tried on a real reader yet.
 
 Vạn Quyển ("ten thousand books") is a second reading game beside Pokémon: a xianxia (tu tiên)
 cultivator grows from reading. It runs **side by side** with the Pokémon game; Settings > System has
@@ -82,19 +83,45 @@ and Động phủ says the clock must be synced (Wi-Fi once is enough).
 | **Streak** | Consecutive reading days. Shown on Động phủ | streak, last reading day |
 | **Thiên kiếp = reading trial** | Breaking into a major realm needs linh khí and finished books as now, then a trial: a set number of minutes a day for a set number of days in a row (table below). The trial starts the first day both are met; a missed day starts it over unless a bùa covers it. Phase 4 adds the boss fight after the trial | trial day count, trial minutes today |
 | **Bùa hộ pháp** | Covers one missed day, for the streak and the trial, used automatically on the next reading day. Hold at most 3 | bùa count |
-| **Weekly challenge** | 5 reading days in a Monday-Sunday week: 1 bùa hộ pháp and 300 linh khí × (realm + 1) | week index, reading days this week |
+| **Weekly challenge** | 5 reading days in a Monday-Sunday week: 1 bùa hộ pháp and 300 linh khí | week index, reading days this week |
 | **Rằm and mùng một** | On lunar days 1 and 15 (`lib/Desk/Lunar`, already in every pokemon build), linh khí ×1.5 | none |
-| **Công pháp of a book** | Each book being read is a công pháp named after the book; its tầng is the read percent in ninths (tầng 9 at 100%). Each new tầng gives 100 linh khí × (realm + 1). The 8 most recent books are kept; finishing a book keeps the existing "book finished" count | 8 × (hash, tầng) |
+| **Công pháp of a book** | Each book being read is a công pháp named after the book; its tầng is the read percent in ninths (tầng 9 at 100%). Each new tầng gives 100 linh khí. The 8 most recent books are kept; finishing a book keeps the existing "book finished" count | 8 × (hash, tầng) |
 
-Trial per realm (minutes a day × days in a row), longer as realms rise:
+Trial per realm (minutes a day × days in a row), more days as realms rise and never more than 30
+minutes a day, so the 30-minutes-a-day reader the targets are set for can always pass:
 
 | Into | Trúc Cơ | Kết Đan | Nguyên Anh | Hóa Thần | Luyện Hư | Hợp Thể | Đại Thừa | Độ Kiếp | Phi Thăng |
 |---|---|---|---|---|---|---|---|---|---|
-| Trial | 30 × 3 | 30 × 4 | 40 × 4 | 40 × 5 | 45 × 5 | 50 × 6 | 55 × 6 | 60 × 7 | 60 × 7 |
+| Trial | 20 × 3 | 25 × 3 | 30 × 4 | 30 × 4 | 30 × 5 | 30 × 5 | 30 × 6 | 30 × 6 | 30 × 7 |
 
-Balance: the bonuses (rằm/mùng một, weekly, tầng) add roughly 10-15% for a 30-minutes-a-day reader;
-re-run the inkdex `tools/game_balance.py` tables with them before 2a ships and lower the realm
-thresholds if the pace drifts past the design's targets (Trúc Cơ ~2 weeks, Kết Đan ~2 months).
+### Balance
+
+`test/vanquyen_game/VanQuyenPace.cpp` (target `VanQuyenPace`) plays readers day by day on the real
+rules: 5-minute chunks, a 318-minute book (70,000 words at 220 a minute), rằm and mùng một from
+`lib/Desk/Lunar`, breakthrough as soon as allowed. Run with any argument it calibrates: the linh khí a
+30-minutes-a-day reader holds when the trial must start to end on the design's target day (inkdex
+`tools/game_balance.py`: 15, 60, 150, 300, 480, 700, 1000, 1350, 1800 days).
+
+The first run, on the phase 2a numbers, drifted: the weekly and tầng rewards grew with the realm, so
+late realms came about twice as fast (Phi Thăng ~2.5 years), and a reader who keeps to 30 minutes
+was stuck before Nguyên Anh (trials asked 40-60 minutes). Changed: both rewards are flat (the base
+22 linh khí a minute does not grow with the realm either, so they stay ~20% of it), trials never ask
+more than 30 minutes, and the thresholds come from the calibration (~810 linh khí a day):
+
+| Realm | Linh khí | 30 min/day | 30 min, 6 days a week | 60 min/day | 120 min/day |
+|---|---|---|---|---|---|
+| Trúc Cơ | 9,500 | 15 days | 17 days | 9 days | 6 days |
+| Kết Đan | 46,000 | 2.0 months | 2.2 months | 32 days | 17 days |
+| Nguyên Anh | 118,000 | 4.9 months | 5.7 months | 2.6 months | 42 days |
+| Hóa Thần | 240,000 | 9.9 months | 11.4 months | 5.1 months | 2.7 months |
+| Luyện Hư | 385,000 | 15.8 months | 18.2 months | 8.2 months | 4.2 months |
+| Hợp Thể | 560,000 | 22.9 months | 26.4 months | 11.8 months | 6.1 months |
+| Đại Thừa | 800,000 | 32.7 months | 37.7 months | 16.9 months | 8.6 months |
+| Độ Kiếp | 1,090,000 | 44.4 months | 51.3 months | 22.9 months | 11.7 months |
+| Phi Thăng | 1,450,000 | 59.1 months | 68.2 months | 30.5 months | 15.5 months |
+
+Two hours a day is ~3.8× faster than 30 minutes (the daily cap starts at 120 minutes); a day off a
+week costs ~15%. Re-run `VanQuyenPace` after any change to the numbers.
 
 Later ideas from the same post, for phases 3-4: kỳ ngộ at a chapter's end (linh thạch or khoáng
 thạch; needs a chapter-end event from the EPUB reader); a lò luyện where a book read for a number of
