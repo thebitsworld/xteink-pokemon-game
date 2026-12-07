@@ -101,7 +101,11 @@ struct PlusStandbyRecord {
 static constexpr uint32_t PLUS_STANDBY_MAGIC = 0x50535442;
 RTC_NOINIT_ATTR static PlusStandbyRecord g_plusStandby;
 
+#if defined(CROSSINK_PLUS_POWEROFF_TEST)
+static constexpr uint32_t PLUS_STANDBY_SLICE_S = 60;  // test builds: the 2-minute power-off comes on time
+#else
 static constexpr uint32_t PLUS_STANDBY_SLICE_S = 600;
+#endif
 // After this long asleep the standby powers the unit off (then Power cold-boots it). The vendor firmware and
 // inkdesk-metalio use 30 min; the owner picks it in Settings (setPlusStandbyPowerOffSeconds, 0 = never).
 static uint32_t s_plusStandbyPowerOffS = 30 * 60;
@@ -327,12 +331,17 @@ static void plusStandby(const uint32_t tickMs = 0) {
   }
   esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
   plusRestoreIntPin();
-  if (railCut) plus::setOutput(plus::PIN_CAM_SCREEN_POWER, true);
-  if (railCut) plusRadioRail(true);
-  plusWakeExpander();
   if (g_plusStandby.result != 1) {  // 1: Power while a Desk tick parked (kept for plusDeskTick)
     g_plusStandby.result = s_plusStandbyPowerOffS != 0 && asleepS >= s_plusStandbyPowerOffS ? 2 : 3;
   }
+  // xteink-pokemon: the power-off deadline leaves P5 and the radio rail cut - the unit is about to power off, and
+  // raising them there reset the chip with ESP_RST_PWR_GLITCH (owner's unit 2026-12-07, twice: the "off" unit came
+  // back on and opened Desk). Any boot raises them again (BOOT_OUTPUTS).
+  if (railCut && g_plusStandby.result != 2) {
+    plus::setOutput(plus::PIN_CAM_SCREEN_POWER, true);
+    plusRadioRail(true);
+  }
+  plusWakeExpander();
   LOG_INF("PWR", "Plus standby over after %us: powering off", static_cast<unsigned>(asleepS));
 }
 
@@ -555,6 +564,8 @@ bool HalPowerManager::plusLastStandbyStats(StandbyStats& out) {
   out.strayWakes = r.strayWakes;
   out.strayInputs = r.strayInputs;
   out.deep = r.deep;
+  out.result = r.result;
+  out.lastErr = r.lastErr;
   return true;
 }
 
@@ -835,6 +846,7 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio) const {
     if (s_plusDeepStandby) plusDeepStandbySleep(true);  // returns only when it cannot park
     else plusStandby();
   }
+  g_plusStandby.lastErr = 0x0FF0;  // the boot log tells a reset during the power-off pulses by this mark
   freeink::metalio_plus::powerOff();
   plusHoldWhileUsbPowered();
 #endif
