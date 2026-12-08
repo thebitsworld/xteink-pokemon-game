@@ -24,10 +24,13 @@ ReadResult readSave(const char* path, State& out) {
   if (!Storage.exists(path)) return ReadResult::Missing;
   FsFile file = Storage.open(path, O_RDONLY);
   if (!file) return ReadResult::Corrupt;
+  // Older versions are shorter: decodeState() checks the size their header names.
   uint8_t bytes[SAVE_BYTES];
   const int got = file.read(bytes, sizeof(bytes));
   file.close();
-  if (got != static_cast<int>(sizeof(bytes)) || !decodeState(bytes, sizeof(bytes), out)) return ReadResult::Corrupt;
+  if (got < static_cast<int>(SAVE_V1_BYTES) || !decodeState(bytes, static_cast<size_t>(got), out)) {
+    return ReadResult::Corrupt;
+  }
   return ReadResult::Ok;
 }
 
