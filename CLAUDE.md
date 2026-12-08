@@ -5,7 +5,10 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. The long session-by-session narrative it used to hold
 is in git history (before 2026-10-08).
 
-## Where things stand (2026-12-08, v2.5.3 released)
+## Where things stand (2026-12-08, v2.5.4 released)
+
+- v2.5.4 (2026-12-08): Plus "Standby before power off" 5/10/15/20/30 min / 2 h / 8 h / never, saved under the new key
+  "plusStandbyOff" (0-7, default 4 = 30 min); the old "plusStandbyPowerOff" 0-3 moves to 4-7 at load.
 
 - v2.5.3 (2026-12-08): Plus standby battery (PLAN 110). P5 stays on in standby (~52 -> ~28 mA: cut, its parts are fed
   back through their pins), the power-off deadline leaves the rails cut (raising them before the pulses reset the chip,
