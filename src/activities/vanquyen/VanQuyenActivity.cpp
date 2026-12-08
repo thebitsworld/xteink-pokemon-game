@@ -46,12 +46,43 @@ void drawBar(const GfxRenderer& renderer, const int x, const int y, const int wi
   if (filled > 0) renderer.fillRect(x + 2, y + 2, static_cast<int>(filled), height - 4, true);
 }
 
-// The Động phủ art for this screen, or false (landscape, or not on the SD card).
-// See scripts/generate_vanquyen_art.py.
-bool caveArtPath(const GfxRenderer& renderer, char* out, const size_t size) {
+// Share of the screen height the breakthrough art leaves white at the bottom
+// (BAND_SHARE in scripts/generate_vanquyen_art.py).
+constexpr int BAND_PERCENT = 24;
+
+// One of the art files for this screen, or false (landscape, or not on the SD
+// card). See scripts/generate_vanquyen_art.py.
+bool artPath(const GfxRenderer& renderer, const char* name, char* out, const size_t size) {
   if (renderer.getScreenWidth() >= renderer.getScreenHeight()) return false;
-  std::snprintf(out, size, "/vanquyen/dong-phu-%d.bmp", renderer.getScreenWidth());
+  std::snprintf(out, size, "/vanquyen/%s-%d.bmp", name, renderer.getScreenWidth());
   return Storage.exists(out);
+}
+
+// Động phủ's art: its pages exist only with it.
+bool caveArtPath(const GfxRenderer& renderer, char* out, const size_t size) {
+  return artPath(renderer, "dong-phu", out, size);
+}
+
+// Draws a 2-bit art file at (left, top), `shown` rows of it (trimmed evenly at
+// the top and bottom when the file is taller). Returns false when unreadable.
+bool drawArt(GfxRenderer& renderer, const char* path, const int top, const int maxRows, int& shownRows) {
+  FsFile file;
+  if (!Storage.openFileForRead("VQART", path, file)) return false;
+  Bitmap bitmap(file, true, imageToneProfile(renderer.supportsAbsoluteGrayscale()));
+  bool ok = bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.getHeight() > 0;
+  if (ok) {
+    const int screenWidth = renderer.getScreenWidth();
+    const int shown = std::min(bitmap.getHeight(), maxRows);
+    const float cropY = 1.0f - static_cast<float>(shown) / static_cast<float>(bitmap.getHeight());
+    const int left = std::max(0, (screenWidth - bitmap.getWidth()) / 2);
+    shownRows = shown;
+    ok = renderer.drawBitmap(bitmap, left, top, 0, 0, 0.0f, cropY);
+    if (ok && renderer.getRenderMode() == GfxRenderer::BW) {
+      renderer.preserveImagePolarity(left, top, std::min(bitmap.getWidth(), screenWidth), shown);
+    }
+  }
+  file.close();
+  return ok;
 }
 
 }  // namespace
@@ -88,8 +119,9 @@ void VanQuyenActivity::loop() {
     return;
   }
   char path[48];
-  if (caveArtPath(renderer, path, sizeof(path)) && (mappedInput.wasReleased(MappedInputManager::Button::Left) ||
-                                                    mappedInput.wasReleased(MappedInputManager::Button::Right))) {
+  if (message_.empty() && caveArtPath(renderer, path, sizeof(path)) &&
+      (mappedInput.wasReleased(MappedInputManager::Button::Left) ||
+       mappedInput.wasReleased(MappedInputManager::Button::Right))) {
     page_ = page_ == Page::Cave ? Page::Details : Page::Cave;
     requestUpdate();
     return;
@@ -283,7 +315,9 @@ void VanQuyenActivity::drawHeader(const char* title) {
 void VanQuyenActivity::drawHints() {
   const bool canBreak = !error_ && message_.empty() && vanquyen::canBreakthrough(state_);
   const char* confirmLabel = !message_.empty() ? tr(STR_OK) : canBreak ? tr(STR_VQ_BREAKTHROUGH) : "";
-  const char* pageLabel = !artShown_ ? "" : page_ == Page::Cave ? tr(STR_VQ_PAGE_DETAILS) : tr(STR_VQ_PAGE_CAVE);
+  const char* pageLabel = !artShown_ || !message_.empty() ? ""
+                          : page_ == Page::Cave           ? tr(STR_VQ_PAGE_DETAILS)
+                                                          : tr(STR_VQ_PAGE_CAVE);
   const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), confirmLabel, pageLabel, "");
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
 }
@@ -358,24 +392,10 @@ bool VanQuyenActivity::renderCave(const char* artPath) {
 
   int panelTop = artTop + artHeight;
   const auto drawFrame = [&](bool /*grayscale*/, const bool completeFrame) {
-    FsFile file;
-    if (!Storage.openFileForRead("VQART", artPath, file)) return false;
-    Bitmap bitmap(file, true, imageToneProfile(renderer.supportsAbsoluteGrayscale()));
-    bool ok = bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.getHeight() > 0;
-    if (ok) {
-      // The art is made to fit (scripts/generate_vanquyen_art.py); a taller one is
-      // trimmed evenly at the top and bottom rather than scaled.
-      const int shown = std::min(bitmap.getHeight(), artHeight);
-      const float cropY = 1.0f - static_cast<float>(shown) / static_cast<float>(bitmap.getHeight());
-      const int left = std::max(0, (screenWidth - bitmap.getWidth()) / 2);
-      panelTop = artTop + shown;
-      ok = renderer.drawBitmap(bitmap, left, artTop, 0, 0, 0.0f, cropY);
-      if (ok && renderer.getRenderMode() == GfxRenderer::BW) {
-        renderer.preserveImagePolarity(left, artTop, std::min(bitmap.getWidth(), screenWidth), shown);
-      }
-    }
-    file.close();
-    if (!ok) return false;
+    // The art is made to fit (scripts/generate_vanquyen_art.py).
+    int shown = artHeight;
+    if (!drawArt(renderer, artPath, artTop, artHeight, shown)) return false;
+    panelTop = artTop + shown;
     if (!completeFrame) return true;
     // Panel and chrome: drawn on the B/W page (and the planes when the panel is absolute).
     renderer.fillRect(0, panelTop, screenWidth, renderer.getScreenHeight() - panelTop, false);
@@ -407,14 +427,49 @@ bool VanQuyenActivity::renderCave(const char* artPath) {
   return true;
 }
 
+// Đột phá: the whole storm, the new realm and the message in the white band.
+bool VanQuyenActivity::renderBreakthrough(const char* artPath) {
+  const int screenWidth = renderer.getScreenWidth();
+  const int screenHeight = renderer.getScreenHeight();
+  const int bandTop = screenHeight - screenHeight * BAND_PERCENT / 100;
+  artShown_ = true;
+  const auto drawFrame = [&](bool /*grayscale*/, const bool completeFrame) {
+    int shown = screenHeight;
+    if (!drawArt(renderer, artPath, 0, screenHeight, shown)) return false;
+    if (!completeFrame) return true;
+    const char* realm = vanquyen::realmName(state_.realm);
+    const int realmWidth = renderer.getTextWidth(LEXENDDECA_16_FONT_ID, realm, EpdFontFamily::BOLD);
+    int y = bandTop + 12;
+    renderer.drawText(LEXENDDECA_16_FONT_ID, (screenWidth - realmWidth) / 2, y, realm, true, EpdFontFamily::BOLD);
+    y += renderer.getLineHeight(LEXENDDECA_16_FONT_ID) + 6;
+    drawLines(UI_12_FONT_ID, 16, y, screenWidth - 32, message_.c_str(), 2);
+    drawHints();
+    return true;
+  };
+  if (!renderImageViewerGrayscale(renderer, drawFrame)) {
+    LOG_ERR("VQART", "Could not draw %s", artPath);
+    renderer.setRenderMode(GfxRenderer::BW);
+    return false;
+  }
+  return true;
+}
+
 void VanQuyenActivity::render(RenderLock&&) {
   char path[48];
   const bool art = caveArtPath(renderer, path, sizeof(path));
+  if (art && !message_.empty() && !error_) {
+    char storm[48];
+    if (artPath(renderer, "dot-pha", storm, sizeof(storm)) && renderBreakthrough(storm)) return;
+  }
   if (art && page_ == Page::Details) {
     renderDetails();
     return;
   }
-  if (art && renderCave(path)) return;
+  // While the thiên kiếp trial runs (or is passed), the cave gives way to the storm.
+  char storm[48];
+  const bool trial = !fresh_ && !error_ && message_.empty() && state_.realm < vanquyen::LAST_REALM &&
+                     vanquyen::trialOpen(state_) && artPath(renderer, "thien-kiep", storm, sizeof(storm));
+  if (art && renderCave(trial ? storm : path)) return;
   const bool clearGray = artShown_;  // leaving the gray art for the text page
   artShown_ = false;
   renderText(clearGray);

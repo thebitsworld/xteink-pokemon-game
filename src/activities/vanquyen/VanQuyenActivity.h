@@ -41,6 +41,8 @@ class VanQuyenActivity final : public Activity {
   void renderDetails();
   // False when the art is missing or unreadable: render() then uses the text page.
   bool renderCave(const char* artPath);
+  // The breakthrough screen (the whole storm); false without its art.
+  bool renderBreakthrough(const char* artPath);
 
   vanquyen::State state_{};
   bool fresh_ = false;

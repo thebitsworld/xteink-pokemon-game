@@ -10,6 +10,11 @@ those into the 2-bit BMPs the firmware draws, under <out>/vanquyen/:
                          composited (the renderer leaves white pixels
                          transparent, so a sprite cannot cover the background
                          on the device)
+  thien-kiep-<width>.bmp Động phủ while the thiên kiếp trial runs: the same
+                         size, a window of the storm around the cultivator
+  dot-pha-<width>.bmp    the breakthrough screen: the whole storm, its bottom
+                         band left white for the text (gray planes must stay
+                         white under it)
 
 <width> is the portrait screen width: 480 (X4 Pro, X4) and 528 (X3). The
 firmware picks the file matching its screen, and falls back to the text-only
@@ -33,6 +38,11 @@ DEVICES = (("x4pro", 480, 800), ("x3", 528, 792))
 ART_SHARE = 0.6
 # Background rows skipped above the art: the cave mouth starts a little lower.
 BG_TOP = 40
+# The storm's window starts at this share of the height: the cultivator stands
+# in the lower middle of the picture.
+STORM_TOP = 0.29
+# Share of the screen height kept white at the bottom of the breakthrough screen.
+BAND_SHARE = 0.24
 
 
 def read_ixi(path):
@@ -101,6 +111,27 @@ def dong_phu(build, device, width, height):
     return rows
 
 
+def storm(build, device, width, height):
+    bg_w, bg_h, bpp, bg, _ = read_ixi(os.path.join(build, "thien-kiep", f"{device}-portrait-2bit.ixi"))
+    if bpp != 2 or bg_w != width or bg_h != height:
+        sys.exit(f"thien-kiep {device}: expected a 2-bit {width}x{height} background")
+    return bg
+
+
+def thien_kiep(bg, height):
+    art_h = int(height * ART_SHARE)
+    top = int(height * STORM_TOP)
+    return [list(bg[top + y]) for y in range(art_h)]
+
+
+def dot_pha(bg, width, height):
+    band = int(height * BAND_SHARE)
+    rows = [list(row) for row in bg[:height - band]]
+    rows[-2:] = [[0] * width, [0] * width]  # a line over the band
+    rows += [[3] * width for _ in range(band)]
+    return rows
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--build", required=True, help="inkdex assets/game/build folder")
@@ -110,6 +141,11 @@ def main():
         path = os.path.join(args.out, "vanquyen", f"dong-phu-{width}.bmp")
         write_bmp2(path, dong_phu(args.build, device, width, height))
         print(f"wrote {path}")
+        bg = storm(args.build, device, width, height)
+        for name, rows in (("thien-kiep", thien_kiep(bg, height)), ("dot-pha", dot_pha(bg, width, height))):
+            path = os.path.join(args.out, "vanquyen", f"{name}-{width}.bmp")
+            write_bmp2(path, rows)
+            print(f"wrote {path}")
 
 
 if __name__ == "__main__":
