@@ -207,7 +207,7 @@ bool PlusBatteryActivity::refresh(const pb::Reading& r) {
   }
   add(tr(STR_BAT_LEVEL), levelValue, levelSubtitle);
   if (sinceValue[0]) {
-    add(tr(summary.fromCharge ? STR_BAT_SINCE_CHARGE : STR_BAT_SINCE_START), sinceValue, sinceSubtitle);
+    add(summary.fromCharge ? tr(STR_BAT_SINCE_CHARGE) : tr(STR_BAT_SINCE_START), sinceValue, sinceSubtitle);
     add(tr(STR_BAT_SCREEN_ON), onValue, onSubtitle);
   }
 
@@ -399,10 +399,10 @@ void PlusBatteryActivity::drawChart(const int top) const {
     const int y = yOf(l);
     if (k != bh::Kind::Off && plotBottom > y) {
       renderer.fillRectDither(left + x, y, 1, plotBottom - y,
-                              k == bh::Kind::Charging ? GfxRenderer::DarkGray : GfxRenderer::LightGray);
+                              k == bh::Kind::Charging ? Color::DarkGray : Color::LightGray);
     }
     if (k == bh::Kind::ScreenOn) renderer.fillRect(left + x, stripTop, 1, stripH, true);
-    if (k == bh::Kind::Charging) renderer.fillRectDither(left + x, stripTop, 1, stripH, GfxRenderer::DarkGray);
+    if (k == bh::Kind::Charging) renderer.fillRectDither(left + x, stripTop, 1, stripH, Color::DarkGray);
   }
   // The level line, 3 px; dotted (every other 6 px) while off.
   for (int x = 1; x < width; ++x) {
