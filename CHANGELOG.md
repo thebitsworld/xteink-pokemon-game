@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Added
+
+- Metalio Plus: the **Battery** page has a **Capacity learning** row: whether the discharge under way will let the battery chip relearn its real full capacity (shown in the Health row) - it needs a discharge from full down to about 7% without charging, drawing at least about 176 mA at the end (read from the chip, nothing written to it).
+
 ### Fixed
 
 - Metalio Plus: **the sleep screen no longer keeps a ghost of the screen before it.** Going to sleep now clears the panel to white first (a short black/white flash), draws the sleep picture from white, and waits a second before the standby or the power-off.

@@ -187,9 +187,10 @@ bool PlusBatteryActivity::refresh(const pb::Reading& r) {
   // Keep the old texts to tell whether a repaint is needed (an e-ink refresh every few seconds only on a change).
   char before[sizeof(levelValue) + sizeof(levelSubtitle) + sizeof(stateSubtitle) + sizeof(voltageValue) +
               sizeof(currentValue) + sizeof(tempValue) + sizeof(healthValue) + sizeof(healthSubtitle) +
-              sizeof(cyclesValue) + sizeof(timeValue) + 8];
-  std::snprintf(before, sizeof(before), "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%d", levelValue, levelSubtitle, stateSubtitle,
-                voltageValue, currentValue, tempValue, healthValue, healthSubtitle, cyclesValue, timeValue, rowCount);
+              sizeof(cyclesValue) + sizeof(timeValue) + sizeof(learnSubtitle) + 64];
+  std::snprintf(before, sizeof(before), "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%d", levelValue, levelSubtitle, stateSubtitle,
+                voltageValue, currentValue, tempValue, healthValue, healthSubtitle, cyclesValue, timeValue,
+                learnValue ? learnValue : "", learnSubtitle, rowCount);
 
   const pb::Charge charge = pb::chargeState(r);
   rowCount = 0;
@@ -270,6 +271,37 @@ bool PlusBatteryActivity::refresh(const pb::Reading& r) {
     healthValue[0] = healthSubtitle[0] = '\0';
   }
 
+  // Capacity learning: whether the discharge under way will let the gauge relearn its full capacity (the health row).
+  learnValue = nullptr;
+  learnSubtitle[0] = '\0';
+  const unsigned minMa = pb::learningMinCurrentMa(r.designKnown && r.designMah ? r.designMah : 1871);
+  switch (pb::learningState(r, charge == pb::Charge::Charging || charge == pb::Charge::Full ||
+                                   charge == pb::Charge::NotCharging)) {
+    case pb::Learning::ConfigMode:
+      learnValue = tr(STR_BAT_LEARN_CONFIG);
+      std::snprintf(learnSubtitle, sizeof(learnSubtitle), "%s", tr(STR_BAT_LEARN_CONFIG_HINT));
+      break;
+    case pb::Learning::Charging:
+      learnValue = tr(STR_BAT_LEARN_CHARGING);
+      std::snprintf(learnSubtitle, sizeof(learnSubtitle), "%s", tr(STR_BAT_LEARN_CHARGING_HINT));
+      break;
+    case pb::Learning::Qualified:
+      learnValue = tr(STR_BAT_LEARN_OK);
+      std::snprintf(learnSubtitle, sizeof(learnSubtitle), tr(STR_BAT_LEARN_OK_HINT), minMa);
+      break;
+    case pb::Learning::AtEdv2:
+      learnValue = tr(STR_BAT_LEARN_EDV2);
+      std::snprintf(learnSubtitle, sizeof(learnSubtitle), tr(STR_BAT_LEARN_EDV2_HINT), minMa);
+      break;
+    case pb::Learning::NotQualified:
+      learnValue = tr(STR_BAT_LEARN_NO);
+      std::snprintf(learnSubtitle, sizeof(learnSubtitle), "%s", tr(STR_BAT_LEARN_NO_HINT));
+      break;
+    default:
+      break;
+  }
+  if (learnValue) add(tr(STR_BAT_LEARN), learnValue, learnSubtitle);
+
   if (r.cyclesKnown) {
     std::snprintf(cyclesValue, sizeof(cyclesValue), "%u", static_cast<unsigned>(r.cycles));
     add(tr(STR_BAT_CYCLES), cyclesValue, nullptr);
@@ -288,8 +320,9 @@ bool PlusBatteryActivity::refresh(const pb::Reading& r) {
   }
 
   char after[sizeof(before)];
-  std::snprintf(after, sizeof(after), "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%d", levelValue, levelSubtitle, stateSubtitle,
-                voltageValue, currentValue, tempValue, healthValue, healthSubtitle, cyclesValue, timeValue, rowCount);
+  std::snprintf(after, sizeof(after), "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%d", levelValue, levelSubtitle, stateSubtitle,
+                voltageValue, currentValue, tempValue, healthValue, healthSubtitle, cyclesValue, timeValue,
+                learnValue ? learnValue : "", learnSubtitle, rowCount);
   return std::strcmp(before, after) != 0;
 }
 

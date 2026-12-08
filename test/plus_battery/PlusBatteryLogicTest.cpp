@@ -139,3 +139,20 @@ TEST(PlusBatteryLogic, DisplayPercentPrefersGauge) {
   EXPECT_FALSE(pb::displayPercent(false, 0, false, 0, p));
   EXPECT_FALSE(pb::displayPercent(false, 0, true, 120, p));
 }
+
+TEST(PlusBatteryLogic, LearningFromOperationStatus) {
+  pb::Reading r;
+  EXPECT_EQ(pb::learningState(r, false), pb::Learning::Unknown);
+  r.opKnown = true;
+  r.opStatus = 0x0006;  // sealed, nothing else
+  EXPECT_EQ(pb::learningState(r, false), pb::Learning::NotQualified);
+  r.opStatus = 0x0016;  // VDQ
+  EXPECT_EQ(pb::learningState(r, false), pb::Learning::Qualified);
+  EXPECT_EQ(pb::learningState(r, true), pb::Learning::Charging);
+  r.opStatus = 0x001E;  // VDQ + EDV2
+  EXPECT_EQ(pb::learningState(r, false), pb::Learning::AtEdv2);
+  r.opStatus = 0x0416;  // CONFIG UPDATE wins
+  EXPECT_EQ(pb::learningState(r, false), pb::Learning::ConfigMode);
+  EXPECT_EQ(pb::learningMinCurrentMa(1871), 176);
+  EXPECT_EQ(pb::learningMinCurrentMa(3000), 282);
+}

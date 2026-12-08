@@ -169,6 +169,12 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     nháy đen/trắng), vẽ ảnh từ nền trắng bằng GC16, chờ 1 giây rồi mới vào chờ / tắt (`epdiyLcdWhiteFirstNext`,
     `plus_clean::whiteBeforeNextClean` trong SleepActivity). Chờ chủ xem trên máy: hết bóng chưa, nháy có khó chịu không.
 
+118. (máy) **Học dung lượng pin** (2026-12-08, Plus): trang Pin có dòng "Học dung lượng" đọc cờ VDQ / EDV2 / CFGUPDATE
+    của OperationStatus (0x3A, chỉ đọc; TI SLUUBD4A 1.1.3, 2.27). Chip đang ở cấu hình mặc định TI (Tenor chỉ ghi
+    Design / Learned FCC 1871 khi chip mang 3000 mặc định), EDV2 tự bù (mặc định 3501 mV cố định), nên lần xả chỉ được
+    tính khi xả từ đầy tới EDV2 (~7%) không sạc, và dòng lúc chạm EDV2 >= 3C/32 ~176 mA (bật đèn nền / Wi-Fi lúc cuối).
+    Chờ chủ thử một chu kỳ: dòng có giữ "Đủ chuẩn" tới cuối không, Tình trạng pin có đổi khỏi 1871/1871 không.
+
 ## D. Plus: phần cứng, độ bền
 
 19. [lớn] **Game Boy trên Plus**: quét xung từng điểm ảnh (~30 lần/s ước tính).

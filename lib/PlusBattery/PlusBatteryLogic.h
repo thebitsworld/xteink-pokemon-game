@@ -23,11 +23,17 @@ constexpr uint8_t BQ_TIME_TO_FULL = 0x18;      // minutes, 0xFFFF = not charging
 constexpr uint8_t BQ_CYCLE_COUNT = 0x2A;
 constexpr uint8_t BQ_STATE_OF_CHARGE = 0x2C;   // percent
 constexpr uint8_t BQ_DESIGN_CAPACITY = 0x3C;   // mAh
+constexpr uint8_t BQ_OPERATION_STATUS = 0x3A;  // flags below; a standard command, answers while sealed
 
 constexpr uint16_t BQ_STATUS_DSG = 1u << 0;    // discharging
 constexpr uint16_t BQ_STATUS_FC = 1u << 9;     // full charge detected
 constexpr uint16_t BQ_STATUS_FD = 1u << 15;    // full discharge detected
 constexpr uint16_t BQ_TIME_NONE = 0xFFFF;
+// OperationStatus() (SLUUBD4A 2.27): EDV2 = the cell is below the EDV2 threshold (near empty); VDQ = this discharge
+// qualifies for a FullChargeCapacity update (1.1.3); CFGUPDATE = CONFIG UPDATE mode, gauging suspended.
+constexpr uint16_t BQ_OP_EDV2 = 1u << 3;
+constexpr uint16_t BQ_OP_VDQ = 1u << 4;
+constexpr uint16_t BQ_OP_CFGUPDATE = 1u << 10;
 
 // Current() dead band, as the vendor firmware and MetalioPlusLogic.h (GAUGE_CURRENT_DEADBAND_MA): +-5 mA is noise.
 constexpr int16_t CURRENT_DEADBAND_MA = 5;
@@ -80,6 +86,8 @@ struct Reading {
   uint16_t ttfMin = BQ_TIME_NONE;
   bool chargerKnown = false;
   uint8_t status1 = 0;
+  bool opKnown = false;
+  uint16_t opStatus = 0;
 };
 
 enum class Charge : uint8_t {
@@ -127,6 +135,32 @@ constexpr bool healthPercent(const Reading& r, uint16_t& out) {
 }
 
 constexpr bool timeKnown(uint16_t minutes) { return minutes != BQ_TIME_NONE && minutes != 0; }
+
+// Capacity learning (CEDV, SLUUBD4A 1.1.3): the gauge relearns FullChargeCapacity after a "qualified discharge" - from
+// full (RemainingCapacity >= FCC - Near Full) down to the EDV2 voltage (about 7% left) with no charge of 10 mAh or
+// more on the way, no more than 256 mAh of estimated self-discharge, and a current of at least 3C/32 when EDV2 is
+// reached. OperationStatus()[VDQ] is set while the discharge under way still qualifies.
+enum class Learning : uint8_t {
+  Unknown,       // OperationStatus did not answer
+  ConfigMode,    // CONFIG UPDATE: the gauge is not gauging at all
+  Charging,      // a charge clears VDQ; the next discharge from full starts a new chance
+  Qualified,     // this discharge counts so far
+  AtEdv2,        // qualified and down at EDV2: the update is due now (if the current was high enough)
+  NotQualified,  // this discharge no longer counts (did not start from full, or a charge / long rest broke it)
+};
+
+constexpr Learning learningState(const Reading& r, bool charging) {
+  if (!r.opKnown) return Learning::Unknown;
+  if ((r.opStatus & BQ_OP_CFGUPDATE) != 0) return Learning::ConfigMode;
+  if (charging) return Learning::Charging;
+  if ((r.opStatus & BQ_OP_VDQ) == 0) return Learning::NotQualified;
+  return (r.opStatus & BQ_OP_EDV2) != 0 ? Learning::AtEdv2 : Learning::Qualified;
+}
+
+// The least discharge current at EDV2 for the update (3C/32, C = DesignCapacity): about 175 mA for 1,871 mAh.
+constexpr uint16_t learningMinCurrentMa(uint16_t designMah) {
+  return static_cast<uint16_t>((static_cast<uint32_t>(designMah) * 3u + 31u) / 32u);
+}
 
 // The old estimate, from the voltage alone, as the vendor firmware draws it (inkdesk-metalio bq27220_gauge.cc
 // VoltageToPercent): on battery, its measured discharge of the 2,000 mAh cell (about 1 A down to 3.3 V, 1,870.7 mAh,
