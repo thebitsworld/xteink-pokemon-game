@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "activities/util/ImageViewerGrayscale.h"
 #include "components/TouchHeaderBackButton.h"
@@ -56,22 +57,38 @@ void drawBar(const GfxRenderer& renderer, const int x, const int y, const int wi
 // (BAND_SHARE in scripts/generate_vanquyen_art.py).
 constexpr int BAND_PERCENT = 24;
 
-// One of the art files for this screen, or false (landscape, or not on the SD
-// card). See scripts/generate_vanquyen_art.py.
+// Landscape Động phủ: the art's share of the screen width (LAND_ART_SHARE in
+// scripts/generate_vanquyen_art.py), the figures on the right.
+constexpr int LAND_ART_PERCENT = 59;
+
+bool isLandscape(const GfxRenderer& renderer) { return renderer.getScreenWidth() > renderer.getScreenHeight(); }
+
+// One of the art files for this screen, or false (not on the SD card). Files
+// are named by the portrait width (the short side) in both orientations. See
+// scripts/generate_vanquyen_art.py.
 bool artPath(const GfxRenderer& renderer, const char* name, char* out, const size_t size) {
-  if (renderer.getScreenWidth() >= renderer.getScreenHeight()) return false;
-  std::snprintf(out, size, "/vanquyen/%s-%d.bmp", name, renderer.getScreenWidth());
+  std::snprintf(out, size, "/vanquyen/%s-%d.bmp", name,
+                std::min(renderer.getScreenWidth(), renderer.getScreenHeight()));
   return Storage.exists(out);
+}
+
+// A background (dong-phu, thien-kiep, dot-pha): in landscape its "-ngang" file.
+bool backgroundPath(const GfxRenderer& renderer, const char* name, char* out, const size_t size) {
+  char full[32];
+  std::snprintf(full, sizeof(full), "%s%s", name, isLandscape(renderer) ? "-ngang" : "");
+  return artPath(renderer, full, out, size);
 }
 
 // Động phủ's art: its pages exist only with it.
 bool caveArtPath(const GfxRenderer& renderer, char* out, const size_t size) {
-  return artPath(renderer, "dong-phu", out, size);
+  return backgroundPath(renderer, "dong-phu", out, size);
 }
 
 // Draws a 2-bit art file at (left, top), `shown` rows of it (trimmed evenly at
-// the top and bottom when the file is taller). Returns false when unreadable.
-bool drawArt(GfxRenderer& renderer, const char* path, const int top, const int maxRows, int& shownRows) {
+// the top and bottom when the file is taller), centred when left < 0. Returns
+// false when unreadable.
+bool drawArt(GfxRenderer& renderer, const char* path, const int top, const int maxRows, int& shownRows,
+             const int artLeft = -1) {
   FsFile file;
   if (!Storage.openFileForRead("VQART", path, file)) return false;
   Bitmap bitmap(file, true, imageToneProfile(renderer.supportsAbsoluteGrayscale()));
@@ -80,7 +97,7 @@ bool drawArt(GfxRenderer& renderer, const char* path, const int top, const int m
     const int screenWidth = renderer.getScreenWidth();
     const int shown = std::min(bitmap.getHeight(), maxRows);
     const float cropY = 1.0f - static_cast<float>(shown) / static_cast<float>(bitmap.getHeight());
-    const int left = std::max(0, (screenWidth - bitmap.getWidth()) / 2);
+    const int left = artLeft >= 0 ? artLeft : std::max(0, (screenWidth - bitmap.getWidth()) / 2);
     shownRows = shown;
     ok = renderer.drawBitmap(bitmap, left, top, 0, 0, 0.0f, cropY);
     if (ok && renderer.getRenderMode() == GfxRenderer::BW) {
@@ -202,6 +219,41 @@ void VanQuyenActivity::onExit() {
     renderer.displayBuffer(HalDisplay::HALF_REFRESH);
     artShown_ = false;
   }
+  // The screens around the game (and the sleep screen) are portrait.
+  renderer.setOrientation(GfxRenderer::Orientation::Portrait);
+}
+
+uint8_t VanQuyenActivity::wantedOrientation() const {
+  const uint8_t reader = SETTINGS.orientation;
+  const bool readerLandscape =
+      reader == CrossPointSettings::LANDSCAPE_CW || reader == CrossPointSettings::LANDSCAPE_CCW;
+  switch (SETTINGS.vanQuyenOrientation) {
+    case 1:
+      return CrossPointSettings::PORTRAIT;
+    case 2:  // the reader's landscape side when it reads in landscape
+      return readerLandscape ? reader : static_cast<uint8_t>(CrossPointSettings::LANDSCAPE_CW);
+    default:
+      if (sensorOrientation_ >= 0) return static_cast<uint8_t>(sensorOrientation_);
+      return reader < CrossPointSettings::ORIENTATION_COUNT ? reader
+                                                            : static_cast<uint8_t>(CrossPointSettings::PORTRAIT);
+  }
+}
+
+bool VanQuyenActivity::landscape() const { return isLandscape(renderer); }
+
+// Auto: the tilt sensor (where it turns screens other than a reader) turns the game.
+bool VanQuyenActivity::handleAutoOrientation(const uint8_t orientation) {
+  if (SETTINGS.vanQuyenOrientation != 0 || orientation > CrossPointSettings::LANDSCAPE_CCW ||
+      orientation == wantedOrientation()) {
+    return false;
+  }
+  sensorOrientation_ = orientation;
+  requestUpdate();
+  return true;
+}
+
+int VanQuyenActivity::autoRotateFrom() const {
+  return SETTINGS.vanQuyenOrientation == 0 ? wantedOrientation() : -1;
 }
 
 void VanQuyenActivity::reload() {
@@ -339,8 +391,7 @@ int VanQuyenActivity::drawStage(const int x, const int top, const int width, con
   char stage[32];
   vanquyen::subStageName(state_.realm, vanquyen::subStage(state_), stage, sizeof(stage));
   std::snprintf(line, sizeof(line), stage[0] ? "%s · %s" : "%s", vanquyen::realmName(state_.realm), stage);
-  renderer.drawText(NOTOSANS_16_FONT_ID, x, y, line, true, EpdFontFamily::BOLD);
-  y += renderer.getLineHeight(NOTOSANS_16_FONT_ID) + (compact ? 6 : GAP);
+  y += drawLines(NOTOSANS_16_FONT_ID, x, y, width, line, 2, true) + (compact ? 6 : GAP);
 
   formatNumber(state_.linhKhi, number, sizeof(number));
   std::snprintf(line, sizeof(line), "%s: %s", tr(STR_VQ_LINH_KHI), number);
@@ -351,12 +402,19 @@ int VanQuyenActivity::drawStage(const int x, const int top, const int width, con
   formatNumber(done, number, sizeof(number));
   formatNumber(size, number2, sizeof(number2));
   if (compact) {
+    // The progress right of linh khí, or under it when the column is too narrow.
+    const int linhKhiWidth = renderer.getTextWidth(UI_12_FONT_ID, line, EpdFontFamily::BOLD);
+    y += renderer.getLineHeight(UI_12_FONT_ID) + 2;
     if (hasNext) {
       std::snprintf(line, sizeof(line), "%s / %s", number, number2);
       const int textWidth = renderer.getTextWidth(SMALL_FONT_ID, line);
-      renderer.drawText(SMALL_FONT_ID, x + width - textWidth, y + 2, line, true);
+      if (linhKhiWidth + 12 + textWidth <= width) {
+        renderer.drawText(SMALL_FONT_ID, x + width - textWidth, y - renderer.getLineHeight(UI_12_FONT_ID), line, true);
+      } else {
+        renderer.drawText(SMALL_FONT_ID, x + width - textWidth, y, line, true);
+        y += renderer.getLineHeight(SMALL_FONT_ID) + 2;
+      }
     }
-    y += renderer.getLineHeight(UI_12_FONT_ID) + 2;
   } else {
     y += renderer.getLineHeight(UI_12_FONT_ID) + 6;
     if (hasNext) {
@@ -547,10 +605,15 @@ void VanQuyenActivity::renderDetails() {
   renderer.clearScreen();
   drawHeader(tr(STR_VQ_PAGE_DETAILS));
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  const int x = safe.x + 20;
-  const int width = safe.width - 40;
+  int x = safe.x + 20;
+  int width = safe.width - 40;
   int y = TouchHeaderBackButton::contentTop(renderer, mappedInput) +
           UITheme::getInstance().getMetrics().verticalSpacing + 8;
+  // Landscape: the reading on the left, linh căn and công pháp on the right.
+  const bool land = landscape();
+  const int top = y;
+  const int fullWidth = width;
+  if (land) width = (fullWidth - 2 * GAP) / 2;
   char line[96];
   renderer.drawText(UI_12_FONT_ID, x, y, tr(STR_VQ_RHYTHM), true, EpdFontFamily::BOLD);
   y += renderer.getLineHeight(UI_12_FONT_ID) + 4;
@@ -564,7 +627,13 @@ void VanQuyenActivity::renderDetails() {
     renderer.drawText(SMALL_FONT_ID, x, y, line, true, EpdFontFamily::BOLD);
     y += renderer.getLineHeight(SMALL_FONT_ID);
   }
-  y += GAP;
+  if (land) {
+    x += width + 2 * GAP;
+    width = fullWidth - width - 2 * GAP;
+    y = top;
+  } else {
+    y += GAP;
+  }
   y += drawRoots(x, y, width) + GAP;
   renderer.drawText(UI_12_FONT_ID, x, y, tr(STR_VQ_CONG_PHAP_TITLE), true, EpdFontFamily::BOLD);
   y += renderer.getLineHeight(UI_12_FONT_ID) + 4;
@@ -587,23 +656,32 @@ bool VanQuyenActivity::renderCave(const char* artPath) {
   const int artTop = header.y + header.height;
   const int screenWidth = renderer.getScreenWidth();
   const int panelBottom = renderer.getScreenHeight() - UITheme::getInstance().getMetrics().buttonHintsHeight - 4;
-  const int artHeight = std::max(0, panelBottom - artTop - MIN_PANEL_HEIGHT);
-  const int x = 16;
-  const int width = screenWidth - 32;
+  // Landscape: the art on the left, the figures on its right (the panel).
+  const bool land = landscape();
+  const int artWidth = land ? screenWidth * LAND_ART_PERCENT / 100 : screenWidth;
+  const int artHeight = std::max(0, panelBottom - artTop - (land ? 0 : MIN_PANEL_HEIGHT));
+  const int x = land ? artWidth + 16 : 16;
+  const int width = land ? screenWidth - artWidth - 32 : screenWidth - 32;
   artShown_ = true;
 
   int panelTop = artTop + artHeight;
   const auto drawFrame = [&](bool /*grayscale*/, const bool completeFrame) {
     // The art is made to fit (scripts/generate_vanquyen_art.py).
     int shown = artHeight;
-    if (!drawArt(renderer, artPath, artTop, artHeight, shown)) return false;
-    panelTop = artTop + shown;
+    if (!drawArt(renderer, artPath, artTop, artHeight, shown, land ? 0 : -1)) return false;
+    panelTop = land ? artTop : artTop + shown;
     if (!completeFrame) return true;
     // Panel and chrome: drawn on the B/W page (and the planes when the panel is absolute).
-    renderer.fillRect(0, panelTop, screenWidth, renderer.getScreenHeight() - panelTop, false);
-    renderer.drawLine(0, panelTop, screenWidth, panelTop, 2, true);
+    if (land) {
+      renderer.fillRect(artWidth, artTop, screenWidth - artWidth, renderer.getScreenHeight() - artTop, false);
+      renderer.fillRect(0, artTop + shown, artWidth, renderer.getScreenHeight() - artTop - shown, false);
+      renderer.drawLine(artWidth, artTop, artWidth, artTop + shown, 2, true);
+    } else {
+      renderer.fillRect(0, panelTop, screenWidth, renderer.getScreenHeight() - panelTop, false);
+      renderer.drawLine(0, panelTop, screenWidth, panelTop, 2, true);
+    }
     drawHeader(tr(STR_VANQUYEN));
-    int y = panelTop + 8;
+    int y = panelTop + (land ? 14 : 8);
     if (error_) {
       drawLines(UI_12_FONT_ID, x, y, width, tr(STR_VQ_SAVE_ERROR), 4);
     } else if (!message_.empty()) {
@@ -618,11 +696,10 @@ bool VanQuyenActivity::renderCave(const char* artPath) {
       } else {
         std::snprintf(line, sizeof(line), "%s: %u", tr(STR_VQ_BOOKS_DONE), static_cast<unsigned>(state_.booksFinished));
       }
-      renderer.drawText(SMALL_FONT_ID, x, y, line, true);
-      y += renderer.getLineHeight(SMALL_FONT_ID) + 2;
+      y += drawLines(SMALL_FONT_ID, x, y, width, line, land ? 2 : 1) + 2;
       const int congPhap = drawCongPhap(x, y, width);
       y += congPhap + (congPhap > 0 ? 6 : 4);
-      drawGoal(x, y, width, 3, SMALL_FONT_ID);
+      drawGoal(x, y, width, land ? 5 : 3, SMALL_FONT_ID);
     }
     drawHints();
     return true;
@@ -667,15 +744,27 @@ bool VanQuyenActivity::renderBreakthrough(const char* artPath) {
 bool VanQuyenActivity::renderHatch(const char* artPath) {
   const int screenWidth = renderer.getScreenWidth();
   const int titleTop = 48;
-  const int spriteTop = titleTop + renderer.getLineHeight(NOTOSANS_16_FONT_ID) + 24;
+  // Landscape: the beast on the left half, the words on the right.
+  const bool land = landscape();
+  const int half = screenWidth / 2;
+  const int spriteTop = land ? std::max(titleTop, (renderer.getScreenHeight() - SPRITE_LARGE) / 2)
+                             : titleTop + renderer.getLineHeight(NOTOSANS_16_FONT_ID) + 24;
+  const int spriteLeft = land ? (half - SPRITE_LARGE) / 2 : (screenWidth - SPRITE_LARGE) / 2;
   artShown_ = true;
   const auto drawFrame = [&](bool /*grayscale*/, const bool completeFrame) {
-    if (!drawSprite(renderer, artPath, (screenWidth - SPRITE_LARGE) / 2, spriteTop)) return false;
+    if (!drawSprite(renderer, artPath, spriteLeft, spriteTop)) return false;
     if (!completeFrame) return true;
     const char* title = messageTitle_.c_str();
     const int titleWidth = renderer.getTextWidth(NOTOSANS_16_FONT_ID, title, EpdFontFamily::BOLD);
-    renderer.drawText(NOTOSANS_16_FONT_ID, (screenWidth - titleWidth) / 2, titleTop, title, true, EpdFontFamily::BOLD);
-    drawLines(UI_12_FONT_ID, 24, spriteTop + SPRITE_LARGE + 24, screenWidth - 48, message_.c_str(), 6);
+    if (land) {
+      renderer.drawText(NOTOSANS_16_FONT_ID, half, spriteTop, title, true, EpdFontFamily::BOLD);
+      drawLines(UI_12_FONT_ID, half, spriteTop + renderer.getLineHeight(NOTOSANS_16_FONT_ID) + 16,
+                screenWidth - half - 24, message_.c_str(), 8);
+    } else {
+      renderer.drawText(NOTOSANS_16_FONT_ID, (screenWidth - titleWidth) / 2, titleTop, title, true,
+                        EpdFontFamily::BOLD);
+      drawLines(UI_12_FONT_ID, 24, spriteTop + SPRITE_LARGE + 24, screenWidth - 48, message_.c_str(), 6);
+    }
     drawHints();
     return true;
   };
@@ -689,6 +778,24 @@ bool VanQuyenActivity::renderHatch(const char* artPath) {
 }
 
 void VanQuyenActivity::render(RenderLock&&) {
+  GfxRenderer::Orientation want = GfxRenderer::Orientation::Portrait;
+  switch (wantedOrientation()) {
+    case CrossPointSettings::LANDSCAPE_CW:
+      want = GfxRenderer::Orientation::LandscapeClockwise;
+      break;
+    case CrossPointSettings::INVERTED:
+      want = GfxRenderer::Orientation::PortraitInverted;
+      break;
+    case CrossPointSettings::LANDSCAPE_CCW:
+      want = GfxRenderer::Orientation::LandscapeCounterClockwise;
+      break;
+    default:
+      break;
+  }
+  if (renderer.getOrientation() != want) {
+    renderer.setOrientation(want);
+    grayShown_ = true;  // a turned screen: the next B/W frame half-refreshes
+  }
   if (battling_) {
     renderBattle();
     return;
@@ -705,7 +812,7 @@ void VanQuyenActivity::render(RenderLock&&) {
   const bool art = caveArtPath(renderer, path, sizeof(path));
   if (art && !message_.empty() && !error_ && stormMessage_) {
     char storm[48];
-    if (artPath(renderer, "dot-pha", storm, sizeof(storm)) && renderBreakthrough(storm)) return;
+    if (backgroundPath(renderer, "dot-pha", storm, sizeof(storm)) && renderBreakthrough(storm)) return;
   }
   if (!message_.empty() && !error_ && clearNewOnOk_ && hatchBeast_ >= 0 && hatchBeast_ < state_.beastCount) {
     char hatch[64];
@@ -718,7 +825,7 @@ void VanQuyenActivity::render(RenderLock&&) {
   // While the thiên kiếp trial runs (or is passed), the cave gives way to the storm.
   char storm[48];
   const bool trial = !fresh_ && !error_ && message_.empty() && state_.realm < vanquyen::LAST_REALM &&
-                     vanquyen::trialOpen(state_) && artPath(renderer, "thien-kiep", storm, sizeof(storm));
+                     vanquyen::trialOpen(state_) && backgroundPath(renderer, "thien-kiep", storm, sizeof(storm));
   if (art && renderCave(trial ? storm : path)) return;
   const bool clearGray = artShown_;  // leaving the gray art for the text page
   artShown_ = false;
@@ -1219,8 +1326,8 @@ void VanQuyenActivity::renderBeasts() {
   }
   drawHeader(title);
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  const int x = safe.x + 20;
-  const int width = safe.width - 40;
+  int x = safe.x + 20;
+  int width = safe.width - 40;
   int y = TouchHeaderBackButton::contentTop(renderer, mappedInput) +
           UITheme::getInstance().getMetrics().verticalSpacing + 8;
   const int small = renderer.getLineHeight(SMALL_FONT_ID) + 3;
@@ -1229,23 +1336,40 @@ void VanQuyenActivity::renderBeasts() {
   // the beast large in its menu, the egg in the egg and slot menus.
   char art[64];
   const int screenWidth = renderer.getScreenWidth();
+  // Landscape: the art takes a column on the left, the rest moves to its right.
+  const bool land = landscape();
+  const int top = y;
+  const auto artColumn = [&](const int columnWidth) {
+    x += columnWidth + GAP;
+    width -= columnWidth + GAP;
+    y = top;
+  };
   if (view_ == BeastView::Main) {
     const vanquyen::Beast* guard = vanquyen::hoPhapBeast(state_);
+    const int column = SPRITE_SMALL + 72;
     if (guard != nullptr && beastArtPath(renderer, *guard, "-nho1b", art, sizeof(art)) &&
-        drawSprite(renderer, art, x, y)) {
-      const int textX = x + SPRITE_SMALL + GAP;
-      const int textWidth = width - SPRITE_SMALL - GAP;
-      int textY = y + 6;
+        drawSprite(renderer, art, land ? x + (column - SPRITE_SMALL) / 2 : x, y)) {
+      const int textX = land ? x : x + SPRITE_SMALL + GAP;
+      const int textWidth = land ? column : width - SPRITE_SMALL - GAP;
+      int textY = land ? y + SPRITE_SMALL + 6 : y + 6;
       textY += drawLines(UI_12_FONT_ID, textX, textY, textWidth, tr(STR_VQ_HO_PHAP), 1, true) + 4;
       textY += drawLines(SMALL_FONT_ID, textX, textY, textWidth, beastTitle(*guard).c_str(), 2) + 2;
       drawLines(SMALL_FONT_ID, textX, textY, textWidth,
-                beastSubtitle(state_, static_cast<uint8_t>(guard - state_.beasts)).c_str(), 3);
-      y += SPRITE_SMALL + 8;
+                beastSubtitle(state_, static_cast<uint8_t>(guard - state_.beasts)).c_str(), land ? 5 : 3);
+      if (land) {
+        artColumn(column);
+      } else {
+        y += SPRITE_SMALL + 8;
+      }
     }
   } else if (view_ == BeastView::BeastMenu) {
     if (viewArg_ < state_.beastCount && beastArtPath(renderer, state_.beasts[viewArg_], "-1b", art, sizeof(art)) &&
-        drawSprite(renderer, art, (screenWidth - SPRITE_LARGE) / 2, y - 8)) {
-      y += SPRITE_LARGE - 8;
+        drawSprite(renderer, art, land ? x : (screenWidth - SPRITE_LARGE) / 2, y - 8)) {
+      if (land) {
+        artColumn(SPRITE_LARGE);
+      } else {
+        y += SPRITE_LARGE - 8;
+      }
     }
   } else if (view_ == BeastView::EggMenu || view_ == BeastView::SlotMenu) {
     int grade = view_ == BeastView::EggMenu ? viewArg_ : -1;
@@ -1253,13 +1377,21 @@ void VanQuyenActivity::renderBeasts() {
       grade = state_.incubators[viewArg_].grade - 1;
     }
     if (grade >= 0 && eggArtPath(renderer, gradeOf(static_cast<uint8_t>(grade)), art, sizeof(art)) &&
-        drawSprite(renderer, art, (screenWidth - SPRITE_SMALL) / 2, y)) {
-      y += SPRITE_SMALL + 4;
+        drawSprite(renderer, art, land ? x : (screenWidth - SPRITE_SMALL) / 2, y)) {
+      if (land) {
+        artColumn(SPRITE_SMALL);
+      } else {
+        y += SPRITE_SMALL + 4;
+      }
     }
   } else if (view_ == BeastView::CraftList || view_ == BeastView::Shop) {
     if (artPath(renderer, view_ == BeastView::CraftList ? "lo-dan-nho1b" : "phuong-thi-nho1b", art, sizeof(art)) &&
-        drawSprite(renderer, art, (screenWidth - SPRITE_SMALL) / 2, y)) {
-      y += SPRITE_SMALL + 4;
+        drawSprite(renderer, art, land ? x : (screenWidth - SPRITE_SMALL) / 2, y)) {
+      if (land) {
+        artColumn(SPRITE_SMALL);
+      } else {
+        y += SPRITE_SMALL + 4;
+      }
     }
   }
   if (view_ == BeastView::Main) {
@@ -1960,14 +2092,19 @@ void VanQuyenActivity::renderBattle() {
   renderer.clearScreen();
   drawHeader(enemyName());
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  const int x = safe.x + 20;
-  const int width = safe.width - 40;
+  int x = safe.x + 20;
+  int width = safe.width - 40;
   const int screenWidth = renderer.getScreenWidth();
   int y = TouchHeaderBackButton::contentTop(renderer, mappedInput) +
           UITheme::getInstance().getMetrics().verticalSpacing + 4;
   const int small = renderer.getLineHeight(SMALL_FONT_ID);
   const int ui = renderer.getLineHeight(UI_12_FONT_ID);
   char line[192];
+  // Landscape: the enemy and the log on the left, our side and the list on the right.
+  const bool land = landscape();
+  const int top = y;
+  const int fullWidth = width;
+  if (land) width = width * 45 / 100;
 
   // The enemy: grade and element, HP, its art when on the SD card.
   if (battle_.kind == vanquyen::BattleKind::Tribulation) {
@@ -1992,7 +2129,8 @@ void VanQuyenActivity::renderBattle() {
   } else if (battle_.kind == vanquyen::BattleKind::Tribulation) {
     enemyArt = artPath(renderer, "loi-kiep-nho1b", art, sizeof(art));
   }
-  if (enemyArt && drawSprite(renderer, art, (screenWidth - SPRITE_SMALL) / 2, y)) {
+  if (enemyArt && drawSprite(renderer, art, land ? x + (width - SPRITE_SMALL) / 2 : (screenWidth - SPRITE_SMALL) / 2,
+                             y)) {
     y += SPRITE_SMALL + 4;
   }
 
@@ -2006,6 +2144,11 @@ void VanQuyenActivity::renderBattle() {
     }
   }
   y += logHeight + 8;
+  if (land) {
+    x += width + 2 * GAP;
+    width = fullWidth - width - 2 * GAP;
+    y = top;
+  }
 
   // Our side.
   drawHpBar(renderer, SMALL_FONT_ID, x, y, width, tr(STR_VQ_CULTIVATOR), battle_.cultivator.hp,
@@ -2046,11 +2189,14 @@ void VanQuyenActivity::renderBattle() {
           drawSprite(renderer, path, x, iconTop);
         }
       }
-      renderer.drawText(UI_12_FONT_ID, x + indent, y, title, !selected,
-                        dim ? EpdFontFamily::REGULAR : EpdFontFamily::BOLD);
-      if (right != nullptr && right[0] != '\0') {
-        const int w = renderer.getTextWidth(SMALL_FONT_ID, right);
-        renderer.drawText(SMALL_FONT_ID, x + width - w, y + (ui - small) / 2, right, !selected);
+      // The title keeps clear of the figures on the right (a narrow landscape column).
+      const int rightWidth =
+          right != nullptr && right[0] != '\0' ? renderer.getTextWidth(SMALL_FONT_ID, right) + 8 : 0;
+      const auto style = dim ? EpdFontFamily::REGULAR : EpdFontFamily::BOLD;
+      const std::string fit = renderer.truncatedText(UI_12_FONT_ID, title, width - indent - rightWidth, style);
+      renderer.drawText(UI_12_FONT_ID, x + indent, y, fit.c_str(), !selected, style);
+      if (rightWidth > 0) {
+        renderer.drawText(SMALL_FONT_ID, x + width - rightWidth + 8, y + (ui - small) / 2, right, !selected);
       }
       y += rowHeight;
     };
@@ -2347,33 +2493,53 @@ void VanQuyenActivity::renderMap() {
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   const int x = safe.x + 20;
   const int width = safe.width - 40;
+  // Landscape: the grid on the left, as tall as fits; the rest in a column on its right.
+  const bool land = landscape();
+  const int bottom = renderer.getScreenHeight() - UITheme::getInstance().getMetrics().buttonHintsHeight - 4;
   int y = TouchHeaderBackButton::contentTop(renderer, mappedInput) +
           UITheme::getInstance().getMetrics().verticalSpacing + 4;
   const int small = renderer.getLineHeight(SMALL_FONT_ID);
   char line[160];
 
+  int sx = x;  // the column with thể lực, the legend and the log
+  int sw = width;
+  const int gridTop = y;
+  if (land) {
+    cell_ = std::max(8, std::min(width * 55 / 100 / vanquyen::BI_CANH_COLS, (bottom - y) / vanquyen::BI_CANH_ROWS));
+    mapX_ = x;
+    sx = x + cell_ * vanquyen::BI_CANH_COLS + 2 * GAP;
+    sw = x + width - sx;
+  }
+
   // Thể lực, and the cultivator's wound when there is one.
   std::snprintf(line, sizeof(line), tr(STR_VQ_BC_THE_LUC), static_cast<unsigned>(state_.theLuc),
                 static_cast<unsigned>(vanquyen::theLucMax(state_)), static_cast<unsigned>(vanquyen::stepCost(state_)));
-  renderer.drawText(SMALL_FONT_ID, x, y, line, true, EpdFontFamily::BOLD);
+  y += drawLines(SMALL_FONT_ID, sx, y, sw, line, land ? 2 : 1, true);
   if (state_.wound > 0) {
     std::snprintf(line, sizeof(line), tr(STR_VQ_BC_WOUND), static_cast<unsigned>(state_.wound));
-    const int w = renderer.getTextWidth(SMALL_FONT_ID, line);
-    renderer.drawText(SMALL_FONT_ID, x + width - w, y, line, true);
+    if (land) {
+      renderer.drawText(SMALL_FONT_ID, sx, y, line, true);
+      y += small;
+    } else {
+      const int w = renderer.getTextWidth(SMALL_FONT_ID, line);
+      renderer.drawText(SMALL_FONT_ID, x + width - w, y - small, line, true);
+    }
   }
-  y += small + 2;
-  drawBar(renderer, x, y, width, 10, state_.theLuc, vanquyen::theLucMax(state_));
+  y += 2;
+  drawBar(renderer, sx, y, sw, 10, state_.theLuc, vanquyen::theLucMax(state_));
   y += 10 + 8;
 
   // The grid: as large as fits over the legend, the log and the hints.
-  const int logHeight = 2 * small + 12;
-  const int bottom = renderer.getScreenHeight() - UITheme::getInstance().getMetrics().buttonHintsHeight - 4;
+  const int logHeight = (land ? 4 : 2) * small + 12;
   const int legendHeight = small + 8;
-  const int room = bottom - y - legendHeight - logHeight - 8;
-  cell_ = std::max(8, std::min(width / vanquyen::BI_CANH_COLS, room / vanquyen::BI_CANH_ROWS));
-  const int gridWidth = cell_ * vanquyen::BI_CANH_COLS;
-  mapX_ = x + (width - gridWidth) / 2;
-  mapY_ = y;
+  if (!land) {
+    const int room = bottom - y - legendHeight - logHeight - 8;
+    cell_ = std::max(8, std::min(width / vanquyen::BI_CANH_COLS, room / vanquyen::BI_CANH_ROWS));
+    mapX_ = x + (width - cell_ * vanquyen::BI_CANH_COLS) / 2;
+    mapY_ = y;
+  } else {
+    mapY_ = gridTop;
+  }
   for (uint8_t i = 0; i < vanquyen::BI_CANH_TILES; ++i) {
     const int cx = mapX_ + (i % vanquyen::BI_CANH_COLS) * cell_;
     const int cy = mapY_ + (i / vanquyen::BI_CANH_COLS) * cell_;
@@ -2389,33 +2555,49 @@ void VanQuyenActivity::renderMap() {
     }
     renderer.drawRect(cx, cy, cell_, cell_, true);
   }
-  y += cell_ * vanquyen::BI_CANH_ROWS + 6;
+  if (!land) y += cell_ * vanquyen::BI_CANH_ROWS + 6;
 
-  // The legend: each mark and its name, on one line when it fits.
+  // The legend: each mark and its name, on one line when it fits (a list in landscape).
   {
     const vanquyen::Tile marks[5] = {vanquyen::Tile::YeuThu, vanquyen::Tile::Herb, vanquyen::Tile::Chest,
                                      vanquyen::Tile::Spring, vanquyen::Tile::Boss};
     const char* names[5] = {tr(STR_VQ_BC_L_YEU_THU), tr(STR_VQ_BC_L_HERB), tr(STR_VQ_BC_L_CHEST),
                             tr(STR_VQ_BC_L_SPRING), tr(STR_VQ_BC_L_BOSS)};
-    int total = 0;
-    for (int i = 0; i < 5; ++i) total += small + 4 + renderer.getTextWidth(SMALL_FONT_ID, names[i]) + 12;
-    int lx = x + std::max(0, (width - total) / 2);
-    for (int i = 0; i < 5; ++i) {
-      drawTileMark(renderer, marks[i], lx, y, small, true);
-      lx += small + 4;
-      renderer.drawText(SMALL_FONT_ID, lx, y, names[i], true);
-      lx += renderer.getTextWidth(SMALL_FONT_ID, names[i]) + 12;
+    if (land) {
+      for (int i = 0; i < 5; ++i) {
+        drawTileMark(renderer, marks[i], sx, y, small, true);
+        renderer.drawText(SMALL_FONT_ID, sx + small + 6, y, names[i], true);
+        y += small + 4;
+      }
+      y += 6;
+    } else {
+      int total = 0;
+      for (int i = 0; i < 5; ++i) total += small + 4 + renderer.getTextWidth(SMALL_FONT_ID, names[i]) + 12;
+      int lx = x + std::max(0, (width - total) / 2);
+      for (int i = 0; i < 5; ++i) {
+        drawTileMark(renderer, marks[i], lx, y, small, true);
+        lx += small + 4;
+        renderer.drawText(SMALL_FONT_ID, lx, y, names[i], true);
+        lx += renderer.getTextWidth(SMALL_FONT_ID, names[i]) + 12;
+      }
+      y += legendHeight;
     }
-    y += legendHeight;
   }
 
-  // The last two things that happened.
-  renderer.drawRect(x, y, width, logHeight, true);
+  // The last two things that happened (each on up to two lines in landscape).
+  renderer.drawRect(sx, y, sw, logHeight, true);
+  int ly = y + 6;
   for (int i = 0; i < 2; ++i) {
-    if (!mapLog_[i].empty()) {
-      const std::string fit = renderer.truncatedText(SMALL_FONT_ID, mapLog_[i].c_str(), width - 12);
-      renderer.drawText(SMALL_FONT_ID, x + 6, y + 6 + i * small, fit.c_str(), true,
-                        i == 1 ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR);
+    if (mapLog_[i].empty()) continue;
+    const auto style = i == 1 ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+    if (land) {
+      for (const auto& part : renderer.wrappedText(SMALL_FONT_ID, mapLog_[i].c_str(), sw - 12, 2, style)) {
+        renderer.drawText(SMALL_FONT_ID, sx + 6, ly, part.c_str(), true, style);
+        ly += small;
+      }
+    } else {
+      const std::string fit = renderer.truncatedText(SMALL_FONT_ID, mapLog_[i].c_str(), sw - 12);
+      renderer.drawText(SMALL_FONT_ID, sx + 6, y + 6 + i * small, fit.c_str(), true, style);
     }
   }
 

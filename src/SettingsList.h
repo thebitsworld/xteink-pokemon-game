@@ -651,7 +651,7 @@ inline constexpr size_t DESK_SETTINGS_COUNT = 16;  // Desk mode (SettingsList.cp
 inline constexpr size_t DESK_SETTINGS_COUNT = 0;
 #endif
 #if defined(CROSSINK_ENABLE_VANQUYEN)
-inline constexpr size_t VANQUYEN_SETTINGS_COUNT = 2;  // its on/off switch, its card on Hôm nay
+inline constexpr size_t VANQUYEN_SETTINGS_COUNT = 3;  // its on/off switch, its card on Hôm nay, its orientation
 #else
 inline constexpr size_t VANQUYEN_SETTINGS_COUNT = 0;
 #endif

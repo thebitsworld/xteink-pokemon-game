@@ -18,6 +18,15 @@ those into the 2-bit BMPs the firmware draws, under <out>/vanquyen/:
   ngu-<width>.bmp        the sleep screen: the cultivator meditating on a
                          cliff, a white band at the bottom for the realm
 
+In landscape (the game's orientation setting) Động phủ shows the art on the
+left and the figures on the right; the sleep screen stays portrait:
+
+  dong-phu-ngang-<width>.bmp    the left part of the landscape cave, the
+                                cultivator on the platform
+  thien-kiep-ngang-<width>.bmp  the same size, from the landscape storm
+  dot-pha-ngang-<width>.bmp     the landscape storm over the white band
+                                at the bottom (its top trimmed)
+
 Spirit beasts (phase 3), one species per element and three forms by level,
 the parts outside the sprite's mask white:
 
@@ -55,9 +64,9 @@ beast does), <form> 1-3, <grade> pham, linh, yeu, thanh, than, <slug> the
 bí cảnh's yêu vương. A species or yêu vương not drawn yet in inkdex is
 skipped: the firmware then shows the text alone.
 
-<width> is the portrait screen width: 480 (X4 Pro, X4) and 528 (X3). The
-firmware picks the file matching its screen, and falls back to the text-only
-Động phủ when it is missing.
+<width> is the portrait screen width: 480 (X4 Pro, X4) and 528 (X3), also for
+the landscape files. The firmware picks the file matching its screen, and
+falls back to the text-only Động phủ when it is missing.
 
 Usage:
   python3 scripts/generate_vanquyen_art.py --build ../inkdex/assets/game/build --out vanquyen-art-output
@@ -84,6 +93,14 @@ STORM_TOP = 0.29
 BAND_SHARE = 0.24
 # The same on the sleep screen (two lines: the realm, linh khí and quyển).
 SLEEP_BAND_SHARE = 0.14
+# Landscape Động phủ: the art's share of the screen width (the figures take the
+# rest), and the rows left for the header and the button hints.
+LAND_ART_SHARE = 0.59
+LAND_CHROME_ROWS = 82
+# Where the cultivator sits on the landscape cave's platform, and how far under
+# it the art ends, as shares of the height.
+LAND_SEAT = 0.733
+LAND_BELOW_SEAT = 0.142
 
 
 def read_ixi(path):
@@ -301,11 +318,38 @@ def dong_phu(build, device, width, height):
     return rows
 
 
-def storm(build, device, width, height):
-    bg_w, bg_h, bpp, bg, _ = read_ixi(os.path.join(build, "thien-kiep", f"{device}-portrait-2bit.ixi"))
+def storm(build, device, width, height, orientation="portrait"):
+    bg_w, bg_h, bpp, bg, _ = read_ixi(os.path.join(build, "thien-kiep", f"{device}-{orientation}-2bit.ixi"))
     if bpp != 2 or bg_w != width or bg_h != height:
-        sys.exit(f"thien-kiep {device}: expected a 2-bit {width}x{height} background")
+        sys.exit(f"thien-kiep {device}: expected a 2-bit {width}x{height} {orientation} background")
     return bg
+
+
+def land_window(bg, width, height, bottom):
+    """The landscape art's window: LAND_ART_SHARE of the width in the middle,
+    the rows over the chrome ending at `bottom`."""
+    art_w = int(width * LAND_ART_SHARE)
+    art_h = height - LAND_CHROME_ROWS
+    top = max(0, min(bottom, height) - art_h)
+    left = (width - art_w) // 2
+    return [list(bg[top + y][left:left + art_w]) for y in range(art_h)]
+
+
+def dong_phu_land(build, device, width, height):
+    """Landscape Động phủ: width x height are the landscape screen's."""
+    bg_w, bg_h, bpp, bg, _ = read_ixi(os.path.join(build, "dong-phu", f"{device}-landscape-2bit.ixi"))
+    if bpp != 2 or bg_w != width or bg_h != height:
+        sys.exit(f"dong-phu {device}: expected a 2-bit {width}x{height} landscape background")
+    sp_w, sp_h, sp_bpp, sprite, mask = read_ixi(os.path.join(build, "tusi-thien", f"{device}-2bit.ixi"))
+    rows = [list(r) for r in bg]
+    seat = int(height * LAND_SEAT)
+    left = (width - sp_w) // 2
+    top = seat - sp_h
+    for y in range(sp_h):
+        for x in range(sp_w):
+            if mask[y][x] and 0 <= top + y < height:
+                rows[top + y][left + x] = sprite[y][x]
+    return land_window(rows, width, height, seat + int(height * LAND_BELOW_SEAT))
 
 
 def thien_kiep(bg, height):
@@ -333,6 +377,18 @@ def main():
         print(f"wrote {path}")
         bg = storm(args.build, device, width, height)
         for name, rows in (("thien-kiep", thien_kiep(bg, height)), ("dot-pha", dot_pha(bg, width, height))):
+            path = os.path.join(args.out, "vanquyen", f"{name}-{width}.bmp")
+            write_bmp2(path, rows)
+            print(f"wrote {path}")
+        # Landscape: the screen is height x width.
+        land = {
+            "dong-phu-ngang": dong_phu_land(args.build, device, height, width),
+        }
+        bg = storm(args.build, device, height, width, "landscape")
+        land["thien-kiep-ngang"] = land_window(bg, height, width, width)
+        # The cultivator stands low in the landscape storm: the sky's top goes, so the band leaves its feet.
+        land["dot-pha-ngang"] = dot_pha(bg[int(width * BAND_SHARE):], height, width)
+        for name, rows in land.items():
             path = os.path.join(args.out, "vanquyen", f"{name}-{width}.bmp")
             write_bmp2(path, rows)
             print(f"wrote {path}")

@@ -13,11 +13,12 @@
 #include "vanquyen/VanQuyenService.h"
 
 // Động phủ: the cultivator's realm, linh khí, linh căn and the breakthrough
-// (docs/development/vanquyen-plan.md). With the SD-card art in portrait it has
-// four pages: the cave in 4-level gray with the main figures, the details
-// (reading rhythm, linh căn, công pháp), Linh thú (eggs and spirit beasts) and
-// Bảo khố (thảo dược, đan dược, pháp bảo). Without the art, or in landscape,
-// one text page shows the cultivator, then Linh thú and Bảo khố.
+// (docs/development/vanquyen-plan.md). With the SD-card art it has these
+// pages: the cave in 4-level gray with the main figures, the details (reading
+// rhythm, linh căn, công pháp), Linh thú (eggs and spirit beasts), Bảo khố
+// (thảo dược, đan dược, pháp bảo) and Bí cảnh. Without the art one text page
+// shows the cultivator, then the lists. It turns as its orientation setting
+// says (SETTINGS.vanQuyenOrientation); in landscape the art goes left.
 class VanQuyenActivity final : public Activity {
  public:
   VanQuyenActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -27,8 +28,13 @@ class VanQuyenActivity final : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
+  bool handleAutoOrientation(uint8_t orientation) override;
+  int autoRotateFrom() const override;
 
  private:
+  // The CrossPointOrientation the game wants now (its setting, the sensor, the reader's).
+  uint8_t wantedOrientation() const;
+  bool landscape() const;
   enum class Page : uint8_t { Cave, Details, Beasts, Items, BiCanh };
   static constexpr int PAGE_MAX = 5;
   // Linh thú's lists: the main one, the egg bag, and the actions on one egg
@@ -177,6 +183,7 @@ class VanQuyenActivity final : public Activity {
   int mapY_ = 0;
   int cell_ = 1;
   bool hatchAfterMessage_ = false;  // the cơ duyên message first, then the hatch one
+  int sensorOrientation_ = -1;      // auto: where the tilt sensor last turned the game, -1 none yet
 };
 
 #endif
