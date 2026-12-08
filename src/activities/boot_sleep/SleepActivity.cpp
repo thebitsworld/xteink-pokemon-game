@@ -12,8 +12,8 @@
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Memory.h>
-#include <WordOfDay.h>
 #include <PNGdec.h>
+#include <WordOfDay.h>
 // PNGdec's bundled zlib internals leak this macro into later FreeInkUI headers.
 #undef local
 #include <Xtc.h>
@@ -103,13 +103,12 @@ void hideOverlayBatteryStrip(const GfxRenderer& renderer) {
   // This keeps chapter/progress text readable while removing the battery glance target.
   static constexpr int bookmarkReserveWidth = 13;  // bookmark width + gap from BaseTheme::drawReaderStatusBar()
   static constexpr int batteryPercentSpacing = 4;  // matches BaseTheme::batteryPercentSpacing
-  const int clearWidth = bookmarkReserveWidth +
-                         (showBatteryIcon ? BaseTheme::readerBatteryIconWidth(renderer,
-                                                                              UITheme::getReaderStatusBarFontId())
-                                          : 0) +
-                         (showBatteryPercentage ? (showBatteryIcon ? batteryPercentSpacing : 0) +
-                                                      renderer.getTextWidth(UITheme::getReaderStatusBarFontId(), "100%")
-                                                : 0);
+  const int clearWidth =
+      bookmarkReserveWidth +
+      (showBatteryIcon ? BaseTheme::readerBatteryIconWidth(renderer, UITheme::getReaderStatusBarFontId()) : 0) +
+      (showBatteryPercentage ? (showBatteryIcon ? batteryPercentSpacing : 0) +
+                                   renderer.getTextWidth(UITheme::getReaderStatusBarFontId(), "100%")
+                             : 0);
   const int clearHeight =
       std::max(renderer.getTextHeight(UITheme::getReaderStatusBarFontId()),
                metrics.batteryHeight + 6 + renderer.getLineHeight(UITheme::getReaderStatusBarFontId()) -
@@ -969,14 +968,11 @@ bool SleepActivity::renderVanQuyenSleepScreen() const {
     renderer.drawCenteredText(NOTOSANS_16_FONT_ID, bandTop + 10, realm, true, EpdFontFamily::BOLD);
     renderer.drawCenteredText(SMALL_FONT_ID, bandTop + 14 + lineHeight, figures, true);
   };
-  // The bản mệnh beast sits at the bottom right, over the band.
+  // The hộ pháp sits at the bottom right, over the band.
   char beastPath[64] = "";
-  for (uint8_t i = 0; i < state.beastCount; ++i) {
-    const vanquyen::Beast& beast = state.beasts[i];
-    if ((beast.flags & vanquyen::BEAST_BAN_MENH) == 0) continue;
-    std::snprintf(beastPath, sizeof(beastPath), "/vanquyen/thu-%s-%u-nho-%d.bmp", vanquyen::speciesSlug(beast.species),
-                  static_cast<unsigned>(vanquyen::beastForm(beast.level)) + 1U, width);
-    break;
+  if (const vanquyen::Beast* beast = vanquyen::hoPhapBeast(state)) {
+    std::snprintf(beastPath, sizeof(beastPath), "/vanquyen/thu-%s-%u-nho-%d.bmp", vanquyen::speciesSlug(beast->species),
+                  static_cast<unsigned>(vanquyen::beastForm(beast->level)) + 1U, width);
   }
   FsFile beastFile;
   const bool hasBeast = beastPath[0] != 0 && Storage.openFileForRead("SLP", beastPath, beastFile);
@@ -1235,8 +1231,7 @@ void SleepActivity::renderBookCardSleepScreen(const bool withStats) const {
       ink::textCentred(renderer, t.caption, textX, textW, y + capLh / 2, tr(STR_WORD_OF_THE_DAY));
       y += capLh;
       const auto word = renderer.truncatedText(t.body.id, dayWord.c_str(), textW, EpdFontFamily::BOLD);
-      ink::textCentred(renderer, ink::Font{t.body.id, EpdFontFamily::BOLD}, textX, textW, y + bodyLh / 2,
-                       word.c_str());
+      ink::textCentred(renderer, ink::Font{t.body.id, EpdFontFamily::BOLD}, textX, textW, y + bodyLh / 2, word.c_str());
       y += bodyLh;
       if (!dayDefinition.empty()) {
         for (const auto& line : renderer.wrappedText(t.caption.id, dayDefinition.c_str(), textW, 3)) {

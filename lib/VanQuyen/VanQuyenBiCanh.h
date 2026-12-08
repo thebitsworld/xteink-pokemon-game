@@ -34,7 +34,7 @@ enum class Tile : uint8_t { Empty, Start, YeuThu, Herb, Chest, Spring, Boss };
 enum class Direction : uint8_t { Up, Right, Down, Left };
 
 const char* biCanhName(Element element);    // "Kim Sơn Cốc".."Hoàng Sa Mạc"
-const char* yeuVuongName(Element element);  // "Bạch Hổ Yêu Vương".."Hoàng Tuyền Cự Hạt"
+const char* yeuVuongName(Element element);  // "Kim Giác Yêu Vương".."Hoàng Tuyền Cự Hạt"
 const char* yeuVuongSlug(Element element);  // art: yeuvuong-<slug>
 
 bool biCanhOpen(const State& state);  // the realm allows it

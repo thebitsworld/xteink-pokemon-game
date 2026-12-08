@@ -15,7 +15,7 @@ struct BiCanhInfo {
 };
 
 constexpr BiCanhInfo BI_CANH[ELEMENT_COUNT] = {
-    {"Kim Sơn Cốc", "Bạch Hổ Yêu Vương", "bach-ho-yeu-vuong"},
+    {"Kim Sơn Cốc", "Kim Giác Yêu Vương", "kim-giac-yeu-vuong"},
     {"Vạn Mộc Lâm", "Thiên Niên Thụ Yêu", "thien-nien-thu-yeu"},
     {"Huyền Thủy Đàm", "Cửu Đầu Thủy Xà", "cuu-dau-thuy-xa"},
     {"Xích Diễm Sơn", "Viêm Ma Bằng", "viem-ma-bang"},

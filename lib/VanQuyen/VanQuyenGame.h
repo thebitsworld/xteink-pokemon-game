@@ -116,10 +116,10 @@ struct Incubator {
   uint16_t minutes = 0;
 };
 
-constexpr uint8_t BEAST_CONTRACTED = 0x01;  // in a contract slot (else Linh Thú Viên)
-constexpr uint8_t BEAST_BAN_MENH = 0x02;    // the first beast hatched; never released
-constexpr uint8_t BEAST_NEW = 0x04;         // hatched, not shown yet
-constexpr uint8_t BEAST_FAINTED = 0x08;     // knocked out: fights again once fully healed (save v8)
+constexpr uint8_t BEAST_CONTRACTED = 0x01;    // in a contract slot (else Linh Thú Viên)
+constexpr uint8_t BEAST_OLD_BAN_MENH = 0x02;  // saves before 2026-12-08: the bản mệnh, gone (cleared on load)
+constexpr uint8_t BEAST_NEW = 0x04;           // hatched, not shown yet
+constexpr uint8_t BEAST_FAINTED = 0x08;       // knocked out: fights again once fully healed (save v8)
 
 // Wounds (phase 4b): HP is kept as the percent lost, so it stays right when
 // the maximum grows; reading heals HEAL_PERCENT_PER_MINUTE of the maximum
@@ -139,24 +139,29 @@ constexpr uint16_t SHOP_EGG_PRICE = 40;  // a Phàm egg
 // Bí cảnh (phase 4c, VanQuyenBiCanh.h): thể lực comes back only from
 // reading, one point a verified minute.
 constexpr uint8_t THE_LUC_MAX = 100;
-constexpr uint8_t THE_LUC_THACH_VIEN = 50;    // more with a Thạch Viên contracted
+constexpr uint8_t THE_LUC_KY_LAN = 50;        // more with a Kỳ Lân contracted
 constexpr uint8_t BI_CANH_VISITED_BYTES = 6;  // 48 tiles
 
-// Beast jobs (nghề): a contracted beast of the species gives its job.
+// Beast jobs (nghề): a contracted beast of the species gives its job. An egg
+// hatches the common linh thú of the book's element (0-4) or, now and then,
+// its thú quý (5-9: the ngũ phương thần thú), more often from a better egg.
 constexpr uint8_t KIM_THU = 0;         // tầm bảo: chests show through the bí cảnh fog
 constexpr uint8_t PHONG_LANG = 1;      // tọa kỵ: a bí cảnh step costs 1 thể lực
 constexpr uint8_t BANG_GIAO = 2;       // linh tuyền: +LINH_TUYEN_PERCENT linh khí
 constexpr uint8_t XICH_DIEM_DIEU = 3;  // đan hỏa: PILL_SUCCESS_DAN_HOA_PERCENT
 constexpr uint8_t HUYEN_QUY = 4;       // thủ phủ: one herb of the book's element each reading day
-constexpr uint8_t NGAN_GIAP_TE = 5;    // hộ thể takes a quarter of the hit
-constexpr uint8_t THANH_LOC = 6;       // heals THANH_LOC_HEAL_PERCENT a minute
-constexpr uint8_t TUYET_HO = 7;        // thu phục +TUYET_HO_CAPTURE_PERCENT
-constexpr uint8_t HOA_KY_LAN = 8;      // the lò luyện forges at HOA_KY_LAN_FORGE_MINUTES
-constexpr uint8_t THACH_VIEN = 9;      // thể lực max +THE_LUC_THACH_VIEN
+constexpr uint8_t BACH_HO = 5;         // thú quý, Kim: the lò luyện forges at BACH_HO_FORGE_MINUTES
+constexpr uint8_t THANH_LONG = 6;      // thú quý, Mộc: thu phục +THANH_LONG_CAPTURE_PERCENT
+constexpr uint8_t HUYEN_VU = 7;        // thú quý, Thủy: hộ thể takes a quarter of the hit
+constexpr uint8_t PHUONG_HOANG = 8;    // thú quý, Hỏa: heals PHUONG_HOANG_HEAL_PERCENT a minute
+constexpr uint8_t KY_LAN = 9;          // thú quý, Thổ: thể lực max +THE_LUC_KY_LAN
+constexpr uint8_t RARE_FIRST = BACH_HO;
+// Percent of eggs, by grade, that hatch the thú quý.
+constexpr uint8_t RARE_HATCH_PERCENT[5] = {2, 5, 12, 25, 50};
 constexpr uint8_t LINH_TUYEN_PERCENT = 5;
-constexpr uint8_t THANH_LOC_HEAL_PERCENT = 3;
-constexpr uint8_t TUYET_HO_CAPTURE_PERCENT = 10;
-constexpr uint16_t HOA_KY_LAN_FORGE_MINUTES = 60;
+constexpr uint8_t PHUONG_HOANG_HEAL_PERCENT = 3;
+constexpr uint8_t THANH_LONG_CAPTURE_PERCENT = 10;
+constexpr uint16_t BACH_HO_FORGE_MINUTES = 60;
 
 // Cơ duyên (phase 4c): each reading day brings one, a bigger one every 7th
 // day of the streak; it waits (never more than one) until the game is opened.
@@ -405,8 +410,8 @@ bool fuseEggs(State& state, Grade grade);         // 3 of a grade -> 1 of the ne
 bool refineEgg(State& state, Grade grade);        // one egg -> linh khí
 bool setHoPhap(State& state, uint8_t index);      // a contracted beast
 bool contractBeast(State& state, uint8_t index);  // Linh Thú Viên -> a contract slot
-bool sendToVien(State& state, uint8_t index);     // a contract slot -> Linh Thú Viên (never the bản mệnh)
-bool releaseBeast(State& state, uint8_t index);   // phóng sinh: linh khí and yêu đan (never the bản mệnh)
+bool sendToVien(State& state, uint8_t index);     // a contract slot -> Linh Thú Viên
+bool releaseBeast(State& state, uint8_t index);   // phóng sinh: linh khí and yêu đan
 // Clears BEAST_NEW on every beast (the hatching screen showed them).
 void clearNewBeasts(State& state);
 void clearNewEggs(State& state);
@@ -511,7 +516,8 @@ bool addBeast(State& state, uint8_t species, Grade grade);
 uint32_t gameRandom(State& state);
 // An egg grade for `realm` from a roll (0-99) on the egg weights.
 Grade gradeForRoll(uint8_t realm, uint32_t roll);
-// A contracted beast of `species` gives its job (see KIM_THU..THACH_VIEN).
+// A contracted beast of `species` gives its job (see KIM_THU..KY_LAN).
+bool isRareSpecies(uint8_t species);  // the five thú quý
 bool hasJob(const State& state, uint8_t species);
 uint8_t theLucMax(const State& state);
 uint16_t forgeMinutes(const State& state);

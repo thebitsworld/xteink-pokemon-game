@@ -25,7 +25,7 @@ the parts outside the sprite's mask white:
   thu-<species>-<form>-1b-<width>.bmp     1-bit 256 px (inkdex's dithered
                                           1-bit art): a beast's menu, on
                                           the fast B/W pages
-  thu-<species>-<form>-nho-<width>.bmp    2-bit 128 px: the bản mệnh on the
+  thu-<species>-<form>-nho-<width>.bmp    2-bit 128 px: the hộ pháp on the
                                           sleep screen
   thu-<species>-<form>-nho1b-<width>.bmp  1-bit 128 px: the hộ pháp's card on
                                           the Linh thú page

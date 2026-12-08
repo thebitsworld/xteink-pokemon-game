@@ -267,10 +267,20 @@ void battleRun(const Profile& p) {
   BossTally tally[REALM_COUNT] = {};
   uint32_t yvStart[REALM_COUNT] = {}, yvEnd[REALM_COUNT] = {};
   uint8_t lastRealm = 0;
+  uint32_t firstRare = 0;
+  uint8_t firstRareRealm = 0;
   uint32_t encounters = 0, won = 0, lost = 0, fled = 0, captured = 0;
   for (uint32_t i = 0; i < MAX_DAYS && s.realm < LAST_REALM; ++i) {
     const uint32_t day = START_DAY + i;
     if (!(p.skipSunday && day % 7 == 3)) reader.readDay(s, day, p.minutesPerDay, p.bookMinutes);
+    if (firstRare == 0) {
+      for (uint8_t k = 0; k < s.beastCount; ++k) {
+        if (isRareSpecies(s.beasts[k].species)) {
+          firstRare = i + 1;
+          firstRareRealm = s.realm;
+        }
+      }
+    }
     if (s.realm != lastRealm) {
       lastRealm = s.realm;
       yvStart[s.realm] = yeuVuongOdds(s, MC);
@@ -348,6 +358,10 @@ void battleRun(const Profile& p) {
   for (uint8_t r = 1; r < LAST_REALM; ++r) {
     std::printf("| %-10s | %7u%% | %13u%% |\n", realmName(r), yvStart[r], yvEnd[r]);
   }
+  uint32_t rareHeld = 0;
+  for (uint8_t k = 0; k < s.beastCount; ++k) rareHeld += isRareSpecies(s.beasts[k].species);
+  std::printf("\nThú quý: first on day %u (%s), %u held at the end of the life\n", firstRare,
+              firstRare ? realmName(firstRareRealm) : "-", rareHeld);
   std::printf("\nYêu thú: %u fights, %u won, %u lost, %u fled, %u contracted; linh thạch %u, beasts %u\n\n", encounters,
               won, lost, fled, captured, s.linhThach, s.beastCount);
 }

@@ -747,8 +747,8 @@ bool VanQuyenActivity::hatchMessage() {
   }
   if (first == nullptr) return false;
   char text[224];
-  const bool banMenh = (first->flags & vanquyen::BEAST_BAN_MENH) != 0;
-  int n = std::snprintf(text, sizeof(text), banMenh ? tr(STR_VQ_HATCHED_BAN_MENH) : tr(STR_VQ_HATCHED),
+  const bool rare = vanquyen::isRareSpecies(first->species);
+  int n = std::snprintf(text, sizeof(text), rare ? tr(STR_VQ_HATCHED_RARE) : tr(STR_VQ_HATCHED),
                         vanquyen::speciesName(first->species),
                         vanquyen::gradeName(static_cast<vanquyen::Grade>(first->grade)));
   if (more > 0 && n > 0 && static_cast<size_t>(n) < sizeof(text)) {
@@ -781,9 +781,9 @@ std::string beastSubtitle(const vanquyen::State& state, const uint8_t index) {
   const vanquyen::Beast& beast = state.beasts[index];
   std::string out;
   if (state.hoPhap == index + 1) out += tr(STR_VQ_HO_PHAP);
-  if ((beast.flags & vanquyen::BEAST_BAN_MENH) != 0) {
+  if (vanquyen::isRareSpecies(beast.species)) {
     if (!out.empty()) out += " · ";
-    out += tr(STR_VQ_TAG_BAN_MENH);
+    out += tr(STR_VQ_TAG_RARE);
   }
   if ((beast.flags & vanquyen::BEAST_CONTRACTED) == 0) {
     if (!out.empty()) out += " · ";
@@ -802,7 +802,7 @@ std::string beastSubtitle(const vanquyen::State& state, const uint8_t index) {
   return out;
 }
 
-// The job of the first ten species (lib/VanQuyen: KIM_THU..THACH_VIEN): its name and effect.
+// The job of the first ten species (lib/VanQuyen: KIM_THU..KY_LAN): its name and effect.
 bool beastJob(const uint8_t species, const char*& name, const char*& effect) {
   static const StrId NAMES[10] = {StrId::STR_VQ_JOB_0, StrId::STR_VQ_JOB_1, StrId::STR_VQ_JOB_2, StrId::STR_VQ_JOB_3,
                                   StrId::STR_VQ_JOB_4, StrId::STR_VQ_JOB_5, StrId::STR_VQ_JOB_6, StrId::STR_VQ_JOB_7,
@@ -811,7 +811,7 @@ bool beastJob(const uint8_t species, const char*& name, const char*& effect) {
                                     StrId::STR_VQ_JOB_3_DO, StrId::STR_VQ_JOB_4_DO, StrId::STR_VQ_JOB_5_DO,
                                     StrId::STR_VQ_JOB_6_DO, StrId::STR_VQ_JOB_7_DO, StrId::STR_VQ_JOB_8_DO,
                                     StrId::STR_VQ_JOB_9_DO};
-  if (species > vanquyen::THACH_VIEN) return false;
+  if (species > vanquyen::KY_LAN) return false;
   name = I18n::getInstance().get(NAMES[species]);
   effect = I18n::getInstance().get(EFFECTS[species]);
   return true;
@@ -944,7 +944,6 @@ void VanQuyenActivity::buildRows() {
       }
       const vanquyen::Beast& beast = state_.beasts[i];
       const bool contracted = (beast.flags & vanquyen::BEAST_CONTRACTED) != 0;
-      const bool banMenh = (beast.flags & vanquyen::BEAST_BAN_MENH) != 0;
       add(beastTitle(beast), beastSubtitle(state_, i), RowKind::Info, i);
       const char* jobName = nullptr;
       const char* jobEffect = nullptr;
@@ -961,17 +960,14 @@ void VanQuyenActivity::buildRows() {
       if (!contracted && vanquyen::contractedCount(state_) < vanquyen::contractSlots(state_)) {
         add(tr(STR_VQ_ACT_CONTRACT), "", RowKind::Action, i, vanquyen::BeastAction::Contract);
       }
-      if (contracted && !banMenh && vanquyen::vienCount(state_) < vanquyen::VIEN_MAX) {
+      if (contracted && vanquyen::vienCount(state_) < vanquyen::VIEN_MAX) {
         add(tr(STR_VQ_ACT_TO_VIEN), "", RowKind::Action, i, vanquyen::BeastAction::SendToVien);
       }
-      if (!banMenh) {
-        std::snprintf(title, sizeof(title), tr(STR_VQ_ACT_RELEASE),
-                      static_cast<unsigned long>(vanquyen::releaseLinhKhi(beast)),
-                      static_cast<unsigned>(vanquyen::releaseYeuDan(beast)));
-        add(title, "", RowKind::Action, i, vanquyen::BeastAction::Release, true);
-      }
-      if (rows_.size() == 1 || (rows_.size() == 2 && rows_[1].dim))
-        add(banMenh ? tr(STR_VQ_BAN_MENH_STAYS) : tr(STR_VQ_NO_ACTION), "", RowKind::Info, 0);
+      std::snprintf(title, sizeof(title), tr(STR_VQ_ACT_RELEASE),
+                    static_cast<unsigned long>(vanquyen::releaseLinhKhi(beast)),
+                    static_cast<unsigned>(vanquyen::releaseYeuDan(beast)));
+      add(title, "", RowKind::Action, i, vanquyen::BeastAction::Release, true);
+      if (rows_.size() == 1 || (rows_.size() == 2 && rows_[1].dim)) add(tr(STR_VQ_NO_ACTION), "", RowKind::Info, 0);
       break;
     }
     case BeastView::BiCanhMain:

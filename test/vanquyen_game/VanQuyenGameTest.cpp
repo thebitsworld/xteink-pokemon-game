@@ -540,18 +540,67 @@ TEST(VanQuyenBeasts, CreditMinutesRollsAndIncubates) {
   EXPECT_STREQ(speciesName(s.beasts[0].species), "Xích Diễm Điểu");
 }
 
-TEST(VanQuyenBeasts, FirstBeastIsBanMenhContractedAndHoPhap) {
+TEST(VanQuyenBeasts, FirstBeastIsContractedAndHoPhapButNotBound) {
   State s = withBeast(2, Grade::Linh);
   ASSERT_EQ(s.beastCount, 1);
   const Beast& b = s.beasts[0];
-  EXPECT_EQ(b.flags & (BEAST_BAN_MENH | BEAST_CONTRACTED | BEAST_NEW), BEAST_BAN_MENH | BEAST_CONTRACTED | BEAST_NEW);
+  EXPECT_EQ(b.flags, BEAST_CONTRACTED | BEAST_NEW);
   EXPECT_EQ(b.grade, static_cast<uint8_t>(Grade::Linh));
   EXPECT_EQ(s.hoPhap, 1);
   EXPECT_EQ(s.incubators[0].grade, 0);
   clearNewBeasts(s);
   EXPECT_EQ(s.beasts[0].flags & BEAST_NEW, 0);
-  EXPECT_FALSE(releaseBeast(s, 0));  // the bản mệnh never leaves
-  EXPECT_FALSE(sendToVien(s, 0));
+  // No bản mệnh: the first beast can go to the viện or be released like any other.
+  State v = s;
+  EXPECT_TRUE(sendToVien(v, 0));
+  EXPECT_EQ(v.hoPhap, 0);
+  EXPECT_TRUE(releaseBeast(s, 0));
+  EXPECT_EQ(s.beastCount, 0);
+}
+
+TEST(VanQuyenBeasts, RareEggsHatchTheThuQuyMoreOftenFromBetterEggs) {
+  uint32_t rare[GRADE_COUNT] = {};
+  constexpr uint32_t TRIES = 2000;
+  for (uint8_t g = 0; g < GRADE_COUNT; ++g) {
+    for (uint32_t k = 0; k < TRIES; ++k) {
+      State s{};
+      s.rng = 0x9E3779B9U * (k + 1) + g;
+      s.eggBag[g] = 1;
+      ASSERT_TRUE(placeEgg(s, static_cast<Grade>(g)));
+      CreditEvents events{};
+      incubate(s, hatchMinutes(static_cast<Grade>(g)), Element::Thuy, events);
+      ASSERT_EQ(s.beastCount, 1);
+      const uint8_t species = s.beasts[0].species;
+      ASSERT_TRUE(species == BANG_GIAO || species == HUYEN_VU);
+      rare[g] += isRareSpecies(species);
+    }
+  }
+  for (uint8_t g = 0; g < GRADE_COUNT; ++g) {
+    const double percent = 100.0 * rare[g] / TRIES;
+    EXPECT_NEAR(percent, RARE_HATCH_PERCENT[g], 3.0) << "grade " << int(g);
+  }
+  EXPECT_STREQ(speciesName(BACH_HO), "Bạch Hổ");
+  EXPECT_STREQ(speciesName(THANH_LONG), "Thanh Long");
+  EXPECT_STREQ(speciesName(HUYEN_VU), "Huyền Vũ");
+  EXPECT_STREQ(speciesName(PHUONG_HOANG), "Phượng Hoàng");
+  EXPECT_STREQ(speciesName(KY_LAN), "Kỳ Lân");
+  for (uint8_t sp = BACH_HO; sp <= KY_LAN; ++sp) {
+    EXPECT_EQ(speciesElement(sp), static_cast<Element>(sp - BACH_HO));
+  }
+  EXPECT_FALSE(isRareSpecies(HUYEN_QUY));
+  EXPECT_FALSE(isRareSpecies(YEU_THU_FIRST));
+}
+
+TEST(VanQuyenBeasts, AnOldBanMenhFlagIsClearedOnLoad) {
+  State s = withBeast(0, Grade::Pham);
+  s.beasts[0].flags |= BEAST_OLD_BAN_MENH;
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.beasts[0].flags & BEAST_OLD_BAN_MENH, 0);
+  EXPECT_NE(back.beasts[0].flags & BEAST_CONTRACTED, 0);
+  EXPECT_TRUE(releaseBeast(back, 0));
 }
 
 TEST(VanQuyenBeasts, EggsIncubateOnlyInFreeSlotsAndCanGoBack) {
@@ -672,16 +721,17 @@ TEST(VanQuyenBeasts, ReleaseGivesSureYeuDanAndLinhKhi) {
   EXPECT_EQ(s.beastCount, 1);
 }
 
-TEST(VanQuyenBeasts, ChuyenTheKeepsBeastsAndTheBanMenhSlot) {
+TEST(VanQuyenBeasts, ChuyenTheKeepsBeastsAndTheHoPhapAtHand) {
   State s = withBeast(0, Grade::Pham);
   s.realm = LAST_REALM;
   for (uint8_t i = 0; i < 4; ++i) s.beasts[s.beastCount++] = Beast{1, 1, 5, BEAST_CONTRACTED, 0};
   s.hoPhap = 3;
   ASSERT_TRUE(chuyenThe(s));
   EXPECT_EQ(s.beastCount, 5);
-  EXPECT_EQ(contractedCount(s), 1);
-  EXPECT_NE(s.beasts[0].flags & BEAST_CONTRACTED, 0);
-  EXPECT_EQ(s.hoPhap, 1);  // back to the bản mệnh
+  EXPECT_EQ(contractedCount(s), 1);  // Luyện Khí: one slot, the hộ pháp's
+  EXPECT_NE(s.beasts[2].flags & BEAST_CONTRACTED, 0);
+  EXPECT_EQ(s.beasts[0].flags & BEAST_CONTRACTED, 0);
+  EXPECT_EQ(s.hoPhap, 3);
   EXPECT_EQ(s.beasts[2].level, 5);
 }
 
@@ -868,7 +918,7 @@ TEST(VanQuyenAlchemy, CraftUsesTheRecipeAndAFailureLosesHalfTheHerbs) {
 TEST(VanQuyenAlchemy, XichDiemDieuRaisesTheSuccess) {
   State s{};
   EXPECT_EQ(pillSuccessPercent(s), PILL_SUCCESS_PERCENT);
-  s = withBeast(3, Grade::Pham);  // Xích Diễm Điểu, the bản mệnh, contracted
+  s = withBeast(3, Grade::Pham);  // Xích Diễm Điểu, contracted
   EXPECT_EQ(pillSuccessPercent(s), PILL_SUCCESS_DAN_HOA_PERCENT);
 }
 
@@ -1362,14 +1412,14 @@ TEST(VanQuyenJobs, LinhTuyenThuPhuThanhLocHoaKyLanThachVien) {
   EXPECT_TRUE(events.readingDay);
   EXPECT_EQ(q.herbs[static_cast<int>(Element::Hoa)], 1);
 
-  State l = withJobs({THANH_LOC});
+  State l = withJobs({PHUONG_HOANG});
   l.wound = 50;
   heal(l, 10);
   EXPECT_EQ(l.wound, 20);
   EXPECT_EQ(forgeMinutes(l), FORGE_MINUTES);
-  EXPECT_EQ(forgeMinutes(withJobs({HOA_KY_LAN})), HOA_KY_LAN_FORGE_MINUTES);
+  EXPECT_EQ(forgeMinutes(withJobs({BACH_HO})), BACH_HO_FORGE_MINUTES);
   EXPECT_EQ(theLucMax(l), THE_LUC_MAX);
-  EXPECT_EQ(theLucMax(withJobs({THACH_VIEN})), THE_LUC_MAX + THE_LUC_THACH_VIEN);
+  EXPECT_EQ(theLucMax(withJobs({KY_LAN})), THE_LUC_MAX + THE_LUC_KY_LAN);
   // A beast in the Linh Thú Viên has no job.
   State v{};
   ASSERT_TRUE(addBeast(v, BANG_GIAO, Grade::Pham));
@@ -1379,11 +1429,11 @@ TEST(VanQuyenJobs, LinhTuyenThuPhuThanhLocHoaKyLanThachVien) {
 }
 
 TEST(VanQuyenJobs, TuyetHoAndNganGiapTeInAFight) {
-  State s = withJobs({TUYET_HO, NGAN_GIAP_TE});
+  State s = withJobs({THANH_LONG, HUYEN_VU});
   s.encounters[0] = Encounter{YEU_THU_FIRST + 1, 0};
   Battle b;
   ASSERT_TRUE(startEncounter(s, 0, b));
-  EXPECT_EQ(captureChance(b), CAPTURE_BASE_PERCENT + TUYET_HO_CAPTURE_PERCENT);
+  EXPECT_EQ(captureChance(b), CAPTURE_BASE_PERCENT + THANH_LONG_CAPTURE_PERCENT);
   EXPECT_TRUE(b.guardQuarter);
 }
 

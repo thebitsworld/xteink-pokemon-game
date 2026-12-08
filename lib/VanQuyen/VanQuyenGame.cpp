@@ -125,32 +125,19 @@ bool chuyenThe(State& state) {
   state.lastTrialDay = 0;
   for (uint32_t& v : state.rootLinhKhi) v = 0;
   if (state.lives < UINT8_MAX) ++state.lives;
-  // Beasts stay; contract slots follow the new realm. The bản mệnh keeps its
-  // slot, the rest go to Linh Thú Viên (which may then hold more than VIEN_MAX
-  // until some are released: no beast is lost).
-  uint8_t slots = contractSlots(state);
-  for (uint8_t i = 0; i < state.beastCount; ++i) {
-    if ((state.beasts[i].flags & BEAST_BAN_MENH) != 0) --slots;
-  }
+  // Beasts stay; contract slots follow the new realm. The hộ pháp keeps its
+  // slot (Luyện Khí has one), the rest go to Linh Thú Viên (which may then
+  // hold more than VIEN_MAX until some are released: no beast is lost).
   for (uint8_t i = 0; i < state.beastCount; ++i) {
     Beast& beast = state.beasts[i];
-    if ((beast.flags & BEAST_CONTRACTED) == 0 || (beast.flags & BEAST_BAN_MENH) != 0) continue;
-    if (slots > 0 && state.hoPhap == i + 1) {
-      --slots;  // the hộ pháp keeps its place when a slot is left
-      continue;
-    }
+    if ((beast.flags & BEAST_CONTRACTED) == 0 || state.hoPhap == i + 1) continue;
     beast.flags &= static_cast<uint8_t>(~BEAST_CONTRACTED);
   }
   // Pháp bảo past the new realm's slots go back to the bag (never lost: a
   // full item keeps its slot until there is room).
   for (uint8_t slot = phapBaoSlots(state); slot < PHAP_BAO_SLOTS; ++slot) unequipPhapBao(state, slot);
   const Beast* hoPhap = hoPhapBeast(state);
-  if (hoPhap == nullptr || (hoPhap->flags & BEAST_CONTRACTED) == 0) {
-    state.hoPhap = 0;
-    for (uint8_t i = 0; i < state.beastCount; ++i) {
-      if ((state.beasts[i].flags & BEAST_BAN_MENH) != 0) state.hoPhap = static_cast<uint8_t>(i + 1);
-    }
-  }
+  if (hoPhap == nullptr || (hoPhap->flags & BEAST_CONTRACTED) == 0) state.hoPhap = 0;
   return true;
 }
 
@@ -444,11 +431,11 @@ constexpr SpeciesInfo SPECIES[SPECIES_COUNT] = {
     {"Băng Giao", "bang-giao", Element::Thuy},
     {"Xích Diễm Điểu", "xich-diem-dieu", Element::Hoa},
     {"Huyền Quy", "huyen-quy", Element::Tho},
-    {"Ngân Giáp Tê", "ngan-giap-te", Element::Kim},
-    {"Thanh Lộc", "thanh-loc", Element::Moc},
-    {"Tuyết Hồ", "tuyet-ho", Element::Thuy},
-    {"Hỏa Kỳ Lân", "hoa-ky-lan", Element::Hoa},
-    {"Thạch Viên", "thach-vien", Element::Tho},
+    {"Bạch Hổ", "bach-ho", Element::Kim},
+    {"Thanh Long", "thanh-long", Element::Moc},
+    {"Huyền Vũ", "huyen-vu", Element::Thuy},
+    {"Phượng Hoàng", "phuong-hoang", Element::Hoa},
+    {"Kỳ Lân", "ky-lan", Element::Tho},
     {"Kim Đao Đường Lang", "kim-dao-duong-lang", Element::Kim},
     {"Thiết Bối Hùng", "thiet-boi-hung", Element::Kim},
     {"Kim Sí Ưng", "kim-si-ung", Element::Kim},
@@ -517,8 +504,7 @@ uint8_t addExp(Beast& beast, const uint32_t exp) {
   return levels;
 }
 
-// The new beast goes to a contract slot when one is free, else Linh Thú Viên;
-// the first one ever is the bản mệnh.
+// The new beast goes to a contract slot when one is free, else Linh Thú Viên.
 bool newBeast(State& state, const uint8_t species, const Grade grade, const uint8_t flags) {
   if (!roomForBeast(state) || species >= SPECIES_COUNT) return false;
   Beast beast{};
@@ -527,20 +513,25 @@ bool newBeast(State& state, const uint8_t species, const Grade grade, const uint
   beast.level = 1;
   beast.flags = flags;
   if (contractedCount(state) < contractSlots(state)) beast.flags |= BEAST_CONTRACTED;
-  if (state.beastCount == 0) beast.flags |= BEAST_BAN_MENH | BEAST_CONTRACTED;
   state.beasts[state.beastCount++] = beast;
   if (state.hoPhap == 0 && (beast.flags & BEAST_CONTRACTED) != 0) state.hoPhap = state.beastCount;
   return true;
 }
 
-// An egg hatches as the first species of its element (the five with eggs).
+// An egg hatches the linh thú of its element, or its thú quý at
+// RARE_HATCH_PERCENT for the grade. The roll is made only when there is room.
 bool hatchInto(State& state, const Grade grade, const Element element) {
-  return newBeast(state, static_cast<uint8_t>(element) % ELEMENT_COUNT, grade, BEAST_NEW);
+  if (!roomForBeast(state)) return false;
+  const bool rare = nextRandom(state) % 100U < RARE_HATCH_PERCENT[gradeIndex(grade)];
+  const auto species = static_cast<uint8_t>(static_cast<uint8_t>(element) % ELEMENT_COUNT + (rare ? RARE_FIRST : 0));
+  return newBeast(state, species, grade, BEAST_NEW);
 }
 
 }  // namespace
 
 const char* gradeName(const Grade grade) { return GRADE_NAMES[gradeIndex(grade)]; }
+
+bool isRareSpecies(const uint8_t species) { return species >= RARE_FIRST && species < YEU_THU_FIRST; }
 
 const char* speciesName(const uint8_t species) { return species < SPECIES_COUNT ? SPECIES[species].name : ""; }
 
@@ -696,7 +687,7 @@ bool contractBeast(State& state, const uint8_t index) {
 bool sendToVien(State& state, const uint8_t index) {
   if (!validIndex(state, index)) return false;
   Beast& beast = state.beasts[index];
-  if ((beast.flags & BEAST_CONTRACTED) == 0 || (beast.flags & BEAST_BAN_MENH) != 0 || vienCount(state) >= VIEN_MAX) {
+  if ((beast.flags & BEAST_CONTRACTED) == 0 || vienCount(state) >= VIEN_MAX) {
     return false;
   }
   beast.flags &= static_cast<uint8_t>(~BEAST_CONTRACTED);
@@ -705,7 +696,7 @@ bool sendToVien(State& state, const uint8_t index) {
 }
 
 bool releaseBeast(State& state, const uint8_t index) {
-  if (!validIndex(state, index) || (state.beasts[index].flags & BEAST_BAN_MENH) != 0) return false;
+  if (!validIndex(state, index)) return false;
   const Beast beast = state.beasts[index];
   state.linhKhi += releaseLinhKhi(beast);
   state.yeuDan = static_cast<uint16_t>(std::min<uint32_t>(0xFFFFU, state.yeuDan + releaseYeuDan(beast)));
@@ -755,8 +746,8 @@ uint8_t healed(const uint8_t wound, const uint32_t amount) {
 
 void heal(State& state, const uint16_t minutes) {
   // Thanh Lộc in a contract slot heals faster.
-  const uint32_t m =
-      static_cast<uint32_t>(minutes) * (hasJob(state, THANH_LOC) ? THANH_LOC_HEAL_PERCENT : HEAL_PERCENT_PER_MINUTE);
+  const uint32_t m = static_cast<uint32_t>(minutes) *
+                     (hasJob(state, PHUONG_HOANG) ? PHUONG_HOANG_HEAL_PERCENT : HEAL_PERCENT_PER_MINUTE);
   state.wound = healed(state.wound, m);
   for (uint8_t i = 0; i < state.beastCount; ++i) {
     Beast& b = state.beasts[i];
@@ -825,12 +816,10 @@ bool hasJob(const State& state, const uint8_t species) {
 }
 
 uint8_t theLucMax(const State& state) {
-  return static_cast<uint8_t>(THE_LUC_MAX + (hasJob(state, THACH_VIEN) ? THE_LUC_THACH_VIEN : 0));
+  return static_cast<uint8_t>(THE_LUC_MAX + (hasJob(state, KY_LAN) ? THE_LUC_KY_LAN : 0));
 }
 
-uint16_t forgeMinutes(const State& state) {
-  return hasJob(state, HOA_KY_LAN) ? HOA_KY_LAN_FORGE_MINUTES : FORGE_MINUTES;
-}
+uint16_t forgeMinutes(const State& state) { return hasJob(state, BACH_HO) ? BACH_HO_FORGE_MINUTES : FORGE_MINUTES; }
 
 bool addRolledEgg(State& state, Grade* gradeOut) {
   const uint8_t* weights = EGG_GRADE_WEIGHTS[clampRealm(state.realm)];
@@ -1445,7 +1434,7 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
       b.species = *p++;
       b.grade = *p++;
       b.level = *p++;
-      b.flags = *p++;
+      b.flags = static_cast<uint8_t>(*p++ & ~BEAST_OLD_BAN_MENH);  // no bản mệnh any more
       b.exp = get32(p);
     }
   }
@@ -1520,7 +1509,7 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
   }
   if (s.lastForged > PHAP_BAO_ITEMS || s.wound > 100) return false;
   if (s.biCanh > ELEMENT_COUNT || s.biCanhPos >= 8 * BI_CANH_VISITED_BYTES || s.coDuyen > CO_DUYEN_BIG ||
-      s.theLuc > THE_LUC_MAX + THE_LUC_THACH_VIEN) {
+      s.theLuc > THE_LUC_MAX + THE_LUC_KY_LAN) {
     return false;
   }
   for (const Encounter& e : s.encounters) {

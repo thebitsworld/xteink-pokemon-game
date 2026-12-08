@@ -3,7 +3,8 @@ reads (lib/VanQuyen/VanQuyenGame.cpp), so loading it also checks the migration. 
 it writes a v9 save with eggs (two of them new), an incubating egg and four spirit beasts, one just
 hatched, herbs, pills, three pháp bảo (one equipped, one new), two yêu thú waiting, some
 linh thạch and wounds (VQ_WOUND=<percent> for the cultivator), thể lực (VQ_THE_LUC, default 60),
-no bí cảnh started and a cơ duyên waiting with VQ_CO_DUYEN=1 (small) or 2 (big).
+no bí cảnh started and a cơ duyên waiting with VQ_CO_DUYEN=1 (small) or 2 (big); VQ_RARE=1 makes
+the beast just hatched a thú quý.
 
 Usage: VQ_LK=<linh khí> VQ_REALM=<0-9> VQ_TRIAL=<trial days> [VQ_BEASTS=1] vanquyen_test_save.py <out> <today-local-day>
 """
@@ -38,12 +39,14 @@ if os.environ.get('VQ_BEASTS') == '1':
     # v5: rng, egg roll minutes and misses, bag by grade, two incubators, hộ pháp, yêu đan, beasts.
     payload += struct.pack("<IHB5B", 0x1234567, 35, 2, 3, 1, 0, 0, 0)
     payload += struct.pack("<BHBH", 2, 40, 0, 0)
-    beasts = [  # species, grade, level, flags (1 contracted, 2 bản mệnh, 4 new), exp
+    beasts = [  # species, grade, level, flags (1 contracted, 2 the old bản mệnh: cleared on load, 4 new), exp
         (2, 1, 7, 1 | 2, 120),
         (1, 0, 10, 1, 0),
         (0, 2, 3, 0, 55),
         (3, 0, 1, 1 | 4, 0),
     ]
+    if os.environ.get('VQ_RARE') == '1':  # the beast just hatched is a thú quý (Phượng Hoàng)
+        beasts[3] = (8, 3, 1, 1 | 4, 0)
     payload += struct.pack("<BHB", 1, 4, len(beasts))
     for b in beasts + [(0, 0, 0, 0, 0)] * (105 - len(beasts)):
         payload += struct.pack("<BBBBI", *b)

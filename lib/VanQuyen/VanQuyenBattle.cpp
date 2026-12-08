@@ -117,8 +117,8 @@ void setBeast(const State& state, Battle& b) {
 
 // Jobs of the contracted beasts that change a fight.
 void setJobs(const State& state, Battle& b) {
-  b.captureBonus = hasJob(state, TUYET_HO) ? TUYET_HO_CAPTURE_PERCENT : 0;
-  b.guardQuarter = hasJob(state, NGAN_GIAP_TE);
+  b.captureBonus = hasJob(state, THANH_LONG) ? THANH_LONG_CAPTURE_PERCENT : 0;
+  b.guardQuarter = hasJob(state, HUYEN_VU);
 }
 
 void setCultivator(const State& state, Battle& b) {
