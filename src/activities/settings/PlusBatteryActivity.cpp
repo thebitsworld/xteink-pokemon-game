@@ -7,12 +7,16 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 
+#include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
+#include "fontIds.h"
+#include "platform/PlusBatteryHistory.h"
 
 namespace fui = freeink::ui;
 namespace pb = plus_battery;
@@ -76,6 +80,17 @@ void formatMinutes(char* out, const size_t size, const uint16_t minutes) {
   }
 }
 
+// Minutes, hours and minutes, or days and hours.
+void formatDuration(char* out, const size_t size, const uint32_t seconds) {
+  const uint32_t minutes = seconds / 60;
+  if (minutes >= 48 * 60) {
+    std::snprintf(out, size, tr(STR_BAT_DAYS_HOURS), static_cast<unsigned>(minutes / (24 * 60)),
+                  static_cast<unsigned>(minutes / 60 % 24));
+  } else {
+    formatMinutes(out, size, static_cast<uint16_t>(minutes));
+  }
+}
+
 // "a · b" from the parts that are set.
 void joinParts(char* out, const size_t size, const char* a, const char* b) {
   out[0] = '\0';
@@ -95,11 +110,61 @@ void PlusBatteryActivity::onEnter() {
   Activity::onEnter();
   pb::Reading r;
   pb::read(r);
+  loadHistory(r);
   refresh(r);
   lastReadMs = millis();
   applySharedUiTheme(app, uiTarget);
   app.setScreen(&PlusBatteryActivity::listScreen, this);
   requestUpdate();
+}
+
+void PlusBatteryActivity::loadHistory(const pb::Reading& r) {
+  namespace bh = battery_history;
+  history.clear();
+  summary = bh::Summary{};
+  sinceValue[0] = sinceSubtitle[0] = onValue[0] = onSubtitle[0] = '\0';
+  const time_t now = time(nullptr);
+  if (!pb::supported() || now < static_cast<time_t>(bh::MIN_VALID_TIME) || !r.socKnown) return;
+  historyNow = static_cast<uint32_t>(now);
+  // A week back at most: the file keeps about that much.
+  if (!plus_battery_history::load(history, historyNow - 7 * 24 * 3600)) return;
+  // The reading now closes the history (the chart's line reaches the right edge).
+  bh::Sample cur;
+  cur.t = historyNow;
+  cur.soc = static_cast<uint8_t>(r.soc > 100 ? 100 : r.soc);
+  cur.mah = r.remainingKnown ? r.remainingMah : 0;
+  cur.ev = bh::EV_AWAKE;
+  const pb::Charge c = pb::chargeState(r);
+  cur.charging = c == pb::Charge::Charging || c == pb::Charge::Full || c == pb::Charge::NotCharging;
+  if (history.back().t < cur.t) history.push_back(cur);
+
+  // How long a standby lasted before the power-off: Immediately = none, Never = no limit.
+  standbyLimitS = SETTINGS.plusStandbyPowerOffSeconds();
+  if (standbyLimitS == CrossPointSettings::PLUS_STANDBY_OFF_NOW_S) {
+    standbyLimitS = 0;
+  } else if (standbyLimitS == 0) {
+    standbyLimitS = bh::STANDBY_UNLIMITED;
+  }
+  summary = bh::summarize(history.data(), history.size(), historyNow, standbyLimitS);
+  if (!summary.any || summary.chargingNow || historyNow <= summary.sinceT) return;
+
+  formatDuration(sinceValue, sizeof(sinceValue), historyNow - summary.sinceT);
+  const unsigned used = summary.socSince > cur.soc ? summary.socSince - cur.soc : 0;
+  if (cur.mah && summary.mahSince > cur.mah) {
+    std::snprintf(sinceSubtitle, sizeof(sinceSubtitle), tr(STR_BAT_USED_MAH), used,
+                  static_cast<unsigned>(summary.mahSince - cur.mah));
+  } else {
+    std::snprintf(sinceSubtitle, sizeof(sinceSubtitle), tr(STR_BAT_USED), used);
+  }
+  formatDuration(onValue, sizeof(onValue), summary.on);
+  char standby[24], off[24], a[40] = {}, b[40] = {};
+  formatDuration(standby, sizeof(standby), summary.standby);
+  std::snprintf(a, sizeof(a), tr(STR_BAT_STANDBY_FOR), standby);
+  if (summary.off >= 60) {
+    formatDuration(off, sizeof(off), summary.off);
+    std::snprintf(b, sizeof(b), tr(STR_BAT_OFF_FOR), off);
+  }
+  joinParts(onSubtitle, sizeof(onSubtitle), a, b);
 }
 
 bool PlusBatteryActivity::refresh(const pb::Reading& r) {
@@ -141,6 +206,10 @@ bool PlusBatteryActivity::refresh(const pb::Reading& r) {
     levelSubtitle[0] = '\0';
   }
   add(tr(STR_BAT_LEVEL), levelValue, levelSubtitle);
+  if (sinceValue[0]) {
+    add(tr(summary.fromCharge ? STR_BAT_SINCE_CHARGE : STR_BAT_SINCE_START), sinceValue, sinceSubtitle);
+    add(tr(STR_BAT_SCREEN_ON), onValue, onSubtitle);
+  }
 
   // Status: the charge state, then the input the charger saw and its phase.
   const char* source = r.chargerKnown ? sourceText(pb::sourceFromStatus1(r.status1)) : nullptr;
@@ -236,6 +305,7 @@ void PlusBatteryActivity::listScreen(UiApp::ScreenType& screen, void* user) {
                      fui::Insets{static_cast<int16_t>(TouchHeaderBackButton::contentTop(self.renderer, self.mappedInput)),
                                  0, static_cast<int16_t>(UITheme::getButtonHintsReserve(self.renderer)), 0});
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+  if (const int chart = self.chartBlockHeight()) screen.spacer(static_cast<int16_t>(chart));
   fui::ListProps props;
   props.items = self.rows;
   props.count = static_cast<uint16_t>(self.rowCount);
@@ -257,7 +327,105 @@ void PlusBatteryActivity::render(RenderLock&&) {
     GUI.drawHeader(renderer, header, tr(STR_BATTERY));
   }
   renderUiApp(app, uiTarget);
+  if (chartBlockHeight()) {
+    drawChart(TouchHeaderBackButton::contentTop(renderer, mappedInput) +
+              UITheme::getInstance().getMetrics().verticalSpacing);
+  }
   const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), "", "", "");
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   renderer.displayBuffer();
+}
+
+// The chart block: a title line, the plot, the screen-on / charging strip, the hour labels, a gap.
+int PlusBatteryActivity::chartBlockHeight() const {
+  if (history.size() < 2) return 0;
+  const int small = renderer.getLineHeight(SMALL_FONT_ID);
+  return small + renderer.getScreenHeight() / 6 + small / 2 + small + small;
+}
+
+// Android's battery chart in ink: the level over the last 24 hours as a line over a light fill (dark while charging;
+// no fill and a dotted line while the reader was off), a black strip under it where the screen was on, hour labels
+// in local time.
+void PlusBatteryActivity::drawChart(const int top) const {
+  namespace bh = battery_history;
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const int small = renderer.getLineHeight(SMALL_FONT_ID);
+  const int left = metrics.contentSidePadding;
+  const int axisW = renderer.getTextWidth(SMALL_FONT_ID, "100%") + small / 2;
+  const int width = renderer.getScreenWidth() - 2 * left - axisW;
+  const int plotTop = top + small;
+  const int plotH = renderer.getScreenHeight() / 6;
+  const int plotBottom = plotTop + plotH;
+  const int stripTop = plotBottom + small / 4;
+  const int stripH = small / 4 > 4 ? small / 4 : 4;
+  if (width < 48) return;
+
+  renderer.drawText(SMALL_FONT_ID, left, top, tr(STR_BAT_LAST_24H));
+
+  // Gridlines at 0/50/100%, dotted, with their labels at the right.
+  for (int pct = 0; pct <= 100; pct += 50) {
+    const int y = plotBottom - pct * plotH / 100;
+    for (int x = left; x < left + width; x += 6) renderer.drawLine(x, y, x + 1, y, true);
+    char label[8];
+    std::snprintf(label, sizeof(label), "%d%%", pct);
+    renderer.drawText(SMALL_FONT_ID, left + width + small / 4, y - small / 2, label);
+  }
+
+  // One column per pixel: the level and the kind of time at that moment (-1: nothing recorded).
+  const uint32_t to = historyNow, from = historyNow - kChartSpanS;
+  std::vector<int8_t> level(static_cast<size_t>(width), -1);
+  std::vector<uint8_t> kind(static_cast<size_t>(width), 0);
+  auto columnOf = [&](const uint32_t t) {
+    return static_cast<int>(static_cast<uint64_t>(t - from) * static_cast<uint64_t>(width) / kChartSpanS);
+  };
+  bh::forEachSegment(history.data(), history.size(), from, to, standbyLimitS,
+                     [&](const uint32_t t0, const uint32_t t1, const int l0, const int l1, const bh::Kind k) {
+                       const int x0 = columnOf(t0);
+                       int x1 = columnOf(t1);
+                       if (x1 >= width) x1 = width - 1;
+                       if (x0 > x1) return;
+                       for (int x = x0; x <= x1; ++x) {
+                         const int l = x1 == x0 ? l1 : l0 + (l1 - l0) * (x - x0) / (x1 - x0);
+                         level[static_cast<size_t>(x)] = static_cast<int8_t>(l < 0 ? 0 : l > 100 ? 100 : l);
+                         kind[static_cast<size_t>(x)] = static_cast<uint8_t>(k);
+                       }
+                     });
+
+  auto yOf = [&](const int l) { return plotBottom - l * plotH / 100; };
+  for (int x = 0; x < width; ++x) {
+    const int l = level[static_cast<size_t>(x)];
+    if (l < 0) continue;
+    const auto k = static_cast<bh::Kind>(kind[static_cast<size_t>(x)]);
+    const int y = yOf(l);
+    if (k != bh::Kind::Off && plotBottom > y) {
+      renderer.fillRectDither(left + x, y, 1, plotBottom - y,
+                              k == bh::Kind::Charging ? GfxRenderer::DarkGray : GfxRenderer::LightGray);
+    }
+    if (k == bh::Kind::ScreenOn) renderer.fillRect(left + x, stripTop, 1, stripH, true);
+    if (k == bh::Kind::Charging) renderer.fillRectDither(left + x, stripTop, 1, stripH, GfxRenderer::DarkGray);
+  }
+  // The level line, 3 px; dotted (every other 6 px) while off.
+  for (int x = 1; x < width; ++x) {
+    const int a = level[static_cast<size_t>(x - 1)], b = level[static_cast<size_t>(x)];
+    if (a < 0 || b < 0) continue;
+    if (static_cast<bh::Kind>(kind[static_cast<size_t>(x)]) == bh::Kind::Off && (x / 6) % 2) continue;
+    renderer.drawLine(left + x - 1, yOf(a), left + x, yOf(b), 3, true);
+  }
+  renderer.drawLine(left, plotBottom, left + width - 1, plotBottom, true);
+
+  // Hour labels every 6 hours of local time, with dotted verticals.
+  const int offsetS = (static_cast<int>(SETTINGS.clockUtcOffsetQ) - 48) * 15 * 60;
+  const int64_t localFrom = static_cast<int64_t>(from) + offsetS;
+  const int labelTop = stripTop + stripH + small / 4;
+  for (int64_t mark = (localFrom / (6 * 3600) + 1) * (6 * 3600); mark < localFrom + kChartSpanS; mark += 6 * 3600) {
+    const int x = left + static_cast<int>((mark - localFrom) * width / kChartSpanS);
+    for (int y = plotTop; y < plotBottom; y += 6) renderer.drawLine(x, y, x, y + 1, true);
+    char label[8];
+    std::snprintf(label, sizeof(label), "%02d:00", static_cast<int>(mark / 3600 % 24));
+    const int w = renderer.getTextWidth(SMALL_FONT_ID, label);
+    int lx = x - w / 2;
+    if (lx < left) lx = left;
+    if (lx + w > left + width) lx = left + width - w;
+    renderer.drawText(SMALL_FONT_ID, lx, labelTop, label);
+  }
 }
