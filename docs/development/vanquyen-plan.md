@@ -361,8 +361,8 @@ Decided with the owner (2026-12-08), built the same day (`lib/VanQuyen/VanQuyenB
 - **Yêu thú:** 30 species now: the 10 linh thú (eggs still hatch the first five) and 20 yêu thú,
   four per element. One comes every 30 verified minutes at 50%, of the book's element, its grade
   rolled like an egg's for the realm; at most 3 wait. Stats: the realm's × 70/75/80/85/90% by grade.
-- **Boss (lôi kiếp):** 130% of the next realm's stats, no element. The owner asked for 1.3 and a
-  look after the simulation (below).
+- **Boss (lôi kiếp):** 130% of the next realm's stats, no element. Kept at 1.3 by the owner after
+  the simulation below (2026-12-08).
 - **Damage:** uy lực × Công / (Công + Thủ) × Công × 0.02 × ngũ hành × 0.9-1.1, at least 1. Khắc
   ×2, bị khắc ×0.5 (Kim khắc Mộc, Mộc Thổ, Thổ Thủy, Thủy Hỏa, Hỏa Kim). The design's first form
   (× 1.8 with no Công factor) did not grow with the realm: the Phi Thăng boss took 60 turns. With
@@ -403,8 +403,8 @@ thu phục when allowed) reads an hour a day; at each trial's end 200 fights at 
 | **130% (now)** | **51-95%** | **0%** | 6-8 | 13-20% |
 
 At 130% the boss cannot be beaten without a beast, and with one it is close (half the tries at
-Trúc Cơ and Kết Đan). A loss costs a day and the wounds, so a reader may need 2-3 tries. To decide
-with the owner.
+Trúc Cơ and Kết Đan). A loss costs a day and the wounds, so a reader may need 2-3 tries. The owner
+chose to keep 130% (2026-12-08): the breakthrough asks for a spirit beast able to fight.
 
 ## The card on Hôm nay
 

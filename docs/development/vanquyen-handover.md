@@ -105,8 +105,8 @@ Applications row still launches the game (`launchApp`).
    or pháp bảo: ask the owner before adding icons.
    **Phase 4b is done** in the simulator (2026-12-08): yêu thú, the battle screen, the lôi kiếp boss
    before each breakthrough, wounds healed by reading, linh thạch and the Phường thị (plan: "Combat
-   (phase 4b)"). Open: the boss strength (130% now; see the plan's boss simulation, to decide with
-   the owner), and the yêu thú art (prompts in the inkdex repo; extend `SPECIES` in
+   (phase 4b)"). The boss stays at 130% (the owner, after the plan's boss simulation): it needs a
+   beast to win. Open: the yêu thú art (prompts in the inkdex repo; extend `SPECIES` in
    `scripts/generate_vanquyen_art.py` when the art exists, the battle shows text until then).
    Next: bí cảnh, beast jobs and kỳ ngộ at a chapter's end (needs a chapter-end event from the EPUB
    reader).
