@@ -703,7 +703,7 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
   // 30 min / 2 h / 8 h / never, which are 5-8 now.
   if (doc["plusStandbyOff"].isNull() && !doc["plusStandbyPowerOff"].isNull()) {
     const uint8_t old = doc["plusStandbyPowerOff"] | uint8_t{0};
-    plusStandbyPowerOff = static_cast<uint8_t>(PLUS_STANDBY_OFF_DEFAULT + (old < 4 ? old : 0));
+    plusStandbyPowerOff = static_cast<uint8_t>(PLUS_STANDBY_OFF_30MIN + (old < 4 ? old : 0));
     needsResave = true;
   }
 #endif

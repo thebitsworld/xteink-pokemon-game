@@ -679,8 +679,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // xteink-pokemon (Metalio Plus): how long the standby lasts before the unit powers off: 0 = immediately (no
   // standby), 1 = 5 min, 2 = 10, 3 = 15, 4 = 20, 5 = 30 min (as the vendor), 6 = 2 h, 7 = 8 h, 8 = never (saved as
   // "plusStandbyOff" since 2.5.4; the old "plusStandbyPowerOff" 0-3 = 30 min / 2 h / 8 h / never is moved over at
-  // load). Inside the standby Power wakes the reader in about a second; after a power-off it cold-boots.
-  static constexpr uint8_t PLUS_STANDBY_OFF_DEFAULT = 5;
+  // load). Inside the standby Power wakes the reader in about a second; after a power-off it cold-boots. Default
+  // 10 min (owner, 2026-12-08: 30 min still costs battery).
+  static constexpr uint8_t PLUS_STANDBY_OFF_DEFAULT = 2;
+  static constexpr uint8_t PLUS_STANDBY_OFF_30MIN = 5;
   static constexpr uint8_t PLUS_STANDBY_OFF_COUNT = 9;
   uint8_t plusStandbyPowerOff = PLUS_STANDBY_OFF_DEFAULT;
   // xteink-pokemon (Metalio Plus): speaker volume in percent (steps of 10), read aloud and the voice assistant.
