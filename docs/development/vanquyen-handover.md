@@ -22,8 +22,8 @@ beasts) are built and checked in the simulator; **nothing has been tried on a re
 | Test save for the simulator | `scripts/vanquyen_test_save.py` (`VQ_BEASTS=1` for a v5 save with eggs and beasts) |
 
 Save format v5 (`/.crosspoint/vanquyen.bin`, 1,060 B), reads v1-v4. The service keeps its State
-copies and save buffers on the heap (each ~1 KB since v5). Last measured: pokemon-x4-pro 95.1% flash
-(6,235,668 of 6,553,600 B); pokemon-x4-classic 91.2% (5,980,017 B), both 2026-12-08.
+copies and save buffers on the heap (each ~1 KB since v5). Last measured: pokemon-x4-pro 95.2% flash
+(6,239,016 of 6,553,600 B); pokemon-x4-classic 91.3% (5,983,457 B), both 2026-12-08.
 
 ## Rules of the repo (from CLAUDE.md and the owner)
 
@@ -64,8 +64,9 @@ copies and save buffers on the heap (each ~1 KB since v5). Last measured: pokemo
    - reading credits linh khí (Động phủ after a few page-turning minutes);
    - the "Khai mở bí kíp · hệ …" line on a new book's opening popup (it shows for under 50 ms in the
      simulator, so only the log proved it there);
-   - the gray art screens: Động phủ, thiên kiếp, đột phá, sleep screen; no gray ghost after leaving
-     them, and how slow the gray refresh feels;
+   - the gray art screens: Động phủ, thiên kiếp, đột phá, trứng nở, sleep screen (with the bản
+     mệnh's card); no gray ghost after leaving them, and how slow the gray refresh feels;
+   - the Linh thú page's 1-bit art (hộ pháp card, beast and egg menus) with fast refresh;
    - touch: the header back button, taps as Confirm, and the page switch;
    - an old save (v1-v3) from before carries over.
 2. **Check `pokemon-x4-classic` on a reader.** It builds (2026-12-08, 91.0% flash); not tried on a
@@ -85,11 +86,9 @@ copies and save buffers on the heap (each ~1 KB since v5). Last measured: pokemo
 
 ### Later phases (from the plan; propose details to the owner first)
 
-8. **Phase 3, finishing touches:** the beasts have no art on screen yet: add the inkdex
-   `assets/game/build` beast and egg art (`phong-lang-1..3`, `trung-*`, ...) to
-   `generate_vanquyen_art.py` and draw the hộ pháp on the Linh thú page, the hatching message and
-   the sleep screen (bản mệnh beside the cultivator). A mark on Home or the reader when an egg is
-   found or ready is not done either. Beast jobs moved to phase 4.
+8. **Phase 3, finishing touches:** the beast and egg art is drawn (2026-12-08, simulator only; see
+   the plan's "Art on the SD card"). Not done: a mark on Home or the reader when an egg is found
+   or ready. Beast jobs moved to phase 4.
 9. **Phase 4, combat and the rest:** turn-based fights (a thiên kiếp boss after the reading trial),
    bí cảnh, đan dược, kỳ ngộ at a chapter's end (needs a chapter-end event from the EPUB reader), the
    lò luyện and pháp bảo collection.

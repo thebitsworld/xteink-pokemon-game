@@ -23,7 +23,9 @@ time, and a Vạn Quyển sleep screen. Phase 2c (chuyển thế) done in the si
 Phase 3 (spirit beasts) built in the simulator (2026-12-08): eggs from reading time, the túi trứng,
 incubators, fusing and refining, hatching, contracts and Linh Thú Viên, the hộ pháp's draw, release
 for linh khí and yêu đan, a Linh thú page and the hatching message; save v5 (reads v1-v4);
-thresholds re-balanced for the draw. pokemon-x4-pro 95.1% (+~15 KB), pokemon-x4-classic 91.2%. The beasts have no art on screen yet.
+thresholds re-balanced for the draw. pokemon-x4-pro 95.1% (+~15 KB), pokemon-x4-classic 91.2%. Beast and egg art added the same day
+(table below): the hộ pháp's card, the beast and egg menus, a gray hatching screen and the bản
+mệnh on the sleep screen; pokemon-x4-pro 95.2%.
 Open tasks and how to continue: [vanquyen-handover.md](vanquyen-handover.md).
 
 Vạn Quyển ("ten thousand books") is a second reading game beside Pokémon: a xianxia (tu tiên)
@@ -289,6 +291,16 @@ for the simulator). The output is not committed, like the Pokémon art pack. Fil
 | `thien-kiep-<width>.bmp` | Động phủ while the thiên kiếp trial runs or is passed: the same size, a window of the storm around the cultivator; the panel under it shows the trial |
 | `dot-pha-<width>.bmp` | The breakthrough screen after Đột phá: the whole storm, its bottom 24% left white for the new realm's name and the message (the gray planes must stay white under text) |
 | `ngu-<width>.bmp` | The Vạn Quyển sleep screen: the full-screen cultivator from inkdex `ngu/`, its bottom 14% white for the realm and linh khí |
+| `thu-<species>-<form>-<width>.bmp` | A beast, 2-bit 256 px, on the gray hatching screen. Species `kim-thu`, `phong-lang`, `bang-giao`, `xich-diem-dieu`, `huyen-quy`; form 1-3 by level (`beastForm`: to 10, to 25, above) |
+| `thu-<species>-<form>-1b-<width>.bmp` | The same, 1-bit 256 px (inkdex's dithered art), in the beast's menu |
+| `thu-<species>-<form>-nho-<width>.bmp` | 2-bit 128 px: the bản mệnh on a framed card at the bottom right of the sleep screen |
+| `thu-<species>-<form>-nho1b-<width>.bmp` | 1-bit 128 px (Atkinson): the hộ pháp's card at the top of the Linh thú page |
+| `trung-<grade>-nho1b-<width>.bmp` | An egg, 1-bit 128 px, in the egg and incubator menus. Grades `pham`, `linh`, `yeu`, `thanh`, `than` |
+
+Beast and egg sprites come from inkdex `<species>-<form>/` and `trung-<grade>/` (256 px with a mask);
+outside the mask is white, which the renderer leaves transparent. The Linh thú page stays B/W
+(1-bit art, fast refresh); only the hatching screen is gray. Without the files the screens are
+the text ones from before.
 
 Động phủ, with its art and in portrait, has two pages: the cave with the realm, linh khí, quyển,
 công pháp and what the next breakthrough needs; and Tu luyện (Left/Right) with the reading rhythm,
