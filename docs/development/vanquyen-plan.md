@@ -190,7 +190,7 @@ higher grade; a bản mệnh pháp bảo or linh thú with a talent such as doub
 | Topic | Decision |
 |---|---|
 | Where eggs come from | **Reading time, like Pokémon's drops**: a roll every hour of verified reading, with a pity counter. No chapter-end event is needed, so books without a table of contents, single-file EPUBs, TXT and XTC all work the same. Kỳ ngộ at a chapter's end stays in phase 4 |
-| Spare eggs | **3 eggs of one grade fuse into 1 egg of the next grade**; the player chooses to keep an egg for fusing or to **refine it into linh khí** |
+| Spare eggs | Kept in a **túi trứng** (egg bag); the player chooses what to do with each: hatch it when an incubation slot is free, **fuse 3 of one grade into 1 of the next grade**, or **refine it into linh khí**. Nothing happens to an egg on its own |
 | How many beasts | Contract slots by realm (1-5) plus **Linh Thú Viên for up to 100**; a beast can be released (phóng sinh) for linh khí and yêu đan |
 | Hộ pháp | Draws **20% of the cultivator's linh khí** from reading (as in the design), doubled for a book of its element; the thresholds are re-balanced so a life still takes ~3 months at an hour a day |
 | Chuyển thế | Beasts, levels and grades stay; contract slots follow the new realm, the rest wait in Linh Thú Viên; the bản mệnh linh thú always stays at hand |
@@ -206,11 +206,14 @@ higher grade; a bản mệnh pháp bảo or linh thú with a talent such as doub
   the Linh thú page, like Pokémon's pity bars.
 - **Grade** of a new egg by realm: Luyện Khí Phàm (Linh 1 in 4), Trúc Cơ and Kết Đan up to Linh/Yêu,
   Nguyên Anh up to Thánh, Hóa Thần on up to Thần (higher grades rarer). Fusing is the other way up.
-- **Egg basket**: 9 eggs. With the basket full, a new egg is refined into linh khí on the spot, so
-  reading is never wasted.
+- **Túi trứng**: new eggs go into the bag, counted by grade (eggs in the bag have no progress, so
+  the save keeps five counters). Up to 99 of each grade; at 99 a roll for that grade is skipped and its
+  miss counter kept, and Động phủ says the bag is full. Nothing is refined or dropped on its own.
 - **Hatching** by verified minutes (the design's words at 220 a minute): Phàm 25 min, Linh 90 min,
-  Yêu 5 h, Thánh 15 h, Thần 38 h. One egg incubates at a time (two from Kết Đan).
-- **Fusing**: 3 eggs of one grade, none incubating, make 1 egg of the next grade (Thần cannot fuse).
+  Yêu 5 h, Thánh 15 h, Thần 38 h. One incubation slot (two from Kết Đan); the player puts an egg
+  from the bag into a free slot. An egg taken out of its slot goes back to the bag and loses its
+  minutes.
+- **Fusing**: 3 eggs of one grade in the bag make 1 egg of the next grade (Thần cannot fuse).
 - **Refining** an egg gives linh khí by grade: Phàm 100, Linh 300, Yêu 1,000, Thánh 3,000, Thần
   8,000 (about a fifth of what its hatching minutes earn, so hatching stays the better use).
 - The egg's **element** is that of the book read when it hatches; the species is that element's
@@ -225,8 +228,10 @@ higher grade; a bản mệnh pháp bảo or linh thú with a talent such as doub
 - **Contract slots** by realm: Luyện Khí 1, Trúc Cơ 2, Kết Đan 3, Nguyên Anh 4, Hóa Thần on 5.
   **Linh Thú Viên** holds up to 100 more; there beasts do not grow. With both full, an egg cannot
   hatch until one is released.
-- **Phóng sinh** (release, never the bản mệnh): linh khí of 50 × level and yêu đan by grade (Phàm 0,
-  Linh 1, Yêu 2, Thánh 4, Thần 8). Yêu đan are kept in the save; phase 4 spends them to raise grades.
+- **Phóng sinh** (release, never the bản mệnh): linh khí of 50 × level and a **sure** number of yêu
+  đan by grade, no roll: Phàm 0 (1 at its level cap 10), Linh 1, Yêu 2, Thánh 4, Thần 8, and +1 for a
+  beast at its grade's level cap. Release cannot be undone, so it is never a gamble. Yêu đan are kept
+  in the save; phase 4 spends them to raise grades.
 - **Hộ pháp**: one contracted beast, chosen on the Linh thú page.
 - **Bản mệnh linh thú**: the first beast hatched; never released; drawn beside the cultivator on the
   sleep screen.
@@ -236,11 +241,12 @@ higher grade; a bản mệnh pháp bảo or linh thú with a talent such as doub
 **Screens**
 
 - A third Động phủ page, **Linh thú**: the hộ pháp's art and level, the incubating egg's progress, the
-  egg roll's miss counter; Confirm opens the egg basket (hatch order, fuse, refine) and the beast list
+  egg roll's miss counter; Confirm opens the túi trứng (incubate, fuse, refine) and the beast list
   (10 a page; choose hộ pháp, contract or move to Linh Thú Viên, release).
 - A hatching screen with the new beast's art.
 
-**Save v5** (reads v1-v4): the egg roll's minutes and misses, 9 eggs (grade, minutes), up to 105
+**Save v5** (reads v1-v4): the egg roll's minutes and misses, the bag's five counters, two
+incubation slots (grade, minutes), up to 105
 beasts at 8 B each (species, grade, level, flags, exp), the hộ pháp, yêu đan. About 0.9 KB more; the
 State grows the same in RAM.
 
