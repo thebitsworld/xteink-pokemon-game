@@ -88,7 +88,8 @@ move here as `docs/development/vanquyen-design.md` with the first code commit.
    - **2c, chuyển thế (done):** a new life after Phi Thăng ("After Phi Thăng" below). Must ship
      with the first release. Phases 3-4 then spread over several lives.
 3. **Spirit beasts:** eggs from reading time, fusing, hatching, contracts, levels, hộ pháp,
-   bản mệnh (details in "Spirit beasts (phase 3)" below; beast jobs moved to phase 4).
+   bản mệnh (dropped 2026-12-08), details in "Spirit beasts (phase 3)" below; beast jobs moved to
+   phase 4.
 4. **Combat and the rest:** turn-based fights (the thiên kiếp boss closes the reading trial), bí cảnh,
    đan dược, and the later ideas below: kỳ ngộ at a chapter's end, the lò luyện and pháp bảo.
    - **4a, đan dược and pháp bảo (done):** "Đan dược and pháp bảo (phase 4a)" below.
@@ -224,7 +225,7 @@ higher grade; a bản mệnh pháp bảo or linh thú with a talent such as doub
 | Spare eggs | Kept in a **túi trứng** (egg bag); the player chooses what to do with each: hatch it when an incubation slot is free, **fuse 3 of one grade into 1 of the next grade**, or **refine it into linh khí**. Nothing happens to an egg on its own |
 | How many beasts | Contract slots by realm (1-5) plus **Linh Thú Viên for up to 100**; a beast can be released (phóng sinh) for linh khí and yêu đan |
 | Hộ pháp | Draws **20% of the cultivator's linh khí** from reading (as in the design), doubled for a book of its element; the thresholds are re-balanced so a life still takes ~3 months at an hour a day |
-| Chuyển thế | Beasts, levels and grades stay; contract slots follow the new realm, the rest wait in Linh Thú Viên; the bản mệnh linh thú always stays at hand |
+| Chuyển thế | Beasts, levels and grades stay; contract slots follow the new realm, the rest wait in Linh Thú Viên; the hộ pháp always keeps its slot (the bản mệnh was dropped 2026-12-08) |
 | Beast jobs | Wait for phase 4 (bí cảnh, đan dược, combat); phase 3 shows them as not open yet |
 
 ### The numbers (approved 2026-12-08, built)
@@ -260,13 +261,21 @@ higher grade; a bản mệnh pháp bảo or linh thú with a talent such as doub
 - **Contract slots** by realm: Luyện Khí 1, Trúc Cơ 2, Kết Đan 3, Nguyên Anh 4, Hóa Thần on 5.
   **Linh Thú Viên** holds up to 100 more; there beasts do not grow. With both full, an egg cannot
   hatch until one is released.
-- **Phóng sinh** (release, never the bản mệnh): linh khí of 50 × level and a **sure** number of yêu
+- **Phóng sinh** (release, any beast): linh khí of 50 × level and a **sure** number of yêu
   đan by grade, no roll: Phàm 0 (1 at its level cap 10), Linh 1, Yêu 2, Thánh 4, Thần 8, and +1 for a
   beast at its grade's level cap. Release cannot be undone, so it is never a gamble. Yêu đan are kept
   in the save; phase 4 spends them to raise grades.
 - **Hộ pháp**: one contracted beast, chosen on the Linh thú page.
-- **Bản mệnh linh thú**: the first beast hatched; never released; drawn beside the cultivator on the
-  sleep screen.
+- **No bản mệnh** (the owner, 2026-12-08): the first beast hatched was once the bản mệnh, never
+  released and drawn on the sleep screen. Dropped: the first beast is like any other, and the sleep
+  screen draws the hộ pháp. Old saves lose the mark on load (`BEAST_OLD_BAN_MENH`).
+- **Thú quý** (the owner, 2026-12-08): an egg hatches the linh thú of the book's element, or now
+  and then its thú quý, one of the ngũ phương thần thú: Bạch Hổ (Kim), Thanh Long (Mộc), Huyền Vũ
+  (Thủy), Phượng Hoàng (Hỏa), Kỳ Lân (Thổ). Odds by the egg's grade: Phàm 2%, Linh 5%, Yêu 12%,
+  Thánh 25%, Thần 50%. The hatch screen says "Thú quý!", the beast's line "Thú quý". In the pace
+  tool the first one comes on day 42 at an hour a day (Hóa Thần), day 104 at half an hour (Luyện
+  Hư). They replace the second linh thú of each element (Ngân Giáp Tê, Thanh Lộc, Tuyết Hồ, Hỏa Kỳ
+  Lân, Thạch Viên), which no egg or fight could give.
 - **Ngủ đông**: after 7 days without a reading day the beasts are shown sleeping; reading wakes them.
   Nothing is lost.
 
@@ -360,7 +369,7 @@ Decided with the owner (2026-12-08), built the same day (`lib/VanQuyen/VanQuyenB
   3998/666/466/26, about +55% a realm; Phi Thăng carries on at the same rate). Each sub-stage adds
   an even share of the way to the next realm, then the equipped pháp bảo's combat % on top.
 - **Beast:** the cultivator's realm stats (without pháp bảo) × (40 + 0.6 × level + 5 × grade)%.
-- **Yêu thú:** 30 species now: the 10 linh thú (eggs still hatch the first five) and 20 yêu thú,
+- **Yêu thú:** 30 species now: 5 linh thú and 5 thú quý (from eggs) and 20 yêu thú,
   four per element. One comes every 30 verified minutes at 50%, of the book's element, its grade
   rolled like an egg's for the realm; at most 3 wait. Stats: the realm's × 70/75/80/85/90% by grade.
 - **Boss (lôi kiếp):** 130% of the next realm's stats, no element. Kept at 1.3 by the owner after
@@ -424,13 +433,13 @@ cơ duyên in `VanQuyenGame`).
   stood on are saved). The start is the top-left corner, the yêu vương the bottom-right one and
   always shown. A tile shows when stood on or next to one stood on. 12 yêu thú, 7 thảo dược, 5
   rương, 2 linh tuyền; the rest empty.
-- **Thể lực:** a step costs 2 (1 with a Phong Lang), up to 100 (150 with a Thạch Viên). Reading
+- **Thể lực:** a step costs 2 (1 with a Phong Lang), up to 100 (150 with a Kỳ Lân). Reading
   brings back 1 a verified minute; nothing else does. Saves from before v9 start full.
 - **Tiles:** a yêu thú is a fight (the map's element, its grade from the seed, thu phục allowed; a
   win or a contract moves onto the tile). Thảo dược: 1-2 herbs of the map's element. Rương: 60%
   linh thạch (20 + 10 × realm), 25% a Hạ phẩm pháp bảo of the map's element, 15% an egg. Linh
   tuyền: heals the cultivator and every beast 30%. A fight lost or fled does not move.
-- **Yêu vương:** 110% of the next realm's stats, the map's element (Bạch Hổ Yêu Vương, Thiên Niên
+- **Yêu vương:** 110% of the next realm's stats, the map's element (Kim Giác Yêu Vương, Thiên Niên
   Thụ Yêu, Cửu Đầu Thủy Xà, Viêm Ma Bằng, Hoàng Tuyền Cự Hạt). Beaten: 100 linh thạch, 3 yêu đan,
   a Thượng phẩm pháp bảo of the element, three times a yêu thú's exp; the map closes and counts as
   conquered.
@@ -456,11 +465,11 @@ A contracted beast (not one in the viện) of the first ten species gives its jo
 | Băng Giao | linh tuyền | +5% linh khí from reading |
 | Xích Diễm Điểu | đan hỏa | pills succeed more often (as before) |
 | Huyền Quy | thủ phủ | one herb of the book's element each reading day |
-| Ngân Giáp Tê | giáp | hộ thể takes a quarter of the hit, not half |
-| Thanh Lộc | trị liệu | wounds heal 3% a minute, not 2% |
-| Tuyết Hồ | thu phục | +10% to contract a yêu thú |
-| Hỏa Kỳ Lân | luyện khí | the lò luyện forges a pháp bảo every 60 minutes, not 90 |
-| Thạch Viên | sức bền | thể lực up to 150 |
+| Bạch Hổ (thú quý) | luyện khí | the lò luyện forges a pháp bảo every 60 minutes, not 90 |
+| Thanh Long (thú quý) | long uy | +10% to contract a yêu thú |
+| Huyền Vũ (thú quý) | huyền giáp | hộ thể takes a quarter of the hit, not half |
+| Phượng Hoàng (thú quý) | niết bàn | wounds heal 3% a minute, not 2% |
+| Kỳ Lân (thú quý) | sức bền | thể lực up to 150 |
 
 ### Cơ duyên
 
@@ -519,7 +528,7 @@ for the simulator). The output is not committed, like the Pokémon art pack. Fil
 | `ngu-<width>.bmp` | The Vạn Quyển sleep screen: the full-screen cultivator from inkdex `ngu/`, its bottom 14% white for the realm and linh khí |
 | `thu-<species>-<form>-<width>.bmp` | A beast, 2-bit 256 px, on the gray hatching screen. Species `kim-thu`, `phong-lang`, `bang-giao`, `xich-diem-dieu`, `huyen-quy`; form 1-3 by level (`beastForm`: to 10, to 25, above) |
 | `thu-<species>-<form>-1b-<width>.bmp` | The same, 1-bit 256 px (inkdex's dithered art), in the beast's menu |
-| `thu-<species>-<form>-nho-<width>.bmp` | 2-bit 128 px: the bản mệnh on a framed card at the bottom right of the sleep screen |
+| `thu-<species>-<form>-nho-<width>.bmp` | 2-bit 128 px: the hộ pháp on a framed card at the bottom right of the sleep screen |
 | `thu-<species>-<form>-nho1b-<width>.bmp` | 1-bit 128 px (Atkinson): the hộ pháp's card at the top of the Linh thú page |
 | `trung-<grade>-nho1b-<width>.bmp` | An egg, 1-bit 128 px, in the egg and incubator menus. Grades `pham`, `linh`, `yeu`, `thanh`, `than` |
 

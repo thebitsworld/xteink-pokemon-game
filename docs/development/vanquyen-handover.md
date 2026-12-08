@@ -13,14 +13,14 @@ tried on a real reader yet**.
 | Part | Code |
 |---|---|
 | Rules (pure logic, host-tested) | `lib/VanQuyen/VanQuyenGame.h/.cpp`, combat in `VanQuyenBattle.h/.cpp`, bí cảnh in `VanQuyenBiCanh.h/.cpp` |
-| Unit tests (76) and the pace tool (`--battle`: boss and yêu vương odds) | `test/vanquyen_game/VanQuyenGameTest.cpp`, `VanQuyenPace.cpp` |
+| Unit tests (78) and the pace tool (`--battle`: boss and yêu vương odds, the first thú quý) | `test/vanquyen_game/VanQuyenGameTest.cpp`, `VanQuyenPace.cpp` |
 | Save, reading credit, khai mở bí kíp, beast actions | `src/vanquyen/VanQuyenService.h/.cpp` |
 | Động phủ, Tu luyện, Linh thú, Bảo khố, Phường thị, bí cảnh and its map, battle, cơ duyên, thiên kiếp, đột phá, chuyển thế screens | `src/activities/vanquyen/VanQuyenActivity.h/.cpp` |
 | Sleep screen (Sleep Screen = Vạn Quyển, value 13) | `src/activities/boot_sleep/SleepActivity.cpp` (`renderVanQuyenSleepScreen`) |
 | Book-opening popup | `src/activities/reader/BookLoadingFeedback.*`, `ReaderActivity.cpp` |
 | Strings | `STR_VQ_*` in `lib/I18n/translations/{english,vietnamese}.yaml` |
 | Art (SD card, not committed) | `scripts/generate_vanquyen_art.py` from the inkdex repo's `assets/game/build` |
-| Test save for the simulator | `scripts/vanquyen_test_save.py` (`VQ_BEASTS=1` for a v9 save with eggs, beasts, herbs, pills, pháp bảo, two yêu thú waiting and linh thạch; `VQ_WOUND`, `VQ_THE_LUC`, `VQ_CO_DUYEN=1|2`) |
+| Test save for the simulator | `scripts/vanquyen_test_save.py` (`VQ_BEASTS=1` for a v9 save with eggs, beasts, herbs, pills, pháp bảo, two yêu thú waiting and linh thạch; `VQ_WOUND`, `VQ_THE_LUC`, `VQ_CO_DUYEN=1|2`, `VQ_RARE=1`) |
 | The card on Hôm nay | `src/activities/home/InkHomeActivity.cpp` (`drawVanQuyen`, `vanQuyenNotice`), `VanQuyenService::homeCard` |
 
 Save format v9 (`/.crosspoint/vanquyen.bin`, 1,361 B), reads v1-v8. The service keeps its State
@@ -113,6 +113,10 @@ Applications row still launches the game (`launchApp`).
    duyên (phase 4c)"). Open: yêu vương art (`yeuvuong-<slug>-nho1b`, prompts in the inkdex repo;
    the battle shows text until then), and a real day of reading for thể lực and the cơ duyên (only
    unit tests and a prepared save so far).
+   Then (2026-12-08, the owner): no bản mệnh any more, and the five thú quý (ngũ phương thần thú)
+   hatch from eggs at 2-50% by grade in place of the second linh thú of each element. Their art
+   prompts and Kim Giác Yêu Vương's are in the inkdex repo (`docs/prompts-thu.md`); add the slugs
+   to `SPECIES` in `generate_vanquyen_art.py` once the art exists.
 10. **Phase 5, X3:** `pokemon-x3` is at ~99% flash; free room first (flash-size-plan.md). The art
     script already writes 528-pixel-wide files for the X3.
 
