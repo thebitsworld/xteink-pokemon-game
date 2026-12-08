@@ -104,19 +104,18 @@ Applications row still launches the game (`launchApp`).
    and forging from real reading (unit tests and the pace tool cover them). The item icons are wired
    (2026-12-08): `generate_vanquyen_art.py` writes them and the scenes once inkdex has the art
    (`docs/hinh-can-lam.md` there), and the rows, Luyện đan, the Phường thị and the lôi kiếp battle
-   draw them; checked in the simulator with placeholder art only.
+   draw them. All of that art is drawn (2026-12-09) and checked in the simulator.
    **Phase 4b is done** in the simulator (2026-12-08): yêu thú, the battle screen, the lôi kiếp boss
    before each breakthrough, wounds healed by reading, linh thạch and the Phường thị (plan: "Combat
    (phase 4b)"). The boss stays at 130% (the owner, after the plan's boss simulation): it needs a
    beast to win. The yêu thú art is in (2026-12-08); the generator writes every species inkdex has drawn.
    **Phase 4c is done** in the simulator (2026-12-08): bí cảnh (five maps, fog, thể lực, yêu vương),
    the ten beast jobs and a cơ duyên a day in place of kỳ ngộ (plan: "Bí cảnh, beast jobs and cơ
-   duyên (phase 4c)"). Yêu vương art: four of five in (Kim Giác to be redrawn), and a real day of reading for thể lực and the cơ duyên (only
+   duyên (phase 4c)"). Yêu vương art: all five in (2026-12-09), and a real day of reading for thể lực and the cơ duyên (only
    unit tests and a prepared save so far).
    Then (2026-12-08, the owner): no bản mệnh any more, and the five thú quý (ngũ phương thần thú)
-   hatch from eggs at 2-50% by grade in place of the second linh thú of each element. Their art
-   prompts and Kim Giác Yêu Vương's are in the inkdex repo (`docs/prompts-thu.md`); the generator
-   picks them up when drawn.
+   hatch from eggs at 2-50% by grade in place of the second linh thú of each element. Their art is in
+   (2026-12-09); the hatching screen shows them.
 10. **Phase 5, X3:** `pokemon-x3` is at ~99% flash; free room first (flash-size-plan.md). The art
     script already writes 528-pixel-wide files for the X3.
 
