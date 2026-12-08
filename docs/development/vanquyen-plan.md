@@ -18,7 +18,8 @@ book count, save v3, thresholds for ~3 months at an hour a day, chuyển thế b
 the simulator with a Project Gutenberg EPUB (Alice's Adventures in Wonderland). Phase 2b done in
 the simulator: Động phủ with the art in 4-level gray ("Art on the SD card" below), the storm while
 the thiên kiếp trial runs, the breakthrough screen, "khai mở bí kíp" when a book opens for the first
-time, and a Vạn Quyển sleep screen. Chuyển thế (2c) is next. Not tried on a real reader yet.
+time, and a Vạn Quyển sleep screen. Phase 2c (chuyển thế) done in the simulator too, save v4
+(reads v1-v3); pokemon-x4-pro 94.9%. Not tried on a real reader yet.
 
 Vạn Quyển ("ten thousand books") is a second reading game beside Pokémon: a xianxia (tu tiên)
 cultivator grows from reading. It runs **side by side** with the Pokémon game; Settings > System has
@@ -71,8 +72,8 @@ move here as `docs/development/vanquyen-design.md` with the first code commit.
      công pháp slot and not in the finished ring); Sleep Screen gains a "Vạn Quyển" choice (value
      13) that shows the sleeping cultivator with the realm, linh khí and quyển, falling back to the
      default sleep screen without the art, in landscape, or with the game off.
-   - **2c, chuyển thế:** a new life after Phi Thăng ("After Phi Thăng" below). Must ship with the
-     first release. Phases 3-4 then spread over several lives.
+   - **2c, chuyển thế (done):** a new life after Phi Thăng ("After Phi Thăng" below). Must ship
+     with the first release. Phases 3-4 then spread over several lives.
 3. **Spirit beasts:** eggs hatched by reading, contracts, grades, hộ pháp, beast jobs.
 4. **Combat and the rest:** turn-based fights (the thiên kiếp boss closes the reading trial), bí cảnh,
    đan dược, and the later ideas below: kỳ ngộ at a chapter's end, the lò luyện and pháp bảo.
@@ -151,7 +152,29 @@ reader reaches Phi Thăng in ~7 weeks: reaching Phi Thăng ends the game as a cl
 game exists to keep the reading habit, so it does not stop there. **Chuyển thế** starts the
 cultivation again from Luyện Khí and keeps something: stronger linh căn, a title, and the number of
 times the cultivator has ascended, shown on Động phủ. Each life is a little quicker than the last.
-Details (what carries over, how much quicker) to be proposed with the phase.
+
+Details decided with the owner 2026-12-08:
+
+| | |
+|---|---|
+| When | The player chooses: at Phi Thăng, Động phủ offers **Chuyển thế** on Confirm; a second press confirms, Back cancels. Staying at Phi Thăng is fine |
+| Quicker | Each life needs 15% less linh khí and quyển than the last (thresholds scaled, quyển rounded up), down to 60%; trials stay the same |
+| Starts over | Realm, linh khí, quyển, linh căn, the trial |
+| Stays | Công pháp (and the minutes in each book), finished books (they give no quyển again), streak, bùa, the weekly challenge, reading time |
+| Carries | The number of lives and a title: Tán Tiên, Chân Tiên, Huyền Tiên, then Kim Tiên; the last life's strongest root becomes the **thiên linh căn**, shown only (a book's element comes from its hash, not its genre, so a bonus for it would be luck, not a favourite kind of book) |
+
+`VanQuyenPace` prints the weeks per life, chuyển thế right at Phi Thăng:
+
+| Profile | Life 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| 30 min/day | 24.4 wk | 20.9 | 17.3 | 14.9 | 14.9 |
+| 60 min/day | 13.0 wk | 11.0 | 9.3 | 8.0 | 8.0 |
+| 60 min, 6 days/week | 14.9 wk | 13.0 | 10.7 | 9.1 | 9.4 |
+| 60 min/day, web novels | 12.9 wk | 11.0 | 9.1 | 7.9 | 8.0 |
+| 120 min/day | 6.9 wk | 6.0 | 5.1 | 4.7 | 4.7 |
+
+The breakthrough screen's art shows the new title after a chuyển thế. Save v4 adds the linh khí of
+past lives, the number of lives and the thiên linh căn.
 
 Later ideas from the same post, for phases 3-4: kỳ ngộ at a chapter's end (linh thạch or khoáng
 thạch; needs a chapter-end event from the EPUB reader); a lò luyện where a book read for a number of
