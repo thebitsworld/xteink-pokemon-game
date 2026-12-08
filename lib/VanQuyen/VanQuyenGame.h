@@ -24,6 +24,16 @@ constexpr uint32_t LINH_KHI_PER_MINUTE = 22;
 constexpr uint16_t FULL_RATE_MINUTES = 120;
 constexpr uint16_t HALF_RATE_MINUTES = 240;
 
+// Quyển, the books a breakthrough asks for: a finished book is one quyển, and
+// so is every QUYEN_MINUTES of verified reading in one book, so a web novel of
+// a thousand chapters counts as it is read. A book that already gave a quyển by
+// its minutes gives none more by being finished (an average book, ~5 hours,
+// is one quyển either way).
+constexpr uint16_t QUYEN_MINUTES = 300;
+// A book's công pháp tầng give TANG_LINH_KHI each across the whole book, so a
+// long book would earn less than the short books read in the same hours: its
+// second quyển by minutes and every later one give a whole công pháp's worth.
+
 // A book counts as finished once its progress reaches this percent.
 constexpr uint8_t BOOK_DONE_PERCENT = 98;
 // Recently finished books, so re-reading the ending does not count twice.
@@ -31,7 +41,7 @@ constexpr uint8_t FINISHED_RING = 16;
 
 struct RealmInfo {
   uint32_t threshold;    // total linh khí needed to enter the realm
-  uint16_t booksNeeded;  // finished books needed to break through into it
+  uint16_t booksNeeded;  // quyển needed to break through into it
   uint8_t subStages;     // Luyện Khí has 9 layers, later realms 4 stages
 };
 
@@ -52,6 +62,7 @@ constexpr uint32_t TANG_LINH_KHI = 100;       // each new tầng of a công phá
 constexpr uint8_t CONG_PHAP_SLOTS = 8;        // books whose công pháp is remembered
 constexpr uint8_t CONG_PHAP_TANG = 9;
 constexpr uint8_t LUNAR_BONUS_PERCENT = 150;  // rằm and mùng một
+constexpr uint32_t QUYEN_LINH_KHI = TANG_LINH_KHI * CONG_PHAP_TANG;
 
 // Thiên kiếp before a major realm: minutes a day for days in a row.
 struct Trial {
@@ -63,7 +74,8 @@ const Trial& trialFor(uint8_t intoRealm);
 
 struct CongPhap {
   uint32_t bookHash = 0;
-  uint8_t tang = 0;  // 0..CONG_PHAP_TANG
+  uint8_t tang = 0;      // 0..CONG_PHAP_TANG
+  uint16_t minutes = 0;  // verified minutes read in this book (save v3)
 };
 
 struct State {
@@ -73,7 +85,7 @@ struct State {
   uint32_t finishedBooks[FINISHED_RING] = {};
   uint32_t dayIndex = 0;  // local day of minutesToday; 0 = clock unknown
   uint16_t minutesToday = 0;
-  uint16_t booksFinished = 0;
+  uint16_t booksFinished = 0;  // quyển (see QUYEN_MINUTES)
   uint8_t realm = 0;
   uint8_t finishedNext = 0;  // next slot of finishedBooks to overwrite
   // Save v2: reading rhythm.
@@ -129,13 +141,17 @@ uint32_t creditMinutes(State& state, uint16_t minutes, Element element, uint32_t
                        CreditEvents* events = nullptr);
 
 // Counts a book as finished the first time its progress passes
-// BOOK_DONE_PERCENT. Returns true when it was counted now.
+// BOOK_DONE_PERCENT: one quyển, unless its minutes already gave one. Returns
+// true when a quyển was counted now.
 bool noteBookProgress(State& state, uint32_t bookHash, uint8_t percent);
 
 // Raises the book's công pháp toward the tầng its progress reaches (percent in
 // ninths), one tầng per call so a jump to the last page is not nine at once.
 // Returns the linh khí the new tầng gave (0 when none).
 uint32_t noteCongPhap(State& state, uint32_t bookHash, uint8_t percent);
+// Adds verified minutes read in a book; every QUYEN_MINUTES in it is one quyển,
+// and from the second one on gives QUYEN_LINH_KHI. Returns the quyển counted now.
+uint8_t noteBookMinutes(State& state, uint32_t bookHash, uint16_t minutes);
 // Tầng of a book's công pháp (0 when not remembered).
 uint8_t congPhapTang(const State& state, uint32_t bookHash);
 
@@ -149,11 +165,14 @@ uint32_t bookHash(const uint8_t* head, size_t headSize, uint64_t fileSize);
 Element elementForHash(uint32_t hash);
 
 // Save file: "VQS1", u16 version, u16 payload size, payload, u32 CRC-32.
-// Version 1 (phase 1) is still read; version 2 appends the reading rhythm.
-constexpr uint16_t SAVE_VERSION = 2;
+// Versions 1 (phase 1) and 2 are still read; 2 appends the reading rhythm, 3
+// the minutes read in each công pháp's book.
+constexpr uint16_t SAVE_VERSION = 3;
 constexpr size_t SAVE_PAYLOAD_V1_BYTES = 4 + 4 + 4 * ELEMENT_COUNT + 4 * FINISHED_RING + 4 + 2 + 2 + 1 + 1;
-constexpr size_t SAVE_PAYLOAD_BYTES = SAVE_PAYLOAD_V1_BYTES + 4 * 4 + 2 + 4 * 1 + 5 * CONG_PHAP_SLOTS;
+constexpr size_t SAVE_PAYLOAD_V2_BYTES = SAVE_PAYLOAD_V1_BYTES + 4 * 4 + 2 + 4 * 1 + 5 * CONG_PHAP_SLOTS;
+constexpr size_t SAVE_PAYLOAD_BYTES = SAVE_PAYLOAD_V2_BYTES + 2 * CONG_PHAP_SLOTS;
 constexpr size_t SAVE_V1_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V1_BYTES + 4;
+constexpr size_t SAVE_V2_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V2_BYTES + 4;
 constexpr size_t SAVE_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_BYTES + 4;
 void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]);
 bool decodeState(const uint8_t* data, size_t size, State& out);

@@ -1,6 +1,8 @@
 #include <VanQuyenGame.h>
 #include <gtest/gtest.h>
 
+#include <cstring>
+
 using namespace vanquyen;
 
 TEST(VanQuyenGame, Crc32MatchesZlib) {
@@ -41,7 +43,7 @@ TEST(VanQuyenGame, SubStagesStopAtRealmEndUntilBreakthrough) {
   s.linhKhi = subStageSize(0) * 3 + 5;
   EXPECT_EQ(subStage(s), 3);
   EXPECT_EQ(subStageProgress(s), 5U);
-  s.linhKhi = 50000;  // past Trúc Cơ's and Kết Đan's thresholds
+  s.linhKhi = realmInfo(2).threshold + 5;  // past Trúc Cơ's and Kết Đan's thresholds
   EXPECT_EQ(subStage(s), 8);
   EXPECT_FALSE(trialOpen(s));  // no finished book yet
   s.booksFinished = 1;
@@ -53,8 +55,8 @@ TEST(VanQuyenGame, SubStagesStopAtRealmEndUntilBreakthrough) {
   EXPECT_EQ(s.trialDays, 0);  // each realm has its own trial
   EXPECT_EQ(subStage(s), 3);  // Trúc Cơ capped at Đại viên mãn
   s.trialDays = trialFor(2).days;
-  EXPECT_FALSE(breakthrough(s));  // Kết Đan needs 3 books
-  s.booksFinished = 3;
+  EXPECT_FALSE(breakthrough(s));  // Kết Đan needs 2 quyển
+  s.booksFinished = 2;
   EXPECT_TRUE(breakthrough(s));
   EXPECT_EQ(s.realm, 2);
   EXPECT_EQ(subStage(s), 0);
@@ -231,6 +233,22 @@ TEST(VanQuyenGame, FinishedBooksCountOnce) {
   EXPECT_FALSE(noteBookProgress(s, 0, 100));
 }
 
+TEST(VanQuyenGame, LongBooksGiveAQuyenEveryFiveHours) {
+  State s{};
+  EXPECT_EQ(noteBookMinutes(s, 7, QUYEN_MINUTES - 1), 0);
+  EXPECT_EQ(noteBookMinutes(s, 7, 1), 1);
+  EXPECT_EQ(s.linhKhi, 0U);  // the first quyển of a book: its công pháp tầng are the reward
+  EXPECT_EQ(noteBookMinutes(s, 7, 2 * QUYEN_MINUTES), 2);  // one credit can give two
+  EXPECT_EQ(s.booksFinished, 3);
+  EXPECT_EQ(s.linhKhi, 2 * QUYEN_LINH_KHI);   // later ones stand in for the books not opened
+  EXPECT_FALSE(noteBookProgress(s, 7, 100));  // its minutes already gave quyển
+  EXPECT_EQ(s.booksFinished, 3);
+  EXPECT_EQ(noteBookMinutes(s, 8, 120), 0);  // a short book: one quyển when finished
+  EXPECT_TRUE(noteBookProgress(s, 8, 100));
+  EXPECT_EQ(s.booksFinished, 4);
+  EXPECT_EQ(noteBookMinutes(s, 0, 999), 0);  // unknown book
+}
+
 TEST(VanQuyenGame, BookHashDependsOnContentAndSize) {
   const uint8_t a[] = {1, 2, 3};
   const uint8_t b[] = {1, 2, 4};
@@ -292,6 +310,30 @@ TEST(VanQuyenGame, SaveV2KeepsTheRhythm) {
   EXPECT_EQ(back.lastReadingDay, MONDAY);
   EXPECT_EQ(back.weekDays, 4);
   EXPECT_EQ(congPhapTang(back, 99), 1);
+}
+
+TEST(VanQuyenGame, SaveV3KeepsBookMinutesAndV2StillLoads) {
+  State s{};
+  s.streak = 5;
+  noteBookMinutes(s, 99, 250);
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.congPhap[0].minutes, 250);
+
+  // The same state as a v2 save: no minutes, version 2, CRC over the shorter bytes.
+  uint8_t v2[SAVE_V2_BYTES];
+  std::memcpy(v2, bytes, SAVE_V2_BYTES - 4);
+  v2[4] = 2;
+  v2[6] = static_cast<uint8_t>(SAVE_PAYLOAD_V2_BYTES);
+  v2[7] = static_cast<uint8_t>(SAVE_PAYLOAD_V2_BYTES >> 8);
+  const uint32_t crc = crc32(0, v2, SAVE_V2_BYTES - 4);
+  for (int i = 0; i < 4; ++i) v2[SAVE_V2_BYTES - 4 + i] = static_cast<uint8_t>(crc >> (8 * i));
+  ASSERT_TRUE(decodeState(v2, sizeof(v2), back));
+  EXPECT_EQ(back.streak, 5);
+  EXPECT_EQ(back.congPhap[0].bookHash, 99U);
+  EXPECT_EQ(back.congPhap[0].minutes, 0);
 }
 
 TEST(VanQuyenGame, SaveV1FromPhaseOneStillLoads) {

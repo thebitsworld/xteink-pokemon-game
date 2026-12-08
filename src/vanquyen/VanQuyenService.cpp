@@ -179,10 +179,11 @@ bool VanQuyenService::creditMinutes(const uint16_t minutes, const uint8_t bookPr
   CreditEvents events{};
   const uint32_t gained = vanquyen::creditMinutes(next, minutes, element_, day, lunarBonusPercent(day), &events);
   const uint32_t tangReward = noteCongPhap(next, bookHash_, bookProgressPercent);
+  noteBookMinutes(next, bookHash_, minutes);
   noteBookProgress(next, bookHash_, bookProgressPercent);
-  LOG_DBG("VanQuyen", "+%u min: +%lu linh khi (+%lu tang), streak %u, trial %u, bua %u%s", minutes,
-          static_cast<unsigned long>(gained), static_cast<unsigned long>(tangReward), next.streak, next.trialDays,
-          next.bua, events.weeklyReward ? ", weekly reward" : "");
+  LOG_DBG("VanQuyen", "+%u min: +%lu linh khi (+%lu tang), quyen %u, streak %u, trial %u, bua %u%s", minutes,
+          static_cast<unsigned long>(gained), static_cast<unsigned long>(tangReward), next.booksFinished, next.streak,
+          next.trialDays, next.bua, events.weeklyReward ? ", weekly reward" : "");
   if (!save(next)) {
     LOG_ERR("VanQuyen", "Failed to save credited reading");
     return false;

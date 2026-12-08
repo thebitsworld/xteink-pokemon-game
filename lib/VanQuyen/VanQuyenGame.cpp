@@ -11,18 +11,19 @@ namespace vanquyen {
 namespace {
 
 // From the design's balance tables (tools/game_balance.py in the inkdex repo):
-// a 30-minutes-a-day reader reaches Trúc Cơ in ~2 weeks, Kết Đan in ~2 months.
+// recalibrated by test/vanquyen_game/VanQuyenPace so an hour a day reaches Trúc Cơ
+// in about a week and Phi Thăng in about 6 months.
 constexpr RealmInfo REALMS[REALM_COUNT] = {
-    {0, 0, 9},         // Luyện Khí
-    {9500, 1, 4},      // Trúc Cơ
-    {46000, 3, 4},     // Kết Đan
-    {118000, 6, 4},    // Nguyên Anh
-    {240000, 12, 4},   // Hóa Thần
-    {385000, 18, 4},   // Luyện Hư
-    {560000, 26, 4},   // Hợp Thể
-    {800000, 36, 4},   // Đại Thừa
-    {1090000, 48, 4},  // Độ Kiếp
-    {1450000, 60, 1},  // Phi Thăng
+    {0, 0, 9},        // Luyện Khí
+    {6000, 1, 4},     // Trúc Cơ
+    {28000, 2, 4},    // Kết Đan
+    {59000, 4, 4},    // Nguyên Anh
+    {110000, 7, 4},   // Hóa Thần
+    {150000, 10, 4},  // Luyện Hư
+    {185000, 14, 4},  // Hợp Thể
+    {220000, 18, 4},  // Đại Thừa
+    {250000, 23, 4},  // Độ Kiếp
+    {280000, 28, 1},  // Phi Thăng
 };
 
 constexpr const char* REALM_NAMES[REALM_COUNT] = {
@@ -227,19 +228,37 @@ uint32_t creditMinutes(State& state, const uint16_t minutes, const Element eleme
   return gained + events.bonusLinhKhi;
 }
 
+namespace {
+
+const CongPhap* findCongPhap(const State& state, const uint32_t hash) {
+  for (const CongPhap& c : state.congPhap) {
+    if (hash != 0 && c.bookHash == hash) return &c;
+  }
+  return nullptr;
+}
+
+// The book's công pháp, taking the oldest slot when it is not remembered.
+CongPhap& congPhapFor(State& state, const uint32_t hash) {
+  for (CongPhap& c : state.congPhap) {
+    if (c.bookHash == hash) return c;
+  }
+  CongPhap& entry = state.congPhap[state.congPhapNext % CONG_PHAP_SLOTS];
+  entry = CongPhap{hash, 0, 0};
+  state.congPhapNext = static_cast<uint8_t>((state.congPhapNext + 1) % CONG_PHAP_SLOTS);
+  return entry;
+}
+
+void addQuyen(State& state) {
+  if (state.booksFinished < 0xFFFFU) ++state.booksFinished;
+}
+
+}  // namespace
+
 uint32_t noteCongPhap(State& state, const uint32_t hash, const uint8_t percent) {
   if (hash == 0) return 0;
   const uint8_t target =
       static_cast<uint8_t>(std::min<uint32_t>(CONG_PHAP_TANG, static_cast<uint32_t>(percent) * CONG_PHAP_TANG / 100U));
-  CongPhap* entry = nullptr;
-  for (CongPhap& c : state.congPhap) {
-    if (c.bookHash == hash) entry = &c;
-  }
-  if (entry == nullptr) {
-    entry = &state.congPhap[state.congPhapNext % CONG_PHAP_SLOTS];
-    *entry = CongPhap{hash, 0};
-    state.congPhapNext = static_cast<uint8_t>((state.congPhapNext + 1) % CONG_PHAP_SLOTS);
-  }
+  CongPhap* entry = &congPhapFor(state, hash);
   if (target <= entry->tang) return 0;
   ++entry->tang;
   const uint32_t reward = TANG_LINH_KHI;
@@ -248,10 +267,23 @@ uint32_t noteCongPhap(State& state, const uint32_t hash, const uint8_t percent) 
 }
 
 uint8_t congPhapTang(const State& state, const uint32_t hash) {
-  for (const CongPhap& c : state.congPhap) {
-    if (hash != 0 && c.bookHash == hash) return c.tang;
+  const CongPhap* c = findCongPhap(state, hash);
+  return c != nullptr ? c->tang : 0;
+}
+
+uint8_t noteBookMinutes(State& state, const uint32_t hash, const uint16_t minutes) {
+  if (hash == 0 || minutes == 0) return 0;
+  CongPhap& entry = congPhapFor(state, hash);
+  const uint32_t before = entry.minutes;
+  const uint32_t after = std::min<uint32_t>(0xFFFFU, before + minutes);
+  entry.minutes = static_cast<uint16_t>(after);
+  const uint32_t from = before / QUYEN_MINUTES;
+  const uint32_t to = after / QUYEN_MINUTES;
+  for (uint32_t q = from + 1; q <= to; ++q) {
+    addQuyen(state);
+    if (q >= 2) state.linhKhi += QUYEN_LINH_KHI;
   }
-  return 0;
+  return static_cast<uint8_t>(to - from);
 }
 
 bool noteBookProgress(State& state, const uint32_t hash, const uint8_t percent) {
@@ -261,7 +293,9 @@ bool noteBookProgress(State& state, const uint32_t hash, const uint8_t percent) 
   }
   state.finishedBooks[state.finishedNext % FINISHED_RING] = hash;
   state.finishedNext = static_cast<uint8_t>((state.finishedNext + 1) % FINISHED_RING);
-  if (state.booksFinished < 0xFFFFU) ++state.booksFinished;
+  const CongPhap* c = findCongPhap(state, hash);
+  if (c != nullptr && c->minutes >= QUYEN_MINUTES) return false;  // its minutes already gave quyển
+  addQuyen(state);
   return true;
 }
 
@@ -329,6 +363,8 @@ void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]) {
     put32(p, c.bookHash);
     *p++ = c.tang;
   }
+  // Version 3.
+  for (const CongPhap& c : state.congPhap) put16(p, c.minutes);
   const uint32_t crc = crc32(0, out, static_cast<size_t>(p - out));
   put32(p, crc);
 }
@@ -341,6 +377,8 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
   size_t total = 0;
   if (version == 1 && payload == SAVE_PAYLOAD_V1_BYTES) {
     total = SAVE_V1_BYTES;
+  } else if (version == 2 && payload == SAVE_PAYLOAD_V2_BYTES) {
+    total = SAVE_V2_BYTES;
   } else if (version == SAVE_VERSION && payload == SAVE_PAYLOAD_BYTES) {
     total = SAVE_BYTES;
   } else {
@@ -374,6 +412,9 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
       c.bookHash = get32(p);
       c.tang = *p++;
     }
+  }
+  if (version >= 3) {
+    for (CongPhap& c : s.congPhap) c.minutes = get16(p);
   }
   if (s.realm > LAST_REALM || s.finishedNext >= FINISHED_RING || s.congPhapNext >= CONG_PHAP_SLOTS || s.bua > MAX_BUA) {
     return false;
