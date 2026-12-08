@@ -27,6 +27,9 @@ constexpr int MIN_PANEL_HEIGHT = 200;
 // Beast and egg sprites: the large and small sizes (scripts/generate_vanquyen_art.py).
 constexpr int SPRITE_LARGE = 256;
 constexpr int SPRITE_SMALL = 128;
+// Item icons beside a row's text, and the smaller ones on the battle screen.
+constexpr int ICON = 48;
+constexpr int ICON_SMALL = 32;
 
 // "1.234.567": Vietnamese digit grouping, also fine for English readers.
 void formatNumber(const uint32_t value, char* out, const size_t size) {
@@ -139,6 +142,33 @@ bool eggArtPath(const GfxRenderer& renderer, const vanquyen::Grade grade, char* 
   char name[32];
   std::snprintf(name, sizeof(name), "trung-%s-nho1b", vanquyen::gradeSlug(grade));
   return artPath(renderer, name, out, size);
+}
+
+// Art names of the item icons (scripts/generate_vanquyen_art.py): "-icon" is
+// 48 px, "-icon32" 32 px.
+const char* elementSlug(const vanquyen::Element element) {
+  static constexpr const char* SLUGS[vanquyen::ELEMENT_COUNT] = {"kim", "moc", "thuy", "hoa", "tho"};
+  return SLUGS[static_cast<uint8_t>(element) % vanquyen::ELEMENT_COUNT];
+}
+
+std::string herbIcon(const vanquyen::Element element) {
+  return std::string("thao-duoc-") + elementSlug(element) + "-icon";
+}
+
+std::string pillIcon(const vanquyen::Pill pill) {
+  static constexpr const char* SLUGS[vanquyen::PILL_COUNT] = {"tu-khi", "linh-thu", "ho-mach", "boi-nguyen",
+                                                              "tay-tuy"};
+  return std::string("dan-") + SLUGS[static_cast<uint8_t>(pill) % vanquyen::PILL_COUNT] + "-icon";
+}
+
+std::string pbIcon(const uint8_t item) {
+  static constexpr const char* KINDS[vanquyen::PHAP_BAO_KINDS] = {"kiem", "an", "thuan", "giap", "ngoa", "chau"};
+  return std::string("phap-bao-") + elementSlug(vanquyen::phapBaoElement(item)) + "-" +
+         KINDS[static_cast<uint8_t>(vanquyen::phapBaoKind(item)) % vanquyen::PHAP_BAO_KINDS] + "-icon";
+}
+
+std::string elementIcon(const vanquyen::Element element, const bool small) {
+  return std::string("he-") + elementSlug(element) + (small ? "-icon32" : "-icon");
 }
 
 }  // namespace
@@ -1217,6 +1247,11 @@ void VanQuyenActivity::renderBeasts() {
         drawSprite(renderer, art, (screenWidth - SPRITE_SMALL) / 2, y)) {
       y += SPRITE_SMALL + 4;
     }
+  } else if (view_ == BeastView::CraftList || view_ == BeastView::Shop) {
+    if (artPath(renderer, view_ == BeastView::CraftList ? "lo-dan-nho1b" : "phuong-thi-nho1b", art, sizeof(art)) &&
+        drawSprite(renderer, art, (screenWidth - SPRITE_SMALL) / 2, y)) {
+      y += SPRITE_SMALL + 4;
+    }
   }
   if (view_ == BeastView::Main) {
     std::snprintf(line, sizeof(line), tr(STR_VQ_BEAST_COUNTS), static_cast<unsigned>(vanquyen::contractedCount(state_)),
@@ -1256,7 +1291,7 @@ void VanQuyenActivity::renderBeasts() {
   if (selected_ >= firstRow_ + rowsShown_) firstRow_ = selected_ - rowsShown_ + 1;
   firstRow_ = std::max(0, std::min(firstRow_, std::max(0, count - rowsShown_)));
   for (int i = firstRow_; i < count && i < firstRow_ + rowsShown_; ++i) {
-    const Row& row = rows_[i];
+    Row& row = rows_[i];
     const int top = rowsTop_ + (i - firstRow_) * rowHeight_;
     const bool sel = i == selected_ && row.kind != RowKind::Info;
     if (sel) {
@@ -1264,12 +1299,33 @@ void VanQuyenActivity::renderBeasts() {
     } else {
       renderer.drawLine(x - 8, top + rowHeight_ - 3, x + width + 8, top + rowHeight_ - 3, 1, true);
     }
+    // The item's icon when on the SD card (looked for once per row), on a
+    // white square in the selected row.
+    int textX = x;
+    int textWidth = width;
+    if (!row.icon.empty() && row.iconState != 2 && rowHeight_ - 4 >= ICON) {
+      if (row.iconState == 0) {
+        char path[80];
+        row.iconState = artPath(renderer, row.icon.c_str(), path, sizeof(path)) ? 1 : 2;
+        if (row.iconState == 1) row.icon = path;
+      }
+      const int iconTop = top + (rowHeight_ - 4 - ICON) / 2;
+      if (row.iconState == 1) {
+        if (sel) renderer.fillRect(x - 2, iconTop - 2, ICON + 4, ICON + 4, false);
+        if (drawSprite(renderer, row.icon.c_str(), x, iconTop)) {
+          textX = x + ICON + 10;
+          textWidth = width - ICON - 10;
+        }
+      }
+    }
     const auto style = row.kind == RowKind::Info && !row.dim ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
-    const auto titleLines = renderer.wrappedText(UI_12_FONT_ID, row.title.c_str(), width, 1, style);
-    if (!titleLines.empty()) renderer.drawText(UI_12_FONT_ID, x, top + 4, titleLines[0].c_str(), !sel, style);
+    const auto titleLines = renderer.wrappedText(UI_12_FONT_ID, row.title.c_str(), textWidth, 1, style);
+    if (!titleLines.empty()) renderer.drawText(UI_12_FONT_ID, textX, top + 4, titleLines[0].c_str(), !sel, style);
     if (!row.subtitle.empty()) {
-      const auto subLines = renderer.wrappedText(SMALL_FONT_ID, row.subtitle.c_str(), width, 1);
-      if (!subLines.empty()) renderer.drawText(SMALL_FONT_ID, x, top + 4 + titleHeight, subLines[0].c_str(), !sel);
+      const auto subLines = renderer.wrappedText(SMALL_FONT_ID, row.subtitle.c_str(), textWidth, 1);
+      if (!subLines.empty()) {
+        renderer.drawText(SMALL_FONT_ID, textX, top + 4 + titleHeight, subLines[0].c_str(), !sel);
+      }
     }
   }
   if (count > rowsShown_) {
@@ -1422,12 +1478,14 @@ void VanQuyenActivity::buildItemRows() {
       std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_ALCHEMY_SUB),
                     static_cast<unsigned>(vanquyen::pillSuccessPercent(state_)));
       add(tr(STR_VQ_ALCHEMY), buffer, RowKind::Open, 0, none, BeastView::CraftList);
+      rows_.back().icon = "lo-dan-icon";
       for (const vanquyen::Pill pill : PILLS) {
         const uint8_t held = vanquyen::pillCount(state_, pill);
         if (held == 0) continue;
         std::snprintf(title, sizeof(title), tr(STR_VQ_PILL_ROW), vanquyen::pillName(pill), static_cast<unsigned>(held));
         add(title, pillEffect(pill, buffer, sizeof(buffer)), RowKind::Open, static_cast<uint8_t>(pill), none,
             BeastView::PillMenu);
+        rows_.back().icon = pillIcon(pill);
       }
       for (uint8_t slot = 0; slot < vanquyen::phapBaoSlots(state_); ++slot) {
         const uint8_t e = state_.equipped[slot];
@@ -1439,6 +1497,7 @@ void VanQuyenActivity::buildItemRows() {
         const uint8_t item = static_cast<uint8_t>(e - 1);
         std::snprintf(title, sizeof(title), tr(STR_VQ_PB_SLOT), static_cast<unsigned>(slot) + 1U, pbName(item).c_str());
         add(title, pbBonus(item), RowKind::Open, slot, none, BeastView::PbSlotMenu);
+        rows_.back().icon = pbIcon(item);
       }
       unsigned bag = 0;
       for (const uint8_t n : state_.phapBao) bag += n;
@@ -1449,6 +1508,7 @@ void VanQuyenActivity::buildItemRows() {
       add(title, buffer, RowKind::Open, 0, none, BeastView::PbBag);
       std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_LINH_THACH), static_cast<unsigned long>(state_.linhThach));
       add(tr(STR_VQ_SHOP), buffer, RowKind::Open, 0, none, BeastView::Shop);
+      rows_.back().icon = "phuong-thi-icon";
       break;
     }
     case BeastView::Shop: {
@@ -1459,12 +1519,14 @@ void VanQuyenActivity::buildItemRows() {
       const bool danOk = state_.linhThach >= vanquyen::SHOP_YEU_DAN_PRICE;
       add(title, buffer, danOk ? RowKind::Action : RowKind::Info, 0, vanquyen::BeastAction::BuyYeuDan);
       rows_.back().dim = !danOk;
+      rows_.back().icon = "yeu-dan-icon";
       std::snprintf(title, sizeof(title), tr(STR_VQ_BUY_EGG), static_cast<unsigned>(vanquyen::SHOP_EGG_PRICE));
       std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_EGG_HELD),
                     static_cast<unsigned>(state_.eggBag[static_cast<int>(vanquyen::Grade::Pham)]));
       const bool eggOk = state_.linhThach >= vanquyen::SHOP_EGG_PRICE;
       add(title, buffer, eggOk ? RowKind::Action : RowKind::Info, 0, vanquyen::BeastAction::BuyEgg);
       rows_.back().dim = !eggOk;
+      rows_.back().icon = "trung-pham-icon";
       break;
     }
     case BeastView::CraftList:
@@ -1473,6 +1535,7 @@ void VanQuyenActivity::buildItemRows() {
         std::string sub = recipeText(pill);
         if (byElement) {
           add(vanquyen::pillName(pill), sub, RowKind::Open, static_cast<uint8_t>(pill), none, BeastView::CraftElement);
+          rows_.back().icon = pillIcon(pill);
           continue;
         }
         const bool can = vanquyen::canCraft(state_, pill, vanquyen::Element::Kim);
@@ -1480,6 +1543,7 @@ void VanQuyenActivity::buildItemRows() {
         add(vanquyen::pillName(pill), sub, can ? RowKind::Action : RowKind::Info,
             vanquyen::craftArg(pill, vanquyen::Element::Kim), vanquyen::BeastAction::CraftPill);
         rows_.back().dim = !can;
+        rows_.back().icon = pillIcon(pill);
       }
       break;
     case BeastView::CraftElement: {
@@ -1492,6 +1556,7 @@ void VanQuyenActivity::buildItemRows() {
         add(title, can ? recipeText(pill) : recipeText(pill) + " · " + tr(STR_VQ_CRAFT_MISSING),
             can ? RowKind::Action : RowKind::Info, vanquyen::craftArg(pill, element), vanquyen::BeastAction::CraftPill);
         rows_.back().dim = !can;
+        rows_.back().icon = herbIcon(element);
       }
       break;
     }
@@ -1507,6 +1572,7 @@ void VanQuyenActivity::buildItemRows() {
         add(tr(STR_VQ_ACT_USE), pillEffect(pill, buffer, sizeof(buffer)), can ? RowKind::Action : RowKind::Info,
             static_cast<uint8_t>(pill), vanquyen::BeastAction::UsePill);
         rows_.back().dim = !can;
+        rows_.back().icon = pillIcon(pill);
         break;
       }
       for (uint8_t i = 0; i < state_.beastCount; ++i) {
@@ -1531,6 +1597,7 @@ void VanQuyenActivity::buildItemRows() {
                       vanquyen::phapBaoGradeName(vanquyen::phapBaoGrade(item)),
                       static_cast<unsigned>(state_.phapBao[item]));
         add(title, pbBonus(item), RowKind::Open, item, none, BeastView::PbMenu);
+        rows_.back().icon = pbIcon(item);
       }
       if (rows_.empty()) add(tr(STR_VQ_PB_EMPTY), "", RowKind::Info, 0);
       break;
@@ -1539,6 +1606,7 @@ void VanQuyenActivity::buildItemRows() {
       if (item >= vanquyen::PHAP_BAO_ITEMS || state_.phapBao[item] == 0) break;
       add(pbName(item) + " · " + vanquyen::phapBaoGradeName(vanquyen::phapBaoGrade(item)), pbCombat(item),
           RowKind::Info, item);
+      rows_.back().icon = pbIcon(item);
       if (freePbSlot(state_)) {
         add(tr(STR_VQ_ACT_EQUIP), pbBonus(item), RowKind::Action, item, vanquyen::BeastAction::EquipPhapBao);
       }
@@ -1556,6 +1624,7 @@ void VanQuyenActivity::buildItemRows() {
       const uint8_t item = static_cast<uint8_t>(state_.equipped[slot] - 1);
       add(pbName(item) + " · " + vanquyen::phapBaoGradeName(vanquyen::phapBaoGrade(item)), pbCombat(item),
           RowKind::Info, item);
+      rows_.back().icon = pbIcon(item);
       add(tr(STR_VQ_ACT_UNEQUIP), pbBonus(item), RowKind::Action, slot, vanquyen::BeastAction::UnequipPhapBao);
       break;
     }
@@ -1897,6 +1966,8 @@ void VanQuyenActivity::renderBattle() {
     char name[48];
     std::snprintf(name, sizeof(name), "yeuvuong-%s-nho1b", vanquyen::yeuVuongSlug(battle_.enemy.element));
     enemyArt = artPath(renderer, name, art, sizeof(art));
+  } else if (battle_.kind == vanquyen::BattleKind::Tribulation) {
+    enemyArt = artPath(renderer, "loi-kiep-nho1b", art, sizeof(art));
   }
   if (enemyArt && drawSprite(renderer, art, (screenWidth - SPRITE_SMALL) / 2, y)) {
     y += SPRITE_SMALL + 4;
@@ -1932,11 +2003,28 @@ void VanQuyenActivity::renderBattle() {
     confirmLabel = tr(STR_OK);
   } else {
     // The list: the moves, then the beast's commands for the move picked.
-    const int rowHeight = ui + 8;
-    const auto drawRow = [&](const int index, const char* title, const char* right, const bool dim) {
+    const int rowHeight = std::max(ui + 8, ICON_SMALL + 4);
+    // The rows' icons (the move's element, the command), when the SD card has
+    // that set: then every row's text moves right, so the names line up.
+    int indent = 0;
+    const auto useIcons = [&](const char* probe) {
+      char path[80];
+      indent = artPath(renderer, probe, path, sizeof(path)) ? ICON_SMALL + 8 : 0;
+    };
+    const auto drawRow = [&](const int index, const char* title, const char* right, const bool dim,
+                             const std::string& icon) {
       const bool selected = index == battleSel_;
       if (selected) renderer.fillRect(x - 6, y - 3, width + 12, rowHeight, true);
-      renderer.drawText(UI_12_FONT_ID, x, y, title, !selected, dim ? EpdFontFamily::REGULAR : EpdFontFamily::BOLD);
+      if (indent > 0 && !icon.empty()) {
+        char path[80];
+        const int iconTop = y - 3 + (rowHeight - ICON_SMALL) / 2;
+        if (artPath(renderer, icon.c_str(), path, sizeof(path))) {
+          if (selected) renderer.fillRect(x - 2, iconTop - 1, ICON_SMALL + 4, ICON_SMALL + 2, false);
+          drawSprite(renderer, path, x, iconTop);
+        }
+      }
+      renderer.drawText(UI_12_FONT_ID, x + indent, y, title, !selected,
+                        dim ? EpdFontFamily::REGULAR : EpdFontFamily::BOLD);
       if (right != nullptr && right[0] != '\0') {
         const int w = renderer.getTextWidth(SMALL_FONT_ID, right);
         renderer.drawText(SMALL_FONT_ID, x + width - w, y + (ui - small) / 2, right, !selected);
@@ -1948,6 +2036,7 @@ void VanQuyenActivity::renderBattle() {
       y += 2 * small + 6;
     }
     if (battleStep_ == 0) {
+      useIcons("he-kim-icon32");
       for (uint8_t i = 0; i < battle_.moveCount; ++i) {
         const vanquyen::Move& m = battle_.moves[i];
         char name[40];
@@ -1959,33 +2048,39 @@ void VanQuyenActivity::renderBattle() {
         } else {
           std::snprintf(right, sizeof(right), tr(STR_VQ_MOVE_POWER), static_cast<unsigned>(m.power));
         }
-        drawRow(i, name, right, false);
+        drawRow(i, name, right, false, m.hasElement ? elementIcon(m.element, true) : std::string());
       }
       backLabel = askFlee_ ? tr(STR_VQ_FLEE_CONFIRM) : tr(STR_VQ_FLEE);
       confirmLabel = tr(STR_SELECT);
     } else {
       vanquyen::Command commands[4];
       const int count = battleCommands(commands);
+      useIcons("lenh-ho-the-icon32");
       for (int i = 0; i < count; ++i) {
         char right[48] = "";
         const char* title = "";
+        const char* icon = "";
         switch (commands[i]) {
           case vanquyen::Command::HoThe:
             title = tr(STR_VQ_CMD_HO_THE);
+            icon = "lenh-ho-the-icon32";
             break;
           case vanquyen::Command::TroCong:
             title = tr(STR_VQ_CMD_TRO_CONG);
+            icon = "lenh-tro-cong-icon32";
             break;
           case vanquyen::Command::HopKich:
             title = tr(STR_VQ_CMD_HOP_KICH);
+            icon = "lenh-hop-kich-icon32";
             std::snprintf(right, sizeof(right), "x%u%%", static_cast<unsigned>(vanquyen::HOP_KICH_PERCENT));
             break;
           case vanquyen::Command::ThuPhuc:
             title = tr(STR_VQ_CMD_THU_PHUC);
+            icon = "lenh-thu-phuc-icon32";
             std::snprintf(right, sizeof(right), "%u%%", static_cast<unsigned>(vanquyen::captureChance(battle_)));
             break;
         }
-        drawRow(i, title, right, false);
+        drawRow(i, title, right, false, icon);
       }
       // Hợp kích not open: say why (waiting, or the move's element).
       if (!vanquyen::hopKichReady(battle_, battleMove_)) {
@@ -2084,6 +2179,7 @@ void VanQuyenActivity::buildBiCanhRows() {
     std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_BC_PROGRESS), static_cast<unsigned>(visitedCount(state_)),
                   static_cast<unsigned>(vanquyen::BI_CANH_TILES), vanquyen::yeuVuongName(e));
     add(title, subtitle, RowKind::Explore, 0);
+    rows_.back().icon = elementIcon(e, false);
     add(tr(STR_VQ_BC_ABANDON), tr(STR_VQ_BC_ABANDON_SUB), RowKind::Action, 0, vanquyen::BeastAction::AbandonBiCanh,
         true);
     return;
@@ -2093,6 +2189,7 @@ void VanQuyenActivity::buildBiCanhRows() {
     std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_BC_MAP_SUB), vanquyen::elementName(e),
                   vanquyen::yeuVuongName(e));
     add(vanquyen::biCanhName(e), subtitle, RowKind::Action, i, vanquyen::BeastAction::EnterBiCanh);
+    rows_.back().icon = elementIcon(e, false);
   }
 }
 

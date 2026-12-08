@@ -34,6 +34,21 @@ the parts outside the sprite's mask white:
   yeuvuong-<slug>-nho1b-<width>.bmp      1-bit 128 px: the yêu vương at the
                                           end of a bí cảnh
 
+Items and scenes (inkdex docs/hinh-can-lam.md), each written once its art is
+in the inkdex build:
+
+  <item>-icon-<width>.bmp     1-bit 48 px beside a row's text: herbs
+                              (thao-duoc-<element>), pills (dan-<pill>), pháp
+                              bảo (phap-bao-<element>-<kind>), yeu-dan,
+                              linh-thach, bua-ho-phap, lo-dan, phuong-thi,
+                              he-<element>, trung-<grade>
+  <item>-icon32-<width>.bmp   1-bit 32 px on the battle screen: the beast's
+                              commands (lenh-<command>) and the moves'
+                              element (he-<element>)
+  <scene>-nho1b-<width>.bmp   1-bit 128 px: lo-dan over Luyện đan,
+                              phuong-thi over the Phường thị, loi-kiep on
+                              the lôi kiếp battle
+
 <species> is every slug of lib/VanQuyen's species table (linh thú, thú quý,
 yêu thú: wild ones show on the battle screen, captured ones everywhere a
 beast does), <form> 1-3, <grade> pham, linh, yeu, thanh, than, <slug> the
@@ -219,6 +234,54 @@ def beasts(build, device, width, out):
         print(f"  not drawn yet, skipped: {', '.join(missing)}")
 
 
+ELEMENTS = ("kim", "moc", "thuy", "hoa", "tho")
+PILLS = ("tu-khi", "linh-thu", "ho-mach", "boi-nguyen", "tay-tuy")
+PHAP_BAO_KINDS = ("kiem", "an", "thuan", "giap", "ngoa", "chau")
+ICONS = (tuple(f"thao-duoc-{e}" for e in ELEMENTS) + tuple(f"dan-{p}" for p in PILLS) +
+         tuple(f"phap-bao-{e}-{k}" for e in ELEMENTS for k in PHAP_BAO_KINDS) +
+         ("yeu-dan", "linh-thach", "bua-ho-phap", "lo-dan", "phuong-thi") +
+         tuple(f"he-{e}" for e in ELEMENTS) + tuple(f"trung-{g}" for g in GRADES))
+ICONS_SMALL = ("lenh-ho-the", "lenh-tro-cong", "lenh-hop-kich", "lenh-thu-phuc") + tuple(f"he-{e}" for e in ELEMENTS)
+SCENES = ("lo-dan", "phuong-thi", "loi-kiep")
+
+
+def shrink(rows2, size):
+    """2-bit rows fitted into a size x size square of 0..1 gray (white around),
+    each pixel the mean of the block of source pixels it covers."""
+    h, w = len(rows2), len(rows2[0])
+    scale = max(w, h) / size
+    out_w, out_h = max(1, round(w / scale)), max(1, round(h / scale))
+    left, top = (size - out_w) // 2, (size - out_h) // 2
+    out = [[1.0] * size for _ in range(size)]
+    for y in range(out_h):
+        y0 = int(y * scale)
+        y1 = min(h, max(y0 + 1, int((y + 1) * scale)))
+        for x in range(out_w):
+            x0 = int(x * scale)
+            x1 = min(w, max(x0 + 1, int((x + 1) * scale)))
+            total = sum(rows2[yy][xx] for yy in range(y0, y1) for xx in range(x0, x1))
+            out[top + y][left + x] = total / (3.0 * (y1 - y0) * (x1 - x0))
+    return out
+
+
+def items(build, device, width, out):
+    """Item icons and the scenes' small art, for what inkdex has drawn."""
+    wrote = 0
+    for names, size, kind in ((ICONS, 48, "icon"), (ICONS_SMALL, 32, "icon32"), (SCENES, SPRITE_SMALL, "nho1b")):
+        for name in names:
+            path = os.path.join(build, name, f"{device}-2bit.ixi")
+            if not os.path.isfile(path):
+                continue
+            write_bmp1(os.path.join(out, "vanquyen", f"{name}-{kind}-{width}.bmp"), atkinson(shrink(masked(path, 3), size)))
+            wrote += 1
+    total = len(ICONS) + len(ICONS_SMALL) + len(SCENES)
+    print(f"wrote {wrote} of {total} item icons and scenes for {width} (the rest not drawn yet)")
+
+
+# The small sprites' size (SPRITE_SMALL in the firmware).
+SPRITE_SMALL = 128
+
+
 def dong_phu(build, device, width, height):
     bg_w, bg_h, bpp, bg, _ = read_ixi(os.path.join(build, "dong-phu", f"{device}-portrait-2bit.ixi"))
     if bpp != 2 or bg_w != width or bg_h != height:
@@ -278,6 +341,7 @@ def main():
         write_bmp2(path, dot_pha(sleep, width, height, SLEEP_BAND_SHARE))
         print(f"wrote {path}")
         beasts(args.build, device, width, args.out)
+        items(args.build, device, width, args.out)
 
 
 if __name__ == "__main__":

@@ -60,6 +60,10 @@ class VanQuyenActivity final : public Activity {
     bool confirm = false;                // irreversible: a second press confirms
     BeastView target = BeastView::Main;  // RowKind::Open: the list it opens (with arg)
     bool dim = false;                    // an action not open now: drawn plain, not as a heading
+    // A small icon left of the text: its art name ("dan-tu-khi-icon"), then
+    // its path once found on the SD card; "" for none.
+    std::string icon;
+    uint8_t iconState = 0;  // 0 not looked for yet, 1 found, 2 missing
   };
 
   void reload();
