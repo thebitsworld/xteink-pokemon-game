@@ -273,7 +273,11 @@ static void plusStandby(const uint32_t tickMs = 0) {
       break;
     }
     if (!railCut) {
-      railCut = plus::setOutput(plus::PIN_CAM_SCREEN_POWER, false);
+      // xteink-pokemon: P5 (touch / camera / screen rail) stays ON while asleep. Cut, as the vendor firmware
+      // and inkdesk-metalio do, the unit drew ~52 mA asleep; kept on, ~28 mA (owner's unit 2026-12-08, standby
+      // load probe, four rounds each: the parts on P5 are likely fed back through their pins when it is cut).
+      // Nothing else the probe tried moved the drain by more than 1-3 mA.
+      railCut = plus::setOutput(plus::PIN_CAM_SCREEN_POWER, true);
       plusRadioRail(false);
       plusSleepLatch();
       plusSdPins(false, true);
@@ -427,7 +431,7 @@ static void plusDeepStandbySleep(const bool firstEntry, const uint32_t tickMs = 
     const uint64_t leftUs = wakeAtUs > now + 1000000ULL ? wakeAtUs - now : 1000000ULL;
     esp_sleep_enable_timer_wakeup(leftUs);
   }
-  plus::setOutput(plus::PIN_CAM_SCREEN_POWER, false);
+  plus::setOutput(plus::PIN_CAM_SCREEN_POWER, true);  // kept on: see plusStandby (cut, it drew ~24 mA more)
   plusRadioRail(false);
   plusSleepLatch();
   plusSdPins(false, true);
