@@ -92,7 +92,7 @@ move here as `docs/development/vanquyen-design.md` with the first code commit.
 4. **Combat and the rest:** turn-based fights (the thiên kiếp boss closes the reading trial), bí cảnh,
    đan dược, and the later ideas below: kỳ ngộ at a chapter's end, the lò luyện and pháp bảo.
    - **4a, đan dược and pháp bảo (done):** "Đan dược and pháp bảo (phase 4a)" below.
-   - **4b, combat (next):** decided with the owner, not built: see "Combat (phase 4b)" below.
+   - **4b, combat (done):** "Combat (phase 4b)" below. Bí cảnh, beast jobs and kỳ ngộ are next.
 5. **X3:** once flash is freed (flash-size-plan.md), with its 52 KB framebuffer and no PSRAM in mind.
 
 ## Reading rhythm (phase 2a)
@@ -320,7 +320,7 @@ when it is finished (the first time). Its element is the book's, its kind comes 
 50/35/15/0, Nguyên Anh 35/40/20/5, from Hóa Thần 25/40/25/10. Three of one pháp bảo and grade fuse
 into the next grade. Slots: 1, 2 from Kết Đan, 3 from Hóa Thần; chuyển thế puts the extra ones back
 in the bag. An equipped pháp bảo gives +4/6/9/12% linh khí (by grade) on a book of its element. Each
-also has combat bonuses for phase 4b (stored, not used yet): +4/6/8/10% to its kind's stat (Kiếm
+also has combat bonuses (used in phase 4b): +4/6/8/10% to its kind's stat (Kiếm
 Công, Thuẫn Thủ, Ngoa Tốc, Giáp Sinh lực and half Thủ, Ấn half Công and half Tốc, Châu half Sinh
 lực, Công and Thủ), so three Cực phẩm reach the design's +30%. Books read past 90 minutes before
 save v7 count as forged; finished ones are already in the ring.
@@ -340,7 +340,7 @@ per công pháp (forged).
 
 ## Combat (phase 4b)
 
-Decided with the owner (2026-12-08), not built yet:
+Decided with the owner (2026-12-08), built the same day (`lib/VanQuyen/VanQuyenBattle.h/.cpp`):
 
 - **Thiên kiếp boss:** after the reading trial the breakthrough is a fight; it must be won. A loss
   costs one day: the trial needs one more day before the next try.
@@ -351,6 +351,60 @@ Decided with the owner (2026-12-08), not built yet:
   show on Hôm nay. A win gives the beast exp and linh thạch; a weakened yêu thú can be contracted.
 - Art prompts for the yêu thú (20, three stages each) and five yêu vương are in the inkdex repo
   (`docs/prompts-thu.md`).
+
+### The numbers (approved 2026-12-08, built)
+
+- **Cultivator:** HP / Công / Thủ / Tốc from GAME.md by realm (Luyện Khí 120/20/14/10 up to Độ Kiếp
+  3998/666/466/26, about +55% a realm; Phi Thăng carries on at the same rate). Each sub-stage adds
+  an even share of the way to the next realm, then the equipped pháp bảo's combat % on top.
+- **Beast:** the cultivator's realm stats (without pháp bảo) × (40 + 0.6 × level + 5 × grade)%.
+- **Yêu thú:** 30 species now: the 10 linh thú (eggs still hatch the first five) and 20 yêu thú,
+  four per element. One comes every 30 verified minutes at 50%, of the book's element, its grade
+  rolled like an egg's for the realm; at most 3 wait. Stats: the realm's × 70/75/80/85/90% by grade.
+- **Boss (lôi kiếp):** 130% of the next realm's stats, no element. The owner asked for 1.3 and a
+  look after the simulation (below).
+- **Damage:** uy lực × Công / (Công + Thủ) × Công × 0.02 × ngũ hành × 0.9-1.1, at least 1. Khắc
+  ×2, bị khắc ×0.5 (Kim khắc Mộc, Mộc Thổ, Thổ Thủy, Thủy Hỏa, Hỏa Kim). The design's first form
+  (× 1.8 with no Công factor) did not grow with the realm: the Phi Thăng boss took 60 turns. With
+  Công in it every realm's fight takes about as many turns, and 0.02 makes the boss about 6-7.
+- **Moves:** the four công pháp with the highest tầng, uy lực 40 + 6 × tầng, the book's element,
+  named by the element and the book ("Thanh Mộc Quyết"); and Quyền cước, uy lực 40, no element.
+- **Commands:** hộ thể (the beast takes the enemy's hit at half), trợ công (the beast hits, uy lực
+  60, its element), hợp kích (cultivator + beast × 1.5, needs the move's element to be the beast's
+  or to feed or be fed by it, then 3 turns' wait), thu phục (only under 25% HP and with room: 50%
+  − 15% per grade, the whole turn). The faster side acts first; the enemy hits with uy lực 60 (boss
+  70) and goes for the beast 30% of the time.
+- **Wounds:** saved as percent lost; reading heals 2% of the maximum a verified minute (Pokémon's
+  poison-free healing is about 1.5% a minute), no free heal after a fight. A beast knocked out
+  rests until fully healed; the cultivator cannot fight at 100%. The beast that fights is the hộ
+  pháp, else the first contracted one able to.
+- **Ends:** a win gives the beast 120 + 40 × realm exp and 10 + 5 × realm linh thạch; a loss or a
+  flee lets the yêu thú go, nothing else lost; a contracted yêu thú joins at level 1. The boss won
+  is the breakthrough; lost or fled, the trial needs one more day.
+- **Phường thị** (Bảo khố's last row): yêu đan 25 linh thạch, a Phàm egg 40. Never herbs or linh khí.
+- **Screens:** Động phủ's OK says "Đột phá" (the boss) when the trial is passed, else "Nghênh chiến"
+  while yêu thú wait. The battle screen: the enemy (grade, element, HP, its small art when on the
+  SD card), two lines of what happened, the cultivator's and the beast's HP, then the moves; the
+  beast's command after the move. Back flees (twice in the boss fight). Hôm nay: "N yêu thú chờ".
+- **Save v8** (1,345 B, reads v1-v7): the cultivator's wound, each beast's, the three yêu thú
+  waiting, the encounter roll minutes, linh thạch, battles won. A fight is never saved: leaving the
+  game mid-fight is a flee.
+
+### Boss simulation (`VanQuyenPace --battle`)
+
+A plain player (the hardest-hitting move; hợp kích when ready, hộ thể under 35% HP, else trợ công;
+thu phục when allowed) reads an hour a day; at each trial's end 200 fights at full health:
+
+| Boss strength | Win, with the beast | Win, alone | Turns | HP left |
+|---|---|---|---|---|
+| 100% | 100% | 67-100% | 4-5 | 45-66% |
+| 110% | 100% | 0-22% | 5-6 | 35-49% |
+| 120% | 92-100% | 0% | 5-7 | 21-30% |
+| **130% (now)** | **51-95%** | **0%** | 6-8 | 13-20% |
+
+At 130% the boss cannot be beaten without a beast, and with one it is close (half the tries at
+Trúc Cơ and Kết Đan). A loss costs a day and the wounds, so a reader may need 2-3 tries. To decide
+with the owner.
 
 ## The card on Hôm nay
 

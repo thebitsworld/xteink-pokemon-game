@@ -7,25 +7,25 @@ says where the work stands, how to work on it, and what is left, in order.
 ## Where it stands
 
 Branch `feat/vanquyen`, **no pull request, not released**. Phases 1, 2a, 2b, 2c, 3 (spirit
-beasts) and 4a (đan dược and pháp bảo) are built and checked in the simulator; **nothing has been
+beasts), 4a (đan dược and pháp bảo) and 4b (combat) are built and checked in the simulator; **nothing has been
 tried on a real reader yet**.
 
 | Part | Code |
 |---|---|
-| Rules (pure logic, host-tested) | `lib/VanQuyen/VanQuyenGame.h/.cpp` |
-| Unit tests (55) and the pace tool | `test/vanquyen_game/VanQuyenGameTest.cpp`, `VanQuyenPace.cpp` |
+| Rules (pure logic, host-tested) | `lib/VanQuyen/VanQuyenGame.h/.cpp`, combat in `VanQuyenBattle.h/.cpp` |
+| Unit tests (67) and the pace tool (`--battle`: boss odds) | `test/vanquyen_game/VanQuyenGameTest.cpp`, `VanQuyenPace.cpp` |
 | Save, reading credit, khai mở bí kíp, beast actions | `src/vanquyen/VanQuyenService.h/.cpp` |
-| Động phủ, Tu luyện, Linh thú, Bảo khố, thiên kiếp, đột phá, chuyển thế screens | `src/activities/vanquyen/VanQuyenActivity.h/.cpp` |
+| Động phủ, Tu luyện, Linh thú, Bảo khố, Phường thị, battle, thiên kiếp, đột phá, chuyển thế screens | `src/activities/vanquyen/VanQuyenActivity.h/.cpp` |
 | Sleep screen (Sleep Screen = Vạn Quyển, value 13) | `src/activities/boot_sleep/SleepActivity.cpp` (`renderVanQuyenSleepScreen`) |
 | Book-opening popup | `src/activities/reader/BookLoadingFeedback.*`, `ReaderActivity.cpp` |
 | Strings | `STR_VQ_*` in `lib/I18n/translations/{english,vietnamese}.yaml` |
 | Art (SD card, not committed) | `scripts/generate_vanquyen_art.py` from the inkdex repo's `assets/game/build` |
-| Test save for the simulator | `scripts/vanquyen_test_save.py` (`VQ_BEASTS=1` for a v7 save with eggs, beasts, herbs, pills and pháp bảo) |
+| Test save for the simulator | `scripts/vanquyen_test_save.py` (`VQ_BEASTS=1` for a v8 save with eggs, beasts, herbs, pills, pháp bảo, two yêu thú waiting and linh thạch; `VQ_WOUND`) |
 | The card on Hôm nay | `src/activities/home/InkHomeActivity.cpp` (`drawVanQuyen`, `vanQuyenNotice`), `VanQuyenService::homeCard` |
 
-Save format v7 (`/.crosspoint/vanquyen.bin`, 1,225 B), reads v1-v6. The service keeps its State
-copies and save buffers on the heap (each ~1.2 KB since v7). Last measured, with phase 4a: pokemon-x4-pro
-92.5% (6,064,940 of 6,553,600 B); pokemon-x4-classic 87.0% (5,704,089 B), both 2026-12-08.
+Save format v8 (`/.crosspoint/vanquyen.bin`, 1,345 B), reads v1-v7. The service keeps its State
+copies and save buffers on the heap (each ~1.3 KB since v8). Last measured, with phase 4b: pokemon-x4-pro
+92.8% (6,081,548 of 6,553,600 B); pokemon-x4-classic 87.3% (5,720,809 B), both 2026-12-08.
 The branch took `origin/main` in on 2026-12-08 (merge commit, 475 commits: the tabbed Home, Inkdex,
 Noto Sans as the one UI face, Settings regrouped). After the next merge, check that Settings > Apps &
 features still lists both Vạn Quyển switches (main builds that list by hand) and that the
@@ -103,9 +103,13 @@ Applications row still launches the game (`launchApp`).
    pháp bảo, the Bảo khố page (plan: "Đan dược and pháp bảo (phase 4a)"). Not on screen yet: herbs
    and forging from real reading (unit tests and the pace tool cover them). No art for herbs, pills
    or pháp bảo: ask the owner before adding icons.
-   **Phase 4b, combat, next:** the owner's decisions are in the plan ("Combat (phase 4b)"); propose
-   the numbers (yêu thú stats, công pháp, linh thạch and what it buys) before coding. Then bí cảnh,
-   beast jobs and kỳ ngộ at a chapter's end (needs a chapter-end event from the EPUB reader).
+   **Phase 4b is done** in the simulator (2026-12-08): yêu thú, the battle screen, the lôi kiếp boss
+   before each breakthrough, wounds healed by reading, linh thạch and the Phường thị (plan: "Combat
+   (phase 4b)"). Open: the boss strength (130% now; see the plan's boss simulation, to decide with
+   the owner), and the yêu thú art (prompts in the inkdex repo; extend `SPECIES` in
+   `scripts/generate_vanquyen_art.py` when the art exists, the battle shows text until then).
+   Next: bí cảnh, beast jobs and kỳ ngộ at a chapter's end (needs a chapter-end event from the EPUB
+   reader).
 10. **Phase 5, X3:** `pokemon-x3` is at ~99% flash; free room first (flash-size-plan.md). The art
     script already writes 528-pixel-wide files for the X3.
 
