@@ -12,18 +12,18 @@ namespace {
 
 // From the design's balance tables (tools/game_balance.py in the inkdex repo):
 // recalibrated by test/vanquyen_game/VanQuyenPace so an hour a day reaches Trúc Cơ
-// in about a week and Phi Thăng in about 6 months.
+// in about a week and Phi Thăng in about 3 months (then chuyển thế).
 constexpr RealmInfo REALMS[REALM_COUNT] = {
     {0, 0, 9},        // Luyện Khí
-    {6000, 1, 4},     // Trúc Cơ
-    {28000, 2, 4},    // Kết Đan
-    {59000, 4, 4},    // Nguyên Anh
-    {110000, 7, 4},   // Hóa Thần
-    {150000, 10, 4},  // Luyện Hư
-    {185000, 14, 4},  // Hợp Thể
-    {220000, 18, 4},  // Đại Thừa
-    {250000, 23, 4},  // Độ Kiếp
-    {280000, 28, 1},  // Phi Thăng
+    {4500, 1, 4},     // Trúc Cơ
+    {15000, 2, 4},    // Kết Đan
+    {30000, 3, 4},    // Nguyên Anh
+    {50000, 5, 4},    // Hóa Thần
+    {69000, 7, 4},    // Luyện Hư
+    {85000, 9, 4},    // Hợp Thể
+    {104000, 11, 4},  // Đại Thừa
+    {120000, 13, 4},  // Độ Kiếp
+    {135000, 15, 1},  // Phi Thăng
 };
 
 constexpr const char* REALM_NAMES[REALM_COUNT] = {
@@ -34,7 +34,7 @@ constexpr const char* REALM_NAMES[REALM_COUNT] = {
 // Thiên kiếp into each realm (index = target realm; 0 unused): more days as realms rise,
 // never more than 30 minutes a day so the 30-minutes-a-day reader can always pass.
 constexpr Trial TRIALS[REALM_COUNT] = {
-    {0, 0}, {20, 3}, {25, 3}, {30, 4}, {30, 4}, {30, 5}, {30, 5}, {30, 6}, {30, 6}, {30, 7},
+    {0, 0}, {20, 2}, {25, 2}, {30, 3}, {30, 3}, {30, 3}, {30, 4}, {30, 4}, {30, 4}, {30, 5},
 };
 
 constexpr const char* STAGE_NAMES[4] = {"Sơ kỳ", "Trung kỳ", "Hậu kỳ", "Đại viên mãn"};

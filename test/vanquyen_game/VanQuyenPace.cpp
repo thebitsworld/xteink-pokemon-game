@@ -19,10 +19,10 @@ constexpr uint16_t AVERAGE_BOOK_MINUTES = 318;  // 70,000 words at 220 words a m
 constexpr uint16_t NOVEL_MINUTES = 6000;        // a web novel of ~1,300 chapters (100 hours)
 constexpr int32_t UNIX_EPOCH_JDN = 2440588;
 
-// The design target: one hour a day reaches each realm on these days (~6 months
+// The design target: one hour a day reaches each realm on these days (~3 months
 // to Phi Thăng). Index = realm.
 constexpr uint16_t CALIBRATION_MINUTES = 60;
-constexpr uint32_t TARGET_DAYS[REALM_COUNT] = {0, 7, 21, 42, 75, 100, 122, 146, 164, 183};
+constexpr uint32_t TARGET_DAYS[REALM_COUNT] = {0, 5, 12, 22, 35, 47, 58, 70, 80, 91};
 
 struct Profile {
   const char* name;

@@ -134,13 +134,14 @@ TEST(VanQuyenRhythm, BuaAreCappedAtThree) {
 
 TEST(VanQuyenRhythm, TrialNeedsItsMinutesOnConsecutiveDays) {
   State s{};
-  s.linhKhi = realmInfo(1).threshold;
-  s.booksFinished = 1;  // trial into Trúc Cơ: 20 min x 3 days
-  ASSERT_EQ(trialFor(1).minutesPerDay, 20);
-  ASSERT_EQ(trialFor(1).days, 3);
+  s.realm = 2;
+  s.linhKhi = realmInfo(3).threshold;
+  s.booksFinished = realmInfo(3).booksNeeded;  // trial into Nguyên Anh: 30 min x 3 days
+  ASSERT_EQ(trialFor(3).minutesPerDay, 30);
+  ASSERT_EQ(trialFor(3).days, 3);
   CreditEvents ev{};
-  creditMinutes(s, 19, Element::Kim, MONDAY, 100, &ev);
-  EXPECT_FALSE(ev.trialDay);  // short of the trial's 20 minutes
+  creditMinutes(s, 29, Element::Kim, MONDAY, 100, &ev);
+  EXPECT_FALSE(ev.trialDay);  // short of the trial's 30 minutes
   creditMinutes(s, 1, Element::Kim, MONDAY, 100, &ev);
   EXPECT_TRUE(ev.trialDay);
   creditMinutes(s, 30, Element::Kim, MONDAY + 1);
