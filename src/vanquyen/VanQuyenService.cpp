@@ -146,6 +146,22 @@ LoadStatus VanQuyenService::load(State& out) {
   return Storage.exists(SAVE_PATH) || Storage.exists(SAVE_BAK) ? LoadStatus::Ok : LoadStatus::Fresh;
 }
 
+bool VanQuyenService::homeCard(HomeCard& out) {
+  if (!ensureLoaded()) return false;
+  out = HomeCard{};
+  out.fresh = !(Storage.exists(SAVE_PATH) || Storage.exists(SAVE_BAK));
+  out.realm = state_.realm;
+  out.subStage = vanquyen::subStage(state_);
+  out.stageProgress = subStageProgress(state_);
+  out.stageSize = subStageSize(state_);
+  if (const Beast* guard = hoPhapBeast(state_)) {
+    out.hasHoPhap = true;
+    out.hoPhap = *guard;
+  }
+  out.attention = attention(state_);
+  return true;
+}
+
 bool VanQuyenService::breakthrough(State& out) {
   if (!ensureLoaded()) return false;
   std::unique_ptr<State> next = newState(state_);
@@ -199,6 +215,10 @@ bool VanQuyenService::beastAction(const BeastAction action, const uint8_t arg, S
       break;
     case BeastAction::ClearNew:
       clearNewBeasts(s);
+      ok = true;
+      break;
+    case BeastAction::ClearNewEggs:
+      clearNewEggs(s);
       ok = true;
       break;
   }

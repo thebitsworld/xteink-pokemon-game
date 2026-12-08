@@ -417,6 +417,8 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
 #if defined(CROSSINK_ENABLE_VANQUYEN)
   add(SettingInfo::Toggle(StrId::STR_VANQUYEN, &CrossPointSettings::vanQuyenEnabled, "vanQuyenEnabled",
                           StrId::STR_CAT_SYSTEM));
+  add(SettingInfo::Toggle(StrId::STR_VANQUYEN_HOME_SCREEN, &CrossPointSettings::vanQuyenHomeScreen,
+                          "vanQuyenHomeScreen", StrId::STR_CAT_SYSTEM));
 #endif
 #if defined(CROSSINK_ENABLE_LUA_APPS)
   add(SettingInfo::Toggle(StrId::STR_APPS_TITLE, &CrossPointSettings::applicationsEnabled, "applicationsEnabled",

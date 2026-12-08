@@ -128,6 +128,10 @@ void VanQuyenActivity::onEnter() {
   page_ = Page::Cave;
   view_ = BeastView::Main;
   reload();
+  // Opening the game sees the eggs found: the card on Hôm nay stops saying so.
+  if (!error_ && state_.newEggs > 0) {
+    vanquyen::deviceVanQuyenService().beastAction(vanquyen::BeastAction::ClearNewEggs, 0, state_);
+  }
   if (!error_) hatchMessage();
   requestUpdate();
 }
@@ -594,8 +598,7 @@ bool VanQuyenActivity::renderHatch(const char* artPath) {
     if (!completeFrame) return true;
     const char* title = messageTitle_.c_str();
     const int titleWidth = renderer.getTextWidth(NOTOSANS_16_FONT_ID, title, EpdFontFamily::BOLD);
-    renderer.drawText(NOTOSANS_16_FONT_ID, (screenWidth - titleWidth) / 2, titleTop, title, true,
-                      EpdFontFamily::BOLD);
+    renderer.drawText(NOTOSANS_16_FONT_ID, (screenWidth - titleWidth) / 2, titleTop, title, true, EpdFontFamily::BOLD);
     drawLines(UI_12_FONT_ID, 24, spriteTop + SPRITE_LARGE + 24, screenWidth - 48, message_.c_str(), 6);
     drawHints();
     return true;

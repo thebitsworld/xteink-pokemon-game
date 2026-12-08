@@ -730,3 +730,54 @@ TEST(VanQuyenBeasts, SaveV5KeepsBeastsAndV4StillLoads) {
   encodeState(s, bytes);
   EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
 }
+
+TEST(VanQuyenBeasts, SaveV6KeepsNewEggsAndV5StillLoads) {
+  State s = withBeast(1, Grade::Linh);
+  s.newEggs = 4;
+  s.eggBag[0] = 2;
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.newEggs, 4);
+
+  uint8_t v5[SAVE_V5_BYTES];
+  std::memcpy(v5, bytes, SAVE_V5_BYTES - 4);
+  rewriteVersion(v5, SAVE_V5_BYTES, 5, SAVE_PAYLOAD_V5_BYTES);
+  ASSERT_TRUE(decodeState(v5, sizeof(v5), back));
+  EXPECT_EQ(back.newEggs, 0);
+  EXPECT_EQ(back.beastCount, 1);
+  EXPECT_EQ(back.eggBag[0], 2);
+}
+
+TEST(VanQuyenBeasts, AttentionForTheHomeCard) {
+  State s{};
+  EXPECT_FALSE(attention(s).any());
+
+  // A found egg counts until the game is opened; it can also go in a free incubator.
+  s.eggMisses = EGG_MISSES_BEFORE_GUARANTEE;
+  CreditEvents events{};
+  rollEggs(s, EGG_ROLL_MINUTES, events);
+  ASSERT_EQ(events.eggsFound, 1);
+  Attention a = attention(s);
+  EXPECT_EQ(a.newEggs, 1);
+  EXPECT_TRUE(a.eggWaits);
+  clearNewEggs(s);
+  a = attention(s);
+  EXPECT_EQ(a.newEggs, 0);
+  EXPECT_TRUE(a.eggWaits);
+
+  // Every incubator busy: the egg in the bag no longer waits.
+  for (uint8_t g = 0; g < GRADE_COUNT; ++g) s.eggBag[g] = 0;
+  s.eggBag[0] = 2;
+  for (uint8_t i = 0; i < incubatorSlots(s); ++i) ASSERT_TRUE(placeEgg(s, Grade::Pham));
+  s.eggBag[0] = 1;
+  EXPECT_FALSE(attention(s).eggWaits);
+
+  // A hatched beast not seen yet.
+  s = withBeast(2, Grade::Pham);
+  s.beasts[0].flags |= BEAST_NEW;
+  EXPECT_EQ(attention(s).hatched, 1);
+  clearNewBeasts(s);
+  EXPECT_FALSE(attention(s).any());
+}

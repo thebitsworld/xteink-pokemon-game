@@ -155,6 +155,8 @@ struct State {
   uint16_t yeuDan = 0;
   uint8_t beastCount = 0;
   Beast beasts[BEAST_MAX] = {};
+  // Save v6: the card on Hôm nay.
+  uint8_t newEggs = 0;  // eggs put in the bag since the player last opened the game
 };
 
 // What a credit did besides adding linh khí, for the screens to tell.
@@ -287,6 +289,16 @@ bool sendToVien(State& state, uint8_t index);     // a contract slot -> Linh Th�
 bool releaseBeast(State& state, uint8_t index);   // phóng sinh: linh khí and yêu đan (never the bản mệnh)
 // Clears BEAST_NEW on every beast (the hatching screen showed them).
 void clearNewBeasts(State& state);
+void clearNewEggs(State& state);
+
+// What waits for the player, for the card on Hôm nay.
+struct Attention {
+  uint8_t hatched = 0;    // beasts hatched and not seen yet (BEAST_NEW)
+  uint8_t newEggs = 0;    // eggs found since the game was last opened
+  bool eggWaits = false;  // an egg in the bag and a free incubator
+  bool any() const { return hatched > 0 || newEggs > 0 || eggWaits; }
+};
+Attention attention(const State& state);
 
 // FNV-1a over the book's first bytes and its size; never 0. The Update/Finish
 // pair hashes the head in chunks; bookHash() is the one-buffer form.
@@ -300,18 +312,20 @@ Element elementForHash(uint32_t hash);
 // Save file: "VQS1", u16 version, u16 payload size, payload, u32 CRC-32.
 // Versions 1 (phase 1) to 4 are still read; 2 appends the reading rhythm, 3
 // the minutes read in each công pháp's book, 4 chuyển thế, 5 spirit beasts.
-constexpr uint16_t SAVE_VERSION = 5;
+constexpr uint16_t SAVE_VERSION = 6;
 constexpr size_t SAVE_PAYLOAD_V1_BYTES = 4 + 4 + 4 * ELEMENT_COUNT + 4 * FINISHED_RING + 4 + 2 + 2 + 1 + 1;
 constexpr size_t SAVE_PAYLOAD_V2_BYTES = SAVE_PAYLOAD_V1_BYTES + 4 * 4 + 2 + 4 * 1 + 5 * CONG_PHAP_SLOTS;
 constexpr size_t SAVE_PAYLOAD_V3_BYTES = SAVE_PAYLOAD_V2_BYTES + 2 * CONG_PHAP_SLOTS;
 constexpr size_t SAVE_PAYLOAD_V4_BYTES = SAVE_PAYLOAD_V3_BYTES + 4 + 1 + 1;
 constexpr size_t BEAST_BYTES = 8;
-constexpr size_t SAVE_PAYLOAD_BYTES =
+constexpr size_t SAVE_PAYLOAD_V5_BYTES =
     SAVE_PAYLOAD_V4_BYTES + 4 + 2 + 1 + GRADE_COUNT + 3 * INCUBATOR_SLOTS + 1 + 2 + 1 + BEAST_BYTES * BEAST_MAX;
+constexpr size_t SAVE_PAYLOAD_BYTES = SAVE_PAYLOAD_V5_BYTES + 1;
 constexpr size_t SAVE_V1_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V1_BYTES + 4;
 constexpr size_t SAVE_V2_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V2_BYTES + 4;
 constexpr size_t SAVE_V3_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V3_BYTES + 4;
 constexpr size_t SAVE_V4_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V4_BYTES + 4;
+constexpr size_t SAVE_V5_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V5_BYTES + 4;
 constexpr size_t SAVE_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_BYTES + 4;
 void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]);
 bool decodeState(const uint8_t* data, size_t size, State& out);

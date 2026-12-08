@@ -651,7 +651,7 @@ inline constexpr size_t DESK_SETTINGS_COUNT = 16;  // Desk mode (SettingsList.cp
 inline constexpr size_t DESK_SETTINGS_COUNT = 0;
 #endif
 #if defined(CROSSINK_ENABLE_VANQUYEN)
-inline constexpr size_t VANQUYEN_SETTINGS_COUNT = 1;  // its on/off switch
+inline constexpr size_t VANQUYEN_SETTINGS_COUNT = 2;  // its on/off switch, its card on Hôm nay
 #else
 inline constexpr size_t VANQUYEN_SETTINGS_COUNT = 0;
 #endif
@@ -1238,6 +1238,10 @@ inline std::vector<SettingInfo> buildAppsSettingsList(const std::vector<SettingI
   settings.push_back(SettingInfo::SectionHeader(StrId::STR_SYSTEM_FEATURES));
 #if defined(CROSSINK_ENABLE_POKEMON)
   addSettingByName(settings, allSettings, StrId::STR_POKEMON);
+#endif
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+  addSettingByName(settings, allSettings, StrId::STR_VANQUYEN);
+  addSettingByName(settings, allSettings, StrId::STR_VANQUYEN_HOME_SCREEN);
 #endif
 #if defined(CROSSINK_ENABLE_LUA_APPS)
   addSettingByName(settings, allSettings, StrId::STR_APPS_TITLE);

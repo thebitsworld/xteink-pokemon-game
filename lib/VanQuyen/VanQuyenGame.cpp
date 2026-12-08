@@ -547,6 +547,7 @@ void rollEggs(State& state, const uint16_t minutes, CreditEvents& events) {
       continue;
     }
     ++state.eggBag[grade];
+    if (state.newEggs < 0xFF) ++state.newEggs;
     state.eggMisses = 0;
     if (events.eggsFound < 0xFF) ++events.eggsFound;
   }
@@ -650,6 +651,22 @@ void clearNewBeasts(State& state) {
   for (uint8_t i = 0; i < state.beastCount; ++i) state.beasts[i].flags &= static_cast<uint8_t>(~BEAST_NEW);
 }
 
+void clearNewEggs(State& state) { state.newEggs = 0; }
+
+Attention attention(const State& state) {
+  Attention out;
+  for (uint8_t i = 0; i < state.beastCount; ++i) {
+    if ((state.beasts[i].flags & BEAST_NEW) != 0 && out.hatched < 0xFF) ++out.hatched;
+  }
+  out.newEggs = state.newEggs;
+  bool bagged = false;
+  for (const uint8_t n : state.eggBag) bagged = bagged || n > 0;
+  bool freeSlot = false;
+  for (uint8_t i = 0; i < incubatorSlots(state); ++i) freeSlot = freeSlot || state.incubators[i].grade == 0;
+  out.eggWaits = bagged && freeSlot;
+  return out;
+}
+
 uint32_t bookHashUpdate(uint32_t h, const uint8_t* data, const size_t size) {
   for (size_t i = 0; data != nullptr && i < size; ++i) {
     h ^= data[i];
@@ -739,6 +756,8 @@ void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]) {
     *p++ = b.flags;
     put32(p, b.exp);
   }
+  // Version 6.
+  *p++ = state.newEggs;
   const uint32_t crc = crc32(0, out, static_cast<size_t>(p - out));
   put32(p, crc);
 }
@@ -757,6 +776,8 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
     total = SAVE_V3_BYTES;
   } else if (version == 4 && payload == SAVE_PAYLOAD_V4_BYTES) {
     total = SAVE_V4_BYTES;
+  } else if (version == 5 && payload == SAVE_PAYLOAD_V5_BYTES) {
+    total = SAVE_V5_BYTES;
   } else if (version == SAVE_VERSION && payload == SAVE_PAYLOAD_BYTES) {
     total = SAVE_BYTES;
   } else {
@@ -819,6 +840,7 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
       b.exp = get32(p);
     }
   }
+  if (version >= 6) s.newEggs = *p++;
   if (s.realm > LAST_REALM || s.finishedNext >= FINISHED_RING || s.congPhapNext >= CONG_PHAP_SLOTS || s.bua > MAX_BUA ||
       s.thienLinhCan > ELEMENT_COUNT || s.beastCount > BEAST_MAX || s.hoPhap > s.beastCount) {
     return false;

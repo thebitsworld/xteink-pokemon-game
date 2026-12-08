@@ -735,6 +735,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
 #if defined(CROSSINK_ENABLE_VANQUYEN)
   // Off by default: existing readers see no change until they switch it on.
   uint8_t vanQuyenEnabled = 0;
+  uint8_t vanQuyenHomeScreen = 1;  // its card on Hôm nay (in place of the weather)
 #endif
 #if defined(CROSSINK_ENABLE_LUA_APPS)
   uint8_t applicationsEnabled = 1;

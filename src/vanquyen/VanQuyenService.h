@@ -27,6 +27,19 @@ enum class BeastAction : uint8_t {
   SendToVien,
   Release,
   ClearNew,
+  ClearNewEggs,  // the game was opened: the eggs found are seen
+};
+
+// What the Vạn Quyển card on Hôm nay shows.
+struct HomeCard {
+  bool fresh = true;  // no save yet
+  uint8_t realm = 0;
+  uint8_t subStage = 0;
+  uint32_t stageProgress = 0;  // linh khí into the sub-stage
+  uint32_t stageSize = 0;
+  bool hasHoPhap = false;
+  Beast hoPhap{};
+  Attention attention;
 };
 
 // Owns the save and turns verified reading minutes (the same rule as the
@@ -52,6 +65,8 @@ class VanQuyenService {
   bool chuyenThe(State& out);
   // Applies a player action and saves; false (nothing changed) when not allowed or the save fails.
   bool beastAction(BeastAction action, uint8_t arg, State& out);
+  // The card on Hôm nay; false when the save cannot be read.
+  bool homeCard(HomeCard& out);
 
   // Seam for tests and the tracker: credit whole verified minutes.
   bool creditMinutes(uint16_t minutes, uint8_t bookProgressPercent);

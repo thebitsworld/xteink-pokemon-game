@@ -1,6 +1,7 @@
 """Write a Vạn Quyển test save for simulator screenshots: a v2 save, which the firmware still
 reads (lib/VanQuyen/VanQuyenGame.cpp), so loading it also checks the migration. With VQ_BEASTS=1
-it writes a v5 save with eggs, an incubating egg and four spirit beasts, one just hatched.
+it writes a v6 save with eggs (two of them new), an incubating egg and four spirit beasts, one just
+hatched.
 
 Usage: VQ_LK=<linh khí> VQ_REALM=<0-9> VQ_TRIAL=<trial days> [VQ_BEASTS=1] vanquyen_test_save.py <out> <today-local-day>
 """
@@ -29,7 +30,7 @@ for h, t in cong_phap:
     payload += struct.pack("<IB", h, t)
 version = 2
 if os.environ.get('VQ_BEASTS') == '1':
-    version = 5
+    version = 6
     payload += struct.pack("<8H", 320, 0, 0, 0, 0, 0, 0, 0)  # v3: minutes per công pháp
     payload += struct.pack("<IBB", 0, 0, 0)  # v4: no chuyển thế yet
     # v5: rng, egg roll minutes and misses, bag by grade, two incubators, hộ pháp, yêu đan, beasts.
@@ -44,6 +45,7 @@ if os.environ.get('VQ_BEASTS') == '1':
     payload += struct.pack("<BHB", 1, 4, len(beasts))
     for b in beasts + [(0, 0, 0, 0, 0)] * (105 - len(beasts)):
         payload += struct.pack("<BBBBI", *b)
+    payload += struct.pack("<B", 2)  # v6: two eggs found since the game was last opened
 head = b"VQS1" + struct.pack("<HH", version, len(payload))
 body = head + payload
 open(out, "wb").write(body + struct.pack("<I", zlib.crc32(body) & 0xFFFFFFFF))
