@@ -547,6 +547,11 @@ keeps its text at the left edge. Item names, element and kind orders follow inkd
 công pháp and what the next breakthrough needs; and Tu luyện (Left/Right) with the reading rhythm,
 linh căn and công pháp. Without the art, or in landscape, one text page shows everything.
 
+Pages, in Left/Right order: Động phủ, Tu luyện (with the art), Linh thú, Bảo khố, Bí cảnh (from
+Trúc Cơ). Left/Right step through them on every page, also on the three main lists, whose
+hints then name the pages; there the side buttons or a tap move the selection. In the lists
+under a main list Left/Right move the selection (decided with the owner, 2026-12-09).
+
 ## Risks
 
 - **Flash on the X4 Pro:** ~340 KB free; game code plus strings should stay under ~150 KB. Measure after

@@ -122,10 +122,10 @@ Applications row still launches the game (`launchApp`).
 
 ### Small things noticed
 
-- **Bảo khố cannot be reached by the buttons once bí cảnh is open** (Trúc Cơ on): the pages are
-  Động phủ, Tu luyện, Linh thú, Bảo khố, Bí cảnh, and on a list page Left/Right move the selection,
-  so only Động phủ's neighbours (Bí cảnh, Tu luyện) can be stepped to. Found 2026-12-08; the fix
-  changes navigation, so ask the owner first.
+- Navigation (the owner, 2026-12-09): Left/Right step through the pages everywhere, also on the
+  main list of Linh thú, Bảo khố and Bí cảnh, where the hints name the pages and the side buttons
+  (or a tap) move the selection; in the lists under them Left/Right still move the selection.
+  Before, Bảo khố could not be reached once bí cảnh was open. Try the side buttons on a reader.
 
 - The sleep screen shows realm, linh khí and quyển but not the life title after a chuyển thế.
 - The confirm-button label "Chuyển thế" just fits its button on the X3; check the X4 Pro and English
