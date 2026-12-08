@@ -22,7 +22,7 @@ built and checked in the simulator; **nothing has been tried on a real reader ye
 | Test save for the simulator | `scripts/vanquyen_test_save.py` |
 
 Save format v4 (`/.crosspoint/vanquyen.bin`), reads v1-v3. Last measured: pokemon-x4-pro 94.9%
-flash (6,220,772 of 6,553,600 B).
+flash (6,220,772 of 6,553,600 B); pokemon-x4-classic 91.0% (5,965,133 B), both built 2026-12-08.
 
 ## Rules of the repo (from CLAUDE.md and the owner)
 
@@ -67,7 +67,8 @@ flash (6,220,772 of 6,553,600 B).
      them, and how slow the gray refresh feels;
    - touch: the header back button, taps as Confirm, and the page switch;
    - an old save (v1-v3) from before carries over.
-2. **Build and check `pokemon-x4-classic`.** It has the flag but was not built in phases 2b-2c.
+2. **Check `pokemon-x4-classic` on a reader.** It builds (2026-12-08, 91.0% flash); not tried on a
+   real X4 yet.
 3. **Ship the art.** The plan says the art goes in the SD card assets ZIP; today it is made by hand
    with `generate_vanquyen_art.py`. Add it to the release assets the same way as the Pokémon art pack
    and say in the user docs where it goes.
