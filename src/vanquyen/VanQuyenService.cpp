@@ -9,6 +9,8 @@
 #include <TrustedTime.h>
 
 #include <cstdio>
+#include <memory>
+#include <new>
 
 #include "CrossPointSettings.h"
 
@@ -23,15 +25,21 @@ constexpr const char* SAVE_BAK = "/.crosspoint/vanquyen.bak";
 
 enum class ReadResult : uint8_t { Ok, Missing, Corrupt };
 
+// The save and the State are ~1 KB each since the spirit beasts (save v5):
+// the copies a credit or an action needs live on the heap, not on the loop
+// task's stack, which the reader shares.
+std::unique_ptr<State> newState(const State& from) { return std::unique_ptr<State>(new (std::nothrow) State(from)); }
+
 ReadResult readSave(const char* path, State& out) {
   if (!Storage.exists(path)) return ReadResult::Missing;
+  std::unique_ptr<uint8_t[]> bytes(new (std::nothrow) uint8_t[SAVE_BYTES]);
+  if (!bytes) return ReadResult::Corrupt;
   FsFile file = Storage.open(path, O_RDONLY);
   if (!file) return ReadResult::Corrupt;
   // Older versions are shorter: decodeState() checks the size their header names.
-  uint8_t bytes[SAVE_BYTES];
-  const int got = file.read(bytes, sizeof(bytes));
+  const int got = file.read(bytes.get(), SAVE_BYTES);
   file.close();
-  if (got < static_cast<int>(SAVE_V1_BYTES) || !decodeState(bytes, static_cast<size_t>(got), out)) {
+  if (got < static_cast<int>(SAVE_V1_BYTES) || !decodeState(bytes.get(), static_cast<size_t>(got), out)) {
     return ReadResult::Corrupt;
   }
   return ReadResult::Ok;
@@ -88,7 +96,9 @@ bool VanQuyenService::newBookMessage(const std::string& bookPath, char* out, con
 
 bool VanQuyenService::ensureLoaded() {
   if (loaded_) return true;
-  State state{};
+  std::unique_ptr<State> loaded = newState(State{});
+  if (!loaded) return false;
+  State& state = *loaded;
   ReadResult result = readSave(SAVE_PATH, state);
   if (result != ReadResult::Ok) {
     // A save cut off between its renames leaves only the backup.
@@ -110,17 +120,21 @@ bool VanQuyenService::ensureLoaded() {
 
 bool VanQuyenService::save(const State& state) {
   if (!Storage.ensureDirectoryExists(SAVE_DIR)) return false;
-  uint8_t bytes[SAVE_BYTES];
-  encodeState(state, bytes);
   {
+    std::unique_ptr<uint8_t[]> buffer(new (std::nothrow) uint8_t[SAVE_BYTES]);
+    if (!buffer) return false;
+    auto& bytes = *reinterpret_cast<uint8_t (*)[SAVE_BYTES]>(buffer.get());
+    encodeState(state, bytes);
     FsFile file = Storage.open(SAVE_TMP, O_WRONLY | O_CREAT | O_TRUNC);
     if (!file) return false;
-    const bool ok = file.write(bytes, sizeof(bytes)) == sizeof(bytes) && file.sync();
+    const bool ok = file.write(bytes, SAVE_BYTES) == SAVE_BYTES && file.sync();
     file.close();
     if (!ok) return false;
   }
-  State check{};
-  if (readSave(SAVE_TMP, check) != ReadResult::Ok) return false;
+  {
+    std::unique_ptr<State> check = newState(State{});
+    if (!check || readSave(SAVE_TMP, *check) != ReadResult::Ok) return false;
+  }
   if (Storage.exists(SAVE_BAK)) Storage.remove(SAVE_BAK);
   if (Storage.exists(SAVE_PATH) && !Storage.rename(SAVE_PATH, SAVE_BAK)) return false;
   return Storage.rename(SAVE_TMP, SAVE_PATH);
@@ -134,19 +148,62 @@ LoadStatus VanQuyenService::load(State& out) {
 
 bool VanQuyenService::breakthrough(State& out) {
   if (!ensureLoaded()) return false;
-  State next = state_;
-  if (!vanquyen::breakthrough(next) || !save(next)) return false;
-  state_ = next;
+  std::unique_ptr<State> next = newState(state_);
+  if (!next || !vanquyen::breakthrough(*next) || !save(*next)) return false;
+  state_ = *next;
   out = state_;
   return true;
 }
 
 bool VanQuyenService::chuyenThe(State& out) {
   if (!ensureLoaded()) return false;
-  State next = state_;
-  if (!vanquyen::chuyenThe(next) || !save(next)) return false;
-  LOG_INF("VanQuyen", "Chuyen the: life %u", static_cast<unsigned>(next.lives) + 1U);
-  state_ = next;
+  std::unique_ptr<State> next = newState(state_);
+  if (!next || !vanquyen::chuyenThe(*next) || !save(*next)) return false;
+  LOG_INF("VanQuyen", "Chuyen the: life %u", static_cast<unsigned>(next->lives) + 1U);
+  state_ = *next;
+  out = state_;
+  return true;
+}
+
+bool VanQuyenService::beastAction(const BeastAction action, const uint8_t arg, State& out) {
+  if (!ensureLoaded()) return false;
+  std::unique_ptr<State> next = newState(state_);
+  if (!next) return false;
+  State& s = *next;
+  const auto grade = static_cast<Grade>(arg < GRADE_COUNT ? arg : GRADE_COUNT - 1);
+  bool ok = false;
+  switch (action) {
+    case BeastAction::PlaceEgg:
+      ok = placeEgg(s, grade);
+      break;
+    case BeastAction::TakeEggBack:
+      ok = takeEggBack(s, arg);
+      break;
+    case BeastAction::FuseEggs:
+      ok = fuseEggs(s, grade);
+      break;
+    case BeastAction::RefineEgg:
+      ok = refineEgg(s, grade);
+      break;
+    case BeastAction::SetHoPhap:
+      ok = setHoPhap(s, arg);
+      break;
+    case BeastAction::Contract:
+      ok = contractBeast(s, arg);
+      break;
+    case BeastAction::SendToVien:
+      ok = sendToVien(s, arg);
+      break;
+    case BeastAction::Release:
+      ok = releaseBeast(s, arg);
+      break;
+    case BeastAction::ClearNew:
+      clearNewBeasts(s);
+      ok = true;
+      break;
+  }
+  if (!ok || !save(s)) return false;
+  state_ = s;
   out = state_;
   return true;
 }
@@ -187,8 +244,8 @@ void VanQuyenService::flushOnExit(const uint32_t nowMs) {
   // Under a minute left over: the tracker credits nothing, but reaching the
   // end of a book after real reading still counts it as finished.
   if (lastPercent_ >= BOOK_DONE_PERCENT && tracker_.creditedSeconds() >= 60) {
-    State next = state_;
-    if (noteBookProgress(next, bookHash_, lastPercent_) && save(next)) state_ = next;
+    std::unique_ptr<State> next = newState(state_);
+    if (next && noteBookProgress(*next, bookHash_, lastPercent_) && save(*next)) state_ = *next;
   }
   sessionActive_ = false;
 }
@@ -199,16 +256,24 @@ bool VanQuyenService::creditFromTracker(void* context, const uint16_t minutes, c
 
 bool VanQuyenService::creditMinutes(const uint16_t minutes, const uint8_t bookProgressPercent) {
   if (minutes == 0 || !ensureLoaded()) return false;
-  State next = state_;
+  std::unique_ptr<State> copy = newState(state_);
+  if (!copy) return false;
+  State& next = *copy;
+  // The egg rolls' generator starts from this reader's own reading, so readers differ.
+  if (next.rng == 0) next.rng = (bookHash_ ^ ((next.lifetimeMinutes + 1U) * 2654435761U)) | 1U;
   const uint32_t day = localDay();
   CreditEvents events{};
   const uint32_t gained = vanquyen::creditMinutes(next, minutes, element_, day, lunarBonusPercent(day), &events);
   const uint32_t tangReward = noteCongPhap(next, bookHash_, bookProgressPercent);
   noteBookMinutes(next, bookHash_, minutes);
   noteBookProgress(next, bookHash_, bookProgressPercent);
-  LOG_DBG("VanQuyen", "+%u min: +%lu linh khi (+%lu tang), quyen %u, streak %u, trial %u, bua %u%s", minutes,
-          static_cast<unsigned long>(gained), static_cast<unsigned long>(tangReward), next.booksFinished, next.streak,
-          next.trialDays, next.bua, events.weeklyReward ? ", weekly reward" : "");
+  LOG_DBG("VanQuyen", "+%u min: +%lu linh khi (+%lu tang, ho phap %lu), quyen %u, streak %u, trial %u, bua %u%s",
+          minutes, static_cast<unsigned long>(gained), static_cast<unsigned long>(tangReward),
+          static_cast<unsigned long>(events.hoPhapLinhKhi), next.booksFinished, next.streak, next.trialDays, next.bua,
+          events.weeklyReward ? ", weekly reward" : "");
+  if (events.eggsFound > 0 || events.hatched > 0 || events.eggsSkipped > 0) {
+    LOG_INF("VanQuyen", "Eggs +%u (skipped %u), hatched %u", events.eggsFound, events.eggsSkipped, events.hatched);
+  }
   if (!save(next)) {
     LOG_ERR("VanQuyen", "Failed to save credited reading");
     return false;

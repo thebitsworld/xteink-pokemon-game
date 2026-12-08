@@ -16,14 +16,14 @@ namespace {
 constexpr RealmInfo REALMS[REALM_COUNT] = {
     {0, 0, 9},        // Luyện Khí
     {4500, 1, 4},     // Trúc Cơ
-    {15000, 2, 4},    // Kết Đan
-    {30000, 3, 4},    // Nguyên Anh
-    {50000, 5, 4},    // Hóa Thần
-    {69000, 7, 4},    // Luyện Hư
-    {85000, 9, 4},    // Hợp Thể
-    {104000, 11, 4},  // Đại Thừa
-    {120000, 13, 4},  // Độ Kiếp
-    {135000, 15, 1},  // Phi Thăng
+    {13500, 2, 4},    // Kết Đan
+    {25500, 3, 4},    // Nguyên Anh
+    {41500, 5, 4},    // Hóa Thần
+    {57500, 7, 4},    // Luyện Hư
+    {68500, 9, 4},    // Hợp Thể
+    {84000, 11, 4},   // Đại Thừa
+    {96500, 13, 4},   // Độ Kiếp
+    {109000, 15, 1},  // Phi Thăng
 };
 
 constexpr const char* REALM_NAMES[REALM_COUNT] = {
@@ -44,6 +44,8 @@ constexpr const char* ELEMENT_NAMES[ELEMENT_COUNT] = {"Kim", "Mộc", "Thủy", 
 constexpr uint8_t MAGIC[4] = {'V', 'Q', 'S', '1'};
 
 uint8_t clampRealm(const uint8_t realm) { return realm > LAST_REALM ? LAST_REALM : realm; }
+
+uint8_t addExp(Beast& beast, uint32_t exp);  // spirit beasts, below
 
 void put16(uint8_t*& p, const uint16_t v) {
   *p++ = static_cast<uint8_t>(v);
@@ -122,6 +124,29 @@ bool chuyenThe(State& state) {
   state.lastTrialDay = 0;
   for (uint32_t& v : state.rootLinhKhi) v = 0;
   if (state.lives < UINT8_MAX) ++state.lives;
+  // Beasts stay; contract slots follow the new realm. The bản mệnh keeps its
+  // slot, the rest go to Linh Thú Viên (which may then hold more than VIEN_MAX
+  // until some are released: no beast is lost).
+  uint8_t slots = contractSlots(state);
+  for (uint8_t i = 0; i < state.beastCount; ++i) {
+    if ((state.beasts[i].flags & BEAST_BAN_MENH) != 0) --slots;
+  }
+  for (uint8_t i = 0; i < state.beastCount; ++i) {
+    Beast& beast = state.beasts[i];
+    if ((beast.flags & BEAST_CONTRACTED) == 0 || (beast.flags & BEAST_BAN_MENH) != 0) continue;
+    if (slots > 0 && state.hoPhap == i + 1) {
+      --slots;  // the hộ pháp keeps its place when a slot is left
+      continue;
+    }
+    beast.flags &= static_cast<uint8_t>(~BEAST_CONTRACTED);
+  }
+  const Beast* hoPhap = hoPhapBeast(state);
+  if (hoPhap == nullptr || (hoPhap->flags & BEAST_CONTRACTED) == 0) {
+    state.hoPhap = 0;
+    for (uint8_t i = 0; i < state.beastCount; ++i) {
+      if ((state.beasts[i].flags & BEAST_BAN_MENH) != 0) state.hoPhap = static_cast<uint8_t>(i + 1);
+    }
+  }
   return true;
 }
 
@@ -255,7 +280,21 @@ uint32_t creditMinutes(State& state, const uint16_t minutes, const Element eleme
     const uint16_t before = static_cast<uint16_t>(state.minutesToday + i);
     percentUnits += dayIndex == 0 ? 100U : dailyRatePercent(before);
   }
-  const uint32_t gained = LINH_KHI_PER_MINUTE * percentUnits * bonusPercent / 10000U;
+  const uint32_t earned = LINH_KHI_PER_MINUTE * percentUnits * bonusPercent / 10000U;
+
+  // The hộ pháp draws its share first (twice as much from a book of its element);
+  // a beast at its level cap draws nothing.
+  uint32_t drawn = 0;
+  if (state.hoPhap != 0 && state.hoPhap <= state.beastCount) {
+    Beast& hoPhap = state.beasts[state.hoPhap - 1];
+    if (hoPhap.level < levelCap(static_cast<Grade>(hoPhap.grade))) {
+      const uint32_t percent = speciesElement(hoPhap.species) == element ? HO_PHAP_PERCENT * 2U : HO_PHAP_PERCENT;
+      drawn = earned * percent / 100U;
+      events.hoPhapLevels = addExp(hoPhap, drawn);
+      events.hoPhapLinhKhi = drawn;
+    }
+  }
+  const uint32_t gained = earned - drawn;
 
   if (dayIndex != 0) {
     const uint32_t today = static_cast<uint32_t>(state.minutesToday) + minutes;
@@ -265,6 +304,9 @@ uint32_t creditMinutes(State& state, const uint16_t minutes, const Element eleme
   state.linhKhi += gained;
   const auto index = static_cast<uint8_t>(element);
   if (index < ELEMENT_COUNT) state.rootLinhKhi[index] += gained;
+
+  rollEggs(state, minutes, events);
+  incubate(state, minutes, element, events);
 
   // After the gain: it can open the trial, and that day's minutes then count.
   if (dayIndex != 0) applyRhythm(state, dayIndex, events);
@@ -352,6 +394,251 @@ bool noteBookProgress(State& state, const uint32_t hash, const uint8_t percent) 
   return true;
 }
 
+// --- Spirit beasts (phase 3) ---
+
+namespace {
+
+constexpr const char* GRADE_NAMES[GRADE_COUNT] = {"Phàm", "Linh", "Yêu", "Thánh", "Thần"};
+// One species per element, in Element order.
+constexpr const char* SPECIES_NAMES[SPECIES_COUNT] = {"Kim Thử", "Phong Lang", "Băng Giao", "Xích Diễm Điểu",
+                                                      "Huyền Quy"};
+// The design's words to hatch at 220 words a minute.
+constexpr uint16_t HATCH_MINUTES[GRADE_COUNT] = {25, 90, 300, 900, 2280};
+// About a fifth of what the hatching minutes earn, so hatching stays the better use.
+constexpr uint32_t REFINE_LINH_KHI[GRADE_COUNT] = {100, 300, 1000, 3000, 8000};
+constexpr uint8_t LEVEL_CAPS[GRADE_COUNT] = {10, 20, 30, 40, 50};
+constexpr uint8_t RELEASE_YEU_DAN[GRADE_COUNT] = {0, 1, 2, 4, 8};
+constexpr uint8_t CONTRACT_SLOTS[REALM_COUNT] = {1, 2, 3, 4, 5, 5, 5, 5, 5, 5};
+// Percent chance of each egg grade by realm: higher grades open as realms rise.
+constexpr uint8_t EGG_GRADE_WEIGHTS[REALM_COUNT][GRADE_COUNT] = {
+    {75, 25, 0, 0, 0},    // Luyện Khí
+    {40, 40, 20, 0, 0},   // Trúc Cơ
+    {40, 40, 20, 0, 0},   // Kết Đan
+    {25, 40, 25, 10, 0},  // Nguyên Anh
+    {15, 35, 30, 15, 5},  // Hóa Thần and on
+    {15, 35, 30, 15, 5}, {15, 35, 30, 15, 5}, {15, 35, 30, 15, 5}, {15, 35, 30, 15, 5}, {15, 35, 30, 15, 5},
+};
+
+uint8_t gradeIndex(const Grade grade) {
+  const auto g = static_cast<uint8_t>(grade);
+  return g < GRADE_COUNT ? g : GRADE_COUNT - 1;
+}
+
+uint32_t nextRandom(State& state) {
+  uint32_t x = state.rng != 0 ? state.rng : 0x9E3779B9U;
+  x ^= x << 13;
+  x ^= x >> 17;
+  x ^= x << 5;
+  state.rng = x;
+  return x;
+}
+
+bool validIndex(const State& state, const uint8_t index) { return index < state.beastCount; }
+
+// Exp into the beast; returns levels gained. Exp past the cap is dropped.
+uint8_t addExp(Beast& beast, const uint32_t exp) {
+  const uint8_t cap = levelCap(static_cast<Grade>(beast.grade));
+  uint8_t levels = 0;
+  beast.exp += exp;
+  while (beast.level < cap && beast.exp >= expForLevel(beast.level)) {
+    beast.exp -= expForLevel(beast.level);
+    ++beast.level;
+    ++levels;
+  }
+  if (beast.level >= cap) beast.exp = 0;
+  return levels;
+}
+
+bool hatchInto(State& state, const Grade grade, const Element element) {
+  if (!roomForBeast(state)) return false;
+  Beast beast{};
+  beast.species = static_cast<uint8_t>(element) % SPECIES_COUNT;
+  beast.grade = gradeIndex(grade);
+  beast.level = 1;
+  beast.flags = BEAST_NEW;
+  if (contractedCount(state) < contractSlots(state)) beast.flags |= BEAST_CONTRACTED;
+  if (state.beastCount == 0) beast.flags |= BEAST_BAN_MENH | BEAST_CONTRACTED;
+  state.beasts[state.beastCount++] = beast;
+  if (state.hoPhap == 0 && (beast.flags & BEAST_CONTRACTED) != 0) state.hoPhap = state.beastCount;
+  return true;
+}
+
+}  // namespace
+
+const char* gradeName(const Grade grade) { return GRADE_NAMES[gradeIndex(grade)]; }
+
+const char* speciesName(const uint8_t species) { return species < SPECIES_COUNT ? SPECIES_NAMES[species] : ""; }
+
+Element speciesElement(const uint8_t species) { return static_cast<Element>(species % ELEMENT_COUNT); }
+
+uint16_t hatchMinutes(const Grade grade) { return HATCH_MINUTES[gradeIndex(grade)]; }
+
+uint32_t refineLinhKhi(const Grade grade) { return REFINE_LINH_KHI[gradeIndex(grade)]; }
+
+uint8_t levelCap(const Grade grade) { return LEVEL_CAPS[gradeIndex(grade)]; }
+
+uint32_t expForLevel(const uint8_t level) { return BEAST_EXP_PER_LEVEL * (level == 0 ? 1U : level); }
+
+uint8_t beastForm(const uint8_t level) { return level <= 10 ? 0 : level <= 25 ? 1 : 2; }
+
+uint16_t releaseYeuDan(const Beast& beast) {
+  const Grade grade = static_cast<Grade>(beast.grade);
+  return static_cast<uint16_t>(RELEASE_YEU_DAN[gradeIndex(grade)] + (beast.level >= levelCap(grade) ? 1 : 0));
+}
+
+uint32_t releaseLinhKhi(const Beast& beast) { return RELEASE_LINH_KHI_PER_LEVEL * beast.level; }
+
+uint8_t contractSlots(const State& state) { return CONTRACT_SLOTS[clampRealm(state.realm)]; }
+
+uint8_t incubatorSlots(const State& state) { return state.realm >= 2 ? INCUBATOR_SLOTS : 1; }
+
+uint8_t contractedCount(const State& state) {
+  uint8_t n = 0;
+  for (uint8_t i = 0; i < state.beastCount; ++i) {
+    if ((state.beasts[i].flags & BEAST_CONTRACTED) != 0) ++n;
+  }
+  return n;
+}
+
+uint8_t vienCount(const State& state) { return static_cast<uint8_t>(state.beastCount - contractedCount(state)); }
+
+bool roomForBeast(const State& state) {
+  if (state.beastCount >= BEAST_MAX) return false;
+  return contractedCount(state) < contractSlots(state) || vienCount(state) < VIEN_MAX;
+}
+
+bool beastsAsleep(const State& state, const uint32_t today) {
+  return state.beastCount > 0 && today != 0 && state.lastReadingDay != 0 &&
+         today >= state.lastReadingDay + HIBERNATE_DAYS;
+}
+
+const Beast* hoPhapBeast(const State& state) {
+  if (state.hoPhap == 0 || state.hoPhap > state.beastCount) return nullptr;
+  return &state.beasts[state.hoPhap - 1];
+}
+
+void rollEggs(State& state, const uint16_t minutes, CreditEvents& events) {
+  uint32_t total = static_cast<uint32_t>(state.eggRollMinutes) + minutes;
+  while (total >= EGG_ROLL_MINUTES) {
+    total -= EGG_ROLL_MINUTES;
+    const bool hit = state.eggMisses >= EGG_MISSES_BEFORE_GUARANTEE || nextRandom(state) % 100U < EGG_CHANCE_PERCENT;
+    if (!hit) {
+      if (state.eggMisses < 0xFF) ++state.eggMisses;
+      continue;
+    }
+    const uint8_t* weights = EGG_GRADE_WEIGHTS[clampRealm(state.realm)];
+    uint32_t pick = nextRandom(state) % 100U;
+    uint8_t grade = 0;
+    while (grade < GRADE_COUNT - 1 && pick >= weights[grade]) pick -= weights[grade++];
+    if (state.eggBag[grade] >= EGG_BAG_MAX) {
+      // A full grade skips the egg but keeps the miss counter: the next roll is no worse.
+      if (events.eggsSkipped < 0xFF) ++events.eggsSkipped;
+      continue;
+    }
+    ++state.eggBag[grade];
+    state.eggMisses = 0;
+    if (events.eggsFound < 0xFF) ++events.eggsFound;
+  }
+  state.eggRollMinutes = static_cast<uint16_t>(total);
+}
+
+void incubate(State& state, const uint16_t minutes, const Element element, CreditEvents& events) {
+  for (Incubator& slot : state.incubators) {
+    if (slot.grade == 0) continue;
+    const Grade grade = static_cast<Grade>(slot.grade - 1);
+    const uint32_t due = hatchMinutes(grade);
+    slot.minutes = static_cast<uint16_t>(std::min<uint32_t>(due, static_cast<uint32_t>(slot.minutes) + minutes));
+    if (slot.minutes < due) continue;
+    if (!hatchInto(state, grade, element)) continue;  // waits for room
+    slot = Incubator{};
+    if (events.hatched < 0xFF) ++events.hatched;
+  }
+}
+
+bool placeEgg(State& state, const Grade grade) {
+  const uint8_t g = gradeIndex(grade);
+  if (state.eggBag[g] == 0) return false;
+  for (uint8_t i = 0; i < incubatorSlots(state); ++i) {
+    if (state.incubators[i].grade != 0) continue;
+    state.incubators[i] = Incubator{static_cast<uint8_t>(g + 1), 0};
+    --state.eggBag[g];
+    return true;
+  }
+  return false;
+}
+
+bool takeEggBack(State& state, const uint8_t slot) {
+  if (slot >= INCUBATOR_SLOTS || state.incubators[slot].grade == 0) return false;
+  const uint8_t g = static_cast<uint8_t>(state.incubators[slot].grade - 1);
+  if (state.eggBag[g] >= EGG_BAG_MAX) return false;
+  ++state.eggBag[g];
+  state.incubators[slot] = Incubator{};
+  return true;
+}
+
+bool fuseEggs(State& state, const Grade grade) {
+  const uint8_t g = gradeIndex(grade);
+  if (g + 1 >= GRADE_COUNT || state.eggBag[g] < EGG_FUSE_COUNT || state.eggBag[g + 1] >= EGG_BAG_MAX) return false;
+  state.eggBag[g] = static_cast<uint8_t>(state.eggBag[g] - EGG_FUSE_COUNT);
+  ++state.eggBag[g + 1];
+  return true;
+}
+
+bool refineEgg(State& state, const Grade grade) {
+  const uint8_t g = gradeIndex(grade);
+  if (state.eggBag[g] == 0) return false;
+  --state.eggBag[g];
+  state.linhKhi += REFINE_LINH_KHI[g];
+  return true;
+}
+
+bool setHoPhap(State& state, const uint8_t index) {
+  if (!validIndex(state, index) || (state.beasts[index].flags & BEAST_CONTRACTED) == 0) return false;
+  state.hoPhap = static_cast<uint8_t>(index + 1);
+  return true;
+}
+
+bool contractBeast(State& state, const uint8_t index) {
+  if (!validIndex(state, index) || (state.beasts[index].flags & BEAST_CONTRACTED) != 0 ||
+      contractedCount(state) >= contractSlots(state)) {
+    return false;
+  }
+  state.beasts[index].flags |= BEAST_CONTRACTED;
+  if (state.hoPhap == 0) state.hoPhap = static_cast<uint8_t>(index + 1);
+  return true;
+}
+
+bool sendToVien(State& state, const uint8_t index) {
+  if (!validIndex(state, index)) return false;
+  Beast& beast = state.beasts[index];
+  if ((beast.flags & BEAST_CONTRACTED) == 0 || (beast.flags & BEAST_BAN_MENH) != 0 || vienCount(state) >= VIEN_MAX) {
+    return false;
+  }
+  beast.flags &= static_cast<uint8_t>(~BEAST_CONTRACTED);
+  if (state.hoPhap == index + 1) state.hoPhap = 0;
+  return true;
+}
+
+bool releaseBeast(State& state, const uint8_t index) {
+  if (!validIndex(state, index) || (state.beasts[index].flags & BEAST_BAN_MENH) != 0) return false;
+  const Beast beast = state.beasts[index];
+  state.linhKhi += releaseLinhKhi(beast);
+  state.yeuDan = static_cast<uint16_t>(std::min<uint32_t>(0xFFFFU, state.yeuDan + releaseYeuDan(beast)));
+  for (uint8_t i = index; i + 1 < state.beastCount; ++i) state.beasts[i] = state.beasts[i + 1];
+  --state.beastCount;
+  state.beasts[state.beastCount] = Beast{};
+  if (state.hoPhap == index + 1) {
+    state.hoPhap = 0;
+  } else if (state.hoPhap > index + 1) {
+    --state.hoPhap;
+  }
+  return true;
+}
+
+void clearNewBeasts(State& state) {
+  for (uint8_t i = 0; i < state.beastCount; ++i) state.beasts[i].flags &= static_cast<uint8_t>(~BEAST_NEW);
+}
+
 uint32_t bookHashUpdate(uint32_t h, const uint8_t* data, const size_t size) {
   for (size_t i = 0; data != nullptr && i < size; ++i) {
     h ^= data[i];
@@ -422,6 +709,25 @@ void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]) {
   put32(p, state.pastLinhKhi);
   *p++ = state.lives;
   *p++ = state.thienLinhCan;
+  // Version 5.
+  put32(p, state.rng);
+  put16(p, state.eggRollMinutes);
+  *p++ = state.eggMisses;
+  for (const uint8_t n : state.eggBag) *p++ = n;
+  for (const Incubator& slot : state.incubators) {
+    *p++ = slot.grade;
+    put16(p, slot.minutes);
+  }
+  *p++ = state.hoPhap;
+  put16(p, state.yeuDan);
+  *p++ = state.beastCount;
+  for (const Beast& b : state.beasts) {
+    *p++ = b.species;
+    *p++ = b.grade;
+    *p++ = b.level;
+    *p++ = b.flags;
+    put32(p, b.exp);
+  }
   const uint32_t crc = crc32(0, out, static_cast<size_t>(p - out));
   put32(p, crc);
 }
@@ -438,6 +744,8 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
     total = SAVE_V2_BYTES;
   } else if (version == 3 && payload == SAVE_PAYLOAD_V3_BYTES) {
     total = SAVE_V3_BYTES;
+  } else if (version == 4 && payload == SAVE_PAYLOAD_V4_BYTES) {
+    total = SAVE_V4_BYTES;
   } else if (version == SAVE_VERSION && payload == SAVE_PAYLOAD_BYTES) {
     total = SAVE_BYTES;
   } else {
@@ -480,9 +788,42 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
     s.lives = *p++;
     s.thienLinhCan = *p++;
   }
+  if (version >= 5) {
+    s.rng = get32(p);
+    s.eggRollMinutes = get16(p);
+    s.eggMisses = *p++;
+    for (uint8_t& n : s.eggBag) n = *p++;
+    for (Incubator& slot : s.incubators) {
+      slot.grade = *p++;
+      slot.minutes = get16(p);
+    }
+    s.hoPhap = *p++;
+    s.yeuDan = get16(p);
+    s.beastCount = *p++;
+    for (Beast& b : s.beasts) {
+      b.species = *p++;
+      b.grade = *p++;
+      b.level = *p++;
+      b.flags = *p++;
+      b.exp = get32(p);
+    }
+  }
   if (s.realm > LAST_REALM || s.finishedNext >= FINISHED_RING || s.congPhapNext >= CONG_PHAP_SLOTS || s.bua > MAX_BUA ||
-      s.thienLinhCan > ELEMENT_COUNT) {
+      s.thienLinhCan > ELEMENT_COUNT || s.beastCount > BEAST_MAX || s.hoPhap > s.beastCount) {
     return false;
+  }
+  for (const uint8_t n : s.eggBag) {
+    if (n > EGG_BAG_MAX) return false;
+  }
+  for (const Incubator& slot : s.incubators) {
+    if (slot.grade > GRADE_COUNT) return false;
+  }
+  for (uint8_t i = 0; i < s.beastCount; ++i) {
+    const Beast& b = s.beasts[i];
+    if (b.species >= SPECIES_COUNT || b.grade >= GRADE_COUNT || b.level == 0 ||
+        b.level > levelCap(static_cast<Grade>(b.grade))) {
+      return false;
+    }
   }
   out = s;
   return true;

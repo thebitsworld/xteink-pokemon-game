@@ -38,6 +38,42 @@ uint8_t lunarBonus(const uint32_t day) {
   return lunar == 1 || lunar == 15 ? LUNAR_BONUS_PERCENT : 100;
 }
 
+// The player keeps the beasts busy, the slowest case for the cultivator: eggs
+// fused by threes and the best one incubated, and a hộ pháp that still grows
+// (so it always draws its share of the linh khí).
+void tendBeasts(State& s) {
+  for (uint8_t g = 0; g + 1 < GRADE_COUNT; ++g) {
+    while (fuseEggs(s, static_cast<Grade>(g))) {
+    }
+  }
+  for (int g = GRADE_COUNT - 1; g >= 0; --g) {
+    while (placeEgg(s, static_cast<Grade>(g))) {
+    }
+  }
+  clearNewBeasts(s);
+  const auto growing = [&s](const uint8_t i) {
+    return s.beasts[i].level < levelCap(static_cast<Grade>(s.beasts[i].grade));
+  };
+  const Beast* hoPhap = hoPhapBeast(s);
+  if (hoPhap != nullptr && growing(static_cast<uint8_t>(s.hoPhap - 1))) return;
+  for (uint8_t i = 0; i < s.beastCount; ++i) {
+    if (growing(i) && ((s.beasts[i].flags & BEAST_CONTRACTED) != 0 || contractBeast(s, i))) {
+      setHoPhap(s, i);
+      return;
+    }
+  }
+  // Every slot holds a capped beast: swap one for a growing beast from Linh Thú Viên.
+  for (uint8_t i = 0; i < s.beastCount; ++i) {
+    if (!growing(i) || (s.beasts[i].flags & BEAST_CONTRACTED) != 0) continue;
+    for (uint8_t j = 0; j < s.beastCount; ++j) {
+      if (sendToVien(s, j) && contractBeast(s, i)) {
+        setHoPhap(s, i);
+        return;
+      }
+    }
+  }
+}
+
 // One reader: the book in hand and how far in it is.
 struct Reader {
   uint32_t book = 1;
@@ -56,6 +92,7 @@ struct Reader {
         ++book;
         bookMinutes = 0;
       }
+      tendBeasts(s);
     }
   }
 };
@@ -86,15 +123,19 @@ void printDays(const uint32_t days) {
 }
 
 // The linh khí a one-hour reader holds when the trial must start so it ends on
-// the target day: the thresholds. Rewards do not grow with the realm, so the
-// realm is held at 0.
+// the target day: the thresholds. Rewards do not grow with the realm, but egg
+// grades and contract slots do (and with them the hộ pháp's draw), so the
+// reader breaks through on the current thresholds: rerun after updating them
+// until the numbers settle.
 void calibrate() {
   State s{};
   Reader reader;
-  std::printf("Calibration (%u min/day, realm held at 0):\n", CALIBRATION_MINUTES);
+  std::printf("Calibration (%u min/day, breaking through on the current thresholds):\n", CALIBRATION_MINUTES);
   uint8_t next = 1;
   for (uint32_t i = 0; next < REALM_COUNT; ++i) {
     reader.readDay(s, START_DAY + i, CALIBRATION_MINUTES, AVERAGE_BOOK_MINUTES);
+    while (breakthrough(s)) {
+    }
     while (next < REALM_COUNT && i + 1 + trialFor(next).days >= TARGET_DAYS[next]) {
       std::printf("  %-12s day %4u: linh khí %7u, quyển %u\n", realmName(next), i + 1, s.linhKhi, s.booksFinished);
       ++next;
@@ -115,7 +156,9 @@ void lives(const Profile& p) {
     while (breakthrough(s)) {
     }
     if (canChuyenThe(s)) {
-      std::printf(" | %5.1f wk", (i + 1 - lifeStart) / 7.0);
+      uint32_t eggs = s.incubators[0].grade != 0 ? 1 : 0;
+      for (const uint8_t n : s.eggBag) eggs += n;
+      std::printf(" | %5.1f wk %2u/%u", (i + 1 - lifeStart) / 7.0, s.beastCount, eggs);
       lifeStart = i + 1;
       chuyenThe(s);
     }
@@ -149,7 +192,7 @@ int main(int argc, char**) {
   }
   std::printf("\nLinh khí after 30 days:");
   for (size_t i = 0; i < COUNT; ++i) std::printf(" %u", firstMonth[i]);
-  std::printf("\n\nWeeks per life (chuyển thế at Phi Thăng), lives 1-5:\n");
+  std::printf("\n\nWeeks per life (chuyển thế at Phi Thăng), lives 1-5; beasts / eggs held at its end:\n");
   for (const Profile& p : profiles) lives(p);
   std::printf("\nProfiles:\n");
   for (size_t i = 0; i < COUNT; ++i) std::printf("  %c: %s\n", static_cast<char>('A' + i), profiles[i].name);

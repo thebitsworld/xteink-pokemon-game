@@ -391,7 +391,7 @@ TEST(VanQuyenGame, ChuyenTheStartsAQuickerLifeAndKeepsTheBooks) {
   EXPECT_EQ(s.bua, 2);
   EXPECT_TRUE(bookKnown(s, 77));
   EXPECT_FALSE(noteBookProgress(s, 77, 100));  // a finished book gives no quyển again
-  EXPECT_EQ(noteBookMinutes(s, 88, 50), 1);     // the book's minutes carry on toward its quyển
+  EXPECT_EQ(noteBookMinutes(s, 88, 50), 1);    // the book's minutes carry on toward its quyển
   EXPECT_STREQ(lifeTitle(s.lives), "Tán Tiên");
 }
 
@@ -447,8 +447,286 @@ TEST(VanQuyenGame, SaveV4KeepsLivesAndV3StillLoads) {
   EXPECT_EQ(back.lives, 0);
   EXPECT_EQ(back.thienLinhCan, 0);
 
-  bytes[SAVE_BYTES - 5] = ELEMENT_COUNT + 1;  // thiên linh căn out of range
+  bytes[8 + SAVE_PAYLOAD_V4_BYTES - 1] = ELEMENT_COUNT + 1;  // thiên linh căn out of range
   const uint32_t bad = crc32(0, bytes, SAVE_BYTES - 4);
   for (int i = 0; i < 4; ++i) bytes[SAVE_BYTES - 4 + i] = static_cast<uint8_t>(bad >> (8 * i));
+  EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
+}
+
+// --- Spirit beasts (phase 3) ---
+
+namespace {
+
+// A state with one hatched beast of `species` and `grade`, contracted and hộ pháp.
+State withBeast(uint8_t species, Grade grade) {
+  State s{};
+  s.eggBag[static_cast<int>(grade)] = 1;
+  EXPECT_TRUE(placeEgg(s, grade));
+  CreditEvents events{};
+  incubate(s, hatchMinutes(grade), static_cast<Element>(species), events);
+  EXPECT_EQ(events.hatched, 1);
+  return s;
+}
+
+void rewriteVersion(uint8_t* bytes, size_t total, uint16_t version, size_t payload) {
+  bytes[4] = static_cast<uint8_t>(version);
+  bytes[5] = static_cast<uint8_t>(version >> 8);
+  bytes[6] = static_cast<uint8_t>(payload);
+  bytes[7] = static_cast<uint8_t>(payload >> 8);
+  const uint32_t crc = crc32(0, bytes, total - 4);
+  for (int i = 0; i < 4; ++i) bytes[total - 4 + i] = static_cast<uint8_t>(crc >> (8 * i));
+}
+
+}  // namespace
+
+TEST(VanQuyenBeasts, EggRollsEveryHourAndIsSureAfterSevenMisses) {
+  State s{};
+  CreditEvents events{};
+  rollEggs(s, 59, events);
+  EXPECT_EQ(events.eggsFound, 0);
+  EXPECT_EQ(s.eggRollMinutes, 59);
+  // Force misses: the guarantee fires on the 8th roll at the latest.
+  s.eggMisses = EGG_MISSES_BEFORE_GUARANTEE;
+  rollEggs(s, 1, events);
+  EXPECT_EQ(events.eggsFound, 1);
+  EXPECT_EQ(s.eggMisses, 0);
+  EXPECT_EQ(s.eggRollMinutes, 0);
+  // Luyện Khí only gives Phàm and Linh eggs.
+  EXPECT_EQ(s.eggBag[0] + s.eggBag[1], 1);
+}
+
+TEST(VanQuyenBeasts, EggRateIsAboutOneInFourHours) {
+  State s{};
+  s.rng = 12345;
+  CreditEvents events{};
+  int eggs = 0;
+  for (int hour = 0; hour < 4000; ++hour) {
+    rollEggs(s, 60, events);
+    eggs += events.eggsFound;
+    events = CreditEvents{};
+    for (uint8_t& n : s.eggBag) n = 0;
+  }
+  // Expected 1 in ~4.16 hours: ~960 in 4000.
+  EXPECT_GT(eggs, 860);
+  EXPECT_LT(eggs, 1060);
+}
+
+TEST(VanQuyenBeasts, AFullGradeSkipsTheEggAndKeepsTheMisses) {
+  State s{};
+  s.eggBag[0] = EGG_BAG_MAX;
+  s.eggBag[1] = EGG_BAG_MAX;
+  s.eggMisses = EGG_MISSES_BEFORE_GUARANTEE;
+  CreditEvents events{};
+  rollEggs(s, 60, events);
+  EXPECT_EQ(events.eggsFound, 0);
+  EXPECT_EQ(events.eggsSkipped, 1);
+  EXPECT_EQ(s.eggMisses, EGG_MISSES_BEFORE_GUARANTEE);
+}
+
+TEST(VanQuyenBeasts, CreditMinutesRollsAndIncubates) {
+  State s{};
+  s.eggMisses = EGG_MISSES_BEFORE_GUARANTEE;
+  s.eggBag[0] = 1;
+  ASSERT_TRUE(placeEgg(s, Grade::Pham));
+  CreditEvents events{};
+  creditMinutes(s, 60, Element::Hoa, 0, 100, &events);
+  EXPECT_EQ(events.eggsFound, 1);
+  EXPECT_EQ(events.hatched, 1);
+  ASSERT_EQ(s.beastCount, 1);
+  EXPECT_EQ(s.beasts[0].species, static_cast<uint8_t>(Element::Hoa));
+  EXPECT_STREQ(speciesName(s.beasts[0].species), "Xích Diễm Điểu");
+}
+
+TEST(VanQuyenBeasts, FirstBeastIsBanMenhContractedAndHoPhap) {
+  State s = withBeast(2, Grade::Linh);
+  ASSERT_EQ(s.beastCount, 1);
+  const Beast& b = s.beasts[0];
+  EXPECT_EQ(b.flags & (BEAST_BAN_MENH | BEAST_CONTRACTED | BEAST_NEW), BEAST_BAN_MENH | BEAST_CONTRACTED | BEAST_NEW);
+  EXPECT_EQ(b.grade, static_cast<uint8_t>(Grade::Linh));
+  EXPECT_EQ(s.hoPhap, 1);
+  EXPECT_EQ(s.incubators[0].grade, 0);
+  clearNewBeasts(s);
+  EXPECT_EQ(s.beasts[0].flags & BEAST_NEW, 0);
+  EXPECT_FALSE(releaseBeast(s, 0));  // the bản mệnh never leaves
+  EXPECT_FALSE(sendToVien(s, 0));
+}
+
+TEST(VanQuyenBeasts, EggsIncubateOnlyInFreeSlotsAndCanGoBack) {
+  State s{};
+  s.eggBag[0] = 3;
+  EXPECT_TRUE(placeEgg(s, Grade::Pham));
+  EXPECT_FALSE(placeEgg(s, Grade::Pham));  // one incubator before Kết Đan
+  s.realm = 2;
+  EXPECT_TRUE(placeEgg(s, Grade::Pham));
+  EXPECT_EQ(s.eggBag[0], 1);
+  s.incubators[0].minutes = 10;
+  EXPECT_TRUE(takeEggBack(s, 0));
+  EXPECT_EQ(s.eggBag[0], 2);
+  EXPECT_EQ(s.incubators[0].grade, 0);
+  EXPECT_FALSE(takeEggBack(s, 0));
+  EXPECT_FALSE(placeEgg(s, Grade::Than));  // none in the bag
+}
+
+TEST(VanQuyenBeasts, FuseThreeAndRefineOne) {
+  State s{};
+  s.eggBag[0] = 7;
+  EXPECT_TRUE(fuseEggs(s, Grade::Pham));
+  EXPECT_TRUE(fuseEggs(s, Grade::Pham));
+  EXPECT_FALSE(fuseEggs(s, Grade::Pham));  // one left
+  EXPECT_EQ(s.eggBag[0], 1);
+  EXPECT_EQ(s.eggBag[1], 2);
+  s.eggBag[4] = 3;
+  EXPECT_FALSE(fuseEggs(s, Grade::Than));  // nothing above Thần
+  EXPECT_TRUE(refineEgg(s, Grade::Linh));
+  EXPECT_EQ(s.linhKhi, refineLinhKhi(Grade::Linh));
+  EXPECT_EQ(s.eggBag[1], 1);
+  EXPECT_FALSE(refineEgg(s, Grade::Thanh));
+}
+
+TEST(VanQuyenBeasts, HoPhapDrawsTwentyPercentDoubleForItsElement) {
+  State s = withBeast(static_cast<uint8_t>(Element::Thuy), Grade::Than);
+  s.eggMisses = 0;
+  s.rng = 1;
+  CreditEvents events{};
+  const uint32_t other = creditMinutes(s, 10, Element::Kim, 0, 100, &events);
+  EXPECT_EQ(events.hoPhapLinhKhi, 44U);  // 220 × 20%
+  EXPECT_EQ(other, 176U);
+  const uint32_t same = creditMinutes(s, 10, Element::Thuy, 0, 100, &events);
+  EXPECT_EQ(events.hoPhapLinhKhi, 88U);  // 220 × 40%
+  EXPECT_EQ(same, 132U);
+  EXPECT_EQ(s.linhKhi, 308U);
+  EXPECT_EQ(s.rootLinhKhi[static_cast<int>(Element::Kim)], 176U);
+  // 132 exp: level 1 -> 2 (40), 2 -> 3 (80), 12 left.
+  EXPECT_EQ(s.beasts[0].level, 3);
+  EXPECT_EQ(s.beasts[0].exp, 12U);
+}
+
+TEST(VanQuyenBeasts, ABeastAtItsCapDrawsNothing) {
+  State s = withBeast(0, Grade::Pham);
+  s.beasts[0].level = levelCap(Grade::Pham);
+  CreditEvents events{};
+  EXPECT_EQ(creditMinutes(s, 10, Element::Kim, 0, 100, &events), 220U);
+  EXPECT_EQ(events.hoPhapLinhKhi, 0U);
+}
+
+TEST(VanQuyenBeasts, LevelsStopAtTheGradeCap) {
+  State s = withBeast(0, Grade::Pham);
+  CreditEvents events{};
+  creditMinutes(s, 600, Element::Kim, 0, 100, &events);
+  EXPECT_EQ(s.beasts[0].level, 10);
+  EXPECT_EQ(s.beasts[0].exp, 0U);
+  EXPECT_EQ(beastForm(10), 0);
+  EXPECT_EQ(beastForm(11), 1);
+  EXPECT_EQ(beastForm(26), 2);
+}
+
+TEST(VanQuyenBeasts, ContractSlotsFollowTheRealmAndVienHoldsTheRest) {
+  State s = withBeast(0, Grade::Pham);
+  s.eggBag[0] = 1;
+  ASSERT_TRUE(placeEgg(s, Grade::Pham));
+  CreditEvents events{};
+  incubate(s, 25, Element::Moc, events);
+  ASSERT_EQ(s.beastCount, 2);
+  EXPECT_EQ(s.beasts[1].flags & BEAST_CONTRACTED, 0);  // Luyện Khí: one slot, taken
+  EXPECT_FALSE(contractBeast(s, 1));
+  EXPECT_FALSE(setHoPhap(s, 1));
+  s.realm = 1;
+  EXPECT_TRUE(contractBeast(s, 1));
+  EXPECT_TRUE(setHoPhap(s, 1));
+  EXPECT_EQ(contractedCount(s), 2);
+  EXPECT_TRUE(sendToVien(s, 1));
+  EXPECT_EQ(s.hoPhap, 0);
+  EXPECT_EQ(vienCount(s), 1);
+}
+
+TEST(VanQuyenBeasts, AnEggWaitsWhenThereIsNoRoom) {
+  State s = withBeast(0, Grade::Pham);
+  for (uint8_t i = 1; i <= VIEN_MAX; ++i) s.beasts[s.beastCount++] = Beast{1, 0, 1, 0, 0};
+  EXPECT_FALSE(roomForBeast(s));
+  s.eggBag[0] = 1;
+  ASSERT_TRUE(placeEgg(s, Grade::Pham));
+  CreditEvents events{};
+  incubate(s, 100, Element::Kim, events);
+  EXPECT_EQ(events.hatched, 0);
+  EXPECT_EQ(s.incubators[0].minutes, hatchMinutes(Grade::Pham));
+  ASSERT_TRUE(releaseBeast(s, 5));
+  incubate(s, 1, Element::Kim, events);
+  EXPECT_EQ(events.hatched, 1);
+}
+
+TEST(VanQuyenBeasts, ReleaseGivesSureYeuDanAndLinhKhi) {
+  State s = withBeast(0, Grade::Pham);
+  s.beasts[s.beastCount++] = Beast{1, static_cast<uint8_t>(Grade::Thanh), 12, 0, 0};
+  s.beasts[s.beastCount++] = Beast{2, static_cast<uint8_t>(Grade::Pham), 10, 0, 0};
+  s.hoPhap = 3;
+  ASSERT_TRUE(releaseBeast(s, 1));
+  EXPECT_EQ(s.yeuDan, 4);
+  EXPECT_EQ(s.linhKhi, 600U);
+  EXPECT_EQ(s.hoPhap, 2);  // moved down with its beast
+  ASSERT_TRUE(releaseBeast(s, 1));
+  EXPECT_EQ(s.yeuDan, 5);  // Phàm at its cap: 1
+  EXPECT_EQ(s.hoPhap, 0);
+  EXPECT_EQ(s.beastCount, 1);
+}
+
+TEST(VanQuyenBeasts, ChuyenTheKeepsBeastsAndTheBanMenhSlot) {
+  State s = withBeast(0, Grade::Pham);
+  s.realm = LAST_REALM;
+  for (uint8_t i = 0; i < 4; ++i) s.beasts[s.beastCount++] = Beast{1, 1, 5, BEAST_CONTRACTED, 0};
+  s.hoPhap = 3;
+  ASSERT_TRUE(chuyenThe(s));
+  EXPECT_EQ(s.beastCount, 5);
+  EXPECT_EQ(contractedCount(s), 1);
+  EXPECT_NE(s.beasts[0].flags & BEAST_CONTRACTED, 0);
+  EXPECT_EQ(s.hoPhap, 1);  // back to the bản mệnh
+  EXPECT_EQ(s.beasts[2].level, 5);
+}
+
+TEST(VanQuyenBeasts, BeastsSleepAfterAWeekWithoutReading) {
+  State s = withBeast(0, Grade::Pham);
+  s.lastReadingDay = 100;
+  EXPECT_FALSE(beastsAsleep(s, 106));
+  EXPECT_TRUE(beastsAsleep(s, 107));
+  EXPECT_FALSE(beastsAsleep(s, 0));
+}
+
+TEST(VanQuyenBeasts, SaveV5KeepsBeastsAndV4StillLoads) {
+  State s = withBeast(3, Grade::Yeu);
+  s.eggBag[2] = 4;
+  s.eggMisses = 3;
+  s.eggRollMinutes = 42;
+  s.yeuDan = 9;
+  s.rng = 777;
+  s.lives = 1;
+  ASSERT_TRUE(placeEgg(s, Grade::Yeu));
+  s.incubators[0].minutes = 17;
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.beastCount, 1);
+  EXPECT_EQ(back.beasts[0].species, 3);
+  EXPECT_EQ(back.beasts[0].grade, static_cast<uint8_t>(Grade::Yeu));
+  EXPECT_EQ(back.beasts[0].flags, s.beasts[0].flags);
+  EXPECT_EQ(back.eggBag[2], 3);
+  EXPECT_EQ(back.incubators[0].grade, 3);
+  EXPECT_EQ(back.incubators[0].minutes, 17);
+  EXPECT_EQ(back.eggMisses, 3);
+  EXPECT_EQ(back.eggRollMinutes, 42);
+  EXPECT_EQ(back.yeuDan, 9);
+  EXPECT_EQ(back.rng, 777U);
+  EXPECT_EQ(back.hoPhap, 1);
+
+  uint8_t v4[SAVE_V4_BYTES];
+  std::memcpy(v4, bytes, SAVE_V4_BYTES - 4);
+  rewriteVersion(v4, SAVE_V4_BYTES, 4, SAVE_PAYLOAD_V4_BYTES);
+  ASSERT_TRUE(decodeState(v4, sizeof(v4), back));
+  EXPECT_EQ(back.lives, 1);
+  EXPECT_EQ(back.beastCount, 0);
+  EXPECT_EQ(back.eggBag[2], 0);
+
+  // A beast above its grade's level cap is a damaged save.
+  s.beasts[0].level = 31;
+  encodeState(s, bytes);
   EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
 }

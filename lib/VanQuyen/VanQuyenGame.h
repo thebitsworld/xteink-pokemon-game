@@ -78,6 +78,48 @@ struct CongPhap {
   uint16_t minutes = 0;  // verified minutes read in this book (save v3)
 };
 
+// Spirit beasts (phase 3). Eggs come from reading time, like the Pokémon
+// game's drops: a roll every EGG_ROLL_MINUTES verified minutes, sure after
+// EGG_MISSES_BEFORE_GUARANTEE misses in a row. New eggs wait in the túi trứng
+// until the player incubates, fuses or refines them.
+enum class Grade : uint8_t { Pham = 0, Linh, Yeu, Thanh, Than };
+constexpr uint8_t GRADE_COUNT = 5;
+constexpr uint16_t EGG_ROLL_MINUTES = 60;
+constexpr uint8_t EGG_CHANCE_PERCENT = 20;
+constexpr uint8_t EGG_MISSES_BEFORE_GUARANTEE = 7;
+constexpr uint8_t EGG_BAG_MAX = 99;  // eggs of one grade in the bag
+constexpr uint8_t EGG_FUSE_COUNT = 3;
+constexpr uint8_t INCUBATOR_SLOTS = 2;  // one before Kết Đan
+constexpr uint8_t CONTRACT_MAX = 5;
+constexpr uint8_t VIEN_MAX = 100;  // Linh Thú Viên
+constexpr uint8_t BEAST_MAX = CONTRACT_MAX + VIEN_MAX;
+// The hộ pháp draws this share of the linh khí reading earns, doubled for a
+// book of its element; a beast at its level cap draws nothing.
+constexpr uint8_t HO_PHAP_PERCENT = 20;
+constexpr uint32_t BEAST_EXP_PER_LEVEL = 40;  // level L -> L+1 needs 40 × L
+constexpr uint32_t RELEASE_LINH_KHI_PER_LEVEL = 50;
+constexpr uint8_t HIBERNATE_DAYS = 7;  // days without a reading day before beasts sleep
+
+// One species per element for now (the five with art).
+constexpr uint8_t SPECIES_COUNT = ELEMENT_COUNT;
+
+struct Incubator {
+  uint8_t grade = 0;  // 1 + Grade; 0 = empty
+  uint16_t minutes = 0;
+};
+
+constexpr uint8_t BEAST_CONTRACTED = 0x01;  // in a contract slot (else Linh Thú Viên)
+constexpr uint8_t BEAST_BAN_MENH = 0x02;    // the first beast hatched; never released
+constexpr uint8_t BEAST_NEW = 0x04;         // hatched, not shown yet
+
+struct Beast {
+  uint8_t species = 0;  // = element for now
+  uint8_t grade = 0;    // Grade
+  uint8_t level = 1;
+  uint8_t flags = 0;
+  uint32_t exp = 0;  // toward the next level
+};
+
 struct State {
   uint32_t linhKhi = 0;                      // linh khí gathered in this life
   uint32_t lifetimeMinutes = 0;              // verified reading minutes credited
@@ -103,17 +145,32 @@ struct State {
   uint32_t pastLinhKhi = 0;  // linh khí gathered in earlier lives
   uint8_t lives = 0;         // chuyển thế done
   uint8_t thienLinhCan = 0;  // 1 + element of the last life's strongest root; 0 = none
+  // Save v5: spirit beasts.
+  uint32_t rng = 0;             // xorshift state for the egg rolls; 0 = not seeded yet
+  uint16_t eggRollMinutes = 0;  // verified minutes toward the next egg roll
+  uint8_t eggMisses = 0;        // egg rolls missed in a row
+  uint8_t eggBag[GRADE_COUNT] = {};
+  Incubator incubators[INCUBATOR_SLOTS] = {};
+  uint8_t hoPhap = 0;  // 1 + index into beasts; 0 = none
+  uint16_t yeuDan = 0;
+  uint8_t beastCount = 0;
+  Beast beasts[BEAST_MAX] = {};
 };
 
 // What a credit did besides adding linh khí, for the screens to tell.
 struct CreditEvents {
-  bool readingDay = false;    // today just became a reading day
-  bool trialDay = false;      // today just counted for the thiên kiếp trial
-  bool trialReset = false;    // the trial started over (a missed day, no bùa)
-  bool streakReset = false;   // the streak started over
-  uint8_t buaUsed = 0;        // bùa spent on missed days
-  bool weeklyReward = false;  // the weekly challenge was just met
-  uint32_t bonusLinhKhi = 0;  // weekly reward included in the gain
+  bool readingDay = false;     // today just became a reading day
+  bool trialDay = false;       // today just counted for the thiên kiếp trial
+  bool trialReset = false;     // the trial started over (a missed day, no bùa)
+  bool streakReset = false;    // the streak started over
+  uint8_t buaUsed = 0;         // bùa spent on missed days
+  bool weeklyReward = false;   // the weekly challenge was just met
+  uint32_t bonusLinhKhi = 0;   // weekly reward included in the gain
+  uint32_t hoPhapLinhKhi = 0;  // drawn by the hộ pháp (not in the gain)
+  uint8_t hoPhapLevels = 0;    // levels the hộ pháp gained
+  uint8_t eggsFound = 0;       // eggs put in the bag
+  uint8_t eggsSkipped = 0;     // rolls that hit a full grade in the bag
+  uint8_t hatched = 0;         // beasts hatched
 };
 
 // Sub-stage reached inside the current realm; stops at the realm's last one
@@ -179,6 +236,54 @@ bool bookKnown(const State& state, uint32_t bookHash);
 // Tầng of a book's công pháp (0 when not remembered).
 uint8_t congPhapTang(const State& state, uint32_t bookHash);
 
+// --- Spirit beasts (phase 3) ---
+
+const char* gradeName(Grade grade);        // "Phàm".."Thần"
+const char* speciesName(uint8_t species);  // "Kim Thử".."Huyền Quy"
+Element speciesElement(uint8_t species);
+// Verified minutes an egg of `grade` incubates before it hatches.
+uint16_t hatchMinutes(Grade grade);
+// Linh khí for refining an egg (luyện hóa).
+uint32_t refineLinhKhi(Grade grade);
+uint8_t levelCap(Grade grade);
+// Exp a beast at `level` needs for the next one.
+uint32_t expForLevel(uint8_t level);
+// Art form of a beast (0, 1, 2) by level.
+uint8_t beastForm(uint8_t level);
+// Yêu đan for releasing a beast: by grade, +1 at its level cap.
+uint16_t releaseYeuDan(const Beast& beast);
+uint32_t releaseLinhKhi(const Beast& beast);
+
+// Contract slots and incubators the current realm allows.
+uint8_t contractSlots(const State& state);
+uint8_t incubatorSlots(const State& state);
+uint8_t contractedCount(const State& state);
+uint8_t vienCount(const State& state);
+// A hatching egg has somewhere to go (a contract slot or Linh Thú Viên).
+bool roomForBeast(const State& state);
+// Beasts sleep (ngủ đông) after HIBERNATE_DAYS without a reading day; shown only.
+bool beastsAsleep(const State& state, uint32_t today);
+// The hộ pháp, or nullptr.
+const Beast* hoPhapBeast(const State& state);
+
+// Rolls for eggs on `minutes` more verified minutes (called by creditMinutes).
+void rollEggs(State& state, uint16_t minutes, CreditEvents& events);
+// Adds incubation minutes; eggs that are due hatch as `element`'s species
+// when there is room (else they wait at their full minutes).
+void incubate(State& state, uint16_t minutes, Element element, CreditEvents& events);
+
+// Player actions; false (state unchanged) when not allowed.
+bool placeEgg(State& state, Grade grade);         // bag -> a free incubator
+bool takeEggBack(State& state, uint8_t slot);     // incubator -> bag, its minutes lost
+bool fuseEggs(State& state, Grade grade);         // 3 of a grade -> 1 of the next
+bool refineEgg(State& state, Grade grade);        // one egg -> linh khí
+bool setHoPhap(State& state, uint8_t index);      // a contracted beast
+bool contractBeast(State& state, uint8_t index);  // Linh Thú Viên -> a contract slot
+bool sendToVien(State& state, uint8_t index);     // a contract slot -> Linh Thú Viên (never the bản mệnh)
+bool releaseBeast(State& state, uint8_t index);   // phóng sinh: linh khí and yêu đan (never the bản mệnh)
+// Clears BEAST_NEW on every beast (the hatching screen showed them).
+void clearNewBeasts(State& state);
+
 // FNV-1a over the book's first bytes and its size; never 0. The Update/Finish
 // pair hashes the head in chunks; bookHash() is the one-buffer form.
 constexpr uint32_t BOOK_HASH_SEED = 2166136261U;
@@ -189,16 +294,20 @@ uint32_t bookHash(const uint8_t* head, size_t headSize, uint64_t fileSize);
 Element elementForHash(uint32_t hash);
 
 // Save file: "VQS1", u16 version, u16 payload size, payload, u32 CRC-32.
-// Versions 1 (phase 1) and 2 are still read; 2 appends the reading rhythm, 3
-// the minutes read in each công pháp's book, 4 chuyển thế.
-constexpr uint16_t SAVE_VERSION = 4;
+// Versions 1 (phase 1) to 4 are still read; 2 appends the reading rhythm, 3
+// the minutes read in each công pháp's book, 4 chuyển thế, 5 spirit beasts.
+constexpr uint16_t SAVE_VERSION = 5;
 constexpr size_t SAVE_PAYLOAD_V1_BYTES = 4 + 4 + 4 * ELEMENT_COUNT + 4 * FINISHED_RING + 4 + 2 + 2 + 1 + 1;
 constexpr size_t SAVE_PAYLOAD_V2_BYTES = SAVE_PAYLOAD_V1_BYTES + 4 * 4 + 2 + 4 * 1 + 5 * CONG_PHAP_SLOTS;
 constexpr size_t SAVE_PAYLOAD_V3_BYTES = SAVE_PAYLOAD_V2_BYTES + 2 * CONG_PHAP_SLOTS;
-constexpr size_t SAVE_PAYLOAD_BYTES = SAVE_PAYLOAD_V3_BYTES + 4 + 1 + 1;
+constexpr size_t SAVE_PAYLOAD_V4_BYTES = SAVE_PAYLOAD_V3_BYTES + 4 + 1 + 1;
+constexpr size_t BEAST_BYTES = 8;
+constexpr size_t SAVE_PAYLOAD_BYTES =
+    SAVE_PAYLOAD_V4_BYTES + 4 + 2 + 1 + GRADE_COUNT + 3 * INCUBATOR_SLOTS + 1 + 2 + 1 + BEAST_BYTES * BEAST_MAX;
 constexpr size_t SAVE_V1_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V1_BYTES + 4;
 constexpr size_t SAVE_V2_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V2_BYTES + 4;
 constexpr size_t SAVE_V3_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V3_BYTES + 4;
+constexpr size_t SAVE_V4_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V4_BYTES + 4;
 constexpr size_t SAVE_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_BYTES + 4;
 void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]);
 bool decodeState(const uint8_t* data, size_t size, State& out);

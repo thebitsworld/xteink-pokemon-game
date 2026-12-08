@@ -90,7 +90,9 @@ bool drawArt(GfxRenderer& renderer, const char* path, const int top, const int m
 void VanQuyenActivity::onEnter() {
   Activity::onEnter();
   page_ = Page::Cave;
+  view_ = BeastView::Main;
   reload();
+  if (!error_) hatchMessage();
   requestUpdate();
 }
 
@@ -113,6 +115,7 @@ void VanQuyenActivity::reload() {
 void VanQuyenActivity::loop() {
   int x = 0;
   int y = 0;
+  const bool beasts = page_ == Page::Beasts && message_.empty() && !error_;
   if (TouchHeaderBackButton::wasTapped(mappedInput, renderer) ||
       mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     if (askRebirth_) {
@@ -120,23 +123,43 @@ void VanQuyenActivity::loop() {
       requestUpdate();
       return;
     }
+    if (beasts) {
+      // Back climbs Linh thú's lists, then returns to the cave.
+      RenderLock lock(*this);
+      if (confirmRow_ >= 0) {
+        confirmRow_ = -1;
+      } else if (view_ == BeastView::EggMenu) {
+        openView(BeastView::Bag, 0);
+      } else if (view_ != BeastView::Main) {
+        openView(BeastView::Main, 0);
+      } else {
+        page_ = Page::Cave;
+      }
+      requestUpdate();
+      return;
+    }
     finish();
     return;
   }
-  char path[48];
-  if (message_.empty() && caveArtPath(renderer, path, sizeof(path)) &&
-      (mappedInput.wasReleased(MappedInputManager::Button::Left) ||
-       mappedInput.wasReleased(MappedInputManager::Button::Right))) {
-    page_ = page_ == Page::Cave ? Page::Details : Page::Cave;
-    askRebirth_ = false;
-    requestUpdate();
+  const bool tapped = mappedInput.wasScreenTapped(x, y);
+  const bool confirm = mappedInput.wasReleased(MappedInputManager::Button::Confirm);
+  if (beasts) {
+    RenderLock lock(*this);  // rows_ is drawn on the render task
+    beastsLoop(confirm, x, y, tapped);
     return;
   }
-  const bool confirm =
-      mappedInput.wasReleased(MappedInputManager::Button::Confirm) || mappedInput.wasScreenTapped(x, y);
-  if (!confirm) return;
+  if (message_.empty() && (mappedInput.wasReleased(MappedInputManager::Button::Left) ||
+                           mappedInput.wasReleased(MappedInputManager::Button::Right))) {
+    stepPage(mappedInput.wasReleased(MappedInputManager::Button::Right) ? 1 : -1);
+    return;
+  }
+  if (!confirm && !tapped) return;
   if (!message_.empty()) {
     message_.clear();
+    if (clearNewOnOk_) {
+      clearNewOnOk_ = false;
+      if (!vanquyen::deviceVanQuyenService().beastAction(vanquyen::BeastAction::ClearNew, 0, state_)) error_ = true;
+    }
     requestUpdate();
     return;
   }
@@ -146,6 +169,7 @@ void VanQuyenActivity::loop() {
       std::snprintf(text, sizeof(text), tr(STR_VQ_BREAK_DONE), vanquyen::realmName(state_.realm));
       message_ = text;
       messageTitle_ = vanquyen::realmName(state_.realm);
+      stormMessage_ = true;
       page_ = Page::Cave;
     } else {
       error_ = true;
@@ -163,6 +187,7 @@ void VanQuyenActivity::loop() {
         std::snprintf(text, sizeof(text), tr(STR_VQ_REBIRTH_DONE), static_cast<unsigned>(state_.lives) + 1U);
         message_ = text;
         messageTitle_ = vanquyen::lifeTitle(state_.lives);
+        stormMessage_ = true;
         page_ = Page::Cave;
       } else {
         error_ = true;
@@ -359,10 +384,15 @@ void VanQuyenActivity::drawHints() {
                              : canBreak        ? tr(STR_VQ_BREAKTHROUGH)
                              : canRebirth      ? tr(STR_VQ_REBIRTH)
                                                : "";
-  const char* pageLabel = !artShown_ || !message_.empty() ? ""
-                          : page_ == Page::Cave           ? tr(STR_VQ_PAGE_DETAILS)
-                                                          : tr(STR_VQ_PAGE_CAVE);
-  const auto labels = mappedInput.mapLabels(askRebirth_ ? tr(STR_CANCEL) : mappedInput.withBackArrow(tr(STR_BACK)), confirmLabel, pageLabel, "");
+  // Left/Right step through the pages; the label names the next one.
+  char path[48];
+  const bool art = caveArtPath(renderer, path, sizeof(path));
+  const char* pageLabel = !message_.empty()                               ? ""
+                          : page_ == Page::Cave && art                    ? tr(STR_VQ_PAGE_DETAILS)
+                          : page_ == Page::Cave || page_ == Page::Details ? tr(STR_VQ_PAGE_BEASTS)
+                                                                          : tr(STR_VQ_PAGE_CAVE);
+  const auto labels = mappedInput.mapLabels(askRebirth_ ? tr(STR_CANCEL) : mappedInput.withBackArrow(tr(STR_BACK)),
+                                            confirmLabel, pageLabel, "");
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
 }
 
@@ -392,7 +422,8 @@ void VanQuyenActivity::renderText(const bool clearGray) {
     drawGoal(x, y, width, 3, UI_12_FONT_ID);
   }
   drawHints();
-  renderer.displayBuffer(clearGray ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
+  renderer.displayBuffer(clearGray || grayShown_ ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
+  grayShown_ = false;
 }
 
 // Tu luyện: the reading rhythm, linh căn and công pháp, beside the cave page.
@@ -429,8 +460,9 @@ void VanQuyenActivity::renderDetails() {
   std::snprintf(line, sizeof(line), tr(STR_VQ_CONG_PHAP_MASTERED), mastered);
   renderer.drawText(SMALL_FONT_ID, x, y, line, true);
   drawHints();
-  renderer.displayBuffer(artShown_ ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
-  artShown_ = true;  // still the art's pages: Left/Right goes back to the cave
+  renderer.displayBuffer(grayShown_ ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
+  grayShown_ = false;
+  artShown_ = true;  // still the art's pages: onExit clears with a half refresh
 }
 
 // Động phủ: the cave in 4-level gray, the main figures in a panel under it.
@@ -484,6 +516,7 @@ bool VanQuyenActivity::renderCave(const char* artPath) {
     renderer.setRenderMode(GfxRenderer::BW);
     return false;
   }
+  grayShown_ = true;
   return true;
 }
 
@@ -511,13 +544,18 @@ bool VanQuyenActivity::renderBreakthrough(const char* artPath) {
     renderer.setRenderMode(GfxRenderer::BW);
     return false;
   }
+  grayShown_ = true;
   return true;
 }
 
 void VanQuyenActivity::render(RenderLock&&) {
+  if (page_ == Page::Beasts && message_.empty() && !error_) {
+    renderBeasts();
+    return;
+  }
   char path[48];
   const bool art = caveArtPath(renderer, path, sizeof(path));
-  if (art && !message_.empty() && !error_) {
+  if (art && !message_.empty() && !error_ && stormMessage_) {
     char storm[48];
     if (artPath(renderer, "dot-pha", storm, sizeof(storm)) && renderBreakthrough(storm)) return;
   }
@@ -533,6 +571,426 @@ void VanQuyenActivity::render(RenderLock&&) {
   const bool clearGray = artShown_;  // leaving the gray art for the text page
   artShown_ = false;
   renderText(clearGray);
+}
+
+// --- Pages ---
+
+void VanQuyenActivity::stepPage(const int direction) {
+  char path[48];
+  Page pages[3];
+  int count = 0;
+  pages[count++] = Page::Cave;
+  if (caveArtPath(renderer, path, sizeof(path))) pages[count++] = Page::Details;
+  pages[count++] = Page::Beasts;
+  int index = 0;
+  for (int i = 0; i < count; ++i) {
+    if (pages[i] == page_) index = i;
+  }
+  {
+    RenderLock lock(*this);
+    page_ = pages[(index + direction + count) % count];
+    askRebirth_ = false;
+    if (page_ == Page::Beasts) openView(BeastView::Main, 0);
+  }
+  requestUpdate();
+}
+
+bool VanQuyenActivity::hatchMessage() {
+  const vanquyen::Beast* first = nullptr;
+  unsigned more = 0;
+  for (uint8_t i = 0; i < state_.beastCount; ++i) {
+    if ((state_.beasts[i].flags & vanquyen::BEAST_NEW) == 0) continue;
+    if (first == nullptr) {
+      first = &state_.beasts[i];
+    } else {
+      ++more;
+    }
+  }
+  if (first == nullptr) return false;
+  char text[224];
+  const bool banMenh = (first->flags & vanquyen::BEAST_BAN_MENH) != 0;
+  int n = std::snprintf(text, sizeof(text), banMenh ? tr(STR_VQ_HATCHED_BAN_MENH) : tr(STR_VQ_HATCHED),
+                        vanquyen::speciesName(first->species),
+                        vanquyen::gradeName(static_cast<vanquyen::Grade>(first->grade)));
+  if (more > 0 && n > 0 && static_cast<size_t>(n) < sizeof(text)) {
+    std::snprintf(text + n, sizeof(text) - static_cast<size_t>(n), tr(STR_VQ_HATCHED_MORE), more);
+  }
+  message_ = text;
+  messageTitle_ = tr(STR_VQ_HATCH_TITLE);
+  stormMessage_ = false;
+  clearNewOnOk_ = true;
+  page_ = Page::Cave;
+  return true;
+}
+
+// --- Linh thú ---
+
+namespace {
+
+vanquyen::Grade gradeOf(const uint8_t g) { return static_cast<vanquyen::Grade>(g); }
+
+// "Băng Giao · Linh · cấp 7"
+std::string beastTitle(const vanquyen::Beast& beast) {
+  char line[96];
+  std::snprintf(line, sizeof(line), tr(STR_VQ_BEAST_LINE), vanquyen::speciesName(beast.species),
+                vanquyen::gradeName(gradeOf(beast.grade)), static_cast<unsigned>(beast.level));
+  return line;
+}
+
+// "Hộ pháp · Bản mệnh · kinh nghiệm 12/280"
+std::string beastSubtitle(const vanquyen::State& state, const uint8_t index) {
+  const vanquyen::Beast& beast = state.beasts[index];
+  std::string out;
+  if (state.hoPhap == index + 1) out += tr(STR_VQ_HO_PHAP);
+  if ((beast.flags & vanquyen::BEAST_BAN_MENH) != 0) {
+    if (!out.empty()) out += " · ";
+    out += tr(STR_VQ_TAG_BAN_MENH);
+  }
+  if ((beast.flags & vanquyen::BEAST_CONTRACTED) == 0) {
+    if (!out.empty()) out += " · ";
+    out += tr(STR_VQ_TAG_VIEN);
+  }
+  if (!out.empty()) out += " · ";
+  char line[64];
+  const vanquyen::Grade grade = gradeOf(beast.grade);
+  if (beast.level >= vanquyen::levelCap(grade)) {
+    std::snprintf(line, sizeof(line), tr(STR_VQ_BEAST_MAX), vanquyen::gradeName(grade));
+  } else {
+    std::snprintf(line, sizeof(line), tr(STR_VQ_BEAST_EXP), static_cast<unsigned long>(beast.exp),
+                  static_cast<unsigned long>(vanquyen::expForLevel(beast.level)));
+  }
+  out += line;
+  return out;
+}
+
+bool freeIncubator(const vanquyen::State& state) {
+  for (uint8_t i = 0; i < vanquyen::incubatorSlots(state); ++i) {
+    if (state.incubators[i].grade == 0) return true;
+  }
+  return false;
+}
+
+}  // namespace
+
+void VanQuyenActivity::openView(const BeastView view, const uint8_t arg) {
+  view_ = view;
+  viewArg_ = arg;
+  selected_ = 0;
+  firstRow_ = 0;
+  confirmRow_ = -1;
+  buildRows();
+  // Start on the first row that does something (a beast's menu opens on its info row).
+  for (int i = 0; i < static_cast<int>(rows_.size()); ++i) {
+    if (rows_[i].kind != RowKind::Info) {
+      selected_ = i;
+      break;
+    }
+  }
+}
+
+void VanQuyenActivity::buildRows() {
+  rows_.clear();
+  char title[128];
+  char subtitle[128];
+  const auto add = [this](const std::string& t, const std::string& s, const RowKind kind, const uint8_t arg,
+                          const vanquyen::BeastAction action = vanquyen::BeastAction::ClearNew,
+                          const bool confirm = false) {
+    Row row;
+    row.title = t;
+    row.subtitle = s;
+    row.kind = kind;
+    row.arg = arg;
+    row.action = action;
+    row.confirm = confirm;
+    rows_.push_back(std::move(row));
+  };
+  switch (view_) {
+    case BeastView::Main: {
+      for (uint8_t i = 0; i < vanquyen::INCUBATOR_SLOTS; ++i) {
+        const vanquyen::Incubator& slot = state_.incubators[i];
+        if (slot.grade == 0 && i >= vanquyen::incubatorSlots(state_)) continue;
+        if (slot.grade == 0) {
+          std::snprintf(title, sizeof(title), tr(STR_VQ_INCUBATOR_EMPTY), static_cast<unsigned>(i) + 1U);
+          add(title, tr(STR_VQ_INCUBATOR_PICK), RowKind::Incubator, i);
+          continue;
+        }
+        const vanquyen::Grade grade = gradeOf(slot.grade - 1);
+        const unsigned due = vanquyen::hatchMinutes(grade);
+        std::snprintf(title, sizeof(title), tr(STR_VQ_INCUBATOR), static_cast<unsigned>(i) + 1U,
+                      vanquyen::gradeName(grade), static_cast<unsigned>(slot.minutes), due);
+        add(title, slot.minutes >= due ? tr(STR_VQ_INCUBATOR_WAIT) : tr(STR_VQ_INCUBATOR_READ), RowKind::Incubator, i);
+      }
+      unsigned eggs = 0;
+      std::string counts;
+      for (uint8_t g = 0; g < vanquyen::GRADE_COUNT; ++g) {
+        eggs += state_.eggBag[g];
+        std::snprintf(subtitle, sizeof(subtitle), "%s%s %u", g == 0 ? "" : " · ", vanquyen::gradeName(gradeOf(g)),
+                      static_cast<unsigned>(state_.eggBag[g]));
+        counts += subtitle;
+      }
+      std::snprintf(title, sizeof(title), tr(STR_VQ_EGG_BAG_LINE), eggs);
+      add(title, counts, RowKind::Bag, 0);
+      // The hộ pháp first, then the others in hatching order.
+      if (state_.hoPhap != 0 && state_.hoPhap <= state_.beastCount) {
+        const uint8_t i = static_cast<uint8_t>(state_.hoPhap - 1);
+        add(beastTitle(state_.beasts[i]), beastSubtitle(state_, i), RowKind::Beast, i);
+      }
+      for (uint8_t i = 0; i < state_.beastCount; ++i) {
+        if (state_.hoPhap == i + 1) continue;
+        add(beastTitle(state_.beasts[i]), beastSubtitle(state_, i), RowKind::Beast, i);
+      }
+      break;
+    }
+    case BeastView::Bag:
+      for (uint8_t g = 0; g < vanquyen::GRADE_COUNT; ++g) {
+        if (state_.eggBag[g] == 0) continue;
+        std::snprintf(title, sizeof(title), tr(STR_VQ_EGG_ROW), vanquyen::gradeName(gradeOf(g)),
+                      static_cast<unsigned>(state_.eggBag[g]));
+        std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_EGG_ROW_SUB),
+                      static_cast<unsigned>(vanquyen::hatchMinutes(gradeOf(g))),
+                      static_cast<unsigned long>(vanquyen::refineLinhKhi(gradeOf(g))));
+        add(title, subtitle, RowKind::EggGrade, g);
+      }
+      if (rows_.empty()) add(tr(STR_VQ_BAG_EMPTY), "", RowKind::Info, 0);
+      break;
+    case BeastView::EggMenu: {
+      const uint8_t g = viewArg_;
+      const vanquyen::Grade grade = gradeOf(g);
+      if (state_.eggBag[g] > 0 && freeIncubator(state_)) {
+        add(tr(STR_VQ_ACT_INCUBATE), "", RowKind::Action, g, vanquyen::BeastAction::PlaceEgg);
+      }
+      if (g + 1 < vanquyen::GRADE_COUNT && state_.eggBag[g] >= vanquyen::EGG_FUSE_COUNT) {
+        std::snprintf(title, sizeof(title), tr(STR_VQ_ACT_FUSE), vanquyen::gradeName(gradeOf(g + 1)));
+        add(title, "", RowKind::Action, g, vanquyen::BeastAction::FuseEggs);
+      }
+      if (state_.eggBag[g] > 0) {
+        std::snprintf(title, sizeof(title), tr(STR_VQ_ACT_REFINE),
+                      static_cast<unsigned long>(vanquyen::refineLinhKhi(grade)));
+        add(title, "", RowKind::Action, g, vanquyen::BeastAction::RefineEgg, true);
+      }
+      if (rows_.empty()) add(tr(STR_VQ_NO_ACTION), "", RowKind::Info, 0);
+      break;
+    }
+    case BeastView::SlotMenu: {
+      const vanquyen::Incubator& slot = state_.incubators[viewArg_ % vanquyen::INCUBATOR_SLOTS];
+      if (slot.grade != 0) {
+        std::snprintf(title, sizeof(title), tr(STR_VQ_ACT_TAKE_BACK), static_cast<unsigned>(slot.minutes));
+        add(title, "", RowKind::Action, viewArg_, vanquyen::BeastAction::TakeEggBack, slot.minutes > 0);
+      } else {
+        add(tr(STR_VQ_NO_ACTION), "", RowKind::Info, 0);
+      }
+      break;
+    }
+    case BeastView::BeastMenu: {
+      const uint8_t i = viewArg_;
+      if (i >= state_.beastCount) {
+        add(tr(STR_VQ_NO_ACTION), "", RowKind::Info, 0);
+        break;
+      }
+      const vanquyen::Beast& beast = state_.beasts[i];
+      const bool contracted = (beast.flags & vanquyen::BEAST_CONTRACTED) != 0;
+      const bool banMenh = (beast.flags & vanquyen::BEAST_BAN_MENH) != 0;
+      add(beastTitle(beast), beastSubtitle(state_, i), RowKind::Info, i);
+      if (contracted && state_.hoPhap != i + 1) {
+        add(tr(STR_VQ_ACT_HO_PHAP), "", RowKind::Action, i, vanquyen::BeastAction::SetHoPhap);
+      }
+      if (!contracted && vanquyen::contractedCount(state_) < vanquyen::contractSlots(state_)) {
+        add(tr(STR_VQ_ACT_CONTRACT), "", RowKind::Action, i, vanquyen::BeastAction::Contract);
+      }
+      if (contracted && !banMenh && vanquyen::vienCount(state_) < vanquyen::VIEN_MAX) {
+        add(tr(STR_VQ_ACT_TO_VIEN), "", RowKind::Action, i, vanquyen::BeastAction::SendToVien);
+      }
+      if (!banMenh) {
+        std::snprintf(title, sizeof(title), tr(STR_VQ_ACT_RELEASE),
+                      static_cast<unsigned long>(vanquyen::releaseLinhKhi(beast)),
+                      static_cast<unsigned>(vanquyen::releaseYeuDan(beast)));
+        add(title, "", RowKind::Action, i, vanquyen::BeastAction::Release, true);
+      }
+      if (rows_.size() == 1) add(banMenh ? tr(STR_VQ_BAN_MENH_STAYS) : tr(STR_VQ_NO_ACTION), "", RowKind::Info, 0);
+      break;
+    }
+  }
+  if (selected_ >= static_cast<int>(rows_.size())) selected_ = std::max(0, static_cast<int>(rows_.size()) - 1);
+}
+
+void VanQuyenActivity::activateRow(const int index) {
+  if (index < 0 || index >= static_cast<int>(rows_.size())) return;
+  const Row row = rows_[index];
+  switch (row.kind) {
+    case RowKind::Info:
+      return;
+    case RowKind::Incubator:
+      if (state_.incubators[row.arg].grade != 0) {
+        openView(BeastView::SlotMenu, row.arg);
+      } else {
+        openView(BeastView::Bag, 0);
+      }
+      return;
+    case RowKind::Bag:
+      openView(BeastView::Bag, 0);
+      return;
+    case RowKind::Beast:
+      openView(BeastView::BeastMenu, row.arg);
+      return;
+    case RowKind::EggGrade:
+      openView(BeastView::EggMenu, row.arg);
+      return;
+    case RowKind::Action:
+      break;
+  }
+  if (row.confirm && confirmRow_ != index) {
+    confirmRow_ = index;
+    return;
+  }
+  confirmRow_ = -1;
+  if (!vanquyen::deviceVanQuyenService().beastAction(row.action, row.arg, state_)) {
+    LOG_ERR("VanQuyen", "Beast action %u on %u failed", static_cast<unsigned>(row.action),
+            static_cast<unsigned>(row.arg));
+    openView(BeastView::Main, 0);
+    return;
+  }
+  // Back to the list the action came from, or to the main one.
+  if (view_ == BeastView::EggMenu && row.action != vanquyen::BeastAction::PlaceEgg) {
+    openView(BeastView::Bag, 0);
+    if (rows_.size() == 1 && rows_[0].kind == RowKind::Info) openView(BeastView::Main, 0);
+  } else {
+    openView(BeastView::Main, 0);
+  }
+}
+
+bool VanQuyenActivity::beastsLoop(const bool confirm, const int tapX, const int tapY, const bool tapped) {
+  const int count = static_cast<int>(rows_.size());
+  if (count == 0) buildRows();
+  if (mappedInput.wasReleased(MappedInputManager::Button::Down) ||
+      mappedInput.wasReleased(MappedInputManager::Button::Right)) {
+    if (count > 0) selected_ = (selected_ + 1) % count;
+    confirmRow_ = -1;
+    requestUpdate();
+    return true;
+  }
+  if (mappedInput.wasReleased(MappedInputManager::Button::Up) ||
+      mappedInput.wasReleased(MappedInputManager::Button::Left)) {
+    if (count > 0) selected_ = (selected_ + count - 1) % count;
+    confirmRow_ = -1;
+    requestUpdate();
+    return true;
+  }
+  if (tapped) {
+    if (tapY < rowsTop_ || rowHeight_ <= 0) return false;
+    const int row = firstRow_ + (tapY - rowsTop_) / rowHeight_;
+    if (row >= firstRow_ + rowsShown_ || row >= count) return false;
+    (void)tapX;
+    if (row != selected_) confirmRow_ = -1;
+    selected_ = row;
+    activateRow(row);
+    requestUpdate();
+    return true;
+  }
+  if (confirm) {
+    activateRow(selected_);
+    requestUpdate();
+    return true;
+  }
+  return false;
+}
+
+void VanQuyenActivity::renderBeasts() {
+  if (rows_.empty()) buildRows();
+  renderer.clearScreen();
+  char title[96];
+  switch (view_) {
+    case BeastView::Main:
+      std::snprintf(title, sizeof(title), "%s", tr(STR_VQ_PAGE_BEASTS));
+      break;
+    case BeastView::Bag:
+      std::snprintf(title, sizeof(title), "%s", tr(STR_VQ_EGG_BAG));
+      break;
+    case BeastView::EggMenu:
+      std::snprintf(title, sizeof(title), tr(STR_VQ_EGG_TITLE), vanquyen::gradeName(gradeOf(viewArg_)));
+      break;
+    case BeastView::SlotMenu:
+      std::snprintf(title, sizeof(title), tr(STR_VQ_SLOT_TITLE), static_cast<unsigned>(viewArg_) + 1U);
+      break;
+    case BeastView::BeastMenu:
+      std::snprintf(title, sizeof(title), "%s",
+                    viewArg_ < state_.beastCount ? vanquyen::speciesName(state_.beasts[viewArg_].species) : "");
+      break;
+  }
+  drawHeader(title);
+  const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+  const int x = safe.x + 20;
+  const int width = safe.width - 40;
+  int y = TouchHeaderBackButton::contentTop(renderer, mappedInput) +
+          UITheme::getInstance().getMetrics().verticalSpacing + 8;
+  const int small = renderer.getLineHeight(SMALL_FONT_ID) + 3;
+  char line[192];
+  if (view_ == BeastView::Main) {
+    std::snprintf(line, sizeof(line), tr(STR_VQ_BEAST_COUNTS), static_cast<unsigned>(vanquyen::contractedCount(state_)),
+                  static_cast<unsigned>(vanquyen::contractSlots(state_)),
+                  static_cast<unsigned>(vanquyen::vienCount(state_)), static_cast<unsigned>(vanquyen::VIEN_MAX),
+                  static_cast<unsigned>(state_.yeuDan));
+    y += drawLines(SMALL_FONT_ID, x, y, width, line, 2) + 2;
+    std::snprintf(line, sizeof(line), tr(STR_VQ_NEXT_EGG),
+                  static_cast<unsigned>(vanquyen::EGG_ROLL_MINUTES - state_.eggRollMinutes),
+                  static_cast<unsigned>(std::min<uint8_t>(state_.eggMisses, vanquyen::EGG_MISSES_BEFORE_GUARANTEE)),
+                  static_cast<unsigned>(vanquyen::EGG_MISSES_BEFORE_GUARANTEE));
+    y += drawLines(SMALL_FONT_ID, x, y, width, line, 2) + 2;
+    if (vanquyen::beastsAsleep(state_, vanquyen::VanQuyenService::localDay())) {
+      y += drawLines(SMALL_FONT_ID, x, y, width, tr(STR_VQ_ASLEEP), 2, true) + 2;
+    }
+    if (state_.beastCount == 0) y += drawLines(SMALL_FONT_ID, x, y, width, tr(STR_VQ_NO_BEAST), 3) + 2;
+    if (!vanquyen::roomForBeast(state_)) y += drawLines(SMALL_FONT_ID, x, y, width, tr(STR_VQ_NO_ROOM), 2, true) + 2;
+  } else if (view_ == BeastView::Bag && freeIncubator(state_) == false) {
+    y += drawLines(SMALL_FONT_ID, x, y, width, tr(STR_VQ_NO_FREE_SLOT), 2) + 2;
+  }
+  if (confirmRow_ >= 0) y += drawLines(SMALL_FONT_ID, x, y, width, tr(STR_VQ_CONFIRM_AGAIN), 2, true) + 2;
+  (void)small;
+  y += 6;
+
+  // The rows: title and subtitle, the selection inverted.
+  const int bottom = renderer.getScreenHeight() - UITheme::getInstance().getMetrics().buttonHintsHeight - 4;
+  const int titleHeight = renderer.getLineHeight(UI_12_FONT_ID);
+  const int subHeight = renderer.getLineHeight(SMALL_FONT_ID);
+  rowHeight_ = titleHeight + subHeight + 12;
+  rowsTop_ = y;
+  rowsShown_ = std::max(1, (bottom - y) / rowHeight_);
+  const int count = static_cast<int>(rows_.size());
+  if (selected_ < firstRow_) firstRow_ = selected_;
+  if (selected_ >= firstRow_ + rowsShown_) firstRow_ = selected_ - rowsShown_ + 1;
+  firstRow_ = std::max(0, std::min(firstRow_, std::max(0, count - rowsShown_)));
+  for (int i = firstRow_; i < count && i < firstRow_ + rowsShown_; ++i) {
+    const Row& row = rows_[i];
+    const int top = rowsTop_ + (i - firstRow_) * rowHeight_;
+    const bool sel = i == selected_ && row.kind != RowKind::Info;
+    if (sel) {
+      renderer.fillRect(x - 8, top, width + 16, rowHeight_ - 4, true);
+    } else {
+      renderer.drawLine(x - 8, top + rowHeight_ - 3, x + width + 8, top + rowHeight_ - 3, 1, true);
+    }
+    const auto titleLines =
+        renderer.wrappedText(UI_12_FONT_ID, row.title.c_str(), width, 1,
+                             row.kind == RowKind::Info ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR);
+    if (!titleLines.empty()) {
+      renderer.drawText(UI_12_FONT_ID, x, top + 4, titleLines[0].c_str(), !sel,
+                        row.kind == RowKind::Info ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR);
+    }
+    if (!row.subtitle.empty()) {
+      const auto subLines = renderer.wrappedText(SMALL_FONT_ID, row.subtitle.c_str(), width, 1);
+      if (!subLines.empty()) renderer.drawText(SMALL_FONT_ID, x, top + 4 + titleHeight, subLines[0].c_str(), !sel);
+    }
+  }
+  if (count > rowsShown_) {
+    std::snprintf(line, sizeof(line), "%d/%d", selected_ + 1, count);
+    const int w = renderer.getTextWidth(SMALL_FONT_ID, line);
+    renderer.drawText(SMALL_FONT_ID, x + width - w, bottom - subHeight, line, true);
+  }
+
+  const char* confirmLabel = selected_ < count && rows_[selected_].kind != RowKind::Info ? tr(STR_SELECT) : "";
+  const auto labels =
+      mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), confirmLabel, tr(STR_DIR_UP), tr(STR_DIR_DOWN));
+  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
+  renderer.displayBuffer(grayShown_ ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
+  grayShown_ = false;
 }
 
 #endif

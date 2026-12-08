@@ -5,14 +5,17 @@
 #include <VanQuyenGame.h>
 
 #include <string>
+#include <vector>
 
 #include "activities/Activity.h"
+#include "vanquyen/VanQuyenService.h"
 
 // Động phủ: the cultivator's realm, linh khí, linh căn and the breakthrough
 // (docs/development/vanquyen-plan.md). With the SD-card art in portrait it has
-// two pages: the cave in 4-level gray with the main figures, and the details
-// (reading rhythm, linh căn, công pháp). Without the art, or in landscape, one
-// text page shows everything.
+// three pages: the cave in 4-level gray with the main figures, the details
+// (reading rhythm, linh căn, công pháp) and Linh thú (eggs and spirit beasts).
+// Without the art, or in landscape, one text page shows the cultivator and
+// Linh thú is the second page.
 class VanQuyenActivity final : public Activity {
  public:
   VanQuyenActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -24,9 +27,30 @@ class VanQuyenActivity final : public Activity {
   void render(RenderLock&&) override;
 
  private:
-  enum class Page : uint8_t { Cave, Details };
+  enum class Page : uint8_t { Cave, Details, Beasts };
+  // Linh thú's lists: the main one, the egg bag, and the actions on one egg
+  // grade, incubator or beast.
+  enum class BeastView : uint8_t { Main, Bag, EggMenu, SlotMenu, BeastMenu };
+  enum class RowKind : uint8_t { Info, Incubator, Bag, Beast, EggGrade, Action };
+  struct Row {
+    std::string title;
+    std::string subtitle;
+    RowKind kind = RowKind::Info;
+    uint8_t arg = 0;  // incubator slot, grade or beast index
+    vanquyen::BeastAction action = vanquyen::BeastAction::ClearNew;
+    bool confirm = false;  // irreversible: a second press confirms
+  };
 
   void reload();
+  // Linh thú.
+  void buildRows();
+  void activateRow(int index);
+  void openView(BeastView view, uint8_t arg);
+  bool beastsLoop(bool confirm, int tapX, int tapY, bool tapped);
+  void renderBeasts();
+  // "Trứng nở" message for beasts hatched since the last visit; false when none.
+  bool hatchMessage();
+  void stepPage(int direction);
   int drawLines(int fontId, int x, int y, int width, const char* text, int maxLines, bool bold = false);
   // Sections shared by the pages; each returns the height it used.
   int drawStage(int x, int y, int width, bool compact);
@@ -51,9 +75,24 @@ class VanQuyenActivity final : public Activity {
   bool error_ = false;
   bool artShown_ = false;  // the last frame had the art (pages and gray cleanup)
   Page page_ = Page::Cave;
-  std::string message_;       // shown once after a breakthrough or chuyển thế
-  std::string messageTitle_;  // the big line over message_ on the breakthrough screen
-  bool askRebirth_ = false;   // Chuyển thế pressed once: the next press confirms
+  std::string message_;        // shown once after a breakthrough or chuyển thế
+  std::string messageTitle_;   // the big line over message_ on the breakthrough screen
+  bool askRebirth_ = false;    // Chuyển thế pressed once: the next press confirms
+  bool stormMessage_ = false;  // message_ goes on the breakthrough art (else the cave panel)
+  bool clearNewOnOk_ = false;  // message_ shows hatched beasts: OK clears their mark
+  bool grayShown_ = false;     // the last frame was gray art: the next B/W one half-refreshes
+
+  // Linh thú.
+  BeastView view_ = BeastView::Main;
+  uint8_t viewArg_ = 0;
+  std::vector<Row> rows_;
+  int selected_ = 0;
+  int firstRow_ = 0;     // first row drawn (scrolling)
+  int confirmRow_ = -1;  // row waiting for its second press
+  // Layout of the last Linh thú frame, for taps.
+  int rowsTop_ = 0;
+  int rowHeight_ = 1;
+  int rowsShown_ = 0;
 };
 
 #endif

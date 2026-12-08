@@ -15,6 +15,20 @@ namespace vanquyen {
 
 enum class LoadStatus : uint8_t { Ok, Fresh, Error };
 
+// Player actions on eggs and beasts (lib/VanQuyen); `arg` is a Grade for the
+// egg actions, an incubator slot for TakeEggBack, a beast index otherwise.
+enum class BeastAction : uint8_t {
+  PlaceEgg,
+  TakeEggBack,
+  FuseEggs,
+  RefineEgg,
+  SetHoPhap,
+  Contract,
+  SendToVien,
+  Release,
+  ClearNew,
+};
+
 // Owns the save and turns verified reading minutes (the same rule as the
 // Pokemon game: a page turned in the last five minutes) into linh khí.
 // The readers reach it through reading_companions (src/ReadingCompanions.h).
@@ -36,6 +50,8 @@ class VanQuyenService {
   bool breakthrough(State& out);
   // Chuyển thế after Phi Thăng, saved; false when not at Phi Thăng or the save fails.
   bool chuyenThe(State& out);
+  // Applies a player action and saves; false (nothing changed) when not allowed or the save fails.
+  bool beastAction(BeastAction action, uint8_t arg, State& out);
 
   // Seam for tests and the tracker: credit whole verified minutes.
   bool creditMinutes(uint16_t minutes, uint8_t bookProgressPercent);

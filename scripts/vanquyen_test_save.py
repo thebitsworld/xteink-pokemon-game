@@ -1,7 +1,8 @@
 """Write a Vạn Quyển test save for simulator screenshots: a v2 save, which the firmware still
-reads (lib/VanQuyen/VanQuyenGame.cpp), so loading it also checks the migration.
+reads (lib/VanQuyen/VanQuyenGame.cpp), so loading it also checks the migration. With VQ_BEASTS=1
+it writes a v5 save with eggs, an incubating egg and four spirit beasts, one just hatched.
 
-Usage: VQ_LK=<linh khí> VQ_REALM=<0-9> VQ_TRIAL=<trial days> vanquyen_test_save.py <out> <today-local-day>
+Usage: VQ_LK=<linh khí> VQ_REALM=<0-9> VQ_TRIAL=<trial days> [VQ_BEASTS=1] vanquyen_test_save.py <out> <today-local-day>
 """
 import os
 import struct
@@ -26,7 +27,24 @@ payload = struct.pack("<II5I16IIHHBB", lk, minutes, *roots, *finished, day, minu
 payload += struct.pack("<IIIIHBBBB", last_reading, last_trial, covered, week, streak, trial_days, bua, week_days, cp_next)
 for h, t in cong_phap:
     payload += struct.pack("<IB", h, t)
-head = b"VQS1" + struct.pack("<HH", 2, len(payload))
+version = 2
+if os.environ.get('VQ_BEASTS') == '1':
+    version = 5
+    payload += struct.pack("<8H", 320, 0, 0, 0, 0, 0, 0, 0)  # v3: minutes per công pháp
+    payload += struct.pack("<IBB", 0, 0, 0)  # v4: no chuyển thế yet
+    # v5: rng, egg roll minutes and misses, bag by grade, two incubators, hộ pháp, yêu đan, beasts.
+    payload += struct.pack("<IHB5B", 0x1234567, 35, 2, 3, 1, 0, 0, 0)
+    payload += struct.pack("<BHBH", 2, 40, 0, 0)
+    beasts = [  # species, grade, level, flags (1 contracted, 2 bản mệnh, 4 new), exp
+        (2, 1, 7, 1 | 2, 120),
+        (1, 0, 10, 1, 0),
+        (0, 2, 3, 0, 55),
+        (3, 0, 1, 1 | 4, 0),
+    ]
+    payload += struct.pack("<BHB", 1, 4, len(beasts))
+    for b in beasts + [(0, 0, 0, 0, 0)] * (105 - len(beasts)):
+        payload += struct.pack("<BBBBI", *b)
+head = b"VQS1" + struct.pack("<HH", version, len(payload))
 body = head + payload
 open(out, "wb").write(body + struct.pack("<I", zlib.crc32(body) & 0xFFFFFFFF))
 print(len(body) + 4)
