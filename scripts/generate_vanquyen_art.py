@@ -64,8 +64,10 @@ beast does), <form> 1-3, <grade> pham, linh, yeu, thanh, than, <slug> the
 bí cảnh's yêu vương. A species or yêu vương not drawn yet in inkdex is
 skipped: the firmware then shows the text alone.
 
-<width> is the portrait screen width: 480 (X4 Pro, X4) and 528 (X3), also for
-the landscape files. The firmware picks the file matching its screen, and
+<width> is the portrait screen width: 480 (X4 Pro, X4), 528 (X3) and 684
+(Metalio Plus), also for the landscape files. The Metalio Plus gets its own
+backgrounds (inkdex's 4-bit art, cut to 2-bit) and the X4 Pro's beasts and
+icons: the firmware draws those at fixed pixel sizes. The firmware picks the file matching its screen, and
 falls back to the text-only Động phủ when it is missing.
 
 Usage:
@@ -80,11 +82,17 @@ import struct
 import sys
 import zlib
 
-# (folder prefix in the inkdex build, portrait width, portrait height)
-DEVICES = (("x4pro", 480, 800), ("x3", 528, 792))
+# (folder prefix of the backgrounds in the inkdex build, portrait width, portrait
+# height, the backgrounds' bit depth, folder prefix of the sprites and icons)
+DEVICES = (
+    ("x4pro", 480, 800, "2bit", "x4pro"),
+    ("x3", 528, 792, "2bit", "x3"),
+    ("metalio", 684, 1216, "4bit", "x4pro"),
+)
 # Share of the screen height the art takes on Động phủ (the rest is the panel).
 ART_SHARE = 0.6
-# Background rows skipped above the art: the cave mouth starts a little lower.
+# Background rows skipped above the art (on an 800-row portrait screen): the
+# cave mouth starts a little lower.
 BG_TOP = 40
 # The storm's window starts at this share of the height: the cultivator stands
 # in the lower middle of the picture.
@@ -96,7 +104,7 @@ SLEEP_BAND_SHARE = 0.14
 # Landscape Động phủ: the art's share of the screen width (the figures take the
 # rest), and the rows left for the header and the button hints.
 LAND_ART_SHARE = 0.59
-LAND_CHROME_ROWS = 82
+LAND_CHROME_ROWS = 82  # on a 480-row landscape screen
 # Where the cultivator sits on the landscape cave's platform, and how far under
 # it the art ends, as shares of the height.
 LAND_SEAT = 0.733
@@ -299,15 +307,38 @@ def items(build, device, width, out):
 SPRITE_SMALL = 128
 
 
-def dong_phu(build, device, width, height):
-    bg_w, bg_h, bpp, bg, _ = read_ixi(os.path.join(build, "dong-phu", f"{device}-portrait-2bit.ixi"))
-    if bpp != 2 or bg_w != width or bg_h != height:
-        sys.exit(f"dong-phu {device}: expected a 2-bit {width}x{height} background")
-    sp_w, sp_h, sp_bpp, sprite, mask = read_ixi(os.path.join(build, "tusi-thien", f"{device}-2bit.ixi"))
-    if sp_bpp != 2 or mask is None:
-        sys.exit(f"tusi-thien {device}: expected a 2-bit sprite with a mask")
+def to2(pixels, bpp):
+    """Rows of 0..3 from rows of a 2- or 4-bit .ixi."""
+    if bpp == 2:
+        return pixels
+    if bpp == 4:
+        return [[v >> 2 for v in row] for row in pixels]
+    sys.exit(f"expected 2- or 4-bit art, got {bpp}-bit")
+
+
+def background(build, name, device, orientation, depth, width, height):
+    """A background as 2-bit rows, checked against the screen's size."""
+    path = os.path.join(build, name, f"{device}-{orientation}-{depth}.ixi")
+    bg_w, bg_h, bpp, bg, _ = read_ixi(path)
+    if bg_w != width or bg_h != height:
+        sys.exit(f"{path}: expected {width}x{height}, got {bg_w}x{bg_h}")
+    return to2(bg, bpp)
+
+
+def cultivator(build, device, depth):
+    """The meditating cultivator drawn for this background set: (w, h, 2-bit rows, mask)."""
+    sp_w, sp_h, sp_bpp, sprite, mask = read_ixi(os.path.join(build, "tusi-thien", f"{device}-{depth}.ixi"))
+    if mask is None:
+        sys.exit(f"tusi-thien {device}: expected a sprite with a mask")
+    return sp_w, sp_h, to2(sprite, sp_bpp), mask
+
+
+def dong_phu(build, device, depth, width, height):
+    bg = background(build, "dong-phu", device, "portrait", depth, width, height)
+    sp_w, sp_h, sprite, mask = cultivator(build, device, depth)
     art_h = int(height * ART_SHARE)
-    rows = [list(bg[BG_TOP + y]) for y in range(art_h)]
+    skip = BG_TOP * height // 800
+    rows = [list(bg[skip + y]) for y in range(art_h)]
     # The cultivator sits on the platform, its base a little above the art's bottom.
     left = (width - sp_w) // 2
     top = art_h - sp_h - 12
@@ -318,29 +349,24 @@ def dong_phu(build, device, width, height):
     return rows
 
 
-def storm(build, device, width, height, orientation="portrait"):
-    bg_w, bg_h, bpp, bg, _ = read_ixi(os.path.join(build, "thien-kiep", f"{device}-{orientation}-2bit.ixi"))
-    if bpp != 2 or bg_w != width or bg_h != height:
-        sys.exit(f"thien-kiep {device}: expected a 2-bit {width}x{height} {orientation} background")
-    return bg
+def storm(build, device, depth, width, height, orientation="portrait"):
+    return background(build, "thien-kiep", device, orientation, depth, width, height)
 
 
 def land_window(bg, width, height, bottom):
     """The landscape art's window: LAND_ART_SHARE of the width in the middle,
     the rows over the chrome ending at `bottom`."""
     art_w = int(width * LAND_ART_SHARE)
-    art_h = height - LAND_CHROME_ROWS
+    art_h = height - LAND_CHROME_ROWS * height // 480
     top = max(0, min(bottom, height) - art_h)
     left = (width - art_w) // 2
     return [list(bg[top + y][left:left + art_w]) for y in range(art_h)]
 
 
-def dong_phu_land(build, device, width, height):
+def dong_phu_land(build, device, depth, width, height):
     """Landscape Động phủ: width x height are the landscape screen's."""
-    bg_w, bg_h, bpp, bg, _ = read_ixi(os.path.join(build, "dong-phu", f"{device}-landscape-2bit.ixi"))
-    if bpp != 2 or bg_w != width or bg_h != height:
-        sys.exit(f"dong-phu {device}: expected a 2-bit {width}x{height} landscape background")
-    sp_w, sp_h, sp_bpp, sprite, mask = read_ixi(os.path.join(build, "tusi-thien", f"{device}-2bit.ixi"))
+    bg = background(build, "dong-phu", device, "landscape", depth, width, height)
+    sp_w, sp_h, sprite, mask = cultivator(build, device, depth)
     rows = [list(r) for r in bg]
     seat = int(height * LAND_SEAT)
     left = (width - sp_w) // 2
@@ -371,20 +397,20 @@ def main():
     parser.add_argument("--build", required=True, help="inkdex assets/game/build folder")
     parser.add_argument("--out", required=True, help="output folder; vanquyen/ is created inside")
     args = parser.parse_args()
-    for device, width, height in DEVICES:
+    for device, width, height, depth, sprites in DEVICES:
         path = os.path.join(args.out, "vanquyen", f"dong-phu-{width}.bmp")
-        write_bmp2(path, dong_phu(args.build, device, width, height))
+        write_bmp2(path, dong_phu(args.build, device, depth, width, height))
         print(f"wrote {path}")
-        bg = storm(args.build, device, width, height)
+        bg = storm(args.build, device, depth, width, height)
         for name, rows in (("thien-kiep", thien_kiep(bg, height)), ("dot-pha", dot_pha(bg, width, height))):
             path = os.path.join(args.out, "vanquyen", f"{name}-{width}.bmp")
             write_bmp2(path, rows)
             print(f"wrote {path}")
         # Landscape: the screen is height x width.
         land = {
-            "dong-phu-ngang": dong_phu_land(args.build, device, height, width),
+            "dong-phu-ngang": dong_phu_land(args.build, device, depth, height, width),
         }
-        bg = storm(args.build, device, height, width, "landscape")
+        bg = storm(args.build, device, depth, height, width, "landscape")
         land["thien-kiep-ngang"] = land_window(bg, height, width, width)
         # The cultivator stands low in the landscape storm: the sky's top goes, so the band leaves its feet.
         land["dot-pha-ngang"] = dot_pha(bg[int(width * BAND_SHARE):], height, width)
@@ -392,12 +418,12 @@ def main():
             path = os.path.join(args.out, "vanquyen", f"{name}-{width}.bmp")
             write_bmp2(path, rows)
             print(f"wrote {path}")
-        _, _, bpp, sleep, _ = read_ixi(os.path.join(args.build, "ngu", f"{device}-portrait-2bit.ixi"))
+        sleep = background(args.build, "ngu", device, "portrait", depth, width, height)
         path = os.path.join(args.out, "vanquyen", f"ngu-{width}.bmp")
         write_bmp2(path, dot_pha(sleep, width, height, SLEEP_BAND_SHARE))
         print(f"wrote {path}")
-        beasts(args.build, device, width, args.out)
-        items(args.build, device, width, args.out)
+        beasts(args.build, sprites, width, args.out)
+        items(args.build, sprites, width, args.out)
 
 
 if __name__ == "__main__":
