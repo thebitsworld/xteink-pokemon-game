@@ -5,8 +5,15 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. The long session-by-session narrative it used to hold
 is in git history (before 2026-10-08).
 
-## Where things stand (2026-12-06, v2.5.1 released)
+## Where things stand (2026-12-08, v2.5.3 released)
 
+- v2.5.3 (2026-12-08): Plus standby battery (PLAN 110). P5 stays on in standby (~52 -> ~28 mA: cut, its parts are fed
+  back through their pins), the power-off deadline leaves the rails cut (raising them before the pulses reset the chip,
+  r14, and the "off" unit came back on), expander sleep config as inkdesk (no stray wakes), Desk ticks light-sleep
+  (deep sleep past ~30 s reset with r14). `/.crosspoint/boot-log.csv` every Plus build. Measurements and the probe
+  (branch test/plus-standby-probe, `CROSSINK_STANDBY_PROBE`, unmerged): metalio-e-ink4-plus.md "Standby drain".
+  Released at the owner's word before their overnight check of the normal build. Off: ~0.7 mA. The ~28 mA left is
+  out of firmware reach (nothing else probed moved it >3 mA). Owner's unit: normal build 105135480 (pre-release).
 - v2.5.1 (2026-12-06, hotfix): the Plus's release builds had CROSSINK_VERSION "dev" (scripts/git_branch.py
   POKEMON_RELEASE_ENVS now lists every shipped env), the visible name is Inkdex (CROSSINK_PRODUCT_NAME, default device
   names, web portal; SD paths unchanged), hotspot Inkdex / inkdex.local, deep screens laid out from font heights,

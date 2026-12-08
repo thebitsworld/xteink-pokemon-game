@@ -1,5 +1,17 @@
 ## [Unreleased]
 
+## [2.5.3] - 2026-12-08
+
+### Fixed
+
+- **Metalio Plus battery in standby: about half the drain.** Standby now draws about 28 mA instead of about 52 mA (about 2.7 days from full instead of 1.5) on the owner's unit: the touch and screen power rail stays on while asleep, which turned out to cost less than switching it off.
+- **Metalio Plus: "Standby before power off" really powers off.** After that time the unit sometimes restarted instead of switching off (and opened Desk when "Sleep opens Desk" is on). Powered off, it now draws under 1 mA.
+- Metalio Plus: no more stray wake-ups during standby or Desk's battery saver (about three a second before), and Desk no longer redraws the whole screen with a flash every minute on battery.
+
+### Diagnostics
+
+- Metalio Plus: `/.crosspoint/boot-log.csv` gets one line per start-up with the reset reason and how the standby before it ended.
+
 ## [2.5.2] - 2026-12-06
 
 ### Fixed

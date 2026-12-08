@@ -44,13 +44,30 @@ v2.0.83's power policy), in `lib/hal/HalPowerManager.cpp` (`plusStandby`):
    `/.crosspoint/plus-glass.g4` and seals EpdiyLcd's glass record (RTC memory; `src/platform/PlusGlass`, as the
    reader's wake path does), shuts the SD card down and puts the panel to sleep (TPS65185 to SLEEP).
 2. Frontlight off, SD and panel bus pins driven low and latched, the TCA9555's port 1 left with only the power
-   key (and the RTC INT) as inputs, the P5 rail cut.
+   key (and the RTC INT) as inputs, the radio rail (P1.4) cut. P5 stays on (since 2.5.3): cut, as the vendor and
+   inkdesk do, the unit drew ~52 mA asleep, kept on ~28 mA (see "Standby drain" below).
 3. Light-sleep slices of 10 min, woken by EXT1 on GPIO2 (the expander INT) or the timer.
-4. Power: P5 back, keys restored, GPIO36 (ANA_SW, USB to the serial port) high, then a full system reset through
+4. Power: keys restored, radio rail back, GPIO36 (ANA_SW, USB to the serial port) high, then a full system reset through
    the RTC watchdog (`RESET_SYSTEM` keeps RTC memory; `esp_restart()` resets the CPU only and left the USB
    peripheral dead). The boot reopens the book; its first push turns the page with the page-turn waveform (A3
    until 2026-12-04, GL16V since) from the matched glass record instead of a blind black/white clear.
-5. After 30 min asleep (vendor and inkdesk default): power-off with the pulse train, as before.
+5. After the "Standby before power off" time (default 30 min, vendor and inkdesk default): power-off with the
+   pulse train, the radio rail left cut (raising it right before the pulses reset the chip with ESP_RST_PWR_GLITCH
+   and the "off" unit came back on, 2026-12-07).
+
+**Standby drain (PLAN 110, owner's unit, 2026-12-07/08).** Measured with the BQ27220 (RemainingCapacity and
+AverageCurrent, which follows a change within about a minute):
+- Powered off: ~0.7 mA (1198 -> 1183 mAh over ~17 h): the board leaks nothing worth chasing when off.
+- Light-sleep standby with P5 cut: ~52 mA; deep sleep (20 s ticks) the same, awake with the same parking 101 mA: the
+  chip is not the load.
+- Standby load probe (`CROSSINK_STANDBY_PROBE`, branch test/plus-standby-probe, kept unmerged): 60 s slices, the
+  gauge read into an RTC ring at every wake, one change per 3 slices, written to `/.crosspoint/standby-probe.csv` at
+  the next boot. P5 kept on: 28-29 mA, P5 cut 52 mA in all four rounds. Nothing else moved it by more than 1-3 mA:
+  FT6336U deep sleep, SC7A20H power-down, TCA P1.2 low, the Bluetooth UART / I2S / 4G pins low, SD pins floating,
+  ANA_SW low, GPIO6/7 low (29), the radio rail kept on (26). The ~28 mA left is out of the firmware's reach.
+- `/.crosspoint/boot-log.csv` (every Plus build): one line per boot with the reset reason (r1 power-on, r14 power
+  glitch), whether a standby came before (`standby=1`), how it ended (`result` 1 Power, 2 power-off deadline, 4 Desk
+  tick) and `err=ff0` once it reached the power-off pulses.
 
 **Board revision.** This build is for the V1.4 boards only: the panel's MODE line is driven on GPIO19, and GPIO36 is
 taken as ANA_SW (the USB data switch) and driven high at boot, as the vendor firmware and inkdesk-metalio do. On a V1.2

@@ -15,7 +15,7 @@ Không có lỗi đang mở. (1 - tai nghe Bluetooth không có tiếng - đã s
 
 ## B. Phát hành
 
-2. **Bản phát hành tiếp theo** (sau v2.5.0, 2026-12-06): chưa có gì mới trên main. Nhóm C vẫn chờ thử trên máy.
+2. **Bản phát hành tiếp theo** (sau v2.5.3, 2026-12-08: pin Plus khi chờ ~52 -> ~28 mA, tự tắt sau chờ tắt thật, hết thức lạc): chưa có gì mới trên main. Nhóm C vẫn chờ thử trên máy.
 3. **Web flasher**: Plus có Update / Full / Restore / Backup (đã chạy Full và Update trên máy; Restore, Backup only
    chưa thử). Xteink chỉ có Cài đặt + Backup (chưa thử từ trình duyệt); [nhỏ] **thiếu Restore cho Xteink**.
 
@@ -99,7 +99,8 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 109. (máy) **Màn điểm phát và màn sâu** (2026-12-06, v2.5.1): điểm phát tên Inkdex, http://inkdex.local/
     (Calibre cũng vậy; router thấy Inkdex-<MAC>); điểm phát / chuyển file, các màn Wi-Fi (đã nối, lưu, quên, đang nối),
     thống kê (sửa ngày, Máy này trên X3), gói gạch nối, Sync Books, đồng bộ gần dàn theo cỡ chữ. Xem trên X3, X4 Pro, Plus.
-110. (máy) **Desk trên Plus tốn pin** (có trong v2.5.1: tắt nguồn radio khi ngủ, Desk ngủ sâu, log mới;
+110. (máy) **Desk trên Plus tốn pin** (v2.5.3, 2026-12-08: giữ P5 bật khi chờ ~28 mA, tự tắt sửa xong; còn chờ chủ đo
+    qua đêm với bản thường. Lịch sử: v2.5.1 tắt nguồn radio khi ngủ, Desk ngủ sâu, log mới;
     chưa thử trên máy): nhật ký pin 2026-12-06 cho ~55 mA trung bình (3%/giờ, ~31 giờ), ~45 mA lúc ngủ. Bản test tắt đường nguồn
     Bluetooth + loa + 4G khi ngủ (mọi chế độ chờ) và cho Desk ngủ sâu giữa các phút; nhật ký ghi số giây ngủ, đánh thức
     lạc, nhẹ/sâu, thời gian thức. Thử 1-2 giờ, gửi lại desk-battery.csv; xem màn hình sau mỗi lần thức, Power mở Desk,
@@ -150,7 +151,7 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     (giữ radio 26, ANA_SW thấp 27, gộp 27): ~28 mA còn lại firmware không chạm tới được. Sửa: 105135480 (nhánh
     fix/plus-standby-keep-p5, chưa merge) giữ P5 bật khi chờ, cả chờ ngủ sâu; bản thường đã flash lên máy của chủ
     (hết bản dò, tự tắt theo cài đặt). Chờ chủ xác nhận: chờ qua đêm ~28 mA (~1%/giờ), Power đánh thức, cảm ứng sau khi
-    thức. Tốt thì merge và cùng các sửa pin vào v2.5.3.
+    thức. Đã merge (f85eaf374) và phát hành trong v2.5.3 theo lời chủ, trước khi đo qua đêm.
 113. (máy) **v2.5.1** (2026-12-06): Plus cập nhật lần này bằng tay (web flasher Cập nhật / thẻ nhớ), rồi kiểm tra
     "Kiểm tra cập nhật" thấy phiên bản đúng (không còn "dev"); tên Inkdex ở màn khởi động, chân trang Settings, trang
     web; "Có gì mới" tự hiện một lần; nút chạm to hơn trên Plus; câu đổi nút 2 dòng trên X3.
