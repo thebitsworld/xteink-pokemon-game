@@ -962,11 +962,21 @@ bool SleepActivity::renderVanQuyenSleepScreen() const {
   std::snprintf(figures, sizeof(figures), "%s %lu · %s %u", tr(STR_VQ_LINH_KHI),
                 static_cast<unsigned long>(state.linhKhi), tr(STR_VQ_BOOKS_DONE),
                 static_cast<unsigned>(state.booksFinished));
+  // After a chuyển thế, a third line: "Kiếp 2 · Tán Tiên".
+  char life[64] = "";
+  if (state.lives > 0) {
+    std::snprintf(life, sizeof(life), tr(STR_VQ_LIFE), static_cast<unsigned>(state.lives) + 1U,
+                  vanquyen::lifeTitle(state.lives));
+  }
   const int bandTop = height - height * 14 / 100;
   const auto overlay = [&]() {
     const int lineHeight = renderer.getLineHeight(NOTOSANS_16_FONT_ID);
+    const int smallHeight = renderer.getLineHeight(SMALL_FONT_ID);
     renderer.drawCenteredText(NOTOSANS_16_FONT_ID, bandTop + 10, realm, true, EpdFontFamily::BOLD);
     renderer.drawCenteredText(SMALL_FONT_ID, bandTop + 14 + lineHeight, figures, true);
+    if (life[0] != 0 && bandTop + 16 + lineHeight + 2 * smallHeight <= height) {
+      renderer.drawCenteredText(SMALL_FONT_ID, bandTop + 16 + lineHeight + smallHeight, life, true);
+    }
   };
   // The hộ pháp sits at the bottom right, over the band.
   char beastPath[64] = "";

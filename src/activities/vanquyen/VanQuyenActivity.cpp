@@ -1536,6 +1536,7 @@ void VanQuyenActivity::buildItemRows() {
     case BeastView::Shop: {
       std::snprintf(title, sizeof(title), tr(STR_VQ_LINH_THACH), static_cast<unsigned long>(state_.linhThach));
       add(title, tr(STR_VQ_SHOP_SUB), RowKind::Info, 0);
+      rows_.back().icon = "linh-thach-icon";
       std::snprintf(title, sizeof(title), tr(STR_VQ_BUY_YEU_DAN), static_cast<unsigned>(vanquyen::SHOP_YEU_DAN_PRICE));
       std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_YEU_DAN), static_cast<unsigned>(state_.yeuDan));
       const bool danOk = state_.linhThach >= vanquyen::SHOP_YEU_DAN_PRICE;
