@@ -19,11 +19,16 @@ beasts) are built and checked in the simulator; **nothing has been tried on a re
 | Book-opening popup | `src/activities/reader/BookLoadingFeedback.*`, `ReaderActivity.cpp` |
 | Strings | `STR_VQ_*` in `lib/I18n/translations/{english,vietnamese}.yaml` |
 | Art (SD card, not committed) | `scripts/generate_vanquyen_art.py` from the inkdex repo's `assets/game/build` |
-| Test save for the simulator | `scripts/vanquyen_test_save.py` (`VQ_BEASTS=1` for a v5 save with eggs and beasts) |
+| Test save for the simulator | `scripts/vanquyen_test_save.py` (`VQ_BEASTS=1` for a v6 save with eggs and beasts) |
+| The card on Hôm nay | `src/activities/home/InkHomeActivity.cpp` (`drawVanQuyen`, `vanQuyenNotice`), `VanQuyenService::homeCard` |
 
-Save format v5 (`/.crosspoint/vanquyen.bin`, 1,060 B), reads v1-v4. The service keeps its State
-copies and save buffers on the heap (each ~1 KB since v5). Last measured: pokemon-x4-pro 95.2% flash
-(6,239,016 of 6,553,600 B); pokemon-x4-classic 91.3% (5,983,457 B), both 2026-12-08.
+Save format v6 (`/.crosspoint/vanquyen.bin`, 1,061 B), reads v1-v5. The service keeps its State
+copies and save buffers on the heap (each ~1 KB since v5). Last measured, after main was merged in: pokemon-x4-pro
+92.3% (6,050,692 of 6,553,600 B); pokemon-x4-classic 86.8% (5,689,961 B), both 2026-12-08.
+The branch took `origin/main` in on 2026-12-08 (merge commit, 475 commits: the tabbed Home, Inkdex,
+Noto Sans as the one UI face, Settings regrouped). After the next merge, check that Settings > Apps &
+features still lists both Vạn Quyển switches (main builds that list by hand) and that the
+Applications row still launches the game (`launchApp`).
 
 ## Rules of the repo (from CLAUDE.md and the owner)
 
@@ -52,7 +57,8 @@ copies and save buffers on the heap (each ~1 KB since v5). Last measured: pokemo
    `.pio/build/pokemon-simulator-X3/program` from that directory with `SDL_VIDEODRIVER=offscreen`,
    `CROSSPOINT_SIM_INPUT_SCRIPT` (`<ms>:<KEY>[:<hold ms>]` joined by `;`; keys BACK, CONFIRM, LEFT,
    RIGHT, UP, DOWN, POWER, SLEEP, QUIT) and `CROSSPOINT_SIM_SCREENSHOTS` (`<ms>:<path.bmp>;...`).
-   From Home, `DOWN DOWN DOWN CONFIRM` opens Applications and `DOWN CONFIRM` opens Vạn Quyển.
+   The simulator opens on Hôm nay; with the Vạn Quyển card on and no weather, `UP` then `CONFIRM`
+   opens the game (the focus wraps to the last card).
 4. Flash: `pio run -e pokemon-x4-pro` and note the percentage in the plan's status.
 
 ## Open tasks, in order
@@ -60,7 +66,9 @@ copies and save buffers on the heap (each ~1 KB since v5). Last measured: pokemo
 ### Before the first release
 
 1. **Try it on a real X4 Pro.** Flash `pokemon-x4-pro` (Windows esptool on the COM port), copy the
-   art to the SD card, switch Vạn Quyển on in Settings > System, and check:
+   art to the SD card, switch Vạn Quyển on in Settings > Apps & features, and check:
+   - the Vạn Quyển card on Hôm nay: its marks after reading (new eggs, a hatch), cleared by opening
+     the game; with the card off, the weather in its place;
    - reading credits linh khí (Động phủ after a few page-turning minutes);
    - the "Khai mở bí kíp · hệ …" line on a new book's opening popup (it shows for under 50 ms in the
      simulator, so only the log proved it there);
@@ -86,9 +94,10 @@ copies and save buffers on the heap (each ~1 KB since v5). Last measured: pokemo
 
 ### Later phases (from the plan; propose details to the owner first)
 
-8. **Phase 3, finishing touches:** the beast and egg art is drawn (2026-12-08, simulator only; see
-   the plan's "Art on the SD card"). Not done: a mark on Home or the reader when an egg is found
-   or ready. Beast jobs moved to phase 4.
+8. **Phase 3 is done** in the simulator (2026-12-08): the beast and egg art, and the card on Hôm
+   nay that marks new eggs, hatched beasts and a free incubator (the plan's "The card on Hôm nay").
+   All four last-row layouts checked in the simulator with a Desk forecast on the SD card.
+   Beast jobs moved to phase 4.
 9. **Phase 4, combat and the rest:** turn-based fights (a thiên kiếp boss after the reading trial),
    bí cảnh, đan dược, kỳ ngộ at a chapter's end (needs a chapter-end event from the EPUB reader), the
    lò luyện and pháp bảo collection.

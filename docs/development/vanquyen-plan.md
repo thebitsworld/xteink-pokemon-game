@@ -26,6 +26,8 @@ for linh khí and yêu đan, a Linh thú page and the hatching message; save v5 
 thresholds re-balanced for the draw. pokemon-x4-pro 95.1% (+~15 KB), pokemon-x4-classic 91.2%. Beast and egg art added the same day
 (table below): the hộ pháp's card, the beast and egg menus, a gray hatching screen and the bản
 mệnh on the sleep screen; pokemon-x4-pro 95.2%.
+The branch took main in (2026-12-08, the tabbed Home with Hôm nay); Vạn Quyển then got its card on
+Hôm nay ("The card on Hôm nay" below), save v6 (reads v1-v5). pokemon-x4-pro 92.3% (6,050,692 of 6,553,600 B).
 Open tasks and how to continue: [vanquyen-handover.md](vanquyen-handover.md).
 
 Vạn Quyển ("ten thousand books") is a second reading game beside Pokémon: a xianxia (tu tiên)
@@ -43,7 +45,7 @@ move here as `docs/development/vanquyen-design.md` with the first code commit.
 |---|---|
 | Repo | This repo, same firmware as Pokémon |
 | Pokémon | Stays; the two games run side by side |
-| On/off | A user switch per game in Settings > System |
+| On/off | A user switch per game in Settings > Apps & features (Settings > System before main's regroup) |
 | Text | Vietnamese, Hán-Việt tone; English as the second language |
 | Art | Grayscale pixel art on ink-wash backgrounds, both orientations |
 
@@ -61,7 +63,7 @@ move here as `docs/development/vanquyen-design.md` with the first code commit.
 | Code layout | `lib/VanQuyen/` pure logic (no Arduino, host-tested in `test/`), `src/vanquyen/` store + service, `src/activities/vanquyen/` screens | Same split as `lib/Pokemon` / `src/pokemon` / `src/activities/pokemon` |
 | Save | `/.crosspoint/vanquyen.bin` (114 B: "VQS1", version, CRC-32), written to `vanquyen.tmp`, read back, then renamed with the old file kept as `vanquyen.bak`; a damaged save is never overwritten by a fresh one | Same safety as Pokémon's store |
 | Art | 2-bit BMP on the SD card under `/vanquyen/` (portrait and landscape backgrounds, sprites), made by `tools/game_img.py` (add a BMP output) and shipped in the SD card assets ZIP | The renderer already draws 1/2/4/8-bit BMPs; art stays off the flash |
-| Entry point | A row in Applications (under Pokémon when both are on); a Home tile only when Applications is switched off, like Pokémon | Home stays as it is for Pokémon players |
+| Entry point | A row in Applications (under Pokémon when both are on), and the card on Hôm nay (2026-12-08, below) | |
 | Strings | `STR_VQ_*` in `lib/I18n/translations` (English + Vietnamese) | Vietnamese is built in; other languages fall back to English like Pokémon's strings |
 
 ## Phases
@@ -261,7 +263,7 @@ higher grade; a bản mệnh pháp bảo or linh thú with a talent such as doub
   (10 a page; choose hộ pháp, contract or move to Linh Thú Viên, release).
 - A hatching screen with the new beast's art.
 
-**Save v5** (reads v1-v4): the egg roll's minutes and misses, the bag's five counters, two
+**Save v6** (reads v1-v5; v6 adds `newEggs`, one byte, for the card on Hôm nay). v5 added: the egg roll's minutes and misses, the bag's five counters, two
 incubation slots (grade, minutes), up to 105
 beasts at 8 B each (species, grade, level, flags, exp), the hộ pháp, yêu đan. About 0.9 KB more; the
 State grows the same in RAM.
@@ -274,6 +276,31 @@ State grows the same in RAM.
 **Order of work**: rules and save in `lib/VanQuyen` with host tests; balance; the service; the Linh thú
 page and the hatching screen; simulator checks. Flash: estimated +20-30 KB on pokemon-x4-pro (94.9%
 now, ~330 KB free).
+
+## The card on Hôm nay
+
+Decided with the owner (2026-12-08): the reader learns that something waits in Vạn Quyển from a card
+on the Hôm nay tab, in the place the weather had. The last row of Hôm nay:
+
+| Pokémon card | Vạn Quyển card | Last row |
+|---|---|---|
+| on | on (default) | Pokémon and Vạn Quyển, half each |
+| on | off | Pokémon 3/5, the weather 2/5 (as before) |
+| off | on | Vạn Quyển 3/5, the weather 2/5 |
+| off | off | the weather alone |
+
+The weather shows only when Desk has a forecast under 12 hours old, as before. The Pokémon card
+follows its "Show on Home Screen" switch (in the Pokémon game); the Vạn Quyển card follows
+`vanQuyenHomeScreen` ("Vạn Quyển trên Hôm nay", Settings > Apps & features, on by default), and both
+need their game switched on. The game itself stays off by default (`vanQuyenEnabled`).
+
+The card: the hộ pháp's 1-bit art (`thu-<species>-<form>-nho1b-<width>.bmp`, scaled to the
+companion's size; none without the SD card art), the realm, the sub-stage with a bar and a percent;
+"Đọc sách để bắt đầu tu luyện" before the first save. A bold line, up to three lines, says what
+waits, each part when it holds: "N thú vừa nở" (beasts not seen yet, cleared by OK on the
+hatching screen), "N trứng mới" (eggs found since the game was last opened: the save's `newEggs`,
+cleared when the game opens), "ô ấp trống" (an egg in the bag and a free incubator). Selecting or
+tapping the card opens Vạn Quyển. Nothing shows inside the reader (no popup while reading).
 
 ## Art on the SD card
 
