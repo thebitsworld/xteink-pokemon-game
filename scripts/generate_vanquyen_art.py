@@ -15,6 +15,8 @@ those into the 2-bit BMPs the firmware draws, under <out>/vanquyen/:
   dot-pha-<width>.bmp    the breakthrough screen: the whole storm, its bottom
                          band left white for the text (gray planes must stay
                          white under it)
+  ngu-<width>.bmp        the sleep screen: the cultivator meditating on a
+                         cliff, a white band at the bottom for the realm
 
 <width> is the portrait screen width: 480 (X4 Pro, X4) and 528 (X3). The
 firmware picks the file matching its screen, and falls back to the text-only
@@ -43,6 +45,8 @@ BG_TOP = 40
 STORM_TOP = 0.29
 # Share of the screen height kept white at the bottom of the breakthrough screen.
 BAND_SHARE = 0.24
+# The same on the sleep screen (two lines: the realm, linh khí and quyển).
+SLEEP_BAND_SHARE = 0.14
 
 
 def read_ixi(path):
@@ -124,8 +128,8 @@ def thien_kiep(bg, height):
     return [list(bg[top + y]) for y in range(art_h)]
 
 
-def dot_pha(bg, width, height):
-    band = int(height * BAND_SHARE)
+def dot_pha(bg, width, height, share=BAND_SHARE):
+    band = int(height * share)
     rows = [list(row) for row in bg[:height - band]]
     rows[-2:] = [[0] * width, [0] * width]  # a line over the band
     rows += [[3] * width for _ in range(band)]
@@ -146,6 +150,10 @@ def main():
             path = os.path.join(args.out, "vanquyen", f"{name}-{width}.bmp")
             write_bmp2(path, rows)
             print(f"wrote {path}")
+        _, _, bpp, sleep, _ = read_ixi(os.path.join(args.build, "ngu", f"{device}-portrait-2bit.ixi"))
+        path = os.path.join(args.out, "vanquyen", f"ngu-{width}.bmp")
+        write_bmp2(path, dot_pha(sleep, width, height, SLEEP_BAND_SHARE))
+        print(f"wrote {path}")
 
 
 if __name__ == "__main__":

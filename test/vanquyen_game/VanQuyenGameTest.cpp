@@ -250,6 +250,17 @@ TEST(VanQuyenGame, LongBooksGiveAQuyenEveryFiveHours) {
   EXPECT_EQ(noteBookMinutes(s, 0, 999), 0);  // unknown book
 }
 
+TEST(VanQuyenGame, BooksBecomeKnownWhenReadOrFinished) {
+  State s{};
+  EXPECT_FALSE(bookKnown(s, 5));
+  noteBookMinutes(s, 5, 10);
+  EXPECT_TRUE(bookKnown(s, 5));
+  EXPECT_FALSE(bookKnown(s, 6));
+  noteBookProgress(s, 6, 100);
+  EXPECT_TRUE(bookKnown(s, 6));
+  EXPECT_FALSE(bookKnown(s, 0));
+}
+
 TEST(VanQuyenGame, BookHashDependsOnContentAndSize) {
   const uint8_t a[] = {1, 2, 3};
   const uint8_t b[] = {1, 2, 4};

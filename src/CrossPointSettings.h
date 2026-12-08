@@ -40,6 +40,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     MINIMAL_STATS_SLEEP = 10,
     DASHBOARD_SLEEP = 11,
     COVER_OVERLAY = 12,
+    // Offered only in builds with Vạn Quyển; other builds draw the default screen.
+    VANQUYEN_SLEEP = 13,
     SLEEP_SCREEN_MODE_COUNT
   };
   enum SLEEP_SCREEN_COVER_MODE { FIT = 0, CROP = 1, SLEEP_SCREEN_COVER_MODE_COUNT };
@@ -670,7 +672,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Readers with a frontlight: while the light is on, Desk stays awake on battery (no battery
   // saver), since the light's PWM stops in sleep.
   uint8_t deskLightAwake = 0;
-  uint8_t deskShowCalendar = 1;    // pages after the clock
+  uint8_t deskShowCalendar = 1;  // pages after the clock
   uint8_t deskShowPc = 1;
   uint8_t deskShowPhoto = 1;
   uint8_t deskShowPomodoro = 1;

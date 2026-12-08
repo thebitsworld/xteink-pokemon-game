@@ -3,9 +3,12 @@
 #include "VanQuyenService.h"
 
 #include <HalStorage.h>
+#include <I18n.h>
 #include <Logging.h>
 #include <Lunar.h>
 #include <TrustedTime.h>
+
+#include <cstdio>
 
 #include "CrossPointSettings.h"
 
@@ -73,6 +76,15 @@ uint32_t hashBookFile(const std::string& path) {
 }
 
 }  // namespace
+
+bool VanQuyenService::newBookMessage(const std::string& bookPath, char* out, const size_t size) {
+  if (out == nullptr || size == 0 || !ensureLoaded()) return false;
+  const uint32_t hash = hashBookFile(bookPath);
+  if (hash == 0 || bookKnown(state_, hash)) return false;
+  std::snprintf(out, size, tr(STR_VQ_BI_KIP), elementName(elementForHash(hash)));
+  LOG_INF("VanQuyen", "New book %08lx: %s", static_cast<unsigned long>(hash), out);
+  return true;
+}
 
 bool VanQuyenService::ensureLoaded() {
   if (loaded_) return true;

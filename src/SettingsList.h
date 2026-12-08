@@ -334,13 +334,20 @@ inline SettingInfo buildDictionarySetting(const DictionaryRegistry& dictRegistry
 }
 
 inline SettingInfo buildSleepScreenSetting() {
-  SettingInfo s = SettingInfo::Enum(
-      StrId::STR_SLEEP_SCREEN, &CrossPointSettings::sleepScreen,
-      {StrId::STR_NONE_OPT, StrId::STR_DARK, StrId::STR_LIGHT, StrId::STR_CUSTOM, StrId::STR_COVER,
-       StrId::STR_COVER_CUSTOM, StrId::STR_COVER_TRANSPARENT, StrId::STR_PAGE_OVERLAY, StrId::STR_READING_STATS,
-       StrId::STR_THEME_MINIMAL, StrId::STR_THEME_MINIMAL_STATS, StrId::STR_THEME_DASHBOARD, StrId::STR_QUICK_RESUME},
-      "sleepScreen", StrId::STR_CAT_DISPLAY);
-  s.withEnumRawValues({
+  std::vector<StrId> labels = {StrId::STR_NONE_OPT,
+                               StrId::STR_DARK,
+                               StrId::STR_LIGHT,
+                               StrId::STR_CUSTOM,
+                               StrId::STR_COVER,
+                               StrId::STR_COVER_CUSTOM,
+                               StrId::STR_COVER_TRANSPARENT,
+                               StrId::STR_PAGE_OVERLAY,
+                               StrId::STR_READING_STATS,
+                               StrId::STR_THEME_MINIMAL,
+                               StrId::STR_THEME_MINIMAL_STATS,
+                               StrId::STR_THEME_DASHBOARD,
+                               StrId::STR_QUICK_RESUME};
+  std::vector<uint8_t> rawValues = {
       static_cast<uint8_t>(CrossPointSettings::BLANK),
       static_cast<uint8_t>(CrossPointSettings::DARK),
       static_cast<uint8_t>(CrossPointSettings::LIGHT),
@@ -354,7 +361,14 @@ inline SettingInfo buildSleepScreenSetting() {
       static_cast<uint8_t>(CrossPointSettings::MINIMAL_STATS_SLEEP),
       static_cast<uint8_t>(CrossPointSettings::DASHBOARD_SLEEP),
       static_cast<uint8_t>(CrossPointSettings::QUICK_RESUME),
-  });
+  };
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+  labels.push_back(StrId::STR_VANQUYEN);
+  rawValues.push_back(static_cast<uint8_t>(CrossPointSettings::VANQUYEN_SLEEP));
+#endif
+  SettingInfo s = SettingInfo::Enum(StrId::STR_SLEEP_SCREEN, &CrossPointSettings::sleepScreen, std::move(labels),
+                                    "sleepScreen", StrId::STR_CAT_DISPLAY);
+  s.withEnumRawValues(std::move(rawValues));
   return s;
 }
 
@@ -635,12 +649,10 @@ inline constexpr size_t VANQUYEN_SETTINGS_COUNT = 0;
 #endif
 #if CROSSINK_SCALABLE_FONTS
 inline constexpr size_t BASE_SETTINGS_CAPACITY =
-    121 + (CROSSINK_APP_CAP_TOUCH ? 5 : 0) + BLUETOOTH_SETTINGS_COUNT + DESK_SETTINGS_COUNT +
-    VANQUYEN_SETTINGS_COUNT;
+    121 + (CROSSINK_APP_CAP_TOUCH ? 5 : 0) + BLUETOOTH_SETTINGS_COUNT + DESK_SETTINGS_COUNT + VANQUYEN_SETTINGS_COUNT;
 #else
 inline constexpr size_t BASE_SETTINGS_CAPACITY =
-    120 + (CROSSINK_APP_CAP_TOUCH ? 5 : 0) + BLUETOOTH_SETTINGS_COUNT + DESK_SETTINGS_COUNT +
-    VANQUYEN_SETTINGS_COUNT;
+    120 + (CROSSINK_APP_CAP_TOUCH ? 5 : 0) + BLUETOOTH_SETTINGS_COUNT + DESK_SETTINGS_COUNT + VANQUYEN_SETTINGS_COUNT;
 #endif
 
 #if FREEINK_DEVICE_PICCO

@@ -1,8 +1,8 @@
 #include "SleepActivity.h"
 
 #include <BitmapHelpers.h>
-#include <BoardConfig.h>
 #include <BmpToBmpConverter.h>
+#include <BoardConfig.h>
 #include <Epub.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
@@ -38,6 +38,14 @@
 #include "ImageFolderIndex.h"
 #include "RecentBooksStore.h"
 #include "SleepCoverAssets.h"
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+#include <VanQuyenGame.h>
+
+#include <cstdio>
+
+#include "FeatureToggles.h"
+#include "vanquyen/VanQuyenService.h"
+#endif
 #include "activities/reader/ReaderUtils.h"
 #include "components/UITheme.h"
 #include "components/themes/dashboard/DashboardTheme.h"
@@ -626,6 +634,9 @@ void SleepActivity::onEnter() {
       return renderMinimalStatsSleepScreen();
     case (CrossPointSettings::SLEEP_SCREEN_MODE::DASHBOARD_SLEEP):
       return renderDashboardSleepScreen();
+    case (CrossPointSettings::SLEEP_SCREEN_MODE::VANQUYEN_SLEEP):
+      if (renderVanQuyenSleepScreen()) return;
+      return renderDefaultSleepScreen();
     default:
       return renderDefaultSleepScreen();
   }
@@ -869,8 +880,13 @@ bool SleepActivity::drawSleepBitmap(Bitmap& bitmap, const BitmapPlacement& place
   return success;
 }
 
-bool SleepActivity::renderBitmapSleepScreen(Bitmap& bitmap) const {
+bool SleepActivity::renderBitmapSleepScreen(Bitmap& bitmap, const std::function<void()>& overlay) const {
   const auto placement = prepareSleepBitmap(bitmap);
+  const auto drawSleepBitmapAndOverlay = [&]() {
+    if (!drawSleepBitmap(bitmap, placement)) return false;
+    if (overlay && (renderer.getRenderMode() == GfxRenderer::BW || renderer.grayPlanesAreAbsolute())) overlay();
+    return true;
+  };
   renderer.clearScreen();
 
   const bool hasGreyscale = bitmap.hasGreyscale() &&
@@ -881,7 +897,7 @@ bool SleepActivity::renderBitmapSleepScreen(Bitmap& bitmap) const {
   // Direct grayscale consumes only the two complete gray planes. Other modes
   // still need the B/W base, so only Direct can skip this extra image decode.
   if (!hasGreyscale || !direct) {
-    if (!drawSleepBitmap(bitmap, placement)) return false;
+    if (!drawSleepBitmapAndOverlay()) return false;
   }
 
   if (!hasGreyscale) {
@@ -901,7 +917,7 @@ bool SleepActivity::renderBitmapSleepScreen(Bitmap& bitmap) const {
 
   for (const auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
     renderer.setRenderMode(mode);
-    if (!drawSleepBitmap(bitmap, placement)) {
+    if (!drawSleepBitmapAndOverlay()) {
       renderer.setRenderMode(GfxRenderer::BW);
       return false;
     }
@@ -913,6 +929,47 @@ bool SleepActivity::renderBitmapSleepScreen(Bitmap& bitmap) const {
   renderer.displayGrayBuffer(TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
   renderer.setRenderMode(GfxRenderer::BW);
   return true;
+}
+
+bool SleepActivity::renderVanQuyenSleepScreen() const {
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+  if (!features::vanQuyen()) return false;
+  const int width = renderer.getScreenWidth();
+  const int height = renderer.getScreenHeight();
+  if (width >= height) return false;
+  char path[48];
+  std::snprintf(path, sizeof(path), "/vanquyen/ngu-%d.bmp", width);
+  vanquyen::State state{};
+  if (vanquyen::deviceVanQuyenService().load(state) == vanquyen::LoadStatus::Error) return false;
+  FsFile file;
+  if (!Storage.openFileForRead("SLP", path, file)) return false;
+  Bitmap bitmap(file, true, imageToneProfile(renderer.supportsAbsoluteGrayscale()));
+  if (bitmap.parseHeaders() != BmpReaderError::Ok) {
+    file.close();
+    return false;
+  }
+  // The realm in the white band the art leaves at the bottom (SLEEP_BAND_SHARE
+  // in scripts/generate_vanquyen_art.py).
+  char stage[32];
+  char realm[64];
+  vanquyen::subStageName(state.realm, vanquyen::subStage(state), stage, sizeof(stage));
+  std::snprintf(realm, sizeof(realm), stage[0] ? "%s · %s" : "%s", vanquyen::realmName(state.realm), stage);
+  char figures[96];
+  std::snprintf(figures, sizeof(figures), "%s %lu · %s %u", tr(STR_VQ_LINH_KHI),
+                static_cast<unsigned long>(state.linhKhi), tr(STR_VQ_BOOKS_DONE),
+                static_cast<unsigned>(state.booksFinished));
+  const int bandTop = height - height * 14 / 100;
+  const auto overlay = [&]() {
+    const int lineHeight = renderer.getLineHeight(LEXENDDECA_16_FONT_ID);
+    renderer.drawCenteredText(LEXENDDECA_16_FONT_ID, bandTop + 10, realm, true, EpdFontFamily::BOLD);
+    renderer.drawCenteredText(SMALL_FONT_ID, bandTop + 14 + lineHeight, figures, true);
+  };
+  const bool drawn = renderBitmapSleepScreen(bitmap, overlay);
+  file.close();
+  return drawn;
+#else
+  return false;
+#endif
 }
 
 void SleepActivity::renderCoverSleepScreen() const {

@@ -46,6 +46,10 @@ class VanQuyenService {
   // LUNAR_BONUS_PERCENT on lunar days 1 and 15 (rằm, mùng một), else 100.
   static uint8_t lunarBonusPercent(uint32_t day);
 
+  // "Khai mở bí kíp · hệ Hỏa" for a book Vạn Quyển has not seen yet (shown while
+  // it opens); false for a known book, an unreadable one or a damaged save.
+  bool newBookMessage(const std::string& bookPath, char* out, size_t size);
+
   // The book of the last reading session this boot, for Động phủ's công pháp line.
   uint32_t lastBookHash() const { return bookHash_; }
   const std::string& lastBookTitle() const { return bookTitle_; }

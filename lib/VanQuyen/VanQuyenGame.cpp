@@ -271,6 +271,15 @@ uint8_t congPhapTang(const State& state, const uint32_t hash) {
   return c != nullptr ? c->tang : 0;
 }
 
+bool bookKnown(const State& state, const uint32_t hash) {
+  if (hash == 0) return false;
+  if (findCongPhap(state, hash) != nullptr) return true;
+  for (const uint32_t seen : state.finishedBooks) {
+    if (seen == hash) return true;
+  }
+  return false;
+}
+
 uint8_t noteBookMinutes(State& state, const uint32_t hash, const uint16_t minutes) {
   if (hash == 0 || minutes == 0) return 0;
   CongPhap& entry = congPhapFor(state, hash);

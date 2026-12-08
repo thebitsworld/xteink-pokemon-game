@@ -17,6 +17,10 @@
 #include "activities/util/BmpViewerActivity.h"
 #include "activities/util/FullScreenMessageActivity.h"
 #include "components/UITheme.h"
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+#include "FeatureToggles.h"
+#include "vanquyen/VanQuyenService.h"
+#endif
 
 bool ReaderActivity::isXtcFile(const std::string& path) { return FsHelpers::hasXtcExtension(path); }
 
@@ -192,6 +196,15 @@ void ReaderActivity::onEnter() {
 
   // Quick Resume already shows the book page. A loading notice would blank it.
   if (!keepWakeFrame) openingFeedback.start();
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+  // A book Vạn Quyển has not seen: its loading notice is the khai mở bí kíp.
+  if (!keepWakeFrame && features::vanQuyen() && !isImagePreviewFile(initialBookPath)) {
+    char message[64];
+    if (vanquyen::deviceVanQuyenService().newBookMessage(initialBookPath, message, sizeof(message))) {
+      openingFeedback.setMessage(message);
+    }
+  }
+#endif
 
   if (isImagePreviewFile(initialBookPath)) {
     GUI.drawPopup(renderer, tr(STR_LOADING));

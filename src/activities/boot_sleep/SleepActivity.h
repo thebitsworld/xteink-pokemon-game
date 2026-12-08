@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #include <string>
 #include <utility>
 
@@ -40,7 +41,10 @@ class SleepActivity final : public Activity {
   };
   BitmapPlacement prepareSleepBitmap(Bitmap& bitmap) const;
   bool drawSleepBitmap(Bitmap& bitmap, const BitmapPlacement& placement) const;
-  bool renderBitmapSleepScreen(Bitmap& bitmap) const;
+  // overlay, when given, draws over the image on the B/W page and on absolute gray planes.
+  bool renderBitmapSleepScreen(Bitmap& bitmap, const std::function<void()>& overlay = nullptr) const;
+  // Vạn Quyển: the meditating cultivator and the realm; false without its art.
+  bool renderVanQuyenSleepScreen() const;
   void renderLastScreenSleepScreen() const;
   void renderBlankSleepScreen() const;
   void renderOverlaySleepScreen(Bitmap* cover = nullptr) const;

@@ -152,6 +152,9 @@ uint32_t noteCongPhap(State& state, uint32_t bookHash, uint8_t percent);
 // Adds verified minutes read in a book; every QUYEN_MINUTES in it is one quyển,
 // and from the second one on gives QUYEN_LINH_KHI. Returns the quyển counted now.
 uint8_t noteBookMinutes(State& state, uint32_t bookHash, uint16_t minutes);
+// The book was read before: its công pháp is remembered or it was finished.
+// A book not known yet is "khai mở bí kíp" when it is opened.
+bool bookKnown(const State& state, uint32_t bookHash);
 // Tầng of a book's công pháp (0 when not remembered).
 uint8_t congPhapTang(const State& state, uint32_t bookHash);
 
