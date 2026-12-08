@@ -546,6 +546,8 @@ bool adoptRebuilt() {
 // xteink-pokemon: page-turn wipe (epdiyLcdWipeNext). Armed by the app, taken by the next pushFrame, which hands it to
 // its pushWith only when that push runs GL16V; pushWith staggers a differential update with it.
 bool g_wipeArmed = false;
+// xteink-pokemon: epdiyLcdWhiteFirstNext - the next clean pass clears the panel to white first (the sleep screen).
+std::atomic<bool> g_whiteFirst{false};
 EpdiyLcdWipe g_wipe{};
 const EpdiyLcdWipe* g_wipeThisPush = nullptr;
 int g_lastWipePhases = 0;
@@ -618,9 +620,14 @@ bool pushWith(const EpdWaveform* waveform, enum EpdDrawMode drawMode, bool full,
     save[0] = g_saveUs[0], save[1] = g_saveUs[1];
 #endif
   }
-  if (blind) {
+  // xteink-pokemon: a clean pass asked to start from white (the sleep screen) clears the panel as a blind push does,
+  // then draws the frame from white, so nothing of the screen before it stays under a picture left for hours.
+  const bool whiteFirst = full && g_whiteFirst.exchange(false);
+  if (blind || whiteFirst) {
     epd_clear();
     memset(g_hl.back_fb, 0xFF, static_cast<size_t>(epd_width()) / 2 * epd_height());
+  }
+  if (blind) {
     waveform = waveformFor(EpdiyLcdRefresh::Full);
     drawMode = drawModeFor(EpdiyLcdRefresh::Full);
     full = true;
@@ -1010,6 +1017,8 @@ void epdiyLcdSuspendAutoClean(const bool suspended) { g_autoCleanSuspended = sus
 void epdiyLcdSetBigCleanGate(bool (*gate)()) { g_bigCleanGate = gate; }
 
 void epdiyLcdCleanNext() { g_cleanNext.store(true); }
+
+void epdiyLcdWhiteFirstNext() { g_whiteFirst.store(true); }
 
 void epdiyLcdDirt(uint32_t* lastWeightPermille, uint32_t* dirtPermille, uint32_t* autoCleans) {
   if (lastWeightPermille) *lastWeightPermille = g_lastWeightPermille;
