@@ -92,7 +92,9 @@ move here as `docs/development/vanquyen-design.md` with the first code commit.
 4. **Combat and the rest:** turn-based fights (the thiên kiếp boss closes the reading trial), bí cảnh,
    đan dược, and the later ideas below: kỳ ngộ at a chapter's end, the lò luyện and pháp bảo.
    - **4a, đan dược and pháp bảo (done):** "Đan dược and pháp bảo (phase 4a)" below.
-   - **4b, combat (done):** "Combat (phase 4b)" below. Bí cảnh, beast jobs and kỳ ngộ are next.
+   - **4b, combat (done):** "Combat (phase 4b)" below.
+   - **4c, bí cảnh, beast jobs and cơ duyên (done):** "Bí cảnh, beast jobs and cơ duyên (phase 4c)"
+     below. Kỳ ngộ at a chapter's end was dropped for a cơ duyên a day.
 5. **X3:** once flash is freed (flash-size-plan.md), with its 52 KB framebuffer and no PSRAM in mind.
 
 ## Reading rhythm (phase 2a)
@@ -406,6 +408,73 @@ At 130% the boss cannot be beaten without a beast, and with one it is close (hal
 Trúc Cơ and Kết Đan). A loss costs a day and the wounds, so a reader may need 2-3 tries. The owner
 chose to keep 130% (2026-12-08): the breakthrough asks for a spirit beast able to fight.
 
+## Bí cảnh, beast jobs and cơ duyên (phase 4c)
+
+Decided with the owner (2026-12-08): bí cảnh and the beast jobs as proposed. Kỳ ngộ at a chapter's
+end was dropped (books without a table of contents give no chapter end to count on) and replaced
+by a **cơ duyên a day**. Built the same day (`lib/VanQuyen/VanQuyenBiCanh.h/.cpp`, the jobs and
+cơ duyên in `VanQuyenGame`).
+
+### Bí cảnh
+
+- **Open from Trúc Cơ.** A page of its own after Bảo khố (Left/Right). Five maps, one per element:
+  Kim Sơn Cốc, Vạn Mộc Lâm, Huyền Thủy Đàm, Xích Diễm Sơn, Hoàng Sa Mạc. One is explored at a time;
+  "Bỏ bí cảnh" (asked twice) gives it up and the map starts over.
+- **The map:** 6 × 8 tiles under fog, from a saved seed (only the seed, the position and the tiles
+  stood on are saved). The start is the top-left corner, the yêu vương the bottom-right one and
+  always shown. A tile shows when stood on or next to one stood on. 12 yêu thú, 7 thảo dược, 5
+  rương, 2 linh tuyền; the rest empty.
+- **Thể lực:** a step costs 2 (1 with a Phong Lang), up to 100 (150 with a Thạch Viên). Reading
+  brings back 1 a verified minute; nothing else does. Saves from before v9 start full.
+- **Tiles:** a yêu thú is a fight (the map's element, its grade from the seed, thu phục allowed; a
+  win or a contract moves onto the tile). Thảo dược: 1-2 herbs of the map's element. Rương: 60%
+  linh thạch (20 + 10 × realm), 25% a Hạ phẩm pháp bảo of the map's element, 15% an egg. Linh
+  tuyền: heals the cultivator and every beast 30%. A fight lost or fled does not move.
+- **Yêu vương:** 110% of the next realm's stats, the map's element (Bạch Hổ Yêu Vương, Thiên Niên
+  Thụ Yêu, Cửu Đầu Thủy Xà, Viêm Ma Bằng, Hoàng Tuyền Cự Hạt). Beaten: 100 linh thạch, 3 yêu đan,
+  a Thượng phẩm pháp bảo of the element, three times a yêu thú's exp; the map closes and counts as
+  conquered.
+- **Screens:** the bí cảnh page shows thể lực and the five maps (or "Vào lại …" and "Bỏ bí cảnh").
+  The map: thể lực and the wound, the grid (the cultivator a white dot on black, fog in gray,
+  marks for yêu thú, herb, chest, spring and the crown of the yêu vương), a legend, the last two
+  things that happened. Left/Right on the front and Up/Down on the side step; a tap on a tile next
+  to the cultivator steps there; Back leaves (the map stays). Fights use the battle screen and
+  return to the map.
+
+Yêu vương odds (`VanQuyenPace --battle`, 200 fights at full health, five maps): on entering a realm
+29-100% (30 min/day) and 38-100% (60 min/day); by the time the realm's trial is passed, 100%. It is
+a goal to come back to, not a wall.
+
+### Beast jobs
+
+A contracted beast (not one in the viện) of the first ten species gives its job:
+
+| Species | Job | Effect |
+|---|---|---|
+| Kim Thử | tầm bảo | chests show through the bí cảnh fog |
+| Phong Lang | tọa kỵ | a bí cảnh step costs 1 thể lực |
+| Băng Giao | linh tuyền | +5% linh khí from reading |
+| Xích Diễm Điểu | đan hỏa | pills succeed more often (as before) |
+| Huyền Quy | thủ phủ | one herb of the book's element each reading day |
+| Ngân Giáp Tê | giáp | hộ thể takes a quarter of the hit, not half |
+| Thanh Lộc | trị liệu | wounds heal 3% a minute, not 2% |
+| Tuyết Hồ | thu phục | +10% to contract a yêu thú |
+| Hỏa Kỳ Lân | luyện khí | the lò luyện forges a pháp bảo every 60 minutes, not 90 |
+| Thạch Viên | sức bền | thể lực up to 150 |
+
+### Cơ duyên
+
+One a reading day (20 verified minutes), waiting until the game opens; every 7th day of the streak
+a big one. Opening the game opens it: thảo dược 50% (2 of a random element, big 4), an egg 20%
+(rolled for the realm, big one grade higher), a pháp bảo 15% (Hạ phẩm, big Trung phẩm), linh
+thạch 15% (30 + 10 × realm, big twice). Hôm nay says "có cơ duyên" while one waits.
+
+- **Save v9** (1,361 B, reads v1-v8): thể lực, the bí cảnh (element + 1, seed, position, the 48
+  tiles stood on), bí cảnh conquered, the cơ duyên waiting.
+
+Pace (`VanQuyenPace`) after the jobs: an hour a day reaches Phi Thăng in 2.8 months (3.0 before:
+Băng Giao's +5%), half an hour in 5.4 months.
+
 ## The card on Hôm nay
 
 Decided with the owner (2026-12-08): the reader learns that something waits in Vạn Quyển from a card
@@ -429,7 +498,8 @@ companion's size; none without the SD card art), the realm, the sub-stage with a
 waits, each part when it holds: "N thú vừa nở" (beasts not seen yet, cleared by OK on the
 hatching screen), "N trứng mới" (eggs found since the game was last opened: the save's `newEggs`,
 cleared when the game opens), "ô ấp trống" (an egg in the bag and a free incubator), and since phase 4a "N pháp bảo mới". Selecting or
-tapping the card opens Vạn Quyển. Nothing shows inside the reader (no popup while reading).
+tapping the card opens Vạn Quyển. Since phase 4b "N yêu thú chờ", since phase 4c "có cơ duyên" (first).
+Nothing shows inside the reader (no popup while reading).
 
 ## Art on the SD card
 
