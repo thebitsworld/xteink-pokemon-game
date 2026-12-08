@@ -28,6 +28,8 @@ void syncFromSettings();
 void suspend(bool suspended);
 // Test builds: change the thresholds until the setting is read again (the reader's next clean, or a restart).
 void setThresholds(uint16_t budgetPermille, uint16_t bigPermille);
+// The sleep screen: its clean pass clears the panel to white first (a black/white flash), then draws the picture.
+void whiteBeforeNextClean();
 // The weight of the last push, the residue since the last clean pass, automatic clean passes since boot.
 void status(uint32_t& lastWeight, uint32_t& dirt, uint32_t& autoCleans, uint16_t& budget, uint16_t& big);
 

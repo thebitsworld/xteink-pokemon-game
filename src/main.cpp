@@ -1365,6 +1365,11 @@ void enterDeepSleep(bool fromTimeout) {
   plus_usb_audio::stopNow();
   bt::stopForSleep();
   [[maybe_unused]] const bool monochromeSleepFrame = activityManager.goToSleep(fromTimeout);
+#if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
+  // The push is synchronous and its rails are already down, but the owner asked for a margin before the standby or the
+  // power-off cuts anything (the card work below takes a while too).
+  delay(1000);
+#endif
   trustedtime::note();
   // Reader exit may already have saved this state. Save after the sleep screen
   // appears, skipping an unchanged snapshot while still retrying failed saves.

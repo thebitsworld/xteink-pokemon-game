@@ -61,6 +61,8 @@ void setThresholds(const uint16_t budgetPermille, const uint16_t bigPermille) {
   freeink::epdiyLcdSetAutoClean(s_budget, s_big);
 }
 
+void whiteBeforeNextClean() { freeink::epdiyLcdWhiteFirstNext(); }
+
 void status(uint32_t& lastWeight, uint32_t& dirt, uint32_t& autoCleans, uint16_t& budget, uint16_t& big) {
   freeink::epdiyLcdDirt(&lastWeight, &dirt, &autoCleans);
   budget = s_budget;
@@ -76,6 +78,7 @@ void begin() {}
 void syncFromSettings() {}
 void suspend(bool) {}
 void setThresholds(uint16_t, uint16_t) {}
+void whiteBeforeNextClean() {}
 void status(uint32_t& lastWeight, uint32_t& dirt, uint32_t& autoCleans, uint16_t& budget, uint16_t& big) {
   lastWeight = dirt = autoCleans = 0;
   budget = big = 0;
