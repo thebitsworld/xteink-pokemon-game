@@ -74,19 +74,51 @@ TEST(BatteryHistory, LevelRiseWhileAsleepIsCharging) {
 
 TEST(BatteryHistory, SummarySinceLastCharge) {
   const std::vector<bh::Sample> v = {
-      s(0, 50, bh::EV_AWAKE, true),     s(300, 60, bh::EV_AWAKE, true),  // charging
-      s(600, 70, bh::EV_AWAKE),          // unplugged by now
-      s(900, 69, bh::EV_AWAKE),         s(1000, 69, bh::EV_SLEEP),
-      s(4600, 67, bh::EV_WAKE),         s(4900, 66, bh::EV_AWAKE),
+      s(0, 80, bh::EV_AWAKE, true),     s(300, 95, bh::EV_AWAKE, true),  // charging
+      s(600, 100, bh::EV_AWAKE),         // unplugged by now
+      s(900, 99, bh::EV_AWAKE),         s(1000, 99, bh::EV_SLEEP),
+      s(4600, 97, bh::EV_WAKE),         s(4900, 96, bh::EV_AWAKE),
   };
   const auto sum = bh::summarize(v.data(), v.size(), T0 + 5000, 600);
   ASSERT_TRUE(sum.fromCharge);
   EXPECT_FALSE(sum.chargingNow);
   EXPECT_EQ(sum.sinceT, T0 + 600);
-  EXPECT_EQ(sum.socSince, 70);
+  EXPECT_EQ(sum.socSince, 100);
   EXPECT_EQ(sum.on, 300u + 100u + 300u + 100u);
   EXPECT_EQ(sum.standby, 3600u);
   EXPECT_EQ(sum.off, 0u);
+  EXPECT_EQ(sum.socUsed, 4u);
+  EXPECT_EQ(sum.mahUsed, 4u * 18u);
+}
+
+// A top-up that stops short of full does not start a new cycle: the totals run from the last full charge, and the
+// level the top-up added is not counted as used.
+TEST(BatteryHistory, PartialChargeKeepsTheCycle) {
+  const std::vector<bh::Sample> v = {
+      s(0, 99, bh::EV_AWAKE, true), s(300, 100, bh::EV_AWAKE),  // full, unplugged
+      s(600, 80, bh::EV_AWAKE),                                 // 20% used
+      s(900, 80, bh::EV_AWAKE, true), s(1200, 90, bh::EV_AWAKE),  // topped up to 90
+      s(1500, 85, bh::EV_AWAKE),                                // 5% more
+  };
+  const auto sum = bh::summarize(v.data(), v.size(), T0 + 1500, 600);
+  ASSERT_TRUE(sum.fromCharge);
+  EXPECT_EQ(sum.sinceT, T0 + 300);
+  EXPECT_EQ(sum.socUsed, 25u);
+  EXPECT_EQ(sum.on, 300u + 300u + 300u);
+}
+
+// Charging now: the cycle that the charge ends is the one shown, not the charge itself.
+TEST(BatteryHistory, ChargingNowShowsTheCycleItEnds) {
+  const std::vector<bh::Sample> v = {
+      s(0, 99, bh::EV_AWAKE, true), s(300, 100, bh::EV_AWAKE),
+      s(3900, 40, bh::EV_AWAKE),
+      s(4200, 45, bh::EV_AWAKE, true), s(4500, 97, bh::EV_AWAKE, true),  // plugged in, nearly full
+  };
+  const auto sum = bh::summarize(v.data(), v.size(), T0 + 4500, 600);
+  ASSERT_TRUE(sum.fromCharge);
+  EXPECT_TRUE(sum.chargingNow);
+  EXPECT_EQ(sum.sinceT, T0 + 300);
+  EXPECT_EQ(sum.socUsed, 60u);
 }
 
 TEST(BatteryHistory, SummaryWithoutChargeStartsAtFirstSample) {
