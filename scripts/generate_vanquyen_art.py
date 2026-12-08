@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Build the Vạn Quyển SD-card art from the game's art in the inkdex repo.
+
+The art is drawn and converted in inkdex (tools/game_img.py writes .ixi files
+per device: 2-bit for still screens, 1-bit for fast refresh). This script turns
+those into the 2-bit BMPs the firmware draws, under <out>/vanquyen/:
+
+  dong-phu-<width>.bmp   Động phủ: the top of the cave background with the
+                         cultivator meditating on the platform, already
+                         composited (the renderer leaves white pixels
+                         transparent, so a sprite cannot cover the background
+                         on the device)
+
+<width> is the portrait screen width: 480 (X4 Pro, X4) and 528 (X3). The
+firmware picks the file matching its screen, and falls back to the text-only
+Động phủ when it is missing.
+
+Usage:
+  python3 scripts/generate_vanquyen_art.py --build ../inkdex/assets/game/build --out vanquyen-art-output
+
+Copy <out>/vanquyen/ to the root of the SD card (or fs_/ for the simulator).
+"""
+
+import argparse
+import os
+import struct
+import sys
+import zlib
+
+# (folder prefix in the inkdex build, portrait width, portrait height)
+DEVICES = (("x4pro", 480, 800), ("x3", 528, 792))
+# Share of the screen height the art takes on Động phủ (the rest is the panel).
+ART_SHARE = 0.6
+# Background rows skipped above the art: the cave mouth starts a little lower.
+BG_TOP = 40
+
+
+def read_ixi(path):
+    """Returns (width, height, bpp, pixels as rows of 0..max, mask rows or None)."""
+    with open(path, "rb") as f:
+        data = f.read()
+    if data[:4] != b"IXI1":
+        sys.exit(f"{path}: not an .ixi file")
+    width, height, bpp, flags = struct.unpack_from("<HHBB", data, 4)
+    (crc,) = struct.unpack_from("<I", data, 12)
+    if zlib.crc32(data[16:]) & 0xFFFFFFFF != crc:
+        sys.exit(f"{path}: CRC mismatch")
+    row_bytes = (width * bpp + 7) // 8
+    top = (1 << bpp) - 1
+    pixels = []
+    for y in range(height):
+        row = data[16 + y * row_bytes:16 + (y + 1) * row_bytes]
+        pixels.append([(row[(x * bpp) // 8] >> (8 - bpp - (x * bpp) % 8)) & top for x in range(width)])
+    mask = None
+    if flags & 1:
+        mask_bytes = (width + 7) // 8
+        base = 16 + row_bytes * height
+        mask = []
+        for y in range(height):
+            row = data[base + y * mask_bytes:base + (y + 1) * mask_bytes]
+            mask.append([(row[x // 8] >> (7 - x % 8)) & 1 for x in range(width)])
+    return width, height, bpp, pixels, mask
+
+
+def write_bmp2(path, rows):
+    """2-bit BMP, palette black, dark gray, light gray, white (index 3 = white)."""
+    height = len(rows)
+    width = len(rows[0])
+    stride = ((width * 2 + 31) // 32) * 4
+    palette = b"".join(struct.pack("<BBBB", v, v, v, 0) for v in (0, 85, 170, 255))
+    offset = 14 + 40 + len(palette)
+    body = bytearray()
+    for row in reversed(rows):  # bottom-up
+        line = bytearray(stride)
+        for x, v in enumerate(row):
+            line[x // 4] |= (v & 3) << (6 - (x % 4) * 2)
+        body += line
+    header = struct.pack("<2sIHHI", b"BM", offset + len(body), 0, 0, offset)
+    info = struct.pack("<IiiHHIIiiII", 40, width, height, 1, 2, 0, len(body), 2835, 2835, 4, 4)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(header + info + palette + body)
+
+
+def dong_phu(build, device, width, height):
+    bg_w, bg_h, bpp, bg, _ = read_ixi(os.path.join(build, "dong-phu", f"{device}-portrait-2bit.ixi"))
+    if bpp != 2 or bg_w != width or bg_h != height:
+        sys.exit(f"dong-phu {device}: expected a 2-bit {width}x{height} background")
+    sp_w, sp_h, sp_bpp, sprite, mask = read_ixi(os.path.join(build, "tusi-thien", f"{device}-2bit.ixi"))
+    if sp_bpp != 2 or mask is None:
+        sys.exit(f"tusi-thien {device}: expected a 2-bit sprite with a mask")
+    art_h = int(height * ART_SHARE)
+    rows = [list(bg[BG_TOP + y]) for y in range(art_h)]
+    # The cultivator sits on the platform, its base a little above the art's bottom.
+    left = (width - sp_w) // 2
+    top = art_h - sp_h - 12
+    for y in range(sp_h):
+        for x in range(sp_w):
+            if mask[y][x] and 0 <= top + y < art_h:
+                rows[top + y][left + x] = sprite[y][x]
+    return rows
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--build", required=True, help="inkdex assets/game/build folder")
+    parser.add_argument("--out", required=True, help="output folder; vanquyen/ is created inside")
+    args = parser.parse_args()
+    for device, width, height in DEVICES:
+        path = os.path.join(args.out, "vanquyen", f"dong-phu-{width}.bmp")
+        write_bmp2(path, dong_phu(args.build, device, width, height))
+        print(f"wrote {path}")
+
+
+if __name__ == "__main__":
+    main()

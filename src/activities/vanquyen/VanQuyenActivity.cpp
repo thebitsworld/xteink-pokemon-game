@@ -2,19 +2,28 @@
 
 #include "VanQuyenActivity.h"
 
+#include <Bitmap.h>
 #include <GfxRenderer.h>
+#include <HalStorage.h>
 #include <I18n.h>
+#include <ImageToneProfile.h>
+#include <Logging.h>
 
 #include <algorithm>
 #include <cstdio>
 
 #include "MappedInputManager.h"
+#include "activities/util/ImageViewerGrayscale.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "vanquyen/VanQuyenService.h"
 
 namespace {
+
+constexpr int GAP = 14;
+// The panel under the art keeps at least this many rows for the figures.
+constexpr int MIN_PANEL_HEIGHT = 200;
 
 // "1.234.567": Vietnamese digit grouping, also fine for English readers.
 void formatNumber(const uint32_t value, char* out, const size_t size) {
@@ -30,18 +39,38 @@ void formatNumber(const uint32_t value, char* out, const size_t size) {
 
 void drawBar(const GfxRenderer& renderer, const int x, const int y, const int width, const int height,
              const uint32_t value, const uint32_t total) {
+  renderer.fillRect(x, y, width, height, false);
   renderer.drawRect(x, y, width, height, true);
   if (total == 0) return;
   const uint64_t filled = static_cast<uint64_t>(width - 4) * std::min(value, total) / total;
   if (filled > 0) renderer.fillRect(x + 2, y + 2, static_cast<int>(filled), height - 4, true);
 }
 
+// The Động phủ art for this screen, or false (landscape, or not on the SD card).
+// See scripts/generate_vanquyen_art.py.
+bool caveArtPath(const GfxRenderer& renderer, char* out, const size_t size) {
+  if (renderer.getScreenWidth() >= renderer.getScreenHeight()) return false;
+  std::snprintf(out, size, "/vanquyen/dong-phu-%d.bmp", renderer.getScreenWidth());
+  return Storage.exists(out);
+}
+
 }  // namespace
 
 void VanQuyenActivity::onEnter() {
   Activity::onEnter();
+  page_ = Page::Cave;
   reload();
   requestUpdate();
+}
+
+void VanQuyenActivity::onExit() {
+  Activity::onExit();
+  // Clear the gray art so the next screen does not keep its ghost.
+  if (artShown_) {
+    renderer.clearScreen();
+    renderer.displayBuffer(HalDisplay::HALF_REFRESH);
+    artShown_ = false;
+  }
 }
 
 void VanQuyenActivity::reload() {
@@ -58,7 +87,15 @@ void VanQuyenActivity::loop() {
     finish();
     return;
   }
-  const bool confirm = mappedInput.wasReleased(MappedInputManager::Button::Confirm) || mappedInput.wasScreenTapped(x, y);
+  char path[48];
+  if (caveArtPath(renderer, path, sizeof(path)) && (mappedInput.wasReleased(MappedInputManager::Button::Left) ||
+                                                    mappedInput.wasReleased(MappedInputManager::Button::Right))) {
+    page_ = page_ == Page::Cave ? Page::Details : Page::Cave;
+    requestUpdate();
+    return;
+  }
+  const bool confirm =
+      mappedInput.wasReleased(MappedInputManager::Button::Confirm) || mappedInput.wasScreenTapped(x, y);
   if (!confirm) return;
   if (!message_.empty()) {
     message_.clear();
@@ -70,6 +107,7 @@ void VanQuyenActivity::loop() {
       char text[160];
       std::snprintf(text, sizeof(text), tr(STR_VQ_BREAK_DONE), vanquyen::realmName(state_.realm));
       message_ = text;
+      page_ = Page::Cave;
     } else {
       error_ = true;
     }
@@ -90,146 +128,296 @@ int VanQuyenActivity::drawLines(const int fontId, const int x, const int y, cons
   return lineY - y;
 }
 
-void VanQuyenActivity::render(RenderLock&&) {
-  renderer.clearScreen();
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-
-  const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, header, tr(STR_VANQUYEN), false);
-  } else {
-    GUI.drawHeader(renderer, header, tr(STR_VANQUYEN), nullptr);
-  }
-
-  const int x = safe.x + 20;
-  const int width = safe.width - 40;
-  int y = TouchHeaderBackButton::contentTop(renderer, mappedInput) + metrics.verticalSpacing + 8;
-  const int gap = 14;
+// Realm and stage, linh khí, the bar to the next stage; the full form adds the
+// quyển and reading-time line.
+int VanQuyenActivity::drawStage(const int x, const int top, const int width, const bool compact) {
+  int y = top;
   char line[192];
   char number[24];
   char number2[24];
+  char stage[32];
+  vanquyen::subStageName(state_.realm, vanquyen::subStage(state_), stage, sizeof(stage));
+  std::snprintf(line, sizeof(line), stage[0] ? "%s · %s" : "%s", vanquyen::realmName(state_.realm), stage);
+  renderer.drawText(LEXENDDECA_16_FONT_ID, x, y, line, true, EpdFontFamily::BOLD);
+  y += renderer.getLineHeight(LEXENDDECA_16_FONT_ID) + (compact ? 6 : GAP);
 
+  formatNumber(state_.linhKhi, number, sizeof(number));
+  std::snprintf(line, sizeof(line), "%s: %s", tr(STR_VQ_LINH_KHI), number);
+  renderer.drawText(UI_12_FONT_ID, x, y, line, true, EpdFontFamily::BOLD);
+  const bool hasNext = state_.realm < vanquyen::LAST_REALM;
+  const uint32_t size = hasNext ? vanquyen::subStageSize(state_.realm) : 0;
+  const uint32_t done = hasNext ? std::min(vanquyen::subStageProgress(state_), size) : 0;
+  formatNumber(done, number, sizeof(number));
+  formatNumber(size, number2, sizeof(number2));
+  if (compact) {
+    if (hasNext) {
+      std::snprintf(line, sizeof(line), "%s / %s", number, number2);
+      const int textWidth = renderer.getTextWidth(SMALL_FONT_ID, line);
+      renderer.drawText(SMALL_FONT_ID, x + width - textWidth, y + 2, line, true);
+    }
+    y += renderer.getLineHeight(UI_12_FONT_ID) + 2;
+  } else {
+    y += renderer.getLineHeight(UI_12_FONT_ID) + 6;
+    if (hasNext) {
+      std::snprintf(line, sizeof(line), "%s: %s / %s", tr(STR_VQ_NEXT_STAGE), number, number2);
+      renderer.drawText(SMALL_FONT_ID, x, y, line, true);
+      y += renderer.getLineHeight(SMALL_FONT_ID) + 4;
+    }
+  }
+  if (hasNext) {
+    const int barHeight = compact ? 12 : 16;
+    drawBar(renderer, x, y, width, barHeight, done, size);
+    y += barHeight + (compact ? 8 : GAP);
+  }
+  if (!compact) {
+    std::snprintf(line, sizeof(line), "%s: %u · %s: %luh%02lu", tr(STR_VQ_BOOKS_DONE),
+                  static_cast<unsigned>(state_.booksFinished), tr(STR_VQ_READ_MINUTES),
+                  static_cast<unsigned long>(state_.lifetimeMinutes / 60),
+                  static_cast<unsigned long>(state_.lifetimeMinutes % 60));
+    y += drawLines(SMALL_FONT_ID, x, y, width, line, 2) + GAP - 3;
+  }
+  return y - top;
+}
+
+// Streak, bùa, weekly challenge, rằm / mùng một.
+int VanQuyenActivity::drawRhythm(const int x, const int top, const int width) {
+  int y = top;
+  char line[192];
+  const int small = renderer.getLineHeight(SMALL_FONT_ID) + 3;
+  const uint32_t today = vanquyen::VanQuyenService::localDay();
+  if (today == 0) return drawLines(SMALL_FONT_ID, x, y, width, tr(STR_VQ_NO_CLOCK), 2);
+  // A streak whose missed days the bùa cannot cover is already over.
+  const uint32_t missed = state_.lastReadingDay == 0 || today <= state_.lastReadingDay + 1
+                              ? 0
+                              : today - std::max(state_.lastReadingDay, state_.coveredThrough) - 1;
+  const unsigned streak = missed > state_.bua ? 0U : state_.streak;
+  std::snprintf(line, sizeof(line), tr(STR_VQ_STREAK_BUA), streak, static_cast<unsigned>(state_.bua),
+                static_cast<unsigned>(vanquyen::MAX_BUA));
+  renderer.drawText(SMALL_FONT_ID, x, y, line, true);
+  y += small;
+  const unsigned weekDays = state_.week == vanquyen::weekOf(today) ? state_.weekDays : 0U;
+  std::snprintf(line, sizeof(line), tr(STR_VQ_WEEKLY), std::min(weekDays, 5U),
+                static_cast<unsigned>(vanquyen::WEEKLY_DAYS));
+  renderer.drawText(SMALL_FONT_ID, x, y, line, true,
+                    weekDays >= vanquyen::WEEKLY_DAYS ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR);
+  y += small;
+  const int lunar = vanquyen::VanQuyenService::lunarDayOf(today);
+  if (lunar == 1 || lunar == 15) {
+    renderer.drawText(SMALL_FONT_ID, x, y, lunar == 1 ? tr(STR_VQ_LUNAR_FIRST) : tr(STR_VQ_LUNAR_FULL), true,
+                      EpdFontFamily::BOLD);
+    y += small;
+  }
+  return y - top;
+}
+
+// Linh căn: one bar per element, scaled to the strongest.
+int VanQuyenActivity::drawRoots(const int x, const int top, const int width) {
+  int y = top;
+  renderer.drawText(UI_12_FONT_ID, x, y, tr(STR_VQ_ROOTS), true, EpdFontFamily::BOLD);
+  y += renderer.getLineHeight(UI_12_FONT_ID) + 4;
+  uint32_t strongest = 0;
+  for (const uint32_t v : state_.rootLinhKhi) strongest = std::max(strongest, v);
+  const int labelWidth = 70;
+  for (uint8_t e = 0; e < vanquyen::ELEMENT_COUNT; ++e) {
+    renderer.drawText(SMALL_FONT_ID, x, y, vanquyen::elementName(static_cast<vanquyen::Element>(e)), true);
+    drawBar(renderer, x + labelWidth, y + 2, width - labelWidth, 12, state_.rootLinhKhi[e], strongest);
+    y += renderer.getLineHeight(SMALL_FONT_ID) + 2;
+  }
+  return y - top;
+}
+
+// The công pháp of the book read last (this boot); nothing before a book was opened.
+int VanQuyenActivity::drawCongPhap(const int x, const int top, const int width) {
+  const auto& service = vanquyen::deviceVanQuyenService();
+  if (service.lastBookHash() == 0 || service.lastBookTitle().empty()) return 0;
+  char line[192];
+  std::snprintf(line, sizeof(line), tr(STR_VQ_CONG_PHAP), service.lastBookTitle().c_str(),
+                static_cast<unsigned>(vanquyen::congPhapTang(state_, service.lastBookHash())));
+  return drawLines(SMALL_FONT_ID, x, top, width, line, 1);
+}
+
+// What comes next: no save yet, the peak, the trial, the breakthrough, or what it needs.
+int VanQuyenActivity::drawGoal(const int x, const int top, const int width, const int maxLines, const int fontId) {
+  char line[192];
+  char number[24];
+  if (!message_.empty()) return drawLines(fontId, x, top, width, message_.c_str(), maxLines, true);
+  if (fresh_) return drawLines(fontId, x, top, width, tr(STR_VQ_NO_SAVE), maxLines);
+  if (state_.realm >= vanquyen::LAST_REALM) return drawLines(fontId, x, top, width, tr(STR_VQ_PEAK), maxLines);
+  if (vanquyen::canBreakthrough(state_)) {
+    std::snprintf(line, sizeof(line), tr(STR_VQ_TRIAL_DONE), vanquyen::realmName(state_.realm + 1));
+    return drawLines(fontId, x, top, width, line, maxLines, true);
+  }
+  if (vanquyen::trialOpen(state_)) {
+    // Thiên kiếp: the reading trial runs.
+    const auto& trial = vanquyen::trialFor(state_.realm + 1);
+    const uint32_t today = vanquyen::VanQuyenService::localDay();
+    const unsigned minutesToday = today != 0 && state_.dayIndex == today ? state_.minutesToday : 0U;
+    std::snprintf(line, sizeof(line), tr(STR_VQ_TRIAL), vanquyen::realmName(state_.realm + 1),
+                  static_cast<unsigned>(trial.minutesPerDay), static_cast<unsigned>(state_.trialDays),
+                  static_cast<unsigned>(trial.days), minutesToday);
+    int y = top + drawLines(fontId, x, top, width, line, maxLines, true) + 4;
+    drawBar(renderer, x, y, width, 14, state_.trialDays, trial.days);
+    return y + 14 - top;
+  }
+  const auto& next = vanquyen::realmInfo(state_.realm + 1);
+  formatNumber(next.threshold, number, sizeof(number));
+  // The threshold goes in as grouped text: its "%u" becomes the digits.
+  std::string text = tr(STR_VQ_BREAK_NEEDS);
+  const size_t first = text.find("%u");
+  if (first != std::string::npos) text.replace(first, 2, number);
+  std::snprintf(line, sizeof(line), text.c_str(), vanquyen::realmName(state_.realm + 1),
+                static_cast<unsigned>(next.booksNeeded));
+  return drawLines(fontId, x, top, width, line, maxLines);
+}
+
+void VanQuyenActivity::drawHeader(const char* title) {
+  const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
+  renderer.fillRect(header.x, header.y, header.width, header.height, false);
+  if (mappedInput.hasTouchHardware()) {
+    TouchHeaderBackButton::draw(renderer, header, title, false);
+  } else {
+    GUI.drawHeader(renderer, header, title, nullptr);
+  }
+}
+
+void VanQuyenActivity::drawHints() {
+  const bool canBreak = !error_ && message_.empty() && vanquyen::canBreakthrough(state_);
+  const char* confirmLabel = !message_.empty() ? tr(STR_OK) : canBreak ? tr(STR_VQ_BREAKTHROUGH) : "";
+  const char* pageLabel = !artShown_ ? "" : page_ == Page::Cave ? tr(STR_VQ_PAGE_DETAILS) : tr(STR_VQ_PAGE_CAVE);
+  const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), confirmLabel, pageLabel, "");
+  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
+}
+
+// One page with everything: no art on the SD card, or landscape.
+void VanQuyenActivity::renderText(const bool clearGray) {
+  renderer.clearScreen();
+  drawHeader(tr(STR_VANQUYEN));
+  const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+  const int x = safe.x + 20;
+  const int width = safe.width - 40;
+  int y = TouchHeaderBackButton::contentTop(renderer, mappedInput) +
+          UITheme::getInstance().getMetrics().verticalSpacing + 8;
   if (error_) {
     drawLines(UI_12_FONT_ID, x, y, width, tr(STR_VQ_SAVE_ERROR), 4);
   } else if (!message_.empty()) {
     drawLines(UI_12_FONT_ID, x, y, width, message_.c_str(), 4, true);
   } else {
-    // Realm and stage, e.g. "Luyện Khí · Tầng 3".
-    char stage[32];
-    vanquyen::subStageName(state_.realm, vanquyen::subStage(state_), stage, sizeof(stage));
-    std::snprintf(line, sizeof(line), stage[0] ? "%s · %s" : "%s", vanquyen::realmName(state_.realm), stage);
-    renderer.drawText(LEXENDDECA_16_FONT_ID, x, y, line, true, EpdFontFamily::BOLD);
-    y += renderer.getLineHeight(LEXENDDECA_16_FONT_ID) + gap;
+    y += drawStage(x, y, width, false);
+    y += drawRhythm(x, y, width);
+    y += drawCongPhap(x, y, width) + GAP - 3;
+    y += drawRoots(x, y, width) + GAP;
+    drawGoal(x, y, width, 3, UI_12_FONT_ID);
+  }
+  drawHints();
+  renderer.displayBuffer(clearGray ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
+}
 
-    formatNumber(state_.linhKhi, number, sizeof(number));
-    std::snprintf(line, sizeof(line), "%s: %s", tr(STR_VQ_LINH_KHI), number);
-    renderer.drawText(UI_12_FONT_ID, x, y, line, true, EpdFontFamily::BOLD);
-    y += renderer.getLineHeight(UI_12_FONT_ID) + 6;
+// Tu luyện: the reading rhythm, linh căn and công pháp, beside the cave page.
+void VanQuyenActivity::renderDetails() {
+  renderer.clearScreen();
+  drawHeader(tr(STR_VQ_PAGE_DETAILS));
+  const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+  const int x = safe.x + 20;
+  const int width = safe.width - 40;
+  int y = TouchHeaderBackButton::contentTop(renderer, mappedInput) +
+          UITheme::getInstance().getMetrics().verticalSpacing + 8;
+  char line[96];
+  renderer.drawText(UI_12_FONT_ID, x, y, tr(STR_VQ_RHYTHM), true, EpdFontFamily::BOLD);
+  y += renderer.getLineHeight(UI_12_FONT_ID) + 4;
+  y += drawRhythm(x, y, width);
+  std::snprintf(line, sizeof(line), "%s: %u · %s: %luh%02lu", tr(STR_VQ_BOOKS_DONE),
+                static_cast<unsigned>(state_.booksFinished), tr(STR_VQ_READ_MINUTES),
+                static_cast<unsigned long>(state_.lifetimeMinutes / 60),
+                static_cast<unsigned long>(state_.lifetimeMinutes % 60));
+  y += drawLines(SMALL_FONT_ID, x, y, width, line, 2) + GAP;
+  y += drawRoots(x, y, width) + GAP;
+  renderer.drawText(UI_12_FONT_ID, x, y, tr(STR_VQ_CONG_PHAP_TITLE), true, EpdFontFamily::BOLD);
+  y += renderer.getLineHeight(UI_12_FONT_ID) + 4;
+  y += drawCongPhap(x, y, width);
+  unsigned mastered = 0;
+  for (const auto& c : state_.congPhap) {
+    if (c.bookHash != 0 && c.tang >= vanquyen::CONG_PHAP_TANG) ++mastered;
+  }
+  std::snprintf(line, sizeof(line), tr(STR_VQ_CONG_PHAP_MASTERED), mastered);
+  renderer.drawText(SMALL_FONT_ID, x, y, line, true);
+  drawHints();
+  renderer.displayBuffer(artShown_ ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
+  artShown_ = true;  // still the art's pages: Left/Right goes back to the cave
+}
 
-    if (state_.realm < vanquyen::LAST_REALM) {
-      const uint32_t size = vanquyen::subStageSize(state_.realm);
-      const uint32_t done = std::min(vanquyen::subStageProgress(state_), size);
-      formatNumber(done, number, sizeof(number));
-      formatNumber(size, number2, sizeof(number2));
-      std::snprintf(line, sizeof(line), "%s: %s / %s", tr(STR_VQ_NEXT_STAGE), number, number2);
-      renderer.drawText(SMALL_FONT_ID, x, y, line, true);
-      y += renderer.getLineHeight(SMALL_FONT_ID) + 4;
-      drawBar(renderer, x, y, width, 16, done, size);
-      y += 16 + gap;
-    }
+// Động phủ: the cave in 4-level gray, the main figures in a panel under it.
+bool VanQuyenActivity::renderCave(const char* artPath) {
+  const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
+  const int artTop = header.y + header.height;
+  const int screenWidth = renderer.getScreenWidth();
+  const int panelBottom = renderer.getScreenHeight() - UITheme::getInstance().getMetrics().buttonHintsHeight - 4;
+  const int artHeight = std::max(0, panelBottom - artTop - MIN_PANEL_HEIGHT);
+  const int x = 16;
+  const int width = screenWidth - 32;
+  artShown_ = true;
 
-    const int small = renderer.getLineHeight(SMALL_FONT_ID) + 3;
-    std::snprintf(line, sizeof(line), "%s: %u · %s: %luh%02lu", tr(STR_VQ_BOOKS_DONE),
-                  static_cast<unsigned>(state_.booksFinished), tr(STR_VQ_READ_MINUTES),
-                  static_cast<unsigned long>(state_.lifetimeMinutes / 60),
-                  static_cast<unsigned long>(state_.lifetimeMinutes % 60));
-    y += drawLines(SMALL_FONT_ID, x, y, width, line, 2) + gap - 3;
-
-    // Reading rhythm: streak, bùa, weekly challenge, rằm / mùng một, công pháp.
-    const uint32_t today = vanquyen::VanQuyenService::localDay();
-    if (today == 0) {
-      y += drawLines(SMALL_FONT_ID, x, y, width, tr(STR_VQ_NO_CLOCK), 2);
-    } else {
-      // A streak whose missed days the bùa cannot cover is already over.
-      const uint32_t missed = state_.lastReadingDay == 0 || today <= state_.lastReadingDay + 1
-                               ? 0
-                               : today - std::max(state_.lastReadingDay, state_.coveredThrough) - 1;
-      const unsigned streak = missed > state_.bua ? 0U : state_.streak;
-      std::snprintf(line, sizeof(line), tr(STR_VQ_STREAK_BUA), streak, static_cast<unsigned>(state_.bua),
-                    static_cast<unsigned>(vanquyen::MAX_BUA));
-      renderer.drawText(SMALL_FONT_ID, x, y, line, true);
-      y += small;
-      const unsigned weekDays = state_.week == vanquyen::weekOf(today) ? state_.weekDays : 0U;
-      std::snprintf(line, sizeof(line), tr(STR_VQ_WEEKLY), std::min(weekDays, 5U),
-                    static_cast<unsigned>(vanquyen::WEEKLY_DAYS));
-      renderer.drawText(SMALL_FONT_ID, x, y, line, true, weekDays >= vanquyen::WEEKLY_DAYS ? EpdFontFamily::BOLD
-                                                                                             : EpdFontFamily::REGULAR);
-      y += small;
-      const int lunar = vanquyen::VanQuyenService::lunarDayOf(today);
-      if (lunar == 1 || lunar == 15) {
-        renderer.drawText(SMALL_FONT_ID, x, y, lunar == 1 ? tr(STR_VQ_LUNAR_FIRST) : tr(STR_VQ_LUNAR_FULL), true,
-                          EpdFontFamily::BOLD);
-        y += small;
+  int panelTop = artTop + artHeight;
+  const auto drawFrame = [&](bool /*grayscale*/, const bool completeFrame) {
+    FsFile file;
+    if (!Storage.openFileForRead("VQART", artPath, file)) return false;
+    Bitmap bitmap(file, true, imageToneProfile(renderer.supportsAbsoluteGrayscale()));
+    bool ok = bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.getHeight() > 0;
+    if (ok) {
+      // The art is made to fit (scripts/generate_vanquyen_art.py); a taller one is
+      // trimmed evenly at the top and bottom rather than scaled.
+      const int shown = std::min(bitmap.getHeight(), artHeight);
+      const float cropY = 1.0f - static_cast<float>(shown) / static_cast<float>(bitmap.getHeight());
+      const int left = std::max(0, (screenWidth - bitmap.getWidth()) / 2);
+      panelTop = artTop + shown;
+      ok = renderer.drawBitmap(bitmap, left, artTop, 0, 0, 0.0f, cropY);
+      if (ok && renderer.getRenderMode() == GfxRenderer::BW) {
+        renderer.preserveImagePolarity(left, artTop, std::min(bitmap.getWidth(), screenWidth), shown);
       }
     }
-    const auto& service = vanquyen::deviceVanQuyenService();
-    if (service.lastBookHash() != 0 && !service.lastBookTitle().empty()) {
-      std::snprintf(line, sizeof(line), tr(STR_VQ_CONG_PHAP), service.lastBookTitle().c_str(),
-                    static_cast<unsigned>(vanquyen::congPhapTang(state_, service.lastBookHash())));
-      y += drawLines(SMALL_FONT_ID, x, y, width, line, 1);
-    }
-    y += gap - 3;
-
-    // Linh căn: one bar per element, scaled to the strongest.
-    renderer.drawText(UI_12_FONT_ID, x, y, tr(STR_VQ_ROOTS), true, EpdFontFamily::BOLD);
-    y += renderer.getLineHeight(UI_12_FONT_ID) + 4;
-    uint32_t strongest = 0;
-    for (const uint32_t v : state_.rootLinhKhi) strongest = std::max(strongest, v);
-    const int labelWidth = 70;
-    for (uint8_t e = 0; e < vanquyen::ELEMENT_COUNT; ++e) {
-      renderer.drawText(SMALL_FONT_ID, x, y, vanquyen::elementName(static_cast<vanquyen::Element>(e)), true);
-      drawBar(renderer, x + labelWidth, y + 2, width - labelWidth, 12, state_.rootLinhKhi[e], strongest);
-      y += renderer.getLineHeight(SMALL_FONT_ID) + 2;
-    }
-    y += gap;
-
-    if (fresh_) {
-      drawLines(UI_12_FONT_ID, x, y, width, tr(STR_VQ_NO_SAVE), 3);
-    } else if (state_.realm >= vanquyen::LAST_REALM) {
-      drawLines(UI_12_FONT_ID, x, y, width, tr(STR_VQ_PEAK), 3);
-    } else if (vanquyen::canBreakthrough(state_)) {
-      std::snprintf(line, sizeof(line), tr(STR_VQ_TRIAL_DONE), vanquyen::realmName(state_.realm + 1));
-      drawLines(UI_12_FONT_ID, x, y, width, line, 3, true);
-    } else if (vanquyen::trialOpen(state_)) {
-      // Thiên kiếp: the reading trial runs.
-      const auto& trial = vanquyen::trialFor(state_.realm + 1);
-      const uint32_t today = vanquyen::VanQuyenService::localDay();
-      const unsigned minutesToday = today != 0 && state_.dayIndex == today ? state_.minutesToday : 0U;
-      std::snprintf(line, sizeof(line), tr(STR_VQ_TRIAL), vanquyen::realmName(state_.realm + 1),
-                    static_cast<unsigned>(trial.minutesPerDay), static_cast<unsigned>(state_.trialDays),
-                    static_cast<unsigned>(trial.days), minutesToday);
-      y += drawLines(UI_12_FONT_ID, x, y, width, line, 3, true) + 4;
-      drawBar(renderer, x, y, width, 16, state_.trialDays, trial.days);
+    file.close();
+    if (!ok) return false;
+    if (!completeFrame) return true;
+    // Panel and chrome: drawn on the B/W page (and the planes when the panel is absolute).
+    renderer.fillRect(0, panelTop, screenWidth, renderer.getScreenHeight() - panelTop, false);
+    renderer.drawLine(0, panelTop, screenWidth, panelTop, 2, true);
+    drawHeader(tr(STR_VANQUYEN));
+    int y = panelTop + 8;
+    if (error_) {
+      drawLines(UI_12_FONT_ID, x, y, width, tr(STR_VQ_SAVE_ERROR), 4);
+    } else if (!message_.empty()) {
+      drawLines(UI_12_FONT_ID, x, y, width, message_.c_str(), 4, true);
     } else {
-      const auto& next = vanquyen::realmInfo(state_.realm + 1);
-      formatNumber(next.threshold, number, sizeof(number));
-      // The threshold goes in as grouped text: its "%u" becomes the digits.
-      std::string text = tr(STR_VQ_BREAK_NEEDS);
-      const size_t first = text.find("%u");
-      if (first != std::string::npos) text.replace(first, 2, number);
-      std::snprintf(line, sizeof(line), text.c_str(), vanquyen::realmName(state_.realm + 1),
-                    static_cast<unsigned>(next.booksNeeded));
-      drawLines(UI_12_FONT_ID, x, y, width, line, 3);
+      y += drawStage(x, y, width, true);
+      char line[96];
+      std::snprintf(line, sizeof(line), "%s: %u", tr(STR_VQ_BOOKS_DONE), static_cast<unsigned>(state_.booksFinished));
+      renderer.drawText(SMALL_FONT_ID, x, y, line, true);
+      y += renderer.getLineHeight(SMALL_FONT_ID) + 2;
+      const int congPhap = drawCongPhap(x, y, width);
+      y += congPhap + (congPhap > 0 ? 6 : 4);
+      drawGoal(x, y, width, 3, SMALL_FONT_ID);
     }
+    drawHints();
+    return true;
+  };
+  if (!renderImageViewerGrayscale(renderer, drawFrame)) {
+    LOG_ERR("VQART", "Could not draw %s", artPath);
+    renderer.setRenderMode(GfxRenderer::BW);
+    return false;
   }
+  return true;
+}
 
-  const bool canBreak = !error_ && message_.empty() && vanquyen::canBreakthrough(state_);
-  const char* confirmLabel = !message_.empty() ? tr(STR_OK) : canBreak ? tr(STR_VQ_BREAKTHROUGH) : "";
-  const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), confirmLabel, "", "");
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
-
-  renderer.displayBuffer();
+void VanQuyenActivity::render(RenderLock&&) {
+  char path[48];
+  const bool art = caveArtPath(renderer, path, sizeof(path));
+  if (art && page_ == Page::Details) {
+    renderDetails();
+    return;
+  }
+  if (art && renderCave(path)) return;
+  const bool clearGray = artShown_;  // leaving the gray art for the text page
+  artShown_ = false;
+  renderText(clearGray);
 }
 
 #endif
