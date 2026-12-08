@@ -28,6 +28,10 @@ thresholds re-balanced for the draw. pokemon-x4-pro 95.1% (+~15 KB), pokemon-x4-
 mệnh on the sleep screen; pokemon-x4-pro 95.2%.
 The branch took main in (2026-12-08, the tabbed Home with Hôm nay); Vạn Quyển then got its card on
 Hôm nay ("The card on Hôm nay" below), save v6 (reads v1-v5). pokemon-x4-pro 92.3% (6,050,692 of 6,553,600 B).
+Phase 4a (đan dược and pháp bảo) built in the simulator (2026-12-08): thảo dược from reading, the đan
+phòng with five pills, the lò luyện and 30 pháp bảo with slots and a linh khí bonus, a Bảo khố page,
+"N pháp bảo mới" on the Hôm nay card; save v7 (reads v1-v6); thresholds re-balanced. pokemon-x4-pro
+92.5% (6,064,940 of 6,553,600 B), pokemon-x4-classic 87.0% (5,704,089 B).
 Open tasks and how to continue: [vanquyen-handover.md](vanquyen-handover.md).
 
 Vạn Quyển ("ten thousand books") is a second reading game beside Pokémon: a xianxia (tu tiên)
@@ -87,6 +91,8 @@ move here as `docs/development/vanquyen-design.md` with the first code commit.
    bản mệnh (details in "Spirit beasts (phase 3)" below; beast jobs moved to phase 4).
 4. **Combat and the rest:** turn-based fights (the thiên kiếp boss closes the reading trial), bí cảnh,
    đan dược, and the later ideas below: kỳ ngộ at a chapter's end, the lò luyện and pháp bảo.
+   - **4a, đan dược and pháp bảo (done):** "Đan dược and pháp bảo (phase 4a)" below.
+   - **4b, combat (next):** decided with the owner, not built: see "Combat (phase 4b)" below.
 5. **X3:** once flash is freed (flash-size-plan.md), with its 52 KB framebuffer and no PSRAM in mind.
 
 ## Reading rhythm (phase 2a)
@@ -142,21 +148,27 @@ Rules the balance runs changed:
 
 | Realm | Linh khí | Quyển | 30 min/day | 1 h/day | 1 h, 6 days a week | 1 h/day, web novels | 2 h/day |
 |---|---|---|---|---|---|---|---|
-| Trúc Cơ | 4,500 | 1 | 12 days | 7 days | 8 days | 7 days | 4 days |
-| Kết Đan | 13,500 | 2 | 22 days | 12 days | 13 days | 12 days | 7 days |
-| Nguyên Anh | 25,500 | 3 | 39 days | 22 days | 25 days | 23 days | 13 days |
-| Hóa Thần | 41,500 | 5 | 2.1 months | 35 days | 39 days | 38 days | 19 days |
-| Luyện Hư | 57,500 | 7 | 2.9 months | 47 days | 53 days | 53 days | 25 days |
-| Hợp Thể | 68,500 | 9 | 3.5 months | 57 days | 2.2 months | 2.1 months | 31 days |
-| Đại Thừa | 84,000 | 11 | 4.3 months | 2.3 months | 2.6 months | 2.6 months | 37 days |
-| Độ Kiếp | 96,500 | 13 | 5.0 months | 2.6 months | 3.0 months | 3.0 months | 42 days |
-| Phi Thăng | 109,000 | 15 | 5.6 months | 3.0 months | 3.4 months | 3.4 months | 48 days |
+| Trúc Cơ | 5,000 | 1 | 12 days | 7 days | 8 days | 7 days | 4 days |
+| Kết Đan | 16,500 | 2 | 22 days | 12 days | 13 days | 13 days | 7 days |
+| Nguyên Anh | 30,500 | 3 | 41 days | 22 days | 25 days | 25 days | 13 days |
+| Hóa Thần | 50,000 | 5 | 2.1 months | 35 days | 39 days | 40 days | 19 days |
+| Luyện Hư | 66,500 | 7 | 2.9 months | 46 days | 53 days | 54 days | 25 days |
+| Hợp Thể | 81,000 | 9 | 3.5 months | 57 days | 2.2 months | 2.1 months | 31 days |
+| Đại Thừa | 100,000 | 11 | 4.3 months | 2.3 months | 2.6 months | 2.7 months | 37 days |
+| Độ Kiếp | 115,000 | 13 | 5.0 months | 2.6 months | 3.0 months | 3.1 months | 42 days |
+| Phi Thăng | 131,000 | 15 | 5.6 months | 3.0 months | 3.4 months | 3.5 months | 48 days |
 
 Since phase 3 the reader in `VanQuyenPace` also keeps the beasts busy (eggs fused by threes, the
 best one incubated, a hộ pháp that still grows), the slowest case for the cultivator, and the
 thresholds were calibrated again with the hộ pháp drawing its share (about 19% lower than before).
 The web-novel reader is now ~10% slower: a hundred hours in one book hatch beasts of that book's
 element, and a hộ pháp of the book's element draws double.
+
+Since phase 4a the reader also makes a Tụ Khí Đan from every three herbs of an element, takes them
+up to the daily limit, fuses pháp bảo by threes and equips the best: the fastest case, about 18%
+more linh khí in the first month than without them, so the thresholds went up by about 20%
+(calibrated again on that reader). `VanQuyenPace --no-items` plays without đan dược and pháp bảo for
+comparison: a reader who ignores them needs about 3.5 months to Phi Thăng at an hour a day.
 
 Two hours a day is ~1.9× faster than one (the daily cap starts at 120 minutes); a day off a week
 costs ~15%. Re-run `VanQuyenPace` after any change to the numbers.
@@ -277,6 +289,69 @@ State grows the same in RAM.
 page and the hatching screen; simulator checks. Flash: estimated +20-30 KB on pokemon-x4-pro (94.9%
 now, ~330 KB free).
 
+## Đan dược and pháp bảo (phase 4a)
+
+Decided with the owner (2026-12-08): phase 4 starts with đan dược and pháp bảo, before combat; the
+numbers below were proposed and approved the same day. Text only for now: no art for herbs, pills or
+pháp bảo yet.
+
+**Thảo dược.** A roll every 30 verified minutes, 35%, sure after 4 misses in a row (about 0.8 an hour
+of reading). A herb is of the book's element: Kim Tinh Thảo, Thanh Mộc Chi, Băng Tâm Liên, Xích Viêm
+Quả, Hoàng Thổ Sâm; 99 of each at most (a full store skips the herb and keeps the miss counter).
+
+**Đan phòng** (luyện đan), on the Bảo khố page:
+
+| Pill | Takes | Does |
+|---|---|---|
+| Tụ Khí Đan | 3 herbs of one element | +660 linh khí (30 minutes of reading); 3 a day at most |
+| Linh Thú Đan | 3 herbs of an element + 1 yêu đan | A beast of that element gains a level, never past its grade's cap |
+| Hộ Mạch Đan | 1 herb of each element | The day it is taken earns the full rate past 2 hours (needs the clock) |
+| Bồi Nguyên Đan | 5 herbs of any element (the largest stocks) + 2 yêu đan | One bùa hộ pháp (3 at most) |
+| Tẩy Tủy Đan | 2 herbs of each element + 3 yêu đan | Moves 25% of the strongest linh căn to the weakest |
+
+A pill comes out 80% of the time, 95% with a Xích Diễm Điểu in a contract slot (its đan hỏa job). A
+failure loses half the herbs (rounded up) and none of the yêu đan. Pills are kept (99 of a kind) and
+taken from the page; a Linh Thú Đan is given to a beast of its element.
+
+**Lò luyện and pháp bảo.** A book forges one pháp bảo when its verified minutes reach 90 and one more
+when it is finished (the first time). Its element is the book's, its kind comes from the book's hash
+(Kiếm, Ấn, Thuẫn, Giáp, Ngoa, Châu): 30 pháp bảo in the phổ, named like "Liệt Hỏa Kiếm". The grade
+(Hạ, Trung, Thượng, Cực phẩm) is rolled by realm: Luyện Khí 80/20/0/0%, Trúc Cơ 60/35/5/0, Kết Đan
+50/35/15/0, Nguyên Anh 35/40/20/5, from Hóa Thần 25/40/25/10. Three of one pháp bảo and grade fuse
+into the next grade. Slots: 1, 2 from Kết Đan, 3 from Hóa Thần; chuyển thế puts the extra ones back
+in the bag. An equipped pháp bảo gives +4/6/9/12% linh khí (by grade) on a book of its element. Each
+also has combat bonuses for phase 4b (stored, not used yet): +4/6/8/10% to its kind's stat (Kiếm
+Công, Thuẫn Thủ, Ngoa Tốc, Giáp Sinh lực and half Thủ, Ấn half Công and half Tốc, Châu half Sinh
+lực, Công and Thủ), so three Cực phẩm reach the design's +30%. Books read past 90 minutes before
+save v7 count as forged; finished ones are already in the ring.
+
+**Bảo khố page** (Left from Động phủ, after Linh thú): the herbs, the next herb roll, the lò luyện for
+the book read last, Tụ Khí Đan left today; rows for Luyện đan (recipes, then the herbs to use), each
+pill held (Dùng), each pháp bảo slot (Cất vào túi) and the bag (Mang theo, Ghép 3 thành 1). The
+outcome of an action ("Luyện thành Tụ Khí Đan", "Luyện hỏng…") shows over the rows.
+
+**Hôm nay:** "N pháp bảo mới" (forged since the game was last opened: the save's `newPhapBao`,
+cleared when the game opens), before "ô ấp trống", which is now last so it is the first cut.
+
+**Save v7** (1,225 B, reads v1-v6), after v6's byte: herb roll minutes and misses, herbs by element,
+pills by kind, Linh Thú Đan by element, the Tụ Khí day and count, the Hộ Mạch day, 120 pháp bảo
+counts (type × 4 + grade), 3 slots, the phổ bits, `newPhapBao`, the last forged, and a flags byte
+per công pháp (forged).
+
+## Combat (phase 4b)
+
+Decided with the owner (2026-12-08), not built yet:
+
+- **Thiên kiếp boss:** after the reading trial the breakthrough is a fight; it must be won. A loss
+  costs one day: the trial needs one more day before the next try.
+- **A turn:** one công pháp for the cultivator and one command for the beast: hộ thể (block), trợ
+  công (extra hit) or hợp kích (a joint move, when the two are of the same element or one feeds the
+  other).
+- **Normal fights:** yêu thú met while reading, about every 30 minutes; they wait in the game and
+  show on Hôm nay. A win gives the beast exp and linh thạch; a weakened yêu thú can be contracted.
+- Art prompts for the yêu thú (20, three stages each) and five yêu vương are in the inkdex repo
+  (`docs/prompts-thu.md`).
+
 ## The card on Hôm nay
 
 Decided with the owner (2026-12-08): the reader learns that something waits in Vạn Quyển from a card
@@ -299,7 +374,7 @@ companion's size; none without the SD card art), the realm, the sub-stage with a
 "Đọc sách để bắt đầu tu luyện" before the first save. A bold line, up to three lines, says what
 waits, each part when it holds: "N thú vừa nở" (beasts not seen yet, cleared by OK on the
 hatching screen), "N trứng mới" (eggs found since the game was last opened: the save's `newEggs`,
-cleared when the game opens), "ô ấp trống" (an egg in the bag and a free incubator). Selecting or
+cleared when the game opens), "ô ấp trống" (an egg in the bag and a free incubator), and since phase 4a "N pháp bảo mới". Selecting or
 tapping the card opens Vạn Quyển. Nothing shows inside the reader (no popup while reading).
 
 ## Art on the SD card

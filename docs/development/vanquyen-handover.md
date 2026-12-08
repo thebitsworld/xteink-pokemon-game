@@ -6,25 +6,26 @@ says where the work stands, how to work on it, and what is left, in order.
 
 ## Where it stands
 
-Branch `feat/vanquyen`, **no pull request, not released**. Phases 1, 2a, 2b, 2c and 3 (spirit
-beasts) are built and checked in the simulator; **nothing has been tried on a real reader yet**.
+Branch `feat/vanquyen`, **no pull request, not released**. Phases 1, 2a, 2b, 2c, 3 (spirit
+beasts) and 4a (đan dược and pháp bảo) are built and checked in the simulator; **nothing has been
+tried on a real reader yet**.
 
 | Part | Code |
 |---|---|
 | Rules (pure logic, host-tested) | `lib/VanQuyen/VanQuyenGame.h/.cpp` |
-| Unit tests (46) and the pace tool | `test/vanquyen_game/VanQuyenGameTest.cpp`, `VanQuyenPace.cpp` |
+| Unit tests (55) and the pace tool | `test/vanquyen_game/VanQuyenGameTest.cpp`, `VanQuyenPace.cpp` |
 | Save, reading credit, khai mở bí kíp, beast actions | `src/vanquyen/VanQuyenService.h/.cpp` |
-| Động phủ, Tu luyện, Linh thú, thiên kiếp, đột phá, chuyển thế screens | `src/activities/vanquyen/VanQuyenActivity.h/.cpp` |
+| Động phủ, Tu luyện, Linh thú, Bảo khố, thiên kiếp, đột phá, chuyển thế screens | `src/activities/vanquyen/VanQuyenActivity.h/.cpp` |
 | Sleep screen (Sleep Screen = Vạn Quyển, value 13) | `src/activities/boot_sleep/SleepActivity.cpp` (`renderVanQuyenSleepScreen`) |
 | Book-opening popup | `src/activities/reader/BookLoadingFeedback.*`, `ReaderActivity.cpp` |
 | Strings | `STR_VQ_*` in `lib/I18n/translations/{english,vietnamese}.yaml` |
 | Art (SD card, not committed) | `scripts/generate_vanquyen_art.py` from the inkdex repo's `assets/game/build` |
-| Test save for the simulator | `scripts/vanquyen_test_save.py` (`VQ_BEASTS=1` for a v6 save with eggs and beasts) |
+| Test save for the simulator | `scripts/vanquyen_test_save.py` (`VQ_BEASTS=1` for a v7 save with eggs, beasts, herbs, pills and pháp bảo) |
 | The card on Hôm nay | `src/activities/home/InkHomeActivity.cpp` (`drawVanQuyen`, `vanQuyenNotice`), `VanQuyenService::homeCard` |
 
-Save format v6 (`/.crosspoint/vanquyen.bin`, 1,061 B), reads v1-v5. The service keeps its State
-copies and save buffers on the heap (each ~1 KB since v5). Last measured, after main was merged in: pokemon-x4-pro
-92.3% (6,050,692 of 6,553,600 B); pokemon-x4-classic 86.8% (5,689,961 B), both 2026-12-08.
+Save format v7 (`/.crosspoint/vanquyen.bin`, 1,225 B), reads v1-v6. The service keeps its State
+copies and save buffers on the heap (each ~1.2 KB since v7). Last measured, with phase 4a: pokemon-x4-pro
+92.5% (6,064,940 of 6,553,600 B); pokemon-x4-classic 87.0% (5,704,089 B), both 2026-12-08.
 The branch took `origin/main` in on 2026-12-08 (merge commit, 475 commits: the tabbed Home, Inkdex,
 Noto Sans as the one UI face, Settings regrouped). After the next merge, check that Settings > Apps &
 features still lists both Vạn Quyển switches (main builds that list by hand) and that the
@@ -98,9 +99,13 @@ Applications row still launches the game (`launchApp`).
    nay that marks new eggs, hatched beasts and a free incubator (the plan's "The card on Hôm nay").
    All four last-row layouts checked in the simulator with a Desk forecast on the SD card.
    Beast jobs moved to phase 4.
-9. **Phase 4, combat and the rest:** turn-based fights (a thiên kiếp boss after the reading trial),
-   bí cảnh, đan dược, kỳ ngộ at a chapter's end (needs a chapter-end event from the EPUB reader), the
-   lò luyện and pháp bảo collection.
+9. **Phase 4a is done** in the simulator (2026-12-08): thảo dược, the đan phòng, the lò luyện and
+   pháp bảo, the Bảo khố page (plan: "Đan dược and pháp bảo (phase 4a)"). Not on screen yet: herbs
+   and forging from real reading (unit tests and the pace tool cover them). No art for herbs, pills
+   or pháp bảo: ask the owner before adding icons.
+   **Phase 4b, combat, next:** the owner's decisions are in the plan ("Combat (phase 4b)"); propose
+   the numbers (yêu thú stats, công pháp, linh thạch and what it buys) before coding. Then bí cảnh,
+   beast jobs and kỳ ngộ at a chapter's end (needs a chapter-end event from the EPUB reader).
 10. **Phase 5, X3:** `pokemon-x3` is at ~99% flash; free room first (flash-size-plan.md). The art
     script already writes 528-pixel-wide files for the X3.
 
