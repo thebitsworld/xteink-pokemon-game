@@ -12,6 +12,7 @@
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Memory.h>
+#include <WordOfDay.h>
 #include <PNGdec.h>
 // PNGdec's bundled zlib internals leak this macro into later FreeInkUI headers.
 #undef local
@@ -29,6 +30,8 @@
 #include "../reader/BookStatsView.h"
 #include "../reader/EpubReaderActivity.h"
 #include "../reader/EpubReaderUtils.h"
+#include "../reader/GlobalReadingStats.h"
+#include "../reader/ReadingStatsUtils.h"
 #include "../reader/TxtReaderActivity.h"
 #include "../reader/XtcReaderActivity.h"
 #include "AppCapabilities.h"
@@ -47,12 +50,13 @@
 #include "vanquyen/VanQuyenService.h"
 #endif
 #include "activities/reader/ReaderUtils.h"
+#include "components/InkTheme.h"
 #include "components/UITheme.h"
-#include "components/themes/dashboard/DashboardTheme.h"
-#include "components/themes/minimal/MinimalTheme.h"
 #include "fontIds.h"
 #include "images/Logo120.h"
 #include "images/MoonIcon.h"
+#include "util/Dictionary.h"
+#include "util/LookupHistory.h"
 
 namespace {
 
@@ -99,7 +103,10 @@ void hideOverlayBatteryStrip(const GfxRenderer& renderer) {
   // This keeps chapter/progress text readable while removing the battery glance target.
   static constexpr int bookmarkReserveWidth = 13;  // bookmark width + gap from BaseTheme::drawReaderStatusBar()
   static constexpr int batteryPercentSpacing = 4;  // matches BaseTheme::batteryPercentSpacing
-  const int clearWidth = bookmarkReserveWidth + (showBatteryIcon ? metrics.batteryWidth : 0) +
+  const int clearWidth = bookmarkReserveWidth +
+                         (showBatteryIcon ? BaseTheme::readerBatteryIconWidth(renderer,
+                                                                              UITheme::getReaderStatusBarFontId())
+                                          : 0) +
                          (showBatteryPercentage ? (showBatteryIcon ? batteryPercentSpacing : 0) +
                                                       renderer.getTextWidth(UITheme::getReaderStatusBarFontId(), "100%")
                                                 : 0);
@@ -625,15 +632,13 @@ void SleepActivity::onEnter() {
     case (CrossPointSettings::SLEEP_SCREEN_MODE::OVERLAY):
       return renderOverlaySleepScreen();
     case (CrossPointSettings::SLEEP_SCREEN_MODE::READING_STATS_SLEEP):
-      if (!BookStatsTracking::isEnabled(bookStatsCachePathFor(recentBookPath))) return renderMinimalSleepScreen();
+      if (!BookStatsTracking::isEnabled(bookStatsCachePathFor(recentBookPath))) return renderBookCardSleepScreen(false);
       return renderReadingStatsSleepScreen();
     case (CrossPointSettings::SLEEP_SCREEN_MODE::MINIMAL_SLEEP):
-      return renderMinimalSleepScreen();
+      return renderBookCardSleepScreen(false);
     case (CrossPointSettings::SLEEP_SCREEN_MODE::MINIMAL_STATS_SLEEP):
-      if (!BookStatsTracking::isEnabled(bookStatsCachePathFor(recentBookPath))) return renderMinimalSleepScreen();
-      return renderMinimalStatsSleepScreen();
-    case (CrossPointSettings::SLEEP_SCREEN_MODE::DASHBOARD_SLEEP):
-      return renderDashboardSleepScreen();
+    case (CrossPointSettings::SLEEP_SCREEN_MODE::DASHBOARD_SLEEP):  // the old Dashboard card: the same, with stats
+      return renderBookCardSleepScreen(true);
     case (CrossPointSettings::SLEEP_SCREEN_MODE::VANQUYEN_SLEEP):
       if (renderVanQuyenSleepScreen()) return;
       return renderDefaultSleepScreen();
@@ -792,9 +797,7 @@ void SleepActivity::renderDefaultSleepScreen() const {
   const auto pageHeight = renderer.getScreenHeight();
 
   renderer.clearScreen();
-  renderer.drawImage(Logo120, (pageWidth - 120) / 2, (pageHeight - 120) / 2, 120, 120);
-  renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 + 70, tr(STR_CROSSINK), true, EpdFontFamily::BOLD);
-  renderer.drawCenteredText(SMALL_FONT_ID, pageHeight / 2 + 95, tr(STR_SLEEPING));
+  drawInkBrandScreen(renderer, tr(STR_SLEEPING));
 
   // Make sleep screen dark unless light is selected in settings
   const bool lightSleepScreen = SETTINGS.sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::LIGHT;
@@ -962,8 +965,8 @@ bool SleepActivity::renderVanQuyenSleepScreen() const {
                 static_cast<unsigned>(state.booksFinished));
   const int bandTop = height - height * 14 / 100;
   const auto overlay = [&]() {
-    const int lineHeight = renderer.getLineHeight(LEXENDDECA_16_FONT_ID);
-    renderer.drawCenteredText(LEXENDDECA_16_FONT_ID, bandTop + 10, realm, true, EpdFontFamily::BOLD);
+    const int lineHeight = renderer.getLineHeight(NOTOSANS_16_FONT_ID);
+    renderer.drawCenteredText(NOTOSANS_16_FONT_ID, bandTop + 10, realm, true, EpdFontFamily::BOLD);
     renderer.drawCenteredText(SMALL_FONT_ID, bandTop + 14 + lineHeight, figures, true);
   };
   // The bản mệnh beast sits at the bottom right, over the band.
@@ -1084,73 +1087,168 @@ void SleepActivity::renderReadingStatsSleepScreen() const {
   monochromeFrame = true;
 }
 
-void SleepActivity::renderMinimalSleepScreen() const {
-  const std::string& path = currentBookPath.empty() ? APP_STATE.openEpubPath : currentBookPath;
-  if (path.empty()) {
-    return renderDefaultSleepScreen();
-  }
+namespace {
+// Word of the day (Settings > Display > Sleep Screen): one of the words looked up in this book's dictionary, picked
+// by date, with a short definition when the dictionary has it cheaply (see Dictionary::lookupBrief).
+constexpr uint32_t WORD_OF_DAY_MAX_ENTRY_BYTES = 4096;
+constexpr size_t WORD_OF_DAY_DEFINITION_BYTES = 160;
 
-  RecentBook book = recentBookForPath(path);
-  book.coverBmpPath = SleepCoverAssets::cachedMinimalCoverPathFor(path, renderer);
-  if (book.coverBmpPath.empty() && SleepCoverAssets::prepareMinimalCoverForPath(path, renderer)) {
-    book.coverBmpPath = SleepCoverAssets::cachedMinimalCoverPathFor(path, renderer);
+bool loadWordOfDay(const std::string& cachePath, std::string& word, std::string& definition) {
+  if (!SETTINGS.sleepWordOfDay || cachePath.empty()) return false;
+  std::vector<std::string> words;
+  {
+    const auto entries = LookupHistory::load(cachePath);
+    words.reserve(entries.size());
+    for (const auto& e : entries) {
+      // Words the dictionary knew (a suggestion or a miss may be a misspelling).
+      if (e.status == LookupHistory::Status::Direct || e.status == LookupHistory::Status::Stem ||
+          e.status == LookupHistory::Status::AltForm) {
+        words.push_back(e.word);
+      }
+    }
   }
-
-  const BookReadingStats bookStats = loadBookStatsForPath(path);
-  const float progressPercent = RecentBookProgress::loadPercent(book);
-  MinimalTheme theme;
-  theme.drawSleepScreen(renderer, book,
-                        BookStatsTracking::isEnabled(bookStatsCachePathFor(path)) ? &bookStats : nullptr,
-                        progressPercent, sleepCoverFilterInvertsGeneratedScreen());
-  renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
-  monochromeFrame = true;
+  words = word_of_day::uniqueWords(words);
+  if (words.empty()) return false;
+  ReadingStatsDateTime now;
+  const uint32_t day = getCurrentLocalReadingStatsDateTime(now)
+                           ? word_of_day::dayNumber(now.date.year, now.date.month, now.date.day)
+                           : 0;
+  word = words[static_cast<size_t>(word_of_day::pickIndex(day, words.size()))];
+  definition.clear();
+  if (Dictionary::exists(cachePath.c_str())) {
+    const std::string raw = Dictionary::lookupBrief(word, WORD_OF_DAY_MAX_ENTRY_BYTES, cachePath.c_str());
+    if (!raw.empty()) definition = word_of_day::shortDefinition(raw, word, WORD_OF_DAY_DEFINITION_BYTES);
+  }
+  return true;
 }
+}  // namespace
 
-void SleepActivity::renderMinimalStatsSleepScreen() const {
+void SleepActivity::renderBookCardSleepScreen(const bool withStats) const {
   const std::string& path = currentBookPath.empty() ? APP_STATE.openEpubPath : currentBookPath;
   if (path.empty()) {
     return renderDefaultSleepScreen();
   }
 
   RecentBook book = recentBookForPath(path);
-  book.coverBmpPath = SleepCoverAssets::cachedMinimalCoverPathFor(path, renderer, true);
-  if (book.coverBmpPath.empty() && SleepCoverAssets::prepareMinimalCoverForPath(path, renderer, true)) {
-    book.coverBmpPath = SleepCoverAssets::cachedMinimalCoverPathFor(path, renderer, true);
+  std::string coverPath = SleepCoverAssets::cachedBookCardCoverPathFor(path, renderer);
+  if (coverPath.empty() && SleepCoverAssets::prepareBookCardCoverForPath(path, renderer)) {
+    coverPath = SleepCoverAssets::cachedBookCardCoverPathFor(path, renderer);
   }
 
+  const auto& t = inkTheme(renderer);
+  const int sw = renderer.getScreenWidth();
+  const Rect cover = SleepCoverAssets::bookCardCoverRect(renderer);
+  renderer.clearScreen();
+
+  // Cover: the thumbnail made at exactly this size, else a grey card with the Inkdex mark.
+  bool drawn = false;
+  if (!coverPath.empty() && cover.width > 0) {
+    const std::string thumb = FsHelpers::hasEpubExtension(path)
+                                  ? Epub(path, "/.crosspoint").getAdaptiveThumbBmpPath(cover.width, cover.height)
+                                  : UITheme::getCoverThumbPath(coverPath, cover.width, cover.height, false);
+    FsFile file;
+    if (!thumb.empty() && Storage.exists(thumb.c_str()) && Storage.openFileForRead("SLP", thumb, file)) {
+      Bitmap bitmap(file);
+      if (bitmap.parseHeaders() == BmpReaderError::Ok) {
+        const int bw = std::min(cover.width, static_cast<int>(bitmap.getWidth()));
+        const int bh = std::min(cover.height, static_cast<int>(bitmap.getHeight()));
+        const int bx = cover.x + (cover.width - bw) / 2, by = cover.y + (cover.height - bh) / 2;
+        drawn = renderer.drawBitmap(bitmap, bx, by, bw, bh);
+        if (drawn) renderer.drawRect(bx, by, bw, bh, t.border, true);
+      }
+      file.close();
+    }
+  }
+  if (!drawn && cover.width > 0) {
+    renderer.fillRectDither(cover.x, cover.y, cover.width, cover.height, Color::LightGray);
+    renderer.drawRoundedRect(cover.x, cover.y, cover.width, cover.height, t.border, t.radius, true);
+    ink::brandMark(renderer, cover.x + cover.width / 2, cover.y + cover.height / 2, cover.width / 3, true);
+  }
+
+  // Title, author, progress, and the reading stats line.
+  const int textW = std::max(cover.width, sw * 3 / 4);
+  const int textX = (sw - textW) / 2;
+  int y = cover.y + cover.height + t.gap * 2;
+  const std::string title = book.title.empty() ? path.substr(path.find_last_of('/') + 1) : book.title;
+  const int titleLh = renderer.getLineHeight(t.cardTitle.id);
+  for (const auto& line : renderer.wrappedText(t.cardTitle.id, title.c_str(), textW, 2, t.cardTitle.style)) {
+    ink::textCentred(renderer, t.cardTitle, textX, textW, y + titleLh / 2, line.c_str());
+    y += titleLh;
+  }
+  const int secLh = renderer.getLineHeight(t.secondary.id);
+  if (!book.author.empty()) {
+    const auto author = renderer.truncatedText(t.secondary.id, book.author.c_str(), textW);
+    ink::textCentred(renderer, t.secondary, textX, textW, y + secLh / 2, author.c_str());
+    y += secLh;
+  }
+
+  const float percent = RecentBookProgress::loadPercent(book);
   const BookReadingStats bookStats = loadBookStatsForPath(path);
-  const GlobalReadingStats globalStats = GlobalReadingStats::load();
-  const float progressPercent = RecentBookProgress::loadPercent(book);
-  MinimalTheme theme;
-  theme.drawStatsSleepScreen(renderer, book, &bookStats, &globalStats, progressPercent,
-                             sleepCoverFilterInvertsGeneratedScreen());
-  renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
-  monochromeFrame = true;
-}
-
-void SleepActivity::renderDashboardSleepScreen() const {
-  const std::string& path = currentBookPath.empty() ? APP_STATE.openEpubPath : currentBookPath;
-  if (path.empty()) {
-    return renderDefaultSleepScreen();
+  const bool tracked = BookStatsTracking::isEnabled(bookStatsCachePathFor(path));
+  y += t.gap;
+  if (percent >= 0.0f) {
+    const int barW = cover.width > 0 ? cover.width : textW;
+    const int barX = (sw - barW) / 2;
+    const int barH = ink::mm(t, 1.6f);
+    const int permille = std::clamp(static_cast<int>(percent * 10.0f + 0.5f), 0, 1000);
+    ink::progressBar(renderer, t, barX, y, barW, barH, permille);
+    y += barH + t.gap / 2;
+    char left[40] = "";
+    if (tracked && bookStats.totalReadingSeconds > 0) {
+      BookReadingStats::formatDuration(bookStats.totalReadingSeconds, left, sizeof(left));
+    }
+    char right[12];
+    snprintf(right, sizeof(right), "%d%%", (permille + 5) / 10);
+    ink::text(renderer, t.secondary, barX, y, left);
+    ink::text(renderer, t.secondary, barX + barW - ink::textWidth(renderer, t.secondary, right), y, right);
+    y += secLh;
   }
 
-  RecentBook book = recentBookForPath(path);
-  const std::string fallbackCoverPath = book.coverBmpPath;
-  book.coverBmpPath = SleepCoverAssets::cachedDashboardCoverPathFor(path, renderer);
-  if (book.coverBmpPath.empty() && SleepCoverAssets::prepareDashboardCoverForPath(path, renderer)) {
-    book.coverBmpPath = SleepCoverAssets::cachedDashboardCoverPathFor(path, renderer);
-  }
-  if (book.coverBmpPath.empty()) {
-    book.coverBmpPath = fallbackCoverPath;
+  if (withStats && tracked) {
+    const GlobalReadingStats globalStats = GlobalReadingStats::load();
+    ReadingStatsDateTime today;
+    const uint16_t streak =
+        getCurrentLocalReadingStatsDateTime(today) ? globalStats.currentReadingStreak(&today.date) : 0;
+    char total[40];
+    BookReadingStats::formatDuration(globalStats.totalReadingSeconds, total, sizeof(total));
+    char line[96];
+    if (streak > 0) {
+      char streakText[40];
+      snprintf(streakText, sizeof(streakText), tr(STR_STATS_DAY_STREAK_FORMAT), static_cast<unsigned>(streak));
+      snprintf(line, sizeof(line), "%s \xC2\xB7 %s", streakText, total);
+    } else {
+      snprintf(line, sizeof(line), "%s", total);
+    }
+    y += t.gap / 2;
+    const auto visible = renderer.truncatedText(t.caption.id, line, textW);
+    ink::textCentred(renderer, t.caption, textX, textW, y + renderer.getLineHeight(t.caption.id) / 2, visible.c_str());
+    y += renderer.getLineHeight(t.caption.id);
   }
 
-  const BookReadingStats bookStats = loadBookStatsForPath(path);
-  const GlobalReadingStats globalStats = GlobalReadingStats::load();
-  const float progressPercent = RecentBookProgress::loadPercent(book);
-  const std::string chapterTitle = loadChapterTitleForPath(path);
-  DashboardTheme theme;
-  theme.drawSleepScreen(renderer, book, &bookStats, &globalStats, progressPercent, chapterTitle.c_str(),
-                        sleepCoverFilterInvertsGeneratedScreen());
+  std::string dayWord, dayDefinition;
+  if (loadWordOfDay(bookStatsCachePathFor(path), dayWord, dayDefinition)) {
+    const int bottom = renderer.getScreenHeight() - t.margin;
+    const int capLh = renderer.getLineHeight(t.caption.id);
+    const int bodyLh = renderer.getLineHeight(t.body.id);
+    y += t.gap * 2;
+    if (y + capLh + bodyLh <= bottom) {
+      ink::textCentred(renderer, t.caption, textX, textW, y + capLh / 2, tr(STR_WORD_OF_THE_DAY));
+      y += capLh;
+      const auto word = renderer.truncatedText(t.body.id, dayWord.c_str(), textW, EpdFontFamily::BOLD);
+      ink::textCentred(renderer, ink::Font{t.body.id, EpdFontFamily::BOLD}, textX, textW, y + bodyLh / 2,
+                       word.c_str());
+      y += bodyLh;
+      if (!dayDefinition.empty()) {
+        for (const auto& line : renderer.wrappedText(t.caption.id, dayDefinition.c_str(), textW, 3)) {
+          if (y + capLh > bottom) break;
+          ink::textCentred(renderer, t.caption, textX, textW, y + capLh / 2, line.c_str());
+          y += capLh;
+        }
+      }
+    }
+  }
+
+  if (sleepCoverFilterInvertsGeneratedScreen()) renderer.invertScreen();
   renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
   monochromeFrame = true;
 }

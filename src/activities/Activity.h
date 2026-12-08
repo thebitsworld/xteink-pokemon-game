@@ -41,6 +41,10 @@ class Activity {
   virtual void onExit();
   virtual void prepareForSleep() {}
   virtual void loop() {}
+#if CROSSINK_TTS
+  // Runs each main-loop pass while another activity covers this one (read aloud goes on under the reader's menus).
+  virtual void coveredLoop() {}
+#endif
 
   virtual void render(RenderLock&&) {}
 
@@ -119,8 +123,18 @@ class Activity {
   // Completed two-finger rotations are routed only to activities that can
   // safely rebuild their content for a new screen orientation.
   virtual bool handleTwoFingerRotation(bool clockwise) { return false; }
+  // xteink-pokemon: auto-rotate (accelerometer) asks a reader to switch to this CrossPointOrientation.
+  virtual bool handleAutoOrientation(uint8_t orientation) { return false; }
+  // xteink-pokemon: a screen other than a reader that follows auto-rotate (Desk's main page): its current
+  // CrossPointOrientation, or -1 when it does not turn (the default).
+  virtual int autoRotateFrom() const { return -1; }
   virtual bool openReaderSettingsMenu() { return false; }
   virtual bool handleShortcutAction(uint8_t) { return false; }
+  // xteink-pokemon: the Metalio Plus's AI key. True when this screen opened the voice assistant itself (a reader passes
+  // its page), or is the assistant; false lets the key open a plain assistant over it.
+  virtual bool openAiAssistantFromKey() { return false; }
+  // The voice assistant itself: there the AI key stays its own (Confirm).
+  virtual bool isAiAssistant() const { return false; }
   virtual bool handleShortcutAction(CrossPointSettings::SHORT_PWRBTN) { return false; }
   virtual std::string getCurrentBookPath() const { return {}; }
   virtual std::string getCurrentBookTitle() const { return {}; }

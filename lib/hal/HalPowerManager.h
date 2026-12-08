@@ -26,6 +26,43 @@ class HalPowerManager;
 extern HalPowerManager powerManager;  // Singleton
 
 class HalPowerManager {
+#if FREEINK_DEVICE_METALIO_PLUS
+ public:
+  // xteink-pokemon: this boot is the restart of a light-sleep standby woken by Power (its RTC record says so).
+  static bool plusStandbyWake();
+  // xteink-pokemon: Desk's battery loop on the Plus. Parks the unit as the standby does and light-sleeps for ms (or
+  // until Power), then restarts the firmware: the next minute's tick runs in a fresh boot, as the X4 Pro's deep-sleep
+  // ticks do. The SD card and the panel must already be down. Does not return.
+  [[noreturn]] static void plusDeskTick(uint32_t ms);
+  // This boot is the restart of a Desk tick whose timer ran out (not Power).
+  static bool plusDeskTickWake();
+  // xteink-pokemon: what the standby before this boot did, for Desk's battery log: light-sleep slices (or deep-sleep
+  // wakes), seconds asleep, slices ended by the timer, stray wakes (EXT1 without Power), deep (0 light, 2 deep).
+  struct StandbyStats {
+    uint32_t slices = 0, sleptS = 0, timerWakes = 0, strayWakes = 0, deep = 0;
+  };
+  static bool plusLastStandbyStats(StandbyStats& out);
+  // How long Power was held when it woke the last standby or Desk tick (ms, measured before the restart; 0 unknown).
+  static uint32_t plusWakeHeldMs();
+  // How long the light-sleep standby lasts before the unit powers off (Settings > System > Standby before power off);
+  // 0 = never. Read when the next standby starts.
+  static void setPlusStandbyPowerOffSeconds(uint32_t seconds);
+  // xteink-pokemon: a reminder or alarm (Desk, PLAN 40) due this long after the next standby starts (0: none). The
+  // standby then restarts the firmware at that time, as Power does, and does not power off before it.
+  static void setPlusStandbyAlarmMs(uint64_t ms);
+  // This boot is the restart of a standby for a reminder (plusStandbyWake() is true for it too).
+  static bool plusAlarmWake();
+  // xteink-pokemon: Settings > System > Device > Standby type. false (default): the light-sleep standby, Power wakes the
+  // reader in about a second. true: a real deep sleep (lower drain; each wake is a fresh boot that reopens the book).
+  // Read when the next standby starts. Desk's ticks deep-sleep either way (each tick is a fresh boot anyway).
+  static void setPlusDeepStandby(bool deep);
+  // xteink-pokemon: Settings > System > Device > CPU power saving (default off). On: after a second without input the
+  // CPU drops to LOW_POWER_FREQ with the MSPI (flash/PSRAM) speed mode switched as esp_pm does, the step whose absence
+  // froze the unit before. Read at each setPowerSaving call.
+  static void setPlusCpuSaving(bool on);
+
+ private:
+#endif
   int normalFreq = 0;  // MHz
   bool isLowPower = false;
   bool batteryCalibrationPending = false;

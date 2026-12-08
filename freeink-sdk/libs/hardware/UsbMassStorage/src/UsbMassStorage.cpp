@@ -23,6 +23,7 @@ USBMSC gMsc;
 // Teardown waits here until the last accepted operation has actually finished.
 std::mutex gIoMutex;
 std::atomic<bool> gAccepting{false};
+std::atomic<bool> gEjected{false};  // xteink-pokemon: the host ejected the card this session
 UsbMassStorage* gOwner = nullptr;
 FsBlockDeviceInterface* gDev = nullptr;
 uint32_t gConfiguredSectors = 0;
@@ -135,6 +136,9 @@ int32_t mscWrite(uint32_t lba, uint32_t offset, uint8_t* buffer, uint32_t bufsiz
 
 bool mscStartStop(uint8_t /*power_condition*/, bool start, bool load_eject) {
   std::lock_guard<std::mutex> lock(gIoMutex);
+  // xteink-pokemon: a host may send the eject again (Windows retries after a refused first try): it already
+  // happened, so say yes rather than fail the command.
+  if (gEjected.load() && load_eject && !start) return true;
   if (!gAccepting.load() || !gDev || !gOwner) return false;
   if (load_eject && !start) {
     if (!gDev->syncDevice()) {
@@ -142,6 +146,10 @@ bool mscStartStop(uint8_t /*power_condition*/, bool start, bool load_eject) {
       return false;
     }
     gAccepting.store(false);
+    gEjected.store(true);
+    // xteink-pokemon: TEST UNIT READY now answers "medium not present", so the host stops polling or remounting
+    // the card while the reader restarts.
+    gMsc.mediaPresent(false);
     gOwner->markEjected();
   }
   return true;
@@ -176,9 +184,14 @@ bool UsbMassStorage::begin(FsBlockDeviceInterface* dev) {
     if (!gMsc.begin(sectors, kBlockSize)) return false;
     gConfiguredSectors = sectors;
   }
+  // xteink-pokemon: ask a phone or tablet for 100 mA, not Arduino's 500: an iPhone/iPad refuses a device that wants
+  // more than it can give ("accessory uses too much power"). The reader runs on its own battery.
+  USB.usbPower(100);
   if (!USB.begin()) return false;
   gDev = dev;
   gOwner = this;
+  gEjected.store(false);   // xteink-pokemon
+  gMsc.mediaPresent(true);  // xteink-pokemon: an eject turned it off
   _state.store(UsbMassStorageState::WaitingForHost);
   _hostSeen.store(false);
   _active = true;

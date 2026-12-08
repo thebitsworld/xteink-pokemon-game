@@ -14,9 +14,10 @@ constexpr int ICON_SIZE = 32;
 constexpr int TITLE_VERTICAL_OFFSET = 8;
 
 struct Layout {
-  Rect iconRect;
-  Rect touchRect;
+  Rect iconRect;   // a square control's size and row (trailing actions mirror it)
+  Rect touchRect;  // the back button's touch target
   int titleX;
+  Rect backRect;   // the "‹ Back" button as drawn
 };
 
 Layout layout(const Rect& header);

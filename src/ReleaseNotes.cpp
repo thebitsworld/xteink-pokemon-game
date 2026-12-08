@@ -5,28 +5,52 @@
 #include <cstring>
 
 namespace {
-constexpr StrId LANGUAGES_PATH[] = {StrId::STR_SETTINGS_TITLE, StrId::STR_CAT_SYSTEM, StrId::STR_SYSTEM_DEVICE,
-                                    StrId::STR_DOWNLOAD_LANGUAGES};
-constexpr StrId HYPHENATION_PATH[] = {StrId::STR_SETTINGS_TITLE, StrId::STR_CAT_READER, StrId::STR_READER_PAGE_LAYOUT,
-                                      StrId::STR_HYPHENATION_PACKS};
-constexpr StrId PLUGINS_PATH[] = {StrId::STR_SETTINGS_TITLE, StrId::STR_CAT_SYSTEM, StrId::STR_PLUGINS};
-constexpr StrId SYNC_PATH[] = {StrId::STR_SETTINGS_TITLE, StrId::STR_CAT_SYSTEM, StrId::STR_SYNC_SERVER};
-static_assert(sizeof(PLUGINS_PATH) / sizeof(StrId) <= RELEASE_NOTES_MAX_PATH);
-static_assert(sizeof(SYNC_PATH) / sizeof(StrId) <= RELEASE_NOTES_MAX_PATH);
-static_assert(sizeof(LANGUAGES_PATH) / sizeof(StrId) <= RELEASE_NOTES_MAX_PATH);
-static_assert(sizeof(HYPHENATION_PATH) / sizeof(StrId) <= RELEASE_NOTES_MAX_PATH);
+#define PATH_ITEM(path) path, static_cast<uint8_t>(sizeof(path) / sizeof(StrId))
+
+constexpr StrId NOTES_PATH[] = {StrId::STR_TAB_LIBRARY, StrId::STR_MORE, StrId::STR_BOOKMARKS_AND_CLIPPINGS};
+constexpr StrId REPORT_PATH[] = {StrId::STR_SETTINGS_TITLE, StrId::STR_CAT_SYSTEM, StrId::STR_ABOUT,
+                                 StrId::STR_SUPPORT_EXPORT_SHORT};
+static_assert(sizeof(NOTES_PATH) / sizeof(StrId) <= RELEASE_NOTES_MAX_PATH);
+static_assert(sizeof(REPORT_PATH) / sizeof(StrId) <= RELEASE_NOTES_MAX_PATH);
+#if CROSSINK_AI
+constexpr StrId AI_PATH[] = {StrId::STR_SETTINGS_TITLE, StrId::STR_CAT_APPS, StrId::STR_AI};
+static_assert(sizeof(AI_PATH) / sizeof(StrId) <= RELEASE_NOTES_MAX_PATH);
+#endif
+#if CROSSINK_DESK && CROSSINK_REMINDERS
+constexpr StrId REMINDERS_PATH[] = {StrId::STR_SETTINGS_TITLE, StrId::STR_CAT_APPS, StrId::STR_DESK_SETTINGS,
+                                    StrId::STR_REMINDERS};
+static_assert(sizeof(REMINDERS_PATH) / sizeof(StrId) <= RELEASE_NOTES_MAX_PATH);
+#elif CROSSINK_DESK
+constexpr StrId DESK_PATH[] = {StrId::STR_SETTINGS_TITLE, StrId::STR_CAT_APPS, StrId::STR_DESK_SETTINGS};
+static_assert(sizeof(DESK_PATH) / sizeof(StrId) <= RELEASE_NOTES_MAX_PATH);
+#endif
+#if CROSSINK_AUDIOBOOK
+constexpr StrId AUDIOBOOKS_PATH[] = {StrId::STR_INK_APPS, StrId::STR_AUDIOBOOKS};
+static_assert(sizeof(AUDIOBOOKS_PATH) / sizeof(StrId) <= RELEASE_NOTES_MAX_PATH);
+#endif
 }  // namespace
 
+// What is new since 2.3.0 (CHANGELOG 2.3.1-2.5.0); a feature a reader does not have is left out.
 const ReleaseNoteItem RELEASE_NOTES[] = {
-    {StrId::STR_NOTES_2_0_0_LANGUAGES_TITLE, StrId::STR_NOTES_2_0_0_LANGUAGES_BODY, LANGUAGES_PATH,
-     sizeof(LANGUAGES_PATH) / sizeof(StrId), nullptr},
-    {StrId::STR_NOTES_2_0_0_HYPHENATION_TITLE, StrId::STR_NOTES_2_0_0_HYPHENATION_BODY, HYPHENATION_PATH,
-     sizeof(HYPHENATION_PATH) / sizeof(StrId), nullptr},
-    {StrId::STR_NOTES_2_0_0_BOOKS_TITLE, StrId::STR_NOTES_2_0_0_BOOKS_BODY, nullptr, 0, nullptr},
-    {StrId::STR_NOTES_2_0_0_PLUGINS_TITLE, StrId::STR_NOTES_2_0_0_PLUGINS_BODY, PLUGINS_PATH,
-     sizeof(PLUGINS_PATH) / sizeof(StrId), nullptr},
-    {StrId::STR_NOTES_2_0_0_SYNC_TITLE, StrId::STR_NOTES_2_0_0_SYNC_BODY, SYNC_PATH, sizeof(SYNC_PATH) / sizeof(StrId),
-     nullptr},
+    {StrId::STR_NOTES_V25_SETTINGS_TITLE, StrId::STR_NOTES_V25_SETTINGS_BODY, nullptr, 0, nullptr},
+    {StrId::STR_NOTES_V25_SEARCH_TITLE, StrId::STR_NOTES_V25_SEARCH_BODY, nullptr, 0, nullptr},
+    {StrId::STR_NOTES_V25_NOTES_TITLE, StrId::STR_NOTES_V25_NOTES_BODY, PATH_ITEM(NOTES_PATH), nullptr},
+#if CROSSINK_AI && CROSSINK_AI_VOICE
+    {StrId::STR_NOTES_V25_AI_TITLE, StrId::STR_NOTES_V25_AI_BODY_PLUS, PATH_ITEM(AI_PATH), nullptr},
+#elif CROSSINK_AI
+    {StrId::STR_NOTES_V25_AI_TITLE, StrId::STR_NOTES_V25_AI_BODY, PATH_ITEM(AI_PATH), nullptr},
+#endif
+#if CROSSINK_DESK && CROSSINK_REMINDERS
+    {StrId::STR_REMINDERS, StrId::STR_NOTES_V25_REMINDERS_BODY, PATH_ITEM(REMINDERS_PATH), nullptr},
+#elif CROSSINK_DESK
+    {StrId::STR_DESK_READING_STRIP, StrId::STR_NOTES_V25_DESK_BODY, PATH_ITEM(DESK_PATH), nullptr},
+#endif
+#if CROSSINK_AUDIOBOOK && CROSSINK_USB_AUDIO
+    {StrId::STR_AUDIOBOOKS, StrId::STR_NOTES_V25_AUDIO_BODY_USB, PATH_ITEM(AUDIOBOOKS_PATH), nullptr},
+#elif CROSSINK_AUDIOBOOK
+    {StrId::STR_AUDIOBOOKS, StrId::STR_NOTES_V25_AUDIO_BODY, PATH_ITEM(AUDIOBOOKS_PATH), nullptr},
+#endif
+    {StrId::STR_NOTES_V25_REPORT_TITLE, StrId::STR_NOTES_V25_REPORT_BODY, PATH_ITEM(REPORT_PATH), nullptr},
     {StrId::STR_RELEASE_NOTES_FULL_CHANGELOG, StrId::_COUNT, nullptr, 0, RELEASE_NOTES_CHANGELOG_URL},
 };
 const size_t RELEASE_NOTES_COUNT = sizeof(RELEASE_NOTES) / sizeof(RELEASE_NOTES[0]);

@@ -1,6 +1,9 @@
 # Architecture Overview
 
-CrossInk is firmware for the Xteink X4 and X3, built with PlatformIO targeting the ESP32-C3 microcontroller.
+This fork of CrossInk (xteink-pokemon-game) is firmware for the Xteink X3/X4 (ESP32-C3), X4 Pro and X4 Classic
+(ESP32-S3) and the Metalio E-INK4 Plus (ESP32-S31), built with PlatformIO and Arduino (the ESP-IDF move is on hold,
+see [esp-idf-migration-plan.md](esp-idf-migration-plan.md)). On top of the reader it adds the Pokémon game, Lua apps,
+Desk mode, the Game Boy (X4 Pro) and, on the X4 Pro and the Plus, Ask AI.
 
 At a high level, it is firmware that uses an activity-driven application architecture loop with persistent settings/state, SD-card-first caching, and a rendering pipeline optimized for e-ink constraints.
 
@@ -8,13 +11,13 @@ At a high level, it is firmware that uses an activity-driven application archite
 
 ```mermaid
 graph TD
-    A[Hardware: ESP32-C3 + SD + E-ink + Buttons] --> B[freeink-sdk]
+    A[Hardware: ESP32-C3/S3/S31 + SD + E-ink + Buttons/touch] --> B[freeink-sdk]
     B --> C[lib/hal wrappers]
     C --> D[src/main.cpp runtime loop]
     D --> E[Activities layer]
     D --> F[State and settings]
     E --> G[Reader flows]
-    E --> H[Home/Library/Settings flows]
+    E --> H[Inkdex tabs: Today/Library/Pokemon/Apps/Settings]
     E --> I[Network/Web server flows]
     G --> J[lib/Epub parsing + layout + hyphenation]
     J --> K[SD cache in .crosspoint]
@@ -33,7 +36,7 @@ flowchart TD
     C --> D[Load settings and app state]
     D --> E[Init display and fonts]
     E --> F{Resume reader?}
-    F -->|No| G[Enter Home activity]
+    F -->|No| G[Enter Home: Inkdex Today tab]
     F -->|Yes| H[Enter Reader activity]
     G --> I[Main loop]
     H --> I
@@ -56,7 +59,10 @@ Nested flows use the `ActivityManager` stack with `startActivityForResult()`, `s
 
 Top-level activity groups:
 
-- `src/activities/home/`: home and library navigation
+- `src/activities/home/`: the Inkdex tab screens (`InkHomeActivity`: Today, Library, Pokemon, Apps, Settings) and
+  the file browser
+- `src/activities/library/`, `pokemon/`, `apps/`, `desk/`, `gameboy/`, `ai/`, `plugins/`: library views, the game,
+  Lua apps, Desk mode, the Game Boy, Ask AI and the voice assistant, CrossInk plugins
 - `src/activities/reader/`: EPUB/XTC/TXT reading flows
 - `src/activities/settings/`: settings menus and configuration
 - `src/activities/network/`: Wi-Fi selection, AP/STA mode, file transfer server
@@ -92,7 +98,7 @@ writes `css_rules.cache`, and the section layout step writes `layout/<bucket>/*.
 
 Why caching matters:
 
-- RAM is limited on ESP32-C3, so expensive parsed/layout data is persisted to SD
+- RAM is limited, above all on the ESP32-C3, so expensive parsed/layout data is persisted to SD
 - repeat opens/page navigation can reuse cached data instead of full reparsing
 
 ## Reader internals call graph
@@ -209,11 +215,14 @@ still use `scripts/build_web.py` to generate the flash-served headers.
 
 - `src/`: app orchestration, settings/state, and activity implementations
 - `src/network/`: web server and OTA/update networking
-- `src/components/`: theming and shared UI components
+- `src/components/`: the Inkdex theme (`InkTheme`, `themes/inkdex/InkdexTheme`) and shared UI components; the UI
+  kit is `lib/InkUi`
 - `lib/hal/`: hardware abstraction wrappers around freeink-sdk
 - `lib/Epub/`: EPUB parser, layout, CSS handling, and hyphenation
 - `lib/`: supporting libraries (fonts, text, filesystem helpers, etc.)
-- `freeink-sdk/`: hardware SDK submodule (display, input, storage, battery). Docs: https://freeink.org/docs
+- `freeink-sdk/`: hardware SDK (display, input, storage, battery), vendored as a git subtree with local edits marked
+  `// xteink-pokemon:`. Docs: https://freeink.org/docs
+- `src/platform/`: Metalio Plus pieces outside the SDK (audio, front keys, haptics, VCOM, NVS guard)
 - `docs/`: user and technical documentation
 
 ## Embedded constraints that shape design

@@ -1,6 +1,9 @@
 #include "FirmwareBoardTag.h"
 
 #include <BoardConfig.h>
+#if FREEINK_DEVICE_METALIO_PLUS
+#include <BoardMetalioPlus.h>
+#endif
 
 #include <cstring>
 
@@ -35,6 +38,8 @@
 #define CROSSINK_BOARD_NAME "delink"
 #elif FREEINK_DEVICE_PAPERS3
 #define CROSSINK_BOARD_NAME "papers3"
+#elif FREEINK_DEVICE_METALIO_PLUS
+#define CROSSINK_BOARD_NAME "metalio_plus"  // same tag as thebitsworld/reader
 #else
 #error "FirmwareBoardTag: no FREEINK_DEVICE_* flag set; cannot derive board name"
 #endif
@@ -48,6 +53,27 @@ constexpr size_t MAGIC_LEN = sizeof("CROSSPOINT-BOARD-V1:") - 1;
 }  // namespace
 
 const char TAG[] = "CROSSPOINT-BOARD-V1:" CROSSINK_BOARD_NAME ";";
+
+#if FREEINK_DEVICE_METALIO_PLUS
+// Which Plus chips this image writes (BoardMetalioPlus.h flags), in the stamp thebitsworld/reader's
+// scripts/plus/plus.py and scripts/metalio_plus/flash_plus.py read from a built image: they want exactly one
+// "PLUS-WRITES:gauge=0;charger=0", or "charger=otg" for a build that switches only the charger's OTG boost (USB-C
+// audio, FREEINK_PLUS_CHARGER_OTG: the owner's one exception, MetalioPlusLogic.h CHARGER_OTG_FIELDS).
+// "retain" keeps it through --gc-sections although nothing reads it.
+#define PLUS_STR2(x) #x
+#define PLUS_STR(x) PLUS_STR2(x)
+#if FREEINK_PLUS_CHARGER_WRITE
+#define PLUS_CHARGER_STAMP PLUS_STR(FREEINK_PLUS_CHARGER_WRITE)
+#elif FREEINK_PLUS_CHARGER_OTG
+#define PLUS_CHARGER_STAMP "otg"
+#else
+#define PLUS_CHARGER_STAMP "0"
+#endif
+extern "C" __attribute__((used, retain)) const char kPlusWrites[] =
+    "PLUS-WRITES:gauge=" PLUS_STR(FREEINK_PLUS_GAUGE_WRITE) ";charger=" PLUS_CHARGER_STAMP
+    ";ichg=" PLUS_STR(FREEINK_PLUS_CHARGER_ICHG) ";vreg=" PLUS_STR(FREEINK_PLUS_CHARGER_ICHG)
+    ";dc=" PLUS_STR(FREEINK_PLUS_GAUGE_DC);
+#endif
 
 const char* boardName() { return TAG + MAGIC_LEN; }
 size_t boardNameLen() { return sizeof(TAG) - 1 - MAGIC_LEN - 1; }  // strip magic and ';'

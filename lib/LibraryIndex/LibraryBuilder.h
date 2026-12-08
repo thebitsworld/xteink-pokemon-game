@@ -114,6 +114,10 @@ uint16_t libraryBookLimit();
 bool buildLibraryIndex(const char* rootPath, BuildStats& stats, bool readMetadata = false,
                        const BuildCallbacks* callbacks = nullptr);
 
+// xteink-pokemon: where a scan of the card's root ("/") really starts - /book or /books when the card has that folder
+// (only the books there are listed), else the whole card.
+const char* libraryScanRoot();
+
 // Starts dirty on cold boots to reconcile external card edits. File-changing
 // activities must invalidate before returning to Library. A successful scan
 // clears only changes known when it started; failures and allocation-starved

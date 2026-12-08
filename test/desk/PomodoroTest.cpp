@@ -9,7 +9,7 @@ TEST(Pomodoro, StartsIdleWithFullFocusShown) {
   EXPECT_EQ(p.phase(), Pomodoro::Phase::Idle);
   EXPECT_FALSE(p.running());
   EXPECT_EQ(p.remainingMinutes(0), 25u);
-  EXPECT_STREQ(desk::pomodoroPhaseLabel(p.phase()), "Sẵn sàng");
+  EXPECT_STREQ(desk::pomodoroPhaseLabel(p.phase()), "Ready");
 }
 
 TEST(Pomodoro, FullCycleWithLongBreak) {
@@ -71,3 +71,17 @@ TEST(Pomodoro, SkipDoesNotCountAndResetKeepsTotals) {
   p.newDay();
   EXPECT_EQ(p.focusRoundsToday(), 0);
 }
+
+TEST(Pomodoro, FocusMinutesAreClampedAndUsedFromTheNextStart) {
+  Pomodoro p;
+  p.setFocusMinutes(50);
+  EXPECT_EQ(p.remainingMinutes(0), 50u);
+  p.toggle(0);
+  EXPECT_EQ(p.remainingSec(60), 49u * 60);
+  p.setFocusMinutes(0);
+  EXPECT_EQ(p.focusMinutes(), 1);
+  p.setFocusMinutes(999);
+  EXPECT_EQ(p.focusMinutes(), 180);
+}
+
+TEST(Pomodoro, SharedTimerIsOneInstance) { EXPECT_EQ(&desk::sharedPomodoro(), &desk::sharedPomodoro()); }

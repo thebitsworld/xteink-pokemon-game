@@ -12,6 +12,7 @@
 #include <driver/gpio.h>  // gpio_hold_en/dis in prepareForDeepSleep()/begin()
 
 #include "FrontlightManager.h"
+#include "FrontlightCurve.h"  // xteink-pokemon
 #ifdef FREEINK_FRONTLIGHT_LS
 #include <driver/ledc.h>
 // esp_sleep_sub_mode_config lives in a private IDF header (no public API exists
@@ -36,26 +37,8 @@
 namespace {
 constexpr uint32_t maxDuty(uint8_t bits) { return (1u << bits) - 1u; }
 
-// Perception-weighted percent -> duty, gamma 1.6554: 16-bit fixed-point table
-// of round(65535 * (pct/100)^1.6554). The exponent is log(2*1023)/log(100),
-// picked so on a 10-bit duty range 1% rounds up to exactly 1 LSB (the dimmest
-// possible light) and every 1% step maps to a distinct duty — gamma 2 was too
-// steep and collapsed 1-4% into the same single-LSB duty.
-static constexpr uint16_t GAMMA_TABLE[101] = {
-    0,     32,    101,   197,   318,   460,   622,   803,   1001,  1217,  1449,  1697,  1960,  2237,  2529,
-    2835,  3155,  3488,  3834,  4193,  4565,  4949,  5345,  5753,  6173,  6604,  7047,  7502,  7967,  8444,
-    8931,  9429,  9938,  10457, 10987, 11527, 12077, 12638, 13208, 13789, 14379, 14979, 15588, 16208, 16836,
-    17474, 18122, 18779, 19445, 20120, 20804, 21497, 22200, 22911, 23631, 24360, 25097, 25843, 26598, 27362,
-    28134, 28914, 29703, 30500, 31306, 32120, 32942, 33772, 34611, 35457, 36312, 37175, 38045, 38924, 39811,
-    40705, 41608, 42518, 43436, 44361, 45295, 46236, 47185, 48141, 49105, 50076, 51055, 52042, 53036, 54037,
-    55046, 56062, 57086, 58117, 59155, 60200, 61253, 62313, 63380, 64454, 65535};
-
-constexpr uint32_t perceptualDuty(uint32_t pct, uint32_t full) {
-  if (pct == 0) return 0;
-  if (pct > 100) pct = 100;
-  const uint32_t duty = (full * GAMMA_TABLE[pct] + 32767u) / 65535u;
-  return duty ? duty : 1u;
-}
+// Perception-weighted percent -> duty (gamma 1.6554, boost floor, cap and a gentler bottom): FrontlightCurve.h.
+// xteink-pokemon: the table and the mapping moved there so a host test can check them (test/frontlight_curve).
 
 // Paper Mono: the PWM lives in the M5PM1 PMIC, not the ESP. PM1 GPIO3 routed to
 // alt-function PWM0 drives the AW9967 frontlight driver. Duty register is
@@ -629,11 +612,13 @@ void FrontlightManager::apply() {
   // levels: brightness=1, warmth=50 previously became cool=0% + warm=0%.
   // Splitting the total duty also keeps cool+warm equal to the requested total.
   uint32_t totalDuty = 0;
+  const uint32_t holdFloor = (full * fl.minHoldPermille + 500u) / 1000u;
   if (_useLevel && _brightnessLevel > 0) {
     const uint32_t n = static_cast<uint32_t>(_brightnessLevel - 1u);
     totalDuty = 1u + (n * n * (full - 1u)) / (254u * 254u);
   } else if (!_useLevel) {
-    totalDuty = perceptualDuty(_brightness, full);
+    // xteink-pokemon: the percent path does its floor and cap inside the curve (FrontlightCurve.h).
+    totalDuty = freeink::frontlight::totalDuty(_brightness, full, holdFloor, fl.maxDutyPercent);
   }
   // Boost-EN floor. On a light whose PWM gates a boost converter's EN pin, an
   // on-time under the boost's start-up window produces NO light, so the dim end
@@ -643,9 +628,14 @@ void FrontlightManager::apply() {
   // shape, 1% becomes the dimmest level the hardware can actually sustain, and
   // boards with no floor configured are untouched (holdFloor == 0 leaves the
   // identity mapping).
-  const uint32_t holdFloor = (full * fl.minHoldPermille + 500u) / 1000u;
-  if (totalDuty > 0 && holdFloor > 0) {
+  if (_useLevel && totalDuty > 0 && holdFloor > 0) {
     totalDuty = holdFloor + static_cast<uint32_t>((static_cast<uint64_t>(totalDuty) * (full - holdFloor)) / full);
+  }
+  // xteink-pokemon: cap the total duty (FrontlightConfig::maxDutyPercent; Metalio Plus 20%, as its vendor
+  // firmware) before the warm/cool split, so each channel and their sum stay within it. A lit LED keeps 1 LSB.
+  if (_useLevel && totalDuty > 0 && fl.maxDutyPercent < 100) {
+    const uint32_t capped = totalDuty * fl.maxDutyPercent / 100u;
+    totalDuty = capped ? capped : 1u;
   }
   uint32_t warmDuty = 0;
   uint32_t coolDuty = totalDuty;

@@ -7,9 +7,12 @@ docs/development/desk-mode-plan.md and tools/desk-agent/README.md.
 
 Response, under 1 KB:
   {"v": 1, "host": "DESKTOP", "ts": 1795174800,
-   "cpu": 23, "ram": [19.5, 32.0], "disks": [["C:", 412.0, 1000.0]],
+   "cpu": 23, "ram": [19.5, 32.0], "disks": [["C:", 412.0, 1000.0]], "disk_total": 1,
    "net": [2400000, 310000], "uptime": 274000, "claude": null}
 Units: percent, GB, bytes per second, seconds.
+
+"disks" holds the fullest MAX_DISKS drives, fullest first; "disk_total" counts every drive, so the
+reader can say how many it does not show.
 
 "photos": how many photos --photos DIR holds; photo n is GET /v1/photos/<n>.png, a grayscale
 PNG sized to cover the reader's photo area (528 x 664), from Pillow.
@@ -145,8 +148,9 @@ class Sampler:
             return self.cpu, self.down_bps, self.up_bps
 
 
-def list_disks() -> list[list]:
-    """Real drives only: no CD drives, nothing under 1 GB, one entry per device."""
+def list_disks() -> tuple[list[list], int]:
+    """Real drives only (no CD drives, nothing under 1 GB, one entry per device): the fullest
+    MAX_DISKS, fullest first, and how many there are in all."""
     disks = []
     seen = set()
     for part in psutil.disk_partitions(all=False):
@@ -161,9 +165,8 @@ def list_disks() -> list[list]:
         seen.add(part.device)
         name = part.mountpoint.rstrip("\\") if len(part.mountpoint) <= 3 else part.mountpoint
         disks.append([name, round(usage.used / GB, 1), round(usage.total / GB, 1)])
-        if len(disks) >= MAX_DISKS:
-            break
-    return disks
+    disks.sort(key=lambda d: d[1] / d[2] if d[2] else 0, reverse=True)
+    return disks[:MAX_DISKS], len(disks)
 
 
 def claude_usage(now: float) -> dict | None:
@@ -204,13 +207,15 @@ def build_stats(sampler: Sampler, host: str, photos: "Photos | None" = None) -> 
     cpu, down, up = sampler.snapshot()
     mem = psutil.virtual_memory()
     now = time.time()
+    disks, disk_total = list_disks()
     return {
         "v": 1,
         "host": host,
         "ts": int(time.time()),
         "cpu": int(round(cpu)),
         "ram": [round(mem.used / GB, 1), round(mem.total / GB, 1)],
-        "disks": list_disks(),
+        "disks": disks,
+        "disk_total": disk_total,
         "net": [down, up],
         "uptime": int(time.time() - psutil.boot_time()),
         "claude": claude_usage(now),

@@ -202,7 +202,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   };
 
   // Font family options (built-in fonts only; SD card fonts use sdFontFamilyName)
-  enum FONT_FAMILY { LEXENDDECA = 0, BITTER = 1, FONT_FAMILY_COUNT };
+  enum FONT_FAMILY { NOTOSANS = 0, BITTER = 1, FONT_FAMILY_COUNT };
   static constexpr uint8_t BUILTIN_FONT_COUNT = FONT_FAMILY_COUNT;
   // Font size options
   enum FONT_SIZE { TINY = 0, SMALL = 1, MEDIUM = 2, LARGE = 3, FONT_SIZE_COUNT };
@@ -212,6 +212,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     SD_FONT_RANGE_XLARGE = 2,
     SD_FONT_RANGE_NO_EMOJI_LEGACY = 3,
     SD_FONT_RANGE_ALL = 4,
+    // xteink-pokemon: the Metalio Plus's set (297 PPI), the only one it downloads (fonts-plus.json).
+    SD_FONT_RANGE_PLUS = 5,
     SD_FONT_SIZE_RANGE_COUNT
   };
   // Legacy persisted values for the old Tight / Normal / Wide line-spacing setting.
@@ -243,6 +245,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     REFRESH_15 = 3,
     REFRESH_30 = 4,
     REFRESH_NEVER = 5,
+    // xteink-pokemon: appended so saved values keep their meaning; listed after 1 page in Settings.
+    REFRESH_2 = 6,
+    REFRESH_3 = 7,
     REFRESH_FREQUENCY_COUNT
   };
 
@@ -535,7 +540,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   enum WordHoldAction : uint8_t { WORD_HOLD_LOOKUP, WORD_HOLD_CLIP, WORD_HOLD_ASK };
   // Only used by the per-book setting.
   static constexpr uint8_t WORD_HOLD_USE_GLOBAL = 3;
-  uint8_t wordHoldAction = WORD_HOLD_LOOKUP;
+  // xteink-pokemon: a held word shows the selection toolbar (look up, highlight, Ask AI) by default.
+  uint8_t wordHoldAction = WORD_HOLD_ASK;
   // Available only on multi-touch hardware; defaults on for pinch font resizing.
   uint8_t pinchFontResizeEnabled = 1;
   // Two-finger twist rotates the reader screen. Multi-touch hardware only.
@@ -597,7 +603,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t readerFrontButtonLeft = FRONT_HW_LEFT;
   uint8_t readerFrontButtonRight = FRONT_HW_RIGHT;
   // Reader font settings
-  uint8_t fontFamily = LEXENDDECA;
+  uint8_t fontFamily = NOTOSANS;
   // The physical reader size selected by the user. Built-in and SD-card font
   // families resolve this to their closest available file.
   uint8_t readerFontPointSize = 14;
@@ -643,10 +649,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t longPressButtonBehavior = OFF;  // Legacy binary migration only.
   uint8_t frontButtonLeftLong = IGNORE;
   uint8_t frontButtonRightLong = IGNORE;
-  // UI Theme
+  // CrossInk's UI theme: only read from old settings files (there is one look now).
   uint8_t uiTheme = LYRA;
 #if defined(CROSSINK_ENABLE_POKEMON)
-  // Show the lead Pokemon on supported home screens. Training continues when hidden.
+  // Show the companion card on the Today tab. Training continues when hidden.
   uint8_t pokemonHomeScreen = 1;
   // Play each move's animation in battle before the turn's result.
   uint8_t pokemonBattleAnimations = 1;
@@ -655,12 +661,55 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Bluetooth controllers / page turners (Settings > System > Bluetooth).
   uint8_t bluetoothEnabled = 0;
 #endif
+  // xteink-pokemon: Settings > System > Wi-Fi. Off blocks every start of the radio (src/WifiControl.h).
+  uint8_t wifiRadioEnabled = 1;
+#if CROSSINK_TTS
+  // xteink-pokemon (Metalio Plus): read aloud in the reader (src/audio/ReadAloudService.h), edited from the reader
+  // drawer's Read Aloud Settings. readaloud::VoiceChoice, VoiceSize, an index into audiobook::PLAYBACK_SPEEDS
+  // (0.75x..2x, 1 = 1x) and readaloud::HighlightStyle.
+  uint8_t readAloudVoice = 0;      // Auto: by the book's language
+  uint8_t readAloudVoiceSize = 0;  // S
+  uint8_t readAloudSpeed = 1;
+  uint8_t readAloudHighlight = 0;  // underline
+#endif
 #if CROSSINK_DESK
   // Desk mode: a sleep (power button, idle timeout) opens Desk instead (its battery loop on
   // battery) - for a reader kept on a desk.
   uint8_t deskOnSleep = 0;
   // Settings > System > Desk (kept here so they are saved, and shown on the web settings page).
   uint8_t deskTempUnit = 0;        // 0 °C, 1 °F
+  // xteink-pokemon (Metalio Plus): how long the standby lasts before the unit powers off: 0 = 30 min (as the vendor),
+  // 1 = 2 h, 2 = 8 h, 3 = never. Inside the standby Power wakes the reader in about a second; after a power-off it
+  // cold-boots.
+  uint8_t plusStandbyPowerOff = 0;
+  // xteink-pokemon (Metalio Plus): speaker volume in percent (steps of 10), read aloud and the voice assistant.
+  uint8_t plusSpeakerVolume = 70;
+  // xteink-pokemon (Metalio Plus): what the two side keys do in a book: 0 = turn pages (the side-button settings
+  // apply), 1 = speaker volume up/down (ReaderButtonShortcuts).
+  uint8_t plusSideButtons = 0;
+  // xteink-pokemon (Metalio Plus): the two touch keys below the panel, SHORT_PWRBTN actions for a tap and a hold
+  // (src/platform/PlusFrontKeys). Previous page is Back outside a book.
+  uint8_t plusFrontLeftTap = PREVIOUS_PAGE;
+  uint8_t plusFrontLeftHold = BACK_HOME;
+  uint8_t plusFrontRightTap = PAGE_TURN;
+  uint8_t plusFrontRightHold = TOGGLE_FRONTLIGHT;
+  // xteink-pokemon (Metalio Plus): a buzz of the motor when a touch begins on the panel or a front key is pressed:
+  // 0 off, 1 weak, 2 medium, 3 strong (src/platform/PlusHaptics).
+  uint8_t plusHaptics = 1;
+  // xteink-pokemon (Metalio Plus): turn the book with the device (accelerometer, HalTiltSensor): 0 off, 1 on.
+  uint8_t plusAutoRotate = 0;
+  // xteink-pokemon (Metalio Plus): the new page comes in as a wipe across the page on a turn (src/platform/PlusPageWipe):
+  // 0 off, 1 on.
+  uint8_t plusPageAnimation = 1;
+  // xteink-pokemon: the Metalio Plus's AI key (BOOT, GPIO61): 1 opens the voice assistant from any screen, 0 keeps it
+  // as Confirm (owner, 2026-12-06).
+  uint8_t plusAiKey = 1;
+  // xteink-pokemon (Metalio Plus): the standby after Power: 0 light sleep (Power wakes in about a second, as before),
+  // 1 deep sleep (lower drain; each wake is a fresh boot). HalPowerManager::setPlusDeepStandby.
+  uint8_t plusStandbyDeep = 0;
+  // xteink-pokemon (Metalio Plus): lower the CPU clock after a second without input (0 off, the default; 1 on),
+  // HalPowerManager::setPlusCpuSaving and lib/PlusPower/PlusCpuPolicy.h.
+  uint8_t plusCpuSaving = 0;
   char deskCity[48] = "";          // weather place by name; empty = locate by IP
   uint8_t deskAirQuality = 1;      // AQI / PM2.5 on the weather card
   char deskPcAddress[64] = "";     // PC agent "host:port"; empty = find it by mDNS
@@ -676,6 +725,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t deskShowPc = 1;
   uint8_t deskShowPhoto = 1;
   uint8_t deskShowPomodoro = 1;
+  uint8_t deskReadingStrip = 1;    // main page: the book open last (and the next reminder) under the weather
 #endif
   // Settings > System feature switches (see FeatureToggles.h).
   uint8_t slideshowEnabled = 1;
@@ -689,12 +739,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
 #if defined(CROSSINK_ENABLE_LUA_APPS)
   uint8_t applicationsEnabled = 1;
 #endif
-  uint8_t swapLibraryFileBrowser = 0;
-  bool supportsLibraryFileBrowserSwap() const { return uiTheme == MINIMAL || uiTheme == DASHBOARD; }
-  bool isLibraryFileBrowserSwapped() const { return supportsLibraryFileBrowserSwap() && swapLibraryFileBrowser; }
+  uint8_t swapLibraryFileBrowser = 0;  // unused since CrossInk's themes left; kept for the settings layout
   // Recently Opened layout in Library; keep the original raw values for older settings.
   uint8_t recentBooksView = RECENT_BOOKS_LIST;
-  // UI scale (list fonts + row heights); touch boards default one step larger
+  // CrossInk's UI scale: unused (sizes come from the device), kept for the settings layout.
   uint8_t uiScale = defaultUiScale();
   // Sunlight fading compensation
   uint8_t fadingFix = 0;
@@ -793,6 +841,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   char deviceName[21] = "";
   // Quick Resume: keep current content visible with moon icon instead of showing a static sleep screen.
   uint8_t quickResumeSleepScreen = QUICK_RESUME_NEVER;
+  // Word of the day on the book-card sleep screens: a word from the book's dictionary lookup history (off by default).
+  uint8_t sleepWordOfDay = 0;
   // Master switch for automatic reading statistics; Time Left pace remains independent.
   uint8_t trackReadingStats = 1;
 

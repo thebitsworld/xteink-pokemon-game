@@ -2,7 +2,10 @@
 
 #include <Arduino.h>
 #include <BidiUtils.h>
+#include <Bitmap.h>
 #include <BookKey.h>
+#include <BookTextSearch.h>
+#include <FootnoteText.h>
 #include <Epub/Page.h>
 #include <Epub/PageCountEstimator.h>
 #include <Epub/SpineSizeLookup.h>
@@ -21,6 +24,7 @@
 #ifndef SIMULATOR
 #include <InputWake.h>
 #endif
+#include <LibraryText.h>
 #include <Logging.h>
 #include <Memory.h>
 #include <MemoryBudget.h>
@@ -29,6 +33,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cmath>
 #include <cstring>
 #include <iterator>
 #include <limits>
@@ -39,6 +44,7 @@
 
 #include "../settings/DictionarySelectActivity.h"
 #include "../settings/KOReaderSettingsActivity.h"
+#include "../util/ImageViewerGrayscale.h"
 #include "BookFontSystem.h"
 #include "BookStatsActivity.h"
 #include "BookStatsTracking.h"
@@ -48,6 +54,9 @@
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "FeatureToggles.h"
+#include "BookSearchActivity.h"
+#include "activities/util/KeyboardEntryActivity.h"
+#include "DictionaryNotice.h"
 #include "DictionaryWordSelectActivity.h"
 #include "EpubGrayscale.h"
 #include "EpubReaderBookmarkListActivity.h"
@@ -58,6 +67,7 @@
 #include "EpubReaderFootnotesActivity.h"
 #include "EpubReaderPercentSelectionActivity.h"
 #include "EpubReaderUtils.h"
+#include "FootnoteSheetActivity.h"
 #include "GlobalActions.h"
 #include "HyphenationPackStore.h"
 #include "KOReaderCredentialStore.h"
@@ -95,6 +105,7 @@
 #include "components/TouchHeaderBackButton.h"
 #endif
 #include "fontIds.h"
+#include "platform/PlusPageWipe.h"
 #if defined(CROSSINK_ENABLE_POKEMON)
 #include "pokemon/PokemonService.h"
 #endif
@@ -104,6 +115,27 @@
 #include "util/BookMoveUtils.h"
 #include "util/Dictionary.h"
 #include "util/ScreenshotUtil.h"
+#if CROSSINK_AI
+#include <ai_proto.h>
+#include <ai_reader.h>
+
+#include "activities/ai/AiAnswerActivity.h"
+#include "activities/ai/AiSettingsActivity.h"
+#include "activities/util/KeyboardEntryActivity.h"
+#include "ai/ai_book_text.h"
+#include "ai/ai_setup.h"
+#if CROSSINK_AI_VOICE
+#include "activities/ai/AiAssistantActivity.h"
+#endif
+#include "activities/util/OptionSelectionActivity.h"
+#endif
+#if CROSSINK_TTS
+#include <climits>
+
+#include "activities/reader/ReadAloudPageWords.h"
+#include "activities/reader/ReadAloudSettingsActivity.h"
+#include "audio/ReadAloudService.h"
+#endif
 
 namespace {
 // The caller owns RenderLock. The main-loop idle hook cannot acquire it while
@@ -152,6 +184,11 @@ constexpr unsigned long TRANSIENT_FEEDBACK_MS = 1000UL;
 constexpr unsigned long IDLE_SD_FONT_PREWARM_DELAY_MS = 400UL;
 constexpr uint32_t IDLE_SD_FONT_PREWARM_MIN_FREE = 64U * 1024U;
 constexpr uint32_t IDLE_SD_FONT_PREWARM_MIN_MAX_ALLOC = 40U * 1024U;
+// Keeping the next page between turns on a reader without PSRAM: only with this much to spare
+// (the X3's Bluetooth radio wants 80 KB free and a 48 KB block to start).
+constexpr uint32_t IDLE_PAGE_READ_AHEAD_MIN_FREE_NO_PSRAM = 100U * 1024U;
+constexpr uint32_t IDLE_PAGE_READ_AHEAD_MIN_MAX_ALLOC_NO_PSRAM = 56U * 1024U;
+constexpr uint32_t IDLE_PAGE_READ_AHEAD_MIN_FREE_PSRAM = 512U * 1024U;
 constexpr unsigned long MIN_READING_STATS_PAGE_MS = 2000UL;
 constexpr uint32_t MIN_READING_PACE_SAMPLE_SECONDS = 2;
 constexpr uint16_t FOOTNOTE_PREVIEW_MAX_PAGES = 3;
@@ -918,6 +955,55 @@ bool findClippingPageNear(Section& section, const std::string& clippingText, con
   return false;
 }
 
+// A search hit's page: the nearest page around `center` whose folded text holds the folded query (the hit's
+// position in the chapter is measured on the EPUB's text, so the laid-out page is close but not exact).
+// A word broken by an inserted hyphen is joined again; a hit split across two pages is found on the first.
+uint16_t resolveSearchPage(Section& section, const std::string& foldedQuery, const uint16_t center) {
+  if (section.pageCount == 0 || foldedQuery.empty()) return center;
+  const uint16_t pageCount = static_cast<uint16_t>(section.pageCount);
+  const uint16_t clampedCenter = clampSectionPage(center, pageCount);
+  std::string text;
+  std::string folded;
+  const auto pageHolds = [&](const uint16_t pageIndex) {
+    text.clear();
+    for (const uint16_t index : {pageIndex, static_cast<uint16_t>(pageIndex + 1)}) {
+      if (index >= pageCount) break;
+      auto page = section.loadPage(index);
+      if (!page) return false;
+      size_t words = 0;
+      forEachVisiblePageWord(*page, [&](const uint16_t, const PageTextLine&, const TextBlock& block, const size_t i) {
+        // The next page only lends its first words, for a hit across the page break.
+        if (index != pageIndex && ++words > 12) return false;
+        const char* word = block.wordText(static_cast<uint16_t>(i));
+        if (hasEmSpacePrefix(word)) word += 3;
+        text += word;
+        if (block.wordEndsWithInsertedHyphen(static_cast<uint16_t>(i))) {
+          if (!text.empty() && text.back() == '-') text.pop_back();
+        } else {
+          text.push_back(' ');
+        }
+        return true;
+      });
+      if (index == pageIndex) {
+        library::foldInto(text, folded);
+        if (folded.find(foldedQuery) != std::string::npos) return true;
+      }
+    }
+    library::foldInto(text, folded);
+    const size_t at = folded.find(foldedQuery);
+    return at != std::string::npos;
+  };
+  constexpr uint16_t SEARCH_RADIUS = 12;
+  if (pageHolds(clampedCenter)) return clampedCenter;
+  for (uint16_t distance = 1; distance <= SEARCH_RADIUS; ++distance) {
+    if (clampedCenter >= distance && pageHolds(static_cast<uint16_t>(clampedCenter - distance)))
+      return static_cast<uint16_t>(clampedCenter - distance);
+    const uint32_t after = static_cast<uint32_t>(clampedCenter) + distance;
+    if (after < pageCount && pageHolds(static_cast<uint16_t>(after))) return static_cast<uint16_t>(after);
+  }
+  return clampedCenter;
+}
+
 uint16_t resolveClippingJumpPage(Section& section, const Clipping& clipping, const std::string& clippingText,
                                  const uint16_t fallbackPage) {
   if (clippingHasSourceRange(clipping)) {
@@ -1293,8 +1379,8 @@ void applyReaderSettings(const EpubReaderActivity::ReaderSettingsSnapshot& in) {
   SETTINGS.hyphenationEnabled = in.hyphenationEnabled ? 1 : 0;
   SETTINGS.textAntiAliasing = in.textAntiAliasing ? 1 : 0;
   SETTINGS.twoToneTextAA = in.twoToneTextAA != 0;
-  SETTINGS.textDarkness = in.textDarkness <= 2 ? in.textDarkness : 0;
-  SETTINGS.ruledLines = in.ruledLines <= 3 ? in.ruledLines : 0;
+  SETTINGS.textDarkness = in.textDarkness < textDarkness::SETTING_COUNT ? in.textDarkness : 0;
+  SETTINGS.ruledLines = in.ruledLines < pageBackground::SETTING_COUNT ? in.ruledLines : 0;
   SETTINGS.imageRendering =
       in.imageRendering < CrossPointSettings::IMAGE_RENDERING_COUNT ? in.imageRendering : SETTINGS.imageRendering;
   SETTINGS.imageGrayscale = in.imageGrayscale ? 1 : 0;
@@ -1538,13 +1624,13 @@ BookReaderSettingsData loadBookReaderSettingsFile(const std::string& cachePath,
     ok = readU8(file, snapshot.publisherFonts) && snapshot.publisherFonts <= static_cast<uint8_t>(PublisherFonts::All);
   }
   if (ok && version >= PRE_TWO_TONE_AA_READER_SETTINGS_FILE_VERSION) {
-    ok = readU8(file, snapshot.textDarkness) && snapshot.textDarkness <= 2;
+    ok = readU8(file, snapshot.textDarkness) && snapshot.textDarkness < textDarkness::SETTING_COUNT;
   }
   if (ok && version >= PRE_RULED_LINES_READER_SETTINGS_FILE_VERSION) {
     ok = readU8(file, snapshot.twoToneTextAA) && snapshot.twoToneTextAA <= 1;
   }
   if (ok && version >= PRE_WORD_HOLD_ACTION_READER_SETTINGS_FILE_VERSION) {
-    ok = readU8(file, snapshot.ruledLines) && snapshot.ruledLines <= 3;
+    ok = readU8(file, snapshot.ruledLines) && snapshot.ruledLines < pageBackground::SETTING_COUNT;
   }
   uint8_t wordHoldAction = CrossPointSettings::WORD_HOLD_USE_GLOBAL;
   if (ok && version >= READER_SETTINGS_FILE_VERSION) {
@@ -1625,9 +1711,13 @@ bool saveBookReaderSettingsFile(const std::string& cachePath, const BookReaderSe
       writeU8(file, std::min<uint8_t>(normalizedReaderSettings.characterSpacing,
                                       CrossPointSettings::MAX_CHARACTER_SPACING)) &&
       writeU8(file, normalizedReaderSettings.publisherFonts) &&
-      writeU8(file, normalizedReaderSettings.textDarkness <= 2 ? normalizedReaderSettings.textDarkness : 0) &&
+      writeU8(file, normalizedReaderSettings.textDarkness < textDarkness::SETTING_COUNT
+                        ? normalizedReaderSettings.textDarkness
+                        : 0) &&
       writeU8(file, normalizedReaderSettings.twoToneTextAA != 0) &&
-      writeU8(file, normalizedReaderSettings.ruledLines <= 3 ? normalizedReaderSettings.ruledLines : 0) &&
+      writeU8(file, normalizedReaderSettings.ruledLines < pageBackground::SETTING_COUNT
+                        ? normalizedReaderSettings.ruledLines
+                        : 0) &&
       (!hasWordHoldOverride || writeU8(file, data.wordHoldAction));
   file.close();
   if (!ok) {
@@ -2635,6 +2725,13 @@ void EpubReaderActivity::onEnter() {
       currentSpineIndex = textSpineIndex;
     }
   }
+  coverPageAvailable = epub->hasCoverImage();
+  // A first open starts on the virtual cover page; a forward turn shows the page chosen above.
+  if (coverPageAvailable && !progressLoaded && !pendingPercentJump && !resumePageBuildAfterRestart) {
+    onCoverPage = true;
+    coverReturnSpine = currentSpineIndex;
+    coverReturnPage = 0;
+  }
 
   if (resumePageBuildAfterRestart) {
     if (static_cast<int>(restartPageBuildSpine) < epub->getSpineItemsCount()) {
@@ -2722,6 +2819,11 @@ void EpubReaderActivity::onEnter() {
 }
 
 void EpubReaderActivity::onExit() {
+#if CROSSINK_TTS
+  // Leaving the book is what ends reading aloud. stop() only waits for the speech tasks, which never take the
+  // render lock.
+  readAloud.stop();
+#endif
   sdFontSystem.setContentSizeScales({512, 192});
   sdFontSystem.setSettingsPersistenceCallback(nullptr, nullptr);
   // Drop the scalable-family catalog retained during reading. The active font
@@ -2883,6 +2985,9 @@ void EpubReaderActivity::openReaderMenu() {
     return saveBookReaderSettingsFile(cachePath, data);
   });
   menuActivity->setChapterTitle(std::move(chapterTitle));
+#if CROSSINK_TTS
+  menuActivity->setReadAloudFollowing(!readAloud.active() || readAloud.following());
+#endif
 #if CROSSINK_SCALABLE_FONTS
   menuActivity->setPublisherBodyFontProbe(
       [](void* context) -> uint32_t {
@@ -3091,45 +3196,69 @@ void EpubReaderActivity::idlePrewarmNextPage() {
   }
 
   const int renderFontId = activeSectionFontId != 0 ? activeSectionFontId : SETTINGS.getReaderFontId();
-  if (!renderer.isSdCardFont(renderFontId) ||
-      (idlePrewarmSpine == currentSpineIndex && idlePrewarmPage == section->currentPage &&
-       idlePrewarmFontId == renderFontId)) {
-    return;
-  }
-
   const int nextPage = section->currentPage + 1;
   if (nextPage >= section->pageCount) {
     return;
   }
 
   const auto heap = MemoryBudget::snapshot();
-  if (!MemoryBudget::hasHeap(heap, IDLE_SD_FONT_PREWARM_MIN_FREE, IDLE_SD_FONT_PREWARM_MIN_MAX_ALLOC)) {
+  const bool fontPrewarmDue = renderer.isSdCardFont(renderFontId) &&
+                              !(idlePrewarmSpine == currentSpineIndex && idlePrewarmPage == section->currentPage &&
+                                idlePrewarmFontId == renderFontId) &&
+                              MemoryBudget::hasHeap(heap, IDLE_SD_FONT_PREWARM_MIN_FREE,
+                                                    IDLE_SD_FONT_PREWARM_MIN_MAX_ALLOC);
+  // Read the next page ahead too, so the next turn draws without an SD read. The page then stays
+  // in RAM between turns: in PSRAM where there is some (X4 Pro, Plus: CROSSINK_EXTMEM_MALLOC_BYTES),
+  // and on readers without it (X3/X4) only with internal RAM to spare.
+  const auto psram = MemoryBudget::psramSnapshot();
+  const bool pageReadAheadDue =
+      !section->isPartial() && !section->hasPrefetchedPage(nextPage) &&
+      !(idleReadAheadSpine == currentSpineIndex && idleReadAheadPage == section->currentPage) &&
+      (psram.totalHeap > 0 ? psram.freeHeap >= IDLE_PAGE_READ_AHEAD_MIN_FREE_PSRAM
+                           : MemoryBudget::hasHeap(heap, IDLE_PAGE_READ_AHEAD_MIN_FREE_NO_PSRAM,
+                                                   IDLE_PAGE_READ_AHEAD_MIN_MAX_ALLOC_NO_PSRAM));
+  const bool hadReadAhead = section->hasPrefetchedPage(nextPage);
+  if (!fontPrewarmDue && !pageReadAheadDue) {
     return;
   }
 
   // The scan loads one serialized page and may grow persistent SD-font mini buffers. Keep it
   // behind both free-heap and contiguous-block gates, and run it once per visible page/font.
-  idlePrewarmSpine = currentSpineIndex;
-  idlePrewarmPage = section->currentPage;
-  idlePrewarmFontId = renderFontId;
+  if (fontPrewarmDue) {
+    idlePrewarmSpine = currentSpineIndex;
+    idlePrewarmPage = section->currentPage;
+    idlePrewarmFontId = renderFontId;
+  }
+  if (pageReadAheadDue) {
+    idleReadAheadSpine = currentSpineIndex;
+    idleReadAheadPage = section->currentPage;
+  }
 
+  const unsigned long loadStartedAt = millis();
   auto page = section->loadPage(nextPage);
   if (!page) {
-    LOG_DBG("ERS", "Idle SD font prewarm skipped: failed to load spine=%d page=%d", currentSpineIndex, nextPage);
+    LOG_DBG("ERS", "Idle next-page read skipped: failed to load spine=%d page=%d", currentSpineIndex, nextPage);
     return;
   }
+  const unsigned long loadMs = millis() - loadStartedAt;
 
-  auto* fcm = renderer.getFontCacheManager();
-  if (!fcm) {
-    LOG_DBG("ERS", "Idle SD font prewarm skipped: no font cache manager");
-    return;
+  if (fontPrewarmDue) {
+    if (auto* fcm = renderer.getFontCacheManager()) {
+      const unsigned long startedAt = millis();
+      auto scope = fcm->createPrewarmScope();
+      page->renderText(renderer, renderFontId, 0, 0);
+      scope.endScanAndPrewarm();
+      LOG_DBG("ERS", "Idle SD font prewarm: spine=%d page=%d in %lums", currentSpineIndex, nextPage,
+              millis() - startedAt);
+    } else {
+      LOG_DBG("ERS", "Idle SD font prewarm skipped: no font cache manager");
+    }
   }
 
-  const unsigned long startedAt = millis();
-  auto scope = fcm->createPrewarmScope();
-  page->renderText(renderer, renderFontId, 0, 0);
-  scope.endScanAndPrewarm();
-  LOG_DBG("ERS", "Idle SD font prewarm: spine=%d page=%d in %lums", currentSpineIndex, nextPage, millis() - startedAt);
+  if (pageReadAheadDue || hadReadAhead) {
+    section->keepPrefetchedPage(nextPage, std::move(page));
+    LOG_DBG("ERS", "Next page read ahead: spine=%d page=%d in %lums", currentSpineIndex, nextPage, loadMs);
+  }
 }
 
 #if CROSSINK_SCALABLE_FONTS
@@ -3566,6 +3695,10 @@ void EpubReaderActivity::loop() {
       }
     }
   }
+
+#if CROSSINK_TTS
+  readAloudTick(/*covered=*/false);
+#endif
 
   if (completionPromptQueued) {
     completionPromptQueued = false;
@@ -4146,8 +4279,16 @@ bool EpubReaderActivity::handleTwoFingerRotation(const bool clockwise) {
   return true;
 }
 
+bool EpubReaderActivity::handleAutoOrientation(const uint8_t orientation) {
+  if (orientation >= CrossPointSettings::ORIENTATION_COUNT || orientation == SETTINGS.orientation) return false;
+  applyOrientation(orientation);
+  requestUpdate();
+  return true;
+}
+
 bool EpubReaderActivity::handleTouchDictionaryLookup() {
-  if (!mappedInput.hasTouch() || RenderLock::peek() || activeFootnotePreview || !epub) {
+  // The cover page has no words to look up.
+  if (!mappedInput.hasTouch() || RenderLock::peek() || activeFootnotePreview || !epub || onCoverPage) {
     return false;
   }
 
@@ -4250,6 +4391,10 @@ void EpubReaderActivity::openWordSelect(bool framebufferContainsPage, int initia
   startActivityForResult(std::move(wordSelect), [this](const ActivityResult& result) {
     if (const auto* request = std::get_if<DictionaryClippingRequest>(&result.data)) {
       resumeReadingPaceTimer("dictionary_lookup_to_clip");
+#if CROSSINK_AI
+      // The selection toolbar's Ask AI: the range becomes text, then the Ask AI list for that passage.
+      if (request->intent == DictionaryClippingRequest::Intent::AskAi) pendingAiTask = kAiPassageMenu;
+#endif
       startClipSelection(request);
       return;
     }
@@ -4438,7 +4583,40 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
       startClipSelection();
       break;
     }
+    case EpubReaderMenuAction::ASK_AI: {
+#if CROSSINK_AI
+      openAskAiMenu(returnToReaderMenu);
+#else
+      requestUpdate();
+#endif
+      break;
+    }
+#if CROSSINK_TTS
+    case EpubReaderMenuAction::READ_ALOUD_PLAY:
+      toggleReadAloud();
+      break;
+    case EpubReaderMenuAction::READ_ALOUD_STOP:
+      stopReadAloud();
+      break;
+    case EpubReaderMenuAction::READ_ALOUD_GO_TO_POSITION:
+      goToReadingPosition();
+      break;
+    case EpubReaderMenuAction::READ_ALOUD_SETTINGS:
+      openReadAloudSettings();
+      break;
+#endif
+    case EpubReaderMenuAction::SEARCH_BOOK:
+      openBookSearch(returnToReaderMenu);
+      break;
     case EpubReaderMenuAction::LOOKUP: {
+      if (!Dictionary::exists(epub->getCachePath().c_str())) {
+        DictionaryNotice::show(renderer);
+        if (returnToReaderMenu)
+          openReaderMenu();
+        else
+          requestUpdate();
+        break;
+      }
       openWordSelect(/*framebufferContainsPage=*/false);
       break;
     }
@@ -5197,6 +5375,9 @@ void EpubReaderActivity::startClipSelection(const DictionaryClippingRequest* dic
         LOG_ERR("CLIP", "OOM: clipping advance collector (%u bytes)",
                 static_cast<unsigned>(sizeof(ClipAdvanceCollector)));
         section->currentPage = startPage;
+#if CROSSINK_AI
+        pendingAiTask = -1;
+#endif
         drawToast(renderer, tr(STR_MEMORY_ERROR));
         requestUpdate();
         return;
@@ -5212,11 +5393,25 @@ void EpubReaderActivity::startClipSelection(const DictionaryClippingRequest* dic
     const size_t maxSelectableWords = pagesToLoad > 0 ? MAX_CLIP_SELECTION_WORDS : 0;
     const uint32_t wordReserveBytes = static_cast<uint32_t>(maxSelectableWords * sizeof(WordRef));
     const auto heapBeforeWords = MemoryBudget::snapshot();
-    if (heapBeforeWords.maxAllocHeap < wordReserveBytes + CLIP_SELECTION_WORD_RESERVE_HEADROOM) {
+    // xteink-pokemon: readers with PSRAM send these allocations there (CROSSINK_EXTMEM_MALLOC_BYTES), so its largest
+    // block counts too. On the Metalio Plus internal RAM alone sat just under the mark after an AI answer (25.5 KB
+    // largest block) and the selection toolbar's Ask AI did nothing.
+    uint32_t largestBlock = heapBeforeWords.maxAllocHeap;
+#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+    if (psramHeapAvailable()) {
+      largestBlock =
+          std::max<uint32_t>(largestBlock, static_cast<uint32_t>(heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM)));
+    }
+#endif
+    if (largestBlock < wordReserveBytes + CLIP_SELECTION_WORD_RESERVE_HEADROOM) {
       LOG_ERR("CLIP", "Low heap for clipping selection (%u free, %u max alloc, need block %u); skipping",
               heapBeforeWords.freeHeap, heapBeforeWords.maxAllocHeap,
               wordReserveBytes + CLIP_SELECTION_WORD_RESERVE_HEADROOM);
       section->currentPage = startPage;
+#if CROSSINK_AI
+      pendingAiTask = -1;
+#endif
+      drawToast(renderer, tr(STR_MEMORY_ERROR));  // said, not silently skipped
       requestUpdate();
       return;
     }
@@ -5469,6 +5664,24 @@ void EpubReaderActivity::startClipSelection(const DictionaryClippingRequest* dic
                                                     chapterTitle = std::move(chapterTitle),
                                                     clippingLayoutSignature](const ActivityResult& result) {
     MemoryBudget::logHeapShape("clip.child_destroyed");
+#if CROSSINK_AI
+    if (pendingAiTask >= 0) {  // a passage for Ask AI, not a clipping
+      const int task = pendingAiTask;
+      pendingAiTask = -1;
+      resumeReadingPaceTimer("ai_selection_return");
+      const auto* clip = result.isCancelled ? nullptr : std::get_if<ClippingResult>(&result.data);
+      if (clip && !clip->memoryError && !clip->text.empty()) {
+        if (task == kAiPassageMenu) {
+          openAiPassageMenu(clip->text, clip->sectionPage);
+        } else {
+          askAi(task, clip->text, clip->sectionPage);
+        }
+      } else {
+        requestUpdate();
+      }
+      return;
+    }
+#endif
     const char* clippingFeedback = nullptr;
     bool saved = false;
     if (!result.isCancelled) {
@@ -5689,8 +5902,7 @@ void EpubReaderActivity::executeReaderQuickAction(CrossPointSettings::LONG_PRESS
       if (epub && Dictionary::exists(epub->getCachePath().c_str())) {
         openWordSelect(dictionaryLookupFramebufferContainsPage);
       } else {
-        drawToast(renderer, tr(STR_DICT_NO_DICT_SET));
-        delay(1000);
+        DictionaryNotice::show(renderer);
         requestUpdate();
       }
       break;
@@ -6543,9 +6755,95 @@ bool EpubReaderActivity::isAtBookStart() const {
   return !activeFootnotePreview && section && currentSpineIndex == 0 && section->currentPage == 0;
 }
 
+bool EpubReaderActivity::renderVirtualCoverPage() {
+  if (!epub) return false;
+  // The same uncropped cover BMP the sleep screen's Fit mode uses (no filter): generated once, then reused.
+  const ImageToneProfile toneProfile = imageToneProfile(renderer.supportsAbsoluteGrayscale());
+  const std::string coverPath = epub->getCoverBmpPath(/*cropped=*/false, toneProfile);
+  if (!Storage.exists(coverPath.c_str()) && !epub->generateCoverBmp(/*cropped=*/false, nullptr, 0, toneProfile)) {
+    return false;
+  }
+  FsFile file;
+  if (!Storage.openFileForRead("ERS", coverPath, file)) return false;
+  const bool useImageLevels = toneProfile != ImageToneProfile::Legacy;
+  Bitmap bitmap(file, useImageLevels, imageToneProfile(useImageLevels));
+  if (bitmap.parseHeaders() != BmpReaderError::Ok || bitmap.getWidth() <= 0 || bitmap.getHeight() <= 0) {
+    file.close();
+    return false;
+  }
+
+  // Contain: scale down to fit, centred, white margins (as SleepActivity::prepareSleepBitmap's Fit mode).
+  const int pageWidth = renderer.getScreenWidth();
+  const int pageHeight = renderer.getScreenHeight();
+  if (bitmap.getWidth() > pageWidth || bitmap.getHeight() > pageHeight) {
+    const float scale = std::min(static_cast<float>(pageWidth) / bitmap.getWidth(),
+                                 static_cast<float>(pageHeight) / bitmap.getHeight());
+    const int targetWidth = static_cast<int>(std::floor((bitmap.getWidth() - 1) * scale)) + 1;
+    const int targetHeight = static_cast<int>(std::floor((bitmap.getHeight() - 1) * scale)) + 1;
+    bitmap.setDitheredOutputSize(targetWidth, targetHeight);
+  }
+  int x = 0;
+  int y = 0;
+  if (bitmap.getWidth() > pageWidth || bitmap.getHeight() > pageHeight) {
+    const float ratio = static_cast<float>(bitmap.getWidth()) / static_cast<float>(bitmap.getHeight());
+    const float screenRatio = static_cast<float>(pageWidth) / static_cast<float>(pageHeight);
+    if (ratio > screenRatio) {
+      y = static_cast<int>(std::round((static_cast<float>(pageHeight) - static_cast<float>(pageWidth) / ratio) / 2));
+    } else {
+      x = static_cast<int>(std::round((static_cast<float>(pageWidth) - static_cast<float>(pageHeight) * ratio) / 2));
+    }
+  } else {
+    x = (pageWidth - bitmap.getWidth()) / 2;
+    y = (pageHeight - bitmap.getHeight()) / 2;
+  }
+
+  openingFeedback.finish();
+  const auto drawCover = [&](bool, bool) {
+    if (bitmap.rewindToData() != BmpReaderError::Ok) return false;
+    return renderer.drawBitmap(bitmap, x, y, pageWidth, pageHeight);
+  };
+  bool drawn = false;
+  if (bitmap.hasGreyscale()) {
+    drawn = renderImageViewerGrayscale(renderer, drawCover);
+  } else {
+    renderer.setRenderMode(GfxRenderer::BW);
+    renderer.clearScreen();
+    drawn = drawCover(false, true);
+    if (drawn) {
+      renderer.cleanupGrayscaleWithFrameBuffer();
+      renderer.displayBuffer(HalDisplay::HALF_REFRESH);
+    }
+  }
+  file.close();
+  renderer.setRenderMode(GfxRenderer::BW);
+  if (!drawn) return false;
+
+  // The cover is not a page: no footnotes or words to tap, no reading time, no progress save.
+  currentPageFootnotes.clear();
+#if CROSSINK_APP_CAP_TOUCH
+  currentPageFootnoteTouchTargets.fill({});
+#endif
+  pageShownAtMs = 0UL;
+  // The page after the cover gets a clean (HALF) refresh, as after the opening feedback.
+  pagesUntilFullRefresh = 0;
+  pageBufferStale.store(false, std::memory_order_relaxed);
+  lastRenderCompleteMs = millis();
+  return true;
+}
+
 void EpubReaderActivity::pageTurn(bool isForwardTurn, const char* source) {
   // Keep the chapter alive while the render task can replace it during loading.
   RenderLock lock(*this);
+  if (onCoverPage && !activeFootnotePreview) {
+    // Nothing comes before the cover; forward shows the page it stands in front of.
+    clearPendingManualPageTurns();
+    if (isForwardTurn) {
+      onCoverPage = false;
+      lastPageTurnTime = millis();
+      requestUpdate();
+    }
+    return;
+  }
   if (!activeFootnotePreview) statusBarRelayoutOffset.reset();
   if (!section) {
     clearPendingManualPageTurns();
@@ -6554,9 +6852,18 @@ void EpubReaderActivity::pageTurn(bool isForwardTurn, const char* source) {
   }
   if (!isForwardTurn && isAtBookStart()) {
     clearPendingManualPageTurns();
+    if (coverPageAvailable) {
+      recordCurrentPageReadingTime(source, /*deferStorage=*/true);
+      onCoverPage = true;
+      coverReturnSpine = currentSpineIndex;
+      coverReturnPage = section->currentPage;
+      lastPageTurnTime = millis();
+      requestUpdate();
+    }
     return;
   }
   pageLoadRetryCount = 0;
+  pendingPageWipeTurn = isForwardTurn ? 1 : -1;  // xteink-pokemon: Metalio Plus page-turn wipe
   if (activeFootnotePreview) {
     if (isForwardTurn) {
       if (section && section->currentPage < section->pageCount - 1) {
@@ -6663,6 +6970,33 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     EpubReaderActivity& reader;
     ~FlushStatsOnReturn() { reader.flushDeferredReadingStats(false); }
   } flushStats{*this};
+  // xteink-pokemon (Metalio Plus): only the render that follows a turn wipes its page in.
+  renderPageWipeTurn = pendingPageWipeTurn;
+  pendingPageWipeTurn = 0;
+#if CROSSINK_TTS
+  // Only the read aloud highlight moved: a fast refresh that leaves the cleanup cycle and the page's reading time
+  // as they were (the guard puts both back).
+  struct HighlightPaintGuard {
+    EpubReaderActivity& reader;
+    const bool active;
+    const int pagesUntilFullRefresh;
+    const unsigned long pageShownAtMs;
+    const int spine;
+    const int page;
+    ~HighlightPaintGuard() {
+      if (!active) return;
+      reader.pagesUntilFullRefresh = pagesUntilFullRefresh;
+      // A page turn that came with it starts its own reading time.
+      if (reader.section && reader.currentSpineIndex == spine && reader.section->currentPage == page) {
+        reader.pageShownAtMs = pageShownAtMs;
+      }
+    }
+  } highlightPaintGuard{*this,         readAloudHighlightPaint.exchange(false),
+                        pagesUntilFullRefresh, pageShownAtMs,
+                        currentSpineIndex,     section ? section->currentPage : -1};
+  if (highlightPaintGuard.active) pagesUntilFullRefresh = INT_MAX / 2;
+  readAloudHighlightDeferred = false;  // this paint shows the sentence being read
+#endif
 
 #if CROSSINK_SCALABLE_FONTS
   if (epub)
@@ -7243,6 +7577,11 @@ void EpubReaderActivity::render(RenderLock&& lock) {
         newPage = section->pageCount - 1;
       }
       section->currentPage = newPage;
+      if (!pendingSearchFolded.empty()) {
+        section->currentPage = resolveSearchPage(*section, pendingSearchFolded, static_cast<uint16_t>(newPage));
+        LOG_DBG("ERS", "Resolved search hit to page %d", section->currentPage);
+        pendingSearchFolded.clear();
+      }
       if (pendingClippingIndex != UINT16_MAX && pendingClippingIndex < CLIPPINGS.clippingCount()) {
         const Clipping* clipping = CLIPPINGS.clippingAt(pendingClippingIndex);
         const uint16_t fallbackPage = static_cast<uint16_t>(std::max(0, section->currentPage));
@@ -7386,6 +7725,19 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     refreshStableTextProgress();
     refreshBookPageEstimate();
     refreshChapterGroupEstimate(viewportWidth, viewportHeight);
+  }
+
+  if (onCoverPage && !activeFootnotePreview) {
+    // Any navigation other than a page turn (TOC, percent, links, kept position) lands elsewhere: leave the cover.
+    if (currentSpineIndex != coverReturnSpine || section->currentPage != coverReturnPage) {
+      onCoverPage = false;
+    } else if (renderVirtualCoverPage()) {
+      return;
+    } else {
+      LOG_ERR("ERS", "Cover page could not be drawn; showing the first page");
+      onCoverPage = false;
+      coverPageAvailable = false;
+    }
   }
 
   showOpeningFeedback();
@@ -8083,8 +8435,14 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
     openingFeedback.finish();
   }
 
+#if CROSSINK_TTS
+  if (updatePanel) readAloudPageHasImages = pageHasImages;
+#endif
   const auto finalizeBufferComposition = [&]() {
     drawClippingHighlights(*page, fontId, orientedMarginTop, orientedMarginLeft);
+#if CROSSINK_TTS
+    drawReadAloudHighlight(*page, fontId, orientedMarginTop, orientedMarginLeft);
+#endif
     drawPublisherPageMarkers(renderer, *page, orientedMarginTop, contentBottom, foregroundBlack);
 #if CROSSINK_APP_CAP_TOUCH
     if (activeFootnotePreview) {
@@ -8210,6 +8568,9 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
   if (!updatePanel) {
     return true;
   }
+  // xteink-pokemon (Metalio Plus): the page's first push comes in as a wipe after a turn (src/platform/PlusPageWipe).
+  const plus_page_wipe::Scope pageWipe(renderer, renderPageWipeTurn);
+  renderPageWipeTurn = 0;
   const auto displayMonochromePage = [&]() {
     renderer.setRenderMode(GfxRenderer::BW);
     // An optimizer Gray hit may never have extracted the original. Let ZIP
@@ -8595,6 +8956,8 @@ void EpubReaderActivity::renderStatusBar() const {
   if (!statusBarVisible) {
     return;
   }
+  // Bold/Bolder widen the book's strokes only; the status bar keeps the plain shading.
+  const GfxRenderer::TextDarknessScope statusDarkness(renderer, textDarkness::grayLevel(renderer.getTextDarkness()));
 
   const int estimatedPageCount = section->estimatedTotalPages();
   int currentPage = section->currentPage + 1;
@@ -8950,6 +9313,12 @@ void EpubReaderActivity::navigateToHref(const std::string& hrefStr, const bool s
   // Keep the return stack for an endnote that happens to point at a TOC
   // chapter.
   const bool saveReturnPosition = savePosition && !contentsNavigation;
+  // A footnote first shows as a sheet over this page; its full-page preview stays one tap away.
+  if (saveReturnPosition && !chapterDestination && !anchor.empty() && !footnoteSheetBypass &&
+      (preferFootnotePreview || shouldUseFootnotePreview(targetSpineIndex, anchor)) &&
+      tryShowFootnoteSheet(hrefStr, targetSpineIndex, anchor)) {
+    return;
+  }
   {
     RenderLock lock(*this);
     if (saveReturnPosition) {
@@ -8969,6 +9338,72 @@ void EpubReaderActivity::navigateToHref(const std::string& hrefStr, const bool s
   }
   armReadingPaceWarmup(saveReturnPosition ? "href_navigation" : "chapter_link_navigation");
   requestUpdate();
+}
+
+namespace {
+// Feeds a chapter's bytes to the footnote extractor; reports a short write once the note is complete so the
+// ZIP reader stops inflating the rest of the chapter.
+class FootnoteTextSink final : public Print {
+ public:
+  explicit FootnoteTextSink(booksearch::FootnoteTextExtractor& extractor) : extractor(extractor) {}
+  size_t write(const uint8_t b) override { return extractor.feed(&b, 1) ? 1 : 0; }
+  size_t write(const uint8_t* buffer, const size_t size) override {
+    return extractor.feed(buffer, size) ? size : 0;
+  }
+
+ private:
+  booksearch::FootnoteTextExtractor& extractor;
+};
+}  // namespace
+
+bool EpubReaderActivity::tryShowFootnoteSheet(const std::string& hrefStr, const int targetSpineIndex,
+                                              const std::string& anchor) {
+  if (!epub || targetSpineIndex < 0 || targetSpineIndex >= epub->getSpineItemsCount()) return false;
+  std::string text;
+  {
+    // ZIP inflation borrows the framebuffer's storage (as the section builder does): the page is drawn again below.
+    RenderLock lock(*this);
+    GfxRenderer::FrameBufferLoan loan(renderer);
+    booksearch::FootnoteTextExtractor extractor(anchor);
+    FootnoteTextSink sink(extractor);
+    epub->readItemContentsToStream(epub->getSpineItem(targetSpineIndex).href, sink, 1024, /*allowEarlyStop=*/true);
+    text = extractor.text();
+  }
+  if (text.empty()) {
+    LOG_DBG("ERS", "No text for footnote %s; using the full-page preview", hrefStr.c_str());
+    return false;
+  }
+
+  std::string label;
+  for (const auto& note : currentPageFootnotes) {
+    if (hrefStr == note.href && note.number[0] != '\0') {
+      label = note.number;
+      break;
+    }
+  }
+  label = label.empty() ? std::string(tr(STR_FOOTNOTE_NOTE)) : std::string(tr(STR_FOOTNOTE_NOTE)) + " " + label;
+
+  auto sheet = makeUniqueNoThrow<FootnoteSheetActivity>(renderer, mappedInput, std::move(label), std::move(text),
+                                                        hrefStr);
+  if (!sheet) {
+    requestUpdate();
+    return false;
+  }
+  // The loan left a blank framebuffer: put the page back before the sheet draws over it.
+  requestUpdateAndWait();
+  pauseReadingPaceTimer("footnote_sheet");
+  startActivityForResult(std::move(sheet), [this](const ActivityResult& result) {
+    resumeReadingPaceTimer("footnote_sheet_return");
+    const auto* full = result.isCancelled ? nullptr : std::get_if<FootnoteResult>(&result.data);
+    if (!full) {
+      requestUpdate();
+      return;
+    }
+    footnoteSheetBypass = true;
+    navigateToHref(full->href, true, /*preferFootnotePreview=*/true);
+    footnoteSheetBypass = false;
+  });
+  return true;
 }
 
 bool EpubReaderActivity::restoreSavedPosition(const int deferredDepth) {
@@ -9244,3 +9679,683 @@ bool EpubReaderActivity::saveProgressBeforeRestart() {
   flushPendingSyncMark();
   return saved;
 }
+
+void EpubReaderActivity::openBookSearch(const bool returnToReaderMenu) {
+  auto keyboard = makeUniqueNoThrow<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_SEARCH_IN_BOOK),
+                                                           lastSearchQuery, 64, InputType::Text);
+  if (!keyboard) {
+    requestUpdate();
+    return;
+  }
+  pauseReadingPaceTimer("book_search");
+  startActivityForResult(std::move(keyboard), [this, returnToReaderMenu](const ActivityResult& result) {
+    const auto* typed = result.isCancelled ? nullptr : std::get_if<KeyboardResult>(&result.data);
+    if (!typed || typed->text.find_first_not_of(" \t\r\n") == std::string::npos) {
+      resumeReadingPaceTimer("book_search_cancel");
+      if (returnToReaderMenu)
+        openReaderMenu();
+      else
+        requestUpdate();
+      return;
+    }
+    lastSearchQuery = typed->text;
+    startBookSearch(typed->text, returnToReaderMenu);
+  });
+}
+
+void EpubReaderActivity::startBookSearch(const std::string& query, const bool returnToReaderMenu) {
+  auto search = makeUniqueNoThrow<BookSearchActivity>(renderer, mappedInput, epub, query, currentSpineIndex);
+  if (!search) {
+    resumeReadingPaceTimer("book_search_oom");
+    requestUpdate();
+    return;
+  }
+  startActivityForResult(std::move(search), [this, query, returnToReaderMenu](const ActivityResult& result) {
+    const auto* hit = result.isCancelled ? nullptr : std::get_if<BookmarkResult>(&result.data);
+    if (!hit) {
+      resumeReadingPaceTimer("book_search_cancel");
+      if (returnToReaderMenu)
+        openReaderMenu();
+      else
+        requestUpdate();
+      return;
+    }
+    clearPendingManualPageTurns();
+    RenderLock lock(*this);
+    clearFootnotePreviewState();
+    const std::string folded = booksearch::foldQuery(query);
+    if (section && currentSpineIndex == hit->spineIndex && section->pageCount > 0) {
+      const uint16_t center = pageFromStoredProgress(hit->progress, static_cast<uint16_t>(section->pageCount));
+      section->currentPage = resolveSearchPage(*section, folded, center);
+      nextPageNumber = section->currentPage;
+      pendingPercentJump = false;
+      pendingSearchFolded.clear();
+    } else {
+      currentSpineIndex = hit->spineIndex;
+      pendingSpineProgress = hit->progress;
+      pendingParagraphIndex = UINT16_MAX;
+      pendingSearchFolded = folded;
+      pendingPercentJump = true;
+      section.reset();
+    }
+    armReadingPaceWarmup("book_search_jump");
+    pauseReadingPaceTimer("book_search_jump");
+    requestUpdate();
+  });
+}
+
+#if CROSSINK_AI
+std::string EpubReaderActivity::sectionPageText(const int pageIdx) {
+  std::string text;
+  if (!section || pageIdx < 0 || pageIdx >= section->pageCount) return text;
+  auto page = section->loadPage(pageIdx);
+  if (!page) return text;
+  for (const auto& el : page->elements) {
+    if (el->getTag() != TAG_PageLine) continue;
+    const auto& line = static_cast<const PageLine&>(*el);
+    if (!line.getBlock()) continue;
+    const auto& block = *line.getBlock();
+    for (uint16_t i = 0; i < block.wordCount(); ++i) {
+      if (!text.empty()) text += ' ';
+      text += block.wordText(i);
+    }
+  }
+  return text;
+}
+
+// The chapter's pages up to `lastPage`, a line each; a long one keeps its end (the pages just read) in `maxBytes`.
+std::string EpubReaderActivity::chapterTextUpTo(const int lastPage, const size_t maxBytes) {
+  std::string text;
+  for (int p = 0; p <= lastPage; ++p) {
+    const std::string pageText = sectionPageText(p);
+    if (pageText.empty()) continue;
+    if (!text.empty()) text += "\n";
+    text += pageText;
+    if (text.size() > maxBytes) {
+      size_t cut = text.size() - maxBytes;
+      while (cut < text.size() && (static_cast<unsigned char>(text[cut]) & 0xC0) == 0x80) ++cut;
+      text.erase(0, cut);
+    }
+  }
+  return text;
+}
+
+// The book and where the reader is in it, for the questions that must stop at this point (no spoilers).
+void EpubReaderActivity::fillAiPlace(AiReadingPlace* place) {
+  if (!epub) return;
+  place->title = epub->getTitle();
+  place->author = epub->getAuthor();
+  place->language = epub->getLanguage();
+  const int tocIndex = epub->getTocIndexForSpineIndex(currentSpineIndex);
+  if (tocIndex >= 0) place->chapter = epub->getTocItem(tocIndex).title;
+  // The contents up to this chapter (AiCore keeps the last ones that fit).
+  constexpr int kMaxTocTitles = 400;
+  const int tocCount = epub->getTocItemsCount();
+  for (int i = 0; i < tocCount && i < kMaxTocTitles; ++i) {
+    if (tocIndex >= 0 && i > tocIndex) break;
+    const auto item = epub->getTocItem(i);
+    if (tocIndex < 0 && item.spineIndex > currentSpineIndex) break;
+    place->contents.push_back(item.title);
+  }
+  if (section) {
+    place->percent = static_cast<int>(getCurrentBookProgressPercent() + 0.5f);
+    place->page = section->currentPage + 1;
+    place->pages = section->pageCount;
+  }
+}
+
+// Builds the question for `task` from the book (under the render lock: the section's pages and the EPUB) and opens
+// the answer. `selection` and `pageIdx` (the page the selection starts on) for the passage tasks, `question` for
+// "Ask about this page".
+void EpubReaderActivity::askAi(const int task, const std::string& selection, const int pageIdx,
+                               const std::string& question) {
+  const AiTask aiTask = static_cast<AiTask>(task);
+  std::string prompt;
+  AiAnswerNote note;
+  // What xiaozhi reads with its tools instead of the long question (PLAN 105).
+  AiTaskContext context;
+  context.task = task;
+  context.selection = selection;
+  context.question = question;
+  bool noText = false;
+  {
+    RenderLock lock(*this);
+    AiReadingPlace place;
+    fillAiPlace(&place);
+    const int current = section ? section->currentPage : -1;
+    const int page = pageIdx >= 0 ? pageIdx : current;
+    switch (aiTask) {
+      case AiTask::kRecap: {
+        // This chapter up to the end of this page, then the chapters before it (their ends) in the room left.
+        const std::string chapter = chapterTextUpTo(current, kAiRecapChapterBytes);
+        std::vector<std::string> earlier;
+        size_t room = AiRecapEarlierRoom(chapter.size());
+        constexpr int kMaxEarlierItems = 12;  // spine items read at most (covers, title pages and notes are short)
+        for (int spine = currentSpineIndex - 1, n = 0; epub && spine >= 0 && room >= 200 && n < kMaxEarlierItems;
+             --spine, ++n) {
+          std::string text;
+          if (!aibook::spineText(*epub, spine, &text)) continue;
+          text = AiTail(text, room);
+          if (text.size() < 40) continue;
+          room -= std::min(room, text.size());
+          earlier.push_back(std::move(text));
+        }
+        noText = chapter.empty() && earlier.empty();
+        prompt = AiRecapPrompt(place, chapter, earlier);
+        break;
+      }
+      case AiTask::kWhoWhat:
+        prompt = AiWhoWhatPrompt(place, selection, sectionPageText(page));
+        break;
+      case AiTask::kMeaning: {
+        const std::string pageText = sectionPageText(page);
+        std::string sentence = AiSentenceAround(pageText, selection);
+        if (sentence.empty()) sentence = AiHead(pageText, 1500);
+        prompt = AiMeaningPrompt(place, selection, sentence);
+        context.sentence = sentence;
+        break;
+      }
+      case AiTask::kAskPage: {
+        const std::string pageText = sectionPageText(current);
+        noText = pageText.empty();
+        prompt = AiAskPagePrompt(place, question, pageText, chapterTextUpTo(current - 1, 6000));
+        break;
+      }
+      case AiTask::kVocabulary: {
+        const std::string pageText = sectionPageText(current);
+        noText = pageText.empty();
+        prompt = AiVocabularyPrompt(place, pageText);
+        break;
+      }
+      default: {
+        // Explain / translate the selected passage, or translate this page (no selection).
+        const std::string text = selection.empty() ? sectionPageText(current) : selection;
+        noText = text.empty();
+        prompt = AiTaskPrompt(aiTask, text, place.title);
+        break;
+      }
+    }
+    note.title = place.title;
+    note.author = place.author;
+    note.chapter = place.chapter;
+    note.page = page + 1;
+    context.title = place.title;
+    context.chapter = place.chapter;
+    context.page = page + 1;
+    if (aiTask != AiTask::kRecap) context.pageText = sectionPageText(page);
+    note.path = epub ? epub->getPath() : std::string();
+    note.spine = currentSpineIndex;
+    note.pageCount = section ? section->pageCount : 0;
+    // The note's heading: what was asked ("Who or what is this?: the fox", "Ask about this page: why ...").
+    note.heading = std::string(tr(STR_ASK_AI)) + " - " + AiTaskName(aiTask);
+    if (aiTask == AiTask::kTranslate && selection.empty()) note.heading = tr(STR_AI_TRANSLATE_PAGE);
+    if (!selection.empty()) note.heading += ": " + AiHead(selection, 300);
+    if (!question.empty()) note.heading += ": " + question;
+  }
+  if (noText) {
+    {
+      RenderLock lock(*this);
+      drawToast(renderer, tr(STR_AI_NO_TEXT));
+    }
+    delay(1000);
+    requestUpdate();
+    return;
+  }
+  pauseReadingPaceTimer("ask_ai");
+  auto answer =
+      makeUniqueNoThrow<AiAnswerActivity>(renderer, mappedInput, tr(STR_ASK_AI), std::move(prompt), std::move(note),
+                                          std::move(context));
+  if (!answer) {
+    resumeReadingPaceTimer("ask_ai_alloc_failed");
+    requestUpdate();
+    return;
+  }
+  startActivityForResult(std::move(answer), [this](const ActivityResult&) {
+    resumeReadingPaceTimer("ask_ai_return");
+    requestUpdate();
+  });
+}
+
+// "Ask about this page": the reader's question on the keyboard, then the answer; cancelled, the Ask AI list again.
+void EpubReaderActivity::openAiQuestion(const bool returnToReaderMenu) {
+  auto keyboard = makeUniqueNoThrow<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_AI_YOUR_QUESTION), "", 300,
+                                                           InputType::Text);
+  if (!keyboard) {
+    requestUpdate();
+    return;
+  }
+  pauseReadingPaceTimer("ai_question");
+  startActivityForResult(std::move(keyboard), [this, returnToReaderMenu](const ActivityResult& result) {
+    resumeReadingPaceTimer("ai_question_return");
+    const auto* typed = result.isCancelled ? nullptr : std::get_if<KeyboardResult>(&result.data);
+    if (!typed || typed->text.find_first_not_of(" \t\r\n") == std::string::npos) {
+      openAskAiMenu(returnToReaderMenu);
+      return;
+    }
+    askAi(static_cast<int>(AiTask::kAskPage), std::string(), -1, typed->text);
+  });
+}
+
+#if CROSSINK_AI_VOICE
+// The voice assistant with this page for its device tools (get_current_page, add_note), and the selected passage
+// (get_selection) when there is one.
+void EpubReaderActivity::openAiAssistant(const std::string& selection) {
+  AiBookContext context;
+  {
+    RenderLock lock(*this);
+    if (epub) {
+      context.title = epub->getTitle();
+      context.author = epub->getAuthor();
+      const int tocIndex = epub->getTocIndexForSpineIndex(currentSpineIndex);
+      if (tocIndex >= 0) context.chapter = epub->getTocItem(tocIndex).title;
+      context.path = epub->getPath();  // for add_note: the note joins this book's clippings
+      context.spine = currentSpineIndex;
+    }
+    context.page = section ? section->currentPage + 1 : 0;
+    context.pageText = sectionPageText(section ? section->currentPage : -1);
+  }
+  context.selection = selection;
+  // get_current_page "next" reads on from the saved position: save this page first.
+  if (epub) {
+    saveProgress(currentSpineIndex, section ? section->currentPage : nextPageNumber,
+                 section ? section->estimatedTotalPages() : cachedChapterTotalPageCount);
+  }
+  pauseReadingPaceTimer("ai_assistant");
+  startActivityForResult(std::make_unique<AiAssistantActivity>(renderer, mappedInput, std::move(context)),
+                         [this](const ActivityResult&) {
+                           resumeReadingPaceTimer("ai_assistant_return");
+                           requestUpdate();
+                         });
+}
+#endif
+
+// The selection toolbar's Ask AI: what to do with the selected passage, then who answers ("Change AI", the list comes
+// back afterwards).
+void EpubReaderActivity::openAiPassageMenu(std::string text, const int pageIdx) {
+  static constexpr AiTask kTasks[] = {AiTask::kExplain, AiTask::kTranslate, AiTask::kWhoWhat, AiTask::kMeaning};
+  std::vector<std::string> options;
+  for (const AiTask task : kTasks) options.push_back(AiTaskName(task));
+#if CROSSINK_AI_VOICE
+  const size_t talkIndex = options.size();
+  options.push_back(tr(STR_AI_TALK_ABOUT_PASSAGE));
+#else
+  const size_t talkIndex = SIZE_MAX;
+#endif
+  const size_t changeIndex = options.size();
+  options.push_back(std::string(tr(STR_AI_CHANGE)) + ": " + aiPickSummary(false) + "  \xE2\x80\xBA");
+  auto passage = std::make_shared<std::string>(std::move(text));
+  pauseReadingPaceTimer("ai_passage_menu");
+  startActivityForResult(
+      std::make_unique<OptionSelectionActivity>(renderer, mappedInput, "AiPassage", StrId::STR_ASK_AI,
+                                                std::move(options), 0xFF, true, true),
+      [this, passage, pageIdx, talkIndex, changeIndex](const ActivityResult& result) {
+        resumeReadingPaceTimer("ai_passage_menu_return");
+        if (result.isCancelled) {
+          requestUpdate();
+          return;
+        }
+        const size_t index = std::get<OptionSelectionResult>(result.data).index;
+        if (index == changeIndex) {
+          startActivityForResult(
+              std::make_unique<AiSettingsActivity>(renderer, mappedInput, AiSettingsActivity::Mode::PickText),
+              [this, passage, pageIdx](const ActivityResult&) { openAiPassageMenu(*passage, pageIdx); });
+          return;
+        }
+#if CROSSINK_AI_VOICE
+        if (index == talkIndex) {
+          openAiAssistant(*passage);
+          return;
+        }
+#else
+        (void)talkIndex;
+#endif
+        if (index < sizeof(kTasks) / sizeof(kTasks[0])) {
+          askAi(static_cast<int>(kTasks[index]), *passage, pageIdx);
+        } else {
+          requestUpdate();
+        }
+      });
+}
+
+void EpubReaderActivity::openAskAiMenu(const bool returnToReaderMenu) {
+  // The page first, then the passages (they start a selection). Index order = kItems below.
+  enum class Item : uint8_t { Recap, AskPage, TranslatePage, Vocabulary, Explain, Translate, WhoWhat, Meaning, Talk };
+  std::vector<Item> items = {Item::Recap,   Item::AskPage,   Item::TranslatePage, Item::Vocabulary,
+                             Item::Explain, Item::Translate, Item::WhoWhat,       Item::Meaning};
+#if CROSSINK_AI_VOICE
+  items.push_back(Item::Talk);
+#endif
+  std::vector<std::string> options;
+  for (const Item item : items) {
+    switch (item) {
+      case Item::Recap: options.push_back(tr(STR_AI_RECAP)); break;
+      case Item::AskPage: options.push_back(tr(STR_AI_ASK_PAGE)); break;
+      case Item::TranslatePage: options.push_back(tr(STR_AI_TRANSLATE_PAGE)); break;
+      case Item::Vocabulary: options.push_back(tr(STR_AI_VOCABULARY)); break;
+      case Item::Explain: options.push_back(tr(STR_AI_EXPLAIN_PASSAGE)); break;
+      case Item::Translate: options.push_back(tr(STR_AI_TRANSLATE_PASSAGE)); break;
+      case Item::WhoWhat: options.push_back(tr(STR_AI_WHO_WHAT)); break;
+      case Item::Meaning: options.push_back(tr(STR_AI_MEANING)); break;
+      case Item::Talk: options.push_back(tr(STR_AI_TALK_ABOUT_PAGE)); break;
+    }
+  }
+  // Last: who answers, "Change AI: Gemini · ... ›"; the menu comes back after the choice.
+  const size_t changeIndex = options.size();
+  options.push_back(std::string(tr(STR_AI_CHANGE)) + ": " + aiPickSummary(false) + "  \xE2\x80\xBA");
+  pauseReadingPaceTimer("ask_ai_menu");
+  startActivityForResult(
+      std::make_unique<OptionSelectionActivity>(renderer, mappedInput, "AskAi", StrId::STR_ASK_AI, std::move(options),
+                                                0xFF, true, true),  // a plain menu: nothing marked "Selected"
+      [this, returnToReaderMenu, changeIndex, items](const ActivityResult& result) {
+        resumeReadingPaceTimer("ask_ai_menu_return");
+        if (result.isCancelled) {
+          if (returnToReaderMenu)
+            openReaderMenu();
+          else
+            requestUpdate();
+          return;
+        }
+        const size_t index = std::get<OptionSelectionResult>(result.data).index;
+        if (index == changeIndex) {
+          startActivityForResult(
+              std::make_unique<AiSettingsActivity>(renderer, mappedInput, AiSettingsActivity::Mode::PickText),
+              [this, returnToReaderMenu](const ActivityResult&) { openAskAiMenu(returnToReaderMenu); });
+          return;
+        }
+        if (index >= items.size()) {
+          requestUpdate();
+          return;
+        }
+        // A passage task: the clipping selection first, then the answer (see startClipSelection's result).
+        auto selectThen = [this](const AiTask task) {
+          pendingAiTask = static_cast<int8_t>(task);
+          startClipSelection();
+        };
+        switch (items[index]) {
+          case Item::Recap: askAi(static_cast<int>(AiTask::kRecap), std::string(), -1); break;
+          case Item::AskPage: openAiQuestion(returnToReaderMenu); break;
+          case Item::TranslatePage: askAi(static_cast<int>(AiTask::kTranslate), std::string(), -1); break;
+          case Item::Vocabulary: askAi(static_cast<int>(AiTask::kVocabulary), std::string(), -1); break;
+          case Item::Explain: selectThen(AiTask::kExplain); break;
+          case Item::Translate: selectThen(AiTask::kTranslate); break;
+          case Item::WhoWhat: selectThen(AiTask::kWhoWhat); break;
+          case Item::Meaning: selectThen(AiTask::kMeaning); break;
+          case Item::Talk:
+#if CROSSINK_AI_VOICE
+            openAiAssistant(std::string());
+#endif
+            break;
+        }
+      });
+}
+#endif  // CROSSINK_AI
+
+#if CROSSINK_TTS
+// ---------------------------------------------------------------------------
+// Read aloud (Metalio Plus). The session and sentence logic is in ReadAloudReader; this is the glue to the page.
+// ---------------------------------------------------------------------------
+
+namespace {
+// With less speech ready than this, a highlight move waits: a repaint holds the voice up on the Plus's panel
+// (EPDiy drives the frame on both cores for about half a second).
+constexpr uint32_t READ_ALOUD_HIGHLIGHT_MIN_READY_MS = 1500;
+}  // namespace
+
+readaloud::ReadAloudReader::Context EpubReaderActivity::readAloudView(const bool covered) const {
+  readaloud::ReadAloudReader::Context view;
+  // A footnote preview is a window onto another file: not the chapter being read.
+  const bool shown = section && !activeFootnotePreview && section->pageCount > 0 && section->currentPage >= 0 &&
+                     section->currentPage < static_cast<int>(section->pageCount);
+  view.section = shown ? section.get() : nullptr;
+  view.spine = currentSpineIndex;
+  view.page = shown ? section->currentPage : -1;
+  view.covered = covered;
+  return view;
+}
+
+void EpubReaderActivity::coveredLoop() {
+  if (epub) readAloudTick(/*covered=*/true);
+}
+
+// One loop pass, also under another screen (`covered`): the restart a settings change asked for, then the reader's
+// own tick. It never holds up a page turn: it takes the render lock only if it is free.
+void EpubReaderActivity::readAloudTick(const bool covered) {
+  if (readAloudRestartPending && !covered) {
+    readAloudRestartPending = false;
+    restartReadAloud();
+    return;
+  }
+  if (!readAloud.active()) return;
+  RenderLock lock(*this, RenderLock::Mode::Try);
+  if (!lock.ownsLock()) return;
+  applyReadAloudAction(readAloud.tick(readAloudView(covered)), covered);
+  if (readAloudHighlightDeferred && !covered && !READ_ALOUD.speechBufferBelow(READ_ALOUD_HIGHLIGHT_MIN_READY_MS)) {
+    readAloudHighlightDeferred = false;
+    if (section && !READ_ALOUD.isPaused()) readAloudHighlightPaint = true;
+    requestUpdate();
+  }
+}
+
+// The next paint moves the sentence highlight. With too little speech ready it waits for readAloudTick(), or for
+// any page paint before that. A picture on the page rules the fast paint out: the highlight stays put there until
+// the next page paint.
+void EpubReaderActivity::requestReadAloudHighlightPaint(const bool waitForSpeech) {
+  if (waitForSpeech && readAloudPageHasImages) return;
+  if (waitForSpeech && READ_ALOUD.speechBufferBelow(READ_ALOUD_HIGHLIGHT_MIN_READY_MS)) {
+    readAloudHighlightDeferred = true;
+    return;
+  }
+  readAloudHighlightDeferred = false;
+  readAloudHighlightPaint = true;
+  requestUpdate();
+}
+
+// Caller holds the render lock. Under another screen (`covered`) nothing is painted or shown: the reader paints the
+// page when it is on top again.
+void EpubReaderActivity::applyReadAloudAction(const readaloud::ReadAloudReader::Action& action, const bool covered) {
+  using Show = readaloud::ReadAloudReader::Action::Show;
+  if (action.stopped) {
+    readAloudHighlightDeferred = false;
+    if (action.error != readaloud::Error::None) showReadAloudError(action.error);
+    if (!covered) requestUpdate();  // paints the page without the highlight
+    return;
+  }
+  if (covered) return;
+  if (action.show == Show::Page && section) {
+    recordCurrentPageReadingTime("read_aloud", /*deferStorage=*/true);
+    section->currentPage = action.page;
+    readAloudHighlightDeferred = false;
+    requestUpdate();
+  } else if (action.show == Show::Spine) {
+    recordCurrentPageReadingTime("read_aloud", /*deferStorage=*/true);
+    clearFootnotePreviewState();
+    currentSpineIndex = action.spine;
+    nextPageNumber = action.page;
+    section.reset();
+    readAloudHighlightDeferred = false;
+    requestUpdate();
+  } else if (action.repaintHighlight &&
+             SETTINGS.readAloudHighlight != static_cast<uint8_t>(readaloud::HighlightStyle::Off)) {
+    requestReadAloudHighlightPaint(/*waitForSpeech=*/!action.jumped);
+  }
+}
+
+void EpubReaderActivity::showReadAloudError(const readaloud::Error error) {
+  const std::string text = readaloud::ReadAloudReader::errorText(error, readAloud.voice());
+  snprintf(APP_STATE.pendingAlertTitle, sizeof(APP_STATE.pendingAlertTitle), "%s", tr(STR_TTS_READ_ALOUD));
+  snprintf(APP_STATE.pendingAlertBody, sizeof(APP_STATE.pendingAlertBody), "%s", text.c_str());
+  APP_STATE.pendingAlertGoHomeOnBack.store(false, std::memory_order_relaxed);
+  APP_STATE.hasPendingAlert.store(true, std::memory_order_release);
+}
+
+// Opens a session at the displayed page.
+void EpubReaderActivity::startReadAloud() {
+  readaloud::Error error = readaloud::Error::None;
+  {
+    RenderLock lock(*this);
+    const readaloud::ReadAloudReader::Context view = readAloudView(false);
+    if (!epub || !view.section) return;
+    std::vector<readaloud::Word> firstPage;
+    if (const auto loaded = section->loadPage(view.page)) readaloud::collectPageWords(*loaded, firstPage);
+    error = readAloud.prepare(*epub, firstPage);
+    if (error == readaloud::Error::None) error = readAloud.start(epub, view, view.page);
+    if (error == readaloud::Error::None) automaticPageTurnActive = false;  // the speech turns the pages
+  }
+  if (error != readaloud::Error::None) showReadAloudError(error);
+  requestUpdate();
+}
+
+// The drawer's first read aloud row: start, pause or resume.
+void EpubReaderActivity::toggleReadAloud() {
+  if (!readAloud.active()) {
+    startReadAloud();
+  } else if (READ_ALOUD.isPaused()) {
+    READ_ALOUD.resume();
+  } else {
+    READ_ALOUD.pause();
+  }
+  requestUpdate();
+}
+
+void EpubReaderActivity::stopReadAloud() {
+  {
+    RenderLock lock(*this);
+    readAloud.stop();
+    readAloudHighlightDeferred = false;
+  }
+  requestUpdate();  // paints the page without the highlight
+}
+
+// The settings changed the voice or the speed: begin again at the top of the page being read. A user who had browsed
+// away keeps their page, and a paused session stays paused.
+void EpubReaderActivity::restartReadAloud() {
+  readaloud::Error error = readaloud::Error::None;
+  {
+    RenderLock lock(*this);
+    if (!readAloud.active()) return;
+    uint16_t spine = 0;
+    int page = 0;
+    const bool havePosition = readAloud.readingPosition(spine, page);
+    const bool wasFollowing = readAloud.following();
+    const bool wasPaused = READ_ALOUD.isPaused();
+    readAloud.stop();
+    const readaloud::ReadAloudReader::Context view = readAloudView(false);
+    if (!epub || !view.section) return;
+    const int from = havePosition && spine == view.spine && page < static_cast<int>(view.section->pageCount)
+                         ? page
+                         : view.page;
+    std::vector<readaloud::Word> firstPage;
+    if (const auto loaded = section->loadPage(from)) readaloud::collectPageWords(*loaded, firstPage);
+    error = readAloud.prepare(*epub, firstPage);
+    if (error == readaloud::Error::None) error = readAloud.start(epub, view, from);
+    if (error == readaloud::Error::None) {
+      if (!wasFollowing) readAloud.stopFollowing();
+      if (wasPaused) READ_ALOUD.pause();
+    }
+  }
+  if (error != readaloud::Error::None) showReadAloudError(error);
+  requestUpdate();
+}
+
+// "Go to reading position": the view returns to the sentence being read and follows it again.
+void EpubReaderActivity::goToReadingPosition() {
+  {
+    RenderLock lock(*this);
+    uint16_t spine = 0;
+    int page = 0;
+    if (!readAloud.active() || !readAloud.readingPosition(spine, page)) return;
+    recordCurrentPageReadingTime("read_aloud", /*deferStorage=*/true);
+    if (section && !activeFootnotePreview && spine == currentSpineIndex && page < static_cast<int>(section->pageCount)) {
+      section->currentPage = page;
+      readAloud.resumeFollowing(spine, page);
+    } else {
+      clearFootnotePreviewState();
+      currentSpineIndex = spine;
+      nextPageNumber = page;
+      section.reset();
+      readAloud.resumeFollowing(spine, -1);  // the page it lands on is learned in the next tick
+    }
+  }
+  requestUpdate();
+}
+
+void EpubReaderActivity::openReadAloudSettings() {
+  const uint8_t voice = SETTINGS.readAloudVoice;
+  const uint8_t size = SETTINGS.readAloudVoiceSize;
+  const uint8_t speed = SETTINGS.readAloudSpeed;
+  // Reading goes on under the settings. A new voice or speed restarts it once the page shows again.
+  startActivityForResult(std::make_unique<ReadAloudSettingsActivity>(renderer, mappedInput),
+                         [this, voice, size, speed](const ActivityResult&) {
+                           const bool changed = SETTINGS.readAloudVoice != voice ||
+                                                SETTINGS.readAloudVoiceSize != size ||
+                                                SETTINGS.readAloudSpeed != speed;
+                           if (changed && readAloud.active()) readAloudRestartPending = true;
+                           requestUpdate();
+                         });
+}
+
+// Marks the words of the sentence being read: an underline under each line it covers, or a shade behind them.
+// Drawn where the clipping highlights are, in the black and white pass.
+void EpubReaderActivity::drawReadAloudHighlight(const Page& page, const int fontId, const int orientedMarginTop,
+                                                const int orientedMarginLeft) const {
+  const auto& mark = readAloud.highlight();
+  const auto style = static_cast<readaloud::HighlightStyle>(SETTINGS.readAloudHighlight);
+  if (!readAloud.active() || !mark.valid || style == readaloud::HighlightStyle::Off ||
+      mark.spine != currentSpineIndex || activeFootnotePreview || renderer.getRenderMode() != GfxRenderer::BW) {
+    return;
+  }
+  const auto marked = [&mark](const TextBlock& block, const size_t i) {
+    const auto range = block.wordSourceRange(static_cast<uint16_t>(i));
+    return range.valid() && range.start < mark.end && range.end > mark.start;
+  };
+  const auto paint = [&](const int x, const int y, const int width, const int height) {
+    const int right = std::min(x + width, renderer.getScreenWidth());
+    const int bottom = std::min(y + height, renderer.getScreenHeight());
+    if (style == readaloud::HighlightStyle::Underline) {
+      constexpr int UNDERLINE_HEIGHT = 2;
+      renderer.fillRect(x, bottom - UNDERLINE_HEIGHT, right - x, UNDERLINE_HEIGHT, true);
+      return;
+    }
+    // Ink dots only, as the clipping marker: painting the gaps white would erase the text around them.
+    const bool dark = style == readaloud::HighlightStyle::ShadeDark;
+    for (int py = std::max(0, y); py < bottom; ++py) {
+      if (!dark && (py & 1)) continue;
+      for (int px = std::max(0, x) + (dark ? (py & 1) : 0); px < right; px += 2) {
+        if (dark || !(px & 1)) renderer.drawPixel(px, py);
+      }
+    }
+  };
+
+  forEachVisiblePageWord(page, [&](const uint16_t, const PageTextLine& line, const TextBlock& block, const size_t i) {
+    if (i >= block.wordCount() || !marked(block, i)) return true;
+    const auto wordIndex = static_cast<uint16_t>(i);
+    const char* wordText = block.visibleWordText(wordIndex);
+    const int lineFontId = block.wordFontId(renderer, fontId, wordIndex);
+    const auto textStyle = static_cast<EpdFontFamily::Style>(block.wordStyle(wordIndex) & ~EpdFontFamily::UNDERLINE);
+    const int skipX = hasEmSpacePrefix(wordText) ? renderer.getTextAdvanceX(lineFontId, "\xe2\x80\x83", textStyle) : 0;
+    const PageWordGeometry geometry = pageWordGeometry(renderer, fontId, line, block, wordIndex);
+    const int wordX = orientedMarginLeft + line.xPos + geometry.xOffset + skipX;
+    const auto band = ClippingHighlightGeometry::lineBand(
+        orientedMarginTop + line.yPos - block.getBlockStyle().ruledTextOffset,
+        SETTINGS.ruledLines && line.lineHeight ? line.lineHeight : block.maxLineHeight(renderer, fontId),
+        line.lineHeight, SETTINGS.lineHeightPercent);
+    int wordW = geometry.width - skipX;
+    // Across the space to the next marked word on the line, so the line reads as one mark.
+    if (wordIndex + 1 < block.wordCount() && marked(block, wordIndex + 1u)) {
+      const auto nextIndex = static_cast<uint16_t>(wordIndex + 1);
+      const PageWordGeometry next = pageWordGeometry(renderer, fontId, line, block, nextIndex);
+      const int nextX = orientedMarginLeft + line.xPos + next.xOffset;
+      if (nextX > wordX + wordW) wordW = nextX - wordX;
+    }
+    if (wordW <= 0) return true;
+    const bool clipped = line.clipWidth > 0 && line.clipHeight > 0;
+    if (clipped) {
+      renderer.beginTextClip(orientedMarginLeft + line.clipX, orientedMarginTop + line.clipY, line.clipWidth,
+                             line.clipHeight);
+    }
+    paint(wordX, band.y, wordW, band.height);
+    if (clipped) renderer.endTextClip();
+    return true;
+  });
+}
+#endif  // CROSSINK_TTS

@@ -282,7 +282,8 @@ python scripts/package_pokemon_v2_release.py \
 
 But the file that actually ships on the [releases page](https://github.com/thebitsworld/xteink-pokemon-game/releases)
 is just the validated `pokemon/` folder, zipped on its own with no firmware inside (the
-same folder for both devices - artwork doesn't differ by chip):
+same folder for every reader - artwork doesn't differ by chip, and the Metalio E-INK4 Plus
+draws the same images at twice their size):
 
 ```sh
 cd pokemon-art-output

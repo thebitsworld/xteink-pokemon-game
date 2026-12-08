@@ -1,9 +1,16 @@
 #include <gtest/gtest.h>
 
+#include "InkTheme.h"
 #include "TouchActionButtons.h"
 
+// The UI theme TouchActionButtons::draw() reads (unused by these layout tests).
+const ink::Theme& inkUiTheme() {
+  static const ink::Theme theme;
+  return theme;
+}
+
 namespace {
-constexpr int padding = TouchActionButtons::kDefaultGap / 2;
+const int padding = TouchActionButtons::defaultGap() / 2;
 const auto actions = TouchActionButtons::vertical(Rect{20, 656, 440, 128}, 2);
 }  // namespace
 

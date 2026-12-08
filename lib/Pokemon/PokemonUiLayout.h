@@ -22,8 +22,6 @@ int pokemonPageStart(int selectedIndex, int rowsPerPage);
 int pokemonCenteredOffset(int containerExtent, int contentExtent);
 int pokemonRightAlignedX(int rightEdge, int contentWidth);
 PokemonListPresentation pokemonListPresentation(bool hasArtwork);
-PokemonUiRect pokemonPokedexCardBounds(int screenWidth, int screenHeight, int marginTop, int marginBottom,
-                                       int footerHeight, bool landscape);
 bool pokemonNeedsCleanRefresh(bool previousWasDetail, bool nextIsDetail, bool firstRender);
 
 // Lays `tileCount` equal tiles into `columns` columns inside [top, bottom), top-anchored,

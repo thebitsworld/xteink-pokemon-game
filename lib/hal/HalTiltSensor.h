@@ -39,6 +39,19 @@ class HalTiltSensor {
   unsigned long _lastTiltMs = 0;   // Debounce / cooldown
   unsigned long _wakeMs = 0;       // Timestamp of last wake() for stabilization
 
+  // xteink-pokemon: accelerometer-only parts (the Metalio Plus's SC7A20H). Page turns use the rate at which the
+  // gravity angle changes, standing in for the gyro; auto-rotate follows the gravity in the screen's plane.
+  bool _accelOnly = false;
+  bool _haveAngles = false;
+  float _rollDeg = 0, _pitchDeg = 0;  // filtered tilt angles, portrait frame
+  unsigned long _anglesMs = 0;
+  int8_t _gravityOrientation = -1;     // CrossPointOrientation the gravity points to, -1 = flat / unsure
+  int8_t _candidateOrientation = -1;
+  unsigned long _candidateSinceMs = 0;
+  bool _orientationEvent = false;
+  uint8_t _eventOrientation = 0;
+  static constexpr unsigned long ORIENTATION_STABLE_MS = 800;
+
   // Tuning constants
 #if defined(FREEINK_DEVICE_STICKY) && FREEINK_DEVICE_STICKY
   static constexpr float RATE_THRESHOLD_DPS = 200.0f;  // Stay below the Sticky IMU's ±245 dps range
@@ -53,6 +66,7 @@ class HalTiltSensor {
   mutable unsigned long _lastPollMs = 0;
 
   bool readGyro(float& gx, float& gy, float& gz) const;
+  bool readAccelRates(float& gx, float& gy, unsigned long now);
 
  public:
   // Call after BoardConfig has selected the active device.
@@ -69,7 +83,15 @@ class HalTiltSensor {
 
   // Poll the accelerometer and update tilt gesture state.
   void update(const uint8_t enabled, const uint8_t direction, const uint8_t orientation, const bool inReader,
-              const uint8_t sensitivity = TiltSensitivity::NORMAL);
+              const uint8_t sensitivity = TiltSensitivity::NORMAL, const bool autoRotate = false);
+
+  // xteink-pokemon: true when the sensor can tell which way is up (any IMU with an accelerometer that begin() found).
+  bool canAutoRotate() const { return _available; }
+  // Once per settled turn of the device (gravity held 0.8 s in another quarter than `orientation` passed to update()
+  // while autoRotate was on): the CrossPointOrientation to switch to. Consumed on read.
+  bool wasRotated(uint8_t& orientation);
+  // Test builds: the last raw sample and the derived angles, for calibrating a board's mount.
+  bool debugSample(float& ax, float& ay, float& az) const;
 
   // Returns true once per tilt-forward gesture (next page direction).
   // Consumed on read — subsequent calls return false until next gesture.

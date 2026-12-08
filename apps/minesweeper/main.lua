@@ -155,14 +155,15 @@ local function drawPlay()
     else
         status = "Mines left: " .. left
     end
-    smudge.text(16, tb.y + 12, status, "ui12", "bold", "left", true)
+    smudge.text(16, tb.y + (tb.h - smudge.line_height("ui12")) // 2, status, "ui12", "bold", "left", true)
     if touch then
         local b = tb.mode
         smudge.rounded_rect(b.x, b.y, b.w, b.h, 6, flagMode, flagMode and true or 2)
-        smudge.text(b.x + b.w // 2, b.y + 12, flagMode and "Flag" or "Dig", "ui12", "bold", "center", not flagMode)
+        smudge.text(b.x + b.w // 2, b.y + (b.h - smudge.line_height("ui12")) // 2, flagMode and "Flag" or "Dig", "ui12", "bold",
+                    "center", not flagMode)
         b = tb.menu
         smudge.rounded_rect(b.x, b.y, b.w, b.h, 6, false, 2)
-        smudge.text(b.x + b.w // 2, b.y + 12, "Menu", "ui12", "bold", "center", true)
+        smudge.text(b.x + b.w // 2, b.y + (b.h - smudge.line_height("ui12")) // 2, "Menu", "ui12", "bold", "center", true)
     end
 
     local rect = boardRect()

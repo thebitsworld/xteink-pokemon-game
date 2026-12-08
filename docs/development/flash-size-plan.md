@@ -1,5 +1,12 @@
 # Flash size plan
 
+The current measurements (December 2026, three devices, flash and RAM) and options are in
+[memory-optimization-plan.md](memory-optimization-plan.md); this page keeps the older v1.10 work. Since the CrossInk
+2.0.0-rc merge (2026-11-05) the language pack below is gone: languages use upstream's system (English and Vietnamese
+built in, others from `.crossink/languages/*.yaml` installed one at a time into a 64 KB slot in `spiffs`, shipped in
+`xteink-pokemon-languages.zip`). After the font cut of 2026-12-04 the X3 image is at 91.6%, so the X3 is no longer
+short of flash.
+
 Status: **language pack done** (2026-10-26, branch feat/language-pack): English + Vietnamese built in,
 the rest in `language-pack.bin` (`scripts/build_language_pack.py`, `lib/I18n/LanguagePack.*`,
 `src/LanguagePackStore.*`). Differences from the plan below: the install sources are the SD card root

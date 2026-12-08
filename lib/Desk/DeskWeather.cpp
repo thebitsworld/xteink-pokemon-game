@@ -58,25 +58,25 @@ bool isWet(const Sky sky) { return sky == Sky::Drizzle || sky == Sky::Rain || sk
 const char* skyLabel(const Sky sky) {
   switch (sky) {
     case Sky::Clear:
-      return "Trời quang";
+      return "Clear";
     case Sky::PartlyCloudy:
-      return "Ít mây";
+      return "Partly cloudy";
     case Sky::Cloudy:
-      return "Nhiều mây";
+      return "Cloudy";
     case Sky::Fog:
-      return "Sương mù";
+      return "Fog";
     case Sky::Drizzle:
-      return "Mưa nhẹ";
+      return "Drizzle";
     case Sky::Rain:
-      return "Mưa";
+      return "Rain";
     case Sky::Storm:
-      return "Dông";
+      return "Thunderstorm";
     case Sky::Snow:
-      return "Tuyết";
+      return "Snow";
     case Sky::Unknown:
       break;
   }
-  return "Chưa rõ";
+  return "Unknown";
 }
 
 int aqiLevel(const int usAqi) {
@@ -108,11 +108,11 @@ void rainHint(const WeatherReport& w, const uint32_t now, char* out, const size_
   if (!weatherFresh(w, now)) return;
   const int in = hoursUntilRain(w);
   if (in == 0) {
-    std::snprintf(out, outSize, "Đang mưa");
+    std::snprintf(out, outSize, "Raining now");
   } else if (in > 0) {
-    std::snprintf(out, outSize, "Khoảng %dh có mưa", (w.firstHour + in) % 24);
+    std::snprintf(out, outSize, "Rain around %d:00", (w.firstHour + in) % 24);
   } else {
-    std::snprintf(out, outSize, "%d giờ tới không mưa", kForecastHours);
+    std::snprintf(out, outSize, "No rain in the next %d h", kForecastHours);
   }
 }
 

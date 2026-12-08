@@ -19,10 +19,21 @@
 #include "AppVersion.h"
 #include "BackupStatsActivity.h"
 #include "BluetoothActivity.h"
+#if CROSSINK_AI
+#include "activities/ai/AiSettingsActivity.h"
+#endif
+#if CROSSINK_TTS
+#include "activities/reader/ReadAloudSettingsActivity.h"
+#endif
 #include "ButtonRemapActivity.h"
 #include "ClearCacheActivity.h"
 #include "ClockOffsetActivity.h"
 #include "ClockSyncActivity.h"
+#include "PlusBatteryActivity.h"
+#if CROSSINK_DESK && CROSSINK_REMINDERS
+#include "activities/desk/RemindersActivity.h"
+#endif
+#include "PlusHeadsetActivity.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "DeviceCapabilities.h"
@@ -56,6 +67,10 @@
 #include "activities/util/KeyboardEntryActivity.h"
 #include "activities/util/OptionSelectionActivity.h"
 #include "components/CompactHeader.h"
+#include <InkUi.h>
+
+#include "components/InkTheme.h"
+#include "components/TouchRegistry.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
@@ -68,8 +83,6 @@
 namespace fui = freeink::ui;
 
 namespace {
-constexpr fui::ActionId ACTION_ROW = 1;
-constexpr fui::ActionId ACTION_TAB = 2;
 constexpr int16_t TOUCH_TAB_BAR_HEIGHT = 50;
 #if CROSSINK_SCALABLE_FONTS
 StrId uiFontErrorString(const FontLoadError error) {
@@ -90,8 +103,9 @@ StrId uiFontErrorString(const FontLoadError error) {
 #endif
 }  // namespace
 
-const StrId SettingsActivity::categoryNames[categoryCount] = {StrId::STR_CAT_DISPLAY, StrId::STR_CAT_READER,
-                                                              StrId::STR_CAT_CONTROLS, StrId::STR_CAT_SYSTEM};
+const StrId SettingsActivity::categoryNames[categoryCount] = {StrId::STR_CAT_DISPLAY,     StrId::STR_CAT_READER,
+                                                              StrId::STR_CAT_CONTROLS,    StrId::STR_CAT_CONNECTIONS,
+                                                              StrId::STR_CAT_APPS,        StrId::STR_CAT_SYSTEM};
 
 namespace {
 constexpr int systemVersionFooterSideMargin = 20;
@@ -101,7 +115,12 @@ constexpr size_t controlsHomeButtonCount = 4;
 constexpr size_t controlsPowerMinCount = 2;
 constexpr size_t controlsPowerMaxCount = 3;
 constexpr size_t controlsFrontButtonCount = 7;
+#if FREEINK_DEVICE_METALIO_PLUS
+// xteink-pokemon: + the side-key switch, two headers and four rows for the front keys, a header and the vibration.
+constexpr size_t controlsSideButtonBaseCount = 7 + 1 + 6 + 2;
+#else
 constexpr size_t controlsSideButtonBaseCount = 7;
+#endif
 
 void formatFrontlightScheduleTime(const uint16_t timeOfDay, char* const buf, const size_t len) {
   const FrontlightSchedule::TimeOfDay time = FrontlightSchedule::timeOfDayFromMinutes(timeOfDay);
@@ -310,9 +329,7 @@ SettingsActivity::SettingsActivity(GfxRenderer& renderer, MappedInputManager& ma
       dismissOnUpSwipe(dismissOnUpSwipe),
       returnToParentOnClose(returnToParentOnClose),
       view(view),
-      entryOrientation(renderer.getOrientation()),
-      uiTarget(makeUiTarget(renderer)),
-      app(uiTarget, uiTarget.deviceContext()) {}
+      entryOrientation(renderer.getOrientation()) {}
 
 void SettingsActivity::rebuildSettingsLists() {
   settingsListStale = true;
@@ -327,9 +344,10 @@ void SettingsActivity::buildSettingsList(std::vector<SettingInfo>* const target)
        {&displaySettings, &displaySleepSettings, &displayFrontlightSettings, &readerSettings, &readerFontSettings,
         &readerPageLayoutSettings, &readerScreenMarginSettings, &controlsSettings, &controlsPowerSettings,
         &controlsHomeButtonSettings, &controlsFrontButtonSettings, &controlsSideButtonSettings,
-        &controlsTapsGesturesSettings, &controlsTwoFingerSwipeSettings, &controlsEdgeGestureSettings, &systemSettings,
-        &systemDeviceSettings, &systemFilesCacheSettings, &systemFeatureSettings, &systemDeskSettings, &fileBrowserSettings,
-        &systemReadingStatsSettings, &systemGlobalStatsSettings}) {
+        &controlsTapsGesturesSettings, &controlsTwoFingerSwipeSettings, &controlsEdgeGestureSettings,
+        &controlsTiltSettings, &connectionsSettings, &appsSettings, &systemSettings, &systemDeviceSettings,
+        &systemDateTimeSettings, &systemPowerSettings, &systemUpdatesSettings, &systemFilesCacheSettings,
+        &systemDeskSettings, &fileBrowserSettings, &systemReadingStatsSettings, &systemGlobalStatsSettings}) {
     std::vector<SettingInfo>().swap(*list);
   }
   builtSettings = target;
@@ -375,9 +393,13 @@ void SettingsActivity::buildSettingsList(std::vector<SettingInfo>* const target)
   }
   if (target == &systemSettings) systemSettings = buildSystemSettingsParentList(allSettings);
   if (target == &systemDeviceSettings) systemDeviceSettings = buildSystemDeviceSettingsList(allSettings);
-  if (target == &systemAdvancedSettings) systemAdvancedSettings = buildSystemAdvancedSettingsList(allSettings);
+  if (target == &systemDateTimeSettings) systemDateTimeSettings = buildSystemDateTimeSettingsList(allSettings);
+  if (target == &systemPowerSettings) systemPowerSettings = buildSystemPowerSettingsList(allSettings);
+  if (target == &systemUpdatesSettings) systemUpdatesSettings = buildSystemUpdatesSettingsList(allSettings);
   if (target == &systemFilesCacheSettings) systemFilesCacheSettings = buildSystemFilesCacheSettingsList(allSettings);
-  if (target == &systemFeatureSettings) systemFeatureSettings = buildSystemFeaturesSettingsList(allSettings);
+  if (target == &connectionsSettings) connectionsSettings = buildConnectionsSettingsList(allSettings);
+  if (target == &appsSettings) appsSettings = buildAppsSettingsList(allSettings);
+  if (target == &controlsTiltSettings) controlsTiltSettings = buildControlsTiltSettingsList(allSettings);
 #if CROSSINK_DESK
   if (target == &systemDeskSettings) systemDeskSettings = buildSystemDeskSettingsList(allSettings);
 #endif
@@ -401,6 +423,10 @@ void SettingsActivity::buildSettingsList(std::vector<SettingInfo>* const target)
   }
   const size_t expectedSideButtonCount =
       controlsSideButtonBaseCount + (hasSideButtonChordSetting(allSettings) ? 1u : 0u);
+  const bool hasTiltSettings = hasSettingByName(allSettings, StrId::STR_TILT_PAGE_TURN) ||
+                               hasSettingByName(allSettings, StrId::STR_TILT_PAGE_TURN_DIRECTION) ||
+                               hasSettingByName(allSettings, StrId::STR_TILT_SENSITIVITY) ||
+                               hasSettingByName(allSettings, StrId::STR_TILT_NEXT_PAGE_ONLY);
 #if CROSSINK_APP_CAP_TOUCH
   if (target == &controlsFrontButtonSettings) {
     controlsFrontButtonSettings = buildControlsFrontButtonSettingsList(allSettings);
@@ -413,10 +439,11 @@ void SettingsActivity::buildSettingsList(std::vector<SettingInfo>* const target)
   const size_t expectedControlsCount = controlsParentBaseCount + SLIDE_SWITCH_SETTINGS_COUNT +
                                        // cppcheck-suppress knownConditionTrueFalse
                                        (deviceHasFrontButtons() ? 2u : 0u) + (gpio.hasHomeKey() ? 1u : 0u) +
-                                       (hasSettingByName(allSettings, StrId::STR_TILT_PAGE_TURN) ? 1u : 0u) +
-                                       (hasSettingByName(allSettings, StrId::STR_TILT_PAGE_TURN_DIRECTION) ? 1u : 0u) +
-                                       (hasSettingByName(allSettings, StrId::STR_TILT_NEXT_PAGE_ONLY) ? 1u : 0u) +
-                                       (hasSettingByName(allSettings, StrId::STR_TILT_SENSITIVITY) ? 1u : 0u) +
+                                       // xteink-pokemon: the tilt rows sit behind one "Tilt & rotation" row
+                                       (hasTiltSettings ? 1u : 0u) +
+#if FREEINK_DEVICE_METALIO_PLUS && CROSSINK_AI_VOICE
+                                       1u +  // xteink-pokemon: "AI key opens the assistant"
+#endif
                                        (hasSettingByName(allSettings, StrId::STR_NEXT_PAGE) ? 1u : 0u);
   const size_t expectedFrontButtonCount = deviceHasFrontButtons() ? controlsFrontButtonCount : 0u;
 #else
@@ -428,9 +455,7 @@ void SettingsActivity::buildSettingsList(std::vector<SettingInfo>* const target)
   }
 
   const size_t expectedControlsCount = controlsParentBaseCount + (gpio.hasHomeKey() ? 1u : 0u) +
-                                       (hasSettingByName(allSettings, StrId::STR_TILT_PAGE_TURN) ? 1u : 0u) +
-                                       (hasSettingByName(allSettings, StrId::STR_TILT_PAGE_TURN_DIRECTION) ? 1u : 0u) +
-                                       (hasSettingByName(allSettings, StrId::STR_TILT_NEXT_PAGE_ONLY) ? 1u : 0u) +
+                                       (hasTiltSettings ? 1u : 0u) +
                                        (hasSettingByName(allSettings, StrId::STR_NEXT_PAGE) ? 1u : 0u);
   constexpr size_t expectedFrontButtonCount = controlsFrontButtonCount;
 #endif
@@ -503,27 +528,36 @@ void SettingsActivity::setCurrentSettingsForCategory() {
           case SettingAction::ControlsEdgeGestures:
             target = &controlsEdgeGestureSettings;
             break;
+          case SettingAction::ControlsTilt:
+            target = &controlsTiltSettings;
+            break;
           default:
             target = &controlsSettings;
             break;
         }
         break;
-      case 3:
+      case CATEGORY_CONNECTIONS:
+        target = &connectionsSettings;
+        break;
+      case CATEGORY_APPS:
+        target = activeSubmenu == SettingAction::SystemDesk ? &systemDeskSettings : &appsSettings;
+        break;
+      case CATEGORY_SYSTEM:
         switch (activeSubmenu) {
           case SettingAction::SystemDevice:
             target = &systemDeviceSettings;
             break;
-          case SettingAction::SystemAdvanced:
-            target = &systemAdvancedSettings;
+          case SettingAction::SystemDateTime:
+            target = &systemDateTimeSettings;
+            break;
+          case SettingAction::SystemPower:
+            target = &systemPowerSettings;
+            break;
+          case SettingAction::SystemUpdates:
+            target = &systemUpdatesSettings;
             break;
           case SettingAction::SystemFilesCache:
             target = &systemFilesCacheSettings;
-            break;
-          case SettingAction::SystemFeatures:
-            target = &systemFeatureSettings;
-            break;
-          case SettingAction::SystemDesk:
-            target = &systemDeskSettings;
             break;
           case SettingAction::SystemReadingStats:
             target = &systemReadingStatsSettings;
@@ -577,14 +611,18 @@ StrId SettingsActivity::activeSubmenuTitleId() const {
       return StrId::STR_TWO_FINGER_SWIPE;
     case SettingAction::ControlsEdgeGestures:
       return StrId::STR_EDGE_GESTURES;
+    case SettingAction::ControlsTilt:
+      return StrId::STR_TILT_AND_ROTATION;
     case SettingAction::SystemDevice:
       return StrId::STR_SYSTEM_DEVICE;
-    case SettingAction::SystemAdvanced:
-      return StrId::STR_SYSTEM_ADVANCED;
+    case SettingAction::SystemDateTime:
+      return StrId::STR_DATE_TIME;
+    case SettingAction::SystemPower:
+      return StrId::STR_POWER_BATTERY;
+    case SettingAction::SystemUpdates:
+      return StrId::STR_UPDATES;
     case SettingAction::SystemFilesCache:
       return StrId::STR_SYSTEM_FILES_CACHE;
-    case SettingAction::SystemFeatures:
-      return StrId::STR_SYSTEM_FEATURES;
     case SettingAction::SystemDesk:
       return StrId::STR_DESK_SETTINGS;
     case SettingAction::SystemReadingStats:
@@ -1065,19 +1103,18 @@ void SettingsActivity::openStringEditor(const SettingInfo& setting) {
 void SettingsActivity::onEnter() {
   Activity::onEnter();
   if (touchscreenRecovery) mappedInput.setTouchscreenRecoveryOverride(true);
+  inkTabHoldHandled = inkTabKeyStillHeld(mappedInput);
 
   // Reapply the orientation captured before the activity being replaced (for
   // example, a landscape reader) performs its normal portrait reset.
   renderer.setOrientation(entryOrientation);
-  app.setDevice(uiTarget.deviceContext());
-
   if (!isFileBrowserView()) {
     // Dictionary names and paths are needed only while the full settings tree
     // is open. Keep the catalog out of the lightweight File Browser editor.
     dictionaryRegistry.discover();
   }
 
-  selectedCategoryIndex = isFileBrowserView() ? 3 : 0;
+  selectedCategoryIndex = isFileBrowserView() ? CATEGORY_SYSTEM : CATEGORY_DISPLAY;
   selectedSettingIndex = 0;
   activeSubmenu = SettingAction::None;
   parentSubmenu = SettingAction::None;
@@ -1090,55 +1127,25 @@ void SettingsActivity::onEnter() {
 
   rebuildSettingsLists();
 
-  uiReady = false;
   visibleRows = 1;
   topIndex = 0;
-  applySharedUiTheme(app, uiTarget);
-  app.on(ACTION_ROW, &SettingsActivity::onRowEvent, this);
-  app.on(ACTION_TAB, &SettingsActivity::onTabEvent, this);
-  app.setScreen(&SettingsActivity::settingsScreen, this);
 
   if (deskSettingsOnly && !isFileBrowserView()) {
-    // From Desk: straight to System > Desk.
-    enterCategory(categoryCount - 1);
+    // From Desk: straight to Apps & features > Desk.
+    enterCategory(CATEGORY_APPS);
     openSubmenu(SettingAction::SystemDesk);
   }
 
   if (openLanguageDownloadsPending && !isFileBrowserView()) {
     // Land on System > Device, then show the Download Languages popup from loop().
     openLanguageDownloadsPending = false;
-    enterCategory(categoryCount - 1);
+    enterCategory(CATEGORY_SYSTEM);
     openSubmenu(SettingAction::SystemDevice);
     pendingLanguageDownloads = true;
   }
 
   // Trigger first update
   requestUpdate();
-}
-
-void SettingsActivity::onTabEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<SettingsActivity*>(user);
-  if (self->optionPopup.isActive()) return;
-  if (event.value < 0 || event.value >= categoryCount) return;
-  self->selectedSettingIndex = 0;
-  self->enterCategory(event.value);
-  self->topIndex = 0;
-  // The switched-to tab repaints as the selected pill; a flash overlay on top
-  // of it just repaints the pill in the focused style.
-  self->app.clearTapFlash();
-}
-
-void SettingsActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<SettingsActivity*>(user);
-  if (self->optionPopup.isActive()) return;
-  if (event.value < 0 || event.value >= static_cast<int16_t>(self->settingsCount)) return;
-  if ((*self->currentSettings)[event.value].type == SettingType::SECTION_HEADER) return;
-  self->selectedSettingIndex = event.value + 1;
-  if (self->isFileBrowserView()) self->showSettingSelection = false;
-  // Most rows repaint a different surface (popup, sub-activity, new value);
-  // a lingering tap flash would gray an unrelated element.
-  self->app.clearTapFlash();
-  self->toggleCurrentSetting();
 }
 
 void SettingsActivity::onExit() {
@@ -1167,32 +1174,6 @@ void SettingsActivity::closeRootSettings() {
 void SettingsActivity::finishToParent() {
   setResult(TtfRenderOptionsResult{ttfRenderingChanged});
   finish();
-}
-
-void SettingsActivity::applyUiSettingChange(uint8_t CrossPointSettings::* valuePtr) {
-  // Theme and UI-scale changes take effect immediately, on this screen —
-  // reload the theme and re-derive the app's fonts and tokens so the very
-  // next repaint is in the new look.
-  const bool themeChanged = valuePtr == &CrossPointSettings::uiTheme;
-  const bool scaleChanged = valuePtr == &CrossPointSettings::uiScale;
-  if (!themeChanged && !scaleChanged) {
-    return;
-  }
-
-  // Rendering reads the shared theme tokens field-by-field. Hold the same
-  // mutex used by the render task while replacing the theme and fonts, then
-  // release it before requestUpdate() triggers the next repaint.
-  {
-    RenderLock lock(*this);
-    if (themeChanged) {
-      UITheme::getInstance().reload();
-    }
-    const auto spec = uiScaleSpec();
-    uiTarget.setFont(fui::GfxRendererTarget::FONT_SMALL, spec.smallFontId);
-    uiTarget.setFont(fui::GfxRendererTarget::FONT_BODY, spec.bodyFontId);
-    uiTarget.setFont(fui::GfxRendererTarget::FONT_TITLE, spec.titleFontId);
-    applySharedUiTheme(app, uiTarget);
-  }
 }
 
 void SettingsActivity::loop() {
@@ -1272,7 +1253,9 @@ void SettingsActivity::loop() {
   if (optionPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return;
 
   const auto& metrics = UITheme::getInstance().getMetrics();
-  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer, settingsHeaderTitle(isFileBrowserView()))) {
+  (void)metrics;
+  if (handleInkInput()) return;
+  if (false) {
     if (!isFileBrowserView() && activeSubmenu != SettingAction::None &&
         !(deskSettingsOnly && activeSubmenu == SettingAction::SystemDesk)) {
       closeSubmenu();
@@ -1323,20 +1306,6 @@ void SettingsActivity::loop() {
     return;
   }
 
-  // Touch goes through the FreeInkApp: render() registered the tab and row
-  // hit rects; route the snapshot and let the handlers dispatch.
-  if (uiReady) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
-    if (snap.touchPressed || snap.touchReleased) {
-      const auto event = app.route(snap);
-      // No pressed-state repaint here: it would cost a second e-ink refresh
-      // per tap and paint a transient double pill on tab switches whose
-      // erased black leaves a partial-refresh ghost.
-      if (app.invalidated()) requestUpdate();
-      if (event) return;  // dispatched to onTabEvent/onRowEvent
-    }
-  }
-
   // Swipes scroll the viewport; the selection stays put (it may scroll
   // off-screen) and button navigation pulls the view back to it.
   const auto swipe = mappedInput.wasSwipe();
@@ -1364,11 +1333,20 @@ void SettingsActivity::loop() {
     return;
   }
 
-  // Buttons walk the tab band (index 0) plus the rows (1..settingsCount).
-  const auto moveSelection = [this](int index, const bool forward) {
-    while (index > 0 && index <= settingsCount && (*currentSettings)[index - 1].type == SettingType::SECTION_HEADER) {
-      index = forward ? ButtonNavigator::nextIndex(index, settingsCount + 1)
-                      : ButtonNavigator::previousIndex(index, settingsCount + 1);
+  // Buttons walk the rows (1..settingsCount) and wrap around at either end (xteink-pokemon: index 0 was the old tab
+  // band, which the Inkdex UI never draws; wrapping through it left no row selected going down and stuck on the
+  // first row going up).
+  const auto wrapRow = [this](const int index) {
+    if (index < 1) return settingsCount;
+    if (index > settingsCount) return 1;
+    return index;
+  };
+  const auto moveSelection = [this, &wrapRow](int index, const bool forward) {
+    if (settingsCount <= 0) return;
+    index = wrapRow(index);
+    for (int guard = 0; guard < settingsCount && (*currentSettings)[index - 1].type == SettingType::SECTION_HEADER;
+         ++guard) {
+      index = wrapRow(forward ? index + 1 : index - 1);
     }
     selectedSettingIndex = index;
     showSettingSelection = true;
@@ -1382,12 +1360,7 @@ void SettingsActivity::loop() {
   const auto up = mappedInput.menuButton(MappedInputManager::Button::Up);
   const auto down = mappedInput.menuButton(MappedInputManager::Button::Down);
   const auto navigateRows = [this, &moveSelection](const bool forward) {
-    const int index = isFileBrowserView()
-                          ? (forward ? (selectedSettingIndex >= settingsCount ? 1 : selectedSettingIndex + 1)
-                                     : (selectedSettingIndex <= 1 ? settingsCount : selectedSettingIndex - 1))
-                          : (forward ? ButtonNavigator::nextIndex(selectedSettingIndex, settingsCount + 1)
-                                     : ButtonNavigator::previousIndex(selectedSettingIndex, settingsCount + 1));
-    moveSelection(index, forward);
+    moveSelection(forward ? selectedSettingIndex + 1 : selectedSettingIndex - 1, forward);
   };
   const bool classicNavigation = SETTINGS.menuNavigation == CrossPointSettings::MENU_NAV_CLASSIC;
   const auto previousButtons =
@@ -1568,11 +1541,7 @@ void SettingsActivity::toggleCurrentSetting() {
           LOG_ERR("SET", "Failed to allocate screen calibration");
           break;
         }
-        startActivityForResult(std::move(activity), [this](const ActivityResult&) {
-          RenderLock lock(*this);
-          app.setDevice(uiTarget.deviceContext());
-          requestUpdate();
-        });
+        startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });
         break;
       }
       case SettingAction::ReleaseNotes: {
@@ -1585,7 +1554,12 @@ void SettingsActivity::toggleCurrentSetting() {
         startActivityForResult(std::move(notes), [this](const ActivityResult& result) {
           const auto* menu = std::get_if<MenuResult>(&result.data);
           if (!result.isCancelled && menu && menu->action == ReleaseNotesActivity::RESULT_OPEN_LANGUAGE_DOWNLOADS) {
-            if (activeSubmenu == SettingAction::None) openSubmenu(SettingAction::SystemDevice);
+            // Release notes sit in System > Updates: land on System > Device (Back returns to System).
+            if (activeSubmenu != SettingAction::SystemDevice) {
+              activeSubmenu = SettingAction::None;
+              parentSubmenu = SettingAction::None;
+              openSubmenu(SettingAction::SystemDevice);
+            }
             pendingLanguageDownloads = true;  // Handled in loop(), once the Settings screen is current again.
           }
           requestUpdate();
@@ -1624,9 +1598,10 @@ void SettingsActivity::toggleCurrentSetting() {
         startActivityForResult(std::make_unique<KOReaderSettingsActivity>(renderer, mappedInput), resultHandler);
         break;
       case SettingAction::Plugins: {
-        static constexpr StrId OPTIONS[] = {StrId::STR_ENABLED, StrId::STR_DISABLED, StrId::STR_CANCEL};
-        optionPopup.show(StrId::STR_PLUGINS, OPTIONS, 3, SETTINGS.pluginsEnabled ? 0 : 1, [this](const int idx) {
-          if (idx == 2) return;
+        // Back (or a tap outside) dismisses the popup; "Cancel" as a third radio read like a setting value.
+        static constexpr StrId OPTIONS[] = {StrId::STR_ENABLED, StrId::STR_DISABLED};
+        optionPopup.show(StrId::STR_PLUGINS, OPTIONS, 2, SETTINGS.pluginsEnabled ? 0 : 1, [this](const int idx) {
+          if (idx < 0 || idx > 1) return;
           SETTINGS.pluginsEnabled = idx == 0 ? 1 : 0;
           pluginevents::refreshSubscriptions();
           if (SETTINGS.pluginsEnabled) SETTINGS.pluginHubPromptHidden = 0;
@@ -1718,9 +1693,30 @@ void SettingsActivity::toggleCurrentSetting() {
       case SettingAction::ClockSync:
         startActivityForResult(std::make_unique<ClockSyncActivity>(renderer, mappedInput), resultHandler);
         break;
+      case SettingAction::PlusHeadphones:
+        startActivityForResult(std::make_unique<PlusHeadsetActivity>(renderer, mappedInput), resultHandler);
+        break;
+      case SettingAction::DeskReminders:
+#if CROSSINK_DESK && CROSSINK_REMINDERS
+        startActivityForResult(std::make_unique<RemindersActivity>(renderer, mappedInput), resultHandler);
+#endif
+        break;
+      case SettingAction::PlusBattery:
+        startActivityForResult(std::make_unique<PlusBatteryActivity>(renderer, mappedInput), resultHandler);
+        break;
       case SettingAction::Bluetooth:
 #if CROSSINK_BLUETOOTH
         startActivityForResult(std::make_unique<BluetoothActivity>(renderer, mappedInput), resultHandler);
+#endif
+        break;
+      case SettingAction::AiAssistant:
+#if CROSSINK_AI
+        startActivityForResult(std::make_unique<AiSettingsActivity>(renderer, mappedInput), resultHandler);
+#endif
+        break;
+      case SettingAction::ReadAloudSettings:
+#if CROSSINK_TTS
+        startActivityForResult(std::make_unique<ReadAloudSettingsActivity>(renderer, mappedInput), resultHandler);
 #endif
         break;
       case SettingAction::QuickActions:
@@ -1736,10 +1732,12 @@ void SettingsActivity::toggleCurrentSetting() {
       case SettingAction::ControlsTapsGestures:
       case SettingAction::ControlsTwoFingerSwipe:
       case SettingAction::ControlsEdgeGestures:
+      case SettingAction::ControlsTilt:
       case SettingAction::SystemDevice:
-      case SettingAction::SystemAdvanced:
+      case SettingAction::SystemDateTime:
+      case SettingAction::SystemPower:
+      case SettingAction::SystemUpdates:
       case SettingAction::SystemFilesCache:
-      case SettingAction::SystemFeatures:
       case SettingAction::SystemDesk:
       case SettingAction::SystemReadingStats:
       case SettingAction::SystemGlobalStats:
@@ -1763,9 +1761,6 @@ void SettingsActivity::toggleCurrentSetting() {
   }
   QuickActions::settingChanged(SETTINGS, setting.valuePtr);
   SETTINGS.saveToFile();
-  // Apply this while `setting` still refers to the current list; rebuilding
-  // below clears its backing vector and invalidates the reference.
-  applyUiSettingChange(setting.valuePtr);
   rebuildSettingsLists();
   selectedSettingIndex = std::min(selectedSettingIndex, settingsCount);
 }
@@ -1891,307 +1886,22 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
   if (setting.type == SettingType::STRING) {
     if (setting.nameId == StrId::STR_DEVICE_NAME) return SETTINGS.getEffectiveDeviceName();
     if (setting.stringGetter) return setting.stringGetter();
-    if (setting.stringMaxLen > 0) return reinterpret_cast<const char*>(&SETTINGS) + setting.stringOffset;
+    if (setting.stringMaxLen > 0) {
+      const char* text = reinterpret_cast<const char*>(&SETTINGS) + setting.stringOffset;
+#if CROSSINK_DESK
+      // Empty Desk fields mean "automatic": say so instead of an empty value.
+      if (text[0] == '\0' && setting.nameId == StrId::STR_DESK_CITY) return tr(STR_DESK_CITY_AUTO);
+      if (text[0] == '\0' && setting.nameId == StrId::STR_DESK_PC_ADDRESS) return tr(STR_DESK_PC_AUTO);
+#endif
+      return text;
+    }
   }
   return "";
 }
 
-void SettingsActivity::settingsScreen(UiApp::ScreenType& screen, void* user) {
-  static_cast<SettingsActivity*>(user)->buildSettingsScreen(screen);
-}
-
-void SettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
-#if CROSSINK_APP_CAP_TOUCH
-  const bool landscapeTouch = useLandscapeTouchLayout(renderer);
-#endif
-  const fui::Rect safe = screen.frame().safeRect();
-  // Draw and lay out against the same header. The tab's top rule shares the
-  // header's final underline pixel rather than leaving a second divider above it.
-  const Rect header = TouchHeaderBackButton::compactHeaderRect(renderer);
-  const int tabTop = std::max<int>(safe.y, header.y + header.height - 1);
-  setUiContentMargin(
-      screen, renderer,
-      fui::Insets{static_cast<int16_t>(tabTop), 0, static_cast<int16_t>(UITheme::getButtonHintsReserve(renderer)), 0});
-
-  if (isFileBrowserView()) {
-    const int16_t listInset = static_cast<int16_t>(metrics.listInset);
-    screen.insetContent(fui::Insets{0, listInset, 0, listInset});
-    screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
-    visibleRows = settingsCount;
-    topIndex = 0;
-    for (int i = 0; i < settingsCount; ++i) {
-      const auto& setting = (*currentSettings)[i];
-      fui::SettingRowProps row;
-      row.label = I18N.get(setting.nameId);
-      row.action = ACTION_ROW;
-      row.valueId = static_cast<int16_t>(i);
-      row.labelText = screen.theme().bodyText;
-      row.valueText = screen.theme().bodyText;
-      row.sidePadding = static_cast<int16_t>(metrics.listSidePadding);
-      row.state = showSettingSelection && selectedSettingIndex == i + 1 ? fui::StateSelected : fui::StateNormal;
-      if (setting.type == SettingType::TOGGLE && setting.valuePtr != nullptr) {
-        fui::ToggleRowProps toggle;
-        toggle.row = row;
-        toggle.checked = SETTINGS.*(setting.valuePtr);
-        toggle.toggleAction = ACTION_ROW;
-        toggle.toggleValue = static_cast<int16_t>(i);
-        screen.toggleRow(toggle);
-      } else {
-        const std::string value = settingValueText(setting);
-        row.value = value.c_str();
-        screen.settingRow(row);
-      }
-    }
-    return;
-  }
-
-  if (selectedCategoryIndex == 3) {
-    const int footerTop = drawSystemVersionFooter(renderer, metrics);
-    const int footerReserve = std::max(0, screen.body().bottom() - footerTop + metrics.verticalSpacing);
-    screen.insetContent(fui::Insets{0, 0, static_cast<int16_t>(footerReserve), 0});
-  }
-
-  // Category tabs. The selected pill dims to a dither when the selection is
-  // down in the list (the legacy focused/unfocused tab distinction).
-  fui::TabItem tabs[categoryCount];
-  for (int i = 0; i < categoryCount; i++) {
-    tabs[i].label = I18N.get(categoryNames[i]);
-    tabs[i].value = static_cast<int16_t>(i);
-    tabs[i].selected = selectedCategoryIndex == i;
-  }
-  fui::TabBarProps tabProps;
-  tabProps.tabs = tabs;
-  tabProps.count = categoryCount;
-  tabProps.action = ACTION_TAB;
-  tabProps.inputMask = fui::InputTouch;
-  // Small text: four category labels share the band, the body font truncates.
-  tabProps.text = screen.theme().smallText;
-  // Pill wraps the label with real padding; the band grows with the scaled
-  // font when the theme's tabBarHeight is too short for it. Keep the horizontal
-  // padding tight: four equal slots share the band, so wide labels (e.g.
-  // "Controls") truncate to an ellipsis at large UI scales when the pill eats
-  // too much width. Vertical padding stays for the pill height.
-  tabProps.tabInset = fui::Insets{2, 2, 4, 2};
-  tabProps.contentInset = fui::Insets{2, 4, 2, 4};
-  const int16_t tabLineHeight = screen.target().lineHeight(screen.theme().smallText.font);
-  const int16_t preferredTabHeight =
-      mappedInput.hasTouch() ? TOUCH_TAB_BAR_HEIGHT : static_cast<int16_t>(metrics.tabBarHeight);
-  const int16_t tabBand = preferredTabHeight > tabLineHeight + 10 ? preferredTabHeight : tabLineHeight + 10;
-  // Legacy Lyra two-state treatment: with the selection on the tab band, the
-  // band fills gray and the active tab is a solid pill; with the selection
-  // down in the list, the band is plain and the active tab keeps a gray box
-  // with an underline. The 1px rule under the band is always there.
-  const bool tabsFocused = selectedSettingIndex == 0;
-  const bool borderedTabs = metrics.tabBarAppearance == ThemeTabBarAppearance::BorderedText;
-  const bool roundedRaffTabs = SETTINGS.uiTheme == CrossPointSettings::UI_THEME::ROUNDEDRAFF;
-  tabProps.divider = true;
-  fui::StyleSet tabStyles;
-  if (roundedRaffTabs) {
-    // RoundedRaff's tabs have always sat on white, with the selected pill
-    // turning dark gray after focus moves into the settings list.
-    tabStyles.explicitlySet = true;
-    tabStyles.normal.foreground = fui::Paint::solid(fui::Color::Black);
-    tabStyles.selected.background = fui::Paint::solid(tabsFocused ? fui::Color::Black : fui::Color::DarkGray);
-    tabStyles.selected.foreground = fui::Paint::solid(fui::Color::White);
-    tabStyles.selected.radius = 18;
-    tabStyles.focused = tabStyles.selected;
-    tabStyles.active = tabStyles.selected;
-    tabProps.tabStyles = tabStyles;
-  } else if (!borderedTabs) {
-    tabStyles.explicitlySet = true;
-    tabStyles.normal.foreground = fui::Paint::solid(fui::Color::Black);
-    if (tabsFocused) {
-      tabStyles.selected.background = fui::Paint::solid(fui::Color::Black);
-      tabStyles.selected.foreground = fui::Paint::solid(fui::Color::White);
-      tabStyles.selected.radius = screen.theme().listRowRadius;
-    } else {
-      tabStyles.selected.background = fui::Paint::dither(fui::Color::LightGray);
-      tabStyles.selected.foreground = fui::Paint::solid(fui::Color::Black);
-      // Let the selected underline meet the shared bottom divider, as in the
-      // original Lyra tab bar. The default bottom inset leaves a visible gap.
-      tabProps.tabInset.bottom = 0;
-      tabProps.selectedUnderline = 2;
-    }
-    // Focus/flash states keep the pill instead of falling back to an unset
-    // (blank) style.
-    tabStyles.focused = tabStyles.selected;
-    tabStyles.active = tabStyles.selected;
-    tabProps.tabStyles = tabStyles;
-  }
-#if CROSSINK_APP_CAP_TOUCH
-  if (landscapeTouch) {
-    // Landscape has width to spare but little vertical room. Keep categories
-    // in a left rail so the settings list can use the full remaining height.
-    const fui::Rect body = screen.body();
-    const int16_t railWidth = static_cast<int16_t>(body.width / 4);
-    int16_t tabY = body.y;
-    for (int i = 0; i < categoryCount; ++i) {
-      const int16_t tabHeight =
-          static_cast<int16_t>(i == categoryCount - 1 ? body.bottom() - tabY : body.height / categoryCount);
-      const fui::Rect tabRect{body.x, tabY, railWidth, tabHeight};
-      fui::TabBarProps railProps = tabProps;
-      railProps.tabs = &tabs[i];
-      railProps.count = 1;
-      if (!roundedRaffTabs && !borderedTabs && tabsFocused) {
-        screen.target().fill(tabRect, fui::Paint::dither(fui::Color::LightGray));
-      }
-      drawUiTabBar(screen, railProps, tabRect, metrics.tabBarAppearance);
-      tabY = static_cast<int16_t>(tabY + tabHeight);
-    }
-    screen.target().fill(fui::Rect{static_cast<int16_t>(body.x + railWidth - 1), body.y, 1, body.height},
-                         fui::Paint::solid(fui::Color::Black));
-    screen.insetContent(fui::Insets{0, 0, 0, static_cast<int16_t>(railWidth + metrics.verticalSpacing)});
-  } else
-#endif
-  {
-    const fui::Rect tabRect = screen.takeTop(tabBand);
-    if (!roundedRaffTabs && !borderedTabs && tabsFocused) {
-      screen.target().fill(tabRect, fui::Paint::dither(fui::Color::LightGray));
-    }
-    drawUiTabBar(screen, tabProps, tabRect, metrics.tabBarAppearance);
-    screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
-  }
-
-  const StrId submenuTitle = activeSubmenuTitleId();
-  if (submenuTitle != StrId::STR_NONE_OPT) {
-    fui::TextStyle titleStyle = screen.theme().smallText;
-    titleStyle.bold = true;
-    titleStyle.maxLines = 1;
-    const int16_t titleHeight = screen.target().lineHeight(titleStyle.font);
-    fui::Rect titleRect = screen.takeTop(titleHeight, static_cast<int16_t>(metrics.verticalSpacing));
-    const int16_t sidePadding = static_cast<int16_t>(metrics.contentSidePadding);
-    titleRect.x = static_cast<int16_t>(titleRect.x + sidePadding);
-    titleRect.width = static_cast<int16_t>(titleRect.width > sidePadding * 2 ? titleRect.width - sidePadding * 2 : 0);
-    screen.target().text(titleRect, I18N.get(submenuTitle), titleStyle);
-  }
-
-  // Settings rows. Values are built per render and owned for the draw only.
-  const auto& settings = *currentSettings;
-  const std::string leftUpLabel = sideButtonGroupLabel(true);
-  const std::string rightDownLabel = sideButtonGroupLabel(false);
-  std::vector<std::string> values(settings.size());
-  std::vector<fui::ListItem> items;
-  items.reserve(settings.size());
-  for (size_t i = 0; i < settings.size(); i++) {
-    values[i] = settingValueText(settings[i]);
-    const bool isSectionHeader = settings[i].type == SettingType::SECTION_HEADER;
-    fui::ListItem item;
-    item.enabled = !isPageGestureSettingDisabled(settings[i]);
-    const fui::BitmapRef directionIcon = swipeActionIcon(settings[i].nameId);
-    const fui::BitmapRef endpointIcon = frontlightScheduleEndpointIcon(settings[i]);
-    const fui::BitmapRef itemIcon = directionIcon ? directionIcon : endpointIcon;
-    const char* sectionLabel =
-        activeSubmenu == SettingAction::ControlsSideButtons
-            ? (settings[i].nameId == StrId::STR_DIR_LEFT ? leftUpLabel.c_str() : rightDownLabel.c_str())
-            : I18N.get(settings[i].nameId);
-    item.label = isSectionHeader ? uiListSectionHeaderLabel(values[i], sectionLabel)
-                                 : (directionIcon ? "" : I18N.get(settings[i].nameId));
-    item.icon = itemIcon;
-    if (!isSectionHeader && !values[i].empty()) item.value = values[i].c_str();
-    item.isHeader = isSectionHeader;
-    item.toggle = !isSectionHeader && settings[i].type == SettingType::TOGGLE;
-    if (item.toggle) {
-      item.toggleChecked = settings[i].valuePtr != nullptr && SETTINGS.*(settings[i].valuePtr) != 0;
-      item.value = nullptr;
-    }
-    item.actionValue = static_cast<int16_t>(i);
-    items.push_back(item);
-  }
-
-  fui::ListProps props;
-  props.items = items.data();
-  props.count = static_cast<uint16_t>(items.size());
-  props.selectedIndex = static_cast<int16_t>(selectedSettingIndex - 1);  // -1 = tab band focused
-  props.action = ACTION_ROW;
-  props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
-  props.valueInset = 8;               // air between the value and the row edge
-  // Use FreeInkUI's bodyText default so Settings scales consistently with
-  // File Browser, reader menus, and the other list-style screens.
-  props.labelText = screen.theme().bodyText;
-  props.labelText.maxLines = 2;
-  if (activeSubmenu == SettingAction::ControlsSideButtons) {
-    props.headerText = screen.theme().smallText;
-    props.headerText.bold = true;
-  }
-  configureUiListSectionHeaders(props, screen.theme());
-  const auto rows = configureUiList(props, screen.theme(), screen.body());
-  visibleRows = rows > 0 ? rows : 1;
-  // The estimate takes every row at one height, but section headers with their gaps and labels
-  // wrapped to two lines are not: at the end of Settings > System > Desk one row too many was
-  // counted, so its last row was never drawn (X3, owner's report 2026-11-25). Count the rows that
-  // really fit above the bottom, and keep the selected row among the drawn ones.
-  const fui::ListProps measured = screen.resolveListProps(props);
-  const fui::Rect listRect = screen.body();
-  const auto fits = [&](const int first, const int last) {
-    fui::ListProps window = measured;
-    window.items = items.data() + first;
-    window.count = static_cast<uint16_t>(last - first + 1);
-    return fui::listContentHeight(screen.target(), screen.frame().assets(), listRect, window) <= listRect.height;
-  };
-  int fitAtEnd = 0;
-  while (fitAtEnd < settingsCount && fits(settingsCount - fitAtEnd - 1, settingsCount - 1)) ++fitAtEnd;
-  if (fitAtEnd > 0 && fitAtEnd < visibleRows) visibleRows = fitAtEnd;
-  topIndex = scrollListBy(topIndex, 0, visibleRows, settingsCount);  // clamp to range
-  const int selectedRow = selectedSettingIndex - 1;
-  while (selectedRow >= 0 && topIndex < selectedRow && !fits(topIndex, selectedRow)) ++topIndex;
-  props.topIndex = static_cast<uint16_t>(topIndex);
-  screen.list(props);
-}
-
 void SettingsActivity::render(RenderLock&&) {
   if (optionPopup.processRender(renderer, mappedInput)) return;
-
-  renderer.clearScreen();
-
-  const auto pageWidth = renderer.getScreenWidth();
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const char* title = settingsHeaderTitle(isFileBrowserView());
-
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::drawCompact(renderer, title);
-  } else {
-    CompactHeader::drawTitle(renderer, title);
-  }
-
-  uiReady = false;
-  renderUiApp(app, uiTarget);
-  uiReady = true;
-
-  const auto confirmLabel =
-      (!isFileBrowserView() && selectedSettingIndex == 0)
-          ? I18N.get(categoryNames[(selectedCategoryIndex + 1) % categoryCount])
-          : (selectedSettingIndex > 0 &&
-                     (currentSettingUsesOptionMenu((*currentSettings)[selectedSettingIndex - 1]) ||
-                      (*currentSettings)[selectedSettingIndex - 1].type == SettingType::SUBMENU ||
-                      (*currentSettings)[selectedSettingIndex - 1].type == SettingType::ACTION ||
-                      (*currentSettings)[selectedSettingIndex - 1].nameId == StrId::STR_FONT_FAMILY ||
-                      (*currentSettings)[selectedSettingIndex - 1].nameId == StrId::STR_TIME_TO_SLEEP ||
-                      (*currentSettings)[selectedSettingIndex - 1].type == SettingType::STRING ||
-                      (*currentSettings)[selectedSettingIndex - 1].valuePtr == &CrossPointSettings::lineHeightPercent ||
-                      (*currentSettings)[selectedSettingIndex - 1].valuePtr ==
-                          &CrossPointSettings::readingIdleTimeThresholdUnits ||
-                      (*currentSettings)[selectedSettingIndex - 1].valuePtr ==
-                          &CrossPointSettings::screenMarginVertical ||
-                      (*currentSettings)[selectedSettingIndex - 1].valuePtr ==
-                          &CrossPointSettings::screenMarginHorizontal ||
-                      (*currentSettings)[selectedSettingIndex - 1].value16Ptr ==
-                          &CrossPointSettings::frontlightScheduleStart ||
-                      (*currentSettings)[selectedSettingIndex - 1].value16Ptr ==
-                          &CrossPointSettings::frontlightScheduleEnd)
-                 ? tr(STR_SELECT)
-                 : tr(STR_TOGGLE));
-
-  const bool horizontalFront = SETTINGS.menuNavigation == CrossPointSettings::MENU_NAV_DIRECTIONAL &&
-                               !isFileBrowserView() &&
-                               mappedInput.menuButton(MappedInputManager::Button::Up) == MappedInputManager::Button::Up;
-  const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), confirmLabel,
-                                            (horizontalFront ? tr(STR_DIR_LEFT) : tr(STR_DIR_UP)),
-                                            (horizontalFront ? tr(STR_DIR_RIGHT) : tr(STR_DIR_DOWN)));
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-
-  // Always use standard refresh for settings screen
-  renderer.displayBuffer();
+  renderInk();
 }
 
 #ifdef SIMULATOR
@@ -2201,3 +1911,273 @@ void SettingsActivity::simulatorOpenFrontButtons() {
   openSubmenu(SettingAction::ControlsFrontButtons);
 }
 #endif
+
+namespace {
+constexpr int INK_SETTINGS_TAB = 4;
+
+ink::Icon inkCategoryIcon(int index) {
+  switch (index) {
+    case SettingsActivity::CATEGORY_DISPLAY:
+      return ink::Icon::Display;
+    case SettingsActivity::CATEGORY_READER:
+      return ink::Icon::Book;
+    case SettingsActivity::CATEGORY_CONTROLS:
+      return ink::Icon::Gesture;
+    case SettingsActivity::CATEGORY_CONNECTIONS:
+      return ink::Icon::Wifi;
+    case SettingsActivity::CATEGORY_APPS:
+      return ink::Icon::Apps;
+    default:
+      return ink::Icon::Device;
+  }
+}
+
+StrId inkCategoryHint(int index) {
+  switch (index) {
+    case 0:
+      return StrId::STR_INK_CAT_DISPLAY_HINT;
+    case 1:
+      return StrId::STR_INK_CAT_READER_HINT;
+    case 2:
+      return StrId::STR_INK_CAT_CONTROLS_HINT;
+    case SettingsActivity::CATEGORY_CONNECTIONS:
+      return StrId::STR_INK_CAT_CONNECTIONS_HINT;
+    case SettingsActivity::CATEGORY_APPS:
+      return StrId::STR_INK_CAT_APPS_HINT;
+    default:
+      return StrId::STR_INK_CAT_SYSTEM_HINT;
+  }
+}
+
+ink::Tabs inkTabs() {
+  return {{tr(STR_INK_TODAY), tr(STR_TAB_LIBRARY), tr(STR_POKEMON), tr(STR_INK_APPS), tr(STR_SETTINGS_TITLE)},
+          INK_SETTINGS_TAB};
+}
+}  // namespace
+
+void SettingsActivity::openInkCategory(const int index) {
+  enterCategory(index);
+  inkCategoryPage = false;
+  topIndex = 0;
+  selectedSettingIndex = 1;
+  while (selectedSettingIndex <= settingsCount &&
+         (*currentSettings)[selectedSettingIndex - 1].type == SettingType::SECTION_HEADER) {
+    ++selectedSettingIndex;
+  }
+  if (selectedSettingIndex > settingsCount) selectedSettingIndex = settingsCount > 0 ? 1 : 0;
+  requestUpdate();
+}
+
+// Touch targets and the steps the InkUi layout adds; returns true when the input was used.
+bool SettingsActivity::handleInkInput() {
+  using Button = MappedInputManager::Button;
+#if CROSSINK_APP_CAP_TOUCH
+  // Opened from the reader's frontlight panel: an up swipe from the bottom edge returns to the book, on the category
+  // page as on a category's list (the list code below never sees it when this handler takes the input).
+  if (dismissOnUpSwipe && mappedInput.wasSwipe() == MappedInputManager::SwipeDir::Up &&
+      mappedInput.wasBottomEdgeUpSwipe()) {
+    SETTINGS.saveToFile();
+    finishToParent();
+    return true;
+  }
+#endif
+  int id = 0;
+  if (mappedInput.wasTabTapped(id)) {
+    if (id == INK_SETTINGS_TAB) {
+      if (!inkShowsCategoryPage()) {
+        enterCategory(selectedCategoryIndex);
+        inkCategoryPage = true;
+        requestUpdate();
+      }
+    } else {
+      SETTINGS.saveToFile();
+      openInkTab(id);
+    }
+    return true;
+  }
+  if (mappedInput.wasItemTapped(id)) {
+    if (id == INK_BACK_ID) {
+      if (activeSubmenu != SettingAction::None) {
+        closeSubmenu();
+      } else if (isFileBrowserView()) {
+        closeRootSettings();
+        return true;
+      } else {
+        inkCategoryPage = true;
+      }
+      requestUpdate();
+    } else if (id >= INK_CATEGORY_ID && id < INK_CATEGORY_ID + categoryCount) {
+      openInkCategory(id - INK_CATEGORY_ID);
+    } else if (!inkShowsCategoryPage() && id >= 0 && id < settingsCount &&
+               (*currentSettings)[id].type != SettingType::SECTION_HEADER) {
+      selectedSettingIndex = id + 1;
+      showSettingSelection = !inkTheme(renderer).touch;
+      toggleCurrentSetting();
+      requestUpdate();
+    }
+    return true;
+  }
+
+  if (inkShowsCategoryPage()) {
+    // Button devices: Left/Right change tab (Apps / Today, the tab strip's neighbours), Up/Down move the focus.
+    if (const int step = inkTabStep(mappedInput, inkTabHoldHandled)) {
+      if (step != INK_TAB_SWALLOWED) {
+        SETTINGS.saveToFile();
+        openInkTab(step < 0 ? INK_SETTINGS_TAB - 1 : 0);
+      }
+      return true;
+    }
+    const auto up = mappedInput.menuButton(Button::Up);
+    const auto down = mappedInput.menuButton(Button::Down);
+    if (mappedInput.wasReleased(up) || mappedInput.wasReleased(Button::PageBack)) {
+      selectedCategoryIndex = (selectedCategoryIndex + categoryCount - 1) % categoryCount;
+      requestUpdate();
+    } else if (mappedInput.wasReleased(down) || mappedInput.wasReleased(Button::PageForward)) {
+      selectedCategoryIndex = (selectedCategoryIndex + 1) % categoryCount;
+      requestUpdate();
+    } else if (mappedInput.wasReleased(Button::Confirm)) {
+      openInkCategory(selectedCategoryIndex);
+    } else if (mappedInput.wasPressed(Button::Back)) {
+      closeRootSettings();
+    }
+    return true;
+  }
+  // Back from a category's own list returns to the category page.
+  if (!isFileBrowserView() && activeSubmenu == SettingAction::None && mappedInput.wasPressed(Button::Back)) {
+    inkCategoryPage = true;
+    requestUpdate();
+    return true;
+  }
+  // The old tab band (row index 0) is not drawn; keep the selection on a row.
+  if (selectedSettingIndex == 0 && settingsCount > 0) selectedSettingIndex = 1;
+  return false;
+}
+
+void SettingsActivity::renderInk() {
+  const auto& t = inkTheme(renderer);
+  auto& touch = TouchRegistry::getInstance();
+  renderer.clearScreen();
+  drawInkStatusBar(renderer);
+
+  int bottom = renderer.getScreenHeight();
+  if (t.touch) {
+    bottom = ink::tabBar(renderer, t, inkTabs());
+    for (int i = 0; i < ink::TAB_COUNT; ++i) {
+      int tx, ty, tw, th;
+      ink::tabBarCell(renderer, t, i, tx, ty, tw, th);
+      touch.add(Rect{tx, ty, tw, th}, i, TouchRegistry::Tab);
+    }
+  }
+
+  const int x = t.margin;
+  const int w = renderer.getScreenWidth() - 2 * t.margin;
+  int y = t.statusH;
+
+  if (inkShowsCategoryPage()) {
+    // Touch: the page title (the tab bar is at the bottom). Buttons: the tab strip, as on the other tabs.
+    y = t.touch ? ink::screenTitle(renderer, t, y, tr(STR_SETTINGS_TITLE))
+                : ink::tabStrip(renderer, t, y, inkTabs()) + t.gap;
+    renderer.fillRect(x, y, w, t.border, true);
+    y += t.border;
+    for (int i = 0; i < categoryCount; ++i) {
+      ink::categoryRow(renderer, t, x, y, w, inkCategoryIcon(i), I18N.get(categoryNames[i]),
+                       I18N.get(inkCategoryHint(i)), !t.touch && i == selectedCategoryIndex);
+      touch.add(Rect{x, y, w, t.bigRowH}, INK_CATEGORY_ID + i, TouchRegistry::Item);
+      y += t.bigRowH;
+    }
+    if (!t.touch) {
+      const char* hints[4] = {tr(STR_BACK), tr(STR_OPEN), "<", ">"};
+      ink::keyHints(renderer, t, hints);
+    }
+    renderer.displayBuffer();
+    return;
+  }
+
+  // Title: "< parent" back button (touch) and the page name.
+  const char* backLabel = tr(STR_SETTINGS_TITLE);
+  const char* title =
+      isFileBrowserView() ? tr(STR_FILE_BROWSER_SETTINGS) : I18N.get(categoryNames[selectedCategoryIndex]);
+  if (activeSubmenu != SettingAction::None) {
+    title = I18N.get(activeSubmenuTitleId());
+    if (parentSubmenu != SettingAction::None) {
+      const SettingAction saved = activeSubmenu;
+      activeSubmenu = parentSubmenu;
+      backLabel = I18N.get(activeSubmenuTitleId());
+      activeSubmenu = saved;
+    } else {
+      backLabel = I18N.get(categoryNames[selectedCategoryIndex]);
+    }
+  }
+  const int titleTop = y;
+  y = ink::subScreenTitle(renderer, t, y, backLabel, title);
+  if (t.touch) {
+    touch.add(Rect{0, titleTop, renderer.getScreenWidth() / 2, y - titleTop}, INK_BACK_ID, TouchRegistry::Item);
+  }
+  renderer.fillRect(x, y, w, t.border, true);
+  y += t.border;
+
+  if (!t.touch) {
+    const bool picks = selectedSettingIndex > 0 && selectedSettingIndex <= settingsCount &&
+                       (*currentSettings)[selectedSettingIndex - 1].type != SettingType::TOGGLE;
+    const char* hints[4] = {tr(STR_BACK), picks ? tr(STR_SELECT) : tr(STR_TOGGLE), tr(STR_DIR_UP), tr(STR_DIR_DOWN)};
+    bottom = ink::keyHints(renderer, t, hints);
+  }
+
+  const int listBottom = bottom - t.gap / 2;
+  visibleRows = std::max(1, (listBottom - y) / t.rowH);
+  // Buttons scroll by moving the selection; touch scrolls by swipe and must not snap back to the last tapped row.
+  if (!t.touch && showSettingSelection && selectedSettingIndex > 0) {
+    topIndex = followListSelection(selectedSettingIndex - 1, topIndex, visibleRows, settingsCount);
+  }
+  topIndex = std::clamp(topIndex, 0, std::max(0, settingsCount - visibleRows));
+  const int right = x + w;
+  for (int i = topIndex; i < settingsCount && i < topIndex + visibleRows; ++i) {
+    const SettingInfo& setting = (*currentSettings)[i];
+    const int rowY = y + (i - topIndex) * t.rowH;
+    const int cy = rowY + t.rowH / 2;
+    if (setting.type == SettingType::SECTION_HEADER) {
+      ink::overline(renderer, t, x, rowY + t.rowH - renderer.getLineHeight(t.caption.id) - t.pad / 2,
+                    I18N.get(setting.nameId));
+      continue;
+    }
+    const bool selected = !t.touch && showSettingSelection && selectedSettingIndex == i + 1;
+    const char* label = I18N.get(setting.nameId);
+    const bool disabled = isPageGestureSettingDisabled(setting);
+    touch.add(Rect{x, rowY, w, t.rowH}, i, TouchRegistry::Item);
+
+    if (!disabled && setting.type == SettingType::TOGGLE && setting.valuePtr != nullptr) {
+      ink::row(renderer, t, x, rowY, w, label, nullptr, {selected, false, true, t.controlH * 2});
+      ink::toggle(renderer, t, right, cy, SETTINGS.*(setting.valuePtr) != 0, selected);
+      continue;
+    }
+    if (!disabled && setting.type == SettingType::ENUM && setting.valuePtr != nullptr &&
+        !currentSettingUsesOptionMenu(setting) && settingEnumOptionCount(setting) == 2 &&
+        setting.nameId != StrId::STR_FONT_FAMILY) {
+      const std::string a = settingEnumOptionLabel(setting, 0), b = settingEnumOptionLabel(setting, 1);
+      const char* labels[2] = {a.c_str(), b.c_str()};
+      const int segW = ink::textWidth(renderer, t.secondary, labels[0]) +
+                       ink::textWidth(renderer, t.secondary, labels[1]) + 4 * t.pad;
+      const ink::Font labelFont{t.body.id, selected ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
+      if (segW <= w / 2 && ink::textWidth(renderer, labelFont, label) + t.gap + segW <= w) {
+        ink::row(renderer, t, x, rowY, w, label, nullptr, {selected, false, true, segW});
+        const uint8_t index = enumDisplayIndexForRawValue(setting, SETTINGS.*(setting.valuePtr));
+        ink::segmented(renderer, t, right, cy, labels, 2, index, selected);
+        continue;
+      }
+    }
+    const std::string value = settingValueText(setting);
+    // Every row that is neither a switch nor a two-way control opens a page, a picker or a popup: all of them get a
+    // chevron (owner's choice, 2026-12-03), which also lines up the value column.
+    const bool opens = !disabled;
+    ink::row(renderer, t, x, rowY, w, label, value == ">" ? nullptr : value.c_str(), {selected, opens, true});
+  }
+
+  // Scroll position when the list runs past the screen.
+  if (settingsCount > visibleRows) {
+    const int trackTop = y, trackH = visibleRows * t.rowH;
+    const int thumbH = std::max(t.pad * 2, trackH * visibleRows / settingsCount);
+    const int thumbY = trackTop + (trackH - thumbH) * topIndex / std::max(1, settingsCount - visibleRows);
+    renderer.fillRect(renderer.getScreenWidth() - t.margin / 2 - t.border, thumbY, t.border, thumbH, true);
+  }
+  renderer.displayBuffer();
+}

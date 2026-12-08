@@ -1,9 +1,9 @@
 #include <EpdFontFamily.h>
 #include <Utf8.h>
-#include <builtinFonts/inter_10_bold.h>
-#include <builtinFonts/inter_10_regular.h>
-#include <builtinFonts/inter_12_bold.h>
-#include <builtinFonts/inter_12_regular.h>
+#include <builtinFonts/notosans_10_bold.h>
+#include <builtinFonts/notosans_10_regular.h>
+#include <builtinFonts/notosans_12_bold.h>
+#include <builtinFonts/notosans_12_regular.h>
 #include <builtinFonts/ui_symbols_10.h>
 #include <gtest/gtest.h>
 
@@ -13,8 +13,8 @@ constexpr uint32_t FEMALE = 0x2640;
 constexpr uint32_t MALE = 0x2642;
 constexpr uint32_t STAR = 0x2605;
 const EpdFont symbols(&ui_symbols_10);
-const EpdFont smallRegular(&inter_10_regular), smallBold(&inter_10_bold);
-const EpdFont largeRegular(&inter_12_regular), largeBold(&inter_12_bold);
+const EpdFont smallRegular(&notosans_10_regular), smallBold(&notosans_10_bold);
+const EpdFont largeRegular(&notosans_12_regular), largeBold(&notosans_12_bold);
 const EpdFontFamily small(&smallRegular, &smallBold, nullptr, nullptr, &symbols);
 const EpdFontFamily large(&largeRegular, &largeBold, nullptr, nullptr, &symbols);
 }  // namespace
@@ -77,8 +77,8 @@ TEST(UiSymbolFallback, GenderGlyphsFallBackAtBothScalesAndStyles) {
 }
 
 TEST(UiSymbolFallback, PreservesNormalGlyphsAndMissingGlyphBehavior) {
-  EXPECT_EQ(small.getGlyphData('A').fontData, &inter_10_regular);
-  EXPECT_EQ(large.getGlyphData('*', EpdFontFamily::BOLD).fontData, &inter_12_bold);
+  EXPECT_EQ(small.getGlyphData('A').fontData, &notosans_10_regular);
+  EXPECT_EQ(large.getGlyphData('*', EpdFontFamily::BOLD).fontData, &notosans_12_bold);
   const EpdFontFamily noFallback(&smallRegular);
   EXPECT_FALSE(noFallback.hasCodepoint(POWER));
   EXPECT_EQ(noFallback.getGlyphData(POWER).glyph, smallRegular.getGlyph(REPLACEMENT_GLYPH));
@@ -106,8 +106,8 @@ const EpdFont cjkRegular(&cjkRegularData), cjkBold(&cjkBoldData);
 
 TEST(FilenameFallback, PreservesLatinAndSharedSymbolsWithinMixedText) {
   const auto composite = small.withFallbackFonts(&cjkRegular, &cjkBold);
-  EXPECT_EQ(composite.getGlyphData('A').fontData, &inter_10_regular);
-  EXPECT_EQ(composite.getGlyphData('A', EpdFontFamily::BOLD).fontData, &inter_10_bold);
+  EXPECT_EQ(composite.getGlyphData('A').fontData, &notosans_10_regular);
+  EXPECT_EQ(composite.getGlyphData('A', EpdFontFamily::BOLD).fontData, &notosans_10_bold);
   EXPECT_EQ(composite.getGlyphData(POWER, EpdFontFamily::BOLD).fontData, &ui_symbols_10);
   EXPECT_EQ(composite.getGlyphData(0x4E00).fontData, &cjkRegularData);
   EXPECT_EQ(composite.getGlyphData(0x4E00, EpdFontFamily::BOLD).fontData, &cjkBoldData);
@@ -156,7 +156,7 @@ TEST(FilenameFallback, SupportsNonCjkGlyphsWithoutAProbeList) {
   const auto composite = small.withFallbackFonts(&armenian);
   EXPECT_EQ(composite.getGlyphData(0x0531).fontData, &data);
   EXPECT_EQ(composite.getGlyphData(0x0532, EpdFontFamily::BOLD).fontData, &data);
-  EXPECT_EQ(composite.getGlyphData('A').fontData, &inter_10_regular);
+  EXPECT_EQ(composite.getGlyphData('A').fontData, &notosans_10_regular);
   EXPECT_FALSE(composite.hasCodepoint(0x4E00));
   int width = 0, height = 0;
   composite.getTextDimensions("ԱԲ", &width, &height);

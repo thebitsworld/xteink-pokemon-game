@@ -5,6 +5,7 @@
 #endif
 
 #include "activities/plugins/PluginCatalogActivity.h"
+#include "platform/PlusClean.h"
 
 #if CROSSINK_SCALABLE_FONTS
 #include <HalScalableFont.h>
@@ -22,6 +23,9 @@
 #endif
 #include <Logging.h>
 #include <Memory.h>
+#if CROSSINK_AI_VOICE
+#include "activities/ai/AiAssistantActivity.h"
+#endif
 #include <Xtc.h>
 
 #include <algorithm>
@@ -46,7 +50,8 @@
 #include "home/AlertActivity.h"
 #include "home/CrashActivity.h"
 #include "home/FileBrowserActivity.h"
-#include "home/HomeActivity.h"
+#include "home/InkHomeActivity.h"
+#include "library/InkLibraryActivity.h"
 #include "home/RecentBookProgress.h"
 #include "library/LibraryActivity.h"
 #include "network/CrossPointWebServerActivity.h"
@@ -575,6 +580,11 @@ void ActivityManager::loop() {
     finishLiveLightSwipe(twoFingerLightSwipe, *this);
 #endif
 
+#if CROSSINK_TTS
+  // Read aloud goes on while the reader is covered by its menus and settings.
+  for (auto& covered : stackActivities) covered->coveredLoop();
+#endif
+
   if (currentActivity) {
     if (mappedInput.isMenuMode() != currentActivity->usesMenuButtonOrientation()) {
       RenderLock lock;
@@ -681,7 +691,6 @@ void ActivityManager::processPendingActivities() {
         stackActivities.pop_back();
         mappedInput.setMenuMode(currentActivity->usesMenuButtonOrientation());
         restoredActivityNeedsRender = true;
-
         // A file-transfer child may have released UI fonts. Restore them for
         // any parent (including Settings) before its first measurement/redraw.
         filenameFontSystem.ensureLoaded(renderer);
@@ -929,6 +938,20 @@ bool ActivityManager::handleShortcutAction(const uint8_t action) {
   return currentActivity && pendingAction == PendingAction::None && currentActivity->handleShortcutAction(action);
 }
 
+bool ActivityManager::openAiAssistantFromKey() {
+#if CROSSINK_AI_VOICE
+  if (!currentActivity || pendingAction != PendingAction::None) return false;
+  if (currentActivity->isAiAssistant()) return false;  // the key stays Confirm on the assistant's own screen
+  if (currentActivity->openAiAssistantFromKey()) return true;
+  auto assistant = makeUniqueNoThrow<AiAssistantActivity>(renderer, mappedInput);
+  if (!assistant) return false;
+  pushActivity(std::move(assistant));
+  return true;
+#else
+  return false;
+#endif
+}
+
 bool ActivityManager::handleQuickLockUnlock(const QuickLockTrigger trigger) {
   return currentActivity && pendingAction == PendingAction::None && currentActivity->handleQuickLockUnlock(trigger);
 }
@@ -1119,7 +1142,7 @@ void ActivityManager::goToFileBrowser(std::string path) {
 void ActivityManager::goToSlideshow() { replaceActivity(std::make_unique<SlideshowActivity>(renderer, mappedInput)); }
 
 void ActivityManager::goToLibrary() {
-  auto library = makeUniqueNoThrow<LibraryActivity>(renderer, mappedInput);
+  auto library = makeUniqueNoThrow<InkLibraryActivity>(renderer, mappedInput);
   if (!library) {
     LOG_ERR("ACT", "Cannot allocate Library activity");
     return;
@@ -1261,7 +1284,7 @@ void ActivityManager::goToFullScreenMessage(StrId title, StrId message) {
   replaceActivity(std::make_unique<FullScreenMessageActivity>(renderer, mappedInput, title, message));
 }
 
-void ActivityManager::goHome(HomeMenuItem initialMenuItem, const HalDisplay::RefreshMode initialRefreshMode) {
+void ActivityManager::goHome(HomeMenuItem initialMenuItem, HalDisplay::RefreshMode initialRefreshMode) {
   std::string initialBookPath;
   if (returningHomeThroughSettings) {
     initialBookPath = std::move(preferredHomeBookPath);
@@ -1287,8 +1310,25 @@ void ActivityManager::goHome(HomeMenuItem initialMenuItem, const HalDisplay::Ref
       initialMenuItem = HomeMenuItem::SETTINGS_MENU;
     }
   }
-  replaceActivity(std::make_unique<HomeActivity>(renderer, mappedInput, initialMenuItem, initialRefreshMode,
-                                                 std::move(initialBookPath)));
+  // xteink-pokemon: Folders, File Transfer and OPDS are opened from the Library tab's "More"; Back returns there, not
+  // to Today.
+  if (initialMenuItem == HomeMenuItem::FILE_BROWSER || initialMenuItem == HomeMenuItem::FILE_TRANSFER) {
+    auto library = makeUniqueNoThrow<InkLibraryActivity>(renderer, mappedInput);
+    if (library) {
+      replaceActivity(std::move(library));
+      return;
+    }
+  }
+#if FREEINK_DEVICE_METALIO_PLUS
+  // xteink-pokemon: Metalio Plus - leaving a book, Home's first frame is the clean pass. A3 from the page left the
+  // book's text in white inside Home's dark chart bars and tab (owner's photo, 2026-12-04).
+  if (initialRefreshMode == HalDisplay::FAST_REFRESH && currentActivity) {
+    const std::string& from = currentActivity->name;
+    if (from == "Reader" || from == "EpubReader" || from == "TxtReader" || from == "XtcReader")
+      initialRefreshMode = HalDisplay::HALF_REFRESH;
+  }
+#endif
+  replaceActivity(std::make_unique<InkHomeActivity>(renderer, mappedInput, initialRefreshMode));
 }
 void ActivityManager::goToCrashReport() { replaceActivity(std::make_unique<CrashActivity>(renderer, mappedInput)); }
 
@@ -1650,3 +1690,9 @@ bool ActivityManager::prepareSleepPlugins(bool quickResume, bool fromReaderOrHom
   pluginevents::deliverSleepEvents();
   return false;
 }
+
+bool ActivityManager::applyAutoOrientation(const uint8_t orientation) {
+  return currentActivity && currentActivity->handleAutoOrientation(orientation);
+}
+
+int ActivityManager::autoRotateFrom() const { return currentActivity ? currentActivity->autoRotateFrom() : -1; }

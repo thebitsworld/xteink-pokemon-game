@@ -1,7 +1,7 @@
 {
   "id": "wordle",
   "name": "Wordle",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "author": "Mumfee",
   "description": "5-letter word deduction game with on-screen keyboard",
   "entry": "main.lua"

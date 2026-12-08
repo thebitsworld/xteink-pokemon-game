@@ -1,0 +1,296 @@
+# Kế hoạch dự án
+
+Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
+cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-06 (main đã push (2026-12-06): 14-17, 21, 24-26, 29-31,
+33-35, 40-42, 44, 46, 48 một phần, 51, 52, 57, 77-79; nhắc việc chỉ còn trên Plus; bảng chuỗi 4096 khóa; chưa tag). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
+
+Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
+**(một phần)** = code đã có một phần, mục ghi phần còn thiếu.
+
+## A. Lỗi đang mở
+
+Không có lỗi đang mở. (1 - tai nghe Bluetooth không có tiếng - đã sửa 2026-12-05, xem "Đã xong".)
+
+## B. Phát hành
+
+2. **Bản phát hành tiếp theo** (sau v2.5.0, 2026-12-06): chưa có gì mới trên main. Nhóm C vẫn chờ thử trên máy.
+3. **Web flasher**: Plus có Update / Full / Restore / Backup (đã chạy Full và Update trên máy; Restore, Backup only
+   chưa thử). Xteink chỉ có Cài đặt + Backup (chưa thử từ trình duyệt); [nhỏ] **thiếu Restore cho Xteink**.
+
+## C. Plus: đã code, chờ thử trên máy
+
+Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Panel VCOM (đang 1700 mặc định) và nhập lại Wi-Fi trước.
+
+4. (máy) **Sách nói MP3** (Ứng dụng > Sách nói, `/audiobooks/<sách>/*.mp3`): phát, phát nền + màn khóa, hẹn giờ tắt,
+   tốc độ, tiêu đề / bìa ID3, nhớ vị trí.
+5. (máy) **Tai nghe / DAC USB-C** (Cài đặt > Đầu ra âm thanh): đã có tiếng trên máy 2026-12-06 (dongle UGREEN CM720:
+   âm thử, đọc thành tiếng, sách nói; hết crash khi tắt phiên). Rè khi sách nói 1.5x/x2 + duyệt menu: đã sửa
+   (50cf518c0, chủ máy nghe: hết rè); còn vấp nhẹ khi chuyển màn liên tục - chủ máy chấp nhận tạm, không đụng driver màn
+   hình. Tự chọn đầu ra khi bắt đầu phát (USB-C, rồi tai Bluetooth đã lưu, rồi loa): chủ máy thử với tai USB-C: ổn
+   (nhánh Bluetooth chưa thử).
+   Chưa thử: tai nghe USB-C có micro, ngủ khi đang phát, pin tụt bao nhiêu khi phát. Trợ lý AI tự chọn
+   đầu ra (câu trả lời đọc: USB-C rồi Bluetooth; trợ lý giọng nói: chỉ USB-C): đã build, chưa thử trên máy.
+6. (máy) **Công cụ trợ lý giọng nói**: tra từ, Pomodoro, liệt kê / mở sách - với xiaozhi, Gemini Live, ChatGPT Realtime.
+7. (máy) **Hỏi AI mới** (cả X4 Pro): ôn lại truyện, hỏi về trang, dịch trang, từ vựng, ai/cái gì, nghĩa trong câu,
+   lưu vào ghi chú - cần key AI thật.
+8. (máy) **Tay bấm Bluetooth** (shim NimBLEIdf, đã bật trong env Plus): chưa thử với tay bấm thật.
+9. (máy) **Nghe thử bằng tai**: đọc to có giật không, câu trả lời AI đọc to.
+10. (máy) **Trang bìa ảo** của sách chưa mở, **tên ngôn ngữ trên phím cách**.
+72. (máy) **Desk trên Plus khi chạy pin** (2026-12-05, trên main): bấm nguồn khi bật "Ngủ mở
+    Desk" -> Desk tiết kiệm pin, mỗi phút chờ light-sleep rồi khởi động lại vẽ phút mới (chỉ đổi số); bấm ngắn = Desk
+    đầy đủ, giữ = tắt máy. Cắm cáp khi pin đầy giờ được nhận (pha sạc của chip sạc). Thử: đồng hồ chạy đúng phút,
+    không nháy cả màn, pin tụt bao nhiêu mỗi giờ (`/.crosspoint/desk-battery.csv`).
+    2026-12-06: thời tiết tràn khung trên màn tiết kiệm pin (chủ máy) - đã sửa: lần khởi động mỗi phút không đặt tỉ lệ
+    x1,35 của Plus; thử lại.
+73. (máy) **Phần cứng Plus 14-17** (2026-12-05, trên main, chưa chạy trên máy): Cài đặt > Hệ thống > Thiết bị >
+    "Kiểu chờ" Ngủ nhẹ / **Ngủ sâu** (thức dậy, sáng màn, mở lại sách, hao pin qua đêm so với ngủ nhẹ) và "Tiết kiệm
+    điện CPU" (tắt mặc định; 80 MHz khi rảnh, đổi tốc độ PSRAM cùng lúc - xem có treo / hỏng trang không khi đọc,
+    quét thư viện, đọc to, USB Drive). Hai cờ build: `FREEINK_EPDIY_S31_PAIR_LUT` (bảng tra nhanh của PR #166, tốn
+    64 KB RAM trong) và `FREEINK_EPDIY_PCLK_BACKOFF` (hạ xung 20 -> 10 MHz khi thiếu dữ liệu quét). So sánh PR #166 /
+    #4277: metalio-e-ink4-plus.md "Pixel lookup, pixel clock, deep sleep, CPU clock".
+74. (máy) **Đọc sách 24, 26, 34, 35** (2026-12-06, trên main): Tìm trong sách (menu > Thêm > Tìm trong sách, không
+    dấu, tối đa 50 kết quả - thử trên X3 với sách lớn: bộ nhớ, tốc độ, nhảy đúng trang); chú thích hiện dạng tấm trượt
+    (trang còn thấy phía trên, chế độ tối); Tra từ khi chưa có từ điển báo cách cài / chọn (chạm, nút, menu); EPUB bị
+    cắt ZIP mở được (danh sách file dựng lại, lưu ở `/.crosspoint/zip-repair/`).
+75. (máy) **Ghi chú và thống kê 29, 30, 33** (2026-12-06, trên main): `/notes/<tên sách>.md` tự ghi lại sau mỗi
+    lần thêm / xóa đoạn trích, đánh dấu (xem độ trễ trên X3 với sách nhiều đoạn trích); Đánh dấu & Đoạn trích > "Xuất
+    tất cả ra /notes", "Nhập đoạn trích Kindle" (thử một My Clippings.txt thật); ghi chú từ Hỏi AI / trợ lý hiện trong
+    danh sách và nhảy đúng trang; Thống kê đọc > "30 ngày qua". Còn mở: câu bị ngắt sang trang sau gửi AI bị cụt.
+76. (máy) **Hiển thị 21, 25, 31** (2026-12-06, trên main): Độ đậm chữ thêm **Đậm nét / Đậm nét hơn** (làm dày nét,
+    không đổi dàn trang - xem chữ có dính nhau không); "Dòng kẻ" thành **Nền trang**: dòng / ô / chấm, 3 mức; ảnh JPEG
+    progressive đủ nét trên X4 Pro và Plus (ảnh lớn có thể mất vài giây); đọc trước trang kế khi rảnh (X4 Pro, Plus).
+    Chưa làm được: dựng trang kế ngay trong lúc màn hình làm mới (khóa SPI giữ suốt lần làm mới). Lưu ý: firmware cũ
+    hơn không đọc được cài đặt sách có giá trị mới (hạ cấp thì mất cài đặt của sách đó).
+77-79. (máy) **Việc mới 2026-12-06** (trên main): thanh trạng thái trình đọc trên Plus nằm gọn trong màn (chỗ dành
+    cho chữ theo cỡ font 34 px, X3/X4 không đổi); menu kéo xuống có điều khiển sách nói khi sách đang mở (tên + trạng
+    thái - chạm mở trình phát; chương trước, -30 s, phát/dừng, +30 s, chương sau); nút AI (BOOT) mở trợ lý từ mọi màn,
+    trong sách kèm trang (Cài đặt > Điều khiển > "Nút AI mở trợ lý", bật mặc định; trên màn trợ lý vẫn là Chọn).
+80. (máy) **Trợ lý và thời gian 40-42** (2026-12-06, trên main): **Nhắc việc và báo thức, chỉ trên Plus** (chủ dự
+    án 2026-12-06: X3/X4 không loa, ngủ là mất nguồn; cờ `CROSSINK_REMINDERS`). Tạo ở Cài đặt > Hệ thống > Desk >
+    "Nhắc việc và báo thức", sửa `/.crosspoint/reminders.txt` từ máy tính, hoặc nói với trợ lý; Desk hiện cái kế tiếp;
+    đến giờ hiện cả màn với Hoãn 10 phút / Tắt, kêu loa + rung, đèn nháy; thức dậy từ chờ nhẹ, ngủ sâu và Desk tiết
+    kiệm pin. Trợ lý: đặt / liệt kê / hủy báo thức bằng giọng; ghi chú giọng nói khi không mở sách vào
+    `/notes/voice-notes.md`; chế độ "Phiên dịch (Việt – English)". Thử: chuông, rung, đèn; thức dậy đúng giờ; dịch.
+81. (máy) **44, 46, 48, 51, 52, 57** (2026-12-06, trên main): Plus - dòng "Âm thanh ra" trong trình phát sách nói
+    mở màn Đầu ra âm thanh, đổi loa / tai nghe / USB-C khi đang phát; MP3 có chương ID3 CHAP (tên chương, chương
+    trước/sau trong một file). Mọi máy - Cài đặt > Hiển thị > Màn hình chờ > "Từ của ngày" (tắt mặc định; từ đã
+    tra trong sách, kèm nghĩa ngắn); Giới thiệu > Xuất > "Báo lỗi (mã QR)" quét ra trang GitHub điền sẵn; tải
+    firmware qua trang web (thẻ "Firmware Update", máy hỏi xác nhận, file hỏng bị từ chối). X4 Pro - đèn 1-25% dịu
+    hơn, bước nào cũng đổi; học 4 nút hành động trên tay bấm, khóa / mở khóa nhanh từ tay bấm. Plus: đèn thấp không
+    đổi (trần 20% PWM, 1-5% cùng 1 mức - chỉ phần cứng PWM mịn hơn mới sửa được).
+83. (máy) **48, 54, 69, 71** (2026-12-06, trên main): Plus - Desk xoay ngang theo Tự xoay (trang chính; chạm thanh
+    dưới khi ngang, về dọc khi rời trang / mở Cài đặt), dải "Sách đang đọc" (Cài đặt > Ứng dụng & tính năng > Desk, bật mặc định)
+    kèm nhắc việc kế tiếp; X3 - dải trên màn tiết kiệm pin, sau một lần thức dậy ngủ sâu. Tay bấm Free 2 / Free3-R /
+    Smart 1-E lật trang không cần học. Thanh trạng thái trình đọc: pin kiểu Inkdex (mọi máy). X4 Pro - menu cài đặt
+    Game Boy với ROM thật (nút "< Back"); Kiểm tra cập nhật khi cập nhật thật.
+107. (máy) **Sắp xếp lại Settings và menu vuốt** (2026-12-06, đã push lên main; chi tiết
+    [settings-regroup-2026-12.md](docs/development/settings-regroup-2026-12.md)): Settings 6 nhóm (thêm Kết nối, Ứng dụng &
+    tính năng; Hệ thống chia Thiết bị / Ngày & giờ / Nguồn & pin / Cập nhật; Nghiêng & xoay thành trang con; hiện lại
+    "Dải đang đọc" của Desk và "Phím AI mở trợ lý" của Plus). Quick panel: hàng ô Wi-Fi / Bluetooth / Chạm / Tối /
+    Âm thanh (Plus) sáng đen khi bật, thanh dưới Thống kê / Đồng bộ & gửi / Cài đặt có chữ. Drawer trong sách: tab
+    Đi tới + Công cụ thay Thêm + Vị trí. Cần xem trên X3, X4 Pro, Plus: chữ có vừa không, ô Bluetooth bật/tắt radio.
+108. (máy, cần key thật) **105, 106 Hỏi AI tốn ít hạn mức** (2026-12-06, trên main): Cài đặt > Ứng dụng & tính năng > AI >
+    "Giọng đọc câu trả lời" (Plus: Tự động / Trên máy / Dịch vụ AI) - Trên máy đọc bằng vtts, không gọi TTS; câu
+    trả lời lưu trên thẻ (/.crosspoint/ai-cache), mở lại cùng trang + việc không tốn lượt, "Hỏi lại" để hỏi mới;
+    hết hạn mức (429) báo rõ kèm nút "Hỏi <AI khác>"; dịch vụ kiểu OpenAI (Groq / OpenRouter / Cerebras, địa chỉ +
+    model trên trang key); xiaozhi trả lời bằng chữ các việc Hỏi AI trong sách (trừ Ôn lại truyện).
+109. (máy) **Màn điểm phát và màn sâu** (2026-12-06, v2.5.1): điểm phát tên Inkdex, http://inkdex.local/
+    (Calibre cũng vậy; router thấy Inkdex-<MAC>); điểm phát / chuyển file, các màn Wi-Fi (đã nối, lưu, quên, đang nối),
+    thống kê (sửa ngày, Máy này trên X3), gói gạch nối, Sync Books, đồng bộ gần dàn theo cỡ chữ. Xem trên X3, X4 Pro, Plus.
+110. (máy) **Desk trên Plus tốn pin** (có trong v2.5.1: tắt nguồn radio khi ngủ, Desk ngủ sâu, log mới;
+    chưa thử trên máy): nhật ký pin 2026-12-06 cho ~55 mA trung bình (3%/giờ, ~31 giờ), ~45 mA lúc ngủ. Bản test tắt đường nguồn
+    Bluetooth + loa + 4G khi ngủ (mọi chế độ chờ) và cho Desk ngủ sâu giữa các phút; nhật ký ghi số giây ngủ, đánh thức
+    lạc, nhẹ/sâu, thời gian thức. Thử 1-2 giờ, gửi lại desk-battery.csv; xem màn hình sau mỗi lần thức, Power mở Desk,
+    tai nghe / loa sau khi thức.
+113. (máy) **v2.5.1** (2026-12-06): Plus cập nhật lần này bằng tay (web flasher Cập nhật / thẻ nhớ), rồi kiểm tra
+    "Kiểm tra cập nhật" thấy phiên bản đúng (không còn "dev"); tên Inkdex ở màn khởi động, chân trang Settings, trang
+    web; "Có gì mới" tự hiện một lần; nút chạm to hơn trên Plus; câu đổi nút 2 dòng trên X3.
+12. (máy) **Kiểm tra dài hạn**: PSRAM còn nguyên sau hàng trăm lần thức dậy từ chế độ chờ; lỗi SHA khi nối Wi-Fi WPA.
+
+## D. Plus: phần cứng, độ bền
+
+19. [lớn] **Game Boy trên Plus**: quét xung từng điểm ảnh (~30 lần/s ước tính).
+20. [nhỏ] **Sạc nhanh hơn** (dpReader có vẻ ghi chip sạc) - hiện cấm ghi chip sạc ngoài ngoại lệ OTG; chỉ làm nếu chủ
+    dự án đồng ý.
+
+## E. Đọc sách (mọi máy trừ khi ghi chú)
+
+Không còn việc (23 bỏ, 27 đã có, 2026-12-06).
+
+## F. Âm thanh, AI, giọng nói (Plus trừ khi ghi chú)
+
+114. [nhỏ] **Đọc to: nhận mọi giọng trong /voices/** (Plus): bỏ danh sách 6 tên file cứng (ReadAloudService.cpp), đọc
+    token set từ file `.vtts`; ngôn ngữ khác (Hàn, Trung...) cần bật front-end vtts tương ứng (tốn flash).
+115. [lớn] **Giọng nam tiếng Việt**: upstream từng phát hành `nam-1` (v0.4.0, `vtts-vien-nam1-{s,m}-v0.4.q8.vtts`) nhưng
+    GitHub và Hugging Face của tuanpmt đã gỡ; chưa tìm được bản công khai (chủ dự án thử Wayback trên trình duyệt / hỏi tác
+    giả / EchoPoint). Không có thì tự huấn luyện bằng quy trình trong github.com/thebitsworld/vtts (VoxCPM2 ~98 h + GPU).
+
+
+## G. Chế độ chờ, điều khiển, hệ thống
+
+49. (máy) **Phím chạm phía trước khi tắt cảm ứng**: code chỉ chặn chúng khi Khóa nhanh / màn khóa sách nói, nên chắc
+    vẫn chạy khi tắt cảm ứng - thử trên máy.
+53. [vừa/lớn] **Chọn kiểu màn hình chính** (Mikeung có 12 kiểu).
+
+## H. Mạng và nội dung
+
+59. [vừa] **Danh sách việc cần làm trên Desk; lịch ICS** (app Lua Notes là checklist riêng, không trên Desk).
+60. [vừa] (một phần) **Ôn từ vựng kiểu FSRS** từ các từ đã tra (danh sách từ đã tra đã có) - có thể là app Lua.
+61. [lớn] (một phần) **OneDrive, bot Telegram, cổng web đẩy sách** (đã có OPDS, Calibre Wireless, tải lên qua web,
+    WebDAV, gửi sách giữa hai máy).
+
+## I. Game Lua (chi tiết: [game-ideas.md](docs/development/game-ideas.md))
+
+Không còn việc (62-64 bỏ, 2026-12-06).
+
+
+## J. Bộ nhớ (chi tiết: [memory-optimization-plan.md](docs/development/memory-optimization-plan.md))
+
+66. [vừa] **D** ngăn xếp render sang PSRAM, **E** RAM mất sau một vòng Wi-Fi (X4 Pro), **F/G** bảng glyph và bảng i18n
+    nhỏ hơn. Flash hiện (2026-12-06, e9ea9d04c): X3 93,5%, X4 Pro 91,6%, Plus 91,9%.
+    Chủ dự án 2026-12-06: chưa làm. Rủi ro: F font vẽ sai / font trên thẻ, sách dàn trang lại một lần; G ngôn ngữ
+    cài từ thẻ phải cài lại; B giao diện Plus chậm hơn chút ở lần vẽ đầu.
+
+## K. Chờ chủ dự án quyết
+
+Không còn việc (111 và 112 xong 2026-12-06).
+
+
+## L. Ý tưởng AI cho Plus (đề xuất 2026-12-06, chờ chủ dự án chọn)
+
+Đã có: Hỏi AI (ôn truyện, hỏi trang, dịch, từ vựng, giải thích đoạn chọn, lưu ghi chú), trợ lý giọng nói (tra từ,
+Pomodoro, sách, nhắc việc, ghi chú, giờ, thời tiết, phiên dịch). Mỗi câu hỏi hiện là một lượt, không hỏi tiếp được;
+chưa gửi ảnh cho AI.
+
+84. [nhỏ] **Điều khiển máy bằng giọng nói**: thêm công cụ cho trợ lý - lật trang, sang chương N, đánh dấu trang, chỉnh
+    đèn / âm lượng, bắt đầu / dừng đọc to, mở sách nói.
+85. [vừa] **Hỏi tiếp** trên màn câu trả lời Hỏi AI (giữ vài lượt hội thoại, cùng ngữ cảnh trang / sách).
+86. [nhỏ] **Nhân vật đến trang này** (không tiết lộ): ai là ai, quan hệ - cùng cách lấy chữ như Ôn lại truyện.
+87. [nhỏ] **Câu hỏi ôn tập** cuối chương (trắc nghiệm / tự luận ngắn, chấm bằng AI) - cho sách học, sách ngoại ngữ.
+88. [vừa] **Thẻ từ vựng từ AI** + ôn kiểu FSRS (gộp với 60): từ đã tra + nghĩa trong câu do AI viết.
+89. [vừa] **Đọc song ngữ**: dịch cả chương ở nền, lưu ra thẻ, hiện câu dịch dưới từng đoạn hoặc đọc to bản dịch.
+90. [nhỏ] **Tóm tắt ghi chú của sách**: AI gom đoạn trích / ghi chú trong `/notes/<sách>.md` thành bản tóm tắt.
+91. [nhỏ] **Gợi ý sách tiếp theo** từ Thư viện và lịch sử đọc (chỉ gửi tên sách / tác giả).
+92. [vừa] **Giải thích hình trong sách** (sơ đồ, bảng, công thức): gửi ảnh cho Claude / Gemini / ChatGPT - cần thêm
+    phần gửi ảnh vào lib/AiCore.
+93. [nhỏ] **Bản tin buổi sáng** khi báo thức kêu: thời tiết, nhắc việc trong ngày, mục tiêu đọc - trợ lý đọc to.
+94. [vừa] **Luyện nói tiếng Anh**: chế độ hội thoại (như Phiên dịch) - trợ lý sửa câu, gợi ý cách nói.
+95. [lớn] **Bài báo thành sách**: gửi link từ điện thoại (trang Wi-Fi của máy), AI lọc nội dung, lưu EPUB vào Thư viện.
+
+Ứng dụng xoay quanh AI (ô riêng trong Ứng dụng; Plus, phần chữ cũng chạy trên X4 Pro):
+
+96. [vừa] **Trò chuyện với Pokémon của bạn**: trợ lý đóng vai Pokémon đang theo bạn (tên, hệ, cấp, sách vừa đọc) -
+    khen chuỗi ngày đọc, hỏi về sách, nhắc mục tiêu. Gắn trò chơi với việc đọc.
+97. [vừa] **Ghi âm bài giảng / cuộc họp**: micro của Plus ghi, AI chép lời và tóm tắt vào `/notes/` (chép lời theo đoạn
+    khi có Wi-Fi; giới hạn độ dài do RAM / mạng).
+98. [vừa] **Nhật ký bằng giọng nói**: mỗi tối nói vài câu, AI viết thành nhật ký ngày, cuối tuần tóm tắt.
+99. [vừa] **Truyện tương tác**: AI kể, người đọc chọn hướng đi (bàn phím hoặc giọng nói); truyện trước giờ ngủ cho trẻ,
+    đọc to bằng giọng có sẵn.
+100. [vừa] **Gia sư ngoại ngữ**: bài học ngắn mỗi ngày từ chính sách đang đọc, hội thoại, thẻ từ (gộp 88 / 94).
+101. [nhỏ] **Trò chơi với AI**: 20 câu hỏi, nối từ, đố vui theo chủ đề - bằng giọng nói.
+102. [vừa] **Tin tức đọc to**: lấy RSS / trang tin, AI tóm tắt, đọc to như bản tin.
+103. [vừa] **Trò chuyện bằng chữ** với lịch sử lưu trên thẻ (bàn phím, như ChatGPT) - cho khi không tiện nói.
+104. [lớn] **AI cho app Lua** (`smudge.ai_ask()`): app trong App Store tự gọi AI qua key của máy - app AI mới không cần
+    bản firmware mới. Chỉ X4 Pro / Plus; cần giới hạn số lần gọi và hỏi người dùng trước khi gửi.
+
+## Đã có trong code (đối chiếu 2026-12-05, bỏ khỏi danh sách việc)
+
+- 13. Cấp nguồn màn hình an toàn: chờ sau WAKEUP, chờ PWR_GOOD 200 ms, thử lại 3 lần có tắt nguồn
+  (`BoardMetalioPlus.cpp` `panelPowerOn`, có host test).
+- 22. Vuốt phải để lùi trang, chạm 1/3 trái để lùi (Cài đặt "Trang sau / Trang trước": Chạm và vuốt...).
+- 26. Tự lật trang (theo từng sách); tìm sách trong Thư viện không phân biệt dấu.
+- 28. Chế độ tối (chữ trắng nền đen) - Cài đặt và Thao tác nhanh.
+- 32. Lưu sẵn danh sách Thư viện (`/.crosspoint/library.idx`, có Quét lại).
+- 36. Đổi tốc độ đọc to giữ cao độ (Sonic, 0,75x - 2x).
+- 37. Giọng đọc tiếng Việt và Việt + Anh (S / M), tự nhận tiếng Việt.
+- 50. Chụp màn hình lưu vào `/screenshots/` (gán nút Nguồn hoặc Nguồn+Xuống).
+- 55. ID sách kiểu KOReader (MD5 từng phần) trong Đồng bộ KOReader.
+- 56. Tải file từ thẻ qua Wi-Fi (trang quản lý file, WebDAV).
+- 27. Tiến độ trong Thư viện: sách đang chọn trên lưới bìa hiện %, sách đã đọc xong có dấu hoàn thành, có tùy chọn
+  ẩn sách đã xong (chủ dự án 2026-12-06: đủ dùng).
+- 37. Ngắt câu khi đọc to: bộ đọc vtts tự tách câu và chuẩn hóa tiếng Việt (giờ, số, dấu câu) trước khi đọc
+  (`third_party/vtts/include/vtts_text.h`; chủ dự án 2026-12-06).
+- 18. Lắc / hất cổ tay để lật trang: "Lật trang bằng cách nghiêng" bắt cú hất nhanh (từ 270°/s, HalTiltSensor), trên Plus
+  dùng SC7A20H (chủ dự án xác nhận 2026-12-05).
+
+## Nguồn tham khảo (firmware cho Metalio Plus, xem lại 2026-12-05)
+
+| Repo | What it is | Licence | Last seen |
+|---|---|---|---|
+| CloudZao/Metalio-E-INK4-Plus | vendor firmware (v2.0.86 on 2026-12-01) | MIT, epdiy LGPL-3.0 | 2026-12-05 |
+| thebitsworld/inkdesk-metalio | our own ESP-IDF firmware (WSL `~/inkdesk-metalio`, ROADMAP.md) | ours | 2026-12-01 |
+| Mikeung/metalio-4plus-firmware | Vietnamese UI, 0.9.1 (`work-gd2/tiles_skel/`) | MIT (README) | 2026-12-05 |
+| bartiprime/metalio-crosspoint-public | CrossPoint on the Plus | MIT | 2026-11-18 |
+| hva-org/echopoint `feat/metalio-eink4-plus` | read aloud, audiobooks, headphones; release plus-2.2.0-echo.1 | MIT (notices) | 2026-12-05 |
+| chopper1026/mogo-e4p | own reader, v1.2.8 | non-commercial since rc93: ideas only | 2026-12-05 |
+| trungtypo-png/witchhunt-reader | reader for the Plus | MIT | 2026-11-30 |
+| trungtypo-png/eFlower | read aloud (vtts + Sonic, server TTS) | MIT | 2026-12-02 |
+| dephia31/dpReader31 | Vietnamese reader, v1.8.8, binaries only | own licence: ideas only | 2026-12-05 |
+| wegooo-cell/Metalio-S31-kiikoread | kiikoread port (tarballs) | Apache-2.0 for SPDX-tagged files | 2026-10-21 |
+| SuSd-1/thingsos-vocab, chenhanlin1985-cell/metalio-wordcard | vocabulary trainers with FSRS | Apache-2.0 / MIT | 2026-11 |
+| duongdo-openclaw/metalio-home | Vietnamese UI, simulator only | none: ideas only | 2026-11-21 |
+| TaoRone/Metalio-E-Ink4-Plus-TingQuS1 | vendor fork, Chinese online books | MIT | 2026-11-08 |
+| Upstream PRs | CrossPoint #4277 (UI scaling + Plus), FreeInk SDK #166 (Plus board) | MIT | open 2026-12-03 |
+
+Repo tên "Metalio E-INK4" khác (Doceink, weibaohui, MoJi, spinachx64) là cho máy E-INK4 3,97", không phải Plus.
+Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/development/inkdesk-backlog.md) và
+[metalio-e-ink4-plus.md](docs/development/metalio-e-ink4-plus.md). mogo, dpReader, metalio-home chỉ lấy ý tưởng.
+
+## Đã bỏ (quyết định của chủ dự án)
+
+- 2026-12-06: 11 thử các game Lua còn lại trên Plus; 58 chơi Lua hai máy qua ESP-NOW (bỏ việc về game Lua).
+- 2026-12-06: 48 tay bấm HBTR002-X / HBTR003-X (cử chỉ vuốt) và JX-11 (không có mã); Free 2 / Free2-R / Free3-R /
+  Smart 1-E đã có.
+- 2026-12-06: 62 Logic Puzzles thêm (KenKen, Nurikabe, Masyu, Star Battle); 63 Peg Solitaire; 64 cược gấp đôi
+  Backgammon, Hold'em, Cribbage, Gin Rummy, cờ vây nhanh; 68 theme (biến thể Inkdex, theme trên thẻ, bố cục riêng).
+- 2026-12-06: 23 cử chỉ thêm (nhảy 10 trang, đánh dấu bằng vuốt mép); 45 vẽ đồng hồ / pin lên ảnh chờ tự chọn;
+  47 bấm nguồn 2 lần để khóa; 38 EPUB 3 có giọng đọc sẵn (ít gặp); 43 Plus làm loa Bluetooth (không đáng).
+- 2026-12-06: nhắc việc và báo thức trên X3/X4, X4 Pro, X4 Classic (chỉ giữ trên Plus).
+- 2026-12-05: 4G và camera trên Plus (nghiên cứu giữ trong metalio-e-ink4-plus.md); chế độ làm mới Rõ / Cân bằng /
+  Nhanh; mã hóa TXT tiếng Việt cũ (TCVN3, VNI, Windows-1258); vẽ Lua nhanh hơn; tắt Plugins trên X3.
+- 2026-12-05: nghe sách nói không tính giờ đọc cho Pokémon (có thể gian lận).
+- 2026-12-05: 39 đọc chương bằng giọng của nhà cung cấp AI.
+- 2026-12-05: 65 Sokoban và trò chơi chữ; 67 dịch chữ trong app Lua (giữ tiếng Anh); 70 xóa ba nhánh chưa gộp
+  (feat/pokemon-lazy-ram bec14e9a3, feat/reader-speed-1 59bf66ab8, fix/x3-ota 8a7f6e9ee - khôi phục được bằng SHA).
+
+## Đã xong
+
+- **2026-12-06: phát hành v2.5.2**: KOSync - bấm "Tải lên tiến độ cục bộ" lùi được vị trí trên CrossPoint Sync (máy chủ
+  bỏ qua vị trí lùi khi tải lên thường mà vẫn trả 200; nay dùng PUT /api/v1/progress). ID sách hai máy trùng nhau:
+  không phải lỗi MD5.
+- **2026-12-06: phát hành v2.5.1** (bản sửa nhanh): pin Plus khi ngủ (tắt nguồn radio, Desk ngủ sâu), ID sách ở màn KOSync, Plus mang đúng số phiên bản (cập nhật qua Wi-Fi được), tên
+  Inkdex trên màn hình, điểm phát Inkdex / inkdex.local, rà và sửa bố cục các màn sâu, "Có gì mới" 2.5, nút chạm
+  to hơn trên Plus, câu đổi nút 2 dòng, log pin Desk trên Plus.
+- **2026-12-06: phát hành v2.5.0** (mọi thứ trong CHANGELOG [2.5.0]; tài liệu, README và trang web cập nhật theo
+  Settings mới).
+- **2026-12-06 (đã push, chưa thử trên máy - xem C 108)**: 105 xiaozhi trả lời Hỏi AI bằng chữ; 106 chọn giọng
+  đọc câu trả lời (trên máy / dịch vụ AI), lưu câu trả lời, báo hết hạn mức + hỏi AI khác, dịch vụ kiểu OpenAI
+  (Groq, OpenRouter, Cerebras).
+- **2026-12-06 (đã push, chưa thử trên máy - xem C 83)**: 48 tay bấm Free 2 / Free2-R / Free3-R / Smart 1-E theo tên;
+  54 Desk ngang theo Tự xoay + dải sách đang đọc; 69 thanh trạng thái trình đọc kiểu Inkdex; 71 Kiểm tra cập nhật và
+  menu Game Boy kiểu Inkdex.
+- **2026-12-06 (đã push, chưa thử trên máy - xem C 81)**: 44 trình phát sách nói đổi đầu ra + chương ID3;
+  46 từ của ngày trên màn chờ; 48 (một phần) hồ sơ tay bấm theo tên + nút hành động; 51 đèn dịu ở mức thấp;
+  52 mã QR báo lỗi trên GitHub (không gửi log); 57 tải firmware qua trang web. Flash: X3 93,2%, X4 Pro 91,1%,
+  Plus 91,1%; 2945 host test qua.
+  82: bảng chuỗi giao diện nâng từ 2048 lên 4096 khóa (giới hạn của CrossInk gốc; 512 byte ngăn xếp, vùng cài
+  ngôn ngữ 5,25 KB); lấy lại chú thích dưới mã QR báo lỗi và dòng hướng dẫn học nút.
+- **2026-12-06 (đã push, chưa thử trên máy - xem C 72-80)**: Desk chạy pin trên Plus (nút nguồn không còn
+  ngủ); phần cứng Plus 14-17 (Ngủ sâu, Tiết kiệm điện CPU, bảng tra điểm ảnh, hạ xung màn khi lỗi quét); đọc sách 24,
+  26, 34, 35 (tìm trong sách, chú thích dạng tấm, tra từ khi chưa có từ điển, sửa EPUB hỏng ZIP); ghi chú và thống kê
+  29, 30, 33 (`/notes/*.md`, nhập Kindle, 30 ngày); hiển thị 21, 25, 31 (chữ đậm nét, nền trang, JPEG progressive,
+  đọc trước trang); trợ lý và thời gian 40-42; 77 thanh trạng thái Plus, 78 điều khiển sách nói trong menu kéo xuống,
+  79 nút AI mở trợ lý. Kiểm tra: X3, X4 Pro, Plus build được, 2930 host test qua.
+- **2026-12-05 tối (đã push)**: sửa tai nghe Bluetooth trên Plus (lỗi mở 1 của v2.4.0): theo đúng cách của EchoPoint,
+  chủ dự án đã nghe sách nói qua tai nghe.
+- **2026-12-05 (main, chưa phát hành)**: sách nói MP3 trên Plus; trang pin chỉ đọc (thử trên máy: 100%, 1835 mAh, chai
+  100%, hiện sạc / xả, tia sét ở thanh trạng thái); hiệu ứng lật trang (thử trên máy: ổn); tai nghe USB-C; công cụ trợ
+  lý; Hỏi AI làm lại; nhãn tab "Sách", ngày kiểu Việt, danh sách không bị ép nhãn; site tiếng Việt là site chính + /en/,
+  ảnh hai ngôn ngữ; web flasher sửa cho ROM S31; phát hành v2.3.1, v2.4.0 (tai nghe Bluetooth); xóa nhánh đã gộp;
+  user-guide mục Thư viện.
+- **2026-12-04**: Plus GL16V / GC16 (chữ đều, hết bóng); phím chạm phía trước; rung; tắt máy sau thời gian chờ; xoay
+  tự động, nghiêng lật trang, chụm phóng chữ, Telex, ảnh EPUB, USB Drive cho điện thoại, trang bìa ảo; hiệu chỉnh VCOM;
+  sửa RTC; Thư viện chỉ quét `/book(s)`; cắt font + font trên thẻ từ repo riêng; trang PC của Desk "+N ổ".
+- Trước đó: xem CHANGELOG.md.

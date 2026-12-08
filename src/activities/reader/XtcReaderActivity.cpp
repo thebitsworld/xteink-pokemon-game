@@ -37,7 +37,6 @@
 #include "activities/boot_sleep/SleepCoverAssets.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "components/UITheme.h"
-#include "components/themes/lyra/LyraCarouselTheme.h"
 #include "fontIds.h"
 #if defined(CROSSINK_ENABLE_POKEMON)
 #include "pokemon/PokemonService.h"
@@ -187,14 +186,6 @@ void XtcReaderActivity::onExit() {
   // its own feature. Flushes any not-yet-checkpointed credited minutes so a
   // normal exit loses nothing.
   reading_companions::flushOnExit(millis());
-
-  // Generate carousel thumbnails while XTC is still loaded so the home screen
-  // can display the cover on the very first render without a loading popup.
-  if (xtc &&
-      static_cast<CrossPointSettings::UI_THEME>(SETTINGS.uiTheme) == CrossPointSettings::UI_THEME::LYRA_CAROUSEL) {
-    xtc->generateThumbBmp(LyraCarouselTheme::kCenterCoverW, LyraCarouselTheme::kCenterCoverH);
-    xtc->generateThumbBmp(LyraCarouselTheme::kSideCoverW, LyraCarouselTheme::kSideCoverH);
-  }
 
   xtc.reset();
 }

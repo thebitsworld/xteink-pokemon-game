@@ -557,6 +557,63 @@ Summary summarize(uint32_t today) {
   return summary;
 }
 
+bool secondsForDays(const uint32_t lastDay, const uint8_t count, uint32_t* out) {
+  if (!out || count == 0) return false;
+  std::fill(out, out + count, 0u);
+  bool ok = true;
+  uint32_t loadedFirst = UINT32_MAX;
+  Month month;
+  bool monthOk = false;
+  for (uint8_t i = 0; i < count; ++i) {
+    const uint32_t back = static_cast<uint32_t>(count - 1 - i);
+    if (back > lastDay) continue;  // before day 0
+    const uint32_t day = lastDay - back;
+    const auto cached = std::find_if(std::begin(cache), std::end(cache), [day](const Cache& c) { return c.day == day; });
+    if (cached != std::end(cache)) {
+      out[i] = cached->counter.seconds;
+      continue;
+    }
+    uint32_t first;
+    uint8_t days;
+    if (!monthFor(day, first, days)) {
+      ok = false;
+      continue;
+    }
+    if (first != loadedFirst) {
+      loadedFirst = first;
+      monthOk = prepareDirectory() && migrateMonth(first, days) && loadMonth(first, days, month);
+      if (!monthOk) {
+        LOG_ERR("DailyStats", "Cannot read the month of day %lu", static_cast<unsigned long>(day));
+        ok = false;
+      }
+    }
+    if (monthOk) out[i] = month.days[day - first].seconds;
+  }
+  return ok;
+}
+
+RecentSummary summarizeDays(const uint32_t* seconds, const uint8_t count) {
+  RecentSummary summary;
+  if (!seconds || count == 0) return summary;
+  uint64_t total = 0;
+  for (uint8_t i = 0; i < count; ++i) {
+    total += seconds[i];
+    summary.bestSeconds = std::max(summary.bestSeconds, seconds[i]);
+    if (seconds[i] >= 60) ++summary.daysRead;
+  }
+  summary.totalSeconds = total > UINT32_MAX ? UINT32_MAX : static_cast<uint32_t>(total);
+  summary.averageSeconds = static_cast<uint32_t>(total / count);
+  return summary;
+}
+
+uint32_t chartScaleMinutes(const uint32_t bestSeconds) {
+  const uint32_t minutes = (bestSeconds + 59) / 60;
+  if (minutes <= 15) return 15;
+  if (minutes <= 30) return 30;
+  if (minutes <= 60) return 60;
+  return (minutes + 59) / 60 * 60;
+}
+
 bool Session::accept(const ReadingStatsDateTime& end, uint8_t utcOffset, uint32_t seconds, uint32_t sessionSeconds,
                      bool allowCheckpoint) {
   bool ok = true;

@@ -20,4 +20,5 @@ enum class QuickLockTrigger : uint8_t {
   SideDownLong,
   FrontLeftLong,
   FrontRightLong,
+  BluetoothButton,  // a remote button learned for Quick Lock (BluetoothInput)
 };

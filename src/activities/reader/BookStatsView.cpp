@@ -103,10 +103,11 @@ bool shouldShowRtcBasedStats() { return halClock.isAvailable(); }
 int noRtcCardBaseHeight(const StatsLayout& layout) { return layout.globalCardH; }
 
 int statsHeaderHeight(const ThemeMetrics& metrics, const StatsLayout& layout, const MappedInputManager* mappedInput) {
-  if (mappedInput && mappedInput->hasTouchHardware()) {
-    return CompactHeader::height(metrics);
-  }
-  return std::min(metrics.headerHeight, layout.headerHeight + UITheme::getDisplayStatusBarHeightIncrease());
+  // xteink-pokemon: drawStatsHeader() draws CompactHeader's full height on button readers too; the smaller layout
+  // height put the first card under the title (X3 "This Device").
+  (void)layout;
+  (void)mappedInput;
+  return CompactHeader::height(metrics);
 }
 
 int statsContentHeight(const StatsLayout& layout, const int headerHeight, const bool globalPage,
@@ -215,7 +216,22 @@ StatsLayout getStatsLayout(const GfxRenderer& renderer, const MappedInputManager
   if (defaultFitsCurrentPage && defaultMatchesPerBookCharts) {
     return defaultLayout;
   }
-  return compactLayout;
+  // xteink-pokemon: when even the compact charts do not fit (the X3 with its key hints), the gaps between bars and
+  // the chart padding give way, so the last weekday row and the page dots stay above the key hints.
+  auto layout = compactLayout;
+  if (showRtcStats) {
+    const int over = statsContentHeight(layout, statsHeaderHeight(metrics, layout, mappedInput), globalPage, true) +
+                     (showButtonHints ? kPageIndicatorClearance : 0) - availableHeight;
+    if (over > 0) {
+      const int gaps = static_cast<int>(TIME_BUCKET_LABELS.size() + DAY_LABELS.size()) - 2;
+      const int gapCut = std::min(layout.barGap - 2, (over + gaps - 1) / gaps);
+      layout.barGap -= gapCut;
+      const int paddingCut = std::min(layout.chartTopPadding - 2, (std::max(0, over - gapCut * gaps) + 3) / 4);
+      layout.chartTopPadding -= paddingCut;
+      layout.chartBottomPadding -= paddingCut;
+    }
+  }
+  return layout;
 }
 
 StatsLayout getNoRtcCombinedLayout(const GfxRenderer& renderer, const MappedInputManager* mappedInput,
@@ -452,7 +468,7 @@ void drawPerBookStatsCard(GfxRenderer& renderer, const int x, const int y, const
 // A day with no reading is a real zero, not "< 1 min".
 void formatDailyDuration(const uint32_t seconds, char* buf, const size_t len) {
   if (seconds == 0) {
-    snprintf(buf, len, "0 min");
+    snprintf(buf, len, tr(STR_DURATION_MINUTES), 0UL);
     return;
   }
   BookReadingStats::formatDuration(seconds, buf, len);
@@ -643,6 +659,106 @@ void renderPerBookStatsPage(GfxRenderer& renderer, const MappedInputManager* map
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
   }
 }
+
+// xteink-pokemon (PLAN 33): minutes read on each of the last 30 days, oldest on the left. A card with the totals,
+// then a card with one bar a day under a top line at a round number of minutes; Mondays get a tick under the base
+// line, the first and last day their dates.
+void renderRecentDaysPage(GfxRenderer& renderer, const MappedInputManager* mappedInput, const uint32_t* seconds,
+                          const uint8_t count, const uint32_t lastDay, const bool showButtonHints,
+                          const bool showMoreButton) {
+  renderer.clearScreen();
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& layout = getStatsLayout(renderer, mappedInput, true, showButtonHints, true);
+  drawStatsHeader(renderer, mappedInput, tr(STR_STATS_LAST_30_DAYS), showButtonHints);
+  const auto safe = statsSafeArea(renderer, showButtonHints);
+  const int cardX = safe.x + metrics.contentSidePadding;
+  const int cardW = safe.width - metrics.contentSidePadding * 2;
+  const int headerHeight = statsHeaderHeight(metrics, layout, mappedInput);
+  const auto header = UITheme::getHeaderRect(renderer, headerHeight, safe);
+  int y = header.y + header.height + layout.topGap;
+  const int bottom =
+      safe.y + metrics.topPadding + statsAvailableHeight(renderer, showButtonHints) - kPageIndicatorClearance;
+
+  const auto summary = DailyReadingStats::summarizeDays(seconds, count);
+  char buf[40];
+  // Totals: two rows of two.
+  const int cellH = renderer.getLineHeight(UI_12_FONT_ID) + 4 + renderer.getLineHeight(SMALL_FONT_ID) + 12;
+  const int totalsH = cellH * 2;
+  const int halfW = cardW / 2;
+  renderer.drawRect(cardX, y, cardW, totalsH);
+  formatDailyDuration(summary.totalSeconds, buf, sizeof(buf));
+  drawStatCell(renderer, cardX, halfW, y, cellH, buf, tr(STR_STATS_30_DAY_TOTAL_LBL));
+  formatDailyDuration(summary.averageSeconds, buf, sizeof(buf));
+  drawStatCell(renderer, cardX + halfW, halfW, y, cellH, buf, tr(STR_STATS_DAILY_AVG_LBL));
+  snprintf(buf, sizeof(buf), "%u / %u", static_cast<unsigned>(summary.daysRead), static_cast<unsigned>(count));
+  drawStatCell(renderer, cardX, halfW, y + cellH, cellH, buf, tr(STR_STATS_DAYS_READ_LBL));
+  formatDailyDuration(summary.bestSeconds, buf, sizeof(buf));
+  drawStatCell(renderer, cardX + halfW, halfW, y + cellH, cellH, buf, tr(STR_STATS_BEST_DAY_LBL));
+  y += totalsH + layout.cardGap;
+
+  // The chart card: title = the dates it covers.
+  ReadingStatsDate firstDate, lastDate;
+  char from[24], to[24], title[56];
+  const bool datesOk = count > 0 && lastDay + 1 >= count &&
+                       readingStatsDateFromDayIndex(lastDay - (count - 1), firstDate) &&
+                       readingStatsDateFromDayIndex(lastDay, lastDate);
+  if (datesOk) {
+    formatReadingStatsShortDate(firstDate, from, sizeof(from));
+    formatReadingStatsShortDate(lastDate, to, sizeof(to));
+    snprintf(title, sizeof(title), "%s - %s", from, to);
+  } else {
+    snprintf(title, sizeof(title), "%s", tr(STR_STATS_LAST_30_DAYS));
+  }
+  const int chartH = std::max(layout.sectionTitleH + 80, bottom - y);
+  drawSectionCard(renderer, cardX, y, cardW, chartH, title, layout);
+  if (showButtonHints && mappedInput) {
+    const auto labels = mappedInput->mapLabels(mappedInput->withBackArrow(tr(STR_EXIT)), "",
+                                               mappedInput->withBackArrow(tr(STR_BACK)),
+                                               showMoreButton ? tr(STR_MORE) : "");
+    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
+  }
+  if (count == 0) return;
+
+  const int labelFont = SMALL_FONT_ID;
+  const int labelH = renderer.getLineHeight(labelFont);
+  const uint32_t scale = DailyReadingStats::chartScaleMinutes(summary.bestSeconds);
+  snprintf(buf, sizeof(buf), tr(STR_DURATION_MINUTES), static_cast<unsigned long>(scale));
+  const int axisW = renderer.getTextWidth(labelFont, buf) + 12;
+  const int plotX = cardX + axisW;
+  const int plotW = cardW - axisW - 10;
+  const int plotTop = y + layout.sectionTitleH + layout.chartTopPadding + labelH / 2;
+  const int plotBottom = y + chartH - layout.chartBottomPadding - labelH - 8;
+  const int plotH = std::max(10, plotBottom - plotTop);
+  // Top line (dotted) with its value, base line solid.
+  renderer.drawText(labelFont, cardX + 6, plotTop - labelH / 2, buf);
+  for (int x = plotX; x < plotX + plotW; x += 4) renderer.drawPixel(x, plotTop, true);
+  renderer.drawLine(plotX, plotBottom, plotX + plotW, plotBottom);
+  renderer.drawText(labelFont, cardX + axisW - 6 - renderer.getTextWidth(labelFont, "0"), plotBottom - labelH / 2,
+                    "0");
+
+  const int slot = plotW / count;
+  const int barW = std::max(2, slot * 2 / 3);
+  const int startX = plotX + (plotW - slot * count) / 2;
+  for (uint8_t i = 0; i < count; ++i) {
+    const int x = startX + i * slot + (slot - barW) / 2;
+    const uint64_t minutes = (static_cast<uint64_t>(seconds[i]) + 59) / 60;
+    if (minutes > 0) {
+      const int h = std::max(2, static_cast<int>(std::min<uint64_t>(plotH, minutes * plotH / scale)));
+      renderer.fillRect(x, plotBottom - h, barW, h, true);
+    }
+    ReadingStatsDate date;
+    if (lastDay + 1 >= count && readingStatsDateFromDayIndex(lastDay - (count - 1 - i), date) &&
+        readingStatsDayOfWeekIndex(date) == 0) {
+      renderer.drawLine(x + barW / 2, plotBottom, x + barW / 2, plotBottom + 4);
+    }
+  }
+  if (datesOk) {
+    const int labelY = plotBottom + 6;
+    renderer.drawText(labelFont, startX, labelY, from);
+    const char* today = tr(STR_STATS_TODAY_LBL);
+    renderer.drawText(labelFont, startX + slot * count - renderer.getTextWidth(labelFont, today), labelY, today);
+  }
+}
 
 void renderGlobalStatsPage(GfxRenderer& renderer, const MappedInputManager* mappedInput, const char* screenTitle,
                            const GlobalReadingStats& stats, const bool showButtonHints, const bool showMoreButton,
@@ -797,8 +913,8 @@ void renderEditBookDatesPage(GfxRenderer& renderer, const MappedInputManager* ma
   const bool landscape = statsLandscape(renderer);
   const bool showTouchControls = mappedInput && mappedInput->hasTouch();
   const int actionTotalHeight =
-      showTouchControls ? (landscape ? TouchActionButtons::kDefaultHeight
-                                     : TouchActionButtons::kDefaultHeight * 2 + TouchActionButtons::kDefaultGap)
+      showTouchControls ? (landscape ? TouchActionButtons::defaultHeight()
+                                     : TouchActionButtons::defaultHeight() * 2 + TouchActionButtons::defaultGap())
                         : 0;
 #else
   const int actionTotalHeight = 0;
@@ -807,9 +923,15 @@ void renderEditBookDatesPage(GfxRenderer& renderer, const MappedInputManager* ma
       std::max(safe.y + 96 + UITheme::getDisplayStatusBarHeightIncrease(), safe.y + CompactHeader::contentTop(metrics));
   const int cardY = titleY + renderer.getLineHeight(UI_12_FONT_ID) + 12;
   const int contentBottom = safe.y + safe.height - metrics.verticalSpacing - actionTotalHeight -
-                            (actionTotalHeight ? TouchActionButtons::kDefaultGap : 0);
+                            (actionTotalHeight ? TouchActionButtons::defaultGap() : 0);
   const int cardW = safe.width - 120;
-  const int cardH = std::min(250, contentBottom - cardY);
+  // xteink-pokemon: rows step by the font heights and fields fit their text (fixed 24/66 px rows and 46-68 px fields
+  // cut the month and year and crowded the rows with the Plus's fonts); never smaller than the X3/X4 layout.
+  const int labelH = renderer.getLineHeight(UI_10_FONT_ID);
+  const int fieldH = renderer.getLineHeight(UI_12_FONT_ID) + 10;
+  const int row1Offset = std::max(66, 24 + labelH + 12);
+  const int minSectionGap = labelH + fieldH + 24;
+  const int cardH = std::min(std::max(250, row1Offset + minSectionGap + fieldH + 24), contentBottom - cardY);
   const int cardX = safe.x + (safe.width - cardW) / 2;
   const std::string visibleTitle = renderer.truncatedText(renderer.filenameFontId(UI_12_FONT_ID), bookTitle.c_str(),
                                                           safe.width - 80, EpdFontFamily::BOLD);
@@ -817,12 +939,19 @@ void renderEditBookDatesPage(GfxRenderer& renderer, const MappedInputManager* ma
                     true);
   renderer.drawRect(cardX, cardY, cardW, cardH);
 
-  const int sectionGap = std::min(104, cardH - 126);
-  const int row1Y = cardY + 66;
+  const int sectionGap = std::max(std::min(104, cardH - 126), minSectionGap);
+  const int row1Y = cardY + row1Offset;
   const int row2Y = row1Y + sectionGap;
-  const int monthW = 52;
-  const int dayW = 46;
-  const int yearW = 68;
+  int widestMonth = 0;
+  for (uint8_t month = 1; month <= 12; ++month) {
+    char token[8];
+    formatReadingStatsMonthToken(ReadingStatsDate{2000, month, 1}, token, sizeof(token));
+    widestMonth = std::max(widestMonth, renderer.getTextWidth(UI_12_FONT_ID, token));
+  }
+  const int fieldPad = 16;  // drawCenteredLabel keeps 8 px clear, plus a little air
+  const int monthW = std::max(52, widestMonth + fieldPad);
+  const int dayW = std::max(46, renderer.getTextWidth(UI_12_FONT_ID, "00") + fieldPad);
+  const int yearW = std::max(68, renderer.getTextWidth(UI_12_FONT_ID, "0000") + fieldPad);
   const int gap = 14;
   const int totalFieldW = monthW + gap + dayW + gap + yearW;
 #if CROSSINK_APP_CAP_TOUCH
@@ -875,7 +1004,6 @@ void renderEditBookDatesPage(GfxRenderer& renderer, const MappedInputManager* ma
 
 #if CROSSINK_APP_CAP_TOUCH
   if (showTouchControls) {
-    const int fieldH = renderer.getLineHeight(UI_12_FONT_ID) + 10;
     drawDateAdjustButton(renderer, adjustButtonX, row1Y + (fieldH - adjustButtonSize) / 2, adjustButtonSize,
                          icon_chevron_up_32, BookStatsTouchTarget::DateAdjustUp);
     drawDateAdjustButton(renderer, adjustButtonX, row2Y + (fieldH - adjustButtonSize) / 2, adjustButtonSize,
@@ -886,12 +1014,12 @@ void renderEditBookDatesPage(GfxRenderer& renderer, const MappedInputManager* ma
                           safe.width - metrics.contentSidePadding * 2, actionTotalHeight};
     auto actions = TouchActionButtons::vertical(actionArea, 2);
     if (landscape) {
-      const int width = (actionArea.width - TouchActionButtons::kDefaultGap) / 2;
+      const int width = (actionArea.width - TouchActionButtons::defaultGap()) / 2;
       actions.container = actionArea;
       actions.count = 2;
       actions.buttons[0] = Rect{actionArea.x, actionArea.y, width, actionArea.height};
-      actions.buttons[1] = Rect{actionArea.x + width + TouchActionButtons::kDefaultGap, actionArea.y,
-                                actionArea.width - width - TouchActionButtons::kDefaultGap, actionArea.height};
+      actions.buttons[1] = Rect{actionArea.x + width + TouchActionButtons::defaultGap(), actionArea.y,
+                                actionArea.width - width - TouchActionButtons::defaultGap(), actionArea.height};
     }
     const char* labels[] = {tr(STR_SAVE), tr(STR_CANCEL)};
     TouchActionButtons::draw(renderer, actions, labels, 0, -1, UI_10_FONT_ID);

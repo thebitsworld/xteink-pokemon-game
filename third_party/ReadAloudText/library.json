@@ -1,0 +1,6 @@
+{
+  "name": "ReadAloudText",
+  "version": "0.0.0",
+  "description": "xteink-pokemon: read-aloud helpers from EchoPoint (sentence splitter, voice language, speed plan) and its PcmPipeline (Sonic speed change to 16 kHz mono; needs the sonic library). MIT. See third_party/vtts/README.xteink-pokemon.md.",
+  "license": "MIT"
+}

@@ -286,6 +286,7 @@ bool BookmarkStore::loadForBook(const std::string& filePath, const std::string& 
   }
 
   bookFilePath = filePath;
+  this->bookType = bookType;
   bookTitle = title;
   bookAuthor = author;
   dirty = false;
@@ -376,6 +377,7 @@ void BookmarkStore::unload() {
   bookmarks.release();
   writable = false;
   bookFilePath.clear();
+  bookType.clear();
   bookTitle.clear();
   bookAuthor.clear();
   storeFilePath.clear();
@@ -423,6 +425,7 @@ BookmarkStore::AddResult BookmarkStore::addBookmark(uint16_t spineIndex, float p
   if (!bookmarks.push_back(bm)) return AddResult::Unavailable;
   dirty = true;
   saveToFile();
+  notifyChange();
   return AddResult::Added;
 }
 
@@ -440,6 +443,7 @@ void BookmarkStore::removeBookmarkForPage(uint16_t spineIndex, float pageProgres
   bookmarks.erase(it);
   dirty = true;
   saveToFile();
+  notifyChange();
 }
 
 bool BookmarkStore::removeBookmarkAt(size_t index) {
@@ -448,6 +452,7 @@ bool BookmarkStore::removeBookmarkAt(size_t index) {
   bookmarks.erase(bookmarks.begin() + index);
   dirty = true;
   saveToFile();
+  notifyChange();
   return true;
 }
 
@@ -484,6 +489,13 @@ void BookmarkStore::clearAll() {
   }
   bookmarks.clear();
   dirty = false;
+  notifyChange();
+}
+
+void (*BookmarkStore::changeHook)(const BookmarkStore&) = nullptr;
+
+void BookmarkStore::notifyChange() const {
+  if (this == &instance && changeHook) changeHook(*this);
 }
 
 bool BookmarkStore::readFromFile() {

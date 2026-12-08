@@ -24,6 +24,7 @@
 #include "QuickActions.h"
 #include "SettingsList.h"
 #include "fontIds.h"
+#include "platform/PlusClean.h"
 #include "util/FrontlightSchedule.h"
 #include "util/PluginLocations.h"
 #include "util/ReaderStatusBarJson.h"
@@ -94,8 +95,9 @@ constexpr uint8_t SD_FONT_RANGE_POINT_SIZES[CrossPointSettings::SD_FONT_SIZE_RAN
                                                {14, 16, 18, 20},
                                                {8, 9, 10, 12, 14, 16, 18, 20},
                                                {8, 9, 10, 12, 14, 16, 18, 20},
+                                               {16, 18, 20, 22, 24, 26, 28, 32},
 };
-constexpr uint8_t SD_FONT_RANGE_STEP_COUNTS[CrossPointSettings::SD_FONT_SIZE_RANGE_COUNT] = {4, 4, 4, 8, 8};
+constexpr uint8_t SD_FONT_RANGE_STEP_COUNTS[CrossPointSettings::SD_FONT_SIZE_RANGE_COUNT] = {4, 4, 4, 8, 8, 8};
 
 bool isValidDeviceName(const char* name) {
   if (!name) return false;
@@ -120,10 +122,17 @@ bool restoreLegacyRtcDateSyncState(CrossPointSettings& settings) {
 }
 
 uint8_t normalizedSdFontRange(uint8_t range) {
+#if (defined(FREEINK_DEVICE_METALIO_PLUS) && FREEINK_DEVICE_METALIO_PLUS) || defined(SIMULATOR_DEVICE_METALIO_PLUS)
+  // xteink-pokemon: the Plus's catalog (fonts-plus.json) holds only its own set, so the
+  // smaller X3/X4 ranges would list nothing there; the setting is not shown on the Plus.
+  (void)range;
+  return CrossPointSettings::SD_FONT_RANGE_PLUS;
+#else
   if (range == CrossPointSettings::SD_FONT_RANGE_NO_EMOJI_LEGACY) {
     return CrossPointSettings::SD_FONT_RANGE_ALL;
   }
   return range < CrossPointSettings::SD_FONT_SIZE_RANGE_COUNT ? range : CrossPointSettings::SD_FONT_RANGE_TINY;
+#endif
 }
 
 bool isReaderFontSizeAvailable(const CrossPointSettings::FONT_SIZE size) {
@@ -140,14 +149,18 @@ CrossPointSettings::FONT_SIZE firstAvailableReaderFontSize() {
 #if !CROSSINK_SCALABLE_FONTS
 int getFallbackReaderFontIdForFamily(const CrossPointSettings::FONT_FAMILY family) {
   switch (family) {
-    // Bitter's builtin font files were dropped to save flash - redirect to LexendDeca instead of the
+    // Bitter's builtin font files were dropped to save flash - redirect to Noto Sans instead of the
     // no-longer-compiled BITTER_*_FONT_ID macros. The BITTER enum value itself
     // stays (a save with fontFamily == BITTER from before this change must
     // still load without error), it just no longer has its own glyph data.
     case CrossPointSettings::BITTER:
-    case CrossPointSettings::LEXENDDECA:
+    case CrossPointSettings::NOTOSANS:
     default:
-      return LEXENDDECA_10_FONT_ID;
+#if CROSSINK_INK_LARGE_FONTS
+      return NOTOSANS_14_FONT_ID;  // the Plus carries 14 and 16 pt only (all_faces.h)
+#else
+      return NOTOSANS_10_FONT_ID;
+#endif
   }
 }
 
@@ -271,16 +284,19 @@ uint8_t migrateTiltDirectionValue(const uint8_t direction) {
 }  // namespace
 
 const char* CrossPointSettings::getDefaultDeviceName() {
+#if (defined(FREEINK_DEVICE_METALIO_PLUS) && FREEINK_DEVICE_METALIO_PLUS) || defined(SIMULATOR_DEVICE_METALIO_PLUS)
+  return "Metalio Plus";
+#endif
 #if (defined(FREEINK_DEVICE_X4CLASSIC) && FREEINK_DEVICE_X4CLASSIC) || defined(SIMULATOR_DEVICE_X4_CLASSIC)
   return "X4 Classic";
 #elif defined(FREEINK_DEVICE_EEGO_A4) && FREEINK_DEVICE_EEGO_A4
   return "Crossink EEGO A4";
 #endif
   if (BoardConfig::isSticky()) return "Sticky";
-  if (BoardConfig::isX4Pro()) return "CrossInk X4 Pro";
-  if (gpio.deviceIsX3()) return "CrossInk X3";
-  if (gpio.deviceIsX4()) return "CrossInk X4";
-  return "CrossInk";
+  if (BoardConfig::isX4Pro()) return "Inkdex X4 Pro";
+  if (gpio.deviceIsX3()) return "Inkdex X3";
+  if (gpio.deviceIsX4()) return "Inkdex X4";
+  return "Inkdex";
 }
 
 const char* CrossPointSettings::getEffectiveDeviceName() const {
@@ -378,7 +394,7 @@ void CrossPointSettings::validateReaderFrontButtonMapping(CrossPointSettings& se
 uint8_t CrossPointSettings::defaultUiScale() { return UI_SCALE_SMALL; }
 
 uint8_t CrossPointSettings::defaultIndexingMethod() {
-#if FREEINK_MCU_S3
+#if FREEINK_MCU_S3 || FREEINK_MCU_S31
   return INDEXING_INCREMENTAL;
 #else
   return INDEXING_FULL_SECTION;
@@ -442,7 +458,7 @@ uint8_t CrossPointSettings::legacyLineSpacingToPercent(const uint8_t legacyValue
         default:
           return 110;
       }
-    case LEXENDDECA:
+    case NOTOSANS:
     default:
       switch (legacyValue) {
         case TIGHT:
@@ -656,6 +672,8 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
       const uint8_t storedDefault = sleepScreenModeToStorage(fieldDefault);
       const uint8_t storedValue = doc[info.key] | storedDefault;
       value = sleepScreenStorageToMode(storedValue);
+      // The Dashboard sleep screen left with CrossInk's themes: it is now the book card with stats.
+      if (value == DASHBOARD_SLEEP) value = MINIMAL_STATS_SLEEP;
       if (sleepScreenModeToStorage(value) != storedValue) needsResave = true;
       this->*(info.valuePtr) = value;
       return;
@@ -975,6 +993,7 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
 
   const uint8_t storedFontFamily = doc["fontFamily"] | static_cast<uint8_t>(0);
   fontFamily = clamp(storedFontFamily, BUILTIN_FONT_COUNT, 0);
+  if (fontFamily == BITTER) fontFamily = NOTOSANS;  // Bitter is no longer built in
   const char* sdFamily = doc["sdFontFamilyName"] | "";
   strncpy(sdFontFamilyName, sdFamily, sizeof(sdFontFamilyName) - 1);
   sdFontFamilyName[sizeof(sdFontFamilyName) - 1] = '\0';
@@ -1006,7 +1025,7 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
     quickActionsTrigger = static_cast<uint8_t>(QuickActions::Trigger::None);
     needsResave = true;
   }
-  if (storedFontFamily >= BUILTIN_FONT_COUNT) needsResave = true;
+  if (storedFontFamily >= BUILTIN_FONT_COUNT || storedFontFamily == BITTER) needsResave = true;
   if (doc["lineHeightPercent"].isNull() && !doc["lineSpacing"].isNull()) {
     const uint8_t legacySpacing =
         clamp(doc["lineSpacing"] | static_cast<uint8_t>(NORMAL), LINE_COMPRESSION_COUNT, static_cast<uint8_t>(NORMAL));
@@ -1187,6 +1206,7 @@ bool CrossPointSettings::loadFromBinaryFile() {
     uint8_t storedSleepScreen = sleepScreenModeToStorage(sleepScreen);
     readAndValidate(inputFile, storedSleepScreen, SLEEP_SCREEN_STORAGE_ORDER_COUNT);
     sleepScreen = sleepScreenStorageToMode(storedSleepScreen);
+    if (sleepScreen == DASHBOARD_SLEEP) sleepScreen = MINIMAL_STATS_SLEEP;
     if (++settingsRead >= fileSettingsCount) break;
     serialization::readPod(inputFile, extraParagraphSpacing);
     if (++settingsRead >= fileSettingsCount) break;
@@ -1204,7 +1224,7 @@ bool CrossPointSettings::loadFromBinaryFile() {
       uint8_t legacyFontFamily;
       serialization::readPod(inputFile, legacyFontFamily);
       if (legacyFontFamily < BUILTIN_FONT_COUNT) {
-        fontFamily = legacyFontFamily;
+        fontFamily = legacyFontFamily == BITTER ? NOTOSANS : legacyFontFamily;
       }
     }
     if (++settingsRead >= fileSettingsCount) break;
@@ -1438,9 +1458,20 @@ bool CrossPointSettings::isRefreshNeverAvailable() {
 }
 
 int CrossPointSettings::getRefreshFrequency() const {
+#if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
+  // xteink-pokemon: on the Plus the panel driver cleans when the page turns have left enough residue
+  // (src/platform/PlusClean.h); this setting is turned into that budget there. The reader's own counter only keeps
+  // its first-page clean, or a clean every N pages would land right after the driver's.
+  plus_clean::syncFromSettings();
+  return std::numeric_limits<int>::max();
+#endif
   switch (refreshFrequency) {
     case REFRESH_1:
       return 1;
+    case REFRESH_2:
+      return 2;
+    case REFRESH_3:
+      return 3;
     case REFRESH_5:
       return 5;
     case REFRESH_10:
@@ -1545,25 +1576,32 @@ int CrossPointSettings::getBuiltInReaderFontId() const {
 
   switch (fontFamily) {
     // Bitter's builtin font files were dropped to save flash - a save with fontFamily == BITTER from
-    // before this change redirects to LexendDeca instead of the no-longer-
+    // before this change redirects to Noto Sans instead of the no-longer-
     // compiled BITTER_*_FONT_ID macros. Falls into the same case as
-    // LEXENDDECA below rather than a separate no-op case, so there is only
-    // one place that ever needs updating if LexendDeca's own sizes change.
+    // NOTOSANS below rather than a separate no-op case, so there is only
+    // one place that ever needs updating if Noto Sans's own sizes change.
     case BITTER:
-    case LEXENDDECA:
+    case NOTOSANS:
     default:
       switch (effectiveSize) {
+#if CROSSINK_INK_LARGE_FONTS
+        // The Plus carries 14 and 16 pt only (all_faces.h): 10 and 12 pt are too small at 297 PPI.
         case TINY:
-          return LEXENDDECA_10_FONT_ID;
         case SMALL:
-          return LEXENDDECA_12_FONT_ID;
+          return NOTOSANS_14_FONT_ID;
+#else
+        case TINY:
+          return NOTOSANS_10_FONT_ID;
+        case SMALL:
+          return NOTOSANS_12_FONT_ID;
+#endif
         case MEDIUM:
         default:
-          return LEXENDDECA_14_FONT_ID;
+          return NOTOSANS_14_FONT_ID;
         case LARGE:
-          return LEXENDDECA_16_FONT_ID;
+          return NOTOSANS_16_FONT_ID;
       }
-      return getFallbackReaderFontIdForFamily(LEXENDDECA);
+      return getFallbackReaderFontIdForFamily(NOTOSANS);
   }
   return getFallbackReaderFontIdForFamily(static_cast<FONT_FAMILY>(fontFamily));
 #endif

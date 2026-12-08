@@ -5,7 +5,7 @@ nav_order: 5
 
 # Reader Features
 
-This page covers reader features that go beyond basic page turning. It is not a complete list of every reader setting. For everything that changed in each version, see the [releases page](https://github.com/uxjulia/CrossInk/releases).
+This page covers reader features that go beyond basic page turning. It is not a complete list of every reader setting. For everything that changed in each version, see the [CHANGELOG](../CHANGELOG.md).
 
 ## In-book Reader Options
 
@@ -21,9 +21,10 @@ such as:
 - Image display and [image grayscale](#images-and-grayscale)
 - [Publisher Page Numbers](#publisher-page-numbers)
 - [Focus Reading](#focus-reading) and [Guide Dots](#guide-dots)
+- [Text Darkness and Page Background](#text-darkness-and-page-background)
 
 Changes take effect straight away, with a live preview for font, spacing, and
-margin choices. The **More**, **Bookmarks**, and **Settings** tabs hold
+margin choices. The **Go to**, **Tools**, and **Settings** tabs hold
 navigation, reading tools, and per-book settings. See the
 [Reader Menu](./user-guide.md#5-reader-menu) for the full tab map and button
 controls.
@@ -32,6 +33,10 @@ Layout choices such as font size and margins can be saved for just that book,
 and they win over your global defaults. Status bar settings are always global.
 See [Global settings and individual books](./user-guide.md#362-reader) to
 restore a book to your global defaults.
+
+An EPUB with a cover opens on a page showing the cover the first time, and
+**Back** from the first page shows it again. It does not count towards your
+progress.
 
 If a book is slow to open or will not open because of complex publisher
 styling, see [EPUB Indexing Methods](./epub-indexing.md) and
@@ -46,7 +51,7 @@ stay engaged with the text and reduces mind-wandering.
 
 ### Enabling Focus Reading
 
-1. Open **Settings > Reader**.
+1. Open **Settings > Reader > Font Options**.
 2. Turn **Focus Reading** on.
 
 You can also turn it on from the Reader Menu's **Font** tab. The book is laid
@@ -78,9 +83,15 @@ headings and emphasis, is left unchanged.
 
 ## Font Sizes And Downloadable Font Ranges
 
-CrossInk offers a wide range of font sizes, from small for dense pages to very large text.
+Inkdex offers a wide range of font sizes, from small for dense pages to very large text.
 
-The reader can also use font packs stored on the SD card, with a choice of size ranges. This keeps the device's built-in storage free while still giving you extra sizes and custom fonts.
+The built-in reading font is Noto Sans, Regular and Bold only: italics in a book are
+drawn upright unless you read in an SD-card font. On the Metalio E-INK4 Plus the
+built-in font comes in 14 and 16 pt, and the Tiny and Small sizes read at 14 pt.
+
+The reader can also use font packs stored on the SD card, with a choice of size ranges
+(**Settings > Reader > Font Options > Download Fonts**; the Plus gets its own 16-32 pt set).
+This keeps the device's built-in storage free while still giving you extra sizes and custom fonts.
 
 Related docs:
 
@@ -88,18 +99,10 @@ Related docs:
 
 ## Custom Scalable Fonts
 
-On X4 Classic, X4 Pro, and Sticky, you can use your own TrueType
-(`.ttf`) or OpenType (`.otf`) fonts. Copy the files into the `/fonts` folder on
-the SD card, either together or in a folder named after the font family. Restart
-the reader or refresh its font list, then choose the family from the font
-picker.
-
-For the full range of text styles, include all four faces: regular, bold,
-italic, and bold italic. A family with fewer faces still works, but some styles
-fall back to another face. Variable fonts and font collections are not
-supported.
-
-See [Scalable Fonts](./scalable-fonts.md) for installation details and limits.
+Upstream CrossInk can read your own TrueType (`.ttf`) or OpenType (`.otf`) fonts
+on PSRAM readers. This firmware is built without that support on every reader;
+use `.cpfont` packs instead (see [SD Card Fonts](./sd-card-fonts.md) and
+[Scalable Fonts](./scalable-fonts.md)).
 
 ## Reader Status Bars
 
@@ -155,14 +158,14 @@ of pages may change.
 
 Publisher Page Numbers show page labels supplied by the EPUB, such as the
 printed page numbers from a physical edition. When the book includes labeled
-page-break markers, CrossInk displays those labels in the reader margin beside
+page-break markers, Inkdex displays those labels in the reader margin beside
 the matching content.
 
 To turn them on, open the Reader Menu and select **Layout > Publisher Page
 Numbers**, or use **Settings > Reader > Publisher Page Numbers**. If the EPUB
 has no labeled page-break markers, there is nothing to show.
 
-Publisher page markers are kept by the **CrossInk Default** and **Balanced**
+Publisher page markers are kept by the **Inkdex Default** and **Balanced**
 render modes. **Light** and **Safe Mode** leave them out.
 
 ## Stable Page Numbers
@@ -181,10 +184,10 @@ To turn them on:
 4. Choose a left, center, or right slot, then select **Stable Page Numbers**.
 
 You can then jump to a page with **Go to Stable Page** on the Reader Menu's
-**More** tab.
+**Go to** tab.
 
 A page number appears only if the EPUB contains this reference information. To
-add it, optimize the EPUB in the CrossInk web interface (see
+add it, optimize the EPUB in the Inkdex web interface (see
 [File Transfer](./webserver.md)) or with [Inky](https://inky.crossink.dev)
 before copying it to the reader. In the optimizer's settings,
 **Characters per Page** sets the size of a reference page. The default is 1,500
@@ -210,18 +213,53 @@ Gray usually looks better for photos. These options are separate from
 **Text Anti-Aliasing**, which only smooths text. Existing global and per-book
 image preferences are preserved.
 
+On the X4 Pro and the Metalio E-INK4 Plus, progressive JPEGs in books and covers
+show at full resolution when there is memory for them (otherwise, and on the
+X3/X4, they are decoded at 1/8 size and look blurrier), and the next page is
+read ahead while you read.
+
+## Text Darkness And Page Background
+
+**Text Darkness** (**Settings > Reader > Font Options**, or the Reader Menu's
+**Font** tab): **Normal**, **Dark** and **Darker** deepen the gray edges of
+letters; **Bold** and **Bolder** also thicken every stroke, without changing
+the page layout or page breaks.
+
+**Page Background** (was Ruled Lines) draws ruled lines, a grid or dots under
+the text, each in a light, medium or dark shade.
+
+## Page Turn Animation (Metalio E-INK4 Plus)
+
+**Settings > Reader > Page turn animation** (on by default): the new page
+sweeps in from the right on a forward turn and from the left on a turn back.
+The finished page is the same as without it; a turn takes about a quarter of a
+second longer.
+
 ## Select Chapter
 
-To jump to a chapter, open the Reader Menu's **More** tab and select **Select
+To jump to a chapter, open the Reader Menu's **Go to** tab and select **Select
 Chapter**. It works in EPUB and XTC books that have a chapter list. You can also
 give **Select Chapter** to a button, a Quick Actions slot, or a touch gesture to
 open the list directly. See [Controls](./controls.md).
+
+## Search In Book
+
+**Search in book** on the Reader Menu's **Go to** tab finds a word or phrase in
+an EPUB, ignoring accents and case (`tieng viet` finds "tiếng Việt"). Each match
+is listed with the words around it and its chapter; choose one to jump to its
+page. See [Search in Book](./user-guide.md#search-in-book).
+
+## Footnotes
+
+A footnote opens in a sheet over the bottom of the page, split into pages when
+it is long; **Open full page** shows the old full-page view. See
+[Footnote Navigation](./user-guide.md#footnote-navigation).
 
 ## Guide Dots
 
 Guide Dots adds small dots between words. The idea comes from speed-reading guidance where focusing on the space between words can help peripheral vision pick up more of the surrounding text.
 
-Turn it on from **Settings > Reader > Guide Dots**, or from the Reader Menu's
+Turn it on from **Settings > Reader > Font Options > Guide Dots**, or from the Reader Menu's
 **Font** tab.
 
 ## Force Paragraph Indents
@@ -245,12 +283,12 @@ Auto Page Turn advances pages on a timer while you read, which is handy for
 hands-free reading.
 
 You can pick any interval from 5 to 120 seconds, and the reader can remember a
-different interval for each book. Open the Reader Menu's **More** tab and select
+different interval for each book. Open the Reader Menu's **Go to** tab and select
 **Auto Page Turn** to set it up.
 
 ## Time Left
 
-CrossInk can show an estimate of the time left in the current chapter or book.
+Inkdex can show an estimate of the time left in the current chapter or book.
 Add **Time Left** to a [status bar](#reader-status-bars) to see it.
 
 The estimate is based on how fast you have been reading recently. Jumps such as
@@ -263,19 +301,23 @@ learning again from fresh page turns.
 
 ## Bookmarks
 
-CrossInk supports EPUB bookmarks from the reader.
+Inkdex supports EPUB bookmarks from the reader.
 
 You can:
 
-- Add a bookmark while reading
+- Add a bookmark while reading (Reader Menu's **Go to** tab, or a shortcut)
 - See bookmark indicators in the reader
 - Open a bookmark list
 - Jump back to saved locations
 - Delete individual bookmarks
 
+All books' bookmarks and clippings are also listed in **Library > More >
+Bookmarks & Clippings**, and each book's are written to a Markdown file (see
+[Notes As Markdown](#notes-as-markdown)).
+
 ## Clippings And Highlights
 
-CrossInk supports EPUB text clippings from the reader. Use **Create Clipping**
+Inkdex supports EPUB text clippings from the reader. Use **Create Clipping**
 from the reader menu or a configured shortcut, select text, and save it.
 
 On button devices, move the cursor with the direction buttons, press **Select**
@@ -297,11 +339,11 @@ A saved clipping is used in three ways:
 - It is appended to `/My Clippings.txt` on the SD card in a Kindle-style text format
 
 The in-app clipping list is stored separately from the text export. Deleting a
-clipping from CrossInk removes the saved clipping and highlight from the device
+clipping from Inkdex removes the saved clipping and highlight from the device
 UI, but it does not rewrite old entries that were already appended to
 `/My Clippings.txt`.
 
-Open **Clippings** from the Reader Menu's **Bookmarks** tab after saving a
+Open **Clippings** from the Reader Menu's **Tools** tab after saving a
 clipping. On touchscreen devices, tap a clipping to read its full text, swipe
 up or down to move through a long clipping, and tap **Open** to return to its
 location in the book. Touch and hold a clipping in the list, or its text in
@@ -309,12 +351,30 @@ the detail view, to open the delete action. Deleting removes the in-app
 clipping and its highlight, not an entry already exported to
 `/My Clippings.txt`.
 
+Answers saved from Ask AI (**Save to notes**) and notes from the voice
+assistant on the Metalio Plus are saved as clippings too.
+
+## Notes As Markdown
+
+Every book's highlights, notes and bookmarks are kept in `/notes/<title>.md` on
+the SD card, rewritten each time one changes, so you can read or copy them on a
+computer. A note said to the voice assistant with no book open goes to
+`/notes/voice-notes.md`.
+
+**Library > More > Bookmarks & Clippings** has two more rows:
+
+- **Export all to /notes** writes the file for every book at once.
+- **Import Kindle clippings** reads a Kindle `My Clippings.txt` (the one on the
+  card, or a file you choose), matches each entry to your books by title and
+  author, and adds them, skipping the ones already saved. It reports how many
+  were added, already saved, or belong to books that are not on the card.
+
 ## Reading Stats
 
-CrossInk keeps track of your reading time for each EPUB and XTC book and adds
+Inkdex keeps track of your reading time for each EPUB and XTC book and adds
 it up into all-time totals. To see a book's **Reading Stats** without opening
-it, long-press the book in **Library** or **Browse Files** and choose **Reading
-Stats**.
+it, long-press the book in **Library** or **Folders** and choose **Reading
+Stats**, or open **Library > More > Reading Stats** for the totals.
 
 Tracked stats include:
 
@@ -325,10 +385,13 @@ Tracked stats include:
 - All-time totals, including total books read
 - Reading time for each day, with today's total and a 7-day average on the
   **This Device** stats page
+- **Last 30 Days**: minutes read per day as a chart, with the total, daily
+  average, days read and best day
 
 Newer versions add reading-streak and time charts, editable stat dates, idle-time
 filtering, reset controls, and backups. Reading stats can also be shown as a
-sleep screen, including **Minimal Stats**.
+sleep screen (**Reading Stats**, and on the X3 **Book card + stats**). The
+**Today** tab shows your reading minutes, streak and last 7 days.
 
 > [!NOTE]
 > Date-based stats need a device with a real-time clock (RTC). The X4 does not
@@ -339,29 +402,28 @@ For two-device syncing, see [Reading Stats Sync](./reading-stats-sync.md).
 ### Turn tracking on or off
 
 The switch for all books is **Settings > System > Reading Stats > Track Reading
-Stats**. When it is off, CrossInk stops recording new stats. It does not delete
+Stats**. When it is off, Inkdex stops recording new stats. It does not delete
 anything you have saved. Turn it back on and your history returns and recording
 resumes. Reading done while tracking was off is not added afterwards.
 
-While tracking is off, the menus and Home screens that show stats hide them. The
-Dashboard can still show a saved Time Left estimate. The **Reading Stats** and
-**Minimal Stats** sleep screens fall back to the regular **Minimal** sleep
+While tracking is off, the menus and screens that show stats hide them. The
+**Reading Stats** sleep screen falls back to the plain **Book card** sleep
 screen. The switch itself always stays in Settings so you can turn tracking back
 on.
 
 You can also pause stats for a single book while tracking is on. For an EPUB,
 use **Track Reading Stats** in the Reader Menu's **Settings** tab. For an XTC
 book, use it in its Reader Menu. You can also find it in the book's **Library**
-or **Browse Files** menu. Pausing keeps the book's saved stats, stops adding new
+or **Folders** menu. Pausing keeps the book's saved stats, stops adding new
 ones (including to the all-time totals), and hides that book's **Reading
 Stats** view. Turn it back on to show the history and resume recording.
 
 ## Nearby Position Sync
 
-CrossInk can copy your place in an EPUB from one nearby CrossInk reader to
+Inkdex can copy your place in an EPUB from one nearby Inkdex reader to
 another, directly and without Wi-Fi or an account. Open the same EPUB on both
 readers, then open **Nearby Position Sync** on both. On button devices it is in
-the Reader Menu's **Bookmarks** tab. You can also give it to a shortcut. Press
+the Reader Menu's **Tools** tab. You can also give it to a shortcut. Press
 **Share** on the reader that is already at the correct page.
 
 The receiving reader shows the incoming position and only applies it after you
@@ -373,28 +435,49 @@ For details and troubleshooting, see [Nearby Position Sync](./nearby-position-sy
 
 You can mark a book as finished from the Reader Menu's **Settings** tab (the
 same row changes to **Mark as Unfinished** afterwards). At 99% progress,
-CrossInk also asks whether to mark the book as finished.
+Inkdex also asks whether to mark the book as finished.
 
-Finished EPUB and XTC books show a checkmarked book icon in **Browse Files** and
-in the **Library** list, so you can see at a glance what you have read.
+Finished EPUB and XTC books show a checkmarked book icon in **Folders**, and the
+**Library** tab's **Done** chip lists them, so you can see at a glance what you have read.
 
 Marking a book as finished also counts toward your total **Books Read** stat.
-You can mark books as finished from **Browse Files** without opening them.
+You can mark books as finished from **Folders** (Library > More) without opening them.
 
 Two optional settings in **Settings > System > Files & Cache** tidy up after
 finished books: **Move Finished Books to Read Folder** moves them to `/Read/` on
 the SD card, and **Clear Finished Books from History** removes a book from your
 recent books once you reach its end.
 
+## Ask AI And Read Aloud
+
+On the X4 Pro and the Metalio E-INK4 Plus, **Ask AI** on the Reader Menu's
+**Tools** tab offers, for the page: **Recap the story so far** (the book up to
+your page, never past it), **Ask about this page** (a question you type),
+**Translate this page** and **Vocabulary on this page**; and for a passage you
+select: **Explain**, **Translate**, **Who or what is this?** and **Meaning in
+this sentence**. It needs your own Claude, Gemini or ChatGPT key, or an
+OpenAI-compatible service such as Groq, OpenRouter or Cerebras (set in
+**Settings > Apps & features > AI**); on the Plus it can also use xiaozhi.me
+for free. Answers come in your interface language and are kept on the SD card,
+so asking the same thing on the same page again costs no quota (**Ask again**
+asks anyway); a quota or rate-limit error offers to ask another AI you have set
+up. **Save to notes** on the answer adds it to the book's clippings. See
+[Reader Menu](./user-guide.md#5-reader-menu) for the details.
+
+On the Plus, **Read aloud** on the same tab reads the book aloud offline
+through the speaker, Bluetooth headphones or USB-C earbuds, with voices from the
+card's `/voices/` folder ([xteink-pokemon-voices.zip](https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-voices.zip), unzipped to the
+card's root).
+
 ## Reader Controls And Shortcuts
 
-CrossInk adds reader-focused control options beyond the default button mappings.
+Inkdex adds reader-focused control options beyond the default button mappings.
 
 Examples include:
 
 - Reader-only front-button actions
 - Front and side button mappings that follow the current orientation
-- Tilt page turns (X3 and Sticky)
+- Tilt page turns (X3 and Metalio E-INK4 Plus), and on the Plus **Auto-rotate in a book**
 - Shortcut actions on the Power button and button combinations
 - Touch gestures such as pinch to resize the font (touchscreen devices)
 - Side-button shortcuts for changing font size, chapter, or orientation

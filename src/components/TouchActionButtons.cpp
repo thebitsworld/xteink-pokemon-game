@@ -5,8 +5,17 @@
 #include <algorithm>
 
 #include "fontIds.h"
+#include "InkTheme.h"
 
 namespace TouchActionButtons {
+
+namespace {
+int scaled(const int px) { return inkUiTheme().ppi >= 280 ? px * 135 / 100 : px; }
+}  // namespace
+
+int defaultHeight() { return scaled(56); }
+
+int defaultGap() { return scaled(16); }
 
 Layout vertical(const Rect container, const uint8_t count, const int buttonHeight, const int gap) {
   Layout result;
@@ -45,8 +54,12 @@ void draw(const GfxRenderer& renderer, const Layout& layout, const char* const* 
   for (uint8_t i = 0; i < layout.count; ++i) {
     const Rect& button = layout.buttons[i];
     const bool selected = static_cast<int>(i) == selectedIndex;
-    if (selected) renderer.fillRect(button.x, button.y, button.width, button.height, true);
-    renderer.drawRect(button.x, button.y, button.width, button.height, true);
+    // New UI buttons: rounded, ink outline; the selected one in solid black.
+    const auto& t = inkUiTheme();
+    const int radius = t.radius;
+    const int border = t.border;
+    if (selected) renderer.fillRoundedRect(button.x, button.y, button.width, button.height, radius, Color::Black);
+    renderer.drawRoundedRect(button.x, button.y, button.width, button.height, border, radius, true);
     const char* label = labels[i] != nullptr ? labels[i] : "";
     const EpdFontFamily::Style style =
         static_cast<int>(i) == primaryIndex ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;

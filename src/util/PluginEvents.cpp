@@ -18,6 +18,7 @@ static uint32_t esp_random() { return std::random_device{}(); }
 #include <WiFi.h>
 #include <time.h>
 
+#include <array>
 #include <cstdio>
 #include <cstring>
 #include <mutex>
@@ -28,6 +29,7 @@ static uint32_t esp_random() { return std::random_device{}(); }
 #include "PluginEventOutbox.h"
 #include "PluginHttp.h"
 #include "PluginLocations.h"
+#include "WifiControl.h"
 #include "WifiCredentialStore.h"
 #include "components/UITheme.h"
 #include "network/ProtectedPaths.h"
@@ -56,7 +58,8 @@ struct Subscriber {
   uint8_t mask = 0;                                       // bit per Event
   uint8_t connectMask = 0;                                // events whose handler declares "connect": true
 };
-Subscriber subscribers[MAX_EVENT_PLUGINS];
+// In PSRAM on readers that have it (~1.6 KB of internal RAM).
+std::array<Subscriber, MAX_EVENT_PLUGINS>& subscribers = extmemSingleton<std::array<Subscriber, MAX_EVENT_PLUGINS>>();
 std::mutex outboxMutex;
 
 uint8_t eventBit(const pluginevents::Event e) { return static_cast<uint8_t>(1u << static_cast<uint8_t>(e)); }
@@ -561,10 +564,7 @@ void queueSleep(const char* book, int progress) {
 void deliverSleepEvents() {
   if (!SETTINGS.pluginsEnabled) return;
   if (WiFi.status() != WL_CONNECTED && wantsConnectAny()) {
-    const auto credential = WIFI_STORE.findCredential(WIFI_STORE.getLastConnectedSsid());
-    if (credential) {
-      WiFi.mode(WIFI_STA);
-      WiFi.begin(credential->ssid.c_str(), credential->password.c_str());
+    if (wifictl::beginSavedNetwork()) {
       const uint32_t start = millis();
       while (WiFi.status() != WL_CONNECTED && millis() - start < 10000) delay(50);
     }

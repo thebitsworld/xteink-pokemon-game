@@ -3,37 +3,25 @@
 #include <builtinFonts/ui_symbols_10.h>
 
 #if !CROSSINK_SCALABLE_FONTS
-// Built-in reading fonts retain the PHM fallback ranges but exclude emoticons.
-// Bitter's own 16 files were dropped to save flash (~600 KB estimated); LexendDeca is the sole built-in
-// reading font now (it was already this device's default reader font family,
-// CrossPointSettings.h's `fontFamily = LEXENDDECA`), with SD-card fonts still
-// available for anyone who wants a different one. CrossPointSettings.cpp's
-// getBuiltInReaderFontId()/getFallbackReaderFontIdForFamily() redirect any
-// save with fontFamily == BITTER (from before this change) to LexendDeca's
-// glyph data instead - that FONT_FAMILY enum value itself is kept reserved,
-// only its font files are gone.
-#include <builtinFonts/lexenddeca_10_bold.h>
-#include <builtinFonts/lexenddeca_10_bolditalic.h>
-#include <builtinFonts/lexenddeca_10_italic.h>
-#include <builtinFonts/lexenddeca_10_regular.h>
-#include <builtinFonts/lexenddeca_12_bold.h>
-#include <builtinFonts/lexenddeca_12_bolditalic.h>
-#include <builtinFonts/lexenddeca_12_italic.h>
-#include <builtinFonts/lexenddeca_12_regular.h>
-#include <builtinFonts/lexenddeca_14_bold.h>
-#include <builtinFonts/lexenddeca_14_bolditalic.h>
-#include <builtinFonts/lexenddeca_14_italic.h>
-#include <builtinFonts/lexenddeca_14_regular.h>
-#include <builtinFonts/lexenddeca_16_bold.h>
-#include <builtinFonts/lexenddeca_16_bolditalic.h>
-#include <builtinFonts/lexenddeca_16_italic.h>
-#include <builtinFonts/lexenddeca_16_regular.h>
-
+// Noto Sans: the built-in reading font and the UI's typeface (the UI_10/UI_12 ids name its 10 and 12 faces).
+// Regular and Bold also carry Cyrillic, Hebrew and Arabic for menus and titles; other reading fonts come from the
+// SD card. A saved fontFamily of BITTER (dropped earlier) reads with Noto Sans (CrossPointSettings.cpp).
+// Regular and Bold only: book italics draw upright unless the reader picks a font from the SD card.
+// The Metalio Plus (CROSSINK_INK_LARGE_FONTS) reads at 14 and 16 only - 10 and 12 pt are too small at 297 PPI - and
+// its UI has its own 1-bit faces (notoui_*), so it leaves out 10, 12 and the 8 pt SMALL face.
+#if !CROSSINK_INK_LARGE_FONTS
+#include <builtinFonts/notosans_10_bold.h>
+#include <builtinFonts/notosans_10_regular.h>
+#include <builtinFonts/notosans_12_bold.h>
+#include <builtinFonts/notosans_12_regular.h>
+#endif
+#include <builtinFonts/notosans_14_bold.h>
+#include <builtinFonts/notosans_14_regular.h>
+#include <builtinFonts/notosans_16_bold.h>
+#include <builtinFonts/notosans_16_regular.h>
 #endif
 
-// UI fonts - no emoji or PHM variants.
-#include <builtinFonts/inter_10_bold.h>
-#include <builtinFonts/inter_10_regular.h>
-#include <builtinFonts/inter_12_bold.h>
-#include <builtinFonts/inter_12_regular.h>
-#include <builtinFonts/inter_8_regular.h>
+#if !CROSSINK_INK_LARGE_FONTS
+// SMALL_FONT_ID: the reader's status bar at its smallest size.
+#include <builtinFonts/notosans_8_regular.h>
+#endif

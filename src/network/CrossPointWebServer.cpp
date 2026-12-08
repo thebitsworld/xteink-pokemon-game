@@ -23,6 +23,9 @@
 #include <wolfssl/wolfcrypt/hash.h>
 
 #include "util/FirmwareIdentity.h"
+#include "network/FirmwareFlasher.h"
+#include <esp_ota_ops.h>
+#include <atomic>
 #ifdef SIMULATOR
 #include <ArduinoJsonStringCompat.h>
 #endif
@@ -109,7 +112,6 @@ bool isWebEnumOptionAvailable(const SettingInfo& setting, size_t optionIndex) {
   if (optionIndex >= setting.enumValues.size()) return true;
 
   const StrId option = setting.enumValues[optionIndex];
-  if (option == StrId::STR_THEME_COVER_GRID && !UITheme::supportsCoverGrid()) return false;
   if (!SETTINGS.shouldTrackReadingStats()) {
     if (option == StrId::STR_READING_STATS) return false;
     if (setting.valuePtr == &CrossPointSettings::sleepScreen && optionIndex < setting.enumRawValues.size()) {
@@ -578,6 +580,13 @@ void CrossPointWebServer::begin() {
   });
 
   // Font management endpoints
+  // Firmware upload (xteink-pokemon): checked here, confirmed and flashed on the reader.
+  server->on(
+      "/ota", HTTP_POST,
+      [this] {
+        if (!webtransfer::rejectMutationDuringWebSocketUpload(*server)) handleOtaUpload();
+      },
+      [this] { handleOtaUploadData(); });
   server->on("/fonts", HTTP_GET, [this] { handleFontsPage(); });
   server->on("/api/fonts", HTTP_GET, [this] { handleFontList(); });
   server->on(
@@ -673,6 +682,154 @@ void CrossPointWebServer::abortUpload(UploadState& state, const char* error) con
   LOG_DBG("WEB", "%s", error);
 }
 
+namespace {
+// An uploaded image passed the checks and waits for the reader (takeUploadedFirmware()).
+std::atomic<bool> uploadedFirmwarePending{false};
+}  // namespace
+
+bool CrossPointWebServer::takeUploadedFirmware(std::string& path) {
+  if (!uploadedFirmwarePending.exchange(false)) return false;
+  path = OTA_UPLOAD_PATH;
+  return true;
+}
+
+void CrossPointWebServer::abortOtaUpload() {
+  otaUpload.bufferPos = 0;
+  if (otaUpload.file) otaUpload.file.close();
+  Storage.remove(OTA_UPLOAD_PATH);
+  otaUpload.valid = false;
+  otaUpload.buffer.clear();
+  otaUpload.buffer.shrink_to_fit();
+}
+
+void CrossPointWebServer::handleOtaUploadData() {
+#ifndef SIMULATOR
+  if (!server || !static_cast<CrossPointHttpServer*>(server.get())->hasUpload()) return;
+#endif
+  HTTPUpload& up = server->upload();
+  switch (up.status) {
+    case UPLOAD_FILE_START: {
+      if (otaUpload.file) abortOtaUpload();
+      otaUpload.valid = false;
+      otaUpload.errorStatus = 0;
+      otaUpload.error = nullptr;
+      otaUpload.bytesWritten = 0;
+      otaUpload.bufferPos = 0;
+      uploadedFirmwarePending = false;
+      if (webtransfer::isWebSocketUploadInProgress()) {
+        otaUpload.errorStatus = 423;
+        otaUpload.error = "A file transfer is in progress";
+        break;
+      }
+      const esp_partition_t* dest = esp_ota_get_next_update_partition(nullptr);
+      if (!dest) {
+        otaUpload.error = "No update partition";
+        break;
+      }
+      otaUpload.limit = dest->size;
+      otaUpload.buffer.resize(OtaUploadState::BUFFER_SIZE);
+      Storage.mkdir("/.crosspoint");
+      Storage.remove(OTA_UPLOAD_PATH);
+      if (otaUpload.buffer.size() != OtaUploadState::BUFFER_SIZE ||
+          !Storage.openFileForWrite("WEB", OTA_UPLOAD_PATH, otaUpload.file)) {
+        otaUpload.error = "Could not write to the SD card";
+        abortOtaUpload();
+        break;
+      }
+      otaUpload.valid = true;
+      LOG_INF("WEB", "Firmware upload started: %s", up.filename.c_str());
+      break;
+    }
+    case UPLOAD_FILE_WRITE: {
+      if (!otaUpload.valid) break;
+      if (webtransfer::isWebSocketUploadInProgress() || dropUploadIfCancelled()) {
+        abortOtaUpload();
+        break;
+      }
+      if (otaUpload.bytesWritten + otaUpload.bufferPos + up.currentSize > otaUpload.limit) {
+        otaUpload.error = "Image larger than the update partition";
+        abortOtaUpload();
+        break;
+      }
+      size_t remaining = up.currentSize;
+      const uint8_t* src = up.buf;
+      while (remaining > 0 && otaUpload.valid) {
+        const size_t space = OtaUploadState::BUFFER_SIZE - otaUpload.bufferPos;
+        const size_t chunk = remaining < space ? remaining : space;
+        memcpy(otaUpload.buffer.data() + otaUpload.bufferPos, src, chunk);
+        otaUpload.bufferPos += chunk;
+        src += chunk;
+        remaining -= chunk;
+        if (otaUpload.bufferPos >= OtaUploadState::BUFFER_SIZE) {
+          if (!FsHelpers::writeAndCheckpoint(otaUpload.file, otaUpload.buffer.data(), otaUpload.bufferPos)) {
+            otaUpload.error = "SD card write failed";
+            abortOtaUpload();
+            break;
+          }
+          otaUpload.bytesWritten += otaUpload.bufferPos;
+          otaUpload.bufferPos = 0;
+        }
+      }
+      break;
+    }
+    case UPLOAD_FILE_END: {
+      if (!otaUpload.valid) break;
+      if (otaUpload.bufferPos > 0) {
+        otaUpload.valid = FsHelpers::writeAndCheckpoint(otaUpload.file, otaUpload.buffer.data(), otaUpload.bufferPos);
+        otaUpload.bytesWritten += otaUpload.bufferPos;
+        otaUpload.bufferPos = 0;
+      }
+      otaUpload.valid = otaUpload.valid && otaUpload.bytesWritten == up.totalSize;
+      otaUpload.valid = otaUpload.file.sync() && otaUpload.valid;
+      otaUpload.valid = otaUpload.file.close() && otaUpload.valid;
+      otaUpload.buffer.clear();
+      otaUpload.buffer.shrink_to_fit();
+      if (!otaUpload.valid) {
+        otaUpload.error = "Upload incomplete";
+        abortOtaUpload();
+      }
+      LOG_INF("WEB", "Firmware upload end: %u bytes", static_cast<unsigned>(otaUpload.bytesWritten));
+      break;
+    }
+    case UPLOAD_FILE_ABORTED:
+      abortOtaUpload();
+      otaUpload.error = "Upload aborted";
+      break;
+    default:
+      break;
+  }
+}
+
+void CrossPointWebServer::handleOtaUpload() {
+  auto reply = [this](const int status, const bool ok, const char* message) {
+    JsonDocument doc;
+    doc["ok"] = ok;
+    doc["message"] = message;
+    String out;
+    serializeJson(doc, out);
+    server->send(status, "application/json", out);
+  };
+  if (otaUpload.errorStatus != 0 || !otaUpload.valid) {
+    const char* message = otaUpload.error ? otaUpload.error : "Upload failed";
+    reply(otaUpload.errorStatus ? otaUpload.errorStatus : 400, false, message);
+    otaUpload.valid = false;
+    return;
+  }
+  otaUpload.valid = false;
+  // The same end-to-end check as the SD-card and GitHub updates: header, segments, checksum, SHA-256, chip, board.
+  const auto result = firmware_flash::validateImageFile(OTA_UPLOAD_PATH, otaUpload.limit);
+  if (result != firmware_flash::Result::OK) {
+    LOG_ERR("WEB", "Uploaded firmware rejected: %s", firmware_flash::resultName(result));
+    Storage.remove(OTA_UPLOAD_PATH);
+    char message[96];
+    snprintf(message, sizeof(message), "Not a firmware image for this reader (%s)", firmware_flash::resultName(result));
+    reply(400, false, message);
+    return;
+  }
+  uploadedFirmwarePending = true;
+  reply(200, true, "Checked. Confirm the update on the reader's screen.");
+}
+
 void CrossPointWebServer::abortFontUpload() {
   fontUpload.bufferPos = 0;
   if (fontUpload.file && !fontUpload.file.close()) LOG_ERR("WEB", "Could not close incomplete font upload");
@@ -699,6 +856,7 @@ void CrossPointWebServer::stop() {
 
   if (upload.file) abortUpload(upload);
   if (fontUpload.file) abortFontUpload();
+  if (otaUpload.file) abortOtaUpload();
   if (pluginFsUpload.file.isOpen()) pluginFsUpload.file.close();
   if (!pluginFsUpload.tmp.empty()) Storage.remove(pluginFsUpload.tmp.c_str());
   pluginFsUpload = PluginFsUploadState{};
@@ -1941,14 +2099,14 @@ void CrossPointWebServer::handleGetSettings() const {
           doc["footnotesIndex"] = enumDisplayIndexForWeb(s, CrossPointSettings::LONG_MENU_FOOTNOTES);
         }
         if (s.nameId == StrId::STR_FONT_FAMILY && !fontFamilies.empty()) {
-          uint8_t selected = SETTINGS.fontFamily < CrossPointSettings::BUILTIN_FONT_COUNT ? SETTINGS.fontFamily : 0;
+          // Options as buildFontFamilySetting lists them: Noto Sans, then the SD families.
+          uint8_t selected = 0;
           if (selectedSdFamily) {
             const auto it = std::find_if(
                 fontFamilies.begin(), fontFamilies.end(),
                 [](const SdCardFontFamilyInfo& family) { return family.name == SETTINGS.sdFontFamilyName; });
             if (it != fontFamilies.end()) {
-              selected = static_cast<uint8_t>(CrossPointSettings::BUILTIN_FONT_COUNT +
-                                              std::distance(fontFamilies.begin(), it));
+              selected = static_cast<uint8_t>(1 + std::distance(fontFamilies.begin(), it));
             }
           }
           doc["value"] = selected;
@@ -1965,8 +2123,7 @@ void CrossPointWebServer::handleGetSettings() const {
         JsonArray options = doc["options"].to<JsonArray>();
         if (s.nameId == StrId::STR_FONT_FAMILY && !fontFamilies.empty()) {
           constexpr auto builtinRange = BUILTIN_FONT_POINT_SIZE_RANGE;
-          options.add(fontFamilyLabel(I18N.get(StrId::STR_LEXEND_DECA), builtinRange));
-          options.add(fontFamilyLabel(I18N.get(StrId::STR_BITTER), builtinRange));
+          options.add(fontFamilyLabel(I18N.get(StrId::STR_NOTO_SANS), builtinRange));
           for (const auto& family : fontFamilies) {
             options.add(fontFamilyLabel(family.name, fontFamilyPointSizeRange(family)));
           }

@@ -1,3 +1,202 @@
+## [Unreleased]
+
+## [2.5.2] - 2026-12-06
+
+### Fixed
+
+- **KOReader sync: Upload local progress now moves a book back.** CrossPoint Sync keeps a book's position from going backwards on ordinary uploads, and the reader said "uploaded" while the server kept the further position. When you choose **Upload local progress** yourself, the reader now sets the server to your position (on CrossPoint Sync; other KOSync servers as before). Automatic sync still only moves a book forward.
+
+## [2.5.1] - 2026-12-06
+
+> **Metalio Plus owners: install 2.5.1 once by hand.** The Plus builds of 2.4.0 and 2.5.0 reported their version as "dev", so Check for Updates never offered a newer release. Install this one with the web flasher (**Update**) or from the SD card (Settings → System → Updates → SD card update); later releases come over Wi-Fi again. The X3/X4 and X4 Pro were not affected.
+
+### Changed
+
+- **The firmware is called Inkdex on screen**: the boot screen, the version in the Settings footer, the default device names (Inkdex X3 / X4 / X4 Pro), the web page's title and header, and the EPUB error messages. Files on the card keep their names.
+- **Wi-Fi hotspot "Inkdex"**, page at **http://inkdex.local/** (File Transfer and Calibre; it was CrossPoint-Reader / crosspoint.local).
+- **What's New** describes 2.5: it shows once after this update, and again from Settings → System → Updates → Release Notes.
+- Metalio Plus: on-screen action buttons are larger, in proportion to the rest of the Plus's screens.
+
+### Fixed
+
+- **Metalio Plus battery while asleep**: the Bluetooth chip, amplifier and 4G rail is now switched off during standby (it stayed on), and Desk's battery saver deep-sleeps between minutes instead of light-sleeping. Desk on battery drew about 55 mA (3% an hour, about 31 hours from full) on the owner's unit. New and only lightly tried: if the screen, Power or sound misbehave after a wake, please report it with `/.crosspoint/desk-battery.csv`.
+- Metalio Plus: release builds carry their version number, so Check for Updates finds new releases.
+- The hotspot and File Transfer screens: the QR codes, network name and addresses no longer overlap or run off the screen on the Plus or in landscape; the codes are larger on the X3 and X4 Pro.
+- Wi-Fi screens (connected, save, forget, connecting): lines and buttons no longer overlap on the Plus or run into the header in landscape.
+- In landscape, screen headers stop before the side key hints; a centred line too long for the screen ends in "…".
+- Reading Stats: the date fields no longer cut the month and year; on the X3 the This device page no longer runs under the key hints.
+- The hyphenation packs note, Sync Books, nearby stats sync, Backup Stats, Clear Cache and Bluetooth button learning keep their text inside the screen.
+- The button remap prompt wraps onto two lines instead of being cut (X3, Vietnamese).
+- Messages that pointed to the old Settings paths (Ask AI without a key, Wi-Fi off, Desk's city for the assistant) give the new ones.
+
+### Diagnostics
+
+- **KOReader sync** result screens show the book's sync ID and matching method at the bottom ("ID bin 1a2b..."): when two readers do not find each other's position for the same book, compare the IDs - different IDs mean the two files differ (copy the same file to both).
+- Metalio Plus: Desk's battery log (`/.crosspoint/desk-battery.csv`) records how each tick's standby went and how long the tick was awake, to track down the battery saver's drain (about 3% an hour on the owner's unit).
+
+## [2.5.0] - 2026-12-06
+
+> **Settings moved:** the Settings screen is regrouped into six groups (Display, Reader, Controls, Connections, Apps & features, System); your settings are kept. Several Metalio Plus features in this release (audiobooks, USB-C earbuds, reminders, Ask AI through xiaozhi or an OpenAI-compatible service) are new and have had little testing on a unit: if something misbehaves, Settings → System → About → Report an issue opens a pre-filled GitHub issue.
+
+### New
+
+- **Audiobooks on the Metalio Plus** (Apps → Audiobooks): put each book in its own folder under `/audiobooks` on the card, one MP3 per chapter. Chapter skips, ±30 s, speed 0.8–2×, a sleep timer, and your place kept per book; through the speaker or Bluetooth headphones. Listening counts as reading time, for your stats, streak and Pokémon. Press Power while it plays to lock the screen and keep listening.
+- **Page turn animation on the Metalio Plus** (Settings → Reader → Page turn animation, on by default): the new page sweeps in from the right on a forward turn and from the left on a turn back. The page ends exactly as before, just as even; a turn takes about a quarter of a second longer.
+- **USB-C earbuds on the Metalio Plus** (Settings → Connections → Sound output, which was "Bluetooth headphones"): digital USB-C earbuds or a USB-C DAC dongle play read aloud, audiobooks and the AI's answers. Unplug any charger or PC cable first: the Plus powers the earbuds from its battery and does not charge meanwhile. Passive USB-C-to-3.5 mm adapters cannot work on this hardware. Unplugging the earbuds goes back to the speaker. Sound output has a **Play a test tone** row to check whichever output is in use. Audiobooks, read aloud and the AI's spoken answers now pick the output when they start (the voice assistant: USB-C earbuds or the speaker): USB-C earbuds if plugged in, else the saved Bluetooth headphones if they connect, else the speaker (a start takes a few seconds longer while it looks).
+
+- **The Plus voice assistant does more on the reader**: it looks words up in your dictionary, starts, pauses and stops the Pomodoro timer (the same one as Desk's, which now keeps running when you leave Desk), lists your books (all, being read, unread or finished, with progress) and opens one by title or by its number in the list.
+- **Ask AI in the reader, reworked** (X4 Pro and Plus): **Recap the story so far** (the whole book up to your page, without spoilers, in place of "Summarize the chapter so far"), **Ask about this page** (type your own question), **Translate this page**, **Vocabulary on this page** (the harder words, each with a short meaning), and for a selected passage **Explain**, **Translate**, **Who or what is this?** (a name, place or term, as far as the book has shown it) and **Meaning in this sentence** (meaning, pronunciation, part of speech and an example). The selection toolbar's Ask AI offers the passage ones. "Summarize a passage" and "Explain this page" are gone. On the answer screen, **Save to notes** (Confirm, or the Save button) adds the question and the answer to the book's clippings (`My Clippings.txt`); hold Confirm to change the AI.
+- **Battery page on the Metalio Plus** (Settings → System → Power & battery → Battery): charge level, whether it is charging (and from what: computer port, wall charger...), voltage, current, temperature, battery health, charge cycles, and time to full or time left. Read only from the battery chips, nothing is changed on them.
+
+- **Metalio Plus power options** (Settings → System → Power & battery): **Standby type** Light sleep (as before) or Deep sleep, and **CPU power saving** (off by default; the CPU slows down when idle, switching the PSRAM speed with it, which stops the freeze an earlier attempt caused). Both untried on a unit; the panel now keeps its gate-clock memory powered so it is not left blank after a deep sleep.
+
+- **Search inside a book** (reader menu → Go to → Search in book): ignores accents and case ("tieng viet" finds "tiếng Việt"), lists each match with its surrounding words and chapter, and jumps to its page.
+- **Footnotes open in a sheet over the page** (paged when long); "Open full page" keeps the old full view.
+- **Look Up is always offered**: without a dictionary it says where to install one or how to choose it.
+- EPUBs whose ZIP directory is cut off or damaged now open (the file list is rebuilt once); a manifest id listed twice keeps its first item.
+
+- **Notes as Markdown**: every book's highlights, notes and bookmarks are kept in `/notes/<title>.md` on the card, rewritten on each change. Bookmarks & Clippings adds **Export all to /notes** and **Import Kindle clippings** (a Kindle My Clippings.txt, matched to your books by title and author, duplicates skipped).
+- Answers saved from Ask AI and notes from the voice assistant now appear in Bookmarks & Clippings.
+- **Reading Stats: Last 30 Days** - minutes read per day as a chart, with total, daily average, days read and best day.
+
+- **Bold reading text**: Text Darkness gains **Bold** and **Bolder**, which thicken the strokes without changing the page layout.
+- **Page Background** (was Ruled Lines): lines, grid or dots, each in three shades.
+- X4 Pro and Metalio Plus: progressive JPEGs in books and covers show at full resolution when memory allows, and the next page is read ahead while you read.
+
+- **Metalio Plus: the AI key opens the voice assistant from any screen** (in a book it gets the page). Settings → Controls → "AI key opens the assistant" (on by default).
+- **Audiobook controls in the pull-down panel** while a book is open: its title (tap for the player), previous / next chapter, back / forward 30 s, play / pause.
+
+- **Reminders and alarms** on the Metalio Plus (Settings → Apps & features → Desk → Reminders and alarms, or `/.crosspoint/reminders.txt` edited on a computer): Desk shows the next one; when due, a full-screen alert offers Snooze 10 min or Dismiss, with a tone, vibration and a blinking frontlight. The standby and Desk's battery saver wake for them.
+- The voice assistant sets, lists and cancels alarms and reminders; a note said with no book open goes to `/notes/voice-notes.md`; **Interpret (Việt – English)** on the assistant screen translates what it hears.
+
+- **Audiobook player: Sound output** opens the output screen in place (speaker, Bluetooth headphones, USB-C earbuds) while the book keeps playing; MP3s with ID3 chapters show the chapter titles, and previous / next steps through them.
+- **Word of the Day** on the book-card sleep screens (Settings → Display → Sleep Screen, off by default): a word you looked up in the book, with a short definition.
+- **Bluetooth remotes**: learned buttons can also toggle the frontlight, Quick Lock (and unlock), refresh the screen or take a screenshot; known remotes (Free3, BOOX Keypage) work by name.
+- **Gentler frontlight at low levels** on the X4 Pro and other readers with a frontlight: below 25% each step is smaller and dimmer.
+- **Report an issue**: Settings → System → About → Export → Report an issue (QR code) opens a GitHub issue with your firmware version and device filled in. Nothing is sent from the reader.
+- **Firmware update from the web page** (File Transfer): upload a .bin, the reader checks it like an SD-card update and asks you to confirm before flashing.
+
+- **Desk turns to landscape** with Auto-rotate on the Metalio Plus (main page), and a **Reading strip** (Settings → Apps & features → Desk, on by default) shows the book you are reading with its progress and, on the Plus, the next reminder.
+- **Bluetooth page turners Free 2, Free2-R, Free3-R and Smart 1-E** work without learning their buttons.
+- The reader's status bar battery and progress bar, Check for Updates and the Game Boy settings menu follow the Inkdex look.
+
+- **Ask AI on less quota**: answers are kept on the SD card (opening the same task on the same page again costs nothing; Ask again for a fresh one); a quota or rate-limit error says so and offers to ask another AI you have a key for; a new OpenAI-compatible service (Groq, OpenRouter, Cerebras presets: address, model and key on the key page).
+- **Answer voice** (Metalio Plus, Settings → Apps & features → AI): read answers aloud with the reader's own offline voice or the AI service's voice; the reader's voice uses no quota.
+- **xiaozhi answers in writing** (Metalio Plus): the reader's Ask AI tasks (explain, translate, this page...) can go to xiaozhi.me for free, the answer shown as text.
+
+### Changed
+
+- **Settings regrouped** into six groups: Display, Reader, Controls, **Connections** (Wi-Fi switch, networks and transmit power; Bluetooth remotes and controllers; on the Plus sound output and speaker volume; sync and OPDS servers) and **Apps & features** (Pokémon, Apps and Slideshow switches, Desk, AI, Read aloud on the Plus, Plugins) are new, and **System** is split into Device, Date & time, Power & battery, Files & cache, Reading stats, Updates and About. Tilt page turns and Auto-rotate have their own **Tilt & rotation** page under Controls. Desk's **Reading strip** and the Plus's **AI key opens the assistant** now show in Settings. Your settings are kept as they were.
+- **Swipe-down panel** (X4 Pro, Plus): a row of switches - Wi-Fi, Bluetooth, Touch, Dark mode and, on the Plus, Sound output - filled black when on, and a labelled bar with Stats, Sync & send and Settings.
+- **Reader menu tabs**: "More" and "Location" became **Go to** (chapters, go to %, search, footnotes, bookmarks, auto page turn) and **Tools** (Ask AI, read aloud, look up, clippings, stats, sync, screenshot, QR code).
+
+### Fixed
+
+- Metalio Plus: the reader's status bar (battery, page numbers) no longer runs off the bottom of the screen.
+- Metalio Plus: Bluetooth headphones now get read aloud, audiobooks and the AI's answers (before, they connected but read aloud said the speaker was not available), and the sound is clean.
+- Metalio Plus: switching between the speaker and Bluetooth headphones no longer leaves the Bluetooth chip unresponsive every other time.
+- Metalio Plus: with **Sleep opens Desk** on, the power button opens Desk on battery too, in its battery saver (the clock moves every minute, only the digits change; a short press brings the full Desk back, a hold powers off). It used to sleep instead. A cable on a full battery now counts as plugged in.
+- Metalio Plus: the charging sign in the reader's status bar shows while charging even when the charger chip does not report the cable.
+- Vietnamese on the 480 px readers: the tab bar's labels no longer run into each other, and the first-partner prompt stays on one line.
+- Dates in Vietnamese read day first ("04 thg 12, 2026").
+- Settings lists keep their labels readable next to long values (sync server settings).
+- The clear-reading-cache warning wraps instead of running off the screen.
+
+## [2.4.0] - 2026-12-04
+
+> **New and not yet tried with many headphones:** Bluetooth headphones on the Metalio Plus go through its own Bluetooth audio chip, whose older firmware may not support them. If yours do not connect, please open an issue with the headphones' name.
+>
+> 🇻🇳 Tai nghe Bluetooth trên Metalio Plus là tính năng mới, chưa thử với nhiều loại tai nghe; chip âm thanh của một số máy có firmware cũ có thể không hỗ trợ. Nếu tai nghe của bạn không kết nối được, hãy mở issue kèm tên tai nghe.
+
+### New
+
+- **Bluetooth headphones on the Metalio Plus** (Settings → System → Device → Bluetooth headphones): search, tap to connect, and read aloud and the AI's answers play in the headphones (16 kHz mono, through the Plus's Bluetooth audio chip). The last headphones reconnect at start-up; when they disconnect, sound goes back to the speaker.
+
+### Fixed
+
+- Web flasher, Metalio Plus: installs and updates through the chip's ROM work (they failed with "status 1,5" or "1,6"), the partition table check no longer takes a unit already on this firmware's table for another firmware's, and the Plus restarts by itself after an install, update, restore or backup.
+
+## [2.3.1] - 2026-12-04
+
+A small fix for the Metalio E-INK4 Plus on top of 2.3.0.
+
+### Fixed
+
+- Metalio Plus: in the App Store, app names ran into the "by ... · version" line and the rows into each other; the app's detail page and its buttons had the same problem. Both now follow the Plus's larger fonts.
+- Metalio Plus: on Settings → System → Device → Sync Date/Time, "Clock Synced" overlapped the time below it.
+
+🇻🇳 Sửa lỗi trên Metalio Plus: danh sách và trang chi tiết trong Kho ứng dụng không còn chữ đè lên nhau; màn Đồng bộ ngày giờ không còn hai dòng chồng nhau.
+
+## [2.3.0] - 2026-12-04
+
+Everything since 2.2.0.
+
+> **Update notes:** your Pokémon save, books and settings are kept. The reader has a new look (Inkdex, below); the old themes, Home screen and the theme and UI-scale settings are gone. If your card has a `book` (or `books`) folder, the Library now lists only the books in it and its subfolders; without one it lists the whole card as before.
+>
+> **Tried on real readers so far:** X3, X4 Pro and Metalio E-INK4 Plus. The X4 and X4 Classic files are built from the same code but were not tried on those readers.
+>
+> 🇻🇳 **Lưu ý khi cập nhật:** save Pokémon, sách và cài đặt được giữ nguyên. Máy có giao diện mới (Inkdex, xem bên dưới); các theme cũ, màn hình Home cũ và cài đặt theme / cỡ giao diện không còn. Nếu thẻ nhớ có thư mục `book` (hoặc `books`), Thư viện chỉ liệt kê sách trong thư mục đó và các thư mục con; không có thì vẫn liệt kê cả thẻ như trước.
+>
+> **Đã thử trên máy thật:** X3, X4 Pro và Metalio E-INK4 Plus. File cho X4 và X4 Classic build từ cùng mã nguồn nhưng chưa thử trên các máy đó.
+
+### New
+
+- **Inkdex, a new interface on every reader**, with five tabs:
+  - **Today**: the book you are reading (with its cover), your reading minutes, streak and last 7 days (opens Reading Stats), your Pokémon (opens the game) and Desk's weather (opens Desk).
+  - **Library**: a grid of covers with filter chips; "More" holds Folders, File Transfer, OPDS, Bookmarks & Clippings and Reading Stats.
+  - **Pokémon**: your leader, party, the road and every part of the game.
+  - **Apps**: a grid of tiles for the Lua apps, Desk, Plugins, the Game Boy (X4 Pro), and on button readers the Store and App Settings.
+  - **Settings**: grouped pages with section headers; long labels wrap onto two lines.
+  - Touch readers have a tab bar at the bottom; button readers have a tab strip at the top: Left/Right change tab, Up/Down move, and every list wraps around at either end. A held side key pages the Library and Apps.
+  - Option pickers open as a sheet from the bottom; sub-screens share one "< Back" header.
+  - New "Book card" sleep screens replace Minimal, Minimal Stats and Dashboard.
+- **Noto Sans** is the interface font and the built-in reading font (Latin, Vietnamese, Cyrillic, Azerbaijani, Hebrew and Arabic). Lexend Deca and Inter are still available as SD-card fonts.
+- **Metalio E-INK4 Plus support** (a new firmware file, also in the web flasher):
+  - the 1216 x 684 screen with the manufacturer's page-turn waveform (GL16) and full cleans (GC16): even text across pages and no ghosting when you switch menus or tabs;
+  - touch, Wi-Fi, SD card, the frontlight and a light-sleep standby that wakes on Power in about a second; Settings → System → Device → *Standby before power off* (30 min / 2 h / 8 h / never);
+  - **USB Drive**: the card shows up on the computer as a drive;
+  - **Bluetooth remotes**, as on the X4 Pro;
+  - **side keys** turn pages or set the speaker volume in a book (Settings → Controls → Side buttons);
+  - **the two touch keys below the screen**: choose an action for a tap and a hold of each (Settings → Controls → Side buttons → Front key, left / right); by default the left key goes to the previous page (Back outside a book) and the right key to the next page;
+  - **vibration** when you touch the screen or a front key, Off / Weak / Medium / Strong (Settings → Controls → Side buttons → Vibration);
+  - **read aloud** in the reader, offline (reader menu → More), with voices from the card's `/voices/` folder;
+  - Desk mode, scaled to the larger screen;
+  - the panel's factory VCOM read from the Bluetooth chip when the chip has it; without it, **Panel VCOM** in Settings → Display → Screen calibration measures it automatically (or takes the number printed on the panel's label) and keeps it, with the panel temperature at the measurement;
+  - **tilt page turns and auto-rotate** from the built-in accelerometer (Settings → Controls: the tilt rows and *Auto-rotate in a book*, which turns the book to the way you hold the reader);
+  - **two-finger gestures** as on the X4 Pro: pinch to change the font size in a book;
+  - **USB Drive on a phone or tablet**: the card shows up in an Android phone's file manager (tried on a Samsung through a USB-A-to-C OTG adapter; some C-to-C cables only charge and carry no data). iPhone and iPad should work but were not tried.
+- **Ask AI** in the reader (X4 Pro and Plus): explain, translate or summarize the selection, the page or the chapter so far, with your own Claude, Gemini or ChatGPT key (Settings → System → AI; paste the key on a web page opened by a QR code). Answers are in your interface language.
+- **Voice assistant** on the Plus (Apps → AI assistant, or "Talk to the assistant about this page" from Ask AI): xiaozhi.me, Gemini Live or ChatGPT Realtime, through the Plus's speaker and microphone. It can read the open page, save a note, tell the weather and time, and name your last book.
+- **Wi-Fi switch** (Settings → System → Wi-Fi, every reader) and a quick-panel button to stay connected. Wi-Fi joins any saved network in range, not only the last one.
+- **Public site with a web flasher** (Update, Full install, Back up, Restore) for X3/X4, X4 Pro, X4 Classic and the Plus, with an install guide, a guide for USB-locked readers and the manual.
+- **Vietnamese Telex typing** on the on-screen keyboard (every reader): add the *Tiếng Việt* layout in Settings → Keyboard Layouts; the space bar names the layout in use when more than one is on, and the globe key switches between them.
+- **Fonts to download for the SD card**: Settings → Reader → Download Fonts fetches reading fonts from this project's own font release, with a set sized for the Metalio Plus; the site's font page lets you pick a reader and download a family's ZIP for the card.
+- **Desk agent download**: the PC program behind Desk's PC page now comes with every release as `xteink-desk-agent.zip`, with step-by-step install instructions in the manual (Python, starting it with Windows, Claude usage). Every release also carries all Lua apps as `xteink-pokemon-apps.zip` for installing them from the SD card.
+- **A cover page before the book**: an EPUB with a cover opens on a page showing it the first time, and Back from the first page shows it again. It does not count towards your progress.
+
+### Changed
+
+- The Library lists only the `book` (or `books`) folder and its subfolders when the card has one; the firmware's own files (crash report, dictionary history, the `pokemon` folder) are never listed as books.
+- Back from Folders, File Transfer and OPDS lands on the Library tab.
+- The Game Boy screen follows the interface language.
+- Metalio Plus: Pokémon sprites and art are drawn at twice the size; Lua apps use the same font sizes as on the X3/X4, so their layouts look as designed.
+- Desk's PC page shows the fullest drives first and "+N drives" for the ones it has no room for (update the agent on the PC too).
+- More free memory: X4 Pro about 105 KB of internal RAM after boot (was 58 KB), so Wi-Fi, Bluetooth and Ask AI fit together; the X3 has more room for its radio.
+- Smaller firmware: the built-in Noto Sans has no italic faces any more, so italics in books draw upright unless you read in a font from the SD card. On the Metalio E-INK4 Plus the built-in font comes in 14 and 16 pt only, and the Tiny and Small sizes read at 14 pt. Flash used: X3 92% (was 97%), X4 Pro 89% (95%), X4 Classic 84% (90%), Plus 87% (96%). Books re-layout once after the update.
+
+### Fixed
+
+- X3: the Apps tab could crash the reader with many apps installed.
+- X4 Pro: Folders showed "Memory error"; Library covers were missing; Wi-Fi did not start beside Bluetooth in Desk.
+- A swipe on touch readers was sometimes also taken as a tap.
+- Labels, titles, chips and move names fit their room instead of being cut; Nidoran's gender sign no longer shows twice.
+- Desk: Back closes Desk at once, even during a slow connection; the PC page's network arrows are drawn.
+- Metalio Plus: pictures in books were drawn in the wrong place; USB Drive stayed on "connected" when the cable was pulled without ejecting.
+- Metalio Plus: a clock that had stopped runs again once you sync the date and time, and a misread of the clock no longer gives an impossible date.
+- Metalio Plus: Lua apps took the Plus for an X3; Hexland (made for readers with more memory) now opens on the Plus too.
+- Bitter was still offered as a built-in font although it was removed earlier; Noto Sans is now the only built-in choice, and a saved Bitter reads as Noto Sans.
+- Today shows the weather Desk just fetched when you come back from Apps (it waited for a restart).
+
 ## [2.2.0] - 2026-11-26
 
 Everything since 2.1.0, including the 2.2.0 betas.

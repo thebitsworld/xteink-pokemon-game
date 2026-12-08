@@ -6,6 +6,9 @@ nav_order: 6
 
 # Picco Hardware and Validation
 
+> Upstream CrossInk page, kept for reference: this fork builds only the `pokemon-*` environments, so the
+> environments named here are not in its `platformio.ini`.
+
 Picco support uses the existing FreeInk SDK profile, including SSD1677/SSD2677
 panel detection, TMA525C touch, SDMMC storage, RTC, tilt, charging, and the
 warm/cool frontlight. The release and debug environments are `picco` and `picco-debug` in `platformio.ini`.

@@ -30,31 +30,23 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                         "sleepScreenCoverFilter", StrId::STR_CAT_DISPLAY));
   add(SettingInfo::Toggle(StrId::STR_QUICK_RESUME_TIMEOUT, &CrossPointSettings::quickResumeSleepScreen,
                           "quickResumeSleepScreen", StrId::STR_CAT_DISPLAY));
+  add(SettingInfo::Toggle(StrId::STR_WORD_OF_THE_DAY, &CrossPointSettings::sleepWordOfDay, "sleepWordOfDay",
+                          StrId::STR_CAT_DISPLAY));
   add(SettingInfo::Enum(StrId::STR_HIDE_CLOCK, &CrossPointSettings::hideClock,
                         {StrId::STR_NEVER, StrId::STR_IN_READER, StrId::STR_ALWAYS}, "hideClock",
                         StrId::STR_CAT_DISPLAY)
           .withEnumRawValues({CrossPointSettings::HIDE_CLOCK_NEVER, CrossPointSettings::HIDE_CLOCK_IN_READER,
                               CrossPointSettings::HIDE_CLOCK_ALWAYS}));
   add(SettingInfo::Enum(StrId::STR_REFRESH_FREQ, &CrossPointSettings::refreshFrequency,
-                        {StrId::STR_PAGES_1, StrId::STR_PAGES_5, StrId::STR_PAGES_10, StrId::STR_PAGES_15,
-                         StrId::STR_PAGES_30, StrId::STR_NEVER},
+                        {StrId::STR_PAGES_1, StrId::STR_PAGES_2, StrId::STR_PAGES_3, StrId::STR_PAGES_5,
+                         StrId::STR_PAGES_10, StrId::STR_PAGES_15, StrId::STR_PAGES_30, StrId::STR_NEVER},
                         "refreshFrequency", StrId::STR_CAT_DISPLAY)
-          .withEnumRawValues({CrossPointSettings::REFRESH_1, CrossPointSettings::REFRESH_5,
+          .withEnumRawValues({CrossPointSettings::REFRESH_1, CrossPointSettings::REFRESH_2,
+                              CrossPointSettings::REFRESH_3, CrossPointSettings::REFRESH_5,
                               CrossPointSettings::REFRESH_10, CrossPointSettings::REFRESH_15,
                               CrossPointSettings::REFRESH_30, CrossPointSettings::REFRESH_NEVER}));
   add(SettingInfo::Toggle(StrId::STR_READER_DARK_MODE, &CrossPointSettings::screenInverted, "screenInverted",
                           StrId::STR_CAT_DISPLAY));
-  add(SettingInfo::Enum(StrId::STR_UI_THEME, &CrossPointSettings::uiTheme,
-                        {StrId::STR_THEME_CLASSIC, StrId::STR_THEME_MINIMAL, StrId::STR_THEME_DASHBOARD,
-                         StrId::STR_THEME_LYRA, StrId::STR_THEME_LYRA_EXTENDED, StrId::STR_THEME_LYRA_CAROUSEL,
-                         StrId::STR_THEME_ROUNDEDRAFF, StrId::STR_THEME_COVER_GRID},
-                        "uiTheme", StrId::STR_CAT_DISPLAY)
-          .withEnumRawValues({CrossPointSettings::UI_THEME::CLASSIC, CrossPointSettings::UI_THEME::MINIMAL,
-                              CrossPointSettings::UI_THEME::DASHBOARD, CrossPointSettings::UI_THEME::LYRA,
-                              CrossPointSettings::UI_THEME::LYRA_3_COVERS, CrossPointSettings::UI_THEME::LYRA_CAROUSEL,
-                              CrossPointSettings::UI_THEME::ROUNDEDRAFF, CrossPointSettings::UI_THEME::COVER_GRID}));
-  add(SettingInfo::Toggle(StrId::STR_SWAP_LIBRARY_FILE_BROWSER, &CrossPointSettings::swapLibraryFileBrowser,
-                          "swapLibraryFileBrowser", StrId::STR_CAT_DISPLAY));
 #if defined(CROSSINK_ENABLE_POKEMON)
   // Persisted here, but edited from the Pokemon menu rather than the main Settings screen.
   add(SettingInfo::Toggle(StrId::STR_POKEMON_HOME_SCREEN, &CrossPointSettings::pokemonHomeScreen,
@@ -66,9 +58,6 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
   // Persisted here, but switched from Settings > System > Bluetooth.
   add(SettingInfo::Toggle(StrId::STR_BLUETOOTH, &CrossPointSettings::bluetoothEnabled, "bluetoothEnabled"));
 #endif
-  add(SettingInfo::Enum(StrId::STR_UI_SCALE, &CrossPointSettings::uiScale, {StrId::STR_SMALL, StrId::STR_LARGE},
-                        "uiScale", StrId::STR_CAT_DISPLAY)
-          .withEnumRawValues({CrossPointSettings::UI_SCALE_SMALL, CrossPointSettings::UI_SCALE_LARGE}));
   add(SettingInfo::Toggle(StrId::STR_LIBRARY_USE_METADATA, &CrossPointSettings::libraryUseMetadata,
                           "libraryUseMetadata", StrId::STR_CAT_DISPLAY));
   add(SettingInfo::Toggle(StrId::STR_SUNLIGHT_FADING_FIX, &CrossPointSettings::fadingFix, "fadingFix",
@@ -88,16 +77,20 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
 
   // --- Reader ---
   // Built-in font-family entry. Replaced per-call with a registry-aware
-  // version when SD fonts are installed.
-  add(SettingInfo::Enum(StrId::STR_FONT_FAMILY, &CrossPointSettings::fontFamily,
-                        {StrId::STR_LEXEND_DECA, StrId::STR_BITTER}, "fontFamily", StrId::STR_CAT_READER));
+  // version when SD fonts are installed. Noto Sans is the only built-in family (Bitter's slot stays reserved in
+  // FONT_FAMILY; a saved Bitter loads as Noto Sans).
+  add(SettingInfo::Enum(StrId::STR_FONT_FAMILY, &CrossPointSettings::fontFamily, {StrId::STR_NOTO_SANS}, "fontFamily",
+                        StrId::STR_CAT_READER));
   add(buildBuiltinFontSizeSetting());
+#if !((defined(FREEINK_DEVICE_METALIO_PLUS) && FREEINK_DEVICE_METALIO_PLUS) || defined(SIMULATOR_DEVICE_METALIO_PLUS))
+  // xteink-pokemon: the Plus downloads only its own size set (SD_FONT_RANGE_PLUS), so no choice there.
   add(SettingInfo::Enum(StrId::STR_SD_FONT_SIZE_RANGE, &CrossPointSettings::sdFontSizeRange,
                         {StrId::STR_FONT_RANGE_TEENSY, StrId::STR_FONT_RANGE_TINY, StrId::STR_FONT_RANGE_XLARGE,
                          StrId::STR_FONT_RANGE_ALL},
                         "sdFontSizeRange", StrId::STR_CAT_READER)
           .withEnumRawValues({CrossPointSettings::SD_FONT_RANGE_TEENSY, CrossPointSettings::SD_FONT_RANGE_TINY,
                               CrossPointSettings::SD_FONT_RANGE_XLARGE, CrossPointSettings::SD_FONT_RANGE_ALL}));
+#endif
   add(SettingInfo::Value(StrId::STR_LINE_SPACING, &CrossPointSettings::lineHeightPercent,
                          {CrossPointSettings::MIN_LINE_HEIGHT_PERCENT, CrossPointSettings::MAX_LINE_HEIGHT_PERCENT,
                           CrossPointSettings::LINE_HEIGHT_PERCENT_STEP},
@@ -136,12 +129,17 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                           StrId::STR_CAT_READER));
   add(SettingInfo::Toggle(StrId::STR_HYPHENATION, &CrossPointSettings::hyphenationEnabled, "hyphenationEnabled",
                           StrId::STR_CAT_READER));
+  // Page Background (pageBackground:: in Epub/PageBackground.h): Off, then lines, grid, dots.
   add(SettingInfo::Enum(StrId::STR_RULED_LINES, &CrossPointSettings::ruledLines,
-                        {StrId::STR_OFF, StrId::STR_LIGHT, StrId::STR_MEDIUM, StrId::STR_DARK}, "ruledLines",
-                        StrId::STR_CAT_READER));
+                        {StrId::STR_OFF, StrId::STR_BG_LINES_LIGHT, StrId::STR_BG_LINES_MEDIUM, StrId::STR_BG_LINES_DARK,
+                         StrId::STR_BG_GRID_LIGHT, StrId::STR_BG_GRID_MEDIUM, StrId::STR_BG_GRID_DARK,
+                         StrId::STR_BG_DOTS_LIGHT, StrId::STR_BG_DOTS_MEDIUM, StrId::STR_BG_DOTS_DARK},
+                        "ruledLines", StrId::STR_CAT_READER));
+  // Bold and Bolder also widen strokes (textDarkness::emboldenPixels).
   add(SettingInfo::Enum(StrId::STR_TEXT_DARKNESS, &CrossPointSettings::textDarkness,
-                        {StrId::STR_SENSITIVITY_NORMAL, StrId::STR_DARK, StrId::STR_DARKER}, "textDarkness",
-                        StrId::STR_CAT_READER));
+                        {StrId::STR_SENSITIVITY_NORMAL, StrId::STR_DARK, StrId::STR_DARKER, StrId::STR_TEXT_BOLD,
+                         StrId::STR_TEXT_BOLDER},
+                        "textDarkness", StrId::STR_CAT_READER));
   add(SettingInfo::Toggle(StrId::STR_TEXT_AA, &CrossPointSettings::textAntiAliasing, "textAntiAliasing",
                           StrId::STR_CAT_READER));
 #if FREEINK_DEVICE_EEGO_A4
@@ -270,6 +268,16 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                         "tiltSensitivity", StrId::STR_CAT_CONTROLS));
   add(SettingInfo::Toggle(StrId::STR_TILT_NEXT_PAGE_ONLY, &CrossPointSettings::tiltNextPageOnly, "tiltNextPageOnly",
                           StrId::STR_CAT_CONTROLS));
+#if FREEINK_DEVICE_METALIO_PLUS
+  add(SettingInfo::Toggle(StrId::STR_PLUS_AUTO_ROTATE, &CrossPointSettings::plusAutoRotate, "plusAutoRotate",
+                          StrId::STR_CAT_CONTROLS));
+  add(SettingInfo::Toggle(StrId::STR_PLUS_PAGE_ANIMATION, &CrossPointSettings::plusPageAnimation, "plusPageAnimation",
+                          StrId::STR_CAT_READER));
+#if CROSSINK_AI_VOICE
+  add(SettingInfo::Toggle(StrId::STR_PLUS_AI_KEY, &CrossPointSettings::plusAiKey, "plusAiKey",
+                          StrId::STR_CAT_CONTROLS));
+#endif
+#endif
   add(buildShortcutSetting(StrId::STR_LONG_PRESS_ACTION, &CrossPointSettings::longPwrBtn, "longPwrBtn",
                            ShortcutOptionCatalog::PowerButton));
   add(buildShortcutSetting(StrId::STR_POWER_BUTTON_CHORD, &CrossPointSettings::powerChordAction, "powerChordAction",
@@ -330,6 +338,49 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
       StrId::STR_TIME_TO_SLEEP, &CrossPointSettings::sleepTimeoutMinutes,
       {CrossPointSettings::MIN_SLEEP_TIMEOUT_MINUTES, CrossPointSettings::MAX_SLEEP_TIMEOUT_MINUTES, 1},
       "sleepTimeoutMinutes", StrId::STR_CAT_SYSTEM));
+#if FREEINK_DEVICE_METALIO_PLUS
+  add(SettingInfo::Enum(StrId::STR_PLUS_STANDBY_POWER_OFF, &CrossPointSettings::plusStandbyPowerOff,
+                        {StrId::STR_PLUS_STANDBY_30MIN, StrId::STR_PLUS_STANDBY_2H, StrId::STR_PLUS_STANDBY_8H,
+                         StrId::STR_PLUS_STANDBY_NEVER},
+                        "plusStandbyPowerOff", StrId::STR_CAT_SYSTEM));
+  add(SettingInfo::Enum(StrId::STR_PLUS_STANDBY_TYPE, &CrossPointSettings::plusStandbyDeep,
+                        {StrId::STR_PLUS_STANDBY_LIGHT, StrId::STR_PLUS_STANDBY_DEEP}, "plusStandbyDeep",
+                        StrId::STR_CAT_SYSTEM));
+  add(SettingInfo::Toggle(StrId::STR_PLUS_CPU_SAVING, &CrossPointSettings::plusCpuSaving, "plusCpuSaving",
+                          StrId::STR_CAT_SYSTEM));
+  add(SettingInfo::Value(StrId::STR_PLUS_SPEAKER_VOLUME, &CrossPointSettings::plusSpeakerVolume, {0, 100, 10},
+                         "plusSpeakerVolume", StrId::STR_CAT_SYSTEM));
+  add(SettingInfo::Enum(StrId::STR_PLUS_SIDE_BUTTONS, &CrossPointSettings::plusSideButtons,
+                        {StrId::STR_PLUS_SIDE_PAGE_TURN, StrId::STR_PLUS_SIDE_VOLUME}, "plusSideButtons",
+                        StrId::STR_CAT_CONTROLS));
+  add(buildShortcutSetting(StrId::STR_SHORT_PWR_BTN, &CrossPointSettings::plusFrontLeftTap, "plusFrontLeftTap",
+                           ShortcutOptionCatalog::PowerButton));
+  add(buildShortcutSetting(StrId::STR_LONG_PRESS_ACTION, &CrossPointSettings::plusFrontLeftHold, "plusFrontLeftHold",
+                           ShortcutOptionCatalog::PowerButton));
+  add(buildShortcutSetting(StrId::STR_SHORT_PWR_BTN, &CrossPointSettings::plusFrontRightTap, "plusFrontRightTap",
+                           ShortcutOptionCatalog::PowerButton));
+  add(buildShortcutSetting(StrId::STR_LONG_PRESS_ACTION, &CrossPointSettings::plusFrontRightHold, "plusFrontRightHold",
+                           ShortcutOptionCatalog::PowerButton));
+  add(SettingInfo::Enum(StrId::STR_PLUS_HAPTICS, &CrossPointSettings::plusHaptics,
+                        {StrId::STR_OFF, StrId::STR_PLUS_HAPTICS_WEAK, StrId::STR_MEDIUM, StrId::STR_PLUS_HAPTICS_STRONG},
+                        "plusHaptics", StrId::STR_CAT_CONTROLS));
+#endif
+#if CROSSINK_TTS
+  // Persisted here, but edited from the reader drawer's Read Aloud Settings.
+  add(SettingInfo::Enum(StrId::STR_TTS_VOICE, &CrossPointSettings::readAloudVoice,
+                        {StrId::STR_TTS_VOICE_AUTO, StrId::STR_TTS_VOICE_ENGLISH, StrId::STR_TTS_VOICE_VIETNAMESE,
+                         StrId::STR_TTS_VOICE_VIETNAMESE_ENGLISH},
+                        "readAloudVoice"));
+  add(SettingInfo::Enum(StrId::STR_TTS_SIZE, &CrossPointSettings::readAloudVoiceSize,
+                        {StrId::STR_TTS_SIZE_S, StrId::STR_TTS_SIZE_M}, "readAloudVoiceSize"));
+  add(SettingInfo::Value(StrId::STR_TTS_SPEED, &CrossPointSettings::readAloudSpeed, {0, 5, 1}, "readAloudSpeed"));
+  add(SettingInfo::Enum(StrId::STR_TTS_HIGHLIGHT, &CrossPointSettings::readAloudHighlight,
+                        {StrId::STR_TTS_HIGHLIGHT_UNDERLINE, StrId::STR_TTS_HIGHLIGHT_SHADE_LIGHT,
+                         StrId::STR_TTS_HIGHLIGHT_SHADE_DARK, StrId::STR_STATE_OFF},
+                        "readAloudHighlight"));
+#endif
+  add(SettingInfo::Toggle(StrId::STR_WIFI_RADIO, &CrossPointSettings::wifiRadioEnabled, "wifiRadioEnabled",
+                          StrId::STR_CAT_SYSTEM));
   add(SettingInfo::Toggle(StrId::STR_CUSTOM_BOOTSCREEN, &CrossPointSettings::customBootscreenEnabled,
                           "customBootscreenEnabled", StrId::STR_CAT_SYSTEM));
   add(SettingInfo::Toggle(StrId::STR_SHOW_HIDDEN_FILES, &CrossPointSettings::showHiddenFiles, "showHiddenFiles",
@@ -406,6 +457,8 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
   add(SettingInfo::Toggle(StrId::STR_DESK_SHOW_PHOTO, &CrossPointSettings::deskShowPhoto, "deskShowPhoto",
                           StrId::STR_CAT_DESK));
   add(SettingInfo::Toggle(StrId::STR_DESK_SHOW_POMODORO, &CrossPointSettings::deskShowPomodoro, "deskShowPomodoro",
+                          StrId::STR_CAT_DESK));
+  add(SettingInfo::Toggle(StrId::STR_DESK_READING_STRIP, &CrossPointSettings::deskReadingStrip, "deskReadingStrip",
                           StrId::STR_CAT_DESK));
 #endif
 

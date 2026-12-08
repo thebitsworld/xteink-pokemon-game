@@ -126,29 +126,39 @@ void ClockSyncActivity::render(RenderLock&&) {
   }
 
   const int midY = pageHeight / 2;
+  // Title just above the middle, the detail below it, both spaced by the fonts' line heights (the Plus's fonts are
+  // taller than the fixed 30 px the X3/X4 layout used); the detail wraps on narrow screens.
+  const int titleY = midY - renderer.getLineHeight(UI_12_FONT_ID) - 4;
+  const auto drawDetail = [&](const char* text) {
+    int dy = midY + 8;
+    for (const auto& line : renderer.wrappedText(UI_10_FONT_ID, text, pageWidth - 2 * metrics.contentSidePadding, 3)) {
+      renderer.drawCenteredText(UI_10_FONT_ID, dy, line.c_str());
+      dy += renderer.getLineHeight(UI_10_FONT_ID) + 2;
+    }
+  };
 
   switch (state) {
     case SYNCING:
       renderer.drawCenteredText(UI_12_FONT_ID, midY, tr(STR_SYNCING_TIME));
       break;
     case SUCCESS: {
-      renderer.drawCenteredText(UI_12_FONT_ID, midY - 20, tr(STR_CLOCK_SYNCED), true, EpdFontFamily::BOLD);
+      renderer.drawCenteredText(UI_12_FONT_ID, titleY, tr(STR_CLOCK_SYNCED), true, EpdFontFamily::BOLD);
       if (syncedTime[0] != '\0') {
         // Sized for the longest translated label plus a 12-hour time. UTF-8
         // translations can use multiple bytes per displayed character.
         char line[64];
         snprintf(line, sizeof(line), "%s %s", tr(STR_CURRENT_TIME), syncedTime);
-        renderer.drawCenteredText(UI_10_FONT_ID, midY + 10, line);
+        drawDetail(line);
       }
       break;
     }
     case NO_WIFI:
-      renderer.drawCenteredText(UI_12_FONT_ID, midY - 20, tr(STR_CLOCK_SYNC_NO_WIFI), true, EpdFontFamily::BOLD);
-      renderer.drawCenteredText(UI_10_FONT_ID, midY + 10, tr(STR_CLOCK_SYNC_NO_WIFI_HINT));
+      renderer.drawCenteredText(UI_12_FONT_ID, titleY, tr(STR_CLOCK_SYNC_NO_WIFI), true, EpdFontFamily::BOLD);
+      drawDetail(tr(STR_CLOCK_SYNC_NO_WIFI_HINT));
       break;
     case FAILED:
-      renderer.drawCenteredText(UI_12_FONT_ID, midY - 20, tr(STR_SYNC_FAILED_MSG), true, EpdFontFamily::BOLD);
-      renderer.drawCenteredText(UI_10_FONT_ID, midY + 10, tr(STR_CHECK_SERIAL_OUTPUT));
+      renderer.drawCenteredText(UI_12_FONT_ID, titleY, tr(STR_SYNC_FAILED_MSG), true, EpdFontFamily::BOLD);
+      drawDetail(tr(STR_CHECK_SERIAL_OUTPUT));
       break;
   }
 

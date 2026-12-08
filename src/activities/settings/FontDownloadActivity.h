@@ -26,15 +26,26 @@ struct Rect;
 // Official builds opt into their own host. Unconfigured builds use the
 // matching GitHub release for both the catalog and individual font files.
 #ifndef FONT_DOWNLOAD_BASE_URL
-#define FONT_DOWNLOAD_BASE_URL "https://github.com/uxjulia/crossink-fonts/releases/download/"
+// xteink-pokemon: our own release-only repo (built by .github/workflows/release-fonts.yml),
+// which also carries the Plus's large sizes.
+#define FONT_DOWNLOAD_BASE_URL "https://github.com/thebitsworld/xteink-pokemon-fonts/releases/download/"
 #define FONT_DOWNLOAD_USE_GITHUB_RELEASES
+#endif
+// xteink-pokemon: the Metalio Plus (297 PPI) reads the catalog of its own size set
+// (sd-fonts.yaml size_profiles.plus); the files share one release folder.
+#ifndef FONT_MANIFEST_NAME
+#if (defined(FREEINK_DEVICE_METALIO_PLUS) && FREEINK_DEVICE_METALIO_PLUS) || defined(SIMULATOR_DEVICE_METALIO_PLUS)
+#define FONT_MANIFEST_NAME "fonts-plus.json"
+#else
+#define FONT_MANIFEST_NAME "fonts.json"
+#endif
 #endif
 #define FONT_MANIFEST_URL_STRINGIFY_INNER(x) #x
 #define FONT_MANIFEST_URL_STRINGIFY(x) FONT_MANIFEST_URL_STRINGIFY_INNER(x)
 #define FONT_DOWNLOAD_CATALOG_BASE_URL                             \
   FONT_DOWNLOAD_BASE_URL "sd-fonts-m" FONT_MANIFEST_URL_STRINGIFY( \
       FONTS_MANIFEST_VERSION) "-b" FONT_MANIFEST_URL_STRINGIFY(CPFONT_VERSION) "/"
-#define FONT_MANIFEST_URL FONT_DOWNLOAD_CATALOG_BASE_URL "fonts.json"
+#define FONT_MANIFEST_URL FONT_DOWNLOAD_CATALOG_BASE_URL FONT_MANIFEST_NAME
 #endif
 
 class FontDownloadActivity : public Activity {

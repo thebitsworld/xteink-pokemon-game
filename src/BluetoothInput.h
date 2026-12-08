@@ -11,7 +11,13 @@
 // A control is found by the code learned for it (Settings > System > Bluetooth
 // > Controller buttons), else by the key the report carries: arrows / WASD,
 // Enter / X / K = A, Esc / Backspace / Z / J = B, Space = Start, Tab = Select,
-// Page Down / Page Up = Right / Left (page turners turn pages).
+// Page Down / Page Up = Right / Left (page turners turn pages). Remotes the SDK
+// knows by name (BleRemoteProfiles.h: Free 2, Free3-R, Smart 1-E, BOOX Keypage...) get their odd
+// buttons as Right / Left without learning.
+//
+// Four more buttons can be learned for actions (after the eight controls):
+// frontlight on/off, Quick Lock (the same button lets go), a full refresh and
+// a screenshot - the power button's shortcut actions (dispatchShortcutAction).
 
 #include <cstdint>
 
@@ -20,6 +26,10 @@ class MappedInputManager;
 namespace bt {
 
 enum Control : uint8_t { Up, Down, Left, Right, A, B, Start, Select, ControlCount };
+
+// Learnable slots after the controls: buttons that run an action instead.
+enum ActionSlot : uint8_t { LightAction, LockAction, RefreshAction, ScreenshotAction, ActionSlotCount };
+constexpr uint8_t LearnSlotCount = ControlCount + ActionSlotCount;
 
 constexpr uint8_t controlBit(const Control control) { return static_cast<uint8_t>(1u << control); }
 
@@ -54,6 +64,9 @@ bool lastStartWasMemory();
 void pump(const MappedInputManager& input);
 // Controls held on the controller (controlBit() bits).
 uint8_t heldControls();
+// A button learned for an action was pressed: its CrossPointSettings::SHORT_PWRBTN
+// value, once (the main loop runs it after pump()).
+bool takeAction(uint8_t& action);
 // Before deep sleep: the radio goes down so it cannot wake the panel later.
 void stopForSleep();
 // The ESP32-C3 readers (X3/X4) have no PSRAM: a Lua app needs the tens of KB
@@ -61,13 +74,19 @@ void stopForSleep();
 // on the S3 readers.
 void pauseForMemory();
 void resumeAfterMemory();
+// Desk's Wi-Fi (weather, the PC agent) does not start beside the radio on the X4 Pro either (esp_wifi_init
+// ESP_ERR_NO_MEM, 58 KB free / 31 KB block at Home): Desk stops it on every reader while it is open. The radio comes
+// back from pump() once Desk has closed and stillBusy() (Desk's network job, which may outlive it) returns false.
+void pauseForWifi();
+void resumeAfterWifi(bool (*stillBusy)());
 
 // Learning the controller's buttons: while on, presses are kept for
 // takeLearnedPress() and not injected.
 void setLearning(bool on);
 bool takeLearnedPress(uint32_t& code);
-uint32_t learnedCode(Control control);
-void setLearnedCodes(const uint32_t (&codes)[ControlCount]);
+// Slot 0..LearnSlotCount-1: the controls, then the action slots.
+uint32_t learnedCode(uint8_t slot);
+void setLearnedCodes(const uint32_t (&codes)[LearnSlotCount]);
 void clearLearnedCodes();
 bool hasLearnedCodes();
 // True when two learned codes name the same controller button (a touch-mapping
@@ -80,9 +99,12 @@ inline void begin(bool = true) {}
 inline bool running() { return false; }
 inline void pump(const MappedInputManager&) {}
 inline uint8_t heldControls() { return 0; }
+inline bool takeAction(uint8_t&) { return false; }
 inline void stopForSleep() {}
 inline void pauseForMemory() {}
 inline void resumeAfterMemory() {}
+inline void pauseForWifi() {}
+inline void resumeAfterWifi(bool (*)()) {}
 inline void policyTick(Place) {}
 inline void noteDeviceInput() {}
 inline bool holdsReaderHeap() { return false; }

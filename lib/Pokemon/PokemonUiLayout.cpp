@@ -61,25 +61,6 @@ PokemonListPresentation pokemonListPresentation(const bool hasArtwork) {
   return PokemonListPresentation{styles, hasArtwork ? 112 : 16, hasArtwork ? 4 : 0};
 }
 
-PokemonUiRect pokemonPokedexCardBounds(const int screenWidth, const int screenHeight, const int marginTop,
-                                       const int marginBottom, const int footerHeight, const bool landscape) {
-  constexpr int PORTRAIT_WIDTH = 472;
-  constexpr int PORTRAIT_HEIGHT = 708;
-  constexpr int LANDSCAPE_WIDTH = 288;
-  constexpr int LANDSCAPE_HEIGHT = 432;
-  int width = landscape ? LANDSCAPE_WIDTH : PORTRAIT_WIDTH;
-  int height = landscape ? LANDSCAPE_HEIGHT : PORTRAIT_HEIGHT;
-  const int availableHeight = std::max(0, screenHeight - marginTop - marginBottom - footerHeight);
-  if (width > screenWidth || height > availableHeight) {
-    const int widthScale = width == 0 ? 0 : screenWidth * 1000 / width;
-    const int heightScale = height == 0 ? 0 : availableHeight * 1000 / height;
-    const int scale = std::min(widthScale, heightScale);
-    width = width * scale / 1000;
-    height = height * scale / 1000;
-  }
-  return PokemonUiRect{(screenWidth - width) / 2, marginTop + (availableHeight - height) / 2, width, height};
-}
-
 bool pokemonNeedsCleanRefresh(const bool previousWasDetail, const bool nextIsDetail, const bool firstRender) {
   return firstRender || previousWasDetail != nextIsDetail;
 }

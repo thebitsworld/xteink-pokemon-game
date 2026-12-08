@@ -22,6 +22,11 @@ int main(int argc, char** argv) {
     assert(std::strcmp(date, "Okt. 03, 2026") == 0);
     assert(formatDateParts(date, sizeof(date), 2026, 10, 3, 8));
     assert(std::strcmp(date, "03 Oktober") == 0);
+  } else if (std::strcmp(argv[1], "VI") == 0) {
+    assert(formatDateParts(date, sizeof(date), 2026, 12, 4, 0));
+    assert(std::strcmp(date, "04 thg 12, 2026") == 0);
+    assert(formatDateParts(date, sizeof(date), 2026, 12, 4, 7));
+    assert(std::strcmp(date, "04 tháng 12") == 0);
   } else if (std::strcmp(argv[1], "FR") == 0) {
     assert(formatDateParts(date, sizeof(date), 2026, 2, 3, 7));
     assert(std::strcmp(date, "février 03") == 0);

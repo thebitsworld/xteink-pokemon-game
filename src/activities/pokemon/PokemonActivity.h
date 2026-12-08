@@ -21,7 +21,11 @@
 
 class PokemonActivity final : public Activity {
  public:
-  PokemonActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
+  // The part of the game to open. Menu is the game's own menu; any other section (the new UI's Pokémon tab opens
+  // them) returns to the caller wherever the game would go back to its menu.
+  enum class Section : uint8_t { Menu, Party, Bag, Pokedex, Gyms, Event, Pc, PcOrder, TrainerCard, Settings };
+
+  PokemonActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, Section section = Section::Menu);
 
   void onEnter() override;
   void loop() override;
@@ -98,9 +102,12 @@ class PokemonActivity final : public Activity {
     Vitamin,
   };
 
-  static constexpr uint8_t ROW_CAPACITY = 10;
+  // Rows a list page can hold; rowsPerPage() fits what the screen's height allows (12 on the Metalio Plus).
+  static constexpr uint8_t ROW_CAPACITY = 14;
   using UiApp = freeink::ui::FreeInkApp<24, 8>;
 
+  Section section_ = Section::Menu;
+  Screen sectionScreen_ = Screen::Menu;  // the screen section_ opened on
   void loadInitialScreen();
   void setScreen(Screen screen, int selected = 0);
   bool refreshSnapshot();

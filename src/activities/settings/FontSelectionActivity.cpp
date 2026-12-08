@@ -56,27 +56,22 @@ void queueFontIntegrityAlert() {
   APP_STATE.hasPendingAlert.store(true, std::memory_order_release);
 }
 
-int findCurrentFontIndex(const SdCardFontRegistry* registry, const char* sdFontFamilyName, uint8_t fontFamily) {
+// fonts_ rows: Noto Sans, then the SD-card families. Setting values keep BUILTIN_FONT_COUNT built-in slots; the
+// list does not, so an SD family's row is 1 + its registry index (BUILTIN_FONT_COUNT + it marked the next family).
+constexpr int BUILTIN_FONT_ROWS = 1;
+
+int findCurrentFontIndex(const SdCardFontRegistry* registry, const char* sdFontFamilyName, uint8_t /*fontFamily*/) {
   if (sdFontFamilyName[0] != '\0' && registry) {
     const auto& families = registry->getFamilies();
     for (int i = 0; i < static_cast<int>(families.size()); i++) {
       if (families[i].name == sdFontFamilyName) {
-        return CrossPointSettings::BUILTIN_FONT_COUNT + i;
+        return BUILTIN_FONT_ROWS + i;
       }
     }
   }
 
-  // Bitter's builtin row below was removed (its font files were dropped to
-  // save flash); it now
-  // renders via LexendDeca's glyph data (CrossPointSettings::
-  // getBuiltInReaderFontId() redirects BITTER there too), so a save with
-  // fontFamily == BITTER from before this change highlights the LexendDeca
-  // row (array index 0) instead of an index that no longer belongs to it -
-  // CrossPointSettings::BUILTIN_FONT_COUNT itself stays unchanged (still
-  // matches FONT_FAMILY_COUNT, for the enum's own save-format reasons), only
-  // one builtin row is actually pushed into fonts_ now.
-  if (fontFamily == CrossPointSettings::BITTER) return 0;
-  return fontFamily < CrossPointSettings::BUILTIN_FONT_COUNT ? fontFamily : 0;
+  // Otherwise the built-in row: Noto Sans (a save from before Bitter was dropped also lands here).
+  return 0;
 }
 }  // namespace
 
@@ -106,13 +101,13 @@ void FontSelectionActivity::onEnter() {
   fonts_.reserve(CrossPointSettings::BUILTIN_FONT_COUNT + (registry_ ? registry_->getFamilyCount() : 0));
 
   constexpr auto builtinRange = BUILTIN_FONT_POINT_SIZE_RANGE;
-  fonts_.push_back({fontFamilyLabel(I18N.get(StrId::STR_LEXEND_DECA), builtinRange), true, 0});
+  fonts_.push_back({fontFamilyLabel(I18N.get(StrId::STR_NOTO_SANS), builtinRange), true, 0});
   // Bitter's own row was removed - its font files were dropped to save flash.
   // Its FONT_FAMILY enum
   // value (1) stays reserved so an existing save's fontFamily == BITTER
   // still loads without error; findCurrentFontIndex() and
   // CrossPointSettings::getBuiltInReaderFontId() both redirect it to
-  // LexendDeca instead.
+  // Noto Sans instead.
 
   if (registry_) {
     const auto& families = registry_->getFamilies();

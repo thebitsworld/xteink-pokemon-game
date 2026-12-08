@@ -5,7 +5,7 @@ nav_order: 2
 
 # Touch Navigation
 
-This page covers how to get around CrossInk with your fingers on touchscreen
+This page covers how to get around Inkdex with your fingers on touchscreen
 devices (including Sticky, X4 Pro, and EEGO). For turning pages and other
 gestures while reading,
 see [Controls](./controls.md) and
@@ -21,25 +21,11 @@ automatically. Up + Down is reserved for EEGO's hardware reset, so it is not
 available as a shortcut or Quick Actions trigger. Other devices keep their
 existing touchscreen and Up + Down behavior.
 
-## Home-screen swipes
+## Tabs
 
-The **Dashboard** and **Minimal** Home screens have swipe shortcuts. Start the
-swipe on the main part of the Home screen. You do not need to start at the edge.
-
-| Gesture         | What it does |
-| --------------- | ------------ |
-| Swipe **down**  | Opens **Settings** |
-| Swipe **right** | Opens **Browse Files** (or **Library**, if **Swap Library/File Browser** is on) |
-| Swipe **up**    | Opens the Home menu |
-| Swipe **left**  | Shows the next recent book |
-| Tap the book cover | Opens the book |
-
-The **Lyra** Home screen has one swipe: swipe **left** to show the next recent
-book. Use the on-screen menu for everything else.
-
-On X4 Pro, start a down-swipe for Settings below the very top edge. A down-swipe
-from the top edge opens the frontlight panel instead. You can still reach
-Settings by tapping the settings icon in that panel.
+The Inkdex UI has five tabs along the bottom of the screen: **Today**, **Library**, **Pokémon**, **Apps** and
+**Settings**. Tap one to open it. On the **Today** tab, tap the book under **Continue reading** to open it, or a
+recent cover to open that book.
 
 ### Browse Files
 
@@ -47,24 +33,14 @@ Tap a folder to open it and tap a book to start reading. Touch and hold a book
 to open its context menu. To go up a folder or back to Home, tap the back arrow
 or swipe right starting from the left edge.
 
-### The Home menu
+## Pull-down panel (X4 Pro, Metalio Plus)
 
-Swipe up to reveal shortcuts for Library, OPDS Browser, Bookmarks &
-Clippings, Reading Stats, and File Transfer. Tap an item to open it; tap
-outside the panel to close the menu.
-
-Open File Transfer to access OPDS Browser.
-
-When at least two books are in your recent reading history, swipe left anywhere
-on a one-cover Lyra, Dashboard, or Minimal Home screen to switch to the other
-recent book.
-
-## Cover Grid Home
-
-On supported devices such as Sticky and X4 Pro, choose **Settings > Display > UI
-Theme > Cover Grid** for a Home screen with the current book and up to six
-additional covers. Tap a cover to open its book. This is a separate Home theme
-from Library's **Recently Opened View** grid option.
+Swipe down from the top edge for the pull-down panel. Under the time and date, a
+row of switches, filled black while on: **Wi-Fi** (stay connected),
+**Bluetooth**, **Touch**, **Dark** and, on the Plus, **Headset** (opens Sound
+output). Then the brightness and warmth sliders, the speaker volume on the Plus
+and, while an audiobook is open, its controls. The bar at the bottom opens
+**Stats**, **Sync & send** and **Settings**.
 
 ## Going back
 

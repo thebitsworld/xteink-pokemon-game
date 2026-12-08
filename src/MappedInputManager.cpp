@@ -113,7 +113,7 @@ ButtonIndex mapSideButtonForReaderOrientation(const ButtonIndex button, const bo
   return button;
 }
 
-#if defined(SIMULATOR) || CROSSINK_BLUETOOTH
+#if defined(SIMULATOR) || CROSSINK_REMOTE_INPUT
 size_t buttonIndex(MappedInputManager::Button button) { return static_cast<size_t>(button); }
 #endif
 
@@ -152,7 +152,7 @@ void MappedInputManager::suppressNextSideRelease(const Button button) {
 }
 
 bool MappedInputManager::wasPhysicallyReleased(const Button button) const {
-#if CROSSINK_BLUETOOTH
+#if CROSSINK_REMOTE_INPUT
   if (remoteReleased[buttonIndex(button)]) return true;
 #endif
 #ifdef SIMULATOR
@@ -885,7 +885,7 @@ bool MappedInputManager::wasLightPanelGesture() const { return usesFrontlightSwi
 #endif
 
 bool MappedInputManager::wasPressed(const Button button) const {
-#if CROSSINK_BLUETOOTH
+#if CROSSINK_REMOTE_INPUT
   if (remotePressed[buttonIndex(button)]) return true;
 #endif
 #ifdef SIMULATOR
@@ -936,7 +936,7 @@ bool MappedInputManager::wasReleased(const Button button) const {
 #else
   bool simulatedRelease = false;
 #endif
-#if CROSSINK_BLUETOOTH
+#if CROSSINK_REMOTE_INPUT
   simulatedRelease = simulatedRelease || remoteReleased[buttonIndex(button)];
 #endif
 
@@ -1031,7 +1031,7 @@ bool MappedInputManager::isPressed(const Button button) const {
     return false;
   }
 
-#if CROSSINK_BLUETOOTH
+#if CROSSINK_REMOTE_INPUT
   if (remoteHeld[buttonIndex(button)]) return true;
 #endif
 #ifdef SIMULATOR
@@ -1059,7 +1059,7 @@ bool MappedInputManager::isPressed(const Button button) const {
 }
 
 bool MappedInputManager::isPhysicalPressed(const Button button) const {
-#if CROSSINK_BLUETOOTH
+#if CROSSINK_REMOTE_INPUT
   if (remoteHeld[buttonIndex(button)]) return true;
 #endif
 #ifdef SIMULATOR
@@ -1095,7 +1095,7 @@ bool MappedInputManager::hasPendingActivity() const {
 }
 
 bool MappedInputManager::wasAnyPressed() const {
-#if CROSSINK_BLUETOOTH
+#if CROSSINK_REMOTE_INPUT
   if (std::any_of(remotePressed.begin(), remotePressed.end(), [](bool pressed) { return pressed; })) return true;
 #endif
 #ifdef SIMULATOR
@@ -1113,7 +1113,7 @@ bool MappedInputManager::wasAnyPressed() const {
 }
 
 bool MappedInputManager::wasAnyReleased() const {
-#if CROSSINK_BLUETOOTH
+#if CROSSINK_REMOTE_INPUT
   if (std::any_of(remoteReleased.begin(), remoteReleased.end(), [](bool released) { return released; })) return true;
 #endif
 #ifdef SIMULATOR
@@ -1148,7 +1148,7 @@ unsigned long MappedInputManager::getHeldTime() const {
     touchHeldOverrideValid = false;
   }
 #endif
-#if CROSSINK_BLUETOOTH
+#if CROSSINK_REMOTE_INPUT
   for (size_t i = 0; i < BUTTON_COUNT; i++) {
     if (remoteHeld[i] && remotePressStart[i] > 0) {
       heldTime = std::max(heldTime, millis() - remotePressStart[i]);
@@ -1316,7 +1316,7 @@ int MappedInputManager::getReleasedFrontButton() const {
 
 bool MappedInputManager::isFrontButtonPressed(const uint8_t buttonIndex) const { return gpio.isPressed(buttonIndex); }
 
-#if CROSSINK_BLUETOOTH
+#if CROSSINK_REMOTE_INPUT
 void MappedInputManager::remoteBeginFrame() const {
   remotePressed.fill(false);
   remoteReleased.fill(false);

@@ -60,6 +60,9 @@
 #if FREEINK_DRIVER_LGFX_EPD
 #include "driver/LgfxEpdDriver.h"
 #endif
+#if FREEINK_DRIVER_EPDIY_LCD  // xteink-pokemon: Metalio Plus
+#include "driver/EpdiyLcdDriver.h"
+#endif
 #if FREEINK_DRIVER_IT8951
 #include "driver/It8951Driver.h"
 #endif
@@ -249,6 +252,8 @@ void FreeInkDisplay::selectDriver() {
       _driver = &lgfxEpdDriver();
 #elif FREEINK_DRIVER_IT8951
       _driver = &it8951Driver();
+#elif FREEINK_DRIVER_EPDIY_LCD  // xteink-pokemon: Metalio Plus
+      _driver = &epdiyLcdDriver();
 #endif
       break;
   }

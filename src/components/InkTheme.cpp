@@ -1,0 +1,177 @@
+#include "InkTheme.h"
+
+#include <GfxRenderer.h>
+#include <HalClock.h>
+#include <HalGPIO.h>
+#include <HalPowerManager.h>
+
+#include <algorithm>
+
+#include "AppCapabilities.h"
+#include "CrossPointSettings.h"
+#include "activities/Activity.h"
+#include "activities/ActivityManager.h"
+#include "components/HeaderDate.h"
+#include "components/UITheme.h"
+#include "components/themes/inkdex/InkdexTheme.h"
+#include "fontIds.h"
+#if CROSSINK_AUDIOBOOK
+#include <I18n.h>
+
+#include "activities/audiobook/AudiobookPower.h"
+#endif
+
+#include <cstdio>
+#include <cstring>
+
+namespace {
+ink::Theme theme;
+bool built = false;
+}  // namespace
+
+const ink::Theme& inkUiTheme() { return theme; }
+
+const ink::Theme& inkTheme(const GfxRenderer& renderer) {
+  if (built) return theme;
+  ink::FontIds fonts;
+  fonts.size10 = NOTOSANS_10_FONT_ID;
+  fonts.size12 = NOTOSANS_12_FONT_ID;
+  fonts.size14 = NOTOSANS_14_FONT_ID;
+  fonts.size16 = NOTOSANS_16_FONT_ID;
+  ink::Device device = ink::Device::X4;
+  const int longSide = std::max(renderer.getScreenWidth(), renderer.getScreenHeight());
+  if (longSide >= 1200) {
+    device = ink::Device::Plus;
+#if CROSSINK_INK_LARGE_FONTS
+    // No 10/12 pt reading faces on the Plus (all_faces.h).
+    fonts.size10 = INK_UI_10_FONT_ID;
+    fonts.size12 = INK_UI_12_FONT_ID;
+    fonts.size14 = INK_UI_14_FONT_ID;
+    fonts.size16 = INK_UI_16_FONT_ID;
+    fonts.size18 = INK_UI_18_FONT_ID;
+    fonts.size22 = INK_UI_22_FONT_ID;
+#endif
+  } else if (gpio.deviceIsX3()) {
+    device = ink::Device::X3;
+  }
+  theme = ink::themeFor(device, CROSSINK_APP_CAP_TOUCH != 0, fonts);
+  built = true;
+  // Screens drawn through the theme layer (GUI.*) take the same sizes.
+  UITheme::getInstance().useInkMetrics(InkdexTheme::metricsFor(theme, renderer));
+  return theme;
+}
+
+void drawInkBrandScreen(const GfxRenderer& renderer, const char* status) {
+  const auto& t = inkTheme(renderer);
+  const int sw = renderer.getScreenWidth(), sh = renderer.getScreenHeight();
+  const int size = ink::mm(t, 30.0f);
+  const int cy = sh / 2 - ink::mm(t, 4.0f);
+  ink::brandMark(renderer, sw / 2, cy, size, true);
+  ink::textCentred(renderer, t.title, 0, sw, cy + size / 2 + ink::mm(t, 6.0f), "Inkdex", true);
+  if (status && *status) ink::textCentred(renderer, t.caption, 0, sw, sh - ink::mm(t, 8.0f), status, true);
+}
+
+void formatInkStatus(char* left, const size_t leftSize, char* right, const size_t rightSize) {
+  if (leftSize == 0 || rightSize == 0) return;
+  left[0] = '\0';
+  if (halClock.isAvailable()) halClock.formatTime(left, leftSize, SETTINGS.clockUtcOffsetQ, SETTINGS.clockFormat == 1);
+  char date[32];
+  if (formatHeaderDateText(date, sizeof(date))) {
+    const size_t used = strlen(left);
+    snprintf(left + used, leftSize - used, "%s%s", used ? " · " : "", date);
+  }
+#if CROSSINK_AUDIOBOOK
+  // An audiobook playing in the background (Apps > Audiobooks goes back to it).
+  if (audiobook::keepsAwake()) {
+    const size_t used = strlen(left);
+    snprintf(left + used, leftSize - used, "%s%s", used ? " · " : "", tr(STR_ABK_PLAYING));
+  }
+#endif
+  snprintf(right, rightSize, "%u%%", static_cast<unsigned>(powerManager.getBatteryPercentage()));
+}
+
+void drawInkStatusBar(const GfxRenderer& renderer) {
+  char clock[64];
+  char battery[8];
+  formatInkStatus(clock, sizeof(clock), battery, sizeof(battery));
+  ink::statusBar(renderer, inkTheme(renderer), clock, battery);
+}
+
+namespace {
+int pendingTab = -1;
+}
+
+void setInkPendingTab(int tab) { pendingTab = tab; }
+
+void openInkTab(const int tab) {
+  // Library and Settings replace the whole stack; Pokémon and Apps sit on Home, which opens them before it draws.
+  switch (tab) {
+    case 1:
+      activityManager.goToLibrary();
+      break;
+    case 4:
+      activityManager.goToSettings();
+      break;
+    case 0:
+      activityManager.goHome();
+      break;
+    default:
+      pendingTab = tab;
+      activityManager.goHome();
+      break;
+  }
+}
+
+bool inkTabKeyStillHeld(const MappedInputManager& input) {
+  return input.isPressed(MappedInputManager::Button::Left) || input.isPressed(MappedInputManager::Button::Right);
+}
+
+void inkForgetTabHoldWhenUp(const MappedInputManager& input, bool& handled) {
+  using Button = MappedInputManager::Button;
+  if (handled && !input.isPressed(Button::Left) && !input.isPressed(Button::Right) &&
+      !input.wasReleased(Button::Left) && !input.wasReleased(Button::Right)) {
+    handled = false;
+  }
+}
+
+int inkTabStep(const MappedInputManager& input, bool& held) {
+  using Button = MappedInputManager::Button;
+  inkForgetTabHoldWhenUp(input, held);
+  for (const Button button : {Button::Left, Button::Right}) {
+    if (!input.wasReleased(button)) continue;
+    if (held) {
+      held = false;
+      return INK_TAB_SWALLOWED;
+    }
+    return button == Button::Left ? -1 : 1;
+  }
+  return 0;
+}
+
+int inkSidePageStep(const MappedInputManager& input, InkSidePager& pager) {
+  using Button = MappedInputManager::Button;
+  for (const Button button : {Button::Up, Button::Down}) {
+    if (input.wasReleased(button)) {
+      if (!pager.fired) return 0;
+      pager = InkSidePager{};
+      return INK_TAB_SWALLOWED;
+    }
+  }
+  for (const Button button : {Button::Up, Button::Down}) {
+    if (!input.isPressed(button)) continue;
+    const unsigned long held = input.getHeldTime();
+    if (held < INK_PAGE_HOLD_MS) return 0;
+    if (pager.fired && held - pager.firedAtHeldMs < INK_PAGE_REPEAT_MS) return 0;
+    pager.fired = true;
+    pager.firedAtHeldMs = held;
+    return button == Button::Up ? -1 : 1;
+  }
+  if (pager.fired) pager = InkSidePager{};  // both up and the release missed (a screen switch): start over
+  return 0;
+}
+
+int takeInkPendingTab() {
+  const int tab = pendingTab;
+  pendingTab = -1;
+  return tab;
+}

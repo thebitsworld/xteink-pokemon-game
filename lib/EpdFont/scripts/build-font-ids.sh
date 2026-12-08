@@ -22,28 +22,22 @@ emit_hash_define() {
   echo "#define ${name} (${hash})"
 }
 
-# Reading fonts
-emit_hash_define LEXENDDECA_10_FONT_ID \
-  ./lexenddeca_10_regular.h ./lexenddeca_10_bold.h ./lexenddeca_10_bolditalic.h ./lexenddeca_10_italic.h
-emit_hash_define LEXENDDECA_12_FONT_ID \
-  ./lexenddeca_12_regular.h ./lexenddeca_12_bold.h ./lexenddeca_12_bolditalic.h ./lexenddeca_12_italic.h
-emit_hash_define LEXENDDECA_14_FONT_ID \
-  ./lexenddeca_14_regular.h ./lexenddeca_14_bold.h ./lexenddeca_14_bolditalic.h ./lexenddeca_14_italic.h
-emit_hash_define LEXENDDECA_16_FONT_ID \
-  ./lexenddeca_16_regular.h ./lexenddeca_16_bold.h ./lexenddeca_16_bolditalic.h ./lexenddeca_16_italic.h
-# Bitter was dropped to save flash - its builtinFonts/*.h files no longer exist, so no BITTER_*_FONT_ID
-# is emitted anymore.
+# Noto Sans: the reading font and the UI (see convert-builtin-fonts.sh)
+for size in 10 12 14 16; do
+  emit_hash_define NOTOSANS_${size}_FONT_ID \
+    ./notosans_${size}_regular.h ./notosans_${size}_bold.h
+done
 
-# UI fonts
-emit_hash_define UI_10_FONT_ID ./inter_10_regular.h ./inter_10_bold.h ./ui_symbols_10.h
-emit_hash_define UI_12_FONT_ID ./inter_12_regular.h ./inter_12_bold.h ./ui_symbols_10.h
-emit_hash_define SMALL_FONT_ID ./inter_8_regular.h
+# UI font ids the screens name: the same Noto Sans faces, with the UI symbols as fallback
+emit_hash_define UI_10_FONT_ID ./notosans_10_regular.h ./notosans_10_bold.h ./ui_symbols_10.h
+emit_hash_define UI_12_FONT_ID ./notosans_12_regular.h ./notosans_12_bold.h ./ui_symbols_10.h
+emit_hash_define SMALL_FONT_ID ./notosans_8_regular.h
 
 echo ""
 echo "// Font ID 0 is reserved as the \"not found\" sentinel."
 echo "// Guard against any hash accidentally producing 0."
 for id in \
-  LEXENDDECA_10_FONT_ID LEXENDDECA_12_FONT_ID LEXENDDECA_14_FONT_ID LEXENDDECA_16_FONT_ID \
+  NOTOSANS_10_FONT_ID NOTOSANS_12_FONT_ID NOTOSANS_14_FONT_ID NOTOSANS_16_FONT_ID \
   UI_10_FONT_ID UI_12_FONT_ID SMALL_FONT_ID; do
   echo "static_assert(${id} != 0, \"Font ID collision with sentinel\");"
 done

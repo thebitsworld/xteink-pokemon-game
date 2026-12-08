@@ -21,16 +21,34 @@ extern GfxRenderer renderer;
 #include <LibraryBuilder.h>
 #include <Logging.h>
 #include <SdCardFontSystem.h>
+#include <esp_heap_caps.h>
 #include <esp_rom_crc.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
 #include <algorithm>
+#include <cmath>
 #include <atomic>
 #include <cstring>
 #include <memory>
 #include <string>
 
+#include "BluetoothInput.h"
+#include "HalTiltSensor.h"
+#if defined(FREEINK_DEVICE_METALIO_PLUS) && FREEINK_DEVICE_METALIO_PLUS
+#include <BoardMetalioPlus.h>
+#include <MetalioPlusBoard.h>
+
+#include "activities/RenderLock.h"
+#include "platform/PlusBattery.h"
+#include "platform/PlusClean.h"
+#include "platform/PlusHeadset.h"
+#include "platform/PlusAudio.h"
+#include "platform/PlusBtUart.h"
+#include <driver/gpio.h>
+#include <esp_timer.h>
+#include "platform/PlusVcom.h"
+#endif
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "activities/boot_sleep/ImageFolderIndex.h"
@@ -928,6 +946,10 @@ ProcessResult handleCommand() {
   return ProcessResult::None;
 }
 
+KeyRequest lastKeyRequest;
+TapRequest lastTapRequest;
+SwipeRequest lastSwipeRequest;
+
 ProcessResult handleLine() {
   lineBuffer[lineBufferPos] = '\0';
   lineBufferPos = 0;
@@ -935,6 +957,285 @@ ProcessResult handleLine() {
   if (strcmp(lineBuffer, "CMD:SCREENSHOT") == 0) {
     return ProcessResult::ScreenshotRequested;
   }
+#if CROSSINK_SERIAL_INPUT
+  // Test builds: press a button from the host (scripts/dev/serial_input.py), so a screen can be walked and
+  // screenshotted without hands on the reader.
+  if (strncmp(lineBuffer, "CMD:KEY:", 8) == 0) {
+    const char* name = lineBuffer + 8;
+    const char* colon = strchr(name, ':');
+    const size_t length = colon ? static_cast<size_t>(colon - name) : strlen(name);
+    if (length == 0 || length >= sizeof(lastKeyRequest.button)) return ProcessResult::None;
+    memcpy(lastKeyRequest.button, name, length);
+    lastKeyRequest.button[length] = '\0';
+    lastKeyRequest.holdMs = colon ? static_cast<unsigned>(strtoul(colon + 1, nullptr, 10)) : 80;
+    return ProcessResult::KeyRequested;
+  }
+  if (strcmp(lineBuffer, "CMD:HEAP") == 0) {
+    // The heap as the radios see it: internal (8-bit and DMA-capable), PSRAM, and whether Bluetooth is up.
+    char heap[192];
+    snprintf(heap, sizeof(heap), "HEAP internal free %u largest %u min %u | dma free %u largest %u | psram free %u | bt %d\n",
+                  static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+                  static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+                  static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+                  static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL)),
+                  static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL)),
+                  static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)), bt::running() ? 1 : 0);
+    writeLine(heap);
+    return ProcessResult::None;
+  }
+#if defined(FREEINK_DEVICE_METALIO_PLUS) && FREEINK_DEVICE_METALIO_PLUS
+  if (strcmp(lineBuffer, "CMD:IMU") == 0) {
+    // xteink-pokemon: the accelerometer's board-frame sample (g), for calibrating its mount (HalTiltSensor).
+    char line[96];
+    if (!halTiltSensor.isAvailable()) {
+      writeLine("IMU none\n");
+      return ProcessResult::None;
+    }
+    halTiltSensor.wake();
+    float ax = 0, ay = 0, az = 0;
+    bool ok = false;
+    for (int i = 0; i < 20 && !ok; ++i) {
+      delay(15);
+      ok = halTiltSensor.debugSample(ax, ay, az);
+    }
+    snprintf(line, sizeof(line), ok ? "IMU ax %.2f ay %.2f az %.2f\n" : "IMU read failed\n", ax, ay, az);
+    writeLine(line);
+    return ProcessResult::None;
+  }
+  if (strncmp(lineBuffer, "CMD:BTHS", 8) == 0) {
+    // xteink-pokemon: Bluetooth headphones through the BH1098G (PlusHeadset), for trying the chip's mode 2 on a unit:
+    // "CMD:BTHS SCAN", "CMD:BTHS CONNECT <12 hex>", "CMD:BTHS SPEAKER", "CMD:BTHS PLAY" (AT+PP=1 again: it toggles),
+    // "CMD:BTHS" (status and the devices found).
+    // The chip's lines appear in the log as "[BTHS] < ..." in test builds.
+    const char* arg = lineBuffer + 8;
+    while (*arg == ' ') ++arg;
+    if (strcmp(arg, "SCAN") == 0) {
+      plus_headset::startScan();
+    } else if (strncmp(arg, "CONNECT ", 8) == 0) {
+      plus_headset::Device d;
+      snprintf(d.address, sizeof(d.address), "%s", arg + 8);
+      plus_headset::connect(d);
+    } else if (strcmp(arg, "SPEAKER") == 0) {
+      plus_headset::useSpeaker();
+    } else if (strcmp(arg, "PLAY") == 0) {
+      plus_headset::playToggle();
+    }
+    static const char* const kLinks[] = {"speaker", "switching", "scanning", "ready", "connecting", "connected", "failed"};
+    char line[160];
+    const plus_headset::Device cur = plus_headset::current();
+    snprintf(line, sizeof(line), "BTHS link %s headset %s %s round %d gaveup %d waiting %d\n",
+             kLinks[static_cast<int>(plus_headset::link())], cur.address[0] ? cur.address : "-", cur.name,
+             plus_headset::retryRound(), plus_headset::gaveUp() ? 1 : 0, plus_headset::waitingForSound() ? 1 : 0);
+    writeLine(line);
+    plus_headset::Device found[plus_headset::kMaxDevices];
+    const int n = plus_headset::devices(found, plus_headset::kMaxDevices);
+    for (int i = 0; i < n; ++i) {
+      snprintf(line, sizeof(line), "BTHS dev %s %s\n", found[i].address, found[i].name);
+      writeLine(line);
+    }
+    return ProcessResult::None;
+  }
+  if (strncmp(lineBuffer, "CMD:AUDIO", 9) == 0) {
+    // xteink-pokemon: "CMD:AUDIO TONE [ms]" plays a 440 Hz tone through what plusaudio drives now (speaker, Bluetooth
+    // headphones or USB-C earbuds) and reports whether it opened and what the I2S clock did; for the mode-2 bug.
+    const char* arg = lineBuffer + 9;
+    while (*arg == ' ') ++arg;
+    char line[224];
+    if (strncmp(arg, "TONE", 4) == 0) {
+      const char* rest = arg + 4;
+      const long ms = strtol(rest, nullptr, 10);
+      const uint32_t total = static_cast<uint32_t>(plusaudio::kRate) * static_cast<uint32_t>(ms > 0 ? ms : 2000) / 1000;
+      const unsigned long t0 = millis();
+      const bool opened = plusaudio::open();
+      size_t queued = 0;
+      bool drained = false;
+      if (opened) {
+        int16_t block[256];
+        uint32_t n = 0;
+        while (n < total) {
+          const size_t count = std::min<uint32_t>(256, total - n);
+          for (size_t i = 0; i < count; ++i) {
+            block[i] = static_cast<int16_t>(8000.0f * sinf(2.0f * 3.14159265f * 440.0f * (n + i) / plusaudio::kRate));
+          }
+          const size_t put = plusaudio::write(block, count, 500);
+          queued += put;
+          n += count;
+          if (put < count) break;
+        }
+        drained = plusaudio::playFinish(3000);
+      }
+      uint32_t rx = 0, tx = 0;
+      bool paced = false;
+      plusaudio::debugCounts(rx, tx, paced);
+      if (opened) plusaudio::close();
+      snprintf(line, sizeof(line), "AUDIO tone open %d queued %u drained %d rx_blocks %u tx_frames %u tx_paced %d hs %s %lu ms\n",
+               opened ? 1 : 0, static_cast<unsigned>(queued), drained ? 1 : 0,
+               static_cast<unsigned>(rx),
+               static_cast<unsigned>(tx), paced ? 1 : 0, plus_headset::connected() ? "connected" : "no",
+               static_cast<unsigned long>(millis() - t0));
+    } else if (strcmp(arg, "CHIPRESET") == 0) {
+      // "CMD:AUDIO CHIPRESET": power-cycle the Bluetooth/audio chip (the vendor's BT reset), for a chip whose UART went
+      // silent; the next audio open sets its mode again.
+      const bool ok = plusaudio::resetChipPower();
+      snprintf(line, sizeof(line), "AUDIO chip reset %s\n", ok ? "done" : "failed");
+    } else if (strcmp(arg, "CLOCK") == 0) {
+      // "CMD:AUDIO CLOCK": what PlusHeadset's clock watch sees now (plusaudio::clockRunning), to set beside PINS.
+      snprintf(line, sizeof(line), "AUDIO clock %s (open %d)\n", plusaudio::clockRunning() ? "running" : "none",
+               plusaudio::isOpen() ? 1 : 0);
+    } else if (strcmp(arg, "PINS") == 0) {
+      // Whether the audio chip drives the I2S clock at all now: edges on BCLK (GPIO42) and WS (GPIO43) over ~20 ms,
+      // read as plain inputs while plusaudio is closed.
+      if (plusaudio::isOpen()) {
+        snprintf(line, sizeof(line), "AUDIO pins: plusaudio is open\n");
+      } else {
+        gpio_reset_pin(GPIO_NUM_42);
+        gpio_reset_pin(GPIO_NUM_43);
+        gpio_set_direction(GPIO_NUM_42, GPIO_MODE_INPUT);
+        gpio_set_direction(GPIO_NUM_43, GPIO_MODE_INPUT);
+        gpio_set_pull_mode(GPIO_NUM_42, GPIO_FLOATING);
+        gpio_set_pull_mode(GPIO_NUM_43, GPIO_FLOATING);
+        int lastB = gpio_get_level(GPIO_NUM_42), lastW = gpio_get_level(GPIO_NUM_43);
+        unsigned edgesB = 0, edgesW = 0, highB = 0, samples = 0;
+        const int64_t until = esp_timer_get_time() + 20000;
+        while (esp_timer_get_time() < until) {
+          const int b = gpio_get_level(GPIO_NUM_42), w = gpio_get_level(GPIO_NUM_43);
+          edgesB += b != lastB;
+          edgesW += w != lastW;
+          highB += b;
+          lastB = b;
+          lastW = w;
+          ++samples;
+        }
+        // Driven or floating: with the ESP's pull-down on, an undriven pin falls low.
+        gpio_set_pull_mode(GPIO_NUM_42, GPIO_PULLDOWN_ONLY);
+        gpio_set_pull_mode(GPIO_NUM_43, GPIO_PULLDOWN_ONLY);
+        delayMicroseconds(200);
+        const int pdB = gpio_get_level(GPIO_NUM_42), pdW = gpio_get_level(GPIO_NUM_43);
+        gpio_set_pull_mode(GPIO_NUM_42, GPIO_FLOATING);
+        gpio_set_pull_mode(GPIO_NUM_43, GPIO_FLOATING);
+        snprintf(line, sizeof(line),
+                 "AUDIO pins mode %d hs %s: bclk edges %u (high %u of %u) ws edges %u in 20 ms; pulled down: bclk %d ws %d\n",
+                 bt_uart::CurrentMode(), plus_headset::connected() ? "connected" : "no", edgesB, highB, samples,
+                 edgesW, pdB, pdW);
+      }
+    } else {
+      snprintf(line, sizeof(line), "AUDIO usage: CMD:AUDIO TONE [ms] | CHIPRESET | PINS | CLOCK\n");
+    }
+    writeLine(line);
+    return ProcessResult::None;
+  }
+  if (strcmp(lineBuffer, "CMD:BOARD") == 0) {
+    // The Plus's board report (plus_bringup::boardLines): the TPS65185's factory VCOM, the VCOM in use and its source
+    // (ble_chip / nvs_key / tps / fallback), the charger and the gauge; then the BLE chip's panel record.
+    plus_bringup::boardLines([](const char* line) {
+      writeLine("BOARD ");
+      writeLine(line);
+      writeLine("\n");
+    });
+    plus_vcom::reportLines([](const char* line) {
+      writeLine("BOARD ");
+      writeLine(line);
+      writeLine("\n");
+    });
+    // The gauge's and the charger's registers as the battery page reads them (read-only).
+    plus_battery::reportLines([](const char* line) {
+      writeLine("BOARD ");
+      writeLine(line);
+      writeLine("\n");
+    });
+    return ProcessResult::None;
+  }
+  // xteink-pokemon: TPS65185 kick-back measurement, N runs (default 5). Prints each run and the spread; applies nothing.
+  if (strncmp(lineBuffer, "CMD:VCOMMEASURE", 15) == 0) {
+    int runs = lineBuffer[15] == ':' ? atoi(lineBuffer + 16) : 5;
+    if (runs < 1) runs = 1;
+    if (runs > 20) runs = 20;
+    RenderLock lock;  // no page push in between: the measurement holds the rails and scans null frames
+    namespace plus = freeink::metalio_plus;
+    int okRuns = 0;
+    uint32_t sum = 0;
+    uint16_t lo = 0xFFFF, hi = 0;
+    char line[200];
+    for (int i = 0; i < runs; ++i) {
+      plus::KickbackRun r;
+      plus::measureVcomKickback(r);
+      snprintf(line, sizeof(line),
+               "KICKBACK run=%d ok=%d mv=%u vcom1=0x%02X vcom2=0x%02X int1=0x%02X frames=%u temp=%d%s %s\n", i + 1,
+               r.ok ? 1 : 0, static_cast<unsigned>(r.mv), r.vcom1, r.vcom2, r.int1, static_cast<unsigned>(r.frames),
+               r.tempC, r.tempRead ? "C" : "?", r.error ? r.error : "");
+      writeLine(line);
+      if (r.ok) {
+        ++okRuns;
+        sum += r.mv;
+        if (r.mv < lo) lo = r.mv;
+        if (r.mv > hi) hi = r.mv;
+      }
+      delay(300);
+    }
+    snprintf(line, sizeof(line), "KICKBACK done ok=%d/%d mean=%u min=%u max=%u spread=%u vcom_in_use=%u source=%s\n", okRuns,
+             runs, okRuns ? static_cast<unsigned>(sum / okRuns) : 0u, okRuns ? lo : 0u, okRuns ? hi : 0u,
+             okRuns ? static_cast<unsigned>(hi - lo) : 0u, static_cast<unsigned>(plus::vcomMv()),
+             plus::vcomSourceName(plus::vcomSource()));
+    writeLine(line);
+    return ProcessResult::None;
+  }
+  // VCOM for trying by eye: CMD:VCOM:<mV> (1200-3000, RAM only, from the next panel power-up); CMD:VCOM:0 = back to
+  // the chosen source after a restart only (setVcomMvCommand has no undo), so restart to leave.
+  if (strncmp(lineBuffer, "CMD:VCOM:", 9) == 0) {
+    const int mv = atoi(lineBuffer + 9);
+    char line[96];
+    if (mv >= 1200 && mv <= 3000) {
+      freeink::metalio_plus::setVcomMvCommand(static_cast<uint16_t>(mv));
+      snprintf(line, sizeof(line), "VCOM set mv=%u source=command (until restart)\n",
+               static_cast<unsigned>(freeink::metalio_plus::vcomMv()));
+    } else {
+      snprintf(line, sizeof(line), "VCOM refused: %d (1200-3000)\n", mv);
+    }
+    writeLine(line);
+    return ProcessResult::None;
+  }
+  // Automatic clean pass: CMD:CLEAN prints it, CMD:CLEAN:<budget>,<big> (per-mille, 0 = off) changes it until restart.
+  if (strncmp(lineBuffer, "CMD:CLEAN", 9) == 0) {
+    if (lineBuffer[9] == ':') {
+      char* end = nullptr;
+      const long budget = strtol(lineBuffer + 10, &end, 10);
+      const long big = end && *end == ',' ? strtol(end + 1, nullptr, 10) : 0;
+      plus_clean::setThresholds(static_cast<uint16_t>(budget < 0 ? 0 : budget > 60000 ? 60000 : budget),
+                                static_cast<uint16_t>(big < 0 ? 0 : big > 60000 ? 60000 : big));
+    }
+    uint32_t weight, dirt, cleans;
+    uint16_t budget, big;
+    plus_clean::status(weight, dirt, cleans, budget, big);
+    int8_t tempC = 0;
+    const bool tempRead = freeink::metalio_plus::panelTemperatureC(tempC);
+    char line[160];
+    snprintf(line, sizeof(line), "CLEAN budget=%u big=%u last_weight=%u dirt=%u auto_cleans=%u panel_temp=%d%s\n",
+             static_cast<unsigned>(budget), static_cast<unsigned>(big), static_cast<unsigned>(weight),
+             static_cast<unsigned>(dirt), static_cast<unsigned>(cleans), tempC, tempRead ? "C" : "?");
+    writeLine(line);
+    return ProcessResult::None;
+  }
+#endif
+  if (strncmp(lineBuffer, "CMD:TAP:", 8) == 0) {
+    char* end = nullptr;
+    lastTapRequest.x = static_cast<int>(strtol(lineBuffer + 8, &end, 10));
+    if (!end || *end != ',') return ProcessResult::None;
+    lastTapRequest.y = static_cast<int>(strtol(end + 1, nullptr, 10));
+    return ProcessResult::TapRequested;
+  }
+  if (strncmp(lineBuffer, "CMD:SWIPE:", 10) == 0) {
+    int v[4] = {};
+    const char* p = lineBuffer + 10;
+    for (int i = 0; i < 4; ++i) {
+      char* end = nullptr;
+      v[i] = static_cast<int>(strtol(p, &end, 10));
+      if (!end || end == p || (i < 3 && *end != ',')) return ProcessResult::None;
+      p = end + 1;
+    }
+    lastSwipeRequest = {v[0], v[1], v[2], v[3]};
+    return ProcessResult::SwipeRequested;
+  }
+#endif
   return ProcessResult::None;
 }
 
@@ -1085,5 +1386,9 @@ ProcessResult process(bool allowed) {
 
   return ProcessResult::None;
 }
+
+const KeyRequest& keyRequest() { return lastKeyRequest; }
+const TapRequest& tapRequest() { return lastTapRequest; }
+const SwipeRequest& swipeRequest() { return lastSwipeRequest; }
 
 }  // namespace UsbSerialFileTransfer

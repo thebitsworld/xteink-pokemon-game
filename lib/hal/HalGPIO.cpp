@@ -12,12 +12,16 @@
 
 #include "InputWake.h"
 
-#if FREEINK_MCU_S3
+#if FREEINK_MCU_S3 || FREEINK_MCU_S31
 #include <soc/usb_serial_jtag_reg.h>
 #endif
 
 #if FREEINK_DEVICE_X4PRO && !ARDUINO_USB_MODE
 extern "C" bool tud_mounted(void);
+#endif
+
+#if FREEINK_DEVICE_METALIO_PLUS
+#include <PlusBatteryLogic.h>  // xteink-pokemon: charger/gauge decoding for isUsbConnected()
 #endif
 
 // Global HalGPIO instance
@@ -191,6 +195,16 @@ bool HalGPIO::hasToggleSwitch() const { return inputMgr.hasToggleSwitch(); }
 bool HalGPIO::isToggleSwitchOn() const { return inputMgr.isToggleSwitchOn(); }
 
 void HalGPIO::update() {
+#if CROSSINK_SERIAL_INPUT && CROSSINK_APP_CAP_TOUCH
+  injectedSwipeNow = injectedSwipePending;
+  injectedSwipePending = false;
+  if (injectedTapPhase != 0) {
+    injectedTapPhase = injectedTapPhase == 1 ? 2 : 0;
+  } else if (injectedTapPending) {
+    injectedTapPending = false;
+    injectedTapPhase = 1;
+  }
+#endif
   if (InputWake::capturing()) {
 #if CROSSINK_APP_CAP_TOUCH
     // Touch remains owned by the main thread. Physical buttons come from the
@@ -300,13 +314,55 @@ bool HalGPIO::wasHomeKeyTapped() const { return inputMgr.wasHomeKeyTapped(); }
 
 bool HalGPIO::wasHomeKeyLongPressed() const { return inputMgr.wasHomeKeyLongPressed(); }
 
-bool HalGPIO::wasTouchTap(float& nx, float& ny) const { return inputMgr.wasTouchTap(nx, ny); }
+#if FREEINK_DEVICE_METALIO_PLUS
+uint8_t HalGPIO::plusCoverKeys() const { return inputMgr.coverKeyMask(); }
+#endif
 
-bool HalGPIO::wasTouchDown(float& nx, float& ny) const { return inputMgr.wasTouchPressedAt(nx, ny); }
+#if CROSSINK_SERIAL_INPUT
+#define INJECTED_TAP_AT(phase)  \
+  if (injectedTapPhase == (phase)) { \
+    nx = injectedTapX;              \
+    ny = injectedTapY;              \
+    return true;                    \
+  }
+void HalGPIO::injectTouchTap(const float nx, const float ny) {
+  injectedTapX = nx;
+  injectedTapY = ny;
+  injectedTapPending = true;
+}
+void HalGPIO::injectTouchSwipe(const float nxStart, const float nyStart, const float nxEnd, const float nyEnd) {
+  injectedSwipe[0] = nxStart;
+  injectedSwipe[1] = nyStart;
+  injectedSwipe[2] = nxEnd;
+  injectedSwipe[3] = nyEnd;
+  injectedSwipePending = true;
+}
+#else
+#define INJECTED_TAP_AT(phase)
+#endif
 
-bool HalGPIO::wasTouchReleased() const { return inputMgr.wasTouchReleased(); }
+bool HalGPIO::wasTouchTap(float& nx, float& ny) const {
+  INJECTED_TAP_AT(2)
+  return inputMgr.wasTouchTap(nx, ny);
+}
+
+bool HalGPIO::wasTouchDown(float& nx, float& ny) const {
+  INJECTED_TAP_AT(1)
+  return inputMgr.wasTouchPressedAt(nx, ny);
+}
+
+bool HalGPIO::wasTouchReleased() const {
+#if CROSSINK_SERIAL_INPUT
+  if (injectedTapPhase == 2 || injectedSwipeNow) return true;
+#endif
+  return inputMgr.wasTouchReleased();
+}
 
 bool HalGPIO::isTouchTapCandidate(float& nx, float& ny, unsigned long& heldMs) const {
+#if CROSSINK_SERIAL_INPUT
+  if (injectedTapPhase == 1) heldMs = 50;
+#endif
+  INJECTED_TAP_AT(1)
   return inputMgr.isTouchTapCandidate(nx, ny, heldMs);
 }
 
@@ -314,15 +370,38 @@ bool HalGPIO::wasTouchLongPress(float& nx, float& ny) const { return inputMgr.wa
 
 void HalGPIO::suppressTouchContact() { inputMgr.suppressTouchContact(); }
 
-bool HalGPIO::isTouchHeldAt(float& nx, float& ny) const { return inputMgr.isTouchHeldAt(nx, ny); }
+bool HalGPIO::isTouchHeldAt(float& nx, float& ny) const {
+  INJECTED_TAP_AT(1)
+  return inputMgr.isTouchHeldAt(nx, ny);
+}
 
-unsigned long HalGPIO::lastTouchHeldMs() const { return inputMgr.lastTouchHeldMs(); }
+unsigned long HalGPIO::lastTouchHeldMs() const {
+#if CROSSINK_SERIAL_INPUT
+  if (injectedTapPhase == 2) return 50;
+#endif
+  return inputMgr.lastTouchHeldMs();
+}
 
 bool HalGPIO::wasSwipe(float& nxStart, float& nyStart, float& nxEnd, float& nyEnd) const {
+#if CROSSINK_SERIAL_INPUT
+  if (injectedSwipeNow) {
+    nxStart = injectedSwipe[0];
+    nyStart = injectedSwipe[1];
+    nxEnd = injectedSwipe[2];
+    nyEnd = injectedSwipe[3];
+    return true;
+  }
+#endif
   return inputMgr.wasSwipe(nxStart, nyStart, nxEnd, nyEnd);
 }
 
-bool HalGPIO::wasTouchActivity() const { return inputMgr.wasTouchActivity(); }
+bool HalGPIO::wasTouchActivity() const {
+#if CROSSINK_SERIAL_INPUT
+  if (injectedTapPhase != 0 || injectedSwipeNow) return true;
+#endif
+  return inputMgr.wasTouchActivity();
+}
+#undef INJECTED_TAP_AT
 #endif
 
 void HalGPIO::setSharedConfirmPowerShortPressEmitsPower(const bool enabled) {
@@ -371,7 +450,7 @@ bool HalGPIO::verifyPowerButtonWakeup(const bool shortPressWakes, const uint16_t
   return true;
 }
 
-#if FREEINK_MCU_S3
+#if FREEINK_MCU_S3 || FREEINK_MCU_S31  // xteink-pokemon: S31 (Metalio Plus) too
 // USB host presence via the USB-Serial-JTAG peripheral's SOF frame counter: a
 // connected host clocks 1 kHz start-of-frame packets, so the counter advancing
 // between polls means a data-capable host is attached. Held for a short window
@@ -420,7 +499,39 @@ bool HalGPIO::isUsbConnected() const {
   if (BoardConfig::ACTIVE.usbDetect >= 0) {
     return digitalRead(BoardConfig::ACTIVE.usbDetect) == HIGH;
   }
-#if FREEINK_MCU_S3
+#if FREEINK_DEVICE_METALIO_PLUS
+  // xteink-pokemon: the Plus charger (CX25601N) reports VBUS directly; sampled at most every 500 ms because
+  // it shares the one I2C bus. A failed read keeps the last answer. VBUS_STAT reads 0 with a cable in once the
+  // charger's D+/D- detection is off (the vendor firmware turns it off; seen here in USB Drive), so while it reads
+  // no input the gauge's charge current also counts, read at most every 5 s (PlusBatteryLogic.h externalPower).
+  // Read-only: no register of either chip is written.
+  {
+    namespace plus = freeink::metalio_plus;
+    static bool sampled = false, vbus = false;
+    static bool gaugeSampled = false, gaugeIn = false;
+    static unsigned long lastMs = 0, lastGaugeMs = 0;
+    const unsigned long now = millis();
+    if (!sampled || now - lastMs >= 500) {
+      uint8_t status = 0;
+      if (plus::readRegister8(plus_battery::CHARGER_ADDR, plus_battery::CHARGER_STATUS1, status)) {
+        vbus = plus_battery::cableFromStatus1(status);  // VBUS_STAT, or a charge phase (a full cell on a cable)
+        sampled = true;
+      }
+      lastMs = now;
+    }
+    if (sampled && vbus) gaugeSampled = false;  // read the gauge afresh once VBUS_STAT reads no input
+    if (sampled && !vbus && (!gaugeSampled || now - lastGaugeMs >= 5000)) {
+      uint8_t c[2] = {};
+      if (plus::readRegisters(plus_battery::GAUGE_ADDR, plus_battery::BQ_CURRENT, c, 2)) {
+        gaugeIn = static_cast<int16_t>(c[0] | (c[1] << 8)) > plus_battery::CURRENT_DEADBAND_MA;
+        gaugeSampled = true;
+      }
+      lastGaugeMs = now;
+    }
+    if (sampled) return vbus || (gaugeSampled && gaugeIn);
+  }
+#endif
+#if FREEINK_MCU_S3 || FREEINK_MCU_S31
 #if !FREEINK_DEVICE_PICCO
   // Native-USB host traffic is cheap to sample; charging is the fallback for
   // power-only adapters on boards without input-rail telemetry.
@@ -456,7 +567,8 @@ bool HalGPIO::coldBootImpliesPowerButton() const {
   // a no-USB POWERON can be trusted as a power-button boot. Unknown/future
   // topologies must continue booting instead of risking an immediate sleep
   // after flashing or when charge detection is unavailable.
-  return isXteinkDevice() || BoardConfig::isPaperMono() || BoardConfig::isSticky();
+  // xteink-pokemon: the Metalio Plus powers off when asleep and only its Power key turns it back on.
+  return isXteinkDevice() || BoardConfig::isPaperMono() || BoardConfig::isSticky() || BoardConfig::isMetalioPlus();
 }
 
 HalGPIO::WakeupReason HalGPIO::getWakeupReason() const {

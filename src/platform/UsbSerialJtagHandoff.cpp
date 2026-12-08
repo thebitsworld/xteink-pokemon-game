@@ -4,7 +4,15 @@
 #include <sdkconfig.h>
 #endif
 
-#if defined(ARDUINO_ARCH_ESP32) && CONFIG_IDF_TARGET_ESP32S3 && FREEINK_CAP_USB_MSC
+#if defined(ARDUINO_ARCH_ESP32) && FREEINK_DEVICE_METALIO_PLUS && FREEINK_CAP_USB_MSC
+
+// xteink-pokemon: the Plus has its own PHYs for the serial port and the OTG controller, joined to the cable by
+// ANA_SW; the switch goes back and the reader restarts through the RTC watchdog (lib/hal/PlusUsbRoute.h).
+#include <PlusUsbRoute.h>
+
+void handoffUsbOtgToSerialJtag() { plusUsbRouteToSerialAndRestart(); }
+
+#elif defined(ARDUINO_ARCH_ESP32) && CONFIG_IDF_TARGET_ESP32S3 && FREEINK_CAP_USB_MSC
 
 #include <Arduino.h>
 #include <esp_err.h>

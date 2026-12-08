@@ -16,12 +16,41 @@ that have the matching hardware:
 | ----- | ---------------- |
 | **Home Button** | Xteink X4 Pro (it has a Home key) |
 | **Power Button** | All devices |
-| **Front Buttons** | Button devices (Xteink X3 and X4) |
-| **Side Buttons** | All devices |
+| **Front Buttons** | Button devices (Xteink X3, X4 and X4 Classic) |
+| **Side Buttons** | All devices; on the Metalio E-INK4 Plus it also holds the front touch keys and vibration |
 | **Quick Actions** | All devices |
-| **Taps & Gestures** | Touchscreen devices (Sticky and X4 Pro) |
-| **Tilt Page Turn**, **Tilt Direction** | Devices with a tilt sensor (X3 and Sticky) |
-| **Menu navigation** | Button devices |
+| **Taps & Gestures** | Touchscreen devices (X4 Pro and Metalio E-INK4 Plus) |
+| **Tilt & rotation**: **Tilt Page Turn**, **Tilt Direction**, **Tilt Sensitivity**, **Tilt: Next Page Only**; **Auto-rotate in a book** on the Plus | Devices with a tilt sensor (X3, X4 Classic and Metalio E-INK4 Plus) |
+| **AI key opens the assistant** | Metalio E-INK4 Plus |
+| **Menu Navigation** | Button devices |
+
+## AI Key (Metalio E-INK4 Plus)
+
+With **AI key opens the assistant** on (the default), the Plus's AI key opens
+the voice assistant from any screen; in a book the assistant gets the page you
+are on.
+
+## Bluetooth Remotes
+
+Pair a page turner, keyboard or gamepad in **Settings > Connections >
+Remotes & controllers**. The page turners Free 2, Free2-R, Free3, Free3-R,
+Smart 1-E and BOOX Keypage work by name, without learning their buttons. For
+others, the reader learns which button does what; besides the direction, select
+and back controls, a learned button can toggle the frontlight, Quick Lock (and
+unlock), refresh the screen or take a screenshot.
+
+## Moving Through Lists (Button Devices)
+
+Outside the reader, the buttons work the same way on every tab and list:
+
+- **Left/Right** switch between the tabs (Today, Library, Pokemon, Apps, Settings).
+- **Up/Down** move one item at a time. Every list wraps around: **Down** on the
+  last item goes back to the first, and **Up** on the first item goes to the last.
+  In the Library, the filter chips at the top are part of that loop.
+- **Holding a side button** for about half a second in the Library or Apps turns
+  a whole page forward or back. Hold it longer to keep turning, one page every
+  0.8 seconds. Past the last page you are back on the first.
+- **Confirm** opens the selected item and **Back** goes up one level.
 
 ## Settings Menu Layout
 
@@ -36,12 +65,18 @@ X4 Pro only. See [Home Button (X4 Pro)](#home-button-x4-pro) below.
 - **Power + Up Combo** action
 - **Quick-return from Footnotes** (appears only after you assign **Footnotes** to a button)
 
+When **Sleep opens Desk** is on (Settings > Apps & features > Desk Settings), Desk sets
+both Power actions itself and the short- and long-press rows are hidden.
+
 ### Front Buttons
 
 - **Remap Buttons**
 - **Remap Buttons (Reader)**
 - **Orientation Aware** (**No**, **Nav Buttons**, or **All Buttons**)
-- **Long-press** behavior (in the reader only): **Off**, **Chapter Skip**, **Change Font Size**, or **Orientation Change**
+- **Long-press Left** and **Long-press Right** (in the reader only): what holding
+  the front Left or Right button does. Both start as **Ignore**; they offer the
+  same choices as the [side buttons](#side-button-actions), such as chapter
+  skips, font-size changes or page rotation.
 - **Long-press Back** action (in the reader only)
 - **Long-press Menu** action (in the reader only)
 
@@ -52,15 +87,27 @@ X4 Pro only. See [Home Button (X4 Pro)](#home-button-x4-pro) below.
 
 ### Side Buttons
 
+- **Side keys in a book** (Metalio E-INK4 Plus): **Turn pages** (default) or
+  **Volume**. With **Volume**, the side keys set the speaker volume in a book and
+  the page-turn rows below are not used there.
 - **Orientation Aware**
-- **Up + Down Combo** (X4 and touchscreen devices except EEGO)
+- **Up + Down Combo** (X4 Classic and touchscreen devices)
 - **Left/Up** short-press and long-press actions
 - **Right/Down** short-press and long-press actions
+- **Front key, left** and **Front key, right** (Metalio E-INK4 Plus): a
+  **Short-press** and a **Long-press** action for each of the two touch keys
+  below the screen. See [Front Touch Keys](#front-touch-keys-metalio-e-ink4-plus).
+- **Vibrate on touch** (Metalio E-INK4 Plus): **Off**, **Weak** (default),
+  **Medium** or **Strong**. The reader buzzes briefly when you touch the screen
+  or a front key.
 
 ### Taps & Gestures
 
 - Next Page
 - Previous Page
+- Long-press Text: what holding a word does - **Look Up**, **Clip**, or
+  **Ask** (default; shows the selection toolbar with look up, highlight and,
+  where available, Ask AI)
 - Pinch to Resize Font (on supported multi-touch devices)
 - Two-finger Screen Rotation (on supported multi-touch devices)
 - Tap to Hide Status Bar
@@ -137,7 +184,7 @@ and move them together in that direction. **Not Set** leaves a direction
 unused (this is the default for all four).
 
 Each action can be assigned to only one direction. If you give an action to a
-new direction, CrossInk clears it from the old one.
+new direction, Inkdex clears it from the old one.
 
 Available actions depend on the device and the book:
 
@@ -261,17 +308,37 @@ works.
 
 ## Up + Down Shortcut
 
-On the Xteink X4 and on touchscreen devices other than EEGO, **Settings >
-Controls > Side Buttons > Up + Down Combo** runs an action when you press both side buttons
-together. It is off by default. On a touchscreen device, if you have turned the
-reader touchscreen off, this combo does something else instead: it opens a menu
-so you can always turn the touchscreen back on.
+On the Xteink X4 Classic and on touchscreen devices (X4 Pro, Metalio E-INK4
+Plus), **Settings > Controls > Side Buttons > Up + Down Combo** runs an action
+when you press both side buttons together. It is off by default. On a
+touchscreen device, if you have turned the reader touchscreen off, this combo
+does something else instead: it opens a menu so you can always turn the
+touchscreen back on.
 
-On **EEGO**, Up + Down is reserved for the device's hardware reset. It is not
-offered as a shortcut or Quick Actions trigger, on the device or in web settings.
-Previously saved Up + Down assignments do not run. If you disable the
-touchscreen, restarting the EEGO re-enables it automatically. This reboot
-recovery behavior applies only to EEGO.
+## Front Touch Keys (Metalio E-INK4 Plus)
+
+The Plus has two touch keys below the screen. Give each a **Short-press** (tap)
+and a **Long-press** (hold) action in **Settings > Controls > Side Buttons**,
+under **Front key, left** and **Front key, right**. They take the same actions
+as the Power button. By default:
+
+- Left key: tap = **Previous Page**, hold = **Back/Home**
+- Right key: tap = **Next Page**, hold = **Toggle Frontlight**
+
+Page turns work in a book and in lists outside it.
+
+## Tilt Page Turn and Auto-rotate
+
+On readers with a motion sensor (X3, X4 Classic and Metalio E-INK4 Plus), turn
+**Tilt Page Turn** on in **Settings > Controls > Tilt & rotation** to turn pages by tilting the
+reader. **Tilt Direction** picks the motion (**Left-Right**, **Right-Left**,
+**Forward-Back** or **Back-Forward**), **Tilt Sensitivity** how far you tilt
+(**Low**, **Normal** or **High**), and **Tilt: Next Page Only** stops tilts from
+going back a page. **Tilt Page Turn** can also go on a shortcut or in Quick
+Actions.
+
+On the Metalio E-INK4 Plus, **Auto-rotate in a book** (off by default) turns
+the book to the way you hold the reader, and Desk's main page too.
 
 ## Home Button (X4 Pro)
 
@@ -296,8 +363,10 @@ A shortcut can only belong to one thing. Choosing a trigger for Quick Actions
 replaces whatever that button press did before. The available triggers are
 short- or long-press Power, **Power + Up Combo**, **Up + Down Combo**, each
 side-button short or long press, and on X4 Pro, **Tap Home**, **Long-Press
-Home**, or **Double Tap Home**. Button devices can also use **Long-press Back**
-and **Long-press Menu**. EEGO does not offer **Up + Down Combo** as a trigger.
+Home**, or **Double Tap Home**. Button devices can also use **Long-press Back**,
+**Long-press Menu**, and a long press of the front **Left** or **Right**
+button. **Up + Down Combo** is offered on the X4 Classic and touchscreen
+devices.
 
 ## Quick Lock
 
@@ -320,7 +389,7 @@ pause while Quick Lock is active.
 
 When a shortcut is mapped to **Footnotes**, it opens the page-reference selector
 (or a list fallback) while reading. If the current page has only one footnote,
-CrossInk opens that referenced page directly.
+Inkdex opens that referenced page directly.
 
 The **Quick-return from Footnotes** setting controls whether the Power button
 acts like Back after opening a footnote page. It appears under **Settings >

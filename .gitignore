@@ -59,3 +59,7 @@ lib/ScalableFont/*.generated.h
 
 # Native simulator device identity (outside its SD root)
 .crossink-device-secret
+
+# Web flasher firmware copied in by .github/workflows/pages.yml
+site/firmware/
+site/fonts/

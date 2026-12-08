@@ -48,7 +48,7 @@ namespace {
 TouchActionButtons::Layout bottomActionLayout(const Rect& screen, const ThemeMetrics& metrics,
                                               const uint8_t buttonCount) {
   const int totalHeight =
-      TouchActionButtons::kDefaultHeight * buttonCount + TouchActionButtons::kDefaultGap * (buttonCount - 1);
+      TouchActionButtons::defaultHeight() * buttonCount + TouchActionButtons::defaultGap() * (buttonCount - 1);
   const Rect container{screen.x + metrics.contentSidePadding,
                        screen.y + screen.height - metrics.verticalSpacing - totalHeight,
                        std::max(1, screen.width - metrics.contentSidePadding * 2), totalHeight};
@@ -595,7 +595,7 @@ void KOReaderSyncActivity::finishComparison(const KOReaderSyncClient::Error resu
   requestUpdate(true);
 }
 
-void KOReaderSyncActivity::performUpload() {
+void KOReaderSyncActivity::performUpload(const bool explicitChoice) {
   if (!localProgress.valid || localPositionUnavailable) {
     LOG_ERR("KOSync", "Refusing to upload without a validated saved position");
     RenderLock lock(*this);
@@ -683,7 +683,7 @@ void KOReaderSyncActivity::performUpload() {
     // (consistent with the release-before-sync pattern in performSync); nothing below needs it.
     epub.reset();
 
-    result = KOReaderSyncClient::updateProgress(progress);
+    result = explicitChoice ? KOReaderSyncClient::setProgress(progress) : KOReaderSyncClient::updateProgress(progress);
   }  // Destroy all payload strings before stats/clipping work below.
   preparedMetadata.reset();
 
@@ -989,6 +989,18 @@ void KOReaderSyncActivity::render(RenderLock&&) {
                 : screen.y + screen.height / 2 - 40;
   const Rect textArea{screen.x + metrics.contentSidePadding, screen.y, screen.width - metrics.contentSidePadding * 2,
                       screen.height};
+  // xteink-pokemon: the book's sync id and its matching method at the foot of the result screens, so two readers that
+  // do not find each other's position can be compared (owner's report 2026-12-06: the Plus uploaded where the X4 Pro
+  // had a position for the same book, both on binary matching).
+  if (!folderSync && !documentHash.empty() &&
+      (state == UPLOAD_COMPLETE || state == SYNC_COMPLETE || state == SYNC_FAILED)) {
+    const std::string idLine = std::string("ID ") + matchMethodName(primaryMatchMethod) + " " + documentHash;
+    const int lineH = renderer.getLineHeight(SMALL_FONT_ID);
+    const int bottom = screen.y + screen.height - (mappedInput.hasTouchHardware() ? 0 : metrics.buttonHintsHeight);
+    const std::string shown = renderer.truncatedText(SMALL_FONT_ID, idLine.c_str(), textArea.width);
+    const int x = textArea.x + (textArea.width - renderer.getTextWidth(SMALL_FONT_ID, shown.c_str())) / 2;
+    renderer.drawText(SMALL_FONT_ID, x, bottom - lineH - metrics.verticalSpacing, shown.c_str());
+  }
   if (state == NO_CREDENTIALS) {
     top += UITheme::drawCenteredWrappedText(renderer, textArea, UI_10_FONT_ID, top, tr(STR_NO_CREDENTIALS_MSG), 2, true,
                                             EpdFontFamily::BOLD, 4) +
@@ -1186,7 +1198,7 @@ void KOReaderSyncActivity::loop() {
         saveProgressAndReturn(remotePosition);
       } else if (selectedOption == 1) {
         if (localProgress.valid)
-          performUpload();
+          performUpload(true);
         else
           returnToSource();
       } else if (selectedOption == 2) {

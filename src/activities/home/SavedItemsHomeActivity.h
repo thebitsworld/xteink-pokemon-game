@@ -53,4 +53,13 @@ class SavedItemsHomeActivity final : public Activity {
   void openClippingList(const SavedBookEntry& entry);
   void showSavedKindMenu(int bookIndex);
   void showSavedBookActionMenu(int bookIndex, bool ignoreInitialConfirmRelease);
+
+  // xteink-pokemon (PLAN 29): two rows after the books - "Export all to /notes" and "Import Kindle clippings".
+  static constexpr int ACTION_ROW_COUNT = 2;
+  int rowCount() const { return static_cast<int>(books.size()) + ACTION_ROW_COUNT; }
+  void activateRow(int row);
+  void exportAllNotes();
+  void chooseKindleImport();
+  void importKindle(const std::string& path);
+  void showResult(const char* message, const char* detail = nullptr);
 };

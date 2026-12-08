@@ -52,7 +52,7 @@ Rect touchStepLabelRect(const Rect& screen, const int index, const int top) {
 TouchActionButtons::Layout touchActionLayout(const Rect& screen) {
   constexpr int sideMargin = 24;
   constexpr int bottomMargin = 12;
-  constexpr int totalHeight = TouchActionButtons::kDefaultHeight * 2 + TouchActionButtons::kDefaultGap;
+  const int totalHeight = TouchActionButtons::defaultHeight() * 2 + TouchActionButtons::defaultGap();
   return TouchActionButtons::vertical(Rect{screen.x + sideMargin, screen.y + screen.height - bottomMargin - totalHeight,
                                            std::max(1, screen.width - sideMargin * 2), totalHeight},
                                       2);
@@ -64,11 +64,11 @@ bool contains(const Rect& rect, const int x, const int y) {
 
 void formatCompactSeconds(const int seconds, char* buf, const size_t len) {
   if (seconds < 60) {
-    snprintf(buf, len, "%ds", seconds);
+    snprintf(buf, len, tr(STR_DURATION_SHORT_SECONDS), seconds);
   } else if (seconds % 60 == 0) {
-    snprintf(buf, len, "%dm", seconds / 60);
+    snprintf(buf, len, tr(STR_DURATION_SHORT_MINUTES), seconds / 60);
   } else {
-    snprintf(buf, len, "%dm %ds", seconds / 60, seconds % 60);
+    snprintf(buf, len, tr(STR_DURATION_SHORT_MINUTES_SECONDS), seconds / 60, seconds % 60);
   }
 }
 }  // namespace

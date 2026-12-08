@@ -22,7 +22,11 @@ struct Rect;
 class FrontlightPanelActivity final : public Activity {
   // The sun toggle, two sliders, and four -/+ targets need seven interaction
   // slots. Keep small headroom for the panel's fixed controls.
-  using UiApp = freeink::ui::FreeInkApp<20, 7>;
+  // Handlers: one per ACTION_* id (1..9). FreeInkApp drops handlers past its capacity without a word: at 7 the
+  // speaker volume's slider and -/+ (ids 8, 9) did nothing. Interactions: 6 quick actions, the light toggle, the
+  // close handle and three -/+/slider rows; with an audiobook open (Metalio Plus) its title line and five buttons
+  // (handler id 10).
+  using UiApp = freeink::ui::FreeInkApp<32, 12>;
 
   ButtonNavigator buttonNavigator;
 
@@ -32,6 +36,8 @@ class FrontlightPanelActivity final : public Activity {
 
   uint8_t brightness = 60;
   uint8_t warmth = 50;
+  uint8_t volume = 70;         // xteink-pokemon: the Metalio Plus's speaker volume (steps of 10)
+  uint8_t initialVolume = 70;
   bool observedLightOn = false;  // redraw tracking only; the HAL owns live on/off state
   FrontlightPanelContext context;
   FrontlightDrawerState drawerState{};
@@ -61,6 +67,14 @@ class FrontlightPanelActivity final : public Activity {
   static void onToggleEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onBrightnessStepEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onWarmthStepEvent(const freeink::ui::ActionEvent& event, void* user);
+  static void onVolumeEvent(const freeink::ui::ActionEvent& event, void* user);
+  static void onVolumeStepEvent(const freeink::ui::ActionEvent& event, void* user);
+  void setVolume(int percent);
+  // xteink-pokemon: the open audiobook's controls (CROSSINK_AUDIOBOOK): 0 open the player, 1 previous chapter,
+  // 2 back 30 s, 3 play/pause, 4 forward 30 s, 5 next chapter.
+  static void onAudiobookEvent(const freeink::ui::ActionEvent& event, void* user);
+  void audiobookAction(int which);
+  bool showsAudiobook() const;
   static void onQuickActionEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onDismissEvent(const freeink::ui::ActionEvent& event, void* user);
   void buildPanelScreen(UiApp::ScreenType& screen);
@@ -72,7 +86,7 @@ class FrontlightPanelActivity final : public Activity {
   // content margin, and dismiss threshold all agree.
   int computePanelBottom();
   void prepareReaderDetailsLayout();
-  void drawReaderDetails(freeink::ui::Screen<20>& screen);
+  void drawReaderDetails(UiApp::ScreenType& screen);
   void adjustBrightness(int delta);
   void adjustWarmth(int delta);
   void toggleLight();

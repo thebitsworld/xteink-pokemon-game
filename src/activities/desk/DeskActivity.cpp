@@ -21,19 +21,29 @@
 #include <freertos/task.h>
 
 #include <algorithm>
+#include <new>
 #include <cmath>
 
 #include <cstdio>
 #include <cstring>
 
+#include "BluetoothInput.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "DeskAgentService.h"
 #include "DeskFonts.h"
 #include "DeskPower.h"
 #include "Lunar.h"
+#if CROSSINK_REMINDERS
+#include "ReminderService.h"
+#endif
+#include "components/InkTheme.h"
+#include "components/WeatherGlyph.h"
 #include "MappedInputManager.h"
+#include "RecentBooksStore.h"
+#include "activities/home/RecentBookProgress.h"
 #include "activities/network/WifiSelectionActivity.h"
+#include "activities/reader/ReaderUtils.h"
 #include "activities/settings/SettingsActivity.h"
 #include "activities/util/PhotoRender.h"
 #include "components/UITheme.h"
@@ -53,7 +63,7 @@ constexpr uint32_t kWeatherRetryMs = 2 * 60 * 1000;   // after a failed attempt
 constexpr uint32_t kPcEveryMs = 60 * 1000;            // USB default of "PC + Claude"
 constexpr uint32_t kPcRetryMs = 2 * 60 * 1000;
 constexpr uint32_t kPcFreshSec = 5 * 60;  // older PC numbers are hidden from the main screen
-constexpr int kMargin = 16;
+constexpr int kMarginBase = 16;
 constexpr uint32_t kBatteryIdleMs = 30 * 1000;       // no input this long on battery: battery loop
 // "Weather on battery" (SETTINGS.deskBatteryWeather): 30, 60 or 120 minutes.
 uint32_t batteryWeatherSec() {
@@ -80,37 +90,29 @@ constexpr uint32_t kBatteryWatchdogMs = 60 * 1000;   // > a 10 s sleep chunk and
 constexpr uint32_t kPhotoUnattendedMs = 60 * 60 * 1000;  // photo / PC page on battery: back to the clock
 constexpr uint32_t kAddressHoldMs = 800;               // hold Select on the PC page: PC address
 constexpr uint32_t kNetTaskStackBytes = 10240;         // HTTPS + JSON; the loop task has 8192
-constexpr int kPhotoStripH = 128;                      // the info strip under a photo
-constexpr int kBottomSafe = 24;
+constexpr int kPhotoStripHBase = 128;                      // the info strip under a photo
+constexpr int kBottomSafeBase = 24;
 constexpr char kPcPhotoPath[] = "/.crosspoint/desk-pc-photo.png";  // the PC photo on screen
 constexpr int kNightTickMinutes = 30;                  // battery loop at night: a tick per half hour                        // the X3's bezel hides the panel's last rows
-constexpr int kPhotoStripGap = 10;
+constexpr int kPhotoStripGapBase = 10;
+
+// Desk's layout is in X4 pixels (219 PPI). px() turns them into this panel's: unchanged on the X3/X4, x1.35 on the
+// Metalio Plus (297 PPI), so every page keeps its physical size; its UI fonts are already the larger ones there.
+int gDeskScale = 100;
+int px(const int v) { return v * gDeskScale / 100; }
+// x1.35 at 297 PPI (the Metalio Plus), x1 on the X3/X4. Set by every way into Desk: onEnter() and the battery loop's
+// boot (resumeBatteryFromBoot never runs onEnter: its pages were laid out at x1 with the Plus's fonts, the weather
+// overflowing its card - owner's report 2026-12-06).
+void setDeskScale() { gDeskScale = inkUiTheme().ppi >= 280 ? 135 : 100; }
+#define kMargin px(kMarginBase)
+#define kPhotoStripH px(kPhotoStripHBase)
+#define kBottomSafe px(kBottomSafeBase)
+#define kPhotoStripGap px(kPhotoStripGapBase)
+#define kTouchBarH px(kTouchBarHBase)
+#define kTouchBarBottom px(kTouchBarBottomBase)
+#define kTouchBarGap px(kTouchBarGapBase)
 
 // ---- text in the reader's language (I18n: English and Vietnamese; others show English) ----
-
-const char* skyText(const desk::Sky s) {
-  switch (s) {
-    case desk::Sky::Clear:
-      return tr(STR_DESK_SKY_CLEAR);
-    case desk::Sky::PartlyCloudy:
-      return tr(STR_DESK_SKY_PARTLY);
-    case desk::Sky::Cloudy:
-      return tr(STR_DESK_SKY_CLOUDY);
-    case desk::Sky::Fog:
-      return tr(STR_DESK_SKY_FOG);
-    case desk::Sky::Drizzle:
-      return tr(STR_DESK_SKY_DRIZZLE);
-    case desk::Sky::Rain:
-      return tr(STR_DESK_SKY_RAIN);
-    case desk::Sky::Storm:
-      return tr(STR_DESK_SKY_STORM);
-    case desk::Sky::Snow:
-      return tr(STR_DESK_SKY_SNOW);
-    case desk::Sky::Unknown:
-      break;
-  }
-  return tr(STR_DESK_SKY_UNKNOWN);
-}
 
 void rainHintText(const desk::WeatherReport& w, const uint32_t nowUnix, char* out, const size_t size) {
   out[0] = '\0';
@@ -356,10 +358,29 @@ void DeskActivity::loadState() {
   syncConfigFromSettings();
   if (!pageEnabled(page)) page = Page::Main;
   deskweather::loadCache(weather);
+  loadReadingBook();
+}
+
+// The reading strip's book: the first recent book still on the card, as Today's book card picks it.
+void DeskActivity::loadReadingBook() {
+  readingTitle.clear();
+  readingPct = -1.0f;
+  if (!SETTINGS.deskReadingStrip) return;
+  RECENT_BOOKS.ensureLoaded();
+  for (const auto& book : RECENT_BOOKS.getBooks()) {
+    if (RecentBooksStore::isMissing(book) || !Storage.exists(book.path.c_str())) continue;
+    readingTitle = book.title.empty() ? book.path.substr(book.path.find_last_of('/') + 1) : book.title;
+    readingPct = FsHelpers::hasEpubExtension(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
+                                                         : RecentBookProgress::loadPercent(book);
+    break;
+  }
 }
 
 void DeskActivity::onEnter() {
   Activity::onEnter();
+  setDeskScale();
+  // Wi-Fi does not start beside the Bluetooth radio (X4 Pro: ESP_ERR_NO_MEM): Desk has no use for it.
+  bt::pauseForWifi();
   open = true;
   openedAtMs = millis();
   loadState();
@@ -446,17 +467,31 @@ void DeskActivity::switchPage(const Page to) {
 }
 
 void DeskActivity::onExit() {
-  // The job runs on its own task and holds this activity: it has to end before Desk does. Told to
-  // give up, it ends within the step in progress (a 20 s Wi-Fi wait once held the exit, X3
-  // owner's report 2026-11-24).
-  deskweather::setCancel(true);
-  waitNetJob();
-  deskweather::setCancel(false);
+  // A job still running is told to give up and left to finish on its own (NetJob): Desk closes at
+  // once. Waiting held the exit for as long as a request blocked (a 20 s Wi-Fi wait, X3 owner's
+  // report 2026-11-24; a 60 s TLS connect, X4 Pro owner's report 2026-12-01).
+  bool jobLeftRunning = false;
+  if (netBusy && netJob && !netJob->done) {
+    deskweather::setCancel(true);
+    netJob->abandoned = true;
+    jobLeftRunning = true;
+  } else {
+    applyNetJob();
+  }
+  netBusy = false;
+  netJob.reset();
   Activity::onExit();
+  if (deskOrientation != CrossPointOrientation::PORTRAIT) {
+    deskOrientation = CrossPointOrientation::PORTRAIT;
+    renderer.setOrientation(GfxRenderer::Orientation::Portrait);
+  }
   open = false;
   batteryNowRequested = false;
-  if (wifiKeptForUsb) deskweather::wifiDown();
+  // The abandoned job takes Wi-Fi down itself once its request returns.
+  if (wifiKeptForUsb && !jobLeftRunning) deskweather::wifiDown();
   wifiKeptForUsb = false;
+  // Back once Wi-Fi is down: after a job left running, when it has finished.
+  bt::resumeAfterWifi([] { return netJobsRunning.load() > 0; });
 }
 
 bool DeskActivity::preventAutoSleep() {
@@ -472,8 +507,13 @@ bool DeskActivity::lightKeepsAwake() {
          (deskpower::externalPower() || powerManager.getBatteryPercentage() >= 10);
 }
 
+std::atomic<int> DeskActivity::netJobsRunning{0};
+
 void DeskActivity::startNetJob(const bool wantWeather, const bool wantPc, const bool userAsked, const int photoIndex) {
   if (netBusy || (!wantWeather && !wantPc && photoIndex < 0)) return;
+  // A job a closed Desk left behind still holds the radio: this one starts once it is done (the
+  // pending flags stay set, so loop() asks again).
+  if (netJobsRunning.load() > 0) return;
   netPhotoIndex = photoIndex;
   if (wantWeather) weatherFetchPending = false;
   if (wantPc) pcPollPending = false;
@@ -491,44 +531,66 @@ void DeskActivity::startNetJob(const bool wantWeather, const bool wantPc, const 
   netPc = pc;
   weatherFetching = wantWeather;  // "Updating..." on the weather card
   pcPolling = wantPc;
-  netDone = false;
+  netJob = std::make_shared<NetJob>();
+  netJob->wantWeather = wantWeather;
+  netJob->wantPc = wantPc;
+  netJob->keepWifi = netKeepWifi;
+  netJob->photoIndex = photoIndex;
+  netJob->now = netNow;
+  netJob->config = netConfig;
+  netJob->weather = netWeather;
+  netJob->pc = netPc;
   netBusy = true;
-  if (xTaskCreate(&DeskActivity::netTaskEntry, "DeskNet", kNetTaskStackBytes, this, 1, nullptr) != pdPASS) {
+  deskweather::setCancel(false);
+  ++netJobsRunning;
+  auto* taskJob = new (std::nothrow) std::shared_ptr<NetJob>(netJob);
+  if (taskJob == nullptr ||
+      xTaskCreate(&DeskActivity::netTaskEntry, "DeskNet", kNetTaskStackBytes, taskJob, 1, nullptr) != pdPASS) {
+    delete taskJob;
     LOG_ERR("DESK", "net task not started: running inline");
-    runNetJob();
-    netDone = true;
+    runNetJob(*netJob);
+    netJob->done = true;
+    --netJobsRunning;
   }
   if (page == Page::Main && wantWeather) requestUpdate();
 }
 
 void DeskActivity::netTaskEntry(void* arg) {
-  auto* self = static_cast<DeskActivity*>(arg);
-  self->runNetJob();
-  self->netDone = true;
+  auto* job = static_cast<std::shared_ptr<NetJob>*>(arg);
+  runNetJob(**job);
+  if ((*job)->abandoned) {
+    // Desk closed meanwhile: nothing will apply the results (the forecast is in the cache already).
+    if ((*job)->keepWifi) deskweather::wifiDown();
+    deskweather::setCancel(false);
+    LOG_INF("DESK", "net job finished after Desk closed");
+  }
+  (*job)->done = true;
+  delete job;
+  --netJobsRunning;
   vTaskDelete(nullptr);
 }
 
-void DeskActivity::runNetJob() {
-  if (netWantWeather) {
-    netWeatherResult = deskweather::refresh(netConfig, netWeather, netNow, netKeepWifi);
+void DeskActivity::runNetJob(NetJob& job) {
+  if (job.wantWeather) {
+    job.weatherResult = deskweather::refresh(job.config, job.weather, job.now, job.keepWifi);
     // No network at all: the PC poll would only fail the same way.
-    if (netWeatherResult == deskweather::Result::NoSavedWifi || netWeatherResult == deskweather::Result::WifiFailed) {
+    if (job.weatherResult == deskweather::Result::NoSavedWifi || job.weatherResult == deskweather::Result::WifiFailed) {
       return;
     }
   }
   if (deskweather::cancelled()) return;  // Desk is closing
-  if (netWantPc) {
-    netPcResult = deskagent::poll(netConfig, netPc, netNow, netKeepWifi);
-    netPcRan = true;
+  if (job.wantPc) {
+    job.pcResult = deskagent::poll(job.config, job.pc, job.now, job.keepWifi);
+    job.pcRan = true;
   }
-  if (netPhotoIndex >= 0 && !deskweather::cancelled()) {
-    netPhotoResult = deskagent::downloadPhoto(netConfig, netPhotoIndex, kPcPhotoPath, netKeepWifi);
+  if (job.photoIndex >= 0 && !deskweather::cancelled()) {
+    job.photoResult = deskagent::downloadPhoto(job.config, job.photoIndex, kPcPhotoPath, job.keepWifi);
   }
 }
 
 void DeskActivity::waitNetJob() {
-  if (!netBusy) return;
-  while (!netDone) delay(20);
+  if (!netBusy || !netJob) return;
+  while (!netJob->done) delay(20);
   netUserAsked = false;  // leaving or going to the battery loop: no Wi-Fi picker
   applyNetJob();
 }
@@ -538,8 +600,17 @@ void batteryLogNow(const char* event);
 }  // namespace
 
 bool DeskActivity::applyNetJob() {
-  if (!netBusy || !netDone) return false;
+  if (!netBusy || !netJob || !netJob->done) return false;
   netBusy = false;
+  // The job's results into the fields the rest of Desk reads.
+  netConfig = netJob->config;
+  netWeather = netJob->weather;
+  netPc = netJob->pc;
+  netPcRan = netJob->pcRan;
+  netWeatherResult = netJob->weatherResult;
+  netPcResult = netJob->pcResult;
+  netPhotoResult = netJob->photoResult;
+  netJob.reset();
   const uint32_t nowMs = millis();
   config = netConfig;
   wifiKeptForUsb = wifiKeptForUsb || netKeepWifi;
@@ -597,6 +668,7 @@ bool DeskActivity::applyNetJob() {
                                             weatherResult == deskweather::Result::WifiFailed);
   if (!netUserAsked || !noNetwork || !open) return false;
   // No network to use: pick or join one (the picker saves it), then fetch again.
+  uprightForSubScreen();
   startActivityForResult(std::make_unique<WifiSelectionActivity>(renderer, mappedInput),
                          [this](const ActivityResult& result) {
                            if (!result.isCancelled) {
@@ -619,6 +691,7 @@ void DeskActivity::openSettings() {
   const uint8_t oldPhotoSource = SETTINGS.deskPhotoSource;
   auto settings = std::make_unique<SettingsActivity>(renderer, mappedInput, false, true);
   settings->openDeskSettingsOnEnter();
+  uprightForSubScreen();
   startActivityForResult(std::move(settings), [this, oldCity, oldPc, oldPhotoSource](const ActivityResult&) {
     lastInputMs = millis();
     forceHalfRefresh = true;
@@ -636,6 +709,7 @@ void DeskActivity::openSettings() {
     }
     if (oldPhotoSource != SETTINGS.deskPhotoSource) loadPhotos();
     if (!pageEnabled(page)) page = Page::Main;
+    loadReadingBook();  // the strip may have been switched on or off
     requestUpdate();
   });
 }
@@ -696,9 +770,9 @@ void DeskActivity::drawPageHints(const char* back, const char* confirm) const {
 }
 
 namespace {
-constexpr int kTouchBarH = 44;
-constexpr int kTouchBarBottom = 6;
-constexpr int kTouchBarGap = 6;
+constexpr int kTouchBarHBase = 44;
+constexpr int kTouchBarBottomBase = 6;
+constexpr int kTouchBarGapBase = 6;
 }  // namespace
 
 void DeskActivity::drawHints(const char* back, const char* confirm, const char* prev, const char* next) const {
@@ -718,7 +792,7 @@ void DeskActivity::drawHints(const char* back, const char* confirm, const char* 
     const int x = kMargin + i * (cellW + kTouchBarGap);
     renderer.fillRect(x, y, cellW, kTouchBarH, false);
     renderer.drawRect(x, y, cellW, kTouchBarH);
-    const std::string text = renderer.truncatedText(UI_10_FONT_ID, labels[i], cellW - 8);
+    const std::string text = renderer.truncatedText(UI_10_FONT_ID, labels[i], cellW - px(8));
     renderer.drawText(UI_10_FONT_ID, x + (cellW - renderer.getTextWidth(UI_10_FONT_ID, text.c_str())) / 2, textY,
                       text.c_str());
   }
@@ -726,7 +800,7 @@ void DeskActivity::drawHints(const char* back, const char* confirm, const char* 
 
 int DeskActivity::touchHintAt(const int x, const int y) const {
   const int top = renderer.getScreenHeight() - kTouchBarBottom - kTouchBarH;
-  if (y < top - 8 || x < kMargin) return -1;  // a little slack above the bar
+  if (y < top - px(8) || x < kMargin) return -1;  // a little slack above the bar
   const int cellW = (renderer.getScreenWidth() - 2 * kMargin - 3 * kTouchBarGap) / 4;
   const int i = std::min((x - kMargin) / (cellW + kTouchBarGap), 3);
   return touchBarMask & (1u << i) ? i : -1;
@@ -757,15 +831,18 @@ bool DeskActivity::pcFresh(const uint32_t nowUnix) const {
 // ---- battery loop (phase 5) ------------------------------------------------------------------
 
 void DeskActivity::resumeBatteryFromBoot() {
+  setDeskScale();
   loadState();
   const deskpower::BootWake wake = deskpower::bootWake();
   deskpower::TickState tick{};
   const bool haveTick = deskpower::loadTickState(tick);
   deskpower::clearTickState();
   if (wake == deskpower::BootWake::PowerButton) {
-    // The press that woke a deep-sleep tick: millis() is about how long it has been down.
+    // The press that woke a deep-sleep tick: millis() is about how long it has been down. The Plus's sleep waited
+    // for the release itself and measured the hold (its key is on the I2C expander, already up by now).
     batteryMode = true;
-    leaveBatteryLoop(false, millis());
+    const uint32_t measuredMs = deskpower::powerHeldAtWakeMs();
+    leaveBatteryLoop(false, measuredMs > 0 ? measuredMs : millis(), measuredMs > 0);
   }
   if (wake == deskpower::BootWake::Timer && haveTick) runBatteryLoop(true, &tick);
   deskpower::countBatteryReset();
@@ -784,13 +861,13 @@ void batteryLogNow(const char* event) {
 }
 }  // namespace
 
-void DeskActivity::leaveBatteryLoop(const bool touch, const uint32_t heldBeforeMs) {
+void DeskActivity::leaveBatteryLoop(const bool touch, const uint32_t heldBeforeMs, const bool heldMeasured) {
   deskpower::clearTickState();
   // The press that woke the sleep is still held: restarting now would hand its release to the
   // new boot as a short press, i.e. a sleep (owner's report, 2026-11-23).
   // A press let go before now counts as short (a wake's boot takes longer than a tap).
   const uint32_t waitedMs = deskpower::waitPowerButtonRelease();
-  const uint32_t heldMs = waitedMs > 0 ? heldBeforeMs + waitedMs : 0;
+  const uint32_t heldMs = heldMeasured ? heldBeforeMs : waitedMs > 0 ? heldBeforeMs + waitedMs : 0;
   // A long press powers off (a real sleep from a fresh boot, so the RAM a long run has split
   // up starts whole again); a short one opens the full Desk (owner's request, 2026-11-24).
   const bool powerOff =
@@ -815,6 +892,9 @@ void DeskActivity::leaveBatteryLoop(const bool touch, const uint32_t heldBeforeM
 void DeskActivity::runBatteryLoop(const bool fromBoot, const deskpower::TickState* tick) {
   page = Page::Main;
   batteryMode = true;
+  // Portrait for the run: a deep-sleep tick boots in portrait and must redraw the frame the panel shows.
+  deskOrientation = CrossPointOrientation::PORTRAIT;
+  renderer.setOrientation(GfxRenderer::Orientation::Portrait);
   // A deep-sleep tick goes on with the run's own count. A reset inside a run draws a half
   // refresh: the X3's resets can be power-on resets that wipe the panel controller's RAM too, and
   // a fast refresh over that turned almost the whole screen white (owner's report, 2026-11-26).
@@ -906,9 +986,32 @@ void DeskActivity::runBatteryLoop(const bool fromBoot, const deskpower::TickStat
       snprintf(tickEvent, sizeof(tickEvent), "tick-s%lu-j%lu-e%x-w%d-z%lu", static_cast<unsigned long>(ok),
                static_cast<unsigned long>(rejected), static_cast<unsigned>(lastErr), rejectCause,
                static_cast<unsigned long>(slept / 1000));
+#if !defined(SIMULATOR) && FREEINK_DEVICE_METALIO_PLUS
+      // The Plus ticks in a fresh boot: what the standby before it did - "p" slices (deep: wakes), "z" seconds
+      // asleep, "t" timer ends, "y" stray wakes, "d" 2 deep / 0 light.
+      HalPowerManager::StandbyStats st;
+      if (HalPowerManager::plusLastStandbyStats(st)) {
+        snprintf(tickEvent, sizeof(tickEvent), "tick-p%lu-z%lu-t%lu-y%lu-d%lu", static_cast<unsigned long>(st.slices),
+                 static_cast<unsigned long>(st.sleptS), static_cast<unsigned long>(st.timerWakes),
+                 static_cast<unsigned long>(st.strayWakes), static_cast<unsigned long>(st.deep));
+      }
+#endif
       batteryLogNow(tickEvent);
     }
     deskpower::setCrumb(4);
+
+#if CROSSINK_REMINDERS
+    // A reminder or an alarm came due (PLAN 40): out of the saver, as a short Power press does. The restart opens
+    // Desk, and the main loop shows the alert (the last minute checked is kept in RTC memory).
+    if (reminders::dueNow()) {
+      batteryLogNow("exit-reminder");
+      deskpower::clearTickState();
+      deskpower::watchdogDisarm();
+      deskpower::setBatteryRunArmed(false);
+      deskpower::requestOpenDeskAfterRestart();
+      ESP.restart();
+    }
+#endif
 
     const LocalTime t = readLocalTime();
     const bool newDay = t.day != shown.day || t.month != shown.month || t.year != shown.year;
@@ -976,8 +1079,10 @@ void DeskActivity::runBatteryLoop(const bool fromBoot, const deskpower::TickStat
     uc8279 = BoardConfig::ACTIVE.board == BoardConfig::Board::XteinkX3Uc8279 ||
              BoardConfig::ACTIVE.displayController == BoardConfig::DisplayController::UC8279;
 #endif
-    snprintf(drawnEvent, sizeof(drawnEvent), "drawn-%lums%s%s-b%lu", static_cast<unsigned long>(drawMs),
-             drewHalf ? "-h" : "", uc8279 ? "-u" : "", static_cast<unsigned long>(busyMs));
+    // "-a": ms since boot - on the Plus and the X4 Pro, whose ticks are fresh boots, how long each tick is awake.
+    snprintf(drawnEvent, sizeof(drawnEvent), "drawn-%lums%s%s-b%lu-a%lu", static_cast<unsigned long>(drawMs),
+             drewHalf ? "-h" : "", uc8279 ? "-u" : "", static_cast<unsigned long>(busyMs),
+             static_cast<unsigned long>(millis()));
     batteryLogNow(drawnEvent);
     uint32_t sleepMs = deskpower::msToNextMinute();
     if (night && t.valid) {
@@ -985,6 +1090,14 @@ void DeskActivity::runBatteryLoop(const bool fromBoot, const deskpower::TickStat
       const int minutesLeft = kNightTickMinutes - (t.minute % kNightTickMinutes);
       sleepMs += static_cast<uint32_t>(minutesLeft - 1) * 60000u;
     }
+#if CROSSINK_REMINDERS
+    // Not past the next reminder (the night ticks are half an hour apart).
+    const int64_t reminderIn = reminders::minutesToNext();
+    if (reminderIn >= 0 && reminderIn < 24 * 60) {
+      const uint32_t untilReminder = deskpower::msToNextMinute() + static_cast<uint32_t>(reminderIn) * 60000u;
+      if (untilReminder < sleepMs) sleepMs = untilReminder;
+    }
+#endif
     if (deskpower::deepSleepTicks()) {
       deskpower::TickState next{};
       next.ticksSinceHalf = ticksSinceHalf;
@@ -1190,29 +1303,29 @@ void DeskActivity::loop() {
 void DeskActivity::drawStatusBar(const char* title, const char* middle) const {
   const int w = renderer.getScreenWidth();
   char buf[32];
-  renderer.drawText(UI_10_FONT_ID, kMargin, 14, title, true, EpdFontFamily::BOLD);
+  renderer.drawText(UI_10_FONT_ID, kMargin, px(14), title, true, EpdFontFamily::BOLD);
   if (deskpower::externalPower()) {
     snprintf(buf, sizeof(buf), "%s", tr(STR_DESK_CHARGING));
   } else {
     snprintf(buf, sizeof(buf), "%u%%", static_cast<unsigned>(powerManager.getBatteryPercentage()));
   }
   const int rightW = renderer.getTextWidth(UI_10_FONT_ID, buf);
-  renderer.drawText(UI_10_FONT_ID, w - kMargin - rightW, 14, buf);
+  renderer.drawText(UI_10_FONT_ID, w - kMargin - rightW, px(14), buf);
   if (middle != nullptr && middle[0] != '\0') {
     // Centred, but never into the title or the battery: the X4 Pro's wider font ran a long city
     // into them. Cut with "…" when it does not fit between them.
     const int titleW = renderer.getTextWidth(UI_10_FONT_ID, title, EpdFontFamily::BOLD);
-    const int sideW = std::max(titleW, rightW) + kMargin + 12;
+    const int sideW = std::max(titleW, rightW) + kMargin + px(12);
     const int maxW = w - 2 * sideW;
     if (maxW > 0) {
       // The small font first, then "…".
       const int font = renderer.getTextWidth(UI_10_FONT_ID, middle) <= maxW ? UI_10_FONT_ID : SMALL_FONT_ID;
       const std::string fit = renderer.truncatedText(font, middle, maxW);
-      renderer.drawCenteredText(font, 14 + (renderer.getLineHeight(UI_10_FONT_ID) - renderer.getLineHeight(font)) / 2,
+      renderer.drawCenteredText(font, px(14) + (renderer.getLineHeight(UI_10_FONT_ID) - renderer.getLineHeight(font)) / 2,
                                 fit.c_str());
     }
   }
-  renderer.fillRect(0, 44, w, 2, true);
+  renderer.fillRect(0, px(44), w, px(2), true);
 }
 
 void DeskActivity::drawCentered(const int font, const int y, const char* text, const bool black,
@@ -1220,18 +1333,28 @@ void DeskActivity::drawCentered(const int font, const int y, const char* text, c
   // Kept inside the margins: on the X4 Pro (480 pixels across) some lines ran past the screen
   // edges. A line that does not fit goes one font size down (12 -> 10 -> small), centred on the
   // same row, and is cut with "…" only when the small font is still too wide.
-  const int maxW = renderer.getScreenWidth() - 2 * kMargin;
+  // In a column (the landscape page's halves) the column is the width; else the screen less its margins.
+  const int maxW = colW > 0 ? colW : renderer.getScreenWidth() - 2 * kMargin;
   int use = font;
   while (renderer.getTextWidth(use, text, style) > maxW && (use == UI_12_FONT_ID || use == UI_10_FONT_ID)) {
     use = use == UI_12_FONT_ID ? UI_10_FONT_ID : SMALL_FONT_ID;
   }
   const int at = y + (renderer.getLineHeight(font) - renderer.getLineHeight(use)) / 2;
   if (renderer.getTextWidth(use, text, style) <= maxW) {
-    renderer.drawCenteredText(use, at, text, black, style);
+    if (colW > 0) {
+      renderer.drawText(use, colX + (colW - renderer.getTextWidth(use, text, style)) / 2, at, text, black, style);
+    } else {
+      renderer.drawCenteredText(use, at, text, black, style);
+    }
     return;
   }
   const std::string fit = renderer.truncatedText(use, text, maxW, style);
-  renderer.drawCenteredText(use, at, fit.c_str(), black, style);
+  if (colW > 0) {
+    renderer.drawText(use, colX + (colW - renderer.getTextWidth(use, fit.c_str(), style)) / 2, at, fit.c_str(), black,
+                      style);
+  } else {
+    renderer.drawCenteredText(use, at, fit.c_str(), black, style);
+  }
 }
 
 int DeskActivity::drawCenteredWrapped(const int font, const int y, const char* text, const bool black,
@@ -1247,9 +1370,9 @@ int DeskActivity::drawCenteredWrapped(const int font, const int y, const char* t
 }
 
 void DeskActivity::drawBar(const int x, const int y, const int w, const int h, const int pct) const {
-  renderer.drawRect(x, y, w, h, 2, true);
+  renderer.drawRect(x, y, w, h, px(2), true);
   const int inner = (w - 4) * (pct < 0 ? 0 : (pct > 100 ? 100 : pct)) / 100;
-  if (inner > 0) renderer.fillRect(x + 2, y + 2, inner, h - 4, true);
+  if (inner > 0) renderer.fillRect(x + px(2), y + px(2), inner, h - px(4), true);
 }
 
 // A three-quarter ring gauge (owner's pick, design C, 2026-11-23) centred on (cx, cy): a band of
@@ -1263,8 +1386,8 @@ void DeskActivity::drawGauge(const int cx, const int cy, const int r, int pct, c
   const int ri = r - thickness;
   const int outer2 = r * r;
   const int inner2 = ri * ri;
-  const int edgeOut2 = (r - 2) * (r - 2);
-  const int edgeIn2 = (ri + 2) * (ri + 2);
+  const int edgeOut2 = (r - px(2)) * (r - px(2));
+  const int edgeIn2 = (ri + px(2)) * (ri + px(2));
   for (int dy = -r; dy <= r; ++dy) {
     for (int dx = -r; dx <= r; ++dx) {
       const int d2 = dx * dx + dy * dy;
@@ -1282,112 +1405,45 @@ void DeskActivity::drawGauge(const int cx, const int cy, const int r, int pct, c
 }
 
 void DeskActivity::drawSkyIcon(const int x, const int y, const int s, const desk::Sky sky, const bool day) const {
-  using desk::Sky;
-  auto disc = [this](const int cx, const int cy, const int r, const Color c) {
-    renderer.fillRoundedRect(cx - r, cy - r, 2 * r, 2 * r, r, c);
-  };
-  auto cloud = [&](const int top, const int h) {
-    // A filled silhouette: two bumps over a rounded base.
-    disc(x + s * 36 / 100, top + h * 45 / 100, h * 32 / 100, Color::Black);
-    disc(x + s * 62 / 100, top + h * 35 / 100, h * 40 / 100, Color::Black);
-    renderer.fillRoundedRect(x + s * 10 / 100, top + h * 45 / 100, s * 80 / 100, h * 45 / 100, h * 22 / 100,
-                             Color::Black);
-  };
-
-  switch (sky) {
-    case Sky::Clear:
-      if (day) {
-        disc(x + s / 2, y + s / 2, s * 22 / 100, Color::Black);
-        for (int i = 0; i < 8; ++i) {
-          static const int kDx[8] = {0, 71, 100, 71, 0, -71, -100, -71};
-          static const int kDy[8] = {-100, -71, 0, 71, 100, 71, 0, -71};
-          const int cx = x + s / 2, cy = y + s / 2;
-          renderer.drawLine(cx + kDx[i] * s * 32 / 10000, cy + kDy[i] * s * 32 / 10000, cx + kDx[i] * s * 46 / 10000,
-                            cy + kDy[i] * s * 46 / 10000, 4, true);
-        }
-      } else {
-        disc(x + s / 2, y + s / 2, s * 34 / 100, Color::Black);
-        disc(x + s * 64 / 100, y + s * 38 / 100, s * 30 / 100, Color::White);  // crescent
-      }
-      break;
-    case Sky::PartlyCloudy:
-      disc(x + s * 34 / 100, y + s * 34 / 100, s * 22 / 100, Color::Black);
-      cloud(y + s * 30 / 100, s * 62 / 100);
-      break;
-    case Sky::Cloudy:
-      cloud(y + s * 15 / 100, s * 70 / 100);
-      break;
-    case Sky::Fog:
-      for (int i = 0; i < 4; ++i) {
-        renderer.fillRect(x + s * (i % 2 ? 10 : 20) / 100, y + s * (22 + i * 18) / 100, s * 70 / 100, s * 8 / 100,
-                          true);
-      }
-      break;
-    case Sky::Drizzle:
-    case Sky::Rain:
-    case Sky::Storm:
-    case Sky::Snow: {
-      cloud(y, s * 62 / 100);
-      const int dropTop = y + s * 66 / 100;
-      if (sky == Sky::Storm) {
-        const int bx[5] = {x + s * 52 / 100, x + s * 38 / 100, x + s * 50 / 100, x + s * 42 / 100, x + s * 64 / 100};
-        const int by[5] = {dropTop - 4, dropTop + s * 18 / 100, dropTop + s * 18 / 100, y + s, dropTop + s * 10 / 100};
-        renderer.fillPolygon(bx, by, 5, true);
-      } else if (sky == Sky::Snow) {
-        for (int i = 0; i < 3; ++i) {
-          disc(x + s * (28 + i * 22) / 100, dropTop + s * (i % 2 ? 18 : 10) / 100, 4, Color::Black);
-        }
-      } else {
-        const int n = sky == Sky::Drizzle ? 2 : 3;
-        for (int i = 0; i < n; ++i) {
-          const int dx = x + s * (30 + i * (n == 2 ? 30 : 20)) / 100;
-          renderer.drawLine(dx, dropTop, dx - s * 8 / 100, dropTop + s * 26 / 100, 4, true);
-        }
-      }
-      break;
-    }
-    case Sky::Unknown:
-      renderer.drawRoundedRect(x + s / 6, y + s / 6, s * 2 / 3, s * 2 / 3, 3, 8, true);
-      renderer.drawText(UI_12_FONT_ID, x + s / 2 - renderer.getTextWidth(UI_12_FONT_ID, "?", EpdFontFamily::BOLD) / 2,
-                        y + s / 2 - 12, "?", true, EpdFontFamily::BOLD);
-      break;
-  }
+  drawWeatherSkyIcon(renderer, x, y, s, sky, day);
 }
 
-void DeskActivity::drawWeatherCard(const int top, const int height, const uint32_t nowUnix) const {
-  const int w = renderer.getScreenWidth();
-  const int left = kMargin;
-  const int cardW = w - 2 * kMargin;
+void DeskActivity::drawWeatherCard(const int top, const int height, const uint32_t nowUnix, int left,
+                                   int cardW) const {
+  if (left < 0) {
+    left = kMargin;
+    cardW = renderer.getScreenWidth() - 2 * kMargin;
+  }
   char buf[96];
-  renderer.drawRoundedRect(left, top, cardW, height, 2, 10, true);
+  renderer.drawRoundedRect(left, top, cardW, height, px(2), px(10), true);
 
   if (!weather.valid) {
     const char* msg = weatherFetching
                           ? tr(STR_DESK_UPDATING)
                           : (weatherAttempted ? deskweather::resultText(weatherResult) : tr(STR_DESK_NO_DATA));
-    drawCentered(UI_12_FONT_ID, top + height / 2 - 26, tr(STR_DESK_WEATHER), true, EpdFontFamily::BOLD);
-    drawCentered(UI_10_FONT_ID, top + height / 2 + 6, msg[0] ? msg : tr(STR_DESK_NO_DATA));
+    drawCentered(UI_12_FONT_ID, top + height / 2 - px(26), tr(STR_DESK_WEATHER), true, EpdFontFamily::BOLD);
+    drawCentered(UI_10_FONT_ID, top + height / 2 + px(6), msg[0] ? msg : tr(STR_DESK_NO_DATA));
     return;
   }
 
   const bool fresh = desk::weatherFresh(weather, nowUnix);
-  const int pad = 14;
-  drawSkyIcon(left + pad, top + pad, 72, fresh ? weather.sky : desk::Sky::Unknown, weather.isDay);
+  const int pad = px(14);
+  drawSkyIcon(left + pad, top + pad, px(72), fresh ? weather.sky : desk::Sky::Unknown, weather.isDay);
 
   const bool f = SETTINGS.deskTempUnit == 1;
   snprintf(buf, sizeof(buf), "%d°", shownTemp(weather.tempC, f));
-  const int tempX = left + pad + 84;
-  renderer.drawText(DESK_DIGITS_FONT_ID, tempX, top + pad + 4, buf);
+  const int tempX = left + pad + px(84);
+  renderer.drawText(DESK_DIGITS_FONT_ID, tempX, top + pad + px(4), buf);
   // The digits font has no letters: the unit in the UI font beside it.
-  const int unitX = tempX + renderer.getTextWidth(DESK_DIGITS_FONT_ID, buf) + 2;
+  const int unitX = tempX + renderer.getTextWidth(DESK_DIGITS_FONT_ID, buf) + px(2);
   const char* unit = f ? "F" : "C";
-  renderer.drawText(UI_12_FONT_ID, unitX, top + pad + 8, unit, true, EpdFontFamily::BOLD);
-  const int textX = unitX + renderer.getTextWidth(UI_12_FONT_ID, unit, EpdFontFamily::BOLD) + 14;
-  renderer.drawText(UI_12_FONT_ID, textX, top + pad + 6, skyText(weather.sky), true, EpdFontFamily::BOLD);
+  renderer.drawText(UI_12_FONT_ID, unitX, top + pad + px(8), unit, true, EpdFontFamily::BOLD);
+  const int textX = unitX + renderer.getTextWidth(UI_12_FONT_ID, unit, EpdFontFamily::BOLD) + px(14);
+  renderer.drawText(UI_12_FONT_ID, textX, top + pad + px(6), weatherSkyText(weather.sky), true, EpdFontFamily::BOLD);
   snprintf(buf, sizeof(buf), tr(STR_DESK_LOW_HIGH), shownTemp(weather.tempMin, f), shownTemp(weather.tempMax, f));
-  renderer.drawText(UI_10_FONT_ID, textX, top + pad + 42, buf);
+  renderer.drawText(UI_10_FONT_ID, textX, top + pad + px(42), buf);
 
-  int y = top + pad + 86;
+  int y = top + pad + px(86);
   char hint[64];
   rainHintText(weather, nowUnix, hint, sizeof(hint));
   if (weatherFetching) {
@@ -1410,7 +1466,7 @@ void DeskActivity::drawWeatherCard(const int top, const int height, const uint32
     snprintf(air, sizeof(air), "AQI %d · %s", weather.aqi, I18N.get(kLevels[level]));
   }
   auto lineFits = [&](const int font) {
-    const int airW = showAir ? renderer.getTextWidth(font, air, EpdFontFamily::BOLD) + 20 : 0;
+    const int airW = showAir ? renderer.getTextWidth(font, air, EpdFontFamily::BOLD) + px(20) : 0;
     return renderer.getTextWidth(font, hint, EpdFontFamily::BOLD) + airW <= lineW;
   };
   int font = UI_10_FONT_ID;
@@ -1420,7 +1476,7 @@ void DeskActivity::drawWeatherCard(const int top, const int height, const uint32
   }
   // Keep a smaller font's line centred on the same row.
   const int textY = y + (renderer.getLineHeight(UI_10_FONT_ID) - renderer.getLineHeight(font)) / 2;
-  const int hintMax = showAir ? lineW - renderer.getTextWidth(font, air, EpdFontFamily::BOLD) - 20 : lineW;
+  const int hintMax = showAir ? lineW - renderer.getTextWidth(font, air, EpdFontFamily::BOLD) - px(20) : lineW;
   if (hintMax > 0) {
     const std::string hintFit = renderer.truncatedText(font, hint, hintMax, EpdFontFamily::BOLD);
     renderer.drawText(font, left + pad, textY, hintFit.c_str(), true, EpdFontFamily::BOLD);
@@ -1430,16 +1486,16 @@ void DeskActivity::drawWeatherCard(const int top, const int height, const uint32
     const int airX = left + cardW - pad - airW;
     if (level >= 2) {
       // Unhealthy for some or worse: white on black so it is seen from across the room.
-      renderer.fillRoundedRect(airX - 8, y - 2, airW + 16, 30, 6, Color::Black);
+      renderer.fillRoundedRect(airX - px(8), y - px(2), airW + px(16), px(30), px(6), Color::Black);
       renderer.drawText(font, airX, textY, air, false, EpdFontFamily::BOLD);
     } else {
       renderer.drawText(font, airX, textY, air, true, EpdFontFamily::BOLD);
     }
   }
-  y += 34;
+  y += px(34);
 
   renderer.drawLine(left + pad, y, left + cardW - pad, y, 1, true);
-  y += 10;
+  y += px(10);
   const int slotW = (cardW - 2 * pad) / 4;
   for (int i = 0; i < 4; ++i) {
     const int idx = i * 3;  // now, +3 h, +6 h, +9 h
@@ -1449,16 +1505,269 @@ void DeskActivity::drawWeatherCard(const int top, const int height, const uint32
     // An icon, not the sky's name: "Partly cloudy" ran into the next slot (X4 Pro, owner's photo
     // 2026-11-25), and other languages' names are longer still. Day by the slot's local hour.
     const int hour = (weather.firstHour + idx) % 24;
-    constexpr int kSlotIcon = 32;
-    drawSkyIcon(cx - kSlotIcon / 2, y + 26, kSlotIcon, weather.hourly[idx], hour >= 6 && hour < 18);
+    const int kSlotIcon = px(32);
+    // Under the hour's text whatever its height (the Plus's font is taller than px() scales).
+    const int iconY = y + std::max(px(26), renderer.getLineHeight(UI_10_FONT_ID) + px(2));
+    drawSkyIcon(cx - kSlotIcon / 2, iconY, kSlotIcon, weather.hourly[idx], hour >= 6 && hour < 18);
     snprintf(buf, sizeof(buf), "%d°", shownTemp(weather.hourlyTemp[idx], f));
-    renderer.drawText(UI_10_FONT_ID, cx - renderer.getTextWidth(UI_10_FONT_ID, buf) / 2, y + 60, buf);
+    renderer.drawText(UI_10_FONT_ID, cx - renderer.getTextWidth(UI_10_FONT_ID, buf) / 2,
+                      std::max(y + px(60), iconY + kSlotIcon + px(2)), buf);
+  }
+}
+
+bool DeskActivity::landscape() const { return renderer.getScreenWidth() > renderer.getScreenHeight(); }
+
+// A sub-screen (Settings, the Wi-Fi picker) is laid out for portrait; Desk's next frame turns back.
+void DeskActivity::uprightForSubScreen() {
+  if (renderer.getOrientation() == GfxRenderer::Orientation::Portrait) return;
+  RenderLock lock(*this);
+  renderer.setOrientation(GfxRenderer::Orientation::Portrait);
+}
+
+bool DeskActivity::handleAutoOrientation(const uint8_t orientation) {
+  if (page != Page::Main || batteryMode || orientation > CrossPointOrientation::LANDSCAPE_CCW ||
+      orientation == deskOrientation) {
+    return false;
+  }
+  deskOrientation = orientation;
+  forceHalfRefresh = true;
+  requestUpdate();  // drawPage turns the renderer
+  return true;
+}
+
+int DeskActivity::autoRotateFrom() const {
+  if (page != Page::Main || batteryMode) return -1;
+  return deskOrientation;
+}
+
+// The next reminder within a day (PLAN 40), as a pill text and a name; shown = false when there is none.
+DeskActivity::ReminderLine DeskActivity::nextReminderLine() const {
+  ReminderLine line;
+#if CROSSINK_REMINDERS
+  int64_t reminderAt = 0;
+  int64_t nowLocal = 0;
+  const int reminderIndex = reminders::nowLocalMinute(&nowLocal) ? reminders::next(&reminderAt) : -1;
+  if (reminderIndex >= 0 && reminderAt - nowLocal <= 24 * 60) {
+    const desk::Reminder& r = reminders::list()[reminderIndex];
+    const bool today = reminderAt / 1440 == nowLocal / 1440;
+    snprintf(line.pill, sizeof(line.pill), "%s %s", today ? tr(STR_DESK_TODAY) : tr(STR_DESK_TOMORROW),
+             desk::clockText(r).c_str());
+    line.label = r.label.empty() ? std::string(r.alarm ? tr(STR_ALARM) : tr(STR_REMINDER)) : r.label;
+    line.shown = true;
+  }
+#endif
+  return line;
+}
+
+// A black pill and a name beside it, centred in the column (the whole screen in portrait).
+void DeskActivity::drawEventPill(const int y, const char* pill, const char* name) const {
+  const int left = colW > 0 ? colX : kMargin;
+  const int width = colW > 0 ? colW : renderer.getScreenWidth() - 2 * kMargin;
+  const int pillW = renderer.getTextWidth(UI_10_FONT_ID, pill, EpdFontFamily::BOLD) + px(20);
+  const std::string fit = renderer.truncatedText(UI_10_FONT_ID, name, std::max(0, width - pillW - px(10)));
+  const int nameW = renderer.getTextWidth(UI_10_FONT_ID, fit.c_str());
+  const int x0 = left + (width - (pillW + px(10) + nameW)) / 2;
+  // As tall as the text needs (the Plus's font is taller than px() scales), 30 px on the X3/X4.
+  renderer.fillRect(x0, y - px(4), pillW, std::max(px(30), renderer.getLineHeight(UI_10_FONT_ID) + px(8)), true);
+  renderer.drawText(UI_10_FONT_ID, x0 + px(10), y, pill, false, EpdFontFamily::BOLD);
+  renderer.drawText(UI_10_FONT_ID, x0 + pillW + px(10), y, fit.c_str());
+}
+
+int DeskActivity::clockBlockHeight() const {
+  return renderer.getLineHeight(DESK_CLOCK_FONT_ID) + px(2) + px(38) + px(34) + px(38) + px(44);
+}
+
+// The clock, the date, the lunar and can-chi lines and the event line, centred in the column from y; returns the y
+// under them. A reminder passed in takes the event line (the strip did not take it).
+int DeskActivity::drawClockBlock(int y, const ReminderLine& reminderOnLine) {
+  char buf[96];
+  if (!shown.valid) {
+    drawCentered(DESK_CLOCK_FONT_ID, y, "--:--");
+    y += renderer.getLineHeight(DESK_CLOCK_FONT_ID) + px(10);
+    drawCentered(UI_12_FONT_ID, y, tr(STR_DESK_NO_CLOCK), true, EpdFontFamily::BOLD);
+    y += px(34);
+    drawCentered(UI_10_FONT_ID, y, tr(STR_DESK_NO_CLOCK_HINT));
+    y += px(40);
+    return y;
+  }
+  snprintf(buf, sizeof(buf), "%02d:%02d", shown.hour, shown.minute);
+  drawCentered(DESK_CLOCK_FONT_ID, y, buf);
+  y += renderer.getLineHeight(DESK_CLOCK_FONT_ID) + px(2);
+
+  const int32_t jd = desk::julianDay(shown.day, shown.month, shown.year);
+  snprintf(buf, sizeof(buf), "%s, %d/%d/%d", weekdayText(desk::weekdayOf(jd)), shown.day, shown.month, shown.year);
+  drawCentered(UI_12_FONT_ID, y, buf, true, EpdFontFamily::BOLD);
+  y += px(38);
+
+  const desk::LunarDate lunar = desk::solarToLunar(shown.day, shown.month, shown.year);
+  char yearName[32];
+  desk::canChiOfYear(lunar.year, yearName, sizeof(yearName));
+  snprintf(buf, sizeof(buf), tr(STR_DESK_LUNAR_LINE), lunar.day, lunar.month, lunar.leap ? tr(STR_DESK_LEAP) : "",
+           yearName);
+  drawCentered(UI_12_FONT_ID, y, buf);
+  y += px(34);
+
+  char dayName[32];
+  char monthName[32];
+  desk::canChiOfDay(jd, dayName, sizeof(dayName));
+  desk::canChiOfMonth(lunar, monthName, sizeof(monthName));
+  snprintf(buf, sizeof(buf), tr(STR_DESK_CANCHI_LINE), dayName, monthName);
+  drawCentered(UI_10_FONT_ID, y, buf);
+  y += px(38);
+
+  // The next reminder within a day takes this line (unless the reading strip shows it); otherwise the next
+  // calendar event.
+  const desk::CalendarEvent ev = desk::nextCalendarEvent(shown.day, shown.month, shown.year);
+  if (reminderOnLine.shown) {
+    drawEventPill(y, reminderOnLine.pill, reminderOnLine.label.c_str());
+  } else if (ev.found) {
+    char pill[32];
+    if (ev.daysUntil == 0) {
+      snprintf(pill, sizeof(pill), "%s", tr(STR_DESK_TODAY));
+    } else if (ev.daysUntil == 1) {
+      snprintf(pill, sizeof(pill), "%s", tr(STR_DESK_TOMORROW));
+    } else {
+      snprintf(pill, sizeof(pill), tr(STR_DESK_DAYS_LEFT), ev.daysUntil);
+    }
+    char evName[64];
+    eventText(ev, evName, sizeof(evName));
+    drawEventPill(y, pill, evName);
+  }
+  y += px(44);
+  return y;
+}
+
+// Two rows - the book, then the reminder - when both share a portrait strip (the title was cut to a word on the
+// Plus); one row otherwise.
+int DeskActivity::readingStripRows(const ReminderLine& reminder) const {
+  return !readingTitle.empty() && reminder.shown && !landscape() ? 2 : 1;
+}
+
+int DeskActivity::readingStripHeight(const ReminderLine& reminder) const {
+  const int rowH = renderer.getLineHeight(UI_10_FONT_ID) + px(18);
+  return readingStripRows(reminder) == 2 ? 2 * rowH - px(6) : rowH;
+}
+
+// The reading strip: the book open last with its progress (Today's book card) and, when there is one within a day,
+// the next reminder on the right as the event line's black pill.
+void DeskActivity::drawReadingStrip(const int x, const int y, const int w, const ReminderLine& reminder) const {
+  const int h = readingStripHeight(reminder);
+  const bool twoRows = readingStripRows(reminder) == 2;
+  const int rowH = twoRows ? h / 2 : h;  // the book's row (the top one of two)
+  const int hair = std::max(1, px(1));
+  renderer.drawRoundedRect(x, y, w, h, px(2), px(10), true);
+  const int pad = px(14);
+  const int lineH = renderer.getLineHeight(UI_10_FONT_ID);
+  const int textY = y + (rowH - lineH) / 2;
+  int bookRight = x + w - pad;
+  if (reminder.shown) {
+    // Its own row under the book's, or beside the book (up to half the strip), or the whole strip.
+    const int ry = twoRows ? y + rowH : y;
+    const int rh = twoRows ? h - rowH : h;
+    const int rTextY = ry + (rh - lineH) / 2;
+    const int pillW = renderer.getTextWidth(UI_10_FONT_ID, reminder.pill, EpdFontFamily::BOLD) + px(20);
+    const int maxW = readingTitle.empty() || twoRows ? w - 2 * pad : (w - 2 * pad) / 2;
+    const std::string name =
+        renderer.truncatedText(UI_10_FONT_ID, reminder.label.c_str(), std::max(0, maxW - pillW - px(10)));
+    const int partW = pillW + px(10) + renderer.getTextWidth(UI_10_FONT_ID, name.c_str());
+    const int x0 = readingTitle.empty() || twoRows ? x + pad : x + w - pad - partW;
+    const int pillH = std::min(rh - px(8), std::max(px(30), lineH + px(8)));
+    renderer.fillRoundedRect(x0, ry + (rh - pillH) / 2, pillW, pillH, px(6), Color::Black);
+    renderer.drawText(UI_10_FONT_ID, x0 + px(10), rTextY, reminder.pill, false, EpdFontFamily::BOLD);
+    renderer.drawText(UI_10_FONT_ID, x0 + pillW + px(10), rTextY, name.c_str());
+    if (twoRows) {
+      renderer.fillRect(x + pad, y + rowH, w - 2 * pad, hair, true);
+    } else if (!readingTitle.empty()) {
+      renderer.fillRect(x0 - pad, y + px(8), hair, h - px(16), true);
+      bookRight = x0 - 2 * pad;
+    }
+  }
+  if (readingTitle.empty()) return;
+  int titleRight = bookRight;
+  if (RecentBookProgress::hasPercent(readingPct)) {
+    char pct[8];
+    snprintf(pct, sizeof(pct), "%d%%", static_cast<int>(readingPct + 0.5f));
+    const int pctW = renderer.getTextWidth(UI_10_FONT_ID, pct, EpdFontFamily::BOLD);
+    renderer.drawText(UI_10_FONT_ID, bookRight - pctW, textY, pct, true, EpdFontFamily::BOLD);
+    const int barW = px(64);
+    const int barX = bookRight - pctW - px(10) - barW;
+    const int barH = px(10);
+    const int barY = y + (rowH - barH) / 2;
+    renderer.drawRect(barX, barY, barW, barH, hair, true);
+    const int fill = std::clamp(static_cast<int>(readingPct * (barW - 4) / 100.0f), 0, barW - 4);
+    if (fill > 0) renderer.fillRect(barX + 2, barY + 2, fill, barH - 4, true);
+    titleRight = barX - px(12);
+  }
+  const int titleX = x + pad;
+  if (titleRight - titleX > px(20)) {
+    const std::string title =
+        renderer.truncatedText(UI_10_FONT_ID, readingTitle.c_str(), titleRight - titleX, EpdFontFamily::BOLD);
+    renderer.drawText(UI_10_FONT_ID, titleX, textY, title.c_str(), true, EpdFontFamily::BOLD);
+  }
+}
+
+// PC strip: three bars, shown while the agent's numbers are fresh.
+void DeskActivity::drawPcStrip(const int x0, int y, const int width, const uint32_t nowUnix) const {
+  (void)nowUnix;
+  char buf[32];
+  renderer.fillRect(x0, y, width, px(2), true);
+  y += px(10);
+  struct Item {
+    const char* label;
+    int pct;
+    bool known;  // false: "–" and an empty bar
+  };
+  Item items[3] = {
+      {"CPU", pc.cpuPct, true}, {"RAM", desk::percentOf(pc.ramUsedGb, pc.ramTotalGb), true}, {"", 0, true}};
+  if (pc.claude.known) {
+    items[2] = {"Claude 5h", pc.claude.sessionPct, pc.claude.sessionKnown};
+  } else if (pc.diskCount > 0) {
+    // A drive letter fits the column; a long mount path does not.
+    static char diskLabel[16];
+    if (strlen(pc.disks[0].name) <= 3) {
+      snprintf(diskLabel, sizeof(diskLabel), tr(STR_DESK_DISK), pc.disks[0].name);
+    } else {
+      snprintf(diskLabel, sizeof(diskLabel), "%s", tr(STR_DESK_DISK_ANY));
+    }
+    items[2] = {diskLabel, desk::percentOf(pc.disks[0].usedGb, pc.disks[0].totalGb), true};
+  }
+  const int colWidth = width / 3;
+  for (int i = 0; i < 3; ++i) {
+    if (items[i].label[0] == '\0') continue;
+    const int x = x0 + i * colWidth;
+    if (items[i].known) {
+      snprintf(buf, sizeof(buf), "%d%%", items[i].pct);
+    } else {
+      snprintf(buf, sizeof(buf), "%s", "–");
+    }
+    const int valueW = renderer.getTextWidth(UI_10_FONT_ID, buf, EpdFontFamily::BOLD);
+    // The label gets what the value leaves: "Claude 5h" ran into "26%" on the X4 Pro, whose
+    // screen is 480 pixels across (owner's report, 2026-11-25). It goes to the small font
+    // first, then drops to "Claude", then is cut with "…".
+    const int labelMax = colWidth - px(14) - valueW - px(8);
+    const char* label = items[i].label;
+    std::string fit;
+    int labelFont = UI_10_FONT_ID;
+    if (renderer.getTextWidth(labelFont, label) > labelMax) {
+      labelFont = SMALL_FONT_ID;
+      if (renderer.getTextWidth(labelFont, label) > labelMax) {
+        if (i == 2 && pc.claude.known) label = "Claude";
+        if (renderer.getTextWidth(labelFont, label) > labelMax) {
+          fit = renderer.truncatedText(labelFont, label, labelMax);
+          label = fit.c_str();
+        }
+      }
+    }
+    renderer.drawText(labelFont, x, y + (renderer.getLineHeight(UI_10_FONT_ID) - renderer.getLineHeight(labelFont)) / 2,
+                      label);
+    renderer.drawText(UI_10_FONT_ID, x + colWidth - px(14) - valueW, y, buf, true, EpdFontFamily::BOLD);
+    drawBar(x, y + px(28), colWidth - px(14), px(12), items[i].known ? items[i].pct : 0);
   }
 }
 
 void DeskActivity::renderMain(const uint32_t nowUnix) {
   const int w = renderer.getScreenWidth();
-  char buf[96];
+  const int h = renderer.getScreenHeight();
 
   char middle[64] = "";
   if (weather.valid && config.place.valid) {
@@ -1472,128 +1781,66 @@ void DeskActivity::renderMain(const uint32_t nowUnix) {
   }
   drawStatusBar("Desk", middle);
 
-  int y = 62;
-  if (!shown.valid) {
-    drawCentered(DESK_CLOCK_FONT_ID, y, "--:--");
-    y += renderer.getLineHeight(DESK_CLOCK_FONT_ID) + 10;
-    drawCentered(UI_12_FONT_ID, y, tr(STR_DESK_NO_CLOCK), true, EpdFontFamily::BOLD);
-    y += 34;
-    drawCentered(UI_10_FONT_ID, y, tr(STR_DESK_NO_CLOCK_HINT));
-    y += 40;
-  } else {
-    snprintf(buf, sizeof(buf), "%02d:%02d", shown.hour, shown.minute);
-    drawCentered(DESK_CLOCK_FONT_ID, y, buf);
-    y += renderer.getLineHeight(DESK_CLOCK_FONT_ID) + 2;
-
-    const int32_t jd = desk::julianDay(shown.day, shown.month, shown.year);
-    snprintf(buf, sizeof(buf), "%s, %d/%d/%d", weekdayText(desk::weekdayOf(jd)), shown.day, shown.month,
-             shown.year);
-    drawCentered(UI_12_FONT_ID, y, buf, true, EpdFontFamily::BOLD);
-    y += 38;
-
-    const desk::LunarDate lunar = desk::solarToLunar(shown.day, shown.month, shown.year);
-    char yearName[32];
-    desk::canChiOfYear(lunar.year, yearName, sizeof(yearName));
-    snprintf(buf, sizeof(buf), tr(STR_DESK_LUNAR_LINE), lunar.day, lunar.month, lunar.leap ? tr(STR_DESK_LEAP) : "",
-             yearName);
-    drawCentered(UI_12_FONT_ID, y, buf);
-    y += 34;
-
-    char dayName[32];
-    char monthName[32];
-    desk::canChiOfDay(jd, dayName, sizeof(dayName));
-    desk::canChiOfMonth(lunar, monthName, sizeof(monthName));
-    snprintf(buf, sizeof(buf), tr(STR_DESK_CANCHI_LINE), dayName, monthName);
-    drawCentered(UI_10_FONT_ID, y, buf);
-    y += 38;
-
-    const desk::CalendarEvent ev = desk::nextCalendarEvent(shown.day, shown.month, shown.year);
-    if (ev.found) {
-      char pill[32];
-      if (ev.daysUntil == 0) {
-        snprintf(pill, sizeof(pill), "%s", tr(STR_DESK_TODAY));
-      } else if (ev.daysUntil == 1) {
-        snprintf(pill, sizeof(pill), "%s", tr(STR_DESK_TOMORROW));
-      } else {
-        snprintf(pill, sizeof(pill), tr(STR_DESK_DAYS_LEFT), ev.daysUntil);
-      }
-      char evName[64];
-      eventText(ev, evName, sizeof(evName));
-      const int pillW = renderer.getTextWidth(UI_10_FONT_ID, pill, EpdFontFamily::BOLD) + 20;
-      const int nameW = renderer.getTextWidth(UI_10_FONT_ID, evName);
-      const int x0 = (w - (pillW + 10 + nameW)) / 2;
-      renderer.fillRect(x0, y - 4, pillW, 30, true);
-      renderer.drawText(UI_10_FONT_ID, x0 + 10, y, pill, false, EpdFontFamily::BOLD);
-      renderer.drawText(UI_10_FONT_ID, x0 + pillW + 10, y, evName);
-    }
-    y += 44;
+  // The reading strip takes the reminder when it is shown; otherwise the reminder keeps the event line.
+  const ReminderLine reminder = nextReminderLine();
+  bool strip = SETTINGS.deskReadingStrip && (!readingTitle.empty() || reminder.shown);
+  const bool pcShown = pcFresh(nowUnix);
+  const int pcH = px(14) + px(52);
+  // The bottom of the page's content: above the touch bar, or the battery saver's line.
+  const int barTop = batteryMode ? h - kBottomSafe - renderer.getLineHeight(UI_10_FONT_ID)
+                                 : h - kTouchBarBottom - kTouchBarH;
+  // The X3/X4 portrait page has room for the strip or the PC strip, not both: the PC's numbers win (someone set up
+  // the agent for them).
+  if (strip && pcShown && !landscape() &&
+      px(62) + clockBlockHeight() + px(254) + readingStripHeight(reminder) + px(14) + pcH > barTop) {
+    strip = false;
   }
+  const ReminderLine onLine = strip ? ReminderLine{} : reminder;
+  const int stripH = strip ? readingStripHeight(reminder) : 0;
 
-  drawWeatherCard(y, 240, nowUnix);
-  y += 240 + 14;
-
-  // PC strip: three bars, shown while the agent's numbers are fresh.
-  if (pcFresh(nowUnix)) {
-    renderer.fillRect(kMargin, y, w - 2 * kMargin, 2, true);
-    y += 10;
-    struct Item {
-      const char* label;
-      int pct;
-      bool known;  // false: "–" and an empty bar
-    };
-    Item items[3] = {
-        {"CPU", pc.cpuPct, true}, {"RAM", desk::percentOf(pc.ramUsedGb, pc.ramTotalGb), true}, {"", 0, true}};
-    if (pc.claude.known) {
-      items[2] = {"Claude 5h", pc.claude.sessionPct, pc.claude.sessionKnown};
-    } else if (pc.diskCount > 0) {
-      // A drive letter fits the column; a long mount path does not.
-      static char diskLabel[16];
-      if (strlen(pc.disks[0].name) <= 3) {
-        snprintf(diskLabel, sizeof(diskLabel), tr(STR_DESK_DISK), pc.disks[0].name);
-      } else {
-        snprintf(diskLabel, sizeof(diskLabel), "%s", tr(STR_DESK_DISK_ANY));
-      }
-      items[2] = {diskLabel, desk::percentOf(pc.disks[0].usedGb, pc.disks[0].totalGb), true};
+  if (landscape()) {
+    // On its side (Metalio Plus auto-rotate): the clock block on the left, the weather card (and the PC strip) on
+    // the right, both centred in the height; the reading strip across the bottom.
+    const int top = px(56);
+    const int contentBottom = barTop - px(10) - (strip ? stripH + px(12) : 0);
+    const int gap = px(20);
+    const int half = (w - 2 * kMargin - gap) / 2;
+    colX = kMargin;
+    colW = half;
+    const int leftH = shown.valid ? clockBlockHeight() : renderer.getLineHeight(DESK_CLOCK_FONT_ID) + px(84);
+    drawClockBlock(top + std::max(0, (contentBottom - top - leftH) / 2), onLine);
+    const int cardH = px(240);
+    const int rightH = cardH + (pcShown ? pcH : 0);
+    int ry = top + std::max(0, (contentBottom - top - rightH) / 2);
+    colX = kMargin + half + gap;
+    drawWeatherCard(ry, cardH, nowUnix, colX, half);
+    ry += cardH + px(14);
+    if (pcShown) drawPcStrip(colX, ry, half, nowUnix);
+    colX = colW = 0;
+    if (strip) drawReadingStrip(kMargin, contentBottom + px(12), w - 2 * kMargin, reminder);
+  } else {
+    int y = px(62);
+    if (gDeskScale > 100) {
+      // A taller screen (the Metalio Plus): the clock's digits do not grow with px(), so the page's block - clock,
+      // date lines, weather card, reading strip, PC strip - is centred between the status line and the touch bar
+      // instead of leaving the bottom third empty.
+      const int blockH = clockBlockHeight() + px(240) + (strip ? px(14) + stripH : 0) + (pcShown ? pcH : 0);
+      y += std::max(0, (barTop - px(10) - y - blockH) / 2);
     }
-    const int colW = (w - 2 * kMargin) / 3;
-    for (int i = 0; i < 3; ++i) {
-      if (items[i].label[0] == '\0') continue;
-      const int x = kMargin + i * colW;
-      if (items[i].known) {
-        snprintf(buf, sizeof(buf), "%d%%", items[i].pct);
-      } else {
-        snprintf(buf, sizeof(buf), "%s", "–");
-      }
-      const int valueW = renderer.getTextWidth(UI_10_FONT_ID, buf, EpdFontFamily::BOLD);
-      // The label gets what the value leaves: "Claude 5h" ran into "26%" on the X4 Pro, whose
-      // screen is 480 pixels across (owner's report, 2026-11-25). It goes to the small font
-      // first, then drops to "Claude", then is cut with "…".
-      const int labelMax = colW - 14 - valueW - 8;
-      const char* label = items[i].label;
-      std::string fit;
-      int labelFont = UI_10_FONT_ID;
-      if (renderer.getTextWidth(labelFont, label) > labelMax) {
-        labelFont = SMALL_FONT_ID;
-        if (renderer.getTextWidth(labelFont, label) > labelMax) {
-          if (i == 2 && pc.claude.known) label = "Claude";
-          if (renderer.getTextWidth(labelFont, label) > labelMax) {
-            fit = renderer.truncatedText(labelFont, label, labelMax);
-            label = fit.c_str();
-          }
-        }
-      }
-      renderer.drawText(labelFont, x, y + (renderer.getLineHeight(UI_10_FONT_ID) - renderer.getLineHeight(labelFont)) / 2,
-                        label);
-      renderer.drawText(UI_10_FONT_ID, x + colW - 14 - valueW, y, buf, true, EpdFontFamily::BOLD);
-      drawBar(x, y + 28, colW - 14, 12, items[i].known ? items[i].pct : 0);
+    y = drawClockBlock(y, onLine);
+    drawWeatherCard(y, px(240), nowUnix);
+    y += px(240) + px(14);
+    if (strip) {
+      drawReadingStrip(kMargin, y, w - 2 * kMargin, reminder);
+      y += stripH + px(14);
     }
+    if (pcShown) drawPcStrip(kMargin, y, w - 2 * kMargin, nowUnix);
   }
 
   if (batteryMode) {
     // The front buttons cannot wake the light sleep: only the power button can.
-    drawCentered(UI_10_FONT_ID,
-                              renderer.getScreenHeight() - kBottomSafe - renderer.getLineHeight(UI_10_FONT_ID),
-                              isNight(shown) ? tr(STR_DESK_NIGHT_SAVER) : tr(STR_DESK_BATTERY_SAVER));
+    drawCentered(UI_10_FONT_ID, h - kBottomSafe - renderer.getLineHeight(UI_10_FONT_ID),
+                 isNight(shown) ? tr(STR_DESK_NIGHT_SAVER) : tr(STR_DESK_BATTERY_SAVER));
     return;
   }
   drawPageHints(tr(STR_DESK_EXIT), tr(STR_DESK_REFRESH));
@@ -1607,36 +1854,48 @@ void DeskActivity::renderPc(const uint32_t nowUnix) {
   drawStatusBar(tr(STR_DESK_PC), config.agent[0] != '\0' ? config.agent : tr(STR_DESK_PC_AUTO));
 
   if (!pc.valid || !pcFresh(nowUnix)) {
-    int y = h / 2 - 90;
+    int y = h / 2 - px(90);
     drawCentered(UI_12_FONT_ID, y, pcPolling ? tr(STR_DESK_PC_SEARCHING) : tr(STR_DESK_PC_NOT_FOUND), true,
                               EpdFontFamily::BOLD);
-    y += 44;
+    y += px(44);
     drawCentered(UI_10_FONT_ID, y, tr(STR_DESK_PC_HINT1));
-    y += 30;
+    y += px(30);
     drawCentered(UI_10_FONT_ID, y, tr(STR_DESK_PC_HINT2));
-    y += 44;
+    y += px(44);
     if (pcAttempted && pcResult != deskweather::Result::Ok) {
       drawCentered(UI_10_FONT_ID, y, deskweather::resultText(pcResult));
-      y += 30;
+      y += px(30);
     }
     if (pc.valid) {
       formatLocalHm(pc.receivedAt, hm, sizeof(hm));
       snprintf(buf, sizeof(buf), tr(STR_DESK_LAST_SEEN), hm);
       drawCentered(UI_10_FONT_ID, y, buf);
-      y += 30;
+      y += px(30);
     }
-    y += 14;
+    y += px(14);
     drawCentered(UI_10_FONT_ID, y, tr(STR_DESK_PC_ADDRESS_HINT), true, EpdFontFamily::BOLD);
   } else {
-    int y = 58;
+    // A tall screen (the Metalio Plus) shows as many disks as fit, up to the agent's four, gives the Claude rings the
+    // main rings' band and a little more size, and centres the page's block between the status line and the bar. The
+    // X3/X4 keep their layout (tall is false there).
+    const bool tall = gDeskScale > 100;
+    const int claudeGrow = tall && pc.claude.known ? px(12) : 0;
+    const int cardBlockH = pc.claude.known ? px(236) + 2 * claudeGrow : px(64);
+    const int fixedH = px(142) + px(122) + px(12) + px(40) + cardBlockH;  // host row to the end of the card
+    const int barTop = renderer.getScreenHeight() - kTouchBarBottom - kTouchBarH - px(10);
+    int maxDisks = pc.claude.known ? 2 : 3;
+    if (tall) maxDisks = std::clamp((barTop - px(58) - fixedH) / px(54), maxDisks, desk::kMaxAgentDisks);
+    const int shownDisks = std::min(pc.diskCount, maxDisks);
+    const int offset = tall ? std::max(0, (barTop - px(58) - fixedH - shownDisks * px(54)) / 2) : 0;
+    int y = px(58) + offset;
     renderer.drawText(UI_12_FONT_ID, kMargin, y, pc.host, true, EpdFontFamily::BOLD);
     formatLocalHm(pc.receivedAt, hm, sizeof(hm));
     snprintf(buf, sizeof(buf), tr(STR_DESK_UPDATED), hm);
-    renderer.drawText(UI_10_FONT_ID, w - kMargin - renderer.getTextWidth(UI_10_FONT_ID, buf), y + 6, buf);
+    renderer.drawText(UI_10_FONT_ID, w - kMargin - renderer.getTextWidth(UI_10_FONT_ID, buf), y + px(6), buf);
 
     // CPU and RAM: two equal three-quarter rings, the percent in the middle, the name in the gap.
-    const int r = 96;
-    const int cy = 200;  // the rings' centre
+    const int r = px(96);
+    const int cy = px(200) + offset;  // the rings' centre
     const int ramPct = desk::percentOf(pc.ramUsedGb, pc.ramTotalGb);
     char ramText[32];
     desk::formatSize(pc.ramUsedGb, pc.ramTotalGb, ramText, sizeof(ramText), decimalMark());
@@ -1648,32 +1907,41 @@ void DeskActivity::renderPc(const uint32_t nowUnix) {
     const int digitsH = renderer.getLineHeight(DESK_DIGITS_FONT_ID);
     for (int i = 0; i < 2; ++i) {
       const int cx = w / 4 + i * w / 2;
-      drawGauge(cx, cy, r, dials[i].pct, 24);
+      drawGauge(cx, cy, r, dials[i].pct, px(24));
       snprintf(buf, sizeof(buf), "%d%%", dials[i].pct);
       renderer.drawText(DESK_DIGITS_FONT_ID, cx - renderer.getTextWidth(DESK_DIGITS_FONT_ID, buf) / 2,
-                        cy - digitsH / 2 - 4, buf);
+                        cy - digitsH / 2 - px(4), buf);
       renderer.drawText(UI_10_FONT_ID, cx - renderer.getTextWidth(UI_10_FONT_ID, dials[i].name, EpdFontFamily::BOLD) / 2,
-                        cy + 58, dials[i].name, true, EpdFontFamily::BOLD);
+                        cy + px(58), dials[i].name, true, EpdFontFamily::BOLD);
       if (dials[i].detail[0] != '\0') {
-        renderer.drawText(UI_10_FONT_ID, cx - renderer.getTextWidth(UI_10_FONT_ID, dials[i].detail) / 2, cy + 86,
+        renderer.drawText(UI_10_FONT_ID, cx - renderer.getTextWidth(UI_10_FONT_ID, dials[i].detail) / 2, cy + px(86),
                           dials[i].detail);
       }
     }
-    y = cy + 122;
-    renderer.drawLine(kMargin, y, w - kMargin, y, 1, true);
-    y += 12;
+    y = cy + px(122);
+    // Drives the page has no room for: "+N drives" at the divider's right end (the agent sends the fullest first).
+    const int hiddenDisks = std::max(pc.diskTotal, pc.diskCount) - shownDisks;
+    int lineEnd = w - kMargin;
+    if (hiddenDisks > 0) {
+      snprintf(buf, sizeof(buf), tr(STR_DESK_MORE_DISKS), hiddenDisks);
+      const int moreW = renderer.getTextWidth(SMALL_FONT_ID, buf);
+      lineEnd -= moreW + px(8);
+      const auto bounds = renderer.getTextVerticalBounds(SMALL_FONT_ID, "Hx");
+      renderer.drawText(SMALL_FONT_ID, w - kMargin - moreW, y - (bounds.top + bounds.bottom) / 2, buf);
+    }
+    renderer.drawLine(kMargin, y, lineEnd, y, 1, true);
+    y += px(12);
 
-    // Disks: thin bars (up to 3; 2 when the Claude card needs the room).
-    const int maxDisks = pc.claude.known ? 2 : 3;
-    for (int i = 0; i < pc.diskCount && i < maxDisks; ++i) {
+    // Disks: thin bars (up to 3; 2 when the Claude card needs the room; on a tall screen what fits, see above).
+    for (int i = 0; i < shownDisks; ++i) {
       char label[24];
       snprintf(label, sizeof(label), tr(STR_DESK_DISK), pc.disks[i].name);
       desk::formatSize(pc.disks[i].usedGb, pc.disks[i].totalGb, buf, sizeof(buf), decimalMark());
       renderer.drawText(UI_10_FONT_ID, kMargin, y, label);
       renderer.drawText(UI_10_FONT_ID, w - kMargin - renderer.getTextWidth(UI_10_FONT_ID, buf, EpdFontFamily::BOLD), y,
                         buf, true, EpdFontFamily::BOLD);
-      drawBar(kMargin, y + 28, w - 2 * kMargin, 14, desk::percentOf(pc.disks[i].usedGb, pc.disks[i].totalGb));
-      y += 54;
+      drawBar(kMargin, y + px(28), w - 2 * kMargin, px(14), desk::percentOf(pc.disks[i].usedGb, pc.disks[i].totalGb));
+      y += px(54);
     }
 
     // Network and uptime on one line.
@@ -1685,23 +1953,56 @@ void DeskActivity::renderPc(const uint32_t nowUnix) {
     desk::formatRate(pc.netUpBps, up, sizeof(up), decimalMark());
     uptimeText(pc.uptimeSec, uptime, sizeof(uptime));
     snprintf(upFor, sizeof(upFor), tr(STR_DESK_UP_FOR), uptime);
-    snprintf(buf, sizeof(buf), "↓ %s  ↑ %s  ·  %s", down, up, upFor);
-    drawCentered(UI_10_FONT_ID, y, buf);
-    y += 40;
+    // "↓ 1 KB/s  ↑ 13 KB/s  ·  Up for 5 d": no UI font carries the arrows (they came out as missing-glyph boxes), so
+    // they are drawn - a stem and a head the height of the text's x-height. The small font when the line is too wide.
+    snprintf(buf, sizeof(buf), "  ·  %s", upFor);
+    int font = UI_10_FONT_ID;
+    const int gap = px(5);
+    const int sep = px(16);
+    auto lineWidth = [&](const int f) {
+      const int aw = renderer.getLineHeight(f) * 3 / 5;
+      return 2 * (aw + gap) + renderer.getTextWidth(f, down) + sep + renderer.getTextWidth(f, up) +
+             renderer.getTextWidth(f, buf);
+    };
+    if (lineWidth(font) > w - 2 * kMargin) font = SMALL_FONT_ID;
+    const int lh = renderer.getLineHeight(font);
+    const int aw = lh * 3 / 5;
+    int x = (w - lineWidth(font)) / 2;
+    const auto arrow = [&](const int ax, const bool pointsDown) {
+      const int top = y + lh / 5, bottom = y + lh * 4 / 5;
+      const int cx = ax + aw / 2;
+      const int head = aw / 2 + 1;
+      renderer.fillRect(cx - px(1), pointsDown ? top : top + head, std::max(2, px(2)), bottom - top - head, true);
+      const int tipY = pointsDown ? bottom : top;
+      const int baseY = pointsDown ? bottom - head : top + head;
+      const int xs[3] = {cx - head, cx + head, cx};
+      const int ys[3] = {baseY, baseY, tipY};
+      renderer.fillPolygon(xs, ys, 3, true);
+    };
+    arrow(x, true);
+    x += aw + gap;
+    renderer.drawText(font, x, y, down);
+    x += renderer.getTextWidth(font, down) + sep;
+    arrow(x, false);
+    x += aw + gap;
+    renderer.drawText(font, x, y, up);
+    x += renderer.getTextWidth(font, up);
+    renderer.drawText(font, x, y, buf);
+    y += px(40);
 
     // Claude: two smaller three-quarter rings (5-hour session, week) with their reset times.
     const int cardW = w - 2 * kMargin;
     if (!pc.claude.known) {
-      renderer.drawRoundedRect(kMargin, y, cardW, 64, 2, 10, true);
-      renderer.drawText(UI_12_FONT_ID, kMargin + 14, y + 14, "Claude", true, EpdFontFamily::BOLD);
+      renderer.drawRoundedRect(kMargin, y, cardW, px(64), px(2), px(10), true);
+      renderer.drawText(UI_12_FONT_ID, kMargin + px(14), y + px(14), "Claude", true, EpdFontFamily::BOLD);
       const std::string noSource =
-          renderer.truncatedText(UI_10_FONT_ID, tr(STR_DESK_CLAUDE_NO_SOURCE), cardW - 120 - 14);
-      renderer.drawText(UI_10_FONT_ID, kMargin + 120, y + 20, noSource.c_str());
+          renderer.truncatedText(UI_10_FONT_ID, tr(STR_DESK_CLAUDE_NO_SOURCE), cardW - px(120) - px(14));
+      renderer.drawText(UI_10_FONT_ID, kMargin + px(120), y + px(20), noSource.c_str());
     } else {
-      const int qr = 58;
-      const int cardH = 236;
-      renderer.drawRoundedRect(kMargin, y, cardW, cardH, 2, 10, true);
-      renderer.drawText(UI_12_FONT_ID, kMargin + 14, y + 10, "Claude", true, EpdFontFamily::BOLD);
+      const int qr = px(58) + claudeGrow;
+      const int cardH = cardBlockH;
+      renderer.drawRoundedRect(kMargin, y, cardW, cardH, px(2), px(10), true);
+      renderer.drawText(UI_12_FONT_ID, kMargin + px(14), y + px(10), "Claude", true, EpdFontFamily::BOLD);
       if (pc.claude.savedAt != 0) {
         // When Claude Code last reported them: the numbers only move while a Claude Code session
         // runs on the PC, so an old time says they may be behind.
@@ -1716,7 +2017,7 @@ void DeskActivity::renderPc(const uint32_t nowUnix) {
         } else {
           snprintf(when, sizeof(when), tr(STR_DESK_UPDATED), hm);
         }
-        renderer.drawText(UI_10_FONT_ID, kMargin + cardW - 14 - renderer.getTextWidth(UI_10_FONT_ID, when), y + 16,
+        renderer.drawText(UI_10_FONT_ID, kMargin + cardW - px(14) - renderer.getTextWidth(UI_10_FONT_ID, when), y + px(16),
                           when);
       }
       const struct {
@@ -1726,19 +2027,19 @@ void DeskActivity::renderPc(const uint32_t nowUnix) {
         bool known;
       } q[2] = {{tr(STR_DESK_CLAUDE_SESSION), pc.claude.sessionPct, pc.claude.sessionReset, pc.claude.sessionKnown},
                 {tr(STR_DESK_CLAUDE_WEEK), pc.claude.weekPct, pc.claude.weekReset, pc.claude.weekKnown}};
-      const int qcy = y + 110;
+      const int qcy = y + px(110) + claudeGrow;
       for (int i = 0; i < 2; ++i) {
         const int cx = kMargin + cardW / 4 + i * cardW / 2;
-        drawGauge(cx, qcy, qr, q[i].known ? q[i].pct : 0, 16);
+        drawGauge(cx, qcy, qr, q[i].known ? q[i].pct : 0, tall ? px(24) : px(16));
         if (q[i].known) {
           snprintf(buf, sizeof(buf), "%d%%", q[i].pct);
         } else {
           snprintf(buf, sizeof(buf), "%s", "–");  // Claude Code has not reported this window
         }
         renderer.drawText(UI_12_FONT_ID, cx - renderer.getTextWidth(UI_12_FONT_ID, buf, EpdFontFamily::BOLD) / 2,
-                          qcy - 16, buf, true, EpdFontFamily::BOLD);
+                          qcy - px(16), buf, true, EpdFontFamily::BOLD);
         renderer.drawText(UI_10_FONT_ID, cx - renderer.getTextWidth(UI_10_FONT_ID, q[i].label, EpdFontFamily::BOLD) / 2,
-                          qcy + 58, q[i].label, true, EpdFontFamily::BOLD);
+                          qcy + px(58) + claudeGrow, q[i].label, true, EpdFontFamily::BOLD);
         if (q[i].reset != 0) {
           formatLocalHm(q[i].reset, hm, sizeof(hm));
           char when[24];
@@ -1751,7 +2052,8 @@ void DeskActivity::renderPc(const uint32_t nowUnix) {
             snprintf(when, sizeof(when), "%s", hm);
           }
           snprintf(buf, sizeof(buf), tr(STR_DESK_RESETS_AT), when);
-          renderer.drawText(UI_10_FONT_ID, cx - renderer.getTextWidth(UI_10_FONT_ID, buf) / 2, qcy + 84, buf);
+          renderer.drawText(UI_10_FONT_ID, cx - renderer.getTextWidth(UI_10_FONT_ID, buf) / 2,
+                            qcy + px(84) + claudeGrow, buf);
         }
       }
     }
@@ -1774,8 +2076,8 @@ void DeskActivity::renderPhoto(const uint32_t nowUnix) {
                                              ? deskweather::resultText(pcResult)
                                              : (pc.valid ? tr(STR_DESK_PC_NO_PHOTOS) : tr(STR_DESK_PC_SEARCHING)))
                                       : (pcPhotoFailed ? tr(STR_DESK_PHOTO_ERROR) : tr(STR_DESK_PC_PHOTO_LOADING));
-    drawCentered(UI_12_FONT_ID, h / 2 - 40, head, true, EpdFontFamily::BOLD);
-    if (photos.empty()) drawCenteredWrapped(UI_10_FONT_ID, h / 2 + 4, tr(STR_DESK_PC_PHOTOS_HINT));
+    drawCentered(UI_12_FONT_ID, h / 2 - px(40), head, true, EpdFontFamily::BOLD);
+    if (photos.empty()) drawCenteredWrapped(UI_10_FONT_ID, h / 2 + px(4), tr(STR_DESK_PC_PHOTOS_HINT));
     drawPageHints(tr(STR_DESK_BACK), "");
     renderer.displayBuffer(HalDisplay::HALF_REFRESH);
     return;
@@ -1784,13 +2086,13 @@ void DeskActivity::renderPhoto(const uint32_t nowUnix) {
   if (photos.empty()) {
     renderer.clearScreen();
     drawStatusBar(tr(STR_DESK_PHOTOS), "");
-    drawCentered(UI_12_FONT_ID, h / 2 - 60, tr(STR_DESK_NO_PHOTOS), true, EpdFontFamily::BOLD);
+    drawCentered(UI_12_FONT_ID, h / 2 - px(60), tr(STR_DESK_NO_PHOTOS), true, EpdFontFamily::BOLD);
     const std::string folder = photoFolder();
     if (!folder.empty()) {
       snprintf(line1, sizeof(line1), tr(STR_DESK_PHOTOS_FOLDER), folder.c_str());
-      drawCentered(UI_10_FONT_ID, h / 2 - 16, line1);
+      drawCentered(UI_10_FONT_ID, h / 2 - px(16), line1);
     }
-    drawCenteredWrapped(UI_10_FONT_ID, h / 2 + 14, tr(STR_DESK_PHOTOS_HINT), true, EpdFontFamily::BOLD);
+    drawCenteredWrapped(UI_10_FONT_ID, h / 2 + px(14), tr(STR_DESK_PHOTOS_HINT), true, EpdFontFamily::BOLD);
     drawPageHints(tr(STR_DESK_BACK), "");
     renderer.displayBuffer(HalDisplay::HALF_REFRESH);
     return;
@@ -1829,7 +2131,7 @@ void DeskActivity::renderPhoto(const uint32_t nowUnix) {
   std::vector<uint8_t> stripMask;
   const auto overlay = [&](const bool gray) {
     if (!gray) {
-      renderer.drawLine(stripX, stripY + 4, stripX + stripW, stripY + 4, 2, true);
+      renderer.drawLine(stripX, stripY + px(4), stripX + stripW, stripY + px(4), px(2), true);
       // Laid out from the bottom, clear of the bezel (text ran off the bottom on the X3).
       int y = h - kBottomSafe - renderer.getLineHeight(UI_10_FONT_ID);
       drawCentered(UI_10_FONT_ID, y, line2);
@@ -1860,8 +2162,8 @@ void DeskActivity::renderPhoto(const uint32_t nowUnix) {
   if (photo::render(renderer, path, crop, overlay, kPhotoStripH + kPhotoStripGap) != photo::Result::Ok) {
     renderer.clearScreen();
     drawStatusBar(tr(STR_DESK_PHOTOS), "");
-    drawCentered(UI_12_FONT_ID, h / 2 - 30, tr(STR_DESK_PHOTO_ERROR), true, EpdFontFamily::BOLD);
-    drawCentered(UI_10_FONT_ID, h / 2 + 10, photos[photoIndex].c_str());
+    drawCentered(UI_12_FONT_ID, h / 2 - px(30), tr(STR_DESK_PHOTO_ERROR), true, EpdFontFamily::BOLD);
+    drawCentered(UI_10_FONT_ID, h / 2 + px(10), photos[photoIndex].c_str());
     renderer.displayBuffer(HalDisplay::HALF_REFRESH);
   }
 }
@@ -1873,7 +2175,7 @@ void DeskActivity::renderPomodoro() {
   drawStatusBar("Pomodoro", "");
 
   const bool idle = pomodoro.phase() == desk::Pomodoro::Phase::Idle;
-  int y = 66;
+  int y = px(66);
   drawCentered(UI_12_FONT_ID, y, phaseText(pomodoro.phase()), true, EpdFontFamily::BOLD);
 
   // A ring of one dot per minute of the phase; filled dots are the minutes left.
@@ -1881,41 +2183,41 @@ void DeskActivity::renderPomodoro() {
   shownPomodoroMinutes = minutes;
   const int total = static_cast<int>(pomodoro.phaseLengthSec() / 60);
   const int cx = w / 2;
-  const int cy = 300;
-  const int radius = 160;
+  const int cy = px(300);
+  const int radius = px(160);
   for (int i = 0; i < total; ++i) {
     const double a = -M_PI / 2 + 2 * M_PI * i / total;
     const int dx = cx + static_cast<int>(std::lround(radius * std::cos(a)));
     const int dy = cy + static_cast<int>(std::lround(radius * std::sin(a)));
-    const int r = 9;
+    const int r = px(9);
     if (i < static_cast<int>(minutes)) {
       renderer.fillRoundedRect(dx - r, dy - r, 2 * r, 2 * r, r, Color::Black);
     } else {
-      renderer.drawRoundedRect(dx - r, dy - r, 2 * r, 2 * r, 2, r, true);
+      renderer.drawRoundedRect(dx - r, dy - r, 2 * r, 2 * r, px(2), r, true);
     }
   }
   snprintf(buf, sizeof(buf), "%lu", static_cast<unsigned long>(minutes));
-  drawCentered(DESK_CLOCK_FONT_ID, cy - renderer.getLineHeight(DESK_CLOCK_FONT_ID) / 2 - 14, buf);
-  drawCentered(UI_10_FONT_ID, cy + 58, pomodoro.paused() ? tr(STR_DESK_PAUSED) : tr(STR_DESK_MIN_LEFT));
+  drawCentered(DESK_CLOCK_FONT_ID, cy - renderer.getLineHeight(DESK_CLOCK_FONT_ID) / 2 - px(14), buf);
+  drawCentered(UI_10_FONT_ID, cy + px(58), pomodoro.paused() ? tr(STR_DESK_PAUSED) : tr(STR_DESK_MIN_LEFT));
 
-  y = cy + radius + 40;
+  y = cy + radius + px(40);
   // Round dots: done rounds filled.
   snprintf(buf, sizeof(buf), tr(STR_DESK_ROUND), pomodoro.round(), pomodoro.rounds());
   const int labelW = renderer.getTextWidth(UI_12_FONT_ID, buf);
-  const int dotsW = pomodoro.rounds() * 24;
-  int x = (w - (labelW + 16 + dotsW)) / 2;
+  const int dotsW = pomodoro.rounds() * px(24);
+  int x = (w - (labelW + px(16) + dotsW)) / 2;
   renderer.drawText(UI_12_FONT_ID, x, y, buf);
-  x += labelW + 16;
+  x += labelW + px(16);
   for (int i = 0; i < pomodoro.rounds(); ++i) {
     const bool done = i < pomodoro.round() - 1 || (i == pomodoro.round() - 1 &&
                                                    pomodoro.phase() != desk::Pomodoro::Phase::Focus && !idle);
     if (done) {
-      renderer.fillRoundedRect(x + i * 24, y + 6, 16, 16, 8, Color::Black);
+      renderer.fillRoundedRect(x + i * px(24), y + px(6), px(16), px(16), px(8), Color::Black);
     } else {
-      renderer.drawRoundedRect(x + i * 24, y + 6, 16, 16, 2, 8, true);
+      renderer.drawRoundedRect(x + i * px(24), y + px(6), px(16), px(16), px(2), px(8), true);
     }
   }
-  y += 44;
+  y += px(44);
 
   if (idle) {
     drawCentered(UI_10_FONT_ID, y, tr(STR_DESK_POMO_HINT));
@@ -1924,9 +2226,9 @@ void DeskActivity::renderPomodoro() {
     snprintf(buf, sizeof(buf), tr(STR_DESK_ENDS_AT), endMin / 60, endMin % 60);
     drawCentered(UI_10_FONT_ID, y, buf);
   }
-  y += 40;
+  y += px(40);
   renderer.drawLine(kMargin, y, w - kMargin, y, 1, true);
-  y += 12;
+  y += px(12);
   snprintf(buf, sizeof(buf), tr(STR_DESK_POMO_TODAY), pomodoro.focusRoundsToday(),
            static_cast<unsigned long>(pomodoro.focusMinutesToday()));
   drawCentered(UI_10_FONT_ID, y, buf);
@@ -1939,9 +2241,9 @@ void DeskActivity::renderPomodoro() {
   }
 }
 
-// Month calendar (lịch tháng): Monday-first grid, each day with its lunar day ("1/11" on a lunar
-// month's first day; Mùng 1 and Rằm in bold), today inverted; under it today's lunar date, can
-// chi and giờ hoàng đạo. Front buttons: previous / next month; Select: back to this month; side
+// Month calendar: Monday-first grid, each day with its lunar day ("1/11" on a lunar month's
+// first day; the lunar 1st and 15th in bold), today inverted; under it today's lunar date, its
+// stem-branch (can chi) names and the auspicious hours (giờ hoàng đạo). Front buttons: previous / next month; Select: back to this month; side
 // keys: other pages.
 void DeskActivity::renderCalendar() {
   const int w = renderer.getScreenWidth();
@@ -1959,42 +2261,42 @@ void DeskActivity::renderCalendar() {
   const int days = desk::julianDay(1, month == 12 ? 1 : month + 1, month == 12 ? year + 1 : year) - jd1;
   const int offset = (desk::weekdayOf(jd1) + 6) % 7;  // Monday first
   const int rows = (offset + days + 6) / 7;
-  const int gridX = 12;
+  const int gridX = px(12);
   const int cellW = (w - 2 * gridX) / 7;
-  const int cellH = rows == 6 ? 62 : 70;
-  int y = 58;
+  const int cellH = rows == 6 ? px(62) : px(70);
+  int y = px(58);
   for (int c = 0; c < 7; ++c) {
     const char* name = weekdayShortText((c + 1) % 7);
     renderer.drawText(UI_10_FONT_ID,
                       gridX + c * cellW + (cellW - renderer.getTextWidth(UI_10_FONT_ID, name, EpdFontFamily::BOLD)) / 2,
                       y, name, true, EpdFontFamily::BOLD);
   }
-  y += 30;
-  renderer.drawLine(gridX, y, w - gridX, y, 2, true);
-  y += 4;
+  y += px(30);
+  renderer.drawLine(gridX, y, w - gridX, y, px(2), true);
+  y += px(4);
   for (int d = 1; d <= days; ++d) {
     const int cell = offset + d - 1;
     const int x0 = gridX + (cell % 7) * cellW;
     const int y0 = y + (cell / 7) * cellH;
     const desk::LunarDate ld = desk::solarToLunar(d, month, year);
     const bool today = t.valid && t.year == year && t.month == month && t.day == d;
-    if (today) renderer.fillRoundedRect(x0 + 3, y0 + 2, cellW - 6, cellH - 6, 8, Color::Black);
+    if (today) renderer.fillRoundedRect(x0 + px(3), y0 + px(2), cellW - px(6), cellH - px(6), px(8), Color::Black);
     snprintf(buf, sizeof(buf), "%d", d);
     renderer.drawText(UI_12_FONT_ID, x0 + (cellW - renderer.getTextWidth(UI_12_FONT_ID, buf, EpdFontFamily::BOLD)) / 2,
-                      y0 + 6, buf, !today, EpdFontFamily::BOLD);
+                      y0 + px(6), buf, !today, EpdFontFamily::BOLD);
     if (ld.day == 1) {
       snprintf(buf, sizeof(buf), "%d/%d", ld.day, ld.month);
     } else {
       snprintf(buf, sizeof(buf), "%d", ld.day);
     }
     const auto style = (ld.day == 1 || ld.day == 15) ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
-    renderer.drawText(UI_10_FONT_ID, x0 + (cellW - renderer.getTextWidth(UI_10_FONT_ID, buf, style)) / 2, y0 + 34,
+    renderer.drawText(UI_10_FONT_ID, x0 + (cellW - renderer.getTextWidth(UI_10_FONT_ID, buf, style)) / 2, y0 + px(34),
                       buf, !today, style);
   }
   for (int r = 1; r < rows; ++r) renderer.drawLine(gridX, y + r * cellH - 2, w - gridX, y + r * cellH - 2, 1, true);
-  y += rows * cellH + 6;
-  renderer.drawLine(gridX, y, w - gridX, y, 2, true);
-  y += 12;
+  y += rows * cellH + px(6);
+  renderer.drawLine(gridX, y, w - gridX, y, px(2), true);
+  y += px(12);
 
   if (calendarOffset == 0 && t.valid) {
     const int32_t jd = desk::julianDay(t.day, t.month, t.year);
@@ -2002,7 +2304,7 @@ void DeskActivity::renderCalendar() {
     snprintf(buf, sizeof(buf), tr(STR_DESK_DATE_LUNAR_SHORT), weekdayText(desk::weekdayOf(jd)), t.day, t.month,
              lunar.day, lunar.month);
     drawCentered(UI_12_FONT_ID, y, buf, true, EpdFontFamily::BOLD);
-    y += 36;
+    y += px(36);
     char dayName[32];
     char monthName[32];
     char yearName[32];
@@ -2011,10 +2313,10 @@ void DeskActivity::renderCalendar() {
     desk::canChiOfYear(lunar.year, yearName, sizeof(yearName));
     snprintf(buf, sizeof(buf), tr(STR_DESK_CANCHI_FULL), dayName, monthName, yearName);
     drawCentered(UI_10_FONT_ID, y, buf);
-    y += 34;
-    // Giờ hoàng đạo, three a line: "Dần 3-5 · Mão 5-7 · Tỵ 9-11".
+    y += px(34);
+    // Auspicious hours, three a line: "Dần 3-5 · Mão 5-7 · Tỵ 9-11".
     drawCentered(UI_10_FONT_ID, y, tr(STR_DESK_GOOD_HOURS), true, EpdFontFamily::BOLD);
-    y += 28;
+    y += px(28);
     const uint16_t bits = desk::auspiciousHours(jd);
     char line[96] = "";
     int inLine = 0;
@@ -2026,7 +2328,7 @@ void DeskActivity::renderCalendar() {
       strncat(line, item, sizeof(line) - strlen(line) - 1);
       if (++inLine == 3) {
         drawCentered(UI_10_FONT_ID, y, line);
-        y += 28;
+        y += px(28);
         line[0] = '\0';
         inLine = 0;
       }
@@ -2039,15 +2341,19 @@ void DeskActivity::renderCalendar() {
     desk::canChiOfYear(last.year, yearName, sizeof(yearName));
     snprintf(buf, sizeof(buf), tr(STR_DESK_CAL_LUNAR_SPAN), first.day, first.month, last.day, last.month, yearName);
     drawCentered(UI_10_FONT_ID, y, buf);
-    y += 34;
+    y += px(34);
   }
   if (mappedInput.hasTouch()) {
     drawCentered(UI_10_FONT_ID,
-                              renderer.getScreenHeight() - kTouchBarBottom - kTouchBarH - 8 -
+                              renderer.getScreenHeight() - kTouchBarBottom - kTouchBarH - px(8) -
                                   renderer.getLineHeight(UI_10_FONT_ID),
                               tr(STR_DESK_CAL_HINT_TOUCH));
   } else {
-    drawCentered(UI_10_FONT_ID, renderer.getScreenHeight() - 40 - 34, tr(STR_DESK_CAL_HINT));
+    // Just above the key-hint bar, whose height comes from the theme (the X3's is taller than px(40)).
+    drawCentered(UI_10_FONT_ID,
+                 renderer.getScreenHeight() - UITheme::getButtonHintsReserve(renderer) - px(8) -
+                     renderer.getLineHeight(UI_10_FONT_ID),
+                 tr(STR_DESK_CAL_HINT));
   }
   drawHints(tr(STR_DESK_BACK), tr(STR_DESK_TODAY), tr(STR_DESK_PREV_MONTH), tr(STR_DESK_NEXT_MONTH));
 }
@@ -2057,6 +2363,13 @@ void DeskActivity::render(RenderLock&&) { drawPage(); }
 void DeskActivity::drawPage() {
   uint32_t nowUnix = 0;
   readUtcUnix(nowUnix);
+  // Only the main page turns with the device; the others are laid out for portrait.
+  const auto want = ReaderUtils::toRendererOrientation(page == Page::Main ? deskOrientation
+                                                                           : CrossPointOrientation::PORTRAIT);
+  if (renderer.getOrientation() != want) {
+    renderer.setOrientation(want);
+    forceHalfRefresh = true;
+  }
   touchBarMask = 0;  // drawHints sets the buttons this screen shows
   if (page == Page::Photo) {
     forceHalfRefresh = false;

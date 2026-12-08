@@ -102,6 +102,7 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #include "BluetoothInput.h"
 #include "activities/RenderLock.h"
 #include "CrossPointSettings.h"
+#include "WifiControl.h"
 #include "CrossPointState.h"
 #include "DeviceCapabilities.h"
 #include "FeatureToggles.h"
@@ -121,6 +122,21 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #include <esp_heap_caps.h>
 #endif
 #include "SilentRestart.h"
+#include "platform/PlusClean.h"
+#include "platform/PlusFrontKeys.h"
+#include "platform/PlusHaptics.h"
+#include "platform/PlusGlass.h"
+#if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
+#include "platform/PlusAudio.h"
+#endif
+#include "platform/PlusVcom.h"
+#include "platform/PlusUsbAudio.h"
+#if CROSSINK_AUDIOBOOK
+#include "activities/audiobook/AudiobookPower.h"
+#endif
+#if CROSSINK_TTS
+#include "audio/ReadAloudService.h"
+#endif
 #include "activities/settings/LanguageBundleDownloadActivity.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
@@ -135,6 +151,7 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #include "activities/settings/KOReaderSettingsActivity.h"
 #include "activities/settings/OtaUpdateActivity.h"
 #include "activities/settings/SdFirmwareUpdateActivity.h"
+#include "components/InkTheme.h"
 #include "components/UITheme.h"
 #include "components/icons/tablerFilledIcons.h"
 #include "fontIds.h"
@@ -162,7 +179,17 @@ ActivityManager activityManager(renderer, mappedInputManager);
 FontDecompressor fontDecompressor;
 SdCardFontSystem sdFontSystem;
 DictionaryRegistry dictionaryRegistry;
+#if defined(CROSSINK_EXTMEM_MALLOC_BYTES) && !defined(SIMULATOR)
+// In PSRAM on readers that have it (~2.2 KB of internal RAM), like the singletons behind extmemSingleton().
+FontCacheManager& fontCacheManager = *[] {
+  void* memory = heap_caps_malloc(sizeof(FontCacheManager), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (memory == nullptr) memory = heap_caps_malloc(sizeof(FontCacheManager), MALLOC_CAP_8BIT);
+  if (memory == nullptr) abort();
+  return new (memory) FontCacheManager(renderer.getFontMap(), renderer.getSdCardFonts());
+}();
+#else
 FontCacheManager fontCacheManager(renderer.getFontMap(), renderer.getSdCardFonts());
+#endif
 static unsigned long allowSleepAt = 0;
 static ButtonShortcutController buttonShortcutController;
 static unsigned long lastX4ProHomeKeyTapAt = 0;
@@ -212,48 +239,56 @@ static void logBootHeap(const char* stage) {
 }
 
 // Fonts
-#if !CROSSINK_SCALABLE_FONTS
-EpdFont lexenddeca10RegularFont(&lexenddeca_10_regular);
-EpdFont lexenddeca10BoldFont(&lexenddeca_10_bold);
-EpdFont lexenddeca10ItalicFont(&lexenddeca_10_italic);
-EpdFont lexenddeca10BoldItalicFont(&lexenddeca_10_bolditalic);
-EpdFontFamily lexenddeca10FontFamily(&lexenddeca10RegularFont, &lexenddeca10BoldFont, &lexenddeca10ItalicFont,
-                                     &lexenddeca10BoldItalicFont);
-EpdFont lexenddeca12RegularFont(&lexenddeca_12_regular);
-EpdFont lexenddeca12BoldFont(&lexenddeca_12_bold);
-EpdFont lexenddeca12ItalicFont(&lexenddeca_12_italic);
-EpdFont lexenddeca12BoldItalicFont(&lexenddeca_12_bolditalic);
-EpdFontFamily lexenddeca12FontFamily(&lexenddeca12RegularFont, &lexenddeca12BoldFont, &lexenddeca12ItalicFont,
-                                     &lexenddeca12BoldItalicFont);
-EpdFont lexenddeca14RegularFont(&lexenddeca_14_regular);
-EpdFont lexenddeca14BoldFont(&lexenddeca_14_bold);
-EpdFont lexenddeca14ItalicFont(&lexenddeca_14_italic);
-EpdFont lexenddeca14BoldItalicFont(&lexenddeca_14_bolditalic);
-EpdFontFamily lexenddeca14FontFamily(&lexenddeca14RegularFont, &lexenddeca14BoldFont, &lexenddeca14ItalicFont,
-                                     &lexenddeca14BoldItalicFont);
-EpdFont lexenddeca16RegularFont(&lexenddeca_16_regular);
-EpdFont lexenddeca16BoldFont(&lexenddeca_16_bold);
-EpdFont lexenddeca16ItalicFont(&lexenddeca_16_italic);
-EpdFont lexenddeca16BoldItalicFont(&lexenddeca_16_bolditalic);
-EpdFontFamily lexenddeca16FontFamily(&lexenddeca16RegularFont, &lexenddeca16BoldFont, &lexenddeca16ItalicFont,
-                                     &lexenddeca16BoldItalicFont);
-// Bitter's own EpdFont/EpdFontFamily objects were removed along with its
-// builtinFonts/*.h files (dropped to save flash). CrossPointSettings.cpp redirects any font ID lookup
-// for FONT_FAMILY::BITTER to LexendDeca's font family instead.
-
-#endif
-EpdFont smallFont(&inter_8_regular);
-EpdFontFamily smallFontFamily(&smallFont);
-
+// The UI symbols (power, ♂ ♀ ★ ...) every Noto size falls back to: the new UI draws at 14 and 16 too.
 const EpdFont uiSymbols10Font(&ui_symbols_10);
 
-EpdFont ui10RegularFont(&inter_10_regular);
-EpdFont ui10BoldFont(&inter_10_bold);
-EpdFontFamily ui10FontFamily(&ui10RegularFont, &ui10BoldFont, nullptr, nullptr, &uiSymbols10Font);
+#if !CROSSINK_SCALABLE_FONTS
+// Noto Sans, the reading font and the UI's typeface. A saved BITTER family reads with it (CrossPointSettings.cpp).
+// Regular and Bold only: italics draw upright unless the book is read in a font from the SD card. The Plus reads at
+// 14 and 16 only (all_faces.h).
+#if !CROSSINK_INK_LARGE_FONTS
+EpdFont notosans10RegularFont(&notosans_10_regular);
+EpdFont notosans10BoldFont(&notosans_10_bold);
+EpdFontFamily notosans10FontFamily(&notosans10RegularFont, &notosans10BoldFont, nullptr, nullptr, &uiSymbols10Font);
+EpdFont notosans12RegularFont(&notosans_12_regular);
+EpdFont notosans12BoldFont(&notosans_12_bold);
+EpdFontFamily notosans12FontFamily(&notosans12RegularFont, &notosans12BoldFont, nullptr, nullptr, &uiSymbols10Font);
+#endif
+EpdFont notosans14RegularFont(&notosans_14_regular);
+EpdFont notosans14BoldFont(&notosans_14_bold);
+EpdFontFamily notosans14FontFamily(&notosans14RegularFont, &notosans14BoldFont, nullptr, nullptr, &uiSymbols10Font);
+EpdFont notosans16RegularFont(&notosans_16_regular);
+EpdFont notosans16BoldFont(&notosans_16_bold);
+EpdFontFamily notosans16FontFamily(&notosans16RegularFont, &notosans16BoldFont, nullptr, nullptr, &uiSymbols10Font);
+#endif
+#if CROSSINK_INK_LARGE_FONTS
+// The new UI on the Metalio Plus (297 PPI): Noto Sans in 1-bit, see InkTheme.h.
+#include <builtinFonts/notoui_10_bold.h>
+#include <builtinFonts/notoui_10_regular.h>
+#include <builtinFonts/notoui_12_bold.h>
+#include <builtinFonts/notoui_12_regular.h>
+#include <builtinFonts/notoui_14_bold.h>
+#include <builtinFonts/notoui_14_regular.h>
+#include <builtinFonts/notoui_16_bold.h>
+#include <builtinFonts/notoui_16_regular.h>
+#include <builtinFonts/notoui_18_bold.h>
+#include <builtinFonts/notoui_22_bold.h>
+#include <builtinFonts/notoui_8_regular.h>
+EpdFont notoUi8Regular(&notoui_8_regular);
+EpdFont notoUi10Regular(&notoui_10_regular), notoUi10Bold(&notoui_10_bold);
+EpdFont notoUi12Regular(&notoui_12_regular), notoUi12Bold(&notoui_12_bold);
+EpdFont notoUi14Regular(&notoui_14_regular), notoUi14Bold(&notoui_14_bold);
+EpdFont notoUi16Regular(&notoui_16_regular), notoUi16Bold(&notoui_16_bold);
+EpdFont notoUi18Bold(&notoui_18_bold);
+EpdFont notoUi22Bold(&notoui_22_bold);
+#else
+EpdFont smallFont(&notosans_8_regular);
+EpdFontFamily smallFontFamily(&smallFont);
 
-EpdFont ui12RegularFont(&inter_12_regular);
-EpdFont ui12BoldFont(&inter_12_bold);
-EpdFontFamily ui12FontFamily(&ui12RegularFont, &ui12BoldFont, nullptr, nullptr, &uiSymbols10Font);
+// UI_10/UI_12: Noto Sans 10 and 12 with the UI symbols as fallback.
+EpdFontFamily ui10FontFamily(&notosans10RegularFont, &notosans10BoldFont, nullptr, nullptr, &uiSymbols10Font);
+EpdFontFamily ui12FontFamily(&notosans12RegularFont, &notosans12BoldFont, nullptr, nullptr, &uiSymbols10Font);
+#endif
 
 #if CROSSINK_DESK_PROBE
 #include "activities/desk/DeskProbeActivity.h"
@@ -265,6 +300,10 @@ EpdFontFamily ui12FontFamily(&ui12RegularFont, &ui12BoldFont, nullptr, nullptr, 
 #include "activities/desk/DeskActivity.h"
 #include "activities/desk/DeskFonts.h"
 #include "activities/desk/DeskPower.h"
+#if CROSSINK_REMINDERS
+#include "activities/desk/ReminderAlertActivity.h"
+#include "activities/desk/ReminderService.h"
+#endif
 EpdFont deskClockFont(&desk_clock_72);
 EpdFontFamily deskClockFontFamily(&deskClockFont);
 EpdFont deskDigitsFont(&desk_digits_28);
@@ -393,10 +432,14 @@ constexpr uint32_t SILENT_REBOOT_READER_CLEAN_IMAGE_BASE = 1U << 0;
 constexpr uint32_t SILENT_READER_PAGE_BUILD_MAGIC = 0xC1EAB017;
 constexpr uint32_t SILENT_READER_PAGE_BUILD_AUTO_TURN = 1U << 0;
 constexpr uint32_t NETWORK_RENDER_TASK_STACK_BYTES = 8192;
+// The simulator's board header predates the Metalio Plus port.
+#ifndef FREEINK_MCU_S31
+#define FREEINK_MCU_S31 0
+#endif
 // FreeType's anti-aliased rasterizer reserves a 16 KiB scratch pool on its
 // caller's stack. Scalable fonts are S3-only, so leave C3's constrained reader
 // stack unchanged and give S3 reader renders room for their normal call frames.
-constexpr uint32_t READER_RENDER_TASK_STACK_BYTES = FREEINK_MCU_S3 ? 24576 : 16384;
+constexpr uint32_t READER_RENDER_TASK_STACK_BYTES = (FREEINK_MCU_S3 || FREEINK_MCU_S31) ? 24576 : 16384;
 
 // How the device is coming back to life, resolved once at boot. Both resume
 // flows suppress the splash and leave the panel holding its pre-boot frame; a
@@ -687,6 +730,10 @@ bool handleGlobalPowerButtonAction(const CrossPointSettings::SHORT_PWRBTN action
   switch (action) {
     case CrossPointSettings::SHORT_PWRBTN::SLEEP:
     case CrossPointSettings::SHORT_PWRBTN::SLEEP_ONLY:
+#if CROSSINK_AUDIOBOOK
+      // A playing audiobook: the "Now playing" lock screen instead, the sound goes on (AudiobookPower.h).
+      if (audiobook::claimPowerPress(action)) return true;
+#endif
       // A long press acts while the button is still down (a short one on its release, the idle
       // timeout with it up): with "Sleep opens Desk", the short press opens Desk and the long
       // one still sleeps for real, which also gives back the RAM a long Desk run has split up.
@@ -1286,6 +1333,14 @@ void enterDeepSleep(bool fromTimeout) {
 #endif
   HalPowerManager::Lock powerLock;  // Ensure we are at normal CPU frequency for sleep preparation
   APP_STATE.lastSleepFromReader = activityManager.isReaderActivity();
+#if CROSSINK_DESK && CROSSINK_REMINDERS
+  // The next reminder, read while the card is up: the Plus wakes for it (PLAN 40). 0 = none.
+  uint64_t reminderWakeMs = 0;
+  {
+    const int64_t minutes = reminders::minutesToNext();
+    if (minutes >= 0) reminderWakeMs = static_cast<uint64_t>(minutes) * 60000ULL + deskpower::msToNextMinute() + 2000;
+  }
+#endif
   // Read by the Game Boy activity's onExit() (run by goToSleep() below), which
   // then saves the game for the next wake.
   APP_STATE.lastSleepFromGameBoy = activityManager.isGameBoyActivity();
@@ -1298,6 +1353,15 @@ void enterDeepSleep(bool fromTimeout) {
   // Commit to sleeping before goToSleep() runs the outgoing activity's onExit():
   // a WiFi activity would otherwise silentRestart() here and reboot instead.
   deepSleepInProgress = true;
+#if CROSSINK_TTS
+  READ_ALOUD.stop();  // before the speaker and the card go
+#endif
+#if CROSSINK_AUDIOBOOK
+  audiobook::stopForSleep();  // saves the place, closes the speaker
+#endif
+  // USB-C earbuds: host down, the cable back to the serial port, the charger's boost off (the standby must not see
+  // our own 5 V as a cable).
+  plus_usb_audio::stopNow();
   bt::stopForSleep();
   [[maybe_unused]] const bool monochromeSleepFrame = activityManager.goToSleep(fromTimeout);
   trustedtime::note();
@@ -1329,6 +1393,9 @@ void enterDeepSleep(bool fromTimeout) {
   std::optional<RenderLock> storageSleepLock;
   if (!RenderLock::heldByCurrentTask()) storageSleepLock.emplace();
   libraryScanSleepToken.save(!library::libraryIndexNeedsRefresh());
+  // Metalio Plus: the frame on the glass for the standby wake's A3 turn (src/platform/PlusGlass.h). Last before
+  // the card goes down; nothing pushes to the panel after the sleep screen.
+  plus_glass::saveBeforeSleep();
   // Flush and stop SDMMC before cutting rails or isolating the bus pads.
 #if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
   // Preserve writes before a potentially hours-long USB hold, then leave the
@@ -1380,6 +1447,18 @@ void enterDeepSleep(bool fromTimeout) {
     return;
   }
 #endif
+  wifictl::forgetStayConnected();
+#if FREEINK_DEVICE_METALIO_PLUS
+  {
+    static constexpr uint32_t kStandbyPowerOffS[] = {30 * 60, 2 * 3600, 8 * 3600, 0};
+    const uint8_t choice = SETTINGS.plusStandbyPowerOff < 4 ? SETTINGS.plusStandbyPowerOff : 0;
+    HalPowerManager::setPlusStandbyPowerOffSeconds(kStandbyPowerOffS[choice]);
+#if CROSSINK_DESK && CROSSINK_REMINDERS
+    HalPowerManager::setPlusStandbyAlarmMs(reminderWakeMs);
+#endif
+    HalPowerManager::setPlusDeepStandby(SETTINGS.plusStandbyDeep == 1);
+  }
+#endif
   powerManager.startDeepSleep(gpio);
 }
 
@@ -1388,7 +1467,10 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   (void)seamless;
   display.begin();
 #else
+  plus_vcom::loadCached();  // Metalio Plus: the BLE chip's VCOM cached by an earlier boot, before the first power-up
   display.begin(seamless);
+  plus_clean::begin();  // Metalio Plus: the automatic clean pass (src/platform/PlusClean.h)
+  plus_glass::restoreAfterWake();  // Metalio Plus standby wake: start from the frame on the glass
 #endif
   renderer.begin();
   renderer.setViewableInsets(HalScreenCalibration::load());
@@ -1415,14 +1497,39 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   renderer.setFontCacheManager(&fontCacheManager);
 
 #if !CROSSINK_SCALABLE_FONTS
-  renderer.insertFont(LEXENDDECA_10_FONT_ID, lexenddeca10FontFamily.withSize(LEXENDDECA_10_FONT_ID, 10));
-  renderer.insertFont(LEXENDDECA_12_FONT_ID, lexenddeca12FontFamily.withSize(LEXENDDECA_10_FONT_ID, 12));
-  renderer.insertFont(LEXENDDECA_14_FONT_ID, lexenddeca14FontFamily.withSize(LEXENDDECA_10_FONT_ID, 14));
-  renderer.insertFont(LEXENDDECA_16_FONT_ID, lexenddeca16FontFamily.withSize(LEXENDDECA_10_FONT_ID, 16));
+#if !CROSSINK_INK_LARGE_FONTS
+  renderer.insertFont(NOTOSANS_10_FONT_ID, notosans10FontFamily.withSize(NOTOSANS_10_FONT_ID, 10));
+  renderer.insertFont(NOTOSANS_12_FONT_ID, notosans12FontFamily.withSize(NOTOSANS_10_FONT_ID, 12));
 #endif
+  renderer.insertFont(NOTOSANS_14_FONT_ID, notosans14FontFamily.withSize(NOTOSANS_10_FONT_ID, 14));
+  renderer.insertFont(NOTOSANS_16_FONT_ID, notosans16FontFamily.withSize(NOTOSANS_10_FONT_ID, 16));
+#endif
+#if CROSSINK_INK_LARGE_FONTS
+  // The new UI's fonts, also registered under the UI ids older screens still name (at 297 PPI the regular sizes
+  // are unreadably small). Symbols fall back to uiSymbols10.
+  static EpdFontFamily inkUi12(&notoUi12Regular, &notoUi12Bold, nullptr, nullptr, &uiSymbols10Font);
+  static EpdFontFamily inkUi14(&notoUi14Regular, &notoUi14Bold, nullptr, nullptr, &uiSymbols10Font);
+  static EpdFontFamily inkUi16(&notoUi16Regular, &notoUi16Bold, nullptr, nullptr, &uiSymbols10Font);
+  static EpdFontFamily inkUi18(&notoUi18Bold, &notoUi18Bold, nullptr, nullptr, &uiSymbols10Font);
+  static EpdFontFamily inkUi22(&notoUi22Bold, &notoUi22Bold, nullptr, nullptr, &uiSymbols10Font);
+  // Lua apps lay out in X3/X4 pixels: they get that panel's 8/10/12 pt sizes (LuaRunner's resolveFont).
+  static EpdFontFamily inkUi8(&notoUi8Regular, &notoUi8Regular, nullptr, nullptr, &uiSymbols10Font);
+  static EpdFontFamily inkUi10(&notoUi10Regular, &notoUi10Bold, nullptr, nullptr, &uiSymbols10Font);
+  renderer.insertFont(INK_UI_8_FONT_ID, inkUi8);
+  renderer.insertFont(INK_UI_10_FONT_ID, inkUi10);
+  renderer.insertFont(INK_UI_12_FONT_ID, inkUi12);
+  renderer.insertFont(INK_UI_14_FONT_ID, inkUi14);
+  renderer.insertFont(INK_UI_16_FONT_ID, inkUi16);
+  renderer.insertFont(INK_UI_18_FONT_ID, inkUi18);
+  renderer.insertFont(INK_UI_22_FONT_ID, inkUi22);
+  renderer.insertFont(UI_10_FONT_ID, inkUi14);
+  renderer.insertFont(UI_12_FONT_ID, inkUi16);
+  renderer.insertFont(SMALL_FONT_ID, inkUi12);
+#else
   renderer.insertFont(UI_10_FONT_ID, ui10FontFamily);
   renderer.insertFont(UI_12_FONT_ID, ui12FontFamily);
   renderer.insertFont(SMALL_FONT_ID, smallFontFamily);
+#endif
 #if CROSSINK_DESK
   renderer.insertFont(DESK_CLOCK_FONT_ID, deskClockFontFamily);
   renderer.insertFont(DESK_DIGITS_FONT_ID, deskDigitsFontFamily);
@@ -1435,6 +1542,8 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   }
   // Startup notices and minimal-network screens use translated UI text too.
   filenameFontSystem.ensureLoaded(renderer);
+  // The UI's sizes for this panel, ready before the first screen draws.
+  inkTheme(renderer);
 }
 
 void setup() {
@@ -1488,6 +1597,8 @@ void setup() {
 #endif
 #endif
 
+  // Metalio Plus, USB-C audio builds: a reset during an earbuds session, kept before begin() clears the log ring.
+  plus_usb_audio::captureResetEvidence(static_cast<int>(rawResetReason), resetReasonName(rawResetReason));
   HalSystem::begin();
   // checkPanic() clears the watchdog capture marker after a successful SD
   // dump, so retain the boot classification for the later activity route.
@@ -1511,7 +1622,7 @@ void setup() {
   // Network screens need the reader-sized render stack on S3, including OTA
   // and KOReader Auth after their Wi-Fi child completes. C3 retains the smaller
   // network stack to preserve internal RAM.
-  const bool useReaderRenderStack = !isNetworkResume || FREEINK_MCU_S3;
+  const bool useReaderRenderStack = !isNetworkResume || FREEINK_MCU_S3 || FREEINK_MCU_S31;
   silentRebootMagic = 0;
   silentRebootTarget = 0;
   silentRebootPayload = 0;
@@ -1827,8 +1938,9 @@ void setup() {
 #if CROSSINK_DESK
   // Back from a reset inside Desk's battery loop (the RTC watchdog): go on with it.
   if (deskpower::batteryRunArmed()) {
-    static DeskActivity deskBattery(renderer, mappedInputManager);
-    deskBattery.resumeBatteryFromBoot();
+    // On the heap (in PSRAM where there is some), not 1.2 KB of .bss for a path most boots never take.
+    static DeskActivity* const deskBattery = new DeskActivity(renderer, mappedInputManager);
+    deskBattery->resumeBatteryFromBoot();
   }
 #endif
 
@@ -2052,6 +2164,13 @@ void setup() {
   // Holding Back at power-on leaves Bluetooth off for this boot (an escape on
   // X3/X4, where its RAM can run short).
   if (!isNetworkResume) bt::begin(!mappedInputManager.isPressed(MappedInputManager::Button::Back));
+  // Metalio Plus: read this unit's VCOM record from the BLE chip (background, a few seconds on UART1).
+  plus_vcom::startRead();
+  // Metalio Plus, USB-C audio builds: a charger boost the last session left on through a reset goes off.
+  plus_usb_audio::begin();
+#if CROSSINK_TTS
+  readaloud::ReadAloudService::logBoot();
+#endif
 
 #ifndef SIMULATOR
   gpio.startButtonCapture();
@@ -2103,6 +2222,14 @@ void loop() {
   static unsigned long maxLoopDuration = 0;
   const unsigned long loopStartTime = millis();
   static unsigned long lastMemPrint = 0;
+#if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
+  // CPU power saving (Settings > System > Device, default off); never while the speaker or headphones path is open,
+  // nor during a USB-C earbuds session (the USB host's isochronous stream runs between sentences too, and the clock
+  // change switches the MSPI speed under it).
+  const auto usbAudio = plus_usb_audio::state();
+  const bool usbAudioSession = usbAudio != plus_usb_audio::State::Off && usbAudio != plus_usb_audio::State::Failed;
+  HalPowerManager::setPlusCpuSaving(SETTINGS.plusCpuSaving == 1 && !plusaudio::isOpen() && !usbAudioSession);
+#endif
 
 #ifndef SIMULATOR
   // The main task owns calibration. Exclude render-task battery/clock reads
@@ -2144,6 +2271,50 @@ void loop() {
                                                                      : bt::Place::Other);
   if (gpio.wasAnyPressed()) bt::noteDeviceInput();
   bt::pump(mappedInputManager);
+#if CROSSINK_BLUETOOTH
+  // A remote button learned for an action (Settings > System > Bluetooth > Controller buttons) runs the power
+  // button's shortcut action; Quick Lock is let go by the same remote button, nothing else runs while locked.
+  {
+    uint8_t rawAction = 0;
+    if (bt::takeAction(rawAction)) {
+      const auto action = static_cast<CrossPointSettings::SHORT_PWRBTN>(rawAction);
+      if (action == CrossPointSettings::SHORT_PWRBTN::QUICK_LOCK) {
+        if (!buttonShortcutController.isQuickLocked()) {
+          handleGlobalPowerButtonAction(action, QuickLockTrigger::BluetoothButton);
+        } else if (buttonShortcutController.tryUnlockWithTrigger(mappedInputManager.buttonSampleTime(),
+                                                                 QuickLockTrigger::BluetoothButton)) {
+          notifyQuickLockChanged();
+        }
+      } else if (!buttonShortcutController.isQuickLocked()) {
+        dispatchShortcutAction(action);
+      }
+    }
+  }
+#endif
+#if CROSSINK_SERIAL_INPUT && !CROSSINK_BLUETOOTH
+  // No radio to start each frame's injected edges (bt::pump does it): the serial keys need it too.
+  mappedInputManager.remoteBeginFrame();
+#endif
+  // Metalio Plus: the cover keys below the panel run their Settings actions (page turns go in as remote input).
+  // Not under the audiobook's lock screen either: there only Power acts.
+  bool frontKeysLocked = buttonShortcutController.isQuickLocked();
+#if CROSSINK_AUDIOBOOK
+  frontKeysLocked = frontKeysLocked || audiobook::screenLocked();
+#endif
+  if (!frontKeysLocked) plus_front_keys::tick();
+  plus_haptics::tick();  // Metalio Plus: a buzz when a touch begins on the panel
+#if CROSSINK_DESK && CROSSINK_REMINDERS
+  // Reminders and alarms (PLAN 40): one that came due opens its alert over whatever is on screen (not over USB
+  // Drive, which owns the card, nor over an alert already showing).
+  if (!activityManager.requiresExclusiveStorageLoop() &&
+      !activityManager.hasActivityNamed(ReminderAlertActivity::NAME)) {
+    std::vector<reminders::Due> due;
+    if (reminders::takeDue(&due)) {
+      activityManager.pushActivity(
+          std::make_unique<ReminderAlertActivity>(renderer, mappedInputManager, std::move(due)));
+    }
+  }
+#endif
 #ifdef SIMULATOR
   simulatorHomeKeyInput.update();
 #endif
@@ -2176,8 +2347,26 @@ void loop() {
   }
 #endif
   if (!buttonShortcutController.isQuickLocked()) {
-    halTiltSensor.update(SETTINGS.tiltPageTurn, SETTINGS.tiltPageTurnDirection, SETTINGS.orientation,
-                         activityManager.isReaderActivity(), SETTINGS.tiltSensitivity);
+#if FREEINK_DEVICE_METALIO_PLUS
+    // A screen outside the reader that turns with the device (Desk's main page): the sensor watches its orientation,
+    // and no tilt page turns there.
+    const int ownOrientation = SETTINGS.plusAutoRotate != 0 ? activityManager.autoRotateFrom() : -1;
+#else
+    const int ownOrientation = -1;
+#endif
+    halTiltSensor.update(ownOrientation >= 0 ? static_cast<uint8_t>(CrossPointTiltPageTurn::TILT_OFF)
+                                             : SETTINGS.tiltPageTurn,
+                         SETTINGS.tiltPageTurnDirection,
+                         ownOrientation >= 0 ? static_cast<uint8_t>(ownOrientation) : SETTINGS.orientation,
+                         activityManager.isReaderActivity() || ownOrientation >= 0, SETTINGS.tiltSensitivity,
+#if FREEINK_DEVICE_METALIO_PLUS
+                         SETTINGS.plusAutoRotate != 0
+#else
+                         false
+#endif
+    );
+    uint8_t turnedTo = 0;
+    if (halTiltSensor.wasRotated(turnedTo) && !RenderLock::peek()) activityManager.applyAutoOrientation(turnedTo);
   }
 
   renderer.setFadingFix(SETTINGS.fadingFix && CrossPointSettings::fadingFixSupported());
@@ -2191,6 +2380,77 @@ void loop() {
   const auto usbResult = buttonShortcutController.isQuickLocked()
                              ? UsbSerialFileTransfer::ProcessResult::None
                              : UsbSerialFileTransfer::process(activityManager.isHomeActivity());
+#if CROSSINK_SERIAL_INPUT
+  // Test builds: a host-pressed button goes in through the remote-control path (as a Bluetooth page turner's
+  // would) and is released after its hold time.
+  {
+    using Button = MappedInputManager::Button;
+    static bool serialKeyHeld = false;
+    static Button serialKey = Button::Confirm;
+    static unsigned long serialKeyReleaseAt = 0;
+    if (serialKeyHeld && static_cast<long>(millis() - serialKeyReleaseAt) >= 0) {
+      mappedInputManager.remoteInjectRelease(serialKey);
+      serialKeyHeld = false;
+    }
+    if (usbResult == UsbSerialFileTransfer::ProcessResult::KeyRequested && !serialKeyHeld) {
+      static constexpr struct {
+        const char* name;
+        Button button;
+      } kKeys[] = {{"BACK", Button::Back},     {"CONFIRM", Button::Confirm},   {"LEFT", Button::Left},
+                   {"RIGHT", Button::Right},   {"UP", Button::Up},             {"DOWN", Button::Down},
+                   {"POWER", Button::Power},   {"PAGEBACK", Button::PageBack}, {"PAGEFORWARD", Button::PageForward}};
+      const auto& request = UsbSerialFileTransfer::keyRequest();
+      for (const auto& key : kKeys) {
+        if (strcmp(request.button, key.name) != 0) continue;
+        serialKey = key.button;
+        mappedInputManager.remoteInjectPress(serialKey);
+        serialKeyHeld = true;
+        serialKeyReleaseAt = millis() + std::max(40u, request.holdMs);
+        logSerial.printf("KEY_OK:%s\n", key.name);
+        break;
+      }
+    }
+  }
+#endif
+#if CROSSINK_SERIAL_INPUT && CROSSINK_APP_CAP_TOUCH
+  // Test builds: a host tap at a screen point, turned back into the panel's normalized coordinates
+  // (the inverse of GfxRenderer::tapToLogical).
+  // Screen point -> normalized panel point.
+  const auto panelPoint = [](const int x, const int y, float& nx, float& ny) {
+    const float w = renderer.getDisplayWidth(), h = renderer.getDisplayHeight();
+    float px = x, py = y;
+    switch (renderer.getOrientation()) {
+      case GfxRenderer::Portrait:
+        px = y, py = h - 1 - x;
+        break;
+      case GfxRenderer::PortraitInverted:
+        px = w - 1 - y, py = x;
+        break;
+      case GfxRenderer::LandscapeClockwise:
+        px = w - 1 - x, py = h - 1 - y;
+        break;
+      default:
+        break;
+    }
+    nx = (px + 0.5f) / w;
+    ny = (py + 0.5f) / h;
+  };
+  if (usbResult == UsbSerialFileTransfer::ProcessResult::TapRequested) {
+    const auto& tap = UsbSerialFileTransfer::tapRequest();
+    float nx = 0, ny = 0;
+    panelPoint(tap.x, tap.y, nx, ny);
+    gpio.injectTouchTap(nx, ny);
+    logSerial.printf("KEY_OK:TAP %d,%d\n", tap.x, tap.y);
+  }
+  if (usbResult == UsbSerialFileTransfer::ProcessResult::SwipeRequested) {
+    const auto& sw = UsbSerialFileTransfer::swipeRequest();
+    float a = 0, b = 0, c = 0, d = 0;
+    panelPoint(sw.x1, sw.y1, a, b);
+    panelPoint(sw.x2, sw.y2, c, d);
+    gpio.injectTouchSwipe(a, b, c, d);
+    logSerial.printf("KEY_OK:SWIPE %d,%d,%d,%d\n", sw.x1, sw.y1, sw.x2, sw.y2);
+  }
+#endif
   if (usbResult == UsbSerialFileTransfer::ProcessResult::ScreenshotRequested) {
     RenderLock lock;
     const uint32_t bufferSize = display.getBufferSize();
@@ -2207,7 +2467,7 @@ void loop() {
                                  || gpio.wasTouchActivity()
 #endif
                                  || halTiltSensor.hadActivity()
-#if CROSSINK_BLUETOOTH
+#if CROSSINK_REMOTE_INPUT
                                  || mappedInputManager.hadRemoteInput()
 #endif
 #if FREEINK_DEVICE_PICCO
@@ -2232,6 +2492,33 @@ void loop() {
     // doing active network/IO work and still need full CPU speed throughout.
     if (activityManager.needsFullPowerWhilePreventingSleep()) powerManager.setPowerSaving(false);
   }
+#if CROSSINK_TTS
+  {
+    // Reading aloud is work: the idle timer neither sleeps the device nor slows the CPU under it. Not without end:
+    // after three hours with no input (the listener asleep) it pauses and lets the device sleep. A paused session
+    // is not work.
+    constexpr unsigned long READ_ALOUD_UNATTENDED_MS = 3UL * 60UL * 60UL * 1000UL;
+    static unsigned long lastInputMs = millis();
+    if (userInputReceived) lastInputMs = millis();
+    READ_ALOUD.tick();
+    if (READ_ALOUD.isActive() && !READ_ALOUD.isPaused() && millis() - lastInputMs >= READ_ALOUD_UNATTENDED_MS) {
+      READ_ALOUD.pause();
+    }
+    if (READ_ALOUD.isSynthesizingOrPlaying()) {
+      lastActivityTime = millis();
+      powerManager.setPowerSaving(false);
+    }
+  }
+#endif
+#if CROSSINK_AUDIOBOOK
+  // The open audiobook plays on whatever the screen: its saves, sleep timer and reading stats run here.
+  audiobook::tickSession();
+  // A playing audiobook is work too: no idle sleep, full CPU speed. Once it stops the idle timer runs again.
+  if (audiobook::keepsAwake()) {
+    lastActivityTime = millis();
+    powerManager.setPowerSaving(false);
+  }
+#endif
   if (userInputReceived) {
     activityManager.notifyUserInput();
   }
@@ -2245,6 +2532,17 @@ void loop() {
   }
 
   const bool modalOwnsInput = activityManager.blocksGlobalInput();
+
+#if FREEINK_DEVICE_METALIO_PLUS && CROSSINK_AI_VOICE
+  // The AI key (BOOT, GPIO61, read as Confirm) opens the voice assistant from any screen (owner, 2026-12-06); a reader
+  // passes its page. Its release is the assistant's no more than the screen's below.
+  if (SETTINGS.plusAiKey && !modalOwnsInput && !buttonShortcutController.isQuickLocked() &&
+      gpio.wasPressed(HalGPIO::BTN_CONFIRM) && activityManager.openAiAssistantFromKey()) {
+    mappedInputManager.suppressNextConfirmRelease();
+    lastActivityTime = millis();
+    return;
+  }
+#endif
 
   // Keep Power + Down screenshot-only. The configurable chord below uses Up,
   // so it cannot replace or double-fire this one. The controller consumes both
@@ -2393,6 +2691,17 @@ void loop() {
     }
   } else if (millis() >= allowSleepAt) {
     const auto powerAction = getPowerButtonAction();
+#if CROSSINK_AUDIOBOOK
+    // While a book plays (or on its lock screen) Power belongs to the audiobook - also a short press with no action
+    // set (which would otherwise act as Confirm).
+    const bool shortPowerUp = mappedInputManager.wasReleased(MappedInputManager::Button::Power) &&
+                              mappedInputManager.getHeldTime() < SETTINGS.getPowerButtonLongPressDuration();
+    if ((powerAction != CrossPointSettings::SHORT_PWRBTN::IGNORE || shortPowerUp) &&
+        audiobook::claimPowerPress(powerAction)) {
+      lastActivityTime = millis();
+      return;
+    }
+#endif
     if (powerAction == CrossPointSettings::SHORT_PWRBTN::QUICK_LOCK) {
       const bool longPower = gpio.getPowerButtonHeldTime() >= SETTINGS.getPowerButtonLongPressDuration();
       if (handleGlobalPowerButtonAction(powerAction,

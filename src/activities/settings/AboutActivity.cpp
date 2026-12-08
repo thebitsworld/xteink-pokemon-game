@@ -1,6 +1,7 @@
 #include "AboutActivity.h"
 
 #include <AppVersion.h>
+#include <IssueLink.h>
 #include <I18n.h>
 #include <Memory.h>
 
@@ -8,6 +9,7 @@
 
 #include "MappedInputManager.h"
 #include "SupportInfoExport.h"
+#include "activities/reader/QrDisplayActivity.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "components/TouchActionButtons.h"
 #include "components/TouchHeaderBackButton.h"
@@ -163,12 +165,36 @@ void AboutActivity::onExport(const fui::ActionEvent&, void* user) {
 }
 
 void AboutActivity::chooseExportScope() {
-  const StrId choices[] = {StrId::STR_CANCEL, StrId::STR_SUPPORT_DEVICE_ONLY, StrId::STR_SUPPORT_INCLUDE_EPUB};
-  scopePopup.show(StrId::STR_SUPPORT_SCOPE, choices, SupportInfoExport::lastOpenedEpubAvailable() ? 3 : 2, 0,
-                  [this](int index) {
-                    if (index > 0) confirmExport(index == 2);
-                  });
+  // xteink-pokemon: the last choice shows the "Report an issue" QR code (a GitHub link; nothing is sent from here).
+  const bool withBook = SupportInfoExport::lastOpenedEpubAvailable();
+  const StrId choices[] = {StrId::STR_CANCEL, StrId::STR_SUPPORT_DEVICE_ONLY,
+                           withBook ? StrId::STR_SUPPORT_INCLUDE_EPUB : StrId::STR_REPORT_ISSUE,
+                           StrId::STR_REPORT_ISSUE};
+  const int count = withBook ? 4 : 3;
+  scopePopup.show(StrId::STR_SUPPORT_SCOPE, choices, count, 0, [this, count](int index) {
+    if (index == count - 1) {
+      showIssueQr();
+    } else if (index > 0) {
+      confirmExport(index == 2);
+    }
+  });
   requestUpdate();
+}
+
+void AboutActivity::showIssueQr() {
+  const std::string url = issue_link::newIssueUrl("thebitsworld/xteink-pokemon-game", AppVersion::version(),
+                                                  AppVersion::gitSha(), CROSSINK_FIRMWARE_DEVICE_TYPE, snapshot.device,
+                                                  "/crossink-support.json");
+  auto qr = makeUniqueNoThrow<QrDisplayActivity>(renderer, mappedInput, url, tr(STR_REPORT_ISSUE),
+                                                 std::string(tr(STR_REPORT_ISSUE_HINT)), false);
+  if (!qr) {
+    LOG_ERR("SUPPORT", "OOM allocating the issue QR screen");
+    return;
+  }
+  startActivityForResult(std::move(qr), [this](const ActivityResult&) {
+    RenderLock lock(*this);
+    requestUpdate();
+  });
 }
 
 void AboutActivity::confirmExport(bool includeBook) {
@@ -365,7 +391,7 @@ void AboutActivity::aboutScreen(UiApp::ScreenType& screen, void* user) {
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
   self.exportButtonRect = Rect();
   if (self.mappedInput.hasTouchHardware()) {
-    const int actionHeight = std::max<int>(TouchActionButtons::kDefaultHeight, screen.theme().rowHeight);
+    const int actionHeight = std::max<int>(TouchActionButtons::defaultHeight(), screen.theme().rowHeight);
     const auto sideMargin = static_cast<int16_t>(metrics.listSidePadding);
     const auto actionRect = screen.take(fui::LayoutAnchor::Top, actionHeight, screen.theme().spaceSm)
                                 .inset(fui::Insets{0, sideMargin, 0, sideMargin});

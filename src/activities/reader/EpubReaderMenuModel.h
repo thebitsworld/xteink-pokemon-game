@@ -35,9 +35,17 @@ enum class EpubReaderMenuAction : uint8_t {
   SET_BOOK_DICTIONARY,
   STATUS_BAR_SETTINGS,
   RESET_BOOK_READER_SETTINGS,
+  ASK_AI,
+#if CROSSINK_TTS
+  READ_ALOUD_PLAY,
+  READ_ALOUD_STOP,
+  READ_ALOUD_GO_TO_POSITION,
+  READ_ALOUD_SETTINGS,
+#endif
+  SEARCH_BOOK,  // appended: earlier values are kept in saved overlay state
 };
 
-enum class ReaderDrawerTab : uint8_t { Font = 0, Layout = 1, More = 2, Location = 3, Settings = 4, Count };
+enum class ReaderDrawerTab : uint8_t { Font = 0, Layout = 1, GoTo = 2, Tools = 3, Settings = 4, Count };
 
 constexpr size_t READER_DRAWER_TAB_COUNT = static_cast<size_t>(ReaderDrawerTab::Count);
 constexpr ReaderDrawerTab adjacentReaderDrawerTab(const ReaderDrawerTab tab, const bool forward) {
@@ -90,7 +98,7 @@ constexpr ReaderButtonSliderAction readerButtonSliderInput(ReaderButtonSliderSta
     return input == ReaderButtonSliderInput::Next ? ReaderButtonSliderAction::Increase
                                                   : ReaderButtonSliderAction::Decrease;
   }
-  state.focus = input == ReaderButtonSliderInput::Next ? 1 : 0;
+  state.focus = state.focus == 0 ? 1 : 0;  // two rows: Next and Previous both wrap to the other one
   return ReaderButtonSliderAction::None;
 }
 
@@ -157,6 +165,14 @@ enum class ReaderDrawerCatalogItem : uint8_t {
   NearbyPositionSync,
   SendNearbyBook,
   BookWordHoldAction,
+  AskAi,
+  SearchBook,
+#if CROSSINK_TTS
+  ReadAloud,  // Start / Pause / Resume
+  ReadAloudStop,
+  ReadAloudGoTo,
+  ReadAloudSettings,
+#endif
 };
 
 struct ReaderDrawerAvailability {
@@ -169,10 +185,18 @@ struct ReaderDrawerAvailability {
   bool buttonDevice = false;
   bool globalStatsEnabled = true;
   bool bookStatsEnabled = true;
+#if CROSSINK_TTS
+  bool readAloudActive = false;    // a session is open: Stop is offered
+  bool readAloudFollowing = true;  // the view follows the speech; else "Go to reading position" is offered
+#endif
 };
 
 struct ReaderDrawerTabCatalog {
+#if CROSSINK_TTS
+  std::array<ReaderDrawerCatalogItem, 17> items{};  // the Tools tab's read aloud rows
+#else
   std::array<ReaderDrawerCatalogItem, 13> items{};
+#endif
   uint8_t count = 0;
 
   constexpr void add(const ReaderDrawerCatalogItem item) { items[count++] = item; }
@@ -209,34 +233,48 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
   layout.add(ReaderDrawerCatalogItem::ForceIndents);
   layout.add(ReaderDrawerCatalogItem::EmbeddedStyle);
 
-  auto& more = catalog[static_cast<size_t>(ReaderDrawerTab::More)];
-  if (available.hasDictionary) {
-    more.add(ReaderDrawerCatalogItem::Lookup);
-    more.add(ReaderDrawerCatalogItem::LookupHistory);
-  }
-  more.add(ReaderDrawerCatalogItem::SelectChapter);
-  more.add(ReaderDrawerCatalogItem::GoToPercent);
-  if (available.hasStablePageNumbers) more.add(ReaderDrawerCatalogItem::GoToStablePage);
-  more.add(ReaderDrawerCatalogItem::AutoPageTurn);
-  if (available.buttonDevice && available.globalStatsEnabled && available.bookStatsEnabled)
-    more.add(ReaderDrawerCatalogItem::ReadingStats);
-  if (available.hasFootnotes) more.add(ReaderDrawerCatalogItem::Footnotes);
-
-  auto& location = catalog[static_cast<size_t>(ReaderDrawerTab::Location)];
-  location.add(ReaderDrawerCatalogItem::BookmarkToggle);
+  // xteink-pokemon: "Go to" (moving through the book) and "Tools" (doing something with it) replaced "More" and
+  // "Location" in the settings regroup (2026-12-06).
+  auto& goTo = catalog[static_cast<size_t>(ReaderDrawerTab::GoTo)];
+  goTo.add(ReaderDrawerCatalogItem::SelectChapter);
+  goTo.add(ReaderDrawerCatalogItem::GoToPercent);
+  if (available.hasStablePageNumbers) goTo.add(ReaderDrawerCatalogItem::GoToStablePage);
+  goTo.add(ReaderDrawerCatalogItem::SearchBook);
+  // Above footnotes and bookmarks, so a touch reader sees it without scrolling.
+  goTo.add(ReaderDrawerCatalogItem::AutoPageTurn);
+  if (available.hasFootnotes) goTo.add(ReaderDrawerCatalogItem::Footnotes);
+  goTo.add(ReaderDrawerCatalogItem::BookmarkToggle);
   if (available.hasBookmarks) {
-    location.add(ReaderDrawerCatalogItem::ViewBookmarks);
-    location.add(ReaderDrawerCatalogItem::DeleteBookmarks);
+    goTo.add(ReaderDrawerCatalogItem::ViewBookmarks);
+    goTo.add(ReaderDrawerCatalogItem::DeleteBookmarks);
   }
-  location.add(ReaderDrawerCatalogItem::SaveClipping);
-  if (available.hasClippings) location.add(ReaderDrawerCatalogItem::ViewClippings);
+
+  auto& tools = catalog[static_cast<size_t>(ReaderDrawerTab::Tools)];
+#if CROSSINK_AI
+  tools.add(ReaderDrawerCatalogItem::AskAi);
+#endif
+#if CROSSINK_TTS
+  tools.add(ReaderDrawerCatalogItem::ReadAloud);
+  if (available.readAloudActive) {
+    tools.add(ReaderDrawerCatalogItem::ReadAloudStop);
+    if (!available.readAloudFollowing) tools.add(ReaderDrawerCatalogItem::ReadAloudGoTo);
+  }
+  tools.add(ReaderDrawerCatalogItem::ReadAloudSettings);
+#endif
+  // Look Up is listed without a dictionary too: choosing it says where to get one.
+  tools.add(ReaderDrawerCatalogItem::Lookup);
+  if (available.hasDictionary) tools.add(ReaderDrawerCatalogItem::LookupHistory);
+  tools.add(ReaderDrawerCatalogItem::SaveClipping);
+  if (available.hasClippings) tools.add(ReaderDrawerCatalogItem::ViewClippings);
+  if (available.buttonDevice && available.globalStatsEnabled && available.bookStatsEnabled)
+    tools.add(ReaderDrawerCatalogItem::ReadingStats);
   if (available.buttonDevice) {
-    location.add(ReaderDrawerCatalogItem::SyncProgress);
-    location.add(ReaderDrawerCatalogItem::NearbyPositionSync);
-    location.add(ReaderDrawerCatalogItem::SendNearbyBook);
+    tools.add(ReaderDrawerCatalogItem::SyncProgress);
+    tools.add(ReaderDrawerCatalogItem::NearbyPositionSync);
+    tools.add(ReaderDrawerCatalogItem::SendNearbyBook);
   }
-  location.add(ReaderDrawerCatalogItem::Screenshot);
-  location.add(ReaderDrawerCatalogItem::DisplayQr);
+  tools.add(ReaderDrawerCatalogItem::Screenshot);
+  tools.add(ReaderDrawerCatalogItem::DisplayQr);
 
   auto& settings = catalog[static_cast<size_t>(ReaderDrawerTab::Settings)];
   settings.add(ReaderDrawerCatalogItem::StatusBar);
@@ -332,7 +370,7 @@ struct ReaderDrawerState {
 
 inline ReaderDrawerState initialReaderDrawerState(const bool hasTouchHardware) {
   ReaderDrawerState state;
-  state.tab = hasTouchHardware ? ReaderDrawerTab::Font : ReaderDrawerTab::More;
+  state.tab = hasTouchHardware ? ReaderDrawerTab::Font : ReaderDrawerTab::GoTo;
   return state;
 }
 

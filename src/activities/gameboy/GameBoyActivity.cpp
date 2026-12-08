@@ -6,6 +6,8 @@
 #include <Arduino.h>
 #include <HalDisplay.h>
 #include <HalStorage.h>
+#include <I18n.h>
+#include <InkUi.h>
 #include <Logging.h>
 #include <esp_heap_caps.h>
 #ifndef SIMULATOR
@@ -24,7 +26,10 @@
 #include "BluetoothInput.h"
 #include "CrossPointState.h"
 #include "GameLibraryStore.h"
+#include "components/InkTheme.h"
+#include "components/TouchHeaderBackButton.h"
 #include "components/TouchRegistry.h"
+#include "components/UITheme.h"
 #include "fontIds.h"
 
 namespace {
@@ -119,6 +124,18 @@ constexpr RefreshPreset kRefreshPresets[] = {
     {"Pulse polish+, clean 60 s", "P8x3PP-60", 0, 0x0F, 0, 20000000, false, 60, 3, 8, 8, 4, 1500},
 };
 constexpr uint8_t kRefreshPresetCount = sizeof(kRefreshPresets) / sizeof(kRefreshPresets[0]);
+
+// A preset's name in SETTINGS, in the UI language: "Standard", or its drive ("D40", "Pulse 8x3") and cleaning period.
+const char* presetDisplayLabel(const uint8_t index, char* buffer, const size_t size) {
+  const RefreshPreset& preset = kRefreshPresets[index];
+  if (index == 0) return tr(STR_GB_SPEED_STANDARD);
+  char name[24];
+  const char* comma = std::strchr(preset.label, ',');
+  const size_t length = comma ? static_cast<size_t>(comma - preset.label) : std::strlen(preset.label);
+  snprintf(name, sizeof(name), "%.*s", static_cast<int>(std::min(length, sizeof(name) - 1)), preset.label);
+  snprintf(buffer, size, tr(STR_GB_SPEED_PRESET), name, static_cast<int>(preset.cleanSec));
+  return buffer;
+}
 constexpr uint8_t kDefaultFastPreset = 4;  // D40, clean 60 s
 // gameboy.cfg from 1.8.3-beta.3/4 stored speed= as an index into the list
 // before D50 was added: D40/30, D40/60, D30/30, D30/60, D25/30, D25/60.
@@ -126,27 +143,27 @@ constexpr const char* kOldSpeedKeys[] = {"", "D40-30", "D40-60", "D30-30", "D30-
 
 // SETTINGS > Colours, in the order of WALNUT_COLOURS_* (walnut_cgb_port.h).
 struct ColourModeChoice {
-  const char* label;
+  StrId label;
   const char* key;  // how gameboy.cfg names it (colours=)
 };
 constexpr ColourModeChoice kColourModes[] = {
-    {"Smooth", "smooth"},
-    {"Contrast", "contrast"},
-    {"Brightness", "brightness"},
+    {StrId::STR_GB_COLOURS_SMOOTH, "smooth"},
+    {StrId::STR_GB_COLOURS_CONTRAST, "contrast"},
+    {StrId::STR_GB_COLOURS_BRIGHTNESS, "brightness"},
 };
 constexpr uint8_t kColourModeCount = sizeof(kColourModes) / sizeof(kColourModes[0]);
 
 // The orientations SETTINGS offers, in its order.
 struct OrientationChoice {
-  const char* label;
+  StrId label;
   GfxRenderer::Orientation orientation;
   bool portrait;
 };
 constexpr OrientationChoice kOrientations[] = {
-    {"Portrait", GfxRenderer::Portrait, true},
-    {"Landscape", GfxRenderer::LandscapeCounterClockwise, false},
-    {"Portrait, flipped", GfxRenderer::PortraitInverted, true},
-    {"Landscape, flipped", GfxRenderer::LandscapeClockwise, false},
+    {StrId::STR_PORTRAIT, GfxRenderer::Portrait, true},
+    {StrId::STR_LANDSCAPE_CCW, GfxRenderer::LandscapeCounterClockwise, false},
+    {StrId::STR_INVERTED, GfxRenderer::PortraitInverted, true},
+    {StrId::STR_LANDSCAPE_CW, GfxRenderer::LandscapeClockwise, false},
 };
 constexpr uint8_t kOrientationCount = sizeof(kOrientations) / sizeof(kOrientations[0]);
 
@@ -261,7 +278,7 @@ void GameBoyActivity::onEnter() {
   chromeKey = CHROME_NONE;
 
   if (romPath.empty()) {
-    showError("No Game Boy ROM selected");
+    showError(tr(STR_GB_ERR_NO_ROM));
     return;
   }
 
@@ -413,7 +430,7 @@ void GameBoyActivity::startEmuTask() {
     emuTask = nullptr;
     emuRun.store(false, std::memory_order_release);
     emuStopped.store(true, std::memory_order_release);
-    showError("Could not start the emulator");
+    showError(tr(STR_GB_ERR_START));
   }
 }
 
@@ -520,7 +537,7 @@ void GameBoyActivity::render(RenderLock&&) {
     renderer.clearScreen(0xFF);
     renderer.drawCenteredText(UI_12_FONT_ID, renderer.getScreenHeight() / 2 - 32, "GAME BOY", true, EpdFontFamily::BOLD);
     if (error[0]) renderer.drawCenteredText(UI_10_FONT_ID, renderer.getScreenHeight() / 2 + 8, error, true);
-    renderer.drawCenteredText(UI_10_FONT_ID, renderer.getScreenHeight() / 2 + 70, "Touch screen to exit", true);
+    renderer.drawCenteredText(UI_10_FONT_ID, renderer.getScreenHeight() / 2 + 70, tr(STR_GB_TOUCH_TO_EXIT), true);
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
     return;
   }
@@ -815,7 +832,7 @@ void GameBoyActivity::setLayout() {
     const int rowY = screenH - 12 - rowH;
     const int rowW = (screenW - 8 - 3 * TOUCH_TARGET_GAP) / 4;
     const TouchControl row[] = {TouchControl::Exit, TouchControl::Select, TouchControl::Start, TouchControl::Settings};
-    const char* rowLabels[] = {"EXIT", "SEL", "START", "SETTINGS"};
+    const char* rowLabels[] = {tr(STR_GB_EXIT), "SEL", "START", tr(STR_GB_SETTINGS)};
     for (int i = 0; i < 4; ++i) {
       addControl(row[i], 4 + i * (rowW + TOUCH_TARGET_GAP), rowY, rowW, rowH, rowLabels[i]);
     }
@@ -845,7 +862,7 @@ void GameBoyActivity::setLayout() {
   addControl(TouchControl::Down, centerX - 35, panelY + 140, 70, 58, "D");
   addControl(TouchControl::Left, 10, panelY + 58, 60, 82, "L");
   addControl(TouchControl::Right, leftW - 70, panelY + 58, 60, 82, "R");
-  addControl(TouchControl::Settings, 4, frameY + frameH - 52, leftW - 8, 48, "SETTINGS");
+  addControl(TouchControl::Settings, 4, frameY + frameH - 52, leftW - 8, 48, tr(STR_GB_SETTINGS));
 
   const int rightX = gameX + gameW;
   const int rightW = screenW - rightX;
@@ -856,7 +873,7 @@ void GameBoyActivity::setLayout() {
   addControl(TouchControl::A, secondX, panelY, buttonW, 70, "A");
   addControl(TouchControl::Select, firstX, frameY + 275, buttonW, 52, "SEL");
   addControl(TouchControl::Start, secondX, frameY + 275, buttonW, 52, "START");
-  addControl(TouchControl::Exit, rightX + 4, frameY + frameH - 52, rightW - 8, 48, "EXIT");
+  addControl(TouchControl::Exit, rightX + 4, frameY + frameH - 52, rightW - 8, 48, tr(STR_GB_EXIT));
 }
 
 // Landscape: where an x3 picture's top would be, which the side panels follow.
@@ -988,7 +1005,7 @@ void GameBoyActivity::menuActivate(const MenuItem item) {
         applyRefreshPreset();
         settingsDirty = true;
       } else {
-        std::strncpy(menuMessage, "Only Standard on this screen", sizeof(menuMessage) - 1);
+        std::strncpy(menuMessage, tr(STR_GB_ONLY_STANDARD), sizeof(menuMessage) - 1);
       }
       break;
     case MenuItem::Colours:
@@ -1009,15 +1026,15 @@ void GameBoyActivity::menuActivate(const MenuItem item) {
     case MenuItem::Save: {
       const bool ok = waitEmuIdle() && writeState(statePath);
       stateExists = stateExists || ok;
-      std::strncpy(menuMessage, ok ? "Saved" : "Could not save", sizeof(menuMessage) - 1);
+      std::strncpy(menuMessage, ok ? tr(STR_GB_SAVED) : tr(STR_GB_SAVE_FAILED), sizeof(menuMessage) - 1);
       break;
     }
     case MenuItem::Load:
       if (!stateExists) {
-        std::strncpy(menuMessage, "No quick save yet", sizeof(menuMessage) - 1);
+        std::strncpy(menuMessage, tr(STR_GB_NO_QUICK_SAVE), sizeof(menuMessage) - 1);
       } else if (!loadArmed) {
         loadArmed = true;
-        std::strncpy(menuMessage, "Load again: play since the save is lost", sizeof(menuMessage) - 1);
+        std::strncpy(menuMessage, tr(STR_GB_LOAD_CONFIRM), sizeof(menuMessage) - 1);
       } else if (waitEmuIdle() && readState(statePath)) {
         // A real cartridge clock does not go back with the game.
         time_t rawTime = 0;
@@ -1029,7 +1046,7 @@ void GameBoyActivity::menuActivate(const MenuItem item) {
         return;
       } else {
         loadArmed = false;
-        std::strncpy(menuMessage, "Could not load", sizeof(menuMessage) - 1);
+        std::strncpy(menuMessage, tr(STR_GB_LOAD_FAILED), sizeof(menuMessage) - 1);
       }
       break;
     case MenuItem::Back:
@@ -1041,14 +1058,17 @@ void GameBoyActivity::menuActivate(const MenuItem item) {
   menuChanged();
 }
 
-// The SETTINGS rows, in logical coordinates for the current orientation.
+/// The SETTINGS rows, in logical coordinates for the current orientation: under the Settings pages' header, as tall
+// as the Inkdex rows when they fit (landscape squeezes them), above the message line and the key hints.
 void GameBoyActivity::menuRowRect(const int row, int& x, int& y, int& w, int& h) const {
+  const auto& t = inkTheme(renderer);
   const int screenW = renderer.getScreenWidth();
   const int screenH = renderer.getScreenHeight();
-  constexpr int top = 56;
-  h = std::min(72, (screenH - top - 48) / static_cast<int>(MenuItem::Count));
-  x = 12;
-  w = screenW - 24;
+  const int top = TouchHeaderBackButton::contentTop(renderer, mappedInput);
+  const int bottom = screenH - (t.touch ? t.gap : t.hintBarH) - renderer.getLineHeight(t.secondary.id) - t.gap / 2;
+  h = std::min(t.rowH, (bottom - top) / static_cast<int>(MenuItem::Count));
+  x = t.margin;
+  w = screenW - 2 * t.margin;
   y = top + row * h;
 }
 
@@ -1062,65 +1082,75 @@ int GameBoyActivity::menuRowAt(const int x, const int y) const {
 }
 
 void GameBoyActivity::drawMenu() {
+  // The Inkdex Settings look (xteink-pokemon; was hand-drawn boxes): the header the Settings pages draw, with the
+  // game's name beside the title, Inkdex list rows (the row the buttons act on inverted), the key hints.
   renderer.clearScreen(0xFF);
-  renderer.drawText(UI_12_FONT_ID, 16, 14, "SETTINGS", true, EpdFontFamily::BOLD);
+  const auto& t = inkTheme(renderer);
   const char* gameName = title[0] ? title : "GAME BOY";
-  const int tw = renderer.getTextWidth(UI_10_FONT_ID, gameName);
-  renderer.drawText(UI_10_FONT_ID, renderer.getScreenWidth() - 16 - tw, 20, gameName, true);
+  const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
+  if (mappedInput.hasTouchHardware()) {
+    TouchHeaderBackButton::draw(renderer, header, tr(STR_GB_SETTINGS), false, 0, gameName);
+  } else {
+    GUI.drawHeader(renderer, header, tr(STR_GB_SETTINGS), gameName);
+  }
+  char presetLabel[48];
   for (int row = 0; row < static_cast<int>(MenuItem::Count); ++row) {
     const char* label = "";
     const char* value = "";
     switch (static_cast<MenuItem>(row)) {
       case MenuItem::Orientation:
-        label = "Orientation";
-        value = kOrientations[orientation].label;
+        label = tr(STR_GB_ORIENTATION);
+        value = I18N.get(kOrientations[orientation].label);
         break;
       case MenuItem::Speed:
-        label = "Screen speed";
-        value = fastRefreshValidated() ? kRefreshPresets[fastPreset].label : kRefreshPresets[0].label;
+        label = tr(STR_GB_SCREEN_SPEED);
+        value = presetDisplayLabel(fastRefreshValidated() ? fastPreset : 0, presetLabel, sizeof(presetLabel));
         break;
       case MenuItem::Colours:
         // Game Boy Color games only: see colourMode.
-        label = "Colours";
-        value = kColourModes[colourMode].label;
+        label = tr(STR_GB_COLOURS);
+        value = I18N.get(kColourModes[colourMode].label);
         break;
       case MenuItem::Status:
-        label = "Status line";
-        value = statusLineShown.load(std::memory_order_acquire) ? "On" : "Off";
+        label = tr(STR_GB_STATUS_LINE);
+        value = statusLineShown.load(std::memory_order_acquire) ? tr(STR_STATE_ON) : tr(STR_STATE_OFF);
         break;
       case MenuItem::Picture:
-        label = "Picture";
-        value = smallPicture ? "Small (x2)" : "Large (x3)";
+        label = tr(STR_GB_PICTURE);
+        value = smallPicture ? tr(STR_GB_PICTURE_SMALL) : tr(STR_GB_PICTURE_LARGE);
         break;
 
       case MenuItem::Save:
-        label = "Quick save";
-        value = stateExists ? "Replaces the last one" : "";
+        label = tr(STR_GB_QUICK_SAVE);
+        value = stateExists ? tr(STR_GB_REPLACES_LAST) : "";
         break;
       case MenuItem::Load:
-        label = "Quick load";
-        value = !stateExists ? "No save yet" : (loadArmed ? "Tap again" : "");
+        label = tr(STR_GB_QUICK_LOAD);
+        value = !stateExists ? tr(STR_GB_NO_SAVE_YET) : (loadArmed ? tr(STR_GB_TAP_AGAIN) : "");
         break;
       case MenuItem::Back:
-        label = "Back to game";
+        label = tr(STR_GB_BACK_TO_GAME);
         break;
       default:
         break;
     }
     int x, y, w, h;
     menuRowRect(row, x, y, w, h);
-    // The row the buttons act on is drawn dark.
-    const bool selected = row == menuSel;
-    renderer.fillRect(x, y + 2, w, h - 4, selected);
-    renderer.drawRect(x, y + 2, w, h - 4, true);
-    const int textY = y + h / 2 - 9;
-    renderer.drawText(UI_10_FONT_ID, x + 12, textY, label, !selected, EpdFontFamily::BOLD);
-    const int vw = renderer.getTextWidth(UI_10_FONT_ID, value);
-    renderer.drawText(UI_10_FONT_ID, x + w - 12 - vw, textY, value, !selected);
+    ink::Theme rowTheme = t;
+    rowTheme.rowH = h;
+    ink::RowStyle style;
+    style.selected = row == menuSel;
+    style.divider = row + 1 < static_cast<int>(MenuItem::Count);
+    ink::row(renderer, rowTheme, x, y, w, label, value, style);
   }
   int x, y, w, h;
   menuRowRect(static_cast<int>(MenuItem::Count), x, y, w, h);
-  if (menuMessage[0]) renderer.drawText(UI_10_FONT_ID, x + 4, y + 10, menuMessage, true, EpdFontFamily::BOLD);
+  if (menuMessage[0]) {
+    ink::textFit(renderer, ink::Font{t.secondary.id, EpdFontFamily::BOLD}, x, y + t.gap / 2, menuMessage, w);
+  }
+  const auto labels =
+      mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
+  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 }
 
 // Turns the screen to kOrientations[value] and lays the controls out again
@@ -1313,35 +1343,35 @@ bool GameBoyActivity::isBatteryBackedCart(const uint8_t type) { return isBattery
 bool GameBoyActivity::loadRom() {
   HalFile file;
   if (!Storage.openFileForRead(TAG, romPath, file)) {
-    showError("Unable to open Game Boy ROM");
+    showError(tr(STR_GB_ERR_OPEN));
     return false;
   }
 
   const uint64_t fileSize = file.fileSize64();
   if (fileSize < ROM_HEADER_SIZE || fileSize > static_cast<uint64_t>(SIZE_MAX)) {
     file.close();
-    showError("ROM size is invalid");
+    showError(tr(STR_GB_ERR_ROM_SIZE));
     return false;
   }
 
   uint8_t romSizeCode = 0xFF;
   if (!file.seekSet(0x148) || file.read(&romSizeCode, 1) != 1) {
     file.close();
-    showError("ROM header could not be read");
+    showError(tr(STR_GB_ERR_HEADER));
     return false;
   }
 
   const size_t bankCount = romBankCountFromCode(romSizeCode);
   if (bankCount == 0) {
     file.close();
-    showError("Unsupported ROM size");
+    showError(tr(STR_GB_ERR_UNSUPPORTED_SIZE));
     return false;
   }
 
   const size_t expectedSize = bankCount * PEANUT_ROM_BANK_BYTES;
   if (fileSize < expectedSize) {
     file.close();
-    showError("ROM file is incomplete");
+    showError(tr(STR_GB_ERR_INCOMPLETE));
     return false;
   }
 
@@ -1351,13 +1381,13 @@ bool GameBoyActivity::loadRom() {
   rom = static_cast<uint8_t*>(heap_caps_malloc(expectedSize, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
   if (!rom) {
     file.close();
-    showError("Not enough PSRAM for ROM");
+    showError(tr(STR_GB_ERR_PSRAM_ROM));
     return false;
   }
 
   if (!file.seekSet(0)) {
     file.close();
-    showError("ROM seek failed");
+    showError(tr(STR_GB_ERR_SEEK));
     return false;
   }
 
@@ -1368,7 +1398,7 @@ bool GameBoyActivity::loadRom() {
     const int got = file.read(rom + offset, chunk);
     if (got <= 0) {
       file.close();
-      showError("ROM read failed");
+      showError(tr(STR_GB_ERR_READ));
       return false;
     }
     offset += static_cast<size_t>(got);
@@ -1377,7 +1407,7 @@ bool GameBoyActivity::loadRom() {
   romSize = totalSize;
 
   if (rom[0x149] > 5) {
-    showError("Unsupported cartridge RAM");
+    showError(tr(STR_GB_ERR_CART_RAM));
     return false;
   }
 
@@ -1409,19 +1439,19 @@ bool GameBoyActivity::initEmulator() {
     int initResult = 0;
     cgb = walnut_cgb_create(rom, romSize, &GameBoyActivity::cgbLine, &GameBoyActivity::cgbError, this, &initResult);
     if (!cgb) {
-      showError(initResult < 0 ? "Not enough memory for emulator" : initErrorString(initResult));
+      showError(initResult < 0 ? tr(STR_GB_ERR_MEMORY) : initErrorString(initResult));
       return false;
     }
     walnut_cgb_set_ram_written(cgb, &GameBoyActivity::cgbRamWritten);
     walnut_cgb_set_colours(cgb, colourMode);
     if (walnut_cgb_save_size(cgb, &saveSize) < 0) {
-      showError("Unknown cartridge RAM size");
+      showError(tr(STR_GB_ERR_RAM_SIZE));
       return false;
     }
   } else {
     gb = static_cast<gb_s*>(calloc(1, sizeof(gb_s)));
     if (!gb) {
-      showError("Not enough memory for emulator");
+      showError(tr(STR_GB_ERR_MEMORY));
       return false;
     }
 
@@ -1435,14 +1465,14 @@ bool GameBoyActivity::initEmulator() {
   }
 
   if (gb && gb_get_save_size_s(gb, &saveSize) < 0) {
-    showError("Unknown cartridge RAM size");
+    showError(tr(STR_GB_ERR_RAM_SIZE));
     return false;
   }
 
   if (saveSize > 0) {
     cartRam = static_cast<uint8_t*>(heap_caps_malloc(saveSize, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     if (!cartRam) {
-      showError("Not enough PSRAM for save RAM");
+      showError(tr(STR_GB_ERR_PSRAM_SAVE));
       return false;
     }
     std::memset(cartRam, 0, saveSize);
@@ -1453,7 +1483,7 @@ bool GameBoyActivity::initEmulator() {
   frameBuffers[0] = static_cast<uint8_t*>(heap_caps_malloc(EMULATOR_FRAME_BYTES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
   frameBuffers[1] = static_cast<uint8_t*>(heap_caps_malloc(EMULATOR_FRAME_BYTES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
   if (!frameBuffers[0] || !frameBuffers[1]) {
-    showError("Not enough PSRAM for Game Boy video");
+    showError(tr(STR_GB_ERR_PSRAM_VIDEO));
     return false;
   }
   std::memset(frameBuffers[0], 0, EMULATOR_FRAME_BYTES);  // white
@@ -1563,7 +1593,7 @@ void GameBoyActivity::cleanup() {
 }
 
 void GameBoyActivity::showError(const char* message) {
-  std::strncpy(error, message ? message : "Game Boy error", sizeof(error) - 1);
+  std::strncpy(error, message ? message : tr(STR_GB_ERR_GENERIC), sizeof(error) - 1);
   error[sizeof(error) - 1] = '\0';
   initialized.store(false, std::memory_order_release);
   displayDue.store(true, std::memory_order_release);
@@ -1608,6 +1638,9 @@ void GameBoyActivity::handleInput() {
         menuSel = row;
         menuActivate(static_cast<MenuItem>(row));
       }
+    } else if (mappedInput.hasTouchHardware() &&
+               TouchHeaderBackButton::wasTapped(mappedInput, TouchHeaderBackButton::headerRect(renderer, mappedInput))) {
+      closeMenu();  // the header's "< Back", as on the Settings pages
     }
 #endif
     return;
@@ -2088,10 +2121,10 @@ void GameBoyActivity::setCoreRtc(const struct tm& time) {
 
 const char* GameBoyActivity::initErrorString(const int errorCode) {
   switch (static_cast<gb_init_error_e>(errorCode)) {
-    case GB_INIT_CARTRIDGE_UNSUPPORTED: return "Unsupported cartridge";
-    case GB_INIT_INVALID_CHECKSUM: return "Invalid ROM checksum";
+    case GB_INIT_CARTRIDGE_UNSUPPORTED: return tr(STR_GB_ERR_CART);
+    case GB_INIT_INVALID_CHECKSUM: return tr(STR_GB_ERR_CHECKSUM);
     case GB_INIT_NO_ERROR: return "";
-    default: return "Unknown Game Boy ROM error";
+    default: return tr(STR_GB_ERR_UNKNOWN);
   }
 }
 

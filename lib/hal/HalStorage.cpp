@@ -1,6 +1,10 @@
 #define HAL_STORAGE_IMPL
 #include "HalStorage.h"
 
+#if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
+#include "PlusUsbRoute.h"
+#endif
+
 #include <Arduino.h>
 #include <FS.h>  // need to be included before SdFat.h for compatibility with FS.h's File class
 #include <HalClock.h>
@@ -183,6 +187,11 @@ bool HalStorage::beginUsbDrive() {
     }
     return false;
   }
+#if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
+  // xteink-pokemon: the Plus routes its USB-C lines between the serial port and the OTG controller (ANA_SW). The
+  // way back is the restart after the drive (handoffUsbOtgToSerialJtag()).
+  if (!plusUsbRouteToOtg()) LOG_ERR("USB", "Plus: ANA_SW did not switch to the OTG controller");
+#endif
   return true;
 #elif defined(SIMULATOR) && CROSSINK_APP_CAP_USB_DRIVE
   return true;

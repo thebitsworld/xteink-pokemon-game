@@ -3,6 +3,7 @@
 #if CROSSINK_DESK
 
 #include <atomic>
+#include <memory>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -56,9 +57,14 @@ class DeskActivity final : public Activity {
   void render(RenderLock&&) override;
   bool preventAutoSleep() override;
   bool needsFullPowerWhilePreventingSleep() override { return false; }
+  // The main page follows auto-rotate (Metalio Plus, Settings > Controls > Auto-rotate): landscape when the
+  // reader stands on its side. The other pages stay portrait.
+  bool handleAutoOrientation(uint8_t orientation) override;
+  int autoRotateFrom() const override;
 
  private:
-  enum class Page : uint8_t { Main, Calendar, Pc, Photo, Pomodoro, Count };
+  // The PC page comes last: it shows nothing until desk-agent runs on a computer.
+  enum class Page : uint8_t { Main, Calendar, Photo, Pomodoro, Pc, Count };
 
   struct LocalTime {
     bool valid = false;
@@ -71,6 +77,26 @@ class DeskActivity final : public Activity {
   bool forceHalfRefresh = true;  // next render cleans the panel
   uint32_t lastPollMs = 0;
   uint32_t enteredMs = 0;  // the Select that opened Desk must not also refresh it
+  uint8_t deskOrientation = 0;  // CrossPointOrientation of the main page (auto-rotate), PORTRAIT otherwise
+
+  // The reading strip (Settings > System > Desk > Reading strip): the book open last, as on Today's book card,
+  // and on readers with reminders the next one within a day.
+  std::string readingTitle;   // empty: no book
+  float readingPct = -1.0f;   // RecentBookProgress: negative = unknown
+  struct ReminderLine {
+    bool shown = false;
+    char pill[40] = "";       // "Today 18:00"
+    std::string label;
+  };
+  void loadReadingBook();
+  ReminderLine nextReminderLine() const;
+  int readingStripRows(const ReminderLine& reminder) const;
+  int readingStripHeight(const ReminderLine& reminder) const;
+  void drawReadingStrip(int x, int y, int w, const ReminderLine& reminder) const;
+  // drawCentered's column: colW 0 = the whole screen (portrait); the landscape page sets a half.
+  mutable int colX = 0, colW = 0;
+  bool landscape() const;
+  void uprightForSubScreen();
 
   deskweather::Config config;
   desk::WeatherReport weather;
@@ -91,7 +117,27 @@ class DeskActivity final : public Activity {
   bool wifiKeptForUsb = false;
 
   bool netBusy = false;  // a job was started and not applied yet
-  std::atomic<bool> netDone{false};
+  // A network job's inputs and results. The task owns a reference, so Desk can close while a request is still
+  // blocked (a TLS connect waits up to 60 s and cannot be cancelled): the job then finishes on its own, the forecast
+  // still lands in the cache, and Wi-Fi it kept up goes down. Desk copies the results back in applyNetJob().
+  struct NetJob {
+    bool wantWeather = false, wantPc = false, keepWifi = false;
+    int photoIndex = -1;
+    uint32_t now = 0;
+    deskweather::Config config;
+    desk::WeatherReport weather;
+    desk::AgentStats pc;
+    bool pcRan = false;
+    deskweather::Result weatherResult = deskweather::Result::Ok;
+    deskweather::Result pcResult = deskweather::Result::Ok;
+    deskweather::Result photoResult = deskweather::Result::Ok;
+    std::atomic<bool> done{false};
+    std::atomic<bool> abandoned{false};
+  };
+  std::shared_ptr<NetJob> netJob;
+  // Jobs still running, Desk's or one a closed Desk left behind: a new one waits for them.
+  static std::atomic<int> netJobsRunning;
+  static void runNetJob(NetJob& job);
   bool netWantWeather = false, netWantPc = false, netUserAsked = false, netKeepWifi = false;
   bool netPcRan = false;
   int netPhotoIndex = -1;  // a PC photo to download, -1 none
@@ -122,7 +168,7 @@ class DeskActivity final : public Activity {
   int touchHintAt(int x, int y) const;
   mutable uint8_t touchBarMask = 0;  // bit i: the touch bar shows button i (none on a photo)
 
-  desk::Pomodoro pomodoro;
+  desk::Pomodoro& pomodoro = desk::sharedPomodoro();  // shared with the voice assistant, runs on after Desk closes
   uint32_t shownPomodoroMinutes = 0;
 
   uint32_t lastInputMs = 0;
@@ -143,7 +189,6 @@ class DeskActivity final : public Activity {
   bool applyNetJob();  // true when it opened the Wi-Fi picker
   void waitNetJob();
   static void netTaskEntry(void* arg);
-  void runNetJob();
   bool pcFresh(uint32_t nowUnix) const;
   void openSettings();
   void syncConfigFromSettings();
@@ -158,7 +203,12 @@ class DeskActivity final : public Activity {
                           EpdFontFamily::Style style = EpdFontFamily::REGULAR) const;
   void drawBar(int x, int y, int w, int h, int pct) const;
   void drawGauge(int cx, int cy, int r, int pct, int thickness) const;
-  void drawWeatherCard(int top, int height, uint32_t nowUnix) const;
+  void drawWeatherCard(int top, int height, uint32_t nowUnix) const { drawWeatherCard(top, height, nowUnix, -1, 0); }
+  void drawWeatherCard(int top, int height, uint32_t nowUnix, int left, int cardW) const;
+  int drawClockBlock(int y, const ReminderLine& reminderOnLine);
+  int clockBlockHeight() const;
+  void drawPcStrip(int x, int y, int w, uint32_t nowUnix) const;
+  void drawEventPill(int y, const char* pill, const char* name) const;
   void drawSkyIcon(int x, int y, int size, desk::Sky sky, bool day) const;
   void renderMain(uint32_t nowUnix);
   void renderPc(uint32_t nowUnix);
@@ -176,7 +226,8 @@ class DeskActivity final : public Activity {
   // fromBoot: after a reset inside a run; tick: a deep-sleep tick's boot (deskpower::deepSleepTicks).
   [[noreturn]] void runBatteryLoop(bool fromBoot, const deskpower::TickState* tick = nullptr);
   // heldBeforeMs: how long the power button was already down (a press that woke a deep sleep).
-  [[noreturn]] void leaveBatteryLoop(bool touch = false, uint32_t heldBeforeMs = 0);
+  // heldMeasured: heldBeforeMs is the whole press, measured by the sleep (the Plus).
+  [[noreturn]] void leaveBatteryLoop(bool touch = false, uint32_t heldBeforeMs = 0, bool heldMeasured = false);
 };
 
 #endif  // CROSSINK_DESK

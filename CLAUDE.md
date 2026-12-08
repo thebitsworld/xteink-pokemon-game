@@ -5,7 +5,354 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. The long session-by-session narrative it used to hold
 is in git history (before 2026-10-08).
 
-## Where things stand (2026-10-19, v1.9.1)
+## Where things stand (2026-12-06, v2.5.1 released)
+
+- v2.5.1 (2026-12-06, hotfix): the Plus's release builds had CROSSINK_VERSION "dev" (scripts/git_branch.py
+  POKEMON_RELEASE_ENVS now lists every shipped env), the visible name is Inkdex (CROSSINK_PRODUCT_NAME, default device
+  names, web portal; SD paths unchanged), hotspot Inkdex / inkdex.local, deep screens laid out from font heights,
+  What's New revision 3, TouchActionButtons::defaultHeight() x1.35 on the Plus, Desk battery log tick/standby fields.
+  Branch fix/plus-desk-battery (radio rail cut in standby + deep-sleep Desk ticks) waits for the owner's battery test.
+
+- v2.5.0 tagged 2026-12-06 from main: everything in CHANGELOG [2.5.0] (Settings regrouped into six groups, Plus
+  audiobooks / USB-C earbuds / reminders / AI work, docs and site brought in line). Most Plus items are still untried on
+  a unit: PLAN.md section C.
+
+- DONE 2026-12-06 (merged, released in v2.5.0; NOT tried with real keys or on a unit): PLAN 105 + 106, Ask AI on
+  less quota. Answer voice (Settings > System > AI, Plus: Automatic / On the reader / AI service; `src/ai/ai_local_voice`
+  drives READ_ALOUD from AiAnswerActivity), answers kept on the card (`lib/AiCore/ai_cache`, `src/ai/ai_answer_cache`,
+  /.crosspoint/ai-cache, 200 / 1 MB; "Ask again"), quota / rate errors classified (`AiClassifyError`) with "Ask <another
+  AI>", `AiVendor::kCustom` = OpenAI-compatible service (Groq / OpenRouter / Cerebras presets, base URL + model on the
+  key page; NVS `curl`, `k4`/`m4`; "tprov" migrated to "tp" because 4 used to mean "follow the provider"), xiaozhi
+  answers typed reader tasks in writing (`src/ai/ai_xiaozhi_text`, MCP get_current_page / get_selection from
+  `AiTaskContext`; not the recap). Details and what to try: metalio-e-ink4-plus.md "Ask AI on less quota".
+
+- DONE 2026-12-05 (branch feat/reader-ai, local): Ask AI in the reader reworked (owner's list): Recap the story so
+  far (book-wide, spoiler-free: contents titles, this chapter's pages, earlier spine items' ends from the EPUB in a
+  12 KB budget), Ask about this page (KeyboardEntryActivity), Translate this page, Vocabulary, and passage tasks
+  Explain / Translate / Who or what / Meaning in this sentence (toolbar too). Prompts in `lib/AiCore/ai_reader.*`
+  (host-tested), EPUB text in `src/ai/ai_book_text.*` (CROSSINK_AI, was AiAssistantTools-only). AiAnswerActivity
+  "Save to notes" (`AiAnswerNote`, Confirm / Save button; held Confirm = Change AI) -> ClippingsManager::saveClipping
+  (now takes a max, 8000 for answers). TXT reader has no Ask AI. Not yet judged with a real key or on a unit.
+
+- USB-C earbuds on the Plus (2026-12-05, branch feat/usb-audio, built, NOT yet tried on a unit; owner's choice):
+  Sound output (was Bluetooth headphones) > USB-C earbuds, `CROSSINK_USB_AUDIO`, `src/platform/PlusUsbAudio.*`,
+  `lib/UsbAudio` (host test test/usb_audio). The owner's ONE charger exception: the CX25601N's OTG boost on/off only,
+  `CHARGER_OTG_FIELDS` + `chargerOtgWrite` (whitelist, host-tested), `FREEINK_PLUS_CHARGER_OTG`, stamp
+  `charger=otg` (flash_plus.py, web flasher, release.yml accept it). Never widen that list. Esp-usb 1.5.0 `enum.c`
+  rebuilt with a 1 KB control buffer (third_party/esp_usb_enum). The serial console is gone while it runs. Order to
+  try on the unit (5 V first, then enumeration, then sound) and the design: docs/development/metalio-e-ink4-plus.md
+  "USB-C earbuds".
+
+- DONE 2026-12-05 (merged, tried on the owner's unit: fine): Plus battery page (Settings > System > Device >
+  Battery, `PlusBatteryActivity`), read-only BQ27220 + CX25601N STATUS1 (`lib/PlusBattery/PlusBatteryLogic.h`, host test
+  test/plus_battery; `src/platform/PlusBattery`; `CMD:BOARD` "battery" line). Charging decided by the gauge's Current()
+  first (VBUS_STAT reads 0 with a cable once the vendor turned D+/D- detection off); `isUsbConnected` adds gauge charge
+  current. Percent stays StateOfCharge, vendor voltage curve as fallback. On the owner's unit (2026-12-05) the page
+  reads 100%, 1835 mAh left, 4.3 V, health 100%: DesignCapacity ~1835, not TI's 3000 - SoC is usable. Details: metalio-e-ink4-plus.md "Battery page".
+- DONE 2026-12-05 (main, not pushed): MP3 audiobook player on the Plus (6201b2fca; Apps > Audiobooks, /audiobooks/<book>/*.mp3,
+  `CROSSINK_AUDIOBOOK` Plus envs only; lib/Audiobook + test/audiobook, src/audio/AudiobookEngine, src/activities/audiobook;
+  minimp3 in third_party; places in /.crosspoint/audiobooks.txt; listening credited as reading; Power = "Now playing"
+  lock screen while it plays). Never played on the unit. Owner's open questions from the build: cover art, ID3 chapter
+  titles, leaving the player stops playback (no background play), output switch only in Settings. UI fixes
+  (04055852c): Vietnamese tab labels spread evenly, starter prompt, day-first dates (STR_DATE_DAY_FIRST), FreeInkUI
+  list values no longer squeeze labels (SDK edit), clear-cache text wraps. Local merged branches and worktrees removed;
+  4 merged remote branches wait for the owner's OK to delete. FONTS_REPO_TOKEN added by the owner.
+- 2026-12-05 night (branch fix/plus-bt-headphones-audio, merged into main and pushed; on the owner's Plus as a test build
+  plus-test-echo with our NVS): Bluetooth headphones PLAY. PlusHeadset now follows EchoPoint exactly (80525a657, with the
+  speaker-step fix): one AT+PP=1 per link, EchoPoint's wake steps 0/1/2 (look on BCLK, wait 1.5 s, headset mode +
+  AT+CONNECT), retry round = one EchoPoint try (speaker mode, headset mode, connect, wake steps), 5 rounds then the
+  speaker. On the unit: clock at round 5 and round 4 of the boot reconnect, owner heard the audiobook. Plays only when
+  the chip answers AT+CONNECT with "CONNECTING" right after the mode commands dropped a live link; its own relinks
+  never stream. EchoPoint counted 5 of 22. Headset names now kept (scan lines, relink line). Superseded experiments
+  (chip power reset rounds, answered-link-only) are in git history. Details: metalio-e-ink4-plus.md "Superseded the
+  same evening". This fixes the v2.4.0 "OPEN BUG" (headphones linked, no sound). Owner's NVS backup: C:/Users/quang/plus-backup/nvs-before-echopoint-2.bin.
+- State at the end of 2026-12-04: everything below is merged into main and pushed (no local-only branch has work
+  left; feat/* branches are merged copies). The owner's Plus runs main with the RTC fix (flashed over COM7 on the
+  first dev machine), Panel VCOM 1680 mV measured. Docs, site and CHANGELOG [Unreleased] were brought in line with
+  the code the same evening. Next release not scheduled: tag only when the owner says so.
+
+- DONE 2026-12-04 evening (main): owner's list. X3 base smoke route rewritten for the Inkdex Settings (passes end to
+  end); simulators on our crossink-simulator fork (auto-rotate stub, 5217ecc); Desk PC page = fullest drives first +
+  "+N drives" (agent sends `disk_total`); Panel VCOM calibration (Screen calibration > Panel VCOM, Plus only;
+  `PlusVcomActivity`, `plus_vcom::measure/saveCalibration`; NVS plus_vcom cal_*; details in metalio-e-ink4-plus.md):
+  tried on the owner's Plus over serial - measured 1680 mV at 29 C, saved, kept across a reboot (BOARD source
+  nvs_key). Screen calibration's FreeInkApp holds 22 hit regions (21 dropped Cancel). Lua app strings stay English
+  (owner); themes and X3 Plugins-off not wanted now. Host tests all pass (ctest 2851/2851 in WSL ~/xpg-main, configured
+  with `-DPython3_EXECUTABLE=$HOME/.venv-tests/bin/python`; EEGO tests deleted) and so do the SDK's EpdiyLcd,
+  BoardConfig and BoardMetalioPlus host scripts. Seen while fixing them: the GL16V and GC16 48 tables are not
+  DC-balanced (the chain test only prints it); `Fixture.InputArrivingDuringColdRasterStopsBeforeNextGlyph` is flaky
+  under load.
+- DONE 2026-12-04 (main, pushed, on the owner's Plus): font cut (owner's choice). Built-in Noto Sans is
+  Regular + Bold 10-16 pt (italics gone: book italics draw upright unless an SD font is used); the Plus keeps
+  14/16 only plus its notoui set (no Noto 8/10/12; Tiny/Small read at 14, Lua noto10/12 -> INK_UI_10/12).
+  NOTOSANS_*_FONT_ID hash Regular+Bold (computed in Python, LF-normalised, as build-font-ids.sh would).
+  Flash: Plus 87.4%, X4 Pro 89.3%, X3 91.6%, X4 Classic 84.4%. Measure fonts per ELF: `nm -S`, symbols
+  `_ZL<n><face>Bitmaps/Glyphs/...`.
+  X3 sim smoke: base route, --lua-apps, --home-navigation, --pokemon all pass.
+- SD-card fonts of our own (2026-12-04, merged into main and pushed): the firmware downloads from the
+  release-only repo thebitsworld/xteink-pokemon-fonts (FONT_DOWNLOAD_BASE_URL in FontDownloadActivity.h), release
+  `sd-fonts-m1-b4`. sd-fonts.yaml `size_profiles.plus` = 16-32 pt: each family is built once at the union of sizes,
+  fonts.json/<Family>.zip = X3/X4 8-20 pt, fonts-plus.json/<Family>-plus.zip = Plus (FONT_MANIFEST_NAME;
+  SD_FONT_RANGE_PLUS forced, the range setting hidden on the Plus). The Fonts workflow (release-fonts.yml, by hand)
+  builds and uploads with secret FONTS_REPO_TOKEN; the Site workflow copies both catalogs to site/fonts/ for
+  site/fonts.html (device picker, search, ZIP links). Repo created 2026-12-04 (public, README only); the release token FONTS_REPO_TOKEN is the owner's to add.
+  A Plus family is 12-20 MB (Literata 16-32 pt: 20 MB, 1.3-4.2 MB a size; its ZIP 5.8 MB),
+  an X4 family 5-10 MB (Literata 8.8 MB). Font build checked in WSL (Literata, 53 s). Never publish Bookerly (Amazon's).
+- DONE 2026-12-04 (main, pushed): Plus UI review of the Pokemon screens and Lua games. Pokemon: x2 sprites/art
+  (`A()`, `heroW/H`, PokemonArt `drawUpscaled`), grid rows fit two lines (`gridRowHeight`), Summary/message lines
+  step by the font's line height. Lua apps on the Plus get 1-bit Noto at the X3/X4 sizes (owner's choice over fixing
+  each app: notoui_8/10 + INK_UI_12, LuaRunner `resolveFont`; flash 95.9%), so app layouts match the X4 pixel for
+  pixel. Only 2048, Chess, Minesweeper, Solitaire, Sudoku, Wordle were opened on the unit. Test tooling:
+  `CMD:SWIPE` + `serial_input.py swipe:`; SD files over serial (CMND T/W, only on the Today tab) - from Git Bash set
+  `MSYS_NO_PATHCONV=1`, else `/.crosspoint/...` arguments become Windows paths (ERR:fopen). The owner's Plus
+  runs 9e050f82f (test build), checked on the unit.
+
+- DONE 2026-12-04 (branch feat/plus-tilt-telex-usb, merged into main and pushed at 2b611121b; on the owner's Plus as a test build, all
+  tried by the owner except the virtual cover page and the space-bar language name):
+  - SC7A20H accelerometer through the SDK Imu (0x19, mount = swap X/Y, measured position by position): HalTiltSensor's
+    accel mode (rates from roll/pitch change), tilt page turn, Settings > Controls > Auto-rotate in a book
+    (`plusAutoRotate`, `Activity::handleAutoOrientation`, Epub/Txt readers). `CMD:IMU` prints raw samples.
+  - FT6336U two contacts on the Plus (pinch). EPUB images: DirectPixelWriter's byte index was 16-bit on a 1216 px panel.
+  - Telex (`lib/Utf8/Telex`, keyboard layout VI at index 9; the space bar names the layout's language).
+  - Virtual cover page in EpubReaderActivity (first open, or Back from the first page; not counted in progress).
+  - USB Drive for phones: `USB.usbPower(100)`, `--wrap=tud_msc_scsi_cb` (src/platform/UsbMscScsi.cpp: MODE SENSE(10),
+    SYNC CACHE, PREVENT/ALLOW; else ILLEGAL REQUEST). Works on the owner's Samsung through an OTG adapter; their C-C
+    cable has no data lines (phone showed a power-only device, bus never reset). A pulled cable ends USB Drive when the
+    BQ27220 reads under -15 mA for 2 s: on the Plus the OTG VBUS is forced, the bus neither suspends nor resets on a
+    pull, and the CX25601N's VBUS_STAT reads 0 with a cable in (`HalGPIO::isUsbConnected` is wrong there too).
+    Test builds draw a diagnostics line (battery mA, GOTGCTL/GINTSTS/DCTL/DSTS bits, tud state) on the USB screens.
+  - A long Power hold to escape a hung screen cut the RTC (no backup cell): Today then hides the clock, reading and
+    weather cards until Settings > Clock sync. Today now reloads after Apps closes (Desk's weather).
+  - X4 Pro (desk-test) and X3 (SD card) got 040b51a76; CHANGELOG has no entry for this branch yet.
+
+- DONE 2026-12-04 (merged into main and pushed at 35cca7870; CHANGELOG [Unreleased] written and pushed at 87032b5c3):
+  - Plus front touch keys (`src/platform/PlusFrontKeys`): the FT6336U reports them below the panel (raw Y ~1600 on
+    the owner's unit; a key is any point in raw Y 1216-1750, X split at the midpoints of 100/200/300 -
+    `coverKeyAt`; `[touch] cover raw=` logged once per contact). They do NOT pose as front buttons: the InputWake
+    capture task feeds HalGPIO's buttons on the Plus and never sees touch, so `InputManager::coverKeyMask()` ->
+    `HalGPIO::plusCoverKeys()` -> `plus_front_keys::tick()` in main.cpp. Actions = SHORT_PWRBTN list per tap/hold
+    (`plusFrontLeftTap/Hold`, `plusFrontRightTap/Hold`, Settings > Controls > Side buttons); page turns are injected
+    as remote input, Left/Right in the reader (ReaderUtils::detectPageTurn reads only those), PageForward/Back
+    elsewhere. Owner: works in and out of books.
+  - Plus vibration (`src/platform/PlusHaptics`): motor on TCA9555 P0.3 via `metalio_plus::setOutput`, a small task
+    soft-PWMs it (on 14/18/20 ms of 20, pulses 35/50/70 ms); on touch-down (`gpio.wasTouchDown`) and front-key down;
+    `plusHaptics` 0-3, default 1. Owner: fine. PLUS_SETTINGS_COUNT 8.
+  - Library scans only `/book` or `/books` (and subfolders, depth 5) when the card has one, else the whole card,
+    every reader (`library::libraryScanRoot()`, used by `buildLibraryIndex` for "/").
+
+- DONE 2026-12-04 (merged into main and pushed): the Plus drives GL16V (manufacturer GL16,
+  black reinforced) for every partial push and GC16 48 for cleans; A3/A3R, the Page turn setting and the screen-change
+  clean are gone (owner: text even, tabs smooth, no ghost). History: before it the plan was fix uneven text on the Plus - page turns on the real GL16 trimmed to
+  37 ticks with black drives for 0->0 (as the vendor, Mikeung and bartiprime do) and full GC16 48 every N turns, with a
+  switch to A/B against A3/A3R. Research, file refs and the ordered plan: docs/development/metalio-e-ink4-plus.md
+  "Uneven text". Features to borrow from other Metalio firmwares: PLAN.md (details in docs/development/inkdesk-backlog.md).
+  Bookerly .cpfont 8-40 pt is on the Plus card (/.fonts/Bookerly); source TTFs and the .cpfont set live in the
+  untracked fonts/ folder (never git add them).
+
+- Plus screen quality history (2026-12-04, rounds 1-5, then GL16V above): Half cleans the whole panel, cleans on
+  screen changes, an automatic clean from the A3 residue, A3 black top-up, black depth, A3R "Even ink" page turns -
+  all superseded by GL16V/GC16 48 and removed with the Page turn setting. Analysis and numbers: "Ghosting",
+  "Uneven text" and "Panel VCOM" in docs/development/metalio-e-ink4-plus.md. `[EPDD]` and the CMD:VCOMMEASURE /
+  VCOM / CLEAN serial commands exist only in `CROSSINK_SERIAL_INPUT` builds. Second dev machine (user `quang`, Plus on
+  COM9, backup C:/Users/quang/plus-backup/plus-backup-2026-12-03.bin): build in WSL `~/xpg-plus` with
+  `PLATFORMIO_CORE_DIR=~/.platformio-s31 ~/.venv-pio620/bin/pio run -e pokemon-metalio-plus`
+  (`PLATFORMIO_BUILD_FLAGS=-DCROSSINK_SERIAL_INPUT=1` for a test build). On this machine (VuTQ) the unit is COM7,
+  backup C:/Users/VuTQ/plus-backup/plus-1c2904d53abe.bin. The unit drops off USB in standby - ask the owner to wake
+  it; after a flash it may resume the book or start at Home: check the first lines before scripting keys.
+- Plus VCOM from the BLE chip (2026-12-03, merged; built in WSL
+  `~/xpg-plus`; tried on the owner's unit the same day: its BLE chip is firmware V1.00 and answers ERROR - no record,
+  1700 fallback stays): what was done and what was seen on the unit is under "Panel VCOM" in
+  docs/development/metalio-e-ink4-plus.md. Second dev machine (user `quang`): WSL `~/.venv-pio620` +
+  `~/.platformio-s31` set up for the Plus only (no `~/.platformio` for X3/X4 yet).
+- (was NEXT, owner approved 2026-12-03) read the Plus's per-unit panel VCOM from the Bluetooth/audio chip.
+  Findings and the plan: docs/development/metalio-e-ink4-plus.md "Panel VCOM". In short: the factory writes VCOM
+  into the BLE chip (not ESP32 flash, not the TPS65185 - on the owner's unit TPS regs read 0x7D/0x00 = 1250 mV reset
+  value, never programmed; NVS has no VCOM key), and this firmware runs the hard-coded fallback 1700 mV
+  (`CMD:BOARD`, test builds: "vcom set mv=1700 source=fallback"). Owner's choices: ble_chip outranks the old NVS key;
+  cache the value read in NVS so the first frame is right; read-only (never AT+WDATA / AT+FLUSHDATA).
+- Public site + web flasher (2026-12-04, merged into main and pushed): `site/` = index, install,
+  flash (esptool-js web flasher for X3/X4, X4 Pro, X4 Classic and the Plus: Update / Full install / Restore / Back
+  up), locked (USB-locked Xteink: CrossPoint's Unlocker -> CrossInk -> SD update), manual. Static, no build step;
+  `node --test site/test/*.test.mjs` (Node 22 takes no directory); preview with `python -m http.server --directory site`. Deployed by
+  `.github/workflows/pages.yml` (needs Pages set to "GitHub Actions" in the repo settings), which copies the latest
+  release's firmware into `site/firmware/` (CORS). Not yet run against a real unit. release.yml now builds the Plus too
+  (`build-metalio-plus`, Core 6.2.0, its own job; a failure there does not block the release) and attaches the app,
+  `metalio-plus-bootloader.bin` and `metalio-plus-partitions.bin`; never run on GitHub yet. Details:
+  docs/development/metalio-e-ink4-plus.md "Web flasher".
+- Evening session, later (2026-12-03, merged into main and pushed): UI audit groups 2-6 done (two-line labels,
+  chevrons on every row that opens something, "Lv N", Wi-Fi words, Desk labels, release notes for the fork with
+  revision 2, Lua menu.lua spacing + 2048 safe area via `get_metrics().safe_*`, Plus scaling of the drawer,
+  sliders and Pokemon event screens); X4 Pro, Plus and the owner's X3 run it. Status per item:
+  docs/development/ui-audit-2026-12.md.
+
+- Evening session (2026-12-03, merged into main at cc5c6f845 and pushed; feat/metalio-plus at acbae156c): X4 Pro runs
+  d4fe9b7f4 (desk-test), Plus d4fe9b7f4 (test build), the owner's X3 d4fe9b7f4 from the SD card - all three tried, fine.
+  - UI audit of all three readers (X3 simulator EN/VI, X4 Pro and Plus over serial): findings grouped in
+    docs/development/ui-audit-2026-12.md (with the owner's Desk notes). Group 1 (broken behaviour) is done
+    (adb46125d): Folders "Memory error" on the X4 Pro (FileBrowser's heap check now counts PSRAM), Back from
+    Folders/File Transfer/OPDS lands on the Library tab (`ActivityManager::goHome`), Apps "?" badge registered after its
+    tile (hit tests take the last rect), guide viewer has the touch "< Back" header, Quick Actions draws status + title
+    behind its popup and chevrons in a confirmed popup, Nidoran's sign not doubled (`genderShinySuffix(..., name)`),
+    "→" -> "»" in evolution strings (no glyph), Pokemon tab scroll snaps to block starts, Reading Stats header height
+    on button readers. Next: groups 2-6 (owner decides long Settings labels: two lines or shorter text) and the Desk
+    notes.
+  - Internal RAM (docs/development/memory-optimization-plan.md "Update 3 December"): X4 Pro TinyUSB trimmed
+    (`trim_tinyusb.py` accepts `-mlongcalls`), `extmemSingleton<T>()` in lib/Memory (PSRAM on
+    `CROSSINK_EXTMEM_MALLOC_BYTES` builds: I18n, TouchRegistry, UITheme, token slots, plugin subscribers; FontCacheManager
+    and BleKeyboardHost by hand) - keep such singletons out of headers: an inline one put a 3.4 KB initialiser into
+    every including file (+135 KB flash, fixed in 6d5e4ddd1). `src/WifiBufferLimits.cpp` wraps `esp_wifi_init`
+    (dynamic RX/TX buffers capped at 16, X4 Pro), `scripts/stub_coredump.py` (X4 Pro, Plus) and
+    `CONFIG_ESP_COREDUMP_ENABLE_TO_NONE` (X3) drop the core dump (crash_report.txt is HalSystem's), NimBLE without the
+    prepared-write queue, X3 IRAM code to flash (FreeRTOS/heap/ringbuf/ROM SPI flash). After boot: X4 Pro 58 -> 105.5 KB
+    internal free (largest block 31.7 -> 63.5), Plus 168.7 -> 191 KB, X3 IRAM text 48.7 -> 38.4 KB.
+  - Owner's open questions: themes (Inkdex token variants / SD themes / own layouts), Plugins off on the X3 (~85 KB),
+    Lua games cannot become CrossPoint plugins (no code runs on the reader) - App Store stays.
+- X3 later the same day (feat/metalio-plus pushed at 63adf9e23; the owner's X3 runs it from the SD card, no crash):
+  a held side key pages the Library and Apps (`inkSidePageStep`/`InkSidePager` in InkTheme, 600 ms then every
+  800 ms); every button list wraps (Settings rows 1..settingsCount - index 0 was the old tab band -, Library covers
+  <-> filter chips, Apps pages, dictionary suggestions, footnote choice, drawer step panes, Wi-Fi prompts; checked
+  list by list, the rest already wrapped). X3 crash in the Apps tab (744e6e76e): `vector<AppEntry>::reserve` found no
+  large block on the fragmented C3 heap -> abort; app lists are `std::deque` now and packages are popped as they are
+  converted. Decode an X3 crash_report.txt by its "Firmware ELF SHA256" = bytes 0xB0.. of the image (keep the images
+  in C:\Users\VuTQ\firmware-test to match), then riscv32-esp-elf-addr2line on that build's ELF. Test X3 lists in the
+  simulator without hooks: `SDL_VIDEODRIVER=offscreen` + `CROSSPOINT_SIM_INPUT_SCRIPT="3000:LEFT;5000:CONFIRM;..."`
+  (LEFT from Today opens Settings) + `CROSSPOINT_SIM_SCREENSHOTS`; from PowerShell pass the scripts through a file
+  (`wsl ... bash -c` splits on `;`). docs/user-guide.md's Library section still describes upstream's old Library.
+- Earlier session (2026-12-03, feat/metalio-plus pushed to origin at e07cd0974, not merged into main): Plus and X4 Pro
+  both run e07cd0974 (test builds with `CROSSINK_SERIAL_INPUT`). Tried on the units, details in
+  docs/development/metalio-e-ink4-plus.md ("Read aloud", "USB Drive", "Side keys", "AI on the Plus"):
+  read aloud works (rtf ~0.45, ~0.9 with the highlight repaint), USB Drive after the TinyUSB trim, xiaozhi reads a book
+  page after page (it never had tools before 48ac64b7b: the MCP branch was unreachable), Ask AI text on the X4 Pro
+  (explain/translate/summarize with a Gemini key; internal RAM down to 24-35 KB during TLS). Done this session: one
+  prompt for every vendor (no length cap, diacritics, no greeting, CJK romanised), `wifictl::beginSavedNetwork()`
+  (any saved network in range, a scan when several are saved; AI, Desk, plugins, quick panel), side keys in a book =
+  pages or volume (`plusSideButtons`, PLUS_SETTINGS_COUNT 3), quick panel volume fixed (FreeInkApp dropped handlers past
+  its capacity; `renderUiApp` now logs an overflow), answer read-aloud gated by `CROSSINK_AI_SPEAK` (Plus only: the
+  X4 Pro lost the TTS code and a 2.9 MB PSRAM queue per question). Not judged by ear yet: read-aloud stutter, answers
+  read aloud. Owner declined: Gemini text model + borrowed voice for the assistant (Gemini Live quota ran out),
+  CrossNext-for-Sticky. Next: CHANGELOG entry, the X3 base smoke route, Vietnamese/M voices for read aloud.
+
+- **Build system decision (owner, 2026-12-03): stay on PlatformIO + Arduino, Metalio Plus included.** The ESP-IDF
+  move ([docs/development/esp-idf-migration-plan.md](docs/development/esp-idf-migration-plan.md)) is on hold, and the
+  Plus stays in this repo: a removal was tried on branch `chore/drop-metalio-plus` (local, kept unmerged) and dropped
+  the next day because the owner found a repo that helps support the Plus here.
+- Read aloud on the Plus (2026-12-03, feat/metalio-plus, tried on the unit the same day): EchoPoint's offline TTS
+  (vtts) behind `CROSSINK_TTS` (Plus env only), drawer > More rows + Read aloud settings; voices and `lex_en.bin` from
+  `/voices/` on the card into PSRAM per session; audio through `plusaudio`. What to check on the unit and the design
+  notes: [docs/development/metalio-e-ink4-plus.md](docs/development/metalio-e-ink4-plus.md) "Read aloud".
+- Speaker volume and Wi-Fi switches (2026-12-02, ecff9b96a): `plusSpeakerVolume` (Settings > System > Device; volume
+  keys = Up/Down on the assistant screen and while an answer is read aloud; a -/+ row on the assistant screen;
+  `plusaudio::stepVolume`). `wifiRadioEnabled` (Settings > System > Wi-Fi, every reader) blocks `esp_wifi_start` via
+  the weak `crossinkWifiAllowed()` hook in lib/hal/HalWifi.cpp; the quick panel's 6th button is "stay connected"
+  (`src/WifiControl.*`; Desk's `deskweather::wifiDown` and AI leave a kept connection up). Quick panel button not
+  tried on a device yet. BASE_SETTINGS_CAPACITY +1 (the Wi-Fi switch), PLUS_SETTINGS_COUNT 2.
+- Plus tried on the unit 2026-12-02 (COM7): USB Drive works end to end (Windows sees "FreeInk SD Card", ~2.4 MB/s
+  writes, eject -> RTC-WDT restart -> COM7 back); Settings > System > Device > Standby before power off (30 min / 2 h /
+  8 h / never) shows. Plus internal RAM is the real limit, not static RAM: with USB Drive only 51 KB was free after boot
+  and Wi-Fi failed (esp_wifi_init ESP_ERR_NO_MEM). Fixed (0a119e216): epdiy line queues in PSRAM (344 lines each,
+  prefill 400; 128/250 in PSRAM gave "line buffer underrun" every refresh), epd_scan_lock + PlusFlashScanGuard so no
+  flash write overlaps a scan, I2S 4 DMA blocks: 129 KB free after boot, key page and xiaozhi (mic/speaker open) work.
+  `CMD:HEAP` over serial (test builds) prints internal/DMA/PSRAM. Not yet tried: Ask AI with a real key (owner pastes
+  one via the key page), talking to xiaozhi, read-aloud, refresh-time change from the bigger prefill, OTA during a
+  refresh. Do NOT move the render task's stack to PSRAM: it reads flash (esp_partition_read for UI strings /
+  hyphenation), which disables the cache.
+- Flash/RAM optimization researched 2026-12-02, not started, owner deferred it:
+  [docs/development/memory-optimization-plan.md](docs/development/memory-optimization-plan.md) (measurements per device,
+  options A-J, proposed order; first step waits for the owner's two choices on SD-card fonts).
+- USB Drive on the Plus (2026-12-02, feat/metalio-plus, works on the unit since 2026-12-02): the existing UsbMassStorage (Arduino
+  TinyUSB MSC on the S31's OTG HS) + `lib/hal/PlusUsbRoute.h` (in HalPowerManager.cpp): ANA_SW GPIO36 low = OTG, high
+  = USB-Serial/JTAG; start sequence as inkdesk's metalio_usb_disk.cc (USJ pad off, 600 ms, hold released, ANA_SW low,
+  VBUS override fallback); the restart that ends USB Drive goes through `handoffUsbOtgToSerialJtag()` = ANA_SW high +
+  RTC-WDT system restart. Static RAM 38.9% -> 53.8% (TinyUSB's class buffers, unavoidable without rebuilding the
+  framework): check the Plus's free internal RAM with Wi-Fi + TLS + BT; if tight, a USB-Drive-less Plus env is the
+  fallback. To check: the PC sees the drive, files copy, eject -> restart -> the COM port is back.
+- AI (2026-12-01/02, feat/metalio-plus 4678b483c, 9264daf1e, 90db13736, e216e7989; tried 2026-12-03, see the top bullet; owner's choices: text and
+  voice, Claude/Gemini/ChatGPT/xiaozhi.me, keys pasted on a page with a QR code, X4 Pro and Plus only): ported from
+  inkdesk-metalio's branch claude/feat-ai-8b7455 (its WSL clone `~/inkdesk-metalio`; managed_components there hold the
+  esp-opus and esp_websocket_client sources the voice part needs). `CROSSINK_AI` on pokemon-x4-pro(-desk-test) and
+  pokemon-metalio-plus. `lib/AiCore` = wire formats without I/O (host test test/ai_core, AiCoreTest), multilingual:
+  prompts in English asking for the UI language (`aiPrepare()` -> `AiSetLanguage`), screen texts English/Vietnamese
+  (`AiText`). `src/ai`: AiConfig (NVS namespace "ai": keys, models; a PSRAM-stack task must not write NVS - it queues,
+  `Flush()` on the app task), AiHttp (esp_http_client + cert bundle), AiWifiBegin on the app task (WiFi.begin may write
+  NVS) + AiWifiWait on the job task, AiTextJob, read-aloud (AiSpeak TTS per sentence, AiSpeaker on
+  `src/platform/PlusAudio` = inkdesk's metalio_audio/bt_uart: UART1 GPIO39/38 mode 1, I2S slave GPIO42-45 16 kHz, amp
+  TCA P0.4). UI: reader drawer > More > Ask AI (passage via the clipping selection with `pendingAiTask`, this page,
+  chapter so far) -> AiAnswerActivity; Settings > System > AI (AiSettingsActivity, AiKeyPageActivity: port 80 /ai,
+  6-digit pairing code). Bluetooth pauses while AI uses Wi-Fi (as Desk). Flash: X4 Pro 95.7%, Plus 88.2%.
+  Voice assistant (Plus only, `CROSSINK_AI_VOICE`): inkdesk's ai_voice / ai_xiaozhi / AiWebSocket on
+  `third_party/opus` (esp-opus fixed point + 78's wrappers) and `third_party/esp_websocket_client` (both only in the
+  Plus env's lib_deps; LDF never sees them elsewhere), screen AiAssistantActivity (Apps tile "AI assistant"; reader
+  Ask AI > "Talk to the assistant about this page" passes the page). Device tools done: get_current_page,
+  get_selection, add_note (-> ClippingsManager::saveClipping); lookup_word, pomodoro, list_books, open_book answer
+  "not available yet". Flash: Plus 91.6% (+280 KB for voice), X4 Pro 95.7%.
+  To check on the devices: Ask AI with each vendor's key, the key page from a phone, the Plus speaker (mode 1 + I2S
+  clock), xiaozhi activation and a talk, Gemini Live / Realtime, internal RAM with Wi-Fi + TLS (X4 Pro: BT paused).
+- Bluetooth on the Metalio Plus (2026-12-01, feat/metalio-plus ce790cf0d, built, NOT yet flashed or tried): NimBLE-Arduino
+  2.5.1/2.6.0 cannot work on the S31 (IDF 6): patched past its porting layer it fails to link (its host duplicates the
+  framework libbt.a's NimBLE host, `na_hci_transport_*` missing). `freeink-sdk/libs/network/NimBLEIdf` is a shim with the
+  NimBLE-Arduino API BleKeyboardHost uses (same shapes as its host test's stub) on IDF's own host: `nimble_port_init`
+  (starts the controller too), `ble_store_config_init` (bonds in NVS `nimble_bond`, which PlusNvsGuard leaves writable),
+  blocking ops as a ticket + semaphore per client, a disconnect releases them, 16-bit UUIDs only, one client. The Plus
+  env lists BleKeyboardHost + NimBLEIdf and `-DCROSSINK_BLUETOOTH=1 -DFREEINK_CAP_BLE_HID_HOST=1` (not
+  `${bluetooth.build_flags}`). Flash 87.0%. To check on the unit: Settings > System > Bluetooth scan/pair, page turns,
+  Desk's `bt::pauseForWifi`/resume (a second `nimble_port_init` after deinit is untried on the S31), internal RAM with
+  the radio up. Later: the vendor's five remote button maps as presets (docs/development/inkdesk-backlog.md).
+- Latest session (2026-12-01, later, branch feat/metalio-plus, local commits after main 1f4eb3a68, not pushed): the
+  Inkdex UI checked on the user's X4 Pro by driving it from the host (see "Driving a reader over USB serial" below).
+  Fixed on the way: Library covers on the X4 Pro (PSRAM counted), a second grid row, Reading counted hidden files,
+  tab hold ignored after a hold, font picker marked the wrong family, gender/shiny symbols missing at Noto 14/16,
+  Pokemon list subtitles cut, the firmware's own root files (crash_report.txt, dictionary_history.txt) and /pokemon
+  indexed as books (CLIX_FORMAT_VERSION 10), Settings' bottom-edge swipe back to the book. Changed: all
+  TouchHeaderBackButton screens (74 files) draw the Settings pages' "< Back" header; the status line sits 1.2 mm below
+  the edge (`Theme::statusTop`); Today is four hairline cards (book - its cover takes the spare room, up to 20 mm -,
+  reading minutes/streak/7 days -> Reading Stats, Pokemon -> game, Desk's cached weather -> Desk), owner's choices.
+  Desk: the network job (`DeskActivity::NetJob`) outlives Desk, so Back closes at once (a TLS connect blocks up to
+  60 s); Desk pauses Bluetooth while open (`bt::pauseForWifi`/`resumeAfterWifi`): on the X4 Pro Wi-Fi did not start
+  beside the radio at all (esp_wifi_init ESP_ERR_NO_MEM). After one Wi-Fi cycle internal RAM stays at ~38 KB free /
+  27.6 KB block (58/31.7 after boot) - not found where Wi-Fi keeps it; watch big books after Desk.
+  Smoke: the base route passes end to end on the X4 Pro simulator again (Library tab step, reader menu taps by drawn
+  rects); X3's base route still fails at "Settings Right selects Reader tab" (written for the old tabbed Settings).
+  Next: X3 and Plus not flashed with any of this (X3 needs an SD update file); CHANGELOG entry; the X3 base smoke
+  Settings route; release when the user says so.
+- Later the same day (2026-12-01, merged into main): button readers change tab with a press of Left/Right and move
+  with Up/Down on every tab (`inkTabStep()`); `deviceUsesHorizontalSideButtonsForMenus()` is false everywhere, so
+  the reader menu and Settings' lists follow it (landscape still swaps). X3 images: build from a fresh clone (see the
+  stale sdkconfig note under machine setup); `firmware-x3-x4-b9e16aee5.bin` was the last copied to the X3's card, not
+  yet confirmed booting by the owner. Metalio Plus: Desk on (`CROSSINK_DESK`), Desk scaled by `px()` (x1.35 at
+  297 PPI, x1 on the X3/X4), PC page centred with up to 4 drives; Pokemon lists 12 rows (ROW_CAPACITY 14); Today's
+  chart takes spare room. The Plus test build adds `PLATFORMIO_BUILD_FLAGS=-DCROSSINK_SERIAL_INPUT=1` (serial keys work
+  without Bluetooth now: `CROSSINK_REMOTE_INPUT`); after a flash it resumes the open book - press BACK first. The
+  Plus card's root has vendor logs (`crash_unknown*.txt`, `metalio_logs`, `opds`) that the Library lists as books;
+  the Pokemon list screens' sprites stay small on the Plus.
+- Session before (2026-12-01, merged into main): the Inkdex UI became the only UI (old
+  themes, Home and the `CROSSINK_INK_UI` switch removed, non-Pokemon envs dropped - details in the "New UI" bullet
+  below). Its follow-ups, in order:
+  1. Flash and try on the user's readers (X3 by SD firmware update, X4 Pro, Plus with `scripts/metalio_plus/flash_plus.py`):
+     Today/Library/Pokemon/Apps/Settings, Library "More" (each entry), Apps tiles (Desk, Store and App Settings on
+     X3), reader drawer on buttons and touch, sleep "Book card" screens, OptionPopup near a calibrated bezel.
+  2. Screens not yet reviewed since the switch: OTA/Check for updates, KOReader sync, dictionary lookup and its
+     settings, Game Boy settings, keyboard entry, confirmation dialogs (Settings, Pokemon sub-screens, reader drawer,
+     Bluetooth, Desk were walked on the X4 Pro in the later session).
+  3. Leftovers: `scripts/run_simulator_smoke_test.py` still has `--theme`, `--home-themes`, `--theme-calibration`
+     (harmless, meaningless now); `test/eego_*` regressions fail as before (no EEGO env now - could be deleted);
+     reader sliders (spacing, margins) are still FreeInkUI's dotted style; the reader's own status bar is unchanged.
+  4. CHANGELOG.md has no entry for the new UI yet (write it before the next release; user-facing changes: Inkdex UI,
+     Library "More", Apps tiles, Book card sleep screens, theme/scale settings gone, the new Today).
+- Driving a reader over USB serial (X4 Pro, env `pokemon-x4-pro-desk-test`, `-DCROSSINK_SERIAL_INPUT=1`):
+  `scripts/dev/serial_input.py --port COM5 --out DIR "RIGHT:900;wait:3000;tap:240,400;shot:name"` presses keys
+  (CMD:KEY, through the remote-input path, needs CROSSINK_BLUETOOTH) and taps (CMD:TAP, HalGPIO's injected tap) and
+  takes screenshots (CMD:SCREENSHOT). Opening the port with DTR/RTS asserted resets an ESP32-S3: both scripts use
+  `open_port()` (serial_screenshot.py). Flash the X4 Pro with `esptool write-flash 0x10000 <bin>` and
+  `erase-region 0xe000 0x2000` (otadata, so it boots app0). Unplugged readers make COM5 vanish - check
+  `python -m serial.tools.list_ports`. A charging reader left idle may open Desk by itself.
+- Cautions learned this session: simulator smoke routes assert on activity names and focus orders - after a UI change
+  run `--pokemon`, `--lua-apps` (both envs) and `--home-navigation` (X3) and fix the routes, they had silently broken
+  when the new UI landed. `getBaseSettingsCapacity()` must change with every setting added or removed (smoke checks
+  it). Host tests for header-only UI code (OptionPopup, TouchActionButtons) compile with stubs in
+  `test/option_popup/stubs` and `test/touch_action_buttons/stubs` - new renderer calls need stub methods there. Edit
+  files with Python (read/write keeping CRLF) or the Edit tool; bash heredocs with non-ASCII text broke encodings.
+  Scratch build helpers lived in the session scratchpad (gone): build a branch in WSL with a clean clone
+  (`~/xpg-main`: fetch feat/metalio-plus, `pio run -e <env>`), simulators in `~/xpg-plus`.
 
 - CrossInk v2.0.0-rc merged on branch `merge/crossink-2.0.0-rc` (2026-11-05), freeink-sdk at 684ea60. Languages are
   upstream's system since the user chose it over the old language pack (`language-pack.bin` is gone): English and
@@ -26,9 +373,7 @@ is in git history (before 2026-10-08).
   aborted layout at 26-28 KB free now opens. The bundle download uses wolfSSL, pinned by a checksum fetched over the
   verified client, and logs to `/.crosspoint/language-bundle-log.txt` (the X3 has no serial console).
   `pokemon-*` envs do not set `CROSSINK_SCALABLE_FONTS`: upstream's EPUB embedded fonts and UI fallback font are compiled
-  out. Unit tests not passing: PokemonEffectArtTest (needs PIL), ui_font_errors and OpdsServerStoreTest (do not link:
-  `CrossPointSettings::defaultIndexingMethod`), EegoFrontlightVariantRegression and EegoUidRegression (upstream code
-  under `-Werror` with this gcc: `powf`/`logf` without `<cmath>`, a format-truncation warning; we build no EEGO).
+  out. PokemonEffectArtTest needs PIL (the venv above has it).
 - Fork of CrossInk (ESP32-C3/S3 firmware for Xteink X3/X4/X4 Pro e-ink readers) with a Pokémon game that
   levels from real reading time, Lua apps installed from an App Store, and a Game Boy emulator on the
   X4 Pro. `[crossink] version` 1.6.1, `[pokemon] version` 1.9.1; latest release `v1.9.1` (stable). Its
@@ -176,17 +521,67 @@ is in git history (before 2026-10-08).
   A user's X4 Pro flashed with CrossPoint has partitions.csv's table (spiffs 3.4 MB) - the table depends on
   how the reader was last fully flashed, not the model. Tried on the user's X4 Pro with a FORCE_RAM build
   (2026-10-26): languages listed and kept across a restart; reading the 0.92 MB pack takes 680 ms per boot.
-- Metalio E-INK4 Plus (2026-10-21, research only, nothing built): ESP32-S31 + 4.7" ED047TC2 on a
-  parallel bus via EPDiy (no controller), so a PaperBoy/InkBoy-style per-pixel pulse scan could reach
-  ~30 scans/s (estimate). Notes: docs/development/metalio-e-ink4-plus.md. kuslota/InkBoy is not Ink-boy.
-- Open, undecided: a translation mechanism for Lua apps (all English today; the user wants to discuss it
-  first). Firmware strings: the fork's own Pokémon strings are untranslated in most languages (fall back
+- New UI "Inkdex" (2026-11-30; the only UI since 2026-12-01): `lib/InkUi` kit, `src/components/InkTheme.*` (per-device
+  ink::Theme: X4 219 PPI, X3, Plus), five tabs Today/Library/Pokemon/Apps/Settings (touch: bottom tab bar; buttons: top
+  tab strip + key-hint bar, hold Left/Right to change tab - a tab screen ignores a key still held when it opens,
+  `inkTabKeyStillHeld`). Everything else draws through `src/components/themes/inkdex/InkdexTheme` (header with the
+  status line, lists, key hints, popups; `metricsFor` turns the ink::Theme into ThemeMetrics) and FreeInkUI screens
+  through `uiThemeTokens()`/`configureUiList()` (rows, black cursor, rounded toggles). There is no UI switch any more
+  (`CROSSINK_INK_UI` resolved everywhere, 2026-12-01): `setupDisplayAndFonts()` builds the ink::Theme, code without a
+  renderer reads it with `inkUiTheme()`. CrossInk's Lyra/Minimal/RoundedRaff/Dashboard themes, the old HomeActivity,
+  CoverGridHomeUi, HomeCoverCache, PokemonHomeAccessory and Settings' old tab screen are deleted (upstream is a
+  reference only from now on); BaseTheme keeps the reader's status bar/battery/side hints, the rest is InkdexTheme.
+  `uiTheme`/`uiScale`/`swapLibraryFileBrowser` stay in CrossPointSettings for the file layout but are not listed.
+  Sleep screens "Minimal"/"Minimal Stats"/"Dashboard" became the Ink book card
+  (`SleepActivity::renderBookCardSleepScreen`; Dashboard maps to the stats card on load). The reader drawer
+  (`EpubReaderDrawerActivity`) and `ReaderBookSummary` use the ink header, square black cursor and ink focus ring.
+  The old Home's entries live on: Library tab "More" (Folders, File Transfer, OPDS, Bookmarks & Clippings, Reading
+  Stats), Apps tiles for Plugins and Desk, and on button readers the Store and App Settings as the last Apps tiles.
+  Typeface (2026-12-01, user's choice after a side-by-side preview): Noto Sans is the UI and the built-in reading
+  font; Lexend Deca and Inter left the firmware (both still offered as SD-card fonts). Regular/Bold carry Latin,
+  Vietnamese, Cyrillic, Azerbaijani, Hebrew (Noto Sans Hebrew) and Arabic (Noto Sans Arabic); italics Latin/VI/Cyrillic.
+  UI_10/UI_12/SMALL are Noto 10/12/8; the Plus has a 1-bit `notoui_*` set (12-22). Built by
+  lib/EpdFont/scripts/convert-builtin-fonts.sh (run it from an LF copy in WSL with `~/.venv-fonts` - the CRLF working
+  copy breaks bash); font ids by build-font-ids.sh (needs ruby, absent in WSL: compute the same SHA-256 sums in Python).
+  `FONT_FAMILY::NOTOSANS` keeps LEXENDDECA's value 0. Flash after the switch: X3 97.5%, X4 Pro 94.6%, X4 Classic 90.1%, Plus 80.2%.
+  Only the `pokemon-*` envs remain in platformio.ini (default/sticky/x4-pro/x4-classic/picco/eego removed; their
+  driver code stays in the SDK). Flash (2026-12-01): X3 96.4%, X4 Pro 93.3%, X4 Classic 88.8%, Plus 74.9%.
+- Metalio E-INK4 Plus (ESP32-S31, 1216x684 raw-parallel panel via epdiy): env `pokemon-metalio-plus` on branch
+  `feat/metalio-plus` (2026-11-30), board support ported from the user's thebitsworld/reader (its own UI; its SDK
+  copy forked from another upstream point, so only the Plus parts came over by hand - table in
+  docs/development/metalio-e-ink4-plus.md). Builds (5.66 MB of 8.26 MB), not yet run on a unit. Needs
+  pioarduino 61.04.00-RC1 (Arduino 4 / IDF 6.1) and PlatformIO Core 6.2.0 exactly: on this Windows machine an
+  Application Control policy blocks the platform's Python DLLs, so build in WSL (Ubuntu-26.04) from a Linux clone
+  (`~/xpg-plus`; building from /mnt/c fails the SdFat patches on CRLF) with `~/.venv-pio620/bin/pio` and
+  `PLATFORMIO_CORE_DIR=~/.platformio-s31`; flash with `scripts/metalio_plus/flash_plus.py` (Windows python, esptool 5.7;
+  the user's unit has a full verified backup in C:\Users\VuTQ\plus-backup). Runs on the unit (2026-11-30): Wi-Fi,
+  fonts, SD, touch; sleep on battery is a light-sleep standby (lib/hal/HalPowerManager.cpp plusStandby,
+  lib/hal/S31Sleep.cpp wraps for this IDF's missing S31 sleep fixes) woken by Power in ~1 s through an RTC-WDT system
+  reset (esp_restart leaves USB dead), A3 wake via the sealed glass record (src/platform/PlusGlass). No idle CPU
+  down-clock on S31 (froze the unit). Off for now: Bluetooth (NimBLE on IDF 6), Game Boy, USB Drive, charger/gauge
+  writes, user VCOM. A unit must already be on partitions_metalio_plus.csv (reader's plus.py two-slots);
+  keep nvs (0x9000-0xd000) anyway - Wi-Fi and settings live there (the VCOM does not: it is in the BLE chip, see
+  "Panel VCOM" in docs/development/metalio-e-ink4-plus.md). A per-pixel pulse scan for the Game Boy (~30 scans/s estimate)
+  remains the long-term reason for this device. kuslota/InkBoy is not Ink-boy.
+  Simulator: `pokemon-metalio-plus-simulator` (docs/simulator.md) on our fork thebitsworld/crossink-simulator
+  (`SIMULATOR_DEVICE_METALIO_PLUS`, pinned by commit in `custom_simulator_lib`; clone in WSL `~/crossink-simulator`,
+  test there with `file://` - `symlink://` breaks its run_simulator post script). Build it from a clean Linux clone.
+- Open, undecided (2026-12-01, Desk's PC page): more than a few drives. The agent sends at most 4 (`MAX_DISKS`, in the
+  OS's partition order, tools/desk-agent/desk_agent.py); the page shows 2 with the Claude card, 3 without, up to 4 on
+  the Plus, and says nothing about the rest. Proposed, not chosen: A) a "+N more drives" line; B) the agent sends the
+  fullest drives first plus the total count (agent-only change); C) a compact one-line-per-drive list so the X3/X4
+  show all four. The owner asked to keep the question for later.
+- Dropped (owner, 2026-12-05): a translation mechanism for Lua apps - app strings stay English. Firmware strings: the fork's own Pokémon strings are untranslated in most languages (fall back
   to English); Vietnamese is complete.
 
 ## Standing conventions
 
+- **PLAN.md is the one list** of open work, on-unit checks, ideas, owner decisions and what was dropped (owner,
+  2026-12-05: "every time I ask I must have the list rebuilt"). Items keep their numbers (the owner picks by number);
+  update it in the same session whenever something is done, tried on a unit, decided, dropped or newly proposed, and
+  answer "what is left" from it. Do not start other to-do files.
 - Commit locally; push, tag or release only when the user says so in that session. A `v*.*.*` tag push
-  builds the three firmwares (X3/X4, X4 Pro, X4 Classic) in CI and publishes a release (a hyphenated tag is a prerelease). Push with
+  builds the firmwares (X3/X4, X4 Pro, X4 Classic, Metalio Plus) in CI and publishes a release (a hyphenated tag is a prerelease). Push with
   `git -c credential.helper='!gh auth git-credential' push origin <ref>`; never run `gh auth setup-git`.
 - Code and docs in separate commits. Ask before design-level changes, with a proposal. Only format code
   you wrote (no clang-format installed: match the style). Run builds one at a time.
@@ -240,6 +635,60 @@ is in git history (before 2026-10-08).
     BSP D6mini: HID mode's hat rests at 0xFF and broke the rest-frame guess; V3 mode is a touchscreen.
     `-DFREEINK_BLE_HID_REPORT_DEBUG=1` (e.g. via `PLATFORMIO_BUILD_FLAGS`) dumps every report, the report
     map and the parsed gamepad layout on serial.
+  - Metalio E-Ink4 Plus (from thebitsworld/reader): new libs `display/EpdiyLcd` (epdiy fork, LGPL-3.0) and
+    `hardware/BoardMetalioPlus`, `EpdiyLcdDriver.*`, BoardConfig's `MetalioPlusBoard.h`/`MetalioPlusLogic.h`/
+    `TouchFrameRing.h`/`TouchResetPulse.h` (were `ChamVong.h`/`ChamXung.h`) copied, then translated to English 2026-11-30 (identifiers, comments, log keys - the reader copy no longer diffs cleanly); hand edits marked `xteink-pokemon:` in BoardConfig.h (device,
+    profile, `TouchVirtualKeys`, `FrontlightConfig::maxDutyPercent`), FreeInkDisplay.cpp, InputManager (TCA9555
+    keys, cover keys, FT6336U reset/config repair), I2cBusLock.h (Plus bus lock + `i2cReadFailed` bus rebuild,
+    used by Rtc/BatteryMonitor), SdmmcBlockDevice.cpp, SDCardManager.cpp, PowerManager.cpp, FrontlightManager.cpp,
+    ContentProtection's WolfsslCrypto.cpp (PSA RSA keygen on mbedTLS 4).
+  - `libs/network/NimBLEIdf` (new, S31 only): NimBLE-Arduino's API subset on IDF's NimBLE host; BoardConfig.h's
+    S31 `#error` for FREEINK_CAP_BLE_HID_HOST removed.
+  - EpdiyLcd: `epd_scan_lock()/epd_scan_unlock()` (lcd_driver.c/.h, taken in render_lcd.c lcd_do_update and
+    epd_push_pixels_lcd), line queues in PSRAM on the S31 (line_queue.c), S31 queue_len 344 (render.c),
+    `EpdiyLcdConfig::prefillLines` uint16_t (EpdiyLcd.h); BoardMetalioPlus prefill 400.
+  - UsbMassStorage `mscStartStop`: a repeated eject succeeds (`gEjected`) and an eject sets `mediaPresent(false)`;
+    `begin()` resets both.
+  - BleKeyboardHost `getInstance()`: in PSRAM on `CROSSINK_EXTMEM_MALLOC_BYTES` builds (X4 Pro, Plus).
+  - BleRemoteProfiles.h (2026-12-06): "Free 2", "Free2", "Free3-R" (before "Free3") and "Smart 1-E" entries with the
+    codes of the Metalio vendor firmware (CloudZao/Metalio-E-INK4-Plus main/boards/common/bluetooth/*_buttons.h,
+    docs/ble-pager.md); host test checks in test_ble_keyboard_host.cpp. HBTR002-X/003-X (swipes, no fixed code) and
+    JX-11 (no codes found anywhere) have none.
+  - MetalioPlusLogic.h panel record of the BLE chip (`VcomSource::BleChip`, `parseBleChipVcomRecord`,
+    `bleChipCommandAllowed`, 6-argument `chooseVcom`) and BoardMetalioPlus `setBleChipVcomMv`/`bleChipVcomMv`.
+  - EpdiyLcd: Half over the whole panel, the automatic clean (`changeWeightPermille`, `epdiyLcdSetAutoClean`,
+    `epdiyLcdSuspendAutoClean`, `epdiyLcdDirt`, `[EPDD]` log), `epdiyLcdHoldPower`/`epdiyLcdPushNull`;
+    MetalioPlusLogic.h `kickbackVcom2`; BoardMetalioPlus `measureVcomKickback`, `readThermistor`,
+    `panelTemperatureC`/`panelTemperatureHook` (getTemperature hook). `epdiyLcdSetBigCleanGate`,
+    `epdiyLcdSetA3BlackTopup` / e0470 `e0470_a3_set_black_topup` (0 -> 0 cell of A3, experiment),
+    `epdiyLcdSetBlackDepth` / `e0470_set_black_depth` (Φ(0) + d, `rebuild_run_tables`, clean array 64 phases,
+    `e0470_clean_phases` no longer const).
+  - FreeInkUI lists/list.h: an off switch draws its knob as a ring (like ink::toggle); lists/setting-row.h
+    `chevronSize`/`chevronStroke` (defaults 5/2 as before; the reader drawer sizes them from the theme).
+  - FreeInkUI `ListProps::endPadding` (lists/list.h): the trailing side's padding when it differs from
+    `sidePadding` (Pokemon art rows pad the leading side only, so subtitles get the width).
+  - `InputManager::pollFt6336u` sets `touchMovedBeyondTapReleaseSlop` like the other touch drivers (without it
+    every swipe on the Plus/Murphy M4 also ended as a tap).
+  - FreeInkUI lists/list.h: a long text value is capped so the label keeps up to 2/5 of the row (KOReader sync).
+  - MetalioPlusLogic.h BLE chip allowed lines: the mode-2 headset commands and `AT+CONNECT=<12 hex>`
+    (`bleChipConnectCommand`) beside the read-only ones (PlusHeadset).
+  - Plus sensors (2026-12-04): BoardConfig.h METALIO_PLUS in FREEINK_CAP_IMU and its sensors line (SC7A20H 0x19,
+    imuSwapXY); Imu.cpp applies swap/flip on the SC7 path; InputManager reads both FT6336U contacts on the Plus
+    (`supportsMultiTouch`, `updateMultiTouchGesture`); UsbMassStorage `USB.usbPower(100)`.
+  - Rtc.cpp (Plus PCF8563): `set()` clears STOP after the time; `now()` refuses frames that are not BCD or out of
+    range and logs `APP rtc bad_bcd` at most once a second (BoardMetalioPlus test_rtc).
+  - USB-C audio (2026-12-05): MetalioPlusLogic.h "CX25601N OTG boost" (`CHARGER_OTG_FIELDS`,
+    `chargerOtgWriteAllowed`, step plans, `chargerOtgRefusal`/`Running`/`ShouldStop`, host test in
+    test_metalio_plus.cpp); BoardMetalioPlus `FREEINK_PLUS_CHARGER_OTG`: `chargerOtgOn/Off/OffAtBoot/StillAlone`
+    through the one `chargerOtgWrite`.
+  - EpdiyLcd (2026-12-05, feat/plus-hw): lut.c/lut.h the S31 pixel-pair lookup (`epd_expand_1k_to_pairs_s31`,
+    `epd_calc_epd_input_1ppB_pairs_s31`, `epd_pair_lookup_selftest`, picked by EPD_LUT_64K; EpdiyLcd.cpp passes it only
+    with `FREEINK_EPDIY_S31_PAIR_LUT=1`); `include/EpdiyPclkBackoff.h` + EpdiyLcd.cpp pixel-clock backoff on scan
+    faults (`FREEINK_EPDIY_PCLK_BACKOFF=1`); rmt_compat.c forces the S31 RMT memory powered (Mikeung PATCHES.md #35).
+  - FrontlightManager (2026-12-06, feat/plan-g): `include/FrontlightCurve.h` holds the percent -> duty mapping (the
+    gamma table moved out of FrontlightManager.cpp) with a gentler bottom below 25% (never brighter than the old curve,
+    each 1% at least one LSB where the PWM has room); `apply()` uses it for the percent path, the level path keeps its
+    own floor/cap. Host test test/frontlight_curve.
   - `RefreshTimings` reports the last COMPLETED refresh with running `refreshes`/`skipped` counts (an
     overlapped refresh completes on the next call). Not an SDK file but related:
     `HalDisplay::displayBufferOverlapped`/`finishOverlapped` (SPI-locked shadow-free async refresh).
@@ -264,11 +713,11 @@ is in git history (before 2026-10-08).
 
 ```sh
 export PATH="$HOME/.platformio/penv/bin:$HOME/.platformio/packages/tool-cmake/bin:$PATH"
-pio run -e pokemon-x3            # or pokemon-x4-pro; base firmware: -e default
-pio run -e pokemon-simulator-X3  # or pokemon-x4-pro-simulator; non-Pokemon: -e simulator
+pio run -e pokemon-x3            # or pokemon-x4-pro, pokemon-x4-classic
+pio run -e pokemon-simulator-X3  # or pokemon-x4-pro-simulator
 cd test && cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j8 && cd build && ctest -j8
-python3 scripts/run_simulator_smoke_test.py --no-build --env pokemon-simulator-X3 [--pokemon|--lua-apps|--home-navigation [--theme T]]
-python3 scripts/run_simulator_smoke_test.py --no-build --env pokemon-x4-pro-simulator [--home-themes|--pokemon|--lua-apps]
+python3 scripts/run_simulator_smoke_test.py --no-build --env pokemon-simulator-X3 [--pokemon|--lua-apps|--home-navigation]
+python3 scripts/run_simulator_smoke_test.py --no-build --env pokemon-x4-pro-simulator [--pokemon|--lua-apps]
 ```
 
 - A firmware `pio run` may delete the simulator build dirs: rebuild a simulator before running it.
@@ -296,21 +745,36 @@ python3 scripts/run_simulator_smoke_test.py --no-build --env pokemon-x4-pro-simu
   the older platform then moves to `espressif32@src-*`.
 - If `pio run` fails with `KeyError: 'cwd'`: the env's `.pio/libdeps/<env>/*.pio-link` files lack it; add
   `"cwd": "<repo path>"` to each and run again (seen 2026-11-05 on a fresh clone, cause not found).
-- **Do not build `-e x4-pro`.** It fails on `BITTER_*_FONT_ID` in `lib/ScalableFont/ScalableBuiltins.cpp` anyway, and
-  worse: with `lib_ignore = BLE` and no Bluetooth library, pioarduino edits the shared
-  `framework-arduinoespressif32-libs/esp32s3/pioarduino-build.py` and removes the `bt` includes, so every later S3
-  build fails on `esp_bt.h`. Repair: copy `pioarduino-build.py.esp32s3` over it. CI builds only the `pokemon-*` envs.
-- The simulator also needs `pkg-config` and `libwolfssl-dev` (since CrossInk 2.0.0). `crossink-simulator` is unpinned:
-  upstream's pinned commit is not fetchable. pio never updates the copy in `.pio/libdeps/<env>/simulator`: after an
-  upstream merge delete it so the next build fetches main (CrossInk 2.0.0 needs df519ac or later).
+- If an S3 build fails on `esp_bt.h`, pioarduino has edited the shared
+  `framework-arduinoespressif32-libs/esp32s3/pioarduino-build.py` (the removed `x4-pro` env did that, with `lib_ignore =
+  BLE`): copy `pioarduino-build.py.esp32s3` over it.
+- The simulator also needs `pkg-config` and `libwolfssl-dev` (since CrossInk 2.0.0). Every simulator env uses our fork
+  thebitsworld/crossink-simulator pinned by commit (`custom_simulator_lib` in `[simulator-base]`; clone in WSL
+  `~/crossink-simulator`, push with `gh auth git-credential`). Change the stub there, push, bump the pin. pio never
+  updates the copy in `.pio/libdeps/<env>/simulator`: delete it after bumping the pin.
 - If `pokemon-x3` fails linking with "gap between .eh_frame and .flash.tdata": add
   `.rodata.__func__.0`, `.rodata.control_construct.str1.4` and `.rodata.tlsf_realloc.str1.4` to the
   `*libheap.a:tlsf.*(...)` rule in
   `~/.platformio/packages/framework-arduinoespressif32-libs/esp32c3/ld/sections.ld`.
+- A clone's ignored `sdkconfig.<env>` (pioarduino writes it for `custom_sdkconfig` envs) outlives platform updates: an
+  old one (`CONFIG_IDF_INIT_VERSION="5.5.2"` under IDF 5.5.5) rebuilt the shared C3 framework libs wrongly and the
+  X3 image crashed in early boot (`esp_flash_init` -> `memcpy`), the bootloader rolling back to the old firmware
+  (2026-12-01). Before building pokemon-x3 in a long-lived clone, check `grep IDF_INIT_VERSION sdkconfig.pokemon-x3`
+  against the framework and delete a stale one; a known-good image has the same segment layout as the last good one
+  (compare with a header dump). Build release X3 images from a fresh clone.
 - No sudo without asking; check with `sudo -n true`.
+- `~/bin/xenv` always runs in `~/xteink-pokemon-game` (an old clone): to build another clone (`~/xpg-main` for the X4
+  Pro) export `PATH=$HOME/.platformio/penv/bin:...` there and run `pio` directly, else the build silently measures the
+  wrong tree.
+- Flash a reader only at Home, never while the owner uses it: on the Plus a reset during SD activity left the card
+  dead until reinserted (no switched SD rail). Stop background `flash_plus.py log` captures before flashing (they hold
+  the port).
 
 ## Where to read first
 
 - Game mechanics: [docs/development/pokemon-mechanics.md](docs/development/pokemon-mechanics.md).
 - Lua apps and their API: [apps/README.md](apps/README.md), [docs/applications.md](docs/applications.md).
 - Release steps: [docs/release-checklist.md](docs/release-checklist.md).
+- Flash and RAM per device, and what to cut next: [docs/development/memory-optimization-plan.md](docs/development/memory-optimization-plan.md).
+- What to bring over next from inkdesk-metalio and the Metalio vendor firmware (Plus hardware, Telex, legacy
+  Vietnamese TXT, two-device Lua play, Ask AI...): [docs/development/inkdesk-backlog.md](docs/development/inkdesk-backlog.md).

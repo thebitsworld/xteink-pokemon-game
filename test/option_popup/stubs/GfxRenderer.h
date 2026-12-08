@@ -1,10 +1,13 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <string>
 #include <vector>
 
 #include "EpdFontFamily.h"
+
+enum Color : uint8_t { Clear = 0x00, White = 0x01, LightGray = 0x05, DarkGray = 0x0A, Black = 0x10 };
 
 class GfxRenderer {
  public:
@@ -21,12 +24,9 @@ class GfxRenderer {
     return {text};
   }
   void displayBuffer() const {}
-  void drawLine(int, int, int, int) const { ++drawnLines; }
-  void fillPolygon(const int*, const int*, int, bool) const { ++drawnTriangles; }
-  int lineCount() const { return drawnLines; }
-  int triangleCount() const { return drawnTriangles; }
-
- private:
-  mutable int drawnLines = 0;
-  mutable int drawnTriangles = 0;
+  void fillRect(int, int, int, int, bool = true) const {}
+  void drawRoundedRect(int, int, int, int, int, int, bool) const {}
+  void fillRoundedRect(int, int, int, int, int, Color) const {}
+  void fillRoundedRect(int, int, int, int, int, bool, bool, bool, bool, Color) const {}
+  void drawRoundedRect(int, int, int, int, int, int, bool, bool, bool, bool, bool) const {}
 };

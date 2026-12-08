@@ -5,7 +5,14 @@ nav_order: 15
 
 # Development Device Simulator
 
-CrossInk can run in the [CrossPoint simulator](https://github.com/uxjulia/crosspoint-simulator), which renders the e-ink display in an SDL2 window. Use it for quick sanity checks without flashing firmware every time.
+CrossInk can run in the simulator, which renders the e-ink display in an SDL2 window. Use it for quick sanity checks without flashing firmware every time.
+
+Every simulator env uses our fork of the simulator library,
+[thebitsworld/crossink-simulator](https://github.com/thebitsworld/crossink-simulator) (upstream's
+uxjulia/crossink-simulator plus the Metalio Plus profile and the auto-rotate tilt sensor stub), pinned to a commit
+in `simulator-base`'s `custom_simulator_lib`. PlatformIO never refreshes its copy in
+`.pio/libdeps/<env>/simulator`: delete that folder after the pin moves. The envs are `pokemon-simulator-X3`,
+`pokemon-simulator-X4Pro`, `pokemon-x4-pro-simulator` and `pokemon-metalio-plus-simulator`.
 
 ## Platform Support
 
@@ -20,7 +27,7 @@ Native Windows is not supported. Use WSL and follow the Linux instructions.
 brew install sdl2
 
 # Linux (Debian/Ubuntu)
-sudo apt install libsdl2-dev libssl-dev
+sudo apt install libsdl2-dev libssl-dev pkg-config libwolfssl-dev
 ```
 
 ## Setup
@@ -30,14 +37,14 @@ Place EPUB books in `./fs_/books/` relative to the project root. That maps to th
 ## Build And Run
 
 ```sh
-pio run -e simulator
-.pio/build/simulator/program
+pio run -e pokemon-simulator-X3
+.pio/build/pokemon-simulator-X3/program
 ```
 
 Use the X4 Pro environment to enable its touch, frontlight, and Home-key behavior:
 
 ```sh
-pio run -e x4-pro-simulator -t run_simulator
+pio run -e pokemon-x4-pro-simulator -t run_simulator
 ```
 
 ## Keyboard Controls
@@ -51,7 +58,35 @@ pio run -e x4-pro-simulator -t run_simulator
 | P | Power |
 | H | X4 Pro Home key (tap to go Home; hold for 700 ms to toggle the reader menu) |
 
-The `H` mapping is active only in `x4-pro-simulator`.
+The `H` mapping is active only in `pokemon-x4-pro-simulator` (and the X4 Pro based envs below).
+
+## Metalio E-INK4 Plus
+
+```sh
+pio run -e pokemon-metalio-plus-simulator -t run_simulator
+```
+
+The fork's `SIMULATOR_DEVICE_METALIO_PLUS` profile
+gives the Plus's 1216x684 panel, so the Ink UI picks its 297 PPI theme, and the `metalio_plus` board: touch, cover
+Home key, warm/cool frontlight, RTC, no USB Drive. The window opens in portrait (as the unit is held) and shrinks
+to fit a shorter screen; clicks still land on panel pixels. App flags follow `pokemon-metalio-plus` (Ink UI and its
+large fonts, Pokémon, Lua apps; no Game Boy).
+
+| Key | Metalio Plus key |
+| --- | --- |
+| Up / Down | Volume + / − |
+| Return | BOOT (Confirm) |
+| Escape | Cover Back |
+| Right | Cover Next |
+| H | Cover Home (tap; hold 700 ms for the reader menu) |
+| P | Power |
+| Mouse | Touch, tap and swipe |
+
+Left does nothing: the Plus has no Left key. The firmware reads `H` straight from the keyboard, so the input
+script's `HOME` event does not reach it (as on the X4 Pro simulator).
+
+Not simulated: the Plus hardware code (`FREEINK_DEVICE_METALIO_PLUS` stays off), so no standby or glass record.
+To change the profile, commit to the fork, then move the pin in `platformio.ini` to that commit.
 
 ## Cache Note
 

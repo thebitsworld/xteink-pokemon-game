@@ -1,0 +1,99 @@
+/* FreeInk local change (2026-09-30): size the pointer table by pointer width.
+   (2026-11-08): one block for all lines of a queue. */
+#include <assert.h>
+#include <esp_attr.h>
+#include <esp_heap_caps.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "line_queue.h"
+#include "render_method.h"
+
+static inline int ceil_div(int x, int y) {
+    return x / y + (x % y != 0);
+}
+
+/// Initialize the line queue and allocate memory.
+LineQueue_t lq_init(int queue_len, int element_size) {
+    LineQueue_t queue = {0};
+    if (queue_len < 2 || element_size <= 0) return queue;
+    queue.element_size = element_size;
+    queue.size = queue_len;
+    queue.current = 0;
+    queue.last = 0;
+
+    int elem_buf_size = ceil_div(element_size, 16) * 16;
+
+    queue.bufs = calloc(queue.size, sizeof(*queue.bufs));
+    if (queue.bufs == NULL) return (LineQueue_t){0};
+
+    // One block for all lines: 128 blocks of 304 B sat 336 B apart on the S31 (heap header, poison,
+    // alignment), 4 KB lost a queue. bufs[0] owns the block.
+    // xteink-pokemon: in PSRAM on the S31 - 2 x 128 lines were 78 KB of internal RAM, and Wi-Fi then could not
+    // start beside USB Drive. The ISR reads them during a scan; flash writes wait for the scan (epd_scan_lock).
+    uint8_t* block = NULL;
+#if defined(CONFIG_IDF_TARGET_ESP32S31)
+    block = heap_caps_aligned_alloc(16, (size_t)queue.size * elem_buf_size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+#endif
+    if (block == NULL) block = heap_caps_aligned_alloc(16, (size_t)queue.size * elem_buf_size, MALLOC_CAP_INTERNAL);
+    if (block == NULL) {
+        free(queue.bufs);
+        return (LineQueue_t){0};
+    }
+    for (int i = 0; i < queue.size; i++) queue.bufs[i] = block + (size_t)i * elem_buf_size;
+
+    return queue;
+}
+
+/// Deinitialize the line queue and free memory.
+void lq_free(LineQueue_t* queue) {
+    if (queue == NULL) return;
+    if (queue->bufs != NULL) heap_caps_free(queue->bufs[0]);
+
+    free(queue->bufs);
+    memset(queue, 0, sizeof(*queue));
+}
+
+uint8_t* IRAM_ATTR lq_current(LineQueue_t* queue) {
+    int current = atomic_load_explicit(&queue->current, memory_order_acquire);
+    int last = atomic_load_explicit(&queue->last, memory_order_acquire);
+
+    if ((current + 1) % queue->size == last) {
+        return NULL;
+    }
+    return queue->bufs[current];
+}
+
+void IRAM_ATTR lq_commit(LineQueue_t* queue) {
+    int current = atomic_load_explicit(&queue->current, memory_order_acquire);
+
+    if (current == queue->size - 1) {
+        queue->current = 0;
+    } else {
+        atomic_fetch_add(&queue->current, 1);
+    }
+}
+
+int IRAM_ATTR lq_read(LineQueue_t* queue, uint8_t* dst) {
+    int current = atomic_load_explicit(&queue->current, memory_order_acquire);
+    int last = atomic_load_explicit(&queue->last, memory_order_acquire);
+
+    if (current == last) {
+        return -1;
+    }
+
+    memcpy(dst, queue->bufs[last], queue->element_size);
+
+    if (last == queue->size - 1) {
+        queue->last = 0;
+    } else {
+        atomic_fetch_add(&queue->last, 1);
+    }
+    return 0;
+}
+
+void IRAM_ATTR lq_reset(LineQueue_t* queue) {
+    queue->current = 0;
+    queue->last = 0;
+}

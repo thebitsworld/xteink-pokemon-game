@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Cài firmware Xteink Pokémon Game ngay từ trình duyệt: Xteink X3, X4, X4 Pro, X4 Classic và Metalio E-Ink4 Plus.">
+  <title>Nạp qua web · Xteink Pokémon Game</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <script src="assets/site.js"></script>
+  <script type="module" src="js/flasher.js"></script>
+</head>
+<body>
+<header class="site-header"><div class="inner">
+  <a class="brand" href="index.html"><img src="assets/logo.png" alt=""><span>Xteink Pokémon Game<small>Firmware cho máy đọc sách</small></span></a>
+  <nav class="nav" aria-label="Điều hướng chính">
+    <a href="index.html">Trang chủ</a><a href="install.html">Cài firmware</a><a href="flash.html">Nạp qua web</a><a href="locked.html">Máy khoá USB</a><a href="manual.html">Hướng dẫn</a><a href="fonts.html">Phông chữ</a><a href="https://github.com/thebitsworld/xteink-pokemon-game">GitHub</a>
+  </nav>
+  <div class="lang-switch" aria-label="Ngôn ngữ"><span aria-current="true">Tiếng Việt</span><a href="en/flash.html" hreflang="en" lang="en">English</a></div>
+  <button class="theme-toggle" type="button" aria-label="Bật/tắt giao diện tối">☾</button>
+</div></header>
+
+<main>
+  <p class="eyebrow">Nạp qua web</p>
+  <h1>Cài đặt ngay trên trình duyệt</h1>
+  <p class="lead">Cắm máy đọc vào máy tính này bằng cáp USB-C có truyền dữ liệu, chọn máy bên dưới rồi làm theo từng bước. Không cần cài gì lên máy tính.</p>
+
+  <div class="notice error" id="no-serial" hidden>
+    <strong>Trình duyệt này không giao tiếp được với thiết bị USB.</strong>
+    Hãy mở trang này bằng <b>Chrome</b>, <b>Edge</b> hoặc <b>Opera</b> trên máy tính Windows, macOS, Linux hoặc ChromeOS. Firefox, Safari và điện thoại không hỗ trợ Web Serial. Bạn vẫn có thể cài từ thẻ SD: xem <a href="install.html">Cài firmware</a>.
+  </div>
+
+  <section class="step-card">
+    <h2><span class="num">1</span>Máy đọc của bạn</h2>
+    <div class="choices">
+      <label class="choice"><input type="radio" name="device" value="x3-x4"><span><strong>Xteink X3 hoặc X4</strong><small>Nút bấm, ESP32-C3. Nhiều máy X3 bị khoá USB.</small></span></label>
+      <label class="choice"><input type="radio" name="device" value="x4-pro"><span><strong>Xteink X4 Pro</strong><small>Màn hình cảm ứng và đèn nền, ESP32-S3.</small></span></label>
+      <label class="choice"><input type="radio" name="device" value="x4-classic"><span><strong>Xteink X4 Classic</strong><small>Chỉ có nút bấm, ESP32-S3. Bản dựng mới, chưa được thử nhiều.</small></span></label>
+      <label class="choice"><input type="radio" name="device" value="metalio-plus"><span><strong>Metalio E-Ink4 Plus</strong><small>Cảm ứng 4,7", ESP32-S31.</small></span></label>
+    </div>
+    <p class="muted" style="margin-bottom:0">Không chắc có được không? Máy bị khoá nạp qua USB sẽ hoàn toàn không nhận firmware qua cáp: xem <a href="locked.html">Máy bị khoá USB</a>.</p>
+  </section>
+
+  <section class="step-card">
+    <h2><span class="num">2</span>Bạn muốn làm gì</h2>
+    <div class="choices" id="actions"></div>
+  </section>
+
+  <section class="step-card" id="firmware-step">
+    <h2><span class="num">3</span>Firmware</h2>
+    <div id="source-choice">
+      <div class="choices">
+        <label class="choice"><input type="radio" name="source" id="source-release" value="release"><span><strong>Bản phát hành mới nhất</strong><small id="release-note">Đang tìm bản phát hành mới nhất…</small></span></label>
+        <label class="choice"><input type="radio" name="source" id="source-files" value="files"><span><strong>Tệp của tôi</strong><small>Một tệp <code>.bin</code> tải từ <a id="releases-link" href="#">GitHub Releases</a> hoặc do bạn tự dựng.</small></span></label>
+      </div>
+      <div id="own-files" hidden>
+        <div class="file-row"><label for="file-app">Firmware (<code>.bin</code>)</label><input type="file" id="file-app" accept=".bin"></div>
+        <div class="file-row" id="file-boot-row"><label for="file-boot"><code>bootloader.bin</code></label><input type="file" id="file-boot" accept=".bin"></div>
+        <div class="file-row" id="file-table-row"><label for="file-table"><code>partitions.bin</code></label><input type="file" id="file-table" accept=".bin"></div>
+        <p class="muted">Trang kiểm tra từng tệp trước khi ghi: tệp được dựng cho chip nào, ghi tên bo mạch nào, và có vừa chỗ hay không.</p>
+      </div>
+    </div>
+    <div id="restore-input" hidden>
+      <div class="file-row"><label for="file-restore">Bản sao lưu (<code>.bin</code> 16 MB)</label><input type="file" id="file-restore" accept=".bin"></div>
+      <label class="check"><input type="checkbox" id="restore-ack"><span>Tên tệp không có địa chỉ MAC nhưng tôi chắc chắn bản sao lưu này được tạo từ <b>chính</b> máy này.</span></label>
+    </div>
+  </section>
+
+  <section class="step-card" id="backup-step">
+    <h2><span class="num">4</span>Sao lưu</h2>
+    <label class="check"><input type="checkbox" id="do-backup" checked><span><strong>Sao lưu toàn bộ flash trước</strong> (mặc định bật với Metalio Plus, tuỳ chọn với máy Xteink). Trước khi ghi bất cứ thứ gì, trang sẽ đọc bộ nhớ của máy đọc ra một tệp trên máy tính này. Việc này có thể mất tới khoảng 25 phút, và tệp có dung lượng bằng cả bộ nhớ flash (16 MB).</span></label>
+    <p class="muted" id="backup-plus-note">Trên Metalio Plus, thông số hiệu chỉnh màn hình từ nhà máy (VCOM) nằm trong chip Bluetooth chứ không nằm trong flash, nên cài từ đầu không làm mất gì máy cần. (Chip của một số máy không có bản ghi này; nếu bạn đã đo hoặc nhập giá trị trong <b>Cài đặt → Hiển thị → Hiệu chỉnh màn hình → VCOM màn hình</b>, hãy làm lại sau khi cài từ đầu.) Bản sao lưu là cách duy nhất để quay về <b>firmware gốc của Metalio</b>: Metalio không cho tải firmware này.</p>
+    <div class="notice warn" id="no-backup-ack" hidden>
+      <label class="check" style="margin:0"><input type="checkbox"><span>Tôi cài <b>không sao lưu</b>. Tôi hiểu rằng firmware đang có trên máy sẽ không thể lấy lại từ trang này, và tôi tự chịu trách nhiệm về điều đó.</span></label>
+    </div>
+  </section>
+
+  <section class="step-card">
+    <h2><span class="num">5</span>Kết nối và bắt đầu</h2>
+    <ol>
+      <li>Đánh thức máy đọc và để nó ở màn hình chính. Đừng dùng máy trong lúc đang ghi.</li>
+      <li>Cắm máy bằng cáp USB-C có truyền dữ liệu (một số cáp chỉ sạc được).</li>
+      <li>Bấm nút bên dưới và chọn máy đọc trong danh sách của trình duyệt (thường có tên <i>USB JTAG/serial debug unit</i> hoặc <i>ESP32</i>).</li>
+    </ol>
+    <div class="notice warn" id="plus-idle-note" hidden>
+      <strong>Metalio Plus: chỉ nạp khi máy đang rảnh.</strong>
+      Nếu máy khởi động lại đúng lúc đang đọc thẻ SD, thẻ có thể không phản hồi nữa cho tới khi bạn rút ra cắm lại. Hãy đưa máy về màn hình chính trước. Nếu máy vào chế độ chờ, cổng USB sẽ biến mất: đánh thức máy rồi bấm nút lần nữa.
+    </div>
+    <div class="notice warn" id="full-ack" hidden>
+      <label class="check" style="margin:0"><input type="checkbox"><span>Cài từ đầu sẽ thay firmware đang có trên máy, cả bootloader và bảng phân vùng, đồng thời xoá mật khẩu Wi-Fi và cài đặt. Sách trên thẻ SD không bị đụng tới.</span></label>
+    </div>
+    <label class="check"><input type="checkbox" id="all-ports"><span class="muted">Hiện mọi cổng serial, không chỉ cổng của Espressif</span></label>
+    <div class="buttons"><button class="btn accent" id="go" type="button" disabled>Kết nối</button></div>
+    <div class="notice" id="status" hidden></div>
+    <div class="notice warn" id="locked-hint" hidden>Máy đọc này từ chối ghi qua USB. Xem <a href="locked.html">Máy bị khoá USB</a> để cài bằng thẻ SD.</div>
+    <div id="progress" hidden>
+      <div class="progress-head"><span id="progress-label"></span><span id="progress-pct"></span></div>
+      <div class="bar"><div id="progress-bar"></div></div>
+    </div>
+    <details>
+      <summary>Nhật ký</summary>
+      <div id="log" aria-live="polite"></div>
+    </details>
+  </section>
+
+  <h2 id="trouble">Máy đọc không hiện ra</h2>
+  <ul>
+    <li><b>Đánh thức máy.</b> Máy đang ngủ thì không xuất hiện trên USB. Bấm nút nguồn, chờ màn hình chính, rồi bấm nút kết nối lần nữa.</li>
+    <li><b>Thử cáp khác và cổng USB khác</b>, cắm thẳng vào máy tính thay vì qua hub.</li>
+    <li><b>Đóng các chương trình khác</b> đang dùng cổng serial: Arduino, PlatformIO, phần mềm theo dõi cổng serial, một tab nạp firmware khác.</li>
+    <li><b>X4 Pro / X4 Classic đang ở chế độ Ổ USB</b> sẽ hiện ra như một ổ đĩa, không phải cổng serial: hãy tháo ổ (eject) trước.</li>
+    <li><b>Linux:</b> thêm tài khoản của bạn vào nhóm <code>dialout</code> (hoặc <code>uucp</code> trên Arch) rồi đăng nhập lại.</li>
+    <li><b>Máy Xteink vẫn không hiện?</b> Có thể máy bị khoá USB: trên máy bị khoá, cổng không xuất hiện, hoặc có xuất hiện nhưng trang dừng lại với thông báo bảo mật. Khi đó hãy <a href="locked.html">cài bằng thẻ SD</a>.</li>
+  </ul>
+  <h2>Sau khi cài</h2>
+  <ul>
+    <li>Chép hình ảnh Pokémon vào thẻ SD một lần: xem <a href="install.html#artwork">Cài firmware → hình ảnh Pokémon</a>.</li>
+    <li>Những lần cập nhật sau có thể làm qua Wi-Fi: <b>Cài đặt → Hệ thống → Cập nhật → Kiểm tra cập nhật</b>.</li>
+    <li>Mới dùng lần đầu? <a href="manual.html">Hướng dẫn sử dụng</a> đi qua từng màn hình.</li>
+  </ul>
+</main>
+
+<footer class="site-footer"><div class="inner">
+  <p>Dự án không chính thức do người hâm mộ làm, không liên kết với Nintendo, The Pokémon Company, Xteink hay Metalio. Bạn tự chịu rủi ro khi nạp firmware.</p>
+  <p>Trang nạp được xây dựng trên <a href="https://github.com/espressif/esptool-js">esptool-js</a> (Apache-2.0).</p>
+</div></footer>
+</body>
+</html>

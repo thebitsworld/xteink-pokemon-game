@@ -16,8 +16,8 @@ namespace {
 
 TouchActionButtons::Layout touchActionLayout(const Rect& screen, const ThemeMetrics& metrics,
                                              const uint8_t buttonCount = 2) {
-  const int totalHeight = TouchActionButtons::kDefaultHeight * buttonCount +
-                          TouchActionButtons::kDefaultGap * (buttonCount > 0 ? buttonCount - 1 : 0);
+  const int totalHeight = TouchActionButtons::defaultHeight() * buttonCount +
+                          TouchActionButtons::defaultGap() * (buttonCount > 0 ? buttonCount - 1 : 0);
   const Rect container{screen.x + metrics.contentSidePadding,
                        screen.y + screen.height - metrics.verticalSpacing - totalHeight,
                        std::max(1, screen.width - metrics.contentSidePadding * 2), totalHeight};
@@ -140,7 +140,7 @@ void NearbyBookPositionSyncActivity::loop() {
                              : touchActionLayout(screen, metrics, actionCount);
     int touchedAction = -1;
     const auto touch = mappedInput.rowTouch(
-        touchedAction, actions.buttons[0].y, TouchActionButtons::kDefaultHeight + TouchActionButtons::kDefaultGap,
+        touchedAction, actions.buttons[0].y, TouchActionButtons::defaultHeight() + TouchActionButtons::defaultGap(),
         actionCount, actions.buttons[0].x, actions.buttons[0].x + actions.buttons[0].width, actions.buttons[0].height);
     if (touch == MappedInputManager::RowTouch::Down) return;
     if (touch == MappedInputManager::RowTouch::Tap) {
@@ -743,7 +743,7 @@ void NearbyBookPositionSyncActivity::loop() {
                              : touchActionLayout(screen, metrics, actionCount);
     int touchedAction = -1;
     const auto touch = mappedInput.rowTouch(
-        touchedAction, actions.buttons[0].y, TouchActionButtons::kDefaultHeight + TouchActionButtons::kDefaultGap,
+        touchedAction, actions.buttons[0].y, TouchActionButtons::defaultHeight() + TouchActionButtons::defaultGap(),
         actionCount, actions.buttons[0].x, actions.buttons[0].x + actions.buttons[0].width, actions.buttons[0].height);
     if (touch == MappedInputManager::RowTouch::Down) return;
     if (touch == MappedInputManager::RowTouch::Tap) {

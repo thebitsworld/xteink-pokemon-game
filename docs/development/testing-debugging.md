@@ -16,18 +16,33 @@ If needed, see [Getting Started](./getting-started.md).
 ```sh
 ./bin/clang-format-fix
 pio check --fail-on-defect low --fail-on-defect medium --fail-on-defect high
-pio run -e simulator
-pio run -e default
+pio run -e pokemon-simulator-X3
+pio run -e pokemon-x3
 ```
 
-`pio run` without `-e` builds the X3/X4 and Sticky firmware targets from `platformio.ini`. Use it for a comprehensive build check, but prefer explicit environments while iterating.
+`pio run` without `-e` builds `default_envs` from `platformio.ini`: `pokemon-x3`, `pokemon-x4-pro` and `pokemon-x4-classic`. The Metalio Plus (`pokemon-metalio-plus`) needs PlatformIO Core 6.2.0 and its own core dir; see [the port notes](./metalio-e-ink4-plus.md). Prefer explicit environments while iterating, and run builds one at a time.
+
+## Host tests and simulator smoke routes
+
+```sh
+cd test && cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j8 && cd build && ctest -j8
+python3 scripts/run_simulator_smoke_test.py --no-build --env pokemon-simulator-X3 [--pokemon|--lua-apps|--home-navigation]
+python3 scripts/run_simulator_smoke_test.py --no-build --env pokemon-x4-pro-simulator [--pokemon|--lua-apps]
+```
+
+Every host test passes as of 2026-12-04 (ctest 2851/2851). The vendored SDK has its own host scripts for the
+Metalio Plus: `freeink-sdk/libs/display/EpdiyLcd/test/host/run.sh`,
+`freeink-sdk/libs/hardware/BoardConfig/test/host/run_metalio_plus.sh` and
+`freeink-sdk/libs/hardware/BoardMetalioPlus/test/host/run.sh`; all three pass. A firmware `pio run` may delete the
+simulator build dirs: rebuild a simulator before running it. After a UI change, run the smoke routes: they assert on
+activity names and focus orders.
 
 ## Flash and monitor
 
 Flash firmware:
 
 ```sh
-pio run -e default --target upload
+pio run -e pokemon-x3 --target upload
 ```
 
 Open serial monitor:
@@ -43,6 +58,13 @@ python3 -m pip install pyserial colorama matplotlib
 python3 scripts/debugging_monitor.py
 ```
 
+## Driving a reader over USB serial
+
+Test builds (`PLATFORMIO_BUILD_FLAGS=-DCROSSINK_SERIAL_INPUT=1`, X4 Pro and Metalio Plus) take keys, taps, swipes and
+screenshot requests over the serial port: `scripts/dev/serial_input.py` (one script of steps, e.g.
+`"RIGHT:900;wait:3000;tap:240,400;swipe:X1,Y1,X2,Y2;shot:name"`) and `scripts/dev/serial_drive.py` (keeps one port open and
+the log). From Git Bash set `MSYS_NO_PATHCONV=1` before passing SD paths such as `/.crosspoint/...`.
+
 ## Touch keyboard diagnostic capture
 
 On the keyboard diagnostic branch, closing a touch keyboard prints three `KBD`
@@ -56,7 +78,7 @@ text, key values, coordinates, or passwords are logged by this diagnostic.
 3. Start capture, replacing `PORT` with that port:
 
    ```sh
-   pio device monitor -e x4-pro --port PORT --baud 115200 --filter log2file
+   pio device monitor -e pokemon-x4-pro --port PORT --baud 115200 --filter log2file
    ```
 
    The monitor prints the saved log path under `logs/device-monitor-*.log`.

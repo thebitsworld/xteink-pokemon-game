@@ -186,9 +186,6 @@ enum UIIcon {
   Plugins
 };
 
-// Default theme implementation (Classic Theme)
-// Additional themes can inherit from this and override methods as needed
-
 namespace BaseMetrics {
 constexpr ThemeMetrics values = {.batteryWidth = StatusBarMetrics::batteryWidth,
                                  .batteryHeight = StatusBarMetrics::batteryHeight,
@@ -270,6 +267,8 @@ constexpr ThemeMetrics values = {.batteryWidth = StatusBarMetrics::batteryWidth,
                                  .textFieldLineEndOffset = 0};
 }
 
+// The theme layer the screens draw through (GUI.*). InkdexTheme implements the new UI's pieces; this base keeps the
+// parts shared with the reader (status bar, battery, progress, side hints, text field).
 class BaseTheme {
  public:
   virtual ~BaseTheme() = default;
@@ -281,18 +280,17 @@ class BaseTheme {
                        int fontId = SMALL_FONT_ID) const;  // Left aligned (reader mode)
   void drawBatteryRight(const GfxRenderer& renderer, Rect rect, uint16_t percentage, bool showPercentage = true,
                         bool foregroundBlack = true,
-                        int fontId = SMALL_FONT_ID) const;  // Right aligned (UI headers)
+                        int fontId = SMALL_FONT_ID) const;  // Right aligned
   virtual void fillBatteryIcon(const GfxRenderer& renderer, Rect rect, uint16_t percentage,
                                bool foregroundBlack = true) const;
   // Button hint labels use three states: non-empty labels draw an active hint,
   // an empty string clears an inactive slot, and nullptr preserves the existing
   // background without drawing or registering a target.
   virtual void drawButtonHints(GfxRenderer& renderer, const char* btn1, const char* btn2, const char* btn3,
-                               const char* btn4, bool allowInvertedText = false) const;
+                               const char* btn4, bool allowInvertedText = false) const = 0;
   virtual void drawSideButtonHints(const GfxRenderer& renderer, const char* topBtn, const char* bottomBtn) const;
-  virtual int getMenuRowHeight(const GfxRenderer& renderer) const;
-  virtual int getListRowStep(bool hasSubtitle, int rowHeightScale = 1) const;
-  virtual int getListPageItems(int contentHeight, bool hasSubtitle, int rowHeightScale = 1) const;
+  virtual int getListRowStep(bool hasSubtitle, int rowHeightScale = 1) const = 0;
+  virtual int getListPageItems(int contentHeight, bool hasSubtitle, int rowHeightScale = 1) const = 0;
   virtual void drawList(const GfxRenderer& renderer, Rect rect, int itemCount, int selectedIndex,
                         const std::function<std::string(int index)>& rowTitle,
                         const std::function<std::string(int index)>& rowSubtitle = nullptr,
@@ -300,54 +298,28 @@ class BaseTheme {
                         const std::function<std::string(int index)>& rowValue = nullptr, bool highlightValue = false,
                         const std::function<bool(int index)>& rowDimmed = nullptr,
                         const std::function<bool(int index)>& isHeader = nullptr, int rowHeightScale = 1,
-                        bool showSelection = true) const;
+                        bool showSelection = true) const = 0;
   virtual void drawHeader(const GfxRenderer& renderer, Rect rect, const char* title, const char* subtitle = nullptr,
-                          bool readerContext = false, bool showStatus = true, bool filenameTitle = false) const;
+                          bool readerContext = false, bool showStatus = true, bool filenameTitle = false) const = 0;
   virtual void drawSubHeader(const GfxRenderer& renderer, Rect rect, const char* label,
-                             const char* rightLabel = nullptr) const;
-  virtual void drawTabBar(const GfxRenderer& renderer, Rect rect, const std::vector<TabInfo>& tabs,
-                          bool selected) const;
-  virtual bool tabIndexFromPoint(const GfxRenderer& renderer, Rect rect, const std::vector<TabInfo>& tabs, int x, int y,
-                                 int& index) const;
-  virtual void drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std::vector<RecentBook>& recentBooks,
-                                   int selectorIndex, bool& coverRendered, bool& coverBufferStored,
-                                   bool& bufferRestored, const std::function<bool()>& storeCoverBuffer,
-                                   const BookReadingStats* stats = nullptr, float progressPercent = -1.0f,
-                                   const GlobalReadingStats* globalStats = nullptr,
-                                   const char* currentChapterTitle = nullptr) const;
+                             const char* rightLabel = nullptr) const = 0;
   virtual void drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount, int selectedIndex,
                               const std::function<const char*(int index)>& buttonLabel,
-                              const std::function<UIIcon(int index)>& rowIcon) const;
+                              const std::function<UIIcon(int index)>& rowIcon) const = 0;
   // With preserveBackdrop, leave the popup on the display but restore the backing
   // pixels for the next redraw. An empty rect means preservation failed and the
   // popup was skipped. Caller must own RenderLock.
-  virtual Rect drawPopup(const GfxRenderer& renderer, const char* message, bool preserveBackdrop = false) const;
-  virtual void drawOptionPopup(const GfxRenderer& renderer, const char* title, OptionLabels options, int selectedIndex,
-                               bool showConfirmationFooter = false, const char* cancelLabel = nullptr,
-                               const char* saveLabel = nullptr, bool saveFocused = false, int primaryOptionIndex = -1,
-                               const char* noteLabel = nullptr, const char* noteBody = nullptr,
-                               int firstOptionIndex = -1, const char* secondNoteLabel = nullptr,
-                               const char* secondNoteBody = nullptr) const;
+  virtual Rect drawPopup(const GfxRenderer& renderer, const char* message, bool preserveBackdrop = false) const = 0;
   virtual void fillPopupProgress(const GfxRenderer& renderer, const Rect& layout, const int progress) const;
   // title is borrowed and must stay alive for the call; pass nullptr or "" for none.
   virtual void drawReaderStatusBar(const GfxRenderer& renderer, ReaderStatusBarPosition position,
                                    const ReaderStatusBarContent& content,
                                    const ReaderStatusBarConfig* overrideConfig = nullptr) const;
-  void drawDisplayStatusBar(const GfxRenderer& renderer, int topY, const Rect* horizontalBounds = nullptr) const;
-#ifdef SIMULATOR
-  // Smoke-test hook: origin Y of the latest drawDisplayStatusBar call (-1 if none since the last take).
-  static int takeLastDisplayStatusBarOriginY();
-#endif
-  virtual void drawHelpText(const GfxRenderer& renderer, Rect rect, const char* label) const;
+  virtual void drawHelpText(const GfxRenderer& renderer, Rect rect, const char* label) const = 0;
   virtual void drawTextField(const GfxRenderer& renderer, Rect rect, const int textWidth, bool cursorMode = false,
                              int contentStartX = 0, int contentWidth = 0) const;
-  virtual bool showsFileIcons() const { return false; }
-  virtual bool usesCompactFileBrowserRows() const { return false; }
-  virtual int compactFileBrowserRowHeight(const GfxRenderer&) const { return BaseMetrics::values.listRowHeight; }
-  virtual void drawCarouselBorder(GfxRenderer& renderer, Rect coverRect, const std::vector<RecentBook>& recentBooks,
-                                  int centerIdx, bool inCarouselRow) const {}
 
-  // Shared constants and helpers for battery drawing (used by all themes)
+  // Shared constants and helpers for battery drawing
   static constexpr int batteryPercentSpacing = 4;
   static Rect buttonMenuTouchTarget(Rect rowRect, Rect menuRect, bool isLastItem, int rowSpacing);
   static void drawHintLabel(const GfxRenderer& renderer, int fontId, EpdFontFamily::Style fontStyle, const char* label,
@@ -356,4 +328,6 @@ class BaseTheme {
   static void drawBatteryOutline(const GfxRenderer& renderer, int x, int y, int battWidth, int rectHeight,
                                  bool foregroundBlack = true);
   static void drawBatteryLightningBolt(const GfxRenderer& renderer, int boltX, int boltY, bool foregroundBlack = false);
+  // xteink-pokemon: the reader status bar's (Inkdex) battery icon width for that status font.
+  static int readerBatteryIconWidth(const GfxRenderer& renderer, int fontId);
 };

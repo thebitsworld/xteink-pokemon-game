@@ -1,5 +1,15 @@
 #pragma once
 
+// Input injected from outside the reader's own keys: a Bluetooth controller, or the host over USB serial in
+// CROSSINK_SERIAL_INPUT test builds (scripts/dev/serial_input.py), on readers with no radio too.
+#ifndef CROSSINK_REMOTE_INPUT
+#if CROSSINK_BLUETOOTH || CROSSINK_SERIAL_INPUT
+#define CROSSINK_REMOTE_INPUT 1
+#else
+#define CROSSINK_REMOTE_INPUT 0
+#endif
+#endif
+
 #include <HalGPIO.h>
 
 #include <array>
@@ -266,7 +276,7 @@ class MappedInputManager {
   int getReleasedFrontButton() const;
   bool isFrontButtonPressed(uint8_t buttonIndex) const;
 
-#if CROSSINK_BLUETOOTH
+#if CROSSINK_REMOTE_INPUT
   // Buttons held on a Bluetooth controller or page turner (BluetoothInput).
   // Edges last one input frame: remoteBeginFrame() clears them before the
   // next frame's events are injected.
@@ -324,7 +334,7 @@ class MappedInputManager {
   mutable bool suppressTouchTap = false;
   mutable bool deferredHomeGesture = false;
 #endif
-#if CROSSINK_BLUETOOTH
+#if CROSSINK_REMOTE_INPUT
   mutable std::array<bool, BUTTON_COUNT> remotePressed{};
   mutable std::array<bool, BUTTON_COUNT> remoteReleased{};
   mutable std::array<bool, BUTTON_COUNT> remoteHeld{};

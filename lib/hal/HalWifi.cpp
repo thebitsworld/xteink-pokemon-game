@@ -20,7 +20,14 @@ esp_err_t stopAfterPowerFailure(const esp_err_t error) {
 
 extern "C" esp_err_t __real_esp_wifi_start();
 
+// xteink-pokemon: Settings > System > Wi-Fi off blocks every start of the radio (src/WifiControl.cpp defines it).
+extern "C" __attribute__((weak)) bool crossinkWifiAllowed() { return true; }
+
 extern "C" esp_err_t __wrap_esp_wifi_start() {
+  if (!crossinkWifiAllowed()) {
+    LOG_ERR("WIFI", "Wi-Fi is switched off in Settings");
+    return ESP_ERR_NOT_ALLOWED;
+  }
   const esp_err_t started = __real_esp_wifi_start();
   if (started != ESP_OK) return started;
 

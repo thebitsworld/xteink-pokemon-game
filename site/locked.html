@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Cài Xteink Pokémon Game lên máy đọc Xteink bị khoá nạp qua USB: cách nhận biết, và cách cài qua thẻ SD.">
+  <title>Máy bị khoá USB · Xteink Pokémon Game</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <script src="assets/site.js"></script>
+</head>
+<body>
+<header class="site-header"><div class="inner">
+  <a class="brand" href="index.html"><img src="assets/logo.png" alt=""><span>Xteink Pokémon Game<small>Firmware cho máy đọc sách</small></span></a>
+  <nav class="nav" aria-label="Điều hướng chính">
+    <a href="index.html">Trang chủ</a><a href="install.html">Cài firmware</a><a href="flash.html">Nạp qua web</a><a href="locked.html">Máy khoá USB</a><a href="manual.html">Hướng dẫn</a><a href="fonts.html">Phông chữ</a><a href="https://github.com/thebitsworld/xteink-pokemon-game">GitHub</a>
+  </nav>
+  <div class="lang-switch" aria-label="Ngôn ngữ"><span aria-current="true">Tiếng Việt</span><a href="en/locked.html" hreflang="en" lang="en">English</a></div>
+  <button class="theme-toggle" type="button" aria-label="Bật/tắt giao diện tối">☾</button>
+</div></header>
+
+<main class="doc">
+  <nav class="toc" aria-label="Trên trang này">
+    <a href="#what">"Bị khoá" nghĩa là gì</a>
+    <a href="#check">Máy của tôi có bị khoá?</a>
+    <a href="#route">Con đường cài đặt</a>
+    <a href="#unlocker">Bước 1: CrossInk hoặc CrossPoint</a>
+    <a href="#switch">Bước 2: firmware này</a>
+    <a href="#after">Sau đó</a>
+    <a href="#rules">Lưu ý cho máy bị khoá</a>
+    <a href="#help">Nếu có sự cố</a>
+  </nav>
+  <div class="doc-body">
+    <p class="eyebrow">Xteink X3 / X4 / X4 Pro</p>
+    <h1>Máy đọc bị khoá USB</h1>
+    <p class="lead">Một số máy Xteink xuất xưởng với chức năng nạp qua USB bị tắt vĩnh viễn. Chúng vẫn chạy được firmware này: lối vào là trình cập nhật có sẵn của máy, sau đó là thẻ SD.</p>
+
+    <h2 id="what">"Bị khoá" nghĩa là gì</h2>
+    <p>Chip của máy đọc có các cầu chì chỉ ghi được một lần (eFuse). Trên máy bị khoá, chúng được đặt để chip từ chối mọi lần ghi qua cáp USB (chế độ nạp qua USB bị tắt hoặc bị giới hạn). Không phần mềm nào gỡ được điều này. Máy bán qua cửa hàng bên thứ ba, và nhiều máy X3 bán tại Trung Quốc, bị ảnh hưởng; máy mua trực tiếp từ Xteink thường thì không.</p>
+    <p>Máy bị khoá vẫn nhận firmware mới từ bên trong: qua menu cập nhật của nó (bằng Wi-Fi) và, khi đã chạy một firmware như firmware này, từ thẻ SD. Đó là con đường được mô tả dưới đây.</p>
+    <p>Metalio E-Ink4 Plus không bị khoá kiểu này; hãy dùng <a href="flash.html?device=metalio-plus">trang nạp qua web</a>.</p>
+
+    <h2 id="check">Máy của tôi có bị khoá?</h2>
+    <ol class="steps">
+      <li>Bật máy, đánh thức máy và cắm cáp USB-C <b>có truyền dữ liệu</b>.</li>
+      <li>Mở <a href="flash.html">trang nạp qua web</a> bằng Chrome hoặc Edge, chọn dòng máy và bấm <b>Kết nối</b>.</li>
+      <li>Nếu máy không có trong danh sách, trước tiên hãy thử cáp khác, cổng USB khác và đóng các chương trình đang dùng cổng serial. Chỉ sau đó mới nên kết luận là máy bị khoá.</li>
+      <li>Nếu máy có trong danh sách nhưng trang dừng lại với thông báo <i>Secure Download Mode</i> hoặc <i>USB bị tắt</i>, thì máy bị khoá. Chưa có gì được ghi.</li>
+    </ol>
+
+    <h2 id="route">Con đường cài đặt</h2>
+    <div class="grid">
+      <div class="card"><span class="tag">Bước 1</span><h3>Cài CrossInk hoặc CrossPoint</h3><p>Bằng <b>Xteink Unlocker</b> của CrossPoint, công cụ đưa firmware vào trình kiểm tra cập nhật có sẵn của máy qua Wi-Fi.</p></div>
+      <div class="card"><span class="tag">Bước 2</span><h3>Chuyển sang firmware này</h3><p>Chép tệp <code>.bin</code> của firmware này vào thẻ SD và cài bằng chức năng cập nhật từ thẻ SD của firmware đó.</p></div>
+      <div class="card"><span class="tag">Từ đó trở đi</span><h3>Cập nhật qua Wi-Fi hoặc thẻ SD</h3><p>Firmware này giữ cả hai cách cập nhật, nên máy không bao giờ cần tới cáp.</p></div>
+    </div>
+    <p class="muted">Vì sao cần hai bước: Unlocker chính thức chỉ hỗ trợ CrossPoint và CrossInk, và CrossPoint cảnh báo rằng firmware khác gửi qua công cụ này có thể khiến máy bị khoá không còn đường ra. Firmware này được xây dựng trên CrossInk và cài gọn gàng từ CrossInk.</p>
+
+    <h2 id="unlocker">Bước 1: cài CrossInk hoặc CrossPoint bằng Unlocker</h2>
+    <ol class="steps">
+      <li>Trên một máy tính có Wi-Fi, mở <a href="https://crosspointreader.com/#unlock-tool">crosspointreader.com → Xteink Unlocker</a> và làm theo hướng dẫn ở đó. Công cụ chạy một điểm phát Wi-Fi nhỏ và một máy chủ cập nhật trên máy tính; máy đọc, vẫn đang chạy firmware của Xteink, kết nối vào điểm phát đó và nhận firmware như một bản cập nhật chính thức.</li>
+      <li>Chọn <b>CrossInk</b> (gần firmware này nhất) hoặc <b>CrossPoint</b>. Đừng chọn thứ gì khác cho máy bị khoá.</li>
+      <li>Chờ máy khởi động lại vào CrossInk hoặc CrossPoint.</li>
+    </ol>
+    <details>
+      <summary>Unlocker không kết nối được với máy đọc</summary>
+      <ul>
+        <li>Điểm phát phải là 2,4 GHz với WPA2 (máy đọc không vào được mạng 5 GHz hay mạng chỉ dùng WPA3).</li>
+        <li>Trên Windows, hãy chạy Unlocker với quyền quản trị (administrator); VPN hoặc tường lửa quá chặt có thể chặn máy đọc kết nối tới.</li>
+        <li>Người dùng cho biết dịch vụ Internet Connection Sharing của Windows có thể chiếm mất cổng mà Unlocker cần. Nếu công cụ báo lỗi cổng (port) hoặc socket, hãy xem <a href="https://github.com/crosspoint-reader/crosspoint-reader/issues?q=unlocker">trang báo lỗi của CrossPoint</a>: Unlocker là công cụ của họ, và họ hỗ trợ nó.</li>
+      </ul>
+    </details>
+
+    <h2 id="switch">Bước 2: chuyển sang firmware này bằng thẻ SD</h2>
+    <ol class="steps">
+      <li>Tải firmware cho dòng máy của bạn ở mục <a href="install.html#downloads">Tải về</a>: X3 và X4 dùng chung một tệp, X4 Pro và X4 Classic mỗi máy một tệp riêng.</li>
+      <li>Chép tệp <code>.bin</code> vào <b>thư mục gốc</b> của thẻ SD trong máy (tắt máy rồi dùng đầu đọc thẻ, hoặc dùng <b>Chuyển tệp</b> của CrossInk từ trình duyệt). Không định dạng thẻ và không xoá thư mục nào.</li>
+      <li>Trên máy đọc, mở <b>Cài đặt → Hệ thống → Cập nhật chương trình cơ sở thẻ SD</b>, chọn tệp và xác nhận. Trình cập nhật kiểm tra tệp có khớp với chip hay không trước khi ghi.</li>
+      <li>Máy khởi động lại vào firmware này. Chép <a href="install.html#artwork">hình ảnh Pokémon</a> vào thẻ.</li>
+    </ol>
+    <p class="muted">Nếu bạn đi từ CrossPoint: cập nhật từ thẻ SD của CrossPoint về cơ bản hoạt động giống vậy; nếu menu của nó khác, hãy cài CrossInk từ thẻ SD trước, rồi mới cài firmware này.</p>
+
+    <h2 id="after">Sau đó</h2>
+    <ul>
+      <li>Cập nhật: <b>Cài đặt → Hệ thống → Cập nhật → Kiểm tra cập nhật</b> qua Wi-Fi, hoặc bằng thẻ SD như ở bước 2 (trong firmware này mục đó nằm ở <b>Cài đặt → Hệ thống → Cập nhật</b>).</li>
+      <li>Sách, tiến độ đọc và save Pokémon của bạn được giữ nguyên qua mọi lần cập nhật.</li>
+    </ul>
+
+    <h2 id="rules">Lưu ý cho máy bị khoá</h2>
+    <div class="notice warn">
+      <strong>Cáp USB sẽ không bao giờ cứu được máy bị khoá.</strong>
+      <ul style="margin:6px 0 0">
+        <li>Chỉ cài firmware có sẵn chức năng cập nhật qua thẻ SD hoặc Wi-Fi. Firmware không có chức năng đó sẽ khiến máy kẹt lại với nó mãi mãi.</li>
+        <li>Không bao giờ rút pin hay ngắt nguồn khi đang cập nhật; hãy để máy tự khởi động lại.</li>
+        <li>Chỉ giữ đúng một tệp firmware <code>.bin</code> trên thẻ: tệp bạn định cài.</li>
+        <li>Tệp cho X3/X4 và cho X4 Pro/X4 Classic khác chip nên sẽ bị từ chối, nhưng X4 Pro và X4 Classic dùng chung chip: hãy chọn cẩn thận giữa hai máy này.</li>
+      </ul>
+    </div>
+
+    <h2 id="help">Nếu có sự cố</h2>
+    <ul>
+      <li><b>Máy treo hoặc khởi động lại liên tục sau khi cập nhật:</b> bấm rồi thả nút <b>Reset</b> (trong lỗ nhỏ), sau đó giữ nút <b>nguồn</b> vài giây. Nếu máy vẫn lặp lại, hãy chờ một phút: sau vài lần khởi động hỏng, máy có thể tự quay về phiên bản đã chạy trước đó.</li>
+      <li><b>"Firmware dành cho thiết bị khác":</b> tệp dành cho loại chip kia. Chưa có gì được ghi; hãy tải đúng tệp.</li>
+      <li><b>Vẫn không được:</b> <a href="https://github.com/thebitsworld/xteink-pokemon-game/issues">tạo một issue</a> ghi rõ dòng máy, nơi mua và những gì màn hình hiển thị. Tệp <code>crash_report.txt</code> ở thư mục gốc của thẻ sẽ rất có ích.</li>
+    </ul>
+  </div>
+</main>
+
+<footer class="site-footer"><div class="inner">
+  <p>Xteink Unlocker là công cụ của CrossPoint Reader, không thuộc dự án này. Dự án không chính thức do người hâm mộ làm, không liên kết với Xteink. Bạn tự chịu rủi ro khi nạp firmware.</p>
+  <p><a href="https://github.com/thebitsworld/xteink-pokemon-game">Mã nguồn trên GitHub</a></p>
+</div></footer>
+</body>
+</html>

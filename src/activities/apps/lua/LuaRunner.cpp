@@ -22,6 +22,7 @@
 #include "MappedInputManager.h"
 #include "Memory.h"
 #include "activities/apps/GuideViewerActivity.h"
+#include "components/InkTheme.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 
@@ -724,34 +725,53 @@ static inline int getOptInt(lua_State* L, int idx, int def) {
   return static_cast<int>(std::round(luaL_optnumber(L, idx, def)));
 }
 
+// Apps lay out in X3/X4 pixels (a 34 px ui12 line). The Metalio Plus registers larger fonts under the UI ids, so
+// there an app gets 1-bit faces at the X3/X4 sizes instead: its boxes and text keep their proportions.
+#if CROSSINK_INK_LARGE_FONTS
+constexpr int LUA_SMALL_FONT_ID = INK_UI_8_FONT_ID;
+constexpr int LUA_UI_10_FONT_ID = INK_UI_10_FONT_ID;
+constexpr int LUA_UI_12_FONT_ID = INK_UI_12_FONT_ID;
+// The Plus has no 10/12 pt reading faces (all_faces.h): "noto10"/"noto12" take the same 1-bit faces.
+constexpr int LUA_NOTO_10_FONT_ID = INK_UI_10_FONT_ID;
+constexpr int LUA_NOTO_12_FONT_ID = INK_UI_12_FONT_ID;
+#else
+constexpr int LUA_SMALL_FONT_ID = SMALL_FONT_ID;
+constexpr int LUA_UI_10_FONT_ID = UI_10_FONT_ID;
+constexpr int LUA_UI_12_FONT_ID = UI_12_FONT_ID;
+constexpr int LUA_NOTO_10_FONT_ID = NOTOSANS_10_FONT_ID;
+constexpr int LUA_NOTO_12_FONT_ID = NOTOSANS_12_FONT_ID;
+#endif
+
 static int resolveFont(lua_State* L, int idx) {
   if (lua_type(L, idx) == LUA_TSTRING) {
     const char* str = lua_tostring(L, idx);
-    if (strcmp(str, "small") == 0 || strcmp(str, "small_font") == 0 || strcmp(str, "8") == 0) return SMALL_FONT_ID;
-    if (strcmp(str, "ui10") == 0 || strcmp(str, "ui_10") == 0 || strcmp(str, "10") == 0) return UI_10_FONT_ID;
-    if (strcmp(str, "ui12") == 0 || strcmp(str, "ui_12") == 0 || strcmp(str, "12") == 0) return UI_12_FONT_ID;
-    if (strcmp(str, "lexend10") == 0 || strcmp(str, "lexend_10") == 0) return LEXENDDECA_10_FONT_ID;
-    if (strcmp(str, "lexend12") == 0 || strcmp(str, "lexend_12") == 0) return LEXENDDECA_12_FONT_ID;
-    if (strcmp(str, "lexend14") == 0 || strcmp(str, "lexend_14") == 0 || strcmp(str, "14") == 0)
-      return LEXENDDECA_14_FONT_ID;
-    if (strcmp(str, "lexend16") == 0 || strcmp(str, "lexend_16") == 0 || strcmp(str, "16") == 0)
-      return LEXENDDECA_16_FONT_ID;
-    if (strcmp(str, "bitter10") == 0 || strcmp(str, "bitter_10") == 0) return LEXENDDECA_10_FONT_ID;  // Bitter is not built into this firmware
-    if (strcmp(str, "bitter12") == 0 || strcmp(str, "bitter_12") == 0) return LEXENDDECA_12_FONT_ID;  // Bitter is not built into this firmware
-    if (strcmp(str, "bitter14") == 0 || strcmp(str, "bitter_14") == 0) return LEXENDDECA_14_FONT_ID;  // Bitter is not built into this firmware
-    if (strcmp(str, "bitter16") == 0 || strcmp(str, "bitter_16") == 0) return LEXENDDECA_16_FONT_ID;  // Bitter is not built into this firmware
+    if (strcmp(str, "small") == 0 || strcmp(str, "small_font") == 0 || strcmp(str, "8") == 0) return LUA_SMALL_FONT_ID;
+    if (strcmp(str, "ui10") == 0 || strcmp(str, "ui_10") == 0 || strcmp(str, "10") == 0) return LUA_UI_10_FONT_ID;
+    if (strcmp(str, "ui12") == 0 || strcmp(str, "ui_12") == 0 || strcmp(str, "12") == 0) return LUA_UI_12_FONT_ID;
+    if (strcmp(str, "noto10") == 0 || strcmp(str, "lexend10") == 0 || strcmp(str, "lexend_10") == 0) return LUA_NOTO_10_FONT_ID;
+    if (strcmp(str, "noto12") == 0 || strcmp(str, "lexend12") == 0 || strcmp(str, "lexend_12") == 0) return LUA_NOTO_12_FONT_ID;
+    if (strcmp(str, "noto14") == 0 || strcmp(str, "lexend14") == 0 || strcmp(str, "lexend_14") == 0 ||
+        strcmp(str, "14") == 0)
+      return NOTOSANS_14_FONT_ID;
+    if (strcmp(str, "noto16") == 0 || strcmp(str, "lexend16") == 0 || strcmp(str, "lexend_16") == 0 ||
+        strcmp(str, "16") == 0)
+      return NOTOSANS_16_FONT_ID;
+    if (strcmp(str, "bitter10") == 0 || strcmp(str, "bitter_10") == 0) return LUA_NOTO_10_FONT_ID;  // Bitter is not built into this firmware
+    if (strcmp(str, "bitter12") == 0 || strcmp(str, "bitter_12") == 0) return LUA_NOTO_12_FONT_ID;  // Bitter is not built into this firmware
+    if (strcmp(str, "bitter14") == 0 || strcmp(str, "bitter_14") == 0) return NOTOSANS_14_FONT_ID;  // Bitter is not built into this firmware
+    if (strcmp(str, "bitter16") == 0 || strcmp(str, "bitter_16") == 0) return NOTOSANS_16_FONT_ID;  // Bitter is not built into this firmware
     if (strcmp(str, "reader") == 0) return SETTINGS.getBuiltInReaderFontId();
   }
   // Large text (0 or 18 and up) is the biggest built-in font. It used to be
   // the reader's font, but an SD-card reader font only has its glyphs loaded
   // in the reader, so apps drew "?" for every character.
   int size = getOptInt(L, idx, 10);
-  if (size == 0 || size >= 18) return LEXENDDECA_16_FONT_ID;
-  if (size <= 8) return SMALL_FONT_ID;
-  if (size <= 10) return UI_10_FONT_ID;
-  if (size <= 12) return UI_12_FONT_ID;
-  if (size <= 14) return LEXENDDECA_14_FONT_ID;
-  return LEXENDDECA_16_FONT_ID;
+  if (size == 0 || size >= 18) return NOTOSANS_16_FONT_ID;
+  if (size <= 8) return LUA_SMALL_FONT_ID;
+  if (size <= 10) return LUA_UI_10_FONT_ID;
+  if (size <= 12) return LUA_UI_12_FONT_ID;
+  if (size <= 14) return NOTOSANS_14_FONT_ID;
+  return NOTOSANS_16_FONT_ID;
 }
 
 static EpdFontFamily::Style resolveStyle(lua_State* L, int idx) {
@@ -1241,6 +1261,19 @@ int LuaRunner::l_getMetrics(lua_State* L) {
   lua_setfield(L, -2, "button_hints_height");
   lua_pushinteger(L, m.contentSidePadding);
   lua_setfield(L, -2, "content_side_padding");
+  // xteink-pokemon: the part of the panel the reader's bezel leaves visible (Settings > Display > Screen Calibration);
+  // apps that draw to the edges keep inside it. Older firmware has no safe_* fields: the whole screen.
+  if (s_activeRunner) {
+    const Rect safe = UITheme::getInstance().getScreenSafeArea(s_activeRunner->renderer_, false, false);
+    lua_pushinteger(L, safe.x);
+    lua_setfield(L, -2, "safe_x");
+    lua_pushinteger(L, safe.y);
+    lua_setfield(L, -2, "safe_y");
+    lua_pushinteger(L, safe.width);
+    lua_setfield(L, -2, "safe_w");
+    lua_pushinteger(L, safe.height);
+    lua_setfield(L, -2, "safe_h");
+  }
   return 1;
 }
 

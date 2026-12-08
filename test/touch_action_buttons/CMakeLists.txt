@@ -7,6 +7,7 @@ target_include_directories(TouchActionButtonsTest PRIVATE
   ${REPO_ROOT}/src/components
   ${REPO_ROOT}/lib/EpdFont
   ${REPO_ROOT}/src
+  ${REPO_ROOT}/lib/InkUi
 )
 target_link_libraries(TouchActionButtonsTest PRIVATE crosspoint_test_common GTest::gtest_main)
 gtest_discover_tests(TouchActionButtonsTest)

@@ -29,6 +29,9 @@ class Pomodoro {
   void skip(uint32_t nowSec);
   // Back to Idle at round 1; today's totals stay.
   void reset();
+  // The focus round's length for the rounds started from now on (1..180 min; the voice assistant's pomodoro tool).
+  void setFocusMinutes(uint16_t minutes);
+  uint16_t focusMinutes() const { return cfg.focusMin; }
   // Call often: moves to the next phase when the current one is over.
   Event update(uint32_t nowSec);
 
@@ -63,6 +66,9 @@ class Pomodoro {
   void finishPhase(uint32_t nowSec, bool completed);
 };
 
-const char* pomodoroPhaseLabel(Pomodoro::Phase phase);  // "Tập trung", "Nghỉ ngắn", ...
+const char* pomodoroPhaseLabel(Pomodoro::Phase phase);  // "Focus", "Short break", ...
+
+// The one timer Desk's Pomodoro page and the voice assistant share: it keeps running when Desk closes.
+Pomodoro& sharedPomodoro();
 
 }  // namespace desk

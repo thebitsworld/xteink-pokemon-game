@@ -11,12 +11,9 @@
 #include "components/themes/BaseTheme.h"
 
 class UITheme {
-  // Static instance
-  static UITheme instance;
-
  public:
   UITheme();
-  static UITheme& getInstance() { return instance; }
+  static UITheme& getInstance();
 
   const ThemeMetrics& getMetrics() const;
   const BaseTheme& getTheme() const { return *currentTheme; }
@@ -36,9 +33,8 @@ class UITheme {
                                              const char* text, int maxLines, bool black = true,
                                              EpdFontFamily::Style style = EpdFontFamily::REGULAR, int lineSpacing = 0);
   void reload();
-  void setTheme(CrossPointSettings::UI_THEME type);
-  static bool supportsCoverGrid();
-  static bool hasCoverGridHome();
+  // The new UI's sizes for this device, from inkTheme() once it has built them (InkdexTheme::metricsFor).
+  void useInkMetrics(const ThemeMetrics& metrics);
   static int getNumberOfItemsPerPage(const GfxRenderer& renderer, bool hasHeader, bool hasTabBar, bool hasButtonHints,
                                      bool hasSubtitle, int extraReservedHeight = 0);
   // Returns the cache path for a generated thumbnail using the default 3:5
@@ -83,6 +79,8 @@ class UITheme {
   void rebuildMetricVariants();
   const ThemeMetrics* currentMetrics;
   std::unique_ptr<BaseTheme> currentTheme;
+  ThemeMetrics inkMetrics{};
+  bool inkMetricsReady = false;
 };
 
 // Helper macro to access current theme

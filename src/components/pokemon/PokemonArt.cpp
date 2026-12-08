@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "PokemonArtPath.h"
+#include "components/InkTheme.h"
 #include "fontIds.h"
 
 namespace pokemon {
@@ -21,6 +22,39 @@ void drawFallback(const GfxRenderer& renderer, const Rect bounds) {
   const int height = renderer.getLineHeight(UI_12_FONT_ID);
   renderer.drawText(UI_12_FONT_ID, bounds.x + (bounds.width - width) / 2, bounds.y + (bounds.height - height) / 2,
                     mark);
+}
+
+// GfxRenderer only shrinks. Small art (trainer and item icons, badges: 32-ish px) in a box at least twice its size
+// (the Plus's lists; the X3/X4 keep their tuned look) is drawn here at a whole multiple, pixel for pixel, centred like drawBitmap would: black and
+// dark grey as black, light grey as a 50% checkerboard. Returns false to leave the art to drawBitmap.
+bool drawUpscaled(const GfxRenderer& renderer, Bitmap& bitmap, const Rect bounds) {
+  const int w = bitmap.getWidth();
+  const int h = bitmap.getHeight();
+  if (inkUiTheme().ppi < 280 || w <= 0 || h <= 0 || w > 128 || h > 128) return false;
+  const int k = std::min(bounds.width / w, bounds.height / h);
+  if (k < 2) return false;
+  const int left = bounds.x + (bounds.width - w * k) / 2;
+  const int top = bounds.y + (bounds.height - h * k) / 2;
+  std::vector<uint8_t> outputRow(static_cast<size_t>((w + 3) / 4));
+  std::vector<uint8_t> rowBytes(static_cast<size_t>(bitmap.getRowBytes()));
+  for (int bmpY = 0; bmpY < h; ++bmpY) {
+    if (bitmap.readNextRow(outputRow.data(), rowBytes.data()) != BmpReaderError::Ok) break;
+    const int sourceY = bitmap.isTopDown() ? bmpY : h - 1 - bmpY;
+    for (int bmpX = 0; bmpX < w; ++bmpX) {
+      const uint8_t value = outputRow[bmpX / 4] >> (6 - ((bmpX * 2) % 8)) & 0x3;
+      if (value >= 3) continue;
+      const int x0 = left + bmpX * k;
+      const int y0 = top + sourceY * k;
+      if (value <= 1) {
+        renderer.fillRect(x0, y0, k, k, true);
+        continue;
+      }
+      for (int dy = 0; dy < k; ++dy)
+        for (int dx = 0; dx < k; ++dx)
+          if (((x0 + dx) + (y0 + dy)) % 2 == 0) renderer.drawPixel(x0 + dx, y0 + dy, true);
+    }
+  }
+  return true;
 }
 
 bool drawPath(const GfxRenderer& renderer, const char* path, const Rect bounds, const bool fallback) {
@@ -40,7 +74,9 @@ bool drawPath(const GfxRenderer& renderer, const char* path, const Rect bounds, 
     return false;
   }
 
-  renderer.drawBitmap(bitmap, bounds.x, bounds.y, bounds.width, bounds.height, 0.0f, 0.0f);
+  if (!drawUpscaled(renderer, bitmap, bounds)) {
+    renderer.drawBitmap(bitmap, bounds.x, bounds.y, bounds.width, bounds.height, 0.0f, 0.0f);
+  }
   file.close();
   return true;
 }
@@ -59,12 +95,6 @@ bool drawPokemonSpeciesBackArt(const GfxRenderer& renderer, const uint16_t speci
   return drawPath(renderer, pokemonSpeciesBackArtPath(speciesId, path, sizeof(path)), bounds, fallback);
 }
 
-bool drawPokemonPokedexArt(const GfxRenderer& renderer, const uint16_t speciesId, const bool landscape,
-                           const Rect bounds, const bool fallback) {
-  char path[64]{};
-  return drawPath(renderer, pokemonPokedexArtPath(speciesId, landscape, path, sizeof(path)), bounds, fallback);
-}
-
 bool drawPokemonItemArt(const GfxRenderer& renderer, const EvolutionItem item, const bool hero, const Rect bounds,
                         const bool fallback) {
   char path[80]{};
@@ -77,12 +107,6 @@ bool drawPokemonBagItemArt(const GfxRenderer& renderer, const uint8_t itemId, co
                           const bool fallback) {
   char path[64]{};
   return drawPath(renderer, pokemonBagItemArtPath(itemId, path, sizeof(path)), bounds, fallback);
-}
-
-bool drawPokemonBadgeArt(const GfxRenderer& renderer, const uint8_t gymIndex, const Rect bounds,
-                         const bool fallback) {
-  char path[64]{};
-  return drawPath(renderer, pokemonBadgeArtPath(gymIndex, path, sizeof(path)), bounds, fallback);
 }
 
 bool drawPokemonTrainerArt(const GfxRenderer& renderer, const uint8_t gymIndex, const Rect bounds,

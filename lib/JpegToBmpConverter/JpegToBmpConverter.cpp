@@ -13,6 +13,10 @@
 #include <cstdio>
 #include <cstring>
 
+#if CROSSINK_PROGRESSIVE_JPEG
+#include <ProgressiveJpeg.h>
+#endif
+
 #include "BitmapHelpers.h"
 
 // ============================================================================
@@ -526,9 +530,19 @@ static void processSourceRow(BmpConvertCtx* ctx, const uint8_t* srcRow, int y) {
 // in left-to-right, top-to-bottom order (baseline JPEG).
 // Accumulates columns into mcuBuf; once the last column arrives (completing the MCU
 // row), applies scaling + dithering and writes packed BMP rows to bmpOut.
+bool (*s_cancelCheck)(void*) = nullptr;
+void* s_cancelContext = nullptr;
+bool s_cancelled = false;
+uint16_t s_cancelPoll = 0;
+
 int bmpDrawCallback(JPEGDRAW* pDraw) {
   auto* ctx = reinterpret_cast<BmpConvertCtx*>(pDraw->pUser);
   if (!ctx || ctx->error) return 0;
+  if (s_cancelCheck && (++s_cancelPoll & 7) == 0 && s_cancelCheck(s_cancelContext)) {
+    s_cancelled = true;
+    ctx->error = true;
+    return 0;
+  }
 
   const uint8_t* pixels = reinterpret_cast<uint8_t*>(pDraw->pPixels);
   const int stride = pDraw->iWidth;
@@ -724,6 +738,54 @@ bool initializeOutput(BmpConvertCtx& ctx, Arena& scratchArena, Print& bmpOut, in
   return true;
 }
 
+#if CROSSINK_PROGRESSIVE_JPEG
+// Progressive JPEGs at full resolution (freeink-sdk ProgressiveJpeg) on readers with PSRAM, instead of
+// JPEGDEC's 1/8-scale DC image blown up: the decoder keeps every luma coefficient (about 2 bytes a
+// pixel) in PSRAM until the last scan, so it runs only when PSRAM has a block that size plus a margin.
+constexpr size_t PROGRESSIVE_MAX_STORE_BYTES = 4u * 1024u * 1024u;
+constexpr size_t PROGRESSIVE_PSRAM_MARGIN_BYTES = 512u * 1024u;
+
+int32_t progressiveRead(void* context, uint8_t* dst, uint32_t n) {
+  const int got = static_cast<FsFile*>(context)->read(dst, n);
+  return got < 0 ? -1 : got;
+}
+
+bool progressiveRow(void* user, uint16_t y, const uint8_t* row, uint16_t /*width*/) {
+  auto* ctx = static_cast<BmpConvertCtx*>(user);
+  if (ctx->error || (ctx->second && ctx->second->error)) return false;
+  if (s_cancelCheck && (++s_cancelPoll & 63) == 0 && s_cancelCheck(s_cancelContext)) {
+    s_cancelled = true;
+    ctx->error = true;
+    return false;
+  }
+  processSourceRow(ctx, row, y);
+  if (ctx->second) processSourceRow(ctx->second, row, y);
+  return !ctx->error && (!ctx->second || !ctx->second->error);
+}
+
+// Starts the full decoder on the file (rewound for the decode). False, with nothing written, when
+// PSRAM is short or the decoder cannot take this image; the caller then keeps the 1/8 path.
+bool beginProgressiveFull(freeink::ProgressiveJpeg& decoder, FsFile& file, int srcWidth, int srcHeight) {
+  const size_t storeBytes =
+      freeink::ProgressiveJpeg::storeBytes(static_cast<uint16_t>(srcWidth), static_cast<uint16_t>(srcHeight));
+  const auto psram = byteHeapSnapshot(MemoryPool::Psram);
+  if (storeBytes == 0 || storeBytes > PROGRESSIVE_MAX_STORE_BYTES ||
+      psram.largest < storeBytes + PROGRESSIVE_PSRAM_MARGIN_BYTES) {
+    LOG_DBG("JPG", "Progressive full decode skipped: store=%u psram largest=%u", static_cast<unsigned>(storeBytes),
+            static_cast<unsigned>(psram.largest));
+    return false;
+  }
+  if (!file.seek(0)) return false;
+  const auto status = decoder.begin(&progressiveRead, &file);
+  if (status != freeink::ProgressiveJpeg::Status::Ok || decoder.width() != srcWidth ||
+      decoder.height() != srcHeight || !file.seek(0)) {
+    LOG_DBG("JPG", "Progressive full decode unavailable (status=%d)", static_cast<int>(status));
+    return false;
+  }
+  return true;
+}
+#endif
+
 bool finishOutput(BmpConvertCtx& ctx) {
   if (ctx.smoothUpscale && !ctx.error) finishSmoothUpscale(&ctx);
   if (ctx.error || ctx.currentOutY != ctx.outHeight) {
@@ -735,6 +797,14 @@ bool finishOutput(BmpConvertCtx& ctx) {
 }  // namespace
 
 // Internal implementation with configurable target size and bit depth
+void JpegToBmpConverter::setCancelCheck(bool (*check)(void* context), void* context) {
+  s_cancelCheck = check;
+  s_cancelContext = context;
+  s_cancelPoll = 0;
+}
+
+bool JpegToBmpConverter::wasCancelled() { return s_cancelled; }
+
 bool JpegToBmpConverter::jpegFileToBmpStreamInternal(FsFile& jpegFile, Print& bmpOut, int targetWidth, int targetHeight,
                                                      bool oneBit, bool crop, bool adaptiveContain,
                                                      ImageToneProfile toneProfile, const JpegThumbnailTarget* second) {
@@ -743,6 +813,7 @@ bool JpegToBmpConverter::jpegFileToBmpStreamInternal(FsFile& jpegFile, Print& bm
     return false;
   }
 
+  s_cancelled = false;
   // Progressive JPEGs (SOF2) must use JPEG_SCALE_EIGHTH — the only mode safe with the MCU_SKIP patch.
   // The 1/8-scale output is then passed through the custom scaler to reach the target dimensions.
   const bool progressive = isProgressiveJpeg(jpegFile);
@@ -775,9 +846,67 @@ bool JpegToBmpConverter::jpegFileToBmpStreamInternal(FsFile& jpegFile, Print& bm
     return false;
   }
 
-  const int effectiveSrcW = progressive ? (srcWidth + 7) / 8 : srcWidth;
-  const int effectiveSrcH = progressive ? (srcHeight + 7) / 8 : srcHeight;
-  const int decodeFlags = progressive ? JPEG_SCALE_EIGHTH : 0;
+  // Baseline JPEGs decode at the largest 1/2, 1/4 or 1/8 scale that still covers every requested box (both of a
+  // thumbnail pair): a 536x800 cover for a 195x292 cell decodes at 268x400 with the same result after the scaler,
+  // and the MCU row buffer shrinks with it.
+  int scaleShift = progressive ? 3 : 0;
+  const int needW = std::max(targetWidth, second ? second->width : 0);
+  const int needH = std::max(targetHeight, second ? second->height : 0);
+
+#if CROSSINK_PROGRESSIVE_JPEG
+  // A progressive picture wanted larger than its 1/8 DC image: decode it whole when PSRAM allows.
+  std::unique_ptr<freeink::ProgressiveJpeg> fullDecoder;
+  if (progressive && (targetWidth <= 0 || targetHeight <= 0 || needW > (srcWidth + 7) / 8 ||
+                      needH > (srcHeight + 7) / 8)) {
+    fullDecoder = makeUniqueNoThrow<freeink::ProgressiveJpeg>();
+    if (fullDecoder && !beginProgressiveFull(*fullDecoder, jpegFile, srcWidth, srcHeight)) fullDecoder.reset();
+  }
+  if (fullDecoder) {
+    Arena scratch;
+    BmpConvertCtx ctx{};
+    if (!initializeOutput(ctx, scratch, bmpOut, targetWidth, targetHeight, srcWidth, srcHeight, false, oneBit, crop,
+                          adaptiveContain, toneProfile, false))
+      return false;
+    struct SecondOutput {
+      Arena scratch;
+      BmpConvertCtx ctx{};
+    };
+    std::unique_ptr<SecondOutput> other;
+    if (second) {
+      other = makeUniqueNoThrow<SecondOutput>();
+      if (!other || !initializeOutput(other->ctx, other->scratch, second->output, second->width, second->height,
+                                      srcWidth, srcHeight, false, true, true, false, toneProfile, false))
+        return false;
+      ctx.second = &other->ctx;
+    }
+    const uint32_t started = millis();
+    const auto status = fullDecoder->decode(&progressiveRead, &jpegFile, &progressiveRow, &ctx);
+    LOG_DBG("JPG", "Progressive full decode: %dx%d status=%d time=%ums", srcWidth, srcHeight,
+            static_cast<int>(status), static_cast<unsigned>(millis() - started));
+    if (s_cancelled) return false;
+    if (status != freeink::ProgressiveJpeg::Status::Ok) {
+      LOG_ERR("JPG", "Progressive JPEG full decode failed (status=%d, %dx%d)", static_cast<int>(status), srcWidth,
+              srcHeight);
+      return false;
+    }
+    return finishOutput(ctx) && (!other || finishOutput(other->ctx));
+  }
+#endif
+  if (!progressive && targetWidth > 0 && targetHeight > 0) {
+    while (scaleShift < 3) {
+      const int next = scaleShift + 1;
+      if (((srcWidth + (1 << next) - 1) >> next) < needW || ((srcHeight + (1 << next) - 1) >> next) < needH) break;
+      scaleShift = next;
+    }
+  }
+  const int effectiveSrcW = (srcWidth + (1 << scaleShift) - 1) >> scaleShift;
+  const int effectiveSrcH = (srcHeight + (1 << scaleShift) - 1) >> scaleShift;
+  static constexpr int SCALE_FLAGS[] = {0, JPEG_SCALE_HALF, JPEG_SCALE_QUARTER, JPEG_SCALE_EIGHTH};
+  const int decodeFlags = SCALE_FLAGS[scaleShift];
+  if (scaleShift > 0 && !progressive) {
+    LOG_DBG("JPG", "Scaled decode 1/%d: %dx%d -> %dx%d", 1 << scaleShift, srcWidth, srcHeight, effectiveSrcW,
+            effectiveSrcH);
+  }
 
   Arena scratch;
   BmpConvertCtx ctx{};
@@ -808,6 +937,10 @@ bool JpegToBmpConverter::jpegFileToBmpStreamInternal(FsFile& jpegFile, Print& bm
 
   rc = jpeg->decode(0, 0, decodeFlags);
 
+  if (s_cancelled) {
+    LOG_DBG("JPG", "JPEG decode stopped for input");
+    return false;
+  }
   if (rc != 1) {
     // Include the image shape so a one-off decode failure can be triaged from
     // serial without pulling the file: progressive vs baseline distinguishes a

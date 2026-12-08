@@ -5,13 +5,13 @@ nav_order: 7
 
 # Reading Stats Sync
 
-CrossInk can share reading progress, reading stats, and clippings through a
+Inkdex can share reading progress, reading stats, and clippings through a
 sync server. You can also share all-time reading totals directly between two
-nearby CrossInk readers, without an account.
+nearby Inkdex readers, without an account.
 
 ## Server Sync Settings
 
-1. Open **Settings > System > Sync Server**.
+1. Open **Settings > Connections > Sync Server**.
 2. Enter your **Username** and **Password**. Choose **Sign Up** if you need an
    account, or **Authenticate** to check an existing one.
 3. Use the same server, account, and **Document Matching** choice on each reader.
@@ -20,7 +20,7 @@ nearby CrossInk readers, without an account.
 
 The default is CrossPoint Sync (`https://sync.crosspointreader.com`). You can
 change **Sync Server URL** to use another server. For setup choices, see the
-[User Guide](./user-guide.md#367-sync-server-quick-setup).
+[User Guide](./user-guide.md#369-sync-server-quick-setup).
 
 Progress can sync with a KOReader-compatible server. Reading stats and clippings
 need CrossPoint Sync support. If the settings show **Requires CrossPoint Sync**,
@@ -34,9 +34,9 @@ and filename are shared with the server.
 
 | Action | Where to find it | What it shares |
 | --- | --- | --- |
-| **Sync Book** | Reader Menu, frontlight panel where available, or a book's menu in Library / Browse Files | That book's progress, plus enabled stats and clippings |
-| **Sync Folder** | Touch and hold a folder in Browse Files, or highlight it and hold Confirm | Books in that folder and its subfolders |
-| **Sync Books** | Home > File Transfer > Sync Server | Books across the SD card |
+| **Sync Book** | Reader Menu, frontlight panel where available, or a book's menu in Library / Folders | That book's progress, plus enabled stats and clippings |
+| **Sync Folder** | Touch and hold a folder in Library > More > Folders, or highlight it and hold Confirm | Books in that folder and its subfolders |
+| **Sync Books** | Library > More > File Transfer > Sync Server | Books across the SD card |
 | **Sync Reading Stats** | File Transfer > Sync Server, or the upload control on Reading Stats > This Device | Overall totals and saved book stats |
 | **Sync Clippings** | File Transfer > Sync Server | Saved clippings |
 
@@ -54,7 +54,7 @@ may have its own background behavior; see [Plugins](./sd-plugins.md).
 ## Sync Books
 
 Choose **File Transfer > Sync Server > Sync Books**, confirm, and connect to
-Wi-Fi if asked. CrossInk checks the SD card directly, so you do not need to
+Wi-Fi if asked. Inkdex checks the SD card directly, so you do not need to
 refresh Library first.
 
 Progress sync starts with EPUB caches that have saved positions. Older caches
@@ -74,7 +74,7 @@ or checks again as needed. Retrying does not add the same reading time twice.
 After a full sync, you may see **Checking for updates...** followed by
 **Uploading changes...**. Unchanged books do not need to be sent again.
 
-When another device has a new position, CrossInk can remember it for later. If
+When another device has a new position, Inkdex can remember it for later. If
 you open that book before resolving it, you may be asked **Continue from 45%
 (Phone)?** Choose **Continue** to use that position, or **Stay here** to keep
 this reader's place and send it on the next sync.
@@ -104,12 +104,12 @@ confirmation and makes the next sync check every book again. Existing server
 records remain; you may need to merge duplicates in the server's web app.
 
 Use a trusted sync service and an HTTPS address. Plain HTTP does not protect
-your login or reading data in transit. CrossInk does not verify the server's
+your login or reading data in transit. Inkdex does not verify the server's
 identity, so avoid syncing on untrusted networks.
 
 ## Catch Up a Folder
 
-1. In **Browse Files**, touch and hold a folder, or highlight it and hold
+1. In **Library > More > Folders**, touch and hold a folder, or highlight it and hold
    **Confirm** on button devices.
 2. Choose **Sync Folder** and confirm.
 3. Connect to Wi-Fi if asked, then wait while the folder and its subfolders
@@ -130,7 +130,7 @@ completed stays applied.
 With **Clippings** on, book and folder syncs send saved clippings. Use **Sync
 Clippings** to upload clippings without changing reading positions.
 
-Clippings are upload-only. CrossInk does not download clippings from the server
+Clippings are upload-only. Inkdex does not download clippings from the server
 or remove a server clipping when you delete its local copy. Existing server
 notes and colors are kept, and clippings deleted on the server are not restored
 by a retry.
@@ -141,16 +141,16 @@ clipping on the server.
 
 ## Sync a Selected Book
 
-Touch and hold an EPUB or XTC in **Library** or **Browse Files**, or highlight it
+Touch and hold an EPUB or XTC in **Library** or **Folders**, or highlight it
 and hold **Confirm**, then choose **Sync Book**. EPUB sync opens that book when
-finished. XTC sync sends stats and returns Home.
+finished. XTC sync sends stats and returns to where you started it.
 
 If account settings open instead, finish setup there, then return to the book's
 menu and try **Sync Book** again.
 
 ## Nearby Stats Sync
 
-Nearby Stats Sync shares all-time totals directly between nearby CrossInk
+Nearby Stats Sync shares all-time totals directly between nearby Inkdex
 readers. It does not need a Wi-Fi network, server, or account.
 
 ### What Gets Synced

@@ -11,6 +11,621 @@
 
 #include "HalGPIO.h"
 
+#if FREEINK_DEVICE_METALIO_PLUS
+#include <BoardMetalioPlus.h>
+#include <HalFrontlight.h>
+#include <PlusBatteryLogic.h>
+#include <driver/gpio.h>
+#include <driver/rtc_io.h>
+#include <esp_rom_sys.h>
+#include <esp_task_wdt.h>
+#include <esp_rtc_time.h>
+#include <esp_timer.h>
+
+#include "S31Sleep.h"
+#include <esp_attr.h>
+#include <esp_system.h>
+#include <hal/usb_serial_jtag_ll.h>
+#include <hal/wdt_hal.h>
+#include <soc/reg_base.h>
+#include <soc/soc.h>
+
+#include "PlusUsbRoute.h"
+#include <soc/rtc.h>
+#include <PlusCpuPolicy.h>
+#include <esp_private/esp_clk_utils.h>
+
+// xteink-pokemon: Metalio Plus, from thebitsworld/reader. Its power-off (15 pulses on the expander's P1.3) returns
+// only while USB holds the unit up. Deep sleep would then have no wake source (the power key is on the expander,
+// input.power is -1) and the rails would stay up, so it stays awake with the panel already off instead: Power
+// restarts the firmware, and once the charger reports no input it powers off again. A charger read that fails
+// counts as input present: never cut on a glitch.
+[[noreturn]] static void plusHoldWhileUsbPowered() {
+  namespace plus = freeink::metalio_plus;
+  const auto powerDown = [] { return !(plus::readButtons() & plus::pinMask(plus::PIN_POWER_KEY)); };
+  const auto inputPresent = [] {
+    uint8_t status = 0;
+    return !plus::readRegister8(plus::CHARGER_ADDR, plus::CHARGER_REG_STATUS1, status) ||
+           (plus::vbusStatFromStatus1(status) != 0 &&
+           plus::vbusStatFromStatus1(status) != plus::CHARGER_VBUS_STAT_OTG);  // 7: our own boost (USB-C audio)
+  };
+  LOG_INF("PWR", "Plus: USB holds the unit up; awake with the panel off until Power or unplug");
+  while (powerDown()) delay(20);  // the press that asked for sleep
+  for (;;) {
+    for (int i = 0; i < 100; ++i) {  // 2 s between charger reads
+      if (esp_task_wdt_status(nullptr) == ESP_OK) esp_task_wdt_reset();
+      if (powerDown()) esp_restart();
+      delay(20);
+    }
+    if (!inputPresent()) plus::powerOff();  // returns only if the cable came back
+  }
+}
+
+// A charger read that fails counts as input present, as in plusHoldWhileUsbPowered().
+static bool plusUsbInputPresent() {
+  namespace plus = freeink::metalio_plus;
+  uint8_t status = 0;
+  return !plus::readRegister8(plus::CHARGER_ADDR, plus::CHARGER_REG_STATUS1, status) ||
+         (plus::vbusStatFromStatus1(status) != 0 &&
+           plus::vbusStatFromStatus1(status) != plus::CHARGER_VBUS_STAT_OTG);  // 7: our own boost (USB-C audio)
+}
+
+// xteink-pokemon: light-sleep standby on battery, after inkdesk-metalio's metalio_standby.cc (CloudZao v2.0.83
+// power_hw_light_sleep_once). enterDeepSleep() has already drawn the sleep screen, saved the state, shut the SD card
+// down and put the panel to sleep (epdiyLcdEnd, TPS65185 to SLEEP). Here: frontlight off, SD and panel bus pins low,
+// the expander's port 1 left with only the power key (and the RTC INT) as inputs so no other pin pulls the shared INT
+// (GPIO2), the P5 rail cut, the bus latched, then light-sleep slices until Power (EXT1 on GPIO2). Power restarts the
+// firmware, which reopens the book as after any wake; a timer slice keeps everything parked. Returns, with P5 back
+// up, when the standby cannot start or after s_plusStandbyPowerOffS asleep (0: never): the caller then powers the unit off.
+// What the last standby did, kept in RTC memory through its soft restart and printed after the next boot
+// (plusStandbyReport): its serial lines are lost while USB re-enumerates.
+struct PlusStandbyRecord {
+  uint32_t magic;
+  uint32_t slices;
+  uint32_t sleptS;
+  int32_t lastErr;
+  uint32_t lastCause;
+  uint32_t result;  // 0 running, 1 Power wake, 2 long standby -> power-off, 3 could not park, 4 Desk tick ran out,
+                    // 5 a reminder came due (xteink-pokemon)
+  uint32_t timerWakes;  // slices that ran out
+  uint32_t strayWakes;  // EXT1 (GPIO2 low) without the power key down: the RTC INT, the accelerometer, a bounce
+  uint32_t heldMs;      // how long Power was held on a Power wake (result 1)
+  // xteink-pokemon: the deep-sleep standby (plusDeepStandbySleep). deep 1 while it runs; the times are the RTC clock's,
+  // which keeps counting through deep sleep. deadlineUs 0 = no power-off.
+  uint32_t deep;
+  uint64_t sleepStartUs;
+  uint64_t deadlineUs;
+  uint64_t alarmUs;  // xteink-pokemon: a reminder due then (RTC clock), 0 none: the deep standby wakes for it
+};
+static constexpr uint32_t PLUS_STANDBY_MAGIC = 0x50535442;
+RTC_NOINIT_ATTR static PlusStandbyRecord g_plusStandby;
+
+static constexpr uint32_t PLUS_STANDBY_SLICE_S = 600;
+// After this long asleep the standby powers the unit off (then Power cold-boots it). The vendor firmware and
+// inkdesk-metalio use 30 min; the owner picks it in Settings (setPlusStandbyPowerOffSeconds, 0 = never).
+static uint32_t s_plusStandbyPowerOffS = 30 * 60;
+// xteink-pokemon: a reminder due this long after the standby starts (setPlusStandbyAlarmMs); 0 none.
+static uint64_t s_plusStandbyAlarmMs = 0;
+
+// GPIO36 on the V1.4 boards this build drives (panel MODE on GPIO19) is ANA_SW, the analog switch that routes the
+// USB-C data lines: high to the chip's USB-Serial/JTAG, low to the virtual-disk path. The vendor firmware and
+// inkdesk-metalio drive it high at every boot and release any gpio_hold another firmware left on it; a light sleep
+// let it drop and the port never came back after the standby's restart (30/11).
+// Order as thebitsworld/reader's Gpio36.cpp (vendor metalio_hw.c): level first, then direction with the pull-up, then
+// the old hold released, so the pin never dips low on the way (a dip drops the USB port). Then held, so a light sleep
+// cannot let it fall in the first place; the next call releases and re-holds it.
+static void plusUsbSwitchToSerial() {
+  constexpr auto ANA_SW = GPIO_NUM_36;
+  gpio_set_level(ANA_SW, 1);
+  gpio_config_t c{};
+  c.pin_bit_mask = 1ULL << ANA_SW;
+  c.mode = GPIO_MODE_INPUT_OUTPUT;  // output only would read back 0 whatever the pin does
+  c.pull_up_en = GPIO_PULLUP_ENABLE;
+  gpio_config(&c);
+  gpio_hold_dis(ANA_SW);
+  gpio_set_level(ANA_SW, 1);
+  esp_rom_delay_us(50);  // reader measured a false 0 when reading straight after raising it
+  const int level = gpio_get_level(ANA_SW);
+  gpio_hold_en(ANA_SW);
+  if (level != 1) esp_rom_printf("[PWR] Plus: GPIO36 (ANA_SW) set high but reads %d\n", level);
+}
+
+// esp_restart() on the S31 resets the CPU only: after a light sleep the USB-Serial/JTAG then enumerated but did not
+// answer ("device not functioning", 30/11). The RTC watchdog's RESET_SYSTEM resets the peripherals too and keeps
+// RTC memory (the glass record, the standby record), as thebitsworld/reader's system restart does: stage 0 after
+// 1 s, stage 1 RESET_RTC 10 s later as the net, guarding the flash boot as esp_restart_noos does. The next boot's
+// IDF startup turns the RWDT off before setup().
+[[noreturn]] static void plusSystemRestart() {
+  wdt_hal_context_t w = RWDT_HAL_CONTEXT_DEFAULT();
+  wdt_hal_init(&w, WDT_RWDT, 0, false);
+  wdt_hal_write_protect_disable(&w);
+  wdt_hal_config_stage(&w, WDT_STAGE0, rtc_clk_slow_freq_get_hz(), WDT_STAGE_ACTION_RESET_SYSTEM);
+  wdt_hal_config_stage(&w, WDT_STAGE1, 10 * rtc_clk_slow_freq_get_hz(), WDT_STAGE_ACTION_RESET_RTC);
+  wdt_hal_set_flashboot_en(&w, true);
+  wdt_hal_enable(&w);
+  wdt_hal_write_protect_enable(&w);
+  for (;;) {
+  }
+}
+
+static void plusSdPins(const bool low, const bool latch) {
+  const auto& s = BoardConfig::ACTIVE.sdmmc;
+  for (const int8_t pin : {s.clk, s.cmd, s.d0, s.d1, s.d2, s.d3}) {
+    if (pin < 0) continue;
+    const auto g = static_cast<gpio_num_t>(pin);
+    if (low) {
+      gpio_hold_dis(g);
+      gpio_reset_pin(g);
+      gpio_set_level(g, 0);
+      gpio_set_direction(g, GPIO_MODE_OUTPUT);
+      gpio_set_level(g, 0);
+    }
+    if (latch) gpio_hold_en(g);
+  }
+}
+
+static void plusRestoreIntPin() {
+  // IDF 6.1's EXT1 setup moves GPIO2 to the LP IO mux and holds it; give it back to the digital GPIO (inkdesk).
+  const auto intPin = static_cast<gpio_num_t>(freeink::metalio_plus::EXPANDER_INT_GPIO);
+  rtc_gpio_hold_dis(intPin);
+  rtc_gpio_deinit(intPin);
+  gpio_set_direction(intPin, GPIO_MODE_INPUT);
+  gpio_pullup_en(intPin);
+  gpio_pulldown_dis(intPin);
+}
+
+// xteink-pokemon: the 4G + Bluetooth chip + amplifier rail (TCA P1.4) and the amplifier off while a standby sleeps,
+// back on at the wake (the boot's expander init raises it again anyway: BOOT_OUTPUTS). It stayed on through every
+// standby before: the owner's Desk battery log (2026-12-06) showed ~55 mA average, ~45 mA of it while asleep.
+static void plusRadioRail(const bool on) {
+  namespace plus = freeink::metalio_plus;
+  if (!on) plus::setOutput(plus::PIN_AMP_ENABLE, false);
+  plus::setOutput(plus::PIN_RADIO_POWER, on);
+}
+
+// tickMs > 0: Desk's battery loop (plusDeskTick) - the slices end when tickMs has passed, which restarts the firmware
+// like Power does (result 4), and the long-standby power-off does not apply.
+static void plusStandby(const uint32_t tickMs = 0) {
+  namespace plus = freeink::metalio_plus;
+  const auto powerDown = [] {
+    uint16_t in = 0xFFFF;
+    return plus::readInputs(in) && !(in & plus::pinMask(plus::PIN_POWER_KEY));
+  };
+  // Only the power key (P1.7) and the RTC INT (P1.6) stay inputs on port 1 while asleep; port 0 keeps its inputs.
+  const uint16_t normalConfig = static_cast<uint16_t>(~plus::OUTPUT_MASK);
+  const uint16_t sleepConfig =
+      static_cast<uint16_t>((normalConfig & 0x00FF) | plus::pinMask(plus::PIN_POWER_KEY) | plus::pinMask(plus::PIN_RTC_INT));
+  const auto intPin = static_cast<gpio_num_t>(plus::EXPANDER_INT_GPIO);
+
+  Frontlight.setOn(false);
+  plusSdPins(true, false);
+  plus::panelBusHoldLow();
+  delay(120);  // the TPS65185 needs >= 100 ms in SLEEP (datasheet 8.4)
+  for (unsigned long t = millis(); powerDown() && millis() - t < 5000;) delay(20);  // the press that asked for sleep
+  if (esp_task_wdt_status(nullptr) == ESP_OK) esp_task_wdt_delete(nullptr);
+
+  uint32_t asleepS = 0;
+  bool railCut = false;
+  g_plusStandby = {PLUS_STANDBY_MAGIC, 0, 0, 0, 0, 0, 0, 0, 0};
+  const uint64_t tickStartUs = esp_rtc_get_time_us();
+  for (;;) {
+    if (!plus::expanderWrite16(6, sleepConfig)) {
+      LOG_ERR("PWR", "Plus standby: expander config failed");
+      break;
+    }
+    delay(10);
+    if (powerDown()) {  // pressed while parking: wake now (the restart below)
+      if (tickMs != 0) g_plusStandby.result = 1;  // a Desk tick: the press is Desk's (plusDeskTick measures it)
+      break;
+    }
+    bool intHigh = false;
+    for (int i = 0; i < 30 && !(intHigh = gpio_get_level(intPin) != 0); ++i) delay(20);
+    if (!intHigh) {
+      LOG_ERR("PWR", "Plus standby: GPIO2 stays low");
+      break;
+    }
+    uint64_t sliceUs = static_cast<uint64_t>(PLUS_STANDBY_SLICE_S) * 1000000ULL;
+    // A reminder due before the slice ends: wake for it (xteink-pokemon, PLAN 40).
+    const uint64_t alarmUs = tickMs == 0 ? s_plusStandbyAlarmMs * 1000ULL : 0;
+    if (alarmUs != 0) {
+      const uint64_t goneUs = esp_rtc_get_time_us() - tickStartUs;
+      const uint64_t leftUs = goneUs + 20000ULL < alarmUs ? alarmUs - goneUs : 20000ULL;
+      if (leftUs < sliceUs) sliceUs = leftUs;
+    }
+    if (tickMs != 0) {
+      // What is left of the tick by the RTC clock (stray EXT1 wakes come back here with less to go).
+      const uint64_t goneUs = esp_rtc_get_time_us() - tickStartUs;
+      const uint64_t tickUs = static_cast<uint64_t>(tickMs) * 1000ULL;
+      const uint64_t leftUs = goneUs + 20000ULL < tickUs ? tickUs - goneUs : 20000ULL;
+      if (leftUs < sliceUs) sliceUs = leftUs;
+    }
+    esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+    if (esp_sleep_enable_ext1_wakeup_io(1ULL << plus::EXPANDER_INT_GPIO, ESP_EXT1_WAKEUP_ANY_LOW) != ESP_OK ||
+        esp_sleep_enable_timer_wakeup(sliceUs) != ESP_OK) {
+      LOG_ERR("PWR", "Plus standby: wake sources refused");
+      break;
+    }
+    if (!railCut) {
+      railCut = plus::setOutput(plus::PIN_CAM_SCREEN_POWER, false);
+      plusRadioRail(false);
+      plusSdPins(false, true);
+      plus::panelBusLatch(true);
+      // USB off for the whole standby: a cable plugged in while the chip sleeps then sees no device, instead of one
+      // that enumerated and never answered ("device not functioning", 30/11). The wake's system reset turns it back on.
+      usb_serial_jtag_ll_phy_enable_pad(false);
+    }
+    // The RTC clock: esp_timer does not advance through these light sleeps (measured 30/11: 1 s for ~30 s asleep).
+    const uint64_t t0 = esp_rtc_get_time_us();
+    const esp_err_t err = s31_sleep::lightSleep();
+    const uint32_t sleptS = static_cast<uint32_t>((esp_rtc_get_time_us() - t0) / 1000000);
+    plusRestoreIntPin();
+    const bool power = powerDown();
+    esp_rom_printf("[PWR] Plus standby: wake err=%d cause=%d power=%d slept=%us\n", static_cast<int>(err),
+                   static_cast<int>(esp_sleep_get_wakeup_cause()), power ? 1 : 0, static_cast<unsigned>(sleptS));
+    ++g_plusStandby.slices;
+    g_plusStandby.sleptS += sleptS;
+    g_plusStandby.lastErr = err;
+    g_plusStandby.lastCause = static_cast<uint32_t>(esp_sleep_get_wakeup_cause());
+    if (err != ESP_OK) break;
+    if (!power) {
+      if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER) ++g_plusStandby.timerWakes;
+      else ++g_plusStandby.strayWakes;
+    }
+    const bool tickDone = tickMs != 0 && !power && esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER &&
+                          esp_rtc_get_time_us() - tickStartUs + 50000ULL >= static_cast<uint64_t>(tickMs) * 1000ULL;
+    const bool alarmDue = tickMs == 0 && alarmUs != 0 && !power &&
+                          esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER &&
+                          esp_rtc_get_time_us() - tickStartUs + 50000ULL >= alarmUs;
+    if (power || tickDone || alarmDue) {
+      g_plusStandby.result = power ? 1 : alarmDue ? 5 : 4;
+      // Back to the firmware's own boot: P5 up for the touch controller, the keys as inputs again, and the press
+      // released first, so the restarted firmware does not read it as a new Power press. Desk's tick judges a short
+      // press from a long one by the time measured here (its own wait sees the key already up).
+      esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+      if (railCut) plus::setOutput(plus::PIN_CAM_SCREEN_POWER, true);
+      if (railCut) plusRadioRail(true);
+      plus::expanderWrite16(6, normalConfig);
+      plusUsbSwitchToSerial();
+      const unsigned long heldStart = millis();
+      while (power && powerDown() && millis() - heldStart < 5000) delay(20);
+      g_plusStandby.heldMs = power ? static_cast<uint32_t>(millis() - heldStart) : 0;
+      plusSystemRestart();
+    }
+    asleepS += sleptS;
+    // Not before a reminder due within a day: the unit would be off when it comes.
+    const bool alarmAhead = alarmUs != 0 && alarmUs <= 24ULL * 3600 * 1000000ULL;
+    if (tickMs == 0 && !alarmAhead && s_plusStandbyPowerOffS != 0 && asleepS >= s_plusStandbyPowerOffS) break;
+  }
+  esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+  plusRestoreIntPin();
+  if (railCut) plus::setOutput(plus::PIN_CAM_SCREEN_POWER, true);
+  if (railCut) plusRadioRail(true);
+  plus::expanderWrite16(6, normalConfig);
+  if (g_plusStandby.result != 1) {  // 1: Power while a Desk tick parked (kept for plusDeskTick)
+    g_plusStandby.result = s_plusStandbyPowerOffS != 0 && asleepS >= s_plusStandbyPowerOffS ? 2 : 3;
+  }
+  LOG_INF("PWR", "Plus standby over after %us: powering off", static_cast<unsigned>(asleepS));
+}
+
+// xteink-pokemon: the deep-sleep standby (Settings > System > Device > Standby type: Deep sleep). The same parking as
+// plusStandby (frontlight off, SD and panel bus pins low and held, the expander's port 1 down to the power key and the
+// RTC INT, P5 cut, USB pad off), then esp_deep_sleep_start() woken by EXT1 on GPIO2 (the expander's INT, any low) or
+// by the timer at the power-off deadline. Every wake is a fresh boot: plusDeepStandbyBoot() sorts it out before the
+// panel or the card start - Power goes on as a standby wake (the book and the glass record, which lives in RTC memory,
+// come back as after the light-sleep standby's restart), the deadline powers the unit off, anything else (the RTC or
+// accelerometer INT, a bounce) parks and sleeps again. The RMT memory is forced on at epdiy's init (rmt_compat.c):
+// after a deep sleep it stayed off and the panel stayed blank (Mikeung/metalio-4plus-firmware PATCHES.md #35).
+// Returns only when it cannot park; the caller then powers off as after the light-sleep standby.
+static bool s_plusDeepStandby = false;
+// tickMs > 0 (first entry only): a Desk battery tick (deep = 3). The timer wakes it after tickMs and the boot goes on
+// as a tick (result 4, plusDeskTickWake) - no power-off deadline, no reminder (Desk sizes the tick to the next one).
+static void plusDeepStandbySleep(const bool firstEntry, const uint32_t tickMs = 0) {
+  namespace plus = freeink::metalio_plus;
+  const auto powerDown = [] {
+    uint16_t in = 0xFFFF;
+    return plus::readInputs(in) && !(in & plus::pinMask(plus::PIN_POWER_KEY));
+  };
+  const uint16_t normalConfig = static_cast<uint16_t>(~plus::OUTPUT_MASK);
+  const uint16_t sleepConfig =
+      static_cast<uint16_t>((normalConfig & 0x00FF) | plus::pinMask(plus::PIN_POWER_KEY) | plus::pinMask(plus::PIN_RTC_INT));
+  const auto intPin = static_cast<gpio_num_t>(plus::EXPANDER_INT_GPIO);
+
+  if (firstEntry) Frontlight.setOn(false);  // a boot back into the standby has not started the light
+  plusSdPins(true, false);
+  plus::panelBusHoldLow();
+  if (firstEntry) delay(120);  // the TPS65185 needs >= 100 ms in SLEEP (datasheet 8.4)
+  for (unsigned long t = millis(); powerDown() && millis() - t < 5000;) delay(20);
+  if (esp_task_wdt_status(nullptr) == ESP_OK) esp_task_wdt_delete(nullptr);
+
+  auto& r = g_plusStandby;
+  if (firstEntry) {
+    const uint64_t now = esp_rtc_get_time_us();
+    r = {PLUS_STANDBY_MAGIC, 0, 0, 0, 0, 0, 0, 0, 0, 1, now, 0};
+    if (tickMs != 0) {
+      r.deep = 3;
+      r.alarmUs = now + static_cast<uint64_t>(tickMs) * 1000ULL;
+    } else if (s_plusStandbyPowerOffS != 0) r.deadlineUs = now + static_cast<uint64_t>(s_plusStandbyPowerOffS) * 1000000ULL;
+    // A reminder within a day (PLAN 40): wake for it, and no power-off before it.
+    if (tickMs == 0 && s_plusStandbyAlarmMs != 0 && s_plusStandbyAlarmMs <= 24ULL * 3600 * 1000) {
+      r.alarmUs = now + s_plusStandbyAlarmMs * 1000ULL;
+      if (r.deadlineUs != 0 && r.deadlineUs < r.alarmUs) {
+        r.deadlineUs = r.alarmUs + static_cast<uint64_t>(s_plusStandbyPowerOffS) * 1000000ULL;
+      }
+    }
+  }
+  const auto wakeNow = [&] {  // Power while parking: back as a Power wake, through the restart the light path uses
+    r.result = 1;
+    r.deep = 0;
+    plus::expanderWrite16(6, normalConfig);
+    plusUsbSwitchToSerial();
+    plusSystemRestart();
+  };
+  if (!plus::expanderWrite16(6, sleepConfig)) {
+    LOG_ERR("PWR", "Plus deep standby: expander config failed");
+    return;
+  }
+  delay(10);
+  if (powerDown()) wakeNow();
+  bool intHigh = false;
+  for (int i = 0; i < 30 && !(intHigh = gpio_get_level(intPin) != 0); ++i) delay(20);
+  if (!intHigh) {
+    LOG_ERR("PWR", "Plus deep standby: GPIO2 stays low");
+    plus::expanderWrite16(6, normalConfig);
+    return;
+  }
+  esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+  if (esp_sleep_enable_ext1_wakeup_io(1ULL << plus::EXPANDER_INT_GPIO, ESP_EXT1_WAKEUP_ANY_LOW) != ESP_OK) {
+    LOG_ERR("PWR", "Plus deep standby: EXT1 refused");
+    plusRestoreIntPin();
+    plus::expanderWrite16(6, normalConfig);
+    return;
+  }
+  // Keep GPIO2's pull-up through the sleep (the board has an external one too).
+  rtc_gpio_pullup_en(intPin);
+  rtc_gpio_pulldown_dis(intPin);
+#if SOC_PM_SUPPORT_RTC_PERIPH_PD
+  esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);
+#endif
+  const uint64_t now = esp_rtc_get_time_us();
+  const uint64_t wakeAtUs = r.alarmUs != 0 && (r.deadlineUs == 0 || r.alarmUs < r.deadlineUs) ? r.alarmUs : r.deadlineUs;
+  if (wakeAtUs != 0) {
+    const uint64_t leftUs = wakeAtUs > now + 1000000ULL ? wakeAtUs - now : 1000000ULL;
+    esp_sleep_enable_timer_wakeup(leftUs);
+  }
+  plus::setOutput(plus::PIN_CAM_SCREEN_POWER, false);
+  plusRadioRail(false);
+  plusSdPins(false, true);
+  plus::panelBusLatch(true);
+  usb_serial_jtag_ll_phy_enable_pad(false);
+  r.sleepStartUs = now;
+  r.result = 0;
+  esp_rom_printf("[PWR] Plus deep standby: sleeping (deadline in %us)\n",
+                 r.deadlineUs != 0 ? static_cast<unsigned>((r.deadlineUs - now) / 1000000ULL) : 0u);
+  esp_deep_sleep_start();
+}
+
+// Early in a boot (HalPowerManager::begin, after the expander is up and before the panel and the card): a wake from the
+// deep-sleep standby.
+static void plusDeepStandbyBoot() {
+  namespace plus = freeink::metalio_plus;
+  auto& r = g_plusStandby;
+  if (r.magic != PLUS_STANDBY_MAGIC || (r.deep != 1 && r.deep != 3) || r.result != 0) return;
+  const bool tick = r.deep == 3;
+  r.deep = 2;  // handled; the report shows it was a deep standby
+  if (esp_reset_reason() != ESP_RST_DEEPSLEEP) {
+    r.result = 3;  // a reset ended it (a held Power, a flash): an ordinary boot
+    return;
+  }
+  plusRestoreIntPin();
+  const auto cause = esp_sleep_get_wakeup_cause();
+  esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+  const uint64_t now = esp_rtc_get_time_us();
+  ++r.slices;
+  r.sleptS += static_cast<uint32_t>((now - r.sleepStartUs) / 1000000ULL);
+  r.lastCause = static_cast<uint32_t>(cause);
+  uint16_t in = 0xFFFF;
+  const bool power = plus::readInputs(in) && !(in & plus::pinMask(plus::PIN_POWER_KEY));
+  if (power) {
+    r.result = 1;  // a Power wake: the boot goes on and reopens the book (plusStandbyWake)
+    const unsigned long heldStart = millis();
+    for (uint16_t i = 0; plus::readInputs(i) && !(i & plus::pinMask(plus::PIN_POWER_KEY)) && millis() - heldStart < 5000;)
+      delay(20);
+    r.heldMs = static_cast<uint32_t>(millis() - heldStart);
+    return;
+  }
+  if (tick && (cause == ESP_SLEEP_WAKEUP_TIMER || now + 1000000ULL >= r.alarmUs)) {
+    ++r.timerWakes;
+    r.result = 4;  // Desk's tick ran out: the boot goes on and draws the next minute (plusDeskTickWake)
+    r.alarmUs = 0;
+    return;
+  }
+  if (r.alarmUs != 0 && now + 1000000ULL >= r.alarmUs) {
+    r.result = 5;  // a reminder: the boot goes on, as after Power, and shows it (plusStandbyWake)
+    r.alarmUs = 0;
+    return;
+  }
+  if (cause == ESP_SLEEP_WAKEUP_TIMER || (r.deadlineUs != 0 && now + 1000000ULL >= r.deadlineUs)) {
+    ++r.timerWakes;
+    r.result = 2;
+    esp_rom_printf("[PWR] Plus deep standby: %us asleep, powering off\n", static_cast<unsigned>(r.sleptS));
+    plus::powerOff();  // returns only while USB holds the unit up: boot on
+    return;
+  }
+  ++r.strayWakes;  // the RTC or accelerometer INT, a bounce: park and sleep again
+  r.deep = tick ? 3 : 1;
+  plusDeepStandbySleep(false);
+  r.deep = 2;
+  if (tick) {
+    r.result = 4;  // could not park again: draw the tick now rather than power off in Desk
+    return;
+  }
+  r.result = 3;
+  plus::powerOff();
+}
+
+void HalPowerManager::setPlusDeepStandby(const bool deep) { s_plusDeepStandby = deep; }
+
+// xteink-pokemon: CPU power saving on the S31 (PlusCpuPolicy.h). The MSPI speed mode follows the CPU clock as esp_pm's
+// do_switch() does it: low-speed before a switch below the PSRAM threshold, high-speed again after one above it. Without
+// the first call the AXI bus fell behind the 250 MHz PSRAM and the unit froze.
+static bool s_plusCpuSaving = false;
+void HalPowerManager::setPlusCpuSaving(const bool on) { s_plusCpuSaving = on; }
+
+static bool s31SetCpuFrequencyMhz(const uint32_t mhz) {
+  rtc_cpu_freq_config_t target{};
+  if (!rtc_clk_cpu_freq_mhz_to_config(mhz, &target)) return false;
+  esp_clk_utils_mspi_speed_mode_sync_before_cpu_freq_switching(target.source_freq_mhz, target.freq_mhz);
+  const bool ok = setCpuFrequencyMhz(mhz);
+  // From the clock actually running: a refused switch down leaves 240 MHz, and the MSPI goes back to high speed.
+  rtc_cpu_freq_config_t now{};
+  rtc_clk_cpu_freq_get_config(&now);
+  esp_clk_utils_mspi_speed_mode_sync_after_cpu_freq_switching(now.source_freq_mhz, now.freq_mhz);
+  LOG_INF("PWR", "Plus CPU %lu MHz (asked %lu)", static_cast<unsigned long>(now.freq_mhz), static_cast<unsigned long>(mhz));
+  return ok;
+}
+
+// At boot: GPIO36 high and held (USB to the serial port), then the last standby's record printed 10, 30 and 60 s
+// after boot, once the port is back. The USB pad itself needs nothing here: the standby turns it off before it
+// sleeps and the wake's system reset brings it back at its default.
+static PlusStandbyRecord s_lastStandby{};
+static void plusStandbyReport(void*) {
+  static int n = 0;
+  ++n;
+  const auto& r = s_lastStandby;
+  if (r.magic != PLUS_STANDBY_MAGIC) {  // no standby before this boot: the RTC words are whatever was there
+    LOG_INF("PWR", "Plus standby report %d: reset=%d previous=0", n, static_cast<int>(esp_reset_reason()));
+    return;
+  }
+  LOG_INF("PWR", "Plus standby report %d: reset=%d previous=1 slices=%u slept=%us err=%d cause=%u result=%u "
+          "timer=%u stray=%u deep=%u", n,
+          static_cast<int>(esp_reset_reason()), static_cast<unsigned>(r.slices),
+          static_cast<unsigned>(r.sleptS), static_cast<int>(r.lastErr), static_cast<unsigned>(r.lastCause),
+          static_cast<unsigned>(r.result), static_cast<unsigned>(r.timerWakes), static_cast<unsigned>(r.strayWakes),
+          static_cast<unsigned>(r.deep));
+}
+
+void HalPowerManager::setPlusStandbyPowerOffSeconds(const uint32_t seconds) { s_plusStandbyPowerOffS = seconds; }
+
+void HalPowerManager::setPlusStandbyAlarmMs(const uint64_t ms) { s_plusStandbyAlarmMs = ms; }
+
+bool HalPowerManager::plusStandbyWake() {
+  return s_lastStandby.magic == PLUS_STANDBY_MAGIC && (s_lastStandby.result == 1 || s_lastStandby.result == 5);
+}
+
+bool HalPowerManager::plusAlarmWake() { return s_lastStandby.magic == PLUS_STANDBY_MAGIC && s_lastStandby.result == 5; }
+
+bool HalPowerManager::plusDeskTickWake() {
+  return s_lastStandby.magic == PLUS_STANDBY_MAGIC && s_lastStandby.result == 4;
+}
+
+bool HalPowerManager::plusLastStandbyStats(StandbyStats& out) {
+  const auto& r = s_lastStandby;
+  if (r.magic != PLUS_STANDBY_MAGIC) return false;
+  out.slices = r.slices;
+  out.sleptS = r.sleptS;
+  out.timerWakes = r.timerWakes;
+  out.strayWakes = r.strayWakes;
+  out.deep = r.deep;
+  return true;
+}
+
+uint32_t HalPowerManager::plusWakeHeldMs() {
+  return s_lastStandby.magic == PLUS_STANDBY_MAGIC && s_lastStandby.result == 1 ? s_lastStandby.heldMs : 0;
+}
+
+void HalPowerManager::plusDeskTick(const uint32_t ms) {
+  if (esp_task_wdt_status(nullptr) == ESP_OK) esp_task_wdt_delete(nullptr);
+  // Deep sleep between ticks (owner's battery log 2026-12-06: ~55 mA average with light-sleep ticks): every tick is a
+  // fresh boot either way, so the deep sleep costs no wake time. Returns only when it cannot park; the light-sleep
+  // tick then runs as before.
+  plusDeepStandbySleep(true, ms == 0 ? 1000 : ms);
+  plusStandby(ms == 0 ? 1000 : ms);
+  // Back here only when Power came while parking (result 1) or the park failed (3): restart either way; Desk's run is
+  // armed in RTC memory and the boot resumes it.
+  if (g_plusStandby.result == 1) {
+    namespace plus = freeink::metalio_plus;
+    const unsigned long heldStart = millis();
+    for (uint16_t in = 0; plus::readInputs(in) && !(in & plus::pinMask(plus::PIN_POWER_KEY)) &&
+                          millis() - heldStart < 5000;) {
+      delay(20);
+    }
+    g_plusStandby.heldMs = static_cast<uint32_t>(millis() - heldStart);
+  }
+  plusUsbSwitchToSerial();
+  plusSystemRestart();
+}
+
+// ---- USB Drive (PlusUsbRoute.h) ----
+
+extern "C" bool tud_disconnect(void);
+extern "C" bool tud_connect(void);
+
+bool plusUsbRouteToOtg() {
+  constexpr auto ANA_SW = GPIO_NUM_36;
+  constexpr uint32_t kUsbUnplugMs = 600;  // long enough for any hub to report the serial port's unplug
+  constexpr uint32_t kUsbRouteSettleMs = 100;
+  // Synopsys DWC OTG of the S31 HS controller: GOTGCTL, B-session valid and the VBUS/A/B-valid overrides.
+  constexpr uint32_t kGotgctl = DR_REG_USB_OTGHS_BASE + 0x000;
+  constexpr uint32_t kBSesVld = 1u << 19;
+  constexpr uint32_t kVbusOverride = (1u << 2) | (1u << 3) | (1u << 4) | (1u << 5) | (1u << 6) | (1u << 7);
+  tud_disconnect();
+  // The serial port's pull-up off the bus first: otherwise Windows kept the COM port "present but not functioning"
+  // and never enumerated the drive (inkdesk).
+  usb_serial_jtag_ll_phy_enable_pad(false);
+  delay(kUsbUnplugMs);
+  gpio_hold_dis(ANA_SW);  // a held level (this firmware holds it high) would ignore the write
+  gpio_set_level(ANA_SW, 0);
+  esp_rom_delay_us(50);
+  const int level = gpio_get_level(ANA_SW);
+  gpio_hold_en(ANA_SW);
+  delay(kUsbRouteSettleMs);
+  tud_connect();
+  delay(50);
+  const uint32_t otg = REG_READ(kGotgctl);
+  if ((otg & kBSesVld) == 0) {
+    REG_WRITE(kGotgctl, otg | kVbusOverride);
+    LOG_INF("USB", "Plus: no B-session valid (GOTGCTL=0x%08lx): VBUS/B-valid forced", static_cast<unsigned long>(otg));
+  }
+  LOG_INF("USB", "Plus: cable on the OTG controller (ANA_SW reads %d)", level);
+  return level == 0;
+}
+
+[[noreturn]] void plusUsbRouteToSerialAndRestart() {
+  tud_disconnect();
+  delay(250);  // the PC sees the drive leave before the serial port comes back
+  plusUsbSwitchToSerial();
+  usb_serial_jtag_ll_phy_set_defaults();
+  usb_serial_jtag_ll_phy_enable_pad(true);
+  delay(100);
+  plusSystemRestart();
+}
+
+bool plusUsbRouteToOtgHost() {
+  constexpr auto ANA_SW = GPIO_NUM_36;
+  gpio_hold_dis(ANA_SW);  // held high by plusUsbSwitchToSerial
+  gpio_set_level(ANA_SW, 0);
+  esp_rom_delay_us(50);
+  const int level = gpio_get_level(ANA_SW);
+  gpio_hold_en(ANA_SW);
+  delay(20);
+  return level == 0;
+}
+
+void plusUsbRouteHostBackToSerial() { plusUsbSwitchToSerial(); }
+
+static void plusStandbyBoot() {
+  plusUsbSwitchToSerial();
+  plusDeepStandbyBoot();
+  s_lastStandby = g_plusStandby;
+  g_plusStandby.magic = 0;
+  for (const uint64_t sec : {10ULL, 30ULL, 60ULL}) {
+    esp_timer_handle_t t = nullptr;
+    const esp_timer_create_args_t args = {plusStandbyReport, nullptr, ESP_TIMER_TASK, "plus_sby", false};
+    if (esp_timer_create(&args, &t) == ESP_OK) esp_timer_start_once(t, sec * 1000000ULL);
+  }
+}
+#endif
+
 #if FREEINK_DEVICE_EEGO_A4 || FREEINK_DEVICE_PICCO
 #include <HalFrontlight.h>
 #endif
@@ -67,6 +682,10 @@ void disableWiFiBeforeDeepSleep() {
 }  // namespace
 
 void HalPowerManager::begin() {
+#if FREEINK_DEVICE_METALIO_PLUS
+  s31_sleep::init();  // xteink-pokemon: MPLL calibration bias for light-sleep wakes
+  plusStandbyBoot();
+#endif
   if (BoardConfig::ACTIVE.batteryAdc >= 0) {
     pinMode(BoardConfig::ACTIVE.batteryAdc, INPUT);
   }
@@ -115,6 +734,23 @@ void HalPowerManager::setPowerSaving(bool enabled) {
 
   const bool locked = lockCount > 0;
 
+#if FREEINK_DEVICE_METALIO_PLUS
+  // xteink-pokemon: the S31 lowers its clock only with CPU power saving on (default off): setCpuFrequencyMhz() alone
+  // froze the unit 2-4 s after 240 -> 80 MHz and drew a white screen after raising it again (thebitsworld/reader,
+  // 09/11). s31SetCpuFrequencyMhz() adds the MSPI speed-mode switch esp_pm makes; see PlusCpuPolicy.h. Audio is
+  // passed in through setPlusCpuSaving (main.cpp), Wi-Fi was handled above.
+  {
+    plus_cpu::Inputs in;
+    in.savingOn = s_plusCpuSaving;
+    in.locked = locked;
+    in.wifiOn = wifiMode != WIFI_MODE_NULL;
+    in.idleRequested = enabled;
+    enabled = plus_cpu::evaluate(in) == plus_cpu::State::Idle;
+  }
+  const auto setCpuFrequencyMhz = [](const uint32_t mhz) { return s31SetCpuFrequencyMhz(mhz); };
+#elif FREEINK_MCU_S31
+  enabled = false;
+#endif
   if (!locked && enabled && !isLowPower) {
     LOG_DBG("PWR", "Going to low-power mode");
     if (!setCpuFrequencyMhz(LOW_POWER_FREQ)) {
@@ -158,6 +794,19 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio) const {
     delay(20);
   }
   disableWiFiBeforeDeepSleep();
+
+#if FREEINK_DEVICE_METALIO_PLUS
+  // xteink-pokemon: the Plus powers off rather than sleeps; Power cold-boots it. Keep the serial port up: on a
+  // cable it stays awake in the USB hold, where end() would drop the port.
+  (void)gpio;
+  // On battery: light-sleep standby, which restarts into the book on Power and powers off after a long standby.
+  if (!plusUsbInputPresent()) {
+    if (s_plusDeepStandby) plusDeepStandbySleep(true);  // returns only when it cannot park
+    else plusStandby();
+  }
+  freeink::metalio_plus::powerOff();
+  plusHoldWhileUsbPowered();
+#endif
 
 #ifdef ENABLE_SERIAL_LOG
   // Tear down HWCDC so the host sees a clean disconnect and the peripheral
@@ -207,9 +856,13 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio) const {
   // configuration, so short presses can be missed. Isolate first, then restore
   // and arm the board-configured power pin immediately before sleeping.
   freeink::PowerManager::waitForPowerButtonRelease();
+#if !FREEINK_MCU_S31  // IDF 6 (ESP32-S31) has neither call; the Metalio Plus powers off above instead
   esp_sleep_config_gpio_isolate();
+#endif
   freeink::PowerManager::armPowerButtonWakeup();
+#if !FREEINK_MCU_S31
   gpio_deep_sleep_hold_en();
+#endif
   esp_deep_sleep_start();
 }
 
@@ -317,9 +970,20 @@ uint16_t HalPowerManager::getBatteryPercentage() const {
   if (hasGauge) {
     _batteryPollStarted = true;
     uint16_t percent = 0;
+#if FREEINK_DEVICE_METALIO_PLUS
+    // xteink-pokemon: the BQ27220's StateOfCharge; the vendor's voltage line when the SoC does not answer or cannot be
+    // right (PlusBatteryLogic.h displayPercent). Read-only: both are standard gauge commands.
+    uint16_t soc = 0;
+    const bool socKnown = battery.readPercentageChecked(soc);
+    const uint16_t mv = battery.readMillivolts();
+    if (!plus_battery::displayPercent(socKnown, soc, mv != 0, mv, percent)) {
+      return _batteryCachedPercent;
+    }
+#else
     if (!battery.readPercentageChecked(percent)) {
       return _batteryCachedPercent;
     }
+#endif
     _batteryCachedPercent = percent;
     return _batteryCachedPercent;
   }

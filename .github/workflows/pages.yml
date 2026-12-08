@@ -1,0 +1,100 @@
+name: Site
+
+# Publishes site/ (install guide, web flasher, manual) to GitHub Pages, with the latest stable
+# release's firmware copied into site/firmware/ so the web flasher can fetch it from the same origin,
+# and the font catalogs of thebitsworld/xteink-pokemon-fonts copied into site/fonts/ for fonts.html.
+# Vietnamese pages sit at the root, the English ones under en/ (both use the root's assets and js).
+# Runs when the site changes on main, after the Release workflow (its GITHUB_TOKEN-made release fires
+# no `release` event for other workflows), when a release is published by hand, and on demand.
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', '.github/workflows/pages.yml']
+  workflow_run:
+    workflows: [Release, Fonts]
+    types: [completed]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Test the site's scripts
+        run: node --test site/test/*.test.mjs
+
+      - name: Copy the latest release's firmware into the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName || true)
+          if [ -z "$tag" ]; then
+            echo "No stable release yet; the flasher will offer only local files."
+            exit 0
+          fi
+          published=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json publishedAt -q .publishedAt)
+          mkdir -p release-assets
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir release-assets \
+            --pattern 'firmware-*.bin' --pattern 'metalio-plus-*.bin'
+          node site/tools/build-manifest.mjs release-assets site/firmware "$tag" "$published"
+
+      - name: Copy the font catalogs into the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FONTS_REPO: thebitsworld/xteink-pokemon-fonts
+        run: |
+          set -euo pipefail
+          tag=$(cd lib/EpdFont/scripts && python3 -c 'from cpfont_version import CPFONT_VERSION as b, FONTS_MANIFEST_VERSION as m; print(f"sd-fonts-m{m}-b{b}")')
+          mkdir -p site/fonts
+          if gh release download "$tag" --repo "$FONTS_REPO" --dir site/fonts \
+               --pattern fonts.json --pattern fonts-plus.json --clobber; then
+            printf '{"repo":"%s","tag":"%s"}\n' "$FONTS_REPO" "$tag" > site/fonts/release.json
+          else
+            echo "No font release $tag in $FONTS_REPO yet; fonts.html will say so."
+          fi
+
+      - name: Assemble the published files
+        run: |
+          set -euo pipefail
+          mkdir _site
+          cp site/*.html _site/
+          mkdir _site/en
+          cp site/en/*.html _site/en/
+          cp -r site/assets site/js site/vendor _site/
+          if [ -d site/firmware ]; then cp -r site/firmware _site/; fi
+          if [ -d site/fonts ]; then cp -r site/fonts _site/; fi
+          touch _site/.nojekyll
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

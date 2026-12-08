@@ -6,6 +6,9 @@
 #include "MappedInputManager.h"
 #include "ReaderUtils.h"
 #include "util/QuickLockTrigger.h"
+#if FREEINK_DEVICE_METALIO_PLUS
+#include "platform/PlusAudio.h"
+#endif
 
 // A reader owns one tracker for each logical side/front navigation button. Page turns fire
 // on press when no long action is assigned; other short actions wait for release.
@@ -37,10 +40,29 @@ class ReaderButtonShortcuts {
   }
 
   Result update(MappedInputManager& input, const unsigned long now) {
-    Result upResult = updateOne(input, MappedInputManager::Button::Up, true, up_, now, SETTINGS.sideButtonUpShort,
-                                SETTINGS.sideButtonUpLong);
-    Result downResult = updateOne(input, MappedInputManager::Button::Down, false, down_, now,
-                                  SETTINGS.sideButtonDownShort, SETTINGS.sideButtonDownLong);
+    Result upResult;
+    Result downResult;
+    upResult.up = true;
+#if FREEINK_DEVICE_METALIO_PLUS
+    // xteink-pokemon: Settings > System "Side keys in a book: Volume" - the side keys step the speaker volume
+    // (read aloud, the AI) instead of turning pages: consumed, never triggered, so no reader acts on them.
+    if (SETTINGS.plusSideButtons == 1) {
+      for (const auto button : {MappedInputManager::Button::Up, MappedInputManager::Button::Down}) {
+        if (input.wasPressed(button)) {
+          plusaudio::stepVolume(button == MappedInputManager::Button::Up ? 1 : -1);
+          input.suppressNextSideRelease(button);
+        }
+        if (input.wasPressed(button) || input.isPressed(button) || input.wasReleased(button)) upResult.consumed = true;
+      }
+      up_ = down_ = ButtonState{};
+    } else
+#endif
+    {
+      upResult = updateOne(input, MappedInputManager::Button::Up, true, up_, now, SETTINGS.sideButtonUpShort,
+                           SETTINGS.sideButtonUpLong);
+      downResult = updateOne(input, MappedInputManager::Button::Down, false, down_, now,
+                             SETTINGS.sideButtonDownShort, SETTINGS.sideButtonDownLong);
+    }
     Result leftResult = updateOne(input, MappedInputManager::Button::Left, true, left_, now,
                                   CrossPointSettings::PREVIOUS_PAGE, SETTINGS.frontButtonLeftLong);
     Result rightResult = updateOne(input, MappedInputManager::Button::Right, false, right_, now,

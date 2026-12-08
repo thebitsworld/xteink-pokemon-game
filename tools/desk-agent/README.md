@@ -1,7 +1,9 @@
 # Desk agent
 
-Serves this PC's CPU, RAM, disk and network numbers to an X3 Lite in Desk mode
-([plan](../../docs/development/desk-mode-plan.md)). The reader asks for `GET /v1/stats` over
+Serves this PC's CPU, RAM, disk and network numbers, and your Claude usage limits, to a reader in
+Desk mode ([user guide](../../docs/desk.md#pc-page-and-the-desk-agent),
+[plan](../../docs/development/desk-mode-plan.md)). Every release carries this folder as
+[xteink-desk-agent.zip](https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-desk-agent.zip). The reader asks for `GET /v1/stats` over
 the LAN about once a minute while charging and finds the agent by mDNS (`_xdesk._tcp`).
 
 It is read-only and has no login: anyone on your network can read these numbers (host name,
@@ -38,10 +40,11 @@ Without mDNS, put the agent's address in `/.crosspoint/desk.json` on the SD card
 
 ```json
 {"v": 1, "host": "DESKTOP", "ts": 1795174800, "cpu": 23, "ram": [19.5, 32.0],
- "disks": [["C:", 412.0, 1000.0]], "net": [2400000, 310000], "uptime": 274000, "claude": null}
+ "disks": [["C:", 412.0, 1000.0]], "disk_total": 1, "net": [2400000, 310000], "uptime": 274000, "claude": null}
 ```
 
-Percent, GB, bytes per second, seconds.
+Percent, GB, bytes per second, seconds. `disks` holds the four fullest drives, fullest first;
+`disk_total` counts every drive, and the reader shows "+N drives" for the ones it has no room for.
 
 ## Photos for the photo frame
 

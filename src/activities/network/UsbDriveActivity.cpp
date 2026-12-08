@@ -14,6 +14,74 @@
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "platform/PlusUsbAudio.h"
+
+#if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
+#include <soc/reg_base.h>
+#include <soc/soc.h>
+
+#include <MetalioPlusBoard.h>
+extern "C" bool tud_connected(void);
+extern "C" bool tud_mounted(void);
+extern "C" bool tud_suspended(void);
+#endif
+
+void UsbDriveActivity::sampleUsbDiag() {
+#if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
+  if (millis() - usbDiagAt < 500) return;
+  usbDiagAt = millis();
+  // Synopsys DWC OTG (S31 HS): GOTGCTL bit 19 B-session valid (VBUS), bit 16 connector ID (1 = B/device side),
+  // bit 21 current mode (1 = host); DSTS bits 1-2 enumerated speed (0 HS, 1/3 FS), bit 0 suspended.
+  const uint32_t gotgctl = REG_READ(DR_REG_USB_OTGHS_BASE + 0x000);
+  const uint32_t gintsts = REG_READ(DR_REG_USB_OTGHS_BASE + 0x014);
+  const uint32_t dsts = REG_READ(DR_REG_USB_OTGHS_BASE + 0x808);
+  const uint32_t dctl = REG_READ(DR_REG_USB_OTGHS_BASE + 0x804);
+  char next[sizeof(usbDiag)];
+  uint8_t c[2] = {0, 0};
+  const int batMa = freeink::metalio_plus::readRegisters(0x55, 0x0C, c, 2) ? static_cast<int16_t>(c[0] | (c[1] << 8)) : 0;
+  snprintf(next, sizeof(next), "bat %dmA vbus %u id %u host %u disc %u | reset %u cfg %u susp %u spd %u", batMa,
+           static_cast<unsigned>((gotgctl >> 19) & 1),
+           static_cast<unsigned>((gotgctl >> 16) & 1),
+           static_cast<unsigned>((gintsts >> 0) & 1), static_cast<unsigned>((dctl >> 1) & 1),
+           tud_connected() ? 1u : 0u, tud_mounted() ? 1u : 0u, tud_suspended() ? 1u : 0u,
+           static_cast<unsigned>((dsts >> 1) & 3));
+  // The battery current moves on every sample: redraw at most every 3 s.
+  static unsigned long drawnAt = 0;
+  if (strcmp(next, usbDiag) != 0 && millis() - drawnAt >= 3000) {
+    strcpy(usbDiag, next);
+    LOG_INF("USB", "diag %s", usbDiag);
+    drawnAt = millis();
+    requestUpdate();
+  }
+#endif
+}
+
+bool UsbDriveActivity::cableGone() {
+#if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
+  // The battery discharging is the sign. The host going quiet is not: with the controller's VBUS forced, a pulled
+  // cable leaves the bus neither suspended nor reset (seen on the unit). The charger's VBUS_STAT is no use either: it
+  // reads 0 with a cable in once its USB detection is done (MetalioPlusLogic.h, shouldCutBatfet). A PC, awake or
+  // asleep, powers the unit while the cable is in, so the gauge's Current() stays at or above zero.
+  constexpr unsigned long kCableGoneMs = 2000;
+  constexpr int kDischargeMa = -15;
+  static unsigned long checkedAt = 0;  // the gauge shares the I2C bus: four reads a second at most
+  if (millis() - checkedAt < 250) return cableGoneSince != 0 && millis() - cableGoneSince >= kCableGoneMs;
+  checkedAt = millis();
+  uint8_t c[2] = {0, 0};
+  const bool read = freeink::metalio_plus::readRegisters(0x55, 0x0C, c, 2);  // BQ27220 Current(), mA, signed
+  const int ma = read ? static_cast<int16_t>(c[0] | (c[1] << 8)) : 0;
+  if (!read || ma >= kDischargeMa) {
+    if (cableGoneSince != 0) LOG_INF("USB", "cable check: battery %d mA (read %d)", ma, read);
+    cableGoneSince = 0;
+    return false;
+  }
+  if (cableGoneSince == 0) LOG_INF("USB", "cable check: battery %d mA, cable gone?", ma);
+  if (cableGoneSince == 0) cableGoneSince = millis() | 1;
+  return millis() - cableGoneSince >= kCableGoneMs;
+#else
+  return false;
+#endif
+}
 
 void UsbDriveActivity::onEnter() {
   Activity::onEnter();
@@ -39,6 +107,7 @@ void UsbDriveActivity::onEnter() {
   // Invalidate while FAT is still mounted. USB writes bypass firmware hooks,
   // and endUsbDrive() leaves the filesystem detached until the reboot.
   ImageFolderIndex::invalidate();
+  plus_usb_audio::stopForUsbDrive();  // the Plus's USB-C port: earbuds off, the drive takes the OTG controller
   if (!Storage.beginUsbDrive()) {
     LOG_ERR("USB", "Unable to start USB Drive");
     preparing = false;
@@ -77,6 +146,19 @@ void UsbDriveActivity::loop() {
     }
   }
 #endif
+
+  // Test builds keep the line on the connected screen too (the serial port is off while the drive is up).
+#if CROSSINK_SERIAL_INPUT
+  if (state == State::WaitingForHost || state == State::Connected || state == State::Accessed) sampleUsbDiag();
+#else
+  if (state == State::WaitingForHost) sampleUsbDiag();
+#endif
+
+  if ((state == State::Connected || state == State::Accessed) && cableGone()) {
+    LOG_INF("USB", "USB Drive cable pulled without eject");
+    restartToHome();
+    return;
+  }
 
   // USB suspend also occurs while a computer sleeps with the card mounted.
   // Keep ownership with that host until eject or a confirmed disconnect.
@@ -146,11 +228,14 @@ void UsbDriveActivity::render(RenderLock&&) {
   } else
     switch (state) {
       case State::WaitingForHost:
-        renderMessage(tr(STR_USB_DRIVE_WAITING));
+        renderMessage(tr(STR_USB_DRIVE_WAITING), usbDiag[0] ? usbDiag : nullptr);
         break;
       case State::Connected:
       case State::Accessed:
         renderMessage(tr(STR_USB_DRIVE_CONNECTED), tr(STR_USB_DRIVE_EJECT_HINT));
+#if CROSSINK_SERIAL_INPUT
+        if (usbDiag[0]) renderer.drawCenteredText(UI_10_FONT_ID, renderer.getScreenHeight() * 3 / 4, usbDiag);
+#endif
         break;
       case State::IoError:
         renderMessage(startFailed ? tr(STR_USB_DRIVE_START_ERROR) : tr(STR_USB_DRIVE_ERROR));

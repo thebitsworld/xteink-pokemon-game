@@ -4,6 +4,7 @@
 
 #include <Arduino.h>
 #include <BleKeyboardHost.h>
+#include <BleRemoteProfiles.h>
 #include <BoardConfig.h>
 #include <Epub/Section.h>
 #include <HalPowerManager.h>
@@ -56,7 +57,9 @@ constexpr char TAG[] = "BT";
 constexpr char HOST_NAME[] = "Xteink Pokemon";
 constexpr char BUTTONS_PATH[] = "/.crosspoint/bluetooth_buttons.bin";
 constexpr char BUTTONS_TMP_PATH[] = "/.crosspoint/bluetooth_buttons.tmp";
-constexpr uint8_t BUTTONS_MAGIC[4] = {'B', 'T', 'B', '1'};
+// BTB1: the eight controls; BTB2 adds the action slots (both read).
+constexpr uint8_t BUTTONS_MAGIC_V1[4] = {'B', 'T', 'B', '1'};
+constexpr uint8_t BUTTONS_MAGIC[4] = {'B', 'T', 'B', '2'};
 constexpr uint8_t NO_CONTROL = ControlCount;
 
 // One held controller button: the edge code its release carries, the control.
@@ -67,7 +70,11 @@ struct Held {
 
 std::array<Held, 8> held{};
 std::array<uint32_t, 8> pendingReleases{};
-uint32_t learned[ControlCount] = {};
+uint32_t learned[LearnSlotCount] = {};
+uint8_t pendingAction = 0;  // CrossPointSettings::SHORT_PWRBTN, 0 = none (IGNORE)
+// The connected remote's SDK profile (BleRemoteProfiles.h), looked up once per link.
+int remoteProfile = -1;
+bool remoteProfileKnown = false;
 bool learnedLoaded = false;
 bool learning = false;
 uint32_t learnedPress = 0;
@@ -86,6 +93,9 @@ constexpr uint32_t LEARN_QUIET_MS = 250;
 constexpr uint32_t LEARN_STUCK_MS = 1500;
 bool wasConnected = false;
 bool pausedForMemory = false;
+bool pausedForWifi = false;
+bool (*wifiStillBusy)() = nullptr;  // resumeAfterWifi(): the radio waits until it returns false
+bool wifiResumePending = false;
 // Serialises the radio's start/stop with its use: a chapter layout on the
 // render task stops it (layoutStarted()) while the main loop polls it.
 std::recursive_mutex radioMutex;
@@ -193,18 +203,23 @@ void loadLearned() {
   std::memset(learned, 0, sizeof(learned));
   HalFile file;
   if (!Storage.openFileForRead(TAG, BUTTONS_PATH, file)) return;
-  uint8_t bytes[4 + 4 * ControlCount] = {};
+  uint8_t bytes[4 + 4 * LearnSlotCount] = {};
   const int count = file.read(bytes, sizeof(bytes));
   file.close();
-  if (count != static_cast<int>(sizeof(bytes)) || std::memcmp(bytes, BUTTONS_MAGIC, 4) != 0) return;
-  for (uint8_t i = 0; i < ControlCount; ++i) std::memcpy(&learned[i], bytes + 4 + 4 * i, 4);
+  uint8_t slots = 0;
+  if (count == static_cast<int>(sizeof(bytes)) && std::memcmp(bytes, BUTTONS_MAGIC, 4) == 0) {
+    slots = LearnSlotCount;
+  } else if (count == static_cast<int>(4 + 4 * ControlCount) && std::memcmp(bytes, BUTTONS_MAGIC_V1, 4) == 0) {
+    slots = ControlCount;  // saved before the action slots
+  }
+  for (uint8_t i = 0; i < slots; ++i) std::memcpy(&learned[i], bytes + 4 + 4 * i, 4);
 }
 
 bool saveLearned() {
   (void)Storage.mkdir("/.crosspoint");
-  uint8_t bytes[4 + 4 * ControlCount] = {};
+  uint8_t bytes[4 + 4 * LearnSlotCount] = {};
   std::memcpy(bytes, BUTTONS_MAGIC, 4);
-  for (uint8_t i = 0; i < ControlCount; ++i) std::memcpy(bytes + 4 + 4 * i, &learned[i], 4);
+  for (uint8_t i = 0; i < LearnSlotCount; ++i) std::memcpy(bytes + 4 + 4 * i, &learned[i], 4);
   HalFile file;
   if (!Storage.openFileForWrite(TAG, BUTTONS_TMP_PATH, file)) return false;
   const bool written = file.write(bytes, sizeof(bytes)) == sizeof(bytes);
@@ -281,13 +296,65 @@ uint8_t controlForTouch(const uint32_t code) {
   return best;
 }
 
+// The connected remote's profile key for `code` as a control, else NO_CONTROL.
+uint8_t controlForProfile(const uint32_t code) {
+  if (!remoteProfileKnown) {
+    remoteProfileKnown = true;
+    remoteProfile = freeink::remoteButtonProfileIndex(BleHid.connectedName());
+    if (remoteProfile >= 0) {
+      LOG_INF(TAG, "Remote profile: %s", freeink::kRemoteButtonProfiles[remoteProfile].namePrefix);
+    }
+  }
+  if (remoteProfile < 0) return NO_CONTROL;
+  const auto& profile = freeink::kRemoteButtonProfiles[remoteProfile];
+  for (uint8_t i = 0; i < profile.count; ++i) {
+    const auto& b = profile.buttons[i];
+    const bool match = b.anyReport ? (b.code & 0xFFFF) == (code & 0xFFFF) : b.code == code;
+    if (!match) continue;
+    switch (b.key) {
+      case freeink::RemoteKey::Right:
+      case freeink::RemoteKey::PageDown:
+        return Right;
+      case freeink::RemoteKey::Left:
+      case freeink::RemoteKey::PageUp:
+        return Left;
+      default:
+        return NO_CONTROL;
+    }
+  }
+  return NO_CONTROL;
+}
+
 uint8_t controlFor(const freeink::RawButtonEvent& event) {
   const uint32_t code = event.code();
   if (isTouchCode(code)) return controlForTouch(code);
   for (uint8_t i = 0; i < ControlCount; ++i) {
     if (learned[i] != 0 && learned[i] == code) return i;
   }
+  const uint8_t fromProfile = controlForProfile(code);
+  if (fromProfile != NO_CONTROL) return fromProfile;
   return controlForKey(event.keycode);
+}
+
+// The power button's action for an action slot.
+uint8_t shortcutForSlot(const uint8_t slot) {
+  switch (slot) {
+    case LightAction: return CrossPointSettings::SHORT_PWRBTN::TOGGLE_FRONTLIGHT;
+    case LockAction: return CrossPointSettings::SHORT_PWRBTN::QUICK_LOCK;
+    case RefreshAction: return CrossPointSettings::SHORT_PWRBTN::FORCE_REFRESH;
+    case ScreenshotAction: return CrossPointSettings::SHORT_PWRBTN::SCREENSHOT;
+    default: return CrossPointSettings::SHORT_PWRBTN::IGNORE;
+  }
+}
+
+// The action a press runs (learned for an action slot), or IGNORE.
+uint8_t actionFor(const uint32_t code) {
+  for (uint8_t s = 0; s < ActionSlotCount; ++s) {
+    const uint32_t want = learned[ControlCount + s];
+    if (want == 0) continue;
+    if (want == code || (isTouchCode(code) && isTouchCode(want) && sameButton(want, code))) return shortcutForSlot(s);
+  }
+  return CrossPointSettings::SHORT_PWRBTN::IGNORE;
 }
 
 bool controlHeld(const uint8_t control) {
@@ -528,6 +595,17 @@ bool lastStartWasMemory() { return startErrorIsMemory; }
 
 void pump(const MappedInputManager& input) {
   std::lock_guard<std::recursive_mutex> lock(radioMutex);
+  if (wifiResumePending && (wifiStillBusy == nullptr || !wifiStillBusy())) {
+    wifiResumePending = false;
+    wifiStillBusy = nullptr;
+    if (SETTINGS.bluetoothEnabled) {
+#if FREEINK_MCU_C3
+      // X3/X4: policyTick() starts it where it may run (the reader).
+#else
+      if (!startRadio()) LOG_ERR(TAG, "Radio not back after Desk: %s", lastStartError());
+#endif
+    }
+  }
   input.remoteBeginFrame();
   if (!BleHid.isRunning()) {
     if (heldControls() != 0) releaseAll(input);  // stopped or paused while a button was down
@@ -537,6 +615,7 @@ void pump(const MappedInputManager& input) {
 
   const bool connected = BleHid.isConnected();
   if (wasConnected && !connected) releaseAll(input);  // a dropped link releases what it held
+  if (wasConnected != connected) remoteProfileKnown = false;  // another remote may link next
   wasConnected = connected;
 
   // A release that came in the frame of its press waits one frame, so screens
@@ -578,6 +657,11 @@ void pump(const MappedInputManager& input) {
       continue;
     }
     if (event.wasRest) continue;
+    const uint8_t action = actionFor(code);
+    if (action != CrossPointSettings::SHORT_PWRBTN::IGNORE) {
+      pendingAction = action;  // runs from the main loop (takeAction()); its release finds nothing held
+      continue;
+    }
     const uint8_t control = controlFor(event);
     if (control == NO_CONTROL) continue;
     Held* slot = nullptr;
@@ -604,7 +688,15 @@ uint8_t heldControls() {
   return mask;
 }
 
+bool takeAction(uint8_t& action) {
+  if (pendingAction == CrossPointSettings::SHORT_PWRBTN::IGNORE) return false;
+  action = pendingAction;
+  pendingAction = CrossPointSettings::SHORT_PWRBTN::IGNORE;
+  return true;
+}
+
 void stopForSleep() {
+  pendingAction = CrossPointSettings::SHORT_PWRBTN::IGNORE;
   held.fill({});
   pendingReleases.fill(0);
   (void)stopRadio();
@@ -615,6 +707,21 @@ void pauseForMemory() {
   if (!BleHid.isRunning()) return;
   pausedForMemory = stopRadio();
 #endif
+}
+
+void pauseForWifi() {
+  wifiResumePending = false;
+  wifiStillBusy = nullptr;
+  if (pausedForWifi || !BleHid.isRunning()) return;
+  pausedForWifi = stopRadio();
+  if (pausedForWifi) LOG_INF(TAG, "Radio paused for Desk's Wi-Fi");
+}
+
+void resumeAfterWifi(bool (*stillBusy)()) {
+  if (!pausedForWifi) return;
+  pausedForWifi = false;
+  wifiStillBusy = stillBusy;
+  wifiResumePending = true;
 }
 
 void resumeAfterMemory() {
@@ -641,12 +748,12 @@ bool takeLearnedPress(uint32_t& code) {
   return true;
 }
 
-uint32_t learnedCode(const Control control) {
+uint32_t learnedCode(const uint8_t slot) {
   loadLearned();
-  return control < ControlCount ? learned[control] : 0;
+  return slot < LearnSlotCount ? learned[slot] : 0;
 }
 
-void setLearnedCodes(const uint32_t (&codes)[ControlCount]) {
+void setLearnedCodes(const uint32_t (&codes)[LearnSlotCount]) {
   std::memcpy(learned, codes, sizeof(learned));
   learnedLoaded = true;
   if (!saveLearned()) LOG_ERR(TAG, "Could not save controller buttons");

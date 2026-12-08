@@ -482,7 +482,7 @@ void StatusBarSettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
       row.label = I18N.get(rootLabels[i]);
       row.value = i == 2   ? xtcModeLabel(SETTINGS.xtcStatusBarMode)
                   : i == 3 ? I18N.get(textSizeNames[std::min<uint8_t>(SETTINGS.statusBarTextSize, 2)])
-                           : ">";
+                           : "›";  // the Inkdex chevron (xteink-pokemon; was ">")
     } else {
       const int item = i;
       if (item <= SLOT_RIGHT_3) {

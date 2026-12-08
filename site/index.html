@@ -1,13 +1,134 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta http-equiv="refresh" content="0; url=./install.html">
-    <link rel="canonical" href="./install.html">
-    <title>Xteink Pokémon Game</title>
-  </head>
-  <body>
-    <p><a href="./install.html">Open the download and install guide</a></p>
-  </body>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Firmware cho máy đọc Xteink X3, X4, X4 Pro, X4 Classic và Metalio E-Ink4 Plus: máy đọc sách điện tử đầy đủ, kèm trò chơi Pokémon lớn lên theo thời gian bạn đọc, ứng dụng, chế độ Desk và nhiều thứ khác.">
+  <title>Xteink Pokémon Game · firmware cho máy đọc sách</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <script src="assets/site.js"></script>
+</head>
+<body>
+<header class="site-header"><div class="inner">
+  <a class="brand" href="index.html"><img src="assets/logo.png" alt=""><span>Xteink Pokémon Game<small>Firmware cho máy đọc sách</small></span></a>
+  <nav class="nav" aria-label="Điều hướng chính">
+    <a href="index.html">Trang chủ</a><a href="install.html">Cài firmware</a><a href="flash.html">Nạp qua web</a><a href="locked.html">Máy khoá USB</a><a href="manual.html">Hướng dẫn</a><a href="fonts.html">Phông chữ</a><a href="https://github.com/thebitsworld/xteink-pokemon-game">GitHub</a>
+  </nav>
+  <div class="lang-switch" aria-label="Ngôn ngữ"><span aria-current="true">Tiếng Việt</span><a href="en/index.html" hreflang="en" lang="en">English</a></div>
+  <button class="theme-toggle" type="button" aria-label="Bật/tắt giao diện tối">☾</button>
+</div></header>
+
+<main>
+  <section class="hero">
+    <div>
+      <p class="eyebrow">Firmware miễn phí cho máy đọc e-ink</p>
+      <h1>Đọc sách. Nuôi Pokémon.</h1>
+      <p class="lead">Một phần mềm đọc sách hoàn chỉnh cho Xteink X3, X4, X4 Pro, X4 Classic và Metalio E-Ink4 Plus, kèm một chuyến phiêu lưu Pokémon chỉ tiến lên khi bạn thật sự đọc.</p>
+      <div class="buttons">
+        <a class="btn accent" href="install.html">Cài ngay</a>
+        <a class="btn ghost" href="manual.html">Xem hướng dẫn</a>
+      </div>
+      <p class="muted">Dựa trên <a href="https://github.com/uxjulia/CrossInk">CrossInk</a> và <a href="https://github.com/crosspoint-reader/crosspoint-reader">CrossPoint Reader</a>. Mã nguồn mở theo giấy phép MIT.</p>
+    </div>
+    <div class="hero-art">
+      <img src="assets/shots/vi/today.png" alt="Tab Hôm nay: cuốn sách đang đọc, số phút đọc và Pokémon của bạn" width="430" height="720">
+      <img src="assets/shots/vi/pokemon.png" alt="Tab Pokémon: Pokémon dẫn đầu, đội hình và những gì đang chờ trên đường" width="430" height="720">
+    </div>
+  </section>
+
+  <h2>Bạn đang dùng máy nào?</h2>
+  <div class="grid">
+    <a class="card" href="install.html#xteink-x3-x4"><h3>Xteink X3 / X4</h3><p>Dùng nút bấm. Cài qua USB, hoặc từ thẻ SD nếu máy X3 của bạn bị khoá USB.</p><span class="tag">ESP32-C3</span></a>
+    <a class="card" href="install.html#xteink-x4-pro"><h3>Xteink X4 Pro</h3><p>Màn hình cảm ứng và đèn nền. Có sẵn Game Boy và hỗ trợ tay cầm Bluetooth.</p><span class="tag">ESP32-S3</span></a>
+    <a class="card" href="install.html#xteink-x4-classic"><h3>Xteink X4 Classic</h3><p>Chỉ có nút bấm. Bản dựng mới: chỉ nên cài nếu bạn sẵn lòng thử nghiệm.</p><span class="tag">ESP32-S3</span></a>
+    <a class="card" href="install.html#metalio-plus"><h3>Metalio E-Ink4 Plus</h3><p>Màn hình cảm ứng 4,7", có loa và micro. Cài từ đầu hoặc nâng cấp ngay trên trình duyệt.</p><span class="tag">ESP32-S31</span></a>
+  </div>
+
+  <h2>Có gì bên trong</h2>
+  <div class="feature-list">
+    <div class="card"><h3>Một máy đọc sách thực thụ</h3>
+      <ul>
+        <li>EPUB, TXT và nhiều định dạng khác, dùng được phông chữ riêng từ thẻ SD</li>
+        <li>Cỡ chữ, giãn dòng, lề, chế độ tối, ngắt từ cho hơn 20 ngôn ngữ</li>
+        <li>Tìm trong sách, chú thích mở ngay trên trang</li>
+        <li>Dấu trang, đánh dấu đoạn văn và đoạn trích, lưu cả thành ghi chú Markdown; nhập đoạn trích từ Kindle</li>
+        <li>Từ điển, thống kê đọc kèm biểu đồ 30 ngày, đồng bộ KOReader, thư viện trực tuyến OPDS</li>
+      </ul>
+    </div>
+    <div class="card"><h3>Trò chơi Pokémon</h3>
+      <ul>
+        <li>Pokémon dẫn đầu nhận kinh nghiệm từ từng lần lật trang thật</li>
+        <li>Pokémon hoang dã, huấn luyện viên và vật phẩm xuất hiện khi bạn đọc</li>
+        <li>Đấu theo lượt, 8 Thủ lĩnh Nhà thi đấu, Tứ Thiên Vương và Nhà vô địch</li>
+        <li>Đủ 151 Pokémon thế hệ đầu, tiến hoá, Pokédex, Pokémon shiny</li>
+      </ul>
+    </div>
+    <div class="card"><h3>Ứng dụng và trò chơi</h3>
+      <ul>
+        <li>Hơn 50 trò chơi và công cụ từ Cửa hàng ngay trên máy</li>
+        <li>Cờ vua, cờ vây, cờ tướng, Tiến lên, Sudoku, Solitaire, 2048…</li>
+        <li>Game Boy và Game Boy Color trên X4 Pro</li>
+      </ul>
+    </div>
+    <div class="card"><h3>Chế độ Desk</h3>
+      <ul>
+        <li>Đồng hồ kèm lịch âm và thời tiết</li>
+        <li>CPU, RAM của máy tính và mức dùng Claude</li>
+        <li>Khung ảnh và hẹn giờ Pomodoro</li>
+        <li>Dải sách đang đọc, và nhắc việc, báo thức trên Metalio Plus</li>
+      </ul>
+    </div>
+    <div class="card"><h3>Kết nối khi bạn cần</h3>
+      <ul>
+        <li>Gửi sách từ trình duyệt qua Wi-Fi, hoặc dùng Ổ USB</li>
+        <li>Cập nhật qua Wi-Fi, hoặc tải tệp firmware lên từ trình duyệt</li>
+        <li>Remote lật trang và tay cầm Bluetooth</li>
+        <li>Trao đổi save và sách với một máy đọc ở gần</li>
+      </ul>
+    </div>
+    <div class="card"><h3>Riêng cho Metalio Plus</h3>
+      <ul>
+        <li>Đọc to bằng giọng đọc ngoại tuyến, và sách nói MP3</li>
+        <li>Nghe qua loa, tai nghe Bluetooth hoặc tai nghe USB-C</li>
+        <li>Hỏi AI về một trang hay một đoạn văn (dùng khoá API của bạn; cũng có trên X4 Pro)</li>
+        <li>Trợ lý giọng nói qua loa và micro: sách, từ điển, báo thức, phiên dịch Việt – Anh</li>
+        <li>Nghiêng máy để lật trang và tự xoay màn hình, hiệu ứng lật trang, hai phím cảm ứng dưới màn hình, rung khi chạm</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>Xem thử bên trong</h2>
+  <p class="muted">Ảnh chụp từ X4 Pro; các máy khác hiển thị cùng những màn hình này theo kích thước của chúng.</p>
+  <div class="shots">
+    <figure><img src="assets/shots/vi/today.png" alt="" loading="lazy" width="430" height="720"><figcaption>Hôm nay: sách đang đọc, thời gian đọc, Pokémon và thời tiết</figcaption></figure>
+    <figure><img src="assets/shots/vi/library.png" alt="" loading="lazy" width="430" height="720"><figcaption>Thư viện</figcaption></figure>
+    <figure><img src="assets/shots/vi/reader.png" alt="" loading="lazy" width="430" height="720"><figcaption>Đang đọc sách</figcaption></figure>
+    <figure><img src="assets/shots/vi/pokemon.png" alt="" loading="lazy" width="430" height="720"><figcaption>Tab Pokémon</figcaption></figure>
+    <figure><img src="assets/shots/vi/starter.png" alt="" loading="lazy" width="430" height="720"><figcaption>Chọn Pokémon khởi đầu</figcaption></figure>
+    <figure><img src="assets/shots/vi/battle.png" alt="" loading="lazy" width="430" height="720"><figcaption>Gặp Pokémon hoang dã</figcaption></figure>
+    <figure><img src="assets/shots/vi/party.png" alt="" loading="lazy" width="430" height="720"><figcaption>Đội hình của bạn</figcaption></figure>
+    <figure><img src="assets/shots/vi/pokedex-detail.png" alt="" loading="lazy" width="430" height="720"><figcaption>Thẻ Pokédex</figcaption></figure>
+    <figure><img src="assets/shots/vi/trainer-card.png" alt="" loading="lazy" width="430" height="720"><figcaption>Thẻ huấn luyện viên</figcaption></figure>
+    <figure><img src="assets/shots/vi/apps.png" alt="" loading="lazy" width="430" height="720"><figcaption>Ứng dụng và trò chơi</figcaption></figure>
+    <figure><img src="assets/shots/vi/settings.png" alt="" loading="lazy" width="430" height="720"><figcaption>Cài đặt</figcaption></figure>
+    <figure><img src="assets/shots/vi/desk-main.png" alt="" loading="lazy" width="430" height="720"><figcaption>Desk: đồng hồ, lịch âm và thời tiết</figcaption></figure>
+    <figure><img src="assets/shots/vi/desk-calendar.png" alt="" loading="lazy" width="430" height="720"><figcaption>Desk: lịch tháng</figcaption></figure>
+    <figure><img src="assets/shots/vi/desk-pc.png" alt="" loading="lazy" width="430" height="720"><figcaption>Desk: máy tính của bạn và mức dùng Claude</figcaption></figure>
+    <figure><img src="assets/shots/vi/desk-pomodoro.png" alt="" loading="lazy" width="430" height="720"><figcaption>Desk: hẹn giờ Pomodoro</figcaption></figure>
+  </div>
+
+  <h2>Yên tâm dùng thử</h2>
+  <ul>
+    <li><b>Sách và save vẫn còn nguyên.</b> Cài đặt hay cập nhật không bao giờ đụng tới sách, tiến độ đọc hay save Pokémon trên thẻ SD.</li>
+    <li><b>Tệp sai sẽ bị từ chối.</b> Cả trình cập nhật trên máy lẫn trang nạp qua web đều kiểm tra chip và dòng máy trước khi ghi.</li>
+    <li><b>Bạn có thể quay lại.</b> Khôi phục bản sao lưu mà trang nạp qua web đã tạo, hoặc cài CrossPoint hay CrossInk theo đúng cách bạn đã cài firmware này. Xem <a href="install.html#going-back">Quay lại firmware cũ</a>.</li>
+  </ul>
+</main>
+
+<footer class="site-footer"><div class="inner">
+  <p>Pokémon cùng các tên gọi và hình ảnh liên quan thuộc về chủ sở hữu bản quyền. Đây là dự án không chính thức do người hâm mộ làm, không liên kết với hay được bảo trợ bởi Nintendo, Creatures, GAME FREAK, The Pokémon Company, Xteink, Metalio, CrossInk hay CrossPoint Reader.</p>
+  <p><a href="https://github.com/thebitsworld/xteink-pokemon-game">Mã nguồn trên GitHub</a></p>
+</div></footer>
+</body>
 </html>

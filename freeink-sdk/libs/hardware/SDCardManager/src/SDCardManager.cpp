@@ -238,7 +238,7 @@ bool SDCardManager::begin() {
   };
   bool cardReady = false;
   bool volumeReady = false;
-#if FREEINK_MCU_S3 || FREEINK_MCU_ESP32
+#if FREEINK_MCU_S3 || FREEINK_MCU_ESP32 || FREEINK_MCU_S31
   if (BoardConfig::ACTIVE.sd.separateSpi && SD_SCLK >= 0 && SD_MOSI >= 0 && SD_MISO >= 0) {
     static SPIClass dedicatedSdSpi(HSPI);
     if (dedicatedSdSpi.begin(SD_SCLK, SD_MISO, SD_MOSI, SD_CS)) {
@@ -272,7 +272,7 @@ bool SDCardManager::begin() {
       if (volumeReady || attempt + 1 == attempts) break;
       delay(80);
     }
-#if FREEINK_MCU_S3 || FREEINK_MCU_ESP32
+#if FREEINK_MCU_S3 || FREEINK_MCU_ESP32 || FREEINK_MCU_S31
   }
 #endif
 

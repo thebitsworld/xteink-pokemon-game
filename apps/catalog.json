@@ -19,7 +19,7 @@
     {
       "id": "wordle",
       "name": "Wordle",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "author": "Mumfee",
       "description": "5-letter word deduction game with on-screen keyboard",
       "files": [
@@ -34,7 +34,7 @@
     {
       "id": "2048",
       "name": "2048",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "author": "Mumfee",
       "description": "Classic 4x4 sliding tile number puzzle with a best score",
       "files": [
@@ -48,7 +48,7 @@
     {
       "id": "sudoku",
       "name": "Sudoku",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "author": "Mumfee",
       "description": "Classic 9x9 Sudoku logic puzzle with puzzle generator",
       "files": [
@@ -211,7 +211,7 @@
     {
       "id": "minesweeper",
       "name": "Minesweeper",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "xteink-pokemon-game",
       "description": "Clear the field without digging up a mine. Three sizes, best times, hold to flag",
       "files": [
@@ -256,7 +256,7 @@
     {
       "id": "solitaire",
       "name": "Solitaire",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "xteink-pokemon-game",
       "description": "Klondike solitaire, draw one or three, with undo and your game kept for later",
       "files": [
@@ -275,7 +275,7 @@
     {
       "id": "knucklebones",
       "name": "Knucklebones",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "xteink-pokemon-game",
       "description": "Dice duel on two 3x3 grids: stack matching dice, knock out your opponent's. Device or a friend",
       "files": [
@@ -291,7 +291,7 @@
     {
       "id": "yacht",
       "name": "Yacht",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "xteink-pokemon-game",
       "description": "Five dice, three rolls, thirteen boxes. Play solo for a high score, the device, or a friend",
       "files": [
@@ -308,7 +308,7 @@
     {
       "id": "nonogram",
       "name": "Nonogram",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "xteink-pokemon-game",
       "description": "Picture logic puzzles from 5x5 to 12x12, made fresh on the reader. Every one has a single solution",
       "files": [
@@ -325,7 +325,7 @@
     {
       "id": "checkers",
       "name": "Checkers",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "xteink-pokemon-game",
       "description": "English draughts with compulsory captures. Play the device at three levels or a friend on the same reader",
       "files": [
@@ -342,7 +342,7 @@
     {
       "id": "seabattle",
       "name": "Sea Battle",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "xteink-pokemon-game",
       "description": "Find and sink the hidden fleet before it sinks yours. Three levels, from random shots to a probability hunter",
       "files": [
@@ -383,7 +383,7 @@
     {
       "id": "hex",
       "name": "Hex",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "xteink-pokemon-game",
       "description": "Connect your two sides of a rhombus of hexagons before your opponent does. 7x7 to 11x11, device or friend",
       "files": [
@@ -399,7 +399,7 @@
     {
       "id": "go",
       "name": "Go",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "xteink-pokemon-game",
       "description": "The board game of surrounding territory, 9x9 or 13x13, area scoring. Play the device or a friend",
       "files": [
@@ -415,7 +415,7 @@
     {
       "id": "chess",
       "name": "Chess",
-      "version": "1.0.1",
+      "version": "1.0.3",
       "author": "xteink-pokemon-game",
       "description": "Full chess rules against the device at three levels or a friend, with take-backs and saved games",
       "files": [
@@ -453,7 +453,7 @@
     {
       "id": "xiangqi",
       "name": "Xiangqi",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "xteink-pokemon-game",
       "description": "Chinese chess (cờ tướng) against the device at three levels or a friend, with take-backs and saved games",
       "files": [
@@ -490,7 +490,7 @@
     {
       "id": "bazaar",
       "name": "Bazaar",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "xteink-pokemon-game",
       "description": "Two-player trading card game against the device: take, exchange and sell goods in sets, keep the most camels",
       "files": [
@@ -510,7 +510,7 @@
     {
       "id": "whodunit",
       "name": "Whodunit",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "xteink-pokemon-game",
       "description": "Logic-grid murder mysteries made fresh on the reader: deduce who had what and was where, then accuse",
       "files": [
@@ -533,7 +533,7 @@
     {
       "id": "dungeon",
       "name": "Dungeon Map",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "xteink-pokemon-game",
       "description": "Wall in a dungeon from the numbers on its edges, the monsters in its dead ends and the treasure in its rooms. Every map has one solution",
       "files": [
@@ -552,7 +552,7 @@
     {
       "id": "tide",
       "name": "Tide & Paper",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "xteink-pokemon-game",
       "description": "Collect pairs and sets of sea cards against the device, then stop the round - or bet on a last chance. First to 40 wins",
       "files": [
@@ -603,7 +603,7 @@
     {
       "id": "dial",
       "name": "Mind Dial",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "xteink-pokemon-game",
       "description": "A party game for three or more around one reader: give a clue for a hidden spot on a scale between two ideas, and the group guesses where it is",
       "files": [
@@ -634,7 +634,7 @@
     {
       "id": "circle",
       "name": "Inner Circle",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "xteink-pokemon-game",
       "description": "A party game for 4 to 8: find the secret word with yes/no questions, then unmask the Insider who knew it all along",
       "files": [
@@ -650,7 +650,7 @@
     {
       "id": "cult",
       "name": "Cult Ledger",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "xteink-pokemon-game",
       "description": "A solo card game: run a small cult, gather relics, members and an offering, dodge the police - and summon a god before the inspector arrives",
       "files": [
@@ -667,7 +667,7 @@
     {
       "id": "toyfront",
       "name": "Toy Front",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "xteink-pokemon-game",
       "description": "Toy armies fight over a board of bases for medals, you against the device: build, reinforce, attack - and keep some strong toys for the end",
       "files": [
@@ -684,7 +684,7 @@
     {
       "id": "caro",
       "name": "Caro",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "xteink-pokemon-game",
       "description": "Gomoku (cờ caro) on a 15x15 board: five in a row wins. Against the device at three levels or a friend, with take-backs and saved games",
       "files": [
@@ -703,7 +703,7 @@
     {
       "id": "reversi",
       "name": "Reversi",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "xteink-pokemon-game",
       "description": "Outflank and flip discs on an 8x8 board against the device at three levels or a friend, with take-backs and saved games",
       "files": [
@@ -722,7 +722,7 @@
     {
       "id": "oanquan",
       "name": "O An Quan",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "xteink-pokemon-game",
       "description": "Ô ăn quan, the Vietnamese mandarin-square mancala: sow stones, capture squares and the two mandarins, against the device at three levels or a friend",
       "files": [
@@ -741,7 +741,7 @@
     {
       "id": "tienlen",
       "name": "Tien Len",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "xteink-pokemon-game",
       "description": "Tiến lên miền Nam, the Vietnamese climbing card game, against three device players at two levels, with a running points table",
       "files": [
@@ -771,7 +771,7 @@
     {
       "id": "coup",
       "name": "Co Up",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "xteink-pokemon-game",
       "description": "Hidden xiangqi (cờ úp): all but the generals start face down and turn up as they move. Against the device at three levels or a friend, with take-backs and saved games",
       "files": [
@@ -808,7 +808,7 @@
     {
       "id": "dots",
       "name": "Dots and Boxes",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "xteink-pokemon-game",
       "description": "Draw lines between dots and close boxes to score them, on 3x3 to 6x6 boards. Against the device at three levels or a friend, with take-backs and saved games",
       "files": [
@@ -828,7 +828,7 @@
     {
       "id": "patience",
       "name": "Patience",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "xteink-pokemon-game",
       "description": "FreeCell with numbered deals and Spider with one, two or four suits, with unlimited undo and statistics",
       "files": [
@@ -859,7 +859,7 @@
     {
       "id": "logic",
       "name": "Logic Puzzles",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": "xteink-pokemon-game",
       "description": "Hashi, Lights Out, Slitherlink, Kakuro and Light Up made fresh on the reader, each with a single solution, at three levels",
       "files": [
@@ -894,7 +894,7 @@
     {
       "id": "hexland",
       "name": "Hexland",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "xteink-pokemon-game",
       "description": "Hex-island trading and building game against three device players: roll for resources, trade with the bank, ports and players, build roads, settlements and cities, first to 10 points",
       "files": [
@@ -917,13 +917,14 @@
         "ui.lua"
       ],
       "devices": [
-        "x4pro"
+        "x4pro",
+        "plus"
       ]
     },
     {
       "id": "phom",
       "name": "Phom",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "xteink-pokemon-game",
       "description": "Phỏm (tá lả), the Vietnamese rummy: eat or draw, build melds and hold the fewest points, against three device players at two levels, with a running points table",
       "files": [
@@ -954,7 +955,7 @@
     {
       "id": "backgammon",
       "name": "Backgammon",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "xteink-pokemon-game",
       "description": "Backgammon (cờ thỏ cáo): race your 15 checkers home and bear them off, against the device at three levels or a friend, with gammons, backgammons, match points and saved games",
       "files": [
@@ -975,7 +976,7 @@
     {
       "id": "morris",
       "name": "Nine Men's Morris",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "xteink-pokemon-game",
       "description": "Nine Men's Morris (cờ cối xay): form mills and take pieces, against the device at three levels or a friend, with take-backs and saved games",
       "files": [
@@ -996,7 +997,7 @@
     {
       "id": "samloc",
       "name": "Sam Loc",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "xteink-pokemon-game",
       "description": "Sâm lốc, the Vietnamese shedding card game: 10 cards each, báo Sâm and báo 1, against three device players at two levels, with a running points table",
       "files": [
@@ -1026,7 +1027,7 @@
     {
       "id": "mancala",
       "name": "Mancala",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "xteink-pokemon-game",
       "description": "Mancala with Kalah rules: sow seeds around the board, earn extra turns and captures, against the device at three levels or a friend",
       "files": [
@@ -1045,7 +1046,7 @@
     {
       "id": "coganh",
       "name": "Co Ganh",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "xteink-pokemon-game",
       "description": "Cờ gánh, the Vietnamese folk board game: flank and surround your opponent's pieces to win them over, against the device at three levels or a friend, with take-backs and saved games",
       "files": [
@@ -1066,7 +1067,7 @@
     {
       "id": "codebreak",
       "name": "Code Breaker",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "xteink-pokemon-game",
       "description": "Code Breaker (đoán mã): find a hidden code of 4 or 5 symbols from black and white peg scores, or let the device break yours. Easy, Normal and Hard plus custom sizes, stats and saved games",
       "files": [

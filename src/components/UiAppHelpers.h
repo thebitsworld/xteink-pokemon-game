@@ -2,6 +2,7 @@
 #include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 #include <FreeInkUIIcon.h>
+#include <Logging.h>
 
 #include <atomic>
 #include <cstdint>
@@ -16,7 +17,7 @@
 // Shared glue for activities hosting a FreeInkApp: the font-bound render
 // target and the touch snapshot FreeInkApp routing consumes.
 
-// Bind the uiScale fonts before FreeInkApp's constructor derives its theme
+// Bind the UI fonts (uiScaleSpec: the theme's Noto Sans sizes) before FreeInkApp's constructor derives its theme
 // metrics from the body font's line height.
 inline freeink::ui::GfxRendererTarget makeUiTarget(const GfxRenderer& renderer) {
   freeink::ui::GfxRendererTarget target(renderer);
@@ -70,6 +71,15 @@ inline void renderUiApp(freeink::ui::FreeInkApp<MaxInteractions, MaxHandlers>& a
                         const freeink::ui::GfxRendererTarget& target) {
   app.setDevice(target.deviceContext());
   app.render();
+  // xteink-pokemon: FreeInkApp drops actions or handlers past its template capacity without a word (the quick
+  // panel's speaker volume did nothing that way). Say so once per app type.
+  static bool overflowReported = false;
+  if ((app.handlerOverflowed() || app.interactionOverflowed()) && !overflowReported) {
+    overflowReported = true;
+    LOG_ERR("UI", "FreeInkApp<%u, %u> overflowed: handlers %d interactions %d - raise the capacity",
+            static_cast<unsigned>(MaxInteractions), static_cast<unsigned>(MaxHandlers), app.handlerOverflowed() ? 1 : 0,
+            app.interactionOverflowed() ? 1 : 0);
+  }
 }
 
 // Activities share two static token generations rather than each retaining an
@@ -78,21 +88,16 @@ inline void renderUiApp(freeink::ui::FreeInkApp<MaxInteractions, MaxHandlers>& a
 // atomic pointer, so no reader can observe a partially updated token object.
 namespace UiAppThemeDetail {
 struct ConfigKey {
-  uint8_t uiTheme = UINT8_MAX;
-  uint8_t uiScale = UINT8_MAX;
   bool hasTouch = false;
   int16_t bodyLineHeight = -1;
 
   bool operator==(const ConfigKey& other) const {
-    return uiTheme == other.uiTheme && uiScale == other.uiScale && hasTouch == other.hasTouch &&
-           bodyLineHeight == other.bodyLineHeight;
+    return hasTouch == other.hasTouch && bodyLineHeight == other.bodyLineHeight;
   }
 };
 
-inline freeink::ui::ThemeTokens* tokenSlots() {
-  static freeink::ui::ThemeTokens slots[2];
-  return slots;
-}
+// Defined in UiAppHelpers.cpp: inline, every file including this header carried its own 3.4 KB initialiser.
+freeink::ui::ThemeTokens* tokenSlots();
 
 inline std::atomic<const freeink::ui::ThemeTokens*>& publishedTokens() {
   static std::atomic<const freeink::ui::ThemeTokens*> published{nullptr};
@@ -108,7 +113,7 @@ inline ConfigKey& lastConfig() {
 template <size_t MaxInteractions, size_t MaxHandlers>
 inline void applySharedUiTheme(freeink::ui::FreeInkApp<MaxInteractions, MaxHandlers>& app,
                                const freeink::ui::GfxRendererTarget& target) {
-  const UiAppThemeDetail::ConfigKey config{SETTINGS.uiTheme, SETTINGS.uiScale, gpio.hasTouch(),
+  const UiAppThemeDetail::ConfigKey config{gpio.hasTouch(),
                                            target.lineHeight(freeink::ui::GfxRendererTarget::FONT_BODY)};
   auto& published = UiAppThemeDetail::publishedTokens();
   const auto current = published.load(std::memory_order_acquire);

@@ -22,6 +22,7 @@
 #include "WifiCredentialStore.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/TouchActionButtons.h"
+#include "components/InkTheme.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
@@ -34,12 +35,51 @@ namespace {
 
 constexpr fui::ActionId ACTION_ROW = 1;
 
-TouchActionButtons::Layout promptActionLayout(const Rect& screen, const ThemeMetrics& metrics, const int lineHeight) {
-  constexpr int totalHeight = TouchActionButtons::kDefaultHeight * 2 + TouchActionButtons::kDefaultGap;
-  const int top = screen.y + (screen.height - lineHeight * 3) / 2 + 80;
+// xteink-pokemon: the save and forget prompts (a bold title, two lines, then the two buttons) are one block centred
+// from the font heights; fixed 40/80 px steps let the lines and buttons overlap with the Plus's bigger fonts.
+int promptButtonsHeight() { return TouchActionButtons::defaultHeight() * 2 + TouchActionButtons::defaultGap(); }
+
+// Below the header and the MAC caption: where the status messages and prompts are centred (centred on the whole
+// screen they ran into the header in landscape).
+Rect messageArea(const GfxRenderer& renderer, const MappedInputManager& input, const Rect& screen) {
+  const int top =
+      TouchHeaderBackButton::contentTop(renderer, input, screen.y) + UITheme::getInstance().getMetrics().tabBarHeight;
+  return Rect{screen.x, top, screen.width, std::max(0, screen.y + screen.height - top)};
+}
+
+int promptGap(const GfxRenderer& renderer) { return renderer.getLineHeight(UI_10_FONT_ID) / 2; }
+
+int promptTextHeight(const GfxRenderer& renderer) {
+  return renderer.getLineHeight(UI_12_FONT_ID) + renderer.getLineHeight(UI_10_FONT_ID) * 2 + promptGap(renderer);
+}
+
+int promptTop(const GfxRenderer& renderer, const Rect& screen) {
+  const int block = promptTextHeight(renderer) + promptGap(renderer) * 2 + promptButtonsHeight();
+  return screen.y + std::max(0, (screen.height - block) / 2);
+}
+
+TouchActionButtons::Layout promptActionLayout(const GfxRenderer& renderer, const Rect& screen,
+                                              const ThemeMetrics& metrics) {
+  const int top = promptTop(renderer, screen) + promptTextHeight(renderer) + promptGap(renderer) * 2;
   return TouchActionButtons::vertical(Rect{screen.x + metrics.contentSidePadding, top,
-                                           std::max(1, screen.width - metrics.contentSidePadding * 2), totalHeight},
+                                           std::max(1, screen.width - metrics.contentSidePadding * 2),
+                                           promptButtonsHeight()},
                                       2);
+}
+
+// Title, network and question lines of a prompt; returns the y under them.
+int drawPromptText(const GfxRenderer& renderer, const Rect& screen, const ThemeMetrics& metrics, const char* title,
+                   const std::string& network, const char* question) {
+  const int width = screen.width - metrics.contentSidePadding * 2;
+  int y = promptTop(renderer, screen);
+  UITheme::drawCenteredText(renderer, screen, UI_12_FONT_ID, y, title, true, EpdFontFamily::BOLD);
+  y += renderer.getLineHeight(UI_12_FONT_ID) + promptGap(renderer);
+  const std::string networkLine = renderer.truncatedText(UI_10_FONT_ID, network.c_str(), width);
+  UITheme::drawCenteredText(renderer, screen, UI_10_FONT_ID, y, networkLine.c_str());
+  y += renderer.getLineHeight(UI_10_FONT_ID);
+  const std::string questionLine = renderer.truncatedText(UI_10_FONT_ID, question, width);
+  UITheme::drawCenteredText(renderer, screen, UI_10_FONT_ID, y, questionLine.c_str());
+  return y + renderer.getLineHeight(UI_10_FONT_ID);
 }
 
 #ifndef SIMULATOR
@@ -502,8 +542,11 @@ void WifiSelectionActivity::rebuildNetworkRowItems() {
   for (size_t i = 0; i < networks.size(); i++) {
     const auto& network = networks[i];
     if (!network.isHiddenPlaceholder) {
-      networkStatuses[i] = std::string(network.hasSavedPassword ? "+ " : "") + (network.isEncrypted ? "* " : "") +
-                           getSignalStrengthIndicator(network.rssi);
+      // Words instead of the old "+ * ||||" marks and their legend line: "Saved · 82%", "Open · 40%".
+      std::string status;
+      if (network.hasSavedPassword) status = std::string(tr(STR_GB_SAVED)) + " · ";
+      if (!network.isEncrypted) status += std::string(tr(STR_OPEN)) + " · ";
+      networkStatuses[i] = status + getSignalStrengthIndicator(network.rssi);
     }
   }
 
@@ -725,7 +768,7 @@ void WifiSelectionActivity::attemptConnection() {
   WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
   WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
 
-  // Set hostname so routers show "CrossPoint-Reader-AABBCCDDEEFF" instead of "esp32-XXXXXXXXXXXX"
+  // Set hostname so routers show "Inkdex-AABBCCDDEEFF" instead of "esp32-XXXXXXXXXXXX"
   // The station is stopped after disconnect(true, true), so read the hardware
   // address directly rather than depending on an active WiFi interface.
   uint8_t mac[6] = {};
@@ -736,8 +779,8 @@ void WifiSelectionActivity::attemptConnection() {
   const bool macRead = true;
 #endif
   if (macRead) {
-    char hostname[sizeof("CrossPoint-Reader-") + 12];
-    snprintf(hostname, sizeof(hostname), "CrossPoint-Reader-%02X%02X%02X%02X%02X%02X", mac[0], mac[1], mac[2], mac[3],
+    char hostname[sizeof("Inkdex-") + 12];
+    snprintf(hostname, sizeof(hostname), "Inkdex-%02X%02X%02X%02X%02X%02X", mac[0], mac[1], mac[2], mac[3],
              mac[4], mac[5]);
     WiFi.setHostname(hostname);
   } else {
@@ -985,9 +1028,9 @@ void WifiSelectionActivity::loop() {
   // Handle save prompt state
   if (state == WifiSelectionState::SAVE_PROMPT) {
     if (mappedInput.hasTouch()) {
-      const Rect screen = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-      const auto height = renderer.getLineHeight(UI_10_FONT_ID);
-      const auto actions = promptActionLayout(screen, UITheme::getInstance().getMetrics(), height);
+      const Rect screen =
+          messageArea(renderer, mappedInput, UITheme::getInstance().getScreenSafeArea(renderer, true, false));
+      const auto actions = promptActionLayout(renderer, screen, UITheme::getInstance().getMetrics());
       int tx = 0;
       int ty = 0;
       if (mappedInput.wasScreenTouchDown(tx, ty)) {
@@ -1013,16 +1056,12 @@ void WifiSelectionActivity::loop() {
 
     if (mappedInput.wasPressed(MappedInputManager::Button::Up) ||
         mappedInput.wasPressed(MappedInputManager::Button::Left)) {
-      if (savePromptSelection > 0) {
-        savePromptSelection--;
-        requestUpdate();
-      }
+      savePromptSelection = 1 - savePromptSelection;  // two choices: either key wraps to the other
+      requestUpdate();
     } else if (mappedInput.wasPressed(MappedInputManager::Button::Down) ||
                mappedInput.wasPressed(MappedInputManager::Button::Right)) {
-      if (savePromptSelection < 1) {
-        savePromptSelection++;
-        requestUpdate();
-      }
+      savePromptSelection = 1 - savePromptSelection;  // two choices: either key wraps to the other
+      requestUpdate();
     } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
       if (savePromptSelection == 0) {
         // User chose "Yes" - save the password
@@ -1042,9 +1081,9 @@ void WifiSelectionActivity::loop() {
   // Handle forget prompt state (connection failed with saved credentials)
   if (state == WifiSelectionState::FORGET_PROMPT) {
     if (mappedInput.hasTouch()) {
-      const Rect screen = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-      const auto height = renderer.getLineHeight(UI_10_FONT_ID);
-      const auto actions = promptActionLayout(screen, UITheme::getInstance().getMetrics(), height);
+      const Rect screen =
+          messageArea(renderer, mappedInput, UITheme::getInstance().getScreenSafeArea(renderer, true, false));
+      const auto actions = promptActionLayout(renderer, screen, UITheme::getInstance().getMetrics());
       int tx = 0;
       int ty = 0;
       if (mappedInput.wasScreenTouchDown(tx, ty)) {
@@ -1076,16 +1115,12 @@ void WifiSelectionActivity::loop() {
 
     if (mappedInput.wasPressed(MappedInputManager::Button::Up) ||
         mappedInput.wasPressed(MappedInputManager::Button::Left)) {
-      if (forgetPromptSelection == 0) {
-        forgetPromptSelection = 1;
-        requestUpdate();
-      }
+      forgetPromptSelection = 1 - forgetPromptSelection;  // two choices: either key wraps to the other
+      requestUpdate();
     } else if (mappedInput.wasPressed(MappedInputManager::Button::Down) ||
                mappedInput.wasPressed(MappedInputManager::Button::Right)) {
-      if (forgetPromptSelection == 1) {
-        forgetPromptSelection = 0;
-        requestUpdate();
-      }
+      forgetPromptSelection = 1 - forgetPromptSelection;  // two choices: either key wraps to the other
+      requestUpdate();
     } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
       if (forgetPromptSelection == 1) {
         RenderLock lock(*this);
@@ -1218,17 +1253,9 @@ void WifiSelectionActivity::loop() {
 }
 
 std::string WifiSelectionActivity::getSignalStrengthIndicator(const int32_t rssi) const {
-  // Convert RSSI to signal bars representation
-  if (rssi >= -50) {
-    return "||||";  // Excellent
-  }
-  if (rssi >= -60) {
-    return " |||";  // Good
-  }
-  if (rssi >= -70) {
-    return "  ||";  // Fair
-  }
-  return "   |";  // Very weak
+  // Signal as a percentage: -100 dBm and below is 0, -50 dBm and above is 100.
+  const int percent = std::max(0, std::min(100, 2 * (static_cast<int>(rssi) + 100)));
+  return std::to_string(percent) + "%";
 }
 
 void WifiSelectionActivity::render(RenderLock&&) {
@@ -1255,17 +1282,22 @@ void WifiSelectionActivity::render(RenderLock&&) {
   } else {
     GUI.drawHeader(renderer, header, tr(STR_WIFI_NETWORKS), countStr);
   }
-  GUI.drawSubHeader(renderer,
-                    Rect{screen.x, TouchHeaderBackButton::contentTop(renderer, mappedInput, screen.y), screen.width,
-                         metrics.tabBarHeight},
-                    cachedMacAddress.c_str());
+  {
+    // The station MAC under the header, as a quiet caption line.
+    const auto& t = inkTheme(renderer);
+    const int bandTop = TouchHeaderBackButton::contentTop(renderer, mappedInput, screen.y);
+    ink::textFit(renderer, t.caption, std::max(screen.x, t.margin),
+                 ink::textTopForCentre(renderer, t.caption, bandTop + metrics.tabBarHeight / 2),
+                 cachedMacAddress.c_str(), screen.width - 2 * t.margin);
+  }
 
+  const Rect body = messageArea(renderer, mappedInput, screen);
   switch (state) {
     case WifiSelectionState::AUTO_CONNECTING:
-      renderConnecting(&screen, &metrics);
+      renderConnecting(&body, &metrics);
       break;
     case WifiSelectionState::SCANNING:
-      renderConnecting(&screen, &metrics);  // Reuse connecting screen with different message
+      renderConnecting(&body, &metrics);  // Reuse connecting screen with different message
       break;
     case WifiSelectionState::NETWORK_LIST:
       renderNetworkList(&screen, &metrics);
@@ -1274,19 +1306,19 @@ void WifiSelectionActivity::render(RenderLock&&) {
       // Transitioning to/from the SSID keyboard subactivity - nothing to draw
       break;
     case WifiSelectionState::CONNECTING:
-      renderConnecting(&screen, &metrics);
+      renderConnecting(&body, &metrics);
       break;
     case WifiSelectionState::CONNECTED:
-      renderConnected(&screen, &metrics);
+      renderConnected(&body, &metrics);
       break;
     case WifiSelectionState::SAVE_PROMPT:
-      renderSavePrompt(&screen, &metrics);
+      renderSavePrompt(&body, &metrics);
       break;
     case WifiSelectionState::CONNECTION_FAILED:
-      renderConnectionFailed(&screen, &metrics);
+      renderConnectionFailed(&body, &metrics);
       break;
     case WifiSelectionState::FORGET_PROMPT:
-      renderForgetPrompt(&screen, &metrics);
+      renderForgetPrompt(&body, &metrics);
       break;
     case WifiSelectionState::PASSWORD_ENTRY:
       break;  // Handled by early return above
@@ -1345,9 +1377,6 @@ void WifiSelectionActivity::renderNetworkList(const Rect* screen, const ThemeMet
     UITheme::drawCenteredText(renderer, *screen, SMALL_FONT_ID, top + height + 10, tr(STR_PRESS_OK_SCAN));
   }
 
-  GUI.drawHelpText(renderer,
-                   Rect{screen->x, screen->y + screen->height - metrics->contentSidePadding - 15, screen->width, 20},
-                   tr(STR_NETWORK_LEGEND));
 
   const bool hasSavedPassword = !networks.empty() && networks[selectedNetworkIndex].hasSavedPassword;
   const char* forgetLabel = hasSavedPassword ? tr(STR_FORGET_BUTTON) : "";
@@ -1371,13 +1400,19 @@ void WifiSelectionActivity::renderConnecting(const Rect* screen, const ThemeMetr
       GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, useReaderButtonHints);
     }
   } else {
-    const int messageHeight = UITheme::drawCenteredWrappedText(
-        renderer, textArea, UI_12_FONT_ID, top - 40,
-        autoConnecting ? tr(STR_CONNECTING_SAVED_WIFI) : tr(STR_CONNECTING), 2, true, EpdFontFamily::BOLD, 4);
-
+    // xteink-pokemon: the title and the network lines centred as one block (was a fixed 40 px above the middle).
+    const char* title = autoConnecting ? tr(STR_CONNECTING_SAVED_WIFI) : tr(STR_CONNECTING);
     const std::string ssidInfo = std::string(tr(STR_TO_PREFIX)) + selectedSSID;
-    UITheme::drawCenteredWrappedText(renderer, textArea, UI_10_FONT_ID, top - 40 + messageHeight + 12, ssidInfo.c_str(),
-                                     3, true, EpdFontFamily::REGULAR, 4);
+    const int gap = height / 2;
+    const int block =
+        static_cast<int>(renderer.wrappedText(UI_12_FONT_ID, title, textArea.width, 2, EpdFontFamily::BOLD).size()) *
+            renderer.getLineHeight(UI_12_FONT_ID) +
+        gap + static_cast<int>(renderer.wrappedText(UI_10_FONT_ID, ssidInfo.c_str(), textArea.width, 3).size()) * height;
+    const int blockTop = screen->y + std::max(0, (screen->height - block) / 2);
+    const int messageHeight = UITheme::drawCenteredWrappedText(renderer, textArea, UI_12_FONT_ID, blockTop, title, 2,
+                                                               true, EpdFontFamily::BOLD, 4);
+    UITheme::drawCenteredWrappedText(renderer, textArea, UI_10_FONT_ID, blockTop + messageHeight + gap,
+                                     ssidInfo.c_str(), 3, true, EpdFontFamily::REGULAR, 4);
     if (autoConnecting) {
       const auto labels = mappedInput.mapLabels(tr(STR_CANCEL), tr(STR_SHOW_NETWORKS), "", "");
       GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, useReaderButtonHints);
@@ -1391,18 +1426,23 @@ void WifiSelectionActivity::renderConnecting(const Rect* screen, const ThemeMetr
 }
 
 void WifiSelectionActivity::renderConnected(const Rect* screen, const ThemeMetrics* metrics) const {
+  // xteink-pokemon: stepped by the font heights (fixed 40/30 px steps overlapped with the Plus's fonts).
   const auto height = renderer.getLineHeight(UI_10_FONT_ID);
-  const auto top = screen->y + (screen->height - height * 4) / 2;
+  const int titleHeight = renderer.getLineHeight(UI_12_FONT_ID);
+  const int gap = height / 2;
+  int y = screen->y + std::max(0, (screen->height - titleHeight - gap - height * 2) / 2);
 
-  UITheme::drawCenteredText(renderer, *screen, UI_12_FONT_ID, top - 30, tr(STR_CONNECTED), true, EpdFontFamily::BOLD);
+  UITheme::drawCenteredText(renderer, *screen, UI_12_FONT_ID, y, tr(STR_CONNECTED), true, EpdFontFamily::BOLD);
+  y += titleHeight + gap;
 
   const std::string ssidInfo =
       renderer.truncatedText(UI_10_FONT_ID, (std::string(tr(STR_NETWORK_PREFIX)) + selectedSSID).c_str(),
                              screen->width - metrics->contentSidePadding * 2);
-  UITheme::drawCenteredText(renderer, *screen, UI_10_FONT_ID, top + 10, ssidInfo.c_str());
+  UITheme::drawCenteredText(renderer, *screen, UI_10_FONT_ID, y, ssidInfo.c_str());
+  y += height;
 
   const std::string ipInfo = std::string(tr(STR_IP_ADDRESS_PREFIX)) + connectedIP;
-  UITheme::drawCenteredText(renderer, *screen, UI_10_FONT_ID, top + 40, ipInfo.c_str());
+  UITheme::drawCenteredText(renderer, *screen, UI_10_FONT_ID, y, ipInfo.c_str());
 
   // Use centralized button hints
   const auto labels = mappedInput.mapLabels("", tr(STR_DONE), "", "");
@@ -1410,25 +1450,16 @@ void WifiSelectionActivity::renderConnected(const Rect* screen, const ThemeMetri
 }
 
 void WifiSelectionActivity::renderSavePrompt(const Rect* screen, const ThemeMetrics* metrics) const {
-  const auto height = renderer.getLineHeight(UI_10_FONT_ID);
-  const auto top = screen->y + (screen->height - height * 3) / 2;
-
-  UITheme::drawCenteredText(renderer, *screen, UI_12_FONT_ID, top - 40, tr(STR_CONNECTED), true, EpdFontFamily::BOLD);
-
-  const std::string ssidInfo =
-      renderer.truncatedText(UI_10_FONT_ID, (std::string(tr(STR_NETWORK_PREFIX)) + selectedSSID).c_str(),
-                             screen->width - metrics->contentSidePadding * 2);
-  UITheme::drawCenteredText(renderer, *screen, UI_10_FONT_ID, top, ssidInfo.c_str());
-
-  UITheme::drawCenteredText(renderer, *screen, UI_10_FONT_ID, top + 40, tr(STR_SAVE_PASSWORD));
+  const int textBottom = drawPromptText(renderer, *screen, *metrics, tr(STR_CONNECTED),
+                                        std::string(tr(STR_NETWORK_PREFIX)) + selectedSSID, tr(STR_SAVE_PASSWORD));
 
   if (mappedInput.hasTouch()) {
-    const auto actions = promptActionLayout(*screen, *metrics, height);
+    const auto actions = promptActionLayout(renderer, *screen, *metrics);
     const char* labels[] = {tr(STR_YES), tr(STR_NO)};
     TouchActionButtons::draw(renderer, actions, labels, 0, savePromptSelection, UI_10_FONT_ID);
   } else {
     // Button-only readers still need visible choices for Left/Right selection.
-    const int buttonY = top + 80;
+    const int buttonY = textBottom + promptGap(renderer);
     constexpr int buttonWidth = 60;
     constexpr int buttonSpacing = 30;
     constexpr int totalWidth = buttonWidth * 2 + buttonSpacing;
@@ -1473,20 +1504,10 @@ void WifiSelectionActivity::renderConnectionFailed(const Rect* screen, const The
 }
 
 void WifiSelectionActivity::renderForgetPrompt(const Rect* screen, const ThemeMetrics* metrics) const {
-  const auto height = renderer.getLineHeight(UI_10_FONT_ID);
-  const auto top = screen->y + (screen->height - height * 3) / 2;
+  drawPromptText(renderer, *screen, *metrics, tr(STR_FORGET_NETWORK),
+                 std::string(tr(STR_NETWORK_PREFIX)) + selectedSSID, tr(STR_FORGET_AND_REMOVE));
 
-  UITheme::drawCenteredText(renderer, *screen, UI_12_FONT_ID, top - 40, tr(STR_FORGET_NETWORK), true,
-                            EpdFontFamily::BOLD);
-
-  const std::string ssidInfo =
-      renderer.truncatedText(UI_10_FONT_ID, (std::string(tr(STR_NETWORK_PREFIX)) + selectedSSID).c_str(),
-                             screen->width - metrics->contentSidePadding * 2);
-  UITheme::drawCenteredText(renderer, *screen, UI_10_FONT_ID, top, ssidInfo.c_str());
-
-  UITheme::drawCenteredText(renderer, *screen, UI_10_FONT_ID, top + 40, tr(STR_FORGET_AND_REMOVE));
-
-  const auto actions = promptActionLayout(*screen, *metrics, height);
+  const auto actions = promptActionLayout(renderer, *screen, *metrics);
   const char* actionLabels[] = {tr(STR_FORGET_BUTTON), tr(STR_CANCEL)};
   const int selectedVisualIndex = 1 - forgetPromptSelection;
   TouchActionButtons::draw(renderer, actions, actionLabels, 0, selectedVisualIndex, UI_10_FONT_ID);

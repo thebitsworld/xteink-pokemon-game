@@ -30,11 +30,13 @@ constexpr const char* SCAN_DIRS[] = {
 
 // This reader as an app's "devices" list (manifest.json, catalog.json) and
 // smudge.get_device() name it: "x3" for the X3/X4 firmware (ESP32-C3, no
-// PSRAM, the 75 KB app budget), "x4pro", "x4" (X4 classic) or "sticky". A
-// simulator answers as the reader it simulates.
+// PSRAM, the 75 KB app budget), "x4pro", "x4" (X4 classic), "plus" (Metalio
+// E-INK4 Plus) or "sticky". A simulator answers as the reader it simulates.
 inline const char* deviceId() {
 #if defined(FREEINK_DEVICE_X4PRO) || defined(SIMULATOR_DEVICE_X4_PRO)
   return "x4pro";
+#elif (defined(FREEINK_DEVICE_METALIO_PLUS) && FREEINK_DEVICE_METALIO_PLUS) || defined(SIMULATOR_DEVICE_METALIO_PLUS)
+  return "plus";
 #elif defined(FREEINK_DEVICE_STICKY)
   return "sticky";
 #elif defined(FREEINK_DEVICE_X4CLASSIC)

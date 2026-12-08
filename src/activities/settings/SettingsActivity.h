@@ -45,9 +45,7 @@ enum class SettingAction {
   ReleaseNotes,
   About,
   SystemDevice,
-  SystemAdvanced,
   SystemFilesCache,
-  SystemFeatures,
   SystemDesk,
   SystemReadingStats,
   SystemGlobalStats,
@@ -66,6 +64,16 @@ enum class SettingAction {
   TtfRendering,
   ClockSync,
   Bluetooth,
+  AiAssistant,
+  PlusHeadphones,  // xteink-pokemon: Metalio Plus Bluetooth headphones (PlusHeadsetActivity)
+  DeskReminders,   // xteink-pokemon: Settings > System > Desk > Reminders and alarms (RemindersActivity)
+  PlusBattery,     // xteink-pokemon: Metalio Plus battery and charger info (PlusBatteryActivity)
+  // xteink-pokemon: pages of the settings regroup (2026-12-06)
+  ControlsTilt,        // Controls > Tilt & rotation
+  SystemDateTime,      // System > Date & time
+  SystemPower,         // System > Power & battery
+  SystemUpdates,       // System > Updates
+  ReadAloudSettings,   // Apps & features > Read aloud settings (ReadAloudSettingsActivity)
 };
 
 struct SettingInfo {
@@ -272,11 +280,15 @@ class SettingsActivity final : public Activity {
   std::vector<SettingInfo> controlsTapsGesturesSettings;
   std::vector<SettingInfo> controlsTwoFingerSwipeSettings;
   std::vector<SettingInfo> controlsEdgeGestureSettings;
+  std::vector<SettingInfo> controlsTiltSettings;
+  std::vector<SettingInfo> connectionsSettings;
+  std::vector<SettingInfo> appsSettings;
   std::vector<SettingInfo> systemSettings;
   std::vector<SettingInfo> systemDeviceSettings;
-  std::vector<SettingInfo> systemAdvancedSettings;
+  std::vector<SettingInfo> systemDateTimeSettings;
+  std::vector<SettingInfo> systemPowerSettings;
+  std::vector<SettingInfo> systemUpdatesSettings;
   std::vector<SettingInfo> systemFilesCacheSettings;
-  std::vector<SettingInfo> systemFeatureSettings;
   std::vector<SettingInfo> systemDeskSettings;
   std::vector<SettingInfo> fileBrowserSettings;
   std::vector<SettingInfo> systemReadingStatsSettings;
@@ -324,26 +336,26 @@ class SettingsActivity final : public Activity {
 #endif
   MenuNavigationNote menuNavigationNote;
 
-  static constexpr int categoryCount = 4;
+  // xteink-pokemon: six categories since the settings regroup (2026-12-06).
+  static constexpr int categoryCount = 6;
   static const StrId categoryNames[categoryCount];
+
+ public:
+  static constexpr int CATEGORY_DISPLAY = 0;
+  static constexpr int CATEGORY_READER = 1;
+  static constexpr int CATEGORY_CONTROLS = 2;
+  static constexpr int CATEGORY_CONNECTIONS = 3;
+  static constexpr int CATEGORY_APPS = 4;
+  static constexpr int CATEGORY_SYSTEM = 5;
+
+ private:
 
   // FreeInkApp hosts the tab bar + settings list (themed, touch-routed); the
   // header stays on GUI.drawHeader for the battery, OptionPopup stays legacy.
-  using UiApp = freeink::ui::FreeInkApp<24, 4>;
-  freeink::ui::GfxRendererTarget uiTarget;  // must precede `app`: the app holds a reference to it
-  UiApp app;
-  // render() rebuilds the app's interaction table; loop() only routes touch
-  // snapshots against it while this is true (the two run on different tasks).
-  std::atomic<bool> uiReady{false};
-  int visibleRows = 1;  // rows per page at the current scale; set by the screen builder
+  int visibleRows = 1;  // rows per page; set by renderInk()
   int topIndex = 0;     // viewport scroll position, decoupled from the selection
 
-  static void settingsScreen(UiApp::ScreenType& screen, void* user);
-  static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
-  static void onTabEvent(const freeink::ui::ActionEvent& event, void* user);
   static std::string settingValueText(const SettingInfo& setting);
-  void buildSettingsScreen(UiApp::ScreenType& screen);
-  void applyUiSettingChange(uint8_t CrossPointSettings::* valuePtr);
 
   void enterCategory(int categoryIndex);
   void setCurrentSettingsForCategory();
@@ -375,6 +387,17 @@ class SettingsActivity final : public Activity {
   void closeRootSettings();
   void finishToParent();
   bool isFileBrowserView() const { return view == View::FileBrowser; }
+  // New UI: a category page first, then the category's rows drawn with InkUi.
+  bool inkCategoryPage = true;
+  bool inkTabHoldHandled = false;  // a Left/Right hold already changed tab (or was held when Settings opened)
+  static constexpr int INK_BACK_ID = 900;
+  static constexpr int INK_CATEGORY_ID = 800;
+  bool inkShowsCategoryPage() const {
+    return inkCategoryPage && !isFileBrowserView() && activeSubmenu == SettingAction::None;
+  }
+  void renderInk();
+  bool handleInkInput();
+  void openInkCategory(int index);
 
  public:
   explicit SettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool dismissOnUpSwipe = false,
@@ -394,7 +417,11 @@ class SettingsActivity final : public Activity {
 #if CROSSINK_SCALABLE_FONTS
   const std::vector<FilenameFontSystem::Family>& simulatorFilenameFontNames() const { return filenameFontNames; }
 #endif
-  freeink::ui::Rect simulatorSafeRect() const { return app.device().safeRect(); }
+  freeink::ui::Rect simulatorSafeRect() const {
+    const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+    return {static_cast<int16_t>(safe.x), static_cast<int16_t>(safe.y), static_cast<int16_t>(safe.width),
+            static_cast<int16_t>(safe.height)};
+  }
   SettingAction simulatorActiveSubmenu() const { return activeSubmenu; }
   bool simulatorLanguageDownloadsOpen() const { return languageDownloadsOpen && optionPopup.isActive(); }
 #endif

@@ -35,7 +35,7 @@ Example folder structure: `SDCARD/.dictionaries/Cambridge/*.dict`. Make sure the
 ### Preparing Compressed or Large Dictionaries
 
 Dictzip-compressed `.dict.dz` files work directly. Keep the matching uncompressed
-`.idx` alongside them. CrossInk decompresses only the selected entry to a temporary
+`.idx` alongside them. Inkdex decompresses only the selected entry to a temporary
 SD file, then reuses it for paging. The file is removed when changing definitions
 or leaving the viewer. If both `.dict` and `.dict.dz` exist, `.dict` is preferred.
 
@@ -53,7 +53,10 @@ lookup, the reader can try preparing it again next time.
 
 ## Looking Up a Word
 
-The **Look Up Word** option in the reader menu is only visible when a dictionary is active.
+The **Look Up Word** option is always in the reader menu. Without an active dictionary, choosing it (from the menu,
+a shortcut, or the touch toolbar) shows where to get one: **No dictionary installed** (copy a StarDict folder into
+`/dictionaries` on the SD card) or, when the card has dictionaries but this book has none chosen, **No dictionary
+set** (choose one in the reader menu: **Settings > Book Dictionary**).
 
 ### Buttons
 
@@ -75,7 +78,8 @@ Drag either selection handle to adjust the highlighted range. To select a phrase
 keep holding after selection opens, drag to the last word, then lift your
 finger. Hold on the page's final word for about one second to continue onto
 the next page. You do not need to open the reader menu first. **Clip**
-is available without a dictionary; **Look Up** is disabled until one is active.
+is available without a dictionary; **Look Up** stays on the toolbar and, until a
+dictionary is active, says where to install or choose one.
 The toolbar sits near the selection and hides while you drag. Press **Back** to clear the range,
 or tap outside the selection and toolbar to return to reading.
 
@@ -94,7 +98,7 @@ When you select a word, the reader searches for it in this order:
 
 1. **Direct match** - the cleaned word is searched first, preserving pointed headwords, capitalization preference, and existing NFC normalization. If it is absent, Hebrew niqqud and cantillation marks and basic Arabic vowel marks (U+064B–U+0650, U+0652, U+0670) are removed from the query and it is retried. Arabic shaddah, hamza, and maddah remain significant. Exact pointed spellings win when both pointed and unpointed headwords exist. Dictionary indexes and their sort order are unchanged; this fallback does not merge differently pointed headwords.
 2. **Stemming** - the reader automatically tries common word forms (plurals, verb conjugations, comparatives). For example, "running" finds "run".
-3. **Other installed dictionaries** - if the selected dictionary has no match, CrossInk searches the remaining dictionaries one at a time in alphabetical order by folder name. The first match opens and its dictionary name appears below the definition. Using **Switch Dictionary** limits that lookup to the dictionary you choose.
+3. **Other installed dictionaries** - if the selected dictionary has no match, Inkdex searches the remaining dictionaries one at a time in alphabetical order by folder name. The first match opens and its dictionary name appears below the definition. Using **Switch Dictionary** limits that lookup to the dictionary you choose.
 4. **Alternate forms** - if any searched dictionary includes a synonym file and no match was found, a prompt appears. Press **Confirm** to search alternate forms, or **Back** to skip. Alternate forms also try the supplied spelling before the vowel-stripped fallback.
 5. **Suggestions** - if nothing matched, a list of similar words from the dictionary is shown. Select one to view its definition.
 6. **Not found** - if no matches or suggestions exist, a not-found message appears. Press **Back** to return to word-select, or **Confirm** to exit to the reader.
@@ -162,7 +166,7 @@ Button selection and selection inside definitions stay on the current page.
 
 Each book can have its own dictionary, independent of the global setting.
 
-1. Open the reader menu, navigate to the 3rd tab (settings gear icon) and choose **Book Dictionary**.
+1. Open the reader menu, navigate to the last tab (settings gear icon) and choose **Book Dictionary**.
 2. Select a dictionary from the picker.
 3. The per-book choice is saved and restored each time the book is opened.
 4. To remove the override, open **Book Dictionary** and select **Use Global**. The picker shows the current global dictionary name in parentheses next to Use Global.

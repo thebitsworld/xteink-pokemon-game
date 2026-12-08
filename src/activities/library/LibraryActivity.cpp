@@ -33,6 +33,8 @@
 #include "activities/util/OptionSelectionActivity.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
+#include "components/UIThemeTokens.h"
+#include "components/InkTheme.h"
 #include "components/UiAppHelpers.h"
 #include "components/icons/libraryIcons.h"
 #include "components/icons/listIcons.h"
@@ -47,8 +49,13 @@ constexpr fui::ActionId ACTION_DELETE = 3;
 constexpr fui::ActionId ACTION_CONTROL = 2;
 constexpr unsigned long LONG_PRESS_MS = 1000;
 constexpr unsigned long ACTION_FEEDBACK_MS = 1000;
-constexpr int HEADER_CONTROL_SIZE = 44;
-constexpr int HEADER_CONTROL_GAP = 10;
+// New UI: header buttons follow the panel's density and keep a finger's width apart.
+int16_t headerControlSize() {
+  return static_cast<int16_t>(inkUiTheme().controlH);
+}
+int16_t headerControlGap() {
+  return static_cast<int16_t>(inkUiTheme().gap * 3 / 2);
+}
 constexpr int FOOTER_HEIGHT = 28;
 constexpr int GRID_COLUMNS = 3;
 constexpr int GRID_PAGE_SIZE = 9;
@@ -81,9 +88,7 @@ bool hasValidGridThumb(const std::string& path, const int width, const int heigh
 }
 
 int headerControlRightInset() {
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  // Inline battery themes need a separate lane for the options button.
-  return metrics.headerBatteryDetached || metrics.headerBatterySide == 1 ? 10 : metrics.batteryWidth + 80;
+  return inkUiTheme().margin;  // the battery sits in the status line above
 }
 }  // namespace
 
@@ -1307,27 +1312,33 @@ void LibraryActivity::buildListScreen(UiApp::ScreenType& screen) {
                                                 static_cast<int16_t>(FOOTER_HEIGHT + buttonHintsHeight + bounds[2]),
                                                 static_cast<int16_t>(bounds[3])});
   // Every header icon owns a 44px touch box, with 10px of clearance.
-  const int16_t controlSize = HEADER_CONTROL_SIZE;
+  const int16_t controlSize = headerControlSize();
   const auto header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
   const int16_t right = static_cast<int16_t>(renderer.getScreenWidth() - bounds[1] - headerControlRightInset());
+  int16_t controlY = static_cast<int16_t>(header.y + header.height - controlSize);
+  {
+    const auto& t = inkUiTheme();
+    controlY = static_cast<int16_t>(header.y + t.statusH + (header.height - t.statusH - controlSize) / 2);
+  }
   if (mappedInput.hasTouchHardware()) {
     fui::ButtonProps action;
     action.action = ACTION_CONTROL;
     action.inputMask = fui::InputTouch;
     action.styles = fui::plainStyles();
     action.styles.selected = screen.theme().button.selected;
+    action.styles = inkKeyStyles(inkUiTheme());  // framed, rounded
     action.icon = fui::bitmapFromIcon(icon_refresh_cw_32);
     action.value = 0;
     action.state = showSelection && selection == 0 ? fui::StateSelected : fui::StateNormal;
     screen.button(action,
-                  fui::Rect{static_cast<int16_t>(right - 3 * controlSize - 2 * HEADER_CONTROL_GAP),
-                            static_cast<int16_t>(header.y + header.height - controlSize), controlSize, controlSize});
+                  fui::Rect{static_cast<int16_t>(right - 3 * controlSize - 2 * headerControlGap()),
+                            controlY, controlSize, controlSize});
     action.icon = fui::bitmapFromIcon(icon_search_32);
     action.value = 1;
     action.state = showSelection && selection == 1 ? fui::StateSelected : fui::StateNormal;
     screen.button(action,
-                  fui::Rect{static_cast<int16_t>(right - 2 * controlSize - HEADER_CONTROL_GAP),
-                            static_cast<int16_t>(header.y + header.height - controlSize), controlSize, controlSize});
+                  fui::Rect{static_cast<int16_t>(right - 2 * controlSize - headerControlGap()),
+                            controlY, controlSize, controlSize});
     action.icon = fui::bitmapFromIcon(icon_ellipsis_vertical_32);
     action.value = 2;
     action.state = showSelection && selection == 2 ? fui::StateSelected : fui::StateNormal;
@@ -1336,7 +1347,7 @@ void LibraryActivity::buildListScreen(UiApp::ScreenType& screen) {
     action.hitPadding = fui::Insets{12, 6, 0, 6};
     screen.button(action,
                   fui::Rect{static_cast<int16_t>(right - controlSize),
-                            static_cast<int16_t>(header.y + header.height - controlSize), controlSize, controlSize});
+                            controlY, controlSize, controlSize});
   }
   buildSortHeader(screen);
   // Status lines share the sort row's side padding instead of touching the bezel.
@@ -1592,7 +1603,7 @@ void LibraryActivity::render(RenderLock&&) {
     const auto header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
     if (mappedInput.hasTouchHardware())
       TouchHeaderBackButton::draw(renderer, uiTarget, header, tr(STR_LIBRARY), false,
-                                  3 * HEADER_CONTROL_SIZE + 2 * HEADER_CONTROL_GAP + headerControlRightInset() + 10);
+                                  3 * headerControlSize() + 2 * headerControlGap() + headerControlRightInset() + 10);
     else
       GUI.drawHeader(renderer, header, tr(STR_LIBRARY));
     // Only the finally drawn viewport can schedule checks.

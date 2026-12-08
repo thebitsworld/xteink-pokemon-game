@@ -32,6 +32,20 @@
 #
 #   Extracted static fonts are cached in instanced_fonts/ (gitignored).
 #   Requires fonttools: pip install -r requirements.txt
+#
+# Size profiles (xteink-pokemon):
+#   A family's `sizes` are the X3/X4 set (fonts.json, <Family>.zip). Each profile
+#   below adds its own set: every family is built at the union of all sets, and
+#   the profile gets its own manifest and ZIPs listing only its sizes. All files
+#   share one release folder, so a size in two sets is one file.
+
+size_profiles:
+  # Metalio E-Ink4 Plus, 297 PPI: 12-18 pt on a 219 PPI X4 is about 16-24 pt here,
+  # plus larger steps for readers who want big type.
+  plus:
+    sizes: [16, 18, 20, 22, 24, 26, 28, 32]
+    manifest: fonts-plus.json
+    zip_suffix: "-plus"
 
 families:
   # ── Serif ──────────────────────────────────────────────────────────────

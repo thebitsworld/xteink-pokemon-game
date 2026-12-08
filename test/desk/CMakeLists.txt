@@ -3,8 +3,10 @@ add_executable(DeskLibTest
   OpenMeteoTest.cpp
   AgentStatsTest.cpp
   PomodoroTest.cpp
+  RemindersTest.cpp
   ${REPO_ROOT}/lib/Desk/AgentStats.cpp
   ${REPO_ROOT}/lib/Desk/Pomodoro.cpp
+  ${REPO_ROOT}/lib/Desk/Reminders.cpp
   ${REPO_ROOT}/lib/Desk/Lunar.cpp
   ${REPO_ROOT}/lib/Desk/DeskWeather.cpp
   ${REPO_ROOT}/lib/Desk/OpenMeteo.cpp

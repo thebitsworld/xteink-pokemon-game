@@ -1,6 +1,7 @@
 #include "EpubReaderDrawerActivity.h"
 
 #include <Epub/Page.h>
+#include <Epub/PageBackground.h>
 #include <FontCacheManager.h>
 #include <FreeInkUIIcon.h>
 #include <GfxRenderer.h>
@@ -31,12 +32,16 @@
 #include "StablePageSelectionModel.h"
 #include "activities/reader/ControlsOptionsActivity.h"
 #include "activities/settings/StatusBarSettingsActivity.h"
+#if CROSSINK_TTS
+#include "audio/ReadAloudService.h"
+#endif
 #include "util/ImageDisplayMode.h"
 #if CROSSINK_SCALABLE_FONTS
 #include "BookFontSystem.h"
 #include "activities/settings/TtfRenderOptionsActivity.h"
 #endif
 #include "components/DrawerHandle.h"
+#include "components/InkTheme.h"
 #include "components/ReaderBookSummary.h"
 #include "components/ReaderSliderHints.h"
 #include "components/SliderValue.h"
@@ -56,8 +61,28 @@
 namespace fui = freeink::ui;
 
 namespace {
+// Sliders drawn like the rest of the Inkdex UI: a thick track, black up to the value, grey after, and a rounded
+// knob, sized from the theme (the fixed 3 px dotted track was thin on the X4 Pro and tiny on the Plus).
+void applyInkSlider(fui::SliderProps& slider) {
+  const auto& t = inkUiTheme();
+  slider.trackHeight = static_cast<int16_t>(std::max(4, t.border * 3));
+  slider.track = fui::Paint::dither(fui::Color::DarkGray);  // the unfilled part, visible on white
+  slider.fill = fui::Paint::solid(fui::Color::Black);
+  slider.border = fui::Paint::solid(fui::Color::Black);
+  slider.knob = fui::Paint::solid(fui::Color::Black);
+  slider.knobWidth = static_cast<int16_t>(std::max(10, t.controlH / 3));
+  slider.knobHeight = static_cast<int16_t>(std::max(22, t.controlH * 7 / 10));
+  slider.radius = static_cast<uint8_t>(std::max(2, t.radius / 2));
+}
 constexpr std::array<StrId, 4> WORD_HOLD_LABELS = {StrId::STR_LOOKUP_SHORT, StrId::STR_CLIP, StrId::STR_ASK,
                                                    StrId::STR_DICT_USE_GLOBAL};
+// Page Background values (Epub/PageBackground.h) and Text Darkness values (TextDarkness.h).
+constexpr std::array<StrId, pageBackground::SETTING_COUNT> PAGE_BACKGROUND_LABELS = {
+    StrId::STR_OFF,          StrId::STR_BG_LINES_LIGHT, StrId::STR_BG_LINES_MEDIUM, StrId::STR_BG_LINES_DARK,
+    StrId::STR_BG_GRID_LIGHT, StrId::STR_BG_GRID_MEDIUM, StrId::STR_BG_GRID_DARK, StrId::STR_BG_DOTS_LIGHT,
+    StrId::STR_BG_DOTS_MEDIUM, StrId::STR_BG_DOTS_DARK};
+constexpr std::array<StrId, textDarkness::SETTING_COUNT> TEXT_DARKNESS_LABELS = {
+    StrId::STR_SENSITIVITY_NORMAL, StrId::STR_DARK, StrId::STR_DARKER, StrId::STR_TEXT_BOLD, StrId::STR_TEXT_BOLDER};
 
 constexpr int16_t TAB_BAR_HEIGHT = 58;
 constexpr int16_t SLIDER_CONTROL_HEIGHT = 30;
@@ -197,10 +222,11 @@ void drawReaderSliderRow(fui::Screen<MaxInteractions>& screen, const ReaderSlide
                               static_cast<int16_t>(rect.y - BUTTON_SLIDER_FOCUS_PADDING_Y),
                               static_cast<int16_t>(rect.width + BUTTON_SLIDER_FOCUS_PADDING_X * 2),
                               static_cast<int16_t>(rect.height + BUTTON_SLIDER_FOCUS_PADDING_Y * 2)};
-    if (row.editing)
-      screen.target().fill(focusRect, fui::Paint::dither(fui::Color::LightGray), 4);
-    else
-      screen.target().stroke(focusRect, fui::Paint::solid(fui::Color::Black), 1, 4);
+    // New UI focus ring: ink outline, thicker while the value is being changed.
+    const auto& t = inkUiTheme();
+    const uint8_t radius = static_cast<uint8_t>(t.radius);
+    const uint8_t stroke = static_cast<uint8_t>(row.editing ? t.focus : t.border);
+    screen.target().stroke(focusRect, fui::Paint::solid(fui::Color::Black), stroke, radius);
   }
 
   const int16_t lineHeight = screen.target().lineHeight(labelStyle.font);
@@ -276,13 +302,9 @@ void drawReaderSliderRow(fui::Screen<MaxInteractions>& screen, const ReaderSlide
   slider.max = row.max;
   slider.action = row.sliderAction;
   slider.inputMask = fui::InputTouch | fui::InputDrag;
-  slider.trackHeight = 3;
-  slider.knobWidth = 10;
-  slider.knobHeight = 22;
+  applyInkSlider(slider);
   slider.horizontalPadding = 0;
   slider.minTouchSize = screen.theme().minTouchSize;
-  slider.radius = 0;
-  slider.border = fui::Paint::none();
   slider.enabled = row.enabled;
 
   if (row.value && !row.compact) {
@@ -385,11 +407,22 @@ void drawDualReaderSliderRows(fui::Screen<MaxInteractions>& screen, const Reader
   screen.spacer(bottomPadding);
 }
 
+// New UI rows: the button cursor is a solid black square row; on touch the current choice gets an ink outline.
 void setDrawerSelectionStyle(fui::StyleSet& styles) {
   styles = fui::defaultListRowStyles();
-  styles.selected.background = fui::Paint::dither(fui::Color::LightGray);
-  styles.selected.foreground = fui::Paint::solid(fui::Color::Black);
-  styles.selected.radius = 4;
+  const auto& t = inkUiTheme();
+  if (t.touch) {
+    styles.selected.background = fui::Paint::solid(fui::Color::White);
+    styles.selected.foreground = fui::Paint::solid(fui::Color::Black);
+    styles.selected.border = fui::Paint::solid(fui::Color::Black);
+    styles.selected.borderWidth = static_cast<uint8_t>(t.border);
+    styles.selected.radius = static_cast<uint8_t>(t.radius);
+  } else {
+    styles.selected.background = fui::Paint::solid(fui::Color::Black);
+    styles.selected.foreground = fui::Paint::solid(fui::Color::White);
+    styles.selected.radius = 0;
+  }
+  styles.focused = styles.selected;
 }
 
 uint16_t configureDrawerList(fui::ListProps& props, const fui::ThemeTokens& theme, const fui::Rect bounds) {
@@ -514,9 +547,14 @@ void EpubReaderDrawerActivity::onEnter() {
   }
   if (mappedInput.hasTouchHardware()) mappedInput.setReaderTouchscreenOverride(true);
 
-  const ReaderDrawerCatalog catalog = makeReaderDrawerCatalog(
-      {hasFootnotes, hasDictionary, hasBookmarks, hasClippings, showReadingPaceReset, stablePageCount > 0,
-       !mappedInput.hasTouchHardware(), globalStatsEnabled, bookStatsEnabled});
+  ReaderDrawerAvailability availability{hasFootnotes,        hasDictionary,       hasBookmarks,
+                                        hasClippings,        showReadingPaceReset, stablePageCount > 0,
+                                        !mappedInput.hasTouchHardware(), globalStatsEnabled, bookStatsEnabled};
+#if CROSSINK_TTS
+  availability.readAloudActive = READ_ALOUD.isActive();
+  availability.readAloudFollowing = readAloudFollowing;
+#endif
+  const ReaderDrawerCatalog catalog = makeReaderDrawerCatalog(availability);
   for (size_t tab = 0; tab < rootRows.size(); ++tab) {
     rootRows[tab].reserve(catalog[tab].count);
     rootRows[tab].assign(catalog[tab].items.begin(), catalog[tab].items.begin() + catalog[tab].count);
@@ -579,7 +617,7 @@ void EpubReaderDrawerActivity::discoverFonts() {
   fontLabels.reserve(CrossPointSettings::BUILTIN_FONT_COUNT + families.size());
   fontSettingIndexes.reserve(CrossPointSettings::BUILTIN_FONT_COUNT + families.size());
   constexpr auto builtinRange = BUILTIN_FONT_POINT_SIZE_RANGE;
-  fontLabels.push_back(fontFamilyLabel(tr(STR_LEXEND_DECA), builtinRange));
+  fontLabels.push_back(fontFamilyLabel(tr(STR_NOTO_SANS), builtinRange));
   fontSettingIndexes.push_back(0);
   // Bitter's own row was removed - its font files were dropped to save flash.
   // A save with
@@ -1076,8 +1114,7 @@ void EpubReaderDrawerActivity::buildDrawer(UiApp::ScreenType& screen) {
 void EpubReaderDrawerActivity::drawButtonBookHeader() {
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput, safe);
-  GUI.drawHeader(renderer, header, epub ? epub->getTitle().c_str() : "", nullptr, false, false, true);
-  GUI.drawDisplayStatusBar(renderer, header.y, &header);
+  GUI.drawHeader(renderer, header, epub ? epub->getTitle().c_str() : "", nullptr, false, true, true);
 
   char progress[96];
   formatReaderBookProgress(progress, sizeof(progress), chapterPage, chapterPageCount, chapterPageCountEstimated,
@@ -1089,7 +1126,7 @@ void EpubReaderDrawerActivity::drawButtonBookHeader() {
 void EpubReaderDrawerActivity::buildTabBar(UiApp::ScreenType& screen, const fui::Rect rect, const bool drawBottomRule) {
   const std::array<fui::BitmapRef, READER_DRAWER_TAB_COUNT> icons = {
       fui::bitmapFromIcon(icon_case_sensitive_32), fui::bitmapFromIcon(icon_text_align_start_24),
-      fui::bitmapFromIcon(icon_ellipsis_24), fui::bitmapFromIcon(icon_bookmark_24), fui::bitmapFromIcon(icon_cog_24)};
+      fui::bitmapFromIcon(icon_book_marked_24), fui::bitmapFromIcon(icon_ellipsis_24), fui::bitmapFromIcon(icon_cog_24)};
   std::array<fui::TabItem, READER_DRAWER_TAB_COUNT> tabs{};
   for (size_t i = 0; i < tabs.size(); ++i) {
     tabs[i].icon = icons[i];
@@ -1104,12 +1141,13 @@ void EpubReaderDrawerActivity::buildTabBar(UiApp::ScreenType& screen, const fui:
   props.tabStyles = fui::plainStyles();
   props.tabStyles.selected.background = fui::Paint::solid(fui::Color::Black);
   props.tabStyles.selected.foreground = fui::Paint::solid(fui::Color::White);
-  props.tabStyles.selected.radius = 4;
+  const ink::Theme& t = inkTheme(renderer);
+  props.tabStyles.selected.radius = static_cast<uint8_t>(t.radius);
   if (!mappedInput.hasTouchHardware() && (state.pane != ReaderDrawerPane::Root || buttonFocusActive)) {
     props.tabStyles.selected.background = fui::Paint::solid(fui::Color::White);
     props.tabStyles.selected.foreground = fui::Paint::solid(fui::Color::Black);
     props.tabStyles.selected.border = fui::Paint::solid(fui::Color::Black);
-    props.tabStyles.selected.borderWidth = 1;
+    props.tabStyles.selected.borderWidth = static_cast<uint8_t>(t.border);
   }
   props.tabInset = fui::Insets{static_cast<int16_t>(4 + TAB_BAR_VERTICAL_PADDING), 4,
                                static_cast<int16_t>(8 + TAB_BAR_VERTICAL_PADDING), 4};
@@ -1152,6 +1190,10 @@ void EpubReaderDrawerActivity::buildPaneHeader(UiApp::ScreenType& screen) {
       screen.frame(),
       fui::Rect{static_cast<int16_t>(rect.x + leadingInset), static_cast<int16_t>(rect.y + 4), buttonSize, buttonSize},
       back);
+#ifdef SIMULATOR
+  simulatorBackButton =
+      fui::Rect{static_cast<int16_t>(rect.x + leadingInset), static_cast<int16_t>(rect.y + 4), buttonSize, buttonSize};
+#endif
 }
 
 const std::vector<EpubReaderDrawerActivity::RowId>& EpubReaderDrawerActivity::activeRows() const {
@@ -1176,7 +1218,15 @@ void EpubReaderDrawerActivity::buildRows(UiApp::ScreenType& screen) {
   const int top = std::clamp<int>(topIndex, 0, std::max(0, static_cast<int>(rows.size()) - visibleRows));
   topIndex = static_cast<int16_t>(top);
   const int displayedRows = std::min(visibleRows, static_cast<int>(rows.size()) - top);
+#ifdef SIMULATOR
+  simulatorRowRects.clear();
+  simulatorRowsTop = top;
+  if (state.pane == ReaderDrawerPane::Root) simulatorBackButton = fui::Rect{};
+#endif
   for (int i = 0; i < displayedRows; ++i) {
+#ifdef SIMULATOR
+    const int16_t rowTop = screen.body().y;
+#endif
     const RowId row = rows[static_cast<size_t>(top + i)];
     char value[48] = {};
     fui::SettingRowProps props;
@@ -1185,6 +1235,9 @@ void EpubReaderDrawerActivity::buildRows(UiApp::ScreenType& screen) {
     props.action = ACTION_ROW;
     props.valueId = static_cast<int16_t>(top + i);
     props.drawChevron = rowShowsNavigationCaret(row);
+    // Sized like the Inkdex chevron (ink::row): it was a fixed 5 px, tiny on the Plus's 297 PPI screen.
+    props.chevronSize = static_cast<int16_t>(std::max(5, renderer.getLineHeight(inkTheme(renderer).secondary.id) * 7 / 20));
+    props.chevronStroke = static_cast<uint8_t>(std::max(2, inkTheme(renderer).border));
     props.enabled = row != RowId::FontFamily || !publisherBodyFontActive();
     props.labelText = screen.theme().bodyText;
     props.valueText = screen.theme().smallText;
@@ -1199,6 +1252,7 @@ void EpubReaderDrawerActivity::buildRows(UiApp::ScreenType& screen) {
       toggle.checked = rowToggleValue(row);
       toggle.toggleAction = ACTION_ROW;
       toggle.toggleValue = static_cast<int16_t>(top + i);
+      applyInkToggle(toggle);
       screen.toggleRow(toggle, buttonDevice ? rowHeight : 0);
     } else {
       const fui::Rect rowBounds{screen.body().x, screen.body().y, screen.body().width, rowHeight};
@@ -1211,6 +1265,10 @@ void EpubReaderDrawerActivity::buildRows(UiApp::ScreenType& screen) {
                                fui::Paint::solid(fui::Color::White));
       }
     }
+#ifdef SIMULATOR
+    simulatorRowRects.push_back(fui::Rect{screen.body().x, rowTop, screen.body().width,
+                                          static_cast<int16_t>(screen.body().y - rowTop)});
+#endif
   }
   fui::drawListScrollIndicator(screen.target(), drawerScrollbarBounds(listBounds), rows.size(), visibleRows, top,
                                screen.theme().listScrollWidth, screen.theme().listScrollSide,
@@ -1353,6 +1411,7 @@ void EpubReaderDrawerActivity::buildPercentSlider(UiApp::ScreenType& screen) {
   fui::SliderProps slider;
   slider.value = percent / 10;
   slider.max = 1000;
+  applyInkSlider(slider);
   fui::slider(screen.frame(), row, slider);
 
   drawButtonSliderStepHints(screen, 1, 10, "%");
@@ -1538,7 +1597,7 @@ int EpubReaderDrawerActivity::currentFontSelectionIndex() const {
         selectedFontIndex = static_cast<int>(std::distance(fontSettingIndexes.begin(), selected));
       } else if (draft.fontFamily == CrossPointSettings::BITTER) {
         // Bitter's own row was removed (see the comment in discoverFonts())
-        // - highlight LexendDeca's row (index 0) instead of leaving no row
+        // - highlight Noto Sans's row (index 0) instead of leaving no row
         // marked selected at all.
         selectedFontIndex = 0;
       }
@@ -1983,6 +2042,26 @@ void EpubReaderDrawerActivity::activateRow(const RowId row) {
     case RowId::SaveClipping:
       action = EpubReaderMenuAction::SAVE_CLIPPING;
       break;
+    case RowId::AskAi:
+      action = EpubReaderMenuAction::ASK_AI;
+      break;
+    case RowId::SearchBook:
+      action = EpubReaderMenuAction::SEARCH_BOOK;
+      break;
+#if CROSSINK_TTS
+    case RowId::ReadAloud:
+      action = EpubReaderMenuAction::READ_ALOUD_PLAY;
+      break;
+    case RowId::ReadAloudStop:
+      action = EpubReaderMenuAction::READ_ALOUD_STOP;
+      break;
+    case RowId::ReadAloudGoTo:
+      action = EpubReaderMenuAction::READ_ALOUD_GO_TO_POSITION;
+      break;
+    case RowId::ReadAloudSettings:
+      action = EpubReaderMenuAction::READ_ALOUD_SETTINGS;
+      break;
+#endif
     case RowId::ViewClippings:
       action = EpubReaderMenuAction::VIEW_CLIPPINGS;
       break;
@@ -2074,14 +2153,18 @@ void EpubReaderDrawerActivity::showEnumOptions(const RowId row) {
   switch (row) {
     case RowId::RuledLines:
       title = StrId::STR_RULED_LINES;
-      labels = {tr(STR_OFF), tr(STR_LIGHT), tr(STR_MEDIUM), tr(STR_DARK)};
-      raw = {0, 1, 2, 3};
+      for (uint8_t value = 0; value < PAGE_BACKGROUND_LABELS.size(); ++value) {
+        labels.emplace_back(I18N.get(PAGE_BACKGROUND_LABELS[value]));
+        raw.push_back(value);
+      }
       currentRaw = draft.ruledLines;
       break;
     case RowId::TextDarkness:
       title = StrId::STR_TEXT_DARKNESS;
-      labels = {tr(STR_SENSITIVITY_NORMAL), tr(STR_DARK), tr(STR_DARKER)};
-      raw = {0, 1, 2};
+      for (uint8_t value = 0; value < TEXT_DARKNESS_LABELS.size(); ++value) {
+        labels.emplace_back(I18N.get(TEXT_DARKNESS_LABELS[value]));
+        raw.push_back(value);
+      }
       currentRaw = draft.textDarkness;
       break;
     case RowId::Orientation:
@@ -2655,7 +2738,7 @@ void EpubReaderDrawerActivity::renderPreviewContents(const ReaderSettingsDraft& 
     const int noteHeight = showAaNote ? labelTextHeight + 2 : 0;
     const char* name = previewSettings.sdFontFamilyName[0]
                            ? previewSettings.sdFontFamilyName.data()
-                           : (previewSettings.fontFamily == 0 ? tr(STR_LEXEND_DECA) : tr(STR_BITTER));
+                           : tr(STR_NOTO_SANS);  // the only built-in family
     char label[128];
     std::snprintf(label, sizeof(label), "%s \"%s\", %upt", tr(STR_PREVIEW), name, previewSettings.readerFontPointSize);
     const int labelY = preview.bottom() - metrics.previewPadding - labelTextHeight - noteHeight;
@@ -3271,6 +3354,20 @@ const char* EpubReaderDrawerActivity::rowLabel(const RowId row) const {
       return tr(STR_LOOKUP_HISTORY);
     case RowId::SaveClipping:
       return tr(STR_SAVE_CLIPPING);
+    case RowId::AskAi:
+      return tr(STR_ASK_AI);
+    case RowId::SearchBook:
+      return tr(STR_SEARCH_IN_BOOK);
+#if CROSSINK_TTS
+    case RowId::ReadAloud:
+      return !READ_ALOUD.isActive() ? tr(STR_TTS_START) : READ_ALOUD.isPaused() ? tr(STR_TTS_RESUME) : tr(STR_TTS_PAUSE);
+    case RowId::ReadAloudStop:
+      return tr(STR_TTS_STOP);
+    case RowId::ReadAloudGoTo:
+      return tr(STR_TTS_GO_TO_POSITION);
+    case RowId::ReadAloudSettings:
+      return tr(STR_TTS_SETTINGS);
+#endif
     case RowId::ViewClippings:
       return tr(STR_VIEW_CLIPPINGS);
     case RowId::DeleteBookmarks:
@@ -3373,19 +3470,13 @@ const char* EpubReaderDrawerActivity::rowValue(const RowId row, char* buffer, co
       if (publisherBodyFontActive()) return publisherBodyFontName;
 #endif
       if (draft.sdFontFamilyName[0] != '\0') return draft.sdFontFamilyName.data();
-      static constexpr std::array<StrId, CrossPointSettings::BUILTIN_FONT_COUNT> labels = {StrId::STR_LEXEND_DECA,
-                                                                                           StrId::STR_BITTER};
-      if (draft.fontFamily >= labels.size()) return tr(STR_UNAVAILABLE);
-      return I18N.get(labels[draft.fontFamily]);
+      return tr(STR_NOTO_SANS);  // the only built-in family (a saved Bitter reads as Noto Sans)
     }
-    case RowId::RuledLines: {
-      static constexpr StrId labels[] = {StrId::STR_OFF, StrId::STR_LIGHT, StrId::STR_MEDIUM, StrId::STR_DARK};
-      return I18N.get(labels[draft.ruledLines <= 3 ? draft.ruledLines : 0]);
-    }
+    case RowId::RuledLines:
+      return I18N.get(PAGE_BACKGROUND_LABELS[draft.ruledLines < PAGE_BACKGROUND_LABELS.size() ? draft.ruledLines : 0]);
     case RowId::TextDarkness:
-      return draft.textDarkness == 2   ? tr(STR_DARKER)
-             : draft.textDarkness == 1 ? tr(STR_DARK)
-                                       : tr(STR_SENSITIVITY_NORMAL);
+      return I18N.get(
+          TEXT_DARKNESS_LABELS[draft.textDarkness < TEXT_DARKNESS_LABELS.size() ? draft.textDarkness : 0]);
     case RowId::CharacterSpacing:
       CrossPointSettings::formatCharacterSpacing(draft.characterSpacing, buffer, bufferSize);
       return buffer;
@@ -3496,6 +3587,11 @@ bool EpubReaderDrawerActivity::rowShowsNavigationCaret(const RowId row) const {
     case RowId::SyncProgress:
     case RowId::NearbyPositionSync:
     case RowId::SendNearbyBook:
+#if CROSSINK_TTS
+    case RowId::ReadAloud:
+    case RowId::ReadAloudStop:
+    case RowId::ReadAloudGoTo:
+#endif
       return false;
     default:
       return true;

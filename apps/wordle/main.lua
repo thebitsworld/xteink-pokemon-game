@@ -1,11 +1,28 @@
 -- Wordle game for CrossSmudge (Lua)
 -- Faithful reproduction of WordleActivity.h with on-screen keyboard, reset modal, auto-advance & dithering
 
+-- The part of the screen the reader's bezel leaves visible (firmware with
+-- get_metrics().safe_*), else the whole screen.
+local function safe_area()
+    local m = smudge.get_metrics()
+    local sw, sh = smudge.get_bounds()
+    if m.safe_w and m.safe_w > 0 and m.safe_h and m.safe_h > 0 then
+        return m.safe_x, m.safe_y, m.safe_w, m.safe_h
+    end
+    return 0, 0, sw, sh
+end
+
 -- The bottom strip's height: touch themes report 0 (they draw no hints), so
--- 44 px there, for the buttons below.
+-- a strip that fits a line of text there, for the buttons below.
 local function hints_height()
     local bh = smudge.get_metrics().button_hints_height
-    return bh > 0 and bh or 44
+    return bh > 0 and bh or math.max(44, smudge.line_height("ui10") + 20)
+end
+
+-- Where the bottom strip starts.
+local function hints_top()
+    local _, sy, _, sh = safe_area()
+    return sy + sh - hints_height()
 end
 
 -- Touch readers draw no button hints, but this app reads taps on them (the
@@ -15,15 +32,17 @@ local function button_hints(b1, b2, b3, b4)
         smudge.button_hints(b1, b2, b3, b4)
         return
     end
-    local sw, sh = smudge.get_bounds()
+    local sx, _, sw = safe_area()
     local bh = hints_height()
+    local top = hints_top()
     local qw = sw // 4
+    local ty = top + (bh - smudge.line_height("ui10")) // 2
     for i, label in ipairs({b1 or "", b2 or "", b3 or "", b4 or ""}) do
         if label ~= "" then
-            local x = (i - 1) * qw + 3
-            smudge.rounded_rect(x, sh - bh + 2, qw - 6, bh - 4, 6, true, false)
-            smudge.rounded_rect(x, sh - bh + 2, qw - 6, bh - 4, 6, false, 2)
-            smudge.text(x + (qw - 6) // 2, sh - bh + 10, label, "ui10", "bold", "center", true)
+            local x = sx + (i - 1) * qw + 3
+            smudge.rounded_rect(x, top + 2, qw - 6, bh - 4, 6, true, false)
+            smudge.rounded_rect(x, top + 2, qw - 6, bh - 4, 6, false, 2)
+            smudge.text(x + (qw - 6) // 2, ty, label, "ui10", "bold", "center", true)
         end
     end
 end
@@ -572,7 +591,7 @@ function on_tap(x, y)
     local m = smudge.get_metrics()
     if show_reset_confirm then
         -- Cancel or Confirm on the bottom strip; a tap elsewhere cancels.
-        if y > h - hints_height() and x >= w / 4 and x < w / 2 then
+        if y > hints_top() and x >= w / 4 and x < w / 2 then
             on_button("confirm", true)
         else
             show_reset_confirm = false
@@ -580,7 +599,7 @@ function on_tap(x, y)
         return
     end
 
-    if y > h - hints_height() then
+    if y > hints_top() then
         if x < w / 4 then
             save_game_state()
             smudge.exit()

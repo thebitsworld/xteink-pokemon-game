@@ -9,7 +9,7 @@
 -- is in memory at a time. Saving is in save.lua. This file holds the state
 -- and the flow of the game.
 --
--- X4 Pro only (manifest "devices"): four players' state, the full rules and
+-- X4 Pro and Metalio Plus only (manifest "devices"): four players' state, the full rules and
 -- the device players need more than the X3's 75 KB of Lua heap - its
 -- simulator runs out at the first turn.
 --

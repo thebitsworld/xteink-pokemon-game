@@ -156,6 +156,10 @@ class Dictionary {
   static std::string lookup(const std::string& word, const DictLookupCallbacks& cbs = {},
                             const char* cachePath = nullptr);
 
+  // A cheap lookup for the sleep screen's word of the day (xteink-pokemon): the exact word only (no stems or .syn),
+  // and only from an uncompressed .dict entry of at most maxEntryBytes. Empty otherwise.
+  static std::string lookupBrief(const std::string& word, uint32_t maxEntryBytes, const char* cachePath = nullptr);
+
   // Resolve the displayable text field inside a StarDict .dict entry. Some
   // dictionaries store typed multi-field entries, so the raw .idx byte range can
   // include type bytes, null terminators, or binary resources that must not be

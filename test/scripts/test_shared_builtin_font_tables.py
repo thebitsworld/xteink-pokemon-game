@@ -22,8 +22,8 @@ def normalize(initializer):
 
 
 class BuiltinFontTablesTest(unittest.TestCase):
-    def test_inter_ui_faces_include_azerbaijani_and_persian_coverage(self):
-        for face in ("inter_8_regular", "inter_10_regular", "inter_10_bold", "inter_12_regular", "inter_12_bold"):
+    def test_ui_faces_include_azerbaijani_and_persian_coverage(self):
+        for face in ("notosans_10_regular", "notosans_10_bold", "notosans_12_regular", "notosans_12_bold", "notosans_16_bold"):
             with self.subTest(face=face):
                 header = (FONT_DIR / f"{face}.h").read_text()
                 intervals = header.split(f"{face}Intervals[] = {{", 1)[1].split("};", 1)[0]

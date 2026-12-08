@@ -55,7 +55,7 @@ TouchActionButtons::Layout actionLayout(const GfxRenderer& renderer, const bool 
   const auto& metrics = theme.getMetrics();
   const Rect screen = theme.getScreenSafeArea(renderer, hasButtonHints, false);
   const int totalHeight =
-      TouchActionButtons::kDefaultHeight * count + TouchActionButtons::kDefaultGap * std::max(0, count - 1);
+      TouchActionButtons::defaultHeight() * count + TouchActionButtons::defaultGap() * std::max(0, count - 1);
   const Rect container{screen.x + metrics.contentSidePadding,
                        screen.y + screen.height - metrics.verticalSpacing - totalHeight,
                        std::max(1, screen.width - metrics.contentSidePadding * 2), totalHeight};
@@ -283,7 +283,7 @@ void ReleaseNotesActivity::loop() {
   // Act on a completed tap, so a swipe that starts on the buttons pages instead of dismissing.
   if (mappedInput.hasTouch() && mappedInput.wasScreenTapped(x, y)) {
     const int action = TouchActionButtons::indexAt(actionLayout(renderer, false, actionCount()), x, y,
-                                                   TouchActionButtons::kDefaultGap / 2);
+                                                   TouchActionButtons::defaultGap() / 2);
     if (action == 0) {
       onPrimaryAction();
       return;

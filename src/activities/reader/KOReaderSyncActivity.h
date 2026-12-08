@@ -166,7 +166,9 @@ class KOReaderSyncActivity final : public Activity {
   void performSync();
   void finishComparison(KOReaderSyncClient::Error result);
   std::optional<KOReaderMetadata> preparedMetadata;
-  void performUpload();
+  // explicit: the user chose "Upload local progress" - the position goes up even when it is behind the
+  // server's (KOReaderSyncClient::setProgress).
+  void performUpload(bool explicitChoice = false);
   bool uploadExtras();
   // Per-data result rows; `withProgress` adds a Progress row (failure screen).
   void drawExtrasResults(Rect textArea, int y, bool withProgress = false) const;

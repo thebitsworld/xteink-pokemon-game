@@ -1,5 +1,8 @@
 #include "ClearCacheActivity.h"
 
+#include <string>
+#include <vector>
+
 #include <GfxRenderer.h>
 #include <HalStorage.h>
 #include <I18n.h>
@@ -14,6 +17,12 @@
 #include "fontIds.h"
 #include "util/BookCacheUtils.h"
 
+// xteink-pokemon: the line under a centred bold line steps by the font height (a fixed 30 px overlapped with
+// the Plus's bigger fonts); never less than the 30 px the X3/X4 used.
+static int secondLineStep(const GfxRenderer& renderer) {
+  return std::max(30, renderer.getLineHeight(UI_10_FONT_ID) + 6);
+}
+
 namespace {
 
 TouchActionButtons::Layout touchActionLayout(const GfxRenderer& renderer) {
@@ -21,7 +30,7 @@ TouchActionButtons::Layout touchActionLayout(const GfxRenderer& renderer) {
   const auto& metrics = theme.getMetrics();
   const Rect screen = theme.getScreenSafeArea(renderer, true, false);
   constexpr int buttonCount = 2;
-  const int totalHeight = TouchActionButtons::kDefaultHeight * buttonCount + TouchActionButtons::kDefaultGap;
+  const int totalHeight = TouchActionButtons::defaultHeight() * buttonCount + TouchActionButtons::defaultGap();
   const Rect container{screen.x + metrics.contentSidePadding,
                        screen.y + screen.height - metrics.verticalSpacing - totalHeight,
                        std::max(1, screen.width - metrics.contentSidePadding * 2), totalHeight};
@@ -54,11 +63,33 @@ void ClearCacheActivity::render(RenderLock&&) {
   }
 
   if (state == WARNING) {
-    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 60, tr(STR_CLEAR_CACHE_WARNING_1), true);
-    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 30, tr(STR_CLEAR_CACHE_WARNING_2), true,
-                              EpdFontFamily::BOLD);
-    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 + 10, tr(STR_CLEAR_CACHE_WARNING_3), true);
-    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 + 30, tr(STR_CLEAR_CACHE_WARNING_4), true);
+    // Each warning line wraps to the page (a long translation ran off both sides) and the block is centred a little
+    // above the middle; a gap separates the "progress will be lost" pair from the re-index note.
+    struct Para {
+      const char* text;
+      EpdFontFamily::Style style;
+      int gapBefore;
+    };
+    const Para paras[] = {{tr(STR_CLEAR_CACHE_WARNING_1), EpdFontFamily::REGULAR, 0},
+                          {tr(STR_CLEAR_CACHE_WARNING_2), EpdFontFamily::BOLD, 6},
+                          {tr(STR_CLEAR_CACHE_WARNING_3), EpdFontFamily::REGULAR, 16},
+                          {tr(STR_CLEAR_CACHE_WARNING_4), EpdFontFamily::REGULAR, 0}};
+    const int lineH = renderer.getLineHeight(UI_10_FONT_ID) + 2;
+    const int textWidth = pageWidth - 2 * metrics.contentSidePadding;
+    std::vector<std::string> wrapped[4];
+    int blockH = 0;
+    for (int i = 0; i < 4; ++i) {
+      wrapped[i] = renderer.wrappedText(UI_10_FONT_ID, paras[i].text, textWidth, 4, paras[i].style);
+      blockH += paras[i].gapBefore + static_cast<int>(wrapped[i].size()) * lineH;
+    }
+    int y = pageHeight / 2 - 20 - blockH / 2;
+    for (int i = 0; i < 4; ++i) {
+      y += paras[i].gapBefore;
+      for (const auto& line : wrapped[i]) {
+        renderer.drawCenteredText(UI_10_FONT_ID, y, line.c_str(), true, paras[i].style);
+        y += lineH;
+      }
+    }
 
     if (mappedInput.hasTouch()) {
       const auto actions = touchActionLayout(renderer);
@@ -84,7 +115,7 @@ void ClearCacheActivity::render(RenderLock&&) {
     if (failedCount > 0) {
       resultText += ", " + std::to_string(failedCount) + " " + std::string(tr(STR_FAILED_LOWER));
     }
-    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 + 10, resultText.c_str());
+    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 20 + secondLineStep(renderer), resultText.c_str());
 
     const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
@@ -95,7 +126,7 @@ void ClearCacheActivity::render(RenderLock&&) {
   if (state == FAILED) {
     renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 20, tr(STR_CLEAR_CACHE_FAILED), true,
                               EpdFontFamily::BOLD);
-    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 + 10, tr(STR_CHECK_SERIAL_OUTPUT));
+    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 20 + secondLineStep(renderer), tr(STR_CHECK_SERIAL_OUTPUT));
 
     const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);

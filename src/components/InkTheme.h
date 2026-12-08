@@ -1,0 +1,63 @@
+#pragma once
+
+#include <InkUi.h>
+
+#include <cstddef>
+
+class GfxRenderer;
+class MappedInputManager;
+
+// The Metalio Plus's UI fonts: Noto Sans in 1-bit (CROSSINK_INK_LARGE_FONTS). The reading fonts are 2-bit with
+// darkened edges for grey text; drawn in black and white every non-white edge pixel turns black and letters run
+// together, so the UI has its own crisp set. The X3/X4 builds keep the 10-16 pt reading set.
+// 8 and 10 serve only Lua apps, which lay out in X3/X4 pixels (LuaRunner's resolveFont).
+#define INK_UI_8_FONT_ID (0x494E4B08)
+#define INK_UI_10_FONT_ID (0x494E4B0A)
+#define INK_UI_12_FONT_ID (0x494E4B0C)
+#define INK_UI_14_FONT_ID (0x494E4B0E)
+#define INK_UI_16_FONT_ID (0x494E4B10)
+#define INK_UI_18_FONT_ID (0x494E4B12)
+#define INK_UI_22_FONT_ID (0x494E4B16)
+
+// The new UI's theme for the device this firmware runs on (millimetre sizes picked by panel and touch).
+const ink::Theme& inkTheme(const GfxRenderer& renderer);
+// The theme for code without a renderer at hand. setupDisplayAndFonts() builds it before any screen draws (until
+// then it holds ink::Theme's X4 defaults).
+const ink::Theme& inkUiTheme();
+
+// Boot and sleep screens: the Inkdex mark and name, with a status line near the bottom. Drawn on white; the caller
+// inverts the screen for a dark sleep screen.
+void drawInkBrandScreen(const GfxRenderer& renderer, const char* status);
+
+// Status line of every new-UI screen: RTC time (and date once synced) left, battery right.
+void drawInkStatusBar(const GfxRenderer& renderer);
+// The status line's two texts, for screens that draw it somewhere else (headers drawn through the theme layer).
+void formatInkStatus(char* left, size_t leftSize, char* right, size_t rightSize);
+
+// Tab bar/strip index the new Home opens once it is entered (set by screens that host the tab bar).
+void setInkPendingTab(int tab);
+// Opens a tab straight from any new-UI screen (no stop on Today on the way).
+void openInkTab(int tab);
+int takeInkPendingTab();
+// True while Left or Right is down. A tab screen calls it on entry and treats such a key as already handled: the
+// hold that opened it must not carry on and switch the tab again (one hold used to race through every tab).
+bool inkTabKeyStillHeld(const MappedInputManager& input);
+// Clears that mark once Left and Right are both up and neither is being released this frame: a release that came
+// while the screens were switching never reaches the new screen, and the mark would then swallow the next hold.
+void inkForgetTabHoldWhenUp(const MappedInputManager& input, bool& handled);
+// Button readers: a released Left/Right changes tab. Returns -1 or +1 for the neighbour to open, INK_TAB_SWALLOWED for
+// the release of a key still down from the previous screen (`held`, set from inkTabKeyStillHeld() on entry), 0 when
+// neither key was released.
+constexpr int INK_TAB_SWALLOWED = 2;
+int inkTabStep(const MappedInputManager& input, bool& held);
+// Button readers, lists of several pages: a held Up/Down (the side keys) turns a page, at once after
+// INK_PAGE_HOLD_MS and again every INK_PAGE_REPEAT_MS while held; the release that ends such a hold is swallowed
+// (INK_TAB_SWALLOWED), so it does not also move the focus. Returns -1 or +1 for a page back or on, 0 otherwise: the
+// caller then handles Up/Down as usual (a short press moves one item).
+struct InkSidePager {
+  bool fired = false;
+  unsigned long firedAtHeldMs = 0;
+};
+constexpr unsigned long INK_PAGE_HOLD_MS = 600;
+constexpr unsigned long INK_PAGE_REPEAT_MS = 800;
+int inkSidePageStep(const MappedInputManager& input, InkSidePager& pager);

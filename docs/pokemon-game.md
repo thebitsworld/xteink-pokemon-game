@@ -59,9 +59,9 @@ A few things worth knowing:
   Every few minutes, the app quietly checks in and saves your progress, so you never lose
   more than a couple of minutes of credit even if you close the book without warning.
 - **Wild encounters, trainers and item finds happen the same way**, popping up every so
-  often as you read. A small `!` appears on your device's dashboard whenever something is
-  waiting for you in the Pokémon menu — a Pokémon to catch, a trainer who wants to battle,
-  items you found, a move to learn, or a Pokémon ready to evolve.
+  often as you read. The **Pokémon** tab lists whatever is waiting for you on the road — a
+  Pokémon to catch, a trainer who wants to battle, items you found, a move to learn, or a
+  Pokémon ready to evolve.
 - **Items go straight into your Bag.** The next time you open the Pokémon menu, an
   **Items received** screen lists everything you found since your last visit.
 - **Pokémon you haven't caught yet turn up more often**, so the last few Pokédex entries
@@ -76,12 +76,12 @@ A few things worth knowing:
 
 ## Getting started
 
-Open the game from the band showing your party leader on Home (or the Pokémon tile on the
-Cover Grid Home), or from **Applications > Pokémon**.
+Open the game from the **Pokémon** tab, or from the Pokémon card on **Today**.
 
-The very first time you open the Pokémon menu, you'll be asked to choose your starter,
-its gender, and an optional nickname. After that, the Pokémon menu becomes your home base:
-Party, Pokédex, PC Box, Bag, Gym Battle, and your Trainer Card.
+The very first time you open the game, you'll be asked to choose your starter, its gender,
+and an optional nickname. After that, the Pokémon tab becomes your home base: your leader
+and party, what is waiting on the road, and Bag, Pokédex, PC Box, Gym Battle, your Trainer
+Card and the game's Settings.
 
 ## Catching Pokémon
 
@@ -172,8 +172,9 @@ stats than an ordinary catch of the same species.
 
 ## Language support
 
-The Pokémon game's menus, messages, and prompts are available in every language this
-firmware supports. Pokémon, move, and item names themselves stay in their original
+The Pokémon game's menus, messages, and prompts are in English and Vietnamese; in other
+languages they show in English where no translation exists yet. Pokémon, move, and item
+names themselves stay in their original
 English form in every language, matching how the mainline games have always kept those
 names consistent worldwide.
 
@@ -186,7 +187,7 @@ update, and where the save files live if you ever want to back them up yourself.
 
 To carry your game over to another reader, send it directly over the air with
 [Pokémon Save Transfer](pokemon-save-transfer.md) (**Pokémon > Settings**), or use
-[Sync with Nearby Reader](nearby-sync.md) (**File Transfer**) to bring your reading stats
+[Sync with Nearby Reader](nearby-sync.md) (**Library > More > File Transfer**) to bring your reading stats
 and the book you're reading along with it. No Wi-Fi or computer is needed.
 
 ## How this compares to the original games

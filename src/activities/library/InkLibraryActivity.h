@@ -1,0 +1,140 @@
+#pragma once
+
+#include <LibraryBuilder.h>
+#include <LibraryIndexFile.h>
+
+#include <string>
+#include <vector>
+
+#include "RecentBooksStore.h"
+#include "activities/Activity.h"
+#include "components/InkTheme.h"
+
+// The new UI's Library tab (design approved 2026-11-30): filter chips, a grid of covers with progress, long press for
+// the book's actions. Reads the same index LibraryActivity builds; that screen stays reachable from the search button
+// for search and the other sort orders. "More" (a title button on touch, the last chip on buttons) opens Folders,
+// File Transfer, the OPDS browser, Bookmarks & Clippings and Reading Stats.
+//
+// Load safeguards: one page of books in memory; covers made one per loop() pass (a touch or key stops a decode
+// midway), cached on the card at the cell size, with a marker for books that have none; no cover decode while the
+// largest free block is small; filters that need every book's state are worked out in 20 ms slices.
+class InkLibraryActivity final : public Activity {
+ public:
+  InkLibraryActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
+  void onEnter() override;
+  void onExit() override;
+  void loop() override;
+  void render(RenderLock&&) override;
+
+#ifdef SIMULATOR
+  // Smoke-test hooks (SimulatorSmokeTest's Ink Library steps). Filter: 0 All, 1 Reading, 2 Unread, 3 Finished.
+  bool simulatorScanning() const { return scanning; }
+  // The index is open, the grid sized, any filter worked out and the current page loaded.
+  bool simulatorSettled() const {
+    return !scanning && indexReady && coverW > 0 && filterScanRow < 0 && loadedPageStart == pageStart &&
+           loadedFilter == filter;
+  }
+  int simulatorAllCount() const { return allCount; }
+  int simulatorCount() const { return count(); }
+  int simulatorReadingCount() const { return static_cast<int>(reading.size()); }
+  bool simulatorReadingBook(const int i, RecentBook& book) const {
+    if (i < 0 || i >= static_cast<int>(reading.size())) return false;
+    book = reading[i];
+    return true;
+  }
+  void simulatorSetFilter(const int next) { setFilter(static_cast<Filter>(next)); }
+  int simulatorPageStart() const { return pageStart; }
+  int simulatorPerPage() const { return perPage; }
+  int simulatorColumns() const { return columns; }
+  int simulatorPageSize() const { return static_cast<int>(page.size()); }
+  bool simulatorPageBook(const int slot, RecentBook& book) const {
+    if (slot < 0 || slot >= static_cast<int>(page.size())) return false;
+    book = page[slot].book;
+    return true;
+  }
+  void simulatorMovePage(const int delta) { movePage(delta); }
+#endif
+
+ private:
+  enum class Filter : uint8_t { All, Reading, Unread, Finished };
+  struct Item {
+    RecentBook book;
+    float percent = -1.0f;
+    bool finished = false;
+    bool opened = false;  // in the recent list
+  };
+  struct Cell {
+    int x, y, w, h;
+    int coverW, coverH;  // the cover, centred at the top of the cell
+  };
+  struct Layout {
+    int chipY = 0;
+    int gridTop = 0;
+    int gridBottom = 0;
+    int indicatorH = 0;
+    int bottom = 0;
+  };
+
+  // Touch ids
+  static constexpr int ID_CHIP = 900;  // + Filter
+  static constexpr int ID_FOLDERS = 910, ID_SEARCH = 911, ID_PREV_PAGE = 912, ID_NEXT_PAGE = 913, ID_MORE = 914;
+
+  library::LibraryIndexFile index;
+  bool indexReady = false;
+  bool scanning = false;
+  Filter filter = Filter::All;
+  int allCount = 0;
+  std::vector<RecentBook> reading;  // recents still in progress, newest first
+
+  // Unread / Finished: index rows (title order) worked out in slices, kept for the visit.
+  std::vector<uint16_t> filterRows;
+  Filter filterRowsFor = Filter::All;  // All = none computed
+  int filterScanRow = -1;              // next row to classify; -1 = idle
+  unsigned long lastFilterPaint = 0;
+
+  int pageStart = 0;
+  int perPage = 9;
+  int columns = 3;
+  int focus = 0;       // grid slot (button devices)
+  int chipFocus = -1;  // >= 0: the chip row has the focus (button devices)
+  std::vector<Item> page;
+  int loadedPageStart = -1;
+  Filter loadedFilter = Filter::All;
+  unsigned long pageLoadedAt = 0;
+  bool pageShown = true;
+  bool thumbsPending = false;
+  size_t thumbCursor = 0;
+  bool thumbsMade = false;
+  unsigned long lastThumbPaint = 0;
+  bool scanBackHeldAtStart = false;
+  int coverW = 0, coverH = 0;
+  bool longPressHandled = false;
+  InkSidePager sidePager;  // a held Up/Down turns a page (inkSidePageStep())
+  bool confirmHeld = false;
+
+  int count() const;
+  Layout layout() const;
+  void ensureIndex();
+  void loadReading();
+  void loadPage();
+  bool readIndexRow(int indexRow, RecentBook& book);
+  bool readRow(int row, RecentBook& book);
+  void stepFilterScan();
+  void generateNextThumb();
+  void drawScanScreen(const char* message) const;
+  static bool scanCancelRequested(void* context);
+  static void onScanProgress(void* context, const library::BuildProgress& progress);
+  static bool inputPending(void* context);
+  void setFilter(Filter next);
+  void movePage(int delta);
+  void moveFocus(int delta);
+  void openBook(int slot);
+  void showActions(int slot);
+  void openTab(int tab);
+  void openFolders();
+  void openMore();
+  void layoutCells(const Layout& l, std::vector<Cell>& cells);
+  void drawCover(const Item& item, int x, int y, int w, int h) const;
+  void drawPlaceholder(const Item& item, int x, int y, int w, int h) const;
+  void invalidateFilters();
+};

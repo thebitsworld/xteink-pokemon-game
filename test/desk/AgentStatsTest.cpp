@@ -32,11 +32,23 @@ TEST(AgentStats, ClaudeBlockAndLimits) {
   ASSERT_TRUE(desk::parseAgentStats(json, std::strlen(json), 1, s));
   EXPECT_EQ(s.cpuPct, 100);  // clamped
   EXPECT_EQ(s.diskCount, desk::kMaxAgentDisks);
+  EXPECT_EQ(s.diskTotal, 5);  // no disk_total: every listed drive counts
   ASSERT_TRUE(s.claude.known);
   EXPECT_EQ(s.claude.sessionPct, 42);
   EXPECT_EQ(s.claude.weekReset, 1795417200u);
   EXPECT_TRUE(s.claude.sessionKnown);
   EXPECT_TRUE(s.claude.weekKnown);
+}
+
+TEST(AgentStats, DiskTotalCountsDrivesNotSent) {
+  const char* json =
+      R"({"v":1,"host":"H","cpu":1,"ram":[1,2],"disks":[["D:",9,10],["C:",1,2]],"disk_total":6,)"
+      R"("net":[0,0],"uptime":0})";
+  desk::AgentStats s;
+  ASSERT_TRUE(desk::parseAgentStats(json, std::strlen(json), 1, s));
+  EXPECT_EQ(s.diskCount, 2);
+  EXPECT_EQ(s.diskTotal, 6);
+  EXPECT_STREQ(s.disks[0].name, "D:");
 }
 
 TEST(AgentStats, ClaudeWindowLeftOut) {
@@ -77,11 +89,11 @@ TEST(AgentStats, Formatting) {
   desk::formatRate(482, buf, sizeof(buf));
   EXPECT_STREQ(buf, "482 B/s");
   desk::formatUptime(274000, buf, sizeof(buf));
-  EXPECT_STREQ(buf, "3 ngày 4 giờ");
+  EXPECT_STREQ(buf, "3 d 4 h");
   desk::formatUptime(10358, buf, sizeof(buf));
-  EXPECT_STREQ(buf, "2 giờ 52 phút");
+  EXPECT_STREQ(buf, "2 h 52 min");
   desk::formatUptime(500, buf, sizeof(buf));
-  EXPECT_STREQ(buf, "8 phút");
+  EXPECT_STREQ(buf, "8 min");
   EXPECT_EQ(desk::percentOf(13.8f, 31.7f), 44);
   EXPECT_EQ(desk::percentOf(1, 0), 0);
 }

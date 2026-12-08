@@ -78,7 +78,7 @@ class GitBranchTest(unittest.TestCase):
             def Append(self, **values):
                 self.defines.extend(values.get("CPPDEFINES", []))
 
-        for pioenv in ("pokemon-x3", "pokemon-x4-pro"):
+        for pioenv in sorted(git_branch.POKEMON_RELEASE_ENVS):
             with self.subTest(pioenv=pioenv):
                 environment = CaptureEnv(pioenv)
                 with mock.patch.dict(os.environ, {}, clear=True):
@@ -91,6 +91,24 @@ class GitBranchTest(unittest.TestCase):
                 version_string = versions[0].strip('\\"')
                 self.assertNotEqual(version_string, "dev")
                 self.assertRegex(version_string, re.compile(r"^v?[0-9]"))
+
+    def test_every_shipped_env_takes_the_release_tag(self):
+        # The Metalio Plus once shipped as "dev" (no case for its env), so its Wi-Fi update never saw a release.
+        class CaptureEnv(dict):
+            def __init__(self, pioenv):
+                super().__init__(PIOENV=pioenv, PROJECT_DIR=str(REPO_ROOT))
+                self.defines = []
+
+            def Append(self, **values):
+                self.defines.extend(values.get("CPPDEFINES", []))
+
+        self.assertIn("pokemon-metalio-plus", git_branch.POKEMON_RELEASE_ENVS)
+        for pioenv in sorted(git_branch.POKEMON_RELEASE_ENVS):
+            with self.subTest(pioenv=pioenv):
+                environment = CaptureEnv(pioenv)
+                with mock.patch.dict(os.environ, {"CROSSINK_RELEASE_VERSION": "v2.5.1"}, clear=False):
+                    git_branch.inject_version(environment)
+                self.assertIn(("CROSSINK_VERSION", '\\"2.5.1\\"'), environment.defines)
 
 
 if __name__ == "__main__":

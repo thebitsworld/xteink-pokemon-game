@@ -20,6 +20,7 @@
 #include "ClipSelectionPaging.h"
 #include "CrossPointSettings.h"
 #include "DictionaryDefinitionActivity.h"
+#include "DictionaryNotice.h"
 #include "DictionaryWordParts.h"
 #include "MappedInputManager.h"
 #include "Memory.h"
@@ -1031,7 +1032,16 @@ TextSelectionOverlay::Layout DictionaryWordSelectActivity::touchSelectionLayout(
   if (endWord) {
     layout.end = TextSelectionOverlay::handle(safe, lastRect, endWord->isRtl, false);
   }
-  if (!touchDragLookup_) TextSelectionOverlay::placeActions(renderer, layout, firstRect, lastRect, touchLookupEnabled_);
+  if (!touchDragLookup_) {
+#if CROSSINK_AI
+    constexpr bool aiBuilt = true;
+#else
+    constexpr bool aiBuilt = false;
+#endif
+    // Look up is offered without a dictionary too; choosing it explains where to get one.
+    TextSelectionOverlay::placeActions(renderer, layout, firstRect, lastRect, /*lookupEnabled=*/true,
+                                       aiBuilt && hasPendingClippingRequest_);
+  }
   return layout;
 }
 
@@ -1041,8 +1051,17 @@ void DictionaryWordSelectActivity::drawTouchSelection() const {
 
 void DictionaryWordSelectActivity::performTouchSelectionAction(const int action) {
   RenderLock lock(*this);
-  if (action == TextSelectionOverlay::lookupAction && !touchLookupEnabled_) return;
-  if (action == TextSelectionOverlay::clipAction && !hasPendingClippingRequest_) return;
+  if (action == TextSelectionOverlay::lookupAction && !touchLookupEnabled_) {
+    // Keep the selection (Clip and Ask AI still work) and say why nothing is looked up.
+    DictionaryNotice::show(renderer);
+    forceFullRepaintOnNextRender();
+    requestUpdate();
+    return;
+  }
+  if ((action == TextSelectionOverlay::clipAction || action == TextSelectionOverlay::aiAction) &&
+      !hasPendingClippingRequest_) {
+    return;
+  }
   touchSelectionActive_ = false;
   forceFullRepaintOnNextRender();
   if (action == TextSelectionOverlay::lookupAction) {
@@ -1053,6 +1072,11 @@ void DictionaryWordSelectActivity::performTouchSelectionAction(const int action)
     lock.unlock();
     controller.lookupOrPopup(phrase, wordCount);
   } else if (action == TextSelectionOverlay::clipAction) {
+    pendingClippingRequest_.intent = DictionaryClippingRequest::Intent::Clip;
+    finishWithClippingRequest();
+  } else if (action == TextSelectionOverlay::aiAction) {
+    // The reader resolves the range to text, then offers its Ask AI list for a passage (EpubReaderActivity).
+    pendingClippingRequest_.intent = DictionaryClippingRequest::Intent::AskAi;
     finishWithClippingRequest();
   }
 }
@@ -1126,7 +1150,7 @@ void DictionaryWordSelectActivity::updateTouchDrag() {
   hasPendingClippingRequest_ = false;
   captureClippingRequest();
   touchLookupEnabled_ = Dictionary::exists(cachePath.c_str());
-  if (applyAction && ((wordHoldAction_ == CrossPointSettings::WORD_HOLD_LOOKUP && touchLookupEnabled_) ||
+  if (applyAction && (wordHoldAction_ == CrossPointSettings::WORD_HOLD_LOOKUP ||
                       (wordHoldAction_ == CrossPointSettings::WORD_HOLD_CLIP && hasPendingClippingRequest_))) {
     lock.unlock();
     performTouchSelectionAction(wordHoldAction_ == CrossPointSettings::WORD_HOLD_LOOKUP

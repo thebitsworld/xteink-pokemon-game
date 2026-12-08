@@ -240,6 +240,31 @@ TEST(ContentOpfParserNamespaces, IgnoresUnrelatedNamespacesWithMatchingLocalName
   EXPECT_EQ(parser.cssFiles[0], "right.css");
 }
 
+TEST(ContentOpfParserManifest, DuplicateIdsKeepTheFirstItem) {
+  const std::string xml = R"(<package xmlns="http://www.idpf.org/2007/opf"><metadata/>
+    <manifest>
+      <item id="c1" href="one.xhtml" media-type="application/xhtml+xml"/>
+      <item id="css" href="a.css" media-type="text/css"/>
+      <item id="c1" href="other.xhtml" media-type="application/xhtml+xml"/>
+      <item id="css" href="b.css" media-type="text/css"/>
+      <item id="css2" href="a.css" media-type="text/css"/>
+      <item id="c2" href="two.xhtml" media-type="application/xhtml+xml"/>
+    </manifest>
+    <spine><itemref idref="c1"/><itemref idref="c2"/></spine>
+  </package>)";
+  Storage = {};
+  const std::string cachePath = "/cache";
+  const std::string basePath = "OPS/";
+  BookMetadataCache cache;
+  ContentOpfParser parser(cachePath, basePath, xml.size(), &cache);
+  parse(parser, xml);
+  ASSERT_EQ(cache.spine.size(), 2u);
+  EXPECT_EQ(cache.spine[0], "OPS/one.xhtml");
+  EXPECT_EQ(cache.spine[1], "OPS/two.xhtml");
+  ASSERT_EQ(parser.cssFiles.size(), 1u);
+  EXPECT_EQ(parser.cssFiles[0], "OPS/a.css");
+}
+
 // Series slice adapted from jadehawk's CrossPoint #3804 regression cases.
 TEST(ContentOpfParserMetadata, ResolvesInterleavedAndEarlyRefinementsByExactId) {
   const std::string xml = R"(<package xmlns="http://www.idpf.org/2007/opf"><metadata>

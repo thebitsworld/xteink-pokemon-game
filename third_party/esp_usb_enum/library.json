@@ -1,0 +1,12 @@
+{
+  "name": "esp_usb_enum",
+  "version": "1.5.0",
+  "description": "xteink-pokemon: enum.c of Espressif's USB Host library 1.5.0 (esp-usb host/usb at 0ebd996, Apache-2.0, LICENSE) - the version the S31 Arduino libs link - rebuilt with a 1 KB enumeration control buffer instead of 256 bytes, so USB-C headsets with long configuration descriptors enumerate. Linked ahead of the prebuilt libespressif__usb.a's enum.c.obj. For USB-C audio on the Metalio Plus (CROSSINK_USB_AUDIO).",
+  "license": "Apache-2.0",
+  "frameworks": ["arduino"],
+  "platforms": "espressif32",
+  "build": {
+    "srcDir": "src",
+    "includeDir": "src"
+  }
+}

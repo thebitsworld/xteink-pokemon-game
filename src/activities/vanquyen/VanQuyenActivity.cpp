@@ -263,8 +263,8 @@ int VanQuyenActivity::drawStage(const int x, const int top, const int width, con
   char stage[32];
   vanquyen::subStageName(state_.realm, vanquyen::subStage(state_), stage, sizeof(stage));
   std::snprintf(line, sizeof(line), stage[0] ? "%s · %s" : "%s", vanquyen::realmName(state_.realm), stage);
-  renderer.drawText(LEXENDDECA_16_FONT_ID, x, y, line, true, EpdFontFamily::BOLD);
-  y += renderer.getLineHeight(LEXENDDECA_16_FONT_ID) + (compact ? 6 : GAP);
+  renderer.drawText(NOTOSANS_16_FONT_ID, x, y, line, true, EpdFontFamily::BOLD);
+  y += renderer.getLineHeight(NOTOSANS_16_FONT_ID) + (compact ? 6 : GAP);
 
   formatNumber(state_.linhKhi, number, sizeof(number));
   std::snprintf(line, sizeof(line), "%s: %s", tr(STR_VQ_LINH_KHI), number);
@@ -567,10 +567,10 @@ bool VanQuyenActivity::renderBreakthrough(const char* artPath) {
     if (!drawArt(renderer, artPath, 0, screenHeight, shown)) return false;
     if (!completeFrame) return true;
     const char* realm = messageTitle_.c_str();
-    const int realmWidth = renderer.getTextWidth(LEXENDDECA_16_FONT_ID, realm, EpdFontFamily::BOLD);
+    const int realmWidth = renderer.getTextWidth(NOTOSANS_16_FONT_ID, realm, EpdFontFamily::BOLD);
     int y = bandTop + 12;
-    renderer.drawText(LEXENDDECA_16_FONT_ID, (screenWidth - realmWidth) / 2, y, realm, true, EpdFontFamily::BOLD);
-    y += renderer.getLineHeight(LEXENDDECA_16_FONT_ID) + 6;
+    renderer.drawText(NOTOSANS_16_FONT_ID, (screenWidth - realmWidth) / 2, y, realm, true, EpdFontFamily::BOLD);
+    y += renderer.getLineHeight(NOTOSANS_16_FONT_ID) + 6;
     drawLines(UI_12_FONT_ID, 16, y, screenWidth - 32, message_.c_str(), 2);
     drawHints();
     return true;
@@ -587,14 +587,14 @@ bool VanQuyenActivity::renderBreakthrough(const char* artPath) {
 bool VanQuyenActivity::renderHatch(const char* artPath) {
   const int screenWidth = renderer.getScreenWidth();
   const int titleTop = 48;
-  const int spriteTop = titleTop + renderer.getLineHeight(LEXENDDECA_16_FONT_ID) + 24;
+  const int spriteTop = titleTop + renderer.getLineHeight(NOTOSANS_16_FONT_ID) + 24;
   artShown_ = true;
   const auto drawFrame = [&](bool /*grayscale*/, const bool completeFrame) {
     if (!drawSprite(renderer, artPath, (screenWidth - SPRITE_LARGE) / 2, spriteTop)) return false;
     if (!completeFrame) return true;
     const char* title = messageTitle_.c_str();
-    const int titleWidth = renderer.getTextWidth(LEXENDDECA_16_FONT_ID, title, EpdFontFamily::BOLD);
-    renderer.drawText(LEXENDDECA_16_FONT_ID, (screenWidth - titleWidth) / 2, titleTop, title, true,
+    const int titleWidth = renderer.getTextWidth(NOTOSANS_16_FONT_ID, title, EpdFontFamily::BOLD);
+    renderer.drawText(NOTOSANS_16_FONT_ID, (screenWidth - titleWidth) / 2, titleTop, title, true,
                       EpdFontFamily::BOLD);
     drawLines(UI_12_FONT_ID, 24, spriteTop + SPRITE_LARGE + 24, screenWidth - 48, message_.c_str(), 6);
     drawHints();

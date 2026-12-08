@@ -43,6 +43,9 @@
 #if CROSSINK_APP_CAP_TOUCH
 #include "activities/reader/ReaderPinchGesture.h"
 #endif
+#if CROSSINK_TTS
+#include "activities/reader/ReadAloudReader.h"
+#endif
 
 struct ToastRect {
   int x = 0;
@@ -149,6 +152,13 @@ class EpubReaderActivity final : public Activity {
   std::unique_ptr<Section> section = nullptr;
   int currentSpineIndex = 0;
   int nextPageNumber = 0;
+  // Virtual cover page: a book with a cover image shows it, fitted to the screen, before its first page. It is
+  // not a section page (no page number, percent or saved progress): render() draws it instead of the page at
+  // coverReturnSpine/coverReturnPage, and a forward turn goes back to that page. Any other position clears it.
+  bool coverPageAvailable = false;
+  bool onCoverPage = false;
+  int coverReturnSpine = 0;
+  int coverReturnPage = 0;
   int activeSectionFontId = 0;
   std::optional<uint16_t> pendingPageJump;
   // Set when navigating to a footnote href with a fragment (e.g. #note1).
@@ -157,6 +167,10 @@ class EpubReaderActivity final : public Activity {
   std::string pendingFootnotePreviewAnchor;
   bool activeFootnotePreview = false;
   int pagesUntilFullRefresh = 0;
+  // xteink-pokemon (Metalio Plus): the turn the next render shows (+1 forward, -1 back), for the page-turn wipe
+  // (src/platform/PlusPageWipe): set by pageTurn, taken by render, used by renderContents for the page's push.
+  int8_t pendingPageWipeTurn = 0;
+  int8_t renderPageWipeTurn = 0;
   // A Sync Progress return can leave non-reader UI on the panel. This is a
   // one-shot clean base for its first image page; normal image-page cleanup
   // uses pagesUntilFullRefresh independently.
@@ -223,6 +237,9 @@ class EpubReaderActivity final : public Activity {
   int idlePrewarmSpine = -1;
   int idlePrewarmPage = -1;
   int idlePrewarmFontId = 0;
+  // The visible page the next page was last read ahead for (once per visible page).
+  int idleReadAheadSpine = -1;
+  int idleReadAheadPage = -1;
   bool paceSampleWarmupPending = true;
   uint32_t sessionStartPaceMillis = 0;
   uint16_t sessionStartPaceSampleCount = 0;
@@ -274,6 +291,8 @@ class EpubReaderActivity final : public Activity {
   // Signals that the next render should reposition within the newly loaded section
   // based on a cross-book percentage jump.
   bool pendingPercentJump = false;
+  std::string lastSearchQuery;      // offered again on the keyboard
+  std::string pendingSearchFolded;  // folded query whose page a search jump still has to find
   // Normalized 0.0-1.0 progress within the target spine item, computed from book percentage.
   float pendingSpineProgress = 0.0f;
   std::optional<uint32_t> pendingReferenceUnitOffset;
@@ -506,6 +525,50 @@ class EpubReaderActivity final : public Activity {
   void openAutoPageTurnIntervalPicker(bool ignoreInitialConfirmRelease = false, bool returnToReaderMenu = false);
   void startClipSelection(const DictionaryClippingRequest* dictionaryRequest = nullptr,
                           bool ignoreInitialBackRelease = false);
+  // Reader menu > More > Search in book: the keyboard, then BookSearchActivity; a chosen hit jumps to its chapter
+  // position and the page that holds the query (pendingSearchFolded, resolved once the section is laid out).
+  void openBookSearch(bool returnToReaderMenu);
+  void startBookSearch(const std::string& query, bool returnToReaderMenu);
+#if CROSSINK_AI
+  // Ask AI (reader drawer > More): the story so far, this page (a question, a translation, its vocabulary), or a
+  // passage picked with the clipping selection (explain, translate, who or what, meaning in its sentence).
+  int8_t pendingAiTask = -1;  // AiTask to ask once the clipping selection returns
+  static constexpr int8_t kAiPassageMenu = 100;  // pendingAiTask: offer the Ask AI list for the selected passage
+  void openAskAiMenu(bool returnToReaderMenu);
+  void openAiPassageMenu(std::string text, int pageIdx);
+  void openAiQuestion(bool returnToReaderMenu);
+  void askAi(int task, const std::string& selection, int pageIdx, const std::string& question = std::string());
+#if CROSSINK_AI_VOICE
+  void openAiAssistant(const std::string& selection);
+#endif
+  void fillAiPlace(struct AiReadingPlace* place);
+  std::string sectionPageText(int pageIdx);
+  std::string chapterTextUpTo(int lastPage, size_t maxBytes);
+#endif
+#if CROSSINK_TTS
+  // Read aloud (Metalio Plus): the session and sentence logic are in ReadAloudReader; this is the glue to the page.
+  readaloud::ReadAloudReader readAloud;
+  // A settings change asks for a restart at the sentence being read, once the page is shown again.
+  bool readAloudRestartPending = false;
+  // The next render only moves the sentence highlight: a fast refresh that leaves the refresh cycle and the page's
+  // reading time alone.
+  std::atomic<bool> readAloudHighlightPaint{false};
+  // A highlight move that waits for more speech to be ready (a repaint holds the voice up on this panel).
+  bool readAloudHighlightDeferred = false;
+  bool readAloudPageHasImages = false;  // the page on screen, as last rendered
+  readaloud::ReadAloudReader::Context readAloudView(bool covered) const;
+  void readAloudTick(bool covered);
+  void applyReadAloudAction(const readaloud::ReadAloudReader::Action& action, bool covered);
+  void requestReadAloudHighlightPaint(bool waitForSpeech);
+  void startReadAloud();
+  void toggleReadAloud();
+  void stopReadAloud();
+  void restartReadAloud();
+  void goToReadingPosition();
+  void openReadAloudSettings();
+  void showReadAloudError(readaloud::Error error);
+  void drawReadAloudHighlight(const Page& page, int fontId, int orientedMarginTop, int orientedMarginLeft) const;
+#endif
   void resetReadingPaceData();
   void captureGlobalReaderSettings();
   void restoreGlobalReaderSettings();
@@ -562,6 +625,9 @@ class EpubReaderActivity final : public Activity {
   void finishManualPageTurnBrakeIfReady();
   void cancelSilentNextChapterPrefetchForForwardTurn();
   bool isAtBookStart() const;
+  // Caller holds RenderLock. Draws the cover BMP fitted to the screen and refreshes the panel; false when no
+  // cover could be drawn (the caller then shows the page).
+  bool renderVirtualCoverPage();
   void pageTurn(bool isForwardTurn, const char* source = "unknown");
   float getCurrentBookProgressPercent() const;
   // Caller holds RenderLock. Matches the status bar's chapter-group title.
@@ -584,6 +650,11 @@ class EpubReaderActivity final : public Activity {
 
   // Footnote navigation
   void navigateToHref(const std::string& href, bool savePosition = false, bool preferFootnotePreview = false);
+  // A footnote link opens its text in FootnoteSheetActivity over the page when the note's text can be read from the
+  // EPUB; false sends the caller on to the full-page footnote preview. "Open full page" there sets
+  // footnoteSheetBypass for the one navigateToHref that follows.
+  bool tryShowFootnoteSheet(const std::string& href, int targetSpineIndex, const std::string& anchor);
+  bool footnoteSheetBypass = false;
   bool restoreSavedPosition(int deferredDepth = 0);
 
   BookLoadingFeedback openingFeedback;
@@ -613,9 +684,14 @@ class EpubReaderActivity final : public Activity {
     pluginEvents.flush(getCurrentBookPath());
   }
   void loop() override;
+#if CROSSINK_TTS
+  // Another screen is on top (the drawer, settings): reading aloud goes on.
+  void coveredLoop() override;
+#endif
   void render(RenderLock&& lock) override;
   bool handleTwoFingerSwipeAction(CrossPointSettings::TWO_FINGER_SWIPE_ACTION action) override;
   bool handleTwoFingerRotation(bool clockwise) override;
+  bool handleAutoOrientation(uint8_t orientation) override;
   bool prepareManualRefresh() override {
     pagesUntilFullRefresh = -1;
     cleanImageBasePending = true;
@@ -658,6 +734,12 @@ class EpubReaderActivity final : public Activity {
     return true;
   }
   bool handleShortcutAction(uint8_t action) override;
+#if CROSSINK_AI_VOICE
+  bool openAiAssistantFromKey() override {
+    openAiAssistant(std::string());
+    return true;
+  }
+#endif
   std::string getCurrentBookPath() const override { return epub ? epub->getPath() : std::string{}; }
   std::string getCurrentBookTitle() const override { return epub ? epub->getTitle() : std::string{}; }
   bool getFrontlightPanelBookDetails(FrontlightPanelBookDetails& details) override;

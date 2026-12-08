@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Phông chữ đọc sách cho Xteink Pokémon Game: tải một bộ phông cho máy đọc của bạn, chép vào thẻ SD hoặc cài qua Wi-Fi.">
+  <title>Phông chữ · Xteink Pokémon Game</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <script src="assets/site.js"></script>
+  <script type="module" src="js/fonts.js"></script>
+</head>
+<body>
+<header class="site-header"><div class="inner">
+  <a class="brand" href="index.html"><img src="assets/logo.png" alt=""><span>Xteink Pokémon Game<small>Firmware cho máy đọc sách</small></span></a>
+  <nav class="nav" aria-label="Điều hướng chính">
+    <a href="index.html">Trang chủ</a><a href="install.html">Cài firmware</a><a href="flash.html">Nạp qua web</a><a href="locked.html">Máy khoá USB</a><a href="manual.html">Hướng dẫn</a><a href="fonts.html">Phông chữ</a><a href="https://github.com/thebitsworld/xteink-pokemon-game">GitHub</a>
+  </nav>
+  <div class="lang-switch" aria-label="Ngôn ngữ"><span aria-current="true">Tiếng Việt</span><a href="en/fonts.html" hreflang="en" lang="en">English</a></div>
+  <button class="theme-toggle" type="button" aria-label="Bật/tắt giao diện tối">☾</button>
+</div></header>
+
+<main class="doc">
+  <nav class="toc" aria-label="Trên trang này">
+    <a href="#catalog">Chọn phông chữ</a>
+    <a href="#sizes">Cỡ chữ cho từng máy</a>
+    <a href="#wifi">Cài qua Wi-Fi</a>
+    <a href="#sd">Cài từ thẻ SD</a>
+    <a href="#upload">Tải lên từ trình duyệt</a>
+    <a href="#use">Dùng và gỡ bỏ</a>
+    <a href="#own">Phông chữ của riêng bạn</a>
+  </nav>
+  <div class="doc-body">
+    <p class="eyebrow">Mọi máy đọc</p>
+    <h1>Phông chữ đọc sách</h1>
+    <p class="lead">Firmware có sẵn Noto Sans, kiểu thường và đậm (chữ nghiêng trong sách sẽ hiện thẳng, trừ khi bạn đọc bằng một phông chữ từ thẻ SD). Bạn có thể thêm nhiều bộ phông khác miễn phí: ngay trên máy qua Wi-Fi, hoặc từ trang này vào thẻ SD khi tải qua Wi-Fi của máy quá chậm hay tệp quá lớn.</p>
+
+    <h2 id="catalog">Chọn phông chữ</h2>
+    <div class="choices" role="radiogroup" aria-label="Máy đọc">
+      <label class="choice"><input type="radio" name="font-device" value="xteink" checked><span><strong>Xteink X3, X4, X4 Pro, X4 Classic</strong><small>Từ 8 đến 20 pt, mỗi bộ phông 5 đến 10 MB (tệp ZIP chỉ khoảng một phần ba).</small></span></label>
+      <label class="choice"><input type="radio" name="font-device" value="plus"><span><strong>Metalio E-Ink4 Plus</strong><small>Từ 16 đến 32 pt cho màn hình nét hơn, mỗi bộ phông 12 đến 20 MB (tệp ZIP chỉ khoảng một phần ba).</small></span></label>
+    </div>
+    <p><label>Tìm kiếm <input id="font-search" type="search" placeholder="Tên hoặc ngôn ngữ, ví dụ Cyrillic" autocomplete="off"></label></p>
+    <p class="muted" id="font-status" role="status">Đang tải danh mục phông chữ…</p>
+    <div class="grid" id="font-list"></div>
+    <p class="muted">Tất cả các tệp: <a id="font-release-link" href="https://github.com/thebitsworld/xteink-pokemon-fonts/releases">bản phát hành phông chữ trên GitHub</a>. Đây là các bộ phông mã nguồn mở (giấy phép SIL Open Font License hoặc Apache 2.0) đã được chuyển sang định dạng <code>.cpfont</code> của máy đọc. Mô tả từng bộ phông trong danh mục để nguyên tiếng Anh.</p>
+
+    <h2 id="sizes">Cỡ chữ cho từng máy</h2>
+    <p>Mỗi tệp <code>.cpfont</code> chứa một cỡ chữ với đủ kiểu thường, đậm, nghiêng và đậm nghiêng. Mỗi máy đọc nhận những cỡ hợp với màn hình của nó:</p>
+    <div class="table-wrap"><table>
+      <tr><th>Máy đọc</th><th>Màn hình</th><th>Cỡ chữ</th><th>Một bộ phông</th></tr>
+      <tr><td>X3, X4, X4 Pro, X4 Classic</td><td>219 PPI</td><td>8, 9, 10, 12, 14, 16, 18, 20 pt</td><td>5 đến 10 MB</td></tr>
+      <tr><td>Metalio E-Ink4 Plus</td><td>297 PPI</td><td>16, 18, 20, 22, 24, 26, 28, 32 pt</td><td>12 đến 20 MB</td></tr>
+    </table></div>
+    <p>Cùng một cỡ chữ, chữ trên Plus trông nhỏ hơn khoảng một phần ba, nên dải cỡ của Plus bắt đầu từ chỗ dải dễ đọc của X4 kết thúc. Máy nào cũng dùng được mọi tệp: mục cỡ chữ liệt kê mọi cỡ mà bộ phông có.</p>
+
+    <h2 id="wifi">Cài qua Wi-Fi, ngay trên máy</h2>
+    <ol class="steps">
+      <li>Mở <b>Cài đặt → Trình đọc → Tùy chọn phông chữ → Quản lý phông chữ</b>. Máy khởi động lại vào một chế độ tải nhỏ và kết nối với một mạng Wi-Fi đã lưu (hoặc hỏi bạn chọn mạng).</li>
+      <li>Chọn một bộ phông. Máy tải mọi cỡ của bộ phông đó cho màn hình của nó, kiểm tra từng tệp và lưu vào <code>/.fonts/</code> (hoặc <code>/fonts/</code> nếu chỉ có thư mục đó).</li>
+      <li>Trên X3, X4 và X4 Pro, mục <b>Tải xuống phạm vi cỡ chữ</b> trong cùng menu cho chọn tải những cỡ nào, nếu bạn muốn ít tệp hơn. Plus luôn tải bộ cỡ riêng của nó.</li>
+    </ol>
+    <p class="muted">Một bộ phông cho Plus nặng 12 đến 20 MB và được tải về ở dạng không nén. Nếu mạng của bạn chậm, hoặc việc tải cứ bị ngắt, hãy dùng thẻ SD như bên dưới. Lần tải bị gián đoạn sẽ tiếp tục từ chỗ dừng khi bạn thử lại.</p>
+
+    <h2 id="sd">Cài từ thẻ SD</h2>
+    <ol class="steps">
+      <li>Chọn máy đọc của bạn ở trên và bấm <b>Tải ZIP</b> ở một bộ phông.</li>
+      <li>Tắt máy đọc và cắm thẻ SD của máy vào máy tính.</li>
+      <li>Giải nén tệp. Bên trong có một thư mục mang tên bộ phông, ví dụ <code>Literata/</code> chứa <code>Literata_16.cpfont</code>, <code>Literata_18.cpfont</code>…</li>
+      <li>Chép thư mục đó vào <code>/fonts/</code> trên thẻ (tạo thư mục nếu chưa có). <code>/.fonts/</code> cũng được và sẽ bị ẩn trên máy tính. Đừng đổi tên thư mục hay tệp: tên thư mục phải trùng với phần đầu của mỗi tên tệp.</li>
+      <li>Tháo thẻ, lắp lại vào máy và bật máy. Bộ phông sẽ có trong <b>Cài đặt → Trình đọc → Tùy chọn phông chữ → Phông chữ</b>.</li>
+    </ol>
+    <div class="notice warn"><strong>Chép thêm, đừng thay thế.</strong> Chép thư mục bộ phông vào bên cạnh những gì đã có. Không định dạng thẻ và không xoá thư mục khác: sách, save và cài đặt cũng nằm trên thẻ.</div>
+
+    <h2 id="upload">Tải lên từ trình duyệt</h2>
+    <p>Không cần rút thẻ: mở <b>Chuyển tệp</b> trên máy đọc, mở địa chỉ máy hiện ra bằng trình duyệt trên cùng mạng, vào tab <b>Fonts</b> và tải lên các tệp <code>.cpfont</code> của một bộ phông (lấy từ tệp ZIP, hoặc từng cỡ một bằng mục <b>Từng cỡ chữ</b> ở trên).</p>
+
+    <h2 id="use">Dùng và gỡ bỏ</h2>
+    <ul>
+      <li><b>Dùng:</b> <b>Cài đặt → Trình đọc → Tùy chọn phông chữ → Phông chữ</b>, rồi <b>Cỡ chữ</b>. Khi đang đọc sách, menu đọc sách cũng có các lựa chọn này.</li>
+      <li><b>Gỡ bỏ:</b> xoá thư mục của bộ phông trong <code>/fonts/</code> hoặc <code>/.fonts/</code>, hoặc dùng tab Fonts của Chuyển tệp. Nếu bộ phông đang dùng bị gỡ, máy sẽ quay về phông chữ có sẵn.</li>
+    </ul>
+
+    <h2 id="own">Phông chữ của riêng bạn</h2>
+    <p>Phông TrueType hoặc OpenType bạn sở hữu có thể chuyển sang <code>.cpfont</code> bằng công cụ chuyển đổi của firmware, mô tả trong <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/sd-card-fonts.md">docs/sd-card-fonts.md</a>. Với Metalio Plus, hãy chuyển các cỡ từ 16 đến 32 (ví dụ <code>--sizes 16,18,20,22,24,26,28,32</code>); với máy Xteink, từ 8 đến 20. Phông chữ bạn mua hoặc chép từ thiết bị khác chỉ dùng cho máy của riêng bạn: đừng chia sẻ các tệp đã chuyển đổi.</p>
+  </div>
+</main>
+
+<footer class="site-footer"><div class="inner">
+  <p>Phông chữ thuộc về tác giả thiết kế và giữ giấy phép riêng của chúng. Dự án không chính thức do người hâm mộ làm, không liên kết với Xteink hay Metalio.</p>
+  <p><a href="https://github.com/thebitsworld/xteink-pokemon-game">Mã nguồn trên GitHub</a></p>
+</div></footer>
+</body>
+</html>

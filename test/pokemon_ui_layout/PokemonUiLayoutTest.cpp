@@ -1,7 +1,7 @@
 #include <EpdFontFamily.h>
 #include <PokemonUiLayout.h>
-#include <builtinFonts/inter_12_bold.h>
-#include <builtinFonts/inter_12_regular.h>
+#include <builtinFonts/notosans_12_bold.h>
+#include <builtinFonts/notosans_12_regular.h>
 #include <gtest/gtest.h>
 
 namespace {
@@ -23,8 +23,8 @@ int labelAvailWidth(const int sidePadding, const int valueWidth) {
 
 class RealFontWidths : public ::testing::Test {
  protected:
-  EpdFont regular_{&inter_12_regular};
-  EpdFont bold_{&inter_12_bold};
+  EpdFont regular_{&notosans_12_regular};
+  EpdFont bold_{&notosans_12_bold};
   EpdFontFamily family_{&regular_, &bold_, nullptr, nullptr, nullptr};
 
   int widthOf(const char* text) const {
@@ -85,20 +85,6 @@ TEST(PokemonUiLayoutTest, RightAlignsSummaryValuesToTheContentEdge) {
   EXPECT_EQ(pokemon::pokemonRightAlignedX(500, 0), 500);
 }
 
-TEST(PokemonUiLayoutTest, CentersNativePokedexCardsWithoutUpscaling) {
-  const auto portrait = pokemon::pokemonPokedexCardBounds(528, 792, 0, 0, 40, false);
-  EXPECT_EQ(portrait.x, 28);
-  EXPECT_EQ(portrait.y, 22);
-  EXPECT_EQ(portrait.width, 472);
-  EXPECT_EQ(portrait.height, 708);
-
-  const auto landscape = pokemon::pokemonPokedexCardBounds(792, 528, 0, 0, 40, true);
-  EXPECT_EQ(landscape.x, 252);
-  EXPECT_EQ(landscape.y, 28);
-  EXPECT_EQ(landscape.width, 288);
-  EXPECT_EQ(landscape.height, 432);
-}
-
 // Regression coverage for fix/pokedex-tmhm-badges-text-truncation: Pokedex,
 // Bag > Machine (TM/HM), and Badges were folding a second piece of info
 // (the dex number, the taught move name, the Defeated/Locked status) onto
@@ -110,7 +96,7 @@ TEST(PokemonUiLayoutTest, CentersNativePokedexCardsWithoutUpscaling) {
 // line instead (PokemonActivity.cpp's Pokedex/BagMachine/Badges row-building
 // cases), which gets the row's FULL content width rather than sharing it
 // with a value. These tests measure the real worst-case strings against the
-// real inter_12 font (the UI_12_FONT_ID this list actually renders with) to
+// real Noto Sans 12 font (the UI_12_FONT_ID this list actually renders with) to
 // confirm the new single-purpose lines actually fit, and that the old
 // combined single-line strings genuinely did not (documenting the bug this
 // fixes, not just the fix itself).
@@ -222,7 +208,7 @@ TEST(PokemonUiLayoutTest, TrainerCardGridRefusesAnAreaTooShortForTheGrid) {
 // The X4 Pro portrait panel is 480 wide (listBounds_ 464), so artwork rows
 // there only get 464 - 2 * 112 = 240px of content width - narrower than the
 // X3 the tests above were written against. These pin the rows that used to be
-// ellipsis-truncated there against the real inter_12 metrics.
+// ellipsis-truncated there against the real Noto Sans 12 metrics.
 TEST_F(RealFontWidths, ArtworkRowsFitTheNarrowerX4ProPanel) {
   constexpr int X4PRO_CONTENT_WIDTH = 464 - 2 * 112;
   const char* longestNames[] = {"Kangaskhan", "Charmander", "Bellsprout", "Tentacruel", "Farfetch\xE2\x80\x99" "d"};
@@ -244,10 +230,10 @@ TEST_F(RealFontWidths, ArtworkRowsFitTheNarrowerX4ProPanel) {
   EXPECT_GT(widthOf("Charmander"),
             X4PRO_CONTENT_WIDTH - widthOf("Lv 100  \xE2\x99\x82 \xE2\x98\x85") - VALUE_INSET - TEXT_GAP);
   // Item rows only keep the count on the name's line when both fit; the
-  // worst cases (a two-digit or three-digit count on a long name) do not.
-  const int paralyzeWithTripleDigits =
-      widthOf("Paralyze Heal") + widthOf("\xC3\x97 255") + VALUE_INSET + TEXT_GAP;
-  EXPECT_GT(paralyzeWithTripleDigits, X4PRO_CONTENT_WIDTH);
+  // worst case (a five-digit count on a long name) does not.
+  const int paralyzeWithFiveDigits =
+      widthOf("Paralyze Heal") + widthOf("\xC3\x97 65535") + VALUE_INSET + TEXT_GAP;
+  EXPECT_GT(paralyzeWithFiveDigits, X4PRO_CONTENT_WIDTH);
   // ...and the count alone always fits on its own subtitle line.
   EXPECT_LE(widthOf("\xC3\x97 65535"), X4PRO_CONTENT_WIDTH);
 }

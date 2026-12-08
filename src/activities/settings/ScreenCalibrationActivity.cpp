@@ -10,19 +10,34 @@
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "fontIds.h"
+#include "components/InkTheme.h"
+#if FREEINK_DEVICE_METALIO_PLUS
+#include <Memory.h>
+
+#include "PlusVcomActivity.h"
+#include "activities/ActivityResult.h"
+#endif
 
 namespace fui = freeink::ui;
 namespace {
 constexpr int SAFE_INSET = ScreenInsets::MAX_INSET + 16;
 constexpr int EDGE_COUNT = 4;
 constexpr int CONTROL_COUNT = ScreenCalibrationLayout::CONTROL_COUNT;
-constexpr int ROW_COUNT = CONTROL_COUNT + 3;
-constexpr int ROW_SAVE = CONTROL_COUNT + 1;
+// The Metalio Plus shares Reset's row with "Panel VCOM" (PlusVcomActivity); other readers have no such row.
+#if FREEINK_DEVICE_METALIO_PLUS
+constexpr int VCOM_ROWS = 1;
+#else
+constexpr int VCOM_ROWS = 0;
+#endif
+constexpr int ROW_VCOM = VCOM_ROWS ? CONTROL_COUNT + 1 : -1;
+constexpr int ROW_SAVE = CONTROL_COUNT + 1 + VCOM_ROWS;
+constexpr int ROW_COUNT = ROW_SAVE + 2;
+constexpr int ACTION_ROWS = ROW_COUNT - CONTROL_COUNT;
+static_assert(CONTROL_COUNT * 3 + ACTION_ROWS <= 22, "raise UiApp's hit capacity in ScreenCalibrationActivity.h");
 constexpr int ROW_GAP = ScreenCalibrationLayout::ROW_GAP;
 constexpr int BUTTON_GAP = 12;
 constexpr int SECTION_GAP = ScreenCalibrationLayout::SECTION_GAP;
 constexpr int CONTROL_PADDING = 12;
-constexpr int CORNER_RADIUS = 2;
 constexpr int VALUE_WIDTH = 44;
 constexpr fui::ActionId ACTION_CONTROL = 1;
 constexpr StrId ROW_LABELS[] = {StrId::STR_TOP,
@@ -32,33 +47,35 @@ constexpr StrId ROW_LABELS[] = {StrId::STR_TOP,
                                 StrId::STR_CALIBRATION_TOP_CORNERS,
                                 StrId::STR_CALIBRATION_BOTTOM_CORNERS,
                                 StrId::STR_CALIBRATION_RESET,
+#if FREEINK_DEVICE_METALIO_PLUS
+                                StrId::STR_PANEL_VCOM,
+#endif
                                 StrId::STR_SAVE,
                                 StrId::STR_CANCEL};
 
-// Selected controls get a light fill and a heavier outline; an edge being
-// edited is outlined heavier still so Up/Down visibly change its value.
+// No grey fill (it reads as dirt on e-ink): the outline grows with selection, and more while an edge is edited so
+// Up/Down visibly change its value.
 void drawControlFrame(const GfxRenderer& renderer, const fui::Rect& bounds, const bool selected, const bool editing) {
-  if (selected) {
-    renderer.fillRoundedRect(bounds.x, bounds.y, bounds.width, bounds.height, CORNER_RADIUS, Color::LightGray);
-  }
-  renderer.drawRoundedRect(bounds.x, bounds.y, bounds.width, bounds.height, editing ? 3 : (selected ? 2 : 1),
-                           CORNER_RADIUS, true);
+  const auto& t = inkUiTheme();
+  renderer.drawRoundedRect(bounds.x, bounds.y, bounds.width, bounds.height,
+                           editing ? t.focus + 1 : (selected ? t.focus : t.border), t.radius, true);
 }
 
 // Drawn with lines rather than "-"/"+" glyphs so both marks share a center.
 void drawStepButton(const GfxRenderer& renderer, const int x, const int y, const int size, const bool plus,
                     const bool active) {
+  const int radius = inkUiTheme().radius, border = inkUiTheme().border, bar = inkUiTheme().border;
   if (active) {
-    renderer.fillRoundedRect(x, y, size, size, CORNER_RADIUS, Color::Black);
+    renderer.fillRoundedRect(x, y, size, size, radius, Color::Black);
   } else {
-    renderer.fillRoundedRect(x, y, size, size, CORNER_RADIUS, Color::White);
-    renderer.drawRoundedRect(x, y, size, size, 1, CORNER_RADIUS, true);
+    renderer.fillRoundedRect(x, y, size, size, radius, Color::White);
+    renderer.drawRoundedRect(x, y, size, size, border, radius, true);
   }
   const int mark = std::max(12, size / 3);
   const int cx = x + size / 2;
   const int cy = y + size / 2;
-  renderer.fillRect(cx - mark / 2, cy - 1, mark, 2, !active);
-  if (plus) renderer.fillRect(cx - 1, cy - mark / 2, 2, mark, !active);
+  renderer.fillRect(cx - mark / 2, cy - bar / 2, mark, bar, !active);
+  if (plus) renderer.fillRect(cx - bar / 2, cy - mark / 2, bar, mark, !active);
 }
 
 int previewReserve(const GfxRenderer& renderer) {
@@ -145,6 +162,12 @@ void ScreenCalibrationActivity::activate() {
   } else if (selected == CONTROL_COUNT) {
     draft = HalScreenCalibration::defaults();
     saveFailed = false;
+#if FREEINK_DEVICE_METALIO_PLUS
+  } else if (selected == ROW_VCOM) {
+    auto activity = makeUniqueNoThrow<PlusVcomActivity>(renderer, mappedInput);
+    if (activity) startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });
+    return;
+#endif
   } else if (selected == ROW_SAVE) {
     if (draft == renderer.getViewableInsets() || HalScreenCalibration::save(draft)) {
       renderer.setViewableInsets(draft);
@@ -206,8 +229,9 @@ void ScreenCalibrationActivity::loop() {
     }
   }
   if (mappedInput.wasPressed(MappedInputManager::Button::Confirm)) {
-    // Settings activates rows on release; do not let Save/Cancel reopen us.
-    if (selected >= ROW_SAVE) mappedInput.suppressNextConfirmRelease();
+    // Settings activates rows on release; do not let Save/Cancel reopen us, nor Panel VCOM's release start a
+    // measurement on the screen it opens.
+    if (selected >= ROW_SAVE || selected == ROW_VCOM) mappedInput.suppressNextConfirmRelease();
     activate();
     return;
   }
@@ -282,18 +306,24 @@ void ScreenCalibrationActivity::calibrationScreen(UiApp::ScreenType& screen, voi
                        fui::InputTouch);
   }
 
-  // Actions: Reset spans the width; Save and Cancel share the row below it.
+  // Actions: Reset spans the width (on the Plus it shares the row with Panel VCOM); Save and Cancel share the row
+  // below it.
   const int resetY = panelY + CONTROL_COUNT * rowHeight + (CONTROL_COUNT - 1) * ROW_GAP + SECTION_GAP;
   const int buttonRowY = resetY + rowHeight + ROW_GAP;
   const int halfWidth = (safe.width - BUTTON_GAP) / 2;
   const fui::Rect buttons[] = {
-      fui::Rect{safe.x, static_cast<int16_t>(resetY), safe.width, static_cast<int16_t>(rowHeight)},
+      fui::Rect{safe.x, static_cast<int16_t>(resetY), VCOM_ROWS ? static_cast<int16_t>(halfWidth) : safe.width,
+                static_cast<int16_t>(rowHeight)},
+#if FREEINK_DEVICE_METALIO_PLUS
+      fui::Rect{static_cast<int16_t>(safe.right() - halfWidth), static_cast<int16_t>(resetY),
+                static_cast<int16_t>(halfWidth), static_cast<int16_t>(rowHeight)},
+#endif
       fui::Rect{safe.x, static_cast<int16_t>(buttonRowY), static_cast<int16_t>(halfWidth),
                 static_cast<int16_t>(rowHeight)},
       fui::Rect{static_cast<int16_t>(safe.right() - halfWidth), static_cast<int16_t>(buttonRowY),
                 static_cast<int16_t>(halfWidth), static_cast<int16_t>(rowHeight)},
   };
-  for (int i = 0; i < 3; ++i) {
+  for (int i = 0; i < ACTION_ROWS; ++i) {
     const int row = CONTROL_COUNT + i;
     const auto& bounds = buttons[i];
     const bool selected = self.selected == row;

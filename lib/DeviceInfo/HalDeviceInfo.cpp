@@ -1,5 +1,6 @@
 #include "HalDeviceInfo.h"
 
+#include <cstring>
 #include <Arduino.h>
 #include <BoardConfig.h>
 #include <HalClock.h>
@@ -69,6 +70,10 @@ Snapshot capture() {
   info.rtc = presence(board.sensors.rtcType != BoardConfig::RtcType::None, halClock.isAvailable());
   info.imu = presence(board.sensors.imuType != BoardConfig::ImuType::None, halTiltSensor.isAvailable());
   info.chip = ESP.getChipModel();
+#if defined(FREEINK_DEVICE_METALIO_PLUS) && FREEINK_DEVICE_METALIO_PLUS
+  // xteink-pokemon: this Arduino core does not know the S31 yet and reports "UNKNOWN".
+  if (info.chip == nullptr || std::strcmp(info.chip, "UNKNOWN") == 0) info.chip = "ESP32-S31";
+#endif
   info.chipRevision = ESP.getChipRevision();
   info.cores = ESP.getChipCores();
   info.cpuMHz = ESP.getCpuFreqMHz();

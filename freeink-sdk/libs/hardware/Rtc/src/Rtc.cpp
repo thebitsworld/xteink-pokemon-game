@@ -76,6 +76,40 @@ void ensureWire() {
 uint8_t bcdToDec(uint8_t v) { return static_cast<uint8_t>((v >> 4) * 10U + (v & 0x0FU)); }
 uint8_t decToBcd(uint8_t v) { return static_cast<uint8_t>((v / 10U) << 4 | (v % 10U)); }
 
+#if FREEINK_DEVICE_METALIO_PLUS
+// xteink-pokemon: a read without a bus error is not a correct read. A Plus at 390 kHz returned
+// 53 21 50 7f 50 51 26 with no error, which decodes to day 45. A frame is kept only when every field is BCD and
+// inside its calendar range.
+bool bcdIn(const uint8_t v, const uint8_t lo, const uint8_t hi) {
+  if ((v & 0x0FU) > 9 || (v >> 4) > 9) return false;
+  const uint8_t d = bcdToDec(v);
+  return d >= lo && d <= hi;
+}
+
+bool pcf8563FrameValid(const uint8_t* raw) {
+  return bcdIn(raw[0] & 0x7FU, 0, 59) && bcdIn(raw[1] & 0x7FU, 0, 59) && bcdIn(raw[2] & 0x3FU, 0, 23) &&
+         bcdIn(raw[3] & 0x3FU, 1, 31) && bcdIn(raw[4] & 0x07U, 0, 6) && bcdIn(raw[5] & 0x1FU, 1, 12) &&
+         bcdIn(raw[6], 0, 99);
+}
+
+// One log line a second at most; `held` counts the refused frames that were not logged since the last line.
+void noteBadFrame(const uint8_t* raw) {
+  static bool logged = false;
+  static unsigned long lastMs = 0;
+  static unsigned held = 0;
+  const unsigned long nowMs = millis();
+  if (logged && nowMs - lastMs < 1000) {
+    ++held;
+    return;
+  }
+  Serial.printf("APP rtc bad_bcd raw=%02x%02x%02x%02x%02x%02x%02x held=%u\n", raw[0], raw[1], raw[2], raw[3], raw[4],
+                raw[5], raw[6], held);
+  logged = true;
+  lastMs = nowMs;
+  held = 0;
+}
+#endif
+
 bool writeReg(uint8_t addr, uint8_t reg, uint8_t value) {
   const freeink::I2cBusLock busLock;
   ensureWire();
@@ -93,7 +127,10 @@ bool readRegs(uint8_t addr, uint8_t reg, uint8_t* dst, uint8_t len) {
   wire.beginTransmission(addr);
   wire.write(reg);
   if (wire.endTransmission(false) != 0) return false;
-  if (wire.requestFrom(addr, len, static_cast<uint8_t>(true)) < len) return false;
+  if (wire.requestFrom(addr, len, static_cast<uint8_t>(true)) < len) {
+    freeink::i2cReadFailed(addr);  // xteink-pokemon: Metalio Plus bus recovery
+    return false;
+  }
   for (uint8_t i = 0; i < len; ++i) dst[i] = wire.read();
   return true;
 }
@@ -121,7 +158,9 @@ bool Rtc::begin() {
   switch (s.rtcType) {
     case BoardConfig::RtcType::Pcf8563:
       if (!readRegsRetry(addr, PCF8563_REG_CONTROL_STATUS1, &status, 1)) return false;
+#if !FREEINK_DEVICE_METALIO_PLUS  // xteink-pokemon: the Plus vendor firmware leaves CLKOUT alone; its wiring is unknown
       writeReg(addr, PCF8563_REG_CLKOUT, PCF8563_CLKOUT_DISABLED);  // we don't use the 32 kHz CLKOUT
+#endif
       break;
     case BoardConfig::RtcType::Pcf85063:
       // No CLKOUT write: the PCF85063's CLKOUT lives in Control_2 alongside bits
@@ -149,8 +188,22 @@ bool Rtc::now(DateTime& out) {
   uint8_t raw[7] = {};
   switch (s.rtcType) {
     case BoardConfig::RtcType::Pcf8563: {
+#if FREEINK_DEVICE_METALIO_PLUS
+      // xteink-pokemon: Control_status_1 and the time in one read: a halted clock (STOP, bit 5) keeps VL clear
+      // while its calendar stands still.
+      uint8_t regs[9] = {};
+      if (!readRegs(addr, PCF8563_REG_CONTROL_STATUS1, regs, sizeof(regs)) || (regs[0] & 0x20)) return false;
+      for (int i = 0; i < 7; ++i) raw[i] = regs[i + 2];
+#else
       if (!readRegs(addr, PCF8563_REG_TIME, raw, sizeof(raw))) return false;
+#endif
       if (raw[0] & PCF8563_VL_FLAG) return false;  // oscillator stopped -> time not trustworthy
+#if FREEINK_DEVICE_METALIO_PLUS
+      if (!pcf8563FrameValid(raw)) {
+        noteBadFrame(raw);
+        return false;
+      }
+#endif
       out.second = bcdToDec(raw[0] & 0x7FU);
       out.minute = bcdToDec(raw[1] & 0x7FU);
       out.hour = bcdToDec(raw[2] & 0x3FU);
@@ -274,6 +327,19 @@ bool Rtc::set(const DateTime& dt) {
   }
   wire.write(decToBcd(static_cast<uint8_t>(dt.year % 100)));
   if (wire.endTransmission() != 0) return false;
+#if FREEINK_DEVICE_METALIO_PLUS
+  // xteink-pokemon: a clock halted by STOP (Control_status_1 bit 5) keeps the time just written frozen and now() refuses
+  // it, so clear STOP after the time, keeping the other bits (TESTC). true only when the clock runs again: a failed
+  // clear answers false and the caller's retry writes the time again.
+  if (s.rtcType == BoardConfig::RtcType::Pcf8563) {
+    uint8_t control = 0;
+    if (!readRegs(addr, PCF8563_REG_CONTROL_STATUS1, &control, 1)) return false;
+    if ((control & 0x20U) &&
+        !writeReg(addr, PCF8563_REG_CONTROL_STATUS1, static_cast<uint8_t>(control & ~0x20U))) {
+      return false;
+    }
+  }
+#endif
   if (s.rtcType == BoardConfig::RtcType::Ds3231) {
     uint8_t status = 0;
     if (readRegs(addr, DS3231_REG_STATUS, &status, 1)) {

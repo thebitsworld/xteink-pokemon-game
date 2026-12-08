@@ -97,6 +97,7 @@ class ContentOpfParser final : public Print {
   size_t itemIndexChunkCount = 0;
 
   bool appendItemIndexEntry(const ItemIndexEntry& entry);
+  bool hasItemId(uint64_t idHash, size_t idLen) const;
   void sortItemIndexChunks();
   bool findItemHref(const std::string& idref, std::string& href);
   static bool itemIndexEntryLess(const ItemIndexEntry& lhs, const ItemIndexEntry& rhs) {

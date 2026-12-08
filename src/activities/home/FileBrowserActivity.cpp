@@ -39,7 +39,6 @@
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
 #include "components/icons/listIcons.h"
-#include "components/themes/minimal/MinimalTheme.h"
 #include "fontIds.h"
 #include "sync/BookSyncFile.h"
 #include "sync/SyncIds.h"
@@ -115,8 +114,20 @@ bool hasHeapForFileEntryAppend(const std::vector<std::string>& files, size_t ent
   const uint32_t stringBytes = static_cast<uint32_t>(entryLen + 1);
   const uint32_t largestNeeded = std::max(vectorGrowthBytes, stringBytes);
 
-  return ESP.getFreeHeap() >= vectorGrowthBytes + stringBytes + FILE_BROWSER_APPEND_MIN_FREE_AFTER_ALLOC &&
-         ESP.getMaxAllocHeap() >= largestNeeded + FILE_BROWSER_APPEND_MIN_MAX_ALLOC_AFTER_ALLOC;
+  uint32_t freeBytes = ESP.getFreeHeap();
+  uint32_t largestBlock = ESP.getMaxAllocHeap();
+#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+  // xteink-pokemon: readers with PSRAM send allocations above a few hundred bytes there
+  // (CROSSINK_EXTMEM_MALLOC_BYTES), so it counts; the X4 Pro's internal RAM alone (~38 KB after Wi-Fi) is under the
+  // 48 KB floor and every folder showed "Memory error".
+  if (psramHeapAvailable()) {
+    freeBytes = static_cast<uint32_t>(heap_caps_get_free_size(MALLOC_CAP_8BIT));
+    largestBlock =
+        std::max<uint32_t>(largestBlock, static_cast<uint32_t>(heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM)));
+  }
+#endif
+  return freeBytes >= vectorGrowthBytes + stringBytes + FILE_BROWSER_APPEND_MIN_FREE_AFTER_ALLOC &&
+         largestBlock >= largestNeeded + FILE_BROWSER_APPEND_MIN_MAX_ALLOC_AFTER_ALLOC;
 }
 
 bool hasFileMetadata(const std::string& path) {
@@ -155,6 +166,14 @@ bool acceptGameBoyRom(const char* name, const bool isDir) {
   }
   return isDir || FsHelpers::checkFileExtension(std::string_view{name}, ".gb") ||
          FsHelpers::checkFileExtension(std::string_view{name}, ".gbc");
+}
+
+// Folders and .txt files, for Mode::PickTextFile (a Kindle "My Clippings.txt" to import).
+bool acceptTextFile(const char* name, const bool isDir) {
+  if (isMacOSMetadataEntry(name) || isWindowsMetadataEntry(name) || (!SETTINGS.showHiddenFiles && name[0] == '.')) {
+    return false;
+  }
+  return isDir || FsHelpers::checkFileExtension(std::string_view{name}, ".txt");
 }
 
 bool acceptDirectory(const char* name, const bool isDir) {
@@ -248,6 +267,7 @@ bool FileBrowserActivity::loadFilesIntoVector(size_t cap, bool& overflow) {
   const auto accept = mode == Mode::PickFirmware     ? acceptFirmware
                      : mode == Mode::PickDirectory  ? acceptDirectory
                      : mode == Mode::PickGameBoyRom ? acceptGameBoyRom
+                     : mode == Mode::PickTextFile   ? acceptTextFile
                                                     : acceptCommon;
 
   files.reserve(std::min<size_t>(cap, INDEX_THRESHOLD));
@@ -351,6 +371,7 @@ void FileBrowserActivity::loadFilesLocked() {
     const auto accept = mode == Mode::PickFirmware     ? acceptFirmware
                        : mode == Mode::PickDirectory  ? acceptDirectory
                        : mode == Mode::PickGameBoyRom ? acceptGameBoyRom
+                       : mode == Mode::PickTextFile   ? acceptTextFile
                                                       : acceptCommon;
     if (fileIndex->open(basepath.c_str(), accept)) {
       usingIndex = true;
@@ -1210,7 +1231,7 @@ void FileBrowserActivity::activateSelected() {
   const bool isDirectory = (entry.back() == '/');
 
   // Firmware and ROM pickers: select file -> return path; navigate into directories normally.
-  if ((mode == Mode::PickFirmware || mode == Mode::PickGameBoyRom) && !isDirectory) {
+  if ((mode == Mode::PickFirmware || mode == Mode::PickGameBoyRom || mode == Mode::PickTextFile) && !isDirectory) {
     std::string cleanBasePath = basepath;
     if (cleanBasePath.back() != '/') cleanBasePath += "/";
     ActivityResult res{FilePathResult{cleanBasePath + entry}};
@@ -1479,10 +1500,7 @@ namespace {
 
 std::string getFileName(std::string filename) {
   if (filename.back() == '/') {
-    filename.pop_back();
-    if (!UITheme::getInstance().getTheme().showsFileIcons()) {
-      filename = "[" + filename + "]";
-    }
+    filename.pop_back();  // folders show their icon, not "[name]"
   } else {
     const auto pos = filename.rfind('.');
     if (pos != std::string::npos) filename.resize(pos);
@@ -1699,6 +1717,7 @@ void FileBrowserActivity::render(RenderLock&&) {
   std::string folderName =
       mode == Mode::PickFirmware     ? std::string(tr(STR_SELECT_FIRMWARE_FILE))
       : mode == Mode::PickGameBoyRom ? std::string(tr(STR_SELECT_GAME_ROM))
+      : mode == Mode::PickTextFile   ? std::string(tr(STR_NOTEFILES_IMPORT_KINDLE))
           : (mode == Mode::PickDirectory
                  ? std::string(tr(STR_SELECT_FOLDER))
                  : ((basepath == "/") ? std::string(tr(STR_SD_CARD)) : basepath.substr(basepath.rfind('/') + 1)));
@@ -1729,7 +1748,8 @@ void FileBrowserActivity::render(RenderLock&&) {
                                            : mappedInput.withBackArrow(tr(STR_BACK));
   // In PickFirmware mode, Confirm on a .bin returns the path to the caller (not "open"); show
   // STR_SELECT instead. Directories in the same picker still descend, so keep STR_OPEN there.
-  const bool selectingFirmwareFile = (mode == Mode::PickFirmware || mode == Mode::PickGameBoyRom) &&
+  const bool selectingFirmwareFile =
+      (mode == Mode::PickFirmware || mode == Mode::PickGameBoyRom || mode == Mode::PickTextFile) &&
                                      visibleEntries > 0 && std::string(entryNameAt(selectorIndex)).back() != '/';
   const char* confirmLabel = visibleEntries == 0 ? "" : (selectingFirmwareFile ? tr(STR_SELECT) : tr(STR_OPEN));
   const auto labels = mappedInput.mapLabels(

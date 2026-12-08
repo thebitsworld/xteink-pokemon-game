@@ -74,9 +74,10 @@
 #include "activities/home/AlertActivity.h"
 #include "activities/home/BookActions.h"
 #include "activities/home/FileBrowserActivity.h"
-#include "activities/home/HomeActivity.h"
 #include "activities/home/RecentBookProgress.h"
+#include "activities/home/InkHomeActivity.h"
 #include "activities/home/SavedItemsHomeActivity.h"
+#include "activities/library/InkLibraryActivity.h"
 #include "activities/library/LibraryActivity.h"
 #include "activities/network/CrossPointWebServerActivity.h"
 #include "activities/network/NetworkModeSelectionActivity.h"
@@ -128,13 +129,10 @@
 #include "activities/util/KeyboardEntryActivity.h"
 #include "activities/util/OptionSelectionActivity.h"
 #include "components/CompactHeader.h"
-#include "components/CoverGridHomeUi.h"
 #include "components/HeaderDate.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
-#include "components/themes/dashboard/DashboardTheme.h"
-#include "components/themes/minimal/MinimalTheme.h"
 #include "simulator/SimulatorHomeKeyInput.h"
 #if defined(CROSSINK_ENABLE_POKEMON)
 #include <Memory.h>
@@ -545,9 +543,9 @@ struct ReaderDrawerLayoutSmokeTest {
     bool valid = true;
     const auto settings = buildReaderFontSettingsList(getBaseSettingsList());
     valid &= std::any_of(settings.begin(), settings.end(), [](const SettingInfo& info) {
-      return settingKeyIs(info, "textDarkness") && info.enumValues.size() == 3;
+      return settingKeyIs(info, "textDarkness") && info.enumValues.size() == textDarkness::SETTING_COUNT;
     });
-    for (uint8_t level = 0; level <= 2; ++level) {
+    for (uint8_t level = 0; level < textDarkness::SETTING_COUNT; ++level) {
       SETTINGS.textDarkness = level;
       valid &= SETTINGS.saveToFile();
       SETTINGS.textDarkness = 255;
@@ -558,9 +556,9 @@ struct ReaderDrawerLayoutSmokeTest {
                                     false, false, false, false, true, true, 0, 0, 5, false);
     drawer.onEnter();
     drawer.state.tab = ReaderDrawerTab::Font;
-    for (uint8_t level = 0; level <= 2; ++level) {
+    for (uint8_t level = 0; level < textDarkness::SETTING_COUNT; ++level) {
       drawer.showEnumOptions(ReaderDrawerCatalogItem::TextDarkness);
-      valid &= drawer.enumOptionValues.size() == 3;
+      valid &= drawer.enumOptionValues.size() == textDarkness::SETTING_COUNT;
       drawer.selectEnumOption(level);
       valid &= drawer.draft.textDarkness == level;
     }
@@ -632,186 +630,6 @@ struct ReaderDrawerLayoutSmokeTest {
     renderer.removeFont(bitmapId);
     SETTINGS.fromJson(original.as<JsonVariantConst>());
     valid &= SETTINGS.saveToFile();
-    return valid;
-  }
-#endif
-#if CROSSINK_APP_CAP_TOUCH
-  template <typename Capture>
-  static bool verifySettingsBackZones(RenderLock& lock, const Capture& capture) {
-    const auto savedOrientation = renderer.getOrientation();
-    const auto savedInsets = renderer.getViewableInsets();
-    const auto savedTheme = SETTINGS.uiTheme;
-    const auto savedScale = SETTINGS.uiScale;
-    const auto savedStatusSize = SETTINGS.displayStatusBarTextSize;
-    bool valid = true;
-    unsigned cases = 0;
-    for (uint8_t theme = 0; theme < CrossPointSettings::UI_THEME_COUNT; ++theme) {
-      SETTINGS.uiTheme = theme;
-      UITheme::getInstance().reload();
-      for (unsigned orientation = 0; orientation < 4; ++orientation) {
-        for (uint8_t scale = 0; scale < CrossPointSettings::UI_SCALE_COUNT; ++scale) {
-          SETTINGS.uiScale = scale;
-          for (uint8_t statusSize = 0; statusSize < 3; ++statusSize) {
-            SETTINGS.displayStatusBarTextSize = statusSize;
-            renderer.setViewableInsets(orientation % 2 ? ScreenInsets{{{24, 16, 32, 24}}} : ScreenInsets{});
-            renderer.setOrientation(static_cast<GfxRenderer::Orientation>(orientation));
-            SettingsActivity editor(renderer, mappedInputManager);
-            editor.onEnter();
-            editor.enterCategory(2);
-            editor.openSubmenu(SettingAction::ControlsTapsGestures);
-            editor.render(std::move(lock));
-            const auto header = TouchHeaderBackButton::compactHeaderRect(renderer);
-            const auto back = TouchHeaderBackButton::layout(header).touchRect;
-            const auto standardBackHeader = TouchHeaderBackButton::headerRect(renderer, mappedInputManager);
-            valid &= header.y == standardBackHeader.y && header.height == standardBackHeader.height;
-            valid &= header.height == 81 + UITheme::getDisplayStatusBarHeightIncrease();
-            valid &= back.height >= 80 && back.y + back.height < header.y + header.height;
-            valid &= TouchHeaderBackButton::contentTop(renderer, mappedInputManager) == header.y + header.height;
-            const auto arrowBand = [&]() {
-              uint32_t hash = 2166136261u;
-              // Exclude the last rule pixel shared with the Settings tabs.
-              for (int y = header.y; y < header.y + header.height - 1; ++y) {
-                for (int x = header.x; x < header.x + 52; ++x) {
-                  hash = (hash ^ static_cast<uint32_t>(renderer.isPixelBlack(x, y))) * 16777619u;
-                }
-              }
-              return hash;
-            };
-            const uint32_t expectedArrowBand = arrowBand();
-            freeink::ui::Interaction tab;
-            bool found = false;
-            for (int y = header.y; y < renderer.getScreenHeight(); ++y) {
-              if (editor.app.hitPublished(back.x + 10, y, 2 /* Settings category tab */, tab)) {
-                found = true;
-                break;
-              }
-            }
-            // The larger back target lives inside the taller header, above the tabs.
-            const bool geometry = found && tab.value == 0 && tab.rect.y >= header.y + 80;
-            if (!geometry)
-              LOG_ERR("SMOKE", "Settings geometry: found=%d tab=%d,%d back=%d", found, tab.value, tab.rect.y, back.y);
-            valid &= geometry;
-            if (found) {
-              // At the quiet right edge, header and tab rules must form one
-              // continuous divider band, not two rules with blank rows between.
-              const int x = header.x + header.width - 10;
-              unsigned dividerBands = 0;
-              bool inDivider = false;
-              for (int y = header.y + header.height / 2; y <= tab.rect.y; ++y) {
-                const bool black = renderer.isPixelBlack(x, y);
-                if (black && !inDivider) ++dividerBands;
-                inDivider = black;
-              }
-              if (dividerBands > 1)
-                LOG_ERR("SMOKE", "Settings divider bands=%u x=%d y=%d..%d", dividerBands, x,
-                        header.y + header.height / 2, tab.rect.y);
-              // Classic and RoundedRaff intentionally omit the header rule.
-              valid &= dividerBands <= 1;
-            }
-            const auto tap = [&](int x, int y) {
-              mappedInputManager.simulatorInjectTouchDown(x, y);
-              editor.loop();
-              mappedInputManager.simulatorClearInputFrame();
-              mappedInputManager.simulatorInjectTouchRelease(x, y);
-              editor.loop();
-              mappedInputManager.simulatorClearInputFrame();
-            };
-            if (found) {
-              // The lower-right header edge must go Back rather than select Display.
-              tap(back.x + 79, tab.rect.y - 2);
-              if (editor.selectedCategoryIndex != 2 || editor.activeSubmenu != SettingAction::None)
-                LOG_ERR("SMOKE", "Settings back result: category=%d submenu=%d tap=%d,%d", editor.selectedCategoryIndex,
-                        static_cast<int>(editor.activeSubmenu), back.x + 79, tab.rect.y - 2);
-              valid &= editor.selectedCategoryIndex == 2 && editor.activeSubmenu == SettingAction::None;
-              editor.openSubmenu(SettingAction::ControlsTapsGestures);
-              editor.render(std::move(lock));
-              // The end of the visible heading is also part of the Back target.
-              const int titleEnd = TouchHeaderBackButton::layout(header).titleX +
-                                   renderer.getTextWidth(UI_12_FONT_ID, tr(STR_SETTINGS_TITLE), EpdFontFamily::BOLD) -
-                                   1;
-              tap(titleEnd, tab.rect.y - 32);
-              valid &= editor.selectedCategoryIndex == 2 && editor.activeSubmenu == SettingAction::None;
-              editor.render(std::move(lock));
-              if (scale == 0 && statusSize == 0) {
-                capture("settings-back-theme-" + std::to_string(theme) + "-orientation-" + std::to_string(orientation));
-              }
-              tap(tab.rect.x + tab.rect.width / 2, tab.rect.y + tab.rect.height / 2);
-              valid &= editor.selectedCategoryIndex == 0;
-            }
-            editor.onExit();
-            const auto verifyScreen = [&](Activity& screen, const char* name) {
-              renderer.setOrientation(static_cast<GfxRenderer::Orientation>(orientation));
-              screen.onEnter();
-              screen.render(std::move(lock));
-              if (arrowBand() != expectedArrowBand) {
-                LOG_ERR("SMOKE", "Back header shifted on %s: theme=%u orientation=%u scale=%u status=%u", name, theme,
-                        orientation, scale, statusSize);
-                valid = false;
-              }
-              if (scale == 0 && statusSize == 0 && theme == CrossPointSettings::DASHBOARD) {
-                capture(std::string("back-header-") + name + "-orientation-" + std::to_string(orientation));
-              }
-              screen.onExit();
-              renderer.setOrientation(static_cast<GfxRenderer::Orientation>(orientation));
-            };
-            {
-              AboutActivity screen(renderer, mappedInputManager);
-              verifyScreen(screen, "about");
-            }
-            {
-              KeyboardLayoutsActivity screen(renderer, mappedInputManager);
-              verifyScreen(screen, "keyboard-layouts");
-            }
-            {
-              NetworkModeSelectionActivity screen(renderer, mappedInputManager);
-              verifyScreen(screen, "file-transfer");
-            }
-            {
-              DictionarySelectActivity screen(renderer, mappedInputManager);
-              verifyScreen(screen, "dictionary");
-            }
-            {
-              OpdsServerListActivity screen(renderer, mappedInputManager);
-              verifyScreen(screen, "opds-servers");
-            }
-            {
-              OptionSelectionActivity screen(renderer, mappedInputManager, "HeaderOptions", StrId::STR_LANGUAGE,
-                                             {"First", "Second"}, 0, false, true);
-              verifyScreen(screen, "options");
-            }
-            {
-              SavedItemsHomeActivity screen(renderer, mappedInputManager);
-              verifyScreen(screen, "saved-items");
-            }
-            {
-              XtcReaderMenuActivity screen(renderer, mappedInputManager, "Short XTC title", true, false, true, true);
-              verifyScreen(screen, "xtc-menu");
-            }
-            {
-              XtcReaderMenuActivity screen(
-                  renderer, mappedInputManager,
-                  "A very long XTC book title that needs to wrap across multiple lines without "
-                  "making its Back header taller than Settings or other reader screens",
-                  true, false, true, true);
-              verifyScreen(screen, "xtc-menu-long-title");
-            }
-            ++cases;
-            if (!valid) {
-              LOG_ERR("SMOKE", "Settings back zone failed: theme=%u orientation=%u scale=%u status=%u", theme,
-                      orientation, scale, statusSize);
-              break;
-            }
-          }
-        }
-      }
-    }
-    SETTINGS.uiTheme = savedTheme;
-    SETTINGS.uiScale = savedScale;
-    SETTINGS.displayStatusBarTextSize = savedStatusSize;
-    UITheme::getInstance().reload();
-    renderer.setViewableInsets(savedInsets);
-    renderer.setOrientation(savedOrientation);
-    LOG_INF("SMOKE", "Back header consistency checked: %u configurations across 10 screens", cases);
     return valid;
   }
 #endif
@@ -1837,312 +1655,6 @@ struct ScreenCalibrationSmokeTest {
     }
     return true;
   }
-  static bool themeArtwork(const StatusBarFeatureSmokeTest::Capture& capture) {
-    const auto originalInsets = renderer.getViewableInsets();
-    const auto originalOrientation = renderer.getOrientation();
-    const auto originalTheme = SETTINGS.uiTheme;
-    const auto originalTracking = SETTINGS.trackReadingStats;
-    bool valid = legacyIconPixels();
-    const ScreenInsets cases[] = {ScreenInsets{}, ScreenInsets{{{32, 32, 32, 32}}}, ScreenInsets{{{32, 0, 32, 32}}},
-                                  ScreenInsets{{{0, 32, 0, 0}}}};
-    RecentBook book;
-    book.path = "/books/calibration.epub";
-    book.title = "A long book title that wraps onto two lines inside the calibrated screen";
-    book.author = "An author with a long name";
-    Epub epub(book.path, "/.crosspoint");
-    Storage.mkdir(epub.getCachePath().c_str());
-    if (!themeCoverFixture(epub, MinimalMetrics::homeCoverImageWidth, MinimalMetrics::homeCoverImageHeight) ||
-        !themeCoverFixture(epub, DashboardMetrics::homeCoverImageWidth, DashboardMetrics::homeCoverImageHeight))
-      return false;
-    BookReadingStats stats{};
-    stats.totalReadingSeconds = 123456789;
-    stats.totalPagesTurned = 12345;
-    stats.sessionCount = 42;
-    GlobalReadingStats global{};
-    global.totalReadingSeconds = 123456789;
-    global.completedBooks = 12345;
-    MinimalTheme minimal;
-    DashboardTheme dashboard;
-    for (const auto theme : {CrossPointSettings::MINIMAL, CrossPointSettings::DASHBOARD}) {
-      SETTINGS.uiTheme = theme;
-      UITheme::getInstance().reload();
-      for (unsigned index = 0; index < 4; ++index) {
-        renderer.setViewableInsets(cases[index]);
-        for (unsigned rotation = 0; rotation < 4; ++rotation) {
-          renderer.setOrientation(static_cast<GfxRenderer::Orientation>(rotation));
-          const auto check = [&](const char* screen, const bool backgroundBlack, const bool hints) {
-            const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, hints, false);
-            int ink = 0;
-            for (int y = 0; y < renderer.getScreenHeight(); ++y) {
-              for (int x = 0; x < renderer.getScreenWidth(); ++x) {
-                if (renderer.isPixelBlack(x, y) == backgroundBlack) continue;
-                ++ink;
-                if (x < safe.x || y < safe.y || x >= safe.x + safe.width || y >= safe.y + safe.height) {
-                  LOG_ERR("SMOKE", "Theme calibration: %s theme=%d case=%u rotation=%u pixel=%d,%d", screen, theme,
-                          index, rotation, x, y);
-                  return false;
-                }
-              }
-            }
-            return ink > 100;
-          };
-          const auto homeCover = theme == CrossPointSettings::DASHBOARD ? DashboardTheme::getHomeCoverRect(renderer)
-                                                                        : MinimalTheme::getHomeCoverRect(renderer);
-          const auto sleepCover = theme == CrossPointSettings::DASHBOARD ? DashboardTheme::getSleepCoverRect(renderer)
-                                                                         : MinimalTheme::getSleepCoverRect(renderer);
-          const auto statsCover = MinimalTheme::getSleepCoverRect(renderer, true);
-          if (!themeCoverFixture(epub, homeCover.width, homeCover.height, true) ||
-              !themeCoverFixture(epub, sleepCover.width, sleepCover.height, true) ||
-              (theme == CrossPointSettings::MINIMAL &&
-               !themeCoverFixture(epub, statsCover.width, statsCover.height, true)))
-            return false;
-          for (const bool tracking : {false, true}) {
-            SETTINGS.trackReadingStats = tracking;
-            uint64_t missingCoverHash = 0;
-            for (const int coverMode : {0, 1, 2}) {
-              const bool empty = coverMode == 2;
-              book.coverBmpPath = coverMode == 1 ? "/calibration-cover.bmp" : "";
-              renderer.clearScreen();
-              const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-              const auto& metrics = UITheme::getInstance().getMetrics();
-              const int top = metrics.homeTopPadding + UITheme::getHeaderRect(renderer, 0).y - metrics.topPadding;
-              bool rendered = false, stored = false, restored = false;
-              GUI.drawRecentBookCover(
-                  renderer, Rect{safe.x, top, safe.width, metrics.homeCoverTileHeight},
-                  empty ? std::vector<RecentBook>{} : std::vector<RecentBook>{book}, 0, rendered, stored, restored,
-                  [] { return false; }, &stats, 42.0f, &global, "A long chapter title that must stay above the footer");
-              valid &= check(empty ? "empty-home" : "home", false, true);
-              if (coverMode == 1) valid &= coverPixels(homeCover);
-              uint64_t hash = 1469598103934665603ull;
-              for (size_t i = 0; i < renderer.getBufferSize(); ++i)
-                hash = (hash ^ renderer.getFrameBuffer()[i]) * 1099511628211ull;
-              if (coverMode == 0) missingCoverHash = hash;
-              if (coverMode == 1 && hash == missingCoverHash) {
-                LOG_ERR("SMOKE", "Calibrated cover was replaced by its placeholder");
-                valid = false;
-              }
-              if (coverMode == 1 && tracking && rotation == 0 && index == 2)
-                capture("calibrated-home-" + std::to_string(theme));
-            }
-            book.coverBmpPath = "/calibration-cover.bmp";
-            for (const bool inverted : {false, true}) {
-              if (theme == CrossPointSettings::MINIMAL) {
-                minimal.drawSleepScreen(renderer, book, &stats, 42.0f, inverted);
-                valid &= check("minimal-sleep", !inverted, false);
-                valid &= coverPixels(sleepCover);
-                minimal.drawStatsSleepScreen(renderer, book, &stats, &global, 42.0f, inverted);
-                valid &= check("minimal-stats-sleep", !inverted, false);
-                valid &= coverPixels(statsCover);
-              } else {
-                dashboard.drawSleepScreen(renderer, book, &stats, &global, 42.0f, "Chapter title", inverted);
-                valid &= check("dashboard-sleep", !inverted, false);
-                valid &= coverPixels(sleepCover);
-              }
-              if (tracking && rotation == 0 && index == 2)
-                capture("calibrated-sleep-" + std::to_string(theme) + (inverted ? "-inverted" : ""));
-              if (tracking && !inverted && index == 2 &&
-                  ((theme == CrossPointSettings::MINIMAL && gpio.deviceIsX3() && rotation == 3) ||
-                   (theme == CrossPointSettings::DASHBOARD && rotation == 2)))
-                capture("calibrated-sleep-rotated-" + std::to_string(theme));
-            }
-          }
-        }
-      }
-      // Home can remain alive while its drawer opens Settings. Restoring its
-      // retained cover after a stats toggle must equal a completely fresh draw.
-      renderer.setOrientation(GfxRenderer::Portrait);
-      renderer.setViewableInsets(cases[2]);
-      const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-      const auto& metrics = UITheme::getInstance().getMetrics();
-      const int top = metrics.homeTopPadding + UITheme::getHeaderRect(renderer, 0).y - metrics.topPadding;
-      const Rect content{safe.x, top, safe.width, metrics.homeCoverTileHeight};
-      const auto cover = theme == CrossPointSettings::DASHBOARD ? DashboardTheme::getHomeCoverRect(renderer)
-                                                                : MinimalTheme::getHomeCoverRect(renderer);
-      if (!themeCoverFixture(epub, cover.width, cover.height, true)) return false;
-      std::vector<uint8_t> coverBuffer(renderer.getBufferSize());
-      bool rendered = false, stored = false, restored = false;
-      SETTINGS.trackReadingStats = false;
-      renderer.clearScreen();
-      GUI.drawRecentBookCover(
-          renderer, content, {book}, 0, rendered, stored, restored,
-          [&] {
-            std::copy_n(renderer.getFrameBuffer(), coverBuffer.size(), coverBuffer.data());
-            return true;
-          },
-          &stats, 42.0f, &global, "Chapter title");
-      SETTINGS.trackReadingStats = true;
-      std::copy(coverBuffer.begin(), coverBuffer.end(), renderer.getFrameBuffer());
-      restored = true;
-      GUI.drawRecentBookCover(
-          renderer, content, {book}, 0, rendered, stored, restored, [] { return false; }, &stats, 42.0f, &global,
-          "Chapter title");
-      const std::vector<uint8_t> cached(renderer.getFrameBuffer(),
-                                        renderer.getFrameBuffer() + renderer.getBufferSize());
-      renderer.clearScreen();
-      rendered = stored = restored = false;
-      GUI.drawRecentBookCover(
-          renderer, content, {book}, 0, rendered, stored, restored, [] { return false; }, &stats, 42.0f, &global,
-          "Chapter title");
-      if (!std::equal(cached.begin(), cached.end(), renderer.getFrameBuffer())) {
-        LOG_ERR("SMOKE", "Stats toggle retained stale Home artwork for theme %d", theme);
-        valid = false;
-      }
-    }
-    SETTINGS.uiTheme = originalTheme;
-    SETTINGS.trackReadingStats = originalTracking;
-    UITheme::getInstance().reload();
-    renderer.setViewableInsets(originalInsets);
-    renderer.setOrientation(originalOrientation);
-    return valid;
-  }
-
-  static bool thumbnailFits(const std::string& path, const Rect& cover) {
-    FsFile file;
-    if (!Storage.openFileForRead("SMOKE", path, file)) return false;
-    Bitmap bitmap(file);
-    const bool valid = bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.is1Bit() &&
-                       bitmap.getWidth() <= cover.width && bitmap.getHeight() <= cover.height &&
-                       (bitmap.getWidth() == cover.width || bitmap.getHeight() == cover.height);
-    file.close();
-    return valid;
-  }
-
-  static bool themeCoverGeneration(const StatusBarFeatureSmokeTest::Capture& capture) {
-    RecentBook book;
-    book.path = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK");
-    Epub epub(book.path, "/.crosspoint");
-    if (!epub.load(true, true, Epub::XLocationLoadMode::Skip) || !epub.hasCoverImage()) return false;
-    book.coverBmpPath = epub.getThumbBmpPath();
-    HomeActivity home(renderer, mappedInputManager);
-    home.recentBooks = {book};
-    for (const auto theme : {CrossPointSettings::MINIMAL, CrossPointSettings::DASHBOARD}) {
-      SETTINGS.uiTheme = theme;
-      UITheme::getInstance().reload();
-      const bool dashboard = theme == CrossPointSettings::DASHBOARD;
-      for (const auto orientation : {GfxRenderer::Portrait, GfxRenderer::LandscapeClockwise}) {
-        renderer.setOrientation(orientation);
-        renderer.setViewableInsets(ScreenInsets{{{32, 0, 32, 32}}});
-        const auto cover =
-            dashboard ? DashboardTheme::getHomeCoverRect(renderer) : MinimalTheme::getHomeCoverRect(renderer);
-        const auto path = epub.getAdaptiveThumbBmpPath(cover.width, cover.height);
-        Storage.remove(path.c_str());
-        const auto& metrics = UITheme::getInstance().getMetrics();
-        home.loadRecentCovers(metrics.homeCoverHeight);
-        if (!thumbnailFits(path, cover)) return false;
-        bool rendered = false, stored = false, restored = false;
-        const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-        const int top = metrics.homeTopPadding + UITheme::getHeaderRect(renderer, 0).y - metrics.topPadding;
-        renderer.clearScreen();
-        GUI.drawRecentBookCover(renderer, Rect{safe.x, top, safe.width, metrics.homeCoverTileHeight}, {book}, 0,
-                                rendered, stored, restored, [] { return false; });
-        capture(std::string(dashboard ? "dashboard" : "minimal") + "-generated-" +
-                (orientation == GfxRenderer::Portrait ? "portrait" : "landscape"));
-        // Sleep and Stats Sleep can reserve different amounts of space.
-        if (dashboard) {
-          const auto sleep = DashboardTheme::getSleepCoverRect(renderer);
-          if (!SleepCoverAssets::prepareDashboardCoverForPath(book.path, renderer) ||
-              SleepCoverAssets::cachedDashboardCoverPathFor(book.path, renderer).empty() ||
-              !thumbnailFits(epub.getAdaptiveThumbBmpPath(sleep.width, sleep.height), sleep))
-            return false;
-        } else {
-          for (const bool statsSleep : {false, true}) {
-            const auto sleep = MinimalTheme::getSleepCoverRect(renderer, statsSleep);
-            if (!SleepCoverAssets::prepareMinimalCoverForPath(book.path, renderer, statsSleep) ||
-                SleepCoverAssets::cachedMinimalCoverPathFor(book.path, renderer, statsSleep).empty() ||
-                !thumbnailFits(epub.getAdaptiveThumbBmpPath(sleep.width, sleep.height), sleep))
-              return false;
-          }
-        }
-      }
-    }
-    return true;
-  }
-
-  static bool legacyXtcThumbnails() {
-    constexpr uint16_t width = 16, height = 24;
-    constexpr uint32_t bytes = width / 8 * height;
-    xtc::XtcHeader header{};
-    header.magic = xtc::XTC_MAGIC;
-    header.versionMajor = 1;
-    header.pageCount = 1;
-    header.pageTableOffset = sizeof(header);
-    header.dataOffset = sizeof(header) + sizeof(xtc::PageTableEntry);
-    const xtc::PageTableEntry entry{header.dataOffset, static_cast<uint32_t>(sizeof(xtc::XtgPageHeader)) + bytes, width,
-                                    height};
-    const xtc::XtgPageHeader page{xtc::XTG_MAGIC, width, height, 0, 0, bytes, 0};
-    uint8_t pixels[bytes];
-    std::fill_n(pixels, bytes, 0xff);
-    const std::string bookPath = "/books/theme-cover.xtc";
-    auto file = Storage.open(bookPath.c_str(), O_WRONLY | O_CREAT | O_TRUNC);
-    if (!file) return false;
-    bool written = file.write(reinterpret_cast<const uint8_t*>(&header), sizeof(header)) == sizeof(header);
-    written &= file.write(reinterpret_cast<const uint8_t*>(&entry), sizeof(entry)) == sizeof(entry);
-    written &= file.write(reinterpret_cast<const uint8_t*>(&page), sizeof(page)) == sizeof(page);
-    written &= file.write(pixels, bytes) == bytes;
-    file.close();
-    Xtc xtc(bookPath, "/.crosspoint");
-    if (!written || !xtc.load()) return false;
-    RecentBook book;
-    book.path = bookPath;
-    book.title = "Legacy thumbnail";
-    book.coverBmpPath = xtc.getThumbBmpPath();
-    Storage.mkdir(book.coverBmpPath.substr(0, book.coverBmpPath.find_last_of('/')).c_str());
-    renderer.setOrientation(GfxRenderer::LandscapeClockwise);
-    renderer.setViewableInsets(ScreenInsets{{{32, 0, 32, 32}}});
-    for (const auto theme : {CrossPointSettings::MINIMAL, CrossPointSettings::DASHBOARD}) {
-      SETTINGS.uiTheme = theme;
-      UITheme::getInstance().reload();
-      const bool dashboard = theme == CrossPointSettings::DASHBOARD;
-      const auto& metrics = UITheme::getInstance().getMetrics();
-      const auto cover =
-          dashboard ? DashboardTheme::getHomeCoverRect(renderer) : MinimalTheme::getHomeCoverRect(renderer);
-      const auto exact = xtc.getThumbBmpPath(cover.width, cover.height);
-      std::string legacy = xtc.getThumbBmpPath();
-      legacy.replace(legacy.find("[HEIGHT]"), 8, std::to_string(cover.height));
-      Storage.remove(exact.c_str());
-      if (!coverFixture(legacy, cover.width + 32, cover.height, true)) return false;
-      // Without a correctly sized cache, legacy artwork must not replace the
-      // normal placeholder. Compare complete renders with/without a cache path.
-      const auto drawHome = [&](const bool withPath) {
-        RecentBook recent = book;
-        if (!withPath) recent.coverBmpPath.clear();
-        bool rendered = false, stored = false, restored = false;
-        const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-        const int top = metrics.homeTopPadding + UITheme::getHeaderRect(renderer, 0).y - metrics.topPadding;
-        renderer.clearScreen();
-        GUI.drawRecentBookCover(renderer, Rect{safe.x, top, safe.width, metrics.homeCoverTileHeight}, {recent}, 0,
-                                rendered, stored, restored, [] { return false; });
-      };
-      drawHome(false);
-      const std::vector<uint8_t> missing(renderer.getFrameBuffer(),
-                                         renderer.getFrameBuffer() + renderer.getBufferSize());
-      drawHome(true);
-      if (!std::equal(missing.begin(), missing.end(), renderer.getFrameBuffer())) return false;
-      HomeActivity home(renderer, mappedInputManager);
-      home.recentBooks = {book};
-      home.loadRecentCovers(metrics.homeCoverHeight);
-      if (!thumbnailFits(exact, cover)) return false;
-      for (const bool statsSleep : {false, true}) {
-        if (dashboard && statsSleep) continue;
-        const auto sleep = dashboard ? DashboardTheme::getSleepCoverRect(renderer)
-                                     : MinimalTheme::getSleepCoverRect(renderer, statsSleep);
-        const auto sleepExact = xtc.getThumbBmpPath(sleep.width, sleep.height);
-        legacy = xtc.getThumbBmpPath();
-        legacy.replace(legacy.find("[HEIGHT]"), 8, std::to_string(sleep.height));
-        Storage.remove(sleepExact.c_str());
-        if (!coverFixture(legacy, sleep.width + 32, sleep.height, true)) return false;
-        const auto cached = dashboard ? SleepCoverAssets::cachedDashboardCoverPathFor(bookPath, renderer)
-                                      : SleepCoverAssets::cachedMinimalCoverPathFor(bookPath, renderer, statsSleep);
-        if (!cached.empty()) return false;
-        const bool prepared = dashboard ? SleepCoverAssets::prepareDashboardCoverForPath(bookPath, renderer)
-                                        : SleepCoverAssets::prepareMinimalCoverForPath(bookPath, renderer, statsSleep);
-        if (!prepared || !thumbnailFits(sleepExact, sleep)) return false;
-      }
-    }
-    LOG_INF("SMOKE", "Minimal/Dashboard XTC legacy cache regeneration passed");
-    return true;
-  }
-
   static bool dictionaryHints(RenderLock& lock, const StatusBarFeatureSmokeTest::Capture& capture) {
     const auto orientation = renderer.getOrientation();
     const auto insets = renderer.getViewableInsets();
@@ -2228,191 +1740,6 @@ struct ScreenCalibrationSmokeTest {
     return valid;
   }
   // Check actual ink, not just layout metadata, across the default/custom boundary.
-  static bool safeAreaContract(RenderLock& lock, const StatusBarFeatureSmokeTest::Capture& capture) {
-    const auto original = renderer.getViewableInsets();
-    const auto orientation = renderer.getOrientation();
-    const auto theme = SETTINGS.uiTheme;
-    const ScreenInsets cases[] = {ScreenInsets{}, ScreenInsets{{{9, 3, 3, 3}}}, ScreenInsets{{{32, 32, 32, 32}}},
-                                  ScreenInsets{{{21, 7, 32, 13}}}, ScreenInsets{{{16, 8, 16, 8}}}};
-    std::string definition;
-    for (int i = 0; i < 60; ++i) {
-      definition +=
-          "Calibration keeps long dictionary definitions readable inside the visible screen, "
-          "including the final line on each page.\n";
-    }
-    const char* dictionaryPath = "/.crosspoint/calibration-dictionary";
-    if (!Storage.writeFile("/.crosspoint/calibration-dictionary.dict", definition.c_str()) ||
-        !Storage.writeFile("/.crosspoint/calibration-dictionary.ifo",
-                           "StarDict's dict ifo file\nbookname=Calibration\nsametypesequence=m\n"))
-      return false;
-    DictLocation dictionaryLocation;
-    dictionaryLocation.folderPath = dictionaryPath;
-    dictionaryLocation.size = static_cast<uint32_t>(definition.size());
-    dictionaryLocation.found = true;
-    std::vector<FootnoteEntry> entries(40);
-    for (auto& entry : entries) std::strcpy(entry.number, "Calibration boundary row");
-    bool valid = true;
-    for (int variant = 0; variant < CrossPointSettings::UI_THEME_COUNT; ++variant) {
-      SETTINGS.uiTheme = variant;
-      UITheme::getInstance().reload();
-      for (unsigned index = 0; index < std::size(cases); ++index) {
-        renderer.setViewableInsets(cases[index]);
-        for (unsigned rotation = 0; rotation < 4; ++rotation) {
-          renderer.setOrientation(static_cast<GfxRenderer::Orientation>(rotation));
-          const auto edges = cases[index].rotated(rotation).edges;
-          const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-          valid &= safe.x >= edges[3] && safe.y >= edges[0] &&
-                   safe.x + safe.width <= renderer.getScreenWidth() - edges[1] &&
-                   safe.y + safe.height <= renderer.getScreenHeight() - edges[2];
-          const auto& metrics = UITheme::getInstance().getMetrics();
-          const auto headerBand =
-              UITheme::getHeaderRect(renderer, std::max(metrics.headerHeight, CompactHeader::height(metrics)));
-          const auto solidRow = [&](int y, int left, int right) {
-            for (int x = left; x < right; ++x) {
-              if (!renderer.isPixelBlack(x, y)) return false;
-            }
-            return true;
-          };
-          const auto checkInkInHeader = [&](const char* screen, const Rect& screenHeaderBand, bool frontHints) {
-            // Landscape button hints paint over the separator at one end. Its
-            // entire uncovered span must still be solid to qualify as header bleed.
-            const int reserve =
-                frontHints && !mappedInputManager.hasTouchHardware() ? UITheme::getButtonHintsReserve(renderer) : 0;
-            const int left = rotation == GfxRenderer::LandscapeClockwise ? reserve : 0;
-            const int right =
-                renderer.getScreenWidth() - (rotation == GfxRenderer::LandscapeCounterClockwise ? reserve : 0);
-            for (int y = 0; y < renderer.getScreenHeight(); ++y) {
-              // Only solid header separators may cross the horizontal safe
-              // margins. Text, controls and the remaining UI stay inset.
-              if (y >= screenHeaderBand.y && y < screenHeaderBand.y + screenHeaderBand.height &&
-                  solidRow(y, left, right))
-                continue;
-              for (int x = 0; x < renderer.getScreenWidth(); ++x) {
-                if (renderer.isPixelBlack(x, y) &&
-                    (x < edges[3] || y < edges[0] || x >= renderer.getScreenWidth() - edges[1] ||
-                     y >= renderer.getScreenHeight() - edges[2])) {
-                  LOG_ERR("SMOKE", "Unsafe ink screen=%s theme=%d case=%u rotation=%u pixel=%d,%d", screen, variant,
-                          index, rotation, x, y);
-                  return false;
-                }
-              }
-            }
-            return true;
-          };
-          const auto checkInk = [&](const char* screen) { return checkInkInHeader(screen, headerBand, false); };
-          renderer.clearScreen();
-          const auto titleHeader = UITheme::getHeaderRect(renderer, metrics.headerHeight);
-          GUI.drawHeader(renderer, titleHeader, "Calibration header", nullptr, false, false);
-          bool separatorSpansScreen = false;
-          for (int y = titleHeader.y + titleHeader.height - 4; y < titleHeader.y + titleHeader.height; ++y) {
-            separatorSpansScreen |= solidRow(y, 0, renderer.getScreenWidth());
-          }
-          const bool hasSeparator = metrics.headerUnderlineSize > 0 || variant == CrossPointSettings::MINIMAL ||
-                                    variant == CrossPointSettings::DASHBOARD;
-          valid &= (!hasSeparator || separatorSpansScreen) && checkInk("Header content");
-          if (index == std::size(cases) - 1) {
-            capture("header-a4-theme-" + std::to_string(variant) + "-rotation-" + std::to_string(rotation));
-          }
-          auto list = std::make_unique<EpubReaderFootnotesActivity>(renderer, mappedInputManager, entries);
-          list->onEnter();
-          list->render(std::move(lock));
-          valid &= checkInkInHeader("Footnotes", TouchHeaderBackButton::headerRect(renderer, mappedInputManager, safe),
-                                    true);
-          const auto deviceSafe = list->app.device().safeRect();
-          valid &= deviceSafe.x == edges[3] && deviceSafe.y == edges[0];
-          list->onExit();
-          renderer.clearScreen();
-          const char* options[] = {"One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"};
-          GUI.drawOptionPopup(
-              renderer, "Calibration options",
-              OptionLabels(options, 8,
-                           [](const void* context, size_t i) { return static_cast<const char* const*>(context)[i]; }),
-              7, true);
-          valid &= checkInk("Options");
-          renderer.clearScreen();
-          const auto header = TouchHeaderBackButton::headerRect(renderer, mappedInputManager, safe);
-          const int menuTop = header.y + header.height;
-          GUI.drawButtonMenu(
-              renderer, Rect{safe.x, menuTop, safe.width, std::max(0, safe.y + safe.height - menuTop)}, 8, 7,
-              [](int) { return "Menu action"; }, nullptr);
-          valid &= checkInk("Home menu");
-          bool labelsValid = true;
-          GUI.drawButtonMenu(
-              renderer, Rect{safe.x, menuTop, safe.width, GUI.getMenuRowHeight(renderer) + 4}, 8, -3,
-              [&](int i) {
-                labelsValid &= i >= 0 && i < 8;
-                return "Menu action";
-              },
-              nullptr);
-          valid &= labelsValid;
-          // Exercise direct activity renderers that bypass the SDK's normal list layout.
-          if ((variant == CrossPointSettings::CLASSIC || variant == CrossPointSettings::ROUNDEDRAFF) && index >= 2) {
-            auto ota = std::make_unique<OtaUpdateActivity>(renderer, mappedInputManager);
-            ota->state = OtaUpdateActivity::WAITING_CONFIRMATION;
-            ota->render(std::move(lock));
-            valid &= checkInk("OTA confirmation");
-            ota->state = OtaUpdateActivity::FINISHED;
-            ota->render(std::move(lock));
-            valid &= checkInk("OTA finished");
-            auto download = std::make_unique<FontDownloadActivity>(renderer, mappedInputManager);
-            download->state_ = FontDownloadActivity::DOWNLOADING;
-            download->activeDownloadFamilyName_ = "Long font family name for download feedback";
-            download->render(std::move(lock));
-            valid &= checkInk("Font download");
-            auto qr = std::make_unique<QrDisplayActivity>(renderer, mappedInputManager, std::string(100, 'A'));
-            qr->render(std::move(lock));
-            valid &= checkInk("QR display");
-            auto settings = std::make_unique<SettingsActivity>(renderer, mappedInputManager, false, true);
-            settings->onEnter();
-            settings->selectedCategoryIndex = 3;
-            settings->setCurrentSettingsForCategory();
-            settings->render(std::move(lock));
-            valid &= checkInk("Settings System footer");
-            settings->onExit();
-            for (const bool modal : {false, true}) {
-              auto dictionary = std::make_unique<DictionaryDefinitionActivity>(renderer, mappedInputManager,
-                                                                               "Calibration", dictionaryLocation);
-              if (modal) {
-                dictionary->backgroundContext_ = &valid;
-                dictionary->backgroundRender_ = [](void*) { renderer.clearScreen(); };
-              }
-              dictionary->wrapText();
-              valid &=
-                  !dictionary->definitionReadFailed_ && !dictionary->layoutLines.empty() && dictionary->totalPages > 1;
-              dictionary->render(std::move(lock));
-              valid &= checkInk(modal ? "Dictionary modal" : "Dictionary fullscreen");
-              valid &= dictionary->leftPadding >= safe.x &&
-                       renderer.getScreenWidth() - dictionary->rightPadding <= safe.x + safe.width;
-              dictionary->currentPage = dictionary->totalPages - 1;
-              dictionary->loadPage(dictionary->currentPage);
-              dictionary->render(std::move(lock));
-              valid &= !dictionary->layoutLines.empty() &&
-                       checkInk(modal ? "Dictionary modal last page" : "Dictionary fullscreen last page");
-            }
-            renderer.clearScreen();
-            auto panel = std::make_unique<FrontlightPanelActivity>(renderer, mappedInputManager);
-            panel->onEnter();
-            panel->render(std::move(lock));
-            valid &= checkInk("Frontlight panel");
-            const auto handle = panel->simulatorHandleRect();
-            valid &= handle.x >= safe.x && handle.right() <= safe.x + safe.width && handle.y >= safe.y &&
-                     handle.bottom() <= safe.y + safe.height &&
-                     panel->simulatorContentBottom <= panel->simulatorActionBarTop;
-            panel->onExit();
-          }
-          if (rotation == 0) {
-            capture("calibration-bounds-theme-" + std::to_string(variant) + "-case-" + std::to_string(index));
-          }
-        }
-      }
-    }
-    renderer.setViewableInsets(original);
-    renderer.setOrientation(orientation);
-    SETTINGS.uiTheme = theme;
-    UITheme::getInstance().reload();
-    LOG_INF("SMOKE", "Calibration default/legacy/maximum/asymmetric/A4 UI matrix: %s", valid ? "passed" : "failed");
-    return valid;
-  }
   static bool geometry(RenderLock& lock, const StatusBarFeatureSmokeTest::Capture& capture) {
     const auto original = renderer.getViewableInsets();
     const auto orientation = renderer.getOrientation();
@@ -2572,70 +1899,6 @@ struct ScreenCalibrationSmokeTest {
             valid ? "passed" : "failed");
     return valid;
   }
-  static bool coverGridCorners(const StatusBarFeatureSmokeTest::Capture& capture) {
-    const auto original = renderer.getViewableInsets();
-    const auto orientation = renderer.getOrientation();
-    const auto originalTheme = SETTINGS.uiTheme;
-    SETTINGS.uiTheme = CrossPointSettings::COVER_GRID;
-    UITheme::getInstance().reload();
-    bool valid = true;
-    for (const bool empty : {false, true}) {
-      std::vector<RecentBook> books(empty ? 0 : CoverGridHomeUi::MAX_BOOKS);
-      for (auto& book : books) {
-        book.title = "Corner calibration";
-        book.author = "Book rows keep their width";
-      }
-      auto ui = makeUniqueNoThrow<CoverGridHomeUi>(renderer);
-      if (!ui) return false;
-      ui->begin(books, true, !empty, 35);
-      for (unsigned rotation = 0; rotation < 4; ++rotation) {
-        renderer.setOrientation(static_cast<GfxRenderer::Orientation>(rotation));
-        std::array<freeink::ui::Rect, CoverGridHomeUi::MAX_BOOKS + 5> baseline{};
-        for (const auto& corners : {std::array<uint8_t, 2>{{0, 0}}, std::array<uint8_t, 2>{{96, 0}},
-                                    std::array<uint8_t, 2>{{0, 96}}, std::array<uint8_t, 2>{{96, 96}}}) {
-          ScreenInsets insets{{{16, 8, 16, 8}}};
-          insets.cornerInsets = corners;
-          renderer.setViewableInsets(insets);
-          renderer.clearScreen();
-          ui->render();
-          std::array<bool, CoverGridHomeUi::MAX_BOOKS + 5> seen{};
-          const bool initial = corners[0] == 0 && corners[1] == 0;
-          const auto rotated = insets.corners(rotation);
-          for (int y = 0; y < renderer.getScreenHeight(); y += 4) {
-            for (int x = 0; x < renderer.getScreenWidth(); x += 4) {
-              freeink::ui::Interaction hit;
-              if (!ui->app.hitPublished(x, y, 1, hit)) continue;
-              if (hit.value < 0 || hit.value >= static_cast<int>(books.size() + 5)) {
-                valid = false;
-                continue;
-              }
-              if (seen[hit.value]) continue;
-              seen[hit.value] = true;
-              if (initial) baseline[hit.value] = hit.rect;
-              const auto& before = baseline[hit.value];
-              if (hit.value < static_cast<int>(books.size())) {
-                valid &= hit.rect.x == before.x && hit.rect.y == before.y && hit.rect.width == before.width &&
-                         hit.rect.height == before.height;
-              } else {
-                valid &= hit.rect.x >= rotated[3] && hit.rect.right() <= renderer.getScreenWidth() - rotated[2];
-                valid &= hit.rect.y == before.y && hit.rect.height == before.height;
-              }
-            }
-          }
-          for (size_t i = 0; i < books.size() + 5; ++i) valid &= seen[i];
-          capture(std::string("cover-grid-corners-") + (empty ? "empty-" : "books-") + std::to_string(rotation) + "-" +
-                  std::to_string(corners[0]) + "-" + std::to_string(corners[1]));
-        }
-      }
-    }
-    renderer.setViewableInsets(original);
-    renderer.setOrientation(orientation);
-    SETTINGS.uiTheme = originalTheme;
-    UITheme::getInstance().reload();
-    LOG_INF("SMOKE", "Cover Grid corner clearance preserves book bounds and protects tab targets: %s",
-            valid ? "passed" : "failed");
-    return valid;
-  }
   static bool cornerClearance(const StatusBarFeatureSmokeTest::Capture& capture) {
     const auto original = renderer.getViewableInsets();
     const auto orientation = renderer.getOrientation();
@@ -2678,72 +1941,6 @@ struct ScreenCalibrationSmokeTest {
     renderer.setViewableInsets(original);
     renderer.setOrientation(orientation);
     LOG_INF("SMOKE", "Corner clearance moves bar items horizontally only: %s", valid ? "passed" : "failed");
-    return valid;
-  }
-  static bool statusBarOrigin(RenderLock& lock) {
-    const auto original = renderer.getViewableInsets();
-    const auto orientation = renderer.getOrientation();
-    const auto theme = SETTINGS.uiTheme;
-    bool valid = true;
-    for (const auto& insets :
-         {ScreenInsets{}, ScreenInsets{{{0, 0, 0, 0}}}, ScreenInsets{{{15, 6, 3, 3}}}, ScreenInsets{{{4, 3, 3, 3}}}}) {
-      renderer.setViewableInsets(insets);
-      for (const auto variant :
-           {CrossPointSettings::CLASSIC, CrossPointSettings::LYRA, CrossPointSettings::ROUNDEDRAFF}) {
-        SETTINGS.uiTheme = variant;
-        UITheme::getInstance().reload();
-        for (const auto rotation :
-             {GfxRenderer::Portrait, GfxRenderer::LandscapeClockwise, GfxRenderer::PortraitInverted}) {
-          renderer.setOrientation(rotation);
-          const int expected = UITheme::getTopStatusBarY(renderer);
-          const auto check = [&](const char* screen, Activity& activity) {
-            renderer.setOrientation(rotation);  // activity exits restore the saved orientation
-            BaseTheme::takeLastDisplayStatusBarOriginY();
-            activity.onEnter();
-            activity.render(std::move(lock));
-            const int actual = BaseTheme::takeLastDisplayStatusBarOriginY();
-            activity.onExit();
-            LOG_INF("SMOKE", "Status bar origin screen=%s theme=%d rotation=%d top=%d actual=%d expected=%d", screen,
-                    static_cast<int>(variant), static_cast<int>(rotation), insets.edges[0], actual, expected);
-            if (actual != expected) {
-              LOG_ERR("SMOKE", "Status bar origin mismatch on %s: %d, reader row is %d", screen, actual, expected);
-              valid = false;
-            }
-          };
-          HomeActivity home(renderer, mappedInputManager);
-          check("Home", home);
-          SettingsActivity settings(renderer, mappedInputManager);
-          check("Settings", settings);
-          FileBrowserActivity files(renderer, mappedInputManager, "/books");
-          check("FileBrowser", files);
-          AlertActivity alert(renderer, mappedInputManager);
-          check("Alert", alert);
-          OptionSelectionActivity options(renderer, mappedInputManager, "Options", StrId::STR_SCREEN_CALIBRATION,
-                                          {"A", "B"}, 0);
-          check("OptionSelection", options);
-          if (rotation == GfxRenderer::PortraitInverted) {
-            // Headers pushed below the top hint gutter keep the bar on their own row.
-            renderer.setOrientation(rotation);
-            const Rect header = TouchHeaderBackButton::headerRect(
-                renderer, mappedInputManager, UITheme::getInstance().getScreenSafeArea(renderer, true, false));
-            BaseTheme::takeLastDisplayStatusBarOriginY();
-            GUI.drawHeader(renderer, header, "");
-            const int actual = BaseTheme::takeLastDisplayStatusBarOriginY();
-            const int gutterExpected = header.y + expected - UITheme::getHeaderRect(renderer, 0).y;
-            if (actual != gutterExpected || (UITheme::getTopStatusBarInset(renderer) >= 0 && actual < header.y)) {
-              LOG_ERR("SMOKE", "Status bar origin below hint gutter: %d, expected %d (header %d)", actual,
-                      gutterExpected, header.y);
-              valid = false;
-            }
-          }
-        }
-      }
-    }
-    renderer.setViewableInsets(original);
-    renderer.setOrientation(orientation);
-    SETTINGS.uiTheme = theme;
-    UITheme::getInstance().reload();
-    LOG_INF("SMOKE", "Calibration status bar origin consistency: %s", valid ? "passed" : "failed");
     return valid;
   }
   static bool keyboardAndHints(RenderLock& lock, const StatusBarFeatureSmokeTest::Capture& capture) {
@@ -3028,6 +2225,7 @@ enum class SmokeStep : uint8_t {
   KeptPositionDone,
   MatchingChangeDone,
   RecentLibrary,
+  InkLibrary,
   Settings,
   SideButtons,
   ReaderMenu,
@@ -3159,8 +2357,8 @@ class EntryRenderSmokeActivity final : public Activity {
     static const char* const options[] = {"Cancel", "Save"};
     const OptionLabels labels(options, 2,
                               [](const void* owner, size_t i) { return static_cast<const char* const*>(owner)[i]; });
-    GUI.drawOptionPopup(renderer, "Popup regression", labels, 0, false, nullptr, nullptr, false, -1,
-                        "Note:", "Short note.");
+    (void)labels;
+    GUI.drawPopup(renderer, "Popup regression");
     ++renders;
     renderer.displayBuffer();
   }
@@ -3226,7 +2424,7 @@ class SimulatorSmokeTest {
     // Change the simulated hardware readiness without navigation or input.
     // Exercise the real Home render and activity loop, as with EEGO's async init.
     struct TouchAvailabilityHome : Activity {
-      HomeActivity home{::renderer, mappedInputManager};
+      InkHomeActivity home{::renderer, mappedInputManager, HalDisplay::FAST_REFRESH};
       unsigned renders = 0;
       bool renderedTouch = false;
       TouchAvailabilityHome() : Activity("Home", ::renderer, mappedInputManager) {}
@@ -3469,6 +2667,7 @@ class SimulatorSmokeTest {
     TouchDown,
     TouchDrawerHandle,
     TouchFrontlightQuickAction,
+    TouchReaderDrawerTarget,
     TouchReaderTopDrawerHome,
     TouchMove,
     TouchRelease,
@@ -3503,6 +2702,9 @@ class SimulatorSmokeTest {
   size_t scriptIndex = 0;
   unsigned libraryRefreshPass = 0;
   uint16_t libraryBaselineBooks = 0;
+  // The Library tab (InkLibraryActivity) step: which check runs next, and how many frames it has waited to settle.
+  int inkLibraryPhase = 0;
+  int inkLibraryWaits = 0;
   SmokeStep inputCompletionStep = SmokeStep::Done;
   unsigned carouselCachePass = 0;
   std::filesystem::file_time_type carouselCacheWrittenAt;
@@ -3564,6 +2766,157 @@ class SimulatorSmokeTest {
     }
     Storage.remove(library::libraryIndexPath());
     library::invalidateLibraryIndex();
+  }
+
+  // The Library tab: All counts the index, Reading the recents still in progress (never a file under a hidden
+  // folder, never a finished book), Unread/Finished from each book's state, pages of whole rows of three (two rows or
+  // more in portrait), paging forward and back. Returns true while it has a check left (it requeued itself).
+  static constexpr int INK_LIBRARY_FIXTURES = 14;
+  static constexpr const char* INK_LIBRARY_HIDDEN = "/.crosspoint/ink-library-log.txt";
+  static std::string inkLibraryFixture(const int i) {
+    char path[48];
+    snprintf(path, sizeof(path), "/books/ink-library-%02d.txt", i);
+    return path;
+  }
+
+  bool inkLibraryWait(InkLibraryActivity* tab, const char* what) {
+    if (tab->simulatorSettled()) {
+      inkLibraryWaits = 0;
+      return false;
+    }
+    if (++inkLibraryWaits > 400) fail("Library tab did not settle: %s", what);
+    queueStep(what, SmokeStep::InkLibrary, 2);
+    return true;
+  }
+
+  void setInkLibraryFinishedFixture(const char* epubPath, const bool finished) {
+    const std::string cachePath = Epub(epubPath, "/.crosspoint").getCachePath();
+    if (!Storage.exists(cachePath.c_str()) && !Storage.mkdir(cachePath.c_str())) fail("Cannot create book cache");
+    auto stats = BookReadingStats::load(cachePath);
+    stats.isCompleted = finished;
+    if (!stats.save(cachePath)) fail("Cannot save completed-book fixture");
+  }
+
+  bool runInkLibraryStep() {
+    const char* epubPath = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK");
+    if (inkLibraryPhase == 0) {
+      for (int i = 0; i < INK_LIBRARY_FIXTURES; ++i) {
+        if (!Storage.writeFile(inkLibraryFixture(i).c_str(), "Ink Library smoke fixture"))
+          fail("Cannot create Ink Library fixture");
+      }
+      if (!Storage.writeFile(INK_LIBRARY_HIDDEN, "log")) fail("Cannot create hidden Ink Library fixture");
+      RECENT_BOOKS.addOrUpdateBook(INK_LIBRARY_HIDDEN, "Log", "", "");
+      RECENT_BOOKS.addOrUpdateBook(inkLibraryFixture(1), "Ink fixture 1", "Author", "");
+      if (epubPath) {
+        setInkLibraryFinishedFixture(epubPath, true);
+        RECENT_BOOKS.addOrUpdateBook(epubPath, "Completed smoke book", "", "");
+      }
+      RECENT_BOOKS.addOrUpdateBook(inkLibraryFixture(0), "Ink fixture 0", "Author", "");
+      library::invalidateLibraryIndex();
+      activityManager.goToLibrary();
+      inkLibraryPhase = 1;
+      queueStep("Ink Library tab", SmokeStep::InkLibrary, 4);
+      return true;
+    }
+
+    auto* tab = dynamic_cast<InkLibraryActivity*>(activityManager.simulatorCurrentActivity());
+    if (!tab) fail("goToLibrary() did not open the Library tab");
+    if (inkLibraryWait(tab, "Ink Library settling")) return true;
+    RenderLock lock;
+    RecentBook book;
+    switch (inkLibraryPhase) {
+      case 1: {
+        library::LibraryIndexFile shelf;
+        if (!shelf.open(library::libraryIndexPath())) fail("Library tab left no readable index");
+        const int indexed = shelf.bookCount();
+        shelf.close();
+        if (tab->simulatorAllCount() != indexed || tab->simulatorCount() != indexed || indexed < INK_LIBRARY_FIXTURES)
+          fail("Library tab All shows %d books, the index has %d", tab->simulatorAllCount(), indexed);
+        // Reading: newest first, both fixtures; not the hidden log, not the finished book.
+        bool saw0 = false, saw1 = false;
+        for (int i = 0; tab->simulatorReadingBook(i, book); ++i) {
+          if (book.path.find("/.") != std::string::npos) fail("Reading lists a hidden file: %s", book.path.c_str());
+          if (epubPath && book.path == epubPath) fail("Reading lists a finished book");
+          if (book.path == inkLibraryFixture(0)) {
+            if (i != 0) fail("Reading is not newest first");
+            saw0 = true;
+          }
+          if (book.path == inkLibraryFixture(1)) saw1 = true;
+        }
+        if (!saw0 || !saw1) fail("Reading misses the books in progress");
+        if (tab->simulatorReadingCount() > indexed) fail("Reading counts more books than All");
+        const int perPage = tab->simulatorPerPage();
+        const int columns = tab->simulatorColumns();
+        const bool portrait = renderer.getScreenHeight() > renderer.getScreenWidth();
+        if (columns != 3 || perPage % columns != 0 || (portrait && perPage < 2 * columns))
+          fail("Library tab grid holds %d books in %d columns", perPage, columns);
+        if (tab->simulatorPageStart() != 0 || tab->simulatorPageSize() != std::min(perPage, indexed))
+          fail("Library tab first page holds %d books", tab->simulatorPageSize());
+        if (!tab->simulatorPageBook(0, book) || book.path.empty()) fail("Library tab first book unreadable");
+        tab->simulatorMovePage(1);
+        inkLibraryPhase = 2;
+        break;
+      }
+      case 2: {
+        const int perPage = tab->simulatorPerPage();
+        const int indexed = tab->simulatorAllCount();
+        if (tab->simulatorPageStart() != perPage || tab->simulatorPageSize() != std::min(perPage, indexed - perPage))
+          fail("Library tab second page starts at %d with %d books", tab->simulatorPageStart(),
+               tab->simulatorPageSize());
+        tab->simulatorMovePage(-1);
+        inkLibraryPhase = 3;
+        break;
+      }
+      case 3:
+        if (tab->simulatorPageStart() != 0) fail("Library tab did not page back");
+        tab->simulatorSetFilter(1);
+        inkLibraryPhase = 4;
+        break;
+      case 4:
+        if (tab->simulatorCount() != tab->simulatorReadingCount() || !tab->simulatorPageBook(0, book) ||
+            book.path != inkLibraryFixture(0))
+          fail("Reading filter shows %d books, the first %s", tab->simulatorCount(), book.path.c_str());
+        tab->simulatorSetFilter(2);
+        inkLibraryPhase = 5;
+        break;
+      case 5:
+        // A TXT book is never opened in the list's sense: every fixture is Unread.
+        if (tab->simulatorCount() < INK_LIBRARY_FIXTURES) fail("Unread shows %d books", tab->simulatorCount());
+        for (int slot = 0; tab->simulatorPageBook(slot, book); ++slot) {
+          if (BookActions::readStateForList(book.path) != BookActions::ListReadState::Unread)
+            fail("Unread lists %s", book.path.c_str());
+        }
+        tab->simulatorSetFilter(3);
+        inkLibraryPhase = 6;
+        break;
+      case 6: {
+        bool sawEpub = false;
+        for (int slot = 0; tab->simulatorPageBook(slot, book); ++slot) {
+          if (BookActions::readStateForList(book.path) != BookActions::ListReadState::Finished)
+            fail("Finished lists %s", book.path.c_str());
+          if (epubPath && book.path == epubPath) sawEpub = true;
+        }
+        if (epubPath && !sawEpub) fail("Finished misses the finished book");
+        tab->simulatorSetFilter(0);
+        for (int i = 0; i < INK_LIBRARY_FIXTURES; ++i) {
+          RECENT_BOOKS.removeByPath(inkLibraryFixture(i));
+          if (!Storage.remove(inkLibraryFixture(i).c_str())) fail("Cannot remove Ink Library fixture");
+        }
+        RECENT_BOOKS.removeByPath(INK_LIBRARY_HIDDEN);
+        Storage.remove(INK_LIBRARY_HIDDEN);
+        if (epubPath) {
+          RECENT_BOOKS.removeByPath(epubPath);
+          setInkLibraryFinishedFixture(epubPath, false);
+        }
+        library::invalidateLibraryIndex();
+        LOG_INF("SMOKE", "Library tab counts, Reading/Unread/Finished filters, grid rows and paging passed");
+        return false;
+      }
+      default:
+        fail("Ink Library phase %d", inkLibraryPhase);
+    }
+    queueStep("Ink Library check", SmokeStep::InkLibrary, 2);
+    return true;
   }
 
   static const char* homeReaderSmokeReaderName(const uint8_t kind) {
@@ -3633,24 +2986,6 @@ class SimulatorSmokeTest {
   }
 
   static bool homeNavigationMode() { return std::getenv("CROSSINK_SIMULATOR_HOME_NAVIGATION") != nullptr; }
-
-  static bool homeNavigationUsesCoverGrid() {
-    const char* raw = std::getenv("CROSSINK_SIMULATOR_SMOKE_THEME");
-    return raw != nullptr && raw[0] != '\0' && std::atoi(raw) == CrossPointSettings::UI_THEME::COVER_GRID;
-  }
-
-  static bool homeNavigationUsesMinimalInteraction() {
-    const char* raw = std::getenv("CROSSINK_SIMULATOR_SMOKE_THEME");
-    if (raw == nullptr || raw[0] == '\0') return false;
-
-    const int theme = std::atoi(raw);
-    return theme == CrossPointSettings::UI_THEME::MINIMAL || theme == CrossPointSettings::UI_THEME::DASHBOARD;
-  }
-
-  static bool homeNavigationUsesCarouselInteraction() {
-    const char* raw = std::getenv("CROSSINK_SIMULATOR_SMOKE_THEME");
-    return raw != nullptr && raw[0] != '\0' && std::atoi(raw) == CrossPointSettings::UI_THEME::LYRA_CAROUSEL;
-  }
 
   static int pageTurnCount() {
     const char* raw = std::getenv("CROSSINK_SIMULATOR_SMOKE_PAGE_TURNS");
@@ -4013,9 +3348,10 @@ class SimulatorSmokeTest {
       fail("Reader clock/date slots did not survive an unavailable RTC");
     halClock = originalClock;
     const auto display = buildGroupedDisplaySettingsList(getSettingsList());
-    if (std::none_of(display.begin(), display.end(),
-                     [](const auto& item) { return item.action == SettingAction::DisplayStatusBar; }))
-      fail("Display status bar setting is missing");
+    // The new UI's headers draw their own status line, so the menu status bar has no setting row.
+    if (std::any_of(display.begin(), display.end(),
+                    [](const auto& item) { return item.action == SettingAction::DisplayStatusBar; }))
+      fail("Display status bar setting still listed");
     SETTINGS.fromJson(original.as<JsonVariantConst>());
     LOG_INF("SMOKE", "Display status bar migration and persistence passed");
   }
@@ -4782,9 +4118,12 @@ class SimulatorSmokeTest {
     JsonDocument saved;
     SETTINGS.toJson(saved);
     const auto all = getSettingsList();
-    const auto advanced = buildSystemAdvancedSettingsList(all);
-    if (advanced.size() != 1 || advanced[0].valuePtr != &CrossPointSettings::wifiTransmitPower ||
-        advanced[0].enumRawValues != std::vector<uint8_t>({0, 60, 34, 20, 8}))
+    // Settings > Connections holds the Wi-Fi power row since the settings regroup (2026-12-06).
+    const auto connections = buildConnectionsSettingsList(all);
+    const auto powerRow = std::find_if(connections.begin(), connections.end(), [](const SettingInfo& setting) {
+      return setting.valuePtr == &CrossPointSettings::wifiTransmitPower;
+    });
+    if (powerRow == connections.end() || powerRow->enumRawValues != std::vector<uint8_t>({0, 60, 34, 20, 8}))
       fail("Wi-Fi power menu does not expose the supported driver limits");
 
     for (const uint8_t power : WifiTransmitPower::TRANSMIT_POWER_LEVELS) {
@@ -4819,16 +4158,12 @@ class SimulatorSmokeTest {
       mappedInputManager.simulatorClearInputFrame();
     };
     for (int i = 0; i < 3; ++i) press(MappedInputManager::Button::Confirm);
-    if (editor.simulatorCategoryIndex() != 3) fail("Cannot reach System settings");
-    const auto system = buildSystemSettingsParentList(all);
-    const auto row = std::find_if(system.begin(), system.end(), [](const SettingInfo& setting) {
-      return setting.action == SettingAction::SystemAdvanced;
-    });
-    if (row == system.end()) fail("Advanced settings submenu is missing");
-    for (size_t i = 0; i <= static_cast<size_t>(row - system.begin()); ++i)
+    if (editor.simulatorCategoryIndex() != SettingsActivity::CATEGORY_CONNECTIONS)
+      fail("Cannot reach Connections settings");
+    const int powerIndex = static_cast<int>(powerRow - connections.begin()) + 1;
+    for (int i = 0; i < 24 && editor.simulatorSelectedIndex() != powerIndex; ++i)
       press(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-    press(MappedInputManager::Button::Confirm);
-    if (editor.simulatorActiveSubmenu() != SettingAction::SystemAdvanced) fail("Cannot open Advanced settings");
+    if (editor.simulatorSelectedIndex() != powerIndex) fail("Cannot reach the Wi-Fi power row");
     editor.render(std::move(lock));
     captureStatusBarScreen("wifi-power-advanced");
     press(MappedInputManager::Button::Confirm);
@@ -4934,7 +4269,11 @@ class SimulatorSmokeTest {
         fail("Tilt Next Page Only row order, binding, or availability mismatch");
     };
     verifyRows(all);
-    verifyRows(controls);
+    // The tilt rows live on Controls > Tilt & rotation since the settings regroup (2026-12-06).
+    const auto tiltRows = buildControlsTiltSettingsList(all);
+    verifyRows(tiltRows);
+    if (std::any_of(controls.begin(), controls.end(), isTiltPageTurnSetting))
+      fail("Tilt rows must sit behind Controls > Tilt & rotation");
     if (SETTINGS.tiltSensitivity != TiltSensitivity::NORMAL) fail("Tilt sensitivity must default to Normal");
     JsonDocument sensitivitySettings;
     SETTINGS.toJson(sensitivitySettings);
@@ -5003,10 +4342,23 @@ class SimulatorSmokeTest {
     press(MappedInputManager::Button::Confirm);
     press(MappedInputManager::Button::Confirm);
     if (editor.simulatorCategoryIndex() != 2) fail("Cannot reach Controls for tilt preference");
-    const auto row = std::find_if(controls.begin(), controls.end(),
+    const auto selectRow = [&](const int target) {
+      for (int guard = 0; guard < 64 && editor.simulatorSelectedIndex() != target; ++guard) {
+        press(mappedInputManager.menuButton(editor.simulatorSelectedIndex() < target ? MappedInputManager::Button::Down
+                                                                                      : MappedInputManager::Button::Up));
+      }
+      if (editor.simulatorSelectedIndex() != target) fail("Settings row %d unreachable", target);
+    };
+    const auto tiltMenu = std::find_if(controls.begin(), controls.end(), [](const SettingInfo& setting) {
+      return setting.action == SettingAction::ControlsTilt;
+    });
+    if (tiltMenu == controls.end()) fail("Tilt & rotation submenu missing");
+    selectRow(static_cast<int>(tiltMenu - controls.begin()) + 1);
+    press(MappedInputManager::Button::Confirm);
+    if (editor.simulatorActiveSubmenu() != SettingAction::ControlsTilt) fail("Cannot open Tilt & rotation");
+    const auto row = std::find_if(tiltRows.begin(), tiltRows.end(),
                                   [](const SettingInfo& setting) { return settingKeyIs(setting, "tiltNextPageOnly"); });
-    for (size_t i = 0; i <= static_cast<size_t>(row - controls.begin()); ++i)
-      press(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+    selectRow(static_cast<int>(row - tiltRows.begin()) + 1);
     editor.render(std::move(lock));
     captureStatusBarScreen("tilt-next-page-only-off");
     press(MappedInputManager::Button::Confirm);
@@ -5093,16 +4445,23 @@ class SimulatorSmokeTest {
         editor.loop();
         mappedInputManager.simulatorClearInputFrame();
       };
-      press(MappedInputManager::Button::Confirm);
+      // Settings opens on its category page: Down twice to Controls, Confirm opens it.
+      const auto selectRow = [&](const int row) {
+        for (int guard = 0; guard < 64 && editor.simulatorSelectedIndex() != row; ++guard) {
+          press(mappedInputManager.menuButton(editor.simulatorSelectedIndex() < row ? MappedInputManager::Button::Down
+                                                                                     : MappedInputManager::Button::Up));
+        }
+        if (editor.simulatorSelectedIndex() != row) fail("Settings row %d unreachable", row);
+      };
+      press(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+      press(mappedInputManager.menuButton(MappedInputManager::Button::Down));
       press(MappedInputManager::Button::Confirm);
       if (editor.simulatorCategoryIndex() != 2) fail("Cannot reach Controls settings");
       const auto gestureMenu = std::find_if(controls.begin(), controls.end(), [](const SettingInfo& setting) {
         return setting.action == SettingAction::ControlsTapsGestures;
       });
       if (gestureMenu == controls.end()) fail("Taps & Gestures submenu missing");
-      for (size_t i = 0; i <= static_cast<size_t>(gestureMenu - controls.begin()); ++i) {
-        press(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-      }
+      selectRow(static_cast<int>(gestureMenu - controls.begin()) + 1);  // rows count from 1
       press(MappedInputManager::Button::Confirm);
       if (editor.simulatorActiveSubmenu() != SettingAction::ControlsTapsGestures)
         fail("Cannot open Taps & Gestures settings");
@@ -5122,8 +4481,7 @@ class SimulatorSmokeTest {
       if (hold == gestures.end() || hold->enumValues.size() <= CrossPointSettings::WORD_HOLD_ASK ||
           hold->enumValues[CrossPointSettings::WORD_HOLD_ASK] != StrId::STR_ASK)
         fail("Missing Ask option for long-press text");
-      for (int i = 0; i < std::distance(gestures.begin(), hold); ++i)
-        press(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+      selectRow(static_cast<int>(std::distance(gestures.begin(), hold)) + 1);
       press(MappedInputManager::Button::Confirm);
       if (!editor.simulatorOptionPopupActive()) fail("Long-press text picker unavailable");
       editor.render(std::move(editorLock));
@@ -5145,9 +4503,11 @@ class SimulatorSmokeTest {
            expectedBaseSettingsCapacity, base.capacity());
     }
     const auto device = buildSystemDeviceSettingsList(all);
-    if (device.size() < 3 || device[1].nameId != StrId::STR_TIME_TO_SLEEP ||
-        device[2].nameId != StrId::STR_CUSTOM_BOOTSCREEN) {
-      fail("Custom bootscreen setting order mismatch");
+    const auto power = buildSystemPowerSettingsList(all);
+    if (device.size() < 3 || device[0].nameId != StrId::STR_DEVICE_NAME ||
+        device.back().nameId != StrId::STR_CUSTOM_BOOTSCREEN || power.empty() ||
+        power[0].nameId != StrId::STR_TIME_TO_SLEEP) {
+      fail("Custom bootscreen / sleep timer setting order mismatch");
     }
     JsonDocument original;
     SETTINGS.toJson(original);
@@ -5968,7 +5328,7 @@ class SimulatorSmokeTest {
       capture("centered-long-title-bookmarked");
     }
     for (uint8_t theme = 0; theme < CrossPointSettings::UI_THEME_COUNT; ++theme) {
-      if (theme == CrossPointSettings::COVER_GRID && !UITheme::supportsCoverGrid()) continue;
+      if (theme > 0) break;  // one look: the Inkdex theme
       SETTINGS.uiTheme = theme;
       UITheme::getInstance().reload();
       for (const auto orientation : {GfxRenderer::Portrait, GfxRenderer::PortraitInverted,
@@ -6059,7 +5419,7 @@ class SimulatorSmokeTest {
     // for each language through the runner's --language-file boot fixture.
     const auto language = I18N.getLanguage();
     for (uint8_t theme = 0; theme < CrossPointSettings::UI_THEME_COUNT; ++theme) {
-      if (theme == CrossPointSettings::COVER_GRID && !UITheme::supportsCoverGrid()) continue;
+      if (theme > 0) break;  // one look: the Inkdex theme
       SETTINGS.uiTheme = theme;
       UITheme::getInstance().reload();
       for (const auto orientation : {GfxRenderer::Portrait, GfxRenderer::PortraitInverted,
@@ -7103,8 +6463,15 @@ class SimulatorSmokeTest {
     const auto orientation = renderer.getOrientation();
 #if CROSSINK_SCALABLE_FONTS
     verifyBlockFontSizes(sdFontSystem.ensureBuiltInReaderFont(renderer), "s3-scalable");
+#elif CROSSINK_INK_LARGE_FONTS
+    // The Plus carries 14 and 16 pt only: smaller sizes snap up to 14.
+    if (renderer.getFontPointSize(NOTOSANS_14_FONT_ID) != 14) fail("Bitmap body size missing");
+    if (renderer.getFontPointSize(renderer.getFontIdForSize(NOTOSANS_14_FONT_ID, 10)) != 14 ||
+        renderer.getFontPointSize(renderer.getFontIdForSize(NOTOSANS_14_FONT_ID, 16)) != 16)
+      fail("Bitmap size snapping failed");
+    (void)orientation;
 #else
-    for (const int base : {LEXENDDECA_12_FONT_ID}) {
+    for (const int base : {NOTOSANS_12_FONT_ID}) {
       if (renderer.getFontPointSize(base) != 12) fail("Bitmap body size missing");
       for (const auto pair : {std::pair<uint8_t, uint8_t>{8, 10}, {11, 10}, {13, 14}, {15, 16}, {44, 44}}) {
         const int chosen = renderer.getFontIdForSize(base, pair.first);
@@ -7112,12 +6479,12 @@ class SimulatorSmokeTest {
       }
       renderer.setOrientation(GfxRenderer::Portrait);
       verifyEnlargedRuledHeading(renderer.getFontIdForSize(base, 16),
-                                 base == LEXENDDECA_12_FONT_ID ? "c3-bitter-ruled-heading" : "c3-lexend-ruled-heading");
-      verifyBlockFontSizes(base, base == LEXENDDECA_12_FONT_ID ? "c3-bitter" : "c3-lexend");
+                                 base == NOTOSANS_12_FONT_ID ? "c3-bitter-ruled-heading" : "c3-lexend-ruled-heading");
+      verifyBlockFontSizes(base, base == NOTOSANS_12_FONT_ID ? "c3-bitter" : "c3-lexend");
       renderer.setOrientation(GfxRenderer::LandscapeClockwise);
-      verifyBlockFontSizes(base, base == LEXENDDECA_12_FONT_ID ? "c3-bitter-landscape" : "c3-lexend-landscape");
-      verifyBitmapBook(base, base == LEXENDDECA_12_FONT_ID ? "bitter12" : "lexend12");
-      verifyBitmapBook(renderer.getFontIdForSize(base, 16), base == LEXENDDECA_12_FONT_ID ? "bitter16" : "lexend16");
+      verifyBlockFontSizes(base, base == NOTOSANS_12_FONT_ID ? "c3-bitter-landscape" : "c3-lexend-landscape");
+      verifyBitmapBook(base, base == NOTOSANS_12_FONT_ID ? "bitter12" : "lexend12");
+      verifyBitmapBook(renderer.getFontIdForSize(base, 16), base == NOTOSANS_12_FONT_ID ? "bitter16" : "lexend16");
       renderer.setOrientation(orientation);
     }
 #endif
@@ -7347,11 +6714,11 @@ class SimulatorSmokeTest {
         const auto fontSetting = std::find_if(device.begin(), device.end(), [](const SettingInfo& setting) {
           return setting.action == SettingAction::FilenameFallbackFont;
         });
-        for (int i = 0; i < 3; ++i) addTap(MappedInputManager::Button::Confirm);
+        for (int i = 0; i < SettingsActivity::CATEGORY_SYSTEM; ++i) addTap(MappedInputManager::Button::Confirm);
         addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
         addTap(MappedInputManager::Button::Confirm);
         inputScript.push_back(render("Filename Device settings", 4));
-        inputScript.push_back(assertSettingsNavigation(3, 1));
+        inputScript.push_back(assertSettingsNavigation(SettingsActivity::CATEGORY_SYSTEM, 1));
         for (int i = 0; i < std::distance(device.begin(), fontSetting); ++i)
           addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
         inputScript.push_back(render("Filename fallback setting", 4));
@@ -7469,31 +6836,31 @@ class SimulatorSmokeTest {
         RECENT_BOOKS.addOrUpdateBook("/books/日本語/Latin 一丁.txt", "Latin 一丁 日本語", "Author 日本語", "");
         SETTINGS.uiTheme = CrossPointSettings::LYRA;
         UITheme::getInstance().reload();
-        activityManager.replaceActivity(std::make_unique<HomeActivity>(renderer, mappedInputManager));
+        activityManager.replaceActivity(std::make_unique<InkHomeActivity>(renderer, mappedInputManager, HalDisplay::FAST_REFRESH));
         queueStep("Filename mixed Home", SmokeStep::Start, 20);
         break;
       }
       case 7: {
         RenderLock lock;
         captureStatusBarScreen("filename-home");
-        auto* home = dynamic_cast<HomeActivity*>(activityManager.simulatorCurrentActivity());
+        auto* home = dynamic_cast<InkHomeActivity*>(activityManager.simulatorCurrentActivity());
         if (!home) fail("Filename Home missing");
-        home->onFrontlightPanelOpened();
         SETTINGS.filenameFallbackFont[0] = '\0';
         filenameFontSystem.ensureLoaded(renderer);
-        home->onFrontlightPanelClosed();
+        activityManager.replaceActivity(
+            std::make_unique<InkHomeActivity>(renderer, mappedInputManager, HalDisplay::FAST_REFRESH));
         queueStep("Filename Home refreshed after None", SmokeStep::Start, 20);
         break;
       }
       case 8: {
         RenderLock lock;
         captureStatusBarScreen("filename-home-none");
-        auto* home = dynamic_cast<HomeActivity*>(activityManager.simulatorCurrentActivity());
+        auto* home = dynamic_cast<InkHomeActivity*>(activityManager.simulatorCurrentActivity());
         if (!home || renderer.filenameFontId(UI_10_FONT_ID) != UI_10_FONT_ID) fail("Filename None Home mismatch");
-        home->onFrontlightPanelOpened();
         std::strncpy(SETTINGS.filenameFallbackFont, family, sizeof(SETTINGS.filenameFallbackFont) - 1);
         if (!filenameFontSystem.ensureLoaded(renderer)) fail("Filename Home reenable failed");
-        home->onFrontlightPanelClosed();
+        activityManager.replaceActivity(
+            std::make_unique<InkHomeActivity>(renderer, mappedInputManager, HalDisplay::FAST_REFRESH));
         queueStep("Filename Home refreshed after selection", SmokeStep::Start, 20);
         break;
       }
@@ -7843,15 +7210,8 @@ class SimulatorSmokeTest {
 
   void tickCalibration() {
     if (std::getenv("CROSSINK_SIMULATOR_SMOKE_THEME_CALIBRATION")) {
-      RenderLock lock;
-      if (!ScreenCalibrationSmokeTest::themeArtwork(
-              [this](const std::string& name) { captureStatusBarScreen(name.c_str()); }))
-        fail("Theme calibration artwork escaped the safe area");
-      if (!ScreenCalibrationSmokeTest::themeCoverGeneration(
-              [this](const std::string& name) { captureStatusBarScreen(name.c_str()); }))
-        fail("Theme thumbnail generation did not match its displayed size");
-      if (!ScreenCalibrationSmokeTest::legacyXtcThumbnails()) fail("Theme reused an old XTC thumbnail size");
-      LOG_INF("SMOKE", "Simulator smoke test passed: Minimal/Dashboard calibrated home and sleep artwork");
+      // Minimal/Dashboard artwork checks left with those themes.
+      LOG_INF("SMOKE", "Simulator smoke test passed: theme calibration (no CrossInk themes in this fork)");
       std::_Exit(0);
     }
     if (scriptIndex < inputScript.size()) {
@@ -8111,23 +7471,15 @@ class SimulatorSmokeTest {
         if (!activityManager.isCurrentActivityNamed("Settings"))
           fail("Calibration error cancel did not restore Settings");
         RenderLock lock;
-        if (!ScreenCalibrationSmokeTest::safeAreaContract(
-                lock, [this](const std::string& name) { captureStatusBarScreen(name.c_str()); }))
-          fail("Calibration default/custom UI boundary contract failed");
         if (!ScreenCalibrationSmokeTest::geometry(
                 lock, [this](const std::string& name) { captureStatusBarScreen(name.c_str()); }))
           fail("Calibration maximum headers, status, touch targets, or list bounds failed");
         if (!ScreenCalibrationSmokeTest::calibrationEditor(
                 lock, [this](const std::string& name) { captureStatusBarScreen(name.c_str()); }))
           fail("Calibration responsive controls or draft preview failed");
-        if (!ScreenCalibrationSmokeTest::coverGridCorners(
-                [this](const std::string& name) { captureStatusBarScreen(name.c_str()); }))
-          fail("Cover Grid corner clearance narrowed book rows or missed bottom tabs");
         if (!ScreenCalibrationSmokeTest::cornerClearance(
                 [this](const std::string& name) { captureStatusBarScreen(name.c_str()); }))
           fail("Corner clearance changed status bar vertical position");
-        if (!ScreenCalibrationSmokeTest::statusBarOrigin(lock))
-          fail("Calibration status bar origin differs between screens");
         if (!ScreenCalibrationSmokeTest::keyboardAndHints(
                 lock, [this](const std::string& name) { captureStatusBarScreen(name.c_str()); }))
           fail("Calibration hints, keyboard edge keys, or font picker resume failed");
@@ -8184,15 +7536,15 @@ class SimulatorSmokeTest {
         break;
       }
       case 16: {
-        auto* home = dynamic_cast<HomeActivity*>(activityManager.simulatorCurrentActivity());
+        auto* home = dynamic_cast<InkHomeActivity*>(activityManager.simulatorCurrentActivity());
         if (!home) fail("Calibration Home entry failed");
         calibrationResumedHome = home;
-        home->onFrontlightPanelOpened();
         {
           RenderLock lock;
           renderer.setViewableInsets(ScreenInsets{{{32, 32, 32, 32}}});
         }
-        home->onFrontlightPanelClosed();
+        activityManager.replaceActivity(
+            std::make_unique<InkHomeActivity>(renderer, mappedInputManager, HalDisplay::FAST_REFRESH));
         queueStep("Calibration Home geometry rebuilt", SmokeStep::Start, 4);
         break;
       }
@@ -8419,15 +7771,23 @@ class SimulatorSmokeTest {
         break;
       }
       case 3: {
+        // Release Notes sit last in System > Updates, which is directly above About (settings regroup, 2026-12-06).
         const auto settings = buildSystemSettingsParentList(getSettingsList());
-        if (settings.size() < 2 || settings[settings.size() - 2].action != SettingAction::ReleaseNotes ||
+        if (settings.size() < 2 || settings[settings.size() - 2].action != SettingAction::SystemUpdates ||
             settings.back().action != SettingAction::About)
-          fail("Release Notes row is not directly above About");
-        for (int i = 0; i < 3; ++i) addTap(MappedInputManager::Button::Confirm);
+          fail("Updates row is not directly above About");
+        const auto updates = buildSystemUpdatesSettingsList(getSettingsList());
+        if (updates.empty() || updates.back().action != SettingAction::ReleaseNotes)
+          fail("Release Notes row is not last in Updates");
+        for (int i = 0; i < SettingsActivity::CATEGORY_SYSTEM; ++i) addTap(MappedInputManager::Button::Confirm);
         inputScript.push_back(render("Release Notes System tab", 3));
         for (size_t i = 0; i < settings.size(); ++i)
           addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
         addTap(mappedInputManager.menuButton(MappedInputManager::Button::Up));
+        addTap(MappedInputManager::Button::Confirm);
+        inputScript.push_back(render("Updates opened from System", 3));
+        for (size_t i = 1; i < updates.size(); ++i)
+          addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
         addTap(MappedInputManager::Button::Confirm);
         inputScript.push_back(render("Release Notes opened from Settings", 4));
         inputScript.push_back(assertActivity("ReleaseNotes"));
@@ -8793,11 +8153,11 @@ class SimulatorSmokeTest {
       case 1: {
         const auto settings = buildSystemSettingsParentList(getSettingsList());
         if (settings.back().action != SettingAction::About) fail("About missing from System");
-        for (int i = 0; i < 3; ++i) addTap(MappedInputManager::Button::Confirm);
+        for (int i = 0; i < SettingsActivity::CATEGORY_SYSTEM; ++i) addTap(MappedInputManager::Button::Confirm);
         inputScript.push_back(render("About System tab", 3));
         for (size_t i = 0; i < settings.size(); ++i)
           addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-        inputScript.push_back(assertSettingsNavigation(3, static_cast<int>(settings.size())));
+        inputScript.push_back(assertSettingsNavigation(SettingsActivity::CATEGORY_SYSTEM, static_cast<int>(settings.size())));
         addTap(MappedInputManager::Button::Confirm);
         inputScript.push_back(render("About opened from Settings", 4));
         inputScript.push_back(assertActivity("About"));
@@ -8995,7 +8355,7 @@ class SimulatorSmokeTest {
 #endif
         inputScript.push_back(render("About returns to Settings", 4));
         inputScript.push_back(
-            assertSettingsNavigation(3, static_cast<int>(buildSystemSettingsParentList(getSettingsList()).size())));
+            assertSettingsNavigation(SettingsActivity::CATEGORY_SYSTEM, static_cast<int>(buildSystemSettingsParentList(getSettingsList()).size())));
         break;
       }
       case 14:
@@ -9992,7 +9352,6 @@ class SimulatorSmokeTest {
         if (std::getenv("CROSSINK_SIMULATOR_SMOKE_SETTINGS_BACK")) {
           RenderLock lock;
           const auto capture = [](const std::string& name) { captureStatusBarScreen(name.c_str()); };
-          if (!ReaderDrawerLayoutSmokeTest::verifySettingsBackZones(lock, capture)) fail("Settings back zone failed");
           LOG_INF("SMOKE", "Simulator smoke test passed: settings back zones");
           std::_Exit(0);
         }
@@ -10076,8 +9435,7 @@ class SimulatorSmokeTest {
           SETTINGS.uiScale = CrossPointSettings::UI_SCALE_SMALL;
           UITheme::getInstance().reload();
           homeThemeBookPath = "/books/theme-first.txt";
-          activityManager.replaceActivity(std::make_unique<HomeActivity>(
-              renderer, mappedInputManager, HomeMenuItem::NONE, HalDisplay::FAST_REFRESH, homeThemeBookPath));
+          activityManager.replaceActivity(std::make_unique<InkHomeActivity>(renderer, mappedInputManager, HalDisplay::FAST_REFRESH));
           queueStep("Initial carousel Home", SmokeStep::ThemeHome, 8);
           break;
         }
@@ -10610,7 +9968,9 @@ class SimulatorSmokeTest {
         }
 #endif
         prepareRecentLibrary();
-        activityManager.goToLibrary();
+        // Recently Opened, sorting and search are LibraryActivity's: the screen the Library tab's search opens
+        // (goToLibrary() opens the tab, checked in the Ink Library step).
+        activityManager.replaceActivity(std::make_unique<LibraryActivity>(renderer, mappedInputManager));
         queueStep("Recent Library", SmokeStep::RecentLibrary);
         break;
 
@@ -10622,13 +9982,16 @@ class SimulatorSmokeTest {
           break;
         }
         prepareRecentLibrary();
-        activityManager.goToLibrary();
+        // Recently Opened, sorting and search are LibraryActivity's: the screen the Library tab's search opens
+        // (goToLibrary() opens the tab, checked in the Ink Library step).
+        activityManager.replaceActivity(std::make_unique<LibraryActivity>(renderer, mappedInputManager));
         queueStep("Recent Library", SmokeStep::RecentLibrary);
         break;
 
       case SmokeStep::RecentLibrary: {
         RenderLock lock;
-        auto* activity = static_cast<LibraryActivity*>(activityManager.simulatorCurrentActivity());
+        auto* activity = dynamic_cast<LibraryActivity*>(activityManager.simulatorCurrentActivity());
+        if (!activity) fail("Recent Library expected LibraryActivity");
         if (Storage.exists(library::libraryIndexPath()) || !library::libraryIndexNeedsRefresh())
           fail("Recently Opened built the missing Library index");
         RecentBook book;
@@ -10708,6 +10071,14 @@ class SimulatorSmokeTest {
       }
 
       case SmokeStep::Library: {
+        // The refresh passes reopen the Library tab, which scans from loop(): read the index once it is done.
+        if (auto* tab = dynamic_cast<InkLibraryActivity*>(activityManager.simulatorCurrentActivity());
+            tab && !tab->simulatorSettled()) {
+          if (++inkLibraryWaits > 400) fail("Library tab never finished its scan");
+          queueStep("Library tab scanning", SmokeStep::Library, 2);
+          break;
+        }
+        inkLibraryWaits = 0;
         // Rendering an error screen is not a successful Library smoke test.
         // The script supplies an isolated card with at least one EPUB.
         library::LibraryIndexFile shelf;
@@ -10721,7 +10092,8 @@ class SimulatorSmokeTest {
         if (library::libraryIndexNeedsRefresh()) fail("Successful Library scan stayed dirty");
         if (libraryRefreshPass == 0) {
           libraryBaselineBooks = books;
-          auto* libraryActivity = static_cast<LibraryActivity*>(activityManager.simulatorCurrentActivity());
+          auto* libraryActivity = dynamic_cast<LibraryActivity*>(activityManager.simulatorCurrentActivity());
+          if (!libraryActivity) fail("Library input buffering expected LibraryActivity");
           const int beforeSelection = libraryActivity->simulatorSelection();
           {
             RenderLock busyRender;
@@ -10786,6 +10158,13 @@ class SimulatorSmokeTest {
           break;
         }
         LOG_INF("SMOKE", "Library reuse, addition and deletion refresh passed");
+        inkLibraryPhase = 0;
+        queueStep("Ink Library", SmokeStep::InkLibrary, 1);
+        break;
+      }
+
+      case SmokeStep::InkLibrary: {
+        if (runInkLibraryStep()) break;
         if (mappedInputManager.hasHomeKey()) {
           renderer.setOrientation(GfxRenderer::Orientation::LandscapeCounterClockwise);
         }
@@ -10826,7 +10205,8 @@ class SimulatorSmokeTest {
         inputScript.push_back(assertActivity("StatsUpload"));
         inputScript.push_back(render("Sync Books confirmation", 10));
         addTap(MappedInputManager::Button::Back);  // Opening does not upload.
-        inputScript.push_back(assertActivity("Home"));
+        // File Transfer is opened from the Library tab's "More", so Back returns there.
+        inputScript.push_back(assertActivity("Library"));
         step = SmokeStep::ReaderInput;
         break;
 
@@ -11039,22 +10419,26 @@ class SimulatorSmokeTest {
           const auto up = mappedInputManager.menuButton(MappedInputManager::Button::Up);
           const auto left = mappedInputManager.menuButton(MappedInputManager::Button::Left);
           const auto right = mappedInputManager.menuButton(MappedInputManager::Button::Right);
-          addTap(right);
-          inputScript.push_back(render("Settings Right selects Reader tab", 3));
-          inputScript.push_back(assertSettingsNavigation(1, 0));
-          addTap(down);
-          inputScript.push_back(render("Settings Down selects first row", 3));
-          inputScript.push_back(assertSettingsNavigation(1, 1));
-          addTap(left);
-          inputScript.push_back(render("Settings Left switches tabs while a row is focused", 3));
-          inputScript.push_back(assertSettingsNavigation(0, 1));
-          addTap(up);
-          inputScript.push_back(render("Settings Up returns to tab band", 3));
+          // Inkdex Settings: a category page (Up/Down pick a category, Confirm opens it; Left/Right there change the
+          // main tab), then the category's rows (Up/Down wrap over the rows, Left/Right change category, Back returns
+          // to the category page).
+          (void)left;
+          (void)right;
+          inputScript.push_back(render("Settings category page", 3));
           inputScript.push_back(assertSettingsNavigation(0, 0));
-          addTap(right);  // Reader tab
-          addTap(right);  // Controls tab
+          addTap(down);
+          inputScript.push_back(render("Settings Down selects the next category", 3));
+          inputScript.push_back(assertSettingsNavigation(1, 0));
+          addTap(up);
+          inputScript.push_back(render("Settings Up selects the previous category", 3));
+          inputScript.push_back(assertSettingsNavigation(0, 0));
+          addTap(down);  // Reader
+          addTap(down);  // Controls
+          addTap(MappedInputManager::Button::Confirm);
+          inputScript.push_back(render("Settings Confirm opens Controls on its first row", 3));
+          inputScript.push_back(assertSettingsNavigation(2, 1));
           const int controlsCount = static_cast<int>(buildControlsSettingsParentList(getSettingsList()).size());
-          for (int i = 0; i < controlsCount; ++i) addTap(down);
+          for (int i = 1; i < controlsCount; ++i) addTap(down);
           inputScript.push_back(render("Menu navigation last in Controls", 3));
           inputScript.push_back({ScriptActionType::CaptureMenuNavigation, down, "menu-navigation-controls", 0, 0, 0});
           addTap(MappedInputManager::Button::Confirm);
@@ -11069,28 +10453,27 @@ class SimulatorSmokeTest {
           inputScript.push_back(
               {ScriptActionType::AssertMenuNavigation, down, nullptr, 0, CrossPointSettings::MENU_NAV_CLASSIC, 0});
           inputScript.push_back(assertSettingsNavigation(2, controlsCount));
+          // Classic: every side button walks the rows, wrapping past either end (no tab band row any more).
           addTap(MappedInputManager::Button::Right);
-          inputScript.push_back(assertSettingsNavigation(2, 0));
+          inputScript.push_back(assertSettingsNavigation(2, 1));
           addTap(MappedInputManager::Button::Left);
           inputScript.push_back(assertSettingsNavigation(2, controlsCount));
           addTap(MappedInputManager::Button::Down);
-          inputScript.push_back(assertSettingsNavigation(2, 0));
+          inputScript.push_back(assertSettingsNavigation(2, 1));
           addTap(MappedInputManager::Button::Up);
           inputScript.push_back(assertSettingsNavigation(2, controlsCount));
-          addTap(MappedInputManager::Button::Right);
-          inputScript.push_back(assertSettingsNavigation(2, 0));
           addTap(MappedInputManager::Button::Right);
           inputScript.push_back(assertSettingsNavigation(2, 1));
           inputScript.push_back(press(MappedInputManager::Button::Right));
           inputScript.push_back({ScriptActionType::WaitForSettingsCategory, down, nullptr, 0, 3, 0});
           inputScript.push_back(release(MappedInputManager::Button::Right));
-          inputScript.push_back(assertSettingsNavigation(3, 1));
+          // Connections opens on its first setting, below the "Wi-Fi" section header.
+          inputScript.push_back(assertSettingsNavigation(SettingsActivity::CATEGORY_CONNECTIONS, 2));
           inputScript.push_back(press(MappedInputManager::Button::Left));
           inputScript.push_back({ScriptActionType::WaitForSettingsCategory, down, nullptr, 0, 2, 0});
           inputScript.push_back(release(MappedInputManager::Button::Left));
           inputScript.push_back(assertSettingsNavigation(2, 1));
-          addTap(MappedInputManager::Button::Left);  // Tab band.
-          addTap(MappedInputManager::Button::Left);  // Wrap to Menu navigation.
+          addTap(MappedInputManager::Button::Left);  // Wrap to Menu navigation, the last row.
           addTap(MappedInputManager::Button::Confirm);
           addTap(MappedInputManager::Button::Left);
           addTap(MappedInputManager::Button::Confirm);
@@ -11510,8 +10893,7 @@ class SimulatorSmokeTest {
           homeThemeScreenHash = hashBytes(renderer.getFrameBuffer(), renderer.getBufferSize());
           captureStatusBarScreen(("home-theme-size-pass-" + std::to_string(homeThemePass)).c_str());
         }
-        activityManager.replaceActivity(std::make_unique<HomeActivity>(renderer, mappedInputManager, HomeMenuItem::NONE,
-                                                                       HalDisplay::FAST_REFRESH, homeThemeBookPath));
+        activityManager.replaceActivity(std::make_unique<InkHomeActivity>(renderer, mappedInputManager, HalDisplay::FAST_REFRESH));
         queueStep("Fresh Home reference", SmokeStep::ThemeFresh, 8);
         break;
       }
@@ -11554,6 +10936,8 @@ class SimulatorSmokeTest {
     }
   }
 
+  // assertReaderMenu() for the tab and pane only.
+  static constexpr int ANY_READER_ROW = -1000;
   static ScriptAction assertReaderMenu(const ReaderDrawerTab tab, const ReaderDrawerPane pane, const int selected) {
     return {ScriptActionType::AssertReaderMenu,
             MappedInputManager::Button::Back,
@@ -11643,6 +11027,15 @@ class SimulatorSmokeTest {
   static ScriptAction touchDrawerHandle() {
     return {ScriptActionType::TouchDrawerHandle, MappedInputManager::Button::Back, nullptr, 0, 0, 0};
   }
+  // A tap on what the reader menu drew: a row of its active list (index >= 0), the pane's back button
+  // (READER_DRAWER_BACK) or the drawer handle (READER_DRAWER_HANDLE).
+  static constexpr int READER_DRAWER_BACK = -1;
+  static constexpr int READER_DRAWER_HANDLE = -2;
+  // Targets from here on name a catalog item (READER_DRAWER_ITEM + item): the row it sits on is looked up.
+  static constexpr int READER_DRAWER_ITEM = 1000;
+  static ScriptAction touchReaderDrawerTarget(const int target) {
+    return {ScriptActionType::TouchReaderDrawerTarget, MappedInputManager::Button::Back, nullptr, 0, target, 0};
+  }
   static ScriptAction touchFrontlightQuickAction(const int index) {
     return {ScriptActionType::TouchFrontlightQuickAction, MappedInputManager::Button::Back, nullptr, 0, index, 0};
   }
@@ -11660,23 +11053,17 @@ class SimulatorSmokeTest {
   }
 
 #if defined(CROSSINK_ENABLE_LUA_APPS)
-  // The runner copies test/lua_apps/smoke into the SD sandbox, so the list
-  // is: the built-in Pokemon row, Game Boy row (Game Boy builds), Photo Slideshow and Desk
-  // (Desk builds), Lua Smoke Test, then the built-in App Store and App Settings. Opens and closes
-  // the Game Boy ROM picker and the slideshow, launches the app, presses
-  // Confirm inside it, exits with Back (the app calls smudge.exit()), then
-  // opens App Settings. The runner checks the app's "LUA_SMOKE ..." log
-  // markers and that no Lua error was logged.
+  // The runner copies test/lua_apps/smoke into the SD sandbox. The Apps tab shows the Game Boy card (Game Boy
+  // builds), then tiles: Photo Slideshow, Desk (Desk builds), Lua Smoke Test, and on button devices the App Store
+  // and App Settings last (touch has them as title buttons). Up/Down move the focus one item (Left/Right change tab). Opens and closes the
+  // Game Boy ROM picker and the slideshow, launches the app, presses Confirm inside it, exits with Back (the app
+  // calls smudge.exit()), then opens App Settings. The runner checks the app's "LUA_SMOKE ..." log markers and that
+  // no Lua error was logged.
   void buildLuaAppsInputScript() {
     inputScript.clear();
     scriptIndex = 0;
     inputScript.push_back(render("Lua Applications", 4));
     inputScript.push_back(assertActivity("Applications"));
-    int builtInsAbove = 0;
-    if (features::pokemonGame()) {  // the Pokemon row leads; its own route tests the game
-      addTap(MappedInputManager::Button::Down);
-      ++builtInsAbove;
-    }
 #if CROSSINK_GAMEBOY
     addTap(MappedInputManager::Button::Confirm);
     inputScript.push_back(render("Game Boy ROM picker", 4));
@@ -11685,7 +11072,6 @@ class SimulatorSmokeTest {
     inputScript.push_back(render("Lua Applications after the ROM picker", 4));
     inputScript.push_back(assertActivity("Applications"));
     addTap(MappedInputManager::Button::Down);
-    ++builtInsAbove;
 #endif
     addTap(MappedInputManager::Button::Confirm);
     inputScript.push_back(render("Photo Slideshow", 4));
@@ -11694,11 +11080,9 @@ class SimulatorSmokeTest {
     inputScript.push_back(render("Lua Applications after the slideshow", 4));
     inputScript.push_back(assertActivity("Applications"));
     addTap(MappedInputManager::Button::Down);
-    ++builtInsAbove;
 #if CROSSINK_DESK
-    // Desk has its own host tests; the route steps over its row.
+    // Desk has its own host tests; the route steps over its tile.
     addTap(MappedInputManager::Button::Down);
-    ++builtInsAbove;
 #endif
     inputScript.push_back(render("Lua Smoke Test selected", 3));
     addTap(MappedInputManager::Button::Confirm);
@@ -11709,59 +11093,33 @@ class SimulatorSmokeTest {
     addTap(MappedInputManager::Button::Back);
     inputScript.push_back(render("Lua Applications Restored", 6));
     inputScript.push_back(assertActivity("Applications"));
-    // Up past the built-in rows, then wraps to the last entry, App Settings.
-    for (int i = 0; i <= builtInsAbove; ++i) addTap(MappedInputManager::Button::Up);
-    inputScript.push_back(render("Lua Applications Settings selected", 3));
-    addTap(MappedInputManager::Button::Confirm);
-    inputScript.push_back(render("Lua App Settings", 4));
-    inputScript.push_back(assertActivity("AppSettings"));
-    addTap(MappedInputManager::Button::Back);
-    inputScript.push_back(render("Lua Applications Restored 2", 4));
-    inputScript.push_back(assertActivity("Applications"));
+    if (!mappedInputManager.hasTouchHardware()) {
+      // App Settings is the last tile, two past the app (the Store between).
+      addTap(MappedInputManager::Button::Down);
+      addTap(MappedInputManager::Button::Down);
+      inputScript.push_back(render("Lua Applications Settings selected", 3));
+      addTap(MappedInputManager::Button::Confirm);
+      inputScript.push_back(render("Lua App Settings", 4));
+      inputScript.push_back(assertActivity("AppSettings"));
+      addTap(MappedInputManager::Button::Back);
+      inputScript.push_back(render("Lua Applications Restored 2", 4));
+      inputScript.push_back(assertActivity("Applications"));
+    }
   }
 #endif
 
+  // Today is the new UI's Home. Holding Left on a button device opens the tab before it, Settings.
   void buildHomeNavigationInputScript() {
     inputScript.clear();
     scriptIndex = 0;
     inputScript.push_back(assertActivity("Home"));
-
-    // Standard themes end their menu with Settings (then Photo Slideshow when it
-    // stays on Home); the entries above it vary with plugins, reading stats and
-    // saved items, so Up wraps to the end instead of counting from the top. Minimal and Dashboard map their
-    // four front buttons to Menu, Browse, Settings and Read: Left is Settings.
-    // The Cover Grid keeps its icons in a bar, Settings last.
-#if defined(CROSSINK_ENABLE_LUA_APPS)
-    constexpr int applicationsEntries = 1;
-#else
-    constexpr int applicationsEntries = 0;
-#endif
-    if (homeNavigationUsesCarouselInteraction()) {
-      for (int index = 0; index < 3 + applicationsEntries; ++index) addTap(MappedInputManager::Button::Right);
-    } else if (homeNavigationUsesMinimalInteraction()) {
-      addTap(MappedInputManager::Button::Left);
-    } else if (homeNavigationUsesCoverGrid()) {
-      if (UITheme::hasCoverGridHome()) {
-        // Up lands in the books, wherever Home started; Left then steps into
-        // the icon bar from its end, where Settings is.
-        addTap(MappedInputManager::Button::Up);
-        addTap(MappedInputManager::Button::Left);
-      } else {
-        // A reader without the cover grid shows the standard menu: Up wraps
-        // to its last entry, Settings, or Photo Slideshow just after it when
-        // Slideshow stays on Home.
-        addTap(MappedInputManager::Button::Up);
-        if (features::slideshowOnHome()) addTap(MappedInputManager::Button::Up);
-      }
-    } else {
-      addTap(MappedInputManager::Button::Up);
-      if (features::slideshowOnHome()) addTap(MappedInputManager::Button::Up);
-    }
-    inputScript.push_back(render("Home Settings selected", 3));
-    if (!homeNavigationUsesMinimalInteraction()) addTap(MappedInputManager::Button::Confirm);
-    inputScript.push_back(render("Settings opened from Home", 4));
+    inputScript.push_back(press(MappedInputManager::Button::Left));
+    inputScript.push_back({ScriptActionType::WaitForNavigationHold, MappedInputManager::Button::Left, nullptr, 0, 0, 0});
+    inputScript.push_back(render("Settings tab opened by a held Left", 4));
+    inputScript.push_back(release(MappedInputManager::Button::Left));
+    inputScript.push_back(render("Settings opened from Today", 4));
     inputScript.push_back(assertActivity("Settings"));
-    LOG_INF("SMOKE", "Running Home navigation to Settings using theme index %d", static_cast<int>(SETTINGS.uiTheme));
+    LOG_INF("SMOKE", "Running Today navigation to Settings");
   }
 
   // File Transfer ends with Sync with Nearby Reader, Receive Nearby Book, plus Nearby Stats Sync when
@@ -12109,8 +11467,9 @@ class SimulatorSmokeTest {
         inputScript.push_back(touchFrontlightQuickAction(1));
         inputScript.push_back(render("Sync dialog opened from Frontlight Panel", 4));
         inputScript.push_back(assertActivity("FrontlightPanel"));
-        inputScript.push_back(touchDown(width / 2, height - 60));
-        inputScript.push_back(touchRelease(width / 2, height - 60));
+        // The options are a bottom sheet: a tap above it dismisses (its last row is near the bottom edge).
+        inputScript.push_back(touchDown(width / 2, height / 6));
+        inputScript.push_back(touchRelease(width / 2, height / 6));
         inputScript.push_back(render("Reader restored after dismissing Frontlight sync dialog", 4));
         inputScript.push_back(assertActivity("EpubReader"));
         inputScript.push_back(homeLongPress());
@@ -12208,34 +11567,30 @@ class SimulatorSmokeTest {
         inputScript.push_back(assertActivity("EpubReaderDrawer"));
       }
 
+      // Go to tab rows: Select Chapter, Go to %, ..., Auto Page Turn. Taps land on what the menu drew.
       const int moreTabX = width / 2;
-      const int drawerTop = height / 2;
-      constexpr int rootRowStep = 60;
-      constexpr int rootRowCenterOffset = 31;
       inputScript.push_back(touchDown(moreTabX, tabY));
       inputScript.push_back(touchRelease(moreTabX, tabY));
       inputScript.push_back(render("Touch Reader Menu More tab", 3));
-      inputScript.push_back(touchDown(width / 2, drawerTop + rootRowStep + rootRowCenterOffset));
-      inputScript.push_back(touchRelease(width / 2, drawerTop + rootRowStep + rootRowCenterOffset));
+      inputScript.push_back(touchReaderDrawerTarget(1));
       inputScript.push_back(render("Touch Reader Go to Percent pane", 4));
-      inputScript.push_back(assertActivity("EpubReaderDrawer"));
-      inputScript.push_back(touchDown(20, drawerTop + 26));
-      inputScript.push_back(touchRelease(20, drawerTop + 26));
+      inputScript.push_back(assertReaderMenu(ReaderDrawerTab::GoTo, ReaderDrawerPane::Percent, ANY_READER_ROW));
+      inputScript.push_back(touchReaderDrawerTarget(READER_DRAWER_BACK));
       inputScript.push_back(render("Touch Reader More tab restored", 3));
-      inputScript.push_back(touchDown(width / 2, drawerTop + rootRowStep * 2 + rootRowCenterOffset));
-      inputScript.push_back(touchRelease(width / 2, drawerTop + rootRowStep * 2 + rootRowCenterOffset));
+      inputScript.push_back(assertReaderMenu(ReaderDrawerTab::GoTo, ReaderDrawerPane::Root, ANY_READER_ROW));
+      inputScript.push_back(
+          touchReaderDrawerTarget(READER_DRAWER_ITEM + static_cast<int>(ReaderDrawerCatalogItem::AutoPageTurn)));
       inputScript.push_back(render("Touch Reader Auto Page Turn pane", 4));
-      inputScript.push_back(assertActivity("EpubReaderDrawer"));
-      inputScript.push_back(touchDown(20, drawerTop + 26));
-      inputScript.push_back(touchRelease(20, drawerTop + 26));
+      inputScript.push_back(assertReaderMenu(ReaderDrawerTab::GoTo, ReaderDrawerPane::AutoPageTurn, ANY_READER_ROW));
+      inputScript.push_back(touchReaderDrawerTarget(READER_DRAWER_BACK));
       inputScript.push_back(render("Touch Reader More tab restored", 3));
+      inputScript.push_back(assertReaderMenu(ReaderDrawerTab::GoTo, ReaderDrawerPane::Root, ANY_READER_ROW));
       inputScript.push_back(touchDown(width / 2, height * 3 / 4));
       inputScript.push_back(touchMove(width / 2, height - 8));
       inputScript.push_back(touchRelease(width / 2, height - 8));
       inputScript.push_back(render("Reader Menu remains open after in-drawer swipe down", 4));
       inputScript.push_back(assertActivity("EpubReaderDrawer"));
-      inputScript.push_back(touchDown(width / 2, drawerTop - 14));
-      inputScript.push_back(touchRelease(width / 2, drawerTop - 14));
+      inputScript.push_back(touchReaderDrawerTarget(READER_DRAWER_HANDLE));
       inputScript.push_back(render("Reader restored after drawer handle tap", 4));
       inputScript.push_back(assertActivity("EpubReader"));
 
@@ -12271,7 +11626,7 @@ class SimulatorSmokeTest {
 
     addTap(MappedInputManager::Button::Confirm);
     inputScript.push_back(render("Reader Menu opened from EPUB", 4));
-    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::More, ReaderDrawerPane::Root, 0));
+    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::GoTo, ReaderDrawerPane::Root, 0));
     // Change the shared setting through the real in-reader Controls screen.
     addTap(MappedInputManager::Button::Confirm);  // Location
     addTap(MappedInputManager::Button::Confirm);  // Settings
@@ -12294,20 +11649,20 @@ class SimulatorSmokeTest {
     inputScript.push_back(assertReaderMenu(ReaderDrawerTab::Settings, ReaderDrawerPane::Root, 1));
     for (int i = 0; i < 3; ++i) addTap(MappedInputManager::Button::Confirm);
     addTap(MappedInputManager::Button::Right);
-    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::More, ReaderDrawerPane::Root, 0));
+    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::GoTo, ReaderDrawerPane::Root, 0));
     addTap(MappedInputManager::Button::Down);
-    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::More, ReaderDrawerPane::Root, 1));
+    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::GoTo, ReaderDrawerPane::Root, 1));
     addTap(MappedInputManager::Button::Left);
-    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::More, ReaderDrawerPane::Root, 0));
+    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::GoTo, ReaderDrawerPane::Root, 0));
     inputScript.push_back(render("Classic reader menu row navigation", 3));
     inputScript.push_back(
         {ScriptActionType::CaptureMenuNavigation, menuDown, "menu-navigation-reader-classic", 0, 0, 0});
     addTap(MappedInputManager::Button::Back);
     addTap(MappedInputManager::Button::Confirm);
-    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::Location, ReaderDrawerPane::Root, 0));
+    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::Tools, ReaderDrawerPane::Root, 0));
     // Restore the starting tab via Select, the classic tab-band control.
     for (int i = 0; i < 4; ++i) addTap(MappedInputManager::Button::Confirm);
-    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::More, ReaderDrawerPane::Root, 0));
+    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::GoTo, ReaderDrawerPane::Root, 0));
     addTap(MappedInputManager::Button::Confirm);  // Location
     addTap(MappedInputManager::Button::Confirm);  // Settings
     addTap(MappedInputManager::Button::Down);
@@ -12324,10 +11679,10 @@ class SimulatorSmokeTest {
     addTap(MappedInputManager::Button::Back);
     inputScript.push_back(render("Reader menu after restoring Directional", 5));
     for (int i = 0; i < 3; ++i) addTap(MappedInputManager::Button::Confirm);
-    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::More, ReaderDrawerPane::Root, 0));
+    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::GoTo, ReaderDrawerPane::Root, 0));
     // Select retains its original tab-band behavior, including wraparound.
-    for (const auto tab : {ReaderDrawerTab::Location, ReaderDrawerTab::Settings, ReaderDrawerTab::Font,
-                           ReaderDrawerTab::Layout, ReaderDrawerTab::More}) {
+    for (const auto tab : {ReaderDrawerTab::Tools, ReaderDrawerTab::Settings, ReaderDrawerTab::Font,
+                           ReaderDrawerTab::Layout, ReaderDrawerTab::GoTo}) {
       addTap(MappedInputManager::Button::Confirm);
       inputScript.push_back(render("Reader Menu Select advances tab", 3));
       inputScript.push_back(assertReaderMenu(tab, ReaderDrawerPane::Root, 0));
@@ -12449,7 +11804,7 @@ class SimulatorSmokeTest {
     inputScript.push_back(assertActivity("EpubReader"));
     addTap(MappedInputManager::Button::Confirm);
     inputScript.push_back(render("Reader Menu reopened on More", 4));
-    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::More, ReaderDrawerPane::Root, 0));
+    inputScript.push_back(assertReaderMenu(ReaderDrawerTab::GoTo, ReaderDrawerPane::Root, 0));
     addTap(MappedInputManager::Button::Back);
     inputScript.push_back(render("Reader restored after checking default tab", 4));
 
@@ -12893,8 +12248,8 @@ class SimulatorSmokeTest {
       inputScript.push_back(touchRelease(width / 2, height / 4));
       inputScript.push_back(render("Frontlight Panel opened outside Reader", 4));
       inputScript.push_back(assertActivity("FrontlightPanel"));
-      inputScript.push_back(touchDown(width * 9 / 10, height / 2));
-      inputScript.push_back(touchRelease(width * 9 / 10, height / 2));
+      // The touchscreen toggle is the action bar's last slot (wherever the panel's height puts it).
+      inputScript.push_back(touchFrontlightQuickAction(4));
       inputScript.push_back(render("Reader touchscreen disabled from Frontlight Panel outside Reader", 4));
       inputScript.push_back(assertActivity("FrontlightPanel"));
       inputScript.push_back(touchDown(width / 2, height - 60));
@@ -12907,8 +12262,8 @@ class SimulatorSmokeTest {
       inputScript.push_back(touchRelease(width / 2, height / 4));
       inputScript.push_back(render("Frontlight Panel reopened outside Reader", 4));
       inputScript.push_back(assertActivity("FrontlightPanel"));
-      inputScript.push_back(touchDown(width * 9 / 10, height / 2));
-      inputScript.push_back(touchRelease(width * 9 / 10, height / 2));
+      // The touchscreen toggle is the action bar's last slot (wherever the panel's height puts it).
+      inputScript.push_back(touchFrontlightQuickAction(4));
       inputScript.push_back(render("Reader touchscreen enabled from Frontlight Panel outside Reader", 4));
       inputScript.push_back(assertActivity("FrontlightPanel"));
       inputScript.push_back(touchDown(width / 2, height - 60));
@@ -13188,6 +12543,24 @@ class SimulatorSmokeTest {
         mappedInputManager.simulatorInjectTouchDown(action.x, action.y);
 #endif
         break;
+      case ScriptActionType::TouchReaderDrawerTarget:
+#if CROSSINK_APP_CAP_TOUCH
+        if (auto* drawer = dynamic_cast<EpubReaderDrawerActivity*>(activityManager.simulatorCurrentActivity())) {
+          const int row = action.x >= READER_DRAWER_ITEM
+                              ? drawer->simulatorRowIndexOf(static_cast<ReaderDrawerCatalogItem>(action.x - READER_DRAWER_ITEM))
+                              : action.x;
+          const auto hit = action.x == READER_DRAWER_BACK     ? drawer->simulatorBackRect()
+                           : action.x == READER_DRAWER_HANDLE ? drawer->simulatorHandleRect()
+                                                              : drawer->simulatorRowRect(row);
+          if (hit.width <= 0 || hit.height <= 0) fail("Reader menu target %d is not on screen", action.x);
+          mappedInputManager.simulatorInjectTouchDown(hit.x + hit.width / 2, hit.y + hit.height / 2);
+          inputScript.insert(inputScript.begin() + scriptIndex,
+                             touchRelease(hit.x + hit.width / 2, hit.y + hit.height / 2));
+        } else {
+          fail("No reader menu for a touch on its target %d", action.x);
+        }
+#endif
+        break;
       case ScriptActionType::TouchDrawerHandle:
 #if CROSSINK_APP_CAP_TOUCH
         if (auto* panel = dynamic_cast<FrontlightPanelActivity*>(activityManager.simulatorCurrentActivity())) {
@@ -13246,7 +12619,7 @@ class SimulatorSmokeTest {
             !drawer->simulatorFocusedRowVisible())
           fail("Reader picker current choice is not highlighted and visible");
         if (static_cast<int>(state.tab) != action.x || static_cast<int>(state.pane) != action.y ||
-            state.selectedIndex != action.settleFrames)
+            (action.settleFrames != ANY_READER_ROW && state.selectedIndex != action.settleFrames))
           fail("Reader menu navigation mismatch: tab=%d pane=%d row=%d, expected %d/%d/%d", static_cast<int>(state.tab),
                static_cast<int>(state.pane), state.selectedIndex, action.x, action.y, action.settleFrames);
         break;

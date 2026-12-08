@@ -61,7 +61,10 @@ bool readReg16(uint8_t addr, uint8_t reg, uint16_t& out) {
   w.beginTransmission(addr);
   w.write(reg);
   if (w.endTransmission(false) != 0) return false;
-  if (w.requestFrom(addr, static_cast<uint8_t>(2), static_cast<uint8_t>(true)) < 2) return false;
+  if (w.requestFrom(addr, static_cast<uint8_t>(2), static_cast<uint8_t>(true)) < 2) {
+    freeink::i2cReadFailed(addr);  // xteink-pokemon: Metalio Plus bus recovery
+    return false;
+  }
   const uint8_t lo = w.read();
   const uint8_t hi = w.read();
   out = static_cast<uint16_t>(lo) | (static_cast<uint16_t>(hi) << 8);
@@ -76,7 +79,10 @@ bool readReg8(uint8_t addr, uint8_t reg, uint8_t& out) {
   w.beginTransmission(addr);
   w.write(reg);
   if (w.endTransmission(false) != 0) return false;
-  if (w.requestFrom(addr, static_cast<uint8_t>(1), static_cast<uint8_t>(true)) < 1) return false;
+  if (w.requestFrom(addr, static_cast<uint8_t>(1), static_cast<uint8_t>(true)) < 1) {
+    freeink::i2cReadFailed(addr);  // xteink-pokemon: Metalio Plus bus recovery
+    return false;
+  }
   out = w.read();
   return true;
 }
@@ -89,7 +95,10 @@ bool readRegs(uint8_t addr, uint8_t reg, uint8_t* out, uint8_t length) {
   w.beginTransmission(addr);
   w.write(reg);
   if (w.endTransmission(false) != 0) return false;
-  if (w.requestFrom(addr, length, static_cast<uint8_t>(true)) < length) return false;
+  if (w.requestFrom(addr, length, static_cast<uint8_t>(true)) < length) {
+    freeink::i2cReadFailed(addr);  // xteink-pokemon: Metalio Plus bus recovery
+    return false;
+  }
   for (uint8_t i = 0; i < length; ++i) out[i] = static_cast<uint8_t>(w.read());
   return true;
 }
@@ -797,7 +806,9 @@ bool BatteryMonitor::configureCharger() {
 }
 
 bool BatteryMonitor::loadDesignCapacity() {
-#if FREEINK_BATTERY_I2C_GAUGE
+// xteink-pokemon: not on the Metalio Plus - writing its gauge's data memory is still being validated there
+// (thebitsworld/reader keeps it behind FREEINK_PLUS_GAUGE_DC).
+#if FREEINK_BATTERY_I2C_GAUGE && !FREEINK_DEVICE_METALIO_PLUS
   const auto& g = BoardConfig::ACTIVE.batteryGauge;
   if (g.gaugeType == BoardConfig::GaugeType::Bq27220 && g.designCapacityMah != 0) {
     return bq27220LoadStep(g.gaugeAddr, g.designCapacityMah, millis());

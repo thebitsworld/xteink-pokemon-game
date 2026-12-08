@@ -12,8 +12,12 @@
 #include "MappedInputManager.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
+#include "components/UIThemeTokens.h"
 #include "components/icons/keyboardIcons.h"
 #include "fontIds.h"
+#include <InkUi.h>
+
+#include "components/InkTheme.h"
 #include "util/FrontlightSchedule.h"
 
 namespace {
@@ -25,6 +29,13 @@ constexpr int kMinuteWidth = 88;
 constexpr int kPeriodWidth = 96;
 constexpr int kFieldGap = 14;
 constexpr int kColonGap = 8;
+// New UI: field sizes follow the panel's density (they were set in pixels for the 219 PPI X4).
+int S(const int px) {
+  return px * inkUiTheme().ppi / 175;
+}
+int fieldFont() {
+  return inkUiTheme().title.id;
+}
 constexpr int kKeyboardRows = 4;
 constexpr fui::ActionId kKeyboardAction = 1;
 constexpr int16_t kKeyboardBackspace = -1;
@@ -46,8 +57,9 @@ bool contains(const Rect& rect, const int x, const int y) {
 
 fui::Rect keyboardRect(const GfxRenderer& renderer) {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const int gap = metrics.keyboardKeySpacing;
-  const int height = kKeyboardRows * metrics.keyboardKeyHeight + (kKeyboardRows - 1) * gap;
+  const int gap = inkUiTheme().gap / 2;
+  const int keyHeight = ink::mm(inkUiTheme(), 8.0f);
+  const int height = kKeyboardRows * keyHeight + (kKeyboardRows - 1) * gap;
   int width = renderer.getScreenWidth() * metrics.keyboardWidthPercent / 100;
   int x = (renderer.getScreenWidth() - width) / 2;
   int y = renderer.getScreenHeight() - UITheme::getButtonHintsReserve(renderer) - metrics.verticalSpacing - height +
@@ -67,25 +79,25 @@ fui::Rect keyboardRect(const GfxRenderer& renderer) {
 }
 
 PickerLayout getPickerLayout(const GfxRenderer& renderer, const MappedInputManager& mappedInput) {
-  const int colonWidth = renderer.getTextWidth(UI_12_FONT_ID, ":", EpdFontFamily::BOLD);
-  const int backspaceWidth = mappedInput.hasTouch() ? kFieldGap + kFieldHeight : 0;
-  const int fieldsWidth = kHourWidth + kFieldGap + kColonGap + colonWidth + kColonGap + kMinuteWidth + kFieldGap +
-                          kPeriodWidth + backspaceWidth;
+  const int colonWidth = renderer.getTextWidth(fieldFont(), ":", EpdFontFamily::BOLD);
+  const int backspaceWidth = mappedInput.hasTouch() ? S(kFieldGap) + S(kFieldHeight) : 0;
+  const int fieldsWidth = S(kHourWidth) + S(kFieldGap) + S(kColonGap) + colonWidth + S(kColonGap) +
+                          S(kMinuteWidth) + S(kFieldGap) + S(kPeriodWidth) + backspaceWidth;
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   int startX = safe.x + (safe.width - fieldsWidth) / 2;
   fui::Rect keyboard = keyboardRect(renderer);
-  int fieldY = renderer.getScreenHeight() / 2 - kFieldHeight / 2;
+  int fieldY = renderer.getScreenHeight() / 2 - S(kFieldHeight) / 2;
   if (mappedInput.hasTouch()) {
     const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
     const int contentTop = header.y + header.height;
     const int contentHeight = keyboard.y - contentTop;
-    fieldY = contentTop + (contentHeight - kFieldHeight) / 2;
+    fieldY = contentTop + (contentHeight - S(kFieldHeight)) / 2;
     if (renderer.getScreenWidth() > renderer.getScreenHeight()) {
       const auto& metrics = UITheme::getInstance().getMetrics();
       const fui::Rect body{static_cast<int16_t>(safe.x), static_cast<int16_t>(contentTop),
                            static_cast<int16_t>(safe.width),
                            static_cast<int16_t>(std::max(0, safe.y + safe.height - contentTop))};
-      const auto split = fui::keyGridReadoutLayout(body, kFieldHeight, fieldsWidth - backspaceWidth, kFieldGap,
+      const auto split = fui::keyGridReadoutLayout(body, S(kFieldHeight), fieldsWidth - backspaceWidth, S(kFieldGap),
                                                    metrics.verticalSpacing, true);
       if (split.grid.y == body.y) {
         startX = split.readout.x;
@@ -96,22 +108,22 @@ PickerLayout getPickerLayout(const GfxRenderer& renderer, const MappedInputManag
   }
 
   int x = startX;
-  const Rect hourRect{x, fieldY, kHourWidth, kFieldHeight};
-  x += kHourWidth + kFieldGap;
+  const Rect hourRect{x, fieldY, S(kHourWidth), S(kFieldHeight)};
+  x += S(kHourWidth) + S(kFieldGap);
   const int colonX = x;
-  x += kColonGap + colonWidth + kColonGap;
-  const Rect minuteRect{x, fieldY, kMinuteWidth, kFieldHeight};
-  x += kMinuteWidth + kFieldGap;
-  const Rect periodRect{x, fieldY, kPeriodWidth, kFieldHeight};
-  x += kPeriodWidth + kFieldGap;
-  const Rect backspaceRect{x, fieldY, kFieldHeight, kFieldHeight};
+  x += S(kColonGap) + colonWidth + S(kColonGap);
+  const Rect minuteRect{x, fieldY, S(kMinuteWidth), S(kFieldHeight)};
+  x += S(kMinuteWidth) + S(kFieldGap);
+  const Rect periodRect{x, fieldY, S(kPeriodWidth), S(kFieldHeight)};
+  x += S(kPeriodWidth) + S(kFieldGap);
+  const Rect backspaceRect{x, fieldY, S(kFieldHeight), S(kFieldHeight)};
   return {hourRect,
           minuteRect,
           periodRect,
           backspaceRect,
           keyboard,
           colonX,
-          fieldY + (kFieldHeight - renderer.getLineHeight(UI_12_FONT_ID)) / 2};
+          fieldY + (S(kFieldHeight) - renderer.getLineHeight(fieldFont())) / 2};
 }
 }  // namespace
 
@@ -325,16 +337,16 @@ void FrontlightTimePickerActivity::render(RenderLock&&) {
 
   auto drawField = [&](const char* text, const Rect& rect, const Field field) {
     const bool selected = field == activeField;
-    renderer.fillRectDither(rect.x, rect.y, rect.width, rect.height, selected ? Color::LightGray : Color::White);
-    renderer.drawRect(rect.x, rect.y, rect.width, rect.height, true);
-    if (selected) renderer.drawRect(rect.x + 1, rect.y + 1, rect.width - 2, rect.height - 2, true);
-    const int textWidth = renderer.getTextWidth(UI_12_FONT_ID, text, EpdFontFamily::BOLD);
-    renderer.drawText(UI_12_FONT_ID, rect.x + (rect.width - textWidth) / 2, layout.textY, text, true,
-                      EpdFontFamily::BOLD);
+    // Rounded fields, the one being edited in solid black.
+    const auto& t = inkUiTheme();
+    renderer.fillRoundedRect(rect.x, rect.y, rect.width, rect.height, t.radius, selected ? Color::Black : Color::White);
+    renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, t.border, t.radius, true);
+    const int w = renderer.getTextWidth(fieldFont(), text, EpdFontFamily::BOLD);
+    renderer.drawText(fieldFont(), rect.x + (rect.width - w) / 2, layout.textY, text, !selected, EpdFontFamily::BOLD);
   };
 
   drawField(hourText, layout.hourRect, Field::Hour);
-  renderer.drawText(UI_12_FONT_ID, layout.colonX, layout.textY, ":", true, EpdFontFamily::BOLD);
+  renderer.drawText(fieldFont(), layout.colonX, layout.textY, ":", true, EpdFontFamily::BOLD);
   drawField(minuteText, layout.minuteRect, Field::Minute);
   drawField(periodText, layout.periodRect, Field::Period);
 
@@ -377,8 +389,10 @@ void FrontlightTimePickerActivity::render(RenderLock&&) {
     props.action = kKeyboardAction;
     props.inputMask = static_cast<uint16_t>(fui::InputTouch | fui::InputLongPress);
     props.labelText.font = fui::GfxRendererTarget::FONT_BODY;
-    const auto& metrics = UITheme::getInstance().getMetrics();
-    props.gap = static_cast<int16_t>(metrics.keyboardKeySpacing);
+    const auto& t = inkUiTheme();
+    props.gap = static_cast<int16_t>(t.gap / 2);
+    props.keyStyles = inkKeyStyles(t);
+    target.setFont(fui::GfxRendererTarget::FONT_BODY, t.cardTitle.id);
     const int16_t cellH = static_cast<int16_t>((layout.keyboard.height - props.gap * 3) / kKeyboardRows);
     const int16_t cellW = static_cast<int16_t>((layout.keyboard.width - props.gap * 2) / 3);
     props.minTouchSize = std::min<int16_t>(props.minTouchSize, std::max<int16_t>(1, std::min(cellH, cellW)));

@@ -63,6 +63,10 @@ class EpubReaderDrawerActivity final : public Activity {
 
   // Button menu only: shown under the book title. Set before the activity starts.
   void setChapterTitle(std::string title) { chapterTitle = std::move(title); }
+#if CROSSINK_TTS
+  // The reader's view follows the speech (no "Go to reading position" row). Set before the activity starts.
+  void setReadAloudFollowing(const bool following) { readAloudFollowing = following; }
+#endif
 #if CROSSINK_SCALABLE_FONTS
   using PublisherBodyFontProbe = uint32_t (*)(void* context);
   void setPublisherBodyFontProbe(PublisherBodyFontProbe probe, void* context) {
@@ -75,6 +79,22 @@ class EpubReaderDrawerActivity final : public Activity {
   friend struct ReaderDrawerLayoutSmokeTest;
   freeink::ui::Rect simulatorHandleRect() const { return drawerHandleRect; }
   const ReaderDrawerState& simulatorState() const { return state; }
+  // Where the last render put a row of the active list (its index in the list; empty if not on screen) and the
+  // pane's back button, so the smoke test taps what is drawn.
+  freeink::ui::Rect simulatorRowRect(const int index) const {
+    const int slot = index - simulatorRowsTop;
+    return slot >= 0 && slot < static_cast<int>(simulatorRowRects.size()) ? simulatorRowRects[slot]
+                                                                            : freeink::ui::Rect{};
+  }
+  freeink::ui::Rect simulatorBackRect() const { return simulatorBackButton; }
+  // Index of a catalog item in the active tab's list, or -1: smoke routes tap rows by what they are.
+  int simulatorRowIndexOf(const ReaderDrawerCatalogItem item) const {
+    const auto& rows = activeRows();
+    for (size_t i = 0; i < rows.size(); ++i) {
+      if (rows[i] == item) return static_cast<int>(i);
+    }
+    return -1;
+  }
   bool simulatorFocusedRowVisible() const {
     return buttonFocusActive && state.selectedIndex >= activeTopIndex() &&
            state.selectedIndex < activeTopIndex() + visibleRows;
@@ -141,6 +161,9 @@ class EpubReaderDrawerActivity final : public Activity {
   const bool chapterPageCountEstimated = false;
   const uint32_t stablePageSeed = 0;
   std::string chapterTitle;
+#if CROSSINK_TTS
+  bool readAloudFollowing = true;
+#endif
 #if CROSSINK_SCALABLE_FONTS
   uint32_t publisherBodyFontFamily = 0;
   PublisherBodyFontProbe publisherBodyFontProbe = nullptr;
@@ -228,6 +251,11 @@ class EpubReaderDrawerActivity final : public Activity {
   std::atomic<bool> uiReady{false};
   int visibleRows = 1;
   freeink::ui::Rect drawerHandleRect{};
+#ifdef SIMULATOR
+  std::vector<freeink::ui::Rect> simulatorRowRects;
+  int simulatorRowsTop = 0;
+  freeink::ui::Rect simulatorBackButton{};
+#endif
 
   static void drawerScreen(UiApp::ScreenType& screen, void* user);
   static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);

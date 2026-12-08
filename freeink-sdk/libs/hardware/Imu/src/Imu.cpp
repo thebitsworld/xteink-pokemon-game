@@ -9,6 +9,7 @@
 #include <soc/soc_caps.h>
 
 #include <cstring>
+#include <utility>
 
 #include "Bmi270ConfigFile.h"
 
@@ -387,6 +388,10 @@ bool Imu::read(Sample& out) {
     const int16_t ay = static_cast<int16_t>((raw[2] & 0xF0) | (uint16_t(raw[3]) << 8));
     const int16_t az = static_cast<int16_t>((raw[4] & 0xF0) | (uint16_t(raw[5]) << 8));
     out = {ax * SC7_G_PER_RAW_LSB, ay * SC7_G_PER_RAW_LSB, az * SC7_G_PER_RAW_LSB, 0, 0, 0};
+    // xteink-pokemon: the mount correction applies to this part too (see SensorsConfig).
+    if (s.imuSwapXY) std::swap(out.ax, out.ay);
+    if (s.imuFlipX) out.ax = -out.ax;
+    if (s.imuFlipY) out.ay = -out.ay;
     return true;
   }
   uint8_t g[6] = {};

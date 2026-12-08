@@ -18,11 +18,13 @@ Step-by-step instructions to build the firmware (the Pokémon-enabled build) you
 
 ```sh
 export PATH="$HOME/.platformio/penv/bin:$PATH"
-cd /home/vutq/project/xteink-pokemon-game
-git submodule update --init --recursive   # only needed if freeink-sdk is empty
+cd ~/xteink-pokemon-game
+git submodule update --init --recursive   # freeink-sdk is vendored; this fetches its Lucide icons only
 ```
 
-If PlatformIO isn't installed, or `pio` isn't on the default PATH, it's usually at `~/.platformio/penv/bin/pio` (use the `export PATH` line above).
+If PlatformIO isn't installed, or `pio` isn't on the default PATH, it's usually at `~/.platformio/penv/bin/pio` (use the `export PATH` line above). On Windows, build in WSL from a Linux clone: native Windows builds fail.
+
+Build release X3 images from a fresh clone. An old ignored `sdkconfig.pokemon-x3` left by an earlier platform (check `grep IDF_INIT_VERSION sdkconfig.pokemon-x3` against the framework) once rebuilt the shared C3 framework libraries wrongly, and the image crashed in early boot until the bootloader rolled back (2026-12-01).
 
 ## Step 2 — Build the Pokémon-enabled firmware
 
@@ -30,7 +32,7 @@ If PlatformIO isn't installed, or `pio` isn't on the default PATH, it's usually 
 pio run -e pokemon-x3
 ```
 
-Use the `pokemon-x3` environment specifically (not `default`) — only this environment sets the `CROSSINK_ENABLE_POKEMON` flag.
+The same `firmware-x3-x4.bin` runs on the X3 and the X4. Only `pokemon-*` environments exist in this fork's `platformio.ini`; they set `CROSSINK_ENABLE_POKEMON`. After the font cut of 2026-12-04 the X3 image uses about 91.6% of its slot.
 
 Flash/RAM numbers print at the end of the build log (`RAM:`, `Flash:` %). If the build fails from exceeding the partition size, the change just made has pushed the firmware past its flash partition.
 
@@ -55,7 +57,7 @@ Pick one of the two approaches:
 
 ### Option B — No need to remove the card, use File Transfer over Wi-Fi
 
-1. On the X3: open **File Transfer**.
+1. On the X3: open **Library → More → File Transfer**.
 2. On a computer or phone on the same Wi-Fi network, open the IP address the X3 displays in a browser.
 3. Upload `firmware-x3-x4.bin` to the SD-card root through that web interface.
 4. Exit File Transfer on the X3.

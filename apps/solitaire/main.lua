@@ -160,7 +160,7 @@ local function drawPlay()
         for key, label in pairs({ undo = "Undo", menu = "Menu" }) do
             local b = tb[key]
             smudge.rounded_rect(b.x, b.y, b.w, b.h, 6, false, 2)
-            smudge.text(b.x + b.w // 2, b.y + 9, label, "ui12", "bold", "center", true)
+            smudge.text(b.x + b.w // 2, b.y + (b.h - smudge.line_height("ui12")) // 2, label, "ui12", "bold", "center", true)
         end
     end
 
