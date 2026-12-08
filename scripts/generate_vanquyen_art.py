@@ -31,9 +31,14 @@ the parts outside the sprite's mask white:
                                           the Linh thú page
   trung-<grade>-nho1b-<width>.bmp         1-bit 128 px eggs
 
-<species> is kim-thu, phong-lang, bang-giao, xich-diem-dieu, huyen-quy (the
-Element order of lib/VanQuyen), <form> 1-3, <grade> pham, linh, yeu, thanh,
-than.
+  yeuvuong-<slug>-nho1b-<width>.bmp      1-bit 128 px: the yêu vương at the
+                                          end of a bí cảnh
+
+<species> is every slug of lib/VanQuyen's species table (linh thú, thú quý,
+yêu thú: wild ones show on the battle screen, captured ones everywhere a
+beast does), <form> 1-3, <grade> pham, linh, yeu, thanh, than, <slug> the
+bí cảnh's yêu vương. A species or yêu vương not drawn yet in inkdex is
+skipped: the firmware then shows the text alone.
 
 <width> is the portrait screen width: 480 (X4 Pro, X4) and 528 (X3). The
 firmware picks the file matching its screen, and falls back to the text-only
@@ -134,8 +139,19 @@ def write_bmp1(path, rows):
         f.write(header + info + palette + body)
 
 
-# Spirit beasts in lib/VanQuyen's Element order (Kim, Mộc, Thủy, Hỏa, Thổ).
-SPECIES = ("kim-thu", "phong-lang", "bang-giao", "xich-diem-dieu", "huyen-quy")
+# lib/VanQuyen's species table in order: linh thú, thú quý, then four yêu thú
+# per element (Kim, Mộc, Thủy, Hỏa, Thổ).
+SPECIES = (
+    "kim-thu", "phong-lang", "bang-giao", "xich-diem-dieu", "huyen-quy",
+    "bach-ho", "thanh-long", "huyen-vu", "phuong-hoang", "ky-lan",
+    "kim-dao-duong-lang", "thiet-boi-hung", "kim-si-ung", "ngan-giac-nguu",
+    "thanh-mang", "dang-yeu-chu", "lam-tru", "doc-phong",
+    "hac-thuy-ngac", "han-bang-thiem", "thuy-mau-yeu", "bang-te-nguu",
+    "hoa-dien-hau", "liet-diem-su", "hoa-nha", "dung-nham-tich",
+    "sa-trung", "tho-long", "ban-son-tuong", "dong-huyet-buc",
+)
+# The bí cảnh yêu vương, lib/VanQuyen/VanQuyenBiCanh.cpp's bossSlug by element.
+YEU_VUONG = ("kim-giac-yeu-vuong", "thien-nien-thu-yeu", "cuu-dau-thuy-xa", "viem-ma-bang", "hoang-tuyen-cu-hat")
 GRADES = ("pham", "linh", "yeu", "thanh", "than")
 
 
@@ -171,7 +187,11 @@ def atkinson(gray):
 
 
 def beasts(build, device, width, out):
+    missing = []
     for species in SPECIES:
+        if not all(os.path.isdir(os.path.join(build, f"{species}-{form}")) for form in (1, 2, 3)):
+            missing.append(species)
+            continue
         for form in (1, 2, 3):
             folder = os.path.join(build, f"{species}-{form}")
             rows2 = masked(os.path.join(folder, f"{device}-2bit.ixi"), 3)
@@ -187,7 +207,16 @@ def beasts(build, device, width, out):
     for grade in GRADES:
         rows2 = masked(os.path.join(build, f"trung-{grade}", f"{device}-2bit.ixi"), 3)
         write_bmp1(os.path.join(out, "vanquyen", f"trung-{grade}-nho1b-{width}.bmp"), atkinson(half(rows2)))
-    print(f"wrote the beasts and eggs for {width}")
+    for slug in YEU_VUONG:
+        folder = os.path.join(build, f"yeuvuong-{slug}")
+        if not os.path.isdir(folder):
+            missing.append(f"yeuvuong-{slug}")
+            continue
+        rows2 = masked(os.path.join(folder, f"{device}-2bit.ixi"), 3)
+        write_bmp1(os.path.join(out, "vanquyen", f"yeuvuong-{slug}-nho1b-{width}.bmp"), atkinson(half(rows2)))
+    print(f"wrote the beasts, eggs and yêu vương for {width}")
+    if missing:
+        print(f"  not drawn yet, skipped: {', '.join(missing)}")
 
 
 def dong_phu(build, device, width, height):
