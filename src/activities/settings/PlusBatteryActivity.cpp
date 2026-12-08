@@ -148,13 +148,26 @@ void PlusBatteryActivity::loadHistory(const pb::Reading& r) {
     standbyLimitS = bh::STANDBY_UNLIMITED;
   }
   summary = bh::summarize(history.data(), history.size(), historyNow, standbyLimitS);
+  nowSoc = cur.soc;
+
+  // The chart's axis: from the end of the last full charge to now, and on to the gauge's time to empty (Android's
+  // dotted prediction) while on battery. At least kMinChartSpanS wide so a fresh charge is not one smear.
+  chartFrom = summary.sinceT;
+  projectEndT = 0;
+  if (!summary.chargingNow && r.tteKnown && pb::timeKnown(r.tteMin) && r.tteMin > 0) {
+    const uint32_t tteS = static_cast<uint32_t>(r.tteMin) * 60;
+    projectEndT = historyNow + (tteS < 7 * 24 * 3600 ? tteS : 7 * 24 * 3600);
+  }
+  chartTo = projectEndT > historyNow ? projectEndT : historyNow;
+  if (chartTo - chartFrom < kMinChartSpanS) chartTo = chartFrom + kMinChartSpanS;
+
   if (!summary.any || summary.chargingNow || historyNow <= summary.sinceT) return;
 
   formatDuration(sinceValue, sizeof(sinceValue), historyNow - summary.sinceT);
-  const unsigned used = summary.socSince > cur.soc ? summary.socSince - cur.soc : 0;
-  if (cur.mah && summary.mahSince > cur.mah) {
+  const unsigned used = summary.socUsed;
+  if (summary.mahUsed) {
     std::snprintf(sinceSubtitle, sizeof(sinceSubtitle), tr(STR_BAT_USED_MAH), used,
-                  static_cast<unsigned>(summary.mahSince - cur.mah));
+                  static_cast<unsigned>(summary.mahUsed));
   } else {
     std::snprintf(sinceSubtitle, sizeof(sinceSubtitle), tr(STR_BAT_USED), used);
   }
@@ -390,7 +403,7 @@ void PlusBatteryActivity::drawChart(const int top) const {
   const int stripH = small / 4 > 4 ? small / 4 : 4;
   if (width < 48) return;
 
-  renderer.drawText(SMALL_FONT_ID, left, top, tr(STR_BAT_LAST_24H));
+  renderer.drawText(SMALL_FONT_ID, left, top, summary.fromCharge ? tr(STR_BAT_SINCE_CHARGE) : tr(STR_BAT_SINCE_START));
 
   // Gridlines at 0/50/100%, dotted, with their labels at the right.
   for (int pct = 0; pct <= 100; pct += 50) {
@@ -402,13 +415,14 @@ void PlusBatteryActivity::drawChart(const int top) const {
   }
 
   // One column per pixel: the level and the kind of time at that moment (-1: nothing recorded).
-  const uint32_t to = historyNow, from = historyNow - kChartSpanS;
+  const uint32_t from = chartFrom, span = chartTo - chartFrom;
+  if (span == 0) return;
   std::vector<int8_t> level(static_cast<size_t>(width), -1);
   std::vector<uint8_t> kind(static_cast<size_t>(width), 0);
   auto columnOf = [&](const uint32_t t) {
-    return static_cast<int>(static_cast<uint64_t>(t - from) * static_cast<uint64_t>(width) / kChartSpanS);
+    return static_cast<int>(static_cast<uint64_t>(t - from) * static_cast<uint64_t>(width) / span);
   };
-  bh::forEachSegment(history.data(), history.size(), from, to, standbyLimitS,
+  bh::forEachSegment(history.data(), history.size(), from, historyNow, standbyLimitS,
                      [&](const uint32_t t0, const uint32_t t1, const int l0, const int l1, const bh::Kind k) {
                        const int x0 = columnOf(t0);
                        int x1 = columnOf(t1);
@@ -441,17 +455,35 @@ void PlusBatteryActivity::drawChart(const int top) const {
     if (static_cast<bh::Kind>(kind[static_cast<size_t>(x)]) == bh::Kind::Off && (x / 6) % 2) continue;
     renderer.drawLine(left + x - 1, yOf(a), left + x, yOf(b), 3, true);
   }
+  // The prediction: a dotted line from the level now down to 0% at the gauge's time to empty.
+  if (projectEndT > historyNow) {
+    const int x0 = columnOf(historyNow);
+    int x1 = columnOf(projectEndT);
+    if (x1 >= width) x1 = width - 1;
+    for (int x = x0; x < x1; x += 8) {
+      const int l = static_cast<int>(nowSoc) - static_cast<int>(nowSoc) * (x - x0) / (x1 - x0);
+      renderer.fillRect(left + x, yOf(l) - 1, 3, 3, true);
+    }
+  }
   renderer.drawLine(left, plotBottom, left + width - 1, plotBottom, true);
 
-  // Hour labels every 6 hours of local time, with dotted verticals.
+  // Time labels in local time, with dotted verticals: hours every 6 or 12 hours, or dates at midnight on a long cycle.
   const int offsetS = (static_cast<int>(SETTINGS.clockUtcOffsetQ) - 48) * 15 * 60;
   const int64_t localFrom = static_cast<int64_t>(from) + offsetS;
   const int labelTop = stripTop + stripH + small / 4;
-  for (int64_t mark = (localFrom / (6 * 3600) + 1) * (6 * 3600); mark < localFrom + kChartSpanS; mark += 6 * 3600) {
-    const int x = left + static_cast<int>((mark - localFrom) * width / kChartSpanS);
+  const int64_t step = span <= 30 * 3600 ? 6 * 3600 : span <= 3 * 24 * 3600 ? 12 * 3600 : 24 * 3600;
+  for (int64_t mark = (localFrom / step + 1) * step; mark < localFrom + span; mark += step) {
+    const int x = left + static_cast<int>((mark - localFrom) * width / span);
     for (int y = plotTop; y < plotBottom; y += 6) renderer.drawLine(x, y, x, y + 1, true);
     char label[8];
-    std::snprintf(label, sizeof(label), "%02d:00", static_cast<int>(mark / 3600 % 24));
+    if (step < 24 * 3600) {
+      std::snprintf(label, sizeof(label), "%02d:00", static_cast<int>(mark / 3600 % 24));
+    } else {
+      const time_t day = static_cast<time_t>(mark);
+      struct tm tmv {};
+      gmtime_r(&day, &tmv);  // mark is already local
+      std::snprintf(label, sizeof(label), "%02d/%02d", tmv.tm_mday, tmv.tm_mon + 1);
+    }
     const int w = renderer.getTextWidth(SMALL_FONT_ID, label);
     int lx = x - w / 2;
     if (lx < left) lx = left;

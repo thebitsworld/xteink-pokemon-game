@@ -13,8 +13,8 @@
 // level, charging state and input, voltage, current, temperature, health, cycles, time to full/empty), read-only, read
 // again every few seconds while the page is open (src/platform/PlusBattery). Nothing to select: a swipe (or Up/Down)
 // scrolls the rows, Back leaves.
-// Above the rows, the last 24 hours' charge level with the screen-on and charging times (src/platform/
-// PlusBatteryHistory), and rows for the time since the last charge.
+// Above the rows, the charge level since the last full charge with the screen-on and charging times and a dotted
+// projection to empty (src/platform/PlusBatteryHistory), and rows for the time since that charge.
 class PlusBatteryActivity final : public Activity {
   using UiApp = freeink::ui::FreeInkApp<4, 4>;
 
@@ -27,7 +27,7 @@ class PlusBatteryActivity final : public Activity {
 
  private:
   static constexpr int kMaxRows = 11;
-  static constexpr uint32_t kChartSpanS = 24 * 3600;
+  static constexpr uint32_t kMinChartSpanS = 6 * 3600;
   static constexpr unsigned long kRefreshMs = 5000;
 
   freeink::ui::GfxRendererTarget uiTarget;
@@ -53,6 +53,9 @@ class PlusBatteryActivity final : public Activity {
   std::vector<battery_history::Sample> history;
   battery_history::Summary summary;
   uint32_t historyNow = 0;
+  uint32_t chartFrom = 0, chartTo = 0;  // the chart's time axis
+  uint32_t projectEndT = 0;             // the gauge's time to empty from now (0: none)
+  uint8_t nowSoc = 0;
   uint32_t standbyLimitS = 0;
   char sinceValue[24] = {};
   char sinceSubtitle[48] = {};
