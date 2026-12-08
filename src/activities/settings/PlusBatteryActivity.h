@@ -26,7 +26,7 @@ class PlusBatteryActivity final : public Activity {
   void render(RenderLock&&) override;
 
  private:
-  static constexpr int kMaxRows = 11;
+  static constexpr int kMaxRows = 12;
   static constexpr uint32_t kMinChartSpanS = 6 * 3600;
   static constexpr unsigned long kRefreshMs = 5000;
 
@@ -45,6 +45,8 @@ class PlusBatteryActivity final : public Activity {
   char currentValue[16] = {};
   char tempValue[16] = {};
   char healthValue[12] = {};
+  char learnSubtitle[96] = {};
+  const char* learnValue = nullptr;
   char healthSubtitle[48] = {};
   char cyclesValue[8] = {};
   char timeValue[24] = {};
