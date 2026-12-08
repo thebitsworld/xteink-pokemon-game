@@ -141,7 +141,11 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     Bản dò 0e2f9dce8 (nhánh test/plus-standby-probe, `CROSSINK_STANDBY_PROBE`, đã flash 2026-12-08): chế độ chờ lát 60 s,
     mỗi lát đọc BQ27220 (dòng TB, mAh) vào vòng RTC, 3 lát một chế độ (0 gốc, 1 P1.2 thấp, 2 chân BT/I2S/4G thấp, 3 chân
     SD thả nổi, 4 ANA_SW thấp, 5 giữ P5, 6 giữ radio, 7 GPIO6/7 thấp, 8 gộp 1-4+7), không tự tắt; lần bật sau ghi
-    /.crosspoint/standby-probe.csv. Chờ chủ chạy pin >= 2 giờ.
+    /.crosspoint/standby-probe.csv.
+    Vòng 1 (lát thật 600 s, 3 giờ, chỉ tới chế độ 5): gốc 52 mA, 1-4 không đổi (51-52), **giữ P5 bật 28 mA**: cắt P5
+    lúc chờ (cách của hãng) lại tốn thêm ~24 mA. Vòng 2 ea689a057 (đã flash): gốc giữ P5 bật, lát 60 s; 0 gốc, 1 cắt P5,
+    2 cảm ứng ngủ sâu, 3 gia tốc kế tắt, 4 P1.2 thấp, 5 chân BT/I2S/4G thấp, 6 SD thả nổi, 7 ANA_SW thấp, 8 GPIO6/7 thấp,
+    9 giữ radio, 10 gộp 2+3+5-8. Chờ chủ chạy pin >= 2 giờ.
 113. (máy) **v2.5.1** (2026-12-06): Plus cập nhật lần này bằng tay (web flasher Cập nhật / thẻ nhớ), rồi kiểm tra
     "Kiểm tra cập nhật" thấy phiên bản đúng (không còn "dev"); tên Inkdex ở màn khởi động, chân trang Settings, trang
     web; "Có gì mới" tự hiện một lần; nút chạm to hơn trên Plus; câu đổi nút 2 dòng trên X3.
