@@ -138,6 +138,10 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     và tắt được. Qua đêm: 1198 mAh 12:00Z 2026-12-07 -> 1183 mAh 04:51Z 2026-12-08 (15 mAh / ~16 h 50 phút, trừ ~3
     mAh chờ trước khi tắt + lần bật đọc số): tắt hẳn ~0,7 mA (pin đầy để được ~3-4 tháng). Tiếp: bản dò tắt lần lượt
     từng phụ tải lúc chờ; flash lại bản thường.
+    Bản dò 0e2f9dce8 (nhánh test/plus-standby-probe, `CROSSINK_STANDBY_PROBE`, đã flash 2026-12-08): chế độ chờ lát 60 s,
+    mỗi lát đọc BQ27220 (dòng TB, mAh) vào vòng RTC, 3 lát một chế độ (0 gốc, 1 P1.2 thấp, 2 chân BT/I2S/4G thấp, 3 chân
+    SD thả nổi, 4 ANA_SW thấp, 5 giữ P5, 6 giữ radio, 7 GPIO6/7 thấp, 8 gộp 1-4+7), không tự tắt; lần bật sau ghi
+    /.crosspoint/standby-probe.csv. Chờ chủ chạy pin >= 2 giờ.
 113. (máy) **v2.5.1** (2026-12-06): Plus cập nhật lần này bằng tay (web flasher Cập nhật / thẻ nhớ), rồi kiểm tra
     "Kiểm tra cập nhật" thấy phiên bản đúng (không còn "dev"); tên Inkdex ở màn khởi động, chân trang Settings, trang
     web; "Có gì mới" tự hiện một lần; nút chạm to hơn trên Plus; câu đổi nút 2 dòng trên X3.
