@@ -526,16 +526,22 @@ for the simulator). The output is not committed, like the Pokémon art pack. Fil
 | `thien-kiep-<width>.bmp` | Động phủ while the thiên kiếp trial runs or is passed: the same size, a window of the storm around the cultivator; the panel under it shows the trial |
 | `dot-pha-<width>.bmp` | The breakthrough screen after Đột phá: the whole storm, its bottom 24% left white for the new realm's name and the message (the gray planes must stay white under text) |
 | `ngu-<width>.bmp` | The Vạn Quyển sleep screen: the full-screen cultivator from inkdex `ngu/`, its bottom 14% white for the realm and linh khí |
-| `thu-<species>-<form>-<width>.bmp` | A beast, 2-bit 256 px, on the gray hatching screen. Species `kim-thu`, `phong-lang`, `bang-giao`, `xich-diem-dieu`, `huyen-quy`; form 1-3 by level (`beastForm`: to 10, to 25, above) |
+| `thu-<species>-<form>-<width>.bmp` | A beast, 2-bit 256 px, on the gray hatching screen. Species: every slug of the species table (linh thú, thú quý, yêu thú) drawn in inkdex; form 1-3 by level (`beastForm`: to 10, to 25, above) |
 | `thu-<species>-<form>-1b-<width>.bmp` | The same, 1-bit 256 px (inkdex's dithered art), in the beast's menu |
 | `thu-<species>-<form>-nho-<width>.bmp` | 2-bit 128 px: the hộ pháp on a framed card at the bottom right of the sleep screen |
 | `thu-<species>-<form>-nho1b-<width>.bmp` | 1-bit 128 px (Atkinson): the hộ pháp's card at the top of the Linh thú page |
 | `trung-<grade>-nho1b-<width>.bmp` | An egg, 1-bit 128 px, in the egg and incubator menus. Grades `pham`, `linh`, `yeu`, `thanh`, `than` |
+| `yeuvuong-<slug>-nho1b-<width>.bmp` | A bí cảnh's yêu vương, 1-bit 128 px, on its battle |
+| `<item>-icon-<width>.bmp` | 1-bit 48 px, left of a row's text: herbs `thao-duoc-<element>` (Luyện đan by element), pills `dan-<pill>` (Bảo khố, Luyện đan), pháp bảo `phap-bao-<element>-<kind>` (slots, the bag, its menu), `lo-dan` (the Luyện đan row), `phuong-thi` (the Phường thị row), `yeu-dan` and `trung-pham` (what the Phường thị sells), `he-<element>` (the bí cảnh rows); also `linh-thach`, `bua-ho-phap` and the other eggs, not drawn yet |
+| `<item>-icon32-<width>.bmp` | 1-bit 32 px on the battle screen: `he-<element>` beside a move with an element, `lenh-<command>` beside the beast's commands. A set is used only when its first file is there (`he-kim`, `lenh-ho-the`), so the names stay lined up |
+| `lo-dan-nho1b`, `phuong-thi-nho1b`, `loi-kiep-nho1b` (`-<width>.bmp`) | 1-bit 128 px: over Luyện đan, over the Phường thị, and the lôi kiếp boss on its battle |
 
 Beast and egg sprites come from inkdex `<species>-<form>/` and `trung-<grade>/` (256 px with a mask);
 outside the mask is white, which the renderer leaves transparent. The Linh thú page stays B/W
 (1-bit art, fast refresh); only the hatching screen is gray. Without the files the screens are
-the text ones from before.
+the text ones from before. A row looks for its icon once, when first drawn; a row without one
+keeps its text at the left edge. Item names, element and kind orders follow inkdex
+`docs/hinh-can-lam.md` ("Tách thành" lines).
 
 Động phủ, with its art and in portrait, has two pages: the cave with the realm, linh khí, quyển,
 công pháp and what the next breakthrough needs; and Tu luyện (Left/Right) with the reading rhythm,
