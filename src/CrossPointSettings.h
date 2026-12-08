@@ -676,10 +676,12 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t deskOnSleep = 0;
   // Settings > System > Desk (kept here so they are saved, and shown on the web settings page).
   uint8_t deskTempUnit = 0;        // 0 °C, 1 °F
-  // xteink-pokemon (Metalio Plus): how long the standby lasts before the unit powers off: 0 = 30 min (as the vendor),
-  // 1 = 2 h, 2 = 8 h, 3 = never. Inside the standby Power wakes the reader in about a second; after a power-off it
-  // cold-boots.
-  uint8_t plusStandbyPowerOff = 0;
+  // xteink-pokemon (Metalio Plus): how long the standby lasts before the unit powers off: 0 = 5 min, 1 = 10, 2 = 15,
+  // 3 = 20, 4 = 30 min (as the vendor), 5 = 2 h, 6 = 8 h, 7 = never (saved as "plusStandbyOff" since 2.5.4; the old
+  // "plusStandbyPowerOff" 0-3 = 30 min / 2 h / 8 h / never is moved over at load). Inside the standby Power wakes the
+  // reader in about a second; after a power-off it cold-boots.
+  static constexpr uint8_t PLUS_STANDBY_OFF_COUNT = 8;
+  uint8_t plusStandbyPowerOff = 4;
   // xteink-pokemon (Metalio Plus): speaker volume in percent (steps of 10), read aloud and the voice assistant.
   uint8_t plusSpeakerVolume = 70;
   // xteink-pokemon (Metalio Plus): what the two side keys do in a book: 0 = turn pages (the side-button settings

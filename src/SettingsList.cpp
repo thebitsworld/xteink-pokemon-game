@@ -340,9 +340,10 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
       "sleepTimeoutMinutes", StrId::STR_CAT_SYSTEM));
 #if FREEINK_DEVICE_METALIO_PLUS
   add(SettingInfo::Enum(StrId::STR_PLUS_STANDBY_POWER_OFF, &CrossPointSettings::plusStandbyPowerOff,
-                        {StrId::STR_PLUS_STANDBY_30MIN, StrId::STR_PLUS_STANDBY_2H, StrId::STR_PLUS_STANDBY_8H,
-                         StrId::STR_PLUS_STANDBY_NEVER},
-                        "plusStandbyPowerOff", StrId::STR_CAT_SYSTEM));
+                        {StrId::STR_PLUS_STANDBY_5MIN, StrId::STR_PLUS_STANDBY_10MIN, StrId::STR_PLUS_STANDBY_15MIN,
+                         StrId::STR_PLUS_STANDBY_20MIN, StrId::STR_PLUS_STANDBY_30MIN, StrId::STR_PLUS_STANDBY_2H,
+                         StrId::STR_PLUS_STANDBY_8H, StrId::STR_PLUS_STANDBY_NEVER},
+                        "plusStandbyOff", StrId::STR_CAT_SYSTEM));
   add(SettingInfo::Enum(StrId::STR_PLUS_STANDBY_TYPE, &CrossPointSettings::plusStandbyDeep,
                         {StrId::STR_PLUS_STANDBY_LIGHT, StrId::STR_PLUS_STANDBY_DEEP}, "plusStandbyDeep",
                         StrId::STR_CAT_SYSTEM));

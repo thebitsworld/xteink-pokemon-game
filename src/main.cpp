@@ -1451,11 +1451,16 @@ void enterDeepSleep(bool fromTimeout) {
 #if FREEINK_DEVICE_METALIO_PLUS
   {
 #if defined(CROSSINK_PLUS_POWEROFF_TEST)
-    static constexpr uint32_t kStandbyPowerOffS[] = {2 * 60, 2 * 3600, 8 * 3600, 0};  // test builds: 2 min
+    static constexpr uint32_t kStandbyPowerOffS[] = {60,      2 * 60,   3 * 60,   4 * 60,
+                                                     2 * 60,  2 * 3600, 8 * 3600, 0};  // test builds: minutes
 #else
-    static constexpr uint32_t kStandbyPowerOffS[] = {30 * 60, 2 * 3600, 8 * 3600, 0};
+    static constexpr uint32_t kStandbyPowerOffS[] = {5 * 60,  10 * 60,  15 * 60,  20 * 60,
+                                                     30 * 60, 2 * 3600, 8 * 3600, 0};
 #endif
-    const uint8_t choice = SETTINGS.plusStandbyPowerOff < 4 ? SETTINGS.plusStandbyPowerOff : 0;
+    static_assert(sizeof(kStandbyPowerOffS) / sizeof(kStandbyPowerOffS[0]) == CrossPointSettings::PLUS_STANDBY_OFF_COUNT);
+    const uint8_t choice = SETTINGS.plusStandbyPowerOff < CrossPointSettings::PLUS_STANDBY_OFF_COUNT
+                               ? SETTINGS.plusStandbyPowerOff
+                               : 4;
     HalPowerManager::setPlusStandbyPowerOffSeconds(kStandbyPowerOffS[choice]);
 #if CROSSINK_DESK && CROSSINK_REMINDERS
     HalPowerManager::setPlusStandbyAlarmMs(reminderWakeMs);
