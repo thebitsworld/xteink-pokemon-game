@@ -14,8 +14,10 @@ Phase 2a (reading rhythm) built too: rules in `lib/VanQuyen` with host tests, sa
 local day from the trusted clock and the clock's UTC offset setting, Động phủ shows the rhythm and
 the thiên kiếp trial. pokemon-x4-pro 94.8%. Balance re-run on the real rules ("Balance" below):
 flat rewards, trials capped at 30 minutes a day, quyển (a finished book or 5 hours in one) for the
-book count, save v3, thresholds for ~3 months at an hour a day, chuyển thế before release. Tried in the simulator with a Project
-Gutenberg EPUB (Alice's Adventures in Wonderland). Not tried on a real reader yet.
+book count, save v3, thresholds for ~3 months at an hour a day, chuyển thế before release. Tried in
+the simulator with a Project Gutenberg EPUB (Alice's Adventures in Wonderland). Phase 2b started:
+Động phủ with the art in 4-level gray ("Art on the SD card" below); the thiên kiếp, breakthrough,
+khai mở bí kíp and sleep screens are next. Not tried on a real reader yet.
 
 Vạn Quyển ("ten thousand books") is a second reading game beside Pokémon: a xianxia (tu tiên)
 cultivator grows from reading. It runs **side by side** with the Pokémon game; Settings > System has
@@ -63,8 +65,8 @@ move here as `docs/development/vanquyen-design.md` with the first code commit.
    - **2a, reading rhythm (first):** the five rules in "Reading rhythm" below: thiên kiếp as a
      reading trial, bùa hộ pháp, the weekly challenge, rằm and mùng một, and a công pháp with nine
      tầng per book. Pure logic in `lib/VanQuyen` with host tests; save format v2, read from v1.
-   - **2b, screens:** Động phủ with the art, the thiên kiếp and breakthrough screens, book "khai mở bí
-     kíp" on first open, the sleep screen with the cultivator.
+   - **2b, screens:** Động phủ with the art (done), the thiên kiếp and breakthrough screens, book
+     "khai mở bí kíp" on first open, the sleep screen with the cultivator.
    - **2c, chuyển thế:** a new life after Phi Thăng ("After Phi Thăng" below). Must ship with the
      first release. Phases 3-4 then spread over several lives.
 3. **Spirit beasts:** eggs hatched by reading, contracts, grades, hộ pháp, beast jobs.
@@ -151,6 +153,24 @@ Later ideas from the same post, for phases 3-4: kỳ ngộ at a chapter's end (l
 thạch; needs a chapter-end event from the EPUB reader); a lò luyện where a book read for a number of
 pages forges a pháp bảo (a collection of about 36); three duplicates trade for one khoáng thạch of a
 higher grade; a bản mệnh pháp bảo or linh thú with a talent such as double linh khí for night reading.
+
+## Art on the SD card
+
+Decided 2026-12-08: the art screens use **4-level gray** (2-bit), drawn with the image viewer's
+grayscale sequence (`renderImageViewerGrayscale`); the screen refreshes slower than a B/W page but
+the ink-wash art keeps its depth. Leaving a gray screen clears it with a half refresh.
+
+`scripts/generate_vanquyen_art.py --build <inkdex>/assets/game/build --out <dir>` turns the inkdex
+`.ixi` art into 2-bit BMPs under `<dir>/vanquyen/`; copy that folder to the SD card root (or `fs_/`
+for the simulator). The output is not committed, like the Pokémon art pack. Files:
+
+| File | What |
+|---|---|
+| `dong-phu-480.bmp`, `dong-phu-528.bmp` | Động phủ for 480- and 528-pixel-wide portrait screens: the top 60% of the cave with the meditating cultivator composited on the platform (the renderer leaves white pixels transparent, so sprites are composited at build time) |
+
+Động phủ, with its art and in portrait, has two pages: the cave with the realm, linh khí, quyển,
+công pháp and what the next breakthrough needs; and Tu luyện (Left/Right) with the reading rhythm,
+linh căn and công pháp. Without the art, or in landscape, one text page shows everything.
 
 ## Risks
 
