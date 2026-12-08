@@ -733,8 +733,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t pokemonGameEnabled = 1;
 #endif
 #if defined(CROSSINK_ENABLE_VANQUYEN)
-  // Off by default: existing readers see no change until they switch it on.
-  uint8_t vanQuyenEnabled = 0;
+  // On by default (owner's choice, 2026-12-08), like the Pokemon game; a saved "off" stays off.
+  uint8_t vanQuyenEnabled = 1;
   uint8_t vanQuyenHomeScreen = 1;  // its card on Hôm nay (in place of the weather)
 #endif
 #if defined(CROSSINK_ENABLE_LUA_APPS)
