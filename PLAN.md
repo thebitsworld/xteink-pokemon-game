@@ -157,8 +157,10 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     web; "Có gì mới" tự hiện một lần; nút chạm to hơn trên Plus; câu đổi nút 2 dòng trên X3.
 12. (máy) **Kiểm tra dài hạn**: PSRAM còn nguyên sau hàng trăm lần thức dậy từ chế độ chờ; lỗi SHA khi nối Wi-Fi WPA.
 
-116. (máy) **Lịch sử pin kiểu Android** (2026-12-08, Plus): trang Pin có biểu đồ 24 giờ (mức pin, vạch bật màn hình,
-    vùng sạc, nét chấm khi tắt hẳn) và "Từ lần sạc cuối" (thời gian, % / mAh đã dùng, bật màn hình / chờ / tắt).
+116. (máy) **Lịch sử pin kiểu Android** (2026-12-08, Plus): trang Pin có biểu đồ một chu kỳ pin từ lần sạc đầy cuối
+    (>= 95%) tới nay (mức pin, vạch bật màn hình, vùng sạc - sạc dở không mở chu kỳ mới -, nét chấm khi tắt hẳn, nét
+    chấm dự báo tới 0% theo thời gian còn lại của chip pin) và "Từ lần sạc đầy cuối" (thời gian, % / mAh đã dùng, bật
+    màn hình / chờ / tắt).
     Ghi `/.crosspoint/battery-history.csv` lúc khởi động, mỗi 5 phút khi thức, trước khi ngủ (`src/platform/
     PlusBatteryHistory`, phép tính trong `lib/PlusBattery/BatteryHistory.h` + test). Đã xem trên simulator với dữ liệu
     giả; trên máy cần xem sau một ngày dùng: thời gian chờ / tắt có khớp không (tắt suy ra từ mốc "Chờ trước khi tắt").

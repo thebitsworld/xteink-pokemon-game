@@ -10,7 +10,8 @@ is in git history (before 2026-10-08).
 - After v2.5.4 (2026-12-08, main, not released): PLAN 116 battery history on the Plus (`src/platform/PlusBatteryHistory`
   writes `/.crosspoint/battery-history.csv` at boot / every 5 min awake / before sleep; `lib/PlusBattery/BatteryHistory.h`
   splits intervals into screen on / standby / off / charging, host test BatteryHistoryTest), shown on PlusBatteryActivity
-  (24-hour chart above scrollable rows, "since last charge"). `CrossPointSettings::plusStandbyPowerOffSeconds()` is the
+  (chart of the cycle since the last full charge, FULL_SOC 95, plus the gauge's time to empty as a dotted projection,
+  above scrollable rows; owner asked for the cycle, not a fixed 24 h). `CrossPointSettings::plusStandbyPowerOffSeconds()` is the
   one table of the standby choices. Seen only in the Plus simulator (its gauge stub reads charging: patch
   src/platform/PlusBattery.cpp's sim values locally to see the "since" rows). Also fixed: IntervalSelectionActivity's
   end labels cut UTF-8 ("Không bao giờ").

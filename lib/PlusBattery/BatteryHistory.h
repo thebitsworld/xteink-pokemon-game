@@ -36,6 +36,8 @@ constexpr uint32_t SAMPLE_PERIOD_S = 5 * 60;
 constexpr uint32_t AWAKE_GAP_MAX_S = SAMPLE_PERIOD_S + 60;
 // Clocks before this are not set (the RTC lost its time): no sample is written then.
 constexpr uint32_t MIN_VALID_TIME = 1735689600;  // 2025-01-01
+// A charge that reached this level counts as a full charge (the gauge may stop short of 100%).
+constexpr uint8_t FULL_SOC = 95;
 // Standby length to use for a sleep that ended in a cold start when the setting says "never".
 constexpr uint32_t STANDBY_UNLIMITED = 0xFFFFFFFFu;
 
@@ -100,23 +102,28 @@ inline Split splitInterval(const Sample& a, const Sample& b, const uint32_t stan
 struct Summary {
   bool any = false;          // at least one sample
   bool chargingNow = false;  // the last sample was on a charger
-  bool fromCharge = false;   // sinceT is the end of a charge (else the first sample: no charge recorded)
+  bool fromCharge = false;   // sinceT is the end of a full charge (else the first sample: none recorded)
   uint32_t sinceT = 0;
   uint8_t socSince = 0;
   uint16_t mahSince = 0;
-  uint32_t on = 0, standby = 0, off = 0;  // seconds since sinceT
+  uint32_t on = 0, standby = 0, off = 0;  // seconds since sinceT, charging excluded
+  uint16_t socUsed = 0, mahUsed = 0;      // what the reader drew since sinceT (partial charges in between not counted)
 };
 
-// Totals since the end of the last charge. now/socNow/mahNow: the reading right now (the reader is awake, so the time
-// after the last sample counts as on).
+// Totals since the end of the last full charge (FULL_SOC): one battery cycle, as Android's "since last full charge".
+// A charge going on now does not end the cycle: it is the cycle's own end. Partial charges in between show as
+// charging and are left out of the totals. now: the reader is awake, so the time after the last sample counts as on.
 inline Summary summarize(const Sample* s, const size_t n, const uint32_t now, const uint32_t standbyLimitS) {
   Summary out;
   if (n == 0) return out;
   out.any = true;
   out.chargingNow = s[n - 1].charging;
+  auto charged = [&](const size_t i) { return splitInterval(s[i - 1], s[i], standbyLimitS).charging != 0; };
+  size_t end = n - 1;
+  while (end > 0 && charged(end)) --end;  // the charge going on now
   size_t start = 0;
-  for (size_t i = n - 1; i > 0; --i) {
-    if (splitInterval(s[i - 1], s[i], standbyLimitS).charging != 0) {
+  for (size_t i = end; i > 0; --i) {
+    if (charged(i) && s[i].soc >= FULL_SOC) {
       start = i;
       out.fromCharge = true;
       break;
@@ -130,6 +137,8 @@ inline Summary summarize(const Sample* s, const size_t n, const uint32_t now, co
     out.on += p.on;
     out.standby += p.standby;
     out.off += p.off;
+    if (!p.charging && s[i].soc > s[i + 1].soc) out.socUsed += s[i].soc - s[i + 1].soc;
+    if (!p.charging && s[i].mah > s[i + 1].mah && s[i + 1].mah) out.mahUsed += s[i].mah - s[i + 1].mah;
   }
   if (now > s[n - 1].t && !out.chargingNow) {
     Sample cur = s[n - 1];
