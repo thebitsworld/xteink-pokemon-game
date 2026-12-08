@@ -145,7 +145,12 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     Vòng 1 (lát thật 600 s, 3 giờ, chỉ tới chế độ 5): gốc 52 mA, 1-4 không đổi (51-52), **giữ P5 bật 28 mA**: cắt P5
     lúc chờ (cách của hãng) lại tốn thêm ~24 mA. Vòng 2 ea689a057 (đã flash): gốc giữ P5 bật, lát 60 s; 0 gốc, 1 cắt P5,
     2 cảm ứng ngủ sâu, 3 gia tốc kế tắt, 4 P1.2 thấp, 5 chân BT/I2S/4G thấp, 6 SD thả nổi, 7 ANA_SW thấp, 8 GPIO6/7 thấp,
-    9 giữ radio, 10 gộp 2+3+5-8. Chờ chủ chạy pin >= 2 giờ.
+    9 giữ radio, 10 gộp 2+3+5-8.
+    Vòng 2 (2,2 giờ, 4 vòng): gốc (P5 bật) 28-29 mA, cắt P5 52 mA (lặp lại cả 4 vòng), các chế độ khác 26-29 mA
+    (giữ radio 26, ANA_SW thấp 27, gộp 27): ~28 mA còn lại firmware không chạm tới được. Sửa: 105135480 (nhánh
+    fix/plus-standby-keep-p5, chưa merge) giữ P5 bật khi chờ, cả chờ ngủ sâu; bản thường đã flash lên máy của chủ
+    (hết bản dò, tự tắt theo cài đặt). Chờ chủ xác nhận: chờ qua đêm ~28 mA (~1%/giờ), Power đánh thức, cảm ứng sau khi
+    thức. Tốt thì merge và cùng các sửa pin vào v2.5.3.
 113. (máy) **v2.5.1** (2026-12-06): Plus cập nhật lần này bằng tay (web flasher Cập nhật / thẻ nhớ), rồi kiểm tra
     "Kiểm tra cập nhật" thấy phiên bản đúng (không còn "dev"); tên Inkdex ở màn khởi động, chân trang Settings, trang
     web; "Có gì mới" tự hiện một lần; nút chạm to hơn trên Plus; câu đổi nút 2 dòng trên X3.
