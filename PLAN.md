@@ -15,7 +15,7 @@ Không có lỗi đang mở. (1 - tai nghe Bluetooth không có tiếng - đã s
 
 ## B. Phát hành
 
-2. **Bản phát hành tiếp theo** (sau v2.5.4, 2026-12-08: thêm mốc tự tắt Tắt ngay/5/10/15/20 phút, chưa thử trên máy; v2.5.3: pin Plus khi chờ ~52 -> ~28 mA, tự tắt sau chờ tắt thật, hết thức lạc): chưa có gì mới trên main. Nhóm C vẫn chờ thử trên máy.
+2. **Bản phát hành tiếp theo** (sau v2.5.4, 2026-12-08: thêm mốc tự tắt Tắt ngay/5/10/15/20 phút, chưa thử trên máy; v2.5.3: pin Plus khi chờ ~52 -> ~28 mA, tự tắt sau chờ tắt thật, hết thức lạc): trên main có 116 (lịch sử pin + biểu đồ) và sửa chữ "Không bao giờ" bị cắt ở Thời gian ngủ. Nhóm C vẫn chờ thử trên máy.
 3. **Web flasher**: Plus có Update / Full / Restore / Backup (đã chạy Full và Update trên máy; Restore, Backup only
    chưa thử). Xteink chỉ có Cài đặt + Backup (chưa thử từ trình duyệt); [nhỏ] **thiếu Restore cho Xteink**.
 
@@ -156,6 +156,12 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     "Kiểm tra cập nhật" thấy phiên bản đúng (không còn "dev"); tên Inkdex ở màn khởi động, chân trang Settings, trang
     web; "Có gì mới" tự hiện một lần; nút chạm to hơn trên Plus; câu đổi nút 2 dòng trên X3.
 12. (máy) **Kiểm tra dài hạn**: PSRAM còn nguyên sau hàng trăm lần thức dậy từ chế độ chờ; lỗi SHA khi nối Wi-Fi WPA.
+
+116. (máy) **Lịch sử pin kiểu Android** (2026-12-08, Plus): trang Pin có biểu đồ 24 giờ (mức pin, vạch bật màn hình,
+    vùng sạc, nét chấm khi tắt hẳn) và "Từ lần sạc cuối" (thời gian, % / mAh đã dùng, bật màn hình / chờ / tắt).
+    Ghi `/.crosspoint/battery-history.csv` lúc khởi động, mỗi 5 phút khi thức, trước khi ngủ (`src/platform/
+    PlusBatteryHistory`, phép tính trong `lib/PlusBattery/BatteryHistory.h` + test). Đã xem trên simulator với dữ liệu
+    giả; trên máy cần xem sau một ngày dùng: thời gian chờ / tắt có khớp không (tắt suy ra từ mốc "Chờ trước khi tắt").
 
 ## D. Plus: phần cứng, độ bền
 

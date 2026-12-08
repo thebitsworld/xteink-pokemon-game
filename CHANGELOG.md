@@ -1,5 +1,13 @@
 ## [Unreleased]
 
+### Added
+
+- Metalio Plus: the **Battery** page (Settings → System → Power & battery) shows how long the reader has run **since the last charge** (how much of it with the screen on, in standby and powered off, and how much battery it used) and a chart of the **last 24 hours** like Android's: the charge level, with the times the screen was on and the reader was charging marked under it. Swipe the rows to see the rest. The history is kept on the card in `/.crosspoint/battery-history.csv` (a line every 5 minutes while awake and at each sleep and start-up, about a week); it starts when this version is installed and needs the clock to be set.
+
+### Fixed
+
+- **Time to Sleep: "Never" lost its last letter in Vietnamese** ("Không bao giờ" drawn as "Không bao gi") at the end of the slider.
+
 ## [2.5.4] - 2026-12-08
 
 ### Changed
