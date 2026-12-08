@@ -11,7 +11,8 @@
 
 // Metalio Plus: Settings > System > Device > Battery. What the BQ27220 gauge and the CX25601N charger report (charge
 // level, charging state and input, voltage, current, temperature, health, cycles, time to full/empty), read-only, read
-// again every few seconds while the page is open (src/platform/PlusBattery). Nothing to select: Back leaves.
+// again every few seconds while the page is open (src/platform/PlusBattery). Nothing to select: a swipe (or Up/Down)
+// scrolls the rows, Back leaves.
 // Above the rows, the last 24 hours' charge level with the screen-on and charging times (src/platform/
 // PlusBatteryHistory), and rows for the time since the last charge.
 class PlusBatteryActivity final : public Activity {
@@ -33,6 +34,8 @@ class PlusBatteryActivity final : public Activity {
   UiApp app;
   freeink::ui::ListItem rows[kMaxRows]{};
   int rowCount = 0;
+  freeink::ui::ListNav listNav;  // scrolling only: no row is ever selected
+  int topIndex = 0;
   unsigned long lastReadMs = 0;
 
   char levelValue[12] = {};

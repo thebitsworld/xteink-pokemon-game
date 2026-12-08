@@ -113,6 +113,8 @@ void PlusBatteryActivity::onEnter() {
   loadHistory(r);
   refresh(r);
   lastReadMs = millis();
+  listNav.reset(-1);
+  topIndex = 0;
   applySharedUiTheme(app, uiTarget);
   app.setScreen(&PlusBatteryActivity::listScreen, this);
   requestUpdate();
@@ -284,6 +286,26 @@ void PlusBatteryActivity::loop() {
     finish();
     return;
   }
+  // The rows below the chart do not all fit: a swipe or Up/Down pages them.
+  const auto swipe = mappedInput.wasSwipe();
+  int dir = 0;
+  if (swipe == MappedInputManager::SwipeDir::Up || mappedInput.wasPressed(MappedInputManager::Button::Down) ||
+      mappedInput.wasPressed(MappedInputManager::Button::PageForward)) {
+    dir = 1;
+  } else if (swipe == MappedInputManager::SwipeDir::Down || mappedInput.wasPressed(MappedInputManager::Button::Up) ||
+             mappedInput.wasPressed(MappedInputManager::Button::PageBack)) {
+    dir = -1;
+  }
+  if (dir != 0) {
+    {
+      RenderLock lock(*this);
+      listNav.top = topIndex;
+      listNav.scrollBy(dir * listNav.pageRowsFor(rowCount), rowCount);
+      topIndex = listNav.top;
+    }
+    requestUpdate();
+    return;
+  }
   const unsigned long now = millis();
   if (now - lastReadMs >= kRefreshMs) {
     lastReadMs = now;
@@ -314,19 +336,27 @@ void PlusBatteryActivity::listScreen(UiApp::ScreenType& screen, void* user) {
   props.valueInset = 8;
   props.labelText = screen.theme().bodyText;
   configureUiList(props, screen.theme(), screen.body());
-  props.topIndex = 0;
+  self.listNav.selected = -1;
+  self.listNav.top = self.topIndex;
+  self.listNav.syncToProps(screen.body(), props.rowHeight, props.rowGap, self.rowCount, props);
+  self.topIndex = self.listNav.top;
   screen.list(props);
 }
 
 void PlusBatteryActivity::render(RenderLock&&) {
-  renderer.clearScreen();
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, uiTarget, header, tr(STR_BATTERY), false);
-  } else {
-    GUI.drawHeader(renderer, header, tr(STR_BATTERY));
+  // Subtitled rows are taller than the list's estimate: rebuild until the measured page is stable.
+  for (int pass = 0; pass < 4; ++pass) {
+    renderer.clearScreen();
+    if (mappedInput.hasTouchHardware()) {
+      TouchHeaderBackButton::draw(renderer, uiTarget, header, tr(STR_BATTERY), false);
+    } else {
+      GUI.drawHeader(renderer, header, tr(STR_BATTERY));
+    }
+    renderUiApp(app, uiTarget);
+    topIndex = listNav.top;
+    if (!listNav.consumeRebuildNeeded()) break;
   }
-  renderUiApp(app, uiTarget);
   if (chartBlockHeight()) {
     drawChart(TouchHeaderBackButton::contentTop(renderer, mappedInput) +
               UITheme::getInstance().getMetrics().verticalSpacing);
