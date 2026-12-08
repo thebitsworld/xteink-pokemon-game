@@ -1,14 +1,20 @@
 #pragma once
 
+#include <BatteryHistory.h>
 #include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 
 #include "activities/Activity.h"
 #include "platform/PlusBattery.h"
 
+#include <vector>
+
 // Metalio Plus: Settings > System > Device > Battery. What the BQ27220 gauge and the CX25601N charger report (charge
 // level, charging state and input, voltage, current, temperature, health, cycles, time to full/empty), read-only, read
-// again every few seconds while the page is open (src/platform/PlusBattery). Nothing to select: Back leaves.
+// again every few seconds while the page is open (src/platform/PlusBattery). Nothing to select: a swipe (or Up/Down)
+// scrolls the rows, Back leaves.
+// Above the rows, the last 24 hours' charge level with the screen-on and charging times (src/platform/
+// PlusBatteryHistory), and rows for the time since the last charge.
 class PlusBatteryActivity final : public Activity {
   using UiApp = freeink::ui::FreeInkApp<4, 4>;
 
@@ -20,13 +26,16 @@ class PlusBatteryActivity final : public Activity {
   void render(RenderLock&&) override;
 
  private:
-  static constexpr int kMaxRows = 9;
+  static constexpr int kMaxRows = 11;
+  static constexpr uint32_t kChartSpanS = 24 * 3600;
   static constexpr unsigned long kRefreshMs = 5000;
 
   freeink::ui::GfxRendererTarget uiTarget;
   UiApp app;
   freeink::ui::ListItem rows[kMaxRows]{};
   int rowCount = 0;
+  freeink::ui::ListNav listNav;  // scrolling only: no row is ever selected
+  int topIndex = 0;
   unsigned long lastReadMs = 0;
 
   char levelValue[12] = {};
@@ -40,6 +49,19 @@ class PlusBatteryActivity final : public Activity {
   char cyclesValue[8] = {};
   char timeValue[24] = {};
 
+  // History (read once on entry): the samples of the chart's window and since the last charge, and its rows' texts.
+  std::vector<battery_history::Sample> history;
+  battery_history::Summary summary;
+  uint32_t historyNow = 0;
+  uint32_t standbyLimitS = 0;
+  char sinceValue[24] = {};
+  char sinceSubtitle[48] = {};
+  char onValue[24] = {};
+  char onSubtitle[64] = {};
+
+  void loadHistory(const plus_battery::Reading& r);
+  int chartBlockHeight() const;
+  void drawChart(int top) const;
   // Rebuilds the rows from a reading; true when any text changed.
   bool refresh(const plus_battery::Reading& r);
   static void listScreen(UiApp::ScreenType& screen, void* user);

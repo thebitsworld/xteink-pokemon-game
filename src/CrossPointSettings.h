@@ -685,6 +685,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   static constexpr uint8_t PLUS_STANDBY_OFF_30MIN = 5;
   static constexpr uint8_t PLUS_STANDBY_OFF_COUNT = 9;
   uint8_t plusStandbyPowerOff = PLUS_STANDBY_OFF_DEFAULT;
+  // plusStandbyPowerOff in seconds: 0 = never, PLUS_STANDBY_OFF_NOW_S = immediately (no standby). Test builds with
+  // CROSSINK_PLUS_POWEROFF_TEST use minutes for the short choices.
+  static constexpr uint32_t PLUS_STANDBY_OFF_NOW_S = 0xFFFFFFFFu;
+  uint32_t plusStandbyPowerOffSeconds() const;
   // xteink-pokemon (Metalio Plus): speaker volume in percent (steps of 10), read aloud and the voice assistant.
   uint8_t plusSpeakerVolume = 70;
   // xteink-pokemon (Metalio Plus): what the two side keys do in a book: 0 = turn pages (the side-button settings

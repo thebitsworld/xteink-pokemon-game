@@ -7,6 +7,14 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-08, v2.5.4 released)
 
+- After v2.5.4 (2026-12-08, main, not released): PLAN 116 battery history on the Plus (`src/platform/PlusBatteryHistory`
+  writes `/.crosspoint/battery-history.csv` at boot / every 5 min awake / before sleep; `lib/PlusBattery/BatteryHistory.h`
+  splits intervals into screen on / standby / off / charging, host test BatteryHistoryTest), shown on PlusBatteryActivity
+  (24-hour chart above scrollable rows, "since last charge"). `CrossPointSettings::plusStandbyPowerOffSeconds()` is the
+  one table of the standby choices. Seen only in the Plus simulator (its gauge stub reads charging: patch
+  src/platform/PlusBattery.cpp's sim values locally to see the "since" rows). Also fixed: IntervalSelectionActivity's
+  end labels cut UTF-8 ("Không bao giờ").
+
 - v2.5.4 (2026-12-08): Plus "Standby before power off" Immediately / 5/10/15/20/30 min / 2 h / 8 h / never, saved under
   the new key "plusStandbyOff" (0-8, default 2 = 10 min, owner); the old "plusStandbyPowerOff" 0-3 moves to 5-8 at load.
   Immediately = `HalPowerManager::PLUS_POWER_OFF_NOW`: startDeepSleep skips the standby (keeps it if a reminder is due

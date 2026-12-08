@@ -125,6 +125,7 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #include "platform/PlusClean.h"
 #include "platform/PlusFrontKeys.h"
 #include "platform/PlusHaptics.h"
+#include "platform/PlusBatteryHistory.h"
 #include "platform/PlusGlass.h"
 #if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
 #include "platform/PlusAudio.h"
@@ -1396,6 +1397,9 @@ void enterDeepSleep(bool fromTimeout) {
   // Metalio Plus: the frame on the glass for the standby wake's A3 turn (src/platform/PlusGlass.h). Last before
   // the card goes down; nothing pushes to the panel after the sleep screen.
   plus_glass::saveBeforeSleep();
+#if FREEINK_DEVICE_METALIO_PLUS
+  plus_battery_history::onSleep();  // the battery page's history: the level as the screen goes off
+#endif
   // Flush and stop SDMMC before cutting rails or isolating the bus pads.
 #if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
   // Preserve writes before a potentially hours-long USB hold, then leave the
@@ -1450,18 +1454,8 @@ void enterDeepSleep(bool fromTimeout) {
   wifictl::forgetStayConnected();
 #if FREEINK_DEVICE_METALIO_PLUS
   {
-#if defined(CROSSINK_PLUS_POWEROFF_TEST)
-    static constexpr uint32_t kStandbyPowerOffS[] = {HalPowerManager::PLUS_POWER_OFF_NOW, 60, 2 * 60, 3 * 60, 4 * 60,
-                                                     2 * 60, 2 * 3600, 8 * 3600, 0};  // test builds: minutes
-#else
-    static constexpr uint32_t kStandbyPowerOffS[] = {HalPowerManager::PLUS_POWER_OFF_NOW, 5 * 60, 10 * 60, 15 * 60,
-                                                     20 * 60, 30 * 60, 2 * 3600, 8 * 3600, 0};
-#endif
-    static_assert(sizeof(kStandbyPowerOffS) / sizeof(kStandbyPowerOffS[0]) == CrossPointSettings::PLUS_STANDBY_OFF_COUNT);
-    const uint8_t choice = SETTINGS.plusStandbyPowerOff < CrossPointSettings::PLUS_STANDBY_OFF_COUNT
-                               ? SETTINGS.plusStandbyPowerOff
-                               : CrossPointSettings::PLUS_STANDBY_OFF_DEFAULT;
-    HalPowerManager::setPlusStandbyPowerOffSeconds(kStandbyPowerOffS[choice]);
+    static_assert(CrossPointSettings::PLUS_STANDBY_OFF_NOW_S == HalPowerManager::PLUS_POWER_OFF_NOW);
+    HalPowerManager::setPlusStandbyPowerOffSeconds(SETTINGS.plusStandbyPowerOffSeconds());
 #if CROSSINK_DESK && CROSSINK_REMINDERS
     HalPowerManager::setPlusStandbyAlarmMs(reminderWakeMs);
 #endif
@@ -1826,6 +1820,8 @@ void setup() {
       }
     }
   }
+  // The battery page's history (not on Desk's minute ticks: those stay standby time).
+  if (!HalPowerManager::plusDeskTickWake()) plus_battery_history::onBoot(HalPowerManager::plusStandbyWake());
 #endif
   logBootHeap("storage ready");
   display.startBegin();
@@ -2338,6 +2334,9 @@ void loop() {
 #endif
   if (!frontKeysLocked) plus_front_keys::tick();
   plus_haptics::tick();  // Metalio Plus: a buzz when a touch begins on the panel
+#if FREEINK_DEVICE_METALIO_PLUS
+  plus_battery_history::tick(!activityManager.requiresExclusiveStorageLoop());
+#endif
 #if CROSSINK_DESK && CROSSINK_REMINDERS
   // Reminders and alarms (PLAN 40): one that came due opens its alert over whatever is on screen (not over USB
   // Drive, which owns the card, nor over an alert already showing).

@@ -400,6 +400,18 @@ uint8_t CrossPointSettings::defaultIndexingMethod() {
 #endif
 }
 
+uint32_t CrossPointSettings::plusStandbyPowerOffSeconds() const {
+#if defined(CROSSINK_PLUS_POWEROFF_TEST)
+  static constexpr uint32_t kSeconds[] = {PLUS_STANDBY_OFF_NOW_S, 60, 2 * 60, 3 * 60, 4 * 60,
+                                          2 * 60, 2 * 3600, 8 * 3600, 0};  // test builds: minutes
+#else
+  static constexpr uint32_t kSeconds[] = {PLUS_STANDBY_OFF_NOW_S, 5 * 60, 10 * 60, 15 * 60, 20 * 60,
+                                          30 * 60, 2 * 3600, 8 * 3600, 0};
+#endif
+  static_assert(sizeof(kSeconds) / sizeof(kSeconds[0]) == PLUS_STANDBY_OFF_COUNT);
+  return kSeconds[plusStandbyPowerOff < PLUS_STANDBY_OFF_COUNT ? plusStandbyPowerOff : PLUS_STANDBY_OFF_DEFAULT];
+}
+
 uint8_t CrossPointSettings::sleepTimeoutEnumToMinutes(const uint8_t legacyValue) {
   switch (legacyValue) {
     case SLEEP_1_MIN:
