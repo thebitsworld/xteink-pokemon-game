@@ -827,6 +827,7 @@ void InkHomeActivity::vanQuyenNotice(char* out, const size_t size) const {
     if (written > 0) n = std::min(size - 1, n + static_cast<size_t>(written));
   };
   char part[48];
+  if (a.coDuyen) add(tr(STR_VQ_CARD_CO_DUYEN));
   if (a.hatched > 0) {
     snprintf(part, sizeof(part), tr(STR_VQ_CARD_HATCHED), static_cast<unsigned>(a.hatched));
     add(part);

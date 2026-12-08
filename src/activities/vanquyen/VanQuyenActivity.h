@@ -3,6 +3,7 @@
 #if defined(CROSSINK_ENABLE_VANQUYEN)
 
 #include <VanQuyenBattle.h>
+#include <VanQuyenBiCanh.h>
 #include <VanQuyenGame.h>
 
 #include <string>
@@ -28,7 +29,8 @@ class VanQuyenActivity final : public Activity {
   void render(RenderLock&&) override;
 
  private:
-  enum class Page : uint8_t { Cave, Details, Beasts, Items };
+  enum class Page : uint8_t { Cave, Details, Beasts, Items, BiCanh };
+  static constexpr int PAGE_MAX = 5;
   // Linh thú's lists: the main one, the egg bag, and the actions on one egg
   // grade, incubator or beast. Bảo khố's: the main one, the recipes, the herbs
   // for one recipe, one pill, the pháp bảo bag, one pháp bảo, one slot.
@@ -45,9 +47,10 @@ class VanQuyenActivity final : public Activity {
     PbBag,
     PbMenu,
     PbSlotMenu,
-    Shop,  // Phường thị
+    Shop,        // Phường thị
+    BiCanhMain,  // Bí cảnh: the maps, or the one being explored
   };
-  enum class RowKind : uint8_t { Info, Incubator, Bag, Beast, EggGrade, Action, Open };
+  enum class RowKind : uint8_t { Info, Incubator, Bag, Beast, EggGrade, Action, Open, Explore };
   struct Row {
     std::string title;
     std::string subtitle;
@@ -68,14 +71,18 @@ class VanQuyenActivity final : public Activity {
   // The list Back returns to from `view_`; false at a page's main list.
   bool parentView(BeastView& out) const;
   int drawItemsInfo(int x, int y, int width);
-  bool listPage() const { return (page_ == Page::Beasts || page_ == Page::Items) && message_.empty() && !error_; }
+  bool listPage() const {
+    return (page_ == Page::Beasts || page_ == Page::Items || page_ == Page::BiCanh) && message_.empty() && !error_;
+  }
   // The pages in Left/Right order; returns how many.
-  int pageOrder(Page (&pages)[4]) const;
+  int pageOrder(Page (&pages)[PAGE_MAX]) const;
   const char* pageLabel(Page page) const;
   bool beastsLoop(bool confirm, int tapX, int tapY, bool tapped);
   void renderBeasts();
   // "Trứng nở" message for beasts hatched since the last visit; false when none.
   bool hatchMessage();
+  // Opens the cơ duyên waiting (one a reading day) and says what it gave; false when none.
+  bool coDuyenMessage();
   void stepPage(int direction);
   int drawLines(int fontId, int x, int y, int width, const char* text, int maxLines, bool bold = false);
   // Sections shared by the pages; each returns the height it used.
@@ -100,6 +107,8 @@ class VanQuyenActivity final : public Activity {
 
   // Combat (phase 4b): a yêu thú waiting, or the thiên kiếp boss before a breakthrough.
   void startBattle(bool trial);
+  // The fight is set up in battle_: open the battle screen with `appears` ("%s" = the enemy).
+  void openBattle(const char* appears);
   void battleLoop();
   void endBattle();
   void closeBattle();
@@ -109,6 +118,14 @@ class VanQuyenActivity final : public Activity {
   const char* enemyName() const;
   const char* battleBeastName() const;
   void describeTurn();
+
+  // Bí cảnh (phase 4c): the rows on its page, the map, a step and its news.
+  void buildBiCanhRows();
+  int drawBiCanhInfo(int x, int y, int width);
+  void mapLoop();
+  void mapStep(vanquyen::Direction direction);
+  void mapLog(const std::string& line);
+  void renderMap();
 
   vanquyen::State state_{};
   bool fresh_ = false;
@@ -147,6 +164,15 @@ class VanQuyenActivity final : public Activity {
   bool brokeThrough_ = false;
   std::string battleLog_[2];
   std::string battleResult_;
+  bool biCanhDone_ = false;  // the yêu vương fell: the map closes with the battle
+
+  // Bí cảnh: on the map (the fights there return to it).
+  bool exploring_ = false;
+  std::string mapLog_[2];  // the newest last
+  int mapX_ = 0;           // the grid of the last frame, for taps
+  int mapY_ = 0;
+  int cell_ = 1;
+  bool hatchAfterMessage_ = false;  // the cơ duyên message first, then the hatch one
 };
 
 #endif

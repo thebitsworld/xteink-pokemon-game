@@ -1,5 +1,7 @@
 #pragma once
 
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+
 #include <cstddef>
 #include <cstdint>
 
@@ -35,7 +37,7 @@ uint16_t elementPercent(Element attack, bool attackHasElement, Element defend, b
 // One element feeds the other (tương sinh), either way: hợp kích opens.
 bool elementsAllied(Element a, Element b);
 
-constexpr uint8_t COMBAT_MOVES = 5;  // four công pháp and Quyền cước
+constexpr uint8_t COMBAT_MOVES = 5;        // four công pháp and Quyền cước
 constexpr uint32_t DAMAGE_PER_MILLE = 20;  // damage scale, tuned in VanQuyenPace --battle
 constexpr uint8_t QUYEN_CUOC_POWER = 40;
 constexpr uint8_t BEAST_POWER = 60;
@@ -61,7 +63,9 @@ struct Move {
 // "Liệt Hỏa Quyết" for a book's công pháp, "Quyền cước" for the bare hands.
 void moveName(const Move& move, char* out, size_t outSize);
 
-enum class BattleKind : uint8_t { Encounter, Tribulation };
+// Encounter: a yêu thú that came while reading; BiCanh: one on a bí cảnh
+// tile; YeuVuong: the bí cảnh's lord; Tribulation: the thiên kiếp boss.
+enum class BattleKind : uint8_t { Encounter, Tribulation, BiCanh, YeuVuong };
 enum class Command : uint8_t { HoThe, TroCong, HopKich, ThuPhuc };
 enum class Outcome : uint8_t { Ongoing, Won, Lost, Captured, Fled };
 
@@ -89,8 +93,11 @@ struct TurnLog {
 struct Battle {
   BattleKind kind = BattleKind::Encounter;
   uint8_t encounterSlot = 0;
-  uint8_t enemySpecies = 0;  // Encounter
+  uint8_t enemySpecies = 0;  // Encounter, BiCanh; the element for YeuVuong
   uint8_t enemyGrade = 0;
+  uint8_t tile = 0;           // BiCanh, YeuVuong: the bí cảnh tile fought for
+  uint8_t captureBonus = 0;   // percent more thu phục (Tuyết Hồ)
+  bool guardQuarter = false;  // hộ thể takes a quarter (Ngân Giáp Tê)
   Fighter cultivator;
   Fighter beast;
   Fighter enemy;
@@ -133,6 +140,9 @@ struct BattleReward {
   bool brokeThrough = false;
   bool captured = false;
   bool trialSetBack = false;  // the thiên kiếp was lost: one more trial day
+  uint8_t yeuDan = 0;         // yêu vương
+  uint8_t phapBao = 0;        // 1 + item (yêu vương)
+  bool biCanhDone = false;    // the yêu vương fell: the map is done
 };
 // Writes a finished fight into the state: wounds, the yêu thú leaves the
 // queue, rewards, the contract, the breakthrough or the trial's lost day.
@@ -144,3 +154,5 @@ uint32_t winExp(uint8_t realm);
 uint32_t winLinhThach(uint8_t realm);
 
 }  // namespace vanquyen
+
+#endif

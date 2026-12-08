@@ -1,8 +1,9 @@
 """Write a Vạn Quyển test save for simulator screenshots: a v2 save, which the firmware still
 reads (lib/VanQuyen/VanQuyenGame.cpp), so loading it also checks the migration. With VQ_BEASTS=1
-it writes a v8 save with eggs (two of them new), an incubating egg and four spirit beasts, one just
+it writes a v9 save with eggs (two of them new), an incubating egg and four spirit beasts, one just
 hatched, herbs, pills, three pháp bảo (one equipped, one new), two yêu thú waiting, some
-linh thạch and wounds (VQ_WOUND=<percent> for the cultivator).
+linh thạch and wounds (VQ_WOUND=<percent> for the cultivator), thể lực (VQ_THE_LUC, default 60),
+no bí cảnh started and a cơ duyên waiting with VQ_CO_DUYEN=1 (small) or 2 (big).
 
 Usage: VQ_LK=<linh khí> VQ_REALM=<0-9> VQ_TRIAL=<trial days> [VQ_BEASTS=1] vanquyen_test_save.py <out> <today-local-day>
 """
@@ -31,7 +32,7 @@ for h, t in cong_phap:
     payload += struct.pack("<IB", h, t)
 version = 2
 if os.environ.get('VQ_BEASTS') == '1':
-    version = 8
+    version = 9
     payload += struct.pack("<8H", 320, 0, 0, 0, 0, 0, 0, 0)  # v3: minutes per công pháp
     payload += struct.pack("<IBB", 0, 0, 0)  # v4: no chuyển thế yet
     # v5: rng, egg roll minutes and misses, bag by grade, two incubators, hộ pháp, yêu đan, beasts.
@@ -64,6 +65,9 @@ if os.environ.get('VQ_BEASTS') == '1':
     payload += struct.pack("<105B", 0, 30, 0, 0, *([0] * 101))
     payload += struct.pack("<6B", 10 + 12 + 1, 0, 10 + 5 + 1, 2, 0, 0)  # a Hỏa yêu thú, a Mộc one
     payload += struct.pack("<HIH", 5, 90, 3)
+    # v9: thể lực, no bí cảnh (element + 1, seed, position, tiles stood on), bí cảnh won, cơ duyên.
+    payload += struct.pack("<BBIB6BHB", int(os.environ.get("VQ_THE_LUC", "60")), 0, 0, 0, *([0] * 6), 0,
+                           int(os.environ.get("VQ_CO_DUYEN", "0")))
 head = b"VQS1" + struct.pack("<HH", version, len(payload))
 body = head + payload
 open(out, "wb").write(body + struct.pack("<I", zlib.crc32(body) & 0xFFFFFFFF))

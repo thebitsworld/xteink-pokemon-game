@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "VanQuyenBiCanh.h"
+
 namespace vanquyen {
 
 namespace {
@@ -113,6 +115,12 @@ void setBeast(const State& state, Battle& b) {
   b.beast.hasElement = true;
 }
 
+// Jobs of the contracted beasts that change a fight.
+void setJobs(const State& state, Battle& b) {
+  b.captureBonus = hasJob(state, TUYET_HO) ? TUYET_HO_CAPTURE_PERCENT : 0;
+  b.guardQuarter = hasJob(state, NGAN_GIAP_TE);
+}
+
 void setCultivator(const State& state, Battle& b) {
   b.cultivator.stats = cultivatorStats(state);
   b.cultivator.hp = hpLeft(b.cultivator.stats, state.wound);
@@ -193,6 +201,7 @@ bool startEncounter(const State& state, const uint8_t slot, Battle& out) {
   b.encounterSlot = slot;
   b.enemySpecies = static_cast<uint8_t>(state.encounters[slot].species - 1);
   b.enemyGrade = state.encounters[slot].grade < GRADE_COUNT ? state.encounters[slot].grade : 0;
+  setJobs(state, b);
   setCultivator(state, b);
   setBeast(state, b);
   b.enemy.stats = scaled(realmStats(state.realm, subStage(state)), ENEMY_PERCENT[b.enemyGrade]);
@@ -209,6 +218,7 @@ bool startTribulation(const State& state, Battle& out) {
   if (!canBreakthrough(state) || !cultivatorCanFight(state)) return false;
   Battle b;
   b.kind = BattleKind::Tribulation;
+  setJobs(state, b);
   setCultivator(state, b);
   setBeast(state, b);
   b.enemy.stats = scaled(realmStats(static_cast<uint8_t>(state.realm + 1), 0), BOSS_PERCENT);
@@ -216,6 +226,50 @@ bool startTribulation(const State& state, Battle& out) {
   b.enemy.hasElement = false;
   loadMoves(state, b);
   b.rng = (state.rng ^ (state.lifetimeMinutes * 2246822519U) ^ state.trialDays) | 1U;
+  out = b;
+  return true;
+}
+
+bool startBiCanhFight(const State& state, const uint8_t tile, Battle& out) {
+  if (!inBiCanh(state) || tile >= BI_CANH_TILES || tileVisited(state, tile) ||
+      biCanhTile(state, tile) != Tile::YeuThu || !cultivatorCanFight(state)) {
+    return false;
+  }
+  Battle b;
+  b.kind = BattleKind::BiCanh;
+  b.tile = tile;
+  Grade grade = Grade::Pham;
+  tileYeuThu(state, tile, b.enemySpecies, grade);
+  b.enemyGrade = static_cast<uint8_t>(grade);
+  setJobs(state, b);
+  setCultivator(state, b);
+  setBeast(state, b);
+  b.enemy.stats = scaled(realmStats(state.realm, subStage(state)), ENEMY_PERCENT[b.enemyGrade]);
+  b.enemy.hp = b.enemy.stats.hp;
+  b.enemy.element = speciesElement(b.enemySpecies);
+  b.enemy.hasElement = true;
+  loadMoves(state, b);
+  b.rng = (state.rng ^ (state.lifetimeMinutes * 2654435761U) ^ (tile * 40503U)) | 1U;
+  out = b;
+  return true;
+}
+
+bool startYeuVuong(const State& state, Battle& out) {
+  if (!inBiCanh(state) || !cultivatorCanFight(state)) return false;
+  Battle b;
+  b.kind = BattleKind::YeuVuong;
+  b.tile = BI_CANH_TILES - 1;
+  b.enemySpecies = static_cast<uint8_t>(biCanhElement(state));
+  setJobs(state, b);
+  setCultivator(state, b);
+  setBeast(state, b);
+  const uint8_t next = state.realm < LAST_REALM ? static_cast<uint8_t>(state.realm + 1) : LAST_REALM;
+  b.enemy.stats = scaled(realmStats(next, 0), YEU_VUONG_PERCENT);
+  b.enemy.hp = b.enemy.stats.hp;
+  b.enemy.element = biCanhElement(state);
+  b.enemy.hasElement = true;
+  loadMoves(state, b);
+  b.rng = (state.rng ^ (state.lifetimeMinutes * 2246822519U) ^ state.biCanhSeed) | 1U;
   out = b;
   return true;
 }
@@ -229,12 +283,13 @@ bool hopKichReady(const Battle& battle, const uint8_t move) {
 }
 
 uint8_t captureChance(const Battle& battle) {
-  const int chance = CAPTURE_BASE_PERCENT - CAPTURE_GRADE_PENALTY * battle.enemyGrade;
+  const int chance = CAPTURE_BASE_PERCENT + battle.captureBonus - CAPTURE_GRADE_PENALTY * battle.enemyGrade;
   return static_cast<uint8_t>(std::max(5, chance));
 }
 
 bool captureAllowed(const State& state, const Battle& battle) {
-  return battle.kind == BattleKind::Encounter && battle.outcome == Outcome::Ongoing && roomForBeast(state) &&
+  return (battle.kind == BattleKind::Encounter || battle.kind == BattleKind::BiCanh) &&
+         battle.outcome == Outcome::Ongoing && roomForBeast(state) &&
          battle.enemy.hp * 100U <= static_cast<uint64_t>(battle.enemy.stats.hp) * CAPTURE_BELOW_PERCENT;
 }
 
@@ -269,12 +324,13 @@ void playTurn(Battle& b, const State& state, uint8_t move, Command command) {
     if (b.enemy.hp == 0) b.outcome = Outcome::Won;
   };
   const auto enemyActs = [&]() {
-    const uint8_t power = b.kind == BattleKind::Tribulation ? BOSS_POWER : ENEMY_POWER;
+    const bool boss = b.kind == BattleKind::Tribulation || b.kind == BattleKind::YeuVuong;
+    const uint8_t power = boss ? BOSS_POWER : ENEMY_POWER;
     const bool guard = command == Command::HoThe && beastAlive(b);
     const bool atBeast = guard || (beastAlive(b) && rand32(b) % 100U < ENEMY_HITS_BEAST_PERCENT);
     Fighter& target = atBeast ? b.beast : b.cultivator;
     uint32_t d = damage(b, power, b.enemy, b.enemy.element, b.enemy.hasElement, target);
-    if (guard) d = std::max<uint32_t>(1, d / 2);
+    if (guard) d = std::max<uint32_t>(1, b.guardQuarter ? d / 4 : d / 2);
     b.log.enemyDamage = d;
     b.log.enemyHitBeast = atBeast;
     b.log.blocked = guard;
@@ -312,8 +368,8 @@ bool finishBattle(State& state, const Battle& b, BattleReward& reward) {
     beast.wound = woundOf(b.beast);
     if (b.beast.hp == 0) beast.flags |= BEAST_FAINTED;
   }
-  if (b.kind == BattleKind::Encounter) {
-    if (b.outcome == Outcome::Won) {
+  if (b.kind == BattleKind::Encounter || b.kind == BattleKind::BiCanh || b.kind == BattleKind::YeuVuong) {
+    if (b.outcome == Outcome::Won && b.kind != BattleKind::YeuVuong) {
       reward.linhThach = winLinhThach(state.realm);
       state.linhThach += reward.linhThach;
       if (state.battlesWon < 0xFFFFU) ++state.battlesWon;
@@ -321,10 +377,21 @@ bool finishBattle(State& state, const Battle& b, BattleReward& reward) {
         reward.beastExp = winExp(state.realm);
         reward.beastLevels = giveBeastExp(state.beasts[b.beastIndex], reward.beastExp);
       }
+    } else if (b.outcome == Outcome::Won) {
+      // The yêu vương: the beast's exp, the rest in biCanhAfterBattle.
+      if (state.battlesWon < 0xFFFFU) ++state.battlesWon;
+      if (b.hasBeast && b.beastIndex < state.beastCount) {
+        reward.beastExp = winExp(state.realm) * 3U;
+        reward.beastLevels = giveBeastExp(state.beasts[b.beastIndex], reward.beastExp);
+      }
     } else if (b.outcome == Outcome::Captured) {
       reward.captured = addBeast(state, b.enemySpecies, static_cast<Grade>(b.enemyGrade));
     }
-    removeEncounter(state, b.encounterSlot);  // won, lost, fled or contracted: it is gone
+    if (b.kind == BattleKind::Encounter) {
+      removeEncounter(state, b.encounterSlot);  // won, lost, fled or contracted: it is gone
+    } else {
+      biCanhAfterBattle(state, b, reward);
+    }
     return true;
   }
   if (b.outcome == Outcome::Won) {

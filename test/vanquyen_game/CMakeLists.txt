@@ -2,6 +2,7 @@ add_executable(VanQuyenGameTest
   VanQuyenGameTest.cpp
   ${REPO_ROOT}/lib/VanQuyen/VanQuyenGame.cpp
   ${REPO_ROOT}/lib/VanQuyen/VanQuyenBattle.cpp
+  ${REPO_ROOT}/lib/VanQuyen/VanQuyenBiCanh.cpp
 )
 
 target_include_directories(VanQuyenGameTest PRIVATE ${REPO_ROOT}/lib/VanQuyen)
@@ -19,6 +20,7 @@ add_executable(VanQuyenPace
   VanQuyenPace.cpp
   ${REPO_ROOT}/lib/VanQuyen/VanQuyenGame.cpp
   ${REPO_ROOT}/lib/VanQuyen/VanQuyenBattle.cpp
+  ${REPO_ROOT}/lib/VanQuyen/VanQuyenBiCanh.cpp
   ${REPO_ROOT}/lib/Desk/Lunar.cpp
 )
 target_include_directories(VanQuyenPace PRIVATE ${REPO_ROOT}/lib/VanQuyen ${REPO_ROOT}/lib/Desk)

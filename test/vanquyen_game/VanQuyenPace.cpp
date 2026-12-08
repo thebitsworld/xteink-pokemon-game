@@ -6,6 +6,7 @@
 
 #include <Lunar.h>
 #include <VanQuyenBattle.h>
+#include <VanQuyenBiCanh.h>
 #include <VanQuyenGame.h>
 
 #include <cstdio>
@@ -239,15 +240,41 @@ struct BossTally {
   bool measured = false;
 };
 
+// The yêu vương's odds at full health, averaged over the five maps.
+uint32_t yeuVuongOdds(const State& s, uint32_t fights) {
+  State fresh = s;
+  fresh.wound = 0;
+  for (uint8_t k = 0; k < fresh.beastCount; ++k) {
+    fresh.beasts[k].wound = 0;
+    fresh.beasts[k].flags &= static_cast<uint8_t>(~BEAST_FAINTED);
+  }
+  uint32_t wins = 0;
+  for (uint32_t k = 0; k < fights; ++k) {
+    fresh.biCanh = static_cast<uint8_t>(1 + k % ELEMENT_COUNT);
+    Battle b;
+    if (!startYeuVuong(fresh, b)) return 0;
+    b.rng = 0x2468ACEU + k * 6151U;
+    uint16_t turns;
+    if (autoBattle(b, fresh, turns) == Outcome::Won) ++wins;
+  }
+  return wins * 100U / fights;
+}
+
 void battleRun(const Profile& p) {
   constexpr uint32_t MC = 200;
   State s{};
   Reader reader;
   BossTally tally[REALM_COUNT] = {};
+  uint32_t yvStart[REALM_COUNT] = {}, yvEnd[REALM_COUNT] = {};
+  uint8_t lastRealm = 0;
   uint32_t encounters = 0, won = 0, lost = 0, fled = 0, captured = 0;
   for (uint32_t i = 0; i < MAX_DAYS && s.realm < LAST_REALM; ++i) {
     const uint32_t day = START_DAY + i;
     if (!(p.skipSunday && day % 7 == 3)) reader.readDay(s, day, p.minutesPerDay, p.bookMinutes);
+    if (s.realm != lastRealm) {
+      lastRealm = s.realm;
+      yvStart[s.realm] = yeuVuongOdds(s, MC);
+    }
     // Fight the yêu thú while healthy.
     while (encounterCount(s) > 0 && s.wound <= 30) {
       Battle b;
@@ -267,6 +294,7 @@ void battleRun(const Profile& p) {
       BossTally& t = tally[into];
       if (!t.measured) {
         t.measured = true;
+        yvEnd[s.realm] = yeuVuongOdds(s, MC);
         // The odds at full health, with and without the beast.
         State fresh = s;
         fresh.wound = 0;
@@ -314,6 +342,11 @@ void battleRun(const Profile& p) {
     const uint32_t w = t.mcWins > 0 ? t.mcWins : 1;
     std::printf("| %-10s | %5u | %5u | %9u%% | %7u%% | %5.1f | %6u%% |\n", realmName(r), t.day, t.tries,
                 t.mcWins * 100U / MC, t.mcNoBeastWins * 100U / MC, static_cast<double>(t.mcTurns) / w, t.mcHpLeft / w);
+  }
+  std::printf("\nYêu vương (%u%% of the next realm), win%% at full health:\n\n", YEU_VUONG_PERCENT);
+  std::printf("| Realm      | entering | ready to break |\n");
+  for (uint8_t r = 1; r < LAST_REALM; ++r) {
+    std::printf("| %-10s | %7u%% | %13u%% |\n", realmName(r), yvStart[r], yvEnd[r]);
   }
   std::printf("\nYêu thú: %u fights, %u won, %u lost, %u fled, %u contracted; linh thạch %u, beasts %u\n\n", encounters,
               won, lost, fled, captured, s.linhThach, s.beastCount);

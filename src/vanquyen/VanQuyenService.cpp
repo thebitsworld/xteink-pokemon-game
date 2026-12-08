@@ -182,6 +182,31 @@ bool VanQuyenService::finishBattle(const Battle& battle, BattleReward& reward, S
   return true;
 }
 
+bool VanQuyenService::stepBiCanh(const Direction direction, StepOutcome& outcome, State& out) {
+  if (!ensureLoaded()) return false;
+  std::unique_ptr<State> next = newState(state_);
+  if (!next) return false;
+  outcome = vanquyen::stepBiCanh(*next, direction);
+  if (outcome.result == StepResult::Blocked || outcome.result == StepResult::NoTheLuc) {
+    out = state_;
+    return true;
+  }
+  if (!save(*next)) return false;
+  state_ = *next;
+  out = state_;
+  return true;
+}
+
+bool VanQuyenService::claimCoDuyen(CoDuyenReward& reward, State& out) {
+  if (!ensureLoaded()) return false;
+  std::unique_ptr<State> next = newState(state_);
+  if (!next || !vanquyen::claimCoDuyen(*next, reward) || !save(*next)) return false;
+  LOG_INF("VanQuyen", "Co duyen %u (big %u)", static_cast<unsigned>(reward.kind), static_cast<unsigned>(reward.big));
+  state_ = *next;
+  out = state_;
+  return true;
+}
+
 bool VanQuyenService::chuyenThe(State& out) {
   if (!ensureLoaded()) return false;
   std::unique_ptr<State> next = newState(state_);
@@ -273,6 +298,12 @@ bool VanQuyenService::beastAction(const BeastAction action, const uint8_t arg, S
       break;
     case BeastAction::BuyEgg:
       ok = buyEgg(s);
+      break;
+    case BeastAction::EnterBiCanh:
+      ok = enterBiCanh(s, static_cast<Element>(arg % ELEMENT_COUNT));
+      break;
+    case BeastAction::AbandonBiCanh:
+      ok = abandonBiCanh(s);
       break;
   }
   if (!ok || !save(s)) return false;

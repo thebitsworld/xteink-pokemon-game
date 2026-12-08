@@ -1,4 +1,5 @@
 #include <VanQuyenBattle.h>
+#include <VanQuyenBiCanh.h>
 #include <VanQuyenGame.h>
 #include <gtest/gtest.h>
 
@@ -586,14 +587,14 @@ TEST(VanQuyenBeasts, FuseThreeAndRefineOne) {
 }
 
 TEST(VanQuyenBeasts, HoPhapDrawsTwentyPercentDoubleForItsElement) {
-  State s = withBeast(static_cast<uint8_t>(Element::Thuy), Grade::Than);
+  State s = withBeast(static_cast<uint8_t>(Element::Hoa), Grade::Than);
   s.eggMisses = 0;
   s.rng = 1;
   CreditEvents events{};
   const uint32_t other = creditMinutes(s, 10, Element::Kim, 0, 100, &events);
   EXPECT_EQ(events.hoPhapLinhKhi, 44U);  // 220 × 20%
   EXPECT_EQ(other, 176U);
-  const uint32_t same = creditMinutes(s, 10, Element::Thuy, 0, 100, &events);
+  const uint32_t same = creditMinutes(s, 10, Element::Hoa, 0, 100, &events);
   EXPECT_EQ(events.hoPhapLinhKhi, 88U);  // 220 × 40%
   EXPECT_EQ(same, 132U);
   EXPECT_EQ(s.linhKhi, 308U);
@@ -1307,6 +1308,299 @@ TEST(VanQuyenCombat, SaveV8KeepsCombatAndV7StillLoads) {
 
   // A wound over 100 or an unknown species is damage.
   s.wound = 101;
+  encodeState(s, bytes);
+  EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
+}
+
+// --- Bí cảnh, nghề, cơ duyên (phase 4c) ---
+
+namespace {
+
+// A Trúc Cơ cultivator with a contracted beast of each species given.
+State withJobs(std::initializer_list<uint8_t> species) {
+  State s{};
+  s.realm = 5;  // enough contract slots
+  s.rng = 777;
+  for (const uint8_t sp : species) {
+    EXPECT_TRUE(addBeast(s, sp, Grade::Pham));
+    Beast& b = s.beasts[s.beastCount - 1];
+    if ((b.flags & BEAST_CONTRACTED) == 0) EXPECT_TRUE(contractBeast(s, static_cast<uint8_t>(s.beastCount - 1)));
+  }
+  return s;
+}
+
+int findTile(const State& s, const Tile tile) {
+  for (uint8_t i = 1; i < BI_CANH_TILES; ++i) {
+    if (biCanhTile(s, i) == tile) return i;
+  }
+  return -1;
+}
+
+// Puts the cultivator next to `tile` (left of it, or above when in the first column).
+Direction standNextTo(State& s, const uint8_t tile) {
+  const bool firstColumn = tile % BI_CANH_COLS == 0;
+  const uint8_t from = static_cast<uint8_t>(firstColumn ? tile - BI_CANH_COLS : tile - 1);
+  s.biCanhPos = from;
+  s.biCanhVisited[from / 8] |= static_cast<uint8_t>(1U << (from % 8));
+  return firstColumn ? Direction::Down : Direction::Right;
+}
+
+}  // namespace
+
+TEST(VanQuyenJobs, LinhTuyenThuPhuThanhLocHoaKyLanThachVien) {
+  State plain{};
+  CreditEvents events{};
+  const uint32_t base = creditMinutes(plain, 10, Element::Kim, 0, 100, &events);
+  State s = withJobs({BANG_GIAO});
+  s.hoPhap = 0;
+  const uint32_t more = creditMinutes(s, 10, Element::Kim, 0, 100, &events);
+  EXPECT_EQ(events.linhTuyenLinhKhi, base * LINH_TUYEN_PERCENT / 100);
+  EXPECT_EQ(more, base + events.linhTuyenLinhKhi);
+
+  State q = withJobs({HUYEN_QUY});
+  creditMinutes(q, 25, Element::Hoa, 20000, 100, &events);
+  EXPECT_TRUE(events.readingDay);
+  EXPECT_EQ(q.herbs[static_cast<int>(Element::Hoa)], 1);
+
+  State l = withJobs({THANH_LOC});
+  l.wound = 50;
+  heal(l, 10);
+  EXPECT_EQ(l.wound, 20);
+  EXPECT_EQ(forgeMinutes(l), FORGE_MINUTES);
+  EXPECT_EQ(forgeMinutes(withJobs({HOA_KY_LAN})), HOA_KY_LAN_FORGE_MINUTES);
+  EXPECT_EQ(theLucMax(l), THE_LUC_MAX);
+  EXPECT_EQ(theLucMax(withJobs({THACH_VIEN})), THE_LUC_MAX + THE_LUC_THACH_VIEN);
+  // A beast in the Linh Thú Viên has no job.
+  State v{};
+  ASSERT_TRUE(addBeast(v, BANG_GIAO, Grade::Pham));
+  EXPECT_TRUE(hasJob(v, BANG_GIAO));
+  v.beasts[0].flags &= static_cast<uint8_t>(~BEAST_CONTRACTED);
+  EXPECT_FALSE(hasJob(v, BANG_GIAO));
+}
+
+TEST(VanQuyenJobs, TuyetHoAndNganGiapTeInAFight) {
+  State s = withJobs({TUYET_HO, NGAN_GIAP_TE});
+  s.encounters[0] = Encounter{YEU_THU_FIRST + 1, 0};
+  Battle b;
+  ASSERT_TRUE(startEncounter(s, 0, b));
+  EXPECT_EQ(captureChance(b), CAPTURE_BASE_PERCENT + TUYET_HO_CAPTURE_PERCENT);
+  EXPECT_TRUE(b.guardQuarter);
+}
+
+TEST(VanQuyenCoDuyen, EachReadingDayAndABigOneEverySeventh) {
+  State s{};
+  s.rng = 99;
+  constexpr uint32_t MONDAY = 20454;
+  for (uint32_t d = 0; d < 6; ++d) {
+    creditMinutes(s, 25, Element::Kim, MONDAY + d);
+    EXPECT_EQ(s.coDuyen, CO_DUYEN_SMALL);
+    EXPECT_TRUE(attention(s).coDuyen);
+    CoDuyenReward r;
+    ASSERT_TRUE(claimCoDuyen(s, r));
+    EXPECT_FALSE(r.big);
+    EXPECT_FALSE(claimCoDuyen(s, r));
+  }
+  CreditEvents events{};
+  creditMinutes(s, 25, Element::Kim, MONDAY + 6, 100, &events);
+  EXPECT_TRUE(events.coDuyen);
+  EXPECT_EQ(s.streak, 7);
+  EXPECT_EQ(s.coDuyen, CO_DUYEN_BIG);
+  // Only once a day, and a waiting big one is not lowered.
+  creditMinutes(s, 25, Element::Kim, MONDAY + 6);
+  EXPECT_EQ(s.coDuyen, CO_DUYEN_BIG);
+  CoDuyenReward r;
+  ASSERT_TRUE(claimCoDuyen(s, r));
+  EXPECT_TRUE(r.big);
+}
+
+TEST(VanQuyenCoDuyen, RewardsComeInTheirShares) {
+  State s{};
+  s.rng = 4242;
+  s.realm = 2;
+  int kinds[4] = {};
+  for (int i = 0; i < 400; ++i) {
+    s.coDuyen = CO_DUYEN_SMALL;
+    CoDuyenReward r;
+    ASSERT_TRUE(claimCoDuyen(s, r));
+    ++kinds[static_cast<int>(r.kind)];
+    s.herbs[0] = s.herbs[1] = s.herbs[2] = s.herbs[3] = s.herbs[4] = 0;
+    for (uint8_t& n : s.eggBag) n = 0;
+    for (uint8_t& n : s.phapBao) n = 0;
+  }
+  EXPECT_NEAR(kinds[0], 200, 40);
+  EXPECT_NEAR(kinds[1], 80, 30);
+  EXPECT_NEAR(kinds[2], 60, 25);
+  EXPECT_NEAR(kinds[3], 60, 25);
+  EXPECT_GT(s.linhThach, 0u);
+}
+
+TEST(VanQuyenBiCanh, OpensAtTrucCoWithAFixedLayout) {
+  State s{};
+  s.rng = 5;
+  EXPECT_FALSE(enterBiCanh(s, Element::Kim));
+  s.realm = BI_CANH_MIN_REALM;
+  ASSERT_TRUE(enterBiCanh(s, Element::Thuy));
+  EXPECT_FALSE(enterBiCanh(s, Element::Kim));  // one at a time
+  EXPECT_EQ(biCanhElement(s), Element::Thuy);
+  int counts[7] = {};
+  for (uint8_t i = 0; i < BI_CANH_TILES; ++i) ++counts[static_cast<int>(biCanhTile(s, i))];
+  EXPECT_EQ(counts[static_cast<int>(Tile::Start)], 1);
+  EXPECT_EQ(counts[static_cast<int>(Tile::Boss)], 1);
+  EXPECT_EQ(counts[static_cast<int>(Tile::YeuThu)], BI_CANH_YEU_THU_TILES);
+  EXPECT_EQ(counts[static_cast<int>(Tile::Herb)], BI_CANH_HERB_TILES);
+  EXPECT_EQ(counts[static_cast<int>(Tile::Chest)], BI_CANH_CHEST_TILES);
+  EXPECT_EQ(counts[static_cast<int>(Tile::Spring)], BI_CANH_SPRING_TILES);
+  EXPECT_EQ(biCanhTile(s, 0), Tile::Start);
+  EXPECT_EQ(biCanhTile(s, BI_CANH_TILES - 1), Tile::Boss);
+  // The fog: the start, its neighbours and the yêu vương's gate.
+  EXPECT_TRUE(tileVisible(s, 0));
+  EXPECT_TRUE(tileVisible(s, 1));
+  EXPECT_TRUE(tileVisible(s, BI_CANH_COLS));
+  EXPECT_FALSE(tileVisible(s, 2 * BI_CANH_COLS + 2));
+  EXPECT_TRUE(tileVisible(s, BI_CANH_TILES - 1));
+  // The same seed gives the same map; a yêu thú tile keeps its beast.
+  uint8_t sp1 = 0, sp2 = 0;
+  Grade g1, g2;
+  const int yt = findTile(s, Tile::YeuThu);
+  tileYeuThu(s, static_cast<uint8_t>(yt), sp1, g1);
+  tileYeuThu(s, static_cast<uint8_t>(yt), sp2, g2);
+  EXPECT_EQ(sp1, sp2);
+  EXPECT_EQ(speciesElement(sp1), Element::Thuy);
+  EXPECT_TRUE(abandonBiCanh(s));
+  EXPECT_FALSE(inBiCanh(s));
+}
+
+TEST(VanQuyenBiCanh, StepsCostTheLucAndTilesGiveOnce) {
+  State s = withJobs({});
+  ASSERT_TRUE(enterBiCanh(s, Element::Moc));
+  s.theLuc = 10;
+  EXPECT_EQ(stepBiCanh(s, Direction::Up).result, StepResult::Blocked);
+  EXPECT_EQ(s.theLuc, 10);
+  const int herb = findTile(s, Tile::Herb);
+  ASSERT_GE(herb, 0);
+  const Direction d = standNextTo(s, static_cast<uint8_t>(herb));
+  const StepOutcome o = stepBiCanh(s, d);
+  ASSERT_EQ(o.result, StepResult::Moved);
+  EXPECT_TRUE(o.firstVisit);
+  EXPECT_GE(o.herbs, 1);
+  EXPECT_EQ(s.herbs[static_cast<int>(Element::Moc)], o.herbs);
+  EXPECT_EQ(s.theLuc, 10 - BI_CANH_STEP_COST);
+  EXPECT_EQ(s.biCanhPos, herb);
+  EXPECT_TRUE(tileVisited(s, static_cast<uint8_t>(herb)));
+  s.theLuc = 1;
+  const StepOutcome tired = stepBiCanh(s, Direction::Up);
+  if (herb >= BI_CANH_COLS) EXPECT_EQ(tired.result, StepResult::NoTheLuc);
+  // Phong Lang: a step costs 1.
+  State p = withJobs({PHONG_LANG});
+  EXPECT_EQ(stepCost(p), 1);
+}
+
+TEST(VanQuyenBiCanh, ChestsShowWithKimThuAndSpringsHeal) {
+  State s = withJobs({KIM_THU});
+  ASSERT_TRUE(enterBiCanh(s, Element::Kim));
+  const int chest = findTile(s, Tile::Chest);
+  ASSERT_GE(chest, 0);
+  EXPECT_TRUE(tileVisible(s, static_cast<uint8_t>(chest)));
+  s.theLuc = 50;
+  State spring = s;  // a copy: standing next to one tile can visit the other
+  const StepOutcome o = stepBiCanh(s, standNextTo(s, static_cast<uint8_t>(chest)));
+  ASSERT_EQ(o.result, StepResult::Moved);
+  EXPECT_TRUE(o.linhThach > 0 || o.phapBao > 0 || o.egg > 0);
+
+  const int at = findTile(spring, Tile::Spring);
+  ASSERT_GE(at, 0);
+  spring.wound = 50;
+  spring.beasts[0].wound = 100;
+  spring.beasts[0].flags |= BEAST_FAINTED;
+  const StepOutcome h = stepBiCanh(spring, standNextTo(spring, static_cast<uint8_t>(at)));
+  ASSERT_EQ(h.result, StepResult::Moved);
+  EXPECT_TRUE(h.healed);
+  EXPECT_EQ(spring.wound, 20);
+  EXPECT_EQ(spring.beasts[0].wound, 70);
+}
+
+TEST(VanQuyenBiCanh, AYeuThuTileIsFoughtForAndTheYeuVuongClosesTheMap) {
+  State s = withJobs({KIM_THU});
+  ASSERT_TRUE(enterBiCanh(s, Element::Hoa));
+  s.theLuc = 50;
+  const int yt = findTile(s, Tile::YeuThu);
+  const Direction d = standNextTo(s, static_cast<uint8_t>(yt));
+  const uint8_t from = s.biCanhPos;
+  const StepOutcome o = stepBiCanh(s, d);
+  ASSERT_EQ(o.result, StepResult::Fight);
+  EXPECT_EQ(s.biCanhPos, from);  // the fight decides
+  Battle b;
+  ASSERT_TRUE(startBiCanhFight(s, o.target, b));
+  EXPECT_EQ(b.kind, BattleKind::BiCanh);
+  flee(b);
+  BattleReward reward;
+  ASSERT_TRUE(finishBattle(s, b, reward));
+  EXPECT_EQ(s.biCanhPos, from);
+  EXPECT_FALSE(tileVisited(s, o.target));
+  ASSERT_TRUE(startBiCanhFight(s, o.target, b));
+  b.enemy.hp = 1;
+  b.cultivator.hp = b.cultivator.stats.hp;
+  for (int i = 0; i < 3 && b.outcome == Outcome::Ongoing; ++i) playTurn(b, s, 0, Command::TroCong);
+  ASSERT_EQ(b.outcome, Outcome::Won);
+  ASSERT_TRUE(finishBattle(s, b, reward));
+  EXPECT_EQ(s.biCanhPos, o.target);
+  EXPECT_TRUE(tileVisited(s, o.target));
+  EXPECT_GT(reward.linhThach, 0u);
+
+  // The yêu vương.
+  const StepOutcome gate = stepBiCanh(s, standNextTo(s, BI_CANH_TILES - 1));
+  ASSERT_EQ(gate.result, StepResult::Boss);
+  ASSERT_TRUE(startYeuVuong(s, b));
+  EXPECT_EQ(b.kind, BattleKind::YeuVuong);
+  EXPECT_EQ(b.enemy.element, Element::Hoa);
+  EXPECT_EQ(b.enemy.stats.hp, realmStats(s.realm + 1, 0).hp * YEU_VUONG_PERCENT / 100);
+  EXPECT_FALSE(captureAllowed(s, b));
+  const uint32_t stones = s.linhThach;
+  const uint16_t dan = s.yeuDan;
+  b.enemy.hp = 1;
+  for (int i = 0; i < 3 && b.outcome == Outcome::Ongoing; ++i) playTurn(b, s, 0, Command::TroCong);
+  ASSERT_EQ(b.outcome, Outcome::Won);
+  ASSERT_TRUE(finishBattle(s, b, reward));
+  EXPECT_TRUE(reward.biCanhDone);
+  EXPECT_EQ(s.linhThach, stones + YEU_VUONG_LINH_THACH);
+  EXPECT_EQ(s.yeuDan, dan + YEU_VUONG_YEU_DAN);
+  ASSERT_NE(reward.phapBao, 0);
+  EXPECT_EQ(phapBaoElement(reward.phapBao - 1), Element::Hoa);
+  EXPECT_EQ(phapBaoGrade(reward.phapBao - 1), YEU_VUONG_PHAP_BAO_GRADE);
+  EXPECT_EQ(s.biCanhWins, 1);
+  EXPECT_FALSE(inBiCanh(s));
+}
+
+TEST(VanQuyenBiCanh, SaveV9KeepsItAndV8StillLoads) {
+  State s = withJobs({KIM_THU});
+  ASSERT_TRUE(enterBiCanh(s, Element::Tho));
+  s.theLuc = 77;
+  s.biCanhPos = 13;
+  s.biCanhVisited[1] = 0xA5;
+  s.biCanhWins = 4;
+  s.coDuyen = CO_DUYEN_BIG;
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.theLuc, 77);
+  EXPECT_EQ(back.biCanh, s.biCanh);
+  EXPECT_EQ(back.biCanhSeed, s.biCanhSeed);
+  EXPECT_EQ(back.biCanhPos, 13);
+  EXPECT_EQ(back.biCanhVisited[1], 0xA5);
+  EXPECT_EQ(back.biCanhWins, 4);
+  EXPECT_EQ(back.coDuyen, CO_DUYEN_BIG);
+
+  uint8_t v8[SAVE_V8_BYTES];
+  std::memcpy(v8, bytes, SAVE_V8_BYTES - 4);
+  rewriteVersion(v8, SAVE_V8_BYTES, 8, SAVE_PAYLOAD_V8_BYTES);
+  State old{};
+  ASSERT_TRUE(decodeState(v8, sizeof(v8), old));
+  EXPECT_EQ(old.theLuc, THE_LUC_MAX);
+  EXPECT_EQ(old.biCanh, 0);
+  EXPECT_EQ(old.coDuyen, CO_DUYEN_NONE);
+
+  s.biCanhPos = BI_CANH_TILES;
   encodeState(s, bytes);
   EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
 }

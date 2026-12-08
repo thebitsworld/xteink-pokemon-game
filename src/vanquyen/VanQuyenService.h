@@ -8,6 +8,7 @@
 
 #include <PokemonTracker.h>
 #include <VanQuyenBattle.h>
+#include <VanQuyenBiCanh.h>
 #include <VanQuyenGame.h>
 
 #include <string>
@@ -19,7 +20,7 @@ enum class LoadStatus : uint8_t { Ok, Fresh, Error };
 // Player actions (lib/VanQuyen); `arg` is a Grade for the egg actions, an
 // incubator slot for TakeEggBack, a beast index for the beast actions and
 // UseLinhThuDan, craftArg() for CraftPill, a Pill for UsePill, a pháp bảo item
-// for Equip and Fuse, a pháp bảo slot for Unequip.
+// for Equip and Fuse, a pháp bảo slot for Unequip, an Element for EnterBiCanh.
 enum class BeastAction : uint8_t {
   PlaceEgg,
   TakeEggBack,
@@ -39,6 +40,8 @@ enum class BeastAction : uint8_t {
   FusePhapBao,
   BuyYeuDan,  // Phường thị (arg unused)
   BuyEgg,
+  EnterBiCanh,
+  AbandonBiCanh,
 };
 
 // CraftPill's arg: the pill and the element of its herbs.
@@ -85,6 +88,11 @@ class VanQuyenService {
   // rewards, a contracted beast, the breakthrough or the trial set back.
   // The battle itself is never saved: leaving mid-fight is a flee.
   bool finishBattle(const Battle& battle, BattleReward& reward, State& out);
+  // One step in the bí cảnh, saved; false when it cannot be saved (a Blocked or
+  // NoTheLuc step changes nothing and returns true).
+  bool stepBiCanh(Direction direction, StepOutcome& outcome, State& out);
+  // Opens the waiting cơ duyên and saves; false when none waits or the save fails.
+  bool claimCoDuyen(CoDuyenReward& reward, State& out);
   // The last CraftPill: Made or Failed (a failure is saved too: the herbs are lost).
   CraftResult lastCraft() const { return lastCraft_; }
   // The card on Hôm nay; false when the save cannot be read.
