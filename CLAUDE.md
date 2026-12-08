@@ -8,7 +8,7 @@ is in git history (before 2026-10-08).
 ## Where things stand (2026-12-08, v2.5.4 released)
 
 - v2.5.4 (2026-12-08): Plus "Standby before power off" Immediately / 5/10/15/20/30 min / 2 h / 8 h / never, saved under
-  the new key "plusStandbyOff" (0-8, default 5 = 30 min); the old "plusStandbyPowerOff" 0-3 moves to 5-8 at load.
+  the new key "plusStandbyOff" (0-8, default 2 = 10 min, owner); the old "plusStandbyPowerOff" 0-3 moves to 5-8 at load.
   Immediately = `HalPowerManager::PLUS_POWER_OFF_NOW`: startDeepSleep skips the standby (keeps it if a reminder is due
   within a day, then powers off after its first slice). Not tried on a unit yet.
 
