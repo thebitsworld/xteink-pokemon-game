@@ -54,7 +54,7 @@ move here as `docs/development/vanquyen-design.md` with the first code commit.
 | Topic | Proposal | Why |
 |---|---|---|
 | Build flag | `CROSSINK_ENABLE_VANQUYEN` in `pokemon-x4-pro`, `x4-classic` and both simulators first; `pokemon-x3` later | pokemon-x3 is at 99% flash (~66 KB left); the X4 Pro has ~340 KB (6,204,496 B of 6,553,600 B on 2026-12-03). X3 needs room found first (flash-size-plan.md) |
-| Setting | `vanQuyenEnabled` in `CrossPointSettings`, **off** by default, toggle next to `pokemonGameEnabled` | Existing readers see no change until they switch it on |
+| Setting | `vanQuyenEnabled` in `CrossPointSettings`, toggle next to `pokemonGameEnabled`; **on** by default since 2026-12-08 (was off) | The owner wants both games and their cards on Hôm nay from the start; a reader who switched it off keeps it off |
 | Feature check | `features::vanQuyen()` in `FeatureToggles.h`, same shape as `pokemonGame()` | One place decides; off = no reading credit, no Home entry, no save work |
 | Reading credit | The same verified-reading rule as Pokémon: time counts only with a successful page turn in the last 5 minutes (`PokemonTracker`). 1 verified minute = 22 linh khí (220 words a minute ÷ 10 words a linh khí, as in the design) | The design counted words per page; the readers do not report words today. Minutes behave the same for an average reader, and anti-cheat is already proven. Word counting can come later without changing the save |
 | Shared tracker | Move the tracker's call sites in the three readers (`Epub`, `Txt`, `Xtc`) behind one `reading::companions()` helper that forwards to each switched-on game | The readers keep one line per hook instead of two |
@@ -292,7 +292,7 @@ on the Hôm nay tab, in the place the weather had. The last row of Hôm nay:
 The weather shows only when Desk has a forecast under 12 hours old, as before. The Pokémon card
 follows its "Show on Home Screen" switch (in the Pokémon game); the Vạn Quyển card follows
 `vanQuyenHomeScreen` ("Vạn Quyển trên Hôm nay", Settings > Apps & features, on by default), and both
-need their game switched on. The game itself stays off by default (`vanQuyenEnabled`).
+need their game switched on. The game itself is on by default too (`vanQuyenEnabled`, 2026-12-08).
 
 The card: the hộ pháp's 1-bit art (`thu-<species>-<form>-nho1b-<width>.bmp`, scaled to the
 companion's size; none without the SD card art), the realm, the sub-stage with a bar and a percent;
