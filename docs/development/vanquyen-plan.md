@@ -16,8 +16,8 @@ the thiên kiếp trial. pokemon-x4-pro 94.8%. Balance re-run on the real rules 
 flat rewards, trials capped at 30 minutes a day, quyển (a finished book or 5 hours in one) for the
 book count, save v3, thresholds for ~3 months at an hour a day, chuyển thế before release. Tried in
 the simulator with a Project Gutenberg EPUB (Alice's Adventures in Wonderland). Phase 2b started:
-Động phủ with the art in 4-level gray ("Art on the SD card" below); the thiên kiếp, breakthrough,
-khai mở bí kíp and sleep screens are next. Not tried on a real reader yet.
+Động phủ with the art in 4-level gray ("Art on the SD card" below), the storm while the thiên
+kiếp trial runs, and the breakthrough screen; khai mở bí kíp and the sleep screen are next. Not tried on a real reader yet.
 
 Vạn Quyển ("ten thousand books") is a second reading game beside Pokémon: a xianxia (tu tiên)
 cultivator grows from reading. It runs **side by side** with the Pokémon game; Settings > System has
@@ -65,7 +65,7 @@ move here as `docs/development/vanquyen-design.md` with the first code commit.
    - **2a, reading rhythm (first):** the five rules in "Reading rhythm" below: thiên kiếp as a
      reading trial, bùa hộ pháp, the weekly challenge, rằm and mùng một, and a công pháp with nine
      tầng per book. Pure logic in `lib/VanQuyen` with host tests; save format v2, read from v1.
-   - **2b, screens:** Động phủ with the art (done), the thiên kiếp and breakthrough screens, book
+   - **2b, screens:** Động phủ with the art, the thiên kiếp and breakthrough screens (done), book
      "khai mở bí kíp" on first open, the sleep screen with the cultivator.
    - **2c, chuyển thế:** a new life after Phi Thăng ("After Phi Thăng" below). Must ship with the
      first release. Phases 3-4 then spread over several lives.
@@ -167,6 +167,8 @@ for the simulator). The output is not committed, like the Pokémon art pack. Fil
 | File | What |
 |---|---|
 | `dong-phu-480.bmp`, `dong-phu-528.bmp` | Động phủ for 480- and 528-pixel-wide portrait screens: the top 60% of the cave with the meditating cultivator composited on the platform (the renderer leaves white pixels transparent, so sprites are composited at build time) |
+| `thien-kiep-<width>.bmp` | Động phủ while the thiên kiếp trial runs or is passed: the same size, a window of the storm around the cultivator; the panel under it shows the trial |
+| `dot-pha-<width>.bmp` | The breakthrough screen after Đột phá: the whole storm, its bottom 24% left white for the new realm's name and the message (the gray planes must stay white under text) |
 
 Động phủ, with its art and in portrait, has two pages: the cave with the realm, linh khí, quyển,
 công pháp and what the next breakthrough needs; and Tu luyện (Left/Right) with the reading rhythm,
