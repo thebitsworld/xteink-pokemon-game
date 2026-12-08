@@ -135,7 +135,9 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     pin khi tắt hẳn (mAh trước/sau 1-2 giờ), rồi flash lại bản thường (bản thử tự tắt sau 2 phút).
     Đo tắt hẳn: 1203 mAh 11:08Z -> 1198 mAh 12:00Z (5 mAh / 52 phút, trong đó ~3 phút chờ ~3 mAh + lần bật đọc số):
     tắt hẳn hao <= ~2 mA. Vậy ~50 mA lúc chờ là thứ chạy trên đường nguồn hệ thống khi máy bật - firmware có thể tìm
-    và tắt được. Đang đo qua đêm cho chính xác. Tiếp: bản dò tắt lần lượt từng phụ tải lúc chờ.
+    và tắt được. Qua đêm: 1198 mAh 12:00Z 2026-12-07 -> 1183 mAh 04:51Z 2026-12-08 (15 mAh / ~16 h 50 phút, trừ ~3
+    mAh chờ trước khi tắt + lần bật đọc số): tắt hẳn ~0,7 mA (pin đầy để được ~3-4 tháng). Tiếp: bản dò tắt lần lượt
+    từng phụ tải lúc chờ; flash lại bản thường.
 113. (máy) **v2.5.1** (2026-12-06): Plus cập nhật lần này bằng tay (web flasher Cập nhật / thẻ nhớ), rồi kiểm tra
     "Kiểm tra cập nhật" thấy phiên bản đúng (không còn "dev"); tên Inkdex ở màn khởi động, chân trang Settings, trang
     web; "Có gì mới" tự hiện một lần; nút chạm to hơn trên Plus; câu đổi nút 2 dòng trên X3.
