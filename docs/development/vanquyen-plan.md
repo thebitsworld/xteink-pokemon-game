@@ -20,6 +20,7 @@ the simulator: Động phủ with the art in 4-level gray ("Art on the SD card" 
 the thiên kiếp trial runs, the breakthrough screen, "khai mở bí kíp" when a book opens for the first
 time, and a Vạn Quyển sleep screen. Phase 2c (chuyển thế) done in the simulator too, save v4
 (reads v1-v3); pokemon-x4-pro 94.9%. Not tried on a real reader yet.
+Open tasks and how to continue: [vanquyen-handover.md](vanquyen-handover.md).
 
 Vạn Quyển ("ten thousand books") is a second reading game beside Pokémon: a xianxia (tu tiên)
 cultivator grows from reading. It runs **side by side** with the Pokémon game; Settings > System has

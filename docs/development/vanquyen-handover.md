@@ -1,0 +1,98 @@
+# Vạn Quyển: handover and open tasks
+
+Written 2026-12-08 for whoever continues the Vạn Quyển cultivation game. The design and every
+decision taken with the owner are in [vanquyen-plan.md](vanquyen-plan.md); read it first. This page
+says where the work stands, how to work on it, and what is left, in order.
+
+## Where it stands
+
+Branch `feat/vanquyen`, pushed, **no pull request, not released**. Phases 1, 2a, 2b and 2c are
+built and checked in the simulator; **nothing has been tried on a real reader yet**.
+
+| Part | Code |
+|---|---|
+| Rules (pure logic, host-tested) | `lib/VanQuyen/VanQuyenGame.h/.cpp` |
+| Unit tests (30) and the pace tool | `test/vanquyen_game/VanQuyenGameTest.cpp`, `VanQuyenPace.cpp` |
+| Save, reading credit, khai mở bí kíp | `src/vanquyen/VanQuyenService.h/.cpp` |
+| Động phủ, Tu luyện, thiên kiếp, đột phá, chuyển thế screens | `src/activities/vanquyen/VanQuyenActivity.h/.cpp` |
+| Sleep screen (Sleep Screen = Vạn Quyển, value 13) | `src/activities/boot_sleep/SleepActivity.cpp` (`renderVanQuyenSleepScreen`) |
+| Book-opening popup | `src/activities/reader/BookLoadingFeedback.*`, `ReaderActivity.cpp` |
+| Strings | `STR_VQ_*` in `lib/I18n/translations/{english,vietnamese}.yaml` |
+| Art (SD card, not committed) | `scripts/generate_vanquyen_art.py` from the inkdex repo's `assets/game/build` |
+| Test save for the simulator | `scripts/vanquyen_test_save.py` |
+
+Save format v4 (`/.crosspoint/vanquyen.bin`), reads v1-v3. Last measured: pokemon-x4-pro 94.9%
+flash (6,220,772 of 6,553,600 B).
+
+## Rules of the repo (from CLAUDE.md and the owner)
+
+- Build in WSL (Ubuntu-26.04, `~/xteink-pokemon-game`), one build at a time. `pio` is at
+  `~/.platformio/penv/bin/pio`.
+- Commit locally; push, tag or release only when the owner says so. Code and docs in separate
+  commits. Ask the owner, with a proposal, before any design-level change (balance, rules, what a
+  screen shows).
+- Never `git add` `images/`, `books/` or the Bookerly fonts; the art output stays off git.
+- Never build `-e x4-pro`; no `custom_sdkconfig` on the X4 Pro. The game envs are `pokemon-x4-pro`,
+  `pokemon-x4-classic`, `pokemon-simulator-X3`, `pokemon-x4-pro-simulator` (and
+  `pokemon-simulator-X4Pro`, which fails on a `HalTiltSensor` error in `src/main.cpp` that predates
+  this work).
+- Reply to the owner in Vietnamese.
+
+## How to check a change
+
+1. Unit tests: `cd test/build && make VanQuyenGameTest VanQuyenPace && ./vanquyen_game/VanQuyenGameTest`.
+   `./vanquyen_game/VanQuyenPace` prints days per realm and weeks per life for five reader profiles;
+   rerun it after any balance change and update the tables in the plan.
+2. Smoke test: `python3 scripts/run_simulator_smoke_test.py --env pokemon-simulator-X3 --no-build`
+   (with `pio` on `PATH`, after `pio run -e pokemon-simulator-X3`).
+3. Screens in the simulator: make an `fs_/` in an empty directory with the art (`fs_/vanquyen/`), a
+   save from `scripts/vanquyen_test_save.py`, and `fs_/.crosspoint/crossink-settings.json` such as
+   `{"vanQuyenEnabled":1,"language":"VI","clockUtcOffsetQ":76,"sleepScreen":13}`. Run
+   `.pio/build/pokemon-simulator-X3/program` from that directory with `SDL_VIDEODRIVER=offscreen`,
+   `CROSSPOINT_SIM_INPUT_SCRIPT` (`<ms>:<KEY>[:<hold ms>]` joined by `;`; keys BACK, CONFIRM, LEFT,
+   RIGHT, UP, DOWN, POWER, SLEEP, QUIT) and `CROSSPOINT_SIM_SCREENSHOTS` (`<ms>:<path.bmp>;...`).
+   From Home, `DOWN DOWN DOWN CONFIRM` opens Applications and `DOWN CONFIRM` opens Vạn Quyển.
+4. Flash: `pio run -e pokemon-x4-pro` and note the percentage in the plan's status.
+
+## Open tasks, in order
+
+### Before the first release
+
+1. **Try it on a real X4 Pro.** Flash `pokemon-x4-pro` (Windows esptool on the COM port), copy the
+   art to the SD card, switch Vạn Quyển on in Settings > System, and check:
+   - reading credits linh khí (Động phủ after a few page-turning minutes);
+   - the "Khai mở bí kíp · hệ …" line on a new book's opening popup (it shows for under 50 ms in the
+     simulator, so only the log proved it there);
+   - the gray art screens: Động phủ, thiên kiếp, đột phá, sleep screen; no gray ghost after leaving
+     them, and how slow the gray refresh feels;
+   - touch: the header back button, taps as Confirm, and the page switch;
+   - an old save (v1-v3) from before carries over.
+2. **Build and check `pokemon-x4-classic`.** It has the flag but was not built in phases 2b-2c.
+3. **Ship the art.** The plan says the art goes in the SD card assets ZIP; today it is made by hand
+   with `generate_vanquyen_art.py`. Add it to the release assets the same way as the Pokémon art pack
+   and say in the user docs where it goes.
+4. **Landscape.** The decision was "both orientations"; landscape now falls back to the text page
+   and the default sleep screen. Needs landscape art (inkdex has landscape sources) and a layout.
+   Ask the owner whether this blocks the first release.
+5. **Move the design.** The plan says the design files (inkdex `GAME.md`, `docs/game-art.md`) move
+   here as `docs/development/vanquyen-design.md`; that never happened. Move only what still holds,
+   since the balance and rules changed (the plan is the source of truth).
+6. **User docs.** Nothing user-facing describes the game yet (Settings switch, Applications row,
+   sleep screen choice, what the screens mean). Vietnamese and English.
+7. **Pull request** to `main` when the owner asks; 23 commits on the branch so far.
+
+### Later phases (from the plan; propose details to the owner first)
+
+8. **Phase 3, spirit beasts:** eggs hatched by reading, contracts, grades, hộ pháp, beast jobs.
+9. **Phase 4, combat and the rest:** turn-based fights (a thiên kiếp boss after the reading trial),
+   bí cảnh, đan dược, kỳ ngộ at a chapter's end (needs a chapter-end event from the EPUB reader), the
+   lò luyện and pháp bảo collection.
+10. **Phase 5, X3:** `pokemon-x3` is at ~99% flash; free room first (flash-size-plan.md). The art
+    script already writes 528-pixel-wide files for the X3.
+
+### Small things noticed
+
+- The sleep screen shows realm, linh khí and quyển but not the life title after a chuyển thế.
+- The confirm-button label "Chuyển thế" just fits its button on the X3; check the X4 Pro and English
+  ("Reincarnate").
+- Words read are not counted; the credit is verified minutes (see "Reading credit" in the plan).
