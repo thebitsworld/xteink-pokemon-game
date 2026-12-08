@@ -75,7 +75,8 @@ move here as `docs/development/vanquyen-design.md` with the first code commit.
      default sleep screen without the art, in landscape, or with the game off.
    - **2c, chuyển thế (done):** a new life after Phi Thăng ("After Phi Thăng" below). Must ship
      with the first release. Phases 3-4 then spread over several lives.
-3. **Spirit beasts:** eggs hatched by reading, contracts, grades, hộ pháp, beast jobs.
+3. **Spirit beasts:** chapter-end kỳ ngộ, eggs hatched by reading, contracts, levels, hộ pháp,
+   bản mệnh (details in "Spirit beasts (phase 3)" below; beast jobs moved to phase 4).
 4. **Combat and the rest:** turn-based fights (the thiên kiếp boss closes the reading trial), bí cảnh,
    đan dược, and the later ideas below: kỳ ngộ at a chapter's end, the lò luyện and pháp bảo.
 5. **X3:** once flash is freed (flash-size-plan.md), with its 52 KB framebuffer and no PSRAM in mind.
@@ -181,6 +182,69 @@ Later ideas from the same post, for phases 3-4: kỳ ngộ at a chapter's end (l
 thạch; needs a chapter-end event from the EPUB reader); a lò luyện where a book read for a number of
 pages forges a pháp bảo (a collection of about 36); three duplicates trade for one khoáng thạch of a
 higher grade; a bản mệnh pháp bảo or linh thú with a talent such as double linh khí for night reading.
+
+## Spirit beasts (phase 3)
+
+### Decided with the owner (2026-12-08)
+
+| Topic | Decision |
+|---|---|
+| Where eggs come from | **Kỳ ngộ at a chapter's end**, as in the design; so phase 3 starts with a chapter-end event from the readers |
+| Hộ pháp | Draws **20% of the cultivator's linh khí** from reading (as in the design), doubled for a book of its element; the thresholds are re-balanced so a life still takes ~3 months at an hour a day |
+| Chuyển thế | Beasts, levels and grades stay; contract slots follow the new realm, the rest wait in Linh Thú Viên; the bản mệnh linh thú always stays at hand |
+| Beast jobs | Wait for phase 4 (bí cảnh, đan dược, combat); phase 3 shows them as not open yet |
+
+### Proposal for the details (awaiting the owner's approval)
+
+Built in this order, each step tested on the host and in the simulator before the next.
+
+**3a, chapter end and kỳ ngộ**
+
+- A **chapter end** is a page turn by hand from chapter N into chapter N+1 (EPUB spine item) after at
+  least **5 verified minutes** in chapter N, and only when N is past the furthest chapter already
+  credited in that book (kept with the book's công pháp slot, save v5). Going back and forth, jumping
+  from the table of contents, or short spine items (cover, title page) give nothing.
+- TXT and XTC books have no chapters the reader knows: every **30 verified minutes** in one book counts
+  as a chapter end there.
+- At a chapter end, **30%** chance of a kỳ ngộ (deterministic from book hash and chapter, so the
+  simulator and tests repeat). Until phase 4 brings thảo dược and mảnh pháp bảo, a kỳ ngộ is: **egg
+  40%**, **linh thạch 60%** (linh thạch = a flat 150 linh khí, counted in the re-balance).
+- The reader is never interrupted: a kỳ ngộ is a small mark in the status bar until Vạn Quyển opens,
+  where it is revealed.
+
+**3b, eggs, beasts and hộ pháp**
+
+- **Egg grade** by realm when it drops: Luyện Khí Phàm or Linh, Trúc Cơ up to Yêu, Nguyên Anh up to
+  Thánh, Hóa Thần up to Thần (higher grades rarer).
+- **Hatching** by verified minutes (the design's words at 220 a minute): Phàm 25 min, Linh 90 min,
+  Yêu 5 h, Thánh 15 h, Thần 38 h. One egg incubates at a time (two from Kết Đan); others wait in the
+  egg basket (at most 3; a kỳ ngộ that would give a 4th gives linh thạch instead).
+- The egg's **element** is that of the book read when it hatches; the species is the element's beast
+  (the five with art today: Kim Thử, Phong Lang, Băng Giao, Xích Diễm Điểu, Huyền Quy). More species
+  per element come with more art.
+- **Level** from the linh khí the hộ pháp draws; level cap by grade (Phàm 10, Linh 20, Yêu 30, Thánh
+  40, Thần 50). The three art forms by level: 1-10, 11-25, 26+. Raising the grade needs yêu đan or
+  linh quả, so it waits for phase 4.
+- **Contract slots** by realm: Luyện Khí 1, Trúc Cơ 2, Kết Đan 3, Nguyên Anh 4, Hóa Thần on 5.
+  **Linh Thú Viên** holds 12 more; there beasts do not grow. A beast can be released, except the bản
+  mệnh.
+- **Hộ pháp**: one contracted beast, chosen on the Linh thú page.
+- **Bản mệnh linh thú**: the first beast hatched; never released; drawn beside the cultivator on the
+  sleep screen.
+- **Ngủ đông**: after 7 days without a reading day the beasts are shown sleeping; reading wakes them.
+  Nothing is lost.
+- **Screens**: a third Động phủ page, **Linh thú** (hộ pháp art, level, egg progress, the list;
+  Confirm to choose hộ pháp, release, or move to and from Linh Thú Viên), and a hatching screen.
+- **Save v5** (reads v1-v4): chapter per công pháp slot, eggs, up to 17 beasts (species, grade, level,
+  exp, flags), hộ pháp index. About +120 B.
+
+**3c, balance**
+
+- `VanQuyenPace` plays the hộ pháp's 20% draw and the kỳ ngộ linh thạch, and calibrates new
+  thresholds for the same targets (one life ~3 months at an hour a day). The tables above are
+  updated.
+
+Flash: estimated +20-30 KB on pokemon-x4-pro (94.9% now, ~330 KB free).
 
 ## Art on the SD card
 
