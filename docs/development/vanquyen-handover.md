@@ -126,7 +126,8 @@ Applications row still launches the game (`launchApp`).
   (or a tap) move the selection; in the lists under them Left/Right still move the selection.
   Before, Bảo khố could not be reached once bí cảnh was open. Try the side buttons on a reader.
 
-- The sleep screen shows realm, linh khí and quyển but not the life title after a chuyển thế.
+- After a chuyển thế the sleep screen adds a third line, "Kiếp <n> · <title>", under realm, linh khí
+  and quyển (checked in the simulator with `VQ_LIVES=2`); check it fits on the X4 Pro.
 - The confirm-button label "Chuyển thế" just fits its button on the X3; check the X4 Pro and English
   ("Reincarnate").
 - Words read are not counted; the credit is verified minutes (see "Reading credit" in the plan).
