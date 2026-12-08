@@ -846,7 +846,15 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio) const {
   // cable it stays awake in the USB hold, where end() would drop the port.
   (void)gpio;
   // On battery: light-sleep standby, which restarts into the book on Power and powers off after a long standby.
-  if (!plusUsbInputPresent()) {
+  // "Standby before power off: Immediately" skips the standby, unless a reminder is due within a day: then the
+  // standby waits for it and powers off right after its first slice once the reminder is past.
+  bool standby = true;
+  if (s_plusStandbyPowerOffS == PLUS_POWER_OFF_NOW) {
+    const bool alarmSoon = s_plusStandbyAlarmMs != 0 && s_plusStandbyAlarmMs <= 24ULL * 3600 * 1000;
+    standby = alarmSoon;
+    s_plusStandbyPowerOffS = 1;
+  }
+  if (standby && !plusUsbInputPresent()) {
     if (s_plusDeepStandby) plusDeepStandbySleep(true);  // returns only when it cannot park
     else plusStandby();
   }
