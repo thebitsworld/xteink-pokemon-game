@@ -5,9 +5,9 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. The long session-by-session narrative it used to hold
 is in git history (before 2026-10-08).
 
-## Where things stand (2026-12-08, v2.5.4 released)
+## Where things stand (2026-12-08, v2.5.5 released)
 
-- After v2.5.4 (2026-12-08, main, not released): PLAN 116 battery history on the Plus (`src/platform/PlusBatteryHistory`
+- v2.5.5 (2026-12-08): PLAN 116 battery history on the Plus (`src/platform/PlusBatteryHistory`
   writes `/.crosspoint/battery-history.csv` at boot / every 5 min awake / before sleep; `lib/PlusBattery/BatteryHistory.h`
   splits intervals into screen on / standby / off / charging, host test BatteryHistoryTest), shown on PlusBatteryActivity
   (chart of the cycle since the last full charge, FULL_SOC 95, plus the gauge's time to empty as a dotted projection,

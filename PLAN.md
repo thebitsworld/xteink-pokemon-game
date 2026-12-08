@@ -15,7 +15,7 @@ Không có lỗi đang mở. (1 - tai nghe Bluetooth không có tiếng - đã s
 
 ## B. Phát hành
 
-2. **Bản phát hành tiếp theo** (sau v2.5.4, 2026-12-08: thêm mốc tự tắt Tắt ngay/5/10/15/20 phút, chưa thử trên máy; v2.5.3: pin Plus khi chờ ~52 -> ~28 mA, tự tắt sau chờ tắt thật, hết thức lạc): trên main có 116 (lịch sử pin + biểu đồ) và sửa chữ "Không bao giờ" bị cắt ở Thời gian ngủ. Nhóm C vẫn chờ thử trên máy.
+2. **Bản phát hành tiếp theo** (sau v2.5.5, 2026-12-08: 116 lịch sử pin + biểu đồ chu kỳ, sửa chữ "Không bao giờ" bị cắt; v2.5.4: mốc tự tắt Tắt ngay/5/10/15/20 phút; cả hai chưa thử trên máy): chưa có gì mới trên main. Nhóm C vẫn chờ thử trên máy.
 3. **Web flasher**: Plus có Update / Full / Restore / Backup (đã chạy Full và Update trên máy; Restore, Backup only
    chưa thử). Xteink chỉ có Cài đặt + Backup (chưa thử từ trình duyệt); [nhỏ] **thiếu Restore cho Xteink**.
 

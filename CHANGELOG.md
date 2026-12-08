@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.5.5] - 2026-12-08
+
 ### Added
 
 - Metalio Plus: the **Battery** page (Settings → System → Power & battery) shows how long the reader has run **since the last full charge** (how much of it with the screen on, in standby and powered off, and how much battery it used) and a chart of that battery cycle like Android's: the charge level from 100% to now, the times the screen was on and the reader was charging marked under it, and a dotted line on to 0% at the battery's estimated time left. Top-ups that stop short of full show on the chart and do not start a new cycle. Swipe the rows to see the rest. The history is kept on the card in `/.crosspoint/battery-history.csv` (a line every 5 minutes while awake and at each sleep and start-up, about a week); it starts when this version is installed and needs the clock to be set.
