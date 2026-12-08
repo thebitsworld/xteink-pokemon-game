@@ -6,23 +6,24 @@ says where the work stands, how to work on it, and what is left, in order.
 
 ## Where it stands
 
-Branch `feat/vanquyen`, pushed, **no pull request, not released**. Phases 1, 2a, 2b and 2c are
-built and checked in the simulator; **nothing has been tried on a real reader yet**.
+Branch `feat/vanquyen`, **no pull request, not released**. Phases 1, 2a, 2b, 2c and 3 (spirit
+beasts) are built and checked in the simulator; **nothing has been tried on a real reader yet**.
 
 | Part | Code |
 |---|---|
 | Rules (pure logic, host-tested) | `lib/VanQuyen/VanQuyenGame.h/.cpp` |
-| Unit tests (30) and the pace tool | `test/vanquyen_game/VanQuyenGameTest.cpp`, `VanQuyenPace.cpp` |
-| Save, reading credit, khai mở bí kíp | `src/vanquyen/VanQuyenService.h/.cpp` |
-| Động phủ, Tu luyện, thiên kiếp, đột phá, chuyển thế screens | `src/activities/vanquyen/VanQuyenActivity.h/.cpp` |
+| Unit tests (46) and the pace tool | `test/vanquyen_game/VanQuyenGameTest.cpp`, `VanQuyenPace.cpp` |
+| Save, reading credit, khai mở bí kíp, beast actions | `src/vanquyen/VanQuyenService.h/.cpp` |
+| Động phủ, Tu luyện, Linh thú, thiên kiếp, đột phá, chuyển thế screens | `src/activities/vanquyen/VanQuyenActivity.h/.cpp` |
 | Sleep screen (Sleep Screen = Vạn Quyển, value 13) | `src/activities/boot_sleep/SleepActivity.cpp` (`renderVanQuyenSleepScreen`) |
 | Book-opening popup | `src/activities/reader/BookLoadingFeedback.*`, `ReaderActivity.cpp` |
 | Strings | `STR_VQ_*` in `lib/I18n/translations/{english,vietnamese}.yaml` |
 | Art (SD card, not committed) | `scripts/generate_vanquyen_art.py` from the inkdex repo's `assets/game/build` |
-| Test save for the simulator | `scripts/vanquyen_test_save.py` |
+| Test save for the simulator | `scripts/vanquyen_test_save.py` (`VQ_BEASTS=1` for a v5 save with eggs and beasts) |
 
-Save format v4 (`/.crosspoint/vanquyen.bin`), reads v1-v3. Last measured: pokemon-x4-pro 94.9%
-flash (6,220,772 of 6,553,600 B); pokemon-x4-classic 91.0% (5,965,133 B), both built 2026-12-08.
+Save format v5 (`/.crosspoint/vanquyen.bin`, 1,060 B), reads v1-v4. The service keeps its State
+copies and save buffers on the heap (each ~1 KB since v5). Last measured: pokemon-x4-pro 95.1% flash
+(6,235,668 of 6,553,600 B); pokemon-x4-classic 91.2% (5,980,017 B), both 2026-12-08.
 
 ## Rules of the repo (from CLAUDE.md and the owner)
 
@@ -84,7 +85,11 @@ flash (6,220,772 of 6,553,600 B); pokemon-x4-classic 91.0% (5,965,133 B), both b
 
 ### Later phases (from the plan; propose details to the owner first)
 
-8. **Phase 3, spirit beasts:** eggs hatched by reading, contracts, grades, hộ pháp, beast jobs.
+8. **Phase 3, finishing touches:** the beasts have no art on screen yet: add the inkdex
+   `assets/game/build` beast and egg art (`phong-lang-1..3`, `trung-*`, ...) to
+   `generate_vanquyen_art.py` and draw the hộ pháp on the Linh thú page, the hatching message and
+   the sleep screen (bản mệnh beside the cultivator). A mark on Home or the reader when an egg is
+   found or ready is not done either. Beast jobs moved to phase 4.
 9. **Phase 4, combat and the rest:** turn-based fights (a thiên kiếp boss after the reading trial),
    bí cảnh, đan dược, kỳ ngộ at a chapter's end (needs a chapter-end event from the EPUB reader), the
    lò luyện and pháp bảo collection.
@@ -97,3 +102,6 @@ flash (6,220,772 of 6,553,600 B); pokemon-x4-classic 91.0% (5,965,133 B), both b
 - The confirm-button label "Chuyển thế" just fits its button on the X3; check the X4 Pro and English
   ("Reincarnate").
 - Words read are not counted; the credit is verified minutes (see "Reading credit" in the plan).
+- Phase 3 was tried in the simulator only with a prepared save (`VQ_BEASTS=1`): hatching from real
+  reading, the hourly egg roll and the hộ pháp's draw were checked by the unit tests and the pace
+  tool, not on screen.

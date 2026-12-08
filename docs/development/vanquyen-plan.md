@@ -20,6 +20,10 @@ the simulator: Động phủ with the art in 4-level gray ("Art on the SD card" 
 the thiên kiếp trial runs, the breakthrough screen, "khai mở bí kíp" when a book opens for the first
 time, and a Vạn Quyển sleep screen. Phase 2c (chuyển thế) done in the simulator too, save v4
 (reads v1-v3); pokemon-x4-pro 94.9%. Not tried on a real reader yet.
+Phase 3 (spirit beasts) built in the simulator (2026-12-08): eggs from reading time, the túi trứng,
+incubators, fusing and refining, hatching, contracts and Linh Thú Viên, the hộ pháp's draw, release
+for linh khí and yêu đan, a Linh thú page and the hatching message; save v5 (reads v1-v4);
+thresholds re-balanced for the draw. pokemon-x4-pro 95.1% (+~15 KB), pokemon-x4-classic 91.2%. The beasts have no art on screen yet.
 Open tasks and how to continue: [vanquyen-handover.md](vanquyen-handover.md).
 
 Vạn Quyển ("ten thousand books") is a second reading game beside Pokémon: a xianxia (tu tiên)
@@ -135,14 +139,20 @@ Rules the balance runs changed:
 | Realm | Linh khí | Quyển | 30 min/day | 1 h/day | 1 h, 6 days a week | 1 h/day, web novels | 2 h/day |
 |---|---|---|---|---|---|---|---|
 | Trúc Cơ | 4,500 | 1 | 12 days | 7 days | 8 days | 7 days | 4 days |
-| Kết Đan | 15,000 | 2 | 22 days | 12 days | 13 days | 12 days | 7 days |
-| Nguyên Anh | 30,000 | 3 | 40 days | 22 days | 25 days | 23 days | 12 days |
-| Hóa Thần | 50,000 | 5 | 2.1 months | 34 days | 39 days | 35 days | 19 days |
-| Luyện Hư | 69,000 | 7 | 2.9 months | 46 days | 53 days | 47 days | 25 days |
-| Hợp Thể | 85,000 | 9 | 3.6 months | 58 days | 2.2 months | 58 days | 31 days |
-| Đại Thừa | 104,000 | 11 | 4.4 months | 2.3 months | 2.6 months | 2.3 months | 37 days |
-| Độ Kiếp | 120,000 | 13 | 5.0 months | 2.6 months | 3.0 months | 2.6 months | 42 days |
-| Phi Thăng | 135,000 | 15 | 5.6 months | 3.0 months | 3.4 months | 3.0 months | 48 days |
+| Kết Đan | 13,500 | 2 | 22 days | 12 days | 13 days | 12 days | 7 days |
+| Nguyên Anh | 25,500 | 3 | 39 days | 22 days | 25 days | 23 days | 13 days |
+| Hóa Thần | 41,500 | 5 | 2.1 months | 35 days | 39 days | 38 days | 19 days |
+| Luyện Hư | 57,500 | 7 | 2.9 months | 47 days | 53 days | 53 days | 25 days |
+| Hợp Thể | 68,500 | 9 | 3.5 months | 57 days | 2.2 months | 2.1 months | 31 days |
+| Đại Thừa | 84,000 | 11 | 4.3 months | 2.3 months | 2.6 months | 2.6 months | 37 days |
+| Độ Kiếp | 96,500 | 13 | 5.0 months | 2.6 months | 3.0 months | 3.0 months | 42 days |
+| Phi Thăng | 109,000 | 15 | 5.6 months | 3.0 months | 3.4 months | 3.4 months | 48 days |
+
+Since phase 3 the reader in `VanQuyenPace` also keeps the beasts busy (eggs fused by threes, the
+best one incubated, a hộ pháp that still grows), the slowest case for the cultivator, and the
+thresholds were calibrated again with the hộ pháp drawing its share (about 19% lower than before).
+The web-novel reader is now ~10% slower: a hundred hours in one book hatch beasts of that book's
+element, and a hộ pháp of the book's element draws double.
 
 Two hours a day is ~1.9× faster than one (the daily cap starts at 120 minutes); a day off a week
 costs ~15%. Re-run `VanQuyenPace` after any change to the numbers.
@@ -169,11 +179,14 @@ Details decided with the owner 2026-12-08:
 
 | Profile | Life 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
-| 30 min/day | 24.4 wk | 20.9 | 17.3 | 14.9 | 14.9 |
+| 30 min/day | 24.4 wk | 20.6 | 17.3 | 14.7 | 14.9 |
 | 60 min/day | 13.0 wk | 11.0 | 9.3 | 8.0 | 8.0 |
 | 60 min, 6 days/week | 14.9 wk | 13.0 | 10.7 | 9.1 | 9.4 |
-| 60 min/day, web novels | 12.9 wk | 11.0 | 9.1 | 7.9 | 8.0 |
-| 120 min/day | 6.9 wk | 6.0 | 5.1 | 4.7 | 4.7 |
+| 60 min/day, web novels | 15.0 wk | 11.1 | 8.9 | 7.4 | 8.4 |
+| 120 min/day | 6.9 wk | 5.9 | 5.1 | 4.7 | 4.7 |
+
+An hour a day ends the first life with ~18 beasts and ~57 after three lives, well inside Linh Thú
+Viên's 100.
 
 The breakthrough screen's art shows the new title after a chuyển thế. Save v4 adds the linh khí of
 past lives, the number of lives and the thiên linh căn.
@@ -196,7 +209,7 @@ higher grade; a bản mệnh pháp bảo or linh thú with a talent such as doub
 | Chuyển thế | Beasts, levels and grades stay; contract slots follow the new realm, the rest wait in Linh Thú Viên; the bản mệnh linh thú always stays at hand |
 | Beast jobs | Wait for phase 4 (bí cảnh, đan dược, combat); phase 3 shows them as not open yet |
 
-### Proposal for the numbers (awaiting the owner's approval)
+### The numbers (approved 2026-12-08, built)
 
 **Eggs**
 
@@ -222,8 +235,9 @@ higher grade; a bản mệnh pháp bảo or linh thú with a talent such as doub
 
 **Beasts**
 
-- **Level** from the linh khí the hộ pháp draws; level cap by grade (Phàm 10, Linh 20, Yêu 30, Thánh
-  40, Thần 50). The three art forms by level: 1-10, 11-25, 26+. Raising the grade needs yêu đan or
+- **Level** from the linh khí the hộ pháp draws, 40 × level exp for the next one (Phàm reaches its
+  cap in ~7 hours as hộ pháp, Thần in ~185); level cap by grade (Phàm 10, Linh 20, Yêu 30, Thánh
+  40, Thần 50). A beast at its cap draws nothing, so the player picks another hộ pháp. The three art forms by level: 1-10, 11-25, 26+. Raising the grade needs yêu đan or
   linh quả and waits for phase 4.
 - **Contract slots** by realm: Luyện Khí 1, Trúc Cơ 2, Kết Đan 3, Nguyên Anh 4, Hóa Thần on 5.
   **Linh Thú Viên** holds up to 100 more; there beasts do not grow. With both full, an egg cannot
