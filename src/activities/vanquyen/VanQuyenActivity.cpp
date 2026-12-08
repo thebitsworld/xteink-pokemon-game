@@ -24,6 +24,9 @@ namespace {
 constexpr int GAP = 14;
 // The panel under the art keeps at least this many rows for the figures.
 constexpr int MIN_PANEL_HEIGHT = 200;
+// Beast and egg sprites: the large and small sizes (scripts/generate_vanquyen_art.py).
+constexpr int SPRITE_LARGE = 256;
+constexpr int SPRITE_SMALL = 128;
 
 // "1.234.567": Vietnamese digit grouping, also fine for English readers.
 void formatNumber(const uint32_t value, char* out, const size_t size) {
@@ -83,6 +86,39 @@ bool drawArt(GfxRenderer& renderer, const char* path, const int top, const int m
   }
   file.close();
   return ok;
+}
+
+// A beast or egg sprite (its white is see-through) with its top-left corner
+// at (left, top). Returns false when the file is missing or unreadable.
+bool drawSprite(GfxRenderer& renderer, const char* path, const int left, const int top) {
+  FsFile file;
+  if (!Storage.openFileForRead("VQART", path, file)) return false;
+  Bitmap bitmap(file, true, imageToneProfile(renderer.supportsAbsoluteGrayscale()));
+  bool ok = bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.getHeight() > 0;
+  if (ok) {
+    ok = renderer.drawBitmap(bitmap, left, top, 0, 0);
+    if (ok && renderer.getRenderMode() == GfxRenderer::BW) {
+      renderer.preserveImagePolarity(left, top, bitmap.getWidth(), bitmap.getHeight());
+    }
+  }
+  file.close();
+  return ok;
+}
+
+// A beast's art at its form: kind is "" (2-bit 256 px), "-1b", "-nho" or
+// "-nho1b" (see scripts/generate_vanquyen_art.py).
+bool beastArtPath(const GfxRenderer& renderer, const vanquyen::Beast& beast, const char* kind, char* out,
+                  const size_t size) {
+  char name[48];
+  std::snprintf(name, sizeof(name), "thu-%s-%u%s", vanquyen::speciesSlug(beast.species),
+                static_cast<unsigned>(vanquyen::beastForm(beast.level)) + 1U, kind);
+  return artPath(renderer, name, out, size);
+}
+
+bool eggArtPath(const GfxRenderer& renderer, const vanquyen::Grade grade, char* out, const size_t size) {
+  char name[32];
+  std::snprintf(name, sizeof(name), "trung-%s-nho1b", vanquyen::gradeSlug(grade));
+  return artPath(renderer, name, out, size);
 }
 
 }  // namespace
@@ -548,6 +584,31 @@ bool VanQuyenActivity::renderBreakthrough(const char* artPath) {
   return true;
 }
 
+bool VanQuyenActivity::renderHatch(const char* artPath) {
+  const int screenWidth = renderer.getScreenWidth();
+  const int titleTop = 48;
+  const int spriteTop = titleTop + renderer.getLineHeight(LEXENDDECA_16_FONT_ID) + 24;
+  artShown_ = true;
+  const auto drawFrame = [&](bool /*grayscale*/, const bool completeFrame) {
+    if (!drawSprite(renderer, artPath, (screenWidth - SPRITE_LARGE) / 2, spriteTop)) return false;
+    if (!completeFrame) return true;
+    const char* title = messageTitle_.c_str();
+    const int titleWidth = renderer.getTextWidth(LEXENDDECA_16_FONT_ID, title, EpdFontFamily::BOLD);
+    renderer.drawText(LEXENDDECA_16_FONT_ID, (screenWidth - titleWidth) / 2, titleTop, title, true,
+                      EpdFontFamily::BOLD);
+    drawLines(UI_12_FONT_ID, 24, spriteTop + SPRITE_LARGE + 24, screenWidth - 48, message_.c_str(), 6);
+    drawHints();
+    return true;
+  };
+  if (!renderImageViewerGrayscale(renderer, drawFrame)) {
+    LOG_ERR("VQART", "Could not draw %s", artPath);
+    renderer.setRenderMode(GfxRenderer::BW);
+    return false;
+  }
+  grayShown_ = true;
+  return true;
+}
+
 void VanQuyenActivity::render(RenderLock&&) {
   if (page_ == Page::Beasts && message_.empty() && !error_) {
     renderBeasts();
@@ -558,6 +619,10 @@ void VanQuyenActivity::render(RenderLock&&) {
   if (art && !message_.empty() && !error_ && stormMessage_) {
     char storm[48];
     if (artPath(renderer, "dot-pha", storm, sizeof(storm)) && renderBreakthrough(storm)) return;
+  }
+  if (!message_.empty() && !error_ && clearNewOnOk_ && hatchBeast_ >= 0 && hatchBeast_ < state_.beastCount) {
+    char hatch[64];
+    if (beastArtPath(renderer, state_.beasts[hatchBeast_], "", hatch, sizeof(hatch)) && renderHatch(hatch)) return;
   }
   if (art && page_ == Page::Details) {
     renderDetails();
@@ -602,6 +667,7 @@ bool VanQuyenActivity::hatchMessage() {
     if ((state_.beasts[i].flags & vanquyen::BEAST_NEW) == 0) continue;
     if (first == nullptr) {
       first = &state_.beasts[i];
+      hatchBeast_ = i;
     } else {
       ++more;
     }
@@ -924,6 +990,38 @@ void VanQuyenActivity::renderBeasts() {
           UITheme::getInstance().getMetrics().verticalSpacing + 8;
   const int small = renderer.getLineHeight(SMALL_FONT_ID) + 3;
   char line[192];
+  // The art, when it is on the SD card: the hộ pháp's card on the main page,
+  // the beast large in its menu, the egg in the egg and slot menus.
+  char art[64];
+  const int screenWidth = renderer.getScreenWidth();
+  if (view_ == BeastView::Main) {
+    const vanquyen::Beast* guard = vanquyen::hoPhapBeast(state_);
+    if (guard != nullptr && beastArtPath(renderer, *guard, "-nho1b", art, sizeof(art)) &&
+        drawSprite(renderer, art, x, y)) {
+      const int textX = x + SPRITE_SMALL + GAP;
+      const int textWidth = width - SPRITE_SMALL - GAP;
+      int textY = y + 6;
+      textY += drawLines(UI_12_FONT_ID, textX, textY, textWidth, tr(STR_VQ_HO_PHAP), 1, true) + 4;
+      textY += drawLines(SMALL_FONT_ID, textX, textY, textWidth, beastTitle(*guard).c_str(), 2) + 2;
+      drawLines(SMALL_FONT_ID, textX, textY, textWidth,
+                beastSubtitle(state_, static_cast<uint8_t>(guard - state_.beasts)).c_str(), 3);
+      y += SPRITE_SMALL + 8;
+    }
+  } else if (view_ == BeastView::BeastMenu) {
+    if (viewArg_ < state_.beastCount && beastArtPath(renderer, state_.beasts[viewArg_], "-1b", art, sizeof(art)) &&
+        drawSprite(renderer, art, (screenWidth - SPRITE_LARGE) / 2, y - 8)) {
+      y += SPRITE_LARGE - 8;
+    }
+  } else if (view_ == BeastView::EggMenu || view_ == BeastView::SlotMenu) {
+    int grade = view_ == BeastView::EggMenu ? viewArg_ : -1;
+    if (view_ == BeastView::SlotMenu && viewArg_ < vanquyen::INCUBATOR_SLOTS) {
+      grade = state_.incubators[viewArg_].grade - 1;
+    }
+    if (grade >= 0 && eggArtPath(renderer, gradeOf(static_cast<uint8_t>(grade)), art, sizeof(art)) &&
+        drawSprite(renderer, art, (screenWidth - SPRITE_SMALL) / 2, y)) {
+      y += SPRITE_SMALL + 4;
+    }
+  }
   if (view_ == BeastView::Main) {
     std::snprintf(line, sizeof(line), tr(STR_VQ_BEAST_COUNTS), static_cast<unsigned>(vanquyen::contractedCount(state_)),
                   static_cast<unsigned>(vanquyen::contractSlots(state_)),

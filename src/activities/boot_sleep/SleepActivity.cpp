@@ -880,10 +880,12 @@ bool SleepActivity::drawSleepBitmap(Bitmap& bitmap, const BitmapPlacement& place
   return success;
 }
 
-bool SleepActivity::renderBitmapSleepScreen(Bitmap& bitmap, const std::function<void()>& overlay) const {
+bool SleepActivity::renderBitmapSleepScreen(Bitmap& bitmap, const std::function<void()>& overlay,
+                                            const std::function<void()>& layer) const {
   const auto placement = prepareSleepBitmap(bitmap);
   const auto drawSleepBitmapAndOverlay = [&]() {
     if (!drawSleepBitmap(bitmap, placement)) return false;
+    if (layer) layer();
     if (overlay && (renderer.getRenderMode() == GfxRenderer::BW || renderer.grayPlanesAreAbsolute())) overlay();
     return true;
   };
@@ -964,7 +966,38 @@ bool SleepActivity::renderVanQuyenSleepScreen() const {
     renderer.drawCenteredText(LEXENDDECA_16_FONT_ID, bandTop + 10, realm, true, EpdFontFamily::BOLD);
     renderer.drawCenteredText(SMALL_FONT_ID, bandTop + 14 + lineHeight, figures, true);
   };
-  const bool drawn = renderBitmapSleepScreen(bitmap, overlay);
+  // The bản mệnh beast sits at the bottom right, over the band.
+  char beastPath[64] = "";
+  for (uint8_t i = 0; i < state.beastCount; ++i) {
+    const vanquyen::Beast& beast = state.beasts[i];
+    if ((beast.flags & vanquyen::BEAST_BAN_MENH) == 0) continue;
+    std::snprintf(beastPath, sizeof(beastPath), "/vanquyen/thu-%s-%u-nho-%d.bmp", vanquyen::speciesSlug(beast.species),
+                  static_cast<unsigned>(vanquyen::beastForm(beast.level)) + 1U, width);
+    break;
+  }
+  FsFile beastFile;
+  const bool hasBeast = beastPath[0] != 0 && Storage.openFileForRead("SLP", beastPath, beastFile);
+  Bitmap beastBitmap(beastFile, true, imageToneProfile(renderer.supportsAbsoluteGrayscale()));
+  const bool beastOk = hasBeast && beastBitmap.parseHeaders() == BmpReaderError::Ok;
+  // On a framed white card, or it is lost in the art. White is a set bit in
+  // the B/W and absolute gray planes and a clear one in the plain gray planes;
+  // black (the frame) is a clear bit in all of them.
+  const auto layer = [&]() {
+    const int pad = 6;
+    const int cardWidth = beastBitmap.getWidth() + 2 * pad;
+    const int cardHeight = beastBitmap.getHeight() + 2 * pad;
+    const int cardX = width - cardWidth - 14;
+    const int cardY = bandTop - cardHeight - 12;
+    const bool plainGray = renderer.getRenderMode() != GfxRenderer::BW && !renderer.grayPlanesAreAbsolute();
+    renderer.fillRect(cardX, cardY, cardWidth, cardHeight, plainGray);
+    renderer.drawRect(cardX, cardY, cardWidth, cardHeight, true);
+    renderer.drawRect(cardX + 1, cardY + 1, cardWidth - 2, cardHeight - 2, true);
+    if (beastBitmap.rewindToData() == BmpReaderError::Ok)
+      renderer.drawBitmap(beastBitmap, cardX + pad, cardY + pad, 0, 0);
+  };
+  const bool drawn =
+      beastOk ? renderBitmapSleepScreen(bitmap, overlay, layer) : renderBitmapSleepScreen(bitmap, overlay);
+  if (hasBeast) beastFile.close();
   file.close();
   return drawn;
 #else

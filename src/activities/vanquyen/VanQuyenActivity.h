@@ -69,6 +69,8 @@ class VanQuyenActivity final : public Activity {
   bool renderCave(const char* artPath);
   // The breakthrough screen (the whole storm); false without its art.
   bool renderBreakthrough(const char* artPath);
+  // Gray art of the beast that just hatched over message_. False to fall back.
+  bool renderHatch(const char* artPath);
 
   vanquyen::State state_{};
   bool fresh_ = false;
@@ -80,6 +82,7 @@ class VanQuyenActivity final : public Activity {
   bool askRebirth_ = false;    // Chuyển thế pressed once: the next press confirms
   bool stormMessage_ = false;  // message_ goes on the breakthrough art (else the cave panel)
   bool clearNewOnOk_ = false;  // message_ shows hatched beasts: OK clears their mark
+  int hatchBeast_ = -1;        // the beast message_ names when clearNewOnOk_
   bool grayShown_ = false;     // the last frame was gray art: the next B/W one half-refreshes
 
   // Linh thú.

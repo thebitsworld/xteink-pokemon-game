@@ -471,6 +471,17 @@ const char* speciesName(const uint8_t species) { return species < SPECIES_COUNT 
 
 Element speciesElement(const uint8_t species) { return static_cast<Element>(species % ELEMENT_COUNT); }
 
+const char* speciesSlug(const uint8_t species) {
+  static constexpr const char* SLUGS[SPECIES_COUNT] = {"kim-thu", "phong-lang", "bang-giao", "xich-diem-dieu",
+                                                       "huyen-quy"};
+  return species < SPECIES_COUNT ? SLUGS[species] : SLUGS[0];
+}
+
+const char* gradeSlug(const Grade grade) {
+  static constexpr const char* SLUGS[GRADE_COUNT] = {"pham", "linh", "yeu", "thanh", "than"};
+  return SLUGS[gradeIndex(grade)];
+}
+
 uint16_t hatchMinutes(const Grade grade) { return HATCH_MINUTES[gradeIndex(grade)]; }
 
 uint32_t refineLinhKhi(const Grade grade) { return REFINE_LINH_KHI[gradeIndex(grade)]; }

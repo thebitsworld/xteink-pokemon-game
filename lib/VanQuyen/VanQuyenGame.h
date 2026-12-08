@@ -241,6 +241,10 @@ uint8_t congPhapTang(const State& state, uint32_t bookHash);
 const char* gradeName(Grade grade);        // "Phàm".."Thần"
 const char* speciesName(uint8_t species);  // "Kim Thử".."Huyền Quy"
 Element speciesElement(uint8_t species);
+// File-name parts of the SD-card art (scripts/generate_vanquyen_art.py):
+// "bang-giao", "pham".
+const char* speciesSlug(uint8_t species);
+const char* gradeSlug(Grade grade);
 // Verified minutes an egg of `grade` incubates before it hatches.
 uint16_t hatchMinutes(Grade grade);
 // Linh khí for refining an egg (luyện hóa).

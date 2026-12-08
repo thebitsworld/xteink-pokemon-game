@@ -18,6 +18,23 @@ those into the 2-bit BMPs the firmware draws, under <out>/vanquyen/:
   ngu-<width>.bmp        the sleep screen: the cultivator meditating on a
                          cliff, a white band at the bottom for the realm
 
+Spirit beasts (phase 3), one species per element and three forms by level,
+the parts outside the sprite's mask white:
+
+  thu-<species>-<form>-<width>.bmp        2-bit 256 px: the hatching screen
+  thu-<species>-<form>-1b-<width>.bmp     1-bit 256 px (inkdex's dithered
+                                          1-bit art): a beast's menu, on
+                                          the fast B/W pages
+  thu-<species>-<form>-nho-<width>.bmp    2-bit 128 px: the bản mệnh on the
+                                          sleep screen
+  thu-<species>-<form>-nho1b-<width>.bmp  1-bit 128 px: the hộ pháp's card on
+                                          the Linh thú page
+  trung-<grade>-nho1b-<width>.bmp         1-bit 128 px eggs
+
+<species> is kim-thu, phong-lang, bang-giao, xich-diem-dieu, huyen-quy (the
+Element order of lib/VanQuyen), <form> 1-3, <grade> pham, linh, yeu, thanh,
+than.
+
 <width> is the portrait screen width: 480 (X4 Pro, X4) and 528 (X3). The
 firmware picks the file matching its screen, and falls back to the text-only
 Động phủ when it is missing.
@@ -96,6 +113,83 @@ def write_bmp2(path, rows):
         f.write(header + info + palette + body)
 
 
+def write_bmp1(path, rows):
+    """1-bit BMP, palette black, white (index 1 = white); rows hold 0 (black) or 1."""
+    height = len(rows)
+    width = len(rows[0])
+    stride = ((width + 31) // 32) * 4
+    palette = struct.pack("<BBBB", 0, 0, 0, 0) + struct.pack("<BBBB", 255, 255, 255, 0)
+    offset = 14 + 40 + len(palette)
+    body = bytearray()
+    for row in reversed(rows):  # bottom-up
+        line = bytearray(stride)
+        for x, v in enumerate(row):
+            if v:
+                line[x // 8] |= 0x80 >> (x % 8)
+        body += line
+    header = struct.pack("<2sIHHI", b"BM", offset + len(body), 0, 0, offset)
+    info = struct.pack("<IiiHHIIiiII", 40, width, height, 1, 1, 0, len(body), 2835, 2835, 2, 2)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(header + info + palette + body)
+
+
+# Spirit beasts in lib/VanQuyen's Element order (Kim, Mộc, Thủy, Hỏa, Thổ).
+SPECIES = ("kim-thu", "phong-lang", "bang-giao", "xich-diem-dieu", "huyen-quy")
+GRADES = ("pham", "linh", "yeu", "thanh", "than")
+
+
+def masked(path, white):
+    """A sprite with everything outside its mask set to `white`."""
+    w, h, bpp, pixels, mask = read_ixi(path)
+    if mask is None:
+        sys.exit(f"{path}: expected a sprite with a mask")
+    return [[pixels[y][x] if mask[y][x] else white for x in range(w)] for y in range(h)]
+
+
+def half(rows2):
+    """2-bit rows at half size: the mean of each 2x2 block, 0.0 (black) to 1.0 (white)."""
+    h, w = len(rows2) // 2, len(rows2[0]) // 2
+    return [[(rows2[2 * y][2 * x] + rows2[2 * y][2 * x + 1] + rows2[2 * y + 1][2 * x] +
+              rows2[2 * y + 1][2 * x + 1]) / 12.0 for x in range(w)] for y in range(h)]
+
+
+def atkinson(gray):
+    """1-bit rows from 0..1 gray, Atkinson dither (as inkdex's tools/game_img.py)."""
+    h, w = len(gray), len(gray[0])
+    g = [list(row) for row in gray]
+    out = [[0] * w for _ in range(h)]
+    for y in range(h):
+        for x in range(w):
+            v = 1 if g[y][x] >= 0.5 else 0
+            out[y][x] = v
+            err = (g[y][x] - v) / 8.0
+            for dx, dy in ((1, 0), (2, 0), (-1, 1), (0, 1), (1, 1), (0, 2)):
+                if 0 <= x + dx < w and y + dy < h:
+                    g[y + dy][x + dx] += err
+    return out
+
+
+def beasts(build, device, width, out):
+    for species in SPECIES:
+        for form in (1, 2, 3):
+            folder = os.path.join(build, f"{species}-{form}")
+            rows2 = masked(os.path.join(folder, f"{device}-2bit.ixi"), 3)
+            small = half(rows2)
+            files = (
+                (f"thu-{species}-{form}", write_bmp2, rows2),
+                (f"thu-{species}-{form}-1b", write_bmp1, masked(os.path.join(folder, f"{device}-1bit.ixi"), 1)),
+                (f"thu-{species}-{form}-nho", write_bmp2, [[round(v * 3) for v in row] for row in small]),
+                (f"thu-{species}-{form}-nho1b", write_bmp1, atkinson(small)),
+            )
+            for name, writer, rows in files:
+                writer(os.path.join(out, "vanquyen", f"{name}-{width}.bmp"), rows)
+    for grade in GRADES:
+        rows2 = masked(os.path.join(build, f"trung-{grade}", f"{device}-2bit.ixi"), 3)
+        write_bmp1(os.path.join(out, "vanquyen", f"trung-{grade}-nho1b-{width}.bmp"), atkinson(half(rows2)))
+    print(f"wrote the beasts and eggs for {width}")
+
+
 def dong_phu(build, device, width, height):
     bg_w, bg_h, bpp, bg, _ = read_ixi(os.path.join(build, "dong-phu", f"{device}-portrait-2bit.ixi"))
     if bpp != 2 or bg_w != width or bg_h != height:
@@ -154,6 +248,7 @@ def main():
         path = os.path.join(args.out, "vanquyen", f"ngu-{width}.bmp")
         write_bmp2(path, dot_pha(sleep, width, height, SLEEP_BAND_SHARE))
         print(f"wrote {path}")
+        beasts(args.build, device, width, args.out)
 
 
 if __name__ == "__main__":
