@@ -79,7 +79,7 @@ struct CongPhap {
 };
 
 struct State {
-  uint32_t linhKhi = 0;                      // total linh khí ever gathered
+  uint32_t linhKhi = 0;                      // linh khí gathered in this life
   uint32_t lifetimeMinutes = 0;              // verified reading minutes credited
   uint32_t rootLinhKhi[ELEMENT_COUNT] = {};  // linh căn: linh khí by book element
   uint32_t finishedBooks[FINISHED_RING] = {};
@@ -99,6 +99,10 @@ struct State {
   uint8_t weekDays = 0;         // reading days in `week`
   uint8_t congPhapNext = 0;     // next slot of congPhap to overwrite
   CongPhap congPhap[CONG_PHAP_SLOTS] = {};
+  // Save v4: chuyển thế.
+  uint32_t pastLinhKhi = 0;  // linh khí gathered in earlier lives
+  uint8_t lives = 0;         // chuyển thế done
+  uint8_t thienLinhCan = 0;  // 1 + element of the last life's strongest root; 0 = none
 };
 
 // What a credit did besides adding linh khí, for the screens to tell.
@@ -117,7 +121,24 @@ struct CreditEvents {
 uint8_t subStage(const State& state);
 // Linh khí from the start of the current sub-stage, and the size of one.
 uint32_t subStageProgress(const State& state);
-uint32_t subStageSize(uint8_t realm);
+uint32_t subStageSize(const State& state);
+
+// Chuyển thế: after Phi Thăng the cultivator may start again from Luyện Khí.
+// Each life needs LIFE_SPEEDUP_PERCENT less linh khí and quyển than the one
+// before, down to LIFE_FLOOR_PERCENT; thiên kiếp trials stay the same.
+constexpr uint8_t LIFE_SPEEDUP_PERCENT = 15;
+constexpr uint8_t LIFE_FLOOR_PERCENT = 60;
+uint8_t lifePercent(const State& state);
+// Linh khí (counted in this life) and quyển needed to enter `realm`.
+uint32_t realmThreshold(const State& state, uint8_t realm);
+uint16_t quyenNeeded(const State& state, uint8_t realm);
+bool canChuyenThe(const State& state);
+// Starts the next life: realm, linh khí, quyển, linh căn and the trial start
+// over; công pháp, finished books, the reading rhythm and bùa stay. The last
+// life's strongest root becomes the thiên linh căn (shown, no bonus).
+bool chuyenThe(State& state);
+// Title after `lives` chuyển thế (Vietnamese proper noun); "" before the first.
+const char* lifeTitle(uint8_t lives);
 
 // Linh khí and finished books are enough for the next realm: the thiên kiếp
 // trial runs from here.
@@ -169,13 +190,15 @@ Element elementForHash(uint32_t hash);
 
 // Save file: "VQS1", u16 version, u16 payload size, payload, u32 CRC-32.
 // Versions 1 (phase 1) and 2 are still read; 2 appends the reading rhythm, 3
-// the minutes read in each công pháp's book.
-constexpr uint16_t SAVE_VERSION = 3;
+// the minutes read in each công pháp's book, 4 chuyển thế.
+constexpr uint16_t SAVE_VERSION = 4;
 constexpr size_t SAVE_PAYLOAD_V1_BYTES = 4 + 4 + 4 * ELEMENT_COUNT + 4 * FINISHED_RING + 4 + 2 + 2 + 1 + 1;
 constexpr size_t SAVE_PAYLOAD_V2_BYTES = SAVE_PAYLOAD_V1_BYTES + 4 * 4 + 2 + 4 * 1 + 5 * CONG_PHAP_SLOTS;
-constexpr size_t SAVE_PAYLOAD_BYTES = SAVE_PAYLOAD_V2_BYTES + 2 * CONG_PHAP_SLOTS;
+constexpr size_t SAVE_PAYLOAD_V3_BYTES = SAVE_PAYLOAD_V2_BYTES + 2 * CONG_PHAP_SLOTS;
+constexpr size_t SAVE_PAYLOAD_BYTES = SAVE_PAYLOAD_V3_BYTES + 4 + 1 + 1;
 constexpr size_t SAVE_V1_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V1_BYTES + 4;
 constexpr size_t SAVE_V2_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V2_BYTES + 4;
+constexpr size_t SAVE_V3_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V3_BYTES + 4;
 constexpr size_t SAVE_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_BYTES + 4;
 void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]);
 bool decodeState(const uint8_t* data, size_t size, State& out);

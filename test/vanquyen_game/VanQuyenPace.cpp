@@ -102,6 +102,27 @@ void calibrate() {
   }
 }
 
+// Weeks each life takes from Luyện Khí to Phi Thăng, chuyển thế right after.
+void lives(const Profile& p) {
+  constexpr uint8_t LIVES = 5;
+  State s{};
+  Reader reader;
+  uint32_t lifeStart = 0;
+  std::printf("  %-24s", p.name);
+  for (uint32_t i = 0; i < MAX_DAYS && s.lives < LIVES; ++i) {
+    const uint32_t day = START_DAY + i;
+    if (!(p.skipSunday && day % 7 == 3)) reader.readDay(s, day, p.minutesPerDay, p.bookMinutes);
+    while (breakthrough(s)) {
+    }
+    if (canChuyenThe(s)) {
+      std::printf(" | %5.1f wk", (i + 1 - lifeStart) / 7.0);
+      lifeStart = i + 1;
+      chuyenThe(s);
+    }
+  }
+  std::printf("\n");
+}
+
 }  // namespace
 
 int main(int argc, char**) {
@@ -128,7 +149,9 @@ int main(int argc, char**) {
   }
   std::printf("\nLinh khí after 30 days:");
   for (size_t i = 0; i < COUNT; ++i) std::printf(" %u", firstMonth[i]);
-  std::printf("\n\nProfiles:\n");
+  std::printf("\n\nWeeks per life (chuyển thế at Phi Thăng), lives 1-5:\n");
+  for (const Profile& p : profiles) lives(p);
+  std::printf("\nProfiles:\n");
   for (size_t i = 0; i < COUNT; ++i) std::printf("  %c: %s\n", static_cast<char>('A' + i), profiles[i].name);
   return 0;
 }

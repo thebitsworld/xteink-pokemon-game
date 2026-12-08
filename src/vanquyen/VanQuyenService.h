@@ -34,6 +34,8 @@ class VanQuyenService {
   LoadStatus load(State& out);
   // Breaks through to the next realm when allowed; saves on success.
   bool breakthrough(State& out);
+  // Chuyển thế after Phi Thăng, saved; false when not at Phi Thăng or the save fails.
+  bool chuyenThe(State& out);
 
   // Seam for tests and the tracker: credit whole verified minutes.
   bool creditMinutes(uint16_t minutes, uint8_t bookProgressPercent);

@@ -36,6 +36,8 @@ class VanQuyenActivity final : public Activity {
   int drawGoal(int x, int y, int width, int maxLines, int fontId);
   void drawHeader(const char* title);
   void drawHints();
+  // "Kiếp 2 · Tán Tiên" after a chuyển thế; false (nothing written) in the first life.
+  bool lifeLine(char* out, size_t size) const;
 
   void renderText(bool clearGray);
   void renderDetails();
@@ -49,7 +51,9 @@ class VanQuyenActivity final : public Activity {
   bool error_ = false;
   bool artShown_ = false;  // the last frame had the art (pages and gray cleanup)
   Page page_ = Page::Cave;
-  std::string message_;  // shown once after a breakthrough
+  std::string message_;       // shown once after a breakthrough or chuyển thế
+  std::string messageTitle_;  // the big line over message_ on the breakthrough screen
+  bool askRebirth_ = false;   // Chuyển thế pressed once: the next press confirms
 };
 
 #endif

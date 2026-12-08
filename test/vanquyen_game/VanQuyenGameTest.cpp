@@ -40,7 +40,7 @@ TEST(VanQuyenGame, CapSplitsInsideOneCredit) {
 TEST(VanQuyenGame, SubStagesStopAtRealmEndUntilBreakthrough) {
   State s{};
   EXPECT_EQ(subStage(s), 0);
-  s.linhKhi = subStageSize(0) * 3 + 5;
+  s.linhKhi = subStageSize(s) * 3 + 5;
   EXPECT_EQ(subStage(s), 3);
   EXPECT_EQ(subStageProgress(s), 5U);
   s.linhKhi = realmInfo(2).threshold + 5;  // past Trúc Cơ's and Kết Đan's thresholds
@@ -362,4 +362,93 @@ TEST(VanQuyenGame, SaveV1FromPhaseOneStillLoads) {
   EXPECT_EQ(back.realm, 1);
   EXPECT_EQ(back.streak, 0);
   EXPECT_EQ(back.bua, 0);
+}
+
+TEST(VanQuyenGame, ChuyenTheStartsAQuickerLifeAndKeepsTheBooks) {
+  State s{};
+  s.realm = LAST_REALM - 1;
+  EXPECT_FALSE(chuyenThe(s));  // only from Phi Thăng
+  s.realm = LAST_REALM;
+  s.linhKhi = 140000;
+  s.booksFinished = 16;
+  s.streak = 30;
+  s.bua = 2;
+  s.trialDays = 4;
+  s.rootLinhKhi[static_cast<uint8_t>(Element::Thuy)] = 50000;
+  s.rootLinhKhi[static_cast<uint8_t>(Element::Hoa)] = 20000;
+  noteBookProgress(s, 77, 100);
+  noteBookMinutes(s, 88, 250);
+  ASSERT_TRUE(chuyenThe(s));
+  EXPECT_EQ(s.lives, 1);
+  EXPECT_EQ(s.realm, 0);
+  EXPECT_EQ(s.linhKhi, 0U);
+  EXPECT_EQ(s.pastLinhKhi, 140000U);
+  EXPECT_EQ(s.booksFinished, 0);
+  EXPECT_EQ(s.trialDays, 0);
+  EXPECT_EQ(s.thienLinhCan, static_cast<uint8_t>(Element::Thuy) + 1);
+  EXPECT_EQ(s.rootLinhKhi[static_cast<uint8_t>(Element::Thuy)], 0U);
+  EXPECT_EQ(s.streak, 30);
+  EXPECT_EQ(s.bua, 2);
+  EXPECT_TRUE(bookKnown(s, 77));
+  EXPECT_FALSE(noteBookProgress(s, 77, 100));  // a finished book gives no quyển again
+  EXPECT_EQ(noteBookMinutes(s, 88, 50), 1);     // the book's minutes carry on toward its quyển
+  EXPECT_STREQ(lifeTitle(s.lives), "Tán Tiên");
+}
+
+TEST(VanQuyenGame, EachLifeNeedsLessDownToTheFloor) {
+  State s{};
+  EXPECT_EQ(lifePercent(s), 100);
+  EXPECT_EQ(realmThreshold(s, 2), realmInfo(2).threshold);
+  s.lives = 1;
+  EXPECT_EQ(lifePercent(s), 85);
+  EXPECT_EQ(realmThreshold(s, 2), realmInfo(2).threshold * 85 / 100);
+  EXPECT_EQ(quyenNeeded(s, 1), 1);  // rounded up: still one book
+  EXPECT_EQ(quyenNeeded(s, LAST_REALM), (realmInfo(LAST_REALM).booksNeeded * 85 + 99) / 100);
+  s.lives = 2;
+  EXPECT_EQ(lifePercent(s), 70);
+  s.lives = 3;
+  EXPECT_EQ(lifePercent(s), LIFE_FLOOR_PERCENT);
+  s.lives = 200;
+  EXPECT_EQ(lifePercent(s), LIFE_FLOOR_PERCENT);
+  EXPECT_STREQ(lifeTitle(200), "Kim Tiên");
+  EXPECT_STREQ(lifeTitle(0), "");
+
+  s.lives = 1;
+  s.linhKhi = realmThreshold(s, 1);
+  s.booksFinished = 1;
+  EXPECT_TRUE(trialOpen(s));
+  s.linhKhi -= 1;
+  EXPECT_FALSE(trialOpen(s));
+}
+
+TEST(VanQuyenGame, SaveV4KeepsLivesAndV3StillLoads) {
+  State s{};
+  s.lives = 2;
+  s.pastLinhKhi = 270000;
+  s.thienLinhCan = 3;
+  noteBookMinutes(s, 99, 120);
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.lives, 2);
+  EXPECT_EQ(back.pastLinhKhi, 270000U);
+  EXPECT_EQ(back.thienLinhCan, 3);
+
+  uint8_t v3[SAVE_V3_BYTES];
+  std::memcpy(v3, bytes, SAVE_V3_BYTES - 4);
+  v3[4] = 3;
+  v3[6] = static_cast<uint8_t>(SAVE_PAYLOAD_V3_BYTES);
+  v3[7] = static_cast<uint8_t>(SAVE_PAYLOAD_V3_BYTES >> 8);
+  const uint32_t crc = crc32(0, v3, SAVE_V3_BYTES - 4);
+  for (int i = 0; i < 4; ++i) v3[SAVE_V3_BYTES - 4 + i] = static_cast<uint8_t>(crc >> (8 * i));
+  ASSERT_TRUE(decodeState(v3, sizeof(v3), back));
+  EXPECT_EQ(back.congPhap[0].minutes, 120);
+  EXPECT_EQ(back.lives, 0);
+  EXPECT_EQ(back.thienLinhCan, 0);
+
+  bytes[SAVE_BYTES - 5] = ELEMENT_COUNT + 1;  // thiên linh căn out of range
+  const uint32_t bad = crc32(0, bytes, SAVE_BYTES - 4);
+  for (int i = 0; i < 4; ++i) bytes[SAVE_BYTES - 4 + i] = static_cast<uint8_t>(bad >> (8 * i));
+  EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
 }

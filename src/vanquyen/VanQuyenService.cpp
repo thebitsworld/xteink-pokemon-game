@@ -141,6 +141,16 @@ bool VanQuyenService::breakthrough(State& out) {
   return true;
 }
 
+bool VanQuyenService::chuyenThe(State& out) {
+  if (!ensureLoaded()) return false;
+  State next = state_;
+  if (!vanquyen::chuyenThe(next) || !save(next)) return false;
+  LOG_INF("VanQuyen", "Chuyen the: life %u", static_cast<unsigned>(next.lives) + 1U);
+  state_ = next;
+  out = state_;
+  return true;
+}
+
 void VanQuyenService::beginReadingSession(const std::string& bookPath, const std::string& bookTitle) {
   sessionActive_ = false;
   if (!ensureLoaded()) return;

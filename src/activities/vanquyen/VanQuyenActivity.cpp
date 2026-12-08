@@ -115,6 +115,11 @@ void VanQuyenActivity::loop() {
   int y = 0;
   if (TouchHeaderBackButton::wasTapped(mappedInput, renderer) ||
       mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+    if (askRebirth_) {
+      askRebirth_ = false;
+      requestUpdate();
+      return;
+    }
     finish();
     return;
   }
@@ -123,6 +128,7 @@ void VanQuyenActivity::loop() {
       (mappedInput.wasReleased(MappedInputManager::Button::Left) ||
        mappedInput.wasReleased(MappedInputManager::Button::Right))) {
     page_ = page_ == Page::Cave ? Page::Details : Page::Cave;
+    askRebirth_ = false;
     requestUpdate();
     return;
   }
@@ -139,12 +145,38 @@ void VanQuyenActivity::loop() {
       char text[160];
       std::snprintf(text, sizeof(text), tr(STR_VQ_BREAK_DONE), vanquyen::realmName(state_.realm));
       message_ = text;
+      messageTitle_ = vanquyen::realmName(state_.realm);
       page_ = Page::Cave;
     } else {
       error_ = true;
     }
     requestUpdate();
+    return;
   }
+  if (!error_ && !fresh_ && vanquyen::canChuyenThe(state_)) {
+    if (!askRebirth_) {
+      askRebirth_ = true;
+    } else {
+      askRebirth_ = false;
+      if (vanquyen::deviceVanQuyenService().chuyenThe(state_)) {
+        char text[160];
+        std::snprintf(text, sizeof(text), tr(STR_VQ_REBIRTH_DONE), static_cast<unsigned>(state_.lives) + 1U);
+        message_ = text;
+        messageTitle_ = vanquyen::lifeTitle(state_.lives);
+        page_ = Page::Cave;
+      } else {
+        error_ = true;
+      }
+    }
+    requestUpdate();
+  }
+}
+
+bool VanQuyenActivity::lifeLine(char* out, const size_t size) const {
+  if (state_.lives == 0) return false;
+  std::snprintf(out, size, tr(STR_VQ_LIFE), static_cast<unsigned>(state_.lives) + 1U,
+                vanquyen::lifeTitle(state_.lives));
+  return true;
 }
 
 int VanQuyenActivity::drawLines(const int fontId, const int x, const int y, const int width, const char* text,
@@ -177,7 +209,7 @@ int VanQuyenActivity::drawStage(const int x, const int top, const int width, con
   std::snprintf(line, sizeof(line), "%s: %s", tr(STR_VQ_LINH_KHI), number);
   renderer.drawText(UI_12_FONT_ID, x, y, line, true, EpdFontFamily::BOLD);
   const bool hasNext = state_.realm < vanquyen::LAST_REALM;
-  const uint32_t size = hasNext ? vanquyen::subStageSize(state_.realm) : 0;
+  const uint32_t size = hasNext ? vanquyen::subStageSize(state_) : 0;
   const uint32_t done = hasNext ? std::min(vanquyen::subStageProgress(state_), size) : 0;
   formatNumber(done, number, sizeof(number));
   formatNumber(size, number2, sizeof(number2));
@@ -255,6 +287,13 @@ int VanQuyenActivity::drawRoots(const int x, const int top, const int width) {
     drawBar(renderer, x + labelWidth, y + 2, width - labelWidth, 12, state_.rootLinhKhi[e], strongest);
     y += renderer.getLineHeight(SMALL_FONT_ID) + 2;
   }
+  if (state_.thienLinhCan > 0) {
+    char line[64];
+    std::snprintf(line, sizeof(line), tr(STR_VQ_THIEN_LINH_CAN),
+                  vanquyen::elementName(static_cast<vanquyen::Element>(state_.thienLinhCan - 1)));
+    renderer.drawText(SMALL_FONT_ID, x, y, line, true);
+    y += renderer.getLineHeight(SMALL_FONT_ID) + 2;
+  }
   return y - top;
 }
 
@@ -273,6 +312,7 @@ int VanQuyenActivity::drawGoal(const int x, const int top, const int width, cons
   char line[192];
   char number[24];
   if (!message_.empty()) return drawLines(fontId, x, top, width, message_.c_str(), maxLines, true);
+  if (askRebirth_) return drawLines(fontId, x, top, width, tr(STR_VQ_REBIRTH_ASK), maxLines, true);
   if (fresh_) return drawLines(fontId, x, top, width, tr(STR_VQ_NO_SAVE), maxLines);
   if (state_.realm >= vanquyen::LAST_REALM) return drawLines(fontId, x, top, width, tr(STR_VQ_PEAK), maxLines);
   if (vanquyen::canBreakthrough(state_)) {
@@ -291,14 +331,14 @@ int VanQuyenActivity::drawGoal(const int x, const int top, const int width, cons
     drawBar(renderer, x, y, width, 14, state_.trialDays, trial.days);
     return y + 14 - top;
   }
-  const auto& next = vanquyen::realmInfo(state_.realm + 1);
-  formatNumber(next.threshold, number, sizeof(number));
+  const uint8_t next = state_.realm + 1;
+  formatNumber(vanquyen::realmThreshold(state_, next), number, sizeof(number));
   // The threshold goes in as grouped text: its "%u" becomes the digits.
   std::string text = tr(STR_VQ_BREAK_NEEDS);
   const size_t first = text.find("%u");
   if (first != std::string::npos) text.replace(first, 2, number);
   std::snprintf(line, sizeof(line), text.c_str(), vanquyen::realmName(state_.realm + 1),
-                static_cast<unsigned>(next.booksNeeded));
+                static_cast<unsigned>(vanquyen::quyenNeeded(state_, next)));
   return drawLines(fontId, x, top, width, line, maxLines);
 }
 
@@ -314,11 +354,15 @@ void VanQuyenActivity::drawHeader(const char* title) {
 
 void VanQuyenActivity::drawHints() {
   const bool canBreak = !error_ && message_.empty() && vanquyen::canBreakthrough(state_);
-  const char* confirmLabel = !message_.empty() ? tr(STR_OK) : canBreak ? tr(STR_VQ_BREAKTHROUGH) : "";
+  const bool canRebirth = !error_ && !fresh_ && message_.empty() && vanquyen::canChuyenThe(state_);
+  const char* confirmLabel = !message_.empty() ? tr(STR_OK)
+                             : canBreak        ? tr(STR_VQ_BREAKTHROUGH)
+                             : canRebirth      ? tr(STR_VQ_REBIRTH)
+                                               : "";
   const char* pageLabel = !artShown_ || !message_.empty() ? ""
                           : page_ == Page::Cave           ? tr(STR_VQ_PAGE_DETAILS)
                                                           : tr(STR_VQ_PAGE_CAVE);
-  const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), confirmLabel, pageLabel, "");
+  const auto labels = mappedInput.mapLabels(askRebirth_ ? tr(STR_CANCEL) : mappedInput.withBackArrow(tr(STR_BACK)), confirmLabel, pageLabel, "");
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
 }
 
@@ -337,6 +381,11 @@ void VanQuyenActivity::renderText(const bool clearGray) {
     drawLines(UI_12_FONT_ID, x, y, width, message_.c_str(), 4, true);
   } else {
     y += drawStage(x, y, width, false);
+    char life[48];
+    if (lifeLine(life, sizeof(life))) {
+      renderer.drawText(SMALL_FONT_ID, x, y, life, true, EpdFontFamily::BOLD);
+      y += renderer.getLineHeight(SMALL_FONT_ID) + 3;
+    }
     y += drawRhythm(x, y, width);
     y += drawCongPhap(x, y, width) + GAP - 3;
     y += drawRoots(x, y, width) + GAP;
@@ -363,7 +412,12 @@ void VanQuyenActivity::renderDetails() {
                 static_cast<unsigned>(state_.booksFinished), tr(STR_VQ_READ_MINUTES),
                 static_cast<unsigned long>(state_.lifetimeMinutes / 60),
                 static_cast<unsigned long>(state_.lifetimeMinutes % 60));
-  y += drawLines(SMALL_FONT_ID, x, y, width, line, 2) + GAP;
+  y += drawLines(SMALL_FONT_ID, x, y, width, line, 2);
+  if (lifeLine(line, sizeof(line))) {
+    renderer.drawText(SMALL_FONT_ID, x, y, line, true, EpdFontFamily::BOLD);
+    y += renderer.getLineHeight(SMALL_FONT_ID);
+  }
+  y += GAP;
   y += drawRoots(x, y, width) + GAP;
   renderer.drawText(UI_12_FONT_ID, x, y, tr(STR_VQ_CONG_PHAP_TITLE), true, EpdFontFamily::BOLD);
   y += renderer.getLineHeight(UI_12_FONT_ID) + 4;
@@ -409,7 +463,13 @@ bool VanQuyenActivity::renderCave(const char* artPath) {
     } else {
       y += drawStage(x, y, width, true);
       char line[96];
-      std::snprintf(line, sizeof(line), "%s: %u", tr(STR_VQ_BOOKS_DONE), static_cast<unsigned>(state_.booksFinished));
+      char life[48];
+      if (lifeLine(life, sizeof(life))) {
+        std::snprintf(line, sizeof(line), "%s: %u · %s", tr(STR_VQ_BOOKS_DONE),
+                      static_cast<unsigned>(state_.booksFinished), life);
+      } else {
+        std::snprintf(line, sizeof(line), "%s: %u", tr(STR_VQ_BOOKS_DONE), static_cast<unsigned>(state_.booksFinished));
+      }
       renderer.drawText(SMALL_FONT_ID, x, y, line, true);
       y += renderer.getLineHeight(SMALL_FONT_ID) + 2;
       const int congPhap = drawCongPhap(x, y, width);
@@ -437,7 +497,7 @@ bool VanQuyenActivity::renderBreakthrough(const char* artPath) {
     int shown = screenHeight;
     if (!drawArt(renderer, artPath, 0, screenHeight, shown)) return false;
     if (!completeFrame) return true;
-    const char* realm = vanquyen::realmName(state_.realm);
+    const char* realm = messageTitle_.c_str();
     const int realmWidth = renderer.getTextWidth(LEXENDDECA_16_FONT_ID, realm, EpdFontFamily::BOLD);
     int y = bandTop + 12;
     renderer.drawText(LEXENDDECA_16_FONT_ID, (screenWidth - realmWidth) / 2, y, realm, true, EpdFontFamily::BOLD);

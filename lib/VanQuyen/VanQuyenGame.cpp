@@ -89,24 +89,68 @@ const char* elementName(const Element element) {
   return index < ELEMENT_COUNT ? ELEMENT_NAMES[index] : "";
 }
 
-uint32_t subStageSize(const uint8_t realm) {
-  const uint8_t r = clampRealm(realm);
+uint8_t lifePercent(const State& state) {
+  const unsigned saved = static_cast<unsigned>(state.lives) * LIFE_SPEEDUP_PERCENT;
+  return saved >= 100U - LIFE_FLOOR_PERCENT ? LIFE_FLOOR_PERCENT : static_cast<uint8_t>(100U - saved);
+}
+
+uint32_t realmThreshold(const State& state, const uint8_t realm) {
+  return static_cast<uint32_t>(static_cast<uint64_t>(REALMS[clampRealm(realm)].threshold) * lifePercent(state) / 100U);
+}
+
+uint16_t quyenNeeded(const State& state, const uint8_t realm) {
+  // Rounded up, so a realm that needs a quyển still needs one.
+  const unsigned books = REALMS[clampRealm(realm)].booksNeeded;
+  return static_cast<uint16_t>((books * lifePercent(state) + 99U) / 100U);
+}
+
+bool canChuyenThe(const State& state) { return state.realm >= LAST_REALM; }
+
+bool chuyenThe(State& state) {
+  if (!canChuyenThe(state)) return false;
+  uint8_t strongest = 0;
+  for (uint8_t e = 1; e < ELEMENT_COUNT; ++e) {
+    if (state.rootLinhKhi[e] > state.rootLinhKhi[strongest]) strongest = e;
+  }
+  state.thienLinhCan = state.rootLinhKhi[strongest] > 0 ? static_cast<uint8_t>(strongest + 1) : 0;
+  const uint64_t past = static_cast<uint64_t>(state.pastLinhKhi) + state.linhKhi;
+  state.pastLinhKhi = past > UINT32_MAX ? UINT32_MAX : static_cast<uint32_t>(past);
+  state.linhKhi = 0;
+  state.booksFinished = 0;
+  state.realm = 0;
+  state.trialDays = 0;
+  state.lastTrialDay = 0;
+  for (uint32_t& v : state.rootLinhKhi) v = 0;
+  if (state.lives < UINT8_MAX) ++state.lives;
+  return true;
+}
+
+const char* lifeTitle(const uint8_t lives) {
+  static constexpr const char* TITLES[] = {"", "Tán Tiên", "Chân Tiên", "Huyền Tiên", "Kim Tiên"};
+  constexpr uint8_t LAST = sizeof(TITLES) / sizeof(TITLES[0]) - 1;
+  return TITLES[lives > LAST ? LAST : lives];
+}
+
+uint32_t subStageSize(const State& state) {
+  const uint8_t r = clampRealm(state.realm);
   if (r == LAST_REALM) return 1;
-  return (REALMS[r + 1].threshold - REALMS[r].threshold) / REALMS[r].subStages;
+  const uint32_t size = (realmThreshold(state, r + 1) - realmThreshold(state, r)) / REALMS[r].subStages;
+  return size == 0 ? 1 : size;
 }
 
 uint8_t subStage(const State& state) {
   const uint8_t r = clampRealm(state.realm);
-  const RealmInfo& info = REALMS[r];
-  if (r == LAST_REALM || state.linhKhi <= info.threshold) return 0;
-  const uint32_t stage = (state.linhKhi - info.threshold) / subStageSize(r);
-  return static_cast<uint8_t>(stage >= info.subStages ? info.subStages - 1 : stage);
+  const uint32_t start = realmThreshold(state, r);
+  if (r == LAST_REALM || state.linhKhi <= start) return 0;
+  const uint32_t stage = (state.linhKhi - start) / subStageSize(state);
+  const uint8_t stages = REALMS[r].subStages;
+  return static_cast<uint8_t>(stage >= stages ? stages - 1 : stage);
 }
 
 uint32_t subStageProgress(const State& state) {
   const uint8_t r = clampRealm(state.realm);
   if (r == LAST_REALM) return 0;
-  const uint32_t start = REALMS[r].threshold + static_cast<uint32_t>(subStage(state)) * subStageSize(r);
+  const uint32_t start = realmThreshold(state, r) + static_cast<uint32_t>(subStage(state)) * subStageSize(state);
   return state.linhKhi > start ? state.linhKhi - start : 0;
 }
 
@@ -114,8 +158,8 @@ const Trial& trialFor(const uint8_t intoRealm) { return TRIALS[intoRealm == 0 ? 
 
 bool trialOpen(const State& state) {
   if (state.realm >= LAST_REALM) return false;
-  const RealmInfo& next = REALMS[state.realm + 1];
-  return state.linhKhi >= next.threshold && state.booksFinished >= next.booksNeeded;
+  const uint8_t next = state.realm + 1;
+  return state.linhKhi >= realmThreshold(state, next) && state.booksFinished >= quyenNeeded(state, next);
 }
 
 bool canBreakthrough(const State& state) {
@@ -374,6 +418,10 @@ void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]) {
   }
   // Version 3.
   for (const CongPhap& c : state.congPhap) put16(p, c.minutes);
+  // Version 4.
+  put32(p, state.pastLinhKhi);
+  *p++ = state.lives;
+  *p++ = state.thienLinhCan;
   const uint32_t crc = crc32(0, out, static_cast<size_t>(p - out));
   put32(p, crc);
 }
@@ -388,6 +436,8 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
     total = SAVE_V1_BYTES;
   } else if (version == 2 && payload == SAVE_PAYLOAD_V2_BYTES) {
     total = SAVE_V2_BYTES;
+  } else if (version == 3 && payload == SAVE_PAYLOAD_V3_BYTES) {
+    total = SAVE_V3_BYTES;
   } else if (version == SAVE_VERSION && payload == SAVE_PAYLOAD_BYTES) {
     total = SAVE_BYTES;
   } else {
@@ -425,7 +475,13 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
   if (version >= 3) {
     for (CongPhap& c : s.congPhap) c.minutes = get16(p);
   }
-  if (s.realm > LAST_REALM || s.finishedNext >= FINISHED_RING || s.congPhapNext >= CONG_PHAP_SLOTS || s.bua > MAX_BUA) {
+  if (version >= 4) {
+    s.pastLinhKhi = get32(p);
+    s.lives = *p++;
+    s.thienLinhCan = *p++;
+  }
+  if (s.realm > LAST_REALM || s.finishedNext >= FINISHED_RING || s.congPhapNext >= CONG_PHAP_SLOTS || s.bua > MAX_BUA ||
+      s.thienLinhCan > ELEMENT_COUNT) {
     return false;
   }
   out = s;
