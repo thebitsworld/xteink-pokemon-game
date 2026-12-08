@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.5.6] - 2026-12-09
+
 ### Added
 
 - Metalio Plus: the **Battery** page has a **Capacity learning** row: whether the discharge under way will let the battery chip relearn its real full capacity (shown in the Health row) - it needs a discharge from full down to about 7% without charging, drawing at least about 176 mA at the end (read from the chip, nothing written to it).

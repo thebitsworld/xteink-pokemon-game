@@ -5,7 +5,11 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. The long session-by-session narrative it used to hold
 is in git history (before 2026-10-08).
 
-## Where things stand (2026-12-08, v2.5.5 released)
+## Where things stand (2026-12-09, v2.5.6 released)
+
+- v2.5.6 (2026-12-09): Plus sleep screen cleared to white before its picture (`epdiyLcdWhiteFirstNext`, +1 s before
+  standby / power-off; PLAN 117) and the battery page's "Capacity learning" row (OperationStatus VDQ/EDV2/CFGUPDATE,
+  read-only; PLAN 118: learning needs >= 3C/32 ~176 mA at EDV2). Neither tried on a unit yet.
 
 - v2.5.5 (2026-12-08): PLAN 116 battery history on the Plus (`src/platform/PlusBatteryHistory`
   writes `/.crosspoint/battery-history.csv` at boot / every 5 min awake / before sleep; `lib/PlusBattery/BatteryHistory.h`
