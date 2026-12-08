@@ -835,6 +835,11 @@ void InkHomeActivity::vanQuyenNotice(char* out, const size_t size) const {
     snprintf(part, sizeof(part), tr(STR_VQ_CARD_NEW_EGGS), static_cast<unsigned>(a.newEggs));
     add(part);
   }
+  if (a.newPhapBao > 0) {
+    snprintf(part, sizeof(part), tr(STR_VQ_CARD_NEW_PHAP_BAO), static_cast<unsigned>(a.newPhapBao));
+    add(part);
+  }
+  // Last: the least news, the first cut when the card is short.
   if (a.eggWaits) add(tr(STR_VQ_CARD_EGG_WAITS));
 #else
   (void)size;

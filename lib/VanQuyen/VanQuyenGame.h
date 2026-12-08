@@ -72,10 +72,13 @@ struct Trial {
 // The trial for breaking into `intoRealm` (1..LAST_REALM).
 const Trial& trialFor(uint8_t intoRealm);
 
+constexpr uint8_t CONG_PHAP_FORGED = 0x01;  // the lò luyện forged this book's pháp bảo (save v7)
+
 struct CongPhap {
   uint32_t bookHash = 0;
   uint8_t tang = 0;      // 0..CONG_PHAP_TANG
   uint16_t minutes = 0;  // verified minutes read in this book (save v3)
+  uint8_t flags = 0;     // CONG_PHAP_FORGED (save v7)
 };
 
 // Spirit beasts (phase 3). Eggs come from reading time, like the Pokémon
@@ -111,6 +114,34 @@ struct Incubator {
 constexpr uint8_t BEAST_CONTRACTED = 0x01;  // in a contract slot (else Linh Thú Viên)
 constexpr uint8_t BEAST_BAN_MENH = 0x02;    // the first beast hatched; never released
 constexpr uint8_t BEAST_NEW = 0x04;         // hatched, not shown yet
+
+// Đan dược (phase 4): thảo dược drop from reading like eggs, in the book's
+// element, and the đan phòng turns them into pills.
+constexpr uint16_t HERB_ROLL_MINUTES = 30;
+constexpr uint8_t HERB_CHANCE_PERCENT = 35;
+constexpr uint8_t HERB_MISSES_BEFORE_GUARANTEE = 4;
+constexpr uint8_t HERB_MAX = 99;  // herbs of one element
+constexpr uint8_t PILL_MAX = 99;  // pills of one kind
+enum class Pill : uint8_t { TuKhi = 0, LinhThu, HoMach, BoiNguyen, TayTuy };
+constexpr uint8_t PILL_COUNT = 5;
+constexpr uint32_t TU_KHI_LINH_KHI = 660;  // 30 minutes of reading
+constexpr uint8_t TU_KHI_PER_DAY = 3;
+constexpr uint8_t PILL_SUCCESS_PERCENT = 80;
+constexpr uint8_t PILL_SUCCESS_DAN_HOA_PERCENT = 95;  // with Xích Diễm Điểu contracted (đan hỏa)
+constexpr uint8_t TAY_TUY_PERCENT = 25;               // of the strongest root, to the weakest
+
+// Pháp bảo (phase 4): the lò luyện forges one when a book reaches
+// FORGE_MINUTES and one more when it is finished. Its element is the book's,
+// its kind comes from the book's hash; 6 kinds × 5 elements = 30 in the phổ.
+enum class PhapBaoKind : uint8_t { Kiem = 0, An, Thuan, Giap, Ngoa, Chau };
+constexpr uint8_t PHAP_BAO_KINDS = 6;
+constexpr uint8_t PHAP_BAO_TYPES = PHAP_BAO_KINDS * ELEMENT_COUNT;    // element * 6 + kind
+constexpr uint8_t PHAP_BAO_GRADES = 4;                                // Hạ, Trung, Thượng, Cực
+constexpr uint8_t PHAP_BAO_ITEMS = PHAP_BAO_TYPES * PHAP_BAO_GRADES;  // type * 4 + grade
+constexpr uint16_t FORGE_MINUTES = 90;
+constexpr uint8_t PHAP_BAO_MAX = 99;  // of one type and grade
+constexpr uint8_t PHAP_BAO_FUSE_COUNT = 3;
+constexpr uint8_t PHAP_BAO_SLOTS = 3;  // 1, 2 from Kết Đan, 3 from Hóa Thần
 
 struct Beast {
   uint8_t species = 0;  // = element for now
@@ -157,22 +188,38 @@ struct State {
   Beast beasts[BEAST_MAX] = {};
   // Save v6: the card on Hôm nay.
   uint8_t newEggs = 0;  // eggs put in the bag since the player last opened the game
+  // Save v7: đan dược and pháp bảo.
+  uint16_t herbRollMinutes = 0;
+  uint8_t herbMisses = 0;
+  uint8_t herbs[ELEMENT_COUNT] = {};
+  uint8_t pills[PILL_COUNT] = {};          // pills[LinhThu] unused: see linhThuDan
+  uint8_t linhThuDan[ELEMENT_COUNT] = {};  // Linh Thú Đan by element
+  uint32_t pillDay = 0;                    // day of tuKhiToday
+  uint8_t tuKhiToday = 0;
+  uint32_t hoMachDay = 0;  // the day a Hộ Mạch Đan lifts the daily cap
+  uint8_t phapBao[PHAP_BAO_ITEMS] = {};
+  uint8_t equipped[PHAP_BAO_SLOTS] = {};  // 1 + item; 0 = empty
+  uint32_t phapBaoSeen = 0;               // phổ: bit per type ever forged
+  uint8_t newPhapBao = 0;                 // forged since the player last opened the game
+  uint8_t lastForged = 0;                 // 1 + item; 0 = none
 };
 
 // What a credit did besides adding linh khí, for the screens to tell.
 struct CreditEvents {
-  bool readingDay = false;     // today just became a reading day
-  bool trialDay = false;       // today just counted for the thiên kiếp trial
-  bool trialReset = false;     // the trial started over (a missed day, no bùa)
-  bool streakReset = false;    // the streak started over
-  uint8_t buaUsed = 0;         // bùa spent on missed days
-  bool weeklyReward = false;   // the weekly challenge was just met
-  uint32_t bonusLinhKhi = 0;   // weekly reward included in the gain
-  uint32_t hoPhapLinhKhi = 0;  // drawn by the hộ pháp (not in the gain)
-  uint8_t hoPhapLevels = 0;    // levels the hộ pháp gained
-  uint8_t eggsFound = 0;       // eggs put in the bag
-  uint8_t eggsSkipped = 0;     // rolls that hit a full grade in the bag
-  uint8_t hatched = 0;         // beasts hatched
+  bool readingDay = false;      // today just became a reading day
+  bool trialDay = false;        // today just counted for the thiên kiếp trial
+  bool trialReset = false;      // the trial started over (a missed day, no bùa)
+  bool streakReset = false;     // the streak started over
+  uint8_t buaUsed = 0;          // bùa spent on missed days
+  bool weeklyReward = false;    // the weekly challenge was just met
+  uint32_t bonusLinhKhi = 0;    // weekly reward included in the gain
+  uint32_t hoPhapLinhKhi = 0;   // drawn by the hộ pháp (not in the gain)
+  uint8_t hoPhapLevels = 0;     // levels the hộ pháp gained
+  uint8_t eggsFound = 0;        // eggs put in the bag
+  uint8_t eggsSkipped = 0;      // rolls that hit a full grade in the bag
+  uint8_t hatched = 0;          // beasts hatched
+  uint8_t herbsFound = 0;       // thảo dược put in the store
+  uint32_t phapBaoLinhKhi = 0;  // the equipped pháp bảo's share of the gain
 };
 
 // Sub-stage reached inside the current realm; stops at the realm's last one
@@ -293,12 +340,80 @@ void clearNewEggs(State& state);
 
 // What waits for the player, for the card on Hôm nay.
 struct Attention {
-  uint8_t hatched = 0;    // beasts hatched and not seen yet (BEAST_NEW)
-  uint8_t newEggs = 0;    // eggs found since the game was last opened
-  bool eggWaits = false;  // an egg in the bag and a free incubator
-  bool any() const { return hatched > 0 || newEggs > 0 || eggWaits; }
+  uint8_t hatched = 0;     // beasts hatched and not seen yet (BEAST_NEW)
+  uint8_t newEggs = 0;     // eggs found since the game was last opened
+  bool eggWaits = false;   // an egg in the bag and a free incubator
+  uint8_t newPhapBao = 0;  // pháp bảo forged since the game was last opened
+  bool any() const { return hatched > 0 || newEggs > 0 || eggWaits || newPhapBao > 0; }
 };
 Attention attention(const State& state);
+
+// --- Đan dược (phase 4) ---
+
+const char* herbName(Element element);  // "Kim Tinh Thảo".."Hoàng Thổ Sâm"
+const char* pillName(Pill pill);        // "Tụ Khí Đan".."Tẩy Tủy Đan"
+// Herbs of `element` (or of each element when `each`) and yêu đan a pill
+// needs. Bồi Nguyên Đan takes BOI_NGUYEN_HERBS of any element.
+struct Recipe {
+  uint8_t herbs;  // of the chosen element, or of each element when `each`
+  bool each;
+  bool anyElement;  // herbs of any element (Bồi Nguyên)
+  uint8_t yeuDan;
+};
+const Recipe& recipeFor(Pill pill);
+// Rolls for herbs on `minutes` more verified minutes of a book of `element`
+// (called by creditMinutes).
+void rollHerbs(State& state, uint16_t minutes, Element element, CreditEvents& events);
+// Chance in percent that a pill comes out: better with a contracted Xích Diễm Điểu.
+uint8_t pillSuccessPercent(const State& state);
+enum class CraftResult : uint8_t { NotAllowed, Made, Failed };
+// Luyện đan: `element` picks the herbs for Tụ Khí and Linh Thú Đan (the Linh
+// Thú Đan is of that element). A failure loses half the herbs (rounded up),
+// never the yêu đan.
+bool canCraft(const State& state, Pill pill, Element element);
+CraftResult craftPill(State& state, Pill pill, Element element);
+// Pills held: Linh Thú Đan of every element together.
+uint8_t pillCount(const State& state, Pill pill);
+// Taking a pill; false (state unchanged) when not allowed. `today` is the
+// local day (0 = unknown: Hộ Mạch Đan then waits).
+bool useTuKhi(State& state, uint32_t today);
+uint8_t tuKhiLeftToday(const State& state, uint32_t today);
+bool useHoMach(State& state, uint32_t today);
+bool useBoiNguyen(State& state);
+bool useTayTuy(State& state);
+// A Linh Thú Đan of the beast's element: one level, never past its grade's cap.
+bool useLinhThuDan(State& state, uint8_t beastIndex);
+
+// --- Pháp bảo (phase 4) ---
+
+uint8_t phapBaoType(Element element, PhapBaoKind kind);
+uint8_t phapBaoItem(uint8_t type, uint8_t grade);
+Element phapBaoElement(uint8_t item);
+PhapBaoKind phapBaoKind(uint8_t item);
+uint8_t phapBaoGrade(uint8_t item);
+// "Liệt Hỏa Kiếm" for an item (any grade).
+void phapBaoName(uint8_t item, char* out, size_t outSize);
+const char* phapBaoGradeName(uint8_t grade);  // "Hạ phẩm".."Cực phẩm"
+// The kind a book's pháp bảo is.
+PhapBaoKind kindForHash(uint32_t hash);
+// Percent more linh khí an equipped pháp bảo gives for a book of its element.
+uint8_t phapBaoBonusPercent(uint8_t grade);
+// Sum over the equipped pháp bảo of `element`.
+uint8_t equippedBonusPercent(const State& state, Element element);
+// Combat bonuses in percent (stored now, used when combat comes).
+struct CombatBonus {
+  uint8_t hp, cong, thu, toc;
+};
+CombatBonus phapBaoCombat(uint8_t item);
+uint8_t phapBaoSlots(const State& state);
+// Forges one pháp bảo of the book's element and kind, its grade rolled by
+// realm. False when that item is full (PHAP_BAO_MAX).
+bool forgePhapBao(State& state, uint32_t bookHash);
+uint8_t phapBaoSeenCount(const State& state);
+bool equipPhapBao(State& state, uint8_t item);    // bag -> a free slot
+bool unequipPhapBao(State& state, uint8_t slot);  // slot -> bag
+bool fusePhapBao(State& state, uint8_t item);     // 3 of an item -> 1 of the next grade
+void clearNewPhapBao(State& state);
 
 // FNV-1a over the book's first bytes and its size; never 0. The Update/Finish
 // pair hashes the head in chunks; bookHash() is the one-buffer form.
@@ -310,9 +425,10 @@ uint32_t bookHash(const uint8_t* head, size_t headSize, uint64_t fileSize);
 Element elementForHash(uint32_t hash);
 
 // Save file: "VQS1", u16 version, u16 payload size, payload, u32 CRC-32.
-// Versions 1 (phase 1) to 4 are still read; 2 appends the reading rhythm, 3
-// the minutes read in each công pháp's book, 4 chuyển thế, 5 spirit beasts.
-constexpr uint16_t SAVE_VERSION = 6;
+// Versions 1 (phase 1) to 6 are still read; 2 appends the reading rhythm, 3
+// the minutes read in each công pháp's book, 4 chuyển thế, 5 spirit beasts,
+// 6 the new eggs for Hôm nay, 7 đan dược and pháp bảo.
+constexpr uint16_t SAVE_VERSION = 7;
 constexpr size_t SAVE_PAYLOAD_V1_BYTES = 4 + 4 + 4 * ELEMENT_COUNT + 4 * FINISHED_RING + 4 + 2 + 2 + 1 + 1;
 constexpr size_t SAVE_PAYLOAD_V2_BYTES = SAVE_PAYLOAD_V1_BYTES + 4 * 4 + 2 + 4 * 1 + 5 * CONG_PHAP_SLOTS;
 constexpr size_t SAVE_PAYLOAD_V3_BYTES = SAVE_PAYLOAD_V2_BYTES + 2 * CONG_PHAP_SLOTS;
@@ -320,12 +436,15 @@ constexpr size_t SAVE_PAYLOAD_V4_BYTES = SAVE_PAYLOAD_V3_BYTES + 4 + 1 + 1;
 constexpr size_t BEAST_BYTES = 8;
 constexpr size_t SAVE_PAYLOAD_V5_BYTES =
     SAVE_PAYLOAD_V4_BYTES + 4 + 2 + 1 + GRADE_COUNT + 3 * INCUBATOR_SLOTS + 1 + 2 + 1 + BEAST_BYTES * BEAST_MAX;
-constexpr size_t SAVE_PAYLOAD_BYTES = SAVE_PAYLOAD_V5_BYTES + 1;
+constexpr size_t SAVE_PAYLOAD_V6_BYTES = SAVE_PAYLOAD_V5_BYTES + 1;
+constexpr size_t SAVE_PAYLOAD_BYTES = SAVE_PAYLOAD_V6_BYTES + 2 + 1 + ELEMENT_COUNT + PILL_COUNT + ELEMENT_COUNT + 4 +
+                                      1 + 4 + PHAP_BAO_ITEMS + PHAP_BAO_SLOTS + 4 + 1 + 1 + CONG_PHAP_SLOTS;
 constexpr size_t SAVE_V1_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V1_BYTES + 4;
 constexpr size_t SAVE_V2_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V2_BYTES + 4;
 constexpr size_t SAVE_V3_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V3_BYTES + 4;
 constexpr size_t SAVE_V4_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V4_BYTES + 4;
 constexpr size_t SAVE_V5_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V5_BYTES + 4;
+constexpr size_t SAVE_V6_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V6_BYTES + 4;
 constexpr size_t SAVE_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_BYTES + 4;
 void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]);
 bool decodeState(const uint8_t* data, size_t size, State& out);

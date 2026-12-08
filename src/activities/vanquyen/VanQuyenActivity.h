@@ -12,10 +12,10 @@
 
 // Động phủ: the cultivator's realm, linh khí, linh căn and the breakthrough
 // (docs/development/vanquyen-plan.md). With the SD-card art in portrait it has
-// three pages: the cave in 4-level gray with the main figures, the details
-// (reading rhythm, linh căn, công pháp) and Linh thú (eggs and spirit beasts).
-// Without the art, or in landscape, one text page shows the cultivator and
-// Linh thú is the second page.
+// four pages: the cave in 4-level gray with the main figures, the details
+// (reading rhythm, linh căn, công pháp), Linh thú (eggs and spirit beasts) and
+// Bảo khố (thảo dược, đan dược, pháp bảo). Without the art, or in landscape,
+// one text page shows the cultivator, then Linh thú and Bảo khố.
 class VanQuyenActivity final : public Activity {
  public:
   VanQuyenActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -27,18 +27,34 @@ class VanQuyenActivity final : public Activity {
   void render(RenderLock&&) override;
 
  private:
-  enum class Page : uint8_t { Cave, Details, Beasts };
+  enum class Page : uint8_t { Cave, Details, Beasts, Items };
   // Linh thú's lists: the main one, the egg bag, and the actions on one egg
-  // grade, incubator or beast.
-  enum class BeastView : uint8_t { Main, Bag, EggMenu, SlotMenu, BeastMenu };
-  enum class RowKind : uint8_t { Info, Incubator, Bag, Beast, EggGrade, Action };
+  // grade, incubator or beast. Bảo khố's: the main one, the recipes, the herbs
+  // for one recipe, one pill, the pháp bảo bag, one pháp bảo, one slot.
+  enum class BeastView : uint8_t {
+    Main,
+    Bag,
+    EggMenu,
+    SlotMenu,
+    BeastMenu,
+    ItemsMain,
+    CraftList,
+    CraftElement,
+    PillMenu,
+    PbBag,
+    PbMenu,
+    PbSlotMenu,
+  };
+  enum class RowKind : uint8_t { Info, Incubator, Bag, Beast, EggGrade, Action, Open };
   struct Row {
     std::string title;
     std::string subtitle;
     RowKind kind = RowKind::Info;
     uint8_t arg = 0;  // incubator slot, grade or beast index
     vanquyen::BeastAction action = vanquyen::BeastAction::ClearNew;
-    bool confirm = false;  // irreversible: a second press confirms
+    bool confirm = false;                // irreversible: a second press confirms
+    BeastView target = BeastView::Main;  // RowKind::Open: the list it opens (with arg)
+    bool dim = false;                    // an action not open now: drawn plain, not as a heading
   };
 
   void reload();
@@ -46,6 +62,14 @@ class VanQuyenActivity final : public Activity {
   void buildRows();
   void activateRow(int index);
   void openView(BeastView view, uint8_t arg);
+  void buildItemRows();
+  // The list Back returns to from `view_`; false at a page's main list.
+  bool parentView(BeastView& out) const;
+  int drawItemsInfo(int x, int y, int width);
+  bool listPage() const { return (page_ == Page::Beasts || page_ == Page::Items) && message_.empty() && !error_; }
+  // The pages in Left/Right order; returns how many.
+  int pageOrder(Page (&pages)[4]) const;
+  const char* pageLabel(Page page) const;
   bool beastsLoop(bool confirm, int tapX, int tapY, bool tapped);
   void renderBeasts();
   // "Trứng nở" message for beasts hatched since the last visit; false when none.
@@ -96,6 +120,7 @@ class VanQuyenActivity final : public Activity {
   int rowsTop_ = 0;
   int rowHeight_ = 1;
   int rowsShown_ = 0;
+  std::string notice_;  // the outcome of the last action, over the rows
 };
 
 #endif

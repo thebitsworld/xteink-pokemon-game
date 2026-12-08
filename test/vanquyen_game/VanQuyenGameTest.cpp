@@ -781,3 +781,248 @@ TEST(VanQuyenBeasts, AttentionForTheHomeCard) {
   clearNewBeasts(s);
   EXPECT_FALSE(attention(s).any());
 }
+
+// --- Đan dược and pháp bảo (phase 4) ---
+
+TEST(VanQuyenAlchemy, HerbsDropInTheBookElementAndAreSureAfterMisses) {
+  State s{};
+  s.herbMisses = HERB_MISSES_BEFORE_GUARANTEE;
+  CreditEvents events{};
+  rollHerbs(s, HERB_ROLL_MINUTES, Element::Hoa, events);
+  EXPECT_EQ(events.herbsFound, 1);
+  EXPECT_EQ(s.herbs[static_cast<int>(Element::Hoa)], 1);
+  EXPECT_EQ(s.herbMisses, 0);
+
+  // About 35% of the rolls over a long read; every run of misses ends by the guarantee.
+  State t{};
+  t.rng = 12345;
+  CreditEvents many{};
+  rollHerbs(t, HERB_ROLL_MINUTES * 1000, Element::Kim, many);
+  EXPECT_EQ(many.herbsFound, HERB_MAX);  // the store fills long before the end
+  EXPECT_EQ(t.herbs[0], HERB_MAX);
+
+  // creditMinutes rolls too, minutes carry over.
+  State u{};
+  creditMinutes(u, 20, Element::Moc, 0);
+  EXPECT_EQ(u.herbRollMinutes, 20);
+}
+
+TEST(VanQuyenAlchemy, CraftUsesTheRecipeAndAFailureLosesHalfTheHerbs) {
+  State s{};
+  s.herbs[0] = 3;
+  EXPECT_FALSE(canCraft(s, Pill::TuKhi, Element::Moc));
+  ASSERT_TRUE(canCraft(s, Pill::TuKhi, Element::Kim));
+  int made = 0;
+  int failed = 0;
+  for (int i = 0; i < 200; ++i) {
+    State t = s;
+    t.rng = static_cast<uint32_t>(i * 7919 + 1);
+    const CraftResult r = craftPill(t, Pill::TuKhi, Element::Kim);
+    if (r == CraftResult::Made) {
+      ++made;
+      EXPECT_EQ(t.herbs[0], 0);
+      EXPECT_EQ(t.pills[0], 1);
+    } else {
+      ASSERT_EQ(r, CraftResult::Failed);
+      ++failed;
+      EXPECT_EQ(t.herbs[0], 1);  // 2 of 3 lost
+      EXPECT_EQ(t.pills[0], 0);
+    }
+  }
+  EXPECT_GT(made, 140);
+  EXPECT_GT(failed, 15);
+
+  // Linh Thú Đan needs a yêu đan, kept on a failure; Hộ Mạch one herb of each element.
+  State l{};
+  l.herbs[2] = 3;
+  EXPECT_FALSE(canCraft(l, Pill::LinhThu, Element::Thuy));
+  l.yeuDan = 1;
+  EXPECT_TRUE(canCraft(l, Pill::LinhThu, Element::Thuy));
+  EXPECT_FALSE(canCraft(l, Pill::HoMach, Element::Kim));
+  for (uint8_t& n : l.herbs) n = 1;
+  EXPECT_TRUE(canCraft(l, Pill::HoMach, Element::Kim));
+
+  // Bồi Nguyên takes 5 herbs from the largest stocks.
+  State b{};
+  b.herbs[1] = 4;
+  b.herbs[3] = 1;
+  b.yeuDan = 2;
+  b.rng = 1;
+  ASSERT_TRUE(canCraft(b, Pill::BoiNguyen, Element::Kim));
+  CraftResult r = CraftResult::Failed;
+  while (r == CraftResult::Failed) {
+    b.herbs[1] = 4;
+    b.herbs[3] = 1;
+    r = craftPill(b, Pill::BoiNguyen, Element::Kim);
+  }
+  ASSERT_EQ(r, CraftResult::Made);
+  EXPECT_EQ(b.herbs[1], 0);
+  EXPECT_EQ(b.herbs[3], 0);
+  EXPECT_EQ(b.yeuDan, 0);
+  EXPECT_EQ(b.pills[static_cast<int>(Pill::BoiNguyen)], 1);
+}
+
+TEST(VanQuyenAlchemy, XichDiemDieuRaisesTheSuccess) {
+  State s{};
+  EXPECT_EQ(pillSuccessPercent(s), PILL_SUCCESS_PERCENT);
+  s = withBeast(3, Grade::Pham);  // Xích Diễm Điểu, the bản mệnh, contracted
+  EXPECT_EQ(pillSuccessPercent(s), PILL_SUCCESS_DAN_HOA_PERCENT);
+}
+
+TEST(VanQuyenAlchemy, PillsDoWhatTheySay) {
+  constexpr uint32_t DAY = 20500;
+  State s{};
+  s.pills[static_cast<int>(Pill::TuKhi)] = 5;
+  for (int i = 0; i < TU_KHI_PER_DAY; ++i) ASSERT_TRUE(useTuKhi(s, DAY));
+  EXPECT_FALSE(useTuKhi(s, DAY));
+  EXPECT_EQ(s.linhKhi, TU_KHI_LINH_KHI * TU_KHI_PER_DAY);
+  EXPECT_EQ(tuKhiLeftToday(s, DAY + 1), TU_KHI_PER_DAY);
+  EXPECT_TRUE(useTuKhi(s, DAY + 1));
+
+  // Hộ Mạch: hours 3-4 of the day earn the full rate.
+  State h{};
+  h.pills[static_cast<int>(Pill::HoMach)] = 1;
+  creditMinutes(h, 120, Element::Kim, DAY);
+  const uint32_t before = h.linhKhi;
+  State capped = h;
+  ASSERT_TRUE(useHoMach(h, DAY));
+  EXPECT_FALSE(useHoMach(h, DAY));
+  creditMinutes(h, 60, Element::Kim, DAY);
+  creditMinutes(capped, 60, Element::Kim, DAY);
+  EXPECT_EQ(h.linhKhi - before, 60 * LINH_KHI_PER_MINUTE);
+  EXPECT_EQ(capped.linhKhi - before, 60 * LINH_KHI_PER_MINUTE / 2);
+
+  // Bồi Nguyên: a bùa, never past the cap.
+  State b{};
+  b.pills[static_cast<int>(Pill::BoiNguyen)] = 2;
+  b.bua = MAX_BUA - 1;
+  EXPECT_TRUE(useBoiNguyen(b));
+  EXPECT_FALSE(useBoiNguyen(b));
+  EXPECT_EQ(b.bua, MAX_BUA);
+
+  // Tẩy Tủy: a quarter of the strongest root to the weakest.
+  State t{};
+  t.pills[static_cast<int>(Pill::TayTuy)] = 1;
+  t.rootLinhKhi[0] = 1000;
+  t.rootLinhKhi[1] = 500;
+  t.rootLinhKhi[2] = 300;
+  t.rootLinhKhi[3] = 400;
+  t.rootLinhKhi[4] = 600;
+  ASSERT_TRUE(useTayTuy(t));
+  EXPECT_EQ(t.rootLinhKhi[0], 750);
+  EXPECT_EQ(t.rootLinhKhi[2], 550);
+
+  // Linh Thú Đan of the beast's element: one level, not past the cap.
+  State l = withBeast(2, Grade::Pham);
+  l.linhThuDan[1] = 1;
+  EXPECT_FALSE(useLinhThuDan(l, 0));  // a Mộc pill on a Thủy beast
+  l.linhThuDan[2] = 20;
+  ASSERT_TRUE(useLinhThuDan(l, 0));
+  EXPECT_EQ(l.beasts[0].level, 2);
+  while (useLinhThuDan(l, 0)) {
+  }
+  EXPECT_EQ(l.beasts[0].level, levelCap(Grade::Pham));
+}
+
+TEST(VanQuyenPhapBao, ABookForgesAt90MinutesAndWhenFinished) {
+  State s{};
+  const uint32_t book = 1003;  // element 3 (Hỏa)
+  noteBookMinutes(s, book, 60);
+  EXPECT_EQ(s.newPhapBao, 0);
+  noteBookMinutes(s, book, 30);
+  EXPECT_EQ(s.newPhapBao, 1);
+  noteBookMinutes(s, book, 200);
+  EXPECT_EQ(s.newPhapBao, 1);  // once per book by minutes
+  ASSERT_NE(s.lastForged, 0);
+  const uint8_t item = static_cast<uint8_t>(s.lastForged - 1);
+  EXPECT_EQ(phapBaoElement(item), Element::Hoa);
+  EXPECT_EQ(phapBaoKind(item), kindForHash(book));
+  EXPECT_EQ(phapBaoSeenCount(s), 1);
+  noteBookProgress(s, book, 100);
+  EXPECT_EQ(s.newPhapBao, 2);
+  noteBookProgress(s, book, 100);
+  EXPECT_EQ(s.newPhapBao, 2);
+  EXPECT_EQ(attention(s).newPhapBao, 2);
+  clearNewPhapBao(s);
+  EXPECT_FALSE(attention(s).any());
+  char name[48];
+  phapBaoName(phapBaoItem(phapBaoType(Element::Hoa, PhapBaoKind::Kiem), 0), name, sizeof(name));
+  EXPECT_STREQ(name, "Liệt Hỏa Kiếm");
+}
+
+TEST(VanQuyenPhapBao, EquipFuseAndTheBonus) {
+  State s{};
+  const uint8_t type = phapBaoType(Element::Thuy, PhapBaoKind::Chau);
+  const uint8_t ha = phapBaoItem(type, 0);
+  s.phapBao[ha] = 4;
+  EXPECT_EQ(phapBaoSlots(s), 1);
+  ASSERT_TRUE(equipPhapBao(s, ha));
+  EXPECT_FALSE(equipPhapBao(s, ha));  // one slot in Luyện Khí
+  EXPECT_EQ(equippedBonusPercent(s, Element::Thuy), 4);
+  EXPECT_EQ(equippedBonusPercent(s, Element::Kim), 0);
+
+  // +4% on a book of its element.
+  State plain{};
+  State with = s;
+  creditMinutes(plain, 100, Element::Thuy, 0);
+  creditMinutes(with, 100, Element::Thuy, 0);
+  EXPECT_EQ(with.linhKhi, plain.linhKhi + plain.linhKhi * 4 / 100);
+
+  ASSERT_TRUE(fusePhapBao(s, ha));
+  EXPECT_EQ(s.phapBao[ha], 0);
+  EXPECT_EQ(s.phapBao[ha + 1], 1);
+  EXPECT_FALSE(fusePhapBao(s, phapBaoItem(type, PHAP_BAO_GRADES - 1)));
+
+  // Kết Đan opens a second slot; chuyển thế puts the extra one back in the bag.
+  s.realm = 2;
+  ASSERT_TRUE(equipPhapBao(s, ha + 1));
+  EXPECT_EQ(equippedBonusPercent(s, Element::Thuy), 4 + 6);
+  s.realm = LAST_REALM;
+  ASSERT_TRUE(chuyenThe(s));
+  EXPECT_EQ(s.equipped[0], ha + 1);
+  EXPECT_EQ(s.equipped[1], 0);
+  EXPECT_EQ(s.phapBao[ha + 1], 1);
+  ASSERT_TRUE(unequipPhapBao(s, 0));
+  EXPECT_EQ(s.phapBao[ha], 1);
+}
+
+TEST(VanQuyenPhapBao, SaveV7KeepsItAllAndV6StillLoads) {
+  State s = withBeast(1, Grade::Linh);
+  s.herbs[4] = 7;
+  s.pills[static_cast<int>(Pill::TayTuy)] = 2;
+  s.linhThuDan[1] = 3;
+  s.hoMachDay = 20500;
+  s.phapBao[17] = 5;
+  s.equipped[0] = 9;
+  s.phapBaoSeen = 0x5;
+  s.newPhapBao = 1;
+  s.lastForged = 9;
+  s.congPhap[0] = CongPhap{42, 3, 120, CONG_PHAP_FORGED};
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.herbs[4], 7);
+  EXPECT_EQ(back.pills[static_cast<int>(Pill::TayTuy)], 2);
+  EXPECT_EQ(back.linhThuDan[1], 3);
+  EXPECT_EQ(back.hoMachDay, 20500u);
+  EXPECT_EQ(back.phapBao[17], 5);
+  EXPECT_EQ(back.equipped[0], 9);
+  EXPECT_EQ(back.phapBaoSeen, 0x5u);
+  EXPECT_EQ(back.lastForged, 9);
+  EXPECT_EQ(back.congPhap[0].flags, CONG_PHAP_FORGED);
+
+  // v6: no herbs or pháp bảo, and books past 90 minutes count as forged.
+  s.congPhap[0].flags = 0;
+  encodeState(s, bytes);
+  uint8_t v6[SAVE_V6_BYTES];
+  std::memcpy(v6, bytes, SAVE_V6_BYTES - 4);
+  rewriteVersion(v6, SAVE_V6_BYTES, 6, SAVE_PAYLOAD_V6_BYTES);
+  ASSERT_TRUE(decodeState(v6, sizeof(v6), back));
+  EXPECT_EQ(back.herbs[4], 0);
+  EXPECT_EQ(back.phapBao[17], 0);
+  EXPECT_EQ(back.beastCount, 1);
+  EXPECT_EQ(back.congPhap[0].flags, CONG_PHAP_FORGED);
+  noteBookMinutes(back, 42, 10);
+  EXPECT_EQ(back.newPhapBao, 0);
+}

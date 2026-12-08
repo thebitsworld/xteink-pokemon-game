@@ -12,18 +12,19 @@ namespace {
 
 // From the design's balance tables (tools/game_balance.py in the inkdex repo):
 // recalibrated by test/vanquyen_game/VanQuyenPace so an hour a day reaches Trúc Cơ
-// in about a week and Phi Thăng in about 3 months (then chuyển thế).
+// in about a week and Phi Thăng in about 3 months (then chuyển thế), the reader
+// making and taking Tụ Khí Đan and equipping the best pháp bảo (phase 4).
 constexpr RealmInfo REALMS[REALM_COUNT] = {
     {0, 0, 9},        // Luyện Khí
-    {4500, 1, 4},     // Trúc Cơ
-    {13500, 2, 4},    // Kết Đan
-    {25500, 3, 4},    // Nguyên Anh
-    {41500, 5, 4},    // Hóa Thần
-    {57500, 7, 4},    // Luyện Hư
-    {68500, 9, 4},    // Hợp Thể
-    {84000, 11, 4},   // Đại Thừa
-    {96500, 13, 4},   // Độ Kiếp
-    {109000, 15, 1},  // Phi Thăng
+    {5000, 1, 4},     // Trúc Cơ
+    {16500, 2, 4},    // Kết Đan
+    {30500, 3, 4},    // Nguyên Anh
+    {50000, 5, 4},    // Hóa Thần
+    {66500, 7, 4},    // Luyện Hư
+    {81000, 9, 4},    // Hợp Thể
+    {100000, 11, 4},  // Đại Thừa
+    {115000, 13, 4},  // Độ Kiếp
+    {131000, 15, 1},  // Phi Thăng
 };
 
 constexpr const char* REALM_NAMES[REALM_COUNT] = {
@@ -140,6 +141,9 @@ bool chuyenThe(State& state) {
     }
     beast.flags &= static_cast<uint8_t>(~BEAST_CONTRACTED);
   }
+  // Pháp bảo past the new realm's slots go back to the bag (never lost: a
+  // full item keeps its slot until there is room).
+  for (uint8_t slot = phapBaoSlots(state); slot < PHAP_BAO_SLOTS; ++slot) unequipPhapBao(state, slot);
   const Beast* hoPhap = hoPhapBeast(state);
   if (hoPhap == nullptr || (hoPhap->flags & BEAST_CONTRACTED) == 0) {
     state.hoPhap = 0;
@@ -275,12 +279,17 @@ uint32_t creditMinutes(State& state, const uint16_t minutes, const Element eleme
   }
 
   // Sum in percent-units so partial minutes at the reduced rates are not lost.
+  // A Hộ Mạch Đan taken today lifts the daily cap.
+  const bool fullRate = dayIndex == 0 || state.hoMachDay == dayIndex;
   uint32_t percentUnits = 0;
   for (uint16_t i = 0; i < minutes; ++i) {
     const uint16_t before = static_cast<uint16_t>(state.minutesToday + i);
-    percentUnits += dayIndex == 0 ? 100U : dailyRatePercent(before);
+    percentUnits += fullRate ? 100U : dailyRatePercent(before);
   }
-  const uint32_t earned = LINH_KHI_PER_MINUTE * percentUnits * bonusPercent / 10000U;
+  const uint32_t base = LINH_KHI_PER_MINUTE * percentUnits * bonusPercent / 10000U;
+  // Pháp bảo of the book's element add their percent.
+  events.phapBaoLinhKhi = base * equippedBonusPercent(state, element) / 100U;
+  const uint32_t earned = base + events.phapBaoLinhKhi;
 
   // The hộ pháp draws its share first (twice as much from a book of its element);
   // a beast at its level cap draws nothing.
@@ -306,6 +315,7 @@ uint32_t creditMinutes(State& state, const uint16_t minutes, const Element eleme
   if (index < ELEMENT_COUNT) state.rootLinhKhi[index] += gained;
 
   rollEggs(state, minutes, events);
+  rollHerbs(state, minutes, element, events);
   incubate(state, minutes, element, events);
 
   // After the gain: it can open the trial, and that day's minutes then count.
@@ -372,6 +382,10 @@ uint8_t noteBookMinutes(State& state, const uint32_t hash, const uint16_t minute
   const uint32_t before = entry.minutes;
   const uint32_t after = std::min<uint32_t>(0xFFFFU, before + minutes);
   entry.minutes = static_cast<uint16_t>(after);
+  if (after >= FORGE_MINUTES && (entry.flags & CONG_PHAP_FORGED) == 0) {
+    entry.flags |= CONG_PHAP_FORGED;
+    forgePhapBao(state, hash);
+  }
   const uint32_t from = before / QUYEN_MINUTES;
   const uint32_t to = after / QUYEN_MINUTES;
   for (uint32_t q = from + 1; q <= to; ++q) {
@@ -388,6 +402,7 @@ bool noteBookProgress(State& state, const uint32_t hash, const uint8_t percent) 
   }
   state.finishedBooks[state.finishedNext % FINISHED_RING] = hash;
   state.finishedNext = static_cast<uint8_t>((state.finishedNext + 1) % FINISHED_RING);
+  forgePhapBao(state, hash);  // the lò luyện's second pháp bảo of the book
   const CongPhap* c = findCongPhap(state, hash);
   if (c != nullptr && c->minutes >= QUYEN_MINUTES) return false;  // its minutes already gave quyển
   addQuyen(state);
@@ -664,8 +679,337 @@ Attention attention(const State& state) {
   bool freeSlot = false;
   for (uint8_t i = 0; i < incubatorSlots(state); ++i) freeSlot = freeSlot || state.incubators[i].grade == 0;
   out.eggWaits = bagged && freeSlot;
+  out.newPhapBao = state.newPhapBao;
   return out;
 }
+
+// --- Đan dược (phase 4) ---
+
+namespace {
+
+constexpr const char* HERB_NAMES[ELEMENT_COUNT] = {"Kim Tinh Thảo", "Thanh Mộc Chi", "Băng Tâm Liên", "Xích Viêm Quả",
+                                                   "Hoàng Thổ Sâm"};
+constexpr const char* PILL_NAMES[PILL_COUNT] = {"Tụ Khí Đan", "Linh Thú Đan", "Hộ Mạch Đan", "Bồi Nguyên Đan",
+                                                "Tẩy Tủy Đan"};
+constexpr Recipe RECIPES[PILL_COUNT] = {
+    {3, false, false, 0},  // Tụ Khí: 3 herbs of one element
+    {3, false, false, 1},  // Linh Thú: 3 herbs of the beast's element + 1 yêu đan
+    {1, true, false, 0},   // Hộ Mạch: 1 herb of each element
+    {5, false, true, 2},   // Bồi Nguyên: 5 herbs of any element + 2 yêu đan
+    {2, true, false, 3},   // Tẩy Tủy: 2 herbs of each element + 3 yêu đan
+};
+constexpr uint8_t DAN_HOA_SPECIES = 3;  // Xích Diễm Điểu
+
+uint8_t pillIndex(const Pill pill) {
+  const auto p = static_cast<uint8_t>(pill);
+  return p < PILL_COUNT ? p : 0;
+}
+
+uint8_t elementIndex(const Element element) {
+  const auto e = static_cast<uint8_t>(element);
+  return e < ELEMENT_COUNT ? e : 0;
+}
+
+// The herbs a recipe takes, by element: Bồi Nguyên's come from the largest stocks.
+bool herbsFor(const State& state, const Pill pill, const Element element, uint8_t (&take)[ELEMENT_COUNT]) {
+  const Recipe& r = RECIPES[pillIndex(pill)];
+  for (uint8_t& n : take) n = 0;
+  if (r.each) {
+    for (uint8_t e = 0; e < ELEMENT_COUNT; ++e) take[e] = r.herbs;
+  } else if (r.anyElement) {
+    uint8_t left[ELEMENT_COUNT];
+    for (uint8_t e = 0; e < ELEMENT_COUNT; ++e) left[e] = state.herbs[e];
+    for (uint8_t i = 0; i < r.herbs; ++i) {
+      uint8_t best = 0;
+      for (uint8_t e = 1; e < ELEMENT_COUNT; ++e) {
+        if (left[e] > left[best]) best = e;
+      }
+      if (left[best] == 0) return false;
+      --left[best];
+      ++take[best];
+    }
+  } else {
+    take[elementIndex(element)] = r.herbs;
+  }
+  for (uint8_t e = 0; e < ELEMENT_COUNT; ++e) {
+    if (state.herbs[e] < take[e]) return false;
+  }
+  return true;
+}
+
+uint8_t& pillSlot(State& state, const Pill pill, const Element element) {
+  return pill == Pill::LinhThu ? state.linhThuDan[elementIndex(element)] : state.pills[pillIndex(pill)];
+}
+
+}  // namespace
+
+const char* herbName(const Element element) { return HERB_NAMES[elementIndex(element)]; }
+
+const char* pillName(const Pill pill) { return PILL_NAMES[pillIndex(pill)]; }
+
+const Recipe& recipeFor(const Pill pill) { return RECIPES[pillIndex(pill)]; }
+
+void rollHerbs(State& state, const uint16_t minutes, const Element element, CreditEvents& events) {
+  uint32_t total = static_cast<uint32_t>(state.herbRollMinutes) + minutes;
+  const uint8_t e = elementIndex(element);
+  while (total >= HERB_ROLL_MINUTES) {
+    total -= HERB_ROLL_MINUTES;
+    const bool hit = state.herbMisses >= HERB_MISSES_BEFORE_GUARANTEE || nextRandom(state) % 100U < HERB_CHANCE_PERCENT;
+    if (!hit) {
+      if (state.herbMisses < 0xFF) ++state.herbMisses;
+      continue;
+    }
+    if (state.herbs[e] >= HERB_MAX) continue;  // a full store skips the herb, keeps the miss counter
+    ++state.herbs[e];
+    state.herbMisses = 0;
+    if (events.herbsFound < 0xFF) ++events.herbsFound;
+  }
+  state.herbRollMinutes = static_cast<uint16_t>(total);
+}
+
+uint8_t pillSuccessPercent(const State& state) {
+  for (uint8_t i = 0; i < state.beastCount; ++i) {
+    const Beast& b = state.beasts[i];
+    if (b.species == DAN_HOA_SPECIES && (b.flags & BEAST_CONTRACTED) != 0) return PILL_SUCCESS_DAN_HOA_PERCENT;
+  }
+  return PILL_SUCCESS_PERCENT;
+}
+
+bool canCraft(const State& state, const Pill pill, const Element element) {
+  const Recipe& r = RECIPES[pillIndex(pill)];
+  uint8_t take[ELEMENT_COUNT];
+  if (state.yeuDan < r.yeuDan || !herbsFor(state, pill, element, take)) return false;
+  const uint8_t held = pill == Pill::LinhThu ? state.linhThuDan[elementIndex(element)] : state.pills[pillIndex(pill)];
+  return held < PILL_MAX;
+}
+
+CraftResult craftPill(State& state, const Pill pill, const Element element) {
+  if (!canCraft(state, pill, element)) return CraftResult::NotAllowed;
+  uint8_t take[ELEMENT_COUNT];
+  herbsFor(state, pill, element, take);
+  const bool made = nextRandom(state) % 100U < pillSuccessPercent(state);
+  for (uint8_t e = 0; e < ELEMENT_COUNT; ++e) {
+    // A failure gives back the smaller half of each herb.
+    state.herbs[e] = static_cast<uint8_t>(state.herbs[e] - (made ? take[e] : take[e] - take[e] / 2));
+  }
+  if (!made) return CraftResult::Failed;
+  state.yeuDan = static_cast<uint16_t>(state.yeuDan - RECIPES[pillIndex(pill)].yeuDan);
+  ++pillSlot(state, pill, element);
+  return CraftResult::Made;
+}
+
+uint8_t pillCount(const State& state, const Pill pill) {
+  if (pill != Pill::LinhThu) return state.pills[pillIndex(pill)];
+  unsigned n = 0;
+  for (const uint8_t v : state.linhThuDan) n += v;
+  return static_cast<uint8_t>(n > 0xFF ? 0xFF : n);
+}
+
+uint8_t tuKhiLeftToday(const State& state, const uint32_t today) {
+  const uint8_t used = state.pillDay == today ? state.tuKhiToday : 0;
+  return used >= TU_KHI_PER_DAY ? 0 : static_cast<uint8_t>(TU_KHI_PER_DAY - used);
+}
+
+bool useTuKhi(State& state, const uint32_t today) {
+  uint8_t& held = state.pills[pillIndex(Pill::TuKhi)];
+  if (held == 0 || tuKhiLeftToday(state, today) == 0) return false;
+  if (state.pillDay != today) {
+    state.pillDay = today;
+    state.tuKhiToday = 0;
+  }
+  ++state.tuKhiToday;
+  --held;
+  state.linhKhi += TU_KHI_LINH_KHI;
+  return true;
+}
+
+bool useHoMach(State& state, const uint32_t today) {
+  uint8_t& held = state.pills[pillIndex(Pill::HoMach)];
+  if (held == 0 || today == 0 || state.hoMachDay == today) return false;
+  --held;
+  state.hoMachDay = today;
+  return true;
+}
+
+bool useBoiNguyen(State& state) {
+  uint8_t& held = state.pills[pillIndex(Pill::BoiNguyen)];
+  if (held == 0 || state.bua >= MAX_BUA) return false;
+  --held;
+  ++state.bua;
+  return true;
+}
+
+bool useTayTuy(State& state) {
+  uint8_t& held = state.pills[pillIndex(Pill::TayTuy)];
+  if (held == 0) return false;
+  uint8_t strongest = 0;
+  uint8_t weakest = 0;
+  for (uint8_t e = 1; e < ELEMENT_COUNT; ++e) {
+    if (state.rootLinhKhi[e] > state.rootLinhKhi[strongest]) strongest = e;
+    if (state.rootLinhKhi[e] < state.rootLinhKhi[weakest]) weakest = e;
+  }
+  const uint32_t moved = state.rootLinhKhi[strongest] * TAY_TUY_PERCENT / 100U;
+  if (strongest == weakest || moved == 0) return false;
+  --held;
+  state.rootLinhKhi[strongest] -= moved;
+  state.rootLinhKhi[weakest] += moved;
+  return true;
+}
+
+bool useLinhThuDan(State& state, const uint8_t index) {
+  if (!validIndex(state, index)) return false;
+  Beast& beast = state.beasts[index];
+  uint8_t& held = state.linhThuDan[elementIndex(speciesElement(beast.species))];
+  if (held == 0 || beast.level >= levelCap(static_cast<Grade>(beast.grade))) return false;
+  --held;
+  ++beast.level;
+  if (beast.level >= levelCap(static_cast<Grade>(beast.grade))) beast.exp = 0;
+  return true;
+}
+
+// --- Pháp bảo (phase 4) ---
+
+namespace {
+
+constexpr const char* PHAP_BAO_PREFIX[ELEMENT_COUNT] = {"Canh Kim", "Thanh Mộc", "Huyền Thủy", "Liệt Hỏa", "Hậu Thổ"};
+constexpr const char* PHAP_BAO_KIND_NAMES[PHAP_BAO_KINDS] = {"Kiếm", "Ấn", "Thuẫn", "Giáp", "Ngoa", "Châu"};
+constexpr const char* PHAP_BAO_GRADE_NAMES[PHAP_BAO_GRADES] = {"Hạ phẩm", "Trung phẩm", "Thượng phẩm", "Cực phẩm"};
+constexpr uint8_t PHAP_BAO_BONUS[PHAP_BAO_GRADES] = {4, 6, 9, 12};
+// Combat percent per grade step; three Cực phẩm in their best stat reach the
+// design's +30%.
+constexpr uint8_t PHAP_BAO_COMBAT[PHAP_BAO_GRADES] = {4, 6, 8, 10};
+constexpr uint8_t PHAP_BAO_SLOTS_BY_REALM[REALM_COUNT] = {1, 1, 2, 2, 3, 3, 3, 3, 3, 3};
+// Percent chance of each grade by realm.
+constexpr uint8_t PHAP_BAO_GRADE_WEIGHTS[REALM_COUNT][PHAP_BAO_GRADES] = {
+    {80, 20, 0, 0},                                                          // Luyện Khí
+    {60, 35, 5, 0},                                                          // Trúc Cơ
+    {50, 35, 15, 0},                                                         // Kết Đan
+    {35, 40, 20, 5},                                                         // Nguyên Anh
+    {25, 40, 25, 10}, {25, 40, 25, 10}, {25, 40, 25, 10}, {25, 40, 25, 10},  // Hóa Thần on
+    {25, 40, 25, 10}, {25, 40, 25, 10},
+};
+
+uint8_t clampItem(const uint8_t item) { return item < PHAP_BAO_ITEMS ? item : 0; }
+
+}  // namespace
+
+uint8_t phapBaoType(const Element element, const PhapBaoKind kind) {
+  return static_cast<uint8_t>(elementIndex(element) * PHAP_BAO_KINDS + static_cast<uint8_t>(kind) % PHAP_BAO_KINDS);
+}
+
+uint8_t phapBaoItem(const uint8_t type, const uint8_t grade) {
+  return static_cast<uint8_t>((type % PHAP_BAO_TYPES) * PHAP_BAO_GRADES + grade % PHAP_BAO_GRADES);
+}
+
+Element phapBaoElement(const uint8_t item) {
+  return static_cast<Element>(clampItem(item) / PHAP_BAO_GRADES / PHAP_BAO_KINDS);
+}
+
+PhapBaoKind phapBaoKind(const uint8_t item) {
+  return static_cast<PhapBaoKind>(clampItem(item) / PHAP_BAO_GRADES % PHAP_BAO_KINDS);
+}
+
+uint8_t phapBaoGrade(const uint8_t item) { return clampItem(item) % PHAP_BAO_GRADES; }
+
+void phapBaoName(const uint8_t item, char* out, const size_t outSize) {
+  if (out == nullptr || outSize == 0) return;
+  std::snprintf(out, outSize, "%s %s", PHAP_BAO_PREFIX[elementIndex(phapBaoElement(item))],
+                PHAP_BAO_KIND_NAMES[static_cast<uint8_t>(phapBaoKind(item))]);
+}
+
+const char* phapBaoGradeName(const uint8_t grade) { return PHAP_BAO_GRADE_NAMES[grade % PHAP_BAO_GRADES]; }
+
+PhapBaoKind kindForHash(const uint32_t hash) {
+  return static_cast<PhapBaoKind>((hash / ELEMENT_COUNT) % PHAP_BAO_KINDS);
+}
+
+uint8_t phapBaoBonusPercent(const uint8_t grade) { return PHAP_BAO_BONUS[grade % PHAP_BAO_GRADES]; }
+
+uint8_t equippedBonusPercent(const State& state, const Element element) {
+  uint8_t percent = 0;
+  for (uint8_t slot = 0; slot < PHAP_BAO_SLOTS; ++slot) {
+    const uint8_t e = state.equipped[slot];
+    if (e == 0 || phapBaoElement(static_cast<uint8_t>(e - 1)) != element) continue;
+    percent = static_cast<uint8_t>(percent + phapBaoBonusPercent(phapBaoGrade(static_cast<uint8_t>(e - 1))));
+  }
+  return percent;
+}
+
+CombatBonus phapBaoCombat(const uint8_t item) {
+  const uint8_t v = PHAP_BAO_COMBAT[phapBaoGrade(item)];
+  const auto half = static_cast<uint8_t>(v / 2);
+  switch (phapBaoKind(item)) {
+    case PhapBaoKind::Kiem:
+      return {0, v, 0, 0};
+    case PhapBaoKind::An:
+      return {0, half, 0, half};
+    case PhapBaoKind::Thuan:
+      return {0, 0, v, 0};
+    case PhapBaoKind::Giap:
+      return {v, 0, half, 0};
+    case PhapBaoKind::Ngoa:
+      return {0, 0, 0, v};
+    case PhapBaoKind::Chau:
+      return {half, half, half, 0};
+  }
+  return {0, 0, 0, 0};
+}
+
+uint8_t phapBaoSlots(const State& state) { return PHAP_BAO_SLOTS_BY_REALM[clampRealm(state.realm)]; }
+
+bool forgePhapBao(State& state, const uint32_t bookHash) {
+  if (bookHash == 0) return false;
+  const uint8_t type = phapBaoType(elementForHash(bookHash), kindForHash(bookHash));
+  const uint8_t* weights = PHAP_BAO_GRADE_WEIGHTS[clampRealm(state.realm)];
+  uint32_t pick = nextRandom(state) % 100U;
+  uint8_t grade = 0;
+  while (grade < PHAP_BAO_GRADES - 1 && pick >= weights[grade]) pick -= weights[grade++];
+  const uint8_t item = phapBaoItem(type, grade);
+  if (state.phapBao[item] >= PHAP_BAO_MAX) return false;
+  ++state.phapBao[item];
+  state.phapBaoSeen |= 1UL << type;
+  if (state.newPhapBao < 0xFF) ++state.newPhapBao;
+  state.lastForged = static_cast<uint8_t>(item + 1);
+  return true;
+}
+
+uint8_t phapBaoSeenCount(const State& state) {
+  uint8_t n = 0;
+  for (uint8_t t = 0; t < PHAP_BAO_TYPES; ++t) n = static_cast<uint8_t>(n + ((state.phapBaoSeen >> t) & 1U));
+  return n;
+}
+
+bool equipPhapBao(State& state, const uint8_t item) {
+  if (item >= PHAP_BAO_ITEMS || state.phapBao[item] == 0) return false;
+  for (uint8_t slot = 0; slot < phapBaoSlots(state); ++slot) {
+    if (state.equipped[slot] != 0) continue;
+    state.equipped[slot] = static_cast<uint8_t>(item + 1);
+    --state.phapBao[item];
+    return true;
+  }
+  return false;
+}
+
+bool unequipPhapBao(State& state, const uint8_t slot) {
+  if (slot >= PHAP_BAO_SLOTS || state.equipped[slot] == 0) return false;
+  const uint8_t item = static_cast<uint8_t>(state.equipped[slot] - 1);
+  if (state.phapBao[item] >= PHAP_BAO_MAX) return false;
+  ++state.phapBao[item];
+  state.equipped[slot] = 0;
+  return true;
+}
+
+bool fusePhapBao(State& state, const uint8_t item) {
+  if (item >= PHAP_BAO_ITEMS || phapBaoGrade(item) + 1 >= PHAP_BAO_GRADES ||
+      state.phapBao[item] < PHAP_BAO_FUSE_COUNT || state.phapBao[item + 1] >= PHAP_BAO_MAX) {
+    return false;
+  }
+  state.phapBao[item] = static_cast<uint8_t>(state.phapBao[item] - PHAP_BAO_FUSE_COUNT);
+  ++state.phapBao[item + 1];
+  return true;
+}
+
+void clearNewPhapBao(State& state) { state.newPhapBao = 0; }
 
 uint32_t bookHashUpdate(uint32_t h, const uint8_t* data, const size_t size) {
   for (size_t i = 0; data != nullptr && i < size; ++i) {
@@ -758,6 +1102,21 @@ void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]) {
   }
   // Version 6.
   *p++ = state.newEggs;
+  // Version 7.
+  put16(p, state.herbRollMinutes);
+  *p++ = state.herbMisses;
+  for (const uint8_t n : state.herbs) *p++ = n;
+  for (const uint8_t n : state.pills) *p++ = n;
+  for (const uint8_t n : state.linhThuDan) *p++ = n;
+  put32(p, state.pillDay);
+  *p++ = state.tuKhiToday;
+  put32(p, state.hoMachDay);
+  for (const uint8_t n : state.phapBao) *p++ = n;
+  for (const uint8_t n : state.equipped) *p++ = n;
+  put32(p, state.phapBaoSeen);
+  *p++ = state.newPhapBao;
+  *p++ = state.lastForged;
+  for (const CongPhap& c : state.congPhap) *p++ = c.flags;
   const uint32_t crc = crc32(0, out, static_cast<size_t>(p - out));
   put32(p, crc);
 }
@@ -778,6 +1137,8 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
     total = SAVE_V4_BYTES;
   } else if (version == 5 && payload == SAVE_PAYLOAD_V5_BYTES) {
     total = SAVE_V5_BYTES;
+  } else if (version == 6 && payload == SAVE_PAYLOAD_V6_BYTES) {
+    total = SAVE_V6_BYTES;
   } else if (version == SAVE_VERSION && payload == SAVE_PAYLOAD_BYTES) {
     total = SAVE_BYTES;
   } else {
@@ -841,6 +1202,27 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
     }
   }
   if (version >= 6) s.newEggs = *p++;
+  if (version >= 7) {
+    s.herbRollMinutes = get16(p);
+    s.herbMisses = *p++;
+    for (uint8_t& n : s.herbs) n = *p++;
+    for (uint8_t& n : s.pills) n = *p++;
+    for (uint8_t& n : s.linhThuDan) n = *p++;
+    s.pillDay = get32(p);
+    s.tuKhiToday = *p++;
+    s.hoMachDay = get32(p);
+    for (uint8_t& n : s.phapBao) n = *p++;
+    for (uint8_t& n : s.equipped) n = *p++;
+    s.phapBaoSeen = get32(p);
+    s.newPhapBao = *p++;
+    s.lastForged = *p++;
+    for (CongPhap& c : s.congPhap) c.flags = *p++;
+  } else {
+    // Books read 90 minutes before v7 already had their chance: forge again only for new reading.
+    for (CongPhap& c : s.congPhap) {
+      if (c.minutes >= FORGE_MINUTES) c.flags |= CONG_PHAP_FORGED;
+    }
+  }
   if (s.realm > LAST_REALM || s.finishedNext >= FINISHED_RING || s.congPhapNext >= CONG_PHAP_SLOTS || s.bua > MAX_BUA ||
       s.thienLinhCan > ELEMENT_COUNT || s.beastCount > BEAST_MAX || s.hoPhap > s.beastCount) {
     return false;
@@ -851,6 +1233,22 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
   for (const Incubator& slot : s.incubators) {
     if (slot.grade > GRADE_COUNT) return false;
   }
+  for (const uint8_t n : s.herbs) {
+    if (n > HERB_MAX) return false;
+  }
+  for (const uint8_t n : s.pills) {
+    if (n > PILL_MAX) return false;
+  }
+  for (const uint8_t n : s.linhThuDan) {
+    if (n > PILL_MAX) return false;
+  }
+  for (const uint8_t n : s.phapBao) {
+    if (n > PHAP_BAO_MAX) return false;
+  }
+  for (const uint8_t n : s.equipped) {
+    if (n > PHAP_BAO_ITEMS) return false;
+  }
+  if (s.lastForged > PHAP_BAO_ITEMS) return false;
   for (uint8_t i = 0; i < s.beastCount; ++i) {
     const Beast& b = s.beasts[i];
     if (b.species >= SPECIES_COUNT || b.grade >= GRADE_COUNT || b.level == 0 ||

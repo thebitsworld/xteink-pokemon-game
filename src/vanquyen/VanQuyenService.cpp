@@ -219,7 +219,43 @@ bool VanQuyenService::beastAction(const BeastAction action, const uint8_t arg, S
       break;
     case BeastAction::ClearNewEggs:
       clearNewEggs(s);
+      clearNewPhapBao(s);
       ok = true;
+      break;
+    case BeastAction::CraftPill:
+      lastCraft_ =
+          craftPill(s, static_cast<Pill>((arg / 8) % PILL_COUNT), static_cast<Element>((arg % 8) % ELEMENT_COUNT));
+      ok = lastCraft_ != CraftResult::NotAllowed;
+      break;
+    case BeastAction::UsePill:
+      switch (static_cast<Pill>(arg)) {
+        case Pill::TuKhi:
+          ok = useTuKhi(s, localDay());
+          break;
+        case Pill::HoMach:
+          ok = useHoMach(s, localDay());
+          break;
+        case Pill::BoiNguyen:
+          ok = useBoiNguyen(s);
+          break;
+        case Pill::TayTuy:
+          ok = useTayTuy(s);
+          break;
+        case Pill::LinhThu:
+          break;
+      }
+      break;
+    case BeastAction::UseLinhThuDan:
+      ok = useLinhThuDan(s, arg);
+      break;
+    case BeastAction::EquipPhapBao:
+      ok = equipPhapBao(s, arg);
+      break;
+    case BeastAction::UnequipPhapBao:
+      ok = unequipPhapBao(s, arg);
+      break;
+    case BeastAction::FusePhapBao:
+      ok = fusePhapBao(s, arg);
       break;
   }
   if (!ok || !save(s)) return false;
@@ -291,6 +327,8 @@ bool VanQuyenService::creditMinutes(const uint16_t minutes, const uint8_t bookPr
           minutes, static_cast<unsigned long>(gained), static_cast<unsigned long>(tangReward),
           static_cast<unsigned long>(events.hoPhapLinhKhi), next.booksFinished, next.streak, next.trialDays, next.bua,
           events.weeklyReward ? ", weekly reward" : "");
+  if (events.herbsFound > 0) LOG_INF("VanQuyen", "Herbs +%u", events.herbsFound);
+  if (next.newPhapBao != state_.newPhapBao) LOG_INF("VanQuyen", "Forged pháp bảo %u", next.lastForged);
   if (events.eggsFound > 0 || events.hatched > 0 || events.eggsSkipped > 0) {
     LOG_INF("VanQuyen", "Eggs +%u (skipped %u), hatched %u", events.eggsFound, events.eggsSkipped, events.hatched);
   }

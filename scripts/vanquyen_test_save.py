@@ -1,7 +1,7 @@
 """Write a Vạn Quyển test save for simulator screenshots: a v2 save, which the firmware still
 reads (lib/VanQuyen/VanQuyenGame.cpp), so loading it also checks the migration. With VQ_BEASTS=1
-it writes a v6 save with eggs (two of them new), an incubating egg and four spirit beasts, one just
-hatched.
+it writes a v7 save with eggs (two of them new), an incubating egg and four spirit beasts, one just
+hatched, and herbs, pills and three pháp bảo (one equipped, one new).
 
 Usage: VQ_LK=<linh khí> VQ_REALM=<0-9> VQ_TRIAL=<trial days> [VQ_BEASTS=1] vanquyen_test_save.py <out> <today-local-day>
 """
@@ -30,7 +30,7 @@ for h, t in cong_phap:
     payload += struct.pack("<IB", h, t)
 version = 2
 if os.environ.get('VQ_BEASTS') == '1':
-    version = 6
+    version = 7
     payload += struct.pack("<8H", 320, 0, 0, 0, 0, 0, 0, 0)  # v3: minutes per công pháp
     payload += struct.pack("<IBB", 0, 0, 0)  # v4: no chuyển thế yet
     # v5: rng, egg roll minutes and misses, bag by grade, two incubators, hộ pháp, yêu đan, beasts.
@@ -46,6 +46,17 @@ if os.environ.get('VQ_BEASTS') == '1':
     for b in beasts + [(0, 0, 0, 0, 0)] * (105 - len(beasts)):
         payload += struct.pack("<BBBBI", *b)
     payload += struct.pack("<B", 2)  # v6: two eggs found since the game was last opened
+    # v7: herb roll minutes and misses, herbs, pills (Tụ Khí, -, Hộ Mạch, Bồi Nguyên, Tẩy Tủy),
+    # Linh Thú Đan by element, the Tụ Khí day, Hộ Mạch day.
+    payload += struct.pack("<HB5B5B5BIBI", 10, 1, 4, 2, 3, 0, 6, 2, 0, 1, 1, 0, 0, 0, 2, 0, 0, 0, 0, 0)
+    phap_bao = [0] * 120  # item = (element * 6 + kind) * 4 + grade
+    phap_bao[(3 * 6 + 0) * 4 + 0] = 3  # Liệt Hỏa Kiếm, Hạ phẩm
+    phap_bao[(0 * 6 + 2) * 4 + 0] = 1  # Canh Kim Thuẫn, Hạ phẩm
+    payload += struct.pack("<120B", *phap_bao)
+    equipped = (2 * 6 + 5) * 4 + 1  # Huyền Thủy Châu, Trung phẩm
+    seen = (1 << 18) | (1 << 17) | (1 << 2)
+    payload += struct.pack("<3BIBB", equipped + 1, 0, 0, seen, 1, (3 * 6 + 0) * 4 + 1)
+    payload += struct.pack("<8B", 0, 0, 0, 0, 0, 0, 0, 0)  # công pháp: none forged yet
 head = b"VQS1" + struct.pack("<HH", version, len(payload))
 body = head + payload
 open(out, "wb").write(body + struct.pack("<I", zlib.crc32(body) & 0xFFFFFFFF))

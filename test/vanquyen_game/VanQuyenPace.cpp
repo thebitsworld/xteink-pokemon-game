@@ -8,6 +8,7 @@
 #include <VanQuyenGame.h>
 
 #include <cstdio>
+#include <string>
 
 using namespace vanquyen;
 
@@ -74,6 +75,31 @@ void tendBeasts(State& s) {
   }
 }
 
+// Đan dược and pháp bảo, the fastest case for the cultivator: every three
+// herbs of an element become a Tụ Khí Đan (taken up to the daily limit), pháp
+// bảo are fused by threes and the best are equipped.
+void tendItems(State& s, const uint32_t day) {
+  for (uint8_t e = 0; e < ELEMENT_COUNT; ++e) {
+    while (craftPill(s, Pill::TuKhi, static_cast<Element>(e)) != CraftResult::NotAllowed) {
+    }
+  }
+  while (useTuKhi(s, day)) {
+  }
+  for (uint8_t item = 0; item < PHAP_BAO_ITEMS; ++item) {
+    while (fusePhapBao(s, item)) {
+    }
+  }
+  for (uint8_t slot = 0; slot < PHAP_BAO_SLOTS; ++slot) unequipPhapBao(s, slot);
+  for (int grade = PHAP_BAO_GRADES - 1; grade >= 0; --grade) {
+    for (uint8_t type = 0; type < PHAP_BAO_TYPES; ++type) {
+      while (equipPhapBao(s, phapBaoItem(type, static_cast<uint8_t>(grade)))) {
+      }
+    }
+  }
+}
+
+bool useItems = true;  // off with "--no-items": the pace before phase 4
+
 // One reader: the book in hand and how far in it is.
 struct Reader {
   uint32_t book = 1;
@@ -93,6 +119,7 @@ struct Reader {
         bookMinutes = 0;
       }
       tendBeasts(s);
+      if (useItems) tendItems(s, day);
     }
   }
 };
@@ -168,7 +195,11 @@ void lives(const Profile& p) {
 
 }  // namespace
 
-int main(int argc, char**) {
+int main(int argc, char** argv) {
+  if (argc > 1 && std::string(argv[argc - 1]) == "--no-items") {
+    useItems = false;
+    --argc;
+  }
   if (argc > 1) {
     calibrate();
     return 0;

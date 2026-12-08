@@ -15,8 +15,10 @@ namespace vanquyen {
 
 enum class LoadStatus : uint8_t { Ok, Fresh, Error };
 
-// Player actions on eggs and beasts (lib/VanQuyen); `arg` is a Grade for the
-// egg actions, an incubator slot for TakeEggBack, a beast index otherwise.
+// Player actions (lib/VanQuyen); `arg` is a Grade for the egg actions, an
+// incubator slot for TakeEggBack, a beast index for the beast actions and
+// UseLinhThuDan, craftArg() for CraftPill, a Pill for UsePill, a pháp bảo item
+// for Equip and Fuse, a pháp bảo slot for Unequip.
 enum class BeastAction : uint8_t {
   PlaceEgg,
   TakeEggBack,
@@ -27,8 +29,19 @@ enum class BeastAction : uint8_t {
   SendToVien,
   Release,
   ClearNew,
-  ClearNewEggs,  // the game was opened: the eggs found are seen
+  ClearNewEggs,  // the game was opened: the eggs found and the pháp bảo forged are seen
+  CraftPill,
+  UsePill,  // all but Linh Thú Đan
+  UseLinhThuDan,
+  EquipPhapBao,
+  UnequipPhapBao,
+  FusePhapBao,
 };
+
+// CraftPill's arg: the pill and the element of its herbs.
+constexpr uint8_t craftArg(const Pill pill, const Element element) {
+  return static_cast<uint8_t>(static_cast<uint8_t>(pill) * 8 + static_cast<uint8_t>(element));
+}
 
 // What the Vạn Quyển card on Hôm nay shows.
 struct HomeCard {
@@ -65,6 +78,8 @@ class VanQuyenService {
   bool chuyenThe(State& out);
   // Applies a player action and saves; false (nothing changed) when not allowed or the save fails.
   bool beastAction(BeastAction action, uint8_t arg, State& out);
+  // The last CraftPill: Made or Failed (a failure is saved too: the herbs are lost).
+  CraftResult lastCraft() const { return lastCraft_; }
   // The card on Hôm nay; false when the save cannot be read.
   bool homeCard(HomeCard& out);
 
@@ -100,6 +115,7 @@ class VanQuyenService {
   std::string bookTitle_;
   Element element_ = Element::Kim;
   uint8_t lastPercent_ = 0;
+  CraftResult lastCraft_ = CraftResult::NotAllowed;
 };
 
 VanQuyenService& deviceVanQuyenService();
