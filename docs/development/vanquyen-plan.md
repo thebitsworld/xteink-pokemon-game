@@ -14,7 +14,7 @@ Phase 2a (reading rhythm) built too: rules in `lib/VanQuyen` with host tests, sa
 local day from the trusted clock and the clock's UTC offset setting, Động phủ shows the rhythm and
 the thiên kiếp trial. pokemon-x4-pro 94.8%. Balance re-run on the real rules ("Balance" below):
 flat rewards, trials capped at 30 minutes a day, quyển (a finished book or 5 hours in one) for the
-book count, save v3, thresholds for ~6 months at an hour a day. Tried in the simulator with a Project
+book count, save v3, thresholds for ~3 months at an hour a day, chuyển thế before release. Tried in the simulator with a Project
 Gutenberg EPUB (Alice's Adventures in Wonderland). Not tried on a real reader yet.
 
 Vạn Quyển ("ten thousand books") is a second reading game beside Pokémon: a xianxia (tu tiên)
@@ -65,7 +65,8 @@ move here as `docs/development/vanquyen-design.md` with the first code commit.
      tầng per book. Pure logic in `lib/VanQuyen` with host tests; save format v2, read from v1.
    - **2b, screens:** Động phủ with the art, the thiên kiếp and breakthrough screens, book "khai mở bí
      kíp" on first open, the sleep screen with the cultivator.
-   - **2c, chuyển thế:** a new life after Phi Thăng ("After Phi Thăng" below).
+   - **2c, chuyển thế:** a new life after Phi Thăng ("After Phi Thăng" below). Must ship with the
+     first release. Phases 3-4 then spread over several lives.
 3. **Spirit beasts:** eggs hatched by reading, contracts, grades, hộ pháp, beast jobs.
 4. **Combat and the rest:** turn-based fights (the thiên kiếp boss closes the reading trial), bí cảnh,
    đan dược, and the later ideas below: kỳ ngộ at a chapter's end, the lò luyện and pháp bảo.
@@ -94,26 +95,27 @@ minutes a day, so a 30-minutes-a-day reader can always pass:
 
 | Into | Trúc Cơ | Kết Đan | Nguyên Anh | Hóa Thần | Luyện Hư | Hợp Thể | Đại Thừa | Độ Kiếp | Phi Thăng |
 |---|---|---|---|---|---|---|---|---|---|
-| Trial | 20 × 3 | 25 × 3 | 30 × 4 | 30 × 4 | 30 × 5 | 30 × 5 | 30 × 6 | 30 × 6 | 30 × 7 |
+| Trial | 20 × 2 | 25 × 2 | 30 × 3 | 30 × 3 | 30 × 3 | 30 × 4 | 30 × 4 | 30 × 4 | 30 × 5 |
 
 ### Balance
 
-Target (decided 2026-12-08): an average reader reads about **an hour a day**, and the game must reach
-its end in about **6 months** at that pace or readers tire of it. Earlier realms come close together
+Target (decided 2026-12-08): an average reader reads about **an hour a day**, and one life must reach
+Phi Thăng in about **3 months** at that pace (a first draft said 6; with chuyển thế after it, 3
+months is one "season"). Earlier realms come close together
 so the first weeks feel quick; later ones spread out.
 
 `test/vanquyen_game/VanQuyenPace.cpp` (target `VanQuyenPace`) plays readers day by day on the real
 rules: 5-minute chunks, books of 318 minutes (70,000 words at 220 a minute) or 100-hour web novels,
 rằm and mùng một from `lib/Desk/Lunar`, breakthrough as soon as allowed. Run with any argument it
 calibrates the thresholds: the linh khí a one-hour reader holds when the trial must start to end on
-the target day (7, 21, 42, 75, 100, 122, 146, 164, 183 days).
+the target day (5, 12, 22, 35, 47, 58, 70, 80, 91 days).
 
 Rules the balance runs changed:
 
 - Weekly and tầng rewards are flat. They first grew with the realm, which made late realms twice as
   fast; the base 22 linh khí a minute does not grow either, so they stay ~20% of it.
 - Thiên kiếp never asks more than 30 minutes a day; a reader who keeps to 30 minutes was stuck
-  before Nguyên Anh.
+  before Nguyên Anh. Its days are 2-5, about 30 days of the 3 months in all.
 - **Quyển** replace finished books as the breakthrough's book count, so a web novel of a thousand
   chapters counts as it is read: a finished book is one quyển, and so is every 5 hours of verified
   reading in one book. A book that already gave a quyển by its minutes gives none more when it is
@@ -123,22 +125,23 @@ Rules the balance runs changed:
 
 | Realm | Linh khí | Quyển | 30 min/day | 1 h/day | 1 h, 6 days a week | 1 h/day, web novels | 2 h/day |
 |---|---|---|---|---|---|---|---|
-| Trúc Cơ | 6,000 | 1 | 13 days | 8 days | 9 days | 8 days | 5 days |
-| Kết Đan | 28,000 | 2 | 37 days | 20 days | 23 days | 21 days | 12 days |
-| Nguyên Anh | 59,000 | 4 | 2.5 months | 41 days | 47 days | 42 days | 23 days |
-| Hóa Thần | 110,000 | 7 | 4.6 months | 2.4 months | 2.8 months | 2.4 months | 39 days |
-| Luyện Hư | 150,000 | 10 | 6.2 months | 3.3 months | 3.8 months | 3.3 months | 53 days |
-| Hợp Thể | 185,000 | 14 | 7.7 months | 4.0 months | 4.6 months | 4.0 months | 2.1 months |
-| Đại Thừa | 220,000 | 18 | 9.1 months | 4.8 months | 5.6 months | 4.8 months | 2.5 months |
-| Độ Kiếp | 250,000 | 23 | 10.3 months | 5.4 months | 6.3 months | 5.4 months | 2.8 months |
-| Phi Thăng | 280,000 | 28 | 11.6 months | 6.0 months | 7.0 months | 6.0 months | 3.2 months |
+| Trúc Cơ | 4,500 | 1 | 12 days | 7 days | 8 days | 7 days | 4 days |
+| Kết Đan | 15,000 | 2 | 22 days | 12 days | 13 days | 12 days | 7 days |
+| Nguyên Anh | 30,000 | 3 | 40 days | 22 days | 25 days | 23 days | 12 days |
+| Hóa Thần | 50,000 | 5 | 2.1 months | 34 days | 39 days | 35 days | 19 days |
+| Luyện Hư | 69,000 | 7 | 2.9 months | 46 days | 53 days | 47 days | 25 days |
+| Hợp Thể | 85,000 | 9 | 3.6 months | 58 days | 2.2 months | 58 days | 31 days |
+| Đại Thừa | 104,000 | 11 | 4.4 months | 2.3 months | 2.6 months | 2.3 months | 37 days |
+| Độ Kiếp | 120,000 | 13 | 5.0 months | 2.6 months | 3.0 months | 2.6 months | 42 days |
+| Phi Thăng | 135,000 | 15 | 5.6 months | 3.0 months | 3.4 months | 3.0 months | 48 days |
 
 Two hours a day is ~1.9× faster than one (the daily cap starts at 120 minutes); a day off a week
 costs ~15%. Re-run `VanQuyenPace` after any change to the numbers.
 
 ### After Phi Thăng: chuyển thế
 
-Decided 2026-12-08, built after phase 2b: reaching Phi Thăng ends the game as a clear goal, but the
+Decided 2026-12-08, built right after phase 2b and **before the first release**, since a two-hour
+reader reaches Phi Thăng in ~7 weeks: reaching Phi Thăng ends the game as a clear goal, but the
 game exists to keep the reading habit, so it does not stop there. **Chuyển thế** starts the
 cultivation again from Luyện Khí and keeps something: stronger linh căn, a title, and the number of
 times the cultivator has ascended, shown on Động phủ. Each life is a little quicker than the last.
