@@ -83,8 +83,10 @@ Applications row still launches the game (`launchApp`).
 3. **Ship the art.** The plan says the art goes in the SD card assets ZIP; today it is made by hand
    with `generate_vanquyen_art.py`. Add it to the release assets the same way as the Pokémon art pack
    and say in the user docs where it goes.
-4. **Landscape.** The decision was "both orientations"; landscape now falls back to the text page
-   and the default sleep screen. Needs landscape art (inkdex has landscape sources) and a layout.
+4. **Landscape is done** in the simulator (2026-12-09, X3 and X4 Pro): the game's own orientation
+   setting (Auto, Dọc, Ngang) and a landscape layout for every screen (plan: "Orientation"). The
+   sleep screen stays portrait. Not tried: the tilt sensor's Auto (Metalio Plus only), and the side
+   buttons on a reader in landscape.
    Ask the owner whether this blocks the first release.
 5. **Move the design.** The plan says the design files (inkdex `GAME.md`, `docs/game-art.md`) move
    here as `docs/development/vanquyen-design.md`; that never happened. Move only what still holds,

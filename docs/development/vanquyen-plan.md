@@ -84,7 +84,8 @@ move here as `docs/development/vanquyen-design.md` with the first code commit.
      book-opening popup reads "Khai mở bí kíp · hệ <element>" the first time a book is opened (no
      công pháp slot and not in the finished ring); Sleep Screen gains a "Vạn Quyển" choice (value
      13) that shows the sleeping cultivator with the realm, linh khí and quyển, falling back to the
-     default sleep screen without the art, in landscape, or with the game off.
+     default sleep screen without the art, in landscape, or with the game off. The sleep screen
+     stays portrait even when the game is played in landscape (the owner, 2026-12-09).
    - **2c, chuyển thế (done):** a new life after Phi Thăng ("After Phi Thăng" below). Must ship
      with the first release. Phases 3-4 then spread over several lives.
 3. **Spirit beasts:** eggs from reading time, fusing, hatching, contracts, levels, hộ pháp,
@@ -543,9 +544,28 @@ the text ones from before. A row looks for its icon once, when first drawn; a ro
 keeps its text at the left edge. Item names, element and kind orders follow inkdex
 `docs/hinh-can-lam.md` ("Tách thành" lines).
 
-Động phủ, with its art and in portrait, has two pages: the cave with the realm, linh khí, quyển,
-công pháp and what the next breakthrough needs; and Tu luyện (Left/Right) with the reading rhythm,
-linh căn and công pháp. Without the art, or in landscape, one text page shows everything.
+Động phủ, with its art, has two pages: the cave with the realm, linh khí, quyển, công pháp and
+what the next breakthrough needs; and Tu luyện (Left/Right) with the reading rhythm, linh căn and
+công pháp. Without the art one text page shows everything.
+
+Orientation (the owner, 2026-12-09): Settings > System > "Hướng màn hình Vạn Quyển" (Auto, Dọc,
+Ngang; `vanQuyenOrientation`). Auto follows the reader's orientation, or the tilt sensor on a reader
+where it turns screens other than a book (the Metalio Plus with "Tự xoay khi đọc sách"); Ngang uses
+the reader's landscape side when it reads in landscape, else landscape clockwise. The screens around
+the game and the sleep screen stay portrait. Landscape layouts (owner's choice A of two mock-ups):
+
+| Screen | Landscape |
+|---|---|
+| Động phủ, thiên kiếp | The art on the left (59% of the width, `dong-phu-ngang`, `thien-kiep-ngang`), the realm, linh khí, quyển and goal on the right |
+| Đột phá | The landscape storm (`dot-pha-ngang`, its sky trimmed so the band leaves the cultivator's feet), the white band at the bottom |
+| Tu luyện | Two columns: the reading rhythm; linh căn and công pháp |
+| Trứng nở | The beast on the left half, the title and message on the right |
+| Lists | The art (hộ pháp card, beast, egg, lò đan, phường thị) in a column on the left, the rows on the right |
+| Battle | The enemy, its art and the log on the left; our side and the moves on the right |
+| Bí cảnh map | The grid on the left, as tall as fits; thể lực, the legend and a four-line log on the right |
+
+Every art file is named by the portrait width (480, 528) in both orientations; only the three
+backgrounds have `-ngang` files.
 
 Pages, in Left/Right order: Động phủ, Tu luyện (with the art), Linh thú, Bảo khố, Bí cảnh (from
 Trúc Cơ). Left/Right step through them on every page, also on the three main lists, whose
