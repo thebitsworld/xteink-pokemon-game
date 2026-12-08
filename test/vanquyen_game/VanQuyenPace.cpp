@@ -5,6 +5,7 @@
 // Table and decisions: docs/development/vanquyen-plan.md ("Balance").
 
 #include <Lunar.h>
+#include <VanQuyenBattle.h>
 #include <VanQuyenGame.h>
 
 #include <cstdio>
@@ -193,12 +194,142 @@ void lives(const Profile& p) {
   std::printf("\n");
 }
 
+// --- Combat (phase 4b): "--battle" ---
+
+// A plain player: the move that hits hardest, hợp kích when it is ready,
+// hộ thể when the cultivator is low, trợ công otherwise; thu phục when allowed
+// and there is room.
+void autoTurn(Battle& b, const State& s) {
+  uint8_t best = 0;
+  uint32_t bestHit = 0;
+  for (uint8_t i = 0; i < b.moveCount; ++i) {
+    const Move& m = b.moves[i];
+    const uint32_t hitPower = m.power * elementPercent(m.element, m.hasElement, b.enemy.element, b.enemy.hasElement);
+    if (hitPower > bestHit) {
+      bestHit = hitPower;
+      best = i;
+    }
+  }
+  Command c = Command::TroCong;
+  if (captureAllowed(s, b)) {
+    c = Command::ThuPhuc;
+  } else if (hopKichReady(b, best)) {
+    c = Command::HopKich;
+  } else if (beastAlive(b) && b.cultivator.hp * 100U < b.cultivator.stats.hp * 35U) {
+    c = Command::HoThe;
+  }
+  playTurn(b, s, best, c);
+}
+
+Outcome autoBattle(Battle& b, const State& s, uint16_t& turns) {
+  turns = 0;
+  while (b.outcome == Outcome::Ongoing && turns < 200) {
+    autoTurn(b, s);
+    ++turns;
+  }
+  if (b.outcome == Outcome::Ongoing) flee(b);
+  return b.outcome;
+}
+
+struct BossTally {
+  uint32_t tries = 0, wins = 0, turns = 0, hpLeft = 0;  // played
+  uint32_t mcWins = 0, mcTurns = 0, mcHpLeft = 0;       // 200 fresh fights at the trial's end
+  uint32_t mcNoBeastWins = 0;
+  uint32_t day = 0;
+  bool measured = false;
+};
+
+void battleRun(const Profile& p) {
+  constexpr uint32_t MC = 200;
+  State s{};
+  Reader reader;
+  BossTally tally[REALM_COUNT] = {};
+  uint32_t encounters = 0, won = 0, lost = 0, fled = 0, captured = 0;
+  for (uint32_t i = 0; i < MAX_DAYS && s.realm < LAST_REALM; ++i) {
+    const uint32_t day = START_DAY + i;
+    if (!(p.skipSunday && day % 7 == 3)) reader.readDay(s, day, p.minutesPerDay, p.bookMinutes);
+    // Fight the yêu thú while healthy.
+    while (encounterCount(s) > 0 && s.wound <= 30) {
+      Battle b;
+      if (!startEncounter(s, 0, b)) break;
+      uint16_t turns;
+      const Outcome o = autoBattle(b, s, turns);
+      ++encounters;
+      won += o == Outcome::Won;
+      lost += o == Outcome::Lost;
+      fled += o == Outcome::Fled;
+      captured += o == Outcome::Captured;
+      BattleReward r;
+      finishBattle(s, b, r);
+    }
+    while (canBreakthrough(s)) {
+      const uint8_t into = static_cast<uint8_t>(s.realm + 1);
+      BossTally& t = tally[into];
+      if (!t.measured) {
+        t.measured = true;
+        // The odds at full health, with and without the beast.
+        State fresh = s;
+        fresh.wound = 0;
+        for (uint8_t k = 0; k < fresh.beastCount; ++k) {
+          fresh.beasts[k].wound = 0;
+          fresh.beasts[k].flags &= static_cast<uint8_t>(~BEAST_FAINTED);
+        }
+        for (uint32_t k = 0; k < MC; ++k) {
+          Battle b;
+          startTribulation(fresh, b);
+          b.rng = 0x1234567U + k * 7919U;
+          uint16_t turns;
+          if (autoBattle(b, fresh, turns) == Outcome::Won) {
+            ++t.mcWins;
+            t.mcTurns += turns;
+            t.mcHpLeft += b.cultivator.hp * 100U / b.cultivator.stats.hp;
+          }
+          startTribulation(fresh, b);
+          b.rng = 0x7654321U + k * 104729U;
+          b.hasBeast = false;
+          if (autoBattle(b, fresh, turns) == Outcome::Won) ++t.mcNoBeastWins;
+        }
+      }
+      if (s.wound > 20) break;  // heal first: read on
+      Battle b;
+      if (!startTribulation(s, b)) break;
+      uint16_t turns;
+      const Outcome o = autoBattle(b, s, turns);
+      ++t.tries;
+      if (o == Outcome::Won) {
+        ++t.wins;
+        t.turns += turns;
+        t.hpLeft += b.cultivator.hp * 100U / b.cultivator.stats.hp;
+        t.day = i + 1;
+      }
+      BattleReward r;
+      finishBattle(s, b, r);
+      if (o != Outcome::Won) break;
+    }
+  }
+  std::printf("%s, boss at %u%% of the next realm:\n\n", p.name, BOSS_PERCENT);
+  std::printf("| Into       | day   | tries | win%% fresh | no beast | turns | HP left |\n");
+  for (uint8_t r = 1; r < REALM_COUNT; ++r) {
+    const BossTally& t = tally[r];
+    const uint32_t w = t.mcWins > 0 ? t.mcWins : 1;
+    std::printf("| %-10s | %5u | %5u | %9u%% | %7u%% | %5.1f | %6u%% |\n", realmName(r), t.day, t.tries,
+                t.mcWins * 100U / MC, t.mcNoBeastWins * 100U / MC, static_cast<double>(t.mcTurns) / w, t.mcHpLeft / w);
+  }
+  std::printf("\nYêu thú: %u fights, %u won, %u lost, %u fled, %u contracted; linh thạch %u, beasts %u\n\n", encounters,
+              won, lost, fled, captured, s.linhThach, s.beastCount);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
   if (argc > 1 && std::string(argv[argc - 1]) == "--no-items") {
     useItems = false;
     --argc;
+  }
+  if (argc > 1 && std::string(argv[1]) == "--battle") {
+    battleRun({"60 min/day", 60, AVERAGE_BOOK_MINUTES, false});
+    battleRun({"30 min/day", 30, AVERAGE_BOOK_MINUTES, false});
+    return 0;
   }
   if (argc > 1) {
     calibrate();

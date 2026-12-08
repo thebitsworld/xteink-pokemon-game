@@ -171,6 +171,17 @@ bool VanQuyenService::breakthrough(State& out) {
   return true;
 }
 
+bool VanQuyenService::finishBattle(const Battle& battle, BattleReward& reward, State& out) {
+  if (!ensureLoaded()) return false;
+  std::unique_ptr<State> next = newState(state_);
+  if (!next || !vanquyen::finishBattle(*next, battle, reward) || !save(*next)) return false;
+  LOG_INF("VanQuyen", "Battle %u ended %u after %u turns", static_cast<unsigned>(battle.kind),
+          static_cast<unsigned>(battle.outcome), static_cast<unsigned>(battle.turn));
+  state_ = *next;
+  out = state_;
+  return true;
+}
+
 bool VanQuyenService::chuyenThe(State& out) {
   if (!ensureLoaded()) return false;
   std::unique_ptr<State> next = newState(state_);
@@ -256,6 +267,12 @@ bool VanQuyenService::beastAction(const BeastAction action, const uint8_t arg, S
       break;
     case BeastAction::FusePhapBao:
       ok = fusePhapBao(s, arg);
+      break;
+    case BeastAction::BuyYeuDan:
+      ok = buyYeuDan(s);
+      break;
+    case BeastAction::BuyEgg:
+      ok = buyEgg(s);
       break;
   }
   if (!ok || !save(s)) return false;

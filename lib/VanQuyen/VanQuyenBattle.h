@@ -1,0 +1,146 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+#include "VanQuyenGame.h"
+
+// Vạn Quyển combat (phase 4b): turn-based fights of the cultivator and one
+// spirit beast against a yêu thú met while reading, or the thiên kiếp boss
+// that closes the reading trial. Pure logic, host-tested in
+// test/vanquyen_game. Design: docs/development/vanquyen-plan.md ("Combat").
+// A Battle lives only in RAM: leaving the screen mid-fight drops it, and
+// finishBattle() writes the outcome back into the State.
+namespace vanquyen {
+
+struct Stats {
+  uint32_t hp = 0;
+  uint32_t cong = 0;
+  uint32_t thu = 0;
+  uint32_t toc = 0;
+};
+
+// The cultivator's stats at a realm and sub-stage (GAME.md's table, each
+// sub-stage an even share of the way to the next realm), before pháp bảo.
+Stats realmStats(uint8_t realm, uint8_t subStage);
+// The cultivator now: the realm's stats plus the equipped pháp bảo's percent.
+Stats cultivatorStats(const State& state);
+// A beast: a share of the cultivator's realm stats, 40% + 0.6% a level + 5% a grade.
+uint8_t beastStatPercent(const Beast& beast);
+Stats beastStats(const State& state, const Beast& beast);
+
+// Damage multiplier in percent of `attack` against `defend` (ngũ hành): 200
+// when it overcomes it, 50 when overcome, else 100. `none` (no element) is 100.
+uint16_t elementPercent(Element attack, bool attackHasElement, Element defend, bool defendHasElement);
+// One element feeds the other (tương sinh), either way: hợp kích opens.
+bool elementsAllied(Element a, Element b);
+
+constexpr uint8_t COMBAT_MOVES = 5;  // four công pháp and Quyền cước
+constexpr uint32_t DAMAGE_PER_MILLE = 20;  // damage scale, tuned in VanQuyenPace --battle
+constexpr uint8_t QUYEN_CUOC_POWER = 40;
+constexpr uint8_t BEAST_POWER = 60;
+constexpr uint8_t ENEMY_POWER = 60;
+constexpr uint8_t BOSS_POWER = 70;
+constexpr uint8_t HOP_KICH_PERCENT = 150;
+constexpr uint8_t HOP_KICH_WAIT = 3;  // turns before hợp kích again
+constexpr uint8_t ENEMY_HITS_BEAST_PERCENT = 30;
+constexpr uint8_t CAPTURE_BELOW_PERCENT = 25;  // of the yêu thú's HP
+constexpr uint8_t CAPTURE_BASE_PERCENT = 50;
+constexpr uint8_t CAPTURE_GRADE_PENALTY = 15;
+constexpr uint8_t BOSS_PERCENT = 130;  // of the next realm's stats
+// Yêu thú stats in percent of the cultivator's realm stats, by grade.
+constexpr uint8_t ENEMY_PERCENT[GRADE_COUNT] = {70, 75, 80, 85, 90};
+
+struct Move {
+  uint32_t bookHash = 0;  // 0 = Quyền cước
+  uint8_t tang = 0;
+  uint8_t power = QUYEN_CUOC_POWER;
+  Element element = Element::Kim;
+  bool hasElement = false;
+};
+// "Liệt Hỏa Quyết" for a book's công pháp, "Quyền cước" for the bare hands.
+void moveName(const Move& move, char* out, size_t outSize);
+
+enum class BattleKind : uint8_t { Encounter, Tribulation };
+enum class Command : uint8_t { HoThe, TroCong, HopKich, ThuPhuc };
+enum class Outcome : uint8_t { Ongoing, Won, Lost, Captured, Fled };
+
+struct Fighter {
+  Stats stats;
+  uint32_t hp = 0;  // current
+  Element element = Element::Kim;
+  bool hasElement = false;
+};
+
+// What the last turn did, for the screen.
+struct TurnLog {
+  uint32_t cultivatorDamage = 0;  // the cultivator's hit (with hợp kích: the joint hit)
+  uint32_t beastDamage = 0;       // the beast's trợ công hit
+  uint32_t enemyDamage = 0;
+  uint16_t movePercent = 100;  // ngũ hành of the cultivator's hit
+  bool enemyFirst = false;
+  bool enemyHitBeast = false;
+  bool blocked = false;  // hộ thể took the hit
+  bool hopKich = false;
+  bool captureTried = false;
+  bool beastFainted = false;
+};
+
+struct Battle {
+  BattleKind kind = BattleKind::Encounter;
+  uint8_t encounterSlot = 0;
+  uint8_t enemySpecies = 0;  // Encounter
+  uint8_t enemyGrade = 0;
+  Fighter cultivator;
+  Fighter beast;
+  Fighter enemy;
+  bool hasBeast = false;  // a beast came; it may have fainted since (beast.hp 0)
+  uint8_t beastIndex = 0;
+  Move moves[COMBAT_MOVES];
+  uint8_t moveCount = 0;
+  uint8_t hopKichWait = 0;
+  uint16_t turn = 0;
+  uint32_t rng = 1;
+  Outcome outcome = Outcome::Ongoing;
+  TurnLog log;
+};
+
+// The beast that fights: the hộ pháp when it can, else the first contracted
+// beast that can; -1 for none.
+int battleBeast(const State& state);
+// Starts a fight with the yêu thú waiting in `slot`; false when there is none
+// or the cultivator has no HP left.
+bool startEncounter(const State& state, uint8_t slot, Battle& out);
+// The thiên kiếp boss, once the trial is passed (canBreakthrough).
+bool startTribulation(const State& state, Battle& out);
+
+bool beastAlive(const Battle& battle);
+bool hopKichReady(const Battle& battle, uint8_t move);
+bool captureAllowed(const State& state, const Battle& battle);
+uint8_t captureChance(const Battle& battle);
+// Plays one turn: the cultivator's move and the beast's command, then the
+// enemy's hit (the faster side first). A command the turn does not allow
+// falls back: hợp kích to trợ công, thu phục to trợ công, any to nothing
+// without a beast.
+void playTurn(Battle& battle, const State& state, uint8_t move, Command command);
+// Running away: a yêu thú leaves; from the thiên kiếp it is a loss.
+void flee(Battle& battle);
+
+struct BattleReward {
+  uint32_t beastExp = 0;
+  uint8_t beastLevels = 0;
+  uint32_t linhThach = 0;
+  bool brokeThrough = false;
+  bool captured = false;
+  bool trialSetBack = false;  // the thiên kiếp was lost: one more trial day
+};
+// Writes a finished fight into the state: wounds, the yêu thú leaves the
+// queue, rewards, the contract, the breakthrough or the trial's lost day.
+// False (state unchanged) while the fight is still on.
+bool finishBattle(State& state, const Battle& battle, BattleReward& reward);
+
+// Rewards of a won fight at `realm`.
+uint32_t winExp(uint8_t realm);
+uint32_t winLinhThach(uint8_t realm);
+
+}  // namespace vanquyen

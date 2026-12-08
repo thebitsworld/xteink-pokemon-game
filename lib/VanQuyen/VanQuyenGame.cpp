@@ -316,6 +316,8 @@ uint32_t creditMinutes(State& state, const uint16_t minutes, const Element eleme
 
   rollEggs(state, minutes, events);
   rollHerbs(state, minutes, element, events);
+  rollEncounters(state, minutes, element, events);
+  heal(state, minutes);
   incubate(state, minutes, element, events);
 
   // After the gain: it can open the trial, and that day's minutes then count.
@@ -414,9 +416,44 @@ bool noteBookProgress(State& state, const uint32_t hash, const uint8_t percent) 
 namespace {
 
 constexpr const char* GRADE_NAMES[GRADE_COUNT] = {"Phàm", "Linh", "Yêu", "Thánh", "Thần"};
-// One species per element, in Element order.
-constexpr const char* SPECIES_NAMES[SPECIES_COUNT] = {"Kim Thử", "Phong Lang", "Băng Giao", "Xích Diễm Điểu",
-                                                      "Huyền Quy"};
+struct SpeciesInfo {
+  const char* name;
+  const char* slug;
+  Element element;
+};
+// The art prompts: inkdex docs/prompts-thu.md.
+constexpr SpeciesInfo SPECIES[SPECIES_COUNT] = {
+    {"Kim Thử", "kim-thu", Element::Kim},
+    {"Phong Lang", "phong-lang", Element::Moc},
+    {"Băng Giao", "bang-giao", Element::Thuy},
+    {"Xích Diễm Điểu", "xich-diem-dieu", Element::Hoa},
+    {"Huyền Quy", "huyen-quy", Element::Tho},
+    {"Ngân Giáp Tê", "ngan-giap-te", Element::Kim},
+    {"Thanh Lộc", "thanh-loc", Element::Moc},
+    {"Tuyết Hồ", "tuyet-ho", Element::Thuy},
+    {"Hỏa Kỳ Lân", "hoa-ky-lan", Element::Hoa},
+    {"Thạch Viên", "thach-vien", Element::Tho},
+    {"Kim Đao Đường Lang", "kim-dao-duong-lang", Element::Kim},
+    {"Thiết Bối Hùng", "thiet-boi-hung", Element::Kim},
+    {"Kim Sí Ưng", "kim-si-ung", Element::Kim},
+    {"Ngân Giác Ngưu", "ngan-giac-nguu", Element::Kim},
+    {"Thanh Mãng", "thanh-mang", Element::Moc},
+    {"Đằng Yêu Chu", "dang-yeu-chu", Element::Moc},
+    {"Lâm Trư", "lam-tru", Element::Moc},
+    {"Độc Phong", "doc-phong", Element::Moc},
+    {"Hắc Thủy Ngạc", "hac-thuy-ngac", Element::Thuy},
+    {"Hàn Băng Thiềm", "han-bang-thiem", Element::Thuy},
+    {"Thủy Mẫu Yêu", "thuy-mau-yeu", Element::Thuy},
+    {"Băng Tê Ngưu", "bang-te-nguu", Element::Thuy},
+    {"Hỏa Diện Hầu", "hoa-dien-hau", Element::Hoa},
+    {"Liệt Diễm Sư", "liet-diem-su", Element::Hoa},
+    {"Hỏa Nha", "hoa-nha", Element::Hoa},
+    {"Dung Nham Tích", "dung-nham-tich", Element::Hoa},
+    {"Sa Trùng", "sa-trung", Element::Tho},
+    {"Thổ Long", "tho-long", Element::Tho},
+    {"Bàn Sơn Tượng", "ban-son-tuong", Element::Tho},
+    {"Động Huyệt Bức", "dong-huyet-buc", Element::Tho},
+};
 // The design's words to hatch at 220 words a minute.
 constexpr uint16_t HATCH_MINUTES[GRADE_COUNT] = {25, 90, 300, 900, 2280};
 // About a fifth of what the hatching minutes earn, so hatching stays the better use.
@@ -464,13 +501,15 @@ uint8_t addExp(Beast& beast, const uint32_t exp) {
   return levels;
 }
 
-bool hatchInto(State& state, const Grade grade, const Element element) {
-  if (!roomForBeast(state)) return false;
+// The new beast goes to a contract slot when one is free, else Linh Thú Viên;
+// the first one ever is the bản mệnh.
+bool newBeast(State& state, const uint8_t species, const Grade grade, const uint8_t flags) {
+  if (!roomForBeast(state) || species >= SPECIES_COUNT) return false;
   Beast beast{};
-  beast.species = static_cast<uint8_t>(element) % SPECIES_COUNT;
+  beast.species = species;
   beast.grade = gradeIndex(grade);
   beast.level = 1;
-  beast.flags = BEAST_NEW;
+  beast.flags = flags;
   if (contractedCount(state) < contractSlots(state)) beast.flags |= BEAST_CONTRACTED;
   if (state.beastCount == 0) beast.flags |= BEAST_BAN_MENH | BEAST_CONTRACTED;
   state.beasts[state.beastCount++] = beast;
@@ -478,19 +517,22 @@ bool hatchInto(State& state, const Grade grade, const Element element) {
   return true;
 }
 
+// An egg hatches as the first species of its element (the five with eggs).
+bool hatchInto(State& state, const Grade grade, const Element element) {
+  return newBeast(state, static_cast<uint8_t>(element) % ELEMENT_COUNT, grade, BEAST_NEW);
+}
+
 }  // namespace
 
 const char* gradeName(const Grade grade) { return GRADE_NAMES[gradeIndex(grade)]; }
 
-const char* speciesName(const uint8_t species) { return species < SPECIES_COUNT ? SPECIES_NAMES[species] : ""; }
+const char* speciesName(const uint8_t species) { return species < SPECIES_COUNT ? SPECIES[species].name : ""; }
 
-Element speciesElement(const uint8_t species) { return static_cast<Element>(species % ELEMENT_COUNT); }
-
-const char* speciesSlug(const uint8_t species) {
-  static constexpr const char* SLUGS[SPECIES_COUNT] = {"kim-thu", "phong-lang", "bang-giao", "xich-diem-dieu",
-                                                       "huyen-quy"};
-  return species < SPECIES_COUNT ? SLUGS[species] : SLUGS[0];
+Element speciesElement(const uint8_t species) {
+  return species < SPECIES_COUNT ? SPECIES[species].element : Element::Kim;
 }
+
+const char* speciesSlug(const uint8_t species) { return SPECIES[species < SPECIES_COUNT ? species : 0].slug; }
 
 const char* gradeSlug(const Grade grade) {
   static constexpr const char* SLUGS[GRADE_COUNT] = {"pham", "linh", "yeu", "thanh", "than"};
@@ -680,7 +722,84 @@ Attention attention(const State& state) {
   for (uint8_t i = 0; i < incubatorSlots(state); ++i) freeSlot = freeSlot || state.incubators[i].grade == 0;
   out.eggWaits = bagged && freeSlot;
   out.newPhapBao = state.newPhapBao;
+  out.encounters = encounterCount(state);
   return out;
+}
+
+// --- Wounds, yêu thú and the Phường thị (phase 4b) ---
+
+namespace {
+
+uint8_t healed(const uint8_t wound, const uint16_t minutes) {
+  const uint32_t amount = static_cast<uint32_t>(minutes) * HEAL_PERCENT_PER_MINUTE;
+  return amount >= wound ? 0 : static_cast<uint8_t>(wound - amount);
+}
+
+}  // namespace
+
+void heal(State& state, const uint16_t minutes) {
+  state.wound = healed(state.wound, minutes);
+  for (uint8_t i = 0; i < state.beastCount; ++i) {
+    Beast& b = state.beasts[i];
+    b.wound = healed(b.wound, minutes);
+    if (b.wound == 0) b.flags &= static_cast<uint8_t>(~BEAST_FAINTED);
+  }
+}
+
+void rollEncounters(State& state, const uint16_t minutes, const Element element, CreditEvents& events) {
+  uint32_t total = static_cast<uint32_t>(state.encounterRollMinutes) + minutes;
+  while (total >= ENCOUNTER_ROLL_MINUTES) {
+    total -= ENCOUNTER_ROLL_MINUTES;
+    if (nextRandom(state) % 100U >= ENCOUNTER_CHANCE_PERCENT) continue;
+    const uint8_t count = encounterCount(state);
+    if (count >= ENCOUNTER_MAX) continue;  // the queue is full: this one passes by
+    const uint8_t species = static_cast<uint8_t>(YEU_THU_FIRST + static_cast<uint8_t>(element) * YEU_THU_PER_ELEMENT +
+                                                 nextRandom(state) % YEU_THU_PER_ELEMENT);
+    const uint8_t* weights = EGG_GRADE_WEIGHTS[clampRealm(state.realm)];
+    uint32_t pick = nextRandom(state) % 100U;
+    uint8_t grade = 0;
+    while (grade < GRADE_COUNT - 1 && pick >= weights[grade]) pick -= weights[grade++];
+    state.encounters[count] = Encounter{static_cast<uint8_t>(species + 1), grade};
+    if (events.encounters < 0xFF) ++events.encounters;
+  }
+  state.encounterRollMinutes = static_cast<uint16_t>(total);
+}
+
+uint8_t encounterCount(const State& state) {
+  uint8_t n = 0;
+  while (n < ENCOUNTER_MAX && state.encounters[n].species != 0) ++n;
+  return n;
+}
+
+void removeEncounter(State& state, const uint8_t slot) {
+  if (slot >= ENCOUNTER_MAX) return;
+  for (uint8_t i = slot; i + 1 < ENCOUNTER_MAX; ++i) state.encounters[i] = state.encounters[i + 1];
+  state.encounters[ENCOUNTER_MAX - 1] = Encounter{};
+}
+
+bool beastCanFight(const Beast& beast) {
+  return (beast.flags & BEAST_CONTRACTED) != 0 && (beast.flags & BEAST_FAINTED) == 0 && beast.wound < 100;
+}
+
+bool cultivatorCanFight(const State& state) { return state.wound < 100; }
+
+uint8_t giveBeastExp(Beast& beast, const uint32_t exp) { return addExp(beast, exp); }
+
+bool addBeast(State& state, const uint8_t species, const Grade grade) { return newBeast(state, species, grade, 0); }
+
+bool buyYeuDan(State& state) {
+  if (state.linhThach < SHOP_YEU_DAN_PRICE || state.yeuDan >= 0xFFFFU) return false;
+  state.linhThach -= SHOP_YEU_DAN_PRICE;
+  ++state.yeuDan;
+  return true;
+}
+
+bool buyEgg(State& state) {
+  if (state.linhThach < SHOP_EGG_PRICE || state.eggBag[0] >= EGG_BAG_MAX) return false;
+  state.linhThach -= SHOP_EGG_PRICE;
+  ++state.eggBag[0];
+  if (state.newEggs < 0xFF) ++state.newEggs;
+  return true;
 }
 
 // --- Đan dược (phase 4) ---
@@ -1117,6 +1236,16 @@ void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]) {
   *p++ = state.newPhapBao;
   *p++ = state.lastForged;
   for (const CongPhap& c : state.congPhap) *p++ = c.flags;
+  // Version 8.
+  *p++ = state.wound;
+  for (const Beast& b : state.beasts) *p++ = b.wound;
+  for (const Encounter& e : state.encounters) {
+    *p++ = e.species;
+    *p++ = e.grade;
+  }
+  put16(p, state.encounterRollMinutes);
+  put32(p, state.linhThach);
+  put16(p, state.battlesWon);
   const uint32_t crc = crc32(0, out, static_cast<size_t>(p - out));
   put32(p, crc);
 }
@@ -1139,6 +1268,8 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
     total = SAVE_V5_BYTES;
   } else if (version == 6 && payload == SAVE_PAYLOAD_V6_BYTES) {
     total = SAVE_V6_BYTES;
+  } else if (version == 7 && payload == SAVE_PAYLOAD_V7_BYTES) {
+    total = SAVE_V7_BYTES;
   } else if (version == SAVE_VERSION && payload == SAVE_PAYLOAD_BYTES) {
     total = SAVE_BYTES;
   } else {
@@ -1217,6 +1348,17 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
     s.newPhapBao = *p++;
     s.lastForged = *p++;
     for (CongPhap& c : s.congPhap) c.flags = *p++;
+    if (version >= 8) {
+      s.wound = *p++;
+      for (Beast& b : s.beasts) b.wound = *p++;
+      for (Encounter& e : s.encounters) {
+        e.species = *p++;
+        e.grade = *p++;
+      }
+      s.encounterRollMinutes = get16(p);
+      s.linhThach = get32(p);
+      s.battlesWon = get16(p);
+    }
   } else {
     // Books read 90 minutes before v7 already had their chance: forge again only for new reading.
     for (CongPhap& c : s.congPhap) {
@@ -1248,10 +1390,13 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
   for (const uint8_t n : s.equipped) {
     if (n > PHAP_BAO_ITEMS) return false;
   }
-  if (s.lastForged > PHAP_BAO_ITEMS) return false;
+  if (s.lastForged > PHAP_BAO_ITEMS || s.wound > 100) return false;
+  for (const Encounter& e : s.encounters) {
+    if (e.species > SPECIES_COUNT || e.grade >= GRADE_COUNT) return false;
+  }
   for (uint8_t i = 0; i < s.beastCount; ++i) {
     const Beast& b = s.beasts[i];
-    if (b.species >= SPECIES_COUNT || b.grade >= GRADE_COUNT || b.level == 0 ||
+    if (b.species >= SPECIES_COUNT || b.grade >= GRADE_COUNT || b.level == 0 || b.wound > 100 ||
         b.level > levelCap(static_cast<Grade>(b.grade))) {
       return false;
     }

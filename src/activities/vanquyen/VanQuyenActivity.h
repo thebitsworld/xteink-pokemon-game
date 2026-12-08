@@ -2,6 +2,7 @@
 
 #if defined(CROSSINK_ENABLE_VANQUYEN)
 
+#include <VanQuyenBattle.h>
 #include <VanQuyenGame.h>
 
 #include <string>
@@ -44,6 +45,7 @@ class VanQuyenActivity final : public Activity {
     PbBag,
     PbMenu,
     PbSlotMenu,
+    Shop,  // Phường thị
   };
   enum class RowKind : uint8_t { Info, Incubator, Bag, Beast, EggGrade, Action, Open };
   struct Row {
@@ -96,6 +98,18 @@ class VanQuyenActivity final : public Activity {
   // Gray art of the beast that just hatched over message_. False to fall back.
   bool renderHatch(const char* artPath);
 
+  // Combat (phase 4b): a yêu thú waiting, or the thiên kiếp boss before a breakthrough.
+  void startBattle(bool trial);
+  void battleLoop();
+  void endBattle();
+  void closeBattle();
+  void renderBattle();
+  // The commands open this turn, in screen order; returns how many.
+  int battleCommands(vanquyen::Command (&out)[4]) const;
+  const char* enemyName() const;
+  const char* battleBeastName() const;
+  void describeTurn();
+
   vanquyen::State state_{};
   bool fresh_ = false;
   bool error_ = false;
@@ -121,6 +135,18 @@ class VanQuyenActivity final : public Activity {
   int rowHeight_ = 1;
   int rowsShown_ = 0;
   std::string notice_;  // the outcome of the last action, over the rows
+
+  // Combat: never saved, leaving mid-fight is a flee.
+  bool battling_ = false;
+  vanquyen::Battle battle_{};
+  uint8_t battleStep_ = 0;  // 0: pick the move, 1: pick the beast's command
+  int battleSel_ = 0;
+  uint8_t battleMove_ = 0;
+  bool battleOver_ = false;
+  bool askFlee_ = false;  // Back once in the boss fight: the next Back flees (and fails the trial)
+  bool brokeThrough_ = false;
+  std::string battleLog_[2];
+  std::string battleResult_;
 };
 
 #endif

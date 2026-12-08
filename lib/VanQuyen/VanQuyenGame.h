@@ -103,8 +103,13 @@ constexpr uint32_t BEAST_EXP_PER_LEVEL = 40;  // level L -> L+1 needs 40 × L
 constexpr uint32_t RELEASE_LINH_KHI_PER_LEVEL = 50;
 constexpr uint8_t HIBERNATE_DAYS = 7;  // days without a reading day before beasts sleep
 
-// One species per element for now (the five with art).
-constexpr uint8_t SPECIES_COUNT = ELEMENT_COUNT;
+// Species: the first five hatch from eggs (one per element, in Element
+// order), the next five are the second wave of spirit beasts, then 20 yêu
+// thú, four per element, met while reading (phase 4b) and contracted when
+// weakened. Art: thu-<slug>-<form>-*.bmp on the SD card when it exists.
+constexpr uint8_t SPECIES_COUNT = 30;
+constexpr uint8_t YEU_THU_FIRST = 10;
+constexpr uint8_t YEU_THU_PER_ELEMENT = 4;
 
 struct Incubator {
   uint8_t grade = 0;  // 1 + Grade; 0 = empty
@@ -114,6 +119,27 @@ struct Incubator {
 constexpr uint8_t BEAST_CONTRACTED = 0x01;  // in a contract slot (else Linh Thú Viên)
 constexpr uint8_t BEAST_BAN_MENH = 0x02;    // the first beast hatched; never released
 constexpr uint8_t BEAST_NEW = 0x04;         // hatched, not shown yet
+constexpr uint8_t BEAST_FAINTED = 0x08;     // knocked out: fights again once fully healed (save v8)
+
+// Wounds (phase 4b): HP is kept as the percent lost, so it stays right when
+// the maximum grows; reading heals HEAL_PERCENT_PER_MINUTE of the maximum
+// each verified minute.
+constexpr uint8_t HEAL_PERCENT_PER_MINUTE = 2;
+
+// Yêu thú met while reading: a roll every ENCOUNTER_ROLL_MINUTES, waiting in
+// a queue of ENCOUNTER_MAX until fought.
+constexpr uint16_t ENCOUNTER_ROLL_MINUTES = 30;
+constexpr uint8_t ENCOUNTER_CHANCE_PERCENT = 50;
+constexpr uint8_t ENCOUNTER_MAX = 3;
+
+// Phường thị: what linh thạch buy (never linh khí or herbs, so the pace stays).
+constexpr uint16_t SHOP_YEU_DAN_PRICE = 25;
+constexpr uint16_t SHOP_EGG_PRICE = 40;  // a Phàm egg
+
+struct Encounter {
+  uint8_t species = 0;  // 1 + species; 0 = none
+  uint8_t grade = 0;    // Grade
+};
 
 // Đan dược (phase 4): thảo dược drop from reading like eggs, in the book's
 // element, and the đan phòng turns them into pills.
@@ -148,7 +174,8 @@ struct Beast {
   uint8_t grade = 0;    // Grade
   uint8_t level = 1;
   uint8_t flags = 0;
-  uint32_t exp = 0;  // toward the next level
+  uint32_t exp = 0;   // toward the next level
+  uint8_t wound = 0;  // percent of its HP lost (save v8)
 };
 
 struct State {
@@ -202,6 +229,12 @@ struct State {
   uint32_t phapBaoSeen = 0;               // phổ: bit per type ever forged
   uint8_t newPhapBao = 0;                 // forged since the player last opened the game
   uint8_t lastForged = 0;                 // 1 + item; 0 = none
+  // Save v8: combat.
+  uint8_t wound = 0;  // the cultivator's percent of HP lost
+  Encounter encounters[ENCOUNTER_MAX] = {};
+  uint16_t encounterRollMinutes = 0;
+  uint32_t linhThach = 0;
+  uint16_t battlesWon = 0;
 };
 
 // What a credit did besides adding linh khí, for the screens to tell.
@@ -220,6 +253,7 @@ struct CreditEvents {
   uint8_t hatched = 0;          // beasts hatched
   uint8_t herbsFound = 0;       // thảo dược put in the store
   uint32_t phapBaoLinhKhi = 0;  // the equipped pháp bảo's share of the gain
+  uint8_t encounters = 0;       // yêu thú that came to wait
 };
 
 // Sub-stage reached inside the current realm; stops at the realm's last one
@@ -344,7 +378,8 @@ struct Attention {
   uint8_t newEggs = 0;     // eggs found since the game was last opened
   bool eggWaits = false;   // an egg in the bag and a free incubator
   uint8_t newPhapBao = 0;  // pháp bảo forged since the game was last opened
-  bool any() const { return hatched > 0 || newEggs > 0 || eggWaits || newPhapBao > 0; }
+  uint8_t encounters = 0;  // yêu thú waiting for a fight
+  bool any() const { return hatched > 0 || newEggs > 0 || eggWaits || newPhapBao > 0 || encounters > 0; }
 };
 Attention attention(const State& state);
 
@@ -415,6 +450,26 @@ bool unequipPhapBao(State& state, uint8_t slot);  // slot -> bag
 bool fusePhapBao(State& state, uint8_t item);     // 3 of an item -> 1 of the next grade
 void clearNewPhapBao(State& state);
 
+// --- Wounds, yêu thú and the Phường thị (phase 4b; the fights are in VanQuyenBattle.h) ---
+
+// Heals the cultivator and every beast by `minutes` of reading (called by creditMinutes).
+void heal(State& state, uint16_t minutes);
+// Rolls for yêu thú on `minutes` more verified minutes of a book of `element`
+// (called by creditMinutes).
+void rollEncounters(State& state, uint16_t minutes, Element element, CreditEvents& events);
+uint8_t encounterCount(const State& state);
+// Removes the yêu thú in `slot`; the queue closes up.
+void removeEncounter(State& state, uint8_t slot);
+// A beast able to fight: contracted, not knocked out (or healed since), HP left.
+bool beastCanFight(const Beast& beast);
+bool cultivatorCanFight(const State& state);
+// Exp into a beast (a won fight); returns the levels gained.
+uint8_t giveBeastExp(Beast& beast, uint32_t exp);
+// A new beast of `species` at level 1 (a contracted yêu thú); false without room.
+bool addBeast(State& state, uint8_t species, Grade grade);
+bool buyYeuDan(State& state);
+bool buyEgg(State& state);
+
 // FNV-1a over the book's first bytes and its size; never 0. The Update/Finish
 // pair hashes the head in chunks; bookHash() is the one-buffer form.
 constexpr uint32_t BOOK_HASH_SEED = 2166136261U;
@@ -427,8 +482,8 @@ Element elementForHash(uint32_t hash);
 // Save file: "VQS1", u16 version, u16 payload size, payload, u32 CRC-32.
 // Versions 1 (phase 1) to 6 are still read; 2 appends the reading rhythm, 3
 // the minutes read in each công pháp's book, 4 chuyển thế, 5 spirit beasts,
-// 6 the new eggs for Hôm nay, 7 đan dược and pháp bảo.
-constexpr uint16_t SAVE_VERSION = 7;
+// 6 the new eggs for Hôm nay, 7 đan dược and pháp bảo, 8 combat.
+constexpr uint16_t SAVE_VERSION = 8;
 constexpr size_t SAVE_PAYLOAD_V1_BYTES = 4 + 4 + 4 * ELEMENT_COUNT + 4 * FINISHED_RING + 4 + 2 + 2 + 1 + 1;
 constexpr size_t SAVE_PAYLOAD_V2_BYTES = SAVE_PAYLOAD_V1_BYTES + 4 * 4 + 2 + 4 * 1 + 5 * CONG_PHAP_SLOTS;
 constexpr size_t SAVE_PAYLOAD_V3_BYTES = SAVE_PAYLOAD_V2_BYTES + 2 * CONG_PHAP_SLOTS;
@@ -437,14 +492,16 @@ constexpr size_t BEAST_BYTES = 8;
 constexpr size_t SAVE_PAYLOAD_V5_BYTES =
     SAVE_PAYLOAD_V4_BYTES + 4 + 2 + 1 + GRADE_COUNT + 3 * INCUBATOR_SLOTS + 1 + 2 + 1 + BEAST_BYTES * BEAST_MAX;
 constexpr size_t SAVE_PAYLOAD_V6_BYTES = SAVE_PAYLOAD_V5_BYTES + 1;
-constexpr size_t SAVE_PAYLOAD_BYTES = SAVE_PAYLOAD_V6_BYTES + 2 + 1 + ELEMENT_COUNT + PILL_COUNT + ELEMENT_COUNT + 4 +
-                                      1 + 4 + PHAP_BAO_ITEMS + PHAP_BAO_SLOTS + 4 + 1 + 1 + CONG_PHAP_SLOTS;
+constexpr size_t SAVE_PAYLOAD_V7_BYTES = SAVE_PAYLOAD_V6_BYTES + 2 + 1 + ELEMENT_COUNT + PILL_COUNT + ELEMENT_COUNT +
+                                         4 + 1 + 4 + PHAP_BAO_ITEMS + PHAP_BAO_SLOTS + 4 + 1 + 1 + CONG_PHAP_SLOTS;
+constexpr size_t SAVE_PAYLOAD_BYTES = SAVE_PAYLOAD_V7_BYTES + 1 + BEAST_MAX + 2 * ENCOUNTER_MAX + 2 + 4 + 2;
 constexpr size_t SAVE_V1_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V1_BYTES + 4;
 constexpr size_t SAVE_V2_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V2_BYTES + 4;
 constexpr size_t SAVE_V3_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V3_BYTES + 4;
 constexpr size_t SAVE_V4_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V4_BYTES + 4;
 constexpr size_t SAVE_V5_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V5_BYTES + 4;
 constexpr size_t SAVE_V6_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V6_BYTES + 4;
+constexpr size_t SAVE_V7_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V7_BYTES + 4;
 constexpr size_t SAVE_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_BYTES + 4;
 void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]);
 bool decodeState(const uint8_t* data, size_t size, State& out);

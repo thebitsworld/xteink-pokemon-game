@@ -7,6 +7,7 @@
 #endif
 
 #include <PokemonTracker.h>
+#include <VanQuyenBattle.h>
 #include <VanQuyenGame.h>
 
 #include <string>
@@ -36,6 +37,8 @@ enum class BeastAction : uint8_t {
   EquipPhapBao,
   UnequipPhapBao,
   FusePhapBao,
+  BuyYeuDan,  // Phường thị (arg unused)
+  BuyEgg,
 };
 
 // CraftPill's arg: the pill and the element of its herbs.
@@ -78,6 +81,10 @@ class VanQuyenService {
   bool chuyenThe(State& out);
   // Applies a player action and saves; false (nothing changed) when not allowed or the save fails.
   bool beastAction(BeastAction action, uint8_t arg, State& out);
+  // Applies a finished battle (lib/VanQuyen/VanQuyenBattle) and saves: wounds,
+  // rewards, a contracted beast, the breakthrough or the trial set back.
+  // The battle itself is never saved: leaving mid-fight is a flee.
+  bool finishBattle(const Battle& battle, BattleReward& reward, State& out);
   // The last CraftPill: Made or Failed (a failure is saved too: the herbs are lost).
   CraftResult lastCraft() const { return lastCraft_; }
   // The card on Hôm nay; false when the save cannot be read.

@@ -115,6 +115,26 @@ bool beastArtPath(const GfxRenderer& renderer, const vanquyen::Beast& beast, con
   return artPath(renderer, name, out, size);
 }
 
+// A yêu thú's small 1-bit art at the form for the cultivator's realm:
+// 1 to Kết Đan, 2 to Luyện Hư, 3 from Hợp Thể.
+bool enemyArtPath(const GfxRenderer& renderer, const uint8_t species, const uint8_t realm, char* out,
+                  const size_t size) {
+  char name[48];
+  const unsigned form = realm <= 2 ? 1U : realm <= 5 ? 2U : 3U;
+  std::snprintf(name, sizeof(name), "thu-%s-%u-nho1b", vanquyen::speciesSlug(species), form);
+  return artPath(renderer, name, out, size);
+}
+
+void drawHpBar(GfxRenderer& renderer, const int font, const int x, const int y, const int width, const char* label,
+               const uint32_t hp, const uint32_t max) {
+  char numbers[32];
+  std::snprintf(numbers, sizeof(numbers), "%lu/%lu", static_cast<unsigned long>(hp), static_cast<unsigned long>(max));
+  renderer.drawText(font, x, y, label, true, EpdFontFamily::BOLD);
+  const int w = renderer.getTextWidth(font, numbers);
+  renderer.drawText(font, x + width - w, y, numbers, true);
+  drawBar(renderer, x, y + renderer.getLineHeight(font) + 2, width, 12, hp, max);
+}
+
 bool eggArtPath(const GfxRenderer& renderer, const vanquyen::Grade grade, char* out, const size_t size) {
   char name[32];
   std::snprintf(name, sizeof(name), "trung-%s-nho1b", vanquyen::gradeSlug(grade));
@@ -153,6 +173,10 @@ void VanQuyenActivity::reload() {
 }
 
 void VanQuyenActivity::loop() {
+  if (battling_) {
+    battleLoop();
+    return;
+  }
   int x = 0;
   int y = 0;
   const bool beasts = listPage();
@@ -203,17 +227,10 @@ void VanQuyenActivity::loop() {
     requestUpdate();
     return;
   }
-  if (!error_ && vanquyen::canBreakthrough(state_)) {
-    if (vanquyen::deviceVanQuyenService().breakthrough(state_)) {
-      char text[160];
-      std::snprintf(text, sizeof(text), tr(STR_VQ_BREAK_DONE), vanquyen::realmName(state_.realm));
-      message_ = text;
-      messageTitle_ = vanquyen::realmName(state_.realm);
-      stormMessage_ = true;
-      page_ = Page::Cave;
-    } else {
-      error_ = true;
-    }
+  // Đột phá is the thiên kiếp boss fight; Nghênh chiến meets the first yêu thú waiting.
+  if (!error_ && (vanquyen::canBreakthrough(state_) || (!fresh_ && vanquyen::encounterCount(state_) > 0))) {
+    RenderLock lock(*this);
+    startBattle(vanquyen::canBreakthrough(state_));
     requestUpdate();
     return;
   }
@@ -419,9 +436,11 @@ void VanQuyenActivity::drawHeader(const char* title) {
 
 void VanQuyenActivity::drawHints() {
   const bool canBreak = !error_ && message_.empty() && vanquyen::canBreakthrough(state_);
+  const bool canFight = !error_ && !fresh_ && message_.empty() && vanquyen::encounterCount(state_) > 0;
   const bool canRebirth = !error_ && !fresh_ && message_.empty() && vanquyen::canChuyenThe(state_);
   const char* confirmLabel = !message_.empty() ? tr(STR_OK)
                              : canBreak        ? tr(STR_VQ_BREAKTHROUGH)
+                             : canFight        ? tr(STR_VQ_FIGHT)
                              : canRebirth      ? tr(STR_VQ_REBIRTH)
                                                : "";
   // Left/Right step through the pages; the labels name the pages they go to.
@@ -615,6 +634,10 @@ bool VanQuyenActivity::renderHatch(const char* artPath) {
 }
 
 void VanQuyenActivity::render(RenderLock&&) {
+  if (battling_) {
+    renderBattle();
+    return;
+  }
   if (listPage()) {
     renderBeasts();
     return;
@@ -969,6 +992,10 @@ void VanQuyenActivity::activateRow(const int index) {
       case vanquyen::BeastAction::UseLinhThuDan:
         std::snprintf(text, sizeof(text), tr(STR_VQ_PILL_USED), vanquyen::pillName(vanquyen::Pill::LinhThu));
         break;
+      case vanquyen::BeastAction::BuyYeuDan:
+      case vanquyen::BeastAction::BuyEgg:
+        std::snprintf(text, sizeof(text), "%s", tr(STR_VQ_BOUGHT));
+        break;
       default:
         break;
     }
@@ -1076,6 +1103,9 @@ void VanQuyenActivity::renderBeasts() {
     case BeastView::PbMenu:
     case BeastView::PbSlotMenu:
       std::snprintf(title, sizeof(title), "%s", tr(STR_VQ_PB_TITLE));
+      break;
+    case BeastView::Shop:
+      std::snprintf(title, sizeof(title), "%s", tr(STR_VQ_SHOP));
       break;
   }
   drawHeader(title);
@@ -1345,6 +1375,24 @@ void VanQuyenActivity::buildItemRows() {
                     static_cast<unsigned>(vanquyen::phapBaoSeenCount(state_)),
                     static_cast<unsigned>(vanquyen::PHAP_BAO_TYPES));
       add(title, buffer, RowKind::Open, 0, none, BeastView::PbBag);
+      std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_LINH_THACH), static_cast<unsigned long>(state_.linhThach));
+      add(tr(STR_VQ_SHOP), buffer, RowKind::Open, 0, none, BeastView::Shop);
+      break;
+    }
+    case BeastView::Shop: {
+      std::snprintf(title, sizeof(title), tr(STR_VQ_LINH_THACH), static_cast<unsigned long>(state_.linhThach));
+      add(title, tr(STR_VQ_SHOP_SUB), RowKind::Info, 0);
+      std::snprintf(title, sizeof(title), tr(STR_VQ_BUY_YEU_DAN), static_cast<unsigned>(vanquyen::SHOP_YEU_DAN_PRICE));
+      std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_YEU_DAN), static_cast<unsigned>(state_.yeuDan));
+      const bool danOk = state_.linhThach >= vanquyen::SHOP_YEU_DAN_PRICE;
+      add(title, buffer, danOk ? RowKind::Action : RowKind::Info, 0, vanquyen::BeastAction::BuyYeuDan);
+      rows_.back().dim = !danOk;
+      std::snprintf(title, sizeof(title), tr(STR_VQ_BUY_EGG), static_cast<unsigned>(vanquyen::SHOP_EGG_PRICE));
+      std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_EGG_HELD),
+                    static_cast<unsigned>(state_.eggBag[static_cast<int>(vanquyen::Grade::Pham)]));
+      const bool eggOk = state_.linhThach >= vanquyen::SHOP_EGG_PRICE;
+      add(title, buffer, eggOk ? RowKind::Action : RowKind::Info, 0, vanquyen::BeastAction::BuyEgg);
+      rows_.back().dim = !eggOk;
       break;
     }
     case BeastView::CraftList:
@@ -1492,6 +1540,352 @@ int VanQuyenActivity::drawItemsInfo(const int x, const int top, const int width)
     y += drawLines(SMALL_FONT_ID, x, y, width, line, 1) + 2;
   }
   return y - top + 4;
+}
+
+// --- Combat (phase 4b) ---
+
+void VanQuyenActivity::startBattle(const bool trial) {
+  if (!vanquyen::cultivatorCanFight(state_)) {
+    message_ = tr(STR_VQ_TOO_WOUNDED);
+    stormMessage_ = false;
+    return;
+  }
+  const bool ok = trial ? vanquyen::startTribulation(state_, battle_) : vanquyen::startEncounter(state_, 0, battle_);
+  if (!ok) return;
+  battling_ = true;
+  battleStep_ = 0;
+  battleSel_ = 0;
+  battleMove_ = 0;
+  battleOver_ = false;
+  askFlee_ = false;
+  brokeThrough_ = false;
+  battleResult_.clear();
+  char line[160];
+  std::snprintf(line, sizeof(line), trial ? tr(STR_VQ_TRIAL_APPEARS) : tr(STR_VQ_ENEMY_APPEARS), enemyName());
+  battleLog_[0] = line;
+  battleLog_[1] = battle_.hasBeast ? "" : tr(STR_VQ_NO_BEAST_FIGHT);
+}
+
+const char* VanQuyenActivity::enemyName() const {
+  return battle_.kind == vanquyen::BattleKind::Tribulation ? tr(STR_VQ_TRIBULATION)
+                                                           : vanquyen::speciesName(battle_.enemySpecies);
+}
+
+const char* VanQuyenActivity::battleBeastName() const {
+  return battle_.hasBeast && battle_.beastIndex < state_.beastCount
+             ? vanquyen::speciesName(state_.beasts[battle_.beastIndex].species)
+             : "";
+}
+
+int VanQuyenActivity::battleCommands(vanquyen::Command (&out)[4]) const {
+  int n = 0;
+  if (!vanquyen::beastAlive(battle_)) return 0;
+  if (vanquyen::captureAllowed(state_, battle_)) out[n++] = vanquyen::Command::ThuPhuc;
+  if (vanquyen::hopKichReady(battle_, battleMove_)) out[n++] = vanquyen::Command::HopKich;
+  out[n++] = vanquyen::Command::TroCong;
+  out[n++] = vanquyen::Command::HoThe;
+  return n;
+}
+
+// The turn in two lines: what the cultivator (and the beast) did, then the enemy.
+void VanQuyenActivity::describeTurn() {
+  const vanquyen::TurnLog& log = battle_.log;
+  char line[192];
+  char move[40];
+  vanquyen::moveName(battle_.moves[battleMove_], move, sizeof(move));
+  if (log.captureTried) {
+    std::snprintf(
+        line, sizeof(line), "%s",
+        battle_.outcome == vanquyen::Outcome::Captured ? tr(STR_VQ_LOG_CAPTURED) : tr(STR_VQ_LOG_CAPTURE_FAIL));
+  } else if (log.hopKich) {
+    std::snprintf(line, sizeof(line), tr(STR_VQ_LOG_HOP_KICH), move, static_cast<unsigned long>(log.cultivatorDamage));
+  } else {
+    const char* edge = log.movePercent > 100 ? tr(STR_VQ_LOG_STRONG) : log.movePercent < 100 ? tr(STR_VQ_LOG_WEAK) : "";
+    int n = std::snprintf(line, sizeof(line), tr(STR_VQ_LOG_HIT), move,
+                          static_cast<unsigned long>(log.cultivatorDamage), edge);
+    if (log.beastDamage > 0 && n > 0 && static_cast<size_t>(n) < sizeof(line)) {
+      std::snprintf(line + n, sizeof(line) - n, tr(STR_VQ_LOG_ASSIST), battleBeastName(),
+                    static_cast<unsigned long>(log.beastDamage));
+    }
+  }
+  std::string first = line;
+  line[0] = '\0';
+  if (log.enemyDamage > 0) {
+    int n = 0;
+    if (log.blocked) {
+      n = std::snprintf(line, sizeof(line), tr(STR_VQ_LOG_GUARD), battleBeastName(),
+                        static_cast<unsigned long>(log.enemyDamage));
+    } else if (log.enemyHitBeast) {
+      n = std::snprintf(line, sizeof(line), tr(STR_VQ_LOG_ENEMY_BEAST), enemyName(), battleBeastName(),
+                        static_cast<unsigned long>(log.enemyDamage));
+    } else {
+      n = std::snprintf(line, sizeof(line), tr(STR_VQ_LOG_ENEMY_YOU), enemyName(),
+                        static_cast<unsigned long>(log.enemyDamage));
+    }
+    if (log.beastFainted && n > 0 && static_cast<size_t>(n) < sizeof(line)) {
+      std::snprintf(line + n, sizeof(line) - n, tr(STR_VQ_LOG_FAINTED), battleBeastName());
+    }
+  }
+  // The faster side's line first.
+  if (log.enemyFirst && line[0] != '\0') {
+    battleLog_[0] = line;
+    battleLog_[1] = first;
+  } else {
+    battleLog_[0] = first;
+    battleLog_[1] = line;
+  }
+}
+
+void VanQuyenActivity::battleLoop() {
+  const bool back = TouchHeaderBackButton::wasTapped(mappedInput, renderer) ||
+                    mappedInput.wasReleased(MappedInputManager::Button::Back);
+  int tx = 0;
+  int ty = 0;
+  const bool confirm =
+      mappedInput.wasReleased(MappedInputManager::Button::Confirm) || mappedInput.wasScreenTapped(tx, ty);
+  const bool down = mappedInput.wasReleased(MappedInputManager::Button::Down) ||
+                    mappedInput.wasReleased(MappedInputManager::Button::Right);
+  const bool up = mappedInput.wasReleased(MappedInputManager::Button::Up) ||
+                  mappedInput.wasReleased(MappedInputManager::Button::Left);
+  if (!back && !confirm && !down && !up) return;
+  RenderLock lock(*this);
+  if (battleOver_) {
+    if (back || confirm) closeBattle();
+    requestUpdate();
+    return;
+  }
+  vanquyen::Command commands[4];
+  const int count = battleStep_ == 0 ? battle_.moveCount : battleCommands(commands);
+  if (back) {
+    if (battleStep_ == 1) {
+      battleStep_ = 0;
+      battleSel_ = battleMove_;
+    } else if (battle_.kind == vanquyen::BattleKind::Tribulation && !askFlee_) {
+      askFlee_ = true;
+    } else {
+      vanquyen::flee(battle_);
+      endBattle();
+    }
+    requestUpdate();
+    return;
+  }
+  askFlee_ = false;
+  if (up || down) {
+    if (count > 0) battleSel_ = (battleSel_ + (down ? 1 : count - 1)) % count;
+    requestUpdate();
+    return;
+  }
+  if (battleStep_ == 0) {
+    battleMove_ = static_cast<uint8_t>(std::min(battleSel_, battle_.moveCount - 1));
+    if (battleCommands(commands) > 0) {
+      battleStep_ = 1;
+      battleSel_ = 0;
+      requestUpdate();
+      return;
+    }
+    vanquyen::playTurn(battle_, state_, battleMove_, vanquyen::Command::TroCong);
+  } else {
+    if (battleSel_ >= count) battleSel_ = 0;
+    vanquyen::playTurn(battle_, state_, battleMove_, commands[battleSel_]);
+    battleStep_ = 0;
+    battleSel_ = battleMove_;
+  }
+  describeTurn();
+  if (battle_.outcome != vanquyen::Outcome::Ongoing) endBattle();
+  requestUpdate();
+}
+
+void VanQuyenActivity::endBattle() {
+  vanquyen::BattleReward reward;
+  const std::string enemy = enemyName();
+  const std::string beast = battleBeastName();
+  const bool trial = battle_.kind == vanquyen::BattleKind::Tribulation;
+  if (!vanquyen::deviceVanQuyenService().finishBattle(battle_, reward, state_)) {
+    battling_ = false;
+    error_ = true;
+    return;
+  }
+  battleOver_ = true;
+  brokeThrough_ = reward.brokeThrough;
+  char text[256];
+  switch (battle_.outcome) {
+    case vanquyen::Outcome::Won:
+      if (trial) {
+        std::snprintf(text, sizeof(text), "%s", tr(STR_VQ_TRIAL_WON));
+      } else {
+        int n = std::snprintf(text, sizeof(text), tr(STR_VQ_WON), enemy.c_str(),
+                              static_cast<unsigned long>(reward.linhThach));
+        if (reward.beastExp > 0 && n > 0 && static_cast<size_t>(n) < sizeof(text)) {
+          n += std::snprintf(text + n, sizeof(text) - n, tr(STR_VQ_WON_EXP), beast.c_str(),
+                             static_cast<unsigned long>(reward.beastExp));
+        }
+        if (reward.beastLevels > 0 && n > 0 && static_cast<size_t>(n) < sizeof(text)) {
+          std::snprintf(text + n, sizeof(text) - n, tr(STR_VQ_WON_LEVEL), beast.c_str(),
+                        static_cast<unsigned>(state_.beasts[battle_.beastIndex].level));
+        }
+      }
+      break;
+    case vanquyen::Outcome::Captured:
+      std::snprintf(text, sizeof(text), reward.captured ? tr(STR_VQ_CAPTURED) : tr(STR_VQ_FLED), enemy.c_str());
+      break;
+    case vanquyen::Outcome::Fled:
+      std::snprintf(text, sizeof(text), tr(STR_VQ_FLED), enemy.c_str());
+      break;
+    default:
+      std::snprintf(text, sizeof(text), "%s", trial ? tr(STR_VQ_TRIAL_LOST) : tr(STR_VQ_LOST));
+      break;
+  }
+  battleResult_ = text;
+}
+
+void VanQuyenActivity::closeBattle() {
+  battling_ = false;
+  battleOver_ = false;
+  page_ = Page::Cave;
+  if (brokeThrough_) {
+    char text[160];
+    std::snprintf(text, sizeof(text), tr(STR_VQ_BREAK_DONE), vanquyen::realmName(state_.realm));
+    message_ = text;
+    messageTitle_ = vanquyen::realmName(state_.realm);
+    stormMessage_ = true;
+  }
+  brokeThrough_ = false;
+}
+
+void VanQuyenActivity::renderBattle() {
+  renderer.clearScreen();
+  drawHeader(enemyName());
+  const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+  const int x = safe.x + 20;
+  const int width = safe.width - 40;
+  const int screenWidth = renderer.getScreenWidth();
+  int y = TouchHeaderBackButton::contentTop(renderer, mappedInput) +
+          UITheme::getInstance().getMetrics().verticalSpacing + 4;
+  const int small = renderer.getLineHeight(SMALL_FONT_ID);
+  const int ui = renderer.getLineHeight(UI_12_FONT_ID);
+  char line[192];
+
+  // The enemy: grade and element, HP, its art when on the SD card.
+  if (battle_.kind == vanquyen::BattleKind::Tribulation) {
+    std::snprintf(line, sizeof(line), tr(STR_VQ_TRIAL_INTO), vanquyen::realmName(state_.realm + 1));
+  } else {
+    std::snprintf(line, sizeof(line), tr(STR_VQ_ENEMY_LINE),
+                  vanquyen::gradeName(static_cast<vanquyen::Grade>(battle_.enemyGrade)),
+                  vanquyen::elementName(battle_.enemy.element));
+  }
+  drawHpBar(renderer, SMALL_FONT_ID, x, y, width, line, battle_.enemy.hp, battle_.enemy.stats.hp);
+  y += small + 2 + 12 + 6;
+  char art[64];
+  if (battle_.kind == vanquyen::BattleKind::Encounter &&
+      enemyArtPath(renderer, battle_.enemySpecies, state_.realm, art, sizeof(art)) &&
+      drawSprite(renderer, art, (screenWidth - SPRITE_SMALL) / 2, y)) {
+    y += SPRITE_SMALL + 4;
+  }
+
+  // Two lines of what just happened.
+  const int logHeight = 2 * small + 12;
+  renderer.drawRect(x, y, width, logHeight, true);
+  for (int i = 0; i < 2; ++i) {
+    if (!battleLog_[i].empty()) {
+      const std::string fit = renderer.truncatedText(SMALL_FONT_ID, battleLog_[i].c_str(), width - 12);
+      renderer.drawText(SMALL_FONT_ID, x + 6, y + 6 + i * small, fit.c_str(), true);
+    }
+  }
+  y += logHeight + 8;
+
+  // Our side.
+  drawHpBar(renderer, SMALL_FONT_ID, x, y, width, tr(STR_VQ_CULTIVATOR), battle_.cultivator.hp,
+            battle_.cultivator.stats.hp);
+  y += small + 2 + 12 + 6;
+  if (battle_.hasBeast) {
+    drawHpBar(renderer, SMALL_FONT_ID, x, y, width, battleBeastName(), battle_.beast.hp, battle_.beast.stats.hp);
+    y += small + 2 + 12 + 10;
+  } else {
+    renderer.drawText(SMALL_FONT_ID, x, y, tr(STR_VQ_NO_BEAST_FIGHT), true);
+    y += small + 10;
+  }
+
+  const char* backLabel = "";
+  const char* confirmLabel = "";
+  if (battleOver_) {
+    drawLines(UI_12_FONT_ID, x, y, width, battleResult_.c_str(), 6, true);
+    confirmLabel = tr(STR_OK);
+  } else {
+    // The list: the moves, then the beast's commands for the move picked.
+    const int rowHeight = ui + 8;
+    const auto drawRow = [&](const int index, const char* title, const char* right, const bool dim) {
+      const bool selected = index == battleSel_;
+      if (selected) renderer.fillRect(x - 6, y - 3, width + 12, rowHeight, true);
+      renderer.drawText(UI_12_FONT_ID, x, y, title, !selected, dim ? EpdFontFamily::REGULAR : EpdFontFamily::BOLD);
+      if (right != nullptr && right[0] != '\0') {
+        const int w = renderer.getTextWidth(SMALL_FONT_ID, right);
+        renderer.drawText(SMALL_FONT_ID, x + width - w, y + (ui - small) / 2, right, !selected);
+      }
+      y += rowHeight;
+    };
+    if (askFlee_) {
+      drawLines(SMALL_FONT_ID, x, y, width, tr(STR_VQ_FLEE_TRIAL_ASK), 2, true);
+      y += 2 * small + 6;
+    }
+    if (battleStep_ == 0) {
+      for (uint8_t i = 0; i < battle_.moveCount; ++i) {
+        const vanquyen::Move& m = battle_.moves[i];
+        char name[40];
+        char right[48];
+        vanquyen::moveName(m, name, sizeof(name));
+        if (m.hasElement) {
+          std::snprintf(right, sizeof(right), tr(STR_VQ_MOVE_INFO), static_cast<unsigned>(m.power),
+                        vanquyen::elementName(m.element));
+        } else {
+          std::snprintf(right, sizeof(right), tr(STR_VQ_MOVE_POWER), static_cast<unsigned>(m.power));
+        }
+        drawRow(i, name, right, false);
+      }
+      backLabel = askFlee_ ? tr(STR_VQ_FLEE_CONFIRM) : tr(STR_VQ_FLEE);
+      confirmLabel = tr(STR_SELECT);
+    } else {
+      vanquyen::Command commands[4];
+      const int count = battleCommands(commands);
+      for (int i = 0; i < count; ++i) {
+        char right[48] = "";
+        const char* title = "";
+        switch (commands[i]) {
+          case vanquyen::Command::HoThe:
+            title = tr(STR_VQ_CMD_HO_THE);
+            break;
+          case vanquyen::Command::TroCong:
+            title = tr(STR_VQ_CMD_TRO_CONG);
+            break;
+          case vanquyen::Command::HopKich:
+            title = tr(STR_VQ_CMD_HOP_KICH);
+            std::snprintf(right, sizeof(right), "x%u%%", static_cast<unsigned>(vanquyen::HOP_KICH_PERCENT));
+            break;
+          case vanquyen::Command::ThuPhuc:
+            title = tr(STR_VQ_CMD_THU_PHUC);
+            std::snprintf(right, sizeof(right), "%u%%", static_cast<unsigned>(vanquyen::captureChance(battle_)));
+            break;
+        }
+        drawRow(i, title, right, false);
+      }
+      // Hợp kích not open: say why (waiting, or the move's element).
+      if (!vanquyen::hopKichReady(battle_, battleMove_)) {
+        if (battle_.hopKichWait > 0) {
+          std::snprintf(line, sizeof(line), tr(STR_VQ_HOP_KICH_WAIT), static_cast<unsigned>(battle_.hopKichWait));
+        } else {
+          std::snprintf(line, sizeof(line), "%s", tr(STR_VQ_HOP_KICH_ELEMENT));
+        }
+        drawLines(SMALL_FONT_ID, x, y + 2, width, line, 2);
+      }
+      backLabel = tr(STR_VQ_CHANGE_MOVE);
+      confirmLabel = tr(STR_VQ_STRIKE);
+    }
+  }
+  const auto labels = mappedInput.mapLabels(battleOver_ ? "" : mappedInput.withBackArrow(backLabel), confirmLabel,
+                                            battleOver_ ? "" : tr(STR_VQ_UP), battleOver_ ? "" : tr(STR_VQ_DOWN));
+  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
+  renderer.displayBuffer(grayShown_ || artShown_ ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
+  grayShown_ = false;
+  artShown_ = false;
 }
 
 #endif

@@ -1,6 +1,8 @@
+#include <VanQuyenBattle.h>
 #include <VanQuyenGame.h>
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstring>
 
 using namespace vanquyen;
@@ -1025,4 +1027,286 @@ TEST(VanQuyenPhapBao, SaveV7KeepsItAllAndV6StillLoads) {
   EXPECT_EQ(back.congPhap[0].flags, CONG_PHAP_FORGED);
   noteBookMinutes(back, 42, 10);
   EXPECT_EQ(back.newPhapBao, 0);
+}
+
+// --- Combat (phase 4b) ---
+
+TEST(VanQuyenCombat, StatsFollowTheRealmTableAndPhapBao) {
+  State s{};
+  const Stats lk = cultivatorStats(s);
+  EXPECT_EQ(lk.hp, 120u);
+  EXPECT_EQ(lk.cong, 20u);
+  s.realm = 8;
+  const Stats dk = realmStats(8, 0);
+  EXPECT_EQ(dk.hp, 3998u);
+  EXPECT_EQ(realmStats(9, 0).cong, 1032u);
+  // Halfway through Luyện Khí's nine layers sits between Luyện Khí and Trúc Cơ.
+  const Stats mid = realmStats(0, 4);
+  EXPECT_GT(mid.hp, 120u);
+  EXPECT_LT(mid.hp, 186u);
+  State p{};
+  p.phapBao[0] = 1;
+  p.equipped[0] = 1;  // item 0: Kim, first kind, Phàm grade
+  const CombatBonus bonus = phapBaoCombat(0);
+  const Stats with = cultivatorStats(p);
+  EXPECT_EQ(with.hp, 120u * (100 + bonus.hp) / 100);
+  EXPECT_EQ(with.cong, 20u * (100 + bonus.cong) / 100);
+}
+
+TEST(VanQuyenCombat, NguHanhOvercomesAndFeeds) {
+  EXPECT_EQ(elementPercent(Element::Kim, true, Element::Moc, true), 200);
+  EXPECT_EQ(elementPercent(Element::Moc, true, Element::Kim, true), 50);
+  EXPECT_EQ(elementPercent(Element::Thuy, true, Element::Hoa, true), 200);
+  EXPECT_EQ(elementPercent(Element::Hoa, true, Element::Kim, true), 200);
+  EXPECT_EQ(elementPercent(Element::Tho, true, Element::Thuy, true), 200);
+  EXPECT_EQ(elementPercent(Element::Moc, true, Element::Tho, true), 200);
+  EXPECT_EQ(elementPercent(Element::Kim, true, Element::Thuy, true), 100);
+  EXPECT_EQ(elementPercent(Element::Kim, false, Element::Moc, true), 100);
+  EXPECT_TRUE(elementsAllied(Element::Kim, Element::Kim));
+  EXPECT_TRUE(elementsAllied(Element::Kim, Element::Thuy));  // Kim sinh Thủy
+  EXPECT_TRUE(elementsAllied(Element::Thuy, Element::Kim));
+  EXPECT_FALSE(elementsAllied(Element::Kim, Element::Moc));
+}
+
+TEST(VanQuyenCombat, WoundsHealTwoPercentAMinuteAndFaintedBeastsWaitForFull) {
+  State s = withBeast(0, Grade::Pham);
+  s.wound = 50;
+  s.beasts[0].wound = 100;
+  s.beasts[0].flags |= BEAST_FAINTED;
+  EXPECT_FALSE(beastCanFight(s.beasts[0]));
+  heal(s, 10);
+  EXPECT_EQ(s.wound, 30);
+  EXPECT_EQ(s.beasts[0].wound, 80);
+  EXPECT_FALSE(beastCanFight(s.beasts[0]));
+  EXPECT_EQ(battleBeast(s), -1);
+  heal(s, 40);
+  EXPECT_EQ(s.wound, 0);
+  EXPECT_EQ(s.beasts[0].wound, 0);
+  EXPECT_TRUE(beastCanFight(s.beasts[0]));
+  EXPECT_EQ(battleBeast(s), 0);
+}
+
+TEST(VanQuyenCombat, YeuThuComeEveryHalfHourInTheBookElement) {
+  State s{};
+  s.rng = 12345;
+  CreditEvents events{};
+  for (int i = 0; i < 40 && encounterCount(s) < ENCOUNTER_MAX; ++i) rollEncounters(s, 30, Element::Hoa, events);
+  ASSERT_EQ(encounterCount(s), ENCOUNTER_MAX);
+  for (const Encounter& e : s.encounters) {
+    ASSERT_NE(e.species, 0);
+    const uint8_t species = static_cast<uint8_t>(e.species - 1);
+    EXPECT_GE(species, YEU_THU_FIRST);
+    EXPECT_EQ(speciesElement(species), Element::Hoa);
+  }
+  removeEncounter(s, 0);
+  EXPECT_EQ(encounterCount(s), ENCOUNTER_MAX - 1);
+  EXPECT_EQ(attention(s).encounters, ENCOUNTER_MAX - 1);
+}
+
+TEST(VanQuyenCombat, MovesAreTheBestCongPhapThenQuyenCuoc) {
+  State s{};
+  s.congPhap[0] = CongPhap{11, 2, 0, 0};
+  s.congPhap[1] = CongPhap{22, 7, 0, 0};
+  s.congPhap[2] = CongPhap{33, 0, 0, 0};  // tầng 0: not a move yet
+  s.congPhap[3] = CongPhap{44, 5, 0, 0};
+  s.encounters[0] = Encounter{YEU_THU_FIRST + 1, 0};
+  Battle b;
+  ASSERT_TRUE(startEncounter(s, 0, b));
+  ASSERT_EQ(b.moveCount, 4);
+  EXPECT_EQ(b.moves[0].tang, 7);
+  EXPECT_EQ(b.moves[0].power, 40 + 6 * 7);
+  EXPECT_EQ(b.moves[1].tang, 5);
+  EXPECT_EQ(b.moves[2].tang, 2);
+  EXPECT_EQ(b.moves[3].bookHash, 0u);
+  EXPECT_EQ(b.moves[3].power, QUYEN_CUOC_POWER);
+  char name[32];
+  moveName(b.moves[3], name, sizeof(name));
+  EXPECT_STREQ(name, "Quyền cước");
+  moveName(b.moves[0], name, sizeof(name));
+  EXPECT_GT(std::strlen(name), 4u);
+  EXPECT_FALSE(b.hasBeast);
+}
+
+TEST(VanQuyenCombat, AnEncounterWonGivesExpAndLinhThach) {
+  State s = withBeast(0, Grade::Pham);
+  s.encounters[0] = Encounter{YEU_THU_FIRST + 1, 0};
+  s.encounters[1] = Encounter{YEU_THU_FIRST + 2, 1};
+  Battle b;
+  ASSERT_TRUE(startEncounter(s, 0, b));
+  ASSERT_TRUE(b.hasBeast);
+  for (int i = 0; i < 100 && b.outcome == Outcome::Ongoing; ++i) playTurn(b, s, 0, Command::TroCong);
+  ASSERT_EQ(b.outcome, Outcome::Won);
+  const uint32_t exp = s.beasts[0].exp;
+  BattleReward reward;
+  ASSERT_TRUE(finishBattle(s, b, reward));
+  EXPECT_EQ(reward.linhThach, winLinhThach(0));
+  EXPECT_EQ(s.linhThach, winLinhThach(0));
+  EXPECT_EQ(s.battlesWon, 1);
+  EXPECT_EQ(reward.beastExp, winExp(0));
+  EXPECT_TRUE(s.beasts[0].exp != exp || s.beasts[0].level > 1);
+  EXPECT_EQ(encounterCount(s), 1);
+  EXPECT_EQ(s.encounters[0].species, YEU_THU_FIRST + 2);  // the next one moved up
+}
+
+TEST(VanQuyenCombat, FleeingLetsItGoAndLosingKeepsTheWounds) {
+  State s{};
+  s.encounters[0] = Encounter{YEU_THU_FIRST + 1, 4};
+  Battle b;
+  ASSERT_TRUE(startEncounter(s, 0, b));
+  playTurn(b, s, 0, Command::TroCong);
+  flee(b);
+  EXPECT_EQ(b.outcome, Outcome::Fled);
+  BattleReward reward;
+  ASSERT_TRUE(finishBattle(s, b, reward));
+  EXPECT_EQ(encounterCount(s), 0);
+  EXPECT_EQ(s.linhThach, 0u);
+  EXPECT_GT(s.wound, 0);
+
+  // Lost: wound 100, can't fight until reading heals some.
+  s.encounters[0] = Encounter{YEU_THU_FIRST + 1, 4};
+  ASSERT_TRUE(startEncounter(s, 0, b));
+  b.cultivator.hp = 1;
+  for (int i = 0; i < 100 && b.outcome == Outcome::Ongoing; ++i) playTurn(b, s, 0, Command::TroCong);
+  if (b.outcome == Outcome::Lost) {
+    ASSERT_TRUE(finishBattle(s, b, reward));
+    EXPECT_EQ(s.wound, 100);
+    EXPECT_FALSE(cultivatorCanFight(s));
+    s.encounters[0] = Encounter{YEU_THU_FIRST + 1, 0};
+    EXPECT_FALSE(startEncounter(s, 0, b));
+    heal(s, 1);
+    EXPECT_TRUE(startEncounter(s, 0, b));
+  }
+}
+
+TEST(VanQuyenCombat, HoTheTakesTheHitAndHopKichNeedsAnAlliedElement) {
+  State s = withBeast(static_cast<uint8_t>(Element::Kim), Grade::Pham);
+  s.congPhap[0] = CongPhap{1, 3, 0, 0};
+  s.encounters[0] = Encounter{YEU_THU_FIRST, 0};
+  Battle b;
+  ASSERT_TRUE(startEncounter(s, 0, b));
+  b.enemy.hp = b.enemy.stats.hp = 1000000;  // keep it going
+  const uint32_t cultivatorHp = b.cultivator.hp;
+  playTurn(b, s, 0, Command::HoThe);
+  EXPECT_TRUE(b.log.blocked);
+  EXPECT_TRUE(b.log.enemyHitBeast);
+  EXPECT_EQ(b.cultivator.hp, cultivatorHp);
+  const Element moveElement = b.moves[0].element;
+  const bool allied = elementsAllied(Element::Kim, moveElement);
+  EXPECT_EQ(hopKichReady(b, 0), allied);
+  EXPECT_FALSE(hopKichReady(b, b.moveCount - 1));  // Quyền cước has no element
+  // Find a book whose element is allied with Kim, then hợp kích and wait.
+  Battle k = b;
+  k.moves[0].element = Element::Thuy;
+  ASSERT_TRUE(hopKichReady(k, 0));
+  playTurn(k, s, 0, Command::HopKich);
+  EXPECT_TRUE(k.log.hopKich);
+  EXPECT_EQ(k.hopKichWait, HOP_KICH_WAIT);
+  EXPECT_FALSE(hopKichReady(k, 0));
+  for (int i = 0; i < HOP_KICH_WAIT && k.beast.hp > 0; ++i) playTurn(k, s, 0, Command::TroCong);
+  if (k.beast.hp > 0) EXPECT_TRUE(hopKichReady(k, 0));
+}
+
+TEST(VanQuyenCombat, ThuPhucOnlyBelowAQuarterAndAddsTheBeast) {
+  State s = withBeast(0, Grade::Pham);
+  s.encounters[0] = Encounter{YEU_THU_FIRST + 5, 0};
+  Battle b;
+  ASSERT_TRUE(startEncounter(s, 0, b));
+  EXPECT_FALSE(captureAllowed(s, b));
+  EXPECT_EQ(captureChance(b), CAPTURE_BASE_PERCENT);
+  b.enemy.hp = b.enemy.stats.hp / 5;
+  EXPECT_TRUE(captureAllowed(s, b));
+  for (int i = 0; i < 50 && b.outcome == Outcome::Ongoing; ++i) {
+    b.enemy.hp = std::max<uint32_t>(1, b.enemy.stats.hp / 5);
+    b.cultivator.hp = b.cultivator.stats.hp;
+    playTurn(b, s, 0, Command::ThuPhuc);
+    EXPECT_TRUE(b.log.captureTried);
+  }
+  ASSERT_EQ(b.outcome, Outcome::Captured);
+  BattleReward reward;
+  ASSERT_TRUE(finishBattle(s, b, reward));
+  EXPECT_TRUE(reward.captured);
+  ASSERT_EQ(s.beastCount, 2);
+  EXPECT_EQ(s.beasts[1].species, YEU_THU_FIRST + 4);
+  EXPECT_EQ(s.beasts[1].level, 1);
+  EXPECT_EQ(encounterCount(s), 0);
+}
+
+TEST(VanQuyenCombat, TheTrialBossBreaksThroughOrSetsTheTrialBack) {
+  State s{};
+  s.linhKhi = realmInfo(1).threshold;
+  s.booksFinished = realmInfo(1).booksNeeded;
+  s.trialDays = trialFor(1).days;
+  ASSERT_TRUE(canBreakthrough(s));
+  Battle b;
+  ASSERT_TRUE(startTribulation(s, b));
+  EXPECT_EQ(b.enemy.stats.hp, realmStats(1, 0).hp * BOSS_PERCENT / 100);
+  flee(b);
+  EXPECT_EQ(b.outcome, Outcome::Lost);
+  BattleReward reward;
+  ASSERT_TRUE(finishBattle(s, b, reward));
+  EXPECT_TRUE(reward.trialSetBack);
+  EXPECT_EQ(s.trialDays, trialFor(1).days - 1);
+  EXPECT_EQ(s.realm, 0);
+
+  s.trialDays = trialFor(1).days;
+  ASSERT_TRUE(startTribulation(s, b));
+  b.enemy.hp = 1;
+  playTurn(b, s, 0, Command::TroCong);
+  if (b.outcome == Outcome::Ongoing) playTurn(b, s, 0, Command::TroCong);
+  ASSERT_EQ(b.outcome, Outcome::Won);
+  ASSERT_TRUE(finishBattle(s, b, reward));
+  EXPECT_TRUE(reward.brokeThrough);
+  EXPECT_EQ(s.realm, 1);
+}
+
+TEST(VanQuyenCombat, ShopSellsYeuDanAndEggs) {
+  State s{};
+  EXPECT_FALSE(buyYeuDan(s));
+  s.linhThach = SHOP_YEU_DAN_PRICE + SHOP_EGG_PRICE;
+  const uint16_t dan = s.yeuDan;
+  EXPECT_TRUE(buyYeuDan(s));
+  EXPECT_EQ(s.yeuDan, dan + 1);
+  EXPECT_TRUE(buyEgg(s));
+  EXPECT_EQ(s.eggBag[0], 1);
+  EXPECT_EQ(s.linhThach, 0u);
+}
+
+TEST(VanQuyenCombat, SaveV8KeepsCombatAndV7StillLoads) {
+  State s = withBeast(1, Grade::Linh);
+  s.wound = 37;
+  s.beasts[0].wound = 100;
+  s.beasts[0].flags |= BEAST_FAINTED;
+  s.encounters[0] = Encounter{YEU_THU_FIRST + 3, 2};
+  s.encounters[1] = Encounter{YEU_THU_FIRST + 9, 0};
+  s.encounterRollMinutes = 25;
+  s.linhThach = 123456;
+  s.battlesWon = 77;
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.wound, 37);
+  EXPECT_EQ(back.beasts[0].wound, 100);
+  EXPECT_NE(back.beasts[0].flags & BEAST_FAINTED, 0);
+  EXPECT_EQ(back.encounters[0].species, YEU_THU_FIRST + 3);
+  EXPECT_EQ(back.encounters[0].grade, 2);
+  EXPECT_EQ(back.encounters[1].species, YEU_THU_FIRST + 9);
+  EXPECT_EQ(back.encounterRollMinutes, 25);
+  EXPECT_EQ(back.linhThach, 123456u);
+  EXPECT_EQ(back.battlesWon, 77);
+
+  uint8_t v7[SAVE_V7_BYTES];
+  std::memcpy(v7, bytes, SAVE_V7_BYTES - 4);
+  rewriteVersion(v7, SAVE_V7_BYTES, 7, SAVE_PAYLOAD_V7_BYTES);
+  State old{};
+  ASSERT_TRUE(decodeState(v7, sizeof(v7), old));
+  EXPECT_EQ(old.wound, 0);
+  EXPECT_EQ(old.linhThach, 0u);
+  EXPECT_EQ(old.encounters[0].species, 0);
+  EXPECT_EQ(old.beastCount, 1);
+
+  // A wound over 100 or an unknown species is damage.
+  s.wound = 101;
+  encodeState(s, bytes);
+  EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
 }
