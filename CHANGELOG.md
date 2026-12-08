@@ -4,7 +4,7 @@
 
 ### Changed
 
-- Metalio Plus: **Standby before power off** (Settings → System → Power & battery) also offers **5, 10, 15 and 20 min**, so a unit left alone can power off sooner (standby still draws about 1.5% of the battery an hour; powered off, almost nothing). Your current choice is kept.
+- Metalio Plus: **Standby before power off** (Settings → System → Power & battery) also offers **Immediately** and **5, 10, 15 and 20 min**, so a unit left alone can power off sooner (standby still draws about 1.5% of the battery an hour; powered off, almost nothing). With **Immediately**, Power switches the unit off at once and the next start is a full start-up of a few seconds; a reminder due within a day still keeps the standby until it. Your current choice is kept.
 
 ## [2.5.3] - 2026-12-08
 
