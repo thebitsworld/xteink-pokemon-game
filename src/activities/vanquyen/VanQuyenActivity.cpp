@@ -250,6 +250,15 @@ void VanQuyenActivity::loop() {
   const bool tapped = mappedInput.wasScreenTapped(x, y);
   const bool confirm = mappedInput.wasReleased(MappedInputManager::Button::Confirm);
   if (beasts) {
+    // On a page's main list Left/Right step through the pages, as on Động phủ
+    // (the side buttons move the selection); in the lists under it they move
+    // the selection.
+    BeastView parent = BeastView::Main;
+    if (!parentView(parent) && (mappedInput.wasReleased(MappedInputManager::Button::Left) ||
+                                mappedInput.wasReleased(MappedInputManager::Button::Right))) {
+      stepPage(mappedInput.wasReleased(MappedInputManager::Button::Right) ? 1 : -1);
+      return;
+    }
     RenderLock lock(*this);  // rows_ is drawn on the render task
     beastsLoop(confirm, x, y, tapped);
     return;
@@ -1335,8 +1344,21 @@ void VanQuyenActivity::renderBeasts() {
   }
 
   const char* confirmLabel = selected_ < count && rows_[selected_].kind != RowKind::Info ? tr(STR_SELECT) : "";
-  const auto labels =
-      mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), confirmLabel, tr(STR_DIR_UP), tr(STR_DIR_DOWN));
+  // A page's main list: Left/Right name the pages they step to.
+  const char* previous = tr(STR_DIR_UP);
+  const char* next = tr(STR_DIR_DOWN);
+  BeastView parent = BeastView::Main;
+  if (!parentView(parent)) {
+    Page pages[PAGE_MAX];
+    const int pageCount = pageOrder(pages);
+    int index = 0;
+    for (int i = 0; i < pageCount; ++i) {
+      if (pages[i] == page_) index = i;
+    }
+    previous = pageLabel(pages[(index + pageCount - 1) % pageCount]);
+    next = pageLabel(pages[(index + 1) % pageCount]);
+  }
+  const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), confirmLabel, previous, next);
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
   renderer.displayBuffer(grayShown_ ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
   grayShown_ = false;
