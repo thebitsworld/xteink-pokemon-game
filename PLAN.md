@@ -165,6 +165,10 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     PlusBatteryHistory`, phép tính trong `lib/PlusBattery/BatteryHistory.h` + test). Đã xem trên simulator với dữ liệu
     giả; trên máy cần xem sau một ngày dùng: thời gian chờ / tắt có khớp không (tắt suy ra từ mốc "Chờ trước khi tắt").
 
+117. (máy) **Màn hình ngủ còn bóng mờ** (2026-12-08, Plus): trước ảnh ngủ xóa trắng cả màn (epd_clear như lúc bật máy,
+    nháy đen/trắng), vẽ ảnh từ nền trắng bằng GC16, chờ 1 giây rồi mới vào chờ / tắt (`epdiyLcdWhiteFirstNext`,
+    `plus_clean::whiteBeforeNextClean` trong SleepActivity). Chờ chủ xem trên máy: hết bóng chưa, nháy có khó chịu không.
+
 ## D. Plus: phần cứng, độ bền
 
 19. [lớn] **Game Boy trên Plus**: quét xung từng điểm ảnh (~30 lần/s ước tính).

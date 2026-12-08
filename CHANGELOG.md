@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Fixed
+
+- Metalio Plus: **the sleep screen no longer keeps a ghost of the screen before it.** Going to sleep now clears the panel to white first (a short black/white flash), draws the sleep picture from white, and waits a second before the standby or the power-off.
+
 ## [2.5.5] - 2026-12-08
 
 ### Added
