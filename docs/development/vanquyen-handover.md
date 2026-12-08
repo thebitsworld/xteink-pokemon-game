@@ -39,10 +39,10 @@ Applications row still launches the game (`launchApp`).
   commits. Ask the owner, with a proposal, before any design-level change (balance, rules, what a
   screen shows).
 - Never `git add` `images/`, `books/` or the Bookerly fonts; the art output stays off git.
-- Never build `-e x4-pro`; no `custom_sdkconfig` on the X4 Pro. The game envs are `pokemon-x4-pro`,
-  `pokemon-x4-classic`, `pokemon-simulator-X3`, `pokemon-x4-pro-simulator` (and
-  `pokemon-simulator-X4Pro`, which fails on a `HalTiltSensor` error in `src/main.cpp` that predates
-  this work).
+- Never build `-e x4-pro`; no `custom_sdkconfig` on the X4 Pro. The game is in every device env:
+  `pokemon-x4-pro`, `pokemon-x4-classic`, `pokemon-x3`, `pokemon-metalio-plus` (built with PlatformIO
+  6.2.0, see CLAUDE.md), and the simulators `pokemon-simulator-X3`, `pokemon-simulator-X4Pro`,
+  `pokemon-x4-pro-simulator`, `pokemon-metalio-plus-simulator`.
 - Reply to the owner in Vietnamese.
 
 ## How to check a change
@@ -118,8 +118,11 @@ Applications row still launches the game (`launchApp`).
    Then (2026-12-08, the owner): no bản mệnh any more, and the five thú quý (ngũ phương thần thú)
    hatch from eggs at 2-50% by grade in place of the second linh thú of each element. Their art is in
    (2026-12-09); the hatching screen shows them.
-10. **Phase 5, X3:** `pokemon-x3` is at ~99% flash; free room first (flash-size-plan.md). The art
-    script already writes 528-pixel-wide files for the X3.
+10. **Phase 5, X3 and Metalio Plus:** the game is on in `pokemon-x3` (95.1% flash, 2026-12-09, after
+    the earlier flash work) and `pokemon-metalio-plus` (93.1% of its slot). Both build; neither tried on
+    a reader. The X3 updates only from the SD card: try the same build on the X4 Pro first. The art
+    script writes 528-pixel files for the X3; the Metalio Plus (684 x 1216) has no art files yet, so
+    the game shows its text pages there (inkdex has 4-bit Metalio art to convert).
 
 ### Small things noticed
 

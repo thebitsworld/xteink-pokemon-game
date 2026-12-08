@@ -57,7 +57,7 @@ move here as `docs/development/vanquyen-design.md` with the first code commit.
 
 | Topic | Proposal | Why |
 |---|---|---|
-| Build flag | `CROSSINK_ENABLE_VANQUYEN` in `pokemon-x4-pro`, `x4-classic` and both simulators first; `pokemon-x3` later | pokemon-x3 is at 99% flash (~66 KB left); the X4 Pro has ~340 KB (6,204,496 B of 6,553,600 B on 2026-12-03). X3 needs room found first (flash-size-plan.md) |
+| Build flag | `CROSSINK_ENABLE_VANQUYEN` in every device env and its simulators: `pokemon-x4-pro`, `pokemon-x4-classic`, `pokemon-x3`, `pokemon-metalio-plus` (the owner, 2026-12-09) | Flash on 2026-12-09 with the game: X4 Pro 93.1% (6,104,116 B), X4 Classic 87.6% (5,743,117 B), X3 95.1% (6,232,706 B, +78 KB for the game) of 6,553,600 B; Metalio Plus 7,688,752 B of its 8,257,536 B slot (93.1%) |
 | Setting | `vanQuyenEnabled` in `CrossPointSettings`, toggle next to `pokemonGameEnabled`; **on** by default since 2026-12-08 (was off) | The owner wants both games and their cards on Hôm nay from the start; a reader who switched it off keeps it off |
 | Feature check | `features::vanQuyen()` in `FeatureToggles.h`, same shape as `pokemonGame()` | One place decides; off = no reading credit, no Home entry, no save work |
 | Reading credit | The same verified-reading rule as Pokémon: time counts only with a successful page turn in the last 5 minutes (`PokemonTracker`). 1 verified minute = 22 linh khí (220 words a minute ÷ 10 words a linh khí, as in the design) | The design counted words per page; the readers do not report words today. Minutes behave the same for an average reader, and anti-cheat is already proven. Word counting can come later without changing the save |
