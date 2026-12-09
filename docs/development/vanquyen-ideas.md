@@ -22,7 +22,7 @@ flash; ý cần ảnh mới thì ảnh nằm trong gói art trên thẻ SD.
 ngộ: linh khí ×1,5 cho tới khi dừng đọc. Thưởng cho đọc sâu thay vì đọc vụn. Chỉ là logic và vài
 chuỗi chữ; cần đọc thời điểm các phút đọc liền nhau từ bộ đếm đọc.
 
-- Trạng thái: Duyệt (2026-12-09)
+- Trạng thái: Duyệt (2026-12-09), đã làm: [vanquyen-plan.md](vanquyen-plan.md) "Đốn ngộ and đạo tâm"
 
 ### 2. Tâm ma và đạo tâm
 
@@ -30,7 +30,7 @@ chuỗi chữ; cần đọc thời điểm các phút đọc liền nhau từ b�
 cảnh giới lớn có thêm một trận "tâm ma kiếp"; đạo tâm cao thì dễ thắng. Cần cân nhắc để không phạt
 người đọc chậm hay bận.
 
-- Trạng thái: Duyệt (2026-12-09)
+- Trạng thái: Duyệt (2026-12-09), đã làm cùng ý 1 (chưa tính sách bỏ dở: game chỉ biết hash sách)
 
 ### 3. Tàng Kinh Các
 

@@ -98,6 +98,11 @@ Qua thử thách rồi, đột phá là một trận đấu với **Lôi kiếp*
 nhưng thiên kiếp cần thêm một ngày rồi mới thử lại được. Trong lúc chờ, đọc sách để hồi
 phục thương thế.
 
+Trước Nguyên Anh, Hợp Thể và Phi Thăng, **tâm ma** đến trước. Tâm ma mạnh như chính đạo hữu,
+và yếu đi theo **đạo tâm**: đạo tâm 100 thì tâm ma có 80% sức của đạo hữu, đạo tâm 0 thì 130%.
+Thắng thì đạo tâm +10, rồi tới lôi kiếp. Thua thì đạo tâm −10, nhưng ngày thiên kiếp vẫn giữ:
+hồi phục rồi thử lại.
+
 ## Tu luyện: nhịp đọc
 
 Trang **Tu luyện**, cạnh Động phủ, cho thấy thói quen đọc:
@@ -108,6 +113,10 @@ Trang **Tu luyện**, cạnh Động phủ, cho thấy thói quen đọc:
 - **Thử thách tuần**: đọc 5 ngày trong một tuần (thứ Hai đến Chủ nhật) để nhận một bùa và
   thêm linh khí.
 - **Rằm hoặc mùng một**, nếu hôm nay đúng ngày.
+- **Đạo tâm**, từ 0 tới 100: mỗi ngày đọc +2, ngày có **đốn ngộ** +3, chuỗi ngày bị đứt thì
+  mỗi ngày bỏ lỡ −5 (tối đa −20; ngày có bùa hộ pháp đỡ thì không mất).
+- **Đốn ngộ**: đọc liền 45 phút không đóng sách thì từ phút sau đó mỗi phút được thêm một nửa
+  linh khí, tới khi đóng sách. Thẻ đạo tâm tô đen vào ngày đã đốn ngộ.
 - **Linh căn**: năm linh căn, mỗi hệ một cái.
 - **Công pháp**: các cuốn đang đọc và tầng của chúng.
 

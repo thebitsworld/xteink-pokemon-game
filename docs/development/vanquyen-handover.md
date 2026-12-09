@@ -21,7 +21,7 @@ beasts), 4a (đan dược and pháp bảo), 4b (combat) and 4c (bí cảnh, beas
 | Strings | `STR_VQ_*` in `lib/I18n/translations/{english,vietnamese}.yaml` |
 | Names on screen (realms, beasts, items...) | `src/vanquyen/VanQuyenNames.h/.cpp` (namespace `vqtext`) |
 | Art (SD card, not committed) | `scripts/generate_vanquyen_art.py` from the inkdex repo's `assets/game/build` |
-| Test save for the simulator | `scripts/vanquyen_test_save.py` (`VQ_BEASTS=1` for a v9 save with eggs, beasts, herbs, pills, pháp bảo, two yêu thú waiting and linh thạch; `VQ_WOUND`, `VQ_THE_LUC`, `VQ_CO_DUYEN=1|2`, `VQ_RARE=1`) |
+| Test save for the simulator | `scripts/vanquyen_test_save.py` (`VQ_BEASTS=1` for a v11 save with eggs, beasts, herbs, pills, pháp bảo, two yêu thú waiting and linh thạch; `VQ_WOUND`, `VQ_THE_LUC`, `VQ_CO_DUYEN=1|2`, `VQ_RARE=1`, `VQ_LO`, `VQ_DAO_TAM`, `VQ_DON_NGO=1`; `VQ_LK=31000 VQ_TRIAL=3` puts the tâm ma kiếp before Nguyên Anh) |
 | The card on Hôm nay | `src/activities/home/InkHomeActivity.cpp` (`drawVanQuyen`, `vanQuyenNotice`), `VanQuyenService::homeCard` |
 
 **Names (2026-12-09).** The English UI is fully English (Qi Refining, Golden Rat, Qi Gathering
@@ -33,7 +33,7 @@ the I18n keys (`STR_VQ_REALM_*`, `STR_VQ_STAGE_*`, `STR_VQ_LAYER`, `STR_VQ_ELEM_
 names for the host tests and the logs, so a new name needs both a `lib/VanQuyen` entry and EN + VI
 keys. The names table for players is at the end of [vanquyen-game.md](../vanquyen-game.md).
 
-Save format v10 (`/.crosspoint/vanquyen.bin`, 1,362 B), reads v1-v9 (v10 adds the lò đan). The service keeps its State
+Save format v11 (`/.crosspoint/vanquyen.bin`, 1,368 B), reads v1-v10 (v10 adds the lò đan, v11 đạo tâm and đốn ngộ). The service keeps its State
 copies and save buffers on the heap (each ~1.4 KB since v9). Last measured, after the screen redesign
 (2026-12-09): pokemon-x4-pro 93.6% (6,134,028 of 6,553,600 B), pokemon-x4-classic 88.0% (5,769,297 B),
 pokemon-x3 95.5% (6,260,154 B, with the lò đan): the X3 has the least room left.

@@ -504,6 +504,35 @@ thạch 15% (30 + 10 × realm, big twice). Hôm nay says "có cơ duyên" while 
 Pace (`VanQuyenPace`) after the jobs: an hour a day reaches Phi Thăng in 2.8 months (3.0 before:
 Băng Giao's +5%), half an hour in 5.4 months.
 
+## Đốn ngộ and đạo tâm (2026-12-09)
+
+Ideas 1 and 2 of [vanquyen-ideas.md](vanquyen-ideas.md), approved by the owner and built at once ("nhỏ
+làm luôn"); the numbers below are the first ones, open to change.
+
+- **Đốn ngộ:** a reading session (a book opened to closed) that reaches 45 verified minutes earns
+  150% for every later minute of it, on top of the daily rate and rằm or mùng một (which multiply).
+  The service counts the session's minutes (not saved: closing the book starts over). The first
+  đốn ngộ of a day gives đạo tâm +3. Nothing shows while reading; Tu luyện's đạo tâm card fills black
+  on a day with a đốn ngộ.
+- **Đạo tâm** (0-100, a new game and older saves start at 50): +2 each reading day; a reading day
+  that comes after a broken streak takes 5 a missed day, 20 at most (days a bùa covers cost nothing);
+  the tâm ma kiếp won +10, lost −10. Abandoned books are not counted: the game only knows the eight
+  most recent books by hash, so it cannot tell a book given up from one paused.
+- **Tâm ma kiếp:** before every third realm (Nguyên Anh, Hợp Thể, Phi Thăng), once the thiên kiếp
+  trial is passed, "Đột phá" first fights the tâm ma, then the lôi kiếp. The tâm ma has the
+  cultivator's own stats (pháp bảo included) at 130% less half the đạo tâm: 130% at 0, 105% at 50,
+  80% at 100, no element, boss power. It cannot be fled (Back asks, then loses). Lost: đạo tâm −10,
+  the trial days stay, try again once healed. Won: đạo tâm +10, and the lôi kiếp is next. A
+  breakthrough or a chuyển thế clears it. No art: the battle shows its card without a picture.
+- **Screens:** Tu luyện gains a đạo tâm card ("62 / 100", filled on a đốn ngộ day); Động phủ's goal
+  says the tâm ma kiếp stands before the lôi kiếp, with the đạo tâm.
+- **Save v11** (1,368 B, reads v1-v10): đạo tâm, the day of the last đốn ngộ, the realm whose tâm ma
+  is beaten.
+- **Pace:** `VanQuyenPace` reads in sessions of up to 60 minutes. An hour a day reaches Phi Thăng
+  in 2.8 months (2.9 without đốn ngộ), two hours in 44 days (48); half an hour is unchanged. Each
+  life of an hour a day ends with fewer beasts hatched (12 against 20 in the first life, more eggs
+  waiting): not looked into yet; likely the faster realms bring better eggs that incubate longer.
+
 ## The card on Hôm nay
 
 Decided with the owner (2026-12-08): the reader learns that something waits in Vạn Quyển from a card
