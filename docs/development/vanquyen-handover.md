@@ -31,6 +31,20 @@ Noto Sans as the one UI face, Settings regrouped). After the next merge, check t
 features still lists both Vạn Quyển switches (main builds that list by hand) and that the
 Applications row still launches the game (`launchApp`).
 
+**Touch readers (2026-12-09).** Where `mappedInput.hasTouchHardware()` (the Metalio Plus has no
+front keys, and the theme draws no key hints on touch), the game draws its own controls instead of
+the hints, all near the bottom where the thumb is: the five pages as tabs (swipe left/right steps
+them, a swipe from the left edge is Back); Động phủ's action (Đột phá, Nghênh chiến, Chuyển thế and
+its Hủy) as a button over the tabs, the only thing on that page that acts; short lists sitting on
+the tabs (a tap opens a row, up/down swipes page); a battle's moves and commands as two columns of
+buttons with Chạy / Đổi chiêu under them; on the bí cảnh map a tap walks to the tile (`walkTo`: a
+breadth-first path around the marks in sight, through the fog when it must, stopping at the first
+thing met) and a swipe takes one step, with Rời at the bottom. Key readers are unchanged. Checked
+in the `pokemon-metalio-plus-simulator` in portrait; its landscape screenshots show only the left
+part of the screen (a simulator limit, the build before this change does the same), so landscape
+touch is still to try on the reader. Pokémon and Vạn Quyển are now the first tiles of the inkdex
+Applications grid.
+
 ## Rules of the repo (from CLAUDE.md and the owner)
 
 - Build in WSL (Ubuntu-26.04, `~/xteink-pokemon-game`), one build at a time. `pio` is at
@@ -76,7 +90,8 @@ Applications row still launches the game (`launchApp`).
    - the gray art screens: Động phủ, thiên kiếp, đột phá, trứng nở, sleep screen (with the bản
      mệnh's card); no gray ghost after leaving them, and how slow the gray refresh feels;
    - the Linh thú page's 1-bit art (hộ pháp card, beast and egg menus) with fast refresh;
-   - touch: the header back button, taps as Confirm, and the page switch;
+   - touch: the header back button, taps as Confirm, and the page switch; on the Metalio Plus the
+     tabs, the action button, battle buttons and the map's tap-to-walk, in both orientations;
    - an old save (v1-v3) from before carries over.
 2. **Check `pokemon-x4-classic` on a reader.** It builds (2026-12-08, 91.0% flash); not tried on a
    real X4 yet.
