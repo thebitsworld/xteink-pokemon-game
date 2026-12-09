@@ -305,8 +305,11 @@ uint32_t creditMinutes(State& state, const uint16_t minutes, const Element eleme
       donNgoUnits += units * (DON_NGO_PERCENT - 100U) / 100U;
     }
   }
-  const uint32_t plain = LINH_KHI_PER_MINUTE * percentUnits * bonusPercent / 10000U;
-  events.donNgoLinhKhi = LINH_KHI_PER_MINUTE * donNgoUnits * bonusPercent / 10000U;
+  // Tiết khí: a book of the season's element earns more (on top of rằm and the lễ).
+  const uint32_t season =
+      state.today.known && state.today.season == element ? SEASON_BONUS_PERCENT : 100U;
+  const uint32_t plain = LINH_KHI_PER_MINUTE * percentUnits * bonusPercent / 10000U * season / 100U;
+  events.donNgoLinhKhi = LINH_KHI_PER_MINUTE * donNgoUnits * bonusPercent / 10000U * season / 100U;
   const uint32_t base = plain + events.donNgoLinhKhi;
   if (sessionMinutes != nullptr) {
     const uint32_t after = std::min<uint32_t>(0xFFFFU, sessionBefore + minutes);
@@ -362,8 +365,14 @@ uint32_t creditMinutes(State& state, const uint16_t minutes, const Element eleme
   // After the gain: it can open the trial, and that day's minutes then count.
   if (dayIndex != 0) applyRhythm(state, dayIndex, events);
   if (events.readingDay) {
-    // Cơ duyên: one waits (the bigger one on every 7th day of the streak).
-    const uint8_t kind = state.streak % CO_DUYEN_BIG_EVERY == 0 ? CO_DUYEN_BIG : CO_DUYEN_SMALL;
+    // Cơ duyên: one waits (the bigger one on every 7th day of the streak, a
+    // giao tiết, Tết, Nguyên tiêu, Giỗ Tổ and Trung thu).
+    const Festival f = state.today.known ? state.today.festival : Festival::None;
+    const bool bigDay = (state.today.known && state.today.termDay) || f == Festival::Tet ||
+                        f == Festival::NguyenTieu || f == Festival::GioTo || f == Festival::TrungThu;
+    const uint8_t kind = bigDay || state.streak % CO_DUYEN_BIG_EVERY == 0 ? CO_DUYEN_BIG : CO_DUYEN_SMALL;
+    // Vu Lan: reading that day steadies the đạo tâm.
+    if (f == Festival::VuLan) addDaoTam(state, VU_LAN_DAO_TAM);
     if (kind > state.coDuyen) state.coDuyen = kind;
     events.coDuyen = true;
     // Huyền Quy keeps the cave: one herb of the book's element.
@@ -813,7 +822,10 @@ void rollEncounters(State& state, const uint16_t minutes, const Element element,
     if (nextRandom(state) % 100U >= ENCOUNTER_CHANCE_PERCENT) continue;
     const uint8_t count = encounterCount(state);
     if (count >= ENCOUNTER_MAX) continue;  // the queue is full: this one passes by
-    const uint8_t species = static_cast<uint8_t>(YEU_THU_FIRST + static_cast<uint8_t>(element) * YEU_THU_PER_ELEMENT +
+    // Tiết khí: some yêu thú come from the season, not the book.
+    Element from = element;
+    if (state.today.known && nextRandom(state) % 100U < SEASON_ENCOUNTER_PERCENT) from = state.today.season;
+    const uint8_t species = static_cast<uint8_t>(YEU_THU_FIRST + static_cast<uint8_t>(from) * YEU_THU_PER_ELEMENT +
                                                  nextRandom(state) % YEU_THU_PER_ELEMENT);
     const uint8_t* weights = EGG_GRADE_WEIGHTS[clampRealm(state.realm)];
     uint32_t pick = nextRandom(state) % 100U;
@@ -1008,6 +1020,10 @@ uint8_t pillSuccessPercent(const State& state, const uint8_t lo) {
   // Mộc bí tịch, tầng 2 and 3.
   for (uint8_t tang = 2; tang <= BI_TICH_TANG; ++tang) {
     if (biTichActive(state, Element::Moc, tang)) percent = static_cast<uint8_t>(percent + BI_TICH_PILL_PERCENT);
+  }
+  // Ông Táo, the kitchen god's day.
+  if (state.today.known && state.today.festival == Festival::OngTao) {
+    percent = static_cast<uint8_t>(percent + ONG_TAO_PILL_PERCENT);
   }
   return percent < PILL_SUCCESS_MAX_PERCENT ? percent : PILL_SUCCESS_MAX_PERCENT;
 }
@@ -1321,6 +1337,53 @@ uint32_t bookHash(const uint8_t* head, const size_t headSize, const uint64_t fil
 }
 
 Element elementForHash(const uint32_t hash) { return static_cast<Element>(hash % ELEMENT_COUNT); }
+
+Element seasonElement(const double sunLongitude) {
+  struct Lap {
+    double degrees;
+    Element element;  // the season it opens
+  };
+  static constexpr Lap LAPS[4] = {{315.0, Element::Moc}, {45.0, Element::Hoa}, {135.0, Element::Kim}, {225.0, Element::Thuy}};
+  double l = sunLongitude - 360.0 * static_cast<int>(sunLongitude / 360.0);
+  if (l < 0) l += 360.0;
+  // Degrees since each Lập: the latest one passed opens the season, unless the
+  // next one is less than 18 deg away (tứ quý, Thổ).
+  for (const Lap& lap : LAPS) {
+    double before = lap.degrees - l;
+    if (before < 0) before += 360.0;
+    if (before > 0 && before <= SEASON_THO_DEGREES) return Element::Tho;
+  }
+  Element season = Element::Thuy;
+  double best = 361.0;
+  for (const Lap& lap : LAPS) {
+    double since = l - lap.degrees;
+    if (since < 0) since += 360.0;
+    if (since < best) {
+      best = since;
+      season = lap.element;
+    }
+  }
+  return season;
+}
+
+Festival festivalOf(const int lunarDay, const int lunarMonth, const bool leap) {
+  if (leap) return Festival::None;
+  if (lunarMonth == 1 && lunarDay >= 1 && lunarDay <= 3) return Festival::Tet;
+  if (lunarMonth == 1 && lunarDay == 15) return Festival::NguyenTieu;
+  if (lunarMonth == 3 && lunarDay == 10) return Festival::GioTo;
+  if (lunarMonth == 5 && lunarDay == 5) return Festival::DoanNgo;
+  if (lunarMonth == 7 && lunarDay == 15) return Festival::VuLan;
+  if (lunarMonth == 8 && lunarDay == 15) return Festival::TrungThu;
+  if (lunarMonth == 12 && lunarDay == 23) return Festival::OngTao;
+  return Festival::None;
+}
+
+uint8_t lunarDatePercent(const int lunarDay, const int lunarMonth, const bool leap) {
+  const Festival f = festivalOf(lunarDay, lunarMonth, leap);
+  if (f == Festival::NguyenTieu || f == Festival::TrungThu) return FESTIVAL_DOUBLE_PERCENT;
+  if (f == Festival::Tet || lunarDay == 1 || lunarDay == 15) return LUNAR_BONUS_PERCENT;
+  return 100;
+}
 
 uint32_t congPhapRootNeed(const uint8_t tang) {
   return tang >= 7 ? CONG_PHAP_ROOT_HIGH : tang >= 4 ? CONG_PHAP_ROOT_MID : 0;

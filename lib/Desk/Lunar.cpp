@@ -114,6 +114,24 @@ const char* weekdayName(const int weekday) {
   return kNames[weekday];
 }
 
+double sunLongitudeAtDayEnd(const int32_t julianDayNumber, const double timeZone) {
+  // As sunLongitudeSector, a day later (the start of the next day is this day's end).
+  const double T = (julianDayNumber + 1 - 2451545.5 - timeZone / 24.0) / 36525.0;
+  const double T2 = T * T;
+  const double dr = kPi / 180.0;
+  const double M = 357.52910 + 35999.05030 * T - 0.0001559 * T2 - 0.00000048 * T * T2;
+  const double L0 = 280.46645 + 36000.76983 * T + 0.0003032 * T2;
+  double DL = (1.914600 - 0.004817 * T - 0.000014 * T2) * std::sin(dr * M);
+  DL += (0.019993 - 0.000101 * T) * std::sin(dr * 2 * M) + 0.000290 * std::sin(dr * 3 * M);
+  double L = L0 + DL;
+  L -= 360.0 * std::floor(L / 360.0);
+  return L;
+}
+
+int solarTermOf(const int32_t julianDayNumber, const double timeZone) {
+  return static_cast<int>(sunLongitudeAtDayEnd(julianDayNumber, timeZone) / 15.0) % 24;
+}
+
 LunarDate solarToLunar(const int day, const int month, const int year, const double timeZone) {
   const int32_t dayNumber = julianDay(day, month, year);
   const int k = floorToInt((dayNumber - 2415021.076998695) / 29.530588853);

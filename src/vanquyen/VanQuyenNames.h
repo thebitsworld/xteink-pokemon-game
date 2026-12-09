@@ -25,6 +25,10 @@ void moveName(const vanquyen::Move& move, char* out, size_t outSize);
 // A bí tịch (VanQuyenSect.h): its name and what it does.
 const char* biTichName(uint8_t index);
 const char* biTichEffect(uint8_t index);
+// Tiết khí 0..23 from Xuân phân; a lễ's name and what it gives ("" for None).
+const char* termName(uint8_t term);
+const char* festivalName(vanquyen::Festival festival);
+const char* festivalEffect(vanquyen::Festival festival);
 const char* biCanhName(vanquyen::Element element);
 const char* yeuVuongName(vanquyen::Element element);
 

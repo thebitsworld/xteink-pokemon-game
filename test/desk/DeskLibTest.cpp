@@ -207,3 +207,26 @@ TEST(Lunar, AuspiciousHours) {
   EXPECT_STREQ(desk::branchName(0), "Tý");
   EXPECT_STREQ(desk::branchName(11), "Hợi");
 }
+
+// Solar terms (tiết khí) begin on the day the sun reaches their longitude (UTC+7).
+TEST(Lunar, SolarTermsBeginOnTheirDay) {
+  struct Case {
+    int day, month, year, term;
+  };
+  const Case cases[] = {
+      {4, 2, 2027, 21},    // Lập xuân, 09:46
+      {21, 3, 2027, 0},    // Xuân phân, 03:25
+      {21, 6, 2027, 6},    // Hạ chí, 15:11
+      {23, 9, 2027, 12},   // Thu phân, 07:02
+      {22, 12, 2026, 18},  // Đông chí, 03:50
+      {7, 12, 2026, 17},   // Đại tuyết
+  };
+  for (const Case& c : cases) {
+    const int32_t jdn = desk::julianDay(c.day, c.month, c.year);
+    EXPECT_EQ(desk::solarTermOf(jdn), c.term) << c.day << "/" << c.month << "/" << c.year;
+    EXPECT_EQ(desk::solarTermOf(jdn - 1), (c.term + 23) % 24) << c.day << "/" << c.month << "/" << c.year;
+  }
+  const double l = desk::sunLongitudeAtDayEnd(desk::julianDay(10, 12, 2026));
+  EXPECT_GT(l, 255.0);
+  EXPECT_LT(l, 270.0);
+}

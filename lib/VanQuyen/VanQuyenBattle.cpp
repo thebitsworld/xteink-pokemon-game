@@ -406,6 +406,8 @@ bool finishBattle(State& state, const Battle& b, BattleReward& reward) {
   if (b.kind == BattleKind::Encounter || b.kind == BattleKind::BiCanh || b.kind == BattleKind::YeuVuong) {
     if (b.outcome == Outcome::Won && b.kind != BattleKind::YeuVuong) {
       reward.linhThach = winLinhThach(state.realm);
+      // Đoan ngọ, the day to rid the land of pests.
+      if (state.today.known && state.today.festival == Festival::DoanNgo) reward.linhThach *= DOAN_NGO_LINH_THACH_TIMES;
       state.linhThach += reward.linhThach;
       if (state.battlesWon < 0xFFFFU) ++state.battlesWon;
       noteQuest(state, QuestKind::Win);

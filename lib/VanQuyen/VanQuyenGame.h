@@ -62,6 +62,35 @@ constexpr uint32_t TANG_LINH_KHI = 100;       // each new tầng of a công phá
 constexpr uint8_t CONG_PHAP_SLOTS = 8;        // books whose công pháp is remembered
 constexpr uint8_t CONG_PHAP_TANG = 9;
 constexpr uint8_t LUNAR_BONUS_PERCENT = 150;  // rằm and mùng một
+
+// Tiết khí and lễ (docs/development/vanquyen-tiet-khi.md). The calendar lives
+// outside the game (lib/Desk/Lunar); the caller fills State::today.
+enum class Festival : uint8_t { None = 0, Tet, NguyenTieu, GioTo, DoanNgo, VuLan, TrungThu, OngTao };
+constexpr uint8_t FESTIVAL_COUNT = 8;
+constexpr uint8_t SOLAR_TERM_COUNT = 24;
+constexpr uint8_t SEASON_BONUS_PERCENT = 120;      // a book of the season's element
+constexpr uint8_t SEASON_ENCOUNTER_PERCENT = 30;   // encounters of the season's element
+constexpr uint8_t FESTIVAL_DOUBLE_PERCENT = 200;   // Nguyên tiêu and Trung thu
+constexpr uint8_t VU_LAN_DAO_TAM = 10;             // reading on Vu Lan
+constexpr uint8_t ONG_TAO_PILL_PERCENT = 10;       // pills on Ông Táo
+constexpr uint8_t DOAN_NGO_LINH_THACH_TIMES = 2;   // won fights on Đoan ngọ
+constexpr double SEASON_THO_DEGREES = 18.0;        // tứ quý: the last 18 deg before each Lập
+struct DayContext {
+  bool known = false;  // false: no trusted clock, nothing applies
+  Element season = Element::Kim;
+  uint8_t term = 0;       // tiết khí 0..23 from Xuân phân
+  bool termDay = false;   // its first day (giao tiết)
+  Festival festival = Festival::None;
+};
+// The element of the season at a sun longitude: Mộc from Lập xuân (315 deg),
+// Hỏa from Lập hạ (45), Kim from Lập thu (135), Thủy from Lập đông (225), and
+// Thổ in the last 18 deg before each of them.
+Element seasonElement(double sunLongitude);
+// The lễ on a lunar date (never in a leap month).
+Festival festivalOf(int lunarDay, int lunarMonth, bool leap);
+// Linh khí percent of a lunar date: Nguyên tiêu and Trung thu 200, mùng 1-3
+// tháng Giêng and every other mùng một and rằm 150, else 100.
+uint8_t lunarDatePercent(int lunarDay, int lunarMonth, bool leap);
 constexpr uint32_t QUYEN_LINH_KHI = TANG_LINH_KHI * CONG_PHAP_TANG;
 
 // Thiên kiếp before a major realm: minutes a day for days in a row.
@@ -346,6 +375,8 @@ struct State {
   uint8_t sectNews = 0;     // SECT_NEWS_*
   // Save v13: Tàng Kinh Các, the bí tịch learned (bit element * 3 + tầng - 1, VanQuyenSect.h).
   uint16_t biTich = 0;
+  // Not saved: today's tiết khí and lễ, from the calendar (set by the caller).
+  DayContext today{};
 };
 
 // What a credit did besides adding linh khí, for the screens to tell.

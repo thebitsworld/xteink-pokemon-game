@@ -30,6 +30,13 @@ const char* weekdayName(int weekday);
 
 LunarDate solarToLunar(int day, int month, int year, double timeZone = 7.0);
 
+// The sun's longitude in degrees [0, 360) at the end of a local day (its last instant), so the
+// day a solar term begins on is the day the sun reaches the term's longitude.
+double sunLongitudeAtDayEnd(int32_t julianDayNumber, double timeZone = 7.0);
+// Solar term (tiết khí) of a day, 0..23 counted from Xuân phân (0 deg), 15 deg each:
+// 0 Xuân phân, 1 Thanh minh, ..., 21 Lập xuân, 22 Vũ thủy, 23 Kinh trập.
+int solarTermOf(int32_t julianDayNumber, double timeZone = 7.0);
+
 // Heavenly stem + earthly branch, UTF-8, e.g. "Mậu Tuất". Writes into out (NUL-terminated,
 // truncated to outSize).
 void canChiOfDay(int32_t julianDayNumber, char* out, size_t outSize);

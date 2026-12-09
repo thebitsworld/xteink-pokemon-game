@@ -30,7 +30,12 @@ enum class ReadResult : uint8_t { Ok, Missing, Corrupt };
 // The save and the State are ~1 KB each since the spirit beasts (save v5):
 // the copies a credit or an action needs live on the heap, not on the loop
 // task's stack, which the reader shares.
-std::unique_ptr<State> newState(const State& from) { return std::unique_ptr<State>(new (std::nothrow) State(from)); }
+// Every working copy carries today's tiết khí and lễ (State::today is not saved).
+std::unique_ptr<State> newState(const State& from) {
+  std::unique_ptr<State> copy(new (std::nothrow) State(from));
+  if (copy) copy->today = VanQuyenService::dayContext(VanQuyenService::localDay());
+  return copy;
+}
 
 ReadResult readSave(const char* path, State& out) {
   if (!Storage.exists(path)) return ReadResult::Missing;
@@ -116,6 +121,7 @@ bool VanQuyenService::ensureLoaded() {
     }
   }
   state_ = result == ReadResult::Ok ? state : State{};
+  state_.today = dayContext(localDay());
   loaded_ = true;
   return true;
 }
@@ -446,8 +452,31 @@ int VanQuyenService::lunarDayOf(const uint32_t day) {
 }
 
 uint8_t VanQuyenService::lunarBonusPercent(const uint32_t day) {
-  const int lunar = lunarDayOf(day);
-  return lunar == 1 || lunar == 15 ? LUNAR_BONUS_PERCENT : 100;
+  if (day == 0) return 100;
+  int d = 0;
+  int m = 0;
+  int y = 0;
+  desk::gregorianFromJulianDay(static_cast<int32_t>(day) + UNIX_EPOCH_JDN, d, m, y);
+  const desk::LunarDate lunar = desk::solarToLunar(d, m, y, utcOffsetMinutes() / 60.0);
+  return lunarDatePercent(lunar.day, lunar.month, lunar.leap);
+}
+
+DayContext VanQuyenService::dayContext(const uint32_t day) {
+  DayContext out;
+  if (day == 0) return out;
+  const double zone = utcOffsetMinutes() / 60.0;
+  const auto jdn = static_cast<int32_t>(day) + UNIX_EPOCH_JDN;
+  int d = 0;
+  int m = 0;
+  int y = 0;
+  desk::gregorianFromJulianDay(jdn, d, m, y);
+  const desk::LunarDate lunar = desk::solarToLunar(d, m, y, zone);
+  out.known = true;
+  out.season = seasonElement(desk::sunLongitudeAtDayEnd(jdn, zone));
+  out.term = static_cast<uint8_t>(desk::solarTermOf(jdn, zone));
+  out.termDay = desk::solarTermOf(jdn - 1, zone) != out.term;
+  out.festival = festivalOf(lunar.day, lunar.month, lunar.leap);
+  return out;
 }
 
 VanQuyenService& deviceVanQuyenService() {

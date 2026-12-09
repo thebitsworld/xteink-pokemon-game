@@ -38,11 +38,31 @@ struct Profile {
   bool skipSunday;       // one day off a week
 };
 
+// VQ_NO_SEASON=1 measures without tiết khí and lễ (rằm and mùng một only).
+bool noSeason() { return std::getenv("VQ_NO_SEASON") != nullptr; }
+
 uint8_t lunarBonus(const uint32_t day) {
   int d = 0, m = 0, y = 0;
   desk::gregorianFromJulianDay(static_cast<int32_t>(day) + UNIX_EPOCH_JDN, d, m, y);
-  const int lunar = desk::solarToLunar(d, m, y, 7.0).day;
-  return lunar == 1 || lunar == 15 ? LUNAR_BONUS_PERCENT : 100;
+  const desk::LunarDate lunar = desk::solarToLunar(d, m, y, 7.0);
+  if (noSeason()) return lunar.day == 1 || lunar.day == 15 ? LUNAR_BONUS_PERCENT : 100;
+  return lunarDatePercent(lunar.day, lunar.month, lunar.leap);
+}
+
+// Today's tiết khí and lễ, as the device's service computes them (UTC+7).
+DayContext dayContextOf(const uint32_t day) {
+  DayContext out;
+  if (day == 0 || noSeason()) return out;
+  const auto jdn = static_cast<int32_t>(day) + UNIX_EPOCH_JDN;
+  int d = 0, m = 0, y = 0;
+  desk::gregorianFromJulianDay(jdn, d, m, y);
+  const desk::LunarDate lunar = desk::solarToLunar(d, m, y, 7.0);
+  out.known = true;
+  out.season = seasonElement(desk::sunLongitudeAtDayEnd(jdn, 7.0));
+  out.term = static_cast<uint8_t>(desk::solarTermOf(jdn, 7.0));
+  out.termDay = desk::solarTermOf(jdn - 1, 7.0) != out.term;
+  out.festival = festivalOf(lunar.day, lunar.month, lunar.leap);
+  return out;
 }
 
 // The player keeps the beasts busy, the slowest case for the cultivator: eggs
@@ -115,6 +135,7 @@ struct Reader {
 
   void readDay(State& s, const uint32_t day, const uint16_t minutes, const uint16_t bookLength) {
     const uint8_t bonus = lunarBonus(day);
+    s.today = dayContextOf(day);
     // Reading sessions of up to SESSION_MINUTES (a break after each): đốn ngộ in the longer ones.
     uint16_t session = 0;
     for (uint16_t done = 0; done < minutes; done += 5) {

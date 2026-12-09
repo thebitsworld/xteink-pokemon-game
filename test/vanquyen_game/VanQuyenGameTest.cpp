@@ -2179,3 +2179,134 @@ TEST(VanQuyenCongPhapRoot, HighTangMovesNeedTheirLinhCan) {
   EXPECT_EQ(b.moves[3].biTich, 0);  // Quyền cước always there
   EXPECT_EQ(b.moves[3].hasElement, false);
 }
+
+// Tiết khí and lễ (docs/development/vanquyen-tiet-khi.md).
+namespace {
+DayContext season(const Element e, const Festival f = Festival::None, const bool termDay = false) {
+  DayContext d;
+  d.known = true;
+  d.season = e;
+  d.festival = f;
+  d.termDay = termDay;
+  return d;
+}
+}  // namespace
+
+TEST(VanQuyenTietKhi, SeasonsFollowTheSun) {
+  EXPECT_EQ(seasonElement(0.0), Element::Moc);     // Xuân phân
+  EXPECT_EQ(seasonElement(320.0), Element::Moc);   // after Lập xuân
+  EXPECT_EQ(seasonElement(26.0), Element::Moc);    // 19 deg before Lập hạ
+  EXPECT_EQ(seasonElement(30.0), Element::Tho);    // tứ quý
+  EXPECT_EQ(seasonElement(45.0), Element::Hoa);    // Lập hạ
+  EXPECT_EQ(seasonElement(120.0), Element::Tho);
+  EXPECT_EQ(seasonElement(180.0), Element::Kim);   // Thu phân
+  EXPECT_EQ(seasonElement(220.0), Element::Tho);
+  EXPECT_EQ(seasonElement(260.0), Element::Thuy);  // Đại tuyết
+  EXPECT_EQ(seasonElement(300.0), Element::Tho);   // Đại hàn
+  EXPECT_EQ(seasonElement(315.0), Element::Moc);
+  // About 73 days each over a year.
+  int days[ELEMENT_COUNT] = {};
+  for (int d = 0; d < 365; ++d) ++days[static_cast<uint8_t>(seasonElement(d * 360.0 / 365.25))];
+  for (const int n : days) {
+    EXPECT_GE(n, 70);
+    EXPECT_LE(n, 76);
+  }
+}
+
+TEST(VanQuyenTietKhi, FestivalsAndTheirLinhKhi) {
+  EXPECT_EQ(festivalOf(1, 1, false), Festival::Tet);
+  EXPECT_EQ(festivalOf(3, 1, false), Festival::Tet);
+  EXPECT_EQ(festivalOf(4, 1, false), Festival::None);
+  EXPECT_EQ(festivalOf(15, 1, false), Festival::NguyenTieu);
+  EXPECT_EQ(festivalOf(10, 3, false), Festival::GioTo);
+  EXPECT_EQ(festivalOf(5, 5, false), Festival::DoanNgo);
+  EXPECT_EQ(festivalOf(15, 7, false), Festival::VuLan);
+  EXPECT_EQ(festivalOf(15, 8, false), Festival::TrungThu);
+  EXPECT_EQ(festivalOf(23, 12, false), Festival::OngTao);
+  EXPECT_EQ(festivalOf(15, 8, true), Festival::None);  // never in a leap month
+  EXPECT_EQ(lunarDatePercent(2, 1, false), LUNAR_BONUS_PERCENT);
+  EXPECT_EQ(lunarDatePercent(15, 1, false), FESTIVAL_DOUBLE_PERCENT);
+  EXPECT_EQ(lunarDatePercent(15, 8, false), FESTIVAL_DOUBLE_PERCENT);
+  EXPECT_EQ(lunarDatePercent(15, 8, true), LUNAR_BONUS_PERCENT);  // a leap rằm is still a rằm
+  EXPECT_EQ(lunarDatePercent(1, 4, false), LUNAR_BONUS_PERCENT);
+  EXPECT_EQ(lunarDatePercent(10, 3, false), 100);
+}
+
+TEST(VanQuyenTietKhi, ABookOfTheSeasonEarnsMoreAndNoneEarnsLess) {
+  State plain{};
+  const uint32_t base = creditMinutes(plain, 30, Element::Thuy, 0);
+  State inSeason{};
+  inSeason.today = season(Element::Thuy);
+  EXPECT_EQ(creditMinutes(inSeason, 30, Element::Thuy, 0), base * SEASON_BONUS_PERCENT / 100);
+  EXPECT_EQ(inSeason.rootLinhKhi[static_cast<uint8_t>(Element::Thuy)], base * SEASON_BONUS_PERCENT / 100);
+  // Thủy overcomes Hỏa: a Hỏa book in the Thủy season earns as ever.
+  State overcome{};
+  overcome.today = season(Element::Thuy);
+  EXPECT_EQ(creditMinutes(overcome, 30, Element::Hoa, 0), base);
+}
+
+TEST(VanQuyenTietKhi, SomeYeuThuComeFromTheSeason) {
+  State s{};
+  s.rng = 4242;
+  s.today = season(Element::Thuy);
+  int fromSeason = 0;
+  int total = 0;
+  for (int i = 0; i < 4000; ++i) {
+    creditMinutes(s, ENCOUNTER_ROLL_MINUTES, Element::Kim, 0);
+    while (encounterCount(s) > 0) {
+      const Element e = speciesElement(s.encounters[0].species - 1);
+      EXPECT_TRUE(e == Element::Kim || e == Element::Thuy);
+      fromSeason += e == Element::Thuy;
+      ++total;
+      removeEncounter(s, 0);
+    }
+  }
+  ASSERT_GT(total, 300);
+  EXPECT_NEAR(fromSeason * 100.0 / total, SEASON_ENCOUNTER_PERCENT, 5.0);
+}
+
+TEST(VanQuyenTietKhi, GiaoTietAndFestivalsGiveTheirGifts) {
+  constexpr uint32_t MONDAY = 20454;
+  // A giao tiết: the first reading of the day brings a big cơ duyên.
+  State s{};
+  s.rng = 7;
+  s.today = season(Element::Kim, Festival::None, true);
+  creditMinutes(s, 25, Element::Kim, MONDAY);
+  EXPECT_EQ(s.coDuyen, CO_DUYEN_BIG);
+  // Giỗ Tổ too; an ordinary day not.
+  State g{};
+  g.rng = 7;
+  g.today = season(Element::Kim, Festival::GioTo);
+  creditMinutes(g, 25, Element::Kim, MONDAY);
+  EXPECT_EQ(g.coDuyen, CO_DUYEN_BIG);
+  State o{};
+  o.rng = 7;
+  o.today = season(Element::Kim);
+  creditMinutes(o, 25, Element::Kim, MONDAY);
+  EXPECT_EQ(o.coDuyen, CO_DUYEN_SMALL);
+  // Vu Lan: reading steadies the đạo tâm.
+  State v{};
+  v.rng = 7;
+  v.today = season(Element::Kim, Festival::VuLan);
+  const uint8_t before = v.daoTam;
+  creditMinutes(v, 25, Element::Kim, MONDAY);
+  EXPECT_GE(v.daoTam, before + VU_LAN_DAO_TAM);
+  // Ông Táo: pills.
+  State p{};
+  const uint8_t usual = pillSuccessPercent(p);
+  p.today = season(Element::Kim, Festival::OngTao);
+  EXPECT_EQ(pillSuccessPercent(p), usual + ONG_TAO_PILL_PERCENT);
+}
+
+TEST(VanQuyenTietKhi, DoanNgoDoublesTheLinhThachOfAWin) {
+  State s = withBeast(0, Grade::Pham);
+  s.today = season(Element::Hoa, Festival::DoanNgo);
+  s.encounters[0] = Encounter{YEU_THU_FIRST + 1, 0};
+  Battle b;
+  ASSERT_TRUE(startEncounter(s, 0, b));
+  for (int i = 0; i < 100 && b.outcome == Outcome::Ongoing; ++i) playTurn(b, s, 0, Command::TroCong);
+  ASSERT_EQ(b.outcome, Outcome::Won);
+  BattleReward reward;
+  ASSERT_TRUE(finishBattle(s, b, reward));
+  EXPECT_EQ(reward.linhThach, winLinhThach(0) * DOAN_NGO_LINH_THACH_TIMES);
+}

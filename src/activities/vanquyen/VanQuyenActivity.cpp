@@ -737,11 +737,24 @@ int VanQuyenActivity::drawRhythm(const int x, const int top, const int width) {
   renderer.drawText(SMALL_FONT_ID, x, y, line, true,
                     weekDays >= vanquyen::WEEKLY_DAYS ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR);
   y += small;
+  // Today's lễ, else rằm / mùng một; then the tiết khí and its season.
+  const vanquyen::DayContext& day = state_.today;
   const int lunar = vanquyen::VanQuyenService::lunarDayOf(today);
-  if (lunar == 1 || lunar == 15) {
+  if (day.known && day.festival != vanquyen::Festival::None) {
+    std::snprintf(line, sizeof(line), tr(STR_VQ_FEST_LINE), vqtext::festivalName(day.festival),
+                  vqtext::festivalEffect(day.festival));
+    y += drawLines(SMALL_FONT_ID, x, y, width, line, 2, true) + 3;
+  } else if (lunar == 1 || lunar == 15) {
     renderer.drawText(SMALL_FONT_ID, x, y, lunar == 1 ? tr(STR_VQ_LUNAR_FIRST) : tr(STR_VQ_LUNAR_FULL), true,
                       EpdFontFamily::BOLD);
     y += small;
+  }
+  if (day.known) {
+    const char* element = vqtext::elementName(day.season);
+    std::snprintf(line, sizeof(line), tr(STR_VQ_SEASON_LINE), vqtext::termName(day.term), element, element,
+                  static_cast<unsigned>(vanquyen::SEASON_BONUS_PERCENT - 100));
+    y += drawLines(SMALL_FONT_ID, x, y, width, line, 2) + 3;
+    if (day.termDay) y += drawLines(SMALL_FONT_ID, x, y, width, tr(STR_VQ_GIAO_TIET), 1, true) + 3;
   }
   return y - top;
 }
@@ -754,7 +767,7 @@ int VanQuyenActivity::drawRhythmCards(const int x, const int top, const int widt
     char sub[96];
     bool filled;
   };
-  Card cards[5];
+  Card cards[6];
   int count = 0;
   int y = top;
   const uint32_t today = vanquyen::VanQuyenService::localDay();
@@ -776,12 +789,31 @@ int VanQuyenActivity::drawRhythmCards(const int x, const int top, const int widt
                   static_cast<unsigned>(vanquyen::WEEKLY_DAYS));
     std::snprintf(w.sub, sizeof(w.sub), "%s", tr(STR_VQ_WEEK_SUB));
     w.filled = weekDays >= vanquyen::WEEKLY_DAYS;
+    // Today's lễ (filled), else rằm / mùng một; then the tiết khí (filled on its first day).
+    const vanquyen::DayContext& day = state_.today;
     const int lunar = vanquyen::VanQuyenService::lunarDayOf(today);
-    if (lunar == 1 || lunar == 15) {
+    if (day.known && day.festival != vanquyen::Festival::None) {
+      Card& f = cards[count++];
+      std::snprintf(f.big, sizeof(f.big), "%s", vqtext::festivalName(day.festival));
+      std::snprintf(f.sub, sizeof(f.sub), "%s", vqtext::festivalEffect(day.festival));
+      f.filled = true;
+    } else if (lunar == 1 || lunar == 15) {
       Card& l = cards[count++];
       std::snprintf(l.big, sizeof(l.big), "%s", tr(STR_VQ_LUNAR_BIG));
       std::snprintf(l.sub, sizeof(l.sub), "%s", lunar == 1 ? tr(STR_VQ_LUNAR_FIRST_SUB) : tr(STR_VQ_LUNAR_FULL_SUB));
       l.filled = true;
+    }
+    if (day.known) {
+      Card& k = cards[count++];
+      std::snprintf(k.big, sizeof(k.big), "%s", vqtext::termName(day.term));
+      const char* element = vqtext::elementName(day.season);
+      if (day.termDay) {
+        std::snprintf(k.sub, sizeof(k.sub), "%s", tr(STR_VQ_GIAO_TIET_SUB));
+      } else {
+        std::snprintf(k.sub, sizeof(k.sub), tr(STR_VQ_SEASON_SUB), element, element,
+                      static_cast<unsigned>(vanquyen::SEASON_BONUS_PERCENT - 100));
+      }
+      k.filled = day.termDay;
     }
   }
   // Đạo tâm: filled once today brought a đốn ngộ.

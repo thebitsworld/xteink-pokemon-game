@@ -123,6 +123,22 @@ const char* biTichName(const uint8_t index) { return I18N.get(BI_TICH_NAMES[inde
 
 const char* biTichEffect(const uint8_t index) { return I18N.get(BI_TICH_EFFECTS[index < BI_TICH_KNOWN ? index : 0]); }
 
+constexpr StrId TERM_NAMES[] = {StrId::STR_VQ_TERM_0, StrId::STR_VQ_TERM_1, StrId::STR_VQ_TERM_2, StrId::STR_VQ_TERM_3, StrId::STR_VQ_TERM_4, StrId::STR_VQ_TERM_5, StrId::STR_VQ_TERM_6, StrId::STR_VQ_TERM_7, StrId::STR_VQ_TERM_8, StrId::STR_VQ_TERM_9, StrId::STR_VQ_TERM_10, StrId::STR_VQ_TERM_11, StrId::STR_VQ_TERM_12, StrId::STR_VQ_TERM_13, StrId::STR_VQ_TERM_14, StrId::STR_VQ_TERM_15, StrId::STR_VQ_TERM_16, StrId::STR_VQ_TERM_17, StrId::STR_VQ_TERM_18, StrId::STR_VQ_TERM_19, StrId::STR_VQ_TERM_20, StrId::STR_VQ_TERM_21, StrId::STR_VQ_TERM_22, StrId::STR_VQ_TERM_23};
+constexpr StrId FESTIVAL_NAMES[] = {StrId::STR_VQ_FEST_1, StrId::STR_VQ_FEST_2, StrId::STR_VQ_FEST_3, StrId::STR_VQ_FEST_4, StrId::STR_VQ_FEST_5, StrId::STR_VQ_FEST_6, StrId::STR_VQ_FEST_7};
+constexpr StrId FESTIVAL_EFFECTS[] = {StrId::STR_VQ_FEST_FX_1, StrId::STR_VQ_FEST_FX_2, StrId::STR_VQ_FEST_FX_3, StrId::STR_VQ_FEST_FX_4, StrId::STR_VQ_FEST_FX_5, StrId::STR_VQ_FEST_FX_6, StrId::STR_VQ_FEST_FX_7};
+
+const char* termName(const uint8_t term) { return I18N.get(TERM_NAMES[term < 24 ? term : 0]); }
+
+const char* festivalName(const vanquyen::Festival festival) {
+  const auto i = static_cast<uint8_t>(festival);
+  return i == 0 || i >= vanquyen::FESTIVAL_COUNT ? "" : I18N.get(FESTIVAL_NAMES[i - 1]);
+}
+
+const char* festivalEffect(const vanquyen::Festival festival) {
+  const auto i = static_cast<uint8_t>(festival);
+  return i == 0 || i >= vanquyen::FESTIVAL_COUNT ? "" : I18N.get(FESTIVAL_EFFECTS[i - 1]);
+}
+
 // Same rule as vanquyen::moveName: the kind comes from the book's hash.
 void moveName(const vanquyen::Move& move, char* out, const size_t outSize) {
   if (out == nullptr || outSize == 0) return;

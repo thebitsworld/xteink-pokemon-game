@@ -115,8 +115,11 @@ class VanQuyenService {
   static uint32_t localDay();
   // Lunar day of the month (1-30) of a local day; 0 for day 0.
   static int lunarDayOf(uint32_t day);
-  // LUNAR_BONUS_PERCENT on lunar days 1 and 15 (rằm, mùng một), else 100.
+  // Linh khí percent of a local day's lunar date: rằm and mùng một, Tết, and
+  // ×2 on Nguyên tiêu and Trung thu (lunarDatePercent).
   static uint8_t lunarBonusPercent(uint32_t day);
+  // Today's tiết khí, season and lễ for State::today; unknown for day 0.
+  static DayContext dayContext(uint32_t day);
 
   // "Khai mở bí kíp · hệ Hỏa" for a book Vạn Quyển has not seen yet (shown while
   // it opens); false for a known book, an unreadable one or a damaged save.
