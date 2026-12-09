@@ -12,9 +12,10 @@
 
 ### Fixed
 
-- **Vạn Quyển art on the Metalio Plus is no longer washed out.** Its 4-bit art went through the tone curve made for
-  the X4's darker grays, which turned everything lighter than mid-gray white; the Động phủ, beasts and the sleep
-  screen now use even grays there.
+- **Gray images on the Metalio Plus are no longer washed out.** Book covers and thumbnails, pictures in books,
+  photos, custom sleep images and the Vạn Quyển art went through the tone curve made for the X4's darker grays,
+  which turned everything lighter than mid-gray white. The Plus now maps images to four even grays, as its display
+  shows them; covers and thumbnails cached before are made again.
 
 ## [2.7.0] - 2026-12-09
 
