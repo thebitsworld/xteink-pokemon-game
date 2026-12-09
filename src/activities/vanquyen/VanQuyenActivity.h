@@ -140,6 +140,7 @@ class VanQuyenActivity final : public Activity {
   int drawRhythm(int x, int y, int width);
   int drawRhythmCards(int x, int y, int width);
   int drawRoots(int x, int y, int width);
+  bool lastBookLocked() const;
   int drawCongPhap(int x, int y, int width);
   int drawGoal(int x, int y, int width, int maxLines, int fontId);
   // Động phủ's panel: the realm between ornaments, linh khí and its bar, then the breakthrough card (or the goal).

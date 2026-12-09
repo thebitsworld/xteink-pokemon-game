@@ -76,11 +76,11 @@ uint32_t damage(Battle& b, const uint32_t power, const Fighter& attacker, const 
 void hit(Fighter& f, const uint32_t amount) { f.hp = amount >= f.hp ? 0 : f.hp - amount; }
 
 void loadMoves(const State& state, Battle& b) {
-  // The four công pháp with the highest tầng, then Quyền cước.
+  // The four công pháp with the highest tầng whose linh căn is enough, then Quyền cước.
   const CongPhap* picked[4] = {};
   uint8_t count = 0;
   for (const CongPhap& c : state.congPhap) {
-    if (c.bookHash == 0 || c.tang == 0) continue;
+    if (c.bookHash == 0 || c.tang == 0 || !congPhapMoveReady(state, c.bookHash, c.tang)) continue;
     uint8_t at = count < 4 ? count : 4;
     while (at > 0 && picked[at - 1]->tang < c.tang) {
       if (at < 4) picked[at] = picked[at - 1];

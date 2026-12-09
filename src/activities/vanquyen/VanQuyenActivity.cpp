@@ -887,7 +887,25 @@ int VanQuyenActivity::drawCongPhap(const int x, const int top, const int width) 
   const int room = width - renderer.getTextWidth(SMALL_FONT_ID, line) - 4;
   const std::string title = renderer.truncatedText(SMALL_FONT_ID, service.lastBookTitle().c_str(), std::max(0, room));
   std::snprintf(line, sizeof(line), tr(STR_VQ_CONG_PHAP), title.c_str(), tang);
-  return drawLines(SMALL_FONT_ID, x, top, width, line, 1);
+  int used = drawLines(SMALL_FONT_ID, x, top, width, line, 1);
+  // Its move rests while the linh căn is short (tông môn phase 3).
+  if (!vanquyen::congPhapMoveReady(state_, service.lastBookHash(), static_cast<uint8_t>(tang))) {
+    const vanquyen::Element element = vanquyen::elementForHash(service.lastBookHash());
+    char have[16];
+    char need[16];
+    formatNumber(state_.rootLinhKhi[static_cast<uint8_t>(element)], have, sizeof(have));
+    formatNumber(vanquyen::congPhapRootNeed(static_cast<uint8_t>(tang)), need, sizeof(need));
+    std::snprintf(line, sizeof(line), tr(STR_VQ_CP_LOCKED), vqtext::elementName(element), have, need);
+    used += 2 + drawLines(SMALL_FONT_ID, x, top + used + 2, width, line, 1, true);
+  }
+  return used;
+}
+
+bool VanQuyenActivity::lastBookLocked() const {
+  const auto& service = vanquyen::deviceVanQuyenService();
+  if (service.lastBookHash() == 0 || service.lastBookTitle().empty()) return false;
+  return !vanquyen::congPhapMoveReady(state_, service.lastBookHash(),
+                                      vanquyen::congPhapTang(state_, service.lastBookHash()));
 }
 
 // What comes next: no save yet, the peak, the trial, the breakthrough, or what it needs.
@@ -1211,7 +1229,7 @@ void VanQuyenActivity::renderDetails() {
   const int small = renderer.getLineHeight(SMALL_FONT_ID);
   const auto& service = vanquyen::deviceVanQuyenService();
   const bool hasBook = service.lastBookHash() != 0 && !service.lastBookTitle().empty();
-  const int cardH = 8 + big + 8 + (hasBook ? small + 6 : 0);
+  const int cardH = 8 + big + 8 + (hasBook ? small + 6 : 0) + (hasBook && lastBookLocked() ? small + 2 : 0);
   drawCard(renderer, x, y, width, cardH);
   const int rowMid = y + 8 + big / 2;
   const int pw = drawPill(renderer, SMALL_FONT_ID, x + 10, rowMid - pillHeight(renderer, SMALL_FONT_ID) / 2,
@@ -2041,8 +2059,14 @@ void VanQuyenActivity::renderBeasts() {
         y += SPRITE_SMALL + 4;
       }
     }
-  } else if (view_ == BeastView::CraftList || view_ == BeastView::Shop) {
-    if (artPath(renderer, view_ == BeastView::CraftList ? "lo-dan-nho1b" : "phuong-thi-nho1b", art, sizeof(art)) &&
+  } else if (view_ == BeastView::CraftList || view_ == BeastView::Shop || view_ == BeastView::SectMain ||
+             view_ == BeastView::SectLibrary) {
+    // The scene over the list: lò đan, Phường thị, the sect's gate or the Tàng Kinh Các.
+    const char* scene = view_ == BeastView::CraftList ? "lo-dan-nho1b"
+                        : view_ == BeastView::Shop    ? "phuong-thi-nho1b"
+                        : view_ == BeastView::SectMain ? "tong-mon-nho1b"
+                                                       : "tang-kinh-cac-nho1b";
+    if (artPath(renderer, scene, art, sizeof(art)) &&
         drawSprite(renderer, art, land ? x : (screenWidth - SPRITE_SMALL) / 2, y)) {
       if (land) {
         artColumn(SPRITE_SMALL);
@@ -3375,6 +3399,7 @@ void VanQuyenActivity::buildSectRows() {
                 static_cast<unsigned long>(state_.congHien));
   add(tr(STR_VQ_LIBRARY), subtitle, RowKind::Open, 0);
   rows_.back().target = BeastView::SectLibrary;
+  rows_.back().icon = "tang-kinh-cac-icon";
   std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_DONATE_SUB), static_cast<unsigned>(vanquyen::donateLeft(state_)));
   add(tr(STR_VQ_DONATE), subtitle, RowKind::Open, 0);
   rows_.back().target = BeastView::SectDonate;

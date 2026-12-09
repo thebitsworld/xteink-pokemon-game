@@ -1322,6 +1322,14 @@ uint32_t bookHash(const uint8_t* head, const size_t headSize, const uint64_t fil
 
 Element elementForHash(const uint32_t hash) { return static_cast<Element>(hash % ELEMENT_COUNT); }
 
+uint32_t congPhapRootNeed(const uint8_t tang) {
+  return tang >= 7 ? CONG_PHAP_ROOT_HIGH : tang >= 4 ? CONG_PHAP_ROOT_MID : 0;
+}
+
+bool congPhapMoveReady(const State& state, const uint32_t bookHash, const uint8_t tang) {
+  return state.rootLinhKhi[static_cast<uint8_t>(elementForHash(bookHash))] >= congPhapRootNeed(tang);
+}
+
 uint32_t crc32(uint32_t crc, const uint8_t* data, const size_t size) {
   static constexpr uint32_t TABLE[16] = {
       0x00000000, 0x1DB71064, 0x3B6E20C8, 0x26D930AC, 0x76DC4190, 0x6B6B51F4, 0x4DB26158, 0x5005713C,

@@ -1189,6 +1189,7 @@ TEST(VanQuyenCombat, MovesAreTheBestCongPhapThenQuyenCuoc) {
   s.congPhap[2] = CongPhap{33, 0, 0, 0};  // tầng 0: not a move yet
   s.congPhap[3] = CongPhap{44, 5, 0, 0};
   s.encounters[0] = Encounter{YEU_THU_FIRST + 1, 0};
+  for (uint32_t& root : s.rootLinhKhi) root = CONG_PHAP_ROOT_HIGH;  // every root enough (phase 3)
   Battle b;
   ASSERT_TRUE(startEncounter(s, 0, b));
   ASSERT_EQ(b.moveCount, 4);
@@ -2143,4 +2144,38 @@ TEST(VanQuyenBiTich, SaveV13KeepsThemAndV12StillLoads) {
   s.biTich = 0x8000;  // past the 15 bí tịch
   encodeState(s, bytes);
   EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
+}
+
+// Tông môn phase 3: a high-tầng công pháp fights only with linh căn enough.
+TEST(VanQuyenCongPhapRoot, HighTangMovesNeedTheirLinhCan) {
+  EXPECT_EQ(congPhapRootNeed(3), 0U);
+  EXPECT_EQ(congPhapRootNeed(4), CONG_PHAP_ROOT_MID);
+  EXPECT_EQ(congPhapRootNeed(6), CONG_PHAP_ROOT_MID);
+  EXPECT_EQ(congPhapRootNeed(7), CONG_PHAP_ROOT_HIGH);
+  State s = sectMember(1);
+  s.encounters[0] = Encounter{YEU_THU_FIRST + 1, 0};
+  // Three books: tầng 8, 5 and 2; the hashes give their elements.
+  uint32_t hashes[3] = {};
+  const uint8_t tangs[3] = {8, 5, 2};
+  for (uint8_t i = 0; i < 3; ++i) {
+    hashes[i] = 100U + i;
+    s.congPhap[i].bookHash = hashes[i];
+    s.congPhap[i].tang = tangs[i];
+  }
+  for (uint32_t& root : s.rootLinhKhi) root = 0;
+  Battle b;
+  ASSERT_TRUE(startEncounter(s, 0, b));
+  ASSERT_EQ(b.moveCount, 2);  // only the tầng-2 book, then Quyền cước
+  EXPECT_EQ(b.moves[0].tang, 2);
+  // The tầng-5 book's root at 2,000: it joins; the tầng-8 one still waits.
+  s.rootLinhKhi[static_cast<uint8_t>(elementForHash(hashes[1]))] = CONG_PHAP_ROOT_MID;
+  ASSERT_TRUE(startEncounter(s, 0, b));
+  ASSERT_EQ(b.moveCount, 3);
+  EXPECT_EQ(b.moves[0].tang, 5);
+  s.rootLinhKhi[static_cast<uint8_t>(elementForHash(hashes[0]))] = CONG_PHAP_ROOT_HIGH;
+  ASSERT_TRUE(startEncounter(s, 0, b));
+  ASSERT_EQ(b.moveCount, 4);
+  EXPECT_EQ(b.moves[0].tang, 8);
+  EXPECT_EQ(b.moves[3].biTich, 0);  // Quyền cước always there
+  EXPECT_EQ(b.moves[3].hasElement, false);
 }

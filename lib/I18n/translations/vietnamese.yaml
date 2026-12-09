@@ -1837,6 +1837,7 @@ STR_VQ_TRIAL: "Thiên kiếp %s: đọc %u phút mỗi ngày, %u/%u ngày liền
 STR_VQ_PAGE_DETAILS: "Tu luyện"
 STR_VQ_PAGE_CAVE: "Động phủ"
 STR_VQ_RHYTHM: "Nhịp đọc"
+STR_VQ_CP_LOCKED: "Chiêu khóa: cần linh căn %s %s/%s"
 STR_VQ_CONG_PHAP_TITLE: "Công pháp"
 STR_VQ_CONG_PHAP_MASTERED: "Công pháp đại thành (tầng 9): %u"
 STR_VQ_BREAK_TO: "Đột phá %s"

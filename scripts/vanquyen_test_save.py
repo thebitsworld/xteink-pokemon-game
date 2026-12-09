@@ -8,7 +8,7 @@ the beast just hatched a thú quý; VQ_LIVES=<n> sets the chuyển thế count; 
 (default 1), VQ_DAO_TAM=<0-100> the đạo tâm (default 50), VQ_DON_NGO=1 a đốn ngộ today; it is a v13
 save then, and VQ_SECT=<1-4> puts the cultivator in the tông môn at that rank with this week's board
 (a reading quest under way, a won one, a collect quest ready to hand in) and some quest items;
-VQ_CONG_HIEN=<n> the cống hiến to spend (default 180) and VQ_BI_TICH=<bits> the bí tịch learned (bit
+VQ_ROOTS=<k,m,t,h,th> the five linh căn, VQ_CONG_HIEN=<n> the cống hiến to spend (default 180) and VQ_BI_TICH=<bits> the bí tịch learned (bit
 element * 3 + tầng - 1, default none).
 
 Usage: VQ_LK=<linh khí> VQ_REALM=<0-9> VQ_TRIAL=<trial days> [VQ_BEASTS=1] vanquyen_test_save.py <out> <today-local-day>
@@ -24,6 +24,8 @@ today = int(sys.argv[2])
 lk = int(os.environ.get('VQ_LK', 22000))  # default: Kết Đan, on the way to Nguyên Anh
 minutes = 1250
 roots = [15200, 9100, 12300, 4900, 8500]
+if os.environ.get("VQ_ROOTS"):  # five linh căn, comma-separated (Kim, Mộc, Thủy, Hỏa, Thổ)
+    roots = [int(v) for v in os.environ["VQ_ROOTS"].split(",")]
 finished = [11, 22, 33] + [0] * 13
 books, realm, nxt = 3, int(os.environ.get('VQ_REALM', 2)), 3
 day, minutes_today = today, 18

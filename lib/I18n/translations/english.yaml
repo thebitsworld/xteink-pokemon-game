@@ -1798,6 +1798,7 @@ STR_VQ_TRIAL: "Tribulation for %s: %u min a day, %u/%u days in a row (today %u m
 STR_VQ_PAGE_DETAILS: "Training"
 STR_VQ_PAGE_CAVE: "Cave"
 STR_VQ_RHYTHM: "Reading rhythm"
+STR_VQ_CP_LOCKED: "Move locked: needs %s root %s/%s"
 STR_VQ_CONG_PHAP_TITLE: "Manual"
 STR_VQ_CONG_PHAP_MASTERED: "Manuals mastered (layer 9): %u"
 STR_VQ_BREAK_TO: "Into %s"

@@ -441,6 +441,13 @@ uint8_t noteBookMinutes(State& state, uint32_t bookHash, uint16_t minutes);
 bool bookKnown(const State& state, uint32_t bookHash);
 // Tầng of a book's công pháp (0 when not remembered).
 uint8_t congPhapTang(const State& state, uint32_t bookHash);
+// Tông môn phase 3: a công pháp's move fights only while the linh căn of its
+// book's element reaches the need of its tầng (none for tầng 1-3, 2,000 for
+// 4-6, 8,000 for 7-9). The linh khí itself is never taken back.
+constexpr uint32_t CONG_PHAP_ROOT_MID = 2000;
+constexpr uint32_t CONG_PHAP_ROOT_HIGH = 8000;
+uint32_t congPhapRootNeed(uint8_t tang);
+bool congPhapMoveReady(const State& state, uint32_t bookHash, uint8_t tang);
 
 // --- Spirit beasts (phase 3) ---
 
