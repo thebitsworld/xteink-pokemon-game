@@ -12,6 +12,9 @@ updated there on 2026-12-08. Only the text around the prompts is translated; **e
 kept exactly as it was pasted into ChatGPT**. The style rules and the pipeline are in
 [vanquyen-art.md](vanquyen-art.md).
 
+Pictures still to draw (the tâm ma, the lò đan tiers, small yêu vương icons, and drafts for the
+approved ideas) are in [vanquyen-art-todo.md](vanquyen-art-todo.md).
+
 Every picture below is drawn and in inkdex (2026-12-09). The prompts stay here to redraw one when
 needed. **All paths on this page are in the inkdex repo** (`assets/game/ref/phong-cach-01.webp`,
 `assets/game/src/`, `assets/game/src/manifest.json`, `assets/game/CREDITS.md`,

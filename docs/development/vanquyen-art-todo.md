@@ -1,0 +1,313 @@
+---
+title: Vạn Quyển art to draw
+parent: Development
+nav_order: 34
+---
+
+# Vạn Quyển: ảnh cần vẽ thêm (2026-12-09)
+
+Rà soát sau giao diện mới, lò đan, đốn ngộ, đạo tâm và tâm ma. Mọi ảnh code đang gọi đều đã có trong
+gói ảnh (đối chiếu tên file với `~/vq-art/vanquyen`); danh sách dưới đây là **chỗ còn trống** hoặc
+**đang dùng tạm ảnh khác**.
+
+Cách dùng giống [vanquyen-art-prompts.md](vanquyen-art-prompts.md) ("How to use" và "After
+drawing"): **mỗi prompt một chat mới**, đính kèm ảnh phong cách inkdex `assets/game/ref/phong-cach-01.webp`,
+dán nguyên khối prompt, lưu ảnh đúng tên file ghi trên khối vào inkdex `assets/game/src/`, thêm vào
+`manifest.json` (`sheet` với `names` như dòng "Tách thành", hoặc `sprite` cho ảnh vuông), chạy
+`python tools/game_img.py all` trong inkdex rồi `scripts/generate_vanquyen_art.py` ở repo này.
+
+Khác với các ảnh cũ: **ảnh mới chưa có chỗ trong code**. Khi ảnh về, cần thêm tên vào
+`scripts/generate_vanquyen_art.py` (danh sách `ICONS` / `SCENES`) và cho màn hình gọi ảnh (ghi ở
+dòng "Code cần làm" của từng mục).
+
+Nếu ChatGPT vẽ sai: dùng các câu sửa trong "If ChatGPT gets it wrong" của file prompt cũ (giãn
+khoảng cách giữa các icon, bỏ bóng và nền, chuyển hẳn sang ảnh xám).
+
+---
+
+## Phần 1: cho những gì đã có trong game
+
+### 1. Tâm ma · lưu `tam-ma.webp`
+
+**Ở đâu:** trận tâm ma kiếp (trước Nguyên Anh, Hợp Thể, Phi Thăng). Hiện trận này không có hình,
+chỉ có thẻ chữ.
+**Kiểu:** vuông, như lôi kiếp; quay mặt sang phải.
+**Code cần làm:** thêm `tam-ma` vào `SCENES` (1-bit 128 px, `tam-ma-nho1b`), và
+`renderBattle` gọi `tam-ma-nho1b` khi `BattleKind::TamMa` (cạnh chỗ gọi `loi-kiep-nho1b`).
+
+Nên đính kèm thêm ảnh nền Động phủ có đạo hữu (`dong-phu`) để tâm ma giống chính nhân vật.
+
+```
+detailed grayscale pixel art, modern 16-bit style, monochrome, no color,
+dramatic lighting, high contrast subject against a light background, clean 1-2 px dark
+outlines, no text, no logo, no signature, no watermark.
+
+A heart demon (inner demon) of a young cultivator: a dark mirror image of the
+cultivator in the second attached picture, the same long black hair in a topknot
+with a hairpin and the same layered hanfu robes, but its body made of swirling
+black smoke that frays into wisps at the hem and sleeves, hollow glowing white
+eyes, a cold faint smile, one hand raised in a sword-finger gesture, a thin
+broken halo of dark mist behind its head, standing in a fighting stance, full
+body, side view facing right, taking about two thirds of the frame with a wide
+band of empty white around it, a clear readable silhouette, eerie but not
+gory, no blood.
+
+Plain pure white background, no ground, no shadow, no scenery, centered,
+character sprite. The face and eyes drawn with bold dark lines so they stay
+readable when shrunk to 128 px. Square image, 1024x1024. Match the style of the
+first attached reference image.
+```
+
+### 2. Ba cấp lò đan · lưu `vatpham-lo-dan-cap.webp`
+
+**Ở đâu:** hàng Luyện đan (Bảo khố) và các hàng bán lò ở Phường thị. Hiện cả ba lò dùng chung icon
+`lo-dan`.
+**Tách thành:** `lo-dan-tho-thiet`, `lo-dan-thanh-dong`, `lo-dan-tu-kim`.
+**Code cần làm:** thêm ba tên vào `ICONS` (48 px); hàng Luyện đan dùng icon của lò đang có, hàng
+Phường thị dùng icon của lò đang bán.
+
+```
+detailed grayscale pixel art, modern 16-bit style, monochrome, no color,
+soft diffused light, clean 2 px dark outlines, no text, no logo, no signature,
+no watermark.
+
+An item sheet of three separate game icons for a chinese cultivation game,
+arranged in a single row from left to right, each icon the same size, simple
+bold shapes that stay readable when shrunk to 48 px, slight 3/4 view. The
+icons must NOT touch or overlap: leave wide empty white space between them.
+
+Three chinese alchemy furnaces (dan lu), from humble to precious, each clearly
+different in shape, in this order:
+1. Tho Thiet Lo: a small rough cast-iron pot on three stubby legs, dented and
+   plain, a simple flat lid, a thin wisp of smoke.
+2. Thanh Dong Lo: a round bronze cauldron on three legs with two ring handles
+   and a domed lid with a small finial, cloud patterns on its belly, a little
+   fire glowing underneath.
+3. Tu Kim Lo: a tall elegant tripod furnace of violet gold, a tiered pagoda-like
+   lid, dragon-head handles, glowing inlaid gems, bright flames and rising
+   spirit vapour.
+
+Plain pure white background, no ground, no shadow, no scenery, no labels, no
+numbers, no letters. Wide landscape 3:2 image, 1536x1024. Match the style of
+the attached reference image.
+```
+
+### 3. Năm yêu vương cỡ icon · lưu `yeuvuong-icon.webp`
+
+**Ở đâu:** năm hàng bí cảnh trên trang Bí cảnh. Bản thiết kế đã duyệt có chân dung yêu vương ở
+đây, nhưng ảnh yêu vương 1-bit thu nhỏ còn 64 px thành mảng đen, nên hiện dùng tạm icon ngũ hành.
+Ảnh này vẽ riêng cho cỡ nhỏ: chỉ phần đầu, nét to.
+**Tách thành:** `yeuvuong-kim-giac-yeu-vuong`, `yeuvuong-thien-nien-thu-yeu`,
+`yeuvuong-cuu-dau-thuy-xa`, `yeuvuong-viem-ma-bang`, `yeuvuong-hoang-tuyen-cu-hat`.
+**Code cần làm:** thêm năm tên vào `ICONS` (48 px, thành `yeuvuong-<tên>-icon`); `buildBiCanhRows`
+dùng icon này thay `he-<hệ>` khi có file.
+
+```
+detailed grayscale pixel art, modern 16-bit style, monochrome, no color,
+soft diffused light, clean 2 px dark outlines, no text, no logo, no signature,
+no watermark.
+
+An item sheet of five separate game icons for a chinese cultivation game,
+arranged in a single row from left to right, each icon the same size, simple
+bold shapes that stay readable when shrunk to 48 px. The icons must NOT touch
+or overlap: leave wide empty white space between them.
+
+Five boss monster head portraits, head and shoulders only, facing right, big
+bold features and few details so each stays recognisable when tiny, in this
+order:
+1. A demon wolf king with one huge curved golden horn on its brow and bristling
+   iron-needle fur, bared sword-like fangs.
+2. An ancient tree demon, a twisted face in its bark, glowing eyes, a crown of
+   branches with hanging vines.
+3. A water serpent demon with several fanged heads fanning out on long necks,
+   fins on each head.
+4. A fire roc demon bird head with a hooked beak and a crest of burning
+   feathers.
+5. A giant scorpion demon face with stone carapace, huge pincers raised beside
+   it.
+
+Plain pure white background, no ground, no shadow, no scenery, no labels, no
+numbers, no letters. Wide landscape 3:2 image, 1536x1024. Match the style of
+the attached reference image.
+```
+
+---
+
+## Phần 2: cho các ý đã duyệt nhưng chưa làm (dự kiến)
+
+Các ý 5-10 trong [vanquyen-ideas.md](vanquyen-ideas.md) chưa có đề xuất chi tiết, nên tên, số lượng
+và chỗ đặt ảnh có thể đổi. **Chỉ nên vẽ phần này sau khi đề xuất chi tiết của ý đó được duyệt**; vẽ
+trước thì có thể phải vẽ lại. Ảnh cảnh vuông dùng như lò đan và Phường thị (1-bit 128 px trên đầu
+danh sách).
+
+### 4. Tông môn · lưu `tong-mon.webp` (ý 5)
+
+```
+detailed grayscale pixel art, modern 16-bit style, monochrome, no color,
+soft diffused light, high contrast subject against a light background, clean 1-2 px dark
+outlines, no text, no logo, no signature, no watermark.
+
+A chinese cultivation sect gate on a mountain: a grand stone paifang archway
+with curved tiled roofs, a blank plaque (no writing), long stone stairs leading
+up to temple halls on misty peaks behind it, two small lanterns, no people,
+front view, centered.
+
+Plain pure white background, no ground, no shadow, no scenery beyond the gate
+and its peaks, centered, character sprite. Square image, 1024x1024. Match the
+style of the attached reference image.
+```
+
+### 5. Tàng Kinh Các · lưu `tang-kinh-cac.webp` (ý 5)
+
+```
+detailed grayscale pixel art, modern 16-bit style, monochrome, no color,
+soft diffused light, high contrast subject against a light background, clean 1-2 px dark
+outlines, no text, no logo, no signature, no watermark.
+
+A chinese sect scripture library pavilion: a three-storey wooden tower with
+curved roofs, its open front showing shelves stacked with bamboo scrolls and
+thread-bound books, a few glowing scrolls floating in the air, a blank plaque
+(no writing), no people, front view, centered.
+
+Plain pure white background, no ground, no shadow, no scenery, centered,
+character sprite. Square image, 1024x1024. Match the style of the attached
+reference image.
+```
+
+### 6. Bí tịch · lưu `vatpham-bi-tich.webp` (ý 5)
+
+**Tách thành:** `bi-tich-kim`, `-moc`, `-thuy`, `-hoa`, `-tho` (một cuốn mỗi hệ, khớp với điều kiện
+linh căn theo hệ).
+
+```
+detailed grayscale pixel art, modern 16-bit style, monochrome, no color,
+soft diffused light, clean 2 px dark outlines, no text, no logo, no signature,
+no watermark.
+
+An item sheet of five separate game icons for a chinese cultivation game,
+arranged in a single row from left to right, each icon the same size, simple
+bold shapes that stay readable when shrunk to 48 px, slight 3/4 view. The
+icons must NOT touch or overlap: leave wide empty white space between them.
+
+Five secret technique manuals, each a closed thread-bound book with a blank
+cover label (no writing), each wrapped in its own element, in this order:
+1. Metal: a book with a sword lying across it and a coin clasp.
+2. Wood: a book bound with a living vine and two leaves.
+3. Water: a book with a wave curling around it and a droplet charm.
+4. Fire: a book with flames licking its edges and an ember seal.
+5. Earth: a book resting on a flat stone with a small mountain-shaped clasp.
+
+Plain pure white background, no ground, no shadow, no scenery, no labels, no
+numbers, no letters. Wide landscape 3:2 image, 1536x1024. Match the style of
+the attached reference image.
+```
+
+### 7. Vật phẩm nhiệm vụ theo phẩm · lưu `vatpham-nhiem-vu.webp` (ý 5)
+
+Ví dụ ba loại, mỗi loại ba phẩm (thường, quý, hiếm). Loại và số phẩm chờ đề xuất chi tiết.
+**Tách thành (ví dụ):** `khoang-thach-1`, `khoang-thach-2`, `khoang-thach-3`, `yeu-cot-1`,
+`yeu-cot-2`, `yeu-cot-3`, `linh-moc-1`, `linh-moc-2`, `linh-moc-3`.
+
+```
+detailed grayscale pixel art, modern 16-bit style, monochrome, no color,
+soft diffused light, clean 2 px dark outlines, no text, no logo, no signature,
+no watermark.
+
+An item sheet of nine separate game icons for a chinese cultivation game,
+arranged in a single row from left to right, each icon the same size, simple
+bold shapes that stay readable when shrunk to 48 px, slight 3/4 view. The
+icons must NOT touch or overlap: leave wide empty white space between them.
+
+Three crafting materials, each in three grades from plain to precious (the
+higher the grade, the larger, more ornate and more radiant), in this order:
+1-3. Spirit ore: a rough grey rock chunk; a rock with veins of shining crystal;
+     a perfect faceted crystal ore glowing with light.
+4-6. Demon bone: a plain small bone; a large carved horn-like bone; a glowing
+     dragon-like bone with rune-like swirl patterns (no letters).
+7-9. Spirit wood: a short plain branch; a polished branch with a few leaves; a
+     radiant golden-grained log with a sprouting jade leaf.
+
+Plain pure white background, no ground, no shadow, no scenery, no labels, no
+numbers, no letters. Wide landscape 3:2 image, 1536x1024. Match the style of
+the attached reference image.
+```
+
+### 8. Trấn Yêu Tháp · lưu `tran-yeu-thap.webp` (ý 6)
+
+```
+detailed grayscale pixel art, modern 16-bit style, monochrome, no color,
+dramatic lighting, high contrast subject against a light background, clean 1-2 px dark
+outlines, no text, no logo, no signature, no watermark.
+
+A demon-sealing pagoda: a tall many-storied stone pagoda with curved eaves on
+every floor, heavy chains wrapped around it, small glowing talismans (blank, no
+writing) on its doors, dark demonic mist leaking from the windows, storm clouds
+around its spire, no people, front view, centered.
+
+Plain pure white background, no ground, no shadow, no scenery, centered,
+character sprite. Square image, 1024x1024. Match the style of the attached
+reference image.
+```
+
+### 9. Đệ tử · lưu `de-tu.webp` (ý 7)
+
+```
+detailed grayscale pixel art, modern 16-bit style, monochrome, no color,
+soft diffused light, high contrast subject against a light background, clean 1-2 px dark
+outlines, no text, no logo, no signature, no watermark.
+
+A young sect disciple of a chinese cultivation sect: a teenage apprentice in
+simple layered robes with a sash, hair in a small bun, holding a bamboo scroll
+under one arm and bowing slightly with hands clasped in salute, eager and
+respectful, full body, side view facing right.
+
+Plain pure white background, no ground, no shadow, no scenery, centered,
+character sprite. Square image, 1024x1024. Match the style of the attached
+reference image.
+```
+
+### 10. Linh điền · lưu `linh-dien.webp` (ý 8)
+
+```
+detailed grayscale pixel art, modern 16-bit style, monochrome, no color,
+soft diffused light, high contrast subject against a light background, clean 1-2 px dark
+outlines, no text, no logo, no signature, no watermark.
+
+A small spirit herb garden: a terraced plot with neat rows of glowing spirit
+herbs (a lingzhi mushroom, an icy lotus, a ginseng plant, a flame fruit bush, a
+sword-leaf herb), a little stone spring channel watering it, a wooden fence and
+a bamboo watering ladle, no people, slight top-down 3/4 view, centered.
+
+Plain pure white background, no ground beyond the plot, no shadow, no scenery,
+centered, character sprite. Square image, 1024x1024. Match the style of the
+attached reference image.
+```
+
+### 11. Trận pháp · lưu `vatpham-tran-phap.webp` (ý 9)
+
+Ví dụ hai trận đã nêu trong ý tưởng; danh sách trận chờ đề xuất chi tiết.
+**Tách thành (ví dụ):** `tran-tu-linh`, `tran-ho-son`.
+
+```
+detailed grayscale pixel art, modern 16-bit style, monochrome, no color,
+soft diffused light, clean 2 px dark outlines, no text, no logo, no signature,
+no watermark.
+
+An item sheet of two separate game icons for a chinese cultivation game,
+arranged in a single row from left to right, each icon the same size, simple
+bold shapes that stay readable when shrunk to 48 px, seen from slightly above.
+The icons must NOT touch or overlap: leave wide empty white space between them.
+
+Two magic formation arrays, each a glowing circle of concentric rings with
+abstract swirl runes (no letters, no characters), in this order:
+1. Spirit gathering array: rings with energy streams spiralling inward to a
+   bright core, small spirit crystals at four points of the circle.
+2. Mountain guarding array: a hexagonal ring with a translucent dome shield
+   rising over it, small mountain-peak marks around the edge.
+
+Plain pure white background, no ground, no shadow, no scenery, no labels, no
+numbers, no letters. Wide landscape 3:2 image, 1536x1024. Match the style of
+the attached reference image.
+```
+
+Ý 10 (tiết khí và lễ Tết) chưa cần ảnh riêng: dùng chữ trên thẻ Tu luyện như rằm và mùng một.
