@@ -570,7 +570,7 @@ The proposal, the owner's decisions and the measurements are in
   - Thổ 2 Bàn Thạch Công: thể lực max +30; Thổ 3 Súc Địa Thuật: a step is free 25% of the time.
 - **Linh căn rule for công pháp (phase 3):** `loadMoves` skips a công pháp unless
   `congPhapMoveReady` (rootLinhKhi of the book's element ≥ `congPhapRootNeed(tang)`: 0 for tầng
-  1-3, 2,000 for 4-6, 8,000 for 7-9), so the four slots go to the best ready books; Quyền cước
+  1-3, 1,500 for 4-6, 6,000 for 7-9; the proposal's 2,000/8,000 cut income too much), so the four slots go to the best ready books; Quyền cước
   always stays. The owner chose locking outright (not a lowered tầng). The Động phủ shows
   STR_VQ_CP_LOCKED under the last book when its move is locked. No save change.
 

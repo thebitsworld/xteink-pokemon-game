@@ -221,8 +221,8 @@ Từ Trúc Cơ, trang **Tông môn** mở ra. Gia nhập **Vạn Quyển Tông**
 Chiến đấu theo lượt. Mỗi lượt đạo hữu chọn một chiêu, rồi một lệnh cho linh thú:
 
 - **Chiêu** lấy từ các công pháp tầng cao nhất, mang tên sách và hệ của nó, cùng một đòn
-  Quyền cước. Công pháp tầng 4-6 chỉ ra chiêu khi linh căn của hệ đạt 2.000, tầng 7-9 khi đạt
-  8.000; trước đó công pháp tầng thấp hơn thế chỗ, và Động phủ ghi "Chiêu khóa" kèm linh căn còn
+  Quyền cước. Công pháp tầng 4-6 chỉ ra chiêu khi linh căn của hệ đạt 1.500, tầng 7-9 khi đạt
+  6.000; trước đó công pháp tầng thấp hơn thế chỗ, và Động phủ ghi "Chiêu khóa" kèm linh căn còn
   thiếu. Ngũ hành có tác dụng: hệ khắc thì mạnh, bị khắc thì yếu.
 - **Lệnh**: **Hộ thể**, linh thú đỡ đòn cho đạo hữu; **Trợ công**, linh thú đánh theo;
   **Hợp kích**, đòn liên thủ khi hệ của chiêu hợp với linh thú; **Thu phục**, thử khế ước một

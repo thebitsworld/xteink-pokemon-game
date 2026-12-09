@@ -242,7 +242,7 @@ your beast:
 
 - **Moves** come from your best manuals, named after their book and element, plus a plain
   strike. A manual of layer 4-6 fights only once your spirit root of its element reaches
-  2,000, and one of layer 7-9 at 8,000; until then a lower manual takes its place and the
+  1,500, and one of layer 7-9 at 6,000; until then a lower manual takes its place and the
   cave shows "Move locked" with what the root still needs. Elements matter: some beat others and some are weak against them.
 - **Commands**: **Guard**, the beast shields you; **Assist**, it attacks too; **Combo**, a
   joint attack when the move's element suits the beast; **Tame**, try to take a weakened

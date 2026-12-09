@@ -20,7 +20,7 @@
 ### Changed
 
 - **Vạn Quyển: công pháp need their linh căn.** A công pháp of tầng 4-6 fights only while the linh căn of its
-  book's element reaches 2,000, and one of tầng 7-9 at 8,000; until then the move stays out of the list (a lower
+  book's element reaches 1,500, and one of tầng 7-9 at 6,000; until then the move stays out of the list (a lower
   book takes its place) and the Động phủ shows "Chiêu khóa" with what the root still needs. Tầng 1-3 and Quyền cước
   need nothing; linh khí already gained is never taken back.
 

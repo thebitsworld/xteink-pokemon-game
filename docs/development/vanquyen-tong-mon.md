@@ -137,7 +137,8 @@ Màn hình hiện bí tịch đang tắt (mờ) kèm linh căn còn thiếu.
 Đã ghi trong ý 5; đổi luật hiện có nên làm ở **đợt riêng, sau cùng**:
 
 - Chiêu trong trận lấy từ công pháp chỉ dùng khi linh căn của hệ đạt mức. Mức tăng theo tầng công
-  pháp: tầng 1-3 không cần, tầng 4-6 cần 2.000, tầng 7-9 cần 8.000.
+  pháp: tầng 1-3 không cần, tầng 4-6 cần 2.000, tầng 7-9 cần 8.000 (đã hạ còn 1.500 và 6.000, xem
+  mục 11).
 - Linh khí đã nhận không bị thu hồi. Luôn có chiêu cơ bản không cần linh căn.
 
 ## 7. Làm theo đợt
@@ -239,13 +240,13 @@ khi đủ cống hiến, tầng thấp trước, hệ có linh căn mạnh nhấ
 | Mức linh căn (tầng 4-6 / 7-9) | 30 phút: thu/ngày, dư | 60 phút | 120 phút |
 |---|---|---|---|
 | Chưa có luật | 159, 11.500 | 113, 3.700 | 82, 1.700 |
-| **2.000 / 8.000 (đang dùng)** | **70, 3.600** | **83, 2.700** | **62, 1.400** |
-| 1.500 / 6.000 | 93, 4.800 | 118, 4.400 | 80, 1.700 |
+| 2.000 / 8.000 (đề xuất) | 70, 3.600 | 83, 2.700 | 62, 1.400 |
+| **1.500 / 6.000 (đang dùng)** | **93, 4.800** | **118, 4.400** | **80, 1.700** |
 | 1.000 / 4.000 | như chưa có luật (không khóa lần nào) | | |
 
 - Mức 2.000/8.000 của đề xuất làm thu nhập giảm mạnh: người đọc 30 phút còn 44%, 60 phút 73%, 120
   phút 76%. Người chơi đọc sách nhiều hệ nên linh căn từng hệ lên chậm, và chiêu tầng cao bị khóa lâu
   hơn; thua trận nhiều hơn nên ít linh thạch hơn. Thời gian một kiếp gần như không đổi (166 → 170 ngày
   với 30 phút, 47 → 53 với 120 phút).
-- Đây là chỗ cần chủ sở hữu quyết: giữ 2.000/8.000 (luật gắt, khuyến khích đọc tập trung một hệ) hay
-  hạ xuống 1.500/6.000 (ít ảnh hưởng hơn). Đổi chỉ cần sửa hai hằng `CONG_PHAP_ROOT_MID/HIGH`.
+- **Chủ sở hữu chọn (2026-12-10): hạ xuống 1.500/6.000.** Người đọc 60 và 120 phút gần như không bị
+  ảnh hưởng; người đọc 30 phút vẫn giảm khoảng 40% thu nhập (linh căn từng hệ lên chậm nhất).
