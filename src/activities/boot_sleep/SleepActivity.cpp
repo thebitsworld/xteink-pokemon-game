@@ -47,7 +47,6 @@
 #include <cstdio>
 
 #include "FeatureToggles.h"
-#include "vanquyen/VanQuyenArtTone.h"
 #include "vanquyen/VanQuyenNames.h"
 #include "vanquyen/VanQuyenService.h"
 #endif
@@ -953,7 +952,7 @@ bool SleepActivity::renderVanQuyenSleepScreen() const {
   if (vanquyen::deviceVanQuyenService().load(state) == vanquyen::LoadStatus::Error) return false;
   FsFile file;
   if (!Storage.openFileForRead("SLP", path, file)) return false;
-  Bitmap bitmap(file, true, vanquyen::artToneProfile(renderer));
+  Bitmap bitmap(file, true, imageToneProfile(renderer.supportsAbsoluteGrayscale()));
   if (bitmap.parseHeaders() != BmpReaderError::Ok) {
     file.close();
     return false;
@@ -992,7 +991,7 @@ bool SleepActivity::renderVanQuyenSleepScreen() const {
   }
   FsFile beastFile;
   const bool hasBeast = beastPath[0] != 0 && Storage.openFileForRead("SLP", beastPath, beastFile);
-  Bitmap beastBitmap(beastFile, true, vanquyen::artToneProfile(renderer));
+  Bitmap beastBitmap(beastFile, true, imageToneProfile(renderer.supportsAbsoluteGrayscale()));
   const bool beastOk = hasBeast && beastBitmap.parseHeaders() == BmpReaderError::Ok;
   // On a framed white card, or it is lost in the art. White is a set bit in
   // the B/W and absolute gray planes and a clear one in the plain gray planes;

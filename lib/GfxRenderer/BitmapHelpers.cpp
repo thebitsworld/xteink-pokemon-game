@@ -53,8 +53,9 @@ int adjustPixel(int gray) {
   return gray;
 }
 // Simple quantization without dithering - divide into 4 levels
-// The thresholds are fine-tuned to the X4 display
+// The thresholds are fine-tuned to the X4 display (even steps where its mid grays are, ImageToneProfile.h)
 uint8_t quantizeSimple(int gray) {
+  if (IMAGE_TONES_EVEN) return evenTonePalette.quantize(gray);
   if (gray < 45) {
     return 0;
   } else if (gray < 70) {

@@ -137,7 +137,7 @@ inline constexpr ImageTonePalette evenTonePalette{{43, 128, 213}, {0, 85, 170, 2
 constexpr const ImageTonePalette& paletteFor(ImageToneProfile profile) {
   switch (profile) {
     case ImageToneProfile::Legacy:
-      return legacyTonePalette;
+      return IMAGE_TONES_EVEN ? evenTonePalette : legacyTonePalette;
     case ImageToneProfile::Even:
     case ImageToneProfile::PiccoCover:
       return evenTonePalette;

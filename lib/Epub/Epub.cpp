@@ -7,6 +7,7 @@
 #include <GifLimitedWriter.h>
 #include <GifToBmpConverter.h>
 #include <HalStorage.h>
+#include <ImageToneProfile.h>
 #include <JpegToBmpConverter.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -240,11 +241,12 @@ void releaseReaderSdFontCachesBeforeCoverDecode(const GfxRenderer* renderer, con
 }
 
 std::string getThumbBmpPathForDimensions(const std::string& cachePath, int width, int height) {
-  return cachePath + "/thumb_" + std::to_string(width) + "x" + std::to_string(height) + "_v2.bmp";
+  return cachePath + "/thumb_" + std::to_string(width) + "x" + std::to_string(height) + IMAGE_TONE_CACHE_TAG + "_v2.bmp";
 }
 
 std::string getAdaptiveThumbBmpPathForDimensions(const std::string& cachePath, int width, int height) {
-  return cachePath + "/thumb_" + std::to_string(width) + "x" + std::to_string(height) + "_fit_v2.bmp";
+  return cachePath + "/thumb_" + std::to_string(width) + "x" + std::to_string(height) + IMAGE_TONE_CACHE_TAG +
+         "_fit_v2.bmp";
 }
 
 std::string legacyCachePathForFilePath(const std::string& filepath, const std::string& cacheDir) {
@@ -1392,7 +1394,9 @@ bool Epub::generateCoverBmp(bool cropped, const GfxRenderer* renderer, const int
   return false;
 }
 
-std::string Epub::getThumbBmpPath() const { return cachePath + "/thumb_[WIDTH]x[HEIGHT]_v2.bmp"; }
+std::string Epub::getThumbBmpPath() const {
+  return cachePath + "/thumb_[WIDTH]x[HEIGHT]" + IMAGE_TONE_CACHE_TAG + "_v2.bmp";
+}
 std::string Epub::getThumbBmpPath(int height) const { return getThumbBmpPath(0, height); }
 std::string Epub::getThumbBmpPath(int width, int height) const {
   normalizeThumbDimensions(width, height);

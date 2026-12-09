@@ -20,7 +20,6 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "vanquyen/VanQuyenNames.h"
-#include "vanquyen/VanQuyenArtTone.h"
 #include "vanquyen/VanQuyenService.h"
 
 namespace {
@@ -152,7 +151,7 @@ bool drawArt(GfxRenderer& renderer, const char* path, const int top, const int m
              const int artLeft = -1) {
   FsFile file;
   if (!Storage.openFileForRead("VQART", path, file)) return false;
-  Bitmap bitmap(file, true, vanquyen::artToneProfile(renderer));
+  Bitmap bitmap(file, true, imageToneProfile(renderer.supportsAbsoluteGrayscale()));
   bool ok = bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.getHeight() > 0;
   if (ok) {
     const int screenWidth = renderer.getScreenWidth();
@@ -175,7 +174,7 @@ bool drawArt(GfxRenderer& renderer, const char* path, const int top, const int m
 bool drawSprite(GfxRenderer& renderer, const char* path, const int left, const int top, const int maxSize = 0) {
   FsFile file;
   if (!Storage.openFileForRead("VQART", path, file)) return false;
-  Bitmap bitmap(file, true, vanquyen::artToneProfile(renderer));
+  Bitmap bitmap(file, true, imageToneProfile(renderer.supportsAbsoluteGrayscale()));
   bool ok = bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.getHeight() > 0;
   if (ok) {
     ok = renderer.drawBitmap(bitmap, left, top, maxSize, maxSize);
