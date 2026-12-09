@@ -120,7 +120,19 @@ mang quà về.
 
 Trồng thảo dược trong động phủ, cây lớn theo số phút đọc. Giảm may rủi khi hái thảo dược.
 
-- Trạng thái: Duyệt (2026-12-09)
+**Liên kết với tiết khí** (chủ sở hữu, 2026-12-09, theo đề xuất):
+
+- Mỗi tiết khí thuộc một hệ (xem ý 10). Mùa **sinh** cho hệ của cây: cây lớn nhanh hơn, thu hoạch
+  nhiều hơn; mùa **cùng hệ**: thưởng nhỏ; mùa **khắc** hệ của cây: thời tiết bất lợi (hạn hán, sương
+  giá, gió heo may... đặt tên theo mùa).
+- Thời tiết bất lợi làm cây **héo** (thu hoạch còn một nửa), không chết ngay. Cây chỉ **chết** khi đã
+  héo mà bị bỏ mặc qua cả tiết khí (~15 ngày), để không phạt người ít mở game.
+- **Cách phòng:** Hộ Sơn Trận (ý 9) che linh điền; Huyền Quy (nghề thủ phủ) giữ một ô; ngày bất lợi
+  mà đọc sách cùng hệ với cây thì cây không héo (việc đọc vẫn là trung tâm).
+- Dùng tiết khí tính theo lịch (chạy không cần mạng), không dùng dự báo thời tiết thật.
+- Con số (tốc độ lớn, sản lượng, tỉ lệ héo) chốt trong đề xuất chi tiết.
+
+- Trạng thái: Duyệt (2026-12-09), chi tiết ở trên
 
 ### 9. Trận pháp
 
@@ -133,7 +145,12 @@ cấp bằng linh thạch, thêm chỗ tiêu linh thạch ngoài lò đan.
 
 Ngoài mùng một và rằm: 24 tiết khí (mỗi tiết khí tăng một hệ) và sự kiện Tết, Trung thu.
 
-- Trạng thái: Duyệt (2026-12-09)
+**Hệ của mùa** (chủ sở hữu, 2026-12-09, theo đề xuất): Xuân (Lập xuân → Cốc vũ) Mộc, Hạ (Lập hạ →
+Đại thử) Hỏa, Thu (Lập thu → Sương giáng) Kim, Đông (Lập đông → Đại hàn) Thủy, khoảng 18 ngày cuối
+mỗi mùa (tứ quý) Thổ. Hệ của mùa vừa tăng linh khí khi đọc sách hệ đó, vừa quyết thời tiết của linh
+điền (ý 8).
+
+- Trạng thái: Duyệt (2026-12-09), chi tiết ở trên
 
 ### 11. Danh hiệu và thành tựu
 
