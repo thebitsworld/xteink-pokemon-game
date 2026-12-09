@@ -121,9 +121,10 @@ Applications row still launches the game (`launchApp`).
 10. **Phase 5, X3 and Metalio Plus:** the game is on in `pokemon-x3` (95.1% flash, 2026-12-09, after
     the earlier flash work) and `pokemon-metalio-plus` (93.1% of its slot). Both build; neither tried on
     a reader. The X3 updates only from the SD card: try the same build on the X4 Pro first. The art
-    script writes 528-pixel files for the X3 and 684-pixel ones for the Metalio Plus (its own
-    backgrounds from inkdex's 4-bit art, the X4 Pro's beasts and icons); the Metalio Plus simulator
-    shows every screen in both orientations (2026-12-09).
+    script writes 528-pixel files for the X3 and 684-pixel ones for the Metalio Plus; the Metalio Plus
+    simulator shows every screen in both orientations (2026-12-09). The Plus shows images at 16 levels
+    (metalio-e-ink4-plus.md, "Images at 16 levels"), so its backgrounds and the beasts' 2-bit files are
+    4-bit BMPs from inkdex's 4-bit Metalio art; its 1-bit files and icons are the X4 Pro's.
 
 ### Small things noticed
 
