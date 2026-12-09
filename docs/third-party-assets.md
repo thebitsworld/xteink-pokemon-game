@@ -133,8 +133,8 @@ rendered Pokémon content.
 
 ## Vạn Quyển art
 
-The art of the Vạn Quyển cultivation game (backgrounds, the cultivator, spirit beasts, yêu thú,
-yêu vương, eggs, items and icons) was made by the repository owner with ChatGPT image generation
+The art of the Vạn Quyển cultivation game (backgrounds, the cultivator, spirit beasts, wild beasts,
+beast kings, eggs, items and icons) was made by the repository owner with ChatGPT image generation
 between 2026-12-07 and 2026-12-09. OpenAI's terms let the user use generated images, commercial use
 included. The sources and a per-file credit list are in the owner's inkdex repository
 (`assets/game/CREDITS.md`); a temporary SVG set made by Claude there is not shipped.

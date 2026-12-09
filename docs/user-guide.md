@@ -598,7 +598,7 @@ The sleep screen is what the display shows while the device sleeps. To change it
 | **Reading Stats**  | Recent reading stats. Falls back to **Book card** while tracking is off for the device or recent book. Hidden while **Track Reading Stats** is off.    |
 | **Book card**      | The current book's cover, title, author and progress.                                                                                                  |
 | **Book card + stats** | The book card with your total reading time and reading streak.                                                                                      |
-| **Vạn Quyển**      | Your [Vạn Quyển](./vanquyen-game.md) cultivator asleep, with realm, linh khí and guardian beast. Needs the Vạn Quyển art on the SD card; falls back to **Dark** otherwise. |
+| **Vạn Quyển**      | Your [Vạn Quyển](./vanquyen-game.md) cultivator asleep, with realm, qi and guardian beast. Needs the Vạn Quyển art on the SD card; falls back to **Dark** otherwise. |
 | **Quick Resume**   | Keeps the current screen visible while the reader sleeps.                                                                                              |
 
 #### Cover settings

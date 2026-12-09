@@ -10,12 +10,14 @@ nav_order: 1.25
 Vạn Quyển ("ten thousand books") is a cultivation game, in the spirit of Chinese and
 Vietnamese *tu tiên* stories, built into this firmware. You play a cultivator who grows
 stronger from the books you really read. There is nothing to grind: read the way you
-normally do, and your cultivator gathers *linh khí* (spirit energy), breaks through to
-higher realms, hatches spirit beasts and forges treasures.
+normally do, and your cultivator gathers **qi** (*linh khí*, spirit energy), breaks through
+to higher realms, hatches spirit beasts and forges treasures.
 
 It runs side by side with the [Pokémon game](pokemon-game.md). Both can be on at once, and
-one reading session credits both games. The game's own words (realms, beasts, items) are
-Vietnamese with a Hán-Việt flavour in every language; the menus are in English or Vietnamese.
+one reading session credits both games. The game is fully in English or in Vietnamese,
+following the reader's language: in English, the realms, beasts and items have English
+names. If you also read Vietnamese guides or screenshots, the
+[names table](#names-in-english-and-vietnamese) near the end gives both.
 
 It works on the Xteink X3, X4, X4 Pro, X4 Classic and the Metalio E-INK4 Plus.
 
@@ -23,16 +25,16 @@ This page explains what the game does and how it feels to play, not its exact nu
 
 - [Turning it on](#turning-it-on)
 - [How reading becomes progress](#how-reading-becomes-progress)
-- [Động phủ and breakthroughs](#động-phủ-and-breakthroughs)
-- [Thiên kiếp, the heavenly tribulation](#thiên-kiếp-the-heavenly-tribulation)
-- [Tu luyện, your reading rhythm](#tu-luyện-your-reading-rhythm)
-- [Linh thú, spirit beasts](#linh-thú-spirit-beasts)
-- [Bảo khố: pills and treasures](#bảo-khố-pills-and-treasures)
-- [Phường thị, the market](#phường-thị-the-market)
-- [Bí cảnh, the secret realms](#bí-cảnh-the-secret-realms)
+- [The Cave and breakthroughs](#the-cave-and-breakthroughs)
+- [The tribulation](#the-tribulation)
+- [Training, your reading rhythm](#training-your-reading-rhythm)
+- [Beasts](#beasts)
+- [The Treasury: pills and treasures](#the-treasury-pills-and-treasures)
+- [The Market](#the-market)
+- [Secret realms](#secret-realms)
 - [Battles](#battles)
-- [Cơ duyên, a daily fortune](#cơ-duyên-a-daily-fortune)
-- [Chuyển thế, a new life](#chuyển-thế-a-new-life)
+- [A daily fortune](#a-daily-fortune)
+- [Reincarnation, a new life](#reincarnation-a-new-life)
 - [The card on Today](#the-card-on-today)
 - [The sleep screen](#the-sleep-screen)
 - [Controls](#controls)
@@ -40,6 +42,7 @@ This page explains what the game does and how it feels to play, not its exact nu
 - [The art pack](#the-art-pack)
 - [Your save is separate from your books](#your-save-is-separate-from-your-books)
 - [Frequently asked questions](#frequently-asked-questions)
+- [Names in English and Vietnamese](#names-in-english-and-vietnamese)
 
 ## Turning it on
 
@@ -55,162 +58,164 @@ tile), or from the Vạn Quyển card on the **Today** tab.
 - **Only real reading counts.** The game uses the same rule as the Pokémon game: a minute
   counts only when you have turned a page yourself in the last few minutes. A book left
   open, or an automatic page turn, earns nothing. EPUB, TXT and XTC books all count the same.
-- **Every verified minute gives linh khí.** Linh khí fills the bar towards the next stage
-  and the next realm.
-- **Each book has an element** (Kim, Mộc, Thủy, Hỏa or Thổ: metal, wood, water, fire,
-  earth). It is fixed for that book, on every reader. The first time you open a new book,
-  the loading popup says "New secret manual" with its element. Reading a book also builds
-  your *linh căn* (spirit roots) of that element.
-- **Each book is a công pháp** (a cultivation method) named after the book. Its *tầng*
-  (level) goes from 1 to 9 as you read further into the book, and every new tầng gives extra
-  linh khí.
-- **Quyển** are the books a breakthrough asks for: a finished book is one quyển, and so is
-  every 5 hours of reading in one book, so a very long web novel counts as you go.
+- **Every verified minute gives qi.** Qi fills the bar towards the next stage and the next
+  realm.
+- **Each book has an element**: Metal, Wood, Water, Fire or Earth. It is fixed for that
+  book, on every reader. The first time you open a new book, the loading popup says "New
+  secret manual" with its element. Reading a book also builds your **spirit roots** (*linh
+  căn*) of that element.
+- **Each book is a manual** (*công pháp*, a cultivation method) named after the book. Its
+  **layer** (*tầng*) goes from 1 to 9 as you read further into the book, and every new layer
+  gives extra qi.
+- **Volumes** (*quyển*) are the books a breakthrough asks for: a finished book is one
+  volume, and so is every 5 hours of reading in one book, so a very long web novel counts as
+  you go.
 - **A daily rhythm.** The first two hours of a day earn the full rate, the next two earn
   half, and after that only a little. The game is meant for a steady habit, not marathon days.
-- **Rằm and mùng một.** On the full moon and the new moon of the lunar calendar, linh khí
-  is worth one and a half times as much.
+- **Full moon and new moon.** On the full moon and the new moon of the lunar calendar, qi is
+  worth one and a half times as much.
 
 At about an hour of reading a day, one life takes about three months to reach the top
-realm, Phi Thăng. The early realms come quickly; the later ones spread out.
+realm, Ascension. The early realms come quickly; the later ones spread out.
 
 The reading-day rules (streak, trials, the weekly challenge) need the reader's clock. If it
-has never been set, the game says so: connect to Wi-Fi once. Linh khí still counts meanwhile.
+has never been set, the game says so: connect to Wi-Fi once. Qi still counts meanwhile.
 
-## Động phủ and breakthroughs
+## The Cave and breakthroughs
 
-**Động phủ** (your cave dwelling; **Cave** in English) is the first page. With the art pack
-it shows your cultivator meditating in the cave. Below are your realm and stage, your linh
-khí, your quyển, and what the next breakthrough needs.
+The **Cave** (*Động phủ*, your cave dwelling) is the first page. With the art pack it shows
+your cultivator meditating in the cave. Below are your realm and stage, your qi, your
+volumes, and what the next breakthrough needs.
 
-The realms, in order: Luyện Khí, Trúc Cơ, Kết Đan, Nguyên Anh, Hóa Thần, Luyện Hư, Hợp
-Thể, Đại Thừa, Độ Kiếp and Phi Thăng. Each realm has stages inside it, which you pass just
-by reading. To enter the next realm you need enough linh khí and quyển, and then you must
-pass its thiên kiếp. The button on Động phủ says **Đột phá** (**Ascend**) when you can
-break through, and a full-screen picture celebrates the new realm.
+The realms, in order: Qi Refining, Foundation Building, Core Formation, Nascent Soul, Deity
+Transformation, Void Refining, Body Integration, Mahayana, Tribulation Crossing and
+Ascension. Each realm has stages inside it (Early, Middle, Late, Perfected), which you pass
+just by reading. To enter the next realm you need enough qi and volumes, and then you must
+pass its tribulation. The button on the Cave says **Ascend** when you can break through,
+and a full-screen picture celebrates the new realm.
 
-## Thiên kiếp, the heavenly tribulation
+## The tribulation
 
-Once you have the linh khí and the quyển for the next realm, the thiên kiếp starts: a
-reading trial. Read a set number of minutes each day (never more than 30) for a few days
-in a row; higher realms ask for more days. Động phủ shows the storm gathering and counts
-the days. Miss a day and the trial starts over, unless a *bùa hộ pháp* (a protective charm)
-covers it.
+Once you have the qi and the volumes for the next realm, the **tribulation** (*thiên kiếp*)
+starts: a reading trial. Read a set number of minutes each day (never more than 30) for a
+few days in a row; higher realms ask for more days. The Cave shows the storm gathering and
+counts the days. Miss a day and the trial starts over, unless a **guardian charm** (*bùa hộ
+pháp*) covers it.
 
-When the trial is passed, the breakthrough is a fight against the **Lôi kiếp** (**Heavenly
-Thunder**). It is strong: you cannot win it alone, so bring a spirit beast that can fight.
-If you lose or flee, nothing is taken away, but the trial asks for one more day before you
-can try again. Read to heal your wounds in the meantime.
+When the trial is passed, the breakthrough is a fight against the **Heavenly Thunder**. It
+is strong: you cannot win it alone, so bring a spirit beast that can fight. If you lose or
+flee, nothing is taken away, but the trial asks for one more day before you can try again.
+Read to heal your wounds in the meantime.
 
-## Tu luyện, your reading rhythm
+## Training, your reading rhythm
 
-**Tu luyện** (**Training**), the page next to Động phủ, shows your reading habits:
+**Training** (*Tu luyện*), the page next to the Cave, shows your reading habits:
 
 - **Streak**: how many reading days in a row. A reading day is one with at least 20
   verified minutes.
-- **Bùa hộ pháp**: you can hold up to three. One covers a missed day for the streak and the
-  trial, used on its own.
-- **The weekly challenge**: read on 5 days of a Monday-to-Sunday week to earn a bùa and
-  some linh khí.
-- **Rằm or mùng một**, when today is one.
-- **Linh căn**: your five spirit roots, one per element.
-- **Công pháp**: the books you are reading and their tầng.
+- **Guardian charms**: you can hold up to three. One covers a missed day for the streak and
+  the trial, used on its own.
+- **The weekly challenge**: read on 5 days of a Monday-to-Sunday week to earn a charm and
+  some qi.
+- **Full moon or new moon**, when today is one.
+- **Spirit roots**: your five roots, one per element.
+- **Manuals**: the books you are reading and their layer.
 
-Without the art pack, Động phủ and Tu luyện are one text page.
+Without the art pack, the Cave and Training are one text page.
 
-## Linh thú, spirit beasts
+## Beasts
 
-The **Linh thú** page (**Spirit beasts**) is where your beasts live.
+The **Beasts** page (*Linh thú*, spirit beasts) is where your beasts live.
 
 - **Eggs.** Every hour of reading may find an egg, and after a few misses one always comes.
-  The page shows how far the next roll is. Eggs have grades: Phàm, Linh, Yêu, Thánh and
-  Thần; higher realms find better eggs.
-- **The egg bag** (*túi trứng*). New eggs wait in the bag. For each one you choose: put it
-  in an incubator, fuse three of one grade into one of the next grade, or refine it into
-  linh khí. Nothing happens to an egg on its own.
+  The page shows how far the next roll is. Eggs have grades: Common, Spirit, Demon, Holy and
+  Divine; higher realms find better eggs.
+- **The egg bag.** New eggs wait in the bag. For each one you choose: put it in an
+  incubator, fuse three of one grade into one of the next grade, or refine it into qi.
+  Nothing happens to an egg on its own.
 - **Hatching.** An egg in an incubator grows with every minute you read; better eggs take
-  longer. You have one incubator, and a second from Kết Đan. The beast that hatches takes the
-  element of the book you were reading. Now and then a *thú quý* hatches instead, one of the
-  five divine beasts (Bạch Hổ, Thanh Long, Huyền Vũ, Phượng Hoàng, Kỳ Lân); the better the
-  egg, the better the chance.
+  longer. You have one incubator, and a second from Core Formation. The beast that hatches
+  takes the element of the book you were reading. Now and then a **rare** beast hatches
+  instead, one of the five divine beasts (White Tiger, Azure Dragon, Black Tortoise,
+  Phoenix, Qilin); the better the egg, the better the chance.
 - **Contracts and the beast garden.** You can keep a few beasts under contract (more as your
-  realm rises) and up to 100 more in **Linh Thú Viên** (the beast garden), where they rest.
-- **Hộ pháp** (**Guardian**). One contracted beast is your guardian. It takes a share of the
-  linh khí you read to level up, more from a book of its element. A beast stops growing at
-  its grade's top level; then choose another guardian.
+  realm rises) and up to 100 more in the **beast garden** (*Linh Thú Viên*), where they rest.
+- **Guardian** (*hộ pháp*). One contracted beast is your guardian. It takes a share of the
+  qi you read to level up, more from a book of its element. A beast stops growing at its
+  grade's top level; then choose another guardian.
 - **Jobs.** Each kind of beast has a job while under contract: showing chests through the
-  fog, cheaper steps in a secret realm, a little more linh khí, better pills, a herb a day,
-  faster forging, and more.
-- **Phóng sinh** (**Release**). Letting a beast go gives linh khí and *yêu đan* (beast
-  cores). It cannot be undone, so the game asks twice.
+  fog, cheaper steps in a secret realm, a little more qi, better pills, a herb a day, faster
+  forging, and more.
+- **Release.** Letting a beast go gives qi and **beast cores** (*yêu đan*). It cannot be
+  undone, so the game asks twice.
 - After a week without reading, your beasts hibernate. Reading wakes them; nothing is lost.
 
-## Bảo khố: pills and treasures
+## The Treasury: pills and treasures
 
-**Bảo khố** (**Treasury**) holds what you gather and make.
+The **Treasury** (*Bảo khố*) holds what you gather and make.
 
-- **Thảo dược** (herbs). Reading finds herbs now and then, of the book's element.
-- **Luyện đan** (**Alchemy**). Turn herbs (and sometimes yêu đan) into pills. Most attempts
-  succeed; a failure loses half the herbs. The five pills:
-  - **Tụ Khí Đan**: a burst of linh khí, a few a day.
-  - **Linh Thú Đan**: a beast of its element gains a level.
-  - **Hộ Mạch Đan**: today earns the full rate even past two hours.
-  - **Bồi Nguyên Đan**: becomes a bùa hộ pháp.
-  - **Tẩy Tủy Đan**: moves some of your strongest spirit root to the weakest.
-- **Pháp bảo** (**Treasures**). The *lò luyện* (forge) makes a treasure from a book you read
-  for a while, and one more when you finish it. A treasure has the book's element and a
-  kind (sword, seal, shield, armour, boots, pearl), and a grade from Hạ phẩm up to Cực
-  phẩm. Three of the same fuse into a better grade. Equip one in a slot (more slots as your
-  realm rises): it gives extra linh khí when you read a book of its element, and makes you
-  stronger in battle. The collection has 30 treasures to find.
+- **Herbs.** Reading finds herbs now and then, of the book's element.
+- **Alchemy.** Turn herbs (and sometimes beast cores) into pills. Most attempts succeed; a
+  failure loses half the herbs. The five pills:
+  - **Qi Gathering Pill**: a burst of qi, a few a day.
+  - **Beast Pill**: a beast of its element gains a level.
+  - **Meridian Guard Pill**: today earns the full rate even past two hours.
+  - **Origin Pill**: becomes a guardian charm.
+  - **Marrow Cleansing Pill**: moves some of your strongest spirit root to the weakest.
+- **Treasures** (*pháp bảo*). The **forge** makes a treasure from a book you read for a
+  while, and one more when you finish it. A treasure has the book's element and a kind
+  (sword, seal, shield, armor, boots, pearl), and a grade from Low grade up to Supreme grade.
+  Three of the same fuse into a better grade. Equip one in a slot (more slots as your realm
+  rises): it gives extra qi when you read a book of its element, and makes you stronger in
+  battle. The collection has 30 treasures to find.
 
-## Phường thị, the market
+## The Market
 
-The last row of Bảo khố is **Phường thị** (**Market**). Spend the *linh thạch* (spirit
-stones) you win in battles on yêu đan or a Phàm egg. Herbs and linh khí are never for sale.
+The last row of the Treasury is the **Market** (*Phường thị*). Spend the **spirit stones**
+you win in battles on beast cores or a Common egg. Herbs and qi are never for sale.
 
-## Bí cảnh, the secret realms
+## Secret realms
 
-From Trúc Cơ on, the **Bí cảnh** page (**Secret realm**) opens. There are five maps, one
-per element. Explore one at a time; you can give a map up and it starts over.
+From Foundation Building on, the **Realms** page (*Bí cảnh*, secret realms) opens. There are
+five maps, one per element. Explore one at a time; you can give a map up and it starts over.
 
-- The map is a grid under fog. You start in one corner; the *yêu vương* (beast king) waits
-  in the far corner. Tiles show as you walk next to them.
-- On the way: yêu thú to fight, herbs to pick, chests (spirit stones, a treasure or an
+- The map is a grid under fog. You start in one corner; the **beast king** (*yêu vương*)
+  waits in the far corner. Tiles show as you walk next to them.
+- On the way: wild beasts to fight, herbs to pick, chests (spirit stones, a treasure or an
   egg), and spirit springs that heal you and your beasts.
-- **Thể lực** (**Stamina**). Each step costs stamina, and only reading brings it back.
-- Beat the yêu vương for spirit stones, yêu đan and a good treasure, and the realm counts as
-  conquered. It is a goal to come back to, not a wall.
+- **Stamina.** Each step costs stamina, and only reading brings it back.
+- Beat the beast king for spirit stones, beast cores and a good treasure, and the realm
+  counts as conquered. It is a goal to come back to, not a wall.
 
 ## Battles
 
 Battles are turn-based. Each turn you pick a move for your cultivator, then a command for
 your beast:
 
-- **Moves** come from your best công pháp, named after their book and element, plus a plain
+- **Moves** come from your best manual, named after their book and element, plus a plain
   strike. Elements matter: some beat others and some are weak against them.
-- **Commands**: *hộ thể* (**Guard**), the beast shields you; *trợ công* (**Assist**), it
-  attacks too; *hợp kích* (**Combo**), a joint attack when the move's element suits the
-  beast; *thu phục* (**Tame**), try to take a weakened yêu thú into a contract.
+- **Commands**: **Guard**, the beast shields you; **Assist**, it attacks too; **Combo**, a
+  joint attack when the move's element suits the beast; **Tame**, try to take a weakened
+  wild beast into a contract.
 
-**Yêu thú** (wild beasts) turn up now and then as you read and wait for you, up to three at
-a time. When some are waiting, Động phủ's button says **Nghênh chiến** (**Fight**). A win
-gives your beast experience and spirit stones. Losing or fleeing only lets the beast go.
-Wounds stay after a fight and heal as you read; a badly hurt cultivator cannot fight.
+**Wild beasts** turn up now and then as you read and wait for you, up to three at a time.
+When some are waiting, the Cave's button says **Fight**. A win gives your beast experience
+and spirit stones. Losing or fleeing only lets the beast go. Wounds stay after a fight and
+heal as you read; a badly hurt cultivator cannot fight.
 
-## Cơ duyên, a daily fortune
+## A daily fortune
 
-On each reading day a *cơ duyên* (fortune) waits for you, opened the next time you open the
-game: herbs, an egg, a treasure or spirit stones. Every seventh day of your streak brings a
-great fortune.
+On each reading day a **fortune** (*cơ duyên*) waits for you, opened the next time you open
+the game: herbs, an egg, a treasure or spirit stones. Every seventh day of your streak
+brings a great fortune.
 
-## Chuyển thế, a new life
+## Reincarnation, a new life
 
-Reaching Phi Thăng ends a life, but not the game. On Động phủ, **Chuyển thế**
-(**Reincarnate**) starts a new life from Luyện Khí; press it again to confirm, or stay at
-Phi Thăng as long as you like. Each new life needs less linh khí and fewer quyển than the
-last. You keep your công pháp, finished books, streak, bùa and beasts, and gain a title
-(Tán Tiên, Chân Tiên, Huyền Tiên, Kim Tiên) shown on Động phủ.
+Reaching Ascension ends a life, but not the game. On the Cave, **Reincarnate** (*chuyển
+thế*) starts a new life from Qi Refining; press it again to confirm, or stay at Ascension as
+long as you like. Each new life needs less qi and fewer volumes than the last. You keep
+your manuals, finished books, streak, charms and beasts, and gain a title (Loose Immortal,
+True Immortal, Mystic Immortal, Golden Immortal) shown on the Cave.
 
 ## The card on Today
 
@@ -224,20 +229,20 @@ The card can be turned off with **Vạn Quyển on Today** in **Settings > Apps 
 ## The sleep screen
 
 In **Settings > Display > Sleep Screen**, the **Wallpaper** choice **Vạn Quyển** shows your
-cultivator asleep, with your realm, linh khí and quyển, and your guardian beast in a small
+cultivator asleep, with your realm, qi and volumes, and your guardian beast in a small
 card. The sleep screen is always portrait. Without the art pack, or with the game off, the
 reader shows its default sleep screen instead.
 
 ## Controls
 
-The game has five pages: Động phủ, Tu luyện (with the art pack), Linh thú, Bảo khố, and Bí
-cảnh (from Trúc Cơ).
+The game has five pages: Cave, Training (with the art pack), Beasts, Treasury, and Realms
+(from Foundation Building).
 
 **Readers with buttons (X3, X4, X4 Classic):**
 
 - **Left/Right** step through the pages.
 - **Up/Down** (the side buttons) move through a list.
-- **Confirm** opens a row or takes the page's action (Đột phá, Nghênh chiến, Chuyển thế).
+- **Confirm** opens a row or takes the page's action (Ascend, Fight, Reincarnate).
 - **Back** goes back, and leaves the game from a main page.
 - In a secret realm, Left/Right and Up/Down walk one tile.
 
@@ -245,7 +250,7 @@ cảnh (from Trúc Cơ).
 
 - The pages are tabs at the bottom of the screen. Tap one, or swipe left or right to step
   through them. A swipe in from the left edge goes back.
-- The page's action (Đột phá, Nghênh chiến, Chuyển thế) is a button above the tabs.
+- The page's action (Ascend, Fight, Reincarnate) is a button above the tabs.
 - Tap a row to open it; swipe up or down to page through long lists.
 - In battle, the moves and the beast's commands are two columns of buttons.
 - On a secret realm map, tap a tile to walk there: your cultivator finds a way and stops at
@@ -285,14 +290,138 @@ To keep a copy, back up that file.
 **Does reading for Vạn Quyển take anything away from my Pokémon?**
 No. The same reading minutes count fully for both games.
 
-**Why didn't my linh khí go up?**
+**Why didn't my qi go up?**
 Make sure the game is switched on and that you are turning pages yourself. After two hours
 in a day, reading still counts, but for less.
 
 **Do I need Wi-Fi?**
-Only once, so the reader knows the date. Without it, linh khí still counts, but reading
-days, the streak and the thiên kiếp wait.
+Only once, so the reader knows the date. Without it, qi still counts, but reading days,
+the streak and the tribulation wait.
 
-**Do I lose anything at chuyển thế?**
-Your realm, linh khí, quyển and spirit roots start over. Your beasts, công pháp, finished
-books, streak and bùa stay.
+**Do I lose anything when I reincarnate?**
+Your realm, qi, volumes and spirit roots start over. Your beasts, manuals, finished books,
+streak and charms stay.
+
+**Can I play in Vietnamese?**
+Yes: set the reader's language to Vietnamese and the whole game follows. Your save is the
+same in both languages.
+
+## Names in English and Vietnamese
+
+The names the game shows in English, with the Vietnamese the same screen shows when the
+reader is set to Vietnamese.
+
+**Realms**, in order, each with the stages Early, Middle, Late and Perfected (Sơ kỳ, Trung
+kỳ, Hậu kỳ, Đại viên mãn):
+
+| # | English | Vietnamese |
+|---|---|---|
+| 1 | Qi Refining | Luyện Khí |
+| 2 | Foundation Building | Trúc Cơ |
+| 3 | Core Formation | Kết Đan |
+| 4 | Nascent Soul | Nguyên Anh |
+| 5 | Deity Transformation | Hóa Thần |
+| 6 | Void Refining | Luyện Hư |
+| 7 | Body Integration | Hợp Thể |
+| 8 | Mahayana | Đại Thừa |
+| 9 | Tribulation Crossing | Độ Kiếp |
+| 10 | Ascension | Phi Thăng |
+
+Titles after reincarnating: Loose Immortal (Tán Tiên), True Immortal (Chân Tiên), Mystic
+Immortal (Huyền Tiên), Golden Immortal (Kim Tiên).
+
+**Egg and beast grades**, lowest first: Common (Phàm), Spirit (Linh), Demon (Yêu), Holy
+(Thánh), Divine (Thần). **Treasure grades**: Low grade (Hạ phẩm), Middle grade (Trung phẩm),
+High grade (Thượng phẩm), Supreme grade (Cực phẩm).
+
+**Elements**: Metal (Kim), Wood (Mộc), Water (Thủy), Fire (Hỏa), Earth (Thổ).
+
+**Pages**:
+
+| English | Vietnamese |
+|---|---|
+| Cave | Động phủ |
+| Training | Tu luyện |
+| Beasts | Linh thú |
+| Treasury | Bảo khố |
+| Realms | Bí cảnh |
+
+**Common terms**:
+
+| English | Vietnamese |
+|---|---|
+| Qi | Linh khí |
+| Volumes | Quyển |
+| Spirit roots | Linh căn |
+| Manual, layer | Công pháp, tầng |
+| Tribulation | Thiên kiếp |
+| Heavenly Thunder | Lôi kiếp |
+| Ascend | Đột phá |
+| Reincarnate | Chuyển thế |
+| Guardian charm | Bùa hộ pháp |
+| Guardian | Hộ pháp |
+| Beast garden | Linh Thú Viên |
+| Egg bag | Túi trứng |
+| Rare (beast) | Thú quý |
+| Beast cores | Yêu đan |
+| Spirit stones | Linh thạch |
+| Herbs | Thảo dược |
+| Alchemy | Luyện đan |
+| Treasures | Pháp bảo |
+| Market | Phường thị |
+| Secret realm | Bí cảnh |
+| Beast king | Yêu vương |
+| Stamina | Thể lực |
+| Fight | Nghênh chiến |
+| Guard, Assist, Combo, Tame | Hộ thể, Trợ công, Hợp kích, Thu phục |
+| Fortune | Cơ duyên |
+
+**The 30 spirit beasts** (the first five are the rare divine beasts):
+
+| English | Vietnamese | English | Vietnamese |
+|---|---|---|---|
+| White Tiger | Bạch Hổ | Vine Spider | Đằng Yêu Chu |
+| Azure Dragon | Thanh Long | Forest Boar | Lâm Trư |
+| Black Tortoise | Huyền Vũ | Venom Wasp | Độc Phong |
+| Phoenix | Phượng Hoàng | Blackwater Croc | Hắc Thủy Ngạc |
+| Qilin | Kỳ Lân | Frost Toad | Hàn Băng Thiềm |
+| Golden Rat | Kim Thử | Jelly Demon | Thủy Mẫu Yêu |
+| Wind Wolf | Phong Lang | Ice Rhino | Băng Tê Ngưu |
+| Ice Serpent | Băng Giao | Fire-Face Ape | Hỏa Diện Hầu |
+| Crimson Flame Bird | Xích Diễm Điểu | Blaze Lion | Liệt Diễm Sư |
+| Dark Turtle | Huyền Quy | Fire Crow | Hỏa Nha |
+| Golden Blade Mantis | Kim Đao Đường Lang | Lava Lizard | Dung Nham Tích |
+| Iron-Back Bear | Thiết Bối Hùng | Sand Worm | Sa Trùng |
+| Golden-Wing Hawk | Kim Sí Ưng | Earth Dragon | Thổ Long |
+| Silver-Horn Ox | Ngân Giác Ngưu | Mountain Elephant | Bàn Sơn Tượng |
+| Green Python | Thanh Mãng | Cave Bat | Động Huyệt Bức |
+
+**Secret realms and their beast kings**:
+
+| Element | Secret realm | Beast king |
+|---|---|---|
+| Metal | Golden Mountain Valley (Kim Sơn Cốc) | Golden-Horn Demon King (Kim Giác Yêu Vương) |
+| Wood | Myriad Wood Forest (Vạn Mộc Lâm) | Thousand-Year Tree Demon (Thiên Niên Thụ Yêu) |
+| Water | Dark Water Pool (Huyền Thủy Đàm) | Nine-Headed Water Serpent (Cửu Đầu Thủy Xà) |
+| Fire | Crimson Flame Peak (Xích Diễm Sơn) | Flame Demon Roc (Viêm Ma Bằng) |
+| Earth | Yellow Sand Desert (Hoàng Sa Mạc) | Netherworld Giant Scorpion (Hoàng Tuyền Cự Hạt) |
+
+**Pills**:
+
+| English | Vietnamese |
+|---|---|
+| Qi Gathering Pill | Tụ Khí Đan |
+| Beast Pill | Linh Thú Đan |
+| Meridian Guard Pill | Hộ Mạch Đan |
+| Origin Pill | Bồi Nguyên Đan |
+| Marrow Cleansing Pill | Tẩy Tủy Đan |
+
+**Herbs**, one per element:
+
+| Element | English | Vietnamese |
+|---|---|---|
+| Metal | Metal Essence Grass | Kim Tinh Thảo |
+| Wood | Green Wood Lingzhi | Thanh Mộc Chi |
+| Water | Ice Heart Lotus | Băng Tâm Liên |
+| Fire | Crimson Flame Fruit | Xích Viêm Quả |
+| Earth | Yellow Earth Ginseng | Hoàng Thổ Sâm |

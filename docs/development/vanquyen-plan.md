@@ -55,6 +55,16 @@ this firmware, with the numbers.
 | Text | Vietnamese, Hán-Việt tone; English as the second language |
 | Art | Grayscale pixel art on ink-wash backgrounds, both orientations |
 
+**Names on screen (2026-12-09).** English is now fully English: realms, stages, elements, grades,
+the 30 species, herbs, pills, pháp bảo, moves, bí cảnh, yêu vương and life titles have English names
+(table in [the player page](../vanquyen-game.md#names-in-english-and-vietnamese)). Screens take every
+name from `src/vanquyen/VanQuyenNames.{h,cpp}` (namespace `vqtext`, I18n keys `STR_VQ_REALM_*`,
+`STR_VQ_STAGE_*`, `STR_VQ_LAYER`, `STR_VQ_ELEM_*`, `STR_VQ_LIFE_TITLE_*`, `STR_VQ_GRADE_*`,
+`STR_VQ_SPECIES_*`, `STR_VQ_HERB_*`, `STR_VQ_PILL_*`, `STR_VQ_ART_PREFIX_*`, `STR_VQ_PB_KIND_*`,
+`STR_VQ_PB_GRADE_*`, `STR_VQ_MOVE_KIND_*`, `STR_VQ_BI_CANH_*`, `STR_VQ_KING_*`, `STR_VQ_BARE_HANDS`).
+`lib/VanQuyen` keeps the Vietnamese names for the host tests and the logs, so a new name needs both a
+`lib/VanQuyen` entry and an English and a Vietnamese key.
+
 ## Implementation decisions (approved by the owner, 2026-12-07)
 
 | Topic | Proposal | Why |

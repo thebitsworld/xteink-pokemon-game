@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Changed
+
+- **Vạn Quyển in English is fully English.** Realms, stages, elements, grades, every spirit beast, herb, pill, treasure, move, secret realm and demon king now have English names (Qi Refining, Core Formation, Golden Rat, Qi Gathering Pill, Golden Mountain Valley...), and the words left in Vietnamese are translated (qi, volumes, manual, tribulation, beast cores, guardian charms). Numbers are grouped 1,234 in English. The page tabs are shorter (Beasts, Realms) so they fit. Vietnamese is unchanged. A table of the names in both languages is in [The Vạn Quyển game](docs/vanquyen-game.md).
+
 ## [2.6.0] - 2026-12-09
 
 ### Added

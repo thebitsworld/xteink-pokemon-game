@@ -19,9 +19,19 @@ beasts), 4a (đan dược and pháp bảo), 4b (combat) and 4c (bí cảnh, beas
 | Sleep screen (Sleep Screen = Vạn Quyển, value 13) | `src/activities/boot_sleep/SleepActivity.cpp` (`renderVanQuyenSleepScreen`) |
 | Book-opening popup | `src/activities/reader/BookLoadingFeedback.*`, `ReaderActivity.cpp` |
 | Strings | `STR_VQ_*` in `lib/I18n/translations/{english,vietnamese}.yaml` |
+| Names on screen (realms, beasts, items...) | `src/vanquyen/VanQuyenNames.h/.cpp` (namespace `vqtext`) |
 | Art (SD card, not committed) | `scripts/generate_vanquyen_art.py` from the inkdex repo's `assets/game/build` |
 | Test save for the simulator | `scripts/vanquyen_test_save.py` (`VQ_BEASTS=1` for a v9 save with eggs, beasts, herbs, pills, pháp bảo, two yêu thú waiting and linh thạch; `VQ_WOUND`, `VQ_THE_LUC`, `VQ_CO_DUYEN=1|2`, `VQ_RARE=1`) |
 | The card on Hôm nay | `src/activities/home/InkHomeActivity.cpp` (`drawVanQuyen`, `vanQuyenNotice`), `VanQuyenService::homeCard` |
+
+**Names (2026-12-09).** The English UI is fully English (Qi Refining, Golden Rat, Qi Gathering
+Pill...). Screens take every name from `vqtext` in `src/vanquyen/VanQuyenNames.{h,cpp}`, which reads
+the I18n keys (`STR_VQ_REALM_*`, `STR_VQ_STAGE_*`, `STR_VQ_LAYER`, `STR_VQ_ELEM_*`,
+`STR_VQ_LIFE_TITLE_*`, `STR_VQ_GRADE_*`, `STR_VQ_SPECIES_*`, `STR_VQ_HERB_*`, `STR_VQ_PILL_*`,
+`STR_VQ_ART_PREFIX_*`, `STR_VQ_PB_KIND_*`, `STR_VQ_PB_GRADE_*`, `STR_VQ_MOVE_KIND_*`,
+`STR_VQ_BI_CANH_*`, `STR_VQ_KING_*`, `STR_VQ_BARE_HANDS`). `lib/VanQuyen` keeps the Vietnamese
+names for the host tests and the logs, so a new name needs both a `lib/VanQuyen` entry and EN + VI
+keys. The names table for players is at the end of [vanquyen-game.md](../vanquyen-game.md).
 
 Save format v9 (`/.crosspoint/vanquyen.bin`, 1,361 B), reads v1-v8. The service keeps its State
 copies and save buffers on the heap (each ~1.4 KB since v9). Last measured, with phase 4c: pokemon-x4-pro

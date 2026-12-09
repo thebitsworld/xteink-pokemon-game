@@ -12,8 +12,10 @@ mạnh lên nhờ những cuốn sách mình thật sự đọc. Không cần c�
 đạo hữu sẽ tích linh khí, đột phá cảnh giới, ấp nở linh thú và luyện pháp bảo.
 
 Vạn Quyển chạy song song với [trò chơi Pokémon](pokemon-game.md). Có thể bật cả hai cùng
-lúc, và một lần đọc sách được tính cho cả hai trò. Menu có tiếng Việt và tiếng Anh; tên
-cảnh giới, linh thú, vật phẩm giữ nguyên tiếng Hán Việt ở mọi ngôn ngữ.
+lúc, và một lần đọc sách được tính cho cả hai trò. Trò chơi có đủ tiếng Việt và tiếng Anh,
+theo ngôn ngữ của máy đọc; ở tiếng Anh, tên cảnh giới, linh thú, vật phẩm cũng được dịch
+sang tiếng Anh. Bảng đối chiếu tên Anh - Việt ở cuối
+[trang tiếng Anh](vanquyen-game.md#names-in-english-and-vietnamese).
 
 Trò chơi chạy trên Xteink X3, X4, X4 Pro, X4 Classic và Metalio E-INK4 Plus.
 
