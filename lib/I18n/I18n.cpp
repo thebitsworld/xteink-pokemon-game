@@ -121,6 +121,21 @@ void I18n::begin(const char* preferredCode, uint64_t generation) {
     LOG_ERR("LANG", "Cached language %s unavailable; using %s", preferredCode, active_.name);
     return;
   }
+  // A language built into the firmware: a cached pack from an older file (on the SD card) lacks the newer strings,
+  // which would show in English, so the built-in table wins unless the pack has every string it has.
+  if (isLanguageBuiltIn(languageFromCode(preferredCode))) {
+    unsigned gaps = 0;
+    for (size_t i = 0; i < KEY_COUNT; ++i) {
+      if (offsets_[i] == MISSING && builtin_.offsets[i] != I18N_ENGLISH_FALLBACK_OFFSET) ++gaps;
+    }
+    if (gaps > 0) {
+      AssetCacheStorage::unmap(mapping_);
+      slot_ = -1;
+      LOG_INF("LANG", "Cached %s (generation %llu) lacks %u built-in strings; using the built-in table", preferredCode,
+              static_cast<unsigned long long>(selected.generation), gaps);
+      return;
+    }
+  }
   activeData_ = mapping_.data;
 #if defined(CROSSINK_LANGUAGE_BACKEND_PSRAM)
   // Explicit diagnostic selection, never an implicit C3 internal-heap fallback.

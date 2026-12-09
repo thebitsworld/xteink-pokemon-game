@@ -39,6 +39,8 @@ struct PixelCache {
   HalFile file;
   std::string cachePathStr;
   bool ok;
+  // xteink-pokemon: one byte a pixel, the 2-bit value << 4 | the 16-level value (RenderConfig::cacheLevels).
+  bool levels = false;
 
   PixelCache()
       : buffer(nullptr),
@@ -59,12 +61,14 @@ struct PixelCache {
 
   // Open the cache file, write the header, and allocate a band buffer big enough
   // to hold the tallest single decode block (maxBlockDstRows output rows).
-  bool begin(const std::string& cachePath, int w, int h, int ox, int oy, int maxBlockDstRows) {
+  bool begin(const std::string& cachePath, int w, int h, int ox, int oy, int maxBlockDstRows,
+             bool withLevels = false) {
     width = w;
     height = h;
     originX = ox;
     originY = oy;
-    bytesPerRow = (w + 3) / 4;  // 2 bits per pixel, 4 pixels per byte
+    levels = withLevels;
+    bytesPerRow = levels ? w : (w + 3) / 4;  // 2 bits per pixel, 4 pixels per byte; or a byte each
     bandStart = 0;
     ok = false;
 

@@ -1,0 +1,77 @@
+"""Write a Vạn Quyển test save for simulator screenshots: a v2 save, which the firmware still
+reads (lib/VanQuyen/VanQuyenGame.cpp), so loading it also checks the migration. With VQ_BEASTS=1
+it writes a v9 save with eggs (two of them new), an incubating egg and four spirit beasts, one just
+hatched, herbs, pills, three pháp bảo (one equipped, one new), two yêu thú waiting, some
+linh thạch and wounds (VQ_WOUND=<percent> for the cultivator), thể lực (VQ_THE_LUC, default 60),
+no bí cảnh started and a cơ duyên waiting with VQ_CO_DUYEN=1 (small) or 2 (big); VQ_RARE=1 makes
+the beast just hatched a thú quý; VQ_LIVES=<n> sets the chuyển thế count.
+
+Usage: VQ_LK=<linh khí> VQ_REALM=<0-9> VQ_TRIAL=<trial days> [VQ_BEASTS=1] vanquyen_test_save.py <out> <today-local-day>
+"""
+import os
+import struct
+import sys
+import zlib
+
+out = sys.argv[1]
+today = int(sys.argv[2])
+
+lk = int(os.environ.get('VQ_LK', 22000))  # default: Kết Đan, on the way to Nguyên Anh
+minutes = 1250
+roots = [15200, 9100, 12300, 4900, 8500]
+finished = [11, 22, 33] + [0] * 13
+books, realm, nxt = 3, int(os.environ.get('VQ_REALM', 2)), 3
+day, minutes_today = today, 18
+last_reading, last_trial, covered = today - 1, today - 1, 0
+week = (today + 3) // 7
+streak, trial_days, bua, week_days, cp_next = 9, int(os.environ.get('VQ_TRIAL', 0)), 2, 3, 1
+cong_phap = [(0x4A1B2C3D, 4)] + [(0, 0)] * 7
+
+payload = struct.pack("<II5I16IIHHBB", lk, minutes, *roots, *finished, day, minutes_today, books, realm, nxt)
+payload += struct.pack("<IIIIHBBBB", last_reading, last_trial, covered, week, streak, trial_days, bua, week_days, cp_next)
+for h, t in cong_phap:
+    payload += struct.pack("<IB", h, t)
+version = 2
+if os.environ.get('VQ_BEASTS') == '1':
+    version = 9
+    payload += struct.pack("<8H", 320, 0, 0, 0, 0, 0, 0, 0)  # v3: minutes per công pháp
+    payload += struct.pack("<IBB", 0, int(os.environ.get("VQ_LIVES", "0")), 0)  # v4: lives (VQ_LIVES), default none
+    # v5: rng, egg roll minutes and misses, bag by grade, two incubators, hộ pháp, yêu đan, beasts.
+    payload += struct.pack("<IHB5B", 0x1234567, 35, 2, 3, 1, 0, 0, 0)
+    payload += struct.pack("<BHBH", 2, 40, 0, 0)
+    beasts = [  # species, grade, level, flags (1 contracted, 2 the old bản mệnh: cleared on load, 4 new), exp
+        (2, 1, 7, 1 | 2, 120),
+        (1, 0, 10, 1, 0),
+        (0, 2, 3, 0, 55),
+        (3, 0, 1, 1 | 4, 0),
+    ]
+    if os.environ.get('VQ_RARE') == '1':  # the beast just hatched is a thú quý (Phượng Hoàng)
+        beasts[3] = (8, 3, 1, 1 | 4, 0)
+    payload += struct.pack("<BHB", 1, 4, len(beasts))
+    for b in beasts + [(0, 0, 0, 0, 0)] * (105 - len(beasts)):
+        payload += struct.pack("<BBBBI", *b)
+    payload += struct.pack("<B", 2)  # v6: two eggs found since the game was last opened
+    # v7: herb roll minutes and misses, herbs, pills (Tụ Khí, -, Hộ Mạch, Bồi Nguyên, Tẩy Tủy),
+    # Linh Thú Đan by element, the Tụ Khí day, Hộ Mạch day.
+    payload += struct.pack("<HB5B5B5BIBI", 10, 1, 4, 2, 3, 0, 6, 2, 0, 1, 1, 0, 0, 0, 2, 0, 0, 0, 0, 0)
+    phap_bao = [0] * 120  # item = (element * 6 + kind) * 4 + grade
+    phap_bao[(3 * 6 + 0) * 4 + 0] = 3  # Liệt Hỏa Kiếm, Hạ phẩm
+    phap_bao[(0 * 6 + 2) * 4 + 0] = 1  # Canh Kim Thuẫn, Hạ phẩm
+    payload += struct.pack("<120B", *phap_bao)
+    equipped = (2 * 6 + 5) * 4 + 1  # Huyền Thủy Châu, Trung phẩm
+    seen = (1 << 18) | (1 << 17) | (1 << 2)
+    payload += struct.pack("<3BIBB", equipped + 1, 0, 0, seen, 1, (3 * 6 + 0) * 4 + 1)
+    payload += struct.pack("<8B", 0, 0, 0, 0, 0, 0, 0, 0)  # công pháp: none forged yet
+    # v8: the cultivator's wound, each beast's, the yêu thú waiting (species + 1, grade),
+    # encounter roll minutes, linh thạch, battles won.
+    payload += struct.pack("<B", int(os.environ.get("VQ_WOUND", "0")))
+    payload += struct.pack("<105B", 0, 30, 0, 0, *([0] * 101))
+    payload += struct.pack("<6B", 10 + 12 + 1, 0, 10 + 5 + 1, 2, 0, 0)  # a Hỏa yêu thú, a Mộc one
+    payload += struct.pack("<HIH", 5, 90, 3)
+    # v9: thể lực, no bí cảnh (element + 1, seed, position, tiles stood on), bí cảnh won, cơ duyên.
+    payload += struct.pack("<BBIB6BHB", int(os.environ.get("VQ_THE_LUC", "60")), 0, 0, 0, *([0] * 6), 0,
+                           int(os.environ.get("VQ_CO_DUYEN", "0")))
+head = b"VQS1" + struct.pack("<HH", version, len(payload))
+body = head + payload
+open(out, "wb").write(body + struct.pack("<I", zlib.crc32(body) & 0xFFFFFFFF))
+print(len(body) + 4)

@@ -10,12 +10,17 @@
 #endif
 
 #include "RecentBooksStore.h"
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+#include "vanquyen/VanQuyenService.h"
+#endif
 #include "activities/Activity.h"
 
 // The new UI's root screen: the "Today" tab, with the tab strip (buttons) or tab bar (touch) leading to the other four
 // tabs. Layout (2026-12-01, owner's choice): the book in progress, the reading (minutes today, the streak, the last
-// seven days), then the Pokémon companion with Desk's last weather beside it, each a card that opens its part (the
-// reader, Reading Stats, the Pokémon game, Desk); the space left over spread evenly. The status line shows the date.
+// seven days), then the Pokémon companion and the Vạn Quyển card side by side, each a card that opens its part (the
+// reader, Reading Stats, the Pokémon game, Vạn Quyển); the space left over spread evenly. The status line shows the
+// date. Desk's last weather takes the place of a game whose card is off (owner's choice, 2026-12-08); with both off
+// it is alone on the last row.
 class InkHomeActivity final : public Activity {
  public:
   InkHomeActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, HalDisplay::RefreshMode firstRefresh);
@@ -26,7 +31,7 @@ class InkHomeActivity final : public Activity {
 
  private:
   // Focus/touch targets.
-  enum Target : int { CONTINUE = 0, STATS = 1, COMPANION = 2, WEATHER = 3 };
+  enum Target : int { CONTINUE = 0, STATS = 1, COMPANION = 2, WEATHER = 3, VANQUYEN = 4 };
 
   struct Book {
     RecentBook book;
@@ -53,6 +58,10 @@ class InkHomeActivity final : public Activity {
   uint32_t weekSeconds_[7] = {};  // [6] = today
   uint8_t weekDay_[7] = {};       // Monday = 0
   uint16_t streak_ = 0;
+  bool vanQuyenShown_ = false;
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+  vanquyen::HomeCard vanQuyen_{};
+#endif
 #if CROSSINK_DESK
   bool hasWeather_ = false;
   desk::WeatherReport weather_;
@@ -84,9 +93,14 @@ class InkHomeActivity final : public Activity {
   // Card contents, drawn inside the card's padding.
   void drawCompanion(int x, int y, int w, int h) const;
   void drawWeather(int x, int y, int w, int h) const;
+  void drawVanQuyen(int x, int y, int w, int h) const;
+  // The bold line under the Vạn Quyển card's body (a beast hatched, eggs); empty when nothing waits.
+  void vanQuyenNotice(char* out, size_t size) const;
+  void openVanQuyen();
+  // The weather fills the place of a game card that is off.
   bool weatherShown() const {
 #if CROSSINK_DESK
-    return hasWeather_;
+    return hasWeather_ && !(pokemonShown_ && vanQuyenShown_);
 #else
     return false;
 #endif

@@ -1,8 +1,8 @@
 #include "SleepActivity.h"
 
 #include <BitmapHelpers.h>
-#include <BoardConfig.h>
 #include <BmpToBmpConverter.h>
+#include <BoardConfig.h>
 #include <Epub.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
@@ -12,8 +12,8 @@
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Memory.h>
-#include <WordOfDay.h>
 #include <PNGdec.h>
+#include <WordOfDay.h>
 // PNGdec's bundled zlib internals leak this macro into later FreeInkUI headers.
 #undef local
 #include <Xtc.h>
@@ -41,6 +41,14 @@
 #include "ImageFolderIndex.h"
 #include "RecentBooksStore.h"
 #include "SleepCoverAssets.h"
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+#include <VanQuyenGame.h>
+
+#include <cstdio>
+
+#include "FeatureToggles.h"
+#include "vanquyen/VanQuyenService.h"
+#endif
 #include "activities/reader/ReaderUtils.h"
 #include "components/InkTheme.h"
 #include "components/UITheme.h"
@@ -96,13 +104,12 @@ void hideOverlayBatteryStrip(const GfxRenderer& renderer) {
   // This keeps chapter/progress text readable while removing the battery glance target.
   static constexpr int bookmarkReserveWidth = 13;  // bookmark width + gap from BaseTheme::drawReaderStatusBar()
   static constexpr int batteryPercentSpacing = 4;  // matches BaseTheme::batteryPercentSpacing
-  const int clearWidth = bookmarkReserveWidth +
-                         (showBatteryIcon ? BaseTheme::readerBatteryIconWidth(renderer,
-                                                                              UITheme::getReaderStatusBarFontId())
-                                          : 0) +
-                         (showBatteryPercentage ? (showBatteryIcon ? batteryPercentSpacing : 0) +
-                                                      renderer.getTextWidth(UITheme::getReaderStatusBarFontId(), "100%")
-                                                : 0);
+  const int clearWidth =
+      bookmarkReserveWidth +
+      (showBatteryIcon ? BaseTheme::readerBatteryIconWidth(renderer, UITheme::getReaderStatusBarFontId()) : 0) +
+      (showBatteryPercentage ? (showBatteryIcon ? batteryPercentSpacing : 0) +
+                                   renderer.getTextWidth(UITheme::getReaderStatusBarFontId(), "100%")
+                             : 0);
   const int clearHeight =
       std::max(renderer.getTextHeight(UITheme::getReaderStatusBarFontId()),
                metrics.batteryHeight + 6 + renderer.getLineHeight(UITheme::getReaderStatusBarFontId()) -
@@ -635,6 +642,9 @@ void SleepActivity::onEnter() {
     case (CrossPointSettings::SLEEP_SCREEN_MODE::MINIMAL_STATS_SLEEP):
     case (CrossPointSettings::SLEEP_SCREEN_MODE::DASHBOARD_SLEEP):  // the old Dashboard card: the same, with stats
       return renderBookCardSleepScreen(true);
+    case (CrossPointSettings::SLEEP_SCREEN_MODE::VANQUYEN_SLEEP):
+      if (renderVanQuyenSleepScreen()) return;
+      return renderDefaultSleepScreen();
     default:
       return renderDefaultSleepScreen();
   }
@@ -876,8 +886,15 @@ bool SleepActivity::drawSleepBitmap(Bitmap& bitmap, const BitmapPlacement& place
   return success;
 }
 
-bool SleepActivity::renderBitmapSleepScreen(Bitmap& bitmap) const {
+bool SleepActivity::renderBitmapSleepScreen(Bitmap& bitmap, const std::function<void()>& overlay,
+                                            const std::function<void()>& layer) const {
   const auto placement = prepareSleepBitmap(bitmap);
+  const auto drawSleepBitmapAndOverlay = [&]() {
+    if (!drawSleepBitmap(bitmap, placement)) return false;
+    if (layer) layer();
+    if (overlay && (renderer.getRenderMode() == GfxRenderer::BW || renderer.grayPlanesAreAbsolute())) overlay();
+    return true;
+  };
   renderer.clearScreen();
 
   const bool hasGreyscale = bitmap.hasGreyscale() &&
@@ -888,7 +905,7 @@ bool SleepActivity::renderBitmapSleepScreen(Bitmap& bitmap) const {
   // Direct grayscale consumes only the two complete gray planes. Other modes
   // still need the B/W base, so only Direct can skip this extra image decode.
   if (!hasGreyscale || !direct) {
-    if (!drawSleepBitmap(bitmap, placement)) return false;
+    if (!drawSleepBitmapAndOverlay()) return false;
   }
 
   if (!hasGreyscale) {
@@ -908,7 +925,7 @@ bool SleepActivity::renderBitmapSleepScreen(Bitmap& bitmap) const {
 
   for (const auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
     renderer.setRenderMode(mode);
-    if (!drawSleepBitmap(bitmap, placement)) {
+    if (!drawSleepBitmapAndOverlay()) {
       renderer.setRenderMode(GfxRenderer::BW);
       return false;
     }
@@ -920,6 +937,85 @@ bool SleepActivity::renderBitmapSleepScreen(Bitmap& bitmap) const {
   renderer.displayGrayBuffer(TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
   renderer.setRenderMode(GfxRenderer::BW);
   return true;
+}
+
+bool SleepActivity::renderVanQuyenSleepScreen() const {
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+  if (!features::vanQuyen()) return false;
+  const int width = renderer.getScreenWidth();
+  const int height = renderer.getScreenHeight();
+  if (width >= height) return false;
+  char path[48];
+  std::snprintf(path, sizeof(path), "/vanquyen/ngu-%d.bmp", width);
+  vanquyen::State state{};
+  if (vanquyen::deviceVanQuyenService().load(state) == vanquyen::LoadStatus::Error) return false;
+  FsFile file;
+  if (!Storage.openFileForRead("SLP", path, file)) return false;
+  Bitmap bitmap(file, true, imageToneProfile(renderer.supportsAbsoluteGrayscale()));
+  if (bitmap.parseHeaders() != BmpReaderError::Ok) {
+    file.close();
+    return false;
+  }
+  // The realm in the white band the art leaves at the bottom (SLEEP_BAND_SHARE
+  // in scripts/generate_vanquyen_art.py).
+  char stage[32];
+  char realm[64];
+  vanquyen::subStageName(state.realm, vanquyen::subStage(state), stage, sizeof(stage));
+  std::snprintf(realm, sizeof(realm), stage[0] ? "%s · %s" : "%s", vanquyen::realmName(state.realm), stage);
+  char figures[96];
+  std::snprintf(figures, sizeof(figures), "%s %lu · %s %u", tr(STR_VQ_LINH_KHI),
+                static_cast<unsigned long>(state.linhKhi), tr(STR_VQ_BOOKS_DONE),
+                static_cast<unsigned>(state.booksFinished));
+  // After a chuyển thế, a third line: "Kiếp 2 · Tán Tiên".
+  char life[64] = "";
+  if (state.lives > 0) {
+    std::snprintf(life, sizeof(life), tr(STR_VQ_LIFE), static_cast<unsigned>(state.lives) + 1U,
+                  vanquyen::lifeTitle(state.lives));
+  }
+  const int bandTop = height - height * 14 / 100;
+  const auto overlay = [&]() {
+    const int lineHeight = renderer.getLineHeight(NOTOSANS_16_FONT_ID);
+    const int smallHeight = renderer.getLineHeight(SMALL_FONT_ID);
+    renderer.drawCenteredText(NOTOSANS_16_FONT_ID, bandTop + 10, realm, true, EpdFontFamily::BOLD);
+    renderer.drawCenteredText(SMALL_FONT_ID, bandTop + 14 + lineHeight, figures, true);
+    if (life[0] != 0 && bandTop + 16 + lineHeight + 2 * smallHeight <= height) {
+      renderer.drawCenteredText(SMALL_FONT_ID, bandTop + 16 + lineHeight + smallHeight, life, true);
+    }
+  };
+  // The hộ pháp sits at the bottom right, over the band.
+  char beastPath[64] = "";
+  if (const vanquyen::Beast* beast = vanquyen::hoPhapBeast(state)) {
+    std::snprintf(beastPath, sizeof(beastPath), "/vanquyen/thu-%s-%u-nho-%d.bmp", vanquyen::speciesSlug(beast->species),
+                  static_cast<unsigned>(vanquyen::beastForm(beast->level)) + 1U, width);
+  }
+  FsFile beastFile;
+  const bool hasBeast = beastPath[0] != 0 && Storage.openFileForRead("SLP", beastPath, beastFile);
+  Bitmap beastBitmap(beastFile, true, imageToneProfile(renderer.supportsAbsoluteGrayscale()));
+  const bool beastOk = hasBeast && beastBitmap.parseHeaders() == BmpReaderError::Ok;
+  // On a framed white card, or it is lost in the art. White is a set bit in
+  // the B/W and absolute gray planes and a clear one in the plain gray planes;
+  // black (the frame) is a clear bit in all of them.
+  const auto layer = [&]() {
+    const int pad = 6;
+    const int cardWidth = beastBitmap.getWidth() + 2 * pad;
+    const int cardHeight = beastBitmap.getHeight() + 2 * pad;
+    const int cardX = width - cardWidth - 14;
+    const int cardY = bandTop - cardHeight - 12;
+    const bool plainGray = renderer.getRenderMode() != GfxRenderer::BW && !renderer.grayPlanesAreAbsolute();
+    renderer.fillRect(cardX, cardY, cardWidth, cardHeight, plainGray);
+    renderer.drawRect(cardX, cardY, cardWidth, cardHeight, true);
+    renderer.drawRect(cardX + 1, cardY + 1, cardWidth - 2, cardHeight - 2, true);
+    if (beastBitmap.rewindToData() == BmpReaderError::Ok)
+      renderer.drawBitmap(beastBitmap, cardX + pad, cardY + pad, 0, 0);
+  };
+  const bool drawn =
+      beastOk ? renderBitmapSleepScreen(bitmap, overlay, layer) : renderBitmapSleepScreen(bitmap, overlay);
+  if (hasBeast) beastFile.close();
+  file.close();
+  return drawn;
+#else
+  return false;
+#endif
 }
 
 void SleepActivity::renderCoverSleepScreen() const {
@@ -1149,8 +1245,7 @@ void SleepActivity::renderBookCardSleepScreen(const bool withStats) const {
       ink::textCentred(renderer, t.caption, textX, textW, y + capLh / 2, tr(STR_WORD_OF_THE_DAY));
       y += capLh;
       const auto word = renderer.truncatedText(t.body.id, dayWord.c_str(), textW, EpdFontFamily::BOLD);
-      ink::textCentred(renderer, ink::Font{t.body.id, EpdFontFamily::BOLD}, textX, textW, y + bodyLh / 2,
-                       word.c_str());
+      ink::textCentred(renderer, ink::Font{t.body.id, EpdFontFamily::BOLD}, textX, textW, y + bodyLh / 2, word.c_str());
       y += bodyLh;
       if (!dayDefinition.empty()) {
         for (const auto& line : renderer.wrappedText(t.caption.id, dayDefinition.c_str(), textW, 3)) {

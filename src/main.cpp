@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <BoardConfig.h>
 #include <CrossInkHalFrontlight.h>
+#include <Epub/blocks/ImageBlock.h>
 #include <FilePublication.h>
 #include <FontCacheManager.h>
 #include <FontDecompressor.h>
@@ -127,6 +128,7 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #include "platform/PlusHaptics.h"
 #include "platform/PlusBatteryHistory.h"
 #include "platform/PlusGlass.h"
+#include "platform/PlusGray16.h"
 #if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
 #include "platform/PlusAudio.h"
 #endif
@@ -1481,6 +1483,10 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   plus_glass::restoreAfterWake();  // Metalio Plus standby wake: start from the frame on the glass
 #endif
   renderer.begin();
+#if FREEINK_DEVICE_METALIO_PLUS || defined(SIMULATOR_DEVICE_METALIO_PLUS)
+  // Metalio Plus: images at 16 levels (GfxRenderer::enableGray16); book images cache their levels too.
+  ImageBlock::setLevelCache(renderer.enableGray16(plus_gray16::sink));
+#endif
   renderer.setViewableInsets(HalScreenCalibration::load());
   display.setInverted(SETTINGS.screenInverted != 0);
 #if FREEINK_MCU_C3 && defined(CROSSINK_ENABLE_POKEMON)

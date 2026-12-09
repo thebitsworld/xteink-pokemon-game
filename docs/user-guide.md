@@ -438,7 +438,7 @@ Which entries you see depends on your device. Button devices show **Front Button
 
 #### 3.6.5 Apps & features
 
-- **Pokémon**, **Applications** and **Photo Slideshow**: Turn each feature on or off.
+- **Pokémon**, **Vạn Quyển**, **Applications** and **Photo Slideshow**: Turn each feature on or off. **Vạn Quyển on Today** shows or hides that game's card on Today, and **Vạn Quyển orientation** plays it in **Automatic**, **Portrait** or **Landscape**; see [Vạn Quyển](./vanquyen-game.md).
 
 - **Desk Settings**: What Desk shows and how it behaves (including the **Reading Strip** and, on the Metalio E-INK4 Plus, **Reminders and alarms**); see [Desk mode](./desk.md).
 
@@ -598,6 +598,7 @@ The sleep screen is what the display shows while the device sleeps. To change it
 | **Reading Stats**  | Recent reading stats. Falls back to **Book card** while tracking is off for the device or recent book. Hidden while **Track Reading Stats** is off.    |
 | **Book card**      | The current book's cover, title, author and progress.                                                                                                  |
 | **Book card + stats** | The book card with your total reading time and reading streak.                                                                                      |
+| **Vạn Quyển**      | Your [Vạn Quyển](./vanquyen-game.md) cultivator asleep, with realm, linh khí and guardian beast. Needs the Vạn Quyển art on the SD card; falls back to **Dark** otherwise. |
 | **Quick Resume**   | Keeps the current screen visible while the reader sleeps.                                                                                              |
 
 #### Cover settings

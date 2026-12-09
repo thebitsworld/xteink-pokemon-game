@@ -752,6 +752,35 @@ Quick owner-side checks that need no build: Bookerly (on the Plus card in /.font
 "Độ đậm chữ", and text anti-aliasing off - if AA off evens the text clearly, the grey edges are the larger share and 3
 moves up.
 
+### Images at 16 levels (2026-12-09; built, tried in the simulator only)
+
+The owner's request: images in 16 greys on the Plus, text unchanged. Before this, every image went up as 4 tones
+(0, 6, 8, 15): the renderer draws 2-bit planes on every reader, and `epdiyLcdDrawGray` maps them to those levels.
+
+- The renderer keeps each image pixel's own level (0..15) beside the 2-bit value it draws, in a one-byte-a-pixel
+  frame in PSRAM (1216 x 684 = 831,744 B, `GfxRenderer::enableGray16`, on at boot on the Plus only). Only the MSB
+  pass of a grey frame writes it; a B/W `clearScreen` and each grey push clear it.
+- Where the levels come from: BMPs (`drawBitmap`: the row's luminance after the tone adjustment, `Bitmap::readNextRow`'s
+  new `lum`), JPEG, PNG and GIF (the luminance each decoder quantizes, `DirectPixelWriter::writePixel`'s `gray`).
+  8-bit grey goes to 16 levels with a 4x4 ordered dither (`GfxRenderer::gray16Level`; n x 17 gives n exactly).
+- Book images: the grey passes only replay the cache the B/W pass wrote, so on the Plus that cache keeps both values,
+  one byte a pixel (`_g16_v1.pxc` beside the old `_gray_v4.pxc`, 4x its size). The optimizer's bundled 2-bit caches
+  are not used there, and the PNG tone mapper is skipped (it gives no luminance).
+- `displayGrayBuffer` hands the frame to `src/platform/PlusGray16` and on to `epdiyLcdSetGrayOverlay`. After composing
+  the 4 tones, `epdiyLcdDrawGray` lays a pixel's level only where the page still has the tone of the 2-bit value the
+  image drew there, so text or a box drawn over an image stays. When a laid level differs from the glass, a page
+  turn (A3) becomes the clean pass (Full): A3 moves a pixel from where the glass is, the rails give the true tone.
+  So a page or screen whose image is new flashes once; one whose image is already on the glass does not.
+- The strip grey pass is off while it is on (`supportsStripGrayscale`): the Plus's driver has none; this keeps the
+  simulator on the device's path.
+- The simulator shows 4 tones. With `CROSSPOINT_SIM_GRAY16_DIR` set it writes each overlay as
+  `g16-<ms>.pgm` (the raw bytes, physical frame) for a check: Vạn Quyển's screens both ways, its sleep screen, and
+  the JPEG / PNG test books (`test/epubs/test_jpeg_images.epub`, `test_mixed_images.epub`) came out as expected.
+- Vạn Quyển's Plus art is now 4-bit (`scripts/generate_vanquyen_art.py`): the backgrounds from inkdex's 4-bit
+  Metalio art, the beasts' 256 and 128 px from their 4-bit Metalio sprites.
+- Not seen on a unit: how the 16 levels look on this glass, whether the levels need a curve (they map linearly;
+  G1 measured level 6 at about 59% ink and 3 at 91%), and the clean flash on every new image.
+
 ### Page turn animation (branch feat/page-anim, 2026-12-05; not yet seen on a unit)
 
 Owner's choice: a quick wipe on a page turn, the new page coming in from the right edge on a forward turn and from the

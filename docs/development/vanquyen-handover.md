@@ -1,0 +1,160 @@
+# Vạn Quyển: handover and open tasks
+
+Written 2026-12-08 for whoever continues the Vạn Quyển cultivation game. The design and every
+decision taken with the owner are in [vanquyen-plan.md](vanquyen-plan.md); read it first. This page
+says where the work stands, how to work on it, and what is left, in order.
+
+## Where it stands
+
+**Released in v2.6.0** (2026-12-09, `feat/vanquyen` merged into `main`). Phases 1, 2a, 2b, 2c, 3 (spirit
+beasts), 4a (đan dược and pháp bảo), 4b (combat) and 4c (bí cảnh, beast jobs, cơ duyên) are built and checked in the simulator; tried on the X4 Pro and the Metalio Plus
+(2026-12-09), not yet on an X3, X4 or X4 Classic.
+
+| Part | Code |
+|---|---|
+| Rules (pure logic, host-tested) | `lib/VanQuyen/VanQuyenGame.h/.cpp`, combat in `VanQuyenBattle.h/.cpp`, bí cảnh in `VanQuyenBiCanh.h/.cpp` |
+| Unit tests (78) and the pace tool (`--battle`: boss and yêu vương odds, the first thú quý) | `test/vanquyen_game/VanQuyenGameTest.cpp`, `VanQuyenPace.cpp` |
+| Save, reading credit, khai mở bí kíp, beast actions | `src/vanquyen/VanQuyenService.h/.cpp` |
+| Động phủ, Tu luyện, Linh thú, Bảo khố, Phường thị, bí cảnh and its map, battle, cơ duyên, thiên kiếp, đột phá, chuyển thế screens | `src/activities/vanquyen/VanQuyenActivity.h/.cpp` |
+| Sleep screen (Sleep Screen = Vạn Quyển, value 13) | `src/activities/boot_sleep/SleepActivity.cpp` (`renderVanQuyenSleepScreen`) |
+| Book-opening popup | `src/activities/reader/BookLoadingFeedback.*`, `ReaderActivity.cpp` |
+| Strings | `STR_VQ_*` in `lib/I18n/translations/{english,vietnamese}.yaml` |
+| Art (SD card, not committed) | `scripts/generate_vanquyen_art.py` from the inkdex repo's `assets/game/build` |
+| Test save for the simulator | `scripts/vanquyen_test_save.py` (`VQ_BEASTS=1` for a v9 save with eggs, beasts, herbs, pills, pháp bảo, two yêu thú waiting and linh thạch; `VQ_WOUND`, `VQ_THE_LUC`, `VQ_CO_DUYEN=1|2`, `VQ_RARE=1`) |
+| The card on Hôm nay | `src/activities/home/InkHomeActivity.cpp` (`drawVanQuyen`, `vanQuyenNotice`), `VanQuyenService::homeCard` |
+
+Save format v9 (`/.crosspoint/vanquyen.bin`, 1,361 B), reads v1-v8. The service keeps its State
+copies and save buffers on the heap (each ~1.4 KB since v9). Last measured, with phase 4c: pokemon-x4-pro
+93.1% (6,098,124 of 6,553,600 B); pokemon-x4-classic 87.5% (5,734,849 B, before the job line), both 2026-12-08.
+The branch took `origin/main` in on 2026-12-08 (merge commit, 475 commits: the tabbed Home, Inkdex,
+Noto Sans as the one UI face, Settings regrouped). After the next merge, check that Settings > Apps &
+features still lists both Vạn Quyển switches (main builds that list by hand) and that the
+Applications row still launches the game (`launchApp`).
+
+**Touch readers (2026-12-09).** Where `mappedInput.hasTouchHardware()` (the Metalio Plus has no
+front keys, and the theme draws no key hints on touch), the game draws its own controls instead of
+the hints, all near the bottom where the thumb is: the five pages as tabs (swipe left/right steps
+them, a swipe from the left edge is Back); Động phủ's action (Đột phá, Nghênh chiến, Chuyển thế and
+its Hủy) as a button over the tabs, the only thing on that page that acts; short lists sitting on
+the tabs (a tap opens a row, up/down swipes page); a battle's moves and commands as two columns of
+buttons with Chạy / Đổi chiêu under them; on the bí cảnh map a tap walks to the tile (`walkTo`: a
+breadth-first path around the marks in sight, through the fog when it must, stopping at the first
+thing met) and a swipe takes one step, with Rời at the bottom. Key readers are unchanged. Checked
+in the `pokemon-metalio-plus-simulator` in portrait; its landscape screenshots show only the left
+part of the screen (a simulator limit, the build before this change does the same), so landscape
+touch is still to try on the reader. Pokémon and Vạn Quyển are now the first tiles of the inkdex
+Applications grid.
+
+## Rules of the repo (from CLAUDE.md and the owner)
+
+- Build in WSL (Ubuntu-26.04, `~/xteink-pokemon-game`), one build at a time. `pio` is at
+  `~/.platformio/penv/bin/pio`.
+- Commit locally; push, tag or release only when the owner says so. Code and docs in separate
+  commits. Ask the owner, with a proposal, before any design-level change (balance, rules, what a
+  screen shows).
+- Never `git add` `images/`, `books/` or the Bookerly fonts; the art output stays off git.
+- Never build `-e x4-pro`; no `custom_sdkconfig` on the X4 Pro. The game is in every device env:
+  `pokemon-x4-pro`, `pokemon-x4-classic`, `pokemon-x3`, `pokemon-metalio-plus` (built with PlatformIO
+  6.2.0, see CLAUDE.md), and the simulators `pokemon-simulator-X3`, `pokemon-simulator-X4Pro`,
+  `pokemon-x4-pro-simulator`, `pokemon-metalio-plus-simulator`.
+- Reply to the owner in Vietnamese.
+
+## How to check a change
+
+1. Unit tests: `cd test/build && make VanQuyenGameTest VanQuyenPace && ./vanquyen_game/VanQuyenGameTest`.
+   `./vanquyen_game/VanQuyenPace` prints days per realm and weeks per life for five reader profiles;
+   rerun it after any balance change and update the tables in the plan.
+2. Smoke test: `python3 scripts/run_simulator_smoke_test.py --env pokemon-simulator-X3 --no-build`
+   (with `pio` on `PATH`, after `pio run -e pokemon-simulator-X3`).
+3. Screens in the simulator: make an `fs_/` in an empty directory with the art (`fs_/vanquyen/`), a
+   save from `scripts/vanquyen_test_save.py`, and `fs_/.crosspoint/crossink-settings.json` such as
+   `{"vanQuyenEnabled":1,"language":"VI","clockUtcOffsetQ":76,"sleepScreen":13}`. Run
+   `.pio/build/pokemon-simulator-X3/program` from that directory with `SDL_VIDEODRIVER=offscreen`,
+   `CROSSPOINT_SIM_INPUT_SCRIPT` (`<ms>:<KEY>[:<hold ms>]` joined by `;`; keys BACK, CONFIRM, LEFT,
+   RIGHT, UP, DOWN, POWER, SLEEP, QUIT) and `CROSSPOINT_SIM_SCREENSHOTS` (`<ms>:<path.bmp>;...`).
+   The simulator opens on Hôm nay; with the Vạn Quyển card on and no weather, `UP` then `CONFIRM`
+   opens the game (the focus wraps to the last card).
+4. Flash: `pio run -e pokemon-x4-pro` and note the percentage in the plan's status.
+
+## Open tasks, in order
+
+### Before the first release
+
+1. **Try it on a real X4 Pro.** Flash `pokemon-x4-pro` (Windows esptool on the COM port), copy the
+   art to the SD card, switch Vạn Quyển on in Settings > Apps & features, and check:
+   - the Vạn Quyển card on Hôm nay: its marks after reading (new eggs, a hatch), cleared by opening
+     the game; with the card off, the weather in its place;
+   - reading credits linh khí (Động phủ after a few page-turning minutes);
+   - the "Khai mở bí kíp · hệ …" line on a new book's opening popup (it shows for under 50 ms in the
+     simulator, so only the log proved it there);
+   - the gray art screens: Động phủ, thiên kiếp, đột phá, trứng nở, sleep screen (with the bản
+     mệnh's card); no gray ghost after leaving them, and how slow the gray refresh feels;
+   - the Linh thú page's 1-bit art (hộ pháp card, beast and egg menus) with fast refresh;
+   - touch: the header back button, taps as Confirm, and the page switch; on the Metalio Plus the
+     tabs, the action button, battle buttons and the map's tap-to-walk, in both orientations;
+   - an old save (v1-v3) from before carries over.
+2. **Check `pokemon-x4-classic` on a reader.** It builds (2026-12-08, 91.0% flash); not tried on a
+   real X4 yet.
+3. **Ship the art: done by hand for v2.6.0.** `generate_vanquyen_art.py` writes `/vanquyen/` (all three
+   widths); zipped as `xteink-pokemon-vanquyen-art.zip` (+ `.sha256`) and uploaded to the release by
+   hand, like the Pokémon art pack (docs/release-checklist.md). Re-upload it to each later release,
+   or a new one when the art changes. Not automated.
+4. **Landscape is done** in the simulator (2026-12-09, X3 and X4 Pro): the game's own orientation
+   setting (Auto, Dọc, Ngang) and a landscape layout for every screen (plan: "Orientation"). The
+   sleep screen stays portrait. Not tried: the tilt sensor's Auto (Metalio Plus only), and the side
+   buttons on a reader in landscape.
+   Ask the owner whether this blocks the first release.
+5. **Move the design: done (2026-12-09).** What still holds of the inkdex design is in
+   [vanquyen-design.md](vanquyen-design.md) (with a list of what was dropped), the art style and
+   pipeline in [vanquyen-art.md](vanquyen-art.md), the ChatGPT prompts in
+   [vanquyen-art-prompts.md](vanquyen-art-prompts.md). The plan stays the source of truth.
+6. **User docs: done (2026-12-09).** [docs/vanquyen-game.md](../vanquyen-game.md) and its Vietnamese
+   twin [docs/vanquyen-game.vi.md](../vanquyen-game.vi.md); README, installation and user guide link them.
+7. **Merged into `main`** for v2.6.0 (2026-12-09); new work goes on a branch from `main`.
+
+### Later phases (from the plan; propose details to the owner first)
+
+8. **Phase 3 is done** in the simulator (2026-12-08): the beast and egg art, and the card on Hôm
+   nay that marks new eggs, hatched beasts and a free incubator (the plan's "The card on Hôm nay").
+   All four last-row layouts checked in the simulator with a Desk forecast on the SD card.
+   Beast jobs moved to phase 4.
+9. **Phase 4a is done** in the simulator (2026-12-08): thảo dược, the đan phòng, the lò luyện and
+   pháp bảo, the Bảo khố page (plan: "Đan dược and pháp bảo (phase 4a)"). Not on screen yet: herbs
+   and forging from real reading (unit tests and the pace tool cover them). The item icons are wired
+   (2026-12-08): `generate_vanquyen_art.py` writes them and the scenes once inkdex has the art
+   ([vanquyen-art-prompts.md](vanquyen-art-prompts.md)), and the rows, Luyện đan, the Phường thị and the lôi kiếp battle
+   draw them. All of that art is drawn (2026-12-09) and checked in the simulator.
+   **Phase 4b is done** in the simulator (2026-12-08): yêu thú, the battle screen, the lôi kiếp boss
+   before each breakthrough, wounds healed by reading, linh thạch and the Phường thị (plan: "Combat
+   (phase 4b)"). The boss stays at 130% (the owner, after the plan's boss simulation): it needs a
+   beast to win. The yêu thú art is in (2026-12-08); the generator writes every species inkdex has drawn.
+   **Phase 4c is done** in the simulator (2026-12-08): bí cảnh (five maps, fog, thể lực, yêu vương),
+   the ten beast jobs and a cơ duyên a day in place of kỳ ngộ (plan: "Bí cảnh, beast jobs and cơ
+   duyên (phase 4c)"). Yêu vương art: all five in (2026-12-09), and a real day of reading for thể lực and the cơ duyên (only
+   unit tests and a prepared save so far).
+   Then (2026-12-08, the owner): no bản mệnh any more, and the five thú quý (ngũ phương thần thú)
+   hatch from eggs at 2-50% by grade in place of the second linh thú of each element. Their art is in
+   (2026-12-09); the hatching screen shows them.
+10. **Phase 5, X3 and Metalio Plus:** the game is on in `pokemon-x3` (95.1% flash, 2026-12-09, after
+    the earlier flash work) and `pokemon-metalio-plus` (93.1% of its slot). Both build; neither tried on
+    a reader. The X3 updates only from the SD card: try the same build on the X4 Pro first. The art
+    script writes 528-pixel files for the X3 and 684-pixel ones for the Metalio Plus; the Metalio Plus
+    simulator shows every screen in both orientations (2026-12-09). The Plus shows images at 16 levels
+    (metalio-e-ink4-plus.md, "Images at 16 levels"), so its backgrounds and the beasts' 2-bit files are
+    4-bit BMPs from inkdex's 4-bit Metalio art; its 1-bit files and icons are the X4 Pro's.
+
+### Small things noticed
+
+- Navigation (the owner, 2026-12-09): Left/Right step through the pages everywhere, also on the
+  main list of Linh thú, Bảo khố and Bí cảnh, where the hints name the pages and the side buttons
+  (or a tap) move the selection; in the lists under them Left/Right still move the selection.
+  Before, Bảo khố could not be reached once bí cảnh was open. Try the side buttons on a reader.
+
+- After a chuyển thế the sleep screen adds a third line, "Kiếp <n> · <title>", under realm, linh khí
+  and quyển (checked in the simulator with `VQ_LIVES=2`); check it fits on the X4 Pro.
+- The confirm-button label "Chuyển thế" just fits its button on the X3; check the X4 Pro and English
+  ("Reincarnate").
+- Words read are not counted; the credit is verified minutes (see "Reading credit" in the plan).
+- Phase 3 was tried in the simulator only with a prepared save (`VQ_BEASTS=1`): hatching from real
+  reading, the hourly egg roll and the hộ pháp's draw were checked by the unit tests and the pace
+  tool, not on screen.

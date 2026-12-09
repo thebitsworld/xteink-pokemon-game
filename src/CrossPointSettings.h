@@ -40,6 +40,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     MINIMAL_STATS_SLEEP = 10,
     DASHBOARD_SLEEP = 11,
     COVER_OVERLAY = 12,
+    // Offered only in builds with Vạn Quyển; other builds draw the default screen.
+    VANQUYEN_SLEEP = 13,
     SLEEP_SCREEN_MODE_COUNT
   };
   enum SLEEP_SCREEN_COVER_MODE { FIT = 0, CROP = 1, SLEEP_SCREEN_COVER_MODE_COUNT };
@@ -728,7 +730,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Readers with a frontlight: while the light is on, Desk stays awake on battery (no battery
   // saver), since the light's PWM stops in sleep.
   uint8_t deskLightAwake = 0;
-  uint8_t deskShowCalendar = 1;    // pages after the clock
+  uint8_t deskShowCalendar = 1;  // pages after the clock
   uint8_t deskShowPc = 1;
   uint8_t deskShowPhoto = 1;
   uint8_t deskShowPomodoro = 1;
@@ -738,6 +740,14 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t slideshowEnabled = 1;
 #if defined(CROSSINK_ENABLE_POKEMON)
   uint8_t pokemonGameEnabled = 1;
+#endif
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+  // On by default (owner's choice, 2026-12-08), like the Pokemon game; a saved "off" stays off.
+  uint8_t vanQuyenEnabled = 1;
+  uint8_t vanQuyenHomeScreen = 1;  // its card on Hôm nay (in place of the weather)
+  // The game's orientation: 0 auto (the tilt sensor where it turns screens, else the reader's orientation),
+  // 1 portrait, 2 landscape. The sleep screen stays portrait.
+  uint8_t vanQuyenOrientation = 0;
 #endif
 #if defined(CROSSINK_ENABLE_LUA_APPS)
   uint8_t applicationsEnabled = 1;

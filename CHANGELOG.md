@@ -1,5 +1,17 @@
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-09
+
+### Added
+
+- **Vạn Quyển, a cultivation (tu tiên) reading game beside the Pokémon game.** Reading real books grows a cultivator: verified reading minutes turn into linh khí, a thiên kiếp trial and a lôi kiếp battle open each breakthrough, from Luyện Khí to Phi Thăng and then chuyển thế. Spirit beasts hatch from eggs earned by reading (with the rare thú quý), and there are đan dược and pháp bảo, the Phường thị, five bí cảnh maps with yêu thú and yêu vương, beast jobs and a cơ duyên a day. One reading session credits both games. It is on by default (Settings → Apps & features, which also holds its card on Today and its own orientation: Auto, portrait or landscape), opens from Applications and has its own sleep screen. On touch readers (Metalio E-INK4 Plus, X4 Pro) it is played by touch: page tabs at the bottom, swipes, and tap to walk on the map. The pictures come in a separate download, `xteink-pokemon-vanquyen-art.zip` on this release: unzip it to the SD card root (it makes a `/vanquyen/` folder with every screen size); without it the game shows text in their place. See [The Vạn Quyển game](docs/vanquyen-game.md).
+- Metalio Plus: **pictures are shown at 16 gray levels** instead of 4 (images in books, BMP, JPEG, PNG and GIF files, the game art); text is unchanged.
+
+### Fixed
+
+- **A language installed from the SD card no longer mixes in English after an update.** A cached language pack older than the firmware lacked the new strings, which then showed in English; when the firmware has that language built in (English, Vietnamese) and the cached pack lacks some of its strings, the built-in one is used.
+- X4 Pro: **USB Drive ends when the cable is pulled** (it stayed on the connected screen). A computer going to sleep still keeps the drive.
+
 ## [2.5.6] - 2026-12-09
 
 ### Added

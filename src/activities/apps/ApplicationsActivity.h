@@ -21,6 +21,9 @@
 #include "components/icons/homeExtraIcons.h"
 #include "components/icons/listIcons.h"
 #include "activities/pokemon/PokemonActivity.h"
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+#include "activities/vanquyen/VanQuyenActivity.h"
+#endif
 #include "activities/util/SlideshowActivity.h"
 #include "FeatureToggles.h"
 #if CROSSINK_GAMEBOY
@@ -172,6 +175,7 @@ class ApplicationsActivity : public Activity {
         renderer.drawIcon(app.iconData, iconX, iconY, ICON_SIZE, ICON_SIZE);
       } else {
         const freeink::Icon& icon = app.pokemon     ? icon_pokeball_32
+                                    : app.vanQuyen  ? icon_landmark_32
                                     : app.gameBoy   ? icon_gamepad_32
                                     : app.slideshow ? icon_image_32
                                     : app.builtIn ? (app.icon == UIIcon::Settings ? icon_cog_32 : icon_lyra_library_32)
@@ -228,6 +232,16 @@ class ApplicationsActivity : public Activity {
                              });
       return;
     }
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+    if (app.vanQuyen) {
+      startActivityForResult(std::make_unique<VanQuyenActivity>(renderer, mappedInput),
+                             [this](const ActivityResult&) {
+                               refreshMenuList();
+                               requestUpdate();
+                             });
+      return;
+    }
+#endif
     if (app.plugins) {
       activityManager.goToPlugins();
       return;
@@ -335,6 +349,7 @@ class ApplicationsActivity : public Activity {
     bool assistant = false;  // the AI voice assistant (CROSSINK_AI_VOICE: the Metalio Plus)
     bool audiobooks = false;  // the MP3 audiobook player (CROSSINK_AUDIOBOOK: the Metalio Plus)
     bool pokemon = false;    // the built-in Pokemon game
+    bool vanQuyen = false;   // the built-in Vạn Quyển cultivation game
     bool hasGuide = false;   // a "How to play" guide in its folder (GuideViewerActivity)
     std::string dir;        // SD-card app: its folder and entry script
     std::string entry;
@@ -580,6 +595,17 @@ class ApplicationsActivity : public Activity {
     gameBoy.gameBoy = true;
     visibleApps.insert(visibleApps.begin(), std::move(gameBoy));
 #endif
+
+    // Vạn Quyển comes right after the Pokemon game (inserted first, so it ends second).
+    if (features::vanQuyen()) {
+      AppEntry vanQuyen;
+      vanQuyen.name = tr(STR_VANQUYEN);
+      vanQuyen.detail = tr(STR_VANQUYEN_APP_DETAIL);
+      vanQuyen.icon = UIIcon::Library;
+      vanQuyen.builtIn = true;
+      vanQuyen.vanQuyen = true;
+      visibleApps.insert(visibleApps.begin(), std::move(vanQuyen));
+    }
 
     // The Pokemon game leads the list; Home keeps only its band.
     if (features::pokemonGame()) {

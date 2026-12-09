@@ -222,7 +222,7 @@ void mappedPngRow(void* user, int dstY, const uint8_t* levels, int width) {
     if (!ctx->cache.advanceTo(dstY)) {
       ctx->caching = false;
     } else {
-      cw.init(ctx->cache.buffer, ctx->cache.bytesPerRow, ctx->cache.bandRows, ctx->cache.originX);
+      cw.init(ctx->cache.buffer, ctx->cache.bytesPerRow, ctx->cache.bandRows, ctx->cache.originX, ctx->cache.levels);
       cw.beginRow(outY, ctx->config->y + ctx->cache.bandStart);
     }
   }
@@ -307,7 +307,7 @@ int pngDrawCallback(PNGDRAW* pDraw) {
         caching = false;
         ctx->caching = false;
       } else {
-        cw.init(ctx->cache.buffer, ctx->cache.bytesPerRow, ctx->cache.bandRows, ctx->cache.originX);
+        cw.init(ctx->cache.buffer, ctx->cache.bytesPerRow, ctx->cache.bandRows, ctx->cache.originX, ctx->cache.levels);
         cw.beginRow(outY, ctx->config->y + ctx->cache.bandStart);
       }
     }
@@ -323,8 +323,8 @@ int pngDrawCallback(PNGDRAW* pDraw) {
         const uint8_t ditheredGray = ctx->config->finalMonochrome ? quantizeGrayToMono(gray, dstX, dstY, useDithering)
                                      : useDithering               ? applyBayerDither4Level(gray, outX, outY)
                                                                   : quantizeGrayTo4Level(gray);
-        pw.writePixel(outX, ditheredGray);
-        if (caching) cw.writePixel(outX, ditheredGray);
+        pw.writePixel(outX, ditheredGray, gray);
+        if (caching) cw.writePixel(outX, ditheredGray, gray);
       }
 
       // Bresenham-style stepping: advance srcX based on ratio srcWidth/dstWidth
@@ -484,7 +484,7 @@ bool PngToFramebufferConverter::decodeToFramebuffer(const std::string& imagePath
   // re-decode on every one of an image page's ~14 render passes.
   ctx.caching = !config.cachePath.empty();
   if (ctx.caching) {
-    if (!ctx.cache.begin(config.cachePath, ctx.dstWidth, ctx.dstHeight, config.x, config.y, 1)) {
+    if (!ctx.cache.begin(config.cachePath, ctx.dstWidth, ctx.dstHeight, config.x, config.y, 1, config.cacheLevels)) {
       LOG_ERR("PNG", "Failed to start cache stream, continuing without caching");
       ctx.caching = false;
     }
@@ -496,7 +496,9 @@ bool PngToFramebufferConverter::decodeToFramebuffer(const std::string& imagePath
   // The SDK owns/frees its fallible row allocations, including partial OOM.
   freeink::ImageToneMapper toneMapper;
   const auto heap = MemoryBudget::snapshot();
-  if (PngToneMapperPolicy::mayMap(config.useDithering, renderer.getRenderMode() == GfxRenderer::BW, ctx.caching) &&
+  // xteink-pokemon: a cache with levels needs each pixel's luminance, which the mapper does not give.
+  if (!config.cacheLevels &&
+      PngToneMapperPolicy::mayMap(config.useDithering, renderer.getRenderMode() == GfxRenderer::BW, ctx.caching) &&
       PngToneMapperPolicy::admits(ctx.srcWidth, ctx.srcHeight, ctx.dstWidth, ctx.dstHeight, heap.freeHeap,
                                   heap.maxAllocHeap)) {
     if (toneMapper.begin(ctx.srcWidth, ctx.srcHeight, ctx.dstWidth, ctx.dstHeight, config.finalMonochrome ? 2 : 4,

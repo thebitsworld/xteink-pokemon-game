@@ -38,11 +38,20 @@ void ImageBlock::setExtractor(void* context, ExtractFn extract, SeedCacheFn seed
 
 namespace {
 
+bool g_levelCache = false;
+
+// A grey cache with levels: one byte a pixel (PixelCache::levels).
+bool cacheHasLevels(const bool grayscale) { return grayscale && g_levelCache; }
+
+size_t cacheBytesPerRow(const int width, const bool levels) {
+  return levels ? static_cast<size_t>(width) : (static_cast<size_t>(width) + 3U) / 4U;
+}
+
 std::string getCachePath(const std::string& imagePath, const bool grayscale) {
   // Never resize or reinterpret already-quantized pixels. Gray revision 4
   // invalidates old resized optimizer pixels; mono stores only 0/3 endpoints.
   const size_t dotPos = imagePath.rfind('.');
-  const char* suffix = grayscale ? "_gray_v4.pxc" : "_mono_v1.pxc";
+  const char* suffix = cacheHasLevels(grayscale) ? "_g16_v1.pxc" : grayscale ? "_gray_v4.pxc" : "_mono_v1.pxc";
   return (dotPos != std::string::npos ? imagePath.substr(0, dotPos) : imagePath) + suffix;
 }
 
@@ -83,7 +92,7 @@ CachedImageClip cachedImageClip(const GfxRenderer& renderer, int x, int y, int w
 }
 
 bool readValidCacheHeader(FsFile& cacheFile, const int expectedWidth, const int expectedHeight, uint16_t& cachedWidth,
-                          uint16_t& cachedHeight) {
+                          uint16_t& cachedHeight, const bool levels) {
   if (cacheFile.read(&cachedWidth, 2) != 2 || cacheFile.read(&cachedHeight, 2) != 2) {
     return false;
   }
@@ -94,7 +103,7 @@ bool readValidCacheHeader(FsFile& cacheFile, const int expectedWidth, const int 
     return false;
   }
 
-  const size_t bytesPerRow = (cachedWidth + 3) / 4;
+  const size_t bytesPerRow = cacheBytesPerRow(cachedWidth, levels);
   const size_t expectedSize = 4 + bytesPerRow * cachedHeight;
   return cacheFile.size() >= expectedSize;
 }
@@ -275,12 +284,19 @@ bool renderCachedPixels(GfxRenderer& renderer, const uint8_t* pixels, const uint
   const auto clip = cachedImageClip(renderer, x, y, cachedWidth, cachedHeight);
   if (clip.empty()) return true;
 
-  const int bytesPerRow = (cachedWidth + 3) / 4;
+  const bool levels = cacheHasLevels(imageGrayscale);
+  const int bytesPerRow = static_cast<int>(cacheBytesPerRow(cachedWidth, levels));
   DirectPixelWriter pw;
   pw.init(renderer, imageGrayscale, !imageGrayscale);
   for (int row = clip.y0; row < clip.y1; ++row) {
     const uint8_t* rowBuffer = pixels + static_cast<size_t>(row) * bytesPerRow;
     pw.beginRow(y + row);
+    if (levels) {
+      for (int col = clip.x0; col < clip.x1; ++col) {
+        pw.writePixelLevel(x + col, (rowBuffer[col] >> 4) & 0x03, rowBuffer[col] & 0x0F);
+      }
+      continue;
+    }
     for (int col = clip.x0; col < clip.x1; ++col) {
       const int byteIdx = col >> 2;
       const int bitShift = 6 - (col & 3) * 2;
@@ -307,7 +323,8 @@ bool renderFromCache(GfxRenderer& renderer, const std::string& cachePath, int x,
   }
 
   uint16_t cachedWidth, cachedHeight;
-  if (!readValidCacheHeader(cacheFile, expectedWidth, expectedHeight, cachedWidth, cachedHeight)) {
+  const bool levels = cacheHasLevels(imageGrayscale);
+  if (!readValidCacheHeader(cacheFile, expectedWidth, expectedHeight, cachedWidth, cachedHeight, levels)) {
     LOG_ERR("IMG", "Invalid image cache: %s", cachePath.c_str());
     invalidateRetainedPxcPath(cachePath);
     cacheFile.close();
@@ -320,7 +337,7 @@ bool renderFromCache(GfxRenderer& renderer, const std::string& cachePath, int x,
     return true;
   }
 
-  const size_t bytesPerRow = (cachedWidth + 3U) / 4U;
+  const size_t bytesPerRow = cacheBytesPerRow(cachedWidth, levels);
   const size_t pixelBytes = bytesPerRow * cachedHeight;
 
   if (psramHeapAvailable() && pixelBytes <= MAX_RETAINED_PXC_BYTES) {
@@ -352,7 +369,7 @@ bool renderFromCache(GfxRenderer& renderer, const std::string& cachePath, int x,
   // cachedHeight (~728) tiny reads through the storage mutex + SdFat each time —
   // the dominant cost of displaying an image page. Batching rows into a ~4KB
   // buffer cuts that to ~20 reads per pass without holding the whole image.
-  const int bytesPerRowInt = (cachedWidth + 3) / 4;  // 2 bits per pixel, 4 pixels per byte
+  const int bytesPerRowInt = static_cast<int>(bytesPerRow);  // 2 bits per pixel, 4 pixels per byte; or a byte each
   const int rowsToRender = clip.y1 - clip.y0;
   int rowsPerRead = 4096 / bytesPerRowInt;
   if (rowsPerRead < 1) rowsPerRead = 1;
@@ -403,6 +420,12 @@ bool renderFromCache(GfxRenderer& renderer, const std::string& cachePath, int x,
     pw.beginRow(destY);
     // Clip before unpacking, including portrait strip columns. Row reads stay
     // sequential and batched; this reduces pixel work, not portrait SD bytes.
+    if (levels) {
+      for (int col = clip.x0; col < clip.x1; col++) {
+        pw.writePixelLevel(x + col, (rowBuffer[col] >> 4) & 0x03, rowBuffer[col] & 0x0F);
+      }
+      continue;
+    }
     for (int col = clip.x0; col < clip.x1; col++) {
       const int byteIdx = col >> 2;            // col / 4
       const int bitShift = 6 - (col & 3) * 2;  // MSB first within byte
@@ -427,7 +450,7 @@ bool ImageBlock::hasValidCache(const bool grayscale) const {
   }
 
   uint16_t cachedWidth, cachedHeight;
-  const bool valid = readValidCacheHeader(cacheFile, width, height, cachedWidth, cachedHeight);
+  const bool valid = readValidCacheHeader(cacheFile, width, height, cachedWidth, cachedHeight, cacheHasLevels(grayscale));
   cacheFile.close();
   return valid;
 }
@@ -443,7 +466,7 @@ void ImageBlock::prepareCache(const bool grayscale) const {
   // regenerated so a retained previous payload cannot outlive that write.
   invalidateRetainedPxcPath(cache);
   // Bundled optimizer pixels are already four-level output, not luminance.
-  if (grayscale && seedCacheFn) {
+  if (grayscale && seedCacheFn && !cacheHasLevels(grayscale)) {
     Storage.remove((cache + ".optimizer.tmp").c_str());
     if (seedCacheFn(extractContext, sourcePath.c_str(), width, height, cache.c_str())) return;
   }
@@ -463,6 +486,9 @@ void ImageBlock::clearSessionRenderFailures() {
   failedImageCount = 0;
   releaseSessionPixelCache();
 }
+
+void ImageBlock::setLevelCache(const bool on) { g_levelCache = on; }
+bool ImageBlock::levelCache() { return g_levelCache; }
 
 void ImageBlock::releaseSessionPixelCache() {
   retainedPxcCapacity = 0;
@@ -586,6 +612,7 @@ bool ImageBlock::render(GfxRenderer& renderer, const int x, const int y, const b
     // so the next grayscale pass cannot draw its previous generation.
     invalidateRetainedPxcPath(cachePath);
     config.cachePath = cachePath;  // Enable caching during decode
+    config.cacheLevels = cacheHasLevels(grayscale);
   }
 
   ImageToFramebufferDecoder* decoder = ImageDecoderFactory::getDecoder(imagePath);

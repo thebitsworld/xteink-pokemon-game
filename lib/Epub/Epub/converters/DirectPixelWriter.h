@@ -29,6 +29,9 @@ struct DirectPixelWriter {
   // (originY 0, clipRows panelHeight) so the clip doubles as a bounds guard.
   int originY;
   int clipRows;
+  // xteink-pokemon: the renderer while it keeps 16-level image pixels (GfxRenderer::gray16Pass), else nullptr.
+  const GfxRenderer* g16;
+  int phyWidth, phyHeight;
 
   // Orientation is collapsed into a linear transform:
   //   phyX = phyXBase + x * phyXStepX + y * phyXStepY
@@ -54,6 +57,9 @@ struct DirectPixelWriter {
 
     const int phyW = renderer.getDisplayWidth();
     const int phyH = renderer.getDisplayHeight();
+    phyWidth = phyW;
+    phyHeight = phyH;
+    g16 = renderer.gray16Pass() && grayscale && !finalMonochrome ? &renderer : nullptr;
 
     switch (renderer.getOrientation()) {
       case GfxRenderer::Portrait:
@@ -112,10 +118,30 @@ struct DirectPixelWriter {
     rowPhyYBase = phyYBase + logicalY * phyYStepY;
   }
 
+  // xteink-pokemon: keep this pixel's 16-level value (`code` its 2-bit one) while the renderer asks for them.
+  inline void putLevel(int logicalX, uint8_t code, uint8_t level) const {
+    const int phyX = rowPhyXBase + logicalX * phyXStepX;
+    const int phyY = rowPhyYBase + logicalX * phyYStepX;
+    if (static_cast<unsigned>(phyX) >= static_cast<unsigned>(phyWidth) ||
+        static_cast<unsigned>(phyY) >= static_cast<unsigned>(phyHeight))
+      return;
+    g16->putGray16(phyX, phyY, code, level);
+  }
+
+  // A pixel replayed from a cache with levels: its 2-bit value and its 16-level one.
+  inline void writePixelLevel(int logicalX, uint8_t code, uint8_t level) const {
+    if (g16) putLevel(logicalX, code, level);
+    writePixel(logicalX, code);
+  }
+
   // Write a single 2-bit dithered pixel value to the framebuffer.
   // Must be called after beginRow() for the current row.
   // No bounds checking — caller guarantees coordinates are valid.
-  inline void writePixel(int logicalX, uint8_t pixelValue) const {
+  // `gray`, when given (0..255), is the luminance the value was quantized from: the 16-level pass keeps it.
+  inline void writePixel(int logicalX, uint8_t pixelValue, int gray = -1) const {
+    if (g16 && gray >= 0) {
+      putLevel(logicalX, pixelValue, GfxRenderer::gray16Level(static_cast<uint8_t>(gray), logicalX, logicalRow));
+    }
     // Determine whether to draw based on render mode
     bool draw;
     bool state;
@@ -181,17 +207,23 @@ struct DirectCacheWriter {
   int bandRows;
   int originX;
   uint8_t* rowPtr;  // Pre-computed for current row; nullptr if row is out of band
+  bool levels;      // xteink-pokemon: a byte a pixel, the 2-bit value << 4 | the 16-level one (PixelCache::levels)
+  int rowY;
 
-  void init(uint8_t* cacheBuffer, int cacheBytesPerRow, int cacheBandRows, int cacheOriginX) {
+  void init(uint8_t* cacheBuffer, int cacheBytesPerRow, int cacheBandRows, int cacheOriginX,
+            bool cacheLevels = false) {
     buffer = cacheBuffer;
     bytesPerRow = cacheBytesPerRow;
     bandRows = cacheBandRows;
     originX = cacheOriginX;
     rowPtr = nullptr;
+    levels = cacheLevels;
+    rowY = 0;
   }
 
   // Call once per row before the column loop. Drops rows outside the band.
   inline void beginRow(int screenY, int cacheOriginY) {
+    rowY = screenY;
     const int localRow = screenY - cacheOriginY;
     rowPtr = (static_cast<unsigned>(localRow) < static_cast<unsigned>(bandRows))
                  ? buffer + (size_t)localRow * bytesPerRow
@@ -200,9 +232,17 @@ struct DirectCacheWriter {
 
   // Write a 2-bit pixel value. Drops the write if the row is out of band or the
   // column is out of range.
-  inline void writePixel(int screenX, uint8_t value) const {
+  inline void writePixel(int screenX, uint8_t value, int gray = -1) const {
     if (!rowPtr) return;
     const int localX = screenX - originX;
+    if (levels) {
+      if (static_cast<unsigned>(localX) >= static_cast<unsigned>(bytesPerRow)) return;
+      // Without a luminance (a mapped or monochrome value) the level is the 2-bit value's own.
+      const uint8_t level =
+          gray >= 0 ? GfxRenderer::gray16Level(static_cast<uint8_t>(gray), screenX, rowY) : (value & 0x03) * 5;
+      rowPtr[localX] = static_cast<uint8_t>((value & 0x03) << 4 | level);
+      return;
+    }
     const int byteIdx = localX >> 2;  // localX / 4
     if (static_cast<unsigned>(byteIdx) >= static_cast<unsigned>(bytesPerRow)) return;
     const int bitShift = 6 - (localX & 3) * 2;  // MSB first: pixel 0 at bits 6-7

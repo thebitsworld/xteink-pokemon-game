@@ -123,6 +123,9 @@ bool g_wakeTurn = false;
 // The patches the next grey push lays over its page (epdiyLcdSetGrayPatches).
 const EpdiyLcdPatch* g_patches = nullptr;
 int g_patchCount = 0;
+// xteink-pokemon: the image levels the next grey push lays over its page (epdiyLcdSetGrayOverlay).
+const uint8_t* g_overlay = nullptr;
+uint16_t g_ovX0 = 0, g_ovY0 = 0, g_ovX1 = 0, g_ovY1 = 0;
 
 size_t frameBytes() { return static_cast<size_t>(epd_width()) / 2 * static_cast<size_t>(epd_height()); }
 
@@ -845,6 +848,7 @@ bool epdiyLcdDraw(const uint8_t* fb, EpdiyLcdRefresh mode, bool turnOff) {
   // buffer has become a selector plane.
   const size_t bytes = static_cast<size_t>(epd_width()) / 8 * static_cast<size_t>(epd_height());
   if (g_base != nullptr) memcpy(g_base, fb, bytes);
+  g_overlay = nullptr;  // a B/W page has no image levels
 
   fillFrom1bpp(fb);
 #if FREEINK_READPICO_DIAGNOSTICS
@@ -862,6 +866,46 @@ void epdiyLcdStashBase(const uint8_t* fb) {
   memcpy(g_base, fb, bytes);
 }
 
+namespace {
+// The 2-bit values' tones, as epdiyLcdDrawGray composes them.
+#if FREEINK_DEVICE_METALIO_PLUS
+// 深灰取 6：按 G1 实测 L*，6 级约等于 59% 墨量（3 级是 91%），最接近 2-bit 中「2/3 墨」的目标。
+// / Dark grey 6 on the Plus: by the L* measured on its glass (G1), level 6 is about 59% ink and level 3 91%; 6
+// is the nearer to the two-thirds the 2-bit value stands for (tenor note 261101, crisp text on white).
+constexpr uint8_t kDarkGray = 6;
+#else
+constexpr uint8_t kDarkGray = 3;   // 2-bit 值 1（深灰）/ 2-bit value 1 (dark)
+#endif
+constexpr uint8_t kLightGray = 8;  // 2-bit 值 2（浅灰）/ 2-bit value 2 (light)
+constexpr uint8_t kInkLevel = 0;   // 墨 = 黑 / ink is black
+constexpr uint8_t kPaperLevel = 15;  // 纸 = 白 / paper is white
+constexpr uint8_t kCodeTone[4] = {kInkLevel, kDarkGray, kLightGray, kPaperLevel};
+
+// xteink-pokemon: lay the overlay's image levels where the page still has the tone their code drew; true when one
+// of them is not what the glass holds.
+bool layOverlay(const int w) {
+  bool fresh = false;
+  for (int y = g_ovY0; y < g_ovY1; ++y) {
+    const uint8_t* orow = g_overlay + static_cast<size_t>(y) * w;
+    uint8_t* drow = g_fb4 + static_cast<size_t>(y) * (w / 2);
+    const uint8_t* grow = g_hl.back_fb + static_cast<size_t>(y) * (w / 2);
+    for (int x = g_ovX0; x < g_ovX1; ++x) {
+      const uint8_t o = orow[x];
+      if ((o & 0x40) == 0) continue;
+      const int shift = (x & 1) ? 4 : 0;
+      uint8_t& b = drow[x >> 1];
+      if (((b >> shift) & 0x0F) != kCodeTone[(o >> 4) & 0x03]) continue;
+      const uint8_t level = o & 0x0F;
+      b = static_cast<uint8_t>((b & ~(0x0F << shift)) | (level << shift));
+      if (((grow[x >> 1] >> shift) & 0x0F) != level) fresh = true;
+    }
+  }
+  return fresh;
+}
+}  // namespace
+
+uint8_t epdiyLcdToneOf2Bit(const uint8_t code) { return kCodeTone[code & 0x03]; }
+
 bool epdiyLcdDrawGray(const uint8_t* lsb, const uint8_t* msb, EpdiyLcdRefresh mode, bool turnOff) {
   if (!g_started || g_fb4 == nullptr || g_cfg == nullptr) return false;
   if (g_base == nullptr || lsb == nullptr || msb == nullptr) return false;
@@ -870,18 +914,7 @@ bool epdiyLcdDrawGray(const uint8_t* lsb, const uint8_t* msb, EpdiyLcdRefresh mo
   const int64_t conversionStartedUs = esp_timer_get_time();
 #endif
   // The existing 2-bit coverage maps directly to four panel tones. A set base
-  // bit is white (15); selector masks choose the two calibrated mid tones.
-#if FREEINK_DEVICE_METALIO_PLUS
-  // 深灰取 6：按 G1 实测 L*，6 级约等于 59% 墨量（3 级是 91%），最接近 2-bit 中「2/3 墨」的目标。
-  // / Dark grey 6 on the Plus: by the L* measured on its glass (G1), level 6 is about 59% ink and level 3 91%; 6
-  // is the nearer to the two-thirds the 2-bit value stands for (tenor note 261101, crisp text on white).
-  constexpr uint8_t kDarkGray = 6;
-#else
-  constexpr uint8_t kDarkGray = 3;   // 2-bit 值 1（深灰）/ 2-bit value 1 (dark)
-#endif
-  constexpr uint8_t kLightGray = 8;  // 2-bit 值 2（浅灰）/ 2-bit value 2 (light)
-  constexpr int kInkLevel = 0;       // 墨 = 黑 / ink is black
-  constexpr int kPaperLevel = 15;    // 纸 = 白 / paper is white
+  // bit is white (15); selector masks choose the two calibrated mid tones (kCodeTone).
 
   const int w = static_cast<int>(epd_width());
   const int h = static_cast<int>(epd_height());
@@ -917,10 +950,35 @@ bool epdiyLcdDrawGray(const uint8_t* lsb, const uint8_t* msb, EpdiyLcdRefresh mo
   g_patches = nullptr;
   g_patchCount = 0;
 
+  // xteink-pokemon: the image levels. New ones on the glass need the clean table: the page turn moves a pixel from
+  // where the glass is, and only the rails give the 16 levels their true tone.
+  if (g_overlay != nullptr && g_ovX0 < g_ovX1 && g_ovY0 < g_ovY1) {
+    const bool fresh = layOverlay(w);
+    if (fresh && g_baselineKnown && !g_wakeTurn &&
+        (mode == EpdiyLcdRefresh::Fast || mode == EpdiyLcdRefresh::TextTurn))
+      mode = EpdiyLcdRefresh::Full;
+  }
+  g_overlay = nullptr;
+
 #if FREEINK_READPICO_DIAGNOSTICS
   recordConversion(conversionStartedUs);
 #endif
   return pushFrame(mode, turnOff);
+}
+
+void epdiyLcdSetGrayOverlay(const uint8_t* overlay, const uint16_t x0, const uint16_t y0, const uint16_t x1,
+                            const uint16_t y1) {
+  if (!g_started || overlay == nullptr) {
+    g_overlay = nullptr;
+    return;
+  }
+  const uint16_t w = static_cast<uint16_t>(epd_width());
+  const uint16_t h = static_cast<uint16_t>(epd_height());
+  g_overlay = overlay;
+  g_ovX0 = x0;
+  g_ovY0 = y0;
+  g_ovX1 = x1 < w ? x1 : w;
+  g_ovY1 = y1 < h ? y1 : h;
 }
 
 void epdiyLcdSetGrayPatches(const EpdiyLcdPatch* patches, const int count) {

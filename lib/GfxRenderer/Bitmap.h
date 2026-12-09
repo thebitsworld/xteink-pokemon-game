@@ -69,7 +69,9 @@ class Bitmap {
       : file(file), dithering(dithering), toneProfile(toneProfile) {}
   ~Bitmap();
   BmpReaderError parseHeaders();
-  BmpReaderError readNextRow(uint8_t* data, uint8_t* rowBuffer) const;
+  // `lum`, when given (getWidth() bytes), gets each output pixel's luminance after the tone adjustment, before the
+  // 2-bit quantizing (xteink-pokemon: the Metalio Plus's 16-level image path).
+  BmpReaderError readNextRow(uint8_t* data, uint8_t* rowBuffer, uint8_t* lum = nullptr) const;
   BmpReaderError rewindToData() const;
   // Unprocessed luminance of display-order row y (0 = top), without changing dither state.
   BmpReaderError readRowGray(int y, uint8_t* gray, uint8_t* rowBuffer) const;

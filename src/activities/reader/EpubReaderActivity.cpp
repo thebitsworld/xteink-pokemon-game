@@ -109,6 +109,7 @@
 #if defined(CROSSINK_ENABLE_POKEMON)
 #include "pokemon/PokemonService.h"
 #endif
+#include "ReadingCompanions.h"
 #include "sync/BookSyncFile.h"
 #include "util/BookCacheUtils.h"
 #include "util/BookMoveUtils.h"
@@ -2797,12 +2798,7 @@ void EpubReaderActivity::onEnter() {
 
   globalStats = GlobalReadingStats::load();
 
-#if defined(CROSSINK_ENABLE_POKEMON)
-  // Returns false when there's no starter yet (party empty) or the save isn't
-  // ready - both routine, not worth logging; PokemonService itself already
-  // logs the one real failure case (store I/O error).
-  if (features::pokemonGame()) pokemon::devicePokemonService().beginReadingSession();
-#endif
+  reading_companions::beginSession(getCurrentBookPath(), getCurrentBookTitle());
 
   initializeCompletionPromptTrigger();
 
@@ -2865,12 +2861,10 @@ void EpubReaderActivity::onExit() {
 
   finalizeReadingStatsOnExit();
 
-#if defined(CROSSINK_ENABLE_POKEMON)
   // Independent of the reading-stats tracking setting - that only controls
   // CrossInk's own reading-stats feature, not Pokemon crediting. Flushes any
   // not-yet-checkpointed credited minutes so a normal exit loses nothing.
-  if (features::pokemonGame()) pokemon::devicePokemonService().flushOnExit(millis());
-#endif
+  reading_companions::flushOnExit(millis());
   flushPendingSyncMark();  // before a Read-folder move below renames the entry
 
   BOOKMARKS.unload();
@@ -3505,12 +3499,10 @@ void EpubReaderActivity::flushPendingSyncMark() {
 }
 
 void EpubReaderActivity::loop() {
-#if defined(CROSSINK_ENABLE_POKEMON)
   // Checked every loop iteration (not just on page turns) so credited time
   // accrues, and gets checkpointed to disk, even across a long stretch of
   // reading without an actual page turn in between.
-  if (features::pokemonGame()) pokemon::devicePokemonService().checkpointIfDue(millis());
-#endif
+  reading_companions::checkpointIfDue(millis());
   if (mappedInput.hasPendingActivity() || RenderLock::peek()) statsSaveDelay.defer(millis());
   pluginEvents.pollWhenIdle(getCurrentBookPath());
   flushPendingSyncMark();
@@ -6956,16 +6948,12 @@ void EpubReaderActivity::pageTurn(bool isForwardTurn, const char* source) {
       section.reset();
     }
   }
-#if defined(CROSSINK_ENABLE_POKEMON)
   // Auto-page-turn is not the player actively reading - excluded from credit,
   // matching docs/development/pokemon-mechanics.md's anti-cheat design.
-  if (features::pokemonGame() && !(source && strcmp(source, "auto") == 0)) {
-    auto& pokemonService = pokemon::devicePokemonService();
-    pokemonService.setBookProgressPercent(
-        static_cast<uint8_t>(clampPercent(static_cast<int>(getCurrentBookProgressPercent() + 0.5f))));
-    pokemonService.onSuccessfulPageTurn(millis());
+  if (reading_companions::anyActive() && !(source && strcmp(source, "auto") == 0)) {
+    reading_companions::pageTurned(
+        static_cast<uint8_t>(clampPercent(static_cast<int>(getCurrentBookProgressPercent() + 0.5f))), millis());
   }
-#endif
   lastPageTurnTime = millis();
   requestUpdate();
 }

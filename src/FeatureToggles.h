@@ -16,6 +16,16 @@ inline bool pokemonGame() {
 #endif
 }
 
+// The Vạn Quyển cultivation game (docs/development/vanquyen-plan.md); runs
+// beside the Pokemon game, each with its own switch.
+inline bool vanQuyen() {
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+  return SETTINGS.vanQuyenEnabled != 0;
+#else
+  return false;
+#endif
+}
+
 inline bool applications() {
 #if defined(CROSSINK_ENABLE_POKEMON) && defined(CROSSINK_ENABLE_LUA_APPS)
   return SETTINGS.applicationsEnabled != 0;

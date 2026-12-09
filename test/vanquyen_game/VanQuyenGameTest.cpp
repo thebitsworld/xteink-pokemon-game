@@ -1,0 +1,1656 @@
+#include <VanQuyenBattle.h>
+#include <VanQuyenBiCanh.h>
+#include <VanQuyenGame.h>
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cstring>
+
+using namespace vanquyen;
+
+TEST(VanQuyenGame, Crc32MatchesZlib) {
+  const char* text = "123456789";
+  EXPECT_EQ(crc32(0, reinterpret_cast<const uint8_t*>(text), 9), 0xCBF43926U);
+}
+
+TEST(VanQuyenGame, MinutesEarnFullRateWithoutClock) {
+  State s{};
+  EXPECT_EQ(creditMinutes(s, 30, Element::Moc, 0), 30U * LINH_KHI_PER_MINUTE);
+  EXPECT_EQ(s.rootLinhKhi[static_cast<int>(Element::Moc)], 30U * LINH_KHI_PER_MINUTE);
+  EXPECT_EQ(s.lifetimeMinutes, 30U);
+  EXPECT_EQ(s.minutesToday, 0U);
+}
+
+TEST(VanQuyenGame, DailyCapSlowsLongDays) {
+  State s{};
+  // 2 h full, 2 h half, then a fifth.
+  EXPECT_EQ(creditMinutes(s, 120, Element::Kim, 100), 120U * 22U);
+  EXPECT_EQ(creditMinutes(s, 120, Element::Kim, 100), 120U * 11U);
+  EXPECT_EQ(creditMinutes(s, 10, Element::Kim, 100), 44U);  // 10 * 22 / 5
+  EXPECT_EQ(s.minutesToday, 250U);
+  // A new day starts over at the full rate.
+  EXPECT_EQ(creditMinutes(s, 10, Element::Kim, 101), 220U);
+  EXPECT_EQ(s.minutesToday, 10U);
+}
+
+TEST(VanQuyenGame, CapSplitsInsideOneCredit) {
+  State s{};
+  creditMinutes(s, 115, Element::Thuy, 7);
+  // 5 minutes at 100% + 5 at 50%.
+  EXPECT_EQ(creditMinutes(s, 10, Element::Thuy, 7), 5U * 22U + 5U * 11U);
+}
+
+TEST(VanQuyenGame, SubStagesStopAtRealmEndUntilBreakthrough) {
+  State s{};
+  EXPECT_EQ(subStage(s), 0);
+  s.linhKhi = subStageSize(s) * 3 + 5;
+  EXPECT_EQ(subStage(s), 3);
+  EXPECT_EQ(subStageProgress(s), 5U);
+  s.linhKhi = realmInfo(2).threshold + 5;  // past Trúc Cơ's and Kết Đan's thresholds
+  EXPECT_EQ(subStage(s), 8);
+  EXPECT_FALSE(trialOpen(s));  // no finished book yet
+  s.booksFinished = 1;
+  EXPECT_TRUE(trialOpen(s));
+  EXPECT_FALSE(breakthrough(s));  // the thiên kiếp trial is still ahead
+  s.trialDays = trialFor(1).days;
+  EXPECT_TRUE(breakthrough(s));
+  EXPECT_EQ(s.realm, 1);
+  EXPECT_EQ(s.trialDays, 0);  // each realm has its own trial
+  EXPECT_EQ(subStage(s), 3);  // Trúc Cơ capped at Đại viên mãn
+  s.trialDays = trialFor(2).days;
+  EXPECT_FALSE(breakthrough(s));  // Kết Đan needs 2 quyển
+  s.booksFinished = 2;
+  EXPECT_TRUE(breakthrough(s));
+  EXPECT_EQ(s.realm, 2);
+  EXPECT_EQ(subStage(s), 0);
+}
+
+// --- Reading rhythm (phase 2a) ---
+
+namespace {
+constexpr uint32_t MONDAY = 20430;  // 2025-12-08 is a Monday
+}
+
+TEST(VanQuyenRhythm, WeekStartsOnMonday) {
+  EXPECT_EQ(weekOf(MONDAY), weekOf(MONDAY + 6));
+  EXPECT_NE(weekOf(MONDAY - 1), weekOf(MONDAY));
+}
+
+TEST(VanQuyenRhythm, ReadingDaysBuildAStreak) {
+  State s{};
+  CreditEvents ev{};
+  creditMinutes(s, 19, Element::Kim, MONDAY, 100, &ev);
+  EXPECT_FALSE(ev.readingDay);
+  creditMinutes(s, 1, Element::Kim, MONDAY, 100, &ev);
+  EXPECT_TRUE(ev.readingDay);
+  EXPECT_EQ(s.streak, 1);
+  creditMinutes(s, 30, Element::Kim, MONDAY, 100, &ev);  // same day: counted once
+  EXPECT_FALSE(ev.readingDay);
+  creditMinutes(s, 20, Element::Kim, MONDAY + 1);
+  EXPECT_EQ(s.streak, 2);
+  creditMinutes(s, 20, Element::Kim, MONDAY + 3, 100, &ev);  // missed a day, no bùa
+  EXPECT_TRUE(ev.streakReset);
+  EXPECT_EQ(s.streak, 1);
+}
+
+TEST(VanQuyenRhythm, BuaCoversAMissedDay) {
+  State s{};
+  s.bua = 1;
+  creditMinutes(s, 20, Element::Kim, MONDAY);
+  CreditEvents ev{};
+  creditMinutes(s, 20, Element::Kim, MONDAY + 2, 100, &ev);
+  EXPECT_EQ(ev.buaUsed, 1);
+  EXPECT_FALSE(ev.streakReset);
+  EXPECT_EQ(s.streak, 2);
+  EXPECT_EQ(s.bua, 0);
+  // Two missed days with one bùa: not enough, and none is spent.
+  s.bua = 1;
+  creditMinutes(s, 20, Element::Kim, MONDAY + 5, 100, &ev);
+  EXPECT_TRUE(ev.streakReset);
+  EXPECT_EQ(s.bua, 1);
+}
+
+TEST(VanQuyenRhythm, FiveReadingDaysInAWeekGiveARewardOnce) {
+  State s{};
+  CreditEvents ev{};
+  for (uint32_t d = 0; d < 4; ++d) creditMinutes(s, 20, Element::Kim, MONDAY + d);
+  EXPECT_EQ(s.bua, 0);
+  const uint32_t before = s.linhKhi;
+  const uint32_t gained = creditMinutes(s, 20, Element::Kim, MONDAY + 4, 100, &ev);
+  EXPECT_TRUE(ev.weeklyReward);
+  EXPECT_EQ(ev.bonusLinhKhi, WEEKLY_LINH_KHI);
+  EXPECT_EQ(gained, 20U * 22U + WEEKLY_LINH_KHI);
+  EXPECT_EQ(s.linhKhi, before + gained);
+  EXPECT_EQ(s.bua, 1);
+  creditMinutes(s, 20, Element::Kim, MONDAY + 5, 100, &ev);  // a sixth day: no second reward
+  EXPECT_FALSE(ev.weeklyReward);
+  creditMinutes(s, 20, Element::Kim, MONDAY + 7);  // next week starts over
+  EXPECT_EQ(s.weekDays, 1);
+}
+
+TEST(VanQuyenRhythm, BuaAreCappedAtThree) {
+  State s{};
+  s.bua = MAX_BUA;
+  for (uint32_t d = 0; d < 5; ++d) creditMinutes(s, 20, Element::Kim, MONDAY + d);
+  EXPECT_EQ(s.bua, MAX_BUA);
+}
+
+TEST(VanQuyenRhythm, TrialNeedsItsMinutesOnConsecutiveDays) {
+  State s{};
+  s.realm = 2;
+  s.linhKhi = realmInfo(3).threshold;
+  s.booksFinished = realmInfo(3).booksNeeded;  // trial into Nguyên Anh: 30 min x 3 days
+  ASSERT_EQ(trialFor(3).minutesPerDay, 30);
+  ASSERT_EQ(trialFor(3).days, 3);
+  CreditEvents ev{};
+  creditMinutes(s, 29, Element::Kim, MONDAY, 100, &ev);
+  EXPECT_FALSE(ev.trialDay);  // short of the trial's 30 minutes
+  creditMinutes(s, 1, Element::Kim, MONDAY, 100, &ev);
+  EXPECT_TRUE(ev.trialDay);
+  creditMinutes(s, 30, Element::Kim, MONDAY + 1);
+  EXPECT_EQ(s.trialDays, 2);
+  EXPECT_FALSE(canBreakthrough(s));
+  creditMinutes(s, 30, Element::Kim, MONDAY + 3, 100, &ev);  // missed a day
+  EXPECT_TRUE(ev.trialReset);
+  EXPECT_EQ(s.trialDays, 1);
+  creditMinutes(s, 30, Element::Kim, MONDAY + 4);
+  creditMinutes(s, 30, Element::Kim, MONDAY + 5);
+  EXPECT_TRUE(canBreakthrough(s));
+}
+
+TEST(VanQuyenRhythm, TrialStartsTheDayItOpens) {
+  State s{};
+  s.linhKhi = realmInfo(1).threshold - 22 * 10;  // ten more minutes open the trial
+  s.booksFinished = 1;
+  creditMinutes(s, 15, Element::Kim, MONDAY);
+  EXPECT_EQ(s.trialDays, 0);
+  CreditEvents ev{};
+  creditMinutes(s, 5, Element::Kim, MONDAY, 100, &ev);  // 20 today, trial open since minute 10
+  EXPECT_TRUE(ev.trialDay);
+  EXPECT_EQ(s.trialDays, 1);
+}
+
+TEST(VanQuyenRhythm, OneBuaCoversTheStreakAndTheTrialTogether) {
+  State s{};
+  s.linhKhi = realmInfo(1).threshold;
+  s.booksFinished = 1;
+  s.bua = 1;
+  creditMinutes(s, 30, Element::Kim, MONDAY);
+  CreditEvents ev{};
+  creditMinutes(s, 30, Element::Kim, MONDAY + 2, 100, &ev);
+  EXPECT_EQ(ev.buaUsed, 1);
+  EXPECT_FALSE(ev.trialReset);
+  EXPECT_EQ(s.trialDays, 2);
+  EXPECT_EQ(s.streak, 2);
+}
+
+TEST(VanQuyenRhythm, NoClockNoRhythm) {
+  State s{};
+  creditMinutes(s, 60, Element::Kim, 0);
+  EXPECT_EQ(s.streak, 0);
+  EXPECT_EQ(s.weekDays, 0);
+}
+
+TEST(VanQuyenRhythm, LunarBonusScalesMinutes) {
+  State s{};
+  EXPECT_EQ(creditMinutes(s, 10, Element::Kim, 0, LUNAR_BONUS_PERCENT), 330U);
+}
+
+TEST(VanQuyenRhythm, CongPhapRisesOneTangPerCall) {
+  State s{};
+  s.realm = 1;                            // the reward is flat: the same in every realm
+  EXPECT_EQ(noteCongPhap(s, 77, 5), 0U);  // under a ninth: tầng 0
+  EXPECT_EQ(congPhapTang(s, 77), 0);
+  EXPECT_EQ(noteCongPhap(s, 77, 50), TANG_LINH_KHI);  // aims at tầng 4, rises one
+  EXPECT_EQ(congPhapTang(s, 77), 1);
+  for (int i = 0; i < 10; ++i) noteCongPhap(s, 77, 50);
+  EXPECT_EQ(congPhapTang(s, 77), 4);
+  for (int i = 0; i < 10; ++i) noteCongPhap(s, 77, 100);
+  EXPECT_EQ(congPhapTang(s, 77), CONG_PHAP_TANG);
+  EXPECT_EQ(s.linhKhi, TANG_LINH_KHI * CONG_PHAP_TANG);
+}
+
+TEST(VanQuyenRhythm, CongPhapKeepsTheEightLatestBooks) {
+  State s{};
+  for (uint32_t book = 1; book <= CONG_PHAP_SLOTS + 1; ++book) noteCongPhap(s, book, 20);
+  EXPECT_EQ(congPhapTang(s, 1), 0);  // the oldest was replaced
+  EXPECT_EQ(congPhapTang(s, CONG_PHAP_SLOTS + 1), 1);
+  EXPECT_EQ(congPhapTang(s, 2), 1);
+}
+
+TEST(VanQuyenGame, LastRealmNeverBreaksThrough) {
+  State s{};
+  s.realm = LAST_REALM;
+  s.linhKhi = 0xFFFFFFFFU;
+  s.booksFinished = 999;
+  EXPECT_FALSE(canBreakthrough(s));
+  EXPECT_EQ(subStage(s), 0);
+}
+
+TEST(VanQuyenGame, FinishedBooksCountOnce) {
+  State s{};
+  EXPECT_FALSE(noteBookProgress(s, 42, 97));
+  EXPECT_TRUE(noteBookProgress(s, 42, 98));
+  EXPECT_FALSE(noteBookProgress(s, 42, 100));
+  EXPECT_TRUE(noteBookProgress(s, 43, 100));
+  EXPECT_EQ(s.booksFinished, 2);
+  EXPECT_FALSE(noteBookProgress(s, 0, 100));
+}
+
+TEST(VanQuyenGame, LongBooksGiveAQuyenEveryFiveHours) {
+  State s{};
+  EXPECT_EQ(noteBookMinutes(s, 7, QUYEN_MINUTES - 1), 0);
+  EXPECT_EQ(noteBookMinutes(s, 7, 1), 1);
+  EXPECT_EQ(s.linhKhi, 0U);  // the first quyển of a book: its công pháp tầng are the reward
+  EXPECT_EQ(noteBookMinutes(s, 7, 2 * QUYEN_MINUTES), 2);  // one credit can give two
+  EXPECT_EQ(s.booksFinished, 3);
+  EXPECT_EQ(s.linhKhi, 2 * QUYEN_LINH_KHI);   // later ones stand in for the books not opened
+  EXPECT_FALSE(noteBookProgress(s, 7, 100));  // its minutes already gave quyển
+  EXPECT_EQ(s.booksFinished, 3);
+  EXPECT_EQ(noteBookMinutes(s, 8, 120), 0);  // a short book: one quyển when finished
+  EXPECT_TRUE(noteBookProgress(s, 8, 100));
+  EXPECT_EQ(s.booksFinished, 4);
+  EXPECT_EQ(noteBookMinutes(s, 0, 999), 0);  // unknown book
+}
+
+TEST(VanQuyenGame, BooksBecomeKnownWhenReadOrFinished) {
+  State s{};
+  EXPECT_FALSE(bookKnown(s, 5));
+  noteBookMinutes(s, 5, 10);
+  EXPECT_TRUE(bookKnown(s, 5));
+  EXPECT_FALSE(bookKnown(s, 6));
+  noteBookProgress(s, 6, 100);
+  EXPECT_TRUE(bookKnown(s, 6));
+  EXPECT_FALSE(bookKnown(s, 0));
+}
+
+TEST(VanQuyenGame, BookHashDependsOnContentAndSize) {
+  const uint8_t a[] = {1, 2, 3};
+  const uint8_t b[] = {1, 2, 4};
+  EXPECT_EQ(bookHash(a, 3, 100), bookHash(a, 3, 100));
+  EXPECT_NE(bookHash(a, 3, 100), bookHash(b, 3, 100));
+  EXPECT_NE(bookHash(a, 3, 100), bookHash(a, 3, 101));
+  EXPECT_NE(bookHash(nullptr, 0, 0), 0U);
+}
+
+TEST(VanQuyenGame, NamesForRealmsAndStages) {
+  char buf[32];
+  subStageName(0, 2, buf, sizeof(buf));
+  EXPECT_STREQ(buf, "Tầng 3");
+  subStageName(1, 3, buf, sizeof(buf));
+  EXPECT_STREQ(buf, "Đại viên mãn");
+  EXPECT_STREQ(realmName(0), "Luyện Khí");
+  EXPECT_STREQ(realmName(200), "Phi Thăng");
+  EXPECT_STREQ(elementName(Element::Tho), "Thổ");
+}
+
+TEST(VanQuyenGame, SaveRoundTripsAndRejectsDamage) {
+  State s{};
+  creditMinutes(s, 77, Element::Hoa, 20000);
+  noteBookProgress(s, 1234, 100);
+  s.realm = 2;
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.linhKhi, s.linhKhi);
+  EXPECT_EQ(back.rootLinhKhi[static_cast<int>(Element::Hoa)], s.linhKhi);
+  EXPECT_EQ(back.finishedBooks[0], 1234U);
+  EXPECT_EQ(back.dayIndex, 20000U);
+  EXPECT_EQ(back.realm, 2);
+  EXPECT_EQ(back.booksFinished, 1);
+
+  bytes[10] ^= 0x01;
+  EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_FALSE(decodeState(bytes, sizeof(bytes) - 1, back));
+}
+
+TEST(VanQuyenGame, SaveV2KeepsTheRhythm) {
+  State s{};
+  s.streak = 12;
+  s.bua = 2;
+  s.trialDays = 3;
+  s.lastReadingDay = MONDAY;
+  s.week = weekOf(MONDAY);
+  s.weekDays = 4;
+  noteCongPhap(s, 99, 30);
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.streak, 12);
+  EXPECT_EQ(back.bua, 2);
+  EXPECT_EQ(back.trialDays, 3);
+  EXPECT_EQ(back.lastReadingDay, MONDAY);
+  EXPECT_EQ(back.weekDays, 4);
+  EXPECT_EQ(congPhapTang(back, 99), 1);
+}
+
+TEST(VanQuyenGame, SaveV3KeepsBookMinutesAndV2StillLoads) {
+  State s{};
+  s.streak = 5;
+  noteBookMinutes(s, 99, 250);
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.congPhap[0].minutes, 250);
+
+  // The same state as a v2 save: no minutes, version 2, CRC over the shorter bytes.
+  uint8_t v2[SAVE_V2_BYTES];
+  std::memcpy(v2, bytes, SAVE_V2_BYTES - 4);
+  v2[4] = 2;
+  v2[6] = static_cast<uint8_t>(SAVE_PAYLOAD_V2_BYTES);
+  v2[7] = static_cast<uint8_t>(SAVE_PAYLOAD_V2_BYTES >> 8);
+  const uint32_t crc = crc32(0, v2, SAVE_V2_BYTES - 4);
+  for (int i = 0; i < 4; ++i) v2[SAVE_V2_BYTES - 4 + i] = static_cast<uint8_t>(crc >> (8 * i));
+  ASSERT_TRUE(decodeState(v2, sizeof(v2), back));
+  EXPECT_EQ(back.streak, 5);
+  EXPECT_EQ(back.congPhap[0].bookHash, 99U);
+  EXPECT_EQ(back.congPhap[0].minutes, 0);
+}
+
+TEST(VanQuyenGame, SaveV1FromPhaseOneStillLoads) {
+  // A phase-1 save: the v1 header and payload, CRC over both.
+  uint8_t v1[SAVE_V1_BYTES] = {'V', 'Q', 'S', '1', 1, 0, static_cast<uint8_t>(SAVE_PAYLOAD_V1_BYTES), 0};
+  v1[8] = 0x10;  // linhKhi = 10000 (0x2710)
+  v1[9] = 0x27;
+  v1[8 + SAVE_PAYLOAD_V1_BYTES - 2] = 1;  // realm
+  const uint32_t crc = crc32(0, v1, SAVE_V1_BYTES - 4);
+  for (int i = 0; i < 4; ++i) v1[SAVE_V1_BYTES - 4 + i] = static_cast<uint8_t>(crc >> (8 * i));
+  State back{};
+  ASSERT_TRUE(decodeState(v1, sizeof(v1), back));
+  EXPECT_EQ(back.linhKhi, 10000U);
+  EXPECT_EQ(back.realm, 1);
+  EXPECT_EQ(back.streak, 0);
+  EXPECT_EQ(back.bua, 0);
+}
+
+TEST(VanQuyenGame, ChuyenTheStartsAQuickerLifeAndKeepsTheBooks) {
+  State s{};
+  s.realm = LAST_REALM - 1;
+  EXPECT_FALSE(chuyenThe(s));  // only from Phi Thăng
+  s.realm = LAST_REALM;
+  s.linhKhi = 140000;
+  s.booksFinished = 16;
+  s.streak = 30;
+  s.bua = 2;
+  s.trialDays = 4;
+  s.rootLinhKhi[static_cast<uint8_t>(Element::Thuy)] = 50000;
+  s.rootLinhKhi[static_cast<uint8_t>(Element::Hoa)] = 20000;
+  noteBookProgress(s, 77, 100);
+  noteBookMinutes(s, 88, 250);
+  ASSERT_TRUE(chuyenThe(s));
+  EXPECT_EQ(s.lives, 1);
+  EXPECT_EQ(s.realm, 0);
+  EXPECT_EQ(s.linhKhi, 0U);
+  EXPECT_EQ(s.pastLinhKhi, 140000U);
+  EXPECT_EQ(s.booksFinished, 0);
+  EXPECT_EQ(s.trialDays, 0);
+  EXPECT_EQ(s.thienLinhCan, static_cast<uint8_t>(Element::Thuy) + 1);
+  EXPECT_EQ(s.rootLinhKhi[static_cast<uint8_t>(Element::Thuy)], 0U);
+  EXPECT_EQ(s.streak, 30);
+  EXPECT_EQ(s.bua, 2);
+  EXPECT_TRUE(bookKnown(s, 77));
+  EXPECT_FALSE(noteBookProgress(s, 77, 100));  // a finished book gives no quyển again
+  EXPECT_EQ(noteBookMinutes(s, 88, 50), 1);    // the book's minutes carry on toward its quyển
+  EXPECT_STREQ(lifeTitle(s.lives), "Tán Tiên");
+}
+
+TEST(VanQuyenGame, EachLifeNeedsLessDownToTheFloor) {
+  State s{};
+  EXPECT_EQ(lifePercent(s), 100);
+  EXPECT_EQ(realmThreshold(s, 2), realmInfo(2).threshold);
+  s.lives = 1;
+  EXPECT_EQ(lifePercent(s), 85);
+  EXPECT_EQ(realmThreshold(s, 2), realmInfo(2).threshold * 85 / 100);
+  EXPECT_EQ(quyenNeeded(s, 1), 1);  // rounded up: still one book
+  EXPECT_EQ(quyenNeeded(s, LAST_REALM), (realmInfo(LAST_REALM).booksNeeded * 85 + 99) / 100);
+  s.lives = 2;
+  EXPECT_EQ(lifePercent(s), 70);
+  s.lives = 3;
+  EXPECT_EQ(lifePercent(s), LIFE_FLOOR_PERCENT);
+  s.lives = 200;
+  EXPECT_EQ(lifePercent(s), LIFE_FLOOR_PERCENT);
+  EXPECT_STREQ(lifeTitle(200), "Kim Tiên");
+  EXPECT_STREQ(lifeTitle(0), "");
+
+  s.lives = 1;
+  s.linhKhi = realmThreshold(s, 1);
+  s.booksFinished = 1;
+  EXPECT_TRUE(trialOpen(s));
+  s.linhKhi -= 1;
+  EXPECT_FALSE(trialOpen(s));
+}
+
+TEST(VanQuyenGame, SaveV4KeepsLivesAndV3StillLoads) {
+  State s{};
+  s.lives = 2;
+  s.pastLinhKhi = 270000;
+  s.thienLinhCan = 3;
+  noteBookMinutes(s, 99, 120);
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.lives, 2);
+  EXPECT_EQ(back.pastLinhKhi, 270000U);
+  EXPECT_EQ(back.thienLinhCan, 3);
+
+  uint8_t v3[SAVE_V3_BYTES];
+  std::memcpy(v3, bytes, SAVE_V3_BYTES - 4);
+  v3[4] = 3;
+  v3[6] = static_cast<uint8_t>(SAVE_PAYLOAD_V3_BYTES);
+  v3[7] = static_cast<uint8_t>(SAVE_PAYLOAD_V3_BYTES >> 8);
+  const uint32_t crc = crc32(0, v3, SAVE_V3_BYTES - 4);
+  for (int i = 0; i < 4; ++i) v3[SAVE_V3_BYTES - 4 + i] = static_cast<uint8_t>(crc >> (8 * i));
+  ASSERT_TRUE(decodeState(v3, sizeof(v3), back));
+  EXPECT_EQ(back.congPhap[0].minutes, 120);
+  EXPECT_EQ(back.lives, 0);
+  EXPECT_EQ(back.thienLinhCan, 0);
+
+  bytes[8 + SAVE_PAYLOAD_V4_BYTES - 1] = ELEMENT_COUNT + 1;  // thiên linh căn out of range
+  const uint32_t bad = crc32(0, bytes, SAVE_BYTES - 4);
+  for (int i = 0; i < 4; ++i) bytes[SAVE_BYTES - 4 + i] = static_cast<uint8_t>(bad >> (8 * i));
+  EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
+}
+
+// --- Spirit beasts (phase 3) ---
+
+namespace {
+
+// A state with one hatched beast of `species` and `grade`, contracted and hộ pháp.
+State withBeast(uint8_t species, Grade grade) {
+  State s{};
+  s.eggBag[static_cast<int>(grade)] = 1;
+  EXPECT_TRUE(placeEgg(s, grade));
+  CreditEvents events{};
+  incubate(s, hatchMinutes(grade), static_cast<Element>(species), events);
+  EXPECT_EQ(events.hatched, 1);
+  return s;
+}
+
+void rewriteVersion(uint8_t* bytes, size_t total, uint16_t version, size_t payload) {
+  bytes[4] = static_cast<uint8_t>(version);
+  bytes[5] = static_cast<uint8_t>(version >> 8);
+  bytes[6] = static_cast<uint8_t>(payload);
+  bytes[7] = static_cast<uint8_t>(payload >> 8);
+  const uint32_t crc = crc32(0, bytes, total - 4);
+  for (int i = 0; i < 4; ++i) bytes[total - 4 + i] = static_cast<uint8_t>(crc >> (8 * i));
+}
+
+}  // namespace
+
+TEST(VanQuyenBeasts, EggRollsEveryHourAndIsSureAfterSevenMisses) {
+  State s{};
+  CreditEvents events{};
+  rollEggs(s, 59, events);
+  EXPECT_EQ(events.eggsFound, 0);
+  EXPECT_EQ(s.eggRollMinutes, 59);
+  // Force misses: the guarantee fires on the 8th roll at the latest.
+  s.eggMisses = EGG_MISSES_BEFORE_GUARANTEE;
+  rollEggs(s, 1, events);
+  EXPECT_EQ(events.eggsFound, 1);
+  EXPECT_EQ(s.eggMisses, 0);
+  EXPECT_EQ(s.eggRollMinutes, 0);
+  // Luyện Khí only gives Phàm and Linh eggs.
+  EXPECT_EQ(s.eggBag[0] + s.eggBag[1], 1);
+}
+
+TEST(VanQuyenBeasts, EggRateIsAboutOneInFourHours) {
+  State s{};
+  s.rng = 12345;
+  CreditEvents events{};
+  int eggs = 0;
+  for (int hour = 0; hour < 4000; ++hour) {
+    rollEggs(s, 60, events);
+    eggs += events.eggsFound;
+    events = CreditEvents{};
+    for (uint8_t& n : s.eggBag) n = 0;
+  }
+  // Expected 1 in ~4.16 hours: ~960 in 4000.
+  EXPECT_GT(eggs, 860);
+  EXPECT_LT(eggs, 1060);
+}
+
+TEST(VanQuyenBeasts, AFullGradeSkipsTheEggAndKeepsTheMisses) {
+  State s{};
+  s.eggBag[0] = EGG_BAG_MAX;
+  s.eggBag[1] = EGG_BAG_MAX;
+  s.eggMisses = EGG_MISSES_BEFORE_GUARANTEE;
+  CreditEvents events{};
+  rollEggs(s, 60, events);
+  EXPECT_EQ(events.eggsFound, 0);
+  EXPECT_EQ(events.eggsSkipped, 1);
+  EXPECT_EQ(s.eggMisses, EGG_MISSES_BEFORE_GUARANTEE);
+}
+
+TEST(VanQuyenBeasts, CreditMinutesRollsAndIncubates) {
+  State s{};
+  s.eggMisses = EGG_MISSES_BEFORE_GUARANTEE;
+  s.eggBag[0] = 1;
+  ASSERT_TRUE(placeEgg(s, Grade::Pham));
+  CreditEvents events{};
+  creditMinutes(s, 60, Element::Hoa, 0, 100, &events);
+  EXPECT_EQ(events.eggsFound, 1);
+  EXPECT_EQ(events.hatched, 1);
+  ASSERT_EQ(s.beastCount, 1);
+  EXPECT_EQ(s.beasts[0].species, static_cast<uint8_t>(Element::Hoa));
+  EXPECT_STREQ(speciesName(s.beasts[0].species), "Xích Diễm Điểu");
+}
+
+TEST(VanQuyenBeasts, FirstBeastIsContractedAndHoPhapButNotBound) {
+  State s = withBeast(2, Grade::Linh);
+  ASSERT_EQ(s.beastCount, 1);
+  const Beast& b = s.beasts[0];
+  EXPECT_EQ(b.flags, BEAST_CONTRACTED | BEAST_NEW);
+  EXPECT_EQ(b.grade, static_cast<uint8_t>(Grade::Linh));
+  EXPECT_EQ(s.hoPhap, 1);
+  EXPECT_EQ(s.incubators[0].grade, 0);
+  clearNewBeasts(s);
+  EXPECT_EQ(s.beasts[0].flags & BEAST_NEW, 0);
+  // No bản mệnh: the first beast can go to the viện or be released like any other.
+  State v = s;
+  EXPECT_TRUE(sendToVien(v, 0));
+  EXPECT_EQ(v.hoPhap, 0);
+  EXPECT_TRUE(releaseBeast(s, 0));
+  EXPECT_EQ(s.beastCount, 0);
+}
+
+TEST(VanQuyenBeasts, RareEggsHatchTheThuQuyMoreOftenFromBetterEggs) {
+  uint32_t rare[GRADE_COUNT] = {};
+  constexpr uint32_t TRIES = 2000;
+  for (uint8_t g = 0; g < GRADE_COUNT; ++g) {
+    for (uint32_t k = 0; k < TRIES; ++k) {
+      State s{};
+      s.rng = 0x9E3779B9U * (k + 1) + g;
+      s.eggBag[g] = 1;
+      ASSERT_TRUE(placeEgg(s, static_cast<Grade>(g)));
+      CreditEvents events{};
+      incubate(s, hatchMinutes(static_cast<Grade>(g)), Element::Thuy, events);
+      ASSERT_EQ(s.beastCount, 1);
+      const uint8_t species = s.beasts[0].species;
+      ASSERT_TRUE(species == BANG_GIAO || species == HUYEN_VU);
+      rare[g] += isRareSpecies(species);
+    }
+  }
+  for (uint8_t g = 0; g < GRADE_COUNT; ++g) {
+    const double percent = 100.0 * rare[g] / TRIES;
+    EXPECT_NEAR(percent, RARE_HATCH_PERCENT[g], 3.0) << "grade " << int(g);
+  }
+  EXPECT_STREQ(speciesName(BACH_HO), "Bạch Hổ");
+  EXPECT_STREQ(speciesName(THANH_LONG), "Thanh Long");
+  EXPECT_STREQ(speciesName(HUYEN_VU), "Huyền Vũ");
+  EXPECT_STREQ(speciesName(PHUONG_HOANG), "Phượng Hoàng");
+  EXPECT_STREQ(speciesName(KY_LAN), "Kỳ Lân");
+  for (uint8_t sp = BACH_HO; sp <= KY_LAN; ++sp) {
+    EXPECT_EQ(speciesElement(sp), static_cast<Element>(sp - BACH_HO));
+  }
+  EXPECT_FALSE(isRareSpecies(HUYEN_QUY));
+  EXPECT_FALSE(isRareSpecies(YEU_THU_FIRST));
+}
+
+TEST(VanQuyenBeasts, AnOldBanMenhFlagIsClearedOnLoad) {
+  State s = withBeast(0, Grade::Pham);
+  s.beasts[0].flags |= BEAST_OLD_BAN_MENH;
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.beasts[0].flags & BEAST_OLD_BAN_MENH, 0);
+  EXPECT_NE(back.beasts[0].flags & BEAST_CONTRACTED, 0);
+  EXPECT_TRUE(releaseBeast(back, 0));
+}
+
+TEST(VanQuyenBeasts, EggsIncubateOnlyInFreeSlotsAndCanGoBack) {
+  State s{};
+  s.eggBag[0] = 3;
+  EXPECT_TRUE(placeEgg(s, Grade::Pham));
+  EXPECT_FALSE(placeEgg(s, Grade::Pham));  // one incubator before Kết Đan
+  s.realm = 2;
+  EXPECT_TRUE(placeEgg(s, Grade::Pham));
+  EXPECT_EQ(s.eggBag[0], 1);
+  s.incubators[0].minutes = 10;
+  EXPECT_TRUE(takeEggBack(s, 0));
+  EXPECT_EQ(s.eggBag[0], 2);
+  EXPECT_EQ(s.incubators[0].grade, 0);
+  EXPECT_FALSE(takeEggBack(s, 0));
+  EXPECT_FALSE(placeEgg(s, Grade::Than));  // none in the bag
+}
+
+TEST(VanQuyenBeasts, FuseThreeAndRefineOne) {
+  State s{};
+  s.eggBag[0] = 7;
+  EXPECT_TRUE(fuseEggs(s, Grade::Pham));
+  EXPECT_TRUE(fuseEggs(s, Grade::Pham));
+  EXPECT_FALSE(fuseEggs(s, Grade::Pham));  // one left
+  EXPECT_EQ(s.eggBag[0], 1);
+  EXPECT_EQ(s.eggBag[1], 2);
+  s.eggBag[4] = 3;
+  EXPECT_FALSE(fuseEggs(s, Grade::Than));  // nothing above Thần
+  EXPECT_TRUE(refineEgg(s, Grade::Linh));
+  EXPECT_EQ(s.linhKhi, refineLinhKhi(Grade::Linh));
+  EXPECT_EQ(s.eggBag[1], 1);
+  EXPECT_FALSE(refineEgg(s, Grade::Thanh));
+}
+
+TEST(VanQuyenBeasts, HoPhapDrawsTwentyPercentDoubleForItsElement) {
+  State s = withBeast(static_cast<uint8_t>(Element::Hoa), Grade::Than);
+  s.eggMisses = 0;
+  s.rng = 1;
+  CreditEvents events{};
+  const uint32_t other = creditMinutes(s, 10, Element::Kim, 0, 100, &events);
+  EXPECT_EQ(events.hoPhapLinhKhi, 44U);  // 220 × 20%
+  EXPECT_EQ(other, 176U);
+  const uint32_t same = creditMinutes(s, 10, Element::Hoa, 0, 100, &events);
+  EXPECT_EQ(events.hoPhapLinhKhi, 88U);  // 220 × 40%
+  EXPECT_EQ(same, 132U);
+  EXPECT_EQ(s.linhKhi, 308U);
+  EXPECT_EQ(s.rootLinhKhi[static_cast<int>(Element::Kim)], 176U);
+  // 132 exp: level 1 -> 2 (40), 2 -> 3 (80), 12 left.
+  EXPECT_EQ(s.beasts[0].level, 3);
+  EXPECT_EQ(s.beasts[0].exp, 12U);
+}
+
+TEST(VanQuyenBeasts, ABeastAtItsCapDrawsNothing) {
+  State s = withBeast(0, Grade::Pham);
+  s.beasts[0].level = levelCap(Grade::Pham);
+  CreditEvents events{};
+  EXPECT_EQ(creditMinutes(s, 10, Element::Kim, 0, 100, &events), 220U);
+  EXPECT_EQ(events.hoPhapLinhKhi, 0U);
+}
+
+TEST(VanQuyenBeasts, LevelsStopAtTheGradeCap) {
+  State s = withBeast(0, Grade::Pham);
+  CreditEvents events{};
+  creditMinutes(s, 600, Element::Kim, 0, 100, &events);
+  EXPECT_EQ(s.beasts[0].level, 10);
+  EXPECT_EQ(s.beasts[0].exp, 0U);
+  EXPECT_EQ(beastForm(10), 0);
+  EXPECT_EQ(beastForm(11), 1);
+  EXPECT_EQ(beastForm(26), 2);
+}
+
+TEST(VanQuyenBeasts, ContractSlotsFollowTheRealmAndVienHoldsTheRest) {
+  State s = withBeast(0, Grade::Pham);
+  s.eggBag[0] = 1;
+  ASSERT_TRUE(placeEgg(s, Grade::Pham));
+  CreditEvents events{};
+  incubate(s, 25, Element::Moc, events);
+  ASSERT_EQ(s.beastCount, 2);
+  EXPECT_EQ(s.beasts[1].flags & BEAST_CONTRACTED, 0);  // Luyện Khí: one slot, taken
+  EXPECT_FALSE(contractBeast(s, 1));
+  EXPECT_FALSE(setHoPhap(s, 1));
+  s.realm = 1;
+  EXPECT_TRUE(contractBeast(s, 1));
+  EXPECT_TRUE(setHoPhap(s, 1));
+  EXPECT_EQ(contractedCount(s), 2);
+  EXPECT_TRUE(sendToVien(s, 1));
+  EXPECT_EQ(s.hoPhap, 0);
+  EXPECT_EQ(vienCount(s), 1);
+}
+
+TEST(VanQuyenBeasts, AnEggWaitsWhenThereIsNoRoom) {
+  State s = withBeast(0, Grade::Pham);
+  for (uint8_t i = 1; i <= VIEN_MAX; ++i) s.beasts[s.beastCount++] = Beast{1, 0, 1, 0, 0};
+  EXPECT_FALSE(roomForBeast(s));
+  s.eggBag[0] = 1;
+  ASSERT_TRUE(placeEgg(s, Grade::Pham));
+  CreditEvents events{};
+  incubate(s, 100, Element::Kim, events);
+  EXPECT_EQ(events.hatched, 0);
+  EXPECT_EQ(s.incubators[0].minutes, hatchMinutes(Grade::Pham));
+  ASSERT_TRUE(releaseBeast(s, 5));
+  incubate(s, 1, Element::Kim, events);
+  EXPECT_EQ(events.hatched, 1);
+}
+
+TEST(VanQuyenBeasts, ReleaseGivesSureYeuDanAndLinhKhi) {
+  State s = withBeast(0, Grade::Pham);
+  s.beasts[s.beastCount++] = Beast{1, static_cast<uint8_t>(Grade::Thanh), 12, 0, 0};
+  s.beasts[s.beastCount++] = Beast{2, static_cast<uint8_t>(Grade::Pham), 10, 0, 0};
+  s.hoPhap = 3;
+  ASSERT_TRUE(releaseBeast(s, 1));
+  EXPECT_EQ(s.yeuDan, 4);
+  EXPECT_EQ(s.linhKhi, 600U);
+  EXPECT_EQ(s.hoPhap, 2);  // moved down with its beast
+  ASSERT_TRUE(releaseBeast(s, 1));
+  EXPECT_EQ(s.yeuDan, 5);  // Phàm at its cap: 1
+  EXPECT_EQ(s.hoPhap, 0);
+  EXPECT_EQ(s.beastCount, 1);
+}
+
+TEST(VanQuyenBeasts, ChuyenTheKeepsBeastsAndTheHoPhapAtHand) {
+  State s = withBeast(0, Grade::Pham);
+  s.realm = LAST_REALM;
+  for (uint8_t i = 0; i < 4; ++i) s.beasts[s.beastCount++] = Beast{1, 1, 5, BEAST_CONTRACTED, 0};
+  s.hoPhap = 3;
+  ASSERT_TRUE(chuyenThe(s));
+  EXPECT_EQ(s.beastCount, 5);
+  EXPECT_EQ(contractedCount(s), 1);  // Luyện Khí: one slot, the hộ pháp's
+  EXPECT_NE(s.beasts[2].flags & BEAST_CONTRACTED, 0);
+  EXPECT_EQ(s.beasts[0].flags & BEAST_CONTRACTED, 0);
+  EXPECT_EQ(s.hoPhap, 3);
+  EXPECT_EQ(s.beasts[2].level, 5);
+}
+
+TEST(VanQuyenBeasts, BeastsSleepAfterAWeekWithoutReading) {
+  State s = withBeast(0, Grade::Pham);
+  s.lastReadingDay = 100;
+  EXPECT_FALSE(beastsAsleep(s, 106));
+  EXPECT_TRUE(beastsAsleep(s, 107));
+  EXPECT_FALSE(beastsAsleep(s, 0));
+}
+
+TEST(VanQuyenBeasts, SaveV5KeepsBeastsAndV4StillLoads) {
+  State s = withBeast(3, Grade::Yeu);
+  s.eggBag[2] = 4;
+  s.eggMisses = 3;
+  s.eggRollMinutes = 42;
+  s.yeuDan = 9;
+  s.rng = 777;
+  s.lives = 1;
+  ASSERT_TRUE(placeEgg(s, Grade::Yeu));
+  s.incubators[0].minutes = 17;
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.beastCount, 1);
+  EXPECT_EQ(back.beasts[0].species, 3);
+  EXPECT_EQ(back.beasts[0].grade, static_cast<uint8_t>(Grade::Yeu));
+  EXPECT_EQ(back.beasts[0].flags, s.beasts[0].flags);
+  EXPECT_EQ(back.eggBag[2], 3);
+  EXPECT_EQ(back.incubators[0].grade, 3);
+  EXPECT_EQ(back.incubators[0].minutes, 17);
+  EXPECT_EQ(back.eggMisses, 3);
+  EXPECT_EQ(back.eggRollMinutes, 42);
+  EXPECT_EQ(back.yeuDan, 9);
+  EXPECT_EQ(back.rng, 777U);
+  EXPECT_EQ(back.hoPhap, 1);
+
+  uint8_t v4[SAVE_V4_BYTES];
+  std::memcpy(v4, bytes, SAVE_V4_BYTES - 4);
+  rewriteVersion(v4, SAVE_V4_BYTES, 4, SAVE_PAYLOAD_V4_BYTES);
+  ASSERT_TRUE(decodeState(v4, sizeof(v4), back));
+  EXPECT_EQ(back.lives, 1);
+  EXPECT_EQ(back.beastCount, 0);
+  EXPECT_EQ(back.eggBag[2], 0);
+
+  // A beast above its grade's level cap is a damaged save.
+  s.beasts[0].level = 31;
+  encodeState(s, bytes);
+  EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
+}
+
+TEST(VanQuyenBeasts, SaveV6KeepsNewEggsAndV5StillLoads) {
+  State s = withBeast(1, Grade::Linh);
+  s.newEggs = 4;
+  s.eggBag[0] = 2;
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.newEggs, 4);
+
+  uint8_t v5[SAVE_V5_BYTES];
+  std::memcpy(v5, bytes, SAVE_V5_BYTES - 4);
+  rewriteVersion(v5, SAVE_V5_BYTES, 5, SAVE_PAYLOAD_V5_BYTES);
+  ASSERT_TRUE(decodeState(v5, sizeof(v5), back));
+  EXPECT_EQ(back.newEggs, 0);
+  EXPECT_EQ(back.beastCount, 1);
+  EXPECT_EQ(back.eggBag[0], 2);
+}
+
+TEST(VanQuyenBeasts, AttentionForTheHomeCard) {
+  State s{};
+  EXPECT_FALSE(attention(s).any());
+
+  // A found egg counts until the game is opened; it can also go in a free incubator.
+  s.eggMisses = EGG_MISSES_BEFORE_GUARANTEE;
+  CreditEvents events{};
+  rollEggs(s, EGG_ROLL_MINUTES, events);
+  ASSERT_EQ(events.eggsFound, 1);
+  Attention a = attention(s);
+  EXPECT_EQ(a.newEggs, 1);
+  EXPECT_TRUE(a.eggWaits);
+  clearNewEggs(s);
+  a = attention(s);
+  EXPECT_EQ(a.newEggs, 0);
+  EXPECT_TRUE(a.eggWaits);
+
+  // Every incubator busy: the egg in the bag no longer waits.
+  for (uint8_t g = 0; g < GRADE_COUNT; ++g) s.eggBag[g] = 0;
+  s.eggBag[0] = 2;
+  for (uint8_t i = 0; i < incubatorSlots(s); ++i) ASSERT_TRUE(placeEgg(s, Grade::Pham));
+  s.eggBag[0] = 1;
+  EXPECT_FALSE(attention(s).eggWaits);
+
+  // A hatched beast not seen yet.
+  s = withBeast(2, Grade::Pham);
+  s.beasts[0].flags |= BEAST_NEW;
+  EXPECT_EQ(attention(s).hatched, 1);
+  clearNewBeasts(s);
+  EXPECT_FALSE(attention(s).any());
+}
+
+// --- Đan dược and pháp bảo (phase 4) ---
+
+TEST(VanQuyenAlchemy, HerbsDropInTheBookElementAndAreSureAfterMisses) {
+  State s{};
+  s.herbMisses = HERB_MISSES_BEFORE_GUARANTEE;
+  CreditEvents events{};
+  rollHerbs(s, HERB_ROLL_MINUTES, Element::Hoa, events);
+  EXPECT_EQ(events.herbsFound, 1);
+  EXPECT_EQ(s.herbs[static_cast<int>(Element::Hoa)], 1);
+  EXPECT_EQ(s.herbMisses, 0);
+
+  // About 35% of the rolls over a long read; every run of misses ends by the guarantee.
+  State t{};
+  t.rng = 12345;
+  CreditEvents many{};
+  rollHerbs(t, HERB_ROLL_MINUTES * 1000, Element::Kim, many);
+  EXPECT_EQ(many.herbsFound, HERB_MAX);  // the store fills long before the end
+  EXPECT_EQ(t.herbs[0], HERB_MAX);
+
+  // creditMinutes rolls too, minutes carry over.
+  State u{};
+  creditMinutes(u, 20, Element::Moc, 0);
+  EXPECT_EQ(u.herbRollMinutes, 20);
+}
+
+TEST(VanQuyenAlchemy, CraftUsesTheRecipeAndAFailureLosesHalfTheHerbs) {
+  State s{};
+  s.herbs[0] = 3;
+  EXPECT_FALSE(canCraft(s, Pill::TuKhi, Element::Moc));
+  ASSERT_TRUE(canCraft(s, Pill::TuKhi, Element::Kim));
+  int made = 0;
+  int failed = 0;
+  for (int i = 0; i < 200; ++i) {
+    State t = s;
+    t.rng = static_cast<uint32_t>(i * 7919 + 1);
+    const CraftResult r = craftPill(t, Pill::TuKhi, Element::Kim);
+    if (r == CraftResult::Made) {
+      ++made;
+      EXPECT_EQ(t.herbs[0], 0);
+      EXPECT_EQ(t.pills[0], 1);
+    } else {
+      ASSERT_EQ(r, CraftResult::Failed);
+      ++failed;
+      EXPECT_EQ(t.herbs[0], 1);  // 2 of 3 lost
+      EXPECT_EQ(t.pills[0], 0);
+    }
+  }
+  EXPECT_GT(made, 140);
+  EXPECT_GT(failed, 15);
+
+  // Linh Thú Đan needs a yêu đan, kept on a failure; Hộ Mạch one herb of each element.
+  State l{};
+  l.herbs[2] = 3;
+  EXPECT_FALSE(canCraft(l, Pill::LinhThu, Element::Thuy));
+  l.yeuDan = 1;
+  EXPECT_TRUE(canCraft(l, Pill::LinhThu, Element::Thuy));
+  EXPECT_FALSE(canCraft(l, Pill::HoMach, Element::Kim));
+  for (uint8_t& n : l.herbs) n = 1;
+  EXPECT_TRUE(canCraft(l, Pill::HoMach, Element::Kim));
+
+  // Bồi Nguyên takes 5 herbs from the largest stocks.
+  State b{};
+  b.herbs[1] = 4;
+  b.herbs[3] = 1;
+  b.yeuDan = 2;
+  b.rng = 1;
+  ASSERT_TRUE(canCraft(b, Pill::BoiNguyen, Element::Kim));
+  CraftResult r = CraftResult::Failed;
+  while (r == CraftResult::Failed) {
+    b.herbs[1] = 4;
+    b.herbs[3] = 1;
+    r = craftPill(b, Pill::BoiNguyen, Element::Kim);
+  }
+  ASSERT_EQ(r, CraftResult::Made);
+  EXPECT_EQ(b.herbs[1], 0);
+  EXPECT_EQ(b.herbs[3], 0);
+  EXPECT_EQ(b.yeuDan, 0);
+  EXPECT_EQ(b.pills[static_cast<int>(Pill::BoiNguyen)], 1);
+}
+
+TEST(VanQuyenAlchemy, XichDiemDieuRaisesTheSuccess) {
+  State s{};
+  EXPECT_EQ(pillSuccessPercent(s), PILL_SUCCESS_PERCENT);
+  s = withBeast(3, Grade::Pham);  // Xích Diễm Điểu, contracted
+  EXPECT_EQ(pillSuccessPercent(s), PILL_SUCCESS_DAN_HOA_PERCENT);
+}
+
+TEST(VanQuyenAlchemy, PillsDoWhatTheySay) {
+  constexpr uint32_t DAY = 20500;
+  State s{};
+  s.pills[static_cast<int>(Pill::TuKhi)] = 5;
+  for (int i = 0; i < TU_KHI_PER_DAY; ++i) ASSERT_TRUE(useTuKhi(s, DAY));
+  EXPECT_FALSE(useTuKhi(s, DAY));
+  EXPECT_EQ(s.linhKhi, TU_KHI_LINH_KHI * TU_KHI_PER_DAY);
+  EXPECT_EQ(tuKhiLeftToday(s, DAY + 1), TU_KHI_PER_DAY);
+  EXPECT_TRUE(useTuKhi(s, DAY + 1));
+
+  // Hộ Mạch: hours 3-4 of the day earn the full rate.
+  State h{};
+  h.pills[static_cast<int>(Pill::HoMach)] = 1;
+  creditMinutes(h, 120, Element::Kim, DAY);
+  const uint32_t before = h.linhKhi;
+  State capped = h;
+  ASSERT_TRUE(useHoMach(h, DAY));
+  EXPECT_FALSE(useHoMach(h, DAY));
+  creditMinutes(h, 60, Element::Kim, DAY);
+  creditMinutes(capped, 60, Element::Kim, DAY);
+  EXPECT_EQ(h.linhKhi - before, 60 * LINH_KHI_PER_MINUTE);
+  EXPECT_EQ(capped.linhKhi - before, 60 * LINH_KHI_PER_MINUTE / 2);
+
+  // Bồi Nguyên: a bùa, never past the cap.
+  State b{};
+  b.pills[static_cast<int>(Pill::BoiNguyen)] = 2;
+  b.bua = MAX_BUA - 1;
+  EXPECT_TRUE(useBoiNguyen(b));
+  EXPECT_FALSE(useBoiNguyen(b));
+  EXPECT_EQ(b.bua, MAX_BUA);
+
+  // Tẩy Tủy: a quarter of the strongest root to the weakest.
+  State t{};
+  t.pills[static_cast<int>(Pill::TayTuy)] = 1;
+  t.rootLinhKhi[0] = 1000;
+  t.rootLinhKhi[1] = 500;
+  t.rootLinhKhi[2] = 300;
+  t.rootLinhKhi[3] = 400;
+  t.rootLinhKhi[4] = 600;
+  ASSERT_TRUE(useTayTuy(t));
+  EXPECT_EQ(t.rootLinhKhi[0], 750);
+  EXPECT_EQ(t.rootLinhKhi[2], 550);
+
+  // Linh Thú Đan of the beast's element: one level, not past the cap.
+  State l = withBeast(2, Grade::Pham);
+  l.linhThuDan[1] = 1;
+  EXPECT_FALSE(useLinhThuDan(l, 0));  // a Mộc pill on a Thủy beast
+  l.linhThuDan[2] = 20;
+  ASSERT_TRUE(useLinhThuDan(l, 0));
+  EXPECT_EQ(l.beasts[0].level, 2);
+  while (useLinhThuDan(l, 0)) {
+  }
+  EXPECT_EQ(l.beasts[0].level, levelCap(Grade::Pham));
+}
+
+TEST(VanQuyenPhapBao, ABookForgesAt90MinutesAndWhenFinished) {
+  State s{};
+  const uint32_t book = 1003;  // element 3 (Hỏa)
+  noteBookMinutes(s, book, 60);
+  EXPECT_EQ(s.newPhapBao, 0);
+  noteBookMinutes(s, book, 30);
+  EXPECT_EQ(s.newPhapBao, 1);
+  noteBookMinutes(s, book, 200);
+  EXPECT_EQ(s.newPhapBao, 1);  // once per book by minutes
+  ASSERT_NE(s.lastForged, 0);
+  const uint8_t item = static_cast<uint8_t>(s.lastForged - 1);
+  EXPECT_EQ(phapBaoElement(item), Element::Hoa);
+  EXPECT_EQ(phapBaoKind(item), kindForHash(book));
+  EXPECT_EQ(phapBaoSeenCount(s), 1);
+  noteBookProgress(s, book, 100);
+  EXPECT_EQ(s.newPhapBao, 2);
+  noteBookProgress(s, book, 100);
+  EXPECT_EQ(s.newPhapBao, 2);
+  EXPECT_EQ(attention(s).newPhapBao, 2);
+  clearNewPhapBao(s);
+  EXPECT_FALSE(attention(s).any());
+  char name[48];
+  phapBaoName(phapBaoItem(phapBaoType(Element::Hoa, PhapBaoKind::Kiem), 0), name, sizeof(name));
+  EXPECT_STREQ(name, "Liệt Hỏa Kiếm");
+}
+
+TEST(VanQuyenPhapBao, EquipFuseAndTheBonus) {
+  State s{};
+  const uint8_t type = phapBaoType(Element::Thuy, PhapBaoKind::Chau);
+  const uint8_t ha = phapBaoItem(type, 0);
+  s.phapBao[ha] = 4;
+  EXPECT_EQ(phapBaoSlots(s), 1);
+  ASSERT_TRUE(equipPhapBao(s, ha));
+  EXPECT_FALSE(equipPhapBao(s, ha));  // one slot in Luyện Khí
+  EXPECT_EQ(equippedBonusPercent(s, Element::Thuy), 4);
+  EXPECT_EQ(equippedBonusPercent(s, Element::Kim), 0);
+
+  // +4% on a book of its element.
+  State plain{};
+  State with = s;
+  creditMinutes(plain, 100, Element::Thuy, 0);
+  creditMinutes(with, 100, Element::Thuy, 0);
+  EXPECT_EQ(with.linhKhi, plain.linhKhi + plain.linhKhi * 4 / 100);
+
+  ASSERT_TRUE(fusePhapBao(s, ha));
+  EXPECT_EQ(s.phapBao[ha], 0);
+  EXPECT_EQ(s.phapBao[ha + 1], 1);
+  EXPECT_FALSE(fusePhapBao(s, phapBaoItem(type, PHAP_BAO_GRADES - 1)));
+
+  // Kết Đan opens a second slot; chuyển thế puts the extra one back in the bag.
+  s.realm = 2;
+  ASSERT_TRUE(equipPhapBao(s, ha + 1));
+  EXPECT_EQ(equippedBonusPercent(s, Element::Thuy), 4 + 6);
+  s.realm = LAST_REALM;
+  ASSERT_TRUE(chuyenThe(s));
+  EXPECT_EQ(s.equipped[0], ha + 1);
+  EXPECT_EQ(s.equipped[1], 0);
+  EXPECT_EQ(s.phapBao[ha + 1], 1);
+  ASSERT_TRUE(unequipPhapBao(s, 0));
+  EXPECT_EQ(s.phapBao[ha], 1);
+}
+
+TEST(VanQuyenPhapBao, SaveV7KeepsItAllAndV6StillLoads) {
+  State s = withBeast(1, Grade::Linh);
+  s.herbs[4] = 7;
+  s.pills[static_cast<int>(Pill::TayTuy)] = 2;
+  s.linhThuDan[1] = 3;
+  s.hoMachDay = 20500;
+  s.phapBao[17] = 5;
+  s.equipped[0] = 9;
+  s.phapBaoSeen = 0x5;
+  s.newPhapBao = 1;
+  s.lastForged = 9;
+  s.congPhap[0] = CongPhap{42, 3, 120, CONG_PHAP_FORGED};
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.herbs[4], 7);
+  EXPECT_EQ(back.pills[static_cast<int>(Pill::TayTuy)], 2);
+  EXPECT_EQ(back.linhThuDan[1], 3);
+  EXPECT_EQ(back.hoMachDay, 20500u);
+  EXPECT_EQ(back.phapBao[17], 5);
+  EXPECT_EQ(back.equipped[0], 9);
+  EXPECT_EQ(back.phapBaoSeen, 0x5u);
+  EXPECT_EQ(back.lastForged, 9);
+  EXPECT_EQ(back.congPhap[0].flags, CONG_PHAP_FORGED);
+
+  // v6: no herbs or pháp bảo, and books past 90 minutes count as forged.
+  s.congPhap[0].flags = 0;
+  encodeState(s, bytes);
+  uint8_t v6[SAVE_V6_BYTES];
+  std::memcpy(v6, bytes, SAVE_V6_BYTES - 4);
+  rewriteVersion(v6, SAVE_V6_BYTES, 6, SAVE_PAYLOAD_V6_BYTES);
+  ASSERT_TRUE(decodeState(v6, sizeof(v6), back));
+  EXPECT_EQ(back.herbs[4], 0);
+  EXPECT_EQ(back.phapBao[17], 0);
+  EXPECT_EQ(back.beastCount, 1);
+  EXPECT_EQ(back.congPhap[0].flags, CONG_PHAP_FORGED);
+  noteBookMinutes(back, 42, 10);
+  EXPECT_EQ(back.newPhapBao, 0);
+}
+
+// --- Combat (phase 4b) ---
+
+TEST(VanQuyenCombat, StatsFollowTheRealmTableAndPhapBao) {
+  State s{};
+  const Stats lk = cultivatorStats(s);
+  EXPECT_EQ(lk.hp, 120u);
+  EXPECT_EQ(lk.cong, 20u);
+  s.realm = 8;
+  const Stats dk = realmStats(8, 0);
+  EXPECT_EQ(dk.hp, 3998u);
+  EXPECT_EQ(realmStats(9, 0).cong, 1032u);
+  // Halfway through Luyện Khí's nine layers sits between Luyện Khí and Trúc Cơ.
+  const Stats mid = realmStats(0, 4);
+  EXPECT_GT(mid.hp, 120u);
+  EXPECT_LT(mid.hp, 186u);
+  State p{};
+  p.phapBao[0] = 1;
+  p.equipped[0] = 1;  // item 0: Kim, first kind, Phàm grade
+  const CombatBonus bonus = phapBaoCombat(0);
+  const Stats with = cultivatorStats(p);
+  EXPECT_EQ(with.hp, 120u * (100 + bonus.hp) / 100);
+  EXPECT_EQ(with.cong, 20u * (100 + bonus.cong) / 100);
+}
+
+TEST(VanQuyenCombat, NguHanhOvercomesAndFeeds) {
+  EXPECT_EQ(elementPercent(Element::Kim, true, Element::Moc, true), 200);
+  EXPECT_EQ(elementPercent(Element::Moc, true, Element::Kim, true), 50);
+  EXPECT_EQ(elementPercent(Element::Thuy, true, Element::Hoa, true), 200);
+  EXPECT_EQ(elementPercent(Element::Hoa, true, Element::Kim, true), 200);
+  EXPECT_EQ(elementPercent(Element::Tho, true, Element::Thuy, true), 200);
+  EXPECT_EQ(elementPercent(Element::Moc, true, Element::Tho, true), 200);
+  EXPECT_EQ(elementPercent(Element::Kim, true, Element::Thuy, true), 100);
+  EXPECT_EQ(elementPercent(Element::Kim, false, Element::Moc, true), 100);
+  EXPECT_TRUE(elementsAllied(Element::Kim, Element::Kim));
+  EXPECT_TRUE(elementsAllied(Element::Kim, Element::Thuy));  // Kim sinh Thủy
+  EXPECT_TRUE(elementsAllied(Element::Thuy, Element::Kim));
+  EXPECT_FALSE(elementsAllied(Element::Kim, Element::Moc));
+}
+
+TEST(VanQuyenCombat, WoundsHealTwoPercentAMinuteAndFaintedBeastsWaitForFull) {
+  State s = withBeast(0, Grade::Pham);
+  s.wound = 50;
+  s.beasts[0].wound = 100;
+  s.beasts[0].flags |= BEAST_FAINTED;
+  EXPECT_FALSE(beastCanFight(s.beasts[0]));
+  heal(s, 10);
+  EXPECT_EQ(s.wound, 30);
+  EXPECT_EQ(s.beasts[0].wound, 80);
+  EXPECT_FALSE(beastCanFight(s.beasts[0]));
+  EXPECT_EQ(battleBeast(s), -1);
+  heal(s, 40);
+  EXPECT_EQ(s.wound, 0);
+  EXPECT_EQ(s.beasts[0].wound, 0);
+  EXPECT_TRUE(beastCanFight(s.beasts[0]));
+  EXPECT_EQ(battleBeast(s), 0);
+}
+
+TEST(VanQuyenCombat, YeuThuComeEveryHalfHourInTheBookElement) {
+  State s{};
+  s.rng = 12345;
+  CreditEvents events{};
+  for (int i = 0; i < 40 && encounterCount(s) < ENCOUNTER_MAX; ++i) rollEncounters(s, 30, Element::Hoa, events);
+  ASSERT_EQ(encounterCount(s), ENCOUNTER_MAX);
+  for (const Encounter& e : s.encounters) {
+    ASSERT_NE(e.species, 0);
+    const uint8_t species = static_cast<uint8_t>(e.species - 1);
+    EXPECT_GE(species, YEU_THU_FIRST);
+    EXPECT_EQ(speciesElement(species), Element::Hoa);
+  }
+  removeEncounter(s, 0);
+  EXPECT_EQ(encounterCount(s), ENCOUNTER_MAX - 1);
+  EXPECT_EQ(attention(s).encounters, ENCOUNTER_MAX - 1);
+}
+
+TEST(VanQuyenCombat, MovesAreTheBestCongPhapThenQuyenCuoc) {
+  State s{};
+  s.congPhap[0] = CongPhap{11, 2, 0, 0};
+  s.congPhap[1] = CongPhap{22, 7, 0, 0};
+  s.congPhap[2] = CongPhap{33, 0, 0, 0};  // tầng 0: not a move yet
+  s.congPhap[3] = CongPhap{44, 5, 0, 0};
+  s.encounters[0] = Encounter{YEU_THU_FIRST + 1, 0};
+  Battle b;
+  ASSERT_TRUE(startEncounter(s, 0, b));
+  ASSERT_EQ(b.moveCount, 4);
+  EXPECT_EQ(b.moves[0].tang, 7);
+  EXPECT_EQ(b.moves[0].power, 40 + 6 * 7);
+  EXPECT_EQ(b.moves[1].tang, 5);
+  EXPECT_EQ(b.moves[2].tang, 2);
+  EXPECT_EQ(b.moves[3].bookHash, 0u);
+  EXPECT_EQ(b.moves[3].power, QUYEN_CUOC_POWER);
+  char name[32];
+  moveName(b.moves[3], name, sizeof(name));
+  EXPECT_STREQ(name, "Quyền cước");
+  moveName(b.moves[0], name, sizeof(name));
+  EXPECT_GT(std::strlen(name), 4u);
+  EXPECT_FALSE(b.hasBeast);
+}
+
+TEST(VanQuyenCombat, AnEncounterWonGivesExpAndLinhThach) {
+  State s = withBeast(0, Grade::Pham);
+  s.encounters[0] = Encounter{YEU_THU_FIRST + 1, 0};
+  s.encounters[1] = Encounter{YEU_THU_FIRST + 2, 1};
+  Battle b;
+  ASSERT_TRUE(startEncounter(s, 0, b));
+  ASSERT_TRUE(b.hasBeast);
+  for (int i = 0; i < 100 && b.outcome == Outcome::Ongoing; ++i) playTurn(b, s, 0, Command::TroCong);
+  ASSERT_EQ(b.outcome, Outcome::Won);
+  const uint32_t exp = s.beasts[0].exp;
+  BattleReward reward;
+  ASSERT_TRUE(finishBattle(s, b, reward));
+  EXPECT_EQ(reward.linhThach, winLinhThach(0));
+  EXPECT_EQ(s.linhThach, winLinhThach(0));
+  EXPECT_EQ(s.battlesWon, 1);
+  EXPECT_EQ(reward.beastExp, winExp(0));
+  EXPECT_TRUE(s.beasts[0].exp != exp || s.beasts[0].level > 1);
+  EXPECT_EQ(encounterCount(s), 1);
+  EXPECT_EQ(s.encounters[0].species, YEU_THU_FIRST + 2);  // the next one moved up
+}
+
+TEST(VanQuyenCombat, FleeingLetsItGoAndLosingKeepsTheWounds) {
+  State s{};
+  s.encounters[0] = Encounter{YEU_THU_FIRST + 1, 4};
+  Battle b;
+  ASSERT_TRUE(startEncounter(s, 0, b));
+  playTurn(b, s, 0, Command::TroCong);
+  flee(b);
+  EXPECT_EQ(b.outcome, Outcome::Fled);
+  BattleReward reward;
+  ASSERT_TRUE(finishBattle(s, b, reward));
+  EXPECT_EQ(encounterCount(s), 0);
+  EXPECT_EQ(s.linhThach, 0u);
+  EXPECT_GT(s.wound, 0);
+
+  // Lost: wound 100, can't fight until reading heals some.
+  s.encounters[0] = Encounter{YEU_THU_FIRST + 1, 4};
+  ASSERT_TRUE(startEncounter(s, 0, b));
+  b.cultivator.hp = 1;
+  for (int i = 0; i < 100 && b.outcome == Outcome::Ongoing; ++i) playTurn(b, s, 0, Command::TroCong);
+  if (b.outcome == Outcome::Lost) {
+    ASSERT_TRUE(finishBattle(s, b, reward));
+    EXPECT_EQ(s.wound, 100);
+    EXPECT_FALSE(cultivatorCanFight(s));
+    s.encounters[0] = Encounter{YEU_THU_FIRST + 1, 0};
+    EXPECT_FALSE(startEncounter(s, 0, b));
+    heal(s, 1);
+    EXPECT_TRUE(startEncounter(s, 0, b));
+  }
+}
+
+TEST(VanQuyenCombat, HoTheTakesTheHitAndHopKichNeedsAnAlliedElement) {
+  State s = withBeast(static_cast<uint8_t>(Element::Kim), Grade::Pham);
+  s.congPhap[0] = CongPhap{1, 3, 0, 0};
+  s.encounters[0] = Encounter{YEU_THU_FIRST, 0};
+  Battle b;
+  ASSERT_TRUE(startEncounter(s, 0, b));
+  b.enemy.hp = b.enemy.stats.hp = 1000000;  // keep it going
+  const uint32_t cultivatorHp = b.cultivator.hp;
+  playTurn(b, s, 0, Command::HoThe);
+  EXPECT_TRUE(b.log.blocked);
+  EXPECT_TRUE(b.log.enemyHitBeast);
+  EXPECT_EQ(b.cultivator.hp, cultivatorHp);
+  const Element moveElement = b.moves[0].element;
+  const bool allied = elementsAllied(Element::Kim, moveElement);
+  EXPECT_EQ(hopKichReady(b, 0), allied);
+  EXPECT_FALSE(hopKichReady(b, b.moveCount - 1));  // Quyền cước has no element
+  // Find a book whose element is allied with Kim, then hợp kích and wait.
+  Battle k = b;
+  k.moves[0].element = Element::Thuy;
+  ASSERT_TRUE(hopKichReady(k, 0));
+  playTurn(k, s, 0, Command::HopKich);
+  EXPECT_TRUE(k.log.hopKich);
+  EXPECT_EQ(k.hopKichWait, HOP_KICH_WAIT);
+  EXPECT_FALSE(hopKichReady(k, 0));
+  for (int i = 0; i < HOP_KICH_WAIT && k.beast.hp > 0; ++i) playTurn(k, s, 0, Command::TroCong);
+  if (k.beast.hp > 0) EXPECT_TRUE(hopKichReady(k, 0));
+}
+
+TEST(VanQuyenCombat, ThuPhucOnlyBelowAQuarterAndAddsTheBeast) {
+  State s = withBeast(0, Grade::Pham);
+  s.encounters[0] = Encounter{YEU_THU_FIRST + 5, 0};
+  Battle b;
+  ASSERT_TRUE(startEncounter(s, 0, b));
+  EXPECT_FALSE(captureAllowed(s, b));
+  EXPECT_EQ(captureChance(b), CAPTURE_BASE_PERCENT);
+  b.enemy.hp = b.enemy.stats.hp / 5;
+  EXPECT_TRUE(captureAllowed(s, b));
+  for (int i = 0; i < 50 && b.outcome == Outcome::Ongoing; ++i) {
+    b.enemy.hp = std::max<uint32_t>(1, b.enemy.stats.hp / 5);
+    b.cultivator.hp = b.cultivator.stats.hp;
+    playTurn(b, s, 0, Command::ThuPhuc);
+    EXPECT_TRUE(b.log.captureTried);
+  }
+  ASSERT_EQ(b.outcome, Outcome::Captured);
+  BattleReward reward;
+  ASSERT_TRUE(finishBattle(s, b, reward));
+  EXPECT_TRUE(reward.captured);
+  ASSERT_EQ(s.beastCount, 2);
+  EXPECT_EQ(s.beasts[1].species, YEU_THU_FIRST + 4);
+  EXPECT_EQ(s.beasts[1].level, 1);
+  EXPECT_EQ(encounterCount(s), 0);
+}
+
+TEST(VanQuyenCombat, TheTrialBossBreaksThroughOrSetsTheTrialBack) {
+  State s{};
+  s.linhKhi = realmInfo(1).threshold;
+  s.booksFinished = realmInfo(1).booksNeeded;
+  s.trialDays = trialFor(1).days;
+  ASSERT_TRUE(canBreakthrough(s));
+  Battle b;
+  ASSERT_TRUE(startTribulation(s, b));
+  EXPECT_EQ(b.enemy.stats.hp, realmStats(1, 0).hp * BOSS_PERCENT / 100);
+  flee(b);
+  EXPECT_EQ(b.outcome, Outcome::Lost);
+  BattleReward reward;
+  ASSERT_TRUE(finishBattle(s, b, reward));
+  EXPECT_TRUE(reward.trialSetBack);
+  EXPECT_EQ(s.trialDays, trialFor(1).days - 1);
+  EXPECT_EQ(s.realm, 0);
+
+  s.trialDays = trialFor(1).days;
+  ASSERT_TRUE(startTribulation(s, b));
+  b.enemy.hp = 1;
+  playTurn(b, s, 0, Command::TroCong);
+  if (b.outcome == Outcome::Ongoing) playTurn(b, s, 0, Command::TroCong);
+  ASSERT_EQ(b.outcome, Outcome::Won);
+  ASSERT_TRUE(finishBattle(s, b, reward));
+  EXPECT_TRUE(reward.brokeThrough);
+  EXPECT_EQ(s.realm, 1);
+}
+
+TEST(VanQuyenCombat, ShopSellsYeuDanAndEggs) {
+  State s{};
+  EXPECT_FALSE(buyYeuDan(s));
+  s.linhThach = SHOP_YEU_DAN_PRICE + SHOP_EGG_PRICE;
+  const uint16_t dan = s.yeuDan;
+  EXPECT_TRUE(buyYeuDan(s));
+  EXPECT_EQ(s.yeuDan, dan + 1);
+  EXPECT_TRUE(buyEgg(s));
+  EXPECT_EQ(s.eggBag[0], 1);
+  EXPECT_EQ(s.linhThach, 0u);
+}
+
+TEST(VanQuyenCombat, SaveV8KeepsCombatAndV7StillLoads) {
+  State s = withBeast(1, Grade::Linh);
+  s.wound = 37;
+  s.beasts[0].wound = 100;
+  s.beasts[0].flags |= BEAST_FAINTED;
+  s.encounters[0] = Encounter{YEU_THU_FIRST + 3, 2};
+  s.encounters[1] = Encounter{YEU_THU_FIRST + 9, 0};
+  s.encounterRollMinutes = 25;
+  s.linhThach = 123456;
+  s.battlesWon = 77;
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.wound, 37);
+  EXPECT_EQ(back.beasts[0].wound, 100);
+  EXPECT_NE(back.beasts[0].flags & BEAST_FAINTED, 0);
+  EXPECT_EQ(back.encounters[0].species, YEU_THU_FIRST + 3);
+  EXPECT_EQ(back.encounters[0].grade, 2);
+  EXPECT_EQ(back.encounters[1].species, YEU_THU_FIRST + 9);
+  EXPECT_EQ(back.encounterRollMinutes, 25);
+  EXPECT_EQ(back.linhThach, 123456u);
+  EXPECT_EQ(back.battlesWon, 77);
+
+  uint8_t v7[SAVE_V7_BYTES];
+  std::memcpy(v7, bytes, SAVE_V7_BYTES - 4);
+  rewriteVersion(v7, SAVE_V7_BYTES, 7, SAVE_PAYLOAD_V7_BYTES);
+  State old{};
+  ASSERT_TRUE(decodeState(v7, sizeof(v7), old));
+  EXPECT_EQ(old.wound, 0);
+  EXPECT_EQ(old.linhThach, 0u);
+  EXPECT_EQ(old.encounters[0].species, 0);
+  EXPECT_EQ(old.beastCount, 1);
+
+  // A wound over 100 or an unknown species is damage.
+  s.wound = 101;
+  encodeState(s, bytes);
+  EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
+}
+
+// --- Bí cảnh, nghề, cơ duyên (phase 4c) ---
+
+namespace {
+
+// A Trúc Cơ cultivator with a contracted beast of each species given.
+State withJobs(std::initializer_list<uint8_t> species) {
+  State s{};
+  s.realm = 5;  // enough contract slots
+  s.rng = 777;
+  for (const uint8_t sp : species) {
+    EXPECT_TRUE(addBeast(s, sp, Grade::Pham));
+    Beast& b = s.beasts[s.beastCount - 1];
+    if ((b.flags & BEAST_CONTRACTED) == 0) EXPECT_TRUE(contractBeast(s, static_cast<uint8_t>(s.beastCount - 1)));
+  }
+  return s;
+}
+
+int findTile(const State& s, const Tile tile) {
+  for (uint8_t i = 1; i < BI_CANH_TILES; ++i) {
+    if (biCanhTile(s, i) == tile) return i;
+  }
+  return -1;
+}
+
+// Puts the cultivator next to `tile` (left of it, or above when in the first column).
+Direction standNextTo(State& s, const uint8_t tile) {
+  const bool firstColumn = tile % BI_CANH_COLS == 0;
+  const uint8_t from = static_cast<uint8_t>(firstColumn ? tile - BI_CANH_COLS : tile - 1);
+  s.biCanhPos = from;
+  s.biCanhVisited[from / 8] |= static_cast<uint8_t>(1U << (from % 8));
+  return firstColumn ? Direction::Down : Direction::Right;
+}
+
+}  // namespace
+
+TEST(VanQuyenJobs, LinhTuyenThuPhuThanhLocHoaKyLanThachVien) {
+  State plain{};
+  CreditEvents events{};
+  const uint32_t base = creditMinutes(plain, 10, Element::Kim, 0, 100, &events);
+  State s = withJobs({BANG_GIAO});
+  s.hoPhap = 0;
+  const uint32_t more = creditMinutes(s, 10, Element::Kim, 0, 100, &events);
+  EXPECT_EQ(events.linhTuyenLinhKhi, base * LINH_TUYEN_PERCENT / 100);
+  EXPECT_EQ(more, base + events.linhTuyenLinhKhi);
+
+  State q = withJobs({HUYEN_QUY});
+  creditMinutes(q, 25, Element::Hoa, 20000, 100, &events);
+  EXPECT_TRUE(events.readingDay);
+  EXPECT_EQ(q.herbs[static_cast<int>(Element::Hoa)], 1);
+
+  State l = withJobs({PHUONG_HOANG});
+  l.wound = 50;
+  heal(l, 10);
+  EXPECT_EQ(l.wound, 20);
+  EXPECT_EQ(forgeMinutes(l), FORGE_MINUTES);
+  EXPECT_EQ(forgeMinutes(withJobs({BACH_HO})), BACH_HO_FORGE_MINUTES);
+  EXPECT_EQ(theLucMax(l), THE_LUC_MAX);
+  EXPECT_EQ(theLucMax(withJobs({KY_LAN})), THE_LUC_MAX + THE_LUC_KY_LAN);
+  // A beast in the Linh Thú Viên has no job.
+  State v{};
+  ASSERT_TRUE(addBeast(v, BANG_GIAO, Grade::Pham));
+  EXPECT_TRUE(hasJob(v, BANG_GIAO));
+  v.beasts[0].flags &= static_cast<uint8_t>(~BEAST_CONTRACTED);
+  EXPECT_FALSE(hasJob(v, BANG_GIAO));
+}
+
+TEST(VanQuyenJobs, TuyetHoAndNganGiapTeInAFight) {
+  State s = withJobs({THANH_LONG, HUYEN_VU});
+  s.encounters[0] = Encounter{YEU_THU_FIRST + 1, 0};
+  Battle b;
+  ASSERT_TRUE(startEncounter(s, 0, b));
+  EXPECT_EQ(captureChance(b), CAPTURE_BASE_PERCENT + THANH_LONG_CAPTURE_PERCENT);
+  EXPECT_TRUE(b.guardQuarter);
+}
+
+TEST(VanQuyenCoDuyen, EachReadingDayAndABigOneEverySeventh) {
+  State s{};
+  s.rng = 99;
+  constexpr uint32_t MONDAY = 20454;
+  for (uint32_t d = 0; d < 6; ++d) {
+    creditMinutes(s, 25, Element::Kim, MONDAY + d);
+    EXPECT_EQ(s.coDuyen, CO_DUYEN_SMALL);
+    EXPECT_TRUE(attention(s).coDuyen);
+    CoDuyenReward r;
+    ASSERT_TRUE(claimCoDuyen(s, r));
+    EXPECT_FALSE(r.big);
+    EXPECT_FALSE(claimCoDuyen(s, r));
+  }
+  CreditEvents events{};
+  creditMinutes(s, 25, Element::Kim, MONDAY + 6, 100, &events);
+  EXPECT_TRUE(events.coDuyen);
+  EXPECT_EQ(s.streak, 7);
+  EXPECT_EQ(s.coDuyen, CO_DUYEN_BIG);
+  // Only once a day, and a waiting big one is not lowered.
+  creditMinutes(s, 25, Element::Kim, MONDAY + 6);
+  EXPECT_EQ(s.coDuyen, CO_DUYEN_BIG);
+  CoDuyenReward r;
+  ASSERT_TRUE(claimCoDuyen(s, r));
+  EXPECT_TRUE(r.big);
+}
+
+TEST(VanQuyenCoDuyen, RewardsComeInTheirShares) {
+  State s{};
+  s.rng = 4242;
+  s.realm = 2;
+  int kinds[4] = {};
+  for (int i = 0; i < 400; ++i) {
+    s.coDuyen = CO_DUYEN_SMALL;
+    CoDuyenReward r;
+    ASSERT_TRUE(claimCoDuyen(s, r));
+    ++kinds[static_cast<int>(r.kind)];
+    s.herbs[0] = s.herbs[1] = s.herbs[2] = s.herbs[3] = s.herbs[4] = 0;
+    for (uint8_t& n : s.eggBag) n = 0;
+    for (uint8_t& n : s.phapBao) n = 0;
+  }
+  EXPECT_NEAR(kinds[0], 200, 40);
+  EXPECT_NEAR(kinds[1], 80, 30);
+  EXPECT_NEAR(kinds[2], 60, 25);
+  EXPECT_NEAR(kinds[3], 60, 25);
+  EXPECT_GT(s.linhThach, 0u);
+}
+
+TEST(VanQuyenBiCanh, OpensAtTrucCoWithAFixedLayout) {
+  State s{};
+  s.rng = 5;
+  EXPECT_FALSE(enterBiCanh(s, Element::Kim));
+  s.realm = BI_CANH_MIN_REALM;
+  ASSERT_TRUE(enterBiCanh(s, Element::Thuy));
+  EXPECT_FALSE(enterBiCanh(s, Element::Kim));  // one at a time
+  EXPECT_EQ(biCanhElement(s), Element::Thuy);
+  int counts[7] = {};
+  for (uint8_t i = 0; i < BI_CANH_TILES; ++i) ++counts[static_cast<int>(biCanhTile(s, i))];
+  EXPECT_EQ(counts[static_cast<int>(Tile::Start)], 1);
+  EXPECT_EQ(counts[static_cast<int>(Tile::Boss)], 1);
+  EXPECT_EQ(counts[static_cast<int>(Tile::YeuThu)], BI_CANH_YEU_THU_TILES);
+  EXPECT_EQ(counts[static_cast<int>(Tile::Herb)], BI_CANH_HERB_TILES);
+  EXPECT_EQ(counts[static_cast<int>(Tile::Chest)], BI_CANH_CHEST_TILES);
+  EXPECT_EQ(counts[static_cast<int>(Tile::Spring)], BI_CANH_SPRING_TILES);
+  EXPECT_EQ(biCanhTile(s, 0), Tile::Start);
+  EXPECT_EQ(biCanhTile(s, BI_CANH_TILES - 1), Tile::Boss);
+  // The fog: the start, its neighbours and the yêu vương's gate.
+  EXPECT_TRUE(tileVisible(s, 0));
+  EXPECT_TRUE(tileVisible(s, 1));
+  EXPECT_TRUE(tileVisible(s, BI_CANH_COLS));
+  EXPECT_FALSE(tileVisible(s, 2 * BI_CANH_COLS + 2));
+  EXPECT_TRUE(tileVisible(s, BI_CANH_TILES - 1));
+  // The same seed gives the same map; a yêu thú tile keeps its beast.
+  uint8_t sp1 = 0, sp2 = 0;
+  Grade g1, g2;
+  const int yt = findTile(s, Tile::YeuThu);
+  tileYeuThu(s, static_cast<uint8_t>(yt), sp1, g1);
+  tileYeuThu(s, static_cast<uint8_t>(yt), sp2, g2);
+  EXPECT_EQ(sp1, sp2);
+  EXPECT_EQ(speciesElement(sp1), Element::Thuy);
+  EXPECT_TRUE(abandonBiCanh(s));
+  EXPECT_FALSE(inBiCanh(s));
+}
+
+TEST(VanQuyenBiCanh, StepsCostTheLucAndTilesGiveOnce) {
+  State s = withJobs({});
+  ASSERT_TRUE(enterBiCanh(s, Element::Moc));
+  s.theLuc = 10;
+  EXPECT_EQ(stepBiCanh(s, Direction::Up).result, StepResult::Blocked);
+  EXPECT_EQ(s.theLuc, 10);
+  const int herb = findTile(s, Tile::Herb);
+  ASSERT_GE(herb, 0);
+  const Direction d = standNextTo(s, static_cast<uint8_t>(herb));
+  const StepOutcome o = stepBiCanh(s, d);
+  ASSERT_EQ(o.result, StepResult::Moved);
+  EXPECT_TRUE(o.firstVisit);
+  EXPECT_GE(o.herbs, 1);
+  EXPECT_EQ(s.herbs[static_cast<int>(Element::Moc)], o.herbs);
+  EXPECT_EQ(s.theLuc, 10 - BI_CANH_STEP_COST);
+  EXPECT_EQ(s.biCanhPos, herb);
+  EXPECT_TRUE(tileVisited(s, static_cast<uint8_t>(herb)));
+  s.theLuc = 1;
+  const StepOutcome tired = stepBiCanh(s, Direction::Up);
+  if (herb >= BI_CANH_COLS) EXPECT_EQ(tired.result, StepResult::NoTheLuc);
+  // Phong Lang: a step costs 1.
+  State p = withJobs({PHONG_LANG});
+  EXPECT_EQ(stepCost(p), 1);
+}
+
+TEST(VanQuyenBiCanh, ChestsShowWithKimThuAndSpringsHeal) {
+  State s = withJobs({KIM_THU});
+  ASSERT_TRUE(enterBiCanh(s, Element::Kim));
+  const int chest = findTile(s, Tile::Chest);
+  ASSERT_GE(chest, 0);
+  EXPECT_TRUE(tileVisible(s, static_cast<uint8_t>(chest)));
+  s.theLuc = 50;
+  State spring = s;  // a copy: standing next to one tile can visit the other
+  const StepOutcome o = stepBiCanh(s, standNextTo(s, static_cast<uint8_t>(chest)));
+  ASSERT_EQ(o.result, StepResult::Moved);
+  EXPECT_TRUE(o.linhThach > 0 || o.phapBao > 0 || o.egg > 0);
+
+  const int at = findTile(spring, Tile::Spring);
+  ASSERT_GE(at, 0);
+  spring.wound = 50;
+  spring.beasts[0].wound = 100;
+  spring.beasts[0].flags |= BEAST_FAINTED;
+  const StepOutcome h = stepBiCanh(spring, standNextTo(spring, static_cast<uint8_t>(at)));
+  ASSERT_EQ(h.result, StepResult::Moved);
+  EXPECT_TRUE(h.healed);
+  EXPECT_EQ(spring.wound, 20);
+  EXPECT_EQ(spring.beasts[0].wound, 70);
+}
+
+TEST(VanQuyenBiCanh, AYeuThuTileIsFoughtForAndTheYeuVuongClosesTheMap) {
+  State s = withJobs({KIM_THU});
+  ASSERT_TRUE(enterBiCanh(s, Element::Hoa));
+  s.theLuc = 50;
+  const int yt = findTile(s, Tile::YeuThu);
+  const Direction d = standNextTo(s, static_cast<uint8_t>(yt));
+  const uint8_t from = s.biCanhPos;
+  const StepOutcome o = stepBiCanh(s, d);
+  ASSERT_EQ(o.result, StepResult::Fight);
+  EXPECT_EQ(s.biCanhPos, from);  // the fight decides
+  Battle b;
+  ASSERT_TRUE(startBiCanhFight(s, o.target, b));
+  EXPECT_EQ(b.kind, BattleKind::BiCanh);
+  flee(b);
+  BattleReward reward;
+  ASSERT_TRUE(finishBattle(s, b, reward));
+  EXPECT_EQ(s.biCanhPos, from);
+  EXPECT_FALSE(tileVisited(s, o.target));
+  ASSERT_TRUE(startBiCanhFight(s, o.target, b));
+  b.enemy.hp = 1;
+  b.cultivator.hp = b.cultivator.stats.hp;
+  for (int i = 0; i < 3 && b.outcome == Outcome::Ongoing; ++i) playTurn(b, s, 0, Command::TroCong);
+  ASSERT_EQ(b.outcome, Outcome::Won);
+  ASSERT_TRUE(finishBattle(s, b, reward));
+  EXPECT_EQ(s.biCanhPos, o.target);
+  EXPECT_TRUE(tileVisited(s, o.target));
+  EXPECT_GT(reward.linhThach, 0u);
+
+  // The yêu vương.
+  const StepOutcome gate = stepBiCanh(s, standNextTo(s, BI_CANH_TILES - 1));
+  ASSERT_EQ(gate.result, StepResult::Boss);
+  ASSERT_TRUE(startYeuVuong(s, b));
+  EXPECT_EQ(b.kind, BattleKind::YeuVuong);
+  EXPECT_EQ(b.enemy.element, Element::Hoa);
+  EXPECT_EQ(b.enemy.stats.hp, realmStats(s.realm + 1, 0).hp * YEU_VUONG_PERCENT / 100);
+  EXPECT_FALSE(captureAllowed(s, b));
+  const uint32_t stones = s.linhThach;
+  const uint16_t dan = s.yeuDan;
+  b.enemy.hp = 1;
+  for (int i = 0; i < 3 && b.outcome == Outcome::Ongoing; ++i) playTurn(b, s, 0, Command::TroCong);
+  ASSERT_EQ(b.outcome, Outcome::Won);
+  ASSERT_TRUE(finishBattle(s, b, reward));
+  EXPECT_TRUE(reward.biCanhDone);
+  EXPECT_EQ(s.linhThach, stones + YEU_VUONG_LINH_THACH);
+  EXPECT_EQ(s.yeuDan, dan + YEU_VUONG_YEU_DAN);
+  ASSERT_NE(reward.phapBao, 0);
+  EXPECT_EQ(phapBaoElement(reward.phapBao - 1), Element::Hoa);
+  EXPECT_EQ(phapBaoGrade(reward.phapBao - 1), YEU_VUONG_PHAP_BAO_GRADE);
+  EXPECT_EQ(s.biCanhWins, 1);
+  EXPECT_FALSE(inBiCanh(s));
+}
+
+TEST(VanQuyenBiCanh, SaveV9KeepsItAndV8StillLoads) {
+  State s = withJobs({KIM_THU});
+  ASSERT_TRUE(enterBiCanh(s, Element::Tho));
+  s.theLuc = 77;
+  s.biCanhPos = 13;
+  s.biCanhVisited[1] = 0xA5;
+  s.biCanhWins = 4;
+  s.coDuyen = CO_DUYEN_BIG;
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.theLuc, 77);
+  EXPECT_EQ(back.biCanh, s.biCanh);
+  EXPECT_EQ(back.biCanhSeed, s.biCanhSeed);
+  EXPECT_EQ(back.biCanhPos, 13);
+  EXPECT_EQ(back.biCanhVisited[1], 0xA5);
+  EXPECT_EQ(back.biCanhWins, 4);
+  EXPECT_EQ(back.coDuyen, CO_DUYEN_BIG);
+
+  uint8_t v8[SAVE_V8_BYTES];
+  std::memcpy(v8, bytes, SAVE_V8_BYTES - 4);
+  rewriteVersion(v8, SAVE_V8_BYTES, 8, SAVE_PAYLOAD_V8_BYTES);
+  State old{};
+  ASSERT_TRUE(decodeState(v8, sizeof(v8), old));
+  EXPECT_EQ(old.theLuc, THE_LUC_MAX);
+  EXPECT_EQ(old.biCanh, 0);
+  EXPECT_EQ(old.coDuyen, CO_DUYEN_NONE);
+
+  s.biCanhPos = BI_CANH_TILES;
+  encodeState(s, bytes);
+  EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
+}

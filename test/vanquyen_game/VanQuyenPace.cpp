@@ -1,0 +1,409 @@
+// Vạn Quyển pace: how many days a reader needs for each realm, run on the
+// game's own rules (lib/VanQuyen) and the lunar calendar (lib/Desk).
+// Build: the VanQuyenPace target of test/; run: build/vanquyen_game/VanQuyenPace
+// With any argument it calibrates the realm thresholds instead.
+// Table and decisions: docs/development/vanquyen-plan.md ("Balance").
+
+#include <Lunar.h>
+#include <VanQuyenBattle.h>
+#include <VanQuyenBiCanh.h>
+#include <VanQuyenGame.h>
+
+#include <cstdio>
+#include <string>
+
+using namespace vanquyen;
+
+namespace {
+
+constexpr uint32_t START_DAY = 20458;  // Monday 2026-01-05
+constexpr uint32_t MAX_DAYS = 365 * 8;
+constexpr uint16_t AVERAGE_BOOK_MINUTES = 318;  // 70,000 words at 220 words a minute
+constexpr uint16_t NOVEL_MINUTES = 6000;        // a web novel of ~1,300 chapters (100 hours)
+constexpr int32_t UNIX_EPOCH_JDN = 2440588;
+
+// The design target: one hour a day reaches each realm on these days (~3 months
+// to Phi Thăng). Index = realm.
+constexpr uint16_t CALIBRATION_MINUTES = 60;
+constexpr uint32_t TARGET_DAYS[REALM_COUNT] = {0, 5, 12, 22, 35, 47, 58, 70, 80, 91};
+
+struct Profile {
+  const char* name;
+  uint16_t minutesPerDay;
+  uint16_t bookMinutes;  // length of every book read
+  bool skipSunday;       // one day off a week
+};
+
+uint8_t lunarBonus(const uint32_t day) {
+  int d = 0, m = 0, y = 0;
+  desk::gregorianFromJulianDay(static_cast<int32_t>(day) + UNIX_EPOCH_JDN, d, m, y);
+  const int lunar = desk::solarToLunar(d, m, y, 7.0).day;
+  return lunar == 1 || lunar == 15 ? LUNAR_BONUS_PERCENT : 100;
+}
+
+// The player keeps the beasts busy, the slowest case for the cultivator: eggs
+// fused by threes and the best one incubated, and a hộ pháp that still grows
+// (so it always draws its share of the linh khí).
+void tendBeasts(State& s) {
+  for (uint8_t g = 0; g + 1 < GRADE_COUNT; ++g) {
+    while (fuseEggs(s, static_cast<Grade>(g))) {
+    }
+  }
+  for (int g = GRADE_COUNT - 1; g >= 0; --g) {
+    while (placeEgg(s, static_cast<Grade>(g))) {
+    }
+  }
+  clearNewBeasts(s);
+  const auto growing = [&s](const uint8_t i) {
+    return s.beasts[i].level < levelCap(static_cast<Grade>(s.beasts[i].grade));
+  };
+  const Beast* hoPhap = hoPhapBeast(s);
+  if (hoPhap != nullptr && growing(static_cast<uint8_t>(s.hoPhap - 1))) return;
+  for (uint8_t i = 0; i < s.beastCount; ++i) {
+    if (growing(i) && ((s.beasts[i].flags & BEAST_CONTRACTED) != 0 || contractBeast(s, i))) {
+      setHoPhap(s, i);
+      return;
+    }
+  }
+  // Every slot holds a capped beast: swap one for a growing beast from Linh Thú Viên.
+  for (uint8_t i = 0; i < s.beastCount; ++i) {
+    if (!growing(i) || (s.beasts[i].flags & BEAST_CONTRACTED) != 0) continue;
+    for (uint8_t j = 0; j < s.beastCount; ++j) {
+      if (sendToVien(s, j) && contractBeast(s, i)) {
+        setHoPhap(s, i);
+        return;
+      }
+    }
+  }
+}
+
+// Đan dược and pháp bảo, the fastest case for the cultivator: every three
+// herbs of an element become a Tụ Khí Đan (taken up to the daily limit), pháp
+// bảo are fused by threes and the best are equipped.
+void tendItems(State& s, const uint32_t day) {
+  for (uint8_t e = 0; e < ELEMENT_COUNT; ++e) {
+    while (craftPill(s, Pill::TuKhi, static_cast<Element>(e)) != CraftResult::NotAllowed) {
+    }
+  }
+  while (useTuKhi(s, day)) {
+  }
+  for (uint8_t item = 0; item < PHAP_BAO_ITEMS; ++item) {
+    while (fusePhapBao(s, item)) {
+    }
+  }
+  for (uint8_t slot = 0; slot < PHAP_BAO_SLOTS; ++slot) unequipPhapBao(s, slot);
+  for (int grade = PHAP_BAO_GRADES - 1; grade >= 0; --grade) {
+    for (uint8_t type = 0; type < PHAP_BAO_TYPES; ++type) {
+      while (equipPhapBao(s, phapBaoItem(type, static_cast<uint8_t>(grade)))) {
+      }
+    }
+  }
+}
+
+bool useItems = true;  // off with "--no-items": the pace before phase 4
+
+// One reader: the book in hand and how far in it is.
+struct Reader {
+  uint32_t book = 1;
+  uint32_t bookMinutes = 0;
+
+  void readDay(State& s, const uint32_t day, const uint16_t minutes, const uint16_t bookLength) {
+    const uint8_t bonus = lunarBonus(day);
+    for (uint16_t done = 0; done < minutes; done += 5) {
+      creditMinutes(s, 5, elementForHash(book), day, bonus);
+      bookMinutes += 5;
+      const uint32_t pct = bookMinutes >= bookLength ? 100 : bookMinutes * 100 / bookLength;
+      noteCongPhap(s, book, static_cast<uint8_t>(pct));
+      noteBookMinutes(s, book, 5);
+      noteBookProgress(s, book, static_cast<uint8_t>(pct));
+      if (pct >= 100) {
+        ++book;
+        bookMinutes = 0;
+      }
+      tendBeasts(s);
+      if (useItems) tendItems(s, day);
+    }
+  }
+};
+
+void run(const Profile& p, uint32_t (&reached)[REALM_COUNT], uint32_t& linhKhiFirstMonth) {
+  State s{};
+  Reader reader;
+  for (uint32_t& r : reached) r = 0;
+  linhKhiFirstMonth = 0;
+  for (uint32_t i = 0; i < MAX_DAYS && s.realm < LAST_REALM; ++i) {
+    const uint32_t day = START_DAY + i;
+    if (!(p.skipSunday && day % 7 == 3)) {  // day 3 = Sunday (day 0 = Thursday)
+      reader.readDay(s, day, p.minutesPerDay, p.bookMinutes);
+    }
+    while (breakthrough(s)) reached[s.realm] = i + 1;
+    if (i == 29) linhKhiFirstMonth = s.linhKhi;
+  }
+}
+
+void printDays(const uint32_t days) {
+  if (days == 0) {
+    std::printf(" | %9s", "-");
+  } else if (days < 60) {
+    std::printf(" | %6u d ", days);
+  } else {
+    std::printf(" | %5.1f mo ", days / 30.44);
+  }
+}
+
+// The linh khí a one-hour reader holds when the trial must start so it ends on
+// the target day: the thresholds. Rewards do not grow with the realm, but egg
+// grades and contract slots do (and with them the hộ pháp's draw), so the
+// reader breaks through on the current thresholds: rerun after updating them
+// until the numbers settle.
+void calibrate() {
+  State s{};
+  Reader reader;
+  std::printf("Calibration (%u min/day, breaking through on the current thresholds):\n", CALIBRATION_MINUTES);
+  uint8_t next = 1;
+  for (uint32_t i = 0; next < REALM_COUNT; ++i) {
+    reader.readDay(s, START_DAY + i, CALIBRATION_MINUTES, AVERAGE_BOOK_MINUTES);
+    while (breakthrough(s)) {
+    }
+    while (next < REALM_COUNT && i + 1 + trialFor(next).days >= TARGET_DAYS[next]) {
+      std::printf("  %-12s day %4u: linh khí %7u, quyển %u\n", realmName(next), i + 1, s.linhKhi, s.booksFinished);
+      ++next;
+    }
+  }
+}
+
+// Weeks each life takes from Luyện Khí to Phi Thăng, chuyển thế right after.
+void lives(const Profile& p) {
+  constexpr uint8_t LIVES = 5;
+  State s{};
+  Reader reader;
+  uint32_t lifeStart = 0;
+  std::printf("  %-24s", p.name);
+  for (uint32_t i = 0; i < MAX_DAYS && s.lives < LIVES; ++i) {
+    const uint32_t day = START_DAY + i;
+    if (!(p.skipSunday && day % 7 == 3)) reader.readDay(s, day, p.minutesPerDay, p.bookMinutes);
+    while (breakthrough(s)) {
+    }
+    if (canChuyenThe(s)) {
+      uint32_t eggs = s.incubators[0].grade != 0 ? 1 : 0;
+      for (const uint8_t n : s.eggBag) eggs += n;
+      std::printf(" | %5.1f wk %2u/%u", (i + 1 - lifeStart) / 7.0, s.beastCount, eggs);
+      lifeStart = i + 1;
+      chuyenThe(s);
+    }
+  }
+  std::printf("\n");
+}
+
+// --- Combat (phase 4b): "--battle" ---
+
+// A plain player: the move that hits hardest, hợp kích when it is ready,
+// hộ thể when the cultivator is low, trợ công otherwise; thu phục when allowed
+// and there is room.
+void autoTurn(Battle& b, const State& s) {
+  uint8_t best = 0;
+  uint32_t bestHit = 0;
+  for (uint8_t i = 0; i < b.moveCount; ++i) {
+    const Move& m = b.moves[i];
+    const uint32_t hitPower = m.power * elementPercent(m.element, m.hasElement, b.enemy.element, b.enemy.hasElement);
+    if (hitPower > bestHit) {
+      bestHit = hitPower;
+      best = i;
+    }
+  }
+  Command c = Command::TroCong;
+  if (captureAllowed(s, b)) {
+    c = Command::ThuPhuc;
+  } else if (hopKichReady(b, best)) {
+    c = Command::HopKich;
+  } else if (beastAlive(b) && b.cultivator.hp * 100U < b.cultivator.stats.hp * 35U) {
+    c = Command::HoThe;
+  }
+  playTurn(b, s, best, c);
+}
+
+Outcome autoBattle(Battle& b, const State& s, uint16_t& turns) {
+  turns = 0;
+  while (b.outcome == Outcome::Ongoing && turns < 200) {
+    autoTurn(b, s);
+    ++turns;
+  }
+  if (b.outcome == Outcome::Ongoing) flee(b);
+  return b.outcome;
+}
+
+struct BossTally {
+  uint32_t tries = 0, wins = 0, turns = 0, hpLeft = 0;  // played
+  uint32_t mcWins = 0, mcTurns = 0, mcHpLeft = 0;       // 200 fresh fights at the trial's end
+  uint32_t mcNoBeastWins = 0;
+  uint32_t day = 0;
+  bool measured = false;
+};
+
+// The yêu vương's odds at full health, averaged over the five maps.
+uint32_t yeuVuongOdds(const State& s, uint32_t fights) {
+  State fresh = s;
+  fresh.wound = 0;
+  for (uint8_t k = 0; k < fresh.beastCount; ++k) {
+    fresh.beasts[k].wound = 0;
+    fresh.beasts[k].flags &= static_cast<uint8_t>(~BEAST_FAINTED);
+  }
+  uint32_t wins = 0;
+  for (uint32_t k = 0; k < fights; ++k) {
+    fresh.biCanh = static_cast<uint8_t>(1 + k % ELEMENT_COUNT);
+    Battle b;
+    if (!startYeuVuong(fresh, b)) return 0;
+    b.rng = 0x2468ACEU + k * 6151U;
+    uint16_t turns;
+    if (autoBattle(b, fresh, turns) == Outcome::Won) ++wins;
+  }
+  return wins * 100U / fights;
+}
+
+void battleRun(const Profile& p) {
+  constexpr uint32_t MC = 200;
+  State s{};
+  Reader reader;
+  BossTally tally[REALM_COUNT] = {};
+  uint32_t yvStart[REALM_COUNT] = {}, yvEnd[REALM_COUNT] = {};
+  uint8_t lastRealm = 0;
+  uint32_t firstRare = 0;
+  uint8_t firstRareRealm = 0;
+  uint32_t encounters = 0, won = 0, lost = 0, fled = 0, captured = 0;
+  for (uint32_t i = 0; i < MAX_DAYS && s.realm < LAST_REALM; ++i) {
+    const uint32_t day = START_DAY + i;
+    if (!(p.skipSunday && day % 7 == 3)) reader.readDay(s, day, p.minutesPerDay, p.bookMinutes);
+    if (firstRare == 0) {
+      for (uint8_t k = 0; k < s.beastCount; ++k) {
+        if (isRareSpecies(s.beasts[k].species)) {
+          firstRare = i + 1;
+          firstRareRealm = s.realm;
+        }
+      }
+    }
+    if (s.realm != lastRealm) {
+      lastRealm = s.realm;
+      yvStart[s.realm] = yeuVuongOdds(s, MC);
+    }
+    // Fight the yêu thú while healthy.
+    while (encounterCount(s) > 0 && s.wound <= 30) {
+      Battle b;
+      if (!startEncounter(s, 0, b)) break;
+      uint16_t turns;
+      const Outcome o = autoBattle(b, s, turns);
+      ++encounters;
+      won += o == Outcome::Won;
+      lost += o == Outcome::Lost;
+      fled += o == Outcome::Fled;
+      captured += o == Outcome::Captured;
+      BattleReward r;
+      finishBattle(s, b, r);
+    }
+    while (canBreakthrough(s)) {
+      const uint8_t into = static_cast<uint8_t>(s.realm + 1);
+      BossTally& t = tally[into];
+      if (!t.measured) {
+        t.measured = true;
+        yvEnd[s.realm] = yeuVuongOdds(s, MC);
+        // The odds at full health, with and without the beast.
+        State fresh = s;
+        fresh.wound = 0;
+        for (uint8_t k = 0; k < fresh.beastCount; ++k) {
+          fresh.beasts[k].wound = 0;
+          fresh.beasts[k].flags &= static_cast<uint8_t>(~BEAST_FAINTED);
+        }
+        for (uint32_t k = 0; k < MC; ++k) {
+          Battle b;
+          startTribulation(fresh, b);
+          b.rng = 0x1234567U + k * 7919U;
+          uint16_t turns;
+          if (autoBattle(b, fresh, turns) == Outcome::Won) {
+            ++t.mcWins;
+            t.mcTurns += turns;
+            t.mcHpLeft += b.cultivator.hp * 100U / b.cultivator.stats.hp;
+          }
+          startTribulation(fresh, b);
+          b.rng = 0x7654321U + k * 104729U;
+          b.hasBeast = false;
+          if (autoBattle(b, fresh, turns) == Outcome::Won) ++t.mcNoBeastWins;
+        }
+      }
+      if (s.wound > 20) break;  // heal first: read on
+      Battle b;
+      if (!startTribulation(s, b)) break;
+      uint16_t turns;
+      const Outcome o = autoBattle(b, s, turns);
+      ++t.tries;
+      if (o == Outcome::Won) {
+        ++t.wins;
+        t.turns += turns;
+        t.hpLeft += b.cultivator.hp * 100U / b.cultivator.stats.hp;
+        t.day = i + 1;
+      }
+      BattleReward r;
+      finishBattle(s, b, r);
+      if (o != Outcome::Won) break;
+    }
+  }
+  std::printf("%s, boss at %u%% of the next realm:\n\n", p.name, BOSS_PERCENT);
+  std::printf("| Into       | day   | tries | win%% fresh | no beast | turns | HP left |\n");
+  for (uint8_t r = 1; r < REALM_COUNT; ++r) {
+    const BossTally& t = tally[r];
+    const uint32_t w = t.mcWins > 0 ? t.mcWins : 1;
+    std::printf("| %-10s | %5u | %5u | %9u%% | %7u%% | %5.1f | %6u%% |\n", realmName(r), t.day, t.tries,
+                t.mcWins * 100U / MC, t.mcNoBeastWins * 100U / MC, static_cast<double>(t.mcTurns) / w, t.mcHpLeft / w);
+  }
+  std::printf("\nYêu vương (%u%% of the next realm), win%% at full health:\n\n", YEU_VUONG_PERCENT);
+  std::printf("| Realm      | entering | ready to break |\n");
+  for (uint8_t r = 1; r < LAST_REALM; ++r) {
+    std::printf("| %-10s | %7u%% | %13u%% |\n", realmName(r), yvStart[r], yvEnd[r]);
+  }
+  uint32_t rareHeld = 0;
+  for (uint8_t k = 0; k < s.beastCount; ++k) rareHeld += isRareSpecies(s.beasts[k].species);
+  std::printf("\nThú quý: first on day %u (%s), %u held at the end of the life\n", firstRare,
+              firstRare ? realmName(firstRareRealm) : "-", rareHeld);
+  std::printf("\nYêu thú: %u fights, %u won, %u lost, %u fled, %u contracted; linh thạch %u, beasts %u\n\n", encounters,
+              won, lost, fled, captured, s.linhThach, s.beastCount);
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  if (argc > 1 && std::string(argv[argc - 1]) == "--no-items") {
+    useItems = false;
+    --argc;
+  }
+  if (argc > 1 && std::string(argv[1]) == "--battle") {
+    battleRun({"60 min/day", 60, AVERAGE_BOOK_MINUTES, false});
+    battleRun({"30 min/day", 30, AVERAGE_BOOK_MINUTES, false});
+    return 0;
+  }
+  if (argc > 1) {
+    calibrate();
+    return 0;
+  }
+  const Profile profiles[] = {
+      {"30 min/day", 30, AVERAGE_BOOK_MINUTES, false},         {"60 min/day", 60, AVERAGE_BOOK_MINUTES, false},
+      {"60 min, 6 days/week", 60, AVERAGE_BOOK_MINUTES, true}, {"60 min/day, web novels", 60, NOVEL_MINUTES, false},
+      {"120 min/day", 120, AVERAGE_BOOK_MINUTES, false},
+  };
+  constexpr size_t COUNT = sizeof(profiles) / sizeof(profiles[0]);
+  std::printf("Days to enter each realm (from 2026-01-05)\n\n| Realm      ");
+  for (size_t i = 0; i < COUNT; ++i) std::printf(" | %-9c", static_cast<char>('A' + i));
+  std::printf("\n");
+  uint32_t results[COUNT][REALM_COUNT];
+  uint32_t firstMonth[COUNT];
+  for (size_t i = 0; i < COUNT; ++i) run(profiles[i], results[i], firstMonth[i]);
+  for (uint8_t r = 1; r < REALM_COUNT; ++r) {
+    std::printf("| %-10s", realmName(r));
+    for (size_t i = 0; i < COUNT; ++i) printDays(results[i][r]);
+    std::printf("\n");
+  }
+  std::printf("\nLinh khí after 30 days:");
+  for (size_t i = 0; i < COUNT; ++i) std::printf(" %u", firstMonth[i]);
+  std::printf("\n\nWeeks per life (chuyển thế at Phi Thăng), lives 1-5; beasts / eggs held at its end:\n");
+  for (const Profile& p : profiles) lives(p);
+  std::printf("\nProfiles:\n");
+  for (size_t i = 0; i < COUNT; ++i) std::printf("  %c: %s\n", static_cast<char>('A' + i), profiles[i].name);
+  return 0;
+}

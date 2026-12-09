@@ -22,23 +22,27 @@
 #include "../reader/DailyReadingStats.h"
 #include "../reader/GlobalReadingStats.h"
 #include "../reader/ReadingStatsUtils.h"
-#include "activities/ActivityManager.h"
 #include "CrossPointSettings.h"
 #include "FeatureToggles.h"
 #include "MappedInputManager.h"
 #include "RecentBookProgress.h"
+#include "activities/ActivityManager.h"
 #include "components/InkArt.h"
 #include "components/InkTheme.h"
 #include "components/TouchRegistry.h"
 #include "components/UITheme.h"
-#include "fontIds.h"
 #include "components/WeatherGlyph.h"
+#include "fontIds.h"
 
 #if CROSSINK_DESK
 #include <Lunar.h>
 
 #include "activities/desk/DeskActivity.h"
 #include "activities/desk/DeskWeatherService.h"
+#endif
+
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+#include "activities/vanquyen/VanQuyenActivity.h"
 #endif
 
 #if defined(CROSSINK_ENABLE_POKEMON)
@@ -59,7 +63,8 @@ namespace {
 constexpr int TAB_TODAY = 0, TAB_LIBRARY = 1, TAB_POKEMON = 2, TAB_APPS = 3, TAB_SETTINGS = 4;
 
 ink::Tabs tabs(int selected) {
-  return {{tr(STR_INK_TODAY), tr(STR_TAB_LIBRARY), tr(STR_POKEMON), tr(STR_INK_APPS), tr(STR_SETTINGS_TITLE)}, selected};
+  return {{tr(STR_INK_TODAY), tr(STR_TAB_LIBRARY), tr(STR_POKEMON), tr(STR_INK_APPS), tr(STR_SETTINGS_TITLE)},
+          selected};
 }
 
 float bookPercent(const RecentBook& book) {
@@ -162,6 +167,14 @@ void InkHomeActivity::loadData() {
     }
   }
 #endif
+
+  vanQuyenShown_ = false;
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+  // The Vạn Quyển card follows its own "on Hôm nay" switch, like Pokémon's.
+  if (features::vanQuyen() && SETTINGS.vanQuyenHomeScreen) {
+    vanQuyenShown_ = vanquyen::deviceVanQuyenService().homeCard(vanQuyen_);
+  }
+#endif
 }
 
 // Desk's last forecast, never fetched here (Today must not wake the radio): shown while it is under 12 hours old,
@@ -198,18 +211,19 @@ void InkHomeActivity::buildTargets() {
   targets_.push_back(CONTINUE);
   if (hasWeek_) targets_.push_back(STATS);
   if (pokemonShown_) targets_.push_back(COMPANION);
+  if (vanQuyenShown_) targets_.push_back(VANQUYEN);
   if (weatherShown()) targets_.push_back(WEATHER);
   focus_ = std::clamp(focus_, 0, static_cast<int>(targets_.size()) - 1);
 }
 
 void InkHomeActivity::openStats() {
   const GlobalReadingStats global = GlobalReadingStats::load();
-  auto stats = GlobalReadingStats::hasSyncedStats()
-                   ? makeUniqueNoThrow<BookStatsActivity>(renderer, mappedInput, tr(STR_READING_STATS), "",
-                                                          BookReadingStats{}, -1.0f, false, 0, global,
-                                                          GlobalReadingStats::loadAggregated(global))
-                   : makeUniqueNoThrow<BookStatsActivity>(renderer, mappedInput, tr(STR_READING_STATS), "",
-                                                          BookReadingStats{}, -1.0f, false, 0, global);
+  auto stats =
+      GlobalReadingStats::hasSyncedStats()
+          ? makeUniqueNoThrow<BookStatsActivity>(renderer, mappedInput, tr(STR_READING_STATS), "", BookReadingStats{},
+                                                 -1.0f, false, 0, global, GlobalReadingStats::loadAggregated(global))
+          : makeUniqueNoThrow<BookStatsActivity>(renderer, mappedInput, tr(STR_READING_STATS), "", BookReadingStats{},
+                                                 -1.0f, false, 0, global);
   if (stats) startActivityForResult(std::move(stats), [this](const ActivityResult&) { requestUpdate(); });
 }
 
@@ -235,6 +249,8 @@ void InkHomeActivity::activate(int target) {
     openStats();
   } else if (target == COMPANION) {
     openTab(TAB_POKEMON);
+  } else if (target == VANQUYEN) {
+    openVanQuyen();
   } else if (target == WEATHER) {
 #if CROSSINK_DESK
     auto desk = makeUniqueNoThrow<DeskActivity>(renderer, mappedInput);
@@ -247,6 +263,21 @@ void InkHomeActivity::activate(int target) {
     }
 #endif
   }
+}
+
+void InkHomeActivity::openVanQuyen() {
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+  auto game = makeUniqueNoThrow<VanQuyenActivity>(renderer, mappedInput);
+  if (!game) {
+    LOG_ERR("HOME", "Could not allocate Van Quyen activity");
+    return;
+  }
+  startActivityForResult(std::move(game), [this](const ActivityResult&) {
+    loadData();
+    buildTargets();
+    requestUpdate();
+  });
+#endif
 }
 
 void InkHomeActivity::openTab(int tab) {
@@ -443,12 +474,12 @@ void InkHomeActivity::render(RenderLock&&) {
     int lines = 1;
     if (!books_.empty()) {
       const auto& first = books_[0].book;
-      lines = std::max<int>(1, static_cast<int>(renderer
-                                                    .wrappedText(t.cardTitle.id,
-                                                                 first.title.empty() ? first.path.c_str()
-                                                                                     : first.title.c_str(),
-                                                                 innerW - coverW - t.gap, 3, t.cardTitle.style)
-                                                    .size()));
+      lines = std::max<int>(
+          1, static_cast<int>(renderer
+                                  .wrappedText(t.cardTitle.id,
+                                               first.title.empty() ? first.path.c_str() : first.title.c_str(),
+                                               innerW - coverW - t.gap, 3, t.cardTitle.style)
+                                  .size()));
     }
     return captionH + lines * renderer.getLineHeight(t.cardTitle.id) + 2 * secondaryH + t.gap / 2;
   };
@@ -457,14 +488,21 @@ void InkHomeActivity::render(RenderLock&&) {
   int continueTextH = continueTextHeight(continueCover_.w);
   int continueH = std::max(continueCover_.h, continueTextH) + 2 * pad;
   const int bigH = renderer.getLineHeight(t.title.id);
-  int readingH =
-      hasWeek_ ? captionH + t.gap / 2 + std::max(bigH + captionH, ink::mm(t, 13.0f)) + 2 * pad : 0;
-  const bool lastRow = pokemonShown_ || weatherShown();
+  int readingH = hasWeek_ ? captionH + t.gap / 2 + std::max(bigH + captionH, ink::mm(t, 13.0f)) + 2 * pad : 0;
+  const bool lastRow = pokemonShown_ || vanQuyenShown_ || weatherShown();
+  // The Vạn Quyển card's notice may take up to three lines in its half of the row.
+  char vqNotice[96];
+  vanQuyenNotice(vqNotice, sizeof(vqNotice));
+  int vqLines = 0;
+  if (vqNotice[0] != '\0') {
+    const int vqW = pokemonShown_ ? (w - t.gap) / 2 : weatherShown() ? (w - t.gap) * 3 / 5 : w;
+    vqLines =
+        static_cast<int>(renderer.wrappedText(t.secondary.id, vqNotice, vqW - 2 * pad, 3, EpdFontFamily::BOLD).size());
+  }
+  const int noticeLines = std::max(pokemonShown_ && trainersWaiting_ > 0 ? 1 : 0, vqLines);
   const int petSize = ink::mm(t, 7.0f);
   const int rowBodyH = std::max(petSize, renderer.getLineHeight(t.cardTitle.id) + secondaryH);
-  const int lastH =
-      lastRow ? captionH + t.gap / 2 + rowBodyH + (pokemonShown_ && trainersWaiting_ > 0 ? secondaryH : 0) + 2 * pad
-              : 0;
+  const int lastH = lastRow ? captionH + t.gap / 2 + rowBodyH + noticeLines * secondaryH + 2 * pad : 0;
   const int cards = 1 + (hasWeek_ ? 1 : 0) + (lastRow ? 1 : 0);
   const int minGap = t.gap / 2 + ring;
   const int maxGap = t.gap + ring;
@@ -503,19 +541,27 @@ void InkHomeActivity::render(RenderLock&&) {
   }
 
   if (lastRow) {
-    // Pokémon on the left, the weather on the right; either takes the whole width alone.
-    const int petW = !pokemonShown_ ? 0 : weatherShown() ? (w - t.gap) * 3 / 5 : w;
-    if (pokemonShown_) {
-      card(x, y, petW, lastH, isFocused(COMPANION));
-      drawCompanion(x + pad, y + pad, petW - 2 * pad, lastH - 2 * pad);
-      touch.add(Rect{x, y, petW, lastH}, COMPANION, TouchRegistry::Item);
-    }
-    if (weatherShown()) {
-      const int wx = pokemonShown_ ? x + petW + t.gap : x;
-      const int ww = x + w - wx;
-      card(wx, y, ww, lastH, isFocused(WEATHER));
-      drawWeather(wx + pad, y + pad, ww - 2 * pad, lastH - 2 * pad);
-      touch.add(Rect{wx, y, ww, lastH}, WEATHER, TouchRegistry::Item);
+    // Pokémon, then Vạn Quyển, then the weather (only beside a single game): two games share the row evenly, a game
+    // beside the weather takes 3/5; a card alone takes the whole width.
+    int ids[3];
+    int n = 0;
+    if (pokemonShown_) ids[n++] = COMPANION;
+    if (vanQuyenShown_) ids[n++] = VANQUYEN;
+    if (weatherShown()) ids[n++] = WEATHER;
+    int cx = x;
+    for (int i = 0; i < n; ++i) {
+      int cw = x + w - cx;
+      if (n == 2 && i == 0) cw = ids[1] == WEATHER ? (w - t.gap) * 3 / 5 : (w - t.gap) / 2;
+      card(cx, y, cw, lastH, isFocused(ids[i]));
+      if (ids[i] == COMPANION) {
+        drawCompanion(cx + pad, y + pad, cw - 2 * pad, lastH - 2 * pad);
+      } else if (ids[i] == VANQUYEN) {
+        drawVanQuyen(cx + pad, y + pad, cw - 2 * pad, lastH - 2 * pad);
+      } else {
+        drawWeather(cx + pad, y + pad, cw - 2 * pad, lastH - 2 * pad);
+      }
+      touch.add(Rect{cx, y, cw, lastH}, ids[i], TouchRegistry::Item);
+      cx += cw + t.gap;
     }
   }
 
@@ -542,9 +588,9 @@ void InkHomeActivity::drawContinue(const int x, const int y, const int w, const 
   if (!drawCover(book.book, x, coverY, continueCover_.w, continueCover_.h)) {
     drawCoverPlaceholder(book.book, x, coverY, continueCover_.w, continueCover_.h);
   }
-  const auto lines = renderer.wrappedText(
-      t.cardTitle.id, book.book.title.empty() ? book.book.path.c_str() : book.book.title.c_str(), tw, 3,
-      t.cardTitle.style);
+  const auto lines =
+      renderer.wrappedText(t.cardTitle.id, book.book.title.empty() ? book.book.path.c_str() : book.book.title.c_str(),
+                           tw, 3, t.cardTitle.style);
   for (const auto& line : lines) {
     ink::text(renderer, t.cardTitle, tx, ty, line.c_str());
     ty += renderer.getLineHeight(t.cardTitle.id);
@@ -623,7 +669,16 @@ void InkHomeActivity::drawCompanion(const int x, const int y, const int w, const
   const int tx = x + petSize + t.gap / 2, tw = x + w - tx;
   int ty = bodyTop + (bodyH - renderer.getLineHeight(t.cardTitle.id) - renderer.getLineHeight(t.secondary.id)) / 2;
   if (speciesId_ == 0) {
-    ink::textFit(renderer, t.body, tx, ty, tr(STR_INK_PICK_STARTER), tw);
+    // In the smaller face, on up to three lines, when the card shares the row with Vạn Quyển.
+    const char* hint = tr(STR_INK_PICK_STARTER);
+    const ink::Font font = ink::textWidth(renderer, t.body, hint) <= tw ? t.body : t.secondary;
+    const auto lines = renderer.wrappedText(font.id, hint, tw, 3, font.style);
+    const int bodyLineH = renderer.getLineHeight(font.id);
+    int py = bodyTop + (bodyH - bodyLineH * static_cast<int>(lines.size())) / 2;
+    for (const auto& line : lines) {
+      ink::text(renderer, font, tx, py, line.c_str());
+      py += bodyLineH;
+    }
   } else {
     ink::textFit(renderer, t.cardTitle, tx, ty, petName_.c_str(), tw);
     ty += renderer.getLineHeight(t.cardTitle.id);
@@ -692,6 +747,110 @@ void InkHomeActivity::drawWeather(const int x, const int y, const int w, const i
 #endif
 }
 
+// The Vạn Quyển card's content: overline, the hộ pháp's art (when the SD card has it), the realm, then the sub-stage
+// with a bar of its linh khí; a bold line when something waits (a beast hatched, eggs found, an egg that can go in).
+void InkHomeActivity::drawVanQuyen(const int x, const int y, const int w, const int h) const {
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+  const auto& t = inkTheme(renderer);
+  const int petSize = ink::mm(t, 7.0f);
+  const int titleH = renderer.getLineHeight(t.cardTitle.id);
+  const int secondaryH = renderer.getLineHeight(t.secondary.id);
+  const int bodyTop = ink::overline(renderer, t, x, y, tr(STR_VQ_CARD_OVERLINE)) + t.gap / 2;
+  const int bodyH = std::max(petSize, titleH + secondaryH);
+  int tx = x;
+  if (vanQuyen_.hasHoPhap && renderer.getScreenWidth() < renderer.getScreenHeight()) {
+    // The hộ pháp's 1-bit card art (scripts/generate_vanquyen_art.py), scaled to the companion's size.
+    char path[64];
+    snprintf(path, sizeof(path), "/vanquyen/thu-%s-%u-nho1b-%d.bmp", vanquyen::speciesSlug(vanQuyen_.hoPhap.species),
+             static_cast<unsigned>(vanquyen::beastForm(vanQuyen_.hoPhap.level)) + 1U, renderer.getScreenWidth());
+    FsFile file;
+    if (Storage.exists(path) && Storage.openFileForRead("HOME", path, file)) {
+      Bitmap bitmap(file);
+      if (bitmap.parseHeaders() == BmpReaderError::Ok &&
+          renderer.drawBitmap(bitmap, x, bodyTop + (bodyH - petSize) / 2, petSize, petSize)) {
+        tx = x + petSize + t.gap / 2;
+      }
+      file.close();
+    }
+  }
+  const int tw = x + w - tx;
+  int ty = bodyTop + (bodyH - titleH - secondaryH) / 2;
+  if (vanQuyen_.fresh) {
+    ink::textFit(renderer, t.body, tx, ty, tr(STR_VQ_CARD_START), tw);
+  } else {
+    ink::textFit(renderer, t.cardTitle, tx, ty, vanquyen::realmName(vanQuyen_.realm), tw);
+    ty += titleH;
+    char stage[32];
+    vanquyen::subStageName(vanQuyen_.realm, vanQuyen_.subStage, stage, sizeof(stage));
+    const int sw = stage[0] ? ink::textWidth(renderer, t.secondary, stage) : 0;
+    if (stage[0]) ink::text(renderer, t.secondary, tx, ty, stage);
+    const int permille =
+        vanQuyen_.stageSize == 0
+            ? 1000
+            : static_cast<int>(1000ull * std::min(vanQuyen_.stageProgress, vanQuyen_.stageSize) / vanQuyen_.stageSize);
+    char percent[8];
+    snprintf(percent, sizeof(percent), "%d%%", permille / 10);
+    const int pw = ink::textWidth(renderer, t.secondary, percent);
+    const int barH = ink::mm(t, 1.2f);
+    const int barX = tx + (sw ? sw + t.gap / 2 : 0);
+    const int barW = tx + tw - pw - t.gap / 2 - barX;
+    if (barW > t.gap) {
+      ink::progressBar(renderer, t, barX, ty + secondaryH / 2 - barH / 2, barW, barH, permille);
+    }
+    ink::text(renderer, t.secondary, tx + tw - pw, ty, percent);
+  }
+  char notice[96];
+  vanQuyenNotice(notice, sizeof(notice));
+  if (notice[0] != '\0') {
+    const ink::Font bold{t.secondary.id, EpdFontFamily::BOLD};
+    int ny = bodyTop + bodyH;
+    for (const auto& line : renderer.wrappedText(bold.id, notice, w, 3, bold.style)) {
+      ink::text(renderer, bold, x, ny, line.c_str());
+      ny += secondaryH;
+    }
+  }
+  (void)h;
+#else
+  (void)x, (void)y, (void)w, (void)h;
+#endif
+}
+
+void InkHomeActivity::vanQuyenNotice(char* out, const size_t size) const {
+  out[0] = '\0';
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+  if (!vanQuyenShown_) return;
+  const auto& a = vanQuyen_.attention;
+  size_t n = 0;
+  const auto add = [&](const char* text) {
+    if (n + 1 >= size) return;
+    const int written = snprintf(out + n, size - n, "%s%s", n ? " · " : "", text);
+    if (written > 0) n = std::min(size - 1, n + static_cast<size_t>(written));
+  };
+  char part[48];
+  if (a.coDuyen) add(tr(STR_VQ_CARD_CO_DUYEN));
+  if (a.hatched > 0) {
+    snprintf(part, sizeof(part), tr(STR_VQ_CARD_HATCHED), static_cast<unsigned>(a.hatched));
+    add(part);
+  }
+  if (a.newEggs > 0) {
+    snprintf(part, sizeof(part), tr(STR_VQ_CARD_NEW_EGGS), static_cast<unsigned>(a.newEggs));
+    add(part);
+  }
+  if (a.newPhapBao > 0) {
+    snprintf(part, sizeof(part), tr(STR_VQ_CARD_NEW_PHAP_BAO), static_cast<unsigned>(a.newPhapBao));
+    add(part);
+  }
+  if (a.encounters > 0) {
+    snprintf(part, sizeof(part), tr(STR_VQ_CARD_ENCOUNTERS), static_cast<unsigned>(a.encounters));
+    add(part);
+  }
+  // Last: the least news, the first cut when the card is short.
+  if (a.eggWaits) add(tr(STR_VQ_CARD_EGG_WAITS));
+#else
+  (void)size;
+#endif
+}
+
 // Minutes read on each of the last seven days as bars, today (on the right) solid, with the day names under them.
 void InkHomeActivity::drawWeek(int x, int y, int w, int h) const {
   const auto& t = inkTheme(renderer);
@@ -711,7 +870,8 @@ void InkHomeActivity::drawWeek(int x, int y, int w, int h) const {
   {
     int n = 0;
     char* save = nullptr;
-    for (char* tok = strtok_r(weekdays, " ", &save); tok && n < 7; tok = strtok_r(nullptr, " ", &save)) names[n++] = tok;
+    for (char* tok = strtok_r(weekdays, " ", &save); tok && n < 7; tok = strtok_r(nullptr, " ", &save))
+      names[n++] = tok;
   }
   const int slot = w / 7;
   const int barW = slot * 3 / 5;
@@ -728,7 +888,8 @@ void InkHomeActivity::drawWeek(int x, int y, int w, int h) const {
     const int cx = x + i * slot + slot / 2;
     const bool today = i == 6;
     const uint32_t seconds = weekSeconds_[i];
-    const int barH = seconds ? std::max(t.border * 2, static_cast<int>(static_cast<uint64_t>(barMax) * seconds / peak)) : 0;
+    const int barH =
+        seconds ? std::max(t.border * 2, static_cast<int>(static_cast<uint64_t>(barMax) * seconds / peak)) : 0;
     if (barH > 0) {
       if (today) {
         renderer.fillRect(cx - barW / 2, barsBottom - barH, barW, barH, true);

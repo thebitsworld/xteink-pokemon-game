@@ -24,6 +24,9 @@ struct RenderConfig {
   const uint8_t* sourceData = nullptr;  // borrowed only for this decode
   size_t sourceSize = 0;
   std::string cachePath;  // If non-empty, decoder will write pixel cache to this path
+  // xteink-pokemon: the cache keeps each pixel's 16-level value beside its 2-bit one (one byte a pixel), for the
+  // Metalio Plus's 16-level images (ImageBlock::setLevelCache).
+  bool cacheLevels = false;
 };
 
 class ImageToFramebufferDecoder {
