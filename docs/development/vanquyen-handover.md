@@ -1,10 +1,72 @@
 # Vạn Quyển: handover and open tasks
 
-Written 2026-12-08 for whoever continues the Vạn Quyển cultivation game. The design and every
-decision taken with the owner are in [vanquyen-plan.md](vanquyen-plan.md); read it first. This page
-says where the work stands, how to work on it, and what is left, in order.
+Written 2026-12-08, brought up to date 2026-12-10, for whoever continues the Vạn Quyển cultivation
+game. The design and every decision taken with the owner are in [vanquyen-plan.md](vanquyen-plan.md);
+read it first. This page says where the work stands, how to work on it, and what is left, in order.
 
-## Where it stands
+## Start here (2026-12-10)
+
+**State.** `main` is pushed (`f814ce57f` and this handover). The last release is **v2.7.0**
+(2026-12-09); everything below "Unreleased" in [CHANGELOG.md](../../CHANGELOG.md) is on `main` but
+in no release yet: the tông môn (three phases), the Tàng Kinh Các, the linh căn rule for công pháp,
+tiết khí and lễ, 32-bit string tables, and the Metalio gray-image fix. Nothing is uncommitted.
+
+**Built since v2.7.0, each with its own doc:**
+
+| Feature | Doc | Save |
+|---|---|---|
+| Tông môn: Vạn Quyển Tông, ranks, weekly quest board, quest items, Phường thị by rank, nộp thêm | [vanquyen-tong-mon.md](vanquyen-tong-mon.md) §9 | v12 |
+| Tàng Kinh Các: 15 bí tịch (tầng 1 a move in Quyền cước's place, tầng 2-3 passives) | same, §10 | v13 |
+| Công pháp need their linh căn: tầng 4-6 at 1,500, tầng 7-9 at 6,000 (the owner lowered the proposal's 2,000/8,000) | same, §11 | none |
+| Sect scenes: `tong-mon-nho1b`, `tang-kinh-cac-nho1b`, `tang-kinh-cac-icon`, `bi-tich-<element>-icon` | [vanquyen-art-todo.md](vanquyen-art-todo.md) §4-7 | none |
+| Tiết khí and lễ: seasons by element, +20% for a book of the season, 30% season yêu thú, big cơ duyên on giao tiết, seven lễ | [vanquyen-tiet-khi.md](vanquyen-tiet-khi.md) | none (`State::today` is not saved) |
+| 32-bit offsets in the built-in string tables (Vietnamese had passed 64 KB); equal and tail strings share bytes | CHANGELOG "Translations: no 64 KB cap" | none |
+
+**Numbers now.** 106 game tests pass, 43 Desk tests (`DeskLibTest`, the solar terms included).
+Flash (2026-12-10): pokemon-x3 96.0% (6,292,676 B), pokemon-x4-pro 94.1% (6,166,528 B),
+pokemon-x4-classic 88.5% (5,800,405 B). The X3 has about 260 KB left. The real `pokemon-metalio-plus`
+firmware does not build in this WSL (its PlatformIO is older than the 6.2.0 CLAUDE.md asks for); its
+simulator does.
+
+**What to do next.** Ask the owner; the open choices, as offered on 2026-12-10:
+
+1. **Linh điền** (idea 8 in [vanquyen-ideas.md](vanquyen-ideas.md)): approved with rules (weather
+   from the season wilts a plant, Hộ Sơn Trận / Huyền Quy / reading the plant's element protect it).
+   The season it needs now exists (`State::today.season`). Write the detailed proposal first (numbers,
+   screens, save) and get it approved; it is the natural next feature.
+2. **Trận pháp** (idea 9): Hộ Sơn Trận covers the linh điền, so with or right after 1.
+3. **Trấn Yêu Tháp** (idea 6) and **Đệ tử** (idea 7): approved, no proposal yet.
+4. **Release v2.8.0** when the owner says so (docs/release-checklist.md; re-upload the art zip).
+5. Small: the four host tests that fail on `main` (below); look at the "Chiêu khóa" line on Động phủ
+   and a lễ card in the simulator (needs a recent reading session and a faked date); the sect pages in
+   landscape; upgrade PlatformIO in WSL for the Metalio firmware.
+6. Art the owner draws (prompts ready): the sect scenes, five bí tịch, nine quest items
+   ([vanquyen-art-todo.md](vanquyen-art-todo.md) §4-7). The code already shows them when present.
+
+**Host tests failing on `main`, not from this work:** `LanguageBuiltinTest` (an SD-card French pack;
+fails the same at v2.7.0), `I18nIntegrationTest` (an SD-card custom language, same step),
+`DecodedImageRevisionRegression` (`cacheHasLevels` undeclared in its extracted code),
+`PokemonEffectArtTest` (no Pillow in the WSL Python).
+
+**Tools added for this work:**
+
+- `scripts/vanquyen_shots.sh <out dir> [env] [input] [shots]`: runs a simulator on a fresh test save
+  and writes PNG screenshots (details in its header; art from `VQ_ART`, default `~/vq-art/vanquyen`).
+- `scripts/vanquyen_pace_avg.sh [seeds]`: mean income over seeds of `VanQuyenPace --economy`; single
+  runs are chaotic, use 40. `VQ_BI_TICH_MASK=<bits>` limits the bí tịch, `VQ_NO_SEASON=1` turns off
+  tiết khí and lễ. Results near a rule's threshold jump (the 30-minute reader sits near the 6,000
+  root of tầng 7-9 moves): read trends, not single figures.
+- Test save (`scripts/vanquyen_test_save.py`): `VQ_SECT=<1-4>`, `VQ_CONG_HIEN`, `VQ_BI_TICH=<bits>`,
+  `VQ_ROOTS=<k,m,t,h,th>`.
+
+**Lessons from this work.**
+
+- Every balance change: measure with the pace tool (40 seeds) before and after, and show the owner
+  the table; the linh căn rule halved a light reader's income at the proposed levels.
+- Strings: there is no 64 KB cap any more for built-in languages, but keep strings short (flash).
+- The X3 simulator answers keys by time: count the rows before sending DOWN presses.
+
+## Where it stood at v2.6.0
 
 **Released in v2.6.0** (2026-12-09, `feat/vanquyen` merged into `main`). Phases 1, 2a, 2b, 2c, 3 (spirit
 beasts), 4a (đan dược and pháp bảo), 4b (combat) and 4c (bí cảnh, beast jobs, cơ duyên) are built and checked in the simulator; tried on the X4 Pro and the Metalio Plus
@@ -12,8 +74,8 @@ beasts), 4a (đan dược and pháp bảo), 4b (combat) and 4c (bí cảnh, beas
 
 | Part | Code |
 |---|---|
-| Rules (pure logic, host-tested) | `lib/VanQuyen/VanQuyenGame.h/.cpp`, combat in `VanQuyenBattle.h/.cpp`, bí cảnh in `VanQuyenBiCanh.h/.cpp` |
-| Unit tests (78) and the pace tool (`--battle`: boss and yêu vương odds, the first thú quý) | `test/vanquyen_game/VanQuyenGameTest.cpp`, `VanQuyenPace.cpp` |
+| Rules (pure logic, host-tested) | `lib/VanQuyen/VanQuyenGame.h/.cpp`, combat in `VanQuyenBattle.h/.cpp`, bí cảnh in `VanQuyenBiCanh.h/.cpp`, tông môn and bí tịch in `VanQuyenSect.h/.cpp`; tiết khí uses `lib/Desk/Lunar` (`sunLongitudeAtDayEnd`, `solarTermOf`) |
+| Unit tests (106 on 2026-12-10) and the pace tool (`--battle`: boss and yêu vương odds, the first thú quý) | `test/vanquyen_game/VanQuyenGameTest.cpp`, `VanQuyenPace.cpp` |
 | Save, reading credit, khai mở bí kíp, beast actions | `src/vanquyen/VanQuyenService.h/.cpp` |
 | Động phủ, Tu luyện, Linh thú, Bảo khố, Phường thị, bí cảnh and its map, battle, cơ duyên, thiên kiếp, đột phá, chuyển thế screens | `src/activities/vanquyen/VanQuyenActivity.h/.cpp` |
 | Sleep screen (Sleep Screen = Vạn Quyển, value 13) | `src/activities/boot_sleep/SleepActivity.cpp` (`renderVanQuyenSleepScreen`) |
@@ -36,9 +98,8 @@ keys. The names table for players is at the end of [vanquyen-game.md](../vanquye
 Save format v13 (`/.crosspoint/vanquyen.bin`, 1,418 B), reads v1-v12 (v10 adds the lò đan, v11 đạo tâm and đốn ngộ,
 v12 the tông môn: rank, cống hiến, the week's quest board, quest items; v13 the bí tịch learned). The test save
 (`scripts/vanquyen_test_save.py`) takes VQ_SECT=<rank>, VQ_CONG_HIEN and VQ_BI_TICH=<bits>. The service keeps its State
-copies and save buffers on the heap (each ~1.4 KB since v9). Last measured, after the screen redesign
-(2026-12-09): pokemon-x4-pro 93.6% (6,134,028 of 6,553,600 B), pokemon-x4-classic 88.0% (5,769,297 B),
-pokemon-x3 95.5% (6,260,154 B, with the lò đan): the X3 has the least room left.
+copies and save buffers on the heap (each ~1.4 KB since v9); every copy gets `State::today` (the
+day's tiết khí and lễ, not saved) from `VanQuyenService::dayContext`. Flash: see "Start here".
 The branch took `origin/main` in on 2026-12-08 (merge commit, 475 commits: the tabbed Home, Inkdex,
 Noto Sans as the one UI face, Settings regrouped). After the next merge, check that Settings > Apps &
 features still lists both Vạn Quyển switches (main builds that list by hand) and that the

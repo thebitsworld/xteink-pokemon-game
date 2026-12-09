@@ -99,9 +99,9 @@ truyền, trưởng lão. Tạo mục tiêu mỗi tuần.
   `VanQuyenPace` (thêm linh thạch và vật phẩm vào mô phỏng) để thu và chi cân nhau.
 - **Đề xuất chi tiết:** [vanquyen-tong-mon.md](vanquyen-tong-mon.md). Duyệt 2026-12-09 (một tông môn,
   giữ qua chuyển thế, nộp thêm tối đa 50 cống hiến mỗi tuần); đợt 1 (tông môn, nhiệm vụ, vật phẩm) đã
-  làm, đợt 2 (Tàng Kinh Các) và 3 (luật linh căn cho công pháp) chưa.
+  làm, đợt 2 (Tàng Kinh Các) và 3 (luật linh căn cho công pháp) cũng đã làm (2026-12-10).
 
-- Trạng thái: Duyệt (2026-12-09), chi tiết ở trên
+- Trạng thái: Duyệt (2026-12-09), chi tiết ở trên. **Đã làm cả ba đợt (2026-12-09/10).**
 
 ### 6. Trấn Yêu Tháp
 
@@ -166,3 +166,7 @@ Ví dụ "Thư Si" khi đọc xong 50 cuốn, "Ngự Thú Sư" khi có 30 linh t
 
 Đốn ngộ (rẻ, đúng tinh thần đọc sách), rồi Tông môn với nhiệm vụ tuần (vòng chơi dài, chỗ tiêu linh
 thạch), rồi Trấn Yêu Tháp (cho người đã Phi Thăng).
+
+Cập nhật 2026-12-10: đốn ngộ, tâm ma, tông môn và tiết khí đã làm. Còn lại (đều đã duyệt): linh điền
+(ý 8, dùng hệ của mùa từ tiết khí; nên làm tiếp), trận pháp (ý 9, Hộ Sơn Trận che linh điền), Trấn Yêu
+Tháp (ý 6), đệ tử (ý 7). Mỗi ý cần đề xuất chi tiết được duyệt trước khi code.

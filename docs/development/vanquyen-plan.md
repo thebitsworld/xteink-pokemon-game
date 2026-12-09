@@ -6,7 +6,12 @@ nav_order: 31
 
 # Vạn Quyển plan (cultivation game)
 
-Status: **phase 1 built** (2026-12-07, branch `feat/vanquyen`, not released): the switch, reading
+**Status (2026-12-10):** released in v2.6.0 and v2.7.0; on `main` since, not yet released: the
+tông môn with the Tàng Kinh Các and the linh căn rule for công pháp, and tiết khí and lễ (save v13).
+Where it stands and what is next: [vanquyen-handover.md](vanquyen-handover.md), "Start here". The
+history of the first build follows.
+
+Status at the start: **phase 1 built** (2026-12-07, branch `feat/vanquyen`, not released): the switch, reading
 credit shared with Pokémon, the cultivation core with host tests (`test/vanquyen_game`), the save and
 a text-only Động phủ screen with the breakthrough. The simulator smoke test's reader route switches
 Vạn Quyển on and checks that page turns credit both games. pokemon-x4-pro: 94.7% flash (+~9 KB).
