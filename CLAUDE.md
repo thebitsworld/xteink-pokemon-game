@@ -5,8 +5,14 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. The long session-by-session narrative it used to hold
 is in git history (before 2026-10-08).
 
-## Where things stand (2026-12-09, v2.5.6 released)
+## Where things stand (2026-12-09, v2.6.0 released)
 
+- v2.6.0 (2026-12-09): the Vạn Quyển cultivation game merged from `feat/vanquyen` (handover:
+  docs/development/vanquyen-handover.md; design, art and prompts moved from inkdex into docs/development/vanquyen-*.md;
+  user docs docs/vanquyen-game(.vi).md), Plus images at 16 levels, built-in language wins over an older cached pack,
+  X4 Pro USB Drive ends on cable pull (host suspended + STAT pin not charging 2 s). The art ships by hand as
+  `xteink-pokemon-vanquyen-art.zip` on the release (re-upload to each release). Tried on the X4 Pro and the Plus; not on
+  an X3/X4/X4 Classic.
 - v2.5.6 (2026-12-09): Plus sleep screen cleared to white before its picture (`epdiyLcdWhiteFirstNext`, +1 s before
   standby / power-off; PLAN 117) and the battery page's "Capacity learning" row (OperationStatus VDQ/EDV2/CFGUPDATE,
   read-only; PLAN 118: learning needs >= 3C/32 ~176 mA at EDV2). Neither tried on a unit yet.
