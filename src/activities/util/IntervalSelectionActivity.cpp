@@ -178,8 +178,8 @@ void IntervalSelectionActivity::buildSliderScreen(UiApp::ScreenType& screen) {
                                       static_cast<int16_t>(std::max(0, safe.bottom() - contentBottom)), 0});
 
   char valueLabel[32] = {};
-  char minimumLabel[16] = {};
-  char maximumLabel[16] = {};
+  char minimumLabel[48] = {};  // "Không bao giờ" is 16 bytes: a 16-byte buffer cut its last letter
+  char maximumLabel[48] = {};
   formatValue(valueLabel, sizeof(valueLabel));
   formatEndpoint(minValue, minimumLabel, sizeof(minimumLabel));
   formatEndpoint(maxValue, maximumLabel, sizeof(maximumLabel));

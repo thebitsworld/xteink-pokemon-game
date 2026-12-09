@@ -5,8 +5,33 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. The long session-by-session narrative it used to hold
 is in git history (before 2026-10-08).
 
-## Where things stand (2026-12-06, v2.5.1 released)
+## Where things stand (2026-12-09, v2.5.6 released)
 
+- v2.5.6 (2026-12-09): Plus sleep screen cleared to white before its picture (`epdiyLcdWhiteFirstNext`, +1 s before
+  standby / power-off; PLAN 117) and the battery page's "Capacity learning" row (OperationStatus VDQ/EDV2/CFGUPDATE,
+  read-only; PLAN 118: learning needs >= 3C/32 ~176 mA at EDV2). Neither tried on a unit yet.
+
+- v2.5.5 (2026-12-08): PLAN 116 battery history on the Plus (`src/platform/PlusBatteryHistory`
+  writes `/.crosspoint/battery-history.csv` at boot / every 5 min awake / before sleep; `lib/PlusBattery/BatteryHistory.h`
+  splits intervals into screen on / standby / off / charging, host test BatteryHistoryTest), shown on PlusBatteryActivity
+  (chart of the cycle since the last full charge, FULL_SOC 95, plus the gauge's time to empty as a dotted projection,
+  above scrollable rows; owner asked for the cycle, not a fixed 24 h). `CrossPointSettings::plusStandbyPowerOffSeconds()` is the
+  one table of the standby choices. Seen only in the Plus simulator (its gauge stub reads charging: patch
+  src/platform/PlusBattery.cpp's sim values locally to see the "since" rows). Also fixed: IntervalSelectionActivity's
+  end labels cut UTF-8 ("Không bao giờ").
+
+- v2.5.4 (2026-12-08): Plus "Standby before power off" Immediately / 5/10/15/20/30 min / 2 h / 8 h / never, saved under
+  the new key "plusStandbyOff" (0-8, default 2 = 10 min, owner); the old "plusStandbyPowerOff" 0-3 moves to 5-8 at load.
+  Immediately = `HalPowerManager::PLUS_POWER_OFF_NOW`: startDeepSleep skips the standby (keeps it if a reminder is due
+  within a day, then powers off after its first slice). Not tried on a unit yet.
+
+- v2.5.3 (2026-12-08): Plus standby battery (PLAN 110). P5 stays on in standby (~52 -> ~28 mA: cut, its parts are fed
+  back through their pins), the power-off deadline leaves the rails cut (raising them before the pulses reset the chip,
+  r14, and the "off" unit came back on), expander sleep config as inkdesk (no stray wakes), Desk ticks light-sleep
+  (deep sleep past ~30 s reset with r14). `/.crosspoint/boot-log.csv` every Plus build. Measurements and the probe
+  (branch test/plus-standby-probe, `CROSSINK_STANDBY_PROBE`, unmerged): metalio-e-ink4-plus.md "Standby drain".
+  Released at the owner's word before their overnight check of the normal build. Off: ~0.7 mA. The ~28 mA left is
+  out of firmware reach (nothing else probed moved it >3 mA). Owner's unit: normal build 105135480 (pre-release).
 - v2.5.1 (2026-12-06, hotfix): the Plus's release builds had CROSSINK_VERSION "dev" (scripts/git_branch.py
   POKEMON_RELEASE_ENVS now lists every shipped env), the visible name is Inkdex (CROSSINK_PRODUCT_NAME, default device
   names, web portal; SD paths unchanged), hotspot Inkdex / inkdex.local, deep screens laid out from font heights,
@@ -685,6 +710,8 @@ is in git history (before 2026-10-08).
     `epd_calc_epd_input_1ppB_pairs_s31`, `epd_pair_lookup_selftest`, picked by EPD_LUT_64K; EpdiyLcd.cpp passes it only
     with `FREEINK_EPDIY_S31_PAIR_LUT=1`); `include/EpdiyPclkBackoff.h` + EpdiyLcd.cpp pixel-clock backoff on scan
     faults (`FREEINK_EPDIY_PCLK_BACKOFF=1`); rmt_compat.c forces the S31 RMT memory powered (Mikeung PATCHES.md #35).
+  - EpdiyLcd `epdiyLcdWhiteFirstNext()` (2026-12-08): the next clean pass runs epd_clear and draws from white (the
+    Plus sleep screen, `plus_clean::whiteBeforeNextClean`).
   - FrontlightManager (2026-12-06, feat/plan-g): `include/FrontlightCurve.h` holds the percent -> duty mapping (the
     gamma table moved out of FrontlightManager.cpp) with a gentler bottom below 25% (never brighter than the old curve,
     each 1% at least one LSB where the PWM has room); `apply()` uses it for the percent path, the level path keeps its

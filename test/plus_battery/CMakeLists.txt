@@ -1,3 +1,7 @@
 add_executable(PlusBatteryLogicTest PlusBatteryLogicTest.cpp)
 target_link_libraries(PlusBatteryLogicTest PRIVATE crosspoint_test_common GTest::gtest_main)
 gtest_discover_tests(PlusBatteryLogicTest)
+
+add_executable(BatteryHistoryTest BatteryHistoryTest.cpp)
+target_link_libraries(BatteryHistoryTest PRIVATE crosspoint_test_common GTest::gtest_main)
+gtest_discover_tests(BatteryHistoryTest)

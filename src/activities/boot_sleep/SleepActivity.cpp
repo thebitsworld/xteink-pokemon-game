@@ -55,6 +55,7 @@
 #include "fontIds.h"
 #include "images/Logo120.h"
 #include "images/MoonIcon.h"
+#include "platform/PlusClean.h"
 #include "util/Dictionary.h"
 #include "util/LookupHistory.h"
 
@@ -613,6 +614,9 @@ void SleepActivity::onEnter() {
 
   if (!sleepPopupShown) showSleepPopup();
   if (APP_STATE.lastSleepFromReader) renderer.setOrientation(GfxRenderer::Orientation::Portrait);
+  // Metalio Plus: the sleep screen's clean pass starts from a white panel (owner: one clean pass from the last screen
+  // left its ghost under the picture). Nothing on other readers.
+  plus_clean::whiteBeforeNextClean();
 
   switch (sleepScreen) {
     case (CrossPointSettings::SLEEP_SCREEN_MODE::BLANK):

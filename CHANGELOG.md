@@ -1,5 +1,43 @@
 ## [Unreleased]
 
+## [2.5.6] - 2026-12-09
+
+### Added
+
+- Metalio Plus: the **Battery** page has a **Capacity learning** row: whether the discharge under way will let the battery chip relearn its real full capacity (shown in the Health row) - it needs a discharge from full down to about 7% without charging, drawing at least about 176 mA at the end (read from the chip, nothing written to it).
+
+### Fixed
+
+- Metalio Plus: **the sleep screen no longer keeps a ghost of the screen before it.** Going to sleep now clears the panel to white first (a short black/white flash), draws the sleep picture from white, and waits a second before the standby or the power-off.
+
+## [2.5.5] - 2026-12-08
+
+### Added
+
+- Metalio Plus: the **Battery** page (Settings → System → Power & battery) shows how long the reader has run **since the last full charge** (how much of it with the screen on, in standby and powered off, and how much battery it used) and a chart of that battery cycle like Android's: the charge level from 100% to now, the times the screen was on and the reader was charging marked under it, and a dotted line on to 0% at the battery's estimated time left. Top-ups that stop short of full show on the chart and do not start a new cycle. Swipe the rows to see the rest. The history is kept on the card in `/.crosspoint/battery-history.csv` (a line every 5 minutes while awake and at each sleep and start-up, about a week); it starts when this version is installed and needs the clock to be set.
+
+### Fixed
+
+- **Time to Sleep: "Never" lost its last letter in Vietnamese** ("Không bao giờ" drawn as "Không bao gi") at the end of the slider.
+
+## [2.5.4] - 2026-12-08
+
+### Changed
+
+- Metalio Plus: **Standby before power off** (Settings → System → Power & battery) also offers **Immediately** and **5, 10, 15 and 20 min**, so a unit left alone can power off sooner (standby still draws about 1.5% of the battery an hour; powered off, almost nothing). With **Immediately**, Power switches the unit off at once and the next start is a full start-up of a few seconds; a reminder due within a day still keeps the standby until it. New installs default to **10 min** (was 30); an updated unit keeps its current choice.
+
+## [2.5.3] - 2026-12-08
+
+### Fixed
+
+- **Metalio Plus battery in standby: about half the drain.** Standby now draws about 28 mA instead of about 52 mA (about 2.7 days from full instead of 1.5) on the owner's unit: the touch and screen power rail stays on while asleep, which turned out to cost less than switching it off.
+- **Metalio Plus: "Standby before power off" really powers off.** After that time the unit sometimes restarted instead of switching off (and opened Desk when "Sleep opens Desk" is on). Powered off, it now draws under 1 mA.
+- Metalio Plus: no more stray wake-ups during standby or Desk's battery saver (about three a second before), and Desk no longer redraws the whole screen with a flash every minute on battery.
+
+### Diagnostics
+
+- Metalio Plus: `/.crosspoint/boot-log.csv` gets one line per start-up with the reset reason and how the standby before it ended.
+
 ## [2.5.2] - 2026-12-06
 
 ### Fixed

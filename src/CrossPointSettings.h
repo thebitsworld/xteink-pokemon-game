@@ -678,10 +678,19 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t deskOnSleep = 0;
   // Settings > System > Desk (kept here so they are saved, and shown on the web settings page).
   uint8_t deskTempUnit = 0;        // 0 °C, 1 °F
-  // xteink-pokemon (Metalio Plus): how long the standby lasts before the unit powers off: 0 = 30 min (as the vendor),
-  // 1 = 2 h, 2 = 8 h, 3 = never. Inside the standby Power wakes the reader in about a second; after a power-off it
-  // cold-boots.
-  uint8_t plusStandbyPowerOff = 0;
+  // xteink-pokemon (Metalio Plus): how long the standby lasts before the unit powers off: 0 = immediately (no
+  // standby), 1 = 5 min, 2 = 10, 3 = 15, 4 = 20, 5 = 30 min (as the vendor), 6 = 2 h, 7 = 8 h, 8 = never (saved as
+  // "plusStandbyOff" since 2.5.4; the old "plusStandbyPowerOff" 0-3 = 30 min / 2 h / 8 h / never is moved over at
+  // load). Inside the standby Power wakes the reader in about a second; after a power-off it cold-boots. Default
+  // 10 min (owner, 2026-12-08: 30 min still costs battery).
+  static constexpr uint8_t PLUS_STANDBY_OFF_DEFAULT = 2;
+  static constexpr uint8_t PLUS_STANDBY_OFF_30MIN = 5;
+  static constexpr uint8_t PLUS_STANDBY_OFF_COUNT = 9;
+  uint8_t plusStandbyPowerOff = PLUS_STANDBY_OFF_DEFAULT;
+  // plusStandbyPowerOff in seconds: 0 = never, PLUS_STANDBY_OFF_NOW_S = immediately (no standby). Test builds with
+  // CROSSINK_PLUS_POWEROFF_TEST use minutes for the short choices.
+  static constexpr uint32_t PLUS_STANDBY_OFF_NOW_S = 0xFFFFFFFFu;
+  uint32_t plusStandbyPowerOffSeconds() const;
   // xteink-pokemon (Metalio Plus): speaker volume in percent (steps of 10), read aloud and the voice assistant.
   uint8_t plusSpeakerVolume = 70;
   // xteink-pokemon (Metalio Plus): what the two side keys do in a book: 0 = turn pages (the side-button settings

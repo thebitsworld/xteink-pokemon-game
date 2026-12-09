@@ -232,6 +232,9 @@ void epdiyLcdSetBigCleanGate(bool (*gate)());
 /// The next Fast / TextTurn push runs the clean pass over the whole panel instead (xteink-pokemon: a menu over the book
 /// just closed). A Half / Full push meanwhile also takes it.
 void epdiyLcdCleanNext();
+/// xteink-pokemon: the next clean pass (Half / Full push) clears the panel to white first (epd_clear, as a blind push)
+/// and draws its frame from white: the sleep screen, which stays on the glass for hours.
+void epdiyLcdWhiteFirstNext();
 /// The weight of the last push, the residue since the last clean pass and how many pushes the rule above turned clean.
 void epdiyLcdDirt(uint32_t* lastWeightPermille, uint32_t* dirtPermille, uint32_t* autoCleans);
 

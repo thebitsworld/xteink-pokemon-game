@@ -46,6 +46,10 @@
 #include "activities/reader/ReaderUtils.h"
 #include "activities/settings/SettingsActivity.h"
 #include "activities/util/PhotoRender.h"
+#include "platform/PlusGlass.h"
+#if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
+#include <EpdiyLcd.h>
+#endif
 #include "components/UITheme.h"
 #include "fontIds.h"
 
@@ -991,9 +995,10 @@ void DeskActivity::runBatteryLoop(const bool fromBoot, const deskpower::TickStat
       // asleep, "t" timer ends, "y" stray wakes, "d" 2 deep / 0 light.
       HalPowerManager::StandbyStats st;
       if (HalPowerManager::plusLastStandbyStats(st)) {
-        snprintf(tickEvent, sizeof(tickEvent), "tick-p%lu-z%lu-t%lu-y%lu-d%lu", static_cast<unsigned long>(st.slices),
-                 static_cast<unsigned long>(st.sleptS), static_cast<unsigned long>(st.timerWakes),
-                 static_cast<unsigned long>(st.strayWakes), static_cast<unsigned long>(st.deep));
+        snprintf(tickEvent, sizeof(tickEvent), "tick-p%lu-z%lu-t%lu-y%lu-d%lu-i%04lx",
+                 static_cast<unsigned long>(st.slices), static_cast<unsigned long>(st.sleptS),
+                 static_cast<unsigned long>(st.timerWakes), static_cast<unsigned long>(st.strayWakes),
+                 static_cast<unsigned long>(st.deep), static_cast<unsigned long>(st.strayInputs & 0xFFFF));
       }
 #endif
       batteryLogNow(tickEvent);
@@ -1073,7 +1078,7 @@ void DeskActivity::runBatteryLoop(const bool fromBoot, const deskpower::TickStat
     // A run that stops after "tick" hangs drawing, after "drawn" sleeping. With how long the draw
     // took ("h": a half refresh was asked for) and the panel controller ("u": UC8279), so a tick
     // that flashes the whole screen (owner's report on the X3, 2026-11-25) shows up as a slow one.
-    char drawnEvent[40];
+    char drawnEvent[80];
     bool uc8279 = false;
 #ifndef SIMULATOR
     uc8279 = BoardConfig::ACTIVE.board == BoardConfig::Board::XteinkX3Uc8279 ||
@@ -1083,6 +1088,18 @@ void DeskActivity::runBatteryLoop(const bool fromBoot, const deskpower::TickStat
     snprintf(drawnEvent, sizeof(drawnEvent), "drawn-%lums%s%s-b%lu-a%lu", static_cast<unsigned long>(drawMs),
              drewHalf ? "-h" : "", uc8279 ? "-u" : "", static_cast<unsigned long>(busyMs),
              static_cast<unsigned long>(millis()));
+#if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
+    {
+      // Plus: "-g" what the boot's glass restore found (plus_glass::lastRestore), "-c1" when this draw drove a clean
+      // (whole-screen flash), "-k<blind>/<mismatch>" the driver's running counts of wakes that could not name the glass.
+      uint32_t blind = 0, mismatch = 0;
+      freeink::epdiyLcdWakeCounts(&blind, &mismatch);
+      const size_t used = strlen(drawnEvent);
+      snprintf(drawnEvent + used, sizeof(drawnEvent) - used, "-g%d-c%d-k%lu/%lu", plus_glass::lastRestore(),
+               freeink::epdiyLcdLastClean() ? 1 : 0, static_cast<unsigned long>(blind),
+               static_cast<unsigned long>(mismatch));
+    }
+#endif
     batteryLogNow(drawnEvent);
     uint32_t sleepMs = deskpower::msToNextMinute();
     if (night && t.valid) {

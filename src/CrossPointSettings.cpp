@@ -401,6 +401,18 @@ uint8_t CrossPointSettings::defaultIndexingMethod() {
 #endif
 }
 
+uint32_t CrossPointSettings::plusStandbyPowerOffSeconds() const {
+#if defined(CROSSINK_PLUS_POWEROFF_TEST)
+  static constexpr uint32_t kSeconds[] = {PLUS_STANDBY_OFF_NOW_S, 60, 2 * 60, 3 * 60, 4 * 60,
+                                          2 * 60, 2 * 3600, 8 * 3600, 0};  // test builds: minutes
+#else
+  static constexpr uint32_t kSeconds[] = {PLUS_STANDBY_OFF_NOW_S, 5 * 60, 10 * 60, 15 * 60, 20 * 60,
+                                          30 * 60, 2 * 3600, 8 * 3600, 0};
+#endif
+  static_assert(sizeof(kSeconds) / sizeof(kSeconds[0]) == PLUS_STANDBY_OFF_COUNT);
+  return kSeconds[plusStandbyPowerOff < PLUS_STANDBY_OFF_COUNT ? plusStandbyPowerOff : PLUS_STANDBY_OFF_DEFAULT];
+}
+
 uint8_t CrossPointSettings::sleepTimeoutEnumToMinutes(const uint8_t legacyValue) {
   switch (legacyValue) {
     case SLEEP_1_MIN:
@@ -698,6 +710,16 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
     }
     this->*(info.valuePtr) = value;
   });
+
+#if FREEINK_DEVICE_METALIO_PLUS
+  // 2.5.4 added "immediately" and 5-20 min to "Standby before power off" under a new key; the old one stored 0-3 =
+  // 30 min / 2 h / 8 h / never, which are 5-8 now.
+  if (doc["plusStandbyOff"].isNull() && !doc["plusStandbyPowerOff"].isNull()) {
+    const uint8_t old = doc["plusStandbyPowerOff"] | uint8_t{0};
+    plusStandbyPowerOff = static_cast<uint8_t>(PLUS_STANDBY_OFF_30MIN + (old < 4 ? old : 0));
+    needsResave = true;
+  }
+#endif
 
   // The dynamic Images setting is intentionally absent from the generic field loop.
   imageRendering = clamp(doc["imageRendering"] | imageRendering, IMAGE_RENDERING_COUNT, imageRendering);

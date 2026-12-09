@@ -41,6 +41,7 @@ bool read(Reading& r) {
     if ((r.cyclesKnown = gaugeWord(BQ_CYCLE_COUNT, v))) r.cycles = v;
     if ((r.tteKnown = gaugeWord(BQ_TIME_TO_EMPTY, v))) r.tteMin = v;
     if ((r.ttfKnown = gaugeWord(BQ_TIME_TO_FULL, v))) r.ttfMin = v;
+    if ((r.opKnown = gaugeWord(BQ_OPERATION_STATUS, v))) r.opStatus = v;
   }
   uint8_t s = 0;
   if ((r.chargerKnown = freeink::metalio_plus::readRegister8(CHARGER_ADDR, CHARGER_STATUS1, s))) r.status1 = s;
@@ -78,6 +79,8 @@ bool read(Reading& r) {
   r.cycles = 23;
   r.tteMin = BQ_TIME_NONE;
   r.ttfMin = 52;
+  r.opKnown = true;
+  r.opStatus = 0x0016;  // sealed, VDQ
   r.status1 = static_cast<uint8_t>((static_cast<uint8_t>(Phase::ConstantCurrent) << 3) | static_cast<uint8_t>(Source::UsbDcp));
   return true;
 }

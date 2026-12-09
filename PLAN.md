@@ -15,7 +15,7 @@ Không có lỗi đang mở. (1 - tai nghe Bluetooth không có tiếng - đã s
 
 ## B. Phát hành
 
-2. **Bản phát hành tiếp theo** (sau v2.5.0, 2026-12-06): chưa có gì mới trên main. Nhóm C vẫn chờ thử trên máy.
+2. **Bản phát hành tiếp theo** (sau v2.5.6, 2026-12-09: 117 xóa trắng trước màn ngủ, 118 dòng học dung lượng pin; v2.5.5: 116 lịch sử pin + biểu đồ chu kỳ, sửa chữ "Không bao giờ"; v2.5.4: mốc tự tắt; đều chưa thử trên máy): chưa có gì mới trên main. Nhóm C vẫn chờ thử trên máy.
 3. **Web flasher**: Plus có Update / Full / Restore / Backup (đã chạy Full và Update trên máy; Restore, Backup only
    chưa thử). Xteink chỉ có Cài đặt + Backup (chưa thử từ trình duyệt); [nhỏ] **thiếu Restore cho Xteink**.
 
@@ -99,15 +99,81 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 109. (máy) **Màn điểm phát và màn sâu** (2026-12-06, v2.5.1): điểm phát tên Inkdex, http://inkdex.local/
     (Calibre cũng vậy; router thấy Inkdex-<MAC>); điểm phát / chuyển file, các màn Wi-Fi (đã nối, lưu, quên, đang nối),
     thống kê (sửa ngày, Máy này trên X3), gói gạch nối, Sync Books, đồng bộ gần dàn theo cỡ chữ. Xem trên X3, X4 Pro, Plus.
-110. (máy) **Desk trên Plus tốn pin** (có trong v2.5.1: tắt nguồn radio khi ngủ, Desk ngủ sâu, log mới;
+110. (máy) **Desk trên Plus tốn pin** (v2.5.3, 2026-12-08: giữ P5 bật khi chờ ~28 mA, tự tắt sửa xong; còn chờ chủ đo
+    qua đêm với bản thường. Lịch sử: v2.5.1 tắt nguồn radio khi ngủ, Desk ngủ sâu, log mới;
     chưa thử trên máy): nhật ký pin 2026-12-06 cho ~55 mA trung bình (3%/giờ, ~31 giờ), ~45 mA lúc ngủ. Bản test tắt đường nguồn
     Bluetooth + loa + 4G khi ngủ (mọi chế độ chờ) và cho Desk ngủ sâu giữa các phút; nhật ký ghi số giây ngủ, đánh thức
     lạc, nhẹ/sâu, thời gian thức. Thử 1-2 giờ, gửi lại desk-battery.csv; xem màn hình sau mỗi lần thức, Power mở Desk,
     tai nghe / loa sau khi thức.
+    2026-12-07: log v2.5.1 vẫn ~3,6%/giờ: ~3 lần đánh thức lạc mỗi giây (chân vào cổng 0 của bộ mở rộng thả nổi khi
+    cắt nguồn). Bản 9c8628851 (chỉ giữ nút nguồn là đầu vào) hết thức lạc nhưng kéo RTC INT xuống thấp làm mỗi tick sau
+    tick đầu reset nguồn (resume-r14) -> Desk vẽ clean, màn hình nháy mỗi phút. 9ad4f4135 làm như inkdesk/hãng (RTC INT
+    và nút nguồn là đầu vào, phím âm lượng kéo cao, cổng 0 thấp), log thêm -g/-c/-k; đã flash lên máy của chủ, chờ
+    log 1-2 giờ chạy pin. Tốt thì phát hành v2.5.3. Vẫn nháy (log: resume-r14 cả tick đầu): ngủ sâu quá ~30 giây
+    thì reset sụt nguồn, nên 7a2d6b140 cho tick Desk ngủ nhẹ lại (giữ cắt radio + cấu hình chân mới); đã flash, chờ log.
+    Chưa rõ: tuỳ chọn "ngủ sâu" của chế độ chờ (plusStandbyDeep) chắc cũng bị như vậy.
+    Log 7a2d6b140 (2026-12-07, 2 giờ chạy pin): hết nháy, hết reset, hết thức lạc (y0, ngủ 56-57 s/phút, -g1-c0), nhưng
+    pin vẫn ~3%/giờ (46% -> 40%, ~55 mA): lúc ngủ nhẹ máy vẫn ăn ~50 mA, cắt radio không đổi gì. Bản đo
+    35ce5de1b (nhánh test/plus-sleep-probe, `CROSSINK_DESK_SLEEP_PROBE`, đã flash): mỗi 20 phút đổi ngủ nhẹ (d0) / thức
+    với cùng cách tắt (d9) / ngủ sâu 20 s (d3); log thêm mAh còn lại và dòng trung bình. Chờ log 2 giờ để biết phần
+    ăn pin là chip hay mạch.
+    Kết quả (05:05-07:02, mAh của BQ27220): ngủ nhẹ 56,8 mA, ngủ sâu 20 s 56,8 mA, thức (cùng cách tắt) 101 mA. Chip
+    ngủ sâu (vài µA) mà vẫn ~50 mA -> phần ăn pin là mạch, không phải chip; ngủ nhẹ đã tốt như ngủ sâu, khỏi cần tick
+    ngủ sâu. Hãng mặc định tự tắt sau 30 phút chờ (vendor power-policy), có thể chính họ cũng chịu mức này. Tiếp: đo pin
+    khi tắt hẳn máy 1 giờ (mAh trước/sau) để biết mức sàn của mạch, rồi dò từng đường nguồn nếu tắt máy thì ít hao.
+    Lần đo tắt máy (2026-12-07, 862 -> 750 mAh) không đo được: máy chưa hề tắt. Log: chờ ngủ nhẹ 2396 s (4 lát, cài
+    đặt tự tắt 30 phút), 09:03Z "enter-r14" (reset sụt nguồn ngay lúc lẽ ra powerOff() tắt máy?), Desk chạy pin
+    09:03-09:50 (811 -> 751 mAh), "exit-off" = lại vào chế độ chờ; bật lên đọc 750. Cần hỏi chủ: 16:03 có tự mở Desk
+    không. Nếu không: tự tắt sau chế độ chờ đang hỏng (reset thay vì tắt) - lỗi riêng, cần sửa.
+    Chủ: không tự mở Desk -> tự tắt hỏng. Nghi: powerOff() bật lại đường radio + P5 rồi phát xung ngay (inkdesk thoát chờ,
+    vẽ màn tắt rồi mới phát xung, chờ 3 s); "Sleep opens Desk" (deskOnSleep=1) có thể là lý do Desk mở sau reset. Bản thử
+    e6ce7dd6a (nhánh fix/plus-power-off, `CROSSINK_PLUS_POWEROFF_TEST`: tự tắt sau 2 phút chờ, lát 60 s; mỗi lần khởi động
+    ghi /.crosspoint/boot-log.csv: reset, kết quả chế độ chờ trước) đã flash, chờ chủ thử.
+    Thử: lần 1 tắt thật (10:16Z r1); lần 2 tự bật lại (10:26Z r14, standby=1, result=0: reset lúc bật lại P5 +
+    đường radio trước xung tắt). 9af08bf0a: hạn tắt để nguyên các đường nguồn đã cắt, boot-log thêm err=ff0 khi đã tới
+    bước phát xung; đã flash, chờ chủ thử lại vài lần rồi mới đo hao pin khi tắt.
+    Chủ thử 3 lần (10:43Z, 10:53Z, 11:02Z): cả 3 tắt thật (r1, không tự bật lại). Đã merge vào main. Tiếp: đo hao
+    pin khi tắt hẳn (mAh trước/sau 1-2 giờ), rồi flash lại bản thường (bản thử tự tắt sau 2 phút).
+    Đo tắt hẳn: 1203 mAh 11:08Z -> 1198 mAh 12:00Z (5 mAh / 52 phút, trong đó ~3 phút chờ ~3 mAh + lần bật đọc số):
+    tắt hẳn hao <= ~2 mA. Vậy ~50 mA lúc chờ là thứ chạy trên đường nguồn hệ thống khi máy bật - firmware có thể tìm
+    và tắt được. Qua đêm: 1198 mAh 12:00Z 2026-12-07 -> 1183 mAh 04:51Z 2026-12-08 (15 mAh / ~16 h 50 phút, trừ ~3
+    mAh chờ trước khi tắt + lần bật đọc số): tắt hẳn ~0,7 mA (pin đầy để được ~3-4 tháng). Tiếp: bản dò tắt lần lượt
+    từng phụ tải lúc chờ; flash lại bản thường.
+    Bản dò 0e2f9dce8 (nhánh test/plus-standby-probe, `CROSSINK_STANDBY_PROBE`, đã flash 2026-12-08): chế độ chờ lát 60 s,
+    mỗi lát đọc BQ27220 (dòng TB, mAh) vào vòng RTC, 3 lát một chế độ (0 gốc, 1 P1.2 thấp, 2 chân BT/I2S/4G thấp, 3 chân
+    SD thả nổi, 4 ANA_SW thấp, 5 giữ P5, 6 giữ radio, 7 GPIO6/7 thấp, 8 gộp 1-4+7), không tự tắt; lần bật sau ghi
+    /.crosspoint/standby-probe.csv.
+    Vòng 1 (lát thật 600 s, 3 giờ, chỉ tới chế độ 5): gốc 52 mA, 1-4 không đổi (51-52), **giữ P5 bật 28 mA**: cắt P5
+    lúc chờ (cách của hãng) lại tốn thêm ~24 mA. Vòng 2 ea689a057 (đã flash): gốc giữ P5 bật, lát 60 s; 0 gốc, 1 cắt P5,
+    2 cảm ứng ngủ sâu, 3 gia tốc kế tắt, 4 P1.2 thấp, 5 chân BT/I2S/4G thấp, 6 SD thả nổi, 7 ANA_SW thấp, 8 GPIO6/7 thấp,
+    9 giữ radio, 10 gộp 2+3+5-8.
+    Vòng 2 (2,2 giờ, 4 vòng): gốc (P5 bật) 28-29 mA, cắt P5 52 mA (lặp lại cả 4 vòng), các chế độ khác 26-29 mA
+    (giữ radio 26, ANA_SW thấp 27, gộp 27): ~28 mA còn lại firmware không chạm tới được. Sửa: 105135480 (nhánh
+    fix/plus-standby-keep-p5, chưa merge) giữ P5 bật khi chờ, cả chờ ngủ sâu; bản thường đã flash lên máy của chủ
+    (hết bản dò, tự tắt theo cài đặt). Chờ chủ xác nhận: chờ qua đêm ~28 mA (~1%/giờ), Power đánh thức, cảm ứng sau khi
+    thức. Đã merge (f85eaf374) và phát hành trong v2.5.3 theo lời chủ, trước khi đo qua đêm.
 113. (máy) **v2.5.1** (2026-12-06): Plus cập nhật lần này bằng tay (web flasher Cập nhật / thẻ nhớ), rồi kiểm tra
     "Kiểm tra cập nhật" thấy phiên bản đúng (không còn "dev"); tên Inkdex ở màn khởi động, chân trang Settings, trang
     web; "Có gì mới" tự hiện một lần; nút chạm to hơn trên Plus; câu đổi nút 2 dòng trên X3.
 12. (máy) **Kiểm tra dài hạn**: PSRAM còn nguyên sau hàng trăm lần thức dậy từ chế độ chờ; lỗi SHA khi nối Wi-Fi WPA.
+
+116. (máy) **Lịch sử pin kiểu Android** (2026-12-08, Plus): trang Pin có biểu đồ một chu kỳ pin từ lần sạc đầy cuối
+    (>= 95%) tới nay (mức pin, vạch bật màn hình, vùng sạc - sạc dở không mở chu kỳ mới -, nét chấm khi tắt hẳn, nét
+    chấm dự báo tới 0% theo thời gian còn lại của chip pin) và "Từ lần sạc đầy cuối" (thời gian, % / mAh đã dùng, bật
+    màn hình / chờ / tắt).
+    Ghi `/.crosspoint/battery-history.csv` lúc khởi động, mỗi 5 phút khi thức, trước khi ngủ (`src/platform/
+    PlusBatteryHistory`, phép tính trong `lib/PlusBattery/BatteryHistory.h` + test). Đã xem trên simulator với dữ liệu
+    giả; trên máy cần xem sau một ngày dùng: thời gian chờ / tắt có khớp không (tắt suy ra từ mốc "Chờ trước khi tắt").
+
+117. (máy) **Màn hình ngủ còn bóng mờ** (2026-12-08, Plus): trước ảnh ngủ xóa trắng cả màn (epd_clear như lúc bật máy,
+    nháy đen/trắng), vẽ ảnh từ nền trắng bằng GC16, chờ 1 giây rồi mới vào chờ / tắt (`epdiyLcdWhiteFirstNext`,
+    `plus_clean::whiteBeforeNextClean` trong SleepActivity). Chờ chủ xem trên máy: hết bóng chưa, nháy có khó chịu không.
+
+118. (máy) **Học dung lượng pin** (2026-12-08, Plus): trang Pin có dòng "Học dung lượng" đọc cờ VDQ / EDV2 / CFGUPDATE
+    của OperationStatus (0x3A, chỉ đọc; TI SLUUBD4A 1.1.3, 2.27). Chip đang ở cấu hình mặc định TI (Tenor chỉ ghi
+    Design / Learned FCC 1871 khi chip mang 3000 mặc định), EDV2 tự bù (mặc định 3501 mV cố định), nên lần xả chỉ được
+    tính khi xả từ đầy tới EDV2 (~7%) không sạc, và dòng lúc chạm EDV2 >= 3C/32 ~176 mA (bật đèn nền / Wi-Fi lúc cuối).
+    Chờ chủ thử một chu kỳ: dòng có giữ "Đủ chuẩn" tới cuối không, Tình trạng pin có đổi khỏi 1871/1871 không.
 
 ## D. Plus: phần cứng, độ bền
 

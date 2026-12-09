@@ -40,12 +40,17 @@ class HalPowerManager {
   // wakes), seconds asleep, slices ended by the timer, stray wakes (EXT1 without Power), deep (0 light, 2 deep).
   struct StandbyStats {
     uint32_t slices = 0, sleptS = 0, timerWakes = 0, strayWakes = 0, deep = 0;
+    uint32_t strayInputs = 0;  // the expander's inputs at the last stray wake (port 1 << 8 | port 0)
+    int32_t lastErr = 0;       // 0x0FF0: it reached the power-off pulses
+    uint32_t result = 0;       // how it ended: 1 Power, 2 power-off deadline, 3 park failed, 4 Desk tick, 5 reminder
   };
   static bool plusLastStandbyStats(StandbyStats& out);
   // How long Power was held when it woke the last standby or Desk tick (ms, measured before the restart; 0 unknown).
   static uint32_t plusWakeHeldMs();
   // How long the light-sleep standby lasts before the unit powers off (Settings > System > Standby before power off);
-  // 0 = never. Read when the next standby starts.
+  // 0 = never, PLUS_POWER_OFF_NOW = no standby: sleep powers the unit off at once (unless a reminder is due within a
+  // day, which keeps the standby up to it). Read when the next standby starts.
+  static constexpr uint32_t PLUS_POWER_OFF_NOW = 0xFFFFFFFFu;
   static void setPlusStandbyPowerOffSeconds(uint32_t seconds);
   // xteink-pokemon: a reminder or alarm (Desk, PLAN 40) due this long after the next standby starts (0: none). The
   // standby then restarts the firmware at that time, as Power does, and does not power off before it.

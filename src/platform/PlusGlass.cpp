@@ -14,6 +14,8 @@ namespace {
 constexpr char DIR[] = "/.crosspoint";
 constexpr char FILE_PATH[] = "/.crosspoint/plus-glass.g4";
 
+int s_lastRestore = 0;
+
 size_t frameBytes() {
   return static_cast<size_t>(BoardConfig::ACTIVE.displayWidth) * BoardConfig::ACTIVE.displayHeight / 2;
 }
@@ -37,26 +39,34 @@ bool saveBeforeSleep() {
 
 bool restoreAfterWake() {
   // Only the standby's restart (Power, or the end of a Desk tick) keeps the RTC record; a power-on has none.
-  if ((!HalPowerManager::plusStandbyWake() && !HalPowerManager::plusDeskTickWake()) || !Storage.ready()) return false;
+  s_lastRestore = 0;
+  if (!HalPowerManager::plusStandbyWake() && !HalPowerManager::plusDeskTickWake()) return false;
+  s_lastRestore = 2;
+  if (!Storage.ready()) return false;
   const unsigned long t0 = millis();
   uint8_t* frame = freeink::epdiyLcdFrame4bpp();
   HalFile f;
   if (frame == nullptr || !Storage.openFileForRead("GLS", FILE_PATH, f)) return false;
   // Ask for the rebuild before reading: once a push has run it refuses and the frame being drawn stays intact.
   bool matched = freeink::epdiyLcdRebuildNext();
+  s_lastRestore = 3;
   if (matched) {
     f.read(frame, frameBytes());
     matched = freeink::epdiyLcdDraw4bpp(frame, freeink::EpdiyLcdGray::Clean, false);
+    s_lastRestore = matched ? 1 : 4;
   }
   f.close();
   LOG_INF("GLS", "glass restored=%d in %lu ms", matched ? 1 : 0, millis() - t0);
   return matched;
 }
 
+int lastRestore() { return s_lastRestore; }
+
 }  // namespace plus_glass
 #else
 namespace plus_glass {
 bool saveBeforeSleep() { return false; }
 bool restoreAfterWake() { return false; }
+int lastRestore() { return 0; }
 }  // namespace plus_glass
 #endif
