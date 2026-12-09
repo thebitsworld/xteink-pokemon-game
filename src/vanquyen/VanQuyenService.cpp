@@ -299,6 +299,9 @@ bool VanQuyenService::beastAction(const BeastAction action, const uint8_t arg, S
     case BeastAction::BuyEgg:
       ok = buyEgg(s);
       break;
+    case BeastAction::BuyLoDan:
+      ok = buyLoDan(s, arg);
+      break;
     case BeastAction::EnterBiCanh:
       ok = enterBiCanh(s, static_cast<Element>(arg % ELEMENT_COUNT));
       break;
@@ -319,6 +322,7 @@ void VanQuyenService::beginReadingSession(const std::string& bookPath, const std
   bookTitle_ = bookTitle.empty() ? titleFromPath(bookPath) : bookTitle;
   element_ = elementForHash(bookHash_);
   lastPercent_ = 0;
+  sessionMinutes_ = 0;
   if (!tracker_.beginSession()) {
     LOG_ERR("VanQuyen", "Failed to retry unsaved reading credit");
     return;
@@ -367,7 +371,9 @@ bool VanQuyenService::creditMinutes(const uint16_t minutes, const uint8_t bookPr
   if (next.rng == 0) next.rng = (bookHash_ ^ ((next.lifetimeMinutes + 1U) * 2654435761U)) | 1U;
   const uint32_t day = localDay();
   CreditEvents events{};
-  const uint32_t gained = vanquyen::creditMinutes(next, minutes, element_, day, lunarBonusPercent(day), &events);
+  uint16_t session = sessionMinutes_;  // kept only once the credit is saved
+  const uint32_t gained = vanquyen::creditMinutes(next, minutes, element_, day, lunarBonusPercent(day), &events,
+                                                  &session);
   const uint32_t tangReward = noteCongPhap(next, bookHash_, bookProgressPercent);
   noteBookMinutes(next, bookHash_, minutes);
   noteBookProgress(next, bookHash_, bookProgressPercent);
@@ -376,6 +382,7 @@ bool VanQuyenService::creditMinutes(const uint16_t minutes, const uint8_t bookPr
           static_cast<unsigned long>(events.hoPhapLinhKhi), next.booksFinished, next.streak, next.trialDays, next.bua,
           events.weeklyReward ? ", weekly reward" : "");
   if (events.herbsFound > 0) LOG_INF("VanQuyen", "Herbs +%u", events.herbsFound);
+  if (events.donNgo) LOG_INF("VanQuyen", "Don ngo after %u min, dao tam %u", session, next.daoTam);
   if (next.newPhapBao != state_.newPhapBao) LOG_INF("VanQuyen", "Forged pháp bảo %u", next.lastForged);
   if (events.eggsFound > 0 || events.hatched > 0 || events.eggsSkipped > 0) {
     LOG_INF("VanQuyen", "Eggs +%u (skipped %u), hatched %u", events.eggsFound, events.eggsSkipped, events.hatched);
@@ -385,6 +392,7 @@ bool VanQuyenService::creditMinutes(const uint16_t minutes, const uint8_t bookPr
     return false;
   }
   state_ = next;
+  sessionMinutes_ = session;
   return true;
 }
 

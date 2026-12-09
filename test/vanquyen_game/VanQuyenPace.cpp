@@ -102,6 +102,8 @@ void tendItems(State& s, const uint32_t day) {
 
 bool useItems = true;  // off with "--no-items": the pace before phase 4
 
+constexpr uint16_t SESSION_MINUTES = 60;
+
 // One reader: the book in hand and how far in it is.
 struct Reader {
   uint32_t book = 1;
@@ -109,8 +111,11 @@ struct Reader {
 
   void readDay(State& s, const uint32_t day, const uint16_t minutes, const uint16_t bookLength) {
     const uint8_t bonus = lunarBonus(day);
+    // Reading sessions of up to SESSION_MINUTES (a break after each): đốn ngộ in the longer ones.
+    uint16_t session = 0;
     for (uint16_t done = 0; done < minutes; done += 5) {
-      creditMinutes(s, 5, elementForHash(book), day, bonus);
+      if (done % SESSION_MINUTES == 0) session = 0;
+      creditMinutes(s, 5, elementForHash(book), day, bonus, nullptr, &session);
       bookMinutes += 5;
       const uint32_t pct = bookMinutes >= bookLength ? 100 : bookMinutes * 100 / bookLength;
       noteCongPhap(s, book, static_cast<uint8_t>(pct));
@@ -126,6 +131,13 @@ struct Reader {
   }
 };
 
+// A breakthrough as the reader makes it: the tâm ma kiếp counted as beaten (the
+// battle tables, --battle, measure the fights).
+bool advance(State& s) {
+  if (tamMaDue(s)) s.tamMaDone = static_cast<uint8_t>(s.realm + 1);
+  return breakthrough(s);
+}
+
 void run(const Profile& p, uint32_t (&reached)[REALM_COUNT], uint32_t& linhKhiFirstMonth) {
   State s{};
   Reader reader;
@@ -136,7 +148,7 @@ void run(const Profile& p, uint32_t (&reached)[REALM_COUNT], uint32_t& linhKhiFi
     if (!(p.skipSunday && day % 7 == 3)) {  // day 3 = Sunday (day 0 = Thursday)
       reader.readDay(s, day, p.minutesPerDay, p.bookMinutes);
     }
-    while (breakthrough(s)) reached[s.realm] = i + 1;
+    while (advance(s)) reached[s.realm] = i + 1;
     if (i == 29) linhKhiFirstMonth = s.linhKhi;
   }
 }
@@ -163,7 +175,7 @@ void calibrate() {
   uint8_t next = 1;
   for (uint32_t i = 0; next < REALM_COUNT; ++i) {
     reader.readDay(s, START_DAY + i, CALIBRATION_MINUTES, AVERAGE_BOOK_MINUTES);
-    while (breakthrough(s)) {
+    while (advance(s)) {
     }
     while (next < REALM_COUNT && i + 1 + trialFor(next).days >= TARGET_DAYS[next]) {
       std::printf("  %-12s day %4u: linh khí %7u, quyển %u\n", realmName(next), i + 1, s.linhKhi, s.booksFinished);
@@ -182,7 +194,7 @@ void lives(const Profile& p) {
   for (uint32_t i = 0; i < MAX_DAYS && s.lives < LIVES; ++i) {
     const uint32_t day = START_DAY + i;
     if (!(p.skipSunday && day % 7 == 3)) reader.readDay(s, day, p.minutesPerDay, p.bookMinutes);
-    while (breakthrough(s)) {
+    while (advance(s)) {
     }
     if (canChuyenThe(s)) {
       uint32_t eggs = s.incubators[0].grade != 0 ? 1 : 0;

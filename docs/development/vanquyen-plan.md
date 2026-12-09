@@ -333,7 +333,10 @@ Quả, Hoàng Thổ Sâm; 99 of each at most (a full store skips the herb and ke
 | Bồi Nguyên Đan | 5 herbs of any element (the largest stocks) + 2 yêu đan | One bùa hộ pháp (3 at most) |
 | Tẩy Tủy Đan | 2 herbs of each element + 3 yêu đan | Moves 25% of the strongest linh căn to the weakest |
 
-A pill comes out 80% of the time, 95% with a Xích Diễm Điểu in a contract slot (its đan hỏa job). A
+The lò đan sets how often a pill comes out: Thô Thiết Lò 60% (every new game), Thanh Đồng Lò 75%
+(150 linh thạch in the Phường thị, from Trúc Cơ), Tử Kim Lò 85% (400, from Kết Đan). A lò bought
+replaces the one held, never one below it. A Xích Diễm Điểu in a contract slot (its đan hỏa job)
+adds 10, never past 95%. Saves from before v10 (80% then) get the Thanh Đồng Lò. A
 failure loses half the herbs (rounded up) and none of the yêu đan. Pills are kept (99 of a kind) and
 taken from the page; a Linh Thú Đan is given to a beast of its element.
 
@@ -405,7 +408,9 @@ Decided with the owner (2026-12-08), built the same day (`lib/VanQuyen/VanQuyenB
 - **Ends:** a win gives the beast 120 + 40 × realm exp and 10 + 5 × realm linh thạch; a loss or a
   flee lets the yêu thú go, nothing else lost; a contracted yêu thú joins at level 1. The boss won
   is the breakthrough; lost or fled, the trial needs one more day.
-- **Phường thị** (Bảo khố's last row): yêu đan 25 linh thạch, a Phàm egg 40. Never herbs or linh khí.
+- **Phường thị** (Bảo khố's last row): yêu đan 25 linh thạch, a Phàm egg 40, and the lò đan above
+  the one held (Thanh Đồng 150 from Trúc Cơ, Tử Kim 400 from Kết Đan; a locked one shows the realm
+  it waits for). Never herbs or linh khí.
 - **Screens:** Động phủ's OK says "Đột phá" (the boss) when the trial is passed, else "Nghênh chiến"
   while yêu thú wait. The battle screen: the enemy (grade, element, HP, its small art when on the
   SD card), two lines of what happened, the cultivator's and the beast's HP, then the moves; the
@@ -476,7 +481,7 @@ A contracted beast (not one in the viện) of the first ten species gives its jo
 | Kim Thử | tầm bảo | chests show through the bí cảnh fog |
 | Phong Lang | tọa kỵ | a bí cảnh step costs 1 thể lực |
 | Băng Giao | linh tuyền | +5% linh khí from reading |
-| Xích Diễm Điểu | đan hỏa | pills succeed more often (as before) |
+| Xích Diễm Điểu | đan hỏa | pills succeed 10 points more, 95% at most |
 | Huyền Quy | thủ phủ | one herb of the book's element each reading day |
 | Bạch Hổ (thú quý) | luyện khí | the lò luyện forges a pháp bảo every 60 minutes, not 90 |
 | Thanh Long (thú quý) | long uy | +10% to contract a yêu thú |
@@ -493,9 +498,40 @@ thạch 15% (30 + 10 × realm, big twice). Hôm nay says "có cơ duyên" while 
 
 - **Save v9** (1,361 B, reads v1-v8): thể lực, the bí cảnh (element + 1, seed, position, the 48
   tiles stood on), bí cảnh conquered, the cơ duyên waiting.
+- **Save v10** (1,362 B, reads v1-v9): the lò đan, one byte; older saves load with the Thanh Đồng
+  Lò.
 
 Pace (`VanQuyenPace`) after the jobs: an hour a day reaches Phi Thăng in 2.8 months (3.0 before:
 Băng Giao's +5%), half an hour in 5.4 months.
+
+## Đốn ngộ and đạo tâm (2026-12-09)
+
+Ideas 1 and 2 of [vanquyen-ideas.md](vanquyen-ideas.md), approved by the owner and built at once ("nhỏ
+làm luôn"); the numbers below are the first ones, open to change.
+
+- **Đốn ngộ:** a reading session (a book opened to closed) that reaches 45 verified minutes earns
+  150% for every later minute of it, on top of the daily rate and rằm or mùng một (which multiply).
+  The service counts the session's minutes (not saved: closing the book starts over). The first
+  đốn ngộ of a day gives đạo tâm +3. Nothing shows while reading; Tu luyện's đạo tâm card fills black
+  on a day with a đốn ngộ.
+- **Đạo tâm** (0-100, a new game and older saves start at 50): +2 each reading day; a reading day
+  that comes after a broken streak takes 5 a missed day, 20 at most (days a bùa covers cost nothing);
+  the tâm ma kiếp won +10, lost −10. Abandoned books are not counted: the game only knows the eight
+  most recent books by hash, so it cannot tell a book given up from one paused.
+- **Tâm ma kiếp:** before every third realm (Nguyên Anh, Hợp Thể, Phi Thăng), once the thiên kiếp
+  trial is passed, "Đột phá" first fights the tâm ma, then the lôi kiếp. The tâm ma has the
+  cultivator's own stats (pháp bảo included) at 130% less half the đạo tâm: 130% at 0, 105% at 50,
+  80% at 100, no element, boss power. It cannot be fled (Back asks, then loses). Lost: đạo tâm −10,
+  the trial days stay, try again once healed. Won: đạo tâm +10, and the lôi kiếp is next. A
+  breakthrough or a chuyển thế clears it. No art: the battle shows its card without a picture.
+- **Screens:** Tu luyện gains a đạo tâm card ("62 / 100", filled on a đốn ngộ day); Động phủ's goal
+  says the tâm ma kiếp stands before the lôi kiếp, with the đạo tâm.
+- **Save v11** (1,368 B, reads v1-v10): đạo tâm, the day of the last đốn ngộ, the realm whose tâm ma
+  is beaten.
+- **Pace:** `VanQuyenPace` reads in sessions of up to 60 minutes. An hour a day reaches Phi Thăng
+  in 2.8 months (2.9 without đốn ngộ), two hours in 44 days (48); half an hour is unchanged. Each
+  life of an hour a day ends with fewer beasts hatched (12 against 20 in the first life, more eggs
+  waiting): not looked into yet; likely the faster realms bring better eggs that incubate longer.
 
 ## The card on Hôm nay
 
@@ -545,7 +581,7 @@ for the simulator). The output is not committed, like the Pokémon art pack. Fil
 | `thu-<species>-<form>-nho1b-<width>.bmp` | 1-bit 128 px (Atkinson): the hộ pháp's card at the top of the Linh thú page |
 | `trung-<grade>-nho1b-<width>.bmp` | An egg, 1-bit 128 px, in the egg and incubator menus. Grades `pham`, `linh`, `yeu`, `thanh`, `than` |
 | `yeuvuong-<slug>-nho1b-<width>.bmp` | A bí cảnh's yêu vương, 1-bit 128 px, on its battle |
-| `<item>-icon-<width>.bmp` | 1-bit 48 px, left of a row's text: herbs `thao-duoc-<element>` (Luyện đan by element), pills `dan-<pill>` (Bảo khố, Luyện đan), pháp bảo `phap-bao-<element>-<kind>` (slots, the bag, its menu), `lo-dan` (the Luyện đan row), `phuong-thi` (the Phường thị row), `yeu-dan` and `trung-pham` (what the Phường thị sells), `he-<element>` (the bí cảnh rows), `linh-thach` (the Phường thị's first row); also `bua-ho-phap` and the other eggs, drawn but with no place on screen yet |
+| `<item>-icon-<width>.bmp` | 1-bit 48 px, left of a row's text: herbs `thao-duoc-<element>` (Luyện đan by element), pills `dan-<pill>` (Bảo khố, Luyện đan), pháp bảo `phap-bao-<element>-<kind>` (slots, the bag, its menu), `lo-dan` (the Luyện đan row and the lò đan for sale), `phuong-thi` (the Phường thị row), `yeu-dan` and `trung-pham` (what the Phường thị sells), `he-<element>` (the bí cảnh rows), `linh-thach` (the Phường thị's first row); also `bua-ho-phap` and the other eggs, drawn but with no place on screen yet |
 | `<item>-icon32-<width>.bmp` | 1-bit 32 px on the battle screen: `he-<element>` beside a move with an element, `lenh-<command>` beside the beast's commands. A set is used only when its first file is there (`he-kim`, `lenh-ho-the`), so the names stay lined up |
 | `lo-dan-nho1b`, `phuong-thi-nho1b`, `loi-kiep-nho1b` (`-<width>.bmp`) | 1-bit 128 px: over Luyện đan, over the Phường thị, and the lôi kiếp boss on its battle |
 

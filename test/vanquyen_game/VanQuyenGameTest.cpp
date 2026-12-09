@@ -882,8 +882,8 @@ TEST(VanQuyenAlchemy, CraftUsesTheRecipeAndAFailureLosesHalfTheHerbs) {
       EXPECT_EQ(t.pills[0], 0);
     }
   }
-  EXPECT_GT(made, 140);
-  EXPECT_GT(failed, 15);
+  EXPECT_GT(made, 100);  // Thô Thiết Lò: 60%
+  EXPECT_GT(failed, 50);
 
   // Linh Thú Đan needs a yêu đan, kept on a failure; Hộ Mạch one herb of each element.
   State l{};
@@ -915,11 +915,38 @@ TEST(VanQuyenAlchemy, CraftUsesTheRecipeAndAFailureLosesHalfTheHerbs) {
   EXPECT_EQ(b.pills[static_cast<int>(Pill::BoiNguyen)], 1);
 }
 
-TEST(VanQuyenAlchemy, XichDiemDieuRaisesTheSuccess) {
+TEST(VanQuyenAlchemy, LoDanAndXichDiemDieuSetTheSuccess) {
   State s{};
-  EXPECT_EQ(pillSuccessPercent(s), PILL_SUCCESS_PERCENT);
+  EXPECT_EQ(pillSuccessPercent(s), 60);
+  s.loDan = 1;
+  EXPECT_EQ(pillSuccessPercent(s), 75);
   s = withBeast(3, Grade::Pham);  // Xích Diễm Điểu, contracted
-  EXPECT_EQ(pillSuccessPercent(s), PILL_SUCCESS_DAN_HOA_PERCENT);
+  EXPECT_EQ(pillSuccessPercent(s), 70);
+  EXPECT_EQ(pillSuccessPercent(s, 1), 85);
+  s.loDan = 2;
+  EXPECT_EQ(pillSuccessPercent(s), PILL_SUCCESS_MAX_PERCENT);
+}
+
+TEST(VanQuyenAlchemy, ShopSellsBetterLoDanByRealm) {
+  State s{};
+  s.linhThach = 1000;
+  EXPECT_FALSE(buyLoDan(s, 1));  // Luyện Khí: Thanh Đồng waits for Trúc Cơ
+  s.realm = 1;
+  EXPECT_FALSE(buyLoDan(s, 2));  // Tử Kim waits for Kết Đan
+  EXPECT_FALSE(buyLoDan(s, 0));
+  ASSERT_TRUE(buyLoDan(s, 1));
+  EXPECT_EQ(s.loDan, 1);
+  EXPECT_EQ(s.linhThach, 1000u - LO_DAN_PRICE[1]);
+  EXPECT_FALSE(buyLoDan(s, 1));  // already held
+  s.realm = 2;
+  s.linhThach = LO_DAN_PRICE[2] - 1;
+  EXPECT_FALSE(buyLoDan(s, 2));
+  s.linhThach = LO_DAN_PRICE[2];
+  ASSERT_TRUE(buyLoDan(s, 2));
+  EXPECT_EQ(s.loDan, 2);
+  EXPECT_EQ(s.linhThach, 0u);
+  EXPECT_FALSE(buyLoDan(s, 1));  // never back down
+  EXPECT_FALSE(buyLoDan(s, LO_DAN_COUNT));
 }
 
 TEST(VanQuyenAlchemy, PillsDoWhatTheySay) {
@@ -1651,6 +1678,154 @@ TEST(VanQuyenBiCanh, SaveV9KeepsItAndV8StillLoads) {
   EXPECT_EQ(old.coDuyen, CO_DUYEN_NONE);
 
   s.biCanhPos = BI_CANH_TILES;
+  encodeState(s, bytes);
+  EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
+}
+
+TEST(VanQuyenAlchemy, SaveV10KeepsTheLoDanAndOlderSavesGetThanhDong) {
+  State s{};
+  s.loDan = 2;
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.loDan, 2);
+
+  // A v9 save crafted at 80%: it keeps the Thanh Đồng Lò rather than drop to the new game's 60%.
+  s.loDan = 0;
+  encodeState(s, bytes);
+  uint8_t v9[SAVE_V9_BYTES];
+  std::memcpy(v9, bytes, SAVE_V9_BYTES - 4);
+  rewriteVersion(v9, SAVE_V9_BYTES, 9, SAVE_PAYLOAD_V9_BYTES);
+  State old{};
+  ASSERT_TRUE(decodeState(v9, sizeof(v9), old));
+  EXPECT_EQ(old.loDan, LO_DAN_OLD_SAVES);
+
+  s.loDan = LO_DAN_COUNT;
+  encodeState(s, bytes);
+  EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
+}
+
+TEST(VanQuyenDaoTam, DonNgoRaisesTheRateAfterFortyFiveMinutes) {
+  constexpr uint32_t DAY = 20500;
+  State plain{};
+  State s{};
+  uint16_t session = 0;
+  CreditEvents ev{};
+  const uint32_t a = creditMinutes(plain, 40, Element::Kim, DAY, 100);
+  const uint32_t b = creditMinutes(s, 40, Element::Kim, DAY, 100, &ev, &session);
+  EXPECT_EQ(a, b);  // under DON_NGO_MINUTES: the same
+  EXPECT_EQ(session, 40);
+  EXPECT_FALSE(ev.donNgo);
+  const uint8_t dao = s.daoTam;
+  const uint32_t c = creditMinutes(plain, 10, Element::Kim, DAY, 100);
+  const uint32_t d = creditMinutes(s, 10, Element::Kim, DAY, 100, &ev, &session);
+  EXPECT_TRUE(ev.donNgo);
+  EXPECT_EQ(ev.donNgoLinhKhi, c * (DON_NGO_PERCENT - 100) / 100 / 2);  // 5 of the 10 minutes past 45
+  EXPECT_GT(d, c);
+  EXPECT_EQ(s.daoTam, dao + DAO_TAM_DON_NGO);
+  EXPECT_EQ(s.donNgoDay, DAY);
+  // A second đốn ngộ the same day raises the rate but not the đạo tâm again.
+  session = 0;
+  creditMinutes(s, 50, Element::Kim, DAY, 100, &ev, &session);
+  EXPECT_TRUE(ev.donNgo);
+  EXPECT_EQ(s.daoTam, dao + DAO_TAM_DON_NGO);
+}
+
+TEST(VanQuyenDaoTam, ReadingDaysRaiseItAndABrokenStreakLowersIt) {
+  constexpr uint32_t DAY = 20500;
+  State s{};
+  EXPECT_EQ(s.daoTam, DAO_TAM_START);
+  creditMinutes(s, READING_DAY_MINUTES, Element::Kim, DAY);
+  EXPECT_EQ(s.daoTam, DAO_TAM_START + DAO_TAM_READING_DAY);
+  creditMinutes(s, READING_DAY_MINUTES, Element::Kim, DAY + 1);
+  EXPECT_EQ(s.daoTam, DAO_TAM_START + 2 * DAO_TAM_READING_DAY);
+  // Two days missed, no bùa: -10, then the reading day's +2.
+  s.bua = 0;
+  creditMinutes(s, READING_DAY_MINUTES, Element::Kim, DAY + 4);
+  EXPECT_EQ(s.daoTam, DAO_TAM_START + 3 * DAO_TAM_READING_DAY - 2 * DAO_TAM_MISSED_DAY);
+  // A bùa covers the missed day: nothing lost.
+  const uint8_t before = s.daoTam;
+  s.bua = 1;
+  creditMinutes(s, READING_DAY_MINUTES, Element::Kim, DAY + 6);
+  EXPECT_EQ(s.daoTam, before + DAO_TAM_READING_DAY);
+  // A long break costs at most DAO_TAM_MISSED_MAX.
+  s.daoTam = 60;
+  s.bua = 0;
+  creditMinutes(s, READING_DAY_MINUTES, Element::Kim, DAY + 60);
+  EXPECT_EQ(s.daoTam, 60 - DAO_TAM_MISSED_MAX + DAO_TAM_READING_DAY);
+}
+
+TEST(VanQuyenDaoTam, TamMaComesBeforeEveryThirdRealm) {
+  State s{};
+  s.realm = 2;  // Kết Đan: Nguyên Anh is next
+  s.linhKhi = realmThreshold(s, 3);
+  s.booksFinished = quyenNeeded(s, 3);
+  s.trialDays = trialFor(3).days;
+  ASSERT_TRUE(canBreakthrough(s));
+  ASSERT_TRUE(tamMaDue(s));
+  EXPECT_FALSE(breakthrough(s));  // the tâm ma first
+
+  s.daoTam = 100;
+  EXPECT_EQ(tamMaPercent(s), 80);
+  s.daoTam = 0;
+  EXPECT_EQ(tamMaPercent(s), TAM_MA_BASE_PERCENT);
+
+  Battle b;
+  ASSERT_TRUE(startTribulation(s, b));
+  EXPECT_EQ(b.kind, BattleKind::TamMa);
+  EXPECT_EQ(b.enemy.stats.hp, cultivatorStats(s).hp * TAM_MA_BASE_PERCENT / 100);
+  flee(b);
+  EXPECT_EQ(b.outcome, Outcome::Lost);
+  s.daoTam = 30;
+  BattleReward reward;
+  ASSERT_TRUE(finishBattle(s, b, reward));
+  EXPECT_EQ(s.daoTam, 30 - DAO_TAM_TAM_MA);
+  EXPECT_EQ(s.trialDays, trialFor(3).days);  // the trial days stay
+  EXPECT_TRUE(tamMaDue(s));
+
+  ASSERT_TRUE(startTribulation(s, b));
+  b.outcome = Outcome::Won;
+  ASSERT_TRUE(finishBattle(s, b, reward));
+  EXPECT_TRUE(reward.tamMaWon);
+  EXPECT_FALSE(reward.brokeThrough);
+  EXPECT_EQ(s.daoTam, 30);
+  EXPECT_FALSE(tamMaDue(s));
+  ASSERT_TRUE(startTribulation(s, b));
+  EXPECT_EQ(b.kind, BattleKind::Tribulation);
+  ASSERT_TRUE(breakthrough(s));
+  EXPECT_EQ(s.realm, 3);
+  EXPECT_EQ(s.tamMaDone, 0);
+
+  // Into Hóa Thần (4): no tâm ma.
+  s.linhKhi = realmThreshold(s, 4);
+  s.booksFinished = quyenNeeded(s, 4);
+  s.trialDays = trialFor(4).days;
+  EXPECT_FALSE(tamMaDue(s));
+}
+
+TEST(VanQuyenDaoTam, SaveV11KeepsItAndV10StillLoads) {
+  State s{};
+  s.daoTam = 87;
+  s.donNgoDay = 20501;
+  s.tamMaDone = 6;
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.daoTam, 87);
+  EXPECT_EQ(back.donNgoDay, 20501u);
+  EXPECT_EQ(back.tamMaDone, 6);
+
+  uint8_t v10[SAVE_V10_BYTES];
+  std::memcpy(v10, bytes, SAVE_V10_BYTES - 4);
+  rewriteVersion(v10, SAVE_V10_BYTES, 10, SAVE_PAYLOAD_V10_BYTES);
+  State old{};
+  ASSERT_TRUE(decodeState(v10, sizeof(v10), old));
+  EXPECT_EQ(old.daoTam, DAO_TAM_START);
+  EXPECT_EQ(old.tamMaDone, 0);
+
+  s.daoTam = DAO_TAM_MAX + 1;
   encodeState(s, bytes);
   EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
 }

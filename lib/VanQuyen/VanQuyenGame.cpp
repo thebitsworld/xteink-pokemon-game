@@ -124,6 +124,7 @@ bool chuyenThe(State& state) {
   state.trialDays = 0;
   state.lastTrialDay = 0;
   for (uint32_t& v : state.rootLinhKhi) v = 0;
+  state.tamMaDone = 0;
   if (state.lives < UINT8_MAX) ++state.lives;
   // Beasts stay; contract slots follow the new realm. The hộ pháp keeps its
   // slot (Luyện Khí has one), the rest go to Linh Thú Viên (which may then
@@ -182,9 +183,26 @@ bool canBreakthrough(const State& state) {
   return trialOpen(state) && state.trialDays >= trialFor(state.realm + 1).days;
 }
 
-bool breakthrough(State& state) {
+bool tamMaDue(const State& state) {
   if (!canBreakthrough(state)) return false;
+  const uint8_t next = static_cast<uint8_t>(state.realm + 1);
+  return next % TAM_MA_EVERY == 0 && state.tamMaDone != next;
+}
+
+uint8_t tamMaPercent(const State& state) {
+  const uint8_t dao = state.daoTam < DAO_TAM_MAX ? state.daoTam : DAO_TAM_MAX;
+  return static_cast<uint8_t>(TAM_MA_BASE_PERCENT - dao / 2);
+}
+
+void addDaoTam(State& state, const int change) {
+  const int v = static_cast<int>(state.daoTam) + change;
+  state.daoTam = static_cast<uint8_t>(v < 0 ? 0 : v > DAO_TAM_MAX ? DAO_TAM_MAX : v);
+}
+
+bool breakthrough(State& state) {
+  if (!canBreakthrough(state) || tamMaDue(state)) return false;
   ++state.realm;
+  state.tamMaDone = 0;
   state.trialDays = 0;
   state.lastTrialDay = 0;
   return true;
@@ -215,7 +233,11 @@ void applyRhythm(State& state, const uint32_t today, CreditEvents& events) {
     if (!coverMissedDays(state, state.lastReadingDay, today, events.buaUsed)) {
       state.streak = 0;
       events.streakReset = true;
+      // Đạo tâm: the days the streak broke on (bùa-covered days cost nothing).
+      const uint32_t missed = today - std::max(state.lastReadingDay, state.coveredThrough) - 1;
+      addDaoTam(state, -static_cast<int>(std::min<uint32_t>(DAO_TAM_MISSED_MAX, missed * DAO_TAM_MISSED_DAY)));
     }
+    addDaoTam(state, DAO_TAM_READING_DAY);
     if (state.streak < 0xFFFFU) ++state.streak;
     state.lastReadingDay = today;
     events.readingDay = true;
@@ -256,7 +278,7 @@ uint8_t dailyRatePercent(const uint16_t minutesBefore) {
 }
 
 uint32_t creditMinutes(State& state, const uint16_t minutes, const Element element, const uint32_t dayIndex,
-                       const uint8_t bonusPercent, CreditEvents* eventsOut) {
+                       const uint8_t bonusPercent, CreditEvents* eventsOut, uint16_t* sessionMinutes) {
   CreditEvents events{};
   if (eventsOut != nullptr) *eventsOut = events;
   if (minutes == 0) return 0;
@@ -268,12 +290,32 @@ uint32_t creditMinutes(State& state, const uint16_t minutes, const Element eleme
   // Sum in percent-units so partial minutes at the reduced rates are not lost.
   // A Hộ Mạch Đan taken today lifts the daily cap.
   const bool fullRate = dayIndex == 0 || state.hoMachDay == dayIndex;
+  // Đốn ngộ: the session's minutes past DON_NGO_MINUTES earn DON_NGO_PERCENT.
+  const uint32_t sessionBefore = sessionMinutes != nullptr ? *sessionMinutes : 0;
   uint32_t percentUnits = 0;
+  uint32_t donNgoUnits = 0;
   for (uint16_t i = 0; i < minutes; ++i) {
     const uint16_t before = static_cast<uint16_t>(state.minutesToday + i);
-    percentUnits += fullRate ? 100U : dailyRatePercent(before);
+    const uint32_t units = fullRate ? 100U : dailyRatePercent(before);
+    percentUnits += units;
+    if (sessionMinutes != nullptr && sessionBefore + i >= DON_NGO_MINUTES) {
+      donNgoUnits += units * (DON_NGO_PERCENT - 100U) / 100U;
+    }
   }
-  const uint32_t base = LINH_KHI_PER_MINUTE * percentUnits * bonusPercent / 10000U;
+  const uint32_t plain = LINH_KHI_PER_MINUTE * percentUnits * bonusPercent / 10000U;
+  events.donNgoLinhKhi = LINH_KHI_PER_MINUTE * donNgoUnits * bonusPercent / 10000U;
+  const uint32_t base = plain + events.donNgoLinhKhi;
+  if (sessionMinutes != nullptr) {
+    const uint32_t after = std::min<uint32_t>(0xFFFFU, sessionBefore + minutes);
+    *sessionMinutes = static_cast<uint16_t>(after);
+    if (sessionBefore < DON_NGO_MINUTES && after >= DON_NGO_MINUTES) {
+      events.donNgo = true;
+      if (dayIndex == 0 || state.donNgoDay != dayIndex) {
+        addDaoTam(state, DAO_TAM_DON_NGO);
+        if (dayIndex != 0) state.donNgoDay = dayIndex;
+      }
+    }
+  }
   // Pháp bảo of the book's element add their percent.
   events.phapBaoLinhKhi = base * equippedBonusPercent(state, element) / 100U;
   // Băng Giao in a contract slot: linh tuyền.
@@ -840,6 +882,18 @@ bool buyYeuDan(State& state) {
   return true;
 }
 
+bool canBuyLoDan(const State& state, const uint8_t lo) {
+  return lo < LO_DAN_COUNT && lo > state.loDan && state.realm >= LO_DAN_REALM[lo] &&
+         state.linhThach >= LO_DAN_PRICE[lo];
+}
+
+bool buyLoDan(State& state, const uint8_t lo) {
+  if (!canBuyLoDan(state, lo)) return false;
+  state.linhThach -= LO_DAN_PRICE[lo];
+  state.loDan = lo;
+  return true;
+}
+
 bool buyEgg(State& state) {
   if (state.linhThach < SHOP_EGG_PRICE || state.eggBag[0] >= EGG_BAG_MAX) return false;
   state.linhThach -= SHOP_EGG_PRICE;
@@ -931,12 +985,18 @@ void rollHerbs(State& state, const uint16_t minutes, const Element element, Cred
   state.herbRollMinutes = static_cast<uint16_t>(total);
 }
 
-uint8_t pillSuccessPercent(const State& state) {
+uint8_t pillSuccessPercent(const State& state) { return pillSuccessPercent(state, state.loDan); }
+
+uint8_t pillSuccessPercent(const State& state, const uint8_t lo) {
+  uint8_t percent = LO_DAN_SUCCESS_PERCENT[lo < LO_DAN_COUNT ? lo : 0];
   for (uint8_t i = 0; i < state.beastCount; ++i) {
     const Beast& b = state.beasts[i];
-    if (b.species == XICH_DIEM_DIEU && (b.flags & BEAST_CONTRACTED) != 0) return PILL_SUCCESS_DAN_HOA_PERCENT;
+    if (b.species == XICH_DIEM_DIEU && (b.flags & BEAST_CONTRACTED) != 0) {
+      percent = static_cast<uint8_t>(percent + DAN_HOA_BONUS_PERCENT);
+      break;
+    }
   }
-  return PILL_SUCCESS_PERCENT;
+  return percent < PILL_SUCCESS_MAX_PERCENT ? percent : PILL_SUCCESS_MAX_PERCENT;
 }
 
 bool canCraft(const State& state, const Pill pill, const Element element) {
@@ -1350,6 +1410,12 @@ void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]) {
   for (const uint8_t v : state.biCanhVisited) *p++ = v;
   put16(p, state.biCanhWins);
   *p++ = state.coDuyen;
+  // Version 10.
+  *p++ = state.loDan;
+  // Version 11.
+  *p++ = state.daoTam;
+  put32(p, state.donNgoDay);
+  *p++ = state.tamMaDone;
   const uint32_t crc = crc32(0, out, static_cast<size_t>(p - out));
   put32(p, crc);
 }
@@ -1376,6 +1442,10 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
     total = SAVE_V7_BYTES;
   } else if (version == 8 && payload == SAVE_PAYLOAD_V8_BYTES) {
     total = SAVE_V8_BYTES;
+  } else if (version == 9 && payload == SAVE_PAYLOAD_V9_BYTES) {
+    total = SAVE_V9_BYTES;
+  } else if (version == 10 && payload == SAVE_PAYLOAD_V10_BYTES) {
+    total = SAVE_V10_BYTES;
   } else if (version == SAVE_VERSION && payload == SAVE_PAYLOAD_BYTES) {
     total = SAVE_BYTES;
   } else {
@@ -1482,6 +1552,15 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
       if (c.minutes >= FORGE_MINUTES) c.flags |= CONG_PHAP_FORGED;
     }
   }
+  // The lò đan: older saves crafted at 80%, so they keep the Thanh Đồng Lò rather than drop to 60%.
+  s.loDan = version >= 10 ? *p++ : LO_DAN_OLD_SAVES;
+  if (s.loDan >= LO_DAN_COUNT) return false;
+  if (version >= 11) {
+    s.daoTam = *p++;
+    s.donNgoDay = get32(p);
+    s.tamMaDone = *p++;
+  }
+  if (s.daoTam > DAO_TAM_MAX || s.tamMaDone > LAST_REALM) return false;
   if (s.realm > LAST_REALM || s.finishedNext >= FINISHED_RING || s.congPhapNext >= CONG_PHAP_SLOTS || s.bua > MAX_BUA ||
       s.thienLinhCan > ELEMENT_COUNT || s.beastCount > BEAST_MAX || s.hoPhap > s.beastCount) {
     return false;

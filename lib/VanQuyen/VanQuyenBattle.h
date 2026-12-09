@@ -64,8 +64,9 @@ struct Move {
 void moveName(const Move& move, char* out, size_t outSize);
 
 // Encounter: a yêu thú that came while reading; BiCanh: one on a bí cảnh
-// tile; YeuVuong: the bí cảnh's lord; Tribulation: the thiên kiếp boss.
-enum class BattleKind : uint8_t { Encounter, Tribulation, BiCanh, YeuVuong };
+// tile; YeuVuong: the bí cảnh's lord; Tribulation: the thiên kiếp boss;
+// TamMa: the tâm ma kiếp ahead of it (tamMaDue).
+enum class BattleKind : uint8_t { Encounter, Tribulation, BiCanh, YeuVuong, TamMa };
 enum class Command : uint8_t { HoThe, TroCong, HopKich, ThuPhuc };
 enum class Outcome : uint8_t { Ongoing, Won, Lost, Captured, Fled };
 
@@ -118,7 +119,8 @@ int battleBeast(const State& state);
 // Starts a fight with the yêu thú waiting in `slot`; false when there is none
 // or the cultivator has no HP left.
 bool startEncounter(const State& state, uint8_t slot, Battle& out);
-// The thiên kiếp boss, once the trial is passed (canBreakthrough).
+// The thiên kiếp boss, once the trial is passed (canBreakthrough); the tâm ma
+// first when tamMaDue.
 bool startTribulation(const State& state, Battle& out);
 
 bool beastAlive(const Battle& battle);
@@ -143,6 +145,7 @@ struct BattleReward {
   uint8_t yeuDan = 0;         // yêu vương
   uint8_t phapBao = 0;        // 1 + item (yêu vương)
   bool biCanhDone = false;    // the yêu vương fell: the map is done
+  bool tamMaWon = false;      // the tâm ma is beaten: the lôi kiếp is next
 };
 // Writes a finished fight into the state: wounds, the yêu thú leaves the
 // queue, rewards, the contract, the breakthrough or the trial's lost day.

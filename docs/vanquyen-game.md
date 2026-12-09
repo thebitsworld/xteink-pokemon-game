@@ -107,6 +107,11 @@ is strong: you cannot win it alone, so bring a spirit beast that can fight. If y
 flee, nothing is taken away, but the trial asks for one more day before you can try again.
 Read to heal your wounds in the meantime.
 
+Before Nascent Soul, Body Integration and Ascension, a **heart demon** (*tâm ma*) comes first.
+It has your own strength, made weaker by your **Dao heart** (*đạo tâm*): at 100 it has 80% of
+your stats, at 0 it has 130%. Beat it and your Dao heart rises by 10; then the Heavenly Thunder
+comes. Lose and your Dao heart falls by 10, but your trial days stay: heal and try again.
+
 ## Training, your reading rhythm
 
 **Training** (*Tu luyện*), the page next to the Cave, shows your reading habits:
@@ -118,6 +123,12 @@ Read to heal your wounds in the meantime.
 - **The weekly challenge**: read on 5 days of a Monday-to-Sunday week to earn a charm and
   some qi.
 - **Full moon or new moon**, when today is one.
+- **Dao heart** (*đạo tâm*), from 0 to 100: each reading day adds 2, a day of
+  **enlightenment** adds 3, and a broken streak takes 5 a missed day (20 at most; a day a
+  guardian charm covers costs nothing).
+- **Enlightenment** (*đốn ngộ*): read 45 minutes without closing the book and every minute
+  after that earns half as much qi again, until you close it. The Dao heart card turns black
+  on a day you reached it.
 - **Spirit roots**: your five roots, one per element.
 - **Manuals**: the books you are reading and their layer.
 
@@ -155,8 +166,10 @@ The **Beasts** page (*Linh thú*, spirit beasts) is where your beasts live.
 The **Treasury** (*Bảo khố*) holds what you gather and make.
 
 - **Herbs.** Reading finds herbs now and then, of the book's element.
-- **Alchemy.** Turn herbs (and sometimes beast cores) into pills. Most attempts succeed; a
-  failure loses half the herbs. The five pills:
+- **Alchemy.** Turn herbs (and sometimes beast cores) into pills. The **furnace** sets how
+  often a pill comes out: the Iron Furnace you start with succeeds 60% of the time, the Bronze
+  Furnace 75% and the Violet-Gold Furnace 85% (both from the Market). A failure loses half
+  the herbs. The five pills:
   - **Qi Gathering Pill**: a burst of qi, a few a day.
   - **Beast Pill**: a beast of its element gains a level.
   - **Meridian Guard Pill**: today earns the full rate even past two hours.
@@ -172,7 +185,9 @@ The **Treasury** (*Bảo khố*) holds what you gather and make.
 ## The Market
 
 The last row of the Treasury is the **Market** (*Phường thị*). Spend the **spirit stones**
-you win in battles on beast cores or a Common egg. Herbs and qi are never for sale.
+you win in battles on beast cores, a Common egg or a better alchemy furnace: the Bronze
+Furnace (150 stones, from Foundation Building) and the Violet-Gold Furnace (400, from Core
+Formation). A new furnace replaces the old one. Herbs and qi are never for sale.
 
 ## Secret realms
 

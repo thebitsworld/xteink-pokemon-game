@@ -98,6 +98,11 @@ Qua thử thách rồi, đột phá là một trận đấu với **Lôi kiếp*
 nhưng thiên kiếp cần thêm một ngày rồi mới thử lại được. Trong lúc chờ, đọc sách để hồi
 phục thương thế.
 
+Trước Nguyên Anh, Hợp Thể và Phi Thăng, **tâm ma** đến trước. Tâm ma mạnh như chính đạo hữu,
+và yếu đi theo **đạo tâm**: đạo tâm 100 thì tâm ma có 80% sức của đạo hữu, đạo tâm 0 thì 130%.
+Thắng thì đạo tâm +10, rồi tới lôi kiếp. Thua thì đạo tâm −10, nhưng ngày thiên kiếp vẫn giữ:
+hồi phục rồi thử lại.
+
 ## Tu luyện: nhịp đọc
 
 Trang **Tu luyện**, cạnh Động phủ, cho thấy thói quen đọc:
@@ -108,6 +113,10 @@ Trang **Tu luyện**, cạnh Động phủ, cho thấy thói quen đọc:
 - **Thử thách tuần**: đọc 5 ngày trong một tuần (thứ Hai đến Chủ nhật) để nhận một bùa và
   thêm linh khí.
 - **Rằm hoặc mùng một**, nếu hôm nay đúng ngày.
+- **Đạo tâm**, từ 0 tới 100: mỗi ngày đọc +2, ngày có **đốn ngộ** +3, chuỗi ngày bị đứt thì
+  mỗi ngày bỏ lỡ −5 (tối đa −20; ngày có bùa hộ pháp đỡ thì không mất).
+- **Đốn ngộ**: đọc liền 45 phút không đóng sách thì từ phút sau đó mỗi phút được thêm một nửa
+  linh khí, tới khi đóng sách. Thẻ đạo tâm tô đen vào ngày đã đốn ngộ.
 - **Linh căn**: năm linh căn, mỗi hệ một cái.
 - **Công pháp**: các cuốn đang đọc và tầng của chúng.
 
@@ -144,8 +153,9 @@ Trang **Linh thú** là nơi ở của linh thú.
 **Bảo khố** giữ những gì đạo hữu thu thập và luyện ra.
 
 - **Thảo dược.** Đọc sách thỉnh thoảng hái được thảo dược cùng hệ với sách.
-- **Luyện đan.** Luyện thảo dược (có khi thêm yêu đan) thành đan dược. Phần lớn là thành;
-  luyện hỏng thì mất một nửa thảo dược. Năm loại đan:
+- **Luyện đan.** Luyện thảo dược (có khi thêm yêu đan) thành đan dược. **Lò đan** quyết định
+  tỉ lệ thành: Thô Thiết Lò lúc đầu thành 60%, Thanh Đồng Lò 75%, Tử Kim Lò 85% (hai lò sau
+  mua ở Phường thị). Luyện hỏng thì mất một nửa thảo dược. Năm loại đan:
   - **Tụ Khí Đan**: một lượng linh khí, mỗi ngày dùng được vài viên.
   - **Linh Thú Đan**: linh thú cùng hệ lên một cấp.
   - **Hộ Mạch Đan**: hôm nay đủ linh khí cả khi đã đọc quá hai giờ.
@@ -159,8 +169,9 @@ Trang **Linh thú** là nơi ở của linh thú.
 
 ## Phường thị
 
-Dòng cuối của Bảo khố là **Phường thị**. Dùng **linh thạch** thắng trận để mua yêu đan hoặc
-trứng Phàm. Thảo dược và linh khí thì không bao giờ bán.
+Dòng cuối của Bảo khố là **Phường thị**. Dùng **linh thạch** thắng trận để mua yêu đan,
+trứng Phàm hoặc lò đan tốt hơn: Thanh Đồng Lò (150 linh thạch, từ Trúc Cơ) và Tử Kim Lò (400,
+từ Kết Đan). Lò mới thay lò cũ. Thảo dược và linh khí thì không bao giờ bán.
 
 ## Bí cảnh
 

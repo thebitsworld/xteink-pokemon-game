@@ -217,11 +217,13 @@ bool startEncounter(const State& state, const uint8_t slot, Battle& out) {
 bool startTribulation(const State& state, Battle& out) {
   if (!canBreakthrough(state) || !cultivatorCanFight(state)) return false;
   Battle b;
-  b.kind = BattleKind::Tribulation;
+  const bool tamMa = tamMaDue(state);
+  b.kind = tamMa ? BattleKind::TamMa : BattleKind::Tribulation;
   setJobs(state, b);
   setCultivator(state, b);
   setBeast(state, b);
-  b.enemy.stats = scaled(realmStats(static_cast<uint8_t>(state.realm + 1), 0), BOSS_PERCENT);
+  b.enemy.stats = tamMa ? scaled(cultivatorStats(state), tamMaPercent(state))
+                        : scaled(realmStats(static_cast<uint8_t>(state.realm + 1), 0), BOSS_PERCENT);
   b.enemy.hp = b.enemy.stats.hp;
   b.enemy.hasElement = false;
   loadMoves(state, b);
@@ -324,7 +326,8 @@ void playTurn(Battle& b, const State& state, uint8_t move, Command command) {
     if (b.enemy.hp == 0) b.outcome = Outcome::Won;
   };
   const auto enemyActs = [&]() {
-    const bool boss = b.kind == BattleKind::Tribulation || b.kind == BattleKind::YeuVuong;
+    const bool boss =
+        b.kind == BattleKind::Tribulation || b.kind == BattleKind::YeuVuong || b.kind == BattleKind::TamMa;
     const uint8_t power = boss ? BOSS_POWER : ENEMY_POWER;
     const bool guard = command == Command::HoThe && beastAlive(b);
     const bool atBeast = guard || (beastAlive(b) && rand32(b) % 100U < ENEMY_HITS_BEAST_PERCENT);
@@ -352,7 +355,8 @@ void playTurn(Battle& b, const State& state, uint8_t move, Command command) {
 
 void flee(Battle& battle) {
   if (battle.outcome != Outcome::Ongoing) return;
-  battle.outcome = battle.kind == BattleKind::Tribulation ? Outcome::Lost : Outcome::Fled;
+  const bool kiep = battle.kind == BattleKind::Tribulation || battle.kind == BattleKind::TamMa;
+  battle.outcome = kiep ? Outcome::Lost : Outcome::Fled;
 }
 
 uint32_t winExp(const uint8_t realm) { return 120U + 40U * realm; }
@@ -391,6 +395,17 @@ bool finishBattle(State& state, const Battle& b, BattleReward& reward) {
       removeEncounter(state, b.encounterSlot);  // won, lost, fled or contracted: it is gone
     } else {
       biCanhAfterBattle(state, b, reward);
+    }
+    return true;
+  }
+  if (b.kind == BattleKind::TamMa) {
+    // Won: the lôi kiếp may come; lost: đạo tâm falls, the trial days stay.
+    if (b.outcome == Outcome::Won) {
+      state.tamMaDone = static_cast<uint8_t>(state.realm + 1);
+      addDaoTam(state, DAO_TAM_TAM_MA);
+      reward.tamMaWon = true;
+    } else {
+      addDaoTam(state, -static_cast<int>(DAO_TAM_TAM_MA));
     }
     return true;
   }

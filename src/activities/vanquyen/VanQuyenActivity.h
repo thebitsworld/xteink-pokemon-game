@@ -99,6 +99,10 @@ class VanQuyenActivity final : public Activity {
     // its path once found on the SD card; "" for none.
     std::string icon;
     uint8_t iconState = 0;  // 0 not looked for yet, 1 found, 2 missing
+    uint8_t iconSize = 0;   // larger art shrunk to this square (the beasts' 128 px art); 0 as drawn
+    // A small bar right of the subtitle (an egg's minutes in its incubator); none when barTotal is 0.
+    uint16_t barValue = 0;
+    uint16_t barTotal = 0;
   };
 
   void reload();
@@ -127,10 +131,22 @@ class VanQuyenActivity final : public Activity {
   // Sections shared by the pages; each returns the height it used.
   int drawStage(int x, int y, int width, bool compact);
   int drawRhythm(int x, int y, int width);
+  int drawRhythmCards(int x, int y, int width);
   int drawRoots(int x, int y, int width);
   int drawCongPhap(int x, int y, int width);
   int drawGoal(int x, int y, int width, int maxLines, int fontId);
+  // Động phủ's panel: the realm between ornaments, linh khí and its bar, then the breakthrough card (or the goal).
+  void drawCavePanel(int x, int y, int width, int bottom, bool land);
+  // The realm's name centred between two ruled lines with diamonds; left-aligned when the column is narrow.
+  int drawRealmTitle(int x, int y, int width);
+  // "Đột phá Nguyên Anh": linh khí and quyển against what it needs; 0 when it does not fit in `room`.
+  int drawBreakCard(int x, int y, int width, int room);
   void drawHeader(const char* title);
+  // Key readers: the pages as pills under the title (touch readers have the tabs at the bottom). Returns its height.
+  bool stripShown() const;
+  int stripHeight() const;
+  int drawPageStrip(int top);
+  static constexpr int STRIP_PAD = 8;
   void drawHints();
   // "Kiếp 2 · Tán Tiên" after a chuyển thế; false (nothing written) in the first life.
   bool lifeLine(char* out, size_t size) const;
