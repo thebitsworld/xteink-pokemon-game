@@ -153,7 +153,8 @@ Ngoài mùng một và rằm: 24 tiết khí (mỗi tiết khí tăng một hệ
 mỗi mùa (tứ quý) Thổ. Hệ của mùa vừa tăng linh khí khi đọc sách hệ đó, vừa quyết thời tiết của linh
 điền (ý 8).
 
-- Trạng thái: Duyệt (2026-12-09), chi tiết ở trên
+- Trạng thái: Duyệt (2026-12-09), chi tiết ở trên. Đề xuất chi tiết: [vanquyen-tiet-khi.md](vanquyen-tiet-khi.md)
+  (2026-12-10, chờ duyệt).
 
 ### 11. Danh hiệu và thành tựu
 
