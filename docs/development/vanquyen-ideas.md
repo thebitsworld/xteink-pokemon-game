@@ -66,9 +66,18 @@ truyền, trưởng lão. Tạo mục tiêu mỗi tuần.
   hiệu ứng thụ động cho các hệ thống khác (chiêu mới trong trận, luyện đan, ô ấp trứng, thể lực bí
   cảnh...).
 - Bỏ ý "đọc cùng tác giả": game chỉ biết hash của sách.
-- Cần quyết khi viết đề xuất chi tiết: chuyển thế làm linh căn về 0 và Tẩy Tủy Đan chuyển linh căn
-  giữa các hệ. Đề xuất: bí tịch đã học thì giữ mãi (như công pháp), linh căn chỉ là điều kiện lúc
-  đổi.
+- **Linh căn là điều kiện để dùng, không chỉ để đổi** (chủ sở hữu, 2026-12-09): bí tịch và công
+  pháp chỉ có tác dụng khi linh căn của hệ đạt mức yêu cầu. Chuyển thế đưa linh căn về 0, Tẩy Tủy Đan
+  rút linh căn của hệ mạnh nhất: khi linh căn xuống dưới mức thì bí tịch, công pháp đó tạm không dùng
+  được; đọc sách hệ đó cho linh căn lên lại thì dùng lại được. Thứ đã học không mất.
+- Điều này đổi luật công pháp hiện có, cần đề xuất chi tiết trước khi làm:
+  - Hiện công pháp có hai tác dụng: linh khí mỗi tầng (cộng một lần khi lên tầng, không "tắt" được)
+    và chiêu trong trận (bốn công pháp tầng cao nhất). Điều kiện linh căn sẽ áp vào chiêu trong trận
+    (và hiệu ứng thụ động nếu sau này có), không thu hồi linh khí đã nhận.
+  - Mức yêu cầu của mỗi công pháp: theo hệ của sách và tầng (tầng càng cao càng cần linh căn cao).
+  - Đầu mỗi kiếp sau chuyển thế, mọi chiêu từ công pháp đều tắt: cần một chiêu cơ bản không cần
+    linh căn (như "Quyền cước" hiện nay) để vẫn đánh được.
+  - Màn hình hiện công pháp và bí tịch đang tắt (mờ), kèm linh căn còn thiếu.
 
 - Trạng thái:
 
