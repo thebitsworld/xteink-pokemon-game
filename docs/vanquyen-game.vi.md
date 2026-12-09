@@ -144,8 +144,9 @@ Trang **Linh thú** là nơi ở của linh thú.
 **Bảo khố** giữ những gì đạo hữu thu thập và luyện ra.
 
 - **Thảo dược.** Đọc sách thỉnh thoảng hái được thảo dược cùng hệ với sách.
-- **Luyện đan.** Luyện thảo dược (có khi thêm yêu đan) thành đan dược. Phần lớn là thành;
-  luyện hỏng thì mất một nửa thảo dược. Năm loại đan:
+- **Luyện đan.** Luyện thảo dược (có khi thêm yêu đan) thành đan dược. **Lò đan** quyết định
+  tỉ lệ thành: Thô Thiết Lò lúc đầu thành 60%, Thanh Đồng Lò 75%, Tử Kim Lò 85% (hai lò sau
+  mua ở Phường thị). Luyện hỏng thì mất một nửa thảo dược. Năm loại đan:
   - **Tụ Khí Đan**: một lượng linh khí, mỗi ngày dùng được vài viên.
   - **Linh Thú Đan**: linh thú cùng hệ lên một cấp.
   - **Hộ Mạch Đan**: hôm nay đủ linh khí cả khi đã đọc quá hai giờ.
@@ -159,8 +160,9 @@ Trang **Linh thú** là nơi ở của linh thú.
 
 ## Phường thị
 
-Dòng cuối của Bảo khố là **Phường thị**. Dùng **linh thạch** thắng trận để mua yêu đan hoặc
-trứng Phàm. Thảo dược và linh khí thì không bao giờ bán.
+Dòng cuối của Bảo khố là **Phường thị**. Dùng **linh thạch** thắng trận để mua yêu đan,
+trứng Phàm hoặc lò đan tốt hơn: Thanh Đồng Lò (150 linh thạch, từ Trúc Cơ) và Tử Kim Lò (400,
+từ Kết Đan). Lò mới thay lò cũ. Thảo dược và linh khí thì không bao giờ bán.
 
 ## Bí cảnh
 

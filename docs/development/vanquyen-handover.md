@@ -33,9 +33,10 @@ the I18n keys (`STR_VQ_REALM_*`, `STR_VQ_STAGE_*`, `STR_VQ_LAYER`, `STR_VQ_ELEM_
 names for the host tests and the logs, so a new name needs both a `lib/VanQuyen` entry and EN + VI
 keys. The names table for players is at the end of [vanquyen-game.md](../vanquyen-game.md).
 
-Save format v9 (`/.crosspoint/vanquyen.bin`, 1,361 B), reads v1-v8. The service keeps its State
-copies and save buffers on the heap (each ~1.4 KB since v9). Last measured, with phase 4c: pokemon-x4-pro
-93.1% (6,098,124 of 6,553,600 B); pokemon-x4-classic 87.5% (5,734,849 B, before the job line), both 2026-12-08.
+Save format v10 (`/.crosspoint/vanquyen.bin`, 1,362 B), reads v1-v9 (v10 adds the lò đan). The service keeps its State
+copies and save buffers on the heap (each ~1.4 KB since v9). Last measured, after the screen redesign
+(2026-12-09): pokemon-x4-pro 93.6% (6,134,028 of 6,553,600 B), pokemon-x4-classic 88.0% (5,769,297 B),
+pokemon-x3 95.5% (6,260,154 B, with the lò đan): the X3 has the least room left.
 The branch took `origin/main` in on 2026-12-08 (merge commit, 475 commits: the tabbed Home, Inkdex,
 Noto Sans as the one UI face, Settings regrouped). After the next merge, check that Settings > Apps &
 features still lists both Vạn Quyển switches (main builds that list by hand) and that the

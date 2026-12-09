@@ -155,8 +155,10 @@ The **Beasts** page (*Linh thú*, spirit beasts) is where your beasts live.
 The **Treasury** (*Bảo khố*) holds what you gather and make.
 
 - **Herbs.** Reading finds herbs now and then, of the book's element.
-- **Alchemy.** Turn herbs (and sometimes beast cores) into pills. Most attempts succeed; a
-  failure loses half the herbs. The five pills:
+- **Alchemy.** Turn herbs (and sometimes beast cores) into pills. The **furnace** sets how
+  often a pill comes out: the Iron Furnace you start with succeeds 60% of the time, the Bronze
+  Furnace 75% and the Violet-Gold Furnace 85% (both from the Market). A failure loses half
+  the herbs. The five pills:
   - **Qi Gathering Pill**: a burst of qi, a few a day.
   - **Beast Pill**: a beast of its element gains a level.
   - **Meridian Guard Pill**: today earns the full rate even past two hours.
@@ -172,7 +174,9 @@ The **Treasury** (*Bảo khố*) holds what you gather and make.
 ## The Market
 
 The last row of the Treasury is the **Market** (*Phường thị*). Spend the **spirit stones**
-you win in battles on beast cores or a Common egg. Herbs and qi are never for sale.
+you win in battles on beast cores, a Common egg or a better alchemy furnace: the Bronze
+Furnace (150 stones, from Foundation Building) and the Violet-Gold Furnace (400, from Core
+Formation). A new furnace replaces the old one. Herbs and qi are never for sale.
 
 ## Secret realms
 
