@@ -10,6 +10,19 @@ is in git history (before 2026-10-08).
 - v2.5.6 (2026-12-09): Plus sleep screen cleared to white before its picture (`epdiyLcdWhiteFirstNext`, +1 s before
   standby / power-off; PLAN 117) and the battery page's "Capacity learning" row (OperationStatus VDQ/EDV2/CFGUPDATE,
   read-only; PLAN 118: learning needs >= 3C/32 ~176 mA at EDV2). Neither tried on a unit yet.
+- Handoff (end of 2026-12-09 session): main = v2.5.6, pushed, nothing local. The owner's Plus still ran 105135480
+  (v2.5.3) at the end; they may update to v2.5.6 over Wi-Fi. Waiting on the owner: overnight standby check (PLAN 110),
+  sleep screen ghost (117), one learning cycle full -> below 7% with a heavy load at the end (118), battery history
+  after a day (116), "Immediately" power-off (v2.5.4). Battery facts gathered this session (vendor's 1,870.7 mAh,
+  Tenor's gauge writes, TI learning rules, the owner's gauge at 1871/1871 on TI defaults otherwise): metalio-e-ink4-plus.md
+  "Battery history, capacity learning and where 1,871 mAh comes from". Owner's open option, not chosen: show percent
+  from the vendor's voltage curve (as the vendor firmware) if the gauge never learns; writing the gauge stays the
+  owner's call (never done here). Tools of this session: Tenor clone `~/tenor-reader`, inkdesk `~/inkdesk-metalio`, the
+  vendor repo through `gh search code --repo CloudZao/Metalio-E-INK4-Plus` / `gh api .../contents/<path>`; PDF text with
+  `pip install --target <scratch> pypdf` (no pdftotext/poppler on this machine); release watch = `gh run watch` on the
+  Release run of the tag, then `gh release upload <tag>` of `xteink-pokemon-sd-card-assets.zip` and
+  `xteink-pokemon-voices.zip(.sha256)` (copies were in the session scratchpad; otherwise download
+  them from the previous release, docs/release-checklist.md).
 
 - v2.5.5 (2026-12-08): PLAN 116 battery history on the Plus (`src/platform/PlusBatteryHistory`
   writes `/.crosspoint/battery-history.csv` at boot / every 5 min awake / before sleep; `lib/PlusBattery/BatteryHistory.h`

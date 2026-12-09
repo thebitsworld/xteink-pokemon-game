@@ -973,6 +973,45 @@ DesignCapacity, "holds N of M mAh"), charge cycles, time to full or time left wh
   at 100%; whether VBUS_STAT reads 0 with a cable in outside USB Drive on the owner's unit; the bolt in the reader's
   status bar on a cable.
 
+### Battery history, capacity learning and where 1,871 mAh comes from (2026-12-08/09, v2.5.5 / v2.5.6)
+
+- Correction to the 2026-12-05 note above: on 2026-12-08 the owner's page read 100%, 1871 mAh left, health
+  "1871 of 1871 mAh" - DesignCapacity is 1871, not ~1835 (1835 was a RemainingCapacity).
+- Where 1,871 comes from. The vendor (CloudZao/Metalio-E-INK4-Plus `docs/battery-soc-and-charge.md`,
+  `main/boards/metalio-e-ink4-plus/config.h` `BOARD_BATTERY_DISCHARGE_MV`) measured the 424860-2000 cell at ~1 A down
+  to 3.3 V: 1,870.7 mAh came out, and its voltage -> percent table is normalised to that. The vendor firmware never
+  writes the gauge and never reads its SoC ("未标定易失真": uncalibrated, distorts). Tenor (thebitsworld/reader, WSL
+  clone `~/tenor-reader` at c23923024) has a one-time loader under `FREEINK_PLUS_GAUGE_DC` (its N504, a founder
+  exception of 26/11; `lib/hal/Bq27220Capacity.cpp`, test `test/gauge_plus_nap`): it writes Design Capacity 1871 only
+  when the gauge holds TI's 3,000 default, and Learned FCC 1871 only when FCC is more than 25% above it, then exits
+  CONFIG UPDATE and seals. The owner ran Tenor once, so the gauge's 1871/1871 most likely came from that loader -
+  meaning the rest of its data memory (EDVs, profile) is still TI's default. The BQ27220 keeps data memory in RAM:
+  a cell disconnect would bring the 3,000 defaults back. This firmware still never writes the gauge.
+- Capacity learning (TI SLUUBD4A 1.1.3, 2.27; the TRM PDF text was extracted with pypdf - WebFetch returns raw PDF
+  bytes): FCC is relearned after a qualified discharge from RM >= FCC - Near Full (200 mAh default) down to EDV2
+  (Battery Low % 7% default; EDV_CMP on in the default Gauging Configuration 0x102A, Fixed EDV2 3,501 mV) with no
+  charge of 10 mAh, at most 256 mAh of estimated self-discharge, temperature above Learning Low Temp, and a current of
+  at least 3C/32 when EDV2 is reached (C = DesignCapacity: ~176 mA here, more than reading draws - turn the frontlight
+  up and Wi-Fi on near 10%). One update moves FCC at most -256 / +512 mAh. OperationStatus 0x3A (a standard command,
+  answers sealed): bit 3 EDV2, bit 4 VDQ (this discharge qualifies so far), bit 10 CFGUPDATE. The battery page's
+  "Capacity learning" row (`plus_battery::learningState`, host-tested) shows them; never tried on a unit yet.
+- Battery history (`src/platform/PlusBatteryHistory`, `lib/PlusBattery/BatteryHistory.h`, host test
+  BatteryHistoryTest): `/.crosspoint/battery-history.csv` lines `t,soc,mah,ev,charging` (ev a = awake every 5 min,
+  s = before sleep, w = boot after a standby, b = cold boot; Desk tick boots write none), trimmed past 96 KB to the
+  last 48 KB. Gaps: after a non-sleep sample at most 6 min counts as screen on, the rest standby; s -> w is standby;
+  s -> b is standby up to the "Standby before power off" setting, the rest off (a guess: changing the setting
+  re-labels old gaps). A level rise of 2 or more is charging. "Since last full charge" starts at the end of the last
+  charge that reached 95% (a charge going on now is the cycle's end; top-ups below 95% stay inside the cycle and are
+  not counted as used). The chart spans that cycle, at least 6 h, plus the gauge's TimeToEmpty as a dotted line to 0%.
+  The Plus simulator's gauge stub reads "charging": to see the "since" rows, patch its sample values in
+  `src/platform/PlusBattery.cpp` locally (current negative, `status1` 0, a TimeToEmpty) and put a fake history in
+  the simulator's `fs_/.crosspoint/`. Path in the simulator (403x720 tap space): Settings tab (370,700), System
+  (200,475), Power & battery (200,222), Battery (200,167).
+- Sleep screen ghost (PLAN 117, v2.5.6): the sleep screen's clean pass ran GC16 from the screen before it and left
+  its ghost. `epdiyLcdWhiteFirstNext()` (armed in SleepActivity::onEnter) makes that pass run `epd_clear()` first,
+  as a blind push does, and draw from white; enterDeepSleep waits 1 s more after the sleep screen (the push is
+  synchronous - a margin the owner asked for). Not yet judged on the unit.
+
 ### Web flasher (built 2026-12-04, branch feat/flash-site, merged into main; not yet run against a unit)
 
 - Done: `site/flash.html` (+ `site/js/flash-core.js`, `site/js/flasher.js`), esptool-js 0.7.1 vendored in
