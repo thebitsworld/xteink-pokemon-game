@@ -159,6 +159,9 @@ style of the attached reference image.
 
 ### 5. Tàng Kinh Các · lưu `tang-kinh-cac.webp` (ý 5)
 
+Màn Tàng Kinh Các đã có (đợt 2) nhưng chưa có chỗ đặt ảnh cảnh; mục 4 (Tông môn) cũng vậy. Vẽ được,
+nhưng cần thêm code để hiện.
+
 ```
 detailed grayscale pixel art, modern 16-bit style, monochrome, no color,
 soft diffused light, high contrast subject against a light background, clean 1-2 px dark
@@ -174,7 +177,10 @@ character sprite. Square image, 1024x1024. Match the style of the attached
 reference image.
 ```
 
-### 6. Bí tịch · lưu `vatpham-bi-tich.webp` (ý 5)
+### 6. Bí tịch · lưu `vatpham-bi-tich.webp` (ý 5, **đã có trong game**)
+
+Tông môn đợt 2 đã làm (2026-12-09). **Vẽ được ngay**: danh sách Tàng Kinh Các gọi
+`bi-tich-<hệ>-icon` (tên đã có trong `generate_vanquyen_art.py`); chưa có ảnh thì dùng icon của hệ.
 
 **Tách thành:** `bi-tich-kim`, `-moc`, `-thuy`, `-hoa`, `-tho` (một cuốn mỗi hệ, khớp với điều kiện
 linh căn theo hệ).

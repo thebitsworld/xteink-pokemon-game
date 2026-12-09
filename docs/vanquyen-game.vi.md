@@ -202,7 +202,19 @@ Từ Trúc Cơ, trang **Tông môn** mở ra. Gia nhập **Vạn Quyển Tông**
   cho nhiệm vụ tông môn. Phường thị bán chúng khi đã vào tông môn: Hạ phẩm 30 linh thạch, Trung
   phẩm 120 (từ Nội môn), Thượng phẩm 400 (từ Chân truyền).
 - **Nộp thêm vật phẩm** đổi cống hiến: 2, 8 hoặc 25 tùy phẩm, tối đa 50 mỗi tuần.
-- Chức vị, cống hiến và vật phẩm giữ qua chuyển thế.
+- **Tàng Kinh Các**, một dòng trên trang Tông môn: 15 bí tịch, mỗi hệ ba tầng, đổi bằng cống
+  hiến: tầng 1 giá 150, tầng 2 giá 400 (từ Nội môn), tầng 3 giá 900 (từ Chân truyền). Bí tịch chỉ có
+  tác dụng khi linh căn của hệ (linh khí đọc từ sách hệ đó) đạt 2.000, 8.000 hoặc 20.000 tùy tầng;
+  danh sách ghi còn thiếu bao nhiêu.
+  - Tầng 1 là một chiêu của hệ (uy lực 60) thay chỗ Quyền cước khi đánh. Có nhiều chiêu thì trò
+    chơi chọn hệ yêu thú sợ nhất, không bao giờ chọn hệ bị yêu thú khắc.
+  - Kim: thấy rương qua sương mù cách 2 bước; rương luôn có khoáng thạch.
+  - Mộc: luyện đan thành công thêm 5%, rồi thêm 5% nữa.
+  - Thủy: vết thương lành nhanh gấp rưỡi; thắng trận hồi 10% máu.
+  - Hỏa: hợp kích sẵn sớm một lượt; chiêu Hỏa mạnh thêm 10%.
+  - Thổ: thể lực tối đa thêm 30; một phần tư số bước trong bí cảnh không tốn thể lực.
+- Chức vị, cống hiến, vật phẩm và bí tịch đã học giữ qua chuyển thế; linh căn thì về 0, nên bí tịch
+  tạm nghỉ đến khi linh căn lớn lại.
 
 ## Chiến đấu
 

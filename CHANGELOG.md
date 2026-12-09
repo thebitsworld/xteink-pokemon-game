@@ -9,6 +9,12 @@
   thạch, yêu cốt, linh mộc, in Hạ, Trung and Thượng phẩm) drop from bí cảnh chests, won fights and herb tiles, and
   the Phường thị sells them by rank; extra ones can be donated for up to 50 cống hiến a week. Rank, cống hiến and
   items stay after chuyển thế. Save version 12; older saves load unchanged. The page tabs now size to their labels.
+- **Vạn Quyển: the Tàng Kinh Các.** The Tông môn page opens the sect's library: 15 bí tịch, three tầng for each
+  element, learned with cống hiến (150, 400, 900; tầng 2 from nội môn, tầng 3 from chân truyền). A bí tịch works
+  while the element's linh căn reaches its tầng's level (2,000, 8,000, 20,000), so after chuyển thế it rests until
+  the root grows back. Tầng 1 is a move of its element that takes Quyền cước's place in fights, picked against the
+  yêu thú; tầng 2 and 3 help a system: chests seen through the fog and always holding a khoáng thạch (Kim), pills
+  (Mộc), healing (Thủy), hợp kích and Hỏa moves (Hỏa), thể lực and bí cảnh steps (Thổ). Save version 13.
 
 ### Fixed
 

@@ -8,8 +8,8 @@ nav_order: 35
 
 Đề xuất chi tiết cho ý 5 trong [vanquyen-ideas.md](vanquyen-ideas.md) (Tông môn, Tàng Kinh Các, nhiệm
 vụ và vật phẩm nhiệm vụ). **Chủ sở hữu duyệt 2026-12-09** với cả ba phương án đề xuất ở mục 8 (một
-tông môn; giữ qua chuyển thế; nộp thêm tối đa 50 cống hiến mỗi tuần). **Đợt 1 đã làm** (mục 9); đợt 2
-và 3 chưa làm.
+tông môn; giữ qua chuyển thế; nộp thêm tối đa 50 cống hiến mỗi tuần). **Đợt 1 và 2 đã làm** (mục 9 và
+10); đợt 3 chưa làm.
 
 ## 1. Số đo kinh tế hiện tại
 
@@ -191,3 +191,34 @@ rơi):
   tuần nhỏ so với nhiệm vụ.
 - Người mô phỏng mua lò đan chậm hơn một cảnh giới vì tiền đi vào nhiệm vụ trước; người chơi thật tự
   chọn.
+
+## 10. Đợt 2 đã làm (2026-12-09)
+
+- Code: `VanQuyenSect` (bảng bí tịch, `learnBiTich`, `biTichActive`), hiệu ứng móc vào `loadMoves` và
+  `playTurn` (chiêu, hợp kích, Hỏa), `finishBattle` (Thủy 3), `heal` (Thủy 2), `pillSuccessPercent`
+  (Mộc), `theLucMax` (Thổ 2), `stepBiCanh` (Thổ 3), `tileVisible` và `openChest` (Kim). Save v13 (+2
+  byte). Danh sách Tàng Kinh Các dưới trang Tông môn.
+- **Chủ sở hữu chọn (2026-12-09):** chiêu tầng 1 **thay chỗ Quyền cước** (vẫn 5 dòng chiêu), tự chọn
+  hệ khắc yêu thú, nếu không thì hệ có linh căn mạnh nhất.
+- Khác đề xuất:
+  - Uy lực chiêu bí tịch là **60** (đề xuất 80), vì khi khắc hệ nó gây gấp đôi (120). Đo trung bình
+    40 lần chạy, uy lực 60 hay 80 gần như không đổi thu nhập.
+  - Chiêu bí tịch không thay Quyền cước khi hệ của nó bị yêu thú khắc (nó sẽ yếu hơn Quyền cước).
+  - Kim tầng 2: rương hiện qua sương mù trong vòng 2 bước từ chỗ đứng (ô cạnh chỗ đã đi vốn đã hiện).
+  - Kim tầng 3: rương không rơi vật phẩm nào thì cho một khoáng thạch Hạ phẩm (thay vì "thêm một").
+  - Không bắt học theo thứ tự tầng.
+
+**Đo** (`VanQuyenPace --economy`, trung bình 40 lần chạy `VQ_SEED=1..40`; người chơi học bí tịch ngay
+khi đủ cống hiến, tầng thấp trước, hệ có linh căn mạnh nhất trước):
+
+| Đọc mỗi ngày | Thu/ngày, chưa có bí tịch | Thu/ngày, có bí tịch | Dư cuối kiếp, chưa có | Dư cuối kiếp, có |
+|---|---|---|---|---|
+| 30 phút (166 ngày) | 115 | 159 (+38%) | 5.100 | 11.500 |
+| 60 phút (86 ngày) | 103 | 113 (+10%) | 3.000 | 3.700 |
+| 120 phút (47 ngày) | 78 | 82 (+5%) | 1.600 | 1.700 |
+
+- Kiếp 1, người đọc 30 phút học được khoảng 11 bí tịch, 60 phút khoảng 7-8, 120 phút khoảng 5.
+- Bí tịch làm người chơi mạnh hơn nên thu nhập tăng, nhiều nhất với người có kiếp dài (hồi thương,
+  thể lực, rương cộng dồn). Từng hiệu ứng riêng lẻ đổi ít; mức tăng đến từ cộng dồn.
+- Tông môn vẫn hút khoảng 55-65% thu nhập; người đọc 30 phút dư nhiều hơn trước. Nếu cần chỗ tiêu
+  thêm, xem câu hỏi 3 (mục 8) hoặc các ý sau.

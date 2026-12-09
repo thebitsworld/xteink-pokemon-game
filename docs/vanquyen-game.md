@@ -220,7 +220,20 @@ there.
   Soul). They only serve the sect's quests. The Market sells them once you are in the sect:
   Low grade 30 stones, Middle 120 (from Inner disciple), High 400 (from True disciple).
 - **Donate items** for contribution: 2, 8 or 25 by grade, up to 50 a week.
-- Rank, contribution and items stay after reincarnation.
+- **The Scripture Pavilion** (*Tàng Kinh Các*), a row on the Sect page: 15 secret manuals (*bí
+  tịch*), three tiers for each element, learned with contribution: tier 1 for 150, tier 2 for 400
+  (from Inner disciple), tier 3 for 900 (from True disciple). A manual works only while your
+  spirit root of its element (the qi you read in books of that element) reaches 2,000, 8,000 or
+  20,000 by tier; the list shows what it still needs.
+  - Tier 1 is a move of its element (power 60) that takes Bare Hands' place in fights. With
+    several, the game picks the one the beast fears most, never one the beast overcomes.
+  - Metal: chests show through the fog two steps away; a chest always holds spirit ore.
+  - Wood: pills succeed 5% more, and 5% more again.
+  - Water: wounds heal half again as fast; a won fight heals 10%.
+  - Fire: the combo comes one turn sooner; Fire moves hit 10% harder.
+  - Earth: 30 more stamina; a quarter of the steps in a realm cost none.
+- Rank, contribution, items and the manuals learned stay after reincarnation; the roots start
+  over, so a manual rests until its root grows back.
 
 ## Battles
 

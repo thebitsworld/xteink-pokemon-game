@@ -553,9 +553,22 @@ The proposal, the owner's decisions and the measurements are in
   Up to 99 of each. The Phường thị sells them at 30/120/400 linh thạch, each grade from the rank
   1/2/3.
 - **Nộp thêm:** an extra item gives 2/8/25 cống hiến by grade, at most 50 a week.
-- **Chuyển thế** keeps rank, cống hiến, items and the board.
-- **Save v12** (1,416 B, reads v1-v11).
-- **Not yet:** the Tàng Kinh Các and bí tịch (phase 2), the linh căn rule for công pháp (phase 3).
+- **Chuyển thế** keeps rank, cống hiến, items, the board and the bí tịch learned.
+- **Save v12** (1,416 B, reads v1-v11); **v13** (1,418 B) adds the bí tịch learned, a 15-bit set.
+- **Tàng Kinh Các (phase 2):** 15 bí tịch, element × tầng 1-3, in a list under the Tông môn page. Cost
+  150/400/900 cống hiến (spent from congHien; congHienTotal, the ranks' count, stays), rank 1/2/3. A bí
+  tịch works while rootLinhKhi of its element is at least 2,000/8,000/20,000 (`biTichActive`).
+  - Tầng 1: the move list's last slot (Quyền cước) becomes the bí tịch move (power 60, the element),
+    choosing among the working tầng-1 elements the best ngũ hành against the enemy, ties to the
+    strongest root, and only one the enemy does not overcome. Names: Canh Kim Kiếm Quyết, Thanh Mộc
+    Chưởng, Huyền Thủy Chỉ, Liệt Hỏa Đao, Hậu Thổ Quyền.
+  - Kim 2 Tầm Kim Thuật: chests within 2 steps of the cultivator show; Kim 3 Kim Thạch Lục: a chest
+    that dropped no quest item gives a Hạ phẩm khoáng thạch.
+  - Mộc 2 Bách Thảo Kinh, Mộc 3 Đan Đỉnh Chân Giải: +5% pill success each (cap 95%).
+  - Thủy 2 Hồi Xuân Quyết: heal ×1.5; Thủy 3 Thủy Nguyệt Kinh: −10 wound after a won fight.
+  - Hỏa 2 Song Diễm Quyết: hợp kích rest 2 turns instead of 3; Hỏa 3 Phần Thiên Quyết: Hỏa moves ×1.1.
+  - Thổ 2 Bàn Thạch Công: thể lực max +30; Thổ 3 Súc Địa Thuật: a step is free 25% of the time.
+- **Not yet:** the linh căn rule for công pháp (phase 3).
 
 ## The card on Hôm nay
 
