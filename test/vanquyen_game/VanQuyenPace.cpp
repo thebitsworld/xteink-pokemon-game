@@ -10,6 +10,7 @@
 #include <VanQuyenBattle.h>
 #include <VanQuyenBiCanh.h>
 #include <VanQuyenGame.h>
+#include <VanQuyenSect.h>
 
 #include <cstdio>
 #include <string>
@@ -396,7 +397,38 @@ struct RealmMoney {
   uint32_t held = 0;  // at the end of the realm
   uint32_t yeuVuong = 0, chests = 0, fights = 0;
   uint32_t steps = 0, restDays = 0, noTheLuc = 0, hurt = 0;
+  uint32_t sectSpent = 0, congHien = 0;  // tông môn: linh thạch on quest items, cống hiến earned
 };
+
+// The tông môn as a player who finishes the board: the Collect quest bought
+// when the drops fall short, the drops donated, and with `donor` linh thạch
+// above a reserve turned into Hạ phẩm items to donate up to the weekly limit.
+constexpr uint32_t DONOR_RESERVE = 500;
+void tendSect(State& s, const uint32_t day, const bool donor, RealmMoney& m) {
+  if (canJoinSect(s)) {
+    joinSect(s);
+    refreshQuests(s, day);
+  }
+  if (!inSect(s)) return;
+  const uint32_t before = s.linhThach;
+  const uint32_t earned = s.congHienTotal;
+  Quest& q = s.quests[2];
+  if (q.kind == static_cast<uint8_t>(QuestKind::Collect) && !questDone(q)) {
+    while (questItemCount(s, q.arg) < q.target && buyQuestItem(s, q.arg)) {
+    }
+    submitQuest(s, 2);
+  }
+  for (uint8_t item = 0; item < QUEST_ITEM_COUNT && donateLeft(s) > 0; ++item) {
+    // Keep what this week's Collect quest still needs.
+    const uint8_t keep = !questDone(q) && q.arg == item ? static_cast<uint8_t>(q.target) : 0;
+    while (questItemCount(s, item) > keep && donateLeft(s) > 0) donateQuestItem(s, item);
+  }
+  while (donor && donateLeft(s) > 0 && s.linhThach >= DONOR_RESERVE + questItemPrice(0) && buyQuestItem(s, 0)) {
+    donateQuestItem(s, 0);
+  }
+  m.sectSpent += before > s.linhThach ? before - s.linhThach : 0;
+  m.congHien += s.congHienTotal - earned;
+}
 
 bool neighbourTile(const uint8_t index, const uint8_t d, uint8_t& out) {
   int r = index / BI_CANH_COLS, c = index % BI_CANH_COLS;
@@ -437,7 +469,7 @@ int nextDirection(const State& s) {
   return -1;
 }
 
-void economyRun(const Profile& p) {
+void economyRun(const Profile& p, const bool donor) {
   State s{};
   Reader reader;
   RealmMoney money[REALM_COUNT] = {};
@@ -512,6 +544,7 @@ void economyRun(const Profile& p) {
       if (out == Outcome::Lost || out == Outcome::Fled) break;  // heal first
     }
     if (biCanhOpen(s) && !resting && s.wound > 30) ++m.hurt;
+    tendSect(s, day, donor, m);
     // A better lò đan.
     for (uint8_t lo = static_cast<uint8_t>(s.loDan + 1); lo < LO_DAN_COUNT; ++lo) {
       if (canBuyLoDan(s, lo)) {
@@ -521,10 +554,10 @@ void economyRun(const Profile& p) {
     }
   }
   if (s.realm == LAST_REALM) money[LAST_REALM].held = s.linhThach;
-  std::printf("%s: linh thạch per day spent in each realm, by source\n\n", p.name);
+  std::printf("%s%s: linh thạch per day spent in each realm, by source\n\n", p.name, donor ? ", donating" : "");
   std::printf("| Realm      | days |");
   for (const char* n : SOURCE_NAMES) std::printf(" %9s |", n);
-  std::printf(" total/day | lò bought | held after | yv | chests | steps | rest d | no tl d | hurt d |\n");
+  std::printf(" total/day | sect/day | ch/week | lò bought | held after | yv | chests | steps | rest d | no tl d | hurt d |\n");
   uint32_t allIn = 0, allDays = 0;
   for (uint8_t r = 0; r < REALM_COUNT; ++r) {
     const RealmMoney& m = money[r];
@@ -537,11 +570,13 @@ void economyRun(const Profile& p) {
     }
     allIn += total;
     allDays += m.days;
-    std::printf(" %9.1f | %9u | %10u | %2u | %6u | %5u | %6u | %7u | %6u |\n", static_cast<double>(total) / m.days,
-                m.spent, m.held, m.yeuVuong, m.chests, m.steps, m.restDays, m.noTheLuc, m.hurt);
+    std::printf(" %9.1f | %8.1f | %7.0f | %9u | %10u | %2u | %6u | %5u | %6u | %7u | %6u |\n",
+                static_cast<double>(total) / m.days, static_cast<double>(m.sectSpent) / m.days,
+                m.congHien * 7.0 / m.days, m.spent, m.held, m.yeuVuong, m.chests, m.steps, m.restDays, m.noTheLuc,
+                m.hurt);
   }
-  std::printf("\nWhole life: %u linh thạch in %u days, %.1f a day; held at the end %u\n\n", allIn, allDays,
-              static_cast<double>(allIn) / allDays, s.linhThach);
+  std::printf("\nWhole life: %u linh thạch in %u days, %.1f a day; held at the end %u; sect rank %u, cống hiến %u\n\n",
+              allIn, allDays, static_cast<double>(allIn) / allDays, s.linhThach, s.sectRank, s.congHienTotal);
 }
 
 }  // namespace
@@ -552,9 +587,11 @@ int main(int argc, char** argv) {
     --argc;
   }
   if (argc > 1 && std::string(argv[1]) == "--economy") {
-    economyRun({"30 min/day", 30, AVERAGE_BOOK_MINUTES, false});
-    economyRun({"60 min/day", 60, AVERAGE_BOOK_MINUTES, false});
-    economyRun({"120 min/day", 120, AVERAGE_BOOK_MINUTES, false});
+    for (const bool donor : {false, true}) {
+      economyRun({"30 min/day", 30, AVERAGE_BOOK_MINUTES, false}, donor);
+      economyRun({"60 min/day", 60, AVERAGE_BOOK_MINUTES, false}, donor);
+      economyRun({"120 min/day", 120, AVERAGE_BOOK_MINUTES, false}, donor);
+    }
     return 0;
   }
   if (argc > 1 && std::string(argv[1]) == "--battle") {

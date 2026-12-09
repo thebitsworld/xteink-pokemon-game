@@ -43,6 +43,11 @@ enum class BeastAction : uint8_t {
   BuyLoDan,  // arg: the lò đan
   EnterBiCanh,
   AbandonBiCanh,
+  JoinSect,
+  SubmitQuest,   // arg: the quest slot
+  DonateItem,    // arg: the quest item
+  BuyQuestItem,  // arg: the quest item
+  ClearSectNews,
 };
 
 // CraftPill's arg: the pill and the element of its herbs.
@@ -98,6 +103,8 @@ class VanQuyenService {
   CraftResult lastCraft() const { return lastCraft_; }
   // The card on Hôm nay; false when the save cannot be read.
   bool homeCard(HomeCard& out);
+  // Tông môn: this week's quest board (and a rank due), saved when it changed.
+  void refreshSect(State& out);
 
   // Seam for tests and the tracker: credit whole verified minutes.
   bool creditMinutes(uint16_t minutes, uint8_t bookProgressPercent);

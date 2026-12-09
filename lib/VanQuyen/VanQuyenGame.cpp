@@ -2,6 +2,8 @@
 
 #include "VanQuyenGame.h"
 
+#include "VanQuyenSect.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -203,6 +205,7 @@ bool breakthrough(State& state) {
   if (!canBreakthrough(state) || tamMaDue(state)) return false;
   ++state.realm;
   state.tamMaDone = 0;
+  promote(state);
   state.trialDays = 0;
   state.lastTrialDay = 0;
   return true;
@@ -344,6 +347,9 @@ uint32_t creditMinutes(State& state, const uint16_t minutes, const Element eleme
   state.linhKhi += gained;
   const auto index = static_cast<uint8_t>(element);
   if (index < ELEMENT_COUNT) state.rootLinhKhi[index] += gained;
+  // Tông môn: this week's board, then the reading quests.
+  refreshQuests(state, dayIndex);
+  noteQuest(state, QuestKind::Read, minutes, index);
 
   rollEggs(state, minutes, events);
   rollHerbs(state, minutes, element, events);
@@ -773,6 +779,7 @@ Attention attention(const State& state) {
   out.eggWaits = bagged && freeSlot;
   out.newPhapBao = state.newPhapBao;
   out.encounters = encounterCount(state);
+  out.sectNews = state.sectRank > 0 && state.sectNews != 0;
   return out;
 }
 
@@ -1019,6 +1026,7 @@ CraftResult craftPill(State& state, const Pill pill, const Element element) {
   if (!made) return CraftResult::Failed;
   state.yeuDan = static_cast<uint16_t>(state.yeuDan - RECIPES[pillIndex(pill)].yeuDan);
   ++pillSlot(state, pill, element);
+  noteQuest(state, QuestKind::Craft);
   return CraftResult::Made;
 }
 
@@ -1416,6 +1424,22 @@ void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]) {
   *p++ = state.daoTam;
   put32(p, state.donNgoDay);
   *p++ = state.tamMaDone;
+  // Version 12.
+  *p++ = state.sectRank;
+  put32(p, state.congHien);
+  put32(p, state.congHienTotal);
+  put32(p, state.questWeek);
+  for (const Quest& q : state.quests) {
+    *p++ = q.kind;
+    *p++ = q.arg;
+    *p++ = q.tier;
+    *p++ = q.flags;
+    put16(p, q.target);
+    put16(p, q.progress);
+  }
+  for (const uint8_t n : state.questItems) *p++ = n;
+  *p++ = state.donatedWeek;
+  *p++ = state.sectNews;
   const uint32_t crc = crc32(0, out, static_cast<size_t>(p - out));
   put32(p, crc);
 }
@@ -1446,6 +1470,8 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
     total = SAVE_V9_BYTES;
   } else if (version == 10 && payload == SAVE_PAYLOAD_V10_BYTES) {
     total = SAVE_V10_BYTES;
+  } else if (version == 11 && payload == SAVE_PAYLOAD_V11_BYTES) {
+    total = SAVE_V11_BYTES;
   } else if (version == SAVE_VERSION && payload == SAVE_PAYLOAD_BYTES) {
     total = SAVE_BYTES;
   } else {
@@ -1561,6 +1587,28 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
     s.tamMaDone = *p++;
   }
   if (s.daoTam > DAO_TAM_MAX || s.tamMaDone > LAST_REALM) return false;
+  if (version >= 12) {
+    s.sectRank = *p++;
+    s.congHien = get32(p);
+    s.congHienTotal = get32(p);
+    s.questWeek = get32(p);
+    for (Quest& q : s.quests) {
+      q.kind = *p++;
+      q.arg = *p++;
+      q.tier = *p++;
+      q.flags = *p++;
+      q.target = get16(p);
+      q.progress = get16(p);
+      if (q.kind > QUEST_KIND_LAST || q.tier >= SECT_RANK_COUNT) return false;
+    }
+    for (uint8_t& n : s.questItems) {
+      n = *p++;
+      if (n > QUEST_ITEM_MAX) return false;
+    }
+    s.donatedWeek = *p++;
+    s.sectNews = *p++;
+    if (s.sectRank >= SECT_RANK_COUNT) return false;
+  }
   if (s.realm > LAST_REALM || s.finishedNext >= FINISHED_RING || s.congPhapNext >= CONG_PHAP_SLOTS || s.bua > MAX_BUA ||
       s.thienLinhCan > ELEMENT_COUNT || s.beastCount > BEAST_MAX || s.hoPhap > s.beastCount) {
     return false;

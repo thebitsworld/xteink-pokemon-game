@@ -5,6 +5,7 @@
 #include <VanQuyenBattle.h>
 #include <VanQuyenBiCanh.h>
 #include <VanQuyenGame.h>
+#include <VanQuyenSect.h>
 
 #include <string>
 #include <vector>
@@ -64,8 +65,10 @@ class VanQuyenActivity final : public Activity {
                    MappedInputManager::Label previous, MappedInputManager::Label next);
   bool released(MappedInputManager::Button button) const;
   bool screenTapped(int& x, int& y) const;
-  enum class Page : uint8_t { Cave, Details, Beasts, Items, BiCanh };
-  static constexpr int PAGE_MAX = 5;
+  enum class Page : uint8_t { Cave, Details, Beasts, Items, BiCanh, Sect };
+  static constexpr int PAGE_MAX = 6;
+  // The pages' widths in a strip or the tabs, by their labels (see the .cpp).
+  void pageEdges(int count, int width, int pad, EpdFontFamily::Style style, int (&edges)[PAGE_MAX + 1]) const;
   // Linh thú's lists: the main one, the egg bag, and the actions on one egg
   // grade, incubator or beast. Bảo khố's: the main one, the recipes, the herbs
   // for one recipe, one pill, the pháp bảo bag, one pháp bảo, one slot.
@@ -84,6 +87,8 @@ class VanQuyenActivity final : public Activity {
     PbSlotMenu,
     Shop,        // Phường thị
     BiCanhMain,  // Bí cảnh: the maps, or the one being explored
+    SectMain,    // Tông môn: joining, then the week's quests
+    SectDonate,  // nộp thêm: the quest items held, one for cống hiến
   };
   enum class RowKind : uint8_t { Info, Incubator, Bag, Beast, EggGrade, Action, Open, Explore };
   struct Row {
@@ -115,7 +120,8 @@ class VanQuyenActivity final : public Activity {
   bool parentView(BeastView& out) const;
   int drawItemsInfo(int x, int y, int width);
   bool listPage() const {
-    return (page_ == Page::Beasts || page_ == Page::Items || page_ == Page::BiCanh) && message_.empty() && !error_;
+    return (page_ == Page::Beasts || page_ == Page::Items || page_ == Page::BiCanh || page_ == Page::Sect) &&
+           message_.empty() && !error_;
   }
   // The pages in Left/Right order; returns how many.
   int pageOrder(Page (&pages)[PAGE_MAX]) const;
@@ -181,6 +187,13 @@ class VanQuyenActivity final : public Activity {
   void mapStep(vanquyen::Direction direction);
   void mapLog(const std::string& line);
   void renderMap();
+
+  // Tông môn: its rows (joining, the quests, nộp thêm) and the card over them.
+  void buildSectRows();
+  int drawSectInfo(int x, int y, int width);
+  // "Yêu cốt Trung phẩm".
+  std::string questItemName(uint8_t item) const;
+  std::string questTitle(const vanquyen::Quest& quest) const;
 
   vanquyen::State state_{};
   bool fresh_ = false;

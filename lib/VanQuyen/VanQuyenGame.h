@@ -230,6 +230,30 @@ constexpr uint8_t PHAP_BAO_MAX = 99;  // of one type and grade
 constexpr uint8_t PHAP_BAO_FUSE_COUNT = 3;
 constexpr uint8_t PHAP_BAO_SLOTS = 3;  // 1, 2 from Kết Đan, 3 from Hóa Thần
 
+// Tông môn (VanQuyenSect.h): ranks, the weekly quest board, quest items.
+constexpr uint8_t SECT_RANK_COUNT = 5;  // 0 = not joined, 1 ngoại môn .. 4 trưởng lão
+constexpr uint8_t QUEST_SLOTS = 3;
+constexpr uint8_t QUEST_ITEM_KINDS = 3;   // khoáng thạch, yêu cốt, linh mộc
+constexpr uint8_t QUEST_ITEM_GRADES = 3;  // Hạ, Trung, Thượng phẩm
+constexpr uint8_t QUEST_ITEM_COUNT = QUEST_ITEM_KINDS * QUEST_ITEM_GRADES;
+constexpr uint8_t QUEST_ITEM_MAX = 99;
+enum class QuestKind : uint8_t { None = 0, Read, Win, Craft, Chest, YeuVuong, Collect };
+constexpr uint8_t QUEST_KIND_LAST = static_cast<uint8_t>(QuestKind::Collect);
+constexpr uint8_t QUEST_DONE = 0x01;  // Quest::flags: finished, cống hiến paid
+// sectNews: what the Tông môn page has not shown yet.
+constexpr uint8_t SECT_NEWS_BOARD = 0x01;  // a new board
+constexpr uint8_t SECT_NEWS_DONE = 0x02;   // a quest finished
+constexpr uint8_t SECT_NEWS_RANK = 0x04;   // a new rank
+
+struct Quest {
+  uint8_t kind = 0;     // QuestKind
+  uint8_t arg = 0;      // Read: element; Collect: quest item
+  uint8_t tier = 0;     // the rank the board was made for
+  uint8_t flags = 0;    // QUEST_DONE
+  uint16_t target = 0;  // minutes, wins, pills, chests, yêu vương or items
+  uint16_t progress = 0;
+};
+
 struct Beast {
   uint8_t species = 0;  // = element for now
   uint8_t grade = 0;    // Grade
@@ -310,6 +334,15 @@ struct State {
   uint8_t daoTam = DAO_TAM_START;
   uint32_t donNgoDay = 0;
   uint8_t tamMaDone = 0;  // realm the tâm ma was beaten for; 0 = none
+  // Save v12: tông môn.
+  uint8_t sectRank = 0;
+  uint32_t congHien = 0;       // to spend in the Tàng Kinh Các
+  uint32_t congHienTotal = 0;  // ever earned: the ranks
+  uint32_t questWeek = 0;      // week of the board (weekOf); 0 = none yet
+  Quest quests[QUEST_SLOTS] = {};
+  uint8_t questItems[QUEST_ITEM_COUNT] = {};
+  uint8_t donatedWeek = 0;  // cống hiến from nộp thêm on this board's week
+  uint8_t sectNews = 0;     // SECT_NEWS_*
 };
 
 // What a credit did besides adding linh khí, for the screens to tell.
@@ -467,7 +500,10 @@ struct Attention {
   uint8_t newPhapBao = 0;  // pháp bảo forged since the game was last opened
   uint8_t encounters = 0;  // yêu thú waiting for a fight
   bool coDuyen = false;    // a cơ duyên waits to be opened
-  bool any() const { return hatched > 0 || newEggs > 0 || eggWaits || newPhapBao > 0 || encounters > 0 || coDuyen; }
+  bool sectNews = false;   // tông môn: a new board, a quest done or a new rank not seen yet
+  bool any() const {
+    return hatched > 0 || newEggs > 0 || eggWaits || newPhapBao > 0 || encounters > 0 || coDuyen || sectNews;
+  }
 };
 Attention attention(const State& state);
 
@@ -605,8 +641,8 @@ Element elementForHash(uint32_t hash);
 // Versions 1 (phase 1) to 6 are still read; 2 appends the reading rhythm, 3
 // the minutes read in each công pháp's book, 4 chuyển thế, 5 spirit beasts,
 // 6 the new eggs for Hôm nay, 7 đan dược and pháp bảo, 8 combat, 9 bí cảnh,
-// 10 the lò đan, 11 đạo tâm and đốn ngộ.
-constexpr uint16_t SAVE_VERSION = 11;
+// 10 the lò đan, 11 đạo tâm and đốn ngộ, 12 tông môn.
+constexpr uint16_t SAVE_VERSION = 12;
 constexpr size_t SAVE_PAYLOAD_V1_BYTES = 4 + 4 + 4 * ELEMENT_COUNT + 4 * FINISHED_RING + 4 + 2 + 2 + 1 + 1;
 constexpr size_t SAVE_PAYLOAD_V2_BYTES = SAVE_PAYLOAD_V1_BYTES + 4 * 4 + 2 + 4 * 1 + 5 * CONG_PHAP_SLOTS;
 constexpr size_t SAVE_PAYLOAD_V3_BYTES = SAVE_PAYLOAD_V2_BYTES + 2 * CONG_PHAP_SLOTS;
@@ -620,7 +656,10 @@ constexpr size_t SAVE_PAYLOAD_V7_BYTES = SAVE_PAYLOAD_V6_BYTES + 2 + 1 + ELEMENT
 constexpr size_t SAVE_PAYLOAD_V8_BYTES = SAVE_PAYLOAD_V7_BYTES + 1 + BEAST_MAX + 2 * ENCOUNTER_MAX + 2 + 4 + 2;
 constexpr size_t SAVE_PAYLOAD_V9_BYTES = SAVE_PAYLOAD_V8_BYTES + 1 + 1 + 4 + 1 + BI_CANH_VISITED_BYTES + 2 + 1;
 constexpr size_t SAVE_PAYLOAD_V10_BYTES = SAVE_PAYLOAD_V9_BYTES + 1;
-constexpr size_t SAVE_PAYLOAD_BYTES = SAVE_PAYLOAD_V10_BYTES + 1 + 4 + 1;
+constexpr size_t SAVE_PAYLOAD_V11_BYTES = SAVE_PAYLOAD_V10_BYTES + 1 + 4 + 1;
+constexpr size_t QUEST_BYTES = 8;
+constexpr size_t SAVE_PAYLOAD_BYTES =
+    SAVE_PAYLOAD_V11_BYTES + 1 + 4 + 4 + 4 + QUEST_BYTES * QUEST_SLOTS + QUEST_ITEM_COUNT + 1 + 1;
 constexpr size_t SAVE_V1_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V1_BYTES + 4;
 constexpr size_t SAVE_V2_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V2_BYTES + 4;
 constexpr size_t SAVE_V3_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V3_BYTES + 4;
@@ -631,6 +670,7 @@ constexpr size_t SAVE_V7_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V7_BYTES + 4;
 constexpr size_t SAVE_V8_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V8_BYTES + 4;
 constexpr size_t SAVE_V9_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V9_BYTES + 4;
 constexpr size_t SAVE_V10_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V10_BYTES + 4;
+constexpr size_t SAVE_V11_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V11_BYTES + 4;
 constexpr size_t SAVE_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_BYTES + 4;
 void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]);
 bool decodeState(const uint8_t* data, size_t size, State& out);

@@ -6,6 +6,7 @@
 #include <cstdio>
 
 #include "VanQuyenBiCanh.h"
+#include "VanQuyenSect.h"
 
 namespace vanquyen {
 
@@ -377,6 +378,8 @@ bool finishBattle(State& state, const Battle& b, BattleReward& reward) {
       reward.linhThach = winLinhThach(state.realm);
       state.linhThach += reward.linhThach;
       if (state.battlesWon < 0xFFFFU) ++state.battlesWon;
+      noteQuest(state, QuestKind::Win);
+      reward.questItem = rollQuestItem(state, QuestItemKind::YeuCot, WIN_DROP_PERCENT);
       if (b.hasBeast && b.beastIndex < state.beastCount) {
         reward.beastExp = winExp(state.realm);
         reward.beastLevels = giveBeastExp(state.beasts[b.beastIndex], reward.beastExp);
@@ -384,6 +387,7 @@ bool finishBattle(State& state, const Battle& b, BattleReward& reward) {
     } else if (b.outcome == Outcome::Won) {
       // The yêu vương: the beast's exp, the rest in biCanhAfterBattle.
       if (state.battlesWon < 0xFFFFU) ++state.battlesWon;
+      noteQuest(state, QuestKind::Win);
       if (b.hasBeast && b.beastIndex < state.beastCount) {
         reward.beastExp = winExp(state.realm) * 3U;
         reward.beastLevels = giveBeastExp(state.beasts[b.beastIndex], reward.beastExp);

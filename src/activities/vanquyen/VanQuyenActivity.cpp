@@ -246,6 +246,15 @@ std::string pbIcon(const uint8_t item) {
          KINDS[static_cast<uint8_t>(vanquyen::phapBaoKind(item)) % vanquyen::PHAP_BAO_KINDS] + "-icon";
 }
 
+// Tông môn quest items: khoang-thach-1-icon .. linh-moc-3-icon (docs/development/vanquyen-art-todo.md).
+std::string questItemIcon(const uint8_t item) {
+  static constexpr const char* KINDS[vanquyen::QUEST_ITEM_KINDS] = {"khoang-thach", "yeu-cot", "linh-moc"};
+  char name[32];
+  std::snprintf(name, sizeof(name), "%s-%u-icon", KINDS[(item / vanquyen::QUEST_ITEM_GRADES) % vanquyen::QUEST_ITEM_KINDS],
+                static_cast<unsigned>(item % vanquyen::QUEST_ITEM_GRADES) + 1U);
+  return name;
+}
+
 std::string elementIcon(const vanquyen::Element element, const bool small) {
   return std::string("he-") + elementSlug(element) + (small ? "-icon32" : "-icon");
 }
@@ -323,11 +332,32 @@ bool VanQuyenActivity::tabsShown() const {
   return !(listPage() && parentView(parent));
 }
 
+// Splits `width` among the pages by the width of their labels (in `style`, plus `pad`), so short labels leave
+// room for long ones: edges[i]..edges[i + 1] is page i, from 0.
+void VanQuyenActivity::pageEdges(const int count, const int width, const int pad, const EpdFontFamily::Style style,
+                                 int (&edges)[PAGE_MAX + 1]) const {
+  Page pages[PAGE_MAX];
+  pageOrder(pages);
+  int natural[PAGE_MAX];
+  int sum = 0;
+  for (int i = 0; i < count; ++i) {
+    natural[i] = renderer.getTextWidth(SMALL_FONT_ID, pageLabel(pages[i]), style) + pad;
+    sum += natural[i];
+  }
+  edges[0] = 0;
+  int at = 0;
+  for (int i = 0; i < count; ++i) {
+    at += sum <= width ? natural[i] + (width - sum) / count : natural[i] * width / std::max(1, sum);
+    edges[i + 1] = i + 1 == count ? width : at;
+  }
+}
+
 Rect VanQuyenActivity::tabCell(const int index, const int count) const {
   const int w = renderer.getScreenWidth();
   const int h = touchButtonHeight();
-  const int left = index * w / count;
-  return Rect{left, renderer.getScreenHeight() - h, (index + 1) * w / count - left, h};
+  int edges[PAGE_MAX + 1];
+  pageEdges(count, w, 8, EpdFontFamily::REGULAR, edges);  // the label is truncated to the cell less 6
+  return Rect{edges[index], renderer.getScreenHeight() - h, edges[index + 1] - edges[index], h};
 }
 
 void VanQuyenActivity::drawTabs() {
@@ -347,7 +377,9 @@ void VanQuyenActivity::drawTabs() {
     } else if (i > 0 && pages[i - 1] != page_) {
       renderer.drawLine(c.x, c.y + 14, c.x, c.y + c.height - 14, 1, true);
     }
-    const auto style = on ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+    // The page shown in bold when it fits (the cells are sized for regular text).
+    const bool bold = on && renderer.getTextWidth(SMALL_FONT_ID, pageLabel(pages[i]), EpdFontFamily::BOLD) <= c.width - 6;
+    const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     const std::string label = renderer.truncatedText(SMALL_FONT_ID, pageLabel(pages[i]), c.width - 6, style);
     const int lw = renderer.getTextWidth(SMALL_FONT_ID, label.c_str(), style);
     renderer.drawText(SMALL_FONT_ID, c.x + (c.width - lw) / 2, textTop, label.c_str(), !on, style);
@@ -488,9 +520,11 @@ bool VanQuyenActivity::handleAutoOrientation(const uint8_t orientation) {
 int VanQuyenActivity::autoRotateFrom() const { return SETTINGS.vanQuyenOrientation == 0 ? wantedOrientation() : -1; }
 
 void VanQuyenActivity::reload() {
-  const auto status = vanquyen::deviceVanQuyenService().load(state_);
+  auto& service = vanquyen::deviceVanQuyenService();
+  const auto status = service.load(state_);
   error_ = status == vanquyen::LoadStatus::Error;
   fresh_ = status == vanquyen::LoadStatus::Fresh;
+  if (status == vanquyen::LoadStatus::Ok) service.refreshSect(state_);  // this week's quest board
 }
 
 void VanQuyenActivity::loop() {
@@ -1062,9 +1096,11 @@ int VanQuyenActivity::drawPageStrip(const int top) {
   const int gap = 4;
   const int h = stripHeight();
   renderer.fillRect(0, top, renderer.getScreenWidth(), h, false);
+  int edges[PAGE_MAX + 1];
+  pageEdges(count, width + gap, 10 + gap + 2, EpdFontFamily::BOLD, edges);  // truncated to the pill less 10
   for (int i = 0; i < count; ++i) {
-    const int x0 = left + i * (width + gap) / count;
-    const int x1 = left + (i + 1) * (width + gap) / count - gap;
+    const int x0 = left + edges[i];
+    const int x1 = left + edges[i + 1] - gap;
     const bool on = pages[i] == page_;
     const std::string label =
         renderer.truncatedText(SMALL_FONT_ID, pageLabel(pages[i]), x1 - x0 - 10, EpdFontFamily::BOLD);
@@ -1381,6 +1417,7 @@ int VanQuyenActivity::pageOrder(Page (&pages)[PAGE_MAX]) const {
   pages[count++] = Page::Beasts;
   pages[count++] = Page::Items;
   if (!fresh_ && !error_ && vanquyen::biCanhOpen(state_)) pages[count++] = Page::BiCanh;
+  if (!fresh_ && !error_ && (vanquyen::inSect(state_) || vanquyen::canJoinSect(state_))) pages[count++] = Page::Sect;
   return count;
 }
 
@@ -1396,6 +1433,8 @@ const char* VanQuyenActivity::pageLabel(const Page page) const {
       return tr(STR_VQ_PAGE_ITEMS);
     case Page::BiCanh:
       return tr(STR_VQ_PAGE_BI_CANH);
+    case Page::Sect:
+      return tr(STR_VQ_PAGE_SECT);
   }
   return "";
 }
@@ -1421,6 +1460,13 @@ void VanQuyenActivity::setPage(const int index) {
     if (page_ == Page::Beasts) openView(BeastView::Main, 0);
     if (page_ == Page::Items) openView(BeastView::ItemsMain, 0);
     if (page_ == Page::BiCanh) openView(BeastView::BiCanhMain, 0);
+    if (page_ == Page::Sect) {
+      // The news it held is seen now (Hôm nay stops telling it).
+      if (state_.sectNews != 0) {
+        vanquyen::deviceVanQuyenService().beastAction(vanquyen::BeastAction::ClearSectNews, 0, state_);
+      }
+      openView(BeastView::SectMain, 0);
+    }
   }
   requestUpdate();
 }
@@ -1673,6 +1719,10 @@ void VanQuyenActivity::buildRows() {
     case BeastView::BiCanhMain:
       buildBiCanhRows();
       break;
+    case BeastView::SectMain:
+    case BeastView::SectDonate:
+      buildSectRows();
+      break;
     default:
       buildItemRows();
       break;
@@ -1724,8 +1774,33 @@ void VanQuyenActivity::activateRow(const int index) {
             static_cast<unsigned>(row.arg));
     openView(page_ == Page::Items    ? BeastView::ItemsMain
              : page_ == Page::BiCanh ? BeastView::BiCanhMain
+             : page_ == Page::Sect   ? BeastView::SectMain
                                      : BeastView::Main,
              0);
+    return;
+  }
+  if (page_ == Page::Sect) {
+    // Stay in the list and say what happened.
+    char text[160];
+    text[0] = '\0';
+    switch (row.action) {
+      case vanquyen::BeastAction::JoinSect:
+        std::snprintf(text, sizeof(text), "%s", tr(STR_VQ_SECT_JOINED));
+        break;
+      case vanquyen::BeastAction::SubmitQuest:
+        std::snprintf(text, sizeof(text), tr(STR_VQ_QUEST_SUBMITTED),
+                      static_cast<unsigned>(vanquyen::questReward(state_.quests[row.arg % vanquyen::QUEST_SLOTS])));
+        break;
+      case vanquyen::BeastAction::DonateItem:
+        std::snprintf(text, sizeof(text), "%s", tr(STR_VQ_DONATED));
+        break;
+      default:
+        break;
+    }
+    const int keep = selected_;
+    openView(view_, viewArg_);  // selects the first row that does something
+    if (keep < static_cast<int>(rows_.size()) && rows_[keep].kind != RowKind::Info) selected_ = keep;
+    notice_ = text;
     return;
   }
   if (page_ == Page::BiCanh) {
@@ -1761,6 +1836,7 @@ void VanQuyenActivity::activateRow(const int index) {
       case vanquyen::BeastAction::BuyYeuDan:
       case vanquyen::BeastAction::BuyEgg:
       case vanquyen::BeastAction::BuyLoDan:
+      case vanquyen::BeastAction::BuyQuestItem:
         std::snprintf(text, sizeof(text), "%s", tr(STR_VQ_BOUGHT));
         break;
       default:
@@ -1875,6 +1951,12 @@ void VanQuyenActivity::renderBeasts() {
     case BeastView::BiCanhMain:
       std::snprintf(title, sizeof(title), "%s", tr(STR_VQ_PAGE_BI_CANH));
       break;
+    case BeastView::SectMain:
+      std::snprintf(title, sizeof(title), "%s", tr(STR_VQ_PAGE_SECT));
+      break;
+    case BeastView::SectDonate:
+      std::snprintf(title, sizeof(title), "%s", tr(STR_VQ_DONATE));
+      break;
   }
   drawHeader(title);
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
@@ -1983,6 +2065,7 @@ void VanQuyenActivity::renderBeasts() {
   }
   if (page_ == Page::Items) y += drawItemsInfo(x, y, width);
   if (page_ == Page::BiCanh) y += drawBiCanhInfo(x, y, width);
+  if (page_ == Page::Sect && view_ == BeastView::SectMain) y += drawSectInfo(x, y, width);
   if (!notice_.empty()) y += drawLines(SMALL_FONT_ID, x, y, width, notice_.c_str(), 2, true) + 2;
   if (confirmRow_ >= 0) y += drawLines(SMALL_FONT_ID, x, y, width, tr(STR_VQ_CONFIRM_AGAIN), 2, true) + 2;
   (void)small;
@@ -2171,7 +2254,11 @@ bool VanQuyenActivity::parentView(BeastView& out) const {
     case BeastView::Main:
     case BeastView::ItemsMain:
     case BeastView::BiCanhMain:
+    case BeastView::SectMain:
       return false;
+    case BeastView::SectDonate:
+      out = BeastView::SectMain;
+      return true;
     case BeastView::EggMenu:
       out = BeastView::Bag;
       return true;
@@ -2279,6 +2366,19 @@ void VanQuyenActivity::buildItemRows() {
         add(title, buffer, loOk ? RowKind::Action : RowKind::Info, lo, vanquyen::BeastAction::BuyLoDan);
         rows_.back().dim = !loOk;
         rows_.back().icon = "lo-dan-icon";
+      }
+      // Tông môn: the quest items, each grade from the rank that may buy it.
+      for (uint8_t item = 0; vanquyen::inSect(state_) && item < vanquyen::QUEST_ITEM_COUNT; ++item) {
+        const uint8_t grade = item % vanquyen::QUEST_ITEM_GRADES;
+        if (state_.sectRank < vanquyen::QUEST_ITEM_SHOP_RANK[grade]) continue;
+        std::snprintf(title, sizeof(title), tr(STR_VQ_BUY_QUEST_ITEM), questItemName(item).c_str(),
+                      static_cast<unsigned>(vanquyen::questItemPrice(item)));
+        std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_QUEST_ITEM_HELD),
+                      static_cast<unsigned>(vanquyen::questItemCount(state_, item)));
+        const bool ok = vanquyen::canBuyQuestItem(state_, item);
+        add(title, buffer, ok ? RowKind::Action : RowKind::Info, item, vanquyen::BeastAction::BuyQuestItem);
+        rows_.back().dim = !ok;
+        rows_.back().icon = questItemIcon(item);
       }
       break;
     }
@@ -2691,6 +2791,10 @@ void VanQuyenActivity::endBattle() {
           vqtext::phapBaoName(item, name, sizeof(name));
           n += std::snprintf(text + n, sizeof(text) - n, tr(STR_VQ_BC_BOSS_PB), name,
                              vqtext::phapBaoGradeName(vanquyen::phapBaoGrade(item)));
+        }
+        if (reward.questItem > 0 && n > 0 && static_cast<size_t>(n) < sizeof(text)) {
+          n += std::snprintf(text + n, sizeof(text) - n, tr(STR_VQ_GOT_QUEST_ITEM),
+                             questItemName(static_cast<uint8_t>(reward.questItem - 1)).c_str());
         }
         if (reward.biCanhDone && n > 0 && static_cast<size_t>(n) < sizeof(text)) {
           std::snprintf(text + n, sizeof(text) - n, "%s", tr(STR_VQ_BC_DONE));
@@ -3128,6 +3232,143 @@ int VanQuyenActivity::drawBiCanhInfo(const int x, const int top, const int width
   return y - top;
 }
 
+std::string VanQuyenActivity::questItemName(const uint8_t item) const {
+  static constexpr StrId KINDS[vanquyen::QUEST_ITEM_KINDS] = {StrId::STR_VQ_QI_KHOANG_THACH, StrId::STR_VQ_QI_YEU_COT,
+                                                              StrId::STR_VQ_QI_LINH_MOC};
+  char name[64];
+  std::snprintf(name, sizeof(name), "%s %s", I18N.get(KINDS[(item / vanquyen::QUEST_ITEM_GRADES) % vanquyen::QUEST_ITEM_KINDS]),
+                vqtext::phapBaoGradeName(item % vanquyen::QUEST_ITEM_GRADES));
+  return name;
+}
+
+std::string VanQuyenActivity::questTitle(const vanquyen::Quest& q) const {
+  char text[128];
+  text[0] = '\0';
+  switch (static_cast<vanquyen::QuestKind>(q.kind)) {
+    case vanquyen::QuestKind::Read:
+      std::snprintf(text, sizeof(text), tr(STR_VQ_QUEST_READ), static_cast<unsigned>(q.target),
+                    vqtext::elementName(static_cast<vanquyen::Element>(q.arg % vanquyen::ELEMENT_COUNT)));
+      break;
+    case vanquyen::QuestKind::Win:
+      std::snprintf(text, sizeof(text), tr(STR_VQ_QUEST_WIN), static_cast<unsigned>(q.target));
+      break;
+    case vanquyen::QuestKind::Craft:
+      std::snprintf(text, sizeof(text), tr(STR_VQ_QUEST_CRAFT), static_cast<unsigned>(q.target));
+      break;
+    case vanquyen::QuestKind::Chest:
+      std::snprintf(text, sizeof(text), tr(STR_VQ_QUEST_CHEST), static_cast<unsigned>(q.target));
+      break;
+    case vanquyen::QuestKind::YeuVuong:
+      std::snprintf(text, sizeof(text), "%s", tr(STR_VQ_QUEST_YEU_VUONG));
+      break;
+    case vanquyen::QuestKind::Collect:
+      std::snprintf(text, sizeof(text), tr(STR_VQ_QUEST_COLLECT), static_cast<unsigned>(q.target),
+                    questItemName(q.arg).c_str());
+      break;
+    case vanquyen::QuestKind::None:
+      break;
+  }
+  return text;
+}
+
+void VanQuyenActivity::buildSectRows() {
+  char subtitle[160];
+  const auto add = [this](const std::string& t, const std::string& s, const RowKind kind, const uint8_t arg,
+                          const vanquyen::BeastAction action = vanquyen::BeastAction::ClearNew) {
+    Row row;
+    row.title = t;
+    row.subtitle = s;
+    row.kind = kind;
+    row.arg = arg;
+    row.action = action;
+    rows_.push_back(std::move(row));
+  };
+  if (view_ == BeastView::SectDonate) {
+    for (uint8_t item = 0; item < vanquyen::QUEST_ITEM_COUNT; ++item) {
+      const uint8_t held = vanquyen::questItemCount(state_, item);
+      if (held == 0) continue;
+      std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_DONATE_ROW), static_cast<unsigned>(held),
+                    static_cast<unsigned>(vanquyen::DONATE_CONG_HIEN[item % vanquyen::QUEST_ITEM_GRADES]));
+      const bool ok = vanquyen::donateLeft(state_) > 0;
+      add(questItemName(item), subtitle, ok ? RowKind::Action : RowKind::Info, item, vanquyen::BeastAction::DonateItem);
+      rows_.back().dim = !ok;
+      rows_.back().icon = questItemIcon(item);
+    }
+    if (rows_.empty()) add(tr(STR_VQ_DONATE_NONE), "", RowKind::Info, 0);
+    return;
+  }
+  if (!vanquyen::inSect(state_)) {
+    add(tr(STR_VQ_SECT_JOIN), tr(STR_VQ_SECT_JOIN_SUB), RowKind::Action, 0, vanquyen::BeastAction::JoinSect);
+    return;
+  }
+  for (uint8_t i = 0; i < vanquyen::QUEST_SLOTS; ++i) {
+    const vanquyen::Quest& q = state_.quests[i];
+    if (q.kind == 0) continue;
+    const bool collect = q.kind == static_cast<uint8_t>(vanquyen::QuestKind::Collect);
+    const bool done = vanquyen::questDone(q);
+    const unsigned reward = vanquyen::questReward(q);
+    const unsigned have = collect ? std::min<unsigned>(vanquyen::questItemCount(state_, q.arg), q.target) : q.progress;
+    if (done) {
+      std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_QUEST_DONE), reward);
+    } else {
+      std::snprintf(subtitle, sizeof(subtitle), collect ? tr(STR_VQ_QUEST_HELD) : tr(STR_VQ_QUEST_SUB), have,
+                    static_cast<unsigned>(q.target), reward);
+    }
+    const bool canSubmit = collect && !done && vanquyen::questItemCount(state_, q.arg) >= q.target;
+    add(questTitle(q), subtitle, canSubmit ? RowKind::Action : RowKind::Info, i, vanquyen::BeastAction::SubmitQuest);
+    rows_.back().dim = done;
+    if (!done) {
+      rows_.back().barValue = static_cast<uint16_t>(have);
+      rows_.back().barTotal = q.target;
+    }
+    if (collect) rows_.back().icon = questItemIcon(q.arg);
+  }
+  std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_DONATE_SUB), static_cast<unsigned>(vanquyen::donateLeft(state_)));
+  add(tr(STR_VQ_DONATE), subtitle, RowKind::Open, 0);
+  rows_.back().target = BeastView::SectDonate;
+}
+
+int VanQuyenActivity::drawSectInfo(const int x, const int top, const int width) {
+  static constexpr StrId RANKS[vanquyen::SECT_RANK_COUNT] = {StrId::STR_VQ_SECT_NAME, StrId::STR_VQ_SECT_RANK_1,
+                                                             StrId::STR_VQ_SECT_RANK_2, StrId::STR_VQ_SECT_RANK_3,
+                                                             StrId::STR_VQ_SECT_RANK_4};
+  char line[160];
+  int y = top;
+  if (!vanquyen::inSect(state_)) {
+    y += drawLines(SMALL_FONT_ID, x, y, width, tr(STR_VQ_SECT_ABOUT), 4) + 4;
+    return y - top;
+  }
+  const int small = renderer.getLineHeight(SMALL_FONT_ID);
+  // The rank and cống hiến in a card, then what the next rank needs.
+  std::snprintf(line, sizeof(line), tr(STR_VQ_SECT_RANK_LINE), I18N.get(RANKS[state_.sectRank % vanquyen::SECT_RANK_COUNT]),
+                static_cast<unsigned long>(state_.congHien));
+  uint8_t realm = 0;
+  uint32_t total = 0;
+  char next[160];
+  if (vanquyen::nextRankNeeds(state_, realm, total)) {
+    std::snprintf(next, sizeof(next), tr(STR_VQ_SECT_NEXT), I18N.get(RANKS[(state_.sectRank + 1) % vanquyen::SECT_RANK_COUNT]),
+                  vqtext::realmName(realm), static_cast<unsigned long>(std::min(state_.congHienTotal, total)),
+                  static_cast<unsigned long>(total));
+  } else {
+    std::snprintf(next, sizeof(next), "%s", tr(STR_VQ_SECT_TOP));
+  }
+  const auto nextLines = renderer.wrappedText(SMALL_FONT_ID, next, width - 20, 2);
+  const int cardH = 8 + small + static_cast<int>(nextLines.size()) * small + (total > 0 ? 4 + 12 : 0) + 10;
+  drawCard(renderer, x, y, width, cardH);
+  int ly = y + 8;
+  renderer.drawText(SMALL_FONT_ID, x + 10, ly, renderer.truncatedText(SMALL_FONT_ID, line, width - 20, EpdFontFamily::BOLD).c_str(),
+                    true, EpdFontFamily::BOLD);
+  ly += small;
+  for (const auto& l : nextLines) {
+    renderer.drawText(SMALL_FONT_ID, x + 10, ly, l.c_str(), true);
+    ly += small;
+  }
+  if (total > 0) drawBar(renderer, x + 10, ly + 4, width - 20, 12, std::min(state_.congHienTotal, total), total);
+  y += cardH + 8;
+  y += drawLines(SMALL_FONT_ID, x, y, width, tr(STR_VQ_SECT_WEEK), 2) + 2;
+  return y - top;
+}
+
 void VanQuyenActivity::mapLog(const std::string& line) {
   if (line.empty()) return;
   ++mapLogCount_;
@@ -3290,6 +3531,11 @@ void VanQuyenActivity::mapStep(const vanquyen::Direction direction) {
                       vqtext::gradeName(static_cast<vanquyen::Grade>(o.egg - 1)));
       } else if (o.healed) {
         std::snprintf(line, sizeof(line), tr(STR_VQ_BC_SPRING), static_cast<unsigned>(vanquyen::SPRING_HEAL_PERCENT));
+      }
+      if (o.questItem > 0 && line[0] != '\0') {
+        const size_t used = std::strlen(line);
+        std::snprintf(line + used, sizeof(line) - used, tr(STR_VQ_GOT_QUEST_ITEM),
+                      questItemName(static_cast<uint8_t>(o.questItem - 1)).c_str());
       }
       break;
   }

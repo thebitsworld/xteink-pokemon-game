@@ -1,6 +1,7 @@
 #include <VanQuyenBattle.h>
 #include <VanQuyenBiCanh.h>
 #include <VanQuyenGame.h>
+#include <VanQuyenSect.h>
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -1826,6 +1827,199 @@ TEST(VanQuyenDaoTam, SaveV11KeepsItAndV10StillLoads) {
   EXPECT_EQ(old.tamMaDone, 0);
 
   s.daoTam = DAO_TAM_MAX + 1;
+  encodeState(s, bytes);
+  EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
+}
+
+// --- Tông môn (save v12) ---
+
+namespace {
+
+State sectMember(uint8_t rank = 1) {
+  State s{};
+  s.realm = 2;
+  s.rng = 12345;
+  s.sectRank = rank;
+  return s;
+}
+}  // namespace
+
+TEST(VanQuyenSect, JoinsFromTrucCo) {
+  State s{};
+  EXPECT_FALSE(canJoinSect(s));
+  EXPECT_FALSE(joinSect(s));
+  s.realm = SECT_JOIN_REALM;
+  ASSERT_TRUE(joinSect(s));
+  EXPECT_EQ(s.sectRank, 1);
+  EXPECT_FALSE(joinSect(s));
+}
+
+TEST(VanQuyenSect, OneBoardAWeek) {
+  State s = sectMember();
+  EXPECT_FALSE(refreshQuests(s, 0));
+  ASSERT_TRUE(refreshQuests(s, MONDAY));
+  EXPECT_NE(s.quests[0].kind, s.quests[1].kind);
+  EXPECT_EQ(s.quests[2].kind, static_cast<uint8_t>(QuestKind::Collect));
+  EXPECT_EQ(s.quests[2].target, QUEST_COLLECT[1]);
+  EXPECT_EQ(s.quests[2].arg % QUEST_ITEM_GRADES, QUEST_COLLECT_GRADE[1]);
+  for (const Quest& q : s.quests) {
+    EXPECT_EQ(q.tier, 1);
+    EXPECT_GT(q.target, 0);
+    EXPECT_NE(q.kind, static_cast<uint8_t>(QuestKind::YeuVuong));  // only from Chân truyền
+  }
+  s.donatedWeek = 20;
+  EXPECT_FALSE(refreshQuests(s, MONDAY + 6));  // Sunday: same week
+  EXPECT_EQ(s.donatedWeek, 20);
+  EXPECT_TRUE(refreshQuests(s, MONDAY + 7));
+  EXPECT_EQ(s.donatedWeek, 0);
+  State outsider{};
+  EXPECT_FALSE(refreshQuests(outsider, MONDAY));
+}
+
+TEST(VanQuyenSect, ReadingQuestCountsItsElementAndPaysOnce) {
+  State s = sectMember();
+  s.questWeek = weekOf(MONDAY);
+  s.quests[0] = Quest{static_cast<uint8_t>(QuestKind::Read), static_cast<uint8_t>(Element::Hoa), 1, 0, 60, 0};
+  creditMinutes(s, 30, Element::Kim, MONDAY);
+  EXPECT_EQ(s.quests[0].progress, 0);
+  creditMinutes(s, 40, Element::Hoa, MONDAY);
+  EXPECT_EQ(s.quests[0].progress, 40);
+  creditMinutes(s, 40, Element::Hoa, MONDAY);
+  EXPECT_EQ(s.quests[0].progress, 60);
+  EXPECT_TRUE(questDone(s.quests[0]));
+  EXPECT_EQ(s.congHien, QUEST_REWARD[1]);
+  creditMinutes(s, 40, Element::Hoa, MONDAY);
+  EXPECT_EQ(s.congHien, QUEST_REWARD[1]);
+  EXPECT_NE(s.sectNews & SECT_NEWS_DONE, 0);
+}
+
+TEST(VanQuyenSect, WinsCraftAndChestsCount) {
+  State s = sectMember();
+  s.quests[0] = Quest{static_cast<uint8_t>(QuestKind::Win), 0, 1, 0, 2, 0};
+  s.quests[1] = Quest{static_cast<uint8_t>(QuestKind::Chest), 0, 1, 0, 3, 0};
+  EXPECT_EQ(noteQuest(s, QuestKind::Win), 0);
+  EXPECT_EQ(noteQuest(s, QuestKind::Win), 1);
+  EXPECT_EQ(noteQuest(s, QuestKind::Chest, 3), 1);
+  EXPECT_EQ(s.congHien, 2u * QUEST_REWARD[1]);
+  State outsider{};
+  outsider.quests[0] = s.quests[0];
+  outsider.quests[0].flags = 0;
+  outsider.quests[0].progress = 0;
+  EXPECT_EQ(noteQuest(outsider, QuestKind::Win, 5), 0);
+}
+
+TEST(VanQuyenSect, CollectQuestTakesTheItems) {
+  State s = sectMember();
+  const uint8_t item = 1 * QUEST_ITEM_GRADES + 0;  // yêu cốt, Hạ phẩm
+  s.quests[2] = Quest{static_cast<uint8_t>(QuestKind::Collect), item, 1, 0, 3, 0};
+  s.questItems[item] = 2;
+  EXPECT_FALSE(submitQuest(s, 2));
+  s.questItems[item] = 4;
+  ASSERT_TRUE(submitQuest(s, 2));
+  EXPECT_EQ(s.questItems[item], 1);
+  EXPECT_EQ(s.congHien, QUEST_COLLECT_REWARD[1]);
+  EXPECT_FALSE(submitQuest(s, 2));
+  EXPECT_FALSE(submitQuest(s, 0));  // not a Collect quest
+}
+
+TEST(VanQuyenSect, RanksNeedRealmAndCongHien) {
+  State s = sectMember();
+  s.realm = 1;
+  addCongHien(s, 400);
+  EXPECT_EQ(s.sectRank, 1);  // Nội môn needs Kết Đan
+  s.realm = 2;
+  EXPECT_EQ(promote(s), 1);
+  EXPECT_EQ(s.sectRank, 2);
+  s.realm = 9;
+  addCongHien(s, 600);  // 1000 in all: Chân truyền
+  EXPECT_EQ(s.sectRank, 3);
+  addCongHien(s, 1500);
+  EXPECT_EQ(s.sectRank, 4);
+  EXPECT_EQ(s.congHien, 2500u);
+  uint8_t realm;
+  uint32_t total;
+  EXPECT_FALSE(nextRankNeeds(s, realm, total));
+}
+
+TEST(VanQuyenSect, ShopSellsGradesByRank) {
+  State s = sectMember();
+  s.linhThach = 1000;
+  EXPECT_TRUE(buyQuestItem(s, 0));
+  EXPECT_EQ(s.linhThach, 1000u - QUEST_ITEM_PRICE[0]);
+  EXPECT_FALSE(canBuyQuestItem(s, 1));  // Trung phẩm from Nội môn
+  s.sectRank = 2;
+  EXPECT_TRUE(buyQuestItem(s, 1));
+  EXPECT_FALSE(canBuyQuestItem(s, 2));
+  s.sectRank = 3;
+  s.linhThach = QUEST_ITEM_PRICE[2] - 1;
+  EXPECT_FALSE(buyQuestItem(s, 2));
+  State outsider{};
+  outsider.linhThach = 1000;
+  EXPECT_FALSE(buyQuestItem(outsider, 0));
+}
+
+TEST(VanQuyenSect, DonationsStopAtTheWeeklyLimit) {
+  State s = sectMember();
+  s.questItems[2] = 5;  // Thượng phẩm: 25 each
+  EXPECT_TRUE(donateQuestItem(s, 2));
+  EXPECT_TRUE(donateQuestItem(s, 2));
+  EXPECT_EQ(s.congHien, 50u);
+  EXPECT_EQ(donateLeft(s), 0);
+  EXPECT_FALSE(donateQuestItem(s, 2));
+  EXPECT_EQ(s.questItems[2], 3);
+  s.donatedWeek = DONATE_WEEK_MAX - 1;
+  s.congHien = 0;
+  EXPECT_TRUE(donateQuestItem(s, 2));  // the last point only
+  EXPECT_EQ(s.congHien, 1u);
+}
+
+TEST(VanQuyenSect, DropsOnlyInTheSectAndTopGradeFromNguyenAnh) {
+  const uint8_t always[QUEST_ITEM_GRADES] = {0, 0, 100};
+  State s{};
+  s.rng = 99;
+  EXPECT_EQ(rollQuestItem(s, QuestItemKind::LinhMoc, always), 0);
+  s = sectMember();
+  EXPECT_EQ(rollQuestItem(s, QuestItemKind::LinhMoc, always), 0);  // Kết Đan: no Thượng phẩm
+  s.realm = QUEST_ITEM_TOP_REALM;
+  const uint8_t item = rollQuestItem(s, QuestItemKind::LinhMoc, always);
+  EXPECT_EQ(item, 1 + 2 * QUEST_ITEM_GRADES + 2);
+  EXPECT_EQ(s.questItems[item - 1], 1);
+}
+
+TEST(VanQuyenSect, SaveV12KeepsItAndV11StillLoads) {
+  State s = sectMember(3);
+  s.congHien = 1234;
+  s.congHienTotal = 5678;
+  s.questWeek = 2923;
+  s.quests[1] = Quest{static_cast<uint8_t>(QuestKind::Chest), 0, 3, QUEST_DONE, 6, 6};
+  s.questItems[8] = 7;
+  s.donatedWeek = 33;
+  s.sectNews = SECT_NEWS_RANK;
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.sectRank, 3);
+  EXPECT_EQ(back.congHien, 1234u);
+  EXPECT_EQ(back.congHienTotal, 5678u);
+  EXPECT_EQ(back.questWeek, 2923u);
+  EXPECT_EQ(back.quests[1].kind, static_cast<uint8_t>(QuestKind::Chest));
+  EXPECT_EQ(back.quests[1].tier, 3);
+  EXPECT_TRUE(questDone(back.quests[1]));
+  EXPECT_EQ(back.quests[1].progress, 6);
+  EXPECT_EQ(back.questItems[8], 7);
+  EXPECT_EQ(back.donatedWeek, 33);
+  EXPECT_EQ(back.sectNews, SECT_NEWS_RANK);
+
+  uint8_t v11[SAVE_V11_BYTES];
+  std::memcpy(v11, bytes, SAVE_V11_BYTES - 4);
+  rewriteVersion(v11, SAVE_V11_BYTES, 11, SAVE_PAYLOAD_V11_BYTES);
+  State old{};
+  ASSERT_TRUE(decodeState(v11, sizeof(v11), old));
+  EXPECT_EQ(old.sectRank, 0);
+  EXPECT_EQ(old.congHien, 0u);
+
+  s.sectRank = SECT_RANK_COUNT;
   encodeState(s, bytes);
   EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
 }

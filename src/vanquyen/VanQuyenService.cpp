@@ -2,6 +2,8 @@
 
 #include "VanQuyenService.h"
 
+#include <VanQuyenSect.h>
+
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Logging.h>
@@ -162,6 +164,17 @@ bool VanQuyenService::homeCard(HomeCard& out) {
   return true;
 }
 
+void VanQuyenService::refreshSect(State& out) {
+  if (!ensureLoaded() || !inSect(state_)) return;
+  std::unique_ptr<State> next = newState(state_);
+  if (!next) return;
+  const bool board = refreshQuests(*next, localDay());
+  const bool rank = promote(*next) > 0;
+  if ((!board && !rank) || !save(*next)) return;
+  state_ = *next;
+  out = state_;
+}
+
 bool VanQuyenService::breakthrough(State& out) {
   if (!ensureLoaded()) return false;
   std::unique_ptr<State> next = newState(state_);
@@ -307,6 +320,23 @@ bool VanQuyenService::beastAction(const BeastAction action, const uint8_t arg, S
       break;
     case BeastAction::AbandonBiCanh:
       ok = abandonBiCanh(s);
+      break;
+    case BeastAction::JoinSect:
+      ok = joinSect(s);
+      if (ok) refreshQuests(s, localDay());
+      break;
+    case BeastAction::SubmitQuest:
+      ok = submitQuest(s, arg);
+      break;
+    case BeastAction::DonateItem:
+      ok = donateQuestItem(s, arg);
+      break;
+    case BeastAction::BuyQuestItem:
+      ok = buyQuestItem(s, arg);
+      break;
+    case BeastAction::ClearSectNews:
+      ok = s.sectNews != 0;
+      s.sectNews = 0;
       break;
   }
   if (!ok || !save(s)) return false;

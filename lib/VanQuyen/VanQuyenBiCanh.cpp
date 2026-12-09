@@ -2,6 +2,8 @@
 
 #include "VanQuyenBiCanh.h"
 
+#include "VanQuyenSect.h"
+
 #include <algorithm>
 
 namespace vanquyen {
@@ -90,6 +92,8 @@ bool neighbour(const uint8_t index, const Direction d, uint8_t& out) {
 }
 
 void openChest(State& state, StepOutcome& out) {
+  noteQuest(state, QuestKind::Chest);
+  out.questItem = rollQuestItem(state, QuestItemKind::KhoangThach, CHEST_DROP_PERCENT);
   const uint32_t pick = gameRandom(state) % 100U;
   if (pick < 60) {
     out.linhThach = 20U + 10U * state.realm;
@@ -194,6 +198,7 @@ StepOutcome stepBiCanh(State& state, const Direction direction) {
       const uint8_t n = static_cast<uint8_t>(std::min<uint32_t>(1U + gameRandom(state) % 2U, HERB_MAX - held));
       held = static_cast<uint8_t>(held + n);
       out.herbs = n;
+      out.questItem = rollQuestItem(state, QuestItemKind::LinhMoc, HERB_TILE_DROP_PERCENT);
       break;
     }
     case Tile::Chest:
@@ -234,6 +239,7 @@ void biCanhAfterBattle(State& state, const Battle& battle, BattleReward& reward)
     reward.phapBao = static_cast<uint8_t>(type * PHAP_BAO_GRADES + YEU_VUONG_PHAP_BAO_GRADE + 1);
   }
   if (state.biCanhWins < 0xFFFFU) ++state.biCanhWins;
+  noteQuest(state, QuestKind::YeuVuong);
   reward.biCanhDone = true;
   abandonBiCanh(state);  // the map is done: the next one is new
 }

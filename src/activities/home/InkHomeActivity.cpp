@@ -834,6 +834,7 @@ void InkHomeActivity::vanQuyenNotice(char* out, const size_t size) const {
   };
   char part[48];
   if (a.coDuyen) add(tr(STR_VQ_CARD_CO_DUYEN));
+  if (a.sectNews) add(tr(STR_VQ_CARD_SECT));
   if (a.hatched > 0) {
     snprintf(part, sizeof(part), tr(STR_VQ_CARD_HATCHED), static_cast<unsigned>(a.hatched));
     add(part);

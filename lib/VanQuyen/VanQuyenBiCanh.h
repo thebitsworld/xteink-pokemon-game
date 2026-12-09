@@ -65,6 +65,7 @@ struct StepOutcome {
   uint8_t phapBao = 0;  // 1 + item
   uint8_t egg = 0;      // 1 + Grade
   bool healed = false;  // Spring
+  uint8_t questItem = 0;  // 1 + quest item (tông môn): khoáng thạch from a chest, linh mộc from herbs
 };
 // One step. Pays the thể lực; Fight and Boss do not move (the fight decides).
 StepOutcome stepBiCanh(State& state, Direction direction);

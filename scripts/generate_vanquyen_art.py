@@ -305,7 +305,9 @@ PHAP_BAO_KINDS = ("kiem", "an", "thuan", "giap", "ngoa", "chau")
 ICONS = (tuple(f"thao-duoc-{e}" for e in ELEMENTS) + tuple(f"dan-{p}" for p in PILLS) +
          tuple(f"phap-bao-{e}-{k}" for e in ELEMENTS for k in PHAP_BAO_KINDS) +
          ("yeu-dan", "linh-thach", "bua-ho-phap", "lo-dan", "phuong-thi") +
-         tuple(f"he-{e}" for e in ELEMENTS) + tuple(f"trung-{g}" for g in GRADES))
+         tuple(f"he-{e}" for e in ELEMENTS) + tuple(f"trung-{g}" for g in GRADES) +
+         # Tông môn quest items (docs/development/vanquyen-art-todo.md, 7): drawn later, skipped while missing.
+         tuple(f"{k}-{g}" for k in ("khoang-thach", "yeu-cot", "linh-moc") for g in (1, 2, 3)))
 ICONS_SMALL = ("lenh-ho-the", "lenh-tro-cong", "lenh-hop-kich", "lenh-thu-phuc") + tuple(f"he-{e}" for e in ELEMENTS)
 SCENES = ("lo-dan", "phuong-thi", "loi-kiep")
 

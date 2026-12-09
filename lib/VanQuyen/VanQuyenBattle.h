@@ -146,6 +146,7 @@ struct BattleReward {
   uint8_t phapBao = 0;        // 1 + item (yêu vương)
   bool biCanhDone = false;    // the yêu vương fell: the map is done
   bool tamMaWon = false;      // the tâm ma is beaten: the lôi kiếp is next
+  uint8_t questItem = 0;      // 1 + quest item dropped (a yêu cốt from a won fight)
 };
 // Writes a finished fight into the state: wounds, the yêu thú leaves the
 // queue, rewards, the contract, the breakthrough or the trial's lost day.

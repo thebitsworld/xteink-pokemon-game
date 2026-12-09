@@ -5,7 +5,9 @@ hatched, herbs, pills, three pháp bảo (one equipped, one new), two yêu thú 
 linh thạch and wounds (VQ_WOUND=<percent> for the cultivator), thể lực (VQ_THE_LUC, default 60),
 no bí cảnh started and a cơ duyên waiting with VQ_CO_DUYEN=1 (small) or 2 (big); VQ_RARE=1 makes
 the beast just hatched a thú quý; VQ_LIVES=<n> sets the chuyển thế count; VQ_LO=<0-2> the lò đan
-(default 1), VQ_DAO_TAM=<0-100> the đạo tâm (default 50), VQ_DON_NGO=1 a đốn ngộ today.
+(default 1), VQ_DAO_TAM=<0-100> the đạo tâm (default 50), VQ_DON_NGO=1 a đốn ngộ today; it is a v12
+save then, and VQ_SECT=<1-4> puts the cultivator in the tông môn at that rank with this week's board
+(a reading quest under way, a won one, a collect quest ready to hand in) and some quest items.
 
 Usage: VQ_LK=<linh khí> VQ_REALM=<0-9> VQ_TRIAL=<trial days> [VQ_BEASTS=1] vanquyen_test_save.py <out> <today-local-day>
 """
@@ -78,6 +80,18 @@ if os.environ.get('VQ_BEASTS') == '1':
     payload += struct.pack("<B", int(os.environ.get("VQ_LO", "1")))
     payload += struct.pack("<BIB", int(os.environ.get("VQ_DAO_TAM", "50")),
                            today if os.environ.get("VQ_DON_NGO") == "1" else 0, 0)
+    # v12: tông môn (VQ_SECT=<rank>, default not joined).
+    version = 12
+    rank = int(os.environ.get("VQ_SECT", "0"))
+    if rank:
+        quests = [(1, 3, rank, 0, 100, 40), (2, 0, rank, 1, 5, 5), (6, 1 * 3 + 1, rank, 0, 3, 0)]
+        items = [2, 0, 0, 0, 3, 0, 1, 0, 0]
+        payload += struct.pack("<BIII", rank, 180, 420, week)
+        for q in quests:
+            payload += struct.pack("<BBBBHH", *q)
+        payload += struct.pack("<9BBB", *items, 10, 1)
+    else:
+        payload += struct.pack("<BIII", 0, 0, 0, 0) + bytes(8 * 3) + bytes(9) + struct.pack("<BB", 0, 0)
 head = b"VQS1" + struct.pack("<HH", version, len(payload))
 body = head + payload
 open(out, "wb").write(body + struct.pack("<I", zlib.crc32(body) & 0xFFFFFFFF))
