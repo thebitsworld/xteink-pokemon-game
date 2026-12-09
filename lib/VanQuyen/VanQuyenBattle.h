@@ -54,13 +54,14 @@ constexpr uint8_t BOSS_PERCENT = 130;  // of the next realm's stats
 constexpr uint8_t ENEMY_PERCENT[GRADE_COUNT] = {70, 75, 80, 85, 90};
 
 struct Move {
-  uint32_t bookHash = 0;  // 0 = Quyền cước
+  uint32_t bookHash = 0;  // 0 = Quyền cước, or the bí tịch move when biTich
+  uint8_t biTich = 0;     // 1 + bí tịch index (tầng 1, VanQuyenSect.h); 0 = none
   uint8_t tang = 0;
   uint8_t power = QUYEN_CUOC_POWER;
   Element element = Element::Kim;
   bool hasElement = false;
 };
-// "Liệt Hỏa Quyết" for a book's công pháp, "Quyền cước" for the bare hands.
+// "Liệt Hỏa Quyết" for a book's công pháp, the bí tịch's name, "Quyền cước" for the bare hands.
 void moveName(const Move& move, char* out, size_t outSize);
 
 // Encounter: a yêu thú that came while reading; BiCanh: one on a bí cảnh
@@ -107,6 +108,8 @@ struct Battle {
   Move moves[COMBAT_MOVES];
   uint8_t moveCount = 0;
   uint8_t hopKichWait = 0;
+  uint8_t hopKichRest = HOP_KICH_WAIT;  // turns between hợp kích (one fewer with the Hỏa bí tịch of tầng 2)
+  bool hoaPower = false;                // Hỏa moves hit harder (the Hỏa bí tịch of tầng 3)
   uint16_t turn = 0;
   uint32_t rng = 1;
   Outcome outcome = Outcome::Ongoing;

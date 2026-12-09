@@ -334,6 +334,9 @@ bool VanQuyenService::beastAction(const BeastAction action, const uint8_t arg, S
     case BeastAction::BuyQuestItem:
       ok = buyQuestItem(s, arg);
       break;
+    case BeastAction::LearnBiTich:
+      ok = learnBiTich(s, arg);
+      break;
     case BeastAction::ClearSectNews:
       ok = s.sectNews != 0;
       s.sectNews = 0;

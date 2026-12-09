@@ -94,6 +94,10 @@ bool neighbour(const uint8_t index, const Direction d, uint8_t& out) {
 void openChest(State& state, StepOutcome& out) {
   noteQuest(state, QuestKind::Chest);
   out.questItem = rollQuestItem(state, QuestItemKind::KhoangThach, CHEST_DROP_PERCENT);
+  // The Kim bí tịch of tầng 3: never an empty hand.
+  if (out.questItem == 0 && biTichActive(state, Element::Kim, 3)) {
+    out.questItem = giveQuestItem(state, static_cast<uint8_t>(QuestItemKind::KhoangThach) * QUEST_ITEM_GRADES);
+  }
   const uint32_t pick = gameRandom(state) % 100U;
   if (pick < 60) {
     out.linhThach = 20U + 10U * state.realm;
@@ -154,7 +158,13 @@ bool tileVisible(const State& state, const uint8_t index) {
     uint8_t n = 0;
     if (neighbour(index, d, n) && tileVisited(state, n)) return true;
   }
-  return hasJob(state, KIM_THU) && biCanhTile(state, index) == Tile::Chest;
+  if (biCanhTile(state, index) != Tile::Chest) return false;
+  if (hasJob(state, KIM_THU)) return true;
+  // The Kim bí tịch of tầng 2: chests a few steps away.
+  if (!biTichActive(state, Element::Kim, 2)) return false;
+  const int dr = static_cast<int>(index / BI_CANH_COLS) - static_cast<int>(state.biCanhPos / BI_CANH_COLS);
+  const int dc = static_cast<int>(index % BI_CANH_COLS) - static_cast<int>(state.biCanhPos % BI_CANH_COLS);
+  return (dr < 0 ? -dr : dr) + (dc < 0 ? -dc : dc) <= BI_TICH_CHEST_SIGHT;
 }
 
 uint8_t stepCost(const State& state) { return hasJob(state, PHONG_LANG) ? 1 : BI_CANH_STEP_COST; }
@@ -179,7 +189,9 @@ StepOutcome stepBiCanh(State& state, const Direction direction) {
   out.target = target;
   out.tile = biCanhTile(state, target);
   out.firstVisit = !tileVisited(state, target);
-  state.theLuc = static_cast<uint8_t>(state.theLuc - cost);
+  // The Thổ bí tịch of tầng 3: some steps are free.
+  const bool free = biTichActive(state, Element::Tho, 3) && gameRandom(state) % 100U < BI_TICH_FREE_STEP_PERCENT;
+  if (!free) state.theLuc = static_cast<uint8_t>(state.theLuc - cost);
   if (out.firstVisit && out.tile == Tile::YeuThu) {
     out.result = StepResult::Fight;
     return out;

@@ -22,6 +22,9 @@ const char* loDanName(uint8_t lo);
 void phapBaoName(uint8_t item, char* out, size_t outSize);
 const char* phapBaoGradeName(uint8_t grade);
 void moveName(const vanquyen::Move& move, char* out, size_t outSize);
+// A bí tịch (VanQuyenSect.h): its name and what it does.
+const char* biTichName(uint8_t index);
+const char* biTichEffect(uint8_t index);
 const char* biCanhName(vanquyen::Element element);
 const char* yeuVuongName(vanquyen::Element element);
 

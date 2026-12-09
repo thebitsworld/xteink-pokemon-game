@@ -795,8 +795,9 @@ uint8_t healed(const uint8_t wound, const uint32_t amount) {
 
 void heal(State& state, const uint16_t minutes) {
   // Thanh Lộc in a contract slot heals faster.
-  const uint32_t m = static_cast<uint32_t>(minutes) *
-                     (hasJob(state, PHUONG_HOANG) ? PHUONG_HOANG_HEAL_PERCENT : HEAL_PERCENT_PER_MINUTE);
+  uint32_t m = static_cast<uint32_t>(minutes) *
+               (hasJob(state, PHUONG_HOANG) ? PHUONG_HOANG_HEAL_PERCENT : HEAL_PERCENT_PER_MINUTE);
+  if (biTichActive(state, Element::Thuy, 2)) m = m * BI_TICH_HEAL_PERCENT / 100U;  // Thủy, tầng 2
   state.wound = healed(state.wound, m);
   for (uint8_t i = 0; i < state.beastCount; ++i) {
     Beast& b = state.beasts[i];
@@ -865,7 +866,8 @@ bool hasJob(const State& state, const uint8_t species) {
 }
 
 uint8_t theLucMax(const State& state) {
-  return static_cast<uint8_t>(THE_LUC_MAX + (hasJob(state, KY_LAN) ? THE_LUC_KY_LAN : 0));
+  return static_cast<uint8_t>(THE_LUC_MAX + (hasJob(state, KY_LAN) ? THE_LUC_KY_LAN : 0) +
+                              (biTichActive(state, Element::Tho, 2) ? THE_LUC_BI_TICH : 0));
 }
 
 uint16_t forgeMinutes(const State& state) { return hasJob(state, BACH_HO) ? BACH_HO_FORGE_MINUTES : FORGE_MINUTES; }
@@ -1002,6 +1004,10 @@ uint8_t pillSuccessPercent(const State& state, const uint8_t lo) {
       percent = static_cast<uint8_t>(percent + DAN_HOA_BONUS_PERCENT);
       break;
     }
+  }
+  // Mộc bí tịch, tầng 2 and 3.
+  for (uint8_t tang = 2; tang <= BI_TICH_TANG; ++tang) {
+    if (biTichActive(state, Element::Moc, tang)) percent = static_cast<uint8_t>(percent + BI_TICH_PILL_PERCENT);
   }
   return percent < PILL_SUCCESS_MAX_PERCENT ? percent : PILL_SUCCESS_MAX_PERCENT;
 }
@@ -1440,6 +1446,8 @@ void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]) {
   for (const uint8_t n : state.questItems) *p++ = n;
   *p++ = state.donatedWeek;
   *p++ = state.sectNews;
+  // Version 13.
+  put16(p, state.biTich);
   const uint32_t crc = crc32(0, out, static_cast<size_t>(p - out));
   put32(p, crc);
 }
@@ -1472,6 +1480,8 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
     total = SAVE_V10_BYTES;
   } else if (version == 11 && payload == SAVE_PAYLOAD_V11_BYTES) {
     total = SAVE_V11_BYTES;
+  } else if (version == 12 && payload == SAVE_PAYLOAD_V12_BYTES) {
+    total = SAVE_V12_BYTES;
   } else if (version == SAVE_VERSION && payload == SAVE_PAYLOAD_BYTES) {
     total = SAVE_BYTES;
   } else {
@@ -1609,6 +1619,10 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
     s.sectNews = *p++;
     if (s.sectRank >= SECT_RANK_COUNT) return false;
   }
+  if (version >= 13) {
+    s.biTich = get16(p);
+    if (s.biTich >= (1U << BI_TICH_COUNT)) return false;
+  }
   if (s.realm > LAST_REALM || s.finishedNext >= FINISHED_RING || s.congPhapNext >= CONG_PHAP_SLOTS || s.bua > MAX_BUA ||
       s.thienLinhCan > ELEMENT_COUNT || s.beastCount > BEAST_MAX || s.hoPhap > s.beastCount) {
     return false;
@@ -1636,7 +1650,7 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
   }
   if (s.lastForged > PHAP_BAO_ITEMS || s.wound > 100) return false;
   if (s.biCanh > ELEMENT_COUNT || s.biCanhPos >= 8 * BI_CANH_VISITED_BYTES || s.coDuyen > CO_DUYEN_BIG ||
-      s.theLuc > THE_LUC_MAX + THE_LUC_KY_LAN) {
+      s.theLuc > THE_LUC_MAX + THE_LUC_KY_LAN + THE_LUC_BI_TICH) {
     return false;
   }
   for (const Encounter& e : s.encounters) {

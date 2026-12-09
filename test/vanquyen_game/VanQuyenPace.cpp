@@ -13,6 +13,7 @@
 #include <VanQuyenSect.h>
 
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 
 using namespace vanquyen;
@@ -428,6 +429,31 @@ void tendSect(State& s, const uint32_t day, const bool donor, RealmMoney& m) {
   }
   m.sectSpent += before > s.linhThach ? before - s.linhThach : 0;
   m.congHien += s.congHienTotal - earned;
+  // Tàng Kinh Các: the lowest tầng first, of the element with the strongest root (so it works).
+  // VQ_BI_TICH_MASK=<bits> limits it to those bí tịch (bit = index), to weigh each one.
+  static const char* maskText = std::getenv("VQ_BI_TICH_MASK");
+  static const uint32_t mask = maskText != nullptr ? static_cast<uint32_t>(std::strtoul(maskText, nullptr, 0)) : 0x7FFFU;
+  for (;;) {
+    int pick = -1;
+    for (uint8_t i = 0; i < BI_TICH_COUNT; ++i) {
+      if ((mask & (1U << i)) == 0 || !canLearnBiTich(s, i)) continue;
+      if (pick < 0 || biTichTang(i) < biTichTang(static_cast<uint8_t>(pick)) ||
+          (biTichTang(i) == biTichTang(static_cast<uint8_t>(pick)) &&
+           s.rootLinhKhi[static_cast<uint8_t>(biTichElement(i))] >
+               s.rootLinhKhi[static_cast<uint8_t>(biTichElement(static_cast<uint8_t>(pick)))])) {
+        pick = i;
+      }
+    }
+    if (pick < 0 || !learnBiTich(s, static_cast<uint8_t>(pick))) break;
+  }
+}
+
+uint8_t biTichCount(const State& s, const bool activeOnly) {
+  uint8_t n = 0;
+  for (uint8_t i = 0; i < BI_TICH_COUNT; ++i) {
+    if (activeOnly ? biTichActive(s, biTichElement(i), biTichTang(i)) : biTichLearned(s, i)) ++n;
+  }
+  return n;
 }
 
 bool neighbourTile(const uint8_t index, const uint8_t d, uint8_t& out) {
@@ -471,6 +497,8 @@ int nextDirection(const State& s) {
 
 void economyRun(const Profile& p, const bool donor) {
   State s{};
+  // VQ_SEED=<n> starts the game's dice elsewhere, to average over runs.
+  if (const char* seed = std::getenv("VQ_SEED")) s.rng = static_cast<uint32_t>(std::strtoul(seed, nullptr, 0)) | 1U;
   Reader reader;
   RealmMoney money[REALM_COUNT] = {};
   uint8_t nextMap = 0;
@@ -575,8 +603,11 @@ void economyRun(const Profile& p, const bool donor) {
                 m.congHien * 7.0 / m.days, m.spent, m.held, m.yeuVuong, m.chests, m.steps, m.restDays, m.noTheLuc,
                 m.hurt);
   }
-  std::printf("\nWhole life: %u linh thạch in %u days, %.1f a day; held at the end %u; sect rank %u, cống hiến %u\n\n",
-              allIn, allDays, static_cast<double>(allIn) / allDays, s.linhThach, s.sectRank, s.congHienTotal);
+  std::printf(
+      "\nWhole life: %u linh thạch in %u days, %.1f a day; held at the end %u; sect rank %u, cống hiến %u;"
+      " bí tịch %u learned, %u working\n\n",
+      allIn, allDays, static_cast<double>(allIn) / allDays, s.linhThach, s.sectRank, s.congHienTotal,
+      biTichCount(s, false), biTichCount(s, true));
 }
 
 }  // namespace

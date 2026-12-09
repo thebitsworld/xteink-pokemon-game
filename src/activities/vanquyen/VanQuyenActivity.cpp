@@ -1721,6 +1721,7 @@ void VanQuyenActivity::buildRows() {
       break;
     case BeastView::SectMain:
     case BeastView::SectDonate:
+    case BeastView::SectLibrary:
       buildSectRows();
       break;
     default:
@@ -1793,6 +1794,9 @@ void VanQuyenActivity::activateRow(const int index) {
         break;
       case vanquyen::BeastAction::DonateItem:
         std::snprintf(text, sizeof(text), "%s", tr(STR_VQ_DONATED));
+        break;
+      case vanquyen::BeastAction::LearnBiTich:
+        std::snprintf(text, sizeof(text), tr(STR_VQ_BT_LEARNED), vqtext::biTichName(row.arg));
         break;
       default:
         break;
@@ -1956,6 +1960,9 @@ void VanQuyenActivity::renderBeasts() {
       break;
     case BeastView::SectDonate:
       std::snprintf(title, sizeof(title), "%s", tr(STR_VQ_DONATE));
+      break;
+    case BeastView::SectLibrary:
+      std::snprintf(title, sizeof(title), "%s", tr(STR_VQ_LIBRARY));
       break;
   }
   drawHeader(title);
@@ -2257,6 +2264,7 @@ bool VanQuyenActivity::parentView(BeastView& out) const {
     case BeastView::SectMain:
       return false;
     case BeastView::SectDonate:
+    case BeastView::SectLibrary:
       out = BeastView::SectMain;
       return true;
     case BeastView::EggMenu:
@@ -3297,6 +3305,44 @@ void VanQuyenActivity::buildSectRows() {
     if (rows_.empty()) add(tr(STR_VQ_DONATE_NONE), "", RowKind::Info, 0);
     return;
   }
+  if (view_ == BeastView::SectLibrary) {
+    static constexpr StrId RANKS[vanquyen::SECT_RANK_COUNT] = {StrId::STR_VQ_SECT_NAME, StrId::STR_VQ_SECT_RANK_1,
+                                                               StrId::STR_VQ_SECT_RANK_2, StrId::STR_VQ_SECT_RANK_3,
+                                                               StrId::STR_VQ_SECT_RANK_4};
+    for (uint8_t i = 0; i < vanquyen::BI_TICH_COUNT; ++i) {
+      const vanquyen::Element element = vanquyen::biTichElement(i);
+      const uint8_t tang = vanquyen::biTichTang(i);
+      const unsigned cost = vanquyen::BI_TICH_COST[tang - 1];
+      const bool learned = vanquyen::biTichLearned(state_, i);
+      const bool active = vanquyen::biTichActive(state_, element, tang);
+      const uint8_t rank = vanquyen::BI_TICH_RANK[tang - 1];
+      const char* effect = vqtext::biTichEffect(i);
+      if (active) {
+        std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_BT_ACTIVE), static_cast<unsigned>(tang), effect);
+      } else if (learned) {
+        char have[16];
+        char need[16];
+        formatNumber(state_.rootLinhKhi[static_cast<uint8_t>(element)], have, sizeof(have));
+        formatNumber(vanquyen::BI_TICH_ROOT[tang - 1], need, sizeof(need));
+        std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_BT_ROOT), static_cast<unsigned>(tang),
+                      vqtext::elementName(element), have, need, effect);
+      } else if (state_.sectRank >= rank) {
+        std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_BT_PRICE), static_cast<unsigned>(tang), cost, effect);
+      } else {
+        std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_BT_RANK), static_cast<unsigned>(tang), cost,
+                      I18N.get(RANKS[rank]), effect);
+      }
+      const bool can = vanquyen::canLearnBiTich(state_, i);
+      add(vqtext::biTichName(i), subtitle, can ? RowKind::Action : RowKind::Info, i,
+          vanquyen::BeastAction::LearnBiTich);
+      rows_.back().dim = learned && !active;
+      // The bí tịch's own icon when the art pack has it, else its element's.
+      char path[80];
+      const std::string own = std::string("bi-tich-") + elementSlug(element) + "-icon";
+      rows_.back().icon = artPath(renderer, own.c_str(), path, sizeof(path)) ? own : elementIcon(element, false);
+    }
+    return;
+  }
   if (!vanquyen::inSect(state_)) {
     add(tr(STR_VQ_SECT_JOIN), tr(STR_VQ_SECT_JOIN_SUB), RowKind::Action, 0, vanquyen::BeastAction::JoinSect);
     return;
@@ -3323,6 +3369,12 @@ void VanQuyenActivity::buildSectRows() {
     }
     if (collect) rows_.back().icon = questItemIcon(q.arg);
   }
+  unsigned learned = 0;
+  for (uint8_t i = 0; i < vanquyen::BI_TICH_COUNT; ++i) learned += vanquyen::biTichLearned(state_, i) ? 1U : 0U;
+  std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_LIBRARY_SUB), learned,
+                static_cast<unsigned long>(state_.congHien));
+  add(tr(STR_VQ_LIBRARY), subtitle, RowKind::Open, 0);
+  rows_.back().target = BeastView::SectLibrary;
   std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_DONATE_SUB), static_cast<unsigned>(vanquyen::donateLeft(state_)));
   add(tr(STR_VQ_DONATE), subtitle, RowKind::Open, 0);
   rows_.back().target = BeastView::SectDonate;

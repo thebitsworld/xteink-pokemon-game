@@ -48,6 +48,7 @@ enum class BeastAction : uint8_t {
   DonateItem,    // arg: the quest item
   BuyQuestItem,  // arg: the quest item
   ClearSectNews,
+  LearnBiTich,  // arg: the bí tịch
 };
 
 // CraftPill's arg: the pill and the element of its herbs.

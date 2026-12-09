@@ -6,9 +6,10 @@
 
 #include "VanQuyenGame.h"
 
-// Tông môn (docs/development/vanquyen-tong-mon.md, phase 1): the sect, its
-// weekly quest board, the quest items (vật phẩm nhiệm vụ) and their place in
-// the Phường thị. Rank, cống hiến and items stay across chuyển thế.
+// Tông môn (docs/development/vanquyen-tong-mon.md): the sect, its weekly
+// quest board, the quest items (vật phẩm nhiệm vụ) and their place in the
+// Phường thị (phase 1); the Tàng Kinh Các and its bí tịch (phase 2). Rank,
+// cống hiến, items and the bí tịch learned stay across chuyển thế.
 namespace vanquyen {
 
 // Ranks: 0 = not joined, 1 ngoại môn .. 4 trưởng lão.
@@ -76,6 +77,43 @@ bool donateQuestItem(State& state, uint8_t item);
 // A drop roll against `percents` (by grade) of an item of `kind`; the item
 // (1 + index) or 0. Nothing before joining the sect.
 uint8_t rollQuestItem(State& state, QuestItemKind kind, const uint8_t (&percents)[QUEST_ITEM_GRADES]);
+// One more `item` when there is room (in the sect only); the item (1 + index) or 0.
+uint8_t giveQuestItem(State& state, uint8_t item);
+
+// Tàng Kinh Các: five elements × three tầng, bought with cống hiến (never
+// linh thạch). A bí tịch works only while the element's linh căn
+// (rootLinhKhi, which chuyển thế clears) reaches its tầng's level.
+// Tầng 1 is a move (it takes Quyền cước's place, VanQuyenBattle); tầng 2
+// and 3 change a system:
+//   Kim: chests show through the fog within BI_TICH_CHEST_SIGHT steps; a chest always holds a khoáng thạch.
+//   Mộc: pills succeed BI_TICH_PILL_PERCENT more, each tầng (at most PILL_SUCCESS_MAX_PERCENT).
+//   Thủy: wounds heal at BI_TICH_HEAL_PERCENT; a won fight heals BI_TICH_WIN_HEAL percent.
+//   Hỏa: hợp kích one turn sooner; Hỏa moves hit BI_TICH_HOA_PERCENT.
+//   Thổ: thể lực max +THE_LUC_BI_TICH; a bí cảnh step is free BI_TICH_FREE_STEP_PERCENT of the time.
+constexpr uint8_t BI_TICH_TANG = 3;
+constexpr uint8_t BI_TICH_COUNT = ELEMENT_COUNT * BI_TICH_TANG;
+constexpr uint8_t BI_TICH_RANK[BI_TICH_TANG] = {1, 2, 3};
+constexpr uint16_t BI_TICH_COST[BI_TICH_TANG] = {150, 400, 900};
+constexpr uint32_t BI_TICH_ROOT[BI_TICH_TANG] = {2000, 8000, 20000};
+constexpr uint8_t BI_TICH_MOVE_POWER = 60;  // 120 against the element it overcomes
+constexpr uint8_t BI_TICH_CHEST_SIGHT = 2;
+constexpr uint8_t BI_TICH_PILL_PERCENT = 5;
+constexpr uint8_t BI_TICH_HEAL_PERCENT = 150;
+constexpr uint8_t BI_TICH_WIN_HEAL = 10;
+constexpr uint8_t BI_TICH_HOA_PERCENT = 110;
+constexpr uint8_t BI_TICH_FREE_STEP_PERCENT = 25;
+
+// A bí tịch's index: element * BI_TICH_TANG + tầng - 1 (tầng 1..3).
+uint8_t biTichIndex(Element element, uint8_t tang);
+Element biTichElement(uint8_t index);
+uint8_t biTichTang(uint8_t index);  // 1..3
+const char* biTichName(uint8_t index);  // "Canh Kim Kiếm Quyết".."Súc Địa Thuật"
+bool biTichLearned(const State& state, uint8_t index);
+// Learned, and the element's linh căn is high enough.
+bool biTichActive(const State& state, Element element, uint8_t tang);
+bool canLearnBiTich(const State& state, uint8_t index);
+// Spends the cống hiến; false when not allowed.
+bool learnBiTich(State& state, uint8_t index);
 
 }  // namespace vanquyen
 

@@ -101,7 +101,28 @@ void loadMoves(const State& state, Battle& b) {
     m.hasElement = true;
     b.moves[b.moveCount++] = m;
   }
-  b.moves[b.moveCount++] = Move{};
+  // Quyền cước, or in its place the bí tịch move: of the active tầng-1
+  // elements, the one the enemy fears most, ties to the strongest linh căn;
+  // never one the enemy overcomes (it would hit softer than Quyền cước).
+  Move last;
+  int bestPercent = 99;
+  for (uint8_t e = 0; e < ELEMENT_COUNT; ++e) {
+    const auto element = static_cast<Element>(e);
+    if (!biTichActive(state, element, 1)) continue;
+    const int percent = elementPercent(element, true, b.enemy.element, b.enemy.hasElement);
+    if (percent > bestPercent || (percent == bestPercent && state.rootLinhKhi[e] > state.rootLinhKhi[idx(last.element)])) {
+      bestPercent = percent;
+      last = Move{};
+      last.biTich = static_cast<uint8_t>(biTichIndex(element, 1) + 1);
+      last.power = BI_TICH_MOVE_POWER;
+      last.element = element;
+      last.hasElement = true;
+    }
+  }
+  b.moves[b.moveCount++] = last;
+  // The Hỏa bí tịch of tầng 2 and 3.
+  if (biTichActive(state, Element::Hoa, 2)) b.hopKichRest = HOP_KICH_WAIT - 1;
+  b.hoaPower = biTichActive(state, Element::Hoa, 3);
 }
 
 void setBeast(const State& state, Battle& b) {
@@ -178,6 +199,10 @@ bool elementsAllied(const Element a, const Element b) {
 
 void moveName(const Move& move, char* out, const size_t outSize) {
   if (out == nullptr || outSize == 0) return;
+  if (move.biTich != 0) {
+    std::snprintf(out, outSize, "%s", biTichName(static_cast<uint8_t>(move.biTich - 1)));
+    return;
+  }
   if (move.bookHash == 0) {
     std::snprintf(out, outSize, "Quyền cước");
     return;
@@ -313,11 +338,12 @@ void playTurn(Battle& b, const State& state, uint8_t move, Command command) {
     }
     const Move& m = b.moves[move];
     uint32_t dealt = damage(b, m.power, b.cultivator, m.element, m.hasElement, b.enemy, &b.log.movePercent);
+    if (b.hoaPower && m.hasElement && m.element == Element::Hoa) dealt = scale(dealt, BI_TICH_HOA_PERCENT);
     if (command == Command::HopKich) {
       const uint32_t joint = dealt + damage(b, BEAST_POWER, b.beast, b.beast.element, true, b.enemy);
       dealt = scale(joint, HOP_KICH_PERCENT);
       b.log.hopKich = true;
-      b.hopKichWait = HOP_KICH_WAIT;
+      b.hopKichWait = b.hopKichRest;
     } else if (command == Command::TroCong && beastAlive(b)) {
       b.log.beastDamage = damage(b, BEAST_POWER, b.beast, b.beast.element, true, b.enemy);
       hit(b.enemy, b.log.beastDamage);
@@ -368,6 +394,10 @@ bool finishBattle(State& state, const Battle& b, BattleReward& reward) {
   reward = BattleReward{};
   if (b.outcome == Outcome::Ongoing) return false;
   state.wound = woundOf(b.cultivator);
+  // The Thủy bí tịch of tầng 3: a won fight heals a little.
+  if (b.outcome == Outcome::Won && biTichActive(state, Element::Thuy, 3)) {
+    state.wound = state.wound > BI_TICH_WIN_HEAL ? static_cast<uint8_t>(state.wound - BI_TICH_WIN_HEAL) : 0;
+  }
   if (b.hasBeast && b.beastIndex < state.beastCount) {
     Beast& beast = state.beasts[b.beastIndex];
     beast.wound = woundOf(b.beast);

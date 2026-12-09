@@ -159,6 +159,7 @@ constexpr uint8_t TAM_MA_BASE_PERCENT = 130;
 // reading, one point a verified minute.
 constexpr uint8_t THE_LUC_MAX = 100;
 constexpr uint8_t THE_LUC_KY_LAN = 50;        // more with a Kỳ Lân contracted
+constexpr uint8_t THE_LUC_BI_TICH = 30;       // more with the Thổ bí tịch of tầng 2 (VanQuyenSect.h)
 constexpr uint8_t BI_CANH_VISITED_BYTES = 6;  // 48 tiles
 
 // Beast jobs (nghề): a contracted beast of the species gives its job. An egg
@@ -343,6 +344,8 @@ struct State {
   uint8_t questItems[QUEST_ITEM_COUNT] = {};
   uint8_t donatedWeek = 0;  // cống hiến from nộp thêm on this board's week
   uint8_t sectNews = 0;     // SECT_NEWS_*
+  // Save v13: Tàng Kinh Các, the bí tịch learned (bit element * 3 + tầng - 1, VanQuyenSect.h).
+  uint16_t biTich = 0;
 };
 
 // What a credit did besides adding linh khí, for the screens to tell.
@@ -642,7 +645,7 @@ Element elementForHash(uint32_t hash);
 // the minutes read in each công pháp's book, 4 chuyển thế, 5 spirit beasts,
 // 6 the new eggs for Hôm nay, 7 đan dược and pháp bảo, 8 combat, 9 bí cảnh,
 // 10 the lò đan, 11 đạo tâm and đốn ngộ, 12 tông môn.
-constexpr uint16_t SAVE_VERSION = 12;
+constexpr uint16_t SAVE_VERSION = 13;
 constexpr size_t SAVE_PAYLOAD_V1_BYTES = 4 + 4 + 4 * ELEMENT_COUNT + 4 * FINISHED_RING + 4 + 2 + 2 + 1 + 1;
 constexpr size_t SAVE_PAYLOAD_V2_BYTES = SAVE_PAYLOAD_V1_BYTES + 4 * 4 + 2 + 4 * 1 + 5 * CONG_PHAP_SLOTS;
 constexpr size_t SAVE_PAYLOAD_V3_BYTES = SAVE_PAYLOAD_V2_BYTES + 2 * CONG_PHAP_SLOTS;
@@ -658,8 +661,9 @@ constexpr size_t SAVE_PAYLOAD_V9_BYTES = SAVE_PAYLOAD_V8_BYTES + 1 + 1 + 4 + 1 +
 constexpr size_t SAVE_PAYLOAD_V10_BYTES = SAVE_PAYLOAD_V9_BYTES + 1;
 constexpr size_t SAVE_PAYLOAD_V11_BYTES = SAVE_PAYLOAD_V10_BYTES + 1 + 4 + 1;
 constexpr size_t QUEST_BYTES = 8;
-constexpr size_t SAVE_PAYLOAD_BYTES =
+constexpr size_t SAVE_PAYLOAD_V12_BYTES =
     SAVE_PAYLOAD_V11_BYTES + 1 + 4 + 4 + 4 + QUEST_BYTES * QUEST_SLOTS + QUEST_ITEM_COUNT + 1 + 1;
+constexpr size_t SAVE_PAYLOAD_BYTES = SAVE_PAYLOAD_V12_BYTES + 2;
 constexpr size_t SAVE_V1_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V1_BYTES + 4;
 constexpr size_t SAVE_V2_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V2_BYTES + 4;
 constexpr size_t SAVE_V3_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V3_BYTES + 4;
@@ -671,6 +675,7 @@ constexpr size_t SAVE_V8_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V8_BYTES + 4;
 constexpr size_t SAVE_V9_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V9_BYTES + 4;
 constexpr size_t SAVE_V10_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V10_BYTES + 4;
 constexpr size_t SAVE_V11_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V11_BYTES + 4;
+constexpr size_t SAVE_V12_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V12_BYTES + 4;
 constexpr size_t SAVE_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_BYTES + 4;
 void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]);
 bool decodeState(const uint8_t* data, size_t size, State& out);

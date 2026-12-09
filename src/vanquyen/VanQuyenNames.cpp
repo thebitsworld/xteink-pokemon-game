@@ -115,9 +115,21 @@ void phapBaoName(const uint8_t item, char* out, const size_t outSize) {
 
 const char* phapBaoGradeName(const uint8_t grade) { return I18N.get(PB_GRADES[grade % vanquyen::PHAP_BAO_GRADES]); }
 
+constexpr StrId BI_TICH_NAMES[] = {StrId::STR_VQ_BT_0, StrId::STR_VQ_BT_1, StrId::STR_VQ_BT_2, StrId::STR_VQ_BT_3, StrId::STR_VQ_BT_4, StrId::STR_VQ_BT_5, StrId::STR_VQ_BT_6, StrId::STR_VQ_BT_7, StrId::STR_VQ_BT_8, StrId::STR_VQ_BT_9, StrId::STR_VQ_BT_10, StrId::STR_VQ_BT_11, StrId::STR_VQ_BT_12, StrId::STR_VQ_BT_13, StrId::STR_VQ_BT_14};
+constexpr StrId BI_TICH_EFFECTS[] = {StrId::STR_VQ_BT_FX_0, StrId::STR_VQ_BT_FX_1, StrId::STR_VQ_BT_FX_2, StrId::STR_VQ_BT_FX_3, StrId::STR_VQ_BT_FX_4, StrId::STR_VQ_BT_FX_5, StrId::STR_VQ_BT_FX_6, StrId::STR_VQ_BT_FX_7, StrId::STR_VQ_BT_FX_8, StrId::STR_VQ_BT_FX_9, StrId::STR_VQ_BT_FX_10, StrId::STR_VQ_BT_FX_11, StrId::STR_VQ_BT_FX_12, StrId::STR_VQ_BT_FX_13, StrId::STR_VQ_BT_FX_14};
+constexpr uint8_t BI_TICH_KNOWN = sizeof(BI_TICH_NAMES) / sizeof(BI_TICH_NAMES[0]);
+
+const char* biTichName(const uint8_t index) { return I18N.get(BI_TICH_NAMES[index < BI_TICH_KNOWN ? index : 0]); }
+
+const char* biTichEffect(const uint8_t index) { return I18N.get(BI_TICH_EFFECTS[index < BI_TICH_KNOWN ? index : 0]); }
+
 // Same rule as vanquyen::moveName: the kind comes from the book's hash.
 void moveName(const vanquyen::Move& move, char* out, const size_t outSize) {
   if (out == nullptr || outSize == 0) return;
+  if (move.biTich != 0) {
+    std::snprintf(out, outSize, "%s", biTichName(static_cast<uint8_t>(move.biTich - 1)));
+    return;
+  }
   if (move.bookHash == 0) {
     std::snprintf(out, outSize, "%s", I18N.get(StrId::STR_VQ_BARE_HANDS));
     return;

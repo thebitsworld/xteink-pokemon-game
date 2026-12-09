@@ -10,6 +10,13 @@ namespace {
 
 uint8_t itemGrade(const uint8_t item) { return item % QUEST_ITEM_GRADES; }
 
+// In Element order, tầng 1..3 each.
+constexpr const char* BI_TICH_NAMES[BI_TICH_COUNT] = {
+    "Canh Kim Kiếm Quyết", "Tầm Kim Thuật",  "Kim Thạch Lục",     "Thanh Mộc Chưởng", "Bách Thảo Kinh",
+    "Đan Đỉnh Chân Giải",  "Huyền Thủy Chỉ", "Hồi Xuân Quyết",    "Thủy Nguyệt Kinh", "Liệt Hỏa Đao",
+    "Song Diễm Quyết",     "Phần Thiên Quyết", "Hậu Thổ Quyền",   "Bàn Thạch Công",   "Súc Địa Thuật",
+};
+
 // Two quests of different kinds for the board, then the Collect quest.
 QuestKind pickKind(State& state, const uint8_t tier, const QuestKind other) {
   for (;;) {
@@ -180,6 +187,51 @@ bool donateQuestItem(State& state, const uint8_t item) {
   --state.questItems[item];
   state.donatedWeek = static_cast<uint8_t>(state.donatedWeek + points);
   addCongHien(state, points);
+  return true;
+}
+
+uint8_t giveQuestItem(State& state, const uint8_t item) {
+  if (!inSect(state) || item >= QUEST_ITEM_COUNT || state.questItems[item] >= QUEST_ITEM_MAX) return 0;
+  ++state.questItems[item];
+  return static_cast<uint8_t>(item + 1);
+}
+
+uint8_t biTichIndex(const Element element, const uint8_t tang) {
+  const auto e = static_cast<uint8_t>(element);
+  const uint8_t t = tang < 1 ? 1 : (tang > BI_TICH_TANG ? BI_TICH_TANG : tang);
+  return static_cast<uint8_t>((e < ELEMENT_COUNT ? e : 0) * BI_TICH_TANG + t - 1);
+}
+
+Element biTichElement(const uint8_t index) {
+  return static_cast<Element>(index < BI_TICH_COUNT ? index / BI_TICH_TANG : 0);
+}
+
+uint8_t biTichTang(const uint8_t index) {
+  return static_cast<uint8_t>((index < BI_TICH_COUNT ? index % BI_TICH_TANG : 0) + 1);
+}
+
+const char* biTichName(const uint8_t index) { return BI_TICH_NAMES[index < BI_TICH_COUNT ? index : 0]; }
+
+bool biTichLearned(const State& state, const uint8_t index) {
+  return index < BI_TICH_COUNT && (state.biTich & (1U << index)) != 0;
+}
+
+bool biTichActive(const State& state, const Element element, const uint8_t tang) {
+  const auto e = static_cast<uint8_t>(element);
+  if (e >= ELEMENT_COUNT || tang < 1 || tang > BI_TICH_TANG) return false;
+  return biTichLearned(state, biTichIndex(element, tang)) && state.rootLinhKhi[e] >= BI_TICH_ROOT[tang - 1];
+}
+
+bool canLearnBiTich(const State& state, const uint8_t index) {
+  if (!inSect(state) || index >= BI_TICH_COUNT || biTichLearned(state, index)) return false;
+  const uint8_t t = biTichTang(index) - 1;
+  return state.sectRank >= BI_TICH_RANK[t] && state.congHien >= BI_TICH_COST[t];
+}
+
+bool learnBiTich(State& state, const uint8_t index) {
+  if (!canLearnBiTich(state, index)) return false;
+  state.congHien -= BI_TICH_COST[biTichTang(index) - 1];
+  state.biTich = static_cast<uint16_t>(state.biTich | (1U << index));
   return true;
 }
 

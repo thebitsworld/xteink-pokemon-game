@@ -89,6 +89,7 @@ class VanQuyenActivity final : public Activity {
     BiCanhMain,  // Bí cảnh: the maps, or the one being explored
     SectMain,    // Tông môn: joining, then the week's quests
     SectDonate,  // nộp thêm: the quest items held, one for cống hiến
+    SectLibrary,  // Tàng Kinh Các: the bí tịch, learned with cống hiến
   };
   enum class RowKind : uint8_t { Info, Incubator, Bag, Beast, EggGrade, Action, Open, Explore };
   struct Row {

@@ -2023,3 +2023,124 @@ TEST(VanQuyenSect, SaveV12KeepsItAndV11StillLoads) {
   encodeState(s, bytes);
   EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
 }
+
+TEST(VanQuyenBiTich, LearnNeedsRankAndCongHien) {
+  State s = sectMember(1);
+  const uint8_t kim1 = biTichIndex(Element::Kim, 1);
+  const uint8_t kim2 = biTichIndex(Element::Kim, 2);
+  EXPECT_EQ(biTichElement(biTichIndex(Element::Tho, 3)), Element::Tho);
+  EXPECT_EQ(biTichTang(biTichIndex(Element::Tho, 3)), 3);
+  s.congHien = BI_TICH_COST[0] - 1;
+  EXPECT_FALSE(canLearnBiTich(s, kim1));
+  s.congHien = 1000;
+  s.congHienTotal = 1000;
+  EXPECT_FALSE(canLearnBiTich(s, kim2));  // tầng 2 from Nội môn
+  ASSERT_TRUE(learnBiTich(s, kim1));
+  EXPECT_EQ(s.congHien, 1000u - BI_TICH_COST[0]);
+  EXPECT_EQ(s.congHienTotal, 1000u);  // spending does not lower the rank's count
+  EXPECT_TRUE(biTichLearned(s, kim1));
+  EXPECT_FALSE(learnBiTich(s, kim1));
+  s.sectRank = 2;
+  EXPECT_TRUE(learnBiTich(s, kim2));
+  State outside{};
+  outside.congHien = 1000;
+  EXPECT_FALSE(canLearnBiTich(outside, kim1));
+}
+
+TEST(VanQuyenBiTich, WorksOnlyWhileItsRootIsHighEnough) {
+  State s = sectMember(3);
+  s.congHien = 5000;
+  ASSERT_TRUE(learnBiTich(s, biTichIndex(Element::Moc, 2)));
+  ASSERT_TRUE(learnBiTich(s, biTichIndex(Element::Moc, 3)));
+  const uint8_t base = pillSuccessPercent(s);
+  EXPECT_FALSE(biTichActive(s, Element::Moc, 2));
+  s.rootLinhKhi[static_cast<uint8_t>(Element::Moc)] = BI_TICH_ROOT[1];
+  EXPECT_TRUE(biTichActive(s, Element::Moc, 2));
+  EXPECT_FALSE(biTichActive(s, Element::Moc, 3));
+  EXPECT_EQ(pillSuccessPercent(s), base + BI_TICH_PILL_PERCENT);
+  s.rootLinhKhi[static_cast<uint8_t>(Element::Moc)] = BI_TICH_ROOT[2];
+  EXPECT_EQ(pillSuccessPercent(s), std::min<int>(base + 2 * BI_TICH_PILL_PERCENT, PILL_SUCCESS_MAX_PERCENT));
+  // Chuyển thế keeps what was learned; the root starts over, so it rests.
+  s.realm = LAST_REALM;
+  ASSERT_TRUE(chuyenThe(s));
+  EXPECT_TRUE(biTichLearned(s, biTichIndex(Element::Moc, 3)));
+  EXPECT_FALSE(biTichActive(s, Element::Moc, 3));
+  EXPECT_EQ(s.sectRank, 3);
+}
+
+TEST(VanQuyenBiTich, MoveTakesQuyenCuocsPlaceAndFitsTheEnemy) {
+  State s = sectMember(1);
+  s.congHien = 1000;
+  s.encounters[0] = Encounter{YEU_THU_FIRST + 3 * YEU_THU_PER_ELEMENT + 1, 0};  // 1 + a Hỏa yêu thú
+  ASSERT_EQ(speciesElement(s.encounters[0].species - 1), Element::Hoa);
+  Battle b;
+  ASSERT_TRUE(startEncounter(s, 0, b));
+  EXPECT_EQ(b.moves[b.moveCount - 1].biTich, 0);  // nothing learned: Quyền cước
+  ASSERT_TRUE(learnBiTich(s, biTichIndex(Element::Kim, 1)));
+  ASSERT_TRUE(learnBiTich(s, biTichIndex(Element::Thuy, 1)));
+  s.rootLinhKhi[static_cast<uint8_t>(Element::Kim)] = 9000;
+  s.rootLinhKhi[static_cast<uint8_t>(Element::Thuy)] = BI_TICH_ROOT[0];
+  ASSERT_TRUE(startEncounter(s, 0, b));
+  const Move& m = b.moves[b.moveCount - 1];
+  EXPECT_EQ(m.biTich, biTichIndex(Element::Thuy, 1) + 1);  // Thủy overcomes Hỏa
+  EXPECT_EQ(m.element, Element::Thuy);
+  EXPECT_EQ(m.power, BI_TICH_MOVE_POWER);
+  char name[48];
+  moveName(m, name, sizeof(name));
+  EXPECT_STREQ(name, "Huyền Thủy Chỉ");
+  // The Thủy root gone, its bí tịch rests; the Kim one is left, but Hỏa
+  // overcomes Kim: Quyền cước stays.
+  s.rootLinhKhi[static_cast<uint8_t>(Element::Thuy)] = 0;
+  ASSERT_TRUE(startEncounter(s, 0, b));
+  EXPECT_EQ(b.moves[b.moveCount - 1].biTich, 0);
+  // Against a Mộc yêu thú (Kim overcomes it), the Kim move.
+  s.encounters[0] = Encounter{YEU_THU_FIRST + 1 * YEU_THU_PER_ELEMENT + 1, 0};
+  ASSERT_TRUE(startEncounter(s, 0, b));
+  EXPECT_EQ(b.moves[b.moveCount - 1].element, Element::Kim);
+}
+
+TEST(VanQuyenBiTich, PassivesChangeTheirSystems) {
+  State s = sectMember(3);
+  s.congHien = 10000;
+  for (uint8_t i = 0; i < BI_TICH_COUNT; ++i) ASSERT_TRUE(learnBiTich(s, i));
+  const uint8_t maxBefore = theLucMax(s);
+  s.wound = 60;
+  heal(s, 10);
+  const uint8_t slowHeal = static_cast<uint8_t>(60 - s.wound);
+  for (uint32_t& r : s.rootLinhKhi) r = BI_TICH_ROOT[2];
+  EXPECT_EQ(theLucMax(s), maxBefore + THE_LUC_BI_TICH);
+  s.wound = 60;
+  heal(s, 10);
+  EXPECT_EQ(60 - s.wound, slowHeal * BI_TICH_HEAL_PERCENT / 100);
+  s.encounters[0] = Encounter{YEU_THU_FIRST + 1, 0};
+  Battle b;
+  ASSERT_TRUE(startEncounter(s, 0, b));
+  EXPECT_EQ(b.hopKichRest, HOP_KICH_WAIT - 1);
+  EXPECT_TRUE(b.hoaPower);
+  // A won fight heals a little.
+  b.outcome = Outcome::Won;
+  b.cultivator.hp = b.cultivator.stats.hp / 2;
+  BattleReward reward;
+  ASSERT_TRUE(finishBattle(s, b, reward));
+  EXPECT_LE(s.wound, 50 - BI_TICH_WIN_HEAL + 1);
+}
+
+TEST(VanQuyenBiTich, SaveV13KeepsThemAndV12StillLoads) {
+  State s = sectMember(2);
+  s.biTich = 0x4321;
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.biTich, 0x4321);
+  uint8_t v12[SAVE_V12_BYTES];
+  std::memcpy(v12, bytes, SAVE_V12_BYTES - 4);
+  rewriteVersion(v12, SAVE_V12_BYTES, 12, SAVE_PAYLOAD_V12_BYTES);
+  State old{};
+  ASSERT_TRUE(decodeState(v12, sizeof(v12), old));
+  EXPECT_EQ(old.biTich, 0);
+  EXPECT_EQ(old.sectRank, 2);
+  s.biTich = 0x8000;  // past the 15 bí tịch
+  encodeState(s, bytes);
+  EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
+}
