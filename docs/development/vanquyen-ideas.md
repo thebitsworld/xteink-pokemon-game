@@ -105,14 +105,14 @@ truyền, trưởng lão. Tạo mục tiêu mỗi tuần.
 Tháp nhiều tầng, mỗi tầng khó hơn, lưu kỷ lục tầng cao nhất. Nội dung cuối game sau Phi Thăng, dùng
 lại hệ thống chiến đấu đã có.
 
-- Trạng thái:
+- Trạng thái: Duyệt (2026-12-09)
 
 ### 7. Đệ tử
 
 Từ Nguyên Anh trở lên thu nhận đệ tử; đệ tử tự tu luyện theo thời gian đọc của chủ và thỉnh thoảng
 mang quà về.
 
-- Trạng thái:
+- Trạng thái: Duyệt (2026-12-09)
 
 ## Mở rộng hệ thống sẵn có
 
@@ -120,20 +120,20 @@ mang quà về.
 
 Trồng thảo dược trong động phủ, cây lớn theo số phút đọc. Giảm may rủi khi hái thảo dược.
 
-- Trạng thái:
+- Trạng thái: Duyệt (2026-12-09)
 
 ### 9. Trận pháp
 
 Bày trận trong động phủ: Tụ Linh Trận (+linh khí), Hộ Sơn Trận (giảm thương tích)... Mua hoặc nâng
 cấp bằng linh thạch, thêm chỗ tiêu linh thạch ngoài lò đan.
 
-- Trạng thái:
+- Trạng thái: Duyệt (2026-12-09)
 
 ### 10. Tiết khí và lễ Tết
 
 Ngoài mùng một và rằm: 24 tiết khí (mỗi tiết khí tăng một hệ) và sự kiện Tết, Trung thu.
 
-- Trạng thái:
+- Trạng thái: Duyệt (2026-12-09)
 
 ### 11. Danh hiệu và thành tựu
 
