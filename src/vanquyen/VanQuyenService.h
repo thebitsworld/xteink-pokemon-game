@@ -40,6 +40,7 @@ enum class BeastAction : uint8_t {
   FusePhapBao,
   BuyYeuDan,  // Phường thị (arg unused)
   BuyEgg,
+  BuyLoDan,  // arg: the lò đan
   EnterBiCanh,
   AbandonBiCanh,
 };

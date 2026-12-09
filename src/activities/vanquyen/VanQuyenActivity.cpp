@@ -1749,6 +1749,7 @@ void VanQuyenActivity::activateRow(const int index) {
         break;
       case vanquyen::BeastAction::BuyYeuDan:
       case vanquyen::BeastAction::BuyEgg:
+      case vanquyen::BeastAction::BuyLoDan:
         std::snprintf(text, sizeof(text), "%s", tr(STR_VQ_BOUGHT));
         break;
       default:
@@ -2199,7 +2200,7 @@ void VanQuyenActivity::buildItemRows() {
   const auto none = vanquyen::BeastAction::ClearNew;
   switch (view_) {
     case BeastView::ItemsMain: {
-      std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_ALCHEMY_SUB),
+      std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_ALCHEMY_SUB), vqtext::loDanName(state_.loDan),
                     static_cast<unsigned>(vanquyen::pillSuccessPercent(state_)));
       add(tr(STR_VQ_ALCHEMY), buffer, RowKind::Open, 0, none, BeastView::CraftList);
       rows_.back().icon = "lo-dan-icon";
@@ -2252,6 +2253,22 @@ void VanQuyenActivity::buildItemRows() {
       add(title, buffer, eggOk ? RowKind::Action : RowKind::Info, 0, vanquyen::BeastAction::BuyEgg);
       rows_.back().dim = !eggOk;
       rows_.back().icon = "trung-pham-icon";
+      // The lò đan better than the one held; a locked one says the realm it waits for.
+      for (uint8_t lo = static_cast<uint8_t>(state_.loDan + 1); lo < vanquyen::LO_DAN_COUNT; ++lo) {
+        std::snprintf(title, sizeof(title), tr(STR_VQ_BUY_LO), vqtext::loDanName(lo),
+                      static_cast<unsigned>(vanquyen::LO_DAN_PRICE[lo]));
+        const unsigned percent = vanquyen::pillSuccessPercent(state_, lo);  // đan hỏa included
+        if (state_.realm < vanquyen::LO_DAN_REALM[lo]) {
+          std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_LO_NEEDS), percent,
+                        vqtext::realmName(vanquyen::LO_DAN_REALM[lo]));
+        } else {
+          std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_LO_SUB), percent);
+        }
+        const bool loOk = vanquyen::canBuyLoDan(state_, lo);
+        add(title, buffer, loOk ? RowKind::Action : RowKind::Info, lo, vanquyen::BeastAction::BuyLoDan);
+        rows_.back().dim = !loOk;
+        rows_.back().icon = "lo-dan-icon";
+      }
       break;
     }
     case BeastView::CraftList:

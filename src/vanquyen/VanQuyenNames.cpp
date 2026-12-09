@@ -101,6 +101,11 @@ const char* pillName(const vanquyen::Pill pill) {
   return I18N.get(PILLS[p < vanquyen::PILL_COUNT ? p : 0]);
 }
 
+const char* loDanName(const uint8_t lo) {
+  static constexpr StrId LO_DAN[vanquyen::LO_DAN_COUNT] = {StrId::STR_VQ_LO_0, StrId::STR_VQ_LO_1, StrId::STR_VQ_LO_2};
+  return I18N.get(LO_DAN[lo < vanquyen::LO_DAN_COUNT ? lo : 0]);
+}
+
 void phapBaoName(const uint8_t item, char* out, const size_t outSize) {
   if (out == nullptr || outSize == 0) return;
   const auto kind = static_cast<uint8_t>(vanquyen::phapBaoKind(item)) % vanquyen::PHAP_BAO_KINDS;

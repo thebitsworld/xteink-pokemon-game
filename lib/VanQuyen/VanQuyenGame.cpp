@@ -840,6 +840,18 @@ bool buyYeuDan(State& state) {
   return true;
 }
 
+bool canBuyLoDan(const State& state, const uint8_t lo) {
+  return lo < LO_DAN_COUNT && lo > state.loDan && state.realm >= LO_DAN_REALM[lo] &&
+         state.linhThach >= LO_DAN_PRICE[lo];
+}
+
+bool buyLoDan(State& state, const uint8_t lo) {
+  if (!canBuyLoDan(state, lo)) return false;
+  state.linhThach -= LO_DAN_PRICE[lo];
+  state.loDan = lo;
+  return true;
+}
+
 bool buyEgg(State& state) {
   if (state.linhThach < SHOP_EGG_PRICE || state.eggBag[0] >= EGG_BAG_MAX) return false;
   state.linhThach -= SHOP_EGG_PRICE;
@@ -931,12 +943,18 @@ void rollHerbs(State& state, const uint16_t minutes, const Element element, Cred
   state.herbRollMinutes = static_cast<uint16_t>(total);
 }
 
-uint8_t pillSuccessPercent(const State& state) {
+uint8_t pillSuccessPercent(const State& state) { return pillSuccessPercent(state, state.loDan); }
+
+uint8_t pillSuccessPercent(const State& state, const uint8_t lo) {
+  uint8_t percent = LO_DAN_SUCCESS_PERCENT[lo < LO_DAN_COUNT ? lo : 0];
   for (uint8_t i = 0; i < state.beastCount; ++i) {
     const Beast& b = state.beasts[i];
-    if (b.species == XICH_DIEM_DIEU && (b.flags & BEAST_CONTRACTED) != 0) return PILL_SUCCESS_DAN_HOA_PERCENT;
+    if (b.species == XICH_DIEM_DIEU && (b.flags & BEAST_CONTRACTED) != 0) {
+      percent = static_cast<uint8_t>(percent + DAN_HOA_BONUS_PERCENT);
+      break;
+    }
   }
-  return PILL_SUCCESS_PERCENT;
+  return percent < PILL_SUCCESS_MAX_PERCENT ? percent : PILL_SUCCESS_MAX_PERCENT;
 }
 
 bool canCraft(const State& state, const Pill pill, const Element element) {
@@ -1350,6 +1368,8 @@ void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]) {
   for (const uint8_t v : state.biCanhVisited) *p++ = v;
   put16(p, state.biCanhWins);
   *p++ = state.coDuyen;
+  // Version 10.
+  *p++ = state.loDan;
   const uint32_t crc = crc32(0, out, static_cast<size_t>(p - out));
   put32(p, crc);
 }
@@ -1376,6 +1396,8 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
     total = SAVE_V7_BYTES;
   } else if (version == 8 && payload == SAVE_PAYLOAD_V8_BYTES) {
     total = SAVE_V8_BYTES;
+  } else if (version == 9 && payload == SAVE_PAYLOAD_V9_BYTES) {
+    total = SAVE_V9_BYTES;
   } else if (version == SAVE_VERSION && payload == SAVE_PAYLOAD_BYTES) {
     total = SAVE_BYTES;
   } else {
@@ -1482,6 +1504,9 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
       if (c.minutes >= FORGE_MINUTES) c.flags |= CONG_PHAP_FORGED;
     }
   }
+  // The lò đan: older saves crafted at 80%, so they keep the Thanh Đồng Lò rather than drop to 60%.
+  s.loDan = version >= 10 ? *p++ : LO_DAN_OLD_SAVES;
+  if (s.loDan >= LO_DAN_COUNT) return false;
   if (s.realm > LAST_REALM || s.finishedNext >= FINISHED_RING || s.congPhapNext >= CONG_PHAP_SLOTS || s.bua > MAX_BUA ||
       s.thienLinhCan > ELEMENT_COUNT || s.beastCount > BEAST_MAX || s.hoPhap > s.beastCount) {
     return false;

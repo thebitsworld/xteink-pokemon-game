@@ -18,6 +18,7 @@ const char* gradeName(vanquyen::Grade grade);
 const char* speciesName(uint8_t species);
 const char* herbName(vanquyen::Element element);
 const char* pillName(vanquyen::Pill pill);
+const char* loDanName(uint8_t lo);
 void phapBaoName(uint8_t item, char* out, size_t outSize);
 const char* phapBaoGradeName(uint8_t grade);
 void moveName(const vanquyen::Move& move, char* out, size_t outSize);

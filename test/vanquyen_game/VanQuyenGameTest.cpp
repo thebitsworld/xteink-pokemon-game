@@ -882,8 +882,8 @@ TEST(VanQuyenAlchemy, CraftUsesTheRecipeAndAFailureLosesHalfTheHerbs) {
       EXPECT_EQ(t.pills[0], 0);
     }
   }
-  EXPECT_GT(made, 140);
-  EXPECT_GT(failed, 15);
+  EXPECT_GT(made, 100);  // Thô Thiết Lò: 60%
+  EXPECT_GT(failed, 50);
 
   // Linh Thú Đan needs a yêu đan, kept on a failure; Hộ Mạch one herb of each element.
   State l{};
@@ -915,11 +915,38 @@ TEST(VanQuyenAlchemy, CraftUsesTheRecipeAndAFailureLosesHalfTheHerbs) {
   EXPECT_EQ(b.pills[static_cast<int>(Pill::BoiNguyen)], 1);
 }
 
-TEST(VanQuyenAlchemy, XichDiemDieuRaisesTheSuccess) {
+TEST(VanQuyenAlchemy, LoDanAndXichDiemDieuSetTheSuccess) {
   State s{};
-  EXPECT_EQ(pillSuccessPercent(s), PILL_SUCCESS_PERCENT);
+  EXPECT_EQ(pillSuccessPercent(s), 60);
+  s.loDan = 1;
+  EXPECT_EQ(pillSuccessPercent(s), 75);
   s = withBeast(3, Grade::Pham);  // Xích Diễm Điểu, contracted
-  EXPECT_EQ(pillSuccessPercent(s), PILL_SUCCESS_DAN_HOA_PERCENT);
+  EXPECT_EQ(pillSuccessPercent(s), 70);
+  EXPECT_EQ(pillSuccessPercent(s, 1), 85);
+  s.loDan = 2;
+  EXPECT_EQ(pillSuccessPercent(s), PILL_SUCCESS_MAX_PERCENT);
+}
+
+TEST(VanQuyenAlchemy, ShopSellsBetterLoDanByRealm) {
+  State s{};
+  s.linhThach = 1000;
+  EXPECT_FALSE(buyLoDan(s, 1));  // Luyện Khí: Thanh Đồng waits for Trúc Cơ
+  s.realm = 1;
+  EXPECT_FALSE(buyLoDan(s, 2));  // Tử Kim waits for Kết Đan
+  EXPECT_FALSE(buyLoDan(s, 0));
+  ASSERT_TRUE(buyLoDan(s, 1));
+  EXPECT_EQ(s.loDan, 1);
+  EXPECT_EQ(s.linhThach, 1000u - LO_DAN_PRICE[1]);
+  EXPECT_FALSE(buyLoDan(s, 1));  // already held
+  s.realm = 2;
+  s.linhThach = LO_DAN_PRICE[2] - 1;
+  EXPECT_FALSE(buyLoDan(s, 2));
+  s.linhThach = LO_DAN_PRICE[2];
+  ASSERT_TRUE(buyLoDan(s, 2));
+  EXPECT_EQ(s.loDan, 2);
+  EXPECT_EQ(s.linhThach, 0u);
+  EXPECT_FALSE(buyLoDan(s, 1));  // never back down
+  EXPECT_FALSE(buyLoDan(s, LO_DAN_COUNT));
 }
 
 TEST(VanQuyenAlchemy, PillsDoWhatTheySay) {
@@ -1651,6 +1678,30 @@ TEST(VanQuyenBiCanh, SaveV9KeepsItAndV8StillLoads) {
   EXPECT_EQ(old.coDuyen, CO_DUYEN_NONE);
 
   s.biCanhPos = BI_CANH_TILES;
+  encodeState(s, bytes);
+  EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
+}
+
+TEST(VanQuyenAlchemy, SaveV10KeepsTheLoDanAndOlderSavesGetThanhDong) {
+  State s{};
+  s.loDan = 2;
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.loDan, 2);
+
+  // A v9 save crafted at 80%: it keeps the Thanh Đồng Lò rather than drop to the new game's 60%.
+  s.loDan = 0;
+  encodeState(s, bytes);
+  uint8_t v9[SAVE_V9_BYTES];
+  std::memcpy(v9, bytes, SAVE_V9_BYTES - 4);
+  rewriteVersion(v9, SAVE_V9_BYTES, 9, SAVE_PAYLOAD_V9_BYTES);
+  State old{};
+  ASSERT_TRUE(decodeState(v9, sizeof(v9), old));
+  EXPECT_EQ(old.loDan, LO_DAN_OLD_SAVES);
+
+  s.loDan = LO_DAN_COUNT;
   encodeState(s, bytes);
   EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
 }

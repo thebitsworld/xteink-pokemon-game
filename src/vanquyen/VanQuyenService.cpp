@@ -299,6 +299,9 @@ bool VanQuyenService::beastAction(const BeastAction action, const uint8_t arg, S
     case BeastAction::BuyEgg:
       ok = buyEgg(s);
       break;
+    case BeastAction::BuyLoDan:
+      ok = buyLoDan(s, arg);
+      break;
     case BeastAction::EnterBiCanh:
       ok = enterBiCanh(s, static_cast<Element>(arg % ELEMENT_COUNT));
       break;
