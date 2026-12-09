@@ -1,11 +1,15 @@
 ## [Unreleased]
 
-### Changed
+## [2.7.0] - 2026-12-09
 
-- **Vạn Quyển screens are redesigned.** Page tabs under the title on readers with buttons, rounded cards and pills, a breakthrough card on Động phủ that shows the linh khí and quyển still needed with a tick or a cross, number cards for the reading rhythm on Tu luyện, spirit roots with their element icons, the guardian in a card and each beast with its small picture, the herbs as five cells on Bảo khố, and a battle screen with the enemy beside its picture and the moves as large buttons. The rules are unchanged.
+### Added
+
 - **Vạn Quyển: đốn ngộ, đạo tâm and the tâm ma.** Reading 45 minutes without closing the book brings đốn ngộ: every later minute of that session earns 50% more linh khí. A new đạo tâm (0-100, shown on Tu luyện) rises with each reading day and đốn ngộ and falls when a streak breaks without a bùa. Before Nguyên Anh, Hợp Thể and Phi Thăng a tâm ma kiếp comes ahead of the lôi kiếp: a fight against your own strength, weaker the higher your đạo tâm.
 - **Vạn Quyển alchemy has furnaces.** Pills come out 60% of the time with the Thô Thiết Lò every game starts with; the Phường thị sells the Thanh Đồng Lò (75%, 150 linh thạch, from Trúc Cơ) and the Tử Kim Lò (85%, 400, from Kết Đan). Xích Diễm Điểu's đan hỏa now adds 10 points, 95% at most. A game saved before this update gets the Thanh Đồng Lò, so its pills do not get harder (they came out 80% of the time before).
 
+### Changed
+
+- **Vạn Quyển screens are redesigned.** Page tabs under the title on readers with buttons, rounded cards and pills, a breakthrough card on Động phủ that shows the linh khí and quyển still needed with a tick or a cross, number cards for the reading rhythm on Tu luyện, spirit roots with their element icons, the guardian in a card and each beast with its small picture, the herbs as five cells on Bảo khố, and a battle screen with the enemy beside its picture and the moves as large buttons. The rules are unchanged.
 - **Vạn Quyển in English is fully English.** Realms, stages, elements, grades, every spirit beast, herb, pill, treasure, move, secret realm and demon king now have English names (Qi Refining, Core Formation, Golden Rat, Qi Gathering Pill, Golden Mountain Valley...), and the words left in Vietnamese are translated (qi, volumes, manual, tribulation, beast cores, guardian charms). Numbers are grouped 1,234 in English. The page tabs are shorter (Beasts, Realms) so they fit. Vietnamese is unchanged. A table of the names in both languages is in [The Vạn Quyển game](docs/vanquyen-game.md).
 
 ## [2.6.0] - 2026-12-09
