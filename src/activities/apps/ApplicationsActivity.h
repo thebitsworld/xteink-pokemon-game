@@ -175,6 +175,7 @@ class ApplicationsActivity : public Activity {
         renderer.drawIcon(app.iconData, iconX, iconY, ICON_SIZE, ICON_SIZE);
       } else {
         const freeink::Icon& icon = app.pokemon     ? icon_pokeball_32
+                                    : app.vanQuyen  ? icon_landmark_32
                                     : app.gameBoy   ? icon_gamepad_32
                                     : app.slideshow ? icon_image_32
                                     : app.builtIn ? (app.icon == UIIcon::Settings ? icon_cog_32 : icon_lyra_library_32)

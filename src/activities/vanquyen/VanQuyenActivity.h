@@ -9,7 +9,9 @@
 #include <string>
 #include <vector>
 
+#include "MappedInputManager.h"
 #include "activities/Activity.h"
+#include "components/themes/BaseTheme.h"
 #include "vanquyen/VanQuyenService.h"
 
 // Động phủ: the cultivator's realm, linh khí, linh căn and the breakthrough
@@ -35,6 +37,33 @@ class VanQuyenActivity final : public Activity {
   // The CrossPointOrientation the game wants now (its setting, the sensor, the reader's).
   uint8_t wantedOrientation() const;
   bool landscape() const;
+  // Touch readers (the Metalio Plus has no front keys; the theme hides the key hints there): the pages are tabs at the
+  // bottom, the cave's action is a button over them, a battle's moves are buttons, a tap on the map walks there.
+  // Swipes: left/right step the pages, up/down scroll a list, one from the left edge goes back.
+  bool touch() const;
+  bool tabsShown() const;
+  Rect tabCell(int index, int count) const;
+  void drawTabs();
+  // Rows kept clear at the bottom: the tabs on touch readers, the key hints on others.
+  int bottomReserve() const;
+  // The cave's action now (OK on a message, Đột phá, Nghênh chiến, Chuyển thế), or nullptr.
+  const char* caveAction() const;
+  int actionReserve() const;
+  Rect actionRect(bool cancel) const;
+  void drawTouchButton(const Rect& rect, const char* title, const char* sub, bool primary);
+  MappedInputManager::SwipeDir swipe() const;  // not one from the left edge
+  bool edgeBack() const;
+  bool touchNavigation();
+  void setPage(int index);
+  void battleColumn(int& x, int& width) const;
+  Rect battleCell(int index, int count) const;
+  Rect battleBottomRect() const;
+  Rect mapLeaveRect() const;
+  void walkTo(int tile);
+  void drawButtons(MappedInputManager::Label back, MappedInputManager::Label confirm,
+                   MappedInputManager::Label previous, MappedInputManager::Label next);
+  bool released(MappedInputManager::Button button) const;
+  bool screenTapped(int& x, int& y) const;
   enum class Page : uint8_t { Cave, Details, Beasts, Items, BiCanh };
   static constexpr int PAGE_MAX = 5;
   // Linh thú's lists: the main one, the egg bag, and the actions on one egg
@@ -178,8 +207,9 @@ class VanQuyenActivity final : public Activity {
 
   // Bí cảnh: on the map (the fights there return to it).
   bool exploring_ = false;
-  std::string mapLog_[2];  // the newest last
-  int mapX_ = 0;           // the grid of the last frame, for taps
+  std::string mapLog_[2];     // the newest last
+  uint16_t mapLogCount_ = 0;  // lines logged: a walk stops at a new one
+  int mapX_ = 0;              // the grid of the last frame, for taps
   int mapY_ = 0;
   int cell_ = 1;
   bool hatchAfterMessage_ = false;  // the cơ duyên message first, then the hatch one

@@ -15,6 +15,7 @@
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "activities/util/ImageViewerGrayscale.h"
+#include "components/TouchActionButtons.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -173,8 +174,7 @@ std::string herbIcon(const vanquyen::Element element) {
 }
 
 std::string pillIcon(const vanquyen::Pill pill) {
-  static constexpr const char* SLUGS[vanquyen::PILL_COUNT] = {"tu-khi", "linh-thu", "ho-mach", "boi-nguyen",
-                                                              "tay-tuy"};
+  static constexpr const char* SLUGS[vanquyen::PILL_COUNT] = {"tu-khi", "linh-thu", "ho-mach", "boi-nguyen", "tay-tuy"};
   return std::string("dan-") + SLUGS[static_cast<uint8_t>(pill) % vanquyen::PILL_COUNT] + "-icon";
 }
 
@@ -241,6 +241,177 @@ uint8_t VanQuyenActivity::wantedOrientation() const {
 
 bool VanQuyenActivity::landscape() const { return isLandscape(renderer); }
 
+namespace {
+
+bool inRect(const Rect& r, const int x, const int y) {
+  return r.width > 0 && x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
+}
+
+// Button and tab height, and the gap around buttons (scaled on the Plus).
+int touchButtonHeight() { return TouchActionButtons::defaultHeight(); }
+int touchGap() { return std::max(8, TouchActionButtons::defaultGap() / 2); }
+
+}  // namespace
+
+bool VanQuyenActivity::touch() const { return mappedInput.hasTouchHardware(); }
+
+bool VanQuyenActivity::tabsShown() const {
+  if (!touch() || battling_ || exploring_ || error_ || !message_.empty()) return false;
+  BeastView parent = BeastView::Main;
+  return !(listPage() && parentView(parent));
+}
+
+Rect VanQuyenActivity::tabCell(const int index, const int count) const {
+  const int w = renderer.getScreenWidth();
+  const int h = touchButtonHeight();
+  const int left = index * w / count;
+  return Rect{left, renderer.getScreenHeight() - h, (index + 1) * w / count - left, h};
+}
+
+void VanQuyenActivity::drawTabs() {
+  if (!tabsShown()) return;
+  Page pages[PAGE_MAX];
+  const int count = pageOrder(pages);
+  const int w = renderer.getScreenWidth();
+  const int top = renderer.getScreenHeight() - touchButtonHeight();
+  renderer.fillRect(0, top, w, touchButtonHeight(), false);
+  renderer.drawLine(0, top, w, top, 2, true);
+  const int textTop = top + (touchButtonHeight() - renderer.getLineHeight(SMALL_FONT_ID)) / 2;
+  for (int i = 0; i < count; ++i) {
+    const Rect c = tabCell(i, count);
+    const bool on = pages[i] == page_;
+    if (on) {
+      renderer.fillRect(c.x, c.y + 2, c.width, c.height - 2, true);
+    } else if (i > 0 && pages[i - 1] != page_) {
+      renderer.drawLine(c.x, c.y + 14, c.x, c.y + c.height - 14, 1, true);
+    }
+    const auto style = on ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+    const std::string label = renderer.truncatedText(SMALL_FONT_ID, pageLabel(pages[i]), c.width - 6, style);
+    const int lw = renderer.getTextWidth(SMALL_FONT_ID, label.c_str(), style);
+    renderer.drawText(SMALL_FONT_ID, c.x + (c.width - lw) / 2, textTop, label.c_str(), !on, style);
+  }
+}
+
+int VanQuyenActivity::bottomReserve() const {
+  if (!touch()) return UITheme::getInstance().getMetrics().buttonHintsHeight;
+  return tabsShown() ? touchButtonHeight() : 0;
+}
+
+const char* VanQuyenActivity::caveAction() const {
+  if (error_) return nullptr;
+  if (!message_.empty()) return tr(STR_OK);
+  if (page_ != Page::Cave) return nullptr;
+  if (vanquyen::canBreakthrough(state_)) return tr(STR_VQ_BREAKTHROUGH);
+  if (!fresh_ && vanquyen::encounterCount(state_) > 0) return tr(STR_VQ_FIGHT);
+  if (!fresh_ && vanquyen::canChuyenThe(state_)) return tr(STR_VQ_REBIRTH);
+  return nullptr;
+}
+
+int VanQuyenActivity::actionReserve() const {
+  return touch() && caveAction() != nullptr ? touchButtonHeight() + 2 * touchGap() : 0;
+}
+
+// The action button over the tabs (on the cave's right column in landscape); while a chuyển thế waits for its
+// confirmation, Hủy takes its left third.
+Rect VanQuyenActivity::actionRect(const bool cancel) const {
+  const int w = renderer.getScreenWidth();
+  int left = 16;
+  const int right = w - 16;
+  if (landscape() && message_.empty() && page_ == Page::Cave) left = w * LAND_ART_PERCENT / 100 + 16;
+  const int h = touchButtonHeight();
+  const int top = renderer.getScreenHeight() - bottomReserve() - touchGap() - h;
+  if (askRebirth_ && message_.empty()) {
+    const int split = left + (right - left) / 3;
+    return cancel ? Rect{left, top, split - left - touchGap(), h} : Rect{split, top, right - split, h};
+  }
+  return cancel ? Rect{} : Rect{left, top, right - left, h};
+}
+
+void VanQuyenActivity::drawTouchButton(const Rect& r, const char* title, const char* sub, const bool primary) {
+  if (r.width <= 0 || title == nullptr || title[0] == '\0') return;
+  renderer.fillRoundedRect(r.x, r.y, r.width, r.height, 10, primary ? Color::Black : Color::White);
+  renderer.drawRoundedRect(r.x, r.y, r.width, r.height, 2, 10, true);
+  const auto style = EpdFontFamily::BOLD;
+  const int titleH = renderer.getLineHeight(UI_12_FONT_ID);
+  const bool hasSub = sub != nullptr && sub[0] != '\0';
+  const int subH = hasSub ? renderer.getLineHeight(SMALL_FONT_ID) : 0;
+  const int top = r.y + (r.height - titleH - subH) / 2;
+  const std::string t = renderer.truncatedText(UI_12_FONT_ID, title, r.width - 16, style);
+  renderer.drawText(UI_12_FONT_ID, r.x + (r.width - renderer.getTextWidth(UI_12_FONT_ID, t.c_str(), style)) / 2, top,
+                    t.c_str(), !primary, style);
+  if (hasSub) {
+    const std::string u = renderer.truncatedText(SMALL_FONT_ID, sub, r.width - 16);
+    renderer.drawText(SMALL_FONT_ID, r.x + (r.width - renderer.getTextWidth(SMALL_FONT_ID, u.c_str())) / 2,
+                      top + titleH, u.c_str(), !primary);
+  }
+}
+
+MappedInputManager::SwipeDir VanQuyenActivity::swipe() const {
+  using Dir = MappedInputManager::SwipeDir;
+  if (!touch()) return Dir::None;
+  Dir dir = Dir::None;
+  int sx = 0, sy = 0, ex = 0, ey = 0;
+  if (!mappedInput.wasSwipeWithPoints(dir, sx, sy, ex, ey)) return Dir::None;
+  if (dir == Dir::Right && sx < renderer.getScreenWidth() * 6 / 100) return Dir::None;
+  return dir;
+}
+
+bool VanQuyenActivity::edgeBack() const {
+  using Dir = MappedInputManager::SwipeDir;
+  if (!touch()) return false;
+  Dir dir = Dir::None;
+  int sx = 0, sy = 0, ex = 0, ey = 0;
+  return mappedInput.wasSwipeWithPoints(dir, sx, sy, ex, ey) && dir == Dir::Right &&
+         sx < renderer.getScreenWidth() * 6 / 100;
+}
+
+// Tabs and swipes on the pages; true when one was used.
+bool VanQuyenActivity::touchNavigation() {
+  using Dir = MappedInputManager::SwipeDir;
+  if (!touch()) return false;
+  const Dir dir = swipe();
+  if (tabsShown()) {
+    if (dir == Dir::Left || dir == Dir::Right) {
+      stepPage(dir == Dir::Left ? 1 : -1);
+      return true;
+    }
+    Page pages[PAGE_MAX];
+    const int count = pageOrder(pages);
+    for (int i = 0; i < count; ++i) {
+      const Rect c = tabCell(i, count);
+      if (mappedInput.wasTapInRect(c.x, c.y, c.width, c.height)) {
+        if (pages[i] != page_) setPage(i);
+        return true;
+      }
+    }
+  }
+  if (listPage() && (dir == Dir::Up || dir == Dir::Down)) {
+    RenderLock lock(*this);
+    const int count = static_cast<int>(rows_.size());
+    const int step = std::max(1, rowsShown_ - 1);
+    firstRow_ =
+        dir == Dir::Up ? std::min(firstRow_ + step, std::max(0, count - rowsShown_)) : std::max(0, firstRow_ - step);
+    selected_ = std::min(firstRow_, std::max(0, count - 1));
+    confirmRow_ = -1;
+    requestUpdate();
+    return true;
+  }
+  return false;
+}
+
+bool VanQuyenActivity::released(const MappedInputManager::Button button) const {
+  return mappedInput.wasReleased(button);
+}
+
+bool VanQuyenActivity::screenTapped(int& x, int& y) const { return mappedInput.wasScreenTapped(x, y); }
+
+void VanQuyenActivity::drawButtons(const MappedInputManager::Label back, const MappedInputManager::Label confirm,
+                                   const MappedInputManager::Label previous, const MappedInputManager::Label next) {
+  if (touch()) return;  // touch readers: tabs and buttons on the screen instead
+  const auto labels = mappedInput.mapLabels(back, confirm, previous, next);
+  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
+}
+
 // Auto: the tilt sensor (where it turns screens other than a reader) turns the game.
 bool VanQuyenActivity::handleAutoOrientation(const uint8_t orientation) {
   if (SETTINGS.vanQuyenOrientation != 0 || orientation > CrossPointSettings::LANDSCAPE_CCW ||
@@ -252,9 +423,7 @@ bool VanQuyenActivity::handleAutoOrientation(const uint8_t orientation) {
   return true;
 }
 
-int VanQuyenActivity::autoRotateFrom() const {
-  return SETTINGS.vanQuyenOrientation == 0 ? wantedOrientation() : -1;
-}
+int VanQuyenActivity::autoRotateFrom() const { return SETTINGS.vanQuyenOrientation == 0 ? wantedOrientation() : -1; }
 
 void VanQuyenActivity::reload() {
   const auto status = vanquyen::deviceVanQuyenService().load(state_);
@@ -271,11 +440,12 @@ void VanQuyenActivity::loop() {
     mapLoop();
     return;
   }
+  if (touchNavigation()) return;
   int x = 0;
   int y = 0;
   const bool beasts = listPage();
-  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer) ||
-      mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer) || released(MappedInputManager::Button::Back) ||
+      edgeBack()) {
     if (askRebirth_) {
       askRebirth_ = false;
       requestUpdate();
@@ -299,28 +469,40 @@ void VanQuyenActivity::loop() {
     finish();
     return;
   }
-  const bool tapped = mappedInput.wasScreenTapped(x, y);
-  const bool confirm = mappedInput.wasReleased(MappedInputManager::Button::Confirm);
+  const bool tapped = screenTapped(x, y);
+  const bool confirm = released(MappedInputManager::Button::Confirm);
   if (beasts) {
     // On a page's main list Left/Right step through the pages, as on Động phủ
     // (the side buttons move the selection); in the lists under it they move
     // the selection.
     BeastView parent = BeastView::Main;
-    if (!parentView(parent) && (mappedInput.wasReleased(MappedInputManager::Button::Left) ||
-                                mappedInput.wasReleased(MappedInputManager::Button::Right))) {
-      stepPage(mappedInput.wasReleased(MappedInputManager::Button::Right) ? 1 : -1);
+    if (!parentView(parent) &&
+        (released(MappedInputManager::Button::Left) || released(MappedInputManager::Button::Right))) {
+      stepPage(released(MappedInputManager::Button::Right) ? 1 : -1);
       return;
     }
     RenderLock lock(*this);  // rows_ is drawn on the render task
     beastsLoop(confirm, x, y, tapped);
     return;
   }
-  if (message_.empty() && (mappedInput.wasReleased(MappedInputManager::Button::Left) ||
-                           mappedInput.wasReleased(MappedInputManager::Button::Right))) {
-    stepPage(mappedInput.wasReleased(MappedInputManager::Button::Right) ? 1 : -1);
+  if (message_.empty() && (released(MappedInputManager::Button::Left) || released(MappedInputManager::Button::Right))) {
+    stepPage(released(MappedInputManager::Button::Right) ? 1 : -1);
     return;
   }
-  if (!confirm && !tapped) return;
+  // Touch: the cave acts on its button only; a tap anywhere closes a message.
+  bool act = confirm;
+  if (tapped) {
+    if (!touch() || !message_.empty()) {
+      act = true;
+    } else if (askRebirth_ && inRect(actionRect(true), x, y)) {
+      askRebirth_ = false;
+      requestUpdate();
+      return;
+    } else if (caveAction() != nullptr && inRect(actionRect(false), x, y)) {
+      act = true;
+    }
+  }
+  if (!act) return;
   if (!message_.empty()) {
     message_.clear();
     if (clearNewOnOk_) {
@@ -548,6 +730,15 @@ void VanQuyenActivity::drawHeader(const char* title) {
 }
 
 void VanQuyenActivity::drawHints() {
+  if (touch()) {
+    const char* action = caveAction();
+    if (action != nullptr) {
+      drawTouchButton(actionRect(false), action, nullptr, true);
+      if (askRebirth_ && message_.empty()) drawTouchButton(actionRect(true), tr(STR_CANCEL), nullptr, false);
+    }
+    drawTabs();
+    return;
+  }
   const bool canBreak = !error_ && message_.empty() && vanquyen::canBreakthrough(state_);
   const bool canFight = !error_ && !fresh_ && message_.empty() && vanquyen::encounterCount(state_) > 0;
   const bool canRebirth = !error_ && !fresh_ && message_.empty() && vanquyen::canChuyenThe(state_);
@@ -565,9 +756,7 @@ void VanQuyenActivity::drawHints() {
   }
   const char* previous = message_.empty() ? pageLabel(pages[(index + count - 1) % count]) : "";
   const char* next = message_.empty() ? pageLabel(pages[(index + 1) % count]) : "";
-  const auto labels = mappedInput.mapLabels(askRebirth_ ? tr(STR_CANCEL) : mappedInput.withBackArrow(tr(STR_BACK)),
-                                            confirmLabel, previous, next);
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
+  drawButtons(askRebirth_ ? tr(STR_CANCEL) : mappedInput.withBackArrow(tr(STR_BACK)), confirmLabel, previous, next);
 }
 
 // One page with everything: no art on the SD card, or landscape.
@@ -655,7 +844,7 @@ bool VanQuyenActivity::renderCave(const char* artPath) {
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
   const int artTop = header.y + header.height;
   const int screenWidth = renderer.getScreenWidth();
-  const int panelBottom = renderer.getScreenHeight() - UITheme::getInstance().getMetrics().buttonHintsHeight - 4;
+  const int panelBottom = renderer.getScreenHeight() - bottomReserve() - actionReserve() - 4;
   // Landscape: the art on the left, the figures on its right (the panel).
   const bool land = landscape();
   const int artWidth = land ? screenWidth * LAND_ART_PERCENT / 100 : screenWidth;
@@ -699,7 +888,10 @@ bool VanQuyenActivity::renderCave(const char* artPath) {
       y += drawLines(SMALL_FONT_ID, x, y, width, line, land ? 2 : 1) + 2;
       const int congPhap = drawCongPhap(x, y, width);
       y += congPhap + (congPhap > 0 ? 6 : 4);
-      drawGoal(x, y, width, land ? 5 : 3, SMALL_FONT_ID);
+      // The goal in the lines left over the action button.
+      const int room = (panelBottom - y) / renderer.getLineHeight(SMALL_FONT_ID);
+      const int lines = std::min(land ? 5 : 3, room);
+      if (lines > 0) drawGoal(x, y, width, lines, SMALL_FONT_ID);
     }
     drawHints();
     return true;
@@ -868,9 +1060,16 @@ void VanQuyenActivity::stepPage(const int direction) {
   for (int i = 0; i < count; ++i) {
     if (pages[i] == page_) index = i;
   }
+  setPage((index + direction + count) % count);
+}
+
+void VanQuyenActivity::setPage(const int index) {
+  Page pages[PAGE_MAX];
+  const int count = pageOrder(pages);
+  if (index < 0 || index >= count) return;
   {
     RenderLock lock(*this);
-    page_ = pages[(index + direction + count) % count];
+    page_ = pages[index];
     askRebirth_ = false;
     if (page_ == Page::Beasts) openView(BeastView::Main, 0);
     if (page_ == Page::Items) openView(BeastView::ItemsMain, 0);
@@ -1245,15 +1444,13 @@ void VanQuyenActivity::activateRow(const int index) {
 bool VanQuyenActivity::beastsLoop(const bool confirm, const int tapX, const int tapY, const bool tapped) {
   const int count = static_cast<int>(rows_.size());
   if (count == 0) buildRows();
-  if (mappedInput.wasReleased(MappedInputManager::Button::Down) ||
-      mappedInput.wasReleased(MappedInputManager::Button::Right)) {
+  if (released(MappedInputManager::Button::Down) || released(MappedInputManager::Button::Right)) {
     if (count > 0) selected_ = (selected_ + 1) % count;
     confirmRow_ = -1;
     requestUpdate();
     return true;
   }
-  if (mappedInput.wasReleased(MappedInputManager::Button::Up) ||
-      mappedInput.wasReleased(MappedInputManager::Button::Left)) {
+  if (released(MappedInputManager::Button::Up) || released(MappedInputManager::Button::Left)) {
     if (count > 0) selected_ = (selected_ + count - 1) % count;
     confirmRow_ = -1;
     requestUpdate();
@@ -1421,7 +1618,7 @@ void VanQuyenActivity::renderBeasts() {
   y += 6;
 
   // The rows: title and subtitle, the selection inverted.
-  const int bottom = renderer.getScreenHeight() - UITheme::getInstance().getMetrics().buttonHintsHeight - 4;
+  const int bottom = renderer.getScreenHeight() - bottomReserve() - 4;
   const int titleHeight = renderer.getLineHeight(UI_12_FONT_ID);
   const int subHeight = renderer.getLineHeight(SMALL_FONT_ID);
   rowHeight_ = titleHeight + subHeight + 12;
@@ -1431,10 +1628,13 @@ void VanQuyenActivity::renderBeasts() {
   if (selected_ < firstRow_) firstRow_ = selected_;
   if (selected_ >= firstRow_ + rowsShown_) firstRow_ = selected_ - rowsShown_ + 1;
   firstRow_ = std::max(0, std::min(firstRow_, std::max(0, count - rowsShown_)));
+  // Touch: a short list sits on the tabs, where the thumb is.
+  if (touch() && count > 0 && count < rowsShown_) rowsTop_ = bottom - count * rowHeight_;
   for (int i = firstRow_; i < count && i < firstRow_ + rowsShown_; ++i) {
     Row& row = rows_[i];
     const int top = rowsTop_ + (i - firstRow_) * rowHeight_;
-    const bool sel = i == selected_ && row.kind != RowKind::Info;
+    // Touch: a tap opens the row, so only one waiting for its second tap is marked.
+    const bool sel = i == selected_ && row.kind != RowKind::Info && (!touch() || i == confirmRow_);
     if (sel) {
       renderer.fillRect(x - 8, top, width + 16, rowHeight_ - 4, true);
     } else {
@@ -1490,8 +1690,8 @@ void VanQuyenActivity::renderBeasts() {
     previous = pageLabel(pages[(index + pageCount - 1) % pageCount]);
     next = pageLabel(pages[(index + 1) % pageCount]);
   }
-  const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), confirmLabel, previous, next);
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
+  drawButtons(mappedInput.withBackArrow(tr(STR_BACK)), confirmLabel, previous, next);
+  drawTabs();
   renderer.displayBuffer(grayShown_ ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
   grayShown_ = false;
 }
@@ -1944,16 +2144,33 @@ void VanQuyenActivity::describeTurn() {
 }
 
 void VanQuyenActivity::battleLoop() {
-  const bool back = TouchHeaderBackButton::wasTapped(mappedInput, renderer) ||
-                    mappedInput.wasReleased(MappedInputManager::Button::Back);
   int tx = 0;
   int ty = 0;
-  const bool confirm =
-      mappedInput.wasReleased(MappedInputManager::Button::Confirm) || mappedInput.wasScreenTapped(tx, ty);
-  const bool down = mappedInput.wasReleased(MappedInputManager::Button::Down) ||
-                    mappedInput.wasReleased(MappedInputManager::Button::Right);
-  const bool up = mappedInput.wasReleased(MappedInputManager::Button::Up) ||
-                  mappedInput.wasReleased(MappedInputManager::Button::Left);
+  const bool tap = mappedInput.wasScreenTapped(tx, ty);
+  bool back = TouchHeaderBackButton::wasTapped(mappedInput, renderer) || released(MappedInputManager::Button::Back) ||
+              edgeBack();
+  bool confirm = released(MappedInputManager::Button::Confirm);
+  const bool down = released(MappedInputManager::Button::Down) || released(MappedInputManager::Button::Right);
+  const bool up = released(MappedInputManager::Button::Up) || released(MappedInputManager::Button::Left);
+  // Touch: a move or command button plays it; the bottom one flees or changes the move.
+  int pick = -1;
+  if (tap && !back) {
+    if (!touch() || battleOver_) {
+      confirm = true;
+    } else if (inRect(battleBottomRect(), tx, ty)) {
+      back = true;
+    } else {
+      vanquyen::Command commands[4];
+      const int count = battleStep_ == 0 ? battle_.moveCount : battleCommands(commands);
+      for (int i = 0; i < count; ++i) {
+        if (inRect(battleCell(i, count), tx, ty)) {
+          pick = i;
+          confirm = true;
+          break;
+        }
+      }
+    }
+  }
   if (!back && !confirm && !down && !up) return;
   RenderLock lock(*this);
   if (battleOver_) {
@@ -1977,6 +2194,7 @@ void VanQuyenActivity::battleLoop() {
     return;
   }
   askFlee_ = false;
+  if (pick >= 0) battleSel_ = pick;
   if (up || down) {
     if (count > 0) battleSel_ = (battleSel_ + (down ? 1 : count - 1)) % count;
     requestUpdate();
@@ -2088,6 +2306,39 @@ void VanQuyenActivity::closeBattle() {
   brokeThrough_ = false;
 }
 
+void VanQuyenActivity::battleColumn(int& x, int& width) const {
+  const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+  x = safe.x + 20;
+  width = safe.width - 40;
+  if (landscape()) {
+    const int left = width * 45 / 100;
+    x += left + 2 * GAP;
+    width -= left + 2 * GAP;
+  }
+}
+
+Rect VanQuyenActivity::battleBottomRect() const {
+  int x = 0;
+  int w = 0;
+  battleColumn(x, w);
+  const int h = touchButtonHeight();
+  return Rect{x, renderer.getScreenHeight() - touchGap() - h, w, h};
+}
+
+// Two columns over the bottom button; an odd last one takes its row.
+Rect VanQuyenActivity::battleCell(const int index, const int count) const {
+  int x = 0;
+  int w = 0;
+  battleColumn(x, w);
+  const int h = touchButtonHeight() + renderer.getLineHeight(SMALL_FONT_ID) / 2;  // a title and its figures
+  const int gap = touchGap();
+  const int rows = (count + 1) / 2;
+  const int top = battleBottomRect().y - rows * (h + gap);
+  const int cw = (w - gap) / 2;
+  const bool lone = count % 2 == 1 && index == count - 1;
+  return Rect{lone ? x : x + (index % 2) * (cw + gap), top + (index / 2) * (h + gap), lone ? w : cw, h};
+}
+
 void VanQuyenActivity::renderBattle() {
   renderer.clearScreen();
   drawHeader(enemyName());
@@ -2129,8 +2380,8 @@ void VanQuyenActivity::renderBattle() {
   } else if (battle_.kind == vanquyen::BattleKind::Tribulation) {
     enemyArt = artPath(renderer, "loi-kiep-nho1b", art, sizeof(art));
   }
-  if (enemyArt && drawSprite(renderer, art, land ? x + (width - SPRITE_SMALL) / 2 : (screenWidth - SPRITE_SMALL) / 2,
-                             y)) {
+  if (enemyArt &&
+      drawSprite(renderer, art, land ? x + (width - SPRITE_SMALL) / 2 : (screenWidth - SPRITE_SMALL) / 2, y)) {
     y += SPRITE_SMALL + 4;
   }
 
@@ -2177,8 +2428,13 @@ void VanQuyenActivity::renderBattle() {
       char path[80];
       indent = artPath(renderer, probe, path, sizeof(path)) ? ICON_SMALL + 8 : 0;
     };
+    int rowCount = 0;  // touch: the buttons in this list
     const auto drawRow = [&](const int index, const char* title, const char* right, const bool dim,
                              const std::string& icon) {
+      if (touch()) {
+        drawTouchButton(battleCell(index, rowCount), title, right, false);
+        return;
+      }
       const bool selected = index == battleSel_;
       if (selected) renderer.fillRect(x - 6, y - 3, width + 12, rowHeight, true);
       if (indent > 0 && !icon.empty()) {
@@ -2190,8 +2446,7 @@ void VanQuyenActivity::renderBattle() {
         }
       }
       // The title keeps clear of the figures on the right (a narrow landscape column).
-      const int rightWidth =
-          right != nullptr && right[0] != '\0' ? renderer.getTextWidth(SMALL_FONT_ID, right) + 8 : 0;
+      const int rightWidth = right != nullptr && right[0] != '\0' ? renderer.getTextWidth(SMALL_FONT_ID, right) + 8 : 0;
       const auto style = dim ? EpdFontFamily::REGULAR : EpdFontFamily::BOLD;
       const std::string fit = renderer.truncatedText(UI_12_FONT_ID, title, width - indent - rightWidth, style);
       renderer.drawText(UI_12_FONT_ID, x + indent, y, fit.c_str(), !selected, style);
@@ -2205,6 +2460,7 @@ void VanQuyenActivity::renderBattle() {
       y += 2 * small + 6;
     }
     if (battleStep_ == 0) {
+      rowCount = battle_.moveCount;
       useIcons("he-kim-icon32");
       for (uint8_t i = 0; i < battle_.moveCount; ++i) {
         const vanquyen::Move& m = battle_.moves[i];
@@ -2224,6 +2480,7 @@ void VanQuyenActivity::renderBattle() {
     } else {
       vanquyen::Command commands[4];
       const int count = battleCommands(commands);
+      rowCount = count;
       useIcons("lenh-ho-the-icon32");
       for (int i = 0; i < count; ++i) {
         char right[48] = "";
@@ -2264,9 +2521,15 @@ void VanQuyenActivity::renderBattle() {
       confirmLabel = tr(STR_VQ_STRIKE);
     }
   }
-  const auto labels = mappedInput.mapLabels(battleOver_ ? "" : mappedInput.withBackArrow(backLabel), confirmLabel,
-                                            battleOver_ ? "" : tr(STR_VQ_UP), battleOver_ ? "" : tr(STR_VQ_DOWN));
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
+  if (touch()) {
+    if (battleOver_) {
+      drawTouchButton(battleBottomRect(), confirmLabel, nullptr, true);
+    } else {
+      drawTouchButton(battleBottomRect(), backLabel, nullptr, false);
+    }
+  }
+  drawButtons(battleOver_ ? "" : mappedInput.withBackArrow(backLabel), confirmLabel, battleOver_ ? "" : tr(STR_VQ_UP),
+              battleOver_ ? "" : tr(STR_VQ_DOWN));
   renderer.displayBuffer(grayShown_ || artShown_ ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
   grayShown_ = false;
   artShown_ = false;
@@ -2382,13 +2645,17 @@ int VanQuyenActivity::drawBiCanhInfo(const int x, const int top, const int width
 
 void VanQuyenActivity::mapLog(const std::string& line) {
   if (line.empty()) return;
+  ++mapLogCount_;
   mapLog_[0] = mapLog_[1];
   mapLog_[1] = line;
 }
 
 void VanQuyenActivity::mapLoop() {
-  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer) ||
-      mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+  int tx = 0;
+  int ty = 0;
+  const bool tap = mappedInput.wasScreenTapped(tx, ty);
+  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer) || released(MappedInputManager::Button::Back) ||
+      edgeBack() || (tap && inRect(mapLeaveRect(), tx, ty))) {
     RenderLock lock(*this);
     exploring_ = false;
     openView(BeastView::BiCanhMain, 0);
@@ -2396,36 +2663,27 @@ void VanQuyenActivity::mapLoop() {
     return;
   }
   using vanquyen::Direction;
+  using Dir = MappedInputManager::SwipeDir;
   Direction direction = Direction::Up;
   bool move = true;
-  int tx = 0;
-  int ty = 0;
-  if (mappedInput.wasReleased(MappedInputManager::Button::Up)) {
+  const Dir dir = swipe();
+  if (released(MappedInputManager::Button::Up) || dir == Dir::Up) {
     direction = Direction::Up;
-  } else if (mappedInput.wasReleased(MappedInputManager::Button::Down)) {
+  } else if (released(MappedInputManager::Button::Down) || dir == Dir::Down) {
     direction = Direction::Down;
-  } else if (mappedInput.wasReleased(MappedInputManager::Button::Left)) {
+  } else if (released(MappedInputManager::Button::Left) || dir == Dir::Left) {
     direction = Direction::Left;
-  } else if (mappedInput.wasReleased(MappedInputManager::Button::Right)) {
+  } else if (released(MappedInputManager::Button::Right) || dir == Dir::Right) {
     direction = Direction::Right;
-  } else if (mappedInput.wasScreenTapped(tx, ty) && cell_ > 0 && tx >= mapX_ && ty >= mapY_) {
-    // A tap on a tile next to the cultivator steps there.
+  } else if (tap && cell_ > 0 && tx >= mapX_ && ty >= mapY_) {
+    // A tap on a tile walks there.
     const int col = (tx - mapX_) / cell_;
     const int row = (ty - mapY_) / cell_;
-    const int at = state_.biCanhPos;
-    const int dc = col - at % vanquyen::BI_CANH_COLS;
-    const int dr = row - at / vanquyen::BI_CANH_COLS;
-    if (dc == 0 && dr == -1) {
-      direction = Direction::Up;
-    } else if (dc == 0 && dr == 1) {
-      direction = Direction::Down;
-    } else if (dr == 0 && dc == -1) {
-      direction = Direction::Left;
-    } else if (dr == 0 && dc == 1) {
-      direction = Direction::Right;
-    } else {
-      move = false;
-    }
+    if (col >= vanquyen::BI_CANH_COLS || row >= vanquyen::BI_CANH_ROWS) return;
+    RenderLock lock(*this);
+    walkTo(row * vanquyen::BI_CANH_COLS + col);
+    requestUpdate();
+    return;
   } else {
     move = false;
   }
@@ -2433,6 +2691,73 @@ void VanQuyenActivity::mapLoop() {
   RenderLock lock(*this);
   mapStep(direction);
   requestUpdate();
+}
+
+// Walks to `target` one step at a time, around the marks in sight (through the fog when it must: only what the
+// cultivator sees steers the path), stopping at the first thing met: a fight, a find, no thể lực.
+void VanQuyenActivity::walkTo(const int target) {
+  constexpr int COLS = vanquyen::BI_CANH_COLS;
+  constexpr int ROWS = vanquyen::BI_CANH_ROWS;
+  constexpr int N = vanquyen::BI_CANH_TILES;
+  const int start = state_.biCanhPos;
+  if (target < 0 || target >= N || target == start) return;
+  int prev[N];
+  // First around every mark in sight; with none such, straight over them (each one stops the walk).
+  for (int pass = 0; pass < 2; ++pass) {
+    for (int& p : prev) p = -2;
+    int queue[N];
+    int head = 0;
+    int tail = 0;
+    prev[start] = -1;
+    queue[tail++] = start;
+    while (head < tail && prev[target] == -2) {
+      const int at = queue[head++];
+      const int c = at % COLS;
+      const int r = at / COLS;
+      const int next[4] = {r > 0 ? at - COLS : -1, c < COLS - 1 ? at + 1 : -1, r < ROWS - 1 ? at + COLS : -1,
+                           c > 0 ? at - 1 : -1};
+      for (const int n : next) {
+        if (n < 0 || prev[n] != -2) continue;
+        const vanquyen::Tile tile = vanquyen::biCanhTile(state_, static_cast<uint8_t>(n));
+        const uint8_t u = static_cast<uint8_t>(n);
+        const bool marked = vanquyen::tileVisible(state_, u) && !vanquyen::tileVisited(state_, u) &&
+                            tile != vanquyen::Tile::Empty && tile != vanquyen::Tile::Start;
+        if (marked && n != target && pass == 0) continue;
+        prev[n] = at;
+        queue[tail++] = n;
+      }
+    }
+    if (prev[target] != -2) break;
+  }
+  if (prev[target] == -2) return;
+  int path[N];
+  int length = 0;
+  for (int at = target; at != start; at = prev[at]) path[length++] = at;
+  for (int i = length - 1; i >= 0; --i) {
+    const int from = state_.biCanhPos;
+    const int to = path[i];
+    const vanquyen::Direction d = to == from - COLS   ? vanquyen::Direction::Up
+                                  : to == from + 1    ? vanquyen::Direction::Right
+                                  : to == from + COLS ? vanquyen::Direction::Down
+                                                      : vanquyen::Direction::Left;
+    const uint16_t logged = mapLogCount_;
+    mapStep(d);
+    if (battling_ || error_ || !exploring_ || state_.biCanhPos != to || mapLogCount_ != logged) return;
+  }
+}
+
+Rect VanQuyenActivity::mapLeaveRect() const {
+  if (!touch()) return Rect{};
+  const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+  int x = safe.x + 20;
+  int w = safe.width - 40;
+  if (landscape()) {
+    const int sx = x + cell_ * vanquyen::BI_CANH_COLS + 2 * GAP;
+    w = x + w - sx;
+    x = sx;
+  }
+  const int h = touchButtonHeight();
+  return Rect{x, renderer.getScreenHeight() - touchGap() - h, w, h};
 }
 
 void VanQuyenActivity::mapStep(const vanquyen::Direction direction) {
@@ -2495,7 +2820,7 @@ void VanQuyenActivity::renderMap() {
   const int width = safe.width - 40;
   // Landscape: the grid on the left, as tall as fits; the rest in a column on its right.
   const bool land = landscape();
-  const int bottom = renderer.getScreenHeight() - UITheme::getInstance().getMetrics().buttonHintsHeight - 4;
+  const int bottom = renderer.getScreenHeight() - bottomReserve() - 4;
   int y = TouchHeaderBackButton::contentTop(renderer, mappedInput) +
           UITheme::getInstance().getMetrics().verticalSpacing + 4;
   const int small = renderer.getLineHeight(SMALL_FONT_ID);
@@ -2510,101 +2835,126 @@ void VanQuyenActivity::renderMap() {
     sx = x + cell_ * vanquyen::BI_CANH_COLS + 2 * GAP;
     sw = x + width - sx;
   }
-
-  // Thể lực, and the cultivator's wound when there is one.
-  std::snprintf(line, sizeof(line), tr(STR_VQ_BC_THE_LUC), static_cast<unsigned>(state_.theLuc),
-                static_cast<unsigned>(vanquyen::theLucMax(state_)), static_cast<unsigned>(vanquyen::stepCost(state_)));
-  y += drawLines(SMALL_FONT_ID, sx, y, sw, line, land ? 2 : 1, true);
-  if (state_.wound > 0) {
-    std::snprintf(line, sizeof(line), tr(STR_VQ_BC_WOUND), static_cast<unsigned>(state_.wound));
-    if (land) {
-      renderer.drawText(SMALL_FONT_ID, sx, y, line, true);
-      y += small;
-    } else {
-      const int w = renderer.getTextWidth(SMALL_FONT_ID, line);
-      renderer.drawText(SMALL_FONT_ID, x + width - w, y - small, line, true);
-    }
-  }
-  y += 2;
-  drawBar(renderer, sx, y, sw, 10, state_.theLuc, vanquyen::theLucMax(state_));
-  y += 10 + 8;
-
-  // The grid: as large as fits over the legend, the log and the hints.
   const int logHeight = (land ? 4 : 2) * small + 12;
   const int legendHeight = small + 8;
-  if (!land) {
-    const int room = bottom - y - legendHeight - logHeight - 8;
-    cell_ = std::max(8, std::min(width / vanquyen::BI_CANH_COLS, room / vanquyen::BI_CANH_ROWS));
-    mapX_ = x + (width - cell_ * vanquyen::BI_CANH_COLS) / 2;
-    mapY_ = y;
-  } else {
-    mapY_ = gridTop;
-  }
-  for (uint8_t i = 0; i < vanquyen::BI_CANH_TILES; ++i) {
-    const int cx = mapX_ + (i % vanquyen::BI_CANH_COLS) * cell_;
-    const int cy = mapY_ + (i / vanquyen::BI_CANH_COLS) * cell_;
-    const bool here = i == state_.biCanhPos;
-    if (here) {
-      renderer.fillRect(cx, cy, cell_, cell_, true);
-      const int d = cell_ / 2;
-      renderer.fillRoundedRect(cx + (cell_ - d) / 2, cy + (cell_ - d) / 2, d, d, d / 2, Color::White);
-    } else if (!vanquyen::tileVisible(state_, i)) {
-      renderer.fillRectDither(cx, cy, cell_, cell_, Color::LightGray);
-    } else if (!vanquyen::tileVisited(state_, i)) {
-      drawTileMark(renderer, vanquyen::biCanhTile(state_, i), cx, cy, cell_, true);
-    }
-    renderer.drawRect(cx, cy, cell_, cell_, true);
-  }
-  if (!land) y += cell_ * vanquyen::BI_CANH_ROWS + 6;
 
-  // The legend: each mark and its name, on one line when it fits (a list in landscape).
-  {
+  // Thể lực, and the cultivator's wound when there is one; returns the y under it.
+  const auto drawTheLuc = [&](const int top) {
+    int ty = top;
+    std::snprintf(line, sizeof(line), tr(STR_VQ_BC_THE_LUC), static_cast<unsigned>(state_.theLuc),
+                  static_cast<unsigned>(vanquyen::theLucMax(state_)),
+                  static_cast<unsigned>(vanquyen::stepCost(state_)));
+    ty += drawLines(SMALL_FONT_ID, sx, ty, sw, line, land ? 2 : 1, true);
+    if (state_.wound > 0) {
+      std::snprintf(line, sizeof(line), tr(STR_VQ_BC_WOUND), static_cast<unsigned>(state_.wound));
+      if (land) {
+        renderer.drawText(SMALL_FONT_ID, sx, ty, line, true);
+        ty += small;
+      } else {
+        const int w = renderer.getTextWidth(SMALL_FONT_ID, line);
+        renderer.drawText(SMALL_FONT_ID, x + width - w, ty - small, line, true);
+      }
+    }
+    ty += 2;
+    drawBar(renderer, sx, ty, sw, 10, state_.theLuc, vanquyen::theLucMax(state_));
+    return ty + 10 + 8;
+  };
+  const auto drawGrid = [&]() {
+    for (uint8_t i = 0; i < vanquyen::BI_CANH_TILES; ++i) {
+      const int cx = mapX_ + (i % vanquyen::BI_CANH_COLS) * cell_;
+      const int cy = mapY_ + (i / vanquyen::BI_CANH_COLS) * cell_;
+      const bool here = i == state_.biCanhPos;
+      if (here) {
+        renderer.fillRect(cx, cy, cell_, cell_, true);
+        const int d = cell_ / 2;
+        renderer.fillRoundedRect(cx + (cell_ - d) / 2, cy + (cell_ - d) / 2, d, d, d / 2, Color::White);
+      } else if (!vanquyen::tileVisible(state_, i)) {
+        renderer.fillRectDither(cx, cy, cell_, cell_, Color::LightGray);
+      } else if (!vanquyen::tileVisited(state_, i)) {
+        drawTileMark(renderer, vanquyen::biCanhTile(state_, i), cx, cy, cell_, true);
+      }
+      renderer.drawRect(cx, cy, cell_, cell_, true);
+    }
+  };
+  // The legend: each mark and its name, on one line when it fits (a list in landscape); returns the y under it.
+  const auto drawLegend = [&](const int top) {
     const vanquyen::Tile marks[5] = {vanquyen::Tile::YeuThu, vanquyen::Tile::Herb, vanquyen::Tile::Chest,
                                      vanquyen::Tile::Spring, vanquyen::Tile::Boss};
     const char* names[5] = {tr(STR_VQ_BC_L_YEU_THU), tr(STR_VQ_BC_L_HERB), tr(STR_VQ_BC_L_CHEST),
                             tr(STR_VQ_BC_L_SPRING), tr(STR_VQ_BC_L_BOSS)};
+    int ty = top;
     if (land) {
       for (int i = 0; i < 5; ++i) {
-        drawTileMark(renderer, marks[i], sx, y, small, true);
-        renderer.drawText(SMALL_FONT_ID, sx + small + 6, y, names[i], true);
-        y += small + 4;
+        drawTileMark(renderer, marks[i], sx, ty, small, true);
+        renderer.drawText(SMALL_FONT_ID, sx + small + 6, ty, names[i], true);
+        ty += small + 4;
       }
-      y += 6;
-    } else {
-      int total = 0;
-      for (int i = 0; i < 5; ++i) total += small + 4 + renderer.getTextWidth(SMALL_FONT_ID, names[i]) + 12;
-      int lx = x + std::max(0, (width - total) / 2);
-      for (int i = 0; i < 5; ++i) {
-        drawTileMark(renderer, marks[i], lx, y, small, true);
-        lx += small + 4;
-        renderer.drawText(SMALL_FONT_ID, lx, y, names[i], true);
-        lx += renderer.getTextWidth(SMALL_FONT_ID, names[i]) + 12;
-      }
-      y += legendHeight;
+      return ty + 6;
     }
-  }
-
+    int total = 0;
+    for (int i = 0; i < 5; ++i) total += small + 4 + renderer.getTextWidth(SMALL_FONT_ID, names[i]) + 12;
+    int lx = x + std::max(0, (width - total) / 2);
+    for (int i = 0; i < 5; ++i) {
+      drawTileMark(renderer, marks[i], lx, ty, small, true);
+      lx += small + 4;
+      renderer.drawText(SMALL_FONT_ID, lx, ty, names[i], true);
+      lx += renderer.getTextWidth(SMALL_FONT_ID, names[i]) + 12;
+    }
+    return ty + legendHeight;
+  };
   // The last two things that happened (each on up to two lines in landscape).
-  renderer.drawRect(sx, y, sw, logHeight, true);
-  int ly = y + 6;
-  for (int i = 0; i < 2; ++i) {
-    if (mapLog_[i].empty()) continue;
-    const auto style = i == 1 ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
-    if (land) {
-      for (const auto& part : renderer.wrappedText(SMALL_FONT_ID, mapLog_[i].c_str(), sw - 12, 2, style)) {
-        renderer.drawText(SMALL_FONT_ID, sx + 6, ly, part.c_str(), true, style);
-        ly += small;
+  const auto drawLog = [&](const int top) {
+    renderer.drawRect(sx, top, sw, logHeight, true);
+    int ly = top + 6;
+    for (int i = 0; i < 2; ++i) {
+      if (mapLog_[i].empty()) continue;
+      const auto style = i == 1 ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+      if (land) {
+        for (const auto& part : renderer.wrappedText(SMALL_FONT_ID, mapLog_[i].c_str(), sw - 12, 2, style)) {
+          renderer.drawText(SMALL_FONT_ID, sx + 6, ly, part.c_str(), true, style);
+          ly += small;
+        }
+      } else {
+        const std::string fit = renderer.truncatedText(SMALL_FONT_ID, mapLog_[i].c_str(), sw - 12);
+        renderer.drawText(SMALL_FONT_ID, sx + 6, top + 6 + i * small, fit.c_str(), true, style);
       }
-    } else {
-      const std::string fit = renderer.truncatedText(SMALL_FONT_ID, mapLog_[i].c_str(), sw - 12);
-      renderer.drawText(SMALL_FONT_ID, sx + 6, y + 6 + i * small, fit.c_str(), true, style);
     }
+  };
+
+  if (touch() && !land) {
+    // Touch, portrait: the map under the title; the log, thể lực and Rời near the thumb.
+    const Rect leave = mapLeaveRect();
+    const int theLucTop = leave.y - touchGap() - (small + 2 + 10 + 8);
+    const int logTop = theLucTop - logHeight - 8;
+    const int room = logTop - 8 - legendHeight - 6 - y;
+    cell_ = std::max(8, std::min(width / vanquyen::BI_CANH_COLS, room / vanquyen::BI_CANH_ROWS));
+    mapX_ = x + (width - cell_ * vanquyen::BI_CANH_COLS) / 2;
+    mapY_ = y;
+    drawGrid();
+    drawLegend(y + cell_ * vanquyen::BI_CANH_ROWS + 6);
+    drawLog(logTop);
+    drawTheLuc(theLucTop);
+    drawTouchButton(leave, tr(STR_VQ_BC_LEAVE), nullptr, false);
+  } else {
+    y = drawTheLuc(y);
+    if (!land) {
+      // The grid: as large as fits over the legend, the log and the hints.
+      const int room = bottom - y - legendHeight - logHeight - 8;
+      cell_ = std::max(8, std::min(width / vanquyen::BI_CANH_COLS, room / vanquyen::BI_CANH_ROWS));
+      mapX_ = x + (width - cell_ * vanquyen::BI_CANH_COLS) / 2;
+      mapY_ = y;
+    } else {
+      mapY_ = gridTop;
+    }
+    drawGrid();
+    if (!land) y += cell_ * vanquyen::BI_CANH_ROWS + 6;
+    y = drawLegend(y);
+    drawLog(y);
+    if (touch()) drawTouchButton(mapLeaveRect(), tr(STR_VQ_BC_LEAVE), nullptr, false);
   }
 
   // Left/Right on the front, Up/Down on the side: the four steps.
-  const auto labels =
-      mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_VQ_BC_LEAVE)), "", tr(STR_DIR_LEFT), tr(STR_DIR_RIGHT));
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
+  drawButtons(mappedInput.withBackArrow(tr(STR_VQ_BC_LEAVE)), "", tr(STR_DIR_LEFT), tr(STR_DIR_RIGHT));
   renderer.displayBuffer(grayShown_ || artShown_ ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
   grayShown_ = false;
   artShown_ = false;
