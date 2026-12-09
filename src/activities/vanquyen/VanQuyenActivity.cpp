@@ -679,8 +679,12 @@ int VanQuyenActivity::drawCongPhap(const int x, const int top, const int width) 
   const auto& service = vanquyen::deviceVanQuyenService();
   if (service.lastBookHash() == 0 || service.lastBookTitle().empty()) return 0;
   char line[192];
-  std::snprintf(line, sizeof(line), tr(STR_VQ_CONG_PHAP), service.lastBookTitle().c_str(),
-                static_cast<unsigned>(vanquyen::congPhapTang(state_, service.lastBookHash())));
+  const unsigned tang = vanquyen::congPhapTang(state_, service.lastBookHash());
+  // A long title is cut ("…") so the tầng always shows.
+  std::snprintf(line, sizeof(line), tr(STR_VQ_CONG_PHAP), "", tang);
+  const int room = width - renderer.getTextWidth(SMALL_FONT_ID, line) - 4;
+  const std::string title = renderer.truncatedText(SMALL_FONT_ID, service.lastBookTitle().c_str(), std::max(0, room));
+  std::snprintf(line, sizeof(line), tr(STR_VQ_CONG_PHAP), title.c_str(), tang);
   return drawLines(SMALL_FONT_ID, x, top, width, line, 1);
 }
 
