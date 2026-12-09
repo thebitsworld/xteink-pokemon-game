@@ -15,6 +15,14 @@
   the root grows back. Tầng 1 is a move of its element that takes Quyền cước's place in fights, picked against the
   yêu thú; tầng 2 and 3 help a system: chests seen through the fog and always holding a khoáng thạch (Kim), pills
   (Mộc), healing (Thủy), hợp kích and Hỏa moves (Hỏa), thể lực and bí cảnh steps (Thổ). Save version 13.
+  The Tông môn page and the Tàng Kinh Các show a scene when the art pack has one.
+
+### Changed
+
+- **Vạn Quyển: công pháp need their linh căn.** A công pháp of tầng 4-6 fights only while the linh căn of its
+  book's element reaches 2,000, and one of tầng 7-9 at 8,000; until then the move stays out of the list (a lower
+  book takes its place) and the Động phủ shows "Chiêu khóa" with what the root still needs. Tầng 1-3 and Quyền cước
+  need nothing; linh khí already gained is never taken back.
 
 ### Fixed
 

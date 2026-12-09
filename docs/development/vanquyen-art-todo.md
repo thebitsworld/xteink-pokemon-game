@@ -135,12 +135,15 @@ the attached reference image.
 
 ## Phần 2: cho các ý đã duyệt nhưng chưa làm (dự kiến)
 
-Các ý 5-10 trong [vanquyen-ideas.md](vanquyen-ideas.md) chưa có đề xuất chi tiết, nên tên, số lượng
-và chỗ đặt ảnh có thể đổi. **Chỉ nên vẽ phần này sau khi đề xuất chi tiết của ý đó được duyệt**; vẽ
-trước thì có thể phải vẽ lại. Ảnh cảnh vuông dùng như lò đan và Phường thị (1-bit 128 px trên đầu
+Mục 4-7 (ý 5, tông môn) **đã có trong game, vẽ được ngay**. Các ý 6-10 trong
+[vanquyen-ideas.md](vanquyen-ideas.md) chưa có đề xuất chi tiết, nên tên, số lượng và chỗ đặt ảnh có
+thể đổi: **chỉ nên vẽ phần đó sau khi đề xuất của ý được duyệt**; vẽ trước thì có thể phải vẽ lại. Ảnh cảnh vuông dùng như lò đan và Phường thị (1-bit 128 px trên đầu
 danh sách).
 
-### 4. Tông môn · lưu `tong-mon.webp` (ý 5)
+### 4. Tông môn · lưu `tong-mon.webp` (ý 5, **đã có trong game**)
+
+Code đã gọi `tong-mon-nho1b` (ảnh cảnh 128 px trên đầu trang Tông môn) và `tong-mon-icon`; tên đã có
+trong `generate_vanquyen_art.py`. Chưa có ảnh thì trang không có ảnh.
 
 ```
 detailed grayscale pixel art, modern 16-bit style, monochrome, no color,
@@ -157,10 +160,10 @@ and its peaks, centered, character sprite. Square image, 1024x1024. Match the
 style of the attached reference image.
 ```
 
-### 5. Tàng Kinh Các · lưu `tang-kinh-cac.webp` (ý 5)
+### 5. Tàng Kinh Các · lưu `tang-kinh-cac.webp` (ý 5, **đã có trong game**)
 
-Màn Tàng Kinh Các đã có (đợt 2) nhưng chưa có chỗ đặt ảnh cảnh; mục 4 (Tông môn) cũng vậy. Vẽ được,
-nhưng cần thêm code để hiện.
+Code đã gọi `tang-kinh-cac-nho1b` (ảnh cảnh trên đầu danh sách bí tịch) và `tang-kinh-cac-icon` (dòng
+Tàng Kinh Các trên trang Tông môn); tên đã có trong `generate_vanquyen_art.py`.
 
 ```
 detailed grayscale pixel art, modern 16-bit style, monochrome, no color,

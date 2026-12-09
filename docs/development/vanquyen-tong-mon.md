@@ -8,8 +8,8 @@ nav_order: 35
 
 Đề xuất chi tiết cho ý 5 trong [vanquyen-ideas.md](vanquyen-ideas.md) (Tông môn, Tàng Kinh Các, nhiệm
 vụ và vật phẩm nhiệm vụ). **Chủ sở hữu duyệt 2026-12-09** với cả ba phương án đề xuất ở mục 8 (một
-tông môn; giữ qua chuyển thế; nộp thêm tối đa 50 cống hiến mỗi tuần). **Đợt 1 và 2 đã làm** (mục 9 và
-10); đợt 3 chưa làm.
+tông môn; giữ qua chuyển thế; nộp thêm tối đa 50 cống hiến mỗi tuần). **Cả ba đợt đã làm** (mục 9, 10
+và 11).
 
 ## 1. Số đo kinh tế hiện tại
 
@@ -222,3 +222,30 @@ khi đủ cống hiến, tầng thấp trước, hệ có linh căn mạnh nhấ
   thể lực, rương cộng dồn). Từng hiệu ứng riêng lẻ đổi ít; mức tăng đến từ cộng dồn.
 - Tông môn vẫn hút khoảng 55-65% thu nhập; người đọc 30 phút dư nhiều hơn trước. Nếu cần chỗ tiêu
   thêm, xem câu hỏi 3 (mục 8) hoặc các ý sau.
+
+## 11. Đợt 3 đã làm (2026-12-09)
+
+- **Chủ sở hữu chọn (2026-12-09): khóa hẳn.** Công pháp chưa đủ linh căn không ra chiêu; bốn ô chiêu
+  lấy các công pháp tầng cao nhất *đã đủ* linh căn, nên sách tầng thấp hơn có thể thế chỗ. Quyền cước
+  luôn còn. Không có phương án "hạ tầng tạm".
+- Code: `congPhapRootNeed`, `congPhapMoveReady` (VanQuyenGame), bộ lọc trong `loadMoves`. Động phủ ghi
+  "Chiêu khóa: cần linh căn <hệ> có/cần" dưới dòng công pháp khi chiêu của sách đọc gần nhất bị khóa.
+  Không đổi save.
+- Ảnh cảnh: trang Tông môn gọi `tong-mon-nho1b`, Tàng Kinh Các gọi `tang-kinh-cac-nho1b` (128 px trên
+  đầu danh sách, như lò đan); dòng Tàng Kinh Các dùng `tang-kinh-cac-icon`.
+
+**Đo** (như mục 10, trung bình 40 lần chạy, có bí tịch):
+
+| Mức linh căn (tầng 4-6 / 7-9) | 30 phút: thu/ngày, dư | 60 phút | 120 phút |
+|---|---|---|---|
+| Chưa có luật | 159, 11.500 | 113, 3.700 | 82, 1.700 |
+| **2.000 / 8.000 (đang dùng)** | **70, 3.600** | **83, 2.700** | **62, 1.400** |
+| 1.500 / 6.000 | 93, 4.800 | 118, 4.400 | 80, 1.700 |
+| 1.000 / 4.000 | như chưa có luật (không khóa lần nào) | | |
+
+- Mức 2.000/8.000 của đề xuất làm thu nhập giảm mạnh: người đọc 30 phút còn 44%, 60 phút 73%, 120
+  phút 76%. Người chơi đọc sách nhiều hệ nên linh căn từng hệ lên chậm, và chiêu tầng cao bị khóa lâu
+  hơn; thua trận nhiều hơn nên ít linh thạch hơn. Thời gian một kiếp gần như không đổi (166 → 170 ngày
+  với 30 phút, 47 → 53 với 120 phút).
+- Đây là chỗ cần chủ sở hữu quyết: giữ 2.000/8.000 (luật gắt, khuyến khích đọc tập trung một hệ) hay
+  hạ xuống 1.500/6.000 (ít ảnh hưởng hơn). Đổi chỉ cần sửa hai hằng `CONG_PHAP_ROOT_MID/HIGH`.
