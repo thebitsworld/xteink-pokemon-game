@@ -18,7 +18,7 @@ beasts), 4a (đan dược and pháp bảo), 4b (combat) and 4c (bí cảnh, beas
 | Động phủ, Tu luyện, Linh thú, Bảo khố, Phường thị, bí cảnh and its map, battle, cơ duyên, thiên kiếp, đột phá, chuyển thế screens | `src/activities/vanquyen/VanQuyenActivity.h/.cpp` |
 | Sleep screen (Sleep Screen = Vạn Quyển, value 13) | `src/activities/boot_sleep/SleepActivity.cpp` (`renderVanQuyenSleepScreen`) |
 | Book-opening popup | `src/activities/reader/BookLoadingFeedback.*`, `ReaderActivity.cpp` |
-| Strings | `STR_VQ_*` in `lib/I18n/translations/{english,vietnamese}.yaml` |
+| Strings | `STR_VQ_*` in `lib/I18n/translations/{english,vietnamese}.yaml` (built-in tables are 32-bit since 2026-12-10: no 64 KB cap; a pack from the SD card still is) |
 | Names on screen (realms, beasts, items...) | `src/vanquyen/VanQuyenNames.h/.cpp` (namespace `vqtext`) |
 | Art (SD card, not committed) | `scripts/generate_vanquyen_art.py` from the inkdex repo's `assets/game/build` |
 | Test save for the simulator | `scripts/vanquyen_test_save.py` (`VQ_BEASTS=1` for a v11 save with eggs, beasts, herbs, pills, pháp bảo, two yêu thú waiting and linh thạch; `VQ_WOUND`, `VQ_THE_LUC`, `VQ_CO_DUYEN=1|2`, `VQ_RARE=1`, `VQ_LO`, `VQ_DAO_TAM`, `VQ_DON_NGO=1`; `VQ_LK=31000 VQ_TRIAL=3` puts the tâm ma kiếp before Nguyên Anh) |

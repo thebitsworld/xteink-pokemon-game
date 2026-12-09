@@ -26,9 +26,10 @@
 
 ### Changed
 
-- **Translations: equal strings share their bytes.** The string generator lays each language's strings out longest
-  first and points an equal string, or one that ends a longer one, into it. The Vietnamese strings had passed the
-  64 KB a language can hold; they now take about 64.1 KB.
+- **Translations: no 64 KB cap.** The Vietnamese strings had passed the 64 KB a language could hold, because each
+  string's place was a 16-bit offset. The built-in offset tables are now 32-bit (about 10 KB more flash for English
+  and Vietnamese), and the generator lays each language's strings out longest first, pointing an equal string, or
+  one that ends a longer one, into it. Language packs from the SD card are unchanged (64 KB slots).
 - **Vạn Quyển: công pháp need their linh căn.** A công pháp of tầng 4-6 fights only while the linh căn of its
   book's element reaches 1,500, and one of tầng 7-9 at 6,000; until then the move stays out of the list (a lower
   book takes its place) and the Động phủ shows "Chiêu khóa" with what the root still needs. Tầng 1-3 and Quyền cước

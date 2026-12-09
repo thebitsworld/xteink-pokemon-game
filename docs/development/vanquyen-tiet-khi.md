@@ -118,8 +118,9 @@ Tháng nhuận không tính là ngày lễ. Vẫn không đổi save.
   hiện ở Động phủ.
 - Khác đề xuất: không thêm chữ "+20%" vào ô linh khí của Tu luyện, vì thẻ tiết khí đã ghi.
 - **Bộ chữ:** chữ tiếng Việt vượt 64 KB (giới hạn của bảng vị trí 16 bit). `scripts/gen_i18n.py` nay
-  gộp chuỗi giống nhau và chuỗi là đuôi của chuỗi khác; tiếng Việt còn khoảng 64,1 KB, **chỉ dư khoảng
-  1,3 KB** cho chữ mới. Tính năng sau cần nhiều chữ thì phải đổi cách lưu (ví dụ hai khối chữ).
+  gộp chuỗi giống nhau và chuỗi là đuôi của chuỗi khác, và (chủ sở hữu chọn, 2026-12-10) bảng vị trí
+  của các ngôn ngữ dựng sẵn là **32 bit**: tốn thêm khoảng 10 KB flash, không còn giới hạn 64 KB. Gói
+  ngôn ngữ từ thẻ SD vẫn dùng ô 64 KB như cũ.
 
 **Đo** (`VanQuyenPace --economy`, trung bình 40 lần chạy, có bí tịch):
 
