@@ -1242,6 +1242,7 @@ inline std::vector<SettingInfo> buildAppsSettingsList(const std::vector<SettingI
 #if defined(CROSSINK_ENABLE_VANQUYEN)
   addSettingByName(settings, allSettings, StrId::STR_VANQUYEN);
   addSettingByName(settings, allSettings, StrId::STR_VANQUYEN_HOME_SCREEN);
+  addSettingByName(settings, allSettings, StrId::STR_VANQUYEN_ORIENTATION);
 #endif
 #if defined(CROSSINK_ENABLE_LUA_APPS)
   addSettingByName(settings, allSettings, StrId::STR_APPS_TITLE);
