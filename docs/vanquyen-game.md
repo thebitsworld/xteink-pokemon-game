@@ -202,6 +202,26 @@ five maps, one per element. Explore one at a time; you can give a map up and it 
 - Beat the beast king for spirit stones, beast cores and a good treasure, and the realm
   counts as conquered. It is a goal to come back to, not a wall.
 
+## The sect
+
+From Foundation Building on, the **Sect** page (*Tông môn*) opens. Join the **Vạn Quyển Sect**
+there.
+
+- **Weekly quests.** Every Monday a new board of three quests: read some minutes of books of
+  one element, win fights, make pills, open realm chests (or beat a beast king, from True
+  disciple on), and one quest that asks you to **hand in quest items**. A finished quest gives
+  **contribution** (*cống hiến*) at once; for the hand-in quest, select it once you hold the
+  items. Unfinished quests go away with the week, with no penalty.
+- **Ranks.** Contribution earned raises your rank: Outer disciple, Inner disciple (from Core
+  Formation, 300 earned), True disciple (Deity Transformation, 1,000) and Elder (Body
+  Integration, 2,500). A higher rank brings harder quests that pay more.
+- **Quest items** (*vật phẩm nhiệm vụ*): spirit ore from realm chests, demon bone from won
+  fights and spirit wood from herb tiles, each in Low, Middle and High grade (High from Nascent
+  Soul). They only serve the sect's quests. The Market sells them once you are in the sect:
+  Low grade 30 stones, Middle 120 (from Inner disciple), High 400 (from True disciple).
+- **Donate items** for contribution: 2, 8 or 25 by grade, up to 50 a week.
+- Rank, contribution and items stay after reincarnation.
+
 ## Battles
 
 Battles are turn-based. Each turn you pick a move for your cultivator, then a command for
@@ -236,7 +256,7 @@ True Immortal, Mystic Immortal, Golden Immortal) shown on the Cave.
 
 The **Today** tab has a Vạn Quyển card: your guardian beast, your realm and stage with a
 progress bar, and a short line of what waits for you, such as a fortune, beasts waiting to
-fight, newly hatched beasts, new eggs, new treasures or a free incubator. Select or tap the
+fight, newly hatched beasts, new eggs, new treasures, a free incubator or sect news. Select or tap the
 card to open the game. The game never interrupts your reading.
 
 The card can be turned off with **Vạn Quyển on Today** in **Settings > Apps & features**.

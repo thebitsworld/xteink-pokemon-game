@@ -33,7 +33,8 @@ the I18n keys (`STR_VQ_REALM_*`, `STR_VQ_STAGE_*`, `STR_VQ_LAYER`, `STR_VQ_ELEM_
 names for the host tests and the logs, so a new name needs both a `lib/VanQuyen` entry and EN + VI
 keys. The names table for players is at the end of [vanquyen-game.md](../vanquyen-game.md).
 
-Save format v11 (`/.crosspoint/vanquyen.bin`, 1,368 B), reads v1-v10 (v10 adds the lò đan, v11 đạo tâm and đốn ngộ). The service keeps its State
+Save format v12 (`/.crosspoint/vanquyen.bin`, 1,416 B), reads v1-v11 (v10 adds the lò đan, v11 đạo tâm and đốn ngộ,
+v12 the tông môn: rank, cống hiến, the week's quest board, quest items). The service keeps its State
 copies and save buffers on the heap (each ~1.4 KB since v9). Last measured, after the screen redesign
 (2026-12-09): pokemon-x4-pro 93.6% (6,134,028 of 6,553,600 B), pokemon-x4-classic 88.0% (5,769,297 B),
 pokemon-x3 95.5% (6,260,154 B, with the lò đan): the X3 has the least room left.

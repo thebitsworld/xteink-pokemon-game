@@ -97,7 +97,9 @@ truyền, trưởng lão. Tạo mục tiêu mỗi tuần.
     như thu nhập.
 - Con số (phẩm, tỉ lệ rơi, giá, nhiệm vụ mỗi tuần) sẽ chốt trong đề xuất chi tiết, nên đo bằng
   `VanQuyenPace` (thêm linh thạch và vật phẩm vào mô phỏng) để thu và chi cân nhau.
-- **Đề xuất chi tiết** (2026-12-09, chờ duyệt): [vanquyen-tong-mon.md](vanquyen-tong-mon.md).
+- **Đề xuất chi tiết:** [vanquyen-tong-mon.md](vanquyen-tong-mon.md). Duyệt 2026-12-09 (một tông môn,
+  giữ qua chuyển thế, nộp thêm tối đa 50 cống hiến mỗi tuần); đợt 1 (tông môn, nhiệm vụ, vật phẩm) đã
+  làm, đợt 2 (Tàng Kinh Các) và 3 (luật linh căn cho công pháp) chưa.
 
 - Trạng thái: Duyệt (2026-12-09), chi tiết ở trên
 

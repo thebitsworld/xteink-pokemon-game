@@ -186,6 +186,24 @@ có thể bỏ bí cảnh, khi đó bản đồ làm lại từ đầu.
 - Đánh bại yêu vương được linh thạch, yêu đan và một pháp bảo tốt, và bí cảnh được tính là đã
   chinh phục. Đó là mục tiêu để quay lại, không phải bức tường.
 
+## Tông môn
+
+Từ Trúc Cơ, trang **Tông môn** mở ra. Gia nhập **Vạn Quyển Tông** ở đó.
+
+- **Nhiệm vụ tuần.** Mỗi thứ Hai có bảng ba nhiệm vụ mới: đọc một số phút sách của một hệ,
+  thắng trận, luyện thành đan, mở rương bí cảnh (hoặc hạ một yêu vương, từ Chân truyền), và một
+  nhiệm vụ **nộp vật phẩm nhiệm vụ**. Xong nhiệm vụ là nhận **cống hiến** ngay; nhiệm vụ nộp
+  vật phẩm thì chọn nó khi đã đủ đồ. Hết tuần, nhiệm vụ chưa xong mất đi, không bị phạt.
+- **Chức vị.** Tổng cống hiến đã nhận nâng chức vị: Đệ tử ngoại môn, Đệ tử nội môn (từ Kết
+  Đan, tổng 300), Chân truyền (Hóa Thần, 1.000) và Trưởng lão (Hợp Thể, 2.500). Chức cao thì
+  nhiệm vụ khó hơn, thưởng nhiều hơn.
+- **Vật phẩm nhiệm vụ:** khoáng thạch từ rương bí cảnh, yêu cốt từ trận thắng, linh mộc từ ô
+  thảo dược, mỗi loại có Hạ, Trung và Thượng phẩm (Thượng phẩm từ Nguyên Anh). Chúng chỉ dùng
+  cho nhiệm vụ tông môn. Phường thị bán chúng khi đã vào tông môn: Hạ phẩm 30 linh thạch, Trung
+  phẩm 120 (từ Nội môn), Thượng phẩm 400 (từ Chân truyền).
+- **Nộp thêm vật phẩm** đổi cống hiến: 2, 8 hoặc 25 tùy phẩm, tối đa 50 mỗi tuần.
+- Chức vị, cống hiến và vật phẩm giữ qua chuyển thế.
+
 ## Chiến đấu
 
 Chiến đấu theo lượt. Mỗi lượt đạo hữu chọn một chiêu, rồi một lệnh cho linh thú:
@@ -218,7 +236,7 @@ Tiên) hiện trên Động phủ.
 
 Thẻ **Hôm nay** có một thẻ Vạn Quyển: hộ pháp, cảnh giới và tiểu cảnh với thanh tiến độ, và
 một dòng ngắn báo những gì đang chờ, như có cơ duyên, yêu thú chờ, thú vừa nở, trứng mới,
-pháp bảo mới hay ô ấp trống. Chọn hoặc chạm vào thẻ để mở trò chơi. Trò chơi không bao giờ
+pháp bảo mới, ô ấp trống hay tông môn có tin mới. Chọn hoặc chạm vào thẻ để mở trò chơi. Trò chơi không bao giờ
 làm phiền lúc đang đọc sách.
 
 Có thể tắt thẻ này bằng **Vạn Quyển trên Hôm nay** trong **Cài đặt > Ứng dụng & tính năng**.

@@ -533,6 +533,30 @@ làm luôn"); the numbers below are the first ones, open to change.
   life of an hour a day ends with fewer beasts hatched (12 against 20 in the first life, more eggs
   waiting): not looked into yet; likely the faster realms bring better eggs that incubate longer.
 
+## Tông môn, phase 1 (2026-12-09)
+
+The proposal, the owner's decisions and the measurements are in
+[vanquyen-tong-mon.md](vanquyen-tong-mon.md); the rules as built (`lib/VanQuyen/VanQuyenSect.h`):
+
+- **Joining:** one sect, the Vạn Quyển Tông, from Trúc Cơ, on its own page (Tông môn, after Bí cảnh).
+- **Ranks** (0 none, 1-4): ngoại môn on joining; nội môn from Kết Đan with 300 cống hiến earned in
+  all; chân truyền from Hóa Thần with 1,000; trưởng lão from Hợp Thể with 2,500. Promotion happens by
+  itself when both are met (on a gain, a breakthrough or opening the game).
+- **Board:** made on the first credit or opening of a Monday-Sunday week (`weekOf`): two quests of
+  different kinds drawn from Read (an element, 60/100/140/180 minutes by tier), Win (3/5/8/10), Craft
+  (2/3/5/6 pills made), Chest (3/5/6/8) or, from tier 3, Yêu vương (1); and one Collect quest (one
+  quest item: 3 Hạ, 3 Trung, 2 Thượng, 3 Thượng by tier). The tier is the rank when the board was
+  made. Rewards 40/55/70/80 cống hiến, Collect 60/80/100/120, paid when the quest is done (Collect:
+  when handed in from the list). The week's unfinished quests go with it.
+- **Quest items:** khoáng thạch (bí cảnh chests 40/10/3%), yêu cốt (won fights 20/5/1%), linh mộc
+  (herb tiles 30/8/2%), by Hạ/Trung/Thượng; Thượng from Nguyên Anh; nothing drops outside the sect.
+  Up to 99 of each. The Phường thị sells them at 30/120/400 linh thạch, each grade from the rank
+  1/2/3.
+- **Nộp thêm:** an extra item gives 2/8/25 cống hiến by grade, at most 50 a week.
+- **Chuyển thế** keeps rank, cống hiến, items and the board.
+- **Save v12** (1,416 B, reads v1-v11).
+- **Not yet:** the Tàng Kinh Các and bí tịch (phase 2), the linh căn rule for công pháp (phase 3).
+
 ## The card on Hôm nay
 
 Decided with the owner (2026-12-08): the reader learns that something waits in Vạn Quyển from a card

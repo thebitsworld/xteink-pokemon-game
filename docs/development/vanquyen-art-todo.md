@@ -202,10 +202,12 @@ numbers, no letters. Wide landscape 3:2 image, 1536x1024. Match the style of
 the attached reference image.
 ```
 
-### 7. Vật phẩm nhiệm vụ theo phẩm · lưu `vatpham-nhiem-vu.webp` (ý 5)
+### 7. Vật phẩm nhiệm vụ theo phẩm · lưu `vatpham-nhiem-vu.webp` (ý 5, **đã có trong game**)
 
-Ví dụ ba loại, mỗi loại ba phẩm (thường, quý, hiếm). Loại và số phẩm chờ đề xuất chi tiết.
-**Tách thành (ví dụ):** `khoang-thach-1`, `khoang-thach-2`, `khoang-thach-3`, `yeu-cot-1`,
+Tông môn đợt 1 đã làm (2026-12-09): ba loại, mỗi loại Hạ, Trung, Thượng phẩm. **Vẽ được ngay**: code
+đã gọi các icon này (hàng nhiệm vụ, Nộp thêm, Phường thị) và `generate_vanquyen_art.py` đã có tên;
+chưa có ảnh thì hàng không có icon.
+**Tách thành:** `khoang-thach-1`, `khoang-thach-2`, `khoang-thach-3`, `yeu-cot-1`,
 `yeu-cot-2`, `yeu-cot-3`, `linh-moc-1`, `linh-moc-2`, `linh-moc-3`.
 
 ```

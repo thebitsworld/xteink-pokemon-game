@@ -1,5 +1,21 @@
 ## [Unreleased]
 
+### Added
+
+- **Vạn Quyển: the tông môn.** From Trúc Cơ the new **Tông môn** page lets the cultivator join the Vạn Quyển Tông.
+  Every Monday brings a board of three quests (read minutes of an element, win fights, make pills, open bí cảnh
+  chests or beat a yêu vương, and one quest that asks for quest items); finished quests give cống hiến, which raises
+  the rank (ngoại môn, nội môn, chân truyền, trưởng lão; each also needs a realm). The new quest items (khoáng
+  thạch, yêu cốt, linh mộc, in Hạ, Trung and Thượng phẩm) drop from bí cảnh chests, won fights and herb tiles, and
+  the Phường thị sells them by rank; extra ones can be donated for up to 50 cống hiến a week. Rank, cống hiến and
+  items stay after chuyển thế. Save version 12; older saves load unchanged. The page tabs now size to their labels.
+
+### Fixed
+
+- **Vạn Quyển art on the Metalio Plus is no longer washed out.** Its 4-bit art went through the tone curve made for
+  the X4's darker grays, which turned everything lighter than mid-gray white; the Động phủ, beasts and the sleep
+  screen now use even grays there.
+
 ## [2.7.0] - 2026-12-09
 
 ### Added

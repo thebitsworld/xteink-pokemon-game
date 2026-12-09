@@ -7,8 +7,9 @@ nav_order: 35
 # Vạn Quyển: đề xuất Tông môn (2026-12-09)
 
 Đề xuất chi tiết cho ý 5 trong [vanquyen-ideas.md](vanquyen-ideas.md) (Tông môn, Tàng Kinh Các, nhiệm
-vụ và vật phẩm nhiệm vụ). **Chưa làm code**: chờ chủ sở hữu duyệt. Mọi con số dưới đây là đề xuất,
-đo lại sau khi làm.
+vụ và vật phẩm nhiệm vụ). **Chủ sở hữu duyệt 2026-12-09** với cả ba phương án đề xuất ở mục 8 (một
+tông môn; giữ qua chuyển thế; nộp thêm tối đa 50 cống hiến mỗi tuần). **Đợt 1 đã làm** (mục 9); đợt 2
+và 3 chưa làm.
 
 ## 1. Số đo kinh tế hiện tại
 
@@ -162,3 +163,31 @@ Mỗi đợt có test, chạy thử trên simulator rồi commit riêng.
 3. **Cho nộp thêm vật phẩm nhiệm vụ đổi cống hiến?** Đây là chỗ hút tiền dư không đáy cho người đọc
    ít. Nhưng nó cho đổi gián tiếp linh thạch ra bí tịch, nên nếu làm thì giới hạn (ví dụ tối đa 50
    cống hiến mỗi tuần). Đề xuất: có, giới hạn 50 mỗi tuần.
+
+## 9. Đợt 1 đã làm (2026-12-09)
+
+- Code: `lib/VanQuyen/VanQuyenSect.{h,cpp}`; móc vào `creditMinutes` (nhiệm vụ đọc), `craftPill`,
+  `finishBattle` (thắng trận, yêu cốt), `openChest` (rương, khoáng thạch), ô thảo dược (linh mộc), yêu
+  vương, `breakthrough` (thăng chức). Save v12 (+48 byte). Trang Tông môn và danh sách Nộp thêm trong
+  `VanQuyenActivity`; hàng vật phẩm ở Phường thị; "tông môn có tin mới" trên thẻ Hôm nay.
+- Khác đề xuất: nhiệm vụ thu thập cấp 2 là **3 trung phẩm** (một loại, 360 linh thạch nếu mua hết)
+  thay cho "2 trung + 2 hạ", vì mỗi nhiệm vụ chỉ đòi một loại vật phẩm.
+- Ảnh vật phẩm: code tìm `khoang-thach-1-icon` .. `linh-moc-3-icon` (theo tên tách trong
+  [vanquyen-art-todo.md](vanquyen-art-todo.md) mục 7); chưa có ảnh thì hàng không có icon.
+
+**Đo lại** (`VanQuyenPace --economy`; người chơi làm hết bảng, thiếu vật phẩm thì mua, nộp thêm đồ
+rơi):
+
+| Đọc mỗi ngày | Dư cuối kiếp, trước | Dư cuối kiếp, sau | Chức vị cuối kiếp 1 | Tổng cống hiến |
+|---|---|---|---|---|
+| 30 phút | 21.600 | 6.800 | Trưởng lão | 4.600 |
+| 60 phút | 7.800 | 1.100 | Chân truyền | 1.700 |
+| 120 phút | 3.900 | 3.100 | Chân truyền | 1.000 |
+
+- Tông môn hút khoảng 70% thu nhập của người đọc 30 và 60 phút, đúng mục tiêu 50-90%. Người đọc 120
+  phút một kiếp chỉ ~6 tuần nên ít tuần nhiệm vụ hơn.
+- Cống hiến mỗi tuần 70-200, tùy chức vị.
+- Mua thêm Hạ phẩm để nộp (khi dư trên 500 linh thạch) gần như không đổi kết quả: giới hạn 50 mỗi
+  tuần nhỏ so với nhiệm vụ.
+- Người mô phỏng mua lò đan chậm hơn một cảnh giới vì tiền đi vào nhiệm vụ trước; người chơi thật tự
+  chọn.
