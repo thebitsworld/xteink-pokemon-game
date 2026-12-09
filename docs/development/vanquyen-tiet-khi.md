@@ -1,7 +1,8 @@
-# Vạn Quyển: tiết khí và lễ Tết (đề xuất, chờ duyệt)
+# Vạn Quyển: tiết khí và lễ Tết (đã làm)
 
 Đề xuất chi tiết cho ý 10 trong [vanquyen-ideas.md](vanquyen-ideas.md), ngày 2026-12-10. Hệ của mùa
-đã được chủ sở hữu chốt (2026-12-09); phần dưới là luật, con số và màn hình. **Chưa code.**
+đã được chủ sở hữu chốt (2026-12-09); phần dưới là luật, con số và màn hình. **Đã duyệt 2026-12-10**
+với các câu trả lời ở mục 8.
 
 ## 1. Tóm tắt
 
@@ -88,3 +89,51 @@ Năm hệ gần bằng nhau (~73 ngày), nên không hệ nào thiệt. Hôm nay
 3. **Yêu thú theo mùa**: thêm luật yêu thú hệ của mùa gặp nhiều hơn? Đề xuất: để sau.
 4. **Các lễ khác** (Rằm tháng Giêng, Đoan ngọ, Vu Lan) có thưởng không? Đề xuất: chỉ Tết và Trung thu,
    các ngày rằm đó vẫn ×1,5 như mọi rằm.
+
+## 8. Chủ sở hữu trả lời (2026-12-10)
+
+1. **+20%**, như đề xuất.
+2. **Không phạt, không giảm**: sách bị mùa khắc vẫn như thường.
+3. **Làm luôn yêu thú theo mùa**: 30% số lần gặp là yêu thú hệ của mùa, 70% vẫn theo hệ của sách.
+4. **Thêm các ngày lễ**, mỗi lễ một thưởng riêng (cùng Tết và Trung thu ở mục 4):
+
+| Lễ (âm lịch) | Thưởng trong ngày |
+|---|---|
+| Rằm tháng Giêng (Nguyên tiêu) | linh khí ×2, cơ duyên lớn |
+| Giỗ Tổ (10/3) | cơ duyên lớn |
+| Đoan ngọ (5/5) | thắng yêu thú được gấp đôi linh thạch |
+| Vu Lan (rằm tháng Bảy) | đọc trong ngày được đạo tâm +10 |
+| Ông Táo (23 tháng Chạp) | luyện đan +10% thành công |
+
+Tháng nhuận không tính là ngày lễ. Vẫn không đổi save.
+
+## 9. Đã làm (2026-12-10)
+
+- `lib/Desk/Lunar`: `sunLongitudeAtDayEnd`, `solarTermOf` (test với các mốc 2026-2027: Lập xuân 4/2,
+  Xuân phân 21/3, Hạ chí 21/6, Thu phân 23/9, Đông chí 22/12).
+- Thư viện game: `seasonElement`, `festivalOf`, `lunarDatePercent`, `State::today` (không lưu). Service
+  điền `today` vào mọi bản sao state; công cụ `VanQuyenPace` cũng vậy (`VQ_NO_SEASON=1` để tắt).
+- Màn hình: trang **Tu luyện** có thẻ tiết khí (tên, mùa, +20%; tô đậm ngày giao tiết) và thẻ lễ thay
+  thẻ rằm. Động phủ có ảnh không có chỗ cho các dòng này (rằm cũng vậy); khi không có ảnh, dòng chữ
+  hiện ở Động phủ.
+- Khác đề xuất: không thêm chữ "+20%" vào ô linh khí của Tu luyện, vì thẻ tiết khí đã ghi.
+- **Bộ chữ:** chữ tiếng Việt vượt 64 KB (giới hạn của bảng vị trí 16 bit). `scripts/gen_i18n.py` nay
+  gộp chuỗi giống nhau và chuỗi là đuôi của chuỗi khác; tiếng Việt còn khoảng 64,1 KB, **chỉ dư khoảng
+  1,3 KB** cho chữ mới. Tính năng sau cần nhiều chữ thì phải đổi cách lưu (ví dụ hai khối chữ).
+
+**Đo** (`VanQuyenPace --economy`, trung bình 40 lần chạy, có bí tịch):
+
+| Trường hợp | 30 phút: thu/ngày | 60 phút | 120 phút |
+|---|---|---|---|
+| Không có tiết khí và lễ (`VQ_NO_SEASON=1`) | 93 | 118 | 80 |
+| **Có tiết khí và lễ** | **160** | **119** | **82** |
+| có, trừ +20% sách hợp mùa | 136 | 102 | 92 |
+| có, trừ yêu thú theo mùa | 166 | 122 | 89 |
+| có, trừ các ngày ×2 và Đoan ngọ | 158 | 120 | 82 |
+| có, trừ cơ duyên lớn ngày giao tiết và lễ | 141 | 121 | 86 |
+
+- Người đọc 60 và 120 phút gần như không đổi (+1%, +2%).
+- Người đọc 30 phút tăng mạnh (93 → 160), về lại mức trước luật linh căn đợt 3 (159). Bỏ riêng hiệu
+  ứng nào thì vẫn cao: người này đứng ngay dưới ngưỡng 6.000 của chiêu tầng 7-9, nên một chút sức mạnh
+  thêm (linh căn, linh thú, pháp bảo từ cơ duyên) đủ mở chiêu sớm hơn. Kết quả nhạy với ngưỡng, nên
+  nhìn xu hướng hơn là con số đúng.

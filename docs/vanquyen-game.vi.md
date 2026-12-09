@@ -68,6 +68,14 @@ Quyển trên **Hôm nay**.
   quá nữa thì chỉ còn chút ít (kinh mạch quá tải). Trò chơi khuyến khích đọc đều đặn, không
   phải đọc dồn một ngày.
 - **Rằm và mùng một** âm lịch: linh khí được gấp rưỡi.
+- **Tiết khí và mùa.** Năm theo 24 tiết khí. Mỗi mùa thuộc một hệ: Xuân Mộc, Hạ Hỏa, Thu Kim,
+  Đông Thủy, và 18 ngày cuối mỗi mùa là Thổ. Đọc sách cùng hệ với mùa được thêm 20% linh khí (linh
+  căn cũng tăng theo); 3 trong 10 yêu thú gặp được là hệ của mùa; ngày giao tiết có cơ duyên lớn.
+  Không mùa nào làm sách bị thiệt.
+- **Ngày lễ** (âm lịch): Tết, mùng 1-3 tháng Giêng (linh khí ×1,5, cơ duyên lớn mỗi ngày); Rằm
+  tháng Giêng và Trung thu (linh khí ×2, cơ duyên lớn); Giỗ Tổ (cơ duyên lớn); Đoan ngọ (thắng yêu
+  thú được gấp đôi linh thạch); Vu Lan (đọc sách được đạo tâm +10); Ông Táo (luyện đan +10% thành
+  công).
 
 Đọc khoảng một giờ mỗi ngày thì một kiếp mất chừng ba tháng để tới cảnh giới cao nhất là
 Phi Thăng. Các cảnh giới đầu đến nhanh, càng về sau càng giãn ra.
@@ -112,7 +120,8 @@ Trang **Tu luyện**, cạnh Động phủ, cho thấy thói quen đọc:
   kiếp, tự dùng khi cần.
 - **Thử thách tuần**: đọc 5 ngày trong một tuần (thứ Hai đến Chủ nhật) để nhận một bùa và
   thêm linh khí.
-- **Rằm hoặc mùng một**, nếu hôm nay đúng ngày.
+- **Rằm hoặc mùng một**, hoặc ngày lễ, nếu hôm nay đúng ngày.
+- **Tiết khí**: tên tiết khí và hệ của mùa; ngày giao tiết được tô đậm.
 - **Đạo tâm**, từ 0 tới 100: mỗi ngày đọc +2, ngày có **đốn ngộ** +3, chuỗi ngày bị đứt thì
   mỗi ngày bỏ lỡ −5 (tối đa −20; ngày có bùa hộ pháp đỡ thì không mất).
 - **Đốn ngộ**: đọc liền 45 phút không đóng sách thì từ phút sau đó mỗi phút được thêm một nửa

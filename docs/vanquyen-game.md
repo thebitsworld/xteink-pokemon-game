@@ -74,6 +74,15 @@ tile), or from the Vạn Quyển card on the **Today** tab.
   half, and after that only a little. The game is meant for a steady habit, not marathon days.
 - **Full moon and new moon.** On the full moon and the new moon of the lunar calendar, qi is
   worth one and a half times as much.
+- **Solar terms and seasons.** The year follows the 24 solar terms (*tiết khí*). Each season
+  has an element: spring Wood, summer Fire, autumn Metal, winter Water, and the last 18 days
+  of every season Earth. A book of the season's element earns 20% more qi (its spirit root
+  grows as much); 3 in 10 beasts met come from the season; the first day of a term brings a
+  big fortune. Nothing is ever lower in another season.
+- **Festivals** (lunar calendar): Tết, the first three days of the year (qi ×1.5, a big
+  fortune each day); the Lantern Festival and Mid-Autumn (qi ×2, a big fortune); Hung Kings'
+  Day (a big fortune); the Double Fifth (won fights pay double spirit stones); Vu Lan
+  (reading raises the dao heart by 10); Kitchen Gods' Day (pills +10% success).
 
 At about an hour of reading a day, one life takes about three months to reach the top
 realm, Ascension. The early realms come quickly; the later ones spread out.
@@ -122,7 +131,8 @@ comes. Lose and your Dao heart falls by 10, but your trial days stay: heal and t
   the trial, used on its own.
 - **The weekly challenge**: read on 5 days of a Monday-to-Sunday week to earn a charm and
   some qi.
-- **Full moon or new moon**, when today is one.
+- **Full moon or new moon**, or today's festival, when today is one.
+- **The solar term**: its name and the season's element; marked on the first day of a term.
 - **Dao heart** (*đạo tâm*), from 0 to 100: each reading day adds 2, a day of
   **enlightenment** adds 3, and a broken streak takes 5 a missed day (20 at most; a day a
   guardian charm covers costs nothing).

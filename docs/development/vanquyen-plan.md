@@ -126,7 +126,8 @@ and Động phủ says the clock must be synced (Wi-Fi once is enough).
 | **Thiên kiếp = reading trial** | Breaking into a major realm needs linh khí and quyển ("Balance" below), then a trial: a set number of minutes a day for a set number of days in a row (table below). The trial starts the first day both are met; a missed day starts it over unless a bùa covers it. Phase 4 adds the boss fight after the trial | trial day count, trial minutes today |
 | **Bùa hộ pháp** | Covers one missed day, for the streak and the trial, used automatically on the next reading day. Hold at most 3 | bùa count |
 | **Weekly challenge** | 5 reading days in a Monday-Sunday week: 1 bùa hộ pháp and 300 linh khí | week index, reading days this week |
-| **Rằm and mùng một** | On lunar days 1 and 15 (`lib/Desk/Lunar`, already in every pokemon build), linh khí ×1.5 | none |
+| **Rằm and mùng một** | On lunar days 1 and 15 (`lib/Desk/Lunar`, already in every pokemon build), linh khí ×1.5; Nguyên tiêu and Trung thu ×2, Tết ×1.5 for mùng 1-3 (`lunarDatePercent`) | none |
+| **Tiết khí and lễ** | `State::today` (not saved), filled by the service from `desk::sunLongitudeAtDayEnd`/`solarTermOf` and the lunar date: the season's element (`seasonElement`), the term, giao tiết, the lễ (`festivalOf`). A book of the season ×1.2; 30% of encounters from the season; big cơ duyên on giao tiết, Tết, Nguyên tiêu, Giỗ Tổ, Trung thu; Đoan ngọ win linh thạch ×2; Vu Lan đạo tâm +10 on the reading day; Ông Táo pills +10%. See [vanquyen-tiet-khi.md](vanquyen-tiet-khi.md) | none |
 | **Công pháp of a book** | Each book being read is a công pháp named after the book; its tầng is the read percent in ninths (tầng 9 at 100%). Each new tầng gives 100 linh khí. The 8 most recent books are kept, with the minutes read in each (for quyển) | 8 × (hash, tầng, minutes) |
 
 Trial per realm (minutes a day × days in a row), more days as realms rise and never more than 30

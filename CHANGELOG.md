@@ -16,9 +16,19 @@
   yêu thú; tầng 2 and 3 help a system: chests seen through the fog and always holding a khoáng thạch (Kim), pills
   (Mộc), healing (Thủy), hợp kích and Hỏa moves (Hỏa), thể lực and bí cảnh steps (Thổ). Save version 13.
   The Tông môn page and the Tàng Kinh Các show a scene when the art pack has one.
+- **Vạn Quyển: tiết khí and lễ.** The year follows the 24 solar terms, computed offline from the sun's longitude:
+  each season has an element (spring Mộc, summer Hỏa, autumn Kim, winter Thủy, the last 18 days of each Thổ). A
+  book of the season's element earns 20% more linh khí, 30% of the yêu thú met come from the season, and the first
+  day of a term brings a big cơ duyên. The lễ give their own: Tết (linh khí ×1.5 for three days, a big cơ duyên),
+  Nguyên tiêu and Trung thu (linh khí ×2, a big cơ duyên), Giỗ Tổ (a big cơ duyên), Đoan ngọ (won fights pay double
+  linh thạch), Vu Lan (đạo tâm +10 for reading) and Ông Táo (pills +10%). The Tu luyện page shows the term and the
+  lễ. No save change.
 
 ### Changed
 
+- **Translations: equal strings share their bytes.** The string generator lays each language's strings out longest
+  first and points an equal string, or one that ends a longer one, into it. The Vietnamese strings had passed the
+  64 KB a language can hold; they now take about 64.1 KB.
 - **Vạn Quyển: công pháp need their linh căn.** A công pháp of tầng 4-6 fights only while the linh căn of its
   book's element reaches 1,500, and one of tầng 7-9 at 6,000; until then the move stays out of the list (a lower
   book takes its place) and the Động phủ shows "Chiêu khóa" with what the root still needs. Tầng 1-3 and Quyền cước
