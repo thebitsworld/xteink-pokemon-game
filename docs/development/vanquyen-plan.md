@@ -38,10 +38,12 @@ Vạn Quyển ("ten thousand books") is a second reading game beside Pokémon: a
 cultivator grows from reading. It runs **side by side** with the Pokémon game; Settings > System has
 one switch per game, and both can be on at once (one reading session credits both).
 
-The full game design (realms, spirit beasts, combat, balance tables) was written in the inkdex repo
-(`GAME.md`, `docs/game-art.md`, `tools/game_balance.py`, `tools/game_img.py`); the art sources are in
-`inkdex/assets/game/src`. This page covers only how it fits into this firmware. The design files
-move here as `docs/development/vanquyen-design.md` with the first code commit.
+The game design is in [vanquyen-design.md](vanquyen-design.md), the art style and pipeline in
+[vanquyen-art.md](vanquyen-art.md) and the ChatGPT prompts in
+[vanquyen-art-prompts.md](vanquyen-art-prompts.md) (moved from the inkdex repo on 2026-12-09). The
+art sources and the tools that convert them stay in inkdex (`assets/game/src`, `tools/game_img.py`;
+the first balance tables came from `tools/game_balance.py`). This page covers how the game fits into
+this firmware, with the numbers.
 
 ## Decisions taken (with the owner, 2026-12-07)
 
@@ -361,12 +363,12 @@ Decided with the owner (2026-12-08), built the same day (`lib/VanQuyen/VanQuyenB
   other).
 - **Normal fights:** yêu thú met while reading, about every 30 minutes; they wait in the game and
   show on Hôm nay. A win gives the beast exp and linh thạch; a weakened yêu thú can be contracted.
-- Art prompts for the yêu thú (20, three stages each) and five yêu vương are in the inkdex repo
-  (`docs/prompts-thu.md`).
+- Art prompts for the yêu thú (20, three stages each) and five yêu vương are in
+  [vanquyen-art-prompts.md](vanquyen-art-prompts.md).
 
 ### The numbers (approved 2026-12-08, built)
 
-- **Cultivator:** HP / Công / Thủ / Tốc from GAME.md by realm (Luyện Khí 120/20/14/10 up to Độ Kiếp
+- **Cultivator:** HP / Công / Thủ / Tốc from the first design ([vanquyen-design.md](vanquyen-design.md)) by realm (Luyện Khí 120/20/14/10 up to Độ Kiếp
   3998/666/466/26, about +55% a realm; Phi Thăng carries on at the same rate). Each sub-stage adds
   an even share of the way to the next realm, then the equipped pháp bảo's combat % on top.
 - **Beast:** the cultivator's realm stats (without pháp bảo) × (40 + 0.6 × level + 5 × grade)%.
@@ -541,8 +543,8 @@ Beast and egg sprites come from inkdex `<species>-<form>/` and `trung-<grade>/` 
 outside the mask is white, which the renderer leaves transparent. The Linh thú page stays B/W
 (1-bit art, fast refresh); only the hatching screen is gray. Without the files the screens are
 the text ones from before. A row looks for its icon once, when first drawn; a row without one
-keeps its text at the left edge. Item names, element and kind orders follow inkdex
-`docs/hinh-can-lam.md` ("Tách thành" lines).
+keeps its text at the left edge. Item names, element and kind orders follow
+[vanquyen-art-prompts.md](vanquyen-art-prompts.md) ("Split into" lines).
 
 Động phủ, with its art, has two pages: the cave with the realm, linh khí, quyển, công pháp and
 what the next breakthrough needs; and Tu luyện (Left/Right) with the reading rhythm, linh căn and

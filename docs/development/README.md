@@ -14,6 +14,8 @@ It is written for software developers who may be new to embedded development.
 - [Testing and Debugging](./testing-debugging.md)
 - [Icon Libraries](./icons.md)
 - [Pokémon Module Mechanics](./pokemon-mechanics.md)
+- Vạn Quyển (cultivation game): [design](./vanquyen-design.md), [plan](./vanquyen-plan.md),
+  [art](./vanquyen-art.md), [art prompts](./vanquyen-art-prompts.md)
 - [Build & Flash to X3](./pokemon-x3-build-and-flash.md)
 - [Game Ideas for Lua Apps](./game-ideas.md)
 - [Reader Speed Ideas](./reader-speed-ideas.md)

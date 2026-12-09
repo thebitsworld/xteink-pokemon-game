@@ -6,9 +6,9 @@ says where the work stands, how to work on it, and what is left, in order.
 
 ## Where it stands
 
-Branch `feat/vanquyen`, **no pull request, not released**. Phases 1, 2a, 2b, 2c, 3 (spirit
-beasts), 4a (đan dược and pháp bảo), 4b (combat) and 4c (bí cảnh, beast jobs, cơ duyên) are built and checked in the simulator; **nothing has been
-tried on a real reader yet**.
+**Released in v2.6.0** (2026-12-09, `feat/vanquyen` merged into `main`). Phases 1, 2a, 2b, 2c, 3 (spirit
+beasts), 4a (đan dược and pháp bảo), 4b (combat) and 4c (bí cảnh, beast jobs, cơ duyên) are built and checked in the simulator; tried on the X4 Pro and the Metalio Plus
+(2026-12-09), not yet on an X3, X4 or X4 Classic.
 
 | Part | Code |
 |---|---|
@@ -95,20 +95,22 @@ Applications grid.
    - an old save (v1-v3) from before carries over.
 2. **Check `pokemon-x4-classic` on a reader.** It builds (2026-12-08, 91.0% flash); not tried on a
    real X4 yet.
-3. **Ship the art.** The plan says the art goes in the SD card assets ZIP; today it is made by hand
-   with `generate_vanquyen_art.py`. Add it to the release assets the same way as the Pokémon art pack
-   and say in the user docs where it goes.
+3. **Ship the art: done by hand for v2.6.0.** `generate_vanquyen_art.py` writes `/vanquyen/` (all three
+   widths); zipped as `xteink-pokemon-vanquyen-art.zip` (+ `.sha256`) and uploaded to the release by
+   hand, like the Pokémon art pack (docs/release-checklist.md). Re-upload it to each later release,
+   or a new one when the art changes. Not automated.
 4. **Landscape is done** in the simulator (2026-12-09, X3 and X4 Pro): the game's own orientation
    setting (Auto, Dọc, Ngang) and a landscape layout for every screen (plan: "Orientation"). The
    sleep screen stays portrait. Not tried: the tilt sensor's Auto (Metalio Plus only), and the side
    buttons on a reader in landscape.
    Ask the owner whether this blocks the first release.
-5. **Move the design.** The plan says the design files (inkdex `GAME.md`, `docs/game-art.md`) move
-   here as `docs/development/vanquyen-design.md`; that never happened. Move only what still holds,
-   since the balance and rules changed (the plan is the source of truth).
-6. **User docs.** Nothing user-facing describes the game yet (Settings switch, Applications row,
-   sleep screen choice, what the screens mean). Vietnamese and English.
-7. **Pull request** to `main` when the owner asks; 23 commits on the branch so far.
+5. **Move the design: done (2026-12-09).** What still holds of the inkdex design is in
+   [vanquyen-design.md](vanquyen-design.md) (with a list of what was dropped), the art style and
+   pipeline in [vanquyen-art.md](vanquyen-art.md), the ChatGPT prompts in
+   [vanquyen-art-prompts.md](vanquyen-art-prompts.md). The plan stays the source of truth.
+6. **User docs: done (2026-12-09).** [docs/vanquyen-game.md](../vanquyen-game.md) and its Vietnamese
+   twin [docs/vanquyen-game.vi.md](../vanquyen-game.vi.md); README, installation and user guide link them.
+7. **Merged into `main`** for v2.6.0 (2026-12-09); new work goes on a branch from `main`.
 
 ### Later phases (from the plan; propose details to the owner first)
 
@@ -120,7 +122,7 @@ Applications grid.
    pháp bảo, the Bảo khố page (plan: "Đan dược and pháp bảo (phase 4a)"). Not on screen yet: herbs
    and forging from real reading (unit tests and the pace tool cover them). The item icons are wired
    (2026-12-08): `generate_vanquyen_art.py` writes them and the scenes once inkdex has the art
-   (`docs/hinh-can-lam.md` there), and the rows, Luyện đan, the Phường thị and the lôi kiếp battle
+   ([vanquyen-art-prompts.md](vanquyen-art-prompts.md)), and the rows, Luyện đan, the Phường thị and the lôi kiếp battle
    draw them. All of that art is drawn (2026-12-09) and checked in the simulator.
    **Phase 4b is done** in the simulator (2026-12-08): yêu thú, the battle screen, the lôi kiếp boss
    before each breakthrough, wounds healed by reading, linh thạch and the Phường thị (plan: "Combat

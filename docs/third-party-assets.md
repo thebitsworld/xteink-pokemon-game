@@ -131,6 +131,18 @@ Tesserae itself is AGPL-3.0-or-later. This repository does not copy or embed
 Tesserae code; crediting Tesserae does not change the rights attached to the
 rendered Pokémon content.
 
+## Vạn Quyển art
+
+The art of the Vạn Quyển cultivation game (backgrounds, the cultivator, spirit beasts, yêu thú,
+yêu vương, eggs, items and icons) was made by the repository owner with ChatGPT image generation
+between 2026-12-07 and 2026-12-09. OpenAI's terms let the user use generated images, commercial use
+included. The sources and a per-file credit list are in the owner's inkdex repository
+(`assets/game/CREDITS.md`); a temporary SVG set made by Claude there is not shipped.
+
+The converted BMPs are not in git. They are distributed in the release asset
+`xteink-pokemon-vanquyen-art.zip`, which goes to `/vanquyen/` on the SD card. How they are made:
+[Vạn Quyển art](development/vanquyen-art.md).
+
 ## Generated local layout
 
 The offline tools create only the files needed by the X3:
