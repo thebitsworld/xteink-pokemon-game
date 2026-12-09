@@ -131,6 +131,7 @@ class VanQuyenService {
   std::string bookTitle_;
   Element element_ = Element::Kim;
   uint8_t lastPercent_ = 0;
+  uint16_t sessionMinutes_ = 0;  // verified minutes of this reading session (đốn ngộ)
   CraftResult lastCraft_ = CraftResult::NotAllowed;
 };
 

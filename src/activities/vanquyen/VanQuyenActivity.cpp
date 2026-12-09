@@ -720,7 +720,7 @@ int VanQuyenActivity::drawRhythmCards(const int x, const int top, const int widt
     char sub[96];
     bool filled;
   };
-  Card cards[4];
+  Card cards[5];
   int count = 0;
   int y = top;
   const uint32_t today = vanquyen::VanQuyenService::localDay();
@@ -750,6 +750,12 @@ int VanQuyenActivity::drawRhythmCards(const int x, const int top, const int widt
       l.filled = true;
     }
   }
+  // Đạo tâm: filled once today brought a đốn ngộ.
+  Card& d = cards[count++];
+  std::snprintf(d.big, sizeof(d.big), "%u / %u", static_cast<unsigned>(state_.daoTam),
+                static_cast<unsigned>(vanquyen::DAO_TAM_MAX));
+  d.filled = today != 0 && state_.donNgoDay == today;
+  std::snprintf(d.sub, sizeof(d.sub), "%s", d.filled ? tr(STR_VQ_DAO_TAM_DON_NGO) : tr(STR_VQ_DAO_TAM_SUB));
   Card& t = cards[count++];
   std::snprintf(t.big, sizeof(t.big), "%luh%02lu", static_cast<unsigned long>(state_.lifetimeMinutes / 60),
                 static_cast<unsigned long>(state_.lifetimeMinutes % 60));
@@ -858,6 +864,11 @@ int VanQuyenActivity::drawGoal(const int x, const int top, const int width, cons
   if (askRebirth_) return drawLines(fontId, x, top, width, tr(STR_VQ_REBIRTH_ASK), maxLines, true);
   if (fresh_) return drawLines(fontId, x, top, width, tr(STR_VQ_NO_SAVE), maxLines);
   if (state_.realm >= vanquyen::LAST_REALM) return drawLines(fontId, x, top, width, tr(STR_VQ_PEAK), maxLines);
+  if (vanquyen::tamMaDue(state_)) {
+    std::snprintf(line, sizeof(line), tr(STR_VQ_TAM_MA_DUE), vqtext::realmName(state_.realm + 1),
+                  static_cast<unsigned>(state_.daoTam));
+    return drawLines(fontId, x, top, width, line, maxLines, true);
+  }
   if (vanquyen::canBreakthrough(state_)) {
     std::snprintf(line, sizeof(line), tr(STR_VQ_TRIAL_DONE), vqtext::realmName(state_.realm + 1));
     return drawLines(fontId, x, top, width, line, maxLines, true);
@@ -2486,6 +2497,8 @@ const char* VanQuyenActivity::enemyName() const {
   switch (battle_.kind) {
     case vanquyen::BattleKind::Tribulation:
       return tr(STR_VQ_TRIBULATION);
+    case vanquyen::BattleKind::TamMa:
+      return tr(STR_VQ_TAM_MA);
     case vanquyen::BattleKind::YeuVuong:
       return vqtext::yeuVuongName(battle_.enemy.element);
     default:
@@ -2599,7 +2612,8 @@ void VanQuyenActivity::battleLoop() {
     if (battleStep_ == 1) {
       battleStep_ = 0;
       battleSel_ = battleMove_;
-    } else if (battle_.kind == vanquyen::BattleKind::Tribulation && !askFlee_) {
+    } else if ((battle_.kind == vanquyen::BattleKind::Tribulation || battle_.kind == vanquyen::BattleKind::TamMa) &&
+               !askFlee_) {
       askFlee_ = true;
     } else {
       vanquyen::flee(battle_);
@@ -2640,6 +2654,7 @@ void VanQuyenActivity::endBattle() {
   const std::string enemy = enemyName();
   const std::string beast = battleBeastName();
   const bool trial = battle_.kind == vanquyen::BattleKind::Tribulation;
+  const bool tamMa = battle_.kind == vanquyen::BattleKind::TamMa;
   if (!vanquyen::deviceVanQuyenService().finishBattle(battle_, reward, state_)) {
     battling_ = false;
     error_ = true;
@@ -2651,7 +2666,9 @@ void VanQuyenActivity::endBattle() {
   char text[320];
   switch (battle_.outcome) {
     case vanquyen::Outcome::Won:
-      if (trial) {
+      if (tamMa) {
+        std::snprintf(text, sizeof(text), "%s", tr(STR_VQ_TAM_MA_WON));
+      } else if (trial) {
         std::snprintf(text, sizeof(text), "%s", tr(STR_VQ_TRIAL_WON));
       } else {
         int n = std::snprintf(text, sizeof(text), tr(STR_VQ_WON), enemy.c_str(),
@@ -2687,7 +2704,8 @@ void VanQuyenActivity::endBattle() {
       std::snprintf(text, sizeof(text), tr(STR_VQ_FLED), enemy.c_str());
       break;
     default:
-      std::snprintf(text, sizeof(text), "%s", trial ? tr(STR_VQ_TRIAL_LOST) : tr(STR_VQ_LOST));
+      std::snprintf(text, sizeof(text), "%s",
+                    tamMa ? tr(STR_VQ_TAM_MA_LOST) : trial ? tr(STR_VQ_TRIAL_LOST) : tr(STR_VQ_LOST));
       break;
   }
   battleResult_ = text;
@@ -2775,6 +2793,8 @@ void VanQuyenActivity::renderBattle() {
   // The enemy: grade and element, HP, its art when on the SD card.
   if (battle_.kind == vanquyen::BattleKind::Tribulation) {
     std::snprintf(line, sizeof(line), tr(STR_VQ_TRIAL_INTO), vqtext::realmName(state_.realm + 1));
+  } else if (battle_.kind == vanquyen::BattleKind::TamMa) {
+    std::snprintf(line, sizeof(line), tr(STR_VQ_TAM_MA_LINE), static_cast<unsigned>(state_.daoTam));
   } else if (battle_.kind == vanquyen::BattleKind::YeuVuong) {
     std::snprintf(line, sizeof(line), tr(STR_VQ_BC_BOSS_LINE), vqtext::elementName(battle_.enemy.element));
   } else {

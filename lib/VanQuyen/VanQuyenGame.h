@@ -136,6 +136,25 @@ constexpr uint8_t ENCOUNTER_MAX = 3;
 constexpr uint16_t SHOP_YEU_DAN_PRICE = 25;
 constexpr uint16_t SHOP_EGG_PRICE = 40;  // a Phàm egg
 
+// Đốn ngộ: DON_NGO_MINUTES verified minutes in one reading session (a book
+// opened to closed) and every later minute of it earns DON_NGO_PERCENT.
+constexpr uint16_t DON_NGO_MINUTES = 45;
+constexpr uint8_t DON_NGO_PERCENT = 150;
+
+// Đạo tâm (0-DAO_TAM_MAX): steady reading raises it, a broken streak lowers
+// it. Before every TAM_MA_EVERY-th realm (Nguyên Anh, Hợp Thể, Phi Thăng) a
+// tâm ma kiếp comes ahead of the lôi kiếp: the tâm ma has the cultivator's own
+// stats at TAM_MA_BASE_PERCENT less half the đạo tâm (130% at 0, 80% at 100).
+constexpr uint8_t DAO_TAM_MAX = 100;
+constexpr uint8_t DAO_TAM_START = 50;      // a new game, and saves before v11
+constexpr uint8_t DAO_TAM_READING_DAY = 2;
+constexpr uint8_t DAO_TAM_DON_NGO = 3;     // the first đốn ngộ of a day
+constexpr uint8_t DAO_TAM_MISSED_DAY = 5;  // a day the streak breaks on (not one a bùa covers)
+constexpr uint8_t DAO_TAM_MISSED_MAX = 20;
+constexpr uint8_t DAO_TAM_TAM_MA = 10;     // won: up; lost: down
+constexpr uint8_t TAM_MA_EVERY = 3;
+constexpr uint8_t TAM_MA_BASE_PERCENT = 130;
+
 // Bí cảnh (phase 4c, VanQuyenBiCanh.h): thể lực comes back only from
 // reading, one point a verified minute.
 constexpr uint8_t THE_LUC_MAX = 100;
@@ -287,6 +306,10 @@ struct State {
   uint8_t coDuyen = CO_DUYEN_NONE;
   // Save v10: lò đan.
   uint8_t loDan = 0;
+  // Save v11: đạo tâm, the day of the last đốn ngộ, the realm whose tâm ma is beaten.
+  uint8_t daoTam = DAO_TAM_START;
+  uint32_t donNgoDay = 0;
+  uint8_t tamMaDone = 0;  // realm the tâm ma was beaten for; 0 = none
 };
 
 // What a credit did besides adding linh khí, for the screens to tell.
@@ -308,6 +331,8 @@ struct CreditEvents {
   uint8_t encounters = 0;         // yêu thú that came to wait
   uint32_t linhTuyenLinhKhi = 0;  // Băng Giao's share of the gain
   bool coDuyen = false;           // today's cơ duyên is waiting
+  bool donNgo = false;            // this reading session just reached đốn ngộ
+  uint32_t donNgoLinhKhi = 0;     // the đốn ngộ's share of the gain
 };
 
 // Sub-stage reached inside the current realm; stops at the realm's last one
@@ -351,9 +376,17 @@ uint32_t weekOf(uint32_t day);
 // Credits verified reading minutes on local day `dayIndex` and applies the
 // reading rhythm. `dayIndex` 0 (no trusted clock) skips the daily cap and the
 // rhythm. `bonusPercent` scales the minutes' linh khí (rằm and mùng một).
+// `sessionMinutes`, when given, counts the verified minutes of the current
+// reading session (the caller zeroes it when a book opens) for đốn ngộ.
 // Returns the linh khí gained, rewards included.
 uint32_t creditMinutes(State& state, uint16_t minutes, Element element, uint32_t dayIndex, uint8_t bonusPercent = 100,
-                       CreditEvents* events = nullptr);
+                       CreditEvents* events = nullptr, uint16_t* sessionMinutes = nullptr);
+
+// A tâm ma kiếp stands before this breakthrough and is not beaten yet.
+bool tamMaDue(const State& state);
+// The tâm ma's stats in percent of the cultivator's own.
+uint8_t tamMaPercent(const State& state);
+void addDaoTam(State& state, int change);
 
 // Counts a book as finished the first time its progress passes
 // BOOK_DONE_PERCENT: one quyển, unless its minutes already gave one. Returns
@@ -572,8 +605,8 @@ Element elementForHash(uint32_t hash);
 // Versions 1 (phase 1) to 6 are still read; 2 appends the reading rhythm, 3
 // the minutes read in each công pháp's book, 4 chuyển thế, 5 spirit beasts,
 // 6 the new eggs for Hôm nay, 7 đan dược and pháp bảo, 8 combat, 9 bí cảnh,
-// 10 the lò đan.
-constexpr uint16_t SAVE_VERSION = 10;
+// 10 the lò đan, 11 đạo tâm and đốn ngộ.
+constexpr uint16_t SAVE_VERSION = 11;
 constexpr size_t SAVE_PAYLOAD_V1_BYTES = 4 + 4 + 4 * ELEMENT_COUNT + 4 * FINISHED_RING + 4 + 2 + 2 + 1 + 1;
 constexpr size_t SAVE_PAYLOAD_V2_BYTES = SAVE_PAYLOAD_V1_BYTES + 4 * 4 + 2 + 4 * 1 + 5 * CONG_PHAP_SLOTS;
 constexpr size_t SAVE_PAYLOAD_V3_BYTES = SAVE_PAYLOAD_V2_BYTES + 2 * CONG_PHAP_SLOTS;
@@ -586,7 +619,8 @@ constexpr size_t SAVE_PAYLOAD_V7_BYTES = SAVE_PAYLOAD_V6_BYTES + 2 + 1 + ELEMENT
                                          4 + 1 + 4 + PHAP_BAO_ITEMS + PHAP_BAO_SLOTS + 4 + 1 + 1 + CONG_PHAP_SLOTS;
 constexpr size_t SAVE_PAYLOAD_V8_BYTES = SAVE_PAYLOAD_V7_BYTES + 1 + BEAST_MAX + 2 * ENCOUNTER_MAX + 2 + 4 + 2;
 constexpr size_t SAVE_PAYLOAD_V9_BYTES = SAVE_PAYLOAD_V8_BYTES + 1 + 1 + 4 + 1 + BI_CANH_VISITED_BYTES + 2 + 1;
-constexpr size_t SAVE_PAYLOAD_BYTES = SAVE_PAYLOAD_V9_BYTES + 1;
+constexpr size_t SAVE_PAYLOAD_V10_BYTES = SAVE_PAYLOAD_V9_BYTES + 1;
+constexpr size_t SAVE_PAYLOAD_BYTES = SAVE_PAYLOAD_V10_BYTES + 1 + 4 + 1;
 constexpr size_t SAVE_V1_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V1_BYTES + 4;
 constexpr size_t SAVE_V2_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V2_BYTES + 4;
 constexpr size_t SAVE_V3_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V3_BYTES + 4;
@@ -596,6 +630,7 @@ constexpr size_t SAVE_V6_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V6_BYTES + 4;
 constexpr size_t SAVE_V7_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V7_BYTES + 4;
 constexpr size_t SAVE_V8_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V8_BYTES + 4;
 constexpr size_t SAVE_V9_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V9_BYTES + 4;
+constexpr size_t SAVE_V10_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V10_BYTES + 4;
 constexpr size_t SAVE_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_BYTES + 4;
 void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]);
 bool decodeState(const uint8_t* data, size_t size, State& out);

@@ -1,10 +1,11 @@
 """Write a Vạn Quyển test save for simulator screenshots: a v2 save, which the firmware still
 reads (lib/VanQuyen/VanQuyenGame.cpp), so loading it also checks the migration. With VQ_BEASTS=1
-it writes a v9 save with eggs (two of them new), an incubating egg and four spirit beasts, one just
+it writes a v11 save with eggs (two of them new), an incubating egg and four spirit beasts, one just
 hatched, herbs, pills, three pháp bảo (one equipped, one new), two yêu thú waiting, some
 linh thạch and wounds (VQ_WOUND=<percent> for the cultivator), thể lực (VQ_THE_LUC, default 60),
 no bí cảnh started and a cơ duyên waiting with VQ_CO_DUYEN=1 (small) or 2 (big); VQ_RARE=1 makes
-the beast just hatched a thú quý; VQ_LIVES=<n> sets the chuyển thế count.
+the beast just hatched a thú quý; VQ_LIVES=<n> sets the chuyển thế count; VQ_LO=<0-2> the lò đan
+(default 1), VQ_DAO_TAM=<0-100> the đạo tâm (default 50), VQ_DON_NGO=1 a đốn ngộ today.
 
 Usage: VQ_LK=<linh khí> VQ_REALM=<0-9> VQ_TRIAL=<trial days> [VQ_BEASTS=1] vanquyen_test_save.py <out> <today-local-day>
 """
@@ -71,6 +72,12 @@ if os.environ.get('VQ_BEASTS') == '1':
     # v9: thể lực, no bí cảnh (element + 1, seed, position, tiles stood on), bí cảnh won, cơ duyên.
     payload += struct.pack("<BBIB6BHB", int(os.environ.get("VQ_THE_LUC", "60")), 0, 0, 0, *([0] * 6), 0,
                            int(os.environ.get("VQ_CO_DUYEN", "0")))
+    # v10: the lò đan (VQ_LO, default Thanh Đồng Lò). v11: đạo tâm (VQ_DAO_TAM), đốn ngộ today
+    # (VQ_DON_NGO=1), no tâm ma beaten.
+    version = 11
+    payload += struct.pack("<B", int(os.environ.get("VQ_LO", "1")))
+    payload += struct.pack("<BIB", int(os.environ.get("VQ_DAO_TAM", "50")),
+                           today if os.environ.get("VQ_DON_NGO") == "1" else 0, 0)
 head = b"VQS1" + struct.pack("<HH", version, len(payload))
 body = head + payload
 open(out, "wb").write(body + struct.pack("<I", zlib.crc32(body) & 0xFFFFFFFF))
