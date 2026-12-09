@@ -37,7 +37,7 @@ import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
-ENGLISH_FALLBACK_OFFSET = 0xFFFF
+ENGLISH_FALLBACK_OFFSET = 0xFFFFFFFF  # offsets are 32-bit: a blob is no longer capped at 64 KB
 
 
 # ---------------------------------------------------------------------------
@@ -444,7 +444,7 @@ def generate_keys_header(
 
     for code in compiled:
         lines.append(f"extern const char STRINGS_{code}_DATA[];")
-        lines.append(f"extern const uint16_t OFFSETS_{code}[];")
+        lines.append(f"extern const uint32_t OFFSETS_{code}[];")
 
     lines.append("}  // namespace i18n_strings")
     lines.append("")
@@ -509,11 +509,11 @@ def generate_keys_header(
     lines.append("// Holds a flat string blob and its offset table for one language")
     lines.append("struct LangStrings {")
     lines.append("  const char* data;")
-    lines.append("  const uint16_t* offsets;")
+    lines.append("  const uint32_t* offsets;")
     lines.append("};")
     lines.append("")
 
-    lines.append(f"constexpr uint16_t I18N_ENGLISH_FALLBACK_OFFSET = {ENGLISH_FALLBACK_OFFSET};")
+    lines.append(f"constexpr uint32_t I18N_ENGLISH_FALLBACK_OFFSET = {ENGLISH_FALLBACK_OFFSET}U;")
     lines.append("")
 
     # getLanguageStrings helper
@@ -586,7 +586,7 @@ def generate_strings_header(
 
     for code in (c for c in languages if builtin is None or c in builtin):
         lines.append(f"extern const char STRINGS_{code}_DATA[];")
-        lines.append(f"extern const uint16_t OFFSETS_{code}[];")
+        lines.append(f"extern const uint32_t OFFSETS_{code}[];")
 
     lines.append("")
     lines.append("}  // namespace i18n_strings")
@@ -655,7 +655,7 @@ def generate_strings_cpp(
     # Per-language flat string blobs and offset tables.
     # Non-English languages skip strings identical to English; their offset
     # tables use the reserved offset 0xFFFF to select the same key in English.
-    # This leaves the other 16-bit offsets available for localized UTF-8 data.
+    # This leaves the other 32-bit offsets available for localized UTF-8 data.
     lines.append("namespace i18n_strings {")
     lines.append("")
 
@@ -678,17 +678,8 @@ def generate_strings_cpp(
             placed[s] if (is_english or s != en_s) else ENGLISH_FALLBACK_OFFSET
             for s, en_s in zip(lang_strings, en_strings)
         ]
-        if is_english and current_offset > ENGLISH_FALLBACK_OFFSET:
-            raise ValueError(
-                f"Language {code}: blob size ({current_offset} bytes) exceeds "
-                "16-bit blob limit (65535)"
-            )
-        if not is_english:
-            if current_offset > ENGLISH_FALLBACK_OFFSET:
-                raise ValueError(
-                    f"Language {code}: blob size ({current_offset} bytes) exceeds "
-                    "16-bit blob limit (65535)"
-                )
+        if current_offset >= ENGLISH_FALLBACK_OFFSET:
+            raise ValueError(f"Language {code}: blob size ({current_offset} bytes) exceeds the offset limit")
 
         # Flat string data blob — all strings concatenated with \0 separators.
         lines.append(f"const char STRINGS_{code}_DATA[] =")
@@ -699,8 +690,8 @@ def generate_strings_cpp(
         lines.append(";")
         lines.append("")
 
-        # Offset table — one uint16_t per StrId
-        lines.append(f"const uint16_t OFFSETS_{code}[] = {{")
+        # Offset table — one uint32_t per StrId
+        lines.append(f"const uint32_t OFFSETS_{code}[] = {{")
         chunk_size = 12
         for i in range(0, len(offsets), chunk_size):
             chunk = offsets[i : i + chunk_size]

@@ -69,8 +69,8 @@ const char* I18n::get(StrId id) const {
     if (offsets_[index] != MISSING) return reinterpret_cast<const char*>(activeData_ + offsets_[index]);
     return english(static_cast<uint16_t>(index));
   }
-  const uint16_t offset = builtin_.offsets[index];
-  // Reserve one offset for English fallback; localized blobs may use the other 16 bits.
+  const uint32_t offset = builtin_.offsets[index];
+  // One offset value means "the English string"; every other one points into the blob.
   return offset == I18N_ENGLISH_FALLBACK_OFFSET ? english(static_cast<uint16_t>(index)) : builtin_.data + offset;
 }
 bool I18n::hasTranslation(StrId id) const {

@@ -109,16 +109,25 @@ class I18nTest(unittest.TestCase):
         self.check_runtime(languages, names, keys, translations)
         self.check_runtime(languages, names, keys, translations, builtin={"EN"})
 
-    def test_blob_size_boundary(self):
+    def test_blobs_past_64_kib(self):
+        # Offsets are 32-bit: a language may hold more than 64 KiB of strings.
         with tempfile.TemporaryDirectory(prefix="crossink-i18n-limit-") as tmp:
             output = str(Path(tmp) / "I18nStrings.cpp")
+            keys = ["STR_BIG", "STR_AFTER"]
             for index in (0, 1):
-                translations = {"STR_LIMIT": ["English", "Local"]}
-                translations["STR_LIMIT"][index] = "x" * 65534
-                gen_i18n.generate_strings_cpp(["EN", "RU"], ["English", "Русский"], ["STR_LIMIT"], translations, output)
-                translations["STR_LIMIT"][index] += "x"
-                with self.assertRaisesRegex(ValueError, "16-bit blob limit"):
-                    gen_i18n.generate_strings_cpp(["EN", "RU"], ["English", "Русский"], ["STR_LIMIT"], translations, output)
+                translations = {"STR_BIG": ["English", "Local"], "STR_AFTER": ["After", "Sau"]}
+                translations["STR_BIG"][index] = "x" * 70000
+                gen_i18n.generate_strings_cpp(["EN", "RU"], ["English", "Русский"], keys, translations, output)
+                text = Path(output).read_text(encoding="utf-8")
+                self.assertIn("const uint32_t OFFSETS_EN[]", text)
+                self.assertIn("70001", text)  # STR_AFTER sits past the old 16-bit limit
+
+    def test_pack_blob_shares_equal_and_tail_strings(self):
+        order, placed, size = gen_i18n._pack_blob(["linh khí", "khí", "linh khí", "đạo tâm", "tâm"])
+        self.assertEqual(order, ["đạo tâm", "linh khí"])  # longest (in UTF-8 bytes) first
+        self.assertEqual(placed["khí"], placed["linh khí"] + len("linh ".encode("utf-8")))
+        self.assertEqual(placed["tâm"], placed["đạo tâm"] + len("đạo ".encode("utf-8")))
+        self.assertEqual(size, len("linh khí".encode("utf-8")) + len("đạo tâm".encode("utf-8")) + 2)
 
 
 if __name__ == "__main__":
