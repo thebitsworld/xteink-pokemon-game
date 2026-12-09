@@ -79,7 +79,17 @@ truyền, trưởng lão. Tạo mục tiêu mỗi tuần.
     linh căn (như "Quyền cước" hiện nay) để vẫn đánh được.
   - Màn hình hiện công pháp và bí tịch đang tắt (mờ), kèm linh căn còn thiếu.
 
-- Trạng thái:
+**Nhiệm vụ và Phường thị** (chủ sở hữu, 2026-12-09):
+
+- Tông môn phát nhiệm vụ, trong đó có **nhiệm vụ thu thập** (nộp một số vật phẩm).
+- Vật phẩm thu thập **mua được ở Phường thị** bằng linh thạch: bí tịch đã chuyển vào Tàng Kinh Các
+  (đổi bằng cống hiến), nên đây là chỗ tiêu linh thạch để không bị dư.
+- Cần quyết khi viết đề xuất chi tiết: luật hiện tại "Phường thị không bao giờ bán thảo dược hay linh
+  khí" (để nhịp tu luyện đi theo việc đọc). Hướng đề xuất: vật phẩm thu thập là loại mới chỉ dùng cho
+  nhiệm vụ (khoáng thạch, yêu cốt, linh mộc...), hoặc có thể kiếm bằng trận đánh/bí cảnh, hoặc mua; vẫn
+  không bán thảo dược và linh khí.
+
+- Trạng thái: Duyệt (2026-12-09), chi tiết ở trên
 
 ### 6. Trấn Yêu Tháp
 
