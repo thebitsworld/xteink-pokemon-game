@@ -97,6 +97,7 @@ truyền, trưởng lão. Tạo mục tiêu mỗi tuần.
     như thu nhập.
 - Con số (phẩm, tỉ lệ rơi, giá, nhiệm vụ mỗi tuần) sẽ chốt trong đề xuất chi tiết, nên đo bằng
   `VanQuyenPace` (thêm linh thạch và vật phẩm vào mô phỏng) để thu và chi cân nhau.
+- **Đề xuất chi tiết** (2026-12-09, chờ duyệt): [vanquyen-tong-mon.md](vanquyen-tong-mon.md).
 
 - Trạng thái: Duyệt (2026-12-09), chi tiết ở trên
 
