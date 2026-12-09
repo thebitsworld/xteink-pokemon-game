@@ -139,7 +139,7 @@ Ngoài mùng một và rằm: 24 tiết khí (mỗi tiết khí tăng một hệ
 
 Ví dụ "Thư Si" khi đọc xong 50 cuốn, "Ngự Thú Sư" khi có 30 linh thú. Danh hiệu hiện cạnh đạo hiệu.
 
-- Trạng thái:
+- Trạng thái: Bỏ (2026-12-09)
 
 ## Gợi ý thứ tự
 
