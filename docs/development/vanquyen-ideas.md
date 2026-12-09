@@ -1,0 +1,104 @@
+# Vạn Quyển: ý tưởng tính năng mới (chờ duyệt)
+
+Danh sách gợi ý ngày 2026-12-09, rút từ các cơ chế phổ biến của thể loại tu tiên (game tu tiên idle,
+quản lý tông môn, mô phỏng tu tiên) và đối chiếu với những gì game đã có. Chỉ là cơ chế chung của thể
+loại, không lấy tên, nội dung hay hình ảnh của game nào.
+
+Game đã có, nên không lặp lại ở đây: cảnh giới và thiên kiếp, linh căn, công pháp từ sách, linh thú và
+trứng (cả thú quý), đan dược và lò đan, pháp bảo, Phường thị, bí cảnh và yêu vương, cơ duyên mỗi ngày,
+chuyển thế, chuỗi đọc, bùa hộ pháp, thử thách tuần, mùng một và rằm.
+
+Mỗi ý có ô **Trạng thái**: chủ sở hữu ghi *Duyệt*, *Bỏ* hoặc *Sửa: ...*. Ý được duyệt sẽ có đề xuất
+chi tiết (luật, con số, màn hình, save) trong [vanquyen-plan.md](vanquyen-plan.md) trước khi làm.
+
+Lưu ý chung: X3 đã dùng 95,5% flash (2026-12-09). Ý chủ yếu là logic và chữ thì gần như không tốn
+flash; ý cần ảnh mới thì ảnh nằm trong gói art trên thẻ SD.
+
+## Gắn chặt với việc đọc
+
+### 1. Đốn ngộ
+
+Đọc liền một mạch lâu (ví dụ 45 phút đã xác minh, không ngắt quá vài phút) thì vào trạng thái đốn
+ngộ: linh khí ×1,5 cho tới khi dừng đọc. Thưởng cho đọc sâu thay vì đọc vụn. Chỉ là logic và vài
+chuỗi chữ; cần đọc thời điểm các phút đọc liền nhau từ bộ đếm đọc.
+
+- Trạng thái:
+
+### 2. Tâm ma và đạo tâm
+
+Đọc đều mỗi ngày thì đạo tâm tăng; bỏ dở nhiều sách hoặc nghỉ lâu thì tâm ma tích lại. Trước các
+cảnh giới lớn có thêm một trận "tâm ma kiếp"; đạo tâm cao thì dễ thắng. Cần cân nhắc để không phạt
+người đọc chậm hay bận.
+
+- Trạng thái:
+
+### 3. Tàng Kinh Các
+
+Đọc nhiều cuốn của cùng một tác giả hoặc cùng một bộ truyện thì mở khóa "bí tịch" có hiệu ứng riêng.
+EPUB có tên tác giả; cần kiểm tra dữ liệu này có tới được game không (hiện game chỉ biết hash của
+sách).
+
+- Trạng thái:
+
+### 4. Tu Tiên Lục
+
+Cuối tháng game tự viết một trang nhật ký: đã đọc bao nhiêu, lên cảnh giới nào, bắt được linh thú
+nào, trận thắng đáng nhớ. Chỉ chữ, hợp màn e-ink.
+
+- Trạng thái:
+
+## Vòng chơi dài hạn
+
+### 5. Tông môn
+
+Gia nhập một tông môn, nhận nhiệm vụ tuần (ví dụ: đọc 3 giờ sách hệ Hỏa, thắng 5 trận, luyện 3 viên
+đan) để lấy điểm cống hiến, đổi điểm lấy đồ hiếm. Thăng chức dần: đệ tử ngoại môn, nội môn, chân
+truyền, trưởng lão. Tạo mục tiêu mỗi tuần.
+
+- Trạng thái:
+
+### 6. Trấn Yêu Tháp
+
+Tháp nhiều tầng, mỗi tầng khó hơn, lưu kỷ lục tầng cao nhất. Nội dung cuối game sau Phi Thăng, dùng
+lại hệ thống chiến đấu đã có.
+
+- Trạng thái:
+
+### 7. Đệ tử
+
+Từ Nguyên Anh trở lên thu nhận đệ tử; đệ tử tự tu luyện theo thời gian đọc của chủ và thỉnh thoảng
+mang quà về.
+
+- Trạng thái:
+
+## Mở rộng hệ thống sẵn có
+
+### 8. Linh điền
+
+Trồng thảo dược trong động phủ, cây lớn theo số phút đọc. Giảm may rủi khi hái thảo dược.
+
+- Trạng thái:
+
+### 9. Trận pháp
+
+Bày trận trong động phủ: Tụ Linh Trận (+linh khí), Hộ Sơn Trận (giảm thương tích)... Mua hoặc nâng
+cấp bằng linh thạch, thêm chỗ tiêu linh thạch ngoài lò đan.
+
+- Trạng thái:
+
+### 10. Tiết khí và lễ Tết
+
+Ngoài mùng một và rằm: 24 tiết khí (mỗi tiết khí tăng một hệ) và sự kiện Tết, Trung thu.
+
+- Trạng thái:
+
+### 11. Danh hiệu và thành tựu
+
+Ví dụ "Thư Si" khi đọc xong 50 cuốn, "Ngự Thú Sư" khi có 30 linh thú. Danh hiệu hiện cạnh đạo hiệu.
+
+- Trạng thái:
+
+## Gợi ý thứ tự
+
+Đốn ngộ (rẻ, đúng tinh thần đọc sách), rồi Tông môn với nhiệm vụ tuần (vòng chơi dài, chỗ tiêu linh
+thạch), rồi Trấn Yêu Tháp (cho người đã Phi Thăng).

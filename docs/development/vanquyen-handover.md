@@ -125,6 +125,9 @@ Applications grid.
 
 ### Later phases (from the plan; propose details to the owner first)
 
+New feature ideas waiting for the owner's review, one by one: [vanquyen-ideas.md](vanquyen-ideas.md)
+(2026-12-09). Build none of them before the owner marks it approved there.
+
 8. **Phase 3 is done** in the simulator (2026-12-08): the beast and egg art, and the card on Hôm
    nay that marks new eggs, hatched beasts and a free incubator (the plan's "The card on Hôm nay").
    All four last-row layouts checked in the simulator with a Desk forecast on the SD card.
