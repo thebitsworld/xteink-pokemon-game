@@ -65,10 +65,15 @@ bí cảnh's yêu vương. A species or yêu vương not drawn yet in inkdex is
 skipped: the firmware then shows the text alone.
 
 <width> is the portrait screen width: 480 (X4 Pro, X4), 528 (X3) and 684
-(Metalio Plus), also for the landscape files. The Metalio Plus gets its own
-backgrounds (inkdex's 4-bit art, cut to 2-bit) and the X4 Pro's beasts and
-icons: the firmware draws those at fixed pixel sizes. The firmware picks the file matching its screen, and
-falls back to the text-only Động phủ when it is missing.
+(Metalio Plus), also for the landscape files. The firmware picks the file
+matching its screen, and falls back to the text-only Động phủ when it is
+missing.
+
+The Metalio Plus shows images at 16 levels (src/platform/PlusGray16.h): its
+backgrounds and the beasts' 2-bit files (thu-...-<form> and -nho) are 4-bit
+BMPs there, the backgrounds from inkdex's 4-bit Metalio art and the beasts
+from their 4-bit Metalio sprites, shrunk to 256 and 128 px. Its 1-bit files
+and icons are the X4 Pro's: the firmware draws those at fixed pixel sizes.
 
 Usage:
   python3 scripts/generate_vanquyen_art.py --build ../inkdex/assets/game/build --out vanquyen-art-output
@@ -158,6 +163,26 @@ def write_bmp2(path, rows):
         f.write(header + info + palette + body)
 
 
+def write_bmp4(path, rows):
+    """4-bit BMP, 16 grays from black (index 0) to white (index 15)."""
+    height = len(rows)
+    width = len(rows[0])
+    stride = ((width * 4 + 31) // 32) * 4
+    palette = b"".join(struct.pack("<BBBB", v * 17, v * 17, v * 17, 0) for v in range(16))
+    offset = 14 + 40 + len(palette)
+    body = bytearray()
+    for row in reversed(rows):  # bottom-up
+        line = bytearray(stride)
+        for x, v in enumerate(row):
+            line[x // 2] |= (v & 0x0F) << (0 if x % 2 else 4)
+        body += line
+    header = struct.pack("<2sIHHI", b"BM", offset + len(body), 0, 0, offset)
+    info = struct.pack("<IiiHHIIiiII", 40, width, height, 1, 4, 0, len(body), 2835, 2835, 16, 16)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(header + info + palette + body)
+
+
 def write_bmp1(path, rows):
     """1-bit BMP, palette black, white (index 1 = white); rows hold 0 (black) or 1."""
     height = len(rows)
@@ -226,7 +251,15 @@ def atkinson(gray):
     return out
 
 
-def beasts(build, device, width, out):
+def sprite4(build, folder, size):
+    """A 4-bit sprite (the Metalio's), its outside white, shrunk into size x size: rows of 0..15, or None."""
+    path = os.path.join(build, folder, "metalio-4bit.ixi")
+    if not os.path.isfile(path):
+        return None
+    return [[round(v * 15) for v in row] for row in shrink(masked(path, 15), size, 15)]
+
+
+def beasts(build, device, width, out, levels16=False):
     missing = []
     for species in SPECIES:
         if not all(os.path.isdir(os.path.join(build, f"{species}-{form}")) for form in (1, 2, 3)):
@@ -242,6 +275,13 @@ def beasts(build, device, width, out):
                 (f"thu-{species}-{form}-nho", write_bmp2, [[round(v * 3) for v in row] for row in small]),
                 (f"thu-{species}-{form}-nho1b", write_bmp1, atkinson(small)),
             )
+            if levels16:
+                # The 2-bit ones at 16 levels from the 4-bit sprite, where inkdex has it.
+                big = sprite4(build, f"{species}-{form}", 256)
+                if big is not None:
+                    files = ((f"thu-{species}-{form}", write_bmp4, big), files[1],
+                             (f"thu-{species}-{form}-nho", write_bmp4, sprite4(build, f"{species}-{form}", 128)),
+                             files[3])
             for name, writer, rows in files:
                 writer(os.path.join(out, "vanquyen", f"{name}-{width}.bmp"), rows)
     for grade in GRADES:
@@ -270,13 +310,13 @@ ICONS_SMALL = ("lenh-ho-the", "lenh-tro-cong", "lenh-hop-kich", "lenh-thu-phuc")
 SCENES = ("lo-dan", "phuong-thi", "loi-kiep")
 
 
-def shrink(rows2, size):
-    """2-bit rows fitted into a size x size square of 0..1 gray (white around),
-    each pixel the mean of the block of source pixels it covers."""
+def shrink(rows2, size, top=3):
+    """2-bit rows (0..top) fitted into a size x size square of 0..1 gray (white
+    around), each pixel the mean of the block of source pixels it covers."""
     h, w = len(rows2), len(rows2[0])
     scale = max(w, h) / size
     out_w, out_h = max(1, round(w / scale)), max(1, round(h / scale))
-    left, top = (size - out_w) // 2, (size - out_h) // 2
+    left, top_row = (size - out_w) // 2, (size - out_h) // 2
     out = [[1.0] * size for _ in range(size)]
     for y in range(out_h):
         y0 = int(y * scale)
@@ -285,7 +325,7 @@ def shrink(rows2, size):
             x0 = int(x * scale)
             x1 = min(w, max(x0 + 1, int((x + 1) * scale)))
             total = sum(rows2[yy][xx] for yy in range(y0, y1) for xx in range(x0, x1))
-            out[top + y][left + x] = total / (3.0 * (y1 - y0) * (x1 - x0))
+            out[top_row + y][left + x] = total / (float(top) * (y1 - y0) * (x1 - x0))
     return out
 
 
@@ -317,12 +357,12 @@ def to2(pixels, bpp):
 
 
 def background(build, name, device, orientation, depth, width, height):
-    """A background as 2-bit rows, checked against the screen's size."""
+    """A background as rows of the depth's levels (2-bit 0..3, 4-bit 0..15), checked against the screen's size."""
     path = os.path.join(build, name, f"{device}-{orientation}-{depth}.ixi")
     bg_w, bg_h, bpp, bg, _ = read_ixi(path)
     if bg_w != width or bg_h != height:
         sys.exit(f"{path}: expected {width}x{height}, got {bg_w}x{bg_h}")
-    return to2(bg, bpp)
+    return bg if depth == "4bit" and bpp == 4 else to2(bg, bpp)
 
 
 def cultivator(build, device, depth):
@@ -330,7 +370,7 @@ def cultivator(build, device, depth):
     sp_w, sp_h, sp_bpp, sprite, mask = read_ixi(os.path.join(build, "tusi-thien", f"{device}-{depth}.ixi"))
     if mask is None:
         sys.exit(f"tusi-thien {device}: expected a sprite with a mask")
-    return sp_w, sp_h, to2(sprite, sp_bpp), mask
+    return sp_w, sp_h, sprite if depth == "4bit" and sp_bpp == 4 else to2(sprite, sp_bpp), mask
 
 
 def dong_phu(build, device, depth, width, height):
@@ -384,11 +424,11 @@ def thien_kiep(bg, height):
     return [list(bg[top + y]) for y in range(art_h)]
 
 
-def dot_pha(bg, width, height, share=BAND_SHARE):
+def dot_pha(bg, width, height, share=BAND_SHARE, white=3):
     band = int(height * share)
     rows = [list(row) for row in bg[:height - band]]
     rows[-2:] = [[0] * width, [0] * width]  # a line over the band
-    rows += [[3] * width for _ in range(band)]
+    rows += [[white] * width for _ in range(band)]
     return rows
 
 
@@ -398,13 +438,16 @@ def main():
     parser.add_argument("--out", required=True, help="output folder; vanquyen/ is created inside")
     args = parser.parse_args()
     for device, width, height, depth, sprites in DEVICES:
+        write_bg = write_bmp4 if depth == "4bit" else write_bmp2
+        white = 15 if depth == "4bit" else 3
         path = os.path.join(args.out, "vanquyen", f"dong-phu-{width}.bmp")
-        write_bmp2(path, dong_phu(args.build, device, depth, width, height))
+        write_bg(path, dong_phu(args.build, device, depth, width, height))
         print(f"wrote {path}")
         bg = storm(args.build, device, depth, width, height)
-        for name, rows in (("thien-kiep", thien_kiep(bg, height)), ("dot-pha", dot_pha(bg, width, height))):
+        for name, rows in (("thien-kiep", thien_kiep(bg, height)),
+                           ("dot-pha", dot_pha(bg, width, height, white=white))):
             path = os.path.join(args.out, "vanquyen", f"{name}-{width}.bmp")
-            write_bmp2(path, rows)
+            write_bg(path, rows)
             print(f"wrote {path}")
         # Landscape: the screen is height x width.
         land = {
@@ -413,16 +456,16 @@ def main():
         bg = storm(args.build, device, depth, height, width, "landscape")
         land["thien-kiep-ngang"] = land_window(bg, height, width, width)
         # The cultivator stands low in the landscape storm: the sky's top goes, so the band leaves its feet.
-        land["dot-pha-ngang"] = dot_pha(bg[int(width * BAND_SHARE):], height, width)
+        land["dot-pha-ngang"] = dot_pha(bg[int(width * BAND_SHARE):], height, width, white=white)
         for name, rows in land.items():
             path = os.path.join(args.out, "vanquyen", f"{name}-{width}.bmp")
-            write_bmp2(path, rows)
+            write_bg(path, rows)
             print(f"wrote {path}")
         sleep = background(args.build, "ngu", device, "portrait", depth, width, height)
         path = os.path.join(args.out, "vanquyen", f"ngu-{width}.bmp")
-        write_bmp2(path, dot_pha(sleep, width, height, SLEEP_BAND_SHARE))
+        write_bg(path, dot_pha(sleep, width, height, SLEEP_BAND_SHARE, white))
         print(f"wrote {path}")
-        beasts(args.build, sprites, width, args.out)
+        beasts(args.build, sprites, width, args.out, depth == "4bit")
         items(args.build, sprites, width, args.out)
 
 

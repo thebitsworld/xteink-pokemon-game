@@ -131,11 +131,24 @@ void epdiyLcdStashBase(const uint8_t* fb);
 /// documents the same trap; this keeps a base image for the same reason.
 bool epdiyLcdDrawGray(const uint8_t* lsb, const uint8_t* msb, EpdiyLcdRefresh mode, bool turnOff);
 
+/// The 4 bpp levels epdiyLcdDrawGray gives the 2-bit values 0 (black), 1, 2 and 3 (white) on this panel.
+uint8_t epdiyLcdToneOf2Bit(uint8_t code);
+
 /// The patches the next epdiyLcdDrawGray lays over the page it composed, before its one push, and then forgets.
 /// Laid only when that push runs the clean table (Full or Half, and not the A3 turn of the first push after a wake),
 /// the table 16-level px are measured under; on any other push the page goes up as composed. `patches` must live
 /// until that push; nullptr, 0 drops them.
 void epdiyLcdSetGrayPatches(const EpdiyLcdPatch* patches, int count);
+
+/// xteink-pokemon: the image levels the next epdiyLcdDrawGray lays over the page it composed, then forgets.
+/// `overlay` is one byte a pixel over the scan frame (width bytes a row): 0 for no image there, else
+/// 0x40 | code << 4 | level, `code` the 2-bit value (0 black .. 3 white) the image drew into the planes at that
+/// pixel and `level` its own 16-level value (0 black .. 15 white). A level is laid only where the composed page
+/// still has the tone of its code, so whatever was drawn over the image afterwards stays. Only rows y0..y1 - 1
+/// and columns x0..x1 - 1 are read. When a laid level is not the one on the glass, a page turn becomes the clean
+/// pass (Full): the 16 levels are true only from the rails. `overlay` must live until that push; nullptr drops it.
+/// epdiyLcdDraw drops it too.
+void epdiyLcdSetGrayOverlay(const uint8_t* overlay, uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1);
 
 /// Table set for epdiyLcdDraw4bpp. TextTurn is EpdiyLcdRefresh::TextTurn (A3 over the
 /// pixels that changed) and Clean is EpdiyLcdRefresh::Full (the clean table over the whole

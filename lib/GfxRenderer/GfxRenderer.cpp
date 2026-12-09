@@ -17,6 +17,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
+#include <new>
+#ifndef SIMULATOR
+#include <esp_heap_caps.h>
+#endif
 
 #include "FontCacheManager.h"
 #include "GlyphBitmap.h"
@@ -2250,6 +2255,9 @@ bool GfxRenderer::drawBitmap(const Bitmap& bitmap, const int x, const int y, con
   }
   auto* outputRow = bitmapScratchOutputRow_;
   auto* rowBytes = bitmapScratchRowBytes_;
+  // xteink-pokemon: each pixel's luminance too, for the 16-level images (gray16Pass).
+  std::unique_ptr<uint8_t[]> lum;
+  if (gray16Pass() && !monochromeMask) lum.reset(new (std::nothrow) uint8_t[bitmap.getWidth()]);
 
   for (int bmpY = 0; bmpY < (bitmap.getHeight() - cropPixY); bmpY++) {
     // The BMP's (0, 0) is the bottom-left corner (if the height is positive, top-left if negative).
@@ -2260,7 +2268,7 @@ bool GfxRenderer::drawBitmap(const Bitmap& bitmap, const int x, const int y, con
     }
     screenY += y;  // the offset should not be scaled
 
-    if (bitmap.readNextRow(outputRow, rowBytes) != BmpReaderError::Ok) {
+    if (bitmap.readNextRow(outputRow, rowBytes, lum.get()) != BmpReaderError::Ok) {
       LOG_ERR("GFX", "Failed to read row %d from bitmap", bmpY);
       return false;
     }
@@ -2296,6 +2304,10 @@ bool GfxRenderer::drawBitmap(const Bitmap& bitmap, const int x, const int y, con
       } else if (renderMode == GRAYSCALE_LSB || renderMode == GRAYSCALE_MSB) {
         const auto pixel = grayPlanePixel(val, renderMode == GRAYSCALE_MSB, absoluteGrayPlanes);
         if (pixel.write) drawPixel(screenX, screenY, pixel.black);
+        int phyX, phyY;
+        if (lum && toPhysical(screenX, screenY, phyX, phyY)) {
+          putGray16(phyX, phyY, val, gray16Level(lum[bmpX], screenX, screenY));
+        }
       }
     }
   }
@@ -2516,7 +2528,37 @@ void GfxRenderer::clearScreen(const uint8_t color) const {
     memset(_stripBuf, color, static_cast<size_t>(panelWidthBytes) * _stripRows);
     return;
   }
+  if (renderMode == BW) resetGray16();  // a new frame: its images put their levels again
   display.clearScreen(color);
+}
+
+bool GfxRenderer::enableGray16(const Gray16Sink sink) {
+  if (sink == nullptr) return false;
+  gray16Sink_ = sink;
+  if (gray16_ != nullptr) return true;
+  const size_t bytes = static_cast<size_t>(panelWidth) * panelHeight;
+#ifdef SIMULATOR
+  gray16_ = static_cast<uint8_t*>(calloc(bytes, 1));
+#else
+  gray16_ = static_cast<uint8_t*>(heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+  if (gray16_ != nullptr) memset(gray16_, 0, bytes);
+#endif
+  g16X0_ = g16X1_ = 0;
+  LOG_INF("GFX", "16-level images: %s (%u B)", gray16_ ? "on" : "no memory", static_cast<unsigned>(bytes));
+  return gray16_ != nullptr;
+}
+
+void GfxRenderer::resetGray16() const {
+  if (gray16_ == nullptr || g16X0_ >= g16X1_) return;
+  for (int y = g16Y0_; y < g16Y1_; ++y) {
+    memset(gray16_ + static_cast<size_t>(y) * panelWidth + g16X0_, 0, static_cast<size_t>(g16X1_ - g16X0_));
+  }
+  g16X0_ = g16X1_ = 0;
+}
+
+bool GfxRenderer::toPhysical(const int x, const int y, int& phyX, int& phyY) const {
+  rotateCoordinates(orientation, x, y, &phyX, &phyY, panelWidth, panelHeight);
+  return phyX >= 0 && phyX < panelWidth && phyY >= 0 && phyY < panelHeight;
 }
 
 void GfxRenderer::beginStripTarget(uint8_t* scratch, int stripY0, int stripRows) const {
@@ -3540,7 +3582,14 @@ void GfxRenderer::displayGrayBuffer(const bool turnOffScreen) const {
 #if defined(CROSSINK_LANGUAGE_BENCHMARK)
   language_benchmark::DisplayScope timing;
 #endif
+  if (gray16_ != nullptr) {
+    gray16Sink_(g16X0_ < g16X1_ ? gray16_ : nullptr, panelWidth, panelHeight, g16X0_, g16Y0_, g16X1_, g16Y1_);
+  }
   display.displayGrayBuffer(fadingFix || turnOffScreen);
+  if (gray16_ != nullptr) {
+    gray16Sink_(nullptr, panelWidth, panelHeight, 0, 0, 0, 0);
+    resetGray16();
+  }
   absoluteGrayPlanes = false;
 }
 
@@ -3559,7 +3608,9 @@ bool GfxRenderer::shouldSkipImageBlanking() const {
 #endif
 }
 
-bool GfxRenderer::supportsStripGrayscale() const { return display.supportsStripGrayscale(); }
+// xteink-pokemon: the 16-level images keep their levels in the whole-plane pass only (the Metalio Plus's driver
+// has no strips; this keeps the simulator on the same path).
+bool GfxRenderer::supportsStripGrayscale() const { return gray16_ == nullptr && display.supportsStripGrayscale(); }
 
 void GfxRenderer::freeBwBufferChunks() {
   for (auto& bwBufferChunk : bwBufferChunks) {

@@ -111,6 +111,12 @@ class GfxRenderer {
   mutable int _stripY0 = 0;
   mutable int _stripRows = 0;
   mutable bool _stripActive = false;
+  // xteink-pokemon: image levels at 16 (enableGray16), one byte a physical pixel, and the box written since the
+  // last reset (empty when x0 >= x1).
+  uint8_t* gray16_ = nullptr;
+  void (*gray16Sink_)(const uint8_t*, int, int, int, int, int, int) = nullptr;
+  mutable int g16X0_ = 0, g16Y0_ = 0, g16X1_ = 0, g16Y1_ = 0;
+  void resetGray16() const;
   mutable uint64_t textCullGeneration_ = 0;
   mutable uint32_t textBoundsLookupFailures_ = 0;
   mutable int* textBounds_ = nullptr;  // two physical row bounds, owned by the line render
@@ -334,6 +340,44 @@ class GfxRenderer {
   // Dark Mode leaves their original polarity unchanged.
   void preserveImagePolarity(int x, int y, int width, int height) const;
   bool isDisplayInverted() const { return display.isInverted(); }
+
+  // xteink-pokemon: images at 16 levels on a panel with them (the Metalio Plus). Once on, the MSB pass of a grey
+  // frame keeps each image pixel's own level beside its 2-bit value (putGray16); displayGrayBuffer hands them to
+  // `sink` before its push and nullptr after it, and a B/W clearScreen or the push forgets them. Off by default.
+  // The sink gets (overlay, panel width, panel height, x0, y0, x1, y1): one byte a physical pixel, 0 for none, else
+  // 0x40 | 2-bit value << 4 | level, read in the box x0..x1 - 1, y0..y1 - 1 (freeink::epdiyLcdSetGrayOverlay).
+  using Gray16Sink = void (*)(const uint8_t* overlay, int width, int height, int x0, int y0, int x1, int y1);
+  bool enableGray16(Gray16Sink sink);
+  bool gray16Enabled() const { return gray16_ != nullptr; }
+  // True while image pixels should be kept: on, in the MSB pass, not inverted, no strip.
+  bool gray16Pass() const {
+    return gray16_ != nullptr && renderMode == GRAYSCALE_MSB && !_stripActive && !display.isInverted();
+  }
+  // One image pixel at physical (phyX, phyY), inside the panel: `code` the 2-bit value drawn there, `level` 0..15.
+  void putGray16(const int phyX, const int phyY, const uint8_t code, const uint8_t level) const {
+    gray16_[static_cast<size_t>(phyY) * panelWidth + phyX] =
+        static_cast<uint8_t>(0x40 | (code & 0x03) << 4 | (level & 0x0F));
+    if (g16X0_ >= g16X1_) {
+      g16X0_ = phyX;
+      g16X1_ = phyX + 1;
+      g16Y0_ = phyY;
+      g16Y1_ = phyY + 1;
+      return;
+    }
+    if (phyX < g16X0_) g16X0_ = phyX;
+    if (phyX >= g16X1_) g16X1_ = phyX + 1;
+    if (phyY < g16Y0_) g16Y0_ = phyY;
+    if (phyY >= g16Y1_) g16Y1_ = phyY + 1;
+  }
+  // 8-bit gray to 0..15 with a 4x4 ordered dither at (x, y); a gray of n * 17 gives n.
+  static uint8_t gray16Level(const uint8_t gray, const int x, const int y) {
+    static constexpr uint8_t kBayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+    const int threshold = (kBayer[y & 3][x & 3] * 2 + 1) * 255 / 32;  // 7 .. 247
+    const int level = (gray * 15 + threshold) / 255;
+    return static_cast<uint8_t>(level > 15 ? 15 : level);
+  }
+  // Physical coordinates of logical (x, y), false when off the panel.
+  bool toPhysical(int x, int y, int& phyX, int& phyY) const;
   enum class RefreshContent { Ui, Text, TwoToneText, Image };
   void setReaderRefresh(RefreshContent content) const;
   bool supportsTextGrayscale() const;

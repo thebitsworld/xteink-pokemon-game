@@ -304,7 +304,7 @@ BmpReaderError Bitmap::readAveragedRow(uint8_t* rowBuffer) const {
 }
 
 // packed 2bpp output, 0 = black, 1 = dark gray, 2 = light gray, 3 = white
-BmpReaderError Bitmap::readNextRow(uint8_t* data, uint8_t* rowBuffer) const {
+BmpReaderError Bitmap::readNextRow(uint8_t* data, uint8_t* rowBuffer, uint8_t* lumOut) const {
   // Note: rowBuffer should be pre-allocated by the caller to size 'rowBytes'
   if (outputRowsRead >= outputHeight) return BmpReaderError::ShortReadRow;
 
@@ -316,7 +316,7 @@ BmpReaderError Bitmap::readNextRow(uint8_t* data, uint8_t* rowBuffer) const {
     ++sourceRowsRead;
   }
 
-  if (bpp == 1 && outputWidth == width) {
+  if (bpp == 1 && outputWidth == width && lumOut == nullptr) {
     // Home thumbnails and monochrome wallpapers already have a native
     // palette. Expand four pixels together, preserving either palette order
     // and transparent (undrawn) whites in the renderer. The table lives in
@@ -342,6 +342,7 @@ BmpReaderError Bitmap::readNextRow(uint8_t* data, uint8_t* rowBuffer) const {
 
   // Helper lambda to pack 2bpp color into the output stream
   auto packPixel = [&](const uint8_t lum, const int outputX) {
+    if (lumOut) lumOut[outputX] = static_cast<uint8_t>(adjustPixel(lum));
     uint8_t color;
     if (atkinsonDitherer) {
       color = atkinsonDitherer->processPixel(adjustPixel(lum), outputX);

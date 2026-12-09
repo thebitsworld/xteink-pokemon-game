@@ -22,6 +22,10 @@ class ImageBlock final : public Block {
   void renderPlaceholder(GfxRenderer& renderer, int x, int y, bool foregroundBlack) const;
   static void clearSessionRenderFailures();
   static void releaseSessionPixelCache();
+  // xteink-pokemon: grey image caches keep each pixel's 16-level value too (the Metalio Plus's 16-level images);
+  // they get their own file name, so the 2-bit caches stay as they are.
+  static void setLevelCache(bool on);
+  static bool levelCache();
 
   // The section builder only reads image headers. The reader supplies this
   // allocation-free callback pair to seed a bundled pixel cache or extract the

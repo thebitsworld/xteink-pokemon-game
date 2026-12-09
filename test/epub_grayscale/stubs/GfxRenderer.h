@@ -63,6 +63,10 @@ class GfxRenderer {
     mode = m;
   }
   bool grayPlanesAreAbsolute() const { return absolute; }
+  // xteink-pokemon: the 16-level image path, off in tests.
+  bool gray16Pass() const { return false; }
+  void putGray16(int, int, uint8_t, uint8_t) const {}
+  static uint8_t gray16Level(uint8_t gray, int, int) { return static_cast<uint8_t>(gray * 15 / 255); }
   uint8_t* getFrameBuffer() { return bw.data(); }
   bool supportsStripGrayscale() const { return supported && !inverted; }
   bool isStripTargetActive() const { return active; }

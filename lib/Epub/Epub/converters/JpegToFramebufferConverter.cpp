@@ -256,7 +256,7 @@ int jpegDrawCallback(JPEGDRAW* pDraw) {
       caching = false;
       ctx->caching = false;
     } else {
-      cw.init(ctx->cache.buffer, ctx->cache.bytesPerRow, ctx->cache.bandRows, ctx->cache.originX);
+      cw.init(ctx->cache.buffer, ctx->cache.bytesPerRow, ctx->cache.bandRows, ctx->cache.originX, ctx->cache.levels);
       cacheOriginY = ctx->config->y + ctx->cache.bandStart;
     }
   }
@@ -272,8 +272,8 @@ int jpegDrawCallback(JPEGDRAW* pDraw) {
         const int outX = cfgX + dstX;
         uint8_t gray = row[dstX - blockX];
         const uint8_t dithered = quantize(gray, outX, outY);
-        pw.writePixel(outX, dithered);
-        if (caching) cw.writePixel(outX, dithered);
+        pw.writePixel(outX, dithered, gray);
+        if (caching) cw.writePixel(outX, dithered, gray);
       }
     }
     return 1;
@@ -325,8 +325,8 @@ int jpegDrawCallback(JPEGDRAW* pDraw) {
         uint8_t gray = (uint8_t)((top * fyInv + bot * fy) >> FP_SHIFT);
 
         const uint8_t dithered = quantize(gray, outX, outY);
-        pw.writePixel(outX, dithered);
-        if (caching) cw.writePixel(outX, dithered);
+        pw.writePixel(outX, dithered, gray);
+        if (caching) cw.writePixel(outX, dithered, gray);
       }
 
       // Interior (no X boundary checks — lx0 and lx0+1 guaranteed in bounds)
@@ -342,8 +342,8 @@ int jpegDrawCallback(JPEGDRAW* pDraw) {
         uint8_t gray = (uint8_t)((top * fyInv + bot * fy) >> FP_SHIFT);
 
         const uint8_t dithered = quantize(gray, outX, outY);
-        pw.writePixel(outX, dithered);
-        if (caching) cw.writePixel(outX, dithered);
+        pw.writePixel(outX, dithered, gray);
+        if (caching) cw.writePixel(outX, dithered, gray);
       }
 
       // Right edge (with X boundary clamping)
@@ -362,8 +362,8 @@ int jpegDrawCallback(JPEGDRAW* pDraw) {
         uint8_t gray = (uint8_t)((top * fyInv + bot * fy) >> FP_SHIFT);
 
         const uint8_t dithered = quantize(gray, outX, outY);
-        pw.writePixel(outX, dithered);
-        if (caching) cw.writePixel(outX, dithered);
+        pw.writePixel(outX, dithered, gray);
+        if (caching) cw.writePixel(outX, dithered, gray);
       }
     }
     return 1;
@@ -389,8 +389,8 @@ int jpegDrawCallback(JPEGDRAW* pDraw) {
       uint8_t gray = row[lx];
 
       const uint8_t dithered = quantize(gray, outX, outY);
-      pw.writePixel(outX, dithered);
-      if (caching) cw.writePixel(outX, dithered);
+      pw.writePixel(outX, dithered, gray);
+      if (caching) cw.writePixel(outX, dithered, gray);
     }
   }
 
@@ -511,7 +511,7 @@ bool decodeProgressiveFull(const std::string& imagePath, const RenderConfig& con
   ctx.caching = !config.cachePath.empty();
   if (ctx.caching) {
     const int maxBlockDstRows = (int)(((int64_t)PROGRESSIVE_BLOCK_ROWS * ctx.fineScaleFPY) >> FP_SHIFT) + 2;
-    if (!ctx.cache.begin(config.cachePath, ctx.dstWidth, ctx.dstHeight, config.x, config.y, maxBlockDstRows)) {
+    if (!ctx.cache.begin(config.cachePath, ctx.dstWidth, ctx.dstHeight, config.x, config.y, maxBlockDstRows, config.cacheLevels)) {
       ctx.caching = false;
     }
   }
@@ -677,7 +677,7 @@ bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePat
   ctx.caching = !config.cachePath.empty();
   if (ctx.caching) {
     const int maxBlockDstRows = (int)(((int64_t)16 * ctx.fineScaleFPY) >> FP_SHIFT) + 2;
-    if (!ctx.cache.begin(config.cachePath, destWidth, destHeight, config.x, config.y, maxBlockDstRows)) {
+    if (!ctx.cache.begin(config.cachePath, destWidth, destHeight, config.x, config.y, maxBlockDstRows, config.cacheLevels)) {
       LOG_ERR("JPG", "Failed to start cache stream, continuing without caching");
       ctx.caching = false;
     }
