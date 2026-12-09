@@ -22,7 +22,7 @@ flash; ý cần ảnh mới thì ảnh nằm trong gói art trên thẻ SD.
 ngộ: linh khí ×1,5 cho tới khi dừng đọc. Thưởng cho đọc sâu thay vì đọc vụn. Chỉ là logic và vài
 chuỗi chữ; cần đọc thời điểm các phút đọc liền nhau từ bộ đếm đọc.
 
-- Trạng thái:
+- Trạng thái: Duyệt (2026-12-09)
 
 ### 2. Tâm ma và đạo tâm
 
@@ -30,7 +30,7 @@ chuỗi chữ; cần đọc thời điểm các phút đọc liền nhau từ b�
 cảnh giới lớn có thêm một trận "tâm ma kiếp"; đạo tâm cao thì dễ thắng. Cần cân nhắc để không phạt
 người đọc chậm hay bận.
 
-- Trạng thái:
+- Trạng thái: Duyệt (2026-12-09)
 
 ### 3. Tàng Kinh Các
 
@@ -45,7 +45,7 @@ sách).
 Cuối tháng game tự viết một trang nhật ký: đã đọc bao nhiêu, lên cảnh giới nào, bắt được linh thú
 nào, trận thắng đáng nhớ. Chỉ chữ, hợp màn e-ink.
 
-- Trạng thái:
+- Trạng thái: Bỏ (2026-12-09)
 
 ## Vòng chơi dài hạn
 
