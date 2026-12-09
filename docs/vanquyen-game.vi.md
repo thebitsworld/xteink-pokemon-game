@@ -1,0 +1,286 @@
+---
+title: Vạn Quyển (tiếng Việt)
+nav_order: 1.26
+---
+
+# Vạn Quyển
+
+*English: [Vạn Quyển game](vanquyen-game.md)*
+
+Vạn Quyển là trò chơi tu tiên có sẵn trong firmware này. Đạo hữu là một người tu luyện,
+mạnh lên nhờ những cuốn sách mình thật sự đọc. Không cần cày cuốc: cứ đọc như mọi ngày,
+đạo hữu sẽ tích linh khí, đột phá cảnh giới, ấp nở linh thú và luyện pháp bảo.
+
+Vạn Quyển chạy song song với [trò chơi Pokémon](pokemon-game.md). Có thể bật cả hai cùng
+lúc, và một lần đọc sách được tính cho cả hai trò. Menu có tiếng Việt và tiếng Anh; tên
+cảnh giới, linh thú, vật phẩm giữ nguyên tiếng Hán Việt ở mọi ngôn ngữ.
+
+Trò chơi chạy trên Xteink X3, X4, X4 Pro, X4 Classic và Metalio E-INK4 Plus.
+
+Trang này kể trò chơi làm gì và chơi ra sao, không liệt kê từng con số.
+
+- [Bật trò chơi](#bật-trò-chơi)
+- [Đọc sách thành tu vi](#đọc-sách-thành-tu-vi)
+- [Động phủ và đột phá](#động-phủ-và-đột-phá)
+- [Thiên kiếp](#thiên-kiếp)
+- [Tu luyện: nhịp đọc](#tu-luyện-nhịp-đọc)
+- [Linh thú](#linh-thú)
+- [Bảo khố: đan dược và pháp bảo](#bảo-khố-đan-dược-và-pháp-bảo)
+- [Phường thị](#phường-thị)
+- [Bí cảnh](#bí-cảnh)
+- [Chiến đấu](#chiến-đấu)
+- [Cơ duyên mỗi ngày](#cơ-duyên-mỗi-ngày)
+- [Chuyển thế](#chuyển-thế)
+- [Thẻ trên Hôm nay](#thẻ-trên-hôm-nay)
+- [Màn hình ngủ](#màn-hình-ngủ)
+- [Điều khiển](#điều-khiển)
+- [Hướng màn hình](#hướng-màn-hình)
+- [Gói hình](#gói-hình)
+- [File save tách riêng khỏi sách](#file-save-tách-riêng-khỏi-sách)
+- [Hỏi đáp](#hỏi-đáp)
+
+## Bật trò chơi
+
+Trò chơi bật sẵn. Muốn tắt hay bật lại, vào **Cài đặt > Ứng dụng & tính năng** và dùng công
+tắc **Vạn Quyển**, ngay dưới công tắc **Pokémon**. Khi tắt, trò chơi không tính linh khí và
+biến khỏi màn hình chính; file save vẫn nằm trên thẻ SD.
+
+Mở trò chơi từ ô **Vạn Quyển** trong thẻ **Ứng dụng** (ngay sau ô Pokémon), hoặc từ thẻ Vạn
+Quyển trên **Hôm nay**.
+
+## Đọc sách thành tu vi
+
+- **Chỉ tính đọc thật.** Giống trò Pokémon: một phút chỉ được tính khi đạo hữu tự lật
+  trang trong vài phút gần nhất. Để sách mở hay lật trang tự động thì không được gì. Sách
+  EPUB, TXT và XTC đều tính như nhau.
+- **Mỗi phút đọc thật thành linh khí.** Linh khí đẩy thanh tiến độ lên tiểu cảnh và cảnh
+  giới kế tiếp.
+- **Mỗi cuốn sách có một hệ**: Kim, Mộc, Thủy, Hỏa hoặc Thổ. Hệ của một cuốn là cố định,
+  máy nào cũng như nhau. Lần đầu mở một cuốn mới, bảng chờ mở sách báo "Khai mở bí kíp" kèm
+  hệ của nó. Đọc sách hệ nào thì linh căn hệ đó lớn lên.
+- **Mỗi cuốn sách là một công pháp** mang tên cuốn đó. Tầng của công pháp đi từ 1 đến 9
+  theo phần sách đã đọc, và mỗi tầng mới cho thêm linh khí.
+- **Quyển** là số sách mà đột phá đòi hỏi: đọc xong một cuốn là một quyển, và cứ 5 giờ đọc
+  trong một cuốn cũng là một quyển, nên một bộ truyện mạng ngàn chương được tính dần khi đọc.
+- **Nhịp đọc trong ngày.** Hai giờ đầu mỗi ngày được đủ linh khí, hai giờ sau được một nửa,
+  quá nữa thì chỉ còn chút ít (kinh mạch quá tải). Trò chơi khuyến khích đọc đều đặn, không
+  phải đọc dồn một ngày.
+- **Rằm và mùng một** âm lịch: linh khí được gấp rưỡi.
+
+Đọc khoảng một giờ mỗi ngày thì một kiếp mất chừng ba tháng để tới cảnh giới cao nhất là
+Phi Thăng. Các cảnh giới đầu đến nhanh, càng về sau càng giãn ra.
+
+Các quy tắc theo ngày (chuỗi ngày đọc, thiên kiếp, thử thách tuần) cần đồng hồ của máy. Nếu
+máy chưa có giờ, trò chơi sẽ báo: nối Wi-Fi một lần là đủ. Trong lúc đó linh khí vẫn được tính.
+
+## Động phủ và đột phá
+
+**Động phủ** là trang đầu tiên. Có gói hình thì trang này vẽ đạo hữu đang tĩnh tọa trong
+động. Bên dưới là cảnh giới và tiểu cảnh, linh khí, số quyển, và điều kiện của lần đột phá
+tới.
+
+Các cảnh giới theo thứ tự: Luyện Khí, Trúc Cơ, Kết Đan, Nguyên Anh, Hóa Thần, Luyện Hư, Hợp
+Thể, Đại Thừa, Độ Kiếp và Phi Thăng. Mỗi cảnh giới có các tiểu cảnh bên trong, cứ đọc là
+qua. Muốn lên cảnh giới mới thì cần đủ linh khí và quyển, rồi vượt thiên kiếp. Khi đột phá
+được, nút trên Động phủ hiện **Đột phá**, và một màn hình toàn cảnh mừng cảnh giới mới.
+
+## Thiên kiếp
+
+Khi đã đủ linh khí và quyển cho cảnh giới sau, thiên kiếp bắt đầu: một thử thách đọc sách.
+Mỗi ngày đọc đủ một số phút (không bao giờ quá 30 phút), liền mấy ngày; cảnh giới càng cao
+càng nhiều ngày. Động phủ vẽ mây giông kéo đến và đếm ngày. Bỏ một ngày là thiên kiếp làm
+lại từ đầu, trừ khi có **bùa hộ pháp** đỡ cho ngày đó.
+
+Qua thử thách rồi, đột phá là một trận đấu với **Lôi kiếp**. Lôi kiếp rất mạnh: một mình
+đạo hữu không thắng nổi, nên cần một linh thú đánh được. Thua hay bỏ chạy thì không mất gì,
+nhưng thiên kiếp cần thêm một ngày rồi mới thử lại được. Trong lúc chờ, đọc sách để hồi
+phục thương thế.
+
+## Tu luyện: nhịp đọc
+
+Trang **Tu luyện**, cạnh Động phủ, cho thấy thói quen đọc:
+
+- **Chuỗi ngày đọc**: số ngày đọc liền nhau. Một ngày đọc là ngày có ít nhất 20 phút đọc thật.
+- **Bùa hộ pháp**: giữ được tối đa ba lá. Mỗi lá đỡ một ngày bỏ lỡ cho chuỗi ngày và thiên
+  kiếp, tự dùng khi cần.
+- **Thử thách tuần**: đọc 5 ngày trong một tuần (thứ Hai đến Chủ nhật) để nhận một bùa và
+  thêm linh khí.
+- **Rằm hoặc mùng một**, nếu hôm nay đúng ngày.
+- **Linh căn**: năm linh căn, mỗi hệ một cái.
+- **Công pháp**: các cuốn đang đọc và tầng của chúng.
+
+Không có gói hình thì Động phủ và Tu luyện gộp thành một trang chữ.
+
+## Linh thú
+
+Trang **Linh thú** là nơi ở của linh thú.
+
+- **Trứng.** Mỗi giờ đọc sách có thể gặp một quả trứng, trượt vài lần thì lần sau chắc chắn
+  có. Trang cho biết còn bao lâu tới lần tìm trứng tiếp. Trứng có các phẩm: Phàm, Linh,
+  Yêu, Thánh, Thần; cảnh giới càng cao càng gặp trứng tốt.
+- **Túi trứng.** Trứng mới nằm trong túi. Với mỗi quả, đạo hữu tự chọn: đặt vào ô ấp, ghép
+  3 quả cùng phẩm thành 1 quả phẩm cao hơn, hoặc luyện hóa thành linh khí. Trứng không tự
+  biến mất.
+- **Ấp trứng.** Trứng trong ô ấp lớn theo từng phút đọc; trứng càng tốt càng lâu nở. Có một
+  ô ấp, từ Kết Đan có hai. Linh thú nở ra mang hệ của cuốn sách đang đọc. Thỉnh thoảng trứng
+  nở ra **thú quý**, một trong ngũ phương thần thú (Bạch Hổ, Thanh Long, Huyền Vũ, Phượng
+  Hoàng, Kỳ Lân); trứng càng tốt càng dễ gặp.
+- **Khế ước và Linh Thú Viên.** Đạo hữu giữ được vài linh thú theo khế ước (nhiều hơn khi
+  lên cảnh giới), và tới 100 con nữa trong **Linh Thú Viên**, nơi chúng nghỉ ngơi.
+- **Hộ pháp.** Một linh thú đã khế ước làm hộ pháp. Nó hút một phần linh khí từ việc đọc để
+  lên cấp, nhiều hơn khi đọc sách cùng hệ. Tới cấp tối đa của phẩm thì nó ngừng lớn; khi đó
+  hãy chọn hộ pháp khác.
+- **Nghề.** Mỗi loài linh thú có một nghề khi đang khế ước: thấy rương qua sương mù, đi
+  trong bí cảnh đỡ tốn thể lực, thêm chút linh khí, luyện đan dễ thành, mỗi ngày một cây
+  thảo dược, luyện pháp bảo nhanh hơn, và nhiều nữa.
+- **Phóng sinh.** Thả một linh thú đi được linh khí và **yêu đan**. Không hoàn tác được,
+  nên trò chơi hỏi hai lần.
+- Một tuần không đọc thì linh thú ngủ đông. Đọc sách là đánh thức chúng; không mất gì.
+
+## Bảo khố: đan dược và pháp bảo
+
+**Bảo khố** giữ những gì đạo hữu thu thập và luyện ra.
+
+- **Thảo dược.** Đọc sách thỉnh thoảng hái được thảo dược cùng hệ với sách.
+- **Luyện đan.** Luyện thảo dược (có khi thêm yêu đan) thành đan dược. Phần lớn là thành;
+  luyện hỏng thì mất một nửa thảo dược. Năm loại đan:
+  - **Tụ Khí Đan**: một lượng linh khí, mỗi ngày dùng được vài viên.
+  - **Linh Thú Đan**: linh thú cùng hệ lên một cấp.
+  - **Hộ Mạch Đan**: hôm nay đủ linh khí cả khi đã đọc quá hai giờ.
+  - **Bồi Nguyên Đan**: đổi ra một bùa hộ pháp.
+  - **Tẩy Tủy Đan**: chuyển một phần linh căn mạnh nhất sang linh căn yếu nhất.
+- **Pháp bảo.** **Lò luyện** rèn một pháp bảo từ cuốn sách đọc đủ lâu, và thêm một cái khi
+  đọc xong. Pháp bảo mang hệ của sách và một loại (Kiếm, Ấn, Thuẫn, Giáp, Ngoa, Châu), phẩm
+  từ Hạ phẩm tới Cực phẩm. Ba cái giống nhau ghép thành một cái phẩm cao hơn. Mang theo pháp
+  bảo trong các ô (lên cảnh giới thì thêm ô): nó cho thêm linh khí khi đọc sách cùng hệ, và
+  giúp đạo hữu mạnh hơn khi chiến đấu. Pháp bảo phổ có 30 món để sưu tầm.
+
+## Phường thị
+
+Dòng cuối của Bảo khố là **Phường thị**. Dùng **linh thạch** thắng trận để mua yêu đan hoặc
+trứng Phàm. Thảo dược và linh khí thì không bao giờ bán.
+
+## Bí cảnh
+
+Từ Trúc Cơ, trang **Bí cảnh** mở ra. Có năm bí cảnh, mỗi hệ một nơi. Mỗi lúc chỉ đi một nơi;
+có thể bỏ bí cảnh, khi đó bản đồ làm lại từ đầu.
+
+- Bản đồ là một lưới ô phủ sương mù. Đạo hữu bắt đầu ở một góc; **yêu vương** chờ ở góc xa
+  nhất. Ô nào ở cạnh chỗ đã đi thì hiện ra.
+- Dọc đường: yêu thú để đánh, thảo dược để hái, rương (linh thạch, pháp bảo hoặc trứng), và
+  linh tuyền chữa thương cho đạo hữu và linh thú.
+- **Thể lực.** Mỗi bước tốn thể lực, và chỉ đọc sách mới hồi lại.
+- Đánh bại yêu vương được linh thạch, yêu đan và một pháp bảo tốt, và bí cảnh được tính là đã
+  chinh phục. Đó là mục tiêu để quay lại, không phải bức tường.
+
+## Chiến đấu
+
+Chiến đấu theo lượt. Mỗi lượt đạo hữu chọn một chiêu, rồi một lệnh cho linh thú:
+
+- **Chiêu** lấy từ các công pháp tầng cao nhất, mang tên sách và hệ của nó, cùng một đòn
+  Quyền cước. Ngũ hành có tác dụng: hệ khắc thì mạnh, bị khắc thì yếu.
+- **Lệnh**: **Hộ thể**, linh thú đỡ đòn cho đạo hữu; **Trợ công**, linh thú đánh theo;
+  **Hợp kích**, đòn liên thủ khi hệ của chiêu hợp với linh thú; **Thu phục**, thử khế ước một
+  yêu thú đã yếu.
+
+**Yêu thú** thỉnh thoảng xuất hiện khi đọc sách và chờ sẵn, tối đa ba con. Khi có yêu thú
+chờ, nút trên Động phủ hiện **Nghênh chiến**. Thắng thì linh thú được kinh nghiệm và đạo hữu
+được linh thạch. Thua hay chạy thì chỉ là yêu thú bỏ đi. Thương thế còn lại sau trận và lành
+dần khi đọc sách; bị thương quá nặng thì không ra trận được.
+
+## Cơ duyên mỗi ngày
+
+Mỗi ngày đọc sách có một **cơ duyên** chờ, mở ra khi đạo hữu vào trò chơi: thảo dược, trứng,
+pháp bảo hoặc linh thạch. Cứ ngày thứ bảy của chuỗi ngày đọc là một **đại cơ duyên**.
+
+## Chuyển thế
+
+Tới Phi Thăng là hết một kiếp, nhưng trò chơi chưa hết. Trên Động phủ, **Chuyển thế** bắt đầu
+kiếp mới từ Luyện Khí; bấm lần nữa để xác nhận, hoặc cứ ở lại Phi Thăng bao lâu tùy ý. Mỗi
+kiếp sau cần ít linh khí và quyển hơn kiếp trước. Đạo hữu giữ công pháp, sách đã đọc xong,
+chuỗi ngày, bùa và linh thú, và nhận một danh hiệu (Tán Tiên, Chân Tiên, Huyền Tiên, Kim
+Tiên) hiện trên Động phủ.
+
+## Thẻ trên Hôm nay
+
+Thẻ **Hôm nay** có một thẻ Vạn Quyển: hộ pháp, cảnh giới và tiểu cảnh với thanh tiến độ, và
+một dòng ngắn báo những gì đang chờ, như có cơ duyên, yêu thú chờ, thú vừa nở, trứng mới,
+pháp bảo mới hay ô ấp trống. Chọn hoặc chạm vào thẻ để mở trò chơi. Trò chơi không bao giờ
+làm phiền lúc đang đọc sách.
+
+Có thể tắt thẻ này bằng **Vạn Quyển trên Hôm nay** trong **Cài đặt > Ứng dụng & tính năng**.
+
+## Màn hình ngủ
+
+Trong **Cài đặt > Hiển thị > Màn hình ngủ**, mục **Hình nền** có lựa chọn **Vạn Quyển**: vẽ
+đạo hữu đang ngủ, kèm cảnh giới, linh khí và quyển, cùng hộ pháp trong một khung nhỏ. Màn
+hình ngủ luôn dọc. Không có gói hình, hoặc khi trò chơi đang tắt, máy hiện màn hình ngủ mặc
+định.
+
+## Điều khiển
+
+Trò chơi có năm trang: Động phủ, Tu luyện (khi có gói hình), Linh thú, Bảo khố và Bí cảnh
+(từ Trúc Cơ).
+
+**Máy có phím (X3, X4, X4 Classic):**
+
+- **Trái/Phải** chuyển trang.
+- **Lên/Xuống** (phím cạnh) di chuyển trong danh sách.
+- **Xác nhận** mở một dòng hoặc làm việc của trang (Đột phá, Nghênh chiến, Chuyển thế).
+- **Quay lại** để lùi, và thoát trò chơi từ một trang chính.
+- Trong bí cảnh, Trái/Phải và Lên/Xuống đi một ô.
+
+**Máy cảm ứng (Metalio E-INK4 Plus, X4 Pro):**
+
+- Các trang là những tab ở cuối màn hình. Chạm một tab, hoặc vuốt trái/phải để chuyển trang.
+  Vuốt từ mép trái vào là quay lại.
+- Việc của trang (Đột phá, Nghênh chiến, Chuyển thế) là một nút ngay trên các tab.
+- Chạm một dòng để mở; vuốt lên/xuống để lật trang danh sách dài.
+- Khi chiến đấu, chiêu thức và lệnh cho linh thú là hai cột nút.
+- Trên bản đồ bí cảnh, chạm một ô để đi tới đó: đạo hữu tự tìm đường và dừng ở thứ đầu tiên
+  gặp phải. Vuốt là đi một bước. Nút **Rời** ở dưới cùng.
+
+## Hướng màn hình
+
+Có thể chơi dọc hoặc ngang. Mục **Cài đặt > Ứng dụng & tính năng > Hướng màn hình Vạn
+Quyển** có **Tự động** (theo hướng đọc
+sách của máy, hoặc trên Metalio E-INK4 Plus theo cảm biến nghiêng khi bật tự xoay), **Dọc**
+và **Ngang**. Khi ngang, hình ở bên trái, chữ ở bên phải. Màn hình ngủ vẫn dọc.
+
+## Gói hình
+
+Hình vẽ (động phủ, thiên kiếp, linh thú, trứng, vật phẩm, màn hình ngủ) không nằm trong
+firmware mà ở một file riêng:
+
+1. Tải
+   [xteink-pokemon-vanquyen-art.zip](https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-vanquyen-art.zip)
+   từ bản phát hành mới nhất.
+2. Giải nén vào **thư mục gốc** của thẻ SD, để thẻ có thư mục `/vanquyen/` cạnh thư mục
+   `books` (và thư mục `pokemon`, nếu có).
+
+File ZIP có hình cho mọi cỡ màn hình; mỗi máy tự chọn cỡ của mình. Không có gói hình trò
+chơi vẫn chạy: chỗ có hình sẽ hiện chữ, và màn hình ngủ Vạn Quyển trở về mặc định.
+
+## File save tách riêng khỏi sách
+
+Tiến trình Vạn Quyển được lưu ở `/.crosspoint/vanquyen.bin` trên thẻ SD, tách riêng khỏi
+sách, thống kê đọc và save Pokémon. Trò chơi giữ một bản dự phòng khi ghi, và không bao giờ
+ghi đè save hỏng bằng save mới. Cập nhật firmware không đụng tới file này. Muốn giữ một bản
+sao thì sao lưu file đó.
+
+## Hỏi đáp
+
+**Đọc cho Vạn Quyển có làm Pokémon bị thiệt không?**
+Không. Cùng những phút đọc đó được tính đủ cho cả hai trò.
+
+**Sao linh khí không tăng?**
+Kiểm tra trò chơi đã bật và đạo hữu đang tự lật trang. Quá hai giờ trong ngày thì vẫn được
+tính, nhưng ít hơn.
+
+**Có cần Wi-Fi không?**
+Chỉ một lần, để máy biết ngày giờ. Không có thì linh khí vẫn tính, nhưng ngày đọc, chuỗi ngày
+và thiên kiếp phải chờ.
+
+**Chuyển thế có mất gì không?**
+Cảnh giới, linh khí, quyển và linh căn làm lại từ đầu. Linh thú, công pháp, sách đã đọc xong,
+chuỗi ngày và bùa được giữ.

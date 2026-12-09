@@ -128,6 +128,11 @@ whether you're on an X3, X4, X4 Pro, X4 Classic or Metalio Plus. See
 [Third-party assets](third-party-assets.md) for where this artwork comes from and how to
 request a correction or removal.
 
+The [Vạn Quyển](vanquyen-game.md) game has its own art: unzip
+[xteink-pokemon-vanquyen-art.zip](https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-vanquyen-art.zip)
+to the SD card root so the card has a `vanquyen` folder. Without it the game shows text in
+place of pictures.
+
 ## Step 2.6 — Add apps without Wi-Fi (optional)
 
 The Apps tab can install its games and tools from the App Store over Wi-Fi (the **Store**
@@ -168,7 +173,7 @@ requirement.
 If you ever want a copy of your Pokémon progress specifically, the two files are
 `/.crosspoint/pokemon-a.bin` and `/.crosspoint/pokemon-b.bin` at the SD card's root — back
 up both together. See [The Pokémon game](pokemon-game.md#your-save-is-separate-from-your-books)
-for more.
+for more. The Vạn Quyển save is `/.crosspoint/vanquyen.bin`.
 
 ## Troubleshooting
 

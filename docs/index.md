@@ -8,6 +8,7 @@ nav_order: 1
 A lightweight, reading-powered Pokémon companion for the Xteink X3, built on CrossInk.
 
 - [Pokémon game](./pokemon-game.md)
+- [Vạn Quyển, the cultivation game](./vanquyen-game.md) ([tiếng Việt](./vanquyen-game.vi.md))
 - [Pokémon Save Transfer](./pokemon-save-transfer.md)
 - [Sync with Nearby Reader](./nearby-sync.md)
 - [Applications (Lua apps)](./applications.md)
