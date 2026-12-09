@@ -38,7 +38,7 @@ người đọc chậm hay bận.
 EPUB có tên tác giả; cần kiểm tra dữ liệu này có tới được game không (hiện game chỉ biết hash của
 sách).
 
-- Trạng thái:
+- Trạng thái: Sửa: gộp vào ý 5 (Tông môn), xem phần Tàng Kinh Các ở đó.
 
 ### 4. Tu Tiên Lục
 
@@ -54,6 +54,21 @@ nào, trận thắng đáng nhớ. Chỉ chữ, hợp màn e-ink.
 Gia nhập một tông môn, nhận nhiệm vụ tuần (ví dụ: đọc 3 giờ sách hệ Hỏa, thắng 5 trận, luyện 3 viên
 đan) để lấy điểm cống hiến, đổi điểm lấy đồ hiếm. Thăng chức dần: đệ tử ngoại môn, nội môn, chân
 truyền, trưởng lão. Tạo mục tiêu mỗi tuần.
+
+**Tàng Kinh Các** (chủ sở hữu, 2026-12-09, gộp ý 3 vào đây):
+
+- Tàng Kinh Các thuộc tông môn: chưa vào môn phái thì không thấy. Bí tịch chỉ đổi bằng điểm cống
+  hiến, không bán ở Phường thị, không đổi bằng linh thạch.
+- Chức vị mở tầng kinh các: ngoại môn bí tịch cơ bản, nội môn trung cấp, chân truyền thượng thừa.
+- Điều kiện thứ hai là **linh căn của hệ** (`rootLinhKhi`): đọc sách hệ nào thì linh căn hệ đó tăng,
+  và bí tịch hệ đó cần linh căn hệ ấy đạt mức nhất định. Không thêm chỉ số mới.
+- Bí tịch khác công pháp: công pháp đến từ sách và tăng linh khí (giữ nguyên); bí tịch là kỹ năng và
+  hiệu ứng thụ động cho các hệ thống khác (chiêu mới trong trận, luyện đan, ô ấp trứng, thể lực bí
+  cảnh...).
+- Bỏ ý "đọc cùng tác giả": game chỉ biết hash của sách.
+- Cần quyết khi viết đề xuất chi tiết: chuyển thế làm linh căn về 0 và Tẩy Tủy Đan chuyển linh căn
+  giữa các hệ. Đề xuất: bí tịch đã học thì giữ mãi (như công pháp), linh căn chỉ là điều kiện lúc
+  đổi.
 
 - Trạng thái:
 
