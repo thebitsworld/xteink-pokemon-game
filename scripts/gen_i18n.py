@@ -669,30 +669,21 @@ def generate_strings_cpp(
         lang_strings = [translations[key][lang_idx] for key in string_keys]
         is_english = lang_idx == 0
 
-        if is_english:
-            # Precompute byte offsets (UTF-8 encoded, +1 per string for null terminator)
-            offsets: List[int] = []
-            current_offset = 0
-            for s in lang_strings:
-                offsets.append(current_offset)
-                current_offset += len(s.encode("utf-8")) + 1
-            if current_offset > ENGLISH_FALLBACK_OFFSET:
-                raise ValueError(
-                    f"Language {code}: blob size ({current_offset} bytes) exceeds "
-                    "16-bit blob limit (65535)"
-                )
-            blob_strings = lang_strings
-        else:
-            offsets = []
-            current_offset = 0
-            blob_strings = []
-            for s, en_s in zip(lang_strings, en_strings):
-                if s == en_s:
-                    offsets.append(ENGLISH_FALLBACK_OFFSET)
-                else:
-                    offsets.append(current_offset)
-                    current_offset += len(s.encode("utf-8")) + 1
-                    blob_strings.append(s)
+        # Strings identical to English (other languages) use the fallback
+        # offset; the rest are packed by _pack_blob, which shares the bytes of
+        # equal strings and of a string that ends another one.
+        own = [s for s, en_s in zip(lang_strings, en_strings) if is_english or s != en_s]
+        blob_strings, placed, current_offset = _pack_blob(own)
+        offsets = [
+            placed[s] if (is_english or s != en_s) else ENGLISH_FALLBACK_OFFSET
+            for s, en_s in zip(lang_strings, en_strings)
+        ]
+        if is_english and current_offset > ENGLISH_FALLBACK_OFFSET:
+            raise ValueError(
+                f"Language {code}: blob size ({current_offset} bytes) exceeds "
+                "16-bit blob limit (65535)"
+            )
+        if not is_english:
             if current_offset > ENGLISH_FALLBACK_OFFSET:
                 raise ValueError(
                     f"Language {code}: blob size ({current_offset} bytes) exceeds "
@@ -736,6 +727,30 @@ def generate_strings_cpp(
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+
+def _pack_blob(strings: List[str]):
+    """Lays strings out in one NUL-separated blob, longest first, and returns
+    (blob order, {string: byte offset}, blob size). A string equal to one
+    already laid out, or ending one (from a UTF-8 character boundary), points
+    into it instead of taking bytes of its own: the reader stops at the NUL."""
+    placed: Dict[str, int] = {}
+    tails: Dict[bytes, int] = {}
+    order: List[str] = []
+    size = 0
+    for text in sorted(set(strings), key=lambda t: (-len(t.encode("utf-8")), t)):
+        data = text.encode("utf-8")
+        if data in tails:
+            placed[text] = tails[data]
+            continue
+        placed[text] = size
+        order.append(text)
+        for i in range(len(data)):
+            if (data[i] & 0xC0) != 0x80:  # a character starts here
+                tails.setdefault(data[i:], size + i)
+        tails.setdefault(b"", size + len(data))
+        size += len(data) + 1
+    return order, placed, size
 
 
 def _print_language_table(
