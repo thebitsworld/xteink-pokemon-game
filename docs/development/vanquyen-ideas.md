@@ -84,10 +84,19 @@ truyền, trưởng lão. Tạo mục tiêu mỗi tuần.
 - Tông môn phát nhiệm vụ, trong đó có **nhiệm vụ thu thập** (nộp một số vật phẩm).
 - Vật phẩm thu thập **mua được ở Phường thị** bằng linh thạch: bí tịch đã chuyển vào Tàng Kinh Các
   (đổi bằng cống hiến), nên đây là chỗ tiêu linh thạch để không bị dư.
-- Cần quyết khi viết đề xuất chi tiết: luật hiện tại "Phường thị không bao giờ bán thảo dược hay linh
-  khí" (để nhịp tu luyện đi theo việc đọc). Hướng đề xuất: vật phẩm thu thập là loại mới chỉ dùng cho
-  nhiệm vụ (khoáng thạch, yêu cốt, linh mộc...), hoặc có thể kiếm bằng trận đánh/bí cảnh, hoặc mua; vẫn
-  không bán thảo dược và linh khí.
+- **Không bán thảo dược** (chủ sở hữu, 2026-12-09): giữ luật "Phường thị không bán thảo dược hay linh
+  khí". Lý do (ước lượng tay): linh thạch đã dư ~250-400 mỗi ngày với 1 giờ đọc; bán thảo dược thì
+  linh thạch đổi thẳng ra Tụ Khí Đan (tới ~90 phút đọc mỗi ngày), cấp linh thú (Linh Thú Đan không giới
+  hạn) và linh căn (Tẩy Tủy Đan), phá luật linh căn phải đến từ việc đọc.
+- **Vật phẩm nhiệm vụ** là loại mới, chỉ để nộp nhiệm vụ (khoáng thạch, yêu cốt, linh mộc...), không
+  đổi được ra linh khí hay linh căn. Rơi khi đánh trận và đi bí cảnh, hoặc mua ở Phường thị.
+- **Có cấp độ** (chủ sở hữu, 2026-12-09):
+  - Vật phẩm chia phẩm (thấp tới quý).
+  - Nhiệm vụ càng cao càng đòi vật phẩm quý; vật phẩm càng quý thì tỉ lệ rơi càng thấp.
+  - Ở Phường thị, vật phẩm càng quý càng đắt. Đây là chỗ hút linh thạch dư, tăng dần theo cảnh giới
+    như thu nhập.
+- Con số (phẩm, tỉ lệ rơi, giá, nhiệm vụ mỗi tuần) sẽ chốt trong đề xuất chi tiết, nên đo bằng
+  `VanQuyenPace` (thêm linh thạch và vật phẩm vào mô phỏng) để thu và chi cân nhau.
 
 - Trạng thái: Duyệt (2026-12-09), chi tiết ở trên
 
