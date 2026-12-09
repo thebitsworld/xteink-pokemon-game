@@ -1,7 +1,9 @@
 // Vạn Quyển pace: how many days a reader needs for each realm, run on the
 // game's own rules (lib/VanQuyen) and the lunar calendar (lib/Desk).
 // Build: the VanQuyenPace target of test/; run: build/vanquyen_game/VanQuyenPace
-// With any argument it calibrates the realm thresholds instead.
+// "--battle": the boss and yêu vương odds; "--economy": linh thạch by source and
+// realm (docs/development/vanquyen-tong-mon.md). Any other argument calibrates the
+// realm thresholds instead.
 // Table and decisions: docs/development/vanquyen-plan.md ("Balance").
 
 #include <Lunar.h>
@@ -378,12 +380,182 @@ void battleRun(const Profile& p) {
               won, lost, fled, captured, s.linhThach, s.beastCount);
 }
 
+// --- Economy (Tông môn proposal): "--economy" ---
+// Linh thạch in and out over one life: the yêu thú fought, every cơ duyên
+// opened, the bí cảnh walked to the end (nearest fog tile first, the yêu vương
+// last), the tribulations as in --battle, and a better lò đan bought as soon as
+// it can be. Nothing else is bought: the rest is what a Tông môn sink must take.
+
+enum Source : uint8_t { SRC_ENCOUNTER, SRC_BI_CANH_FIGHT, SRC_CHEST, SRC_YEU_VUONG, SRC_CO_DUYEN, SRC_COUNT };
+const char* const SOURCE_NAMES[SRC_COUNT] = {"yêu thú", "bc fight", "bc chest", "yêu vương", "cơ duyên"};
+
+struct RealmMoney {
+  uint32_t days = 0;
+  uint32_t in[SRC_COUNT] = {};
+  uint32_t spent = 0;
+  uint32_t held = 0;  // at the end of the realm
+  uint32_t yeuVuong = 0, chests = 0, fights = 0;
+  uint32_t steps = 0, restDays = 0, noTheLuc = 0, hurt = 0;
+};
+
+bool neighbourTile(const uint8_t index, const uint8_t d, uint8_t& out) {
+  int r = index / BI_CANH_COLS, c = index % BI_CANH_COLS;
+  r += d == 2 ? 1 : d == 0 ? -1 : 0;
+  c += d == 1 ? 1 : d == 3 ? -1 : 0;
+  if (r < 0 || c < 0 || r >= BI_CANH_ROWS || c >= BI_CANH_COLS) return false;
+  out = static_cast<uint8_t>(r * BI_CANH_COLS + c);
+  return true;
+}
+
+// The first step towards the nearest unvisited tile (the yêu vương only when
+// nothing else is left), over visited tiles; -1 when none.
+int nextDirection(const State& s) {
+  constexpr uint8_t BOSS = BI_CANH_TILES - 1;
+  for (int allowBoss = 0; allowBoss < 2; ++allowBoss) {
+    int first[BI_CANH_TILES];
+    bool seen[BI_CANH_TILES] = {};
+    uint8_t queue[BI_CANH_TILES];
+    uint8_t head = 0, tail = 0;
+    queue[tail++] = s.biCanhPos;
+    seen[s.biCanhPos] = true;
+    first[s.biCanhPos] = -1;
+    while (head < tail) {
+      const uint8_t at = queue[head++];
+      for (uint8_t d = 0; d < 4; ++d) {
+        uint8_t n = 0;
+        if (!neighbourTile(at, d, n) || seen[n]) continue;
+        seen[n] = true;
+        first[n] = at == s.biCanhPos ? d : first[at];
+        if (!tileVisited(s, n)) {
+          if (n != BOSS || allowBoss) return first[n];
+          continue;
+        }
+        queue[tail++] = n;
+      }
+    }
+  }
+  return -1;
+}
+
+void economyRun(const Profile& p) {
+  State s{};
+  Reader reader;
+  RealmMoney money[REALM_COUNT] = {};
+  uint8_t nextMap = 0;
+  for (uint32_t i = 0; i < MAX_DAYS && s.realm < LAST_REALM; ++i) {
+    const uint32_t day = START_DAY + i;
+    ++money[s.realm].days;
+    if (!(p.skipSunday && day % 7 == 3)) reader.readDay(s, day, p.minutesPerDay, p.bookMinutes);
+    // The tribulations, as in --battle, first: a reader breaks through before wandering off.
+    while (canBreakthrough(s) && s.wound <= 20) {
+      Battle b;
+      if (!startTribulation(s, b)) break;
+      uint16_t turns;
+      const Outcome o = autoBattle(b, s, turns);
+      BattleReward r;
+      finishBattle(s, b, r);
+      if (o != Outcome::Won) break;
+      if (s.realm != 0 && money[s.realm - 1].held == 0) money[s.realm - 1].held = s.linhThach;
+    }
+    // Wounded and ready to break through: rest (read on) instead of fighting.
+    const bool resting = canBreakthrough(s);
+    money[s.realm].restDays += resting;
+    RealmMoney& m = money[s.realm];
+    uint32_t before = s.linhThach;
+    CoDuyenReward cd;
+    if (claimCoDuyen(s, cd)) m.in[SRC_CO_DUYEN] += s.linhThach - before;
+    while (!resting && encounterCount(s) > 0 && s.wound <= 30) {
+      Battle b;
+      if (!startEncounter(s, 0, b)) break;
+      uint16_t turns;
+      autoBattle(b, s, turns);
+      BattleReward r;
+      before = s.linhThach;
+      finishBattle(s, b, r);
+      m.in[SRC_ENCOUNTER] += s.linhThach - before;
+    }
+    // The bí cảnh, while there is thể lực and the cultivator is healthy.
+    for (uint16_t guard = 0; !resting && biCanhOpen(s) && guard < 200 && s.wound <= 30; ++guard) {
+      if (!inBiCanh(s)) {
+        enterBiCanh(s, static_cast<Element>(nextMap));
+        nextMap = static_cast<uint8_t>((nextMap + 1) % ELEMENT_COUNT);
+      }
+      const int d = nextDirection(s);
+      if (d < 0) {
+        abandonBiCanh(s);
+        continue;
+      }
+      before = s.linhThach;
+      const StepOutcome o = stepBiCanh(s, static_cast<Direction>(d));
+      if (o.result == StepResult::NoTheLuc || o.result == StepResult::Blocked) {
+        m.noTheLuc += o.result == StepResult::NoTheLuc;
+        break;
+      }
+      ++m.steps;
+      if (o.result == StepResult::Moved) {
+        if (o.firstVisit && o.tile == Tile::Chest) {
+          m.in[SRC_CHEST] += s.linhThach - before;
+          ++m.chests;
+        }
+        continue;
+      }
+      Battle b;
+      const bool boss = o.result == StepResult::Boss;
+      if (!(boss ? startYeuVuong(s, b) : startBiCanhFight(s, o.target, b))) break;
+      uint16_t turns;
+      const Outcome out = autoBattle(b, s, turns);
+      BattleReward r;
+      before = s.linhThach;
+      finishBattle(s, b, r);
+      m.in[boss ? SRC_YEU_VUONG : SRC_BI_CANH_FIGHT] += s.linhThach - before;
+      if (out == Outcome::Won || out == Outcome::Captured) (boss ? m.yeuVuong : m.fights) += 1;
+      if (out == Outcome::Lost || out == Outcome::Fled) break;  // heal first
+    }
+    if (biCanhOpen(s) && !resting && s.wound > 30) ++m.hurt;
+    // A better lò đan.
+    for (uint8_t lo = static_cast<uint8_t>(s.loDan + 1); lo < LO_DAN_COUNT; ++lo) {
+      if (canBuyLoDan(s, lo)) {
+        m.spent += LO_DAN_PRICE[lo];
+        buyLoDan(s, lo);
+      }
+    }
+  }
+  if (s.realm == LAST_REALM) money[LAST_REALM].held = s.linhThach;
+  std::printf("%s: linh thạch per day spent in each realm, by source\n\n", p.name);
+  std::printf("| Realm      | days |");
+  for (const char* n : SOURCE_NAMES) std::printf(" %9s |", n);
+  std::printf(" total/day | lò bought | held after | yv | chests | steps | rest d | no tl d | hurt d |\n");
+  uint32_t allIn = 0, allDays = 0;
+  for (uint8_t r = 0; r < REALM_COUNT; ++r) {
+    const RealmMoney& m = money[r];
+    if (m.days == 0) continue;
+    uint32_t total = 0;
+    std::printf("| %-10s | %4u |", realmName(r), m.days);
+    for (const uint32_t v : m.in) {
+      std::printf(" %9.1f |", static_cast<double>(v) / m.days);
+      total += v;
+    }
+    allIn += total;
+    allDays += m.days;
+    std::printf(" %9.1f | %9u | %10u | %2u | %6u | %5u | %6u | %7u | %6u |\n", static_cast<double>(total) / m.days,
+                m.spent, m.held, m.yeuVuong, m.chests, m.steps, m.restDays, m.noTheLuc, m.hurt);
+  }
+  std::printf("\nWhole life: %u linh thạch in %u days, %.1f a day; held at the end %u\n\n", allIn, allDays,
+              static_cast<double>(allIn) / allDays, s.linhThach);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
   if (argc > 1 && std::string(argv[argc - 1]) == "--no-items") {
     useItems = false;
     --argc;
+  }
+  if (argc > 1 && std::string(argv[1]) == "--economy") {
+    economyRun({"30 min/day", 30, AVERAGE_BOOK_MINUTES, false});
+    economyRun({"60 min/day", 60, AVERAGE_BOOK_MINUTES, false});
+    economyRun({"120 min/day", 120, AVERAGE_BOOK_MINUTES, false});
+    return 0;
   }
   if (argc > 1 && std::string(argv[1]) == "--battle") {
     battleRun({"60 min/day", 60, AVERAGE_BOOK_MINUTES, false});
