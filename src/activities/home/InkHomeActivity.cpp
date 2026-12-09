@@ -53,6 +53,7 @@
 #include "components/pokemon/PokemonArt.h"
 #include "components/pokemon/PokemonArtPath.h"
 #include "pokemon/PokemonService.h"
+#include "vanquyen/VanQuyenNames.h"
 #if defined(CROSSINK_ENABLE_LUA_APPS)
 #include "activities/apps/ApplicationsActivity.h"
 #endif
@@ -778,10 +779,15 @@ void InkHomeActivity::drawVanQuyen(const int x, const int y, const int w, const 
   if (vanQuyen_.fresh) {
     ink::textFit(renderer, t.body, tx, ty, tr(STR_VQ_CARD_START), tw);
   } else {
-    ink::textFit(renderer, t.cardTitle, tx, ty, vanquyen::realmName(vanQuyen_.realm), tw);
+    // A long realm name (English) drops to the body face, then the secondary one, before it is cut.
+    const char* realm = vqtext::realmName(vanQuyen_.realm);
+    const auto& realmFace = ink::textWidth(renderer, t.cardTitle, realm) <= tw ? t.cardTitle
+                            : ink::textWidth(renderer, t.body, realm) <= tw    ? t.body
+                                                                               : t.secondary;
+    ink::textFit(renderer, realmFace, tx, ty, realm, tw);
     ty += titleH;
     char stage[32];
-    vanquyen::subStageName(vanQuyen_.realm, vanQuyen_.subStage, stage, sizeof(stage));
+    vqtext::subStageName(vanQuyen_.realm, vanQuyen_.subStage, stage, sizeof(stage));
     const int sw = stage[0] ? ink::textWidth(renderer, t.secondary, stage) : 0;
     if (stage[0]) ink::text(renderer, t.secondary, tx, ty, stage);
     const int permille =

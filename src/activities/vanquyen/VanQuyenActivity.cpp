@@ -19,6 +19,7 @@
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "vanquyen/VanQuyenNames.h"
 #include "vanquyen/VanQuyenService.h"
 
 namespace {
@@ -33,13 +34,14 @@ constexpr int SPRITE_SMALL = 128;
 constexpr int ICON = 48;
 constexpr int ICON_SMALL = 32;
 
-// "1.234.567": Vietnamese digit grouping, also fine for English readers.
+// "1.234.567" in Vietnamese, "1,234,567" in English (STR_VQ_DIGIT_GROUP).
 void formatNumber(const uint32_t value, char* out, const size_t size) {
+  const char group = tr(STR_VQ_DIGIT_GROUP)[0] ? tr(STR_VQ_DIGIT_GROUP)[0] : ',';
   char digits[16];
   const int n = std::snprintf(digits, sizeof(digits), "%lu", static_cast<unsigned long>(value));
   size_t o = 0;
   for (int i = 0; i < n && o + 1 < size; ++i) {
-    if (i > 0 && (n - i) % 3 == 0 && o + 1 < size) out[o++] = '.';
+    if (i > 0 && (n - i) % 3 == 0 && o + 1 < size) out[o++] = group;
     if (o + 1 < size) out[o++] = digits[i];
   }
   out[o] = '\0';
@@ -532,7 +534,7 @@ void VanQuyenActivity::loop() {
         char text[160];
         std::snprintf(text, sizeof(text), tr(STR_VQ_REBIRTH_DONE), static_cast<unsigned>(state_.lives) + 1U);
         message_ = text;
-        messageTitle_ = vanquyen::lifeTitle(state_.lives);
+        messageTitle_ = vqtext::lifeTitle(state_.lives);
         stormMessage_ = true;
         page_ = Page::Cave;
       } else {
@@ -545,8 +547,7 @@ void VanQuyenActivity::loop() {
 
 bool VanQuyenActivity::lifeLine(char* out, const size_t size) const {
   if (state_.lives == 0) return false;
-  std::snprintf(out, size, tr(STR_VQ_LIFE), static_cast<unsigned>(state_.lives) + 1U,
-                vanquyen::lifeTitle(state_.lives));
+  std::snprintf(out, size, tr(STR_VQ_LIFE), static_cast<unsigned>(state_.lives) + 1U, vqtext::lifeTitle(state_.lives));
   return true;
 }
 
@@ -571,8 +572,8 @@ int VanQuyenActivity::drawStage(const int x, const int top, const int width, con
   char number[24];
   char number2[24];
   char stage[32];
-  vanquyen::subStageName(state_.realm, vanquyen::subStage(state_), stage, sizeof(stage));
-  std::snprintf(line, sizeof(line), stage[0] ? "%s · %s" : "%s", vanquyen::realmName(state_.realm), stage);
+  vqtext::subStageName(state_.realm, vanquyen::subStage(state_), stage, sizeof(stage));
+  std::snprintf(line, sizeof(line), stage[0] ? "%s · %s" : "%s", vqtext::realmName(state_.realm), stage);
   y += drawLines(NOTOSANS_16_FONT_ID, x, y, width, line, 2, true) + (compact ? 6 : GAP);
 
   formatNumber(state_.linhKhi, number, sizeof(number));
@@ -660,14 +661,14 @@ int VanQuyenActivity::drawRoots(const int x, const int top, const int width) {
   for (const uint32_t v : state_.rootLinhKhi) strongest = std::max(strongest, v);
   const int labelWidth = 70;
   for (uint8_t e = 0; e < vanquyen::ELEMENT_COUNT; ++e) {
-    renderer.drawText(SMALL_FONT_ID, x, y, vanquyen::elementName(static_cast<vanquyen::Element>(e)), true);
+    renderer.drawText(SMALL_FONT_ID, x, y, vqtext::elementName(static_cast<vanquyen::Element>(e)), true);
     drawBar(renderer, x + labelWidth, y + 2, width - labelWidth, 12, state_.rootLinhKhi[e], strongest);
     y += renderer.getLineHeight(SMALL_FONT_ID) + 2;
   }
   if (state_.thienLinhCan > 0) {
     char line[64];
     std::snprintf(line, sizeof(line), tr(STR_VQ_THIEN_LINH_CAN),
-                  vanquyen::elementName(static_cast<vanquyen::Element>(state_.thienLinhCan - 1)));
+                  vqtext::elementName(static_cast<vanquyen::Element>(state_.thienLinhCan - 1)));
     renderer.drawText(SMALL_FONT_ID, x, y, line, true);
     y += renderer.getLineHeight(SMALL_FONT_ID) + 2;
   }
@@ -697,7 +698,7 @@ int VanQuyenActivity::drawGoal(const int x, const int top, const int width, cons
   if (fresh_) return drawLines(fontId, x, top, width, tr(STR_VQ_NO_SAVE), maxLines);
   if (state_.realm >= vanquyen::LAST_REALM) return drawLines(fontId, x, top, width, tr(STR_VQ_PEAK), maxLines);
   if (vanquyen::canBreakthrough(state_)) {
-    std::snprintf(line, sizeof(line), tr(STR_VQ_TRIAL_DONE), vanquyen::realmName(state_.realm + 1));
+    std::snprintf(line, sizeof(line), tr(STR_VQ_TRIAL_DONE), vqtext::realmName(state_.realm + 1));
     return drawLines(fontId, x, top, width, line, maxLines, true);
   }
   if (vanquyen::trialOpen(state_)) {
@@ -705,7 +706,7 @@ int VanQuyenActivity::drawGoal(const int x, const int top, const int width, cons
     const auto& trial = vanquyen::trialFor(state_.realm + 1);
     const uint32_t today = vanquyen::VanQuyenService::localDay();
     const unsigned minutesToday = today != 0 && state_.dayIndex == today ? state_.minutesToday : 0U;
-    std::snprintf(line, sizeof(line), tr(STR_VQ_TRIAL), vanquyen::realmName(state_.realm + 1),
+    std::snprintf(line, sizeof(line), tr(STR_VQ_TRIAL), vqtext::realmName(state_.realm + 1),
                   static_cast<unsigned>(trial.minutesPerDay), static_cast<unsigned>(state_.trialDays),
                   static_cast<unsigned>(trial.days), minutesToday);
     int y = top + drawLines(fontId, x, top, width, line, maxLines, true) + 4;
@@ -718,7 +719,7 @@ int VanQuyenActivity::drawGoal(const int x, const int top, const int width, cons
   std::string text = tr(STR_VQ_BREAK_NEEDS);
   const size_t first = text.find("%u");
   if (first != std::string::npos) text.replace(first, 2, number);
-  std::snprintf(line, sizeof(line), text.c_str(), vanquyen::realmName(state_.realm + 1),
+  std::snprintf(line, sizeof(line), text.c_str(), vqtext::realmName(state_.realm + 1),
                 static_cast<unsigned>(vanquyen::quyenNeeded(state_, next)));
   return drawLines(fontId, x, top, width, line, maxLines);
 }
@@ -1097,9 +1098,9 @@ bool VanQuyenActivity::hatchMessage() {
   if (first == nullptr) return false;
   char text[224];
   const bool rare = vanquyen::isRareSpecies(first->species);
-  int n = std::snprintf(text, sizeof(text), rare ? tr(STR_VQ_HATCHED_RARE) : tr(STR_VQ_HATCHED),
-                        vanquyen::speciesName(first->species),
-                        vanquyen::gradeName(static_cast<vanquyen::Grade>(first->grade)));
+  int n =
+      std::snprintf(text, sizeof(text), rare ? tr(STR_VQ_HATCHED_RARE) : tr(STR_VQ_HATCHED),
+                    vqtext::speciesName(first->species), vqtext::gradeName(static_cast<vanquyen::Grade>(first->grade)));
   if (more > 0 && n > 0 && static_cast<size_t>(n) < sizeof(text)) {
     std::snprintf(text + n, sizeof(text) - static_cast<size_t>(n), tr(STR_VQ_HATCHED_MORE), more);
   }
@@ -1120,8 +1121,8 @@ vanquyen::Grade gradeOf(const uint8_t g) { return static_cast<vanquyen::Grade>(g
 // "Băng Giao · Linh · cấp 7"
 std::string beastTitle(const vanquyen::Beast& beast) {
   char line[96];
-  std::snprintf(line, sizeof(line), tr(STR_VQ_BEAST_LINE), vanquyen::speciesName(beast.species),
-                vanquyen::gradeName(gradeOf(beast.grade)), static_cast<unsigned>(beast.level));
+  std::snprintf(line, sizeof(line), tr(STR_VQ_BEAST_LINE), vqtext::speciesName(beast.species),
+                vqtext::gradeName(gradeOf(beast.grade)), static_cast<unsigned>(beast.level));
   return line;
 }
 
@@ -1142,7 +1143,7 @@ std::string beastSubtitle(const vanquyen::State& state, const uint8_t index) {
   char line[64];
   const vanquyen::Grade grade = gradeOf(beast.grade);
   if (beast.level >= vanquyen::levelCap(grade)) {
-    std::snprintf(line, sizeof(line), tr(STR_VQ_BEAST_MAX), vanquyen::gradeName(grade));
+    std::snprintf(line, sizeof(line), tr(STR_VQ_BEAST_MAX), vqtext::gradeName(grade));
   } else {
     std::snprintf(line, sizeof(line), tr(STR_VQ_BEAST_EXP), static_cast<unsigned long>(beast.exp),
                   static_cast<unsigned long>(vanquyen::expForLevel(beast.level)));
@@ -1221,14 +1222,14 @@ void VanQuyenActivity::buildRows() {
         const vanquyen::Grade grade = gradeOf(slot.grade - 1);
         const unsigned due = vanquyen::hatchMinutes(grade);
         std::snprintf(title, sizeof(title), tr(STR_VQ_INCUBATOR), static_cast<unsigned>(i) + 1U,
-                      vanquyen::gradeName(grade), static_cast<unsigned>(slot.minutes), due);
+                      vqtext::gradeName(grade), static_cast<unsigned>(slot.minutes), due);
         add(title, slot.minutes >= due ? tr(STR_VQ_INCUBATOR_WAIT) : tr(STR_VQ_INCUBATOR_READ), RowKind::Incubator, i);
       }
       unsigned eggs = 0;
       std::string counts;
       for (uint8_t g = 0; g < vanquyen::GRADE_COUNT; ++g) {
         eggs += state_.eggBag[g];
-        std::snprintf(subtitle, sizeof(subtitle), "%s%s %u", g == 0 ? "" : " · ", vanquyen::gradeName(gradeOf(g)),
+        std::snprintf(subtitle, sizeof(subtitle), "%s%s %u", g == 0 ? "" : " · ", vqtext::gradeName(gradeOf(g)),
                       static_cast<unsigned>(state_.eggBag[g]));
         counts += subtitle;
       }
@@ -1248,7 +1249,7 @@ void VanQuyenActivity::buildRows() {
     case BeastView::Bag:
       for (uint8_t g = 0; g < vanquyen::GRADE_COUNT; ++g) {
         if (state_.eggBag[g] == 0) continue;
-        std::snprintf(title, sizeof(title), tr(STR_VQ_EGG_ROW), vanquyen::gradeName(gradeOf(g)),
+        std::snprintf(title, sizeof(title), tr(STR_VQ_EGG_ROW), vqtext::gradeName(gradeOf(g)),
                       static_cast<unsigned>(state_.eggBag[g]));
         std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_EGG_ROW_SUB),
                       static_cast<unsigned>(vanquyen::hatchMinutes(gradeOf(g))),
@@ -1264,7 +1265,7 @@ void VanQuyenActivity::buildRows() {
         add(tr(STR_VQ_ACT_INCUBATE), "", RowKind::Action, g, vanquyen::BeastAction::PlaceEgg);
       }
       if (g + 1 < vanquyen::GRADE_COUNT && state_.eggBag[g] >= vanquyen::EGG_FUSE_COUNT) {
-        std::snprintf(title, sizeof(title), tr(STR_VQ_ACT_FUSE), vanquyen::gradeName(gradeOf(g + 1)));
+        std::snprintf(title, sizeof(title), tr(STR_VQ_ACT_FUSE), vqtext::gradeName(gradeOf(g + 1)));
         add(title, "", RowKind::Action, g, vanquyen::BeastAction::FuseEggs);
       }
       if (state_.eggBag[g] > 0) {
@@ -1382,7 +1383,7 @@ void VanQuyenActivity::activateRow(const int index) {
     if (row.action == vanquyen::BeastAction::EnterBiCanh) {
       exploring_ = true;
       char text[160];
-      std::snprintf(text, sizeof(text), tr(STR_VQ_BC_ENTERED), vanquyen::biCanhName(vanquyen::biCanhElement(state_)));
+      std::snprintf(text, sizeof(text), tr(STR_VQ_BC_ENTERED), vqtext::biCanhName(vanquyen::biCanhElement(state_)));
       mapLog_[0].clear();
       mapLog_[1] = text;
     }
@@ -1396,17 +1397,16 @@ void VanQuyenActivity::activateRow(const int index) {
       case vanquyen::BeastAction::CraftPill:
         if (service.lastCraft() == vanquyen::CraftResult::Made) {
           std::snprintf(text, sizeof(text), tr(STR_VQ_CRAFT_MADE),
-                        vanquyen::pillName(static_cast<vanquyen::Pill>(row.arg / 8)));
+                        vqtext::pillName(static_cast<vanquyen::Pill>(row.arg / 8)));
         } else {
           std::snprintf(text, sizeof(text), "%s", tr(STR_VQ_CRAFT_FAILED));
         }
         break;
       case vanquyen::BeastAction::UsePill:
-        std::snprintf(text, sizeof(text), tr(STR_VQ_PILL_USED),
-                      vanquyen::pillName(static_cast<vanquyen::Pill>(row.arg)));
+        std::snprintf(text, sizeof(text), tr(STR_VQ_PILL_USED), vqtext::pillName(static_cast<vanquyen::Pill>(row.arg)));
         break;
       case vanquyen::BeastAction::UseLinhThuDan:
-        std::snprintf(text, sizeof(text), tr(STR_VQ_PILL_USED), vanquyen::pillName(vanquyen::Pill::LinhThu));
+        std::snprintf(text, sizeof(text), tr(STR_VQ_PILL_USED), vqtext::pillName(vanquyen::Pill::LinhThu));
         break;
       case vanquyen::BeastAction::BuyYeuDan:
       case vanquyen::BeastAction::BuyEgg:
@@ -1491,14 +1491,14 @@ void VanQuyenActivity::renderBeasts() {
       std::snprintf(title, sizeof(title), "%s", tr(STR_VQ_EGG_BAG));
       break;
     case BeastView::EggMenu:
-      std::snprintf(title, sizeof(title), tr(STR_VQ_EGG_TITLE), vanquyen::gradeName(gradeOf(viewArg_)));
+      std::snprintf(title, sizeof(title), tr(STR_VQ_EGG_TITLE), vqtext::gradeName(gradeOf(viewArg_)));
       break;
     case BeastView::SlotMenu:
       std::snprintf(title, sizeof(title), tr(STR_VQ_SLOT_TITLE), static_cast<unsigned>(viewArg_) + 1U);
       break;
     case BeastView::BeastMenu:
       std::snprintf(title, sizeof(title), "%s",
-                    viewArg_ < state_.beastCount ? vanquyen::speciesName(state_.beasts[viewArg_].species) : "");
+                    viewArg_ < state_.beastCount ? vqtext::speciesName(state_.beasts[viewArg_].species) : "");
       break;
     case BeastView::ItemsMain:
       std::snprintf(title, sizeof(title), "%s", tr(STR_VQ_PAGE_ITEMS));
@@ -1508,10 +1508,10 @@ void VanQuyenActivity::renderBeasts() {
       break;
     case BeastView::CraftElement:
       std::snprintf(title, sizeof(title), tr(STR_VQ_CRAFT_TITLE),
-                    vanquyen::pillName(static_cast<vanquyen::Pill>(viewArg_)));
+                    vqtext::pillName(static_cast<vanquyen::Pill>(viewArg_)));
       break;
     case BeastView::PillMenu:
-      std::snprintf(title, sizeof(title), "%s", vanquyen::pillName(static_cast<vanquyen::Pill>(viewArg_)));
+      std::snprintf(title, sizeof(title), "%s", vqtext::pillName(static_cast<vanquyen::Pill>(viewArg_)));
       break;
     case BeastView::PbBag:
     case BeastView::PbMenu:
@@ -1746,7 +1746,7 @@ std::string recipeText(const vanquyen::Pill pill) {
 // "Liệt Hỏa Kiếm"
 std::string pbName(const uint8_t item) {
   char name[48];
-  vanquyen::phapBaoName(item, name, sizeof(name));
+  vqtext::phapBaoName(item, name, sizeof(name));
   return name;
 }
 
@@ -1754,9 +1754,9 @@ std::string pbName(const uint8_t item) {
 std::string pbBonus(const uint8_t item) {
   char line[128];
   const uint8_t grade = vanquyen::phapBaoGrade(item);
-  std::snprintf(line, sizeof(line), tr(STR_VQ_PB_BONUS), vanquyen::phapBaoGradeName(grade),
+  std::snprintf(line, sizeof(line), tr(STR_VQ_PB_BONUS), vqtext::phapBaoGradeName(grade),
                 static_cast<unsigned>(vanquyen::phapBaoBonusPercent(grade)),
-                vanquyen::elementName(vanquyen::phapBaoElement(item)));
+                vqtext::elementName(vanquyen::phapBaoElement(item)));
   return line;
 }
 
@@ -1840,7 +1840,7 @@ void VanQuyenActivity::buildItemRows() {
       for (const vanquyen::Pill pill : PILLS) {
         const uint8_t held = vanquyen::pillCount(state_, pill);
         if (held == 0) continue;
-        std::snprintf(title, sizeof(title), tr(STR_VQ_PILL_ROW), vanquyen::pillName(pill), static_cast<unsigned>(held));
+        std::snprintf(title, sizeof(title), tr(STR_VQ_PILL_ROW), vqtext::pillName(pill), static_cast<unsigned>(held));
         add(title, pillEffect(pill, buffer, sizeof(buffer)), RowKind::Open, static_cast<uint8_t>(pill), none,
             BeastView::PillMenu);
         rows_.back().icon = pillIcon(pill);
@@ -1893,13 +1893,13 @@ void VanQuyenActivity::buildItemRows() {
         const bool byElement = pill == vanquyen::Pill::TuKhi || pill == vanquyen::Pill::LinhThu;
         std::string sub = recipeText(pill);
         if (byElement) {
-          add(vanquyen::pillName(pill), sub, RowKind::Open, static_cast<uint8_t>(pill), none, BeastView::CraftElement);
+          add(vqtext::pillName(pill), sub, RowKind::Open, static_cast<uint8_t>(pill), none, BeastView::CraftElement);
           rows_.back().icon = pillIcon(pill);
           continue;
         }
         const bool can = vanquyen::canCraft(state_, pill, vanquyen::Element::Kim);
         if (!can) sub += std::string(" · ") + tr(STR_VQ_CRAFT_MISSING);
-        add(vanquyen::pillName(pill), sub, can ? RowKind::Action : RowKind::Info,
+        add(vqtext::pillName(pill), sub, can ? RowKind::Action : RowKind::Info,
             vanquyen::craftArg(pill, vanquyen::Element::Kim), vanquyen::BeastAction::CraftPill);
         rows_.back().dim = !can;
         rows_.back().icon = pillIcon(pill);
@@ -1909,7 +1909,7 @@ void VanQuyenActivity::buildItemRows() {
       const auto pill = static_cast<vanquyen::Pill>(viewArg_ % vanquyen::PILL_COUNT);
       for (uint8_t e = 0; e < vanquyen::ELEMENT_COUNT; ++e) {
         const auto element = static_cast<vanquyen::Element>(e);
-        std::snprintf(title, sizeof(title), tr(STR_VQ_CRAFT_WITH), vanquyen::herbName(element),
+        std::snprintf(title, sizeof(title), tr(STR_VQ_CRAFT_WITH), vqtext::herbName(element),
                       static_cast<unsigned>(state_.herbs[e]));
         const bool can = vanquyen::canCraft(state_, pill, element);
         add(title, can ? recipeText(pill) : recipeText(pill) + " · " + tr(STR_VQ_CRAFT_MISSING),
@@ -1940,10 +1940,9 @@ void VanQuyenActivity::buildItemRows() {
             beast.level >= vanquyen::levelCap(static_cast<vanquyen::Grade>(beast.grade))) {
           continue;
         }
-        std::snprintf(title, sizeof(title), tr(STR_VQ_ACT_USE_ON), vanquyen::speciesName(beast.species));
-        std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_BEAST_LINE), vanquyen::speciesName(beast.species),
-                      vanquyen::gradeName(static_cast<vanquyen::Grade>(beast.grade)),
-                      static_cast<unsigned>(beast.level));
+        std::snprintf(title, sizeof(title), tr(STR_VQ_ACT_USE_ON), vqtext::speciesName(beast.species));
+        std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_BEAST_LINE), vqtext::speciesName(beast.species),
+                      vqtext::gradeName(static_cast<vanquyen::Grade>(beast.grade)), static_cast<unsigned>(beast.level));
         add(title, buffer, RowKind::Action, i, vanquyen::BeastAction::UseLinhThuDan);
       }
       if (rows_.empty()) add(tr(STR_VQ_NO_PILL_TARGET), "", RowKind::Info, 0);
@@ -1953,7 +1952,7 @@ void VanQuyenActivity::buildItemRows() {
       for (uint8_t item = 0; item < vanquyen::PHAP_BAO_ITEMS; ++item) {
         if (state_.phapBao[item] == 0) continue;
         std::snprintf(title, sizeof(title), tr(STR_VQ_PB_ROW), pbName(item).c_str(),
-                      vanquyen::phapBaoGradeName(vanquyen::phapBaoGrade(item)),
+                      vqtext::phapBaoGradeName(vanquyen::phapBaoGrade(item)),
                       static_cast<unsigned>(state_.phapBao[item]));
         add(title, pbBonus(item), RowKind::Open, item, none, BeastView::PbMenu);
         rows_.back().icon = pbIcon(item);
@@ -1963,15 +1962,15 @@ void VanQuyenActivity::buildItemRows() {
     case BeastView::PbMenu: {
       const uint8_t item = viewArg_;
       if (item >= vanquyen::PHAP_BAO_ITEMS || state_.phapBao[item] == 0) break;
-      add(pbName(item) + " · " + vanquyen::phapBaoGradeName(vanquyen::phapBaoGrade(item)), pbCombat(item),
-          RowKind::Info, item);
+      add(pbName(item) + " · " + vqtext::phapBaoGradeName(vanquyen::phapBaoGrade(item)), pbCombat(item), RowKind::Info,
+          item);
       rows_.back().icon = pbIcon(item);
       if (freePbSlot(state_)) {
         add(tr(STR_VQ_ACT_EQUIP), pbBonus(item), RowKind::Action, item, vanquyen::BeastAction::EquipPhapBao);
       }
       const uint8_t grade = vanquyen::phapBaoGrade(item);
       if (grade + 1 < vanquyen::PHAP_BAO_GRADES && state_.phapBao[item] >= vanquyen::PHAP_BAO_FUSE_COUNT) {
-        std::snprintf(title, sizeof(title), tr(STR_VQ_ACT_FUSE_PB), vanquyen::phapBaoGradeName(grade + 1));
+        std::snprintf(title, sizeof(title), tr(STR_VQ_ACT_FUSE_PB), vqtext::phapBaoGradeName(grade + 1));
         add(title, "", RowKind::Action, item, vanquyen::BeastAction::FusePhapBao);
       }
       if (rows_.size() == 1) add(tr(STR_VQ_NO_FREE_PB_SLOT), "", RowKind::Info, 0);
@@ -1981,8 +1980,8 @@ void VanQuyenActivity::buildItemRows() {
       const uint8_t slot = viewArg_;
       if (slot >= vanquyen::PHAP_BAO_SLOTS || state_.equipped[slot] == 0) break;
       const uint8_t item = static_cast<uint8_t>(state_.equipped[slot] - 1);
-      add(pbName(item) + " · " + vanquyen::phapBaoGradeName(vanquyen::phapBaoGrade(item)), pbCombat(item),
-          RowKind::Info, item);
+      add(pbName(item) + " · " + vqtext::phapBaoGradeName(vanquyen::phapBaoGrade(item)), pbCombat(item), RowKind::Info,
+          item);
       rows_.back().icon = pbIcon(item);
       add(tr(STR_VQ_ACT_UNEQUIP), pbBonus(item), RowKind::Action, slot, vanquyen::BeastAction::UnequipPhapBao);
       break;
@@ -2002,7 +2001,7 @@ int VanQuyenActivity::drawItemsInfo(const int x, const int top, const int width)
   for (uint8_t e = 0; e < vanquyen::ELEMENT_COUNT; ++e) {
     char part[32];
     std::snprintf(part, sizeof(part), "%s %s %u", e == 0 ? "" : " ·",
-                  vanquyen::elementName(static_cast<vanquyen::Element>(e)), static_cast<unsigned>(state_.herbs[e]));
+                  vqtext::elementName(static_cast<vanquyen::Element>(e)), static_cast<unsigned>(state_.herbs[e]));
     herbs += part;
   }
   y += drawLines(SMALL_FONT_ID, x, y, width, herbs.c_str(), 2, true) + 2;
@@ -2076,15 +2075,15 @@ const char* VanQuyenActivity::enemyName() const {
     case vanquyen::BattleKind::Tribulation:
       return tr(STR_VQ_TRIBULATION);
     case vanquyen::BattleKind::YeuVuong:
-      return vanquyen::yeuVuongName(battle_.enemy.element);
+      return vqtext::yeuVuongName(battle_.enemy.element);
     default:
-      return vanquyen::speciesName(battle_.enemySpecies);
+      return vqtext::speciesName(battle_.enemySpecies);
   }
 }
 
 const char* VanQuyenActivity::battleBeastName() const {
   return battle_.hasBeast && battle_.beastIndex < state_.beastCount
-             ? vanquyen::speciesName(state_.beasts[battle_.beastIndex].species)
+             ? vqtext::speciesName(state_.beasts[battle_.beastIndex].species)
              : "";
 }
 
@@ -2103,7 +2102,7 @@ void VanQuyenActivity::describeTurn() {
   const vanquyen::TurnLog& log = battle_.log;
   char line[192];
   char move[40];
-  vanquyen::moveName(battle_.moves[battleMove_], move, sizeof(move));
+  vqtext::moveName(battle_.moves[battleMove_], move, sizeof(move));
   if (log.captureTried) {
     std::snprintf(
         line, sizeof(line), "%s",
@@ -2260,9 +2259,9 @@ void VanQuyenActivity::endBattle() {
         if (reward.phapBao > 0 && n > 0 && static_cast<size_t>(n) < sizeof(text)) {
           char name[48];
           const uint8_t item = static_cast<uint8_t>(reward.phapBao - 1);
-          vanquyen::phapBaoName(item, name, sizeof(name));
+          vqtext::phapBaoName(item, name, sizeof(name));
           n += std::snprintf(text + n, sizeof(text) - n, tr(STR_VQ_BC_BOSS_PB), name,
-                             vanquyen::phapBaoGradeName(vanquyen::phapBaoGrade(item)));
+                             vqtext::phapBaoGradeName(vanquyen::phapBaoGrade(item)));
         }
         if (reward.biCanhDone && n > 0 && static_cast<size_t>(n) < sizeof(text)) {
           std::snprintf(text + n, sizeof(text) - n, "%s", tr(STR_VQ_BC_DONE));
@@ -2302,9 +2301,9 @@ void VanQuyenActivity::closeBattle() {
   page_ = Page::Cave;
   if (brokeThrough_) {
     char text[160];
-    std::snprintf(text, sizeof(text), tr(STR_VQ_BREAK_DONE), vanquyen::realmName(state_.realm));
+    std::snprintf(text, sizeof(text), tr(STR_VQ_BREAK_DONE), vqtext::realmName(state_.realm));
     message_ = text;
-    messageTitle_ = vanquyen::realmName(state_.realm);
+    messageTitle_ = vqtext::realmName(state_.realm);
     stormMessage_ = true;
   }
   brokeThrough_ = false;
@@ -2363,13 +2362,13 @@ void VanQuyenActivity::renderBattle() {
 
   // The enemy: grade and element, HP, its art when on the SD card.
   if (battle_.kind == vanquyen::BattleKind::Tribulation) {
-    std::snprintf(line, sizeof(line), tr(STR_VQ_TRIAL_INTO), vanquyen::realmName(state_.realm + 1));
+    std::snprintf(line, sizeof(line), tr(STR_VQ_TRIAL_INTO), vqtext::realmName(state_.realm + 1));
   } else if (battle_.kind == vanquyen::BattleKind::YeuVuong) {
-    std::snprintf(line, sizeof(line), tr(STR_VQ_BC_BOSS_LINE), vanquyen::elementName(battle_.enemy.element));
+    std::snprintf(line, sizeof(line), tr(STR_VQ_BC_BOSS_LINE), vqtext::elementName(battle_.enemy.element));
   } else {
     std::snprintf(line, sizeof(line), tr(STR_VQ_ENEMY_LINE),
-                  vanquyen::gradeName(static_cast<vanquyen::Grade>(battle_.enemyGrade)),
-                  vanquyen::elementName(battle_.enemy.element));
+                  vqtext::gradeName(static_cast<vanquyen::Grade>(battle_.enemyGrade)),
+                  vqtext::elementName(battle_.enemy.element));
   }
   drawHpBar(renderer, SMALL_FONT_ID, x, y, width, line, battle_.enemy.hp, battle_.enemy.stats.hp);
   y += small + 2 + 12 + 6;
@@ -2470,10 +2469,10 @@ void VanQuyenActivity::renderBattle() {
         const vanquyen::Move& m = battle_.moves[i];
         char name[40];
         char right[48];
-        vanquyen::moveName(m, name, sizeof(name));
+        vqtext::moveName(m, name, sizeof(name));
         if (m.hasElement) {
           std::snprintf(right, sizeof(right), tr(STR_VQ_MOVE_INFO), static_cast<unsigned>(m.power),
-                        vanquyen::elementName(m.element));
+                        vqtext::elementName(m.element));
         } else {
           std::snprintf(right, sizeof(right), tr(STR_VQ_MOVE_POWER), static_cast<unsigned>(m.power));
         }
@@ -2611,9 +2610,9 @@ void VanQuyenActivity::buildBiCanhRows() {
   };
   if (vanquyen::inBiCanh(state_)) {
     const vanquyen::Element e = vanquyen::biCanhElement(state_);
-    std::snprintf(title, sizeof(title), tr(STR_VQ_BC_CONTINUE), vanquyen::biCanhName(e));
+    std::snprintf(title, sizeof(title), tr(STR_VQ_BC_CONTINUE), vqtext::biCanhName(e));
     std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_BC_PROGRESS), static_cast<unsigned>(visitedCount(state_)),
-                  static_cast<unsigned>(vanquyen::BI_CANH_TILES), vanquyen::yeuVuongName(e));
+                  static_cast<unsigned>(vanquyen::BI_CANH_TILES), vqtext::yeuVuongName(e));
     add(title, subtitle, RowKind::Explore, 0);
     rows_.back().icon = elementIcon(e, false);
     add(tr(STR_VQ_BC_ABANDON), tr(STR_VQ_BC_ABANDON_SUB), RowKind::Action, 0, vanquyen::BeastAction::AbandonBiCanh,
@@ -2622,9 +2621,8 @@ void VanQuyenActivity::buildBiCanhRows() {
   }
   for (uint8_t i = 0; i < vanquyen::ELEMENT_COUNT; ++i) {
     const auto e = static_cast<vanquyen::Element>(i);
-    std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_BC_MAP_SUB), vanquyen::elementName(e),
-                  vanquyen::yeuVuongName(e));
-    add(vanquyen::biCanhName(e), subtitle, RowKind::Action, i, vanquyen::BeastAction::EnterBiCanh);
+    std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_BC_MAP_SUB), vqtext::elementName(e), vqtext::yeuVuongName(e));
+    add(vqtext::biCanhName(e), subtitle, RowKind::Action, i, vanquyen::BeastAction::EnterBiCanh);
     rows_.back().icon = elementIcon(e, false);
   }
 }
@@ -2795,18 +2793,18 @@ void VanQuyenActivity::mapStep(const vanquyen::Direction direction) {
     }
     case vanquyen::StepResult::Moved:
       if (o.herbs > 0) {
-        std::snprintf(line, sizeof(line), tr(STR_VQ_BC_HERB), static_cast<unsigned>(o.herbs), vanquyen::herbName(e));
+        std::snprintf(line, sizeof(line), tr(STR_VQ_BC_HERB), static_cast<unsigned>(o.herbs), vqtext::herbName(e));
       } else if (o.linhThach > 0) {
         std::snprintf(line, sizeof(line), tr(STR_VQ_BC_CHEST_STONES), static_cast<unsigned long>(o.linhThach));
       } else if (o.phapBao > 0) {
         char name[48];
         const uint8_t item = static_cast<uint8_t>(o.phapBao - 1);
-        vanquyen::phapBaoName(item, name, sizeof(name));
+        vqtext::phapBaoName(item, name, sizeof(name));
         std::snprintf(line, sizeof(line), tr(STR_VQ_BC_CHEST_PB), name,
-                      vanquyen::phapBaoGradeName(vanquyen::phapBaoGrade(item)));
+                      vqtext::phapBaoGradeName(vanquyen::phapBaoGrade(item)));
       } else if (o.egg > 0) {
         std::snprintf(line, sizeof(line), tr(STR_VQ_BC_CHEST_EGG),
-                      vanquyen::gradeName(static_cast<vanquyen::Grade>(o.egg - 1)));
+                      vqtext::gradeName(static_cast<vanquyen::Grade>(o.egg - 1)));
       } else if (o.healed) {
         std::snprintf(line, sizeof(line), tr(STR_VQ_BC_SPRING), static_cast<unsigned>(vanquyen::SPRING_HEAL_PERCENT));
       }
@@ -2818,7 +2816,7 @@ void VanQuyenActivity::mapStep(const vanquyen::Direction direction) {
 void VanQuyenActivity::renderMap() {
   renderer.clearScreen();
   const vanquyen::Element e = vanquyen::biCanhElement(state_);
-  drawHeader(vanquyen::biCanhName(e));
+  drawHeader(vqtext::biCanhName(e));
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   const int x = safe.x + 20;
   const int width = safe.width - 40;
@@ -2973,16 +2971,16 @@ bool VanQuyenActivity::coDuyenMessage() {
   switch (r.kind) {
     case vanquyen::CoDuyenKind::Herbs:
       std::snprintf(text, sizeof(text), tr(STR_VQ_CD_HERBS), static_cast<unsigned>(r.count),
-                    vanquyen::herbName(r.element));
+                    vqtext::herbName(r.element));
       break;
     case vanquyen::CoDuyenKind::Egg:
       std::snprintf(text, sizeof(text), r.count > 0 ? tr(STR_VQ_CD_EGG) : tr(STR_VQ_CD_EGG_FULL),
-                    vanquyen::gradeName(static_cast<vanquyen::Grade>(r.grade)));
+                    vqtext::gradeName(static_cast<vanquyen::Grade>(r.grade)));
       break;
     case vanquyen::CoDuyenKind::PhapBao:
-      vanquyen::phapBaoName(r.item, name, sizeof(name));
+      vqtext::phapBaoName(r.item, name, sizeof(name));
       std::snprintf(text, sizeof(text), r.count > 0 ? tr(STR_VQ_CD_PHAP_BAO) : tr(STR_VQ_CD_PHAP_BAO_FULL), name,
-                    vanquyen::phapBaoGradeName(r.grade));
+                    vqtext::phapBaoGradeName(r.grade));
       break;
     case vanquyen::CoDuyenKind::LinhThach:
       std::snprintf(text, sizeof(text), tr(STR_VQ_CD_STONES), static_cast<unsigned long>(r.linhThach));

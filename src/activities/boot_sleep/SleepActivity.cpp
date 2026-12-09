@@ -47,6 +47,7 @@
 #include <cstdio>
 
 #include "FeatureToggles.h"
+#include "vanquyen/VanQuyenNames.h"
 #include "vanquyen/VanQuyenService.h"
 #endif
 #include "activities/reader/ReaderUtils.h"
@@ -960,8 +961,8 @@ bool SleepActivity::renderVanQuyenSleepScreen() const {
   // in scripts/generate_vanquyen_art.py).
   char stage[32];
   char realm[64];
-  vanquyen::subStageName(state.realm, vanquyen::subStage(state), stage, sizeof(stage));
-  std::snprintf(realm, sizeof(realm), stage[0] ? "%s · %s" : "%s", vanquyen::realmName(state.realm), stage);
+  vqtext::subStageName(state.realm, vanquyen::subStage(state), stage, sizeof(stage));
+  std::snprintf(realm, sizeof(realm), stage[0] ? "%s · %s" : "%s", vqtext::realmName(state.realm), stage);
   char figures[96];
   std::snprintf(figures, sizeof(figures), "%s %lu · %s %u", tr(STR_VQ_LINH_KHI),
                 static_cast<unsigned long>(state.linhKhi), tr(STR_VQ_BOOKS_DONE),
@@ -970,7 +971,7 @@ bool SleepActivity::renderVanQuyenSleepScreen() const {
   char life[64] = "";
   if (state.lives > 0) {
     std::snprintf(life, sizeof(life), tr(STR_VQ_LIFE), static_cast<unsigned>(state.lives) + 1U,
-                  vanquyen::lifeTitle(state.lives));
+                  vqtext::lifeTitle(state.lives));
   }
   const int bandTop = height - height * 14 / 100;
   const auto overlay = [&]() {
