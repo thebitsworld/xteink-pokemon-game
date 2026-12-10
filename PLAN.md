@@ -2,7 +2,7 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-10 (v2.7.0 đã phát hành; tông môn xong trên main, chưa phát hành; chờ chủ thử trên máy 110, 116-118). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-10, rà soát toàn repo (v2.7.0 đã phát hành; Vạn Quyển tông môn → đệ tử và làm đẹp màn hình xong trên main, chưa phát hành; chờ chủ thử trên máy 110, 116-118; chờ chủ quyết 137-139). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
 chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
@@ -220,7 +220,13 @@ Không còn việc (62-64 bỏ, 2026-12-06).
 
 ## K. Chờ chủ dự án quyết
 
-Không còn việc (111 và 112 xong 2026-12-06).
+137. **Xóa hai nhánh đã gộp trên GitHub**: `feat/vanquyen`, `feat/vanquyen-ui-polish` (đã gộp hết vào main 2026-12-09;
+     xóa trên GitHub là việc ra ngoài, cần chủ đồng ý).
+138. **Hai nhánh đo pin Plus chưa gộp** (chỉ ở máy này): `test/plus-sleep-probe` (1 commit, `CROSSINK_DESK_SLEEP_PROBE`),
+     `test/plus-standby-probe` (2 commit, `CROSSINK_STANDBY_PROBE`). Kết quả đã ghi ở metalio-e-ink4-plus.md "Standby
+     drain"; giữ để đo lại hay xóa (khôi phục được bằng SHA).
+139. **Hai file gỡ lỗi cũ ở gốc repo** (chưa theo dõi): `crash_report.txt` (crash X3 ở tab Ứng dụng, đã sửa ở
+     744e6e76e) và `serial_drive.log` (log Plus 2026-12-07). Xóa, hay giữ và thêm vào `.gitignore`.
 
 
 ## L. Ý tưởng AI cho Plus (đề xuất 2026-12-06, chờ chủ dự án chọn)
@@ -262,18 +268,14 @@ chưa gửi ảnh cho AI.
 
 ## M. Vạn Quyển (chi tiết và thứ tự: [vanquyen-handover.md](docs/development/vanquyen-handover.md) "Start here")
 
-Tông môn, Tàng Kinh Các, linh căn cho công pháp, tiết khí và lễ, linh điền
-([vanquyen-linh-dien.md](docs/development/vanquyen-linh-dien.md)): xong trên main (2026-12-10). Trận pháp ([vanquyen-tran-phap.md](docs/development/vanquyen-tran-phap.md)): xong trên main (2026-12-10, save v15, Hộ Sơn hạ còn 5/8/10%, ba ô trên Động phủ; chưa thử trên máy thật). Trấn Yêu Tháp ([vanquyen-tran-yeu-thap.md](docs/development/vanquyen-tran-yeu-thap.md)): xong trên main (2026-12-10, save v16, mỗi tầng +1,1% sau khi đo; chưa thử trên máy thật). Đệ tử ([vanquyen-de-tu.md](docs/development/vanquyen-de-tu.md)): xong trên main (2026-12-10, save v17, 1/2/3 đệ tử ở Nguyên Anh/Luyện Hư/Đại Thừa, xuất sư ~5,5 tuần với 60 phút/ngày; chưa thử trên máy thật). Mọi ý đã duyệt đều đã làm. Ảnh: cả 11 ảnh bổ sung đã vẽ và có trong game (commit 9b7821284, 427b328ee; cảnh
-linh điền nối vào 2026-12-10), xem [vanquyen-art-todo.md](docs/development/vanquyen-art-todo.md); máy chỉ thấy
-khi gói ảnh trên thẻ được tạo lại (cùng v2.8.0). Việc tiếp: chủ chọn. Chưa thử trên X3/X4/X4 Classic.
+Mọi ý đã duyệt đều đã làm (xem "Đã xong", 2026-12-10); ý mới cần đề xuất trước khi làm. Chưa thử trên máy thật nào
+từ tông môn trở đi; chưa thử trên X3/X4/X4 Classic. Gói ảnh trên thẻ cần tạo lại cùng v2.8.0 (mục 2).
 
-131. **Làm đẹp màn hình Vạn Quyển**: xong trên main (2026-12-10, c8cd744d4; chưa thử trên máy thật; gói ảnh cần
-     tạo lại cùng v2.8.0). Rà soát:
-     [vanquyen-ui-review.md](docs/development/vanquyen-ui-review.md). 1-5 chữ bị cắt (dòng kiếp trên Động phủ, linh
-     căn trên Tu luyện, thẻ Hôm nay ở Phi Thăng, nhãn "Nghênh c...", tên hàng Phường thị); 6-11 màn con trống, ảnh
-     phía ta trong trận, bản đồ bí cảnh bằng icon; ảnh cần gen: C1 bốn icon bản đồ (prompt sẵn). Plus (12-18):
-     danh sách dồn đáy để trống giữa màn, trận đánh trống nửa màn, ảnh cảnh 128 px nhỏ, thanh tab chật. X4 Pro
-     (19): tên chiêu bị cắt trong nút trận đánh; còn lại giống X3 và Plus.
+132. [nhỏ] **Màn Vạn Quyển chưa xem lại**: màn ngang (mọi trang), màn đột phá và chuyển thế, dòng "Chiêu khóa" trên
+     Động phủ, thẻ lễ trên Tu luyện (cần phiên đọc gần đây và ngày giả), trang tông môn khi xoay ngang
+     ([vanquyen-ui-review.md](docs/development/vanquyen-ui-review.md) chỉ xem màn dọc).
+133. [nhỏ] **Yêu vương 256 px cho trận đánh trên Plus**: script ảnh chưa ghi bản lớn của yêu vương (trận yêu vương và
+     trấn thủ của tháp vẫn 128 px trên Plus); không cần gen ảnh, ảnh gốc đã có.
 
 ## N. Ý tưởng từ TSM Reader (xem 2026-12-10, chờ chủ dự án chọn)
 
@@ -305,6 +307,22 @@ nạp firmware trên web có sao lưu, cập nhật qua Wi-Fi và thẻ SD. Ph�
 
 Thêm vào 53 (kiểu màn hình chính): TSM có 5 kiểu (Giá sách gỗ, Bàn đọc, Đơn giản, Tạp chí, Cổ điển) và "Tự chọn" 8 bố
 cục với 40+ khối.
+
+## O. Giao diện còn sót và công cụ (rà soát toàn repo 2026-12-10)
+
+134. [nhỏ] **Phần còn lại của đợt rà soát giao diện 2026-12**
+     ([ui-audit-2026-12.md](docs/development/ui-audit-2026-12.md)): để sau có chủ ý - tiêu đề Chọn chương, Thống kê
+     đọc, Có gì mới thấp hơn Settings một chút; màn đánh Pokémon có tiêu đề "Pokémon"; lưới huy hiệu Trainer Card
+     rộng hơn lề ~10 px; khoảng cách tiêu đề File Transfer; các app Lua ngoài menu dùng chung và 2048 có thể cần
+     `get_metrics().safe_*`. Chưa xem tới: bảng nhanh / đèn (không vuốt được qua serial), cuối danh sách Settings dài
+     trên máy cảm ứng, Mạng Wi-Fi và Kiểm tra cập nhật trong simulator (treo ở WifiSelection), trận Pokémon hoang dã /
+     bắt / tiến hóa, màn chờ Book card, cài đặt đọc to.
+135. [nhỏ] **Simulator chụp đúng cỡ màn**: đưa vào fork thebitsworld/crossink-simulator biến `CROSSINK_SIM_FULL_SIZE`
+     (bỏ co cửa sổ khi chụp; Plus 684x1216, X4 Pro 480x800). Hiện chỉ là bản sửa tạm trong `.pio/libdeps` ở WSL
+     `~/xpg-main`, mất khi pio tải lại thư viện.
+136. [nhỏ] **Lộ trình smoke cho Vạn Quyển**: `run_simulator_smoke_test.py` chưa có lộ trình nào đi qua Vạn Quyển (các
+     kịch bản chụp trong scratchpad của phiên 2026-12-10 không lưu trong repo); `scripts/vanquyen_shots.sh` + một
+     kịch bản mặc định đủ để bắt lỗi vẽ.
 
 ## Đã có trong code (đối chiếu 2026-12-05, bỏ khỏi danh sách việc)
 
@@ -368,6 +386,11 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
   (feat/pokemon-lazy-ram bec14e9a3, feat/reader-speed-1 59bf66ab8, fix/x3-ota 8a7f6e9ee - khôi phục được bằng SHA).
 
 ## Đã xong
+
+- **2026-12-10 (main, chưa phát hành, chưa thử trên máy thật)**: Vạn Quyển tông môn (3 giai đoạn), Tàng Kinh Các, linh
+  căn cho công pháp, tiết khí và lễ, linh điền, trận pháp (save v15), Trấn Yêu Tháp (save v16, +1,1% mỗi tầng), đệ tử
+  (save v17); 13 mục ảnh bổ sung đã vẽ và có trong game; 131 làm đẹp màn hình trên X3, X4 Pro, Plus (19 mục,
+  [vanquyen-ui-review.md](docs/development/vanquyen-ui-review.md)). Rà soát toàn repo: xóa 8 nhánh cục bộ đã gộp.
 
 - **2026-12-06: phát hành v2.5.2**: KOSync - bấm "Tải lên tiến độ cục bộ" lùi được vị trí trên CrossPoint Sync (máy chủ
   bỏ qua vị trí lùi khi tải lên thường mà vẫn trả 200; nay dùng PUT /api/v1/progress). ID sách hai máy trùng nhau:

@@ -111,7 +111,7 @@ is in git history (before 2026-10-08).
   titles, leaving the player stops playback (no background play), output switch only in Settings. UI fixes
   (04055852c): Vietnamese tab labels spread evenly, starter prompt, day-first dates (STR_DATE_DAY_FIRST), FreeInkUI
   list values no longer squeeze labels (SDK edit), clear-cache text wraps. Local merged branches and worktrees removed;
-  4 merged remote branches wait for the owner's OK to delete. FONTS_REPO_TOKEN added by the owner.
+  Remote branches left (2026-12-10): feat/vanquyen and feat/vanquyen-ui-polish, merged, deletion waits for the owner (PLAN 137). FONTS_REPO_TOKEN added by the owner.
 - 2026-12-05 night (branch fix/plus-bt-headphones-audio, merged into main and pushed; on the owner's Plus as a test build
   plus-test-echo with our NVS): Bluetooth headphones PLAY. PlusHeadset now follows EchoPoint exactly (80525a657, with the
   speaker-step fix): one AT+PP=1 per link, EchoPoint's wake steps 0/1/2 (look on BCLK, wait 1.5 s, headset mode +

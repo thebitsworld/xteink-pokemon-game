@@ -42,9 +42,9 @@ about 220 KB left), pokemon-metalio-plus 94.1% (7,770,294 B; it builds in WSL wi
    2026-12-10** ([vanquyen-de-tu.md](vanquyen-de-tu.md) §10, save v17, `lib/VanQuyen/VanQuyenDisciple.*`,
    `VanQuyenPace --disciples`). Every approved idea is now built; the next one is the owner's to name.
 4. **Release v2.8.0** when the owner says so (docs/release-checklist.md; re-upload the art zip).
-5. Small (host tests done 2026-12-10): look at the "Chiêu khóa" line on Động phủ
-   and a lễ card in the simulator (needs a recent reading session and a faked date); the sect pages in
-   landscape; upgrade PlatformIO in WSL for the Metalio firmware.
+5. Small, in PLAN 132-133: the screens not reviewed yet (landscape, đột phá, chuyển thế, the "Chiêu khóa" line, a lễ
+   card) and a 256-px yêu vương for the Plus battle. The UI review of 2026-12-10 is
+   [vanquyen-ui-review.md](vanquyen-ui-review.md).
 6. Art: **all 11 extra pictures are drawn and in the game** (2026-12-10, commits 9b7821284 and 427b328ee; the
    linh điền scene wired the same day), see [vanquyen-art-todo.md](vanquyen-art-todo.md). Readers see them once
    the SD-card art pack is rebuilt (`scripts/generate_vanquyen_art.py`, uploaded with v2.8.0).
