@@ -45,8 +45,9 @@ about 220 KB left), pokemon-metalio-plus 94.1% (7,770,294 B; it builds in WSL wi
 5. Small (host tests done 2026-12-10): look at the "Chiêu khóa" line on Động phủ
    and a lễ card in the simulator (needs a recent reading session and a faked date); the sect pages in
    landscape; upgrade PlatformIO in WSL for the Metalio firmware.
-6. Art the owner draws (prompts ready): the sect scenes, five bí tịch, nine quest items
-   ([vanquyen-art-todo.md](vanquyen-art-todo.md) §4-7). The code already shows them when present.
+6. Art: **all 11 extra pictures are drawn and in the game** (2026-12-10, commits 9b7821284 and 427b328ee; the
+   linh điền scene wired the same day), see [vanquyen-art-todo.md](vanquyen-art-todo.md). Readers see them once
+   the SD-card art pack is rebuilt (`scripts/generate_vanquyen_art.py`, uploaded with v2.8.0).
 
 **Host tests:** all pass on `main` since 2026-12-10 (`LanguageBuiltinTest`, `I18nIntegrationTest` and
 `DecodedImageRevisionRegression` fixed; the custom-language one was a real bug from v2.6.0).

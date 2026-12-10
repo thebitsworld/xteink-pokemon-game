@@ -12,9 +12,8 @@ nav_order: 34
 môn, Tàng Kinh Các, bí tịch, vật phẩm nhiệm vụ. Mục 11 (trận pháp) vẽ lại với ba trận cùng ảnh cảnh
 `tran-phap` (2026-12-10), đã hiện trong game. Mục 8-10: Trấn Yêu Tháp đã có trong game (cảnh
 `tran-yeu-thap` trên đầu trang tháp), đệ tử đã có trong game (`de-tu` là cảnh trên trang Đệ tử và icon
-của dòng Đệ tử trên trang Tông môn), linh điền đã có trong game nhưng màn hình chưa gọi ảnh
-`linh-dien`; khi cần thì thêm tên vào
-`generate_vanquyen_art.py`. Gói ảnh trên thẻ SD cần tạo lại (bản
+của dòng Đệ tử trên trang Tông môn), linh điền đã có trong game (cảnh `linh-dien` trên đầu danh sách ô,
+2026-12-10). Gói ảnh trên thẻ SD cần tạo lại (bản
 release sau) thì máy mới có ảnh; thiếu ảnh mới thì màn hình dùng icon cũ.
 
 Rà soát sau giao diện mới, lò đan, đốn ngộ, đạo tâm và tâm ma. Mọi ảnh code đang gọi đều đã có trong
@@ -271,7 +270,7 @@ character sprite. Square image, 1024x1024. Match the style of the attached
 reference image.
 ```
 
-### 9. Đệ tử · lưu `de-tu.webp` (ý 7)
+### 9. Đệ tử · lưu `de-tu.webp` (ý 7, **đã có trong game**: cảnh `de-tu-nho1b` trên trang Đệ tử, icon `de-tu-icon` trên trang Tông môn)
 
 ```
 detailed grayscale pixel art, modern 16-bit style, monochrome, no color,
@@ -288,7 +287,7 @@ character sprite. Square image, 1024x1024. Match the style of the attached
 reference image.
 ```
 
-### 10. Linh điền · lưu `linh-dien.webp` (ý 8)
+### 10. Linh điền · lưu `linh-dien.webp` (ý 8, **đã có trong game**: cảnh `linh-dien-nho1b` trên danh sách ô)
 
 ```
 detailed grayscale pixel art, modern 16-bit style, monochrome, no color,
