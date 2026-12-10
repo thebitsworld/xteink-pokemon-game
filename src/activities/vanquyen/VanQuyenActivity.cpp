@@ -2300,9 +2300,10 @@ void VanQuyenActivity::renderBeasts() {
     }
   } else if (view_ == BeastView::CraftList || view_ == BeastView::Shop || view_ == BeastView::SectMain ||
              view_ == BeastView::SectLibrary || view_ == BeastView::FormationMain || view_ == BeastView::Tower ||
-             view_ == BeastView::DiscipleList) {
+             view_ == BeastView::DiscipleList || view_ == BeastView::FieldMain) {
     // The scene over the list: lò đan, Phường thị, the sect's gate or the Tàng Kinh Các.
     const char* scene = view_ == BeastView::CraftList       ? "lo-dan-nho1b"
+                        : view_ == BeastView::FieldMain     ? "linh-dien-nho1b"
                         : view_ == BeastView::FormationMain ? "tran-phap-nho1b"
                         : view_ == BeastView::Tower         ? "tran-yeu-thap-nho1b"
                         : view_ == BeastView::DiscipleList  ? "de-tu-nho1b"
