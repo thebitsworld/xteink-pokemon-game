@@ -19,6 +19,8 @@ Yêu Tháp floor cleared (default 0). It is a v17 save: VQ_DISCIPLES=<d>,<d>,<d>
 0-4> someone asking to join (default none); VQ_GRADUATED=<n> disciples graduated; VQ_DT_NEWS=1 gifts and a
 graduation waiting to be told.
 
+VQ_BOOKS=<n> sets the quyển read (default 3); VQ_NO_ENCOUNTERS=1 leaves no yêu thú waiting (with VQ_BEASTS=1).
+
 Usage: VQ_LK=<linh khí> VQ_REALM=<0-9> VQ_TRIAL=<trial days> [VQ_BEASTS=1] vanquyen_test_save.py <out> <today-local-day>
 """
 import os
@@ -35,7 +37,7 @@ roots = [15200, 9100, 12300, 4900, 8500]
 if os.environ.get("VQ_ROOTS"):  # five linh căn, comma-separated (Kim, Mộc, Thủy, Hỏa, Thổ)
     roots = [int(v) for v in os.environ["VQ_ROOTS"].split(",")]
 finished = [11, 22, 33] + [0] * 13
-books, realm, nxt = 3, int(os.environ.get('VQ_REALM', 2)), 3
+books, realm, nxt = int(os.environ.get('VQ_BOOKS', 3)), int(os.environ.get('VQ_REALM', 2)), 3
 day, minutes_today = today, 18
 last_reading, last_trial, covered = today - 1, today - 1, 0
 week = (today + 3) // 7
@@ -81,7 +83,10 @@ if os.environ.get('VQ_BEASTS') == '1':
     # encounter roll minutes, linh thạch, battles won.
     payload += struct.pack("<B", int(os.environ.get("VQ_WOUND", "0")))
     payload += struct.pack("<105B", 0, 30, 0, 0, *([0] * 101))
-    payload += struct.pack("<6B", 10 + 12 + 1, 0, 10 + 5 + 1, 2, 0, 0)  # a Hỏa yêu thú, a Mộc one
+    if os.environ.get("VQ_NO_ENCOUNTERS") == "1":  # none waiting: Động phủ's button breaks through or reincarnates
+        payload += struct.pack("<6B", 0, 0, 0, 0, 0, 0)
+    else:
+        payload += struct.pack("<6B", 10 + 12 + 1, 0, 10 + 5 + 1, 2, 0, 0)  # a Hỏa yêu thú, a Mộc one
     payload += struct.pack("<HIH", 5, int(os.environ.get("VQ_LINH_THACH", "90")), 3)
     # v9: thể lực, no bí cảnh (element + 1, seed, position, tiles stood on), bí cảnh won, cơ duyên.
     payload += struct.pack("<BBIB6BHB", int(os.environ.get("VQ_THE_LUC", "60")), 0, 0, 0, *([0] * 6), 0,
