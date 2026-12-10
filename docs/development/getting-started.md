@@ -71,7 +71,7 @@ Always select one environment and use `-j1`. This fork builds only the `pokemon-
 | Environment | Device |
 | --- | --- |
 | `pokemon-x3` | X3 and X4 (one image, `firmware-x3-x4.bin`) |
-| `pokemon-x4-pro` | X4 Pro (`pokemon-x4-pro-desk-test` adds Desk's battery loop) |
+| `pokemon-x4-pro` | X4 Pro |
 | `pokemon-x4-classic` | X4 Classic |
 | `pokemon-metalio-plus` | Metalio E-INK4 Plus (PlatformIO Core 6.2.0 exactly; see [the port notes](./metalio-e-ink4-plus.md)) |
 | `pokemon-simulator-X3`, `pokemon-x4-pro-simulator`, `pokemon-metalio-plus-simulator` | desktop simulators, on the fork thebitsworld/crossink-simulator pinned by commit (`custom_simulator_lib`) |

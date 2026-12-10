@@ -394,7 +394,8 @@ is in git history (before 2026-10-08).
      reader sliders (spacing, margins) are still FreeInkUI's dotted style; the reader's own status bar is unchanged.
   4. CHANGELOG.md has no entry for the new UI yet (write it before the next release; user-facing changes: Inkdex UI,
      Library "More", Apps tiles, Book card sleep screens, theme/scale settings gone, the new Today).
-- Driving a reader over USB serial (X4 Pro, env `pokemon-x4-pro-desk-test`, `-DCROSSINK_SERIAL_INPUT=1`):
+- Driving a reader over USB serial (X4 Pro test build: `PLATFORMIO_BUILD_FLAGS=-DCROSSINK_SERIAL_INPUT=1 pio run -e
+  pokemon-x4-pro`; the desk-test env is gone since 2026-12-10, its battery loop is in every X4 Pro build since v2.2.0):
   `scripts/dev/serial_input.py --port COM5 --out DIR "RIGHT:900;wait:3000;tap:240,400;shot:name"` presses keys
   (CMD:KEY, through the remote-input path, needs CROSSINK_BLUETOOTH) and taps (CMD:TAP, HalGPIO's injected tap) and
   takes screenshots (CMD:SCREENSHOT). Opening the port with DTR/RTS asserted resets an ESP32-S3: both scripts use
@@ -442,12 +443,12 @@ is in git history (before 2026-10-08).
   (X3/X4, X4 Pro, X4 Classic, simulator X3) since the owner chose it over a separate X3 Lite
   (`pokemon-x3-lite` and its CI job are gone; readers flashed with it look for
   `firmware-x3-lite.bin` and must be flashed by hand once). The battery loop (pins held, RTC
-  minute ticks, RWDT recovery, full CPU speed held) runs on the X3 only
-  (`deskpower::batteryLoopSupported()`); elsewhere Desk leaves battery sleep to the reader.
+  minute ticks, RWDT recovery, full CPU speed held) runs on the X3, the X4 Pro (deep-sleep ticks, since
+  v2.2.0) and the Plus (`deskpower::batteryLoopSupported()`); elsewhere Desk leaves battery sleep to the reader.
   Settings live in Settings > System > Desk (`desk*` fields of CrossPointSettings, on the web
   settings page too); a held Select on any Desk page opens that submenu.
-  The owner's X4 Pro runs `pokemon-x4-pro-desk-test` (`CROSSINK_DESK_BATTERY_TEST`: the battery
-  loop on the X4 Pro); with plain `pokemon-x4-pro` a power press on battery sleeps to the cover.
+  The owner's X4 Pro runs the released `pokemon-x4-pro` (v2.8.0 since 2026-12-10); the old
+  `pokemon-x4-pro-desk-test` env was removed (owner: everything is in the shipping firmware).
 - CrossInk 2.0.0 merged on branch `merge/crossink-2.0.0` (2026-11-26, from feat/x3-lite b9a8ac4c4,
   not pushed): upstream 0837746e2 (crossink/development, same tree as tag v2.0.0; the tag commit
   2cdd61175 is a squash on main - never merge it), freeink-sdk subtree at f7fa9b6. The merge
