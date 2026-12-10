@@ -940,21 +940,27 @@ int VanQuyenActivity::drawRoots(const int x, const int top, const int width, con
   for (const uint32_t v : state_.rootLinhKhi) strongest = std::max(strongest, v);
   char path[48];
   const bool icons = artPath(renderer, "he-kim-icon32", path, sizeof(path));
-  const int ui = renderer.getLineHeight(UI_12_FONT_ID);
+  int rowFont = UI_12_FONT_ID;
+  int ui = renderer.getLineHeight(UI_12_FONT_ID);
   int rowH = std::max(icons ? ICON_SMALL : 0, ui) + 6;
   if (maxHeight > 0) {
     const int extra = state_.thienLinhCan > 0 ? renderer.getLineHeight(SMALL_FONT_ID) + 2 : 0;
     const int fit = (maxHeight - (y - top) - extra) / vanquyen::ELEMENT_COUNT;
-    rowH = std::max(ui, std::min(rowH, fit));
+    if (fit < ui) {
+      // Too tight for the regular face: the small one, no icons.
+      rowFont = SMALL_FONT_ID;
+      ui = renderer.getLineHeight(SMALL_FONT_ID);
+    }
+    rowH = std::max(ui + 2, std::min(rowH, fit));
   }
   int nameW = 0;
   int valueW = 0;
   char value[24];
   for (uint8_t e = 0; e < vanquyen::ELEMENT_COUNT; ++e) {
-    nameW = std::max(nameW, renderer.getTextWidth(UI_12_FONT_ID, vqtext::elementName(static_cast<vanquyen::Element>(e)),
+    nameW = std::max(nameW, renderer.getTextWidth(rowFont, vqtext::elementName(static_cast<vanquyen::Element>(e)),
                                                   EpdFontFamily::BOLD));
     formatNumber(state_.rootLinhKhi[e], value, sizeof(value));
-    valueW = std::max(valueW, renderer.getTextWidth(UI_12_FONT_ID, value, EpdFontFamily::BOLD));
+    valueW = std::max(valueW, renderer.getTextWidth(rowFont, value, EpdFontFamily::BOLD));
   }
   for (uint8_t e = 0; e < vanquyen::ELEMENT_COUNT; ++e) {
     const auto element = static_cast<vanquyen::Element>(e);
@@ -966,10 +972,10 @@ int VanQuyenActivity::drawRoots(const int x, const int top, const int width, con
       textX = x + ICON_SMALL + 10;
     }
     const int textY = y + (rowH - ui) / 2;
-    renderer.drawText(UI_12_FONT_ID, textX, textY, vqtext::elementName(element), true, style);
+    renderer.drawText(rowFont, textX, textY, vqtext::elementName(element), true, style);
     formatNumber(state_.rootLinhKhi[e], value, sizeof(value));
-    const int vw = renderer.getTextWidth(UI_12_FONT_ID, value, style);
-    renderer.drawText(UI_12_FONT_ID, x + width - vw, textY, value, true, style);
+    const int vw = renderer.getTextWidth(rowFont, value, style);
+    renderer.drawText(rowFont, x + width - vw, textY, value, true, style);
     const int barX = textX + nameW + 10;
     const int barW = x + width - valueW - 12 - barX;
     if (barW > 20) drawBar(renderer, barX, y + (rowH - 12) / 2, barW, 12, state_.rootLinhKhi[e], strongest);
@@ -1324,9 +1330,9 @@ void VanQuyenActivity::renderDetails() {
                           static_cast<unsigned>(state_.booksFinished));
     char life[128];
     if (lifeLine(life, sizeof(life)) && n > 0 && static_cast<size_t>(n) < sizeof(words)) {
-      char joined[192];
+      char joined[sizeof(words) + sizeof(life) + 8];
       std::snprintf(joined, sizeof(joined), "%s · %s", words, life);
-      if (renderer.getTextWidth(SMALL_FONT_ID, joined, EpdFontFamily::BOLD) <= width || land) {
+      if (renderer.getTextWidth(SMALL_FONT_ID, joined, EpdFontFamily::BOLD) <= width) {
         std::snprintf(words, sizeof(words), "%s", joined);
       }
     }
@@ -1349,13 +1355,18 @@ void VanQuyenActivity::renderDetails() {
   const auto& service = vanquyen::deviceVanQuyenService();
   const bool hasBook = service.lastBookHash() != 0 && !service.lastBookTitle().empty();
   const int cardH = 8 + big + 8 + (hasBook ? small + 6 : 0) + (hasBook && lastBookLocked() ? small + 2 : 0);
-  // The linh căn take what is left above the card (portrait), so nothing runs under the tabs or keys.
+  // The linh căn take what is left above the card (portrait), so nothing runs under the tabs or keys; when
+  // even their small rows and the card do not fit, the công pháp is one line of words.
   const int contentBottom = renderer.getScreenHeight() - bottomReserve() - 4;
-  y += drawRoots(x, y, width, land ? 0 : contentBottom - y - cardH - 12) + 12;
-  if (!land && y + cardH > contentBottom) {
+  const int rootsSmallest = pillHeight(renderer, SMALL_FONT_ID) + 8 + vanquyen::ELEMENT_COUNT * (small + 2) +
+                            (state_.thienLinhCan > 0 ? small + 2 : 0);
+  const bool cardFits = contentBottom - y - cardH - 12 >= rootsSmallest;
+  y += drawRoots(x, y, width, contentBottom - y - (cardFits ? cardH + 12 : 4)) + (cardFits ? 12 : 4);
+  if (!cardFits) {
+    // The linh căn first; the công pháp's count only where a line is left.
     std::snprintf(line, sizeof(line), tr(STR_VQ_MASTERED_COUNT), mastered);
     std::string words = std::string(tr(STR_VQ_CONG_PHAP_TITLE)) + ": " + line;
-    drawLines(SMALL_FONT_ID, x, std::min(y, contentBottom - small), width, words.c_str(), 1, true);
+    if (y + small <= contentBottom) drawLines(SMALL_FONT_ID, x, y, width, words.c_str(), 1, true);
     drawHints();
     renderer.displayBuffer(grayShown_ ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
     grayShown_ = false;
@@ -1367,10 +1378,12 @@ void VanQuyenActivity::renderDetails() {
   const int pw = drawPill(renderer, SMALL_FONT_ID, x + 10, rowMid - pillHeight(renderer, SMALL_FONT_ID) / 2,
                           tr(STR_VQ_CONG_PHAP_TITLE));
   std::snprintf(line, sizeof(line), tr(STR_VQ_MASTERED_COUNT), mastered);
-  const std::string label =
-      renderer.truncatedText(UI_12_FONT_ID, line, std::max(0, width - pw - 32), EpdFontFamily::BOLD);
-  renderer.drawText(UI_12_FONT_ID, x + 10 + pw + 10, rowMid - renderer.getLineHeight(UI_12_FONT_ID) / 2,
-                    label.c_str(), true, EpdFontFamily::BOLD);
+  const int labelRoom = std::max(0, width - pw - 32);
+  const int labelFont =
+      renderer.getTextWidth(UI_12_FONT_ID, line, EpdFontFamily::BOLD) <= labelRoom ? UI_12_FONT_ID : SMALL_FONT_ID;
+  const std::string label = renderer.truncatedText(labelFont, line, labelRoom, EpdFontFamily::BOLD);
+  renderer.drawText(labelFont, x + 10 + pw + 10, rowMid - renderer.getLineHeight(labelFont) / 2, label.c_str(), true,
+                    EpdFontFamily::BOLD);
   if (hasBook) drawCongPhap(x + 10, y + 8 + big + 4, width - 20);
   drawHints();
   renderer.displayBuffer(grayShown_ ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
@@ -2424,6 +2437,7 @@ void VanQuyenActivity::renderBeasts() {
   rowsTop_ = y;
   rowsShown_ = std::max(1, (bottom - y) / rowHeight_);
   const int count = static_cast<int>(rows_.size());
+  if (count > rowsShown_) rowsShown_ = std::max(1, (bottom - subHeight - y) / rowHeight_);
   if (selected_ < firstRow_) firstRow_ = selected_;
   if (selected_ >= firstRow_ + rowsShown_) firstRow_ = selected_ - rowsShown_ + 1;
   firstRow_ = std::max(0, std::min(firstRow_, std::max(0, count - rowsShown_)));
@@ -3279,11 +3293,19 @@ void VanQuyenActivity::drawCaveTiles(const int x, const int top, const int width
     renderer.fillRoundedRect(r.x, r.y, r.width, r.height, 8, on ? Color::Black : Color::White);
     renderer.drawRoundedRect(r.x, r.y, r.width, r.height, locked ? 1 : 2, 8, true);
     const auto style = locked ? EpdFontFamily::REGULAR : EpdFontFamily::BOLD;
-    const std::string t = renderer.truncatedText(UI_12_FONT_ID, name, r.width - 12, style);
-    renderer.drawText(UI_12_FONT_ID, r.x + (r.width - renderer.getTextWidth(UI_12_FONT_ID, t.c_str(), style)) / 2,
-                      r.y + 8, t.c_str(), !on, style);
+    const int titleFont =
+        renderer.getTextWidth(UI_12_FONT_ID, name, style) <= r.width - 12 ? UI_12_FONT_ID : SMALL_FONT_ID;
+    const std::string t = renderer.truncatedText(titleFont, name, r.width - 12, style);
+    renderer.drawText(titleFont, r.x + (r.width - renderer.getTextWidth(titleFont, t.c_str(), style)) / 2,
+                      r.y + 8 + (renderer.getLineHeight(UI_12_FONT_ID) - renderer.getLineHeight(titleFont)) / 2,
+                      t.c_str(), !on, style);
     const auto subStyle = alert ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
-    const std::string u = renderer.truncatedText(SMALL_FONT_ID, sub, r.width - 12, subStyle);
+    std::string fitSub = sub;
+    if (renderer.getTextWidth(SMALL_FONT_ID, sub, subStyle) > r.width - 12) {
+      const char* lastSpace = std::strrchr(sub, ' ');
+      if (lastSpace != nullptr) fitSub = lastSpace + 1;
+    }
+    const std::string u = renderer.truncatedText(SMALL_FONT_ID, fitSub.c_str(), r.width - 12, subStyle);
     renderer.drawText(SMALL_FONT_ID,
                       r.x + (r.width - renderer.getTextWidth(SMALL_FONT_ID, u.c_str(), subStyle)) / 2,
                       r.y + 8 + renderer.getLineHeight(UI_12_FONT_ID), u.c_str(), !on, subStyle);
