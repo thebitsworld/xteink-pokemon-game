@@ -9,6 +9,7 @@
 #include <ImageToneProfile.h>
 #include <Logging.h>
 #include <VanQuyenFormation.h>
+#include <VanQuyenTower.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -674,8 +675,16 @@ void VanQuyenActivity::loop() {
 }
 
 bool VanQuyenActivity::lifeLine(char* out, const size_t size) const {
-  if (state_.lives == 0) return false;
-  std::snprintf(out, size, tr(STR_VQ_LIFE), static_cast<unsigned>(state_.lives) + 1U, vqtext::lifeTitle(state_.lives));
+  if (state_.lives == 0 && state_.towerBest == 0) return false;
+  int n = 0;
+  if (state_.lives > 0) {
+    n = std::snprintf(out, size, tr(STR_VQ_LIFE), static_cast<unsigned>(state_.lives) + 1U,
+                      vqtext::lifeTitle(state_.lives));
+  }
+  if (state_.towerBest > 0 && n >= 0 && static_cast<size_t>(n) < size) {
+    std::snprintf(out + n, size - n, n > 0 ? tr(STR_VQ_TOWER_SHORT) : tr(STR_VQ_TOWER_ALONE),
+                  static_cast<unsigned>(state_.towerBest));
+  }
   return true;
 }
 
@@ -1666,6 +1675,19 @@ std::string grouped(const uint32_t value) {
   return out;
 }
 
+// Trấn Yêu Tháp: the trấn thủ's trận (1-5, TowerTrap) and what it does.
+const char* trapName(const uint8_t trap) {
+  static const StrId NAMES[5] = {StrId::STR_VQ_TRAP_1, StrId::STR_VQ_TRAP_2, StrId::STR_VQ_TRAP_3,
+                                     StrId::STR_VQ_TRAP_4, StrId::STR_VQ_TRAP_5};
+  return trap >= 1 && trap <= 5 ? I18n::getInstance().get(NAMES[trap - 1]) : "";
+}
+
+const char* trapEffect(const uint8_t trap) {
+  static const StrId EFFECTS[5] = {StrId::STR_VQ_TRAP_DO_1, StrId::STR_VQ_TRAP_DO_2, StrId::STR_VQ_TRAP_DO_3,
+                                       StrId::STR_VQ_TRAP_DO_4, StrId::STR_VQ_TRAP_DO_5};
+  return trap >= 1 && trap <= 5 ? I18n::getInstance().get(EFFECTS[trap - 1]) : "";
+}
+
 const char* formationName(const uint8_t f) {
   static const StrId NAMES[vanquyen::FORMATION_COUNT] = {StrId::STR_VQ_FORMATION_0, StrId::STR_VQ_FORMATION_1,
                                                          StrId::STR_VQ_FORMATION_2};
@@ -1848,6 +1870,9 @@ void VanQuyenActivity::buildRows() {
     case BeastView::BiCanhMain:
       buildBiCanhRows();
       break;
+    case BeastView::Tower:
+      buildTowerRows();
+      break;
     case BeastView::SectMain:
     case BeastView::SectDonate:
     case BeastView::SectLibrary:
@@ -1889,6 +1914,9 @@ void VanQuyenActivity::activateRow(const int index) {
       exploring_ = true;
       mapLog_[0].clear();
       mapLog_[1].clear();
+      return;
+    case RowKind::Climb:
+      startTowerBattle();
       return;
     case RowKind::Action:
       break;
@@ -2136,6 +2164,9 @@ void VanQuyenActivity::renderBeasts() {
     case BeastView::FormationOne:
       std::snprintf(title, sizeof(title), "%s", formationName(viewArg_));
       break;
+    case BeastView::Tower:
+      std::snprintf(title, sizeof(title), "%s", tr(STR_VQ_TOWER));
+      break;
   }
   drawHeader(title);
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
@@ -2214,10 +2245,11 @@ void VanQuyenActivity::renderBeasts() {
       }
     }
   } else if (view_ == BeastView::CraftList || view_ == BeastView::Shop || view_ == BeastView::SectMain ||
-             view_ == BeastView::SectLibrary || view_ == BeastView::FormationMain) {
+             view_ == BeastView::SectLibrary || view_ == BeastView::FormationMain || view_ == BeastView::Tower) {
     // The scene over the list: lò đan, Phường thị, the sect's gate or the Tàng Kinh Các.
     const char* scene = view_ == BeastView::CraftList       ? "lo-dan-nho1b"
                         : view_ == BeastView::FormationMain ? "tran-phap-nho1b"
+                        : view_ == BeastView::Tower         ? "tran-yeu-thap-nho1b"
                         : view_ == BeastView::Shop    ? "phuong-thi-nho1b"
                         : view_ == BeastView::SectMain ? "tong-mon-nho1b"
                                                        : "tang-kinh-cac-nho1b";
@@ -2451,6 +2483,9 @@ bool VanQuyenActivity::parentView(BeastView& out) const {
       return true;
     case BeastView::FormationOne:
       out = BeastView::FormationMain;
+      return true;
+    case BeastView::Tower:
+      out = BeastView::BiCanhMain;
       return true;
     case BeastView::EggMenu:
       out = BeastView::Bag;
@@ -3105,6 +3140,9 @@ const char* VanQuyenActivity::enemyName() const {
       return tr(STR_VQ_TAM_MA);
     case vanquyen::BattleKind::YeuVuong:
       return vqtext::yeuVuongName(battle_.enemy.element);
+    case vanquyen::BattleKind::Tower:
+      return battle_.towerTrap != 0 ? vqtext::yeuVuongName(battle_.enemy.element)
+                                    : vqtext::speciesName(battle_.enemySpecies);
     default:
       return vqtext::speciesName(battle_.enemySpecies);
   }
@@ -3162,7 +3200,18 @@ void VanQuyenActivity::describeTurn() {
                         static_cast<unsigned long>(log.enemyDamage));
     }
     if (log.beastFainted && n > 0 && static_cast<size_t>(n) < sizeof(line)) {
-      std::snprintf(line + n, sizeof(line) - n, tr(STR_VQ_LOG_FAINTED), battleBeastName());
+      n += std::snprintf(line + n, sizeof(line) - n, tr(STR_VQ_LOG_FAINTED), battleBeastName());
+    }
+  }
+  // Trấn Yêu Tháp: the trấn thủ's trận at the turn's end.
+  {
+    int n = static_cast<int>(std::strlen(line));
+    if (log.enemyHealed > 0 && static_cast<size_t>(n) < sizeof(line)) {
+      n += std::snprintf(line + n, sizeof(line) - n, tr(STR_VQ_LOG_TRAP_HEAL), enemyName(),
+                         static_cast<unsigned long>(log.enemyHealed));
+    }
+    if (log.burn > 0 && n >= 0 && static_cast<size_t>(n) < sizeof(line)) {
+      std::snprintf(line + n, sizeof(line) - n, tr(STR_VQ_LOG_TRAP_BURN), static_cast<unsigned long>(log.burn));
     }
   }
   // The faster side's line first.
@@ -3275,8 +3324,11 @@ void VanQuyenActivity::endBattle() {
       } else if (trial) {
         std::snprintf(text, sizeof(text), "%s", tr(STR_VQ_TRIAL_WON));
       } else {
-        int n = std::snprintf(text, sizeof(text), tr(STR_VQ_WON), enemy.c_str(),
-                              static_cast<unsigned long>(reward.linhThach));
+        int n = reward.towerFloor > 0
+                    ? std::snprintf(text, sizeof(text), tr(STR_VQ_TOWER_WON), static_cast<unsigned>(reward.towerFloor),
+                                    static_cast<unsigned long>(reward.linhThach))
+                    : std::snprintf(text, sizeof(text), tr(STR_VQ_WON), enemy.c_str(),
+                                    static_cast<unsigned long>(reward.linhThach));
         if (reward.beastExp > 0 && n > 0 && static_cast<size_t>(n) < sizeof(text)) {
           n += std::snprintf(text + n, sizeof(text) - n, tr(STR_VQ_WON_EXP), beast.c_str(),
                              static_cast<unsigned long>(reward.beastExp));
@@ -3322,6 +3374,12 @@ void VanQuyenActivity::endBattle() {
 void VanQuyenActivity::closeBattle() {
   battling_ = false;
   battleOver_ = false;
+  if (battle_.kind == vanquyen::BattleKind::Tower) {
+    page_ = Page::BiCanh;
+    openView(BeastView::Tower, 0);
+    notice_ = battleResult_;
+    return;
+  }
   const bool biCanh = battle_.kind == vanquyen::BattleKind::BiCanh || battle_.kind == vanquyen::BattleKind::YeuVuong;
   if (biCanh) {
     // Back to the map with the result in its log; the yêu vương beaten, to the list.
@@ -3405,6 +3463,13 @@ void VanQuyenActivity::renderBattle() {
     std::snprintf(line, sizeof(line), tr(STR_VQ_TAM_MA_LINE), static_cast<unsigned>(state_.daoTam));
   } else if (battle_.kind == vanquyen::BattleKind::YeuVuong) {
     std::snprintf(line, sizeof(line), tr(STR_VQ_BC_BOSS_LINE), vqtext::elementName(battle_.enemy.element));
+  } else if (battle_.kind == vanquyen::BattleKind::Tower && battle_.towerTrap != 0) {
+    std::snprintf(line, sizeof(line), tr(STR_VQ_TOWER_WARDEN_LINE), static_cast<unsigned>(battle_.towerFloor),
+                  trapName(battle_.towerTrap));
+  } else if (battle_.kind == vanquyen::BattleKind::Tower) {
+    std::snprintf(line, sizeof(line), tr(STR_VQ_TOWER_LINE), static_cast<unsigned>(battle_.towerFloor),
+                  vqtext::gradeName(static_cast<vanquyen::Grade>(battle_.enemyGrade)),
+                  vqtext::elementName(battle_.enemy.element));
   } else {
     std::snprintf(line, sizeof(line), tr(STR_VQ_ENEMY_LINE),
                   vqtext::gradeName(static_cast<vanquyen::Grade>(battle_.enemyGrade)),
@@ -3412,9 +3477,11 @@ void VanQuyenActivity::renderBattle() {
   }
   char art[64];
   bool enemyArt = false;
-  if (battle_.kind == vanquyen::BattleKind::Encounter || battle_.kind == vanquyen::BattleKind::BiCanh) {
+  const bool towerWarden = battle_.kind == vanquyen::BattleKind::Tower && battle_.towerTrap != 0;
+  if (battle_.kind == vanquyen::BattleKind::Encounter || battle_.kind == vanquyen::BattleKind::BiCanh ||
+      (battle_.kind == vanquyen::BattleKind::Tower && !towerWarden)) {
     enemyArt = enemyArtPath(renderer, battle_.enemySpecies, state_.realm, art, sizeof(art));
-  } else if (battle_.kind == vanquyen::BattleKind::YeuVuong) {
+  } else if (battle_.kind == vanquyen::BattleKind::YeuVuong || towerWarden) {
     char name[48];
     std::snprintf(name, sizeof(name), "yeuvuong-%s-nho1b", vanquyen::yeuVuongSlug(battle_.enemy.element));
     enemyArt = artPath(renderer, name, art, sizeof(art));
@@ -3702,6 +3769,7 @@ void VanQuyenActivity::buildBiCanhRows() {
     rows_.back().icon = elementIcon(e, false);
     add(tr(STR_VQ_BC_ABANDON), tr(STR_VQ_BC_ABANDON_SUB), RowKind::Action, 0, vanquyen::BeastAction::AbandonBiCanh,
         true);
+    addTowerRow();
     return;
   }
   for (uint8_t i = 0; i < vanquyen::ELEMENT_COUNT; ++i) {
@@ -3712,6 +3780,116 @@ void VanQuyenActivity::buildBiCanhRows() {
     rows_.back().icon =
         iconOr(renderer, std::string("yeuvuong-") + vanquyen::yeuVuongSlug(e) + "-dau-icon", elementIcon(e, false));
   }
+  addTowerRow();
+}
+
+// --- Trấn Yêu Tháp ---
+
+void VanQuyenActivity::addTowerRow() {
+  char subtitle[128];
+  const bool open = vanquyen::towerOpen(state_);
+  const uint8_t next = vanquyen::towerNextFloor(state_);
+  if (!open && state_.towerBest > 0) {
+    std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_TOWER_CLOSED_REC), static_cast<unsigned>(state_.towerBest));
+  } else if (!open) {
+    std::snprintf(subtitle, sizeof(subtitle), "%s", tr(STR_VQ_TOWER_CLOSED));
+  } else if (next == 0) {
+    std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_TOWER_DONE), static_cast<unsigned>(vanquyen::TOWER_FLOORS));
+  } else {
+    std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_TOWER_ROW_SUB), static_cast<unsigned>(next),
+                  static_cast<unsigned>(vanquyen::TOWER_FLOORS), static_cast<unsigned>(state_.towerBest));
+  }
+  Row row;
+  row.title = tr(STR_VQ_TOWER);
+  row.subtitle = subtitle;
+  row.kind = open ? RowKind::Open : RowKind::Info;
+  row.target = BeastView::Tower;
+  row.dim = !open;
+  rows_.push_back(std::move(row));
+}
+
+void VanQuyenActivity::buildTowerRows() {
+  char title[96];
+  char subtitle[128];
+  Row row;
+  const vanquyen::TowerBlock block = vanquyen::towerBlock(state_);
+  const uint8_t next = vanquyen::towerNextFloor(state_);
+  switch (block) {
+    case vanquyen::TowerBlock::Closed:
+      row.title = tr(STR_VQ_TOWER_CLOSED);
+      row.dim = true;
+      break;
+    case vanquyen::TowerBlock::Done:
+      std::snprintf(title, sizeof(title), tr(STR_VQ_TOWER_DONE), static_cast<unsigned>(vanquyen::TOWER_FLOORS));
+      row.title = title;
+      break;
+    default:
+      std::snprintf(title, sizeof(title), tr(STR_VQ_TOWER_CLIMB), static_cast<unsigned>(next));
+      row.title = title;
+      if (block == vanquyen::TowerBlock::NoTheLuc) {
+        std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_TOWER_NO_THE_LUC),
+                      static_cast<unsigned>(vanquyen::TOWER_THE_LUC - state_.theLuc));
+      } else if (block == vanquyen::TowerBlock::Wounded) {
+        std::snprintf(subtitle, sizeof(subtitle), "%s", tr(STR_VQ_TOWER_WOUNDED));
+      } else {
+        std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_TOWER_CLIMB_SUB),
+                      static_cast<unsigned>(vanquyen::TOWER_THE_LUC));
+      }
+      row.subtitle = subtitle;
+      row.kind = block == vanquyen::TowerBlock::None ? RowKind::Climb : RowKind::Info;
+      row.dim = block != vanquyen::TowerBlock::None;
+      break;
+  }
+  rows_.push_back(std::move(row));
+}
+
+int VanQuyenActivity::drawTowerInfo(const int x, const int top, const int width) {
+  char line[192];
+  int y = top;
+  std::snprintf(line, sizeof(line), tr(STR_VQ_TOWER_RECORD), static_cast<unsigned>(state_.towerBest),
+                static_cast<unsigned>(vanquyen::TOWER_FLOORS));
+  y += drawLines(SMALL_FONT_ID, x, y, width, line, 1) + 4;
+  const uint8_t next = vanquyen::towerNextFloor(state_);
+  if (!vanquyen::towerOpen(state_) || next == 0) return y - top;
+  // The next floor: who waits there, its trận, what the first clear gives.
+  const vanquyen::TowerFloor f = vanquyen::towerFloor(next);
+  std::snprintf(line, sizeof(line), tr(STR_VQ_TOWER_NEXT), static_cast<unsigned>(next),
+                f.warden ? vqtext::yeuVuongName(f.element) : vqtext::speciesName(f.species));
+  y += drawLines(UI_12_FONT_ID, x, y, width, line, 1, true) + 2;
+  const auto strength = static_cast<unsigned>((f.permille + 5U) / 10U);
+  if (f.warden) {
+    std::snprintf(line, sizeof(line), tr(STR_VQ_TOWER_WARDEN_ENEMY), vqtext::elementName(f.element), strength);
+  } else {
+    std::snprintf(line, sizeof(line), tr(STR_VQ_TOWER_ENEMY), vqtext::gradeName(f.grade), vqtext::elementName(f.element),
+                  strength);
+  }
+  y += drawLines(SMALL_FONT_ID, x, y, width, line, 2) + 2;
+  if (f.trap != vanquyen::TowerTrap::None) {
+    std::snprintf(line, sizeof(line), tr(STR_VQ_TOWER_TRAP_LINE), trapName(static_cast<uint8_t>(f.trap)),
+                  trapEffect(static_cast<uint8_t>(f.trap)));
+    y += drawLines(SMALL_FONT_ID, x, y, width, line, 2, true) + 2;
+  }
+  int n = std::snprintf(line, sizeof(line), tr(STR_VQ_TOWER_REWARD),
+                        static_cast<unsigned long>(vanquyen::towerLinhThach(next)));
+  if (f.warden && n > 0 && static_cast<size_t>(n) < sizeof(line)) {
+    n += std::snprintf(line + n, sizeof(line) - n, tr(STR_VQ_TOWER_REWARD_YD),
+                       static_cast<unsigned>(vanquyen::TOWER_WARDEN_YEU_DAN));
+  }
+  if (f.phapBao && n > 0 && static_cast<size_t>(n) < sizeof(line)) {
+    std::snprintf(line + n, sizeof(line) - n, "%s", tr(STR_VQ_TOWER_REWARD_PB));
+  }
+  y += drawLines(SMALL_FONT_ID, x, y, width, line, 2) + 2;
+  return y - top;
+}
+
+void VanQuyenActivity::startTowerBattle() {
+  if (vanquyen::towerBlock(state_) == vanquyen::TowerBlock::Wounded) {
+    notice_ = tr(STR_VQ_TOO_WOUNDED);
+    return;
+  }
+  if (!vanquyen::startTowerFloor(state_, battle_)) return;
+  notice_.clear();
+  openBattle(tr(STR_VQ_TOWER_APPEARS));
 }
 
 int VanQuyenActivity::drawBiCanhInfo(const int x, const int top, const int width) {
@@ -3719,8 +3897,10 @@ int VanQuyenActivity::drawBiCanhInfo(const int x, const int top, const int width
   int y = top;
   const int small = renderer.getLineHeight(SMALL_FONT_ID);
   // Thể lực in a card: the line, then a full bar.
-  std::snprintf(line, sizeof(line), tr(STR_VQ_BC_INFO), static_cast<unsigned>(state_.theLuc),
-                static_cast<unsigned>(vanquyen::theLucMax(state_)), static_cast<unsigned>(vanquyen::stepCost(state_)));
+  const bool tower = view_ == BeastView::Tower;
+  std::snprintf(line, sizeof(line), tower ? tr(STR_VQ_TOWER_INFO) : tr(STR_VQ_BC_INFO),
+                static_cast<unsigned>(state_.theLuc), static_cast<unsigned>(vanquyen::theLucMax(state_)),
+                static_cast<unsigned>(tower ? vanquyen::TOWER_THE_LUC : vanquyen::stepCost(state_)));
   const auto lines = renderer.wrappedText(SMALL_FONT_ID, line, width - 20, 2, EpdFontFamily::BOLD);
   const int cardH = 8 + static_cast<int>(lines.size()) * small + 4 + 12 + 10;
   drawCard(renderer, x, y, width, cardH);
@@ -3731,6 +3911,7 @@ int VanQuyenActivity::drawBiCanhInfo(const int x, const int top, const int width
   }
   drawBar(renderer, x + 10, ly + 4, width - 20, 12, state_.theLuc, vanquyen::theLucMax(state_));
   y += cardH + 8;
+  if (tower) return y - top + drawTowerInfo(x, y, width);
   if (!vanquyen::inBiCanh(state_)) y += drawLines(SMALL_FONT_ID, x, y, width, tr(STR_VQ_BC_PICK), 2) + 2;
   if (state_.biCanhWins > 0) {
     std::snprintf(line, sizeof(line), tr(STR_VQ_BC_WINS), static_cast<unsigned>(state_.biCanhWins));

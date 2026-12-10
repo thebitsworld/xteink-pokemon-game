@@ -8,6 +8,7 @@
 #include "VanQuyenBiCanh.h"
 #include "VanQuyenFormation.h"
 #include "VanQuyenSect.h"
+#include "VanQuyenTower.h"
 
 namespace vanquyen {
 
@@ -222,6 +223,14 @@ int battleBeast(const State& state) {
   return -1;
 }
 
+void prepareBattle(const State& state, Battle& out) {
+  setJobs(state, out);
+  setCultivator(state, out);
+  setBeast(state, out);
+}
+
+void loadBattleMoves(const State& state, Battle& out) { loadMoves(state, out); }
+
 bool startEncounter(const State& state, const uint8_t slot, Battle& out) {
   if (slot >= ENCOUNTER_MAX || state.encounters[slot].species == 0 || !cultivatorCanFight(state)) return false;
   Battle b;
@@ -331,6 +340,7 @@ void playTurn(Battle& b, const State& state, uint8_t move, Command command) {
   if (command == Command::HopKich && !hopKichReady(b, move)) command = Command::TroCong;
   if (command == Command::ThuPhuc && !captureAllowed(state, b)) command = Command::TroCong;
   ++b.turn;
+  const auto trap = static_cast<TowerTrap>(b.towerTrap);
 
   const auto playerActs = [&]() {
     if (command == Command::ThuPhuc) {
@@ -341,13 +351,17 @@ void playTurn(Battle& b, const State& state, uint8_t move, Command command) {
     const Move& m = b.moves[move];
     uint32_t dealt = damage(b, m.power, b.cultivator, m.element, m.hasElement, b.enemy, &b.log.movePercent);
     if (b.hoaPower && m.hasElement && m.element == Element::Hoa) dealt = scale(dealt, BI_TICH_HOA_PERCENT);
+    const auto beastHit = [&]() {
+      const uint32_t d = damage(b, BEAST_POWER, b.beast, b.beast.element, true, b.enemy);
+      return trap == TowerTrap::HuyenBang ? std::max<uint32_t>(1, scale(d, HUYEN_BANG_BEAST_PERCENT)) : d;
+    };
     if (command == Command::HopKich) {
-      const uint32_t joint = dealt + damage(b, BEAST_POWER, b.beast, b.beast.element, true, b.enemy);
+      const uint32_t joint = dealt + beastHit();
       dealt = scale(joint, HOP_KICH_PERCENT);
       b.log.hopKich = true;
       b.hopKichWait = b.hopKichRest;
     } else if (command == Command::TroCong && beastAlive(b)) {
-      b.log.beastDamage = damage(b, BEAST_POWER, b.beast, b.beast.element, true, b.enemy);
+      b.log.beastDamage = beastHit();
       hit(b.enemy, b.log.beastDamage);
     }
     b.log.cultivatorDamage = dealt;
@@ -362,7 +376,8 @@ void playTurn(Battle& b, const State& state, uint8_t move, Command command) {
     const bool atBeast = guard || (beastAlive(b) && rand32(b) % 100U < ENEMY_HITS_BEAST_PERCENT);
     Fighter& target = atBeast ? b.beast : b.cultivator;
     uint32_t d = damage(b, power, b.enemy, b.enemy.element, b.enemy.hasElement, target);
-    if (guard) d = std::max<uint32_t>(1, b.guardQuarter ? d / 4 : d / 2);
+    // Hậu Thổ Trận: hộ thể takes the whole hit.
+    if (guard && trap != TowerTrap::HauTho) d = std::max<uint32_t>(1, b.guardQuarter ? d / 4 : d / 2);
     // Hộ Sơn Trận shields the cultivator.
     if (!atBeast && b.wardPercent > 0) d = std::max<uint32_t>(1, d - d * b.wardPercent / 100U);
     b.log.enemyDamage = d;
@@ -380,6 +395,17 @@ void playTurn(Battle& b, const State& state, uint8_t move, Command command) {
   } else {
     playerActs();
     if (b.outcome == Outcome::Ongoing) enemyActs();
+  }
+  // The trấn thủ's trận at the turn's end.
+  if (b.outcome == Outcome::Ongoing && trap == TowerTrap::TruongSinh && b.enemy.hp < b.enemy.stats.hp) {
+    const uint32_t heal = std::max<uint32_t>(1, scale(b.enemy.stats.hp, TRUONG_SINH_HEAL_PERCENT));
+    b.log.enemyHealed = std::min(heal, b.enemy.stats.hp - b.enemy.hp);
+    b.enemy.hp += b.log.enemyHealed;
+  }
+  if (b.outcome == Outcome::Ongoing && trap == TowerTrap::LietDiem) {
+    b.log.burn = std::max<uint32_t>(1, scale(b.cultivator.stats.hp, LIET_DIEM_BURN_PERCENT));
+    hit(b.cultivator, b.log.burn);
+    if (b.cultivator.hp == 0) b.outcome = Outcome::Lost;
   }
   if (b.hopKichWait > 0 && !b.log.hopKich) --b.hopKichWait;
 }
@@ -406,6 +432,19 @@ bool finishBattle(State& state, const Battle& b, BattleReward& reward) {
     Beast& beast = state.beasts[b.beastIndex];
     beast.wound = woundOf(b.beast);
     if (b.beast.hp == 0) beast.flags |= BEAST_FAINTED;
+  }
+  if (b.kind == BattleKind::Tower) {
+    if (b.outcome == Outcome::Won) {
+      if (state.battlesWon < 0xFFFFU) ++state.battlesWon;
+      noteQuest(state, QuestKind::Win);
+      reward.questItem = rollQuestItem(state, QuestItemKind::YeuCot, WIN_DROP_PERCENT);
+      if (b.hasBeast && b.beastIndex < state.beastCount) {
+        reward.beastExp = winExp(state.realm) * (towerWardenFloor(b.towerFloor) ? TOWER_EXP_WARDEN_TIMES : 1U);
+        reward.beastLevels = giveBeastExp(state.beasts[b.beastIndex], reward.beastExp);
+      }
+    }
+    towerAfterBattle(state, b, reward);
+    return true;
   }
   if (b.kind == BattleKind::Encounter || b.kind == BattleKind::BiCanh || b.kind == BattleKind::YeuVuong) {
     if (b.outcome == Outcome::Won && b.kind != BattleKind::YeuVuong) {

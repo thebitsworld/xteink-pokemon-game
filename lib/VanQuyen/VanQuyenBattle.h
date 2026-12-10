@@ -66,8 +66,9 @@ void moveName(const Move& move, char* out, size_t outSize);
 
 // Encounter: a yêu thú that came while reading; BiCanh: one on a bí cảnh
 // tile; YeuVuong: the bí cảnh's lord; Tribulation: the thiên kiếp boss;
-// TamMa: the tâm ma kiếp ahead of it (tamMaDue).
-enum class BattleKind : uint8_t { Encounter, Tribulation, BiCanh, YeuVuong, TamMa };
+// TamMa: the tâm ma kiếp ahead of it (tamMaDue); Tower: a floor of Trấn Yêu
+// Tháp (VanQuyenTower.h).
+enum class BattleKind : uint8_t { Encounter, Tribulation, BiCanh, YeuVuong, TamMa, Tower };
 enum class Command : uint8_t { HoThe, TroCong, HopKich, ThuPhuc };
 enum class Outcome : uint8_t { Ongoing, Won, Lost, Captured, Fled };
 
@@ -90,6 +91,8 @@ struct TurnLog {
   bool hopKich = false;
   bool captureTried = false;
   bool beastFainted = false;
+  uint32_t enemyHealed = 0;  // Trường Sinh Trận
+  uint32_t burn = 0;         // Liệt Diễm Trận: the cultivator's HP lost at the turn's end
 };
 
 struct Battle {
@@ -101,6 +104,8 @@ struct Battle {
   uint8_t captureBonus = 0;   // percent more thu phục (Tuyết Hồ)
   bool guardQuarter = false;  // hộ thể takes a quarter (Ngân Giáp Tê)
   uint8_t wardPercent = 0;    // less damage to the cultivator (Hộ Sơn Trận)
+  uint8_t towerFloor = 0;     // Tower: the floor fought
+  uint8_t towerTrap = 0;      // Tower: the trấn thủ's TowerTrap (0 = none)
   Fighter cultivator;
   Fighter beast;
   Fighter enemy;
@@ -126,6 +131,10 @@ bool startEncounter(const State& state, uint8_t slot, Battle& out);
 // The thiên kiếp boss, once the trial is passed (canBreakthrough); the tâm ma
 // first when tamMaDue.
 bool startTribulation(const State& state, Battle& out);
+// For fights set up elsewhere (the tower): the beast's jobs, the formations,
+// the cultivator and the beast; then, once the enemy is set, the moves.
+void prepareBattle(const State& state, Battle& out);
+void loadBattleMoves(const State& state, Battle& out);
 
 bool beastAlive(const Battle& battle);
 bool hopKichReady(const Battle& battle, uint8_t move);
@@ -151,6 +160,7 @@ struct BattleReward {
   bool biCanhDone = false;    // the yêu vương fell: the map is done
   bool tamMaWon = false;      // the tâm ma is beaten: the lôi kiếp is next
   uint8_t questItem = 0;      // 1 + quest item dropped (a yêu cốt from a won fight)
+  uint8_t towerFloor = 0;     // Trấn Yêu Tháp: the floor just cleared
 };
 // Writes a finished fight into the state: wounds, the yêu thú leaves the
 // queue, rewards, the contract, the breakthrough or the trial's lost day.

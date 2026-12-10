@@ -853,6 +853,7 @@ void InkHomeActivity::vanQuyenNotice(char* out, const size_t size) const {
     add(part);
   }
   // Last: the least news, the first cut when the card is short.
+  if (a.tower) add(tr(STR_VQ_CARD_TOWER));
   if (a.eggWaits) add(tr(STR_VQ_CARD_EGG_WAITS));
 #else
   (void)size;

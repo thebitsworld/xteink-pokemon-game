@@ -4,6 +4,7 @@
 
 #include "VanQuyenField.h"
 #include "VanQuyenFormation.h"
+#include "VanQuyenTower.h"
 #include "VanQuyenSect.h"
 
 #include <algorithm>
@@ -803,6 +804,7 @@ Attention attention(const State& state) {
   for (uint8_t plot = 0; plot < FIELD_PLOTS; ++plot) {
     out.field = out.field || plotRipe(state, plot) || plotWilted(state, plot) || plotAtRisk(state, plot);
   }
+  out.tower = towerBlock(state) == TowerBlock::None;
   return out;
 }
 
@@ -1545,6 +1547,8 @@ void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]) {
   for (const uint8_t m : state.fieldGuard) *p++ = m;
   // Version 15.
   for (const uint8_t level : state.formations) *p++ = level;
+  // Version 16.
+  *p++ = state.towerBest;
   const uint32_t crc = crc32(0, out, static_cast<size_t>(p - out));
   put32(p, crc);
 }
@@ -1583,6 +1587,8 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
     total = SAVE_V13_BYTES;
   } else if (version == 14 && payload == SAVE_PAYLOAD_V14_BYTES) {
     total = SAVE_V14_BYTES;
+  } else if (version == 15 && payload == SAVE_PAYLOAD_V15_BYTES) {
+    total = SAVE_V15_BYTES;
   } else if (version == SAVE_VERSION && payload == SAVE_PAYLOAD_BYTES) {
     total = SAVE_BYTES;
   } else {
@@ -1749,6 +1755,10 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
       level = *p++;
       if (level > 3) return false;  // FORMATION_LEVELS
     }
+  }
+  if (version >= 16) {
+    s.towerBest = *p++;
+    if (s.towerBest > 99) return false;  // TOWER_FLOORS
   }
   if (s.realm > LAST_REALM || s.finishedNext >= FINISHED_RING || s.congPhapNext >= CONG_PHAP_SLOTS || s.bua > MAX_BUA ||
       s.thienLinhCan > ELEMENT_COUNT || s.beastCount > BEAST_MAX || s.hoPhap > s.beastCount) {

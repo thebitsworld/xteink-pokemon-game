@@ -2,8 +2,9 @@
 // game's own rules (lib/VanQuyen) and the lunar calendar (lib/Desk).
 // Build: the VanQuyenPace target of test/; run: build/vanquyen_game/VanQuyenPace
 // "--battle": the boss and yêu vương odds; "--economy": linh thạch by source and
-// realm (docs/development/vanquyen-tong-mon.md). Any other argument calibrates the
-// realm thresholds instead.
+// realm (docs/development/vanquyen-tong-mon.md); "--tower": Trấn Yêu Tháp floors
+// by days at Phi Thăng (docs/development/vanquyen-tran-yeu-thap.md). Any other
+// argument calibrates the realm thresholds instead.
 // Table and decisions: docs/development/vanquyen-plan.md ("Balance").
 
 #include <Lunar.h>
@@ -13,6 +14,7 @@
 #include <VanQuyenFormation.h>
 #include <VanQuyenGame.h>
 #include <VanQuyenSect.h>
+#include <VanQuyenTower.h>
 
 #include <cstdio>
 #include <cstdlib>
@@ -456,6 +458,81 @@ void battleRun(const Profile& p) {
               won, lost, fled, captured, s.linhThach, s.beastCount);
 }
 
+// --- Trấn Yêu Tháp: "--tower" ---
+
+// Before a climb the player sends the strongest beast able to fight as hộ pháp.
+void strongestHoPhap(State& s) {
+  int best = -1;
+  for (uint8_t i = 0; i < s.beastCount; ++i) {
+    if (!beastCanFight(s.beasts[i])) continue;
+    if (best < 0 || beastStatPercent(s.beasts[i]) > beastStatPercent(s.beasts[best])) best = i;
+  }
+  if (best < 0 || s.hoPhap == best + 1) return;
+  if ((s.beasts[best].flags & BEAST_CONTRACTED) == 0 && !contractBeast(s, static_cast<uint8_t>(best))) {
+    for (uint8_t j = 0; j < s.beastCount; ++j) {
+      if (j != best && (s.beasts[j].flags & BEAST_CONTRACTED) != 0 && sendToVien(s, j)) break;
+    }
+    if (!contractBeast(s, static_cast<uint8_t>(best))) return;
+  }
+  setHoPhap(s, static_cast<uint8_t>(best));
+}
+
+// Reads to Phi Thăng (`rebirths` lives first, chuyển thế at once), then on:
+// yêu thú fought while healthy, the tower climbed while healthy and thể lực
+// allows. Prints the record after some days at Phi Thăng.
+void towerRun(const Profile& p, const uint8_t rebirths) {
+  constexpr uint32_t MARKS[] = {7, 30, 60, 90, 180, 365};
+  State s{};
+  Reader reader;
+  uint32_t atTop = 0, climbs = 0, wins = 0;
+  size_t mark = 0;
+  std::printf("  %-12s life %u", p.name, rebirths + 1U);
+  for (uint32_t i = 0; i < MAX_DAYS && mark < sizeof(MARKS) / sizeof(MARKS[0]); ++i) {
+    const uint32_t day = START_DAY + i;
+    if (!(p.skipSunday && day % 7 == 3)) reader.readDay(s, day, p.minutesPerDay, p.bookMinutes);
+    if (useItems) tendFormations(s, false);
+    while (encounterCount(s) > 0 && s.wound <= 30) {
+      Battle b;
+      if (!startEncounter(s, 0, b)) break;
+      uint16_t turns;
+      autoBattle(b, s, turns);
+      BattleReward r;
+      finishBattle(s, b, r);
+    }
+    while (canBreakthrough(s)) {
+      if (s.wound > 20) break;
+      Battle b;
+      if (!startTribulation(s, b)) break;
+      uint16_t turns;
+      const Outcome o = autoBattle(b, s, turns);
+      BattleReward r;
+      finishBattle(s, b, r);
+      if (o != Outcome::Won) break;
+    }
+    if (s.realm < LAST_REALM) continue;
+    if (s.lives < rebirths) {
+      chuyenThe(s);
+      continue;
+    }
+    ++atTop;
+    while (towerBlock(s) == TowerBlock::None && s.wound <= 30) {
+      strongestHoPhap(s);
+      Battle b;
+      if (!startTowerFloor(s, b)) break;
+      uint16_t turns;
+      ++climbs;
+      wins += autoBattle(b, s, turns) == Outcome::Won;
+      BattleReward r;
+      finishBattle(s, b, r);
+    }
+    while (mark < sizeof(MARKS) / sizeof(MARKS[0]) && atTop >= MARKS[mark]) {
+      std::printf(" | %3u", s.towerBest);
+      ++mark;
+    }
+  }
+  std::printf(" | %u climbs, %u%% won\n", climbs, climbs ? wins * 100U / climbs : 0U);
+}
+
 // --- Economy (Tông môn proposal): "--economy" ---
 // Linh thạch in and out over one life: the yêu thú fought, every cơ duyên
 // opened, the bí cảnh walked to the end (nearest fog tile first, the yêu vương
@@ -700,6 +777,15 @@ int main(int argc, char** argv) {
       economyRun({"30 min/day", 30, AVERAGE_BOOK_MINUTES, false}, donor);
       economyRun({"60 min/day", 60, AVERAGE_BOOK_MINUTES, false}, donor);
       economyRun({"120 min/day", 120, AVERAGE_BOOK_MINUTES, false}, donor);
+    }
+    return 0;
+  }
+  if (argc > 1 && std::string(argv[1]) == "--tower") {
+    std::printf("Trấn Yêu Tháp record after days at Phi Thăng: 7 | 30 | 60 | 90 | 180 | 365\n");
+    for (const uint8_t rebirths : {0, 2}) {
+      towerRun({"30 min/day", 30, AVERAGE_BOOK_MINUTES, false}, rebirths);
+      towerRun({"60 min/day", 60, AVERAGE_BOOK_MINUTES, false}, rebirths);
+      towerRun({"120 min/day", 120, AVERAGE_BOOK_MINUTES, false}, rebirths);
     }
     return 0;
   }

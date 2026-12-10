@@ -4,6 +4,7 @@
 #include <VanQuyenFormation.h>
 #include <VanQuyenGame.h>
 #include <VanQuyenSect.h>
+#include <VanQuyenTower.h>
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -2728,6 +2729,196 @@ TEST(VanQuyenFormation, SaveV15KeepsThemAndV14StillLoads) {
   ASSERT_TRUE(decodeState(v14, sizeof(v14), old));
   EXPECT_EQ(old.formations[0], 0);
   s.formations[1] = 4;  // no such level
+  encodeState(s, bytes);
+  EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
+}
+
+// --- Trấn Yêu Tháp ---
+
+namespace {
+
+// At Phi Thăng with a Kim beast (hộ pháp) and full thể lực, `best` floors cleared.
+State climber(const uint8_t best = 0) {
+  State s = withBeast(static_cast<uint8_t>(Element::Kim), Grade::Pham);
+  s.realm = LAST_REALM;
+  s.theLuc = THE_LUC_MAX;
+  s.towerBest = best;
+  return s;
+}
+
+}  // namespace
+
+TEST(VanQuyenTower, FloorsGetHarderAndWardensTakeTheElementsInTurn) {
+  const TowerFloor first = towerFloor(1);
+  EXPECT_EQ(first.permille, TOWER_BASE_PERMILLE);
+  EXPECT_EQ(first.element, Element::Kim);
+  EXPECT_FALSE(first.warden);
+  EXPECT_EQ(first.trap, TowerTrap::None);
+  EXPECT_EQ(towerFloor(2).element, Element::Moc);
+  EXPECT_EQ(towerFloor(2).permille, TOWER_BASE_PERMILLE + TOWER_STEP_PERMILLE);
+  EXPECT_EQ(speciesElement(towerFloor(7).species), towerFloor(7).element);
+  const TowerTrap traps[] = {TowerTrap::KimCuong, TowerTrap::TruongSinh, TowerTrap::HuyenBang, TowerTrap::LietDiem,
+                             TowerTrap::HauTho};
+  for (uint8_t k = 1; k <= 9; ++k) {
+    const TowerFloor w = towerFloor(static_cast<uint8_t>(10 * k));
+    EXPECT_TRUE(w.warden);
+    EXPECT_EQ(w.trap, traps[(k - 1) % 5]) << int(k);
+    EXPECT_EQ(static_cast<uint8_t>(w.element), (k - 1) % 5);
+  }
+  const TowerFloor last = towerFloor(TOWER_FLOORS);
+  EXPECT_TRUE(last.warden);
+  EXPECT_EQ(last.trap, TowerTrap::HauTho);
+  EXPECT_EQ(last.permille, (TOWER_BASE_PERMILLE + TOWER_STEP_PERMILLE * 98U) * TOWER_WARDEN_PERCENT / 100U);
+  EXPECT_EQ(last.grade, Grade::Than);
+  EXPECT_EQ(towerFloor(20).grade, Grade::Pham);
+  EXPECT_EQ(towerFloor(21).grade, Grade::Linh);
+  EXPECT_TRUE(towerFloor(30).phapBao);
+  EXPECT_TRUE(towerFloor(90).phapBao);
+  EXPECT_FALSE(towerFloor(99).phapBao);
+  EXPECT_EQ(towerLinhThach(1), TOWER_LINH_THACH);
+  EXPECT_EQ(towerLinhThach(10), TOWER_LINH_THACH + TOWER_WARDEN_LINH_THACH);
+}
+
+TEST(VanQuyenTower, OpenOnlyAtPhiThangAndOnlyTheNextFloor) {
+  State s = climber();
+  EXPECT_EQ(towerBlock(s), TowerBlock::None);
+  EXPECT_EQ(towerNextFloor(s), 1);
+  s.theLuc = TOWER_THE_LUC - 1;
+  EXPECT_EQ(towerBlock(s), TowerBlock::NoTheLuc);
+  s.theLuc = THE_LUC_MAX;
+  s.wound = 100;
+  EXPECT_EQ(towerBlock(s), TowerBlock::Wounded);
+  s.wound = 0;
+  s.towerBest = TOWER_FLOORS;
+  EXPECT_EQ(towerNextFloor(s), 0);
+  EXPECT_EQ(towerBlock(s), TowerBlock::Done);
+  Battle b;
+  EXPECT_FALSE(startTowerFloor(s, b));
+  // A chuyển thế keeps the record and closes the tower until the next Phi Thăng.
+  s.towerBest = 42;
+  ASSERT_TRUE(canChuyenThe(s));
+  ASSERT_TRUE(chuyenThe(s));
+  EXPECT_EQ(s.towerBest, 42);
+  EXPECT_EQ(towerBlock(s), TowerBlock::Closed);
+  EXPECT_FALSE(startTowerFloor(s, b));
+}
+
+TEST(VanQuyenTower, AClimbCostsTheLucAndAWinClearsTheFloor) {
+  State s = climber();
+  Battle b;
+  ASSERT_TRUE(startTowerFloor(s, b));
+  EXPECT_EQ(b.kind, BattleKind::Tower);
+  EXPECT_EQ(b.towerFloor, 1);
+  const Stats phi = realmStats(LAST_REALM, 0);
+  EXPECT_EQ(b.enemy.stats.hp, phi.hp * TOWER_BASE_PERMILLE / 1000U);
+  EXPECT_EQ(b.enemy.element, Element::Kim);
+  // No thu phục in the tower, even at low HP.
+  b.enemy.hp = 1;
+  EXPECT_FALSE(captureAllowed(s, b));
+  // Lost: the thể lực and the wounds, not the floor.
+  Battle lost = b;
+  lost.outcome = Outcome::Lost;
+  BattleReward reward;
+  State l = s;
+  ASSERT_TRUE(finishBattle(l, lost, reward));
+  EXPECT_EQ(l.theLuc, THE_LUC_MAX - TOWER_THE_LUC);
+  EXPECT_EQ(l.towerBest, 0);
+  EXPECT_EQ(reward.towerFloor, 0);
+  // Won: the record, linh thạch, the beast's exp.
+  b.outcome = Outcome::Won;
+  const uint32_t held = s.linhThach;
+  ASSERT_TRUE(finishBattle(s, b, reward));
+  EXPECT_EQ(s.towerBest, 1);
+  EXPECT_EQ(reward.towerFloor, 1);
+  EXPECT_EQ(s.theLuc, THE_LUC_MAX - TOWER_THE_LUC);
+  EXPECT_EQ(reward.linhThach, TOWER_LINH_THACH);
+  EXPECT_EQ(s.linhThach, held + TOWER_LINH_THACH);
+  EXPECT_EQ(reward.beastExp, winExp(LAST_REALM));
+  EXPECT_EQ(towerNextFloor(s), 2);
+  // The same battle again (an old floor) gives nothing.
+  ASSERT_TRUE(finishBattle(s, b, reward));
+  EXPECT_EQ(s.towerBest, 1);
+  EXPECT_EQ(reward.towerFloor, 0);
+  EXPECT_EQ(reward.linhThach, 0U);
+}
+
+TEST(VanQuyenTower, WardenFloorsGiveYeuDanAndEveryThirtiethAPhapBao) {
+  State s = climber(29);
+  Battle b;
+  ASSERT_TRUE(startTowerFloor(s, b));
+  EXPECT_EQ(b.towerTrap, static_cast<uint8_t>(TowerTrap::HuyenBang));
+  EXPECT_EQ(b.enemy.element, Element::Thuy);
+  b.outcome = Outcome::Won;
+  BattleReward reward;
+  ASSERT_TRUE(finishBattle(s, b, reward));
+  EXPECT_EQ(s.towerBest, 30);
+  EXPECT_EQ(reward.yeuDan, TOWER_WARDEN_YEU_DAN);
+  EXPECT_EQ(reward.linhThach, TOWER_LINH_THACH + TOWER_WARDEN_LINH_THACH);
+  EXPECT_EQ(reward.beastExp, winExp(LAST_REALM) * TOWER_EXP_WARDEN_TIMES);
+  ASSERT_NE(reward.phapBao, 0);
+  EXPECT_EQ(phapBaoGrade(static_cast<uint8_t>(reward.phapBao - 1)), TOWER_PHAP_BAO_GRADE);
+  EXPECT_EQ(s.phapBao[reward.phapBao - 1], 1);
+}
+
+TEST(VanQuyenTower, TheWardensTrapsChangeTheFight) {
+  // Kim Cương: Thủ +30%.
+  State s = climber(9);
+  Battle b;
+  ASSERT_TRUE(startTowerFloor(s, b));
+  const TowerFloor ten = towerFloor(10);
+  EXPECT_EQ(b.enemy.stats.thu, realmStats(LAST_REALM, 0).thu * ten.permille / 1000U * KIM_CUONG_THU_PERCENT / 100U);
+  // Trường Sinh: the trấn thủ heals at the turn's end.
+  s = climber(19);
+  ASSERT_TRUE(startTowerFloor(s, b));
+  b.enemy.stats.hp = b.enemy.hp = 1000000;
+  b.enemy.hp -= 100000;
+  playTurn(b, s, 0, Command::TroCong);
+  EXPECT_GT(b.log.enemyHealed, 0U);
+  // Huyền Băng: the beast's trợ công hits 40% softer than on a plain floor of the same enemy.
+  s = climber(29);
+  ASSERT_TRUE(startTowerFloor(s, b));
+  b.enemy.stats.hp = b.enemy.hp = 1000000;
+  b.beast.stats.hp = b.beast.hp = 1000000;
+  Battle plain = b;
+  plain.towerTrap = 0;
+  playTurn(b, s, 0, Command::TroCong);
+  playTurn(plain, s, 0, Command::TroCong);
+  ASSERT_GT(plain.log.beastDamage, 0U);
+  EXPECT_EQ(b.log.beastDamage, std::max<uint32_t>(1, plain.log.beastDamage * HUYEN_BANG_BEAST_PERCENT / 100U));
+  // Liệt Diễm: the cultivator burns each turn.
+  s = climber(39);
+  ASSERT_TRUE(startTowerFloor(s, b));
+  b.enemy.stats.hp = b.enemy.hp = 1000000;
+  playTurn(b, s, 0, Command::TroCong);
+  EXPECT_EQ(b.log.burn, std::max<uint32_t>(1, b.cultivator.stats.hp * LIET_DIEM_BURN_PERCENT / 100U));
+  // Hậu Thổ: hộ thể takes the whole hit.
+  s = climber(49);
+  ASSERT_TRUE(startTowerFloor(s, b));
+  b.enemy.stats.hp = b.enemy.hp = 1000000;
+  b.beast.stats.hp = b.beast.hp = 1000000;
+  plain = b;
+  plain.towerTrap = 0;
+  playTurn(b, s, 0, Command::HoThe);
+  playTurn(plain, s, 0, Command::HoThe);
+  ASSERT_TRUE(b.log.blocked);
+  EXPECT_GT(b.log.enemyDamage, plain.log.enemyDamage);
+}
+
+TEST(VanQuyenTower, SaveV16KeepsTheRecordAndV15StillLoads) {
+  State s{};
+  s.towerBest = 57;
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.towerBest, 57);
+  uint8_t v15[SAVE_V15_BYTES];
+  std::memcpy(v15, bytes, SAVE_V15_BYTES - 4);
+  rewriteVersion(v15, SAVE_V15_BYTES, 15, SAVE_PAYLOAD_V15_BYTES);
+  State old{};
+  ASSERT_TRUE(decodeState(v15, sizeof(v15), old));
+  EXPECT_EQ(old.towerBest, 0);
+  s.towerBest = TOWER_FLOORS + 1;
   encodeState(s, bytes);
   EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
 }

@@ -94,8 +94,9 @@ class VanQuyenActivity final : public Activity {
     FieldPlot,      // one plot: sow, harvest or uproot
     FormationMain,  // Trận pháp (a tile on Động phủ): the three formations
     FormationOne,   // one formation: its levels, set up or upgrade
+    Tower,          // Trấn Yêu Tháp (a row on Bí cảnh): the record, the next floor, the climb
   };
-  enum class RowKind : uint8_t { Info, Incubator, Bag, Beast, EggGrade, Action, Open, Explore };
+  enum class RowKind : uint8_t { Info, Incubator, Bag, Beast, EggGrade, Action, Open, Explore, Climb };
   struct Row {
     std::string title;
     std::string subtitle;
@@ -205,6 +206,11 @@ class VanQuyenActivity final : public Activity {
   void mapStep(vanquyen::Direction direction);
   void mapLog(const std::string& line);
   void renderMap();
+  // Trấn Yêu Tháp: its row on Bí cảnh, its page (the climb) and the card over it.
+  void addTowerRow();
+  void buildTowerRows();
+  int drawTowerInfo(int x, int y, int width);
+  void startTowerBattle();
 
   // Tông môn: its rows (joining, the quests, nộp thêm) and the card over them.
   void buildSectRows();

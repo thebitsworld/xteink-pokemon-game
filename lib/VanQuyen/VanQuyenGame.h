@@ -395,6 +395,8 @@ struct State {
   uint8_t fieldGuard[ELEMENT_COUNT] = {};  // minutes read that day by book element, up to FIELD_GUARD_MINUTES
   // Save v15: trận pháp, the levels bought (they stay through chuyển thế).
   uint8_t formations[FORMATION_COUNT] = {};
+  // Save v16: Trấn Yêu Tháp, the highest floor cleared (it stays through chuyển thế).
+  uint8_t towerBest = 0;
   // Not saved: today's tiết khí and lễ, from the calendar (set by the caller).
   DayContext today{};
 };
@@ -564,6 +566,7 @@ struct Attention {
   bool coDuyen = false;    // a cơ duyên waits to be opened
   bool sectNews = false;   // tông môn: a new board, a quest done or a new rank not seen yet
   bool field = false;      // linh điền: a plant ripe or wilted, or one at risk from today's weather
+  bool tower = false;      // Trấn Yêu Tháp: a floor to climb and the thể lực for it (no badge: never urgent)
   bool any() const {
     return hatched > 0 || newEggs > 0 || eggWaits || newPhapBao > 0 || encounters > 0 || coDuyen || sectNews ||
            field;
@@ -706,7 +709,7 @@ Element elementForHash(uint32_t hash);
 // the minutes read in each công pháp's book, 4 chuyển thế, 5 spirit beasts,
 // 6 the new eggs for Hôm nay, 7 đan dược and pháp bảo, 8 combat, 9 bí cảnh,
 // 10 the lò đan, 11 đạo tâm and đốn ngộ, 12 tông môn, 13 Tàng Kinh Các, 14 linh điền.
-constexpr uint16_t SAVE_VERSION = 15;
+constexpr uint16_t SAVE_VERSION = 16;
 constexpr size_t SAVE_PAYLOAD_V1_BYTES = 4 + 4 + 4 * ELEMENT_COUNT + 4 * FINISHED_RING + 4 + 2 + 2 + 1 + 1;
 constexpr size_t SAVE_PAYLOAD_V2_BYTES = SAVE_PAYLOAD_V1_BYTES + 4 * 4 + 2 + 4 * 1 + 5 * CONG_PHAP_SLOTS;
 constexpr size_t SAVE_PAYLOAD_V3_BYTES = SAVE_PAYLOAD_V2_BYTES + 2 * CONG_PHAP_SLOTS;
@@ -728,7 +731,8 @@ constexpr size_t SAVE_PAYLOAD_V13_BYTES = SAVE_PAYLOAD_V12_BYTES + 2;
 constexpr size_t FIELD_PLOT_BYTES = 9;
 constexpr size_t SAVE_PAYLOAD_V14_BYTES =
     SAVE_PAYLOAD_V13_BYTES + FIELD_PLOT_BYTES * FIELD_PLOTS + 4 + 1 + ELEMENT_COUNT;
-constexpr size_t SAVE_PAYLOAD_BYTES = SAVE_PAYLOAD_V14_BYTES + FORMATION_COUNT;
+constexpr size_t SAVE_PAYLOAD_V15_BYTES = SAVE_PAYLOAD_V14_BYTES + FORMATION_COUNT;
+constexpr size_t SAVE_PAYLOAD_BYTES = SAVE_PAYLOAD_V15_BYTES + 1;
 constexpr size_t SAVE_V1_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V1_BYTES + 4;
 constexpr size_t SAVE_V2_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V2_BYTES + 4;
 constexpr size_t SAVE_V3_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V3_BYTES + 4;
@@ -743,6 +747,7 @@ constexpr size_t SAVE_V11_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V11_BYTES + 4;
 constexpr size_t SAVE_V12_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V12_BYTES + 4;
 constexpr size_t SAVE_V13_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V13_BYTES + 4;
 constexpr size_t SAVE_V14_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V14_BYTES + 4;
+constexpr size_t SAVE_V15_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V15_BYTES + 4;
 constexpr size_t SAVE_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_BYTES + 4;
 void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]);
 bool decodeState(const uint8_t* data, size_t size, State& out);
