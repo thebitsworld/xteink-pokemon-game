@@ -311,10 +311,14 @@ ICONS = (tuple(f"thao-duoc-{e}" for e in ELEMENTS) + tuple(f"dan-{p}" for p in P
          # Tàng Kinh Các (art todo, 6): one book per element, the element's icon while missing.
          tuple(f"bi-tich-{e}" for e in ELEMENTS) +
          # Trận pháp (art todo, 11): one array per formation, none while missing.
-         ("tran-tu-linh", "tran-ho-son", "tran-thanh-tam"))
+         ("tran-tu-linh", "tran-ho-son", "tran-thanh-tam") +
+         # The three lò đan (art todo, 2) and the yêu vương heads for the Bí cảnh rows (art todo, 3).
+         ("lo-dan-tho-thiet", "lo-dan-thanh-dong", "lo-dan-tu-kim") +
+         tuple(f"yeuvuong-{slug}-dau" for slug in YEU_VUONG))
 ICONS_SMALL = ("lenh-ho-the", "lenh-tro-cong", "lenh-hop-kich", "lenh-thu-phuc") + tuple(f"he-{e}" for e in ELEMENTS)
-# Over a list (lò đan, Phường thị, the Tông môn page, the Tàng Kinh Các, the trận pháp) or a fight (the lôi kiếp).
-SCENES = ("lo-dan", "phuong-thi", "loi-kiep", "tong-mon", "tang-kinh-cac", "tran-phap")
+# Over a list (lò đan, Phường thị, the Tông môn page, the Tàng Kinh Các, the trận pháp) or a fight (lôi kiếp,
+# tâm ma).
+SCENES = ("lo-dan", "phuong-thi", "loi-kiep", "tong-mon", "tang-kinh-cac", "tran-phap", "tam-ma")
 
 
 def shrink(rows2, size, top=3):

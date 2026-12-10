@@ -133,6 +133,19 @@ bool artPath(const GfxRenderer& renderer, const char* name, char* out, const siz
   return Storage.exists(out);
 }
 
+// `own` when the art pack has it, else `fallback` (an icon drawn later than the pack the reader has).
+std::string iconOr(const GfxRenderer& renderer, const std::string& own, std::string fallback) {
+  char path[80];
+  return artPath(renderer, own.c_str(), path, sizeof(path)) ? own : std::move(fallback);
+}
+
+// The lò đan's icon: its own picture, or the shared lò when the art pack predates it.
+std::string loDanIcon(const GfxRenderer& renderer, const uint8_t lo) {
+  static constexpr const char* SLUGS[] = {"tho-thiet", "thanh-dong", "tu-kim"};
+  static_assert(sizeof(SLUGS) / sizeof(SLUGS[0]) == vanquyen::LO_DAN_COUNT, "one slug per lò đan");
+  return iconOr(renderer, std::string("lo-dan-") + SLUGS[lo % vanquyen::LO_DAN_COUNT] + "-icon", "lo-dan-icon");
+}
+
 // A background (dong-phu, thien-kiep, dot-pha): in landscape its "-ngang" file.
 bool backgroundPath(const GfxRenderer& renderer, const char* name, char* out, const size_t size) {
   char full[32];
@@ -2542,7 +2555,7 @@ void VanQuyenActivity::buildItemRows() {
         const bool loOk = vanquyen::canBuyLoDan(state_, lo);
         add(title, buffer, loOk ? RowKind::Action : RowKind::Info, lo, vanquyen::BeastAction::BuyLoDan);
         rows_.back().dim = !loOk;
-        rows_.back().icon = "lo-dan-icon";
+        rows_.back().icon = loDanIcon(renderer, lo);
       }
       // Tông môn: the quest items, each grade from the rank that may buy it.
       for (uint8_t item = 0; vanquyen::inSect(state_) && item < vanquyen::QUEST_ITEM_COUNT; ++item) {
@@ -3407,6 +3420,8 @@ void VanQuyenActivity::renderBattle() {
     enemyArt = artPath(renderer, name, art, sizeof(art));
   } else if (battle_.kind == vanquyen::BattleKind::Tribulation) {
     enemyArt = artPath(renderer, "loi-kiep-nho1b", art, sizeof(art));
+  } else if (battle_.kind == vanquyen::BattleKind::TamMa) {
+    enemyArt = artPath(renderer, "tam-ma-nho1b", art, sizeof(art));
   }
   // The enemy's card: its line (grade and element, or the trial), its HP and bar. In portrait the art stands
   // right of the card; in landscape over it.
@@ -3693,7 +3708,9 @@ void VanQuyenActivity::buildBiCanhRows() {
     const auto e = static_cast<vanquyen::Element>(i);
     std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_BC_MAP_SUB), vqtext::elementName(e), vqtext::yeuVuongName(e));
     add(vqtext::biCanhName(e), subtitle, RowKind::Action, i, vanquyen::BeastAction::EnterBiCanh);
-    rows_.back().icon = elementIcon(e, false);
+    // The yêu vương's head, drawn for this size; the element's icon with an older art pack.
+    rows_.back().icon =
+        iconOr(renderer, std::string("yeuvuong-") + vanquyen::yeuVuongSlug(e) + "-dau-icon", elementIcon(e, false));
   }
 }
 
@@ -3820,9 +3837,8 @@ void VanQuyenActivity::buildSectRows() {
           vanquyen::BeastAction::LearnBiTich);
       rows_.back().dim = learned && !active;
       // The bí tịch's own icon when the art pack has it, else its element's.
-      char path[80];
-      const std::string own = std::string("bi-tich-") + elementSlug(element) + "-icon";
-      rows_.back().icon = artPath(renderer, own.c_str(), path, sizeof(path)) ? own : elementIcon(element, false);
+      rows_.back().icon =
+          iconOr(renderer, std::string("bi-tich-") + elementSlug(element) + "-icon", elementIcon(element, false));
     }
     return;
   }
