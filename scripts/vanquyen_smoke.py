@@ -69,7 +69,10 @@ GAME_ERROR = re.compile(r"\[ERR\] \[(VanQuyen|VQART|VQ[A-Z]*)\]")
 
 def build(env: str) -> None:
     print(f"building {env} ...", flush=True)
-    subprocess.run(["pio", "run", "-e", env], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+    proc = subprocess.run(["pio", "run", "-e", env], cwd=ROOT, capture_output=True, text=True, errors="replace")
+    if proc.returncode != 0:
+        print(proc.stdout[-4000:] + proc.stderr[-4000:])
+        raise SystemExit(f"{env} did not build")
 
 
 def dark_share(path: Path) -> float | None:
