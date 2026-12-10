@@ -120,11 +120,12 @@ pháp*) covers it.
 When the trial is passed, the breakthrough is a fight against the **Heavenly Thunder**. It
 is strong: you cannot win it alone, so bring a spirit beast that can fight. If you lose or
 flee, nothing is taken away, but the trial asks for one more day before you can try again.
-Read to heal your wounds in the meantime.
+Read to heal your wounds in the meantime. At every breakthrough a player just ready wins about
+half the first tries; a stronger beast and better treasures make it easier.
 
 Before Nascent Soul, Body Integration and Ascension, a **heart demon** (*tâm ma*) comes first.
-It has your own strength, made weaker by your **Dao heart** (*đạo tâm*): at 100 it has 80% of
-your stats, at 0 it has 130%. Beat it and your Dao heart rises by 10; then the Heavenly Thunder
+It is your shadow: it has your own strength, strikes with your best move, and is made weaker by your
+**Dao heart** (*đạo tâm*): at 100 it has 110% of your stats, at 0 it has 125%. Beat it and your Dao heart rises by 10; then the Heavenly Thunder
 comes. Lose and your Dao heart falls by 10, but your trial days stay: heal and try again.
 
 ## Training, your reading rhythm

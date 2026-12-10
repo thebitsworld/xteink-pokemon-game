@@ -32,8 +32,8 @@ Sơn Trận che cả linh điền. Phần dưới là luật, con số, màn hì
   yêu vương, tâm ma kiếp), cộng nhân với Huyền Vũ. Linh thú không được che (đã có hộ thể). Từ cấp 2,
   ngày xấu không làm héo cây ở ô nào (`plotGuarded()` trả về đúng cho mọi ô): Huyền Quy và đọc sách
   cùng hệ vẫn giữ cây như cũ khi chưa có trận.
-- **Thanh Tâm Trận** hạ sức mạnh của tâm ma (hôm nay 130% chỉ số của người tu luyện) xuống 125 / 120 /
-  115%. Từ cấp 2, ngày bỏ lỡ chỉ trừ một nửa đạo tâm. Đây là trận thứ ba đề xuất thêm (câu 1): nó cho
+- **Thanh Tâm Trận** hạ sức mạnh của tâm ma (125% chỉ số của người tu luyện ở đạo tâm 0, 110% ở đạo tâm
+  100, từ PLAN 141) thêm 5 / 10 / 15 điểm. Từ cấp 2, ngày bỏ lỡ chỉ trừ một nửa đạo tâm. Đây là trận thứ ba đề xuất thêm (câu 1): nó cho
   người ít đọc một chỗ tiêu linh thạch có ích mà không thêm linh khí.
 
 ## 3. Giá và mốc mở

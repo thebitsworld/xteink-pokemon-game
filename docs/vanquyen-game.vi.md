@@ -110,10 +110,12 @@ lại từ đầu, trừ khi có **bùa hộ pháp** đỡ cho ngày đó.
 Qua thử thách rồi, đột phá là một trận đấu với **Lôi kiếp**. Lôi kiếp rất mạnh: một mình
 đạo hữu không thắng nổi, nên cần một linh thú đánh được. Thua hay bỏ chạy thì không mất gì,
 nhưng thiên kiếp cần thêm một ngày rồi mới thử lại được. Trong lúc chờ, đọc sách để hồi
-phục thương thế.
+phục thương thế. Mỗi lần đột phá, người chuẩn bị vừa đủ thắng khoảng một nửa số lần thử đầu;
+linh thú mạnh hơn, pháp bảo tốt hơn thì dễ hơn.
 
-Trước Nguyên Anh, Hợp Thể và Phi Thăng, **tâm ma** đến trước. Tâm ma mạnh như chính đạo hữu,
-và yếu đi theo **đạo tâm**: đạo tâm 100 thì tâm ma có 80% sức của đạo hữu, đạo tâm 0 thì 130%.
+Trước Nguyên Anh, Hợp Thể và Phi Thăng, **tâm ma** đến trước. Tâm ma là bóng của chính đạo hữu,
+đánh bằng chiêu mạnh nhất của đạo hữu, và yếu đi theo **đạo tâm**: đạo tâm 100 thì tâm ma có 110% sức
+của đạo hữu, đạo tâm 0 thì 125%.
 Thắng thì đạo tâm +10, rồi tới lôi kiếp. Thua thì đạo tâm −10, nhưng ngày thiên kiếp vẫn giữ:
 hồi phục rồi thử lại.
 

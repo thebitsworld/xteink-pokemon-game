@@ -72,6 +72,11 @@
 
 ### Changed
 
+- **Vạn Quyển: breakthroughs about even.** Each lôi kiếp now has its own strength, so a player just ready wins
+  about half the first tries at every realm (Kết Đan had fallen to a third, the later realms to near certain), and
+  its damage swings more, so a little short or a little over is no longer a sure loss or win. The tâm ma strikes
+  with the cultivator's own best move, at 125% of the cultivator's strength at đạo tâm 0 down to 110% at 100 (it
+  was 130% down to 80%, and almost never lost). No save change.
 - **Vạn Quyển: the cave's tiles.** Động phủ has three tiles under its panel: Linh điền, Trận pháp and Luyện
   đan, each with a line of news; tap one, or choose it with Up/Down and press Confirm. Linh điền and Luyện
   đan left Bảo khố, which now holds the things carried (herbs, pills, pháp bảo, Phường thị).

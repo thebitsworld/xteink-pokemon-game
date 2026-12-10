@@ -394,8 +394,10 @@ Decided with the owner (2026-12-08), built the same day (`lib/VanQuyen/VanQuyenB
 - **Yêu thú:** 30 species now: 5 linh thú and 5 thú quý (from eggs) and 20 yêu thú,
   four per element. One comes every 30 verified minutes at 50%, of the book's element, its grade
   rolled like an egg's for the realm; at most 3 wait. Stats: the realm's × 70/75/80/85/90% by grade.
-- **Boss (lôi kiếp):** 130% of the next realm's stats, no element. Kept at 1.3 by the owner after
-  the simulation below (2026-12-08).
+- **Boss (lôi kiếp):** a percent of the next realm's stats by that realm (`BOSS_PERCENT`: 130, 128,
+  135, 132, 137, 142, 137, 130, 125 into Trúc Cơ ... Phi Thăng), no element; its fights and the tâm
+  ma's roll damage 75-125% (others 90-110%). Was 130% everywhere (2026-12-08); changed 2026-12-10
+  (PLAN 140) so a plain player wins about half the first tries at every realm (below).
 - **Damage:** uy lực × Công / (Công + Thủ) × Công × 0.02 × ngũ hành × 0.9-1.1, at least 1. Khắc
   ×2, bị khắc ×0.5 (Kim khắc Mộc, Mộc Thổ, Thổ Thủy, Thủy Hỏa, Hỏa Kim). The design's first form
   (× 1.8 with no Công factor) did not grow with the realm: the Phi Thăng boss took 60 turns. With
@@ -440,6 +442,22 @@ thu phục when allowed) reads an hour a day; at each trial's end 200 fights at 
 At 130% the boss cannot be beaten without a beast, and with one it is close (half the tries at
 Trúc Cơ and Kết Đan). A loss costs a day and the wounds, so a reader may need 2-3 tries. The owner
 chose to keep 130% (2026-12-08): the breakthrough asks for a spirit beast able to fight.
+
+**2026-12-10 (PLAN 140, 141):** by then the odds had drifted (Kết Đan 30-35%, the later realms
+up to 99%), and the curve was a cliff: 120% won 95-100%, 140% 0-50%, so a player a little off
+the plain one won always or never. The owner asked for 40-60% at every breakthrough. Now: the
+boss by realm, damage in the thiên kiếp fights rolled 75-125%, the tâm ma striking with the
+cultivator's best move at 125% less up to 15 for the đạo tâm. Measured (200 fights at full
+health at each trial's end; the reader at 60 / 30 min a day):
+
+| Into | Trúc Cơ | Kết Đan | Nguyên Anh | Hóa Thần | Luyện Hư | Hợp Thể | Đại Thừa | Độ Kiếp | Phi Thăng |
+|---|---|---|---|---|---|---|---|---|---|
+| 60 min | 50% | 49% | 56% | 60% | 63% | 54% | 59% | 44% | 49% |
+| 30 min | 49% | 53% | 61% | 46% | 56% | 53% | 81% | 95% | 99% |
+
+The slower reader reaches the last realms with far stronger beasts (twice the days), so they stay
+easy for them. The tâm ma, with the beast: 27-48% at đạo tâm 0, 58-70% at 50, 83-95% at 100
+(alone: 0%), ahead of a lôi kiếp of about half.
 
 ## Bí cảnh, beast jobs and cơ duyên (phase 4c)
 
@@ -526,8 +544,9 @@ làm luôn"); the numbers below are the first ones, open to change.
   most recent books by hash, so it cannot tell a book given up from one paused.
 - **Tâm ma kiếp:** before every third realm (Nguyên Anh, Hợp Thể, Phi Thăng), once the thiên kiếp
   trial is passed, "Đột phá" first fights the tâm ma, then the lôi kiếp. The tâm ma has the
-  cultivator's own stats (pháp bảo included) at 130% less half the đạo tâm: 130% at 0, 105% at 50,
-  80% at 100, no element, boss power. It cannot be fled (Back asks, then loses). Lost: đạo tâm −10,
+  cultivator's own stats (pháp bảo included) at 125% less up to 15 for the đạo tâm: 125% at 0,
+  118% at 50, 110% at 100 (was 130% less half the đạo tâm until PLAN 141), no element; it strikes
+  with the cultivator's best move (was boss power 70). It cannot be fled (Back asks, then loses). Lost: đạo tâm −10,
   the trial days stay, try again once healed. Won: đạo tâm +10, and the lôi kiếp is next. A
   breakthrough or a chuyển thế clears it. No art: the battle shows its card without a picture.
 - **Screens:** Tu luyện gains a đạo tâm card ("62 / 100", filled on a đốn ngộ day); Động phủ's goal

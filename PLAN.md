@@ -220,16 +220,7 @@ Không còn việc (62-64 bỏ, 2026-12-06).
 
 ## K. Chờ chủ dự án quyết
 
-140. [Vạn Quyển, cân bằng] **Lôi kiếp vào Kết Đan khó hơn mức đã duyệt** (đo 2026-12-10, `VanQuyenPace --battle`).
-  Lúc chốt boss 130% (2026-12-08), Trúc Cơ thắng 53-62% và Kết Đan 44-52%. Bây giờ là 50% và 30-35%, nên người đọc
-  thua khoảng 5-6 lần trước Trúc Cơ (mỗi lần mất một ngày và dính thương). Mức giảm bắt đầu từ 2a8879b56 (công pháp
-  cần linh căn). Các cảnh giới sau vẫn 62-99%. Đề xuất: boss 120% cho hai lần đột phá đầu, các lần sau giữ 130%.
-  Chờ chủ dự án.
-141. [Vạn Quyển, cân bằng] **Tâm ma kiếp gần như không thể thua.** Tâm ma lấy chỉ số của người tu luyện (130% trừ
-  nửa đạo tâm) nhưng đánh bằng uy lực boss 70, trong khi chiêu của ta có uy lực 94 và còn linh thú phụ. Tỉ lệ thắng
-  khi có linh thú / khi đánh một mình: ở đạo tâm 0 là 88-100% / 0%, đạo tâm 50 là 100% / 71-100%, đạo tâm 100 là
-  100% / 100%. Đề xuất: tâm ma dùng chiêu mạnh nhất của chính người tu luyện (uy lực 94) thay vì 70, vì nó là bóng
-  của mình. Đo lại trước khi chọn. Chờ chủ dự án.
+Không còn việc (137-141 xong 2026-12-10).
 
 ## L. Ý tưởng AI cho Plus (đề xuất 2026-12-06, chờ chủ dự án chọn)
 
@@ -376,6 +367,10 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
+- **2026-12-10 (main, chưa phát hành)**: 140 lôi kiếp theo từng cảnh giới (`BOSS_PERCENT`), sát thương trận thiên
+  kiếp 75-125%: người đọc 60 phút/ngày thắng 44-63% lần đầu ở mọi cảnh giới (30 phút/ngày: 46-61% tới Hợp Thể, rồi
+  81-99%). 141 tâm ma đánh bằng chiêu mạnh nhất của người tu luyện, 125% ở đạo tâm 0 tới 110% ở 100 (có linh thú:
+  27-48% / 58-70% / 83-95%). Số đo: [vanquyen-plan.md](docs/development/vanquyen-plan.md) "Boss simulation".
 - **2026-12-10 (main, chưa phát hành)**: 132 xem lại màn Vạn Quyển ở màn ngang (X3, X4 Pro, Plus), ngày lễ, dòng Chiêu
   khóa, chuyển thế, thiên kiếp; sửa chữ bị cắt ở màn ngang và trang Tu luyện chật
   ([vanquyen-ui-review.md](docs/development/vanquyen-ui-review.md) phần H); sau đó nhãn phím chuyển thế thành "Tái sinh" (X3 cắt "Chuyển t..."),

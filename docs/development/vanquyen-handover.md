@@ -209,7 +209,8 @@ New feature ideas waiting for the owner's review, one by one: [vanquyen-ideas.md
    **Phase 4b is done** in the simulator (2026-12-08): yêu thú, the battle screen, the lôi kiếp boss
    before each breakthrough, wounds healed by reading, linh thạch and the Phường thị (plan: "Combat
    (phase 4b)"). The boss stays at 130% (the owner, after the plan's boss simulation): it needs a
-   beast to win. The yêu thú art is in (2026-12-08); the generator writes every species inkdex has drawn.
+   beast to win. Since 2026-12-10 (PLAN 140, 141) the boss is set by realm for about half the
+   first tries, and the tâm ma strikes with the cultivator's best move (plan: "Boss simulation"). The yêu thú art is in (2026-12-08); the generator writes every species inkdex has drawn.
    **Phase 4c is done** in the simulator (2026-12-08): bí cảnh (five maps, fog, thể lực, yêu vương),
    the ten beast jobs and a cơ duyên a day in place of kỳ ngộ (plan: "Bí cảnh, beast jobs and cơ
    duyên (phase 4c)"). Yêu vương art: all five in (2026-12-09), and a real day of reading for thể lực and the cơ duyên (only
