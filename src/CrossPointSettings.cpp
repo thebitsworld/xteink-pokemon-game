@@ -272,7 +272,8 @@ bool isValidQuickActionSlot(const uint8_t action) {
          action == CrossPointSettings::PREVIOUS_PAGE || action == CrossPointSettings::NEARBY_POSITION_SYNC ||
          action == CrossPointSettings::LIBRARY || action == CrossPointSettings::HOME_READER ||
          action == CrossPointSettings::BACK_HOME || action == CrossPointSettings::SELECT_CHAPTER ||
-         action == CrossPointSettings::TOGGLE_PAGE_TURN_GESTURES || action == CrossPointSettings::ROTATE_FLIP;
+         action == CrossPointSettings::TOGGLE_PAGE_TURN_GESTURES || action == CrossPointSettings::ROTATE_FLIP ||
+         action == CrossPointSettings::ROTATE_CW || action == CrossPointSettings::ROTATE_CCW;
 }
 
 uint8_t migrateTiltDirectionValue(const uint8_t direction) {
@@ -576,6 +577,7 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
     quickActionSlotsJson.add(action);
   }
   doc["quickActionsTrigger"] = quickActionsTrigger;
+  doc["quickPanelHidden"] = quickPanelHidden;
   doc["filenameFallbackFont"] = filenameFallbackFont;
   doc["language"] = languageCode;
   doc["languageCacheGeneration"] = languageCacheGeneration;
@@ -1035,6 +1037,7 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
       }
     }
   }
+  quickPanelHidden = doc["quickPanelHidden"] | static_cast<uint8_t>(0);
   const uint8_t persistedQuickActionsTrigger =
       doc["quickActionsTrigger"] | static_cast<uint8_t>(QuickActions::Trigger::None);
   const bool unavailableHomeTrigger =

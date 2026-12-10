@@ -74,6 +74,7 @@ enum class SettingAction {
   SystemPower,         // System > Power & battery
   SystemUpdates,       // System > Updates
   ReadAloudSettings,   // Apps & features > Read aloud settings (ReadAloudSettingsActivity)
+  QuickPanelTiles,     // Controls > Quick panel tiles (QuickPanelTilesActivity, touch readers)
 };
 
 struct SettingInfo {

@@ -5227,6 +5227,11 @@ bool EpubReaderActivity::handleFrontlightPanelResult(const FrontlightPanelResult
     handled = true;
   }
   if (result.action == FrontlightPanelAction::None) return handled;
+  if (result.action == FrontlightPanelAction::RotateClockwise) {
+    applyOrientation(ReaderUtils::rotatedOrientation(SETTINGS.orientation, true));
+    requestUpdate();
+    return true;
+  }
   if (result.action != FrontlightPanelAction::SyncProgress &&
       result.action != FrontlightPanelAction::NearbyPositionSync &&
       result.action != FrontlightPanelAction::SendNearbyBook) {
@@ -5935,6 +5940,14 @@ bool EpubReaderActivity::handleShortcutAction(const uint8_t rawAction) {
     case CrossPointSettings::SHORT_PWRBTN::ROTATE_FLIP:
       executeReaderQuickAction(CrossPointSettings::LONG_MENU_ROTATE_FLIP);
       return true;
+    case CrossPointSettings::SHORT_PWRBTN::ROTATE_CW:
+      applyOrientation(ReaderUtils::rotatedOrientation(SETTINGS.orientation, true));
+      requestUpdate();
+      return true;
+    case CrossPointSettings::SHORT_PWRBTN::ROTATE_CCW:
+      applyOrientation(ReaderUtils::rotatedOrientation(SETTINGS.orientation, false));
+      requestUpdate();
+      return true;
     case CrossPointSettings::SHORT_PWRBTN::SELECT_CHAPTER:
       executeReaderQuickAction(CrossPointSettings::LONG_MENU_SELECT_CHAPTER);
       return true;
@@ -6036,6 +6049,14 @@ bool EpubReaderActivity::handleShortcutAction(const CrossPointSettings::SHORT_PW
       return true;
     case CrossPointSettings::SHORT_PWRBTN::ROTATE_FLIP:
       executeReaderQuickAction(CrossPointSettings::LONG_MENU_ROTATE_FLIP);
+      return true;
+    case CrossPointSettings::SHORT_PWRBTN::ROTATE_CW:
+      applyOrientation(ReaderUtils::rotatedOrientation(SETTINGS.orientation, true));
+      requestUpdate();
+      return true;
+    case CrossPointSettings::SHORT_PWRBTN::ROTATE_CCW:
+      applyOrientation(ReaderUtils::rotatedOrientation(SETTINGS.orientation, false));
+      requestUpdate();
       return true;
     case CrossPointSettings::SHORT_PWRBTN::SELECT_CHAPTER:
       executeReaderQuickAction(CrossPointSettings::LONG_MENU_SELECT_CHAPTER);
@@ -6245,6 +6266,14 @@ bool EpubReaderActivity::executeShortPowerButtonAction() {
     case CrossPointSettings::SHORT_PWRBTN::ROTATE_FLIP:
       executeReaderQuickAction(CrossPointSettings::LONG_MENU_ROTATE_FLIP);
       return true;
+    case CrossPointSettings::SHORT_PWRBTN::ROTATE_CW:
+      applyOrientation(ReaderUtils::rotatedOrientation(SETTINGS.orientation, true));
+      requestUpdate();
+      return true;
+    case CrossPointSettings::SHORT_PWRBTN::ROTATE_CCW:
+      applyOrientation(ReaderUtils::rotatedOrientation(SETTINGS.orientation, false));
+      requestUpdate();
+      return true;
     case CrossPointSettings::SHORT_PWRBTN::SELECT_CHAPTER:
       executeReaderQuickAction(CrossPointSettings::LONG_MENU_SELECT_CHAPTER);
       return true;
@@ -6360,6 +6389,14 @@ bool EpubReaderActivity::executeLongPowerButtonAction() {
   switch (SETTINGS.longPwrBtn) {
     case CrossPointSettings::SHORT_PWRBTN::ROTATE_FLIP:
       executeReaderQuickAction(CrossPointSettings::LONG_MENU_ROTATE_FLIP);
+      return true;
+    case CrossPointSettings::SHORT_PWRBTN::ROTATE_CW:
+      applyOrientation(ReaderUtils::rotatedOrientation(SETTINGS.orientation, true));
+      requestUpdate();
+      return true;
+    case CrossPointSettings::SHORT_PWRBTN::ROTATE_CCW:
+      applyOrientation(ReaderUtils::rotatedOrientation(SETTINGS.orientation, false));
+      requestUpdate();
       return true;
     case CrossPointSettings::SHORT_PWRBTN::SELECT_CHAPTER:
       executeReaderQuickAction(CrossPointSettings::LONG_MENU_SELECT_CHAPTER);

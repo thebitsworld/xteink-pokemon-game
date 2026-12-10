@@ -1,0 +1,14 @@
+# Quick panel tiles (40 px) and bar rows (28 px), Lucide. Regenerate with:
+# python3 scripts/generate_icons.py --library lucide \
+#   --manifest src/components/icons/quickPanelIcons.manifest --sizes 28,40 \
+#   --out src/components/icons/quickPanelIcons.h
+qp-wifi = wifi
+qp-bluetooth = bluetooth
+qp-auto-rotate = rotate-3d
+qp-rotate = rotate-cw-square
+qp-touch = pointer
+qp-dark = moon
+qp-light = lightbulb
+qp-sound = headphones
+qp-warmth = thermometer
+qp-volume = volume-2

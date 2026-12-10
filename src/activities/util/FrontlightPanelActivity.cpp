@@ -26,6 +26,7 @@
 #include "components/UiAppHelpers.h"
 #include "components/icons/frontlightHeaderIcons.h"
 #include "components/icons/listIcons.h"
+#include "components/icons/quickPanelIcons.h"
 #include "components/icons/readingStatsIcons.h"
 #include "components/icons/tablerIcons.h"
 #include "components/icons/touchscreenStateIcons.h"
@@ -39,6 +40,7 @@
 #include "activities/audiobook/AudiobookPlayerActivity.h"
 #include "activities/audiobook/AudiobookSession.h"
 #endif
+#include "QuickPanelTiles.h"
 #include "util/ReaderBookProgress.h"
 
 namespace fui = freeink::ui;
@@ -70,10 +72,19 @@ constexpr int QUICK_TOUCH = 4;
 constexpr int QUICK_WIFI = 5;
 constexpr int QUICK_BLUETOOTH = 6;
 constexpr int QUICK_SOUND = 7;  // Metalio Plus: the Sound output page
-constexpr int QUICK_COUNT = 8;
-constexpr int TILE_ICON = 24;
-constexpr int TILE_PAD = 6;
-constexpr int TILE_GAP = 6;
+constexpr int QUICK_LIGHT = 8;
+constexpr int QUICK_AUTO_ROTATE = 9;  // Metalio Plus: turn the book with the device
+constexpr int QUICK_ROTATE = 10;      // a quarter turn of the page under the panel
+constexpr int QUICK_COUNT = 11;
+// xteink-pokemon (quick panel, 2026-12-10): the switches are large tiles in a grid of four, as on a phone; the
+// light, warmth and volume are thick bars, one row each.
+constexpr int TILE_ICON = 40;
+constexpr int TILE_ICON_LARGE = 56;  // screens 600 px or more across (Metalio Plus)
+constexpr int TILE_PAD = 8;
+constexpr int TILE_GAP = 8;
+constexpr int TILE_COLUMNS = 4;
+constexpr int ACTION_ICON = 24;  // the shortcut bar at the bottom
+constexpr int BAR_ICON = 28;
 
 struct QuickTile {
   int index;
@@ -82,28 +93,64 @@ struct QuickTile {
   bool on;
 };
 
-// The switch tiles, in order: Wi-Fi, Bluetooth, touch, dark screen, sound output (Plus). Returns how many.
-int quickTiles(std::array<QuickTile, 5>& tiles) {
+// The switch tiles shown, in QuickTileKind order. Returns how many.
+int quickTiles(std::array<QuickTile, QUICK_TILE_KINDS>& tiles, const bool rotatable, const bool large) {
   int count = 0;
-  tiles[count++] = {QUICK_WIFI, fui::bitmapFromIcon(icon_wifi_24), tr(STR_WIFI_RADIO), wifictl::stayConnected()};
+  for (int i = 0; i < QUICK_TILE_KINDS; ++i) {
+    const auto kind = static_cast<QuickTileKind>(i);
+    if (!quickTileAvailable(kind) || quickTileHidden(SETTINGS.quickPanelHidden, kind)) continue;
+    if (kind == QuickTileKind::Rotate && !rotatable) continue;
+    const char* label = I18N.get(quickTileLabel(kind));
+    QuickTile tile{};
+    switch (kind) {
+      case QuickTileKind::Wifi:
+        tile = {QUICK_WIFI, fui::bitmapFromIcon(large ? icon_qp_wifi_56 : icon_qp_wifi_40), label, wifictl::stayConnected()};
+        break;
+      case QuickTileKind::Bluetooth:
 #if CROSSINK_BLUETOOTH
-  tiles[count++] = {QUICK_BLUETOOTH, fui::bitmapFromIcon(icon_radio_tower_24), tr(STR_BLUETOOTH),
-                    SETTINGS.bluetoothEnabled != 0};
+        tile = {QUICK_BLUETOOTH, fui::bitmapFromIcon(large ? icon_qp_bluetooth_56 : icon_qp_bluetooth_40), label, SETTINGS.bluetoothEnabled != 0};
+        break;
+#else
+        continue;
 #endif
-  tiles[count++] = {QUICK_TOUCH,
-                    fui::bitmapFromIcon(SETTINGS.disableReaderTouchscreen ? icon_device_tablet_off_24
-                                                                          : icon_device_tablet_24),
-                    tr(STR_QP_TOUCH), SETTINGS.disableReaderTouchscreen == 0};
-  tiles[count++] = {QUICK_DARK, fui::bitmapFromIcon(icon_tabler_moon_filled_24), tr(STR_QP_DARK),
-                    SETTINGS.screenInverted != 0};
-  if (plusaudio::available()) {
-    tiles[count++] = {QUICK_SOUND, fui::bitmapFromIcon(icon_sliders_horizontal_24), tr(STR_QP_HEADSET), false};
+      case QuickTileKind::AutoRotate:
+        tile = {QUICK_AUTO_ROTATE, fui::bitmapFromIcon(large ? icon_qp_auto_rotate_56 : icon_qp_auto_rotate_40), label, SETTINGS.plusAutoRotate != 0};
+        break;
+      case QuickTileKind::Rotate:
+        tile = {QUICK_ROTATE, fui::bitmapFromIcon(large ? icon_qp_rotate_56 : icon_qp_rotate_40), label, false};
+        break;
+      case QuickTileKind::Touch:
+        tile = {QUICK_TOUCH, fui::bitmapFromIcon(large ? icon_qp_touch_56 : icon_qp_touch_40), label, SETTINGS.disableReaderTouchscreen == 0};
+        break;
+      case QuickTileKind::Dark:
+        tile = {QUICK_DARK, fui::bitmapFromIcon(large ? icon_qp_dark_56 : icon_qp_dark_40), label, SETTINGS.screenInverted != 0};
+        break;
+      case QuickTileKind::Light:
+        tile = {QUICK_LIGHT, fui::bitmapFromIcon(large ? icon_qp_light_56 : icon_qp_light_40), label, Frontlight.isOn()};
+        break;
+      case QuickTileKind::Sound:
+        tile = {QUICK_SOUND, fui::bitmapFromIcon(large ? icon_qp_sound_56 : icon_qp_sound_40), label, false};
+        break;
+      case QuickTileKind::Count:
+        continue;
+    }
+    tiles[static_cast<size_t>(count++)] = tile;
   }
   return count;
 }
 
-int16_t quickTileRowHeight(const fui::DrawTarget& target, const fui::ThemeTokens& theme) {
-  return static_cast<int16_t>(TILE_PAD * 2 + TILE_ICON + 2 + target.lineHeight(theme.smallText.font));
+int tileIconSize(const bool large) { return large ? TILE_ICON_LARGE : TILE_ICON; }
+
+int16_t quickTileHeight(const fui::DrawTarget& target, const fui::ThemeTokens& theme, const bool large) {
+  return static_cast<int16_t>(TILE_PAD * 2 + tileIconSize(large) + 4 + target.lineHeight(theme.smallText.font));
+}
+
+// Rows of four tiles; 0 without tiles.
+int16_t quickGridHeight(const fui::DrawTarget& target, const fui::ThemeTokens& theme, const int count,
+                        const bool large) {
+  if (count <= 0) return 0;
+  const int rows = (count + TILE_COLUMNS - 1) / TILE_COLUMNS;
+  return static_cast<int16_t>(rows * quickTileHeight(target, theme, large) + (rows - 1) * TILE_GAP);
 }
 
 uint8_t percentFromPermille(const int16_t permille) {
@@ -174,7 +221,7 @@ void FrontlightPanelActivity::onExit() {
   const bool frontlightChanged = !context.showReaderDetails &&
                                  (SETTINGS.frontlightBrightness != brightness || SETTINGS.frontlightWarmth != warmth ||
                                   SETTINGS.frontlightOn != (Frontlight.isOn() ? 1 : 0));
-  const bool volumeChanged = volume != initialVolume;
+  const bool volumeChanged = volume != initialVolume || autoRotateChanged;
   if (volumeChanged) SETTINGS.plusSpeakerVolume = volume;
   if (frontlightChanged || inversionChanged || touchscreenChanged || volumeChanged) {
     if (!context.showReaderDetails) {
@@ -301,6 +348,19 @@ void FrontlightPanelActivity::onQuickActionEvent(const fui::ActionEvent& event, 
 
 void FrontlightPanelActivity::onDismissEvent(const fui::ActionEvent&, void* user) {
   static_cast<FrontlightPanelActivity*>(user)->close();
+}
+
+bool FrontlightPanelActivity::rotatable() const {
+  return context.activeReaderBook && !context.bookPath.empty() && !FsHelpers::hasXtcExtension(context.bookPath);
+}
+
+bool FrontlightPanelActivity::largeTiles() const {
+  return std::min(renderer.getScreenWidth(), renderer.getScreenHeight()) >= 600;
+}
+
+int FrontlightPanelActivity::visibleTileCount() const {
+  std::array<QuickTile, QUICK_TILE_KINDS> tiles{};
+  return quickTiles(tiles, rotatable(), largeTiles());
 }
 
 void FrontlightPanelActivity::adjustBrightness(const int delta) {
@@ -444,6 +504,25 @@ void FrontlightPanelActivity::activateQuickAction(const int index) {
       requestUpdate();
 #endif
       return;
+    case QUICK_LIGHT:
+      toggleLight();
+      return;
+    case QUICK_AUTO_ROTATE:
+      SETTINGS.plusAutoRotate = SETTINGS.plusAutoRotate ? 0 : 1;
+      autoRotateChanged = !autoRotateChanged;
+      requestUpdate();
+      return;
+    case QUICK_ROTATE: {
+      // The reader under the panel turns its page (handleFrontlightPanelResult).
+      FrontlightPanelResult result;
+      result.state = drawerState;
+      result.activeEpub = context.activeEpub;
+      result.bookPath = context.bookPath;
+      result.action = FrontlightPanelAction::RotateClockwise;
+      setResult(ActivityResult(std::move(result)));
+      finish();
+      return;
+    }
     case QUICK_SOUND:
       // xteink-pokemon: the Plus's Sound output page (speaker, Bluetooth headphones, USB-C earbuds).
       if (!plusaudio::available()) return;
@@ -544,29 +623,28 @@ int FrontlightPanelActivity::computePanelBottom() {
       y += lh + tokens.spaceLg;
     }
     y += lh;
-    y += tokens.spaceLg * 3 + quickTileRowHeight(uiTarget, tokens) + TILE_GAP + ACTION_BAR_HEIGHT;
+    y += tokens.spaceLg * 3 + quickGridHeight(uiTarget, tokens, visibleTileCount(), largeTiles()) + TILE_GAP + ACTION_BAR_HEIGHT;
     const auto sheet = frontlightSheetProps();
     return y + DrawerHandle::bandHeight(sheet);
   }
-  // The warmth row adds one row, its label line, and one gap of each size.
-  // The speaker volume (Metalio Plus) takes a label line and a slider row like the warmth.
-  const int warmthRows = static_cast<int>(Frontlight.hasColorTemperature()) + (plusaudio::available() ? 1 : 0) +
-                         (showsAudiobook() ? 1 : 0);  // the audiobook: a title line and a button row
-  const int rowCount = 2 + warmthRows;
-  const int largeGapCount = 3 + warmthRows;
-  const int smallGapCount = 1 + warmthRows;
+  // One bar row each for the light, the warmth and the speaker volume (Metalio Plus); an open audiobook adds a
+  // title line and a button row. Mirrors buildPanelScreen: spacer, grid, the rows, spacer.
+  const int bars = 1 + static_cast<int>(Frontlight.hasColorTemperature()) + (plusaudio::available() ? 1 : 0);
+  const int book = showsAudiobook() ? 1 : 0;
+  const int rowCount = bars + book;
+  const int largeGapCount = 3 + book;
+  const int smallGapCount = bars + book;
   const auto sheet = frontlightSheetProps();
   const auto safe = uiTarget.deviceContext().safeArea;
   const int maxBottom = renderer.getScreenHeight() - safe.bottom;
-  const int tileRow = quickTileRowHeight(uiTarget, tokens);
+  const int grid = quickGridHeight(uiTarget, tokens, visibleTileCount(), largeTiles());
   const auto bottom = [&] {
-    return y + bookSummaryHeight() + tileRow + rowCount * panelRowHeight + warmthRows * lh +
-           largeGapCount * panelSpaceLg + smallGapCount * panelSpaceSm + ACTION_BAR_HEIGHT +
-           DrawerHandle::bandHeight(sheet);
+    return y + bookSummaryHeight() + grid + rowCount * panelRowHeight + book * lh + largeGapCount * panelSpaceLg +
+           smallGapCount * panelSpaceSm + ACTION_BAR_HEIGHT + DrawerHandle::bandHeight(sheet);
   };
   const int minRowHeight = std::max<int>(tokens.minTouchSize, lh);
   const auto fit = [&] {
-    panelRowHeight = tokens.rowHeight;
+    panelRowHeight = static_cast<int16_t>(std::min<int>(tokens.rowHeight, std::max<int>(minRowHeight, BAR_ICON + 24)));
     panelSpaceSm = tokens.spaceSm;
     panelSpaceLg = tokens.spaceLg;
     // Preserve Large text, the action bar, and the close handle. Spend less on
@@ -674,53 +752,56 @@ void FrontlightPanelActivity::buildPanelScreen(UiApp::ScreenType& screen) {
       screen.frame().hit(slot, ACTION_QUICK, order[i]);
       const int16_t textW = std::min<int16_t>(
           static_cast<int16_t>(renderer.getTextWidth(caption.font, labels[i])),
-          static_cast<int16_t>(std::max(0, width - TILE_ICON - TILE_GAP * 3)));
-      const int16_t groupW = static_cast<int16_t>(TILE_ICON + TILE_GAP + textW);
+          static_cast<int16_t>(std::max(0, width - ACTION_ICON - TILE_GAP * 3)));
+      const int16_t groupW = static_cast<int16_t>(ACTION_ICON + TILE_GAP + textW);
       const int16_t gx = static_cast<int16_t>(slot.x + std::max(0, (width - groupW) / 2));
-      screen.target().bitmap(fui::Rect{gx, slot.y, TILE_ICON, slot.height}, icons[i], fui::BitmapMode::Center);
-      screen.target().text(fui::Rect{static_cast<int16_t>(gx + TILE_ICON + TILE_GAP),
+      screen.target().bitmap(fui::Rect{gx, slot.y, ACTION_ICON, slot.height}, icons[i], fui::BitmapMode::Center);
+      screen.target().text(fui::Rect{static_cast<int16_t>(gx + ACTION_ICON + TILE_GAP),
                                      static_cast<int16_t>(slot.y + (slot.height - captionLh) / 2), textW, captionLh},
                            labels[i], caption);
     }
   }
   screen.target().fill(fui::Rect{actionBar.x, actionBar.y, actionBar.width, 1}, fui::Paint::solid(fui::Color::Black));
 
-  // Switches: labelled tiles, filled black while on. Under the header; with the book details, above the shortcuts.
-  const auto drawTiles = [&](const fui::Rect row) {
-    std::array<QuickTile, 5> tiles{};
-    const int count = quickTiles(tiles);
-    if (count <= 0) return;
-    const int16_t tileW = static_cast<int16_t>((row.width - TILE_GAP * (count - 1)) / count);
+  // Switches: large labelled tiles in rows of four, filled black while on. Under the header; with the book details,
+  // above the shortcuts.
+  std::array<QuickTile, QUICK_TILE_KINDS> tiles{};
+  const bool large = largeTiles();
+  const int tileCount = quickTiles(tiles, rotatable(), large);
+  const int16_t gridH = quickGridHeight(screen.target(), theme, tileCount, large);
+  const auto drawTiles = [&](const fui::Rect area) {
+    const int16_t tileW = static_cast<int16_t>((area.width - TILE_GAP * (TILE_COLUMNS - 1)) / TILE_COLUMNS);
+    const int16_t tileH = quickTileHeight(screen.target(), theme, large);
+    const int16_t iconSize = static_cast<int16_t>(tileIconSize(large));
     fui::TextStyle caption = theme.smallText;
     caption.align = fui::TextAlign::Center;
     const int16_t captionLh = screen.target().lineHeight(caption.font);
-    const uint8_t radius = static_cast<uint8_t>(std::min<int>(theme.controlRadius, 10));
-    for (int i = 0; i < count; ++i) {
+    const uint8_t radius = static_cast<uint8_t>(std::min<int>(theme.controlRadius, 12));
+    for (int i = 0; i < tileCount; ++i) {
       const QuickTile& tile = tiles[static_cast<size_t>(i)];
-      const int16_t x = static_cast<int16_t>(row.x + i * (tileW + TILE_GAP));
-      const int16_t w = i == count - 1 ? static_cast<int16_t>(row.right() - x) : tileW;
-      const fui::Rect cell{x, row.y, w, row.height};
+      const int16_t x = static_cast<int16_t>(area.x + (i % TILE_COLUMNS) * (tileW + TILE_GAP));
+      const int16_t y = static_cast<int16_t>(area.y + (i / TILE_COLUMNS) * (tileH + TILE_GAP));
+      const fui::Rect cell{x, y, tileW, tileH};
       if (tile.on) {
         screen.target().fill(cell, fui::Paint::solid(fui::Color::Black), radius);
       } else {
         screen.target().stroke(cell, fui::Paint::solid(fui::Color::Black), 1, radius);
       }
-      const fui::Rect iconRect{x, static_cast<int16_t>(row.y + TILE_PAD), w, TILE_ICON};
+      const fui::Rect iconRect{x, static_cast<int16_t>(y + TILE_PAD), tileW, iconSize};
       fui::TextStyle label = caption;
       if (tile.on) label.color = fui::Color::White;
       screen.target().bitmap(iconRect, tile.icon, fui::BitmapMode::Center,
                              fui::Paint::solid(tile.on ? fui::Color::White : fui::Color::Black));
-      screen.target().text(fui::Rect{static_cast<int16_t>(x + 2), static_cast<int16_t>(iconRect.bottom() + 2),
-                                     static_cast<int16_t>(std::max(0, w - 4)), captionLh},
+      screen.target().text(fui::Rect{static_cast<int16_t>(x + 2), static_cast<int16_t>(iconRect.bottom() + 4),
+                                     static_cast<int16_t>(std::max(0, tileW - 4)), captionLh},
                            tile.label, label);
       screen.frame().hit(cell, ACTION_QUICK, tile.index);
     }
   };
   const fui::Insets sideInset{0, static_cast<int16_t>(theme.spaceLg * 2), 0, static_cast<int16_t>(theme.spaceLg * 2)};
-  const int16_t tileRowH = quickTileRowHeight(screen.target(), theme);
 
   if (context.showReaderDetails) {
-    drawTiles(screen.takeBottom(tileRowH, TILE_GAP).inset(sideInset));
+    if (gridH > 0) drawTiles(screen.takeBottom(gridH, TILE_GAP).inset(sideInset));
     drawReaderDetails(screen);
     return;
   }
@@ -730,48 +811,19 @@ void FrontlightPanelActivity::buildPanelScreen(UiApp::ScreenType& screen) {
   char line[112];  // the audiobook line holds a title
 
   screen.spacer(panelSpaceLg);
-  drawTiles(screen.takeTop(tileRowH, panelSpaceLg).inset(sideInset));
+  if (gridH > 0) drawTiles(screen.takeTop(gridH, panelSpaceLg).inset(sideInset));
 
-  // Header row: "Brightness NN%" on the left, a tappable bulb icon on the right
-  // that toggles the light — `lightbulb` when on, `lightbulb-off` when off (the
-  // icon itself is the state indicator). Sharing a row with the label frees the
-  // whole bottom toggle row, shrinking the panel.
-  const fui::Rect headerRow = screen.takeTop(rowH, panelSpaceSm).inset(sideInset);
-  snprintf(line, sizeof(line), "%s  %u%%", tr(STR_BRIGHTNESS), static_cast<unsigned>(brightness));
-  const fui::BitmapRef lightIcon = fui::bitmapFromIcon(Frontlight.isOn() ? icon_lightbulb_28 : icon_lightbulb_off_28);
-  const int16_t iconW = static_cast<int16_t>(lightIcon.width);
-  const int16_t iconH = static_cast<int16_t>(lightIcon.height);
-  const fui::Rect iconRect{static_cast<int16_t>(headerRow.x + headerRow.width - iconW),
-                           static_cast<int16_t>(headerRow.y + (rowH - iconH) / 2), iconW, iconH};
-  const fui::Rect labelRect{headerRow.x, static_cast<int16_t>(headerRow.y + (rowH - lh) / 2),
-                            static_cast<int16_t>(headerRow.width - iconW - theme.spaceMd), lh};
-  screen.target().text(labelRect, line, theme.bodyText);
-  // Keep the visible glyph aligned to the content inset, but let its touch
-  // target fill the otherwise blank right edge and the adjacent row gaps.
-  // This makes the control more forgiving without reaching the brightness
-  // slider below.
-  const int16_t hitW = static_cast<int16_t>(iconW + panelSpaceLg * 4);
-  const fui::Rect hitRect{static_cast<int16_t>(headerRow.right() - hitW),
-                          static_cast<int16_t>(headerRow.y - panelSpaceSm),
-                          static_cast<int16_t>(hitW + sideInset.right), static_cast<int16_t>(rowH + panelSpaceSm * 2)};
-  screen.frame().hit(hitRect, ACTION_TOGGLE);
-  screen.target().bitmap(iconRect, lightIcon, fui::BitmapMode::Center);
-
-  addStepSlider(screen, screen.takeTop(rowH, panelSpaceLg).inset(sideInset), brightness, ACTION_BRIGHTNESS,
-                ACTION_BRIGHTNESS_STEP);
-
+  // The light: its bulb (tap: on/off), the bar, the percent. Then the warmth and the speaker volume (Metalio Plus).
+  addBarRow(screen, screen.takeTop(rowH, panelSpaceSm).inset(sideInset),
+            fui::bitmapFromIcon(Frontlight.isOn() ? icon_lightbulb_28 : icon_lightbulb_off_28), brightness,
+            ACTION_BRIGHTNESS, ACTION_TOGGLE);
   if (Frontlight.hasColorTemperature()) {
-    snprintf(line, sizeof(line), "%s  %u%%", tr(STR_WARMTH), static_cast<unsigned>(warmth));
-    screen.target().text(screen.takeTop(lh, panelSpaceSm).inset(sideInset), line, theme.bodyText);
-    addStepSlider(screen, screen.takeTop(rowH, panelSpaceLg).inset(sideInset), warmth, ACTION_WARMTH,
-                  ACTION_WARMTH_STEP);
+    addBarRow(screen, screen.takeTop(rowH, panelSpaceSm).inset(sideInset), fui::bitmapFromIcon(icon_qp_warmth_28),
+              warmth, ACTION_WARMTH, fui::NO_ACTION);
   }
-
   if (plusaudio::available()) {
-    snprintf(line, sizeof(line), "%s  %u%%", tr(STR_PLUS_SPEAKER_VOLUME), static_cast<unsigned>(volume));
-    screen.target().text(screen.takeTop(lh, panelSpaceSm).inset(sideInset), line, theme.bodyText);
-    addStepSlider(screen, screen.takeTop(rowH, panelSpaceLg).inset(sideInset), volume, ACTION_VOLUME,
-                  ACTION_VOLUME_STEP);
+    addBarRow(screen, screen.takeTop(rowH, panelSpaceSm).inset(sideInset), fui::bitmapFromIcon(icon_qp_volume_28),
+              volume, ACTION_VOLUME, fui::NO_ACTION);
   }
 
 #if CROSSINK_AUDIOBOOK
@@ -874,6 +926,51 @@ void FrontlightPanelActivity::drawBookProgress() {
                            context.bookDetails.progressPercent);
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   ReaderBookSummary::draw(renderer, Rect{safe.x, y, safe.width, 0}, bookSummaryChapter(), progress);
+}
+
+// xteink-pokemon: an icon, a thick bar (tap or drag anywhere on it), the percent on the right.
+void FrontlightPanelActivity::addBarRow(UiApp::ScreenType& screen, const fui::Rect& row, const fui::BitmapRef icon,
+                                        const uint8_t value, const fui::ActionId sliderAction,
+                                        const fui::ActionId iconAction) {
+  const auto& theme = screen.theme();
+  const fui::Rect iconRect{row.x, row.y, BAR_ICON, row.height};
+  screen.target().bitmap(iconRect, icon, fui::BitmapMode::Center);
+  if (iconAction != fui::NO_ACTION) {
+    screen.frame().hit(fui::Rect{static_cast<int16_t>(row.x - theme.spaceSm), row.y,
+                                 static_cast<int16_t>(BAR_ICON + theme.spaceSm * 2), row.height},
+                       iconAction);
+  }
+
+  fui::TextStyle percent = theme.bodyText;
+  percent.align = fui::TextAlign::Right;
+  const int16_t lh = screen.target().lineHeight(percent.font);
+  const int16_t percentW =
+      static_cast<int16_t>(screen.target().measureText(percent.font, "100%", percent).width + theme.spaceSm);
+  char text[8];
+  std::snprintf(text, sizeof(text), "%u%%", static_cast<unsigned>(value));
+  screen.target().text(fui::Rect{static_cast<int16_t>(row.right() - percentW),
+                                 static_cast<int16_t>(row.y + (row.height - lh) / 2), percentW, lh},
+                       text, percent);
+
+  const int16_t barX = static_cast<int16_t>(row.x + BAR_ICON + theme.spaceMd);
+  const fui::Rect barRect{barX, row.y, static_cast<int16_t>(row.right() - percentW - theme.spaceMd - barX),
+                          row.height};
+  fui::SliderProps bar;
+  bar.value = value;
+  bar.max = 100;
+  bar.action = sliderAction;
+  bar.inputMask = fui::InputTouch | fui::InputDrag;
+  bar.trackHeight = static_cast<int16_t>(std::clamp<int>(row.height - 12, 12, 30));
+  bar.radius = static_cast<uint8_t>(bar.trackHeight / 2);
+  bar.track = fui::Paint::solid(fui::Color::White);
+  bar.knob = fui::Paint::none();
+  bar.border = fui::Paint::none();
+  bar.knobWidth = 4;
+  bar.horizontalPadding = 0;
+  fui::slider(screen.frame(), barRect, bar);
+  const fui::Rect track{barRect.x, static_cast<int16_t>(barRect.y + (barRect.height - bar.trackHeight) / 2),
+                        barRect.width, bar.trackHeight};
+  screen.target().stroke(track, fui::Paint::solid(fui::Color::Black), 2, bar.radius);
 }
 
 void FrontlightPanelActivity::addStepSlider(UiApp::ScreenType& screen, const fui::Rect& row, const uint8_t value,

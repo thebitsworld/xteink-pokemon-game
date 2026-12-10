@@ -4742,7 +4742,8 @@ class SimulatorSmokeTest {
       fail("Quick Actions is missing from the Power + Up chord setting");
     }
     if (CrossPointSettings::HOME_READER != 36 || CrossPointSettings::SELECT_CHAPTER != 38 ||
-        CrossPointSettings::SHORT_PWRBTN_COUNT != 41 || CrossPointSettings::CHORD_HOME_READER != 32 ||
+        CrossPointSettings::ROTATE_CW != 41 || CrossPointSettings::ROTATE_CCW != 42 ||
+        CrossPointSettings::SHORT_PWRBTN_COUNT != 43 || CrossPointSettings::CHORD_HOME_READER != 32 ||
         CrossPointSettings::CHORD_SELECT_CHAPTER != 34 || CrossPointSettings::POWER_CHORD_ACTION_COUNT != 37) {
       fail("Home/Reader changed persisted shortcut IDs or counts");
     }

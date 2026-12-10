@@ -304,6 +304,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     SELECT_CHAPTER = 38,
     ROTATE_FLIP = 39,
     TOGGLE_PAGE_TURN_GESTURES = 40,
+    // xteink-pokemon: a quarter turn of the reading page, for the Metalio Plus's front keys and the power button
+    // (the side buttons have their own SIDE_ROTATE_* values).
+    ROTATE_CW = 41,
+    ROTATE_CCW = 42,
     SHORT_PWRBTN_COUNT
   };
 
@@ -818,6 +822,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // adjacent so old settings files simply retain their default-initialized tail.
   uint8_t quickActionSlots[5] = {IGNORE, IGNORE, IGNORE, IGNORE, IGNORE};
   uint8_t quickActionsTrigger = 0;
+  // xteink-pokemon: the swipe-down panel's hidden tiles, one bit per QuickTileKind (touch readers).
+  uint8_t quickPanelHidden = 0;
   // Tilt-based page turning on devices with a supported IMU (X3 and Sticky).
   uint8_t tiltPageTurn = TILT_OFF;
   uint8_t tiltPageTurnDirection = TILT_LEFT_RIGHT;

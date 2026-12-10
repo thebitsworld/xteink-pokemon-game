@@ -383,6 +383,7 @@ inline uint8_t shortcutRawValue(const ShortcutOptionCatalog catalog, const Cross
   switch (catalog) {
     case ShortcutOptionCatalog::SideButton:
       if (action == Action::ROTATE_FLIP) return CrossPointSettings::SIDE_ROTATE_FLIP;
+      if (action == Action::ROTATE_CW || action == Action::ROTATE_CCW) return SHORTCUT_OPTION_UNAVAILABLE;
       return static_cast<uint8_t>(action);
     case ShortcutOptionCatalog::PowerButton:
       return static_cast<uint8_t>(action);
@@ -976,7 +977,7 @@ inline std::vector<SettingInfo> buildControlsSettingsParentList(const std::vecto
   settings.reserve(3 + SLIDE_SWITCH_SETTINGS_COUNT + (hasHomeKey ? 1u : 0u) + (hasFrontButtons ? 2u : 0u) +
                    (hasTiltPageTurnSetting ? 1u : 0u) + (hasTiltPageTurnDirectionSetting ? 1u : 0u) +
                    (hasTiltNextPageOnlySetting ? 1u : 0u) + (hasTiltSensitivitySetting ? 1u : 0u) +
-                   (hasTapsGestures ? 1u : 0u) + 1u);
+                   (hasTapsGestures ? 1u : 0u) + 2u);
   if (hasHomeKey) {
     settings.push_back(SettingInfo::Submenu(StrId::STR_HOME_BUTTON, SettingAction::ControlsHomeButton));
   }
@@ -986,6 +987,8 @@ inline std::vector<SettingInfo> buildControlsSettingsParentList(const std::vecto
   }
   settings.push_back(SettingInfo::Submenu(StrId::STR_SIDE_BUTTONS, SettingAction::ControlsSideButtons));
   settings.push_back(SettingInfo::Action(StrId::STR_QUICK_ACTIONS, SettingAction::QuickActions));
+  // xteink-pokemon: the swipe-down panel's tiles, shown or hidden (touch readers only).
+  if (gpio.hasTouch()) settings.push_back(SettingInfo::Action(StrId::STR_QP_TILES, SettingAction::QuickPanelTiles));
   if (hasTapsGestures) {
     settings.push_back(SettingInfo::Submenu(StrId::STR_TAPS_AND_GESTURES, SettingAction::ControlsTapsGestures));
   }

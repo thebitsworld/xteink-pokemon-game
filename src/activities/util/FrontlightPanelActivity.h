@@ -46,6 +46,7 @@ class FrontlightPanelActivity final : public Activity {
   bool initialTouchscreenDisabled = false;
   bool previousTouchscreenRecoveryOverride = false;
   bool ttfRenderingChanged = false;
+  bool autoRotateChanged = false;  // the Auto-rotate tile, saved on close
   // Swallow the swipe/tap fallout of a slider drag so its release can't
   // trigger the back gesture and close the panel mid-adjustment.
   bool draggingSlider = false;
@@ -81,6 +82,12 @@ class FrontlightPanelActivity final : public Activity {
   void addStepSlider(UiApp::ScreenType& screen, const freeink::ui::Rect& row, uint8_t value,
                      freeink::ui::ActionId sliderAction, freeink::ui::ActionId stepAction);
   Rect homeButtonRect() const;
+  // The Rotate tile turns the page under the panel: an EPUB or TXT book.
+  bool rotatable() const;
+  bool largeTiles() const;  // 56 px tile icons on screens 600 px or more across
+  int visibleTileCount() const;
+  void addBarRow(UiApp::ScreenType& screen, const freeink::ui::Rect& row, freeink::ui::BitmapRef icon,
+                 uint8_t value, freeink::ui::ActionId sliderAction, freeink::ui::ActionId iconAction);
   // Height of the drop-down, derived from the content it holds (header +
   // sliders + toggle). Same layout math as buildPanelScreen so the frame,
   // content margin, and dismiss threshold all agree.

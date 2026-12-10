@@ -11,6 +11,7 @@ enum class FrontlightPanelAction : uint8_t {
   SyncProgress,
   NearbyPositionSync,
   SendNearbyBook,
+  RotateClockwise,  // xteink-pokemon: the quick panel's Rotate tile, a quarter turn of the page
 };
 
 enum class FrontlightBookSource : uint8_t { CurrentBook = 0, LastBook, DeviceOnly };

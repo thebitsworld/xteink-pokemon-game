@@ -52,6 +52,7 @@
 #include "OpdsServerListActivity.h"
 #include "QuickActions.h"
 #include "QuickActionsActivity.h"
+#include "QuickPanelTilesActivity.h"
 #include "ReleaseNotesActivity.h"
 #include "ScreenCalibrationActivity.h"
 #include "SdCardFontSystem.h"
@@ -1721,6 +1722,9 @@ void SettingsActivity::toggleCurrentSetting() {
         break;
       case SettingAction::QuickActions:
         startActivityForResult(std::make_unique<QuickActionsActivity>(renderer, mappedInput), resultHandler);
+        break;
+      case SettingAction::QuickPanelTiles:
+        startActivityForResult(std::make_unique<QuickPanelTilesActivity>(renderer, mappedInput), resultHandler);
         break;
       case SettingAction::ReaderFontOptions:
       case SettingAction::ReaderPageLayout:

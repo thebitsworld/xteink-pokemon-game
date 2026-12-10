@@ -226,6 +226,9 @@ void TxtReaderActivity::onExit() {
 }
 
 bool TxtReaderActivity::handleFrontlightPanelResult(const FrontlightPanelResult& result) {
+  if (result.action == FrontlightPanelAction::RotateClockwise && txt) {
+    return applyReaderOrientation(ReaderUtils::rotatedOrientation(SETTINGS.orientation, true));
+  }
   if (result.action != FrontlightPanelAction::SendNearbyBook || !txt) return false;
   saveProgress(currentPage);
   return activityManager.goToNearbyBookSend(txt->getPath(), true);
@@ -516,6 +519,8 @@ bool TxtReaderActivity::consumeLongPowerButtonHold() {
 bool TxtReaderActivity::supportsQuickAction(const CrossPointSettings::SHORT_PWRBTN action) {
   switch (action) {
     case CrossPointSettings::SHORT_PWRBTN::ROTATE_FLIP:
+    case CrossPointSettings::SHORT_PWRBTN::ROTATE_CW:
+    case CrossPointSettings::SHORT_PWRBTN::ROTATE_CCW:
     case CrossPointSettings::SHORT_PWRBTN::PREVIOUS_PAGE:
     case CrossPointSettings::SHORT_PWRBTN::SLEEP:
     case CrossPointSettings::SHORT_PWRBTN::FORCE_REFRESH:
@@ -542,6 +547,10 @@ bool TxtReaderActivity::executeReaderShortcutAction(const CrossPointSettings::SH
   switch (action) {
     case CrossPointSettings::SHORT_PWRBTN::ROTATE_FLIP:
       return applyReaderOrientation(ReaderUtils::flippedOrientation(SETTINGS.orientation));
+    case CrossPointSettings::SHORT_PWRBTN::ROTATE_CW:
+      return applyReaderOrientation(ReaderUtils::rotatedOrientation(SETTINGS.orientation, true));
+    case CrossPointSettings::SHORT_PWRBTN::ROTATE_CCW:
+      return applyReaderOrientation(ReaderUtils::rotatedOrientation(SETTINGS.orientation, false));
     case CrossPointSettings::SHORT_PWRBTN::PREVIOUS_PAGE:
       requestPageTurn(true, false);
       return true;
