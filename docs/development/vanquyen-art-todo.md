@@ -11,8 +11,9 @@ nav_order: 34
 đầu yêu vương trên hàng Bí cảnh (file `yeuvuong-<tên>-dau-icon`, để không đè ảnh yêu vương lớn), tông
 môn, Tàng Kinh Các, bí tịch, vật phẩm nhiệm vụ. Mục 11: trận pháp đã có trong game, hai icon
 `tran-tu-linh` và `tran-ho-son` hiện ngay; còn thiếu icon `tran-thanh-tam` và cảnh `tran-phap` (danh
-sách trận). Mục 8-10 đã chuyển sang `build` của inkdex: Trấn Yêu Tháp và đệ tử chờ tính năng, linh điền
-đã có trong game nhưng màn hình chưa gọi ảnh `linh-dien`; khi cần thì thêm tên vào
+sách trận). Mục 8-10 đã chuyển sang `build` của inkdex: Trấn Yêu Tháp đã có trong game (cảnh
+`tran-yeu-thap` trên đầu trang tháp, tên đã có trong `generate_vanquyen_art.py`, 2026-12-10), đệ tử chờ tính
+năng, linh điền đã có trong game nhưng màn hình chưa gọi ảnh `linh-dien`; khi cần thì thêm tên vào
 `generate_vanquyen_art.py`. Gói ảnh trên thẻ SD cần tạo lại (bản
 release sau) thì máy mới có ảnh; thiếu ảnh mới thì màn hình dùng icon cũ.
 
