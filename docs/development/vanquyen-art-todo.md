@@ -6,7 +6,7 @@ nav_order: 34
 
 # Vạn Quyển: ảnh cần vẽ thêm (2026-12-09)
 
-**Cập nhật 2026-12-10: cả 11 ảnh đã vẽ** (inkdex `assets/game/src`, bản gốc trong `goc/src`). Mục
+**Cập nhật 2026-12-10: cả 11 ảnh đã vẽ; thêm mục 12 (icon tháp và bế quan) chờ vẽ** (inkdex `assets/game/src`, bản gốc trong `goc/src`). Mục
 1-7 đã hiện trong game: tâm ma trong trận tâm ma kiếp, icon riêng của ba lò (Luyện đan, Phường thị),
 đầu yêu vương trên hàng Bí cảnh (file `yeuvuong-<tên>-dau-icon`, để không đè ảnh yêu vương lớn), tông
 môn, Tàng Kinh Các, bí tịch, vật phẩm nhiệm vụ. Mục 11 (trận pháp) vẽ lại với ba trận cùng ảnh cảnh
@@ -350,6 +350,37 @@ dome of light over it, no people, slight top-down 3/4 view, centered.
 Plain pure white background, no ground beyond the platform, no shadow, no
 scenery, centered, character sprite. Square image, 1024x1024. Match the style
 of the attached reference image.
+```
+
+### 12. Icon tháp và bế quan · lưu `vatpham-thap-be-quan.webp` (chờ vẽ, code đã gọi)
+
+**Ở đâu:** dòng **Trấn Yêu Tháp** cuối trang Bí cảnh (năm dòng bí cảnh phía trên có đầu yêu vương, dòng
+tháp chưa có gì) và việc **Bế quan** trên trang một đệ tử (ba việc kia có icon thảo dược, yêu đan, linh
+thạch). Code gọi `tran-yeu-thap-nho-icon` và `be-quan-icon`; tên đã có trong `ICONS` của
+`generate_vanquyen_art.py`. Chưa có ảnh thì hai dòng không có icon.
+**Tách thành:** `tran-yeu-thap-nho`, `be-quan` (theo thứ tự trái sang phải).
+
+```
+detailed grayscale pixel art, modern 16-bit style, monochrome, no color,
+soft diffused light, clean 2 px dark outlines, no text, no logo, no signature,
+no watermark.
+
+An item sheet of two separate game icons for a chinese cultivation game,
+arranged in a single row from left to right, each icon the same size, simple
+bold shapes that stay readable when shrunk to 48 px. The icons must NOT touch
+or overlap: leave wide empty white space between them.
+
+In this order:
+1. A tall narrow demon-sealing pagoda tower seen from the front: many stacked
+   tiers with upturned eaves, heavy iron chains wrapped around it, a glowing
+   seal talisman on its door, a few dark wisps escaping from the top.
+2. A young cultivator in secluded meditation, seen from the front: sitting
+   cross-legged on a round straw cushion, eyes closed, hands resting in a
+   meditation gesture, a soft ring of spirit energy circling the body.
+
+Plain pure white background, no ground, no shadow, no scenery, no labels, no
+numbers, no letters. Wide landscape 3:2 image, 1536x1024. Match the style of
+the attached reference image.
 ```
 
 Ý 10 (tiết khí và lễ Tết) chưa cần ảnh riêng: dùng chữ trên thẻ Tu luyện như rằm và mùng một.
