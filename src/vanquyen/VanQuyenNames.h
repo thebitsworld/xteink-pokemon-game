@@ -17,6 +17,8 @@ const char* lifeTitle(uint8_t lives);  // "" for the first life
 const char* gradeName(vanquyen::Grade grade);
 const char* speciesName(uint8_t species);
 const char* herbName(vanquyen::Element element);
+// Linh điền: the bad weather of a plant's overcoming season ("Sương giá" for Hỏa).
+const char* weatherName(vanquyen::Element plant);
 const char* pillName(vanquyen::Pill pill);
 const char* loDanName(uint8_t lo);
 void phapBaoName(uint8_t item, char* out, size_t outSize);

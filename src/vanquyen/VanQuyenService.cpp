@@ -171,12 +171,14 @@ bool VanQuyenService::homeCard(HomeCard& out) {
 }
 
 void VanQuyenService::refreshSect(State& out) {
-  if (!ensureLoaded() || !inSect(state_)) return;
+  if (!ensureLoaded()) return;
   std::unique_ptr<State> next = newState(state_);
   if (!next) return;
-  const bool board = refreshQuests(*next, localDay());
-  const bool rank = promote(*next) > 0;
-  if ((!board && !rank) || !save(*next)) return;
+  const uint32_t today = localDay();
+  const bool board = inSect(*next) && refreshQuests(*next, today);
+  const bool rank = inSect(*next) && promote(*next) > 0;
+  const bool field = settleField(*next, today);
+  if ((!board && !rank && !field) || !save(*next)) return;
   state_ = *next;
   out = state_;
 }
@@ -342,6 +344,15 @@ bool VanQuyenService::beastAction(const BeastAction action, const uint8_t arg, S
       break;
     case BeastAction::LearnBiTich:
       ok = learnBiTich(s, arg);
+      break;
+    case BeastAction::PlantField:
+      ok = plantField(s, static_cast<uint8_t>(arg / 8), static_cast<Element>((arg % 8) % ELEMENT_COUNT));
+      break;
+    case BeastAction::UprootField:
+      ok = uprootField(s, arg);
+      break;
+    case BeastAction::HarvestField:
+      ok = harvestField(s, arg, lastHarvest_);
       break;
     case BeastAction::ClearSectNews:
       ok = s.sectNews != 0;

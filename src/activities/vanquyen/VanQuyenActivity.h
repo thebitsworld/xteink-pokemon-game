@@ -90,6 +90,8 @@ class VanQuyenActivity final : public Activity {
     SectMain,    // Tông môn: joining, then the week's quests
     SectDonate,  // nộp thêm: the quest items held, one for cống hiến
     SectLibrary,  // Tàng Kinh Các: the bí tịch, learned with cống hiến
+    FieldMain,    // Linh điền (in Bảo khố): the plots
+    FieldPlot,    // one plot: sow, harvest or uproot
   };
   enum class RowKind : uint8_t { Info, Incubator, Bag, Beast, EggGrade, Action, Open, Explore };
   struct Row {
@@ -120,6 +122,9 @@ class VanQuyenActivity final : public Activity {
   // The list Back returns to from `view_`; false at a page's main list.
   bool parentView(BeastView& out) const;
   int drawItemsInfo(int x, int y, int width);
+  // Linh điền: a plot's state for its rows (growing, ripe, wilted, today's weather).
+  std::string plotStatus(uint8_t plot) const;
+  std::string fieldSeasonLine(vanquyen::Element plant) const;
   bool listPage() const {
     return (page_ == Page::Beasts || page_ == Page::Items || page_ == Page::BiCanh || page_ == Page::Sect) &&
            message_.empty() && !error_;

@@ -2,6 +2,7 @@
 
 #include "VanQuyenGame.h"
 
+#include "VanQuyenField.h"
 #include "VanQuyenSect.h"
 
 #include <algorithm>
@@ -289,6 +290,8 @@ uint32_t creditMinutes(State& state, const uint16_t minutes, const Element eleme
     state.dayIndex = dayIndex;
     state.minutesToday = 0;
   }
+  // Linh điền: a new day settles the weather of the day before.
+  settleField(state, dayIndex);
 
   // Sum in percent-units so partial minutes at the reduced rates are not lost.
   // A Hộ Mạch Đan taken today lifts the daily cap.
@@ -356,6 +359,7 @@ uint32_t creditMinutes(State& state, const uint16_t minutes, const Element eleme
 
   rollEggs(state, minutes, events);
   rollHerbs(state, minutes, element, events);
+  growField(state, minutes, element);
   rollEncounters(state, minutes, element, events);
   heal(state, minutes);
   incubate(state, minutes, element, events);
@@ -789,6 +793,9 @@ Attention attention(const State& state) {
   out.newPhapBao = state.newPhapBao;
   out.encounters = encounterCount(state);
   out.sectNews = state.sectRank > 0 && state.sectNews != 0;
+  for (uint8_t plot = 0; plot < FIELD_PLOTS; ++plot) {
+    out.field = out.field || plotRipe(state, plot) || plotWilted(state, plot) || plotAtRisk(state, plot);
+  }
   return out;
 }
 
@@ -1519,6 +1526,17 @@ void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]) {
   *p++ = state.sectNews;
   // Version 13.
   put16(p, state.biTich);
+  // Version 14.
+  for (const FieldPlot& f : state.field) {
+    *p++ = f.element;
+    *p++ = f.flags;
+    put16(p, f.growth);
+    *p++ = f.cure;
+    put32(p, f.wiltDay);
+  }
+  put32(p, state.fieldDay);
+  *p++ = state.fieldSeason;
+  for (const uint8_t m : state.fieldGuard) *p++ = m;
   const uint32_t crc = crc32(0, out, static_cast<size_t>(p - out));
   put32(p, crc);
 }
@@ -1553,6 +1571,8 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
     total = SAVE_V11_BYTES;
   } else if (version == 12 && payload == SAVE_PAYLOAD_V12_BYTES) {
     total = SAVE_V12_BYTES;
+  } else if (version == 13 && payload == SAVE_PAYLOAD_V13_BYTES) {
+    total = SAVE_V13_BYTES;
   } else if (version == SAVE_VERSION && payload == SAVE_PAYLOAD_BYTES) {
     total = SAVE_BYTES;
   } else {
@@ -1693,6 +1713,26 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
   if (version >= 13) {
     s.biTich = get16(p);
     if (s.biTich >= (1U << BI_TICH_COUNT)) return false;
+  }
+  if (version >= 14) {
+    for (FieldPlot& f : s.field) {
+      f.element = *p++;
+      f.flags = *p++;
+      f.growth = get16(p);
+      f.cure = *p++;
+      f.wiltDay = get32(p);
+      if (f.element > ELEMENT_COUNT || (f.flags & ~FIELD_WILTED) != 0 || f.growth > FIELD_GROW_UNITS ||
+          f.cure >= FIELD_CURE_MINUTES) {
+        return false;
+      }
+    }
+    s.fieldDay = get32(p);
+    s.fieldSeason = *p++;
+    for (uint8_t& m : s.fieldGuard) {
+      m = *p++;
+      if (m > FIELD_GUARD_MINUTES) return false;
+    }
+    if (s.fieldSeason > ELEMENT_COUNT) return false;
   }
   if (s.realm > LAST_REALM || s.finishedNext >= FINISHED_RING || s.congPhapNext >= CONG_PHAP_SLOTS || s.bua > MAX_BUA ||
       s.thienLinhCan > ELEMENT_COUNT || s.beastCount > BEAST_MAX || s.hoPhap > s.beastCount) {

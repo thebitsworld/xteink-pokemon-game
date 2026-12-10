@@ -1,5 +1,6 @@
 #include <VanQuyenBattle.h>
 #include <VanQuyenBiCanh.h>
+#include <VanQuyenField.h>
 #include <VanQuyenGame.h>
 #include <VanQuyenSect.h>
 #include <gtest/gtest.h>
@@ -2309,4 +2310,272 @@ TEST(VanQuyenTietKhi, DoanNgoDoublesTheLinhThachOfAWin) {
   BattleReward reward;
   ASSERT_TRUE(finishBattle(s, b, reward));
   EXPECT_EQ(reward.linhThach, winLinhThach(0) * DOAN_NGO_LINH_THACH_TIMES);
+}
+
+// --- Linh điền (docs/development/vanquyen-linh-dien.md) ---
+
+namespace {
+State farmer(const uint8_t realm = 1) {
+  State s{};
+  s.realm = realm;
+  for (uint8_t& n : s.herbs) n = 10;
+  return s;
+}
+// A day that is (or is not) a bad day for `plant`, from `from` on.
+uint32_t dayWhere(const Element plant, const bool bad, uint32_t from = 21000) {
+  while (fieldBadDay(from, plant) != bad) ++from;
+  return from;
+}
+}  // namespace
+
+TEST(VanQuyenField, PlotsOpenByRealmAndAllAfterPhiThang) {
+  State s{};
+  EXPECT_EQ(fieldPlots(s), 0);
+  EXPECT_FALSE(plantField(s, 0, Element::Kim));
+  s.realm = 1;
+  EXPECT_EQ(fieldPlots(s), 1);
+  s.realm = 3;
+  EXPECT_EQ(fieldPlots(s), 2);
+  s.realm = 5;
+  EXPECT_EQ(fieldPlots(s), 3);
+  s.realm = 0;
+  s.lives = 1;
+  EXPECT_EQ(fieldPlots(s), 3);
+}
+
+TEST(VanQuyenField, SeasonsFeedMatchAndOvercome) {
+  EXPECT_EQ(fieldSeasonFor(Element::Thuy, Element::Moc), FieldSeason::Feeds);
+  EXPECT_EQ(fieldSeasonFor(Element::Moc, Element::Moc), FieldSeason::Same);
+  EXPECT_EQ(fieldSeasonFor(Element::Kim, Element::Moc), FieldSeason::Overcomes);
+  EXPECT_EQ(fieldSeasonFor(Element::Hoa, Element::Moc), FieldSeason::Plain);
+  EXPECT_EQ(fieldBadSeason(Element::Hoa), Element::Thuy);
+  EXPECT_EQ(fieldBadSeason(Element::Kim), Element::Hoa);
+  EXPECT_EQ(fieldBadSeason(Element::Thuy), Element::Tho);
+  EXPECT_EQ(fieldGoodSeason(Element::Tho), Element::Hoa);
+  // About one day in three is bad.
+  unsigned bad = 0;
+  for (uint32_t d = 20000; d < 23000; ++d) bad += fieldBadDay(d, Element::Moc) ? 1 : 0;
+  EXPECT_GT(bad, 900U);
+  EXPECT_LT(bad, 1100U);
+  // Each element has its own bad days: Kim and Hỏa together about one day in nine.
+  unsigned both = 0;
+  for (uint32_t d = 20000; d < 23000; ++d) both += fieldBadDay(d, Element::Kim) && fieldBadDay(d, Element::Hoa) ? 1 : 0;
+  EXPECT_GT(both, 230U);
+  EXPECT_LT(both, 430U);
+}
+
+TEST(VanQuyenField, PlantGrowAndHarvest) {
+  State s = farmer();
+  ASSERT_TRUE(plantField(s, 0, Element::Hoa));
+  EXPECT_EQ(s.herbs[3], 9);
+  EXPECT_FALSE(plantField(s, 0, Element::Kim));  // taken
+  EXPECT_FALSE(plantField(s, 1, Element::Kim));  // not open
+  // A Kim book, no season known: the plain rate.
+  creditMinutes(s, FIELD_GROW_MINUTES - 10, Element::Kim, 0);
+  EXPECT_FALSE(plotRipe(s, 0));
+  FieldHarvest h;
+  EXPECT_FALSE(harvestField(s, 0, h));
+  creditMinutes(s, 10, Element::Kim, 0);
+  ASSERT_TRUE(plotRipe(s, 0));
+  const uint8_t before = s.herbs[3];
+  ASSERT_TRUE(harvestField(s, 0, h));
+  EXPECT_EQ(h.herbs, FIELD_HARVEST);
+  EXPECT_EQ(s.herbs[3], before + FIELD_HARVEST);
+  EXPECT_FALSE(plotPlanted(s, 0));
+}
+
+TEST(VanQuyenField, ItsBookAndAFeedingSeasonGrowFaster) {
+  State s = farmer();
+  ASSERT_TRUE(plantField(s, 0, Element::Moc));
+  growField(s, 100, Element::Moc);  // its own element: x1.5
+  EXPECT_EQ(s.field[0].growth, 300);
+  s.today = DayContext{};
+  s.today.known = true;
+  s.today.season = Element::Thuy;   // feeds Mộc
+  growField(s, 10, Element::Kim);   // x1.5
+  EXPECT_EQ(s.field[0].growth, 330);
+  growField(s, 10, Element::Moc);   // both: x2
+  EXPECT_EQ(s.field[0].growth, 370);
+  growField(s, 1000, Element::Moc);
+  EXPECT_EQ(s.field[0].growth, FIELD_GROW_UNITS);
+}
+
+TEST(VanQuyenField, OwnSeasonGivesOneMore) {
+  State s = farmer();
+  ASSERT_TRUE(plantField(s, 0, Element::Kim));
+  growField(s, FIELD_GROW_MINUTES, Element::Tho);
+  s.today.known = true;
+  s.today.season = Element::Kim;
+  EXPECT_EQ(plotYield(s, 0), FIELD_HARVEST + FIELD_SAME_SEASON_EXTRA);
+}
+
+TEST(VanQuyenField, BadDayWiltsAnUnkeptPlant) {
+  State s = farmer();
+  ASSERT_TRUE(plantField(s, 0, Element::Hoa));
+  s.today.known = true;
+  s.today.season = Element::Thuy;  // overcomes Hỏa: sương giá
+  const uint32_t bad = dayWhere(Element::Hoa, true);
+  settleField(s, bad);
+  EXPECT_TRUE(plotAtRisk(s, 0));
+  Attention a = attention(s);
+  EXPECT_TRUE(a.field);
+  // A Kim book that day does not keep it.
+  creditMinutes(s, 30, Element::Kim, bad);
+  EXPECT_TRUE(plotAtRisk(s, 0));
+  settleField(s, bad + 1);
+  EXPECT_TRUE(plotWilted(s, 0));
+  EXPECT_EQ(s.field[0].wiltDay, bad);
+  // Ripe and wilted: half.
+  growField(s, FIELD_GROW_MINUTES, Element::Kim);
+  s.today.season = Element::Kim;
+  EXPECT_EQ(plotYield(s, 0), FIELD_HARVEST / 2);
+}
+
+TEST(VanQuyenField, ReadingItsElementKeepsItAndCuresIt) {
+  State s = farmer();
+  ASSERT_TRUE(plantField(s, 0, Element::Hoa));
+  s.today.known = true;
+  s.today.season = Element::Thuy;
+  const uint32_t bad = dayWhere(Element::Hoa, true);
+  creditMinutes(s, FIELD_GUARD_MINUTES, Element::Hoa, bad);
+  EXPECT_FALSE(plotAtRisk(s, 0));
+  settleField(s, bad + 1);
+  EXPECT_FALSE(plotWilted(s, 0));
+  // Wilted later: 30 minutes of Hỏa in pieces cure it.
+  const uint32_t bad2 = dayWhere(Element::Hoa, true, bad + 1);
+  settleField(s, bad2);
+  settleField(s, bad2 + 1);
+  ASSERT_TRUE(plotWilted(s, 0));
+  growField(s, FIELD_CURE_MINUTES - 5, Element::Hoa);
+  EXPECT_TRUE(plotWilted(s, 0));
+  growField(s, 5, Element::Hoa);
+  EXPECT_FALSE(plotWilted(s, 0));
+}
+
+TEST(VanQuyenField, HuyenQuyKeepsTheFirstPlot) {
+  State s = farmer(3);
+  ASSERT_TRUE(addBeast(s, HUYEN_QUY, Grade::Pham));
+  ASSERT_TRUE(contractBeast(s, 0) || (s.beasts[0].flags & BEAST_CONTRACTED) != 0);
+  ASSERT_TRUE(plantField(s, 0, Element::Hoa));
+  ASSERT_TRUE(plantField(s, 1, Element::Hoa));
+  s.today.known = true;
+  s.today.season = Element::Thuy;
+  const uint32_t bad = dayWhere(Element::Hoa, true);
+  settleField(s, bad);
+  EXPECT_FALSE(plotAtRisk(s, 0));
+  EXPECT_TRUE(plotAtRisk(s, 1));
+  settleField(s, bad + 1);
+  EXPECT_FALSE(plotWilted(s, 0));
+  EXPECT_TRUE(plotWilted(s, 1));
+}
+
+TEST(VanQuyenField, GoodDaysOtherSeasonsAndUnseenDaysDoNothing) {
+  // Each case: one seen day, then the next day settles it.
+  const auto wiltsAfter = [](const Element season, const bool known, const uint32_t day, const uint32_t next) {
+    State s = farmer();
+    EXPECT_TRUE(plantField(s, 0, Element::Hoa));
+    s.today.known = known;
+    s.today.season = season;
+    settleField(s, day);
+    settleField(s, next);
+    return plotWilted(s, 0);
+  };
+  const uint32_t good = dayWhere(Element::Hoa, false);
+  const uint32_t bad = dayWhere(Element::Hoa, true);
+  EXPECT_TRUE(wiltsAfter(Element::Thuy, true, bad, bad + 1));
+  EXPECT_FALSE(wiltsAfter(Element::Thuy, true, good, good + 1));
+  // A bad day in a season that does not overcome Hỏa.
+  EXPECT_FALSE(wiltsAfter(Element::Moc, true, bad, bad + 1));
+  EXPECT_FALSE(wiltsAfter(Element::Hoa, true, bad, bad + 1));
+  // Unknown clock: no weather.
+  EXPECT_FALSE(wiltsAfter(Element::Thuy, false, bad, bad + 1));
+  // Days the game never saw (bad ones among them) leave the plant alone.
+  EXPECT_FALSE(wiltsAfter(Element::Thuy, true, good, good + 40));
+}
+
+TEST(VanQuyenField, AWiltedPlantDiesAfterFifteenDays) {
+  State s = farmer();
+  ASSERT_TRUE(plantField(s, 0, Element::Hoa));
+  s.today.known = true;
+  s.today.season = Element::Thuy;
+  const uint32_t bad = dayWhere(Element::Hoa, true);
+  settleField(s, bad);
+  settleField(s, bad + 1);
+  ASSERT_TRUE(plotWilted(s, 0));
+  EXPECT_EQ(plotDaysLeft(s, 0, bad + 1), FIELD_DEATH_DAYS - 1);
+  settleField(s, bad + FIELD_DEATH_DAYS - 1);
+  EXPECT_TRUE(plotPlanted(s, 0));
+  settleField(s, bad + FIELD_DEATH_DAYS);
+  EXPECT_FALSE(plotPlanted(s, 0));
+}
+
+TEST(VanQuyenField, UprootFullStoreAndChuyenThe) {
+  State s = farmer();
+  ASSERT_TRUE(plantField(s, 0, Element::Tho));
+  EXPECT_TRUE(uprootField(s, 0));
+  EXPECT_FALSE(uprootField(s, 0));
+  EXPECT_EQ(s.herbs[4], 9);  // the seed is not given back
+  ASSERT_TRUE(plantField(s, 0, Element::Tho));
+  growField(s, FIELD_GROW_MINUTES, Element::Kim);
+  s.herbs[4] = HERB_MAX - 1;
+  FieldHarvest h;
+  ASSERT_TRUE(harvestField(s, 0, h));
+  EXPECT_EQ(h.herbs, 1);
+  EXPECT_EQ(s.herbs[4], HERB_MAX);
+  // The plants stay through chuyển thế, and every plot stays open.
+  ASSERT_TRUE(plantField(s, 0, Element::Kim));
+  s.realm = LAST_REALM;
+  ASSERT_TRUE(chuyenThe(s));
+  EXPECT_TRUE(plotPlanted(s, 0));
+  EXPECT_EQ(fieldPlots(s), FIELD_PLOTS);
+}
+
+TEST(VanQuyenField, HarvestDropsLinhMocInTheSect) {
+  State s = sectMember(1);
+  for (uint8_t& n : s.herbs) n = 10;
+  unsigned items = 0;
+  for (int i = 0; i < 200; ++i) {
+    ASSERT_TRUE(plantField(s, 0, Element::Moc));
+    growField(s, FIELD_GROW_MINUTES, Element::Kim);
+    FieldHarvest h;
+    ASSERT_TRUE(harvestField(s, 0, h));
+    items += h.questItem != 0 ? 1 : 0;
+    s.herbs[1] = 10;
+  }
+  EXPECT_GT(items, 40U);
+  EXPECT_LT(items, 120U);
+}
+
+TEST(VanQuyenField, SaveV14KeepsItAndV13StillLoads) {
+  State s = farmer(3);
+  ASSERT_TRUE(plantField(s, 1, Element::Thuy));
+  s.field[1].growth = 123;
+  s.field[1].flags = FIELD_WILTED;
+  s.field[1].cure = 7;
+  s.field[1].wiltDay = 20500;
+  s.fieldDay = 20501;
+  s.fieldSeason = 3;
+  s.fieldGuard[2] = 9;
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.field[1].element, 3);
+  EXPECT_EQ(back.field[1].growth, 123);
+  EXPECT_EQ(back.field[1].flags, FIELD_WILTED);
+  EXPECT_EQ(back.field[1].cure, 7);
+  EXPECT_EQ(back.field[1].wiltDay, 20500U);
+  EXPECT_EQ(back.fieldDay, 20501U);
+  EXPECT_EQ(back.fieldSeason, 3);
+  EXPECT_EQ(back.fieldGuard[2], 9);
+  uint8_t v13[SAVE_V13_BYTES];
+  std::memcpy(v13, bytes, SAVE_V13_BYTES - 4);
+  rewriteVersion(v13, SAVE_V13_BYTES, 13, SAVE_PAYLOAD_V13_BYTES);
+  State old{};
+  ASSERT_TRUE(decodeState(v13, sizeof(v13), old));
+  EXPECT_FALSE(plotPlanted(old, 1));
+  EXPECT_EQ(old.fieldDay, 0U);
+  s.field[0].element = ELEMENT_COUNT + 1;  // no such element
+  encodeState(s, bytes);
+  EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
 }

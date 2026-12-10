@@ -96,6 +96,13 @@ const char* speciesName(const uint8_t species) {
 
 const char* herbName(const Element element) { return I18N.get(HERBS[elementIndex(element)]); }
 
+const char* weatherName(const Element plant) {
+  static constexpr StrId WEATHER[vanquyen::ELEMENT_COUNT] = {StrId::STR_VQ_WEATHER_0, StrId::STR_VQ_WEATHER_1,
+                                                            StrId::STR_VQ_WEATHER_2, StrId::STR_VQ_WEATHER_3,
+                                                            StrId::STR_VQ_WEATHER_4};
+  return I18N.get(WEATHER[elementIndex(plant)]);
+}
+
 const char* pillName(const vanquyen::Pill pill) {
   const auto p = static_cast<uint8_t>(pill);
   return I18N.get(PILLS[p < vanquyen::PILL_COUNT ? p : 0]);

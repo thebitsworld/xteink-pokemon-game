@@ -9,7 +9,9 @@ the beast just hatched a thú quý; VQ_LIVES=<n> sets the chuyển thế count; 
 save then, and VQ_SECT=<1-4> puts the cultivator in the tông môn at that rank with this week's board
 (a reading quest under way, a won one, a collect quest ready to hand in) and some quest items;
 VQ_ROOTS=<k,m,t,h,th> the five linh căn, VQ_CONG_HIEN=<n> the cống hiến to spend (default 180) and VQ_BI_TICH=<bits> the bí tịch learned (bit
-element * 3 + tầng - 1, default none).
+element * 3 + tầng - 1, default none). It is a v14 save: VQ_FIELD=<plot>,<plot>,<plot> plants the
+linh điền, each plot "<element 0-4>:<minutes grown>:<wilted days ago, - for not wilted>" or "" (empty),
+with today seen in season VQ_FIELD_SEASON (element 0-4, default 2 = Thủy; -1 unknown).
 
 Usage: VQ_LK=<linh khí> VQ_REALM=<0-9> VQ_TRIAL=<trial days> [VQ_BEASTS=1] vanquyen_test_save.py <out> <today-local-day>
 """
@@ -98,6 +100,18 @@ if os.environ.get('VQ_BEASTS') == '1':
     else:
         payload += struct.pack("<BIII", 0, 0, 0, 0) + bytes(8 * 3) + bytes(9) + struct.pack("<BB", 0, 0)
     payload += struct.pack("<H", int(os.environ.get("VQ_BI_TICH", "0"), 0))
+    # v14: linh điền.
+    version = 14
+    plots = (os.environ.get("VQ_FIELD", "") + ",,").split(",")[:3]
+    for plot in plots:
+        if not plot:
+            payload += bytes(9)
+            continue
+        element, grown, wilted = plot.split(":")
+        flags, wilt_day = (0, 0) if wilted == "-" else (1, today - int(wilted))
+        payload += struct.pack("<BBHBI", int(element) + 1, flags, min(960, int(grown) * 2), 0, wilt_day)
+    season = int(os.environ.get("VQ_FIELD_SEASON", "2"))
+    payload += struct.pack("<IB5B", today, season + 1 if season >= 0 else 0, 0, 0, 0, 0, 0)
 head = b"VQS1" + struct.pack("<HH", version, len(payload))
 body = head + payload
 open(out, "wb").write(body + struct.pack("<I", zlib.crc32(body) & 0xFFFFFFFF))

@@ -1820,6 +1820,8 @@ void VanQuyenActivity::activateRow(const int index) {
   }
   confirmRow_ = -1;
   auto& service = vanquyen::deviceVanQuyenService();
+  // A harvest empties the plot: its plant, for the notice.
+  const vanquyen::Element harvested = vanquyen::plotElement(state_, row.arg % vanquyen::FIELD_PLOTS);
   if (!service.beastAction(row.action, row.arg, state_)) {
     LOG_ERR("VanQuyen", "Beast action %u on %u failed", static_cast<unsigned>(row.action),
             static_cast<unsigned>(row.arg));
@@ -1893,13 +1895,35 @@ void VanQuyenActivity::activateRow(const int index) {
       case vanquyen::BeastAction::BuyQuestItem:
         std::snprintf(text, sizeof(text), "%s", tr(STR_VQ_BOUGHT));
         break;
+      case vanquyen::BeastAction::PlantField:
+        std::snprintf(text, sizeof(text), tr(STR_VQ_FIELD_PLANTED),
+                      vqtext::herbName(static_cast<vanquyen::Element>((row.arg % 8) % vanquyen::ELEMENT_COUNT)));
+        break;
+      case vanquyen::BeastAction::HarvestField: {
+        const vanquyen::FieldHarvest& h = service.lastHarvest();
+        if (h.questItem != 0) {
+          std::snprintf(text, sizeof(text), tr(STR_VQ_FIELD_HARVESTED_ITEM), static_cast<unsigned>(h.herbs),
+                        vqtext::herbName(harvested), questItemName(static_cast<uint8_t>(h.questItem - 1)).c_str());
+        } else {
+          std::snprintf(text, sizeof(text), tr(STR_VQ_FIELD_HARVESTED), static_cast<unsigned>(h.herbs),
+                        vqtext::herbName(harvested));
+        }
+        break;
+      }
+      case vanquyen::BeastAction::UprootField:
+        std::snprintf(text, sizeof(text), "%s", tr(STR_VQ_FIELD_UPROOTED));
+        break;
       default:
         break;
     }
     const int keep = selected_;
     const BeastView before = view_;
+    const bool fieldAction = row.action == vanquyen::BeastAction::PlantField ||
+                             row.action == vanquyen::BeastAction::HarvestField ||
+                             row.action == vanquyen::BeastAction::UprootField;
     const BeastView view =
-        row.action == vanquyen::BeastAction::EquipPhapBao || row.action == vanquyen::BeastAction::UnequipPhapBao
+        fieldAction ? BeastView::FieldMain
+        : row.action == vanquyen::BeastAction::EquipPhapBao || row.action == vanquyen::BeastAction::UnequipPhapBao
             ? BeastView::ItemsMain
         : row.action == vanquyen::BeastAction::FusePhapBao ? BeastView::PbBag
                                                            : view_;
@@ -2323,6 +2347,9 @@ bool VanQuyenActivity::parentView(BeastView& out) const {
     case BeastView::SectLibrary:
       out = BeastView::SectMain;
       return true;
+    case BeastView::FieldPlot:
+      out = BeastView::FieldMain;
+      return true;
     case BeastView::EggMenu:
       out = BeastView::Bag;
       return true;
@@ -2362,6 +2389,37 @@ void VanQuyenActivity::buildItemRows() {
   const auto none = vanquyen::BeastAction::ClearNew;
   switch (view_) {
     case BeastView::ItemsMain: {
+      // Linh điền: what grows, or what threatens it today.
+      const uint8_t plots = vanquyen::fieldPlots(state_);
+      if (plots == 0) {
+        std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_FIELD_OPENS), vqtext::realmName(vanquyen::FIELD_FIRST_REALM));
+        add(tr(STR_VQ_FIELD), buffer, RowKind::Info, 0);
+        rows_.back().dim = true;
+      } else {
+        unsigned growing = 0, ripe = 0, empty = 0;
+        std::string alert;
+        for (uint8_t plot = 0; plot < plots; ++plot) {
+          if (!vanquyen::plotPlanted(state_, plot)) {
+            ++empty;
+          } else if (vanquyen::plotRipe(state_, plot)) {
+            ++ripe;
+          } else {
+            ++growing;
+          }
+          if (alert.empty() && (vanquyen::plotAtRisk(state_, plot) || vanquyen::plotWilted(state_, plot))) {
+            alert = plotStatus(plot);
+          }
+        }
+        if (!alert.empty()) {
+          std::snprintf(buffer, sizeof(buffer), "%s", alert.c_str());
+        } else if (growing + ripe == 0) {
+          std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_FIELD_SUM_EMPTY), empty);
+        } else {
+          std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_FIELD_SUM), growing, ripe);
+        }
+        add(tr(STR_VQ_FIELD), buffer, RowKind::Open, 0, none, BeastView::FieldMain);
+        rows_.back().icon = herbIcon(vanquyen::plotElement(state_, 0));
+      }
       std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_ALCHEMY_SUB), vqtext::loDanName(state_.loDan),
                     static_cast<unsigned>(vanquyen::pillSuccessPercent(state_)));
       add(tr(STR_VQ_ALCHEMY), buffer, RowKind::Open, 0, none, BeastView::CraftList);
@@ -2534,6 +2592,71 @@ void VanQuyenActivity::buildItemRows() {
       if (rows_.size() == 1) add(tr(STR_VQ_NO_FREE_PB_SLOT), "", RowKind::Info, 0);
       break;
     }
+    case BeastView::FieldMain:
+      for (uint8_t plot = 0; plot < vanquyen::FIELD_PLOTS; ++plot) {
+        if (plot >= vanquyen::fieldPlots(state_)) {
+          std::snprintf(title, sizeof(title), tr(STR_VQ_FIELD_LOCKED), static_cast<unsigned>(plot) + 1U,
+                        vqtext::realmName(vanquyen::FIELD_PLOT_REALM[plot]));
+          add(title, "", RowKind::Info, plot);
+          rows_.back().dim = true;
+          continue;
+        }
+        if (!vanquyen::plotPlanted(state_, plot)) {
+          std::snprintf(title, sizeof(title), tr(STR_VQ_FIELD_EMPTY), static_cast<unsigned>(plot) + 1U);
+          add(title, tr(STR_VQ_FIELD_SOW_SUB), RowKind::Open, plot, none, BeastView::FieldPlot);
+          continue;
+        }
+        const vanquyen::Element plant = vanquyen::plotElement(state_, plot);
+        std::snprintf(title, sizeof(title), tr(STR_VQ_FIELD_PLOT), static_cast<unsigned>(plot) + 1U,
+                      vqtext::herbName(plant));
+        add(title, plotStatus(plot), RowKind::Open, plot, none, BeastView::FieldPlot);
+        rows_.back().icon = herbIcon(plant);
+        if (!vanquyen::plotWilted(state_, plot) && !vanquyen::plotAtRisk(state_, plot)) {
+          rows_.back().barValue = static_cast<uint16_t>(state_.field[plot].growth / 2);
+          rows_.back().barTotal = vanquyen::FIELD_GROW_MINUTES;
+        }
+      }
+      break;
+    case BeastView::FieldPlot: {
+      const uint8_t plot = viewArg_;
+      if (plot >= vanquyen::fieldPlots(state_)) break;
+      if (!vanquyen::plotPlanted(state_, plot)) {
+        for (uint8_t e = 0; e < vanquyen::ELEMENT_COUNT; ++e) {
+          const auto element = static_cast<vanquyen::Element>(e);
+          std::snprintf(title, sizeof(title), tr(STR_VQ_FIELD_SOW_WITH), vqtext::herbName(element),
+                        static_cast<unsigned>(state_.herbs[e]));
+          const bool can = state_.herbs[e] > 0;
+          add(title, fieldSeasonLine(element), can ? RowKind::Action : RowKind::Info, vanquyen::fieldArg(plot, element),
+              vanquyen::BeastAction::PlantField);
+          rows_.back().dim = !can;
+          rows_.back().icon = herbIcon(element);
+        }
+        break;
+      }
+      const vanquyen::Element plant = vanquyen::plotElement(state_, plot);
+      std::snprintf(title, sizeof(title), tr(STR_VQ_FIELD_PLOT), static_cast<unsigned>(plot) + 1U,
+                    vqtext::herbName(plant));
+      if (vanquyen::plotRipe(state_, plot)) {
+        std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_FIELD_RIPE),
+                      static_cast<unsigned>(vanquyen::plotYield(state_, plot)));
+      } else {
+        std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_FIELD_GROWING),
+                      static_cast<unsigned>(state_.field[plot].growth / 2),
+                      static_cast<unsigned>(vanquyen::FIELD_GROW_MINUTES));
+      }
+      add(title, buffer, RowKind::Info, plot);
+      rows_.back().icon = herbIcon(plant);
+      rows_.back().barValue = static_cast<uint16_t>(state_.field[plot].growth / 2);
+      rows_.back().barTotal = vanquyen::FIELD_GROW_MINUTES;
+      if (vanquyen::plotRipe(state_, plot)) {
+        std::snprintf(title, sizeof(title), tr(STR_VQ_FIELD_HARVEST),
+                      static_cast<unsigned>(vanquyen::plotYield(state_, plot)));
+        add(title, "", RowKind::Action, plot, vanquyen::BeastAction::HarvestField);
+      }
+      add(tr(STR_VQ_FIELD_UPROOT), tr(STR_VQ_FIELD_UPROOT_SUB), RowKind::Action, plot,
+          vanquyen::BeastAction::UprootField, BeastView::Main, true);
+      break;
+    }
     case BeastView::PbSlotMenu: {
       const uint8_t slot = viewArg_;
       if (slot >= vanquyen::PHAP_BAO_SLOTS || state_.equipped[slot] == 0) break;
@@ -2552,7 +2675,10 @@ void VanQuyenActivity::buildItemRows() {
 
 // Herbs, yêu đan, the next herb roll and the lò luyện, over Bảo khố's lists.
 int VanQuyenActivity::drawItemsInfo(const int x, const int top, const int width) {
-  if (view_ != BeastView::ItemsMain && view_ != BeastView::CraftList && view_ != BeastView::CraftElement) return 0;
+  if (view_ != BeastView::ItemsMain && view_ != BeastView::CraftList && view_ != BeastView::CraftElement &&
+      view_ != BeastView::FieldMain && view_ != BeastView::FieldPlot) {
+    return 0;
+  }
   int y = top;
   char line[160];
   // Thảo dược: five cells, each the herb's icon over its element and count (none: outlined thin);
@@ -2593,6 +2719,21 @@ int VanQuyenActivity::drawItemsInfo(const int x, const int top, const int width)
     }
     y += drawLines(SMALL_FONT_ID, x, y, width, herbs.c_str(), 2, true) + 2;
   }
+  if (view_ == BeastView::FieldPlot && vanquyen::plotPlanted(state_, viewArg_)) {
+    // The plot's care, the season and the Huyền Quy, in full.
+    const uint8_t plot = viewArg_;
+    const vanquyen::Element plant = vanquyen::plotElement(state_, plot);
+    if (vanquyen::plotWilted(state_, plot) || vanquyen::plotBadToday(state_, plot)) {
+      y += drawLines(SMALL_FONT_ID, x, y, width, plotStatus(plot).c_str(), 3, true) + 2;
+    }
+    const std::string season = fieldSeasonLine(plant);
+    if (!season.empty()) y += drawLines(SMALL_FONT_ID, x, y, width, season.c_str(), 2) + 2;
+    if (vanquyen::plotGuarded(state_, plot)) {
+      std::snprintf(line, sizeof(line), tr(STR_VQ_FIELD_HUYEN_QUY), vqtext::speciesName(vanquyen::HUYEN_QUY));
+      y += drawLines(SMALL_FONT_ID, x, y, width, line, 2) + 2;
+    }
+  }
+  if (view_ == BeastView::FieldMain || view_ == BeastView::FieldPlot) return y - top + 4;
   if (view_ != BeastView::ItemsMain) {
     std::snprintf(line, sizeof(line), tr(STR_VQ_YEU_DAN), static_cast<unsigned>(state_.yeuDan));
     y += drawLines(SMALL_FONT_ID, x, y, width, line, 1) + 2;
@@ -2626,6 +2767,60 @@ int VanQuyenActivity::drawItemsInfo(const int x, const int top, const int width)
     y += drawLines(SMALL_FONT_ID, x, y, width, line, 1) + 2;
   }
   return y - top + 4;
+}
+
+std::string VanQuyenActivity::plotStatus(const uint8_t plot) const {
+  char line[160];
+  const vanquyen::Element plant = vanquyen::plotElement(state_, plot);
+  const char* element = vqtext::elementName(plant);
+  if (vanquyen::plotWilted(state_, plot)) {
+    std::snprintf(line, sizeof(line), tr(STR_VQ_FIELD_WILTED),
+                  static_cast<unsigned>(vanquyen::FIELD_CURE_MINUTES - state_.field[plot].cure), element,
+                  static_cast<unsigned>(
+                      vanquyen::plotDaysLeft(state_, plot, vanquyen::VanQuyenService::localDay())));
+    return line;
+  }
+  if (vanquyen::plotAtRisk(state_, plot)) {
+    const unsigned read = state_.fieldGuard[static_cast<uint8_t>(plant) % vanquyen::ELEMENT_COUNT];
+    std::snprintf(line, sizeof(line), tr(STR_VQ_FIELD_RISK), vqtext::weatherName(plant),
+                  static_cast<unsigned>(vanquyen::FIELD_GUARD_MINUTES) - read, element);
+    return line;
+  }
+  std::string out;
+  if (vanquyen::plotRipe(state_, plot)) {
+    std::snprintf(line, sizeof(line), tr(STR_VQ_FIELD_RIPE), static_cast<unsigned>(vanquyen::plotYield(state_, plot)));
+  } else {
+    std::snprintf(line, sizeof(line), tr(STR_VQ_FIELD_GROWING), static_cast<unsigned>(state_.field[plot].growth / 2),
+                  static_cast<unsigned>(vanquyen::FIELD_GROW_MINUTES));
+  }
+  out = line;
+  if (vanquyen::plotBadToday(state_, plot)) {
+    std::snprintf(line, sizeof(line), tr(STR_VQ_FIELD_KEPT), vqtext::weatherName(plant));
+    out += " · ";
+    out += line;
+  }
+  return out;
+}
+
+std::string VanQuyenActivity::fieldSeasonLine(const vanquyen::Element plant) const {
+  if (!state_.today.known) return "";
+  char line[160];
+  const char* season = vqtext::elementName(state_.today.season);
+  switch (vanquyen::fieldSeasonFor(state_.today.season, plant)) {
+    case vanquyen::FieldSeason::Feeds:
+      std::snprintf(line, sizeof(line), tr(STR_VQ_FIELD_SEASON_FEEDS), season);
+      break;
+    case vanquyen::FieldSeason::Same:
+      std::snprintf(line, sizeof(line), tr(STR_VQ_FIELD_SEASON_SAME), season);
+      break;
+    case vanquyen::FieldSeason::Overcomes:
+      std::snprintf(line, sizeof(line), tr(STR_VQ_FIELD_SEASON_BAD), season, vqtext::weatherName(plant));
+      break;
+    case vanquyen::FieldSeason::Plain:
+      std::snprintf(line, sizeof(line), tr(STR_VQ_FIELD_SEASON_PLAIN), season);
+      break;
+  }
+  return line;
 }
 
 // --- Combat (phase 4b) ---

@@ -284,6 +284,18 @@ struct Quest {
   uint16_t progress = 0;
 };
 
+// Linh điền (VanQuyenField.h): plots of thảo dược growing with reading.
+constexpr uint8_t FIELD_PLOTS = 3;
+constexpr uint8_t FIELD_WILTED = 0x01;  // FieldPlot::flags
+
+struct FieldPlot {
+  uint8_t element = 0;   // 1 + Element of the plant; 0 = empty
+  uint8_t flags = 0;     // FIELD_WILTED
+  uint16_t growth = 0;   // toward FIELD_GROW_UNITS (two a minute at the plain rate)
+  uint8_t cure = 0;      // wilted: minutes of the plant's element read toward FIELD_CURE_MINUTES
+  uint32_t wiltDay = 0;  // the day it wilted
+};
+
 struct Beast {
   uint8_t species = 0;  // = element for now
   uint8_t grade = 0;    // Grade
@@ -375,6 +387,11 @@ struct State {
   uint8_t sectNews = 0;     // SECT_NEWS_*
   // Save v13: Tàng Kinh Các, the bí tịch learned (bit element * 3 + tầng - 1, VanQuyenSect.h).
   uint16_t biTich = 0;
+  // Save v14: linh điền, and the day its weather is kept for.
+  FieldPlot field[FIELD_PLOTS] = {};
+  uint32_t fieldDay = 0;                   // 0 = no day seen yet
+  uint8_t fieldSeason = 0;                 // 1 + that day's season; 0 = unknown (no weather)
+  uint8_t fieldGuard[ELEMENT_COUNT] = {};  // minutes read that day by book element, up to FIELD_GUARD_MINUTES
   // Not saved: today's tiết khí and lễ, from the calendar (set by the caller).
   DayContext today{};
 };
@@ -542,8 +559,10 @@ struct Attention {
   uint8_t encounters = 0;  // yêu thú waiting for a fight
   bool coDuyen = false;    // a cơ duyên waits to be opened
   bool sectNews = false;   // tông môn: a new board, a quest done or a new rank not seen yet
+  bool field = false;      // linh điền: a plant ripe or wilted, or one at risk from today's weather
   bool any() const {
-    return hatched > 0 || newEggs > 0 || eggWaits || newPhapBao > 0 || encounters > 0 || coDuyen || sectNews;
+    return hatched > 0 || newEggs > 0 || eggWaits || newPhapBao > 0 || encounters > 0 || coDuyen || sectNews ||
+           field;
   }
 };
 Attention attention(const State& state);
@@ -682,8 +701,8 @@ Element elementForHash(uint32_t hash);
 // Versions 1 (phase 1) to 6 are still read; 2 appends the reading rhythm, 3
 // the minutes read in each công pháp's book, 4 chuyển thế, 5 spirit beasts,
 // 6 the new eggs for Hôm nay, 7 đan dược and pháp bảo, 8 combat, 9 bí cảnh,
-// 10 the lò đan, 11 đạo tâm and đốn ngộ, 12 tông môn.
-constexpr uint16_t SAVE_VERSION = 13;
+// 10 the lò đan, 11 đạo tâm and đốn ngộ, 12 tông môn, 13 Tàng Kinh Các, 14 linh điền.
+constexpr uint16_t SAVE_VERSION = 14;
 constexpr size_t SAVE_PAYLOAD_V1_BYTES = 4 + 4 + 4 * ELEMENT_COUNT + 4 * FINISHED_RING + 4 + 2 + 2 + 1 + 1;
 constexpr size_t SAVE_PAYLOAD_V2_BYTES = SAVE_PAYLOAD_V1_BYTES + 4 * 4 + 2 + 4 * 1 + 5 * CONG_PHAP_SLOTS;
 constexpr size_t SAVE_PAYLOAD_V3_BYTES = SAVE_PAYLOAD_V2_BYTES + 2 * CONG_PHAP_SLOTS;
@@ -701,7 +720,9 @@ constexpr size_t SAVE_PAYLOAD_V11_BYTES = SAVE_PAYLOAD_V10_BYTES + 1 + 4 + 1;
 constexpr size_t QUEST_BYTES = 8;
 constexpr size_t SAVE_PAYLOAD_V12_BYTES =
     SAVE_PAYLOAD_V11_BYTES + 1 + 4 + 4 + 4 + QUEST_BYTES * QUEST_SLOTS + QUEST_ITEM_COUNT + 1 + 1;
-constexpr size_t SAVE_PAYLOAD_BYTES = SAVE_PAYLOAD_V12_BYTES + 2;
+constexpr size_t SAVE_PAYLOAD_V13_BYTES = SAVE_PAYLOAD_V12_BYTES + 2;
+constexpr size_t FIELD_PLOT_BYTES = 9;
+constexpr size_t SAVE_PAYLOAD_BYTES = SAVE_PAYLOAD_V13_BYTES + FIELD_PLOT_BYTES * FIELD_PLOTS + 4 + 1 + ELEMENT_COUNT;
 constexpr size_t SAVE_V1_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V1_BYTES + 4;
 constexpr size_t SAVE_V2_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V2_BYTES + 4;
 constexpr size_t SAVE_V3_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V3_BYTES + 4;
@@ -714,6 +735,7 @@ constexpr size_t SAVE_V9_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V9_BYTES + 4;
 constexpr size_t SAVE_V10_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V10_BYTES + 4;
 constexpr size_t SAVE_V11_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V11_BYTES + 4;
 constexpr size_t SAVE_V12_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V12_BYTES + 4;
+constexpr size_t SAVE_V13_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V13_BYTES + 4;
 constexpr size_t SAVE_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_BYTES + 4;
 void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]);
 bool decodeState(const uint8_t* data, size_t size, State& out);

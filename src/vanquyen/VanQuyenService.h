@@ -9,6 +9,7 @@
 #include <PokemonTracker.h>
 #include <VanQuyenBattle.h>
 #include <VanQuyenBiCanh.h>
+#include <VanQuyenField.h>
 #include <VanQuyenGame.h>
 
 #include <string>
@@ -49,7 +50,15 @@ enum class BeastAction : uint8_t {
   BuyQuestItem,  // arg: the quest item
   ClearSectNews,
   LearnBiTich,  // arg: the bí tịch
+  PlantField,    // arg: fieldArg()
+  UprootField,   // arg: the plot
+  HarvestField,  // arg: the plot
 };
+
+// PlantField's arg: the plot and the element of the herb sown.
+constexpr uint8_t fieldArg(const uint8_t plot, const Element element) {
+  return static_cast<uint8_t>(plot * 8 + static_cast<uint8_t>(element));
+}
 
 // CraftPill's arg: the pill and the element of its herbs.
 constexpr uint8_t craftArg(const Pill pill, const Element element) {
@@ -102,9 +111,12 @@ class VanQuyenService {
   bool claimCoDuyen(CoDuyenReward& reward, State& out);
   // The last CraftPill: Made or Failed (a failure is saved too: the herbs are lost).
   CraftResult lastCraft() const { return lastCraft_; }
+  // The last HarvestField.
+  const FieldHarvest& lastHarvest() const { return lastHarvest_; }
   // The card on Hôm nay; false when the save cannot be read.
   bool homeCard(HomeCard& out);
-  // Tông môn: this week's quest board (and a rank due), saved when it changed.
+  // On opening the game: this week's tông môn board (and a rank due) and the
+  // linh điền's new day (the weather of the day before), saved when they changed.
   void refreshSect(State& out);
 
   // Seam for tests and the tracker: credit whole verified minutes.
@@ -144,6 +156,7 @@ class VanQuyenService {
   uint8_t lastPercent_ = 0;
   uint16_t sessionMinutes_ = 0;  // verified minutes of this reading session (đốn ngộ)
   CraftResult lastCraft_ = CraftResult::NotAllowed;
+  FieldHarvest lastHarvest_{};
 };
 
 VanQuyenService& deviceVanQuyenService();

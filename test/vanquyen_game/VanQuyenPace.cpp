@@ -9,6 +9,7 @@
 #include <Lunar.h>
 #include <VanQuyenBattle.h>
 #include <VanQuyenBiCanh.h>
+#include <VanQuyenField.h>
 #include <VanQuyenGame.h>
 #include <VanQuyenSect.h>
 
@@ -124,6 +125,30 @@ void tendItems(State& s, const uint32_t day) {
   }
 }
 
+// Linh điền, the fastest case: ripe plants harvested at once, an empty plot
+// sown with the herb the season feeds (else the most held one it does not
+// overcome). VQ_NO_FIELD=1 measures without it.
+void tendField(State& s) {
+  if (std::getenv("VQ_NO_FIELD") != nullptr) return;
+  for (uint8_t plot = 0; plot < fieldPlots(s); ++plot) {
+    FieldHarvest h;
+    harvestField(s, plot, h);
+    if (plotPlanted(s, plot)) continue;
+    int best = -1;
+    for (uint8_t e = 0; e < ELEMENT_COUNT; ++e) {
+      const auto el = static_cast<Element>(e);
+      if (s.herbs[e] == 0) continue;
+      if (s.today.known && fieldSeasonFor(s.today.season, el) == FieldSeason::Overcomes) continue;
+      if (s.today.known && fieldSeasonFor(s.today.season, el) == FieldSeason::Feeds) {
+        best = e;
+        break;
+      }
+      if (best < 0 || s.herbs[e] > s.herbs[best]) best = e;
+    }
+    if (best >= 0) plantField(s, plot, static_cast<Element>(best));
+  }
+}
+
 bool useItems = true;  // off with "--no-items": the pace before phase 4
 
 constexpr uint16_t SESSION_MINUTES = 60;
@@ -151,7 +176,10 @@ struct Reader {
         bookMinutes = 0;
       }
       tendBeasts(s);
-      if (useItems) tendItems(s, day);
+      if (useItems) {
+        tendField(s);
+        tendItems(s, day);
+      }
     }
   }
 };
