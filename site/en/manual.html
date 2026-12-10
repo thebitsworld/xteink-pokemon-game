@@ -34,13 +34,14 @@
     <a class="sub" href="#fonts">Fonts and languages</a>
     <a class="sub" href="#stats">Reading stats and sync</a>
     <a href="#pokemon">5. The Pokémon game</a>
-    <a href="#apps">6. Apps and games</a>
-    <a href="#desk">7. Desk mode</a>
-    <a href="#wifi">8. Wi-Fi, transfer, updates</a>
-    <a href="#bluetooth">9. Bluetooth</a>
-    <a href="#power">10. Power, sleep, screenshots</a>
-    <a href="#plus">11. Metalio Plus extras</a>
-    <a href="#trouble">12. Troubleshooting</a>
+    <a href="#vanquyen">6. Vạn Quyển</a>
+    <a href="#apps">7. Apps and games</a>
+    <a href="#desk">8. Desk mode</a>
+    <a href="#wifi">9. Wi-Fi, transfer, updates</a>
+    <a href="#bluetooth">10. Bluetooth</a>
+    <a href="#power">11. Power, sleep, screenshots</a>
+    <a href="#plus">12. Metalio Plus extras</a>
+    <a href="#trouble">13. Troubleshooting</a>
     <a href="#more">Detailed guides</a>
   </nav>
 
@@ -88,7 +89,7 @@
       <div class="card"><h3>Library</h3><p>Your books as covers, with filter chips (reading, finished, …). <b>More</b> holds Folders, File Transfer, OPDS catalogues, Bookmarks &amp; Clippings and Reading Stats.</p></div>
       <div class="card"><h3>Pokémon</h3><p>Party, Pokédex, PC Box, Bag, Gym Battle and Trainer Card. <b>On the road</b> lists what is waiting for you.</p></div>
       <div class="card"><h3>Apps</h3><p>Games and tools, Desk mode, Photo Slideshow, Plugins, the App Store, on the X4 Pro the Game Boy, and on the Metalio Plus Audiobooks and the AI assistant.</p></div>
-      <div class="card"><h3>Settings</h3><p>Six groups: Display, Reader, Controls, Connections (Wi-Fi, Bluetooth, sound, sync), Apps &amp; features (Pokémon, apps, Desk, AI, plugins) and System (device and language, date and time, power and battery, files, stats, updates, About).</p></div>
+      <div class="card"><h3>Settings</h3><p>Six groups: Display, Reader, Controls, Connections (Wi-Fi, Bluetooth, sound, sync), Apps &amp; features (Pokémon, Vạn Quyển, apps, Desk, AI, plugins) and System (device and language, date and time, power and battery, files, stats, updates, About).</p></div>
     </div>
 
     <div class="figs">
@@ -183,7 +184,19 @@
     </ul>
     <p>The full rules: <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/pokemon-game.md">The Pokémon game</a>.</p>
 
-    <h2 id="apps">6. Apps and games</h2>
+    <h2 id="vanquyen">6. Vạn Quyển</h2>
+    <p>A cultivation game beside the Pokémon one: you are a cultivator who grows stronger from the books you really read. The same minutes count in full for both games. Open it from the <b>Vạn Quyển</b> tile on the Apps tab or its card on Today; turn it on or off in <b>Settings → Apps &amp; features</b>. It follows the reader's language (English or Vietnamese), names included.</p>
+    <ul>
+      <li><b>Progress:</b> every minute really read brings qi, more for a book of your spirit roots' element. With enough qi, volumes and tribulation days you ascend, from Qi Refining to Ascension; at the end you can reincarnate and climb again, faster.</li>
+      <li><b>The tribulation:</b> each breakthrough is a fight with the Heavenly Thunder, and needs a spirit beast that can fight. A player just ready wins about half the first tries; lose, read to heal and try again. Before Nascent Soul, Body Integration and Ascension a heart demon comes first, weaker the higher your Dao heart (steady daily reading).</li>
+      <li><b>Spirit beasts, pills, treasures:</b> eggs hatch as you read; beasts fight beside you and have jobs; herbs make pills; treasures are worn.</li>
+      <li><b>The cave:</b> a spirit field for herbs, formations and alchemy. Secret realms to explore, a sect with tasks, a library of manuals and disciples, and the 99-floor Demon-Sealing Tower at Ascension.</li>
+      <li><b>Artwork:</b> extract <a href="install.html#vanquyen-art"><code>xteink-pokemon-vanquyen-art.zip</code></a> to the root of the card. The game runs without it.</li>
+      <li>The save is <code>/.crosspoint/vanquyen.bin</code>, apart from your books and the Pokémon save. Updates never touch it.</li>
+    </ul>
+    <p>Full rules: <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/vanquyen-game.md">The Vạn Quyển game</a>.</p>
+
+    <h2 id="apps">7. Apps and games</h2>
     <ul>
       <li><b>App Store</b> (Apps tab, Wi-Fi): over 50 games and tools: Chess, Go, Xiangqi, Tiến lên, Phỏm, Caro, Hearts, Solitaire, Sudoku, Nonogram, 2048, Wordle, a calculator, notes, timers and more. Install, update or remove them from there.</li>
       <li><b>Without Wi-Fi:</b> extract <code>xteink-pokemon-apps.zip</code> from a release to the card root.</li>
@@ -195,7 +208,7 @@
     <div class="figs">
       <figure><img src="../assets/shots/en/apps.png" alt="The Apps tab: Game Boy, Photo Slideshow, Desk and games" loading="lazy" width="430" height="720"><figcaption>The Apps tab</figcaption></figure>
     </div>
-    <h2 id="desk">7. Desk mode</h2>
+    <h2 id="desk">8. Desk mode</h2>
     <p>Turns a reader on your desk into a clock and dashboard. Open it from <b>Apps → Desk</b>; <kbd>Back</kbd> leaves.</p>
     <ul>
       <li><b>Main:</b> big clock, date, lunar date, weather and air quality (Open-Meteo, no account needed).</li>
@@ -224,17 +237,17 @@
     </div>
     <p><b>Claude usage</b> (Pro, Max or Ultra subscription, with Claude Code on that computer): add <code>"statusLine": {"type": "command", "command": "python C:/desk-agent/desk_statusline.py", "refreshInterval": 60}</code> to <code>~/.claude/settings.json</code>, or start the agent as <code>python desk_agent.py --claude-ping 30</code> to keep the numbers current without a Claude Code session open (each check uses a little of your subscription). To start the agent with Windows and other options, see <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/desk.md#pc-page-and-the-desk-agent">the full guide</a>. The agent only serves read-only numbers and has no login: use it on a home network.</p>
 
-    <h2 id="wifi">8. Wi-Fi, file transfer and updates</h2>
+    <h2 id="wifi">9. Wi-Fi, file transfer and updates</h2>
     <ul>
       <li>The reader joins 2.4 GHz Wi-Fi only. Save networks in <b>Settings → Connections → Wi-Fi Networks</b>; the reader picks any saved one in range. The <b>Wi-Fi</b> switch above it turns the radio off completely.</li>
       <li><b>Updates:</b> <b>Settings → System → Updates → Check for Updates</b>. Or put a <code>.bin</code> on the card and use <b>SD Card Firmware Update</b> on the same page, or upload it on the web page below.</li>
       <li><b>Web page:</b> while File Transfer runs, the reader's address opens a page to manage files, settings, saved networks, fonts, apps and plugins, and to upload a firmware <code>.bin</code> (the reader checks it and asks you to confirm on its screen before flashing).</li>
     </ul>
 
-    <h2 id="bluetooth">9. Bluetooth</h2>
+    <h2 id="bluetooth">10. Bluetooth</h2>
     <p>Pair a Bluetooth LE page turner, keyboard or gamepad in <b>Settings → Connections → Remotes &amp; controllers</b>. The page turners Free 2, Free2-R, Free3, Free3-R, Smart 1-E and BOOX Keypage work by name; for others the reader learns which button does what, and a learned button can also toggle the frontlight, Quick Lock, refresh the screen or take a screenshot. On the X4 Pro, X4 Classic and Metalio Plus it works everywhere (menus, the game, apps, the Game Boy on the X4 Pro); on the X3/X4, which have little memory, it turns pages while you read.</p>
 
-    <h2 id="power">10. Power, sleep and screenshots</h2>
+    <h2 id="power">11. Power, sleep and screenshots</h2>
     <ul>
       <li><b>Sleep / wake:</b> hold <kbd>Power</kbd> for half a second. What a short and a long press do is set in <b>Settings → Controls → Power Button</b>.</li>
       <li><b>Sleep screen:</b> the book cover, a book card with your progress (optionally with a <b>Word of the Day</b> you looked up in the book), or your own images (Settings → Display → Sleep Screen).</li>
@@ -243,7 +256,7 @@
       <li><b>Quick Lock:</b> give it a shortcut in <b>Settings → Controls → Quick Actions</b> to lock buttons and touch while you carry the reader.</li>
     </ul>
 
-    <h2 id="plus">11. Metalio Plus extras</h2>
+    <h2 id="plus">12. Metalio Plus extras</h2>
     <ul>
       <li><b>Read aloud:</b> an offline voice reads the book, highlighting as it goes. Download the <a href="https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-voices.zip">voice pack</a> (13 MB) and unzip it to the root of the card, so it has <code>/voices/</code>, then use the reader menu's <b>Tools</b> rows.</li>
       <li><b>Ask AI:</b> recap the story so far without spoilers, ask about the page, translate it or list its harder words; for a selected passage explain, translate, who or what is this, and its meaning in the sentence. Use your own Claude, Gemini or ChatGPT key, an OpenAI-compatible service (Groq, OpenRouter, Cerebras) or, on the Plus, xiaozhi.me for free. Add keys in <b>Settings → Apps &amp; features → AI</b>: the reader shows a page with a QR code and a pairing code so you can paste the key from a phone. Answers are kept on the card (asking again costs no quota) and <b>Save to notes</b> adds one to the book's clippings. Also on the X4 Pro.</li>
@@ -260,7 +273,7 @@
       <li><b>Standby before power off</b> (immediately, 5, 10, 15, 20 or 30 min, 2 h, 8 h or never; <b>Immediately</b>: Power switches the unit off, the next start takes a few seconds), <b>Standby type</b> and <b>CPU power saving</b>: <b>Settings → System → Power &amp; battery</b>. In standby the Plus uses about 1.5% of the battery an hour; powered off, almost nothing.</li>
     </ul>
 
-    <h2 id="trouble">12. Troubleshooting</h2>
+    <h2 id="trouble">13. Troubleshooting</h2>
     <details><summary>Pokémon show a grey placeholder instead of a picture</summary><p>The artwork is missing or in the wrong place. Copy the <code>pokemon</code> folder from <code>xteink-pokemon-sd-card-assets.zip</code> to the <b>root</b> of the card (see <a href="install.html#artwork">Install</a>).</p></details>
     <details><summary>"Firmware is for a different device"</summary><p>The file is for another model's chip. Nothing was written; download the file for your model.</p></details>
     <details><summary>Check for Updates says I am up to date, but I am not</summary><p>If you came from plain CrossInk or CrossPoint, install this firmware once from the SD card; Wi-Fi updates find its releases after that.</p></details>
@@ -275,6 +288,7 @@
       <a class="card" href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/controls.md"><h3>Controls</h3><p>Every button, gesture and shortcut.</p></a>
       <a class="card" href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/reader-features.md"><h3>Reader features</h3><p>Status bars, spacing, page numbers, Focus Reading, stats.</p></a>
       <a class="card" href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/pokemon-game.md"><h3>The Pokémon game</h3><p>Battles, gyms, evolution, FAQ.</p></a>
+      <a class="card" href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/vanquyen-game.md"><h3>Vạn Quyển</h3><p>Cultivation from reading: tribulations, spirit beasts, the sect.</p></a>
       <a class="card" href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/applications.md"><h3>Applications</h3><p>The App Store and writing your own Lua apps.</p></a>
       <a class="card" href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/webserver.md"><h3>File Transfer</h3><p>The reader's web page, WebDAV, Calibre.</p></a>
       <a class="card" href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/sd-card-fonts.md"><h3>SD-card fonts</h3><p>Adding and converting fonts.</p></a>
