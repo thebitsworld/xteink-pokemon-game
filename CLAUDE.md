@@ -14,8 +14,9 @@ is in git history (before 2026-10-08).
   Next feature: the owner picks (linh điền proposal first, then trận pháp, Trấn Yêu Tháp, đệ tử).
 - v2.7.0 (2026-12-09): Vạn Quyển đốn ngộ, đạo tâm and tâm ma kiếp, alchemy furnaces, redesigned screens, full
   English names. Branches feat/vanquyen and feat/vanquyen-ui-polish are merged into main.
-- Host tests failing on main, not from the game: LanguageBuiltinTest, I18nIntegrationTest (SD-card language
-  packs), DecodedImageRevisionRegression (`cacheHasLevels` undeclared), PokemonEffectArtTest (no Pillow).
+- Host tests: all 2959 pass on main (2026-12-10, WSL `~/xpg-main`). I18nIntegrationTest had found a real bug: since
+  v2.6.0 a custom SD language (unknown code) fell back to English at boot (fixed in ecac170e3, CHANGELOG
+  [Unreleased]). PokemonEffectArtTest needs Pillow in the test venv.
 - v2.6.0 (2026-12-09): the Vạn Quyển cultivation game merged from `feat/vanquyen` (handover:
   docs/development/vanquyen-handover.md; design, art and prompts moved from inkdex into docs/development/vanquyen-*.md;
   user docs docs/vanquyen-game(.vi).md), Plus images at 16 levels, built-in language wins over an older cached pack,

@@ -37,16 +37,15 @@ simulator does.
 2. **Trận pháp** (idea 9): Hộ Sơn Trận covers the linh điền, so with or right after 1.
 3. **Trấn Yêu Tháp** (idea 6) and **Đệ tử** (idea 7): approved, no proposal yet.
 4. **Release v2.8.0** when the owner says so (docs/release-checklist.md; re-upload the art zip).
-5. Small: the four host tests that fail on `main` (below); look at the "Chiêu khóa" line on Động phủ
+5. Small (host tests done 2026-12-10): look at the "Chiêu khóa" line on Động phủ
    and a lễ card in the simulator (needs a recent reading session and a faked date); the sect pages in
    landscape; upgrade PlatformIO in WSL for the Metalio firmware.
 6. Art the owner draws (prompts ready): the sect scenes, five bí tịch, nine quest items
    ([vanquyen-art-todo.md](vanquyen-art-todo.md) §4-7). The code already shows them when present.
 
-**Host tests failing on `main`, not from this work:** `LanguageBuiltinTest` (an SD-card French pack;
-fails the same at v2.7.0), `I18nIntegrationTest` (an SD-card custom language, same step),
-`DecodedImageRevisionRegression` (`cacheHasLevels` undeclared in its extracted code),
-`PokemonEffectArtTest` (no Pillow in the WSL Python).
+**Host tests:** all pass on `main` since 2026-12-10 (`LanguageBuiltinTest`, `I18nIntegrationTest` and
+`DecodedImageRevisionRegression` fixed; the custom-language one was a real bug from v2.6.0).
+`PokemonEffectArtTest` needs Pillow in the test Python.
 
 **Tools added for this work:**
 

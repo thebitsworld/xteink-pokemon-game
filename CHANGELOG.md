@@ -37,6 +37,8 @@
 
 ### Fixed
 
+- **A language of your own from the SD card is kept after a restart.** Since 2.6.0 a custom language (one with its
+  own code, not one of the languages the firmware knows) went back to English at every boot.
 - **Gray images on the Metalio Plus are no longer washed out.** Book covers and thumbnails, pictures in books,
   photos, custom sleep images and the Vạn Quyển art went through the tone curve made for the X4's darker grays,
   which turned everything lighter than mid-gray white. The Plus now maps images to four even grays, as its display
