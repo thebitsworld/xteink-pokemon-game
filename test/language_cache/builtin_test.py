@@ -78,7 +78,14 @@ with tempfile.TemporaryDirectory(prefix="crossink-builtins-") as temporary:
         if "AR" in expected:
             assert run("boot", "AR").endswith("|1")
             assert run("boot", "HE").endswith("|1")
-        # An SD source with the SAME identity must override embedded translations.
+        # An SD source with the SAME identity overrides a language that is not built in. A built-in language keeps
+        # its own table while the cached pack lacks some of its strings (an older file on the card).
+        partial_wins = "FR" not in expected
+        menu = "Menu" if partial_wins else lookup("FR", "STR_MENU")
+
+        def partial(text):
+            return text if partial_wins else fallback
+
         sample = sd / "french.yaml"
         sample.write_text('_language_code: "FR"\n_language_name: "SD French"\n'
                           'STR_SETTINGS_TITLE: "SD TEST FRENCH"\n')
@@ -86,18 +93,26 @@ with tempfile.TemporaryDirectory(prefix="crossink-builtins-") as temporary:
         assert sum(line.startswith("FR|") for line in choices) == 1
         assert any(line.startswith("FR|SD French|0|/.crossink/languages/") for line in choices)
         assert run("install", "FR", 0, "/.crossink/languages/french.yaml") == "FR|1"
-        assert lookup("FR", "STR_SETTINGS_TITLE", 1) == "SD TEST FRENCH"
-        assert lookup("FR", "STR_MENU", 1) == "Menu", "Missing cache key uses English"
+        assert lookup("FR", "STR_SETTINGS_TITLE", 1) == partial("SD TEST FRENCH")
+        assert lookup("FR", "STR_MENU", 1) == menu, "Missing cache key uses English, or the built-in table"
         sample.write_text(sample.read_text().replace("SD TEST FRENCH", "SD REVISED"))
-        assert lookup("FR", "STR_SETTINGS_TITLE", 1) == "SD TEST FRENCH"
+        assert lookup("FR", "STR_SETTINGS_TITLE", 1) == partial("SD TEST FRENCH")
         assert run("install", "FR", 1, "/.crossink/languages/french.yaml") == "FR|2"
-        assert lookup("FR", "STR_SETTINGS_TITLE", 1) == "SD TEST FRENCH"
+        assert lookup("FR", "STR_SETTINGS_TITLE", 1) == partial("SD TEST FRENCH")
         sample.unlink()
-        assert lookup("FR", "STR_SETTINGS_TITLE", 2) == "SD REVISED"
+        assert lookup("FR", "STR_SETTINGS_TITLE", 2) == partial("SD REVISED")
         choices = run("scan", "FR", 2).splitlines()
         assert sum(line.startswith("FR|") for line in choices) == 1
-        assert any(line.startswith("FR|SD French|0|") for line in choices)
+        # The cached pack is listed while it is the one in use (its SD source is gone).
+        assert any(line.startswith("FR|SD French|0|") for line in choices) == partial_wins, choices
         assert lookup("FR", "STR_SETTINGS_TITLE", 999) == fallback
+        if not partial_wins:
+            # A pack with every built-in string still overrides the built-in table.
+            full = (sources / "french.yaml").read_text(encoding="utf-8")
+            sample.write_text(full.replace(french["STR_SETTINGS_TITLE"], "SD COMPLETE", 1), encoding="utf-8")
+            assert run("install", "FR", 2, "/.crossink/languages/french.yaml") == "FR|3"
+            assert lookup("FR", "STR_SETTINGS_TITLE", 3) == "SD COMPLETE"
+            sample.unlink()
         flash.write_bytes(b"\xff" * 0x360000)
         assert lookup("FR", "STR_SETTINGS_TITLE", 2) == fallback
         flash.unlink()

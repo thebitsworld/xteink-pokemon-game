@@ -122,8 +122,9 @@ void I18n::begin(const char* preferredCode, uint64_t generation) {
     return;
   }
   // A language built into the firmware: a cached pack from an older file (on the SD card) lacks the newer strings,
-  // which would show in English, so the built-in table wins unless the pack has every string it has.
-  if (isLanguageBuiltIn(languageFromCode(preferredCode))) {
+  // which would show in English, so the built-in table wins unless the pack has every string it has. The built-in
+  // table selected above must be that language: an SD-only code (a custom language) falls back to English there.
+  if (std::strcmp(active_.code, preferredCode) == 0) {
     unsigned gaps = 0;
     for (size_t i = 0; i < KEY_COUNT; ++i) {
       if (offsets_[i] == MISSING && builtin_.offsets[i] != I18N_ENGLISH_FALLBACK_OFFSET) ++gaps;
