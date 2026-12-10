@@ -367,6 +367,11 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
+- **2026-12-10 (main, chưa phát hành, sau v2.8.0)**: Vạn Quyển nhanh hơn (nhớ kết quả dò ảnh, giữ tệp ảnh mở; X3
+  quét thư mục 13 lần mỗi khung hình trước đây). Thanh vuốt xuống kiểu điện thoại cho X4 Pro và Plus (chủ dự án duyệt
+  2026-12-10: ô lớn bốn ô một hàng, thêm Tự xoay, Xoay màn, Đèn nền; thanh bar dày; Cài đặt > Điều khiển > Ô trên
+  thanh vuốt để ẩn/hiện từng ô; X3 giữ Thao tác nhanh). Phím chạm trước của Plus và nút nguồn có thêm xoay 90°.
+  Chỉ thử trên simulator, chưa thử trên máy.
 - **2026-12-10 (main, chưa phát hành)**: 140 lôi kiếp theo từng cảnh giới (`BOSS_PERCENT`), sát thương trận thiên
   kiếp 75-125%: người đọc 60 phút/ngày thắng 44-63% lần đầu ở mọi cảnh giới (30 phút/ngày: 46-61% tới Hợp Thể, rồi
   81-99%). 141 tâm ma đánh bằng chiêu mạnh nhất của người tu luyện, 125% ở đạo tâm 0 tới 110% ở 100 (có linh thú:

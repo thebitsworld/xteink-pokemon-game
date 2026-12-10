@@ -146,10 +146,12 @@ either end). Home is the **Today** tab.
 To start reading, see **[Reading Mode](#4-reading-mode)**.
 
 On the X4 Pro and the Metalio E-INK4 Plus, swipe down from the top edge for the
-**pull-down panel**: the time and date, a row of switches (**Wi-Fi** stays
-connected, **Bluetooth**, **Touch**, **Dark** and, on the Plus, **Headset**,
-which opens Sound output), filled black while on, the **Brightness** and
-**Warmth** sliders, the speaker volume on the Plus, and a bar with **Stats**,
+**pull-down panel**: the time and date, large tiles in rows of four (**Wi-Fi**
+stays connected, **Bluetooth**, **Auto-rotate** on the Plus, **Rotate** in an EPUB
+or TXT book, **Touch**, **Dark**, **Light** and, on the Plus, **Headset**, which
+opens Sound output), filled black while on (**Settings > Controls > Quick panel
+tiles** shows or hides each), the **Brightness** and **Warmth** bars, the speaker
+volume on the Plus, and a bar with **Stats**,
 **Sync & send** and **Settings**. While an audiobook is open on the Plus, the
 panel also shows its title (tap it for the player), previous / next chapter,
 back / forward 30 s and play / pause.

@@ -238,7 +238,8 @@ you can choose:
   buttons advance.
 - **Previous Chapter** or **Next Chapter** for EPUB chapter navigation.
 - **Increase Font Size** or **Decrease Font Size** for EPUB/TXT text.
-- **Rotate Page CCW**, **Rotate Page CW**, or **Rotate Page 180°** for EPUB/TXT
+- **Rotate Page CCW**, **Rotate Page CW**, or **Rotate Page 180°** for EPUB/TXT (also for the power button and
+  the Metalio Plus's front keys)
   orientation changes. The labels describe the direction the page turns.
 - **Ignore** to leave a press unassigned.
 

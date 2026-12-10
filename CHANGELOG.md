@@ -1,5 +1,17 @@
 ## [Unreleased]
 
+### Changed
+
+- **The pull-down panel looks like a phone's (X4 Pro, Metalio Plus).** The switches are large tiles in rows of four,
+  filled black while on: Wi-Fi, Bluetooth, Auto-rotate (Plus), Rotate (a quarter turn of the page, in an EPUB or TXT
+  book), Touch, Dark, Light and, on the Plus, the sound output. Brightness, warmth and the Plus's volume are thick bars
+  with the percent beside them: tap or drag anywhere on a bar. **Settings > Controls > Quick panel tiles** shows or
+  hides each tile. The X3 keeps its Quick Actions list.
+- **Quarter turns for the Metalio Plus's front keys.** The keys below the screen (and the power button on every
+  reader) can now rotate the page clockwise or counter-clockwise, not only by 180°.
+- **Vạn Quyển is quicker on its main page,** above all on the X3: the game remembers which pictures are on the card
+  and keeps the last ones open while it runs, so a page no longer searches the art folder a dozen times a frame.
+
 ## [2.8.0] - 2026-12-10
 
 ### Added

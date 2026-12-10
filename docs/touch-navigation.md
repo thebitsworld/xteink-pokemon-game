@@ -35,12 +35,15 @@ or swipe right starting from the left edge.
 
 ## Pull-down panel (X4 Pro, Metalio Plus)
 
-Swipe down from the top edge for the pull-down panel. Under the time and date, a
-row of switches, filled black while on: **Wi-Fi** (stay connected),
-**Bluetooth**, **Touch**, **Dark** and, on the Plus, **Headset** (opens Sound
-output). Then the brightness and warmth sliders, the speaker volume on the Plus
-and, while an audiobook is open, its controls. The bar at the bottom opens
-**Stats**, **Sync & send** and **Settings**.
+Swipe down from the top edge for the pull-down panel. Under the time and date, large
+tiles in rows of four, filled black while on: **Wi-Fi** (stay connected),
+**Bluetooth**, **Auto-rotate** (Plus), **Rotate** (a quarter turn of the page, in an
+EPUB or TXT book), **Touch**, **Dark**, **Light** and, on the Plus, **Headset**
+(opens Sound output). **Settings > Controls > Quick panel tiles** shows or hides
+each one. Then the brightness and warmth bars, the speaker volume on the Plus (tap
+or drag anywhere on a bar; tap the bulb to turn the light on or off) and, while an
+audiobook is open, its controls. The bar at the bottom opens **Stats**,
+**Sync & send** and **Settings**.
 
 ## Going back
 
