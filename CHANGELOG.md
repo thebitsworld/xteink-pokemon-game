@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-10
+
 ### Added
 
 - **Vạn Quyển screens tidied on every reader.** Nothing cut any more: the life line on Động phủ, the spirit roots

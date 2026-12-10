@@ -5,13 +5,14 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. The long session-by-session narrative it used to hold
 is in git history (before 2026-10-08).
 
-## Where things stand (2026-12-10, v2.7.0 released, tông môn on main)
+## Where things stand (2026-12-10, v2.8.0 released)
 
 - Read first for Vạn Quyển: docs/development/vanquyen-handover.md "Start here" (state, numbers, next choices,
   tools). On `main`, unreleased (CHANGELOG [Unreleased]): tông môn phases 1-3 (save v12), Tàng Kinh Các (save v13),
   công pháp need their linh căn (1,500 / 6,000), tiết khí and lễ, linh điền (save v14, 2026-12-10), trận pháp (save v15, 2026-12-10; Động phủ tiles), Trấn Yêu Tháp (save v16, 2026-12-10), đệ tử (save v17,
   2026-12-10), 32-bit built-in string tables, Plus gray-image fix.
-  Next release would be v2.8.0, only at the owner's word (re-upload `xteink-pokemon-vanquyen-art.zip` with it).
+  All of it, the breakthrough balance (PLAN 140-141: lôi kiếp by realm, about half the first tries) and the site's
+  Vạn Quyển pages went out as v2.8.0 (2026-12-10, with the art ZIP rebuilt). Next release only at the owner's word.
   Next feature: the owner picks (every approved Vạn Quyển idea is built; a new one needs a proposal first).
 - v2.7.0 (2026-12-09): Vạn Quyển đốn ngộ, đạo tâm and tâm ma kiếp, alchemy furnaces, redesigned screens, full
   English names. Branches feat/vanquyen and feat/vanquyen-ui-polish are merged into main.
