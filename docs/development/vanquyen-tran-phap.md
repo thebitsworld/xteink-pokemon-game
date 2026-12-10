@@ -126,3 +126,20 @@ duyệt các câu ở mục 9.**
 6. **Hộ Sơn Trận che linh điền** từ cấp 2 (đề xuất), hay ngay từ cấp 1?
 7. **Chỗ đặt**: dòng Trận pháp trong Bảo khố cạnh linh điền (đề xuất), hay một nút trên trang Động
    phủ (đúng chữ "trong động phủ" của ý ban đầu, tốn thêm một vùng chạm và phím)?
+
+## 10. Trao đổi (2026-12-10)
+
+- **Câu 6**: chủ sở hữu chọn **cấp 2 mới che** linh điền (như đề xuất).
+- **Câu 4, tiền duy trì**: phần dư mỗi ngày hôm nay (dư cuối kiếp chia số ngày một kiếp) là ~29 / ~51 /
+  ~36 linh thạch cho người đọc 30 / 60 / 120 phút. Người đọc 30 phút có biên mỏng nhất: kiếp dài
+  (166 ngày) và thu mỗi ngày đều. Ví dụ duy trì cố định 2 / 5 / 10 mỗi trận mỗi ngày theo cấp (cả ba cấp
+  3 là 30/ngày) ăn hết phần dư của họ, trong khi người đọc 60 phút còn dư. Nên nếu có duy trì thì tính
+  **theo phần trăm linh thạch thu được** (mỗi cấp trận đang chạy giữ lại 2%, cả ba cấp 3 là 18%): mọi
+  người trả cùng tỉ lệ, không bao giờ âm, ngày không mở game không mất gì, và chỗ tiêu không bao giờ hết
+  (mua một lần thì sau 2-3 kiếp hết chỗ tiêu). Nếu có duy trì, giá bày trận giảm còn một nửa (~4.200).
+  Chưa đo; chờ chủ chọn.
+- **Câu 7, chỗ đặt** (ảnh simulator X3): Bảo khố đã có 11 dòng (thảo dược, linh điền, luyện đan, đan
+  dược, pháp bảo, Phường thị), cuộn hai trang; thêm Trận pháp là 12. Động phủ là ảnh cảnh (~320 px)
+  và thẻ đột phá, không có danh sách. Phương án dời: thu ảnh cảnh ~70 px, thêm dưới thẻ đột phá một
+  hàng ba ô **Linh điền · Trận pháp · Luyện đan** (chạm; trên máy phím thì Xuống chuyển từ thẻ đột phá
+  sang hàng ô). Bảo khố còn lại đồ vật (thảo dược, đan dược, pháp bảo, Phường thị). Chờ chủ chọn.
