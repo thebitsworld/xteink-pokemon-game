@@ -135,7 +135,8 @@ Trồng thảo dược trong động phủ, cây lớn theo số phút đọc. G
 - Dùng tiết khí tính theo lịch (chạy không cần mạng), không dùng dự báo thời tiết thật.
 - Con số (tốc độ lớn, sản lượng, tỉ lệ héo) chốt trong đề xuất chi tiết.
 
-- Trạng thái: Duyệt (2026-12-09), chi tiết ở trên
+- Trạng thái: Duyệt (2026-12-09), chi tiết ở trên. **Đề xuất chi tiết (2026-12-10, chờ duyệt):**
+  [vanquyen-linh-dien.md](vanquyen-linh-dien.md).
 
 ### 9. Trận pháp
 

@@ -32,8 +32,8 @@ simulator does.
 
 1. **Linh điền** (idea 8 in [vanquyen-ideas.md](vanquyen-ideas.md)): approved with rules (weather
    from the season wilts a plant, Hộ Sơn Trận / Huyền Quy / reading the plant's element protect it).
-   The season it needs now exists (`State::today.season`). Write the detailed proposal first (numbers,
-   screens, save) and get it approved; it is the natural next feature.
+   The season it needs now exists (`State::today.season`). Detailed proposal written 2026-12-10:
+   [vanquyen-linh-dien.md](vanquyen-linh-dien.md), waiting for the owner's answers (its section 9).
 2. **Trận pháp** (idea 9): Hộ Sơn Trận covers the linh điền, so with or right after 1.
 3. **Trấn Yêu Tháp** (idea 6) and **Đệ tử** (idea 7): approved, no proposal yet.
 4. **Release v2.8.0** when the owner says so (docs/release-checklist.md; re-upload the art zip).

@@ -263,7 +263,7 @@ chưa gửi ảnh cho AI.
 ## M. Vạn Quyển (chi tiết và thứ tự: [vanquyen-handover.md](docs/development/vanquyen-handover.md) "Start here")
 
 Tông môn, Tàng Kinh Các, linh căn cho công pháp, tiết khí và lễ: xong trên main (2026-12-10). Việc tiếp, chủ chọn:
-linh điền (viết đề xuất trước), trận pháp, Trấn Yêu Tháp, đệ tử; ảnh cảnh tông môn, bí tịch, vật phẩm nhiệm vụ do
+linh điền (đề xuất chờ duyệt: [vanquyen-linh-dien.md](docs/development/vanquyen-linh-dien.md), 6 câu hỏi ở mục 9), trận pháp, Trấn Yêu Tháp, đệ tử; ảnh cảnh tông môn, bí tịch, vật phẩm nhiệm vụ do
 chủ vẽ ([vanquyen-art-todo.md](docs/development/vanquyen-art-todo.md) §4-7). Chưa thử trên X3/X4/X4 Classic.
 
 ## Đã có trong code (đối chiếu 2026-12-05, bỏ khỏi danh sách việc)
