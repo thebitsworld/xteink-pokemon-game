@@ -330,6 +330,8 @@ struct BossTally {
   uint32_t tries = 0, wins = 0, turns = 0, hpLeft = 0;  // played
   uint32_t mcWins = 0, mcTurns = 0, mcHpLeft = 0;       // 200 fresh fights at the trial's end
   uint32_t mcNoBeastWins = 0;
+  uint32_t mcTamMaWins = 0, mcTamMaNoBeast = 0;  // the tâm ma ahead of every third realm's lôi kiếp
+  bool tamMa = false;
   uint32_t day = 0;
   bool measured = false;
 };
@@ -406,20 +408,73 @@ void battleRun(const Profile& p) {
           fresh.beasts[k].wound = 0;
           fresh.beasts[k].flags &= static_cast<uint8_t>(~BEAST_FAINTED);
         }
-        for (uint32_t k = 0; k < MC; ++k) {
+        // The lôi kiếp itself: before every third realm the tâm ma comes first and is
+        // measured on its own.
+        t.tamMa = tamMaDue(fresh);
+        State lk = fresh;
+        lk.tamMaDone = into;
+        if (std::getenv("VQ_PACE_DEBUG")) {
+          Battle d;
+          startTribulation(lk, d);
+          std::printf("lôi kiếp into %u: us hp %u cong %u thu %u toc %u, moves:", into, d.cultivator.stats.hp,
+                      d.cultivator.stats.cong, d.cultivator.stats.thu, d.cultivator.stats.toc);
+          for (uint8_t m = 0; m < d.moveCount; ++m) std::printf(" %u", d.moves[m].power);
+          std::printf("; beast %u (hp %u cong %u, lv %u); boss hp %u cong %u thu %u toc %u\n", d.hasBeast ? 1 : 0,
+                      d.beast.stats.hp, d.beast.stats.cong, s.beastCount ? s.beasts[0].level : 0, d.enemy.stats.hp,
+                      d.enemy.stats.cong, d.enemy.stats.thu, d.enemy.stats.toc);
+        }
+        if (std::getenv("VQ_PACE_DEBUG") && t.tamMa) {
+          Battle d;
+          startTribulation(fresh, d);
+          std::printf("tâm ma into %u: us hp %u cong %u thu %u toc %u, moves %u (first power %u), tâm ma hp %u cong %u thu %u toc %u\n",
+                      into, d.cultivator.stats.hp, d.cultivator.stats.cong, d.cultivator.stats.thu, d.cultivator.stats.toc,
+                      d.moveCount, d.moves[0].power, d.enemy.stats.hp, d.enemy.stats.cong, d.enemy.stats.thu,
+                      d.enemy.stats.toc);
+          for (const uint8_t dao : {0, 50, 100}) {
+            State td = fresh;
+            td.daoTam = dao;
+            uint32_t w = 0, alone = 0;
+            for (uint32_t k = 0; k < MC; ++k) {
+              Battle b;
+              uint16_t turns;
+              startTribulation(td, b);
+              b.rng = 0x1234567U + k * 7919U;
+              if (autoBattle(b, td, turns) == Outcome::Won) ++w;
+              startTribulation(td, b);
+              b.rng = 0x7654321U + k * 104729U;
+              b.hasBeast = false;
+              if (autoBattle(b, td, turns) == Outcome::Won) ++alone;
+            }
+            std::printf("  dao tam %u (%u%%): won %u%%, alone %u%%\n", dao, tamMaPercent(td), w * 100U / MC,
+                        alone * 100U / MC);
+          }
+          std::printf("  this reader's dao tam: %u\n", fresh.daoTam);
+        }
+        for (uint32_t k = 0; k < MC && t.tamMa; ++k) {
           Battle b;
           startTribulation(fresh, b);
           b.rng = 0x1234567U + k * 7919U;
           uint16_t turns;
-          if (autoBattle(b, fresh, turns) == Outcome::Won) {
+          if (autoBattle(b, fresh, turns) == Outcome::Won) ++t.mcTamMaWins;
+          startTribulation(fresh, b);
+          b.rng = 0x7654321U + k * 104729U;
+          b.hasBeast = false;
+          if (autoBattle(b, fresh, turns) == Outcome::Won) ++t.mcTamMaNoBeast;
+        }
+        for (uint32_t k = 0; k < MC; ++k) {
+          Battle b;
+          startTribulation(lk, b);
+          b.rng = 0x1234567U + k * 7919U;
+          uint16_t turns;
+          if (autoBattle(b, lk, turns) == Outcome::Won) {
             ++t.mcWins;
             t.mcTurns += turns;
             t.mcHpLeft += b.cultivator.hp * 100U / b.cultivator.stats.hp;
           }
-          startTribulation(fresh, b);
+          startTribulation(lk, b);
           b.rng = 0x7654321U + k * 104729U;
           b.hasBeast = false;
-          if (autoBattle(b, fresh, turns) == Outcome::Won) ++t.mcNoBeastWins;
+          if (autoBattle(b, lk, turns) == Outcome::Won) ++t.mcNoBeastWins;
         }
       }
       if (s.wound > 20) break;  // heal first: read on
@@ -440,12 +495,15 @@ void battleRun(const Profile& p) {
     }
   }
   std::printf("%s, boss at %u%% of the next realm:\n\n", p.name, BOSS_PERCENT);
-  std::printf("| Into       | day   | tries | win%% fresh | no beast | turns | HP left |\n");
+  std::printf("| Into       | day   | tries | win%% fresh | no beast | turns | HP left | tâm ma (alone) |\n");
   for (uint8_t r = 1; r < REALM_COUNT; ++r) {
     const BossTally& t = tally[r];
     const uint32_t w = t.mcWins > 0 ? t.mcWins : 1;
-    std::printf("| %-10s | %5u | %5u | %9u%% | %7u%% | %5.1f | %6u%% |\n", realmName(r), t.day, t.tries,
-                t.mcWins * 100U / MC, t.mcNoBeastWins * 100U / MC, static_cast<double>(t.mcTurns) / w, t.mcHpLeft / w);
+    char tamMa[24] = "-";
+    if (t.tamMa) std::snprintf(tamMa, sizeof(tamMa), "%u%% (%u%%)", t.mcTamMaWins * 100U / MC, t.mcTamMaNoBeast * 100U / MC);
+    std::printf("| %-10s | %5u | %5u | %9u%% | %7u%% | %5.1f | %6u%% | %14s |\n", realmName(r), t.day, t.tries,
+                t.mcWins * 100U / MC, t.mcNoBeastWins * 100U / MC, static_cast<double>(t.mcTurns) / w, t.mcHpLeft / w,
+                tamMa);
   }
   std::printf("\nYêu vương (%u%% of the next realm), win%% at full health:\n\n", YEU_VUONG_PERCENT);
   std::printf("| Realm      | entering | ready to break |\n");
