@@ -3805,6 +3805,10 @@ void VanQuyenActivity::renderBattle() {
       const unsigned form = state_.realm <= 2 ? 1U : state_.realm <= 5 ? 2U : 3U;
       std::snprintf(name, sizeof(name), "thu-%s-%u-1b", vanquyen::speciesSlug(battle_.enemySpecies), form);
       big = artPath(renderer, name, bigArt, sizeof(bigArt));
+    } else if (battle_.kind == vanquyen::BattleKind::YeuVuong || towerWarden) {
+      char name[48];
+      std::snprintf(name, sizeof(name), "yeuvuong-%s-1b", vanquyen::yeuVuongSlug(battle_.enemy.element));
+      big = artPath(renderer, name, bigArt, sizeof(bigArt));
     } else if (battle_.kind == vanquyen::BattleKind::Tribulation) {
       big = artPath(renderer, "loi-kiep-lon1b", bigArt, sizeof(bigArt));
     } else if (battle_.kind == vanquyen::BattleKind::TamMa) {

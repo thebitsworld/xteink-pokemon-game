@@ -42,6 +42,8 @@ the parts outside the sprite's mask white:
 
   yeuvuong-<slug>-nho1b-<width>.bmp      1-bit 128 px: the yêu vương at the
                                           end of a bí cảnh
+  yeuvuong-<slug>-1b-<width>.bmp         1-bit 256 px: the same fight on a
+                                          screen with room (the Plus)
 
 Items and scenes (inkdex docs/hinh-can-lam.md), each written once its art is
 in the inkdex build:
@@ -294,6 +296,9 @@ def beasts(build, device, width, out, levels16=False):
             continue
         rows2 = masked(os.path.join(folder, f"{device}-2bit.ixi"), 3)
         write_bmp1(os.path.join(out, "vanquyen", f"yeuvuong-{slug}-nho1b-{width}.bmp"), atkinson(half(rows2)))
+        # The 256-px one for the Plus's fights (inkdex's 1-bit art, as the beasts' -1b).
+        write_bmp1(os.path.join(out, "vanquyen", f"yeuvuong-{slug}-1b-{width}.bmp"),
+                   masked(os.path.join(folder, f"{device}-1bit.ixi"), 1))
     print(f"wrote the beasts, eggs and yêu vương for {width}")
     if missing:
         print(f"  not drawn yet, skipped: {', '.join(missing)}")
