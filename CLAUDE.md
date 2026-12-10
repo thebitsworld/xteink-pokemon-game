@@ -59,7 +59,7 @@ is in git history (before 2026-10-08).
   back through their pins), the power-off deadline leaves the rails cut (raising them before the pulses reset the chip,
   r14, and the "off" unit came back on), expander sleep config as inkdesk (no stray wakes), Desk ticks light-sleep
   (deep sleep past ~30 s reset with r14). `/.crosspoint/boot-log.csv` every Plus build. Measurements and the probe
-  (branch test/plus-standby-probe, `CROSSINK_STANDBY_PROBE`, unmerged): metalio-e-ink4-plus.md "Standby drain".
+  (branch test/plus-standby-probe, `CROSSINK_STANDBY_PROBE`, deleted 2026-12-10: ea689a057): metalio-e-ink4-plus.md "Standby drain".
   Released at the owner's word before their overnight check of the normal build. Off: ~0.7 mA. The ~28 mA left is
   out of firmware reach (nothing else probed moved it >3 mA). Owner's unit: normal build 105135480 (pre-release).
 - v2.5.1 (2026-12-06, hotfix): the Plus's release builds had CROSSINK_VERSION "dev" (scripts/git_branch.py
