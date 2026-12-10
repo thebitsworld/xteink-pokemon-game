@@ -8,6 +8,7 @@
 #include <I18n.h>
 #include <ImageToneProfile.h>
 #include <Logging.h>
+#include <VanQuyenFormation.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -553,7 +554,7 @@ void VanQuyenActivity::loop() {
       BeastView parent = BeastView::Main;
       if (confirmRow_ >= 0) {
         confirmRow_ = -1;
-      } else if (parentView(parent)) {
+      } else if (parentView(parent) && !(parent == BeastView::ItemsMain && caveFacility(view_))) {
         const uint8_t arg = parent == BeastView::CraftList || parent == BeastView::PbBag ? 0 : viewArg_;
         openView(parent, arg);
       } else {
@@ -585,6 +586,15 @@ void VanQuyenActivity::loop() {
     stepPage(released(MappedInputManager::Button::Right) ? 1 : -1);
     return;
   }
+  if (caveTilesShown() && !askRebirth_ &&
+      (released(MappedInputManager::Button::Up) || released(MappedInputManager::Button::Down))) {
+    RenderLock lock(*this);
+    caveFocus_ += released(MappedInputManager::Button::Down) ? 1 : -1;
+    if (caveFocus_ >= CAVE_TILES) caveFocus_ = -1;
+    if (caveFocus_ < -1) caveFocus_ = CAVE_TILES - 1;
+    requestUpdate();
+    return;
+  }
   // Touch: the cave acts on its button only; a tap anywhere closes a message.
   bool act = confirm;
   if (tapped) {
@@ -596,9 +606,20 @@ void VanQuyenActivity::loop() {
       return;
     } else if (caveAction() != nullptr && inRect(actionRect(false), x, y)) {
       act = true;
+    } else if (caveTilesShown()) {
+      for (int i = 0; i < CAVE_TILES; ++i) {
+        if (inRect(caveTiles_[i], x, y)) {
+          openCaveTile(i);
+          return;
+        }
+      }
     }
   }
   if (!act) return;
+  if (confirm && caveFocus_ >= 0 && caveTilesShown()) {
+    openCaveTile(caveFocus_);
+    return;
+  }
   if (!message_.empty()) {
     message_.clear();
     if (clearNewOnOk_) {
@@ -1173,7 +1194,8 @@ void VanQuyenActivity::drawHints() {
   const bool canBreak = !error_ && message_.empty() && vanquyen::canBreakthrough(state_);
   const bool canFight = !error_ && !fresh_ && message_.empty() && vanquyen::encounterCount(state_) > 0;
   const bool canRebirth = !error_ && !fresh_ && message_.empty() && vanquyen::canChuyenThe(state_);
-  const char* confirmLabel = !message_.empty() ? tr(STR_OK)
+  const char* confirmLabel = !message_.empty()                  ? tr(STR_OK)
+                             : caveFocus_ >= 0 && caveTilesShown() ? tr(STR_OPEN)
                              : canBreak        ? tr(STR_VQ_BREAKTHROUGH)
                              : canFight        ? tr(STR_VQ_FIGHT)
                              : canRebirth      ? tr(STR_VQ_REBIRTH)
@@ -1213,7 +1235,11 @@ void VanQuyenActivity::renderText(const bool clearGray) {
     y += drawRhythm(x, y, width);
     y += drawCongPhap(x, y, width) + GAP - 3;
     y += drawRoots(x, y, width) + GAP;
-    drawGoal(x, y, width, 3, UI_12_FONT_ID);
+    const int tilesTop = renderer.getScreenHeight() - bottomReserve() - actionReserve() - 4 -
+                         (caveTilesShown() ? caveTilesHeight() : 0);
+    const int lines = std::min(3, (tilesTop - 8 - y) / std::max(1, renderer.getLineHeight(UI_12_FONT_ID)));
+    if (lines > 0) drawGoal(x, y, width, lines, UI_12_FONT_ID);
+    if (caveTilesShown()) drawCaveTiles(x, tilesTop, width);
   }
   drawHints();
   renderer.displayBuffer(clearGray || grayShown_ ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
@@ -1286,6 +1312,7 @@ bool VanQuyenActivity::renderCave(const char* artPath) {
   const int artTop = stripTop + stripHeight();
   const int screenWidth = renderer.getScreenWidth();
   const int panelBottom = renderer.getScreenHeight() - bottomReserve() - actionReserve() - 4;
+  const int tilesRoom = caveTilesShown() ? caveTilesHeight() + 8 : 0;
   // Landscape: the art on the left, the figures on its right (the panel).
   const bool land = landscape();
   const int artWidth = land ? screenWidth * LAND_ART_PERCENT / 100 : screenWidth;
@@ -1293,7 +1320,7 @@ bool VanQuyenActivity::renderCave(const char* artPath) {
   const int small = renderer.getLineHeight(SMALL_FONT_ID);
   const int panelNeed = 10 + renderer.getLineHeight(NOTOSANS_16_FONT_ID) + 8 +
                         renderer.getLineHeight(UI_12_FONT_ID) + 2 + 12 + 10 +
-                        (24 + pillHeight(renderer, SMALL_FONT_ID) + 2 * std::max(20, small + 4)) + 6;
+                        (24 + pillHeight(renderer, SMALL_FONT_ID) + 2 * std::max(20, small + 4)) + 6 + tilesRoom;
   const int artHeight =
       std::max(0, panelBottom - artTop - (land ? 0 : std::max(MIN_PANEL_HEIGHT, panelNeed)));
   const int x = land ? artWidth + 16 : 16;
@@ -1324,7 +1351,8 @@ bool VanQuyenActivity::renderCave(const char* artPath) {
     } else if (!message_.empty()) {
       drawLines(UI_12_FONT_ID, x, y, width, message_.c_str(), 4, true);
     } else {
-      drawCavePanel(x, y, width, panelBottom, land);
+      drawCavePanel(x, y, width, panelBottom - tilesRoom, land);
+      if (tilesRoom > 0) drawCaveTiles(x, panelBottom - caveTilesHeight(), width);
     }
     drawHints();
     return true;
@@ -1610,6 +1638,44 @@ bool freeIncubator(const vanquyen::State& state) {
     if (state.incubators[i].grade == 0) return true;
   }
   return false;
+}
+
+}  // namespace
+
+namespace {
+
+constexpr const char* FORMATION_ICONS[vanquyen::FORMATION_COUNT] = {"tran-tu-linh-icon", "tran-ho-son-icon",
+                                                                    "tran-thanh-tam-icon"};
+
+std::string grouped(const uint32_t value) {
+  char out[24];
+  formatNumber(value, out, sizeof(out));
+  return out;
+}
+
+const char* formationName(const uint8_t f) {
+  static const StrId NAMES[vanquyen::FORMATION_COUNT] = {StrId::STR_VQ_FORMATION_0, StrId::STR_VQ_FORMATION_1,
+                                                         StrId::STR_VQ_FORMATION_2};
+  return I18n::getInstance().get(NAMES[f % vanquyen::FORMATION_COUNT]);
+}
+
+// What formation `f` does at `level` (0: nothing yet), in `out`.
+const char* formationEffect(const uint8_t f, const uint8_t level, char* out, const size_t size) {
+  const uint8_t l = level > vanquyen::FORMATION_LEVELS ? vanquyen::FORMATION_LEVELS : level;
+  switch (f % vanquyen::FORMATION_COUNT) {
+    case 0:
+      std::snprintf(out, size, tr(STR_VQ_FORMATION_DO_0), static_cast<unsigned>(vanquyen::TU_LINH_PERCENT[l]));
+      break;
+    case 1:
+      std::snprintf(out, size, l >= vanquyen::HO_SON_FIELD_LEVEL ? tr(STR_VQ_FORMATION_DO_1_FIELD) : tr(STR_VQ_FORMATION_DO_1),
+                    static_cast<unsigned>(vanquyen::HO_SON_PERCENT[l]));
+      break;
+    default:
+      std::snprintf(out, size, l >= vanquyen::THANH_TAM_DAO_LEVEL ? tr(STR_VQ_FORMATION_DO_2_DAO) : tr(STR_VQ_FORMATION_DO_2),
+                    static_cast<unsigned>(vanquyen::THANH_TAM_PERCENT[l]));
+      break;
+  }
+  return out;
 }
 
 }  // namespace
@@ -1913,6 +1979,10 @@ void VanQuyenActivity::activateRow(const int index) {
       case vanquyen::BeastAction::UprootField:
         std::snprintf(text, sizeof(text), "%s", tr(STR_VQ_FIELD_UPROOTED));
         break;
+      case vanquyen::BeastAction::BuyFormation:
+        std::snprintf(text, sizeof(text), tr(STR_VQ_FORMATION_DONE), formationName(row.arg),
+                      static_cast<unsigned>(vanquyen::formationLevel(state_, static_cast<vanquyen::Formation>(row.arg))));
+        break;
       default:
         break;
     }
@@ -1933,6 +2003,11 @@ void VanQuyenActivity::activateRow(const int index) {
     if (!any) {
       BeastView parent = BeastView::ItemsMain;
       parentView(parent);
+      if (parent == BeastView::ItemsMain && caveFacility(view_)) {
+        page_ = Page::Cave;
+        notice_.clear();
+        return;
+      }
       openView(parent, parent == BeastView::CraftList || parent == BeastView::PbBag ? 0 : viewArg_);
     } else if (view == before) {
       selected_ = std::min(keep, static_cast<int>(rows_.size()) - 1);
@@ -1987,7 +2062,7 @@ bool VanQuyenActivity::beastsLoop(const bool confirm, const int tapX, const int 
 void VanQuyenActivity::renderBeasts() {
   if (rows_.empty()) buildRows();
   renderer.clearScreen();
-  char title[96];
+  char title[96] = "";
   switch (view_) {
     case BeastView::Main:
       std::snprintf(title, sizeof(title), "%s", tr(STR_VQ_PAGE_BEASTS));
@@ -2037,6 +2112,16 @@ void VanQuyenActivity::renderBeasts() {
       break;
     case BeastView::SectLibrary:
       std::snprintf(title, sizeof(title), "%s", tr(STR_VQ_LIBRARY));
+      break;
+    case BeastView::FieldMain:
+    case BeastView::FieldPlot:
+      std::snprintf(title, sizeof(title), "%s", tr(STR_VQ_FIELD));
+      break;
+    case BeastView::FormationMain:
+      std::snprintf(title, sizeof(title), "%s", tr(STR_VQ_FORMATIONS));
+      break;
+    case BeastView::FormationOne:
+      std::snprintf(title, sizeof(title), "%s", formationName(viewArg_));
       break;
   }
   drawHeader(title);
@@ -2116,9 +2201,10 @@ void VanQuyenActivity::renderBeasts() {
       }
     }
   } else if (view_ == BeastView::CraftList || view_ == BeastView::Shop || view_ == BeastView::SectMain ||
-             view_ == BeastView::SectLibrary) {
+             view_ == BeastView::SectLibrary || view_ == BeastView::FormationMain) {
     // The scene over the list: lò đan, Phường thị, the sect's gate or the Tàng Kinh Các.
-    const char* scene = view_ == BeastView::CraftList ? "lo-dan-nho1b"
+    const char* scene = view_ == BeastView::CraftList       ? "lo-dan-nho1b"
+                        : view_ == BeastView::FormationMain ? "tran-phap-nho1b"
                         : view_ == BeastView::Shop    ? "phuong-thi-nho1b"
                         : view_ == BeastView::SectMain ? "tong-mon-nho1b"
                                                        : "tang-kinh-cac-nho1b";
@@ -2350,6 +2436,9 @@ bool VanQuyenActivity::parentView(BeastView& out) const {
     case BeastView::FieldPlot:
       out = BeastView::FieldMain;
       return true;
+    case BeastView::FormationOne:
+      out = BeastView::FormationMain;
+      return true;
     case BeastView::EggMenu:
       out = BeastView::Bag;
       return true;
@@ -2389,41 +2478,7 @@ void VanQuyenActivity::buildItemRows() {
   const auto none = vanquyen::BeastAction::ClearNew;
   switch (view_) {
     case BeastView::ItemsMain: {
-      // Linh điền: what grows, or what threatens it today.
-      const uint8_t plots = vanquyen::fieldPlots(state_);
-      if (plots == 0) {
-        std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_FIELD_OPENS), vqtext::realmName(vanquyen::FIELD_FIRST_REALM));
-        add(tr(STR_VQ_FIELD), buffer, RowKind::Info, 0);
-        rows_.back().dim = true;
-      } else {
-        unsigned growing = 0, ripe = 0, empty = 0;
-        std::string alert;
-        for (uint8_t plot = 0; plot < plots; ++plot) {
-          if (!vanquyen::plotPlanted(state_, plot)) {
-            ++empty;
-          } else if (vanquyen::plotRipe(state_, plot)) {
-            ++ripe;
-          } else {
-            ++growing;
-          }
-          if (alert.empty() && (vanquyen::plotAtRisk(state_, plot) || vanquyen::plotWilted(state_, plot))) {
-            alert = plotStatus(plot);
-          }
-        }
-        if (!alert.empty()) {
-          std::snprintf(buffer, sizeof(buffer), "%s", alert.c_str());
-        } else if (growing + ripe == 0) {
-          std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_FIELD_SUM_EMPTY), empty);
-        } else {
-          std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_FIELD_SUM), growing, ripe);
-        }
-        add(tr(STR_VQ_FIELD), buffer, RowKind::Open, 0, none, BeastView::FieldMain);
-        rows_.back().icon = herbIcon(vanquyen::plotElement(state_, 0));
-      }
-      std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_ALCHEMY_SUB), vqtext::loDanName(state_.loDan),
-                    static_cast<unsigned>(vanquyen::pillSuccessPercent(state_)));
-      add(tr(STR_VQ_ALCHEMY), buffer, RowKind::Open, 0, none, BeastView::CraftList);
-      rows_.back().icon = "lo-dan-icon";
+      // Linh điền and Luyện đan are tiles on Động phủ (drawCaveTiles).
       for (const vanquyen::Pill pill : PILLS) {
         const uint8_t held = vanquyen::pillCount(state_, pill);
         if (held == 0) continue;
@@ -2657,6 +2712,65 @@ void VanQuyenActivity::buildItemRows() {
           vanquyen::BeastAction::UprootField, BeastView::Main, true);
       break;
     }
+    case BeastView::FormationMain:
+      for (uint8_t f = 0; f < vanquyen::FORMATION_COUNT; ++f) {
+        const auto formation = static_cast<vanquyen::Formation>(f);
+        const uint8_t level = vanquyen::formationLevel(state_, formation);
+        if (level == 0) {
+          std::snprintf(title, sizeof(title), "%s", formationName(f));
+          std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_FORMATION_NOT_SET),
+                        vqtext::realmName(vanquyen::FORMATION_REALM[f][0]),
+                        grouped(vanquyen::FORMATION_PRICE[f][0]).c_str());
+        } else {
+          std::snprintf(title, sizeof(title), tr(STR_VQ_FORMATION_LEVEL), formationName(f), static_cast<unsigned>(level));
+          formationEffect(f, vanquyen::formationActive(state_, formation), buffer, sizeof(buffer));
+        }
+        add(title, buffer, RowKind::Open, f, none, BeastView::FormationOne);
+        rows_.back().icon = FORMATION_ICONS[f];
+      }
+      break;
+    case BeastView::FormationOne: {
+      const uint8_t f = viewArg_ % vanquyen::FORMATION_COUNT;
+      const auto formation = static_cast<vanquyen::Formation>(f);
+      const uint8_t level = vanquyen::formationLevel(state_, formation);
+      for (uint8_t l = 1; l <= vanquyen::FORMATION_LEVELS; ++l) {
+        std::snprintf(title, sizeof(title), tr(STR_VQ_FORMATION_LV), static_cast<unsigned>(l),
+                      formationEffect(f, l, buffer, sizeof(buffer)));
+        if (l <= level) {
+          std::snprintf(buffer, sizeof(buffer), "%s", tr(STR_VQ_FORMATION_BOUGHT));
+        } else {
+          std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_FORMATION_PRICE),
+                        vqtext::realmName(vanquyen::FORMATION_REALM[f][l - 1]),
+                        grouped(vanquyen::FORMATION_PRICE[f][l - 1]).c_str());
+        }
+        add(title, buffer, RowKind::Info, f);
+        rows_.back().dim = l > level;
+      }
+      if (level < vanquyen::FORMATION_LEVELS) {
+        const uint32_t price = vanquyen::formationNextPrice(state_, formation);
+        if (level == 0) {
+          std::snprintf(title, sizeof(title), tr(STR_VQ_FORMATION_SET_UP), grouped(price).c_str());
+        } else {
+          std::snprintf(title, sizeof(title), tr(STR_VQ_FORMATION_UPGRADE), static_cast<unsigned>(level) + 1U,
+                        grouped(price).c_str());
+        }
+        const bool can = vanquyen::canBuyFormation(state_, formation);
+        if (state_.realm < vanquyen::formationNextRealm(state_, formation)) {
+          std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_FIELD_OPENS),
+                        vqtext::realmName(vanquyen::formationNextRealm(state_, formation)));
+        } else if (!can) {
+          std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_FORMATION_SHORT),
+                        grouped(price - state_.linhThach).c_str());
+        } else {
+          std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_FORMATION_UPKEEP_ADD),
+                        static_cast<unsigned>(vanquyen::FORMATION_UPKEEP_PERCENT));
+        }
+        add(title, buffer, can ? RowKind::Action : RowKind::Info, f, vanquyen::BeastAction::BuyFormation,
+            BeastView::Main, true);
+        rows_.back().dim = !can;
+      }
+      break;
+    }
     case BeastView::PbSlotMenu: {
       const uint8_t slot = viewArg_;
       if (slot >= vanquyen::PHAP_BAO_SLOTS || state_.equipped[slot] == 0) break;
@@ -2675,6 +2789,7 @@ void VanQuyenActivity::buildItemRows() {
 
 // Herbs, yêu đan, the next herb roll and the lò luyện, over Bảo khố's lists.
 int VanQuyenActivity::drawItemsInfo(const int x, const int top, const int width) {
+  if (view_ == BeastView::FormationMain || view_ == BeastView::FormationOne) return drawFormationInfo(x, top, width);
   if (view_ != BeastView::ItemsMain && view_ != BeastView::CraftList && view_ != BeastView::CraftElement &&
       view_ != BeastView::FieldMain && view_ != BeastView::FieldPlot) {
     return 0;
@@ -2728,7 +2843,9 @@ int VanQuyenActivity::drawItemsInfo(const int x, const int top, const int width)
     }
     const std::string season = fieldSeasonLine(plant);
     if (!season.empty()) y += drawLines(SMALL_FONT_ID, x, y, width, season.c_str(), 2) + 2;
-    if (vanquyen::plotGuarded(state_, plot)) {
+    if (vanquyen::formationActive(state_, vanquyen::Formation::HoSon) >= vanquyen::HO_SON_FIELD_LEVEL) {
+      y += drawLines(SMALL_FONT_ID, x, y, width, tr(STR_VQ_FIELD_HO_SON), 2) + 2;
+    } else if (vanquyen::plotGuarded(state_, plot)) {
       std::snprintf(line, sizeof(line), tr(STR_VQ_FIELD_HUYEN_QUY), vqtext::speciesName(vanquyen::HUYEN_QUY));
       y += drawLines(SMALL_FONT_ID, x, y, width, line, 2) + 2;
     }
@@ -2767,6 +2884,121 @@ int VanQuyenActivity::drawItemsInfo(const int x, const int top, const int width)
     y += drawLines(SMALL_FONT_ID, x, y, width, line, 1) + 2;
   }
   return y - top + 4;
+}
+
+int VanQuyenActivity::drawFormationInfo(const int x, const int top, const int width) {
+  int y = top;
+  char line[192];
+  char number[24];
+  formatNumber(state_.linhThach, number, sizeof(number));
+  std::snprintf(line, sizeof(line), tr(STR_VQ_FORMATION_HELD), number);
+  y += drawLines(SMALL_FONT_ID, x, y, width, line, 1, true) + 2;
+  std::snprintf(line, sizeof(line), tr(STR_VQ_FORMATION_UPKEEP),
+                static_cast<unsigned>(vanquyen::formationUpkeepPercent(state_)));
+  y += drawLines(SMALL_FONT_ID, x, y, width, line, 2) + 2;
+  if (view_ == BeastView::FormationOne) {
+    const auto f = static_cast<vanquyen::Formation>(viewArg_ % vanquyen::FORMATION_COUNT);
+    const uint8_t bought = vanquyen::formationLevel(state_, f);
+    const uint8_t runs = vanquyen::formationActive(state_, f);
+    if (runs < bought) {
+      std::snprintf(line, sizeof(line), tr(STR_VQ_FORMATION_CAPPED), static_cast<unsigned>(bought),
+                    static_cast<unsigned>(runs), vqtext::realmName(vanquyen::FORMATION_REALM[viewArg_ % vanquyen::FORMATION_COUNT][runs]));
+      y += drawLines(SMALL_FONT_ID, x, y, width, line, 3, true) + 2;
+    }
+  }
+  return y - top + 4;
+}
+
+bool VanQuyenActivity::caveFacility(const BeastView view) {
+  return view == BeastView::FieldMain || view == BeastView::FormationMain || view == BeastView::CraftList;
+}
+
+bool VanQuyenActivity::caveTilesShown() const {
+  return page_ == Page::Cave && !fresh_ && !error_ && message_.empty() && !battling_ && !exploring_;
+}
+
+int VanQuyenActivity::caveTilesHeight() const {
+  return 8 + renderer.getLineHeight(UI_12_FONT_ID) + renderer.getLineHeight(SMALL_FONT_ID) + 8;
+}
+
+// Three tiles: the name and one short line each; the one Up/Down chose inverted.
+void VanQuyenActivity::drawCaveTiles(const int x, const int top, const int width) {
+  constexpr int TGAP = 8;
+  const int h = caveTilesHeight();
+  const int w = (width - (CAVE_TILES - 1) * TGAP) / CAVE_TILES;
+  char sub[96];
+  for (int i = 0; i < CAVE_TILES; ++i) {
+    const char* name = i == 0 ? tr(STR_VQ_FIELD) : i == 1 ? tr(STR_VQ_FORMATIONS) : tr(STR_VQ_ALCHEMY);
+    bool locked = false;
+    bool alert = false;
+    if (i == 0) {
+      const uint8_t plots = vanquyen::fieldPlots(state_);
+      unsigned growing = 0, ripe = 0;
+      for (uint8_t plot = 0; plot < plots; ++plot) {
+        if (!vanquyen::plotPlanted(state_, plot)) continue;
+        alert = alert || vanquyen::plotAtRisk(state_, plot) || vanquyen::plotWilted(state_, plot);
+        if (vanquyen::plotRipe(state_, plot)) {
+          ++ripe;
+        } else {
+          ++growing;
+        }
+      }
+      if (plots == 0) {
+        locked = true;
+        std::snprintf(sub, sizeof(sub), "%s", vqtext::realmName(vanquyen::FIELD_FIRST_REALM));
+      } else if (alert) {
+        std::snprintf(sub, sizeof(sub), "%s", tr(STR_VQ_TILE_CARE));
+      } else if (ripe > 0) {
+        std::snprintf(sub, sizeof(sub), tr(STR_VQ_TILE_RIPE), ripe);
+      } else if (growing > 0) {
+        std::snprintf(sub, sizeof(sub), tr(STR_VQ_TILE_GROWING), growing);
+      } else {
+        std::snprintf(sub, sizeof(sub), "%s", tr(STR_VQ_TILE_EMPTY));
+      }
+      alert = alert || ripe > 0;
+    } else if (i == 1) {
+      unsigned levels = 0;
+      for (uint8_t f = 0; f < vanquyen::FORMATION_COUNT; ++f) {
+        levels += vanquyen::formationLevel(state_, static_cast<vanquyen::Formation>(f));
+      }
+      if (state_.realm < vanquyen::FORMATION_FIRST_REALM && levels == 0) {
+        locked = true;
+        std::snprintf(sub, sizeof(sub), "%s", vqtext::realmName(vanquyen::FORMATION_FIRST_REALM));
+      } else {
+        std::snprintf(sub, sizeof(sub), tr(STR_VQ_TILE_LEVELS), levels,
+                      static_cast<unsigned>(vanquyen::FORMATION_COUNT * vanquyen::FORMATION_LEVELS));
+      }
+    } else {
+      std::snprintf(sub, sizeof(sub), tr(STR_VQ_TILE_SUCCESS),
+                    static_cast<unsigned>(vanquyen::pillSuccessPercent(state_)));
+    }
+    const Rect r{x + i * (w + TGAP), top, w, h};
+    caveTiles_[i] = r;
+    const bool on = caveFocus_ == i && !touch();
+    renderer.fillRoundedRect(r.x, r.y, r.width, r.height, 8, on ? Color::Black : Color::White);
+    renderer.drawRoundedRect(r.x, r.y, r.width, r.height, locked ? 1 : 2, 8, true);
+    const auto style = locked ? EpdFontFamily::REGULAR : EpdFontFamily::BOLD;
+    const std::string t = renderer.truncatedText(UI_12_FONT_ID, name, r.width - 12, style);
+    renderer.drawText(UI_12_FONT_ID, r.x + (r.width - renderer.getTextWidth(UI_12_FONT_ID, t.c_str(), style)) / 2,
+                      r.y + 8, t.c_str(), !on, style);
+    const auto subStyle = alert ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+    const std::string u = renderer.truncatedText(SMALL_FONT_ID, sub, r.width - 12, subStyle);
+    renderer.drawText(SMALL_FONT_ID,
+                      r.x + (r.width - renderer.getTextWidth(SMALL_FONT_ID, u.c_str(), subStyle)) / 2,
+                      r.y + 8 + renderer.getLineHeight(UI_12_FONT_ID), u.c_str(), !on, subStyle);
+  }
+}
+
+void VanQuyenActivity::openCaveTile(const int tile) {
+  if (tile < 0 || tile >= CAVE_TILES) return;
+  if (tile == 0 && vanquyen::fieldPlots(state_) == 0) return;  // opens at Trúc Cơ
+  {
+    RenderLock lock(*this);
+    page_ = Page::Items;
+    askRebirth_ = false;
+    openView(tile == 0 ? BeastView::FieldMain : tile == 1 ? BeastView::FormationMain : BeastView::CraftList, 0);
+  }
+  requestUpdate();
 }
 
 std::string VanQuyenActivity::plotStatus(const uint8_t plot) const {

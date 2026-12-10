@@ -1,6 +1,7 @@
 #include <VanQuyenBattle.h>
 #include <VanQuyenBiCanh.h>
 #include <VanQuyenField.h>
+#include <VanQuyenFormation.h>
 #include <VanQuyenGame.h>
 #include <VanQuyenSect.h>
 #include <gtest/gtest.h>
@@ -2576,6 +2577,157 @@ TEST(VanQuyenField, SaveV14KeepsItAndV13StillLoads) {
   EXPECT_FALSE(plotPlanted(old, 1));
   EXPECT_EQ(old.fieldDay, 0U);
   s.field[0].element = ELEMENT_COUNT + 1;  // no such element
+  encodeState(s, bytes);
+  EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
+}
+
+// Trận pháp (docs/development/vanquyen-tran-phap.md).
+TEST(VanQuyenFormation, BoughtInOrderByRealmWithLinhThach) {
+  State s{};
+  s.linhThach = 10000;
+  EXPECT_FALSE(canBuyFormation(s, Formation::TuLinh));  // Luyện Khí
+  s.realm = 1;
+  ASSERT_TRUE(buyFormation(s, Formation::TuLinh));
+  EXPECT_EQ(s.linhThach, 10000U - FORMATION_PRICE[0][0]);
+  EXPECT_EQ(formationLevel(s, Formation::TuLinh), 1);
+  EXPECT_FALSE(canBuyFormation(s, Formation::TuLinh));  // level 2 needs Nguyên Anh
+  EXPECT_EQ(formationNextRealm(s, Formation::TuLinh), 3);
+  EXPECT_FALSE(canBuyFormation(s, Formation::ThanhTam));  // Kết Đan
+  s.realm = 5;
+  ASSERT_TRUE(buyFormation(s, Formation::TuLinh));
+  ASSERT_TRUE(buyFormation(s, Formation::TuLinh));
+  EXPECT_EQ(formationLevel(s, Formation::TuLinh), 3);
+  EXPECT_FALSE(buyFormation(s, Formation::TuLinh));  // all bought
+  EXPECT_EQ(formationNextPrice(s, Formation::TuLinh), 0U);
+  s.linhThach = FORMATION_PRICE[1][0] - 1;
+  EXPECT_FALSE(buyFormation(s, Formation::HoSon));  // not enough
+  EXPECT_EQ(s.linhThach, FORMATION_PRICE[1][0] - 1);
+}
+
+TEST(VanQuyenFormation, AfterChuyenTheALevelRunsFromItsRealmAgain) {
+  State s{};
+  s.realm = 5;
+  s.formations[0] = 3;  // Tụ Linh 3
+  s.formations[1] = 2;  // Hộ Sơn 2
+  EXPECT_EQ(formationActive(s, Formation::TuLinh), 3);
+  EXPECT_EQ(formationUpkeepPercent(s), 5 * FORMATION_UPKEEP_PERCENT);
+  s.realm = 0;  // a new life
+  EXPECT_EQ(formationActive(s, Formation::TuLinh), 0);
+  EXPECT_EQ(formationUpkeepPercent(s), 0);
+  s.realm = 3;
+  EXPECT_EQ(formationActive(s, Formation::TuLinh), 2);
+  EXPECT_EQ(formationActive(s, Formation::HoSon), 2);
+  EXPECT_EQ(formationLevel(s, Formation::TuLinh), 3);
+  // Still bought: nothing to buy again.
+  s.linhThach = 100000;
+  EXPECT_FALSE(buyFormation(s, Formation::TuLinh));
+}
+
+TEST(VanQuyenFormation, RunningLevelsKeepTwoPercentOfLinhThach) {
+  State s{};
+  EXPECT_EQ(addLinhThach(s, 100), 100U);
+  s.realm = 5;
+  s.formations[0] = 3;
+  s.formations[1] = 3;
+  s.formations[2] = 1;  // Thanh Tâm 1 needs Kết Đan: runs
+  EXPECT_EQ(formationUpkeepPercent(s), 14);
+  EXPECT_EQ(addLinhThach(s, 100), 86U);
+  EXPECT_EQ(s.linhThach, 186U);
+  EXPECT_EQ(addLinhThach(s, 7), 7U - 7U * 14U / 100U);
+  // A won fight pays what is left after the upkeep.
+  State f = withBeast(0, Grade::Pham);
+  f.realm = 1;
+  f.formations[0] = 1;
+  f.encounters[0] = Encounter{YEU_THU_FIRST + 1, 0};
+  Battle b;
+  ASSERT_TRUE(startEncounter(f, 0, b));
+  b.enemy.hp = 0;
+  b.outcome = Outcome::Won;
+  BattleReward reward;
+  ASSERT_TRUE(finishBattle(f, b, reward));
+  const uint32_t gross = winLinhThach(1);
+  EXPECT_EQ(reward.linhThach, gross - gross * FORMATION_UPKEEP_PERCENT / 100U);
+  EXPECT_EQ(f.linhThach, reward.linhThach);
+}
+
+TEST(VanQuyenFormation, TuLinhAddsLinhKhi) {
+  State plain{};
+  plain.realm = 5;
+  State tuLinh = plain;
+  tuLinh.formations[0] = 3;
+  const uint32_t base = creditMinutes(plain, 60, Element::Kim, 0);
+  CreditEvents events;
+  const uint32_t more = creditMinutes(tuLinh, 60, Element::Kim, 0, 100, &events);
+  EXPECT_EQ(events.tuLinhLinhKhi, base * TU_LINH_PERCENT[3] / 100U);
+  EXPECT_EQ(more, base + events.tuLinhLinhKhi);
+}
+
+TEST(VanQuyenFormation, HoSonShieldsTheCultivatorAndCoversTheField) {
+  State s{};
+  s.realm = 1;
+  s.encounters[0] = Encounter{YEU_THU_FIRST + 1, 4};
+  Battle plain;
+  ASSERT_TRUE(startEncounter(s, 0, plain));
+  plain.enemy.hp = plain.enemy.stats.hp = 1000000;
+  Battle warded = plain;
+  warded.wardPercent = HO_SON_PERCENT[3];
+  playTurn(plain, s, 0, Command::TroCong);
+  playTurn(warded, s, 0, Command::TroCong);
+  const uint32_t hit = plain.log.enemyDamage;
+  EXPECT_EQ(warded.log.enemyDamage, std::max<uint32_t>(1, hit - hit * HO_SON_PERCENT[3] / 100U));
+  s.formations[1] = 1;
+  Battle set;
+  ASSERT_TRUE(startEncounter(s, 0, set));
+  EXPECT_EQ(set.wardPercent, HO_SON_PERCENT[1]);
+
+  // The field: level 1 does not cover it, level 2 covers every plot.
+  State f = farmer(5);
+  ASSERT_TRUE(plantField(f, 2, Element::Hoa));
+  f.today.known = true;
+  f.today.season = Element::Thuy;
+  const uint32_t bad = dayWhere(Element::Hoa, true);
+  f.formations[1] = 1;
+  settleField(f, bad);
+  EXPECT_TRUE(plotAtRisk(f, 2));
+  f.formations[1] = 2;
+  EXPECT_TRUE(plotGuarded(f, 2));
+  EXPECT_FALSE(plotAtRisk(f, 2));
+  settleField(f, bad + 1);
+  EXPECT_FALSE(plotWilted(f, 2));
+}
+
+TEST(VanQuyenFormation, ThanhTamWeakensTheTamMaAndHalvesABrokenStreak) {
+  State s{};
+  s.realm = 4;
+  s.daoTam = 0;
+  s.formations[2] = 2;
+  EXPECT_EQ(tamMaPercent(s), TAM_MA_BASE_PERCENT - THANH_TAM_PERCENT[2]);
+  constexpr uint32_t DAY = 20500;
+  s.daoTam = 60;
+  creditMinutes(s, READING_DAY_MINUTES, Element::Kim, DAY);
+  const uint8_t before = s.daoTam;
+  s.bua = 0;
+  creditMinutes(s, READING_DAY_MINUTES, Element::Kim, DAY + 3);  // two days missed: -10, halved
+  EXPECT_EQ(s.daoTam, before - DAO_TAM_MISSED_DAY + DAO_TAM_READING_DAY);
+}
+
+TEST(VanQuyenFormation, SaveV15KeepsThemAndV14StillLoads) {
+  State s{};
+  s.formations[0] = 2;
+  s.formations[2] = 3;
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.formations[0], 2);
+  EXPECT_EQ(back.formations[2], 3);
+  uint8_t v14[SAVE_V14_BYTES];
+  std::memcpy(v14, bytes, SAVE_V14_BYTES - 4);
+  rewriteVersion(v14, SAVE_V14_BYTES, 14, SAVE_PAYLOAD_V14_BYTES);
+  State old{};
+  ASSERT_TRUE(decodeState(v14, sizeof(v14), old));
+  EXPECT_EQ(old.formations[0], 0);
+  s.formations[1] = 4;  // no such level
   encodeState(s, bytes);
   EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
 }

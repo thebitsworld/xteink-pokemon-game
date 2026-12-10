@@ -1,6 +1,7 @@
 add_executable(VanQuyenGameTest
   VanQuyenGameTest.cpp
   ${REPO_ROOT}/lib/VanQuyen/VanQuyenGame.cpp
+  ${REPO_ROOT}/lib/VanQuyen/VanQuyenFormation.cpp
   ${REPO_ROOT}/lib/VanQuyen/VanQuyenBattle.cpp
   ${REPO_ROOT}/lib/VanQuyen/VanQuyenBiCanh.cpp
   ${REPO_ROOT}/lib/VanQuyen/VanQuyenSect.cpp
@@ -21,6 +22,7 @@ add_test(NAME VanQuyenGameTest COMMAND VanQuyenGameTest)
 add_executable(VanQuyenPace
   VanQuyenPace.cpp
   ${REPO_ROOT}/lib/VanQuyen/VanQuyenGame.cpp
+  ${REPO_ROOT}/lib/VanQuyen/VanQuyenFormation.cpp
   ${REPO_ROOT}/lib/VanQuyen/VanQuyenBattle.cpp
   ${REPO_ROOT}/lib/VanQuyen/VanQuyenBiCanh.cpp
   ${REPO_ROOT}/lib/VanQuyen/VanQuyenSect.cpp

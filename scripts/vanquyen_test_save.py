@@ -11,7 +11,9 @@ save then, and VQ_SECT=<1-4> puts the cultivator in the tông môn at that rank 
 VQ_ROOTS=<k,m,t,h,th> the five linh căn, VQ_CONG_HIEN=<n> the cống hiến to spend (default 180) and VQ_BI_TICH=<bits> the bí tịch learned (bit
 element * 3 + tầng - 1, default none). It is a v14 save: VQ_FIELD=<plot>,<plot>,<plot> plants the
 linh điền, each plot "<element 0-4>:<minutes grown>:<wilted days ago, - for not wilted>" or "" (empty),
-with today seen in season VQ_FIELD_SEASON (element 0-4, default 2 = Thủy; -1 unknown).
+with today seen in season VQ_FIELD_SEASON (element 0-4, default 2 = Thủy; -1 unknown). It is a v15 save:
+VQ_FORMATIONS=<tụ linh>,<hộ sơn>,<thanh tâm> the trận pháp levels bought (0-3 each, default none);
+VQ_LINH_THACH=<n> the linh thạch held (default 90).
 
 Usage: VQ_LK=<linh khí> VQ_REALM=<0-9> VQ_TRIAL=<trial days> [VQ_BEASTS=1] vanquyen_test_save.py <out> <today-local-day>
 """
@@ -76,7 +78,7 @@ if os.environ.get('VQ_BEASTS') == '1':
     payload += struct.pack("<B", int(os.environ.get("VQ_WOUND", "0")))
     payload += struct.pack("<105B", 0, 30, 0, 0, *([0] * 101))
     payload += struct.pack("<6B", 10 + 12 + 1, 0, 10 + 5 + 1, 2, 0, 0)  # a Hỏa yêu thú, a Mộc one
-    payload += struct.pack("<HIH", 5, 90, 3)
+    payload += struct.pack("<HIH", 5, int(os.environ.get("VQ_LINH_THACH", "90")), 3)
     # v9: thể lực, no bí cảnh (element + 1, seed, position, tiles stood on), bí cảnh won, cơ duyên.
     payload += struct.pack("<BBIB6BHB", int(os.environ.get("VQ_THE_LUC", "60")), 0, 0, 0, *([0] * 6), 0,
                            int(os.environ.get("VQ_CO_DUYEN", "0")))
@@ -101,7 +103,7 @@ if os.environ.get('VQ_BEASTS') == '1':
         payload += struct.pack("<BIII", 0, 0, 0, 0) + bytes(8 * 3) + bytes(9) + struct.pack("<BB", 0, 0)
     payload += struct.pack("<H", int(os.environ.get("VQ_BI_TICH", "0"), 0))
     # v14: linh điền.
-    version = 14
+    version = 15
     plots = (os.environ.get("VQ_FIELD", "") + ",,").split(",")[:3]
     for plot in plots:
         if not plot:
@@ -112,6 +114,9 @@ if os.environ.get('VQ_BEASTS') == '1':
         payload += struct.pack("<BBHBI", int(element) + 1, flags, min(960, int(grown) * 2), 0, wilt_day)
     season = int(os.environ.get("VQ_FIELD_SEASON", "2"))
     payload += struct.pack("<IB5B", today, season + 1 if season >= 0 else 0, 0, 0, 0, 0, 0)
+    # v15: trận pháp.
+    levels = [int(v) for v in (os.environ.get("VQ_FORMATIONS", "") or "0,0,0").split(",")]
+    payload += struct.pack("<3B", *(levels + [0, 0, 0])[:3])
 head = b"VQS1" + struct.pack("<HH", version, len(payload))
 body = head + payload
 open(out, "wb").write(body + struct.pack("<I", zlib.crc32(body) & 0xFFFFFFFF))

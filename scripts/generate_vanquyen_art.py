@@ -309,10 +309,12 @@ ICONS = (tuple(f"thao-duoc-{e}" for e in ELEMENTS) + tuple(f"dan-{p}" for p in P
          # Tông môn quest items (docs/development/vanquyen-art-todo.md, 7): drawn later, skipped while missing.
          tuple(f"{k}-{g}" for k in ("khoang-thach", "yeu-cot", "linh-moc") for g in (1, 2, 3)) +
          # Tàng Kinh Các (art todo, 6): one book per element, the element's icon while missing.
-         tuple(f"bi-tich-{e}" for e in ELEMENTS))
+         tuple(f"bi-tich-{e}" for e in ELEMENTS) +
+         # Trận pháp (art todo, 11): one array per formation, none while missing.
+         ("tran-tu-linh", "tran-ho-son", "tran-thanh-tam"))
 ICONS_SMALL = ("lenh-ho-the", "lenh-tro-cong", "lenh-hop-kich", "lenh-thu-phuc") + tuple(f"he-{e}" for e in ELEMENTS)
-# Over a list (lò đan, Phường thị, the Tông môn page, the Tàng Kinh Các) or a fight (the lôi kiếp).
-SCENES = ("lo-dan", "phuong-thi", "loi-kiep", "tong-mon", "tang-kinh-cac")
+# Over a list (lò đan, Phường thị, the Tông môn page, the Tàng Kinh Các, the trận pháp) or a fight (the lôi kiếp).
+SCENES = ("lo-dan", "phuong-thi", "loi-kiep", "tong-mon", "tang-kinh-cac", "tran-phap")
 
 
 def shrink(rows2, size, top=3):

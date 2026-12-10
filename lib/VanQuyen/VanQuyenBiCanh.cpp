@@ -2,6 +2,7 @@
 
 #include "VanQuyenBiCanh.h"
 
+#include "VanQuyenFormation.h"
 #include "VanQuyenSect.h"
 
 #include <algorithm>
@@ -100,8 +101,7 @@ void openChest(State& state, StepOutcome& out) {
   }
   const uint32_t pick = gameRandom(state) % 100U;
   if (pick < 60) {
-    out.linhThach = 20U + 10U * state.realm;
-    state.linhThach += out.linhThach;
+    out.linhThach = addLinhThach(state, 20U + 10U * state.realm);
   } else if (pick < 85) {
     const uint8_t type =
         static_cast<uint8_t>(el(biCanhElement(state)) * PHAP_BAO_KINDS + gameRandom(state) % PHAP_BAO_KINDS);
@@ -242,8 +242,7 @@ void biCanhAfterBattle(State& state, const Battle& battle, BattleReward& reward)
   }
   if (battle.kind != BattleKind::YeuVuong || battle.outcome != Outcome::Won) return;
   const uint8_t e = el(biCanhElement(state));
-  reward.linhThach += YEU_VUONG_LINH_THACH;
-  state.linhThach += YEU_VUONG_LINH_THACH;
+  reward.linhThach += addLinhThach(state, YEU_VUONG_LINH_THACH);
   reward.yeuDan = YEU_VUONG_YEU_DAN;
   state.yeuDan = static_cast<uint16_t>(std::min<uint32_t>(0xFFFFU, state.yeuDan + YEU_VUONG_YEU_DAN));
   const uint8_t type = static_cast<uint8_t>(e * PHAP_BAO_KINDS + gameRandom(state) % PHAP_BAO_KINDS);

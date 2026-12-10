@@ -4,6 +4,7 @@
 
 #include <algorithm>
 
+#include "VanQuyenFormation.h"
 #include "VanQuyenSect.h"
 
 namespace vanquyen {
@@ -86,7 +87,11 @@ bool plotWilted(const State& state, const uint8_t plot) {
   return plotPlanted(state, plot) && (state.field[plot].flags & FIELD_WILTED) != 0;
 }
 
-bool plotGuarded(const State& state, const uint8_t plot) { return plot == 0 && hasJob(state, HUYEN_QUY); }
+bool plotGuarded(const State& state, const uint8_t plot) {
+  // Hộ Sơn Trận covers every plot; Huyền Quy the first.
+  if (formationActive(state, Formation::HoSon) >= HO_SON_FIELD_LEVEL) return true;
+  return plot == 0 && hasJob(state, HUYEN_QUY);
+}
 
 bool plotBadToday(const State& state, const uint8_t plot) {
   if (!plotPlanted(state, plot) || state.fieldDay == 0 || state.fieldSeason == 0) return false;

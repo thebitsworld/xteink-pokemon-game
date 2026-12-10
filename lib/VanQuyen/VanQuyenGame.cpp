@@ -3,6 +3,7 @@
 #include "VanQuyenGame.h"
 
 #include "VanQuyenField.h"
+#include "VanQuyenFormation.h"
 #include "VanQuyenSect.h"
 
 #include <algorithm>
@@ -194,7 +195,8 @@ bool tamMaDue(const State& state) {
 
 uint8_t tamMaPercent(const State& state) {
   const uint8_t dao = state.daoTam < DAO_TAM_MAX ? state.daoTam : DAO_TAM_MAX;
-  return static_cast<uint8_t>(TAM_MA_BASE_PERCENT - dao / 2);
+  return static_cast<uint8_t>(TAM_MA_BASE_PERCENT - dao / 2 -
+                              THANH_TAM_PERCENT[formationActive(state, Formation::ThanhTam)]);
 }
 
 void addDaoTam(State& state, const int change) {
@@ -239,7 +241,10 @@ void applyRhythm(State& state, const uint32_t today, CreditEvents& events) {
       events.streakReset = true;
       // Đạo tâm: the days the streak broke on (bùa-covered days cost nothing).
       const uint32_t missed = today - std::max(state.lastReadingDay, state.coveredThrough) - 1;
-      addDaoTam(state, -static_cast<int>(std::min<uint32_t>(DAO_TAM_MISSED_MAX, missed * DAO_TAM_MISSED_DAY)));
+      uint32_t lost = std::min<uint32_t>(DAO_TAM_MISSED_MAX, missed * DAO_TAM_MISSED_DAY);
+      // Thanh Tâm Trận keeps half of it.
+      if (formationActive(state, Formation::ThanhTam) >= THANH_TAM_DAO_LEVEL) lost /= 2;
+      addDaoTam(state, -static_cast<int>(lost));
     }
     addDaoTam(state, DAO_TAM_READING_DAY);
     if (state.streak < 0xFFFFU) ++state.streak;
@@ -329,7 +334,9 @@ uint32_t creditMinutes(State& state, const uint16_t minutes, const Element eleme
   events.phapBaoLinhKhi = base * equippedBonusPercent(state, element) / 100U;
   // Băng Giao in a contract slot: linh tuyền.
   if (hasJob(state, BANG_GIAO)) events.linhTuyenLinhKhi = base * LINH_TUYEN_PERCENT / 100U;
-  const uint32_t earned = base + events.phapBaoLinhKhi + events.linhTuyenLinhKhi;
+  // Tụ Linh Trận in the động phủ.
+  events.tuLinhLinhKhi = base * TU_LINH_PERCENT[formationActive(state, Formation::TuLinh)] / 100U;
+  const uint32_t earned = base + events.phapBaoLinhKhi + events.linhTuyenLinhKhi + events.tuLinhLinhKhi;
 
   // The hộ pháp draws its share first (twice as much from a book of its element);
   // a beast at its level cap draws nothing.
@@ -1279,8 +1286,7 @@ bool claimCoDuyen(State& state, CoDuyenReward& out) {
     out.count = addPhapBao(state, type, out.grade) ? 1 : 0;
   } else {
     out.kind = CoDuyenKind::LinhThach;
-    out.linhThach = (30U + 10U * state.realm) * times;
-    state.linhThach += out.linhThach;
+    out.linhThach = addLinhThach(state, (30U + 10U * state.realm) * times);
   }
   return true;
 }
@@ -1537,6 +1543,8 @@ void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]) {
   put32(p, state.fieldDay);
   *p++ = state.fieldSeason;
   for (const uint8_t m : state.fieldGuard) *p++ = m;
+  // Version 15.
+  for (const uint8_t level : state.formations) *p++ = level;
   const uint32_t crc = crc32(0, out, static_cast<size_t>(p - out));
   put32(p, crc);
 }
@@ -1573,6 +1581,8 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
     total = SAVE_V12_BYTES;
   } else if (version == 13 && payload == SAVE_PAYLOAD_V13_BYTES) {
     total = SAVE_V13_BYTES;
+  } else if (version == 14 && payload == SAVE_PAYLOAD_V14_BYTES) {
+    total = SAVE_V14_BYTES;
   } else if (version == SAVE_VERSION && payload == SAVE_PAYLOAD_BYTES) {
     total = SAVE_BYTES;
   } else {
@@ -1733,6 +1743,12 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
       if (m > FIELD_GUARD_MINUTES) return false;
     }
     if (s.fieldSeason > ELEMENT_COUNT) return false;
+  }
+  if (version >= 15) {
+    for (uint8_t& level : s.formations) {
+      level = *p++;
+      if (level > 3) return false;  // FORMATION_LEVELS
+    }
   }
   if (s.realm > LAST_REALM || s.finishedNext >= FINISHED_RING || s.congPhapNext >= CONG_PHAP_SLOTS || s.bua > MAX_BUA ||
       s.thienLinhCan > ELEMENT_COUNT || s.beastCount > BEAST_MAX || s.hoPhap > s.beastCount) {

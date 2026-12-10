@@ -2,6 +2,7 @@
 
 #include "VanQuyenService.h"
 
+#include <VanQuyenFormation.h>
 #include <VanQuyenSect.h>
 
 #include <HalStorage.h>
@@ -350,6 +351,9 @@ bool VanQuyenService::beastAction(const BeastAction action, const uint8_t arg, S
       break;
     case BeastAction::UprootField:
       ok = uprootField(s, arg);
+      break;
+    case BeastAction::BuyFormation:
+      ok = buyFormation(s, static_cast<Formation>(arg % FORMATION_COUNT));
       break;
     case BeastAction::HarvestField:
       ok = harvestField(s, arg, lastHarvest_);

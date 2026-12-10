@@ -100,6 +100,7 @@ struct Battle {
   uint8_t tile = 0;           // BiCanh, YeuVuong: the bí cảnh tile fought for
   uint8_t captureBonus = 0;   // percent more thu phục (Tuyết Hồ)
   bool guardQuarter = false;  // hộ thể takes a quarter (Ngân Giáp Tê)
+  uint8_t wardPercent = 0;    // less damage to the cultivator (Hộ Sơn Trận)
   Fighter cultivator;
   Fighter beast;
   Fighter enemy;

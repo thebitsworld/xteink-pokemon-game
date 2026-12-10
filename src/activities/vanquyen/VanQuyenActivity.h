@@ -90,8 +90,10 @@ class VanQuyenActivity final : public Activity {
     SectMain,    // Tông môn: joining, then the week's quests
     SectDonate,  // nộp thêm: the quest items held, one for cống hiến
     SectLibrary,  // Tàng Kinh Các: the bí tịch, learned with cống hiến
-    FieldMain,    // Linh điền (in Bảo khố): the plots
-    FieldPlot,    // one plot: sow, harvest or uproot
+    FieldMain,      // Linh điền (a tile on Động phủ): the plots
+    FieldPlot,      // one plot: sow, harvest or uproot
+    FormationMain,  // Trận pháp (a tile on Động phủ): the three formations
+    FormationOne,   // one formation: its levels, set up or upgrade
   };
   enum class RowKind : uint8_t { Info, Incubator, Bag, Beast, EggGrade, Action, Open, Explore };
   struct Row {
@@ -114,6 +116,15 @@ class VanQuyenActivity final : public Activity {
   };
 
   void reload();
+  // Động phủ's tiles under the panel: Linh điền, Trận pháp, Luyện đan. They open
+  // their lists (kept under Page::Items); Back from their first list returns here.
+  static constexpr int CAVE_TILES = 3;
+  bool caveTilesShown() const;
+  int caveTilesHeight() const;
+  void drawCaveTiles(int x, int top, int width);
+  void openCaveTile(int tile);
+  static bool caveFacility(BeastView view);
+  int drawFormationInfo(int x, int top, int width);
   // Linh thú.
   void buildRows();
   void activateRow(int index);
@@ -204,6 +215,8 @@ class VanQuyenActivity final : public Activity {
 
   vanquyen::State state_{};
   bool fresh_ = false;
+  int caveFocus_ = -1;  // key readers: the tile Up/Down chose; -1 = the cave's own action
+  Rect caveTiles_[CAVE_TILES] = {};
   bool error_ = false;
   bool artShown_ = false;  // the last frame had the art (pages and gray cleanup)
   Page page_ = Page::Cave;

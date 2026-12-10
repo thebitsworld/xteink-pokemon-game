@@ -10,6 +10,7 @@
 #include <VanQuyenBattle.h>
 #include <VanQuyenBiCanh.h>
 #include <VanQuyenField.h>
+#include <VanQuyenFormation.h>
 #include <VanQuyenGame.h>
 #include <VanQuyenSect.h>
 
@@ -151,6 +152,28 @@ void tendField(State& s) {
 
 bool useItems = true;  // off with "--no-items": the pace before phase 4
 
+// Trận pháp. The pace tables have no linh thạch, so there every level is set
+// up the day its realm comes (the fastest case); the economy run buys them:
+// Hộ Sơn, then Tụ Linh, then Thanh Tâm, each as soon as there is linh thạch.
+// VQ_NO_FORMATION=1 measures without them. Returns the linh thạch spent.
+uint32_t tendFormations(State& s, const bool pay) {
+  if (std::getenv("VQ_NO_FORMATION") != nullptr) return 0;
+  uint32_t spent = 0;
+  // VQ_FORMATION_ONLY=<0-2> buys only that one (0 Tụ Linh, 1 Hộ Sơn, 2 Thanh Tâm).
+  static const char* only = std::getenv("VQ_FORMATION_ONLY");
+  for (const Formation f : {Formation::HoSon, Formation::TuLinh, Formation::ThanhTam}) {
+    if (only != nullptr && static_cast<int>(f) != std::atoi(only)) continue;
+    if (!pay) {
+      s.linhThach += formationNextPrice(s, f);
+      if (!buyFormation(s, f)) s.linhThach -= formationNextPrice(s, f);
+      continue;
+    }
+    const uint32_t price = formationNextPrice(s, f);
+    if (buyFormation(s, f)) spent += price;
+  }
+  return spent;
+}
+
 constexpr uint16_t SESSION_MINUTES = 60;
 
 // One reader: the book in hand and how far in it is.
@@ -201,6 +224,7 @@ void run(const Profile& p, uint32_t (&reached)[REALM_COUNT], uint32_t& linhKhiFi
     if (!(p.skipSunday && day % 7 == 3)) {  // day 3 = Sunday (day 0 = Thursday)
       reader.readDay(s, day, p.minutesPerDay, p.bookMinutes);
     }
+    if (useItems) tendFormations(s, false);
     while (advance(s)) reached[s.realm] = i + 1;
     if (i == 29) linhKhiFirstMonth = s.linhKhi;
   }
@@ -247,6 +271,7 @@ void lives(const Profile& p) {
   for (uint32_t i = 0; i < MAX_DAYS && s.lives < LIVES; ++i) {
     const uint32_t day = START_DAY + i;
     if (!(p.skipSunday && day % 7 == 3)) reader.readDay(s, day, p.minutesPerDay, p.bookMinutes);
+    if (useItems) tendFormations(s, false);
     while (advance(s)) {
     }
     if (canChuyenThe(s)) {
@@ -448,6 +473,7 @@ struct RealmMoney {
   uint32_t yeuVuong = 0, chests = 0, fights = 0;
   uint32_t steps = 0, restDays = 0, noTheLuc = 0, hurt = 0;
   uint32_t sectSpent = 0, congHien = 0;  // tông môn: linh thạch on quest items, cống hiến earned
+  uint32_t formationSpent = 0;            // trận pháp bought
 };
 
 // The tông môn as a player who finishes the board: the Collect quest bought
@@ -629,13 +655,14 @@ void economyRun(const Profile& p, const bool donor) {
         buyLoDan(s, lo);
       }
     }
+    m.formationSpent += tendFormations(s, true);
   }
   if (s.realm == LAST_REALM) money[LAST_REALM].held = s.linhThach;
   std::printf("%s%s: linh thạch per day spent in each realm, by source\n\n", p.name, donor ? ", donating" : "");
   std::printf("| Realm      | days |");
   for (const char* n : SOURCE_NAMES) std::printf(" %9s |", n);
   std::printf(" total/day | sect/day | ch/week | lò bought | held after | yv | chests | steps | rest d | no tl d | hurt d |\n");
-  uint32_t allIn = 0, allDays = 0;
+  uint32_t allIn = 0, allDays = 0, formationSpent = 0;
   for (uint8_t r = 0; r < REALM_COUNT; ++r) {
     const RealmMoney& m = money[r];
     if (m.days == 0) continue;
@@ -646,6 +673,7 @@ void economyRun(const Profile& p, const bool donor) {
       total += v;
     }
     allIn += total;
+    formationSpent += m.formationSpent;
     allDays += m.days;
     std::printf(" %9.1f | %8.1f | %7.0f | %9u | %10u | %2u | %6u | %5u | %6u | %7u | %6u |\n",
                 static_cast<double>(total) / m.days, static_cast<double>(m.sectSpent) / m.days,
@@ -654,9 +682,10 @@ void economyRun(const Profile& p, const bool donor) {
   }
   std::printf(
       "\nWhole life: %u linh thạch in %u days, %.1f a day; held at the end %u; sect rank %u, cống hiến %u;"
-      " bí tịch %u learned, %u working\n\n",
+      " bí tịch %u learned, %u working; trận pháp %u/%u/%u for %u\n\n",
       allIn, allDays, static_cast<double>(allIn) / allDays, s.linhThach, s.sectRank, s.congHienTotal,
-      biTichCount(s, false), biTichCount(s, true));
+      biTichCount(s, false), biTichCount(s, true), s.formations[0], s.formations[1], s.formations[2],
+      formationSpent);
 }
 
 }  // namespace

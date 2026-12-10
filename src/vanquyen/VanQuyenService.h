@@ -53,6 +53,7 @@ enum class BeastAction : uint8_t {
   PlantField,    // arg: fieldArg()
   UprootField,   // arg: the plot
   HarvestField,  // arg: the plot
+  BuyFormation,  // arg: the formation
 };
 
 // PlantField's arg: the plot and the element of the herb sown.

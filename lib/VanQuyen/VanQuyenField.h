@@ -40,7 +40,7 @@ bool plotPlanted(const State& state, uint8_t plot);
 Element plotElement(const State& state, uint8_t plot);
 bool plotRipe(const State& state, uint8_t plot);
 bool plotWilted(const State& state, uint8_t plot);
-// Huyền Quy (thủ phủ) keeps the first plot from the weather.
+// Huyền Quy (thủ phủ) keeps the first plot from the weather, Hộ Sơn Trận (level 2) every plot.
 bool plotGuarded(const State& state, uint8_t plot);
 // Today (State::fieldDay) is a bad day for the plot's plant and it is not kept yet.
 bool plotAtRisk(const State& state, uint8_t plot);

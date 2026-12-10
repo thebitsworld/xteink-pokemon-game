@@ -6,6 +6,7 @@
 #include <cstdio>
 
 #include "VanQuyenBiCanh.h"
+#include "VanQuyenFormation.h"
 #include "VanQuyenSect.h"
 
 namespace vanquyen {
@@ -141,6 +142,7 @@ void setBeast(const State& state, Battle& b) {
 void setJobs(const State& state, Battle& b) {
   b.captureBonus = hasJob(state, THANH_LONG) ? THANH_LONG_CAPTURE_PERCENT : 0;
   b.guardQuarter = hasJob(state, HUYEN_VU);
+  b.wardPercent = HO_SON_PERCENT[formationActive(state, Formation::HoSon)];
 }
 
 void setCultivator(const State& state, Battle& b) {
@@ -361,6 +363,8 @@ void playTurn(Battle& b, const State& state, uint8_t move, Command command) {
     Fighter& target = atBeast ? b.beast : b.cultivator;
     uint32_t d = damage(b, power, b.enemy, b.enemy.element, b.enemy.hasElement, target);
     if (guard) d = std::max<uint32_t>(1, b.guardQuarter ? d / 4 : d / 2);
+    // Hộ Sơn Trận shields the cultivator.
+    if (!atBeast && b.wardPercent > 0) d = std::max<uint32_t>(1, d - d * b.wardPercent / 100U);
     b.log.enemyDamage = d;
     b.log.enemyHitBeast = atBeast;
     b.log.blocked = guard;
@@ -408,7 +412,7 @@ bool finishBattle(State& state, const Battle& b, BattleReward& reward) {
       reward.linhThach = winLinhThach(state.realm);
       // Đoan ngọ, the day to rid the land of pests.
       if (state.today.known && state.today.festival == Festival::DoanNgo) reward.linhThach *= DOAN_NGO_LINH_THACH_TIMES;
-      state.linhThach += reward.linhThach;
+      reward.linhThach = addLinhThach(state, reward.linhThach);
       if (state.battlesWon < 0xFFFFU) ++state.battlesWon;
       noteQuest(state, QuestKind::Win);
       reward.questItem = rollQuestItem(state, QuestItemKind::YeuCot, WIN_DROP_PERCENT);
