@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <new>
 
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
@@ -126,13 +127,81 @@ constexpr int LAND_ART_PERCENT = 59;
 
 bool isLandscape(const GfxRenderer& renderer) { return renderer.getScreenWidth() > renderer.getScreenHeight(); }
 
+// Finding a file by name scans /vanquyen's directory on FAT, and the full art pack holds
+// ~1,500 files (three screen sizes): over the X3's SPI card a scan costs tens of ms, and a
+// Động phủ frame asked 13 times (9 lookups, 4 gray passes reopening the same picture).
+// While the game is open each answer is remembered and the last six art files stay open
+// (Bitmap::parseHeaders seeks to 0). Allocated in onEnter, freed in onExit.
+struct ArtCache {
+  static constexpr int LOOKUPS = 48;
+  static constexpr int FILES = 6;
+  uint32_t lookupHash[LOOKUPS] = {};
+  bool lookupFound[LOOKUPS] = {};
+  int lookupCount = 0;
+  int lookupNext = 0;  // replaced in turn once full
+  uint32_t fileHash[FILES] = {};
+  FsFile file[FILES];
+  int fileNext = 0;
+};
+ArtCache* artCache = nullptr;
+
+uint32_t artHash(const char* path) {
+  uint32_t h = 2166136261U;  // FNV-1a
+  for (const char* c = path; *c; ++c) h = (h ^ static_cast<uint8_t>(*c)) * 16777619U;
+  return h | 1U;  // never 0, the empty slot
+}
+
+bool artExists(const char* path) {
+  if (artCache == nullptr) return Storage.exists(path);
+  ArtCache& c = *artCache;
+  const uint32_t h = artHash(path);
+  for (int i = 0; i < c.lookupCount; ++i) {
+    if (c.lookupHash[i] == h) return c.lookupFound[i];
+  }
+  const bool found = Storage.exists(path);
+  const int slot = c.lookupCount < ArtCache::LOOKUPS ? c.lookupCount++ : c.lookupNext++ % ArtCache::LOOKUPS;
+  c.lookupHash[slot] = h;
+  c.lookupFound[slot] = found;
+  return found;
+}
+
+// The art file at `path`, open and ready for Bitmap (which seeks to 0), or nullptr. Without the
+// cache it opens into `own`, which the caller closes.
+FsFile* openArt(const char* path, FsFile& own) {
+  if (artCache == nullptr) return Storage.openFileForRead("VQART", path, own) ? &own : nullptr;
+  ArtCache& c = *artCache;
+  const uint32_t h = artHash(path);
+  for (int i = 0; i < ArtCache::FILES; ++i) {
+    if (c.fileHash[i] == h && c.file[i]) return &c.file[i];
+  }
+  const int slot = c.fileNext++ % ArtCache::FILES;
+  if (c.file[slot]) c.file[slot].close();
+  c.fileHash[slot] = 0;
+  if (!Storage.openFileForRead("VQART", path, c.file[slot])) return nullptr;
+  c.fileHash[slot] = h;
+  return &c.file[slot];
+}
+
+void openArtCache() {
+  if (artCache == nullptr) artCache = new (std::nothrow) ArtCache();
+}
+
+void closeArtCache() {
+  if (artCache == nullptr) return;
+  for (FsFile& f : artCache->file) {
+    if (f) f.close();
+  }
+  delete artCache;
+  artCache = nullptr;
+}
+
 // One of the art files for this screen, or false (not on the SD card). Files
 // are named by the portrait width (the short side) in both orientations. See
 // scripts/generate_vanquyen_art.py.
 bool artPath(const GfxRenderer& renderer, const char* name, char* out, const size_t size) {
   std::snprintf(out, size, "/vanquyen/%s-%d.bmp", name,
                 std::min(renderer.getScreenWidth(), renderer.getScreenHeight()));
-  return Storage.exists(out);
+  return artExists(out);
 }
 
 // `own` when the art pack has it, else `fallback` (an icon drawn later than the pack the reader has).
@@ -165,8 +234,10 @@ bool caveArtPath(const GfxRenderer& renderer, char* out, const size_t size) {
 // false when unreadable.
 bool drawArt(GfxRenderer& renderer, const char* path, const int top, const int maxRows, int& shownRows,
              const int artLeft = -1) {
-  FsFile file;
-  if (!Storage.openFileForRead("VQART", path, file)) return false;
+  FsFile own;
+  FsFile* opened = openArt(path, own);
+  if (opened == nullptr) return false;
+  FsFile& file = *opened;
   Bitmap bitmap(file, true, imageToneProfile(renderer.supportsAbsoluteGrayscale()));
   bool ok = bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.getHeight() > 0;
   if (ok) {
@@ -180,7 +251,7 @@ bool drawArt(GfxRenderer& renderer, const char* path, const int top, const int m
       renderer.preserveImagePolarity(left, top, std::min(bitmap.getWidth(), screenWidth), shown);
     }
   }
-  file.close();
+  if (own) own.close();
   return ok;
 }
 
@@ -188,8 +259,10 @@ bool drawArt(GfxRenderer& renderer, const char* path, const int top, const int m
 // at (left, top), shrunk to fit a maxSize square when maxSize > 0. Returns
 // false when the file is missing or unreadable.
 bool drawSprite(GfxRenderer& renderer, const char* path, const int left, const int top, const int maxSize = 0) {
-  FsFile file;
-  if (!Storage.openFileForRead("VQART", path, file)) return false;
+  FsFile own;
+  FsFile* opened = openArt(path, own);
+  if (opened == nullptr) return false;
+  FsFile& file = *opened;
   Bitmap bitmap(file, true, imageToneProfile(renderer.supportsAbsoluteGrayscale()));
   bool ok = bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.getHeight() > 0;
   if (ok) {
@@ -200,7 +273,7 @@ bool drawSprite(GfxRenderer& renderer, const char* path, const int left, const i
       renderer.preserveImagePolarity(left, top, w, h);
     }
   }
-  file.close();
+  if (own) own.close();
   return ok;
 }
 
@@ -288,6 +361,7 @@ std::string elementIcon(const vanquyen::Element element, const bool small) {
 
 void VanQuyenActivity::onEnter() {
   Activity::onEnter();
+  openArtCache();
   page_ = Page::Cave;
   view_ = BeastView::Main;
   reload();
@@ -317,6 +391,7 @@ void VanQuyenActivity::onExit() {
   }
   // The screens around the game (and the sleep screen) are portrait.
   renderer.setOrientation(GfxRenderer::Orientation::Portrait);
+  closeArtCache();
 }
 
 uint8_t VanQuyenActivity::wantedOrientation() const {
