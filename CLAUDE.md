@@ -9,13 +9,13 @@ is in git history (before 2026-10-08).
 
 - Read first for Vạn Quyển: docs/development/vanquyen-handover.md "Start here" (state, numbers, next choices,
   tools). On `main`, unreleased (CHANGELOG [Unreleased]): tông môn phases 1-3 (save v12), Tàng Kinh Các (save v13),
-  công pháp need their linh căn (1,500 / 6,000), tiết khí and lễ, linh điền (save v14, 2026-12-10), 32-bit built-in
+  công pháp need their linh căn (1,500 / 6,000), tiết khí and lễ, linh điền (save v14, 2026-12-10), trận pháp (save v15, 2026-12-10; Động phủ tiles), 32-bit built-in
   string tables, Plus gray-image fix.
   Next release would be v2.8.0, only at the owner's word (re-upload `xteink-pokemon-vanquyen-art.zip` with it).
-  Next feature: the owner picks (trận pháp proposal first, then Trấn Yêu Tháp, đệ tử).
+  Next feature: the owner picks (Trấn Yêu Tháp or đệ tử; each needs a proposal first).
 - v2.7.0 (2026-12-09): Vạn Quyển đốn ngộ, đạo tâm and tâm ma kiếp, alchemy furnaces, redesigned screens, full
   English names. Branches feat/vanquyen and feat/vanquyen-ui-polish are merged into main.
-- Host tests: all 2959 pass on main (2026-12-10, WSL `~/xpg-main`). I18nIntegrationTest had found a real bug: since
+- Host tests: all pass on main (2026-12-10, WSL `~/xpg-main`: 2948 passed, 11 skipped). I18nIntegrationTest had found a real bug: since
   v2.6.0 a custom SD language (unknown code) fell back to English at boot (fixed in ecac170e3, CHANGELOG
   [Unreleased]). PokemonEffectArtTest needs Pillow in the test venv.
 - v2.6.0 (2026-12-09): the Vạn Quyển cultivation game merged from `feat/vanquyen` (handover:

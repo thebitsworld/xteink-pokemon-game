@@ -294,31 +294,52 @@ centered, character sprite. Square image, 1024x1024. Match the style of the
 attached reference image.
 ```
 
-### 11. Trận pháp · lưu `vatpham-tran-phap.webp` (ý 9)
+### 11. Trận pháp · lưu `vatpham-tran-phap.webp` và `tran-phap.webp` (ý 9, **đã có trong game**)
 
-Ví dụ hai trận đã nêu trong ý tưởng; danh sách trận chờ đề xuất chi tiết.
-**Tách thành (ví dụ):** `tran-tu-linh`, `tran-ho-son`.
+Code đã gọi `tran-tu-linh-icon`, `tran-ho-son-icon`, `tran-thanh-tam-icon` (dòng mỗi trận) và
+`tran-phap-nho1b` (ảnh cảnh 128 px trên đầu trang Trận pháp); tên đã có trong
+`generate_vanquyen_art.py`. Chưa có ảnh thì dòng và trang không có ảnh.
+**Tách thành:** `tran-tu-linh`, `tran-ho-son`, `tran-thanh-tam` (theo thứ tự trái sang phải).
 
 ```
 detailed grayscale pixel art, modern 16-bit style, monochrome, no color,
 soft diffused light, clean 2 px dark outlines, no text, no logo, no signature,
 no watermark.
 
-An item sheet of two separate game icons for a chinese cultivation game,
+An item sheet of three separate game icons for a chinese cultivation game,
 arranged in a single row from left to right, each icon the same size, simple
 bold shapes that stay readable when shrunk to 48 px, seen from slightly above.
 The icons must NOT touch or overlap: leave wide empty white space between them.
 
-Two magic formation arrays, each a glowing circle of concentric rings with
+Three magic formation arrays, each a glowing circle of concentric rings with
 abstract swirl runes (no letters, no characters), in this order:
 1. Spirit gathering array: rings with energy streams spiralling inward to a
    bright core, small spirit crystals at four points of the circle.
 2. Mountain guarding array: a hexagonal ring with a translucent dome shield
    rising over it, small mountain-peak marks around the edge.
+3. Clear heart array: a calm round ring with a lotus flower at its center and
+   soft ripples spreading outward, a few small floating candle flames.
 
 Plain pure white background, no ground, no shadow, no scenery, no labels, no
 numbers, no letters. Wide landscape 3:2 image, 1536x1024. Match the style of
 the attached reference image.
+```
+
+Ảnh cảnh `tran-phap.webp` (vuông, như lò đan):
+
+```
+detailed grayscale pixel art, modern 16-bit style, monochrome, no color,
+soft diffused light, high contrast subject against a light background, clean 1-2 px dark
+outlines, no text, no logo, no signature, no watermark.
+
+A formation platform in a mountain cave dwelling: a round stone floor carved
+with concentric rune rings (abstract swirls, no letters), small array flags on
+poles at its edge, spirit stones set at four points glowing softly, a faint
+dome of light over it, no people, slight top-down 3/4 view, centered.
+
+Plain pure white background, no ground beyond the platform, no shadow, no
+scenery, centered, character sprite. Square image, 1024x1024. Match the style
+of the attached reference image.
 ```
 
 Ý 10 (tiết khí và lễ Tết) chưa cần ảnh riêng: dùng chữ trên thẻ Tu luyện như rằm và mùng một.

@@ -2,6 +2,13 @@
 
 ### Added
 
+- **Vạn Quyển: trận pháp (formations).** From Trúc Cơ the cave holds three formations, three levels each,
+  set up with linh thạch from a realm on (about 4,200 for all nine): Tụ Linh Trận (+2/+3/+5% linh khí from
+  reading), Hộ Sơn Trận (5/8/10% less damage to the cultivator in fights; from level 2 it keeps every plot
+  of the linh điền from bad weather) and Thanh Tâm Trận (the tâm ma 5/10/15% weaker; from level 2 a broken
+  streak costs half the đạo tâm). Every running level keeps 2% of the linh thạch received (fights, chests,
+  cơ duyên), so nothing is ever owed. Levels stay through chuyển thế but run again only from their realm.
+  Save version 15; older saves load unchanged.
 - **Vạn Quyển: the linh điền (spirit field).** From Trúc Cơ the first row of Bảo khố opens the cave's
   herb plots: one at Trúc Cơ, two at Nguyên Anh, three at Luyện Hư (all three after the first Phi Thăng).
   A herb sown there grows with reading minutes (480; a book of its element or a season that feeds it,
@@ -35,6 +42,9 @@
 
 ### Changed
 
+- **Vạn Quyển: the cave's tiles.** Động phủ has three tiles under its panel: Linh điền, Trận pháp and Luyện
+  đan, each with a line of news; tap one, or choose it with Up/Down and press Confirm. Linh điền and Luyện
+  đan left Bảo khố, which now holds the things carried (herbs, pills, pháp bảo, Phường thị).
 - **Translations: no 64 KB cap.** The Vietnamese strings had passed the 64 KB a language could hold, because each
   string's place was a 16-bit offset. The built-in offset tables are now 32-bit (about 10 KB more flash for English
   and Vietnamese), and the generator lays each language's strings out longest first, pointing an equal string, or
@@ -46,6 +56,7 @@
 
 ### Fixed
 
+- **Vạn Quyển: the linh điền pages have their title.** Their header showed no title (or stray text).
 - **A language of your own from the SD card is kept after a restart.** Since 2.6.0 a custom language (one with its
   own code, not one of the languages the firmware knows) went back to English at every boot.
 - **Gray images on the Metalio Plus are no longer washed out.** Book covers and thumbnails, pictures in books,

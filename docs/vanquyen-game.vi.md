@@ -28,6 +28,8 @@ Trang này kể trò chơi làm gì và chơi ra sao, không liệt kê từng c
 - [Tu luyện: nhịp đọc](#tu-luyện-nhịp-đọc)
 - [Linh thú](#linh-thú)
 - [Bảo khố: đan dược và pháp bảo](#bảo-khố-đan-dược-và-pháp-bảo)
+- [Linh điền](#linh-điền)
+- [Trận pháp](#trận-pháp)
 - [Phường thị](#phường-thị)
 - [Bí cảnh](#bí-cảnh)
 - [Chiến đấu](#chiến-đấu)
@@ -93,6 +95,9 @@ Các cảnh giới theo thứ tự: Luyện Khí, Trúc Cơ, Kết Đan, Nguyên
 Thể, Đại Thừa, Độ Kiếp và Phi Thăng. Mỗi cảnh giới có các tiểu cảnh bên trong, cứ đọc là
 qua. Muốn lên cảnh giới mới thì cần đủ linh khí và quyển, rồi vượt thiên kiếp. Khi đột phá
 được, nút trên Động phủ hiện **Đột phá**, và một màn hình toàn cảnh mừng cảnh giới mới.
+
+Dưới cùng là ba ô: **Linh điền**, **Trận pháp** và **Luyện đan**, mỗi ô một dòng tin ngắn
+(cây chín, số cấp trận đã bày, tỉ lệ thành của lò đan).
 
 ## Thiên kiếp
 
@@ -162,7 +167,7 @@ Trang **Linh thú** là nơi ở của linh thú.
 **Bảo khố** giữ những gì đạo hữu thu thập và luyện ra.
 
 - **Thảo dược.** Đọc sách thỉnh thoảng hái được thảo dược cùng hệ với sách.
-- **Luyện đan.** Luyện thảo dược (có khi thêm yêu đan) thành đan dược. **Lò đan** quyết định
+- **Luyện đan** (một ô trên Động phủ). Luyện thảo dược (có khi thêm yêu đan) thành đan dược. **Lò đan** quyết định
   tỉ lệ thành: Thô Thiết Lò lúc đầu thành 60%, Thanh Đồng Lò 75%, Tử Kim Lò 85% (hai lò sau
   mua ở Phường thị). Luyện hỏng thì mất một nửa thảo dược. Năm loại đan:
   - **Tụ Khí Đan**: một lượng linh khí, mỗi ngày dùng được vài viên.
@@ -178,7 +183,7 @@ Trang **Linh thú** là nơi ở của linh thú.
 
 ## Linh điền
 
-Từ **Trúc Cơ**, dòng đầu của Bảo khố là **linh điền**: ruộng trồng thảo dược trong động phủ. Có
+Từ **Trúc Cơ**, ô đầu trên Động phủ mở **linh điền**: ruộng trồng thảo dược trong động phủ. Có
 một ô ở Trúc Cơ, ô thứ hai ở Nguyên Anh, ô thứ ba ở Luyện Hư (sau lần Phi Thăng đầu tiên thì cả
 ba ô mở luôn, cây đang trồng ở lại qua chuyển thế).
 
@@ -194,8 +199,28 @@ ba ô mở luôn, cây đang trồng ở lại qua chuyển thế).
 - Cây héo vẫn lớn nhưng chỉ thu được một nửa. Đọc thêm **30 phút** sách cùng hệ với cây thì cây
   tươi lại. Cây héo bị bỏ mặc **15 ngày** thì chết.
 - Ngày không đọc sách và không mở trò chơi thì không có thời tiết: đi vắng không làm cây héo.
-- **Huyền Quy** trong ô khế ước giữ ô thứ nhất khỏi thời tiết.
+- **Huyền Quy** trong ô khế ước giữ ô thứ nhất khỏi thời tiết; **Hộ Sơn Trận** từ cấp 2 che cả
+  linh điền.
 - Muốn trồng hệ khác thì **nhổ cây** (mất cây, không hoàn hạt).
+
+## Trận pháp
+
+Từ **Trúc Cơ**, ô giữa trên Động phủ mở **trận pháp**: ba trận bày trong động phủ bằng linh
+thạch, mỗi trận ba cấp. Mỗi cấp cần đủ cảnh giới và đủ giá, và phải bày lần lượt từng cấp.
+
+- **Tụ Linh Trận**: thêm linh khí khi đọc, +2%, +3%, +5%.
+- **Hộ Sơn Trận**: thương tích trong trận đấu giảm 5%, 8%, 10%. Từ cấp 2 còn che cả linh điền
+  khỏi thời tiết xấu.
+- **Thanh Tâm Trận**: tâm ma yếu đi 5%, 10%, 15%. Từ cấp 2, bỏ một ngày chỉ trừ nửa đạo tâm.
+
+Cả chín cấp tốn khoảng 4.200 linh thạch, từ 100 cho cấp 1 Hộ Sơn Trận tới 1.000 cho cấp 3
+Tụ Linh Trận.
+
+**Duy trì:** mỗi cấp đang chạy giữ lại 2% linh thạch đạo hữu nhận được (đủ chín cấp: 18%).
+Không bao giờ nợ, ngày đi vắng không mất gì.
+
+Trận giữ qua chuyển thế, nhưng ở kiếp mới mỗi cấp chỉ chạy lại khi tới cảnh giới của nó (và
+chưa chạy thì chưa tốn duy trì).
 
 ## Phường thị
 
@@ -301,7 +326,8 @@ Trò chơi có năm trang: Động phủ, Tu luyện (khi có gói hình), Linh 
 **Máy có phím (X3, X4, X4 Classic):**
 
 - **Trái/Phải** chuyển trang.
-- **Lên/Xuống** (phím cạnh) di chuyển trong danh sách.
+- **Lên/Xuống** (phím cạnh) di chuyển trong danh sách. Trên Động phủ, Lên/Xuống chọn một
+  trong ba ô, **Xác nhận** để mở.
 - **Xác nhận** mở một dòng hoặc làm việc của trang (Đột phá, Nghênh chiến, Chuyển thế).
 - **Quay lại** để lùi, và thoát trò chơi từ một trang chính.
 - Trong bí cảnh, Trái/Phải và Lên/Xuống đi một ô.
@@ -310,7 +336,8 @@ Trò chơi có năm trang: Động phủ, Tu luyện (khi có gói hình), Linh 
 
 - Các trang là những tab ở cuối màn hình. Chạm một tab, hoặc vuốt trái/phải để chuyển trang.
   Vuốt từ mép trái vào là quay lại.
-- Việc của trang (Đột phá, Nghênh chiến, Chuyển thế) là một nút ngay trên các tab.
+- Việc của trang (Đột phá, Nghênh chiến, Chuyển thế) là một nút ngay trên các tab; ba ô của
+  Động phủ nằm trên nút đó.
 - Chạm một dòng để mở; vuốt lên/xuống để lật trang danh sách dài.
 - Khi chiến đấu, chiêu thức và lệnh cho linh thú là hai cột nút.
 - Trên bản đồ bí cảnh, chạm một ô để đi tới đó: đạo hữu tự tìm đường và dừng ở thứ đầu tiên

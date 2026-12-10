@@ -1,10 +1,10 @@
-# Vạn Quyển: trận pháp (chờ duyệt)
+# Vạn Quyển: trận pháp (đã làm)
 
 Đề xuất chi tiết cho ý 9 trong [vanquyen-ideas.md](vanquyen-ideas.md), ngày 2026-12-10. Phần đã
 chốt (2026-12-09): bày trận trong động phủ, Tụ Linh Trận (+linh khí), Hộ Sơn Trận (giảm thương tích),
 mua hoặc nâng cấp bằng linh thạch, thêm chỗ tiêu linh thạch ngoài lò đan. Linh điền (ý 8) đã hứa Hộ
-Sơn Trận che cả linh điền. Phần dưới là luật, con số, màn hình và save. **Chưa code: chờ chủ sở hữu
-duyệt các câu ở mục 9.**
+Sơn Trận che cả linh điền. Phần dưới là luật, con số, màn hình và save. **Đã duyệt hết theo đề xuất và
+đã làm (2026-12-10): chỗ làm khác đề xuất ở mục 11.**
 
 ## 1. Tóm tắt
 
@@ -160,3 +160,27 @@ theo cảnh giới sau chuyển thế (mục 4) không tính. Không có nút t�
   và thẻ đột phá, không có danh sách. Phương án dời: thu ảnh cảnh ~70 px, thêm dưới thẻ đột phá một
   hàng ba ô **Linh điền · Trận pháp · Luyện đan** (chạm; trên máy phím thì Xuống chuyển từ thẻ đột phá
   sang hàng ô). Bảo khố còn lại đồ vật (thảo dược, đan dược, pháp bảo, Phường thị). **Chủ chọn dời.**
+
+## 11. Đã làm (2026-12-10)
+
+Chủ sở hữu duyệt hết theo đề xuất (câu 1 ba trận, 2 hiệu quả, 3 giá ~4.225, 5 giữ cấp qua chuyển thế,
+8 không có nút tắt) cùng các câu đã chốt ở mục 10. Code: `lib/VanQuyen/VanQuyenFormation.*`, save v15
+(+3 byte, v14 vẫn đọc được), host test `VanQuyenFormation.*` (7 test). Khác với đề xuất:
+
+- **Hộ Sơn Trận chỉ giảm 5 / 8 / 10%** thương tích (đề xuất 15 / 25 / 35%). Đo kinh tế (VanQuyenPace,
+  40 seed, mua dần Hộ Sơn → Tụ Linh → Thanh Tâm): ở 15/25/35 riêng Hộ Sơn đã nâng linh thạch thu mỗi
+  ngày của người đọc 60 phút từ 108 lên 188 (+74%, thắng nhiều trận hơn), quá mạnh so với giá. Ở 5/8/10
+  cả ba trận cho 146 / 122 / 80 linh thạch một ngày (30 / 60 / 120 phút; không trận: 164 / 108 / 77),
+  còn giữ cuối kiếp 6.133 / 1.705 / 144 (không trận: 12.746 / 3.361 / 1.450): trận vừa là chỗ tiêu,
+  vừa không làm người đọc ít nghèo đi. Nhịp tu luyện (mọi cấp cho không, trường hợp nhanh nhất): chỉ
+  hồ sơ D nhanh hơn, 2,8 → 2,7 tháng (−3%).
+- **Tiền duy trì** lấy ở một chỗ, `addLinhThach()`: mọi linh thạch nhận được (thắng trận, rương bí
+  cảnh, yêu vương, cơ duyên) giữ lại 2% mỗi cấp trận đang chạy.
+- **Động phủ**: ba ô Linh điền · Trận pháp · Luyện đan dưới thẻ đột phá (ảnh cảnh nhỏ lại). Trên máy
+  phím, Lên/Xuống chọn ô (Trái/Phải vẫn đổi trang), Chọn mở ô; Quay lại từ trang của ô về Động phủ.
+  Bảo khố bỏ hai dòng Linh điền, Luyện đan. Lò đan vẫn bán ở Phường thị như cũ.
+- Tiện thể sửa: các trang linh điền chưa có tiêu đề (lỗi từ đợt linh điền).
+- Ảnh: ba biểu tượng `tran-tu-linh-icon`, `tran-ho-son-icon`, `tran-thanh-tam-icon` và cảnh
+  `tran-phap-nho1b` (prompt ở [vanquyen-art-todo.md](vanquyen-art-todo.md) mục 11); thiếu ảnh thì
+  màn hình vẫn chạy như các vật phẩm khác.
+- Flash: X3 96,3%, Plus 93,8%. Đã xem trên simulator X3 và X4 Pro; chưa thử trên máy thật.

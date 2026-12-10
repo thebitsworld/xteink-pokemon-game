@@ -30,6 +30,8 @@ This page explains what the game does and how it feels to play, not its exact nu
 - [Training, your reading rhythm](#training-your-reading-rhythm)
 - [Beasts](#beasts)
 - [The Treasury: pills and treasures](#the-treasury-pills-and-treasures)
+- [The spirit field](#the-spirit-field)
+- [Formations](#formations)
 - [The Market](#the-market)
 - [Secret realms](#secret-realms)
 - [Battles](#battles)
@@ -102,6 +104,9 @@ Ascension. Each realm has stages inside it (Early, Middle, Late, Perfected), whi
 just by reading. To enter the next realm you need enough qi and volumes, and then you must
 pass its tribulation. The button on the Cave says **Ascend** when you can break through,
 and a full-screen picture celebrates the new realm.
+
+Under the panel are three tiles: the **spirit field**, the **formations** and **alchemy**,
+each with one line of news (a ripe plant, the levels set up, the furnace's success).
 
 ## The tribulation
 
@@ -176,7 +181,7 @@ The **Beasts** page (*Linh thú*, spirit beasts) is where your beasts live.
 The **Treasury** (*Bảo khố*) holds what you gather and make.
 
 - **Herbs.** Reading finds herbs now and then, of the book's element.
-- **Alchemy.** Turn herbs (and sometimes beast cores) into pills. The **furnace** sets how
+- **Alchemy** (a tile on the Cave). Turn herbs (and sometimes beast cores) into pills. The **furnace** sets how
   often a pill comes out: the Iron Furnace you start with succeeds 60% of the time, the Bronze
   Furnace 75% and the Violet-Gold Furnace 85% (both from the Market). A failure loses half
   the herbs. The five pills:
@@ -194,7 +199,7 @@ The **Treasury** (*Bảo khố*) holds what you gather and make.
 
 ## The spirit field
 
-From **Foundation Building** the first row of the Treasury is the **spirit field** (*linh
+From **Foundation Building** the Cave's first tile opens the **spirit field** (*linh
 điền*): herb plots in your cave. One plot opens at Foundation Building, the second at Nascent
 Soul, the third at Void Refining (after your first Ascension all three stay open, and plants
 stay through reincarnation).
@@ -212,8 +217,30 @@ stay through reincarnation).
 - A wilted plant still grows but harvests only half. **30 minutes** more of its element cure
   it. A wilted plant left for **15 days** dies.
 - A day you neither read nor open the game has no weather: being away never wilts a plant.
-- A **Dark Turtle** in a contract slot keeps the first plot from the weather.
+- A **Dark Turtle** in a contract slot keeps the first plot from the weather; the **Mountain
+  Guard Formation** from level 2 keeps every plot.
 - To grow another element, **uproot** the plant (it and its seed are lost).
+
+## Formations
+
+From **Foundation Building** the Cave's middle tile opens the **formations** (*trận pháp*):
+three formations you set up in your cave with spirit stones, three levels each. A level
+needs its realm and its price, and the levels go in order.
+
+- **Gathering Formation** (*Tụ Linh Trận*): more qi from reading, +2%, +3%, +5%.
+- **Mountain Guard Formation** (*Hộ Sơn Trận*): you take 5%, 8%, 10% less damage in battle.
+  From level 2 it also keeps the whole spirit field from bad weather.
+- **Clear Heart Formation** (*Thanh Tâm Trận*): the heart demon is 5%, 10%, 15% weaker. From
+  level 2 a missed day costs only half the Dao heart.
+
+All nine levels cost about 4,200 spirit stones, from 100 for the first level of the Mountain
+Guard to 1,000 for the last of the Gathering Formation.
+
+**Upkeep:** every level that runs keeps 2% of the spirit stones you receive (all nine: 18%).
+Nothing is ever owed, and days away cost nothing.
+
+Formations stay through reincarnation, but in a new life a level runs again only from its
+realm (and costs no upkeep before that).
 
 ## The Market
 
@@ -325,7 +352,8 @@ The game has five pages: Cave, Training (with the art pack), Beasts, Treasury, a
 **Readers with buttons (X3, X4, X4 Classic):**
 
 - **Left/Right** step through the pages.
-- **Up/Down** (the side buttons) move through a list.
+- **Up/Down** (the side buttons) move through a list. On the Cave they choose one of its
+  three tiles, and **Confirm** opens it.
 - **Confirm** opens a row or takes the page's action (Ascend, Fight, Reincarnate).
 - **Back** goes back, and leaves the game from a main page.
 - In a secret realm, Left/Right and Up/Down walk one tile.
@@ -334,7 +362,8 @@ The game has five pages: Cave, Training (with the art pack), Beasts, Treasury, a
 
 - The pages are tabs at the bottom of the screen. Tap one, or swipe left or right to step
   through them. A swipe in from the left edge goes back.
-- The page's action (Ascend, Fight, Reincarnate) is a button above the tabs.
+- The page's action (Ascend, Fight, Reincarnate) is a button above the tabs; the Cave's
+  three tiles sit over it.
 - Tap a row to open it; swipe up or down to page through long lists.
 - In battle, the moves and the beast's commands are two columns of buttons.
 - On a secret realm map, tap a tile to walk there: your cultivator finds a way and stops at
@@ -429,7 +458,8 @@ High grade (Thượng phẩm), Supreme grade (Cực phẩm).
 | Beasts | Linh thú |
 | Treasury | Bảo khố |
 | Realms | Bí cảnh |
-| Spirit field (in the Treasury) | Linh điền |
+| Spirit field (a tile on the Cave) | Linh điền |
+| Formations (a tile on the Cave) | Trận pháp |
 
 **Common terms**:
 
@@ -452,6 +482,9 @@ High grade (Thượng phẩm), Supreme grade (Cực phẩm).
 | Spirit stones | Linh thạch |
 | Herbs | Thảo dược |
 | Alchemy | Luyện đan |
+| Gathering Formation | Tụ Linh Trận |
+| Mountain Guard Formation | Hộ Sơn Trận |
+| Clear Heart Formation | Thanh Tâm Trận |
 | Treasures | Pháp bảo |
 | Market | Phường thị |
 | Secret realm | Bí cảnh |

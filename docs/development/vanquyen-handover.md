@@ -33,8 +33,8 @@ simulator does.
 
 1. **Linh điền** (idea 8): **done 2026-12-10** ([vanquyen-linh-dien.md](vanquyen-linh-dien.md),
    save v14). `plotGuarded()` in `lib/VanQuyen/VanQuyenField.cpp` is where Hộ Sơn Trận goes.
-2. **Trận pháp** (idea 9): proposal written 2026-12-10 ([vanquyen-tran-phap.md](vanquyen-tran-phap.md)),
-   waiting for the owner's answers to its 7 questions. No code before that.
+2. **Trận pháp** (idea 9): **done 2026-12-10** ([vanquyen-tran-phap.md](vanquyen-tran-phap.md) §11,
+   save v15, `lib/VanQuyen/VanQuyenFormation.*`; Động phủ tiles for linh điền, trận pháp, luyện đan).
 3. **Trấn Yêu Tháp** (idea 6) and **Đệ tử** (idea 7): approved, no proposal yet.
 4. **Release v2.8.0** when the owner says so (docs/release-checklist.md; re-upload the art zip).
 5. Small (host tests done 2026-12-10): look at the "Chiêu khóa" line on Động phủ
