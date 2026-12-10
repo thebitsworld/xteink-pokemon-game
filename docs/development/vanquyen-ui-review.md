@@ -127,3 +127,14 @@ hiện hai lần, ô pháp bảo trống không icon. Thêm:
     thì không cắt mà xuống dòng; thanh tiến độ ngắn hơn trên dòng phụ.
 18. **Thẻ Công pháp trên Tu luyện**: "Công pháp · Đại thành (tầng 9) ········ 0" đọc như tầng 9 bằng 0. Số
     0 là số công pháp đã đại thành. Đề xuất: "0 công pháp đại thành" thành một câu (cả X3).
+
+## F. Riêng X4 Pro (480x800, phím và cảm ứng)
+
+Xem trên simulator X4 Pro, chụp đúng cỡ màn. Màn hẹp nhất trong ba máy. Cùng bị như X3: linh căn trên Tu
+luyện bị cắt (thanh Thổ nằm dưới thanh tab, mục 2), dòng kiếp trên Động phủ, thẻ Hôm nay. Cùng bị như Plus:
+danh sách dồn đáy (mục 12; khoảng trống nhỏ hơn: Bí cảnh ~60 px, màn một món ~600 px), trận đánh trống
+giữa màn (~230 px, mục 13), thanh tab dưới chật (mục 16). Thêm:
+
+19. **Tên chiêu bị cắt trong trận** ("Thanh Mộc Q..."): trên máy cảm ứng chiêu là hai nút cạnh nhau, mỗi
+    nút ~210 px. Đề xuất: tên chiêu cỡ chữ nhỏ hơn một bậc khi không vừa, hoặc xuống hai dòng; khi chỉ có
+    hai chiêu thì giữ hai cột, ba chiêu trở lên thì mỗi chiêu một hàng.
