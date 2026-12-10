@@ -369,8 +369,8 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 - **2026-12-10 (main, chưa phát hành)**: 132 xem lại màn Vạn Quyển ở màn ngang (X3, X4 Pro, Plus), ngày lễ, dòng Chiêu
   khóa, chuyển thế, thiên kiếp; sửa chữ bị cắt ở màn ngang và trang Tu luyện chật
-  ([vanquyen-ui-review.md](docs/development/vanquyen-ui-review.md) phần H); còn lại nhãn phím "Chuyển t..." trên X3
-  (nhỏ). 133 yêu vương 256 px trong trận trên Plus (cần gói ảnh mới). 135 simulator chụp đúng cỡ màn và chụp đủ màn
+  ([vanquyen-ui-review.md](docs/development/vanquyen-ui-review.md) phần H); sau đó nhãn phím chuyển thế thành "Tái sinh" (X3 cắt "Chuyển t..."),
+  màn đột phá thành công đã xem và tiêu đề trận thắng sửa (ghi cảnh giới kế tiếp nữa). 133 yêu vương 256 px trong trận trên Plus (cần gói ảnh mới). 135 simulator chụp đúng cỡ màn và chụp đủ màn
   ngang (fork thebitsworld/crossink-simulator ea3eac2, 97d9114; pin trong platformio.ini). 136
   `scripts/vanquyen_smoke.py`: các trang, một trận, bản đồ trên X3, X4 Pro, Plus.
 

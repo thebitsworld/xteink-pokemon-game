@@ -181,8 +181,10 @@ ngang bị cắt ở bề ngang màn dọc trên mọi máy); đã sửa trong f
 - **Ngày lễ** (thẻ thứ năm, thử bằng móc tạm giả ngày Trung thu): trên X3 linh căn bị đẩy xuống dưới phím và dòng
   Công pháp đè hàng Hỏa - linh căn xuống chữ nhỏ khi chật, công pháp thành một dòng hoặc nhường chỗ. Plus vừa.
 - **Dòng Chiêu khóa** (móc tạm giả sách vừa đọc ở tầng 4, linh căn thấp): hiện đúng trên Động phủ và thẻ Công pháp.
-- **Chuyển thế**: câu hỏi xác nhận, màn bão sét "Chân Tiên", Động phủ kiếp mới - đúng. Còn nhãn phím "Chuyển t..."
-  trên X3 (để lại, nhỏ).
-- **Thiên kiếp**: trận lôi kiếp (ảnh, nhật ký 4 dòng) đúng; lần chạy thua trận nên màn đột phá thành công chưa chụp
-  (cùng ảnh bão với chuyển thế).
+- **Chuyển thế**: câu hỏi xác nhận, màn bão sét "Chân Tiên", Động phủ kiếp mới - đúng. Nhãn phím "Chuyển t..."
+  trên X3 bị cắt: phím giờ ghi "Tái sinh" (`STR_VQ_REBIRTH_SHORT`), câu hỏi và màn bão giữ "Chuyển thế".
+- **Thiên kiếp**: trận lôi kiếp (ảnh, nhật ký 4 dòng) đúng; màn đột phá thành công (ảnh bão, "Kết Đan", hai dòng) chụp
+  được với một móc tạm cho lôi kiếp 1 HP: đúng. Màn thắng trận ghi "Thiên kiếp vào Nguyên Anh" vì cảnh giới đã lên:
+  sửa, giờ ghi cảnh giới vừa vào. Ghi chú: save thử Trúc Cơ đại viên mãn với Băng Giao và ba pháp bảo Thượng phẩm
+  (`VQ_EQUIP`) vẫn thua lôi kiếp vào Kết Đan (374 HP, ta 269) - save thử có linh thú cấp thấp, chưa phải lỗi cân bằng.
 - Móc tạm (`CROSSINK_VQ_REVIEW`) đã gỡ, không commit.
