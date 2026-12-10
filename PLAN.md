@@ -197,7 +197,7 @@ Không còn việc (23 bỏ, 27 đã có, 2026-12-06).
 
 49. (máy) **Phím chạm phía trước khi tắt cảm ứng**: code chỉ chặn chúng khi Khóa nhanh / màn khóa sách nói, nên chắc
     vẫn chạy khi tắt cảm ứng - thử trên máy.
-53. [vừa/lớn] **Chọn kiểu màn hình chính** (Mikeung có 12 kiểu).
+53. [vừa/lớn] **Chọn kiểu màn hình chính** (Mikeung có 12 kiểu; TSM Reader 5 kiểu và một kiểu tự chọn, xem N).
 
 ## H. Mạng và nội dung
 
@@ -266,6 +266,37 @@ Tông môn, Tàng Kinh Các, linh căn cho công pháp, tiết khí và lễ, li
 ([vanquyen-linh-dien.md](docs/development/vanquyen-linh-dien.md)): xong trên main (2026-12-10). Trận pháp ([vanquyen-tran-phap.md](docs/development/vanquyen-tran-phap.md)): xong trên main (2026-12-10, save v15, Hộ Sơn hạ còn 5/8/10%, ba ô trên Động phủ; chưa thử trên máy thật). Trấn Yêu Tháp ([vanquyen-tran-yeu-thap.md](docs/development/vanquyen-tran-yeu-thap.md)): xong trên main (2026-12-10, save v16, mỗi tầng +1,1% sau khi đo; chưa thử trên máy thật). Việc tiếp, chủ chọn: đệ tử (cần đề xuất); ảnh cảnh tông môn, bí tịch, vật phẩm nhiệm vụ do
 chủ vẽ ([vanquyen-art-todo.md](docs/development/vanquyen-art-todo.md) §4-7). Chưa thử trên X3/X4/X4 Classic.
 
+## N. Ý tưởng từ TSM Reader (xem 2026-12-10, chờ chủ dự án chọn)
+
+[TSM Reader](https://anhnm.github.io/tsm-reader/index.html) 1.3.9 (2026-12-09): firmware tiếng Việt chỉ cho Metalio
+E-Ink 4 Plus, nhánh của KiikoRead. Giấy phép riêng "LicenseRef-Kiikoread-Personal-Study-1.0" (học và chia sẻ phi thương
+mại), không thấy repo mã nguồn: **chỉ lấy ý tưởng, không chép mã**. Phần đã có ở ta: Telex, đọc to tiếng Việt / Việt +
+Anh, Đồng bộ KOReader, OPDS, Pomodoro, thời tiết Open-Meteo và lịch âm (Desk), thống kê đọc, ghi chú, thao tác nhanh,
+nạp firmware trên web có sao lưu, cập nhật qua Wi-Fi và thẻ SD. Phần chưa có:
+
+119. [vừa] **Truyện tranh CBZ** (Plus trước): mở `.cbz`, tương phản "Đậm" / "Đậm hơn", chạm đúp phóng một khung tranh,
+    trang đôi tự xoay ngang.
+120. [vừa] **Màn chờ kiểu thẻ** thêm vào Book card: thẻ tên / thẻ ID, ghi chú ghim, cuống vé, ghép bìa giá sách, bìa
+    sách toàn màn hình; tùy chọn **mã PIN 4 số** khi mở máy.
+121. [nhỏ] **Khối lễ hội trên Hôm nay**: 13 dịp theo âm lịch và dương lịch, đếm ngược ngày (đã có lịch âm của Desk
+    và lễ của Vạn Quyển để dùng lại).
+122. [vừa] **Thói quen và Việc cần làm** (habit tracker, to-do): app Lua trong App Store; gộp phần việc cần làm của 59.
+123. [nhỏ] **OPDS "Kho Sách"** (khosach.mnd.vn) làm mục có sẵn cho người Việt - xem trang và điều khoản trước.
+124. [vừa] **Tải từ điển và giọng đọc qua Wi-Fi từ máy** (TSM: gói giọng `tsm-voices.zip` 4,3 MB; từ điển Việt-Việt,
+    Anh-Việt). Hôm nay giọng đọc và từ điển phải chép vào thẻ.
+125. [nhỏ] **Đồng bộ KOReader tự động** khi mở / đóng sách, báo khi cả máy và server cùng đổi - xem phần nào đã có.
+126. [nhỏ] **Trang web của máy** thêm tab Giao diện, Màn chờ, Cài đặt đọc (chỉnh từ điện thoại thay vì trên máy).
+127. [nhỏ] **Site nạp firmware**: mục khắc phục ngay trên trang (cổng USB không hiện: giữ BOOT / "khôi phục cổng";
+    đừng mở Serial Monitor khi đang chạy), ghi chú phát hành và SHA-256 đọc từ một manifest.
+128. [vừa] **Ghi âm** (Plus, micro sẵn có) không cần AI: lưu vào thẻ, nghe lại qua loa hoặc tai nghe Bluetooth (97
+    là bản có AI chép lời).
+129. [nhỏ] **Kiểu trang "mép giấy"**: góc trang gấp, tên chương và % ở chân trang, như một kiểu thanh trạng thái;
+    và kiểm tra menu đọc sách có làm xô chữ không (TSM ghi "menu không làm xô chữ").
+130. [nhỏ] **Đồng hồ nhiều mặt** cho Desk (TSM có 7 mặt đồng hồ).
+
+Thêm vào 53 (kiểu màn hình chính): TSM có 5 kiểu (Giá sách gỗ, Bàn đọc, Đơn giản, Tạp chí, Cổ điển) và "Tự chọn" 8 bố
+cục với 40+ khối.
+
 ## Đã có trong code (đối chiếu 2026-12-05, bỏ khỏi danh sách việc)
 
 - 13. Cấp nguồn màn hình an toàn: chờ sau WAKEUP, chờ PWR_GOOD 200 ms, thử lại 3 lần có tắt nguồn
@@ -303,6 +334,7 @@ chủ vẽ ([vanquyen-art-todo.md](docs/development/vanquyen-art-todo.md) §4-7)
 | SuSd-1/thingsos-vocab, chenhanlin1985-cell/metalio-wordcard | vocabulary trainers with FSRS | Apache-2.0 / MIT | 2026-11 |
 | duongdo-openclaw/metalio-home | Vietnamese UI, simulator only | none: ideas only | 2026-11-21 |
 | TaoRone/Metalio-E-Ink4-Plus-TingQuS1 | vendor fork, Chinese online books | MIT | 2026-11-08 |
+| anhnm.github.io/tsm-reader | TSM Reader VI 1.3.9, KiikoRead fork for the Plus, no source repo seen | LicenseRef-Kiikoread-Personal-Study-1.0: ideas only | 2026-12-10 |
 | Upstream PRs | CrossPoint #4277 (UI scaling + Plus), FreeInk SDK #166 (Plus board) | MIT | open 2026-12-03 |
 
 Repo tên "Metalio E-INK4" khác (Doceink, weibaohui, MoJi, spinachx64) là cho máy E-INK4 3,97", không phải Plus.
