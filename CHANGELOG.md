@@ -2,6 +2,16 @@
 
 ### Added
 
+- **Vạn Quyển: đệ tử (disciples).** A sect member takes one disciple at Nguyên Anh, two at Luyện Hư, three at Đại
+  Thừa (a row on the Tông môn page). On a reading day, when there is room, someone asks to join (accept or decline;
+  each has one element). Disciples cultivate on your reading minutes, their own linh khí (half yours, twice that
+  with a book of their element; the master's pace is unchanged), and every 120 reading minutes come back from their
+  errand: herbs (hái thuốc), yêu đan and demon bones (săn yêu), linh thạch and spirit ore (khai khoáng), or none
+  while they cultivate half again as fast (bế quan). Chỉ điểm gives one a Tụ Khí Đan a day (+660 linh khí). At
+  Nguyên Anh a disciple graduates, leaving a Thượng phẩm pháp bảo of its element and 100 linh thạch, and makes room
+  for the next (about 5-6 weeks at an hour a day). They stay through chuyển thế. The gifts and the graduation are
+  told once when the game opens; the card on Today says when someone asks to join or gifts came back. Save version
+  17; older saves load unchanged.
 - **Vạn Quyển: Trấn Yêu Tháp (the Demon-Sealing Tower).** At Phi Thăng the last row of the Bí cảnh page opens a
   tower of 99 floors, one fight each, every floor stronger (80% of Phi Thăng's stats on floor 1, +1.1% a floor).
   A climb costs 20 thể lực, won or lost; a loss keeps the floor. The floors take the five elements in turn, and

@@ -263,7 +263,7 @@ chưa gửi ảnh cho AI.
 ## M. Vạn Quyển (chi tiết và thứ tự: [vanquyen-handover.md](docs/development/vanquyen-handover.md) "Start here")
 
 Tông môn, Tàng Kinh Các, linh căn cho công pháp, tiết khí và lễ, linh điền
-([vanquyen-linh-dien.md](docs/development/vanquyen-linh-dien.md)): xong trên main (2026-12-10). Trận pháp ([vanquyen-tran-phap.md](docs/development/vanquyen-tran-phap.md)): xong trên main (2026-12-10, save v15, Hộ Sơn hạ còn 5/8/10%, ba ô trên Động phủ; chưa thử trên máy thật). Trấn Yêu Tháp ([vanquyen-tran-yeu-thap.md](docs/development/vanquyen-tran-yeu-thap.md)): xong trên main (2026-12-10, save v16, mỗi tầng +1,1% sau khi đo; chưa thử trên máy thật). Việc tiếp, chủ chọn: đệ tử (đề xuất [vanquyen-de-tu.md](docs/development/vanquyen-de-tu.md), chờ duyệt); ảnh cảnh tông môn, bí tịch, vật phẩm nhiệm vụ do
+([vanquyen-linh-dien.md](docs/development/vanquyen-linh-dien.md)): xong trên main (2026-12-10). Trận pháp ([vanquyen-tran-phap.md](docs/development/vanquyen-tran-phap.md)): xong trên main (2026-12-10, save v15, Hộ Sơn hạ còn 5/8/10%, ba ô trên Động phủ; chưa thử trên máy thật). Trấn Yêu Tháp ([vanquyen-tran-yeu-thap.md](docs/development/vanquyen-tran-yeu-thap.md)): xong trên main (2026-12-10, save v16, mỗi tầng +1,1% sau khi đo; chưa thử trên máy thật). Đệ tử ([vanquyen-de-tu.md](docs/development/vanquyen-de-tu.md)): xong trên main (2026-12-10, save v17, 1/2/3 đệ tử ở Nguyên Anh/Luyện Hư/Đại Thừa, xuất sư ~5,5 tuần với 60 phút/ngày; chưa thử trên máy thật). Mọi ý đã duyệt đều đã làm; việc tiếp, chủ chọn: ảnh cảnh tông môn, bí tịch, vật phẩm nhiệm vụ do
 chủ vẽ ([vanquyen-art-todo.md](docs/development/vanquyen-art-todo.md) §4-7). Chưa thử trên X3/X4/X4 Classic.
 
 ## N. Ý tưởng từ TSM Reader (xem 2026-12-10, chờ chủ dự án chọn)

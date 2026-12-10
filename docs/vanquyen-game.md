@@ -316,6 +316,31 @@ there.
 - Rank, contribution, items and the manuals learned stay after reincarnation; the roots start
   over, so a manual rests until its root grows back.
 
+### Disciples
+
+From **Nascent Soul**, a sect member takes **one disciple** (*đệ tử*); two from Void Refining,
+three from Mahayana. The **Disciples** row on the Sect page opens the list.
+
+- **Joining.** When there is room, someone asks to join on your next reading day, each with
+  one spirit root (an element). Choose **Take** or **Decline**; after a decline someone else
+  comes on the next reading day.
+- **Cultivation.** Every minute you read, each disciple gains qi of its own (half of yours,
+  twice that with a book of its element); your own qi is not shared. Disciples break through
+  to Foundation Building and Core Formation by themselves.
+- **Errands** (*lịch luyện*). Every 120 reading minutes a disciple comes back from an errand,
+  its gift straight into your stores. Select a disciple to set its errand: **Herb gathering**
+  (herbs of its element, now and then spirit wood), **Beast hunting** (beast cores and demon
+  bone), **Mining** (spirit stones and spirit ore), or **Secluded cultivation** (no gifts,
+  cultivates half again as fast). A disciple of a higher realm brings more.
+- **Guidance** (*chỉ điểm*). Once a day, give a disciple a Qi Gathering Pill: +660 qi for it.
+- **Graduation** (*xuất sư*). At Nascent Soul a disciple takes leave, leaving a High grade
+  treasure of its element and 100 spirit stones, and makes room for the next. At an hour a day
+  a disciple graduates in about 5-6 weeks (about 4 in secluded cultivation). The number
+  graduated shows on the Cave.
+- **Dismiss** sends a disciple away at once, with no gift (press twice).
+- Gifts and graduations are told once when the game opens. Disciples stay after
+  reincarnation; a new life takes more once it reaches Nascent Soul again.
+
 ## Battles
 
 Battles are turn-based. Each turn you pick a move for your cultivator, then a command for
@@ -347,14 +372,15 @@ thế*) starts a new life from Qi Refining; press it again to confirm, or stay a
 long as you like. Each new life needs less qi and fewer volumes than the last. You keep
 your manuals, finished books, streak, charms and beasts, and gain a title (Loose Immortal,
 True Immortal, Mystic Immortal, Golden Immortal) shown on the Cave. Your Demon-Sealing Tower record
-stays too.
+and your disciples stay too.
 
 ## The card on Today
 
 The **Today** tab has a Vạn Quyển card: your guardian beast, your realm and stage with a
 progress bar, and a short line of what waits for you, such as a fortune, beasts waiting to
 fight, newly hatched beasts, new eggs, new treasures, a free incubator, sect news, a spirit field that needs you (a ripe or
-wilted plant, or bad weather today) or the stamina to climb the tower. Select or tap the
+wilted plant, or bad weather today), the stamina to climb the tower, someone asking to be your
+disciple, or gifts your disciples brought. Select or tap the
 card to open the game. The game never interrupts your reading.
 
 The card can be turned off with **Vạn Quyển on Today** in **Settings > Apps & features**.
@@ -483,6 +509,7 @@ High grade (Thượng phẩm), Supreme grade (Cực phẩm).
 | Spirit field (a tile on the Cave) | Linh điền |
 | Formations (a tile on the Cave) | Trận pháp |
 | Demon-Sealing Tower (a row on Realms) | Trấn Yêu Tháp |
+| Disciples (a row on Sect) | Đệ tử |
 
 **Common terms**:
 

@@ -289,6 +289,27 @@ Từ Trúc Cơ, trang **Tông môn** mở ra. Gia nhập **Vạn Quyển Tông**
 - Chức vị, cống hiến, vật phẩm và bí tịch đã học giữ qua chuyển thế; linh căn thì về 0, nên bí tịch
   tạm nghỉ đến khi linh căn lớn lại.
 
+### Đệ tử
+
+Từ **Nguyên Anh**, đạo hữu trong tông môn nhận được **một đệ tử**; tới Luyện Hư hai, tới Đại Thừa ba.
+Dòng **Đệ tử** trên trang Tông môn mở danh sách.
+
+- **Bái sư.** Khi còn chỗ, ngày đọc kế tiếp có một người xin bái sư, mỗi người một linh căn (một hệ).
+  Chọn **Nhận** hoặc **Từ chối**; từ chối thì ngày đọc sau có người khác.
+- **Tu luyện.** Mỗi phút đọc, đệ tử nhận linh khí của riêng nó (nửa của đạo hữu, gấp đôi khi sách
+  cùng hệ với nó); linh khí của đạo hữu không bị chia. Đệ tử tự đột phá lên Trúc Cơ rồi Kết Đan.
+- **Lịch luyện.** Cứ 120 phút đọc, đệ tử đi một chuyến về, quà vào thẳng kho. Chọn một đệ tử để giao
+  việc: **Hái thuốc** (thảo dược hệ của nó, đôi khi linh mộc), **Săn yêu** (yêu đan và yêu cốt),
+  **Khai khoáng** (linh thạch và khoáng thạch), hoặc **Bế quan** (không có quà, tu nhanh gấp rưỡi).
+  Cảnh giới đệ tử càng cao, quà càng nhiều.
+- **Chỉ điểm.** Mỗi ngày một lần, cho một đệ tử một viên Tụ Khí Đan: +660 linh khí cho nó.
+- **Xuất sư.** Tới Nguyên Anh, đệ tử bái biệt, để lại một pháp bảo Thượng phẩm hệ của nó và 100 linh
+  thạch, và nhường chỗ cho người mới. Đọc một giờ mỗi ngày thì khoảng 5-6 tuần một đệ tử xuất sư (bế
+  quan khoảng 4 tuần). Số đệ tử đã xuất sư hiện trên Động phủ.
+- **Trục xuất** cho một đệ tử rời đi ngay, không có quà (bấm hai lần).
+- Quà và tin xuất sư hiện một lần khi mở trò chơi. Đệ tử ở lại qua chuyển thế; kiếp mới nhận thêm
+  được khi lại tới Nguyên Anh.
+
 ## Chiến đấu
 
 Chiến đấu theo lượt. Mỗi lượt đạo hữu chọn một chiêu, rồi một lệnh cho linh thú:
@@ -317,14 +338,14 @@ Tới Phi Thăng là hết một kiếp, nhưng trò chơi chưa hết. Trên Đ
 kiếp mới từ Luyện Khí; bấm lần nữa để xác nhận, hoặc cứ ở lại Phi Thăng bao lâu tùy ý. Mỗi
 kiếp sau cần ít linh khí và quyển hơn kiếp trước. Đạo hữu giữ công pháp, sách đã đọc xong,
 chuỗi ngày, bùa và linh thú, và nhận một danh hiệu (Tán Tiên, Chân Tiên, Huyền Tiên, Kim
-Tiên) hiện trên Động phủ. Kỷ lục Trấn Yêu Tháp cũng được giữ.
+Tiên) hiện trên Động phủ. Kỷ lục Trấn Yêu Tháp và đệ tử cũng được giữ.
 
 ## Thẻ trên Hôm nay
 
 Thẻ **Hôm nay** có một thẻ Vạn Quyển: hộ pháp, cảnh giới và tiểu cảnh với thanh tiến độ, và
 một dòng ngắn báo những gì đang chờ, như có cơ duyên, yêu thú chờ, thú vừa nở, trứng mới,
 pháp bảo mới, ô ấp trống, tông môn có tin mới, linh điền cần chăm (cây chín, cây héo,
-hay hôm nay thời tiết xấu) hay đủ thể lực leo Trấn Yêu Tháp. Chọn hoặc chạm vào thẻ để mở trò chơi. Trò chơi không bao giờ
+hay hôm nay thời tiết xấu), đủ thể lực leo Trấn Yêu Tháp, có người xin bái sư hay đệ tử mang quà về. Chọn hoặc chạm vào thẻ để mở trò chơi. Trò chơi không bao giờ
 làm phiền lúc đang đọc sách.
 
 Có thể tắt thẻ này bằng **Vạn Quyển trên Hôm nay** trong **Cài đặt > Ứng dụng & tính năng**.

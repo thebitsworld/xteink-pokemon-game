@@ -1,8 +1,9 @@
-# Vạn Quyển: Đệ tử (đề xuất)
+# Vạn Quyển: Đệ tử (đã làm)
 
 Đề xuất chi tiết cho ý 7 trong [vanquyen-ideas.md](vanquyen-ideas.md), ngày 2026-12-10. Phần đã chốt
 (2026-12-09): từ Nguyên Anh trở lên thu nhận đệ tử; đệ tử tự tu luyện theo thời gian đọc của chủ và
-thỉnh thoảng mang quà về. Phần dưới là luật, con số, màn hình và save. **Chờ duyệt.**
+thỉnh thoảng mang quà về. Phần dưới là luật, con số, màn hình và save. **Đã duyệt hết theo đề xuất và đã
+làm (2026-12-10): chỗ làm khác đề xuất ở mục 10.**
 
 ## 1. Tóm tắt
 
@@ -136,3 +137,38 @@ Quà mỗi lần theo cảnh giới đệ tử (r = 0 Luyện Khí, 1 Trúc Cơ,
 5. **Chuyển thế**: đệ tử ở lại (đề xuất), hay rời đi hết?
 6. **Chỗ đặt**: dòng trên trang Tông môn (đề xuất), hay ô thứ tư trên Động phủ?
 7. **Chỉ điểm** bằng Tụ Khí Đan, một viên mỗi ngày (đề xuất), có hay bỏ?
+
+## 10. Đã làm (2026-12-10)
+
+Chủ sở hữu duyệt hết theo đề xuất (2026-12-10). Code: `lib/VanQuyen/VanQuyenDisciple.*` (chỗ, người xin bái
+sư, tu luyện, lịch luyện, xuất sư, chỉ điểm, trục xuất), phần đệ tử trong `creditMinutes`, save v17 (+46 byte,
+v16 vẫn đọc được), các hành động trong `VanQuyenService`, màn hình `BeastView::DiscipleList` / `DiscipleOne`
+mở từ trang Tông môn, host test `VanQuyenDisciple.*` (8 test), `VanQuyenPace --disciples`. Khác với đề xuất
+hoặc đề xuất chưa nói:
+
+- **Cần đã vào tông môn** (đệ tử là người của tông môn): ngoài tông môn thì chưa có chỗ. Ai tới Nguyên Anh
+  cũng đã qua Trúc Cơ, nơi gia nhập miễn phí.
+- **Xuất sư và quà là hai màn** liên tiếp khi mở game (gộp một màn thì dài quá, bị cắt trên X3).
+- Trên trang Đệ tử, người xin bái sư đứng đầu (nút **Nhận** và **Từ chối**), rồi các đệ tử với thanh linh
+  khí tới cảnh giới kế. Việc đang làm hiện "Đang làm: ..." và không chọn được.
+- Đệ tử mới nhận đi **hái thuốc**. Đổi việc giữ số phút đã đi (không mất phần đường).
+- Khi trang Tông môn đã báo tin mới, thẻ Hôm nay không lặp "có người xin bái sư".
+- Ảnh: `de-tu` vừa là cảnh trên trang Đệ tử, vừa là icon của dòng trên trang Tông môn
+  (`generate_vanquyen_art.py`); thiếu thì chỉ có chữ.
+
+Đo bằng `VanQuyenPace --disciples` (người đọc thường, nhận mọi người xin bái sư, 180 ngày từ chỗ đầu tiên):
+
+| Người đọc | Việc | Chỉ điểm | Ngày tới xuất sư | Xuất sư trong 180 ngày | Linh thạch/ngày |
+|---|---|---|---|---|---|
+| 30 phút | hái thuốc | không | 81 | 4 | |
+| 30 phút | bế quan | không | 52 | 6 | |
+| 30 phút | hái thuốc | có | 41 | 8 | |
+| 60 phút | hái thuốc | không | 39 | 10 | |
+| 60 phút | khai khoáng | không | 39 | 10 | 29 |
+| 60 phút | bế quan | không | 26 | 16 | |
+| 60 phút | hái thuốc | có | 29 | 15 | |
+| 120 phút | khai khoáng | không | 20 | 23 | 61 |
+
+Người đọc 60 phút: ~5,5 tuần một đệ tử (bế quan ~4 tuần), đúng mục tiêu. Hái thuốc mang về ~4 thảo dược mỗi
+ngày; khai khoáng ~29 linh thạch mỗi ngày, so với 100-220 từ các nguồn khác ở Nguyên Anh trở lên
+(`--economy`). Flash: X3 96,6%, Plus 94,1%.

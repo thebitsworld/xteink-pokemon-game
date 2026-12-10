@@ -21,13 +21,15 @@ tiết khí and lễ, 32-bit string tables, and the Metalio gray-image fix. Noth
 | Sect scenes: `tong-mon-nho1b`, `tang-kinh-cac-nho1b`, `tang-kinh-cac-icon`, `bi-tich-<element>-icon` | [vanquyen-art-todo.md](vanquyen-art-todo.md) §4-7 | none |
 | Linh điền: three herb plots in Bảo khố, growing with reading, seasons and bad weather (wilt, cure, die) | [vanquyen-linh-dien.md](vanquyen-linh-dien.md) | v14 |
 | Tiết khí and lễ: seasons by element, +20% for a book of the season, 30% season yêu thú, big cơ duyên on giao tiết, seven lễ | [vanquyen-tiet-khi.md](vanquyen-tiet-khi.md) | none (`State::today` is not saved) |
+| Trận pháp: Tụ Linh, Hộ Sơn, Thanh Tâm, three levels each; Động phủ tiles | [vanquyen-tran-phap.md](vanquyen-tran-phap.md) §11 | v15 |
+| Trấn Yêu Tháp: 99 floors at Phi Thăng, trấn thủ with trận, record kept through chuyển thế | [vanquyen-tran-yeu-thap.md](vanquyen-tran-yeu-thap.md) §10 | v16 |
+| Đệ tử: 1/2/3 from Nguyên Anh/Luyện Hư/Đại Thừa, lịch luyện gifts, chỉ điểm, xuất sư at Nguyên Anh | [vanquyen-de-tu.md](vanquyen-de-tu.md) §10 | v17 |
 | 32-bit offsets in the built-in string tables (Vietnamese had passed 64 KB); equal and tail strings share bytes | CHANGELOG "Translations: no 64 KB cap" | none |
 
-**Numbers now.** 119 game tests pass (2026-12-10, linh điền included), 43 Desk tests (`DeskLibTest`, the solar terms included).
-Flash (2026-12-10): pokemon-x3 96.2% (6,301,636 B, with the linh điền), pokemon-x4-pro 94.1% (6,166,528 B),
-pokemon-x4-classic 88.5% (5,800,405 B). The X3 has about 260 KB left. The real `pokemon-metalio-plus`
-firmware does not build in this WSL (its PlatformIO is older than the 6.2.0 CLAUDE.md asks for); its
-simulator does.
+**Numbers now.** 140 game tests pass (2026-12-10, đệ tử included), all 2,959 host tests, 43 Desk tests
+(`DeskLibTest`, the solar terms included). Flash (2026-12-10, with the đệ tử): pokemon-x3 96.6% (6,331,830 B,
+about 220 KB left), pokemon-metalio-plus 94.1% (7,770,294 B; it builds in WSL with
+`PLATFORMIO_CORE_DIR=~/.platformio-s31 ~/.venv-pio620/bin/pio`).
 
 **What to do next.** Ask the owner; the open choices, as offered on 2026-12-10:
 
@@ -36,8 +38,9 @@ simulator does.
 2. **Trận pháp** (idea 9): **done 2026-12-10** ([vanquyen-tran-phap.md](vanquyen-tran-phap.md) §11,
    save v15, `lib/VanQuyen/VanQuyenFormation.*`; Động phủ tiles for linh điền, trận pháp, luyện đan).
 3. **Trấn Yêu Tháp** (idea 6): **done 2026-12-10** ([vanquyen-tran-yeu-thap.md](vanquyen-tran-yeu-thap.md) §10,
-   save v16, `lib/VanQuyen/VanQuyenTower.*`, `VanQuyenPace --tower`). **Đệ tử** (idea 7): proposal
-   [vanquyen-de-tu.md](vanquyen-de-tu.md) (2026-12-10), waiting for the owner's answers (§9).
+   save v16, `lib/VanQuyen/VanQuyenTower.*`, `VanQuyenPace --tower`). **Đệ tử** (idea 7): **done
+   2026-12-10** ([vanquyen-de-tu.md](vanquyen-de-tu.md) §10, save v17, `lib/VanQuyen/VanQuyenDisciple.*`,
+   `VanQuyenPace --disciples`). Every approved idea is now built; the next one is the owner's to name.
 4. **Release v2.8.0** when the owner says so (docs/release-checklist.md; re-upload the art zip).
 5. Small (host tests done 2026-12-10): look at the "Chiêu khóa" line on Động phủ
    and a lễ card in the simulator (needs a recent reading session and a faked date); the sect pages in

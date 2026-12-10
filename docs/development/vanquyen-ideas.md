@@ -116,8 +116,7 @@ lại hệ thống chiến đấu đã có.
 Từ Nguyên Anh trở lên thu nhận đệ tử; đệ tử tự tu luyện theo thời gian đọc của chủ và thỉnh thoảng
 mang quà về.
 
-- Trạng thái: Duyệt (2026-12-09). Đề xuất chi tiết (2026-12-10, chờ duyệt):
-  [vanquyen-de-tu.md](vanquyen-de-tu.md)
+- Trạng thái: Duyệt (2026-12-09). **Đã làm (2026-12-10)**, xem [vanquyen-de-tu.md](vanquyen-de-tu.md).
 
 ## Mở rộng hệ thống sẵn có
 
@@ -173,4 +172,5 @@ thạch), rồi Trấn Yêu Tháp (cho người đã Phi Thăng).
 
 Cập nhật 2026-12-10: đốn ngộ, tâm ma, tông môn, tiết khí và linh điền đã làm. Còn lại (đều đã duyệt): linh điền
 (ý 8, dùng hệ của mùa từ tiết khí; nên làm tiếp), trận pháp (ý 9, Hộ Sơn Trận che linh điền), Trấn Yêu
-Tháp (ý 6), đệ tử (ý 7). Mỗi ý cần đề xuất chi tiết được duyệt trước khi code.
+Tháp (ý 6), đệ tử (ý 7). Mỗi ý cần đề xuất chi tiết được duyệt trước khi code. Cập nhật cuối ngày
+2026-12-10: cả bốn ý đó cũng đã làm; mọi ý đã duyệt đều đã có trong game.
