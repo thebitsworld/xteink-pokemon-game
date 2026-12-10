@@ -6,6 +6,16 @@ nav_order: 34
 
 # Vạn Quyển: ảnh cần vẽ thêm (2026-12-09)
 
+**Cập nhật 2026-12-10: cả 11 ảnh đã vẽ** (inkdex `assets/game/src`, bản gốc trong `goc/src`). Mục
+1-7 đã hiện trong game: tâm ma trong trận tâm ma kiếp, icon riêng của ba lò (Luyện đan, Phường thị),
+đầu yêu vương trên hàng Bí cảnh (file `yeuvuong-<tên>-dau-icon`, để không đè ảnh yêu vương lớn), tông
+môn, Tàng Kinh Các, bí tịch, vật phẩm nhiệm vụ. Mục 11: trận pháp đã có trong game, hai icon
+`tran-tu-linh` và `tran-ho-son` hiện ngay; còn thiếu icon `tran-thanh-tam` và cảnh `tran-phap` (danh
+sách trận). Mục 8-10 đã chuyển sang `build` của inkdex: Trấn Yêu Tháp và đệ tử chờ tính năng, linh điền
+đã có trong game nhưng màn hình chưa gọi ảnh `linh-dien`; khi cần thì thêm tên vào
+`generate_vanquyen_art.py`. Gói ảnh trên thẻ SD cần tạo lại (bản
+release sau) thì máy mới có ảnh; thiếu ảnh mới thì màn hình dùng icon cũ.
+
 Rà soát sau giao diện mới, lò đan, đốn ngộ, đạo tâm và tâm ma. Mọi ảnh code đang gọi đều đã có trong
 gói ảnh (đối chiếu tên file với `~/vq-art/vanquyen`); danh sách dưới đây là **chỗ còn trống** hoặc
 **đang dùng tạm ảnh khác**.
@@ -27,7 +37,7 @@ khoảng cách giữa các icon, bỏ bóng và nền, chuyển hẳn sang ảnh
 
 ## Phần 1: cho những gì đã có trong game
 
-### 1. Tâm ma · lưu `tam-ma.webp`
+### 1. Tâm ma · lưu `tam-ma.webp` (**đã vẽ, có trong game**)
 
 **Ở đâu:** trận tâm ma kiếp (trước Nguyên Anh, Hợp Thể, Phi Thăng). Hiện trận này không có hình,
 chỉ có thẻ chữ.
@@ -58,7 +68,7 @@ readable when shrunk to 128 px. Square image, 1024x1024. Match the style of the
 first attached reference image.
 ```
 
-### 2. Ba cấp lò đan · lưu `vatpham-lo-dan-cap.webp`
+### 2. Ba cấp lò đan · lưu `vatpham-lo-dan-cap.webp` (**đã vẽ, có trong game**)
 
 **Ở đâu:** hàng Luyện đan (Bảo khố) và các hàng bán lò ở Phường thị. Hiện cả ba lò dùng chung icon
 `lo-dan`.
@@ -92,7 +102,7 @@ numbers, no letters. Wide landscape 3:2 image, 1536x1024. Match the style of
 the attached reference image.
 ```
 
-### 3. Năm yêu vương cỡ icon · lưu `yeuvuong-icon.webp`
+### 3. Năm yêu vương cỡ icon · lưu `yeuvuong-icon.webp` (**đã vẽ, có trong game**)
 
 **Ở đâu:** năm hàng bí cảnh trên trang Bí cảnh. Bản thiết kế đã duyệt có chân dung yêu vương ở
 đây, nhưng ảnh yêu vương 1-bit thu nhỏ còn 64 px thành mảng đen, nên hiện dùng tạm icon ngũ hành.
