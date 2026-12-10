@@ -3869,6 +3869,7 @@ void VanQuyenActivity::addTowerRow() {
   row.kind = open ? RowKind::Open : RowKind::Info;
   row.target = BeastView::Tower;
   row.dim = !open;
+  row.icon = "tran-yeu-thap-nho-icon";  // none until the art pack has it
   rows_.push_back(std::move(row));
 }
 
@@ -4590,7 +4591,7 @@ void VanQuyenActivity::buildDiscipleRows() {
       }
       add(title, subtitle, doing ? RowKind::Info : RowKind::Action,
           vanquyen::errandArg(slot, static_cast<vanquyen::Errand>(k)), vanquyen::BeastAction::SetErrand);
-      rows_.back().icon = k == 0 ? herbIcon(e) : k == 1 ? "yeu-dan-icon" : k == 2 ? "linh-thach-icon" : "";
+      rows_.back().icon = k == 0 ? herbIcon(e) : k == 1 ? "yeu-dan-icon" : k == 2 ? "linh-thach-icon" : "be-quan-icon";
     }
     // Chỉ điểm: one Tụ Khí Đan a day, for all the disciples.
     const uint32_t today = vanquyen::VanQuyenService::localDay();

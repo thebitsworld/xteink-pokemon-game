@@ -316,6 +316,8 @@ ICONS = (tuple(f"thao-duoc-{e}" for e in ELEMENTS) + tuple(f"dan-{p}" for p in P
          ("lo-dan-tho-thiet", "lo-dan-thanh-dong", "lo-dan-tu-kim") +
          # The disciple (art todo, 9) for the Tông môn row; its scene goes over the list.
          ("de-tu",) +
+         # The Trấn Yêu Tháp row on Bí cảnh and the disciples' bế quan (art todo, 12).
+         ("tran-yeu-thap-nho", "be-quan") +
          tuple(f"yeuvuong-{slug}-dau" for slug in YEU_VUONG))
 ICONS_SMALL = ("lenh-ho-the", "lenh-tro-cong", "lenh-hop-kich", "lenh-thu-phuc") + tuple(f"he-{e}" for e in ELEMENTS)
 # Over a list (lò đan, Phường thị, the Tông môn page, the Tàng Kinh Các, the trận pháp, Trấn Yêu Tháp, đệ tử, linh
