@@ -29,7 +29,11 @@ parts = [function("lib/Epub/Epub.cpp", signature) for signature in (
     "std::string Epub::getThumbBmpPath(int width, int height) const",
     "std::string Epub::getAdaptiveThumbBmpPath(",
 )]
-parts += [function("lib/Epub/Epub/blocks/ImageBlock.cpp", "std::string getCachePath(")]
+parts += ["bool g_levelCache = false;"]
+parts += [function("lib/Epub/Epub/blocks/ImageBlock.cpp", signature) for signature in (
+    "bool cacheHasLevels(",
+    "std::string getCachePath(",
+)]
 parts += [function("src/RecentBooksStore.cpp", "void refreshEpubCoverPath(")]
 parts += [function("src/components/UITheme.cpp", "std::string UITheme::getCoverThumbPath(const std::string& coverBmpPath, int width")]
 
@@ -89,6 +93,10 @@ int main() {
     const auto gray = getCachePath(path, true);
     const auto mono = getCachePath(path, false);
     assert(gray != mono && !Storage.exists(gray.c_str()) && !Storage.exists(mono.c_str()));
+    g_levelCache = true;  // 16-level cache (Metalio Plus): its own name
+    const auto levels = getCachePath(path, true);
+    assert(levels != gray && levels != mono && getCachePath(path, false) == mono);
+    g_levelCache = false;
   }
   RecentBook book{"/book.epub", "Saved title", "Saved author", "/cache/thumb_[WIDTH]x[HEIGHT].bmp"};
   refreshEpubCoverPath(book);
