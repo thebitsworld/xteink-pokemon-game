@@ -3,6 +3,7 @@ add_executable(VanQuyenGameTest
   ${REPO_ROOT}/lib/VanQuyen/VanQuyenGame.cpp
   ${REPO_ROOT}/lib/VanQuyen/VanQuyenFormation.cpp
   ${REPO_ROOT}/lib/VanQuyen/VanQuyenTower.cpp
+  ${REPO_ROOT}/lib/VanQuyen/VanQuyenDisciple.cpp
   ${REPO_ROOT}/lib/VanQuyen/VanQuyenBattle.cpp
   ${REPO_ROOT}/lib/VanQuyen/VanQuyenBiCanh.cpp
   ${REPO_ROOT}/lib/VanQuyen/VanQuyenSect.cpp
@@ -25,6 +26,7 @@ add_executable(VanQuyenPace
   ${REPO_ROOT}/lib/VanQuyen/VanQuyenGame.cpp
   ${REPO_ROOT}/lib/VanQuyen/VanQuyenFormation.cpp
   ${REPO_ROOT}/lib/VanQuyen/VanQuyenTower.cpp
+  ${REPO_ROOT}/lib/VanQuyen/VanQuyenDisciple.cpp
   ${REPO_ROOT}/lib/VanQuyen/VanQuyenBattle.cpp
   ${REPO_ROOT}/lib/VanQuyen/VanQuyenBiCanh.cpp
   ${REPO_ROOT}/lib/VanQuyen/VanQuyenSect.cpp

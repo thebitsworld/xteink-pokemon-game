@@ -14,7 +14,10 @@ linh điền, each plot "<element 0-4>:<minutes grown>:<wilted days ago, - for n
 with today seen in season VQ_FIELD_SEASON (element 0-4, default 2 = Thủy; -1 unknown). It is a v15 save:
 VQ_FORMATIONS=<tụ linh>,<hộ sơn>,<thanh tâm> the trận pháp levels bought (0-3 each, default none);
 VQ_LINH_THACH=<n> the linh thạch held (default 90). It is a v16 save: VQ_TOWER=<0-99> the highest Trấn
-Yêu Tháp floor cleared (default 0).
+Yêu Tháp floor cleared (default 0). It is a v17 save: VQ_DISCIPLES=<d>,<d>,<d> the đệ tử, each
+"<element 0-4>:<realm 0-2>:<errand 0-3>:<linh khí>:<errand minutes>" or "" (empty slot); VQ_CANDIDATE=<element
+0-4> someone asking to join (default none); VQ_GRADUATED=<n> disciples graduated; VQ_DT_NEWS=1 gifts and a
+graduation waiting to be told.
 
 Usage: VQ_LK=<linh khí> VQ_REALM=<0-9> VQ_TRIAL=<trial days> [VQ_BEASTS=1] vanquyen_test_save.py <out> <today-local-day>
 """
@@ -104,7 +107,7 @@ if os.environ.get('VQ_BEASTS') == '1':
         payload += struct.pack("<BIII", 0, 0, 0, 0) + bytes(8 * 3) + bytes(9) + struct.pack("<BB", 0, 0)
     payload += struct.pack("<H", int(os.environ.get("VQ_BI_TICH", "0"), 0))
     # v14: linh điền.
-    version = 16
+    version = 17
     plots = (os.environ.get("VQ_FIELD", "") + ",,").split(",")[:3]
     for plot in plots:
         if not plot:
@@ -120,6 +123,24 @@ if os.environ.get('VQ_BEASTS') == '1':
     payload += struct.pack("<3B", *(levels + [0, 0, 0])[:3])
     # v16: Trấn Yêu Tháp.
     payload += struct.pack("<B", int(os.environ.get("VQ_TOWER", "0")))
+    # v17: đệ tử.
+    names = [0x00, 0x25, 0x4A]
+    disciples = (os.environ.get("VQ_DISCIPLES", "") + ",,").split(",")[:3]
+    for i, d in enumerate(disciples):
+        if not d:
+            payload += bytes(10)
+            continue
+        element, realm, errand, linh_khi, errand_minutes = (d.split(":") + ["0"] * 5)[:5]
+        payload += struct.pack("<BBBBIH", names[i], int(element) + 1, int(realm), int(errand), int(linh_khi),
+                               int(errand_minutes))
+    candidate = os.environ.get("VQ_CANDIDATE", "")
+    payload += struct.pack("<BB", 0x63 + 1 if candidate else 0, int(candidate) if candidate else 0)
+    payload += struct.pack("<IH", 0, int(os.environ.get("VQ_GRADUATED", "0")))
+    if os.environ.get("VQ_DT_NEWS") == "1":
+        # 3 returns: 6 herbs, 1 yêu đan, 45 linh thạch, 2 items; Bạch Vô Song graduated leaving a Thượng phẩm Hỏa kiếm.
+        payload += struct.pack("<BBBHBBB", 3, 6, 1, 45, 2, 0x7F + 1, (3 * 6 + 0) * 4 + 2 + 1)
+    else:
+        payload += bytes(8)
 head = b"VQS1" + struct.pack("<HH", version, len(payload))
 body = head + payload
 open(out, "wb").write(body + struct.pack("<I", zlib.crc32(body) & 0xFFFFFFFF))

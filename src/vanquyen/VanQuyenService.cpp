@@ -2,6 +2,7 @@
 
 #include "VanQuyenService.h"
 
+#include <VanQuyenDisciple.h>
 #include <VanQuyenFormation.h>
 #include <VanQuyenSect.h>
 
@@ -361,6 +362,25 @@ bool VanQuyenService::beastAction(const BeastAction action, const uint8_t arg, S
     case BeastAction::ClearSectNews:
       ok = s.sectNews != 0;
       s.sectNews = 0;
+      break;
+    case BeastAction::AcceptDisciple:
+      ok = acceptCandidate(s);
+      break;
+    case BeastAction::DeclineDisciple:
+      ok = declineCandidate(s);
+      break;
+    case BeastAction::SetErrand:
+      ok = setErrand(s, arg / 8, static_cast<Errand>((arg % 8) % ERRAND_COUNT));
+      break;
+    case BeastAction::GuideDisciple:
+      ok = guideDisciple(s, arg, localDay());
+      break;
+    case BeastAction::DismissDisciple:
+      ok = dismissDisciple(s, arg);
+      break;
+    case BeastAction::ClearDiscipleNews:
+      ok = arg != 0 ? s.discipleNews.graduateName != 0 : s.discipleNews.returns != 0;
+      clearDiscipleNews(s, arg != 0);
       break;
   }
   if (!ok || !save(s)) return false;

@@ -3,13 +3,15 @@
 // Build: the VanQuyenPace target of test/; run: build/vanquyen_game/VanQuyenPace
 // "--battle": the boss and yêu vương odds; "--economy": linh thạch by source and
 // realm (docs/development/vanquyen-tong-mon.md); "--tower": Trấn Yêu Tháp floors
-// by days at Phi Thăng (docs/development/vanquyen-tran-yeu-thap.md). Any other
+// by days at Phi Thăng (docs/development/vanquyen-tran-yeu-thap.md); "--disciples":
+// đệ tử, days to xuất sư and their gifts (docs/development/vanquyen-de-tu.md). Any other
 // argument calibrates the realm thresholds instead.
 // Table and decisions: docs/development/vanquyen-plan.md ("Balance").
 
 #include <Lunar.h>
 #include <VanQuyenBattle.h>
 #include <VanQuyenBiCanh.h>
+#include <VanQuyenDisciple.h>
 #include <VanQuyenField.h>
 #include <VanQuyenFormation.h>
 #include <VanQuyenGame.h>
@@ -767,6 +769,70 @@ void economyRun(const Profile& p, const bool donor) {
 
 }  // namespace
 
+// --- Đệ tử: "--disciples" ---
+
+// From the first day the realm allows a disciple, 180 days: every one asking is
+// taken and sent on `errand`; `guide` gives one a Tụ Khí Đan each day.
+void discipleRun(const Profile& p, const Errand errand, const bool guide) {
+  State s{};
+  Reader reader;
+  uint32_t start = 0;
+  uint32_t taken[DISCIPLE_SLOTS] = {};  // day each slot's disciple came
+  uint32_t graduations = 0;
+  uint32_t graduateDays = 0;
+  uint32_t herbs = 0, yeuDan = 0, stones = 0, items = 0, returns = 0;
+  for (uint32_t i = 0; i < MAX_DAYS; ++i) {
+    const uint32_t day = START_DAY + i;
+    reader.readDay(s, day, p.minutesPerDay, p.bookMinutes);
+    if (useItems) tendFormations(s, false);
+    while (advance(s)) {
+    }
+    if (canJoinSect(s)) joinSect(s);
+    if (start == 0 && discipleSlots(s) > 0) start = i + 1;
+    if (start == 0) continue;
+    // Graduations: the slots that emptied (nobody is dismissed here), before a new one takes the slot.
+    const auto countGraduations = [&]() {
+      for (uint8_t k = 0; k < DISCIPLE_SLOTS; ++k) {
+        if (taken[k] != 0 && !discipleActive(s, k)) {
+          ++graduations;
+          graduateDays += i + 1 - taken[k];
+          taken[k] = 0;
+        }
+      }
+    };
+    countGraduations();
+    if (candidateWaits(s)) {
+      bool before[DISCIPLE_SLOTS];
+      for (uint8_t k = 0; k < DISCIPLE_SLOTS; ++k) before[k] = discipleActive(s, k);
+      acceptCandidate(s);
+      for (uint8_t k = 0; k < DISCIPLE_SLOTS; ++k) {
+        if (before[k] || !discipleActive(s, k)) continue;
+        setErrand(s, k, errand);
+        taken[k] = i + 1;
+      }
+    }
+    if (guide) {
+      if (s.pills[static_cast<uint8_t>(Pill::TuKhi)] == 0) s.pills[static_cast<uint8_t>(Pill::TuKhi)] = 1;
+      for (uint8_t k = 0; k < DISCIPLE_SLOTS && !guideDisciple(s, k, day); ++k) {
+      }
+    }
+    countGraduations();
+    const DiscipleNews& n = s.discipleNews;
+    herbs += n.herbs;
+    yeuDan += n.yeuDan;
+    stones += n.linhThach;
+    items += n.items;
+    returns += n.returns;
+    clearDiscipleNews(s);
+    if (i + 1 - start >= 180) break;
+  }
+  static const char* const ERRANDS[ERRAND_COUNT] = {"hai thuoc", "san yeu", "khai khoang", "be quan"};
+  std::printf("| %-11s | %-11s | %-5s | %3u | %5.1f | %3u | %5.1f | %5.1f | %5.1f | %5.1f |\n", p.name,
+              ERRANDS[static_cast<uint8_t>(errand)], guide ? "yes" : "no", start,
+              graduations ? static_cast<double>(graduateDays) / graduations : 0.0, graduations, returns / 180.0,
+              herbs / 180.0, (yeuDan + items) / 180.0, stones / 180.0);
+}
+
 int main(int argc, char** argv) {
   if (argc > 1 && std::string(argv[argc - 1]) == "--no-items") {
     useItems = false;
@@ -786,6 +852,21 @@ int main(int argc, char** argv) {
       towerRun({"30 min/day", 30, AVERAGE_BOOK_MINUTES, false}, rebirths);
       towerRun({"60 min/day", 60, AVERAGE_BOOK_MINUTES, false}, rebirths);
       towerRun({"120 min/day", 120, AVERAGE_BOOK_MINUTES, false}, rebirths);
+    }
+    return 0;
+  }
+  if (argc > 1 && std::string(argv[1]) == "--disciples") {
+    std::printf("Đệ tử, 180 days from the first slot (Nguyên Anh), every candidate taken\n\n");
+    std::printf("| Reader      | Errand      | Guide | Day | Days to graduate | Graduated | Returns/day | Herbs/day |"
+                " Yêu đan+items/day | Linh thạch/day |\n");
+    for (const uint16_t minutes : {30, 60, 120}) {
+      char name[24];
+      std::snprintf(name, sizeof(name), "%u min/day", static_cast<unsigned>(minutes));
+      const Profile p{name, minutes, AVERAGE_BOOK_MINUTES, false};
+      discipleRun(p, Errand::HaiThuoc, false);
+      discipleRun(p, Errand::KhaiKhoang, false);
+      discipleRun(p, Errand::BeQuan, false);
+      discipleRun(p, Errand::HaiThuoc, true);
     }
     return 0;
   }

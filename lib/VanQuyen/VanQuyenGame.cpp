@@ -4,6 +4,7 @@
 
 #include "VanQuyenField.h"
 #include "VanQuyenFormation.h"
+#include "VanQuyenDisciple.h"
 #include "VanQuyenTower.h"
 #include "VanQuyenSect.h"
 
@@ -367,6 +368,7 @@ uint32_t creditMinutes(State& state, const uint16_t minutes, const Element eleme
 
   rollEggs(state, minutes, events);
   rollHerbs(state, minutes, element, events);
+  creditDisciples(state, minutes, percentUnits, element, events);
   growField(state, minutes, element);
   rollEncounters(state, minutes, element, events);
   heal(state, minutes);
@@ -387,6 +389,8 @@ uint32_t creditMinutes(State& state, const uint16_t minutes, const Element eleme
     if (f == Festival::VuLan) addDaoTam(state, VU_LAN_DAO_TAM);
     if (kind > state.coDuyen) state.coDuyen = kind;
     events.coDuyen = true;
+    // Đệ tử: someone asks to join when there is room.
+    events.discipleCandidate = rollCandidate(state);
     // Huyền Quy keeps the cave: one herb of the book's element.
     const auto e = static_cast<uint8_t>(element);
     if (hasJob(state, HUYEN_QUY) && e < ELEMENT_COUNT && state.herbs[e] < HERB_MAX) {
@@ -805,6 +809,8 @@ Attention attention(const State& state) {
     out.field = out.field || plotRipe(state, plot) || plotWilted(state, plot) || plotAtRisk(state, plot);
   }
   out.tower = towerBlock(state) == TowerBlock::None;
+  out.candidate = candidateWaits(state);
+  out.discipleGifts = state.discipleNews.returns > 0;
   return out;
 }
 
@@ -1549,6 +1555,26 @@ void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]) {
   for (const uint8_t level : state.formations) *p++ = level;
   // Version 16.
   *p++ = state.towerBest;
+  // Version 17.
+  for (const Disciple& d : state.disciples) {
+    *p++ = d.name;
+    *p++ = d.element;
+    *p++ = d.realm;
+    *p++ = d.errand;
+    put32(p, d.linhKhi);
+    put16(p, d.errandMinutes);
+  }
+  *p++ = state.candidate;
+  *p++ = state.candidateElement;
+  put32(p, state.guideDay);
+  put16(p, state.graduated);
+  *p++ = state.discipleNews.returns;
+  *p++ = state.discipleNews.herbs;
+  *p++ = state.discipleNews.yeuDan;
+  put16(p, state.discipleNews.linhThach);
+  *p++ = state.discipleNews.items;
+  *p++ = state.discipleNews.graduateName;
+  *p++ = state.discipleNews.graduateItem;
   const uint32_t crc = crc32(0, out, static_cast<size_t>(p - out));
   put32(p, crc);
 }
@@ -1589,6 +1615,8 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
     total = SAVE_V14_BYTES;
   } else if (version == 15 && payload == SAVE_PAYLOAD_V15_BYTES) {
     total = SAVE_V15_BYTES;
+  } else if (version == 16 && payload == SAVE_PAYLOAD_V16_BYTES) {
+    total = SAVE_V16_BYTES;
   } else if (version == SAVE_VERSION && payload == SAVE_PAYLOAD_BYTES) {
     total = SAVE_BYTES;
   } else {
@@ -1759,6 +1787,33 @@ bool decodeState(const uint8_t* data, const size_t size, State& out) {
   if (version >= 16) {
     s.towerBest = *p++;
     if (s.towerBest > 99) return false;  // TOWER_FLOORS
+  }
+  if (version >= 17) {
+    for (Disciple& d : s.disciples) {
+      d.name = *p++;
+      d.element = *p++;
+      d.realm = *p++;
+      d.errand = *p++;
+      d.linhKhi = get32(p);
+      d.errandMinutes = get16(p);
+      if (d.name >= 0x80 || d.element > ELEMENT_COUNT || d.realm > 2 || d.errand >= ERRAND_COUNT) return false;
+    }
+    s.candidate = *p++;
+    s.candidateElement = *p++;
+    s.guideDay = get32(p);
+    s.graduated = get16(p);
+    DiscipleNews& n = s.discipleNews;
+    n.returns = *p++;
+    n.herbs = *p++;
+    n.yeuDan = *p++;
+    n.linhThach = get16(p);
+    n.items = *p++;
+    n.graduateName = *p++;
+    n.graduateItem = *p++;
+    if (s.candidate > 0x80 || s.candidateElement >= ELEMENT_COUNT || n.graduateName > 0x80 ||
+        n.graduateItem > PHAP_BAO_ITEMS) {
+      return false;
+    }
   }
   if (s.realm > LAST_REALM || s.finishedNext >= FINISHED_RING || s.congPhapNext >= CONG_PHAP_SLOTS || s.bua > MAX_BUA ||
       s.thienLinhCan > ELEMENT_COUNT || s.beastCount > BEAST_MAX || s.hoPhap > s.beastCount) {

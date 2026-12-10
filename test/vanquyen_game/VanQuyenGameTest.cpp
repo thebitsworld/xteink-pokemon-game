@@ -1,5 +1,6 @@
 #include <VanQuyenBattle.h>
 #include <VanQuyenBiCanh.h>
+#include <VanQuyenDisciple.h>
 #include <VanQuyenField.h>
 #include <VanQuyenFormation.h>
 #include <VanQuyenGame.h>
@@ -2919,6 +2920,224 @@ TEST(VanQuyenTower, SaveV16KeepsTheRecordAndV15StillLoads) {
   ASSERT_TRUE(decodeState(v15, sizeof(v15), old));
   EXPECT_EQ(old.towerBest, 0);
   s.towerBest = TOWER_FLOORS + 1;
+  encodeState(s, bytes);
+  EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
+}
+
+// --- Đệ tử ---
+
+namespace {
+
+State master(const uint8_t realm = 3) {
+  State s{};
+  s.realm = realm;
+  s.sectRank = 1;
+  s.rng = 12345;
+  return s;
+}
+
+State withDisciple(const Element element, const Errand errand, const uint8_t realm = 3) {
+  State s = master(realm);
+  s.candidate = 1 + 0x12;
+  s.candidateElement = static_cast<uint8_t>(element);
+  EXPECT_TRUE(acceptCandidate(s));
+  s.disciples[0].errand = static_cast<uint8_t>(errand);
+  return s;
+}
+
+}  // namespace
+
+TEST(VanQuyenDisciple, SlotsFollowTheRealmInTheSect) {
+  State s = master(2);
+  EXPECT_EQ(discipleSlots(s), 0);
+  s.realm = 3;
+  EXPECT_EQ(discipleSlots(s), 1);
+  s.realm = 5;
+  EXPECT_EQ(discipleSlots(s), 2);
+  s.realm = 7;
+  EXPECT_EQ(discipleSlots(s), 3);
+  s.realm = LAST_REALM;
+  EXPECT_EQ(discipleSlots(s), 3);
+  s.sectRank = 0;
+  EXPECT_EQ(discipleSlots(s), 0);
+  char name[48];
+  discipleName(0x12, name, sizeof(name));
+  EXPECT_STREQ(name, "Tô Nguyệt Hoa");
+}
+
+TEST(VanQuyenDisciple, SomeoneAsksOnAReadingDayWhenThereIsRoom) {
+  State s = master(2);
+  CreditEvents ev;
+  creditMinutes(s, 20, Element::Kim, MONDAY, 100, &ev);
+  EXPECT_FALSE(ev.discipleCandidate);  // Kết Đan: no room yet
+  s.realm = 3;
+  creditMinutes(s, 20, Element::Kim, MONDAY + 1, 100, &ev);
+  ASSERT_TRUE(ev.discipleCandidate);
+  EXPECT_NE(s.candidate, 0);
+  EXPECT_NE(s.sectNews & SECT_NEWS_DISCIPLE, 0);
+  EXPECT_TRUE(attention(s).candidate);
+  // Declined: the next reading day brings another.
+  EXPECT_TRUE(declineCandidate(s));
+  EXPECT_FALSE(attention(s).candidate);
+  creditMinutes(s, 20, Element::Kim, MONDAY + 2, 100, &ev);
+  ASSERT_TRUE(ev.discipleCandidate);
+  const uint8_t name = static_cast<uint8_t>(s.candidate - 1);
+  const uint8_t element = s.candidateElement;
+  ASSERT_TRUE(acceptCandidate(s));
+  EXPECT_EQ(discipleCount(s), 1);
+  EXPECT_EQ(s.disciples[0].name, name);
+  EXPECT_EQ(s.disciples[0].element, element + 1);
+  EXPECT_EQ(s.candidate, 0);
+  // Full: nobody asks.
+  creditMinutes(s, 20, Element::Kim, MONDAY + 3, 100, &ev);
+  EXPECT_FALSE(ev.discipleCandidate);
+  EXPECT_FALSE(acceptCandidate(s));
+}
+
+TEST(VanQuyenDisciple, CultivatesOnTheMastersMinutes) {
+  State s = withDisciple(Element::Hoa, Errand::HaiThuoc);
+  const uint32_t masterBefore = s.linhKhi;
+  creditMinutes(s, 60, Element::Kim, 0);
+  EXPECT_EQ(s.disciples[0].linhKhi, 60U * DISCIPLE_LINH_KHI_PER_MINUTE);
+  EXPECT_EQ(s.linhKhi - masterBefore, 60U * LINH_KHI_PER_MINUTE);  // the master's share is untouched
+  creditMinutes(s, 60, Element::Hoa, 0);  // its element: twice
+  EXPECT_EQ(s.disciples[0].linhKhi, 180U * DISCIPLE_LINH_KHI_PER_MINUTE);
+  s.disciples[0].linhKhi = 0;
+  ASSERT_TRUE(setErrand(s, 0, Errand::BeQuan));
+  EXPECT_FALSE(setErrand(s, 0, Errand::BeQuan));
+  creditMinutes(s, 60, Element::Kim, 0);
+  EXPECT_EQ(s.disciples[0].linhKhi, 60U * DISCIPLE_LINH_KHI_PER_MINUTE * DISCIPLE_BE_QUAN_PERCENT / 100U);
+  // The daily cap slows it as it slows the master.
+  State capped = withDisciple(Element::Hoa, Errand::HaiThuoc);
+  creditMinutes(capped, 130, Element::Kim, 100);
+  EXPECT_EQ(capped.disciples[0].linhKhi, 120U * 11U + 10U * 11U / 2U);
+  // Breakthroughs on its own linh khí.
+  s.disciples[0].linhKhi = discipleNextLinhKhi(0) - 1;
+  creditMinutes(s, 1, Element::Kim, 0);
+  EXPECT_EQ(s.disciples[0].realm, 1);
+}
+
+TEST(VanQuyenDisciple, ErrandsBringGiftsEveryTwoHours) {
+  State s = withDisciple(Element::Thuy, Errand::HaiThuoc);
+  CreditEvents ev;
+  creditMinutes(s, DISCIPLE_ERRAND_MINUTES - 1, Element::Kim, 0, 100, &ev);
+  EXPECT_EQ(ev.discipleReturns, 0);
+  const uint8_t herbs = s.herbs[static_cast<int>(Element::Thuy)];
+  creditMinutes(s, 1, Element::Kim, 0, 100, &ev);
+  EXPECT_EQ(ev.discipleReturns, 1);
+  EXPECT_GE(s.herbs[static_cast<int>(Element::Thuy)], herbs + DISCIPLE_HERBS);
+  EXPECT_EQ(s.discipleNews.returns, 1);
+  EXPECT_EQ(s.discipleNews.herbs, DISCIPLE_HERBS);
+  EXPECT_TRUE(attention(s).discipleGifts);
+  clearDiscipleNews(s);
+  EXPECT_FALSE(attention(s).discipleGifts);
+
+  s = withDisciple(Element::Kim, Errand::SanYeu);
+  s.disciples[0].realm = 2;
+  creditMinutes(s, DISCIPLE_ERRAND_MINUTES, Element::Hoa, 0);
+  EXPECT_EQ(s.yeuDan, DISCIPLE_YEU_DAN + 1);
+  EXPECT_EQ(questItemCount(s, static_cast<uint8_t>(QuestItemKind::YeuCot) * QUEST_ITEM_GRADES + 2), 1);
+
+  s = withDisciple(Element::Kim, Errand::KhaiKhoang);
+  s.disciples[0].realm = 1;
+  creditMinutes(s, DISCIPLE_ERRAND_MINUTES * 2, Element::Hoa, 0);
+  EXPECT_EQ(s.linhThach, 2U * (DISCIPLE_LINH_THACH + DISCIPLE_LINH_THACH_PER_REALM));
+  EXPECT_EQ(questItemCount(s, static_cast<uint8_t>(QuestItemKind::KhoangThach) * QUEST_ITEM_GRADES + 1), 2);
+  EXPECT_EQ(s.discipleNews.returns, 2);
+
+  s = withDisciple(Element::Kim, Errand::BeQuan);
+  creditMinutes(s, DISCIPLE_ERRAND_MINUTES * 3, Element::Hoa, 0, 100, &ev);
+  EXPECT_EQ(ev.discipleReturns, 0);
+  EXPECT_EQ(s.discipleNews.returns, 0);
+}
+
+TEST(VanQuyenDisciple, GraduatesAtNguyenAnhWithAPhapBao) {
+  State s = withDisciple(Element::Moc, Errand::BeQuan);
+  s.disciples[0].realm = 2;
+  s.disciples[0].linhKhi = discipleNextLinhKhi(2) - 1;
+  const uint8_t name = s.disciples[0].name;
+  s.sectNews = 0;
+  CreditEvents ev;
+  creditMinutes(s, 1, Element::Moc, 0, 100, &ev);
+  EXPECT_TRUE(ev.discipleGraduated);
+  EXPECT_EQ(discipleCount(s), 0);
+  EXPECT_EQ(s.graduated, 1);
+  EXPECT_EQ(s.linhThach, DISCIPLE_GRADUATE_LINH_THACH);
+  EXPECT_EQ(s.discipleNews.graduateName, name + 1);
+  ASSERT_NE(s.discipleNews.graduateItem, 0);
+  const uint8_t item = static_cast<uint8_t>(s.discipleNews.graduateItem - 1);
+  EXPECT_EQ(phapBaoElement(item), Element::Moc);
+  EXPECT_EQ(phapBaoGrade(item), DISCIPLE_GRADUATE_PHAP_BAO_GRADE);
+  EXPECT_EQ(s.phapBao[item], 1);
+  EXPECT_NE(s.sectNews & SECT_NEWS_DISCIPLE, 0);
+}
+
+TEST(VanQuyenDisciple, GuidanceTakesOneTuKhiDanADay) {
+  State s = withDisciple(Element::Tho, Errand::HaiThuoc);
+  EXPECT_FALSE(guideDisciple(s, 0, 50));  // no pill
+  s.pills[static_cast<int>(Pill::TuKhi)] = 2;
+  EXPECT_FALSE(guideDisciple(s, 0, 0));  // no clock
+  ASSERT_TRUE(guideDisciple(s, 0, 50));
+  EXPECT_EQ(s.disciples[0].linhKhi, DISCIPLE_GUIDE_LINH_KHI);
+  EXPECT_EQ(s.pills[static_cast<int>(Pill::TuKhi)], 1);
+  EXPECT_FALSE(guideDisciple(s, 0, 50));
+  EXPECT_TRUE(guideDisciple(s, 0, 51));
+  EXPECT_FALSE(guideDisciple(s, 1, 52));  // an empty slot
+}
+
+TEST(VanQuyenDisciple, StayThroughChuyenTheAndCanBeDismissed) {
+  State s = withDisciple(Element::Kim, Errand::HaiThuoc);
+  s.realm = 0;  // a new life: no room, the disciple stays and cultivates
+  EXPECT_EQ(discipleSlots(s), 0);
+  creditMinutes(s, 10, Element::Kim, 0);
+  EXPECT_EQ(s.disciples[0].linhKhi, 10U * DISCIPLE_LINH_KHI_PER_MINUTE * DISCIPLE_SAME_ELEMENT_TIMES);
+  s.candidate = 5;
+  EXPECT_FALSE(candidateWaits(s));
+  EXPECT_FALSE(acceptCandidate(s));
+  EXPECT_TRUE(dismissDisciple(s, 0));
+  EXPECT_EQ(discipleCount(s), 0);
+  EXPECT_FALSE(dismissDisciple(s, 0));
+}
+
+TEST(VanQuyenDisciple, SaveV17KeepsThemAndV16StillLoads) {
+  State s = withDisciple(Element::Hoa, Errand::KhaiKhoang);
+  s.disciples[0].linhKhi = 12345;
+  s.disciples[0].errandMinutes = 77;
+  s.disciples[0].realm = 1;
+  s.candidate = 9;
+  s.candidateElement = 4;
+  s.guideDay = 777;
+  s.graduated = 3;
+  s.discipleNews.returns = 2;
+  s.discipleNews.linhThach = 300;
+  s.discipleNews.graduateName = 7;
+  s.discipleNews.graduateItem = 40;
+  uint8_t bytes[SAVE_BYTES];
+  encodeState(s, bytes);
+  State back{};
+  ASSERT_TRUE(decodeState(bytes, sizeof(bytes), back));
+  EXPECT_EQ(back.disciples[0].name, s.disciples[0].name);
+  EXPECT_EQ(back.disciples[0].element, s.disciples[0].element);
+  EXPECT_EQ(back.disciples[0].realm, 1);
+  EXPECT_EQ(back.disciples[0].errand, static_cast<uint8_t>(Errand::KhaiKhoang));
+  EXPECT_EQ(back.disciples[0].linhKhi, 12345U);
+  EXPECT_EQ(back.disciples[0].errandMinutes, 77);
+  EXPECT_EQ(back.candidate, 9);
+  EXPECT_EQ(back.candidateElement, 4);
+  EXPECT_EQ(back.guideDay, 777U);
+  EXPECT_EQ(back.graduated, 3);
+  EXPECT_EQ(back.discipleNews.returns, 2);
+  EXPECT_EQ(back.discipleNews.linhThach, 300);
+  EXPECT_EQ(back.discipleNews.graduateName, 7);
+  EXPECT_EQ(back.discipleNews.graduateItem, 40);
+  uint8_t v16[SAVE_V16_BYTES];
+  std::memcpy(v16, bytes, SAVE_V16_BYTES - 4);
+  rewriteVersion(v16, SAVE_V16_BYTES, 16, SAVE_PAYLOAD_V16_BYTES);
+  State old{};
+  ASSERT_TRUE(decodeState(v16, sizeof(v16), old));
+  EXPECT_EQ(discipleCount(old), 0);
+  EXPECT_EQ(old.graduated, 0);
+  s.disciples[1].element = ELEMENT_COUNT + 1;
   encodeState(s, bytes);
   EXPECT_FALSE(decodeState(bytes, sizeof(bytes), back));
 }

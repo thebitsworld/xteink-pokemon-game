@@ -274,6 +274,7 @@ constexpr uint8_t QUEST_DONE = 0x01;  // Quest::flags: finished, cống hiến p
 constexpr uint8_t SECT_NEWS_BOARD = 0x01;  // a new board
 constexpr uint8_t SECT_NEWS_DONE = 0x02;   // a quest finished
 constexpr uint8_t SECT_NEWS_RANK = 0x04;   // a new rank
+constexpr uint8_t SECT_NEWS_DISCIPLE = 0x08;  // đệ tử: someone asks to join, or one graduated
 
 struct Quest {
   uint8_t kind = 0;     // QuestKind
@@ -295,6 +296,31 @@ struct FieldPlot {
   uint16_t growth = 0;   // toward FIELD_GROW_UNITS (two a minute at the plain rate)
   uint8_t cure = 0;      // wilted: minutes of the plant's element read toward FIELD_CURE_MINUTES
   uint32_t wiltDay = 0;  // the day it wilted
+};
+
+// Đệ tử (VanQuyenDisciple.h): up to three, cultivating on the master's reading.
+constexpr uint8_t DISCIPLE_SLOTS = 3;
+enum class Errand : uint8_t { HaiThuoc = 0, SanYeu, KhaiKhoang, BeQuan };
+constexpr uint8_t ERRAND_COUNT = 4;
+
+struct Disciple {
+  uint8_t name = 0;      // family * 16 + given name (discipleName)
+  uint8_t element = 0;   // 1 + Element of its linh căn; 0 = empty slot
+  uint8_t realm = 0;     // 0 Luyện Khí .. 2 Kết Đan (Nguyên Anh: it graduates)
+  uint8_t errand = 0;    // Errand
+  uint32_t linhKhi = 0;  // its own, never the master's
+  uint16_t errandMinutes = 0;  // toward the next return (DISCIPLE_ERRAND_MINUTES)
+};
+
+// What the disciples brought home and who graduated, until the game shows it.
+struct DiscipleNews {
+  uint8_t returns = 0;  // errands come back
+  uint8_t herbs = 0;
+  uint8_t yeuDan = 0;
+  uint16_t linhThach = 0;
+  uint8_t items = 0;         // quest items
+  uint8_t graduateName = 0;  // 1 + name of the last to graduate; 0 = none
+  uint8_t graduateItem = 0;  // 1 + the pháp bảo it left; 0 = none (the bag was full)
 };
 
 struct Beast {
@@ -397,6 +423,13 @@ struct State {
   uint8_t formations[FORMATION_COUNT] = {};
   // Save v16: Trấn Yêu Tháp, the highest floor cleared (it stays through chuyển thế).
   uint8_t towerBest = 0;
+  // Save v17: đệ tử (they stay through chuyển thế), the one asking to join, the day of the last chỉ điểm.
+  Disciple disciples[DISCIPLE_SLOTS] = {};
+  uint8_t candidate = 0;         // 1 + name of the one asking to become a disciple; 0 = none
+  uint8_t candidateElement = 0;  // its Element
+  uint32_t guideDay = 0;
+  uint16_t graduated = 0;  // disciples who graduated, every life
+  DiscipleNews discipleNews{};
   // Not saved: today's tiết khí and lễ, from the calendar (set by the caller).
   DayContext today{};
 };
@@ -423,6 +456,9 @@ struct CreditEvents {
   bool coDuyen = false;           // today's cơ duyên is waiting
   bool donNgo = false;            // this reading session just reached đốn ngộ
   uint32_t donNgoLinhKhi = 0;     // the đốn ngộ's share of the gain
+  uint8_t discipleReturns = 0;    // errands come back with gifts
+  bool discipleGraduated = false; // a disciple reached Nguyên Anh and left
+  bool discipleCandidate = false; // someone asks to become a disciple
 };
 
 // Sub-stage reached inside the current realm; stops at the realm's last one
@@ -567,6 +603,8 @@ struct Attention {
   bool sectNews = false;   // tông môn: a new board, a quest done or a new rank not seen yet
   bool field = false;      // linh điền: a plant ripe or wilted, or one at risk from today's weather
   bool tower = false;      // Trấn Yêu Tháp: a floor to climb and the thể lực for it (no badge: never urgent)
+  bool candidate = false;  // đệ tử: someone asks to join and there is room (the badge comes from sectNews)
+  bool discipleGifts = false;  // đệ tử came back with gifts not shown yet (no badge)
   bool any() const {
     return hatched > 0 || newEggs > 0 || eggWaits || newPhapBao > 0 || encounters > 0 || coDuyen || sectNews ||
            field;
@@ -708,8 +746,9 @@ Element elementForHash(uint32_t hash);
 // Versions 1 (phase 1) to 6 are still read; 2 appends the reading rhythm, 3
 // the minutes read in each công pháp's book, 4 chuyển thế, 5 spirit beasts,
 // 6 the new eggs for Hôm nay, 7 đan dược and pháp bảo, 8 combat, 9 bí cảnh,
-// 10 the lò đan, 11 đạo tâm and đốn ngộ, 12 tông môn, 13 Tàng Kinh Các, 14 linh điền.
-constexpr uint16_t SAVE_VERSION = 16;
+// 10 the lò đan, 11 đạo tâm and đốn ngộ, 12 tông môn, 13 Tàng Kinh Các, 14 linh điền,
+// 15 trận pháp, 16 Trấn Yêu Tháp, 17 đệ tử.
+constexpr uint16_t SAVE_VERSION = 17;
 constexpr size_t SAVE_PAYLOAD_V1_BYTES = 4 + 4 + 4 * ELEMENT_COUNT + 4 * FINISHED_RING + 4 + 2 + 2 + 1 + 1;
 constexpr size_t SAVE_PAYLOAD_V2_BYTES = SAVE_PAYLOAD_V1_BYTES + 4 * 4 + 2 + 4 * 1 + 5 * CONG_PHAP_SLOTS;
 constexpr size_t SAVE_PAYLOAD_V3_BYTES = SAVE_PAYLOAD_V2_BYTES + 2 * CONG_PHAP_SLOTS;
@@ -732,7 +771,9 @@ constexpr size_t FIELD_PLOT_BYTES = 9;
 constexpr size_t SAVE_PAYLOAD_V14_BYTES =
     SAVE_PAYLOAD_V13_BYTES + FIELD_PLOT_BYTES * FIELD_PLOTS + 4 + 1 + ELEMENT_COUNT;
 constexpr size_t SAVE_PAYLOAD_V15_BYTES = SAVE_PAYLOAD_V14_BYTES + FORMATION_COUNT;
-constexpr size_t SAVE_PAYLOAD_BYTES = SAVE_PAYLOAD_V15_BYTES + 1;
+constexpr size_t SAVE_PAYLOAD_V16_BYTES = SAVE_PAYLOAD_V15_BYTES + 1;
+constexpr size_t DISCIPLE_BYTES = 10;
+constexpr size_t SAVE_PAYLOAD_BYTES = SAVE_PAYLOAD_V16_BYTES + DISCIPLE_BYTES * DISCIPLE_SLOTS + 2 + 4 + 2 + 8;
 constexpr size_t SAVE_V1_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V1_BYTES + 4;
 constexpr size_t SAVE_V2_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V2_BYTES + 4;
 constexpr size_t SAVE_V3_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V3_BYTES + 4;
@@ -748,6 +789,7 @@ constexpr size_t SAVE_V12_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V12_BYTES + 4;
 constexpr size_t SAVE_V13_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V13_BYTES + 4;
 constexpr size_t SAVE_V14_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V14_BYTES + 4;
 constexpr size_t SAVE_V15_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V15_BYTES + 4;
+constexpr size_t SAVE_V16_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V16_BYTES + 4;
 constexpr size_t SAVE_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_BYTES + 4;
 void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]);
 bool decodeState(const uint8_t* data, size_t size, State& out);

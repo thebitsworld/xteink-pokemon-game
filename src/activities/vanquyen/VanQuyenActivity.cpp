@@ -8,6 +8,7 @@
 #include <I18n.h>
 #include <ImageToneProfile.h>
 #include <Logging.h>
+#include <VanQuyenDisciple.h>
 #include <VanQuyenFormation.h>
 #include <VanQuyenTower.h>
 
@@ -250,6 +251,12 @@ std::string herbIcon(const vanquyen::Element element) {
   return std::string("thao-duoc-") + elementSlug(element) + "-icon";
 }
 
+const char* errandName(const uint8_t errand) {
+  static constexpr StrId NAMES[vanquyen::ERRAND_COUNT] = {StrId::STR_VQ_ERRAND_1, StrId::STR_VQ_ERRAND_2,
+                                                          StrId::STR_VQ_ERRAND_3, StrId::STR_VQ_ERRAND_4};
+  return I18N.get(NAMES[errand % vanquyen::ERRAND_COUNT]);
+}
+
 std::string pillIcon(const vanquyen::Pill pill) {
   static constexpr const char* SLUGS[vanquyen::PILL_COUNT] = {"tu-khi", "linh-thu", "ho-mach", "boi-nguyen", "tay-tuy"};
   return std::string("dan-") + SLUGS[static_cast<uint8_t>(pill) % vanquyen::PILL_COUNT] + "-icon";
@@ -292,7 +299,7 @@ void VanQuyenActivity::onEnter() {
   if (coDuyen) {
     hatchAfterMessage_ = true;
   } else if (!error_) {
-    hatchMessage();
+    nextOpeningMessage();
   }
   requestUpdate();
 }
@@ -642,7 +649,7 @@ void VanQuyenActivity::loop() {
     }
     if (hatchAfterMessage_) {
       hatchAfterMessage_ = false;
-      if (!error_) hatchMessage();
+      if (!error_) nextOpeningMessage();
     }
     requestUpdate();
     return;
@@ -675,15 +682,21 @@ void VanQuyenActivity::loop() {
 }
 
 bool VanQuyenActivity::lifeLine(char* out, const size_t size) const {
-  if (state_.lives == 0 && state_.towerBest == 0) return false;
+  if (state_.lives == 0 && state_.towerBest == 0 && state_.graduated == 0) return false;
   int n = 0;
+  out[0] = '\0';
   if (state_.lives > 0) {
     n = std::snprintf(out, size, tr(STR_VQ_LIFE), static_cast<unsigned>(state_.lives) + 1U,
                       vqtext::lifeTitle(state_.lives));
   }
   if (state_.towerBest > 0 && n >= 0 && static_cast<size_t>(n) < size) {
-    std::snprintf(out + n, size - n, n > 0 ? tr(STR_VQ_TOWER_SHORT) : tr(STR_VQ_TOWER_ALONE),
-                  static_cast<unsigned>(state_.towerBest));
+    n += std::snprintf(out + n, size - n, n > 0 ? tr(STR_VQ_TOWER_SHORT) : tr(STR_VQ_TOWER_ALONE),
+                       static_cast<unsigned>(state_.towerBest));
+  }
+  if (state_.graduated > 0 && n >= 0 && static_cast<size_t>(n) < size) {
+    // " · 4 đệ tử xuất sư" (without the leading dot when it is alone).
+    const char* text = tr(STR_VQ_LIFE_GRADUATED);
+    std::snprintf(out + n, size - n, n > 0 ? text : text + 4, static_cast<unsigned>(state_.graduated));
   }
   return true;
 }
@@ -1878,6 +1891,10 @@ void VanQuyenActivity::buildRows() {
     case BeastView::SectLibrary:
       buildSectRows();
       break;
+    case BeastView::DiscipleList:
+    case BeastView::DiscipleOne:
+      buildDiscipleRows();
+      break;
     default:
       buildItemRows();
       break;
@@ -1929,6 +1946,14 @@ void VanQuyenActivity::activateRow(const int index) {
   auto& service = vanquyen::deviceVanQuyenService();
   // A harvest empties the plot: its plant, for the notice.
   const vanquyen::Element harvested = vanquyen::plotElement(state_, row.arg % vanquyen::FIELD_PLOTS);
+  // A disciple who joins or leaves: its name, for the notice.
+  char shownName[48];
+  shownName[0] = '\0';
+  if (row.action == vanquyen::BeastAction::AcceptDisciple && state_.candidate != 0) {
+    vanquyen::discipleName(static_cast<uint8_t>(state_.candidate - 1), shownName, sizeof(shownName));
+  } else if (row.action == vanquyen::BeastAction::DismissDisciple) {
+    vanquyen::discipleName(state_.disciples[row.arg % vanquyen::DISCIPLE_SLOTS].name, shownName, sizeof(shownName));
+  }
   if (!service.beastAction(row.action, row.arg, state_)) {
     LOG_ERR("VanQuyen", "Beast action %u on %u failed", static_cast<unsigned>(row.action),
             static_cast<unsigned>(row.arg));
@@ -1944,6 +1969,22 @@ void VanQuyenActivity::activateRow(const int index) {
     char text[160];
     text[0] = '\0';
     switch (row.action) {
+      case vanquyen::BeastAction::AcceptDisciple:
+        std::snprintf(text, sizeof(text), tr(STR_VQ_DT_ACCEPTED), shownName);
+        break;
+      case vanquyen::BeastAction::DeclineDisciple:
+        std::snprintf(text, sizeof(text), "%s", tr(STR_VQ_DT_DECLINED));
+        break;
+      case vanquyen::BeastAction::SetErrand:
+        std::snprintf(text, sizeof(text), tr(STR_VQ_DT_ERRAND_SET), errandName(row.arg % 8));
+        break;
+      case vanquyen::BeastAction::GuideDisciple:
+        std::snprintf(text, sizeof(text), tr(STR_VQ_DT_GUIDED),
+                      static_cast<unsigned>(vanquyen::DISCIPLE_GUIDE_LINH_KHI));
+        break;
+      case vanquyen::BeastAction::DismissDisciple:
+        std::snprintf(text, sizeof(text), tr(STR_VQ_DT_DISMISSED), shownName);
+        break;
       case vanquyen::BeastAction::JoinSect:
         std::snprintf(text, sizeof(text), "%s", tr(STR_VQ_SECT_JOINED));
         break;
@@ -1959,6 +2000,13 @@ void VanQuyenActivity::activateRow(const int index) {
         break;
       default:
         break;
+    }
+    // A disciple who left (trục xuất, or xuất sư after a chỉ điểm): back to the list.
+    if (view_ == BeastView::DiscipleOne && !vanquyen::discipleActive(state_, viewArg_)) {
+      openView(BeastView::DiscipleList, 0);
+      notice_ = text;
+      if (state_.discipleNews.graduateName != 0) hatchAfterMessage_ = discipleMessage();
+      return;
     }
     const int keep = selected_;
     openView(view_, viewArg_);  // selects the first row that does something
@@ -2167,6 +2215,12 @@ void VanQuyenActivity::renderBeasts() {
     case BeastView::Tower:
       std::snprintf(title, sizeof(title), "%s", tr(STR_VQ_TOWER));
       break;
+    case BeastView::DiscipleList:
+      std::snprintf(title, sizeof(title), "%s", tr(STR_VQ_DISCIPLES));
+      break;
+    case BeastView::DiscipleOne:
+      vanquyen::discipleName(state_.disciples[viewArg_ % vanquyen::DISCIPLE_SLOTS].name, title, sizeof(title));
+      break;
   }
   drawHeader(title);
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
@@ -2245,11 +2299,13 @@ void VanQuyenActivity::renderBeasts() {
       }
     }
   } else if (view_ == BeastView::CraftList || view_ == BeastView::Shop || view_ == BeastView::SectMain ||
-             view_ == BeastView::SectLibrary || view_ == BeastView::FormationMain || view_ == BeastView::Tower) {
+             view_ == BeastView::SectLibrary || view_ == BeastView::FormationMain || view_ == BeastView::Tower ||
+             view_ == BeastView::DiscipleList) {
     // The scene over the list: lò đan, Phường thị, the sect's gate or the Tàng Kinh Các.
     const char* scene = view_ == BeastView::CraftList       ? "lo-dan-nho1b"
                         : view_ == BeastView::FormationMain ? "tran-phap-nho1b"
                         : view_ == BeastView::Tower         ? "tran-yeu-thap-nho1b"
+                        : view_ == BeastView::DiscipleList  ? "de-tu-nho1b"
                         : view_ == BeastView::Shop    ? "phuong-thi-nho1b"
                         : view_ == BeastView::SectMain ? "tong-mon-nho1b"
                                                        : "tang-kinh-cac-nho1b";
@@ -2284,6 +2340,9 @@ void VanQuyenActivity::renderBeasts() {
   if (page_ == Page::Items) y += drawItemsInfo(x, y, width);
   if (page_ == Page::BiCanh) y += drawBiCanhInfo(x, y, width);
   if (page_ == Page::Sect && view_ == BeastView::SectMain) y += drawSectInfo(x, y, width);
+  if (page_ == Page::Sect && (view_ == BeastView::DiscipleList || view_ == BeastView::DiscipleOne)) {
+    y += drawDiscipleInfo(x, y, width);
+  }
   if (!notice_.empty()) y += drawLines(SMALL_FONT_ID, x, y, width, notice_.c_str(), 2, true) + 2;
   if (confirmRow_ >= 0) y += drawLines(SMALL_FONT_ID, x, y, width, tr(STR_VQ_CONFIRM_AGAIN), 2, true) + 2;
   (void)small;
@@ -2476,7 +2535,11 @@ bool VanQuyenActivity::parentView(BeastView& out) const {
       return false;
     case BeastView::SectDonate:
     case BeastView::SectLibrary:
+    case BeastView::DiscipleList:
       out = BeastView::SectMain;
+      return true;
+    case BeastView::DiscipleOne:
+      out = BeastView::DiscipleList;
       return true;
     case BeastView::FieldPlot:
       out = BeastView::FieldMain;
@@ -4049,6 +4112,26 @@ void VanQuyenActivity::buildSectRows() {
     }
     if (collect) rows_.back().icon = questItemIcon(q.arg);
   }
+  {
+    // Đệ tử: opens once the realm allows one (or one stays from an earlier life).
+    const unsigned slots = vanquyen::discipleSlots(state_);
+    const unsigned count = vanquyen::discipleCount(state_);
+    if (slots == 0 && count == 0) {
+      add(tr(STR_VQ_DISCIPLES), tr(STR_VQ_DISCIPLES_LOCKED), RowKind::Info, 0);
+      rows_.back().dim = true;
+    } else {
+      const unsigned shown = std::max(slots, count);
+      if (vanquyen::candidateWaits(state_)) {
+        std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_DISCIPLES_SUB_ASK), count, shown);
+      } else {
+        std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_DISCIPLES_SUB), count, shown,
+                      static_cast<unsigned>(state_.graduated));
+      }
+      add(tr(STR_VQ_DISCIPLES), subtitle, RowKind::Open, 0);
+      rows_.back().target = BeastView::DiscipleList;
+    }
+    rows_.back().icon = "de-tu-icon";
+  }
   unsigned learned = 0;
   for (uint8_t i = 0; i < vanquyen::BI_TICH_COUNT; ++i) learned += vanquyen::biTichLearned(state_, i) ? 1U : 0U;
   std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_LIBRARY_SUB), learned,
@@ -4454,6 +4537,217 @@ bool VanQuyenActivity::coDuyenMessage() {
   clearNewOnOk_ = false;
   page_ = Page::Cave;
   return true;
+}
+
+void VanQuyenActivity::buildDiscipleRows() {
+  char title[128];
+  char subtitle[192];
+  char name[48];
+  const auto add = [this](const std::string& t, const std::string& s, const RowKind kind, const uint8_t arg,
+                          const vanquyen::BeastAction action = vanquyen::BeastAction::ClearNew) {
+    Row row;
+    row.title = t;
+    row.subtitle = s;
+    row.kind = kind;
+    row.arg = arg;
+    row.action = action;
+    rows_.push_back(std::move(row));
+  };
+  if (view_ == BeastView::DiscipleOne) {
+    const uint8_t slot = viewArg_ % vanquyen::DISCIPLE_SLOTS;
+    if (!vanquyen::discipleActive(state_, slot)) {
+      add(tr(STR_VQ_NO_ACTION), "", RowKind::Info, 0);
+      return;
+    }
+    const vanquyen::Disciple& d = state_.disciples[slot];
+    const vanquyen::Element e = vanquyen::discipleElement(d);
+    // The errands, what each brings at its realm; the current one is not a choice.
+    for (uint8_t k = 0; k < vanquyen::ERRAND_COUNT; ++k) {
+      switch (static_cast<vanquyen::Errand>(k)) {
+        case vanquyen::Errand::HaiThuoc:
+          std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_ERRAND_DO_1),
+                        static_cast<unsigned>(vanquyen::DISCIPLE_HERBS + d.realm), vqtext::elementName(e));
+          break;
+        case vanquyen::Errand::SanYeu:
+          std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_ERRAND_DO_2),
+                        static_cast<unsigned>(vanquyen::DISCIPLE_YEU_DAN + (d.realm >= 2 ? 1 : 0)));
+          break;
+        case vanquyen::Errand::KhaiKhoang:
+          std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_ERRAND_DO_3),
+                        static_cast<unsigned>(vanquyen::DISCIPLE_LINH_THACH +
+                                              vanquyen::DISCIPLE_LINH_THACH_PER_REALM * d.realm));
+          break;
+        case vanquyen::Errand::BeQuan:
+          std::snprintf(subtitle, sizeof(subtitle), "%s", tr(STR_VQ_ERRAND_DO_4));
+          break;
+      }
+      const bool doing = d.errand == k;
+      if (doing) {
+        std::snprintf(title, sizeof(title), tr(STR_VQ_DT_DOING), errandName(k));
+      } else {
+        std::snprintf(title, sizeof(title), "%s", errandName(k));
+      }
+      add(title, subtitle, doing ? RowKind::Info : RowKind::Action,
+          vanquyen::errandArg(slot, static_cast<vanquyen::Errand>(k)), vanquyen::BeastAction::SetErrand);
+      rows_.back().icon = k == 0 ? herbIcon(e) : k == 1 ? "yeu-dan-icon" : k == 2 ? "linh-thach-icon" : "";
+    }
+    // Chỉ điểm: one Tụ Khí Đan a day, for all the disciples.
+    const uint32_t today = vanquyen::VanQuyenService::localDay();
+    const bool can = vanquyen::canGuideDisciple(state_, slot, today);
+    const char* pill = vqtext::pillName(vanquyen::Pill::TuKhi);
+    if (today != 0 && state_.guideDay == today) {
+      std::snprintf(subtitle, sizeof(subtitle), "%s", tr(STR_VQ_DT_GUIDE_DONE));
+    } else if (state_.pills[static_cast<uint8_t>(vanquyen::Pill::TuKhi)] == 0) {
+      std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_DT_GUIDE_NONE), pill);
+    } else {
+      std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_DT_GUIDE_SUB), pill,
+                    static_cast<unsigned>(vanquyen::DISCIPLE_GUIDE_LINH_KHI));
+    }
+    add(tr(STR_VQ_DT_GUIDE), subtitle, can ? RowKind::Action : RowKind::Info, slot,
+        vanquyen::BeastAction::GuideDisciple);
+    rows_.back().dim = !can;
+    rows_.back().icon = pillIcon(vanquyen::Pill::TuKhi);
+    add(tr(STR_VQ_DT_DISMISS), tr(STR_VQ_DT_DISMISS_SUB), RowKind::Action, slot,
+        vanquyen::BeastAction::DismissDisciple);
+    rows_.back().confirm = true;
+    return;
+  }
+  // The one asking to join first, then the disciples.
+  if (state_.candidate != 0) {
+    vanquyen::discipleName(static_cast<uint8_t>(state_.candidate - 1), name, sizeof(name));
+    const auto element = static_cast<vanquyen::Element>(state_.candidateElement % vanquyen::ELEMENT_COUNT);
+    if (vanquyen::candidateWaits(state_)) {
+      std::snprintf(title, sizeof(title), tr(STR_VQ_DT_ACCEPT), name);
+      std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_DT_ACCEPT_SUB), vqtext::elementName(element));
+      add(title, subtitle, RowKind::Action, 0, vanquyen::BeastAction::AcceptDisciple);
+      rows_.back().icon = elementIcon(element, false);
+    } else {
+      std::snprintf(title, sizeof(title), tr(STR_VQ_DT_ASK), name);
+      std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_DT_NO_ROOM), name);
+      add(title, subtitle, RowKind::Info, 0);
+      rows_.back().icon = elementIcon(element, false);
+    }
+    add(tr(STR_VQ_DT_DECLINE), tr(STR_VQ_DT_DECLINE_SUB), RowKind::Action, 0, vanquyen::BeastAction::DeclineDisciple);
+  }
+  for (uint8_t slot = 0; slot < vanquyen::DISCIPLE_SLOTS; ++slot) {
+    if (!vanquyen::discipleActive(state_, slot)) continue;
+    const vanquyen::Disciple& d = state_.disciples[slot];
+    const vanquyen::Element e = vanquyen::discipleElement(d);
+    vanquyen::discipleName(d.name, name, sizeof(name));
+    std::snprintf(title, sizeof(title), "%s · %s", name, vqtext::realmName(d.realm));
+    if (d.errand == static_cast<uint8_t>(vanquyen::Errand::BeQuan)) {
+      std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_DT_ROW_SUB_BQ), vqtext::elementName(e));
+    } else {
+      std::snprintf(subtitle, sizeof(subtitle), tr(STR_VQ_DT_ROW_SUB), vqtext::elementName(e), errandName(d.errand),
+                    static_cast<unsigned>(vanquyen::DISCIPLE_ERRAND_MINUTES - d.errandMinutes));
+    }
+    add(title, subtitle, RowKind::Open, slot);
+    rows_.back().target = BeastView::DiscipleOne;
+    rows_.back().icon = elementIcon(e, false);
+    const uint32_t next = vanquyen::discipleNextLinhKhi(d.realm);
+    rows_.back().barValue = static_cast<uint16_t>(std::min(d.linhKhi, next));
+    rows_.back().barTotal = static_cast<uint16_t>(next);
+  }
+  if (state_.candidate == 0 && vanquyen::discipleCount(state_) < vanquyen::discipleSlots(state_)) {
+    add(tr(STR_VQ_DT_WAITING), "", RowKind::Info, 0);
+  }
+  if (rows_.empty()) add(tr(STR_VQ_DISCIPLES_LOCKED), "", RowKind::Info, 0);
+}
+
+int VanQuyenActivity::drawDiscipleInfo(const int x, const int top, const int width) {
+  char line[320];
+  int y = top;
+  if (view_ == BeastView::DiscipleList) {
+    std::snprintf(line, sizeof(line), tr(STR_VQ_DT_ABOUT), static_cast<unsigned>(vanquyen::DISCIPLE_ERRAND_MINUTES));
+    y += drawLines(SMALL_FONT_ID, x, y, width, line, 4) + 4;
+    return y - top;
+  }
+  const uint8_t slot = viewArg_ % vanquyen::DISCIPLE_SLOTS;
+  if (!vanquyen::discipleActive(state_, slot)) return 0;
+  const vanquyen::Disciple& d = state_.disciples[slot];
+  const int small = renderer.getLineHeight(SMALL_FONT_ID);
+  // Its root and realm, then its linh khí toward the next realm (or xuất sư) in a card.
+  char first[96];
+  std::snprintf(first, sizeof(first), tr(STR_VQ_BC_MAP_SUB), vqtext::elementName(vanquyen::discipleElement(d)),
+                vqtext::realmName(d.realm));
+  const uint32_t next = vanquyen::discipleNextLinhKhi(d.realm);
+  char have[16];
+  char need[16];
+  formatNumber(std::min(d.linhKhi, next), have, sizeof(have));
+  formatNumber(next, need, sizeof(need));
+  std::snprintf(line, sizeof(line), tr(STR_VQ_DT_PROGRESS), have, need,
+                d.realm + 1 < vanquyen::DISCIPLE_GRADUATE_REALM ? vqtext::realmName(static_cast<uint8_t>(d.realm + 1))
+                                                                : tr(STR_VQ_DT_GRADUATE_AT));
+  const int cardH = 8 + 2 * small + 4 + 12 + 10;
+  drawCard(renderer, x, y, width, cardH);
+  int ly = y + 8;
+  renderer.drawText(SMALL_FONT_ID, x + 10, ly,
+                    renderer.truncatedText(SMALL_FONT_ID, first, width - 20, EpdFontFamily::BOLD).c_str(), true,
+                    EpdFontFamily::BOLD);
+  ly += small;
+  renderer.drawText(SMALL_FONT_ID, x + 10, ly, renderer.truncatedText(SMALL_FONT_ID, line, width - 20).c_str(), true);
+  ly += small;
+  drawBar(renderer, x + 10, ly + 4, width - 20, 12, std::min(d.linhKhi, next), next);
+  y += cardH + 8;
+  return y - top;
+}
+
+bool VanQuyenActivity::discipleMessage() {
+  const vanquyen::DiscipleNews n = state_.discipleNews;
+  if (n.returns == 0 && n.graduateName == 0) return false;
+  std::string text;
+  char line[256];
+  if (n.graduateName != 0) {
+    char name[48];
+    vanquyen::discipleName(static_cast<uint8_t>(n.graduateName - 1), name, sizeof(name));
+    if (n.graduateItem != 0) {
+      const auto item = static_cast<uint8_t>(n.graduateItem - 1);
+      char pb[48];
+      vqtext::phapBaoName(item, pb, sizeof(pb));
+      std::snprintf(line, sizeof(line), tr(STR_VQ_DT_GRAD), name, pb,
+                    vqtext::phapBaoGradeName(vanquyen::phapBaoGrade(item)),
+                    static_cast<unsigned>(vanquyen::DISCIPLE_GRADUATE_LINH_THACH));
+    } else {
+      std::snprintf(line, sizeof(line), tr(STR_VQ_DT_GRAD_NO_PB), name,
+                    static_cast<unsigned>(vanquyen::DISCIPLE_GRADUATE_LINH_THACH));
+    }
+    text = line;
+    messageTitle_ = tr(STR_VQ_DT_GRAD_TITLE);
+  } else {
+    // "3 lần lịch luyện: 6 thảo dược, 45 linh thạch, 2 vật phẩm tông môn."
+    std::string parts;
+    const auto part = [&](const StrId id, const unsigned value) {
+      if (value == 0) return;
+      char one[48];
+      std::snprintf(one, sizeof(one), I18N.get(id), value);
+      if (!parts.empty()) parts += ", ";
+      parts += one;
+    };
+    part(StrId::STR_VQ_DT_GIFT_HERBS, n.herbs);
+    part(StrId::STR_VQ_DT_GIFT_YEU_DAN, n.yeuDan);
+    part(StrId::STR_VQ_DT_GIFT_STONES, n.linhThach);
+    part(StrId::STR_VQ_DT_GIFT_ITEMS, n.items);
+    if (parts.empty()) parts = tr(STR_VQ_DT_GIFT_NONE);
+    std::snprintf(line, sizeof(line), tr(STR_VQ_DT_GIFTS), static_cast<unsigned>(n.returns), parts.c_str());
+    text = line;
+    messageTitle_ = tr(STR_VQ_DT_GIFTS_TITLE);
+  }
+  // Told once (the graduation first, the gifts on the next OK): the card on Hôm nay stops saying so.
+  vanquyen::deviceVanQuyenService().beastAction(vanquyen::BeastAction::ClearDiscipleNews,
+                                                n.graduateName != 0 ? 1 : 0, state_);
+  message_ = messageTitle_ + "! " + text;
+  stormMessage_ = false;
+  clearNewOnOk_ = false;
+  page_ = Page::Cave;
+  return true;
+}
+
+void VanQuyenActivity::nextOpeningMessage() {
+  if (discipleMessage()) {
+    hatchAfterMessage_ = true;
+    return;
+  }
+  hatchMessage();
 }
 
 #endif

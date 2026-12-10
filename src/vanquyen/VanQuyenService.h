@@ -54,7 +54,18 @@ enum class BeastAction : uint8_t {
   UprootField,   // arg: the plot
   HarvestField,  // arg: the plot
   BuyFormation,  // arg: the formation
+  AcceptDisciple,     // the one asking to join (arg unused)
+  DeclineDisciple,
+  SetErrand,          // arg: errandArg()
+  GuideDisciple,      // arg: the disciple's slot (one Tụ Khí Đan)
+  DismissDisciple,    // arg: the slot
+  ClearDiscipleNews,  // arg 0: the gifts were shown; 1: the graduation
 };
+
+// SetErrand's arg: the disciple's slot and its errand.
+constexpr uint8_t errandArg(const uint8_t slot, const Errand errand) {
+  return static_cast<uint8_t>(slot * 8 + static_cast<uint8_t>(errand));
+}
 
 // PlantField's arg: the plot and the element of the herb sown.
 constexpr uint8_t fieldArg(const uint8_t plot, const Element element) {

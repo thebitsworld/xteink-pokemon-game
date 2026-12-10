@@ -95,6 +95,8 @@ class VanQuyenActivity final : public Activity {
     FormationMain,  // Trận pháp (a tile on Động phủ): the three formations
     FormationOne,   // one formation: its levels, set up or upgrade
     Tower,          // Trấn Yêu Tháp (a row on Bí cảnh): the record, the next floor, the climb
+    DiscipleList,   // Đệ tử (a row on Tông môn): the disciples and the one asking to join
+    DiscipleOne,    // one disciple: its errand, chỉ điểm, trục xuất
   };
   enum class RowKind : uint8_t { Info, Incubator, Bag, Beast, EggGrade, Action, Open, Explore, Climb };
   struct Row {
@@ -218,6 +220,12 @@ class VanQuyenActivity final : public Activity {
   // "Yêu cốt Trung phẩm".
   std::string questItemName(uint8_t item) const;
   std::string questTitle(const vanquyen::Quest& quest) const;
+  // Đệ tử: their rows, the card over them, and the gifts / xuất sư told once (false when nothing waits).
+  void buildDiscipleRows();
+  int drawDiscipleInfo(int x, int y, int width);
+  bool discipleMessage();
+  // The messages that open with the game, after the cơ duyên: the disciples' news, then the hatching.
+  void nextOpeningMessage();
 
   vanquyen::State state_{};
   bool fresh_ = false;
