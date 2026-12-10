@@ -2,6 +2,15 @@
 
 ### Added
 
+- **Vạn Quyển: the linh điền (spirit field).** From Trúc Cơ the first row of Bảo khố opens the cave's
+  herb plots: one at Trúc Cơ, two at Nguyên Anh, three at Luyện Hư (all three after the first Phi Thăng).
+  A herb sown there grows with reading minutes (480; a book of its element or a season that feeds it,
+  ×1.5, both ×2) and gives 3 herbs, one more in its own season, sometimes with a linh mộc. In the season
+  that overcomes it, a third of the days bring bad weather (nắng hạn, gió heo may, hanh khô, sương giá,
+  nồm ẩm): 15 minutes of a book of its element that day keep it, else it wilts (half the harvest; 30
+  minutes of its element cure it; dies after 15 days wilted). Days the game does not see have no
+  weather. Huyền Quy keeps the first plot. The card on Today tells when the field needs care. Save
+  version 14; older saves load unchanged.
 - **Vạn Quyển: the tông môn.** From Trúc Cơ the new **Tông môn** page lets the cultivator join the Vạn Quyển Tông.
   Every Monday brings a board of three quests (read minutes of an element, win fights, make pills, open bí cảnh
   chests or beat a yêu vương, and one quest that asks for quest items); finished quests give cống hiến, which raises

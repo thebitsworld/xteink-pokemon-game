@@ -135,7 +135,7 @@ Trồng thảo dược trong động phủ, cây lớn theo số phút đọc. G
 - Dùng tiết khí tính theo lịch (chạy không cần mạng), không dùng dự báo thời tiết thật.
 - Con số (tốc độ lớn, sản lượng, tỉ lệ héo) chốt trong đề xuất chi tiết.
 
-- Trạng thái: Duyệt (2026-12-09), chi tiết ở trên. **Đề xuất chi tiết (2026-12-10, chờ duyệt):**
+- Trạng thái: Duyệt (2026-12-09), chi tiết ở trên. **Đã làm (2026-12-10)**, xem
   [vanquyen-linh-dien.md](vanquyen-linh-dien.md).
 
 ### 9. Trận pháp
@@ -168,6 +168,6 @@ Ví dụ "Thư Si" khi đọc xong 50 cuốn, "Ngự Thú Sư" khi có 30 linh t
 Đốn ngộ (rẻ, đúng tinh thần đọc sách), rồi Tông môn với nhiệm vụ tuần (vòng chơi dài, chỗ tiêu linh
 thạch), rồi Trấn Yêu Tháp (cho người đã Phi Thăng).
 
-Cập nhật 2026-12-10: đốn ngộ, tâm ma, tông môn và tiết khí đã làm. Còn lại (đều đã duyệt): linh điền
+Cập nhật 2026-12-10: đốn ngộ, tâm ma, tông môn, tiết khí và linh điền đã làm. Còn lại (đều đã duyệt): linh điền
 (ý 8, dùng hệ của mùa từ tiết khí; nên làm tiếp), trận pháp (ý 9, Hộ Sơn Trận che linh điền), Trấn Yêu
 Tháp (ý 6), đệ tử (ý 7). Mỗi ý cần đề xuất chi tiết được duyệt trước khi code.

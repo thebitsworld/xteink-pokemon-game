@@ -1,9 +1,10 @@
-# Vạn Quyển: linh điền (đề xuất, chờ duyệt)
+# Vạn Quyển: linh điền (đã làm)
 
 Đề xuất chi tiết cho ý 8 trong [vanquyen-ideas.md](vanquyen-ideas.md), ngày 2026-12-10. Phần đã
 chốt (2026-12-09): cây lớn theo phút đọc, mùa sinh/cùng hệ/khắc theo tiết khí, héo thì còn nửa thu
 hoạch, chỉ chết khi héo bị bỏ mặc qua cả tiết khí, phòng bằng Hộ Sơn Trận, Huyền Quy và đọc sách cùng
-hệ với cây. Phần dưới là luật, con số, màn hình và save để chủ sở hữu duyệt (câu hỏi ở mục 9).
+hệ với cây. Phần dưới là luật, con số, màn hình và save. **Chủ sở hữu duyệt cả 6 câu theo đề xuất
+(2026-12-10); đã làm cùng ngày**, khác đề xuất ở mục 10.
 
 ## 1. Tóm tắt
 
@@ -124,3 +125,26 @@ thì kéo dài 360 phút, không giảm lượng rơi khi đọc.
    mùa khắc đều xấu?
 5. **Chỗ đặt**: thẻ trong Bảo khố mở trang linh điền (đề xuất), hay một trang tab riêng?
 6. **Linh mộc khi thu hoạch** (liên kết tông môn): có (đề xuất) hay không?
+
+## 10. Đã làm (2026-12-10)
+
+- Thư viện: `lib/VanQuyen/VanQuyenField.h/.cpp` (`settleField`, `growField`, `plantField`,
+  `harvestField`, `uprootField`, `fieldBadDay`, `fieldSeasonFor`...), gọi từ `creditMinutes`; save
+  **v14** (3 ô × 9 byte + `fieldDay` + `fieldSeason` + 5 phút giữ cây theo hệ = 37 byte). Màn hình mở
+  trò chơi cũng chốt ngày mới (`VanQuyenService::refreshSect`). 13 test `VanQuyenField.*`.
+- Màn hình: dòng **Linh điền** đầu Bảo khố (tóm tắt, hoặc cảnh báo của ô cần chăm), trang các ô (thanh
+  lớn, trạng thái), trang một ô (gieo theo hệ với dòng mùa; thu hoạch; nhổ, bấm hai lần). Trang một
+  ô ghi trạng thái, mùa và Huyền Quy phía trên danh sách (xuống dòng được). Thẻ Hôm nay: "linh điền
+  cần chăm".
+- **Khác đề xuất:**
+  - **480 phút** thay 360. Đo `VanQuyenPace` (người chơi thu ngay khi chín, gieo hệ được mùa nuôi):
+    với 360 phút người đọc truyện dài một hệ (D) tới Phi Thăng 3,0 → 2,6 tháng (−13%); với 480 còn
+    2,8 tháng (−7%), 600 phút cũng 2,8, nên phần còn lại là nhiễu của một lần chạy. Người đọc 30, 60,
+    120 phút/ngày không đổi (5,4 / 2,8 / 1,5 tháng). `VQ_NO_FIELD=1` đo không có linh điền.
+  - Ngày xấu dùng bộ trộn của murmur3: bản đầu cho cả năm hệ cùng xấu một ngày; giờ mỗi hệ có ngày
+    xấu riêng (Kim và Hỏa cùng xấu ~1/9 số ngày, có test).
+  - Thanh lớn không hiện ở ô đang héo hoặc gặp ngày xấu, để dòng chữ đủ chỗ.
+- Flash X3: 96,0% → 96,2% (+9 KB). Ảnh: dùng hình thảo dược sẵn có; chưa có cảnh `linh-dien-nho1b`.
+- Simulator: `scripts/vanquyen_test_save.py` nay ghi save v14, `VQ_FIELD="<hệ>:<phút>:<héo mấy ngày
+  trước hoặc ->,..."` trồng sẵn các ô, `VQ_FIELD_SEASON` mùa của hôm nay.
+- Chưa thử trên máy thật.

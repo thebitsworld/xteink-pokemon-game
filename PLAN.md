@@ -14,7 +14,7 @@ Không có lỗi đang mở. (1 - tai nghe Bluetooth không có tiếng - đã s
 
 ## B. Phát hành
 
-2. **Bản phát hành tiếp theo, v2.8.0** (chỉ khi chủ bảo; tải lại `xteink-pokemon-vanquyen-art.zip`). Đã có trên main, chưa phát hành: Vạn Quyển tông môn (3 giai đoạn), Tàng Kinh Các, công pháp cần linh căn, tiết khí và lễ, bảng chuỗi 32-bit, sửa ảnh xám nhạt trên Plus. Đã phát hành: v2.7.0, 2026-12-09: Vạn Quyển đốn ngộ, đạo tâm, tâm ma, lò luyện đan, giao diện mới, tên tiếng Anh; v2.6.0, 2026-12-09: game Vạn Quyển, ảnh 16 mức xám trên Plus, sửa lẫn tiếng Anh, X4 Pro thoát ổ USB khi rút cáp; v2.5.6, 2026-12-09: 117 xóa trắng trước màn ngủ, 118 dòng học dung lượng pin; v2.5.5: 116 lịch sử pin + biểu đồ chu kỳ, sửa chữ "Không bao giờ"; v2.5.4: mốc tự tắt; đều chưa thử trên máy). Nhóm C vẫn chờ thử trên máy.
+2. **Bản phát hành tiếp theo, v2.8.0** (chỉ khi chủ bảo; tải lại `xteink-pokemon-vanquyen-art.zip`). Đã có trên main, chưa phát hành: Vạn Quyển linh điền, tông môn (3 giai đoạn), Tàng Kinh Các, công pháp cần linh căn, tiết khí và lễ, bảng chuỗi 32-bit, sửa ảnh xám nhạt trên Plus. Đã phát hành: v2.7.0, 2026-12-09: Vạn Quyển đốn ngộ, đạo tâm, tâm ma, lò luyện đan, giao diện mới, tên tiếng Anh; v2.6.0, 2026-12-09: game Vạn Quyển, ảnh 16 mức xám trên Plus, sửa lẫn tiếng Anh, X4 Pro thoát ổ USB khi rút cáp; v2.5.6, 2026-12-09: 117 xóa trắng trước màn ngủ, 118 dòng học dung lượng pin; v2.5.5: 116 lịch sử pin + biểu đồ chu kỳ, sửa chữ "Không bao giờ"; v2.5.4: mốc tự tắt; đều chưa thử trên máy). Nhóm C vẫn chờ thử trên máy.
 3. **Web flasher**: Plus có Update / Full / Restore / Backup (đã chạy Full và Update trên máy; Restore, Backup only
    chưa thử). Xteink chỉ có Cài đặt + Backup (chưa thử từ trình duyệt); [nhỏ] **thiếu Restore cho Xteink**.
 
@@ -262,8 +262,8 @@ chưa gửi ảnh cho AI.
 
 ## M. Vạn Quyển (chi tiết và thứ tự: [vanquyen-handover.md](docs/development/vanquyen-handover.md) "Start here")
 
-Tông môn, Tàng Kinh Các, linh căn cho công pháp, tiết khí và lễ: xong trên main (2026-12-10). Việc tiếp, chủ chọn:
-linh điền (đề xuất chờ duyệt: [vanquyen-linh-dien.md](docs/development/vanquyen-linh-dien.md), 6 câu hỏi ở mục 9), trận pháp, Trấn Yêu Tháp, đệ tử; ảnh cảnh tông môn, bí tịch, vật phẩm nhiệm vụ do
+Tông môn, Tàng Kinh Các, linh căn cho công pháp, tiết khí và lễ, linh điền
+([vanquyen-linh-dien.md](docs/development/vanquyen-linh-dien.md)): xong trên main (2026-12-10). Việc tiếp, chủ chọn: trận pháp (Hộ Sơn Trận che linh điền), Trấn Yêu Tháp, đệ tử; ảnh cảnh tông môn, bí tịch, vật phẩm nhiệm vụ do
 chủ vẽ ([vanquyen-art-todo.md](docs/development/vanquyen-art-todo.md) §4-7). Chưa thử trên X3/X4/X4 Classic.
 
 ## Đã có trong code (đối chiếu 2026-12-05, bỏ khỏi danh sách việc)

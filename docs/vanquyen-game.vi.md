@@ -176,6 +176,27 @@ Trang **Linh thú** là nơi ở của linh thú.
   bảo trong các ô (lên cảnh giới thì thêm ô): nó cho thêm linh khí khi đọc sách cùng hệ, và
   giúp đạo hữu mạnh hơn khi chiến đấu. Pháp bảo phổ có 30 món để sưu tầm.
 
+## Linh điền
+
+Từ **Trúc Cơ**, dòng đầu của Bảo khố là **linh điền**: ruộng trồng thảo dược trong động phủ. Có
+một ô ở Trúc Cơ, ô thứ hai ở Nguyên Anh, ô thứ ba ở Luyện Hư (sau lần Phi Thăng đầu tiên thì cả
+ba ô mở luôn, cây đang trồng ở lại qua chuyển thế).
+
+- **Gieo** một thảo dược vào ô trống (mất một cây thảo dược của hệ đó).
+- Cây **lớn theo phút đọc**, sách nào cũng được: cần 480 phút. Đọc sách **cùng hệ với cây**, hoặc
+  đang ở **mùa nuôi cây** (mùa có hệ sinh ra hệ của cây), thì lớn nhanh gấp rưỡi; cả hai cùng
+  lúc thì gấp đôi.
+- Cây **chín** thì **thu hoạch** được 3 thảo dược, thêm 1 nếu thu đúng mùa cùng hệ với cây. Thu
+  hoạch đôi khi được thêm linh mộc cho nhiệm vụ tông môn.
+- Trong **mùa khắc** cây, khoảng một ngày trong ba có **thời tiết xấu**: nắng hạn (cây Kim), gió
+  heo may (Mộc), hanh khô (Thủy), sương giá (Hỏa), nồm ẩm (Thổ). Trang linh điền báo từ sáng.
+  Hôm đó đọc **15 phút sách cùng hệ với cây** thì giữ được cây; không thì cây **héo**.
+- Cây héo vẫn lớn nhưng chỉ thu được một nửa. Đọc thêm **30 phút** sách cùng hệ với cây thì cây
+  tươi lại. Cây héo bị bỏ mặc **15 ngày** thì chết.
+- Ngày không đọc sách và không mở trò chơi thì không có thời tiết: đi vắng không làm cây héo.
+- **Huyền Quy** trong ô khế ước giữ ô thứ nhất khỏi thời tiết.
+- Muốn trồng hệ khác thì **nhổ cây** (mất cây, không hoàn hạt).
+
 ## Phường thị
 
 Dòng cuối của Bảo khố là **Phường thị**. Dùng **linh thạch** thắng trận để mua yêu đan,
@@ -259,7 +280,8 @@ Tiên) hiện trên Động phủ.
 
 Thẻ **Hôm nay** có một thẻ Vạn Quyển: hộ pháp, cảnh giới và tiểu cảnh với thanh tiến độ, và
 một dòng ngắn báo những gì đang chờ, như có cơ duyên, yêu thú chờ, thú vừa nở, trứng mới,
-pháp bảo mới, ô ấp trống hay tông môn có tin mới. Chọn hoặc chạm vào thẻ để mở trò chơi. Trò chơi không bao giờ
+pháp bảo mới, ô ấp trống, tông môn có tin mới hay linh điền cần chăm (cây chín, cây héo,
+hay hôm nay thời tiết xấu). Chọn hoặc chạm vào thẻ để mở trò chơi. Trò chơi không bao giờ
 làm phiền lúc đang đọc sách.
 
 Có thể tắt thẻ này bằng **Vạn Quyển trên Hôm nay** trong **Cài đặt > Ứng dụng & tính năng**.

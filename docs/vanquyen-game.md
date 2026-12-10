@@ -192,6 +192,29 @@ The **Treasury** (*Bảo khố*) holds what you gather and make.
   rises): it gives extra qi when you read a book of its element, and makes you stronger in
   battle. The collection has 30 treasures to find.
 
+## The spirit field
+
+From **Foundation Building** the first row of the Treasury is the **spirit field** (*linh
+điền*): herb plots in your cave. One plot opens at Foundation Building, the second at Nascent
+Soul, the third at Void Refining (after your first Ascension all three stay open, and plants
+stay through reincarnation).
+
+- **Sow** a herb in an empty plot (it takes one herb of that element).
+- A plant **grows as you read**, any book: it needs 480 minutes. A book **of the plant's
+  element**, or a **season that feeds it** (the season's element feeds the plant's), makes it
+  grow half again as fast; both together, twice as fast.
+- A **ripe** plant **harvests** into 3 herbs, one more in the plant's own season. A harvest
+  sometimes finds a spirit wood for the sect's quests.
+- In the **season that overcomes** a plant, about one day in three brings **bad weather**:
+  drought (Metal plants), autumn gale (Wood), dry spell (Water), frost (Fire), damp (Earth).
+  The spirit field tells it in the morning. Read **15 minutes of a book of the plant's
+  element** that day to keep it; otherwise it **wilts**.
+- A wilted plant still grows but harvests only half. **30 minutes** more of its element cure
+  it. A wilted plant left for **15 days** dies.
+- A day you neither read nor open the game has no weather: being away never wilts a plant.
+- A **Dark Turtle** in a contract slot keeps the first plot from the weather.
+- To grow another element, **uproot** the plant (it and its seed are lost).
+
 ## The Market
 
 The last row of the Treasury is the **Market** (*Phường thị*). Spend the **spirit stones**
@@ -281,7 +304,8 @@ True Immortal, Mystic Immortal, Golden Immortal) shown on the Cave.
 
 The **Today** tab has a Vạn Quyển card: your guardian beast, your realm and stage with a
 progress bar, and a short line of what waits for you, such as a fortune, beasts waiting to
-fight, newly hatched beasts, new eggs, new treasures, a free incubator or sect news. Select or tap the
+fight, newly hatched beasts, new eggs, new treasures, a free incubator, sect news or a spirit field that needs you (a ripe or
+wilted plant, or bad weather today). Select or tap the
 card to open the game. The game never interrupts your reading.
 
 The card can be turned off with **Vạn Quyển on Today** in **Settings > Apps & features**.
@@ -405,6 +429,7 @@ High grade (Thượng phẩm), Supreme grade (Cực phẩm).
 | Beasts | Linh thú |
 | Treasury | Bảo khố |
 | Realms | Bí cảnh |
+| Spirit field (in the Treasury) | Linh điền |
 
 **Common terms**:
 

@@ -19,22 +19,22 @@ tiết khí and lễ, 32-bit string tables, and the Metalio gray-image fix. Noth
 | Tàng Kinh Các: 15 bí tịch (tầng 1 a move in Quyền cước's place, tầng 2-3 passives) | same, §10 | v13 |
 | Công pháp need their linh căn: tầng 4-6 at 1,500, tầng 7-9 at 6,000 (the owner lowered the proposal's 2,000/8,000) | same, §11 | none |
 | Sect scenes: `tong-mon-nho1b`, `tang-kinh-cac-nho1b`, `tang-kinh-cac-icon`, `bi-tich-<element>-icon` | [vanquyen-art-todo.md](vanquyen-art-todo.md) §4-7 | none |
+| Linh điền: three herb plots in Bảo khố, growing with reading, seasons and bad weather (wilt, cure, die) | [vanquyen-linh-dien.md](vanquyen-linh-dien.md) | v14 |
 | Tiết khí and lễ: seasons by element, +20% for a book of the season, 30% season yêu thú, big cơ duyên on giao tiết, seven lễ | [vanquyen-tiet-khi.md](vanquyen-tiet-khi.md) | none (`State::today` is not saved) |
 | 32-bit offsets in the built-in string tables (Vietnamese had passed 64 KB); equal and tail strings share bytes | CHANGELOG "Translations: no 64 KB cap" | none |
 
-**Numbers now.** 106 game tests pass, 43 Desk tests (`DeskLibTest`, the solar terms included).
-Flash (2026-12-10): pokemon-x3 96.0% (6,292,676 B), pokemon-x4-pro 94.1% (6,166,528 B),
+**Numbers now.** 119 game tests pass (2026-12-10, linh điền included), 43 Desk tests (`DeskLibTest`, the solar terms included).
+Flash (2026-12-10): pokemon-x3 96.2% (6,301,636 B, with the linh điền), pokemon-x4-pro 94.1% (6,166,528 B),
 pokemon-x4-classic 88.5% (5,800,405 B). The X3 has about 260 KB left. The real `pokemon-metalio-plus`
 firmware does not build in this WSL (its PlatformIO is older than the 6.2.0 CLAUDE.md asks for); its
 simulator does.
 
 **What to do next.** Ask the owner; the open choices, as offered on 2026-12-10:
 
-1. **Linh điền** (idea 8 in [vanquyen-ideas.md](vanquyen-ideas.md)): approved with rules (weather
-   from the season wilts a plant, Hộ Sơn Trận / Huyền Quy / reading the plant's element protect it).
-   The season it needs now exists (`State::today.season`). Detailed proposal written 2026-12-10:
-   [vanquyen-linh-dien.md](vanquyen-linh-dien.md), waiting for the owner's answers (its section 9).
-2. **Trận pháp** (idea 9): Hộ Sơn Trận covers the linh điền, so with or right after 1.
+1. **Linh điền** (idea 8): **done 2026-12-10** ([vanquyen-linh-dien.md](vanquyen-linh-dien.md),
+   save v14). `plotGuarded()` in `lib/VanQuyen/VanQuyenField.cpp` is where Hộ Sơn Trận goes.
+2. **Trận pháp** (idea 9): Hộ Sơn Trận covers the linh điền; the natural next feature. Write its
+   proposal first.
 3. **Trấn Yêu Tháp** (idea 6) and **Đệ tử** (idea 7): approved, no proposal yet.
 4. **Release v2.8.0** when the owner says so (docs/release-checklist.md; re-upload the art zip).
 5. Small (host tests done 2026-12-10): look at the "Chiêu khóa" line on Động phủ
