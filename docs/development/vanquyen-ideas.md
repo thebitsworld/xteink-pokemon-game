@@ -108,7 +108,8 @@ truyền, trưởng lão. Tạo mục tiêu mỗi tuần.
 Tháp nhiều tầng, mỗi tầng khó hơn, lưu kỷ lục tầng cao nhất. Nội dung cuối game sau Phi Thăng, dùng
 lại hệ thống chiến đấu đã có.
 
-- Trạng thái: Duyệt (2026-12-09)
+- Trạng thái: Duyệt (2026-12-09). Đề xuất chi tiết (2026-12-10, chờ duyệt):
+  [vanquyen-tran-yeu-thap.md](vanquyen-tran-yeu-thap.md).
 
 ### 7. Đệ tử
 
