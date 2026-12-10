@@ -1257,7 +1257,7 @@ void VanQuyenActivity::drawHints() {
                              : caveFocus_ >= 0 && caveTilesShown() ? tr(STR_OPEN)
                              : canBreak        ? tr(STR_VQ_BREAKTHROUGH)
                              : canFight        ? tr(STR_VQ_FIGHT_SHORT)
-                             : canRebirth      ? tr(STR_VQ_REBIRTH)
+                             : canRebirth      ? tr(STR_VQ_REBIRTH_SHORT)
                                                : "";
   // Left/Right step through the pages; the labels name the pages they go to.
   Page pages[PAGE_MAX];
@@ -3737,7 +3737,9 @@ void VanQuyenActivity::renderBattle() {
 
   // The enemy: grade and element, HP, its art when on the SD card.
   if (battle_.kind == vanquyen::BattleKind::Tribulation) {
-    std::snprintf(line, sizeof(line), tr(STR_VQ_TRIAL_INTO), vqtext::realmName(state_.realm + 1));
+    // Once won, the realm has already moved up: name the one this kiếp led into.
+    const auto into = static_cast<uint8_t>(brokeThrough_ ? state_.realm : state_.realm + 1);
+    std::snprintf(line, sizeof(line), tr(STR_VQ_TRIAL_INTO), vqtext::realmName(into));
   } else if (battle_.kind == vanquyen::BattleKind::TamMa) {
     std::snprintf(line, sizeof(line), tr(STR_VQ_TAM_MA_LINE), static_cast<unsigned>(state_.daoTam));
   } else if (battle_.kind == vanquyen::BattleKind::YeuVuong) {

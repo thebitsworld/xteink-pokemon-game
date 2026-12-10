@@ -19,6 +19,7 @@ Yêu Tháp floor cleared (default 0). It is a v17 save: VQ_DISCIPLES=<d>,<d>,<d>
 0-4> someone asking to join (default none); VQ_GRADUATED=<n> disciples graduated; VQ_DT_NEWS=1 gifts and a
 graduation waiting to be told.
 
+VQ_EQUIP=<item>,<item>,<item> the pháp bảo worn (item = (element * 6 + kind) * 4 + grade).
 VQ_BOOKS=<n> sets the quyển read (default 3); VQ_NO_ENCOUNTERS=1 leaves no yêu thú waiting (with VQ_BEASTS=1).
 
 Usage: VQ_LK=<linh khí> VQ_REALM=<0-9> VQ_TRIAL=<trial days> [VQ_BEASTS=1] vanquyen_test_save.py <out> <today-local-day>
@@ -77,7 +78,11 @@ if os.environ.get('VQ_BEASTS') == '1':
     payload += struct.pack("<120B", *phap_bao)
     equipped = (2 * 6 + 5) * 4 + 1  # Huyền Thủy Châu, Trung phẩm
     seen = (1 << 18) | (1 << 17) | (1 << 2)
-    payload += struct.pack("<3BIBB", equipped + 1, 0, 0, seen, 1, (3 * 6 + 0) * 4 + 1)
+    slots = [equipped + 1, 0, 0]
+    if os.environ.get("VQ_EQUIP"):  # item ids (element * 6 + kind) * 4 + grade, comma-separated
+        slots = [int(v) + 1 for v in os.environ["VQ_EQUIP"].split(",")][:3]
+        slots += [0] * (3 - len(slots))
+    payload += struct.pack("<3BIBB", *slots, seen, 1, (3 * 6 + 0) * 4 + 1)
     payload += struct.pack("<8B", 0, 0, 0, 0, 0, 0, 0, 0)  # công pháp: none forged yet
     # v8: the cultivator's wound, each beast's, the yêu thú waiting (species + 1, grade),
     # encounter roll minutes, linh thạch, battles won.
