@@ -261,14 +261,8 @@ chưa gửi ảnh cho AI.
 
 ## M. Vạn Quyển (chi tiết và thứ tự: [vanquyen-handover.md](docs/development/vanquyen-handover.md) "Start here")
 
-Mọi ý đã duyệt đều đã làm (xem "Đã xong", 2026-12-10); ý mới cần đề xuất trước khi làm. Chưa thử trên máy thật nào
+Mọi ý đã duyệt đều đã làm (xem "Đã xong", 2026-12-10); ý mới cần đề xuất trước khi làm. Không còn việc mở. Chưa thử trên máy thật nào
 từ tông môn trở đi; chưa thử trên X3/X4/X4 Classic. Gói ảnh trên thẻ cần tạo lại cùng v2.8.0 (mục 2).
-
-132. [nhỏ] **Màn Vạn Quyển chưa xem lại**: màn ngang (mọi trang), màn đột phá và chuyển thế, dòng "Chiêu khóa" trên
-     Động phủ, thẻ lễ trên Tu luyện (cần phiên đọc gần đây và ngày giả), trang tông môn khi xoay ngang
-     ([vanquyen-ui-review.md](docs/development/vanquyen-ui-review.md) chỉ xem màn dọc).
-133. [nhỏ] **Yêu vương 256 px cho trận đánh trên Plus**: script ảnh chưa ghi bản lớn của yêu vương (trận yêu vương và
-     trấn thủ của tháp vẫn 128 px trên Plus); không cần gen ảnh, ảnh gốc đã có.
 
 ## N. Ý tưởng từ TSM Reader (xem 2026-12-10, chờ chủ dự án chọn)
 
@@ -310,13 +304,6 @@ cục với 40+ khối.
      `get_metrics().safe_*`. Chưa xem tới: bảng nhanh / đèn (không vuốt được qua serial), cuối danh sách Settings dài
      trên máy cảm ứng, Mạng Wi-Fi và Kiểm tra cập nhật trong simulator (treo ở WifiSelection), trận Pokémon hoang dã /
      bắt / tiến hóa, màn chờ Book card, cài đặt đọc to.
-135. [nhỏ] **Simulator chụp đúng cỡ màn**: đưa vào fork thebitsworld/crossink-simulator biến `CROSSINK_SIM_FULL_SIZE`
-     (bỏ co cửa sổ khi chụp; Plus 684x1216, X4 Pro 480x800). Hiện chỉ là bản sửa tạm trong `.pio/libdeps` ở WSL
-     `~/xpg-main`, mất khi pio tải lại thư viện.
-136. [nhỏ] **Lộ trình smoke cho Vạn Quyển**: `run_simulator_smoke_test.py` chưa có lộ trình nào đi qua Vạn Quyển (các
-     kịch bản chụp trong scratchpad của phiên 2026-12-10 không lưu trong repo); `scripts/vanquyen_shots.sh` + một
-     kịch bản mặc định đủ để bắt lỗi vẽ.
-
 ## Đã có trong code (đối chiếu 2026-12-05, bỏ khỏi danh sách việc)
 
 - 13. Cấp nguồn màn hình an toàn: chờ sau WAKEUP, chờ PWR_GOOD 200 ms, thử lại 3 lần có tắt nguồn
@@ -379,6 +366,13 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
   (feat/pokemon-lazy-ram bec14e9a3, feat/reader-speed-1 59bf66ab8, fix/x3-ota 8a7f6e9ee - khôi phục được bằng SHA).
 
 ## Đã xong
+
+- **2026-12-10 (main, chưa phát hành)**: 132 xem lại màn Vạn Quyển ở màn ngang (X3, X4 Pro, Plus), ngày lễ, dòng Chiêu
+  khóa, chuyển thế, thiên kiếp; sửa chữ bị cắt ở màn ngang và trang Tu luyện chật
+  ([vanquyen-ui-review.md](docs/development/vanquyen-ui-review.md) phần H); còn lại nhãn phím "Chuyển t..." trên X3
+  (nhỏ). 133 yêu vương 256 px trong trận trên Plus (cần gói ảnh mới). 135 simulator chụp đúng cỡ màn và chụp đủ màn
+  ngang (fork thebitsworld/crossink-simulator ea3eac2, 97d9114; pin trong platformio.ini). 136
+  `scripts/vanquyen_smoke.py`: các trang, một trận, bản đồ trên X3, X4 Pro, Plus.
 
 - **2026-12-10 (main, chưa phát hành, chưa thử trên máy thật)**: Vạn Quyển tông môn (3 giai đoạn), Tàng Kinh Các, linh
   căn cho công pháp, tiết khí và lễ, linh điền, trận pháp (save v15), Trấn Yêu Tháp (save v16, +1,1% mỗi tầng), đệ tử

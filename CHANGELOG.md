@@ -9,8 +9,9 @@
   (the cultivator and the beast) and, on the Plus, the enemy at 256 px and the turn before in the log. The bí cảnh
   map draws its tiles as pictures (chest, spring, claws, herbs, the beast king's head, the cultivator). Touch
   readers: lists start under the page's head, a long button name drops to a smaller face, the page tabs wrap onto
-  two lines, and on Linh thú the guardian's card opens the guardian. The Plus shows its scenes at 256 px. Needs the
-  new art pack for the pictures.
+  two lines, and on Linh thú the guardian's card opens the guardian. The Plus shows its scenes at 256 px. The Plus fights a beast king
+  at 256 px. In landscape, Động phủ's tiles and the công pháp card no longer cut their words, and Tu luyện fits on a
+  lễ day on the X3. Needs the new art pack for the pictures.
 
 - **Vạn Quyển: đệ tử (disciples).** A sect member takes one disciple at Nguyên Anh, two at Luyện Hư, three at Đại
   Thừa (a row on the Tông môn page). On a reading day, when there is room, someone asks to join (accept or decline;

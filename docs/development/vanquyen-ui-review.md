@@ -168,3 +168,21 @@ Plus, đúng cỡ màn). Chỗ làm khác đề xuất hoặc đề xuất chưa
 - Gói ảnh: 123 icon và cảnh cho X3/X4 Pro, 134 cho Plus (thêm 4 icon bản đồ, bản 32 px của thảo dược và đầu
   yêu vương, `tusi-ra-chieu`, cảnh 256 px). Máy chỉ thấy khi gói ảnh trên thẻ được tạo lại (cùng v2.8.0).
 - Flash: X3 96,7%, Plus 94,2%. Host test 2959 qua.
+
+## H. Xem lại thêm (2026-12-10, PLAN 132)
+
+Các màn chưa xem ở lần rà soát đầu, trên ba simulator. Simulator trước đó chụp sai hai chỗ (ảnh thu nhỏ trên Plus, ảnh
+ngang bị cắt ở bề ngang màn dọc trên mọi máy); đã sửa trong fork (PLAN 135) nên ảnh ngang mới xem được.
+
+- **Màn ngang** (X3, X4 Pro, Plus): ba ô Động phủ trong cột phải bị cắt chữ ("Linh...", "Luyệ...") - tên xuống chữ nhỏ,
+  dòng phụ giữ từ cuối ("85%"); thẻ Công pháp bị cắt - xuống chữ nhỏ; dòng thời gian tu luyện ghép dòng kiếp thành
+  hai dòng đè thanh tab (X4 Pro) - chỉ ghép khi vừa một dòng; thẻ Công pháp thò xuống thanh tab (X4 Pro) - linh căn
+  tự thu gọn ở cả màn ngang; số trang "1/6" bị vạch kẻ của hàng cuối cắt (X3) - danh sách dài chừa một dòng cho số.
+- **Ngày lễ** (thẻ thứ năm, thử bằng móc tạm giả ngày Trung thu): trên X3 linh căn bị đẩy xuống dưới phím và dòng
+  Công pháp đè hàng Hỏa - linh căn xuống chữ nhỏ khi chật, công pháp thành một dòng hoặc nhường chỗ. Plus vừa.
+- **Dòng Chiêu khóa** (móc tạm giả sách vừa đọc ở tầng 4, linh căn thấp): hiện đúng trên Động phủ và thẻ Công pháp.
+- **Chuyển thế**: câu hỏi xác nhận, màn bão sét "Chân Tiên", Động phủ kiếp mới - đúng. Còn nhãn phím "Chuyển t..."
+  trên X3 (để lại, nhỏ).
+- **Thiên kiếp**: trận lôi kiếp (ảnh, nhật ký 4 dòng) đúng; lần chạy thua trận nên màn đột phá thành công chưa chụp
+  (cùng ảnh bão với chuyển thế).
+- Móc tạm (`CROSSINK_VQ_REVIEW`) đã gỡ, không commit.

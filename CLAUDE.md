@@ -775,9 +775,14 @@ pio run -e pokemon-simulator-X3  # or pokemon-x4-pro-simulator
 cd test && cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j8 && cd build && ctest -j8
 python3 scripts/run_simulator_smoke_test.py --no-build --env pokemon-simulator-X3 [--pokemon|--lua-apps|--home-navigation]
 python3 scripts/run_simulator_smoke_test.py --no-build --env pokemon-x4-pro-simulator [--pokemon|--lua-apps]
+~/.venv-tests/bin/python scripts/vanquyen_smoke.py --env <X3|x4-pro|metalio-plus simulator env>  # Vạn Quyển pages, a fight, a map
 ```
 
 - A firmware `pio run` may delete the simulator build dirs: rebuild a simulator before running it.
+- Simulator screenshots (since the fork's 97d9114, 2026-12-10) are at the panel's size with `SDL_VIDEODRIVER=offscreen`
+  and whole in landscape; before, the Plus came out at 403x720 and every landscape shot was cut at the portrait width.
+  `scripts/vanquyen_test_save.py` (VQ_* variables, now also VQ_BOOKS, VQ_NO_ENCOUNTERS) + `scripts/vanquyen_shots.sh`
+  take Vạn Quyển screenshots; settings `"vanQuyenOrientation":2` turn the game to landscape.
 - Lua app logic tests: `test/lua_apps/<app>_test.lua`, listed in `test/lua_apps/CMakeLists.txt`; run one
   with `test/build/lua_apps/LuaAppLogicTest apps test/lua_apps/<app>_test.lua`. Balance-sensitive games
   (Cult Ledger, Toy Front, Tide & Paper) keep their simulated-player win rates as assertions.
