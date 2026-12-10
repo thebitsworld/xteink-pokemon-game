@@ -63,3 +63,6 @@ lib/ScalableFont/*.generated.h
 # Web flasher firmware copied in by .github/workflows/pages.yml
 site/firmware/
 site/fonts/
+
+# scripts/vanquyen_smoke.py output
+vanquyen-smoke/
