@@ -270,7 +270,8 @@ khi gói ảnh trên thẻ được tạo lại (cùng v2.8.0). Việc tiếp: c
 131. [nhỏ/vừa] **Làm đẹp màn hình Vạn Quyển** (rà soát 2026-12-10, chờ chủ chọn mục):
      [vanquyen-ui-review.md](docs/development/vanquyen-ui-review.md). 1-5 chữ bị cắt (dòng kiếp trên Động phủ, linh
      căn trên Tu luyện, thẻ Hôm nay ở Phi Thăng, nhãn "Nghênh c...", tên hàng Phường thị); 6-11 màn con trống, ảnh
-     phía ta trong trận, bản đồ bí cảnh bằng icon; ảnh cần gen: C1 bốn icon bản đồ (prompt sẵn).
+     phía ta trong trận, bản đồ bí cảnh bằng icon; ảnh cần gen: C1 bốn icon bản đồ (prompt sẵn). Plus (12-18):
+     danh sách dồn đáy để trống giữa màn, trận đánh trống nửa màn, ảnh cảnh 128 px nhỏ, thanh tab chật.
 
 ## N. Ý tưởng từ TSM Reader (xem 2026-12-10, chờ chủ dự án chọn)
 

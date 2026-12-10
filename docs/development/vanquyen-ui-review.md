@@ -1,9 +1,10 @@
 # Vạn Quyển: rà soát màn hình (2026-12-10)
 
-Rà soát mọi màn hình Vạn Quyển trên simulator X3 (528x792, phím), với một save có đủ tính năng: Phi
-Thăng kiếp 2, tháp 29, tông môn Chân truyền, linh điền, trận pháp, hai đệ tử, linh thú, pháp bảo, yêu thú
-đang chờ. Gói ảnh là bản mới nhất (104/104 icon và cảnh). Chưa xem: Plus (màn lớn), màn ngang, màn đột
-phá và chuyển thế (lần chụp này yêu thú đang chờ luôn mở trước).
+Rà soát mọi màn hình Vạn Quyển trên simulator X3 (528x792, phím) và simulator Metalio Plus (684x1216,
+cảm ứng, chụp đúng cỡ màn), với một save có đủ tính năng: Phi Thăng kiếp 2, tháp 29, tông môn Chân
+truyền, linh điền, trận pháp, hai đệ tử, linh thú, pháp bảo, yêu thú đang chờ. Gói ảnh là bản mới nhất
+(104/104 icon và cảnh). Mục A-D là X3 (phần lớn cũng đúng trên Plus), mục E là riêng Plus. Chưa xem: màn
+ngang, màn đột phá và chuyển thế (lần chụp này yêu thú đang chờ luôn mở trước).
 
 Nhìn chung các trang chính đã gọn: thẻ bo góc, icon cho từng dòng, ảnh cảnh trên các trang con. Chỗ
 yếu là vài dòng chữ bị cắt, vài màn con gần như trống, trận đánh chỉ có ảnh phía địch, và bản đồ bí cảnh
@@ -94,5 +95,35 @@ sẽ đẩy danh sách xuống dưới màn X3.
 ## D. Gợi ý thứ tự
 
 1-5 trước (nhỏ, sửa chữ bị cắt), rồi 7 và 8 (thấy rõ nhất trong lúc chơi; 8 cần ảnh C1), rồi 6; 9-11 tùy
-chủ. Mục 2 và 3 cần chủ chọn cách (cuộn hay thu thẻ; thanh tháp hay kiếp). Sau khi làm thì chụp lại trên
-X3 và Plus, cả màn ngang.
+chủ. Mục 2 và 3 cần chủ chọn cách (cuộn hay thu thẻ; thanh tháp hay kiếp). Trên Plus làm 12 và 13 cùng
+lúc với 6-8 (cùng chỗ code). Sau khi làm thì chụp lại trên X3 và Plus, cả màn ngang.
+
+## E. Riêng Plus (684x1216, cảm ứng)
+
+Trên Plus chữ to, rõ; trang Tu luyện vừa một màn (mục 2 chỉ là chuyện của X3). Cùng bị như X3: dòng kiếp
+trên Động phủ ("2 đệ t"), thẻ Hôm nay "0%" và dòng việc chờ bị cắt, màn "Trứng nở" trống nửa dưới, hộ pháp
+hiện hai lần, ô pháp bảo trống không icon. Thêm:
+
+12. **Danh sách dồn xuống đáy, giữa màn trống.** Commit 8ee99c747 cố ý đặt danh sách ngắn sát thanh tab
+    cho ngón cái dễ chạm. Trên màn 1216 px điều đó để lại khoảng trắng lớn giữa phần đầu và danh sách:
+    Bí cảnh ~280 px, Tông môn ~130 px, Đệ tử ~500 px, Linh điền ~480 px, Trấn Yêu Tháp ~520 px, màn một món
+    (Tụ Khí Đan) ~950 px với một dòng "Dùng" ở tận đáy. Nhìn như màn hỏng. Hai cách:
+    - (a) **Đề xuất:** danh sách nằm ngay dưới phần đầu như trên X3. Màn Plus cao 15 cm, nhưng nút ở giữa
+      màn vẫn trong tầm ngón cái khi cầm máy.
+    - (b) Giữ danh sách ở đáy, lấp khoảng giữa bằng ảnh cảnh to hơn (mục 14) và thẻ thông tin (mục 6).
+13. **Trận đánh trống nửa màn.** Thẻ địch, nhật ký và thanh máu chiếm 500 px trên cùng; các chiêu ở đáy;
+    ở giữa ~500 px trắng. Ảnh yêu thú chỉ 128 px. Đề xuất: ảnh yêu thú 256 px (gói ảnh đã có bản 256 px
+    `-1b` của mọi linh thú và yêu thú), bên dưới là hộ pháp 128 px và đạo hữu 128 px (mục 7) đối diện nhau,
+    nhật ký 4 dòng thay vì 2.
+14. **Ảnh cảnh 128 px nhỏ trên Plus** (tông môn, đệ tử, tháp, linh điền, lò đan, Phường thị, trận pháp):
+    trên màn 684 px nhìn như icon. Đề xuất: bản 256 px cho Plus. Script ảnh ghi thêm một cỡ (`-nho1b-684`
+    hiện là 128 px), code Plus chọn bản lớn; không cần gen ảnh mới, ảnh gốc đã 1024 px.
+15. **Bản đồ bí cảnh trên Plus**: ô 95 px nên ký hiệu đơn (✕, Y, hộp) càng lộ. Icon 48 px của mục 8 / C1
+    vừa đẹp ở đây.
+16. **Thanh tab dưới chật**: sáu chữ chạm vạch ngăn, "Tông môn" chạm mép phải. Đề xuất: chữ nhỏ hơn một cỡ
+    hoặc thêm khoảng đệm, hoặc icon trên chữ như thanh tab chính của máy.
+17. **Chữ bị cắt riêng trên Plus**: dòng đệ tử "Hệ Hỏa · Hái thuốc · về sau 40 ..." (thanh tiến độ chiếm
+    chỗ), dòng "Còn chỗ: ngày đọc kế tiếp có người x..." (in đậm cỡ lớn). Đề xuất: dòng chữ không có thanh
+    thì không cắt mà xuống dòng; thanh tiến độ ngắn hơn trên dòng phụ.
+18. **Thẻ Công pháp trên Tu luyện**: "Công pháp · Đại thành (tầng 9) ········ 0" đọc như tầng 9 bằng 0. Số
+    0 là số công pháp đã đại thành. Đề xuất: "0 công pháp đại thành" thành một câu (cả X3).
