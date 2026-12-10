@@ -1,4 +1,4 @@
-# Vạn Quyển: rà soát màn hình (2026-12-10)
+# Vạn Quyển: rà soát màn hình (2026-12-10, đã làm)
 
 Rà soát mọi màn hình Vạn Quyển trên simulator X3 (528x792, phím) và simulator Metalio Plus (684x1216,
 cảm ứng, chụp đúng cỡ màn), với một save có đủ tính năng: Phi Thăng kiếp 2, tháp 29, tông môn Chân
@@ -138,3 +138,33 @@ giữa màn (~230 px, mục 13), thanh tab dưới chật (mục 16). Thêm:
 19. **Tên chiêu bị cắt trong trận** ("Thanh Mộc Q..."): trên máy cảm ứng chiêu là hai nút cạnh nhau, mỗi
     nút ~210 px. Đề xuất: tên chiêu cỡ chữ nhỏ hơn một bậc khi không vừa, hoặc xuống hai dòng; khi chỉ có
     hai chiêu thì giữ hai cột, ba chiêu trở lên thì mỗi chiêu một hàng.
+
+## G. Đã làm (2026-12-10)
+
+Chủ sở hữu duyệt hết theo phương án đề xuất và gửi ảnh C1 (2026-12-10). Code: commit c8cd744d4; ảnh: inkdex
+`vatpham-ban-do` (a5b2294, tách với `grow` 7 vì ba vết vuốt rời nhau). Đã chụp lại trên ba simulator (X3, X4 Pro,
+Plus, đúng cỡ màn). Chỗ làm khác đề xuất hoặc đề xuất chưa nói:
+
+- **2.** Thời gian tu luyện thành một dòng chữ; dòng kiếp chỉ ghép vào khi vừa một hàng (Động phủ có đủ). Linh căn
+  tự thu nhỏ hàng khi thiếu chỗ; nếu thẻ Công pháp vẫn không vừa thì thành một dòng chữ.
+- **3.** "Tháp 29" (bản "Tháp tầng 29" bị cắt trong nửa thẻ); chưa có kỷ lục thì danh hiệu kiếp. Dòng việc chờ ghi
+  những việc vừa ba dòng rồi "+N việc".
+- **6.** Thẻ đầu trang cho viên đan, pháp bảo (trong túi và đang đeo), trứng trong túi, ô ấp; dòng "Dùng" không
+  nhắc lại tác dụng; dòng tên + chỉ số pháp bảo cũ bỏ (thẻ đã có).
+- **7, 13.** Thêm theo chỗ trống của từng máy, theo thứ tự: ảnh đạo hữu (`tusi-ra-chieu`, đã có trong inkdex) và
+  hộ pháp, nhật ký 4 dòng (lượt trước thường, lượt này đậm), ảnh địch 256 px (Plus; lôi kiếp, tâm ma bản
+  `-lon1b`; yêu vương chưa có bản lớn nên giữ 128 px). X3: chỉ nhật ký 4 dòng; X4 Pro: thêm ảnh phía ta; Plus: đủ.
+- **8, 15.** Icon 48 px khi ô đủ rộng (Plus), 32 px (X3, X4 Pro); chú thích dưới bản đồ dùng cùng icon; đạo hữu là
+  đầu tu sĩ trong ô viền đậm. Thiếu ảnh thì ký hiệu cũ.
+- **9.** Chỉ trên máy cảm ứng: hộ pháp bỏ khỏi danh sách, chạm thẻ hộ pháp để mở. Máy phím giữ dòng hộ pháp (thẻ
+  không chọn được bằng phím, bỏ dòng thì mất đường vào trang của nó).
+- **12.** Cả màn một món, Đệ tử, Linh điền, Tháp: danh sách nằm ngay dưới phần đầu.
+- **14.** Cảnh 256 px trên Plus chỉ ở các trang danh sách ngắn (lò đan, linh điền, trận pháp, tháp, đệ tử); Tông
+  môn, Tàng Kinh Các, Phường thị giữ 128 px để danh sách còn trên màn. Script ảnh ghi thêm `-lon1b-684`.
+- **16.** Nhãn tab không vừa (có khoảng đệm 16 px) thì xuống hai dòng tại dấu cách ("Động / phủ"); nhãn tiếng Anh
+  một từ giữ một dòng.
+- **17.** Dòng không có dòng phụ thì tiêu đề dài xuống dòng thứ hai (chữ nhỏ); thanh tiến độ trong dòng còn 1/4.
+- **19.** Tên trên nút cảm ứng không vừa thì xuống cỡ chữ nhỏ (mọi nút, không chỉ chiêu), rồi mới cắt.
+- Gói ảnh: 123 icon và cảnh cho X3/X4 Pro, 134 cho Plus (thêm 4 icon bản đồ, bản 32 px của thảo dược và đầu
+  yêu vương, `tusi-ra-chieu`, cảnh 256 px). Máy chỉ thấy khi gói ảnh trên thẻ được tạo lại (cùng v2.8.0).
+- Flash: X3 96,7%, Plus 94,2%. Host test 2959 qua.

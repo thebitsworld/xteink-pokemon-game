@@ -2,6 +2,16 @@
 
 ### Added
 
+- **Vạn Quyển screens tidied on every reader.** Nothing cut any more: the life line on Động phủ, the spirit roots
+  on Tu luyện (the reading time is a line of words now), the Today card at Phi Thăng (the tower record instead of a
+  0% bar; news that does not fit becomes "+N"), Phường thị (the price moves under the item), the fight key ("Đánh").
+  One-item pages (a pill, a treasure, an egg, an incubator) open with a card of the item. The battle shows our side
+  (the cultivator and the beast) and, on the Plus, the enemy at 256 px and the turn before in the log. The bí cảnh
+  map draws its tiles as pictures (chest, spring, claws, herbs, the beast king's head, the cultivator). Touch
+  readers: lists start under the page's head, a long button name drops to a smaller face, the page tabs wrap onto
+  two lines, and on Linh thú the guardian's card opens the guardian. The Plus shows its scenes at 256 px. Needs the
+  new art pack for the pictures.
+
 - **Vạn Quyển: đệ tử (disciples).** A sect member takes one disciple at Nguyên Anh, two at Luyện Hư, three at Đại
   Thừa (a row on the Tông môn page). On a reading day, when there is room, someone asks to join (accept or decline;
   each has one element). Disciples cultivate on your reading minutes, their own linh khí (half yours, twice that

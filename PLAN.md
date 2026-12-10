@@ -267,7 +267,8 @@ Tông môn, Tàng Kinh Các, linh căn cho công pháp, tiết khí và lễ, li
 linh điền nối vào 2026-12-10), xem [vanquyen-art-todo.md](docs/development/vanquyen-art-todo.md); máy chỉ thấy
 khi gói ảnh trên thẻ được tạo lại (cùng v2.8.0). Việc tiếp: chủ chọn. Chưa thử trên X3/X4/X4 Classic.
 
-131. [nhỏ/vừa] **Làm đẹp màn hình Vạn Quyển** (rà soát 2026-12-10, chờ chủ chọn mục):
+131. **Làm đẹp màn hình Vạn Quyển**: xong trên main (2026-12-10, c8cd744d4; chưa thử trên máy thật; gói ảnh cần
+     tạo lại cùng v2.8.0). Rà soát:
      [vanquyen-ui-review.md](docs/development/vanquyen-ui-review.md). 1-5 chữ bị cắt (dòng kiếp trên Động phủ, linh
      căn trên Tu luyện, thẻ Hôm nay ở Phi Thăng, nhãn "Nghênh c...", tên hàng Phường thị); 6-11 màn con trống, ảnh
      phía ta trong trận, bản đồ bí cảnh bằng icon; ảnh cần gen: C1 bốn icon bản đồ (prompt sẵn). Plus (12-18):

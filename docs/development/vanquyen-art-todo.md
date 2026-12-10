@@ -6,7 +6,7 @@ nav_order: 34
 
 # Vạn Quyển: ảnh cần vẽ thêm (2026-12-09)
 
-**Cập nhật 2026-12-10: cả 12 mục đã vẽ và có trong game** (mục 12, icon tháp và bế quan, thêm cùng ngày) (inkdex `assets/game/src`, bản gốc trong `goc/src`). Mục
+**Cập nhật 2026-12-10: cả 13 mục đã vẽ và có trong game** (mục 12 icon tháp và bế quan, mục 13 bản đồ bí cảnh, thêm cùng ngày) (inkdex `assets/game/src`, bản gốc trong `goc/src`). Mục
 1-7 đã hiện trong game: tâm ma trong trận tâm ma kiếp, icon riêng của ba lò (Luyện đan, Phường thị),
 đầu yêu vương trên hàng Bí cảnh (file `yeuvuong-<tên>-dau-icon`, để không đè ảnh yêu vương lớn), tông
 môn, Tàng Kinh Các, bí tịch, vật phẩm nhiệm vụ. Mục 11 (trận pháp) vẽ lại với ba trận cùng ảnh cảnh
@@ -382,5 +382,11 @@ Plain pure white background, no ground, no shadow, no scenery, no labels, no
 numbers, no letters. Wide landscape 3:2 image, 1536x1024. Match the style of
 the attached reference image.
 ```
+
+### 13. Bản đồ bí cảnh · lưu `vatpham-ban-do.webp` (**đã vẽ, có trong game**)
+
+Từ rà soát màn hình ([vanquyen-ui-review.md](vanquyen-ui-review.md) C1). Tách thành `ban-do-ruong`,
+`ban-do-linh-tuyen`, `ban-do-yeu-thu`, `ban-do-dao-huu` (manifest `grow` 7: ba vết vuốt rời nhau). Trên bản đồ ở
+48 px (Plus) hoặc 32 px (X3, X4 Pro), cùng thảo dược và đầu yêu vương; prompt ở mục C1 của bản rà soát.
 
 Ý 10 (tiết khí và lễ Tết) chưa cần ảnh riêng: dùng chữ trên thẻ Tu luyện như rằm và mùng một.
