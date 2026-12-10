@@ -9,12 +9,13 @@ duyệt các câu ở mục 9.**
 ## 1. Tóm tắt
 
 - Từ **Trúc Cơ**, động phủ có **trận pháp**: ba trận, mỗi trận ba cấp, bày và nâng cấp bằng **linh
-  thạch**. Trận đã bày luôn chạy, không tốn gì mỗi ngày.
+  thạch**. Trận đang chạy **giữ lại một phần linh thạch thu được** (2% mỗi cấp, chủ sở hữu chọn
+  2026-12-10).
 - **Tụ Linh Trận**: thêm một ít linh khí khi đọc. **Hộ Sơn Trận**: bớt thương tích trong trận đấu, từ
   cấp 2 che linh điền khỏi ngày xấu. **Thanh Tâm Trận** (trận thứ ba, đề xuất mới): tâm ma kiếp nhẹ
   hơn, đạo tâm ít bị trừ khi bỏ ngày.
-- Mục đích: chỗ tiêu linh thạch cho cả kiếp, không chỉ lò đan. Giá đặt theo phần dư đo được (mục 7):
-  một kiếp đủ mua khoảng một nửa, phần còn lại sang kiếp sau, vì trận **giữ qua chuyển thế**.
+- Mục đích: chỗ tiêu linh thạch lâu dài, không chỉ lò đan: giá bày trận một lần, rồi phần trăm giữ
+  lại mỗi khi nhận linh thạch, ở mọi kiếp (trận **giữ qua chuyển thế**).
 - Không làm nhanh nhịp cảnh giới quá ~5% cho người đọc 60 phút/ngày (đo bằng `VanQuyenPace`).
 
 ## 2. Ba trận
@@ -39,16 +40,21 @@ duyệt các câu ở mục 9.**
 
 | Trận | Cấp 1 | Cấp 2 | Cấp 3 | Tổng |
 |---|---|---|---|---|
-| Tụ Linh Trận | 300 (Trúc Cơ) | 900 (Nguyên Anh) | 2.000 (Luyện Hư) | 3.200 |
-| Hộ Sơn Trận | 200 (Trúc Cơ) | 700 (Kết Đan) | 1.800 (Hóa Thần) | 2.700 |
-| Thanh Tâm Trận | 250 (Kết Đan) | 800 (Hóa Thần) | 1.500 (Hợp Thể) | 2.550 |
-| **Cả ba** | | | | **8.450** |
+| Tụ Linh Trận | 150 (Trúc Cơ) | 450 (Nguyên Anh) | 1.000 (Luyện Hư) | 1.600 |
+| Hộ Sơn Trận | 100 (Trúc Cơ) | 350 (Kết Đan) | 900 (Hóa Thần) | 1.350 |
+| Thanh Tâm Trận | 125 (Kết Đan) | 400 (Hóa Thần) | 750 (Hợp Thể) | 1.275 |
+| **Cả ba** | | | | **4.225** |
+
+**Duy trì** (chủ sở hữu chọn 2026-12-10, thay "mua một lần"): mỗi cấp trận **đang chạy** giữ lại **2%**
+mỗi lần nhận linh thạch (thắng trận, rương, cơ duyên, mọi nguồn), làm tròn xuống. Cả ba trận cấp 3 là
+18%. Không trừ khi không nhận gì, nên không bao giờ âm và ngày không mở game không mất gì. Cấp bị chặn
+theo cảnh giới sau chuyển thế (mục 4) không tính. Không có nút tắt trận (câu hỏi thêm, mục 9).
 
 - Phải đủ cảnh giới mới bày hoặc nâng cấp; nâng cấp lần lượt (cấp 1 rồi mới tới cấp 2).
 - Không tháo trận, không hoàn linh thạch.
 - So với phần dư một kiếp (có bí tịch và luật linh căn, mục 7): người đọc 30 phút dư ~4.800, 60 phút
-  ~4.400, 120 phút ~1.700. Một kiếp mua được khoảng một nửa đến hai phần ba; người đọc 120 phút/ngày
-  (kiếp ngắn, ít ngày nên ít linh thạch) cần hai đến ba kiếp.
+  ~4.400, 120 phút ~1.700. Người đọc 30 và 60 phút bày đủ trong kiếp đầu (phần duy trì trừ bớt), người
+  đọc 120 phút cần hai kiếp. Đo lại bằng `VanQuyenPace --economy` khi làm.
 
 ## 4. Chuyển thế
 
@@ -60,10 +66,15 @@ duyệt các câu ở mục 9.**
 
 ## 5. Màn hình
 
-- **Bảo khố**: dòng **Trận pháp** giữa Linh điền và Luyện đan, tóm tắt "Tụ Linh 2 · Hộ Sơn 1" hoặc
-  "Chưa bày trận". Chọn để mở trang trận pháp. Bảo khố đã là nơi của linh điền, lò đan và Phường thị
-  (những thứ mua bằng linh thạch); trang Động phủ không phải danh sách, đặt ở đó phải thêm một nút
-  riêng (câu 7). Không thêm trang tab (sáu trang đã chật).
+- **Động phủ** (chủ sở hữu chọn 2026-12-10): ảnh cảnh thu lại ~70 px; dưới thẻ đột phá một hàng ba ô
+  **Linh điền · Trận pháp · Luyện đan**, mỗi ô một biểu tượng, tên và một dòng ngắn ("1 cây chín",
+  "Tụ Linh 2", "85%"). Chạm để mở; trên máy phím, Xuống chuyển từ thẻ đột phá sang hàng ô, Trái/Phải
+  chọn ô (khi đang ở hàng ô Trái/Phải không đổi trang), Lên quay lại thẻ. Ô cần chăm (cây chín, héo,
+  ngày xấu) có dấu chú ý, và dấu chú ý của tab chuyển từ Bảo khố sang Động phủ.
+- Linh điền và Luyện đan **dời khỏi Bảo khố** (cùng các trang con: ô đất, danh sách luyện đan, lò đan).
+  Bảo khố còn đồ vật: thảo dược, đan dược, pháp bảo, Phường thị. Back từ trang con về Động phủ.
+- Các dạng khác của Động phủ (tâm ma kiếp, chuyển thế, chưa có cảnh) và màn hình Plus phải sắp lại; ô
+  chưa mở (linh điền trước Trúc Cơ) ghi cảnh giới cần. Không thêm trang tab.
 - **Trang trận pháp**: mỗi trận một dòng: tên, cấp đang có, hiệu quả đang chạy, giá cấp sau (hoặc cảnh
   giới cần). Chọn một trận mở trang của nó: mô tả ba cấp, nút **Bày trận** / **Nâng cấp (N linh
   thạch)**, bấm hai lần để xác nhận như nút nhổ cây. Thiếu linh thạch thì nút ghi số còn thiếu.
@@ -85,7 +96,10 @@ duyệt các câu ở mục 9.**
     `plotGuarded()` trong VanQuyenField.cpp.
   - Thanh Tâm: `TAM_MA_BASE_PERCENT` và phần trừ đạo tâm khi bỏ ngày (`DAO_TAM_MISSED_*`).
 - `VanQuyenService`: thêm hành động `BuyFormation` (arg = trận). Màn hình: hai `BeastView` mới
-  (`FormationMain`, `FormationOne`) như `FieldMain`/`FieldPlot`.
+  (`FormationMain`, `FormationOne`) như `FieldMain`/`FieldPlot`. Trang Động phủ có vùng chọn mới (thẻ
+  đột phá, ba ô) với focus phím, mở các view con của Linh điền, Trận pháp, Luyện đan; các view đó
+  rời trang Bảo khố, `parentView` về Động phủ. Phần trăm duy trì trừ ở một chỗ: hàm cộng linh thạch
+  (`addLinhThach` mới, thay 5 chỗ `linhThach +=` hôm nay), để mọi nguồn đều chịu.
 - **Save v15**: 3 byte cấp trận, nối sau v14. Save cũ: chưa bày trận nào. Dữ liệu kiếp trước không đổi.
 - Flash ~5 KB (logic, ~25 chuỗi hai thứ tiếng). X3 còn ~250 KB.
 - Test: giá và mốc cảnh giới, mua lần lượt, thiếu linh thạch, cấp chạy bị chặn sau chuyển thế, linh khí
@@ -109,7 +123,7 @@ duyệt các câu ở mục 9.**
 
 ## 8. Ngoài phạm vi đợt này
 
-- Tiền duy trì trận mỗi ngày: không làm (phạt người ít mở game). Câu 4 hỏi lại.
+- Duy trì cố định mỗi ngày: không làm (phạt người đọc 30 phút nặng nhất, mục 10).
 - Trận đánh nhau (bày trận trong trận đấu, phá trận của yêu vương): để Trấn Yêu Tháp (ý 6).
 - Trận nhãn, linh thạch thượng phẩm làm trận nhãn, trận đồ rơi trong bí cảnh: không làm.
 - Nhiệm vụ tông môn "bày trận": để sau.
@@ -118,7 +132,7 @@ duyệt các câu ở mục 9.**
 
 1. **Số trận**: ba trận, thêm Thanh Tâm Trận (đề xuất), hay chỉ Tụ Linh và Hộ Sơn như ý ban đầu?
 2. **Hiệu quả**: Tụ Linh +2/+3/+5%, Hộ Sơn −15/−25/−35% thương tích, Thanh Tâm như mục 2 (đề xuất)?
-3. **Giá**: tổng ~8.450 linh thạch, chia theo cảnh giới như mục 3 (đề xuất), hay rẻ hơn để mua đủ trong
+3. **Giá**: tổng ~4.225 linh thạch (sau khi chọn duy trì), chia theo cảnh giới như mục 3 (đề xuất), hay rẻ hơn để mua đủ trong
    một kiếp?
 4. **Mua một lần** (đề xuất), hay thêm tiền duy trì mỗi ngày?
 5. **Chuyển thế**: giữ cấp trận, chạy tới cấp cảnh giới cho phép (đề xuất), hay mất trận như linh
@@ -126,10 +140,13 @@ duyệt các câu ở mục 9.**
 6. **Hộ Sơn Trận che linh điền** từ cấp 2 (đề xuất), hay ngay từ cấp 1?
 7. **Chỗ đặt**: dòng Trận pháp trong Bảo khố cạnh linh điền (đề xuất), hay một nút trên trang Động
    phủ (đúng chữ "trong động phủ" của ý ban đầu, tốn thêm một vùng chạm và phím)?
+8. **Tắt trận** (sau khi chọn duy trì): không có nút tắt, trận đã bày luôn chạy và luôn giữ phần trăm
+   (đề xuất, đơn giản), hay cho tắt từng trận để thôi trả?
 
 ## 10. Trao đổi (2026-12-10)
 
-- **Câu 6**: chủ sở hữu chọn **cấp 2 mới che** linh điền (như đề xuất).
+- **Đã chốt**: câu 4 **duy trì theo phần trăm** (mục 3), câu 6 **cấp 2 mới che** linh điền, câu 7
+  **dời Linh điền, Trận pháp, Luyện đan ra Động phủ** (mục 5). Còn chờ: câu 1, 2, 3, 5 và câu 8.
 - **Câu 4, tiền duy trì**: phần dư mỗi ngày hôm nay (dư cuối kiếp chia số ngày một kiếp) là ~29 / ~51 /
   ~36 linh thạch cho người đọc 30 / 60 / 120 phút. Người đọc 30 phút có biên mỏng nhất: kiếp dài
   (166 ngày) và thu mỗi ngày đều. Ví dụ duy trì cố định 2 / 5 / 10 mỗi trận mỗi ngày theo cấp (cả ba cấp
@@ -137,9 +154,9 @@ duyệt các câu ở mục 9.**
   **theo phần trăm linh thạch thu được** (mỗi cấp trận đang chạy giữ lại 2%, cả ba cấp 3 là 18%): mọi
   người trả cùng tỉ lệ, không bao giờ âm, ngày không mở game không mất gì, và chỗ tiêu không bao giờ hết
   (mua một lần thì sau 2-3 kiếp hết chỗ tiêu). Nếu có duy trì, giá bày trận giảm còn một nửa (~4.200).
-  Chưa đo; chờ chủ chọn.
+  Chưa đo. **Chủ chọn phần trăm.**
 - **Câu 7, chỗ đặt** (ảnh simulator X3): Bảo khố đã có 11 dòng (thảo dược, linh điền, luyện đan, đan
   dược, pháp bảo, Phường thị), cuộn hai trang; thêm Trận pháp là 12. Động phủ là ảnh cảnh (~320 px)
   và thẻ đột phá, không có danh sách. Phương án dời: thu ảnh cảnh ~70 px, thêm dưới thẻ đột phá một
   hàng ba ô **Linh điền · Trận pháp · Luyện đan** (chạm; trên máy phím thì Xuống chuyển từ thẻ đột phá
-  sang hàng ô). Bảo khố còn lại đồ vật (thảo dược, đan dược, pháp bảo, Phường thị). Chờ chủ chọn.
+  sang hàng ô). Bảo khố còn lại đồ vật (thảo dược, đan dược, pháp bảo, Phường thị). **Chủ chọn dời.**
