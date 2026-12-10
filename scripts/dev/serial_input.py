@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Walk a reader's screens from the host: press buttons over the USB serial port and take screenshots.
 
-Needs a test build with -DCROSSINK_SERIAL_INPUT=1 (env pokemon-x4-pro-desk-test): main.cpp takes
+Needs a test build with -DCROSSINK_SERIAL_INPUT=1 (e.g. PLATFORMIO_BUILD_FLAGS=-DCROSSINK_SERIAL_INPUT=1 pio run -e pokemon-x4-pro): main.cpp takes
 "CMD:KEY:<BUTTON>[:<hold ms>]" lines and presses the button through the remote-control input path.
 Buttons: BACK CONFIRM LEFT RIGHT UP DOWN POWER PAGEBACK PAGEFORWARD.
 

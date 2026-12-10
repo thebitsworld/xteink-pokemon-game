@@ -190,7 +190,7 @@ def inject_download_endpoints(env):
 # or the device's Wi-Fi update check compares against "dev" and never finds a newer release (the Metalio Plus
 # shipped as "dev" through v2.5.0 because it was missing here).
 POKEMON_RELEASE_ENVS = {
-    'pokemon-x3', 'pokemon-x4-pro', 'pokemon-x4-classic', 'pokemon-metalio-plus', 'pokemon-x4-pro-desk-test',
+    'pokemon-x3', 'pokemon-x4-pro', 'pokemon-x4-classic', 'pokemon-metalio-plus',
 }
 
 
