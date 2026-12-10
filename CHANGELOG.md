@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.8.1] - 2026-12-10
+
 ### Changed
 
 - **The pull-down panel looks like a phone's (X4 Pro, Metalio Plus).** The switches are large tiles in rows of four,
