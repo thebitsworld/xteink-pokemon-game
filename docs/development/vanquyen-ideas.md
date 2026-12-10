@@ -143,7 +143,8 @@ Trồng thảo dược trong động phủ, cây lớn theo số phút đọc. G
 Bày trận trong động phủ: Tụ Linh Trận (+linh khí), Hộ Sơn Trận (giảm thương tích)... Mua hoặc nâng
 cấp bằng linh thạch, thêm chỗ tiêu linh thạch ngoài lò đan.
 
-- Trạng thái: Duyệt (2026-12-09)
+- Trạng thái: Duyệt (2026-12-09). Đề xuất chi tiết (2026-12-10, chờ duyệt):
+  [vanquyen-tran-phap.md](vanquyen-tran-phap.md).
 
 ### 10. Tiết khí và lễ Tết
 
