@@ -6,7 +6,7 @@ nav_order: 34
 
 # Vạn Quyển: ảnh cần vẽ thêm (2026-12-09)
 
-**Cập nhật 2026-12-10: cả 11 ảnh đã vẽ; thêm mục 12 (icon tháp và bế quan) chờ vẽ** (inkdex `assets/game/src`, bản gốc trong `goc/src`). Mục
+**Cập nhật 2026-12-10: cả 12 mục đã vẽ và có trong game** (mục 12, icon tháp và bế quan, thêm cùng ngày) (inkdex `assets/game/src`, bản gốc trong `goc/src`). Mục
 1-7 đã hiện trong game: tâm ma trong trận tâm ma kiếp, icon riêng của ba lò (Luyện đan, Phường thị),
 đầu yêu vương trên hàng Bí cảnh (file `yeuvuong-<tên>-dau-icon`, để không đè ảnh yêu vương lớn), tông
 môn, Tàng Kinh Các, bí tịch, vật phẩm nhiệm vụ. Mục 11 (trận pháp) vẽ lại với ba trận cùng ảnh cảnh
@@ -352,7 +352,7 @@ scenery, centered, character sprite. Square image, 1024x1024. Match the style
 of the attached reference image.
 ```
 
-### 12. Icon tháp và bế quan · lưu `vatpham-thap-be-quan.webp` (chờ vẽ, code đã gọi)
+### 12. Icon tháp và bế quan · lưu `vatpham-thap-be-quan.webp` (**đã vẽ, có trong game**)
 
 **Ở đâu:** dòng **Trấn Yêu Tháp** cuối trang Bí cảnh (năm dòng bí cảnh phía trên có đầu yêu vương, dòng
 tháp chưa có gì) và việc **Bế quan** trên trang một đệ tử (ba việc kia có icon thảo dược, yêu đan, linh
