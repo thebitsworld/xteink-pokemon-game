@@ -36,8 +36,8 @@ simulator does.
 2. **Trận pháp** (idea 9): **done 2026-12-10** ([vanquyen-tran-phap.md](vanquyen-tran-phap.md) §11,
    save v15, `lib/VanQuyen/VanQuyenFormation.*`; Động phủ tiles for linh điền, trận pháp, luyện đan).
 3. **Trấn Yêu Tháp** (idea 6): **done 2026-12-10** ([vanquyen-tran-yeu-thap.md](vanquyen-tran-yeu-thap.md) §10,
-   save v16, `lib/VanQuyen/VanQuyenTower.*`, `VanQuyenPace --tower`). **Đệ tử** (idea 7): approved, no
-   proposal yet.
+   save v16, `lib/VanQuyen/VanQuyenTower.*`, `VanQuyenPace --tower`). **Đệ tử** (idea 7): proposal
+   [vanquyen-de-tu.md](vanquyen-de-tu.md) (2026-12-10), waiting for the owner's answers (§9).
 4. **Release v2.8.0** when the owner says so (docs/release-checklist.md; re-upload the art zip).
 5. Small (host tests done 2026-12-10): look at the "Chiêu khóa" line on Động phủ
    and a lễ card in the simulator (needs a recent reading session and a faked date); the sect pages in

@@ -116,7 +116,8 @@ lại hệ thống chiến đấu đã có.
 Từ Nguyên Anh trở lên thu nhận đệ tử; đệ tử tự tu luyện theo thời gian đọc của chủ và thỉnh thoảng
 mang quà về.
 
-- Trạng thái: Duyệt (2026-12-09)
+- Trạng thái: Duyệt (2026-12-09). Đề xuất chi tiết (2026-12-10, chờ duyệt):
+  [vanquyen-de-tu.md](vanquyen-de-tu.md)
 
 ## Mở rộng hệ thống sẵn có
 
