@@ -2,7 +2,7 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-10, rà soát toàn repo (v2.7.0 đã phát hành; Vạn Quyển tông môn → đệ tử và làm đẹp màn hình xong trên main, chưa phát hành; chờ chủ thử trên máy 110, 116-118; chờ chủ quyết 137-139). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-10, rà soát toàn repo (v2.7.0 đã phát hành; Vạn Quyển tông môn → đệ tử và làm đẹp màn hình xong trên main, chưa phát hành; chờ chủ thử trên máy 110, 116-118). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
 chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
@@ -220,14 +220,7 @@ Không còn việc (62-64 bỏ, 2026-12-06).
 
 ## K. Chờ chủ dự án quyết
 
-137. **Xóa hai nhánh đã gộp trên GitHub**: `feat/vanquyen`, `feat/vanquyen-ui-polish` (đã gộp hết vào main 2026-12-09;
-     xóa trên GitHub là việc ra ngoài, cần chủ đồng ý).
-138. **Hai nhánh đo pin Plus chưa gộp** (chỉ ở máy này): `test/plus-sleep-probe` (1 commit, `CROSSINK_DESK_SLEEP_PROBE`),
-     `test/plus-standby-probe` (2 commit, `CROSSINK_STANDBY_PROBE`). Kết quả đã ghi ở metalio-e-ink4-plus.md "Standby
-     drain"; giữ để đo lại hay xóa (khôi phục được bằng SHA).
-139. **Hai file gỡ lỗi cũ ở gốc repo** (chưa theo dõi): `crash_report.txt` (crash X3 ở tab Ứng dụng, đã sửa ở
-     744e6e76e) và `serial_drive.log` (log Plus 2026-12-07). Xóa, hay giữ và thêm vào `.gitignore`.
-
+Không còn việc (137-139 xong 2026-12-10).
 
 ## L. Ý tưởng AI cho Plus (đề xuất 2026-12-06, chờ chủ dự án chọn)
 
@@ -390,7 +383,9 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 - **2026-12-10 (main, chưa phát hành, chưa thử trên máy thật)**: Vạn Quyển tông môn (3 giai đoạn), Tàng Kinh Các, linh
   căn cho công pháp, tiết khí và lễ, linh điền, trận pháp (save v15), Trấn Yêu Tháp (save v16, +1,1% mỗi tầng), đệ tử
   (save v17); 13 mục ảnh bổ sung đã vẽ và có trong game; 131 làm đẹp màn hình trên X3, X4 Pro, Plus (19 mục,
-  [vanquyen-ui-review.md](docs/development/vanquyen-ui-review.md)). Rà soát toàn repo: xóa 8 nhánh cục bộ đã gộp.
+  [vanquyen-ui-review.md](docs/development/vanquyen-ui-review.md)). Rà soát toàn repo: xóa 8 nhánh cục bộ đã gộp; theo lời chủ: 137 xóa
+  `feat/vanquyen`, `feat/vanquyen-ui-polish` trên GitHub (đã gộp), 138 xóa `test/plus-sleep-probe` 35ce5de1b và
+  `test/plus-standby-probe` ea689a057 (khôi phục được bằng SHA), 139 xóa `crash_report.txt` và `serial_drive.log`.
 
 - **2026-12-06: phát hành v2.5.2**: KOSync - bấm "Tải lên tiến độ cục bộ" lùi được vị trí trên CrossPoint Sync (máy chủ
   bỏ qua vị trí lùi khi tải lên thường mà vẫn trả 200; nay dùng PUT /api/v1/progress). ID sách hai máy trùng nhau:
