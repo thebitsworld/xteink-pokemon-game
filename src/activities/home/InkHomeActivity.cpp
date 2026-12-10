@@ -786,6 +786,16 @@ void InkHomeActivity::drawVanQuyen(const int x, const int y, const int w, const 
                                                                                : t.secondary;
     ink::textFit(renderer, realmFace, tx, ty, realm, tw);
     ty += titleH;
+    if (vanQuyen_.realm >= vanquyen::LAST_REALM) {
+      // Phi Thăng has no next stage: the tower record (or the life's title) in place of the bar.
+      char peak[48];
+      if (vanQuyen_.towerBest > 0) {
+        snprintf(peak, sizeof(peak), tr(STR_VQ_CARD_TOWER_REC), static_cast<unsigned>(vanQuyen_.towerBest));
+      } else {
+        snprintf(peak, sizeof(peak), "%s", vqtext::lifeTitle(vanQuyen_.lives));
+      }
+      if (peak[0]) ink::textFit(renderer, t.secondary, tx, ty, peak, tw);
+    } else {
     char stage[32];
     vqtext::subStageName(vanQuyen_.realm, vanQuyen_.subStage, stage, sizeof(stage));
     const int sw = stage[0] ? ink::textWidth(renderer, t.secondary, stage) : 0;
@@ -804,9 +814,10 @@ void InkHomeActivity::drawVanQuyen(const int x, const int y, const int w, const 
       ink::progressBar(renderer, t, barX, ty + secondaryH / 2 - barH / 2, barW, barH, permille);
     }
     ink::text(renderer, t.secondary, tx + tw - pw, ty, percent);
+    }
   }
-  char notice[96];
-  vanQuyenNotice(notice, sizeof(notice));
+  char notice[160];
+  vanQuyenNoticeFit(notice, sizeof(notice), w, 3);
   if (notice[0] != '\0') {
     const ink::Font bold{t.secondary.id, EpdFontFamily::BOLD};
     int ny = bodyTop + bodyH;
@@ -821,45 +832,67 @@ void InkHomeActivity::drawVanQuyen(const int x, const int y, const int w, const 
 #endif
 }
 
-void InkHomeActivity::vanQuyenNotice(char* out, const size_t size) const {
-  out[0] = '\0';
+int InkHomeActivity::vanQuyenNoticeParts(char (&parts)[VQ_NOTICE_PARTS][48]) const {
+  int n = 0;
 #if defined(CROSSINK_ENABLE_VANQUYEN)
-  if (!vanQuyenShown_) return;
+  if (!vanQuyenShown_) return 0;
   const auto& a = vanQuyen_.attention;
-  size_t n = 0;
   const auto add = [&](const char* text) {
-    if (n + 1 >= size) return;
-    const int written = snprintf(out + n, size - n, "%s%s", n ? " · " : "", text);
-    if (written > 0) n = std::min(size - 1, n + static_cast<size_t>(written));
+    if (n < VQ_NOTICE_PARTS) snprintf(parts[n++], sizeof(parts[0]), "%s", text);
   };
-  char part[48];
+  const auto addCount = [&](const char* format, const unsigned count) {
+    if (n < VQ_NOTICE_PARTS) snprintf(parts[n++], sizeof(parts[0]), format, count);
+  };
   if (a.coDuyen) add(tr(STR_VQ_CARD_CO_DUYEN));
   if (a.sectNews) add(tr(STR_VQ_CARD_SECT));
   if (a.candidate && !a.sectNews) add(tr(STR_VQ_CARD_CANDIDATE));
   if (a.discipleGifts) add(tr(STR_VQ_CARD_DISCIPLE_GIFTS));
   if (a.field) add(tr(STR_VQ_CARD_FIELD));
-  if (a.hatched > 0) {
-    snprintf(part, sizeof(part), tr(STR_VQ_CARD_HATCHED), static_cast<unsigned>(a.hatched));
-    add(part);
-  }
-  if (a.newEggs > 0) {
-    snprintf(part, sizeof(part), tr(STR_VQ_CARD_NEW_EGGS), static_cast<unsigned>(a.newEggs));
-    add(part);
-  }
-  if (a.newPhapBao > 0) {
-    snprintf(part, sizeof(part), tr(STR_VQ_CARD_NEW_PHAP_BAO), static_cast<unsigned>(a.newPhapBao));
-    add(part);
-  }
-  if (a.encounters > 0) {
-    snprintf(part, sizeof(part), tr(STR_VQ_CARD_ENCOUNTERS), static_cast<unsigned>(a.encounters));
-    add(part);
-  }
-  // Last: the least news, the first cut when the card is short.
+  if (a.hatched > 0) addCount(tr(STR_VQ_CARD_HATCHED), a.hatched);
+  if (a.newEggs > 0) addCount(tr(STR_VQ_CARD_NEW_EGGS), a.newEggs);
+  if (a.newPhapBao > 0) addCount(tr(STR_VQ_CARD_NEW_PHAP_BAO), a.newPhapBao);
+  if (a.encounters > 0) addCount(tr(STR_VQ_CARD_ENCOUNTERS), a.encounters);
+  // Last: the least news, the first left out when the card is short.
   if (a.tower) add(tr(STR_VQ_CARD_TOWER));
   if (a.eggWaits) add(tr(STR_VQ_CARD_EGG_WAITS));
 #else
-  (void)size;
+  (void)parts;
 #endif
+  return n;
+}
+
+void InkHomeActivity::vanQuyenNotice(char* out, const size_t size) const {
+  out[0] = '\0';
+  char parts[VQ_NOTICE_PARTS][48];
+  const int count = vanQuyenNoticeParts(parts);
+  size_t n = 0;
+  for (int i = 0; i < count && n + 1 < size; ++i) {
+    const int written = snprintf(out + n, size - n, "%s%s", n ? " · " : "", parts[i]);
+    if (written > 0) n = std::min(size - 1, n + static_cast<size_t>(written));
+  }
+}
+
+void InkHomeActivity::vanQuyenNoticeFit(char* out, const size_t size, const int width, const int lines) const {
+  out[0] = '\0';
+  char parts[VQ_NOTICE_PARTS][48];
+  const int count = vanQuyenNoticeParts(parts);
+  const auto& t = inkTheme(renderer);
+  const ink::Font bold{t.secondary.id, EpdFontFamily::BOLD};
+  // As many parts as fit whole, then "+2 việc" for those left out.
+  for (int keep = count; keep >= 1; --keep) {
+    size_t n = 0;
+    out[0] = '\0';
+    for (int i = 0; i < keep && n + 1 < size; ++i) {
+      const int written = snprintf(out + n, size - n, "%s%s", n ? " · " : "", parts[i]);
+      if (written > 0) n = std::min(size - 1, n + static_cast<size_t>(written));
+    }
+    if (keep < count && n + 1 < size) {
+      char more[24];
+      snprintf(more, sizeof(more), tr(STR_VQ_CARD_MORE), static_cast<unsigned>(count - keep));
+      snprintf(out + n, size - n, " · %s", more);
+    }
+    if (static_cast<int>(renderer.wrappedText(bold.id, out, width, lines + 1, bold.style).size()) <= lines) return;
+  }
 }
 
 // Minutes read on each of the last seven days as bars, today (on the right) solid, with the day names under them.

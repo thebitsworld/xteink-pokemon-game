@@ -318,12 +318,21 @@ ICONS = (tuple(f"thao-duoc-{e}" for e in ELEMENTS) + tuple(f"dan-{p}" for p in P
          ("de-tu",) +
          # The Trấn Yêu Tháp row on Bí cảnh and the disciples' bế quan (art todo, 12).
          ("tran-yeu-thap-nho", "be-quan") +
+         # The bí cảnh map (UI review C1): chest, spirit spring, beast claws, the cultivator.
+         ("ban-do-ruong", "ban-do-linh-tuyen", "ban-do-yeu-thu", "ban-do-dao-huu") +
          tuple(f"yeuvuong-{slug}-dau" for slug in YEU_VUONG))
-ICONS_SMALL = ("lenh-ho-the", "lenh-tro-cong", "lenh-hop-kich", "lenh-thu-phuc") + tuple(f"he-{e}" for e in ELEMENTS)
+ICONS_SMALL = (("lenh-ho-the", "lenh-tro-cong", "lenh-hop-kich", "lenh-thu-phuc") + tuple(f"he-{e}" for e in ELEMENTS) +
+               # The bí cảnh map's tiles on the X3/X4 (UI review 8): herbs, the yêu vương's head, the map icons.
+               tuple(f"thao-duoc-{e}" for e in ELEMENTS) + tuple(f"yeuvuong-{slug}-dau" for slug in YEU_VUONG) +
+               ("ban-do-ruong", "ban-do-linh-tuyen", "ban-do-yeu-thu", "ban-do-dao-huu"))
 # Over a list (lò đan, Phường thị, the Tông môn page, the Tàng Kinh Các, the trận pháp, Trấn Yêu Tháp, đệ tử, linh
 # điền) or a fight (lôi kiếp, tâm ma).
 SCENES = ("lo-dan", "phuong-thi", "loi-kiep", "tong-mon", "tang-kinh-cac", "tran-phap", "tam-ma", "tran-yeu-thap",
-          "de-tu", "linh-dien")
+          "de-tu", "linh-dien",
+          # The cultivator on our side of a fight (UI review 7).
+          "tusi-ra-chieu")
+# The scenes again at 256 px for the Plus's 684-px screen (UI review 14).
+SPRITE_LARGE_SCENE = 256
 
 
 def shrink(rows2, size, top=3):
@@ -348,14 +357,17 @@ def shrink(rows2, size, top=3):
 def items(build, device, width, out):
     """Item icons and the scenes' small art, for what inkdex has drawn."""
     wrote = 0
-    for names, size, kind in ((ICONS, 48, "icon"), (ICONS_SMALL, 32, "icon32"), (SCENES, SPRITE_SMALL, "nho1b")):
+    sets = [(ICONS, 48, "icon"), (ICONS_SMALL, 32, "icon32"), (SCENES, SPRITE_SMALL, "nho1b")]
+    if width >= 684:
+        sets.append((SCENES, SPRITE_LARGE_SCENE, "lon1b"))
+    for names, size, kind in sets:
         for name in names:
             path = os.path.join(build, name, f"{device}-2bit.ixi")
             if not os.path.isfile(path):
                 continue
             write_bmp1(os.path.join(out, "vanquyen", f"{name}-{kind}-{width}.bmp"), atkinson(shrink(masked(path, 3), size)))
             wrote += 1
-    total = len(ICONS) + len(ICONS_SMALL) + len(SCENES)
+    total = sum(len(names) for names, _, _ in sets)
     print(f"wrote {wrote} of {total} item icons and scenes for {width} (the rest not drawn yet)")
 
 

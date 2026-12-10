@@ -158,7 +158,8 @@ class VanQuyenActivity final : public Activity {
   int drawStage(int x, int y, int width, bool compact);
   int drawRhythm(int x, int y, int width);
   int drawRhythmCards(int x, int y, int width);
-  int drawRoots(int x, int y, int width);
+  // maxHeight > 0: the rows shrink (down to a line of text) to stay within it.
+  int drawRoots(int x, int y, int width, int maxHeight = 0);
   bool lastBookLocked() const;
   int drawCongPhap(int x, int y, int width);
   int drawGoal(int x, int y, int width, int maxLines, int fontId);
@@ -224,6 +225,8 @@ class VanQuyenActivity final : public Activity {
   void buildDiscipleRows();
   int drawDiscipleInfo(int x, int y, int width);
   bool discipleMessage();
+  // A card over a one-item page (a pill, a pháp bảo, an egg, an incubator): its icon, name, count and use.
+  int drawItemHead(int x, int top, int width);
   // The messages that open with the game, after the cơ duyên: the disciples' news, then the hatching.
   void nextOpeningMessage();
 
@@ -254,6 +257,7 @@ class VanQuyenActivity final : public Activity {
   int rowHeight_ = 1;
   int rowsShown_ = 0;
   std::string notice_;  // the outcome of the last action, over the rows
+  Rect guardCard_{};     // the hộ pháp's card on Linh thú (a tap opens it)
 
   // Combat: never saved, leaving mid-fight is a flee.
   bool battling_ = false;
@@ -265,6 +269,7 @@ class VanQuyenActivity final : public Activity {
   bool askFlee_ = false;  // Back once in the boss fight: the next Back flees (and fails the trial)
   bool brokeThrough_ = false;
   std::string battleLog_[2];
+  std::string battleLogOld_[2];  // the turn before, shown when the screen has room
   std::string battleResult_;
   bool biCanhDone_ = false;  // the yêu vương fell: the map closes with the battle
 

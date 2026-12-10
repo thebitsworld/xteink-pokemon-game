@@ -87,6 +87,8 @@ struct HomeCard {
   bool hasHoPhap = false;
   Beast hoPhap{};
   Attention attention;
+  uint8_t towerBest = 0;  // Phi Thăng shows the tower record in place of the stage bar
+  uint8_t lives = 0;
 };
 
 // Owns the save and turns verified reading minutes (the same rule as the

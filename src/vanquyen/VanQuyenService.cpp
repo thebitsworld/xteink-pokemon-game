@@ -169,6 +169,8 @@ bool VanQuyenService::homeCard(HomeCard& out) {
     out.hoPhap = *guard;
   }
   out.attention = attention(state_);
+  out.towerBest = state_.towerBest;
+  out.lives = state_.lives;
   return true;
 }
 

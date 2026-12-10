@@ -96,6 +96,11 @@ class InkHomeActivity final : public Activity {
   void drawVanQuyen(int x, int y, int w, int h) const;
   // The bold line under the Vạn Quyển card's body (a beast hatched, eggs); empty when nothing waits.
   void vanQuyenNotice(char* out, size_t size) const;
+  // The notice's parts, most urgent first; returns how many (at most VQ_NOTICE_PARTS).
+  static constexpr int VQ_NOTICE_PARTS = 12;
+  int vanQuyenNoticeParts(char (&parts)[VQ_NOTICE_PARTS][48]) const;
+  // The parts that fit `lines` lines of `width` at the card's bold face, then "+N" for the rest.
+  void vanQuyenNoticeFit(char* out, size_t size, int width, int lines) const;
   void openVanQuyen();
   // The weather fills the place of a game card that is off.
   bool weatherShown() const {

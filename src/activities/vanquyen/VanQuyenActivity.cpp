@@ -277,6 +277,9 @@ std::string questItemIcon(const uint8_t item) {
   return name;
 }
 
+// Row::icon of an empty slot: a dotted square, drawn, not a file.
+constexpr const char* EMPTY_SLOT_ICON = "@slot";
+
 std::string elementIcon(const vanquyen::Element element, const bool small) {
   return std::string("he-") + elementSlug(element) + (small ? "-icon32" : "-icon");
 }
@@ -399,10 +402,27 @@ void VanQuyenActivity::drawTabs() {
     } else if (i > 0 && pages[i - 1] != page_) {
       renderer.drawLine(c.x, c.y + 14, c.x, c.y + c.height - 14, 1, true);
     }
+    const std::string text = pageLabel(pages[i]);
+    constexpr int AIR = 16;
+    const size_t space = text.find(' ');
+    const int lineH = renderer.getLineHeight(SMALL_FONT_ID);
+    if (renderer.getTextWidth(SMALL_FONT_ID, text.c_str(), EpdFontFamily::REGULAR) > c.width - AIR &&
+        space != std::string::npos && 2 * lineH <= touchButtonHeight() - 4) {
+      const std::string parts[2] = {text.substr(0, space), text.substr(space + 1)};
+      const int partsTop = top + (touchButtonHeight() - 2 * lineH) / 2;
+      for (int k = 0; k < 2; ++k) {
+        const bool bold = on && renderer.getTextWidth(SMALL_FONT_ID, parts[k].c_str(), EpdFontFamily::BOLD) <= c.width - 6;
+        const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+        const std::string label = renderer.truncatedText(SMALL_FONT_ID, parts[k].c_str(), c.width - 6, style);
+        const int lw = renderer.getTextWidth(SMALL_FONT_ID, label.c_str(), style);
+        renderer.drawText(SMALL_FONT_ID, c.x + (c.width - lw) / 2, partsTop + k * lineH, label.c_str(), !on, style);
+      }
+      continue;
+    }
     // The page shown in bold when it fits (the cells are sized for regular text).
-    const bool bold = on && renderer.getTextWidth(SMALL_FONT_ID, pageLabel(pages[i]), EpdFontFamily::BOLD) <= c.width - 6;
+    const bool bold = on && renderer.getTextWidth(SMALL_FONT_ID, text.c_str(), EpdFontFamily::BOLD) <= c.width - 6;
     const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
-    const std::string label = renderer.truncatedText(SMALL_FONT_ID, pageLabel(pages[i]), c.width - 6, style);
+    const std::string label = renderer.truncatedText(SMALL_FONT_ID, text.c_str(), c.width - 6, style);
     const int lw = renderer.getTextWidth(SMALL_FONT_ID, label.c_str(), style);
     renderer.drawText(SMALL_FONT_ID, c.x + (c.width - lw) / 2, textTop, label.c_str(), !on, style);
   }
@@ -448,13 +468,14 @@ void VanQuyenActivity::drawTouchButton(const Rect& r, const char* title, const c
   renderer.fillRoundedRect(r.x, r.y, r.width, r.height, 10, primary ? Color::Black : Color::White);
   renderer.drawRoundedRect(r.x, r.y, r.width, r.height, 2, 10, true);
   const auto style = EpdFontFamily::BOLD;
-  const int titleH = renderer.getLineHeight(UI_12_FONT_ID);
+  const int font = renderer.getTextWidth(UI_12_FONT_ID, title, style) <= r.width - 16 ? UI_12_FONT_ID : SMALL_FONT_ID;
+  const int titleH = renderer.getLineHeight(font);
   const bool hasSub = sub != nullptr && sub[0] != '\0';
   const int subH = hasSub ? renderer.getLineHeight(SMALL_FONT_ID) : 0;
   const int top = r.y + (r.height - titleH - subH) / 2;
-  const std::string t = renderer.truncatedText(UI_12_FONT_ID, title, r.width - 16, style);
-  renderer.drawText(UI_12_FONT_ID, r.x + (r.width - renderer.getTextWidth(UI_12_FONT_ID, t.c_str(), style)) / 2, top,
-                    t.c_str(), !primary, style);
+  const std::string t = renderer.truncatedText(font, title, r.width - 16, style);
+  renderer.drawText(font, r.x + (r.width - renderer.getTextWidth(font, t.c_str(), style)) / 2, top, t.c_str(), !primary,
+                    style);
   if (hasSub) {
     const std::string u = renderer.truncatedText(SMALL_FONT_ID, sub, r.width - 16);
     renderer.drawText(SMALL_FONT_ID, r.x + (r.width - renderer.getTextWidth(SMALL_FONT_ID, u.c_str())) / 2,
@@ -878,11 +899,6 @@ int VanQuyenActivity::drawRhythmCards(const int x, const int top, const int widt
                 static_cast<unsigned>(vanquyen::DAO_TAM_MAX));
   d.filled = today != 0 && state_.donNgoDay == today;
   std::snprintf(d.sub, sizeof(d.sub), "%s", d.filled ? tr(STR_VQ_DAO_TAM_DON_NGO) : tr(STR_VQ_DAO_TAM_SUB));
-  Card& t = cards[count++];
-  std::snprintf(t.big, sizeof(t.big), "%luh%02lu", static_cast<unsigned long>(state_.lifetimeMinutes / 60),
-                static_cast<unsigned long>(state_.lifetimeMinutes % 60));
-  std::snprintf(t.sub, sizeof(t.sub), tr(STR_VQ_TIME_SUB), static_cast<unsigned>(state_.booksFinished));
-  t.filled = false;
 
   const int big = renderer.getLineHeight(NOTOSANS_16_FONT_ID);
   const int small = renderer.getLineHeight(SMALL_FONT_ID);
@@ -916,7 +932,7 @@ int VanQuyenActivity::drawRhythmCards(const int x, const int top, const int widt
 
 // Linh căn: one row per element (its icon when on the SD card, the name, a bar scaled to the strongest, the
 // linh khí), the strongest in bold.
-int VanQuyenActivity::drawRoots(const int x, const int top, const int width) {
+int VanQuyenActivity::drawRoots(const int x, const int top, const int width, const int maxHeight) {
   int y = top;
   drawPill(renderer, SMALL_FONT_ID, x, y, tr(STR_VQ_ROOTS));
   y += pillHeight(renderer, SMALL_FONT_ID) + 8;
@@ -925,7 +941,12 @@ int VanQuyenActivity::drawRoots(const int x, const int top, const int width) {
   char path[48];
   const bool icons = artPath(renderer, "he-kim-icon32", path, sizeof(path));
   const int ui = renderer.getLineHeight(UI_12_FONT_ID);
-  const int rowH = std::max(icons ? ICON_SMALL : 0, ui) + 6;
+  int rowH = std::max(icons ? ICON_SMALL : 0, ui) + 6;
+  if (maxHeight > 0) {
+    const int extra = state_.thienLinhCan > 0 ? renderer.getLineHeight(SMALL_FONT_ID) + 2 : 0;
+    const int fit = (maxHeight - (y - top) - extra) / vanquyen::ELEMENT_COUNT;
+    rowH = std::max(ui, std::min(rowH, fit));
+  }
   int nameW = 0;
   int valueW = 0;
   char value[24];
@@ -941,7 +962,7 @@ int VanQuyenActivity::drawRoots(const int x, const int top, const int width) {
     const auto style = top1 ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     int textX = x;
     if (icons && artPath(renderer, elementIcon(element, true).c_str(), path, sizeof(path)) &&
-        drawSprite(renderer, path, x, y + (rowH - ICON_SMALL) / 2)) {
+        rowH >= ICON_SMALL && drawSprite(renderer, path, x, y + (rowH - ICON_SMALL) / 2)) {
       textX = x + ICON_SMALL + 10;
     }
     const int textY = y + (rowH - ui) / 2;
@@ -1109,7 +1130,7 @@ int VanQuyenActivity::drawBreakCard(const int x, const int top, const int width,
 
 void VanQuyenActivity::drawCavePanel(const int x, const int top, const int width, const int bottom, const bool land) {
   int y = top;
-  char line[128];
+  char line[192];
   char number[24];
   char number2[24];
   y += drawRealmTitle(x, y, width) + 8;
@@ -1143,13 +1164,10 @@ void VanQuyenActivity::drawCavePanel(const int x, const int top, const int width
   // The breakthrough card when the next realm only needs linh khí and quyển; otherwise the goal in words.
   const bool needs = !askRebirth_ && !fresh_ && hasNext && !vanquyen::canBreakthrough(state_) &&
                      !vanquyen::trialOpen(state_);
-  char life[48];
+  char life[128];
   const bool hasLife = lifeLine(life, sizeof(life));
   if (needs) {
-    if (hasLife) {
-      renderer.drawText(SMALL_FONT_ID, x, y, life, true, EpdFontFamily::BOLD);
-      y += small + 4;
-    }
+    if (hasLife) y += drawLines(SMALL_FONT_ID, x, y, width, life, 2, true) + 4;
     const int congPhap = drawCongPhap(x, y, width);
     y += congPhap + (congPhap > 0 ? 6 : 0);
     const int card = drawBreakCard(x, y, width, bottom - y);
@@ -1161,7 +1179,7 @@ void VanQuyenActivity::drawCavePanel(const int x, const int top, const int width
     } else {
       std::snprintf(line, sizeof(line), "%s: %u", tr(STR_VQ_BOOKS_DONE), static_cast<unsigned>(state_.booksFinished));
     }
-    y += drawLines(SMALL_FONT_ID, x, y, width, line, land ? 2 : 1) + 2;
+    y += drawLines(SMALL_FONT_ID, x, y, width, line, 2) + 2;
     const int congPhap = drawCongPhap(x, y, width);
     y += congPhap + (congPhap > 0 ? 6 : 4);
   }
@@ -1232,7 +1250,7 @@ void VanQuyenActivity::drawHints() {
   const char* confirmLabel = !message_.empty()                  ? tr(STR_OK)
                              : caveFocus_ >= 0 && caveTilesShown() ? tr(STR_OPEN)
                              : canBreak        ? tr(STR_VQ_BREAKTHROUGH)
-                             : canFight        ? tr(STR_VQ_FIGHT)
+                             : canFight        ? tr(STR_VQ_FIGHT_SHORT)
                              : canRebirth      ? tr(STR_VQ_REBIRTH)
                                                : "";
   // Left/Right step through the pages; the labels name the pages they go to.
@@ -1262,11 +1280,8 @@ void VanQuyenActivity::renderText(const bool clearGray) {
     drawLines(UI_12_FONT_ID, x, y, width, message_.c_str(), 4, true);
   } else {
     y += drawStage(x, y, width, false);
-    char life[48];
-    if (lifeLine(life, sizeof(life))) {
-      renderer.drawText(SMALL_FONT_ID, x, y, life, true, EpdFontFamily::BOLD);
-      y += renderer.getLineHeight(SMALL_FONT_ID) + 3;
-    }
+    char life[128];
+    if (lifeLine(life, sizeof(life))) y += drawLines(SMALL_FONT_ID, x, y, width, life, 2, true) + 3;
     y += drawRhythm(x, y, width);
     y += drawCongPhap(x, y, width) + GAP - 3;
     y += drawRoots(x, y, width) + GAP;
@@ -1296,13 +1311,26 @@ void VanQuyenActivity::renderDetails() {
   const int top = y;
   const int fullWidth = width;
   if (land) width = (fullWidth - 2 * GAP) / 2;
-  char line[96];
+  char line[128];
   drawPill(renderer, SMALL_FONT_ID, x, y, tr(STR_VQ_RHYTHM));
   y += pillHeight(renderer, SMALL_FONT_ID) + 8;
   y += drawRhythmCards(x, y, width) + 4;
-  if (lifeLine(line, sizeof(line))) {
-    renderer.drawText(SMALL_FONT_ID, x, y, line, true, EpdFontFamily::BOLD);
-    y += renderer.getLineHeight(SMALL_FONT_ID) + 4;
+  {
+    // The reading time and the life line in words under the cards.
+    char words[192];
+    int n = std::snprintf(words, sizeof(words), tr(STR_VQ_TIME_LINE),
+                          static_cast<unsigned long>(state_.lifetimeMinutes / 60),
+                          static_cast<unsigned long>(state_.lifetimeMinutes % 60),
+                          static_cast<unsigned>(state_.booksFinished));
+    char life[128];
+    if (lifeLine(life, sizeof(life)) && n > 0 && static_cast<size_t>(n) < sizeof(words)) {
+      char joined[192];
+      std::snprintf(joined, sizeof(joined), "%s · %s", words, life);
+      if (renderer.getTextWidth(SMALL_FONT_ID, joined, EpdFontFamily::BOLD) <= width || land) {
+        std::snprintf(words, sizeof(words), "%s", joined);
+      }
+    }
+    y += drawLines(SMALL_FONT_ID, x, y, width, words, 2, true) + 4;
   }
   if (land) {
     x += width + 2 * GAP;
@@ -1311,9 +1339,7 @@ void VanQuyenActivity::renderDetails() {
   } else {
     y += 8;
   }
-  y += drawRoots(x, y, width) + 12;
-
-  // Công pháp: the pill, the count mastered large on the right, the book read last under them.
+  // Công pháp: the pill and "3 công pháp đại thành", the book read last under them.
   unsigned mastered = 0;
   for (const auto& c : state_.congPhap) {
     if (c.bookHash != 0 && c.tang >= vanquyen::CONG_PHAP_TANG) ++mastered;
@@ -1323,16 +1349,28 @@ void VanQuyenActivity::renderDetails() {
   const auto& service = vanquyen::deviceVanQuyenService();
   const bool hasBook = service.lastBookHash() != 0 && !service.lastBookTitle().empty();
   const int cardH = 8 + big + 8 + (hasBook ? small + 6 : 0) + (hasBook && lastBookLocked() ? small + 2 : 0);
+  // The linh căn take what is left above the card (portrait), so nothing runs under the tabs or keys.
+  const int contentBottom = renderer.getScreenHeight() - bottomReserve() - 4;
+  y += drawRoots(x, y, width, land ? 0 : contentBottom - y - cardH - 12) + 12;
+  if (!land && y + cardH > contentBottom) {
+    std::snprintf(line, sizeof(line), tr(STR_VQ_MASTERED_COUNT), mastered);
+    std::string words = std::string(tr(STR_VQ_CONG_PHAP_TITLE)) + ": " + line;
+    drawLines(SMALL_FONT_ID, x, std::min(y, contentBottom - small), width, words.c_str(), 1, true);
+    drawHints();
+    renderer.displayBuffer(grayShown_ ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
+    grayShown_ = false;
+    artShown_ = true;
+    return;
+  }
   drawCard(renderer, x, y, width, cardH);
   const int rowMid = y + 8 + big / 2;
   const int pw = drawPill(renderer, SMALL_FONT_ID, x + 10, rowMid - pillHeight(renderer, SMALL_FONT_ID) / 2,
                           tr(STR_VQ_CONG_PHAP_TITLE));
-  std::snprintf(line, sizeof(line), "%u", mastered);
-  const int nw = renderer.getTextWidth(NOTOSANS_16_FONT_ID, line, EpdFontFamily::BOLD);
-  renderer.drawText(NOTOSANS_16_FONT_ID, x + width - 12 - nw, y + 8, line, true, EpdFontFamily::BOLD);
+  std::snprintf(line, sizeof(line), tr(STR_VQ_MASTERED_COUNT), mastered);
   const std::string label =
-      renderer.truncatedText(SMALL_FONT_ID, tr(STR_VQ_MASTERED_SHORT), std::max(0, width - pw - nw - 44));
-  renderer.drawText(SMALL_FONT_ID, x + 10 + pw + 10, rowMid - small / 2, label.c_str(), true);
+      renderer.truncatedText(UI_12_FONT_ID, line, std::max(0, width - pw - 32), EpdFontFamily::BOLD);
+  renderer.drawText(UI_12_FONT_ID, x + 10 + pw + 10, rowMid - renderer.getLineHeight(UI_12_FONT_ID) / 2,
+                    label.c_str(), true, EpdFontFamily::BOLD);
   if (hasBook) drawCongPhap(x + 10, y + 8 + big + 4, width - 20);
   drawHints();
   renderer.displayBuffer(grayShown_ ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
@@ -1451,7 +1489,17 @@ bool VanQuyenActivity::renderHatch(const char* artPath) {
     } else {
       renderer.drawText(NOTOSANS_16_FONT_ID, (screenWidth - titleWidth) / 2, titleTop, title, true,
                         EpdFontFamily::BOLD);
-      drawLines(UI_12_FONT_ID, 24, spriteTop + SPRITE_LARGE + 24, screenWidth - 48, message_.c_str(), 6);
+      const int cardX = 20;
+      const int cardW = screenWidth - 40;
+      const int cardY = spriteTop + SPRITE_LARGE + 16;
+      const auto lines = renderer.wrappedText(UI_12_FONT_ID, message_.c_str(), cardW - 28, 6);
+      const int lh = renderer.getLineHeight(UI_12_FONT_ID);
+      drawCard(renderer, cardX, cardY, cardW, static_cast<int>(lines.size()) * lh + 24);
+      int ly = cardY + 12;
+      for (const auto& l : lines) {
+        renderer.drawText(UI_12_FONT_ID, cardX + 14, ly, l.c_str(), true);
+        ly += lh;
+      }
     }
     drawHints();
     return true;
@@ -1789,8 +1837,8 @@ void VanQuyenActivity::buildRows() {
       }
       std::snprintf(title, sizeof(title), tr(STR_VQ_EGG_BAG_LINE), eggs);
       add(title, counts, RowKind::Bag, 0);
-      // The hộ pháp first, then the others in hatching order.
-      // Each with its small 1-bit art, shrunk to the row's icon.
+      // The beasts in hatching order, the hộ pháp left out (its card over the list opens it on a tap);
+      // each with its small 1-bit art, shrunk to the row's icon.
       const auto addBeast = [&](const uint8_t i) {
         add(beastTitle(state_.beasts[i]), beastSubtitle(state_, i), RowKind::Beast, i);
         char name[48];
@@ -1799,9 +1847,9 @@ void VanQuyenActivity::buildRows() {
         rows_.back().icon = name;
         rows_.back().iconSize = ICON;
       };
-      if (state_.hoPhap != 0 && state_.hoPhap <= state_.beastCount) addBeast(static_cast<uint8_t>(state_.hoPhap - 1));
+      const bool card = vanquyen::hoPhapBeast(state_) != nullptr && touch();
       for (uint8_t i = 0; i < state_.beastCount; ++i) {
-        if (state_.hoPhap == i + 1) continue;
+        if (card && state_.hoPhap == i + 1) continue;
         addBeast(i);
       }
       break;
@@ -2130,6 +2178,12 @@ bool VanQuyenActivity::beastsLoop(const bool confirm, const int tapX, const int 
     return true;
   }
   if (tapped) {
+    if (view_ == BeastView::Main && state_.hoPhap != 0 && state_.hoPhap <= state_.beastCount &&
+        inRect(guardCard_, tapX, tapY)) {
+      openView(BeastView::BeastMenu, static_cast<uint8_t>(state_.hoPhap - 1));
+      requestUpdate();
+      return true;
+    }
     if (tapY < rowsTop_ || rowHeight_ <= 0) return false;
     const int row = firstRow_ + (tapY - rowsTop_) / rowHeight_;
     if (row >= firstRow_ + rowsShown_ || row >= count) return false;
@@ -2245,6 +2299,7 @@ void VanQuyenActivity::renderBeasts() {
   };
   if (view_ == BeastView::Main) {
     // The hộ pháp's card: its art, the pill, its name large, its line and what it does.
+    guardCard_ = Rect{};
     const vanquyen::Beast* guard = vanquyen::hoPhapBeast(state_);
     const int column = SPRITE_SMALL + 72;
     constexpr int GUARD = 96;  // the art shrunk on the portrait card
@@ -2257,6 +2312,7 @@ void VanQuyenActivity::renderBeasts() {
           textY += pillHeight(renderer, SMALL_FONT_ID) + 4;
           textY += drawLines(SMALL_FONT_ID, x, textY, column, beastTitle(*guard).c_str(), 2, true) + 2;
           drawLines(SMALL_FONT_ID, x, textY, column, sub.c_str(), 5);
+          guardCard_ = Rect{x, y, column, textY - y + SPRITE_SMALL};
           artColumn(column);
         }
       } else {
@@ -2264,6 +2320,7 @@ void VanQuyenActivity::renderBeasts() {
                           2 * renderer.getLineHeight(SMALL_FONT_ID);
         const int cardH = std::max(GUARD, textH + 8) + 12;
         drawCard(renderer, x, y, width, cardH);
+        guardCard_ = Rect{x, y, width, cardH};
         if (drawSprite(renderer, art, x + 6, y + (cardH - GUARD) / 2, GUARD)) {
           const int textX = x + 6 + GUARD + 10;
           const int textWidth = width - (textX - x) - 10;
@@ -2302,20 +2359,29 @@ void VanQuyenActivity::renderBeasts() {
              view_ == BeastView::SectLibrary || view_ == BeastView::FormationMain || view_ == BeastView::Tower ||
              view_ == BeastView::DiscipleList || view_ == BeastView::FieldMain) {
     // The scene over the list: lò đan, Phường thị, the sect's gate or the Tàng Kinh Các.
-    const char* scene = view_ == BeastView::CraftList       ? "lo-dan-nho1b"
-                        : view_ == BeastView::FieldMain     ? "linh-dien-nho1b"
-                        : view_ == BeastView::FormationMain ? "tran-phap-nho1b"
-                        : view_ == BeastView::Tower         ? "tran-yeu-thap-nho1b"
-                        : view_ == BeastView::DiscipleList  ? "de-tu-nho1b"
-                        : view_ == BeastView::Shop    ? "phuong-thi-nho1b"
-                        : view_ == BeastView::SectMain ? "tong-mon-nho1b"
-                                                       : "tang-kinh-cac-nho1b";
-    if (artPath(renderer, scene, art, sizeof(art)) &&
-        drawSprite(renderer, art, land ? x : (screenWidth - SPRITE_SMALL) / 2, y)) {
+    const char* scene = view_ == BeastView::CraftList       ? "lo-dan"
+                        : view_ == BeastView::FieldMain     ? "linh-dien"
+                        : view_ == BeastView::FormationMain ? "tran-phap"
+                        : view_ == BeastView::Tower         ? "tran-yeu-thap"
+                        : view_ == BeastView::DiscipleList  ? "de-tu"
+                        : view_ == BeastView::Shop    ? "phuong-thi"
+                        : view_ == BeastView::SectMain ? "tong-mon"
+                                                       : "tang-kinh-cac";
+    const bool shortList = view_ != BeastView::Shop && view_ != BeastView::SectMain && view_ != BeastView::SectLibrary;
+    // The Plus's wide screen: the 256-px scene (scripts/generate_vanquyen_art.py writes it for 684 px only).
+    int size = SPRITE_SMALL;
+    std::string name = std::string(scene) + "-nho1b";
+    if (!land && shortList && screenWidth >= 600 &&
+        artPath(renderer, (std::string(scene) + "-lon1b").c_str(), art, sizeof(art))) {
+      size = SPRITE_LARGE;
+      name = std::string(scene) + "-lon1b";
+    }
+    if (artPath(renderer, name.c_str(), art, sizeof(art)) &&
+        drawSprite(renderer, art, land ? x : (screenWidth - size) / 2, y)) {
       if (land) {
-        artColumn(SPRITE_SMALL);
+        artColumn(size);
       } else {
-        y += SPRITE_SMALL + 4;
+        y += size + 4;
       }
     }
   }
@@ -2338,6 +2404,7 @@ void VanQuyenActivity::renderBeasts() {
   } else if (view_ == BeastView::Bag && freeIncubator(state_) == false) {
     y += drawLines(SMALL_FONT_ID, x, y, width, tr(STR_VQ_NO_FREE_SLOT), 2) + 2;
   }
+  y += drawItemHead(x, y, width);
   if (page_ == Page::Items) y += drawItemsInfo(x, y, width);
   if (page_ == Page::BiCanh) y += drawBiCanhInfo(x, y, width);
   if (page_ == Page::Sect && view_ == BeastView::SectMain) y += drawSectInfo(x, y, width);
@@ -2360,8 +2427,6 @@ void VanQuyenActivity::renderBeasts() {
   if (selected_ < firstRow_) firstRow_ = selected_;
   if (selected_ >= firstRow_ + rowsShown_) firstRow_ = selected_ - rowsShown_ + 1;
   firstRow_ = std::max(0, std::min(firstRow_, std::max(0, count - rowsShown_)));
-  // Touch: a short list sits on the tabs, where the thumb is.
-  if (touch() && count > 0 && count < rowsShown_) rowsTop_ = bottom - count * rowHeight_;
   for (int i = firstRow_; i < count && i < firstRow_ + rowsShown_; ++i) {
     Row& row = rows_[i];
     const int top = rowsTop_ + (i - firstRow_) * rowHeight_;
@@ -2377,7 +2442,20 @@ void VanQuyenActivity::renderBeasts() {
     int textX = x;
     int textWidth = width;
     const int iconSize = row.iconSize > 0 ? row.iconSize : ICON;
-    if (!row.icon.empty() && row.iconState != 2 && rowHeight_ - 4 >= iconSize) {
+    if (row.icon == EMPTY_SLOT_ICON && rowHeight_ - 4 >= iconSize) {
+      const int iconTop = top + (rowHeight_ - 4 - iconSize) / 2;
+      const int inset = iconSize / 8;
+      const int s = iconSize - 2 * inset;
+      for (int d = 0; d < s; d += 6) {
+        const int len = std::min(3, s - d);
+        renderer.drawLine(x + inset + d, iconTop + inset, x + inset + d + len, iconTop + inset, 1, !sel);
+        renderer.drawLine(x + inset + d, iconTop + inset + s, x + inset + d + len, iconTop + inset + s, 1, !sel);
+        renderer.drawLine(x + inset, iconTop + inset + d, x + inset, iconTop + inset + d + len, 1, !sel);
+        renderer.drawLine(x + inset + s, iconTop + inset + d, x + inset + s, iconTop + inset + d + len, 1, !sel);
+      }
+      textX = x + iconSize + 10;
+      textWidth = width - iconSize - 10;
+    } else if (!row.icon.empty() && row.iconState != 2 && rowHeight_ - 4 >= iconSize) {
       if (row.iconState == 0) {
         char path[80];
         row.iconState = artPath(renderer, row.icon.c_str(), path, sizeof(path)) ? 1 : 2;
@@ -2394,12 +2472,21 @@ void VanQuyenActivity::renderBeasts() {
     }
     const int textTop = top + 4;
     const auto style = row.kind == RowKind::Info && !row.dim ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+    if (row.subtitle.empty() && row.barTotal == 0) {
+      // No subtitle: a long title wraps onto the second line (in the small face).
+      const auto lines = renderer.wrappedText(UI_12_FONT_ID, row.title.c_str(), textWidth, 2, style);
+      if (!lines.empty()) renderer.drawText(UI_12_FONT_ID, textX, textTop, lines[0].c_str(), !sel, style);
+      if (lines.size() > 1) {
+        renderer.drawText(SMALL_FONT_ID, textX, textTop + titleHeight, lines[1].c_str(), !sel, style);
+      }
+      continue;
+    }
     const auto titleLines = renderer.wrappedText(UI_12_FONT_ID, row.title.c_str(), textWidth, 1, style);
     if (!titleLines.empty()) renderer.drawText(UI_12_FONT_ID, textX, textTop, titleLines[0].c_str(), !sel, style);
     int subWidth = textWidth;
     if (row.barTotal > 0) {
       // The egg's minutes as a short bar at the right of the subtitle line.
-      const int barW = std::max(40, textWidth / 3);
+      const int barW = std::max(40, textWidth / 4);
       subWidth = textWidth - barW - 10;
       const int barY = textTop + titleHeight + (subHeight - 8) / 2;
       if (sel) renderer.fillRoundedRect(textX + textWidth - barW - 2, barY - 2, barW + 4, 12, 6, Color::White);
@@ -2603,7 +2690,8 @@ void VanQuyenActivity::buildItemRows() {
         const uint8_t e = state_.equipped[slot];
         if (e == 0) {
           std::snprintf(title, sizeof(title), tr(STR_VQ_PB_SLOT_EMPTY), static_cast<unsigned>(slot) + 1U);
-          add(title, "", RowKind::Open, 0, none, BeastView::PbBag);
+          add(title, tr(STR_VQ_PB_SLOT_EMPTY_SUB), RowKind::Open, 0, none, BeastView::PbBag);
+          rows_.back().icon = EMPTY_SLOT_ICON;
           continue;
         }
         const uint8_t item = static_cast<uint8_t>(e - 1);
@@ -2628,14 +2716,24 @@ void VanQuyenActivity::buildItemRows() {
       add(title, tr(STR_VQ_SHOP_SUB), RowKind::Info, 0);
       rows_.back().icon = "linh-thach-icon";
       std::snprintf(title, sizeof(title), tr(STR_VQ_BUY_YEU_DAN), static_cast<unsigned>(vanquyen::SHOP_YEU_DAN_PRICE));
-      std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_YEU_DAN), static_cast<unsigned>(state_.yeuDan));
+      {
+        char held[64];
+        std::snprintf(held, sizeof(held), tr(STR_VQ_YEU_DAN), static_cast<unsigned>(state_.yeuDan));
+        std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_PRICE_LINE),
+                      static_cast<unsigned>(vanquyen::SHOP_YEU_DAN_PRICE), held);
+      }
       const bool danOk = state_.linhThach >= vanquyen::SHOP_YEU_DAN_PRICE;
       add(title, buffer, danOk ? RowKind::Action : RowKind::Info, 0, vanquyen::BeastAction::BuyYeuDan);
       rows_.back().dim = !danOk;
       rows_.back().icon = "yeu-dan-icon";
       std::snprintf(title, sizeof(title), tr(STR_VQ_BUY_EGG), static_cast<unsigned>(vanquyen::SHOP_EGG_PRICE));
-      std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_EGG_HELD),
-                    static_cast<unsigned>(state_.eggBag[static_cast<int>(vanquyen::Grade::Pham)]));
+      {
+        char held[64];
+        std::snprintf(held, sizeof(held), tr(STR_VQ_EGG_HELD),
+                      static_cast<unsigned>(state_.eggBag[static_cast<int>(vanquyen::Grade::Pham)]));
+        std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_PRICE_LINE), static_cast<unsigned>(vanquyen::SHOP_EGG_PRICE),
+                      held);
+      }
       const bool eggOk = state_.linhThach >= vanquyen::SHOP_EGG_PRICE;
       add(title, buffer, eggOk ? RowKind::Action : RowKind::Info, 0, vanquyen::BeastAction::BuyEgg);
       rows_.back().dim = !eggOk;
@@ -2645,12 +2743,14 @@ void VanQuyenActivity::buildItemRows() {
         std::snprintf(title, sizeof(title), tr(STR_VQ_BUY_LO), vqtext::loDanName(lo),
                       static_cast<unsigned>(vanquyen::LO_DAN_PRICE[lo]));
         const unsigned percent = vanquyen::pillSuccessPercent(state_, lo);  // đan hỏa included
+        char held[96];
         if (state_.realm < vanquyen::LO_DAN_REALM[lo]) {
-          std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_LO_NEEDS), percent,
-                        vqtext::realmName(vanquyen::LO_DAN_REALM[lo]));
+          std::snprintf(held, sizeof(held), tr(STR_VQ_LO_NEEDS), percent, vqtext::realmName(vanquyen::LO_DAN_REALM[lo]));
         } else {
-          std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_LO_SUB), percent);
+          std::snprintf(held, sizeof(held), tr(STR_VQ_LO_SUB), percent);
         }
+        std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_PRICE_LINE), static_cast<unsigned>(vanquyen::LO_DAN_PRICE[lo]),
+                      held);
         const bool loOk = vanquyen::canBuyLoDan(state_, lo);
         add(title, buffer, loOk ? RowKind::Action : RowKind::Info, lo, vanquyen::BeastAction::BuyLoDan);
         rows_.back().dim = !loOk;
@@ -2662,8 +2762,13 @@ void VanQuyenActivity::buildItemRows() {
         if (state_.sectRank < vanquyen::QUEST_ITEM_SHOP_RANK[grade]) continue;
         std::snprintf(title, sizeof(title), tr(STR_VQ_BUY_QUEST_ITEM), questItemName(item).c_str(),
                       static_cast<unsigned>(vanquyen::questItemPrice(item)));
-        std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_QUEST_ITEM_HELD),
-                      static_cast<unsigned>(vanquyen::questItemCount(state_, item)));
+        {
+          char held[48];
+          std::snprintf(held, sizeof(held), tr(STR_VQ_QUEST_ITEM_HELD),
+                        static_cast<unsigned>(vanquyen::questItemCount(state_, item)));
+          std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_PRICE_LINE),
+                        static_cast<unsigned>(vanquyen::questItemPrice(item)), held);
+        }
         const bool ok = vanquyen::canBuyQuestItem(state_, item);
         add(title, buffer, ok ? RowKind::Action : RowKind::Info, item, vanquyen::BeastAction::BuyQuestItem);
         rows_.back().dim = !ok;
@@ -2711,8 +2816,8 @@ void VanQuyenActivity::buildItemRows() {
                          : pill == vanquyen::Pill::HoMach    ? today != 0 && state_.hoMachDay != today
                          : pill == vanquyen::Pill::BoiNguyen ? state_.bua < vanquyen::MAX_BUA
                                                              : true;
-        add(tr(STR_VQ_ACT_USE), pillEffect(pill, buffer, sizeof(buffer)), can ? RowKind::Action : RowKind::Info,
-            static_cast<uint8_t>(pill), vanquyen::BeastAction::UsePill);
+        add(tr(STR_VQ_ACT_USE), "", can ? RowKind::Action : RowKind::Info, static_cast<uint8_t>(pill),
+            vanquyen::BeastAction::UsePill);
         rows_.back().dim = !can;
         rows_.back().icon = pillIcon(pill);
         break;
@@ -2745,9 +2850,6 @@ void VanQuyenActivity::buildItemRows() {
     case BeastView::PbMenu: {
       const uint8_t item = viewArg_;
       if (item >= vanquyen::PHAP_BAO_ITEMS || state_.phapBao[item] == 0) break;
-      add(pbName(item) + " · " + vqtext::phapBaoGradeName(vanquyen::phapBaoGrade(item)), pbCombat(item), RowKind::Info,
-          item);
-      rows_.back().icon = pbIcon(item);
       if (freePbSlot(state_)) {
         add(tr(STR_VQ_ACT_EQUIP), pbBonus(item), RowKind::Action, item, vanquyen::BeastAction::EquipPhapBao);
       }
@@ -2756,7 +2858,7 @@ void VanQuyenActivity::buildItemRows() {
         std::snprintf(title, sizeof(title), tr(STR_VQ_ACT_FUSE_PB), vqtext::phapBaoGradeName(grade + 1));
         add(title, "", RowKind::Action, item, vanquyen::BeastAction::FusePhapBao);
       }
-      if (rows_.size() == 1) add(tr(STR_VQ_NO_FREE_PB_SLOT), "", RowKind::Info, 0);
+      if (rows_.empty()) add(tr(STR_VQ_NO_FREE_PB_SLOT), "", RowKind::Info, 0);
       break;
     }
     case BeastView::FieldMain:
@@ -2887,9 +2989,6 @@ void VanQuyenActivity::buildItemRows() {
       const uint8_t slot = viewArg_;
       if (slot >= vanquyen::PHAP_BAO_SLOTS || state_.equipped[slot] == 0) break;
       const uint8_t item = static_cast<uint8_t>(state_.equipped[slot] - 1);
-      add(pbName(item) + " · " + vqtext::phapBaoGradeName(vanquyen::phapBaoGrade(item)), pbCombat(item), RowKind::Info,
-          item);
-      rows_.back().icon = pbIcon(item);
       add(tr(STR_VQ_ACT_UNEQUIP), pbBonus(item), RowKind::Action, slot, vanquyen::BeastAction::UnequipPhapBao);
       break;
     }
@@ -2897,6 +2996,96 @@ void VanQuyenActivity::buildItemRows() {
       break;
   }
   if (rows_.empty()) add(tr(STR_VQ_NO_ACTION), "", RowKind::Info, 0);
+}
+
+int VanQuyenActivity::drawItemHead(const int x, const int top, const int width) {
+  std::string title;
+  std::string icon;
+  std::vector<std::string> lines;
+  uint16_t barValue = 0;
+  uint16_t barTotal = 0;
+  char buf[192];
+  switch (view_) {
+    case BeastView::PillMenu: {
+      const auto pill = static_cast<vanquyen::Pill>(viewArg_ % vanquyen::PILL_COUNT);
+      title = vqtext::pillName(pill);
+      icon = pillIcon(pill);
+      std::snprintf(buf, sizeof(buf), tr(STR_VQ_QUEST_ITEM_HELD), static_cast<unsigned>(vanquyen::pillCount(state_, pill)));
+      lines.emplace_back(buf);
+      char effect[128];
+      lines.emplace_back(pillEffect(pill, effect, sizeof(effect)));
+      break;
+    }
+    case BeastView::PbMenu:
+    case BeastView::PbSlotMenu: {
+      uint8_t item = viewArg_;
+      if (view_ == BeastView::PbSlotMenu) {
+        if (viewArg_ >= vanquyen::PHAP_BAO_SLOTS || state_.equipped[viewArg_] == 0) return 0;
+        item = static_cast<uint8_t>(state_.equipped[viewArg_] - 1);
+      } else if (item >= vanquyen::PHAP_BAO_ITEMS || state_.phapBao[item] == 0) {
+        return 0;
+      }
+      title = pbName(item) + " · " + vqtext::phapBaoGradeName(vanquyen::phapBaoGrade(item));
+      icon = pbIcon(item);
+      if (view_ == BeastView::PbMenu) {
+        std::snprintf(buf, sizeof(buf), tr(STR_VQ_QUEST_ITEM_HELD), static_cast<unsigned>(state_.phapBao[item]));
+        lines.emplace_back(buf);
+      }
+      lines.push_back(pbBonus(item));
+      lines.push_back(pbCombat(item));
+      break;
+    }
+    case BeastView::EggMenu: {
+      const uint8_t g = viewArg_ % vanquyen::GRADE_COUNT;
+      std::snprintf(buf, sizeof(buf), tr(STR_VQ_EGG_ROW), vqtext::gradeName(gradeOf(g)),
+                    static_cast<unsigned>(state_.eggBag[g]));
+      title = buf;
+      std::snprintf(buf, sizeof(buf), tr(STR_VQ_EGG_ROW_SUB), static_cast<unsigned>(vanquyen::hatchMinutes(gradeOf(g))),
+                    static_cast<unsigned long>(vanquyen::refineLinhKhi(gradeOf(g))));
+      lines.emplace_back(buf);
+      break;
+    }
+    case BeastView::SlotMenu: {
+      const vanquyen::Incubator& slot = state_.incubators[viewArg_ % vanquyen::INCUBATOR_SLOTS];
+      if (slot.grade == 0) return 0;
+      const vanquyen::Grade grade = gradeOf(slot.grade - 1);
+      const unsigned due = vanquyen::hatchMinutes(grade);
+      std::snprintf(buf, sizeof(buf), tr(STR_VQ_INCUBATOR), static_cast<unsigned>(viewArg_) + 1U, vqtext::gradeName(grade),
+                    static_cast<unsigned>(slot.minutes), due);
+      title = buf;
+      lines.emplace_back(slot.minutes >= due ? tr(STR_VQ_INCUBATOR_WAIT) : tr(STR_VQ_INCUBATOR_READ));
+      barValue = static_cast<uint16_t>(std::min<unsigned>(slot.minutes, due));
+      barTotal = static_cast<uint16_t>(due);
+      break;
+    }
+    default:
+      return 0;
+  }
+  const int ui = renderer.getLineHeight(UI_12_FONT_ID);
+  const int small = renderer.getLineHeight(SMALL_FONT_ID);
+  char path[80];
+  const bool hasIcon = !icon.empty() && artPath(renderer, icon.c_str(), path, sizeof(path));
+  const int textX = x + 12 + (hasIcon ? ICON + 12 : 0);
+  const int textW = x + width - 12 - textX;
+  std::vector<std::string> wrapped;
+  for (const auto& l : lines) {
+    for (auto& w : renderer.wrappedText(SMALL_FONT_ID, l.c_str(), textW, 2)) wrapped.push_back(std::move(w));
+  }
+  const int textH = ui + static_cast<int>(wrapped.size()) * small + (barTotal > 0 ? 18 : 0);
+  const int cardH = std::max(hasIcon ? ICON : 0, textH) + 20;
+  drawCard(renderer, x, top, width, cardH);
+  if (hasIcon) drawSprite(renderer, path, x + 12, top + (cardH - ICON) / 2);
+  int ty = top + 10;
+  renderer.drawText(UI_12_FONT_ID, textX, ty,
+                    renderer.truncatedText(UI_12_FONT_ID, title.c_str(), textW, EpdFontFamily::BOLD).c_str(), true,
+                    EpdFontFamily::BOLD);
+  ty += ui;
+  for (const auto& l : wrapped) {
+    renderer.drawText(SMALL_FONT_ID, textX, ty, l.c_str(), true);
+    ty += small;
+  }
+  if (barTotal > 0) drawBar(renderer, textX, ty + 6, textW, 12, barValue, barTotal);
+  return cardH + 10;
 }
 
 // Herbs, yêu đan, the next herb roll and the lò luyện, over Bảo khố's lists.
@@ -3194,6 +3383,8 @@ void VanQuyenActivity::openBattle(const char* appears) {
   std::snprintf(line, sizeof(line), appears, enemyName());
   battleLog_[0] = line;
   battleLog_[1] = battle_.hasBeast ? "" : tr(STR_VQ_NO_BEAST_FIGHT);
+  battleLogOld_[0].clear();
+  battleLogOld_[1].clear();
 }
 
 const char* VanQuyenActivity::enemyName() const {
@@ -3278,6 +3469,8 @@ void VanQuyenActivity::describeTurn() {
       std::snprintf(line + n, sizeof(line) - n, tr(STR_VQ_LOG_TRAP_BURN), static_cast<unsigned long>(log.burn));
     }
   }
+  battleLogOld_[0] = battleLog_[0];
+  battleLogOld_[1] = battleLog_[1];
   // The faster side's line first.
   if (log.enemyFirst && line[0] != '\0') {
     battleLog_[0] = line;
@@ -3574,7 +3767,56 @@ void VanQuyenActivity::renderBattle() {
               battle_.enemy.stats.hp);
     return ch;
   };
-  if (enemyArt && !land) {
+  // Portrait: what the list under our side takes, so the art goes only where there is room (UI review 7, 13).
+  constexpr int PAD_SIDE = 10;
+  const int hpRowH = small + 2 + 12;
+  const int sideCardH = PAD_SIDE + hpRowH + 8 + (battle_.hasBeast ? hpRowH : small) + PAD_SIDE;
+  vanquyen::Command probe[4];
+  const int listCount = battleOver_ ? 0 : battleStep_ == 0 ? battle_.moveCount : battleCommands(probe);
+  int limit = 0;
+  if (touch()) {
+    limit = (battleOver_ || listCount == 0 ? battleBottomRect().y - 4 * ui : battleCell(0, listCount).y) - 8;
+  } else {
+    const int cellRowH = std::max(ICON_SMALL, ui + small) + 12 + 8;
+    const int listRows = battleStep_ == 0 ? listCount : (listCount + 1) / 2;
+    limit = renderer.getScreenHeight() - bottomReserve() - 8 -
+            (battleOver_ ? 4 * ui : listRows * cellRowH + (askFlee_ ? 2 * small + 6 : 0));
+  }
+  const int cardContent = static_cast<int>(enemyLines(width - SPRITE_SMALL - 8).size()) * small + 4 + small + 2 + 12;
+  const int smallBlock = std::max(std::max(SPRITE_SMALL - 8, cardContent + 2 * PAD), enemyArt ? SPRITE_SMALL : 0) + 8;
+  int free = limit - y - smallBlock - (2 * small + 12 + 8) - (sideCardH + 10);
+  // Our side's art: the cultivator ra chiêu and the beast that fights.
+  char ourArt[64];
+  char beastArt[64];
+  const bool cultivatorArt = artPath(renderer, "tusi-ra-chieu-nho1b", ourArt, sizeof(ourArt));
+  const bool beastHasArt = battle_.hasBeast && battle_.beastIndex < state_.beastCount &&
+                           beastArtPath(renderer, state_.beasts[battle_.beastIndex], "-nho1b", beastArt, sizeof(beastArt));
+  const bool showOurs = !land && (cultivatorArt || beastHasArt) && free >= SPRITE_SMALL + 8;
+  if (showOurs) free -= SPRITE_SMALL + 8;
+  const bool longLog = !land && free >= 2 * small;
+  if (longLog) free -= 2 * small;
+  // The Plus: the enemy at 256 px over its card (the beast's -1b art, the trial's -lon1b).
+  char bigArt[64];
+  bool big = false;
+  if (!land && enemyArt) {
+    if (battle_.kind == vanquyen::BattleKind::Encounter || battle_.kind == vanquyen::BattleKind::BiCanh ||
+        (battle_.kind == vanquyen::BattleKind::Tower && !towerWarden)) {
+      char name[48];
+      const unsigned form = state_.realm <= 2 ? 1U : state_.realm <= 5 ? 2U : 3U;
+      std::snprintf(name, sizeof(name), "thu-%s-%u-1b", vanquyen::speciesSlug(battle_.enemySpecies), form);
+      big = artPath(renderer, name, bigArt, sizeof(bigArt));
+    } else if (battle_.kind == vanquyen::BattleKind::Tribulation) {
+      big = artPath(renderer, "loi-kiep-lon1b", bigArt, sizeof(bigArt));
+    } else if (battle_.kind == vanquyen::BattleKind::TamMa) {
+      big = artPath(renderer, "tam-ma-lon1b", bigArt, sizeof(bigArt));
+    }
+    const int fullCard = static_cast<int>(enemyLines(width).size()) * small + 4 + small + 2 + 12 + 2 * PAD;
+    big = big && free >= SPRITE_LARGE + 4 + fullCard + 8 - smallBlock;
+  }
+  if (big && drawSprite(renderer, bigArt, x + (width - SPRITE_LARGE) / 2, y)) {
+    y += SPRITE_LARGE + 4;
+    y += drawEnemyCard(x, y, width, 0) + 8;
+  } else if (enemyArt && !land) {
     const int cw = width - SPRITE_SMALL - 8;
     const int ch = drawEnemyCard(x, y, cw, SPRITE_SMALL - 8);
     drawSprite(renderer, art, x + width - SPRITE_SMALL, y + (ch - SPRITE_SMALL) / 2);
@@ -3585,16 +3827,38 @@ void VanQuyenActivity::renderBattle() {
   }
   (void)screenWidth;
 
-  // Two lines of what just happened, in a rounded box.
-  const int logHeight = 2 * small + 12;
-  renderer.drawRoundedRect(x, y, width, logHeight, 2, 8, true);
-  for (int i = 0; i < 2; ++i) {
-    if (!battleLog_[i].empty()) {
-      const std::string fit = renderer.truncatedText(SMALL_FONT_ID, battleLog_[i].c_str(), width - 20);
-      renderer.drawText(SMALL_FONT_ID, x + 10, y + 6 + i * small, fit.c_str(), true);
+  // What just happened, in a rounded box: this turn, and the one before when there is room.
+  // The lines that say something, from the top: the turn before (regular) then this turn (bold when both show).
+  struct LogLine {
+    const std::string* text;
+    bool now;
+  };
+  LogLine logLines[4];
+  int logUsed = 0;
+  if (longLog) {
+    for (const auto& l : battleLogOld_) {
+      if (!l.empty()) logLines[logUsed++] = {&l, false};
     }
   }
+  const bool before = logUsed > 0;
+  for (const auto& l : battleLog_) {
+    if (!l.empty()) logLines[logUsed++] = {&l, true};
+  }
+  const int logCount = longLog ? 4 : 2;
+  const int logHeight = logCount * small + 12;
+  renderer.drawRoundedRect(x, y, width, logHeight, 2, 8, true);
+  for (int i = 0; i < logUsed && i < logCount; ++i) {
+    const std::string fit = renderer.truncatedText(SMALL_FONT_ID, logLines[i].text->c_str(), width - 20);
+    const auto style = before && logLines[i].now ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+    renderer.drawText(SMALL_FONT_ID, x + 10, y + 6 + i * small, fit.c_str(), true, style);
+  }
   y += logHeight + 8;
+  if (showOurs) {
+    // The cultivator on the left, the beast on the right, over their HP.
+    if (cultivatorArt) drawSprite(renderer, ourArt, x + width / 4 - SPRITE_SMALL / 2, y);
+    if (beastHasArt) drawSprite(renderer, beastArt, x + width * 3 / 4 - SPRITE_SMALL / 2, y);
+    y += SPRITE_SMALL + 8;
+  }
   if (land) {
     x += width + 2 * GAP;
     width = fullWidth - width - 2 * GAP;
@@ -4408,19 +4672,64 @@ void VanQuyenActivity::renderMap() {
     drawBar(renderer, sx, ty, sw, 10, state_.theLuc, vanquyen::theLucMax(state_));
     return ty + 10 + 8;
   };
+  // The tiles' icons: 0 yêu thú, 1 herb, 2 chest, 3 spring, 4 boss, 5 the cultivator (looked up once per frame).
+  constexpr int TILE_ICONS = 6;
+  char tileIcon[TILE_ICONS][80];
+  bool tileHas[TILE_ICONS] = {};
+  int tileIconSize = 0;
+  const auto findTileIcons = [&](const int size, const char* suffix) {
+    char name[64];
+    const std::string herb = herbIcon(e);  // "thao-duoc-<e>-icon"
+    const std::string herbBase = herb.substr(0, herb.size() - 5);
+    const char* bases[TILE_ICONS] = {"ban-do-yeu-thu", herbBase.c_str(), "ban-do-ruong", "ban-do-linh-tuyen", nullptr,
+                                     "ban-do-dao-huu"};
+    for (int k = 0; k < TILE_ICONS; ++k) {
+      if (k == 4) {
+        std::snprintf(name, sizeof(name), "yeuvuong-%s-dau%s", vanquyen::yeuVuongSlug(e), suffix);
+      } else {
+        std::snprintf(name, sizeof(name), "%s%s", bases[k], suffix);
+      }
+      tileHas[k] = artPath(renderer, name, tileIcon[k], sizeof(tileIcon[k]));
+    }
+    tileIconSize = size;
+  };
+  const auto tileSlot = [](const vanquyen::Tile tile) {
+    switch (tile) {
+      case vanquyen::Tile::YeuThu: return 0;
+      case vanquyen::Tile::Herb: return 1;
+      case vanquyen::Tile::Chest: return 2;
+      case vanquyen::Tile::Spring: return 3;
+      case vanquyen::Tile::Boss: return 4;
+      default: return -1;
+    }
+  };
   const auto drawGrid = [&]() {
+    if (cell_ - 8 >= ICON) {
+      findTileIcons(ICON, "-icon");
+    } else if (cell_ - 4 >= ICON_SMALL) {
+      findTileIcons(ICON_SMALL, "-icon32");
+    }
     for (uint8_t i = 0; i < vanquyen::BI_CANH_TILES; ++i) {
       const int cx = mapX_ + (i % vanquyen::BI_CANH_COLS) * cell_;
       const int cy = mapY_ + (i / vanquyen::BI_CANH_COLS) * cell_;
+      const int inset = (cell_ - tileIconSize) / 2;
       const bool here = i == state_.biCanhPos;
-      if (here) {
+      if (here && tileIconSize > 0 && tileHas[5]) {
+        // The cultivator's head in a cell ringed thick.
+        drawSprite(renderer, tileIcon[5], cx + inset, cy + inset);
+        renderer.drawRect(cx + 1, cy + 1, cell_ - 2, cell_ - 2, 3, true);
+      } else if (here) {
         renderer.fillRect(cx, cy, cell_, cell_, true);
         const int d = cell_ / 2;
         renderer.fillRoundedRect(cx + (cell_ - d) / 2, cy + (cell_ - d) / 2, d, d, d / 2, Color::White);
       } else if (!vanquyen::tileVisible(state_, i)) {
         renderer.fillRectDither(cx, cy, cell_, cell_, Color::LightGray);
       } else if (!vanquyen::tileVisited(state_, i)) {
-        drawTileMark(renderer, vanquyen::biCanhTile(state_, i), cx, cy, cell_, true);
+        const vanquyen::Tile tile = vanquyen::biCanhTile(state_, i);
+        const int slot = tileSlot(tile);
+        if (slot < 0 || tileIconSize == 0 || !tileHas[slot] || !drawSprite(renderer, tileIcon[slot], cx + inset, cy + inset)) {
+          drawTileMark(renderer, tile, cx, cy, cell_, true);
+        }
       }
       renderer.drawRect(cx, cy, cell_, cell_, true);
     }
@@ -4432,9 +4741,14 @@ void VanQuyenActivity::renderMap() {
     const char* names[5] = {tr(STR_VQ_BC_L_YEU_THU), tr(STR_VQ_BC_L_HERB), tr(STR_VQ_BC_L_CHEST),
                             tr(STR_VQ_BC_L_SPRING), tr(STR_VQ_BC_L_BOSS)};
     int ty = top;
+    const auto mark = [&](const int i, const int left, const int top2) {
+      const int slot = tileSlot(marks[i]);
+      if (tileIconSize > 0 && slot >= 0 && tileHas[slot] && drawSprite(renderer, tileIcon[slot], left, top2, small)) return;
+      drawTileMark(renderer, marks[i], left, top2, small, true);
+    };
     if (land) {
       for (int i = 0; i < 5; ++i) {
-        drawTileMark(renderer, marks[i], sx, ty, small, true);
+        mark(i, sx, ty);
         renderer.drawText(SMALL_FONT_ID, sx + small + 6, ty, names[i], true);
         ty += small + 4;
       }
@@ -4444,7 +4758,7 @@ void VanQuyenActivity::renderMap() {
     for (int i = 0; i < 5; ++i) total += small + 4 + renderer.getTextWidth(SMALL_FONT_ID, names[i]) + 12;
     int lx = x + std::max(0, (width - total) / 2);
     for (int i = 0; i < 5; ++i) {
-      drawTileMark(renderer, marks[i], lx, ty, small, true);
+      mark(i, lx, ty);
       lx += small + 4;
       renderer.drawText(SMALL_FONT_ID, lx, ty, names[i], true);
       lx += renderer.getTextWidth(SMALL_FONT_ID, names[i]) + 12;
