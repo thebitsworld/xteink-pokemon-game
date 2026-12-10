@@ -197,7 +197,7 @@ bool tamMaDue(const State& state) {
 
 uint8_t tamMaPercent(const State& state) {
   const uint8_t dao = state.daoTam < DAO_TAM_MAX ? state.daoTam : DAO_TAM_MAX;
-  return static_cast<uint8_t>(TAM_MA_BASE_PERCENT - dao / 2 -
+  return static_cast<uint8_t>(TAM_MA_BASE_PERCENT - dao * TAM_MA_DAO_TAM_STEP / DAO_TAM_MAX -
                               THANH_TAM_PERCENT[formationActive(state, Formation::ThanhTam)]);
 }
 

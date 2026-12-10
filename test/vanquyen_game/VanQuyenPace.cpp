@@ -494,7 +494,7 @@ void battleRun(const Profile& p) {
       if (o != Outcome::Won) break;
     }
   }
-  std::printf("%s, boss at %u%% of the next realm:\n\n", p.name, BOSS_PERCENT);
+  std::printf("%s, boss at BOSS_PERCENT of the next realm:\n\n", p.name);
   std::printf("| Into       | day   | tries | win%% fresh | no beast | turns | HP left | tâm ma (alone) |\n");
   for (uint8_t r = 1; r < REALM_COUNT; ++r) {
     const BossTally& t = tally[r];

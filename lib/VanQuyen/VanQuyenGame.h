@@ -173,7 +173,8 @@ constexpr uint8_t DON_NGO_PERCENT = 150;
 // Đạo tâm (0-DAO_TAM_MAX): steady reading raises it, a broken streak lowers
 // it. Before every TAM_MA_EVERY-th realm (Nguyên Anh, Hợp Thể, Phi Thăng) a
 // tâm ma kiếp comes ahead of the lôi kiếp: the tâm ma has the cultivator's own
-// stats at TAM_MA_BASE_PERCENT less half the đạo tâm (130% at 0, 80% at 100).
+// stats at TAM_MA_BASE_PERCENT less up to TAM_MA_DAO_TAM_STEP for the đạo tâm (125% at 0,
+// 110% at 100), striking with the cultivator's best move.
 constexpr uint8_t DAO_TAM_MAX = 100;
 constexpr uint8_t DAO_TAM_START = 50;      // a new game, and saves before v11
 constexpr uint8_t DAO_TAM_READING_DAY = 2;
@@ -182,7 +183,8 @@ constexpr uint8_t DAO_TAM_MISSED_DAY = 5;  // a day the streak breaks on (not on
 constexpr uint8_t DAO_TAM_MISSED_MAX = 20;
 constexpr uint8_t DAO_TAM_TAM_MA = 10;     // won: up; lost: down
 constexpr uint8_t TAM_MA_EVERY = 3;
-constexpr uint8_t TAM_MA_BASE_PERCENT = 130;
+constexpr uint8_t TAM_MA_BASE_PERCENT = 125;
+constexpr uint8_t TAM_MA_DAO_TAM_STEP = 15;  // percent taken off at đạo tâm 100
 
 // Bí cảnh (phase 4c, VanQuyenBiCanh.h): thể lực comes back only from
 // reading, one point a verified minute.

@@ -49,7 +49,13 @@ constexpr uint8_t ENEMY_HITS_BEAST_PERCENT = 30;
 constexpr uint8_t CAPTURE_BELOW_PERCENT = 25;  // of the yêu thú's HP
 constexpr uint8_t CAPTURE_BASE_PERCENT = 50;
 constexpr uint8_t CAPTURE_GRADE_PENALTY = 15;
-constexpr uint8_t BOSS_PERCENT = 130;  // of the next realm's stats
+// The lôi kiếp: percent of the stats of the realm it leads into, by that realm,
+// tuned in VanQuyenPace --battle so a plain player wins about half the first tries.
+constexpr uint8_t BOSS_PERCENT[REALM_COUNT] = {0, 130, 128, 135, 132, 137, 142, 137, 130, 125};
+// Damage rolls 90-110%; in the thiên kiếp fights (lôi kiếp, tâm ma) 75-125%, so a player a
+// little short of the boss still has a chance and one a little over can still lose.
+constexpr uint8_t DAMAGE_SPREAD_PERCENT = 10;
+constexpr uint8_t TRIAL_DAMAGE_SPREAD_PERCENT = 25;
 // Yêu thú stats in percent of the cultivator's realm stats, by grade.
 constexpr uint8_t ENEMY_PERCENT[GRADE_COUNT] = {70, 75, 80, 85, 90};
 

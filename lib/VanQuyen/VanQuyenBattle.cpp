@@ -71,7 +71,9 @@ uint32_t damage(Battle& b, const uint32_t power, const Fighter& attacker, const 
   // so every realm's fights take about as many turns.
   uint64_t d = static_cast<uint64_t>(power) * atk * atk * DAMAGE_PER_MILLE / ((atk + def) * 1000U);
   d = d * percent / 100U;
-  d = d * (90U + rand32(b) % 21U) / 100U;
+  const bool trial = b.kind == BattleKind::Tribulation || b.kind == BattleKind::TamMa;
+  const uint32_t spread = trial ? TRIAL_DAMAGE_SPREAD_PERCENT : DAMAGE_SPREAD_PERCENT;
+  d = d * (100U - spread + rand32(b) % (2U * spread + 1U)) / 100U;
   return static_cast<uint32_t>(std::max<uint64_t>(1, d));
 }
 
@@ -260,7 +262,8 @@ bool startTribulation(const State& state, Battle& out) {
   setCultivator(state, b);
   setBeast(state, b);
   b.enemy.stats = tamMa ? scaled(cultivatorStats(state), tamMaPercent(state))
-                        : scaled(realmStats(static_cast<uint8_t>(state.realm + 1), 0), BOSS_PERCENT);
+                        : scaled(realmStats(static_cast<uint8_t>(state.realm + 1), 0),
+                                 BOSS_PERCENT[state.realm + 1 < REALM_COUNT ? state.realm + 1 : LAST_REALM]);
   b.enemy.hp = b.enemy.stats.hp;
   b.enemy.hasElement = false;
   loadMoves(state, b);
@@ -371,7 +374,12 @@ void playTurn(Battle& b, const State& state, uint8_t move, Command command) {
   const auto enemyActs = [&]() {
     const bool boss =
         b.kind == BattleKind::Tribulation || b.kind == BattleKind::YeuVuong || b.kind == BattleKind::TamMa;
-    const uint8_t power = boss ? BOSS_POWER : ENEMY_POWER;
+    // The tâm ma is the cultivator's shadow: it strikes with the cultivator's best move.
+    uint8_t power = boss ? BOSS_POWER : ENEMY_POWER;
+    if (b.kind == BattleKind::TamMa) {
+      power = QUYEN_CUOC_POWER;
+      for (uint8_t i = 0; i < b.moveCount; ++i) power = std::max(power, b.moves[i].power);
+    }
     const bool guard = command == Command::HoThe && beastAlive(b);
     const bool atBeast = guard || (beastAlive(b) && rand32(b) % 100U < ENEMY_HITS_BEAST_PERCENT);
     Fighter& target = atBeast ? b.beast : b.cultivator;

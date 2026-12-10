@@ -1323,7 +1323,9 @@ TEST(VanQuyenCombat, TheTrialBossBreaksThroughOrSetsTheTrialBack) {
   ASSERT_TRUE(canBreakthrough(s));
   Battle b;
   ASSERT_TRUE(startTribulation(s, b));
-  EXPECT_EQ(b.enemy.stats.hp, realmStats(1, 0).hp * BOSS_PERCENT / 100);
+  EXPECT_EQ(b.enemy.stats.hp, realmStats(1, 0).hp * BOSS_PERCENT[1] / 100);
+  for (uint8_t r = 1; r < REALM_COUNT; ++r) EXPECT_GE(BOSS_PERCENT[r], 120);
+  EXPECT_LT(BOSS_PERCENT[2], BOSS_PERCENT[1]);
   flee(b);
   EXPECT_EQ(b.outcome, Outcome::Lost);
   BattleReward reward;
@@ -1773,7 +1775,9 @@ TEST(VanQuyenDaoTam, TamMaComesBeforeEveryThirdRealm) {
   EXPECT_FALSE(breakthrough(s));  // the tâm ma first
 
   s.daoTam = 100;
-  EXPECT_EQ(tamMaPercent(s), 80);
+  EXPECT_EQ(tamMaPercent(s), TAM_MA_BASE_PERCENT - TAM_MA_DAO_TAM_STEP);
+  s.daoTam = 50;
+  EXPECT_EQ(tamMaPercent(s), TAM_MA_BASE_PERCENT - TAM_MA_DAO_TAM_STEP / 2);
   s.daoTam = 0;
   EXPECT_EQ(tamMaPercent(s), TAM_MA_BASE_PERCENT);
 
