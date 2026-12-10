@@ -34,6 +34,7 @@ This page explains what the game does and how it feels to play, not its exact nu
 - [Formations](#formations)
 - [The Market](#the-market)
 - [Secret realms](#secret-realms)
+- [The Demon-Sealing Tower](#the-demon-sealing-tower)
 - [Battles](#battles)
 - [A daily fortune](#a-daily-fortune)
 - [Reincarnation, a new life](#reincarnation-a-new-life)
@@ -262,6 +263,26 @@ five maps, one per element. Explore one at a time; you can give a map up and it 
 - Beat the beast king for spirit stones, beast cores and a good treasure, and the realm
   counts as conquered. It is a goal to come back to, not a wall.
 
+## The Demon-Sealing Tower
+
+At **Ascension** the last row of the Realms page opens the **Demon-Sealing Tower** (*Trấn Yêu
+Tháp*): 99 floors, one battle each, every floor stronger than the one below. Only the floor
+above your record can be fought.
+
+- Each climb costs **20 stamina**, won or lost (the same stamina as the realms: one per minute
+  read). A loss keeps your floor and leaves only the wounds. Beasts cannot be tamed in the tower.
+- The floors take the five elements in turn, so a beast and a manual that overcome the floor's
+  element hit harder. The tower's page shows the next floor first: the beast, its element, its
+  strength, its formation and the reward.
+- Every tenth floor (and floor 99) holds a **warden** (*trấn thủ*), a beast king with a formation of
+  its element: the Diamond Formation (its defence +30%), the Evergreen Formation (it heals 5% of its
+  HP each turn), the Black Ice Formation (your beast hits 40% softer), the Blazing Formation (you lose
+  3% of your HP each turn) and the Deep Earth Formation (guarding takes the whole hit).
+- A floor's first clear gives 20 spirit stones and exp for your beast; a warden adds 100 spirit
+  stones and 3 beast cores; floors 30, 60 and 90 add a Supreme-grade treasure.
+- Your **record** stays through reincarnation and shows on the Cave ("Tower 42"). In a new life the
+  tower closes until you reach Ascension again, then you climb on from the floor above your record.
+
 ## The sect
 
 From Foundation Building on, the **Sect** page (*Tông môn*) opens. Join the **Vạn Quyển Sect**
@@ -325,14 +346,15 @@ Reaching Ascension ends a life, but not the game. On the Cave, **Reincarnate** (
 thế*) starts a new life from Qi Refining; press it again to confirm, or stay at Ascension as
 long as you like. Each new life needs less qi and fewer volumes than the last. You keep
 your manuals, finished books, streak, charms and beasts, and gain a title (Loose Immortal,
-True Immortal, Mystic Immortal, Golden Immortal) shown on the Cave.
+True Immortal, Mystic Immortal, Golden Immortal) shown on the Cave. Your Demon-Sealing Tower record
+stays too.
 
 ## The card on Today
 
 The **Today** tab has a Vạn Quyển card: your guardian beast, your realm and stage with a
 progress bar, and a short line of what waits for you, such as a fortune, beasts waiting to
-fight, newly hatched beasts, new eggs, new treasures, a free incubator, sect news or a spirit field that needs you (a ripe or
-wilted plant, or bad weather today). Select or tap the
+fight, newly hatched beasts, new eggs, new treasures, a free incubator, sect news, a spirit field that needs you (a ripe or
+wilted plant, or bad weather today) or the stamina to climb the tower. Select or tap the
 card to open the game. The game never interrupts your reading.
 
 The card can be turned off with **Vạn Quyển on Today** in **Settings > Apps & features**.
@@ -460,6 +482,7 @@ High grade (Thượng phẩm), Supreme grade (Cực phẩm).
 | Realms | Bí cảnh |
 | Spirit field (a tile on the Cave) | Linh điền |
 | Formations (a tile on the Cave) | Trận pháp |
+| Demon-Sealing Tower (a row on Realms) | Trấn Yêu Tháp |
 
 **Common terms**:
 
@@ -478,6 +501,7 @@ High grade (Thượng phẩm), Supreme grade (Cực phẩm).
 | Beast garden | Linh Thú Viên |
 | Egg bag | Túi trứng |
 | Rare (beast) | Thú quý |
+| Warden (of the tower) | Trấn thủ |
 | Beast cores | Yêu đan |
 | Spirit stones | Linh thạch |
 | Herbs | Thảo dược |

@@ -32,6 +32,7 @@ Trang này kể trò chơi làm gì và chơi ra sao, không liệt kê từng c
 - [Trận pháp](#trận-pháp)
 - [Phường thị](#phường-thị)
 - [Bí cảnh](#bí-cảnh)
+- [Trấn Yêu Tháp](#trấn-yêu-tháp)
 - [Chiến đấu](#chiến-đấu)
 - [Cơ duyên mỗi ngày](#cơ-duyên-mỗi-ngày)
 - [Chuyển thế](#chuyển-thế)
@@ -241,6 +242,23 @@ có thể bỏ bí cảnh, khi đó bản đồ làm lại từ đầu.
 - Đánh bại yêu vương được linh thạch, yêu đan và một pháp bảo tốt, và bí cảnh được tính là đã
   chinh phục. Đó là mục tiêu để quay lại, không phải bức tường.
 
+## Trấn Yêu Tháp
+
+Tới **Phi Thăng**, dòng cuối trang Bí cảnh mở **Trấn Yêu Tháp**: 99 tầng, mỗi tầng một trận đấu, tầng
+sau mạnh hơn tầng trước. Chỉ leo được tầng ngay trên kỷ lục.
+
+- Mỗi lần leo tốn **20 thể lực**, thắng hay thua (thể lực chung với bí cảnh, đọc 1 phút hồi 1). Thua
+  không rớt tầng, chỉ bị thương như mọi trận. Không thu phục được yêu thú trong tháp.
+- Các tầng lần lượt theo năm hệ, nên linh thú và công pháp khắc hệ của tầng đánh mạnh hơn. Trang tháp ghi
+  trước tầng kế: yêu thú, hệ, sức mạnh, trận và phần thưởng.
+- Cứ 10 tầng (và tầng 99) có một **trấn thủ**, một yêu vương bày trận theo hệ của nó: Kim Cương Trận
+  (thủ +30%), Trường Sinh Trận (hồi 5% HP mỗi lượt), Huyền Băng Trận (linh thú đánh yếu đi 40%), Liệt
+  Diễm Trận (đạo hữu mất 3% HP mỗi lượt), Hậu Thổ Trận (hộ thể nhận trọn đòn).
+- Qua một tầng lần đầu được 20 linh thạch và kinh nghiệm cho linh thú; tầng trấn thủ thêm 100 linh
+  thạch và 3 yêu đan; tầng 30, 60 và 90 thêm một pháp bảo Cực phẩm.
+- **Kỷ lục** giữ qua chuyển thế và hiện trên Động phủ ("Tháp 42"). Ở kiếp mới tháp đóng tới khi lại
+  Phi Thăng, rồi leo tiếp từ tầng sau kỷ lục.
+
 ## Tông môn
 
 Từ Trúc Cơ, trang **Tông môn** mở ra. Gia nhập **Vạn Quyển Tông** ở đó.
@@ -299,14 +317,14 @@ Tới Phi Thăng là hết một kiếp, nhưng trò chơi chưa hết. Trên Đ
 kiếp mới từ Luyện Khí; bấm lần nữa để xác nhận, hoặc cứ ở lại Phi Thăng bao lâu tùy ý. Mỗi
 kiếp sau cần ít linh khí và quyển hơn kiếp trước. Đạo hữu giữ công pháp, sách đã đọc xong,
 chuỗi ngày, bùa và linh thú, và nhận một danh hiệu (Tán Tiên, Chân Tiên, Huyền Tiên, Kim
-Tiên) hiện trên Động phủ.
+Tiên) hiện trên Động phủ. Kỷ lục Trấn Yêu Tháp cũng được giữ.
 
 ## Thẻ trên Hôm nay
 
 Thẻ **Hôm nay** có một thẻ Vạn Quyển: hộ pháp, cảnh giới và tiểu cảnh với thanh tiến độ, và
 một dòng ngắn báo những gì đang chờ, như có cơ duyên, yêu thú chờ, thú vừa nở, trứng mới,
-pháp bảo mới, ô ấp trống, tông môn có tin mới hay linh điền cần chăm (cây chín, cây héo,
-hay hôm nay thời tiết xấu). Chọn hoặc chạm vào thẻ để mở trò chơi. Trò chơi không bao giờ
+pháp bảo mới, ô ấp trống, tông môn có tin mới, linh điền cần chăm (cây chín, cây héo,
+hay hôm nay thời tiết xấu) hay đủ thể lực leo Trấn Yêu Tháp. Chọn hoặc chạm vào thẻ để mở trò chơi. Trò chơi không bao giờ
 làm phiền lúc đang đọc sách.
 
 Có thể tắt thẻ này bằng **Vạn Quyển trên Hôm nay** trong **Cài đặt > Ứng dụng & tính năng**.

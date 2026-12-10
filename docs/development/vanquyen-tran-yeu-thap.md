@@ -1,9 +1,9 @@
-# Vạn Quyển: Trấn Yêu Tháp (chờ duyệt)
+# Vạn Quyển: Trấn Yêu Tháp (đã làm)
 
 Đề xuất chi tiết cho ý 6 trong [vanquyen-ideas.md](vanquyen-ideas.md), ngày 2026-12-10. Phần đã
 chốt (2026-12-09): tháp nhiều tầng, mỗi tầng khó hơn, lưu kỷ lục tầng cao nhất, nội dung cuối game sau
-Phi Thăng, dùng lại hệ thống chiến đấu đã có. Phần dưới là luật, con số, màn hình và save. **Chưa code:
-chờ chủ sở hữu duyệt các câu ở mục 9.**
+Phi Thăng, dùng lại hệ thống chiến đấu đã có. Phần dưới là luật, con số, màn hình và save. **Đã duyệt hết
+theo đề xuất và đã làm (2026-12-10): chỗ làm khác đề xuất ở mục 10.**
 
 ## 1. Tóm tắt
 
@@ -123,3 +123,39 @@ Chỉ **lần đầu** qua một tầng (không cày lại tầng cũ):
 5. **Phần thưởng** chỉ lần đầu qua tầng như mục 4 (đề xuất), nhiều hay ít hơn?
 6. **Chỗ đặt**: dòng trên trang Bí cảnh (đề xuất), hay ô thứ tư trên Động phủ?
 7. **Thua**: chỉ mất thể lực và thương tích (đề xuất), hay rơi lại vài tầng?
+
+## 10. Đã làm (2026-12-10)
+
+Chủ sở hữu duyệt hết theo đề xuất (2026-12-10). Code: `lib/VanQuyen/VanQuyenTower.*` (tầng, trận, phần
+thưởng), `BattleKind::Tower` và năm trận trong `playTurn`, save v16 (+1 byte `towerBest`, v15 vẫn đọc
+được), host test `VanQuyenTower.*` (6 test), `VanQuyenPace --tower`. Khác với đề xuất:
+
+- **Mỗi tầng +1,1%** (đề xuất 1,5%): tầng 1 là 80%, tầng 99 là 188% (trấn thủ 216%). Đo bằng `VanQuyenPace
+  --tower` (người chơi thường như `--battle`, đưa linh thú mạnh nhất làm hộ pháp trước mỗi lần leo, leo khi
+  thương tích ≤ 30%), kỷ lục sau số ngày ở Phi Thăng:
+
+  | Bước | Người đọc | 7 | 30 | 60 | 90 | 180 | 365 ngày |
+  |---|---|---|---|---|---|---|---|
+  | 1,5% | 60 phút, kiếp 1 | 13 | 39 | 57 | 69 | 69 | 69 |
+  | 1,2% | 60 phút, kiếp 1 | 14 | 44 | 62 | 81 | 94 | 98 |
+  | **1,1%** | 30 phút, kiếp 1 | 12 | 40 | 49 | 58 | 69 | 89 |
+  | **1,1%** | 60 phút, kiếp 1 | 14 | 46 | 67 | 71 | 94 | 98 |
+  | **1,1%** | 120 phút, kiếp 1 | 5 | 35 | 66 | 81 | 98 | 99 |
+  | **1,1%** | 60 phút, kiếp 3 | 17 | 53 | 79 | 89 | 98 | 99 |
+  | 1,0% | 60 phút, kiếp 1 | 14 | 47 | 67 | 89 | 99 | 99 |
+
+  Ở 1,5% mọi người kẹt ở tầng 69 (trấn thủ tầng 70 ~211% với Kim Cương Trận); ở 1,0% người đọc 60 phút qua
+  tầng 99 sau ~6 tháng ở kiếp đầu. 1,1% cho tầng ~60 sau hai tháng và tầng 99 sau khoảng một năm hoặc ở kiếp
+  sau, như mục tiêu ở mục 8. Tuần đầu chỉ ~5-23 tầng (không phải 20-30): 60 thể lực một ngày là ba lần leo, và
+  một nửa số lần thua.
+- **Hệ của trấn thủ** đi lần lượt (tầng 10 Kim, 20 Mộc, 30 Thủy, 40 Hỏa, 50 Thổ, 60 Kim, ..., 99 Thổ): theo
+  công thức (n − 1) mod 5 của mục 2 thì mọi tầng 10, 20, ..., 90 đều là Thổ, chín trấn thủ cùng một trận.
+  Tầng thường vẫn theo (n − 1) mod 5. Pháp bảo Cực phẩm ở tầng 30 / 60 / 90 vì thế là hệ Thủy / Kim / Hỏa.
+- Thẻ thể lực trên trang tháp ghi "mỗi lần leo 20" thay cho "mỗi bước". Kinh nghiệm linh thú: như thắng
+  một yêu thú, trấn thủ ×3; thắng tầng cũng đếm vào nhiệm vụ tông môn "thắng trận" và có thể rơi yêu cốt
+  như trận thường.
+- Tiện thể: các chuỗi tiếng Anh của trận pháp (đợt trước, chưa phát hành) còn để "linh thạch", "linh
+  khí", "tâm ma", "đạo tâm"; đã đổi sang tên tiếng Anh của game (spirit stones, qi, heart demon, Dao heart).
+- Ảnh: cảnh `tran-yeu-thap-nho1b` trên đầu trang tháp (prompt ở [vanquyen-art-todo.md](vanquyen-art-todo.md)
+  mục 8, `scripts/generate_vanquyen_art.py` đã có tên); trấn thủ dùng ảnh yêu vương, tầng thường ảnh yêu thú.
+- Flash: X3 96,4%, Plus 93,9%. Đã xem trên simulator X3; chưa thử trên máy thật.

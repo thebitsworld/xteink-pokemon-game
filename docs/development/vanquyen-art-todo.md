@@ -253,7 +253,7 @@ numbers, no letters. Wide landscape 3:2 image, 1536x1024. Match the style of
 the attached reference image.
 ```
 
-### 8. Trấn Yêu Tháp · lưu `tran-yeu-thap.webp` (ý 6)
+### 8. Trấn Yêu Tháp · lưu `tran-yeu-thap.webp` (ý 6, **đã có trong game**: cảnh `tran-yeu-thap-nho1b` trên đầu trang tháp)
 
 ```
 detailed grayscale pixel art, modern 16-bit style, monochrome, no color,

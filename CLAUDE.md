@@ -9,10 +9,10 @@ is in git history (before 2026-10-08).
 
 - Read first for Vạn Quyển: docs/development/vanquyen-handover.md "Start here" (state, numbers, next choices,
   tools). On `main`, unreleased (CHANGELOG [Unreleased]): tông môn phases 1-3 (save v12), Tàng Kinh Các (save v13),
-  công pháp need their linh căn (1,500 / 6,000), tiết khí and lễ, linh điền (save v14, 2026-12-10), trận pháp (save v15, 2026-12-10; Động phủ tiles), 32-bit built-in
+  công pháp need their linh căn (1,500 / 6,000), tiết khí and lễ, linh điền (save v14, 2026-12-10), trận pháp (save v15, 2026-12-10; Động phủ tiles), Trấn Yêu Tháp (save v16, 2026-12-10), 32-bit built-in
   string tables, Plus gray-image fix.
   Next release would be v2.8.0, only at the owner's word (re-upload `xteink-pokemon-vanquyen-art.zip` with it).
-  Next feature: the owner picks (Trấn Yêu Tháp or đệ tử; each needs a proposal first).
+  Next feature: the owner picks (đệ tử needs a proposal first).
 - v2.7.0 (2026-12-09): Vạn Quyển đốn ngộ, đạo tâm and tâm ma kiếp, alchemy furnaces, redesigned screens, full
   English names. Branches feat/vanquyen and feat/vanquyen-ui-polish are merged into main.
 - Host tests: all pass on main (2026-12-10, WSL `~/xpg-main`: 2948 passed, 11 skipped). I18nIntegrationTest had found a real bug: since

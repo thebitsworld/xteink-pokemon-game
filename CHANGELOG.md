@@ -2,6 +2,15 @@
 
 ### Added
 
+- **Vạn Quyển: Trấn Yêu Tháp (the Demon-Sealing Tower).** At Phi Thăng the last row of the Bí cảnh page opens a
+  tower of 99 floors, one fight each, every floor stronger (80% of Phi Thăng's stats on floor 1, +1.1% a floor).
+  A climb costs 20 thể lực, won or lost; a loss keeps the floor. The floors take the five elements in turn, and
+  every tenth floor (and floor 99) holds a trấn thủ with a trận of its element: Kim Cương (Thủ +30%), Trường Sinh
+  (heals 5% a turn), Huyền Băng (the beast hits 40% softer), Liệt Diễm (the cultivator loses 3% HP a turn), Hậu
+  Thổ (hộ thể takes the whole hit). A first clear gives 20 linh thạch and the beast's exp; a trấn thủ adds 100
+  linh thạch and 3 yêu đan, floors 30/60/90 a Cực phẩm pháp bảo. The record stays through chuyển thế, shows on
+  Động phủ, and the card on Today says when there is thể lực to climb. Save version 16; older saves load
+  unchanged.
 - **Vạn Quyển: trận pháp (formations).** From Trúc Cơ the cave holds three formations, three levels each,
   set up with linh thạch from a realm on (about 4,200 for all nine): Tụ Linh Trận (+2/+3/+5% linh khí from
   reading), Hộ Sơn Trận (5/8/10% less damage to the cultivator in fights; from level 2 it keeps every plot
