@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -111,6 +112,89 @@ TEST(ComicGeometry, ZoomTilesInReadingOrder) {
   // Neighbours overlap by 10% of the image.
   EXPECT_EQ(t0.x + t0.width - comic::zoomTile(1000, 1600, 1, false).x, 100);
   EXPECT_EQ(comic::zoomTile(1000, 1600, 4, false).width, 0);
+}
+
+// A white page with black-framed panels drawn in (values 0 = black ... 3 = white).
+struct TestPage {
+  int width;
+  int height;
+  std::vector<uint8_t> values;
+  TestPage(int w, int h) : width(w), height(h), values(static_cast<size_t>(w) * h, 3) {}
+  void fill(int x, int y, int w, int h, uint8_t v) {
+    for (int yy = y; yy < y + h; yy++)
+      for (int xx = x; xx < x + w; xx++) values[static_cast<size_t>(yy) * width + xx] = v;
+  }
+  // A panel: a black frame around a grey inside, like an inked panel with tones.
+  void panel(int x, int y, int w, int h) {
+    fill(x, y, w, h, 0);
+    fill(x + 2, y + 2, w - 4, h - 4, 2);
+  }
+  std::vector<comic::Rect> find(bool rtl = false) const {
+    return comic::findPanels(values.data(), width, height, rtl);
+  }
+};
+
+bool near(const comic::Rect& r, int x, int y, int w, int h) {
+  const int slack = 12;  // the padding added around a panel
+  return std::abs(r.x - x) <= slack && std::abs(r.y - y) <= slack && std::abs(r.width - w) <= 2 * slack &&
+         std::abs(r.height - h) <= 2 * slack;
+}
+
+TEST(ComicPanels, GridInReadingOrder) {
+  TestPage page(480, 800);
+  page.panel(20, 20, 210, 370);   // top left
+  page.panel(250, 20, 210, 370);  // top right
+  page.panel(20, 410, 440, 370);  // bottom, full width
+  page.fill(235, 790, 10, 6, 0);  // a page number in the margin
+  const auto panels = page.find();
+  ASSERT_EQ(panels.size(), 3u);
+  EXPECT_TRUE(near(panels[0], 20, 20, 210, 370));
+  EXPECT_TRUE(near(panels[1], 250, 20, 210, 370));
+  EXPECT_TRUE(near(panels[2], 20, 410, 440, 370));
+}
+
+TEST(ComicPanels, MangaReadsRightToLeft) {
+  TestPage page(480, 800);
+  page.panel(20, 20, 210, 760);
+  page.panel(250, 20, 210, 370);
+  page.panel(250, 410, 210, 370);
+  const auto panels = page.find(true);
+  ASSERT_EQ(panels.size(), 3u);
+  EXPECT_TRUE(near(panels[0], 250, 20, 210, 370));   // right column, top
+  EXPECT_TRUE(near(panels[1], 250, 410, 210, 370));  // right column, bottom
+  EXPECT_TRUE(near(panels[2], 20, 20, 210, 760));    // then the left column
+}
+
+TEST(ComicPanels, StrayDotsInAGutterDoNotJoinPanels) {
+  TestPage page(480, 800);
+  page.panel(20, 20, 440, 370);
+  page.panel(20, 410, 440, 370);
+  for (int x = 30; x < 450; x += 97) page.fill(x, 400, 1, 1, 0);  // dither specks in the gutter
+  EXPECT_EQ(page.find().size(), 2u);
+}
+
+TEST(ComicPanels, OnePanelOrNoGuttersMeansNone) {
+  TestPage single(480, 800);
+  single.panel(20, 20, 440, 760);
+  EXPECT_TRUE(single.find().empty());
+  TestPage splash(480, 800);
+  splash.fill(0, 0, 480, 800, 1);  // art to every edge
+  EXPECT_TRUE(splash.find().empty());
+  TestPage blank(480, 800);
+  EXPECT_TRUE(blank.find().empty());
+}
+
+TEST(ComicPanels, TooManyMeansNone) {
+  TestPage page(480, 800);
+  for (int row = 0; row < 6; row++)
+    for (int col = 0; col < 4; col++) page.panel(10 + col * 117, 10 + row * 130, 100, 115);
+  EXPECT_TRUE(page.find().empty());  // 24 panels: a page of thumbnails, not worth stepping through
+}
+
+TEST(ComicPanels, ScaleFitsTheScreenWithinLimits) {
+  EXPECT_FLOAT_EQ(comic::panelScale({0, 0, 240, 400}, 480, 800, 3.0f), 2.0f);
+  EXPECT_FLOAT_EQ(comic::panelScale({0, 0, 100, 100}, 480, 800, 2.0f), 2.0f);   // capped
+  EXPECT_FLOAT_EQ(comic::panelScale({0, 0, 480, 300}, 480, 800, 2.0f), 1.0f);   // already full width
 }
 
 }  // namespace

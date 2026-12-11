@@ -692,6 +692,55 @@ bool ImageBlock::decodeToCache(GfxRenderer& renderer, const bool imageGrayscale)
   return hasValidCache(grayscale);
 }
 
+bool ImageBlock::readCachedValues(GfxRenderer& renderer, std::vector<uint8_t>& values, uint16_t& cachedWidth,
+                                  uint16_t& cachedHeight, const bool imageGrayscale) const {
+  const bool grayscale = imageGrayscale && !renderer.isDisplayInverted();
+  const bool levels = cacheHasLevels(grayscale);
+  FsFile cacheFile;
+  if (!Storage.openFileForRead("IMG", getCachePath(imagePath, grayscale), cacheFile)) return false;
+  if (!readValidCacheHeader(cacheFile, width, height, cachedWidth, cachedHeight, levels)) {
+    cacheFile.close();
+    return false;
+  }
+  const size_t bytesPerRow = cacheBytesPerRow(cachedWidth, levels);
+  std::vector<uint8_t> row(bytesPerRow);
+  values.assign(static_cast<size_t>(cachedWidth) * cachedHeight, 3);
+  for (uint16_t y = 0; y < cachedHeight; y++) {
+    if (cacheFile.read(row.data(), bytesPerRow) != static_cast<int>(bytesPerRow)) {
+      cacheFile.close();
+      return false;
+    }
+    uint8_t* out = values.data() + static_cast<size_t>(y) * cachedWidth;
+    for (uint16_t x = 0; x < cachedWidth; x++) {
+      out[x] = levels ? static_cast<uint8_t>((row[x] >> 4) & 0x03)
+                      : static_cast<uint8_t>((row[x >> 2] >> (6 - (x & 3) * 2)) & 0x03);
+    }
+  }
+  cacheFile.close();
+  return true;
+}
+
+void ImageBlock::paintWhite(GfxRenderer& renderer, const int x, const int y, const int width, const int height,
+                            const bool imageGrayscale) {
+  const bool grayscale = imageGrayscale && !renderer.isDisplayInverted();
+  const bool levels = cacheHasLevels(grayscale);
+  const int x0 = std::max(0, x), y0 = std::max(0, y);
+  const int x1 = std::min(renderer.getScreenWidth(), x + width), y1 = std::min(renderer.getScreenHeight(), y + height);
+  if (x0 >= x1 || y0 >= y1) return;
+  DirectPixelWriter pw;
+  pw.init(renderer, grayscale, !grayscale);
+  for (int row = y0; row < y1; ++row) {
+    pw.beginRow(row);
+    for (int col = x0; col < x1; ++col) {
+      if (levels) {
+        pw.writePixelLevel(col, 3, 15);
+      } else {
+        pw.writePixel(col, 3);
+      }
+    }
+  }
+}
+
 bool ImageBlock::serialize(Print& file) {
   return serialization::tryWriteString(file, imagePath) && serialization::tryWriteString(file, sourcePath) &&
          serialization::tryWritePod(file, width) && serialization::tryWritePod(file, height);

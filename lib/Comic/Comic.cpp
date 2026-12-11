@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
+#include <utility>
 
 namespace comic {
 namespace {
@@ -192,6 +193,222 @@ Rect zoomTile(const int imageWidth, const int imageHeight, const int index, cons
   r.x = right ? imageWidth - r.width : 0;
   r.y = bottom ? imageHeight - r.height : 0;
   return r;
+}
+
+namespace {
+
+struct PanelFinder {
+  const uint8_t* values;
+  int width;
+  int height;
+  bool rightToLeft;
+  int wideGapX;
+  int wideGapY;
+  int minPartX;
+  int minPartY;
+  std::vector<Rect> panels;
+  bool tooMany = false;
+
+  bool ink(const int x, const int y) const { return values[static_cast<size_t>(y) * width + x] < 3; }
+
+  // Ink pixels allowed in a gutter line: dithering and stray dots leave a few.
+  static int tolerance(const int length) { return std::max(1, length / 100); }
+
+  int rowInk(const int y, const Rect& r) const {
+    int count = 0;
+    for (int x = r.x; x < r.x + r.width; x++) count += ink(x, y) ? 1 : 0;
+    return count;
+  }
+
+  int columnInk(const int x, const Rect& r) const {
+    int count = 0;
+    for (int y = r.y; y < r.y + r.height; y++) count += ink(x, y) ? 1 : 0;
+    return count;
+  }
+
+  // The region shrunk to its ink; width 0 when it holds none.
+  Rect trim(Rect r) const {
+    const int rowTol = tolerance(r.width), colTol = tolerance(r.height);
+    while (r.height > 0 && rowInk(r.y, r) <= rowTol) {
+      r.y++;
+      r.height--;
+    }
+    while (r.height > 0 && rowInk(r.y + r.height - 1, r) <= rowTol) r.height--;
+    if (r.height == 0) return Rect{};
+    while (r.width > 0 && columnInk(r.x, r) <= colTol) {
+      r.x++;
+      r.width--;
+    }
+    while (r.width > 0 && columnInk(r.x + r.width - 1, r) <= colTol) r.width--;
+    if (r.width == 0) return Rect{};
+    return r;
+  }
+
+  // A soft gutter line: art (a branch, a balloon's tail) crosses it, but at most a fifth of it is ink and one of its
+  // ends is paper; a line through a panel's inside meets the panel's frame at both ends.
+  bool softBlank(const Rect& r, const bool column, const int at) const {
+    const int length = column ? r.height : r.width;
+    const int end = std::max(3, length / 40);
+    int count = 0;
+    bool inkAtStart = false, inkAtEnd = false;
+    for (int i = 0; i < length; i++) {
+      const bool isInk = column ? ink(r.x + at, r.y + i) : ink(r.x + i, r.y + at);
+      if (!isInk) continue;
+      if (i < end) inkAtStart = true;
+      if (i >= length - end) inkAtEnd = true;
+      if ((inkAtStart && inkAtEnd) || ++count * 5 > length) return false;
+    }
+    return true;
+  }
+
+  bool lineBlank(const Rect& r, const bool column, const int at, const bool soft) const {
+    const int count = column ? columnInk(r.x + at, r) : rowInk(r.y + at, r);
+    return count <= tolerance(column ? r.height : r.width) || (soft && softBlank(r, column, at));
+  }
+
+  // A panel's frame: a line at least half ink.
+  bool frameLine(const Rect& r, const bool column, const int at) const {
+    const int length = column ? r.height : r.width;
+    if (at < 0 || at >= (column ? r.width : r.height)) return false;
+    return (column ? columnInk(r.x + at, r) : rowInk(r.y + at, r)) * 2 >= length;
+  }
+
+  bool frameNear(const Rect& r, const bool column, const int from, const int step) const {
+    for (int k = 0; k < 3; k++) {
+      if (frameLine(r, column, from + k * step)) return true;
+    }
+    return false;
+  }
+
+  // The region cut along its gutters: bands of rows, or (columns) bands of columns. A gutter is a run of blank lines
+  // (soft: softBlank() lines too) at least wideGap wide, or narrower - down to one pixel, as gutters of a page drawn
+  // at screen size can be - with a panel frame on each side. Bands thinner than minPart join their neighbour.
+  std::vector<Rect> split(const Rect& r, const bool columns, const bool soft = false) const {
+    const int length = columns ? r.width : r.height;
+    const int wideGap = columns ? wideGapX : wideGapY;
+    const int minPart = columns ? minPartX : minPartY;
+    std::vector<std::pair<int, int>> bands;  // [start, end) along the cut direction
+    int bandStart = 0;
+    int i = 0;
+    while (i < length) {
+      if (!lineBlank(r, columns, i, soft)) {
+        i++;
+        continue;
+      }
+      int gapEnd = i;
+      while (gapEnd < length && lineBlank(r, columns, gapEnd, soft)) gapEnd++;
+      const bool inside = i > 0 && gapEnd < length;
+      if (inside && (gapEnd - i >= wideGap || (frameNear(r, columns, i - 1, -1) && frameNear(r, columns, gapEnd, 1)))) {
+        bands.emplace_back(bandStart, i);
+        bandStart = gapEnd;
+      }
+      i = gapEnd;
+    }
+    bands.emplace_back(bandStart, length);
+    // Slivers: a speck (a page number) is dropped; a stray line of art cut off by a gap in the drawing joins the
+    // band before, or the next one.
+    for (size_t b = 0; b < bands.size() && bands.size() > 1;) {
+      if (bands[b].second - bands[b].first >= minPart) {
+        b++;
+        continue;
+      }
+      const Rect sliver = trim(columns ? Rect{r.x + bands[b].first, r.y, bands[b].second - bands[b].first, r.height}
+                                       : Rect{r.x, r.y + bands[b].first, r.width, bands[b].second - bands[b].first});
+      if (sliver.width == 0 || (sliver.width * 8 < width && sliver.height * 8 < height)) {
+        bands.erase(bands.begin() + static_cast<long>(b));
+        continue;
+      }
+      if (b > 0) {
+        bands[b - 1].second = bands[b].second;
+      } else {
+        bands[b + 1].first = bands[b].first;
+      }
+      bands.erase(bands.begin() + static_cast<long>(b));
+    }
+    std::vector<Rect> parts;
+    if (bands.size() < 2) return parts;
+    for (const auto& band : bands) {
+      parts.push_back(columns ? Rect{r.x + band.first, r.y, band.second - band.first, r.height}
+                              : Rect{r.x, r.y + band.first, r.width, band.second - band.first});
+    }
+    return parts;
+  }
+
+  void cut(Rect r, const int depth) {
+    if (tooMany) return;
+    r = trim(r);
+    if (r.width == 0) return;
+    if (depth < 8) {
+      std::vector<Rect> rows = split(r, false);
+      if (rows.size() >= 2) {
+        for (const Rect& row : rows) cut(row, depth + 1);
+        return;
+      }
+      std::vector<Rect> columns = split(r, true);
+      if (columns.size() >= 2) {
+        if (rightToLeft) std::reverse(columns.begin(), columns.end());
+        for (const Rect& column : columns) cut(column, depth + 1);
+        return;
+      }
+      // No clean gutter either way: try again letting art cross the gutters.
+      rows = split(r, false, true);
+      if (rows.size() >= 2) {
+        for (const Rect& row : rows) cut(row, depth + 1);
+        return;
+      }
+      columns = split(r, true, true);
+      if (columns.size() >= 2) {
+        if (rightToLeft) std::reverse(columns.begin(), columns.end());
+        for (const Rect& column : columns) cut(column, depth + 1);
+        return;
+      }
+    }
+    panels.push_back(r);
+    if (static_cast<int>(panels.size()) > MAX_PANELS * 2) tooMany = true;
+  }
+};
+
+}  // namespace
+
+std::vector<Rect> findPanels(const uint8_t* values, const int width, const int height, const bool rightToLeft) {
+  if (!values || width < 16 || height < 16) return {};
+  PanelFinder finder{values,
+                     width,
+                     height,
+                     rightToLeft,
+                     std::max(3, width / 120),
+                     std::max(3, height / 120),
+                     // Narrower or shorter parts are art split by white inside a panel without a frame.
+                     std::max(8, width / 6),
+                     std::max(8, height / 10),
+                     {},
+                     false};
+  finder.cut(Rect{0, 0, width, height}, 0);
+  if (finder.tooMany) return {};
+  // Specks: page numbers, signatures, stray marks.
+  const long pageArea = static_cast<long>(width) * height;
+  std::vector<Rect> panels;
+  for (const Rect& p : finder.panels) {
+    const long area = static_cast<long>(p.width) * p.height;
+    if (area * 200 < pageArea && p.width * 8 < width && p.height * 8 < height) continue;
+    panels.push_back(p);
+  }
+  if (panels.size() < 2 || static_cast<int>(panels.size()) > MAX_PANELS) return {};
+  // A little paper around each panel, inside the page.
+  const int padX = std::max(2, width / 100), padY = std::max(2, height / 100);
+  for (Rect& p : panels) {
+    const int x0 = std::max(0, p.x - padX), y0 = std::max(0, p.y - padY);
+    const int x1 = std::min(width, p.x + p.width + padX), y1 = std::min(height, p.y + p.height + padY);
+    p = Rect{x0, y0, x1 - x0, y1 - y0};
+  }
+  return panels;
+}
+
+float panelScale(const Rect& panel, const int screenWidth, const int screenHeight, const float maxZoom) {
+  if (panel.width <= 0 || panel.height <= 0) return 1.0f;
+  const float scale = std::min(static_cast<float>(screenWidth) / static_cast<float>(panel.width),
+                               static_cast<float>(screenHeight) / static_cast<float>(panel.height));
+  return std::max(1.0f, std::min(scale, maxZoom));
 }
 
 }  // namespace comic

@@ -261,6 +261,9 @@ struct ComicView {
   int y = 0;
   int width = 0;
   int height = 0;
+  // Panel view: the panel's place on the screen; the rest is painted white.
+  bool focused = false;
+  comic::Rect focus;
 };
 
 bool comicView(const Xtc& xtc, const GfxRenderer& renderer, const uint32_t page, const int zoomTile,
@@ -303,7 +306,16 @@ ImageBlock comicBlock(const ComicView& view, const uint32_t page) {
 }
 
 bool drawComicView(GfxRenderer& renderer, const ComicView& view, const uint32_t page) {
-  return comicBlock(view, page).render(renderer, view.x, view.y, true, true);
+  if (!comicBlock(view, page).render(renderer, view.x, view.y, true, true)) return false;
+  if (view.focused) {
+    const int screenWidth = renderer.getScreenWidth(), screenHeight = renderer.getScreenHeight();
+    const comic::Rect& f = view.focus;
+    ImageBlock::paintWhite(renderer, 0, 0, screenWidth, f.y);
+    ImageBlock::paintWhite(renderer, 0, f.y + f.height, screenWidth, screenHeight - f.y - f.height);
+    ImageBlock::paintWhite(renderer, 0, f.y, f.x, f.height);
+    ImageBlock::paintWhite(renderer, f.x + f.width, f.y, screenWidth - f.x - f.width, f.height);
+  }
+  return true;
 }
 
 // Draws a page fitted to the screen in the renderer's current mode. Returns false when the page cannot be read.
@@ -321,6 +333,50 @@ bool decodeComicView(GfxRenderer& renderer, const ComicView& view, const uint32_
   return cached;
 }
 
+// The largest zoom for panels: about the 2x2 zoom's (more needs a taller decode band than the cache writer has), and
+// no further than the image's own pixels.
+constexpr float COMIC_PANEL_MAX_ZOOM = 1.8f;
+// Panels a little narrower than the screen are shown at the page's own size (shifted to the middle), from the
+// cache the page already has.
+constexpr float COMIC_PANEL_MIN_ZOOM = 1.25f;
+
+// How panel `index` is shown: the page drawn at the panels' zoom, placed so the panel sits in the middle of the
+// screen.
+bool comicPanelView(const Xtc& xtc, const GfxRenderer& renderer, const uint32_t page, const comic::Rect& panel,
+                    const int fitWidth, const int fitHeight, const float pageZoom, const uint8_t contrast,
+                    ComicView& view) {
+  const int screenWidth = renderer.getScreenWidth();
+  const int screenHeight = renderer.getScreenHeight();
+  const bool zoomed = comic::panelScale(panel, screenWidth, screenHeight, COMIC_PANEL_MAX_ZOOM) >= COMIC_PANEL_MIN_ZOOM &&
+                      pageZoom >= COMIC_PANEL_MIN_ZOOM;
+  const float scale = zoomed ? pageZoom : 1.0f;
+  comic::Rect rect;
+  rect.width = static_cast<int>(static_cast<float>(fitWidth) * scale + 0.5f);
+  rect.height = static_cast<int>(static_cast<float>(fitHeight) * scale + 0.5f);
+  const int shownWidth = static_cast<int>(static_cast<float>(panel.width) * scale + 0.5f);
+  const int shownHeight = static_cast<int>(static_cast<float>(panel.height) * scale + 0.5f);
+  rect.x = (screenWidth - shownWidth) / 2 - static_cast<int>(static_cast<float>(panel.x) * scale + 0.5f);
+  rect.y = (screenHeight - shownHeight) / 2 - static_cast<int>(static_cast<float>(panel.y) * scale + 0.5f);
+  view.focused = true;
+  view.focus = comic::Rect{(screenWidth - shownWidth) / 2, (screenHeight - shownHeight) / 2, shownWidth, shownHeight};
+  if (rect.width <= 0 || rect.height <= 0 || rect.width > INT16_MAX || rect.height > INT16_MAX) return false;
+  view.x = rect.x;
+  view.y = rect.y;
+  view.width = rect.width;
+  view.height = rect.height;
+  if (zoomed) {
+    view.imagePath = comicImagePath(xtc, page, rect, contrast, false);
+  } else {
+    // The whole page's own cache: same size, only placed elsewhere.
+    ComicView whole;
+    if (!comicView(xtc, renderer, page, -1, contrast, whole)) return false;
+    view.imagePath = whole.imagePath;
+    view.width = whole.width;
+    view.height = whole.height;
+  }
+  return true;
+}
+
 // A double page (wider than tall) on a portrait screen is drawn in landscape: the renderer turns for as long as the
 // guard lives (the page, its grey passes and its cache all use the turned coordinates), then turns back.
 class ComicOrientation {
@@ -330,8 +386,11 @@ class ComicOrientation {
     uint16_t width = 0, height = 0;
     if (basePortrait && xtc.comicPageSize(page, width, height) && comic::isDoublePage(width, height)) {
       renderer.setOrientation(GfxRenderer::LandscapeClockwise);
+      turned = true;
     }
   }
+  // A double page drawn turned: shown whole, never in panels.
+  bool turnedToLandscape() const { return turned; }
   ~ComicOrientation() { renderer.setOrientation(saved); }
   ComicOrientation(const ComicOrientation&) = delete;
   ComicOrientation& operator=(const ComicOrientation&) = delete;
@@ -339,6 +398,7 @@ class ComicOrientation {
  private:
   GfxRenderer& renderer;
   GfxRenderer::Orientation saved;
+  bool turned = false;
 };
 
 // Removes a page's extracted image and every pixel cache made from it.
@@ -352,7 +412,7 @@ void removeComicImage(const std::string& imagePath) {
   if (Storage.exists(imagePath.c_str())) Storage.remove(imagePath.c_str());
 }
 
-constexpr size_t COMIC_CACHED_ZOOMS = 2;
+constexpr size_t COMIC_CACHED_ZOOMS = 3;  // a zoomed page, or the panel zoom of the page shown and the next
 // Background preparation (PLAN 144): a page is decoded once the reader has been left alone this long.
 constexpr uint32_t COMIC_PREPARE_IDLE_MS = 5000;
 #endif
@@ -460,6 +520,7 @@ void XtcReaderActivity::openReaderMenu() {
     comicOptions.zoomed = comicZoomTile >= 0;
     comicOptions.contrast = comicContrast;
     comicOptions.rightToLeft = xtc->comicRightToLeft();
+    comicOptions.panels = comicPanelMode;
     if (comicOptions.isComic) {
       if (comicPreparedContrast != comicContrast) loadComicPrepared();
       comicOptions.preparedPages = comicPreparedCount;
@@ -811,6 +872,26 @@ void XtcReaderActivity::loop() {
         comicZoomTile = -1;
       }
     }
+    // Panel view: page turns step through the page's panels; past the last one the next page opens on its first,
+    // before the first one the page before opens on its last.
+    if (!tileStepped && comicPanelMode && comicZoomTile < 0 && currentPage < pageCount &&
+        comicPanelIndexPage == currentPage) {
+      const ComicPanels* panels = comicPanelsFor(currentPage, false);
+      const int count = panels ? static_cast<int>(panels->rects.size()) : 0;
+      if (nextTriggered && comicPanelIndex + 1 < count) {
+        comicPanelIndex++;
+        tileStepped = true;
+      } else if (prevTriggered && !nextTriggered && comicPanelIndex > 0 && count > 0) {
+        comicPanelIndex--;
+        tileStepped = true;
+      } else if (nextTriggered) {
+        comicPanelIndexPage = currentPage + 1;
+        comicPanelIndex = 0;
+      } else if (prevTriggered && currentPage > 0) {
+        comicPanelIndexPage = currentPage - 1;
+        comicPanelIndex = COMIC_PANEL_LAST;
+      }
+    }
     if (tileStepped) {
       needsUpdate = true;
     } else
@@ -871,18 +952,20 @@ constexpr uint8_t COMIC_SETTINGS_MAGIC = 'C';
 void XtcReaderActivity::loadComicSettings() {
   FsFile file;
   if (!Storage.openFileForRead("CBZ", xtc->getCachePath() + COMIC_SETTINGS_FILE, file)) return;
-  uint8_t data[3] = {};
-  const bool read = file.read(data, sizeof(data)) == sizeof(data);
+  uint8_t data[4] = {};
+  const int read = file.read(data, sizeof(data));
   file.close();
-  if (!read || data[0] != COMIC_SETTINGS_MAGIC) return;
+  if (read < 3 || data[0] != COMIC_SETTINGS_MAGIC) return;
   comicContrast = data[1] < 3 ? data[1] : 0;
   xtc->setComicRightToLeft(data[2] != 0);
+  comicPanelMode = read >= 4 && data[3] != 0;  // the fourth byte came with panel view
 }
 
 void XtcReaderActivity::saveComicSettings() const {
   FsFile file;
   if (!Storage.openFileForWrite("CBZ", xtc->getCachePath() + COMIC_SETTINGS_FILE, file)) return;
-  const uint8_t data[3] = {COMIC_SETTINGS_MAGIC, comicContrast, static_cast<uint8_t>(xtc->comicRightToLeft() ? 1 : 0)};
+  const uint8_t data[4] = {COMIC_SETTINGS_MAGIC, comicContrast, static_cast<uint8_t>(xtc->comicRightToLeft() ? 1 : 0),
+                           static_cast<uint8_t>(comicPanelMode ? 1 : 0)};
   file.write(data, sizeof(data));
   file.close();
 }
@@ -1419,6 +1502,7 @@ void XtcReaderActivity::onReaderMenuConfirm(const int action) {
       break;
     case XtcReaderMenuActivity::MenuAction::COMIC_CONTRAST:
     case XtcReaderMenuActivity::MenuAction::COMIC_RIGHT_TO_LEFT:
+    case XtcReaderMenuActivity::MenuAction::COMIC_PANELS:
 #if defined(CROSSINK_COMIC)
       resumeReadingStatsTimer("reader_menu_return");
       {
@@ -1427,6 +1511,12 @@ void XtcReaderActivity::onReaderMenuConfirm(const int action) {
             XtcReaderMenuActivity::MenuAction::COMIC_CONTRAST) {
           comicContrast = static_cast<uint8_t>((comicContrast + 1) % 3);
           comicPrepareFinished = false;  // the new step has its own pages to prepare
+        } else if (static_cast<XtcReaderMenuActivity::MenuAction>(action) ==
+                   XtcReaderMenuActivity::MenuAction::COMIC_PANELS) {
+          comicPanelMode = !comicPanelMode;
+          comicPanelIndex = 0;
+          comicPanelIndexPage = currentPage;
+          comicZoomTile = -1;
         } else {
           xtc->setComicRightToLeft(!xtc->comicRightToLeft());
         }
@@ -2052,6 +2142,29 @@ void XtcReaderActivity::renderComicPage(const uint32_t pageToRender) {
     comicZoomTile = -1;
     viewOk = comicView(*xtc, renderer, pageToRender, -1, comicContrast, view);
   }
+  bool panelZoomed = false;
+  if (viewOk && zoomTile < 0 && comicPanelMode && !turned->turnedToLandscape()) {
+    if (comicPanelIndexPage != pageToRender) {
+      comicPanelIndexPage = pageToRender;
+      comicPanelIndex = 0;  // reached by a jump, not a page turn
+    }
+    const ComicPanels* panels = comicPanelsFor(pageToRender, true);
+    if (panels && !panels->rects.empty()) {
+      const int count = static_cast<int>(panels->rects.size());
+      if (comicPanelIndex == COMIC_PANEL_LAST || comicPanelIndex >= count) comicPanelIndex = count - 1;
+      if (comicPanelIndex < 0) comicPanelIndex = 0;
+      ComicView panelView;
+      if (comicPanelView(*xtc, renderer, pageToRender, panels->rects[comicPanelIndex], panels->fitWidth,
+                         panels->fitHeight, panels->zoom, comicContrast, panelView)) {
+        panelZoomed = panelView.imagePath != view.imagePath;
+        if (!panelZoomed || decodeComicView(renderer, panelView, pageToRender, "panel")) {
+          view = panelView;
+        } else {
+          panelZoomed = false;
+        }
+      }
+    }
+  }
   renderer.clearScreen();
   if (!viewOk || !drawComicView(renderer, view, pageToRender)) {
     renderer.clearScreen();
@@ -2079,7 +2192,7 @@ void XtcReaderActivity::renderComicPage(const uint32_t pageToRender) {
   });
   LOG_INF("CBZ", "page %u tile %d: draw %lu ms, total %lu ms", static_cast<unsigned>(pageToRender), zoomTile,
           decoded - started, millis() - started);
-  if (zoomTile >= 0) {
+  if (zoomTile >= 0 || panelZoomed) {
     keepComicCache(view.imagePath);
   } else {
     markComicPrepared(pageToRender, true);
@@ -2101,7 +2214,70 @@ void XtcReaderActivity::renderComicPage(const uint32_t pageToRender) {
   if (comicView(*xtc, renderer, ahead, -1, comicContrast, aheadView)) {
     markComicPrepared(ahead, decodeComicView(renderer, aheadView, ahead, "ahead"));
   }
+  // Panel view: the next page's panels, and the zoom of the panel it opens on (its first, or its last going back).
+  if (comicPanelMode && !aheadTurned.turnedToLandscape()) {
+    const ComicPanels* panels = comicPanelsFor(ahead, true);
+    if (panels && !panels->rects.empty()) {
+      const comic::Rect& first = backwards ? panels->rects.back() : panels->rects.front();
+      ComicView panelView;
+      if (comicPanelView(*xtc, renderer, ahead, first, panels->fitWidth, panels->fitHeight, panels->zoom,
+                         comicContrast, panelView) &&
+          panelView.imagePath != aheadView.imagePath && decodeComicView(renderer, panelView, ahead, "panel ahead")) {
+        keepComicCache(panelView.imagePath);
+        if (panelZoomed) keepComicCache(view.imagePath);  // the panel shown stays the newest
+      }
+    }
+  }
   comicLastActivityMs = millis();
+}
+
+// The panels of a page, from the two kept (the page shown and the one ahead), else found now when `find` (the whole
+// page decoded into its cache first). Null when they cannot be found.
+const XtcReaderActivity::ComicPanels* XtcReaderActivity::comicPanelsFor(const uint32_t page, const bool find) {
+  for (const ComicPanels& kept : comicPanels) {
+    if (kept.page == page && kept.contrast == comicContrast && kept.rightToLeft == xtc->comicRightToLeft()) {
+      return &kept;
+    }
+  }
+  if (!find) return nullptr;
+  // Replace the entry that is neither this page nor the one next to the page shown.
+  ComicPanels& slot = (comicPanels[0].page == currentPage) ? comicPanels[1] : comicPanels[0];
+  slot = ComicPanels{};
+  const unsigned long started = millis();
+  ComicView whole;
+  if (!comicView(*xtc, renderer, page, -1, comicContrast, whole) || !decodeComicView(renderer, whole, page, "panels")) {
+    return nullptr;
+  }
+  markComicPrepared(page, true);
+  std::vector<uint8_t> values;
+  uint16_t width = 0, height = 0;
+  if (!comicBlock(whole, page).readCachedValues(renderer, values, width, height)) return nullptr;
+  slot.rects = comic::findPanels(values.data(), width, height, xtc->comicRightToLeft());
+  slot.page = page;
+  slot.contrast = comicContrast;
+  slot.rightToLeft = xtc->comicRightToLeft();
+  slot.fitWidth = width;
+  slot.fitHeight = height;
+  // One zoom for the page (one decode for all its panels): the largest that fits every panel needing one, never past
+  // the image's own pixels.
+  uint16_t sourceWidth = 0, sourceHeight = 0;
+  float maxZoom = COMIC_PANEL_MAX_ZOOM;
+  if (xtc->comicPageSize(page, sourceWidth, sourceHeight) && width > 0) {
+    maxZoom = std::min(maxZoom, std::max(1.0f, static_cast<float>(sourceWidth) / static_cast<float>(width)));
+  }
+  float zoom = maxZoom;
+  bool anyZoomed = false;
+  for (const comic::Rect& panel : slot.rects) {
+    const float fit = comic::panelScale(panel, renderer.getScreenWidth(), renderer.getScreenHeight(), maxZoom);
+    if (fit >= COMIC_PANEL_MIN_ZOOM) {
+      zoom = std::min(zoom, fit);
+      anyZoomed = true;
+    }
+  }
+  slot.zoom = anyZoomed ? zoom : 1.0f;
+  LOG_INF("CBZ", "page %u: %u panels, zoom %.2f (%lu ms)", static_cast<unsigned>(page),
+          static_cast<unsigned>(slot.rects.size()), static_cast<double>(slot.zoom), millis() - started);
+  return &slot;
 }
 
 void XtcReaderActivity::keepComicCache(const std::string& imagePath) {

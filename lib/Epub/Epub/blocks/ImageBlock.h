@@ -4,6 +4,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "Block.h"
 
@@ -47,6 +48,13 @@ class ImageBlock final : public Block {
   // than the screen), so render() can draw it, or any part of it, from the cache. JPEG and PNG only. True when the
   // cache is there afterwards.
   bool decodeToCache(GfxRenderer& renderer, bool imageGrayscale = true);
+  // xteink-pokemon: the decoded pixels from the cache, one byte each, 0 = black ... 3 = white (the 2-bit value both
+  // cache kinds hold). False when there is no valid cache (decodeToCache() first). For CBZ panels (PLAN 145).
+  bool readCachedValues(GfxRenderer& renderer, std::vector<uint8_t>& values, uint16_t& cachedWidth,
+                        uint16_t& cachedHeight, bool imageGrayscale = true) const;
+  // xteink-pokemon: paints an area white the way a cached image's white pixels are drawn, in whichever pass the
+  // renderer is in (CBZ panel view hides the panels around the one shown).
+  static void paintWhite(GfxRenderer& renderer, int x, int y, int width, int height, bool imageGrayscale = true);
   bool serialize(Print& file);
   static std::unique_ptr<ImageBlock> deserialize(FsFile& file);
 

@@ -75,4 +75,16 @@ constexpr int ZOOM_OVERLAP_PERCENT = 10;
 // way, so neighbours overlap by ZOOM_OVERLAP_PERCENT of the image.
 Rect zoomTile(int imageWidth, int imageHeight, int index, bool rightToLeft);
 
+// Panels of a page (PLAN 145), found the way most comic converters do (an X-Y cut): the page splits along white
+// gutters - rows, then columns, again inside each part - and every part that splits no further is a panel, trimmed
+// to its ink and padded a little. `values` is the page as drawn, one byte a pixel, 0 = black ... 3 = white (any
+// value under 3 is ink). Panels come in reading order: top to bottom, and in a row left to right (right to left for
+// manga). Specks (page numbers) are dropped. An empty list means "no panels worth stepping through": the page has
+// one panel, too many (over MAX_PANELS), or no white gutters.
+constexpr int MAX_PANELS = 16;
+std::vector<Rect> findPanels(const uint8_t* values, int width, int height, bool rightToLeft);
+
+// How a panel is shown: the scale (times the page's own drawn size) that fits it on the screen, at most maxZoom.
+float panelScale(const Rect& panel, int screenWidth, int screenHeight, float maxZoom);
+
 }  // namespace comic

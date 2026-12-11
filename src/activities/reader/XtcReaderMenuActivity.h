@@ -17,6 +17,7 @@ struct XtcReaderComicOptions {
   bool zoomed = false;
   uint8_t contrast = 0;  // 0 normal, 1 bold, 2 bolder
   bool rightToLeft = false;
+  bool panels = false;         // panel view (PLAN 145)
   uint32_t preparedPages = 0;  // pages decoded and kept on the card (PLAN 144)
   uint32_t pageCount = 0;
   bool preparingAll = false;
@@ -38,6 +39,7 @@ class XtcReaderMenuActivity final : public Activity {
     COMIC_CONTRAST,       // next contrast step
     COMIC_RIGHT_TO_LEFT,  // manga reading order on / off
     COMIC_PREPARE,        // prepare every page now (on / off)
+    COMIC_PANELS,         // panel view on / off
   };
 
   using ComicOptions = XtcReaderComicOptions;
@@ -55,9 +57,9 @@ class XtcReaderMenuActivity final : public Activity {
   bool allowGlobalHomeGesture() const override { return false; }
 
  private:
-  using UiHost = UiAppHost<13, 2>;
+  using UiHost = UiAppHost<14, 2>;
   using UiApp = UiHost::App;
-  static constexpr size_t kMaxMenuItems = 13;
+  static constexpr size_t kMaxMenuItems = 14;
 
   struct MenuItem {
     MenuAction action;

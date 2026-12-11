@@ -49,6 +49,7 @@ std::vector<XtcReaderMenuActivity::MenuItem> XtcReaderMenuActivity::buildMenuIte
   menuItems.reserve(kMaxMenuItems);
   if (comic.isComic) {
     menuItems.push_back({MenuAction::COMIC_ZOOM, comic.zoomed ? StrId::STR_COMIC_WHOLE_PAGE : StrId::STR_COMIC_ZOOM_IN});
+    menuItems.push_back({MenuAction::COMIC_PANELS, StrId::STR_COMIC_PANELS});
     menuItems.push_back({MenuAction::COMIC_CONTRAST, StrId::STR_COMIC_CONTRAST});
     menuItems.push_back({MenuAction::COMIC_RIGHT_TO_LEFT, StrId::STR_COMIC_RIGHT_TO_LEFT});
     if (comic.pageCount > 0) menuItems.push_back({MenuAction::COMIC_PREPARE, StrId::STR_COMIC_PREPARE});
@@ -217,6 +218,9 @@ void XtcReaderMenuActivity::refreshListItems() {
     } else if (items[index].action == MenuAction::COMIC_RIGHT_TO_LEFT) {
       listItems[index].toggle = true;
       listItems[index].toggleChecked = comic.rightToLeft;
+    } else if (items[index].action == MenuAction::COMIC_PANELS) {
+      listItems[index].toggle = true;
+      listItems[index].toggleChecked = comic.panels;
     } else if (items[index].action == MenuAction::COMIC_PREPARE) {
       if (comic.preparingAll) {
         snprintf(comicPrepareValue, sizeof(comicPrepareValue), "%s %u/%u", I18N.get(StrId::STR_COMIC_PREPARE_RUNNING),

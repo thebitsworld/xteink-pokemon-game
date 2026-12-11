@@ -7,6 +7,9 @@
 
 #pragma once
 #include <Xtc.h>
+#if defined(CROSSINK_COMIC)
+#include <Comic.h>
+#endif
 
 #include <atomic>
 #include <memory>
@@ -105,6 +108,24 @@ class XtcReaderActivity final : public Activity {
   std::atomic<bool> comicPrepareTick{false};
   std::atomic<bool> comicScreenShowsPage{false};  // false once anything asked for a redraw or covered the page
   std::atomic<uint32_t> comicLastActivityMs{0};
+  // Panel view (PLAN 145): page turns step through a page's panels. Found from the whole page's cache and kept for
+  // the page shown and the one decoded ahead. zoom = how many times the whole page's drawn size the panels are shown
+  // at (1 = from the whole page's own cache, shifted).
+  struct ComicPanels {
+    uint32_t page = UINT32_MAX;
+    uint8_t contrast = 0;
+    bool rightToLeft = false;
+    int fitWidth = 0;
+    int fitHeight = 0;
+    float zoom = 1.0f;
+    std::vector<comic::Rect> rects;
+  };
+  static constexpr int COMIC_PANEL_LAST = -2;  // the page's last panel, once its panels are known
+  bool comicPanelMode = false;
+  int comicPanelIndex = 0;
+  uint32_t comicPanelIndexPage = UINT32_MAX;  // the page comicPanelIndex belongs to
+  ComicPanels comicPanels[2];                 // render task owned; the main task reads them under RenderLock
+  const ComicPanels* comicPanelsFor(uint32_t page, bool find);
   void loadComicPrepared();
   void markComicPrepared(uint32_t page, bool ok);
   void prepareNextComicPage();
