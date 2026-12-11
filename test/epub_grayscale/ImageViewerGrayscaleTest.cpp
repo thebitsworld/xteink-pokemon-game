@@ -22,6 +22,43 @@ TEST(ImageViewerGrayscale, CompletePassUsesDirectAndRebuildsBwChrome) {
   EXPECT_EQ(r.events, (std::vector<std::string>{"direct", "gray", "cleanup"}));
   EXPECT_EQ(r.mode, GfxRenderer::BW);
 }
+// xteink-pokemon: with PSRAM the first pass's B/W page is kept and put back, so the picture is drawn three times.
+TEST(ImageViewerGrayscale, KeptBwPageSkipsTheFourthDraw) {
+  GfxRenderer::largeScratch = true;
+  GfxRenderer r(32, 32);
+  int calls = 0;
+  ASSERT_TRUE(renderImageViewerGrayscale(r, [&](bool, bool) {
+    r.clearScreen(r.mode == GfxRenderer::BW ? 0xa5 : r.mode == GfxRenderer::GRAYSCALE_LSB ? 0x55 : 0x33);
+    ++calls;
+    return true;
+  }));
+  GfxRenderer::largeScratch = false;
+  EXPECT_EQ(calls, 3);
+  EXPECT_EQ(r.rowCachePasses, 3);  // each pass restarts the row cache's order
+  EXPECT_EQ(r.rowCacheOpen, 0);    // and the cache is closed again
+  EXPECT_EQ(r.bw[0], 0xa5);        // the B/W page is back, not a selector plane
+  EXPECT_TRUE(r.savedBw.empty());
+  EXPECT_EQ(r.events, (std::vector<std::string>{"direct", "gray", "cleanup"}));
+  EXPECT_EQ(r.mode, GfxRenderer::BW);
+}
+// A failed grey pass after the B/W page was kept frees the copy and falls back to mono.
+TEST(ImageViewerGrayscale, KeptBwPageIsFreedWhenAGreyPassFails) {
+  GfxRenderer::largeScratch = true;
+  for (int failure = 2; failure <= 3; ++failure) {
+    GfxRenderer r(32, 32);
+    int calls = 0;
+    ASSERT_TRUE(renderImageViewerGrayscale(r, [&](bool grayscale, bool) {
+      if (++calls == failure) return false;
+      if (!grayscale) r.clearScreen(0x96);
+      return true;
+    }));
+    EXPECT_EQ(r.bw[0], 0x96);
+    EXPECT_TRUE(r.savedBw.empty());
+    EXPECT_EQ(r.rowCacheOpen, 0);
+    EXPECT_EQ(r.events.back(), "display");
+  }
+  GfxRenderer::largeScratch = false;
+}
 TEST(ImageViewerGrayscale, SeparateAbsoluteAndOverlayFallbacksKeepTheirEncoding) {
   for (bool absolute : {true, false}) {
     GfxRenderer r(32, 32);

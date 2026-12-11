@@ -102,6 +102,24 @@ class GfxRenderer {
   mutable uint8_t* bitmapScratchOutputRow_ = nullptr;
   mutable size_t bitmapScratchOutputRowSize_ = 0;
   mutable uint8_t* bitmapScratchRowBytes_ = nullptr;
+  // xteink-pokemon: the decoded rows of the large bitmaps of one grey frame (beginBitmapRowCache).
+  struct BitmapRowCache {
+    int width = 0;
+    int height = 0;
+    int rows = 0;
+    int rowSize = 0;
+    float cropX = 0.0f;
+    float cropY = 0.0f;
+    uint32_t fingerprint = 0;
+    uint8_t* packed = nullptr;  // rows x rowSize, the 2-bit values
+    uint8_t* lum = nullptr;     // rows x width, each pixel's adjusted luminance (16-level images)
+    bool filled = false;
+  };
+  static constexpr int BITMAP_ROW_CACHE_SLOTS = 2;
+  mutable BitmapRowCache bitmapRowCache_[BITMAP_ROW_CACHE_SLOTS];
+  mutable bool bitmapRowCacheOpen_ = false;
+  mutable int bitmapRowCacheNext_ = 0;  // the next large bitmap's slot in this pass
+  static void freeBitmapRowCache(BitmapRowCache& cache);
   mutable size_t bitmapScratchRowBytesSize_ = 0;
 
   // Tiled grayscale strip target. When active, drawPixel()/clearScreen()
@@ -553,6 +571,16 @@ class GfxRenderer {
   void writeGrayscalePlaneStrip(bool lsbPlane, const uint8_t* scratch, int yStart, int numRows) const;
   bool shouldSkipImageBlanking() const;
   bool supportsStripGrayscale() const;
+  // xteink-pokemon: a grey image frame replays the same picture in up to four passes (renderImageViewerGrayscale).
+  // While a row cache is open, each large bitmap decoded in the first pass keeps its rows (and its 16-level
+  // luminance on the Metalio Plus) in PSRAM, and the later passes draw from them: no SD read, no dithering again.
+  // Without PSRAM (X3) every pass decodes as before. A bitmap is matched by its order among the large ones in a pass,
+  // its size and crop, and the luminance of two of its rows.
+  void beginBitmapRowCache() const;
+  void nextBitmapRowCachePass() const;
+  void endBitmapRowCache() const;
+  // PSRAM for frame-sized scratch (a stored B/W page, the row cache); always true in the simulator.
+  static bool largeScratchMemory();
   bool storeBwBuffer();    // Returns true if buffer was stored successfully
   void restoreBwBuffer();  // Restore and free the stored buffer
   void cleanupGrayscaleWithFrameBuffer() const;

@@ -111,6 +111,14 @@ class GfxRenderer {
     assert(mode == BW && !active);
     events.push_back("cleanup");
   }
+  // xteink-pokemon: the row cache and the kept B/W page of renderImageViewerGrayscale.
+  static inline bool largeScratch = false;
+  static bool largeScratchMemory() { return largeScratch; }
+  int rowCacheOpen = 0;
+  int rowCachePasses = 0;
+  void beginBitmapRowCache() { ++rowCacheOpen; }
+  void nextBitmapRowCachePass() { ++rowCachePasses; }
+  void endBitmapRowCache() { --rowCacheOpen; }
   bool storeBwBuffer() {
     if (failBwBackup) return false;
     savedBw = bw;

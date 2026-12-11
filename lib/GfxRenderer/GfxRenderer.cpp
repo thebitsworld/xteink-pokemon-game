@@ -2210,6 +2210,60 @@ void GfxRenderer::drawLegacyIcon(const uint8_t bitmap[], const int x, const int 
   }
 }
 
+namespace {
+// Only pictures this large are worth keeping (a background, a cover): icons decode in no time.
+constexpr int BITMAP_ROW_CACHE_MIN_PIXELS = 64 * 1024;
+
+uint8_t* bitmapRowCacheAlloc(const size_t bytes) {
+#ifdef SIMULATOR
+  return static_cast<uint8_t*>(malloc(bytes));
+#else
+  return static_cast<uint8_t*>(heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+#endif
+}
+
+// The luminance of two rows (first and middle), hashed: tells two pictures of the same size apart.
+uint32_t bitmapFingerprint(const Bitmap& bitmap, uint8_t* rowBuffer) {
+  const int width = bitmap.getWidth();
+  std::unique_ptr<uint8_t[]> gray(new (std::nothrow) uint8_t[width]);
+  if (!gray) return 0;
+  uint32_t hash = 2166136261U;
+  for (const int y : {0, bitmap.getHeight() / 2}) {
+    if (bitmap.readRowGray(y, gray.get(), rowBuffer) != BmpReaderError::Ok) return 0;
+    for (int x = 0; x < width; ++x) hash = (hash ^ gray[x]) * 16777619U;
+  }
+  if (bitmap.rewindToData() != BmpReaderError::Ok) return 0;
+  return hash | 1U;
+}
+}  // namespace
+
+bool GfxRenderer::largeScratchMemory() {
+#ifdef SIMULATOR
+  return true;
+#else
+  return heap_caps_get_total_size(MALLOC_CAP_SPIRAM) > 0;
+#endif
+}
+
+void GfxRenderer::freeBitmapRowCache(BitmapRowCache& cache) {
+  free(cache.packed);
+  free(cache.lum);
+  cache = BitmapRowCache{};
+}
+
+void GfxRenderer::beginBitmapRowCache() const {
+  endBitmapRowCache();
+  bitmapRowCacheOpen_ = largeScratchMemory();
+}
+
+void GfxRenderer::nextBitmapRowCachePass() const { bitmapRowCacheNext_ = 0; }
+
+void GfxRenderer::endBitmapRowCache() const {
+  for (BitmapRowCache& cache : bitmapRowCache_) freeBitmapRowCache(cache);
+  bitmapRowCacheOpen_ = false;
+  bitmapRowCacheNext_ = 0;
+}
+
 bool GfxRenderer::drawBitmap(const Bitmap& bitmap, const int x, const int y, const int maxWidth, const int maxHeight,
                              const float cropX, const float cropY, const bool monochromeMask) const {
   if (fontCacheManager_ && fontCacheManager_->isScanning()) return false;
@@ -2259,7 +2313,39 @@ bool GfxRenderer::drawBitmap(const Bitmap& bitmap, const int x, const int y, con
   std::unique_ptr<uint8_t[]> lum;
   if (gray16Pass() && !monochromeMask) lum.reset(new (std::nothrow) uint8_t[bitmap.getWidth()]);
 
-  for (int bmpY = 0; bmpY < (bitmap.getHeight() - cropPixY); bmpY++) {
+  // xteink-pokemon: the rows of this picture kept from an earlier pass of the same grey frame, or kept now.
+  const int width = bitmap.getWidth();
+  const int rowCount = bitmap.getHeight() - cropPixY;
+  BitmapRowCache* cache = nullptr;
+  if (bitmapRowCacheOpen_ && rowCount > 0 && width * bitmap.getHeight() >= BITMAP_ROW_CACHE_MIN_PIXELS &&
+      bitmapRowCacheNext_ < BITMAP_ROW_CACHE_SLOTS) {
+    BitmapRowCache& slot = bitmapRowCache_[bitmapRowCacheNext_++];
+    const uint32_t fingerprint = bitmapFingerprint(bitmap, rowBytes);
+    const bool wantLum = gray16Enabled();
+    const bool same = fingerprint != 0 && slot.filled && slot.fingerprint == fingerprint && slot.width == width &&
+                      slot.height == bitmap.getHeight() && slot.rows == rowCount && slot.rowSize == outputRowSize &&
+                      slot.cropX == cropX && slot.cropY == cropY && (slot.lum != nullptr || !wantLum);
+    if (!same && fingerprint != 0) {
+      freeBitmapRowCache(slot);
+      slot.packed = bitmapRowCacheAlloc(static_cast<size_t>(rowCount) * outputRowSize);
+      if (wantLum) slot.lum = bitmapRowCacheAlloc(static_cast<size_t>(rowCount) * width);
+      if (slot.packed == nullptr || (wantLum && slot.lum == nullptr)) {
+        freeBitmapRowCache(slot);
+      } else {
+        slot.width = width;
+        slot.height = bitmap.getHeight();
+        slot.rows = rowCount;
+        slot.rowSize = outputRowSize;
+        slot.cropX = cropX;
+        slot.cropY = cropY;
+        slot.fingerprint = fingerprint;
+      }
+    }
+    if (slot.packed != nullptr) cache = &slot;
+  }
+  const bool fromCache = cache != nullptr && cache->filled;
+
+  for (int bmpY = 0; bmpY < rowCount; bmpY++) {
     // The BMP's (0, 0) is the bottom-left corner (if the height is positive, top-left if negative).
     // Screen's (0, 0) is the top-left corner.
     int screenY = -cropPixY + (bitmap.isTopDown() ? bmpY : bitmap.getHeight() - 1 - bmpY);
@@ -2268,9 +2354,24 @@ bool GfxRenderer::drawBitmap(const Bitmap& bitmap, const int x, const int y, con
     }
     screenY += y;  // the offset should not be scaled
 
-    if (bitmap.readNextRow(outputRow, rowBytes, lum.get()) != BmpReaderError::Ok) {
-      LOG_ERR("GFX", "Failed to read row %d from bitmap", bmpY);
-      return false;
+    const uint8_t* row = outputRow;
+    const uint8_t* lumRow = lum.get();
+    if (fromCache) {
+      row = cache->packed + static_cast<size_t>(bmpY) * outputRowSize;
+      if (lumRow != nullptr && cache->lum != nullptr) lumRow = cache->lum + static_cast<size_t>(bmpY) * width;
+    } else {
+      // Keeping the rows: the luminance goes straight into the cache (every pass needs the same values).
+      uint8_t* lumTarget =
+          cache != nullptr && cache->lum != nullptr ? cache->lum + static_cast<size_t>(bmpY) * width : lum.get();
+      if (bitmap.readNextRow(outputRow, rowBytes, lumTarget) != BmpReaderError::Ok) {
+        LOG_ERR("GFX", "Failed to read row %d from bitmap", bmpY);
+        if (cache != nullptr) freeBitmapRowCache(*cache);
+        return false;
+      }
+      if (cache != nullptr) {
+        memcpy(cache->packed + static_cast<size_t>(bmpY) * outputRowSize, outputRow, outputRowSize);
+        if (lumRow != nullptr) lumRow = lumTarget;
+      }
     }
 
     if (screenY < 0 || screenY >= getScreenHeight()) {
@@ -2295,7 +2396,7 @@ bool GfxRenderer::drawBitmap(const Bitmap& bitmap, const int x, const int y, con
         continue;
       }
 
-      const uint8_t val = outputRow[bmpX / 4] >> (6 - ((bmpX * 2) % 8)) & 0x3;
+      const uint8_t val = row[bmpX / 4] >> (6 - ((bmpX * 2) % 8)) & 0x3;
 
       if (monochromeMask) {
         if (val < 3) drawPixel(screenX, screenY);
@@ -2305,12 +2406,14 @@ bool GfxRenderer::drawBitmap(const Bitmap& bitmap, const int x, const int y, con
         const auto pixel = grayPlanePixel(val, renderMode == GRAYSCALE_MSB, absoluteGrayPlanes);
         if (pixel.write) drawPixel(screenX, screenY, pixel.black);
         int phyX, phyY;
-        if (lum && toPhysical(screenX, screenY, phyX, phyY)) {
-          putGray16(phyX, phyY, val, gray16Level(lum[bmpX], screenX, screenY));
+        if (lumRow && toPhysical(screenX, screenY, phyX, phyY)) {
+          putGray16(phyX, phyY, val, gray16Level(lumRow[bmpX], screenX, screenY));
         }
       }
     }
   }
+
+  if (cache != nullptr) cache->filled = true;
 
   const int sourceWidth = bitmap.getWidth() - cropPixX * 2;
   const int sourceHeight = bitmap.getHeight() - cropPixY * 2;

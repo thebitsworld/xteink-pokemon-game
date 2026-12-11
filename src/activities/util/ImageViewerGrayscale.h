@@ -7,8 +7,20 @@
 // drawFrame(grayscale, completeFrame) replays the image into the current plane.
 // Complete frames include chrome; overlay masks must contain only image shades.
 // Re-decoding avoids a second full framebuffer and keeps PNG memory bounded.
+// xteink-pokemon: with PSRAM (X4 Pro, Metalio Plus) the large pictures decode once per frame
+// (GfxRenderer::beginBitmapRowCache) and the B/W page of the first pass is kept and put back at
+// the end instead of drawn a fourth time. Without PSRAM (X3) every pass decodes as before.
 template <typename DrawFrame>
-bool renderImageViewerGrayscale(GfxRenderer& renderer, DrawFrame&& drawFrame) {
+bool renderImageViewerGrayscale(GfxRenderer& renderer, DrawFrame&& drawFrameOnce) {
+  struct RowCacheScope {
+    GfxRenderer& renderer;
+    explicit RowCacheScope(GfxRenderer& r) : renderer(r) { renderer.beginBitmapRowCache(); }
+    ~RowCacheScope() { renderer.endBitmapRowCache(); }
+  } rowCache(renderer);
+  const auto drawFrame = [&](const bool grayscale, const bool completeFrame) {
+    renderer.nextBitmapRowCachePass();
+    return drawFrameOnce(grayscale, completeFrame);
+  };
   const auto monochrome = [&]() {
     renderer.setRenderMode(GfxRenderer::BW);
     renderer.clearScreen();
@@ -24,10 +36,19 @@ bool renderImageViewerGrayscale(GfxRenderer& renderer, DrawFrame&& drawFrame) {
   renderer.setRenderMode(GfxRenderer::BW);
   renderer.clearScreen();
   if (!drawFrame(true, true)) return false;
+  // The B/W page as drawn now, to put back after the grey push (else a fourth full draw).
+  const bool keptBw = GfxRenderer::largeScratchMemory() && renderer.storeBwBuffer();
+  const auto fallBack = [&]() {
+    if (keptBw) {
+      renderer.setRenderMode(GfxRenderer::BW);  // ends a grey plane first, as monochrome() would
+      renderer.restoreBwBuffer();               // frees the copy; monochrome() draws the page again
+    }
+    return monochrome();
+  };
   if (absolute) {
     const bool started = (renderer.supportsDirectGrayscale() && renderer.displayDirectGrayscaleBase()) ||
                          renderer.displayAbsoluteGrayscaleBase();
-    if (!started) return monochrome();
+    if (!started) return fallBack();
   } else {
     renderer.displayGrayscaleBase(HalDisplay::FAST_REFRESH);
   }
@@ -36,7 +57,7 @@ bool renderImageViewerGrayscale(GfxRenderer& renderer, DrawFrame&& drawFrame) {
     renderer.clearScreen(absolute ? 0xff : 0x00);
     if (!drawFrame(true, absolute)) {
       LOG_ERR("PNG", "Grayscale replay failed; trying monochrome");
-      return monochrome();
+      return fallBack();
     }
     if (mode == GfxRenderer::GRAYSCALE_LSB)
       renderer.copyGrayscaleLsbBuffers();
@@ -46,6 +67,10 @@ bool renderImageViewerGrayscale(GfxRenderer& renderer, DrawFrame&& drawFrame) {
   renderer.displayGrayBuffer();
   renderer.setRenderMode(GfxRenderer::BW);
   // Popups and differential updates must see the original BW page, never a selector plane.
+  if (keptBw) {
+    renderer.restoreBwBuffer();  // also cleans up the grey buffers
+    return true;
+  }
   renderer.clearScreen();
   if (!drawFrame(true, true)) return monochrome();
   renderer.cleanupGrayscaleWithFrameBuffer();
