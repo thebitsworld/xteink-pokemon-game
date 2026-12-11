@@ -240,3 +240,9 @@ X4 Pro và Plus (không cho X3 vì flash).
   xám 1 px; `framed()` (một đường >= nửa mực gần ít nhất hai cạnh) và luật "quá nửa số mảnh có viền", nếu không thì
   hiện cả trang (bìa, tranh minh hoạ, trang chữ không còn bị cắt). Còn: bố cục chéo, tranh tràn lề (cả trang), vài
   hàng dính nhau.
+- 2026-12-11, PLAN 145 vòng 3: so với thuật toán của Banana Comic Converter (chạy nguyên mã JS bằng node trên ảnh gốc
+  1209x1612): web tách tốt hơn trang khe xiên (13, 60, 62) nhờ ccSplit, nhưng cắt vụn bìa/trang chữ và gộp hàng ở trang
+  nhiều khung nhỏ (74, 75, 79). Thêm vào bản máy: `islands()` (đảo mực 8-liên thông bằng union-find trên các đoạn
+  mực, chỉ cho phần >= 30% trang không có khe thẳng; mỗi đảo phải có mực gần mép hộp trên >= 80% chiều dài ở ít nhất
+  3 cạnh, nếu không thì giữ nguyên), `separateOverlaps` và thứ tự đọc `order` như bản web. Trang 40, 62, 63, 77 tốt
+  hơn; trang 13 không đổi (các khung nối liền nhau ở 480 px).
