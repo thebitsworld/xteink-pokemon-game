@@ -209,6 +209,12 @@ struct DirectCacheWriter {
   uint8_t* rowPtr;  // Pre-computed for current row; nullptr if row is out of band
   bool levels;      // xteink-pokemon: a byte a pixel, the 2-bit value << 4 | the 16-level one (PixelCache::levels)
   int rowY;
+  // xteink-pokemon: RenderConfig::grayMap, or null.
+  uint8_t* grayMap = nullptr;
+  int mapWidth = 0;
+  int mapHeight = 0;
+  int mapOriginX = 0;
+  int mapOriginY = 0;
 
   void init(uint8_t* cacheBuffer, int cacheBytesPerRow, int cacheBandRows, int cacheOriginX,
             bool cacheLevels = false) {
@@ -219,6 +225,16 @@ struct DirectCacheWriter {
     rowPtr = nullptr;
     levels = cacheLevels;
     rowY = 0;
+    grayMap = nullptr;
+  }
+
+  // xteink-pokemon: also keep each pixel's gray before dithering in `map` (w x h, its pixel 0 at screen ox, oy).
+  void setGrayMap(uint8_t* map, int w, int h, int ox, int oy) {
+    grayMap = map;
+    mapWidth = w;
+    mapHeight = h;
+    mapOriginX = ox;
+    mapOriginY = oy;
   }
 
   // Call once per row before the column loop. Drops rows outside the band.
@@ -233,6 +249,14 @@ struct DirectCacheWriter {
   // Write a 2-bit pixel value. Drops the write if the row is out of band or the
   // column is out of range.
   inline void writePixel(int screenX, uint8_t value, int gray = -1) const {
+    if (grayMap) {
+      const int mx = screenX - mapOriginX, my = rowY - mapOriginY;
+      if (static_cast<unsigned>(mx) < static_cast<unsigned>(mapWidth) &&
+          static_cast<unsigned>(my) < static_cast<unsigned>(mapHeight)) {
+        grayMap[static_cast<size_t>(my) * mapWidth + mx] =
+            gray >= 0 ? static_cast<uint8_t>(gray) : static_cast<uint8_t>((value & 0x03) * 85);
+      }
+    }
     if (!rowPtr) return;
     const int localX = screenX - originX;
     if (levels) {

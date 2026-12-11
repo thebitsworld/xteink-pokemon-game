@@ -639,7 +639,7 @@ bool ImageBlock::render(GfxRenderer& renderer, const int x, const int y, const b
   return true;
 }
 
-bool ImageBlock::decodeToCache(GfxRenderer& renderer, const bool imageGrayscale) {
+bool ImageBlock::decodeToCache(GfxRenderer& renderer, const bool imageGrayscale, uint8_t* grayMap) {
   if (width <= 0 || height <= 0) return false;
   // Only the JPEG and PNG decoders know cacheOnly; the others would draw.
   {
@@ -649,7 +649,7 @@ bool ImageBlock::decodeToCache(GfxRenderer& renderer, const bool imageGrayscale)
     if (ext != "jpg" && ext != "jpeg" && ext != "png") return false;
   }
   const bool grayscale = imageGrayscale && !renderer.isDisplayInverted();
-  if (hasValidCache(grayscale)) return true;
+  if (!grayMap && hasValidCache(grayscale)) return true;
   if (imageFailedThisSession(imagePath, grayscale)) return false;
 
   HeapByteBuffer source;
@@ -683,6 +683,7 @@ bool ImageBlock::decodeToCache(GfxRenderer& renderer, const bool imageGrayscale)
   config.cachePath = cachePath;
   config.cacheLevels = cacheHasLevels(grayscale);
   config.cacheOnly = true;
+  config.grayMap = grayMap;
   invalidateRetainedPxcPath(cachePath);
   if (!decoder->decodeToFramebuffer(imagePath, renderer, config)) {
     LOG_ERR("IMG", "Failed to decode image to cache: %s", imagePath.c_str());
@@ -690,34 +691,6 @@ bool ImageBlock::decodeToCache(GfxRenderer& renderer, const bool imageGrayscale)
     return false;
   }
   return hasValidCache(grayscale);
-}
-
-bool ImageBlock::readCachedValues(GfxRenderer& renderer, std::vector<uint8_t>& values, uint16_t& cachedWidth,
-                                  uint16_t& cachedHeight, const bool imageGrayscale) const {
-  const bool grayscale = imageGrayscale && !renderer.isDisplayInverted();
-  const bool levels = cacheHasLevels(grayscale);
-  FsFile cacheFile;
-  if (!Storage.openFileForRead("IMG", getCachePath(imagePath, grayscale), cacheFile)) return false;
-  if (!readValidCacheHeader(cacheFile, width, height, cachedWidth, cachedHeight, levels)) {
-    cacheFile.close();
-    return false;
-  }
-  const size_t bytesPerRow = cacheBytesPerRow(cachedWidth, levels);
-  std::vector<uint8_t> row(bytesPerRow);
-  values.assign(static_cast<size_t>(cachedWidth) * cachedHeight, 3);
-  for (uint16_t y = 0; y < cachedHeight; y++) {
-    if (cacheFile.read(row.data(), bytesPerRow) != static_cast<int>(bytesPerRow)) {
-      cacheFile.close();
-      return false;
-    }
-    uint8_t* out = values.data() + static_cast<size_t>(y) * cachedWidth;
-    for (uint16_t x = 0; x < cachedWidth; x++) {
-      out[x] = levels ? static_cast<uint8_t>((row[x] >> 4) & 0x03)
-                      : static_cast<uint8_t>((row[x >> 2] >> (6 - (x & 3) * 2)) & 0x03);
-    }
-  }
-  cacheFile.close();
-  return true;
 }
 
 void ImageBlock::paintWhite(GfxRenderer& renderer, const int x, const int y, const int width, const int height,

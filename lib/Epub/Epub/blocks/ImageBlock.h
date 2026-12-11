@@ -46,12 +46,9 @@ class ImageBlock final : public Block {
   bool render(GfxRenderer& renderer, const int x, const int y, const bool foregroundBlack, bool imageGrayscale = true);
   // xteink-pokemon: decodes the image into its pixel cache without drawing (the whole image, even when it is larger
   // than the screen), so render() can draw it, or any part of it, from the cache. JPEG and PNG only. True when the
-  // cache is there afterwards.
-  bool decodeToCache(GfxRenderer& renderer, bool imageGrayscale = true);
-  // xteink-pokemon: the decoded pixels from the cache, one byte each, 0 = black ... 3 = white (the 2-bit value both
-  // cache kinds hold). False when there is no valid cache (decodeToCache() first). For CBZ panels (PLAN 145).
-  bool readCachedValues(GfxRenderer& renderer, std::vector<uint8_t>& values, uint16_t& cachedWidth,
-                        uint16_t& cachedHeight, bool imageGrayscale = true) const;
+  // cache is there afterwards. With `grayMap` (width x height bytes) the image is decoded even when its cache is
+  // valid, and the map gets each pixel's gray before dithering (CBZ panels, PLAN 145).
+  bool decodeToCache(GfxRenderer& renderer, bool imageGrayscale = true, uint8_t* grayMap = nullptr);
   // xteink-pokemon: paints an area white the way a cached image's white pixels are drawn, in whichever pass the
   // renderer is in (CBZ panel view hides the panels around the one shown).
   static void paintWhite(GfxRenderer& renderer, int x, int y, int width, int height, bool imageGrayscale = true);

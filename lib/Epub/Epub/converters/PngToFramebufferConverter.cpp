@@ -229,6 +229,7 @@ void mappedPngRow(void* user, int dstY, const uint8_t* levels, int width) {
       ctx->caching = false;
     } else {
       cw.init(ctx->cache.buffer, ctx->cache.bytesPerRow, ctx->cache.bandRows, ctx->cache.originX, ctx->cache.levels);
+      cw.setGrayMap(ctx->config->grayMap, ctx->cache.width, ctx->cache.height, ctx->cache.originX, ctx->cache.originY);
       cw.beginRow(outY, ctx->config->y + ctx->cache.bandStart);
     }
   }
@@ -316,6 +317,7 @@ int pngDrawCallback(PNGDRAW* pDraw) {
         ctx->caching = false;
       } else {
         cw.init(ctx->cache.buffer, ctx->cache.bytesPerRow, ctx->cache.bandRows, ctx->cache.originX, ctx->cache.levels);
+        cw.setGrayMap(ctx->config->grayMap, ctx->cache.width, ctx->cache.height, ctx->cache.originX, ctx->cache.originY);
         cw.beginRow(outY, ctx->config->y + ctx->cache.bandStart);
       }
     }

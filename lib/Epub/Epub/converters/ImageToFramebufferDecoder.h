@@ -32,6 +32,9 @@ struct RenderConfig {
   bool cacheOnly = false;
   // xteink-pokemon: 256 entries mapping each decoded gray before it is scaled and quantized (CBZ contrast), or none.
   const uint8_t* toneCurve = nullptr;
+  // xteink-pokemon: with the pixel cache, also each pixel's gray before dithering, one byte a pixel over the cache's
+  // width x height (CBZ panels are found on it: dithering breaks thin gutters and frames). Owned by the caller.
+  uint8_t* grayMap = nullptr;
 };
 
 class ImageToFramebufferDecoder {

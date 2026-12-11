@@ -412,6 +412,89 @@ void removeComicImage(const std::string& imagePath) {
   if (Storage.exists(imagePath.c_str())) Storage.remove(imagePath.c_str());
 }
 
+// A page's panels, kept on the card beside its whole page (pages_c<k>/<page / 100>/k<n>.pnl): "CPN1", the page's
+// fitted width and height, right-to-left (1 byte), the count (1 byte), then x, y, width, height per panel; numbers
+// are 16-bit little-endian.
+constexpr char COMIC_PANELS_MAGIC[4] = {'C', 'P', 'N', '1'};
+
+std::string comicPanelsPath(const Xtc& xtc, const uint8_t contrast, const uint32_t page) {
+  return comicPageBucket(xtc, contrast, page) + "/k" + std::to_string(page) + ".pnl";
+}
+
+bool readComicPanels(const std::string& path, const int width, const int height, const bool rightToLeft,
+                     std::vector<comic::Rect>& rects) {
+  rects.clear();
+  if (!Storage.exists(path.c_str())) return false;
+  FsFile file;
+  if (!Storage.openFileForRead("CBZ", path, file)) return false;
+  uint8_t head[10] = {};
+  bool ok = file.read(head, sizeof(head)) == static_cast<int>(sizeof(head)) &&
+            memcmp(head, COMIC_PANELS_MAGIC, sizeof(COMIC_PANELS_MAGIC)) == 0 && (head[4] | head[5] << 8) == width &&
+            (head[6] | head[7] << 8) == height && (head[8] != 0) == rightToLeft && head[9] <= comic::MAX_PANELS;
+  for (int i = 0; ok && i < head[9]; i++) {
+    uint8_t r[8];
+    ok = file.read(r, sizeof(r)) == static_cast<int>(sizeof(r));
+    if (ok) rects.push_back(comic::Rect{r[0] | r[1] << 8, r[2] | r[3] << 8, r[4] | r[5] << 8, r[6] | r[7] << 8});
+  }
+  file.close();
+  if (!ok) rects.clear();
+  return ok;
+}
+
+void writeComicPanels(const std::string& path, const int width, const int height, const bool rightToLeft,
+                      const std::vector<comic::Rect>& rects) {
+  std::vector<uint8_t> data(COMIC_PANELS_MAGIC, COMIC_PANELS_MAGIC + sizeof(COMIC_PANELS_MAGIC));
+  const auto put16 = [&data](const int value) {
+    data.push_back(static_cast<uint8_t>(value & 0xFF));
+    data.push_back(static_cast<uint8_t>((value >> 8) & 0xFF));
+  };
+  put16(width);
+  put16(height);
+  data.push_back(rightToLeft ? 1 : 0);
+  data.push_back(static_cast<uint8_t>(rects.size()));
+  for (const comic::Rect& r : rects) {
+    put16(r.x);
+    put16(r.y);
+    put16(r.width);
+    put16(r.height);
+  }
+  FsFile file;
+  if (!Storage.openFileForWrite("CBZ", path, file)) return;
+  file.write(data.data(), data.size());
+  file.close();
+}
+
+// Decodes a page's whole view into its cache (again when it was there) keeping each pixel's gray before dithering,
+// finds the panels on that gray (dithering breaks thin gutters and frames) and keeps them on the card. False when the
+// page cannot be decoded; without memory for the gray the page is decoded alone and has no panels.
+bool findComicPanels(GfxRenderer& renderer, const Xtc& xtc, const uint32_t page, const ComicView& whole,
+                     const uint8_t contrast, std::vector<comic::Rect>& rects) {
+  rects.clear();
+  const size_t pixels = static_cast<size_t>(whole.width) * static_cast<size_t>(whole.height);
+  auto* gray = static_cast<uint8_t*>(malloc(pixels));
+  if (!gray) {
+    LOG_ERR("CBZ", "page %u: no memory for panels (%u bytes)", static_cast<unsigned>(page),
+            static_cast<unsigned>(pixels));
+    return decodeComicView(renderer, whole, page, "panels");
+  }
+  memset(gray, 0xFF, pixels);
+  const unsigned long started = millis();
+  const bool decoded = comicBlock(whole, page).decodeToCache(renderer, true, gray);
+  const unsigned long found = millis();
+  if (decoded) {
+    for (size_t i = 0; i < pixels; i++) {
+      const uint8_t g = gray[i];
+      gray[i] = g < 64 ? 0 : g < 128 ? 1 : g < 200 ? 2 : 3;
+    }
+    rects = comic::findPanels(gray, whole.width, whole.height, xtc.comicRightToLeft());
+    writeComicPanels(comicPanelsPath(xtc, contrast, page), whole.width, whole.height, xtc.comicRightToLeft(), rects);
+  }
+  free(gray);
+  LOG_INF("CBZ", "page %u panels: decoded in %lu ms, %u panels found in %lu ms", static_cast<unsigned>(page),
+          found - started, static_cast<unsigned>(rects.size()), millis() - found);
+  return decoded;
+}
+
 constexpr size_t COMIC_CACHED_ZOOMS = 3;  // a zoomed page, or the panel zoom of the page shown and the next
 // Background preparation (PLAN 144): a page is decoded once the reader has been left alone this long.
 constexpr uint32_t COMIC_PREPARE_IDLE_MS = 5000;
@@ -2210,6 +2293,8 @@ void XtcReaderActivity::renderComicPage(const uint32_t pageToRender) {
   const uint32_t ahead = backwards ? pageToRender - 1 : pageToRender + 1;
   if ((backwards && pageToRender == 0) || ahead >= xtc->getPageCount()) return;
   const ComicOrientation aheadTurned(renderer, *xtc, ahead, basePortrait);
+  // Panel view finds the panels first: that decode fills the page's cache too.
+  if (comicPanelMode && !aheadTurned.turnedToLandscape()) comicPanelsFor(ahead, true);
   ComicView aheadView;
   if (comicView(*xtc, renderer, ahead, -1, comicContrast, aheadView)) {
     markComicPrepared(ahead, decodeComicView(renderer, aheadView, ahead, "ahead"));
@@ -2245,14 +2330,13 @@ const XtcReaderActivity::ComicPanels* XtcReaderActivity::comicPanelsFor(const ui
   slot = ComicPanels{};
   const unsigned long started = millis();
   ComicView whole;
-  if (!comicView(*xtc, renderer, page, -1, comicContrast, whole) || !decodeComicView(renderer, whole, page, "panels")) {
-    return nullptr;
+  if (!comicView(*xtc, renderer, page, -1, comicContrast, whole)) return nullptr;
+  if (!readComicPanels(comicPanelsPath(*xtc, comicContrast, page), whole.width, whole.height,
+                       xtc->comicRightToLeft(), slot.rects)) {
+    if (!findComicPanels(renderer, *xtc, page, whole, comicContrast, slot.rects)) return nullptr;
+    markComicPrepared(page, true);
   }
-  markComicPrepared(page, true);
-  std::vector<uint8_t> values;
-  uint16_t width = 0, height = 0;
-  if (!comicBlock(whole, page).readCachedValues(renderer, values, width, height)) return nullptr;
-  slot.rects = comic::findPanels(values.data(), width, height, xtc->comicRightToLeft());
+  const int width = whole.width, height = whole.height;
   slot.page = page;
   slot.contrast = comicContrast;
   slot.rightToLeft = xtc->comicRightToLeft();
@@ -2365,8 +2449,14 @@ void XtcReaderActivity::prepareNextComicPage() {
   ImageBlock::setToneCurve(comicToneCurve(comicContrast));
   const ComicOrientation turned(renderer, *xtc, page, renderer.getScreenWidth() < renderer.getScreenHeight());
   ComicView view;
-  const bool ok =
-      comicView(*xtc, renderer, page, -1, comicContrast, view) && decodeComicView(renderer, view, page, "prepare");
+  bool ok = comicView(*xtc, renderer, page, -1, comicContrast, view);
+  if (ok && turned.turnedToLandscape()) {
+    ok = decodeComicView(renderer, view, page, "prepare");
+  } else if (ok) {
+    // The panels too, so panel view never decodes a prepared page again.
+    std::vector<comic::Rect> rects;
+    ok = findComicPanels(renderer, *xtc, page, view, comicContrast, rects);
+  }
   markComicPrepared(page, ok);
   if (!ok && ++comicPrepareFailures >= 3) {
     // Three in a row: most likely the card is full; try again next time the comic opens.
