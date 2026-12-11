@@ -690,7 +690,7 @@ Once you have opened a book, the button layout changes to facilitate reading.
 ### MOBI and AZW3 Books (X4 Pro and Metalio Plus)
 
 Kindle books without DRM (`.mobi`, `.azw3`, `.azw`, `.prc`) show in the Library. The first time you open one, the
-reader shows **Preparing book...** while it writes an EPUB of the same name in the same folder, then moves the Kindle
+reader shows **Preparing book...** with a progress bar while it writes an EPUB of the same name in the same folder, then moves the Kindle
 file to the hidden `.converted` folder at the root of the card (keeping its folders: `/books/x.mobi` goes to
 `/.converted/books/x.mobi`). From then on the book is an EPUB like any other. If the same book is there twice (for
 example `x.azw3` and `x.mobi`), only one is converted (AZW3 first) and both move away; if `x.epub` is already there,

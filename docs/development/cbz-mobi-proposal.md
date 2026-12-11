@@ -185,5 +185,10 @@ X4 Pro và Plus (không cho X3 vì flash).
   nguyên khối, nên phần lớn là tốc độ thẻ. Đúng trên cả hai máy: tên / tác giả trước khi mở, cặp cùng tên chuyển
   bản AZW3 rồi cất cả hai, bìa và "Đọc tiếp" sau lần mở đầu, chữ tiếng Việt, thông báo DRM. Thấy thêm: Thư viện
   hiện hai ô cho cặp cùng tên trước khi chuyển; 46 s chỉ có một popup đứng yên; thụt lề treo (PLAN 143) thấy trên
-  đầu sách Gutenberg ở Plus. Hai bản thử còn trên máy (Plus và X4 Pro chạy bản `CROSSINK_SERIAL_INPUT`); X4 Pro
+  đầu sách Gutenberg ở Plus.
+- 2026-12-11, theo chủ máy: (A) thanh tiến độ dưới "Đang chuẩn bị sách..." (`mobifile::Progress`: phần trăm byte
+  đã đọc của tệp, 0-99; `ReaderActivity` vẽ bằng `fillPopupProgress` mỗi 10% và cách nhau >= 4 s, vì mỗi lần làm mới
+  giữ việc chuyển lại ~0,6 s trên Plus: vẽ mỗi giây làm Pride 25 -> 36 s, nay 28 s với 5 lần vẽ). (B) Thư viện chỉ
+  liệt kê tệp Kindle sẽ được chuyển trong các tệp cùng tên (`hasPreferredTwin` trong `LibraryBuilder`: .epub, .azw3,
+  .azw, .mobi, .prc). Đã thử trên Plus: cặp `70b.azw3` + `.mobi` một ô AZW3. Hai bản thử còn trên máy (Plus và X4 Pro chạy bản `CROSSINK_SERIAL_INPUT`); X4 Pro
   không có `/books`, nên sách thử để ở `/mobi-test`.

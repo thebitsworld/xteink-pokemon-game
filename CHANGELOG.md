@@ -3,14 +3,21 @@
 ### Added
 
 - **MOBI and AZW3 books (X4 Pro, Metalio Plus).** Kindle books without DRM (`.mobi`, `.azw3`, `.azw`, `.prc`) show
-  in the Library and open in the reader. The first open shows "Preparing book..." while the reader writes an EPUB of
+  in the Library and open in the reader. The first open shows "Preparing book..." with a progress bar (a big
+  illustrated book takes up to half a minute on the Plus, about a minute on the X4 Pro) while the reader writes an EPUB of
   the same name beside the book, then moves the Kindle file to the hidden `/.converted` folder (same path under it:
   `/books/a/x.mobi` -> `/.converted/books/a/x.mobi`); from then on the book is a plain EPUB (progress, KOReader sync,
   sending to a nearby reader). When one name comes as several Kindle files (`x.azw3` and `x.mobi`), only one is
   converted (AZW3 first) and all of them move away; when `x.epub` is already there, nothing is converted and the Kindle
-  files just move away. Before its first open the Library shows the book's title and author from the file. A book with
+  files just move away. Before its first open the Library shows the book's title and author from the file, one entry
+  per name. A book with
   DRM is refused with a message and stays where it is: Inkdex never removes DRM. The X3 and X4 skip these files as
   before.
+
+### Fixed
+
+- A book renamed or moved over the USB cable (the desktop transfer) kept its file but lost its reading progress,
+  bookmarks and place in recents; it now keeps them, as a rename from the web page always did.
 
 ## [2.8.2] - 2026-12-11
 
