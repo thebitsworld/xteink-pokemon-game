@@ -281,6 +281,24 @@ nạp firmware trên web có sao lưu, cập nhật qua Wi-Fi và thẻ SD. Ph�
     giải 4,6 / 5,9 s), Phóng to 2x2 (menu hoặc chạm giữ; ô đầu 5,6 / 9 s, các ô sau 1,7 / 3,6 s), Tương phản 3 mức,
     Đọc phải sang trái (lưu theo truyện), trang đôi vẽ xoay ngang. Chạm đúp như đề xuất không làm: mỗi lần chạm đã lật
     trang, nên dùng chạm giữ. Chưa có: tên ComicInfo trong Thư viện (đang là tên tệp), trang WebP.
+144. [vừa] **CBZ: lật trang nhanh như XTC** (đề xuất 2026-12-11, chủ máy bảo ghi lại, chưa duyệt làm). Vì sao chậm hơn XTC:
+    XTC / XTCH là trang màn hình dựng sẵn (1 bit / 2 bit, không có bản 16 mức), máy chỉ đọc 100-200 KB; bộ đệm CBZ hiện
+    là 1 byte / điểm ở cỡ ảnh gốc (~1,9 MB một trang 1209x1612), phải đọc lại rồi co, nên trang đã giải sẵn vẫn 1,5 s
+    X4 Pro / 2,9 s Plus. CBZ đúng cỡ màn hình vẫn phải giải JPEG (ước 0,5-1 s). Cách làm:
+    1. Đo trước trên Plus: đọc + vẽ một trang dựng sẵn 4 bit 684x1216 (416 KB) mất bao lâu (cần máy).
+    2. Máy tự chuyển như MOBI nhưng **dần dần**: mỗi trang giải mã một lần, dựng đúng cỡ màn hình, dither sẵn (Plus
+       16 mức 4 bit, X4 Pro 4 mức 2 bit), ghi vào tệp trang của truyện; lật trang đọc thẳng tệp đó. Chuyển các trang phía
+       trước khi đang đọc, chuyển tiếp khi rảnh / đang sạc; trang chưa chuyển mở như hiện nay. ~3,5 s một trang: 17 trang
+       ~1 phút, tệp 611 MB (2.176 trang) ~2 giờ. Thẻ: ~416 KB / trang Plus (~900 MB cho tệp 611 MB khi chưa nén), ~96 KB
+       / trang X4 Pro; thử nén (nền trắng); có mục xoá bản đã chuyển. Phóng to vẫn lấy ảnh gốc.
+145. [lớn] **CBZ: xem từng khung tranh** (đề xuất 2026-12-11, sau 144): chuyển thuật toán "smart panels" của
+    [Banana Comic Converter](https://github.com/seethroughme/Banana-Comic-Converter) (MIT, ghi nguồn) sang C++: tìm
+    khoảng trắng giữa khung, chia theo thứ tự đọc (cả manga phải sang trái) trên ảnh thu nhỏ (ước < 0,3 s / trang); mỗi
+    khung phóng vừa màn hình, dựng sẵn vào tệp trang của 144.
+146. [vừa] **Banana Comic Converter trên site** (`site/convert.html`, đề xuất 2026-12-11; chủ máy trả lời "ko", để sau):
+    giữ nguyên tệp gốc + script Inkdex riêng, nhóm cấu hình Inkdex (bản gốc đã có Plus 684x1216), CBZ ảnh xám một kênh
+    đúng cỡ màn hình, 16 mức cho Plus. Bản gốc xuất JPEG màu 3 kênh từ canvas; đã ghi `<Manga>YesAndRightToLeft`, máy
+    ta đọc được.
 142. [lớn] **Sách MOBI / AZW3** (tệp không có DRM; không gỡ DRM). **Đã duyệt 2026-12-11, đang làm (trước 119):** máy tự đọc
     từ thẻ, X4 Pro / Plus: lần mở đầu chuyển thành `<tên>.epub` cạnh sách rồi cất tệp gốc vào `/.converted/<đường dẫn>`
     (chủ máy chốt 2026-12-11; trùng tên chỉ chuyển một tệp, AZW3 trước, rồi cất cả hai). Xong bước 1 (bản mẫu Python),
