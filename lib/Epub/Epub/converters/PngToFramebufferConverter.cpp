@@ -211,6 +211,12 @@ void convertLineToGray(const uint8_t* pPixels, uint8_t* grayLine, int width, int
 
 // Both the live framebuffer and PXC receive the exact same four levels. The
 // mapper owns its row buffers; this sink never allocates or re-dithers output.
+// xteink-pokemon: a row's grays through RenderConfig::toneCurve (CBZ contrast), when one is set.
+void applyToneCurve(const uint8_t* curve, uint8_t* gray, const int width) {
+  if (!curve) return;
+  for (int x = 0; x < width; ++x) gray[x] = curve[gray[x]];
+}
+
 void mappedPngRow(void* user, int dstY, const uint8_t* levels, int width) {
   auto* ctx = static_cast<PngContext*>(user);
   const int outY = ctx->config->y + dstY;
@@ -255,6 +261,7 @@ int pngDrawCallback(PNGDRAW* pDraw) {
     }
     convertLineToGray(pDraw->pPixels, ctx->grayLineBuffer, srcWidth, pDraw->iPixelType, pDraw->iBpp, pDraw->pPalette,
                       pDraw->iHasAlpha);
+    applyToneCurve(ctx->config->toneCurve, ctx->grayLineBuffer, srcWidth);
     ctx->toneMapper->addSourceRow(ctx->grayLineBuffer);
     ++ctx->nextSourceY;
     return 1;
@@ -278,6 +285,7 @@ int pngDrawCallback(PNGDRAW* pDraw) {
   // Convert entire source line to grayscale (improves cache locality)
   convertLineToGray(pDraw->pPixels, ctx->grayLineBuffer, srcWidth, pDraw->iPixelType, pDraw->iBpp, pDraw->pPalette,
                     pDraw->iHasAlpha);
+  applyToneCurve(ctx->config->toneCurve, ctx->grayLineBuffer, srcWidth);
 
   // Render scaled rows using Bresenham-style integer stepping (no floating-point division)
   int dstWidth = ctx->dstWidth;

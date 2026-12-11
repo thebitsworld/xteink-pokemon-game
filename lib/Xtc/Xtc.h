@@ -162,6 +162,7 @@ class Xtc {
   uint8_t* readComicPage(uint32_t pageIndex, size_t* size) const;
   // Writes a page's image to a file (the decoders' file path).
   bool extractComicPage(uint32_t pageIndex, const std::string& destination) const;
-  // ComicInfo.xml says right to left (manga).
+  // Read right to left (manga): ComicInfo.xml's word unless the reader set it.
   bool comicRightToLeft() const;
+  void setComicRightToLeft(bool rightToLeft);
 };

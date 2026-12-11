@@ -29,12 +29,13 @@ constexpr fui::ActionId kActionRow = 1;
 XtcReaderMenuActivity::XtcReaderMenuActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string title,
                                              const bool hasChapters, const bool isBookCompleted,
                                              const bool globalStatsEnabled, const bool bookStatsEnabled,
-                                             const bool isComic, const bool comicZoomed)
+                                             const ComicOptions comic)
     : Activity("XtcReaderMenu", renderer, mappedInput),
       title(std::move(title)),
       items(buildMenuItems(hasChapters, isBookCompleted, mappedInput.hasTouchHardware(), globalStatsEnabled,
-                           bookStatsEnabled, isComic, comicZoomed)),
+                           bookStatsEnabled, comic)),
       bookStatsEnabled(bookStatsEnabled),
+      comic(comic),
       ui(renderer) {}
 
 std::vector<XtcReaderMenuActivity::MenuItem> XtcReaderMenuActivity::buildMenuItems(const bool hasChapters,
@@ -42,12 +43,13 @@ std::vector<XtcReaderMenuActivity::MenuItem> XtcReaderMenuActivity::buildMenuIte
                                                                                    const bool hasTouch,
                                                                                    const bool globalStatsEnabled,
                                                                                    const bool bookStatsEnabled,
-                                                                                   const bool isComic,
-                                                                                   const bool comicZoomed) {
+                                                                                   const ComicOptions& comic) {
   std::vector<MenuItem> menuItems;
   menuItems.reserve(kMaxMenuItems);
-  if (isComic) {
-    menuItems.push_back({MenuAction::COMIC_ZOOM, comicZoomed ? StrId::STR_COMIC_WHOLE_PAGE : StrId::STR_COMIC_ZOOM_IN});
+  if (comic.isComic) {
+    menuItems.push_back({MenuAction::COMIC_ZOOM, comic.zoomed ? StrId::STR_COMIC_WHOLE_PAGE : StrId::STR_COMIC_ZOOM_IN});
+    menuItems.push_back({MenuAction::COMIC_CONTRAST, StrId::STR_COMIC_CONTRAST});
+    menuItems.push_back({MenuAction::COMIC_RIGHT_TO_LEFT, StrId::STR_COMIC_RIGHT_TO_LEFT});
   }
   if (hasChapters) {
     menuItems.push_back({MenuAction::SELECT_CHAPTER, StrId::STR_SELECT_CHAPTER});
@@ -206,6 +208,13 @@ void XtcReaderMenuActivity::refreshListItems() {
     } else if (items[index].action == MenuAction::TOGGLE_BOOK_STATS_TRACKING) {
       listItems[index].toggle = true;
       listItems[index].toggleChecked = bookStatsEnabled;
+    } else if (items[index].action == MenuAction::COMIC_CONTRAST) {
+      static constexpr StrId kContrast[] = {StrId::STR_COMIC_CONTRAST_NORMAL, StrId::STR_COMIC_CONTRAST_BOLD,
+                                            StrId::STR_COMIC_CONTRAST_BOLDER};
+      listItems[index].value = I18N.get(kContrast[comic.contrast < 3 ? comic.contrast : 0]);
+    } else if (items[index].action == MenuAction::COMIC_RIGHT_TO_LEFT) {
+      listItems[index].toggle = true;
+      listItems[index].toggleChecked = comic.rightToLeft;
     }
   }
 }

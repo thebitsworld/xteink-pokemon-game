@@ -30,6 +30,8 @@ struct RenderConfig {
   // xteink-pokemon: write only the pixel cache (cachePath), the whole image even past the screen, and leave the
   // framebuffer alone (CBZ pages decoded ahead and zoomed pages; JPEG and PNG only).
   bool cacheOnly = false;
+  // xteink-pokemon: 256 entries mapping each decoded gray before it is scaled and quantized (CBZ contrast), or none.
+  const uint8_t* toneCurve = nullptr;
 };
 
 class ImageToFramebufferDecoder {

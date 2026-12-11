@@ -95,6 +95,10 @@ class XtcReaderActivity final : public Activity {
   int comicZoomTile = -1;
   uint32_t comicZoomPage = 0;
   void setComicZoom(int tile);
+  // Per comic, in its cache folder (comic.bin): contrast 0-2 and the reading order when the reader chose one.
+  uint8_t comicContrast = 0;
+  void loadComicSettings();
+  void saveComicSettings() const;
   void renderComicPage(uint32_t pageToRender);
   void keepComicCache(const std::string& imagePath);
 #endif

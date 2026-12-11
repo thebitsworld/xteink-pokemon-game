@@ -1,7 +1,5 @@
 #include "ImageBlock.h"
 
-#include <FsHelpers.h>
-
 #include <FontCacheManager.h>
 #include <GfxRenderer.h>
 #include <Logging.h>
@@ -11,6 +9,7 @@
 #include <Serialization.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <utility>
 
@@ -41,6 +40,7 @@ void ImageBlock::setExtractor(void* context, ExtractFn extract, SeedCacheFn seed
 namespace {
 
 bool g_levelCache = false;
+const uint8_t* g_toneCurve = nullptr;  // xteink-pokemon: CBZ contrast
 
 // A grey cache with levels: one byte a pixel (PixelCache::levels).
 bool cacheHasLevels(const bool grayscale) { return grayscale && g_levelCache; }
@@ -491,6 +491,7 @@ void ImageBlock::clearSessionRenderFailures() {
 
 void ImageBlock::setLevelCache(const bool on) { g_levelCache = on; }
 bool ImageBlock::levelCache() { return g_levelCache; }
+void ImageBlock::setToneCurve(const uint8_t* curve) { g_toneCurve = curve; }
 
 void ImageBlock::releaseSessionPixelCache() {
   retainedPxcCapacity = 0;
@@ -609,6 +610,7 @@ bool ImageBlock::render(GfxRenderer& renderer, const int x, const int y, const b
   config.useDithering = true;
   config.performanceMode = false;
   config.useExactDimensions = true;  // Use pre-calculated dimensions to avoid rounding mismatches
+  config.toneCurve = g_toneCurve;
   if (fullyOnScreen) {
     // The decoder will replace this PXC path. Drop any retained payload first
     // so the next grayscale pass cannot draw its previous generation.
@@ -640,7 +642,12 @@ bool ImageBlock::render(GfxRenderer& renderer, const int x, const int y, const b
 bool ImageBlock::decodeToCache(GfxRenderer& renderer, const bool imageGrayscale) {
   if (width <= 0 || height <= 0) return false;
   // Only the JPEG and PNG decoders know cacheOnly; the others would draw.
-  if (!FsHelpers::hasJpgExtension(imagePath) && !FsHelpers::hasPngExtension(imagePath)) return false;
+  {
+    const size_t dot = imagePath.rfind('.');
+    std::string ext = dot == std::string::npos ? std::string() : imagePath.substr(dot + 1);
+    for (char& ch : ext) ch = static_cast<char>(tolower(static_cast<unsigned char>(ch)));
+    if (ext != "jpg" && ext != "jpeg" && ext != "png") return false;
+  }
   const bool grayscale = imageGrayscale && !renderer.isDisplayInverted();
   if (hasValidCache(grayscale)) return true;
   if (imageFailedThisSession(imagePath, grayscale)) return false;
@@ -672,6 +679,7 @@ bool ImageBlock::decodeToCache(GfxRenderer& renderer, const bool imageGrayscale)
   config.useDithering = true;
   config.performanceMode = false;
   config.useExactDimensions = true;
+  config.toneCurve = g_toneCurve;
   config.cachePath = cachePath;
   config.cacheLevels = cacheHasLevels(grayscale);
   config.cacheOnly = true;

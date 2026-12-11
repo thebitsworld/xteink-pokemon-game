@@ -11,6 +11,14 @@
 #include "components/UiAppHost.h"
 #include "util/ButtonNavigator.h"
 
+// xteink-pokemon: what the XTC reader menu shows for a CBZ comic.
+struct XtcReaderComicOptions {
+  bool isComic = false;
+  bool zoomed = false;
+  uint8_t contrast = 0;  // 0 normal, 1 bold, 2 bolder
+  bool rightToLeft = false;
+};
+
 class XtcReaderMenuActivity final : public Activity {
  public:
   enum class MenuAction {
@@ -24,11 +32,15 @@ class XtcReaderMenuActivity final : public Activity {
     DISABLE_TOUCHSCREEN,
     GO_TO_PERCENT,
     COMIC_ZOOM,  // xteink-pokemon: a CBZ page zoomed in / back to the whole page
+    COMIC_CONTRAST,       // next contrast step
+    COMIC_RIGHT_TO_LEFT,  // manga reading order on / off
   };
 
+  using ComicOptions = XtcReaderComicOptions;
+
   XtcReaderMenuActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string title, bool hasChapters,
-                        bool isBookCompleted, bool globalStatsEnabled, bool bookStatsEnabled, bool isComic = false,
-                        bool comicZoomed = false);
+                        bool isBookCompleted, bool globalStatsEnabled, bool bookStatsEnabled,
+                        ComicOptions comic = {});
 
   void onEnter() override;
   void onExit() override;
@@ -39,9 +51,9 @@ class XtcReaderMenuActivity final : public Activity {
   bool allowGlobalHomeGesture() const override { return false; }
 
  private:
-  using UiHost = UiAppHost<11, 2>;
+  using UiHost = UiAppHost<13, 2>;
   using UiApp = UiHost::App;
-  static constexpr size_t kMaxMenuItems = 11;
+  static constexpr size_t kMaxMenuItems = 13;
 
   struct MenuItem {
     MenuAction action;
@@ -49,14 +61,15 @@ class XtcReaderMenuActivity final : public Activity {
   };
 
   static std::vector<MenuItem> buildMenuItems(bool hasChapters, bool isBookCompleted, bool hasTouch,
-                                              bool globalStatsEnabled, bool bookStatsEnabled, bool isComic,
-                                              bool comicZoomed);
+                                              bool globalStatsEnabled, bool bookStatsEnabled,
+                                              const ComicOptions& comic);
   void finishCancelled();
 
   ButtonNavigator buttonNavigator;
   std::string title;
   std::vector<MenuItem> items;
   bool bookStatsEnabled = true;
+  ComicOptions comic;
   std::array<freeink::ui::ListItem, kMaxMenuItems> listItems{};
   int selectedIndex = 0;
   UiHost ui;

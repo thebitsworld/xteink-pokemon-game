@@ -198,6 +198,13 @@ int jpegDrawCallback(JPEGDRAW* pDraw) {
   const int blockH = pDraw->iHeight;
 
   if (stride <= 0 || blockH <= 0 || validW <= 0) return 1;
+  if (const uint8_t* curve = ctx->config->toneCurve) {
+    // xteink-pokemon: the block's grays through the tone curve, once, before any scaling reads them.
+    for (int row = 0; row < blockH; ++row) {
+      uint8_t* line = pixels + row * stride;
+      for (int x = 0; x < validW; ++x) line[x] = curve[line[x]];
+    }
+  }
 
   const bool useDithering = ctx->config->useDithering;
   const bool finalMonochrome = ctx->config->finalMonochrome;

@@ -1150,6 +1150,14 @@ uint8_t* Xtc::readComicPage(const uint32_t pageIndex, size_t* size) const {
 bool Xtc::extractComicPage(const uint32_t, const std::string&) const { return false; }
 #endif
 
+void Xtc::setComicRightToLeft(const bool rightToLeft) {
+#if defined(CROSSINK_COMIC)
+  if (comic) comic->info.manga = rightToLeft;
+#else
+  (void)rightToLeft;
+#endif
+}
+
 bool Xtc::comicRightToLeft() const {
 #if defined(CROSSINK_COMIC)
   return comic && comic->info.manga;

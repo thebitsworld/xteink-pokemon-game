@@ -26,6 +26,9 @@ class ImageBlock final : public Block {
   // they get their own file name, so the 2-bit caches stay as they are.
   static void setLevelCache(bool on);
   static bool levelCache();
+  // xteink-pokemon: a tone curve (256 entries) for the images decoded from now on (CBZ contrast), or nullptr. The
+  // caller keys its image paths by it: caches made with another curve are not told apart.
+  static void setToneCurve(const uint8_t* curve);
 
   // The section builder only reads image headers. The reader supplies this
   // allocation-free callback pair to seed a bundled pixel cache or extract the
