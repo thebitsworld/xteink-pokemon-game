@@ -41,11 +41,11 @@ namespace BookActions {
 namespace {
 
 bool hasReadingStats(const std::string& path) {
-  return FsHelpers::isEpubReaderBook(path) || FsHelpers::hasXtcExtension(path);
+  return FsHelpers::hasEpubExtension(path) || FsHelpers::hasXtcExtension(path);
 }
 
 std::string bookStatsCachePath(const std::string& path) {
-  if (FsHelpers::isEpubReaderBook(path)) {
+  if (FsHelpers::hasEpubExtension(path)) {
     return Epub(path, "/.crosspoint").getCachePath();
   }
   if (FsHelpers::hasXtcExtension(path)) {
@@ -68,7 +68,7 @@ std::vector<FileBrowserActionActivity::MenuItem> buildBookActionItems(const std:
   if (FsHelpers::hasEpubExtension(fullPath) || FsHelpers::hasXtcExtension(fullPath)) {
     items.push_back({FileBrowserAction::SyncProgress, StrId::STR_SYNC_BOOK});
   }
-  if (FsHelpers::isEpubReaderBook(fullPath)) {
+  if (FsHelpers::hasEpubExtension(fullPath)) {
     items.push_back({FileBrowserAction::EpubRenderMode, StrId::STR_EPUB_RENDER_MODE});
     items.push_back({FileBrowserAction::ResetReaderSettings, StrId::STR_RESET_BOOK_READER_SETTINGS});
   }
@@ -150,7 +150,7 @@ void syncProgress(GfxRenderer& renderer, MappedInputManager& mappedInput, const 
 }
 
 bool hasClearableBookCache(const std::string& path) {
-  return FsHelpers::isEpubReaderBook(path) || FsHelpers::hasXtcExtension(path);
+  return FsHelpers::hasEpubExtension(path) || FsHelpers::hasXtcExtension(path);
 }
 
 bool canSendNearby(const std::string& path) {
@@ -159,7 +159,7 @@ bool canSendNearby(const std::string& path) {
 }
 
 void clearFileMetadata(const std::string& fullPath) {
-  if (FsHelpers::isEpubReaderBook(fullPath)) {
+  if (FsHelpers::hasEpubExtension(fullPath)) {
     Epub(fullPath, "/.crosspoint").clearCache();
     BookmarkStore::deleteForFilePath(fullPath, "epub");
     ClippingStore::deleteForFilePath(fullPath, "epub");
@@ -171,7 +171,7 @@ void clearFileMetadata(const std::string& fullPath) {
 }
 
 bool clearBookCache(const std::string& fullPath) {
-  if (FsHelpers::isEpubReaderBook(fullPath) || FsHelpers::hasXtcExtension(fullPath)) {
+  if (FsHelpers::hasEpubExtension(fullPath) || FsHelpers::hasXtcExtension(fullPath)) {
     return clearBookCachePreservingUserState(fullPath);
   }
   return false;
@@ -198,7 +198,7 @@ std::unique_ptr<Activity> createReadingStatsActivity(GfxRenderer& renderer, Mapp
   }
 
   const RecentBook book{fullPath, title, {}, {}};
-  const float progress = FsHelpers::isEpubReaderBook(fullPath) ? RecentBookProgress::loadCachedEpubPercent(book)
+  const float progress = FsHelpers::hasEpubExtension(fullPath) ? RecentBookProgress::loadCachedEpubPercent(book)
                                                                : RecentBookProgress::loadPercent(book);
   const BookReadingStats stats = BookReadingStats::load(cachePath);
   const GlobalReadingStats global = GlobalReadingStats::load();
@@ -213,7 +213,7 @@ std::unique_ptr<Activity> createReadingStatsActivity(GfxRenderer& renderer, Mapp
 }
 
 bool resetBookReaderSettings(const std::string& fullPath) {
-  if (!FsHelpers::isEpubReaderBook(fullPath)) {
+  if (!FsHelpers::hasEpubExtension(fullPath)) {
     return false;
   }
   return EpubReaderActivity::resetBookReaderSettings(fullPath);
@@ -259,7 +259,7 @@ bool isBookCompleted(const std::string& fullPath) {
 
 ListReadState readStateForList(const std::string& fullPath) {
   std::string cachePath;
-  if (FsHelpers::isEpubReaderBook(fullPath)) {
+  if (FsHelpers::hasEpubExtension(fullPath)) {
     cachePath = Epub::cachePathForFilePath(fullPath, "/.crosspoint");
     if (!Storage.exists(cachePath.c_str())) {
       cachePath = "/.crosspoint/epub_" + std::to_string(std::hash<std::string>{}(fullPath));
@@ -276,7 +276,7 @@ ListReadState readStateForList(const std::string& fullPath) {
 
 bool isBookCompletedForList(const std::string& fullPath) {
   std::string cachePath;
-  if (FsHelpers::isEpubReaderBook(fullPath)) {
+  if (FsHelpers::hasEpubExtension(fullPath)) {
     // Epub's constructor may rename a legacy cache folder; list rendering
     // should only read, so probe the stable path and then the legacy one.
     cachePath = Epub::cachePathForFilePath(fullPath, "/.crosspoint");
@@ -307,7 +307,7 @@ bool toggleBookStatsTracking(const std::string& fullPath, bool& enabled) {
 }
 
 bool toggleBookCompleted(const std::string& fullPath, const std::string& displayName, bool& completed) {
-  const bool isEpub = FsHelpers::isEpubReaderBook(fullPath);
+  const bool isEpub = FsHelpers::hasEpubExtension(fullPath);
   const bool isXtc = FsHelpers::hasXtcExtension(fullPath);
   if (!isEpub && !isXtc) {
     return false;

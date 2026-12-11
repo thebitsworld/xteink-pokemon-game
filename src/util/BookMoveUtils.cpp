@@ -25,7 +25,7 @@ namespace {
 constexpr char READ_FOLDER[] = "/Read";
 
 const char* bookTypeForPath(const std::string& path) {
-  if (FsHelpers::isEpubReaderBook(path)) return "epub";
+  if (FsHelpers::hasEpubExtension(path)) return "epub";
   if (FsHelpers::hasXtcExtension(path)) return "xtc";
   if (FsHelpers::hasTxtExtension(path) || FsHelpers::hasMarkdownExtension(path)) return "txt";
   return nullptr;

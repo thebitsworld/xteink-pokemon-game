@@ -73,7 +73,7 @@ bool prepareFullCoverForPath(const std::string& bookPath, const bool cropped, co
     return false;
   }
 
-  if (FsHelpers::isEpubReaderBook(bookPath)) {
+  if (FsHelpers::hasEpubExtension(bookPath)) {
     Epub epub(bookPath, "/.crosspoint");
     if (!epub.load(/*buildIfMissing=*/false, /*skipLoadingCss=*/true, Epub::XLocationLoadMode::Skip)) {
       return false;
@@ -100,7 +100,7 @@ bool prepareBookCardCoverForPath(const std::string& bookPath, const GfxRenderer&
     return false;
   }
 
-  if (FsHelpers::isEpubReaderBook(bookPath)) {
+  if (FsHelpers::hasEpubExtension(bookPath)) {
     Epub epub(bookPath, "/.crosspoint");
     if (!epub.load(/*buildIfMissing=*/true, /*skipLoadingCss=*/true, Epub::XLocationLoadMode::Skip)) {
       return false;
@@ -123,7 +123,7 @@ bool prepareBookCardCoverForPath(const std::string& bookPath, const GfxRenderer&
 }
 
 std::string reusableCoverPathFor(const std::string& bookPath) {
-  if (FsHelpers::isEpubReaderBook(bookPath)) {
+  if (FsHelpers::hasEpubExtension(bookPath)) {
     return Epub(bookPath, "/.crosspoint").getThumbBmpPath();
   }
   if (FsHelpers::hasXtcExtension(bookPath)) {
@@ -139,7 +139,7 @@ std::string cachedCoverPathFor(const std::string& bookPath, const bool cropped, 
                                bool* sourceBitmap) {
   if (sourceBitmap) *sourceBitmap = false;
   std::string coverPath;
-  if (FsHelpers::isEpubReaderBook(bookPath)) {
+  if (FsHelpers::hasEpubExtension(bookPath)) {
     coverPath = Epub(bookPath, "/.crosspoint").getCoverBmpPath(cropped, toneProfile);
   } else if (FsHelpers::hasXtcExtension(bookPath)) {
     if (sourceBitmap) *sourceBitmap = true;
@@ -154,7 +154,7 @@ std::string cachedCoverPathFor(const std::string& bookPath, const bool cropped, 
 std::string cachedBookCardCoverPathFor(const std::string& bookPath, const GfxRenderer& renderer) {
   const Rect coverRect = bookCardCoverRect(renderer);
   if (coverRect.width <= 0 || coverRect.height <= 0) return {};
-  if (FsHelpers::isEpubReaderBook(bookPath)) {
+  if (FsHelpers::hasEpubExtension(bookPath)) {
     const Epub epub(bookPath, "/.crosspoint");
     const std::string coverPath = epub.getAdaptiveThumbBmpPath(coverRect.width, coverRect.height);
     return fileExists(coverPath) ? epub.getThumbBmpPath() : std::string{};

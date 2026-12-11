@@ -236,7 +236,7 @@ float loadTxtProgressPercent(const RecentBook& book) {
 }  // namespace
 
 float RecentBookProgress::loadPercent(const RecentBook& book) {
-  if (FsHelpers::isEpubReaderBook(book.path)) {
+  if (FsHelpers::hasEpubExtension(book.path)) {
     return loadEpubProgressPercent(book);
   }
   if (FsHelpers::hasXtcExtension(book.path)) {
@@ -249,7 +249,7 @@ float RecentBookProgress::loadPercent(const RecentBook& book) {
 }
 
 float RecentBookProgress::loadCachedEpubPercent(const RecentBook& book) {
-  if (!FsHelpers::isEpubReaderBook(book.path)) {
+  if (!FsHelpers::hasEpubExtension(book.path)) {
     return -1.0f;
   }
   const std::string cachePath = Epub::resolveCachePathForFilePath(book.path, "/.crosspoint");

@@ -136,7 +136,7 @@ Group* groupFor(std::vector<Group>& groups, const readernotes::KindleEntry& entr
 }
 
 void matchGroup(Group& g, const std::string& title, const std::string& author, const std::string& path) {
-  if (!g.path.empty() || !FsHelpers::isEpubReaderBook(path)) return;
+  if (!g.path.empty() || !FsHelpers::hasEpubExtension(path)) return;
   if (!readernotes::kindleBookMatches(g.title, g.author, title, author)) return;
   g.path = path;
   g.libTitle = title.empty() ? fileStem(path) : title;

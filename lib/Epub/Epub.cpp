@@ -27,7 +27,6 @@
 #include <string_view>
 #include <utility>
 
-#include "Epub/MobiArchive.h"
 #include "Epub/ReferencePageNavigation.h"
 #include "Epub/css/CssCacheSource.h"
 #include "Epub/image/OptimizerCachePublish.h"
@@ -435,19 +434,6 @@ class ContentsDocumentScanner final : public Print {
 
 Epub::Epub(std::string filepath, const std::string& cacheDir) : filepath(std::move(filepath)) {
   cachePath = resolveCachePathForFilePath(this->filepath, cacheDir);
-  // xteink-pokemon: a MOBI / AZW3 book is read from the EPUB converted into its cache (ReaderActivity converts it).
-  archivePath = this->filepath;
-#if defined(CROSSINK_MOBI)
-  if (isMobiBook()) archivePath = mobiarchive::archivePath(cachePath);
-#endif
-}
-
-bool Epub::isMobiBook() const {
-#if defined(CROSSINK_MOBI)
-  return FsHelpers::hasMobiExtension(filepath);
-#else
-  return false;
-#endif
 }
 
 uint64_t Epub::legacyCachePathHash(const std::string& filepath) { return std::hash<std::string>{}(filepath); }
@@ -678,7 +664,7 @@ bool Epub::parseTocNavFile() const {
 
 void Epub::discoverCssFilesFromZip() {
   const std::string& opfDir = contentBasePath;
-  ZipFile zf(archivePath, &zipDirectoryCache);
+  ZipFile zf(filepath, &zipDirectoryCache);
 
   if (!zf.enumerateFilePaths([&](std::string_view filePath) {
         if (!opfDir.empty() && filePath.find(opfDir) != 0) {
@@ -720,7 +706,7 @@ Epub::CssParseStatus Epub::parseCssFiles(const bool forceRebuild) const {
         return CssParseStatus::Complete;
       case CssParser::CacheStatus::RuleLimited: {
         CssCacheSource::Identity identity{};
-        if (CssCacheSource::read(archivePath, CssParser::CSS_CACHE_VERSION, maxCssFileSize, identity) &&
+        if (CssCacheSource::read(filepath, CssParser::CSS_CACHE_VERSION, maxCssFileSize, identity) &&
             CssCacheSource::matches(cachePath, identity))
           return CssParseStatus::Partial;
         cssParser->deleteCache();
@@ -742,7 +728,7 @@ Epub::CssParseStatus Epub::parseCssFiles(const bool forceRebuild) const {
   // the rules already parsed and persist them as a marked partial cache so
   // chapter layout can still use most of the book's stylesheet.
   CssCacheSource::Identity sourceIdentity{};
-  const bool sourceKnown = CssCacheSource::read(archivePath, CssParser::CSS_CACHE_VERSION, maxCssFileSize, sourceIdentity);
+  const bool sourceKnown = CssCacheSource::read(filepath, CssParser::CSS_CACHE_VERSION, maxCssFileSize, sourceIdentity);
   // Remove before replacing rules, so a crash cannot pair a new cache with an old marker.
   const bool markerRemoved = CssCacheSource::invalidate(cachePath);
   bool transientFailure = false;
@@ -778,7 +764,7 @@ Epub::CssParseStatus Epub::parseCssFiles(const bool forceRebuild) const {
                 [](const ZipFile::EntryTarget& a, const ZipFile::EntryTarget& b) {
                   return a.hash < b.hash || (a.hash == b.hash && a.len < b.len);
                 });
-      ZipFile(archivePath, &zipDirectoryCache)
+      ZipFile(filepath, &zipDirectoryCache)
           .fillEntryIdentities(cssTargets.get(), cssFiles.size(), cssIdentities.get(), cssFiles.size());
     }
   }
@@ -887,7 +873,7 @@ Epub::CssParseStatus Epub::parseCssFiles(const bool forceRebuild) const {
   // Save to cache for next time
   CssCacheSource::Identity finalIdentity{};
   const bool terminal = !transientFailure && cssParser->ruleLimitReached() && sourceKnown && markerRemoved &&
-                        CssCacheSource::read(archivePath, CssParser::CSS_CACHE_VERSION, maxCssFileSize, finalIdentity) &&
+                        CssCacheSource::read(filepath, CssParser::CSS_CACHE_VERSION, maxCssFileSize, finalIdentity) &&
                         sourceIdentity == finalIdentity;
   if (!cssParser->saveToCache(parsedAllCss, terminal)) {
     LOG_ERR("EBP", "Failed to save CSS rules to cache");
@@ -909,7 +895,7 @@ Epub::CssParseStatus Epub::parseCssFiles(const bool forceRebuild) const {
 }
 
 bool Epub::openProtection() const {
-  decryptor = freeink::content::openProtectedBook(archivePath, protectionError);
+  decryptor = freeink::content::openProtectedBook(filepath, protectionError);
   if (!protectionError.empty()) LOG_ERR("EBP", "Protected book: %s", protectionError.c_str());
   return protectionError.empty();
 }
@@ -966,7 +952,7 @@ bool Epub::load(const bool buildIfMissing, const bool skipLoadingCss, const XLoc
           break;
         case CssParser::CacheStatus::RuleLimited: {
           CssCacheSource::Identity identity{};
-          if (CssCacheSource::read(archivePath, CssParser::CSS_CACHE_VERSION, CssParser::maxSourceBytes(), identity) &&
+          if (CssCacheSource::read(filepath, CssParser::CSS_CACHE_VERSION, CssParser::maxSourceBytes(), identity) &&
               CssCacheSource::matches(cachePath, identity)) {
             LOG_DBG("EBP", "CSS rule-cap cache source unchanged; skipping CSS extraction and parse");
             break;
@@ -1097,7 +1083,7 @@ bool Epub::load(const bool buildIfMissing, const bool skipLoadingCss, const XLoc
   }
 
   // Build final book.bin
-  if (!bookMetadataCache->buildBookBin(archivePath, bookMetadata)) {
+  if (!bookMetadataCache->buildBookBin(filepath, bookMetadata)) {
     LOG_ERR("EBP", "Could not update mappings and sizes");
     if (bookMetadataCache->failedForLowMemory()) {
       lastLoadFailure = OpenFailure::OutOfMemory;
@@ -1163,11 +1149,6 @@ bool Epub::loadMetadata(std::string& title, std::string& author, const bool allo
       LOG_ERR("EBP", "Could not allocate metadata cache reader");
     }
   }
-
-  // A MOBI / AZW3 book not opened yet has no converted copy: its title and author come from its own header.
-#if defined(CROSSINK_MOBI)
-  if (isMobiBook() && !Storage.exists(archivePath.c_str())) return mobiarchive::readInfo(filepath, title, author);
-#endif
 
   BookMetadataCache::BookMetadata metadata;
   const bool loaded = parseContentOpf(metadata, /*writeSpineEntries=*/false, /*collectCssFiles=*/false,
@@ -1696,7 +1677,7 @@ uint8_t* Epub::readItemContentsToBytes(const std::string& itemHref, size_t* size
     return state.data;
   }
 
-  const auto content = ZipFile(archivePath, &zipDirectoryCache).readFileToMemory(path.c_str(), size, trailingNullByte);
+  const auto content = ZipFile(filepath, &zipDirectoryCache).readFileToMemory(path.c_str(), size, trailingNullByte);
   if (!content) {
     LOG_DBG("EBP", "Failed to read item %s", path.c_str());
     return nullptr;
@@ -1727,7 +1708,7 @@ bool Epub::readItemContentsToStream(const std::string& itemHref, Print& out, con
     };
     return decryptor->decryptToSink(path, append, &sink) && (!sink.stopped || allowEarlyStop);
   }
-  return ZipFile(archivePath, &zipDirectoryCache).readFileToStream(path.c_str(), out, chunkSize, allowEarlyStop);
+  return ZipFile(filepath, &zipDirectoryCache).readFileToStream(path.c_str(), out, chunkSize, allowEarlyStop);
 }
 
 bool Epub::extractItemToFile(const std::string& itemHref, const std::string& destPath, const size_t chunkSize) const {
@@ -1815,7 +1796,7 @@ bool Epub::getItemSize(const std::string& itemHref, size_t* size) const {
     if (size) *size = count;
     return true;
   }
-  return ZipFile(archivePath, &zipDirectoryCache).getInflatedFileSize(path.c_str(), size);
+  return ZipFile(filepath, &zipDirectoryCache).getInflatedFileSize(path.c_str(), size);
 }
 
 namespace {
@@ -1916,7 +1897,7 @@ bool Epub::seedOptimizerImageCache(const std::string& itemHref, const int expect
     FsFile output;
     if (!Storage.openFileForWrite("EBP", temp, output)) return false;
     PxcV2 decoder(*optimizerWorkspace, output, entry, expectedWidth, expectedHeight);
-    bool ok = ZipFile(archivePath, &zipDirectoryCache).readStoredFileToStream(entry.pxcHref, decoder) &&
+    bool ok = ZipFile(filepath, &zipDirectoryCache).readStoredFileToStream(entry.pxcHref, decoder) &&
               decoder.finish() && output.size() == pxcByteCount(expectedWidth, expectedHeight);
     ok = OptimizerFormat::finishCache(output, Storage, ok, temp.c_str(), destPxcPath.c_str(), backup.c_str());
     if (!ok) {
@@ -1949,7 +1930,7 @@ bool Epub::ensureOptimizerImageIndex() {
   ZipFile::EntryTarget target{ZipFile::fnvHash64(kOptimizerManifestPath, length), static_cast<uint16_t>(length), 0,
                               kOptimizerManifestPath};
   ZipFile::EntryIdentity identity;
-  if (ZipFile(archivePath, &zipDirectoryCache).fillEntryIdentities(&target, 1, &identity, 1) < 0) return false;
+  if (ZipFile(filepath, &zipDirectoryCache).fillEntryIdentities(&target, 1, &identity, 1) < 0) return false;
   if (!identity.found) {
     // Only a successful directory scan proves absence. I/O failures remain retryable.
     optimizerManifestAbsent = true;
@@ -1971,7 +1952,7 @@ bool Epub::ensureOptimizerImageIndex() {
     if (packagedSize < 32 || packagedSize > 32 + 208 * 256) return false;
     FsFile output;
     if (!Storage.openFileForWrite("EBP", temp, output)) return false;
-    ok = ZipFile(archivePath, &zipDirectoryCache).readStoredFileToStream(kOptimizerIndexPath, output) && output.sync();
+    ok = ZipFile(filepath, &zipDirectoryCache).readStoredFileToStream(kOptimizerIndexPath, output) && output.sync();
     ok = output.close() && ok;
   } else {
     // Caller loans the framebuffer for legacy ZIP inflation. JSON is temporary;

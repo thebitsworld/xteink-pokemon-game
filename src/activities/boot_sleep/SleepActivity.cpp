@@ -294,7 +294,7 @@ RecentBook recentBookForPath(const std::string& path) {
 }
 
 std::string bookStatsCachePathFor(const std::string& path) {
-  if (FsHelpers::isEpubReaderBook(path)) {
+  if (FsHelpers::hasEpubExtension(path)) {
     return Epub::cachePathForFilePath(path, "/.crosspoint");
   }
   if (FsHelpers::hasXtcExtension(path)) {
@@ -320,7 +320,7 @@ BookReadingStats loadBookStatsForPath(const std::string& path) {
 }
 
 std::string loadChapterTitleForPath(const std::string& path) {
-  if (!FsHelpers::isEpubReaderBook(path)) {
+  if (!FsHelpers::hasEpubExtension(path)) {
     return {};
   }
 
@@ -1154,7 +1154,7 @@ void SleepActivity::renderBookCardSleepScreen(const bool withStats) const {
   // Cover: the thumbnail made at exactly this size, else a grey card with the Inkdex mark.
   bool drawn = false;
   if (!coverPath.empty() && cover.width > 0) {
-    const std::string thumb = FsHelpers::isEpubReaderBook(path)
+    const std::string thumb = FsHelpers::hasEpubExtension(path)
                                   ? Epub(path, "/.crosspoint").getAdaptiveThumbBmpPath(cover.width, cover.height)
                                   : UITheme::getCoverThumbPath(coverPath, cover.width, cover.height, false);
     FsFile file;

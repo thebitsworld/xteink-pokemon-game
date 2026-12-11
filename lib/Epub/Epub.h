@@ -39,8 +39,6 @@ class Epub {
   std::string tocGuideItem;
   // where is the EPUBfile?
   std::string filepath;
-  // xteink-pokemon: the ZIP actually read: filepath, or a MOBI / AZW3 book's converted EPUB in its cache.
-  std::string archivePath;
   // the base path for items in the EPUB file
   std::string contentBasePath;
   // Stable cache path based on filepath
@@ -73,8 +71,6 @@ class Epub {
     ProtectedUnavailable,
     LoanExpired,
     LoanClockUnavailable,
-    MobiDrm,         // xteink-pokemon: a MOBI / AZW3 book with DRM (never converted)
-    MobiUnreadable,  // xteink-pokemon: a MOBI / AZW3 book that could not be converted
   };
 
   struct SourceChildRange {
@@ -167,10 +163,6 @@ class Epub {
   void setupCacheDir() const;
   const std::string& getCachePath() const;
   const std::string& getPath() const;
-  // The ZIP this object reads (getPath() but for a MOBI / AZW3 book: its converted EPUB).
-  const std::string& getArchivePath() const { return archivePath; }
-  // xteink-pokemon: a MOBI / AZW3 book on a CROSSINK_MOBI firmware.
-  bool isMobiBook() const;
   const std::string& getTitle() const;
   const std::string& getAuthor() const;
   const std::string& getLanguage() const;

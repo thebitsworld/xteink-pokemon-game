@@ -108,7 +108,7 @@ FrontlightPanelContext buildFrontlightPanelContext(Activity& activity, GfxRender
   context.activeReaderBook = hasFrontlightActiveReaderBook(activity.isReaderActivity(), currentBookValid);
   context.showReadingStatsAction = SETTINGS.shouldTrackReadingStats();
   if (context.activeReaderBook) {
-    if (FsHelpers::isEpubReaderBook(currentPath)) {
+    if (FsHelpers::hasEpubExtension(currentPath)) {
       context.showReadingStatsAction =
           BookStatsTracking::isEnabled(Epub::cachePathForFilePath(currentPath, "/.crosspoint"));
     } else if (FsHelpers::hasXtcExtension(currentPath)) {

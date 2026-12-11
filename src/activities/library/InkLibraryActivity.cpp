@@ -52,12 +52,12 @@ ink::Tabs tabs() {
 }
 
 float progressOf(const RecentBook& book) {
-  return FsHelpers::isEpubReaderBook(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
+  return FsHelpers::hasEpubExtension(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
                                                 : RecentBookProgress::loadPercent(book);
 }
 
 std::string thumbSourceFor(const std::string& path) {
-  if (FsHelpers::isEpubReaderBook(path)) {
+  if (FsHelpers::hasEpubExtension(path)) {
     auto epub = makeUniqueNoThrow<Epub>(path, "/.crosspoint");
     return epub ? epub->getThumbBmpPath() : std::string();
   }
@@ -304,15 +304,8 @@ void InkLibraryActivity::generateNextThumb() {
 
     bool made = false;
     JpegToBmpConverter::setCancelCheck(&InkLibraryActivity::inputPending, this);
-    if (FsHelpers::isEpubReaderBook(path)) {
+    if (FsHelpers::hasEpubExtension(path)) {
       auto epub = makeUniqueNoThrow<Epub>(path, "/.crosspoint");
-      // A MOBI / AZW3 book gets its cover once it has been opened (converted): no attempt and no "no cover"
-      // marker before, which would outlive the conversion.
-      if (epub && epub->isMobiBook() && !Storage.exists(epub->getArchivePath().c_str())) {
-        JpegToBmpConverter::setCancelCheck(nullptr, nullptr);
-        ++thumbCursor;
-        continue;
-      }
       made = epub && epub->generateThumbBmpFromSource(coverW, coverH, &renderer, SETTINGS.getReaderFontId());
     } else if (FsHelpers::hasXtcExtension(path)) {
       auto xtc = makeUniqueNoThrow<Xtc>(path, "/.crosspoint");

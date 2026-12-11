@@ -64,7 +64,6 @@ struct RecentBook {
 };
 namespace FsHelpers {
 bool hasEpubExtension(const std::string& path) { return path.ends_with(".epub"); }
-bool isEpubReaderBook(const std::string& path) { return hasEpubExtension(path); }
 }
 struct {
   std::set<std::string> files;
