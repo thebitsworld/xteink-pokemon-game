@@ -113,12 +113,15 @@ class GfxRenderer {
     uint32_t fingerprint = 0;
     uint8_t* packed = nullptr;  // rows x rowSize, the 2-bit values
     uint8_t* lum = nullptr;     // rows x width, each pixel's adjusted luminance (16-level images)
+    size_t bytes = 0;
+    uint32_t lastUse = 0;
     bool filled = false;
   };
-  static constexpr int BITMAP_ROW_CACHE_SLOTS = 2;
+  static constexpr int BITMAP_ROW_CACHE_SLOTS = 6;
+  static constexpr size_t BITMAP_ROW_CACHE_BUDGET = 3u * 1024u * 1024u;
   mutable BitmapRowCache bitmapRowCache_[BITMAP_ROW_CACHE_SLOTS];
   mutable bool bitmapRowCacheOpen_ = false;
-  mutable int bitmapRowCacheNext_ = 0;  // the next large bitmap's slot in this pass
+  mutable uint32_t bitmapRowCacheClock_ = 0;
   static void freeBitmapRowCache(BitmapRowCache& cache);
   mutable size_t bitmapScratchRowBytesSize_ = 0;
 
@@ -576,10 +579,11 @@ class GfxRenderer {
   bool shouldSkipImageBlanking() const;
   bool supportsStripGrayscale() const;
   // xteink-pokemon: a grey image frame replays the same picture in up to four passes (renderImageViewerGrayscale).
-  // While a row cache is open, each large bitmap decoded in the first pass keeps its rows (and its 16-level
-  // luminance on the Metalio Plus) in PSRAM, and the later passes draw from them: no SD read, no dithering again.
-  // Without PSRAM (X3) every pass decodes as before. A bitmap is matched by its order among the large ones in a pass,
-  // its size and crop, and the luminance of two of its rows.
+  // While a row cache is open, each large bitmap keeps its decoded rows (and its 16-level luminance on the Metalio
+  // Plus) in PSRAM, and later passes - and later frames showing the same picture, such as a return to Vạn Quyển's
+  // cave - draw from them: no SD read, no dithering again. Up to BITMAP_ROW_CACHE_SLOTS pictures in
+  // BITMAP_ROW_CACHE_BUDGET bytes stay, the least recently used dropped first. Without PSRAM (X3) every pass decodes
+  // as before. A picture is matched by its size, crop and the luminance of two of its rows.
   void beginBitmapRowCache() const;
   void nextBitmapRowCachePass() const;
   void endBitmapRowCache() const;

@@ -2251,18 +2251,13 @@ void GfxRenderer::freeBitmapRowCache(BitmapRowCache& cache) {
   cache = BitmapRowCache{};
 }
 
-void GfxRenderer::beginBitmapRowCache() const {
-  endBitmapRowCache();
-  bitmapRowCacheOpen_ = largeScratchMemory();
-}
+void GfxRenderer::beginBitmapRowCache() const { bitmapRowCacheOpen_ = largeScratchMemory(); }
 
-void GfxRenderer::nextBitmapRowCachePass() const { bitmapRowCacheNext_ = 0; }
+// Kept for the replay loop's shape: pictures are matched by content, not by their order in a pass.
+void GfxRenderer::nextBitmapRowCachePass() const {}
 
-void GfxRenderer::endBitmapRowCache() const {
-  for (BitmapRowCache& cache : bitmapRowCache_) freeBitmapRowCache(cache);
-  bitmapRowCacheOpen_ = false;
-  bitmapRowCacheNext_ = 0;
-}
+// The kept pictures stay for later frames (within the budget); only the cache closes.
+void GfxRenderer::endBitmapRowCache() const { bitmapRowCacheOpen_ = false; }
 
 bool GfxRenderer::drawBitmap(const Bitmap& bitmap, const int x, const int y, const int maxWidth, const int maxHeight,
                              const float cropX, const float cropY, const bool monochromeMask) const {
@@ -2317,31 +2312,61 @@ bool GfxRenderer::drawBitmap(const Bitmap& bitmap, const int x, const int y, con
   const int width = bitmap.getWidth();
   const int rowCount = bitmap.getHeight() - cropPixY;
   BitmapRowCache* cache = nullptr;
-  if (bitmapRowCacheOpen_ && rowCount > 0 && width * bitmap.getHeight() >= BITMAP_ROW_CACHE_MIN_PIXELS &&
-      bitmapRowCacheNext_ < BITMAP_ROW_CACHE_SLOTS) {
-    BitmapRowCache& slot = bitmapRowCache_[bitmapRowCacheNext_++];
-    const uint32_t fingerprint = bitmapFingerprint(bitmap, rowBytes);
+  if (bitmapRowCacheOpen_ && rowCount > 0 && width * bitmap.getHeight() >= BITMAP_ROW_CACHE_MIN_PIXELS) {
+    // The same file decoded with another tone profile or without dithering gives other rows: part of the key.
+    const uint32_t content = bitmapFingerprint(bitmap, rowBytes);
+    const uint32_t fingerprint =
+        content == 0 ? 0
+                     : (content ^ (static_cast<uint32_t>(bitmap.getToneProfile()) + 1U) * 0x9E3779B1U ^
+                        (bitmap.isDithering() ? 0x85EBCA6BU : 0U)) | 1U;
     const bool wantLum = gray16Enabled();
-    const bool same = fingerprint != 0 && slot.filled && slot.fingerprint == fingerprint && slot.width == width &&
-                      slot.height == bitmap.getHeight() && slot.rows == rowCount && slot.rowSize == outputRowSize &&
-                      slot.cropX == cropX && slot.cropY == cropY && (slot.lum != nullptr || !wantLum);
-    if (!same && fingerprint != 0) {
-      freeBitmapRowCache(slot);
-      slot.packed = bitmapRowCacheAlloc(static_cast<size_t>(rowCount) * outputRowSize);
-      if (wantLum) slot.lum = bitmapRowCacheAlloc(static_cast<size_t>(rowCount) * width);
-      if (slot.packed == nullptr || (wantLum && slot.lum == nullptr)) {
-        freeBitmapRowCache(slot);
-      } else {
-        slot.width = width;
-        slot.height = bitmap.getHeight();
-        slot.rows = rowCount;
-        slot.rowSize = outputRowSize;
-        slot.cropX = cropX;
-        slot.cropY = cropY;
-        slot.fingerprint = fingerprint;
+    if (fingerprint != 0) {
+      for (BitmapRowCache& slot : bitmapRowCache_) {
+        if (slot.packed != nullptr && slot.fingerprint == fingerprint && slot.width == width &&
+            slot.height == bitmap.getHeight() && slot.rows == rowCount && slot.rowSize == outputRowSize &&
+            slot.cropX == cropX && slot.cropY == cropY && (slot.lum != nullptr || !wantLum)) {
+          cache = &slot;
+          break;
+        }
+      }
+      const size_t need = static_cast<size_t>(rowCount) * outputRowSize +
+                          (wantLum ? static_cast<size_t>(rowCount) * width : 0);
+      while (cache == nullptr && need <= BITMAP_ROW_CACHE_BUDGET) {
+        // Room: a free slot within the budget, else drop the least recently used picture and look again.
+        size_t used = 0;
+        BitmapRowCache* empty = nullptr;
+        BitmapRowCache* oldest = nullptr;
+        for (BitmapRowCache& slot : bitmapRowCache_) {
+          if (slot.packed == nullptr) {
+            if (empty == nullptr) empty = &slot;
+            continue;
+          }
+          used += slot.bytes;
+          if (oldest == nullptr || slot.lastUse < oldest->lastUse) oldest = &slot;
+        }
+        if (empty != nullptr && used + need <= BITMAP_ROW_CACHE_BUDGET) {
+          empty->packed = bitmapRowCacheAlloc(static_cast<size_t>(rowCount) * outputRowSize);
+          if (wantLum) empty->lum = bitmapRowCacheAlloc(static_cast<size_t>(rowCount) * width);
+          if (empty->packed == nullptr || (wantLum && empty->lum == nullptr)) {
+            freeBitmapRowCache(*empty);
+            break;  // PSRAM refused: decode as before
+          }
+          empty->width = width;
+          empty->height = bitmap.getHeight();
+          empty->rows = rowCount;
+          empty->rowSize = outputRowSize;
+          empty->cropX = cropX;
+          empty->cropY = cropY;
+          empty->fingerprint = fingerprint;
+          empty->bytes = need;
+          cache = empty;
+          break;
+        }
+        if (oldest == nullptr) break;
+        freeBitmapRowCache(*oldest);
       }
     }
-    if (slot.packed != nullptr) cache = &slot;
+    if (cache != nullptr) cache->lastUse = ++bitmapRowCacheClock_;
   }
   const bool fromCache = cache != nullptr && cache->filled;
   // xteink-pokemon: the 16-level pass's own box, merged once at the end.
