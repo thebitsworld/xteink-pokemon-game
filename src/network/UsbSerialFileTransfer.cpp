@@ -53,6 +53,7 @@ extern GfxRenderer renderer;
 #include "CrossPointState.h"
 #include "activities/boot_sleep/ImageFolderIndex.h"
 #include "util/BookCacheUtils.h"
+#include "util/BookMoveUtils.h"
 
 #if defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO && !ARDUINO_USB_MODE && !defined(SIMULATOR)
 #define CROSSINK_USB_RX_OVERFLOW_ENABLED
@@ -709,6 +710,32 @@ void handleRename() {
   char parent[PATH_BUFFER_SIZE];
   if (!parentPath(dst, parent, sizeof(parent)) || isProtectedPath(parent) || !storageExistsOrRoot(parent)) {
     writeLine("ERR:invalid_path\n");
+    return;
+  }
+
+  // xteink-pokemon: a file keeps its reading progress, settings and recents entry (as the web rename and Folders);
+  // a folder moves as before.
+  bool sourceIsDirectory = false;
+  if (isDirectory(src, sourceIsDirectory) && !sourceIsDirectory) {
+    const auto migration = BookMoveUtils::renameFilePreservingBookState(src, dst);
+    if (migration == BookMoveUtils::RenameMigrationResult::InvalidBookType) {
+      writeLine("ERR:book_type\n");
+      return;
+    }
+    if (migration == BookMoveUtils::RenameMigrationResult::DestinationStateExists) {
+      writeLine("ERR:target_state_exists\n");
+      return;
+    }
+    if (migration == BookMoveUtils::RenameMigrationResult::RolledBack) {
+      writeLine("ERR:rename_failed\n");
+      return;
+    }
+    library::invalidateLibraryIndex();
+    ImageFolderIndex::invalidateForPath(src);
+    sdFontSystem.markRegistryDirtyForPath(src);
+    ImageFolderIndex::invalidateForPath(dst);
+    sdFontSystem.markRegistryDirtyForPath(dst);
+    writeLine(migration == BookMoveUtils::RenameMigrationResult::KeepRenamed ? "ERR:state_partly_moved\n" : "OK\n");
     return;
   }
 
