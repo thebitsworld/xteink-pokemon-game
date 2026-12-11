@@ -142,6 +142,13 @@ class ActivityManager {
 
   Activity* findEpubReader() const;
   bool handleHomeReaderShortcut();
+
+ public:
+  // xteink-pokemon: true from a child's closing until the restored activity's next render (the screen still shows
+  // the child).
+  bool restoredActivityAwaitingRender() const { return restoredActivityNeedsRender.load(); }
+
+ protected:
   bool continueHomeReaderUnwind();
   bool handleGlobalHomeGesture();
 

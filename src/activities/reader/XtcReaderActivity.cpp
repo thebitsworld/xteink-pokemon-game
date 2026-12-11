@@ -9,6 +9,7 @@
 
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
+#include <HalGPIO.h>
 #include <HalPowerManager.h>
 #include <HalStorage.h>
 #include <I18n.h>
@@ -202,9 +203,21 @@ void setComicImageSource(const Xtc* xtc) {
       });
 }
 
-// The cached image path of a page at the size it is drawn ("pg<n>_<w>x<h>.<ext>"; the decoder picks itself by the
-// extension, the pixel cache sits beside it as pg<n>_<w>x<h>_<kind>.pxc).
-std::string comicImagePath(const Xtc& xtc, const uint32_t page, const comic::Rect& rect, const uint8_t contrast) {
+// Where a contrast step's whole pages are kept, 100 pages a folder (a FAT folder of thousands of files is slow to
+// search).
+std::string comicPagesDir(const Xtc& xtc, const uint8_t contrast) {
+  return xtc.getCachePath() + "/pages_c" + std::to_string(contrast);
+}
+
+std::string comicPageBucket(const Xtc& xtc, const uint8_t contrast, const uint32_t page) {
+  return comicPagesDir(xtc, contrast) + "/" + std::to_string(page / 100);
+}
+
+// The cached image path of a page; the decoder picks itself by the extension, the pixel cache sits beside it as
+// <name>_<kind>.pxc. A whole page: pages_c<k>/<page / 100>/p<n>.<ext> (its size is checked from the cache's header,
+// so a page drawn at another size is decoded again). A zoomed page: z<n>_<w>x<h>_c<k>.<ext>.
+std::string comicImagePath(const Xtc& xtc, const uint32_t page, const comic::Rect& rect, const uint8_t contrast,
+                           const bool whole) {
   const std::string* entry = xtc.comicPageEntry(page);
   std::string ext = ".jpg";
   if (entry) {
@@ -214,9 +227,10 @@ std::string comicImagePath(const Xtc& xtc, const uint32_t page, const comic::Rec
       for (char& ch : ext) ch = static_cast<char>(tolower(static_cast<unsigned char>(ch)));
     }
   }
-  // Each contrast step decodes to its own cache ("_c1", "_c2").
-  return xtc.getCachePath() + "/pg" + std::to_string(page) + "_" + std::to_string(rect.width) + "x" +
-         std::to_string(rect.height) + (contrast ? "_c" + std::to_string(contrast) : std::string()) + ext;
+  // Each contrast step decodes to its own cache.
+  if (whole) return comicPageBucket(xtc, contrast, page) + "/p" + std::to_string(page) + ext;
+  return xtc.getCachePath() + "/z" + std::to_string(page) + "_" + std::to_string(rect.width) + "x" +
+         std::to_string(rect.height) + "_c" + std::to_string(contrast) + ext;
 }
 
 // The tone curves of the contrast steps: grays darkened by a power curve (thin lines show stronger on e-ink), the
@@ -275,7 +289,11 @@ bool comicView(const Xtc& xtc, const GfxRenderer& renderer, const uint32_t page,
   view.y = rect.y;
   view.width = rect.width;
   view.height = rect.height;
-  view.imagePath = comicImagePath(xtc, page, rect, contrast);
+  view.imagePath = comicImagePath(xtc, page, rect, contrast, zoomTile < 0);
+  if (zoomTile < 0) {
+    const std::string bucket = comicPageBucket(xtc, contrast, page);
+    if (!Storage.exists(bucket.c_str())) Storage.mkdir(bucket.c_str());
+  }
   return true;
 }
 
@@ -334,7 +352,9 @@ void removeComicImage(const std::string& imagePath) {
   if (Storage.exists(imagePath.c_str())) Storage.remove(imagePath.c_str());
 }
 
-constexpr size_t COMIC_CACHED_PAGES = 4;
+constexpr size_t COMIC_CACHED_ZOOMS = 2;
+// Background preparation (PLAN 144): a page is decoded once the reader has been left alone this long.
+constexpr uint32_t COMIC_PREPARE_IDLE_MS = 5000;
 #endif
 }  // namespace
 
@@ -440,6 +460,12 @@ void XtcReaderActivity::openReaderMenu() {
     comicOptions.zoomed = comicZoomTile >= 0;
     comicOptions.contrast = comicContrast;
     comicOptions.rightToLeft = xtc->comicRightToLeft();
+    if (comicOptions.isComic) {
+      if (comicPreparedContrast != comicContrast) loadComicPrepared();
+      comicOptions.preparedPages = comicPreparedCount;
+      comicOptions.pageCount = xtc->getPageCount();
+      comicOptions.preparingAll = comicPrepareAll.load();
+    }
 #endif
   }
 
@@ -464,6 +490,12 @@ void XtcReaderActivity::loop() {
   if (!xtc) {
     return;
   }
+#if defined(CROSSINK_COMIC)
+  if (xtc->isComic()) {
+    if (mappedInput.wasAnyPressed() || mappedInput.wasAnyReleased()) comicLastActivityMs = millis();
+    maybeTickComicPrepare();
+  }
+#endif
   // Checked every loop iteration (not just on page turns) so credited time
   // accrues, and gets checkpointed to disk, even across a long stretch of
   // reading without an actual page turn in between.
@@ -1352,6 +1384,12 @@ void XtcReaderActivity::deleteBookCache() {
             cacheDeleted = clearBookCachePreservingUserState(xtc->getPath());
             xtc->setupCacheDir();
             stats.save(xtc->getCachePath());
+#if defined(CROSSINK_COMIC)
+            comicPreparedContrast = -1;
+            comicPrepareFinished = false;
+            comicPrepareAll = false;
+            comicCachedImages.clear();
+#endif
           }
           if (cacheDeleted) {
             drawToast(renderer, tr(STR_BOOK_CACHE_DELETED));
@@ -1388,10 +1426,26 @@ void XtcReaderActivity::onReaderMenuConfirm(const int action) {
         if (static_cast<XtcReaderMenuActivity::MenuAction>(action) ==
             XtcReaderMenuActivity::MenuAction::COMIC_CONTRAST) {
           comicContrast = static_cast<uint8_t>((comicContrast + 1) % 3);
+          comicPrepareFinished = false;  // the new step has its own pages to prepare
         } else {
           xtc->setComicRightToLeft(!xtc->comicRightToLeft());
         }
         saveComicSettings();
+      }
+      requestUpdate();
+#endif
+      break;
+    case XtcReaderMenuActivity::MenuAction::COMIC_PREPARE:
+#if defined(CROSSINK_COMIC)
+      resumeReadingStatsTimer("reader_menu_return");
+      {
+        RenderLock lock(*this);
+        const bool start = !comicPrepareAll.load() && !comicPrepareFinished.load();
+        comicPrepareAll = start;
+        if (start && comicPrepareStopped) {
+          comicPreparedContrast = -1;  // tried again from the start (a card with room now)
+          comicPrepareFinished = false;
+        }
       }
       requestUpdate();
 #endif
@@ -1600,6 +1654,13 @@ void XtcReaderActivity::render(RenderLock&&) {
     ~FlushStatsOnReturn() { reader.flushDeferredReadingStats(false); }
   } flushStats{*this};
 
+#if defined(CROSSINK_COMIC)
+  if (xtc && comicPrepareTick.exchange(false)) {
+    prepareNextComicPage();
+    // Nothing else asked for a redraw meanwhile and no menu closed over the page: it is still on screen.
+    if (comicScreenShowsPage.load() && !activityManager.restoredActivityAwaitingRender()) return;
+  }
+#endif
   showOpeningFeedback();
   if (!xtc) {
     return;
@@ -1958,9 +2019,8 @@ void XtcReaderActivity::renderComicPage(const uint32_t pageToRender) {
   };
 
   if (!comicCacheSwept) {
-    // Pixel caches left by an earlier session: keep only this page's.
+    // Zoomed pages left by an earlier session, and whole pages of the old layout (pg<n>_<w>x<h>, before PLAN 144).
     comicCacheSwept = true;
-    const std::string keepPrefix = "pg" + std::to_string(pageToRender) + "_";
     std::vector<std::string> stale;
     FsFile dir = Storage.open(xtc->getCachePath().c_str());
     if (dir && dir.isDirectory()) {
@@ -1968,8 +2028,7 @@ void XtcReaderActivity::renderComicPage(const uint32_t pageToRender) {
       for (FsFile file = dir.openNextFile(); file; file = dir.openNextFile()) {
         file.getName(name, sizeof(name));
         file.close();
-        if (strncmp(name, "pg", 2) == 0 && strncmp(name, keepPrefix.c_str(), keepPrefix.size()) != 0)
-          stale.push_back(xtc->getCachePath() + "/" + name);
+        if (strncmp(name, "pg", 2) == 0 || name[0] == 'z') stale.push_back(xtc->getCachePath() + "/" + name);
       }
     }
     if (dir) dir.close();
@@ -2020,7 +2079,13 @@ void XtcReaderActivity::renderComicPage(const uint32_t pageToRender) {
   });
   LOG_INF("CBZ", "page %u tile %d: draw %lu ms, total %lu ms", static_cast<unsigned>(pageToRender), zoomTile,
           decoded - started, millis() - started);
-  keepComicCache(view.imagePath);
+  if (zoomTile >= 0) {
+    keepComicCache(view.imagePath);
+  } else {
+    markComicPrepared(pageToRender, true);
+  }
+  comicScreenShowsPage = true;
+  comicLastActivityMs = millis();
   pluginEvents.rendered(xtc->getPageCount() ? static_cast<int>((pageToRender + 1ULL) * 10000 / xtc->getPageCount())
                                             : 0);
   turned.reset();
@@ -2033,22 +2098,139 @@ void XtcReaderActivity::renderComicPage(const uint32_t pageToRender) {
   if ((backwards && pageToRender == 0) || ahead >= xtc->getPageCount()) return;
   const ComicOrientation aheadTurned(renderer, *xtc, ahead, basePortrait);
   ComicView aheadView;
-  if (comicView(*xtc, renderer, ahead, -1, comicContrast, aheadView) &&
-      decodeComicView(renderer, aheadView, ahead, "ahead")) {
-    // Keep the shown page the newest entry, so the one ahead is not the first dropped.
-    keepComicCache(aheadView.imagePath);
-    keepComicCache(view.imagePath);
+  if (comicView(*xtc, renderer, ahead, -1, comicContrast, aheadView)) {
+    markComicPrepared(ahead, decodeComicView(renderer, aheadView, ahead, "ahead"));
   }
+  comicLastActivityMs = millis();
 }
 
 void XtcReaderActivity::keepComicCache(const std::string& imagePath) {
   comicCachedImages.erase(std::remove(comicCachedImages.begin(), comicCachedImages.end(), imagePath),
                           comicCachedImages.end());
   comicCachedImages.push_back(imagePath);
-  while (comicCachedImages.size() > COMIC_CACHED_PAGES) {
+  while (comicCachedImages.size() > COMIC_CACHED_ZOOMS) {
     removeComicImage(comicCachedImages.front());
     comicCachedImages.erase(comicCachedImages.begin());
   }
+}
+
+// Which pages already have a whole-page cache at the current contrast: the names in pages_c<k>/<bucket>/.
+void XtcReaderActivity::loadComicPrepared() {
+  const uint32_t pageCount = xtc->getPageCount();
+  comicPrepared.assign(pageCount, 0);
+  comicPreparedCount = 0;
+  comicPrepareRemaining = pageCount;
+  comicPreparedContrast = comicContrast;
+  comicPrepareFailures = 0;
+  comicPrepareStopped = false;
+  const unsigned long started = millis();
+  for (uint32_t bucket = 0; pageCount && bucket <= (pageCount - 1) / 100; bucket++) {
+    const std::string path = comicPageBucket(*xtc, comicContrast, bucket * 100);
+    FsFile dir = Storage.open(path.c_str());
+    if (!dir) continue;
+    if (dir.isDirectory()) {
+      char name[64];
+      for (FsFile file = dir.openNextFile(); file; file = dir.openNextFile()) {
+        file.getName(name, sizeof(name));
+        file.close();
+        const size_t length = strlen(name);
+        if (name[0] != 'p' || length < 5 || strcmp(name + length - 4, ".pxc") != 0) continue;
+        char* end = nullptr;
+        const unsigned long page = strtoul(name + 1, &end, 10);
+        if (end == name + 1 || *end != '_' || page >= pageCount || comicPrepared[page]) continue;
+        comicPrepared[page] = 1;
+        comicPreparedCount++;
+        comicPrepareRemaining--;
+      }
+    }
+    dir.close();
+  }
+  comicPrepareFinished = comicPrepareRemaining == 0;
+  LOG_INF("CBZ", "%u of %u pages prepared (contrast %u, read in %lu ms)", static_cast<unsigned>(comicPreparedCount),
+          static_cast<unsigned>(pageCount), static_cast<unsigned>(comicContrast), millis() - started);
+}
+
+void XtcReaderActivity::markComicPrepared(const uint32_t page, const bool ok) {
+  if (comicPreparedContrast != comicContrast || page >= comicPrepared.size()) return;
+  if (comicPrepared[page] == 0) comicPrepareRemaining--;
+  if (ok) {
+    if (comicPrepared[page] != 1) comicPreparedCount++;
+    comicPrepared[page] = 1;
+    comicPrepareFailures = 0;
+  } else if (comicPrepared[page] == 0) {
+    comicPrepared[page] = 2;
+  }
+  if (comicPrepareRemaining == 0) {
+    comicPrepareFinished = true;
+    comicPrepareAll = false;
+  }
+}
+
+// One page decoded into its cache, on the render task (the decoders need its stack): the first page not prepared
+// after the one shown, then from the start.
+void XtcReaderActivity::prepareNextComicPage() {
+  if (comicPreparedContrast != comicContrast) loadComicPrepared();
+  if (comicPrepareStopped || comicPrepareFinished) return;
+  const uint32_t pageCount = static_cast<uint32_t>(comicPrepared.size());
+  uint32_t page = UINT32_MAX;
+  for (uint32_t step = 1; step <= pageCount; step++) {
+    const uint32_t candidate = (currentPage + step) % pageCount;
+    if (comicPrepared[candidate] == 0) {
+      page = candidate;
+      break;
+    }
+  }
+  if (page == UINT32_MAX) {
+    comicPrepareFinished = true;
+    comicPrepareAll = false;
+    return;
+  }
+  setComicImageSource(xtc.get());
+  ImageBlock::setToneCurve(comicToneCurve(comicContrast));
+  const ComicOrientation turned(renderer, *xtc, page, renderer.getScreenWidth() < renderer.getScreenHeight());
+  ComicView view;
+  const bool ok =
+      comicView(*xtc, renderer, page, -1, comicContrast, view) && decodeComicView(renderer, view, page, "prepare");
+  markComicPrepared(page, ok);
+  if (!ok && ++comicPrepareFailures >= 3) {
+    // Three in a row: most likely the card is full; try again next time the comic opens.
+    LOG_ERR("CBZ", "Background preparation stopped after %u failures", static_cast<unsigned>(comicPrepareFailures));
+    comicPrepareStopped = true;
+    comicPrepareFinished = true;
+    comicPrepareAll = false;
+  }
+  if (comicPreparedCount % 10 == 0 || comicPrepareFinished) {
+    LOG_INF("CBZ", "prepared %u of %u pages", static_cast<unsigned>(comicPreparedCount),
+            static_cast<unsigned>(pageCount));
+  }
+}
+
+// From loop(): asks the render task for one more page once the reader has been left alone (at once while
+// "Prepare the whole comic" runs). The tick is skipped while the page is zoomed or the end screen shows.
+void XtcReaderActivity::maybeTickComicPrepare() {
+  if (!xtc->isComic() || comicZoomTile >= 0 || currentPage >= xtc->getPageCount() || quickActionsPopup.isActive() ||
+      comicPrepareTick.load() || !comicScreenShowsPage.load() || comicPrepareFinished.load()) {
+    return;
+  }
+  if (!comicPrepareAll && millis() - comicLastActivityMs.load() < COMIC_PREPARE_IDLE_MS) return;
+  comicPrepareTick = true;
+  Activity::requestUpdate();  // not this class's override: the page on screen stays as it is
+}
+
+void XtcReaderActivity::requestUpdate(const bool immediate) {
+  comicScreenShowsPage = false;
+  comicLastActivityMs = millis();
+  Activity::requestUpdate(immediate);
+}
+
+// Left on a charger (or told to prepare the whole comic), the reader stays awake until every page is prepared.
+bool XtcReaderActivity::preventAutoSleep() {
+  if (!xtc || !xtc->isComic() || comicPrepareFinished.load()) return false;
+#ifdef SIMULATOR
+  return comicPrepareAll.load() || gpio.isUsbConnected();
+#else
+  return comicPrepareAll.load() || gpio.isUsbConnectedCached();  // the sample the main loop took (no I2C here)
+#endif
 }
 #endif
 

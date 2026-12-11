@@ -17,6 +17,9 @@ struct XtcReaderComicOptions {
   bool zoomed = false;
   uint8_t contrast = 0;  // 0 normal, 1 bold, 2 bolder
   bool rightToLeft = false;
+  uint32_t preparedPages = 0;  // pages decoded and kept on the card (PLAN 144)
+  uint32_t pageCount = 0;
+  bool preparingAll = false;
 };
 
 class XtcReaderMenuActivity final : public Activity {
@@ -34,6 +37,7 @@ class XtcReaderMenuActivity final : public Activity {
     COMIC_ZOOM,  // xteink-pokemon: a CBZ page zoomed in / back to the whole page
     COMIC_CONTRAST,       // next contrast step
     COMIC_RIGHT_TO_LEFT,  // manga reading order on / off
+    COMIC_PREPARE,        // prepare every page now (on / off)
   };
 
   using ComicOptions = XtcReaderComicOptions;
@@ -71,6 +75,7 @@ class XtcReaderMenuActivity final : public Activity {
   bool bookStatsEnabled = true;
   ComicOptions comic;
   std::array<freeink::ui::ListItem, kMaxMenuItems> listItems{};
+  char comicPrepareValue[48] = {};
   int selectedIndex = 0;
   UiHost ui;
   int visibleRows = 1;

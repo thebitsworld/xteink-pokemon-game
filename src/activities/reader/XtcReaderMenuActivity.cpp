@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdio>
 #include <utility>
 
 #include "CrossPointSettings.h"
@@ -50,6 +51,7 @@ std::vector<XtcReaderMenuActivity::MenuItem> XtcReaderMenuActivity::buildMenuIte
     menuItems.push_back({MenuAction::COMIC_ZOOM, comic.zoomed ? StrId::STR_COMIC_WHOLE_PAGE : StrId::STR_COMIC_ZOOM_IN});
     menuItems.push_back({MenuAction::COMIC_CONTRAST, StrId::STR_COMIC_CONTRAST});
     menuItems.push_back({MenuAction::COMIC_RIGHT_TO_LEFT, StrId::STR_COMIC_RIGHT_TO_LEFT});
+    if (comic.pageCount > 0) menuItems.push_back({MenuAction::COMIC_PREPARE, StrId::STR_COMIC_PREPARE});
   }
   if (hasChapters) {
     menuItems.push_back({MenuAction::SELECT_CHAPTER, StrId::STR_SELECT_CHAPTER});
@@ -215,6 +217,15 @@ void XtcReaderMenuActivity::refreshListItems() {
     } else if (items[index].action == MenuAction::COMIC_RIGHT_TO_LEFT) {
       listItems[index].toggle = true;
       listItems[index].toggleChecked = comic.rightToLeft;
+    } else if (items[index].action == MenuAction::COMIC_PREPARE) {
+      if (comic.preparingAll) {
+        snprintf(comicPrepareValue, sizeof(comicPrepareValue), "%s %u/%u", I18N.get(StrId::STR_COMIC_PREPARE_RUNNING),
+                 static_cast<unsigned>(comic.preparedPages), static_cast<unsigned>(comic.pageCount));
+      } else {
+        snprintf(comicPrepareValue, sizeof(comicPrepareValue), "%u/%u", static_cast<unsigned>(comic.preparedPages),
+                 static_cast<unsigned>(comic.pageCount));
+      }
+      listItems[index].value = comicPrepareValue;
     }
   }
 }

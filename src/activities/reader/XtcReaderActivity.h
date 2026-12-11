@@ -86,9 +86,29 @@ class XtcReaderActivity final : public Activity {
 
   void renderPage(uint32_t pageToRender);
 #if defined(CROSSINK_COMIC)
-  // xteink-pokemon: CBZ pages (PLAN 119) are images decoded through ImageBlock; each page's decoded pixels are kept
-  // in the book's cache for the last few pages shown (comicCachedImages, newest last) and dropped after.
+  // xteink-pokemon: CBZ pages (PLAN 119) are images decoded through ImageBlock. A whole page's decoded pixels stay
+  // in the book's cache (pages_c<contrast>/<page / 100>/) for good, so a page decoded once - shown, decoded ahead or
+  // prepared in the background (PLAN 144) - opens without decoding again. Zoomed pages are kept only for the last few
+  // (comicCachedImages, newest last).
   std::vector<std::string> comicCachedImages;
+  // Pages prepared at the current contrast (0 = not yet, 1 = decoded, 2 = failed), read from the cache folder when
+  // first needed (comicPreparedContrast -1 = not read).
+  std::vector<uint8_t> comicPrepared;
+  int comicPreparedContrast = -1;
+  uint32_t comicPreparedCount = 0;
+  uint32_t comicPrepareRemaining = 0;  // pages still 0 in comicPrepared
+  uint8_t comicPrepareFailures = 0;    // in a row; 3 stop the background work (a full card)
+  bool comicPrepareStopped = false;
+  // The render task owns the vector above; the main task reads only these.
+  std::atomic<bool> comicPrepareFinished{false};  // every page tried, or stopped
+  std::atomic<bool> comicPrepareAll{false};       // "Prepare the whole comic": no idle wait, no auto sleep until done
+  std::atomic<bool> comicPrepareTick{false};
+  std::atomic<bool> comicScreenShowsPage{false};  // false once anything asked for a redraw or covered the page
+  std::atomic<uint32_t> comicLastActivityMs{0};
+  void loadComicPrepared();
+  void markComicPrepared(uint32_t page, bool ok);
+  void prepareNextComicPage();
+  void maybeTickComicPrepare();
   bool comicCacheSwept = false;
   uint32_t lastComicPage = UINT32_MAX;  // the page drawn before, for the direction to decode ahead in
   // Zoom: -1 = the whole page, else the 2x2 tile shown (comic::zoomTile order) of page comicZoomPage.
@@ -159,6 +179,10 @@ class XtcReaderActivity final : public Activity {
         openingFeedback(openingFeedback) {}
   void onEnter() override;
   void onExit() override;
+#if defined(CROSSINK_COMIC)
+  void requestUpdate(bool immediate = false) override;
+  bool preventAutoSleep() override;
+#endif
   void prepareForSleep() override {
     if (!flushQueuedProgress()) LOG_ERR("PEVT", "Reader progress save failed before sleep");
     pluginEvents.poll(getCurrentBookPath());
