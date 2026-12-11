@@ -128,3 +128,14 @@ X4 Pro và Plus (không cho X3 vì flash).
 - MOBI / AZW3 làm theo **B** (chuyển ngầm sang EPUB trong bộ đệm, chủ dự án 2026-12-11). Biến thể **B'** ("EPUB ảo":
   trình đọc EPUB lấy nội dung thẳng từ tệp MOBI, không ghi EPUB) để sau, nếu lần mở đầu chậm hoặc tốn thẻ; phần đọc
   định dạng MOBI (PDB, PalmDOC, ráp KF8) viết cho B dùng lại được cho B'.
+
+## Tiến độ MOBI / AZW3
+
+- 2026-12-11, bước 1 (bản mẫu Python, `scripts/dev/mobi2epub.py`): đọc PDB, đầu PalmDOC / MOBI / EXTH, bỏ dữ liệu thừa
+  cuối khối, giải nén PalmDOC và HUFF/CDIC (HUFF chưa có tệp mẫu để thử), bảng INDX (TAGX, CNCX); KF7: neo `filepos`,
+  tách chương theo `mbp:pagebreak`, làm sạch HTML thành XHTML; KF8: ráp khung SKEL + mảnh FRAG, luồng FDST (CSS), liên
+  kết `kindle:pos` / `kindle:embed` / `kindle:flow`, `aid` dùng làm neo thì thêm `id`; mục lục từ bảng NCX; ghi EPUB2
+  không nén. Thử với hai sách Gutenberg (không đưa vào git): Alice (KF7, 241 KB) 19 chương, 16 mục lục; Pride and
+  Prejudice (KF8, 26 MB) 77 phần, 165 ảnh, 63 mục lục; mọi tệp XML hợp lệ, 0 liên kết gãy; cả hai mở được trên
+  simulator X4 Pro (Thư viện có ảnh bìa, chữ và CSS đúng).
+- Tiếp: bước 2 = `lib/Mobi` bằng C++ (đọc theo luồng, EPUB không nén), host test so với bản mẫu.
