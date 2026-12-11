@@ -18,7 +18,8 @@ is in git history (before 2026-10-08).
   decoded once and kept for the session in PSRAM, the B/W page kept, 24 font groups with PSRAM, a faster 16-level pass.
   Next release only at the owner's word.
   After v2.8.2 on main (unreleased): MOBI / AZW3 books (PLAN 142, steps 1-3 of 4; `lib/Mobi`, `CROSSINK_MOBI` on the X4 Pro /
-  Plus, converted to `<book cache>/mobi.epub` on first open; progress and the plan in docs/development/cbz-mobi-proposal.md).
+  Plus, converted on first open to `<name>.epub` beside the book, the Kindle files moved to `/.converted/<path>`
+  (`src/util/KindleBooks`); progress and the plan in docs/development/cbz-mobi-proposal.md).
   Next: step 4 (first open timed on the units), then CBZ (PLAN 119).
   Next feature: the owner picks (every approved Vạn Quyển idea is built; a new one needs a proposal first).
 - v2.7.0 (2026-12-09): Vạn Quyển đốn ngộ, đạo tâm and tâm ma kiếp, alchemy furnaces, redesigned screens, full

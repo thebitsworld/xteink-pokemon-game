@@ -3,12 +3,14 @@
 ### Added
 
 - **MOBI and AZW3 books (X4 Pro, Metalio Plus).** Kindle books without DRM (`.mobi`, `.azw3`, `.azw`, `.prc`) show
-  in the Library and open in the reader. The first open shows "Preparing book..." while the reader turns the book into
-  an EPUB inside its cache folder (the file on the card is left as it is); later opens use that copy, and a file that
-  changed is converted again. Before its first open the Library shows the book's title and author from the file, and
-  its cover once it has been opened. A book with DRM is refused with a message: Inkdex never removes DRM. Reading
-  progress, bookmarks, stats and the games' reading credit follow the book as for an EPUB; KOReader progress sync and
-  sending to a nearby reader stay EPUB-only. The X3 and X4 skip these files as before.
+  in the Library and open in the reader. The first open shows "Preparing book..." while the reader writes an EPUB of
+  the same name beside the book, then moves the Kindle file to the hidden `/.converted` folder (same path under it:
+  `/books/a/x.mobi` -> `/.converted/books/a/x.mobi`); from then on the book is a plain EPUB (progress, KOReader sync,
+  sending to a nearby reader). When one name comes as several Kindle files (`x.azw3` and `x.mobi`), only one is
+  converted (AZW3 first) and all of them move away; when `x.epub` is already there, nothing is converted and the Kindle
+  files just move away. Before its first open the Library shows the book's title and author from the file. A book with
+  DRM is refused with a message and stays where it is: Inkdex never removes DRM. The X3 and X4 skip these files as
+  before.
 
 ## [2.8.2] - 2026-12-11
 

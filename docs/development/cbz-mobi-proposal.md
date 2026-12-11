@@ -147,8 +147,8 @@ X4 Pro và Plus (không cho X3 vì flash).
   `test/mobi` (14 test): PalmDOC, dữ liệu thừa cuối khối, decint, cp1252, làm sạch HTML, sách KF7 tự tạo (neo,
   ảnh, cp1252), DRM; hai sách mẫu nếu có trong `~/mobi-samples` (hoặc `$MOBI_SAMPLES`): cùng số phần / ảnh / mục
   lục với bản mẫu, mọi XHTML / OPF / NCX qua expat, 0 liên kết gãy (bỏ qua `<link rel="icon">` Kindle để lại).
-- 2026-12-11, bước 3 (gắn vào máy, cờ `CROSSINK_MOBI`: X4 Pro, Plus và simulator của chúng; X4 Classic có PSRAM
-  nhưng chưa bật vì không có máy thử): đường dẫn sách vẫn là tệp `.mobi` (tiến độ, gần đây, thống kê, Pokémon / Vạn
+- 2026-12-11, bước 3, cách đầu (đã bỏ cùng ngày, commit 8ac82bb91 rồi revert 80d533cf8; cờ `CROSSINK_MOBI`: X4 Pro,
+  Plus và simulator của chúng; X4 Classic có PSRAM nhưng chưa bật vì không có máy thử): đường dẫn sách vẫn là tệp `.mobi` (tiến độ, gần đây, thống kê, Pokémon / Vạn
   Quyển), lớp `Epub` mở ZIP từ `<bộ đệm sách>/mobi.epub` (`Epub::getArchivePath`, `lib/Epub/Epub/MobiArchive.*`).
   `ReaderActivity::loadEpub` chuyển khi bản chuyển thiếu hoặc cũ (dấu `mobi.src`: kích thước, giờ sửa, phiên bản bộ
   chuyển), hiện "Đang chuẩn bị sách...", tệp đổi thì xoá bộ đệm nhưng giữ tiến độ / cài đặt sách. Lỗi: DRM và không
@@ -160,5 +160,17 @@ X4 Pro và Plus (không cho X3 vì flash).
   (KF7): chuyển 43-236 ms trên PC, chữ tiếng Việt, ảnh, mục lục đúng; mở lại dùng bản chuyển; sách DRM tự tạo bị từ
   chối đúng thông báo; tệp đổi giờ sửa thì chuyển lại. Chưa thử được: vị trí đọc giữ sau khi tệp đổi (simulator thoát
   trước khi lưu tiến độ, cả với EPUB). Thấy thêm: thụt lề treo tràn lề trái (PLAN 143, không do bộ chuyển).
+- 2026-12-11, bước 3 làm lại theo chủ máy ("tệp gốc vào thư mục ẩn .converted; trùng tên thì chỉ convert 1 file, sau
+  đó di chuyển cả 2 đi chỗ khác"): bản chuyển là một EPUB thật `<thư mục>/<tên>.epub` cạnh sách, nên mọi thứ còn lại
+  (tiến độ, gần đây, bìa, KOReader, gửi sang máy gần) là của EPUB, không cần ~50 chỗ `isEpubReaderBook`.
+  `src/util/KindleBooks.cpp` (`kindlebooks::prepare`): tìm mọi tệp Kindle cùng tên (`.azw3`, `.azw`, `.mobi`, `.prc`),
+  nếu chưa có `<tên>.epub` thì chuyển lần lượt theo thứ tự đó tới khi được (`lib/Mobi/MobiFile.*`: ghi `.tmp`, xong mới
+  đổi tên), rồi cất mọi tệp đó vào `/.converted` + đường dẫn cũ (trùng thì thêm " (2)"), báo Thư viện quét lại. Đã có
+  `<tên>.epub` thì không chuyển, chỉ cất. DRM hay lỗi: không cất gì, báo như trước. `ReaderActivity::onEnter` gọi nó
+  trước mọi thứ khác rồi mở EPUB như thường. Thư viện (`LibraryBuilder`) ẩn tệp Kindle khi cạnh nó có `<tên>.epub`, lấy
+  tên / tác giả từ đầu tệp MOBI (`mobifile::readInfo`); Folders và biểu tượng sách nhận tệp Kindle (`FsHelpers::isKindleBook`,
+  chỉ true khi có `CROSSINK_MOBI`). Thử trên simulator X4 Pro: cặp `70-thoi-quen.azw3` + `.mobi` -> chuyển azw3 (KF8,
+  45 ms trên PC), cả hai sang `/.converted/books/`, `state.json` nhớ đường dẫn `.epub`; Alice KF7 -> 80 ms; sách DRM bị
+  từ chối và ở nguyên chỗ; Thư viện còn một mục cho mỗi sách.
 - Tiếp: bước 4 = đo lần mở đầu trên X4 Pro / Plus (thẻ SD chậm hơn PC nhiều: Pride 26 MB chủ yếu là ảnh chép sang
-  bản chuyển), xem vị trí đọc sau khi đổi tệp.
+  bản chuyển).

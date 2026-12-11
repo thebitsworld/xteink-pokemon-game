@@ -689,12 +689,14 @@ Once you have opened a book, the button layout changes to facilitate reading.
 
 ### MOBI and AZW3 Books (X4 Pro and Metalio Plus)
 
-Kindle books without DRM (`.mobi`, `.azw3`, `.azw`, `.prc`) open like EPUBs. The first time you open one, the reader
-shows **Preparing book...** while it turns the book into an EPUB kept in the book's cache folder; the file on the card is
-not changed. Later opens use that copy; if you replace the file, it is prepared again. Until a book has been opened
-once, the Library shows its title and author but a plain cover. Books with DRM cannot be opened (Inkdex does not remove
-DRM). KOReader progress sync and **Send to nearby reader** work with EPUB files only. The X3 and X4 do not list these
-files.
+Kindle books without DRM (`.mobi`, `.azw3`, `.azw`, `.prc`) show in the Library. The first time you open one, the
+reader shows **Preparing book...** while it writes an EPUB of the same name in the same folder, then moves the Kindle
+file to the hidden `.converted` folder at the root of the card (keeping its folders: `/books/x.mobi` goes to
+`/.converted/books/x.mobi`). From then on the book is an EPUB like any other. If the same book is there twice (for
+example `x.azw3` and `x.mobi`), only one is converted (AZW3 first) and both move away; if `x.epub` is already there,
+nothing is converted and the Kindle files just move away. Until a book has been opened once, the Library shows its
+title and author but a plain cover. Books with DRM cannot be opened and stay where they are (Inkdex does not remove
+DRM). The X3 and X4 do not list these files.
 
 ### Page Turning
 
