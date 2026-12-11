@@ -25,6 +25,8 @@
 
 ### Fixed
 
+- XTC and XTCH books made for another screen size (an XTCH made for the X4's 480x800 opened on the Metalio Plus)
+  filled only the top-left corner of the screen; their pages are now scaled to fit and centred.
 - A book renamed or moved over the USB cable (the desktop transfer) kept its file but lost its reading progress,
   bookmarks and place in recents; it now keeps them, as a rename from the web page always did.
 
