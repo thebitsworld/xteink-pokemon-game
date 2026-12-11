@@ -1,5 +1,14 @@
 ## [Unreleased]
 
+### Changed
+
+- **Grey pictures draw faster on the X4 Pro and the Metalio Plus.** A picture in grey tones is drawn in several passes
+  (black and white, then two grey layers); each pass read and dithered the whole picture again from the card, and a
+  last pass redrew the page only to keep its black-and-white copy. Now the picture is decoded once and the later
+  passes reuse it from PSRAM, and the black-and-white page is kept instead of drawn again. Measured on Vạn Quyển's
+  main page: Metalio Plus 5.3 s -> 3.2 s (still at 16 grey levels), X4 Pro 4.2 s -> 3.3 s; about 1.3 s of what is
+  left is the panel's own grey refresh. Covers and the sleep screen take the same path. The X3 (no PSRAM) is unchanged.
+
 ## [2.8.1] - 2026-12-10
 
 ### Changed

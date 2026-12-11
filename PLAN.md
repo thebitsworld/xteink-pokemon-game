@@ -367,6 +367,13 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
+- **2026-12-11 (main, chưa phát hành)**: ảnh xám nhanh hơn trên X4 Pro và Plus. Đo trên máy (bản thử có đồng hồ,
+  màn chính Vạn Quyển): mỗi lần hiện ảnh xám đọc thẻ + dither lại cả ảnh 4 lượt (Plus ~600 ms/lượt, trong đó đọc thẻ
+  ~315 ms) và vẽ lại cả trang lần thứ 4 chỉ để giữ trang trắng đen. Sửa: hàng đã giải mã giữ trong PSRAM cho các lượt
+  sau (`GfxRenderer::beginBitmapRowCache`), trang trắng đen giữ bằng `storeBwBuffer`. Plus 5,3 -> 3,2 s (vẫn 16 mức,
+  chủ dự án chọn), X4 Pro 4,2 -> 3,3 s; ~1,3 s còn lại là làm tươi xám của tấm e-ink. Plus 4 mức xám đo được 4,5 s
+  trước sửa (nhanh hơn 0,76 s) - không chọn. Còn có thể bớt: lượt MSB 16 mức trên Plus (~700 ms vẽ), chữ vẽ lại
+  3 lượt trên X4 Pro (~380 ms/lượt).
 - **2026-12-10 (v2.8.1)**: Vạn Quyển nhanh hơn (nhớ kết quả dò ảnh, giữ tệp ảnh mở; X3
   quét thư mục 13 lần mỗi khung hình trước đây). Thanh vuốt xuống kiểu điện thoại cho X4 Pro và Plus (chủ dự án duyệt
   2026-12-10: ô lớn bốn ô một hàng, thêm Tự xoay, Xoay màn, Đèn nền; thanh bar dày; Cài đặt > Điều khiển > Ô trên
