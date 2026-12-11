@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.8.2] - 2026-12-11
+
 ### Changed
 
 - **Grey pictures draw faster on the X4 Pro and the Metalio Plus.** A picture in grey tones is drawn in several passes

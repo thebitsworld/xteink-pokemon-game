@@ -5,7 +5,7 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. The long session-by-session narrative it used to hold
 is in git history (before 2026-10-08).
 
-## Where things stand (2026-12-10, v2.8.1 released)
+## Where things stand (2026-12-11, v2.8.2 released)
 
 - Read first for Vạn Quyển: docs/development/vanquyen-handover.md "Start here" (state, numbers, next choices,
   tools). On `main`, unreleased (CHANGELOG [Unreleased]): tông môn phases 1-3 (save v12), Tàng Kinh Các (save v13),
@@ -14,6 +14,8 @@ is in git history (before 2026-10-08).
   All of it, the breakthrough balance (PLAN 140-141: lôi kiếp by realm, about half the first tries) and the site's
   Vạn Quyển pages went out as v2.8.0 (2026-12-10, with the art ZIP rebuilt). v2.8.1 (same day): Vạn Quyển art lookups
   cached (X3 was slow), the phone-style pull-down panel on touch readers, quarter turns for the Plus's front keys.
+  v2.8.2 (2026-12-11): speed, measured on the units with timing builds (PLAN "Đã xong" 2026-12-11): grey pictures
+  decoded once and kept for the session in PSRAM, the B/W page kept, 24 font groups with PSRAM, a faster 16-level pass.
   Next release only at the owner's word.
   Next feature: the owner picks (every approved Vạn Quyển idea is built; a new one needs a proposal first).
 - v2.7.0 (2026-12-09): Vạn Quyển đốn ngộ, đạo tâm and tâm ma kiếp, alchemy furnaces, redesigned screens, full
