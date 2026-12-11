@@ -399,7 +399,208 @@ struct PanelFinder {
     return parts;
   }
 
-  void cut(Rect r, const int depth) {
+  // Panels as islands of ink: tilted frames, or art bleeding across a gutter, leave no straight line of paper, but
+  // paper still parts the panels. Runs of ink are joined row to row (8-connected, union-find); each island big enough
+  // to be a panel gives its box, boxes inside another dropped. Idea from Banana Comic Converter's ccSplit (MIT,
+  // github.com/seethroughme/Banana-Comic-Converter).
+  std::vector<Rect> islands(const Rect& r) const {
+    struct Run {
+      int y, x0, x1;  // [x0, x1]
+    };
+    std::vector<Run> runs;
+    std::vector<int> parent;
+    const auto root = [&](int i) {
+      while (parent[i] != i) i = parent[i] = parent[parent[i]];
+      return i;
+    };
+    size_t previousStart = 0, previousEnd = 0;
+    for (int y = r.y; y < r.y + r.height; y++) {
+      const size_t rowStart = runs.size();
+      for (int x = r.x; x < r.x + r.width;) {
+        if (!ink(x, y)) {
+          x++;
+          continue;
+        }
+        const int x0 = x;
+        while (x < r.x + r.width && ink(x, y)) x++;
+        const int id = static_cast<int>(runs.size());
+        runs.push_back(Run{y, x0, x - 1});
+        parent.push_back(id);
+        for (size_t p = previousStart; p < previousEnd; p++) {
+          if (runs[p].x0 > x || runs[p].x1 < x0 - 1) continue;
+          const int a = root(static_cast<int>(p)), b = root(id);
+          if (a != b) parent[std::max(a, b)] = std::min(a, b);
+        }
+      }
+      previousStart = rowStart;
+      previousEnd = runs.size();
+    }
+    std::vector<Rect> boxes;
+    std::vector<int> boxOf(runs.size(), -1), runBox(runs.size());
+    for (size_t i = 0; i < runs.size(); i++) {
+      const int top = root(static_cast<int>(i));
+      if (boxOf[top] < 0) {
+        boxOf[top] = static_cast<int>(boxes.size());
+        boxes.push_back(Rect{runs[i].x0, runs[i].y, runs[i].x1 - runs[i].x0 + 1, 1});
+      }
+      runBox[i] = boxOf[top];
+      Rect& b = boxes[boxOf[top]];
+      const int x0 = std::min(b.x, runs[i].x0), x1 = std::max(b.x + b.width, runs[i].x1 + 1);
+      b.x = x0;
+      b.width = x1 - x0;
+      b.height = std::max(b.height, runs[i].y - b.y + 1);
+    }
+    const long pageArea = static_cast<long>(width) * height;
+    const int minSide = std::max(8, std::min(width, height) / 27);
+    std::vector<Rect> big;
+    std::vector<int> bigOf(boxes.size(), -1);
+    for (size_t k = 0; k < boxes.size(); k++) {
+      const Rect& b = boxes[k];
+      if (std::min(b.width, b.height) >= minSide && static_cast<long>(b.width) * b.height * 1000 >= pageArea * 12) {
+        bigOf[k] = static_cast<int>(big.size());
+        big.push_back(b);
+      }
+    }
+    const auto inside = [](const Rect& a, const Rect& b) {
+      return a.x >= b.x - 2 && a.y >= b.y - 2 && a.x + a.width <= b.x + b.width + 2 &&
+             a.y + a.height <= b.y + b.height + 2;
+    };
+    std::vector<int> keepOf(big.size(), -1);
+    std::vector<Rect> keep;
+    for (size_t i = 0; i < big.size(); i++) {
+      bool within = false;
+      for (size_t j = 0; j < big.size() && !within; j++) {
+        within = j != i && inside(big[i], big[j]) && !(inside(big[j], big[i]) && j > i);
+      }
+      if (!within) {
+        keepOf[i] = static_cast<int>(keep.size());
+        keep.push_back(big[i]);
+      }
+    }
+    // A panel island is a frame with its art: its own ink reaches near its box's edge along most of at least three
+    // sides (tilted frames and art bleeding off the page leave some slack). Lines of text merged at screen size do
+    // not: the paper between lines and words breaks every side.
+    for (size_t k = 0; k < big.size(); k++) {
+      if (keepOf[k] < 0) continue;
+      const Rect& b = big[k];
+      std::vector<int> left(b.height, b.width), right(b.height, -1), top(b.width, b.height), bottom(b.width, -1);
+      for (size_t i = 0; i < runs.size(); i++) {
+        if (bigOf[runBox[i]] != static_cast<int>(k)) continue;
+        const int y = runs[i].y - b.y;
+        left[y] = std::min(left[y], runs[i].x0 - b.x);
+        right[y] = std::max(right[y], runs[i].x1 - b.x);
+        for (int x = runs[i].x0 - b.x; x <= runs[i].x1 - b.x; x++) {
+          top[x] = std::min(top[x], y);
+          bottom[x] = std::max(bottom[x], y);
+        }
+      }
+      const int dx = std::max(3, b.width / 6), dy = std::max(3, b.height / 6);
+      int nearLeft = 0, nearRight = 0, nearTop = 0, nearBottom = 0;
+      for (int y = 0; y < b.height; y++) {
+        nearLeft += left[y] <= dx ? 1 : 0;
+        nearRight += right[y] >= b.width - 1 - dx ? 1 : 0;
+      }
+      for (int x = 0; x < b.width; x++) {
+        nearTop += top[x] <= dy ? 1 : 0;
+        nearBottom += bottom[x] >= b.height - 1 - dy ? 1 : 0;
+      }
+      const int sides = (nearLeft * 10 >= b.height * 8 ? 1 : 0) + (nearRight * 10 >= b.height * 8 ? 1 : 0) +
+                        (nearTop * 10 >= b.width * 8 ? 1 : 0) + (nearBottom * 10 >= b.width * 8 ? 1 : 0);
+      if (sides < 3) return {};
+    }
+    if (keep.size() < 2) return {};
+    separateOverlaps(keep);
+    return order(keep, std::max(4, std::max(width, height) * 12 / 1000));
+  }
+
+  // Boxes that overlap only along a thin strip (a panel bleeding into its neighbour) are cut apart at the strip's
+  // quietest line.
+  void separateOverlaps(std::vector<Rect>& boxes) const {
+    for (int pass = 0; pass < 2; pass++) {
+      for (size_t i = 0; i < boxes.size(); i++) {
+        for (size_t j = i + 1; j < boxes.size(); j++) {
+          Rect& a = boxes[i];
+          Rect& c = boxes[j];
+          const int x0 = std::max(a.x, c.x), x1 = std::min(a.x + a.width, c.x + c.width);
+          const int y0 = std::max(a.y, c.y), y1 = std::min(a.y + a.height, c.y + c.height);
+          const int iw = x1 - x0, ih = y1 - y0;
+          if (iw <= 0 || ih <= 0) continue;
+          const bool vertical = ih * 10 >= std::min(a.height, c.height) * 8 && iw * 2 <= std::min(a.width, c.width);
+          const bool horizontal = iw * 10 >= std::min(a.width, c.width) * 8 && ih * 2 <= std::min(a.height, c.height);
+          if (!vertical && !horizontal) continue;
+          const Rect strip{x0, y0, iw, ih};
+          const int from = vertical ? x0 : y0, to = vertical ? x1 : y1, mid2 = from + to;
+          int best = from;
+          long bestScore = -1;
+          for (int k = from; k < to; k++) {
+            const long score = static_cast<long>(vertical ? columnInk(k, strip) : rowInk(k, strip)) * 200 +
+                               std::abs(2 * k - mid2);
+            if (bestScore < 0 || score < bestScore) {
+              bestScore = score;
+              best = k;
+            }
+          }
+          Rect& first = (vertical ? a.x <= c.x : a.y <= c.y) ? a : c;
+          Rect& second = (&first == &a) ? c : a;
+          const int minSide = std::max(8, std::min(width, height) / 27);
+          if (vertical) {
+            if (best - first.x < minSide || second.x + second.width - best < minSide) continue;
+            first.width = best - first.x;
+            second.width = second.x + second.width - best;
+            second.x = best;
+          } else {
+            if (best - first.y < minSide || second.y + second.height - best < minSide) continue;
+            first.height = best - first.y;
+            second.height = second.y + second.height - best;
+            second.y = best;
+          }
+        }
+      }
+    }
+  }
+
+  // Reading order of boxes: cut at a line no box crosses (top first; columns right first for manga) and repeat
+  // inside each part; boxes with no clean cut go in rows by their top edge.
+  std::vector<Rect> order(std::vector<Rect> boxes, const int tol) const {
+    if (boxes.size() <= 1) return boxes;
+    std::sort(boxes.begin(), boxes.end(), [](const Rect& a, const Rect& b) { return a.y < b.y; });
+    int reach = boxes[0].y + boxes[0].height;
+    for (size_t i = 1; i < boxes.size(); i++) {
+      if (boxes[i].y >= reach - tol) {
+        std::vector<Rect> out = order(std::vector<Rect>(boxes.begin(), boxes.begin() + static_cast<long>(i)), tol);
+        const std::vector<Rect> rest = order(std::vector<Rect>(boxes.begin() + static_cast<long>(i), boxes.end()), tol);
+        out.insert(out.end(), rest.begin(), rest.end());
+        return out;
+      }
+      reach = std::max(reach, boxes[i].y + boxes[i].height);
+    }
+    std::vector<Rect> byX = boxes;
+    std::sort(byX.begin(), byX.end(), [](const Rect& a, const Rect& b) { return a.x < b.x; });
+    reach = byX[0].x + byX[0].width;
+    for (size_t i = 1; i < byX.size(); i++) {
+      if (byX[i].x >= reach - tol) {
+        std::vector<Rect> left = order(std::vector<Rect>(byX.begin(), byX.begin() + static_cast<long>(i)), tol);
+        std::vector<Rect> right = order(std::vector<Rect>(byX.begin() + static_cast<long>(i), byX.end()), tol);
+        std::vector<Rect>& out = rightToLeft ? right : left;
+        const std::vector<Rect>& rest = rightToLeft ? left : right;
+        out.insert(out.end(), rest.begin(), rest.end());
+        return out;
+      }
+      reach = std::max(reach, byX[i].x + byX[i].width);
+    }
+    size_t rowStart = 0;
+    for (size_t i = 1; i <= boxes.size(); i++) {
+      if (i < boxes.size() && boxes[i].y - boxes[rowStart].y <= 3 * tol) continue;
+      std::sort(boxes.begin() + static_cast<long>(rowStart), boxes.begin() + static_cast<long>(i),
+                [&](const Rect& a, const Rect& b) {
+                  return rightToLeft ? a.x + a.width > b.x + b.width : a.x < b.x;
+                });
+      rowStart = i;
+    }
+    return boxes;
+  }
+
+  void cut(Rect r, const int depth, const bool allowIslands = true) {
     if (tooMany) return;
     r = trim(r);
     if (r.width == 0) return;
@@ -426,6 +627,14 @@ struct PanelFinder {
         if (rightToLeft) std::reverse(columns.begin(), columns.end());
         for (const Rect& column : columns) cut(column, depth + 1);
         return;
+      }
+      // A big part with no gutter at all: maybe panels parted by tilted or broken gutters.
+      if (allowIslands && static_cast<long>(r.width) * r.height * 10 >= static_cast<long>(width) * height * 3) {
+        const std::vector<Rect> parts = islands(r);
+        if (parts.size() >= 2) {
+          for (const Rect& part : parts) cut(part, depth + 1, false);
+          return;
+        }
       }
     }
     panels.push_back(r);

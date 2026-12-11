@@ -216,6 +216,24 @@ TEST(ComicPanels, ShapesWithoutFramesAreNotPanels) {
   EXPECT_TRUE(page.find().empty());
 }
 
+TEST(ComicPanels, SlantedGutterSplitsAlongTheIslands) {
+  // Two framed panels parted by a slanted gutter: no straight line of paper crosses the page.
+  TestPage page(480, 800);
+  for (int x = 20; x < 460; x++) {
+    const int edge = 300 + (x - 20) * 80 / 440;  // the gutter runs from y 300 (left) down to y 380 (right)
+    const bool side = x < 22 || x >= 458;
+    page.fill(x, 20, 1, edge - 20, 0);
+    if (!side) page.fill(x, 22, 1, edge - 24, 2);
+    page.fill(x, edge + 8, 1, 780 - edge - 8, 0);
+    if (!side) page.fill(x, edge + 10, 1, 780 - edge - 12, 2);
+  }
+  const auto panels = page.find();
+  ASSERT_EQ(panels.size(), 2u);
+  EXPECT_LT(panels[0].y, panels[1].y);
+  EXPECT_LE(panels[0].y + panels[0].height, 400);
+  EXPECT_GE(panels[1].y, 290);
+}
+
 TEST(ComicPanels, ScaleFitsTheScreenWithinLimits) {
   EXPECT_FLOAT_EQ(comic::panelScale({0, 0, 240, 400}, 480, 800, 3.0f), 2.0f);
   EXPECT_FLOAT_EQ(comic::panelScale({0, 0, 100, 100}, 480, 800, 2.0f), 2.0f);   // capped
