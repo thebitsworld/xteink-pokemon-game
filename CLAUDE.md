@@ -20,7 +20,11 @@ is in git history (before 2026-10-08).
   After v2.8.2 on main (unreleased): MOBI / AZW3 books (PLAN 142, steps 1-3 of 4; `lib/Mobi`, `CROSSINK_MOBI` on the X4 Pro /
   Plus, converted on first open to `<name>.epub` beside the book, the Kindle files moved to `/.converted/<path>`
   (`src/util/KindleBooks`); progress and the plan in docs/development/cbz-mobi-proposal.md).
-  Next: step 4 (first open timed on the units), then CBZ (PLAN 119).
+  Step 4 measured on both units. CBZ comics done the same day (PLAN 119, `CROSSINK_COMIC`, same envs): `lib/Comic`,
+  `.cbz` opens through the `Xtc` class and XtcReaderActivity's `renderComicPage` (ImageBlock; decode ahead and zoom
+  via `ImageBlock::decodeToCache` / `RenderConfig::cacheOnly`, contrast via `RenderConfig::toneCurve`, per-comic
+  `comic.bin`), test comic `books/dragonball-test-17p.cbz` (untracked) on both units' `/books`. Progress and timings:
+  docs/development/cbz-mobi-proposal.md "Tiến độ CBZ".
   Next feature: the owner picks (every approved Vạn Quyển idea is built; a new one needs a proposal first).
 - v2.7.0 (2026-12-09): Vạn Quyển đốn ngộ, đạo tâm and tâm ma kiếp, alchemy furnaces, redesigned screens, full
   English names. Branches feat/vanquyen and feat/vanquyen-ui-polish are merged into main.
