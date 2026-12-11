@@ -2344,6 +2344,8 @@ bool GfxRenderer::drawBitmap(const Bitmap& bitmap, const int x, const int y, con
     if (slot.packed != nullptr) cache = &slot;
   }
   const bool fromCache = cache != nullptr && cache->filled;
+  // xteink-pokemon: the 16-level pass's own box, merged once at the end.
+  int g16MinX = panelWidth, g16MinY = panelHeight, g16MaxX = -1, g16MaxY = -1;
 
   for (int bmpY = 0; bmpY < rowCount; bmpY++) {
     // The BMP's (0, 0) is the bottom-left corner (if the height is positive, top-left if negative).
@@ -2404,6 +2406,28 @@ bool GfxRenderer::drawBitmap(const Bitmap& bitmap, const int x, const int y, con
         drawPixel(screenX, screenY);
       } else if (renderMode == GRAYSCALE_LSB || renderMode == GRAYSCALE_MSB) {
         const auto pixel = grayPlanePixel(val, renderMode == GRAYSCALE_MSB, absoluteGrayPlanes);
+        if (lumRow && gray16Lut_ != nullptr && !textClipActive_) {
+          // gray16Pass: never a strip, so the frame buffer is written directly.
+          int phyX, phyY;
+          rotateCoordinates(orientation, screenX, screenY, &phyX, &phyY, panelWidth, panelHeight);
+          if (phyX < 0 || phyX >= panelWidth || phyY < 0 || phyY >= panelHeight) continue;
+          if (pixel.write) {
+            const uint32_t byteIndex = static_cast<uint32_t>(phyY) * panelWidthBytes + (phyX / 8);
+            const uint8_t bit = static_cast<uint8_t>(1 << (7 - (phyX % 8)));
+            if (pixel.black)
+              frameBuffer[byteIndex] &= static_cast<uint8_t>(~bit);
+            else
+              frameBuffer[byteIndex] |= bit;
+          }
+          const uint8_t level = gray16Lut_[(((screenY & 3) << 2) | (screenX & 3)) * 256 + lumRow[bmpX]];
+          gray16_[static_cast<size_t>(phyY) * panelWidth + phyX] =
+              static_cast<uint8_t>(0x40 | (val & 0x03) << 4 | (level & 0x0F));
+          if (phyX < g16MinX) g16MinX = phyX;
+          if (phyX > g16MaxX) g16MaxX = phyX;
+          if (phyY < g16MinY) g16MinY = phyY;
+          if (phyY > g16MaxY) g16MaxY = phyY;
+          continue;
+        }
         if (pixel.write) drawPixel(screenX, screenY, pixel.black);
         int phyX, phyY;
         if (lumRow && toPhysical(screenX, screenY, phyX, phyY)) {
@@ -2414,6 +2438,7 @@ bool GfxRenderer::drawBitmap(const Bitmap& bitmap, const int x, const int y, con
   }
 
   if (cache != nullptr) cache->filled = true;
+  if (g16MaxX >= 0) extendGray16Box(g16MinX, g16MinY, g16MaxX + 1, g16MaxY + 1);
 
   const int sourceWidth = bitmap.getWidth() - cropPixX * 2;
   const int sourceHeight = bitmap.getHeight() - cropPixY * 2;
@@ -2647,8 +2672,38 @@ bool GfxRenderer::enableGray16(const Gray16Sink sink) {
   if (gray16_ != nullptr) memset(gray16_, 0, bytes);
 #endif
   g16X0_ = g16X1_ = 0;
+  // xteink-pokemon: the dithered levels looked up, not divided out per pixel (the Plus's MSB pass).
+  if (gray16_ != nullptr && gray16Lut_ == nullptr) {
+#ifdef SIMULATOR
+    gray16Lut_ = static_cast<uint8_t*>(malloc(16 * 256));
+#else
+    gray16Lut_ = static_cast<uint8_t*>(heap_caps_malloc(16 * 256, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+#endif
+    if (gray16Lut_ != nullptr) {
+      for (int cell = 0; cell < 16; ++cell) {
+        for (int gray = 0; gray < 256; ++gray) {
+          gray16Lut_[cell * 256 + gray] = gray16Level(static_cast<uint8_t>(gray), cell & 3, cell >> 2);
+        }
+      }
+    }
+  }
   LOG_INF("GFX", "16-level images: %s (%u B)", gray16_ ? "on" : "no memory", static_cast<unsigned>(bytes));
   return gray16_ != nullptr;
+}
+
+void GfxRenderer::extendGray16Box(const int x0, const int y0, const int x1, const int y1) const {
+  if (x0 >= x1 || y0 >= y1) return;
+  if (g16X0_ >= g16X1_) {
+    g16X0_ = x0;
+    g16Y0_ = y0;
+    g16X1_ = x1;
+    g16Y1_ = y1;
+    return;
+  }
+  g16X0_ = std::min(g16X0_, x0);
+  g16Y0_ = std::min(g16Y0_, y0);
+  g16X1_ = std::max(g16X1_, x1);
+  g16Y1_ = std::max(g16Y1_, y1);
 }
 
 void GfxRenderer::resetGray16() const {

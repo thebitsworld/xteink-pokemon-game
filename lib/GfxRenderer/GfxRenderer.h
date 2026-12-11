@@ -132,6 +132,10 @@ class GfxRenderer {
   // xteink-pokemon: image levels at 16 (enableGray16), one byte a physical pixel, and the box written since the
   // last reset (empty when x0 >= x1).
   uint8_t* gray16_ = nullptr;
+  // xteink-pokemon: gray16Level for every (y & 3, x & 3) and gray, 16 x 256 bytes, built with gray16_.
+  uint8_t* gray16Lut_ = nullptr;
+  // Grows the 16-level box to hold physical x0..x1 - 1, y0..y1 - 1 (putGray16 does it pixel by pixel).
+  void extendGray16Box(int x0, int y0, int x1, int y1) const;
   void (*gray16Sink_)(const uint8_t*, int, int, int, int, int, int) = nullptr;
   mutable int g16X0_ = 0, g16Y0_ = 0, g16X1_ = 0, g16Y1_ = 0;
   void resetGray16() const;

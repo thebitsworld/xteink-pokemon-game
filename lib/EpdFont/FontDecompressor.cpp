@@ -34,12 +34,17 @@ void FontDecompressor::freePageBuffer() {
   pageSlotCount = 0;
 }
 
+uint8_t FontDecompressor::hotGroupSlots() {
+  static const uint8_t slots = psramHeapAvailable() ? MAX_HOT_GROUPS : 1;
+  return slots;
+}
+
 void FontDecompressor::freeHotGroup() {
-  free(hotGroup);
-  hotGroup = nullptr;
-  hotGroupCapacity = 0;
-  hotGroupFont = nullptr;
-  hotGroupIndex = UINT16_MAX;
+  for (HotGroup& hot : hotGroups) {
+    free(hot.data);
+    hot = HotGroup{};
+  }
+  hotGroupClock = 0;
   free(hotGlyphBuf);
   hotGlyphBuf = nullptr;
   hotGlyphBufCapacity = 0;
@@ -183,31 +188,49 @@ const uint8_t* FontDecompressor::getBitmap(const EpdFontData* fontData, const Ep
     return nullptr;
   }
 
-  // Check if hot group already has this group decompressed — if not, decompress it
-  if (!(hotGroup != nullptr && hotGroupFont == fontData && hotGroupIndex == groupIndex)) {
+  // Check if a hot group already has this group decompressed — if not, decompress it into the
+  // least recently used slot (an empty one first).
+  const uint8_t slots = hotGroupSlots();
+  HotGroup* hot = nullptr;
+  for (uint8_t i = 0; i < slots; ++i) {
+    if (hotGroups[i].data != nullptr && hotGroups[i].font == fontData && hotGroups[i].index == groupIndex) {
+      hot = &hotGroups[i];
+      break;
+    }
+  }
+  if (hot == nullptr) {
     stats.cacheMisses++;
     const EpdFontGroup& group = fontData->groups[groupIndex];
+    hot = &hotGroups[0];
+    for (uint8_t i = 0; i < slots; ++i) {
+      if (hotGroups[i].font == nullptr) {
+        hot = &hotGroups[i];
+        break;
+      }
+      if (hotGroups[i].lastUse < hot->lastUse) hot = &hotGroups[i];
+    }
 
     // ensureCapacity may free the buffer, so the cached-group identity dies with it either way.
-    hotGroupFont = nullptr;
-    hotGroupIndex = UINT16_MAX;
-    if (!ensureCapacity(hotGroup, hotGroupCapacity, group.uncompressedSize)) {
+    hot->font = nullptr;
+    hot->index = UINT16_MAX;
+    if (!ensureCapacity(hot->data, hot->capacity, group.uncompressedSize)) {
       LOG_ERR("FDC", "Failed to allocate %u bytes for hot group %u", group.uncompressedSize, groupIndex);
       stats.getBitmapTimeUs += micros() - tStart;
       return nullptr;
     }
 
-    if (!decompressGroup(fontData, groupIndex, hotGroup, group.uncompressedSize)) {
+    if (!decompressGroup(fontData, groupIndex, hot->data, group.uncompressedSize)) {
       stats.getBitmapTimeUs += micros() - tStart;
       return nullptr;
     }
 
-    hotGroupFont = fontData;
-    hotGroupIndex = groupIndex;
+    hot->font = fontData;
+    hot->index = groupIndex;
     stats.hotGroupBytes = group.uncompressedSize;
   } else {
     stats.cacheHits++;
   }
+  hot->lastUse = ++hotGroupClock;
 
   // Compact just the requested glyph from byte-aligned data into scratch buffer
   if (!ensureCapacity(hotGlyphBuf, hotGlyphBufCapacity, glyph->dataLength)) {
@@ -217,7 +240,7 @@ const uint8_t* FontDecompressor::getBitmap(const EpdFontData* fontData, const Ep
   }
 
   uint32_t alignedOff = getAlignedOffset(fontData, groupIndex, glyphIndex);
-  compactSingleGlyph(&hotGroup[alignedOff], hotGlyphBuf, glyph->width, glyph->height);
+  compactSingleGlyph(&hot->data[alignedOff], hotGlyphBuf, glyph->width, glyph->height);
   stats.getBitmapTimeUs += micros() - tStart;
   return hotGlyphBuf;
 }

@@ -63,16 +63,26 @@ class FontDecompressor {
   PageSlot pageSlots[MAX_PAGE_SLOTS] = {};
   uint8_t pageSlotCount = 0;
 
-  // Hot group: last decompressed group (byte-aligned) for non-prewarmed fallback path.
+  // Hot groups: the last decompressed groups (byte-aligned) for the non-prewarmed fallback path.
   // Kept in byte-aligned format; individual glyphs are compacted on demand into hotGlyphBuf.
   // Nothrow high-water malloc buffers, NOT std::vector: getBitmap() runs on the render path,
   // and under -fno-exceptions a vector resize that hits OOM abort()s the firmware instead of
   // failing (field crash: hotGroup.resize() -> std::bad_alloc -> abort with ~11 KB free).
   // ensureCapacity() returns false on OOM so the caller can skip the glyph gracefully.
-  const EpdFontData* hotGroupFont = nullptr;
-  uint16_t hotGroupIndex = UINT16_MAX;
-  uint8_t* hotGroup = nullptr;  // owned; freed in freeHotGroup()/dtor
-  uint32_t hotGroupCapacity = 0;
+  // xteink-pokemon: one group without PSRAM (X3), MAX_HOT_GROUPS with it (X4 Pro), least recently
+  // used replaced. UI text is not prewarmed and a Vietnamese line hops between groups: measured on
+  // the X4 Pro, one Vạn Quyển frame decompressed 200 groups (959 ms) through a single slot.
+  static constexpr uint8_t MAX_HOT_GROUPS = 24;
+  struct HotGroup {
+    const EpdFontData* font = nullptr;
+    uint16_t index = UINT16_MAX;
+    uint8_t* data = nullptr;  // owned; freed in freeHotGroup()/dtor
+    uint32_t capacity = 0;
+    uint32_t lastUse = 0;
+  };
+  HotGroup hotGroups[MAX_HOT_GROUPS] = {};
+  uint32_t hotGroupClock = 0;
+  static uint8_t hotGroupSlots();
 
   // Scratch buffer for compacting a single glyph from the hot group.
   // Valid until the next getBitmap() call. Same ownership/OOM contract as hotGroup.
