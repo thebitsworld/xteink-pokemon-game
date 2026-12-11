@@ -6,8 +6,11 @@
   (black and white, then two grey layers); each pass read and dithered the whole picture again from the card, and a
   last pass redrew the page only to keep its black-and-white copy. Now the picture is decoded once and the later
   passes reuse it from PSRAM, and the black-and-white page is kept instead of drawn again. Measured on Vạn Quyển's
-  main page: Metalio Plus 5.3 s -> 3.2 s (still at 16 grey levels), X4 Pro 4.2 s -> 3.3 s; about 1.3 s of what is
+  main page: Metalio Plus 5.3 s -> 3.0 s (still at 16 grey levels), X4 Pro 4.2 s -> 2.4 s; about 1.3 s of what is
   left is the panel's own grey refresh. Covers and the sleep screen take the same path. The X3 (no PSRAM) is unchanged.
+- **Menus and other screen text draw faster on the X4 Pro.** Its built-in fonts are compressed in groups of glyphs, and
+  screen text (unlike a book page) was decompressed one group at a time: a Vietnamese line hops between groups, so one
+  Vạn Quyển frame decompressed 200 groups (almost 1 s). Readers with PSRAM now keep the last 24 groups.
 
 ## [2.8.1] - 2026-12-10
 
