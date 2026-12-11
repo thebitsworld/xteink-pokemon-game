@@ -249,6 +249,26 @@ bool decodeComicView(GfxRenderer& renderer, const ComicView& view, const uint32_
   return cached;
 }
 
+// A double page (wider than tall) on a portrait screen is drawn in landscape: the renderer turns for as long as the
+// guard lives (the page, its grey passes and its cache all use the turned coordinates), then turns back.
+class ComicOrientation {
+ public:
+  ComicOrientation(GfxRenderer& renderer, const Xtc& xtc, const uint32_t page, const bool basePortrait)
+      : renderer(renderer), saved(renderer.getOrientation()) {
+    uint16_t width = 0, height = 0;
+    if (basePortrait && xtc.comicPageSize(page, width, height) && comic::isDoublePage(width, height)) {
+      renderer.setOrientation(GfxRenderer::LandscapeClockwise);
+    }
+  }
+  ~ComicOrientation() { renderer.setOrientation(saved); }
+  ComicOrientation(const ComicOrientation&) = delete;
+  ComicOrientation& operator=(const ComicOrientation&) = delete;
+
+ private:
+  GfxRenderer& renderer;
+  GfxRenderer::Orientation saved;
+};
+
 // Removes a page's extracted image and every pixel cache made from it.
 void removeComicImage(const std::string& imagePath) {
   const size_t dot = imagePath.rfind('.');
@@ -1906,6 +1926,9 @@ void XtcReaderActivity::renderComicPage(const uint32_t pageToRender) {
   const int zoomTile = comicZoomTile;
   const unsigned long started = millis();
   ImageBlock::setToneCurve(comicToneCurve(comicContrast));
+  const bool basePortrait = renderer.getScreenWidth() < renderer.getScreenHeight();
+  std::optional<ComicOrientation> turned;
+  turned.emplace(renderer, *xtc, pageToRender, basePortrait);
   ComicView view;
   bool viewOk = comicView(*xtc, renderer, pageToRender, zoomTile, comicContrast, view);
   // A zoomed page is larger than the screen: decode the whole of it into its cache first (once for its four tiles),
@@ -1944,6 +1967,7 @@ void XtcReaderActivity::renderComicPage(const uint32_t pageToRender) {
   keepComicCache(view.imagePath);
   pluginEvents.rendered(xtc->getPageCount() ? static_cast<int>((pageToRender + 1ULL) * 10000 / xtc->getPageCount())
                                             : 0);
+  turned.reset();
 
   // The page the reader is heading to, decoded while this one is read (the whole page: zoomed reading leaves the
   // zoom at the next page).
@@ -1951,6 +1975,7 @@ void XtcReaderActivity::renderComicPage(const uint32_t pageToRender) {
   lastComicPage = pageToRender;
   const uint32_t ahead = backwards ? pageToRender - 1 : pageToRender + 1;
   if ((backwards && pageToRender == 0) || ahead >= xtc->getPageCount()) return;
+  const ComicOrientation aheadTurned(renderer, *xtc, ahead, basePortrait);
   ComicView aheadView;
   if (comicView(*xtc, renderer, ahead, -1, comicContrast, aheadView) &&
       decodeComicView(renderer, aheadView, ahead, "ahead")) {
