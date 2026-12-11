@@ -378,6 +378,17 @@ std::string stemOf(const std::string& name) {
   return (dot == std::string::npos || dot == 0) ? name : name.substr(0, dot);
 }
 
+// A Kindle book's name also taken by its EPUB, or by a Kindle file converted before it (.azw3, .azw, .mobi, .prc).
+bool hasPreferredTwin(const std::string& folder, const std::string& name) {
+  static constexpr const char* PREFERRED[] = {".epub", ".azw3", ".azw", ".mobi", ".prc"};
+  const std::string stem = stemOf(name);
+  for (const char* extension : PREFERRED) {
+    if (FsHelpers::checkFileExtension(name, extension)) return false;  // nothing ranks above it any more
+    if (Storage.exists(joinLibraryPath(folder, stem + extension).c_str())) return true;
+  }
+  return false;
+}
+
 // The previous index's books, sorted on the card by one key, for matching this
 // scan's books against them. RAM holds only every block's first key (at most
 // 6 KiB), one block, and a claimed-entry bitset (at most 4 KiB), so a lookup is
@@ -883,8 +894,9 @@ void walk(WalkState& st, const std::string& path, const int depth) {
       continue;
     }
     if (!isBookName(name) || isLibraryResourceFile(joinLibraryPath(path, name))) continue;
-    // xteink-pokemon: a Kindle book beside its EPUB is already converted (or the EPUB came with it): list the EPUB.
-    if (FsHelpers::isKindleBook(name) && Storage.exists(joinLibraryPath(path, stemOf(name) + ".epub").c_str())) continue;
+    // xteink-pokemon: one entry per Kindle book name: none beside its EPUB (converted, or the EPUB came with it),
+    // and of x.azw3 / x.mobi... only the one that opening converts (src/util/KindleBooks.cpp's order).
+    if (FsHelpers::isKindleBook(name) && hasPreferredTwin(path, name)) continue;
 
     // A zero-length book is a dangling directory entry: the name enumerates but
     // the contents do not exist. Counted rather than silently dropped.

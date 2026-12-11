@@ -16,7 +16,8 @@ namespace {
 
 class FileSource : public mobi::Source {
  public:
-  explicit FileSource(FsFile& file) : file_(file), size_(file.fileSize()) {}
+  explicit FileSource(FsFile& file, Progress progress = nullptr, void* context = nullptr)
+      : file_(file), size_(file.fileSize()), progress_(progress), context_(context) {}
   size_t size() const override { return size_; }
   bool read(const size_t offset, uint8_t* out, const size_t length) override {
     if (offset > size_ || length > size_ - offset) return false;
@@ -31,6 +32,15 @@ class FileSource : public mobi::Source {
       done += static_cast<size_t>(n);
     }
     position_ = offset + length;
+    if (progress_ != nullptr && size_ > 0) {
+      bytesRead_ += length;
+      const uint64_t share = static_cast<uint64_t>(bytesRead_) * 100 / size_;
+      const uint8_t percent = static_cast<uint8_t>(share > 99 ? 99 : share);
+      if (percent != lastPercent_) {
+        lastPercent_ = percent;
+        progress_(context_, percent);
+      }
+    }
     return true;
   }
 
@@ -38,6 +48,10 @@ class FileSource : public mobi::Source {
   FsFile& file_;
   size_t size_;
   size_t position_ = 0;
+  Progress progress_;
+  void* context_;
+  size_t bytesRead_ = 0;
+  uint8_t lastPercent_ = 0;
 };
 
 // Small writes (ZIP headers, names) gathered into card-sized ones.
@@ -84,7 +98,8 @@ bool readInfo(const std::string& bookPath, std::string& title, std::string& auth
   return true;
 }
 
-mobi::Result convert(const std::string& bookPath, const std::string& epubPath, mobi::Info* info) {
+mobi::Result convert(const std::string& bookPath, const std::string& epubPath, mobi::Info* info, Progress progress,
+                     void* progressContext) {
   const std::string temporary = epubPath + ".tmp";
   Storage.remove(temporary.c_str());
   FsFile in;
@@ -94,7 +109,7 @@ mobi::Result convert(const std::string& bookPath, const std::string& epubPath, m
     in.close();
     return mobi::Result::WriteFailed;
   }
-  FileSource source(in);
+  FileSource source(in, progress, progressContext);
   std::unique_ptr<FileSink> sink(new (std::nothrow) FileSink(out));
   mobi::Result result = sink ? mobi::convertToEpub(source, *sink, info) : mobi::Result::OutOfMemory;
   if (result == mobi::Result::Ok && !(sink->flush() && out.sync())) result = mobi::Result::WriteFailed;

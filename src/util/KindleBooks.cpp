@@ -60,7 +60,8 @@ bool moveAway(const std::string& path) {
 
 }  // namespace
 
-Status prepare(const std::string& bookPath, std::string& epubPath, uint32_t* elapsedMs) {
+Status prepare(const std::string& bookPath, std::string& epubPath, uint32_t* elapsedMs, mobifile::Progress progress,
+               void* progressContext) {
   const uint32_t start = millis();
   const size_t slash = bookPath.find_last_of('/');
   const size_t dot = bookPath.find_last_of('.');
@@ -88,7 +89,7 @@ Status prepare(const std::string& bookPath, std::string& epubPath, uint32_t* ela
     status = Status::Unreadable;
     for (const std::string& source : sources) {
       mobi::Info info;
-      const mobi::Result result = mobifile::convert(source, target, &info);
+      const mobi::Result result = mobifile::convert(source, target, &info, progress, progressContext);
       status = statusOf(result);
       if (status == Status::Ok) {
         LOG_INF("MOBI", "%s: %s, %u parts, %u images, %u toc, %lu ms", source.c_str(), info.kf8 ? "KF8" : "KF7",

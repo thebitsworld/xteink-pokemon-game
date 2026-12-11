@@ -201,10 +201,24 @@ void ReaderActivity::onEnter() {
   // A MOBI / AZW3 book becomes <name>.epub beside it on its first open; the Kindle files move to /.converted.
   if (FsHelpers::isKindleBook(initialBookPath)) {
     renderer.clearScreen();
-    GUI.drawPopup(renderer, tr(STR_PREPARING_BOOK));
+    // A bar under "Preparing book..." (a big illustrated book takes up to a minute): every 10% and at most every
+    // 4 s, since each refresh holds the conversion up (~0.6 s on the Plus: a refresh a second made Pride 25 -> 36 s).
+    struct PrepareProgress {
+      GfxRenderer& renderer;
+      Rect popup;
+      uint32_t lastDrawMs;
+      int lastPercent;
+    } prepareProgress{renderer, GUI.drawPopup(renderer, tr(STR_PREPARING_BOOK)), millis(), 0};
+    const auto drawProgress = [](void* context, const uint8_t percent) {
+      auto& p = *static_cast<PrepareProgress*>(context);
+      if (percent < p.lastPercent + 10 || millis() - p.lastDrawMs < 4000) return;
+      p.lastPercent = percent;
+      GUI.fillPopupProgress(p.renderer, p.popup, percent);
+      p.lastDrawMs = millis();
+    };
     std::string epubPath;
     uint32_t elapsedMs = 0;
-    const auto status = kindlebooks::prepare(initialBookPath, epubPath, &elapsedMs);
+    const auto status = kindlebooks::prepare(initialBookPath, epubPath, &elapsedMs, drawProgress, &prepareProgress);
     LOG_INF("READER", "MOBI prepared in %lu ms", static_cast<unsigned long>(elapsedMs));
     if (status != kindlebooks::Status::Ok) {
       if (status == kindlebooks::Status::OutOfMemory) {
