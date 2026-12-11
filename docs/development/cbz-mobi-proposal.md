@@ -172,5 +172,18 @@ X4 Pro và Plus (không cho X3 vì flash).
   chỉ true khi có `CROSSINK_MOBI`). Thử trên simulator X4 Pro: cặp `70-thoi-quen.azw3` + `.mobi` -> chuyển azw3 (KF8,
   45 ms trên PC), cả hai sang `/.converted/books/`, `state.json` nhớ đường dẫn `.epub`; Alice KF7 -> 80 ms; sách DRM bị
   từ chối và ở nguyên chỗ; Thư viện còn một mục cho mỗi sách.
-- Tiếp: bước 4 = đo lần mở đầu trên X4 Pro / Plus (thẻ SD chậm hơn PC nhiều: Pride 26 MB chủ yếu là ảnh chép sang
-  bản chuyển).
+- 2026-12-11, bước 4 (bản thử của 876202ed4 trên máy của chủ máy, sách chép qua serial vào `books/mobi-test`):
+
+  | Sách | Cỡ | Plus | X4 Pro |
+  | --- | --- | --- | --- |
+  | Alice (KF7, 2 ảnh) | 0,24 MB | - | 1,9 s |
+  | 70 Thói Quen (cặp `.azw3` + `.mobi`, chuyển KF8, 33 ảnh) | 4,2 MB | 4,4 s | 7,9 s |
+  | Pride and Prejudice (KF8, 165 ảnh) | 26 MB | 25,1 s | 46,0 s |
+  | Sách DRM tự tạo | 0,24 MB | 29 ms, báo DRM | - |
+
+  Thời gian theo cỡ tệp (~1 MB/s trên X4 Pro, ~2 MB/s trên Plus, đọc rồi ghi lại cùng chừng ấy): ảnh đã đọc và ghi
+  nguyên khối, nên phần lớn là tốc độ thẻ. Đúng trên cả hai máy: tên / tác giả trước khi mở, cặp cùng tên chuyển
+  bản AZW3 rồi cất cả hai, bìa và "Đọc tiếp" sau lần mở đầu, chữ tiếng Việt, thông báo DRM. Thấy thêm: Thư viện
+  hiện hai ô cho cặp cùng tên trước khi chuyển; 46 s chỉ có một popup đứng yên; thụt lề treo (PLAN 143) thấy trên
+  đầu sách Gutenberg ở Plus. Hai bản thử còn trên máy (Plus và X4 Pro chạy bản `CROSSINK_SERIAL_INPUT`); X4 Pro
+  không có `/books`, nên sách thử để ở `/mobi-test`.

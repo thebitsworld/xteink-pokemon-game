@@ -280,8 +280,10 @@ nạp firmware trên web có sao lưu, cập nhật qua Wi-Fi và thẻ SD. Ph�
 142. [lớn] **Sách MOBI / AZW3** (tệp không có DRM; không gỡ DRM). **Đã duyệt 2026-12-11, đang làm (trước 119):** máy tự đọc
     từ thẻ, X4 Pro / Plus: lần mở đầu chuyển thành `<tên>.epub` cạnh sách rồi cất tệp gốc vào `/.converted/<đường dẫn>`
     (chủ máy chốt 2026-12-11; trùng tên chỉ chuyển một tệp, AZW3 trước, rồi cất cả hai). Xong bước 1 (bản mẫu Python),
-    bước 2 (`lib/Mobi` C++ + host test) và bước 3 (gắn vào máy, `CROSSINK_MOBI`, thử trên simulator X4 Pro); tiếp
-    bước 4: đo lần mở đầu trên X4 Pro / Plus.
+    bước 2 (`lib/Mobi` C++ + host test), bước 3 (gắn vào máy, `CROSSINK_MOBI`) và bước 4 (đo trên X4 Pro / Plus
+    2026-12-11: sách thường 2-8 s, Pride 26 MB nhiều ảnh 25 s Plus / 46 s X4 Pro; số liệu ở cbz-mobi-proposal.md).
+    Đề xuất chờ chủ máy chọn: thanh tiến độ trên "Đang chuẩn bị sách...", Thư viện gộp các tệp Kindle cùng tên trước
+    khi chuyển (giờ hiện hai ô AZW3 + MOBI).
 120. [vừa] **Màn chờ kiểu thẻ** thêm vào Book card: thẻ tên / thẻ ID, ghi chú ghim, cuống vé, ghép bìa giá sách, bìa
     sách toàn màn hình; tùy chọn **mã PIN 4 số** khi mở máy.
 121. [nhỏ] **Khối lễ hội trên Hôm nay**: 13 dịp theo âm lịch và dương lịch, đếm ngược ngày (đã có lịch âm của Desk
