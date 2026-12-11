@@ -1,7 +1,6 @@
 # Đề xuất: đọc truyện tranh CBZ và sách MOBI / AZW3
 
-Trạng thái: **đề xuất, chờ chủ dự án duyệt** (2026-12-11). Chưa có dòng code nào. PLAN mục 119 (CBZ) và 142
-(MOBI / AZW3).
+Trạng thái: **đã duyệt** (chủ dự án, 2026-12-11), xem "Quyết định" ở cuối. PLAN mục 119 (CBZ) và 142 (MOBI / AZW3).
 
 Hiện firmware đọc trực tiếp EPUB, TXT và XTC. Sách MOBI / AZW3 phải chuyển sang EPUB bằng Calibre trên máy tính;
 truyện CBZ chưa có cách nào tốt (Calibre chuyển CBZ sang EPUB được, nhưng mỗi trang thành một ảnh trong sách: không
@@ -116,3 +115,13 @@ X4 Pro và Plus (không cho X3 vì flash).
 
 1. Đồng ý A trước? Có muốn B luôn cho X4 Pro / Plus không?
 2. Với A: trang chuyển đặt trên site công khai (GitHub Pages) và một nút từ trang Chuyển tệp của máy - được chưa?
+
+---
+
+## Quyết định (chủ dự án, 2026-12-11)
+
+- **CBZ:** chỉ máy có PSRAM (X4 Pro, Metalio Plus); X3 không làm lúc này. Phóng theo lưới 2x2 (ô chồng nhau ~10%,
+  thứ tự đọc; manga đảo chiều). Trang đôi (rộng hơn cao) tự xoay ngang.
+- **MOBI / AZW3:** máy tự đọc thẳng từ thẻ (phương án B: chuyển sang EPUB trong bộ đệm lúc mở lần đầu, rồi đọc bằng
+  trình đọc EPUB). Theo cùng giới hạn: máy có PSRAM (X3 thiếu flash). Phương án A (trang chuyển trên web) không làm.
+- Thứ tự: CBZ trước, MOBI / AZW3 sau.
