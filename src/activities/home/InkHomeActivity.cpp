@@ -69,7 +69,7 @@ ink::Tabs tabs(int selected) {
 }
 
 float bookPercent(const RecentBook& book) {
-  return FsHelpers::hasEpubExtension(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
+  return FsHelpers::isEpubReaderBook(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
                                                 : RecentBookProgress::loadPercent(book);
 }
 
@@ -101,7 +101,7 @@ void InkHomeActivity::loadData() {
     Book entry;
     entry.book = book;
     if (entry.book.coverBmpPath.empty()) {
-      if (FsHelpers::hasEpubExtension(book.path)) {
+      if (FsHelpers::isEpubReaderBook(book.path)) {
         auto epub = makeUniqueNoThrow<Epub>(book.path, "/.crosspoint");
         if (epub) entry.book.coverBmpPath = epub->getThumbBmpPath();
       } else if (FsHelpers::hasXtcExtension(book.path)) {
@@ -386,7 +386,7 @@ void InkHomeActivity::generateMissingThumbs() {
     const CoverSize size = continueCover_;
     const std::string thumbPath = UITheme::getCoverThumbPath(book.coverBmpPath, size.w, size.h, false);
     if (thumbPath.empty() || Storage.exists(thumbPath.c_str())) continue;
-    if (FsHelpers::hasEpubExtension(book.path)) {
+    if (FsHelpers::isEpubReaderBook(book.path)) {
       auto epub = makeUniqueNoThrow<Epub>(book.path, "/.crosspoint");
       if (epub && epub->generateThumbBmpFromSource(size.w, size.h, &renderer, SETTINGS.getReaderFontId())) made = true;
     } else if (FsHelpers::hasXtcExtension(book.path)) {

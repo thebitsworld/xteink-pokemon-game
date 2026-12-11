@@ -409,7 +409,7 @@ void LibraryActivity::loadGridProgress() {
   gridProgress = -1.0f;
   RecentBook book;
   if (readBook(row, book)) {
-    gridProgress = FsHelpers::hasEpubExtension(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
+    gridProgress = FsHelpers::isEpubReaderBook(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
                                                           : RecentBookProgress::loadPercent(book);
   }
 }
@@ -1559,10 +1559,10 @@ bool LibraryActivity::loadGridCover(const int row) {
   if (!readBook(row, book)) return false;
   const RecentBook* recent = recentBookForPath(book.path);
   if (!recent || recent->coverState == RecentBook::CoverState::Missing) return false;
-  if (!FsHelpers::hasEpubExtension(book.path) && !FsHelpers::hasXtcExtension(book.path)) return false;
+  if (!FsHelpers::isEpubReaderBook(book.path) && !FsHelpers::hasXtcExtension(book.path)) return false;
   const std::string thumbPath = UITheme::getCoverThumbPath(recent->coverBmpPath, gridCoverWidth, gridCoverHeight);
   if (hasValidGridThumb(thumbPath, gridCoverWidth, gridCoverHeight)) return false;
-  if (FsHelpers::hasEpubExtension(book.path)) {
+  if (FsHelpers::isEpubReaderBook(book.path)) {
     Epub epub(book.path, "/.crosspoint");
     if (!epub.load(true, true, Epub::XLocationLoadMode::Skip)) {
       LOG_ERR("LIB", "Cannot load EPUB cover for %s", book.path.c_str());

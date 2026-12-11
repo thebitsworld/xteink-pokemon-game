@@ -17,7 +17,7 @@ constexpr char RECENT_BOOKS_FILE_BIN[] = "/.crosspoint/recent.bin";
 constexpr char RECENT_BOOKS_FILE_BAK[] = "/.crosspoint/recent.bin.bak";
 
 void refreshEpubCoverPath(RecentBook& book) {
-  if (!book.coverBmpPath.empty() && FsHelpers::hasEpubExtension(book.path)) {
+  if (!book.coverBmpPath.empty() && FsHelpers::isEpubReaderBook(book.path)) {
     // Artwork references are disposable; history and the book path stay intact.
     book.coverBmpPath = Epub(book.path, "/.crosspoint").getThumbBmpPath();
   }
@@ -181,7 +181,7 @@ RecentBook RecentBooksStore::getDataFromBook(std::string path) const {
   // If epub, try to load the metadata for title/author and cover.
   // Use buildIfMissing=false to avoid heavy epub loading on boot; getTitle()/getAuthor() may be
   // blank until the book is opened, and entries with missing title are omitted from recent list.
-  if (FsHelpers::hasEpubExtension(lastBookFileName)) {
+  if (FsHelpers::isEpubReaderBook(lastBookFileName)) {
     Epub epub(path, "/.crosspoint");
     epub.load(false, true, Epub::XLocationLoadMode::Skip);
     return RecentBook{path, epub.getTitle(), epub.getAuthor(), epub.getThumbBmpPath()};

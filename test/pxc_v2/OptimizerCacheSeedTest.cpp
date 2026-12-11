@@ -40,6 +40,7 @@ std::unique_ptr<T> makeUniqueNoThrow() {
 }
 struct Epub {
   std::string filepath;
+  std::string archivePath;  // the ZIP read (a MOBI book: its converted EPUB)
   mutable ZipDirectoryCache zipDirectoryCache;
   mutable std::unique_ptr<PxcV2Workspace> optimizerWorkspace;
   Entry optimizerLastHit;

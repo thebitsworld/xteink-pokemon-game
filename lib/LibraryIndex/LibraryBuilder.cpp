@@ -600,7 +600,7 @@ bool findPrior(WalkState& st, const uint64_t pathHash, uint32_t& position, uint1
   const bool priorFound = findPrior(st, entry.pathHash, priorPosition, priorOrdinal);
   if (st.failed) return false;
 
-  const bool extractionExpected = st.readMetadata && FsHelpers::hasEpubExtension(name);
+  const bool extractionExpected = st.readMetadata && FsHelpers::isEpubReaderBook(name);
   const uint8_t expectedStatus = extractionExpected ? CLIX_METADATA_EXTRACTED : CLIX_METADATA_NOT_ATTEMPTED;
   bool reuseMetadata = false;
   ClixRecord priorRecord{};

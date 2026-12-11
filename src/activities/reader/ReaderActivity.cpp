@@ -16,6 +16,10 @@
 #include "XtcReaderActivity.h"
 #include "activities/util/BmpViewerActivity.h"
 #include "activities/util/FullScreenMessageActivity.h"
+#if defined(CROSSINK_MOBI)
+#include "Epub/MobiArchive.h"
+#include "util/BookCacheUtils.h"
+#endif
 #include "components/UITheme.h"
 #if defined(CROSSINK_ENABLE_VANQUYEN)
 #include "FeatureToggles.h"
@@ -60,6 +64,28 @@ ReaderActivity::EpubOpenResult ReaderActivity::loadEpub(const std::string& path)
   ReaderUtils::applyOrientation(
       renderer, bookOrientation < CrossPointSettings::ORIENTATION_COUNT ? bookOrientation : SETTINGS.orientation);
 
+#if defined(CROSSINK_MOBI)
+  // A MOBI / AZW3 book is read from an EPUB converted into its cache: made on the first open, again when the
+  // file changed (its old pages and index go, its progress and settings stay).
+  if (epub->isMobiBook() && !mobiarchive::upToDate(path, epub->getCachePath())) {
+    allowFastInitialRefresh = false;
+    openingFeedback.finish();
+    renderer.clearScreen();
+    GUI.drawPopup(renderer, tr(STR_PREPARING_BOOK));
+    if (Storage.exists(epub->getArchivePath().c_str())) clearBookCachePreservingUserState(path, true);
+    uint32_t elapsedMs = 0;
+    const auto status = mobiarchive::convert(path, epub->getCachePath(), &elapsedMs);
+    LOG_INF("READER", "MOBI prepared in %lu ms", static_cast<unsigned long>(elapsedMs));
+    if (status != mobiarchive::Status::Ok) {
+      renderer.setOrientation(previousOrientation);
+      result.failure = status == mobiarchive::Status::Drm           ? Epub::OpenFailure::MobiDrm
+                       : status == mobiarchive::Status::OutOfMemory ? Epub::OpenFailure::OutOfMemory
+                                                                    : Epub::OpenFailure::MobiUnreadable;
+      return result;
+    }
+  }
+#endif
+
   // First open: building the spine/TOC index (book.bin) takes a couple of seconds. Show the
   // indexing popup so it isn't a silent wait on the home screen. The cachePath/hash is known at
   // construction, so this check is valid before load(); a cached open loads in a blink -> no popup.
@@ -100,6 +126,12 @@ void ReaderActivity::queueEpubOpenAlert(const Epub::OpenFailure failure) {
   if (failure == Epub::OpenFailure::ProtectedUnavailable) body = tr(STR_BOOK_KEY_REQUIRED);
   if (failure == Epub::OpenFailure::LoanExpired) body = tr(STR_BOOK_LOAN_EXPIRED);
   if (failure == Epub::OpenFailure::LoanClockUnavailable) body = tr(STR_BOOK_LOAN_CLOCK);
+#if defined(CROSSINK_MOBI)
+  if (failure == Epub::OpenFailure::MobiDrm || failure == Epub::OpenFailure::MobiUnreadable) {
+    title = tr(STR_MOBI_OPEN_TITLE);
+    body = failure == Epub::OpenFailure::MobiDrm ? tr(STR_MOBI_DRM_BODY) : tr(STR_MOBI_OPEN_FAILED_BODY);
+  }
+#endif
   snprintf(APP_STATE.pendingAlertTitle, sizeof(APP_STATE.pendingAlertTitle), "%s", title);
   snprintf(APP_STATE.pendingAlertBody, sizeof(APP_STATE.pendingAlertBody), "%s", body);
   APP_STATE.pendingAlertGoHomeOnBack.store(false, std::memory_order_relaxed);

@@ -74,6 +74,17 @@ inline bool hasEpubExtension(const String& fileName) {
   return hasEpubExtension(std::string_view{fileName.c_str(), fileName.length()});
 }
 
+// Check for a Kindle book extension: .mobi, .azw3, .azw or .prc (case-insensitive)
+bool hasMobiExtension(std::string_view fileName);
+
+// Books the EPUB reader opens: .epub, and on CROSSINK_MOBI builds MOBI / AZW3 (read through an EPUB converted
+// into the book's cache, lib/Epub/Epub/MobiArchive.h). Code that reads the file itself as a ZIP keeps
+// hasEpubExtension.
+bool isEpubReaderBook(std::string_view fileName);
+inline bool isEpubReaderBook(const String& fileName) {
+  return isEpubReaderBook(std::string_view{fileName.c_str(), fileName.length()});
+}
+
 // Check for either .xtc or .xtch extension (case-insensitive)
 bool hasXtcExtension(std::string_view fileName);
 

@@ -74,7 +74,7 @@ constexpr char STATS_PREFIX[] = "stats";
 constexpr char STATS_SUFFIX[] = ".bin";
 
 std::string getBookCachePath(const std::string& path) {
-  if (FsHelpers::hasEpubExtension(path)) {
+  if (FsHelpers::isEpubReaderBook(path)) {
     return Epub(path, "/.crosspoint").getCachePath();
   }
   if (FsHelpers::hasXtcExtension(path)) {
@@ -87,7 +87,7 @@ std::string getBookCachePath(const std::string& path) {
 }
 
 const PreservedCacheFile* preservedFilesForPath(const std::string& path, size_t& count) {
-  if (FsHelpers::hasEpubExtension(path)) {
+  if (FsHelpers::isEpubReaderBook(path)) {
     count = std::size(EPUB_USER_STATE_FILES);
     return EPUB_USER_STATE_FILES;
   }
@@ -371,7 +371,7 @@ bool preserveUserStateFiles(const std::string& cachePath, const std::vector<Reso
 }
 
 bool clearBookCacheForPath(const std::string& path) {
-  if (FsHelpers::hasEpubExtension(path)) {
+  if (FsHelpers::isEpubReaderBook(path)) {
     return Epub(path, "/.crosspoint").clearCache();
   }
   if (FsHelpers::hasXtcExtension(path)) {
@@ -455,7 +455,7 @@ bool clearBookCachePreservingUserState(const std::string& path, const bool sourc
     return false;
   }
 
-  const bool includeStatsFiles = FsHelpers::hasEpubExtension(path) || FsHelpers::hasXtcExtension(path);
+  const bool includeStatsFiles = FsHelpers::isEpubReaderBook(path) || FsHelpers::hasXtcExtension(path);
   if (!recoverInterruptedPreservation(cachePath, preservedFiles, preservedCount, includeStatsFiles, "upload_preserve_"))
     return false;
   if (sourceChanged && !BookSyncFile::onFileChanged(path)) return false;

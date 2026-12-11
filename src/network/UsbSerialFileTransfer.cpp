@@ -821,7 +821,7 @@ void dispatchProgressSync(JsonVariantConst request, JsonDocument& response) {
       response["error"] = "reader_changed";
       return;
     }
-    if (gettingPath && !Storage.exists(usbResumeBook.c_str()) && FsHelpers::hasEpubExtension(APP_STATE.openEpubPath) &&
+    if (gettingPath && !Storage.exists(usbResumeBook.c_str()) && FsHelpers::isEpubReaderBook(APP_STATE.openEpubPath) &&
         Storage.exists(APP_STATE.openEpubPath.c_str())) {
       // The reader can move a newly finished book to Read during teardown.
       usbResumeBook = APP_STATE.openEpubPath;

@@ -87,7 +87,7 @@ bool readChapter(const Epub& epub, const int spine, AiBookContext* book, std::st
 
 bool loadLastBook(AiBookContext* out, std::string* why) {
   const std::string path = APP_STATE.openEpubPath;
-  if (path.empty() || !FsHelpers::hasEpubExtension(path) || !Storage.exists(path.c_str())) {
+  if (path.empty() || !FsHelpers::isEpubReaderBook(path) || !Storage.exists(path.c_str())) {
     *why = "No book has been read yet (only EPUB books can be read by the assistant).";
     return false;
   }
@@ -226,7 +226,7 @@ BookFilter filterFrom(const std::string& name) {
 }
 
 float percentOf(const RecentBook& book) {
-  return FsHelpers::hasEpubExtension(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
+  return FsHelpers::isEpubReaderBook(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
                                                 : RecentBookProgress::loadPercent(book);
 }
 
@@ -369,7 +369,7 @@ std::string lookupWord(const std::string& asked, bool* error) {
   // The dictionary the reader uses for the last book (the book's own choice, else the global one), then any other
   // installed one, as the reader's lookup falls back.
   std::string cachePath;
-  if (FsHelpers::hasEpubExtension(APP_STATE.openEpubPath)) {
+  if (FsHelpers::isEpubReaderBook(APP_STATE.openEpubPath)) {
     cachePath = Epub::cachePathForFilePath(APP_STATE.openEpubPath, "/.crosspoint");
   }
   std::vector<std::string> folders;
