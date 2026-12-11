@@ -192,3 +192,20 @@ X4 Pro và Plus (không cho X3 vì flash).
   liệt kê tệp Kindle sẽ được chuyển trong các tệp cùng tên (`hasPreferredTwin` trong `LibraryBuilder`: .epub, .azw3,
   .azw, .mobi, .prc). Đã thử trên Plus: cặp `70b.azw3` + `.mobi` một ô AZW3. Hai bản thử còn trên máy (Plus và X4 Pro chạy bản `CROSSINK_SERIAL_INPUT`); X4 Pro
   không có `/books`, nên sách thử để ở `/mobi-test`.
+
+## Tiến độ CBZ
+
+- 2026-12-11, bước 1 (`lib/Comic`, host test ComicTest): danh sách trang theo thứ tự tự nhiên (bỏ `__MACOSX/`, tệp ẩn;
+  đếm webp/bmp/avif không đọc được), ComicInfo.xml (Series #Number, Writer, Manga = YesAndRightToLeft), khung vừa màn
+  hình, ô phóng 2x2 chồng 10%.
+- 2026-12-11, bước 2-3 (cờ `CROSSINK_COMIC`, cùng 5 môi trường với MOBI): lớp `Xtc` mở `.cbz` (`FsHelpers::isComicBook`,
+  `hasXtcExtension` nhận `.cbz`, Thư viện xếp vào loại XTC), nên Thư viện, gần đây, thống kê, Pokémon / Vạn Quyển, màn
+  hình ngủ đi đường XTC sẵn có. Chương = các trang cùng thư mục khi có >= 2 thư mục. Bìa và ảnh nhỏ từ trang đầu
+  (`cover_src.jpg` trong cache sách). `XtcReaderActivity::renderComicPage` vẽ trang qua `ImageBlock` (nguồn = số trang;
+  ảnh đọc thẳng từ ZIP vào PSRAM), lớp đen trắng rồi hai lớp xám từ bộ đệm điểm ảnh (.pxc); giữ bộ đệm của 4 trang
+  gần nhất, lúc mở xoá bộ đệm cũ trừ trang đang đọc. JPEG progressive giải đầy đủ trong PSRAM (log "DC coefficients only"
+  in trước khi thử bộ giải đầy đủ, không có nghĩa là chất lượng thấp).
+- Đo trên máy (`dragonball-test-17p.cbz`, trang JPEG progressive 1209x1612): X4 Pro trang mới 4,6 s (giải mã 3,2 s),
+  trang đã xem 1,5 s; Plus (16 mức xám) trang mới 5,9 s (giải mã 3,6 s), trang đã xem 2,8 s. Bìa trong Thư viện đúng
+  trên cả hai. Tệp thử còn ở `/books` của cả hai máy.
+- Còn: giải mã sẵn trang sau (cần đường giải mã chỉ ghi .pxc, không vẽ), phóng 2x2, manga, tương phản, trang đôi.
