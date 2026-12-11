@@ -220,7 +220,12 @@ Không còn việc (62-64 bỏ, 2026-12-06).
 
 ## K. Chờ chủ dự án quyết
 
-Không còn việc (137-141 xong 2026-12-10).
+119 và 142: đề xuất đã viết ([cbz-mobi-proposal.md](docs/development/cbz-mobi-proposal.md), 2026-12-11), chờ duyệt và
+trả lời các câu hỏi trong đó.
+
+142. [vừa / lớn] **Sách MOBI / AZW3** (tệp không có DRM): đề xuất A = trang chuyển sang EPUB ngay trong trình duyệt
+  (site + nút từ trang Chuyển tệp, không tốn flash, mọi máy); B (sau, nếu cần) = máy tự chuyển sang EPUB lúc mở lần
+  đầu, chỉ X4 Pro / Plus (X3 thiếu flash). Không gỡ DRM.
 
 ## L. Ý tưởng AI cho Plus (đề xuất 2026-12-06, chờ chủ dự án chọn)
 
@@ -273,7 +278,7 @@ Anh, Đồng bộ KOReader, OPDS, Pomodoro, thời tiết Open-Meteo và lịch 
 nạp firmware trên web có sao lưu, cập nhật qua Wi-Fi và thẻ SD. Phần chưa có:
 
 119. [vừa] **Truyện tranh CBZ** (Plus trước): mở `.cbz`, tương phản "Đậm" / "Đậm hơn", chạm đúp phóng một khung tranh,
-    trang đôi tự xoay ngang.
+    trang đôi tự xoay ngang. Đề xuất chi tiết: [cbz-mobi-proposal.md](docs/development/cbz-mobi-proposal.md) (chờ duyệt).
 120. [vừa] **Màn chờ kiểu thẻ** thêm vào Book card: thẻ tên / thẻ ID, ghi chú ghim, cuống vé, ghép bìa giá sách, bìa
     sách toàn màn hình; tùy chọn **mã PIN 4 số** khi mở máy.
 121. [nhỏ] **Khối lễ hội trên Hôm nay**: 13 dịp theo âm lịch và dương lịch, đếm ngược ngày (đã có lịch âm của Desk

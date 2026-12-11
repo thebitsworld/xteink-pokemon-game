@@ -1,0 +1,118 @@
+# Đề xuất: đọc truyện tranh CBZ và sách MOBI / AZW3
+
+Trạng thái: **đề xuất, chờ chủ dự án duyệt** (2026-12-11). Chưa có dòng code nào. PLAN mục 119 (CBZ) và 142
+(MOBI / AZW3).
+
+Hiện firmware đọc trực tiếp EPUB, TXT và XTC. Sách MOBI / AZW3 phải chuyển sang EPUB bằng Calibre trên máy tính;
+truyện CBZ chưa có cách nào tốt (Calibre chuyển CBZ sang EPUB được, nhưng mỗi trang thành một ảnh trong sách: không
+phóng khung, X3 chậm).
+
+Những gì firmware đã có và dùng lại được:
+
+- Giải nén ZIP: `lib/ZipFile` (đọc thư mục trung tâm, giải nén từng tệp theo luồng), miniz, uzlib.
+- Giải mã ảnh ra bộ đệm màn hình: `lib/Epub/Epub/converters` (JPEG, PNG, GIF; JPEG progressive đủ độ phân giải trong
+  PSRAM trên X4 Pro và Plus - `CROSSINK_PROGRESSIVE_JPEG`), ảnh xám 4 mức, 16 mức trên Plus, bộ đệm ảnh đã giải mã
+  trong PSRAM (v2.8.2).
+- Trình đọc XTC (`XtcReaderActivity`, `lib/Xtc`): đọc theo trang ảnh dựng sẵn, có tiến độ, thanh trạng thái, tính
+  giờ đọc - khung tốt cho trình đọc truyện tranh.
+- Thư viện, tiến độ, thống kê, tính giờ đọc cho Pokémon / Vạn Quyển, ảnh bìa: dùng chung cho mọi loại sách.
+
+Bộ nhớ flash còn trống (v2.8.2): X3 96,8% (~205 KB trống), X4 Pro 95,0% (~330 KB), Plus 94,3% (~470 KB).
+
+---
+
+## 1. Truyện tranh CBZ (PLAN 119)
+
+CBZ là một tệp ZIP chứa ảnh (JPEG, PNG, đôi khi WebP), mỗi ảnh một trang, xếp theo tên.
+
+### Người dùng thấy gì
+
+- Chép `.cbz` vào thẻ (cùng chỗ với sách). Thư viện liệt kê truyện như sách, ảnh bìa là trang đầu.
+- Mở truyện: mỗi trang vừa màn hình, ảnh xám (4 mức; 16 mức trên Plus). Chạm phải / trái hoặc phím để lật trang,
+  tiến độ được nhớ như sách.
+- **Phóng:** chạm đúp để phóng x2 vào phần trên của trang, chạm đúp tiếp đi qua các phần (trên trái, trên phải,
+  dưới trái, dưới phải theo thứ tự đọc), vuốt để dịch; chạm đúp ở phần cuối trở về cả trang. Máy dùng nút: phím Chọn
+  thay chạm đúp.
+- **Chế độ manga:** đọc phải sang trái (đảo chiều lật trang và thứ tự các phần khi phóng), bật cho từng truyện.
+- **Tương phản:** Bình thường / Đậm / Đậm hơn (tranh nét mảnh trên e-ink hay nhạt).
+- **Trang đôi:** trang ngang (rộng hơn cao) tự xoay màn ngang, hoặc chia đôi thành hai trang dọc (tùy chọn).
+- Thời gian đọc truyện được tính như đọc sách (thống kê, chuỗi ngày, Pokémon, Vạn Quyển).
+
+### Cách làm
+
+- `ComicReaderActivity` mới, theo khung của `XtcReaderActivity`: trang = ảnh thứ n trong ZIP, đã sắp theo tên kiểu tự
+  nhiên (`p2` trước `p10`). Bỏ qua tệp không phải ảnh và thư mục `__MACOSX`.
+- Giải mã: lấy ảnh từ ZIP vào PSRAM (một trang manga JPEG thường 200 KB - 1 MB), giải mã bằng các bộ JPEG / PNG đang
+  dùng cho EPUB, thu nhỏ vừa màn hình, rồi vẽ ảnh xám như ảnh bìa.
+- **Lật trang nhanh:** khi đang xem trang n, giải mã sẵn trang n+1 (và giữ trang n-1) trong PSRAM - đây là chỗ PSRAM
+  đang dư phát huy tác dụng: lật trang chỉ còn thời gian làm tươi màn hình. Với truyện tranh phần giải mã lớn (ước
+  0,5-2 s một trang JPEG cỡ 1500x2000 trên S3), khác hẳn sách chữ.
+- Phóng: giải mã lại vùng cần phóng ở độ phân giải cao hơn (JPEG giải mã theo vùng nếu bộ giải mã cho phép, nếu không
+  thì giữ ảnh đầy đủ trong PSRAM rồi cắt).
+- Thư viện: thêm `.cbz` vào danh sách đuôi tệp; ảnh bìa từ trang đầu (dùng đường ảnh bìa hiện có).
+- Flash: ước 15-30 KB (bộ giải mã đã có sẵn).
+
+### Máy nào
+
+- **Plus và X4 Pro trước** (PSRAM cho ảnh lớn và giải mã sẵn trang sau).
+- **X3:** khả thi nhưng chậm và giới hạn (không có PSRAM: không giải mã sẵn được, ảnh quá lớn có thể không mở được).
+  Đề xuất: X3 đọc được truyện nhưng không giải mã sẵn và không phóng; hoặc để X3 sau.
+
+### Không làm (đề xuất)
+
+- **CBR** (RAR): giải nén RAR không có thư viện nhỏ với giấy phép phù hợp. Người dùng đổi CBR sang CBZ trên máy tính.
+- **Tự dò khung tranh** (phóng theo từng ô tranh như Kindle): phức tạp, tốn CPU; lưới 2x2 theo thứ tự đọc là đủ dùng.
+- WebP: chưa có bộ giải mã trong firmware; thêm libwebp tốn ~60-100 KB flash. Để sau nếu gặp nhiều.
+
+### Thử
+
+Truyện tranh phạm vi công cộng (Digital Comic Museum, Comic Book Plus) ở dạng CBZ, thử trên simulator rồi trên máy:
+mở, lật, phóng, manga, trang đôi, X3 với tệp lớn.
+
+### Câu hỏi cho chủ dự án
+
+1. Làm cho X3 luôn (bản giới hạn) hay chỉ Plus và X4 Pro trước?
+2. Kiểu phóng: lưới 2x2 theo thứ tự đọc như trên được chưa, hay muốn phóng tự do (kéo, véo hai ngón trên Plus)?
+3. Trang đôi: tự xoay ngang hay chia đôi làm mặc định?
+
+---
+
+## 2. Sách MOBI / AZW3 (PLAN 142)
+
+MOBI (Mobipocket, KF7) và AZW3 (KF8) là định dạng sách của Amazon: một tệp PDB gồm nhiều bản ghi, chữ nén PalmDOC
+(LZ77 riêng), ảnh và phông là bản ghi riêng. MOBI cũ là HTML kiểu Mobipocket với liên kết theo vị trí byte; AZW3 là
+XHTML + CSS bị cắt thành "khung" và "mảnh", ráp lại nhờ các bảng chỉ mục (FDST, SKEL, FRAG, INDX). Nhiều tệp là
+"MOBI kết hợp" chứa cả hai phần.
+
+**Sách mua từ cửa hàng Kindle có DRM: không đọc được và sẽ không làm việc gỡ DRM.** Chỉ áp dụng cho tệp không khóa
+(sách tự tạo, sách miễn phí, sách tải từ nơi cho phép).
+
+### Phương án
+
+**A. Chuyển ngay trên trang web, không đổi firmware (đề xuất làm trước).**
+Một trang `convert.html` trên site của dự án (và một nút trong trang Chuyển tệp của máy dẫn tới đó): người dùng chọn
+tệp MOBI / AZW3, trình duyệt chuyển sang EPUB ngay trên máy tính / điện thoại (không gửi tệp đi đâu), rồi tải về
+hoặc gửi thẳng lên máy đọc qua trang Chuyển tệp. Bộ đọc MOBI / KF8 bằng JavaScript có sẵn với giấy phép MIT
+(`foliate-js`, phần `mobi.js`) - cần kiểm tra giấy phép và thử với nhiều tệp trước khi dùng.
+- Lợi: không tốn flash, dùng được cho mọi máy (cả X3), toàn bộ tính năng EPUB (mục lục, dàn trang, đồng bộ).
+- Hạn chế: phải qua trình duyệt; không mở được tệp chép thẳng vào thẻ.
+
+**B. Máy tự chuyển MOBI / AZW3 sang EPUB lúc mở lần đầu.**
+Đọc PDB, giải nén PalmDOC, ráp lại XHTML (AZW3) hoặc chuyển HTML Mobipocket (MOBI), ghi ra một EPUB trong bộ đệm trên
+thẻ, rồi mở bằng trình đọc EPUB hiện có. Lần đầu mở mất vài giây đến vài chục giây tùy cuốn; các lần sau như EPUB.
+- Lợi: chép tệp vào thẻ là đọc được.
+- Hạn chế: nhiều việc (ước 2-4 buổi làm, nhiều trường hợp lạ của định dạng), ~40-80 KB flash - **X3 khó đủ chỗ**
+  (còn ~205 KB, các tính năng sau cũng cần chỗ); cần bộ sưu tập tệp mẫu để thử.
+
+**C. Trình đọc MOBI riêng đọc trực tiếp không chuyển.** Không đề xuất: phải làm lại toàn bộ phần dàn trang và mục
+lục mà EPUB đã có, nhiều việc hơn B mà không lợi hơn.
+
+### Đề xuất
+
+Làm **A** trước (nhanh, không rủi ro cho firmware, mọi máy). Nếu sau đó vẫn cần chép thẳng vào thẻ, làm **B** cho
+X4 Pro và Plus (không cho X3 vì flash).
+
+### Câu hỏi cho chủ dự án
+
+1. Đồng ý A trước? Có muốn B luôn cho X4 Pro / Plus không?
+2. Với A: trang chuyển đặt trên site công khai (GitHub Pages) và một nút từ trang Chuyển tệp của máy - được chưa?
