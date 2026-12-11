@@ -208,4 +208,16 @@ X4 Pro và Plus (không cho X3 vì flash).
 - Đo trên máy (`dragonball-test-17p.cbz`, trang JPEG progressive 1209x1612): X4 Pro trang mới 4,6 s (giải mã 3,2 s),
   trang đã xem 1,5 s; Plus (16 mức xám) trang mới 5,9 s (giải mã 3,6 s), trang đã xem 2,8 s. Bìa trong Thư viện đúng
   trên cả hai. Tệp thử còn ở `/books` của cả hai máy.
-- Còn: giải mã sẵn trang sau (cần đường giải mã chỉ ghi .pxc, không vẽ), phóng 2x2, manga, tương phản, trang đôi.
+- 2026-12-11, bước 4: `RenderConfig::cacheOnly` (JPEG, PNG: giải cả ảnh vào .pxc, không cắt theo màn hình, không vẽ)
+  và `ImageBlock::decodeToCache`. Giải mã sẵn trang sau theo hướng đang lật ngay sau khi trang hiện tại lên màn hình.
+  Phóng: menu "Phóng to" / "Xem cả trang" hoặc chạm giữ >= 0,5 s (chạm đúp không dùng được: chạm đơn đã lật trang);
+  trang được giải một lần ở cỡ phóng (ô 55% vừa màn hình), bốn ô vẽ từ cùng bộ đệm, lệch ra ngoài màn hình; lật = ô
+  kế, qua ô cuối sang trang sau cả trang, Back về cả trang. Tương phản: `RenderConfig::toneCurve` (đường mũ 1,6 / 2,4,
+  xám >= 235 thành trắng), bộ đệm riêng "_c1"/"_c2". Manga: chiều chạm / vuốt (`detectTouchPageTurn` rtl) và thứ tự ô;
+  mặc định theo ComicInfo; lưu `comic.bin` trong cache truyện. Trang đôi: renderer xoay `LandscapeClockwise` trong lúc
+  vẽ trang đó (cả lớp xám và giải sẵn).
+- Đo (bước 5): X4 Pro lật trang đã giải sẵn 1,5 s (giải sẵn ~3,1 s chạy sau khi trang hiện ra), phóng ô đầu 5,6 s, ô
+  sau 1,7 s, trang đôi 2,6 s; Plus lật 2,9 s (giải sẵn ~3,5 s), phóng ô đầu 9 s, ô sau 3,6 s. Màn hình Hôm nay hiện
+  truyện với tên và tác giả từ ComicInfo; khởi động lại mở lại đúng trang.
+- Chưa làm: tên ComicInfo trong Thư viện (Thư viện không đọc siêu dữ liệu XTC, hiện tên tệp), trang WebP, vuốt để dịch
+  khi phóng, X3.

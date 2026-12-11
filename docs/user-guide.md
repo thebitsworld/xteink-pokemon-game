@@ -698,6 +698,26 @@ nothing is converted and the Kindle files just move away. Until a book has been 
 title and author but a plain cover. Books with DRM cannot be opened and stay where they are (Inkdex does not remove
 DRM). The X3 and X4 do not list these files.
 
+### CBZ Comics (X4 Pro and Metalio Plus)
+
+Copy `.cbz` comics (a ZIP of JPEG or PNG pages) to the card like books. The Library shows the first page as the cover.
+Each page is fitted to the screen in grey; the page after the one you are reading is prepared while you read, so most
+turns take one to three seconds. If the comic carries a `ComicInfo.xml`, its series, number and writer name it, and
+pages kept in folders become chapters (**Select Chapter** in the reader menu).
+
+The reader menu (**Confirm**, or swipe up) has three rows for comics:
+
+- **Zoom in**: the page shows in four overlapping parts (top left, top right, bottom left, bottom right). The page
+  keys or taps step through them; after the last part the next page shows whole. **Back** returns to the whole page.
+  On a touch screen, holding a tap on the page zooms in and out too. The first part takes a few seconds; the others
+  are quick.
+- **Contrast**: Normal, Bold or Bolder darkens thin lines that look faint on e-ink.
+- **Right to left (manga)**: swaps the tap and swipe directions and runs the zoomed parts right to left. It is on by
+  itself when `ComicInfo.xml` says the comic reads right to left.
+
+Contrast and reading direction are remembered for each comic. A double page (wider than tall) is drawn sideways:
+turn the reader to landscape to read it. WebP pages are not supported (convert them to JPEG on a computer).
+
 ### Page Turning
 
 | Action            | Buttons                       |

@@ -13,6 +13,15 @@
   per name. A book with
   DRM is refused with a message and stays where it is: Inkdex never removes DRM. The X3 and X4 skip these files as
   before.
+- **CBZ comics (X4 Pro, Metalio Plus).** `.cbz` files show in the Library with their first page as the cover and open
+  in the reader: each page fitted to the screen in grey (16 levels on the Plus), pages in natural order (`p2` before
+  `p10`), the series, number and writer from `ComicInfo.xml`, chapters from the page folders. The next page is decoded
+  while you read the one shown, so a turn takes about 1.5 s on the X4 Pro and 3 s on the Plus (a page not decoded
+  yet: about 4.5 s and 6 s). The reader menu adds **Zoom in** (also: hold a tap on the page), which shows the page in
+  four overlapping parts, top left to bottom right, stepped through with the page keys; **Contrast** Normal / Bold /
+  Bolder for faint line art; and **Right to left (manga)**, on by itself when `ComicInfo.xml` says so. Both are kept
+  per comic. A double page (wider than tall) is drawn in landscape: turn the reader to read it. Progress, reading
+  time, the Pokémon and Vạn Quyển credit and the sleep screen work as for books. JPEG and PNG pages; WebP is not read.
 
 ### Fixed
 

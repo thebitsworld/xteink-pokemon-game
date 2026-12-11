@@ -276,9 +276,11 @@ nạp firmware trên web có sao lưu, cập nhật qua Wi-Fi và thẻ SD. Ph�
 
 119. [vừa] **Truyện tranh CBZ** (Plus trước): mở `.cbz`, tương phản "Đậm" / "Đậm hơn", chạm đúp phóng một khung tranh,
     trang đôi tự xoay ngang. **Đã duyệt 2026-12-11, làm sau 142:** chỉ X4 Pro / Plus (PSRAM), phóng lưới 2x2, trang đôi tự
-    xoay ngang ([cbz-mobi-proposal.md](docs/development/cbz-mobi-proposal.md)). **Đang làm:** bước 1-2 xong 2026-12-11
-    (`lib/Comic`, `.cbz` mở bằng trình đọc XTC, đã thử trên X4 Pro và Plus: trang mới 4,6 s / 5,9 s, trang đã xem
-    1,5 s / 2,8 s). Còn: giải mã sẵn trang sau, phóng 2x2, manga, tương phản, trang đôi xoay ngang, rồi đo lại.
+    xoay ngang ([cbz-mobi-proposal.md](docs/development/cbz-mobi-proposal.md)). **Đã làm 2026-12-11** (chưa phát hành; thử
+    trên X4 Pro và Plus): `.cbz` mở bằng trình đọc XTC, giải mã sẵn trang sau (lật 1,5 s X4 Pro / 2,9 s Plus; trang chưa
+    giải 4,6 / 5,9 s), Phóng to 2x2 (menu hoặc chạm giữ; ô đầu 5,6 / 9 s, các ô sau 1,7 / 3,6 s), Tương phản 3 mức,
+    Đọc phải sang trái (lưu theo truyện), trang đôi vẽ xoay ngang. Chạm đúp như đề xuất không làm: mỗi lần chạm đã lật
+    trang, nên dùng chạm giữ. Chưa có: tên ComicInfo trong Thư viện (đang là tên tệp), trang WebP.
 142. [lớn] **Sách MOBI / AZW3** (tệp không có DRM; không gỡ DRM). **Đã duyệt 2026-12-11, đang làm (trước 119):** máy tự đọc
     từ thẻ, X4 Pro / Plus: lần mở đầu chuyển thành `<tên>.epub` cạnh sách rồi cất tệp gốc vào `/.converted/<đường dẫn>`
     (chủ máy chốt 2026-12-11; trùng tên chỉ chuyển một tệp, AZW3 trước, rồi cất cả hai). Xong bước 1 (bản mẫu Python),
