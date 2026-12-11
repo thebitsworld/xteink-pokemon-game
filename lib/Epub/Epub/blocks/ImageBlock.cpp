@@ -1,5 +1,7 @@
 #include "ImageBlock.h"
 
+#include <FsHelpers.h>
+
 #include <FontCacheManager.h>
 #include <GfxRenderer.h>
 #include <Logging.h>
@@ -633,6 +635,53 @@ bool ImageBlock::render(GfxRenderer& renderer, const int x, const int y, const b
 
   renderer.preserveImagePolarity(x, y, width, height);
   return true;
+}
+
+bool ImageBlock::decodeToCache(GfxRenderer& renderer, const bool imageGrayscale) {
+  if (width <= 0 || height <= 0) return false;
+  // Only the JPEG and PNG decoders know cacheOnly; the others would draw.
+  if (!FsHelpers::hasJpgExtension(imagePath) && !FsHelpers::hasPngExtension(imagePath)) return false;
+  const bool grayscale = imageGrayscale && !renderer.isDisplayInverted();
+  if (hasValidCache(grayscale)) return true;
+  if (imageFailedThisSession(imagePath, grayscale)) return false;
+
+  HeapByteBuffer source;
+  size_t sourceSize = 0;
+  if (!sourcePath.empty() && !Storage.exists(imagePath.c_str())) {
+    if (loadFn && ImageDecoderFactory::supportsMemorySource(imagePath))
+      source = loadFn(extractContext, sourcePath.c_str(), sourceSize);
+    if (!source && extractFn && !extractFn(extractContext, sourcePath.c_str(), imagePath.c_str())) {
+      LOG_ERR("IMG", "Image extraction failed: %s", sourcePath.c_str());
+      rememberImageFailure(imagePath, grayscale);
+      return false;
+    }
+  }
+
+  ImageToFramebufferDecoder* decoder = ImageDecoderFactory::getDecoder(imagePath);
+  if (!decoder) return false;
+  const std::string cachePath = getCachePath(imagePath, grayscale);
+  RenderConfig config;
+  config.sourceData = source.get();
+  config.sourceSize = sourceSize;
+  config.x = 0;
+  config.y = 0;
+  config.maxWidth = width;
+  config.maxHeight = height;
+  config.useGrayscale = grayscale;
+  config.finalMonochrome = !grayscale;
+  config.useDithering = true;
+  config.performanceMode = false;
+  config.useExactDimensions = true;
+  config.cachePath = cachePath;
+  config.cacheLevels = cacheHasLevels(grayscale);
+  config.cacheOnly = true;
+  invalidateRetainedPxcPath(cachePath);
+  if (!decoder->decodeToFramebuffer(imagePath, renderer, config)) {
+    LOG_ERR("IMG", "Failed to decode image to cache: %s", imagePath.c_str());
+    rememberImageFailure(imagePath, grayscale);
+    return false;
+  }
+  return hasValidCache(grayscale);
 }
 
 bool ImageBlock::serialize(Print& file) {

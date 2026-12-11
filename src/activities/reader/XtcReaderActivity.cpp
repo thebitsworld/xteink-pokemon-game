@@ -163,16 +163,68 @@ std::string comicImagePath(const Xtc& xtc, const uint32_t page, const comic::Rec
          std::to_string(rect.height) + ext;
 }
 
-// Draws a page fitted to the screen in the renderer's current mode. Returns false when the page cannot be read.
-bool drawComicImage(const Xtc& xtc, GfxRenderer& renderer, const uint32_t page, std::string* imagePathOut) {
+// How a page is shown: the image at the size it is drawn (its cache) and where it goes on the screen. A zoomed view
+// draws the page larger than the screen, placed so that one of the 2x2 tiles fills it.
+struct ComicView {
+  std::string imagePath;
+  int x = 0;
+  int y = 0;
+  int width = 0;
+  int height = 0;
+};
+
+bool comicView(const Xtc& xtc, const GfxRenderer& renderer, const uint32_t page, const int zoomTile,
+               ComicView& view) {
   uint16_t width = 0, height = 0;
   if (!xtc.comicPageSize(page, width, height)) return false;
-  const comic::Rect rect = comic::fitRect(width, height, renderer.getScreenWidth(), renderer.getScreenHeight());
-  if (rect.width <= 0 || rect.height <= 0) return false;
-  const std::string imagePath = comicImagePath(xtc, page, rect);
-  if (imagePathOut) *imagePathOut = imagePath;
-  ImageBlock block(imagePath, std::to_string(page), static_cast<int16_t>(rect.width), static_cast<int16_t>(rect.height));
-  return block.render(renderer, rect.x, rect.y, true, true);
+  const int screenWidth = renderer.getScreenWidth();
+  const int screenHeight = renderer.getScreenHeight();
+  comic::Rect rect;
+  if (zoomTile < 0) {
+    rect = comic::fitRect(width, height, screenWidth, screenHeight);
+  } else {
+    const comic::Rect tile = comic::zoomTile(width, height, zoomTile, xtc.comicRightToLeft());
+    if (tile.width <= 0 || tile.height <= 0) return false;
+    const float scale = std::min(static_cast<float>(screenWidth) / static_cast<float>(tile.width),
+                                 static_cast<float>(screenHeight) / static_cast<float>(tile.height));
+    const int shownWidth = static_cast<int>(static_cast<float>(tile.width) * scale + 0.5f);
+    const int shownHeight = static_cast<int>(static_cast<float>(tile.height) * scale + 0.5f);
+    rect.width = static_cast<int>(static_cast<float>(width) * scale + 0.5f);
+    rect.height = static_cast<int>(static_cast<float>(height) * scale + 0.5f);
+    rect.x = (screenWidth - shownWidth) / 2 - static_cast<int>(static_cast<float>(tile.x) * scale + 0.5f);
+    rect.y = (screenHeight - shownHeight) / 2 - static_cast<int>(static_cast<float>(tile.y) * scale + 0.5f);
+  }
+  if (rect.width <= 0 || rect.height <= 0 || rect.width > INT16_MAX || rect.height > INT16_MAX) return false;
+  view.x = rect.x;
+  view.y = rect.y;
+  view.width = rect.width;
+  view.height = rect.height;
+  view.imagePath = comicImagePath(xtc, page, rect);
+  return true;
+}
+
+ImageBlock comicBlock(const ComicView& view, const uint32_t page) {
+  return ImageBlock(view.imagePath, std::to_string(page), static_cast<int16_t>(view.width),
+                    static_cast<int16_t>(view.height));
+}
+
+bool drawComicView(GfxRenderer& renderer, const ComicView& view, const uint32_t page) {
+  return comicBlock(view, page).render(renderer, view.x, view.y, true, true);
+}
+
+// Draws a page fitted to the screen in the renderer's current mode. Returns false when the page cannot be read.
+bool drawComicImage(const Xtc& xtc, GfxRenderer& renderer, const uint32_t page) {
+  ComicView view;
+  return comicView(xtc, renderer, page, -1, view) && drawComicView(renderer, view, page);
+}
+
+// Decodes a view into its pixel cache (nothing drawn). True when its cache is there afterwards.
+bool decodeComicView(GfxRenderer& renderer, const ComicView& view, const uint32_t page, const char* why) {
+  const unsigned long started = millis();
+  const bool cached = comicBlock(view, page).decodeToCache(renderer);
+  LOG_INF("CBZ", "page %u %s: decoded in %lu ms (%s)", static_cast<unsigned>(page), why, millis() - started,
+          cached ? "ok" : "failed");
+  return cached;
 }
 
 // Removes a page's extracted image and every pixel cache made from it.
@@ -276,6 +328,8 @@ void XtcReaderActivity::onExit() {
 
 void XtcReaderActivity::openReaderMenu() {
   bool hasChapters = false;
+  bool isComic = false;
+  bool comicZoomed = false;
   std::string title;
   {
     RenderLock lock(*this);
@@ -284,12 +338,17 @@ void XtcReaderActivity::openReaderMenu() {
     }
     hasChapters = xtc->hasChapters() && xtc->getChapterCount() > 0;
     title = xtc->getTitle();
+    isComic = xtc->isComic() && currentPage < xtc->getPageCount();
+#if defined(CROSSINK_COMIC)
+    comicZoomed = comicZoomTile >= 0;
+#endif
   }
 
   pauseReadingStatsTimer("reader_menu");
   startActivityForResult(
       std::make_unique<XtcReaderMenuActivity>(renderer, mappedInput, std::move(title), hasChapters, stats.isCompleted,
-                                              SETTINGS.shouldTrackReadingStats(), bookStatsEnabled),
+                                              SETTINGS.shouldTrackReadingStats(), bookStatsEnabled, isComic,
+                                              comicZoomed),
       [this](const ActivityResult& result) {
         const auto* menu = std::get_if<MenuResult>(&result.data);
         if (result.isCancelled || menu == nullptr) {
@@ -342,6 +401,14 @@ void XtcReaderActivity::loop() {
     requestUpdate();
     return;
   }
+#if defined(CROSSINK_COMIC)
+  // A comic page held for a moment zooms into its first tile, or back out.
+  constexpr unsigned long kComicZoomHoldMs = 500;
+  if (xtc->isComic() && touch.tapped && touch.heldMs >= kComicZoomHoldMs && currentPage < xtc->getPageCount()) {
+    setComicZoom(comicZoomTile >= 0 ? -1 : 0);
+    return;
+  }
+#endif
 
   // Paged back into the book: release the end screen app and its theme tokens.
   {
@@ -448,6 +515,14 @@ void XtcReaderActivity::loop() {
     executeLongPressBackAction();
     return;
   }
+
+#if defined(CROSSINK_COMIC)
+  if (comicZoomTile >= 0 && !touch.prev && !touch.next && mappedInput.wasReleased(MappedInputManager::Button::Back) &&
+      mappedInput.getHeldTime() < ReaderUtils::GO_HOME_MS) {
+    setComicZoom(-1);
+    return;
+  }
+#endif
 
   // Short press BACK goes directly to home
   if (!touch.prev && !touch.next && mappedInput.wasReleased(MappedInputManager::Button::Back) &&
@@ -591,6 +666,25 @@ void XtcReaderActivity::loop() {
     const uint32_t pageCount = xtc->getPageCount();
     // At end of the book with no suggestion menu, forward button goes home and back
     // button returns to last page.
+#if defined(CROSSINK_COMIC)
+    // Zoomed: page turns step through the tiles; past the last one the next page shows whole, before the first one
+    // this page does.
+    bool tileStepped = false;
+    if (comicZoomTile >= 0 && currentPage < pageCount) {
+      if (nextTriggered && comicZoomTile < comic::ZOOM_TILES - 1) {
+        comicZoomTile++;
+        tileStepped = true;
+      } else if (prevTriggered && !nextTriggered) {
+        comicZoomTile = comicZoomTile > 0 ? comicZoomTile - 1 : -1;
+        tileStepped = true;
+      } else {
+        comicZoomTile = -1;
+      }
+    }
+    if (tileStepped) {
+      needsUpdate = true;
+    } else
+#endif
     if (currentPage >= pageCount) {
       if (endOfBookOptions && endOfBookOptions->menuActive()) {
         // Selection movement was handled above; absorb leftover page-turn triggers so
@@ -637,6 +731,17 @@ void XtcReaderActivity::loop() {
     requestUpdate();
   }
 }
+
+#if defined(CROSSINK_COMIC)
+void XtcReaderActivity::setComicZoom(const int tile) {
+  {
+    RenderLock lock(*this);
+    comicZoomTile = tile;
+    comicZoomPage = currentPage;
+  }
+  requestUpdate();
+}
+#endif
 
 bool XtcReaderActivity::handleTwoFingerSwipeAction(const CrossPointSettings::TWO_FINGER_SWIPE_ACTION action) {
   if (action == CrossPointSettings::TWO_FINGER_SWIPE_SELECT_CHAPTER) {
@@ -1145,6 +1250,12 @@ void XtcReaderActivity::onReaderMenuConfirm(const int action) {
       break;
     case XtcReaderMenuActivity::MenuAction::GO_TO_PERCENT:
       openPercentSelection();
+      break;
+    case XtcReaderMenuActivity::MenuAction::COMIC_ZOOM:
+#if defined(CROSSINK_COMIC)
+      resumeReadingStatsTimer("reader_menu_return");
+      setComicZoom(comicZoomTile >= 0 ? -1 : 0);
+#endif
       break;
     case XtcReaderMenuActivity::MenuAction::READING_STATS:
       openReadingStats();
@@ -1726,10 +1837,19 @@ void XtcReaderActivity::renderComicPage(const uint32_t pageToRender) {
   }
 
   setComicImageSource(xtc.get());  // the sleep screen's page drawing may have cleared it
+  if (comicZoomTile >= 0 && comicZoomPage != pageToRender) comicZoomTile = -1;  // moved by a jump, not a tile step
+  const int zoomTile = comicZoomTile;
   const unsigned long started = millis();
+  ComicView view;
+  bool viewOk = comicView(*xtc, renderer, pageToRender, zoomTile, view);
+  // A zoomed page is larger than the screen: decode the whole of it into its cache first (once for its four tiles),
+  // then every pass draws the tile from the cache.
+  if (viewOk && zoomTile >= 0 && !decodeComicView(renderer, view, pageToRender, "zoom")) {
+    comicZoomTile = -1;
+    viewOk = comicView(*xtc, renderer, pageToRender, -1, view);
+  }
   renderer.clearScreen();
-  std::string imagePath;
-  if (!drawComicImage(*xtc, renderer, pageToRender, &imagePath)) {
+  if (!viewOk || !drawComicView(renderer, view, pageToRender)) {
     renderer.clearScreen();
     renderer.drawCenteredText(UI_12_FONT_ID, 300, tr(STR_PAGE_LOAD_ERROR), true, EpdFontFamily::BOLD);
     renderer.displayBuffer();
@@ -1750,14 +1870,27 @@ void XtcReaderActivity::renderComicPage(const uint32_t pageToRender) {
     pagesUntilFullRefresh--;
   }
   ReaderUtils::renderAntiAliased(renderer, [&]() {
-    drawComicImage(*xtc, renderer, pageToRender, nullptr);
+    drawComicView(renderer, view, pageToRender);
     renderOverlays(false);
   });
-  LOG_INF("CBZ", "page %u: draw %lu ms, total %lu ms", static_cast<unsigned>(pageToRender), decoded - started,
-          millis() - started);
-  keepComicCache(imagePath);
+  LOG_INF("CBZ", "page %u tile %d: draw %lu ms, total %lu ms", static_cast<unsigned>(pageToRender), zoomTile,
+          decoded - started, millis() - started);
+  keepComicCache(view.imagePath);
   pluginEvents.rendered(xtc->getPageCount() ? static_cast<int>((pageToRender + 1ULL) * 10000 / xtc->getPageCount())
                                             : 0);
+
+  // The page the reader is heading to, decoded while this one is read (the whole page: zoomed reading leaves the
+  // zoom at the next page).
+  const bool backwards = lastComicPage != UINT32_MAX && pageToRender < lastComicPage;
+  lastComicPage = pageToRender;
+  const uint32_t ahead = backwards ? pageToRender - 1 : pageToRender + 1;
+  if ((backwards && pageToRender == 0) || ahead >= xtc->getPageCount()) return;
+  ComicView aheadView;
+  if (comicView(*xtc, renderer, ahead, -1, aheadView) && decodeComicView(renderer, aheadView, ahead, "ahead")) {
+    // Keep the shown page the newest entry, so the one ahead is not the first dropped.
+    keepComicCache(aheadView.imagePath);
+    keepComicCache(view.imagePath);
+  }
 }
 
 void XtcReaderActivity::keepComicCache(const std::string& imagePath) {
@@ -1796,7 +1929,7 @@ bool XtcReaderActivity::drawCurrentPageToBuffer(const std::string& filePath, Gfx
     xtc.setupCacheDir();
     setComicImageSource(&xtc);
     renderer.clearScreen();
-    const bool drawn = drawComicImage(xtc, renderer, savedPage, nullptr);
+    const bool drawn = drawComicImage(xtc, renderer, savedPage);
     setComicImageSource(nullptr);
     return drawn;
   }

@@ -27,6 +27,9 @@ struct RenderConfig {
   // xteink-pokemon: the cache keeps each pixel's 16-level value beside its 2-bit one (one byte a pixel), for the
   // Metalio Plus's 16-level images (ImageBlock::setLevelCache).
   bool cacheLevels = false;
+  // xteink-pokemon: write only the pixel cache (cachePath), the whole image even past the screen, and leave the
+  // framebuffer alone (CBZ pages decoded ahead and zoomed pages; JPEG and PNG only).
+  bool cacheOnly = false;
 };
 
 class ImageToFramebufferDecoder {

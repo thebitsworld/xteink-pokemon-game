@@ -90,6 +90,11 @@ class XtcReaderActivity final : public Activity {
   // in the book's cache for the last few pages shown (comicCachedImages, newest last) and dropped after.
   std::vector<std::string> comicCachedImages;
   bool comicCacheSwept = false;
+  uint32_t lastComicPage = UINT32_MAX;  // the page drawn before, for the direction to decode ahead in
+  // Zoom: -1 = the whole page, else the 2x2 tile shown (comic::zoomTile order) of page comicZoomPage.
+  int comicZoomTile = -1;
+  uint32_t comicZoomPage = 0;
+  void setComicZoom(int tile);
   void renderComicPage(uint32_t pageToRender);
   void keepComicCache(const std::string& imagePath);
 #endif

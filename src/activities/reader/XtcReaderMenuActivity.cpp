@@ -28,11 +28,12 @@ constexpr fui::ActionId kActionRow = 1;
 
 XtcReaderMenuActivity::XtcReaderMenuActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string title,
                                              const bool hasChapters, const bool isBookCompleted,
-                                             const bool globalStatsEnabled, const bool bookStatsEnabled)
+                                             const bool globalStatsEnabled, const bool bookStatsEnabled,
+                                             const bool isComic, const bool comicZoomed)
     : Activity("XtcReaderMenu", renderer, mappedInput),
       title(std::move(title)),
       items(buildMenuItems(hasChapters, isBookCompleted, mappedInput.hasTouchHardware(), globalStatsEnabled,
-                           bookStatsEnabled)),
+                           bookStatsEnabled, isComic, comicZoomed)),
       bookStatsEnabled(bookStatsEnabled),
       ui(renderer) {}
 
@@ -40,9 +41,14 @@ std::vector<XtcReaderMenuActivity::MenuItem> XtcReaderMenuActivity::buildMenuIte
                                                                                    const bool isBookCompleted,
                                                                                    const bool hasTouch,
                                                                                    const bool globalStatsEnabled,
-                                                                                   const bool bookStatsEnabled) {
+                                                                                   const bool bookStatsEnabled,
+                                                                                   const bool isComic,
+                                                                                   const bool comicZoomed) {
   std::vector<MenuItem> menuItems;
   menuItems.reserve(kMaxMenuItems);
+  if (isComic) {
+    menuItems.push_back({MenuAction::COMIC_ZOOM, comicZoomed ? StrId::STR_COMIC_WHOLE_PAGE : StrId::STR_COMIC_ZOOM_IN});
+  }
   if (hasChapters) {
     menuItems.push_back({MenuAction::SELECT_CHAPTER, StrId::STR_SELECT_CHAPTER});
   }

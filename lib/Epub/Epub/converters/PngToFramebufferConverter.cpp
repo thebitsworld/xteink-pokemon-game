@@ -216,7 +216,7 @@ void mappedPngRow(void* user, int dstY, const uint8_t* levels, int width) {
   const int outY = ctx->config->y + dstY;
   DirectPixelWriter pw;
   pw.init(*ctx->renderer, ctx->config->useGrayscale, ctx->config->finalMonochrome);
-  pw.beginRow(outY);
+  if (!ctx->config->cacheOnly) pw.beginRow(outY);
   DirectCacheWriter cw;
   if (ctx->caching) {
     if (!ctx->cache.advanceTo(dstY)) {
@@ -229,7 +229,7 @@ void mappedPngRow(void* user, int dstY, const uint8_t* levels, int width) {
   for (int x = 0; x < width; ++x) {
     const int outX = ctx->config->x + x;
     const uint8_t value = ctx->config->finalMonochrome ? levels[x] * 3 : levels[x];
-    if (outX >= 0 && outX < ctx->screenWidth && outY >= 0 && outY < ctx->screenHeight) {
+    if (!ctx->config->cacheOnly && outX >= 0 && outX < ctx->screenWidth && outY >= 0 && outY < ctx->screenHeight) {
       pw.writePixel(outX, value);
     }
     // Cache all image pixels even when the live framebuffer clips the row.
@@ -294,7 +294,7 @@ int pngDrawCallback(PNGDRAW* pDraw) {
     int outY = ctx->config->y + dstY;
     if (outY < 0 || outY >= ctx->screenHeight) continue;
 
-    pw.beginRow(outY);
+    if (!ctx->config->cacheOnly) pw.beginRow(outY);
 
     // The cache streams to disk one row at a time. Flushing rows below this one
     // (PNGdec delivers scanlines top to bottom) repositions the single-row band.
@@ -323,7 +323,7 @@ int pngDrawCallback(PNGDRAW* pDraw) {
         const uint8_t ditheredGray = ctx->config->finalMonochrome ? quantizeGrayToMono(gray, dstX, dstY, useDithering)
                                      : useDithering               ? applyBayerDither4Level(gray, outX, outY)
                                                                   : quantizeGrayTo4Level(gray);
-        pw.writePixel(outX, ditheredGray, gray);
+        if (!ctx->config->cacheOnly) pw.writePixel(outX, ditheredGray, gray);
         if (caching) cw.writePixel(outX, ditheredGray, gray);
       }
 
@@ -387,6 +387,12 @@ bool PngToFramebufferConverter::decodeToFramebuffer(const std::string& imagePath
   ctx.config = &config;
   ctx.screenWidth = renderer.getScreenWidth();
   ctx.screenHeight = renderer.getScreenHeight();
+  if (config.cacheOnly) {
+    // xteink-pokemon: no screen clipping; the cache gets the whole image and nothing is drawn.
+    if (config.cachePath.empty()) return false;
+    ctx.screenWidth = 1 << 20;
+    ctx.screenHeight = 1 << 20;
+  }
 
   int rc = config.sourceData ? png->openRAM(const_cast<uint8_t*>(config.sourceData),
                                             static_cast<int>(config.sourceSize), pngDrawCallback)

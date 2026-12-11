@@ -208,6 +208,7 @@ int jpegDrawCallback(JPEGDRAW* pDraw) {
     return useDithering ? applyBayerDither4Level(gray, outX, outY) : gray / 85;
   };
   bool caching = ctx->caching;
+  const bool draw = !ctx->config->cacheOnly;  // xteink-pokemon: cache-only decode
   const int32_t fineScaleFPX = ctx->fineScaleFPX;
   const int32_t invScaleFPX = ctx->invScaleFPX;
   const int32_t fineScaleFPY = ctx->fineScaleFPY;
@@ -265,14 +266,14 @@ int jpegDrawCallback(JPEGDRAW* pDraw) {
   if (fineScaleFPX == FP_ONE && fineScaleFPY == FP_ONE) {
     for (int dstY = dstYStart; dstY < dstYEnd; dstY++) {
       const int outY = cfgY + dstY;
-      pw.beginRow(outY);
+      if (draw) pw.beginRow(outY);
       if (caching) cw.beginRow(outY, cacheOriginY);
       const uint8_t* row = &pixels[(dstY - blockY) * stride];
       for (int dstX = dstXStart; dstX < dstXEnd; dstX++) {
         const int outX = cfgX + dstX;
         uint8_t gray = row[dstX - blockX];
         const uint8_t dithered = quantize(gray, outX, outY);
-        pw.writePixel(outX, dithered, gray);
+        if (draw) pw.writePixel(outX, dithered, gray);
         if (caching) cw.writePixel(outX, dithered, gray);
       }
     }
@@ -293,7 +294,7 @@ int jpegDrawCallback(JPEGDRAW* pDraw) {
 
     for (int dstY = dstYStart; dstY < dstYEnd; dstY++) {
       const int outY = cfgY + dstY;
-      pw.beginRow(outY);
+      if (draw) pw.beginRow(outY);
       if (caching) cw.beginRow(outY, cacheOriginY);
       const int32_t srcFyFP = dstY * invScaleFPY;
       const int32_t fy = srcFyFP & FP_MASK;
@@ -325,7 +326,7 @@ int jpegDrawCallback(JPEGDRAW* pDraw) {
         uint8_t gray = (uint8_t)((top * fyInv + bot * fy) >> FP_SHIFT);
 
         const uint8_t dithered = quantize(gray, outX, outY);
-        pw.writePixel(outX, dithered, gray);
+        if (draw) pw.writePixel(outX, dithered, gray);
         if (caching) cw.writePixel(outX, dithered, gray);
       }
 
@@ -342,7 +343,7 @@ int jpegDrawCallback(JPEGDRAW* pDraw) {
         uint8_t gray = (uint8_t)((top * fyInv + bot * fy) >> FP_SHIFT);
 
         const uint8_t dithered = quantize(gray, outX, outY);
-        pw.writePixel(outX, dithered, gray);
+        if (draw) pw.writePixel(outX, dithered, gray);
         if (caching) cw.writePixel(outX, dithered, gray);
       }
 
@@ -362,7 +363,7 @@ int jpegDrawCallback(JPEGDRAW* pDraw) {
         uint8_t gray = (uint8_t)((top * fyInv + bot * fy) >> FP_SHIFT);
 
         const uint8_t dithered = quantize(gray, outX, outY);
-        pw.writePixel(outX, dithered, gray);
+        if (draw) pw.writePixel(outX, dithered, gray);
         if (caching) cw.writePixel(outX, dithered, gray);
       }
     }
@@ -372,7 +373,7 @@ int jpegDrawCallback(JPEGDRAW* pDraw) {
   // === Nearest-neighbor (downscale: fineScale < 1.0) ===
   for (int dstY = dstYStart; dstY < dstYEnd; dstY++) {
     const int outY = cfgY + dstY;
-    pw.beginRow(outY);
+    if (draw) pw.beginRow(outY);
     if (caching) cw.beginRow(outY, cacheOriginY);
     const int32_t srcFyFP = dstY * invScaleFPY;
     int ly = (srcFyFP >> FP_SHIFT) - blockY;
@@ -389,7 +390,7 @@ int jpegDrawCallback(JPEGDRAW* pDraw) {
       uint8_t gray = row[lx];
 
       const uint8_t dithered = quantize(gray, outX, outY);
-      pw.writePixel(outX, dithered, gray);
+      if (draw) pw.writePixel(outX, dithered, gray);
       if (caching) cw.writePixel(outX, dithered, gray);
     }
   }
@@ -576,6 +577,12 @@ bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePat
   ctx.config = &config;
   ctx.screenWidth = renderer.getScreenWidth();
   ctx.screenHeight = renderer.getScreenHeight();
+  if (config.cacheOnly) {
+    // xteink-pokemon: no screen clipping; the cache gets the whole image and nothing is drawn.
+    if (config.cachePath.empty()) return false;
+    ctx.screenWidth = 1 << 20;
+    ctx.screenHeight = 1 << 20;
+  }
 
   // Keep exactly one close after every attempted open, including malformed
   // JPEGs where JPEGDEC returns from JPEGInit without closing its file handle.

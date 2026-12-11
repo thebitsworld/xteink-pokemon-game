@@ -40,6 +40,10 @@ class ImageBlock final : public Block {
   bool isEmpty() override { return false; }
 
   bool render(GfxRenderer& renderer, const int x, const int y, const bool foregroundBlack, bool imageGrayscale = true);
+  // xteink-pokemon: decodes the image into its pixel cache without drawing (the whole image, even when it is larger
+  // than the screen), so render() can draw it, or any part of it, from the cache. JPEG and PNG only. True when the
+  // cache is there afterwards.
+  bool decodeToCache(GfxRenderer& renderer, bool imageGrayscale = true);
   bool serialize(Print& file);
   static std::unique_ptr<ImageBlock> deserialize(FsFile& file);
 

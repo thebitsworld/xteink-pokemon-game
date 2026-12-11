@@ -23,10 +23,12 @@ class XtcReaderMenuActivity final : public Activity {
     SEND_NEARBY_BOOK,
     DISABLE_TOUCHSCREEN,
     GO_TO_PERCENT,
+    COMIC_ZOOM,  // xteink-pokemon: a CBZ page zoomed in / back to the whole page
   };
 
   XtcReaderMenuActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string title, bool hasChapters,
-                        bool isBookCompleted, bool globalStatsEnabled, bool bookStatsEnabled);
+                        bool isBookCompleted, bool globalStatsEnabled, bool bookStatsEnabled, bool isComic = false,
+                        bool comicZoomed = false);
 
   void onEnter() override;
   void onExit() override;
@@ -37,9 +39,9 @@ class XtcReaderMenuActivity final : public Activity {
   bool allowGlobalHomeGesture() const override { return false; }
 
  private:
-  using UiHost = UiAppHost<9, 2>;
+  using UiHost = UiAppHost<11, 2>;
   using UiApp = UiHost::App;
-  static constexpr size_t kMaxMenuItems = 9;
+  static constexpr size_t kMaxMenuItems = 11;
 
   struct MenuItem {
     MenuAction action;
@@ -47,7 +49,8 @@ class XtcReaderMenuActivity final : public Activity {
   };
 
   static std::vector<MenuItem> buildMenuItems(bool hasChapters, bool isBookCompleted, bool hasTouch,
-                                              bool globalStatsEnabled, bool bookStatsEnabled);
+                                              bool globalStatsEnabled, bool bookStatsEnabled, bool isComic,
+                                              bool comicZoomed);
   void finishCancelled();
 
   ButtonNavigator buttonNavigator;
