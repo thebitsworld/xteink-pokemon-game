@@ -300,7 +300,9 @@ nạp firmware trên web có sao lưu, cập nhật qua Wi-Fi và thẻ SD. Ph�
 145. [lớn] **CBZ: xem từng khung tranh**. **Đã làm 2026-12-11** (chưa phát hành, chỉ thử trên simulator X4 Pro và trên
     trang quét thật bằng host): `comic::findPanels` (X-Y cut, khe hẹp cần viền khung hai bên, lượt nới khi nét vẽ tràn
     khe), menu "Xem từng khung" (lưu theo truyện), một lần giải mã mỗi trang ở mức phóng chung (tối đa 1,8x), quanh khung
-    tô trắng, giải sẵn trang sau. Còn sai: khung không viền đôi khi bị chia, trang nền tối không tách. Simulator Plus
+    tô trắng, giải sẵn trang sau. Vòng 2 (cùng ngày, thử trên 80 trang quét): khe xám 1 px giữa hai viền khung
+    cũng tách; trang mà phần lớn mảnh không có viền (bìa, tranh minh hoạ, trang chữ) hiện cả trang. Còn sai: bố cục
+    chéo và tranh tràn lề hiện cả trang, vài hàng còn dính nhau, khung không viền đôi khi bị chia, trang nền tối không tách. Simulator Plus
     không có bộ giải JPEG progressive nên không ghi được bộ đệm 16 mức (chỉ ở simulator). Cần thử trên máy. Đề xuất: chuyển thuật toán "smart panels" của
     [Banana Comic Converter](https://github.com/seethroughme/Banana-Comic-Converter) (MIT, ghi nguồn) sang C++: tìm
     khoảng trắng giữa khung, chia theo thứ tự đọc (cả manga phải sang trái) trên ảnh thu nhỏ (ước < 0,3 s / trang); mỗi

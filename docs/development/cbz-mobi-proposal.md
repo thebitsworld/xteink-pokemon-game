@@ -235,3 +235,8 @@ X4 Pro và Plus (không cho X3 vì flash).
   tách. Mức phóng chung mỗi trang tối đa 1,8x: 2x cần dải giải mã cao hơn 24 KB của `PixelCache` ("Cache band too
   small"). Simulator Plus không bật `CROSSINK_PROGRESSIVE_JPEG` nên không ghi được bộ đệm 16 mức cho trang JPEG
   progressive (máy thật thì được).
+- 2026-12-11, PLAN 145 vòng 2, thử trên 80 trang (0-39, 400-419, 1200-1219 của tệp 611 MB, bộ đệm 2 bit của
+  simulator): thêm vết cắt "viền đôi" (hai dòng >= 60% mực cách 2-6 px, dòng nhạt nhất giữa chúng <= nửa) cho khe
+  xám 1 px; `framed()` (một đường >= nửa mực gần ít nhất hai cạnh) và luật "quá nửa số mảnh có viền", nếu không thì
+  hiện cả trang (bìa, tranh minh hoạ, trang chữ không còn bị cắt). Còn: bố cục chéo, tranh tràn lề (cả trang), vài
+  hàng dính nhau.
