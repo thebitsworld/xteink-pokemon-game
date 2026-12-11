@@ -138,4 +138,14 @@ X4 Pro và Plus (không cho X3 vì flash).
   không nén. Thử với hai sách Gutenberg (không đưa vào git): Alice (KF7, 241 KB) 19 chương, 16 mục lục; Pride and
   Prejudice (KF8, 26 MB) 77 phần, 165 ảnh, 63 mục lục; mọi tệp XML hợp lệ, 0 liên kết gãy; cả hai mở được trên
   simulator X4 Pro (Thư viện có ảnh bìa, chữ và CSS đúng).
-- Tiếp: bước 2 = `lib/Mobi` bằng C++ (đọc theo luồng, EPUB không nén), host test so với bản mẫu.
+- 2026-12-11, bước 2 (`lib/Mobi`, C++): cùng cách làm với bản mẫu, đọc tệp qua `mobi::Source` và ghi EPUB qua
+  `mobi::Sink` (ZIP không nén, CRC32 riêng, ảnh chép từng khối). Chữ giải nén nằm trong RAM (PSRAM trên máy), giới
+  hạn 12 MB. Khác bản mẫu: sách cp1252 đặt neo trên byte gốc rồi mới đổi sang UTF-8 (bản mẫu lệch vị trí khi có chữ
+  ngoài ASCII), thực thể HTML (`&nbsp;`, `&mdash;`...) thành ký tự vì expat không nhận thực thể lạ, chữ trong
+  `<style>` / `<script>` / `<title>` không lọt vào trang, KF7 làm sạch hai lượt thay vì giữ mọi trang trong RAM, KF8
+  tìm mọi đích liên kết trước rồi ghi từng phần. Sách có DRM trả `Result::Drm`, không ghi gì. Host test
+  `test/mobi` (14 test): PalmDOC, dữ liệu thừa cuối khối, decint, cp1252, làm sạch HTML, sách KF7 tự tạo (neo,
+  ảnh, cp1252), DRM; hai sách mẫu nếu có trong `~/mobi-samples` (hoặc `$MOBI_SAMPLES`): cùng số phần / ảnh / mục
+  lục với bản mẫu, mọi XHTML / OPF / NCX qua expat, 0 liên kết gãy (bỏ qua `<link rel="icon">` Kindle để lại).
+- Tiếp: bước 3 = gắn vào máy (Thư viện liệt kê, mở lần đầu chuyển vào bộ đệm, chỉ X4 Pro / Plus), bước 4 = đo lần
+  mở đầu trên máy.
