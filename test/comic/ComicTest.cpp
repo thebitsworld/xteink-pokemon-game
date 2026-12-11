@@ -1,0 +1,116 @@
+#include <gtest/gtest.h>
+
+#include <string>
+#include <vector>
+
+#include "Comic.h"
+
+namespace {
+
+TEST(ComicPages, KeepsDrawableImagesOnly) {
+  EXPECT_TRUE(comic::isPageName("001.jpg"));
+  EXPECT_TRUE(comic::isPageName("ch1/002.JPEG"));
+  EXPECT_TRUE(comic::isPageName("a/b/c.Png"));
+  EXPECT_TRUE(comic::isPageName("x.gif"));
+  EXPECT_FALSE(comic::isPageName("ch1/"));
+  EXPECT_FALSE(comic::isPageName("__MACOSX/._001.jpg"));
+  EXPECT_FALSE(comic::isPageName("vol/__MACOSX/001.jpg"));
+  EXPECT_FALSE(comic::isPageName("ch1/.hidden.jpg"));
+  EXPECT_FALSE(comic::isPageName("ComicInfo.xml"));
+  EXPECT_FALSE(comic::isPageName("001.webp"));
+  EXPECT_FALSE(comic::isPageName("notes.txt"));
+}
+
+TEST(ComicPages, NaturalOrder) {
+  EXPECT_TRUE(comic::naturalLess("p2.jpg", "p10.jpg"));
+  EXPECT_FALSE(comic::naturalLess("p10.jpg", "p2.jpg"));
+  EXPECT_TRUE(comic::naturalLess("Page 9", "page 10"));
+  EXPECT_TRUE(comic::naturalLess("01.jpg", "1.jpg"));
+  EXPECT_FALSE(comic::naturalLess("1.jpg", "01.jpg"));
+  EXPECT_TRUE(comic::naturalLess("ch2/010.jpg", "ch10/001.jpg"));
+  EXPECT_TRUE(comic::naturalLess("a.jpg", "a1.jpg"));
+  EXPECT_FALSE(comic::naturalLess("x.jpg", "x.jpg"));
+  // Equal but for case: still a strict order.
+  EXPECT_NE(comic::naturalLess("A.jpg", "a.jpg"), comic::naturalLess("a.jpg", "A.jpg"));
+  // Digits sort before letters (a KCC cover "000_x" before "kcc-0000").
+  EXPECT_TRUE(comic::naturalLess("v/0001/000_Erza.jpg", "v/0001/kcc-0000-kcc_Erza.jpg"));
+}
+
+TEST(ComicPages, ListSortsAndFindsComicInfo) {
+  comic::PageList list;
+  for (const char* name : {"ComicInfo.xml", "vol/", "vol/0010/kcc-0011.jpg", "vol/0002/kcc-0003.jpg", "vol/0002/",
+                           "vol/0002/kcc-0002.jpg", "__MACOSX/vol/._a.jpg", "vol/cover.webp", "vol/0010/a.txt",
+                           "vol/ComicInfo.xml"}) {
+    list.offer(name);
+  }
+  list.finish();
+  ASSERT_EQ(list.size(), 3u);
+  EXPECT_EQ(list.at(0), "vol/0002/kcc-0002.jpg");
+  EXPECT_EQ(list.at(1), "vol/0002/kcc-0003.jpg");
+  EXPECT_EQ(list.at(2), "vol/0010/kcc-0011.jpg");
+  EXPECT_EQ(list.infoEntry(), "ComicInfo.xml");
+  EXPECT_EQ(list.unsupportedImages(), 1u);
+}
+
+TEST(ComicInfo, ReadsTheUsualTags) {
+  const auto info = comic::parseComicInfo(
+      "<?xml version=\"1.0\" encoding=\"utf-8\"?><ComicInfo xmlns:xsd=\"x\"><Series>7 Vi\xC3\xAAn Ng\xE1\xBB\x8D"
+      "c R\xE1\xBB\x93ng</Series><Number>3</Number><Writer> Toriyama Akira </Writer>"
+      "<Manga>YesAndRightToLeft</Manga></ComicInfo>");
+  EXPECT_EQ(info.series, "7 Vi\xC3\xAAn Ng\xE1\xBB\x8D" "c R\xE1\xBB\x93ng");
+  EXPECT_EQ(info.writer, "Toriyama Akira");
+  EXPECT_TRUE(info.manga);
+  EXPECT_EQ(info.displayTitle(), "7 Vi\xC3\xAAn Ng\xE1\xBB\x8D" "c R\xE1\xBB\x93ng #3");
+}
+
+TEST(ComicInfo, EntitiesTitleAndNoManga) {
+  const auto info = comic::parseComicInfo(
+      "<ComicInfo><Title>Tom &amp; Jerry &#8212; &#x4E00;</Title><Manga>Yes</Manga></ComicInfo>");
+  EXPECT_EQ(info.title, "Tom & Jerry \xE2\x80\x94 \xE4\xB8\x80");
+  EXPECT_FALSE(info.manga);  // "Yes" is a manga read left to right
+  EXPECT_EQ(info.displayTitle(), info.title);
+  EXPECT_EQ(comic::parseComicInfo("not xml").displayTitle(), "");
+}
+
+TEST(ComicGeometry, FitKeepsAspectAndCentres) {
+  // 1209x1612 page on a 480x800 screen: width-bound.
+  const auto r = comic::fitRect(1209, 1612, 480, 800);
+  EXPECT_EQ(r.width, 480);
+  EXPECT_EQ(r.height, 640);
+  EXPECT_EQ(r.x, 0);
+  EXPECT_EQ(r.y, 80);
+  // A double page on a landscape 800x480 screen: width-bound too.
+  const auto d = comic::fitRect(2418, 1612, 800, 480);
+  EXPECT_EQ(d.width, 720);
+  EXPECT_EQ(d.height, 480);
+  EXPECT_EQ(d.x, 40);
+  // A tiny image is not blown up past maxScale.
+  const auto t = comic::fitRect(100, 100, 800, 800, 2.0f);
+  EXPECT_EQ(t.width, 200);
+  EXPECT_EQ(t.x, 300);
+  EXPECT_EQ(comic::fitRect(0, 10, 10, 10).width, 0);
+}
+
+TEST(ComicGeometry, DoublePage) {
+  EXPECT_TRUE(comic::isDoublePage(2418, 1612));
+  EXPECT_FALSE(comic::isDoublePage(1209, 1612));
+  EXPECT_FALSE(comic::isDoublePage(1000, 1000));
+}
+
+TEST(ComicGeometry, ZoomTilesInReadingOrder) {
+  // 55% of 1000 x 1600 each way.
+  const auto t0 = comic::zoomTile(1000, 1600, 0, false);
+  EXPECT_EQ(t0, (comic::Rect{0, 0, 550, 880}));
+  EXPECT_EQ(comic::zoomTile(1000, 1600, 1, false), (comic::Rect{450, 0, 550, 880}));
+  EXPECT_EQ(comic::zoomTile(1000, 1600, 2, false), (comic::Rect{0, 720, 550, 880}));
+  EXPECT_EQ(comic::zoomTile(1000, 1600, 3, false), (comic::Rect{450, 720, 550, 880}));
+  // Manga: right column first.
+  EXPECT_EQ(comic::zoomTile(1000, 1600, 0, true), (comic::Rect{450, 0, 550, 880}));
+  EXPECT_EQ(comic::zoomTile(1000, 1600, 1, true), (comic::Rect{0, 0, 550, 880}));
+  EXPECT_EQ(comic::zoomTile(1000, 1600, 3, true), (comic::Rect{0, 720, 550, 880}));
+  // Neighbours overlap by 10% of the image.
+  EXPECT_EQ(t0.x + t0.width - comic::zoomTile(1000, 1600, 1, false).x, 100);
+  EXPECT_EQ(comic::zoomTile(1000, 1600, 4, false).width, 0);
+}
+
+}  // namespace
