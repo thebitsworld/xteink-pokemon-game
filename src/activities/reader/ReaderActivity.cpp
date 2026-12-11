@@ -17,6 +17,9 @@
 #include "activities/util/BmpViewerActivity.h"
 #include "activities/util/FullScreenMessageActivity.h"
 #include "components/UITheme.h"
+#if defined(CROSSINK_MOBI)
+#include "util/KindleBooks.h"
+#endif
 #if defined(CROSSINK_ENABLE_VANQUYEN)
 #include "FeatureToggles.h"
 #include "vanquyen/VanQuyenService.h"
@@ -193,6 +196,32 @@ void ReaderActivity::onEnter() {
     goToLibrary();  // Start from root when entering via Browse
     return;
   }
+
+#if defined(CROSSINK_MOBI)
+  // A MOBI / AZW3 book becomes <name>.epub beside it on its first open; the Kindle files move to /.converted.
+  if (FsHelpers::isKindleBook(initialBookPath)) {
+    renderer.clearScreen();
+    GUI.drawPopup(renderer, tr(STR_PREPARING_BOOK));
+    std::string epubPath;
+    uint32_t elapsedMs = 0;
+    const auto status = kindlebooks::prepare(initialBookPath, epubPath, &elapsedMs);
+    LOG_INF("READER", "MOBI prepared in %lu ms", static_cast<unsigned long>(elapsedMs));
+    if (status != kindlebooks::Status::Ok) {
+      if (status == kindlebooks::Status::OutOfMemory) {
+        queueEpubOpenAlert(Epub::OpenFailure::OutOfMemory);
+      } else {
+        snprintf(APP_STATE.pendingAlertTitle, sizeof(APP_STATE.pendingAlertTitle), "%s", tr(STR_MOBI_OPEN_TITLE));
+        snprintf(APP_STATE.pendingAlertBody, sizeof(APP_STATE.pendingAlertBody), "%s",
+                 status == kindlebooks::Status::Drm ? tr(STR_MOBI_DRM_BODY) : tr(STR_MOBI_OPEN_FAILED_BODY));
+        APP_STATE.pendingAlertGoHomeOnBack.store(false, std::memory_order_relaxed);
+        APP_STATE.hasPendingAlert.store(true, std::memory_order_release);
+      }
+      onGoBack();
+      return;
+    }
+    initialBookPath = epubPath;
+  }
+#endif
 
   // Quick Resume already shows the book page. A loading notice would blank it.
   if (!keepWakeFrame) openingFeedback.start();

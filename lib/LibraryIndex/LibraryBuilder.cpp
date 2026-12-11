@@ -24,6 +24,9 @@
 #include <optional>
 
 #include "../../src/util/BookCacheUtils.h"
+#if defined(CROSSINK_MOBI)
+#include <MobiFile.h>
+#endif
 #include "LibraryFileTypes.h"
 #include "LibraryIndexFile.h"
 #include "LibraryMetadataCache.h"
@@ -600,7 +603,8 @@ bool findPrior(WalkState& st, const uint64_t pathHash, uint32_t& position, uint1
   const bool priorFound = findPrior(st, entry.pathHash, priorPosition, priorOrdinal);
   if (st.failed) return false;
 
-  const bool extractionExpected = st.readMetadata && FsHelpers::hasEpubExtension(name);
+  const bool kindleBook = FsHelpers::isKindleBook(name);
+  const bool extractionExpected = st.readMetadata && (FsHelpers::hasEpubExtension(name) || kindleBook);
   const uint8_t expectedStatus = extractionExpected ? CLIX_METADATA_EXTRACTED : CLIX_METADATA_NOT_ATTEMPTED;
   bool reuseMetadata = false;
   ClixRecord priorRecord{};
@@ -676,6 +680,23 @@ bool findPrior(WalkState& st, const uint64_t pathHash, uint32_t& position, uint1
     genre = std::move(cached.genre);
     authorFromBook = !author.empty();
   }
+#if defined(CROSSINK_MOBI)
+  // A Kindle book has no reader cache yet (opening it converts it into an EPUB): its own header names it.
+  if (!reuseMetadata && extractionExpected && !cacheHit && kindleBook) {
+    st.stats->parsed++;
+    std::string bookTitle;
+    if (mobifile::readInfo(fullPath, bookTitle, author)) {
+      entry.record.metadataStatus = CLIX_METADATA_EXTRACTED;
+      if (!bookTitle.empty()) {
+        title = std::move(bookTitle);
+        titleFromBook = true;
+      }
+      authorFromBook = !author.empty();
+    } else {
+      entry.record.metadataStatus = CLIX_METADATA_FAILED;
+    }
+  } else
+#endif
   if (!reuseMetadata && extractionExpected && !cacheHit) {
     st.stats->parsed++;
     Epub epub(fullPath, CACHE_DIR);
@@ -862,6 +883,8 @@ void walk(WalkState& st, const std::string& path, const int depth) {
       continue;
     }
     if (!isBookName(name) || isLibraryResourceFile(joinLibraryPath(path, name))) continue;
+    // xteink-pokemon: a Kindle book beside its EPUB is already converted (or the EPUB came with it): list the EPUB.
+    if (FsHelpers::isKindleBook(name) && Storage.exists(joinLibraryPath(path, stemOf(name) + ".epub").c_str())) continue;
 
     // A zero-length book is a dangling directory entry: the name enumerates but
     // the contents do not exist. Counted rather than silently dropped.

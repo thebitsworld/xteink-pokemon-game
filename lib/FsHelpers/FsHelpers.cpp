@@ -236,6 +236,20 @@ bool hasGifExtension(std::string_view fileName) { return checkFileExtension(file
 
 bool hasEpubExtension(std::string_view fileName) { return checkFileExtension(fileName, ".epub"); }
 
+bool hasMobiExtension(std::string_view fileName) {
+  return checkFileExtension(fileName, ".mobi") || checkFileExtension(fileName, ".azw3") ||
+         checkFileExtension(fileName, ".azw") || checkFileExtension(fileName, ".prc");
+}
+
+bool isKindleBook(std::string_view fileName) {
+#if defined(CROSSINK_MOBI)
+  return hasMobiExtension(fileName);
+#else
+  (void)fileName;
+  return false;
+#endif
+}
+
 bool hasXtcExtension(std::string_view fileName) {
   return checkFileExtension(fileName, ".xtc") || checkFileExtension(fileName, ".xtch");
 }
