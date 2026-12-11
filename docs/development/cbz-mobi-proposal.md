@@ -221,3 +221,17 @@ X4 Pro và Plus (không cho X3 vì flash).
   truyện với tên và tác giả từ ComicInfo; khởi động lại mở lại đúng trang.
 - Chưa làm: tên ComicInfo trong Thư viện (Thư viện không đọc siêu dữ liệu XTC, hiện tên tệp), trang WebP, vuốt để dịch
   khi phóng, X3.
+- 2026-12-11, PLAN 144 (chỉ thử trên simulator): bộ đệm cả trang (`p<n>_<kind>.pxc`, không còn cỡ trong tên: kích thước
+  kiểm tra theo đầu tệp) nằm lâu dài trong `pages_c<k>/<n / 100>/` của cache truyện; bộ đệm phóng `z<n>_<w>x<h>_c<k>` giữ
+  3 cái gần nhất; lúc mở xoá `pg*` (kiểu cũ) và `z*`. Nền: `loop()` thấy rảnh >= 5 s (hoặc đang "Chuẩn bị cả truyện")
+  thì đặt `comicPrepareTick` và gọi `Activity::requestUpdate()`; `render()` giải một trang (`prepareNextComicPage`, trang
+  chưa có sau trang đang xem, rồi từ đầu) và chỉ vẽ lại khi có yêu cầu vẽ khác (`comicScreenShowsPage` bị xoá bởi
+  `requestUpdate` của lớp, hoặc `ActivityManager::restoredActivityAwaitingRender()`). Giải mã phải chạy trên luồng vẽ
+  (stack 24 KB; vòng chính 10 KB). `preventAutoSleep()` khi cắm sạc hoặc đang chạy hết, tới khi xong. Bản đồ trang đã
+  chuẩn bị đọc từ tên tệp trong các thư mục nhóm (lần đầu cần).
+- 2026-12-11, PLAN 145: `comic::findPanels` trên bộ đệm cả trang (`ImageBlock::readCachedValues`, giá trị 2 bit). Đã
+  thử trên 9 trang quét của tệp 611 MB (ảnh dựng lại bằng Python ở 480 px, 4 mức): tách đúng phần lớn khung; khung
+  không viền có khoảng trắng bên trong đôi khi bị chia (giảm bằng bề rộng tối thiểu 1/6 trang), trang nền tối không
+  tách. Mức phóng chung mỗi trang tối đa 1,8x: 2x cần dải giải mã cao hơn 24 KB của `PixelCache` ("Cache band too
+  small"). Simulator Plus không bật `CROSSINK_PROGRESSIVE_JPEG` nên không ghi được bộ đệm 16 mức cho trang JPEG
+  progressive (máy thật thì được).

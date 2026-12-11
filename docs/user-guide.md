@@ -705,15 +705,27 @@ Each page is fitted to the screen in grey; the page after the one you are readin
 turns take one to three seconds. If the comic carries a `ComicInfo.xml`, its series, number and writer name it, and
 pages kept in folders become chapters (**Select Chapter** in the reader menu).
 
-The reader menu (**Confirm**, or swipe up) has three rows for comics:
+The reader menu (**Confirm**, or swipe up) has these rows for comics:
 
 - **Zoom in**: the page shows in four overlapping parts (top left, top right, bottom left, bottom right). The page
   keys or taps step through them; after the last part the next page shows whole. **Back** returns to the whole page.
   On a touch screen, holding a tap on the page zooms in and out too. The first part takes a few seconds; the others
   are quick.
+- **Panel by panel**: page turns step through the panels of a page, each enlarged in the middle of a white screen,
+  in reading order. After the last panel the next page opens on its first; going back from the first panel opens the
+  page before on its last. A page whose panels cannot be told apart (art running to the edges, no white gutters) and
+  a double page show whole. Zoom in still works on top of it.
 - **Contrast**: Normal, Bold or Bolder darkens thin lines that look faint on e-ink.
 - **Right to left (manga)**: swaps the tap and swipe directions and runs the zoomed parts right to left. It is on by
   itself when `ComicInfo.xml` says the comic reads right to left.
+- **Prepare all pages**: shows how many pages are ready (for example 120/2176) and prepares the rest now; choose it
+  again to stop.
+
+Each page is decoded only once: after that it stays ready on the card, and turning to it, back or forward, takes
+little more than the screen's own refresh. The reader prepares pages by itself whenever it is left alone for a few
+seconds, and on a charger it stays awake until every page is ready. A long comic takes a while (about three and a
+half seconds a page) and room on the card: about 96 KB a page on the X4 Pro, 830 KB on the Metalio Plus.
+**Delete Book Cache** in the reader menu frees it.
 
 Contrast and reading direction are remembered for each comic. A double page (wider than tall) is drawn sideways:
 turn the reader to landscape to read it. WebP pages are not supported (convert them to JPEG on a computer).

@@ -22,6 +22,16 @@
   Bolder for faint line art; and **Right to left (manga)**, on by itself when `ComicInfo.xml` says so. Both are kept
   per comic. A double page (wider than tall) is drawn in landscape: turn the reader to read it. Progress, reading
   time, the Pokémon and Vạn Quyển credit and the sleep screen work as for books. JPEG and PNG pages; WebP is not read.
+- **Comic pages are decoded once and kept on the card (X4 Pro, Metalio Plus).** A page shown, decoded ahead or
+  prepared stays ready in the comic's cache folder, so turning back, jumping to a chapter or opening the comic again
+  needs no decoding. When the reader is left alone for five seconds it prepares the next page not yet ready; left on a
+  charger it stays awake until the whole comic is prepared. **Prepare all pages** in the reader menu shows how many are
+  ready and prepares the rest at once (and keeps the reader awake on battery too); choose it again to stop. A prepared
+  page takes about 96 KB on the X4 Pro and 830 KB on the Plus; **Delete Book Cache** frees it.
+- **Panel by panel for comics (X4 Pro, Metalio Plus).** A reader menu row: page turns step through the page's panels,
+  each enlarged (up to 1.8 times) in the middle of a white screen, in reading order (right to left for manga); after
+  the last panel the next page opens on its first. Panels are found from the white gutters between them, as comic
+  converters do; a page without clear panels, and a double page, shows whole.
 
 ### Fixed
 

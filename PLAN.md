@@ -281,7 +281,13 @@ nạp firmware trên web có sao lưu, cập nhật qua Wi-Fi và thẻ SD. Ph�
     giải 4,6 / 5,9 s), Phóng to 2x2 (menu hoặc chạm giữ; ô đầu 5,6 / 9 s, các ô sau 1,7 / 3,6 s), Tương phản 3 mức,
     Đọc phải sang trái (lưu theo truyện), trang đôi vẽ xoay ngang. Chạm đúp như đề xuất không làm: mỗi lần chạm đã lật
     trang, nên dùng chạm giữ. Chưa có: tên ComicInfo trong Thư viện (đang là tên tệp), trang WebP.
-144. [vừa] **CBZ: lật trang nhanh như XTC** (đề xuất 2026-12-11, chủ máy bảo ghi lại, chưa duyệt làm). Vì sao chậm hơn XTC:
+144. [vừa] **CBZ: lật trang nhanh như XTC**. **Đã làm 2026-12-11** (chủ máy: "làm phần 2-3"; chưa phát hành, chỉ thử
+    trên simulator): bộ đệm cả trang giữ lâu dài trong `pages_c<tương phản>/<trang / 100>/` (không xoá sau 4 trang),
+    rảnh 5 s thì luồng vẽ giải thêm một trang, cắm sạc thì không tự ngủ tới khi xong, menu "Chuẩn bị cả truyện" (số
+    trang đã xong, bấm để chạy liền / dừng). Chưa làm: nén / gói 4 bit (Plus vẫn 830 KB một trang), kiểm tra chỗ trống
+    trên thẻ (3 lần lỗi liền thì dừng). Cần đo trên máy: lật trang đã chuẩn bị, thời gian chuẩn bị, pin khi chạy nền.
+    Đính chính: bộ đệm trang vốn đã ở cỡ màn hình và giữ trong PSRAM từ v2.8.2; ~1,3 s của mỗi lần lật là màn hình tự
+    làm mới mức xám (XTCH cũng chịu), nên cái chậm thật là trang chưa giải. Đề xuất ban đầu: Vì sao chậm hơn XTC:
     XTC / XTCH là trang màn hình dựng sẵn (1 bit / 2 bit, không có bản 16 mức), máy chỉ đọc 100-200 KB; bộ đệm CBZ hiện
     là 1 byte / điểm ở cỡ ảnh gốc (~1,9 MB một trang 1209x1612), phải đọc lại rồi co, nên trang đã giải sẵn vẫn 1,5 s
     X4 Pro / 2,9 s Plus. CBZ đúng cỡ màn hình vẫn phải giải JPEG (ước 0,5-1 s). Cách làm:
@@ -291,7 +297,11 @@ nạp firmware trên web có sao lưu, cập nhật qua Wi-Fi và thẻ SD. Ph�
        trước khi đang đọc, chuyển tiếp khi rảnh / đang sạc; trang chưa chuyển mở như hiện nay. ~3,5 s một trang: 17 trang
        ~1 phút, tệp 611 MB (2.176 trang) ~2 giờ. Thẻ: ~416 KB / trang Plus (~900 MB cho tệp 611 MB khi chưa nén), ~96 KB
        / trang X4 Pro; thử nén (nền trắng); có mục xoá bản đã chuyển. Phóng to vẫn lấy ảnh gốc.
-145. [lớn] **CBZ: xem từng khung tranh** (đề xuất 2026-12-11, sau 144): chuyển thuật toán "smart panels" của
+145. [lớn] **CBZ: xem từng khung tranh**. **Đã làm 2026-12-11** (chưa phát hành, chỉ thử trên simulator X4 Pro và trên
+    trang quét thật bằng host): `comic::findPanels` (X-Y cut, khe hẹp cần viền khung hai bên, lượt nới khi nét vẽ tràn
+    khe), menu "Xem từng khung" (lưu theo truyện), một lần giải mã mỗi trang ở mức phóng chung (tối đa 1,8x), quanh khung
+    tô trắng, giải sẵn trang sau. Còn sai: khung không viền đôi khi bị chia, trang nền tối không tách. Simulator Plus
+    không có bộ giải JPEG progressive nên không ghi được bộ đệm 16 mức (chỉ ở simulator). Cần thử trên máy. Đề xuất: chuyển thuật toán "smart panels" của
     [Banana Comic Converter](https://github.com/seethroughme/Banana-Comic-Converter) (MIT, ghi nguồn) sang C++: tìm
     khoảng trắng giữa khung, chia theo thứ tự đọc (cả manga phải sang trái) trên ảnh thu nhỏ (ước < 0,3 s / trang); mỗi
     khung phóng vừa màn hình, dựng sẵn vào tệp trang của 144.
