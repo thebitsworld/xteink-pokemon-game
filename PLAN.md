@@ -375,6 +375,10 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
   trước sửa (nhanh hơn 0,76 s) - không chọn. Sau đó: chữ giao diện X4 Pro giải nén 200 nhóm glyph mỗi khung
   (959 ms, bộ đệm một nhóm) -> giữ 24 nhóm khi có PSRAM (8 lần, 45 ms); lượt MSB 16 mức Plus 708 -> 583 ms.
   Kết quả: X4 Pro 2,37 s, Plus 3,0 s. Còn lại ở Plus: lượt đầu đọc + giải mã ảnh ~0,9 s (đọc thẻ từng hàng ~315 ms).
+  Dùng PSRAM (chủ dự án duyệt 2026-12-11): giữ ảnh đã giải mã suốt phiên (6 ảnh / 3 MB): quay lại Động phủ Plus
+  3,04 -> 2,39 s, X4 Pro 2,40 -> 2,18 s. Dựng sẵn trang sau KHÔNG làm: đo lật trang X4 Pro ~0,98 s (phông 15 ms, vẽ
+  ~42 ms, hiển thị ~895 ms), Plus ~1,14 s (vẽ ~58 ms, hiển thị ~1050 ms) - dựng sẵn chỉ bớt ~5%. PSRAM còn trống:
+  X4 Pro ~7,6 / 8 MB, Plus ~13,5 MB.
 - **2026-12-10 (v2.8.1)**: Vạn Quyển nhanh hơn (nhớ kết quả dò ảnh, giữ tệp ảnh mở; X3
   quét thư mục 13 lần mỗi khung hình trước đây). Thanh vuốt xuống kiểu điện thoại cho X4 Pro và Plus (chủ dự án duyệt
   2026-12-10: ô lớn bốn ô một hàng, thêm Tự xoay, Xoay màn, Đèn nền; thanh bar dày; Cài đặt > Điều khiển > Ô trên

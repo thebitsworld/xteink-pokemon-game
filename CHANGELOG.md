@@ -11,6 +11,8 @@
 - **Menus and other screen text draw faster on the X4 Pro.** Its built-in fonts are compressed in groups of glyphs, and
   screen text (unlike a book page) was decompressed one group at a time: a Vietnamese line hops between groups, so one
   Vạn Quyển frame decompressed 200 groups (almost 1 s). Readers with PSRAM now keep the last 24 groups.
+- **Pictures shown again come back faster (X4 Pro, Metalio Plus).** The last six grey pictures stay decoded in PSRAM
+  (up to 3 MB): going back to Vạn Quyển's cave takes 2.4 s on the Plus instead of 3.0 s, 2.2 s on the X4 Pro.
 
 ## [2.8.1] - 2026-12-10
 
