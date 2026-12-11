@@ -305,7 +305,9 @@ nạp firmware trên web có sao lưu, cập nhật qua Wi-Fi và thẻ SD. Ph�
     chéo và tranh tràn lề hiện cả trang, vài hàng còn dính nhau. Vòng 3: phần lớn không có khe thẳng thì tách theo "đảo
     mực" (ý từ ccSplit của Banana, MIT) khi mỗi đảo có viền ít nhất 3 cạnh: 4 trang khe xiên tách tốt hơn (40, 62, 63, 77),
     không trang nào kém đi; tranh nối liền nhau ở 480 px (trang 13) vẫn cả trang. Đã so với bản web trên 80 trang: web
-    tốt hơn ở khe xiên, kém hơn ở bìa/trang chữ (cắt vụn) và trang nhiều khung nhỏ (gộp hàng). Ngoài ra khung không viền đôi khi bị chia, trang nền tối không tách. Simulator Plus
+    tốt hơn ở khe xiên, kém hơn ở bìa/trang chữ (cắt vụn) và trang nhiều khung nhỏ (gộp hàng). Vòng 4: tách trên ảnh xám
+    trước khi rải chấm (dither), lưu `k<n>.pnl` cạnh trang: khoảng 50/80 trang tốt hơn (trang 13, 19, 21, 32, 60, 62, 63...);
+    ảnh gốc to hơn không thêm gì. Truyện đã chuẩn bị trước đó giải mã lại mỗi trang một lần khi xem từng khung. Ngoài ra khung không viền đôi khi bị chia, trang nền tối không tách. Simulator Plus
     không có bộ giải JPEG progressive nên không ghi được bộ đệm 16 mức (chỉ ở simulator). Cần thử trên máy. Đề xuất: chuyển thuật toán "smart panels" của
     [Banana Comic Converter](https://github.com/seethroughme/Banana-Comic-Converter) (MIT, ghi nguồn) sang C++: tìm
     khoảng trắng giữa khung, chia theo thứ tự đọc (cả manga phải sang trái) trên ảnh thu nhỏ (ước < 0,3 s / trang); mỗi

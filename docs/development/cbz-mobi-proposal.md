@@ -246,3 +246,10 @@ X4 Pro và Plus (không cho X3 vì flash).
   mực, chỉ cho phần >= 30% trang không có khe thẳng; mỗi đảo phải có mực gần mép hộp trên >= 80% chiều dài ở ít nhất
   3 cạnh, nếu không thì giữ nguyên), `separateOverlaps` và thứ tự đọc `order` như bản web. Trang 40, 62, 63, 77 tốt
   hơn; trang 13 không đổi (các khung nối liền nhau ở 480 px).
+- 2026-12-12, PLAN 145 vòng 4: thử cùng bộ tách trên ảnh gốc thu nhỏ không dither (480, 720, 960, 1209 px rộng,
+  4 mức theo ngưỡng 64/128/200): ngay ở 480 px đã tốt hơn bộ đệm dither ở khoảng 50/80 trang; lớn hơn không thêm gì
+  và chậm hơn (2 -> 13 ms/trang trên PC). Thủ phạm là dither (lấp khe mảnh, làm đứt viền), không phải độ phân giải.
+  Trong máy: `RenderConfig::grayMap` (DirectCacheWriter ghi xám trước dither), `ImageBlock::decodeToCache(..., grayMap)`
+  giải mã lại kể cả khi có bộ đệm; `findComicPanels` cấp bản xám cỡ trang (X4 Pro 384 KB, Plus ~830 KB, PSRAM), tìm
+  khung, ghi `pages_c<k>/<bucket>/k<n>.pnl` ("CPN1", cỡ trang, rtl, số khung, các khung 16 bit). Chuẩn bị nền và
+  giải trước trang sau cũng tạo tệp này (một lần giải mã).
