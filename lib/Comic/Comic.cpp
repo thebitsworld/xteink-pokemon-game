@@ -226,6 +226,42 @@ struct PanelFinder {
     return count;
   }
 
+  // A panel with a frame: near at least two of its edges (within 1/25 of its size: art or a sound effect may stick
+  // out past the frame) there is a line at least half ink.
+  bool framed(const Rect& p) const {
+    int sides = 0;
+    const auto strongRow = [&](int y) {
+      int count = 0;
+      for (int x = p.x; x < p.x + p.width; x++) count += ink(x, y) ? 1 : 0;
+      return count * 2 >= p.width;
+    };
+    const auto strongColumn = [&](int x) {
+      int count = 0;
+      for (int y = p.y; y < p.y + p.height; y++) count += ink(x, y) ? 1 : 0;
+      return count * 2 >= p.height;
+    };
+    const int depthY = std::max(4, p.height / 25), depthX = std::max(4, p.width / 25);
+    const auto anyRow = [&](int from, int step) {
+      for (int k = 0; k < depthY; k++) {
+        const int y = from + k * step;
+        if (y >= p.y && y < p.y + p.height && strongRow(y)) return true;
+      }
+      return false;
+    };
+    const auto anyColumn = [&](int from, int step) {
+      for (int k = 0; k < depthX; k++) {
+        const int x = from + k * step;
+        if (x >= p.x && x < p.x + p.width && strongColumn(x)) return true;
+      }
+      return false;
+    };
+    sides += anyRow(p.y, 1) ? 1 : 0;
+    sides += anyRow(p.y + p.height - 1, -1) ? 1 : 0;
+    sides += anyColumn(p.x, 1) ? 1 : 0;
+    sides += anyColumn(p.x + p.width - 1, -1) ? 1 : 0;
+    return sides >= 2;
+  }
+
   // The region shrunk to its ink; width 0 when it holds none.
   Rect trim(Rect r) const {
     const int rowTol = tolerance(r.width), colTol = tolerance(r.height);
@@ -287,8 +323,10 @@ struct PanelFinder {
     const int length = columns ? r.width : r.height;
     const int wideGap = columns ? wideGapX : wideGapY;
     const int minPart = columns ? minPartX : minPartY;
-    std::vector<std::pair<int, int>> bands;  // [start, end) along the cut direction
-    int bandStart = 0;
+    const int across = columns ? r.height : r.width;
+    std::vector<int> profile(length);
+    for (int k = 0; k < length; k++) profile[k] = columns ? columnInk(r.x + k, r) : rowInk(r.y + k, r);
+    std::vector<std::pair<int, int>> cuts;  // gutters [start, end) along the cut direction, in order
     int i = 0;
     while (i < length) {
       if (!lineBlank(r, columns, i, soft)) {
@@ -299,10 +337,37 @@ struct PanelFinder {
       while (gapEnd < length && lineBlank(r, columns, gapEnd, soft)) gapEnd++;
       const bool inside = i > 0 && gapEnd < length;
       if (inside && (gapEnd - i >= wideGap || (frameNear(r, columns, i - 1, -1) && frameNear(r, columns, gapEnd, 1)))) {
-        bands.emplace_back(bandStart, i);
-        bandStart = gapEnd;
+        cuts.emplace_back(i, gapEnd);
       }
       i = gapEnd;
+    }
+    // A gutter too thin to stay white at screen size (blurred and dithered to grey): two panel frames side by side -
+    // lines at least 60% ink, a few pixels apart - with clearly less ink between them.
+    for (int a = 1; a + 2 < length - 1; a++) {
+      if (profile[a] * 10 < across * 6) continue;
+      for (int b = a + 2; b <= a + 6 && b < length - 1; b++) {
+        if (profile[b] * 10 < across * 6) continue;
+        int lightest = a + 1;
+        for (int k = a + 1; k < b; k++) {
+          if (profile[k] < profile[lightest]) lightest = k;
+        }
+        if (profile[lightest] * 2 <= std::min(profile[a], profile[b])) {
+          cuts.emplace_back(lightest, lightest + 1);
+          a = b;
+        }
+        break;
+      }
+    }
+    std::sort(cuts.begin(), cuts.end());
+    std::vector<std::pair<int, int>> bands;  // [start, end) along the cut direction
+    int bandStart = 0;
+    for (const auto& cut : cuts) {
+      if (cut.first <= bandStart) {  // overlaps the gutter before
+        bandStart = std::max(bandStart, cut.second);
+        continue;
+      }
+      bands.emplace_back(bandStart, cut.first);
+      bandStart = cut.second;
     }
     bands.emplace_back(bandStart, length);
     // Slivers: a speck (a page number) is dropped; a stray line of art cut off by a gap in the drawing joins the
@@ -394,6 +459,12 @@ std::vector<Rect> findPanels(const uint8_t* values, const int width, const int h
     panels.push_back(p);
   }
   if (panels.size() < 2 || static_cast<int>(panels.size()) > MAX_PANELS) return {};
+  // Pages of panels have frames; a cover or an illustration split along its white is not worth stepping through.
+  int framed = 0;
+  for (const Rect& p : panels) {
+    if (finder.framed(p)) framed++;
+  }
+  if (framed * 2 < static_cast<int>(panels.size())) return {};
   // A little paper around each panel, inside the page.
   const int padX = std::max(2, width / 100), padY = std::max(2, height / 100);
   for (Rect& p : panels) {

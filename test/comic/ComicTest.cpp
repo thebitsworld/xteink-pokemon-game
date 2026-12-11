@@ -191,6 +191,31 @@ TEST(ComicPanels, TooManyMeansNone) {
   EXPECT_TRUE(page.find().empty());  // 24 panels: a page of thumbnails, not worth stepping through
 }
 
+TEST(ComicPanels, GreyHairlineGutterBetweenFramesSplits) {
+  // Two panels whose gutter, a pixel wide at screen size, came out grey (half its pixels dithered dark).
+  TestPage page(480, 800);
+  page.panel(20, 20, 220, 760);
+  page.panel(243, 20, 217, 760);
+  for (int y = 20; y < 780; y += 2) page.fill(240, y, 3, 1, 1);
+  const auto panels = page.find();
+  ASSERT_EQ(panels.size(), 2u);
+  EXPECT_LT(panels[0].x + panels[0].width, panels[1].x + 12);
+}
+
+TEST(ComicPanels, ShapesWithoutFramesAreNotPanels) {
+  // An illustrated page: round blobs of art with white between them, no frames.
+  TestPage page(480, 800);
+  const auto disk = [&](int cx, int cy, int r) {
+    for (int y = cy - r; y <= cy + r; y++)
+      for (int x = cx - r; x <= cx + r; x++)
+        if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r) page.fill(x, y, 1, 1, 1);
+  };
+  disk(130, 150, 100);
+  disk(360, 160, 90);
+  disk(240, 560, 170);
+  EXPECT_TRUE(page.find().empty());
+}
+
 TEST(ComicPanels, ScaleFitsTheScreenWithinLimits) {
   EXPECT_FLOAT_EQ(comic::panelScale({0, 0, 240, 400}, 480, 800, 3.0f), 2.0f);
   EXPECT_FLOAT_EQ(comic::panelScale({0, 0, 100, 100}, 480, 800, 2.0f), 2.0f);   // capped
