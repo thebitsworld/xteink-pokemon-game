@@ -289,6 +289,10 @@ nạp firmware trên web có sao lưu, cập nhật qua Wi-Fi và thẻ SD. Ph�
     Thêm theo chủ máy (2026-12-11, thử trên Plus): thanh tiến độ dưới "Đang chuẩn bị sách..." (mỗi 10% và cách
     nhau >= 4 s: Pride 25 -> 28 s; vẽ mỗi giây thì 36 s), Thư viện một ô cho các tệp Kindle cùng tên. Lệnh đổi tên /
     chuyển tệp qua USB serial giữ tiến độ đọc như đổi tên trên web (để sắp xếp thẻ X4 Pro của chủ máy).
+    **Câu hỏi mở cho chủ máy (2026-12-11):** MOBI trên X3? Cách hiện tại không chạy được (giữ cả chữ sách trong RAM,
+    tới 12 MB; X3 không có PSRAM, ~90 KB trống). Muốn có thì viết lại bộ chuyển kiểu đọc từng khối qua tệp tạm trên
+    thẻ (~1-2 buổi, chuyển trên X3 vài phút một cuốn); hoặc để X3 đọc EPUB đã chuyển sẵn (Calibre, hoặc mở một lần
+    trên X4 Pro / Plus). Chưa chọn.
 120. [vừa] **Màn chờ kiểu thẻ** thêm vào Book card: thẻ tên / thẻ ID, ghi chú ghim, cuống vé, ghép bìa giá sách, bìa
     sách toàn màn hình; tùy chọn **mã PIN 4 số** khi mở máy.
 121. [nhỏ] **Khối lễ hội trên Hôm nay**: 13 dịp theo âm lịch và dương lịch, đếm ngược ngày (đã có lịch âm của Desk

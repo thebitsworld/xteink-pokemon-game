@@ -7,6 +7,14 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-11, v2.8.2 released)
 
+- Handoff (end of 2026-12-11 session): main pushed with MOBI / AZW3 (PLAN 142) and CBZ (PLAN 119), both unreleased
+  (CHANGELOG [Unreleased]). The owner's X4 Pro (COM5) and Plus (COM7) run test builds of main with
+  `CROSSINK_SERIAL_INPUT` (fwtest builds, not a release). Both cards hold `/books/dragonball-test-17p.cbz` (made from a
+  611 MB CBZ in the untracked `books/`); the Plus card still has MOBI test books in `/books/mobi-test` and their
+  originals in `/.converted` (the owner asked to clean only the X4 Pro card, done: books in `/books`). Reader menu in a
+  comic: swipe up / Confirm; zoom also by holding a tap. Open for the owner: MOBI on the X3 (PLAN 142 note), next
+  feature. Not done for CBZ: ComicInfo title in the Library, WebP pages, pan while zoomed.
+
 - Read first for Vạn Quyển: docs/development/vanquyen-handover.md "Start here" (state, numbers, next choices,
   tools). On `main`, unreleased (CHANGELOG [Unreleased]): tông môn phases 1-3 (save v12), Tàng Kinh Các (save v13),
   công pháp need their linh căn (1,500 / 6,000), tiết khí and lễ, linh điền (save v14, 2026-12-10), trận pháp (save v15, 2026-12-10; Động phủ tiles), Trấn Yêu Tháp (save v16, 2026-12-10), đệ tử (save v17,
