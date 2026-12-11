@@ -276,7 +276,7 @@ nạp firmware trên web có sao lưu, cập nhật qua Wi-Fi và thẻ SD. Ph�
     trang đôi tự xoay ngang. **Đã duyệt 2026-12-11, đang làm:** chỉ X4 Pro / Plus (PSRAM), phóng lưới 2x2, trang đôi tự
     xoay ngang ([cbz-mobi-proposal.md](docs/development/cbz-mobi-proposal.md)).
 142. [lớn] **Sách MOBI / AZW3** (tệp không có DRM; không gỡ DRM). **Đã duyệt 2026-12-11, làm sau 119:** máy tự đọc
-    từ thẻ (chuyển sang EPUB trong bộ đệm lúc mở lần đầu), X4 Pro / Plus.
+    từ thẻ: phương án B = chuyển ngầm sang EPUB trong bộ đệm lúc mở lần đầu (B' "EPUB ảo" để sau), X4 Pro / Plus.
 120. [vừa] **Màn chờ kiểu thẻ** thêm vào Book card: thẻ tên / thẻ ID, ghi chú ghim, cuống vé, ghép bìa giá sách, bìa
     sách toàn màn hình; tùy chọn **mã PIN 4 số** khi mở máy.
 121. [nhỏ] **Khối lễ hội trên Hôm nay**: 13 dịp theo âm lịch và dương lịch, đếm ngược ngày (đã có lịch âm của Desk

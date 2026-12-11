@@ -125,3 +125,6 @@ X4 Pro và Plus (không cho X3 vì flash).
 - **MOBI / AZW3:** máy tự đọc thẳng từ thẻ (phương án B: chuyển sang EPUB trong bộ đệm lúc mở lần đầu, rồi đọc bằng
   trình đọc EPUB). Theo cùng giới hạn: máy có PSRAM (X3 thiếu flash). Phương án A (trang chuyển trên web) không làm.
 - Thứ tự: CBZ trước, MOBI / AZW3 sau.
+- MOBI / AZW3 làm theo **B** (chuyển ngầm sang EPUB trong bộ đệm, chủ dự án 2026-12-11). Biến thể **B'** ("EPUB ảo":
+  trình đọc EPUB lấy nội dung thẳng từ tệp MOBI, không ghi EPUB) để sau, nếu lần mở đầu chậm hoặc tốn thẻ; phần đọc
+  định dạng MOBI (PDB, PalmDOC, ráp KF8) viết cho B dùng lại được cho B'.
