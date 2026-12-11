@@ -82,6 +82,8 @@ bool isKindleBook(std::string_view fileName);
 
 // Check for either .xtc or .xtch extension (case-insensitive)
 bool hasXtcExtension(std::string_view fileName);
+// A .cbz comic in a build with CROSSINK_COMIC (read by the XTC reader), else false.
+bool isComicBook(std::string_view fileName);
 
 // Check for .txt extension (case-insensitive)
 bool hasTxtExtension(std::string_view fileName);

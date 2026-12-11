@@ -12,6 +12,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "BookLoadingFeedback.h"
 #include "BookReadingStats.h"
@@ -84,6 +85,14 @@ class XtcReaderActivity final : public Activity {
   };
 
   void renderPage(uint32_t pageToRender);
+#if defined(CROSSINK_COMIC)
+  // xteink-pokemon: CBZ pages (PLAN 119) are images decoded through ImageBlock; each page's decoded pixels are kept
+  // in the book's cache for the last few pages shown (comicCachedImages, newest last) and dropped after.
+  std::vector<std::string> comicCachedImages;
+  bool comicCacheSwept = false;
+  void renderComicPage(uint32_t pageToRender);
+  void keepComicCache(const std::string& imagePath);
+#endif
   void renderStatusBarOverlay(StatusBarOverlayPosition position, uint32_t pageToRender, bool drawContent,
                               int batteryPercentage) const;
   StatusBarInfo getStatusBarInfo(uint32_t pageToRender, bool includeTitle = false) const;

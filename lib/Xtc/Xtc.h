@@ -13,6 +13,13 @@
 #include "Xtc/XtcParser.h"
 #include "Xtc/XtcTypes.h"
 
+// xteink-pokemon: a CBZ comic opened through this class (CROSSINK_COMIC, PLAN 119): its pages are the ZIP's images,
+// drawn by the reader (XtcReaderActivity's comic branch), not XTC bitmaps. Defined in Xtc.cpp.
+struct XtcComic;
+struct XtcComicDeleter {
+  void operator()(XtcComic* comic) const;
+};
+
 /**
  * XTC Ebook Handler
  *
@@ -23,7 +30,13 @@ class Xtc {
   std::string filepath;
   std::string cachePath;
   std::unique_ptr<xtc::XtcParser> parser;
+  std::unique_ptr<XtcComic, XtcComicDeleter> comic;
   bool loaded;
+
+  // CBZ helpers (CROSSINK_COMIC only).
+  bool loadComic();
+  bool comicCoverSource(std::string& path) const;
+  bool comicImageToBmp(const std::string& bmpPath, int width, int height) const;
 
  public:
   explicit Xtc(std::string filepath, const std::string& cacheDir) : filepath(std::move(filepath)), loaded(false) {
@@ -138,4 +151,17 @@ class Xtc {
 
   // Error information
   xtc::XtcError getLastError() const;
+
+  // xteink-pokemon: CBZ comics (CROSSINK_COMIC; false / nothing in other builds).
+  bool isComic() const;
+  // The ZIP entry of a page, or nullptr.
+  const std::string* comicPageEntry(uint32_t pageIndex) const;
+  // A page's size in pixels, read from its image header (kept for the session).
+  bool comicPageSize(uint32_t pageIndex, uint16_t& width, uint16_t& height) const;
+  // A page's compressed image (malloc'd: release with free()), or nullptr.
+  uint8_t* readComicPage(uint32_t pageIndex, size_t* size) const;
+  // Writes a page's image to a file (the decoders' file path).
+  bool extractComicPage(uint32_t pageIndex, const std::string& destination) const;
+  // ComicInfo.xml says right to left (manga).
+  bool comicRightToLeft() const;
 };

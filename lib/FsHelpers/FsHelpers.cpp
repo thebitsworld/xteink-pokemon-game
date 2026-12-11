@@ -251,7 +251,17 @@ bool isKindleBook(std::string_view fileName) {
 }
 
 bool hasXtcExtension(std::string_view fileName) {
-  return checkFileExtension(fileName, ".xtc") || checkFileExtension(fileName, ".xtch");
+  // xteink-pokemon: CBZ comics open through the Xtc class and reader (CROSSINK_COMIC, PLAN 119).
+  return checkFileExtension(fileName, ".xtc") || checkFileExtension(fileName, ".xtch") || isComicBook(fileName);
+}
+
+bool isComicBook(std::string_view fileName) {
+#if defined(CROSSINK_COMIC)
+  return checkFileExtension(fileName, ".cbz");
+#else
+  (void)fileName;
+  return false;
+#endif
 }
 
 bool hasTxtExtension(std::string_view fileName) { return checkFileExtension(fileName, ".txt"); }

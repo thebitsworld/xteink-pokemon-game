@@ -17,6 +17,31 @@
 #include <algorithm>
 #include <cstring>
 
+#if defined(CROSSINK_COMIC)
+#include <Comic.h>
+#include <Epub/converters/ImageDimsProbe.h>
+#include <FsHelpers.h>
+#include <JpegToBmpConverter.h>
+#include <PngToBmpConverter.h>
+#include <ZipFile.h>
+
+#include <vector>
+
+// xteink-pokemon: a CBZ comic read through the Xtc class (PLAN 119). The page list is built once per open from the
+// ZIP's directory (natural order, ComicInfo.xml beside it); page sizes are read from the image headers when first
+// asked and kept for the session.
+struct XtcComic {
+  comic::PageList pages;
+  comic::Info info;
+  std::vector<uint32_t> sizes;  // (width << 16) | height, 0 = not read yet
+  std::vector<xtc::ChapterInfo> chapters;
+};
+#else
+struct XtcComic {};
+#endif
+
+void XtcComicDeleter::operator()(XtcComic* comic) const { delete comic; }
+
 namespace {
 constexpr size_t BMP_2BIT_HEADER_SIZE = 70;
 constexpr uint8_t XTH_TO_BMP[4] = {3, 1, 2, 0};
@@ -238,8 +263,150 @@ bool thumbnailHasDimensions(const std::string& path, const uint16_t width, const
 }
 }  // namespace
 
+#if defined(CROSSINK_COMIC)
+namespace {
+// The folder part of a ZIP entry ("" at the top level).
+std::string_view entryFolder(const std::string& entry) {
+  const size_t slash = entry.find_last_of('/');
+  return slash == std::string::npos ? std::string_view() : std::string_view(entry).substr(0, slash);
+}
+
+// Chapters = runs of pages in the same folder, when the pages sit in two folders or more (a CBZ of chapter folders).
+void buildComicChapters(XtcComic& c) {
+  c.chapters.clear();
+  const size_t count = std::min<size_t>(c.pages.size(), UINT16_MAX);
+  for (size_t i = 0; i < count; ++i) {
+    const std::string_view folder = entryFolder(c.pages.at(i));
+    if (!c.chapters.empty() && entryFolder(c.pages.at(c.chapters.back().startPage)) == folder) {
+      c.chapters.back().endPage = static_cast<uint16_t>(i);
+      continue;
+    }
+    xtc::ChapterInfo chapter{};
+    const size_t slash = folder.find_last_of('/');
+    const std::string_view name = slash == std::string_view::npos ? folder : folder.substr(slash + 1);
+    const size_t length = std::min(name.size(), xtc::XTC_CHAPTER_NAME_MAX);
+    memcpy(chapter.name, name.data(), length);
+    chapter.name[length] = '\0';
+    chapter.startPage = static_cast<uint16_t>(i);
+    chapter.endPage = static_cast<uint16_t>(i);
+    c.chapters.push_back(chapter);
+  }
+  if (c.chapters.size() < 2) c.chapters.clear();
+}
+
+std::string fileStem(const std::string& path) {
+  size_t lastSlash = path.find_last_of('/');
+  lastSlash = lastSlash == std::string::npos ? 0 : lastSlash + 1;
+  const size_t lastDot = path.find_last_of('.');
+  if (lastDot == std::string::npos || lastDot <= lastSlash) return path.substr(lastSlash);
+  return path.substr(lastSlash, lastDot - lastSlash);
+}
+}  // namespace
+
+bool Xtc::loadComic() {
+  std::unique_ptr<XtcComic, XtcComicDeleter> c(new (std::nothrow) XtcComic());
+  if (!c) {
+    LOG_ERR("CBZ", "OOM: comic");
+    return false;
+  }
+  ZipFile zip(filepath);
+  const bool listed = zip.enumerateFilePaths([&](std::string_view name) { c->pages.offer(name); });
+  if (!listed) {
+    LOG_ERR("CBZ", "Cannot read the ZIP directory: %s", filepath.c_str());
+    return false;
+  }
+  c->pages.finish();
+  if (c->pages.empty()) {
+    LOG_ERR("CBZ", "No pages (%u unsupported images)", static_cast<unsigned>(c->pages.unsupportedImages()));
+    return false;
+  }
+  if (!c->pages.infoEntry().empty()) {
+    size_t size = 0;
+    uint8_t* xml = zip.readFileToMemory(c->pages.infoEntry().c_str(), &size);
+    if (xml) {
+      c->info = comic::parseComicInfo(std::string_view(reinterpret_cast<const char*>(xml), size));
+      free(xml);
+    }
+  }
+  c->sizes.assign(c->pages.size(), 0);
+  buildComicChapters(*c);
+  LOG_INF("CBZ", "%u pages, %u chapters, manga=%d", static_cast<unsigned>(c->pages.size()),
+          static_cast<unsigned>(c->chapters.size()), c->info.manga ? 1 : 0);
+  comic = std::move(c);
+  loaded = true;
+  return true;
+}
+
+// Writes a page's image to a file (tmp + rename).
+bool Xtc::extractComicPage(const uint32_t pageIndex, const std::string& destination) const {
+  const std::string* entry = comicPageEntry(pageIndex);
+  if (!entry) return false;
+  const std::string tmpPath = destination + ".tmp";
+  if (Storage.exists(tmpPath.c_str())) Storage.remove(tmpPath.c_str());
+  FsFile out;
+  if (!Storage.openFileForWrite("CBZ", tmpPath, out)) return false;
+  ZipFile zip(filepath);
+  const bool written = zip.readFileToStream(entry->c_str(), out, 4096);
+  const bool closed = out.close();
+  if (!written || !closed) {
+    Storage.remove(tmpPath.c_str());
+    return false;
+  }
+  if (Storage.exists(destination.c_str())) Storage.remove(destination.c_str());
+  if (!Storage.rename(tmpPath.c_str(), destination.c_str())) {
+    Storage.remove(tmpPath.c_str());
+    return false;
+  }
+  return true;
+}
+
+// The first page, extracted once into the cache for the cover and thumbnails.
+bool Xtc::comicCoverSource(std::string& path) const {
+  const std::string* entry = comicPageEntry(0);
+  if (!entry) return false;
+  path = cachePath + (FsHelpers::hasPngExtension(*entry) ? "/cover_src.png" : "/cover_src.jpg");
+  if (Storage.exists(path.c_str())) return true;
+  setupCacheDir();
+  return extractComicPage(0, path);
+}
+
+bool Xtc::comicImageToBmp(const std::string& bmpPath, const int width, const int height) const {
+  std::string sourcePath;
+  if (!comicCoverSource(sourcePath)) return false;
+  const bool png = FsHelpers::hasPngExtension(sourcePath);
+  if (!png && !FsHelpers::hasJpgExtension(sourcePath)) return false;
+  FsFile source;
+  if (!Storage.openFileForRead("CBZ", sourcePath, source)) return false;
+  const std::string tmpPath = bmpPath + ".tmp";
+  FsFile out;
+  if (!Storage.openFileForWrite("CBZ", tmpPath, out)) {
+    source.close();
+    return false;
+  }
+  bool ok;
+  if (width > 0 && height > 0) {
+    ok = png ? PngToBmpConverter::pngFileTo1BitBmpStreamWithSize(source, out, width, height)
+             : JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(source, out, width, height);
+  } else {
+    ok = png ? PngToBmpConverter::pngFileToBmpStream(source, out) : JpegToBmpConverter::jpegFileToBmpStream(source, out);
+  }
+  source.close();
+  const bool closed = out.close();
+  if (!ok || !closed) {
+    LOG_ERR("CBZ", "Cover conversion failed: %s", sourcePath.c_str());
+    Storage.remove(tmpPath.c_str());
+    return false;
+  }
+  return replaceGeneratedBmp(tmpPath, bmpPath);
+}
+#endif
+
 bool Xtc::load() {
   loaded = false;
+#if defined(CROSSINK_COMIC)
+  comic.reset();
+  if (FsHelpers::isComicBook(filepath)) return loadComic();
+#endif
 
   // Initialize parser
   parser = makeUniqueNoThrow<xtc::XtcParser>();
@@ -288,6 +455,12 @@ void Xtc::setupCacheDir() const {
 }
 
 std::string Xtc::getTitle() const {
+#if defined(CROSSINK_COMIC)
+  if (comic) {
+    std::string title = comic->info.displayTitle();
+    return title.empty() ? fileStem(filepath) : title;
+  }
+#endif
   if (!loaded || !parser) {
     return "";
   }
@@ -316,6 +489,9 @@ std::string Xtc::getTitle() const {
 }
 
 std::string Xtc::getAuthor() const {
+#if defined(CROSSINK_COMIC)
+  if (comic) return comic->info.writer;
+#endif
   if (!loaded || !parser) {
     return "";
   }
@@ -325,6 +501,9 @@ std::string Xtc::getAuthor() const {
 }
 
 bool Xtc::hasChapters() const {
+#if defined(CROSSINK_COMIC)
+  if (comic) return !comic->chapters.empty();
+#endif
   if (!loaded || !parser) {
     return false;
   }
@@ -332,18 +511,48 @@ bool Xtc::hasChapters() const {
 }
 
 size_t Xtc::getChapterCount() const {
+#if defined(CROSSINK_COMIC)
+  if (comic) return comic->chapters.size();
+#endif
   return loaded && parser ? const_cast<xtc::XtcParser*>(parser.get())->getChapterCount() : 0;
 }
 
 size_t Xtc::getChapters(const size_t firstIndex, xtc::ChapterInfo* chapters, const size_t capacity) const {
+#if defined(CROSSINK_COMIC)
+  if (comic) {
+    if (!chapters || firstIndex >= comic->chapters.size()) return 0;
+    const size_t n = std::min(capacity, comic->chapters.size() - firstIndex);
+    std::copy_n(comic->chapters.begin() + firstIndex, n, chapters);
+    return n;
+  }
+#endif
   return loaded && parser ? const_cast<xtc::XtcParser*>(parser.get())->getChapters(firstIndex, chapters, capacity) : 0;
 }
 
 bool Xtc::getChapter(const size_t index, xtc::ChapterInfo& chapter) const {
+#if defined(CROSSINK_COMIC)
+  if (comic) {
+    if (index >= comic->chapters.size()) return false;
+    chapter = comic->chapters[index];
+    return true;
+  }
+#endif
   return loaded && parser && const_cast<xtc::XtcParser*>(parser.get())->getChapter(index, chapter);
 }
 
 bool Xtc::getChapterForPage(const uint32_t page, xtc::ChapterInfo& chapter, size_t* chapterIndex) const {
+#if defined(CROSSINK_COMIC)
+  if (comic) {
+    for (size_t i = 0; i < comic->chapters.size(); ++i) {
+      if (page >= comic->chapters[i].startPage && page <= comic->chapters[i].endPage) {
+        chapter = comic->chapters[i];
+        if (chapterIndex) *chapterIndex = i;
+        return true;
+      }
+    }
+    return false;
+  }
+#endif
   return loaded && parser && const_cast<xtc::XtcParser*>(parser.get())->getChapterForPage(page, chapter, chapterIndex);
 }
 
@@ -352,6 +561,9 @@ std::string Xtc::getCoverBmpPath() const { return cachePath + "/cover.bmp"; }
 bool Xtc::generateCoverBmp() const {
   const std::string coverPath = getCoverBmpPath();
   const bool coverExists = Storage.exists(coverPath.c_str());
+#if defined(CROSSINK_COMIC)
+  if (comic) return coverExists || comicImageToBmp(coverPath, 0, 0);
+#endif
 
   if (!loaded || !parser) {
     if (coverExists) return true;
@@ -546,6 +758,12 @@ bool Xtc::generateThumbBmp(uint16_t width, uint16_t height) const {
     }
   }
 
+#if defined(CROSSINK_COMIC)
+  if (comic) {
+    setupCacheDir();
+    return comicImageToBmp(thumbPath, width, height);
+  }
+#endif
   if (!loaded || !parser) {
     LOG_ERR("XTC", "Cannot generate thumb BMP, file not loaded");
     return false;
@@ -791,6 +1009,9 @@ bool Xtc::generateThumbBmp(uint16_t width, uint16_t height) const {
 }
 
 uint32_t Xtc::getPageCount() const {
+#if defined(CROSSINK_COMIC)
+  if (comic) return static_cast<uint32_t>(comic->pages.size());
+#endif
   if (!loaded || !parser) {
     return 0;
   }
@@ -798,6 +1019,12 @@ uint32_t Xtc::getPageCount() const {
 }
 
 uint16_t Xtc::getPageWidth() const {
+#if defined(CROSSINK_COMIC)
+  if (comic) {
+    uint16_t w = 0, h = 0;
+    return comicPageSize(0, w, h) ? w : 0;
+  }
+#endif
   if (!loaded || !parser) {
     return 0;
   }
@@ -805,6 +1032,12 @@ uint16_t Xtc::getPageWidth() const {
 }
 
 uint16_t Xtc::getPageHeight() const {
+#if defined(CROSSINK_COMIC)
+  if (comic) {
+    uint16_t w = 0, h = 0;
+    return comicPageSize(0, w, h) ? h : 0;
+  }
+#endif
   if (!loaded || !parser) {
     return 0;
   }
@@ -812,6 +1045,9 @@ uint16_t Xtc::getPageHeight() const {
 }
 
 uint8_t Xtc::getBitDepth() const {
+#if defined(CROSSINK_COMIC)
+  if (comic) return 2;
+#endif
   if (!loaded || !parser) {
     return 1;  // Default to 1-bit
   }
@@ -835,6 +1071,9 @@ xtc::XtcError Xtc::loadPageStreaming(uint32_t pageIndex,
 }
 
 uint8_t Xtc::calculateProgress(uint32_t currentPage) const {
+#if defined(CROSSINK_COMIC)
+  if (comic) return comic->pages.empty() ? 0 : static_cast<uint8_t>((currentPage + 1) * 100 / comic->pages.size());
+#endif
   if (!loaded || !parser || parser->getPageCount() == 0) {
     return 0;
   }
@@ -842,8 +1081,79 @@ uint8_t Xtc::calculateProgress(uint32_t currentPage) const {
 }
 
 xtc::XtcError Xtc::getLastError() const {
+#if defined(CROSSINK_COMIC)
+  if (comic) return xtc::XtcError::OK;
+#endif
   if (!parser) {
     return xtc::XtcError::FILE_NOT_FOUND;
   }
   return parser->getLastError();
+}
+
+bool Xtc::isComic() const {
+#if defined(CROSSINK_COMIC)
+  return comic != nullptr;
+#else
+  return false;
+#endif
+}
+
+const std::string* Xtc::comicPageEntry(const uint32_t pageIndex) const {
+#if defined(CROSSINK_COMIC)
+  if (comic && pageIndex < comic->pages.size()) return &comic->pages.at(pageIndex);
+#endif
+  (void)pageIndex;
+  return nullptr;
+}
+
+bool Xtc::comicPageSize(const uint32_t pageIndex, uint16_t& width, uint16_t& height) const {
+#if defined(CROSSINK_COMIC)
+  if (!comic || pageIndex >= comic->pages.size()) return false;
+  uint32_t& packed = comic->sizes[pageIndex];
+  if (packed == 0) {
+    ImageDimsProbe probe;
+    ZipFile zip(filepath);
+    zip.readFileToStream(comic->pages.at(pageIndex).c_str(), probe, 1024, true);
+    ImageDimensions dims{};
+    if (!probe.getDimensions(dims) || dims.width <= 0 || dims.height <= 0) {
+      LOG_ERR("CBZ", "No size for page %u (%s)", static_cast<unsigned>(pageIndex),
+              comic->pages.at(pageIndex).c_str());
+      return false;
+    }
+    packed = (static_cast<uint32_t>(dims.width) << 16) | static_cast<uint16_t>(dims.height);
+  }
+  width = static_cast<uint16_t>(packed >> 16);
+  height = static_cast<uint16_t>(packed & 0xFFFF);
+  return true;
+#else
+  (void)pageIndex;
+  (void)width;
+  (void)height;
+  return false;
+#endif
+}
+
+uint8_t* Xtc::readComicPage(const uint32_t pageIndex, size_t* size) const {
+#if defined(CROSSINK_COMIC)
+  const std::string* entry = comicPageEntry(pageIndex);
+  if (!entry) return nullptr;
+  ZipFile zip(filepath);
+  return zip.readFileToMemory(entry->c_str(), size);
+#else
+  (void)pageIndex;
+  (void)size;
+  return nullptr;
+#endif
+}
+
+#if !defined(CROSSINK_COMIC)
+bool Xtc::extractComicPage(const uint32_t, const std::string&) const { return false; }
+#endif
+
+bool Xtc::comicRightToLeft() const {
+#if defined(CROSSINK_COMIC)
+  return comic && comic->info.manga;
+#else
+  return false;
+#endif
 }

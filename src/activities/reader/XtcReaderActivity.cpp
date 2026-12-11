@@ -18,6 +18,14 @@
 #include <algorithm>
 #include <optional>
 
+#if defined(CROSSINK_COMIC)
+#include <Comic.h>
+#include <Epub/blocks/ImageBlock.h>
+
+#include <cstdlib>
+#include <cstring>
+#endif
+
 #include "BookStatsActivity.h"
 #include "BookStatsTracking.h"
 #include "CrossPointSettings.h"
@@ -116,6 +124,70 @@ bool streamXtchRenderPass(const Xtc& xtc, const uint32_t pageIndex, const uint16
   LOG_ERR("XTR", "Failed to stream XTCH page %lu: %s", pageIndex, xtc::errorToString(error));
   return false;
 }
+#if defined(CROSSINK_COMIC)
+// ImageBlock asks for a page's image by its "source path": here the page number in decimal.
+void setComicImageSource(const Xtc* xtc) {
+  if (!xtc) {
+    ImageBlock::setExtractor(nullptr, nullptr, nullptr);
+    return;
+  }
+  ImageBlock::setExtractor(
+      const_cast<Xtc*>(xtc),
+      [](void* context, const char* source, const char* destination) {
+        return static_cast<const Xtc*>(context)->extractComicPage(static_cast<uint32_t>(strtoul(source, nullptr, 10)),
+                                                                  destination);
+      },
+      nullptr,
+      [](void* context, const char* source, size_t& size) {
+        size = 0;
+        uint8_t* data =
+            static_cast<const Xtc*>(context)->readComicPage(static_cast<uint32_t>(strtoul(source, nullptr, 10)), &size);
+        if (!data) size = 0;
+        return HeapByteBuffer(data);
+      });
+}
+
+// The cached image path of a page at the size it is drawn ("pg<n>_<w>x<h>.<ext>"; the decoder picks itself by the
+// extension, the pixel cache sits beside it as pg<n>_<w>x<h>_<kind>.pxc).
+std::string comicImagePath(const Xtc& xtc, const uint32_t page, const comic::Rect& rect) {
+  const std::string* entry = xtc.comicPageEntry(page);
+  std::string ext = ".jpg";
+  if (entry) {
+    const size_t dot = entry->find_last_of('.');
+    if (dot != std::string::npos) {
+      ext = entry->substr(dot);
+      for (char& ch : ext) ch = static_cast<char>(tolower(static_cast<unsigned char>(ch)));
+    }
+  }
+  return xtc.getCachePath() + "/pg" + std::to_string(page) + "_" + std::to_string(rect.width) + "x" +
+         std::to_string(rect.height) + ext;
+}
+
+// Draws a page fitted to the screen in the renderer's current mode. Returns false when the page cannot be read.
+bool drawComicImage(const Xtc& xtc, GfxRenderer& renderer, const uint32_t page, std::string* imagePathOut) {
+  uint16_t width = 0, height = 0;
+  if (!xtc.comicPageSize(page, width, height)) return false;
+  const comic::Rect rect = comic::fitRect(width, height, renderer.getScreenWidth(), renderer.getScreenHeight());
+  if (rect.width <= 0 || rect.height <= 0) return false;
+  const std::string imagePath = comicImagePath(xtc, page, rect);
+  if (imagePathOut) *imagePathOut = imagePath;
+  ImageBlock block(imagePath, std::to_string(page), static_cast<int16_t>(rect.width), static_cast<int16_t>(rect.height));
+  return block.render(renderer, rect.x, rect.y, true, true);
+}
+
+// Removes a page's extracted image and every pixel cache made from it.
+void removeComicImage(const std::string& imagePath) {
+  const size_t dot = imagePath.rfind('.');
+  const std::string base = dot == std::string::npos ? imagePath : imagePath.substr(0, dot);
+  for (const char* suffix : {"_g16_v1.pxc", "_gray_v4.pxc", "_mono_v1.pxc"}) {
+    const std::string path = base + suffix;
+    if (Storage.exists(path.c_str())) Storage.remove(path.c_str());
+  }
+  if (Storage.exists(imagePath.c_str())) Storage.remove(imagePath.c_str());
+}
+
+constexpr size_t COMIC_CACHED_PAGES = 4;
+#endif
 }  // namespace
 
 bool XtcReaderActivity::usesMenuButtonOrientation() const {
@@ -132,6 +204,12 @@ void XtcReaderActivity::onEnter() {
   }
 
   xtc->setupCacheDir();
+#if defined(CROSSINK_COMIC)
+  if (xtc->isComic()) {
+    ImageBlock::clearSessionRenderFailures();
+    setComicImageSource(xtc.get());
+  }
+#endif
 
   // Activate reader-specific front button mapping (if configured).
   mappedInput.setReaderMode(true);
@@ -187,6 +265,12 @@ void XtcReaderActivity::onExit() {
   // normal exit loses nothing.
   reading_companions::flushOnExit(millis());
 
+#if defined(CROSSINK_COMIC)
+  if (xtc && xtc->isComic()) {
+    setComicImageSource(nullptr);
+    ImageBlock::releaseSessionPixelCache();
+  }
+#endif
   xtc.reset();
 }
 
@@ -1421,6 +1505,15 @@ void XtcReaderActivity::renderPage(const uint32_t pageToRender) {
     renderStatusBarOverlay(StatusBarOverlayPosition::Bottom, pageToRender, drawContent, batteryPercentage);
   };
 
+#if defined(CROSSINK_COMIC)
+  if (xtc->isComic()) {
+    (void)pageWidth;
+    (void)pageHeight;
+    renderComicPage(pageToRender);
+    return;
+  }
+#endif
+
   if (bitDepth == 2) {
     auto showStreamError = [&]() {
       renderer.clearScreen();
@@ -1599,6 +1692,85 @@ void XtcReaderActivity::loadProgress() {
   }
 }
 
+#if defined(CROSSINK_COMIC)
+void XtcReaderActivity::renderComicPage(const uint32_t pageToRender) {
+  const auto renderOverlays = [this, pageToRender](const bool drawContent) {
+    int batteryPercentage = -1;
+    if (drawContent && statusBarVisible &&
+        (SETTINGS.readerStatusBar(ReaderStatusBarPosition::Top).contains(ReaderStatusBarItem::Battery) ||
+         SETTINGS.readerStatusBar(ReaderStatusBarPosition::Bottom).contains(ReaderStatusBarItem::Battery))) {
+      batteryPercentage = powerManager.getBatteryPercentage();
+    }
+    renderStatusBarOverlay(StatusBarOverlayPosition::Top, pageToRender, drawContent, batteryPercentage);
+    renderStatusBarOverlay(StatusBarOverlayPosition::Bottom, pageToRender, drawContent, batteryPercentage);
+  };
+
+  if (!comicCacheSwept) {
+    // Pixel caches left by an earlier session: keep only this page's.
+    comicCacheSwept = true;
+    const std::string keepPrefix = "pg" + std::to_string(pageToRender) + "_";
+    std::vector<std::string> stale;
+    FsFile dir = Storage.open(xtc->getCachePath().c_str());
+    if (dir && dir.isDirectory()) {
+      char name[96];
+      for (FsFile file = dir.openNextFile(); file; file = dir.openNextFile()) {
+        file.getName(name, sizeof(name));
+        file.close();
+        if (strncmp(name, "pg", 2) == 0 && strncmp(name, keepPrefix.c_str(), keepPrefix.size()) != 0)
+          stale.push_back(xtc->getCachePath() + "/" + name);
+      }
+    }
+    if (dir) dir.close();
+    for (const auto& path : stale) Storage.remove(path.c_str());
+    if (!stale.empty()) LOG_DBG("CBZ", "Removed %u old page caches", static_cast<unsigned>(stale.size()));
+  }
+
+  setComicImageSource(xtc.get());  // the sleep screen's page drawing may have cleared it
+  const unsigned long started = millis();
+  renderer.clearScreen();
+  std::string imagePath;
+  if (!drawComicImage(*xtc, renderer, pageToRender, &imagePath)) {
+    renderer.clearScreen();
+    renderer.drawCenteredText(UI_12_FONT_ID, 300, tr(STR_PAGE_LOAD_ERROR), true, EpdFontFamily::BOLD);
+    renderer.displayBuffer();
+    return;
+  }
+  const unsigned long decoded = millis();
+  renderOverlays(true);
+  openingFeedback.finish();
+
+  if (renderer.combinesGrayscaleBase()) {
+    ReaderUtils::displayWithRefreshCycle(renderer, pagesUntilFullRefresh, ReaderUtils::PageRefresh::GrayscaleBase);
+  } else if (pagesUntilFullRefresh <= 1) {
+    renderer.displayBuffer(pagesUntilFullRefresh < 0 ? manualScreenRefreshMode() : HalDisplay::HALF_REFRESH);
+    renderer.preconditionGrayscale();
+    pagesUntilFullRefresh = SETTINGS.getRefreshFrequency();
+  } else {
+    renderer.displayGrayscaleBase(HalDisplay::FAST_REFRESH);
+    pagesUntilFullRefresh--;
+  }
+  ReaderUtils::renderAntiAliased(renderer, [&]() {
+    drawComicImage(*xtc, renderer, pageToRender, nullptr);
+    renderOverlays(false);
+  });
+  LOG_INF("CBZ", "page %u: draw %lu ms, total %lu ms", static_cast<unsigned>(pageToRender), decoded - started,
+          millis() - started);
+  keepComicCache(imagePath);
+  pluginEvents.rendered(xtc->getPageCount() ? static_cast<int>((pageToRender + 1ULL) * 10000 / xtc->getPageCount())
+                                            : 0);
+}
+
+void XtcReaderActivity::keepComicCache(const std::string& imagePath) {
+  comicCachedImages.erase(std::remove(comicCachedImages.begin(), comicCachedImages.end(), imagePath),
+                          comicCachedImages.end());
+  comicCachedImages.push_back(imagePath);
+  while (comicCachedImages.size() > COMIC_CACHED_PAGES) {
+    removeComicImage(comicCachedImages.front());
+    comicCachedImages.erase(comicCachedImages.begin());
+  }
+}
+#endif
+
 bool XtcReaderActivity::drawCurrentPageToBuffer(const std::string& filePath, GfxRenderer& renderer) {
   Xtc xtc(filePath, "/.crosspoint");
   if (!xtc.load()) {
@@ -1618,6 +1790,17 @@ bool XtcReaderActivity::drawCurrentPageToBuffer(const std::string& filePath, Gfx
     f.close();
   }
   if (savedPage >= xtc.getPageCount()) savedPage = 0;
+
+#if defined(CROSSINK_COMIC)
+  if (xtc.isComic()) {
+    xtc.setupCacheDir();
+    setComicImageSource(&xtc);
+    renderer.clearScreen();
+    const bool drawn = drawComicImage(xtc, renderer, savedPage, nullptr);
+    setComicImageSource(nullptr);
+    return drawn;
+  }
+#endif
 
   const uint16_t pageWidth = xtc.getPageWidth();
   const uint16_t pageHeight = xtc.getPageHeight();
