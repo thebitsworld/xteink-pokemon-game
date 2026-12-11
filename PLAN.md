@@ -182,7 +182,9 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 
 ## E. Đọc sách (mọi máy trừ khi ghi chú)
 
-Không còn việc (23 bỏ, 27 đã có, 2026-12-06).
+143. [nhỏ] **Thụt lề treo bị tràn lề trái** (thấy 2026-12-11 khi thử MOBI, có cả với EPUB): đoạn có `text-indent` âm
+    và `margin-left` dương (`text-indent: -4em; margin: 1em 0 0 4em`, phần đầu sách Gutenberg) đặt dòng đầu ra ngoài lề
+    trang, chữ bị cắt. CSS đọc đúng (`CssParser` có `margin` 4 giá trị); lỗi ở chỗ dàn dòng.
 
 ## F. Âm thanh, AI, giọng nói (Plus trừ khi ghi chú)
 
@@ -277,7 +279,8 @@ nạp firmware trên web có sao lưu, cập nhật qua Wi-Fi và thẻ SD. Ph�
     xoay ngang ([cbz-mobi-proposal.md](docs/development/cbz-mobi-proposal.md)).
 142. [lớn] **Sách MOBI / AZW3** (tệp không có DRM; không gỡ DRM). **Đã duyệt 2026-12-11, đang làm (trước 119):** máy tự đọc
     từ thẻ: phương án B = chuyển ngầm sang EPUB trong bộ đệm lúc mở lần đầu (B' "EPUB ảo" để sau), X4 Pro / Plus. Xong
-    bước 1 (bản mẫu Python) và bước 2 (`lib/Mobi` C++ + host test); tiếp bước 3 (gắn vào máy), bước 4 (đo trên máy).
+    bước 1 (bản mẫu Python), bước 2 (`lib/Mobi` C++ + host test) và bước 3 (gắn vào máy, `CROSSINK_MOBI`, thử trên
+    simulator X4 Pro); tiếp bước 4: đo lần mở đầu trên X4 Pro / Plus, xem vị trí đọc còn giữ sau khi tệp đổi.
 120. [vừa] **Màn chờ kiểu thẻ** thêm vào Book card: thẻ tên / thẻ ID, ghi chú ghim, cuống vé, ghép bìa giá sách, bìa
     sách toàn màn hình; tùy chọn **mã PIN 4 số** khi mở máy.
 121. [nhỏ] **Khối lễ hội trên Hôm nay**: 13 dịp theo âm lịch và dương lịch, đếm ngược ngày (đã có lịch âm của Desk

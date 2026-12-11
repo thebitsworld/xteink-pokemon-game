@@ -687,6 +687,15 @@ See [SD Card Fonts](./sd-card-fonts.md) for full installation details and SD car
 
 Once you have opened a book, the button layout changes to facilitate reading.
 
+### MOBI and AZW3 Books (X4 Pro and Metalio Plus)
+
+Kindle books without DRM (`.mobi`, `.azw3`, `.azw`, `.prc`) open like EPUBs. The first time you open one, the reader
+shows **Preparing book...** while it turns the book into an EPUB kept in the book's cache folder; the file on the card is
+not changed. Later opens use that copy; if you replace the file, it is prepared again. Until a book has been opened
+once, the Library shows its title and author but a plain cover. Books with DRM cannot be opened (Inkdex does not remove
+DRM). KOReader progress sync and **Send to nearby reader** work with EPUB files only. The X3 and X4 do not list these
+files.
+
 ### Page Turning
 
 | Action            | Buttons                       |

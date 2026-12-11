@@ -147,5 +147,18 @@ X4 Pro và Plus (không cho X3 vì flash).
   `test/mobi` (14 test): PalmDOC, dữ liệu thừa cuối khối, decint, cp1252, làm sạch HTML, sách KF7 tự tạo (neo,
   ảnh, cp1252), DRM; hai sách mẫu nếu có trong `~/mobi-samples` (hoặc `$MOBI_SAMPLES`): cùng số phần / ảnh / mục
   lục với bản mẫu, mọi XHTML / OPF / NCX qua expat, 0 liên kết gãy (bỏ qua `<link rel="icon">` Kindle để lại).
-- Tiếp: bước 3 = gắn vào máy (Thư viện liệt kê, mở lần đầu chuyển vào bộ đệm, chỉ X4 Pro / Plus), bước 4 = đo lần
-  mở đầu trên máy.
+- 2026-12-11, bước 3 (gắn vào máy, cờ `CROSSINK_MOBI`: X4 Pro, Plus và simulator của chúng; X4 Classic có PSRAM
+  nhưng chưa bật vì không có máy thử): đường dẫn sách vẫn là tệp `.mobi` (tiến độ, gần đây, thống kê, Pokémon / Vạn
+  Quyển), lớp `Epub` mở ZIP từ `<bộ đệm sách>/mobi.epub` (`Epub::getArchivePath`, `lib/Epub/Epub/MobiArchive.*`).
+  `ReaderActivity::loadEpub` chuyển khi bản chuyển thiếu hoặc cũ (dấu `mobi.src`: kích thước, giờ sửa, phiên bản bộ
+  chuyển), hiện "Đang chuẩn bị sách...", tệp đổi thì xoá bộ đệm nhưng giữ tiến độ / cài đặt sách. Lỗi: DRM và không
+  chuyển được có thông báo riêng. `FsHelpers::isEpubReaderBook` thay `hasEpubExtension` ở các chỗ "sách đọc bằng
+  trình đọc EPUB" (Thư viện, gần đây, bìa, tiến độ, thống kê, xoá bộ đệm, đổi tên / chuyển chỗ); các chỗ đọc thẳng
+  tệp như ZIP hoặc đồng bộ KOReader, gửi sang máy gần, khoá DRM của plugin, kiểu MIME trên web giữ EPUB. Thư viện lấy
+  tên / tác giả từ đầu tệp MOBI trước lần mở đầu, không thử bìa trước khi có bản chuyển (dấu "không có bìa" sẽ ở lại
+  sau khi chuyển). Thử trên simulator X4 Pro: Alice (KF7), Pride (KF8), một sách tiếng Việt cả `.azw3` (KF8) và `.mobi`
+  (KF7): chuyển 43-236 ms trên PC, chữ tiếng Việt, ảnh, mục lục đúng; mở lại dùng bản chuyển; sách DRM tự tạo bị từ
+  chối đúng thông báo; tệp đổi giờ sửa thì chuyển lại. Chưa thử được: vị trí đọc giữ sau khi tệp đổi (simulator thoát
+  trước khi lưu tiến độ, cả với EPUB). Thấy thêm: thụt lề treo tràn lề trái (PLAN 143, không do bộ chuyển).
+- Tiếp: bước 4 = đo lần mở đầu trên X4 Pro / Plus (thẻ SD chậm hơn PC nhiều: Pride 26 MB chủ yếu là ảnh chép sang
+  bản chuyển), xem vị trí đọc sau khi đổi tệp.
