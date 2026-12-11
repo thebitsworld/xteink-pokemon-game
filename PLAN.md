@@ -397,6 +397,8 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã bỏ (quyết định của chủ dự án)
 
+- 2026-12-11: đọc PDF trên máy (đề xuất: PDF quét chép ảnh JPEG thành `.cbz` như MOBI; PDF chữ ghép lại thành EPUB).
+  Chủ máy: bỏ qua. PDF chữ nếu cần thì chuyển trên máy tính (xem 146).
 - 2026-12-06: 11 thử các game Lua còn lại trên Plus; 58 chơi Lua hai máy qua ESP-NOW (bỏ việc về game Lua).
 - 2026-12-06: 48 tay bấm HBTR002-X / HBTR003-X (cử chỉ vuốt) và JX-11 (không có mã); Free 2 / Free2-R / Free3-R /
   Smart 1-E đã có.
