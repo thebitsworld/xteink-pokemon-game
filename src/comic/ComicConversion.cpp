@@ -52,9 +52,19 @@ constexpr uint32_t TASK_STACK_BYTES = 32 * 1024;
 // 8 s on the Plus). The idle task, which feeds the task watchdog, gets the core at every SD transfer and at
 // letIdleRun() between the steps of a page, none of which runs near the watchdog's 5 s (one did, starving IDLE0 on
 // the Plus, 2026-12-12: packing 16 levels bit by bit into PSRAM).
-constexpr UBaseType_t WORKER_PRIORITY = 1;
+constexpr int WORKER_PRIORITY = 1;
 
 void letIdleRun() { delay(1); }
+
+// comic::convert's long loops call this: a tick for the idle task every 200 ms (the task watchdog wants it within 5 s).
+void yieldNow() {
+  static unsigned long last = 0;
+  const unsigned long now = millis();
+  if (now - last >= 200) {
+    last = now;
+    delay(1);
+  }
+}
 
 std::mutex mutex;  // guards queue, paused, shown
 std::vector<std::string> queue;
@@ -274,6 +284,18 @@ uint8_t* decodeGray(const Job& job, const uint32_t page, int& width, int& height
   return gray;
 }
 
+// A screen record (624 KB at 16 levels on the Plus) in 32 KB writes: each write holds the card's lock, and the
+// conversion now runs while the reader is in use (its own reads wait one chunk, not the whole record).
+bool writeChunked(HalFile& file, const uint8_t* bytes, const size_t size) {
+  constexpr size_t CHUNK = 32 * 1024;
+  for (size_t at = 0; at < size; at += CHUNK) {
+    const size_t n = std::min(CHUNK, size - at);
+    if (file.write(bytes + at, n) != n) return false;
+    yieldNow();
+  }
+  return true;
+}
+
 Result convertPage(Job& job) {
   const uint32_t page = job.next;
   const unsigned long started = millis();
@@ -348,7 +370,7 @@ Result convertPage(Job& job) {
     }
     uint8_t entry[cv::TABLE_ENTRY_BYTES];
     cv::tableEntry(entry, offset, static_cast<uint32_t>(record.size()), job.screenWidth, job.screenHeight);
-    ok = data.write(record.data(), record.size()) == record.size() && table.write(entry, sizeof(entry)) == sizeof(entry);
+    ok = writeChunked(data, record.data(), record.size()) && table.write(entry, sizeof(entry)) == sizeof(entry);
     offset += record.size();
     written++;
     letIdleRun();
@@ -528,6 +550,7 @@ void workerMain(void*) {
 
 void ensureTask() {
   if (task) return;
+  cv::setYieldHook(&yieldNow);
 #ifdef SIMULATOR
   xTaskCreate(&workerMain, "ComicConvert", TASK_STACK_BYTES, nullptr, WORKER_PRIORITY, &task);
 #else
@@ -657,16 +680,21 @@ BookState stateOf(const std::string& path) {
 
 Status status() {
   std::lock_guard<std::mutex> lock(mutex);
-  return shown;
+  Status s = shown;
+  // Between two pages it is still at work: "waits" only while something holds it (a comic open, USB Drive).
+  if (s.active && !s.paused && allowed.load()) s.working = true;
+  return s;
 }
 
-void tick(const bool userInput, const unsigned long idleMs) {
-  if (userInput) {
+void tick(const bool userInput, const bool blocked) {
+  if (userInput) sleeping = false;  // awake again (the simulator's deep sleep returns)
+  if (blocked && allowed.load()) {
+    // USB Drive is taking the card: the page in progress stops and lets go of it first.
+    allowed = false;
     stopPage = true;
-    sleeping = false;  // awake again (the simulator's deep sleep returns)
+    for (int i = 0; busy.load() && i < 150; i++) delay(20);
   }
-  const bool can = !userInput && idleMs >= IDLE_MS && !readerOpen.load() && !sleeping.load();
-  allowed = can;
+  allowed = !blocked && !readerOpen.load() && !sleeping.load();
 }
 
 void setComicReaderOpen(const bool open) {
@@ -708,7 +736,7 @@ bool removeConverted(const std::string&) { return false; }
 void setPaused(bool) {}
 BookState stateOf(const std::string&) { return BookState::None; }
 Status status() { return {}; }
-void tick(bool, unsigned long) {}
+void tick(bool, bool) {}
 void setComicReaderOpen(bool) {}
 bool working() { return false; }
 bool keepsAwake(bool) { return false; }

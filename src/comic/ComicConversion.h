@@ -58,20 +58,19 @@ void setPaused(bool paused);
 BookState stateOf(const std::string& path);
 Status status();
 
-// From the main loop, every pass: input stops the page being converted (it is done again later); after
-// IDLE_MS without input, and when nothing blocks it, the work goes on.
-constexpr unsigned long IDLE_MS = 5000;
-void tick(bool userInput, unsigned long idleMs);
+// From the main loop, every pass. The work goes on at once, input or not (the owner asked for it to start when
+// they start it, 2026-12-12); `blocked` (USB Drive owns the card) stops the page in progress and holds the work.
+void tick(bool userInput, bool blocked);
 // A comic reader is open (its own page decodes need the memory): no conversion meanwhile.
 void setComicReaderOpen(bool open);
 // True while a page is being converted (the CPU stays at full speed: clock changes mid-decode crashed the Plus).
 bool working();
-// On a charger with a comic queued (not paused), the reader stays awake until the queue is done.
 // True while a conversion is queued and not paused: the CPU clock must not change then. On the Plus a clock
 // change switches the MSPI (PSRAM) speed under the conversion task on the other core, which corrupted memory and
 // crashed the unit (2026-12-12, an I2C handle overwritten mid-conversion).
 bool holdsFullClock();
 
+// On a charger with a comic queued (not paused), the reader stays awake until the queue is done.
 bool keepsAwake(bool usbConnected);
 // Before deep sleep: stop the page in progress and wait (a little) for the task to let go of the card.
 void suspendForSleep();

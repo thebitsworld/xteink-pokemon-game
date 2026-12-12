@@ -20,6 +20,11 @@ struct Screen {
   bool turned = false;
 };
 
+// Called once per row (or block of rows) by every long loop here: the firmware lets other tasks run from it (the
+// conversion task otherwise held its core past the task watchdog). Null on the host.
+using YieldHook = void (*)();
+void setYieldHook(YieldHook hook);
+
 // How far past the image's own pixels a panel is enlarged (softer past that; also bounds the work per screen).
 constexpr float MAX_UPSCALE = 2.0f;
 

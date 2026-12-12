@@ -21,6 +21,11 @@ void put64(uint8_t* out, const uint64_t value) {
   put32(out + 4, static_cast<uint32_t>(value >> 32));
 }
 
+YieldHook yieldHook = nullptr;
+inline void yieldNow() {
+  if (yieldHook) yieldHook();
+}
+
 // The same ordered dither as the image decoders (DitherUtils.h), so converted screens look like the CBZ reader's.
 constexpr uint8_t BAYER[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
 uint8_t ditherLevel(const uint8_t gray, const int x, const int y) {  // 0 black ... 3 white
@@ -49,23 +54,35 @@ void resample(const uint8_t* gray, const int sourceWidth, const Rect& rect, cons
         }
         out[static_cast<size_t>(y) * outWidth + x] = static_cast<uint8_t>(sum / ((y1 - y0) * (x1 - x0)));
       }
+      if ((y & 15) == 15) yieldNow();
     }
     return;
+  }
+  // Bilinear in 8-bit fixed point: the positions and weights worked out once per column and per row. A double per
+  // pixel is done in software on the S31 and took seconds a screen for a small panel enlarged to the screen.
+  struct Tap {
+    int x0, x1, w;  // the two source columns and the second one's weight in 1/256
+  };
+  std::vector<Tap> taps(outWidth);
+  for (int x = 0; x < outWidth; x++) {
+    const double fx = std::clamp((x + 0.5) * sx - 0.5, 0.0, rect.width - 1.0);
+    const int x0 = static_cast<int>(fx);
+    taps[x] = Tap{x0, std::min(x0 + 1, rect.width - 1), static_cast<int>((fx - x0) * 256.0 + 0.5)};
   }
   for (int y = 0; y < outHeight; y++) {
     const double fy = std::clamp((y + 0.5) * sy - 0.5, 0.0, rect.height - 1.0);
     const int y0 = static_cast<int>(fy), y1 = std::min(y0 + 1, rect.height - 1);
-    const double wy = fy - y0;
+    const int wy = static_cast<int>((fy - y0) * 256.0 + 0.5);
     const uint8_t* row0 = gray + static_cast<size_t>(rect.y + y0) * sourceWidth + rect.x;
     const uint8_t* row1 = gray + static_cast<size_t>(rect.y + y1) * sourceWidth + rect.x;
+    uint8_t* line = out + static_cast<size_t>(y) * outWidth;
     for (int x = 0; x < outWidth; x++) {
-      const double fx = std::clamp((x + 0.5) * sx - 0.5, 0.0, rect.width - 1.0);
-      const int x0 = static_cast<int>(fx), x1 = std::min(x0 + 1, rect.width - 1);
-      const double wx = fx - x0;
-      const double top = row0[x0] + (row0[x1] - row0[x0]) * wx;
-      const double bottom = row1[x0] + (row1[x1] - row1[x0]) * wx;
-      out[static_cast<size_t>(y) * outWidth + x] = static_cast<uint8_t>(top + (bottom - top) * wy + 0.5);
+      const Tap& t = taps[x];
+      const int top = row0[t.x0] * (256 - t.w) + row0[t.x1] * t.w;
+      const int bottom = row1[t.x0] * (256 - t.w) + row1[t.x1] * t.w;
+      line[x] = static_cast<uint8_t>((top * (256 - wy) + bottom * wy + 32768) >> 16);
     }
+    if ((y & 15) == 15) yieldNow();
   }
 }
 
@@ -134,8 +151,11 @@ void drawScreen(const uint8_t* gray, const int sourceWidth, const int sourceHeig
       const int lx = left + x;
       out[static_cast<size_t>(boxWidth - 1 - lx) * screenWidth + ly] = row[x];
     }
+    if ((y & 31) == 31) yieldNow();
   }
 }
+
+void setYieldHook(const YieldHook hook) { yieldHook = hook; }
 
 size_t xthBytes(const int width, const int height) {
   return ((static_cast<size_t>(width) * height + 7) / 8) * 2;
@@ -167,6 +187,7 @@ void packXth(const uint8_t* gray, const int width, const int height, uint8_t* pl
       plane1[at] |= bits1;
       plane2[at] |= bits2;
     }
+    if ((y0 & 63) == 56) yieldNow();
   }
 }
 
@@ -213,6 +234,7 @@ void packLevels(const uint8_t* gray, const int width, const int height, uint8_t*
       plane1[at] |= bits1;
       plane2[at] |= bits2;
     }
+    if ((y0 & 63) == 56) yieldNow();
   }
 }
 

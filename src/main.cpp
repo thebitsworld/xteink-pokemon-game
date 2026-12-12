@@ -2369,6 +2369,7 @@ void loop() {
   simulatorHomeKeyInput.update();
 #endif
   if (activityManager.requiresExclusiveStorageLoop()) {
+    comic_convert::tick(false, true);  // a CBZ conversion lets go of the card and waits (PLAN 147)
     // USB Drive owns the USB PHY and raw SD card. Keep the normal serial
     // transfer handler suspended with the other filesystem users.
     activityManager.loop();
@@ -2531,7 +2532,6 @@ void loop() {
   // A comic page decoding in the background gives way at once (the reader's render task would hold this input).
   if (userInputReceived) {
     comic_background::stop();
-    comic_convert::tick(true, 0);  // a page being converted gives way too
   }
   // Match upstream after all input sources have been sampled, before shortcut returns.
   idleDisplayWhileAwake();
@@ -2730,7 +2730,7 @@ void loop() {
     return;
   }
 
-  comic_convert::tick(userInputReceived, millis() - lastActivityTime);
+  comic_convert::tick(userInputReceived, false);
 #ifdef SIMULATOR
   const bool chargingForConversion = comic_convert::keepsAwake(gpio.isUsbConnected());
 #else
