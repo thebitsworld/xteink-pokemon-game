@@ -1,6 +1,7 @@
 #include "ComicConvert.h"
 
 #include <algorithm>
+#include <vector>
 #include <cmath>
 #include <cstring>
 
@@ -140,6 +141,9 @@ size_t xthBytes(const int width, const int height) {
   return ((static_cast<size_t>(width) * height + 7) / 8) * 2;
 }
 
+// The planes are column-major (a byte holds eight rows of one column), so they are filled eight rows at a time:
+// each byte is put together in registers and stored once. Bit by bit straight into PSRAM took about 3 s a screen on
+// the Plus (684x1216) and starved the idle task (task watchdog, 2026-12-12).
 void packXth(const uint8_t* gray, const int width, const int height, uint8_t* planes) {
   const size_t planeBytes = xthBytes(width, height) / 2;
   memset(planes, 0, planeBytes * 2);
@@ -148,15 +152,20 @@ void packXth(const uint8_t* gray, const int width, const int height, uint8_t* pl
   const size_t columnBytes = (static_cast<size_t>(height) + 7) / 8;
   // Dither level (0 black ... 3 white) to the XTH value (0 white, 1 dark gray, 2 light gray, 3 black).
   constexpr uint8_t XTH_VALUE[4] = {3, 1, 2, 0};
-  for (int y = 0; y < height; y++) {
-    const uint8_t* row = gray + static_cast<size_t>(y) * width;
-    const uint8_t mask = static_cast<uint8_t>(0x80 >> (y & 7));
+  for (int y0 = 0; y0 < height; y0 += 8) {
+    const int rows = std::min(8, height - y0);
     for (int x = 0; x < width; x++) {
-      const uint8_t value = XTH_VALUE[ditherLevel(row[x], x, y)];
-      if (value == 0) continue;
-      const size_t at = static_cast<size_t>(width - 1 - x) * columnBytes + y / 8;
-      if (value & 2) plane1[at] |= mask;
-      if (value & 1) plane2[at] |= mask;
+      uint8_t bits1 = 0, bits2 = 0;
+      for (int k = 0; k < rows; k++) {
+        const int y = y0 + k;
+        const uint8_t value = XTH_VALUE[ditherLevel(gray[static_cast<size_t>(y) * width + x], x, y)];
+        const uint8_t mask = static_cast<uint8_t>(0x80 >> k);
+        if (value & 2) bits1 |= mask;
+        if (value & 1) bits2 |= mask;
+      }
+      const size_t at = static_cast<size_t>(width - 1 - x) * columnBytes + y0 / 8;
+      plane1[at] |= bits1;
+      plane2[at] |= bits2;
     }
   }
 }
@@ -178,18 +187,31 @@ void packLevels(const uint8_t* gray, const int width, const int height, uint8_t*
   uint8_t* plane2 = planes + planeBytes;
   const size_t columnBytes = (static_cast<size_t>(height) + 7) / 8;
   constexpr uint8_t XTH_VALUE[4] = {3, 1, 2, 0};
-  size_t index = 0;
-  for (int y = 0; y < height; y++) {
-    const uint8_t* row = gray + static_cast<size_t>(y) * width;
-    const uint8_t mask = static_cast<uint8_t>(0x80 >> (y & 7));
-    for (int x = 0; x < width; x++, index++) {
-      const uint8_t level = grayLevel16(row[x], x, y);
-      levels[index / 2] |= static_cast<uint8_t>((index & 1) ? level : level << 4);
-      const uint8_t value = XTH_VALUE[levelCode(level)];
-      if (value == 0) continue;
-      const size_t at = static_cast<size_t>(width - 1 - x) * columnBytes + y / 8;
-      if (value & 2) plane1[at] |= mask;
-      if (value & 1) plane2[at] |= mask;
+  // grayLevel16 for each of the 16 Bayer cells and 256 grays, worked out once a screen (no division per pixel).
+  std::vector<uint8_t> table(16 * 256);
+  for (int cell = 0; cell < 16; cell++) {
+    for (int g = 0; g < 256; g++) {
+      table[cell * 256 + g] = grayLevel16(static_cast<uint8_t>(g), cell & 3, cell >> 2);
+    }
+  }
+  // Eight rows at a time, as packXth: each plane byte stored once.
+  for (int y0 = 0; y0 < height; y0 += 8) {
+    const int rows = std::min(8, height - y0);
+    for (int x = 0; x < width; x++) {
+      uint8_t bits1 = 0, bits2 = 0;
+      for (int k = 0; k < rows; k++) {
+        const int y = y0 + k;
+        const size_t index = static_cast<size_t>(y) * width + x;
+        const uint8_t level = table[((y & 3) * 4 + (x & 3)) * 256 + gray[index]];
+        levels[index / 2] |= static_cast<uint8_t>((index & 1) ? level : level << 4);
+        const uint8_t value = XTH_VALUE[levelCode(level)];
+        const uint8_t mask = static_cast<uint8_t>(0x80 >> k);
+        if (value & 2) bits1 |= mask;
+        if (value & 1) bits2 |= mask;
+      }
+      const size_t at = static_cast<size_t>(width - 1 - x) * columnBytes + y0 / 8;
+      plane1[at] |= bits1;
+      plane2[at] |= bits2;
     }
   }
 }

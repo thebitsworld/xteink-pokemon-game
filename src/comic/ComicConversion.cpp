@@ -48,6 +48,13 @@ constexpr uint32_t TASK_STACK_BYTES = 64 * 1024;
 #else
 constexpr uint32_t TASK_STACK_BYTES = 32 * 1024;
 #endif
+// Priority 1, above core 0's idle task: the idle priority left the conversion about half the core (decodes 3 s ->
+// 8 s on the Plus). The idle task, which feeds the task watchdog, gets the core at every SD transfer and at
+// letIdleRun() between the steps of a page, none of which runs near the watchdog's 5 s (one did, starving IDLE0 on
+// the Plus, 2026-12-12: packing 16 levels bit by bit into PSRAM).
+constexpr UBaseType_t WORKER_PRIORITY = 1;
+
+void letIdleRun() { delay(1); }
 
 std::mutex mutex;  // guards queue, paused, shown
 std::vector<std::string> queue;
@@ -273,6 +280,7 @@ Result convertPage(Job& job) {
   int width = 0, height = 0;
   bool stopped = false;
   uint8_t* gray = decodeGray(job, page, width, height, stopped);
+  letIdleRun();
   if (stopped) return Result::Stopped;
   std::vector<cv::Screen> screens;
   if (!gray) {
@@ -299,6 +307,7 @@ Result convertPage(Job& job) {
       }
     }
     screens = cv::planPage(width, height, panels, static_cast<cv::Layout>(job.options.layout), job.options.rightToLeft);
+    letIdleRun();
   }
   const unsigned long decoded = millis();
   if (job.screens + screens.size() > cv::MAX_SCREENS) {
@@ -328,6 +337,7 @@ Result convertPage(Job& job) {
       break;
     }
     cv::drawScreen(gray, width, height, screens[i], job.screenWidth, job.screenHeight, screen.data());
+    letIdleRun();
     cv::pageHeader(record.data(), job.screenWidth, job.screenHeight);
     if (levels > 0) {
       // The XTH bits, then the 16 levels (the reader reads them past the bits on a panel with 16 levels).
@@ -341,7 +351,7 @@ Result convertPage(Job& job) {
     ok = data.write(record.data(), record.size()) == record.size() && table.write(entry, sizeof(entry)) == sizeof(entry);
     offset += record.size();
     written++;
-    delay(1);  // let the idle task run between screens
+    letIdleRun();
   }
   if (data) data.close();
   if (table) table.close();
@@ -519,10 +529,10 @@ void workerMain(void*) {
 void ensureTask() {
   if (task) return;
 #ifdef SIMULATOR
-  xTaskCreate(&workerMain, "ComicConvert", TASK_STACK_BYTES, nullptr, 1, &task);
+  xTaskCreate(&workerMain, "ComicConvert", TASK_STACK_BYTES, nullptr, WORKER_PRIORITY, &task);
 #else
   // PSRAM stack (the AI tasks do the same): internal RAM is short while a big comic is open.
-  if (xTaskCreatePinnedToCoreWithCaps(&workerMain, "ComicConvert", TASK_STACK_BYTES, nullptr, 1, &task, 0,
+  if (xTaskCreatePinnedToCoreWithCaps(&workerMain, "ComicConvert", TASK_STACK_BYTES, nullptr, WORKER_PRIORITY, &task, 0,
                                       MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
     task = nullptr;
   }
@@ -666,6 +676,11 @@ void setComicReaderOpen(const bool open) {
 
 bool working() { return busy.load(); }
 
+bool holdsFullClock() {
+  std::lock_guard<std::mutex> lock(mutex);
+  return !queue.empty() && !pausedFlag;
+}
+
 bool keepsAwake(const bool usbConnected) {
   if (!usbConnected) return false;
   std::lock_guard<std::mutex> lock(mutex);
@@ -687,6 +702,7 @@ void begin() {}
 bool start(const std::string&, const Options&) { return false; }
 bool levels16Available() { return false; }
 Options savedOptions(const std::string&) { return {}; }
+bool holdsFullClock() { return false; }
 void stop(const std::string&) {}
 bool removeConverted(const std::string&) { return false; }
 void setPaused(bool) {}

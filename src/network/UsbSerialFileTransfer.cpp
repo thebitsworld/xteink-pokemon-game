@@ -1247,7 +1247,8 @@ ProcessResult handleLine() {
     char* end = nullptr;
     lastTapRequest.x = static_cast<int>(strtol(lineBuffer + 8, &end, 10));
     if (!end || *end != ',') return ProcessResult::None;
-    lastTapRequest.y = static_cast<int>(strtol(end + 1, nullptr, 10));
+    lastTapRequest.y = static_cast<int>(strtol(end + 1, &end, 10));
+    lastTapRequest.holdMs = (end && *end == ',') ? static_cast<int>(strtol(end + 1, nullptr, 10)) : 0;
     return ProcessResult::TapRequested;
   }
   if (strncmp(lineBuffer, "CMD:SWIPE:", 10) == 0) {

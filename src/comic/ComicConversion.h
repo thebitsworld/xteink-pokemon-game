@@ -67,6 +67,11 @@ void setComicReaderOpen(bool open);
 // True while a page is being converted (the CPU stays at full speed: clock changes mid-decode crashed the Plus).
 bool working();
 // On a charger with a comic queued (not paused), the reader stays awake until the queue is done.
+// True while a conversion is queued and not paused: the CPU clock must not change then. On the Plus a clock
+// change switches the MSPI (PSRAM) speed under the conversion task on the other core, which corrupted memory and
+// crashed the unit (2026-12-12, an I2C handle overwritten mid-conversion).
+bool holdsFullClock();
+
 bool keepsAwake(bool usbConnected);
 // Before deep sleep: stop the page in progress and wait (a little) for the task to let go of the card.
 void suspendForSleep();

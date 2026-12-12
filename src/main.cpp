@@ -2274,7 +2274,8 @@ void loop() {
   // change switches the MSPI speed under it).
   const auto usbAudio = plus_usb_audio::state();
   const bool usbAudioSession = usbAudio != plus_usb_audio::State::Off && usbAudio != plus_usb_audio::State::Failed;
-  HalPowerManager::setPlusCpuSaving(SETTINGS.plusCpuSaving == 1 && !plusaudio::isOpen() && !usbAudioSession);
+  HalPowerManager::setPlusCpuSaving(SETTINGS.plusCpuSaving == 1 && !plusaudio::isOpen() && !usbAudioSession &&
+                                    !comic_convert::holdsFullClock());
 #endif
 
 #ifndef SIMULATOR
@@ -2382,7 +2383,7 @@ void loop() {
     } else {
       // No host is active, so a slower loop is safe. The activity itself times
       // out the raw-storage handoff rather than entering deep sleep detached.
-      powerManager.setPowerSaving(true);
+      powerManager.setPowerSaving(!comic_convert::holdsFullClock());
       delay(50);
     }
     return;
@@ -2488,7 +2489,11 @@ void loop() {
     const auto& tap = UsbSerialFileTransfer::tapRequest();
     float nx = 0, ny = 0;
     panelPoint(tap.x, tap.y, nx, ny);
-    gpio.injectTouchTap(nx, ny);
+    if (tap.holdMs >= 500) {
+      gpio.injectTouchLongPress(nx, ny);
+    } else {
+      gpio.injectTouchTap(nx, ny);
+    }
     logSerial.printf("KEY_OK:TAP %d,%d\n", tap.x, tap.y);
   }
   if (usbResult == UsbSerialFileTransfer::ProcessResult::SwipeRequested) {
@@ -2539,9 +2544,9 @@ void loop() {
   if (userInputReceived || transitionWasAborted || usbResult == UsbSerialFileTransfer::ProcessResult::SyncActivity) {
     lastActivityTime = millis();         // Reset inactivity timer
     powerManager.setPowerSaving(false);  // Restore normal CPU frequency on user activity
-  } else if (comic_convert::working()) {
-    // A comic page is being converted (PLAN 147): full clock until it is done (clock changes mid-decode once
-    // crashed the Plus).
+  } else if (comic_convert::holdsFullClock()) {
+    // A comic conversion is queued (PLAN 147): full clock the whole time, never switched while a page may be
+    // decoding (a switch every loop crashed the Plus, 2026-12-12).
     powerManager.setPowerSaving(false);
   } else if (activityManager.preventAutoSleep()) {
     // Blocking sleep alone doesn't reset the inactivity timer (some activities,
@@ -2877,7 +2882,8 @@ void loop() {
     if (millis() - lastActivityTime >= HalPowerManager::IDLE_POWER_SAVING_MS) {
       // If we've been inactive for a while, increase the delay to save power
       // The Bluetooth radio keeps the CPU at full speed while it is up.
-      if (!bt::running()) powerManager.setPowerSaving(true);  // Lower CPU frequency after extended inactivity
+      // Not while Bluetooth is up, nor while a comic conversion is queued (comic_convert::holdsFullClock).
+      if (!bt::running() && !comic_convert::holdsFullClock()) powerManager.setPowerSaving(true);
       waitForInput(50);
     } else {
       // Short delay to prevent tight loop while still being responsive

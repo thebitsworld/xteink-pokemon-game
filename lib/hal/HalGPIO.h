@@ -35,6 +35,7 @@ class HalGPIO {
   float injectedTapX = 0.0f;
   float injectedTapY = 0.0f;
   // A swipe from the host (CMD:SWIPE): one frame released with these start/end points (normalized panel coordinates).
+  uint8_t injectedLongPressPhase = 0;  // test builds: 1 pending, 2 this frame (CMD:TAP:x,y,<ms >= 500>)
   bool injectedSwipePending = false;
   bool injectedSwipeNow = false;
   float injectedSwipe[4] = {};
@@ -153,6 +154,7 @@ class HalGPIO {
   // Test builds only: tap at a normalized panel point on the next frames (see injectedTapPhase).
   void injectTouchTap(float nx, float ny);
   void injectTouchSwipe(float nxStart, float nyStart, float nxEnd, float nyEnd);
+  void injectTouchLongPress(float nx, float ny);
 #endif
 #else
   constexpr bool hasTouch() const { return false; }

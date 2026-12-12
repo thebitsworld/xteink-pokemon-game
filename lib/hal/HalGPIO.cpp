@@ -198,6 +198,7 @@ void HalGPIO::update() {
 #if CROSSINK_SERIAL_INPUT && CROSSINK_APP_CAP_TOUCH
   injectedSwipeNow = injectedSwipePending;
   injectedSwipePending = false;
+  injectedLongPressPhase = injectedLongPressPhase == 1 ? 2 : 0;
   if (injectedTapPhase != 0) {
     injectedTapPhase = injectedTapPhase == 1 ? 2 : 0;
   } else if (injectedTapPending) {
@@ -330,6 +331,11 @@ void HalGPIO::injectTouchTap(const float nx, const float ny) {
   injectedTapY = ny;
   injectedTapPending = true;
 }
+void HalGPIO::injectTouchLongPress(const float nx, const float ny) {
+  injectedTapX = nx;
+  injectedTapY = ny;
+  injectedLongPressPhase = 1;
+}
 void HalGPIO::injectTouchSwipe(const float nxStart, const float nyStart, const float nxEnd, const float nyEnd) {
   injectedSwipe[0] = nxStart;
   injectedSwipe[1] = nyStart;
@@ -366,7 +372,16 @@ bool HalGPIO::isTouchTapCandidate(float& nx, float& ny, unsigned long& heldMs) c
   return inputMgr.isTouchTapCandidate(nx, ny, heldMs);
 }
 
-bool HalGPIO::wasTouchLongPress(float& nx, float& ny) const { return inputMgr.wasTouchLongPress(nx, ny); }
+bool HalGPIO::wasTouchLongPress(float& nx, float& ny) const {
+#if CROSSINK_SERIAL_INPUT
+  if (injectedLongPressPhase == 2) {
+    nx = injectedTapX;
+    ny = injectedTapY;
+    return true;
+  }
+#endif
+  return inputMgr.wasTouchLongPress(nx, ny);
+}
 
 void HalGPIO::suppressTouchContact() { inputMgr.suppressTouchContact(); }
 

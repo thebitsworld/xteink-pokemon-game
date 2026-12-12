@@ -29,6 +29,7 @@ const KeyRequest& keyRequest();
 struct TapRequest {
   int x = 0;
   int y = 0;
+  int holdMs = 0;  // "CMD:TAP:<x>,<y>,<ms>": 500 or more is a long press
 };
 const TapRequest& tapRequest();
 
