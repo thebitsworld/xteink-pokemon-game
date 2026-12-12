@@ -286,7 +286,9 @@ nạp firmware trên web có sao lưu, cập nhật qua Wi-Fi và thẻ SD. Ph�
     rảnh 5 s thì luồng vẽ giải thêm một trang, cắm sạc thì không tự ngủ tới khi xong, menu "Chuẩn bị cả truyện" (số
     trang đã xong, bấm để chạy liền / dừng). Chưa làm: nén / gói 4 bit (Plus vẫn 830 KB một trang), kiểm tra chỗ trống
     trên thẻ (3 lần lỗi liền thì dừng). Cần đo trên máy: lật trang đã chuẩn bị, thời gian chuẩn bị, pin khi chạy nền.
-    Đính chính: bộ đệm trang vốn đã ở cỡ màn hình và giữ trong PSRAM từ v2.8.2; ~1,3 s của mỗi lần lật là màn hình tự
+    **2026-12-12 thử trên máy:** sửa tệp 2.176 trang treo Plus (hết RAM trong vì tên trang), lật trang / Back bị mất khi
+    đang giải nền (nay mọi đầu vào dừng phần giải nền), một lần Plus tự khởi động lại khi chuẩn bị nền (giữ xung CPU);
+    số đo và phần còn thấy trong cbz-mobi-proposal.md "Tiến độ CBZ". Đính chính: bộ đệm trang vốn đã ở cỡ màn hình và giữ trong PSRAM từ v2.8.2; ~1,3 s của mỗi lần lật là màn hình tự
     làm mới mức xám (XTCH cũng chịu), nên cái chậm thật là trang chưa giải. Đề xuất ban đầu: Vì sao chậm hơn XTC:
     XTC / XTCH là trang màn hình dựng sẵn (1 bit / 2 bit, không có bản 16 mức), máy chỉ đọc 100-200 KB; bộ đệm CBZ hiện
     là 1 byte / điểm ở cỡ ảnh gốc (~1,9 MB một trang 1209x1612), phải đọc lại rồi co, nên trang đã giải sẵn vẫn 1,5 s

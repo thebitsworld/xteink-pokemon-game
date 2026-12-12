@@ -253,3 +253,18 @@ X4 Pro và Plus (không cho X3 vì flash).
   giải mã lại kể cả khi có bộ đệm; `findComicPanels` cấp bản xám cỡ trang (X4 Pro 384 KB, Plus ~830 KB, PSRAM), tìm
   khung, ghi `pages_c<k>/<bucket>/k<n>.pnl` ("CPN1", cỡ trang, rtl, số khung, các khung 16 bit). Chuẩn bị nền và
   giải trước trang sau cũng tạo tệp này (một lần giải mã).
+- 2026-12-12, trên máy của chủ máy (bản thử 8c9639e3c, X4 Pro và Plus): giải mã một trang 3,1-3,7 s X4 Pro /
+  3,5-4,7 s Plus, tách khung trên ảnh xám thêm 0,3-0,7 s / 0,5-1,1 s. Ba lỗi chủ máy gặp, đã sửa:
+  - Tệp 611 MB (2.176 trang, tên ~98 byte) treo Plus: mỗi tên trang là một chuỗi riêng, khối nhỏ luôn ở RAM trong,
+    ~240 KB, còn 740 byte nên mọi trang giải mã lỗi. Nay `comic::PageList` giữ tên trong một vùng (PSRAM); RAM trong
+    giữ ~175 KB khi mở truyện này.
+  - Lật trang / Back / phím Home "không ăn": giải trước trang sau và chuẩn bị nền chạy trên luồng vẽ 4-5 s một trang,
+    vòng của trình đọc chờ khoá vẽ nên lần bấm bị mất (thấy lại trên X4 Pro bằng bản cũ). Nay mọi đầu vào (phím,
+    chạm, phím cảm ứng trước của Plus) đặt `comic_background::stop()`, bộ giải JPEG / PNG dừng ở lần đọc / hàng kế
+    (`RenderConfig::shouldStop`), trang đó chuẩn bị lại sau. Đo trên Plus: Back trong lúc chuẩn bị nền -> phần nền
+    dừng ngay, về màn hình chính ~2 s (1,7 s là đọc lại thư mục ZIP cho thẻ Hôm nay); một lần (trong 4) Back vẫn chờ
+    hết trang đang giải, chưa rõ vì sao.
+  - Plus khởi động lại một lần (INT_WDT, CPU_LOCKUP) khi chuẩn bị nền: CPU đổi 320 / 80 MHz giữa mỗi hai trang. Nay
+    trình đọc giữ xung đủ khi có việc nền (`skipLoopDelay`); 3 phút, 35 trang sau đó không lỗi (xung còn đổi vài lần).
+  Còn thấy: trang đầu khi mở hiện hai lần (vẽ lại ~1,9 s); trang đầu X4 Pro một lần chỉ giải hệ số DC (thiếu khối
+  PSRAM lúc đó); mỗi trang của tệp lớn quét lại thư mục ZIP trên thẻ (~0,4 s).
