@@ -1,4 +1,4 @@
-## [Unreleased]
+## [2.9.0] - 2026-12-12
 
 ### Added
 
@@ -32,6 +32,20 @@
   each enlarged (up to 1.8 times) in the middle of a white screen, in reading order (right to left for manga); after
   the last panel the next page opens on its first. Panels are found from the white gutters between them, as comic
   converters do; a page without clear panels, and a double page, shows whole.
+- **Convert a comic to panel screens (X4 Pro, Metalio Plus).** Hold a comic in the Library and choose **Convert to
+  panels**: pick **Colors** (4, or 16 on the Plus), **Reading** (right to left or left to right) and **Pages** (Mix: a
+  double page turned to landscape; All portrait: a double page cut in its two halves in reading order; All landscape:
+  every screen turned), then **Start converting**. The choices made last time are offered again. The reader works on
+  it in the background at once, while you go on using it: each page is decoded once, each panel becomes a screen of
+  its own and a page without panels one screen, written into an XTCH book in the comic's cache folder (the CBZ itself
+  is kept). The pull-down panel shows the comic, the pages done and **Pause** / **Stop**; it waits while a comic is
+  open and during sleep, and goes on afterwards from the page it was on (Stop, then Start with the same choices, goes
+  on too). On a charger it stays awake until the comic is done. From then on, opening the comic opens its panel
+  screens, which turn as fast as any XTC book. The book menu then has **Delete converted panels**. About 3 s a page
+  on the Plus, plus 0.2 s (4 colors) to 0.7 s (16 colors) a screen; 16 colors take about 620 KB a screen on the card.
+- **Zoom in for XTC and XTCH books (every reader).** Hold the page half a second, or choose **Zoom in** in the
+  reader menu: the page shows in four overlapping parts, stepped through with the page keys in the book's reading
+  order; **Back** returns to the whole page.
 
 ### Fixed
 

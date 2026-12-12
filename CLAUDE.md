@@ -5,8 +5,19 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. The long session-by-session narrative it used to hold
 is in git history (before 2026-10-08).
 
-## Where things stand (2026-12-12, v2.8.2 released)
+## Where things stand (2026-12-12, v2.9.0 released)
 
+- Handoff (2026-12-12, second session, dev machine `quang`, Plus on COM9): v2.9.0 released from main (MOBI, CBZ,
+  panel view and everything in its CHANGELOG section). New in it: CBZ -> XTCH panel conversion on the reader (PLAN 147,
+  `src/comic/ComicConversion`, `lib/Comic/ComicConvert`), its options menu remembering the last choices, XTC/XTCH 2x2
+  zoom. Fixes found on the owner's Plus (One Piece 01, 1032 pages, 16 levels): never change the CPU clock while a
+  conversion is queued (`comic_convert::holdsFullClock`; a clock switch changes the S31's MSPI speed under the task on
+  the other core and corrupted memory), no double math per pixel on the S31 (software: watchdog), the converter's
+  loops call a yield hook, screen records written 32 KB at a time. The conversion starts at once and keeps going
+  during input (owner's choice); it holds while a CBZ is open, in sleep and for USB Drive. Test builds take
+  `CMD:TAP:x,y,ms` (>= 500 ms: a long press) to open a book's menu over serial. The owner's Plus runs a test build of
+  this (CROSSINK_SERIAL_INPUT), at the owner's wish. Serial file reads: `CMND` + `T` + u16 length + path, only on
+  Home, not hidden (`.`) paths; `/crash_report.txt` is readable that way.
 - Handoff (end of 2026-12-12 session): main pushed at 859841d83, nothing released since v2.8.2 (CHANGELOG [Unreleased]
   has MOBI, CBZ, cards-kept pages, panel view, XTC scaled to the screen). Done this session, all on main:
   XTC/XTCH pages made for another screen scaled to fit (25266b4fa); CBZ pages kept on the card + background

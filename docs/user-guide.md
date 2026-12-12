@@ -730,6 +730,27 @@ half seconds a page) and room on the card: about 96 KB a page on the X4 Pro, 830
 Contrast and reading direction are remembered for each comic. A double page (wider than tall) is drawn sideways:
 turn the reader to landscape to read it. WebP pages are not supported (convert them to JPEG on a computer).
 
+#### Converting a comic to panel screens
+
+For the fastest reading, the reader can turn a comic into a book of panel screens, the way comic converters on a
+computer do. Hold the comic in the Library and choose **Convert to panels**, then:
+
+- **Colors**: 4 colors, or 16 colors on the Metalio Plus (smoother greys, three times the room on the card).
+- **Reading**: right to left (manga) or left to right: the order of the panels, and of the halves of a cut page.
+- **Pages**: **Mix** turns a double page to landscape and keeps the rest upright; **All portrait** cuts a double page
+  in its two halves; **All landscape** turns every screen.
+- **Start converting**.
+
+The choices you made last time are offered again. The conversion starts at once and runs in the background while you
+use the reader; pull the panel down from the top of the screen to see how far it is, **Pause** it or **Stop** it. It
+waits while a comic is open and while the reader sleeps, and goes on afterwards from the page it was on. On a charger
+the reader stays awake until it is done; on battery it sleeps as usual, so leave a long comic on a charger (One Piece
+volume 1, about 1,000 pages, takes one to two hours on the Plus).
+
+When it is done, opening the comic opens its panel screens: each panel fills the screen and the pages turn as fast as
+in an XTC book. The CBZ file is kept; **Delete converted panels** in the same menu goes back to reading it page by
+page.
+
 ### Page Turning
 
 | Action            | Buttons                       |
@@ -789,6 +810,10 @@ default. Configure these actions, or disable the key while reading, in
 **Settings > Controls > Home Button**. On the **Metalio E-INK4 Plus**, the two
 touch keys below the screen turn pages by default; see
 [Controls](./controls.md#front-touch-keys-metalio-e-ink4-plus).
+
+**XTC** books (and comics converted to panels) can be zoomed: hold the page half a second, or choose **Zoom in** in
+the reader menu, to see it in four overlapping parts stepped through with the page keys; **Back** returns to the whole
+page.
 
 **XTC** and **TXT** books have fewer swipe shortcuts. For example, on X4 Pro,
 XTC keeps the swipe-up reader menu while its down-swipe frontlight panel is

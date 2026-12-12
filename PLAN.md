@@ -318,12 +318,17 @@ nạp firmware trên web có sao lưu, cập nhật qua Wi-Fi và thẻ SD. Ph�
     giữ nguyên tệp gốc + script Inkdex riêng, nhóm cấu hình Inkdex (bản gốc đã có Plus 684x1216), CBZ ảnh xám một kênh
     đúng cỡ màn hình, 16 mức cho Plus. Bản gốc xuất JPEG màu 3 kênh từ canvas; đã ghi `<Manga>YesAndRightToLeft`, máy
     ta đọc được.
-147. [lớn] **CBZ: máy tự chuyển thành sách khung (XTCH)**. **Đang làm 2026-12-12** (chủ máy duyệt; chưa phát hành, chưa
-    thử trên máy thật). Bấm giữ truyện trong Thư viện -> "Chuyển thành khung" -> chọn Màu (4 / 16 màu, 16 chỉ hiện
+147. [lớn] **CBZ: máy tự chuyển thành sách khung (XTCH)**. **Xong, phát hành v2.9.0 (2026-12-12)**, thử trên Plus của
+    chủ máy (One Piece 01, 1032 trang, 16 màu). Sửa sau khi thử trên Plus: giữ nguyên xung nhịp khi còn truyện trong
+    hàng chờ (đổi xung nhịp đổi tốc độ MSPI dưới task chuyển, ghi đè bộ nhớ: con trỏ I2C hỏng); đóng gói 8 hàng một
+    lần, nội suy số nguyên (double trên S31 là phần mềm: watchdog ở trang 46), hook nhường CPU 200 ms trong các vòng
+    lặp lớn, ghi thẻ từng khúc 32 KB (nhả khoá thẻ cho giao diện; ghi nhanh gấp ~3). Chủ máy đổi: chạy ngay khi bấm
+    Bắt đầu, không chờ máy rảnh, bấm phím không dừng trang (vẫn chờ khi mở truyện CBZ, khi ngủ, khi USB Drive).
+    Màn cấu hình nhớ lựa chọn trước (của truyện đó, không có thì lần gần nhất). Bấm giữ truyện trong Thư viện -> "Chuyển thành khung" -> chọn Màu (4 / 16 màu, 16 chỉ hiện
     trên máy có 16 mức: Plus), Chiều đọc (phải sang trái / trái sang phải), Dựng trang (mix: trang đôi xoay ngang;
     dọc toàn bộ: trang đôi chia hai nửa theo chiều đọc; ngang toàn bộ: mọi màn xoay) -> "Bắt đầu chuyển"; mặc định
-    4 màu, phải sang trái, mix. Máy làm ngầm (`src/comic/ComicConversion`, task riêng, ngăn xếp PSRAM) khi không bấm gì
-    5 s và không mở truyện CBZ; bấm là nhường ngay (làm lại trang đó sau); cắm sạc thì không tự ngủ tới khi xong; tiến độ
+    4 màu, phải sang trái, mix. Máy làm ngầm (`src/comic/ComicConversion`, task riêng, ngăn xếp PSRAM) ngay khi bấm
+    Bắt đầu (ban đầu chờ 5 s không bấm; bỏ theo chủ máy), không làm khi mở truyện CBZ; cắm sạc thì không tự ngủ tới khi xong; tiến độ
     giữ qua giấc ngủ (`<cache>/convert/job.bin`). Mỗi trang giải mã một lần thành ảnh xám (`RenderConfig::grayOnly`),
     tìm khung như 145, mỗi khung một màn (phóng tối đa 2x ảnh gốc), trang không khung một màn cả trang. Xong thì
     `<cache>/panels.xtch` + `panels.map` (màn đầu của mỗi trang CBZ); mở CBZ là mở sách khung (vị trí đọc
