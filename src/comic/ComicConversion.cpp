@@ -40,6 +40,7 @@ constexpr const char* JOB_DIR = "/convert";  // under the comic's cache
 constexpr uint32_t JOB_MAGIC = 0x32564343;   // "CCV2"
 constexpr size_t JOB_BYTES = 4 + 2 + 2 + 4 + 4 + 4 + 8 + 3;
 constexpr const char* OPTIONS_NAME = "/options.bin";  // under the job folder: what start() was given
+constexpr const char* LAST_OPTIONS_PATH = "/.crosspoint/comic_convert_options.bin";  // the last start()'s options
 constexpr int MAX_PAGE_FAILURES = 3;  // the same page failing this often stops the comic (card full, unreadable)
 constexpr size_t MAX_GRAY_PIXELS = 4u * 1024u * 1024u;
 #ifdef SIMULATOR
@@ -559,6 +560,27 @@ void begin() {
 
 bool levels16Available() { return renderer.gray16Enabled(); }
 
+namespace {
+bool readOptions(const std::string& file, Options& options) {
+  std::vector<uint8_t> bytes;
+  OwnedFileSwap::recover(file);
+  if (!readAll(file, bytes) || bytes.size() < 3 || bytes[2] > 2) return false;
+  options.levels16 = bytes[0] != 0 && levels16Available();
+  options.rightToLeft = bytes[1] != 0;
+  options.layout = static_cast<Layout>(bytes[2]);
+  return true;
+}
+}  // namespace
+
+Options savedOptions(const std::string& path) {
+  Options options;
+  // This comic's own (a conversion begun and stopped: the same options go on from where it was), else the last
+  // ones chosen for any comic, else the defaults.
+  if (readOptions(cacheOf(path) + JOB_DIR + OPTIONS_NAME, options)) return options;
+  readOptions(LAST_OPTIONS_PATH, options);
+  return options;
+}
+
 bool start(const std::string& path, const Options& options) {
   if (stateOf(path) == BookState::Done) return true;
   {
@@ -569,6 +591,7 @@ bool start(const std::string& path, const Options& options) {
     const uint8_t bytes[3] = {static_cast<uint8_t>(options.levels16 && levels16Available() ? 1 : 0),
                               static_cast<uint8_t>(options.rightToLeft ? 1 : 0), static_cast<uint8_t>(options.layout)};
     if (!OwnedFileSwap::save("CCV", dir + OPTIONS_NAME, bytes, sizeof(bytes))) return false;
+    OwnedFileSwap::save("CCV", LAST_OPTIONS_PATH, bytes, sizeof(bytes));
   }
   {
     std::lock_guard<std::mutex> lock(mutex);
@@ -663,6 +686,7 @@ namespace comic_convert {
 void begin() {}
 bool start(const std::string&, const Options&) { return false; }
 bool levels16Available() { return false; }
+Options savedOptions(const std::string&) { return {}; }
 void stop(const std::string&) {}
 bool removeConverted(const std::string&) { return false; }
 void setPaused(bool) {}

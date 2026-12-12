@@ -165,7 +165,8 @@ void showComicConversionOptions(Activity& host, GfxRenderer& renderer, MappedInp
 void chooseComicConversionOptions(Activity& host, GfxRenderer& renderer, MappedInputManager& mappedInput,
                                   const std::string& fullPath, const std::string& title,
                                   std::function<void(const char* message)> done) {
-  showComicConversionOptions(host, renderer, mappedInput, fullPath, title, comic_convert::Options{}, std::move(done));
+  showComicConversionOptions(host, renderer, mappedInput, fullPath, title, comic_convert::savedOptions(fullPath),
+                             std::move(done));
 }
 
 bool runComicConversionAction(const FileBrowserAction action, const std::string& fullPath, const char*& message) {

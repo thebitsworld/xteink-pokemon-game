@@ -29,6 +29,9 @@ struct Options {
 };
 // A panel that shows 16 levels (else the option is not offered).
 bool levels16Available();
+// The options to offer when a comic is started: its own if a conversion of it was begun (so a stopped one goes on
+// rather than starting over), else the last ones chosen, else the defaults.
+Options savedOptions(const std::string& path);
 
 struct Status {
   bool active = false;   // a comic is queued
