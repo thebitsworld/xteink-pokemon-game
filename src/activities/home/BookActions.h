@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -20,6 +21,14 @@ std::vector<FileBrowserActionActivity::MenuItem> buildBookActionItems(const std:
 void syncProgress(GfxRenderer& renderer, MappedInputManager& mappedInput, const std::string& fullPath,
                   PendingOverlayResume returnResume);
 bool hasClearableBookCache(const std::string& path);
+// CBZ panel conversion (PLAN 147): runs a Start / Stop / Remove action chosen from a book's menu. False for any
+// other action; else true, with the toast to show in `message`.
+bool runComicConversionAction(FileBrowserAction action, const std::string& fullPath, const char*& message);
+// Start: asks the conversion's options first (colors, reading direction, page layout; 4 grays, right to left and
+// mix to begin with), then queues the comic. `done` gets the toast to show, or nullptr when cancelled.
+void chooseComicConversionOptions(Activity& host, GfxRenderer& renderer, MappedInputManager& mappedInput,
+                                  const std::string& fullPath, const std::string& title,
+                                  std::function<void(const char* message)> done);
 bool canSendNearby(const std::string& path);
 void clearFileMetadata(const std::string& fullPath);
 bool clearBookCache(const std::string& fullPath);

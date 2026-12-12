@@ -57,7 +57,7 @@ struct PixelCache {
   PixelCache& operator=(const PixelCache&) = delete;
 
   static constexpr int MIN_BAND_ROWS = 16;
-  static constexpr size_t MAX_BAND_BYTES = 24 * 1024;  // band working-set ceiling
+  static constexpr size_t MAX_BAND_BYTES = 48 * 1024;  // band working-set ceiling (CBZ panels zoomed past the image's pixels: ~30 KB)
 
   // Open the cache file, write the header, and allocate a band buffer big enough
   // to hold the tallest single decode block (maxBlockDstRows output rows).

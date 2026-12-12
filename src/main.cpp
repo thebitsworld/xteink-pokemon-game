@@ -146,6 +146,7 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #include "activities/ActivityManager.h"
 #include "activities/boot_sleep/ImageFolderIndex.h"
 #include "activities/home/BookActions.h"
+#include "comic/ComicConversion.h"
 #include "activities/reader/KOReaderSyncActivity.h"
 #include "activities/reader/ReaderUtils.h"
 #include "activities/reader/ReadingStatsUtils.h"
@@ -1335,6 +1336,7 @@ void enterDeepSleep(bool fromTimeout) {
 #ifndef SIMULATOR
   gpio.stopButtonCapture();
 #endif
+  comic_convert::suspendForSleep();  // the page in progress stops and lets go of the card
   HalPowerManager::Lock powerLock;  // Ensure we are at normal CPU frequency for sleep preparation
   APP_STATE.lastSleepFromReader = activityManager.isReaderActivity();
 #if CROSSINK_DESK && CROSSINK_REMINDERS
@@ -1852,6 +1854,7 @@ void setup() {
   pluginevents::refreshSubscriptions();
   Storage.installDateTimeCallback(&SETTINGS.clockUtcOffsetQ);
   APP_STATE.loadFromFile();
+  comic_convert::begin();  // CBZ conversions queued before the last sleep go on (PLAN 147)
 #ifdef SIMULATOR
   prepareSimulatorSmokeState();
 #endif
@@ -2521,7 +2524,10 @@ void loop() {
 #endif
       ;
   // A comic page decoding in the background gives way at once (the reader's render task would hold this input).
-  if (userInputReceived) comic_background::stop();
+  if (userInputReceived) {
+    comic_background::stop();
+    comic_convert::tick(true, 0);  // a page being converted gives way too
+  }
   // Match upstream after all input sources have been sampled, before shortcut returns.
   idleDisplayWhileAwake();
 
@@ -2533,6 +2539,10 @@ void loop() {
   if (userInputReceived || transitionWasAborted || usbResult == UsbSerialFileTransfer::ProcessResult::SyncActivity) {
     lastActivityTime = millis();         // Reset inactivity timer
     powerManager.setPowerSaving(false);  // Restore normal CPU frequency on user activity
+  } else if (comic_convert::working()) {
+    // A comic page is being converted (PLAN 147): full clock until it is done (clock changes mid-decode once
+    // crashed the Plus).
+    powerManager.setPowerSaving(false);
   } else if (activityManager.preventAutoSleep()) {
     // Blocking sleep alone doesn't reset the inactivity timer (some activities,
     // e.g. a running slideshow, deliberately stay non-idle for a long time
@@ -2715,8 +2725,15 @@ void loop() {
     return;
   }
 
+  comic_convert::tick(userInputReceived, millis() - lastActivityTime);
+#ifdef SIMULATOR
+  const bool chargingForConversion = comic_convert::keepsAwake(gpio.isUsbConnected());
+#else
+  const bool chargingForConversion = comic_convert::keepsAwake(gpio.isUsbConnectedCached());
+#endif
   const unsigned long sleepTimeoutMs = SETTINGS.getSleepTimeoutMs();
-  if (sleepTimeoutMs > 0 && !activityManager.preventAutoSleep() && millis() - lastActivityTime >= sleepTimeoutMs) {
+  if (sleepTimeoutMs > 0 && !activityManager.preventAutoSleep() && !chargingForConversion &&
+      millis() - lastActivityTime >= sleepTimeoutMs) {
     LOG_DBG("SLP", "Auto-sleep triggered after %lu ms of inactivity", sleepTimeoutMs);
     if (deskTakesSleep()) {
       lastActivityTime = millis();

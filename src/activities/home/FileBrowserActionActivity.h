@@ -37,6 +37,13 @@ enum class FileBrowserAction : int {
   SyncProgress = 24,
   ImportKindleOnCard = 25,  // xteink-pokemon: Bookmarks & Clippings > Import Kindle clippings
   ImportKindleChooseFile = 26,
+  ComicConvertStart = 27,  // xteink-pokemon: CBZ panel conversion (PLAN 147)
+  ComicConvertStop = 28,
+  ComicConvertRemove = 29,
+  ComicConvertColors = 30,  // the options asked before a conversion starts
+  ComicConvertDirection = 31,
+  ComicConvertLayout = 32,
+  ComicConvertBegin = 33,
 };
 
 class FileBrowserActionActivity final : public Activity {

@@ -29,6 +29,7 @@
 #include "activities/reader/BookStatsActivity.h"
 #include "activities/reader/BookStatsTracking.h"
 #include "activities/reader/EpubReaderActivity.h"
+#include "comic/ComicConversion.h"
 #include "activities/reader/GlobalReadingStats.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -85,10 +86,100 @@ std::vector<FileBrowserActionActivity::MenuItem> buildBookActionItems(const std:
     items.push_back({FileBrowserAction::ToggleCompleted,
                      isBookCompleted(fullPath) ? StrId::STR_MARK_UNFINISHED : StrId::STR_MARK_FINISHED});
   }
+  if (comic_convert::AVAILABLE && FsHelpers::isComicBook(fullPath)) {
+    switch (comic_convert::stateOf(fullPath)) {
+      case comic_convert::BookState::None:
+        items.push_back({FileBrowserAction::ComicConvertStart, StrId::STR_COMIC_CONVERT_START});
+        break;
+      case comic_convert::BookState::Queued:
+      case comic_convert::BookState::Converting:
+        items.push_back({FileBrowserAction::ComicConvertStop, StrId::STR_COMIC_CONVERT_STOP});
+        break;
+      case comic_convert::BookState::Done:
+        items.push_back({FileBrowserAction::ComicConvertRemove, StrId::STR_COMIC_CONVERT_REMOVE});
+        break;
+    }
+  }
   if (includeRemoveFromRecents) {
     items.push_back({FileBrowserAction::RemoveFromRecents, StrId::STR_REMOVE_FROM_RECENTS_ACTION});
   }
   return items;
+}
+
+namespace {
+void showComicConversionOptions(Activity& host, GfxRenderer& renderer, MappedInputManager& mappedInput,
+                                const std::string& fullPath, const std::string& title,
+                                const comic_convert::Options options, std::function<void(const char*)> done) {
+  // The menu it came from is gone: the screen under it first, so the next menu does not open over the old one.
+  host.requestUpdateAndWait();
+  std::vector<FileBrowserActionActivity::MenuItem> items;
+  if (comic_convert::levels16Available()) {
+    items.push_back({FileBrowserAction::ComicConvertColors, StrId::STR_COMIC_CONVERT_COLORS,
+                     options.levels16 ? StrId::STR_COMIC_CONVERT_16 : StrId::STR_COMIC_CONVERT_4});
+  }
+  items.push_back({FileBrowserAction::ComicConvertDirection, StrId::STR_COMIC_CONVERT_DIRECTION,
+                   options.rightToLeft ? StrId::STR_COMIC_CONVERT_RTL : StrId::STR_COMIC_CONVERT_LTR});
+  const StrId layout = options.layout == comic_convert::Layout::Portrait    ? StrId::STR_COMIC_CONVERT_PORTRAIT
+                       : options.layout == comic_convert::Layout::Landscape ? StrId::STR_COMIC_CONVERT_LANDSCAPE
+                                                                            : StrId::STR_COMIC_CONVERT_MIX;
+  items.push_back({FileBrowserAction::ComicConvertLayout, StrId::STR_COMIC_CONVERT_LAYOUT, layout});
+  items.push_back({FileBrowserAction::ComicConvertBegin, StrId::STR_COMIC_CONVERT_BEGIN});
+  auto menu = makeUniqueNoThrow<FileBrowserActionActivity>(renderer, mappedInput, title, std::move(items), false);
+  if (!menu) {
+    done(tr(STR_COMIC_CONVERT_FAILED));
+    return;
+  }
+  host.startActivityForResult(
+      std::move(menu), [&host, &renderer, &mappedInput, fullPath, title, options, done](const ActivityResult& result) {
+        const auto* action = std::get_if<FileBrowserActionResult>(&result.data);
+        if (result.isCancelled || !action) {
+          done(nullptr);
+          return;
+        }
+        comic_convert::Options next = options;
+        switch (static_cast<FileBrowserAction>(action->action)) {
+          case FileBrowserAction::ComicConvertColors:
+            next.levels16 = !next.levels16;
+            break;
+          case FileBrowserAction::ComicConvertDirection:
+            next.rightToLeft = !next.rightToLeft;
+            break;
+          case FileBrowserAction::ComicConvertLayout:
+            next.layout = next.layout == comic_convert::Layout::Mix        ? comic_convert::Layout::Portrait
+                          : next.layout == comic_convert::Layout::Portrait ? comic_convert::Layout::Landscape
+                                                                           : comic_convert::Layout::Mix;
+            break;
+          case FileBrowserAction::ComicConvertBegin:
+            done(comic_convert::start(fullPath, next) ? tr(STR_COMIC_CONVERT_QUEUED) : tr(STR_COMIC_CONVERT_FAILED));
+            return;
+          default:
+            done(nullptr);
+            return;
+        }
+        // The choice changed: the options again, with it.
+        showComicConversionOptions(host, renderer, mappedInput, fullPath, title, next, done);
+      });
+}
+}  // namespace
+
+void chooseComicConversionOptions(Activity& host, GfxRenderer& renderer, MappedInputManager& mappedInput,
+                                  const std::string& fullPath, const std::string& title,
+                                  std::function<void(const char* message)> done) {
+  showComicConversionOptions(host, renderer, mappedInput, fullPath, title, comic_convert::Options{}, std::move(done));
+}
+
+bool runComicConversionAction(const FileBrowserAction action, const std::string& fullPath, const char*& message) {
+  switch (action) {
+    case FileBrowserAction::ComicConvertStop:
+      comic_convert::stop(fullPath);
+      message = tr(STR_COMIC_CONVERT_STOPPED);
+      return true;
+    case FileBrowserAction::ComicConvertRemove:
+      message = comic_convert::removeConverted(fullPath) ? tr(STR_COMIC_CONVERT_REMOVED) : tr(STR_COMIC_CONVERT_FAILED);
+      return true;
+    default:
+      return false;
+  }
 }
 
 void syncProgress(GfxRenderer& renderer, MappedInputManager& mappedInput, const std::string& fullPath,
@@ -171,6 +262,8 @@ void clearFileMetadata(const std::string& fullPath) {
 }
 
 bool clearBookCache(const std::string& fullPath) {
+  // A comic being converted keeps its work in the cache: take it off the queue first (PLAN 147).
+  if (comic_convert::AVAILABLE && FsHelpers::isComicBook(fullPath)) comic_convert::stop(fullPath);
   if (FsHelpers::hasEpubExtension(fullPath) || FsHelpers::hasXtcExtension(fullPath)) {
     return clearBookCachePreservingUserState(fullPath);
   }

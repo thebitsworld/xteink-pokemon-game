@@ -16,7 +16,7 @@ TEST(PixelCache, PaddedDecodeBlockCachesShortImage) {
 TEST(PixelCache, RejectsDecodeBandAboveMemoryCeiling) {
   Storage.reset();
   PixelCache cache;
-  EXPECT_FALSE(cache.begin("/large.pxc", 480, 1000, 0, 0, 300));
+  EXPECT_FALSE(cache.begin("/large.pxc", 480, 1000, 0, 0, 500));  // 502 rows x 120 bytes > 48 KB
   EXPECT_FALSE(Storage.exists("/large.pxc"));
 }
 

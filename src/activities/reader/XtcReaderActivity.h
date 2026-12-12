@@ -88,6 +88,11 @@ class XtcReaderActivity final : public Activity {
   };
 
   void renderPage(uint32_t pageToRender);
+  // xteink-pokemon: an XTC page's 2x2 zoom, as a CBZ page's: -1 the whole page, else the tile of page xtcZoomPage.
+  int xtcZoomTile = -1;
+  uint32_t xtcZoomPage = 0;
+  void setXtcZoom(int tile);
+  bool xtcRightToLeft() const;  // the book's header says right to left (a manga): tiles from the top right
 #if defined(CROSSINK_COMIC)
   // xteink-pokemon: CBZ pages (PLAN 119) are images decoded through ImageBlock. A whole page's decoded pixels stay
   // in the book's cache (pages_c<contrast>/<page / 100>/) for good, so a page decoded once - shown, decoded ahead or
@@ -119,7 +124,7 @@ class XtcReaderActivity final : public Activity {
     bool rightToLeft = false;
     int fitWidth = 0;
     int fitHeight = 0;
-    float zoom = 1.0f;
+    float maxZoom = 1.0f;  // the most a panel of this page is zoomed (each panel fills the screen up to it)
     std::vector<comic::Rect> rects;
   };
   static constexpr int COMIC_PANEL_LAST = -2;  // the page's last panel, once its panels are known
@@ -134,6 +139,7 @@ class XtcReaderActivity final : public Activity {
   void maybeTickComicPrepare();
   bool comicCacheSwept = false;
   uint32_t lastComicPage = UINT32_MAX;  // the page drawn before, for the direction to decode ahead in
+  int lastComicPanel = -1;               // and its panel shown (panel view), else -1
   // Zoom: -1 = the whole page, else the 2x2 tile shown (comic::zoomTile order) of page comicZoomPage.
   int comicZoomTile = -1;
   uint32_t comicZoomPage = 0;

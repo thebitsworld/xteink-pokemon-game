@@ -1,5 +1,7 @@
 #include "FrontlightPanelActivity.h"
 
+#include "comic/ComicConversion.h"
+
 #include <CrossInkHalFrontlight.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
@@ -56,6 +58,7 @@ constexpr fui::ActionId ACTION_DISMISS = 7;
 constexpr fui::ActionId ACTION_VOLUME = 8;
 constexpr fui::ActionId ACTION_VOLUME_STEP = 9;
 constexpr fui::ActionId ACTION_AUDIOBOOK = 10;
+constexpr fui::ActionId ACTION_COMIC_CONVERT = 11;  // 0 pause/resume, 1 stop
 constexpr int BRIGHTNESS_STEP = 5;
 constexpr int FINE_STEP = 1;
 constexpr int HEADER_ICON_SIZE = 24;
@@ -208,6 +211,7 @@ void FrontlightPanelActivity::onEnter() {
   app.on(ACTION_VOLUME, &FrontlightPanelActivity::onVolumeEvent, this);
   app.on(ACTION_VOLUME_STEP, &FrontlightPanelActivity::onVolumeStepEvent, this);
   app.on(ACTION_AUDIOBOOK, &FrontlightPanelActivity::onAudiobookEvent, this);
+  app.on(ACTION_COMIC_CONVERT, &FrontlightPanelActivity::onComicConvertEvent, this);
   volume = initialVolume = SETTINGS.plusSpeakerVolume;
   app.setScreen(&FrontlightPanelActivity::panelScreen, this);
   prepareReaderDetailsLayout();
@@ -297,6 +301,22 @@ bool FrontlightPanelActivity::showsAudiobook() const {
 #else
   return false;
 #endif
+}
+
+bool FrontlightPanelActivity::showsComicConversion() const {
+  return comic_convert::AVAILABLE && comic_convert::status().active;
+}
+
+void FrontlightPanelActivity::onComicConvertEvent(const fui::ActionEvent& event, void* user) {
+  auto* self = static_cast<FrontlightPanelActivity*>(user);
+  const comic_convert::Status status = comic_convert::status();
+  if (!status.active) return;
+  if (event.value == 0) {
+    comic_convert::setPaused(!status.paused);
+  } else if (event.value == 1 && !status.path.empty()) {
+    comic_convert::stop(status.path);
+  }
+  self->requestUpdate();
 }
 
 void FrontlightPanelActivity::onAudiobookEvent(const fui::ActionEvent& event, void* user) {
@@ -554,6 +574,15 @@ void FrontlightPanelActivity::loop() {
     requestUpdate();
   }
 
+  // The conversion's progress line: redrawn as pages are done, at most every 15 s (each redraw refreshes the glass).
+  if (!context.showReaderDetails && showsComicConversion() && millis() - lastConvertRefresh >= 15000) {
+    const comic_convert::Status status = comic_convert::status();
+    if (status.pagesDone != shownConvertPages || status.working != shownConvertWorking) {
+      lastConvertRefresh = millis();
+      requestUpdate();
+    }
+  }
+
   const Rect homeButton = homeButtonRect();
   if (context.activeReaderBook &&
       mappedInput.wasTapInRect(homeButton.x, homeButton.y, homeButton.width, homeButton.height)) {
@@ -630,7 +659,7 @@ int FrontlightPanelActivity::computePanelBottom() {
   // One bar row each for the light, the warmth and the speaker volume (Metalio Plus); an open audiobook adds a
   // title line and a button row. Mirrors buildPanelScreen: spacer, grid, the rows, spacer.
   const int bars = 1 + static_cast<int>(Frontlight.hasColorTemperature()) + (plusaudio::available() ? 1 : 0);
-  const int book = showsAudiobook() ? 1 : 0;
+  const int book = (showsAudiobook() ? 1 : 0) + (showsComicConversion() ? 1 : 0);
   const int rowCount = bars + book;
   const int largeGapCount = 3 + book;
   const int smallGapCount = bars + book;
@@ -849,6 +878,43 @@ void FrontlightPanelActivity::buildPanelScreen(UiApp::ScreenType& screen) {
     }
   }
 #endif
+
+  if (showsComicConversion()) {
+    // The comic being converted, its pages done and what it is doing; under it Pause/Resume and Stop.
+    const comic_convert::Status status = comic_convert::status();
+    shownConvertPages = status.pagesDone;
+    shownConvertWorking = status.working;
+    const char* state = status.paused    ? tr(STR_COMIC_CONVERT_PAUSED)
+                        : status.working ? tr(STR_COMIC_CONVERT_WORKING)
+                                         : tr(STR_COMIC_CONVERT_WAITING);
+    const std::string title = status.title.empty() ? tr(STR_COMIC_CONVERT_TITLE) : status.title;
+    if (status.pageCount > 0) {
+      snprintf(line, sizeof(line), "%s · %u/%u · %s", title.c_str(), static_cast<unsigned>(status.pagesDone),
+               static_cast<unsigned>(status.pageCount), state);
+    } else {
+      snprintf(line, sizeof(line), "%s · %s", title.c_str(), state);
+    }
+    if (status.queued > 0) {
+      const size_t used = strlen(line);
+      snprintf(line + used, sizeof(line) - used, " (+%u %s)", static_cast<unsigned>(status.queued),
+               tr(STR_COMIC_CONVERT_MORE));
+    }
+    const fui::Rect titleRow = screen.takeTop(lh, panelSpaceSm).inset(sideInset);
+    screen.target().text(titleRow, line, theme.bodyText);
+    const fui::Rect row = screen.takeTop(rowH, panelSpaceLg).inset(sideInset);
+    const char* labels[2] = {status.paused ? tr(STR_COMIC_CONVERT_RESUME) : tr(STR_COMIC_CONVERT_PAUSE),
+                             tr(STR_COMIC_CONVERT_STOP_SHORT)};
+    fui::TextStyle glyph = theme.bodyText;
+    glyph.align = fui::TextAlign::Center;
+    const int16_t glyphLh = screen.target().lineHeight(glyph.font);
+    const int16_t cellW = static_cast<int16_t>(row.width / 2);
+    for (int i = 0; i < 2; ++i) {
+      const fui::Rect cell{static_cast<int16_t>(row.x + i * cellW), row.y, cellW, row.height};
+      screen.target().text(fui::Rect{cell.x, static_cast<int16_t>(row.y + (row.height - glyphLh) / 2), cellW, glyphLh},
+                           labels[i], glyph);
+      screen.frame().hit(cell, ACTION_COMIC_CONVERT, i, fui::InputTouch);
+    }
+  }
 
   screen.spacer(panelSpaceLg);
 #ifdef SIMULATOR

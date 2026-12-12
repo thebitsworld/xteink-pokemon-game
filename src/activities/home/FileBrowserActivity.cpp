@@ -870,6 +870,30 @@ void FileBrowserActivity::showFileActionMenu(const std::string& entry, bool igno
         }
 
         const auto action = static_cast<FileBrowserAction>(std::get<FileBrowserActionResult>(result.data).action);
+        if (action == FileBrowserAction::ComicConvertStart) {
+          BookActions::chooseComicConversionOptions(*this, renderer, mappedInput, fullPath, getFileName(entry),
+                                                    [this](const char* message) {
+                                                      if (message) {
+                                                        {
+                                                          RenderLock lock(*this);
+                                                          BookActions::drawToast(renderer, message);
+                                                        }
+                                                        delay(1000);
+                                                      }
+                                                      requestUpdate();
+                                                    });
+          return;
+        }
+        const char* comicMessage = nullptr;
+        if (BookActions::runComicConversionAction(action, fullPath, comicMessage)) {
+          {
+            RenderLock lock(*this);
+            BookActions::drawToast(renderer, comicMessage);
+          }
+          delay(1000);
+          requestUpdate();
+          return;
+        }
         switch (action) {
           case FileBrowserAction::SyncProgress:
             BookActions::syncProgress(renderer, mappedInput, fullPath, syncReturnResume());

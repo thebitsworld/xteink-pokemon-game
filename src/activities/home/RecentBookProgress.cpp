@@ -149,8 +149,14 @@ float loadXtcProgressPercent(const RecentBook& book) {
   }
 
   FsFile file;
-  if (!OwnedFileSwap::recover(xtc.getCachePath() + "/progress.bin") ||
-      !Storage.openFileForRead("RBPR", xtc.getCachePath() + "/progress.bin", file)) {
+  // A converted comic keeps its screen apart (progressPath); before it is first read, its CBZ page.
+  std::string path = xtc.progressPath();
+  bool comicPage = false;
+  if (xtc.isConvertedComic() && !Storage.exists(path.c_str())) {
+    path = xtc.getCachePath() + "/progress.bin";
+    comicPage = true;
+  }
+  if (!OwnedFileSwap::recover(path) || !Storage.openFileForRead("RBPR", path, file)) {
     return -1.0f;
   }
 
@@ -161,8 +167,9 @@ float loadXtcProgressPercent(const RecentBook& book) {
     return -1.0f;
   }
 
-  const uint32_t currentPage = static_cast<uint32_t>(data[0]) | (static_cast<uint32_t>(data[1]) << 8) |
-                               (static_cast<uint32_t>(data[2]) << 16) | (static_cast<uint32_t>(data[3]) << 24);
+  uint32_t currentPage = static_cast<uint32_t>(data[0]) | (static_cast<uint32_t>(data[1]) << 8) |
+                         (static_cast<uint32_t>(data[2]) << 16) | (static_cast<uint32_t>(data[3]) << 24);
+  if (comicPage) currentPage = xtc.convertedScreenForComicPage(currentPage);
   return clampProgressPercent(static_cast<float>(xtc.calculateProgress(currentPage)));
 }
 

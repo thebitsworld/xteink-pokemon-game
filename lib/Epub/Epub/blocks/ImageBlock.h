@@ -52,6 +52,14 @@ class ImageBlock final : public Block {
   // cache is there afterwards. With `grayMap` (width x height bytes) the image is decoded even when its cache is
   // valid, and the map gets each pixel's gray before dithering (CBZ panels, PLAN 145).
   bool decodeToCache(GfxRenderer& renderer, bool imageGrayscale = true, uint8_t* grayMap = nullptr);
+  // xteink-pokemon: decodeToCache decodes the image at fullWidth x fullHeight but keeps only the getWidth() x
+  // getHeight() piece at (x, y) of it (a CBZ panel zoomed to the screen). render() then draws that piece.
+  void setCrop(int fullWidth, int fullHeight, int x, int y) {
+    cropFullWidth = fullWidth;
+    cropFullHeight = fullHeight;
+    cropX = x;
+    cropY = y;
+  }
   // xteink-pokemon: paints an area white the way a cached image's white pixels are drawn, in whichever pass the
   // renderer is in (CBZ panel view hides the panels around the one shown).
   static void paintWhite(GfxRenderer& renderer, int x, int y, int width, int height, bool imageGrayscale = true);
@@ -63,6 +71,10 @@ class ImageBlock final : public Block {
   std::string sourcePath;
   int16_t width;
   int16_t height;
+  int cropFullWidth = 0;
+  int cropFullHeight = 0;
+  int cropX = 0;
+  int cropY = 0;
 
   static void* extractContext;
   static ExtractFn extractFn;

@@ -309,6 +309,7 @@ add_test(NAME IdleTtfLookaheadGuardsTest
 add_subdirectory(xtc_parser)
 add_subdirectory(mobi)
 add_subdirectory(comic)
+add_subdirectory(comic_convert)
 
 add_test(NAME EegoPanelIdleRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_eego_panel_idle.py)

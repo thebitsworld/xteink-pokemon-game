@@ -579,6 +579,33 @@ size_t XtcParser::loadPage(uint32_t pageIndex, uint8_t* buffer, size_t bufferSiz
   return bytesRead;
 }
 
+bool XtcParser::loadPageLevelsStreaming(const uint32_t pageIndex,
+                                        std::function<void(const uint8_t* data, size_t size, size_t offset)> callback,
+                                        const size_t chunkSize) {
+  if (!m_isOpen || m_bitDepth != 2 || pageIndex >= m_header.pageCount || chunkSize == 0) return false;
+  PageInfo page;
+  if (!readPageTableEntry(pageIndex, page)) return false;
+  const size_t pixels = static_cast<size_t>(page.width) * page.height;
+  const size_t bitmapSize = ((pixels + 7) / 8) * 2;
+  const size_t levelSize = (pixels + 1) / 2;
+  if (page.size < sizeof(XtgPageHeader) + bitmapSize + levelSize) return false;
+  if (!ensureFileOpen() || !m_file.seek64(page.offset + sizeof(XtgPageHeader) + bitmapSize)) return false;
+  if (m_streamChunkSize < chunkSize) {
+    auto chunk = makeUniqueNoThrow<uint8_t[]>(chunkSize);
+    if (!chunk) return false;
+    m_streamChunk = std::move(chunk);
+    m_streamChunkSize = chunkSize;
+  }
+  size_t totalRead = 0;
+  while (totalRead < levelSize) {
+    const size_t bytesRead = m_file.read(m_streamChunk.get(), std::min(chunkSize, levelSize - totalRead));
+    if (bytesRead == 0) return false;
+    callback(m_streamChunk.get(), bytesRead, totalRead);
+    totalRead += bytesRead;
+  }
+  return true;
+}
+
 XtcError XtcParser::loadPageStreaming(uint32_t pageIndex,
                                       std::function<void(const uint8_t* data, size_t size, size_t offset)> callback,
                                       size_t chunkSize) {

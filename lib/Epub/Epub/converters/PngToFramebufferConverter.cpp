@@ -220,18 +220,27 @@ void applyToneCurve(const uint8_t* curve, uint8_t* gray, const int width) {
 void mappedPngRow(void* user, int dstY, const uint8_t* levels, int width) {
   auto* ctx = static_cast<PngContext*>(user);
   const int outY = ctx->config->y + dstY;
+  if (ctx->config->cropped() && (outY < 0 || outY >= ctx->screenHeight)) return;  // xteink-pokemon: outside the crop
   DirectPixelWriter pw;
   pw.init(*ctx->renderer, ctx->config->useGrayscale, ctx->config->finalMonochrome);
   if (!ctx->config->cacheOnly) pw.beginRow(outY);
   DirectCacheWriter cw;
-  if (ctx->caching) {
-    if (!ctx->cache.advanceTo(dstY)) {
+  bool caching = ctx->caching;
+  if (caching) {
+    if (!ctx->cache.advanceTo(outY - ctx->cache.originY)) {
       ctx->caching = false;
+      caching = false;
     } else {
       cw.init(ctx->cache.buffer, ctx->cache.bytesPerRow, ctx->cache.bandRows, ctx->cache.originX, ctx->cache.levels);
       cw.setGrayMap(ctx->config->grayMap, ctx->cache.width, ctx->cache.height, ctx->cache.originX, ctx->cache.originY);
-      cw.beginRow(outY, ctx->config->y + ctx->cache.bandStart);
+      cw.beginRow(outY, ctx->cache.originY + ctx->cache.bandStart);
     }
+  } else if (ctx->config->grayOnly && ctx->config->grayMap) {
+    // xteink-pokemon: gray only (CBZ conversion): a writer without a band keeps nothing but the gray map.
+    cw.init(nullptr, 0, 0, 0, false);
+    cw.setGrayMap(ctx->config->grayMap, ctx->dstWidth, ctx->dstHeight, ctx->config->x, ctx->config->y);
+    cw.beginRow(outY, 0);
+    caching = true;
   }
   for (int x = 0; x < width; ++x) {
     const int outX = ctx->config->x + x;
@@ -240,7 +249,7 @@ void mappedPngRow(void* user, int dstY, const uint8_t* levels, int width) {
       pw.writePixel(outX, value);
     }
     // Cache all image pixels even when the live framebuffer clips the row.
-    if (ctx->caching) cw.writePixel(outX, value);
+    if (caching) cw.writePixel(outX, value);
   }
 }
 
@@ -313,14 +322,19 @@ int pngDrawCallback(PNGDRAW* pDraw) {
     bool caching = ctx->caching;
     DirectCacheWriter cw;
     if (caching) {
-      if (!ctx->cache.advanceTo(dstY)) {
+      if (!ctx->cache.advanceTo(outY - ctx->cache.originY)) {
         caching = false;
         ctx->caching = false;
       } else {
         cw.init(ctx->cache.buffer, ctx->cache.bytesPerRow, ctx->cache.bandRows, ctx->cache.originX, ctx->cache.levels);
         cw.setGrayMap(ctx->config->grayMap, ctx->cache.width, ctx->cache.height, ctx->cache.originX, ctx->cache.originY);
-        cw.beginRow(outY, ctx->config->y + ctx->cache.bandStart);
+        cw.beginRow(outY, ctx->cache.originY + ctx->cache.bandStart);
       }
+    } else if (ctx->config->grayOnly && ctx->config->grayMap) {
+      cw.init(nullptr, 0, 0, 0, false);  // xteink-pokemon: gray only (CBZ conversion)
+      cw.setGrayMap(ctx->config->grayMap, ctx->dstWidth, ctx->dstHeight, ctx->config->x, ctx->config->y);
+      cw.beginRow(outY, 0);
+      caching = true;
     }
 
     int srcX = 0;
@@ -400,9 +414,10 @@ bool PngToFramebufferConverter::decodeToFramebuffer(const std::string& imagePath
   ctx.screenHeight = renderer.getScreenHeight();
   if (config.cacheOnly) {
     // xteink-pokemon: no screen clipping; the cache gets the whole image and nothing is drawn.
-    if (config.cachePath.empty()) return false;
-    ctx.screenWidth = 1 << 20;
-    ctx.screenHeight = 1 << 20;
+    if (config.cachePath.empty() && !(config.grayOnly && config.grayMap)) return false;
+    // A crop is clipped like a screen of its size (x, y are -cropX, -cropY).
+    ctx.screenWidth = config.cropped() ? config.cropWidth : 1 << 20;
+    ctx.screenHeight = config.cropped() ? config.cropHeight : 1 << 20;
   }
 
   int rc = config.sourceData ? png->openRAM(const_cast<uint8_t*>(config.sourceData),
@@ -501,7 +516,8 @@ bool PngToFramebufferConverter::decodeToFramebuffer(const std::string& imagePath
   // re-decode on every one of an image page's ~14 render passes.
   ctx.caching = !config.cachePath.empty();
   if (ctx.caching) {
-    if (!ctx.cache.begin(config.cachePath, ctx.dstWidth, ctx.dstHeight, config.x, config.y, 1, config.cacheLevels)) {
+    if (!ctx.cache.begin(config.cachePath, config.cacheWidth(ctx.dstWidth), config.cacheHeight(ctx.dstHeight),
+                         config.cacheOriginX(), config.cacheOriginY(), 1, config.cacheLevels)) {
       LOG_ERR("PNG", "Failed to start cache stream, continuing without caching");
       ctx.caching = false;
     }

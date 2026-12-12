@@ -318,6 +318,23 @@ nạp firmware trên web có sao lưu, cập nhật qua Wi-Fi và thẻ SD. Ph�
     giữ nguyên tệp gốc + script Inkdex riêng, nhóm cấu hình Inkdex (bản gốc đã có Plus 684x1216), CBZ ảnh xám một kênh
     đúng cỡ màn hình, 16 mức cho Plus. Bản gốc xuất JPEG màu 3 kênh từ canvas; đã ghi `<Manga>YesAndRightToLeft`, máy
     ta đọc được.
+147. [lớn] **CBZ: máy tự chuyển thành sách khung (XTCH)**. **Đang làm 2026-12-12** (chủ máy duyệt; chưa phát hành, chưa
+    thử trên máy thật). Bấm giữ truyện trong Thư viện -> "Chuyển thành khung" -> chọn Màu (4 / 16 màu, 16 chỉ hiện
+    trên máy có 16 mức: Plus), Chiều đọc (phải sang trái / trái sang phải), Dựng trang (mix: trang đôi xoay ngang;
+    dọc toàn bộ: trang đôi chia hai nửa theo chiều đọc; ngang toàn bộ: mọi màn xoay) -> "Bắt đầu chuyển"; mặc định
+    4 màu, phải sang trái, mix. Máy làm ngầm (`src/comic/ComicConversion`, task riêng, ngăn xếp PSRAM) khi không bấm gì
+    5 s và không mở truyện CBZ; bấm là nhường ngay (làm lại trang đó sau); cắm sạc thì không tự ngủ tới khi xong; tiến độ
+    giữ qua giấc ngủ (`<cache>/convert/job.bin`). Mỗi trang giải mã một lần thành ảnh xám (`RenderConfig::grayOnly`),
+    tìm khung như 145, mỗi khung một màn (phóng tối đa 2x ảnh gốc), trang không khung một màn cả trang. Xong thì
+    `<cache>/panels.xtch` + `panels.map` (màn đầu của mỗi trang CBZ); mở CBZ là mở sách khung (vị trí đọc
+    `progress_panels.bin`, vẫn ghi trang CBZ vào `progress.bin`), chương theo thư mục trong CBZ. 16 màu: sau bit XTH
+    của mỗi màn là 16 mức (4 bit / điểm), trình đọc XTC trải lên ở lượt MSB (`putGray16`). Menu vuốt xuống: tên truyện,
+    trang đã xong / tổng, Tạm dừng / Tiếp tục, Dừng. Menu bấm giữ: Dừng chuyển khung, Xoá bản đã chuyển khung. Giữ
+    tệp CBZ gốc. Lõi (`lib/Comic/ComicConvert`) có host test; cần thử trên máy (tốc độ, nhiệt, thẻ đầy).
+    Thêm (chủ máy 2026-12-12): **trình đọc XTC/XTCH có zoom 2x2 như CBZ** (mọi máy): giữ trang 0,5 s hoặc menu
+    "Phóng to", lật trang đi qua 4 góc (thứ tự theo chiều đọc trong đầu tệp: phải sang trái thì góc trên phải trước),
+    Back về cả trang. Simulator X4 Pro: 14 trang One Piece -> 66 màn trong ~6 s; Plus 16 màu: 62 màn, 38 MB (~620 KB /
+    màn), lớp 16 mức ra đúng (`CROSSPOINT_SIM_GRAY16_DIR`).
 142. [lớn] **Sách MOBI / AZW3** (tệp không có DRM; không gỡ DRM). **Đã duyệt 2026-12-11, đang làm (trước 119):** máy tự đọc
     từ thẻ, X4 Pro / Plus: lần mở đầu chuyển thành `<tên>.epub` cạnh sách rồi cất tệp gốc vào `/.converted/<đường dẫn>`
     (chủ máy chốt 2026-12-11; trùng tên chỉ chuyển một tệp, AZW3 trước, rồi cất cả hai). Xong bước 1 (bản mẫu Python),

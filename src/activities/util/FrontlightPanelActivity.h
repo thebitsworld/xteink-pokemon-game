@@ -76,6 +76,12 @@ class FrontlightPanelActivity final : public Activity {
   static void onAudiobookEvent(const freeink::ui::ActionEvent& event, void* user);
   void audiobookAction(int which);
   bool showsAudiobook() const;
+  // xteink-pokemon: a CBZ panel conversion queued (PLAN 147): its progress line, then Pause/Resume and Stop.
+  static void onComicConvertEvent(const freeink::ui::ActionEvent& event, void* user);
+  bool showsComicConversion() const;
+  uint32_t shownConvertPages = 0;
+  bool shownConvertWorking = false;
+  unsigned long lastConvertRefresh = 0;
   static void onQuickActionEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onDismissEvent(const freeink::ui::ActionEvent& event, void* user);
   void buildPanelScreen(UiApp::ScreenType& screen);

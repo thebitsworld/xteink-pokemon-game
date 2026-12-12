@@ -1710,6 +1710,31 @@ void LibraryActivity::showBookActionMenu(const size_t bookIndex, const bool igno
                  return;
                }
 
+               if (static_cast<FileBrowserAction>(actionResult->action) == FileBrowserAction::ComicConvertStart) {
+                 BookActions::chooseComicConversionOptions(*this, renderer, mappedInput, book.path, book.title,
+                                                           [this](const char* message) {
+                                                             if (message) {
+                                                               {
+                                                                 RenderLock lock(*this);
+                                                                 BookActions::drawToast(renderer, message);
+                                                               }
+                                                               delay(1000);
+                                                             }
+                                                             requestUpdate();
+                                                           });
+                 return;
+               }
+               const char* comicMessage = nullptr;
+               if (BookActions::runComicConversionAction(static_cast<FileBrowserAction>(actionResult->action),
+                                                         book.path, comicMessage)) {
+                 {
+                   RenderLock lock(*this);
+                   BookActions::drawToast(renderer, comicMessage);
+                 }
+                 delay(1000);
+                 requestUpdate();
+                 return;
+               }
                switch (static_cast<FileBrowserAction>(actionResult->action)) {
                  case FileBrowserAction::ToggleBookStatsTracking: {
                    bool enabled = false;

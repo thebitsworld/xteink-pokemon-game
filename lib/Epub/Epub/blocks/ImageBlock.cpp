@@ -672,10 +672,17 @@ bool ImageBlock::decodeToCache(GfxRenderer& renderer, const bool imageGrayscale,
   RenderConfig config;
   config.sourceData = source.get();
   config.sourceSize = sourceSize;
-  config.x = 0;
-  config.y = 0;
-  config.maxWidth = width;
-  config.maxHeight = height;
+  const bool cropped = cropFullWidth > 0 && cropFullHeight > 0;
+  config.x = cropped ? -cropX : 0;
+  config.y = cropped ? -cropY : 0;
+  config.maxWidth = cropped ? cropFullWidth : width;
+  config.maxHeight = cropped ? cropFullHeight : height;
+  if (cropped) {
+    config.cropX = cropX;
+    config.cropY = cropY;
+    config.cropWidth = width;
+    config.cropHeight = height;
+  }
   config.useGrayscale = grayscale;
   config.finalMonochrome = !grayscale;
   config.useDithering = true;

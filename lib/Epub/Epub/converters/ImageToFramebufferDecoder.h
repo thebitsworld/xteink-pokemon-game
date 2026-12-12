@@ -30,11 +30,26 @@ struct RenderConfig {
   // xteink-pokemon: write only the pixel cache (cachePath), the whole image even past the screen, and leave the
   // framebuffer alone (CBZ pages decoded ahead and zoomed pages; JPEG and PNG only).
   bool cacheOnly = false;
+  // xteink-pokemon: with cacheOnly, the cache keeps only this part of the decoded image (output pixels; set x, y to
+  // -cropX, -cropY), so a page decoded far larger than the screen caches one screen-sized piece (CBZ panels).
+  int cropX = 0;
+  int cropY = 0;
+  int cropWidth = 0;
+  int cropHeight = 0;
+  bool cropped() const { return cacheOnly && cropWidth > 0 && cropHeight > 0; }
+  // The cache's size, and where its pixel 0 sits in output coordinates, for an image decoded at width x height.
+  int cacheWidth(const int width) const { return cropped() ? cropWidth : width; }
+  int cacheHeight(const int height) const { return cropped() ? cropHeight : height; }
+  int cacheOriginX() const { return cropped() ? 0 : x; }
+  int cacheOriginY() const { return cropped() ? 0 : y; }
   // xteink-pokemon: 256 entries mapping each decoded gray before it is scaled and quantized (CBZ contrast), or none.
   const uint8_t* toneCurve = nullptr;
   // xteink-pokemon: with the pixel cache, also each pixel's gray before dithering, one byte a pixel over the cache's
   // width x height (CBZ panels are found on it: dithering breaks thin gutters and frames). Owned by the caller.
   uint8_t* grayMap = nullptr;
+  // xteink-pokemon: with cacheOnly and grayMap, no cache file at all: the decode only fills grayMap (maxWidth x
+  // maxHeight, its pixel 0 at x, y). CBZ conversion (PLAN 147).
+  bool grayOnly = false;
   // xteink-pokemon: polled while decoding (JPEG and PNG); true stops the decode, which then fails (CBZ pages decoded
   // in the background give way to the reader's input).
   bool (*shouldStop)() = nullptr;

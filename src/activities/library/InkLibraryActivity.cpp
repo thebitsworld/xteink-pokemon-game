@@ -520,6 +520,31 @@ void InkLibraryActivity::showActions(const int slot) {
         requestUpdate();
       });
     };
+    if (static_cast<FileBrowserAction>(action->action) == FileBrowserAction::ComicConvertStart) {
+      BookActions::chooseComicConversionOptions(*this, renderer, mappedInput, book.path, book.title,
+                                                [this](const char* message) {
+                                                  if (message) {
+                                                    {
+                                                      RenderLock lock(*this);
+                                                      BookActions::drawToast(renderer, message);
+                                                    }
+                                                    delay(1000);
+                                                  }
+                                                  requestUpdate();
+                                                });
+      return;
+    }
+    const char* comicMessage = nullptr;
+    if (BookActions::runComicConversionAction(static_cast<FileBrowserAction>(action->action), book.path,
+                                              comicMessage)) {
+      {
+        RenderLock lock(*this);
+        BookActions::drawToast(renderer, comicMessage);
+      }
+      delay(1000);
+      requestUpdate();
+      return;
+    }
     switch (static_cast<FileBrowserAction>(action->action)) {
       case FileBrowserAction::ToggleCompleted: {
         bool completed = false;

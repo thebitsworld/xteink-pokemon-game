@@ -53,6 +53,8 @@ std::vector<XtcReaderMenuActivity::MenuItem> XtcReaderMenuActivity::buildMenuIte
     menuItems.push_back({MenuAction::COMIC_CONTRAST, StrId::STR_COMIC_CONTRAST});
     menuItems.push_back({MenuAction::COMIC_RIGHT_TO_LEFT, StrId::STR_COMIC_RIGHT_TO_LEFT});
     if (comic.pageCount > 0) menuItems.push_back({MenuAction::COMIC_PREPARE, StrId::STR_COMIC_PREPARE});
+  } else if (comic.xtcZoomable) {
+    menuItems.push_back({MenuAction::COMIC_ZOOM, comic.zoomed ? StrId::STR_COMIC_WHOLE_PAGE : StrId::STR_COMIC_ZOOM_IN});
   }
   if (hasChapters) {
     menuItems.push_back({MenuAction::SELECT_CHAPTER, StrId::STR_SELECT_CHAPTER});

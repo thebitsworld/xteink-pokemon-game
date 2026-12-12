@@ -261,14 +261,19 @@ int jpegDrawCallback(JPEGDRAW* pDraw) {
   DirectCacheWriter cw;
   int cacheOriginY = 0;
   if (caching) {
-    if (!ctx->cache.advanceTo(dstYStart)) {
+    if (!ctx->cache.advanceTo(cfgY + dstYStart - ctx->cache.originY)) {
       caching = false;
       ctx->caching = false;
     } else {
       cw.init(ctx->cache.buffer, ctx->cache.bytesPerRow, ctx->cache.bandRows, ctx->cache.originX, ctx->cache.levels);
       cw.setGrayMap(ctx->config->grayMap, ctx->cache.width, ctx->cache.height, ctx->cache.originX, ctx->cache.originY);
-      cacheOriginY = ctx->config->y + ctx->cache.bandStart;
+      cacheOriginY = ctx->cache.originY + ctx->cache.bandStart;
     }
+  } else if (ctx->config->grayOnly && ctx->config->grayMap) {
+    // xteink-pokemon: gray only (CBZ conversion): a writer without a band keeps nothing but the gray map.
+    cw.init(nullptr, 0, 0, 0, false);
+    cw.setGrayMap(ctx->config->grayMap, ctx->dstWidth, ctx->dstHeight, cfgX, cfgY);
+    caching = true;
   }
 
   // === 1:1 fast path: no scaling math ===
@@ -524,7 +529,8 @@ bool decodeProgressiveFull(const std::string& imagePath, const RenderConfig& con
   ctx.caching = !config.cachePath.empty();
   if (ctx.caching) {
     const int maxBlockDstRows = (int)(((int64_t)PROGRESSIVE_BLOCK_ROWS * ctx.fineScaleFPY) >> FP_SHIFT) + 2;
-    if (!ctx.cache.begin(config.cachePath, ctx.dstWidth, ctx.dstHeight, config.x, config.y, maxBlockDstRows, config.cacheLevels)) {
+    if (!ctx.cache.begin(config.cachePath, config.cacheWidth(ctx.dstWidth), config.cacheHeight(ctx.dstHeight),
+                         config.cacheOriginX(), config.cacheOriginY(), maxBlockDstRows, config.cacheLevels)) {
       ctx.caching = false;
     }
   }
@@ -591,9 +597,10 @@ bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePat
   ctx.screenHeight = renderer.getScreenHeight();
   if (config.cacheOnly) {
     // xteink-pokemon: no screen clipping; the cache gets the whole image and nothing is drawn.
-    if (config.cachePath.empty()) return false;
-    ctx.screenWidth = 1 << 20;
-    ctx.screenHeight = 1 << 20;
+    if (config.cachePath.empty() && !(config.grayOnly && config.grayMap)) return false;
+    // A crop is clipped like a screen of its size (x, y are -cropX, -cropY).
+    ctx.screenWidth = config.cropped() ? config.cropWidth : 1 << 20;
+    ctx.screenHeight = config.cropped() ? config.cropHeight : 1 << 20;
   }
 
   // Keep exactly one close after every attempted open, including malformed
@@ -697,7 +704,8 @@ bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePat
   ctx.caching = !config.cachePath.empty();
   if (ctx.caching) {
     const int maxBlockDstRows = (int)(((int64_t)16 * ctx.fineScaleFPY) >> FP_SHIFT) + 2;
-    if (!ctx.cache.begin(config.cachePath, destWidth, destHeight, config.x, config.y, maxBlockDstRows, config.cacheLevels)) {
+    if (!ctx.cache.begin(config.cachePath, config.cacheWidth(destWidth), config.cacheHeight(destHeight),
+                         config.cacheOriginX(), config.cacheOriginY(), maxBlockDstRows, config.cacheLevels)) {
       LOG_ERR("JPG", "Failed to start cache stream, continuing without caching");
       ctx.caching = false;
     }

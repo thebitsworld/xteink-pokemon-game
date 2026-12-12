@@ -405,7 +405,23 @@ bool Xtc::load() {
   loaded = false;
 #if defined(CROSSINK_COMIC)
   comic.reset();
-  if (FsHelpers::isComicBook(filepath)) return loadComic();
+  convertedComic = false;
+  convertedMap.clear();
+  if (FsHelpers::isComicBook(filepath)) {
+    const std::string converted = convertedPath();
+    if (!comicSourceOnly && Storage.exists(converted.c_str())) {
+      parser = makeUniqueNoThrow<xtc::XtcParser>();
+      if (parser && parser->open(converted.c_str()) == xtc::XtcError::OK) {
+        LOG_INF("CBZ", "Opening the converted book (%u screens)", static_cast<unsigned>(parser->getPageCount()));
+        convertedComic = true;
+        loaded = true;
+        return true;
+      }
+      LOG_ERR("CBZ", "Converted book unreadable, opening the CBZ: %s", converted.c_str());
+      parser.reset();
+    }
+    return loadComic();
+  }
 #endif
 
   // Initialize parser
@@ -557,6 +573,37 @@ bool Xtc::getChapterForPage(const uint32_t page, xtc::ChapterInfo& chapter, size
 }
 
 std::string Xtc::getCoverBmpPath() const { return cachePath + "/cover.bmp"; }
+
+uint8_t Xtc::getReadDirection() const {
+  if (!loaded || !parser) return 0;
+  return parser->getHeader().readDirection;
+}
+
+bool Xtc::loadConvertedMap() const {
+  if (!convertedComic) return false;
+  if (!convertedMap.empty()) return true;
+  HalFile file;
+  if (!Storage.openFileForRead("CBZ", cachePath + "/" + CONVERTED_MAP_NAME, file)) return false;
+  const size_t count = file.size() / 4;
+  convertedMap.resize(count);
+  const size_t bytes = count * 4;
+  const bool ok = count > 0 && file.read(convertedMap.data(), bytes) == static_cast<int>(bytes);
+  file.close();
+  if (!ok) convertedMap.clear();
+  return ok;
+}
+
+uint32_t Xtc::convertedScreenForComicPage(const uint32_t page) const {
+  if (!loadConvertedMap()) return page;
+  return page < convertedMap.size() ? convertedMap[page] : getPageCount();
+}
+
+uint32_t Xtc::comicPageForConvertedScreen(const uint32_t screen) const {
+  if (!loadConvertedMap()) return screen;
+  // The last page starting at or before the screen (the map is non-decreasing).
+  const auto after = std::upper_bound(convertedMap.begin(), convertedMap.end(), screen);
+  return after == convertedMap.begin() ? 0 : static_cast<uint32_t>(after - convertedMap.begin() - 1);
+}
 
 bool Xtc::generateCoverBmp() const {
   const std::string coverPath = getCoverBmpPath();
@@ -1059,6 +1106,13 @@ size_t Xtc::loadPage(uint32_t pageIndex, uint8_t* buffer, size_t bufferSize) con
     return 0;
   }
   return const_cast<xtc::XtcParser*>(parser.get())->loadPage(pageIndex, buffer, bufferSize);
+}
+
+bool Xtc::loadPageLevelsStreaming(const uint32_t pageIndex,
+                                  std::function<void(const uint8_t* data, size_t size, size_t offset)> callback,
+                                  const size_t chunkSize) const {
+  if (!loaded || !parser) return false;
+  return const_cast<xtc::XtcParser*>(parser.get())->loadPageLevelsStreaming(pageIndex, callback, chunkSize);
 }
 
 xtc::XtcError Xtc::loadPageStreaming(uint32_t pageIndex,

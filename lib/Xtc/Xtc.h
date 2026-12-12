@@ -9,6 +9,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "Xtc/XtcParser.h"
 #include "Xtc/XtcTypes.h"
@@ -32,6 +33,12 @@ class Xtc {
   std::unique_ptr<xtc::XtcParser> parser;
   std::unique_ptr<XtcComic, XtcComicDeleter> comic;
   bool loaded;
+  // xteink-pokemon: a CBZ opened through the XTCH book it was converted into (PLAN 147), and the first screen of
+  // each of its pages (panels.map), read when first needed.
+  bool convertedComic = false;
+  bool comicSourceOnly = false;
+  mutable std::vector<uint32_t> convertedMap;
+  bool loadConvertedMap() const;
 
   // CBZ helpers (CROSSINK_COMIC only).
   bool loadComic();
@@ -142,6 +149,10 @@ class Xtc {
   xtc::XtcError loadPageStreaming(uint32_t pageIndex,
                                   std::function<void(const uint8_t* data, size_t size, size_t offset)> callback,
                                   size_t chunkSize = 1024) const;
+  // xteink-pokemon: a converted comic's 16 gray levels past the page's bits (XtcParser::loadPageLevelsStreaming).
+  bool loadPageLevelsStreaming(uint32_t pageIndex,
+                               std::function<void(const uint8_t* data, size_t size, size_t offset)> callback,
+                               size_t chunkSize = 1024) const;
 
   // Progress calculation
   uint8_t calculateProgress(uint32_t currentPage) const;
@@ -165,4 +176,21 @@ class Xtc {
   // Read right to left (manga): ComicInfo.xml's word unless the reader set it.
   bool comicRightToLeft() const;
   void setComicRightToLeft(bool rightToLeft);
+
+  // xteink-pokemon: CBZ converted into an XTCH book of screens (PLAN 147), kept in the comic's cache. A CBZ whose
+  // conversion is finished opens as that book (an XTC book from then on: isComic() false), unless told to read the
+  // CBZ itself (the converter does, before load()).
+  static constexpr const char* CONVERTED_NAME = "panels.xtch";
+  static constexpr const char* CONVERTED_MAP_NAME = "panels.map";
+  std::string convertedPath() const { return cachePath + "/" + CONVERTED_NAME; }
+  void setComicSourceOnly(bool sourceOnly) { comicSourceOnly = sourceOnly; }
+  bool isConvertedComic() const { return convertedComic; }
+  // The XTC header's reading direction (0 left to right, 1 right to left, 2 top to bottom); 0 for a CBZ.
+  uint8_t getReadDirection() const;
+  // The screen a CBZ page starts on, and the CBZ page a screen belongs to (identity when not converted).
+  uint32_t convertedScreenForComicPage(uint32_t page) const;
+  uint32_t comicPageForConvertedScreen(uint32_t screen) const;
+  // Where the reading position is kept: progress.bin (CBZ page or XTC page), progress_panels.bin for a converted
+  // comic's screen.
+  std::string progressPath() const { return cachePath + (convertedComic ? "/progress_panels.bin" : "/progress.bin"); }
 };

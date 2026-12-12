@@ -15,6 +15,7 @@
 struct XtcReaderComicOptions {
   bool isComic = false;
   bool zoomed = false;
+  bool xtcZoomable = false;  // xteink-pokemon: an XTC page, zoomable 2x2 (COMIC_ZOOM) though not a comic
   uint8_t contrast = 0;  // 0 normal, 1 bold, 2 bolder
   bool rightToLeft = false;
   bool panels = false;         // panel view (PLAN 145)

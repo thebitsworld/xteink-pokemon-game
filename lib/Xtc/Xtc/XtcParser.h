@@ -69,6 +69,12 @@ class XtcParser {
                              std::function<void(const uint8_t* data, size_t size, size_t offset)> callback,
                              size_t chunkSize = 1024);
 
+  // xteink-pokemon: a converted comic's 16 gray levels (PLAN 147), stored past a XTH page's bits: width x height
+  // nibbles, row-major. False (no callback) when the page has none.
+  bool loadPageLevelsStreaming(uint32_t pageIndex,
+                               std::function<void(const uint8_t* data, size_t size, size_t offset)> callback,
+                               size_t chunkSize = 1024);
+
   // Get title/author from metadata
   std::string getTitle() const { return m_title; }
   std::string getAuthor() const { return m_author; }
