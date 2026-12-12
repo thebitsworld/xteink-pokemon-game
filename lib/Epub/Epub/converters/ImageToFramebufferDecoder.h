@@ -35,6 +35,10 @@ struct RenderConfig {
   // xteink-pokemon: with the pixel cache, also each pixel's gray before dithering, one byte a pixel over the cache's
   // width x height (CBZ panels are found on it: dithering breaks thin gutters and frames). Owned by the caller.
   uint8_t* grayMap = nullptr;
+  // xteink-pokemon: polled while decoding (JPEG and PNG); true stops the decode, which then fails (CBZ pages decoded
+  // in the background give way to the reader's input).
+  bool (*shouldStop)() = nullptr;
+  bool stopRequested() const { return shouldStop && shouldStop(); }
 };
 
 class ImageToFramebufferDecoder {

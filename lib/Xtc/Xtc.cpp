@@ -266,7 +266,7 @@ bool thumbnailHasDimensions(const std::string& path, const uint16_t width, const
 #if defined(CROSSINK_COMIC)
 namespace {
 // The folder part of a ZIP entry ("" at the top level).
-std::string_view entryFolder(const std::string& entry) {
+std::string_view entryFolder(const std::string_view entry) {
   const size_t slash = entry.find_last_of('/');
   return slash == std::string::npos ? std::string_view() : std::string_view(entry).substr(0, slash);
 }
@@ -339,14 +339,14 @@ bool Xtc::loadComic() {
 
 // Writes a page's image to a file (tmp + rename).
 bool Xtc::extractComicPage(const uint32_t pageIndex, const std::string& destination) const {
-  const std::string* entry = comicPageEntry(pageIndex);
+  const char* entry = comicPageEntry(pageIndex);
   if (!entry) return false;
   const std::string tmpPath = destination + ".tmp";
   if (Storage.exists(tmpPath.c_str())) Storage.remove(tmpPath.c_str());
   FsFile out;
   if (!Storage.openFileForWrite("CBZ", tmpPath, out)) return false;
   ZipFile zip(filepath);
-  const bool written = zip.readFileToStream(entry->c_str(), out, 4096);
+  const bool written = zip.readFileToStream(entry, out, 4096);
   const bool closed = out.close();
   if (!written || !closed) {
     Storage.remove(tmpPath.c_str());
@@ -362,9 +362,9 @@ bool Xtc::extractComicPage(const uint32_t pageIndex, const std::string& destinat
 
 // The first page, extracted once into the cache for the cover and thumbnails.
 bool Xtc::comicCoverSource(std::string& path) const {
-  const std::string* entry = comicPageEntry(0);
+  const char* entry = comicPageEntry(0);
   if (!entry) return false;
-  path = cachePath + (FsHelpers::hasPngExtension(*entry) ? "/cover_src.png" : "/cover_src.jpg");
+  path = cachePath + (FsHelpers::hasPngExtension(std::string_view(entry)) ? "/cover_src.png" : "/cover_src.jpg");
   if (Storage.exists(path.c_str())) return true;
   setupCacheDir();
   return extractComicPage(0, path);
@@ -1098,9 +1098,9 @@ bool Xtc::isComic() const {
 #endif
 }
 
-const std::string* Xtc::comicPageEntry(const uint32_t pageIndex) const {
+const char* Xtc::comicPageEntry(const uint32_t pageIndex) const {
 #if defined(CROSSINK_COMIC)
-  if (comic && pageIndex < comic->pages.size()) return &comic->pages.at(pageIndex);
+  if (comic && pageIndex < comic->pages.size()) return comic->pages.at(pageIndex).data();
 #endif
   (void)pageIndex;
   return nullptr;
@@ -1113,11 +1113,11 @@ bool Xtc::comicPageSize(const uint32_t pageIndex, uint16_t& width, uint16_t& hei
   if (packed == 0) {
     ImageDimsProbe probe;
     ZipFile zip(filepath);
-    zip.readFileToStream(comic->pages.at(pageIndex).c_str(), probe, 1024, true);
+    zip.readFileToStream(comic->pages.at(pageIndex).data(), probe, 1024, true);
     ImageDimensions dims{};
     if (!probe.getDimensions(dims) || dims.width <= 0 || dims.height <= 0) {
       LOG_ERR("CBZ", "No size for page %u (%s)", static_cast<unsigned>(pageIndex),
-              comic->pages.at(pageIndex).c_str());
+              comic->pages.at(pageIndex).data());
       return false;
     }
     packed = (static_cast<uint32_t>(dims.width) << 16) | static_cast<uint16_t>(dims.height);
@@ -1135,10 +1135,10 @@ bool Xtc::comicPageSize(const uint32_t pageIndex, uint16_t& width, uint16_t& hei
 
 uint8_t* Xtc::readComicPage(const uint32_t pageIndex, size_t* size) const {
 #if defined(CROSSINK_COMIC)
-  const std::string* entry = comicPageEntry(pageIndex);
+  const char* entry = comicPageEntry(pageIndex);
   if (!entry) return nullptr;
   ZipFile zip(filepath);
-  return zip.readFileToMemory(entry->c_str(), size);
+  return zip.readFileToMemory(entry, size);
 #else
   (void)pageIndex;
   (void)size;

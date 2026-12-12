@@ -18,23 +18,26 @@ bool isPageName(std::string_view entryName);
 // zeros first ("01" < "1"); names equal but for case fall back to a case-sensitive compare, so the order is total.
 bool naturalLess(std::string_view a, std::string_view b);
 
-// The pages of a comic in reading order.
+// The pages of a comic in reading order. The names live in one buffer: a comic of 2,000 pages with 100-byte names
+// kept as separate strings took ~240 KB of the reader's internal RAM (small blocks never go to PSRAM).
 class PageList {
  public:
   // Offer every ZIP entry name; pages are kept.
   void offer(std::string_view entryName);
   // Sorts the pages (call once, after the last offer).
   void finish();
-  size_t size() const { return pages_.size(); }
-  const std::string& at(size_t index) const { return pages_[index]; }
-  bool empty() const { return pages_.empty(); }
+  size_t size() const { return order_.size(); }
+  // The entry name of a page (null-terminated: at(i).data() is a C string).
+  std::string_view at(size_t index) const;
+  bool empty() const { return order_.empty(); }
   // ComicInfo.xml's entry name if offered (the one at the top level wins).
   const std::string& infoEntry() const { return infoEntry_; }
   // Entries that look like pages the firmware cannot draw (.webp, .bmp, .avif...): for the "no pages" message.
   size_t unsupportedImages() const { return unsupported_; }
 
  private:
-  std::vector<std::string> pages_;
+  std::string names_;             // every page name, each followed by '\0'
+  std::vector<uint32_t> order_;   // start of each page's name in names_, in reading order after finish()
   std::string infoEntry_;
   size_t unsupported_ = 0;
 };

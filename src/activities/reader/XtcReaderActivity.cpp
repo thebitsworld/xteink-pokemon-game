@@ -31,6 +31,7 @@
 
 #include "BookStatsActivity.h"
 #include "BookStatsTracking.h"
+#include "ComicBackground.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "FeatureToggles.h"
@@ -54,6 +55,11 @@
 #endif
 #include "ReadingCompanions.h"
 #include "util/BookCacheUtils.h"
+
+#if defined(CROSSINK_COMIC)
+std::atomic<bool> comic_background::stopRequested{false};
+static bool comicStopPolled() { return comic_background::stopRequested.load(std::memory_order_relaxed); }
+#endif
 
 namespace {
 constexpr unsigned long MIN_READING_STATS_PAGE_MS = 2000UL;
@@ -218,12 +224,13 @@ std::string comicPageBucket(const Xtc& xtc, const uint8_t contrast, const uint32
 // so a page drawn at another size is decoded again). A zoomed page: z<n>_<w>x<h>_c<k>.<ext>.
 std::string comicImagePath(const Xtc& xtc, const uint32_t page, const comic::Rect& rect, const uint8_t contrast,
                            const bool whole) {
-  const std::string* entry = xtc.comicPageEntry(page);
+  const char* const entryName = xtc.comicPageEntry(page);
   std::string ext = ".jpg";
-  if (entry) {
-    const size_t dot = entry->find_last_of('.');
-    if (dot != std::string::npos) {
-      ext = entry->substr(dot);
+  if (entryName) {
+    const std::string_view entry(entryName);
+    const size_t dot = entry.find_last_of('.');
+    if (dot != std::string_view::npos) {
+      ext = std::string(entry.substr(dot));
       for (char& ch : ext) ch = static_cast<char>(tolower(static_cast<unsigned char>(ch)));
     }
   }
@@ -481,7 +488,7 @@ bool findComicPanels(GfxRenderer& renderer, const Xtc& xtc, const uint32_t page,
   const unsigned long started = millis();
   const bool decoded = comicBlock(whole, page).decodeToCache(renderer, true, gray);
   const unsigned long found = millis();
-  if (decoded) {
+  if (decoded && !comicStopPolled()) {
     for (size_t i = 0; i < pixels; i++) {
       const uint8_t g = gray[i];
       gray[i] = g < 64 ? 0 : g < 128 ? 1 : g < 200 ? 2 : 3;
@@ -494,6 +501,24 @@ bool findComicPanels(GfxRenderer& renderer, const Xtc& xtc, const uint32_t page,
           found - started, static_cast<unsigned>(rects.size()), millis() - found);
   return decoded;
 }
+
+// Background decodes (the page ahead, preparing): the decoders poll the stop request while this guard lives.
+class ComicBackgroundWork {
+ public:
+  explicit ComicBackgroundWork(std::atomic<bool>& busy) : busy_(busy) {
+    comic_background::stopRequested = false;
+    busy_ = true;
+    ImageBlock::setStopCheck(&comicStopPolled);
+  }
+  ~ComicBackgroundWork() {
+    ImageBlock::setStopCheck(nullptr);
+    busy_ = false;
+  }
+  bool stopped() const { return comicStopPolled(); }
+
+ private:
+  std::atomic<bool>& busy_;
+};
 
 constexpr size_t COMIC_CACHED_ZOOMS = 3;  // a zoomed page, or the panel zoom of the page shown and the next
 // Background preparation (PLAN 144): a page is decoded once the reader has been left alone this long.
@@ -636,7 +661,16 @@ void XtcReaderActivity::loop() {
   }
 #if defined(CROSSINK_COMIC)
   if (xtc->isComic()) {
-    if (mappedInput.wasAnyPressed() || mappedInput.wasAnyReleased()) comicLastActivityMs = millis();
+    const bool input = mappedInput.hasPendingActivity() || mappedInput.wasAnyPressed() || mappedInput.wasAnyReleased();
+    if (input) comicLastActivityMs = millis();
+    if (comicBackgroundBusy.load()) {
+      // The render task is decoding in the background: the render lock below would hold this frame (and its input)
+      // for seconds. Nothing to do without input; with it, the decode stops and this frame goes on.
+      if (!input) return;
+      comic_background::stop();
+      const unsigned long waitStarted = millis();
+      while (comicBackgroundBusy.load() && millis() - waitStarted < 2000) delay(2);
+    }
     maybeTickComicPrepare();
   }
 #endif
@@ -2292,12 +2326,17 @@ void XtcReaderActivity::renderComicPage(const uint32_t pageToRender) {
   lastComicPage = pageToRender;
   const uint32_t ahead = backwards ? pageToRender - 1 : pageToRender + 1;
   if ((backwards && pageToRender == 0) || ahead >= xtc->getPageCount()) return;
+  // From here on any input stops the decodes (the next page then decodes when it is shown).
+  const ComicBackgroundWork work(comicBackgroundBusy);
   const ComicOrientation aheadTurned(renderer, *xtc, ahead, basePortrait);
   // Panel view finds the panels first: that decode fills the page's cache too.
   if (comicPanelMode && !aheadTurned.turnedToLandscape()) comicPanelsFor(ahead, true);
+  if (work.stopped()) return;
   ComicView aheadView;
   if (comicView(*xtc, renderer, ahead, -1, comicContrast, aheadView)) {
-    markComicPrepared(ahead, decodeComicView(renderer, aheadView, ahead, "ahead"));
+    const bool ok = decodeComicView(renderer, aheadView, ahead, "ahead");
+    if (work.stopped()) return;
+    markComicPrepared(ahead, ok);
   }
   // Panel view: the next page's panels, and the zoom of the panel it opens on (its first, or its last going back).
   if (comicPanelMode && !aheadTurned.turnedToLandscape()) {
@@ -2333,7 +2372,10 @@ const XtcReaderActivity::ComicPanels* XtcReaderActivity::comicPanelsFor(const ui
   if (!comicView(*xtc, renderer, page, -1, comicContrast, whole)) return nullptr;
   if (!readComicPanels(comicPanelsPath(*xtc, comicContrast, page), whole.width, whole.height,
                        xtc->comicRightToLeft(), slot.rects)) {
-    if (!findComicPanels(renderer, *xtc, page, whole, comicContrast, slot.rects)) return nullptr;
+    if (!findComicPanels(renderer, *xtc, page, whole, comicContrast, slot.rects) || comicStopPolled()) {
+      slot.rects.clear();
+      return nullptr;
+    }
     markComicPrepared(page, true);
   }
   const int width = whole.width, height = whole.height;
@@ -2447,6 +2489,7 @@ void XtcReaderActivity::prepareNextComicPage() {
   }
   setComicImageSource(xtc.get());
   ImageBlock::setToneCurve(comicToneCurve(comicContrast));
+  const ComicBackgroundWork work(comicBackgroundBusy);
   const ComicOrientation turned(renderer, *xtc, page, renderer.getScreenWidth() < renderer.getScreenHeight());
   ComicView view;
   bool ok = comicView(*xtc, renderer, page, -1, comicContrast, view);
@@ -2457,6 +2500,7 @@ void XtcReaderActivity::prepareNextComicPage() {
     std::vector<comic::Rect> rects;
     ok = findComicPanels(renderer, *xtc, page, view, comicContrast, rects);
   }
+  if (work.stopped()) return;  // the reader was touched: the page is tried again later
   markComicPrepared(page, ok);
   if (!ok && ++comicPrepareFailures >= 3) {
     // Three in a row: most likely the card is full; try again next time the comic opens.
@@ -2487,6 +2531,10 @@ void XtcReaderActivity::requestUpdate(const bool immediate) {
   comicScreenShowsPage = false;
   comicLastActivityMs = millis();
   Activity::requestUpdate(immediate);
+}
+
+bool XtcReaderActivity::skipLoopDelay() {
+  return xtc && xtc->isComic() && (comicBackgroundBusy.load() || comicPrepareTick.load());
 }
 
 // Left on a charger (or told to prepare the whole comic), the reader stays awake until every page is prepared.

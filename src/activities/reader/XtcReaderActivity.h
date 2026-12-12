@@ -108,6 +108,8 @@ class XtcReaderActivity final : public Activity {
   std::atomic<bool> comicPrepareTick{false};
   std::atomic<bool> comicScreenShowsPage{false};  // false once anything asked for a redraw or covered the page
   std::atomic<uint32_t> comicLastActivityMs{0};
+  // The render task is decoding a page in the background (ahead or preparing): loop() keeps off the render lock.
+  std::atomic<bool> comicBackgroundBusy{false};
   // Panel view (PLAN 145): page turns step through a page's panels. Found from the whole page's cache and kept for
   // the page shown and the one decoded ahead. zoom = how many times the whole page's drawn size the panels are shown
   // at (1 = from the whole page's own cache, shifted).
@@ -203,6 +205,9 @@ class XtcReaderActivity final : public Activity {
 #if defined(CROSSINK_COMIC)
   void requestUpdate(bool immediate = false) override;
   bool preventAutoSleep() override;
+  // While pages are decoded in the background the CPU keeps its full clock: the Plus switched 320 -> 80 -> 320 MHz
+  // between two prepared pages, and rebooted on the interrupt watchdog during one such run (2026-12-12).
+  bool skipLoopDelay() override;
 #endif
   void prepareForSleep() override {
     if (!flushQueuedProgress()) LOG_ERR("PEVT", "Reader progress save failed before sleep");

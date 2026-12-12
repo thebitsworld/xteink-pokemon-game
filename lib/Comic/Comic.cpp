@@ -130,7 +130,9 @@ bool naturalLess(const std::string_view a, const std::string_view b) {
 
 void PageList::offer(const std::string_view entryName) {
   if (isPageName(entryName)) {
-    pages_.emplace_back(entryName);
+    order_.push_back(static_cast<uint32_t>(names_.size()));
+    names_.append(entryName);
+    names_.push_back('\0');
     return;
   }
   if (hiddenOrJunk(entryName)) return;
@@ -147,8 +149,14 @@ void PageList::offer(const std::string_view entryName) {
 }
 
 void PageList::finish() {
-  std::sort(pages_.begin(), pages_.end(), [](const std::string& a, const std::string& b) { return naturalLess(a, b); });
+  names_.shrink_to_fit();
+  order_.shrink_to_fit();
+  std::sort(order_.begin(), order_.end(), [this](const uint32_t a, const uint32_t b) {
+    return naturalLess(names_.c_str() + a, names_.c_str() + b);
+  });
 }
+
+std::string_view PageList::at(const size_t index) const { return std::string_view(names_.c_str() + order_[index]); }
 
 std::string Info::displayTitle() const {
   if (!series.empty()) {

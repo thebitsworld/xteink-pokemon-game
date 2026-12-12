@@ -155,7 +155,7 @@ class Xtc {
   // xteink-pokemon: CBZ comics (CROSSINK_COMIC; false / nothing in other builds).
   bool isComic() const;
   // The ZIP entry of a page, or nullptr.
-  const std::string* comicPageEntry(uint32_t pageIndex) const;
+  const char* comicPageEntry(uint32_t pageIndex) const;
   // A page's size in pixels, read from its image header (kept for the session).
   bool comicPageSize(uint32_t pageIndex, uint16_t& width, uint16_t& height) const;
   // A page's compressed image (malloc'd: release with free()), or nullptr.

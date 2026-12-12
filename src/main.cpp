@@ -101,6 +101,7 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 
 #include "AppVersion.h"
 #include "BluetoothInput.h"
+#include "activities/reader/ComicBackground.h"
 #include "activities/RenderLock.h"
 #include "CrossPointSettings.h"
 #include "WifiControl.h"
@@ -2519,6 +2520,8 @@ void loop() {
                                  || slideSwitchChanged
 #endif
       ;
+  // A comic page decoding in the background gives way at once (the reader's render task would hold this input).
+  if (userInputReceived) comic_background::stop();
   // Match upstream after all input sources have been sampled, before shortcut returns.
   idleDisplayWhileAwake();
 

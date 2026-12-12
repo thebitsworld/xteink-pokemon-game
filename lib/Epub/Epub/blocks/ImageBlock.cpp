@@ -41,6 +41,7 @@ namespace {
 
 bool g_levelCache = false;
 const uint8_t* g_toneCurve = nullptr;  // xteink-pokemon: CBZ contrast
+bool (*g_stopCheck)() = nullptr;        // xteink-pokemon: CBZ background decodes
 
 // A grey cache with levels: one byte a pixel (PixelCache::levels).
 bool cacheHasLevels(const bool grayscale) { return grayscale && g_levelCache; }
@@ -492,6 +493,7 @@ void ImageBlock::clearSessionRenderFailures() {
 void ImageBlock::setLevelCache(const bool on) { g_levelCache = on; }
 bool ImageBlock::levelCache() { return g_levelCache; }
 void ImageBlock::setToneCurve(const uint8_t* curve) { g_toneCurve = curve; }
+void ImageBlock::setStopCheck(bool (*check)()) { g_stopCheck = check; }
 
 void ImageBlock::releaseSessionPixelCache() {
   retainedPxcCapacity = 0;
@@ -684,8 +686,13 @@ bool ImageBlock::decodeToCache(GfxRenderer& renderer, const bool imageGrayscale,
   config.cacheLevels = cacheHasLevels(grayscale);
   config.cacheOnly = true;
   config.grayMap = grayMap;
+  config.shouldStop = g_stopCheck;
   invalidateRetainedPxcPath(cachePath);
   if (!decoder->decodeToFramebuffer(imagePath, renderer, config)) {
+    if (config.stopRequested()) {
+      LOG_DBG("IMG", "Decode stopped: %s", imagePath.c_str());
+      return false;
+    }
     LOG_ERR("IMG", "Failed to decode image to cache: %s", imagePath.c_str());
     rememberImageFailure(imagePath, grayscale);
     return false;

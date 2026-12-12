@@ -13,6 +13,7 @@
 #include "MappedInputManager.h"
 #include "PlusHaptics.h"
 #include "activities/Activity.h"
+#include "activities/reader/ComicBackground.h"
 #include "activities/ActivityManager.h"
 
 extern MappedInputManager mappedInputManager;
@@ -78,6 +79,7 @@ void tick() {
       key.holdFired = false;
       key.downAt = now;
       plus_haptics::pulse();
+      comic_background::stop();
     } else if (down && !key.holdFired && now - key.downAt >= kHoldMs) {
       key.holdFired = true;
       if (!s_releasePending) run(holdAction, k == 0 ? "left hold" : "right hold");

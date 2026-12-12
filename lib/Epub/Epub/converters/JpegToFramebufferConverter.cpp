@@ -187,6 +187,7 @@ constexpr int32_t FP_MASK = FP_ONE - 1;
 int jpegDrawCallback(JPEGDRAW* pDraw) {
   JpegContext* ctx = reinterpret_cast<JpegContext*>(pDraw->pUser);
   if (!ctx || !ctx->config || !ctx->renderer) return 0;
+  if (ctx->config->stopRequested()) return 0;  // xteink-pokemon
 
   ImageToFramebufferDecoder::yieldDuringDecode(ctx->lastYieldMs);
 
@@ -421,6 +422,7 @@ struct ProgressiveSource {
   size_t size = 0;
   size_t pos = 0;
   FsFile* file = nullptr;  // the image file
+  const RenderConfig* config = nullptr;  // xteink-pokemon: its stop request ends the decode at the next read
 
   bool rewind() {
     pos = 0;
@@ -429,6 +431,7 @@ struct ProgressiveSource {
 
   static int32_t read(void* context, uint8_t* dst, uint32_t n) {
     auto* source = static_cast<ProgressiveSource*>(context);
+    if (source->config && source->config->stopRequested()) return -1;
     if (source->file) {
       const int got = source->file->read(dst, n);
       return got < 0 ? -1 : got;
@@ -492,6 +495,7 @@ bool decodeProgressiveFull(const std::string& imagePath, const RenderConfig& con
 
   FsFile file;
   ProgressiveSource source;
+  source.config = &config;
   if (config.sourceData) {
     source.data = config.sourceData;
     source.size = config.sourceSize;
@@ -663,6 +667,7 @@ bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePat
     ctx.dstWidth = destWidth;
     ctx.dstHeight = destHeight;
     if (decodeProgressiveFull(imagePath, config, ctx, srcWidth, srcHeight)) return true;
+    if (config.stopRequested()) return false;
     LOG_INF("JPG", "Progressive JPEG: full decode not possible, decoding DC coefficients only");
   }
 #endif

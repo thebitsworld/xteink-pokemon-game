@@ -247,6 +247,7 @@ void mappedPngRow(void* user, int dstY, const uint8_t* levels, int width) {
 int pngDrawCallback(PNGDRAW* pDraw) {
   PngContext* ctx = reinterpret_cast<PngContext*>(pDraw->pUser);
   if (!ctx || !ctx->config || !ctx->renderer || !ctx->grayLineBuffer) return 0;
+  if (ctx->config->stopRequested()) return 0;  // xteink-pokemon
 
   ImageToFramebufferDecoder::yieldDuringDecode(ctx->lastYieldMs);
 
