@@ -5,8 +5,24 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. The long session-by-session narrative it used to hold
 is in git history (before 2026-10-08).
 
-## Where things stand (2026-12-11, v2.8.2 released)
+## Where things stand (2026-12-12, v2.8.2 released)
 
+- Handoff (end of 2026-12-12 session): main pushed at 859841d83, nothing released since v2.8.2 (CHANGELOG [Unreleased]
+  has MOBI, CBZ, cards-kept pages, panel view, XTC scaled to the screen). Done this session, all on main:
+  XTC/XTCH pages made for another screen scaled to fit (25266b4fa); CBZ pages kept on the card + background
+  preparation (PLAN 144); panel by panel (PLAN 145, four rounds of detection: hairline gutters, "ink islands" after
+  Banana Comic Converter's ccSplit, panels found on the gray before dithering and saved as `k<n>.pnl`); the units'
+  fixes 8c9639e3c (2,176-page CBZ ran the Plus out of internal RAM: page names now in one PSRAM buffer; background
+  decodes stop on any input via `comic_background::stop()` / `RenderConfig::shouldStop`; full CPU clock while
+  background work runs after one INT_WDT reboot). Both units run that commit as fwtest builds (`CROSSINK_SERIAL_INPUT`;
+  images in C:/Users/VuTQ/firmware-test/mobi/). Numbers and what is still seen (first comic page drawn twice, ZIP
+  directory rescanned per page of a big CBZ ~0.4 s, one Back in four still waited for the page decoding, X4 Pro first
+  page once DC-only): docs/development/cbz-mobi-proposal.md "Tiến độ CBZ", last entry. Owner decided: PDF dropped,
+  the site converter (PLAN 146) not now. Owner's report to recheck: an "80-page light CBZ" lagged - only the 17p test
+  and the 611 MB comic are on the Plus card; ask which file. Session tools (scratchpad, gone next session):
+  `drive.py` = keep the serial port open, send CMD:KEY/TAP lines, log everything (the device's `[CBZ] page N panels:
+  decoded in ... ms` lines are the timings); screenshots of the Plus need `serial_input.py --panel 1216x684`; from Git
+  Bash card paths need `MSYS_NO_PATHCONV=1`.
 - Handoff (end of 2026-12-11 session): main pushed with MOBI / AZW3 (PLAN 142) and CBZ (PLAN 119), both unreleased
   (CHANGELOG [Unreleased]). The owner's X4 Pro (COM5) and Plus (COM7) run test builds of main with
   `CROSSINK_SERIAL_INPUT` (fwtest builds, not a release). Both cards hold `/books/dragonball-test-17p.cbz` (made from a
