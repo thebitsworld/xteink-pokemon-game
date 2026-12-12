@@ -535,7 +535,7 @@ void ensureTask() {
 void begin() {
   std::vector<uint8_t> bytes;
   OwnedFileSwap::recover(QUEUE_PATH);
-  if (!readAll(QUEUE_PATH, bytes)) return;
+  if (!Storage.exists(QUEUE_PATH) || !readAll(QUEUE_PATH, bytes)) return;  // never queued: nothing to log
   std::lock_guard<std::mutex> lock(mutex);
   size_t start = 0;
   const std::string text(bytes.begin(), bytes.end());
@@ -564,7 +564,7 @@ namespace {
 bool readOptions(const std::string& file, Options& options) {
   std::vector<uint8_t> bytes;
   OwnedFileSwap::recover(file);
-  if (!readAll(file, bytes) || bytes.size() < 3 || bytes[2] > 2) return false;
+  if (!Storage.exists(file.c_str()) || !readAll(file, bytes) || bytes.size() < 3 || bytes[2] > 2) return false;
   options.levels16 = bytes[0] != 0 && levels16Available();
   options.rightToLeft = bytes[1] != 0;
   options.layout = static_cast<Layout>(bytes[2]);
