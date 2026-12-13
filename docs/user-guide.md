@@ -126,8 +126,14 @@ either end). Home is the **Today** tab.
 - **Today**: the book you are reading, with its cover (tap or select it to
   continue); your reading minutes today, streak and last 7 days (opens Reading
   Stats); your Pokémon (opens the game); and the weather Desk last fetched
-  (opens Desk).
-- **[Library](#34-library-screen)**: your books as a grid of covers, with filter
+  (opens Desk). With **Settings > Display > Home style: Carousel**, Today shows
+  your recent books instead (up to 8): the one you pick has its cover large in
+  the middle with the books before and after it on each side, then its title,
+  author, progress and today's reading minutes. **Up/Down** (the side keys) or a
+  swipe left or right picks the book; **Confirm** or a tap on the middle cover
+  opens it; a tap on a side cover moves to it; **Back** returns to the latest
+  book. A cover the reader has no memory to make shows the book's title.
+- **[Library](#34-library-screen)**: your books as a grid of covers or a list of titles, with filter
   chips and a **More** menu for **[Folders](#33-browse-files-screen)**,
   **[File Transfer](#35-file-transfer-screen)**, **OPDS Browser** (once you have
   added an OPDS server), **Bookmarks & Clippings**, and **Reading Stats** (while
@@ -177,7 +183,12 @@ the SD card. The full path to the current folder is shown at the top of the scre
 
 ### 3.4 Library Screen
 
-The **Library** tab shows your books as a grid of covers, sorted by title.
+The **Library** tab shows your books sorted by title, as a grid of covers or as
+a list with one title per row (long titles are cut with "..."). Button readers
+(X3, X4, X4 Classic) start with the list, which needs no memory for covers;
+touch readers start with the grid. Switch with **More > Library view**, the
+grid / list button beside the folder button on touch readers, or **Settings >
+Display > Library view** (**Automatic** follows the reader).
 
 **Which books it lists:** if the SD card has a `book` (or `books`) folder in its
 root, the Library lists only the books in that folder and its subfolders.
@@ -201,10 +212,11 @@ computer, choose **More > Rescan books**. **More > Rescan books at startup**
 (off by default) reads the card again after every restart instead.
 
 - **Filters:** the chips at the top show **All**, **Reading**, **Unread**, or
-  **Finished** books, with a count where there is room. Under each cover, a book
-  you are reading shows a progress bar and percentage, a finished one
-  **Finished**, and one you have not opened yet **New**.
-- **More:** **Folders**, **File Transfer**, **OPDS Browser** (once you have
+  **Finished** books, with a count where there is room. Under each cover (on the
+  right of each row in the list), a book you are reading shows its percentage
+  (with a progress bar under a cover), a finished one **Finished**, and one you
+  have not opened yet **New**.
+- **More:** **Library view** (grid or list), **Folders**, **File Transfer**, **OPDS Browser** (once you have
   added an OPDS server), **Bookmarks & Clippings**, **Reading Stats** (while
   stats tracking is on), **Rescan books**, and **Rescan books at startup**.
 - **Bookmarks & Clippings** lists every book's bookmarks and clippings, answers

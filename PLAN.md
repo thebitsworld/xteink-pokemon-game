@@ -2,7 +2,7 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-13 (Thư viện quét ngầm trên main; 53 Carousel ghi lại). Trước đó 2026-12-10, rà soát toàn repo (v2.7.0 đã phát hành; Vạn Quyển tông môn → đệ tử và làm đẹp màn hình xong trên main, chưa phát hành; chờ chủ thử trên máy 110, 116-118). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-13 (Thư viện dạng danh sách và Carousel 53 trên main, chưa phát hành; Thư viện quét ngầm). Trước đó 2026-12-10, rà soát toàn repo (v2.7.0 đã phát hành; Vạn Quyển tông môn → đệ tử và làm đẹp màn hình xong trên main, chưa phát hành; chờ chủ thử trên máy 110, 116-118). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
 chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
@@ -10,7 +10,13 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
 
 ## A. Lỗi đang mở
 
-Không có lỗi đang mở. (1 - tai nghe Bluetooth không có tiếng - đã sửa 2026-12-05, xem "Đã xong".)
+(1 - tai nghe Bluetooth không có tiếng - đã sửa 2026-12-05, xem "Đã xong".)
+
+148. [nhỏ] **Smoke test X4 Pro dừng ở "Recently Opened built the missing Library index"** (thấy 2026-12-13): bước
+     RecentLibrary của `SimulatorSmokeTest` mong chỉ mục Thư viện chưa được dựng, nhưng quét ngầm (`library_scan`,
+     v2.9.1) dựng nó trong lúc chờ. Cần sửa bước kiểm tra cho hợp với quét ngầm (không phải lỗi của máy).
+149. [nhỏ] **X3 tiếng Việt: chip "Đã xong" bị ẩn vì thiếu chỗ nhưng phím Lên/Xuống vẫn dừng ở nó** (con trỏ biến mất,
+     Xác nhận chọn bộ lọc Đã xong). Có từ trước, thấy 2026-12-13.
 
 ## B. Phát hành
 
@@ -200,11 +206,8 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 49. (máy) **Phím chạm phía trước khi tắt cảm ứng**: code chỉ chặn chúng khi Khóa nhanh / màn khóa sách nói, nên chắc
     vẫn chạy khi tắt cảm ứng - thử trên máy.
 53. [vừa/lớn] **Chọn kiểu màn hình chính** (Mikeung có 12 kiểu; TSM Reader 5 kiểu và một kiểu tự chọn, xem N).
-    **Bước đầu: kiểu Carousel** (chủ dự án hỏi 2026-12-13 "hỗ trợ thêm theme lyra carousel", đã xem bản phác, bảo ghi
-    lại để làm sau): tab Hôm nay có bìa sách đang đọc lớn ở giữa, bìa sách trước/sau nhỏ hai bên, tiến độ bên dưới;
-    Cài đặt > Hiển thị > Kiểu Home: Mặc định / Carousel. Làm mới theo Inkdex cho cả 4 máy, KHÔNG khôi phục Lyra
-    Carousel cũ của CrossInk (đã xóa ở c2da2f165). Chi tiết, chỗ sửa, rủi ro:
-    [home-carousel-plan.md](docs/development/home-carousel-plan.md). Hỏi chủ duyệt bố cục trước khi code.
+    **Bước đầu: kiểu Carousel: đã làm 2026-12-13** (chủ duyệt bản vẽ, xem "Đã xong"). Còn lại: các kiểu khác nếu chủ
+    muốn. **(máy)** Carousel chưa thử trên máy thật.
 
 ## H. Mạng và nội dung
 
@@ -451,6 +454,16 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
   (feat/pokemon-lazy-ram bec14e9a3, feat/reader-speed-1 59bf66ab8, fix/x3-ota 8a7f6e9ee - khôi phục được bằng SHA).
 
 ## Đã xong
+
+- **2026-12-13 (main, chưa phát hành)**: chủ duyệt bản vẽ (https://claude.ai/artifact/LA2Qdb7LcspvBbGc6zVgwF) và
+  chọn: Thư viện **dạng danh sách** (tên sách cắt bằng "...", bên phải %/Mới/Đã xong), mặc định danh sách trên máy
+  nút, lưới trên máy cảm ứng (`libraryView` 0 tự động / 1 lưới / 2 danh sách; Thêm > Kiểu Thư viện, nút lưới/danh
+  sách cạnh nút Thư mục trên máy chạm, Cài đặt > Hiển thị). **Carousel** trên tab Hôm nay (53; `homeStyle` 1,
+  Cài đặt > Hiển thị > Kiểu màn Hôm nay): tối đa 8 sách gần đây, bìa giữa lớn, hai bên nhỏ (luôn trong màn hình),
+  chấm, tên/tác giả/tiến độ/phút hôm nay. Máy nào cũng cố vẽ bìa (một bìa mỗi lượt, khi khối RAM trống >= 64 KB),
+  không được thì hiện tên sách (chủ chọn). Máy nút đổi sách bằng phím bên Lên/Xuống (Trái/Phải vẫn đổi tab như mọi
+  tab), máy chạm vuốt ngang hoặc chạm bìa bên. Sửa kèm: trang Thư viện không tải/lọc/vẽ khi con trỏ ở hàng chip.
+  Thử trên simulator X3 và X4 Pro. **(máy)** Chưa thử trên máy thật.
 
 - **2026-12-13 (v2.9.1)**: Thư viện trên X3/X4/X4C không còn quét lại cả thẻ mỗi lần vào,
   phím Về không thoát Thư viện. Quét chạy ngầm (`src/library/LibraryScan`, mọi máy; C3 dừng khi mở sách và làm lại

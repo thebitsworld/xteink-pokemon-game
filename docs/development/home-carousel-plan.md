@@ -1,8 +1,12 @@
 # Home: Carousel layout (PLAN 53, proposed 2026-12-13)
 
-Status: **idea, owner saw a mock-up and asked for it to be written down for later.** No code yet. The owner asked
-"hỗ trợ thêm theme lyra carousel"; the answer below is what was proposed and shown. Ask the owner before starting
-whether the mock-up layout is approved (they did not say yes or no to the details).
+Status: **built 2026-12-13** after the owner approved the redrawn mock-up
+(https://claude.ai/artifact/LA2Qdb7LcspvBbGc6zVgwF; owner: "duyệt thiết kế", every reader tries to draw the covers
+and shows the title when memory is short). Differences from the plan below: on button readers the side keys
+(Up / Down) pick the book, because Left / Right change tab on every tab; side covers stay inside the screen (not cut
+at the edge) and are drawn as covers, not greyed; the Today cards are not on the Carousel screen. Code:
+`InkHomeActivity::renderCarousel`, `carouselStep`, `generateCarouselThumb`. Tried in the X3 and X4 Pro simulators
+only.
 
 ## Background: what Lyra Carousel was
 

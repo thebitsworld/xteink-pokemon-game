@@ -1,5 +1,24 @@
 ## [Unreleased]
 
+### Added
+
+- **Library as a list.** The Library can show one title per row instead of a grid of covers, with the progress,
+  **New** or **Finished** on the right; long titles are cut with "...". Button readers (X3, X4, X4 Classic) open it as
+  a list by default, since they rarely have the memory to make covers; touch readers (X4 Pro, Plus) keep the grid.
+  Switch with **Library > More > Library view**, the grid / list button beside the folder button on touch readers, or
+  **Settings > Display > Library view** (Automatic / Grid / List).
+- **Carousel on the Today tab** (**Settings > Display > Home style: Carousel**): the recent books' covers, the one you
+  pick large in the middle with the books before and after it on each side, dots for up to 8 books, then its title,
+  author, progress and today's reading minutes and streak. Side keys (Up / Down) or a horizontal swipe pick the book,
+  Confirm or a tap on the middle cover opens it, a tap on a side cover moves to it, Back returns to the latest book.
+  Covers are made when there is memory for them; otherwise the book's title stands in.
+
+### Fixed
+
+- **Library: the page could stay empty while a filter chip had the focus** (button readers): after changing filter
+  or coming back from **More**, the books, covers and the Unread / Finished count waited for the focus to leave the
+  chips ("Checking books 0 / N" stayed on screen).
+
 ## [2.9.1] - 2026-12-13
 
 ### Changed
