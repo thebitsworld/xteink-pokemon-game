@@ -5,7 +5,25 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. The long session-by-session narrative it used to hold
 is in git history (before 2026-10-08).
 
-## Where things stand (2026-12-12, v2.9.0 released)
+## Where things stand (2026-12-13, v2.9.0 released, Library fix on main)
+
+- Handoff (2026-12-13, dev machine `quang`): main pushed with the Library rework (111645deb, cfa2b7f40, 23358c027;
+  CHANGELOG [Unreleased], PLAN "Đã xong" 2026-12-13), not released. The owner reported the X3/X4/X4C Library rescanning
+  11k books on every visit and Back leaving it. Now: `src/library/LibraryScan.{h,cpp}` runs `buildLibraryIndex` in the
+  background from `main.cpp`'s loop (`library_scan::tick`) on Home / Library / FileBrowser / Pokémon / Apps / Settings
+  only. ESP32-C3: a self-deleting 10 KB task at idle priority, cancelled when another screen opens (a book needs the
+  heap). S3 and simulator: a persistent worker that pauses. The new index is installed on the main loop when no screen
+  holds it (`holdIndex` / `installPending` / `generation`; `BuildCallbacks::install`). A delete edits the index in place
+  (`stageLibraryIndexWithout`, test `RemovedBooksEditMatchesAFullRebuild`). At boot the index is kept unless the
+  setting `libraryRescanAtStartup` (Library > More, default off) is on (`main.cpp` after `comic_convert::begin()`). The
+  first scan with no index builds without EPUB metadata, then invalidates for a metadata pass (`runBuild`,
+  "first scan: file names first"). Verified in the X3 simulator only (`SIMSD` cards ~/libtest 12k TXT, ~/epubtest
+  3000 EPUB from scratchpad `mkepubs.py`). An X3 build of 23358c027 is on the owner's X3 card; the owner's Plus (COM9)
+  still runs the v2.9.0-era CROSSINK_SERIAL_INPUT test build and was not connected. Next: owner's X3 test result, then
+  Plus, then v2.9.1 only when asked.
+- Next feature asked (2026-12-13): a Carousel Home (PLAN 53, [home-carousel-plan.md](docs/development/home-carousel-plan.md)).
+  Owner saw a mock-up of an Inkdex-style carousel on the Today tab; not approved in detail yet. Do not restore the old
+  CrossInk Lyra Carousel.
 
 - Handoff (2026-12-12, second session, dev machine `quang`, Plus on COM9): v2.9.0 released from main (MOBI, CBZ,
   panel view and everything in its CHANGELOG section). New in it: CBZ -> XTCH panel conversion on the reader (PLAN 147,

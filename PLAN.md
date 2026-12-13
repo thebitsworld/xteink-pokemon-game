@@ -2,7 +2,7 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-10, rà soát toàn repo (v2.7.0 đã phát hành; Vạn Quyển tông môn → đệ tử và làm đẹp màn hình xong trên main, chưa phát hành; chờ chủ thử trên máy 110, 116-118). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-13 (Thư viện quét ngầm trên main; 53 Carousel ghi lại). Trước đó 2026-12-10, rà soát toàn repo (v2.7.0 đã phát hành; Vạn Quyển tông môn → đệ tử và làm đẹp màn hình xong trên main, chưa phát hành; chờ chủ thử trên máy 110, 116-118). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
 chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
@@ -200,6 +200,11 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 49. (máy) **Phím chạm phía trước khi tắt cảm ứng**: code chỉ chặn chúng khi Khóa nhanh / màn khóa sách nói, nên chắc
     vẫn chạy khi tắt cảm ứng - thử trên máy.
 53. [vừa/lớn] **Chọn kiểu màn hình chính** (Mikeung có 12 kiểu; TSM Reader 5 kiểu và một kiểu tự chọn, xem N).
+    **Bước đầu: kiểu Carousel** (chủ dự án hỏi 2026-12-13 "hỗ trợ thêm theme lyra carousel", đã xem bản phác, bảo ghi
+    lại để làm sau): tab Hôm nay có bìa sách đang đọc lớn ở giữa, bìa sách trước/sau nhỏ hai bên, tiến độ bên dưới;
+    Cài đặt > Hiển thị > Kiểu Home: Mặc định / Carousel. Làm mới theo Inkdex cho cả 4 máy, KHÔNG khôi phục Lyra
+    Carousel cũ của CrossInk (đã xóa ở c2da2f165). Chi tiết, chỗ sửa, rủi ro:
+    [home-carousel-plan.md](docs/development/home-carousel-plan.md). Hỏi chủ duyệt bố cục trước khi code.
 
 ## H. Mạng và nội dung
 
@@ -446,6 +451,14 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
   (feat/pokemon-lazy-ram bec14e9a3, feat/reader-speed-1 59bf66ab8, fix/x3-ota 8a7f6e9ee - khôi phục được bằng SHA).
 
 ## Đã xong
+
+- **2026-12-13 (main 23358c027, chưa phát hành)**: Thư viện trên X3/X4/X4C không còn quét lại cả thẻ mỗi lần vào,
+  phím Về không thoát Thư viện. Quét chạy ngầm (`src/library/LibraryScan`, mọi máy; C3 dừng khi mở sách và làm lại
+  lần sau, S3 tạm dừng rồi chạy tiếp); xóa sách chỉ bỏ dòng đó khỏi chỉ mục (`stageLibraryIndexWithout`); khởi động
+  lại không quét (Thêm > Quét lại sách khi khởi động, mặc định tắt; chép sách bằng máy tính cần Thêm > Quét lại
+  sách); lần quét đầu theo tên tệp trước, đọc tên sách/tác giả EPUB ở lượt ngầm thứ hai. Thử trên simulator X3
+  (12k TXT, 3000 EPUB). **(máy)** Chưa thử trên máy thật: bản X3 đã chép vào thẻ của chủ
+  (`xteink-pokemon-x3-library-23358c0.bin`), Plus chưa nạp. Phát hành v2.9.1 khi chủ bảo.
 
 - **2026-12-11 (v2.8.2)**: ảnh xám nhanh hơn trên X4 Pro và Plus. Đo trên máy (bản thử có đồng hồ,
   màn chính Vạn Quyển): mỗi lần hiện ảnh xám đọc thẻ + dither lại cả ảnh 4 lượt (Plus ~600 ms/lượt, trong đó đọc thẻ
