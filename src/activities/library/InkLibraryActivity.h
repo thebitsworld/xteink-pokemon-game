@@ -11,7 +11,9 @@
 #include "components/InkTheme.h"
 
 // The new UI's Library tab (design approved 2026-11-30): filter chips, a grid of covers with progress, long press for
-// the book's actions. Reads the same index LibraryActivity builds; that screen stays reachable from the search button
+// the book's actions. Or a list of titles with the same progress on the right (owner, 2026-12-13): the default on
+// button readers, whose memory rarely holds a cover decode; SETTINGS.libraryView, switched from More or the title's
+// view button. Reads the same index LibraryActivity builds; that screen stays reachable from the search button
 // for search and the other sort orders. "More" (a title button on touch, the last chip on buttons) opens Folders,
 // File Transfer, the OPDS browser, Bookmarks & Clippings and Reading Stats.
 //
@@ -31,7 +33,7 @@ class InkLibraryActivity final : public Activity {
   bool simulatorScanning() const { return scanning; }
   // The index is open, the grid sized, any filter worked out and the current page loaded.
   bool simulatorSettled() const {
-    return !scanning && indexReady && coverW > 0 && filterScanRow < 0 && loadedPageStart == pageStart &&
+    return !scanning && indexReady && layoutDone && filterScanRow < 0 && loadedPageStart == pageStart &&
            loadedFilter == filter;
   }
   int simulatorAllCount() const { return allCount; }
@@ -53,6 +55,8 @@ class InkLibraryActivity final : public Activity {
     return true;
   }
   void simulatorMovePage(const int delta) { movePage(delta); }
+  bool simulatorListView() const { return listView; }
+  void simulatorToggleView() { toggleView(); }
 #endif
 
  private:
@@ -77,7 +81,8 @@ class InkLibraryActivity final : public Activity {
 
   // Touch ids
   static constexpr int ID_CHIP = 900;  // + Filter
-  static constexpr int ID_FOLDERS = 910, ID_SEARCH = 911, ID_PREV_PAGE = 912, ID_NEXT_PAGE = 913, ID_MORE = 914;
+  static constexpr int ID_FOLDERS = 910, ID_SEARCH = 911, ID_PREV_PAGE = 912, ID_NEXT_PAGE = 913, ID_MORE = 914,
+                       ID_VIEW = 915;
 
   library::LibraryIndexFile index;
   bool indexReady = false;
@@ -114,6 +119,8 @@ class InkLibraryActivity final : public Activity {
   bool shownUpdating = false;    // the "updating" note is on screen
   unsigned long lastScanPaint = 0;
   int coverW = 0, coverH = 0;
+  bool listView = false;    // titles in rows instead of covers (wantsListView())
+  bool layoutDone = false;  // the page size is known (layoutCells ran for this view)
   bool longPressHandled = false;
   InkSidePager sidePager;  // a held Up/Down turns a page (inkSidePageStep())
   bool confirmHeld = false;
@@ -128,6 +135,7 @@ class InkLibraryActivity final : public Activity {
   bool readIndexRow(int indexRow, RecentBook& book);
   bool readRow(int row, RecentBook& book);
   void stepFilterScan();
+  void idleWork();
   void generateNextThumb();
   static bool inputPending(void* context);
   void setFilter(Filter next);
@@ -138,6 +146,8 @@ class InkLibraryActivity final : public Activity {
   void openTab(int tab);
   void openFolders();
   void openMore();
+  bool wantsListView() const;
+  void toggleView();
   void layoutCells(const Layout& l, std::vector<Cell>& cells);
   void drawCover(const Item& item, int x, int y, int w, int h) const;
   void drawPlaceholder(const Item& item, int x, int y, int w, int h) const;

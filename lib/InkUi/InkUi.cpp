@@ -231,6 +231,12 @@ void icon(const GfxRenderer& r, Icon which, int cx, int cy, int size, int stroke
       r.drawRoundedRect(X(3), Y(8), s * 18 / 24, s * 11 / 24, stroke, u + 1, black);
       line(r, X(3), Y(6), X(3), Y(9), stroke, black);
       break;
+    case Icon::List:  // three lines with bullets
+      for (int gy : {6, 12, 18}) {
+        disc(r, X(5), Y(gy), std::max(1, s / 16), black);
+        line(r, X(9), Y(gy), X(20), Y(gy), stroke, black);
+      }
+      break;
     case Icon::Back:
       line(r, X(15), Y(5), X(8), cy, stroke, black);
       line(r, X(8), cy, X(15), Y(19), stroke, black);

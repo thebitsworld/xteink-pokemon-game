@@ -1,5 +1,6 @@
 #include "InkHomeActivity.h"
 
+#include <Arduino.h>
 #include <Bitmap.h>
 #include <Epub.h>
 #include <FsHelpers.h>
@@ -68,6 +69,18 @@ ink::Tabs tabs(int selected) {
           selected};
 }
 
+// Room for one cover decode (as the Library tab counts it): PSRAM readers send big allocations there.
+uint32_t largestBlockForCovers() {
+  uint32_t block = ESP.getMaxAllocHeap();
+#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+  if (psramHeapAvailable()) {
+    block = std::max<uint32_t>(block, static_cast<uint32_t>(heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM)));
+  }
+#endif
+  return block;
+}
+constexpr uint32_t MIN_BLOCK_FOR_COVER = 64 * 1024;
+
 float bookPercent(const RecentBook& book) {
   return FsHelpers::hasEpubExtension(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
                                                 : RecentBookProgress::loadPercent(book);
@@ -83,6 +96,9 @@ void InkHomeActivity::onEnter() {
   Activity::onEnter();
   longPressHandled_ = inkTabKeyStillHeld(mappedInput);
   pendingTab_ = takeInkPendingTab();
+  carousel_ = SETTINGS.homeStyle == 1;
+  carouselIndex_ = 0;
+  thumbsTried_.clear();
   loadData();
   buildTargets();
   // Opened only to host Pokémon or Apps: loop() opens it before Home is ever drawn.
@@ -92,8 +108,9 @@ void InkHomeActivity::onEnter() {
 void InkHomeActivity::loadData() {
   books_.clear();
   RECENT_BOOKS.ensureLoaded();
+  const size_t maxBooks = carousel_ ? CAROUSEL_BOOKS : 1;
   for (const auto& book : RECENT_BOOKS.getBooks()) {
-    if (!books_.empty()) break;
+    if (books_.size() >= maxBooks) break;
     if (RecentBooksStore::isMissing(book) || !Storage.exists(book.path.c_str())) {
       LOG_INF("HOME", "Recent skipped (missing=%d): %s", RecentBooksStore::isMissing(book) ? 1 : 0, book.path.c_str());
       continue;
@@ -112,6 +129,7 @@ void InkHomeActivity::loadData() {
     entry.percent = bookPercent(entry.book);
     books_.push_back(std::move(entry));
   }
+  carouselIndex_ = std::clamp(carouselIndex_, 0, std::max(0, static_cast<int>(books_.size()) - 1));
   LOG_INF("HOME", "Recent books: %u stored, %u shown", static_cast<unsigned>(RECENT_BOOKS.getBooks().size()),
           static_cast<unsigned>(books_.size()));
 
@@ -244,8 +262,12 @@ void InkHomeActivity::activate(int target) {
     if (books_.empty()) {
       openTab(TAB_LIBRARY);
     } else {
-      activityManager.goToReader(books_[0].book.path);
+      activityManager.goToReader(books_[carousel_ ? carouselIndex_ : 0].book.path);
     }
+  } else if (target == CAROUSEL_PREV) {
+    carouselStep(-1);
+  } else if (target == CAROUSEL_NEXT) {
+    carouselStep(1);
   } else if (target == STATS) {
     openStats();
   } else if (target == COMPANION) {
@@ -331,7 +353,7 @@ void InkHomeActivity::loop() {
     openTab(tab);
     return;
   }
-  if (thumbsPending_) {
+  if (thumbsPending_ && !carousel_) {
     generateMissingThumbs();
     return;
   }
@@ -345,6 +367,13 @@ void InkHomeActivity::loop() {
     activate(id);
     return;
   }
+  if (carousel_) {
+    const auto swipe = mappedInput.wasSwipe();
+    if (swipe == MappedInputManager::SwipeDir::Left || swipe == MappedInputManager::SwipeDir::Right) {
+      carouselStep(swipe == MappedInputManager::SwipeDir::Left ? 1 : -1);
+      return;
+    }
+  }
 
   using Button = MappedInputManager::Button;
   // Left/Right change tab (the strip at the top), Up/Down move the focus.
@@ -353,11 +382,19 @@ void InkHomeActivity::loop() {
     return;
   }
   if (mappedInput.wasPressed(Button::Up) || mappedInput.wasPressed(Button::PageBack)) {
-    moveFocus(-1);
+    if (carousel_) {
+      carouselStep(-1);
+    } else {
+      moveFocus(-1);
+    }
     return;
   }
   if (mappedInput.wasPressed(Button::Down) || mappedInput.wasPressed(Button::PageForward)) {
-    moveFocus(1);
+    if (carousel_) {
+      carouselStep(1);
+    } else {
+      moveFocus(1);
+    }
     return;
   }
   if (mappedInput.wasReleased(Button::Confirm) && focus_ < static_cast<int>(targets_.size())) {
@@ -368,11 +405,67 @@ void InkHomeActivity::loop() {
   if (mappedInput.wasPressed(Button::Back)) backSeen_ = true;
   if (mappedInput.wasReleased(Button::Back) && backSeen_) {
     backSeen_ = false;
-    if (focus_ != 0) {
+    if (carousel_ && carouselIndex_ != 0) {
+      carouselIndex_ = 0;  // back to the latest book
+      thumbsPending_ = true;
+      requestUpdate();
+    } else if (focus_ != 0) {
       focus_ = 0;
       requestUpdate();
     }
+    return;
   }
+  // Idle: the Carousel's missing covers, one per pass so a key or a swipe is never kept waiting long.
+  if (carousel_ && thumbsPending_ && sideCover_.w > 0) {
+    if (!generateCarouselThumb()) thumbsPending_ = false;
+  }
+}
+
+void InkHomeActivity::carouselStep(const int delta) {
+  const int n = static_cast<int>(books_.size());
+  if (n < 2) return;
+  carouselIndex_ = (carouselIndex_ + delta + n) % n;
+  thumbsPending_ = true;
+  requestUpdate();
+}
+
+bool InkHomeActivity::makeThumb(const RecentBook& book, const CoverSize size) {
+  if (FsHelpers::hasEpubExtension(book.path)) {
+    auto epub = makeUniqueNoThrow<Epub>(book.path, "/.crosspoint");
+    return epub && epub->generateThumbBmpFromSource(size.w, size.h, &renderer, SETTINGS.getReaderFontId());
+  }
+  if (FsHelpers::hasXtcExtension(book.path)) {
+    auto xtc = makeUniqueNoThrow<Xtc>(book.path, "/.crosspoint");
+    return xtc && xtc->load() && xtc->generateThumbBmp(static_cast<uint16_t>(size.w), static_cast<uint16_t>(size.h));
+  }
+  return false;
+}
+
+// The middle book first, then its neighbours. Without a large free block nothing is decoded: the titles stand in
+// until a later visit (the X3 / X4 often lack the room).
+bool InkHomeActivity::generateCarouselThumb() {
+  const int n = static_cast<int>(books_.size());
+  if (n == 0) return false;
+  const int order[3] = {carouselIndex_, (carouselIndex_ + 1) % n, (carouselIndex_ + n - 1) % n};
+  for (int k = 0; k < std::min(n, 3); ++k) {
+    const RecentBook& book = books_[order[k]].book;
+    if (book.coverBmpPath.empty() || book.coverState == RecentBook::CoverState::Missing) continue;
+    const CoverSize size = k == 0 ? continueCover_ : sideCover_;
+    const std::string thumbPath = UITheme::getCoverThumbPath(book.coverBmpPath, size.w, size.h, false);
+    if (thumbPath.empty() || Storage.exists(thumbPath.c_str())) continue;
+    if (std::find(thumbsTried_.begin(), thumbsTried_.end(), thumbPath) != thumbsTried_.end()) continue;
+    if (largestBlockForCovers() < MIN_BLOCK_FOR_COVER) {
+      LOG_INF("HOME", "Carousel covers skipped: largest free block %u", static_cast<unsigned>(largestBlockForCovers()));
+      return false;
+    }
+    if (makeThumb(book, size)) {
+      requestUpdate();
+    } else {
+      thumbsTried_.push_back(thumbPath);
+    }
+    return true;
+  }
+  return false;
 }
 
 // Thumbnails at the exact sizes this screen draws, made once per book after the first paint so Home shows at once.
@@ -386,15 +479,7 @@ void InkHomeActivity::generateMissingThumbs() {
     const CoverSize size = continueCover_;
     const std::string thumbPath = UITheme::getCoverThumbPath(book.coverBmpPath, size.w, size.h, false);
     if (thumbPath.empty() || Storage.exists(thumbPath.c_str())) continue;
-    if (FsHelpers::hasEpubExtension(book.path)) {
-      auto epub = makeUniqueNoThrow<Epub>(book.path, "/.crosspoint");
-      if (epub && epub->generateThumbBmpFromSource(size.w, size.h, &renderer, SETTINGS.getReaderFontId())) made = true;
-    } else if (FsHelpers::hasXtcExtension(book.path)) {
-      auto xtc = makeUniqueNoThrow<Xtc>(book.path, "/.crosspoint");
-      if (xtc && xtc->load() && xtc->generateThumbBmp(static_cast<uint16_t>(size.w), static_cast<uint16_t>(size.h))) {
-        made = true;
-      }
-    }
+    if (makeThumb(book, size)) made = true;
   }
   if (made) requestUpdate();
 }
@@ -449,6 +534,13 @@ void InkHomeActivity::render(RenderLock&&) {
     top = ink::tabStrip(renderer, t, top, tabs(TAB_TODAY)) + t.gap;
     const char* hints[4] = {tr(STR_BACK), tr(STR_OPEN), "<", ">"};
     bottom = ink::keyHints(renderer, t, hints);
+  }
+
+  if (carousel_) {
+    renderCarousel(top, bottom);
+    renderer.displayBuffer(firstRefresh_);
+    firstRefresh_ = HalDisplay::FAST_REFRESH;
+    return;
   }
 
   const int x = t.margin;
@@ -568,6 +660,120 @@ void InkHomeActivity::render(RenderLock&&) {
 
   renderer.displayBuffer(firstRefresh_);
   firstRefresh_ = HalDisplay::FAST_REFRESH;
+}
+
+// Carousel: the selected book's cover in the middle, its neighbours smaller on each side (kept on the screen, so
+// covers are never drawn past an edge), dots for the books, then title, author, progress and today's reading.
+void InkHomeActivity::renderCarousel(const int top, const int bottom) {
+  const auto& t = inkTheme(renderer);
+  auto& touch = TouchRegistry::getInstance();
+  const int screenW = renderer.getScreenWidth();
+  const int n = static_cast<int>(books_.size());
+  const int titleH = renderer.getLineHeight(t.cardTitle.id);
+  const int secondaryH = renderer.getLineHeight(t.secondary.id);
+  const int dot = std::max(4, ink::mm(t, 1.4f));
+  const int dotsH = n > 1 ? dot + t.gap : 0;
+  const bool todayLine = hasToday_ || streak_ > 0;
+  const int textH = 2 * titleH + secondaryH + t.gap / 2 + secondaryH + (todayLine ? t.gap / 2 + secondaryH : 0);
+  const int ring = t.focusGap + t.focus;
+
+  // The middle cover fills the height the text leaves, up to 55% of the width.
+  const int room = bottom - top - 2 * t.gap - 2 * ring - dotsH - textH - t.gap;
+  const int coverH = std::max(ink::mm(t, 15.0f), std::min(room, screenW * 55 / 100 * 3 / 2));
+  const int coverW = coverH * 2 / 3;
+  continueCover_ = {coverW, coverH};
+  const int sideW = std::max(0, std::min(coverW * 3 / 4, (screenW - coverW) / 2 - t.gap - ring - t.margin / 2));
+  sideCover_ = {sideW, sideW * 3 / 2};
+  const int coverX = (screenW - coverW) / 2;
+  const int coverY = top + t.gap + ring;
+
+  if (n == 0) {
+    renderer.fillRectDither(coverX, coverY, coverW, coverH, Color::LightGray);
+    renderer.drawRect(coverX, coverY, coverW, coverH, 1, true);
+    touch.add(Rect{coverX, coverY, coverW, coverH}, CONTINUE, TouchRegistry::Item);
+    int ty = coverY + coverH + ring + t.gap;
+    ink::textCentred(renderer, t.cardTitle, 0, screenW, ty + titleH / 2, tr(STR_INK_NO_BOOK));
+    ty += titleH;
+    ink::textCentred(renderer, t.secondary, 0, screenW, ty + secondaryH / 2, tr(STR_INK_NO_BOOK_HINT));
+    return;
+  }
+
+  // Neighbours: the previous book on the left, the next on the right (two books: the other one on the right).
+  if (n > 1 && sideW > ink::mm(t, 6.0f)) {
+    const int sideY = coverY + (coverH - sideCover_.h) / 2;
+    // (The touch areas are added here, not in the lambda: a captured registry would keep it in button-only images.)
+    const auto side = [&](const int index, const int sx) {
+      const RecentBook& book = books_[index].book;
+      if (!drawCover(book, sx, sideY, sideCover_.w, sideCover_.h)) {
+        drawCoverPlaceholder(book, sx, sideY, sideCover_.w, sideCover_.h);
+      }
+    };
+    const int nextX = coverX + coverW + ring + t.gap;
+    side((carouselIndex_ + 1) % n, nextX);
+    touch.add(Rect{nextX, sideY, sideCover_.w, sideCover_.h}, CAROUSEL_NEXT, TouchRegistry::Item);
+    if (n > 2) {
+      const int prevX = coverX - ring - t.gap - sideW;
+      side((carouselIndex_ + n - 1) % n, prevX);
+      touch.add(Rect{prevX, sideY, sideCover_.w, sideCover_.h}, CAROUSEL_PREV, TouchRegistry::Item);
+    }
+  }
+
+  const Book& selected = books_[carouselIndex_];
+  if (!drawCover(selected.book, coverX, coverY, coverW, coverH)) {
+    drawCoverPlaceholder(selected.book, coverX, coverY, coverW, coverH);
+  }
+  // A thick frame marks the book Confirm opens.
+  renderer.drawRoundedRect(coverX - ring, coverY - ring, coverW + 2 * ring, coverH + 2 * ring, t.focus, t.radius, true);
+  touch.add(Rect{coverX, coverY, coverW, coverH}, CONTINUE, TouchRegistry::Item);
+
+  int y = coverY + coverH + ring + t.gap;
+  if (n > 1) {
+    const int step = dot * 2;
+    int dx = (screenW - (n * step - dot)) / 2;
+    for (int i = 0; i < n; ++i, dx += step) {
+      if (i == carouselIndex_) {
+        renderer.fillRoundedRect(dx, y, dot, dot, dot / 2, Color::Black);
+      } else {
+        renderer.drawRoundedRect(dx, y, dot, dot, 1, dot / 2, true);
+      }
+    }
+    y += dotsH;
+  }
+
+  const int textW = screenW - 2 * t.margin;
+  const char* title = selected.book.title.empty() ? selected.book.path.c_str() : selected.book.title.c_str();
+  const auto lines = renderer.wrappedText(t.cardTitle.id, title, textW, 2, t.cardTitle.style);
+  for (const auto& line : lines) {
+    ink::textCentred(renderer, t.cardTitle, 0, screenW, y + titleH / 2, line.c_str());
+    y += titleH;
+  }
+  if (lines.size() < 2) y += titleH / 2;
+  if (!selected.book.author.empty()) {
+    const std::string author = renderer.truncatedText(t.secondary.id, selected.book.author.c_str(), textW);
+    ink::textCentred(renderer, t.secondary, 0, screenW, y + secondaryH / 2, author.c_str());
+  }
+  y += secondaryH + t.gap / 2;
+  if (RecentBookProgress::hasPercent(selected.percent)) {
+    char percent[8];
+    snprintf(percent, sizeof(percent), "%d%%", static_cast<int>(selected.percent + 0.5f));
+    const int pw = ink::textWidth(renderer, t.secondary, percent);
+    const int barW = textW * 3 / 4;
+    const int bx = (screenW - barW - t.pad - pw) / 2;
+    const int barH = ink::mm(t, 1.2f);
+    ink::progressBar(renderer, t, bx, y + secondaryH / 2 - barH / 2, barW, barH,
+                     static_cast<int>(selected.percent * 10.0f));
+    ink::text(renderer, t.secondary, bx + barW + t.pad, y, percent);
+  }
+  y += secondaryH;
+  if (todayLine) {
+    y += t.gap / 2;
+    char line[64];
+    char streak[40] = "";
+    if (streak_ > 0) snprintf(streak, sizeof(streak), tr(STR_INK_STREAK), static_cast<unsigned>(streak_));
+    snprintf(line, sizeof(line), "%u %s%s%s", static_cast<unsigned>(todaySeconds_ / 60), tr(STR_INK_MIN_TODAY),
+             streak[0] ? " · " : "", streak);
+    ink::textCentred(renderer, t.secondary, 0, screenW, y + secondaryH / 2, line);
+  }
 }
 
 // The book card's content: its cover, the overline, title (three lines at most), author and progress.

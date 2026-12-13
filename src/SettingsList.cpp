@@ -62,6 +62,12 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                           "libraryUseMetadata", StrId::STR_CAT_DISPLAY));
   add(SettingInfo::Toggle(StrId::STR_LIBRARY_RESCAN_AT_STARTUP, &CrossPointSettings::libraryRescanAtStartup,
                           "libraryRescanAtStartup", StrId::STR_CAT_DISPLAY));
+  add(SettingInfo::Enum(StrId::STR_LIBRARY_VIEW, &CrossPointSettings::libraryView,
+                        {StrId::STR_TTF_AUTO, StrId::STR_LIBRARY_VIEW_GRID, StrId::STR_LIBRARY_VIEW_LIST},
+                        "libraryView", StrId::STR_CAT_DISPLAY));
+  add(SettingInfo::Enum(StrId::STR_HOME_STYLE, &CrossPointSettings::homeStyle,
+                        {StrId::STR_DEFAULT_VALUE, StrId::STR_HOME_STYLE_CAROUSEL}, "homeStyle",
+                        StrId::STR_CAT_DISPLAY));
   add(SettingInfo::Toggle(StrId::STR_SUNLIGHT_FADING_FIX, &CrossPointSettings::fadingFix, "fadingFix",
                           StrId::STR_CAT_DISPLAY));
   add(SettingInfo::Toggle(StrId::STR_RESTORE_LIGHT_ON_WAKE, &CrossPointSettings::frontlightRestoreOnWake,

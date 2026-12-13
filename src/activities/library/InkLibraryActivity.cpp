@@ -108,6 +108,8 @@ InkLibraryActivity::InkLibraryActivity(GfxRenderer& renderer, MappedInputManager
 void InkLibraryActivity::onEnter() {
   Activity::onEnter();
   longPressHandled = inkTabKeyStillHeld(mappedInput);
+  listView = wantsListView();
+  layoutDone = false;
   RECENT_BOOKS.ensureLoaded();
   loadReading();
   // The index the card has, at once: when the card may have changed, the scan runs in the background
@@ -259,7 +261,7 @@ void InkLibraryActivity::loadPage() {
   }
   loadedPageStart = pageStart;
   loadedFilter = filter;
-  thumbsPending = true;
+  thumbsPending = !listView;  // the list shows no covers
   thumbCursor = 0;
   thumbsMade = false;
   pageLoadedAt = lastThumbPaint = millis();
@@ -405,9 +407,30 @@ void InkLibraryActivity::openFolders() {
 }
 
 // The library's other ways in: folders, getting books onto the reader, saved passages and the reading stats.
+bool InkLibraryActivity::wantsListView() const {
+  if (SETTINGS.libraryView == 1) return false;
+  if (SETTINGS.libraryView == 2) return true;
+  return !inkTheme(renderer).touch;
+}
+
+// Grid <-> list, kept in the settings; the page is laid out again at the new size (first book kept in view).
+void InkLibraryActivity::toggleView() {
+  {
+    RenderLock lock(*this);
+    listView = !listView;
+    SETTINGS.libraryView = listView ? 2 : 1;
+    layoutDone = false;
+    coverW = coverH = 0;
+    loadedPageStart = -1;
+    thumbsPending = false;
+  }
+  if (!SETTINGS.saveToFile()) LOG_ERR("LIB", "Cannot save the library view");
+  requestUpdate();
+}
+
 void InkLibraryActivity::openMore() {
-  enum class More : uint8_t { Folders, Transfer, Opds, Saved, Stats, Rescan, StartupScan };
-  std::vector<More> actions = {More::Folders, More::Transfer};
+  enum class More : uint8_t { View, Folders, Transfer, Opds, Saved, Stats, Rescan, StartupScan };
+  std::vector<More> actions = {More::View, More::Folders, More::Transfer};
   if (OPDS_STORE.hasServers()) actions.push_back(More::Opds);
   actions.push_back(More::Saved);
   if (SETTINGS.shouldTrackReadingStats()) actions.push_back(More::Stats);
@@ -416,6 +439,10 @@ void InkLibraryActivity::openMore() {
   std::vector<std::string> labels;
   for (const More action : actions) {
     switch (action) {
+      case More::View:
+        labels.emplace_back(std::string(tr(STR_LIBRARY_VIEW)) + ": " +
+                            (listView ? tr(STR_LIBRARY_VIEW_LIST) : tr(STR_LIBRARY_VIEW_GRID)));
+        break;
       case More::Folders: labels.emplace_back(tr(STR_INK_FOLDERS)); break;
       case More::Transfer: labels.emplace_back(tr(STR_FILE_TRANSFER)); break;
       case More::Opds: labels.emplace_back(tr(STR_OPDS_BROWSER)); break;
@@ -438,6 +465,10 @@ void InkLibraryActivity::openMore() {
       return;
     }
     switch (actions[picked->index]) {
+      case More::View:
+        toggleView();
+        openMore();  // the menu again, showing the new value
+        return;
       case More::Folders:
         openFolders();
         return;
@@ -635,7 +666,7 @@ void InkLibraryActivity::loop() {
     shownUpdating = scan.scanning;
     requestUpdate();
   }
-  if (coverW == 0) {  // first pass: the grid's size decides how many books a page holds
+  if (!layoutDone) {  // first pass: the grid's (or list's) size decides how many books a page holds
     std::vector<Cell> cells;
     layoutCells(layout(), cells);
   }
@@ -664,6 +695,8 @@ void InkLibraryActivity::loop() {
       openFolders();
     } else if (id == ID_MORE) {
       openMore();
+    } else if (id == ID_VIEW) {
+      toggleView();
     } else if (id == ID_SEARCH) {
       closeIndex();
       auto full = makeUniqueNoThrow<LibraryActivity>(renderer, mappedInput);
@@ -725,6 +758,8 @@ void InkLibraryActivity::loop() {
       }
     } else if (mappedInput.wasReleased(Button::Back)) {
       onGoHome();
+    } else {
+      idleWork();  // the page still loads, filters and paints while a chip has the focus
     }
     return;
   }
@@ -767,7 +802,11 @@ void InkLibraryActivity::loop() {
     return;
   }
 
-  // Idle: work through the filter, then the page's missing covers.
+  idleWork();
+}
+
+// No input this pass: work through the filter, then the page's missing covers, and paint the page once ready.
+void InkLibraryActivity::idleWork() {
   if (filterScanRow >= 0) {
     stepFilterScan();
     return;
@@ -802,6 +841,23 @@ InkLibraryActivity::Layout InkLibraryActivity::layout() const {
 void InkLibraryActivity::layoutCells(const Layout& l, std::vector<Cell>& cells) {
   const auto& t = inkTheme(renderer);
   const int w = renderer.getScreenWidth() - 2 * t.margin;
+  layoutDone = true;
+  if (listView) {
+    // One title per row, as many rows as the space holds; on touch readers tall enough to tap.
+    columns = 1;
+    const int rowHeight =
+        std::max(renderer.getLineHeight(t.body.id) + t.pad / 2, t.touch ? ink::mm(t, 6.5f) : 0);
+    const int rows = std::max(1, (l.gridBottom - l.gridTop) / rowHeight);
+    if (rows != perPage) {
+      perPage = rows;
+      pageStart = (pageStart / perPage) * perPage;
+      loadedPageStart = -1;
+    }
+    coverW = coverH = 0;
+    cells.clear();
+    for (int i = 0; i < perPage; ++i) cells.push_back({t.margin, l.gridTop + i * rowHeight, w, rowHeight, 0, 0});
+    return;
+  }
   columns = 3;
   const int colW = (w - (columns - 1) * t.gap) / columns;
   const int textH = 2 * renderer.getLineHeight(t.caption.id) + ink::mm(t, 1.6f);
@@ -911,6 +967,7 @@ void InkLibraryActivity::render(RenderLock&&) {
     const int mx = renderer.getScreenWidth() - t.margin - b;
     const int sx = mx - t.gap - b;
     const int fx = sx - t.gap - b;
+    const int vx = fx - t.gap - b;  // grid / list: shows the view it switches to
     // More: three dots in a framed button, like its neighbours.
     renderer.drawRoundedRect(mx, by, b, b, t.border, t.radius, true);
     for (int d = -1; d <= 1; ++d) {
@@ -924,6 +981,9 @@ void InkLibraryActivity::render(RenderLock&&) {
     ink::icon(renderer, ink::Icon::Folder, fx + b / 2, by + b / 2, b * 2 / 3, t.border);
     touch.add(Rect{sx - t.gap / 2, titleTop, b + t.gap, l.chipY - titleTop}, ID_SEARCH, TouchRegistry::Item);
     touch.add(Rect{fx - t.gap / 2, titleTop, b + t.gap, l.chipY - titleTop}, ID_FOLDERS, TouchRegistry::Item);
+    renderer.drawRoundedRect(vx, by, b, b, t.border, t.radius, true);
+    ink::icon(renderer, listView ? ink::Icon::Apps : ink::Icon::List, vx + b / 2, by + b / 2, b * 2 / 3, t.border);
+    touch.add(Rect{vx - t.gap / 2, titleTop, b + t.gap, l.chipY - titleTop}, ID_VIEW, TouchRegistry::Item);
   } else {
     ink::tabStrip(renderer, t, t.statusH, tabs());
     const char* hints[4] = {tr(STR_BACK), tr(STR_OPEN), "<", ">"};
@@ -1011,6 +1071,39 @@ void InkLibraryActivity::render(RenderLock&&) {
   } else if (count() == 0) {
     ink::textCentred(renderer, t.body, 0, renderer.getScreenWidth(), mid,
                      filter == Filter::All ? tr(STR_INK_NO_BOOKS) : tr(STR_INK_EMPTY_FILTER));
+  } else if (loadedPageStart == pageStart && loadedFilter == filter && listView) {
+    // Rows: the title on the left (cut with an ellipsis), the state on the right; the focused row inverted.
+    if (!cells.empty()) renderer.fillRect(cells[0].x, cells[0].y, cells[0].w, 1, true);
+    for (int i = 0; i < static_cast<int>(page.size()) && i < static_cast<int>(cells.size()); ++i) {
+      const Item& item = page[i];
+      const Cell& c = cells[i];
+      const bool selected = !t.touch && chipFocus < 0 && i == focus;
+      if (selected) {
+        renderer.fillRoundedRect(c.x, c.y + 1, c.w, c.h - 1, t.radius, Color::Black);
+      } else {
+        renderer.fillRect(c.x, c.y + c.h - 1, c.w, 1, true);
+      }
+      char info[16] = "";
+      const char* state = info;
+      if (item.finished) {
+        state = tr(STR_INK_DONE);
+      } else if (RecentBookProgress::hasPercent(item.percent)) {
+        snprintf(info, sizeof(info), "%d%%", static_cast<int>(item.percent + 0.5f));
+      } else if (!item.opened) {
+        state = tr(STR_INK_NEW);
+      }
+      const int cy = c.y + c.h / 2;
+      const int stateW = *state ? ink::textWidth(renderer, t.secondary, state) : 0;
+      if (stateW > 0) {
+        ink::text(renderer, t.secondary, c.x + c.w - t.pad - stateW, ink::textTopForCentre(renderer, t.secondary, cy),
+                  state, !selected);
+      }
+      const ink::Font titleFont{t.body.id, selected ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
+      const int titleW = c.w - 2 * t.pad - (stateW > 0 ? stateW + t.gap : 0);
+      ink::textFit(renderer, titleFont, c.x + t.pad, ink::textTopForCentre(renderer, titleFont, cy),
+                   item.book.title.c_str(), titleW, !selected);
+      touch.add(Rect{c.x, c.y, c.w, c.h}, i, TouchRegistry::Item);
+    }
   } else if (loadedPageStart == pageStart && loadedFilter == filter) {
     for (int i = 0; i < static_cast<int>(page.size()) && i < static_cast<int>(cells.size()); ++i) {
       const Item& item = page[i];

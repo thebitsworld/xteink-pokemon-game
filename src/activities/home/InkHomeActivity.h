@@ -21,6 +21,11 @@
 // reader, Reading Stats, the Pokémon game, Vạn Quyển); the space left over spread evenly. The status line shows the
 // date. Desk's last weather takes the place of a game whose card is off (owner's choice, 2026-12-08); with both off
 // it is alone on the last row.
+//
+// Carousel (SETTINGS.homeStyle 1, PLAN 53, approved 2026-12-13): the recent books' covers, the selected one large in
+// the middle with its neighbours smaller on each side, dots, then its title, author and progress. Side keys or a
+// horizontal swipe pick the book; Confirm or a tap on the middle cover opens it. Covers are made one per pass when
+// memory allows, else the title stands in.
 class InkHomeActivity final : public Activity {
  public:
   InkHomeActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, HalDisplay::RefreshMode firstRefresh);
@@ -42,7 +47,7 @@ class InkHomeActivity final : public Activity {
     int h = 0;
   };
 
-  std::vector<Book> books_;  // the book in progress (at most one)
+  std::vector<Book> books_;  // the book in progress (at most one; Carousel: up to CAROUSEL_BOOKS recent books)
   bool pokemonShown_ = false;
   uint16_t speciesId_ = 0;
   std::string petName_;
@@ -76,6 +81,13 @@ class InkHomeActivity final : public Activity {
   bool thumbsPending_ = true;
   int pendingTab_ = -1;
   CoverSize continueCover_;
+  // Carousel
+  static constexpr int CAROUSEL_PREV = 10, CAROUSEL_NEXT = 11;
+  static constexpr size_t CAROUSEL_BOOKS = 8;
+  bool carousel_ = false;
+  int carouselIndex_ = 0;
+  CoverSize sideCover_;
+  std::vector<std::string> thumbsTried_;  // thumbnails that failed this visit (not tried again)
 
   void loadData();
   void buildTargets();
@@ -83,6 +95,10 @@ class InkHomeActivity final : public Activity {
   void activate(int target);
   void openTab(int tab);
   void generateMissingThumbs();
+  void renderCarousel(int top, int bottom);
+  void carouselStep(int delta);
+  bool generateCarouselThumb();  // one missing thumbnail of the books on screen; false when none is left
+  bool makeThumb(const RecentBook& book, CoverSize size);
   bool drawCover(const RecentBook& book, int x, int y, int w, int h) const;
   void drawCoverPlaceholder(const RecentBook& book, int x, int y, int w, int h) const;
   bool isFocused(int target) const;
