@@ -60,6 +60,8 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
 #endif
   add(SettingInfo::Toggle(StrId::STR_LIBRARY_USE_METADATA, &CrossPointSettings::libraryUseMetadata,
                           "libraryUseMetadata", StrId::STR_CAT_DISPLAY));
+  add(SettingInfo::Toggle(StrId::STR_LIBRARY_RESCAN_AT_STARTUP, &CrossPointSettings::libraryRescanAtStartup,
+                          "libraryRescanAtStartup", StrId::STR_CAT_DISPLAY));
   add(SettingInfo::Toggle(StrId::STR_SUNLIGHT_FADING_FIX, &CrossPointSettings::fadingFix, "fadingFix",
                           StrId::STR_CAT_DISPLAY));
   add(SettingInfo::Toggle(StrId::STR_RESTORE_LIGHT_ON_WAKE, &CrossPointSettings::frontlightRestoreOnWake,

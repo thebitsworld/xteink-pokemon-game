@@ -19,6 +19,7 @@
 #include <HalTiltSensor.h>
 #include <I18n.h>
 #include <LibraryBuilder.h>
+#include <LibraryIndexFile.h>
 #include <LibraryScanSleepToken.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -1865,6 +1866,17 @@ void setup() {
   Storage.installDateTimeCallback(&SETTINGS.clockUtcOffsetQ);
   APP_STATE.loadFromFile();
   comic_convert::begin();  // CBZ conversions queued before the last sleep go on (PLAN 147)
+  // Settings > Rescan books at startup is off (the default): a restart keeps the Library's index when it is current
+  // (this firmware's format, built with the metadata setting in use). Changes the reader makes or receives invalidate
+  // it anyway; books copied with the card in a computer need Library > More > Rescan books.
+  if (!SETTINGS.libraryRescanAtStartup && library::libraryIndexNeedsRefresh()) {
+    library::LibraryIndexFile index;
+    if (index.open(library::libraryIndexPath()) &&
+        index.header().metadataEnabled == static_cast<uint8_t>(SETTINGS.libraryUseMetadata != 0)) {
+      library::restoreLibraryIndexAfterSleep();
+      LOG_INF("LIBSCAN", "startup: keeping the Library index (%u books)", static_cast<unsigned>(index.bookCount()));
+    }
+  }
 #ifdef SIMULATOR
   prepareSimulatorSmokeState();
 #endif

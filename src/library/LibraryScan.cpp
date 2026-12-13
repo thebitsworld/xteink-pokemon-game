@@ -4,6 +4,7 @@
 #include <LibraryBuilder.h>
 #include <LibraryFileTypes.h>
 #include <LibraryFormat.h>
+#include <LibraryIndexFile.h>
 #include <Logging.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
@@ -111,12 +112,24 @@ void runBuild() {
   books = 0;
   organizing = false;
   scanning = true;
+  // The first scan of a card (no index to show) lists the books by file name first, so the Library can be used
+  // within the walk; the books' own titles and authors come in a second scan right after. Each EPUB read there is
+  // kept in library.meta at once, so a second scan that stops (a book opened on the X3) goes on where it was.
+  const bool useMetadata = SETTINGS.libraryUseMetadata != 0;
+  bool namesFirst = false;
+  if (useMetadata) {
+    library::LibraryIndexFile index;
+    namesFirst = !index.open(library::libraryIndexPath()) &&
+                 !index.openForReconciliation(library::libraryIndexPath());
+  }
   library::BuildStats stats;
   library::BuildCallbacks callbacks;
   callbacks.cancelRequested = &cancelRequested;
   callbacks.progress = &onProgress;
   callbacks.install = &installWhenFree;
-  const bool ok = library::buildLibraryIndex("/", stats, SETTINGS.libraryUseMetadata != 0, &callbacks);
+  if (namesFirst) LOG_INF("LIBSCAN", "first scan: file names first");
+  const bool ok = library::buildLibraryIndex("/", stats, useMetadata && !namesFirst, &callbacks);
+  if (ok && namesFirst) library::invalidateLibraryIndex();  // the titles and authors next
   scanning = false;
   organizing = false;
   buildOk = ok;

@@ -789,6 +789,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t showHiddenFiles = 0;
   // Prefer embedded EPUB titles/authors in Library; disable for filename-only scans.
   uint8_t libraryUseMetadata = 1;
+  // xteink-pokemon: read the card again after every restart (0 = only after changes the reader knows of, or Rescan
+  // books). Off by default: with 11,000 books even an unchanged card takes a while on the X3 / X4.
+  uint8_t libraryRescanAtStartup = 0;
   uint8_t librarySortMethod = 4;
   uint8_t librarySortDescending = 1;
   uint8_t libraryListExpanded = 1;

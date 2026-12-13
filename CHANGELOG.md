@@ -8,15 +8,23 @@
   when it is done. With 11,000 books the X3 and X4 used to read the whole card at every Library visit after a restart
   before a book could be picked, and Back (the only way to stop it without touch) left the Library too. On the X3 and
   X4 the reading stops when a book opens (it needs the memory) and starts over on the next visit; the X4 Pro and Plus
-  pause it outside Home and the Library and go on where they were. The first visit on a new card still waits for the
-  list, but Back now returns to Home and the reading goes on.
+  pause it outside Home and the Library and go on where they were.
+- **Library: a restart no longer reads the card again.** The index stays as it was (when it is this firmware's format
+  and was built with the metadata setting in use); changes made through the reader still update it. Books copied
+  with the card in a computer need **More > Rescan books**, or **More > Rescan books at startup** turned on (off by
+  default).
+- **Library: the first scan of a card lists the books by file name first.** The list can be used once the folders are
+  walked; each EPUB's title, author, series and genre follow in a second, background scan. Every EPUB read there is
+  kept at once, so on the X3 / X4 a second scan stopped by opening a book goes on where it was next time. Back on the
+  first-scan screen returns to Home and the reading goes on.
 - **Library: a deleted book leaves the list without a scan.** Deleting a book in the Library or in Folders takes its
   row out of the list within seconds (the list is rewritten without it); moving or renaming still reads the card
   again, in the background.
 
 ### Added
 
-- **Library > More > Rescan books** reads the card again on request.
+- **Library > More > Rescan books** reads the card again on request; **Rescan books at startup** brings
+  back the scan after every restart.
 
 ## [2.9.0] - 2026-12-12
 

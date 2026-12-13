@@ -183,16 +183,22 @@ The **Library** tab shows your books as a grid of covers, sorted by title.
 root, the Library lists only the books in that folder and its subfolders.
 Without one, it lists the supported books on the whole card. The firmware's own
 files (the crash report, the dictionary history, the `pokemon` folder) are never
-listed as books. The first visit reads the card to build the list; after that
-the Library opens at once with the list it has. When the card may have changed
-(after a restart, or books copied over USB, Wi-Fi or a computer) the reader
-reads it again in the background while you use Home or the Library: the page
+listed as books. The first visit reads the card to build the list in two
+passes: first the books by file name (the list is usable as soon as that is
+done), then each EPUB's own title, author, series and genre, in the background.
+After that the Library opens at once with the list it has. When books arrive
+through the reader (Wi-Fi, USB Drive, sending from another reader) it reads the
+card again in the background while you use Home or the Library: the page
 number says **Updating...** and the list changes by itself when it is done.
 On the X3 and X4 this reading stops when you open a book (the book needs the
-memory) and starts over on the next visit; the X4 Pro and Plus pause it and go
-on where they were. A book you delete on the reader leaves the list within
-seconds, without reading the card again. **More > Rescan books** reads the card
-again on request.
+memory) and starts again on the next visit (EPUBs already read are not read
+again); the X4 Pro and Plus pause it and go on where they were. A book you
+delete on the reader leaves the list within seconds, without reading the card
+again.
+
+A restart does not read the card again: if you copy books with the card in a
+computer, choose **More > Rescan books**. **More > Rescan books at startup**
+(off by default) reads the card again after every restart instead.
 
 - **Filters:** the chips at the top show **All**, **Reading**, **Unread**, or
   **Finished** books, with a count where there is room. Under each cover, a book
@@ -200,7 +206,7 @@ again on request.
   **Finished**, and one you have not opened yet **New**.
 - **More:** **Folders**, **File Transfer**, **OPDS Browser** (once you have
   added an OPDS server), **Bookmarks & Clippings**, **Reading Stats** (while
-  stats tracking is on), and **Rescan books**.
+  stats tracking is on), **Rescan books**, and **Rescan books at startup**.
 - **Bookmarks & Clippings** lists every book's bookmarks and clippings, answers
   saved from Ask AI and notes from the voice assistant. Each book's highlights,
   notes and bookmarks are also kept as a Markdown file, `/notes/<title>.md` on
