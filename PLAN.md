@@ -14,7 +14,7 @@ Không có lỗi đang mở. (1 - tai nghe Bluetooth không có tiếng - đã s
 
 ## B. Phát hành
 
-2. **Bản phát hành tiếp theo** (chỉ khi chủ bảo; tải lại `xteink-pokemon-vanquyen-art.zip` mỗi lần). Đã phát hành: v2.8.2, 2026-12-11: ảnh xám và chữ giao diện nhanh hơn (đo trên máy); v2.8.1, 2026-12-10: Vạn Quyển nhanh hơn, thanh vuốt kiểu điện thoại, xoay 90° cho phím Plus; v2.8.0, 2026-12-10: Vạn Quyển linh điền, tông môn (3 giai đoạn), Tàng Kinh Các, công pháp cần linh căn, tiết khí và lễ, trận pháp, Trấn Yêu Tháp, đệ tử (save v17), bảng chuỗi 32-bit, sửa ảnh xám nhạt trên Plus, sửa ngôn ngữ SD tự đặt bị về tiếng Anh, đột phá cân bằng lại (140-141), site có mục Vạn Quyển; v2.7.0, 2026-12-09: Vạn Quyển đốn ngộ, đạo tâm, tâm ma, lò luyện đan, giao diện mới, tên tiếng Anh; v2.6.0, 2026-12-09: game Vạn Quyển, ảnh 16 mức xám trên Plus, sửa lẫn tiếng Anh, X4 Pro thoát ổ USB khi rút cáp; v2.5.6, 2026-12-09: 117 xóa trắng trước màn ngủ, 118 dòng học dung lượng pin; v2.5.5: 116 lịch sử pin + biểu đồ chu kỳ, sửa chữ "Không bao giờ"; v2.5.4: mốc tự tắt; đều chưa thử trên máy). Nhóm C vẫn chờ thử trên máy.
+2. **Bản phát hành tiếp theo** (chỉ khi chủ bảo; tải lại `xteink-pokemon-vanquyen-art.zip` mỗi lần). Đã phát hành: v2.9.1, 2026-12-13: Thư viện quét ngầm, không quét lại khi khởi động, xóa sách không quét lại, lần quét đầu theo tên tệp trước (chưa thử trên máy); v2.8.2, 2026-12-11: ảnh xám và chữ giao diện nhanh hơn (đo trên máy); v2.8.1, 2026-12-10: Vạn Quyển nhanh hơn, thanh vuốt kiểu điện thoại, xoay 90° cho phím Plus; v2.8.0, 2026-12-10: Vạn Quyển linh điền, tông môn (3 giai đoạn), Tàng Kinh Các, công pháp cần linh căn, tiết khí và lễ, trận pháp, Trấn Yêu Tháp, đệ tử (save v17), bảng chuỗi 32-bit, sửa ảnh xám nhạt trên Plus, sửa ngôn ngữ SD tự đặt bị về tiếng Anh, đột phá cân bằng lại (140-141), site có mục Vạn Quyển; v2.7.0, 2026-12-09: Vạn Quyển đốn ngộ, đạo tâm, tâm ma, lò luyện đan, giao diện mới, tên tiếng Anh; v2.6.0, 2026-12-09: game Vạn Quyển, ảnh 16 mức xám trên Plus, sửa lẫn tiếng Anh, X4 Pro thoát ổ USB khi rút cáp; v2.5.6, 2026-12-09: 117 xóa trắng trước màn ngủ, 118 dòng học dung lượng pin; v2.5.5: 116 lịch sử pin + biểu đồ chu kỳ, sửa chữ "Không bao giờ"; v2.5.4: mốc tự tắt; đều chưa thử trên máy). Nhóm C vẫn chờ thử trên máy.
 3. **Web flasher**: Plus có Update / Full / Restore / Backup (đã chạy Full và Update trên máy; Restore, Backup only
    chưa thử). Xteink chỉ có Cài đặt + Backup (chưa thử từ trình duyệt); [nhỏ] **thiếu Restore cho Xteink**.
 
@@ -452,13 +452,13 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
-- **2026-12-13 (main 23358c027, chưa phát hành)**: Thư viện trên X3/X4/X4C không còn quét lại cả thẻ mỗi lần vào,
+- **2026-12-13 (v2.9.1)**: Thư viện trên X3/X4/X4C không còn quét lại cả thẻ mỗi lần vào,
   phím Về không thoát Thư viện. Quét chạy ngầm (`src/library/LibraryScan`, mọi máy; C3 dừng khi mở sách và làm lại
   lần sau, S3 tạm dừng rồi chạy tiếp); xóa sách chỉ bỏ dòng đó khỏi chỉ mục (`stageLibraryIndexWithout`); khởi động
   lại không quét (Thêm > Quét lại sách khi khởi động, mặc định tắt; chép sách bằng máy tính cần Thêm > Quét lại
   sách); lần quét đầu theo tên tệp trước, đọc tên sách/tác giả EPUB ở lượt ngầm thứ hai. Thử trên simulator X3
   (12k TXT, 3000 EPUB). **(máy)** Chưa thử trên máy thật: bản X3 đã chép vào thẻ của chủ
-  (`xteink-pokemon-x3-library-23358c0.bin`), Plus chưa nạp. Phát hành v2.9.1 khi chủ bảo.
+  (`xteink-pokemon-x3-library-23358c0.bin`), Plus chưa nạp. Phát hành v2.9.1 (chủ bảo 2026-12-13) trước khi chủ thử trên máy.
 
 - **2026-12-11 (v2.8.2)**: ảnh xám nhanh hơn trên X4 Pro và Plus. Đo trên máy (bản thử có đồng hồ,
   màn chính Vạn Quyển): mỗi lần hiện ảnh xám đọc thẻ + dither lại cả ảnh 4 lượt (Plus ~600 ms/lượt, trong đó đọc thẻ

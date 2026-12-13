@@ -1,9 +1,11 @@
 ## [Unreleased]
 
+## [2.9.1] - 2026-12-13
+
 ### Changed
 
 - **Library: the book list reads the card in the background.** The Library opens at once with the list it has; when
-  the card may have changed (after a restart, books copied over USB, Wi-Fi or a computer) the reader reads it again
+  books arrive through the reader (USB Drive, Wi-Fi, sending from another reader) it reads the card again
   on its own while you use Home or the Library, says **Updating...** beside the page number, and shows the new list
   when it is done. With 11,000 books the X3 and X4 used to read the whole card at every Library visit after a restart
   before a book could be picked, and Back (the only way to stop it without touch) left the Library too. On the X3 and

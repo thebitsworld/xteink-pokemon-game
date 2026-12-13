@@ -5,7 +5,7 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. The long session-by-session narrative it used to hold
 is in git history (before 2026-10-08).
 
-## Where things stand (2026-12-13, v2.9.0 released, Library fix on main)
+## Where things stand (2026-12-13, v2.9.1 released)
 
 - Handoff (2026-12-13, dev machine `quang`): main pushed with the Library rework (111645deb, cfa2b7f40, 23358c027;
   CHANGELOG [Unreleased], PLAN "Đã xong" 2026-12-13), not released. The owner reported the X3/X4/X4C Library rescanning
@@ -19,8 +19,8 @@ is in git history (before 2026-10-08).
   first scan with no index builds without EPUB metadata, then invalidates for a metadata pass (`runBuild`,
   "first scan: file names first"). Verified in the X3 simulator only (`SIMSD` cards ~/libtest 12k TXT, ~/epubtest
   3000 EPUB from scratchpad `mkepubs.py`). An X3 build of 23358c027 is on the owner's X3 card; the owner's Plus (COM9)
-  still runs the v2.9.0-era CROSSINK_SERIAL_INPUT test build and was not connected. Next: owner's X3 test result, then
-  Plus, then v2.9.1 only when asked.
+  still runs the v2.9.0-era CROSSINK_SERIAL_INPUT test build and was not connected. Released as v2.9.1 at the owner's
+  word (2026-12-13), before any hardware test; watch for the owner's X3 / Plus reports.
 - Next feature asked (2026-12-13): a Carousel Home (PLAN 53, [home-carousel-plan.md](docs/development/home-carousel-plan.md)).
   Owner saw a mock-up of an Inkdex-style carousel on the Today tab; not approved in detail yet. Do not restore the old
   CrossInk Lyra Carousel.
