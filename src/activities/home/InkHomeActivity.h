@@ -98,7 +98,6 @@ class InkHomeActivity final : public Activity {
   void renderCarousel(int top, int bottom);
   void carouselStep(int delta);
   bool generateCarouselThumb();  // one missing thumbnail of the books on screen; false when none is left
-  bool makeThumb(const RecentBook& book, CoverSize size);
   bool drawCover(const RecentBook& book, int x, int y, int w, int h) const;
   void drawCoverPlaceholder(const RecentBook& book, int x, int y, int w, int h) const;
   bool isFocused(int target) const;

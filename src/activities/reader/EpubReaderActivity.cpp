@@ -113,6 +113,7 @@
 #include "sync/BookSyncFile.h"
 #include "util/BookCacheUtils.h"
 #include "util/BookMoveUtils.h"
+#include "util/CoverCache.h"
 #include "util/Dictionary.h"
 #include "util/ScreenshotUtil.h"
 #if CROSSINK_AI
@@ -2814,6 +2815,12 @@ void EpubReaderActivity::onEnter() {
   }
 
   showOpeningFeedback();
+  // The Library / Today / Carousel cover, made now if missing: before the first page is laid out the heap has its
+  // largest blocks, which the X3 rarely has on those screens.
+  cover_cache::logRam("reader", "open");
+  if (coverState != RecentBook::CoverState::Missing) {
+    cover_cache::make(epub->getPath(), epub->getThumbBmpPath(), renderer, "reader", epub.get());
+  }
   // Trigger first update
   requestUpdate();
 }

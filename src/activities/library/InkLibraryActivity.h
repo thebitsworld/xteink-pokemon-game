@@ -120,6 +120,7 @@ class InkLibraryActivity final : public Activity {
   unsigned long lastScanPaint = 0;
   int coverW = 0, coverH = 0;
   bool listView = false;    // titles in rows instead of covers (wantsListView())
+  bool roomLogged = false;  // one "no room" log line per visit
   bool layoutDone = false;  // the page size is known (layoutCells ran for this view)
   bool longPressHandled = false;
   InkSidePager sidePager;  // a held Up/Down turns a page (inkSidePageStep())

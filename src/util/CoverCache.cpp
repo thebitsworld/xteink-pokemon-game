@@ -1,0 +1,232 @@
+#include "util/CoverCache.h"
+
+#include <AppVersion.h>
+#include <Arduino.h>
+#include <Bitmap.h>
+#include <Epub.h>
+#include <FsHelpers.h>
+#include <GfxRenderer.h>
+#include <HalGPIO.h>
+#include <HalStorage.h>
+#include <JpegToBmpConverter.h>
+#include <Logging.h>
+#include <Memory.h>
+#include <Xtc.h>
+
+#include <algorithm>
+#include <cstdio>
+
+#include "CrossPointSettings.h"
+#include "components/UITheme.h"
+
+#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+#include <esp_heap_caps.h>
+#endif
+
+namespace cover_cache {
+namespace {
+
+constexpr char LOG_PATH[] = "/.crosspoint/cover-ram-log.txt";
+constexpr char LOG_OLD_PATH[] = "/.crosspoint/cover-ram-log.old.txt";
+constexpr char LOG_HEADER[] = "# ms,version,device,place,event,free,block,psram_block,ms_taken,detail\n";
+constexpr size_t MAX_LOG_BYTES = 32u * 1024u;
+
+const char* deviceName() {
+#if defined(BOARD_HAS_PSRAM)
+  return "psram";
+#else
+  return gpio.deviceIsX3() ? "x3" : "x4";
+#endif
+}
+
+uint32_t psramBlock() {
+#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+  if (psramHeapAvailable()) return static_cast<uint32_t>(heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
+#endif
+  return 0;
+}
+
+const char* baseName(const std::string& path) {
+  const auto slash = path.find_last_of('/');
+  return slash == std::string::npos ? path.c_str() : path.c_str() + slash + 1;
+}
+
+const char* resultName(const Result r) {
+  switch (r) {
+    case Result::Made:
+      return "made";
+    case Result::AlreadyThere:
+      return "there";
+    case Result::NoRoom:
+      return "no_room";
+    case Result::Cancelled:
+      return "cancelled";
+    case Result::Failed:
+      break;
+  }
+  return "failed";
+}
+
+// A 1-bit cover drawn smaller: the renderer's own scaling keeps any black pixel of a block, which darkens a dithered
+// picture. Here each screen pixel takes the share of black in its block, dithered again with a 4x4 Bayer matrix.
+// Memory: one accumulator per screen column.
+bool drawShrunk1Bit(const GfxRenderer& renderer, const Bitmap& bitmap, const int x, const int y, const int dw,
+                    const int dh) {
+  static constexpr uint8_t BAYER[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+  const int bw = bitmap.getWidth(), bh = bitmap.getHeight();
+  auto out = makeUniqueNoThrow<uint8_t[]>(static_cast<size_t>((bw + 3) / 4));
+  auto raw = makeUniqueNoThrow<uint8_t[]>(static_cast<size_t>(bitmap.getRowBytes()));
+  auto black = makeUniqueNoThrow<uint16_t[]>(static_cast<size_t>(dw));
+  auto cols = makeUniqueNoThrow<uint8_t[]>(static_cast<size_t>(dw));
+  if (!out || !raw || !black || !cols) return false;
+  for (int ox = 0; ox < dw; ++ox) {
+    black[ox] = 0;
+    cols[ox] = 0;
+  }
+  for (int sx = 0; sx < bw; ++sx) ++cols[static_cast<int64_t>(sx) * dw / bw];
+
+  int rowOut = -1, rows = 0;
+  const auto flush = [&]() {
+    if (rowOut < 0 || rows == 0) return;
+    const int sy = y + rowOut;
+    for (int ox = 0; ox < dw; ++ox) {
+      const int area = cols[ox] * rows;
+      if (area > 0 && black[ox] * 16 > BAYER[rowOut & 3][ox & 3] * area + area / 2) renderer.drawPixel(x + ox, sy, true);
+      black[ox] = 0;
+    }
+    rows = 0;
+  };
+  for (int r = 0; r < bh; ++r) {
+    if (bitmap.readNextRow(out.get(), raw.get()) != BmpReaderError::Ok) return false;
+    const int srcY = bitmap.isTopDown() ? r : bh - 1 - r;
+    const int oy = static_cast<int>(static_cast<int64_t>(srcY) * dh / bh);
+    if (oy != rowOut) {
+      flush();
+      rowOut = oy;
+    }
+    ++rows;
+    for (int sx = 0; sx < bw; ++sx) {
+      const uint8_t val = (out[sx / 4] >> (6 - (sx % 4) * 2)) & 0x3;
+      if (val < 3) ++black[static_cast<int64_t>(sx) * dw / bw];
+    }
+  }
+  flush();
+  renderer.preserveImagePolarity(x, y, dw, dh);
+  return true;
+}
+
+bool drawFile(const GfxRenderer& renderer, const std::string& path, const int x, const int y, const int w,
+              const int h) {
+  if (path.empty() || !Storage.exists(path.c_str())) return false;
+  FsFile file;
+  if (!Storage.openFileForRead("CVR", path, file)) return false;
+  Bitmap bitmap(file);
+  bool drawn = false;
+  if (bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.getWidth() > 0 && bitmap.getHeight() > 0) {
+    // Fit and centre: the stored cover is 2:3, a box may be a little narrower or wider.
+    const int bw = bitmap.getWidth(), bh = bitmap.getHeight();
+    int dw = w, dh = h;
+    if (bw > w || bh > h) {
+      if (static_cast<int64_t>(w) * bh <= static_cast<int64_t>(h) * bw) {
+        dh = std::max(1, static_cast<int>(static_cast<int64_t>(bh) * w / bw));
+      } else {
+        dw = std::max(1, static_cast<int>(static_cast<int64_t>(bw) * h / bh));
+      }
+    } else {
+      dw = bw;
+      dh = bh;
+    }
+    const int dx = x + (w - dw) / 2, dy = y + (h - dh) / 2;
+    drawn = (bitmap.is1Bit() && (dw < bw || dh < bh)) ? drawShrunk1Bit(renderer, bitmap, dx, dy, dw, dh)
+                                                      : renderer.drawBitmap(bitmap, dx, dy, dw, dh);
+    if (drawn) renderer.drawRect(dx, dy, dw, dh, 1, true);
+  }
+  file.close();
+  return drawn;
+}
+
+}  // namespace
+
+Size storedSize(const GfxRenderer& renderer) {
+  const int shortSide = std::min(renderer.getScreenWidth(), renderer.getScreenHeight());
+  const int w = shortSide * 55 / 100;
+  return {w, w * 3 / 2};
+}
+
+std::string storedPath(const std::string& coverTemplate, const GfxRenderer& renderer) {
+  if (coverTemplate.empty()) return {};
+  const Size s = storedSize(renderer);
+  return UITheme::getCoverThumbPath(coverTemplate, s.w, s.h, false);
+}
+
+uint32_t largestBlock() { return std::max<uint32_t>(ESP.getMaxAllocHeap(), psramBlock()); }
+
+bool roomForDecode() { return largestBlock() >= MIN_BLOCK_FOR_DECODE; }
+
+Result make(const std::string& bookPath, const std::string& coverTemplate, GfxRenderer& renderer, const char* place,
+            const Epub* loaded) {
+  const std::string path = storedPath(coverTemplate, renderer);
+  if (path.empty()) return Result::Failed;
+  if (Storage.exists(path.c_str())) return Result::AlreadyThere;
+  if (!roomForDecode()) {
+    logRam(place, "no_room", baseName(bookPath));
+    return Result::NoRoom;
+  }
+  const Size s = storedSize(renderer);
+  const uint32_t blockBefore = largestBlock();
+  const unsigned long start = millis();
+  bool made = false;
+  if (FsHelpers::hasEpubExtension(bookPath)) {
+    if (loaded) {
+      made = loaded->generateThumbBmp(s.w, s.h, &renderer, SETTINGS.getReaderFontId());
+    } else {
+      auto epub = makeUniqueNoThrow<Epub>(bookPath, "/.crosspoint");
+      made = epub && epub->generateThumbBmpFromSource(s.w, s.h, &renderer, SETTINGS.getReaderFontId());
+    }
+  } else if (FsHelpers::hasXtcExtension(bookPath)) {
+    auto xtc = makeUniqueNoThrow<Xtc>(bookPath, "/.crosspoint");
+    made = xtc && xtc->load() && xtc->generateThumbBmp(static_cast<uint16_t>(s.w), static_cast<uint16_t>(s.h));
+  }
+  Result result = made ? Result::Made : Result::Failed;
+  if (!made && JpegToBmpConverter::wasCancelled()) result = Result::Cancelled;
+  char detail[96];
+  snprintf(detail, sizeof(detail), "%s before_block=%u", baseName(bookPath), static_cast<unsigned>(blockBefore));
+  logRam(place, resultName(result), detail, static_cast<long>(millis() - start));
+  return result;
+}
+
+bool draw(const GfxRenderer& renderer, const std::string& coverTemplate, const int x, const int y, const int w,
+          const int h) {
+  if (coverTemplate.empty() || w <= 0 || h <= 0) return false;
+  if (drawFile(renderer, storedPath(coverTemplate, renderer), x, y, w, h)) return true;
+  // A cover an older firmware made at exactly this box: use it rather than decode again.
+  return drawFile(renderer, UITheme::getCoverThumbPath(coverTemplate, w, h, false), x, y, w, h);
+}
+
+void logRam(const char* place, const char* event, const char* detail, const long durationMs) {
+  const uint32_t freeHeap = ESP.getFreeHeap();
+  const uint32_t block = ESP.getMaxAllocHeap();
+  const uint32_t pblock = psramBlock();
+  char line[224];
+  const int len = snprintf(line, sizeof(line), "%lu,%s,%s,%s,%s,%u,%u,%u,%ld,%s\n", millis(), AppVersion::version(),
+                           deviceName(), place, event, static_cast<unsigned>(freeHeap), static_cast<unsigned>(block),
+                           static_cast<unsigned>(pblock), durationMs, detail ? detail : "");
+  if (len <= 0 || static_cast<size_t>(len) >= sizeof(line)) return;
+  LOG_INF("CVR", "%s", line);
+
+  Storage.ensureDirectoryExists("/.crosspoint");
+  HalFile file = Storage.open(LOG_PATH, O_WRONLY | O_CREAT | O_APPEND);
+  if (!file) return;
+  if (file.size() >= MAX_LOG_BYTES) {
+    file.close();
+    Storage.remove(LOG_OLD_PATH);
+    Storage.rename(LOG_PATH, LOG_OLD_PATH);
+    file = Storage.open(LOG_PATH, O_WRONLY | O_CREAT | O_APPEND);
+    if (!file) return;
+  }
+  if (file.size() == 0) file.write(LOG_HEADER, sizeof(LOG_HEADER) - 1);
+  file.write(line, static_cast<size_t>(len));
+  file.close();
+}
+
+}  // namespace cover_cache

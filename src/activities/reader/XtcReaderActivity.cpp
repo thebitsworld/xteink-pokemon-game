@@ -57,6 +57,7 @@
 #endif
 #include "ReadingCompanions.h"
 #include "util/BookCacheUtils.h"
+#include "util/CoverCache.h"
 
 #if defined(CROSSINK_COMIC)
 std::atomic<bool> comic_background::stopRequested{false};
@@ -657,6 +658,9 @@ void XtcReaderActivity::onEnter() {
   }
   showOpeningFeedback();
   SleepCoverAssets::prepareXtc(*xtc);
+  // The Library / Today / Carousel cover, made now if missing, while the heap has its largest blocks.
+  cover_cache::logRam("reader", "open");
+  cover_cache::make(xtc->getPath(), xtc->getThumbBmpPath(), renderer, "reader");
 
   reading_companions::beginSession(getCurrentBookPath(), getCurrentBookTitle());
 

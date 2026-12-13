@@ -28,6 +28,7 @@
 #include "MappedInputManager.h"
 #include "RecentBookProgress.h"
 #include "activities/ActivityManager.h"
+#include "util/CoverCache.h"
 #include "components/InkArt.h"
 #include "components/InkTheme.h"
 #include "components/TouchRegistry.h"
@@ -69,18 +70,6 @@ ink::Tabs tabs(int selected) {
           selected};
 }
 
-// Room for one cover decode (as the Library tab counts it): PSRAM readers send big allocations there.
-uint32_t largestBlockForCovers() {
-  uint32_t block = ESP.getMaxAllocHeap();
-#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
-  if (psramHeapAvailable()) {
-    block = std::max<uint32_t>(block, static_cast<uint32_t>(heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM)));
-  }
-#endif
-  return block;
-}
-constexpr uint32_t MIN_BLOCK_FOR_COVER = 64 * 1024;
-
 float bookPercent(const RecentBook& book) {
   return FsHelpers::hasEpubExtension(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
                                                 : RecentBookProgress::loadPercent(book);
@@ -99,6 +88,7 @@ void InkHomeActivity::onEnter() {
   carousel_ = SETTINGS.homeStyle == 1;
   carouselIndex_ = 0;
   thumbsTried_.clear();
+  cover_cache::logRam("today", carousel_ ? "enter_carousel" : "enter");
   loadData();
   buildTargets();
   // Opened only to host Pokémon or Apps: loop() opens it before Home is ever drawn.
@@ -429,20 +419,8 @@ void InkHomeActivity::carouselStep(const int delta) {
   requestUpdate();
 }
 
-bool InkHomeActivity::makeThumb(const RecentBook& book, const CoverSize size) {
-  if (FsHelpers::hasEpubExtension(book.path)) {
-    auto epub = makeUniqueNoThrow<Epub>(book.path, "/.crosspoint");
-    return epub && epub->generateThumbBmpFromSource(size.w, size.h, &renderer, SETTINGS.getReaderFontId());
-  }
-  if (FsHelpers::hasXtcExtension(book.path)) {
-    auto xtc = makeUniqueNoThrow<Xtc>(book.path, "/.crosspoint");
-    return xtc && xtc->load() && xtc->generateThumbBmp(static_cast<uint16_t>(size.w), static_cast<uint16_t>(size.h));
-  }
-  return false;
-}
-
-// The middle book first, then its neighbours. Without a large free block nothing is decoded: the titles stand in
-// until a later visit (the X3 / X4 often lack the room).
+// The middle book first, then its neighbours, one decode per call. Without a large free block nothing is decoded:
+// the titles stand in until a later visit (the X3 / X4 often lack the room; the reader makes the cover on opening).
 bool InkHomeActivity::generateCarouselThumb() {
   const int n = static_cast<int>(books_.size());
   if (n == 0) return false;
@@ -450,15 +428,12 @@ bool InkHomeActivity::generateCarouselThumb() {
   for (int k = 0; k < std::min(n, 3); ++k) {
     const RecentBook& book = books_[order[k]].book;
     if (book.coverBmpPath.empty() || book.coverState == RecentBook::CoverState::Missing) continue;
-    const CoverSize size = k == 0 ? continueCover_ : sideCover_;
-    const std::string thumbPath = UITheme::getCoverThumbPath(book.coverBmpPath, size.w, size.h, false);
+    const std::string thumbPath = cover_cache::storedPath(book.coverBmpPath, renderer);
     if (thumbPath.empty() || Storage.exists(thumbPath.c_str())) continue;
     if (std::find(thumbsTried_.begin(), thumbsTried_.end(), thumbPath) != thumbsTried_.end()) continue;
-    if (largestBlockForCovers() < MIN_BLOCK_FOR_COVER) {
-      LOG_INF("HOME", "Carousel covers skipped: largest free block %u", static_cast<unsigned>(largestBlockForCovers()));
-      return false;
-    }
-    if (makeThumb(book, size)) {
+    const auto result = cover_cache::make(book.path, book.coverBmpPath, renderer, "carousel");
+    if (result == cover_cache::Result::NoRoom) return false;
+    if (result == cover_cache::Result::Made) {
       requestUpdate();
     } else {
       thumbsTried_.push_back(thumbPath);
@@ -468,34 +443,21 @@ bool InkHomeActivity::generateCarouselThumb() {
   return false;
 }
 
-// Thumbnails at the exact sizes this screen draws, made once per book after the first paint so Home shows at once.
+// The continue-reading cover, made once per book after the first paint so Home shows at once.
 void InkHomeActivity::generateMissingThumbs() {
   if (continueCover_.w == 0) return;  // not rendered yet
   thumbsPending_ = false;
   bool made = false;
-  for (size_t i = 0; i < books_.size(); ++i) {
-    auto& book = books_[i].book;
+  for (const auto& entry : books_) {
+    const auto& book = entry.book;
     if (book.coverBmpPath.empty() || book.coverState == RecentBook::CoverState::Missing) continue;
-    const CoverSize size = continueCover_;
-    const std::string thumbPath = UITheme::getCoverThumbPath(book.coverBmpPath, size.w, size.h, false);
-    if (thumbPath.empty() || Storage.exists(thumbPath.c_str())) continue;
-    if (makeThumb(book, size)) made = true;
+    if (cover_cache::make(book.path, book.coverBmpPath, renderer, "today") == cover_cache::Result::Made) made = true;
   }
   if (made) requestUpdate();
 }
 
 bool InkHomeActivity::drawCover(const RecentBook& book, int x, int y, int w, int h) const {
-  if (book.coverBmpPath.empty()) return false;
-  const std::string thumbPath = UITheme::getCoverThumbPath(book.coverBmpPath, w, h, false);
-  if (thumbPath.empty()) return false;
-  FsFile file;
-  if (!Storage.exists(thumbPath.c_str()) || !Storage.openFileForRead("HOME", thumbPath, file)) return false;
-  Bitmap bitmap(file);
-  bool drawn = false;
-  if (bitmap.parseHeaders() == BmpReaderError::Ok) drawn = renderer.drawBitmap(bitmap, x, y, w, h);
-  file.close();
-  if (drawn) renderer.drawRect(x, y, w, h, 1, true);
-  return drawn;
+  return cover_cache::draw(renderer, book.coverBmpPath, x, y, w, h);
 }
 
 void InkHomeActivity::drawCoverPlaceholder(const RecentBook& book, int x, int y, int w, int h) const {

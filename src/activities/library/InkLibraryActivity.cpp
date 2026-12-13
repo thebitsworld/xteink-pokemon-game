@@ -36,12 +36,12 @@
 #include "components/UITheme.h"
 #include "sync/BookSyncFile.h"
 #include "sync/SyncPending.h"
+#include "util/CoverCache.h"
 
 namespace {
 
 constexpr int TAB_TODAY = 0, TAB_LIBRARY = 1, TAB_POKEMON = 2, TAB_SETTINGS = 4;
 constexpr unsigned long HOLD_MS = 600;
-constexpr uint32_t MIN_BLOCK_FOR_COVER = 64 * 1024;
 // A page waits this long for missing covers before it is drawn with placeholders, so a page whose covers are quick
 // to make appears once, finished.
 constexpr unsigned long FIRST_PAINT_BUDGET_MS = 400;
@@ -73,19 +73,6 @@ std::string thumbSourceFor(const std::string& path) {
 // on later visits. It lives in the book's cache folder, so "delete cache" retries it.
 std::string noCoverMarker(const std::string& thumbPath) { return thumbPath + ".none"; }
 
-// Room for one cover decode. Readers with PSRAM send every allocation above a few hundred bytes there
-// (CROSSINK_EXTMEM_MALLOC_BYTES), so its largest block counts; the X4 Pro's internal RAM alone sits near 32 KB with
-// Bluetooth up and used to skip every cover.
-uint32_t largestBlockForCovers() {
-  uint32_t block = ESP.getMaxAllocHeap();
-#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
-  if (psramHeapAvailable()) {
-    block = std::max<uint32_t>(block, static_cast<uint32_t>(heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM)));
-  }
-#endif
-  return block;
-}
-
 std::string formatLabel(const std::string& path) {
   const auto dot = path.find_last_of('.');
   if (dot == std::string::npos) return {};
@@ -110,6 +97,8 @@ void InkLibraryActivity::onEnter() {
   longPressHandled = inkTabKeyStillHeld(mappedInput);
   listView = wantsListView();
   layoutDone = false;
+  roomLogged = false;
+  cover_cache::logRam("library", listView ? "enter_list" : "enter_grid");
   RECENT_BOOKS.ensureLoaded();
   loadReading();
   // The index the card has, at once: when the card may have changed, the scan runs in the background
@@ -288,8 +277,9 @@ bool InkLibraryActivity::inputPending(void* context) {
 // wait for a later visit rather than squeezing the reader. A touch or key stops the decode midway; the book is then
 // tried again on the next pass.
 void InkLibraryActivity::generateNextThumb() {
-  if (largestBlockForCovers() < MIN_BLOCK_FOR_COVER) {
-    LOG_INF("LIB", "Covers skipped: largest free block %u", static_cast<unsigned>(largestBlockForCovers()));
+  if (!cover_cache::roomForDecode()) {
+    if (!roomLogged) cover_cache::logRam("library", "no_room");
+    roomLogged = true;
     thumbsPending = false;
     return;
   }
@@ -300,8 +290,9 @@ void InkLibraryActivity::generateNextThumb() {
       ++thumbCursor;
       continue;
     }
-    const std::string thumb = UITheme::getCoverThumbPath(item.book.coverBmpPath, coverW, coverH, false);
-    if (thumb.empty() || Storage.exists(thumb.c_str()) || Storage.exists(noCoverMarker(thumb).c_str())) {
+    const std::string thumb = cover_cache::storedPath(item.book.coverBmpPath, renderer);
+    if (thumb.empty() || Storage.exists(thumb.c_str()) || Storage.exists(noCoverMarker(thumb).c_str()) ||
+        Storage.exists(UITheme::getCoverThumbPath(item.book.coverBmpPath, coverW, coverH, false).c_str())) {
       ++thumbCursor;
       continue;
     }
@@ -315,22 +306,20 @@ void InkLibraryActivity::generateNextThumb() {
       }
     }
 
-    bool made = false;
     JpegToBmpConverter::setCancelCheck(&InkLibraryActivity::inputPending, this);
-    if (FsHelpers::hasEpubExtension(path)) {
-      auto epub = makeUniqueNoThrow<Epub>(path, "/.crosspoint");
-      made = epub && epub->generateThumbBmpFromSource(coverW, coverH, &renderer, SETTINGS.getReaderFontId());
-    } else if (FsHelpers::hasXtcExtension(path)) {
-      auto xtc = makeUniqueNoThrow<Xtc>(path, "/.crosspoint");
-      made = xtc && xtc->load() && xtc->generateThumbBmp(static_cast<uint16_t>(coverW), static_cast<uint16_t>(coverH));
-    }
+    const auto result = cover_cache::make(path, item.book.coverBmpPath, renderer, "library");
     JpegToBmpConverter::setCancelCheck(nullptr, nullptr);
-    if (!made && JpegToBmpConverter::wasCancelled()) return;  // interrupted: same book next pass
+    if (result == cover_cache::Result::Cancelled) return;  // interrupted: same book next pass
+    if (result == cover_cache::Result::NoRoom) {
+      thumbsPending = false;
+      return;
+    }
+    const bool made = result == cover_cache::Result::Made || result == cover_cache::Result::AlreadyThere;
 
     ++thumbCursor;
     if (made) {
       thumbsMade = true;
-    } else if (largestBlockForCovers() >= MIN_BLOCK_FOR_COVER) {
+    } else if (cover_cache::roomForDecode()) {
       // Not a memory shortage: the book has no usable cover. Remember it on the card.
       FsFile marker;
       if (Storage.openFileForWrite("LIB", noCoverMarker(thumb), marker)) marker.close();
@@ -927,21 +916,7 @@ void InkLibraryActivity::drawPlaceholder(const Item& item, const int x, const in
 }
 
 void InkLibraryActivity::drawCover(const Item& item, const int x, const int y, const int w, const int h) const {
-  bool drawn = false;
-  if (!item.book.coverBmpPath.empty()) {
-    const std::string thumb = UITheme::getCoverThumbPath(item.book.coverBmpPath, w, h, false);
-    FsFile file;
-    if (!thumb.empty() && Storage.exists(thumb.c_str()) && Storage.openFileForRead("LIB", thumb, file)) {
-      Bitmap bitmap(file);
-      if (bitmap.parseHeaders() == BmpReaderError::Ok) drawn = renderer.drawBitmap(bitmap, x, y, w, h);
-      file.close();
-    }
-  }
-  if (drawn) {
-    renderer.drawRect(x, y, w, h, 1, true);
-  } else {
-    drawPlaceholder(item, x, y, w, h);
-  }
+  if (!cover_cache::draw(renderer, item.book.coverBmpPath, x, y, w, h)) drawPlaceholder(item, x, y, w, h);
 }
 
 void InkLibraryActivity::render(RenderLock&&) {
