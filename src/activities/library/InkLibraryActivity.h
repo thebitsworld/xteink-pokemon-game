@@ -107,6 +107,11 @@ class InkLibraryActivity final : public Activity {
   bool thumbsMade = false;
   unsigned long lastThumbPaint = 0;
   bool scanBackHeldAtStart = false;
+  // A scan the owner stopped (Back or a touch): not started again by itself while the books stay the same.
+  static bool scanDeferred;
+  static uint32_t scanDeferredRevision;
+  bool scanStoppedByBack = false;  // the scan's own cancel check saw Back
+  bool swallowBack = false;        // that Back's release must not leave the Library too
   int coverW = 0, coverH = 0;
   bool longPressHandled = false;
   InkSidePager sidePager;  // a held Up/Down turns a page (inkSidePageStep())

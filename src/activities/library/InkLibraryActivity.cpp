@@ -101,6 +101,9 @@ struct ChipSpec {
 
 }  // namespace
 
+bool InkLibraryActivity::scanDeferred = false;
+uint32_t InkLibraryActivity::scanDeferredRevision = 0;
+
 InkLibraryActivity::InkLibraryActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
     : Activity("Library", renderer, mappedInput), index(true) {}
 
@@ -111,6 +114,13 @@ void InkLibraryActivity::onEnter() {
   loadReading();
   // Paint the chrome first; the scan (if the card changed) runs from loop().
   scanning = library::libraryIndexNeedsRefresh() || !index.open(library::libraryIndexPath());
+  if (scanning && scanDeferred && scanDeferredRevision == library::libraryPathRevision() &&
+      (index.isOpen() || index.open(library::libraryIndexPath()) ||
+       index.openForReconciliation(library::libraryIndexPath()))) {
+    // The owner stopped the last scan and no book changed since: the previous index again, no new scan (with 11,000
+    // books a scan takes minutes on the X3 / X4, and it ran at every visit until it finished).
+    scanning = false;
+  }
   if (!scanning) {
     indexReady = true;
     allCount = index.bookCount();
@@ -156,6 +166,7 @@ void InkLibraryActivity::ensureIndex() {
   {
     RenderLock lock(*this);
     drawScanScreen(tr(STR_LIBRARY_SCANNING));
+    scanStoppedByBack = false;
     if (!library::buildLibraryIndex("/", stats, SETTINGS.libraryUseMetadata != 0, &callbacks)) {
       LOG_ERR("LIB", "Library scan stopped (%d); keeping the previous index", static_cast<int>(stats.failure));
     }
@@ -163,6 +174,12 @@ void InkLibraryActivity::ensureIndex() {
   indexReady = index.open(library::libraryIndexPath()) || index.openForReconciliation(library::libraryIndexPath());
   allCount = indexReady ? index.bookCount() : 0;
   scanning = false;
+  // Stopped by the owner with an index to fall back on: keep it until a book changes (any change moves the path
+  // revision) or the owner asks for a scan (More > Rescan books).
+  scanDeferred = stats.failure == library::BuildFailure::Cancelled && indexReady;
+  scanDeferredRevision = library::libraryPathRevision();
+  // The Back that stopped the scan stops only the scan; its release would otherwise leave the Library as well.
+  swallowBack = scanStoppedByBack;
   invalidateFilters();
 }
 
@@ -358,7 +375,9 @@ bool InkLibraryActivity::scanCancelRequested(void* context) {
     if (!backHeld) self->scanBackHeldAtStart = false;
     return false;
   }
-  return backHeld || input.wasPressed(MappedInputManager::Button::Back);
+  const bool stop = backHeld || input.wasPressed(MappedInputManager::Button::Back);
+  if (stop) self->scanStoppedByBack = true;
+  return stop;
 }
 
 void InkLibraryActivity::onScanProgress(void* context, const library::BuildProgress& progress) {
@@ -435,11 +454,12 @@ void InkLibraryActivity::openFolders() {
 
 // The library's other ways in: folders, getting books onto the reader, saved passages and the reading stats.
 void InkLibraryActivity::openMore() {
-  enum class More : uint8_t { Folders, Transfer, Opds, Saved, Stats };
+  enum class More : uint8_t { Folders, Transfer, Opds, Saved, Stats, Rescan };
   std::vector<More> actions = {More::Folders, More::Transfer};
   if (OPDS_STORE.hasServers()) actions.push_back(More::Opds);
   actions.push_back(More::Saved);
   if (SETTINGS.shouldTrackReadingStats()) actions.push_back(More::Stats);
+  actions.push_back(More::Rescan);
   std::vector<std::string> labels;
   for (const More action : actions) {
     switch (action) {
@@ -448,6 +468,7 @@ void InkLibraryActivity::openMore() {
       case More::Opds: labels.emplace_back(tr(STR_OPDS_BROWSER)); break;
       case More::Saved: labels.emplace_back(tr(STR_BOOKMARKS_AND_CLIPPINGS)); break;
       case More::Stats: labels.emplace_back(tr(STR_READING_STATS)); break;
+      case More::Rescan: labels.emplace_back(tr(STR_INK_RESCAN_BOOKS)); break;
     }
   }
   auto menu = makeUniqueNoThrow<OptionSelectionActivity>(renderer, mappedInput, "LibraryMore", StrId::STR_MORE,
@@ -462,6 +483,12 @@ void InkLibraryActivity::openMore() {
     switch (actions[picked->index]) {
       case More::Folders:
         openFolders();
+        return;
+      case More::Rescan:
+        scanDeferred = false;
+        library::invalidateLibraryIndex();
+        scanning = true;
+        requestUpdate();
         return;
       case More::Transfer:
         index.close();
@@ -614,6 +641,12 @@ void InkLibraryActivity::loop() {
     ensureIndex();
     requestUpdate();
     return;
+  }
+  if (swallowBack) {
+    // Until the Back that stopped the scan is let go (its release may also have been read during the scan).
+    const bool released = mappedInput.wasReleased(MappedInputManager::Button::Back);
+    if (released || !mappedInput.isPressed(MappedInputManager::Button::Back)) swallowBack = false;
+    if (released) return;
   }
   if (coverW == 0) {  // first pass: the grid's size decides how many books a page holds
     std::vector<Cell> cells;
