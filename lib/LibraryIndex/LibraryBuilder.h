@@ -93,6 +93,9 @@ struct BuildCallbacks {
   // Throttled to one call per LIBRARY_PROGRESS_INTERVAL_MS, plus one at each
   // phase change, because every call usually repaints an e-ink panel.
   void (*progress)(void* context, const BuildProgress& progress) = nullptr;
+  // xteink-pokemon: a background scan installs the finished index itself, once no screen has the old one open
+  // (installStagedLibraryIndex()). Returning false keeps the previous index. Null: installed at once.
+  bool (*install)(void* context) = nullptr;
 };
 
 inline constexpr uint32_t LIBRARY_CANCEL_POLL_MS = 50;
@@ -113,6 +116,21 @@ uint16_t libraryBookLimit();
 // `callbacks` may be null.
 bool buildLibraryIndex(const char* rootPath, BuildStats& stats, bool readMetadata = false,
                        const BuildCallbacks* callbacks = nullptr);
+
+// xteink-pokemon: puts the index a build (or stageLibraryIndexWithout()) left staged in place of the live one. Nothing
+// may have the live index open meanwhile.
+bool installStagedLibraryIndex();
+
+// xteink-pokemon: stages a copy of the live index without the books whose complete-path hashes (clixPathHash) are
+// given - books deleted on the reader leave the shelf without a scan of the card. Records, orders and creation times
+// are copied with the rows dropped; folders and names stay as they are. `removed` counts the rows dropped; nothing
+// is staged when it is 0. False: no current index to edit, a card error, or `stopped` (polled between chunks) said
+// to stop.
+bool stageLibraryIndexWithout(const uint64_t* pathHashes, size_t count, uint16_t& removed,
+                              bool (*stopped)() = nullptr);
+
+// xteink-pokemon: a build is running (on any task).
+bool libraryBuildRunning();
 
 // xteink-pokemon: where a scan of the card's root ("/") really starts - /book or /books when the card has that folder
 // (only the books there are listed), else the whole card.

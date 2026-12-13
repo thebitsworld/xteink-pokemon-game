@@ -88,6 +88,11 @@ class LibraryActivity final : public Activity {
   // A cancelled scan stays cancelled for this visit: sort changes and book
   // actions show the previous index instead of starting the scan again.
   bool scanCancelledThisVisit = false;
+  // xteink-pokemon: the index is scanned in the background (library_scan); this screen holds the one it shows and
+  // opens the new one when a scan installs it.
+  bool holdingIndex = false;
+  bool reopenAfterInstall = false;
+  uint32_t indexGeneration = 0;
   // These fields belong only to the input task, including during rendering.
   LibraryInputBuffer pendingInput;
   bool inputOverflow = false;
@@ -161,6 +166,8 @@ class LibraryActivity final : public Activity {
   void handleInput(const LibraryInputBuffer::Event& input);
   void refreshIndexIfNeeded(bool showScanning = false);
   bool rebuildIndex(bool showScanning);
+  bool openIndexHeld();
+  void closeIndexHeld();
   void drawScanScreen(const char* message) const;
   bool scanTouchEnabled() const;
   static bool scanCancelRequested(void* context);

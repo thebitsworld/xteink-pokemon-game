@@ -21,6 +21,7 @@
 #include <functional>
 
 #include "CrossPointState.h"
+#include "library/LibraryScan.h"
 #include "FilenameFontSystem.h"
 #include "activities/home/BookActions.h"
 #include "activities/home/FileBrowserActionActivity.h"
@@ -138,8 +139,7 @@ void LibraryActivity::onEnter() {
     // The index survives a firmware reflash, but its first boot reconciliation
     // can still take time. Show feedback whenever that scan is due.
     scanCancelledThisVisit = false;
-    initialScanPending = sort != Sort::RecentlyRead &&
-                         (library::libraryIndexNeedsRefresh() || !Storage.exists(library::libraryIndexPath()));
+    initialScanPending = false;  // xteink-pokemon: scans run in the background (library_scan)
   }
 
   // Paint the scan message before the main task starts reading the card.
@@ -173,7 +173,7 @@ void LibraryActivity::onEnter() {
 void LibraryActivity::onExit() {
   recentBadgeWork.reset();
   pendingInput.clear();
-  index.close();
+  closeIndexHeld();
   filterBits.reset();
   filterRanks.reset();
   Activity::onExit();
@@ -181,31 +181,46 @@ void LibraryActivity::onExit() {
 
 void LibraryActivity::refreshIndexIfNeeded(const bool showScanning) {
   if (sort == Sort::RecentlyRead) {
-    index.close();
+    closeIndexHeld();
     scanFailed = false;
     uiReady = false;
     applyFilter();
     return;
   }
-  if (scanCancelledThisVisit) {
-    // Respect the cancel until the user asks for a refresh; keep showing
-    // whatever index is already on the card.
-    if (!index.isOpen() && !index.open(library::libraryIndexPath()))
-      index.openForReconciliation(library::libraryIndexPath());
-    uiReady = false;
-    applyFilter();
-    return;
-  }
-  // Reuse the index across ordinary visits; still reconcile after cold boots, after
-  // file changes, and when the format or metadata setting no longer matches.
-  if (library::libraryIndexNeedsRefresh() || (!index.isOpen() && !index.open(library::libraryIndexPath())) ||
+  (void)showScanning;
+  // xteink-pokemon: the index the card has, at once. A due scan (cold boot, changed files, a metadata setting the
+  // index was not built with) runs in the background (library_scan); loop() opens its result.
+  openIndexHeld();
+  indexGeneration = library_scan::generation();
+  if (index.isOpen() && !library::libraryIndexNeedsRefresh() &&
       index.header().metadataEnabled != static_cast<uint8_t>(SETTINGS.libraryUseMetadata != 0)) {
-    rebuildIndex(showScanning);
-    return;
+    library::invalidateLibraryIndex();
   }
-  scanFailed = false;
+  scanFailed = !index.isOpen();
+  scanFailureText = StrId::STR_LIBRARY_SCANNING;
   uiReady = false;
   applyFilter();
+}
+
+bool LibraryActivity::openIndexHeld() {
+  if (!holdingIndex) {
+    library_scan::holdIndex();
+    holdingIndex = true;
+  }
+  if (index.isOpen() || index.open(library::libraryIndexPath()) ||
+      index.openForReconciliation(library::libraryIndexPath())) {
+    return true;
+  }
+  closeIndexHeld();
+  return false;
+}
+
+void LibraryActivity::closeIndexHeld() {
+  index.close();
+  if (holdingIndex) {
+    library_scan::releaseIndex();
+    holdingIndex = false;
+  }
 }
 
 bool LibraryActivity::rebuildIndex(const bool showScanning) {
@@ -215,42 +230,10 @@ bool LibraryActivity::rebuildIndex(const bool showScanning) {
     refreshIndexIfNeeded();
     return true;
   }
-  uiReady = false;
-  index.close();
-  if (showScanning) drawScanScreen(tr(STR_LIBRARY_SCANNING));
-  library::BuildStats stats;
-  library::BuildCallbacks callbacks;
-  callbacks.context = this;
-  callbacks.cancelRequested = &LibraryActivity::scanCancelRequested;
-  callbacks.progress = &LibraryActivity::onScanProgress;
-  scanCancelledThisVisit = false;
-  scanBackHeldAtStart = mappedInput.isPressed(MappedInputManager::Button::Back);
-  scanFailed = !library::buildLibraryIndex("/", stats, SETTINGS.libraryUseMetadata != 0, &callbacks);
-  scanFailureText = stats.failure == library::BuildFailure::Cancelled      ? StrId::STR_LIBRARY_SCAN_CANCELLED
-                    : stats.failure == library::BuildFailure::TooManyBooks ? StrId::STR_LIBRARY_TOO_MANY_BOOKS
-                                                                           : StrId::STR_LIBRARY_SCAN_FAILED;
-  if (stats.failure == library::BuildFailure::Cancelled) {
-    scanCancelledThisVisit = true;
-    ignoreBackRelease = mappedInput.isPressed(MappedInputManager::Button::Back);
-  }
-  if (scanFailed) LOG_ERR("LIB", "Library scan failed; retaining the previous index");
-  if (!index.open(library::libraryIndexPath())) {
-    // A failed one-time upgrade leaves the previous index on the card. Keep
-    // its books readable while the next visit retries the rebuild.
-    if (!scanFailed || !index.openForReconciliation(library::libraryIndexPath())) {
-      LOG_ERR("LIB", "Cannot open library index");
-      if (!scanFailed) scanFailureText = StrId::STR_LIBRARY_SCAN_FAILED;
-      scanFailed = true;
-    } else {
-      LOG_INF("LIB", "Using previous Library index until rebuild succeeds");
-      if (index.header().formatVersion < 4 && (sort == Sort::Series || sort == Sort::Genre)) {
-        sort = Sort::Title;
-        descending = false;
-      }
-    }
-  }
-  applyFilter();
-  return !scanFailed;
+  // xteink-pokemon: the background scan does it (library_scan); the old index stays on show until then.
+  library::invalidateLibraryIndex();
+  refreshIndexIfNeeded(showScanning);
+  return true;
 }
 
 bool LibraryActivity::scanTouchEnabled() const {
@@ -639,7 +622,7 @@ void LibraryActivity::openBook(const int row) {
   if (!readBook(row, book)) return;
   app.clearTapFlash();
   recentBadgeWork.reset();
-  index.close();
+  closeIndexHeld();
   onSelectBook(book.path);
 }
 
@@ -896,6 +879,20 @@ void LibraryActivity::loop() {
   // Try mode also closes the race if rendering starts after the busy check.
   RenderLock lock(RenderLock::Mode::Try);
   if (!lock.ownsLock()) return;
+  // xteink-pokemon: a finished background scan waits for this screen to let go of the old index.
+  if (holdingIndex && library_scan::installPending()) {
+    closeIndexHeld();
+    reopenAfterInstall = true;
+    return;
+  }
+  if (reopenAfterInstall ? !library_scan::installPending()
+                         : (holdingIndex || scanFailed) && indexGeneration != library_scan::generation()) {
+    reopenAfterInstall = false;
+    refreshIndexIfNeeded();
+    requestUpdate();
+    return;
+  }
+  if (reopenAfterInstall) return;
   inputOverflow = false;
   if (pendingCacheDeletedFeedback && millis() - cacheDeletedFeedbackShowTime >= ACTION_FEEDBACK_MS) {
     pendingCacheDeletedFeedback = false;
@@ -1657,8 +1654,7 @@ void LibraryActivity::promptDeleteBook(const RecentBook& book) {
     SyncPending::removePath(path);
     BookSyncFile::onDeleted(path);
 
-    library::invalidateLibraryIndex();
-    // The card changed, so a cancelled scan must not keep showing this book.
+    library_scan::bookRemoved(path);  // its row leaves the index without a scan
     scanCancelledThisVisit = false;
     RECENT_BOOKS.removeByPath(path);
     reloadAfterBookAction();

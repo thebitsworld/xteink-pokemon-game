@@ -1,3 +1,4 @@
+#include "library/LibraryScan.h"
 #include "ActivityManager.h"
 
 #if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
@@ -737,6 +738,8 @@ void ActivityManager::processPendingActivities() {
         if (currentActivity) currentActivity->onBackdropRenderedForOverlay();
       }
       // Current activity has requested a new activity to be launched
+      // On the X3 / X4 a background Library scan gives its RAM back before a book (or anything heavy) opens.
+      library_scan::beforeScreen(pendingActivity->name.c_str());
       RenderLock lock;
 
       if (pendingAction == PendingAction::Replace) {
@@ -1418,6 +1421,10 @@ bool ActivityManager::hasActivityNamed(const char* activityName) const {
   }
 
   return std::any_of(stackActivities.begin(), stackActivities.end(), matches);
+}
+
+const char* ActivityManager::currentActivityName() const {
+  return currentActivity ? currentActivity->name.c_str() : "";
 }
 
 bool ActivityManager::isCurrentActivityNamed(const char* activityName) const {

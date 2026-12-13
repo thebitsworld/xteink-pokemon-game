@@ -106,12 +106,13 @@ class InkLibraryActivity final : public Activity {
   size_t thumbCursor = 0;
   bool thumbsMade = false;
   unsigned long lastThumbPaint = 0;
-  bool scanBackHeldAtStart = false;
-  // A scan the owner stopped (Back or a touch): not started again by itself while the books stay the same.
-  static bool scanDeferred;
-  static uint32_t scanDeferredRevision;
-  bool scanStoppedByBack = false;  // the scan's own cancel check saw Back
-  bool swallowBack = false;        // that Back's release must not leave the Library too
+  // The index is scanned in the background (library_scan): this screen shows the one it has and opens the new one
+  // when a scan installs it.
+  bool holdingIndex = false;     // counted in library_scan's holders while the index is open
+  bool reopenPending = false;    // closed for a finished scan's install; opens again once it is in place
+  uint32_t indexGeneration = 0;  // library_scan::generation() when the index was opened
+  bool shownUpdating = false;    // the "updating" note is on screen
+  unsigned long lastScanPaint = 0;
   int coverW = 0, coverH = 0;
   bool longPressHandled = false;
   InkSidePager sidePager;  // a held Up/Down turns a page (inkSidePageStep())
@@ -119,16 +120,15 @@ class InkLibraryActivity final : public Activity {
 
   int count() const;
   Layout layout() const;
-  void ensureIndex();
+  bool openIndex();
+  void closeIndex();
+  void reopenIndex();
   void loadReading();
   void loadPage();
   bool readIndexRow(int indexRow, RecentBook& book);
   bool readRow(int row, RecentBook& book);
   void stepFilterScan();
   void generateNextThumb();
-  void drawScanScreen(const char* message) const;
-  static bool scanCancelRequested(void* context);
-  static void onScanProgress(void* context, const library::BuildProgress& progress);
   static bool inputPending(void* context);
   void setFilter(Filter next);
   void movePage(int delta);

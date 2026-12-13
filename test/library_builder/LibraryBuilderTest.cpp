@@ -1764,3 +1764,83 @@ TEST_F(LibraryBuilderTest, ResourcePolicyHandlesRootAliasesAndExplicitSubroots) 
   ASSERT_TRUE(index.open(INDEX));
   EXPECT_EQ(index.bookCount(), 2u);
 }
+
+// xteink-pokemon: books deleted on the reader leave the index through an edit (no scan); the result must read
+// exactly as a full rebuild of the same card does, in every order.
+namespace {
+std::vector<std::string> everyOrder(LibraryIndexFile& index) {
+  std::vector<std::string> rows;
+  for (const SortOrder order :
+       {SortOrder::RecentAsc, SortOrder::RecentDesc, SortOrder::TitleAsc, SortOrder::TitleDesc, SortOrder::AuthorAsc,
+        SortOrder::AuthorDesc, SortOrder::AuthorFirstAsc, SortOrder::AuthorFirstDesc, SortOrder::SeriesAsc,
+        SortOrder::SeriesDesc, SortOrder::GenreAsc, SortOrder::GenreDesc}) {
+    for (uint16_t row = 0; row < index.bookCount(); row++) {
+      const uint16_t ordinal = index.ordinalForRow(order, row);
+      ClixRecord record{};
+      std::string path, title, author;
+      if (ordinal == 0xFFFF || !index.readRecord(ordinal, record) || !index.readPath(record, path) ||
+          !index.readDisplayText(record, title, author)) {
+        rows.push_back("?");
+        continue;
+      }
+      uint32_t created = 0;
+      index.readCreationTime(ordinal, created);
+      rows.push_back(path + "|" + title + "|" + author + "|" + std::to_string(created));
+    }
+  }
+  return rows;
+}
+}  // namespace
+
+TEST_F(LibraryBuilderTest, RemovedBooksEditMatchesAFullRebuild) {
+  fake::reset();
+  bookMetadata.clear();
+  for (unsigned i = 0; i < 60; i++) {
+    const std::string path = std::string(i % 3 ? "/shelf/" : "/") + numbered("book", i) + ".epub";
+    fake::add(path);
+    bookMetadata[path].title = numbered("Title ", (i * 37) % 60);
+    bookMetadata[path].author = numbered("Writer ", (i * 11) % 7);
+  }
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  ASSERT_EQ(stats.books, 60);
+
+  const std::vector<std::string> gone = {"/" + numbered("book", 0) + ".epub",
+                                         "/shelf/" + numbered("book", 31) + ".epub",
+                                         "/shelf/" + numbered("book", 59) + ".epub"};
+  std::vector<uint64_t> hashes;
+  for (const auto& path : gone) {
+    ASSERT_TRUE(Storage.remove(path.c_str()));
+    hashes.push_back(clixPathHash(path.data(), path.size()));
+  }
+  hashes.push_back(clixPathHash("/never.epub", 11));  // not in the index: ignored
+  uint16_t removed = 0;
+  ASSERT_TRUE(stageLibraryIndexWithout(hashes.data(), hashes.size(), removed));
+  EXPECT_EQ(removed, 3);
+  ASSERT_TRUE(installStagedLibraryIndex());
+
+  LibraryIndexFile index;
+  ASSERT_TRUE(index.open(INDEX));  // the header, sections and size validate
+  EXPECT_EQ(index.bookCount(), 57);
+  const auto edited = everyOrder(index);
+  index.close();
+  for (const auto& row : edited) EXPECT_NE(row, "?");
+
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  ASSERT_TRUE(index.open(INDEX));
+  EXPECT_EQ(everyOrder(index), edited);
+}
+
+TEST_F(LibraryBuilderTest, RemovingAnUnknownBookStagesNothing) {
+  initial();
+  const uint64_t hash = clixPathHash("/nope.epub", 10);
+  uint16_t removed = 7;
+  ASSERT_TRUE(stageLibraryIndexWithout(&hash, 1, removed));
+  EXPECT_EQ(removed, 0);
+  EXPECT_FALSE(Storage.exists("/.crosspoint/library.new"));
+}
+
+TEST_F(LibraryBuilderTest, OneBuildAtATime) {
+  EXPECT_FALSE(libraryBuildRunning());
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  EXPECT_FALSE(libraryBuildRunning());
+}

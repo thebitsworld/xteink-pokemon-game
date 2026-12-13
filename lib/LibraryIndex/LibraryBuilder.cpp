@@ -22,6 +22,7 @@
 #include <cstring>
 #include <limits>
 #include <optional>
+#include <vector>
 
 #include "../../src/util/BookCacheUtils.h"
 #if defined(CROSSINK_MOBI)
@@ -1570,6 +1571,8 @@ bool emitIndex(const char* folderStagePath, WalkState& st, BuildStats& stats) {
   // Rename last. The previous index moves to a recoverable backup until the new
   // file owns the live path; a failed rename rolls it back instead of deleting
   // the only usable shelf.
+  const BuildCallbacks* callbacks = buildControl.callbacks;
+  if (callbacks && callbacks->install) return callbacks->install(callbacks->context);
   return installNewIndex();
 }
 
@@ -1886,6 +1889,7 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
 
 namespace {
 std::atomic<bool> indexDirty{true};
+std::atomic<bool> buildRunning{false};
 #if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
 RTC_NOINIT_ATTR
 #endif
@@ -1909,6 +1913,126 @@ void restoreLibraryIndexAfterSleep() { indexDirty.store(false, std::memory_order
 
 uint16_t libraryBookLimit() { return CLIX_MAX_RECORDS; }
 
+bool libraryBuildRunning() { return buildRunning.load(); }
+
+bool installStagedLibraryIndex() { return installNewIndex(); }
+
+namespace {
+// Copies `len` bytes at `from` in `in` to `out`; `keep` (optional) drops elements of `stride` bytes and may rewrite
+// the ones it keeps.
+template <typename Keep>
+bool copySection(HalFile& in, serialization::BufferedFileWriter& out, uint8_t* buf, const uint32_t from,
+                 const uint32_t len, const size_t stride, bool (*stopped)(), Keep keep) {
+  if (!in.seekSet(from)) return false;
+  const size_t chunk = LIBRARY_IO_BUFFER_SIZE / stride * stride;
+  uint32_t done = 0;
+  uint32_t element = 0;
+  while (done < len) {
+    const size_t want = std::min<uint32_t>(chunk, len - done);
+    if (in.read(buf, want) != static_cast<int>(want)) return false;
+    for (size_t at = 0; at + stride <= want; at += stride, ++element) {
+      if (keep(element, buf + at)) out.write(buf + at, stride);
+    }
+    done += want;
+    if (stopped && stopped()) return false;
+    delay(1);  // the idle task's turn (the edit runs on a background task)
+  }
+  return true;
+}
+
+void padTo(serialization::BufferedFileWriter& out, const uint32_t offset) {
+  static const uint8_t zeros[64] = {};
+  while (out.position() < offset) out.write(zeros, std::min<size_t>(sizeof(zeros), offset - out.position()));
+}
+}  // namespace
+
+bool stageLibraryIndexWithout(const uint64_t* pathHashes, const size_t count, uint16_t& removed,
+                              bool (*stopped)()) {
+  removed = 0;
+  if (count == 0) return true;
+  ClixHeader head{};
+  std::vector<uint16_t> drop;  // ordinals, ascending
+  {
+    LibraryIndexFile index;
+    if (!index.open(INDEX_PATH)) return false;
+    head = index.header();
+    for (uint16_t k = 0; k < head.bookCount; ++k) {
+      ClixRecord record{};
+      uint64_t hash = 0;
+      if (!index.readRecord(k, record) || !index.readPathHash(record, hash)) return false;
+      for (size_t i = 0; i < count; ++i) {
+        if (pathHashes[i] == hash) {
+          drop.push_back(k);
+          break;
+        }
+      }
+      if ((k & 0x3F) == 0x3F) {
+        if (stopped && stopped()) return false;
+        delay(1);
+      }
+    }
+  }
+  if (drop.empty()) return true;
+
+  const uint32_t n = head.bookCount;
+  ClixHeader next = head;
+  next.bookCount = static_cast<uint16_t>(n - drop.size());
+  layoutSections(next, head.folderLen, head.nameLen);
+  const auto dropped = [&drop](const uint32_t ordinal) {
+    return std::binary_search(drop.begin(), drop.end(), static_cast<uint16_t>(ordinal));
+  };
+
+  auto buf = makeUniqueNoThrow<uint8_t[]>(LIBRARY_IO_BUFFER_SIZE);
+  if (!buf) return false;
+  HalFile in;
+  HalFile outFile;
+  if (!Storage.openFileForRead("LIBIDX", INDEX_PATH, in)) return false;
+  if (!Storage.openFileForWrite("LIBIDX", NEW_PATH, outFile)) return false;
+  bool ok = true;
+  {
+    serialization::BufferedFileWriter out(outFile, LIBRARY_IO_BUFFER_SIZE);
+    out.write(&next, sizeof(next));
+    padTo(out, next.folderStart);
+    const auto keepAll = [](uint32_t, uint8_t*) { return true; };
+    ok = copySection(in, out, buf.get(), head.folderStart, head.folderLen, 1, stopped, keepAll);
+    padTo(out, next.recordStart);
+    ok = ok && copySection(in, out, buf.get(), head.recordStart, n * sizeof(ClixRecord), sizeof(ClixRecord), stopped,
+                           [&dropped](const uint32_t k, uint8_t*) { return !dropped(k); });
+    padTo(out, next.permStart);
+    // Each order lists ordinals: the dropped ones go, the ones after them move down.
+    const uint32_t orders = head.formatVersion >= 4 ? 5u : 3u;
+    for (uint32_t p = 0; ok && p < orders; ++p) {
+      ok = copySection(in, out, buf.get(), head.permStart + p * n * sizeof(uint16_t), n * sizeof(uint16_t),
+                       sizeof(uint16_t), stopped, [&drop](uint32_t, uint8_t* at) {
+                         uint16_t ordinal = 0;
+                         memcpy(&ordinal, at, sizeof(ordinal));
+                         const auto below = std::lower_bound(drop.begin(), drop.end(), ordinal);
+                         if (below != drop.end() && *below == ordinal) return false;
+                         ordinal = static_cast<uint16_t>(ordinal - (below - drop.begin()));
+                         memcpy(at, &ordinal, sizeof(ordinal));
+                         return true;
+                       });
+    }
+    if (ok && head.formatVersion >= 5) {
+      ok = copySection(in, out, buf.get(), head.permStart + orders * n * sizeof(uint16_t), n * sizeof(uint32_t),
+                       sizeof(uint32_t), stopped, [&dropped](const uint32_t k, uint8_t*) { return !dropped(k); });
+    }
+    padTo(out, next.nameStart);
+    ok = ok && copySection(in, out, buf.get(), head.nameStart, head.nameLen, 1, stopped, keepAll);
+    ok = out.flush() && ok && out.position() == next.selfSize;
+  }
+  in.close();
+  ok = outFile.close() && ok;
+  if (!ok) {
+    LOG_ERR("LIBIDX", "index edit failed; the live index stays");
+    Storage.remove(NEW_PATH);
+    return false;
+  }
+  removed = static_cast<uint16_t>(drop.size());
+  LOG_INF("LIBIDX", "index edit: %u of %u books dropped", static_cast<unsigned>(removed), static_cast<unsigned>(n));
+  return true;
+}
+
 const char* libraryScanRoot() {
   // xteink-pokemon: the books live in /book (or /books) when the card has one; FAT names ignore case.
   for (const char* dir : {"/book", "/books"}) {
@@ -1922,8 +2046,19 @@ const char* libraryScanRoot() {
 
 bool buildLibraryIndex(const char* rootPath, BuildStats& stats, const bool readMetadata,
                        const BuildCallbacks* callbacks) {
+  // One build at a time (the background scan runs on its own task): scratch files and buildControl are shared.
+  bool expected = false;
+  if (!buildRunning.compare_exchange_strong(expected, true)) {
+    stats = BuildStats{};
+    stats.failure = BuildFailure::Error;
+    LOG_ERR("LIBIDX", "a build is already running");
+    return false;
+  }
+  struct RunningFlag {
+    ~RunningFlag() { buildRunning.store(false); }
+  } runningFlag;
   // Clear before scanning, not after: a file mutation during the scan must
-  // survive as a request for another reconciliation. Builds are foreground-only.
+  // survive as a request for another reconciliation.
   indexDirty.exchange(false, std::memory_order_relaxed);
   advancePathRevision();
   buildControl = BuildControl{};

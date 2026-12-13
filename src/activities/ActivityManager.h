@@ -242,6 +242,7 @@ class ActivityManager {
   bool openAiAssistantFromKey();
   bool hasActivityNamed(const char* activityName) const;
   bool isCurrentActivityNamed(const char* activityName) const;
+  const char* currentActivityName() const;
 #ifdef SIMULATOR
   const char* debugCurrentActivityName() const;
   Activity* simulatorCurrentActivity() const { return currentActivity.get(); }

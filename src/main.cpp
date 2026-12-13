@@ -147,6 +147,7 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #include "activities/boot_sleep/ImageFolderIndex.h"
 #include "activities/home/BookActions.h"
 #include "comic/ComicConversion.h"
+#include "library/LibraryScan.h"
 #include "activities/reader/KOReaderSyncActivity.h"
 #include "activities/reader/ReaderUtils.h"
 #include "activities/reader/ReadingStatsUtils.h"
@@ -181,6 +182,14 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 GfxRenderer renderer(display);
 MappedInputManager mappedInputManager(gpio, renderer);
 ActivityManager activityManager(renderer, mappedInputManager);
+
+// A CBZ conversion is queued or the Library scans in the background: the CPU clock stays up (a clock switch under
+// such work crashed the Plus, 2026-12-12).
+static bool backgroundHoldsClock() { return comic_convert::holdsFullClock() || library_scan::running(); }
+
+// The Library's background scan runs under the tabs and the Library's own screens.
+static bool libraryScanScreen() { return library_scan::screenAllowsScan(activityManager.currentActivityName()); }
+
 FontDecompressor fontDecompressor;
 SdCardFontSystem sdFontSystem;
 DictionaryRegistry dictionaryRegistry;
@@ -1337,6 +1346,7 @@ void enterDeepSleep(bool fromTimeout) {
   gpio.stopButtonCapture();
 #endif
   comic_convert::suspendForSleep();  // the page in progress stops and lets go of the card
+  library_scan::suspendForSleep();   // a background Library scan stops (it starts over after the wake)
   HalPowerManager::Lock powerLock;  // Ensure we are at normal CPU frequency for sleep preparation
   APP_STATE.lastSleepFromReader = activityManager.isReaderActivity();
 #if CROSSINK_DESK && CROSSINK_REMINDERS
@@ -2275,7 +2285,7 @@ void loop() {
   const auto usbAudio = plus_usb_audio::state();
   const bool usbAudioSession = usbAudio != plus_usb_audio::State::Off && usbAudio != plus_usb_audio::State::Failed;
   HalPowerManager::setPlusCpuSaving(SETTINGS.plusCpuSaving == 1 && !plusaudio::isOpen() && !usbAudioSession &&
-                                    !comic_convert::holdsFullClock());
+                                    !backgroundHoldsClock());
 #endif
 
 #ifndef SIMULATOR
@@ -2370,6 +2380,7 @@ void loop() {
 #endif
   if (activityManager.requiresExclusiveStorageLoop()) {
     comic_convert::tick(false, true);  // a CBZ conversion lets go of the card and waits (PLAN 147)
+    library_scan::tick(false, true, false);  // so does a background Library scan
     // USB Drive owns the USB PHY and raw SD card. Keep the normal serial
     // transfer handler suspended with the other filesystem users.
     activityManager.loop();
@@ -2384,7 +2395,7 @@ void loop() {
     } else {
       // No host is active, so a slower loop is safe. The activity itself times
       // out the raw-storage handoff rather than entering deep sleep detached.
-      powerManager.setPowerSaving(!comic_convert::holdsFullClock());
+      powerManager.setPowerSaving(!backgroundHoldsClock());
       delay(50);
     }
     return;
@@ -2544,8 +2555,8 @@ void loop() {
   if (userInputReceived || transitionWasAborted || usbResult == UsbSerialFileTransfer::ProcessResult::SyncActivity) {
     lastActivityTime = millis();         // Reset inactivity timer
     powerManager.setPowerSaving(false);  // Restore normal CPU frequency on user activity
-  } else if (comic_convert::holdsFullClock()) {
-    // A comic conversion is queued (PLAN 147): full clock the whole time, never switched while a page may be
+  } else if (backgroundHoldsClock()) {
+    // A comic conversion is queued (PLAN 147), or the Library scans in the background: full clock the whole time, never switched while a page may be
     // decoding (a switch every loop crashed the Plus, 2026-12-12).
     powerManager.setPowerSaving(false);
   } else if (activityManager.preventAutoSleep()) {
@@ -2731,6 +2742,7 @@ void loop() {
   }
 
   comic_convert::tick(userInputReceived, false);
+  library_scan::tick(libraryScanScreen(), false, userInputReceived);
 #ifdef SIMULATOR
   const bool chargingForConversion = comic_convert::keepsAwake(gpio.isUsbConnected());
 #else
@@ -2882,8 +2894,8 @@ void loop() {
     if (millis() - lastActivityTime >= HalPowerManager::IDLE_POWER_SAVING_MS) {
       // If we've been inactive for a while, increase the delay to save power
       // The Bluetooth radio keeps the CPU at full speed while it is up.
-      // Not while Bluetooth is up, nor while a comic conversion is queued (comic_convert::holdsFullClock).
-      if (!bt::running() && !comic_convert::holdsFullClock()) powerManager.setPowerSaving(true);
+      // Not while Bluetooth is up, nor while a comic conversion is queued or the Library scans (backgroundHoldsClock).
+      if (!bt::running() && !backgroundHoldsClock()) powerManager.setPowerSaving(true);
       waitForInput(50);
     } else {
       // Short delay to prevent tight loop while still being responsive

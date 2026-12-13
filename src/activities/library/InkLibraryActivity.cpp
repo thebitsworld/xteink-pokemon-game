@@ -21,6 +21,7 @@
 #include "OpdsServerStore.h"
 #include "MappedInputManager.h"
 #include "activities/ActivityManager.h"
+#include "library/LibraryScan.h"
 #include "activities/home/BookActions.h"
 #include "activities/home/FileBrowserActionActivity.h"
 #include "activities/home/RecentBookProgress.h"
@@ -101,9 +102,6 @@ struct ChipSpec {
 
 }  // namespace
 
-bool InkLibraryActivity::scanDeferred = false;
-uint32_t InkLibraryActivity::scanDeferredRevision = 0;
-
 InkLibraryActivity::InkLibraryActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
     : Activity("Library", renderer, mappedInput), index(true) {}
 
@@ -112,25 +110,15 @@ void InkLibraryActivity::onEnter() {
   longPressHandled = inkTabKeyStillHeld(mappedInput);
   RECENT_BOOKS.ensureLoaded();
   loadReading();
-  // Paint the chrome first; the scan (if the card changed) runs from loop().
-  scanning = library::libraryIndexNeedsRefresh() || !index.open(library::libraryIndexPath());
-  if (scanning && scanDeferred && scanDeferredRevision == library::libraryPathRevision() &&
-      (index.isOpen() || index.open(library::libraryIndexPath()) ||
-       index.openForReconciliation(library::libraryIndexPath()))) {
-    // The owner stopped the last scan and no book changed since: the previous index again, no new scan (with 11,000
-    // books a scan takes minutes on the X3 / X4, and it ran at every visit until it finished).
-    scanning = false;
-  }
-  if (!scanning) {
-    indexReady = true;
-    allCount = index.bookCount();
-  }
+  // The index the card has, at once: when the card may have changed, the scan runs in the background
+  // (library_scan) and this screen opens the new index when it is ready. With no index yet, it waits for the first.
+  reopenIndex();
   requestUpdate();
 }
 
 void InkLibraryActivity::onExit() {
   JpegToBmpConverter::setCancelCheck(nullptr, nullptr);
-  index.close();
+  closeIndex();
   page.clear();
   filterRows.clear();
   Activity::onExit();
@@ -154,32 +142,38 @@ void InkLibraryActivity::invalidateFilters() {
   loadedPageStart = -1;
 }
 
-// Rebuilds the index with progress on screen; Back or a touch cancels and the previous index stays in use.
-void InkLibraryActivity::ensureIndex() {
-  index.close();
-  library::BuildStats stats;
-  library::BuildCallbacks callbacks;
-  callbacks.context = this;
-  callbacks.cancelRequested = &InkLibraryActivity::scanCancelRequested;
-  callbacks.progress = &InkLibraryActivity::onScanProgress;
-  scanBackHeldAtStart = mappedInput.isPressed(MappedInputManager::Button::Back);
-  {
-    RenderLock lock(*this);
-    drawScanScreen(tr(STR_LIBRARY_SCANNING));
-    scanStoppedByBack = false;
-    if (!library::buildLibraryIndex("/", stats, SETTINGS.libraryUseMetadata != 0, &callbacks)) {
-      LOG_ERR("LIB", "Library scan stopped (%d); keeping the previous index", static_cast<int>(stats.failure));
-    }
+// Opens the live index (an older format too, until a scan replaces it) and counts this screen as holding it.
+bool InkLibraryActivity::openIndex() {
+  if (!holdingIndex) {
+    library_scan::holdIndex();
+    holdingIndex = true;
   }
-  indexReady = index.open(library::libraryIndexPath()) || index.openForReconciliation(library::libraryIndexPath());
+  if (index.isOpen() || index.open(library::libraryIndexPath()) ||
+      index.openForReconciliation(library::libraryIndexPath())) {
+    return true;
+  }
+  closeIndex();
+  return false;
+}
+
+void InkLibraryActivity::closeIndex() {
+  index.close();
+  if (holdingIndex) {
+    library_scan::releaseIndex();
+    holdingIndex = false;
+  }
+}
+
+void InkLibraryActivity::reopenIndex() {
+  closeIndex();
+  indexGeneration = library_scan::generation();
+  indexReady = openIndex();
   allCount = indexReady ? index.bookCount() : 0;
-  scanning = false;
-  // Stopped by the owner with an index to fall back on: keep it until a book changes (any change moves the path
-  // revision) or the owner asks for a scan (More > Rescan books).
-  scanDeferred = stats.failure == library::BuildFailure::Cancelled && indexReady;
-  scanDeferredRevision = library::libraryPathRevision();
-  // The Back that stopped the scan stops only the scan; its release would otherwise leave the Library as well.
-  swallowBack = scanStoppedByBack;
+  scanning = !indexReady;
+  if (pageStart >= allCount) {
+    pageStart = 0;
+    focus = 0;
+  }
   invalidateFilters();
 }
 
@@ -349,48 +343,6 @@ void InkLibraryActivity::generateNextThumb() {
   if (pageShown && thumbsMade) requestUpdate();
 }
 
-void InkLibraryActivity::drawScanScreen(const char* message) const {
-  const auto& t = inkTheme(renderer);
-  renderer.clearScreen();
-  drawInkStatusBar(renderer);
-  const int y = ink::screenTitle(renderer, t, t.statusH, tr(STR_LIBRARY));
-  const int mid = (y + renderer.getScreenHeight()) / 2;
-  ink::textCentred(renderer, t.body, 0, renderer.getScreenWidth(), mid, message);
-  ink::textCentred(renderer, t.secondary, 0, renderer.getScreenWidth(), mid + renderer.getLineHeight(t.body.id) * 3 / 2,
-                   tr(STR_INK_SCAN_CANCEL_HINT));
-  renderer.displayBuffer(HalDisplay::FAST_REFRESH);
-}
-
-bool InkLibraryActivity::scanCancelRequested(void* context) {
-  auto* self = static_cast<InkLibraryActivity*>(context);
-  auto& input = self->mappedInput;
-  input.update();  // the build blocks the main loop
-  int x = 0, y = 0;
-  if (input.wasScreenTouchDown(x, y)) {
-    input.suppressCurrentTouchContact();
-    return true;
-  }
-  const bool backHeld = input.isPressed(MappedInputManager::Button::Back);
-  if (self->scanBackHeldAtStart) {
-    if (!backHeld) self->scanBackHeldAtStart = false;
-    return false;
-  }
-  const bool stop = backHeld || input.wasPressed(MappedInputManager::Button::Back);
-  if (stop) self->scanStoppedByBack = true;
-  return stop;
-}
-
-void InkLibraryActivity::onScanProgress(void* context, const library::BuildProgress& progress) {
-  const auto* self = static_cast<const InkLibraryActivity*>(context);
-  if (progress.phase == library::BuildPhase::Organizing) {
-    self->drawScanScreen(tr(STR_LIBRARY_ORGANIZING));
-    return;
-  }
-  char message[96];
-  snprintf(message, sizeof(message), tr(STR_LIBRARY_SCAN_COUNT), static_cast<unsigned>(progress.books));
-  self->drawScanScreen(message);
-}
-
 void InkLibraryActivity::setFilter(const Filter next) {
   if (filter == next) return;
   filter = next;
@@ -443,12 +395,12 @@ void InkLibraryActivity::moveFocus(const int delta) {
 void InkLibraryActivity::openBook(const int slot) {
   if (slot < 0 || slot >= static_cast<int>(page.size())) return;
   const std::string path = page[slot].book.path;
-  index.close();
+  closeIndex();
   onSelectBook(path);
 }
 
 void InkLibraryActivity::openFolders() {
-  index.close();
+  closeIndex();
   activityManager.goToFileBrowser();
 }
 
@@ -485,17 +437,15 @@ void InkLibraryActivity::openMore() {
         openFolders();
         return;
       case More::Rescan:
-        scanDeferred = false;
-        library::invalidateLibraryIndex();
-        scanning = true;
+        library::invalidateLibraryIndex();  // the background scan picks it up
         requestUpdate();
         return;
       case More::Transfer:
-        index.close();
+        closeIndex();
         activityManager.goToFileTransfer();
         return;
       case More::Opds:
-        index.close();
+        closeIndex();
         activityManager.goToBrowser();
         return;
       case More::Saved: {
@@ -520,7 +470,7 @@ void InkLibraryActivity::openMore() {
 
 void InkLibraryActivity::openTab(const int tab) {
   if (tab == TAB_LIBRARY) return;
-  index.close();
+  closeIndex();
   openInkTab(tab);
 }
 
@@ -622,8 +572,9 @@ void InkLibraryActivity::showActions(const int slot) {
           SyncPending::removePath(book.path);
           BookSyncFile::onDeleted(book.path);
           RECENT_BOOKS.removeByPath(book.path);
-          library::invalidateLibraryIndex();
-          scanning = true;
+          library_scan::bookRemoved(book.path);  // its row leaves the index without a scan
+          loadReading();
+          requestUpdate();
         });
         return;
       case FileBrowserAction::SendNearby:
@@ -637,16 +588,42 @@ void InkLibraryActivity::showActions(const int slot) {
 }
 
 void InkLibraryActivity::loop() {
-  if (scanning) {
-    ensureIndex();
+  // A finished background scan waits for this screen to let go of the old index; the new one opens once in place.
+  if (holdingIndex && library_scan::installPending()) {
+    RenderLock lock(*this);
+    closeIndex();
+    indexReady = false;
+    reopenPending = true;
+    return;
+  }
+  if (reopenPending ? !library_scan::installPending() : indexGeneration != library_scan::generation()) {
+    reopenPending = false;
+    {
+      RenderLock lock(*this);
+      reopenIndex();
+    }
     requestUpdate();
     return;
   }
-  if (swallowBack) {
-    // Until the Back that stopped the scan is let go (its release may also have been read during the scan).
-    const bool released = mappedInput.wasReleased(MappedInputManager::Button::Back);
-    if (released || !mappedInput.isPressed(MappedInputManager::Button::Back)) swallowBack = false;
-    if (released) return;
+  if (reopenPending) return;
+  const library_scan::Status scan = library_scan::status();
+  if (scanning) {
+    // No index yet: the first scan's progress, a few times a minute (each is an e-ink refresh).
+    if (scan.scanning && millis() - lastScanPaint >= 5000) {
+      lastScanPaint = millis();
+      requestUpdate();
+    }
+    int id = 0;
+    if (mappedInput.wasTabTapped(id)) {
+      openTab(id);
+    } else if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+      onGoHome();  // the scan goes on in the background
+    }
+    return;
+  }
+  if (scan.scanning != shownUpdating) {
+    shownUpdating = scan.scanning;
+    requestUpdate();
   }
   if (coverW == 0) {  // first pass: the grid's size decides how many books a page holds
     std::vector<Cell> cells;
@@ -678,7 +655,7 @@ void InkLibraryActivity::loop() {
     } else if (id == ID_MORE) {
       openMore();
     } else if (id == ID_SEARCH) {
-      index.close();
+      closeIndex();
       auto full = makeUniqueNoThrow<LibraryActivity>(renderer, mappedInput);
       if (full) activityManager.replaceActivity(std::move(full));
     } else if (id == ID_PREV_PAGE) {
@@ -1005,7 +982,18 @@ void InkLibraryActivity::render(RenderLock&&) {
   const int mid = (l.gridTop + l.gridBottom) / 2;
 
   if (scanning) {
-    ink::textCentred(renderer, t.body, 0, renderer.getScreenWidth(), mid, tr(STR_LIBRARY_SCANNING));
+    const library_scan::Status scan = library_scan::status();
+    char message[96];
+    if (scan.scanning && scan.organizing) {
+      snprintf(message, sizeof(message), "%s", tr(STR_LIBRARY_ORGANIZING));
+    } else if (scan.scanning && scan.books > 0) {
+      snprintf(message, sizeof(message), tr(STR_LIBRARY_SCAN_COUNT), static_cast<unsigned>(scan.books));
+    } else {
+      snprintf(message, sizeof(message), "%s", tr(STR_LIBRARY_SCANNING));
+    }
+    ink::textCentred(renderer, t.body, 0, renderer.getScreenWidth(), mid, message);
+    ink::textCentred(renderer, t.secondary, 0, renderer.getScreenWidth(),
+                     mid + renderer.getLineHeight(t.body.id) * 3 / 2, tr(STR_INK_SCAN_BACKGROUND_HINT));
   } else if (filterScanRow >= 0) {
     char progress[64];
     snprintf(progress, sizeof(progress), tr(STR_INK_FILTERING), filterScanRow, allCount);
@@ -1048,9 +1036,17 @@ void InkLibraryActivity::render(RenderLock&&) {
   }
 
   const int pages = std::max(1, (count() + perPage - 1) / perPage);
-  if (pages > 1 && filterScanRow < 0) {
-    char label[24];
-    snprintf(label, sizeof(label), "%d / %d", pageStart / perPage + 1, pages);
+  // A background scan is under way: said beside the page number (the list changes when it is done).
+  const bool updating = !scanning && library_scan::status().scanning;
+  if ((pages > 1 || updating) && filterScanRow < 0) {
+    char label[96];
+    if (pages > 1 && updating) {
+      snprintf(label, sizeof(label), "%d / %d   %s", pageStart / perPage + 1, pages, tr(STR_INK_LIBRARY_UPDATING));
+    } else if (updating) {
+      snprintf(label, sizeof(label), "%s", tr(STR_INK_LIBRARY_UPDATING));
+    } else {
+      snprintf(label, sizeof(label), "%d / %d", pageStart / perPage + 1, pages);
+    }
     const int iy = l.gridBottom + l.indicatorH / 2;
     ink::textCentred(renderer, t.secondary, 0, renderer.getScreenWidth(), iy, label);
     const int half = renderer.getScreenWidth() / 2;
