@@ -13,6 +13,16 @@
   Confirm or a tap on the middle cover opens it, a tap on a side cover moves to it, Back returns to the latest book.
   Covers are made when there is memory for them; otherwise the book's title stands in.
 
+### Changed
+
+- **Book covers are made once and kept on the card at one size.** The Library grid, Today and the Carousel draw the
+  same copy, shrunk to fit, instead of decoding the cover again for each size; a smaller cover keeps its shades
+  (each screen dot takes the share of black under it). Opening a book in the reader makes its cover if it is missing,
+  before the first page is laid out, when the reader has the most free memory: the books on Today and in the Carousel
+  get their covers even on an X3 that never has the room on those screens. Covers made by an older firmware are still
+  used. Each cover made or skipped, with the free memory at the time, is written to
+  `/.crosspoint/cover-ram-log.txt` (for tuning; kept under 32 KB).
+
 ### Fixed
 
 - **Library: the page could stay empty while a filter chip had the focus** (button readers): after changing filter

@@ -2,7 +2,7 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-13 (Thư viện dạng danh sách và Carousel 53 trên main, chưa phát hành; Thư viện quét ngầm). Trước đó 2026-12-10, rà soát toàn repo (v2.7.0 đã phát hành; Vạn Quyển tông môn → đệ tử và làm đẹp màn hình xong trên main, chưa phát hành; chờ chủ thử trên máy 110, 116-118). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Trước đó 2026-12-13 (Thư viện dạng danh sách và Carousel 53 trên main, chưa phát hành; Thư viện quét ngầm). Trước đó 2026-12-10, rà soát toàn repo (v2.7.0 đã phát hành; Vạn Quyển tông môn → đệ tử và làm đẹp màn hình xong trên main, chưa phát hành; chờ chủ thử trên máy 110, 116-118). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
 chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
@@ -227,6 +227,10 @@ Không còn việc (62-64 bỏ, 2026-12-06).
     nhỏ hơn. Flash hiện (2026-12-06, e9ea9d04c): X3 93,5%, X4 Pro 91,6%, Plus 91,9%.
     Chủ dự án 2026-12-06: chưa làm. Rủi ro: F font vẽ sai / font trên thẻ, sách dàn trang lại một lần; G ngôn ngữ
     cài từ thẻ phải cài lại; B giao diện Plus chậm hơn chút ở lần vẽ đầu.
+150. **(máy)** [nhỏ] **Đọc log RAM của bìa sách trên X3 rồi chỉnh tiếp** (2026-12-14, chủ chọn A+B): nạp bản main lên
+     X3, dùng vài ngày (Hôm nay, Thư viện lưới, mở vài sách), gửi `/.crosspoint/cover-ram-log.txt` (CSV: ms, phiên
+     bản, máy, màn, sự kiện, heap trống, khối lớn nhất, khối PSRAM, ms giải mã, sách). Từ đó chỉnh: ngưỡng 64 KB
+     (`cover_cache::MIN_BLOCK_FOR_DECODE`), có nên tạo bìa ở chỗ khác (sau khởi động - cách C), hay giải mã nhỏ hơn.
 
 ## K. Chờ chủ dự án quyết
 
@@ -454,6 +458,13 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
   (feat/pokemon-lazy-ram bec14e9a3, feat/reader-speed-1 59bf66ab8, fix/x3-ota 8a7f6e9ee - khôi phục được bằng SHA).
 
 ## Đã xong
+
+- **2026-12-14 (main, chưa phát hành)**: bìa sách (chủ chọn A+B trong 3 cách đề xuất): **B** một kích thước lưu
+  trên thẻ cho Thư viện / Hôm nay / Carousel (`src/util/CoverCache`, rộng = 55% cạnh ngắn màn hình, 2:3: X3 290x435,
+  X4 264x396), vẽ nhỏ hơn bằng trung bình vùng + Bayer 4x4 (thu nhỏ của GfxRenderer chỉ giữ điểm đen nên bìa tối
+  đi); bìa cỡ cũ đúng ô vẫn được dùng. **A** EPUB/XTC tạo bìa lúc mở sách (sau màn "Đang mở", trước khi dàn trang).
+  Log `/.crosspoint/cover-ram-log.txt` mỗi lần vào Hôm nay / Thư viện / mở sách và mỗi lần tạo hoặc bỏ qua bìa
+  (150). Thử trên simulator X3 và X4 Pro. **(máy)** Chưa thử trên máy thật.
 
 - **2026-12-13 (main, chưa phát hành)**: chủ duyệt bản vẽ (https://claude.ai/artifact/LA2Qdb7LcspvBbGc6zVgwF) và
   chọn: Thư viện **dạng danh sách** (tên sách cắt bằng "...", bên phải %/Mới/Đã xong), mặc định danh sách trên máy
