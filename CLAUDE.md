@@ -20,7 +20,8 @@ is in git history (before 2026-10-08).
   "first scan: file names first"). Verified in the X3 simulator only (`SIMSD` cards ~/libtest 12k TXT, ~/epubtest
   3000 EPUB from scratchpad `mkepubs.py`). An X3 build of 23358c027 is on the owner's X3 card; the owner's Plus (COM9)
   still runs the v2.9.0-era CROSSINK_SERIAL_INPUT test build and was not connected. Released as v2.9.1 at the owner's
-  word (2026-12-13), before any hardware test; watch for the owner's X3 / Plus reports.
+  word (2026-12-13), before any hardware test. Owner, same day: v2.9.1 on their X3 opens the Library at once, no
+  more waiting. Plus not tried yet.
 - Next feature asked (2026-12-13): a Carousel Home (PLAN 53, [home-carousel-plan.md](docs/development/home-carousel-plan.md)).
   Owner saw a mock-up of an Inkdex-style carousel on the Today tab; not approved in detail yet. Do not restore the old
   CrossInk Lyra Carousel.
