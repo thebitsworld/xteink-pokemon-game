@@ -246,6 +246,14 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      nguồn cho một dòng đích. Log giờ có `opf= src= dec=` (ms đọc OPF / lấy ảnh ra khỏi sách / giải mã): log X3 sau
      sẽ cho biết 2-6 s nằm ở đâu (đoán: thẻ nhớ khi chép ảnh ra `cover_src`, hoặc đọc OPF sách 700+ chương). Bản X3
      ở C:/Users/VuTQ/firmware-test/firmware-x3-18365c020.bin.
+     **Log thứ ba (bản 18365c020, 2026-12-14):** chậm nằm ở **đọc OPF** (`opf=` 164-5074 ms; sách truyện dịch
+     nhiều chương 1,5-5 s), lấy ảnh ra 10-17 ms (một lần 685), giải mã 0,35-1,7 s. Hướng sửa tiếp: đọc OPF dừng ngay
+     khi biết ảnh bìa (không đọc hết manifest hàng nghìn mục). Sau một bìa PNG khối lớn nhất còn tụt 98 -> 53 KB rồi
+     hồi lại. Cùng lần đó chủ báo khởi động chậm và màn "Thẻ SD / Lỗi: lỗi chung" lặp lại (thẻ không ghi được lúc
+     ngủ / khởi động lại: `queueStorageSaveAlert`, máy không ngủ được). Log dừng ở 13:08; chkdsk (chỉ đọc) thấy đúng
+     một lỗi: `epub_8705137358581367715/cover_src.png.tmp` 512 byte, cluster đầu sai = đang ghi thì mất thẻ/khởi động
+     lại. Trên PC thẻ ghi/đọc bình thường. Chưa rõ nguyên nhân (thẻ lỏng / rút khi máy chạy / thẻ yếu); chờ chủ kể
+     thứ tự, sửa thẻ bằng `chkdsk D: /f`. Đề xuất (chưa làm): khi sync lỗi thì gắn lại thẻ, không lặp cảnh báo mãi.
 
 151. **(máy)** [nhỏ] **Thử phím mới trên X3** (2026-12-14, chủ chọn): máy không cảm ứng (X3, X4, X4 Classic) bấm phím
      trước = lên/xuống (giữ = lật trang), phím cạnh = lật trang danh sách / bước ngang, **giữ phím cạnh = đổi tab**
