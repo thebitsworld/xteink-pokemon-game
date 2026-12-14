@@ -1513,6 +1513,26 @@ Epub::CoverFormat Epub::coverFormatOf(const std::string& coverImageHref) const {
   return real;
 }
 
+bool Epub::storedItemRange(const std::string& itemHref, uint32_t& offset, uint32_t& length) const {
+  if (itemHref.empty()) return false;
+  const std::string path = FsHelpers::normalisePath(itemHref);
+  if (decryptor && decryptor->isEncrypted(path)) return false;
+  return ZipFile(filepath, &zipDirectoryCache).storedEntryRange(path.c_str(), &offset, &length);
+}
+
+Epub::CoverFormat Epub::storedCoverFormat(const uint32_t offset) const {
+  FsFile book;
+  if (!Storage.openFileForRead("EBP", filepath, book)) return CoverFormat::None;
+  uint8_t head[4] = {};
+  const bool read = book.seek(offset) && book.read(head, sizeof(head)) == static_cast<int>(sizeof(head));
+  book.close();
+  if (!read) return CoverFormat::None;
+  if (head[0] == 0xFF && head[1] == 0xD8) return CoverFormat::Jpeg;
+  if (head[0] == 0x89 && head[1] == 'P' && head[2] == 'N' && head[3] == 'G') return CoverFormat::Png;
+  if (head[0] == 'G' && head[1] == 'I' && head[2] == 'F' && head[3] == '8') return CoverFormat::Gif;
+  return CoverFormat::None;
+}
+
 std::string Epub::getCachedCoverImagePath(const std::string& coverImageHref) const {
   if (FsHelpers::hasJpgExtension(coverImageHref)) {
     return getCachePath() + "/cover_src.jpg";
@@ -1584,8 +1604,22 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
   const auto& coverImageHref = coverHrefOverride ? *coverHrefOverride : bookMetadataCache->coreMetadata.coverItemHref;
   lastThumbTimings = ThumbTimings{};
   const uint32_t sourceStart = millis();
-  const CoverFormat format = coverImageHref.empty() ? CoverFormat::None : coverFormatOf(coverImageHref);
+  // xteink-pokemon: a cover stored uncompressed in the book (most big ones) is decoded where it lies, instead of
+  // being copied out to cover_src first (up to 6 s for a 1.5 MB picture on the X3's card). Compressed or encrypted
+  // covers still go through the copy.
+  uint32_t storedOffset = 0;
+  uint32_t storedLength = 0;
+  const bool inPlace = !coverImageHref.empty() && storedItemRange(coverImageHref, storedOffset, storedLength);
+  const CoverFormat format = coverImageHref.empty() ? CoverFormat::None
+                             : inPlace              ? storedCoverFormat(storedOffset)
+                                                    : coverFormatOf(coverImageHref);
   lastThumbTimings.sourceMs = millis() - sourceStart;
+  // Opens the cover's bytes: the book itself at the picture, or the copy in the cache.
+  const auto openCoverSource = [&](FsFile& source) {
+    if (inPlace) return Storage.openFileForRead("EBP", filepath, source) && source.seek(storedOffset);
+    std::string copyPath;
+    return ensureCachedCoverImage(coverImageHref, copyPath) && Storage.openFileForRead("EBP", copyPath, source);
+  };
   // The decode's time, whichever branch returns.
   struct DecodeClock {
     uint32_t start = millis();
@@ -1594,13 +1628,9 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
   if (coverImageHref.empty()) {
     LOG_DBG("EBP", "No known cover image for thumbnail");
   } else if (format == CoverFormat::Jpeg) {
-    std::string coverJpgPath;
-    if (!ensureCachedCoverImage(coverImageHref, coverJpgPath)) {
-      return false;
-    }
-
     FsFile coverJpg;
-    if (!Storage.openFileForRead("EBP", coverJpgPath, coverJpg)) {
+    if (!openCoverSource(coverJpg)) {
+      coverJpg.close();
       return false;
     }
 
@@ -1612,8 +1642,10 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
     int THUMB_TARGET_WIDTH = width;
     int THUMB_TARGET_HEIGHT = height;
     releaseReaderSdFontCachesBeforeCoverDecode(renderer, readerFontId, "thumbnail JPG decode");
+    if (inPlace) JpegToBmpConverter::setInputWindow(storedOffset, storedLength);
     const bool success = JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(coverJpg, thumbBmp, THUMB_TARGET_WIDTH,
                                                                              THUMB_TARGET_HEIGHT, adaptiveContain);
+    JpegToBmpConverter::setInputWindow(0, 0);
     // Explicitly close() files before leaving the converter path.
     coverJpg.close();
     thumbBmp.close();
@@ -1624,13 +1656,10 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
     }
     return success;
   } else if (format == CoverFormat::Png) {
-    std::string coverPngPath;
-    if (!ensureCachedCoverImage(coverImageHref, coverPngPath)) {
-      return false;
-    }
-
+    // The PNG decoder only reads forward from where the file stands, so the book positioned at the picture serves.
     FsFile coverPng;
-    if (!Storage.openFileForRead("EBP", coverPngPath, coverPng)) {
+    if (!openCoverSource(coverPng)) {
+      coverPng.close();
       return false;
     }
 

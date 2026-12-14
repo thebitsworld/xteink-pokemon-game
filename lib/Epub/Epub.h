@@ -267,6 +267,9 @@ class Epub {
   CoverFormat coverFormatOf(const std::string& coverImageHref) const;
   std::string getCachedCoverImagePath(const std::string& coverImageHref) const;
   bool ensureCachedCoverImage(const std::string& coverImageHref, std::string& outPath) const;
+  // xteink-pokemon: an item stored uncompressed (and not encrypted): its data offset and length in the book file.
+  bool storedItemRange(const std::string& itemHref, uint32_t& offset, uint32_t& length) const;
+  CoverFormat storedCoverFormat(uint32_t offset) const;
   bool generateThumbBmpInternal(int width, int height, bool adaptiveContain, const GfxRenderer* renderer,
                                 int readerFontId, const std::string* coverHrefOverride = nullptr) const;
 };

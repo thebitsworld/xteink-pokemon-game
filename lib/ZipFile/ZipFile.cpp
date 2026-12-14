@@ -1216,6 +1216,20 @@ bool ZipFile::readStoredFileToStream(const char* filename, Print& out) {
   return true;
 }
 
+bool ZipFile::storedEntryRange(const char* filename, uint32_t* offset, uint32_t* length) {
+  const ScopedOpenClose zip{*this};
+  if (!zip) return false;
+  FileStatSlim stat = {};
+  if (!loadFileStatSlim(filename, &stat)) return false;
+  if (stat.method != ZIP_METHOD_STORED || stat.compressedSize != stat.uncompressedSize || stat.uncompressedSize == 0)
+    return false;
+  const long dataOffset = getDataOffset(stat);
+  if (dataOffset < 0) return false;
+  *offset = static_cast<uint32_t>(dataOffset);
+  *length = stat.uncompressedSize;
+  return true;
+}
+
 bool ZipFile::readFileToStream(const char* filename, Print& out, const size_t chunkSize, const bool allowEarlyStop) {
   const uint32_t started = micros();
   const ScopedOpenClose zip{*this};

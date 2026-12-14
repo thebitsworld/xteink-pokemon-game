@@ -18,6 +18,10 @@ class JpegToBmpConverter {
   // wasCancelled() reports why). Pass nullptr to clear.
   static void setCancelCheck(bool (*check)(void* context), void* context);
   static bool wasCancelled();
+  // xteink-pokemon: decode a picture that sits inside a larger file (a cover stored uncompressed in an EPUB's ZIP)
+  // without copying it out: positions and the size count from `base`, for `length` bytes. (0, 0) = the whole file.
+  // Set it right before a decode and clear it after.
+  static void setInputWindow(uint32_t base, uint32_t length);
 
  private:
   static bool jpegFileToBmpStreamInternal(FsFile& jpegFile, Print& bmpOut, int targetWidth, int targetHeight,

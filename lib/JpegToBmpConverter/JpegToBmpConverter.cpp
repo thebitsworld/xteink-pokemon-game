@@ -178,10 +178,23 @@ constexpr uint32_t FP_ONE = 1UL << 16;
 // Safe in single-threaded embedded context; never accessed concurrently.
 static FsFile* s_jpegFile = nullptr;
 
+// xteink-pokemon: the picture's window in its file (setInputWindow); length 0 = the whole file.
+static uint32_t s_windowBase = 0;
+static uint32_t s_windowLength = 0;
+static bool seekInPicture(FsFile& file, const uint32_t pos) { return file.seek(s_windowBase + pos); }
+static uint32_t pictureLength(FsFile& file) {
+  return s_windowLength ? s_windowLength : static_cast<uint32_t>(file.size());
+}
+static uint32_t pictureBytesLeft(FsFile& file) {
+  const uint32_t pos = static_cast<uint32_t>(file.position()) - s_windowBase;
+  const uint32_t length = pictureLength(file);
+  return pos < length ? length - pos : 0;
+}
+
 void* bmpJpegOpen(const char* /*filename*/, int32_t* size) {
   if (!s_jpegFile || !*s_jpegFile) return nullptr;
-  s_jpegFile->seek(0);
-  *size = static_cast<int32_t>(s_jpegFile->size());
+  seekInPicture(*s_jpegFile, 0);
+  *size = static_cast<int32_t>(pictureLength(*s_jpegFile));
   return s_jpegFile;
 }
 
@@ -200,7 +213,7 @@ int32_t bmpJpegRead(JPEGFILE* pFile, uint8_t* pBuf, int32_t len) {
 
 int32_t bmpJpegSeek(JPEGFILE* pFile, int32_t pos) {
   auto* f = reinterpret_cast<FsFile*>(pFile->fHandle);
-  if (!f || !f->seek(pos)) return -1;
+  if (!f || !seekInPicture(*f, static_cast<uint32_t>(pos))) return -1;
   pFile->iPos = pos;
   return pos;
 }
@@ -577,30 +590,30 @@ int bmpDrawCallback(JPEGDRAW* pDraw) {
 
 // Scans JPEG markers for SOF2 (progressive DCT) — JPEGDEC only handles baseline/sequential.
 static bool isProgressiveJpeg(FsFile& file) {
-  file.seek(0);
+  seekInPicture(file, 0);
   uint8_t buf[2];
   if (file.read(buf, 2) != 2 || buf[0] != 0xFF || buf[1] != 0xD8) {
-    file.seek(0);
+    seekInPicture(file, 0);
     return false;
   }
-  while (file.available() >= 2) {
+  while (pictureBytesLeft(file) >= 2) {
     uint8_t b;
     if (file.read(&b, 1) != 1 || b != 0xFF) break;
     // skip fill bytes (JPEG allows 0xFF padding before a marker byte)
     do {
       if (file.read(&b, 1) != 1) {
-        file.seek(0);
+        seekInPicture(file, 0);
         return false;
       }
     } while (b == 0xFF);
     const uint8_t marker = b;
     if (marker == 0xC2) {
       LOG_DBG("JPG", "Detected progressive JPEG (SOF2)");
-      file.seek(0);
+      seekInPicture(file, 0);
       return true;
     }
     if (marker == 0xC0 || marker == 0xC1 || marker == 0xC3) {
-      file.seek(0);
+      seekInPicture(file, 0);
       return false;
     }
     if (marker == 0xD9) break;
@@ -608,7 +621,7 @@ static bool isProgressiveJpeg(FsFile& file) {
     const int segLen = (static_cast<int>(buf[0]) << 8) | buf[1];
     if (segLen < 2 || !file.seek(file.position() + segLen - 2)) break;
   }
-  file.seek(0);
+  seekInPicture(file, 0);
   return false;
 }
 
@@ -775,10 +788,10 @@ bool beginProgressiveFull(freeink::ProgressiveJpeg& decoder, FsFile& file, int s
             static_cast<unsigned>(psram.largest));
     return false;
   }
-  if (!file.seek(0)) return false;
+  if (!seekInPicture(file, 0)) return false;
   const auto status = decoder.begin(&progressiveRead, &file);
   if (status != freeink::ProgressiveJpeg::Status::Ok || decoder.width() != srcWidth ||
-      decoder.height() != srcHeight || !file.seek(0)) {
+      decoder.height() != srcHeight || !seekInPicture(file, 0)) {
     LOG_DBG("JPG", "Progressive full decode unavailable (status=%d)", static_cast<int>(status));
     return false;
   }
@@ -804,6 +817,11 @@ void JpegToBmpConverter::setCancelCheck(bool (*check)(void* context), void* cont
 }
 
 bool JpegToBmpConverter::wasCancelled() { return s_cancelled; }
+
+void JpegToBmpConverter::setInputWindow(const uint32_t base, const uint32_t length) {
+  s_windowBase = length ? base : 0;
+  s_windowLength = length;
+}
 
 bool JpegToBmpConverter::jpegFileToBmpStreamInternal(FsFile& jpegFile, Print& bmpOut, int targetWidth, int targetHeight,
                                                      bool oneBit, bool crop, bool adaptiveContain,

@@ -164,6 +164,9 @@ class ZipFile {
   // These functions will open and close the zip as needed
   uint8_t* readFileToMemory(const char* filename, size_t* size = nullptr, bool trailingNullByte = false);
   bool readStoredFileToStream(const char* filename, Print& out);
+  // xteink-pokemon: where an entry stored without compression lies in the ZIP file (data offset and length), so a
+  // decoder can read it in place. False for a compressed or missing entry.
+  bool storedEntryRange(const char* filename, uint32_t* offset, uint32_t* length);
   bool readFileToStream(const char* filename, Print& out, size_t chunkSize, bool allowEarlyStop = false);
   std::unique_ptr<ZipFileStreamReader> openFileStream(const char* filename, size_t chunkSize);
 
