@@ -177,7 +177,7 @@ void ApplicationsActivity::renderInk() {
     touch.add(Rect{gx, titleTop, b, rowH}, INK_ID_APP_SETTINGS, TouchRegistry::Item);
   } else {
     ink::tabStrip(renderer, t, t.statusH, tabs());
-    const char* hints[4] = {tr(STR_BACK), tr(STR_OPEN), "<", ">"};
+    const char* hints[4] = {tr(STR_BACK), tr(STR_OPEN), inkFrontHintPrev(), inkFrontHintNext()};
     ink::keyHints(renderer, t, hints);
   }
 
@@ -340,19 +340,20 @@ bool ApplicationsActivity::loopInk() {
     return true;
   }
 
-  // Buttons. Left/Right change tab (the strip at the top), Up/Down walk the tiles one at a time (turning the page
-  // at either end), holding Confirm opens the guide.
-  if (const int step = inkTabStep(mappedInput, inkTabKeyHeld)) {
-    if (step != INK_TAB_SWALLOWED) leave(step < 0 ? 2 : 4);
+  // Buttons (inkKeys()): a tab change, a page of tiles (a held key, or a side key on button readers), a move of one
+  // tile (turning the page at either end); holding Confirm opens the guide.
+  const InkKeys keys = inkKeys(mappedInput, inkTabKeyHeld, inkSidePager);
+  if (keys.tab) {
+    leave(keys.tab < 0 ? 2 : 4);
     return true;
   }
-  // A held side key turns a page of tiles; a short press moves one tile.
-  if (const int step = inkSidePageStep(mappedInput, inkSidePager)) {
-    if (step != INK_TAB_SWALLOWED) turn(step, true);
+  if (keys.swallowed) return true;
+  if (const int step = keys.page ? keys.page : keys.side) {
+    turn(step, true);
     return true;
   }
-  if (mappedInput.wasReleased(Button::Up) || mappedInput.wasReleased(Button::Down)) {
-    const int next = inkFocus + (mappedInput.wasReleased(Button::Up) ? -1 : 1);
+  if (keys.move) {
+    const int next = inkFocus + keys.move;
     if (next < 0) {
       turn(-1, true);
     } else if (next >= items) {

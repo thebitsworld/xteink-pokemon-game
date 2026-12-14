@@ -297,7 +297,9 @@ void InkLibraryActivity::generateNextThumb() {
       int hx = 0, hy = 0;
       if (mappedInput.isScreenTouchHeld(hx, hy) || mappedInput.isPressed(MappedInputManager::Button::Confirm) ||
           mappedInput.isPressed(MappedInputManager::Button::Left) ||
-          mappedInput.isPressed(MappedInputManager::Button::Right)) {
+          mappedInput.isPressed(MappedInputManager::Button::Right) ||
+          mappedInput.isPressed(MappedInputManager::Button::Up) ||
+          mappedInput.isPressed(MappedInputManager::Button::Down)) {
         return;
       }
     }
@@ -701,16 +703,19 @@ void InkLibraryActivity::loop() {
 
   // Buttons act on release: a cover decode polls the keys and may have taken the press edge.
   using Button = MappedInputManager::Button;
-  // Left/Right change tab (the strip at the top); Up/Down walk the chips, then the covers, one at a time.
-  if (const int step = inkTabStep(mappedInput, longPressHandled)) {
-    if (step != INK_TAB_SWALLOWED) openTab(step < 0 ? TAB_TODAY : TAB_POKEMON);
+  // inkKeys(): a tab change, a move through the chips then the books one at a time, a page.
+  const InkKeys keys = inkKeys(mappedInput, longPressHandled, sidePager);
+  if (keys.tab) {
+    openTab(keys.tab < 0 ? TAB_TODAY : TAB_POKEMON);
     return;
   }
+  if (keys.swallowed) return;
   if (chipFocus >= 0) {
-    // Chip row: Up/Down pick (Down past the last one goes to the covers, Up from the first wraps to the last book),
+    // Chip row: a move picks (past the last one goes to the covers, before the first wraps to the last book),
     // Confirm applies.
     const int chips = inkTheme(renderer).touch ? 4 : 5;
-    if (mappedInput.wasReleased(Button::Up) || mappedInput.wasReleased(Button::PageBack)) {
+    const int chipStep = keys.move ? keys.move : (keys.side ? keys.side : keys.page);
+    if (chipStep < 0) {
       if (chipFocus > 0) {
         --chipFocus;
       } else if (count() > 0) {
@@ -721,7 +726,7 @@ void InkLibraryActivity::loop() {
         chipFocus = chips - 1;
       }
       requestUpdate();
-    } else if (mappedInput.wasReleased(Button::Down) || mappedInput.wasReleased(Button::PageForward)) {
+    } else if (chipStep > 0) {
       if (chipFocus + 1 < chips) {
         ++chipFocus;
       } else {
@@ -756,9 +761,9 @@ void InkLibraryActivity::loop() {
     }
     return;
   }
-  // A held side key turns a page (the grid can hold many pages); a short press moves one book.
-  if (const int step = inkSidePageStep(mappedInput, sidePager)) {
-    if (step != INK_TAB_SWALLOWED && count() > 0) {
+  // A page (a held key, or a side key on button readers) turns the grid or list; a move goes one book.
+  if (const int step = keys.page ? keys.page : keys.side) {
+    if (count() > 0) {
       // Pages wrap: past the last page comes the first, before the first the last.
       const int pages = (count() + perPage - 1) / perPage;
       const int nextPage = (pageStart / perPage + step + pages) % pages;
@@ -768,12 +773,8 @@ void InkLibraryActivity::loop() {
     }
     return;
   }
-  if (mappedInput.wasReleased(Button::Up) || mappedInput.wasReleased(Button::PageBack)) {
-    moveFocus(-1);
-    return;
-  }
-  if (mappedInput.wasReleased(Button::Down) || mappedInput.wasReleased(Button::PageForward)) {
-    moveFocus(1);
+  if (keys.move) {
+    moveFocus(keys.move);
     return;
   }
   if (mappedInput.wasReleased(Button::Back)) {
@@ -951,7 +952,7 @@ void InkLibraryActivity::render(RenderLock&&) {
     touch.add(Rect{vx - t.gap / 2, titleTop, b + t.gap, l.chipY - titleTop}, ID_VIEW, TouchRegistry::Item);
   } else {
     ink::tabStrip(renderer, t, t.statusH, tabs());
-    const char* hints[4] = {tr(STR_BACK), tr(STR_OPEN), "<", ">"};
+    const char* hints[4] = {tr(STR_BACK), tr(STR_OPEN), inkFrontHintPrev(), inkFrontHintNext()};
     ink::keyHints(renderer, t, hints);
   }
 

@@ -13,6 +13,7 @@
 #include "CrossPointSettings.h"
 #include "FilenameFontSystem.h"
 #include "activities/Activity.h"
+#include "components/InkTheme.h"
 #include "components/MenuNavigationNote.h"
 #include "components/OptionPopup.h"
 #include "util/ButtonNavigator.h"
@@ -390,6 +391,7 @@ class SettingsActivity final : public Activity {
   bool isFileBrowserView() const { return view == View::FileBrowser; }
   // New UI: a category page first, then the category's rows drawn with InkUi.
   bool inkCategoryPage = true;
+  InkSidePager inkSidePager;       // inkKeys(): a held key's page steps
   bool inkTabHoldHandled = false;  // a Left/Right hold already changed tab (or was held when Settings opened)
   static constexpr int INK_BACK_ID = 900;
   static constexpr int INK_CATEGORY_ID = 800;

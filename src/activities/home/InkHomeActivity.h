@@ -14,6 +14,7 @@
 #include "vanquyen/VanQuyenService.h"
 #endif
 #include "activities/Activity.h"
+#include "components/InkTheme.h"
 
 // The new UI's root screen: the "Today" tab, with the tab strip (buttons) or tab bar (touch) leading to the other four
 // tabs. Layout (2026-12-01, owner's choice): the book in progress, the reading (minutes today, the streak, the last
@@ -77,6 +78,7 @@ class InkHomeActivity final : public Activity {
   int focus_ = 0;             // index into targets_
   HalDisplay::RefreshMode firstRefresh_;
   bool longPressHandled_ = false;
+  InkSidePager sidePager_;  // inkKeys(): a held key's page steps
   bool backSeen_ = false;
   bool thumbsPending_ = true;
   int pendingTab_ = -1;
