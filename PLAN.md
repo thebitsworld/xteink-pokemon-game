@@ -269,6 +269,13 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      failed. **Đã làm (0e041e04f):** đọc OPF chế độ chỉ-tìm-bìa (không tệp tạm, không so id, dừng khi thấy bìa);
      simulator: đọc OPF nhanh 5-7 lần, cuốn 4.377 mục tạo được bìa. Bản X3 đã chép vào thẻ của chủ. Còn có thể làm:
      không chép ảnh bìa lớn ra `cover_src` mà giải mã thẳng từ sách (ảnh không nén).
+     **Lỗi thẻ (chủ chọn làm cả 3, 17b9efbdc):** trước khi ngủ / khởi động lại thử lưu 3 lần rồi gắn lại thẻ
+     (`SDCardManager::remount`); thẻ mất hay vẫn không ghi được thì máy **vẫn ngủ** (hết vòng cảnh báo); khởi động lại
+     mà thẻ gắn được nhưng không ghi được thì hủy, cảnh báo "giữ nút nguồn để tắt rồi bật lại". Khởi động không thẻ:
+     chỉ màn lỗi + "lắp thẻ, máy tự khởi động lại; giữ nguồn để tắt" (tìm thẻ mỗi 3 s / khi bấm phím), không vào
+     Hôm nay. Cài đặt dựng lại danh sách dưới khóa vẽ. Thử trên simulator X3 (mất thẻ, không ghi được, không thẻ:
+     Back đứng yên, giữ Power tắt); chưa thử "lắp thẻ thì tự khởi động lại" và chưa thử trên máy thật. Màn không thẻ
+     hiện tiếng Anh (ngôn ngữ nằm trong cài đặt trên thẻ).
 
 151. **(máy)** [nhỏ] **Thử phím mới trên X3** (2026-12-14, chủ chọn): máy không cảm ứng (X3, X4, X4 Classic) bấm phím
      trước = lên/xuống (giữ = lật trang), phím cạnh = lật trang danh sách / bước ngang, **giữ phím cạnh = đổi tab**

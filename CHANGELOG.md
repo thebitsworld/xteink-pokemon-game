@@ -30,6 +30,9 @@
 - **Covers whose file name lies about the picture now show.** Many EPUBs name a PNG cover "cover.jpg" (or a JPEG
   "cover.png"); the reader now looks at the picture itself. A cover that really cannot be read is remembered, so
   Today and the Carousel no longer spend seconds retrying it on every visit.
+- **Covers of long books are found faster.** To find the cover, the reader no longer reads the book's whole contents
+  list the way it does when opening it; it stops at the cover. On the X3 this step took up to 8 seconds per cover for
+  novels with thousands of chapters, and one book with 4,377 chapters got no cover at all.
 - **Settings > Display** lists **Home style** (Default / Carousel) and **Library view**.
 
 ### Fixed
@@ -37,6 +40,13 @@
 - **Library: the page could stay empty while a filter chip had the focus** (button readers): after changing filter
   or coming back from **More**, the books, covers and the Unread / Finished count waited for the focus to leave the
   chips ("Checking books 0 / N" stayed on screen).
+- **A card that stops answering no longer keeps the reader awake.** Each try to sleep showed "SD card / general
+  failure, check serial output" and went back to Home, so the reader never slept until it was turned off. The reader
+  now tries to save three times and mounts the card again; if that fails it sleeps anyway (what was not saved is lost
+  either way), and the next start waits for a card.
+- **Starting with no card** shows only the card error, with "insert a card and the reader starts again by itself,
+  hold Power to turn it off". It no longer goes on to Today or a sleep screen, which on the X3 woke up again by itself.
+- **Settings could crash** while its list was rebuilt (seen on an X3 after its card was lost).
 
 ## [2.9.1] - 2026-12-13
 
