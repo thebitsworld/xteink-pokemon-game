@@ -28,12 +28,15 @@
 namespace {
 ink::Theme theme;
 bool built = false;
+uint8_t builtStyle = 0;  // SETTINGS.uiStyle the theme was built with
 }  // namespace
 
 const ink::Theme& inkUiTheme() { return theme; }
 
 const ink::Theme& inkTheme(const GfxRenderer& renderer) {
-  if (built) return theme;
+  // A new Interface style takes effect on the next screen drawn.
+  const uint8_t style = SETTINGS.uiStyle < ink::STYLE_COUNT ? SETTINGS.uiStyle : 0;
+  if (built && style == builtStyle) return theme;
   ink::FontIds fonts;
   fonts.size10 = NOTOSANS_10_FONT_ID;
   fonts.size12 = NOTOSANS_12_FONT_ID;
@@ -55,8 +58,9 @@ const ink::Theme& inkTheme(const GfxRenderer& renderer) {
   } else if (gpio.deviceIsX3()) {
     device = ink::Device::X3;
   }
-  theme = ink::themeFor(device, CROSSINK_APP_CAP_TOUCH != 0, fonts);
+  theme = ink::themeFor(device, CROSSINK_APP_CAP_TOUCH != 0, fonts, static_cast<ink::Style>(style));
   built = true;
+  builtStyle = style;
   // Screens drawn through the theme layer (GUI.*) take the same sizes.
   UITheme::getInstance().useInkMetrics(InkdexTheme::metricsFor(theme, renderer));
   return theme;

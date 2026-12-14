@@ -977,18 +977,31 @@ void InkLibraryActivity::render(RenderLock&&) {
   } else {
     snprintf(finishedLabel, sizeof(finishedLabel), "%s", tr(STR_INK_DONE));
   }
+  // The chips' own sizes: the theme's, or the caption's text and less padding when even the bare filters would not
+  // fit (the Roomy Interface style on the X3).
+  ink::Theme ct = t;
   {
     // Counts go before a chip does: on narrow screens (X3 in Vietnamese) the four filters fit without them.
-    const int room = renderer.getScreenWidth() - 2 * t.margin -
-                     (t.touch ? 0 : ink::chipWidth(renderer, t, tr(STR_MORE)) + t.gap / 2);
     const char* labels[] = {allLabel, readingLabel, unreadLabel, finishedLabel};
-    int need = 0;
-    for (const char* label : labels) need += ink::chipWidth(renderer, t, label) + t.gap / 2;
-    if (need > room) {
+    const auto needFor = [&](const ink::Theme& theme) {
+      int need = 0;
+      for (const char* label : labels) need += ink::chipWidth(renderer, theme, label) + theme.gap / 2;
+      return need;
+    };
+    const auto roomFor = [&](const ink::Theme& theme) {
+      return renderer.getScreenWidth() - 2 * theme.margin -
+             (theme.touch ? 0 : ink::chipWidth(renderer, theme, tr(STR_MORE)) + theme.gap / 2);
+    };
+    if (needFor(ct) > roomFor(ct)) {
       snprintf(allLabel, sizeof(allLabel), "%s", tr(STR_INK_ALL));
       snprintf(readingLabel, sizeof(readingLabel), "%s", tr(STR_INK_READING));
       snprintf(unreadLabel, sizeof(unreadLabel), "%s", tr(STR_INK_UNREAD));
       snprintf(finishedLabel, sizeof(finishedLabel), "%s", tr(STR_INK_DONE));
+    }
+    if (needFor(ct) > roomFor(ct)) {
+      ct.secondary = t.caption;
+      ct.pad = std::min(t.pad, ink::mm(t, 1.2f));
+      ct.gap = std::min(t.gap, ink::mm(t, 1.4f));
     }
   }
   const ChipSpec chips[] = {
@@ -1002,20 +1015,20 @@ void InkLibraryActivity::render(RenderLock&&) {
   int cx = t.margin;
   const int right = renderer.getScreenWidth() - t.margin;
   // Button devices: More always fits at the end; the filter chips share what is left.
-  const int moreW = t.touch ? 0 : ink::chipWidth(renderer, t, chips[4].label) + t.gap / 2;
+  const int moreW = t.touch ? 0 : ink::chipWidth(renderer, ct, chips[4].label) + ct.gap / 2;
   for (int i = 0; i < chipCount; ++i) {
-    const int cw = ink::chipWidth(renderer, t, chips[i].label);
+    const int cw = ink::chipWidth(renderer, ct, chips[i].label);
     const bool more = i == 4;
     if (more) cx = std::max(cx, right - cw);
     if (!more && cx + cw > right - moreW) continue;  // no room left on narrow screens
-    ink::chip(renderer, t, cx, l.chipY, chips[i].label, chips[i].selected);
+    ink::chip(renderer, ct, cx, l.chipY, chips[i].label, chips[i].selected);
     if (!t.touch && chipFocus == i) {
       const int o = t.focusGap + t.focus;
       renderer.drawRoundedRect(cx - o, l.chipY - o, cw + 2 * o, ink::chipHeight(t) + 2 * o, t.focus, t.radius + o,
                                true);
     }
     touch.add(Rect{cx, l.chipY, cw, ink::chipHeight(t)}, chips[i].id, TouchRegistry::Item);
-    cx += cw + t.gap / 2;
+    cx += cw + ct.gap / 2;
   }
 
   std::vector<Cell> cells;

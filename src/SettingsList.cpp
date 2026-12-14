@@ -68,6 +68,10 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
   add(SettingInfo::Enum(StrId::STR_HOME_STYLE, &CrossPointSettings::homeStyle,
                         {StrId::STR_DEFAULT_VALUE, StrId::STR_HOME_STYLE_CAROUSEL}, "homeStyle",
                         StrId::STR_CAT_DISPLAY));
+  add(SettingInfo::Enum(StrId::STR_UI_STYLE, &CrossPointSettings::uiStyle,
+                        {StrId::STR_DEFAULT_VALUE, StrId::STR_UI_STYLE_COMPACT, StrId::STR_UI_STYLE_ROOMY,
+                         StrId::STR_UI_STYLE_SQUARE},
+                        "uiStyle", StrId::STR_CAT_DISPLAY));
   add(SettingInfo::Toggle(StrId::STR_SUNLIGHT_FADING_FIX, &CrossPointSettings::fadingFix, "fadingFix",
                           StrId::STR_CAT_DISPLAY));
   add(SettingInfo::Toggle(StrId::STR_RESTORE_LIGHT_ON_WAKE, &CrossPointSettings::frontlightRestoreOnWake,

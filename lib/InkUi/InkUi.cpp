@@ -45,7 +45,7 @@ void roundFill(const GfxRenderer& r, int x, int y, int w, int h, int radius, boo
 
 int mm(const Theme& t, float millimetres) { return static_cast<int>(std::lround(millimetres * t.ppi / 25.4f)); }
 
-Theme themeFor(Device device, bool touch, const FontIds& f) {
+Theme themeFor(Device device, bool touch, const FontIds& f, const Style style) {
   Theme t;
   t.touch = touch;
   switch (device) {
@@ -91,6 +91,42 @@ Theme themeFor(Device device, bool touch, const FontIds& f) {
     t.body = regular(f.size12);
     t.cardTitle = bold(f.size14);
     t.title = bold(f.size16);
+  }
+
+  switch (style) {
+    case Style::Standard:
+      break;
+    case Style::Compact:
+      t.margin = mm(t, 2.0f);
+      t.gap = mm(t, 1.1f);
+      t.pad = mm(t, 1.0f);
+      t.rowH = mm(t, touch ? 6.6f : 5.6f);
+      t.bigRowH = mm(t, touch ? 8.6f : 7.6f);
+      t.controlH = mm(t, touch ? 4.8f : 4.0f);
+      break;
+    case Style::Roomy:
+      t.gap = mm(t, 2.0f);
+      t.pad = mm(t, 1.8f);
+      t.rowH = mm(t, touch ? 9.6f : 8.6f);
+      t.bigRowH = mm(t, touch ? 12.4f : 11.4f);
+      t.controlH = mm(t, touch ? 6.0f : 5.2f);
+      // Text one size up; the caption (status line, tab labels, key hints) stays, the tabs have no room for more.
+      if (device == Device::Plus) {
+        t.secondary = regular(firstOf(f.size16, f.size14));
+        t.body = regular(firstOf(f.size18, f.size16));
+        t.cardTitle = bold(firstOf(f.size22, firstOf(f.size18, f.size16)));
+      } else {
+        t.secondary = regular(firstOf(f.size12, f.size10));
+        t.body = regular(firstOf(f.size14, f.size12));
+        t.cardTitle = bold(firstOf(f.size16, f.size14));
+      }
+      break;
+    case Style::Square:
+      t.radius = 0;
+      t.border += 1;
+      t.focus += 1;
+      t.focusGap = t.focus;
+      break;
   }
   return t;
 }
