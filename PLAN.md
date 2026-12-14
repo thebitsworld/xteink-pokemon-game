@@ -231,6 +231,12 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      X3, dùng vài ngày (Hôm nay, Thư viện lưới, mở vài sách), gửi `/.crosspoint/cover-ram-log.txt` (CSV: ms, phiên
      bản, máy, màn, sự kiện, heap trống, khối lớn nhất, khối PSRAM, ms giải mã, sách). Từ đó chỉnh: ngưỡng 64 KB
      (`cover_cache::MIN_BLOCK_FOR_DECODE`), có nên tạo bìa ở chỗ khác (sau khởi động - cách C), hay giải mã nhỏ hơn.
+     **Log đầu tiên (2026-12-14, 120 dòng):** RAM không phải lỗi chính - X3 thường còn khối 90-114 KB, nhưng gần như
+     mọi bìa "failed": sách của chủ đặt ảnh PNG tên `cover.jpg` (một cuốn JPEG tên `cover.png`), bộ giải mã chọn theo
+     đuôi. Đã sửa (421c386f3): chọn theo byte đầu, bìa hỏng khi còn dư RAM ghi `.nocover` để không màn nào thử lại
+     (Hôm nay / Carousel mất 2-3 s mỗi lần vào). Bản X3 421c386f3 đã chép vào thẻ của chủ. Còn xem ở log sau: sau
+     một lần giải mã hỏng ở Hôm nay khối lớn nhất tụt 114 -> 51 KB và ở đó (phân mảnh hay rò bộ nhớ ở đường lỗi?);
+     vài lần vào Hôm nay chỉ còn 86 KB trống.
 
 ## K. Chờ chủ dự án quyết
 
@@ -465,6 +471,8 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
   đi); bìa cỡ cũ đúng ô vẫn được dùng. **A** EPUB/XTC tạo bìa lúc mở sách (sau màn "Đang mở", trước khi dàn trang).
   Log `/.crosspoint/cover-ram-log.txt` mỗi lần vào Hôm nay / Thư viện / mở sách và mỗi lần tạo hoặc bỏ qua bìa
   (150). Thử trên simulator X3 và X4 Pro. **(máy)** Chưa thử trên máy thật.
+  Cùng ngày, sau log X3 đầu tiên: Cài đặt > Hiển thị có "Kiểu màn Hôm nay" và "Kiểu Thư viện" (trước đó không trang
+  nào hiện, 4c406fdf6); bìa giải mã theo nội dung thay vì đuôi tên, bìa hỏng ghi `.nocover` cho mọi màn (421c386f3).
 
 - **2026-12-13 (main, chưa phát hành)**: chủ duyệt bản vẽ (https://claude.ai/artifact/LA2Qdb7LcspvBbGc6zVgwF) và
   chọn: Thư viện **dạng danh sách** (tên sách cắt bằng "...", bên phải %/Mới/Đã xong), mặc định danh sách trên máy

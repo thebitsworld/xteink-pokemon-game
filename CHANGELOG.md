@@ -22,6 +22,10 @@
   get their covers even on an X3 that never has the room on those screens. Covers made by an older firmware are still
   used. Each cover made or skipped, with the free memory at the time, is written to
   `/.crosspoint/cover-ram-log.txt` (for tuning; kept under 32 KB).
+- **Covers whose file name lies about the picture now show.** Many EPUBs name a PNG cover "cover.jpg" (or a JPEG
+  "cover.png"); the reader now looks at the picture itself. A cover that really cannot be read is remembered, so
+  Today and the Carousel no longer spend seconds retrying it on every visit.
+- **Settings > Display** lists **Home style** (Default / Carousel) and **Library view**.
 
 ### Fixed
 
