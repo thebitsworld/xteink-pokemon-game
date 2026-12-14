@@ -1287,6 +1287,10 @@ void ActivityManager::goToFullScreenMessage(StrId title, StrId message) {
   replaceActivity(std::make_unique<FullScreenMessageActivity>(renderer, mappedInput, title, message));
 }
 
+void ActivityManager::goToFullScreenMessage(StrId title, StrId message, StrId hint) {
+  replaceActivity(std::make_unique<FullScreenMessageActivity>(renderer, mappedInput, title, message, hint));
+}
+
 void ActivityManager::goHome(HomeMenuItem initialMenuItem, HalDisplay::RefreshMode initialRefreshMode) {
   std::string initialBookPath;
   if (returningHomeThroughSettings) {

@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <cstring>
 #include <iterator>
+#include <optional>
 
 #include "AboutActivity.h"
 #include "AppCapabilities.h"
@@ -476,6 +477,10 @@ void SettingsActivity::buildSettingsList(std::vector<SettingInfo>* const target)
 }
 
 void SettingsActivity::setCurrentSettingsForCategory() {
+  // xteink-pokemon: rebuilding empties every list first; the render task must not draw the old count over an
+  // emptied list (an X3 crash in renderInk, MTVAL 0x124, after the card was lost).
+  std::optional<RenderLock> lock;
+  if (!RenderLock::heldByCurrentTask()) lock.emplace();
   std::vector<SettingInfo>* target = &systemSettings;
   if (isFileBrowserView()) {
     target = &fileBrowserSettings;

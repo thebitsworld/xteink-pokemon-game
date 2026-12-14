@@ -352,6 +352,19 @@ FsBlockDeviceInterface* SDCardManager::detachFilesystemForRawAccess() { return n
 #endif  // USE_BLOCK_DEVICE_INTERFACE || HAS_SDIO_CLASS
 #endif  // FREEINK_SD_SDMMC
 
+// xteink-pokemon: see the header.
+bool SDCardManager::remount() {
+  if (initialized) {
+#if FREEINK_SD_SDMMC
+    _vol.end();
+#endif
+    initialized = false;
+    cachedTotalBytes = 0;
+    cachedUsedBytesValid = false;
+  }
+  return begin();
+}
+
 bool SDCardManager::syncFilesystem() {
   if (!initialized) return false;
   // FsFile stores the root handle inline. Its sync() reaches the mounted

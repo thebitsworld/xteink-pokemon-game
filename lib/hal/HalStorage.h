@@ -40,6 +40,9 @@ class HalStorage {
   // False preserves the mount so the caller can report failure and retry.
   bool shutdown();
   bool syncFilesystem();
+  // xteink-pokemon: mount the card again after flushes kept failing. Drops the volume's cache; false = no card
+  // answers (ready() is then false).
+  bool remount();
   uint64_t totalBytes() const;
   uint64_t usedBytes();
   std::vector<String> listFiles(const char* path = "/", int maxFiles = 200);

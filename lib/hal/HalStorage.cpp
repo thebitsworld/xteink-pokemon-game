@@ -267,6 +267,11 @@ bool HalStorage::syncFilesystem() {
   return SDCard.syncFilesystem();
 }
 
+bool HalStorage::remount() {
+  StorageLock lock;
+  return SDCard.remount();
+}
+
 uint64_t HalStorage::totalBytes() const { return SDCard.sdTotalBytes(); }
 
 uint64_t HalStorage::usedBytes() { HAL_STORAGE_WRAPPED_CALL(sdUsedBytes); }

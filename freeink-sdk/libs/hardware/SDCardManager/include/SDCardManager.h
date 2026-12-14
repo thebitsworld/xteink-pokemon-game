@@ -124,6 +124,9 @@ class SDCardManager {
   // Call after checked file saves have drained all writers. Flushes volume
   // metadata without dropping the mount; failure leaves the card available.
   bool syncFilesystem();
+  // xteink-pokemon: start the card again after it stopped answering (flushes kept failing). Drops the mounted
+  // volume and its cache; call only once file users have stopped. False = no card answers.
+  bool remount();
 #if FREEINK_SD_SDMMC
   // Stop the card for deep sleep: unmount the volume, stop the SDMMC host, and
   // float the bus pads so their pull-ups stop back-feeding the card's VDD net

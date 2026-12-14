@@ -204,6 +204,7 @@ class ActivityManager {
   bool goToSleep(bool fromTimeout = false);
   void goToBoot();
   void goToFullScreenMessage(StrId title, StrId message);
+  void goToFullScreenMessage(StrId title, StrId message, StrId hint);
   void goToCrashReport();
   void goHome(HomeMenuItem initialMenuItem = HomeMenuItem::NONE,
               HalDisplay::RefreshMode initialRefreshMode = HalDisplay::FAST_REFRESH);

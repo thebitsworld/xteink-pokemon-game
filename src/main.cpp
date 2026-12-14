@@ -475,25 +475,50 @@ static bool deskSleepAfterBoot = false;
 
 static void clearSilentRestartReaderPageBuild();
 static std::atomic<bool> storageTransitionAborted{false};
+// xteink-pokemon: no card at boot. setup() stops before settings, fonts and the rest are loaded, so the loop must
+// not go on to Today or the sleep screen (on the X3 that looped: sleep, wake, the error again). It only waits for a
+// card - then restarts - or a held Power, which turns the reader off.
+static bool sdStartFailed = false;
 
 static void queueStorageSaveAlert() {
   LOG_ERR("MAIN", "SD save failed; automatic storage transition cancelled");
   snprintf(APP_STATE.pendingAlertTitle, sizeof(APP_STATE.pendingAlertTitle), "%s", tr(STR_SD_CARD));
-  snprintf(APP_STATE.pendingAlertBody, sizeof(APP_STATE.pendingAlertBody), "%s\n%s", tr(STR_ERROR_GENERAL_FAILURE),
-           tr(STR_CHECK_SERIAL_OUTPUT));
+  snprintf(APP_STATE.pendingAlertBody, sizeof(APP_STATE.pendingAlertBody), "%s", tr(STR_SD_CARD_LOST));
   APP_STATE.pendingAlertGoHomeOnBack.store(false, std::memory_order_relaxed);
   APP_STATE.hasPendingAlert.store(true, std::memory_order_release);
   storageTransitionAborted.store(true, std::memory_order_relaxed);
 }
 
+// xteink-pokemon: flushes the card before a sleep or restart. A flush that keeps failing gets the card mounted again
+// (its unsaved cache is lost either way); a card that no longer answers holds nothing more to save, so the
+// transition goes on - the next boot waits for a card (noCardLoop). Only a card that mounts again but still takes no
+// write stops the transition. Before, any failed flush cancelled every sleep, and the X3 showed the same alert each
+// time it tried to sleep, never sleeping, until it was turned off.
 static bool syncStorageBeforeTransition() {
 #ifdef SIMULATOR
-  // The simulator uses its own POSIX HAL, without the SDK volume API. Keep a
-  // fault-injection seam to exercise transition cancellation on the real UI.
+  // The simulator uses its own POSIX HAL, without the SDK volume API. Fault-injection seams for the real UI:
+  // CROSSINK_FAIL_STORAGE_SYNC=1 fails every flush (a mounted card that takes no write), and with
+  // CROSSINK_SIM_CARD_LOST=1 as well the remount finds no card.
   const char* failure = std::getenv("CROSSINK_FAIL_STORAGE_SYNC");
-  return !failure || strcmp(failure, "1") != 0;
+  if (!failure || strcmp(failure, "1") != 0) return true;
+  const char* lost = std::getenv("CROSSINK_SIM_CARD_LOST");
+  if (lost && strcmp(lost, "1") == 0) {
+    LOG_ERR("MAIN", "SD flush failed and the card is gone; going on");
+    return true;
+  }
+  return false;
 #else
-  return !Storage.ready() || Storage.syncFilesystem();
+  if (!Storage.ready()) return true;
+  for (int attempt = 0; attempt < 3; ++attempt) {
+    if (Storage.syncFilesystem()) return true;
+    delay(100);
+  }
+  LOG_ERR("MAIN", "SD flush failed three times; mounting the card again");
+  if (!Storage.remount()) {
+    LOG_ERR("MAIN", "SD card does not answer; nothing more to save, going on");
+    return true;
+  }
+  return Storage.syncFilesystem();
 #endif
 }
 
@@ -1432,11 +1457,13 @@ void enterDeepSleep(bool fromTimeout) {
     usbWakeRequested = holdSleepWhileUsbPowered(monochromeSleepFrame);
   }
   const bool storageStopped = storageSynced && Storage.shutdown();
-#elif defined(SIMULATOR)
-  const bool storageStopped = syncStorageBeforeTransition();
-  if (storageStopped) Storage.shutdown();
 #else
-  const bool storageStopped = Storage.shutdown();
+  // xteink-pokemon: flush (mounting the card again once if needed), then sleep even when that failed. What did not
+  // reach the card is lost either way; cancelling only brought the same alert back at every sleep attempt (the X3
+  // never slept and kept its battery draining until turned off).
+  if (!syncStorageBeforeTransition()) LOG_ERR("MAIN", "SD card could not be saved; sleeping anyway");
+  Storage.shutdown();
+  const bool storageStopped = true;
 #endif
   if (!storageStopped) {
     deepSleepInProgress = false;
@@ -1799,7 +1826,13 @@ void setup() {
 
   // SD Card Initialization
   // We need 6 open files concurrently when parsing a new chapter
-  if (!Storage.begin()) {
+#ifdef SIMULATOR
+  const char* failBegin = std::getenv("CROSSINK_FAIL_STORAGE_BEGIN");
+  const bool storageStarted = (!failBegin || strcmp(failBegin, "1") != 0) && Storage.begin();
+#else
+  const bool storageStarted = Storage.begin();
+#endif
+  if (!storageStarted) {
     auto description = StrId::STR_SD_START_FAILED;
 #ifndef SIMULATOR
     switch (Storage.startupError()) {
@@ -1816,7 +1849,8 @@ void setup() {
 #endif
     LOG_ERR("MAIN", "SD card initialization failed: %s", I18n::getInstance().get(description));
     setupDisplayAndFonts(isSilentReboot, false, useReaderRenderStack);
-    activityManager.goToFullScreenMessage(StrId::STR_SD_START_ERROR, description);
+    activityManager.goToFullScreenMessage(StrId::STR_SD_START_ERROR, description, StrId::STR_SD_INSERT_TO_RESTART);
+    sdStartFailed = true;
     return;
   }
   if (!FilePublication::recoverAtBoot()) LOG_ERR("MAIN", "Interrupted SD transfer needs recovery");
@@ -2286,6 +2320,37 @@ static void idleDisplayWhileAwake() {
 #endif
 }
 
+// The loop while no card is mounted at boot (sdStartFailed).
+static void noCardLoop() {
+  static unsigned long lastTry = millis();
+  if (mappedInputManager.isPressed(MappedInputManager::Button::Power) &&
+      mappedInputManager.getHeldTime() >= CrossPointSettings::POWER_BUTTON_LONG_PRESS_MS) {
+    LOG_INF("MAIN", "No SD card: Power held, turning off");
+    {
+      RenderLock lock;
+      display.deepSleep();
+    }
+    powerManager.startDeepSleep(gpio);
+    return;
+  }
+  // Every few seconds, or at once on a key, look for a card; with one, start again from the top.
+  if (mappedInputManager.wasAnyReleased() || millis() - lastTry >= 3000) {
+    lastTry = millis();
+#ifdef SIMULATOR
+    const char* failBegin = std::getenv("CROSSINK_FAIL_STORAGE_BEGIN");
+    const bool found = (!failBegin || strcmp(failBegin, "1") != 0) && Storage.begin();
+#else
+    const bool found = Storage.begin();
+#endif
+    if (found) {
+      LOG_INF("MAIN", "SD card found, restarting");
+      ESP.restart();
+      return;
+    }
+  }
+  delay(50);
+}
+
 void loop() {
   static unsigned long maxLoopDuration = 0;
   const unsigned long loopStartTime = millis();
@@ -2319,6 +2384,10 @@ void loop() {
   // hardware input frame. A shortcut may open an activity that never queries
   // the originating button, so its one-shot release guard must still expire.
   mappedInputManager.update();
+  if (sdStartFailed) {
+    noCardLoop();
+    return;
+  }
 #if CROSSINK_DESK
   // Turning "Sleep opens Desk" on in Settings takes the power button over at once (the
   // settings file follows on its next save, and on load).
