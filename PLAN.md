@@ -237,6 +237,10 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      (Hôm nay / Carousel mất 2-3 s mỗi lần vào). Bản X3 421c386f3 đã chép vào thẻ của chủ. Còn xem ở log sau: sau
      một lần giải mã hỏng ở Hôm nay khối lớn nhất tụt 114 -> 51 KB và ở đó (phân mảnh hay rò bộ nhớ ở đường lỗi?);
      vài lần vào Hôm nay chỉ còn 86 KB trống.
+     **Log thứ hai (bản 421c386f3, 2026-12-14):** bìa tạo được - 3 cuốn Carousel và 21 cuốn Thư viện "made", không
+     còn thử lại bìa hỏng. Nhưng chậm: mỗi bìa PNG 2,3-6,2 s trên X3 (chỉ lần đầu, sau đó vẽ từ thẻ). Một lần ngay sau
+     khởi động: bìa đầu tiên của Carousel "failed" và khối lớn nhất tụt 114 -> 49 KB, lần khởi động sau thì được. Có
+     thể chỉnh: giải mã PNG nhanh hơn (bỏ dòng thừa khi thu nhỏ), chờ vài giây sau khởi động mới tạo bìa.
 
 151. **(máy)** [nhỏ] **Thử phím mới trên X3** (2026-12-14, chủ chọn): máy không cảm ứng (X3, X4, X4 Classic) bấm phím
      trước = lên/xuống (giữ = lật trang), phím cạnh = lật trang danh sách / bước ngang, **giữ phím cạnh = đổi tab**
