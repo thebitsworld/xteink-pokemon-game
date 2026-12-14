@@ -44,7 +44,6 @@ constexpr int TAB_TODAY = 0, TAB_LIBRARY = 1, TAB_POKEMON = 2, TAB_SETTINGS = 4;
 constexpr unsigned long HOLD_MS = 600;
 // A page waits this long for missing covers before it is drawn with placeholders, so a page whose covers are quick
 // to make appears once, finished.
-constexpr unsigned long FIRST_PAINT_BUDGET_MS = 400;
 constexpr unsigned long REPAINT_MS = 2000;
 constexpr unsigned long FILTER_SLICE_MS = 20;
 
@@ -786,18 +785,23 @@ void InkLibraryActivity::loop() {
   idleWork();
 }
 
-// No input this pass: work through the filter, then the page's missing covers, and paint the page once ready.
+// No input this pass: work through the filter, paint the page, then make its missing covers one by one.
+// xteink-pokemon: the page (titles, covers already made) is painted first and the covers fill in after (owner). It
+// used to wait for covers up to 0.4 s, but that was checked only after a decode, which on the X3 takes seconds: a
+// page turn left the grid empty until the first cover was done. The paint finishes before a decode starts, so the two
+// never compete for the RAM.
 void InkLibraryActivity::idleWork() {
   if (filterScanRow >= 0) {
     stepFilterScan();
     return;
   }
-  if (thumbsPending && coverW > 0) generateNextThumb();
-  if (!pageShown && (!thumbsPending || millis() - pageLoadedAt >= FIRST_PAINT_BUDGET_MS)) {
+  if (!pageShown) {
     pageShown = true;
     lastThumbPaint = millis();
-    requestUpdate();
+    requestUpdateAndWait();
+    return;
   }
+  if (thumbsPending && coverW > 0) generateNextThumb();
 }
 
 InkLibraryActivity::Layout InkLibraryActivity::layout() const {
