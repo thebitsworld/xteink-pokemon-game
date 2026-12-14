@@ -241,6 +241,11 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      còn thử lại bìa hỏng. Nhưng chậm: mỗi bìa PNG 2,3-6,2 s trên X3 (chỉ lần đầu, sau đó vẽ từ thẻ). Một lần ngay sau
      khởi động: bìa đầu tiên của Carousel "failed" và khối lớn nhất tụt 114 -> 49 KB, lần khởi động sau thì được. Có
      thể chỉnh: giải mã PNG nhanh hơn (bỏ dòng thừa khi thu nhỏ), chờ vài giây sau khởi động mới tạo bìa.
+     **Đã làm cả hai (18365c020):** các màn (trừ lúc mở sách) chờ 10 s sau khởi động và chờ khi X3/X4 đang quét
+     Thư viện; bìa hỏng 2 lần mới đánh dấu `.nocover` (lần đầu `.failed1`); PNG tính sẵn khoảng cột, tối đa 2 dòng
+     nguồn cho một dòng đích. Log giờ có `opf= src= dec=` (ms đọc OPF / lấy ảnh ra khỏi sách / giải mã): log X3 sau
+     sẽ cho biết 2-6 s nằm ở đâu (đoán: thẻ nhớ khi chép ảnh ra `cover_src`, hoặc đọc OPF sách 700+ chương). Bản X3
+     ở C:/Users/VuTQ/firmware-test/firmware-x3-18365c020.bin.
 
 151. **(máy)** [nhỏ] **Thử phím mới trên X3** (2026-12-14, chủ chọn): máy không cảm ứng (X3, X4, X4 Classic) bấm phím
      trước = lên/xuống (giữ = lật trang), phím cạnh = lật trang danh sách / bước ngang, **giữ phím cạnh = đổi tab**
