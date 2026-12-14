@@ -308,6 +308,11 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      /.crosspoint/cover-ram-log.txt. Ảnh bìa làm lại (2.10 lưu một cỡ ở chỗ mới) và bìa làm khi mở sách (không ngắt
      được) cũng có thể góp phần. Cách quay về 2.9.0: firmware-x4-pro.bin của release v2.9.0 + Cài đặt > Cập nhật
      chương trình cơ sở thẻ SD.
+154. **(máy)** [?] **Metalio Plus thấy tay cầm Bluetooth nhưng không kết nối được** (2026-12-14, chủ báo, ghi lại để
+     làm sau): Cài đặt > Hệ thống > Bluetooth quét ra tay cầm, ghép không xong. Chưa hỏi loại tay cầm, chế độ của nó
+     (HID / V3...) và màn hình báo gì. Plus dùng lớp NimBLEIdf của mình trên host NimBLE của IDF (chỉ UUID 16-bit, một
+     client, chưa thử ghép thật trên S31 - xem bullet Bluetooth trên Metalio Plus trong CLAUDE.md). Bắt đầu bằng một
+     bản thử có CROSSINK_SERIAL_INPUT + FREEINK_BLE_HID_REPORT_DEBUG=1, đọc log serial lúc ghép.
 ## K. Chờ chủ dự án quyết
 
 Không còn việc (119 và 142 đã duyệt 2026-12-11, xem nhóm N).
