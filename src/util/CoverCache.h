@@ -33,8 +33,12 @@ bool roomForDecode();
 
 enum class Result { Made, AlreadyThere, NoRoom, Failed, Cancelled };
 
+// True when an earlier try failed with room to spare: the book's cover cannot be decoded, so no screen tries again.
+// The marker ("<stored>.nocover") lives in the book's cache folder, so deleting the cache retries it.
+bool knownWithoutCover(const std::string& storedCoverPath);
+
 // Makes the stored cover if it is missing. `place` names the screen in the log. `loaded` is an EPUB already loaded
-// by the caller (the reader), which saves parsing its package again.
+// by the caller (the reader), which saves parsing its package again. Failed at once for a book knownWithoutCover.
 Result make(const std::string& bookPath, const std::string& coverTemplate, GfxRenderer& renderer, const char* place,
             const Epub* loaded = nullptr);
 

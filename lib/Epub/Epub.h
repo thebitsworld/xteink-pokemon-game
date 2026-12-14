@@ -253,6 +253,10 @@ class Epub {
   int resolveHrefToSpineIndex(const std::string& href) const;
 
  private:
+  // What the cover really is: books name PNG covers "cover.jpg" (and the other way round), so the extension only
+  // picks the cache name and the first bytes pick the decoder.
+  enum class CoverFormat : uint8_t { None, Jpeg, Png, Gif };
+  CoverFormat coverFormatOf(const std::string& coverImageHref) const;
   std::string getCachedCoverImagePath(const std::string& coverImageHref) const;
   bool ensureCachedCoverImage(const std::string& coverImageHref, std::string& outPath) const;
   bool generateThumbBmpInternal(int width, int height, bool adaptiveContain, const GfxRenderer* renderer,

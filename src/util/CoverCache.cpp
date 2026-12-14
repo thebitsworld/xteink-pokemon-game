@@ -163,11 +163,17 @@ uint32_t largestBlock() { return std::max<uint32_t>(ESP.getMaxAllocHeap(), psram
 
 bool roomForDecode() { return largestBlock() >= MIN_BLOCK_FOR_DECODE; }
 
+// ".nocover", not the first build's ".none": that build marked books whose cover it decoded with the wrong decoder.
+bool knownWithoutCover(const std::string& storedCoverPath) {
+  return !storedCoverPath.empty() && Storage.exists((storedCoverPath + ".nocover").c_str());
+}
+
 Result make(const std::string& bookPath, const std::string& coverTemplate, GfxRenderer& renderer, const char* place,
             const Epub* loaded) {
   const std::string path = storedPath(coverTemplate, renderer);
   if (path.empty()) return Result::Failed;
   if (Storage.exists(path.c_str())) return Result::AlreadyThere;
+  if (knownWithoutCover(path)) return Result::Failed;
   if (!roomForDecode()) {
     logRam(place, "no_room", baseName(bookPath));
     return Result::NoRoom;
@@ -189,6 +195,11 @@ Result make(const std::string& bookPath, const std::string& coverTemplate, GfxRe
   }
   Result result = made ? Result::Made : Result::Failed;
   if (!made && JpegToBmpConverter::wasCancelled()) result = Result::Cancelled;
+  if (result == Result::Failed && blockBefore >= MIN_BLOCK_FOR_DECODE + 16u * 1024u) {
+    // Room to spare for the decode, so the file is at fault: remember it rather than spend seconds on every visit.
+    FsFile marker;
+    if (Storage.openFileForWrite("CVR", path + ".nocover", marker)) marker.close();
+  }
   char detail[96];
   snprintf(detail, sizeof(detail), "%s before_block=%u", baseName(bookPath), static_cast<unsigned>(blockBefore));
   logRam(place, resultName(result), detail, static_cast<long>(millis() - start));

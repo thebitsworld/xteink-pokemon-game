@@ -69,10 +69,6 @@ std::string thumbSourceFor(const std::string& path) {
   return {};
 }
 
-// "<thumb>.none" beside where a cover would be: the book has none (or it cannot be decoded), so it is not reopened
-// on later visits. It lives in the book's cache folder, so "delete cache" retries it.
-std::string noCoverMarker(const std::string& thumbPath) { return thumbPath + ".none"; }
-
 std::string formatLabel(const std::string& path) {
   const auto dot = path.find_last_of('.');
   if (dot == std::string::npos) return {};
@@ -291,7 +287,7 @@ void InkLibraryActivity::generateNextThumb() {
       continue;
     }
     const std::string thumb = cover_cache::storedPath(item.book.coverBmpPath, renderer);
-    if (thumb.empty() || Storage.exists(thumb.c_str()) || Storage.exists(noCoverMarker(thumb).c_str()) ||
+    if (thumb.empty() || Storage.exists(thumb.c_str()) || cover_cache::knownWithoutCover(thumb) ||
         Storage.exists(UITheme::getCoverThumbPath(item.book.coverBmpPath, coverW, coverH, false).c_str())) {
       ++thumbCursor;
       continue;
@@ -317,13 +313,7 @@ void InkLibraryActivity::generateNextThumb() {
     const bool made = result == cover_cache::Result::Made || result == cover_cache::Result::AlreadyThere;
 
     ++thumbCursor;
-    if (made) {
-      thumbsMade = true;
-    } else if (cover_cache::roomForDecode()) {
-      // Not a memory shortage: the book has no usable cover. Remember it on the card.
-      FsFile marker;
-      if (Storage.openFileForWrite("LIB", noCoverMarker(thumb), marker)) marker.close();
-    }
+    if (made) thumbsMade = true;
     if (pageShown && thumbsMade && millis() - lastThumbPaint >= REPAINT_MS) {
       lastThumbPaint = millis();
       requestUpdate();

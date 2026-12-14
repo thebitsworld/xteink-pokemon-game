@@ -1324,7 +1324,8 @@ bool Epub::generateCoverBmp(bool cropped, const GfxRenderer* renderer, const int
     return false;
   }
 
-  if (FsHelpers::hasJpgExtension(coverImageHref)) {
+  const CoverFormat format = coverFormatOf(coverImageHref);
+  if (format == CoverFormat::Jpeg) {
     std::string coverJpgPath;
     if (!ensureCachedCoverImage(coverImageHref, coverJpgPath)) {
       return false;
@@ -1353,7 +1354,7 @@ bool Epub::generateCoverBmp(bool cropped, const GfxRenderer* renderer, const int
     return success;
   }
 
-  if (FsHelpers::hasPngExtension(coverImageHref)) {
+  if (format == CoverFormat::Png) {
     std::string coverPngPath;
     if (!ensureCachedCoverImage(coverImageHref, coverPngPath)) {
       return false;
@@ -1382,7 +1383,7 @@ bool Epub::generateCoverBmp(bool cropped, const GfxRenderer* renderer, const int
     return success;
   }
 
-  if (FsHelpers::hasGifExtension(coverImageHref)) {
+  if (format == CoverFormat::Gif) {
     releaseReaderSdFontCachesBeforeCoverDecode(renderer, readerFontId, "cover GIF decode");
     return generateGifBmp(*this, coverImageHref, getCoverBmpPath(cropped, toneProfile),
                           [cropped, toneProfile](FsFile& gif, Print& bmp) {
@@ -1482,6 +1483,28 @@ bool Epub::generateAdaptiveThumbBmp(int width, int height, const GfxRenderer* re
   return generateThumbBmpInternal(width, height, true, renderer, readerFontId);
 }
 
+Epub::CoverFormat Epub::coverFormatOf(const std::string& coverImageHref) const {
+  CoverFormat byName = CoverFormat::None;
+  if (FsHelpers::hasJpgExtension(coverImageHref)) byName = CoverFormat::Jpeg;
+  if (FsHelpers::hasPngExtension(coverImageHref)) byName = CoverFormat::Png;
+  if (FsHelpers::hasGifExtension(coverImageHref)) return CoverFormat::Gif;  // decoded from the book, not the cache
+  if (byName == CoverFormat::None) return byName;
+  std::string cached;
+  if (!ensureCachedCoverImage(coverImageHref, cached)) return byName;
+  FsFile file;
+  if (!Storage.openFileForRead("EBP", cached, file)) return byName;
+  uint8_t head[4] = {};
+  const bool read = file.read(head, sizeof(head)) == static_cast<int>(sizeof(head));
+  file.close();
+  if (!read) return byName;
+  CoverFormat real = byName;
+  if (head[0] == 0xFF && head[1] == 0xD8) real = CoverFormat::Jpeg;
+  if (head[0] == 0x89 && head[1] == 'P' && head[2] == 'N' && head[3] == 'G') real = CoverFormat::Png;
+  if (head[0] == 'G' && head[1] == 'I' && head[2] == 'F' && head[3] == '8') real = CoverFormat::Gif;
+  if (real != byName) LOG_INF("EBP", "Cover %s is not what its name says, decoding by content", coverImageHref.c_str());
+  return real;
+}
+
 std::string Epub::getCachedCoverImagePath(const std::string& coverImageHref) const {
   if (FsHelpers::hasJpgExtension(coverImageHref)) {
     return getCachePath() + "/cover_src.jpg";
@@ -1551,9 +1574,10 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
   }
 
   const auto& coverImageHref = coverHrefOverride ? *coverHrefOverride : bookMetadataCache->coreMetadata.coverItemHref;
+  const CoverFormat format = coverImageHref.empty() ? CoverFormat::None : coverFormatOf(coverImageHref);
   if (coverImageHref.empty()) {
     LOG_DBG("EBP", "No known cover image for thumbnail");
-  } else if (FsHelpers::hasJpgExtension(coverImageHref)) {
+  } else if (format == CoverFormat::Jpeg) {
     std::string coverJpgPath;
     if (!ensureCachedCoverImage(coverImageHref, coverJpgPath)) {
       return false;
@@ -1583,7 +1607,7 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
       Storage.remove(thumbPath.c_str());
     }
     return success;
-  } else if (FsHelpers::hasPngExtension(coverImageHref)) {
+  } else if (format == CoverFormat::Png) {
     std::string coverPngPath;
     if (!ensureCachedCoverImage(coverImageHref, coverPngPath)) {
       return false;
@@ -1613,7 +1637,7 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
       Storage.remove(thumbPath.c_str());
     }
     return success;
-  } else if (FsHelpers::hasGifExtension(coverImageHref)) {
+  } else if (format == CoverFormat::Gif) {
     releaseReaderSdFontCachesBeforeCoverDecode(renderer, readerFontId, "thumbnail GIF decode");
     return generateGifBmp(*this, coverImageHref, thumbPath, [width, height, adaptiveContain](FsFile& gif, Print& bmp) {
       return GifToBmpConverter::gifFileTo1BitBmpStreamWithSize(gif, bmp, width, height, adaptiveContain);
