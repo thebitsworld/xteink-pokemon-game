@@ -1,5 +1,10 @@
 ## [Unreleased]
 
+### Changed
+
+- **Carousel side books are tilted**, as on CrossInk's Carousel: two books on each side of the middle cover, turned
+  away and tucked under it.
+
 ### Fixed
 
 - **X4 Pro and Metalio Plus slow while the Library updates.** With a big card (11,000 books) the background Library

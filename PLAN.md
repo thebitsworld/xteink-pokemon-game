@@ -313,11 +313,9 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      ghép được với các máy Xteink (X4 Pro chạy NimBLE-Arduino): lỗi nằm ở phía Plus. Chưa biết màn hình báo gì. Plus dùng lớp NimBLEIdf của mình trên host NimBLE của IDF (chỉ UUID 16-bit, một
      client, chưa thử ghép thật trên S31 - xem bullet Bluetooth trên Metalio Plus trong CLAUDE.md). Bắt đầu bằng một
      bản thử có CROSSINK_SERIAL_INPUT + FREEINK_BLE_HID_REPORT_DEBUG=1, đọc log serial lúc ghép.
-155. [nhỏ] **Carousel ở Hôm nay: bìa hai bên phải nghiêng như Carousel của CrossInk** (2026-12-14, chủ báo, ghi lại
-     để làm sau): bây giờ hai bìa nhỏ hai bên vẽ phẳng. Chủ muốn chúng đặt nghiêng (phối cảnh) như CrossInk. Trước đây
-     ghi "không khôi phục Carousel Lyra cũ" (PLAN 53): đây là chủ yêu cầu riêng phần bìa nghiêng, không phải đưa lại
-     cả Carousel cũ. Xem cách CrossInk vẽ nghiêng (upstream, Lyra Carousel) rồi đề xuất cho chủ trước khi làm; để ý
-     thời gian vẽ trên X3 (biến dạng ảnh từng cột).
+155. **(máy)** [nhỏ] **Thử Carousel bìa nghiêng trên máy** (làm 2026-12-15, chủ yêu cầu 2026-12-14 "bìa hai bên phải
+     nghiêng như CrossInk"; main, chưa push): xem "Đã xong" 2026-12-15. Chỉ mới xem trong trình giả lập X3. Cần xem: thời
+     gian vẽ Hôm nay trên X3 (đọc bìa lưu trên thẻ 5 lần thay vì 3), bìa nghiêng trên X4 Pro / Plus, máy xoay ngang.
 ## K. Chờ chủ dự án quyết
 
 Không còn việc (119 và 142 đã duyệt 2026-12-11, xem nhóm N).
@@ -544,6 +542,13 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
   (feat/pokemon-lazy-ram bec14e9a3, feat/reader-speed-1 59bf66ab8, fix/x3-ota 8a7f6e9ee - khôi phục được bằng SHA).
 
 ## Đã xong
+
+- **2026-12-15 (main, chưa phát hành)**: Carousel ở Hôm nay vẽ bìa hai bên nghiêng như Carousel của CrossInk (155):
+  mỗi bên hai cuốn (gần rộng 26% bìa giữa, cao 90% / 82% ở cạnh ngoài / trong; xa 21%, 84% / 74%), cuốn sau nằm dưới
+  cuốn trước. `cover_cache::drawTilted` co bìa lưu theo từng cột bằng trung bình vùng + Bayer 4x4 (hàm
+  `drawPerspectiveBitmap` của CrossInk biến mọi điểm xám thành đen). Bìa chưa có: hình thang xám. Bìa hai cuốn xa
+  được làm sau hai cuốn gần. Cùng ngày: bỏ "Kiểu giao diện" (Gọn / Thoáng / Vuông) vừa làm, vì chủ muốn theme cho
+  Carousel chứ không phải kiểu menu (revert 8fce877f6).
 
 - **2026-12-14 (main, chưa phát hành)**: phím máy không cảm ứng theo ý chủ (151): `deviceUsesHorizontalSideButtonsForMenus()`
   đúng lại trên X3/X4/X4 Classic (như CrossInk gốc; từ 2026-12-01 nó sai ở mọi máy), các tab Inkdex đọc phím qua
