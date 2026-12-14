@@ -1,5 +1,16 @@
 ## [Unreleased]
 
+### Added
+
+- **Interface style** (Settings > Display): four looks for the menus on every reader. Default, Compact (lower rows,
+  more on a page), Roomy (taller rows, text one size larger) and Square (square corners, heavier lines).
+
+### Fixed
+
+- **X4 Pro and Metalio Plus slow while the Library updates.** With a big card (11,000 books) the background Library
+  scan kept the SD card busy, and every screen waited for it. It now pauses for 2 seconds after each button press or
+  touch.
+
 ## [2.10.0] - 2026-12-14
 
 ### Added

@@ -318,6 +318,10 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      ghi "không khôi phục Carousel Lyra cũ" (PLAN 53): đây là chủ yêu cầu riêng phần bìa nghiêng, không phải đưa lại
      cả Carousel cũ. Xem cách CrossInk vẽ nghiêng (upstream, Lyra Carousel) rồi đề xuất cho chủ trước khi làm; để ý
      thời gian vẽ trên X3 (biến dạng ảnh từng cột).
+156. **(máy)** [nhỏ] **Thử Kiểu giao diện trên máy** (2026-12-15, chủ chọn "biến thể dựng sẵn" cho theme, mục 68
+     cũ): Cài đặt > Hiển thị > Kiểu giao diện = Mặc định / Gọn / Thoáng / Vuông (`ink::Style`, `SETTINGS.uiStyle`,
+     chưa push). Đã xem trong trình giả lập X3 và X4 Pro: Hôm nay, Thư viện, Ứng dụng, Cài đặt và một trang con. Chưa
+     xem: Plus, Pokémon, Vạn Quyển, trình đọc (ngăn kéo), Desk, popup. Còn có thể thêm: kiểu Tối (nền đen cho menu).
 ## K. Chờ chủ dự án quyết
 
 Không còn việc (119 và 142 đã duyệt 2026-12-11, xem nhóm N).

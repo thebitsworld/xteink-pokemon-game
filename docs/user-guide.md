@@ -337,7 +337,9 @@ exact choices can vary by device model and build.
 
 - **Dark Mode**: Show the screen with inverted colors (light text on a dark background).
 
-- The menus have one look on every device (the Inkdex UI, sized for each screen), so CrossInk's **UI Theme**, **UI Scale**, menu **Status Bar** and **Swap Library/File Browser** settings are gone. The time and battery show at the top of every menu.
+- **Interface style**: How the menus are drawn, on every reader. **Default** is the Inkdex design. **Compact** has lower rows and less space, so more fits on a page. **Roomy** has taller rows and its text one size larger. **Square** has square corners and heavier lines. The change shows on the next screen. Books are not affected: their font and spacing are under **Reader**.
+
+- The menus have one design on every device (the Inkdex UI, sized for each screen, in the four styles above), so CrossInk's **UI Theme**, **UI Scale**, menu **Status Bar** and **Swap Library/File Browser** settings are gone. The time and battery show at the top of every menu.
 
 - **Sunlight Fading Fix** (button devices): A software fix for white X4 models that may fade in direct sunlight. "OFF" (default) or "ON".
 
