@@ -309,10 +309,15 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      được) cũng có thể góp phần. Cách quay về 2.9.0: firmware-x4-pro.bin của release v2.9.0 + Cài đặt > Cập nhật
      chương trình cơ sở thẻ SD.
 154. **(máy)** [?] **Metalio Plus thấy tay cầm Bluetooth nhưng không kết nối được** (2026-12-14, chủ báo, ghi lại để
-     làm sau): Cài đặt > Hệ thống > Bluetooth quét ra tay cầm, ghép không xong. Chưa hỏi loại tay cầm, chế độ của nó
-     (HID / V3...) và màn hình báo gì. Plus dùng lớp NimBLEIdf của mình trên host NimBLE của IDF (chỉ UUID 16-bit, một
+     làm sau): Cài đặt > Hệ thống > Bluetooth quét ra tay cầm, ghép không xong. Tay cầm ShanWan Q36, chế độ HID, đã
+     ghép được với các máy Xteink (X4 Pro chạy NimBLE-Arduino): lỗi nằm ở phía Plus. Chưa biết màn hình báo gì. Plus dùng lớp NimBLEIdf của mình trên host NimBLE của IDF (chỉ UUID 16-bit, một
      client, chưa thử ghép thật trên S31 - xem bullet Bluetooth trên Metalio Plus trong CLAUDE.md). Bắt đầu bằng một
      bản thử có CROSSINK_SERIAL_INPUT + FREEINK_BLE_HID_REPORT_DEBUG=1, đọc log serial lúc ghép.
+155. [nhỏ] **Carousel ở Hôm nay: bìa hai bên phải nghiêng như Carousel của CrossInk** (2026-12-14, chủ báo, ghi lại
+     để làm sau): bây giờ hai bìa nhỏ hai bên vẽ phẳng. Chủ muốn chúng đặt nghiêng (phối cảnh) như CrossInk. Trước đây
+     ghi "không khôi phục Carousel Lyra cũ" (PLAN 53): đây là chủ yêu cầu riêng phần bìa nghiêng, không phải đưa lại
+     cả Carousel cũ. Xem cách CrossInk vẽ nghiêng (upstream, Lyra Carousel) rồi đề xuất cho chủ trước khi làm; để ý
+     thời gian vẽ trên X3 (biến dạng ảnh từng cột).
 ## K. Chờ chủ dự án quyết
 
 Không còn việc (119 và 142 đã duyệt 2026-12-11, xem nhóm N).
