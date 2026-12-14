@@ -55,6 +55,14 @@ void setCancelCheck(bool (*check)(void* context), void* context);
 // firmware). False when the card has neither: the caller draws its placeholder.
 bool draw(const GfxRenderer& renderer, const std::string& coverTemplate, int x, int y, int w, int h);
 
+// The stored cover turned away from the viewer (the Carousel's side books): squeezed into w columns whose height runs
+// from hL at the left edge to hR at the right, each column centred on the taller edge (the box is w x max(hL, hR) at
+// x, y), outlined. Only black is drawn: clear the box first. False when the card has no stored cover.
+bool drawTilted(const GfxRenderer& renderer, const std::string& coverTemplate, int x, int y, int w, int hL, int hR);
+
+// The outline drawTilted gives a cover, for a placeholder of the same shape.
+void drawTiltedOutline(const GfxRenderer& renderer, int x, int y, int w, int hL, int hR);
+
 // One log line: the free heap and largest blocks now, with an event name and a detail.
 void logRam(const char* place, const char* event, const char* detail = "", long durationMs = -1);
 

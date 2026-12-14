@@ -120,6 +120,63 @@ bool drawShrunk1Bit(const GfxRenderer& renderer, const Bitmap& bitmap, const int
   return true;
 }
 
+// A cover turned away from the viewer: as drawShrunk1Bit, each screen pixel takes the share of ink in its block of
+// the stored cover (a grey counts by its level, so 2-bit covers do not turn black), but every column has its own
+// height, from hL at the left edge to hR at the right, centred on the taller edge.
+bool drawTiltedBitmap(const GfxRenderer& renderer, const Bitmap& bitmap, const int x, const int y, const int dw,
+                      const int hL, const int hR) {
+  static constexpr uint8_t BAYER[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+  const int bw = bitmap.getWidth(), bh = bitmap.getHeight();
+  const int hMax = std::max(hL, hR);
+  auto out = makeUniqueNoThrow<uint8_t[]>(static_cast<size_t>((bw + 3) / 4));
+  auto raw = makeUniqueNoThrow<uint8_t[]>(static_cast<size_t>(bitmap.getRowBytes()));
+  auto ink = makeUniqueNoThrow<uint32_t[]>(static_cast<size_t>(dw));
+  auto cols = makeUniqueNoThrow<uint16_t[]>(static_cast<size_t>(dw));
+  auto rows = makeUniqueNoThrow<uint16_t[]>(static_cast<size_t>(dw));
+  auto colH = makeUniqueNoThrow<int16_t[]>(static_cast<size_t>(dw));
+  auto rowOut = makeUniqueNoThrow<int16_t[]>(static_cast<size_t>(dw));
+  if (!out || !raw || !ink || !cols || !rows || !colH || !rowOut) return false;
+  for (int ox = 0; ox < dw; ++ox) {
+    ink[ox] = 0;
+    cols[ox] = 0;
+    rows[ox] = 0;
+    rowOut[ox] = -1;
+    colH[ox] = static_cast<int16_t>(dw == 1 ? hL : hL + (hR - hL) * ox / (dw - 1));
+  }
+  for (int sx = 0; sx < bw; ++sx) ++cols[static_cast<int64_t>(sx) * dw / bw];
+
+  const auto flush = [&](const int ox) {
+    if (rowOut[ox] >= 0 && rows[ox] > 0) {
+      const uint32_t area = static_cast<uint32_t>(cols[ox]) * rows[ox] * 3;
+      const int sy = y + (hMax - colH[ox]) / 2 + rowOut[ox];
+      if (area > 0 && ink[ox] * 16 > BAYER[sy & 3][ox & 3] * area + area / 2) renderer.drawPixel(x + ox, sy, true);
+    }
+    ink[ox] = 0;
+    rows[ox] = 0;
+  };
+  for (int r = 0; r < bh; ++r) {
+    if (bitmap.readNextRow(out.get(), raw.get()) != BmpReaderError::Ok) return false;
+    const int srcY = bitmap.isTopDown() ? r : bh - 1 - r;
+    for (int ox = 0; ox < dw; ++ox) {
+      const int oy = static_cast<int>(static_cast<int64_t>(srcY) * colH[ox] / bh);
+      if (oy != rowOut[ox]) {
+        flush(ox);
+        rowOut[ox] = static_cast<int16_t>(oy);
+      }
+      ++rows[ox];
+    }
+    for (int sx = 0; sx < bw; ++sx) {
+      const uint8_t val = (out[sx / 4] >> (6 - (sx % 4) * 2)) & 0x3;
+      ink[static_cast<int64_t>(sx) * dw / bw] += 3 - val;
+    }
+  }
+  for (int ox = 0; ox < dw; ++ox) {
+    flush(ox);
+    renderer.preserveImagePolarity(x + ox, y + (hMax - colH[ox]) / 2, 1, colH[ox]);
+  }
+  return true;
+}
+
 bool drawFile(const GfxRenderer& renderer, const std::string& path, const int x, const int y, const int w,
               const int h) {
   if (path.empty() || !Storage.exists(path.c_str())) return false;
@@ -253,6 +310,33 @@ bool draw(const GfxRenderer& renderer, const std::string& coverTemplate, const i
   if (drawFile(renderer, storedPath(coverTemplate, renderer), x, y, w, h)) return true;
   // A cover an older firmware made at exactly this box: use it rather than decode again.
   return drawFile(renderer, UITheme::getCoverThumbPath(coverTemplate, w, h, false), x, y, w, h);
+}
+
+void drawTiltedOutline(const GfxRenderer& renderer, const int x, const int y, const int w, const int hL,
+                       const int hR) {
+  if (w <= 1 || hL <= 1 || hR <= 1) return;
+  const int hMax = std::max(hL, hR);
+  const int topL = y + (hMax - hL) / 2, topR = y + (hMax - hR) / 2;
+  const int right = x + w - 1;
+  renderer.drawLine(x, topL, right, topR, true);
+  renderer.drawLine(x, topL + hL - 1, right, topR + hR - 1, true);
+  renderer.drawLine(x, topL, x, topL + hL - 1, true);
+  renderer.drawLine(right, topR, right, topR + hR - 1, true);
+}
+
+bool drawTilted(const GfxRenderer& renderer, const std::string& coverTemplate, const int x, const int y, const int w,
+                const int hL, const int hR) {
+  if (coverTemplate.empty() || w <= 0 || hL <= 0 || hR <= 0) return false;
+  const std::string path = storedPath(coverTemplate, renderer);
+  if (path.empty() || !Storage.exists(path.c_str())) return false;
+  FsFile file;
+  if (!Storage.openFileForRead("CVR", path, file)) return false;
+  Bitmap bitmap(file);
+  const bool drawn = bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.getWidth() > 0 &&
+                     bitmap.getHeight() > 0 && drawTiltedBitmap(renderer, bitmap, x, y, w, hL, hR);
+  file.close();
+  if (drawn) drawTiltedOutline(renderer, x, y, w, hL, hR);
+  return drawn;
 }
 
 void logRam(const char* place, const char* event, const char* detail, const long durationMs) {

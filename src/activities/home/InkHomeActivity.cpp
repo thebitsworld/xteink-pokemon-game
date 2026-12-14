@@ -431,13 +431,14 @@ bool InkHomeActivity::inputPending(void* context) {
   return false;
 }
 
-// The middle book first, then its neighbours, one decode per call. Without a large free block nothing is decoded:
+// The middle book first, then its near neighbours, then the far ones, one decode per call. Without a large free block nothing is decoded:
 // the titles stand in until a later visit (the X3 / X4 often lack the room; the reader makes the cover on opening).
 bool InkHomeActivity::generateCarouselThumb() {
   const int n = static_cast<int>(books_.size());
   if (n == 0) return false;
-  const int order[3] = {carouselIndex_, (carouselIndex_ + 1) % n, (carouselIndex_ + n - 1) % n};
-  for (int k = 0; k < std::min(n, 3); ++k) {
+  const int order[5] = {carouselIndex_, (carouselIndex_ + 1) % n, (carouselIndex_ + n - 1) % n,
+                        (carouselIndex_ + 2) % n, (carouselIndex_ + n - 2) % n};
+  for (int k = 0; k < std::min(n, 5); ++k) {
     const RecentBook& book = books_[order[k]].book;
     if (book.coverBmpPath.empty() || book.coverState == RecentBook::CoverState::Missing) continue;
     const std::string thumbPath = cover_cache::storedPath(book.coverBmpPath, renderer);
@@ -647,7 +648,7 @@ void InkHomeActivity::render(RenderLock&&) {
   firstRefresh_ = HalDisplay::FAST_REFRESH;
 }
 
-// Carousel: the selected book's cover in the middle, its neighbours smaller on each side (kept on the screen, so
+// Carousel: the selected book's cover in the middle, up to two neighbours a side turned away (kept on the screen, so
 // covers are never drawn past an edge), dots for the books, then title, author, progress and today's reading.
 void InkHomeActivity::renderCarousel(const int top, const int bottom) {
   const auto& t = inkTheme(renderer);
@@ -667,8 +668,6 @@ void InkHomeActivity::renderCarousel(const int top, const int bottom) {
   const int coverH = std::max(ink::mm(t, 15.0f), std::min(room, screenW * 55 / 100 * 3 / 2));
   const int coverW = coverH * 2 / 3;
   continueCover_ = {coverW, coverH};
-  const int sideW = std::max(0, std::min(coverW * 3 / 4, (screenW - coverW) / 2 - t.gap - ring - t.margin / 2));
-  sideCover_ = {sideW, sideW * 3 / 2};
   const int coverX = (screenW - coverW) / 2;
   const int coverY = top + t.gap + ring;
 
@@ -683,27 +682,54 @@ void InkHomeActivity::renderCarousel(const int top, const int bottom) {
     return;
   }
 
-  // Neighbours: the previous book on the left, the next on the right (two books: the other one on the right).
-  if (n > 1 && sideW > ink::mm(t, 6.0f)) {
-    const int sideY = coverY + (coverH - sideCover_.h) / 2;
-    // (The touch areas are added here, not in the lambda: a captured registry would keep it in button-only images.)
-    const auto side = [&](const int index, const int sx) {
+  // Neighbours, turned away as on CrossInk's Carousel: the next books on the right, the previous on the left, two a
+  // side, each tucked under the one in front. The edge towards the middle is the shorter one. Sizes are CrossInk's
+  // shares of the middle cover: near 26% wide, 90% / 82% high; far 21% wide, 84% / 74% high.
+  const int nearW = coverW * 26 / 100, farW = coverW * 21 / 100;
+  const int nearOut = coverH * 90 / 100, nearIn = coverH * 82 / 100;
+  const int farOut = coverH * 84 / 100, farIn = coverH * 74 / 100;
+  sideCover_ = {nearW, nearOut};
+  if (n > 1 && nearW > ink::mm(t, 4.0f)) {
+    const int rightNearX = coverX + coverW + ring - nearW / 5;
+    const int leftNearX = coverX - ring - nearW + nearW / 5;
+    const int rightFarX = std::min(screenW - farW, rightNearX + nearW - farW / 5);
+    const int leftFarX = std::max(0, leftNearX - farW + farW / 5);
+    // hL / hR: the left and right edges' heights. The box is centred on the middle cover.
+    const auto side = [&](const int index, const int sx, const int sw, const int hL, const int hR) {
       const RecentBook& book = books_[index].book;
-      if (!drawCover(book, sx, sideY, sideCover_.w, sideCover_.h)) {
-        drawCoverPlaceholder(book, sx, sideY, sideCover_.w, sideCover_.h);
+      const int hMax = std::max(hL, hR);
+      const int sy = coverY + (coverH - hMax) / 2;
+      renderer.fillRect(sx, sy, sw, hMax, false);
+      if (!cover_cache::drawTilted(renderer, book.coverBmpPath, sx, sy, sw, hL, hR)) {
+        for (int c = 0; c < sw; ++c) {
+          const int ch = sw == 1 ? hL : hL + (hR - hL) * c / (sw - 1);
+          renderer.fillRectDither(sx + c, sy + (hMax - ch) / 2, 1, ch, Color::LightGray);
+        }
+        cover_cache::drawTiltedOutline(renderer, sx, sy, sw, hL, hR);
       }
     };
-    const int nextX = coverX + coverW + ring + t.gap;
-    side((carouselIndex_ + 1) % n, nextX);
-    touch.add(Rect{nextX, sideY, sideCover_.w, sideCover_.h}, CAROUSEL_NEXT, TouchRegistry::Item);
-    if (n > 2) {
-      const int prevX = coverX - ring - t.gap - sideW;
-      side((carouselIndex_ + n - 1) % n, prevX);
-      touch.add(Rect{prevX, sideY, sideCover_.w, sideCover_.h}, CAROUSEL_PREV, TouchRegistry::Item);
+    const int nearY = coverY + (coverH - nearOut) / 2;
+    const int farY = coverY + (coverH - farOut) / 2;
+    // Far first, near over them; a touch takes the last area added, so the near ones win where they overlap.
+    // (The touch areas are added here, not in the lambda: a captured registry would keep it in button-only images.)
+    if (n > 4) {
+      side((carouselIndex_ + n - 2) % n, leftFarX, farW, farOut, farIn);
+      touch.add(Rect{leftFarX, farY, farW, farOut}, CAROUSEL_PREV, TouchRegistry::Item);
     }
+    if (n > 3) {
+      side((carouselIndex_ + 2) % n, rightFarX, farW, farIn, farOut);
+      touch.add(Rect{rightFarX, farY, farW, farOut}, CAROUSEL_NEXT, TouchRegistry::Item);
+    }
+    if (n > 2) {
+      side((carouselIndex_ + n - 1) % n, leftNearX, nearW, nearOut, nearIn);
+      touch.add(Rect{leftNearX, nearY, nearW, nearOut}, CAROUSEL_PREV, TouchRegistry::Item);
+    }
+    side((carouselIndex_ + 1) % n, rightNearX, nearW, nearIn, nearOut);
+    touch.add(Rect{rightNearX, nearY, nearW, nearOut}, CAROUSEL_NEXT, TouchRegistry::Item);
   }
 
   const Book& selected = books_[carouselIndex_];
+  renderer.fillRect(coverX - ring - 1, coverY - ring - 1, coverW + 2 * ring + 2, coverH + 2 * ring + 2, false);
   if (!drawCover(selected.book, coverX, coverY, coverW, coverH)) {
     drawCoverPlaceholder(selected.book, coverX, coverY, coverW, coverH);
   }
