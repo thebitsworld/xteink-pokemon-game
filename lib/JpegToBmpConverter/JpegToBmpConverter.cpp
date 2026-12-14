@@ -814,6 +814,7 @@ void JpegToBmpConverter::setCancelCheck(bool (*check)(void* context), void* cont
   s_cancelCheck = check;
   s_cancelContext = context;
   s_cancelPoll = 0;
+  s_cancelled = false;  // xteink-pokemon: a cover made without a decode (package read cancelled) must not read stale
 }
 
 bool JpegToBmpConverter::wasCancelled() { return s_cancelled; }

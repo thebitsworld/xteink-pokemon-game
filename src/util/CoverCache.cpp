@@ -9,6 +9,7 @@
 #include <HalGPIO.h>
 #include <HalStorage.h>
 #include <JpegToBmpConverter.h>
+#include <PngToBmpConverter.h>
 #include <Logging.h>
 #include <Memory.h>
 #include <Xtc.h>
@@ -172,6 +173,16 @@ bool knownWithoutCover(const std::string& storedCoverPath) {
   return !storedCoverPath.empty() && Storage.exists((storedCoverPath + ".nocover").c_str());
 }
 
+namespace {
+bool (*s_cancelCheck)(void*) = nullptr;
+void* s_cancelContext = nullptr;
+}  // namespace
+
+void setCancelCheck(bool (*check)(void* context), void* context) {
+  s_cancelCheck = check;
+  s_cancelContext = context;
+}
+
 Result make(const std::string& bookPath, const std::string& coverTemplate, GfxRenderer& renderer, const char* place,
             const Epub* loaded) {
   // Checked first: no card access while waiting.
@@ -194,6 +205,12 @@ Result make(const std::string& bookPath, const std::string& coverTemplate, GfxRe
   const uint32_t blockBefore = largestBlock();
   const unsigned long start = millis();
   bool made = false;
+  // The screen's input test for this make only (the reader passes none).
+  const bool cancellable = s_cancelCheck && std::strcmp(place, "reader") != 0;
+  JpegToBmpConverter::setCancelCheck(cancellable ? s_cancelCheck : nullptr, s_cancelContext);
+  PngToBmpConverter::setCancelCheck(cancellable ? s_cancelCheck : nullptr, s_cancelContext);
+  Epub::setThumbCancelCheck(cancellable ? s_cancelCheck : nullptr, s_cancelContext);
+  Epub::lastThumbCancelled = false;
   if (FsHelpers::hasEpubExtension(bookPath)) {
     if (loaded) {
       made = loaded->generateThumbBmp(s.w, s.h, &renderer, SETTINGS.getReaderFontId());
@@ -205,8 +222,13 @@ Result make(const std::string& bookPath, const std::string& coverTemplate, GfxRe
     auto xtc = makeUniqueNoThrow<Xtc>(bookPath, "/.crosspoint");
     made = xtc && xtc->load() && xtc->generateThumbBmp(static_cast<uint16_t>(s.w), static_cast<uint16_t>(s.h));
   }
+  const bool cancelled =
+      JpegToBmpConverter::wasCancelled() || PngToBmpConverter::wasCancelled() || Epub::lastThumbCancelled;
+  JpegToBmpConverter::setCancelCheck(nullptr, nullptr);
+  PngToBmpConverter::setCancelCheck(nullptr, nullptr);
+  Epub::setThumbCancelCheck(nullptr, nullptr);
   Result result = made ? Result::Made : Result::Failed;
-  if (!made && JpegToBmpConverter::wasCancelled()) result = Result::Cancelled;
+  if (!made && cancelled) result = Result::Cancelled;
   if (result == Result::Failed && blockBefore >= MIN_BLOCK_FOR_DECODE + 16u * 1024u) {
     // Room to spare for the decode, so the file is likely at fault. The second such failure marks the book for good
     // (a single one may still be memory taken during the decode); until then each visit retries once.

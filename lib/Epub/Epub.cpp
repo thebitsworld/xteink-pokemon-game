@@ -498,6 +498,12 @@ bool Epub::findContentOpfFile(std::string* contentOpfFile) const {
   return true;
 }
 
+namespace {
+// xteink-pokemon: Epub::setThumbCancelCheck's hook, handed to the cover-only package read.
+bool (*thumbCancelCheck)(void*) = nullptr;
+void* thumbCancelContext = nullptr;
+}  // namespace
+
 bool Epub::parseContentOpf(BookMetadataCache::BookMetadata& bookMetadata, const bool writeSpineEntries,
                            const bool collectCssFiles, const bool metadataOnly, std::string* seriesIndex,
                            SyncMetadata* syncMetadata, const bool coverOnly) {
@@ -518,6 +524,10 @@ bool Epub::parseContentOpf(BookMetadataCache::BookMetadata& bookMetadata, const 
   ContentOpfParser opfParser(getCachePath(), getBasePath(), contentOpfSize,
                              writeSpineEntries ? bookMetadataCache.get() : nullptr, collectCssFiles, metadataOnly,
                              coverOnly);
+  if (coverOnly) {
+    opfParser.cancelCheck = thumbCancelCheck;
+    opfParser.cancelContext = thumbCancelContext;
+  }
   if (!opfParser.setup()) {
     LOG_ERR("EBP", "Could not setup content.opf parser");
     if (opfParser.failedForLowMemory()) {
@@ -531,6 +541,10 @@ bool Epub::parseContentOpf(BookMetadataCache::BookMetadata& bookMetadata, const 
   // large content.opf; readItemContentsToStream() reports that as a short
   // write rather than a full success, so it is not itself a read failure here.
   if (!readItemContentsToStream(contentOpfFilePath, opfParser, 1024, metadataOnly || coverOnly)) {
+    if (opfParser.wasCancelled()) {
+      lastThumbCancelled = true;
+      return false;
+    }
     LOG_ERR("EBP", "Could not read content.opf");
     if (opfParser.failedForLowMemory()) {
       lastLoadFailure = OpenFailure::OutOfMemory;
@@ -1464,9 +1478,15 @@ bool Epub::generateThumbBmpFromSource(int height, const GfxRenderer* renderer, c
 }
 
 Epub::ThumbTimings Epub::lastThumbTimings;
+bool Epub::lastThumbCancelled = false;
+void Epub::setThumbCancelCheck(bool (*check)(void*), void* context) {
+  thumbCancelCheck = check;
+  thumbCancelContext = context;
+}
 
 bool Epub::generateThumbBmpFromSource(int width, int height, const GfxRenderer* renderer, const int readerFontId) {
   lastThumbTimings = ThumbTimings{};
+  lastThumbCancelled = false;
   normalizeThumbDimensions(width, height);
   const std::string thumbPath = getThumbBmpPathForDimensions(cachePath, width, height);
   if (cachedBmpMatchesDimensions(thumbPath, width, height)) return true;

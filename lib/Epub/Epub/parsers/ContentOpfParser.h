@@ -165,6 +165,16 @@ class ContentOpfParser final : public Print {
 
   bool setup();
   bool failedForLowMemory() const { return lowMemoryFailure; }
+  // xteink-pokemon: polled every few KB in cover-only mode; true stops the read (wasCancelled()).
+  bool (*cancelCheck)(void*) = nullptr;
+  void* cancelContext = nullptr;
+  bool wasCancelled() const { return cancelled; }
+
+ private:
+  bool cancelled = false;
+  uint8_t chunksSinceCancelPoll = 0;
+
+ public:
 
   size_t write(uint8_t) override;
   size_t write(const uint8_t* buffer, size_t size) override;

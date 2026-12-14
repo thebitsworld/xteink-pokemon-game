@@ -104,7 +104,7 @@ void InkLibraryActivity::onEnter() {
 }
 
 void InkLibraryActivity::onExit() {
-  JpegToBmpConverter::setCancelCheck(nullptr, nullptr);
+  cover_cache::setCancelCheck(nullptr, nullptr);
   closeIndex();
   page.clear();
   filterRows.clear();
@@ -304,9 +304,9 @@ void InkLibraryActivity::generateNextThumb() {
       }
     }
 
-    JpegToBmpConverter::setCancelCheck(&InkLibraryActivity::inputPending, this);
+    cover_cache::setCancelCheck(&InkLibraryActivity::inputPending, this);
     const auto result = cover_cache::make(path, item.book.coverBmpPath, renderer, "library");
-    JpegToBmpConverter::setCancelCheck(nullptr, nullptr);
+    cover_cache::setCancelCheck(nullptr, nullptr);
     // Interrupted, or not yet (just booted, the scan running): same book next pass.
     if (result == cover_cache::Result::Cancelled || result == cover_cache::Result::Later) return;
     if (result == cover_cache::Result::NoRoom) {

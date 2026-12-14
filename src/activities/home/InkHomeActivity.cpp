@@ -343,11 +343,6 @@ void InkHomeActivity::loop() {
     openTab(tab);
     return;
   }
-  if (thumbsPending_ && !carousel_) {
-    generateMissingThumbs();
-    return;
-  }
-
   int id = 0;
   if (mappedInput.wasTabTapped(id)) {
     if (id != TAB_TODAY) openTab(id);
@@ -399,9 +394,19 @@ void InkHomeActivity::loop() {
     }
     return;
   }
-  // Idle: the Carousel's missing covers, one per pass so a key or a swipe is never kept waiting long.
-  if (carousel_ && thumbsPending_ && sideCover_.w > 0) {
-    if (!generateCarouselThumb()) thumbsPending_ = false;
+  // Idle: the missing covers (the Carousel's one per pass, Today's continue-reading one), after the keys of this pass
+  // were looked at and never while a key is held. A key or touch during a cover stops it (inputPending) and the
+  // cover is tried again on a later pass.
+  int tx = 0, ty = 0;
+  const bool held = mappedInput.isScreenTouchHeld(tx, ty) || mappedInput.isPressed(Button::Confirm) ||
+                    mappedInput.isPressed(Button::Back) || mappedInput.isPressed(Button::Left) ||
+                    mappedInput.isPressed(Button::Right) || mappedInput.isPressed(Button::Up) ||
+                    mappedInput.isPressed(Button::Down);
+  if (!thumbsPending_ || held) return;
+  if (!carousel_) {
+    generateMissingThumbs();
+  } else if (sideCover_.w > 0 && !generateCarouselThumb()) {
+    thumbsPending_ = false;
   }
 }
 
@@ -411,6 +416,19 @@ void InkHomeActivity::carouselStep(const int delta) {
   carouselIndex_ = (carouselIndex_ + delta + n) % n;
   thumbsPending_ = true;
   requestUpdate();
+}
+
+bool InkHomeActivity::inputPending(void* context) {
+  auto& input = static_cast<InkHomeActivity*>(context)->mappedInput;
+  input.update();
+  int x = 0, y = 0;
+  if (input.isScreenTouchHeld(x, y)) return true;
+  using Button = MappedInputManager::Button;
+  for (const Button b : {Button::Back, Button::Confirm, Button::Left, Button::Right, Button::Up, Button::Down,
+                         Button::PageBack, Button::PageForward}) {
+    if (input.isPressed(b)) return true;
+  }
+  return false;
 }
 
 // The middle book first, then its neighbours, one decode per call. Without a large free block nothing is decoded:
@@ -425,9 +443,12 @@ bool InkHomeActivity::generateCarouselThumb() {
     const std::string thumbPath = cover_cache::storedPath(book.coverBmpPath, renderer);
     if (thumbPath.empty() || Storage.exists(thumbPath.c_str())) continue;
     if (std::find(thumbsTried_.begin(), thumbsTried_.end(), thumbPath) != thumbsTried_.end()) continue;
+    cover_cache::setCancelCheck(&InkHomeActivity::inputPending, this);
     const auto result = cover_cache::make(book.path, book.coverBmpPath, renderer, "carousel");
+    cover_cache::setCancelCheck(nullptr, nullptr);
     if (result == cover_cache::Result::NoRoom) return false;
-    if (result == cover_cache::Result::Later) return true;  // asked again next pass
+    // Not yet, or interrupted by a key: asked again next pass.
+    if (result == cover_cache::Result::Later || result == cover_cache::Result::Cancelled) return true;
     if (result == cover_cache::Result::Made) {
       requestUpdate();
     } else {
@@ -446,8 +467,10 @@ void InkHomeActivity::generateMissingThumbs() {
   for (const auto& entry : books_) {
     const auto& book = entry.book;
     if (book.coverBmpPath.empty() || book.coverState == RecentBook::CoverState::Missing) continue;
+    cover_cache::setCancelCheck(&InkHomeActivity::inputPending, this);
     const auto result = cover_cache::make(book.path, book.coverBmpPath, renderer, "today");
-    if (result == cover_cache::Result::Later) {
+    cover_cache::setCancelCheck(nullptr, nullptr);
+    if (result == cover_cache::Result::Later || result == cover_cache::Result::Cancelled) {
       thumbsPending_ = true;  // asked again next pass
       break;
     }

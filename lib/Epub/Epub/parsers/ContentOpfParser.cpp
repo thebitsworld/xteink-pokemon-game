@@ -295,6 +295,14 @@ size_t ContentOpfParser::write(const uint8_t data) { return write(&data, 1); }
 
 size_t ContentOpfParser::write(const uint8_t* buffer, const size_t size) {
   if (!parser || parseFailed) return 0;
+  if (coverOnly && cancelCheck && ++chunksSinceCancelPoll >= 4) {
+    chunksSinceCancelPoll = 0;
+    if (cancelCheck(cancelContext)) {
+      cancelled = true;
+      parseFailed = true;
+      return 0;
+    }
+  }
 
   const uint8_t* currentBufferPos = buffer;
   auto remainingInBuffer = size;

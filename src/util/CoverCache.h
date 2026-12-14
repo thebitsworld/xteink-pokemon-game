@@ -46,6 +46,11 @@ bool knownWithoutCover(const std::string& storedCoverPath);
 Result make(const std::string& bookPath, const std::string& coverTemplate, GfxRenderer& renderer, const char* place,
             const Epub* loaded = nullptr);
 
+// The screen's "a key or touch is waiting" test. make() polls it while it reads the package and decodes (JPEG and
+// PNG) and returns Cancelled when it says yes, so a screen making covers answers keys at once instead of after a
+// decode of up to 17 s (a 2048x3072 PNG on the X3). Not used for the reader. nullptr clears.
+void setCancelCheck(bool (*check)(void* context), void* context);
+
 // Draws the stored cover fitted and centred in the box, framed; else a cover made earlier at exactly this size (older
 // firmware). False when the card has neither: the caller draws its placeholder.
 bool draw(const GfxRenderer& renderer, const std::string& coverTemplate, int x, int y, int w, int h);

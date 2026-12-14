@@ -77,6 +77,11 @@ enum PngFilter : uint8_t {
   PNG_FILTER_PAETH = 4,
 };
 
+// xteink-pokemon: setCancelCheck's hook and its outcome.
+bool (*s_cancelCheck)(void*) = nullptr;
+void* s_cancelContext = nullptr;
+bool s_cancelled = false;
+
 void yieldDuringDecode(uint8_t& rowsSinceYield) {
   if (++rowsSinceYield < 8) return;
   rowsSinceYield = 0;
@@ -491,6 +496,7 @@ static void convertScanlineToGray(const PngDecodeContext& ctx, uint8_t* grayRow)
 bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOut, int targetWidth, int targetHeight,
                                                    bool oneBit, bool crop, bool adaptiveContain,
                                                    ImageToneProfile toneProfile) {
+  s_cancelled = false;
   // Verify PNG signature
   uint8_t sig[8];
   if (pngFile.read(sig, 8) != 8 || memcmp(sig, PNG_SIGNATURE, 8) != 0) {
@@ -761,6 +767,12 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
 
   // Process each scanline
   for (uint32_t y = 0; y < height; y++) {
+    if (s_cancelCheck && (y & 15) == 0 && s_cancelCheck(s_cancelContext)) {
+      LOG_DBG("PNG", "Decode cancelled at row %u", static_cast<unsigned>(y));
+      s_cancelled = true;
+      success = false;
+      break;
+    }
     // Decode one scanline
     if (!decodeScanline(ctx)) {
       LOG_ERR("PNG", "Failed to decode scanline %u", y);
@@ -911,6 +923,14 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
   }
   return success;
 }
+
+void PngToBmpConverter::setCancelCheck(bool (*check)(void* context), void* context) {
+  s_cancelCheck = check;
+  s_cancelContext = context;
+  s_cancelled = false;
+}
+
+bool PngToBmpConverter::wasCancelled() { return s_cancelled; }
 
 bool PngToBmpConverter::pngFileToBmpStream(FsFile& pngFile, Print& bmpOut, bool crop, ImageToneProfile toneProfile) {
   // Use runtime display dimensions (swapped for portrait cover sizing)
