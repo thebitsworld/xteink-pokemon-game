@@ -276,6 +276,12 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      Hôm nay. Cài đặt dựng lại danh sách dưới khóa vẽ. Thử trên simulator X3 (mất thẻ, không ghi được, không thẻ:
      Back đứng yên, giữ Power tắt); chưa thử "lắp thẻ thì tự khởi động lại" và chưa thử trên máy thật. Màn không thẻ
      hiện tiếng Anh (ngôn ngữ nằm trong cài đặt trên thẻ).
+     **Log thứ năm (bản 0e041e04f):** `opf=` giờ 0,15-1,5 s (thường 0,4-0,8; trước 1,4-7,8), "Bất Diệt Bá Thể Quyết"
+     có bìa (1,3 s); chậm còn lại là `src=` (tới 6,4 s: PNG 1,45 MB không nén) và `dec=` (0,2-4 s). Hai cuốn không
+     bìa đúng là không làm được: "Đại phong thủy sư" không khai báo bìa, "Danh Sách Người Chơi" là WebP tên cover.png.
+     **Đã làm:** bìa không nén giải mã thẳng từ sách (`ZipFile::storedEntryRange`, PNG đọc từ vị trí trong sách, JPEG
+     qua `JpegToBmpConverter::setInputWindow`), không chép ra `cover_src`; simulator: ảnh bìa giống từng byte, cả
+     JPEG baseline/progressive không nén. Còn lại: thời gian giải mã ảnh lớn; WebP chưa đọc được.
 
 151. **(máy)** [nhỏ] **Thử phím mới trên X3** (2026-12-14, chủ chọn): máy không cảm ứng (X3, X4, X4 Classic) bấm phím
      trước = lên/xuống (giữ = lật trang), phím cạnh = lật trang danh sách / bước ngang, **giữ phím cạnh = đổi tab**

@@ -32,7 +32,9 @@
   Today and the Carousel no longer spend seconds retrying it on every visit.
 - **Covers of long books are found faster.** To find the cover, the reader no longer reads the book's whole contents
   list the way it does when opening it; it stops at the cover. On the X3 this step took up to 8 seconds per cover for
-  novels with thousands of chapters, and one book with 4,377 chapters got no cover at all.
+  novels with thousands of chapters, and one book with 4,377 chapters got no cover at all. A cover stored
+  uncompressed in the book (most big ones) is now read where it lies instead of being copied to the card first,
+  which took up to 6 seconds for a 1.5 MB picture on the X3.
 - **Settings > Display** lists **Home style** (Default / Carousel) and **Library view**.
 
 ### Fixed
