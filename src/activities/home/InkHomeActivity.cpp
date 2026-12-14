@@ -427,6 +427,7 @@ bool InkHomeActivity::generateCarouselThumb() {
     if (std::find(thumbsTried_.begin(), thumbsTried_.end(), thumbPath) != thumbsTried_.end()) continue;
     const auto result = cover_cache::make(book.path, book.coverBmpPath, renderer, "carousel");
     if (result == cover_cache::Result::NoRoom) return false;
+    if (result == cover_cache::Result::Later) return true;  // asked again next pass
     if (result == cover_cache::Result::Made) {
       requestUpdate();
     } else {
@@ -445,7 +446,12 @@ void InkHomeActivity::generateMissingThumbs() {
   for (const auto& entry : books_) {
     const auto& book = entry.book;
     if (book.coverBmpPath.empty() || book.coverState == RecentBook::CoverState::Missing) continue;
-    if (cover_cache::make(book.path, book.coverBmpPath, renderer, "today") == cover_cache::Result::Made) made = true;
+    const auto result = cover_cache::make(book.path, book.coverBmpPath, renderer, "today");
+    if (result == cover_cache::Result::Later) {
+      thumbsPending_ = true;  // asked again next pass
+      break;
+    }
+    if (result == cover_cache::Result::Made) made = true;
   }
   if (made) requestUpdate();
 }

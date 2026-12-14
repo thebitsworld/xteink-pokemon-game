@@ -15,6 +15,7 @@ class GfxRenderer;
 namespace cover_cache {
 
 constexpr uint32_t MIN_BLOCK_FOR_DECODE = 64 * 1024;
+constexpr unsigned long BOOT_SETTLE_MS = 10000;
 
 struct Size {
   int w = 0;
@@ -31,14 +32,17 @@ std::string storedPath(const std::string& coverTemplate, const GfxRenderer& rend
 uint32_t largestBlock();
 bool roomForDecode();
 
-enum class Result { Made, AlreadyThere, NoRoom, Failed, Cancelled };
+// Later: not now (the first seconds after boot, or the X3 / X4 Library scan running): try again on a later pass.
+enum class Result { Made, AlreadyThere, NoRoom, Failed, Cancelled, Later };
 
-// True when an earlier try failed with room to spare: the book's cover cannot be decoded, so no screen tries again.
-// The marker ("<stored>.nocover") lives in the book's cache folder, so deleting the cache retries it.
+// True when two tries failed with room to spare (the first leaves "<stored>.failed1"): the book's cover cannot be
+// decoded, so no screen tries again. The markers live in the book's cache folder, so deleting the cache retries it.
 bool knownWithoutCover(const std::string& storedCoverPath);
 
 // Makes the stored cover if it is missing. `place` names the screen in the log. `loaded` is an EPUB already loaded
 // by the caller (the reader), which saves parsing its package again. Failed at once for a book knownWithoutCover.
+// Screens other than the reader ("reader") get Later during the first BOOT_SETTLE_MS and while the C3's background
+// Library scan runs: the first carousel cover after a boot failed there with 114 KB free (the scan took the RAM).
 Result make(const std::string& bookPath, const std::string& coverTemplate, GfxRenderer& renderer, const char* place,
             const Epub* loaded = nullptr);
 

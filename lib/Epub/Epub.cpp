@@ -1462,7 +1462,10 @@ bool Epub::generateThumbBmpFromSource(int height, const GfxRenderer* renderer, c
   return generateThumbBmpFromSource(0, height, renderer, readerFontId);
 }
 
+Epub::ThumbTimings Epub::lastThumbTimings;
+
 bool Epub::generateThumbBmpFromSource(int width, int height, const GfxRenderer* renderer, const int readerFontId) {
+  lastThumbTimings = ThumbTimings{};
   normalizeThumbDimensions(width, height);
   const std::string thumbPath = getThumbBmpPathForDimensions(cachePath, width, height);
   if (cachedBmpMatchesDimensions(thumbPath, width, height)) return true;
@@ -1473,10 +1476,13 @@ bool Epub::generateThumbBmpFromSource(int width, int height, const GfxRenderer* 
     return false;
   }
   setupCacheDir();
-  if (!parseContentOpf(*metadata, /*writeSpineEntries=*/false, /*collectCssFiles=*/false)) {
-    return false;
-  }
-  return generateThumbBmpInternal(width, height, false, renderer, readerFontId, &metadata->coverItemHref);
+  const uint32_t parseStart = millis();
+  const bool parsed = parseContentOpf(*metadata, /*writeSpineEntries=*/false, /*collectCssFiles=*/false);
+  const uint32_t parseMs = millis() - parseStart;
+  if (!parsed) return false;
+  const bool made = generateThumbBmpInternal(width, height, false, renderer, readerFontId, &metadata->coverItemHref);
+  lastThumbTimings.parseMs = parseMs;
+  return made;
 }
 
 bool Epub::generateAdaptiveThumbBmp(int width, int height, const GfxRenderer* renderer, const int readerFontId) const {
@@ -1574,7 +1580,15 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
   }
 
   const auto& coverImageHref = coverHrefOverride ? *coverHrefOverride : bookMetadataCache->coreMetadata.coverItemHref;
+  lastThumbTimings = ThumbTimings{};
+  const uint32_t sourceStart = millis();
   const CoverFormat format = coverImageHref.empty() ? CoverFormat::None : coverFormatOf(coverImageHref);
+  lastThumbTimings.sourceMs = millis() - sourceStart;
+  // The decode's time, whichever branch returns.
+  struct DecodeClock {
+    uint32_t start = millis();
+    ~DecodeClock() { lastThumbTimings.decodeMs = millis() - start; }
+  } decodeClock;
   if (coverImageHref.empty()) {
     LOG_DBG("EBP", "No known cover image for thumbnail");
   } else if (format == CoverFormat::Jpeg) {

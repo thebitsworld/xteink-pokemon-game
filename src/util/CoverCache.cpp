@@ -15,9 +15,11 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 
 #include "CrossPointSettings.h"
 #include "components/UITheme.h"
+#include "library/LibraryScan.h"
 
 #if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
 #include <esp_heap_caps.h>
@@ -61,6 +63,8 @@ const char* resultName(const Result r) {
       return "no_room";
     case Result::Cancelled:
       return "cancelled";
+    case Result::Later:
+      return "later";
     case Result::Failed:
       break;
   }
@@ -170,6 +174,14 @@ bool knownWithoutCover(const std::string& storedCoverPath) {
 
 Result make(const std::string& bookPath, const std::string& coverTemplate, GfxRenderer& renderer, const char* place,
             const Epub* loaded) {
+  // Checked first: no card access while waiting.
+  if (std::strcmp(place, "reader") != 0) {
+    bool busy = millis() < BOOT_SETTLE_MS;
+#if !defined(BOARD_HAS_PSRAM)
+    busy = busy || library_scan::running();
+#endif
+    if (busy) return Result::Later;
+  }
   const std::string path = storedPath(coverTemplate, renderer);
   if (path.empty()) return Result::Failed;
   if (Storage.exists(path.c_str())) return Result::AlreadyThere;
@@ -196,12 +208,19 @@ Result make(const std::string& bookPath, const std::string& coverTemplate, GfxRe
   Result result = made ? Result::Made : Result::Failed;
   if (!made && JpegToBmpConverter::wasCancelled()) result = Result::Cancelled;
   if (result == Result::Failed && blockBefore >= MIN_BLOCK_FOR_DECODE + 16u * 1024u) {
-    // Room to spare for the decode, so the file is at fault: remember it rather than spend seconds on every visit.
+    // Room to spare for the decode, so the file is likely at fault. The second such failure marks the book for good
+    // (a single one may still be memory taken during the decode); until then each visit retries once.
+    const std::string first = path + ".failed1";
+    const bool again = Storage.exists(first.c_str());
     FsFile marker;
-    if (Storage.openFileForWrite("CVR", path + ".nocover", marker)) marker.close();
+    if (Storage.openFileForWrite("CVR", again ? path + ".nocover" : first, marker)) marker.close();
   }
-  char detail[96];
-  snprintf(detail, sizeof(detail), "%s before_block=%u", baseName(bookPath), static_cast<unsigned>(blockBefore));
+  // Phases (EPUB): package read, cover copied out / sniffed, decode.
+  const Epub::ThumbTimings phases = FsHelpers::hasEpubExtension(bookPath) ? Epub::lastThumbTimings : Epub::ThumbTimings{};
+  char detail[176];
+  snprintf(detail, sizeof(detail), "opf=%u src=%u dec=%u %s before_block=%u", static_cast<unsigned>(phases.parseMs),
+           static_cast<unsigned>(phases.sourceMs), static_cast<unsigned>(phases.decodeMs), baseName(bookPath),
+           static_cast<unsigned>(blockBefore));
   logRam(place, resultName(result), detail, static_cast<long>(millis() - start));
   return result;
 }
@@ -218,7 +237,7 @@ void logRam(const char* place, const char* event, const char* detail, const long
   const uint32_t freeHeap = ESP.getFreeHeap();
   const uint32_t block = ESP.getMaxAllocHeap();
   const uint32_t pblock = psramBlock();
-  char line[224];
+  char line[320];
   const int len = snprintf(line, sizeof(line), "%lu,%s,%s,%s,%s,%u,%u,%u,%ld,%s\n", millis(), AppVersion::version(),
                            deviceName(), place, event, static_cast<unsigned>(freeHeap), static_cast<unsigned>(block),
                            static_cast<unsigned>(pblock), durationMs, detail ? detail : "");

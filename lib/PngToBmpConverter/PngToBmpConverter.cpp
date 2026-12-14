@@ -731,6 +731,30 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
     }
     nextOutY_srcStart = geometry.srcYOffset_fp + geometry.scaleY_fp;
   }
+  // xteink-pokemon: each output column's source span, worked out once (it was two 64-bit products per pixel per
+  // row, done in software on the ESP32-C3).
+  std::unique_ptr<uint16_t[]> colStart;
+  std::unique_ptr<uint16_t[]> colEnd;
+  if (needsScaling) {
+    colStart = makeUniqueNoThrow<uint16_t[]>(outWidth);
+    colEnd = makeUniqueNoThrow<uint16_t[]>(outWidth);
+    if (!colStart || !colEnd) {
+      LOG_ERR("PNG", "OOM: column spans");
+      return false;
+    }
+    for (int outX = 0; outX < outWidth; outX++) {
+      const uint64_t srcXStart_fp =
+          static_cast<uint64_t>(geometry.srcXOffset_fp) + static_cast<uint64_t>(outX) * geometry.scaleX_fp;
+      const uint64_t srcXEnd_fp =
+          static_cast<uint64_t>(geometry.srcXOffset_fp) + static_cast<uint64_t>(outX + 1) * geometry.scaleX_fp;
+      colStart[outX] = static_cast<uint16_t>(std::min(static_cast<int>(width) - 1, static_cast<int>(srcXStart_fp >> 16)));
+      colEnd[outX] = static_cast<uint16_t>(std::min(static_cast<int>(width), static_cast<int>(srcXEnd_fp >> 16)));
+    }
+  }
+  // A big picture shrunk a lot: at most this many source rows go into one output row (the rest are still inflated
+  // and unfiltered - the next row needs them - but not converted or summed).
+  constexpr int MAX_ROWS_PER_OUTPUT_ROW = 2;
+  int rowsInAccum = 0;
 
   bool success = true;
   uint8_t rowsSinceYield = 0;
@@ -744,10 +768,9 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
       break;
     }
 
-    // Batch-convert entire scanline to grayscale (one branch, tight loop)
-    convertScanlineToGray(ctx, grayRow);
-
     if (!needsScaling) {
+      // Batch-convert entire scanline to grayscale (one branch, tight loop)
+      convertScanlineToGray(ctx, grayRow);
       // Direct output (no scaling)
       memset(rowBuffer, 0, bytesPerRow);
 
@@ -789,32 +812,31 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
     } else {
       const uint64_t srcY_fp = static_cast<uint64_t>(y + 1) << 16;
       if (srcY_fp <= geometry.srcYOffset_fp) {
+        // Swap current/previous row buffers (the next row's filter reads this one)
+        uint8_t* temp = ctx.previousRow;
+        ctx.previousRow = ctx.currentRow;
+        ctx.currentRow = temp;
         continue;
       }
 
       // Area-averaging scaling (same as JpegToBmpConverter)
-      for (int outX = 0; outX < outWidth; outX++) {
-        const uint64_t srcXStart_fp =
-            static_cast<uint64_t>(geometry.srcXOffset_fp) + static_cast<uint64_t>(outX) * geometry.scaleX_fp;
-        const uint64_t srcXEnd_fp =
-            static_cast<uint64_t>(geometry.srcXOffset_fp) + static_cast<uint64_t>(outX + 1) * geometry.scaleX_fp;
-        const int srcXStart = std::min(static_cast<int>(width) - 1, static_cast<int>(srcXStart_fp >> 16));
-        const int srcXEnd = std::min(static_cast<int>(width), static_cast<int>(srcXEnd_fp >> 16));
-
-        int sum = 0;
-        int count = 0;
-        for (int srcX = srcXStart; srcX < srcXEnd && srcX < static_cast<int>(width); srcX++) {
-          sum += grayRow[srcX];
-          count++;
+      if (rowsInAccum < MAX_ROWS_PER_OUTPUT_ROW) {
+        convertScanlineToGray(ctx, grayRow);
+        ++rowsInAccum;
+        for (int outX = 0; outX < outWidth; outX++) {
+          const int srcXStart = colStart[outX];
+          const int srcXEnd = colEnd[outX];
+          int sum = 0;
+          int count = 0;
+          for (int srcX = srcXStart; srcX < srcXEnd; srcX++) sum += grayRow[srcX];
+          if (srcXEnd > srcXStart) count = srcXEnd - srcXStart;
+          if (count == 0) {
+            sum = grayRow[srcXStart];
+            count = 1;
+          }
+          rowAccum[outX] += sum;
+          rowCount[outX] += count;
         }
-
-        if (count == 0 && srcXStart < static_cast<int>(width)) {
-          sum = grayRow[srcXStart];
-          count = 1;
-        }
-
-        rowAccum[outX] += sum;
-        rowCount[outX] += count;
       }
 
       // Check if we've crossed into the next output row(s)
@@ -875,6 +897,7 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
         // Moving to next source row - reset accumulators
         memset(rowAccum.get(), 0, outWidth * sizeof(uint32_t));
         memset(rowCount.get(), 0, outWidth * sizeof(uint32_t));
+        rowsInAccum = 0;
       }
     }
 

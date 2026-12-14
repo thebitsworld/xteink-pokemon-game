@@ -194,6 +194,14 @@ class Epub {
   // Called with two distinct, missing carousel sizes. False requests the single-size fallback.
   bool tryGenerateJpegThumbPair(int width, int height, int secondWidth, int secondHeight, const GfxRenderer& renderer,
                                 int readerFontId) const;
+  // Where the last thumbnail's time went (ms), for the cover log: the package read (FromSource only), the cover
+  // picture copied out of the book (or found cached) and sniffed, the decode.
+  struct ThumbTimings {
+    uint32_t parseMs = 0;
+    uint32_t sourceMs = 0;
+    uint32_t decodeMs = 0;
+  };
+  static ThumbTimings lastThumbTimings;
   bool generateThumbBmpFromSource(int height, const GfxRenderer* renderer = nullptr, int readerFontId = 0);
   bool generateThumbBmpFromSource(int width, int height, const GfxRenderer* renderer = nullptr, int readerFontId = 0);
   // Writes a thumbnail that can either crop-to-fill or contain unusual cover
