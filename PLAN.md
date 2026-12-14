@@ -286,6 +286,10 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      1024x1536 5,6 s, 2048x3072 6,2 MB 17,4 s). Chủ: trong lúc làm bìa máy không nhận phím. **Đã làm:** mọi phím /
      chạm dừng bìa đang làm ngay (`cover_cache::setCancelCheck` -> JPEG, PNG mới có `setCancelCheck`, đọc OPF chỉ-bìa)
      ở Thư viện, Carousel, Hôm nay; Hôm nay/Carousel làm bìa ở cuối lượt, sau phím. Simulator: dừng trong 3-14 ms.
+     **Log thứ bảy (bản e68764fef):** phím đã dừng được bìa ("cancelled" rồi làm lại sau). Chủ: sang trang Thư viện
+     thì trang trắng, chờ bìa xong mới hiện. **Đã làm (915925d7e):** vẽ trang (tên sách, bìa có sẵn) trước, xong mới
+     làm bìa thiếu. Kèm (40b61eb6a): phím lúc đọc OPF bị tính "failed" (đọc ZIP coi dừng là đọc xong) - giờ là
+     "cancelled"; chép bìa nén ra thẻ cũng dừng được (4,3 s một cuốn). Bản X3 40b61eb6a đã chép vào thẻ.
 
 151. **(máy)** [nhỏ] **Thử phím mới trên X3** (2026-12-14, chủ chọn): máy không cảm ứng (X3, X4, X4 Classic) bấm phím
      trước = lên/xuống (giữ = lật trang), phím cạnh = lật trang danh sách / bước ngang, **giữ phím cạnh = đổi tab**

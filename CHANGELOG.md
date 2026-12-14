@@ -38,6 +38,8 @@
 - **Keys answer while covers are being made.** Any key or touch now stops the cover in progress at once (it is made
   again later) in the Library, the Carousel and Today. Before, only JPEG covers could be interrupted, and a large PNG
   cover kept the X3 from answering for up to 17 seconds.
+- **The Library shows the page at once.** After a page turn the titles appear first and the covers fill in as they
+  are made; before, the page stayed blank until the first missing cover was done.
 - **Settings > Display** lists **Home style** (Default / Carousel) and **Library view**.
 
 ### Fixed
