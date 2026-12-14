@@ -797,8 +797,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t libraryView = 0;
   // xteink-pokemon: Today tab layout. 0 = the cards, 1 = Carousel (recent books' covers, PLAN 53).
   uint8_t homeStyle = 0;
-  // xteink-pokemon: the UI's built-in variant, ink::Style (0 standard, 1 compact, 2 roomy, 3 square; PLAN 68).
-  uint8_t uiStyle = 0;
   uint8_t librarySortMethod = 4;
   uint8_t librarySortDescending = 1;
   uint8_t libraryListExpanded = 1;

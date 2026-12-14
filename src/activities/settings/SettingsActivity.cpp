@@ -2084,15 +2084,11 @@ void SettingsActivity::renderInk() {
                 : ink::tabStrip(renderer, t, y, inkTabs()) + t.gap;
     renderer.fillRect(x, y, w, t.border, true);
     y += t.border;
-    // Every group on one page: rows shrink when a roomy Interface style would push the last one under the key hints.
-    ink::Theme rows = t;
-    const int listBottom = t.touch ? bottom : renderer.getScreenHeight() - t.hintBarH;
-    if (categoryCount > 0) rows.bigRowH = std::min(t.bigRowH, (listBottom - y) / categoryCount);
     for (int i = 0; i < categoryCount; ++i) {
-      ink::categoryRow(renderer, rows, x, y, w, inkCategoryIcon(i), I18N.get(categoryNames[i]),
+      ink::categoryRow(renderer, t, x, y, w, inkCategoryIcon(i), I18N.get(categoryNames[i]),
                        I18N.get(inkCategoryHint(i)), !t.touch && i == selectedCategoryIndex);
-      touch.add(Rect{x, y, w, rows.bigRowH}, INK_CATEGORY_ID + i, TouchRegistry::Item);
-      y += rows.bigRowH;
+      touch.add(Rect{x, y, w, t.bigRowH}, INK_CATEGORY_ID + i, TouchRegistry::Item);
+      y += t.bigRowH;
     }
     if (!t.touch) {
       const char* hints[4] = {tr(STR_BACK), tr(STR_OPEN), inkFrontHintPrev(), inkFrontHintNext()};

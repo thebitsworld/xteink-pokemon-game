@@ -29,16 +29,6 @@ struct FontIds {
 
 enum class Device : uint8_t { X4, X3, Plus };
 
-// Built-in variants of the theme (Settings > Display > Interface style, PLAN 68, owner's choice 2026-12-14): the same
-// screens with other sizes and lines. Values are saved in the settings file: append only.
-enum class Style : uint8_t {
-  Standard = 0,  // the approved design
-  Compact = 1,   // lower rows, less air: more on a page
-  Roomy = 2,     // taller rows, text one size up
-  Square = 3,    // no rounded corners, heavier lines
-};
-inline constexpr uint8_t STYLE_COUNT = 4;
-
 struct Theme {
   bool touch = false;
   int ppi = 219;
@@ -65,7 +55,7 @@ struct Theme {
   Font title;
 };
 
-Theme themeFor(Device device, bool touch, const FontIds& fonts, Style style = Style::Standard);
+Theme themeFor(Device device, bool touch, const FontIds& fonts);
 
 int mm(const Theme& t, float millimetres);
 
