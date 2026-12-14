@@ -263,6 +263,12 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      treo khi danh sách rỗng (kiểm tra bản hiện tại).
      Chủ (cùng ngày): máy mở lại được, đang lên bản mới nhất; nghi sụt nguồn khi pin yếu (số % pin của firmware trên
      X3 không đáng tin), chủ theo dõi thêm.
+     **Log thứ tư (bản 18365c020, chủ: "bìa trong Thư viện vẫn chậm"):** 25 bìa, mỗi bìa 2-13 s; `opf=` 1,4-7,8 s
+     (sách 2.400-4.400 chương: bìa nằm cuối manifest, mỗi mục bị ghi ra tệp tạm trên thẻ và so với mọi id trước),
+     `src=` tới 6 s khi ảnh bìa lớn không nén (1,5 MB), `dec=` 0,4-3,9 s; "Bất Diệt Bá Thể Quyết" (4.377 mục)
+     failed. **Đã làm (0e041e04f):** đọc OPF chế độ chỉ-tìm-bìa (không tệp tạm, không so id, dừng khi thấy bìa);
+     simulator: đọc OPF nhanh 5-7 lần, cuốn 4.377 mục tạo được bìa. Bản X3 đã chép vào thẻ của chủ. Còn có thể làm:
+     không chép ảnh bìa lớn ra `cover_src` mà giải mã thẳng từ sách (ảnh không nén).
 
 151. **(máy)** [nhỏ] **Thử phím mới trên X3** (2026-12-14, chủ chọn): máy không cảm ứng (X3, X4, X4 Classic) bấm phím
      trước = lên/xuống (giữ = lật trang), phím cạnh = lật trang danh sách / bước ngang, **giữ phím cạnh = đổi tab**
