@@ -39,11 +39,13 @@ constexpr uint32_t RETRY_CANCELLED_MS = 2000;    // stopped (a book opened, USB 
 constexpr uint32_t RETRY_FAILED_MS = 60000;      // a card error or no memory
 constexpr uint32_t RETRY_DEGRADED_MS = 600000;   // built short of RAM (unsorted ranks...): not again at once
 constexpr size_t MAX_REMOVALS = 64;              // more deletions than this before the edit runs: a scan instead
+constexpr uint32_t QUIET_MS = 2000;              // S3: the scan leaves the card alone this long after a key or a touch
 
 std::atomic<Job> pendingJob{Job::None};  // handed to the worker
 std::atomic<bool> working{false};        // the worker has a job
 std::atomic<bool> stopFlag{false};
 std::atomic<bool> pauseFlag{false};
+std::atomic<uint32_t> lastInputMs{0};  // S3: when the reader was last touched or pressed (0 = never)
 std::atomic<bool> sleeping{false};
 std::atomic<bool> blockedFlag{false};  // USB Drive has the card
 std::atomic<Install> install{Install::Idle};
@@ -72,7 +74,14 @@ bool retryArmed = false;
 bool cancelRequested(void*) {
   while (true) {
     if (stopFlag.load()) return true;
-    if (!pauseFlag.load()) return false;
+#if !LIBRARY_SCAN_SMALL_DEVICE
+    // The worker has its own core, but the card is shared: while the reader is in use, the screen's reads go first.
+    const uint32_t input = lastInputMs.load();
+    const bool quiet = input == 0 || millis() - input >= QUIET_MS;
+#else
+    const bool quiet = true;
+#endif
+    if (!pauseFlag.load() && quiet) return false;
     delay(100);
   }
 }
@@ -224,6 +233,9 @@ void waitStopped() {
 void tick(const bool allowed, const bool blocked, const bool userInput) {
   if (userInput) sleeping = false;
   const uint32_t now = millis();
+#if !LIBRARY_SCAN_SMALL_DEVICE
+  if (userInput) lastInputMs = now | 1;
+#endif
 
   bool stop = blocked || sleeping.load();
 #if LIBRARY_SCAN_SMALL_DEVICE
