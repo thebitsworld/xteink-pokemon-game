@@ -255,7 +255,7 @@ int8_t ContentOpfParser::findCollection(const char* id) {
 }
 
 bool ContentOpfParser::setup() {
-  if (!metadataOnly && !itemIndexArena.init(ITEM_INDEX_ARENA_SLAB_BYTES)) {
+  if (!metadataOnly && !coverOnly && !itemIndexArena.init(ITEM_INDEX_ARENA_SLAB_BYTES)) {
     LOG_ERR("COF", "Failed to allocate manifest index arena (%u bytes)",
             static_cast<unsigned>(ITEM_INDEX_ARENA_SLAB_BYTES));
     lowMemoryFailure = true;
@@ -279,7 +279,7 @@ ContentOpfParser::~ContentOpfParser() {
   destroyXmlParser(parser);
   // metadataOnly stops before <manifest>/<spine>/<guide> ever open the item
   // cache file, so there is nothing below to close or remove.
-  if (metadataOnly) {
+  if (metadataOnly || coverOnly) {
     return;
   }
   if (tempItemStore) {
@@ -326,7 +326,7 @@ size_t ContentOpfParser::write(const uint8_t* buffer, const size_t size) {
     remainingInBuffer -= toRead;
     remainingSize -= toRead;
 
-    if (metadataOnly && metadataComplete) {
+    if (finished()) {
       // Signal the caller to stop feeding bytes (Epub::readItemContentsToStream's
       // allowEarlyStop) with a short count. `size - remainingInBuffer` is how
       // much of THIS call was actually consumed; if that happens to equal the
@@ -344,7 +344,7 @@ void XMLCALL ContentOpfParser::startElement(void* userData, const XML_Char* name
   auto* self = static_cast<ContentOpfParser*>(userData);
   (void)atts;
 
-  if (self->metadataOnly && self->metadataComplete) {
+  if (self->finished()) {
     return;
   }
   // A metadata-only read is done the moment any of these open: well-formed
@@ -417,6 +417,7 @@ void XMLCALL ContentOpfParser::startElement(void* userData, const XML_Char* name
 
   if (self->state == IN_PACKAGE && isOpfElement(name, "manifest")) {
     self->state = IN_MANIFEST;
+    if (self->coverOnly) return;
     if (!Storage.openFileForWrite("COF", self->cachePath + itemCacheFile, self->tempItemStore)) {
       LOG_ERR("COF", "Couldn't open temp items file for writing. This is probably going to be a fatal error.");
     }
@@ -425,6 +426,7 @@ void XMLCALL ContentOpfParser::startElement(void* userData, const XML_Char* name
 
   if (self->state == IN_PACKAGE && isOpfElement(name, "spine")) {
     self->state = IN_SPINE;
+    if (self->coverOnly) return;
     if (!Storage.openFileForRead("COF", self->cachePath + itemCacheFile, self->tempItemStore)) {
       LOG_ERR("COF", "Couldn't open temp items file for reading. This is probably going to be a fatal error.");
     }
@@ -438,6 +440,7 @@ void XMLCALL ContentOpfParser::startElement(void* userData, const XML_Char* name
 
   if (self->state == IN_PACKAGE && isOpfElement(name, "guide")) {
     self->state = IN_GUIDE;
+    if (self->coverOnly) return;
     // TODO Remove print
     if (!Storage.openFileForRead("COF", self->cachePath + itemCacheFile, self->tempItemStore)) {
       LOG_ERR("COF", "Couldn't open temp items file for reading. This is probably going to be a fatal error.");
@@ -501,6 +504,36 @@ void XMLCALL ContentOpfParser::startElement(void* userData, const XML_Char* name
         self->state = isCollection ? IN_BOOK_COLLECTION
                                    : (isCollectionType ? IN_BOOK_COLLECTION_TYPE : IN_BOOK_COLLECTION_POSITION);
       }
+    }
+    return;
+  }
+
+  if (self->coverOnly && self->state == IN_MANIFEST && isOpfElement(name, "item")) {
+    const char* itemId = nullptr;
+    const char* rawHref = nullptr;
+    const char* mediaType = nullptr;
+    const char* properties = nullptr;
+    for (int i = 0; atts[i]; i += 2) {
+      if (strcmp(atts[i], "id") == 0) {
+        itemId = atts[i + 1];
+      } else if (strcmp(atts[i], "href") == 0) {
+        rawHref = atts[i + 1];
+      } else if (strcmp(atts[i], "media-type") == 0) {
+        mediaType = atts[i + 1];
+      } else if (strcmp(atts[i], "properties") == 0) {
+        properties = atts[i + 1];
+      }
+    }
+    if (!rawHref) return;
+    bool isCover = itemId && !self->coverItemId.empty() && self->coverItemId == itemId && mediaType &&
+                   startsWithImageMediaType(mediaType);
+    if (!isCover && properties) {
+      const std::string props(properties);
+      isCover = props == "cover-image" || props.find("cover-image ") == 0 ||
+                props.find(" cover-image") != std::string::npos;
+    }
+    if (isCover) {
+      self->coverItemHref = FsHelpers::normalisePath(FsHelpers::decodeUriEscapes(self->baseContentPath + rawHref));
     }
     return;
   }
@@ -647,7 +680,7 @@ void XMLCALL ContentOpfParser::startElement(void* userData, const XML_Char* name
 void XMLCALL ContentOpfParser::characterData(void* userData, const XML_Char* s, const int len) {
   auto* self = static_cast<ContentOpfParser*>(userData);
 
-  if (self->metadataOnly && self->metadataComplete) {
+  if (self->finished()) {
     return;
   }
 
@@ -692,7 +725,7 @@ void XMLCALL ContentOpfParser::endElement(void* userData, const XML_Char* name) 
   auto* self = static_cast<ContentOpfParser*>(userData);
   (void)name;
 
-  if (self->metadataOnly && self->metadataComplete) {
+  if (self->finished()) {
     return;
   }
 

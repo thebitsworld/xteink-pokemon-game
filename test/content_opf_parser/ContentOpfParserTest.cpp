@@ -152,6 +152,52 @@ TEST(ContentOpfParserMetadata, StopsBeforeManifestWithoutOpeningTemporaryStorage
   EXPECT_EQ(Storage.readOpens, 0);
 }
 
+TEST(ContentOpfParserCoverOnly, FindsTheMetaCoverWithoutTemporaryStorageAndStops) {
+  const std::string xml = R"(<package xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata>
+    <dc:title>Long Novel</dc:title><meta name="cover" content="cover-img"/>
+  </metadata><manifest>
+    <item id="c1" href="Text/c1.xhtml" media-type="application/xhtml+xml"/>
+    <item id="c2" href="Text/c2.xhtml" media-type="application/xhtml+xml"/>
+    <item id="cover-img" href="Images/cover.jpg" media-type="image/jpeg"/>
+  </manifest><spine><itemref idref="c1"/><itemref idref="c2"/></spine></package>)";
+  Storage = {};
+  ContentOpfParser parser(kMissingCachePath, kContentPath, xml.size(), nullptr, /*collectCssFiles=*/false,
+                          /*metadataOnly=*/false, /*coverOnly=*/true);
+
+  ASSERT_TRUE(parser.setup());
+  EXPECT_LT(parser.write(reinterpret_cast<const uint8_t*>(xml.data()), xml.size()), xml.size());
+  EXPECT_EQ(parser.coverItemHref, "OPS/Images/cover.jpg");
+  EXPECT_EQ(Storage.writeOpens, 0);
+  EXPECT_EQ(Storage.readOpens, 0);
+}
+
+TEST(ContentOpfParserCoverOnly, SkipsANonImageMetaCoverAndTakesTheCoverImageProperty) {
+  const std::string xml = R"(<package><metadata><meta name="cover" content="cover-page"/></metadata><manifest>
+    <item id="cover-page" href="cover.xhtml" media-type="application/xhtml+xml"/>
+    <item id="art" href="art.png" media-type="image/png" properties="cover-image"/>
+  </manifest><spine/></package>)";
+  Storage = {};
+  ContentOpfParser parser(kMissingCachePath, kContentPath, xml.size(), nullptr, false, false, /*coverOnly=*/true);
+
+  ASSERT_TRUE(parser.setup());
+  parser.write(reinterpret_cast<const uint8_t*>(xml.data()), xml.size());
+  EXPECT_EQ(parser.coverItemHref, "OPS/art.png");
+}
+
+TEST(ContentOpfParserCoverOnly, WithoutACoverReadsToTheGuideFallback) {
+  const std::string xml = R"(<package><metadata/><manifest>
+    <item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/>
+  </manifest><spine><itemref idref="c1"/></spine><guide><reference type="cover" href="c1.xhtml"/></guide></package>)";
+  Storage = {};
+  ContentOpfParser parser(kMissingCachePath, kContentPath, xml.size(), nullptr, false, false, /*coverOnly=*/true);
+
+  parse(parser, xml);
+  EXPECT_TRUE(parser.coverItemHref.empty());
+  EXPECT_EQ(parser.guideCoverPageHref, "OPS/c1.xhtml");
+  EXPECT_EQ(Storage.writeOpens, 0);
+  EXPECT_EQ(Storage.readOpens, 0);
+}
+
 TEST(ContentOpfParserMetadata, NeverEntersManifestWhenMetadataElementIsMissing) {
   const std::string xml =
       R"(<package><manifest><item id="chapter" href="chapter.xhtml"/></manifest><spine/></package>)";

@@ -37,6 +37,11 @@ class ContentOpfParser final : public Print {
   BookMetadataCache* cache;
   const bool metadataOnly;
   bool metadataComplete = false;
+  // xteink-pokemon: a cover lookup (the Library's thumbnails) needs only the cover's href: no manifest rows on the
+  // card, no duplicate-id scan, and the stream stops once the cover is known (it was 1.5-8 s on the X3 for books
+  // with thousands of chapters).
+  const bool coverOnly;
+  bool finished() const { return (metadataOnly && metadataComplete) || (coverOnly && !coverItemHref.empty()); }
   HalFile tempItemStore;
   std::string coverItemId;
   Arena itemIndexArena;
@@ -148,12 +153,13 @@ class ContentOpfParser final : public Print {
 
   explicit ContentOpfParser(const std::string& cachePath, const std::string& baseContentPath, const size_t xmlSize,
                             BookMetadataCache* cache, const bool collectCssFiles = true,
-                            const bool metadataOnly = false)
+                            const bool metadataOnly = false, const bool coverOnly = false)
       : cachePath(cachePath),
         baseContentPath(baseContentPath),
         remainingSize(xmlSize),
         cache(cache),
         metadataOnly(metadataOnly),
+        coverOnly(coverOnly && !metadataOnly && !cache),
         collectCssFiles(collectCssFiles) {}
   ~ContentOpfParser() override;
 

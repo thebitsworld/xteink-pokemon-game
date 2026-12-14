@@ -500,7 +500,7 @@ bool Epub::findContentOpfFile(std::string* contentOpfFile) const {
 
 bool Epub::parseContentOpf(BookMetadataCache::BookMetadata& bookMetadata, const bool writeSpineEntries,
                            const bool collectCssFiles, const bool metadataOnly, std::string* seriesIndex,
-                           SyncMetadata* syncMetadata) {
+                           SyncMetadata* syncMetadata, const bool coverOnly) {
   std::string contentOpfFilePath;
   if (!findContentOpfFile(&contentOpfFilePath)) {
     LOG_ERR("EBP", "Could not find content.opf in zip");
@@ -516,7 +516,8 @@ bool Epub::parseContentOpf(BookMetadataCache::BookMetadata& bookMetadata, const 
   }
 
   ContentOpfParser opfParser(getCachePath(), getBasePath(), contentOpfSize,
-                             writeSpineEntries ? bookMetadataCache.get() : nullptr, collectCssFiles, metadataOnly);
+                             writeSpineEntries ? bookMetadataCache.get() : nullptr, collectCssFiles, metadataOnly,
+                             coverOnly);
   if (!opfParser.setup()) {
     LOG_ERR("EBP", "Could not setup content.opf parser");
     if (opfParser.failedForLowMemory()) {
@@ -529,7 +530,7 @@ bool Epub::parseContentOpf(BookMetadataCache::BookMetadata& bookMetadata, const 
   // parser has left </metadata>, well before the manifest/spine/guide of a
   // large content.opf; readItemContentsToStream() reports that as a short
   // write rather than a full success, so it is not itself a read failure here.
-  if (!readItemContentsToStream(contentOpfFilePath, opfParser, 1024, metadataOnly)) {
+  if (!readItemContentsToStream(contentOpfFilePath, opfParser, 1024, metadataOnly || coverOnly)) {
     LOG_ERR("EBP", "Could not read content.opf");
     if (opfParser.failedForLowMemory()) {
       lastLoadFailure = OpenFailure::OutOfMemory;
@@ -1477,7 +1478,8 @@ bool Epub::generateThumbBmpFromSource(int width, int height, const GfxRenderer* 
   }
   setupCacheDir();
   const uint32_t parseStart = millis();
-  const bool parsed = parseContentOpf(*metadata, /*writeSpineEntries=*/false, /*collectCssFiles=*/false);
+  const bool parsed = parseContentOpf(*metadata, /*writeSpineEntries=*/false, /*collectCssFiles=*/false,
+                                      /*metadataOnly=*/false, nullptr, nullptr, /*coverOnly=*/true);
   const uint32_t parseMs = millis() - parseStart;
   if (!parsed) return false;
   const bool made = generateThumbBmpInternal(width, height, false, renderer, readerFontId, &metadata->coverItemHref);
