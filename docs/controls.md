@@ -41,16 +41,21 @@ unlock), refresh the screen or take a screenshot.
 
 ## Moving Through Lists (Button Devices)
 
-Outside the reader, the buttons work the same way on every tab and list:
+Outside the reader, the buttons work the same way on every tab (Today, Library,
+Pokemon, Apps, Settings):
 
-- **Left/Right** switch between the tabs (Today, Library, Pokemon, Apps, Settings).
-- **Up/Down** move one item at a time. Every list wraps around: **Down** on the
-  last item goes back to the first, and **Up** on the first item goes to the last.
-  In the Library, the filter chips at the top are part of that loop.
-- **Holding a side button** for about half a second in the Library or Apps turns
-  a whole page forward or back. Hold it longer to keep turning, one page every
-  0.8 seconds. Past the last page you are back on the first.
+- The **front arrow buttons** (the third and fourth front buttons, shown as ▲ and
+  ▼ in the hint bar) move up and down one item at a time. Hold one to move a whole
+  page. Every list wraps around: past the last item you are back on the first. In
+  the Library, the filter chips at the top are part of that loop.
+- A **side button** pressed turns a whole page of the Library or Apps (on Today's
+  Carousel it picks the next or previous book).
+- **Holding a side button** changes tab: the lower one goes to the next tab, the
+  upper one to the previous tab. Keep holding to go on, one tab every 0.8 seconds.
 - **Confirm** opens the selected item and **Back** goes up one level.
+
+Menus and Settings keep CrossInk's pairs: the front arrow buttons move through the
+rows, the side buttons change the group or the value.
 
 ## Settings Menu Layout
 

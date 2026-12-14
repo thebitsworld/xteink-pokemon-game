@@ -119,9 +119,11 @@ Upon turning the device on for the first time, you will be placed on the **[Home
 
 This firmware has one look, the Inkdex UI, on every device. Outside a book you
 move between five tabs. Touch readers show them as a tab bar at the bottom of
-the screen; button readers show a tab strip at the top, where **Left/Right**
-change tab and **Up/Down** move through the tab (every list wraps around at
-either end). Home is the **Today** tab.
+the screen; button readers show a tab strip at the top: the front arrow buttons
+(▲ ▼) move through the tab (every list wraps around at either end), a side
+button turns a page, and **holding a side button changes tab** (keep holding for
+the next one; see [Controls](./controls.md#moving-through-lists-button-devices)).
+Home is the **Today** tab.
 
 - **Today**: the book you are reading, with its cover (tap or select it to
   continue); your reading minutes today, streak and last 7 days (opens Reading
@@ -129,10 +131,13 @@ either end). Home is the **Today** tab.
   (opens Desk). With **Settings > Display > Home style: Carousel**, Today shows
   your recent books instead (up to 8): the one you pick has its cover large in
   the middle with the books before and after it on each side, then its title,
-  author, progress and today's reading minutes. **Up/Down** (the side keys) or a
-  swipe left or right picks the book; **Confirm** or a tap on the middle cover
+  author, progress and today's reading minutes. The arrow buttons (front or side)
+  or a swipe left or right pick the book; **Confirm** or a tap on the middle cover
   opens it; a tap on a side cover moves to it; **Back** returns to the latest
   book. A cover the reader has no memory to make shows the book's title.
+  Covers are made once and kept on the card; the first time, a large cover can
+  take a few seconds on the X3 and X4, and any button stops it (it is made again
+  later) so the reader always answers.
 - **[Library](#34-library-screen)**: your books as a grid of covers or a list of titles, with filter
   chips and a **More** menu for **[Folders](#33-browse-files-screen)**,
   **[File Transfer](#35-file-transfer-screen)**, **OPDS Browser** (once you have
@@ -211,6 +216,12 @@ A restart does not read the card again: if you copy books with the card in a
 computer, choose **More > Rescan books**. **More > Rescan books at startup**
 (off by default) reads the card again after every restart instead.
 
+- **Covers:** the page shows at once with the titles and the covers already made;
+  the missing covers are then made one by one and fill in. Each is made once and
+  kept on the card (opening a book also makes its cover). Any button or touch
+  stops the cover being made, so the Library always answers; it is made again
+  later. A book whose cover cannot be read (for example a WebP picture) keeps its
+  title.
 - **Filters:** the chips at the top show **All**, **Reading**, **Unread**, or
   **Finished** books, with a count where there is room. Under each cover (on the
   right of each row in the list), a book you are reading shows its percentage
@@ -228,10 +239,10 @@ computer, choose **More > Rescan books**. **More > Rescan books at startup**
   entry to your books by title and author, and skips the ones already saved.
 - **Reading Stats** includes a **Last 30 Days** page: minutes read per day as a
   chart, with the total, daily average, days read and best day.
-- **Buttons:** **Up/Down** walk the filter chips and then the covers one at a
-  time; **More** is the last chip. **Confirm** opens the selected book or chip;
-  hold **Confirm** on a book for its actions. Hold a side button to turn a whole
-  page of covers. **Left/Right** change tab and **Back** goes to Today.
+- **Buttons:** the front arrow buttons walk the filter chips and then the books
+  one at a time (hold one for a page); **More** is the last chip. A side button
+  turns a page; hold it to change tab. **Confirm** opens the selected book or chip;
+  hold **Confirm** on a book for its actions. **Back** goes to Today.
 - **Touch:** tap a book to open it and hold it for book actions; swipe up or
   down to turn the page. The buttons at the top open Folders, Search, and More.
 - **Search and sort (touch):** the search button opens the full book list.

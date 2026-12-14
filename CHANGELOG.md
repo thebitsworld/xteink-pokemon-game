@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.10.0] - 2026-12-14
+
 ### Added
 
 - **Library as a list.** The Library can show one title per row instead of a grid of covers, with the progress,
@@ -9,7 +11,7 @@
   **Settings > Display > Library view** (Automatic / Grid / List).
 - **Carousel on the Today tab** (**Settings > Display > Home style: Carousel**): the recent books' covers, the one you
   pick large in the middle with the books before and after it on each side, dots for up to 8 books, then its title,
-  author, progress and today's reading minutes and streak. Side keys (Up / Down) or a horizontal swipe pick the book,
+  author, progress and today's reading minutes and streak. The arrow keys (front or side) or a horizontal swipe pick the book,
   Confirm or a tap on the middle cover opens it, a tap on a side cover moves to it, Back returns to the latest book.
   Covers are made when there is memory for them; otherwise the book's title stands in.
 

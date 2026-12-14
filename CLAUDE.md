@@ -5,7 +5,20 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. The long session-by-session narrative it used to hold
 is in git history (before 2026-10-08).
 
-## Where things stand (2026-12-13, v2.9.1 released)
+## Where things stand (2026-12-14, v2.10.0 released)
+
+- Handoff (2026-12-14, dev machine VuTQ): v2.10.0 released at the owner's word after a day of X3 rounds through the SD
+  card (no serial on the X3: every round = firmware on the card, the owner uses it, then `/.crosspoint/cover-ram-log.txt`
+  is read; it rotates to `cover-ram-log.old.txt` past 32 KB). Done (PLAN 150, 151): button-reader keys (front = move,
+  side = page, side held = tab; `inkKeys()`), covers stored once (`src/util/CoverCache`), content-sniffed formats,
+  cover-only package read (`ContentOpfParser` coverOnly), covers decoded in place when stored
+  (`ZipFile::storedEntryRange`, `JpegToBmpConverter::setInputWindow`), a key cancels a cover on every screen
+  (`cover_cache::setCancelCheck`), the Library paints before making covers, SD loss without an alert loop
+  (`syncStorageBeforeTransition` + `SDCardManager::remount`), a no-card boot that waits (`noCardLoop`). The owner's
+  X3 card emptied itself of writes one afternoon (a cover tmp file cut at 512 bytes); chkdsk fixed the card, the
+  cause stayed unknown (the owner suspects a low battery; the X3's percent is unreliable). Open: decode time of big
+  PNGs (17 s for 2048x3072), WebP covers, PLAN 152 (X3 smoke fixture since the background scan). X4 Pro and Plus did
+  not try any of this.
 
 - Handoff (2026-12-13, dev machine `quang`): main pushed with the Library rework (111645deb, cfa2b7f40, 23358c027;
   CHANGELOG [Unreleased], PLAN "Đã xong" 2026-12-13), not released. The owner reported the X3/X4/X4C Library rescanning
