@@ -1,10 +1,5 @@
 ## [Unreleased]
 
-### Added
-
-- **Interface style** (Settings > Display): four looks for the menus on every reader. Default, Compact (lower rows,
-  more on a page), Roomy (taller rows, text one size larger) and Square (square corners, heavier lines).
-
 ### Fixed
 
 - **X4 Pro and Metalio Plus slow while the Library updates.** With a big card (11,000 books) the background Library
