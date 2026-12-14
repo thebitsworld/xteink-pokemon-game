@@ -540,11 +540,13 @@ bool Epub::parseContentOpf(BookMetadataCache::BookMetadata& bookMetadata, const 
   // parser has left </metadata>, well before the manifest/spine/guide of a
   // large content.opf; readItemContentsToStream() reports that as a short
   // write rather than a full success, so it is not itself a read failure here.
-  if (!readItemContentsToStream(contentOpfFilePath, opfParser, 1024, metadataOnly || coverOnly)) {
-    if (opfParser.wasCancelled()) {
-      lastThumbCancelled = true;
-      return false;
-    }
+  const bool opfRead = readItemContentsToStream(contentOpfFilePath, opfParser, 1024, metadataOnly || coverOnly);
+  // A cancelled cover-only read stops the stream like an early stop, which the ZIP reader reports as a success.
+  if (opfParser.wasCancelled()) {
+    lastThumbCancelled = true;
+    return false;
+  }
+  if (!opfRead) {
     LOG_ERR("EBP", "Could not read content.opf");
     if (opfParser.failedForLowMemory()) {
       lastLoadFailure = OpenFailure::OutOfMemory;
@@ -1582,8 +1584,32 @@ bool Epub::ensureCachedCoverImage(const std::string& coverImageHref, std::string
   if (!Storage.openFileForWrite("EBP", tmpPath, coverFile)) {
     return false;
   }
-  if (!readItemContentsToStream(coverImageHref, coverFile, 1024)) {
-    LOG_ERR("EBP", "Failed to cache cover image item: %s", coverImageHref.c_str());
+  // xteink-pokemon: a screen making covers stops the copy too (a big compressed cover took 4 s on the X3).
+  struct CancellableCopy : Print {
+    Print& out;
+    size_t sincePoll = 0;
+    bool cancelled = false;
+    explicit CancellableCopy(Print& out) : out(out) {}
+    size_t write(const uint8_t c) override { return write(&c, 1); }
+    size_t write(const uint8_t* data, const size_t size) override {
+      if (cancelled) return 0;
+      sincePoll += size;
+      if (thumbCancelCheck && sincePoll >= 16 * 1024) {
+        sincePoll = 0;
+        if (thumbCancelCheck(thumbCancelContext)) {
+          cancelled = true;
+          return 0;
+        }
+      }
+      return out.write(data, size);
+    }
+  } copy(coverFile);
+  if (!readItemContentsToStream(coverImageHref, copy, 1024)) {
+    if (copy.cancelled) {
+      lastThumbCancelled = true;
+    } else {
+      LOG_ERR("EBP", "Failed to cache cover image item: %s", coverImageHref.c_str());
+    }
     coverFile.close();
     Storage.remove(tmpPath.c_str());
     return false;
