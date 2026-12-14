@@ -238,6 +238,15 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      một lần giải mã hỏng ở Hôm nay khối lớn nhất tụt 114 -> 51 KB và ở đó (phân mảnh hay rò bộ nhớ ở đường lỗi?);
      vài lần vào Hôm nay chỉ còn 86 KB trống.
 
+151. **(máy)** [nhỏ] **Thử phím mới trên X3** (2026-12-14, chủ chọn): máy không cảm ứng (X3, X4, X4 Classic) bấm phím
+     trước = lên/xuống (giữ = lật trang), phím cạnh = lật trang danh sách / bước ngang, **giữ phím cạnh = đổi tab**
+     (cứ 0,8 s thêm một tab); menu và Cài đặt theo lại CrossInk gốc (phím trước lên/xuống, phím cạnh đổi nhóm/giá trị).
+     Thử trên simulator X3; bản X3 f8a68f614 ở C:/Users/VuTQ/firmware-test (thẻ đã rút, chưa chép). Xem trên máy: menu
+     trong sách, Pokémon/Vạn Quyển, ngang màn hình. X4 thường không có máy để thử.
+152. [nhỏ] **Smoke test X3 hỏng ở "Full Library did not build its deferred index"** (có từ khi Thư viện quét ngầm,
+     2026-12-13; thấy 2026-12-14 trên main sạch): base, --home-navigation, --lua-apps dừng ở đó nên không chạy tới các
+     bước sau. Đã thử chờ library_scan xong trong bước đó: chỉ mục dựng xong (needsRefresh=0) nhưng LibraryActivity vẫn
+     0 dòng - xem lại dữ liệu mẫu của bước "Recent Library" (simulatorSetView(1)) với cách quét mới.
 ## K. Chờ chủ dự án quyết
 
 Không còn việc (119 và 142 đã duyệt 2026-12-11, xem nhóm N).
@@ -464,6 +473,11 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
   (feat/pokemon-lazy-ram bec14e9a3, feat/reader-speed-1 59bf66ab8, fix/x3-ota 8a7f6e9ee - khôi phục được bằng SHA).
 
 ## Đã xong
+
+- **2026-12-14 (main, chưa phát hành)**: phím máy không cảm ứng theo ý chủ (151): `deviceUsesHorizontalSideButtonsForMenus()`
+  đúng lại trên X3/X4/X4 Classic (như CrossInk gốc; từ 2026-12-01 nó sai ở mọi máy), các tab Inkdex đọc phím qua
+  `inkKeys()` (InkTheme): phím trước di chuyển / giữ lật trang, phím cạnh lật trang / giữ đổi tab, gợi ý phím ▲ ▼
+  (f8a68f614). Máy cảm ứng giữ như cũ.
 
 - **2026-12-14 (main, chưa phát hành)**: bìa sách (chủ chọn A+B trong 3 cách đề xuất): **B** một kích thước lưu
   trên thẻ cho Thư viện / Hôm nay / Carousel (`src/util/CoverCache`, rộng = 55% cạnh ngắn màn hình, 2:3: X3 290x435,

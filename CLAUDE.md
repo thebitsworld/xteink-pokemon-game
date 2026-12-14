@@ -438,7 +438,8 @@ is in git history (before 2026-10-08).
   Settings route; release when the user says so.
 - Later the same day (2026-12-01, merged into main): button readers change tab with a press of Left/Right and move
   with Up/Down on every tab (`inkTabStep()`); `deviceUsesHorizontalSideButtonsForMenus()` is false everywhere, so
-  the reader menu and Settings' lists follow it (landscape still swaps). X3 images: build from a fresh clone (see the
+  the reader menu and Settings' lists follow it (landscape still swaps). Reversed 2026-12-14 (owner): readers without
+  touch take upstream's pairs again and the tabs read `inkKeys()` (front = move, side held = tab), PLAN 151. X3 images: build from a fresh clone (see the
   stale sdkconfig note under machine setup); `firmware-x3-x4-b9e16aee5.bin` was the last copied to the X3's card, not
   yet confirmed booting by the owner. Metalio Plus: Desk on (`CROSSINK_DESK`), Desk scaled by `px()` (x1.35 at
   297 PPI, x1 on the X3/X4), PC page centred with up to 4 drives; Pokemon lists 12 rows (ROW_CAPACITY 14); Today's

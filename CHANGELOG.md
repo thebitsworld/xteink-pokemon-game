@@ -15,6 +15,11 @@
 
 ### Changed
 
+- **Keys on the X3, X4 and X4 Classic.** The two front arrow keys move up and down (held: a page at a time); the side
+  keys turn a page of the Library or Apps, and **holding a side key changes tab** (keep holding for the next one).
+  Menus and Settings take CrossInk's pairs again: front keys up and down, side keys change the group or value. Touch
+  readers keep their keys.
+
 - **Book covers are made once and kept on the card at one size.** The Library grid, Today and the Carousel draw the
   same copy, shrunk to fit, instead of decoding the cover again for each size; a smaller cover keeps its shades
   (each screen dot takes the share of black under it). Opening a book in the reader makes its cover if it is missing,
