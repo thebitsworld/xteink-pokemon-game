@@ -300,6 +300,14 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      2026-12-13; thấy 2026-12-14 trên main sạch): base, --home-navigation, --lua-apps dừng ở đó nên không chạy tới các
      bước sau. Đã thử chờ library_scan xong trong bước đó: chỉ mục dựng xong (needsRefresh=0) nhưng LibraryActivity vẫn
      0 dòng - xem lại dữ liệu mẫu của bước "Recent Library" (simulatorSetView(1)) với cách quét mới.
+153. **(máy)** [nhỏ] **X4 Pro chậm từ lúc bật máy sau khi lên v2.10.0** (2026-12-14, một người dùng, thẻ 11k sách):
+     Thư viện ghi "1/951 Đang cập nhật..." = việc quét ngầm đang chạy. Trên S3 nó chạy ở lõi riêng nhưng dùng chung thẻ
+     và không dừng khi bấm/chạm, nên mọi lần đọc thẻ của Hôm nay/Thư viện phải chờ. Sửa (4587dbc39, chưa push): sau mỗi
+     phím hoặc chạm việc quét nhường thẻ 2 s. Ảnh build: C:/Users/VuTQ/firmware-test/firmware-x4-pro-4587dbc39. Chưa
+     biết vì sao máy quét lại sau khi bật (chỉ mục mới có tên file, sách thêm qua USB/web, hay chỉ mục hỏng): xin
+     /.crosspoint/cover-ram-log.txt. Ảnh bìa làm lại (2.10 lưu một cỡ ở chỗ mới) và bìa làm khi mở sách (không ngắt
+     được) cũng có thể góp phần. Cách quay về 2.9.0: firmware-x4-pro.bin của release v2.9.0 + Cài đặt > Cập nhật
+     chương trình cơ sở thẻ SD.
 ## K. Chờ chủ dự án quyết
 
 Không còn việc (119 và 142 đã duyệt 2026-12-11, xem nhóm N).
