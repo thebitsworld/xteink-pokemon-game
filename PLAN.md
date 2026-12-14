@@ -261,6 +261,8 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      sách rỗng: MTVAL 0x124). Cùng lỗi mất thẻ ở bản cũ nên không do 18365c020; nghi khe thẻ / tiếp xúc của X3. Thẻ mới
      được X3 đọc ghi bình thường ít nhất một lần (library.idx, state.json, log bìa). Việc riêng: Cài đặt không được
      treo khi danh sách rỗng (kiểm tra bản hiện tại).
+     Chủ (cùng ngày): máy mở lại được, đang lên bản mới nhất; nghi sụt nguồn khi pin yếu (số % pin của firmware trên
+     X3 không đáng tin), chủ theo dõi thêm.
 
 151. **(máy)** [nhỏ] **Thử phím mới trên X3** (2026-12-14, chủ chọn): máy không cảm ứng (X3, X4, X4 Classic) bấm phím
      trước = lên/xuống (giữ = lật trang), phím cạnh = lật trang danh sách / bước ngang, **giữ phím cạnh = đổi tab**
