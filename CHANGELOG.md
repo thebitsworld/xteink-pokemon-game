@@ -35,6 +35,9 @@
   novels with thousands of chapters, and one book with 4,377 chapters got no cover at all. A cover stored
   uncompressed in the book (most big ones) is now read where it lies instead of being copied to the card first,
   which took up to 6 seconds for a 1.5 MB picture on the X3.
+- **Keys answer while covers are being made.** Any key or touch now stops the cover in progress at once (it is made
+  again later) in the Library, the Carousel and Today. Before, only JPEG covers could be interrupted, and a large PNG
+  cover kept the X3 from answering for up to 17 seconds.
 - **Settings > Display** lists **Home style** (Default / Carousel) and **Library view**.
 
 ### Fixed

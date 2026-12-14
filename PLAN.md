@@ -282,6 +282,10 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      **Đã làm:** bìa không nén giải mã thẳng từ sách (`ZipFile::storedEntryRange`, PNG đọc từ vị trí trong sách, JPEG
      qua `JpegToBmpConverter::setInputWindow`), không chép ra `cover_src`; simulator: ảnh bìa giống từng byte, cả
      JPEG baseline/progressive không nén. Còn lại: thời gian giải mã ảnh lớn; WebP chưa đọc được.
+     **Log thứ sáu (bản e4dcae8e2):** `src=` 40-100 ms với bìa không nén; giải mã chiếm gần hết (PNG 300x400 ~1 s,
+     1024x1536 5,6 s, 2048x3072 6,2 MB 17,4 s). Chủ: trong lúc làm bìa máy không nhận phím. **Đã làm:** mọi phím /
+     chạm dừng bìa đang làm ngay (`cover_cache::setCancelCheck` -> JPEG, PNG mới có `setCancelCheck`, đọc OPF chỉ-bìa)
+     ở Thư viện, Carousel, Hôm nay; Hôm nay/Carousel làm bìa ở cuối lượt, sau phím. Simulator: dừng trong 3-14 ms.
 
 151. **(máy)** [nhỏ] **Thử phím mới trên X3** (2026-12-14, chủ chọn): máy không cảm ứng (X3, X4, X4 Classic) bấm phím
      trước = lên/xuống (giữ = lật trang), phím cạnh = lật trang danh sách / bước ngang, **giữ phím cạnh = đổi tab**
