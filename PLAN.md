@@ -254,6 +254,13 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      một lỗi: `epub_8705137358581367715/cover_src.png.tmp` 512 byte, cluster đầu sai = đang ghi thì mất thẻ/khởi động
      lại. Trên PC thẻ ghi/đọc bình thường. Chưa rõ nguyên nhân (thẻ lỏng / rút khi máy chạy / thẻ yếu); chờ chủ kể
      thứ tự, sửa thẻ bằng `chkdsk D: /f`. Đề xuất (chưa làm): khi sync lỗi thì gắn lại thẻ, không lặp cảnh báo mãi.
+     Đã chạy `chkdsk /f` (hết lỗi). Sau đó X3 vẫn báo lỗi thẻ cả khi đã sạc (54%) và với thẻ mới. Thẻ mới mang về
+     `crash_report.txt` của bản **421c386f3** (ELF e3b1f8c65): chạy 43 phút rồi mất thẻ giữa chừng - đọc cũng hỏng
+     (sách gần đây "missing", PokemonStore không mở được, duyệt thư mục lỗi READ_ERROR), sao lưu thống kê và sync trước
+     khi ngủ hỏng - rồi treo ở `SettingsActivity::renderInk` dòng 2138-2142 (đọc `(*currentSettings)[i]` khi danh
+     sách rỗng: MTVAL 0x124). Cùng lỗi mất thẻ ở bản cũ nên không do 18365c020; nghi khe thẻ / tiếp xúc của X3. Thẻ mới
+     được X3 đọc ghi bình thường ít nhất một lần (library.idx, state.json, log bìa). Việc riêng: Cài đặt không được
+     treo khi danh sách rỗng (kiểm tra bản hiện tại).
 
 151. **(máy)** [nhỏ] **Thử phím mới trên X3** (2026-12-14, chủ chọn): máy không cảm ứng (X3, X4, X4 Classic) bấm phím
      trước = lên/xuống (giữ = lật trang), phím cạnh = lật trang danh sách / bước ngang, **giữ phím cạnh = đổi tab**
