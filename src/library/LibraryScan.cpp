@@ -58,6 +58,12 @@ std::atomic<bool> working{false};        // the worker has a job
 std::atomic<bool> stopFlag{false};
 std::atomic<bool> pauseFlag{false};
 std::atomic<uint32_t> lastInputMs{0};  // S3: when the reader was last touched or pressed (0 = never)
+// S3: a screen is being drawn (its covers, art and fonts come from the card), and when the last one ended. With 10k
+// books in one folder each of the scan's file opens reads the whole folder under the card's lock, and a carousel's
+// hundreds of small reads queued behind them for 7-54 s (PLAN 153).
+std::atomic<int> rendering{0};
+std::atomic<uint32_t> lastRenderEndMs{0};
+constexpr uint32_t AFTER_RENDER_MS = 300;
 std::atomic<bool> sleeping{false};
 std::atomic<bool> blockedFlag{false};  // USB Drive has the card
 std::atomic<Install> install{Install::Idle};
@@ -157,7 +163,9 @@ bool cancelRequested(void*) {
 #if !LIBRARY_SCAN_SMALL_DEVICE
     // The worker has its own core, but the card is shared: while the reader is in use, the screen's reads go first.
     const uint32_t input = lastInputMs.load();
-    const bool quiet = input == 0 || millis() - input >= QUIET_MS;
+    const uint32_t drawn = lastRenderEndMs.load();
+    const bool quiet = (input == 0 || millis() - input >= QUIET_MS) && rendering.load() == 0 &&
+                       (drawn == 0 || millis() - drawn >= AFTER_RENDER_MS);
     // The covers of the page on show go first (cover_worker).
     const bool covers = cover_worker::wantsCard();
 #else
@@ -523,6 +531,19 @@ Status status() {
 }
 
 bool running() { return working.load(); }
+
+void renderStarted() {
+#if !LIBRARY_SCAN_SMALL_DEVICE
+  rendering.fetch_add(1);
+#endif
+}
+
+void renderEnded() {
+#if !LIBRARY_SCAN_SMALL_DEVICE
+  lastRenderEndMs = millis() | 1;
+  if (rendering.fetch_sub(1) <= 0) rendering = 0;
+#endif
+}
 
 bool metadataReadPending() { return Storage.exists(META_PENDING_PATH); }
 

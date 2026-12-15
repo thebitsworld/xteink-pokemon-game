@@ -39,6 +39,10 @@ bool running();
 // The index lists books by file name whose titles a scan has still to read (many books copied at once: the first
 // scan lists them all quickly, the next reads them). main.cpp scans again at boot when this is set.
 bool metadataReadPending();
+// Around every screen render (ActivityManager): on the X4 Pro / Plus a running scan waits at its next stop until the
+// render is done (and 300 ms more), so the screen's card reads do not queue behind the scan's.
+void renderStarted();
+void renderEnded();
 
 // Library screens keep the index open while they show it. A finished scan waits until none has it open: a screen
 // that sees installPending() closes its index (releaseIndex()), and opens the new one once installPending() is false.

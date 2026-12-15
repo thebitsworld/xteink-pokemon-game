@@ -531,7 +531,9 @@ void ActivityManager::renderTaskLoop() {
 #if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
       BatteryDiagnosticLog::beginDisplayFrame();
 #endif
+      library_scan::renderStarted();  // the screen's card reads go before the scan's (X4 Pro, Plus)
       currentActivity->render(std::move(lock));
+      library_scan::renderEnded();
 #if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
       BatteryDiagnosticLog::finishDisplayFrame();
 #endif
