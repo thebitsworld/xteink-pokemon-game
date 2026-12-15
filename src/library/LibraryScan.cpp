@@ -247,6 +247,8 @@ void runBuild() {
       Storage.remove(META_PENDING_PATH);
     }
   }
+  // Book metadata turned off: no titles are waiting to be read any more.
+  if (ok && !useMetadata && Storage.exists(META_PENDING_PATH)) Storage.remove(META_PENDING_PATH);
   scanning = false;
   organizing = false;
   buildOk = ok;
@@ -545,7 +547,7 @@ void renderEnded() {
 #endif
 }
 
-bool metadataReadPending() { return Storage.exists(META_PENDING_PATH); }
+bool metadataReadPending() { return SETTINGS.libraryUseMetadata && Storage.exists(META_PENDING_PATH); }
 
 void holdIndex() { holders.fetch_add(1); }
 

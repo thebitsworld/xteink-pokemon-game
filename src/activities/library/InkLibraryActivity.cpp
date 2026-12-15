@@ -429,12 +429,13 @@ void InkLibraryActivity::toggleView() {
 }
 
 void InkLibraryActivity::openMore() {
-  enum class More : uint8_t { View, Folders, Transfer, Opds, Saved, Stats, Rescan, StartupScan };
+  enum class More : uint8_t { View, Folders, Transfer, Opds, Saved, Stats, Rescan, Metadata, StartupScan };
   std::vector<More> actions = {More::View, More::Folders, More::Transfer};
   if (OPDS_STORE.hasServers()) actions.push_back(More::Opds);
   actions.push_back(More::Saved);
   if (SETTINGS.shouldTrackReadingStats()) actions.push_back(More::Stats);
   actions.push_back(More::Rescan);
+  actions.push_back(More::Metadata);
   actions.push_back(More::StartupScan);
   std::vector<std::string> labels;
   for (const More action : actions) {
@@ -449,6 +450,10 @@ void InkLibraryActivity::openMore() {
       case More::Saved: labels.emplace_back(tr(STR_BOOKMARKS_AND_CLIPPINGS)); break;
       case More::Stats: labels.emplace_back(tr(STR_READING_STATS)); break;
       case More::Rescan: labels.emplace_back(tr(STR_INK_RESCAN_BOOKS)); break;
+      case More::Metadata:
+        labels.emplace_back(std::string(tr(STR_LIBRARY_USE_METADATA)) + ": " +
+                            (SETTINGS.libraryUseMetadata ? tr(STR_STATE_ON) : tr(STR_STATE_OFF)));
+        break;
       case More::StartupScan:
         labels.emplace_back(std::string(tr(STR_LIBRARY_RESCAN_AT_STARTUP)) + ": " +
                             (SETTINGS.libraryRescanAtStartup ? tr(STR_STATE_ON) : tr(STR_STATE_OFF)));
@@ -475,6 +480,14 @@ void InkLibraryActivity::openMore() {
       case More::Rescan:
         library::invalidateLibraryIndex("rescan_menu");  // the background scan picks it up
         requestUpdate();
+        return;
+      case More::Metadata:
+        // Off: titles are the file names and no book is opened to read them, as CrossInk's "Use Book Metadata".
+        // Either way the index is built again with the new setting.
+        SETTINGS.libraryUseMetadata = SETTINGS.libraryUseMetadata ? 0 : 1;
+        if (!SETTINGS.saveToFile()) LOG_ERR("LIB", "Cannot save the metadata setting");
+        library::invalidateLibraryIndex("metadata_setting");
+        openMore();  // the menu again, showing the new value
         return;
       case More::StartupScan:
         SETTINGS.libraryRescanAtStartup = SETTINGS.libraryRescanAtStartup ? 0 : 1;
