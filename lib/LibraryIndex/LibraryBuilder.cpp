@@ -14,6 +14,7 @@
 #include <Utf8.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <atomic>
 #include <cctype>
 #include <cmath>
@@ -34,6 +35,17 @@
 #include "LibraryScanPolicy.h"
 #include "LibrarySort.h"
 #include "LibraryText.h"
+
+// xteink-pokemon: a build's last error is also kept for the scan log (library_scan), since the X3 / X4 have no serial
+// console to read LOG_ERR from.
+namespace library {
+char lastBuildErrorText[96] = "";
+}  // namespace library
+#define LOG_LIBIDX_ERR(...)                                                                         \
+  do {                                                                                              \
+    LOG_ERR("LIBIDX", __VA_ARGS__);                                                                 \
+    snprintf(::library::lastBuildErrorText, sizeof(::library::lastBuildErrorText), __VA_ARGS__);    \
+  } while (0)
 
 namespace library {
 namespace {
@@ -223,7 +235,7 @@ class OrderReader {
   }
   bool next(uint16_t& out) {
     if (reader && reader->read(&out, sizeof(out)) == sizeof(out)) return true;
-    LOG_ERR("LIBIDX", "order stream ended early");
+    LOG_LIBIDX_ERR("order stream ended early");
     return false;
   }
   void close() {
@@ -269,7 +281,7 @@ bool recoverInterruptedInstall() {
       LOG_INF("LIBIDX", "restored previous index after interrupted install");
       return true;
     }
-    LOG_ERR("LIBIDX", "cannot restore %s; rebuild deferred", BACKUP_PATH);
+    LOG_LIBIDX_ERR("cannot restore %s; rebuild deferred", BACKUP_PATH);
     return false;
   }
 
@@ -282,11 +294,11 @@ bool recoverInterruptedInstall() {
   if (candidate.openForReconciliation(INDEX_PATH)) {
     candidate.close();
     if (Storage.remove(BACKUP_PATH)) return true;
-    LOG_ERR("LIBIDX", "cannot remove stale backup; rebuild deferred");
+    LOG_LIBIDX_ERR("cannot remove stale backup; rebuild deferred");
     return false;
   }
   if (candidate.ioFailed()) {
-    LOG_ERR("LIBIDX", "cannot read live index during recovery");
+    LOG_LIBIDX_ERR("cannot read live index during recovery");
     return false;
   }
   candidate.close();
@@ -294,14 +306,14 @@ bool recoverInterruptedInstall() {
   if (candidate.openForReconciliation(BACKUP_PATH)) {
     candidate.close();
     if (!Storage.remove(INDEX_PATH) || !Storage.rename(BACKUP_PATH, INDEX_PATH)) {
-      LOG_ERR("LIBIDX", "validated backup could not replace an invalid live index");
+      LOG_LIBIDX_ERR("validated backup could not replace an invalid live index");
       return false;
     }
     LOG_INF("LIBIDX", "restored previous index after interrupted install");
     return true;
   }
   if (candidate.ioFailed()) {
-    LOG_ERR("LIBIDX", "cannot read backup index during recovery");
+    LOG_LIBIDX_ERR("cannot read backup index during recovery");
     return false;
   }
   candidate.close();
@@ -309,7 +321,7 @@ bool recoverInterruptedInstall() {
   // Neither file validates. The live path will be preserved until a complete
   // new index is ready; the unusable backup only blocks transactional install.
   if (!Storage.remove(BACKUP_PATH)) {
-    LOG_ERR("LIBIDX", "invalid stale backup cannot be removed; rebuild deferred");
+    LOG_LIBIDX_ERR("invalid stale backup cannot be removed; rebuild deferred");
     return false;
   }
   return true;
@@ -322,23 +334,23 @@ bool installNewIndex() {
   // before cleanup. It is stale now; remove it before reserving that name for
   // the current previous index.
   if (Storage.exists(BACKUP_PATH) && !Storage.remove(BACKUP_PATH)) {
-    LOG_ERR("LIBIDX", "cannot remove stale backup; keeping the live index");
+    LOG_LIBIDX_ERR("cannot remove stale backup; keeping the live index");
     Storage.remove(NEW_PATH);
     return false;
   }
 
   if (hadPrevious && !Storage.rename(INDEX_PATH, BACKUP_PATH)) {
-    LOG_ERR("LIBIDX", "cannot stage previous index for replacement");
+    LOG_LIBIDX_ERR("cannot stage previous index for replacement");
     Storage.remove(NEW_PATH);
     return false;
   }
 
   if (!Storage.rename(NEW_PATH, INDEX_PATH)) {
-    LOG_ERR("LIBIDX", "rename %s -> %s failed", NEW_PATH, INDEX_PATH);
+    LOG_LIBIDX_ERR("rename %s -> %s failed", NEW_PATH, INDEX_PATH);
     if (hadPrevious && !Storage.rename(BACKUP_PATH, INDEX_PATH)) {
       // recoverInterruptedInstall() retries this on the next rebuild. Do not
       // remove the backup: it is the only complete index left.
-      LOG_ERR("LIBIDX", "previous index rollback failed; backup retained at %s", BACKUP_PATH);
+      LOG_LIBIDX_ERR("previous index rollback failed; backup retained at %s", BACKUP_PATH);
     }
     Storage.remove(NEW_PATH);
     return false;
@@ -347,7 +359,7 @@ bool installNewIndex() {
   if (hadPrevious && !Storage.remove(BACKUP_PATH)) {
     // The new live index is already complete. A stale backup is harmless and is
     // removed before the next replacement attempt.
-    LOG_ERR("LIBIDX", "new index installed but stale backup cleanup failed");
+    LOG_LIBIDX_ERR("new index installed but stale backup cleanup failed");
   }
   return true;
 }
@@ -406,7 +418,7 @@ class PriorTable {
     while ((static_cast<uint32_t>(count) + blockEntries - 1) / blockEntries > MAX_FENCE) blockEntries *= 2;
     const uint32_t blocks = (static_cast<uint32_t>(count) + blockEntries - 1) / blockEntries;
     if (!fence.allocate(blocks) || !claims.allocate((count + 7u) / 8u) || !block.allocate(blockEntries)) {
-      LOG_ERR("LIBIDX", "prior table alloc failed (%u books)", static_cast<unsigned>(count));
+      LOG_LIBIDX_ERR("prior table alloc failed (%u books)", static_cast<unsigned>(count));
       return false;
     }
     if (!out.open(path)) return false;
@@ -423,7 +435,7 @@ class PriorTable {
   }
   bool endWrite() {
     if (!out.close() || written != count) {
-      LOG_ERR("LIBIDX", "prior table write failed (%u of %u)", static_cast<unsigned>(written),
+      LOG_LIBIDX_ERR("prior table write failed (%u of %u)", static_cast<unsigned>(written),
               static_cast<unsigned>(count));
       return false;
     }
@@ -467,7 +479,7 @@ class PriorTable {
       const size_t bytes = entries * sizeof(SortEntry);
       if (!file.seekSet(static_cast<size_t>(first) * sizeof(SortEntry)) ||
           file.read(block.get(), bytes) != static_cast<int>(bytes)) {
-        LOG_ERR("LIBIDX", "prior table read failed at %u", static_cast<unsigned>(first));
+        LOG_LIBIDX_ERR("prior table read failed at %u", static_cast<unsigned>(first));
         ioFailed = true;
         return false;
       }
@@ -725,7 +737,7 @@ bool findPrior(WalkState& st, const uint64_t pathHash, uint32_t& position, uint1
                                (priorFound && (priorRecord.fileSize != fileSize || priorRecord.modificationTime == 0 ||
                                                priorRecord.modificationTime != modificationTime));
     if (sourceChanged && !clearBookCachePreservingUserState(fullPath, true)) {
-      LOG_ERR("LIBIDX", "Cannot invalidate stale EPUB cache while preserving reading state: %s", fullPath.c_str());
+      LOG_LIBIDX_ERR("Cannot invalidate stale EPUB cache while preserving reading state: %s", fullPath.c_str());
       st.failed = true;
       return false;
     }
@@ -841,7 +853,7 @@ void walk(WalkState& st, const std::string& path, const int depth) {
 
   HalFile dir = Storage.open(path.c_str());
   if (!dir || !dir.isDirectory()) {
-    LOG_ERR("LIBIDX", "cannot open library directory %s", path.c_str());
+    LOG_LIBIDX_ERR("cannot open library directory %s", path.c_str());
     if (dir) dir.close();
     st.failed = true;
     return;
@@ -894,7 +906,7 @@ void walk(WalkState& st, const std::string& path, const int depth) {
       dir = Storage.open(path.c_str());
       if (!dir || !dir.isDirectory() || !dir.seekSet(resumePosition)) {
         if (dir) dir.close();
-        LOG_ERR("LIBIDX", "cannot resume directory %s at %u", path.c_str(), static_cast<unsigned>(resumePosition));
+        LOG_LIBIDX_ERR("cannot resume directory %s at %u", path.c_str(), static_cast<unsigned>(resumePosition));
         st.failed = true;
         return;
       }
@@ -941,7 +953,7 @@ void walk(WalkState& st, const std::string& path, const int depth) {
       }
     }
     if (st.books >= libraryBookLimit()) {
-      LOG_ERR("LIBIDX", "library exceeds the %u-book index limit; keeping the previous index",
+      LOG_LIBIDX_ERR("library exceeds the %u-book index limit; keeping the previous index",
               static_cast<unsigned>(libraryBookLimit()));
       st.stats->failure = BuildFailure::TooManyBooks;
       st.failed = true;
@@ -956,7 +968,7 @@ void walk(WalkState& st, const std::string& path, const int depth) {
       const uint8_t pathLen = static_cast<uint8_t>(path.size());
       if (st.folders.write(&pathLen, 1) != 1 ||
           st.folders.write(reinterpret_cast<const uint8_t*>(path.data()), pathLen) != pathLen) {
-        LOG_ERR("LIBIDX", "folder stage write failed: %s", path.c_str());
+        LOG_LIBIDX_ERR("folder stage write failed: %s", path.c_str());
         st.failed = true;
         break;
       }
@@ -972,7 +984,7 @@ void walk(WalkState& st, const std::string& path, const int depth) {
   // that was fully scanned: books after the failure point silently never
   // reach the index, with nothing to force a retry on the next rebuild.
   if (!st.failed && FsHelpers::directoryIterationFailed(dir)) {
-    LOG_ERR("LIBIDX", "directory listing failed before EOF: %s", path.c_str());
+    LOG_LIBIDX_ERR("directory listing failed before EOF: %s", path.c_str());
     st.failed = true;
   }
   dir.close();
@@ -1004,7 +1016,7 @@ class StageReader {
     if (buildCancelled()) failed = true;
     if (failed) return false;
     if (!file.seekSet(offset) || file.read(data, len) != static_cast<int>(len)) {
-      LOG_ERR("LIBIDX", "record stage read failed at %u", static_cast<unsigned>(offset));
+      LOG_LIBIDX_ERR("record stage read failed at %u", static_cast<unsigned>(offset));
       failed = true;
       return false;
     }
@@ -1020,7 +1032,7 @@ class StageReader {
     uint8_t len = 0;
     if (!read(stageOffset(index) + lengthOffset, &len, sizeof(len))) return false;
     if (len > capacity) {
-      LOG_ERR("LIBIDX", "invalid staged text length: %u", static_cast<unsigned>(len));
+      LOG_LIBIDX_ERR("invalid staged text length: %u", static_cast<unsigned>(len));
       failed = true;
       return false;
     }
@@ -1158,7 +1170,7 @@ bool writeCanonicalAuthors(StageReader& stage, const uint16_t n, BuildStats& sta
 
   auto spellings = makeUniqueNoThrow<SpellingSlot[]>(MAX_AUTHOR_SPELLINGS);
   if (!spellings) {
-    LOG_ERR("LIBIDX", "author spelling scratch alloc failed; spelling harmonisation skipped");
+    LOG_LIBIDX_ERR("author spelling scratch alloc failed; spelling harmonisation skipped");
     stats.ranksDegraded = true;
   }
   ExternalSorter canon;
@@ -1253,7 +1265,7 @@ bool writeCanonicalAuthors(StageReader& stage, const uint16_t n, BuildStats& sta
   }
   authorsFile.close();
   if (!ok) {
-    LOG_ERR("LIBIDX", "author spelling pass failed");
+    LOG_LIBIDX_ERR("author spelling pass failed");
     return false;
   }
   StreamWriter canonOut;
@@ -1315,7 +1327,7 @@ bool emitIndex(const char* folderStagePath, WalkState& st, BuildStats& stats) {
     }
   };
   const auto fail = [&outBuffer, &out]([[maybe_unused]] const char* phase) {
-    LOG_ERR("LIBIDX", "emit failed while %s", phase);
+    LOG_LIBIDX_ERR("emit failed while %s", phase);
     outBuffer.flush();
     out.close();
     Storage.remove(NEW_PATH);
@@ -1342,7 +1354,7 @@ bool emitIndex(const char* folderStagePath, WalkState& st, BuildStats& stats) {
       if (got < 0) ioFailed = true;
       folders.close();
       if (copied != st.folderBytes) {
-        LOG_ERR("LIBIDX", "folder stage truncated: read %u of %u bytes", static_cast<unsigned>(copied),
+        LOG_LIBIDX_ERR("folder stage truncated: read %u of %u bytes", static_cast<unsigned>(copied),
                 static_cast<unsigned>(st.folderBytes));
         ioFailed = true;
       }
@@ -1350,7 +1362,7 @@ bool emitIndex(const char* folderStagePath, WalkState& st, BuildStats& stats) {
       // Ignoring this would publish an all-zero folder section: selfSize still
       // matches, so the index validates, and readPath() then fails for every
       // book with nothing left to trigger a self-repair.
-      LOG_ERR("LIBIDX", "folder stage unreadable: %s", folderStagePath);
+      LOG_LIBIDX_ERR("folder stage unreadable: %s", folderStagePath);
       ioFailed = true;
     }
   }
@@ -1564,7 +1576,7 @@ bool emitIndex(const char* folderStagePath, WalkState& st, BuildStats& stats) {
   const bool closed = out.close();
 
   if (ioFailed || !sizeMatches || !closed) {
-    LOG_ERR("LIBIDX", "emit incomplete (I/O %s, close %s, size %u vs %u) — keeping the old index",
+    LOG_LIBIDX_ERR("emit incomplete (I/O %s, close %s, size %u vs %u) — keeping the old index",
             ioFailed ? "failed" : "ok", closed ? "ok" : "failed", static_cast<unsigned>(written),
             static_cast<unsigned>(header.selfSize));
     // Leave the previous index alone. A shelf that is a rebuild out of date is
@@ -1595,7 +1607,7 @@ bool buildPriorByPath(LibraryIndexFile& previous, PriorTable& table) {
     ClixRecord r{};
     uint64_t pathHash = 0;
     if (!previous.readRecord(i, r) || !previous.readPathHash(r, pathHash)) {
-      LOG_ERR("LIBIDX", "prior index read failed at record %u", static_cast<unsigned>(i));
+      LOG_LIBIDX_ERR("prior index read failed at record %u", static_cast<unsigned>(i));
       return false;
     }
     SortEntry entry{};
@@ -1645,7 +1657,7 @@ bool resolveUnmatchedBooks(WalkState& st, LibraryIndexFile& previous, PriorTable
   // rebuild, which would then propagate it forever. The previous index survives.
   HalFile stage = Storage.open(STAGE_PATH, O_RDWR);
   if (!stage) {
-    LOG_ERR("LIBIDX", "firstSeen reconciliation: cannot reopen the stage");
+    LOG_LIBIDX_ERR("firstSeen reconciliation: cannot reopen the stage");
     return false;
   }
   bool ok = true;
@@ -1656,7 +1668,7 @@ bool resolveUnmatchedBooks(WalkState& st, LibraryIndexFile& previous, PriorTable
     ClixRecord r{};
     if (buildCancelled() || !stage.seekSet(recordAt) ||
         stage.read(reinterpret_cast<uint8_t*>(&r), sizeof(r)) != static_cast<int>(sizeof(r))) {
-      LOG_ERR("LIBIDX", "firstSeen reconciliation: short read at record %u", static_cast<unsigned>(i));
+      LOG_LIBIDX_ERR("firstSeen reconciliation: short read at record %u", static_cast<unsigned>(i));
       ok = false;
       break;
     }
@@ -1680,12 +1692,12 @@ bool resolveUnmatchedBooks(WalkState& st, LibraryIndexFile& previous, PriorTable
     }
     const uint64_t firstSeenAt = recordAt + offsetof(ClixRecord, firstSeen);
     if (!stage.seekSet(firstSeenAt) || stage.write(&firstSeen, sizeof(firstSeen)) != sizeof(firstSeen)) {
-      LOG_ERR("LIBIDX", "firstSeen reconciliation: patch failed at record %u", static_cast<unsigned>(i));
+      LOG_LIBIDX_ERR("firstSeen reconciliation: patch failed at record %u", static_cast<unsigned>(i));
       ok = false;
     }
   }
   if (!stage.close() || !ok) {
-    LOG_ERR("LIBIDX", "firstSeen reconciliation failed");
+    LOG_LIBIDX_ERR("firstSeen reconciliation failed");
     return false;
   }
   stats.renamed = renamed;
@@ -1736,7 +1748,7 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
 
   auto nameBuf = makeUniqueNoThrow<char[]>(NAME_BUF_SIZE);
   if (!nameBuf) {
-    LOG_ERR("LIBIDX", "name buffer alloc failed (%u bytes)", static_cast<unsigned>(NAME_BUF_SIZE));
+    LOG_LIBIDX_ERR("name buffer alloc failed (%u bytes)", static_cast<unsigned>(NAME_BUF_SIZE));
     return false;
   }
 
@@ -1744,7 +1756,7 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
   // fallibly for the build and reuse it; static storage would pin scarce DRAM.
   auto stagedEntry = makeUniqueNoThrow<StagedEntry>();
   if (!stagedEntry) {
-    LOG_ERR("LIBIDX", "staging record alloc failed (%u bytes)", static_cast<unsigned>(sizeof(StagedEntry)));
+    LOG_LIBIDX_ERR("staging record alloc failed (%u bytes)", static_cast<unsigned>(sizeof(StagedEntry)));
     return false;
   }
 
@@ -1753,7 +1765,7 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
     // Duplicate detection is defensive against damaged FAT directory entries.
     // Losing that defence may expose duplicate rows, but it must not make the
     // whole library unavailable when 8 KiB cannot be allocated on a C3.
-    LOG_ERR("LIBIDX", "dedup key buffer alloc failed; continuing without duplicate detection");
+    LOG_LIBIDX_ERR("dedup key buffer alloc failed; continuing without duplicate detection");
   }
 
   // Load what the previous index knew, so the walk can recognise the same books.
@@ -1768,11 +1780,11 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
       nextFirstSeen = previous.header().nextFirstSeen;
       priorCount = previous.bookCount();
       if (!buildPriorByPath(previous, priorByPath)) {
-        LOG_ERR("LIBIDX", "cannot stage the previous index; rebuild deferred");
+        LOG_LIBIDX_ERR("cannot stage the previous index; rebuild deferred");
         return false;
       }
     } else if (previous.ioFailed()) {
-      LOG_ERR("LIBIDX", "cannot read previous index; rebuild deferred");
+      LOG_LIBIDX_ERR("cannot read previous index; rebuild deferred");
       return false;
     }
   }
@@ -1795,7 +1807,7 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
 
   if (!Storage.openFileForWrite("LIBIDX", STAGE_PATH, st.stage) ||
       !Storage.openFileForWrite("LIBIDX", folderStagePath, st.folders)) {
-    LOG_ERR("LIBIDX", "cannot open staging files");
+    LOG_LIBIDX_ERR("cannot open staging files");
     if (st.stage) st.stage.close();
     if (st.folders) st.folders.close();
     return false;
@@ -1818,7 +1830,7 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
   LOG_DBG("LIBIDX", "phase walk/metadata/stage: %ums", static_cast<unsigned>(millis() - walkStartMs));
 
   if (st.failed || !stageFlushed || !stageClosed || !foldersClosed) {
-    LOG_ERR("LIBIDX", "staging failed; keeping the previous index");
+    LOG_LIBIDX_ERR("staging failed; keeping the previous index");
     return false;
   }
 
@@ -1871,7 +1883,7 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
 
   [[maybe_unused]] const uint32_t titleStartMs = millis();
   if (!writeTitleOrder(st.books)) {
-    LOG_ERR("LIBIDX", "title sort failed; keeping the previous index");
+    LOG_LIBIDX_ERR("title sort failed; keeping the previous index");
     return false;
   }
   LOG_DBG("LIBIDX", "phase title order: %ums", static_cast<unsigned>(millis() - titleStartMs));
@@ -2039,7 +2051,7 @@ bool stageLibraryIndexWithout(const uint64_t* pathHashes, const size_t count, ui
   in.close();
   ok = outFile.close() && ok;
   if (!ok) {
-    LOG_ERR("LIBIDX", "index edit failed; the live index stays");
+    LOG_LIBIDX_ERR("index edit failed; the live index stays");
     Storage.remove(NEW_PATH);
     return false;
   }
@@ -2066,12 +2078,13 @@ bool buildLibraryIndex(const char* rootPath, BuildStats& stats, const bool readM
   if (!buildRunning.compare_exchange_strong(expected, true)) {
     stats = BuildStats{};
     stats.failure = BuildFailure::Error;
-    LOG_ERR("LIBIDX", "a build is already running");
+    LOG_LIBIDX_ERR("a build is already running");
     return false;
   }
   struct RunningFlag {
     ~RunningFlag() { buildRunning.store(false); }
   } runningFlag;
+  lastBuildErrorText[0] = '\0';
   // Clear before scanning, not after: a file mutation during the scan must
   // survive as a request for another reconciliation.
   indexDirty.exchange(false, std::memory_order_relaxed);
@@ -2091,5 +2104,7 @@ bool buildLibraryIndex(const char* rootPath, BuildStats& stats, const bool readM
     invalidateLibraryIndex(ok ? "build_degraded" : "build_failed");
   return ok;
 }
+
+const char* lastBuildError() { return lastBuildErrorText; }
 
 }  // namespace library

@@ -44,6 +44,12 @@ enum class Install : uint8_t { Idle, Waiting, Installing, Done };
 constexpr uint32_t SETTLE_MS = 3000;             // the allowed screens on show this long before a scan starts
 constexpr uint32_t RETRY_CANCELLED_MS = 2000;    // stopped (a book opened, USB Drive...): again on the next visit
 constexpr uint32_t RETRY_FAILED_MS = 60000;      // a card error or no memory
+// Scans that failed (not stopped) in a row before the scan gives up until the card changes in a way the reader knows
+// of, Rescan books, or a restart. On the owner's X3 a card with a bad block failed each 22-minute scan at the same
+// place and the scan began again every minute, writing its scratch files to the failing card each time.
+constexpr uint8_t MAX_FAILED_SCANS = 2;
+uint8_t failedScans = 0;
+bool gaveUp = false;
 constexpr uint32_t RETRY_DEGRADED_MS = 600000;   // built short of RAM (unsorted ranks...): not again at once
 constexpr size_t MAX_REMOVALS = 64;              // more deletions than this before the edit runs: a scan instead
 constexpr uint32_t QUIET_MS = 10000;             // S3: the scan leaves the card alone this long after a key or a touch
@@ -462,6 +468,17 @@ void tick(const bool allowed, const bool blocked, const bool userInput) {
         static_cast<unsigned>(st.duplicatesDropped), st.ranksDegraded ? 1 : 0, st.dedupAllocFailed ? 1 : 0,
         st.arrivalDegraded ? 1 : 0, static_cast<unsigned long>(waitInputMs.load()),
         static_cast<unsigned long>(waitScreenMs.load()), static_cast<unsigned long>(waitCoversMs.load()), loop);
+    const bool failed = !buildOk.load() && !buildCancelled.load();
+    if (failed && library::lastBuildError()[0] != '\0') scanLog("error: %s", library::lastBuildError());
+    if (failed) {
+      if (++failedScans >= MAX_FAILED_SCANS && !gaveUp) {
+        gaveUp = true;
+        scanLog("%u scans failed in a row: no more until Rescan books, a change on the card or a restart",
+                static_cast<unsigned>(failedScans));
+      }
+    } else if (buildOk.load()) {
+      failedScans = 0;
+    }
     if (library::libraryIndexNeedsRefresh()) {
       scanLog("index still stale after the scan: %s", library::libraryIndexDirtyReason());
     }
@@ -485,7 +502,16 @@ void tick(const bool allowed, const bool blocked, const bool userInput) {
     std::lock_guard<std::mutex> lock(removalsMutex);
     haveRemovals = !removals.empty();
   }
-  const Job job = library::libraryIndexNeedsRefresh() ? Job::Build : haveRemovals ? Job::Edit : Job::None;
+  Job job = library::libraryIndexNeedsRefresh() ? Job::Build : haveRemovals ? Job::Edit : Job::None;
+  if (job == Job::Build && gaveUp) {
+    // Still only the failed scan asking: wait. Anything else (Rescan books, a transfer, a setting) tries again.
+    if (strcmp(library::libraryIndexDirtyReason(), "build_failed") == 0) {
+      job = haveRemovals ? Job::Edit : Job::None;
+    } else {
+      gaveUp = false;
+      failedScans = 0;
+    }
+  }
   if (job == Job::None) return;
   if (job == Job::Build) {
     LOG_INF("LIBSCAN", "background scan starts");

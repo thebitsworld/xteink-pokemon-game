@@ -154,6 +154,8 @@ void invalidateLibraryIndex(const char* reason = "other");
 bool libraryIndexNeedsRefresh();
 // Who last marked the index stale ("boot" until a scan or a restore clears it; "" when current).
 const char* libraryIndexDirtyReason();
+// xteink-pokemon: the last error the last build logged ("" if none), for the scan log.
+const char* lastBuildError();
 // Changes when known book paths change or Library reconciles the card.
 uint32_t libraryPathRevision();
 void resetLibraryPathRevision();
