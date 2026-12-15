@@ -457,7 +457,9 @@ void beforeScreen(const char* name) {
   stopFlag = true;
   waitStopped();
 #else
-  (void)name;
+  // Pause now, not on the next loop pass: a book's first open (its spine and contents read from the card) took 13 s
+  // on the X4 Pro while the scan kept reading the card beside it (PLAN 153). The scan stops at its next poll.
+  if (!screenAllowsScan(name)) pauseFlag = true;
 #endif
 }
 
