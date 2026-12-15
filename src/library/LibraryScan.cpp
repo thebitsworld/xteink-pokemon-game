@@ -63,7 +63,8 @@ constexpr char META_PENDING_PATH[] = "/.crosspoint/library-meta-pending";
 
 std::atomic<Job> pendingJob{Job::None};  // handed to the worker
 std::atomic<bool> working{false};        // the worker has a job
-std::atomic<bool> stopFlag{false};
+std::atomic<bool> stopFlag{false};     // tick()'s answer, set again every main loop pass
+std::atomic<bool> restartFlag{false};  // restart(): stop this scan for one with new settings (kept until a job starts)
 std::atomic<bool> pauseFlag{false};
 std::atomic<uint32_t> lastInputMs{0};  // S3: when the reader was last touched or pressed (0 = never)
 // S3: a screen is being drawn (its covers, art and fonts come from the card), and when the last one ended. With 10k
@@ -167,7 +168,7 @@ bool retryArmed = false;
 // Polled by the build between bounded units: waits while paused, stops when told to.
 bool cancelRequested(void*) {
   while (true) {
-    if (stopFlag.load()) return true;
+    if (stopFlag.load() || restartFlag.load()) return true;
 #if !LIBRARY_SCAN_SMALL_DEVICE
     // The worker has its own core, but the card is shared: while the reader is in use, the screen's reads go first.
     const uint32_t input = lastInputMs.load();
@@ -262,7 +263,8 @@ void runBuild() {
   organizing = false;
   buildOk = ok;
   buildDegraded = ok && (stats.ranksDegraded || stats.dedupAllocFailed || stats.arrivalDegraded);
-  buildCancelled = !ok && (stats.failure == library::BuildFailure::Cancelled || stopFlag.load() || sleeping.load());
+  buildCancelled = !ok && (stats.failure == library::BuildFailure::Cancelled || stopFlag.load() ||
+                           restartFlag.load() || sleeping.load());
   lastStats = stats;
   LOG_INF("LIBSCAN", "scan %s: %u books", ok ? "done" : buildCancelled.load() ? "stopped" : "failed",
           static_cast<unsigned>(stats.books));
@@ -312,6 +314,7 @@ void workerLoop(void*) {
 
 bool startJob(const Job job) {
   stopFlag = false;
+  restartFlag = false;
   working = true;
 #if LIBRARY_SCAN_SMALL_DEVICE
   // Priority 0, the idle task's: the scan has the core only while the main loop waits, so keys stay quick.
@@ -557,7 +560,8 @@ void suspendForSleep() {
 }
 
 void restart() {
-  if (working.load()) stopFlag = true;
+  // Its own flag: tick() sets stopFlag again on every main loop pass, before the scan's next poll could see it.
+  if (working.load()) restartFlag = true;
 }
 
 Status status() {
