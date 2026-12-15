@@ -17,6 +17,9 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      v2.9.1) dựng nó trong lúc chờ. Cần sửa bước kiểm tra cho hợp với quét ngầm (không phải lỗi của máy).
 149. [nhỏ] **X3 tiếng Việt: chip "Đã xong" bị ẩn vì thiếu chỗ nhưng phím Lên/Xuống vẫn dừng ở nó** (con trỏ biến mất,
      Xác nhận chọn bộ lọc Đã xong). Có từ trước, thấy 2026-12-13.
+156. [nhỏ] **Plus: USB Drive tự thoát ngay khi vừa vào** (2026-12-15, chủ báo khi dọn thẻ để thử lại quét sách;
+     X4 Pro vào được bình thường). Nghi: điều kiện "rút cáp" (BQ27220 đọc dưới -15 mA trong 2 s) gặp lúc máy đang
+     xả pin dù cáp còn cắm. Chưa xem log; lần sau đọc `[usb]` / boot-log trên máy rồi mới sửa.
 
 ## B. Phát hành
 
