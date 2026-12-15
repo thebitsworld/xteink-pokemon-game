@@ -328,6 +328,13 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      vòng lặp tối đa 55-77 ms lúc quét lại (trước 5,6-6,2 s), lật trang được nhận ngay lúc bìa đang làm, bìa nền
      3,6-5 s/cuốn. X3/X4 giữ cách cũ (làm bìa trên vòng lặp sau khi quét xong). Còn lại: (c); thử trên Plus; người
      dùng 11k sách thử bản mới.
+     **Thẻ 10k sách (2026-12-15, X4 Pro + Plus của chủ):** cả hai giữ chỉ mục cũ (285 / 4 cuốn) tới khi bấm Quét lại;
+     quét đọc metadata ~2 cuốn/s (X4 Pro) - 2,5 cuốn/s (Plus) => 10k cuốn ~1-1,5 giờ trước khi Thư viện thấy cuốn nào.
+     Mở sách giữa lúc quét: sách mở ngay, quét dừng ("paused: screen") tới khi ra. Vòng lặp tối đa ~75-160 ms; một
+     lần X4 Pro đứng 14,4 s trước khi mở sách, chưa rõ chủ bấm gì. **Chủ chọn (A):** mỗi lần quét đọc tối đa 150 sách
+     mới, còn lại vào chỉ mục theo tên file, lượt quét sau đọc nốt (3115a7bf1, `metadataParseLimit`,
+     `/.crosspoint/library-meta-pending` để bật máy lại vẫn quét tiếp). Chưa đo trên máy. Để sau (B): X4 Pro / Plus
+     quét chậm cả lúc đang đọc thay vì dừng.
 154. **(máy)** [?] **Metalio Plus thấy tay cầm Bluetooth nhưng không kết nối được** (2026-12-14, chủ báo, ghi lại để
      làm sau): Cài đặt > Hệ thống > Bluetooth quét ra tay cầm, ghép không xong. Tay cầm ShanWan Q36, chế độ HID, đã
      ghép được với các máy Xteink (X4 Pro chạy NimBLE-Arduino): lỗi nằm ở phía Plus. Chưa biết màn hình báo gì. Plus dùng lớp NimBLEIdf của mình trên host NimBLE của IDF (chỉ UUID 16-bit, một

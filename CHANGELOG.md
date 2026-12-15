@@ -13,6 +13,9 @@
   scan kept the SD card busy, and the Library made book covers between presses, so the reader stopped
   answering for several seconds at a time. The book list now comes first: covers are made by a background task of the
   lowest priority once the scan is done, only for the page on show, and a page turn or a press never waits for one.
+- **Thousands of new books took an hour to show up.** After Rescan books, each new EPUB's title and author were read
+  before the Library listed any of them (about two books a second). A scan now reads up to 150 new books and lists
+  the rest by file name at once; their titles and authors are read by a second scan in the background.
 
 ## [2.10.0] - 2026-12-14
 
