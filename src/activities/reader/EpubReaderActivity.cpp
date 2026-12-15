@@ -114,6 +114,7 @@
 #include "util/BookCacheUtils.h"
 #include "util/BookMoveUtils.h"
 #include "util/CoverCache.h"
+#include "util/CoverWorker.h"
 #include "util/Dictionary.h"
 #include "util/ScreenshotUtil.h"
 #if CROSSINK_AI
@@ -2816,9 +2817,10 @@ void EpubReaderActivity::onEnter() {
 
   showOpeningFeedback();
   // The Library / Today / Carousel cover, made now if missing: before the first page is laid out the heap has its
-  // largest blocks, which the X3 rarely has on those screens.
+  // largest blocks, which the X3 rarely has on those screens. The X4 Pro / Plus leave it to the background task (a big
+  // cover took 26 s on the Plus before the first page).
   cover_cache::logRam("reader", "open");
-  if (coverState != RecentBook::CoverState::Missing) {
+  if (coverState != RecentBook::CoverState::Missing && !cover_worker::enabled()) {
     cover_cache::make(epub->getPath(), epub->getThumbBmpPath(), renderer, "reader", epub.get());
   }
   // Trigger first update
