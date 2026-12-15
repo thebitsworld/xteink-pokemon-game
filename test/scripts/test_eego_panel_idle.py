@@ -7,7 +7,8 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 source = (ROOT / 'src/main.cpp').read_text()
 start = source.index('static void idleDisplayWhileAwake(')
-end = source.index('\nvoid loop()', start)
+# Only the function's own body: other helpers (noCardLoop) sit between it and loop().
+end = source.index('\n}\n', start) + 2
 production = source[start:end]
 loop = source[source.index('\nvoid loop()'):]
 # USB work must run before its idle check, even though it skips the normal loop.
