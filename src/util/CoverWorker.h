@@ -37,6 +37,9 @@ uint32_t made();
 
 // The task is making a cover, or has one to make now: the Library scan leaves the card to it meanwhile.
 bool wantsCard();
+// Main loop (backgroundHoldsClock): the same, for the CPU clock. The task starts a cover only after this has been true
+// for a moment, so the clock is up before a decode runs and never switches under one.
+bool holdsFullClock();
 
 // Main loop, every pass (beside library_scan::tick): `allowed` = a tab screen is on show, `blocked` = USB Drive.
 void tick(bool allowed, bool blocked, bool userInput);

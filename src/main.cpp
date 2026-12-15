@@ -185,9 +185,11 @@ GfxRenderer renderer(display);
 MappedInputManager mappedInputManager(gpio, renderer);
 ActivityManager activityManager(renderer, mappedInputManager);
 
-// A CBZ conversion is queued or the Library scans in the background: the CPU clock stays up (a clock switch under
-// such work crashed the Plus, 2026-12-12).
-static bool backgroundHoldsClock() { return comic_convert::holdsFullClock() || library_scan::running(); }
+// A CBZ conversion is queued, the Library scans in the background or covers are being made (X4 Pro / Plus): the CPU
+// clock stays up (a clock switch under such work crashed the Plus, 2026-12-12; covers at the idle 80 MHz were slow).
+static bool backgroundHoldsClock() {
+  return comic_convert::holdsFullClock() || library_scan::running() || cover_worker::holdsFullClock();
+}
 
 // The Library's background scan runs under the tabs and the Library's own screens.
 static bool libraryScanScreen() { return library_scan::screenAllowsScan(activityManager.currentActivityName()); }

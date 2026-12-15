@@ -43,6 +43,11 @@ std::atomic<bool> sleepingFlag{false};
 std::atomic<bool> busy{false};  // the task is inside a make
 std::atomic<uint32_t> lastInputMs{0};
 TaskHandle_t task = nullptr;
+// When the main loop first saw covers to make (holdsFullClock), 0 = none. A make starts only CLOCK_SETTLE_MS after it,
+// so the CPU is at full clock before a decode runs: a clock switch under work on the other core corrupted the Plus's
+// memory (2026-12-12), and at the idle 80 MHz a cover took several times as long.
+std::atomic<uint32_t> clockSince{0};
+constexpr uint32_t CLOCK_SETTLE_MS = 300;
 
 uint32_t currentWish() {
   std::lock_guard<std::mutex> lock(queueMutex);
@@ -82,6 +87,11 @@ void workerLoop(void*) {
     }
     if (!jobRenderer) {
       delay(IDLE_POLL_MS);
+      continue;
+    }
+    const uint32_t since = clockSince.load();
+    if (since == 0 || millis() - since < CLOCK_SETTLE_MS) {
+      delay(50);  // the main loop raises the clock first
       continue;
     }
     wishSeen = jobWish;
@@ -141,6 +151,24 @@ void want(const char* screen, std::vector<Job> jobs, GfxRenderer& r) {
   (void)screen;
   (void)jobs;
   (void)r;
+#endif
+}
+
+bool holdsFullClock() {
+#if COVER_WORKER_ENABLED
+  bool hold = busy.load();
+  if (!hold && !mustWait()) {
+    std::lock_guard<std::mutex> lock(queueMutex);
+    hold = !queue.empty();
+  }
+  if (!hold) {
+    clockSince = 0;
+  } else if (clockSince.load() == 0) {
+    clockSince = millis() | 1;
+  }
+  return hold;
+#else
+  return false;
 #endif
 }
 
