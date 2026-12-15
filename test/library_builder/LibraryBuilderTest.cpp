@@ -2101,3 +2101,114 @@ TEST_F(LibraryBuilderTest, StoppedScanWithAnotherMetadataSettingStartsOver) {
   EXPECT_EQ(stats.books, 32);
   EXPECT_FALSE(Storage.exists("/.crosspoint/library.resume"));
 }
+
+// --- xteink-pokemon: the Library fills while a card without an index is walked --------------------------------------
+
+namespace {
+
+// Installs every index it is handed and notes how many books each had; optionally stops on a poll, like StopAtPoll.
+struct PartialProbe {
+  std::vector<uint16_t> installed;
+  unsigned stopAt = 0;
+  unsigned polls = 0;
+  static bool install(void* context) {
+    auto* self = static_cast<PartialProbe*>(context);
+    if (!installStagedLibraryIndex()) return false;
+    LibraryIndexFile index;
+    self->installed.push_back(index.open(INDEX) ? index.bookCount() : 0);
+    return true;
+  }
+  static bool cancel(void* context) {
+    auto* self = static_cast<PartialProbe*>(context);
+    return ++self->polls == self->stopAt;
+  }
+  BuildCallbacks callbacks() {
+    BuildCallbacks callbacks;
+    callbacks.context = this;
+    callbacks.install = &install;
+    callbacks.cancelRequested = &cancel;
+    callbacks.partialIndexes = true;
+    return callbacks;
+  }
+};
+
+void fillBigLibrary(const unsigned count) {
+  for (unsigned i = 0; i < count; i++) {
+    const std::string folder = i % 5 == 0 ? "/" : i % 5 < 3 ? "/series/" : "/series/deep/";
+    fake::add(folder + numbered("book", i) + (i % 3 == 0 ? ".txt" : ".epub"), "content" + numbered("", i), 7 + i);
+  }
+}
+
+}  // namespace
+
+TEST_F(LibraryBuilderTest, NewCardGetsIndexesOfItsFirstBooksThenTheSameFullIndex) {
+  fillBigLibrary(620);  // + /a.epub and /b.epub
+  const CardSnapshot before = snapshotCard();
+  ASSERT_TRUE(buildLibraryIndex("/", stats, false));
+  const std::vector<uint8_t> expected = fake::files[INDEX]->bytes;
+
+  fake::files = snapshotCard_copy(before);
+  invalidateLibraryIndex("web_transfer");
+  PartialProbe probe;
+  const BuildCallbacks callbacks = probe.callbacks();
+  ASSERT_TRUE(buildLibraryIndex("/", stats, false, &callbacks));
+  EXPECT_EQ(stats.partialIndexes, 2);
+  ASSERT_EQ(probe.installed.size(), 3u);
+  EXPECT_EQ(probe.installed[0], 100);
+  EXPECT_EQ(probe.installed[1], 500);
+  EXPECT_EQ(probe.installed[2], 622);
+  EXPECT_EQ(fake::files[INDEX]->bytes, expected);
+  EXPECT_FALSE(Storage.exists("/.crosspoint/library.stage"));
+  EXPECT_FALSE(Storage.exists("/.crosspoint/library.resume"));
+}
+
+TEST_F(LibraryBuilderTest, CardWithAnIndexKeepsItUntilTheScanEnds) {
+  fillBigLibrary(620);
+  ASSERT_TRUE(buildLibraryIndex("/", stats, false));
+  fake::add("/late.epub", "late", 900);
+  invalidateLibraryIndex("web_transfer");
+  PartialProbe probe;
+  const BuildCallbacks callbacks = probe.callbacks();
+  ASSERT_TRUE(buildLibraryIndex("/", stats, false, &callbacks));
+  EXPECT_EQ(stats.partialIndexes, 0);
+  ASSERT_EQ(probe.installed.size(), 1u);
+  EXPECT_EQ(probe.installed[0], 623);
+}
+
+TEST_F(LibraryBuilderTest, StoppedScanWithIndexesOfItsFirstBooksGoesOnToTheSameIndex) {
+  fillBigLibrary(620);
+  const CardSnapshot before = snapshotCard();
+  ASSERT_TRUE(buildLibraryIndex("/", stats, false));
+  const std::vector<uint8_t> expected = fake::files[INDEX]->bytes;
+
+  fake::files = snapshotCard_copy(before);
+  invalidateLibraryIndex("web_transfer");
+  PartialProbe counter;
+  BuildCallbacks counting = counter.callbacks();
+  ASSERT_TRUE(buildLibraryIndex("/", stats, false, &counting));
+  const unsigned totalPolls = counter.polls;
+  ASSERT_GT(totalPolls, 20u);
+
+  unsigned resumedOverAPartial = 0;
+  for (unsigned stopAt = 1; stopAt <= totalPolls; stopAt += 3) {
+    SCOPED_TRACE(stopAt);
+    fake::files = snapshotCard_copy(before);
+    invalidateLibraryIndex("web_transfer");
+    PartialProbe stop;
+    stop.stopAt = stopAt;
+    const BuildCallbacks stopping = stop.callbacks();
+    if (buildLibraryIndex("/", stats, false, &stopping)) continue;
+    ASSERT_EQ(stats.failure, BuildFailure::Cancelled);
+    const bool hadPartial = !stop.installed.empty();
+    ASSERT_TRUE(stoppedScanPending());
+    // The next scan (after a restart, say) goes on from the stop, over the index of the first books.
+    PartialProbe next;
+    const BuildCallbacks going = next.callbacks();
+    ASSERT_TRUE(buildLibraryIndex("/", stats, false, &going));
+    EXPECT_NE(stats.resumedPhase, 0);
+    if (hadPartial && stats.resumedPhase == 1) resumedOverAPartial++;
+    EXPECT_EQ(fake::files[INDEX]->bytes, expected);
+    EXPECT_FALSE(stoppedScanPending());
+  }
+  EXPECT_GT(resumedOverAPartial, 0u);
+}

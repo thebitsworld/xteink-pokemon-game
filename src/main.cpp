@@ -1935,6 +1935,11 @@ void setup() {
   } else {
     library_scan::scanLog("boot: index already current");
   }
+  // A scan stopped part way (sleep, a book opened on the X3 / X4) goes on, even over an index of its first books.
+  if (library::stoppedScanPending()) {
+    library::invalidateLibraryIndex("boot_stopped_scan");
+    library_scan::scanLog("boot: a stopped scan goes on");
+  }
 #ifdef SIMULATOR
   prepareSimulatorSmokeState();
 #endif

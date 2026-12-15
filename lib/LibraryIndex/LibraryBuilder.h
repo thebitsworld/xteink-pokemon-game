@@ -78,6 +78,8 @@ struct BuildStats {
   // resumedPhase 1 = in the folder walk, 2 = at the sorting.
   uint16_t resumedAt = 0;
   uint8_t resumedPhase = 0;
+  // xteink-pokemon: indexes of the books found so far installed during the walk (BuildCallbacks::partialIndexes).
+  uint8_t partialIndexes = 0;
 };
 
 enum class BuildPhase : uint8_t {
@@ -108,6 +110,9 @@ struct BuildCallbacks {
   // quick walk instead of after one read per book (PLAN 153). Changed books are always read (their reader cache
   // must be cleared now); library.meta hits cost no read and are not counted.
   uint16_t metadataParseLimit = 0;
+  // xteink-pokemon: when the card has no index yet, install one of the books found so far at 100, 500, 2,000 and
+  // 5,000 books, so the Library fills while a big card is walked (each costs a sort of the books so far).
+  bool partialIndexes = false;
 };
 
 inline constexpr uint32_t LIBRARY_CANCEL_POLL_MS = 50;
@@ -143,6 +148,10 @@ bool stageLibraryIndexWithout(const uint64_t* pathHashes, size_t count, uint16_t
 
 // xteink-pokemon: a build is running (on any task).
 bool libraryBuildRunning();
+
+// xteink-pokemon: a scan stopped part way (sleep, a book opened on the X3 / X4...) left its place on the card; the
+// next build goes on from there.
+bool stoppedScanPending();
 
 // xteink-pokemon: where a scan of the card's root ("/") really starts - /book or /books when the card has that folder
 // (only the books there are listed), else the whole card.

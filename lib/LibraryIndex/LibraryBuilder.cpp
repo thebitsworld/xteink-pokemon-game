@@ -37,15 +37,17 @@
 #include "LibrarySort.h"
 #include "LibraryText.h"
 
-// xteink-pokemon: a build's last error is also kept for the scan log (library_scan), since the X3 / X4 have no serial
-// console to read LOG_ERR from.
+// xteink-pokemon: a build's first error is also kept for the scan log (library_scan), since the X3 / X4 have no serial
+// console to read LOG_ERR from. The first, not the last: a failure deep in the walk is followed by summaries such as
+// "staging failed" that say nothing about it.
 namespace library {
-char lastBuildErrorText[96] = "";
+char lastBuildErrorText[160] = "";
 }  // namespace library
 #define LOG_LIBIDX_ERR(...)                                                                         \
   do {                                                                                              \
     LOG_ERR("LIBIDX", __VA_ARGS__);                                                                 \
-    snprintf(::library::lastBuildErrorText, sizeof(::library::lastBuildErrorText), __VA_ARGS__);    \
+    if (::library::lastBuildErrorText[0] == '\0')                                                   \
+      snprintf(::library::lastBuildErrorText, sizeof(::library::lastBuildErrorText), __VA_ARGS__);  \
   } while (0)
 
 namespace library {
@@ -654,6 +656,8 @@ struct WalkState {
   uint16_t stopDedupCount = 0;
   bool resuming = false;
   uint8_t resumeDepth = 0;
+  uint16_t pauseAt = 0;           // books at which the walk steps out for an index of the books so far (0: never)
+  bool pausedForPublish = false;  // the walk stopped for that, not for a cancel
   WalkFrame frames[LIBRARY_MAX_DEPTH + 1];
   std::string framePaths[LIBRARY_MAX_DEPTH + 1];
 };
@@ -1103,6 +1107,15 @@ void walk(WalkState& st, const std::string& path, const int depth) {
       folderEmitted = true;
     }
     if (!stageRecord(st, name, size, myFolderId, joinLibraryPath(path, name), creationTime, modificationTime)) break;
+    // xteink-pokemon: a milestone for an index of the books found so far: step out of the walk the way a cancel does
+    // (the frames say where), rebuildLibraryIndex() installs it and walks on from here.
+    if (st.pauseAt != 0 && st.books >= st.pauseAt) {
+      st.failed = true;
+      st.stopping = true;
+      st.pausedForPublish = true;
+      noteStop(static_cast<uint32_t>(dir.position()), false);
+      break;
+    }
   }
   // openNextFile() returning falsy is ambiguous between "reached the end of
   // the directory" and an SdFat allocation/iteration error partway through.
@@ -1977,6 +1990,13 @@ struct ResumeHeader {
   uint16_t dedupCount;
   uint16_t rootLen;
   uint32_t claimBytes;
+  // An index of the books found so far that this scan installed (the previous index is "none" to it).
+  uint8_t partialOpen;
+  uint8_t partialPad;
+  uint16_t partialBookCount;
+  uint16_t partialNextFirstSeen;
+  uint16_t partialPad2;
+  uint32_t partialFileSize;
   BuildStats stats;
 };
 
@@ -2014,8 +2034,8 @@ struct PriorIdentity {
 
 // Writes the resume file for a stopped build; false leaves none (the next scan starts over).
 bool saveResumeFile(const uint8_t kind, const bool walkDone, const char* rootPath, const WalkState& st,
-                    const PriorIdentity& previous, const PriorTable* prior, const BuildStats& stats,
-                    const char* folderStagePath) {
+                    const PriorIdentity& previous, const PriorIdentity& partial, const PriorTable* prior,
+                    const BuildStats& stats, const char* folderStagePath) {
   if (resumeStale.load(std::memory_order_relaxed)) return false;  // the card changed during this scan
   ResumeHeader h{};
   memcpy(h.magic, RESUME_MAGIC, sizeof(h.magic));
@@ -2045,6 +2065,10 @@ bool saveResumeFile(const uint8_t kind, const bool walkDone, const char* rootPat
   h.dedupCount = walkFrames && st.dedupKeys ? st.stopDedupCount : 0;
   h.rootLen = static_cast<uint16_t>(strlen(rootPath));
   h.claimBytes = kind == RESUME_WALK && prior ? prior->claimBytes() : 0;
+  h.partialOpen = partial.open ? 1 : 0;
+  h.partialBookCount = partial.bookCount;
+  h.partialNextFirstSeen = partial.nextFirstSeen;
+  h.partialFileSize = partial.fileSize;
   h.stats = stats;
   h.stats.failure = BuildFailure::None;
 
@@ -2143,6 +2167,41 @@ bool loadResumeFile(ResumePoint& point, const char* rootPath, const bool readMet
   return true;
 }
 
+// xteink-pokemon: the index of the books staged so far, installed while the walk goes on (BuildCallbacks::
+// partialIndexes; only without a previous index, so no firstSeen is left to reconcile). Its failures are not the
+// build's: the walk goes on, the first error stays the build's own.
+void publishPartialIndex(WalkState& st, const char* folderStagePath, BuildStats& stats, PriorIdentity& partial) {
+  [[maybe_unused]] const uint32_t t0 = millis();
+  char errorBefore[sizeof(lastBuildErrorText)];
+  memcpy(errorBefore, lastBuildErrorText, sizeof(errorBefore));
+  BuildStats own{};
+  bool ok = false;
+  {
+    uint32_t mirrorUnits = 0;
+    loadStageMirror(st.books, st.stagePackedBytes, mirrorUnits);
+    struct StageMirrorRelease {
+      ~StageMirrorRelease() { releaseStageMirror(); }
+    } stageMirrorRelease;
+    const BuildPhase phase = buildControl.progress.phase;
+    ok = writeTitleOrder(st.books) && emitIndex(folderStagePath, st, own);
+    buildControl.progress.phase = phase;
+  }
+  for (const char* path : {ORDER_PATH, AUTHORS_PATH, CANON_PATH, RUN_PATH, NEW_PATH}) Storage.remove(path);
+  memcpy(lastBuildErrorText, errorBefore, sizeof(errorBefore));
+  if (ok) {
+    LibraryIndexFile index;
+    if (index.open(INDEX_PATH)) {
+      partial.open = true;
+      partial.bookCount = index.bookCount();
+      partial.nextFirstSeen = index.header().nextFirstSeen;
+      partial.fileSize = fileSizeOf(INDEX_PATH);
+    }
+    stats.partialIndexes++;
+  }
+  LOG_INF("LIBIDX", "index of the first %u books %s in %ums", static_cast<unsigned>(st.books),
+          ok ? "installed" : "not installed", static_cast<unsigned>(millis() - t0));
+}
+
 }  // namespace
 
 const char* libraryIndexPath() { return INDEX_PATH; }
@@ -2210,6 +2269,26 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
     priorIdentity.nextFirstSeen = previous.header().nextFirstSeen;
     priorIdentity.fileSize = fileSizeOf(INDEX_PATH);
   }
+  // xteink-pokemon: what a stopped scan left, read ahead: an index of the books found so far that it installed is not
+  // a previous index to it (it started without one, and every book in it is in the stage).
+  ResumeHeader peek{};
+  if (keepStage) {
+    HalFile probe;
+    if (Storage.openFileForRead("LIBIDX", RESUME_PATH, probe)) {
+      if (probe.read(reinterpret_cast<uint8_t*>(&peek), sizeof(peek)) != static_cast<int>(sizeof(peek))) peek.kind = 0;
+      probe.close();
+    }
+  }
+  PriorIdentity partialIdentity;
+  if (keepStage && peek.kind != 0 && peek.partialOpen && priorIdentity.open &&
+      peek.partialBookCount == priorIdentity.bookCount && peek.partialNextFirstSeen == priorIdentity.nextFirstSeen &&
+      peek.partialFileSize == priorIdentity.fileSize) {
+    partialIdentity = priorIdentity;
+    priorIdentity = PriorIdentity{};
+    previous.close();
+    nextFirstSeen = 0;
+    priorCount = 0;
+  }
 
   WalkState st;
   st.nameBuf = nameBuf.get();
@@ -2227,12 +2306,6 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
   ResumePoint resume;
   bool resumed = false;
   if (keepStage) {
-    HalFile probe;
-    ResumeHeader peek{};
-    if (Storage.openFileForRead("LIBIDX", RESUME_PATH, probe)) {
-      if (probe.read(reinterpret_cast<uint8_t*>(&peek), sizeof(peek)) != static_cast<int>(sizeof(peek))) peek.kind = 0;
-      probe.close();
-    }
     // The walk's matching needs the previous books' table first; the sorting needs nothing of the previous index.
     if (peek.kind == RESUME_WALK && previous.isOpen() && !buildPriorByPath(previous, priorByPath)) {
       LOG_LIBIDX_ERR("cannot stage the previous index; rebuild deferred");
@@ -2275,8 +2348,21 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
   keepStage = false;
   const auto stopKept = [&](const uint8_t kind, const bool walkDone) {
     if (!buildCancelled()) return;
-    keepStage = saveResumeFile(kind, walkDone, rootPath, st, priorIdentity, kind == RESUME_WALK ? st.prior : nullptr,
-                               stats, folderStagePath.c_str());
+    keepStage = saveResumeFile(kind, walkDone, rootPath, st, priorIdentity, partialIdentity,
+                               kind == RESUME_WALK ? st.prior : nullptr, stats, folderStagePath.c_str());
+  };
+
+  // xteink-pokemon: indexes of the books found so far, at these counts, when there is no previous index to show
+  // meanwhile (one would hide its books the walk has not reached yet).
+  static constexpr uint16_t PARTIAL_AT[] = {100, 500, 2000, 5000};
+  const BuildCallbacks* const control = buildControl.callbacks;
+  const bool partials = control && control->partialIndexes && !previous.isOpen();
+  const auto nextPartialAt = [&]() -> uint16_t {
+    if (!partials) return 0;
+    for (const uint16_t at : PARTIAL_AT) {
+      if (at > st.books) return at;
+    }
+    return 0;
   };
 
   if (!resumedStaged) {
@@ -2287,42 +2373,68 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
         st.metadataCache = &metadataCache;
       }
 
-      bool opened = false;
-      if (resumed) {
-        // Appended to: the books staged before the stop stay where they are.
-        st.stage = Storage.open(STAGE_PATH, O_RDWR);
-        st.folders = Storage.open(folderStagePath.c_str(), O_RDWR);
-        opened = st.stage && st.folders && st.stage.seekSet(resume.h.stageBytes) && st.folders.seekSet(st.folderBytes);
-      } else {
-        opened = Storage.openFileForWrite("LIBIDX", STAGE_PATH, st.stage) &&
-                 Storage.openFileForWrite("LIBIDX", folderStagePath, st.folders);
-      }
-      if (!opened) {
-        LOG_LIBIDX_ERR("cannot open staging files");
-        if (st.stage) st.stage.close();
-        if (st.folders) st.folders.close();
-        return false;
-      }
-
+      bool append = resumed;  // the books staged before a stop (or a milestone) stay where they are
+      bool stageFlushed = false;
+      bool stageClosed = false;
+      bool foldersClosed = false;
       LOG_DBG("LIBIDX", "phase prepare/prior: %ums", static_cast<unsigned>(millis() - startMs));
       [[maybe_unused]] const uint32_t walkStartMs = millis();
-      bool stageFlushed = false;
-      {
-        serialization::BufferedFileWriter stageOut(st.stage, LIBRARY_IO_BUFFER_SIZE);
-        st.stageOut = &stageOut;
-        walk(st, rootPath, 0);
-        st.stageOut = nullptr;
-        stageFlushed = stageOut.flush();
+      while (true) {
+        bool opened = false;
+        if (append) {
+          st.stage = Storage.open(STAGE_PATH, O_RDWR);
+          st.folders = Storage.open(folderStagePath.c_str(), O_RDWR);
+          opened = st.stage && st.folders && st.stage.seekSet(static_cast<size_t>(st.books) * STAGE_STRIDE) &&
+                   st.folders.seekSet(st.folderBytes);
+        } else {
+          opened = Storage.openFileForWrite("LIBIDX", STAGE_PATH, st.stage) &&
+                   Storage.openFileForWrite("LIBIDX", folderStagePath, st.folders);
+        }
+        if (!opened) {
+          LOG_LIBIDX_ERR("cannot open staging files");
+          if (st.stage) st.stage.close();
+          if (st.folders) st.folders.close();
+          return false;
+        }
+        st.pauseAt = nextPartialAt();
+        {
+          serialization::BufferedFileWriter stageOut(st.stage, LIBRARY_IO_BUFFER_SIZE);
+          st.stageOut = &stageOut;
+          walk(st, rootPath, 0);
+          st.stageOut = nullptr;
+          stageFlushed = stageOut.flush();
+        }
+        stageClosed = st.stage.close();
+        foldersClosed = st.folders.close();
+        if (!st.pausedForPublish || !stageFlushed || !stageClosed || !foldersClosed) break;
+
+        // A milestone: the index of the books so far, then on from where the walk stepped out.
+        publishPartialIndex(st, folderStagePath.c_str(), stats, partialIdentity);
+        st.failed = false;
+        st.stopping = false;
+        st.pausedForPublish = false;
+        if (buildCancelled()) {
+          st.failed = true;
+          st.stopping = true;  // the frames of the milestone say where to go on
+          break;
+        }
+        st.resuming = true;
+        st.resumeDepth = st.stopDepth;
+        st.activeDedupCount = st.dedupKeys ? st.stopDedupCount : 0;
+        append = true;
       }
-      const bool stageClosed = st.stage.close();
-      const bool foldersClosed = st.folders.close();
       st.metadataCache = nullptr;
       metadataCache.close();
       LOG_DBG("LIBIDX", "phase walk/metadata/stage: %ums", static_cast<unsigned>(millis() - walkStartMs));
 
       if (st.failed || !stageFlushed || !stageClosed || !foldersClosed) {
         if (st.stopping && stageFlushed && stageClosed && foldersClosed) stopKept(RESUME_WALK, false);
-        if (!keepStage) LOG_LIBIDX_ERR("staging failed; keeping the previous index");
+        if (!keepStage) {
+          LOG_LIBIDX_ERR("staging failed (walk failed %d, flush %d, close %d, folders close %d, %u books); keeping the "
+                         "previous index",
+                         st.failed ? 1 : 0, stageFlushed ? 1 : 0, stageClosed ? 1 : 0, foldersClosed ? 1 : 0,
+                         static_cast<unsigned>(st.books));
+        }
         return false;
       }
     }
@@ -2458,6 +2570,8 @@ void restoreLibraryIndexAfterSleep() {
 uint16_t libraryBookLimit() { return CLIX_MAX_RECORDS; }
 
 bool libraryBuildRunning() { return buildRunning.load(); }
+
+bool stoppedScanPending() { return Storage.exists(RESUME_PATH); }
 
 bool installStagedLibraryIndex() { return installNewIndex(); }
 
