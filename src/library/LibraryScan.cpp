@@ -2,7 +2,9 @@
 
 #include <AppVersion.h>
 #include <Arduino.h>
-#include <HalSpiBus.h>
+#ifndef SIMULATOR
+#include <HalSpiBus.h>  // the stall watch of test builds only; the simulator has no SPI bus
+#endif
 #include <HalStorage.h>
 #include <LibraryBuilder.h>
 #include <LibraryFileTypes.h>

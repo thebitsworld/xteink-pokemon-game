@@ -250,7 +250,9 @@ Result make(const std::string& bookPath, const std::string& coverTemplate, GfxRe
   // Checked first: no card access while waiting.
   if (std::strcmp(place, "reader") != 0) {
     bool busy = millis() < BOOT_SETTLE_MS;
-#if !defined(BOARD_HAS_PSRAM)
+    // The X3 / X4: no cover while a scan has the RAM. Not in the simulator: its scan behaves as the S3's and waits for
+    // the page's covers (cover_worker::wantsCard()), which would then never come.
+#if !defined(BOARD_HAS_PSRAM) && !defined(SIMULATOR)
     busy = busy || library_scan::running();
 #endif
     if (busy) return Result::Later;
