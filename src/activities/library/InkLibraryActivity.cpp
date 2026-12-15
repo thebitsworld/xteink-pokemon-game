@@ -487,6 +487,7 @@ void InkLibraryActivity::openMore() {
         SETTINGS.libraryUseMetadata = SETTINGS.libraryUseMetadata ? 0 : 1;
         if (!SETTINGS.saveToFile()) LOG_ERR("LIB", "Cannot save the metadata setting");
         library::invalidateLibraryIndex("metadata_setting");
+        library_scan::restart();  // a scan reading titles stops now instead of in hours
         openMore();  // the menu again, showing the new value
         return;
       case More::StartupScan:

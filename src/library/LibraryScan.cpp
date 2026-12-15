@@ -524,6 +524,10 @@ void suspendForSleep() {
   waitStopped();
 }
 
+void restart() {
+  if (working.load()) stopFlag = true;
+}
+
 Status status() {
   Status s;
   s.scanning = scanning.load();

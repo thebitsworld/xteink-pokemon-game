@@ -27,6 +27,9 @@ bool screenAllowsScan(const char* name);
 void beforeScreen(const char* name);
 // Before deep sleep: a running scan stops (it starts over after the wake if the card still needs one).
 void suspendForSleep();
+// A setting the scan reads at its start changed (Use book metadata): a running scan stops at its next poll and the
+// next one starts with the new setting (the index must already be invalidated). Does not wait.
+void restart();
 
 struct Status {
   bool scanning = false;    // a full scan is running (or waiting outside the allowed screens)
