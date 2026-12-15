@@ -2,7 +2,7 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-15 (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
 chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
@@ -584,6 +584,66 @@ cục với 40+ khối.
      `scripts/run_simulator_smoke_test.py` còn `--theme`, `--home-themes`, `--theme-calibration` (vô nghĩa từ khi
      chỉ còn một giao diện, nên bỏ); thanh trượt của trình đọc (giãn dòng, lề) vẫn kiểu chấm của FreeInkUI; thanh
      trạng thái riêng của trình đọc chưa đổi theo Inkdex.
+
+## P. Học từ CrossPoint 2.1.0 (đọc 2026-12-15, chờ chủ dự án chọn)
+
+Release 2.1.0 của crosspoint-reader/crosspoint-reader (2026-12-15, ~160 PR: sửa lỗi sau 2.0.0, nhanh hơn trên S3, hai
+máy DIY). Đã đối chiếu với code fork (đọc code, chưa đo). Lấy ý tưởng và port bằng tay: SDK và driver của fork đã khác
+nhiều, không merge thẳng được. Link PR: `https://github.com/crosspoint-reader/crosspoint-reader/pull/<số>`.
+
+Liên quan trực tiếp tới việc đang làm:
+
+161. [nhỏ] **Quét Thư viện không mở lại thư mục theo đường dẫn** (#4603, port từ fork của jpirnay). `walk()` trong
+     `lib/LibraryIndex/LibraryBuilder.cpp` đóng thư mục cha, `Storage.open(path)` thư mục con, rồi `Storage.open(path)`
+     thư mục cha lại + `seekSet`: mỗi lần mở theo đường dẫn FAT đọc thư mục cha từ entry đầu, nên công việc tăng theo
+     bình phương số thư mục con (CrossPoint: 1.500 thư mục ~1,1 triệu entry). Cách của họ: giữ handle thư mục cha, đi
+     vào thư mục con bằng handle `openNextFile()` đã trả về. Fork cần giữ phần quét tiếp (`WalkFrame.position`) và
+     xem số file mở cùng lúc trên X3 (lý do có thể của việc đóng thư mục cha). Hợp với 153 (thẻ 10k sách); đo trên
+     thẻ nhiều thư mục con trước và sau.
+162. [nhỏ] **% tiến độ sách không cần mở EPUB** (#4634). Họ thấy trên X3: chỉ để hiện % đã đọc mà dựng `Epub` +
+     `load()` (siêu dữ liệu, CSS, giải nén cần khối liền) và hết RAM. Sửa: đọc kích thước các chương từ `book.bin`
+     đã cache rồi tính với vị trí đã lưu. Kiểm tra Hôm nay / Thư viện / Carousel / thẻ sách khi ngủ của fork lấy %
+     theo đường nào.
+163. [nhỏ] **Giữ file EPUB mở khi dựng cache sách** (#4619): không mở/đóng ZIP mỗi bước, nhớ vị trí file trong ZIP
+     sau lần dò kích thước (`restartMemberSearch()`), mở sách lần đầu nhanh ~13% (Sticky). Fork chưa có.
+164. [nhỏ] **Lật trang nhanh không mất phím: hàng chờ tới 4 lượt** (#4428, `QueuedTurns.h` + host test). Fork chỉ có
+     `QueuedTurnRenderingState` (một lượt chờ). Gộp các lượt bấm trong lúc màn hình đang làm mới, vẽ một lần ở trang
+     cuối, dừng ở mép chương chờ chương sau dựng xong.
+165. [nhỏ] **Phím Nguồn: bấm ngắn hay giữ khi đánh thức** (#4765): họ chỉ xét phím 10 ms nên một cú chạm cũng làm máy
+     thức; nay phải giữ 400 ms trừ khi bấm ngắn được đặt là Ngủ. Kiểm tra HalGPIO / đánh thức của fork (X3/X4/X4 Pro).
+166. [nhỏ] **Lưu từ đã tra từ điển** (#4294, cài đặt "Save Vocabulary Lookups", mặc định tắt): ghi `/Vocabulary.txt`
+     dạng JSON Lines (từ, nghĩa, thời điểm, sách, tác giả, chương, trang) để làm flashcard / nhập Anki. Có thể nối với
+     Ask AI "Vocabulary" của fork.
+
+Để sau / tham khảo:
+
+167. [nhỏ] **Giải phóng cache font sau khi dựng chương** (#4469): ZIP cần khối liền 32 KB, có lúc chỉ còn 32.756 B
+     vì cache font chia nhỏ heap. Họ xả cache font sau khi dựng chương, giữ tốc độ CPU khi chuẩn bị trang sau, xả bản
+     chụp màn hình 48 KB của thanh công cụ trước khi dựng chương khác. Đáng xem cho X3.
+168. [vừa] **Vẽ trang nhanh hơn trên máy có PSRAM** (#4601): ít lượt vẽ viền xám chữ hơn (giữ dữ liệu màn hình trong
+     PSRAM), đọc các glyph gần nhau trên thẻ một lần, gửi dữ liệu theo khối lớn; EEGO A4 nhanh ~100 ms mỗi trang. Cho
+     X4 Pro / Plus; đụng GfxRenderer và SdCardFont.
+169. [vừa] **Làm mới màn hình theo vùng cho cập nhật nhỏ** (#4799): `GfxRenderer::displayWindow` -> partial window
+     trên UC8279 (X4), UC8179 (X3), EEGO; dùng cho thanh tiến độ tải. Fork đã có cửa sổ thay đổi cho Game Boy
+     (`setFastRefreshDiffWindow`): có thể dùng chung cho thanh tiến độ, đồng hồ Desk.
+170. [vừa] **Ít bóng mờ hơn trên mọi panel, chế độ tối giữ đen ít khung hơn** (#4362, SDK). Đọc diff, xem phần nào
+     áp được cho driver X3/X4/X4 Pro của fork (Plus dùng epdiy riêng).
+171. [nhỏ] **Các tuỳ chọn nhỏ**: ô nhập số cho "Go to %" thay thanh trượt (#4717); tab Gần đây chỉ hiện sách đã mở
+     (#4509); ẩn đuôi file trong Duyệt tệp (#4450); About hiện dung lượng thẻ SD (#4331); không ngắt từ trong tiêu đề
+     (#4442); bỏ gạch nối mềm trong tiêu đề mục lục (#4659); sửa UTF-8 hỏng khi đổi TXT sang XHTML (#4643).
+172. [vừa] **Đồng bộ dấu trang, phiên đọc và "Sync On Sleep"** (#4531, #4768): Sync Progress đồng bộ cả dấu trang
+     và gửi phiên đọc lên server CrossPoint / Other; tuỳ chọn đồng bộ sách đang đọc khi cho máy ngủ (cần Wi-Fi đã lưu,
+     pin >= 20%, mặc định tắt). Chỉ đáng làm nếu chủ dùng server đồng bộ.
+173. [vừa] **Chọn font giao diện từ thẻ SD** (#4563, #4681): Settings > Display > UI Font, mọi họ `.cpfont` có 8/10/12
+     pt (TTF trên máy hỗ trợ). Fork dùng Noto cố định; cân nhắc cùng chuyện theme Inkdex.
+174. [lớn] **Chữ Ấn Độ (Indic) không cần HarfBuzz** (#3787) và font Nhật / Trung trong Manage Fonts (#4405, #4662,
+     #4674): chỉ khi có người dùng cần. Phông SD riêng của fork là thebitsworld/xteink-pokemon-fonts.
+
+Đã có trong fork, không cần làm: `-DHAVE_MAX_FRAGMENT` (#4296), bảng font dựng sẵn dùng chung
+(`share_builtin_tables.py`, #4609), bỏ qua thư mục đặc biệt khi quét (#4373: `isLibraryResourceDirectory`, quét
+`/books` nếu có), xoá DNS cache trong ngữ cảnh TCP/IP (#4562: `TrustedTime` đã gọi `dns_clear_cache` qua
+`esp_netif_tcpip_exec`), lệnh serial bấm phím / chạm (#4678: `CROSSINK_SERIAL_INPUT`).
+
 ## Đã có trong code (đối chiếu 2026-12-05, bỏ khỏi danh sách việc)
 
 - 13. Cấp nguồn màn hình an toàn: chờ sau WAKEUP, chờ PWR_GOOD 200 ms, thử lại 3 lần có tắt nguồn
