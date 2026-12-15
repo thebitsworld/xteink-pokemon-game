@@ -119,11 +119,12 @@ Upon turning the device on for the first time, you will be placed on the **[Home
 
 This firmware has one look, the Inkdex UI, on every device. Outside a book you
 move between five tabs. Touch readers show them as a tab bar at the bottom of
-the screen; button readers show a tab strip at the top: the front arrow buttons
-(▲ ▼) move through the tab (every list wraps around at either end), a side
-button turns a page, and **holding a side button changes tab** (keep holding for
-the next one; see [Controls](./controls.md#moving-through-lists-button-devices)).
-Home is the **Today** tab.
+the screen; button readers show a tab strip at the top, where **Left/Right**
+change tab and **Up/Down** (the side buttons) move through the tab (every list
+wraps around at either end; hold a side button to turn a page). **Settings >
+Controls > Key style > Front keys move** swaps that for 2.10.0's keys (see
+[Controls](./controls.md#moving-through-lists-button-devices)). Home is the
+**Today** tab.
 
 - **Today**: the book you are reading, with its cover (tap or select it to
   continue); your reading minutes today, streak and last 7 days (opens Reading
@@ -131,7 +132,7 @@ Home is the **Today** tab.
   (opens Desk). With **Settings > Display > Home style: Carousel**, Today shows
   your recent books instead (up to 8): the one you pick has its cover large in
   the middle with the books before and after it on each side, then its title,
-  author, progress and today's reading minutes. The arrow buttons (front or side)
+  author, progress and today's reading minutes. **Up/Down** (the side buttons)
   or a swipe left or right pick the book; **Confirm** or a tap on the middle cover
   opens it; a tap on a side cover moves to it; **Back** returns to the latest
   book. A cover the reader has no memory to make shows the book's title.
@@ -200,17 +201,32 @@ root, the Library lists only the books in that folder and its subfolders.
 Without one, it lists the supported books on the whole card. The firmware's own
 files (the crash report, the dictionary history, the `pokemon` folder) are never
 listed as books. The first visit reads the card to build the list in two
-passes: first the books by file name (the list is usable as soon as that is
-done), then each EPUB's own title, author, series and genre, in the background.
-After that the Library opens at once with the list it has. When books arrive
-through the reader (Wi-Fi, USB Drive, sending from another reader) it reads the
-card again in the background while you use Home or the Library: the page
-number says **Updating...** and the list changes by itself when it is done.
-On the X3 and X4 this reading stops when you open a book (the book needs the
-memory) and starts again on the next visit (EPUBs already read are not read
-again); the X4 Pro and Plus pause it and go on where they were. A book you
-delete on the reader leaves the list within seconds, without reading the card
-again.
+passes: first the books by file name, then each EPUB's own title, author, series
+and genre, in the background. On a new card the Library shows books while the
+first pass runs: the first 100, then 500, 2,000 and 5,000, then all of them
+(a card of 10,000 books in one folder takes about half an hour on the X3). After
+that the Library opens at once with the list it has. When books arrive through
+the reader (Wi-Fi, USB Drive, sending from another reader) it reads the card
+again in the background while you use Home or the Library: the page number says
+**Updating...** with the number of books found so far, and the list changes by
+itself when it is done. On the X3 and X4 this reading stops when you open a book
+(the book needs the memory); the X4 Pro and Plus pause it. Either way the next
+reading goes on where the last one stopped, also after sleep or a restart. A
+book you delete on the reader leaves the list within seconds, without reading
+the card again.
+
+**Use Book Metadata** (Library > More, on by default) is that second pass:
+turn it off and the Library lists every book by its file name and never opens a
+book to read its title and author, which is much quicker on a card with
+thousands of books. Changing it stops a reading already running and starts
+again with the new choice. The Library's **Settings** (search screen) choose
+which file types it shows and whether finished books are listed, for the tab's
+lists too.
+
+Thousands of books in one folder make every look-up slow (the card is read
+entry by entry to find a name): the reader remembers where the books it opens
+are and goes straight there the next time, but sub-folders keep it quick from
+the start.
 
 A restart does not read the card again: if you copy books with the card in a
 computer, choose **More > Rescan books**. **More > Rescan books at startup**
@@ -229,7 +245,8 @@ computer, choose **More > Rescan books**. **More > Rescan books at startup**
   have not opened yet **New**.
 - **More:** **Library view** (grid or list), **Folders**, **File Transfer**, **OPDS Browser** (once you have
   added an OPDS server), **Bookmarks & Clippings**, **Reading Stats** (while
-  stats tracking is on), **Rescan books**, and **Rescan books at startup**.
+  stats tracking is on), **Rescan books**, **Rescan books at startup**, and
+  **Use Book Metadata**.
 - **Bookmarks & Clippings** lists every book's bookmarks and clippings, answers
   saved from Ask AI and notes from the voice assistant. Each book's highlights,
   notes and bookmarks are also kept as a Markdown file, `/notes/<title>.md` on
@@ -239,10 +256,12 @@ computer, choose **More > Rescan books**. **More > Rescan books at startup**
   entry to your books by title and author, and skips the ones already saved.
 - **Reading Stats** includes a **Last 30 Days** page: minutes read per day as a
   chart, with the total, daily average, days read and best day.
-- **Buttons:** the front arrow buttons walk the filter chips and then the books
-  one at a time (hold one for a page); **More** is the last chip. A side button
-  turns a page; hold it to change tab. **Confirm** opens the selected book or chip;
-  hold **Confirm** on a book for its actions. **Back** goes to Today.
+- **Buttons:** **Up/Down** walk the filter chips and then the books one at a
+  time; **More** is the last chip. Hold a side button to turn a whole page.
+  **Confirm** opens the selected book or chip; hold **Confirm** on a book for its
+  actions. **Left/Right** change tab and **Back** goes to Today. (With Key style
+  Front keys move: the front arrows move, a side button turns a page and holding it changes
+  tab.)
 - **Touch:** tap a book to open it and hold it for book actions; swipe up or
   down to turn the page. The buttons at the top open Folders, Search, and More.
 - **Search and sort (touch):** the search button opens the full book list.

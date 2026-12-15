@@ -2,7 +2,7 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Trước đó 2026-12-13 (Thư viện dạng danh sách và Carousel 53 trên main, chưa phát hành; Thư viện quét ngầm). Trước đó 2026-12-10, rà soát toàn repo (v2.7.0 đã phát hành; Vạn Quyển tông môn → đệ tử và làm đẹp màn hình xong trên main, chưa phát hành; chờ chủ thử trên máy 110, 116-118). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-15 (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
 chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
@@ -34,7 +34,7 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
 
 ## B. Phát hành
 
-2. **Bản phát hành tiếp theo** (chỉ khi chủ bảo; tải lại `xteink-pokemon-vanquyen-art.zip` mỗi lần). Đã phát hành: v2.10.0, 2026-12-14: Carousel ở Hôm nay, Thư viện dạng danh sách, phím mới trên máy nút (giữ phím cạnh đổi tab), bìa sách làm một lần giữ trên thẻ / nhận đúng định dạng / đọc OPF chỉ tới bìa / giải mã thẳng từ sách / phím dừng được / trang hiện trước, mất thẻ không lặp cảnh báo, khởi động không thẻ chờ thẻ, sửa treo Cài đặt (X3 của chủ chạy 40b61eb6a: "khá ổn"; X4 Pro, Plus chưa thử); v2.9.1, 2026-12-13: Thư viện quét ngầm, không quét lại khi khởi động, xóa sách không quét lại, lần quét đầu theo tên tệp trước (X3 của chủ chạy v2.9.1 2026-12-13: vào Thư viện không phải đợi nữa; Plus chưa thử); v2.8.2, 2026-12-11: ảnh xám và chữ giao diện nhanh hơn (đo trên máy); v2.8.1, 2026-12-10: Vạn Quyển nhanh hơn, thanh vuốt kiểu điện thoại, xoay 90° cho phím Plus; v2.8.0, 2026-12-10: Vạn Quyển linh điền, tông môn (3 giai đoạn), Tàng Kinh Các, công pháp cần linh căn, tiết khí và lễ, trận pháp, Trấn Yêu Tháp, đệ tử (save v17), bảng chuỗi 32-bit, sửa ảnh xám nhạt trên Plus, sửa ngôn ngữ SD tự đặt bị về tiếng Anh, đột phá cân bằng lại (140-141), site có mục Vạn Quyển; v2.7.0, 2026-12-09: Vạn Quyển đốn ngộ, đạo tâm, tâm ma, lò luyện đan, giao diện mới, tên tiếng Anh; v2.6.0, 2026-12-09: game Vạn Quyển, ảnh 16 mức xám trên Plus, sửa lẫn tiếng Anh, X4 Pro thoát ổ USB khi rút cáp; v2.5.6, 2026-12-09: 117 xóa trắng trước màn ngủ, 118 dòng học dung lượng pin; v2.5.5: 116 lịch sử pin + biểu đồ chu kỳ, sửa chữ "Không bao giờ"; v2.5.4: mốc tự tắt; đều chưa thử trên máy). Nhóm C vẫn chờ thử trên máy.
+2. **Bản phát hành tiếp theo** (chỉ khi chủ bảo; tải lại `xteink-pokemon-vanquyen-art.zip` mỗi lần). Đã phát hành: v2.11.0, 2026-12-15: Thư viện quét tiếp từ chỗ dừng và hiện sách dần trên thẻ mới, mở tệp theo vị trí đã nhớ trong thư mục lớn, nút Dùng thông tin trong sách, Kiểu phím Cũ / Mới. Trước đó v2.10.0, 2026-12-14: Carousel ở Hôm nay, Thư viện dạng danh sách, phím mới trên máy nút (giữ phím cạnh đổi tab), bìa sách làm một lần giữ trên thẻ / nhận đúng định dạng / đọc OPF chỉ tới bìa / giải mã thẳng từ sách / phím dừng được / trang hiện trước, mất thẻ không lặp cảnh báo, khởi động không thẻ chờ thẻ, sửa treo Cài đặt (X3 của chủ chạy 40b61eb6a: "khá ổn"; X4 Pro, Plus chưa thử); v2.9.1, 2026-12-13: Thư viện quét ngầm, không quét lại khi khởi động, xóa sách không quét lại, lần quét đầu theo tên tệp trước (X3 của chủ chạy v2.9.1 2026-12-13: vào Thư viện không phải đợi nữa; Plus chưa thử); v2.8.2, 2026-12-11: ảnh xám và chữ giao diện nhanh hơn (đo trên máy); v2.8.1, 2026-12-10: Vạn Quyển nhanh hơn, thanh vuốt kiểu điện thoại, xoay 90° cho phím Plus; v2.8.0, 2026-12-10: Vạn Quyển linh điền, tông môn (3 giai đoạn), Tàng Kinh Các, công pháp cần linh căn, tiết khí và lễ, trận pháp, Trấn Yêu Tháp, đệ tử (save v17), bảng chuỗi 32-bit, sửa ảnh xám nhạt trên Plus, sửa ngôn ngữ SD tự đặt bị về tiếng Anh, đột phá cân bằng lại (140-141), site có mục Vạn Quyển; v2.7.0, 2026-12-09: Vạn Quyển đốn ngộ, đạo tâm, tâm ma, lò luyện đan, giao diện mới, tên tiếng Anh; v2.6.0, 2026-12-09: game Vạn Quyển, ảnh 16 mức xám trên Plus, sửa lẫn tiếng Anh, X4 Pro thoát ổ USB khi rút cáp; v2.5.6, 2026-12-09: 117 xóa trắng trước màn ngủ, 118 dòng học dung lượng pin; v2.5.5: 116 lịch sử pin + biểu đồ chu kỳ, sửa chữ "Không bao giờ"; v2.5.4: mốc tự tắt; đều chưa thử trên máy). Nhóm C vẫn chờ thử trên máy.
 3. **Web flasher**: Plus có Update / Full / Restore / Backup (đã chạy Full và Update trên máy; Restore, Backup only
    chưa thử). Xteink chỉ có Cài đặt + Backup (chưa thử từ trình duyệt); [nhỏ] **thiếu Restore cho Xteink**.
 
@@ -205,6 +205,11 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 143. [nhỏ] **Thụt lề treo bị tràn lề trái** (thấy 2026-12-11 khi thử MOBI, có cả với EPUB): đoạn có `text-indent` âm
     và `margin-left` dương (`text-indent: -4em; margin: 1em 0 0 4em`, phần đầu sách Gutenberg) đặt dòng đầu ra ngoài lề
     trang, chữ bị cắt. CSS đọc đúng (`CssParser` có `margin` 4 giá trị); lỗi ở chỗ dàn dòng.
+159. [vừa] **CBZ: những gì còn thấy sau đợt thử 2026-12-12** (chuyển từ CLAUDE.md khi dọn tài liệu 2026-12-15; chi tiết
+     và số đo: [cbz-mobi-proposal.md](docs/development/cbz-mobi-proposal.md) "Tiến độ CBZ", mục cuối): trang truyện
+     đầu vẽ hai lần; CBZ lớn đọc lại thư mục ZIP ở mỗi trang (~0,4 s); khoảng một lần Back trong bốn vẫn chờ giải mã
+     trang; trang đầu trên X4 Pro có lần chỉ DC. Chưa làm: tên từ ComicInfo trong Thư viện, trang WebP, kéo khi đang
+     phóng to.
 
 ## F. Âm thanh, AI, giọng nói (Plus trừ khi ghi chú)
 
@@ -575,6 +580,10 @@ cục với 40+ khối.
      `get_metrics().safe_*`. Chưa xem tới: bảng nhanh / đèn (không vuốt được qua serial), cuối danh sách Settings dài
      trên máy cảm ứng, Mạng Wi-Fi và Kiểm tra cập nhật trong simulator (treo ở WifiSelection), trận Pokémon hoang dã /
      bắt / tiến hóa, màn chờ Book card, cài đặt đọc to.
+160. [nhỏ] **Phần sót từ khi đổi sang giao diện Inkdex** (chuyển từ CLAUDE.md 2026-12-15):
+     `scripts/run_simulator_smoke_test.py` còn `--theme`, `--home-themes`, `--theme-calibration` (vô nghĩa từ khi
+     chỉ còn một giao diện, nên bỏ); thanh trượt của trình đọc (giãn dòng, lề) vẫn kiểu chấm của FreeInkUI; thanh
+     trạng thái riêng của trình đọc chưa đổi theo Inkdex.
 ## Đã có trong code (đối chiếu 2026-12-05, bỏ khỏi danh sách việc)
 
 - 13. Cấp nguồn màn hình an toàn: chờ sau WAKEUP, chờ PWR_GOOD 200 ms, thử lại 3 lần có tắt nguồn

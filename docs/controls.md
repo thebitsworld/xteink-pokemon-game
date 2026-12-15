@@ -42,20 +42,33 @@ unlock), refresh the screen or take a screenshot.
 ## Moving Through Lists (Button Devices)
 
 Outside the reader, the buttons work the same way on every tab (Today, Library,
-Pokemon, Apps, Settings):
+Pokemon, Apps, Settings). **Settings > Controls > Key style** picks how:
+
+**Classic** (the default):
+
+- **Left/Right** switch between the tabs.
+- **Up/Down** (the side buttons) move one item at a time. Every list wraps
+  around: **Down** on the last item goes back to the first, and **Up** on the
+  first item goes to the last. In the Library, the filter chips at the top are
+  part of that loop. On Today's Carousel they pick the next or previous book.
+- **Holding a side button** for about half a second in the Library or Apps turns
+  a whole page forward or back. Hold it longer to keep turning, one page every
+  0.8 seconds. Past the last page you are back on the first.
+- **Confirm** opens the selected item and **Back** goes up one level.
+- In Settings, **Left/Right** change the group and **Up/Down** move through its
+  rows; the hint bar shows < and > for them.
+
+**Front keys move** (the keys of version 2.10.0):
 
 - The **front arrow buttons** (the third and fourth front buttons, shown as ▲ and
   ▼ in the hint bar) move up and down one item at a time. Hold one to move a whole
-  page. Every list wraps around: past the last item you are back on the first. In
-  the Library, the filter chips at the top are part of that loop.
+  page.
 - A **side button** pressed turns a whole page of the Library or Apps (on Today's
   Carousel it picks the next or previous book).
 - **Holding a side button** changes tab: the lower one goes to the next tab, the
   upper one to the previous tab. Keep holding to go on, one tab every 0.8 seconds.
-- **Confirm** opens the selected item and **Back** goes up one level.
-
-Menus and Settings keep CrossInk's pairs: the front arrow buttons move through the
-rows, the side buttons change the group or the value.
+- Menus and Settings keep CrossInk's pairs: the front arrow buttons move through
+  the rows, the side buttons change the group or the value.
 
 ## Settings Menu Layout
 
