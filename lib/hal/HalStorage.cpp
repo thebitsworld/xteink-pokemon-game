@@ -15,9 +15,12 @@
 #include <UsbMassStorage.h>
 #endif
 
+#include <algorithm>
 #include <cassert>
 #include <cstdlib>
+#include <cstring>
 #include <new>
+#include <string>
 
 #include "HalFileWriteAnchor.h"
 #include "HalSpiBus.h"
@@ -251,6 +254,145 @@ UsbDriveState HalStorage::usbDriveState() const {
   return UsbDriveState::Unsupported;
 }
 
+// xteink-pokemon: where in its folder a file was found, so the next open goes straight to it. FAT finds a name by
+// reading the folder entry by entry: in a folder of 10,293 books (the owner's X4 Pro) a name in the middle took 1.5 s,
+// and Today, the Library's covers and a book being opened asked for the same files again and again. Only lookups that
+// took PLACE_SLOW_MS or more are kept (books in a big folder, not /.crosspoint's own files); an open by place checks
+// the name it finds, so a file moved, deleted or replaced on a computer only costs the normal lookup again. The table
+// is kept on the card across sleep (PLACES_PATH). Every function here runs under the StorageLock.
+namespace path_places {
+constexpr size_t SLOTS = 64;
+constexpr uint32_t PLACE_SLOW_MS = 20;
+constexpr char PLACES_PATH[] = "/.crosspoint/path-places.bin";
+constexpr uint32_t PLACES_MAGIC = 0x314C5050;  // "PPL1"
+
+struct Slot {
+  uint32_t hash;   // FNV-1a of the full path (0 = empty)
+  uint32_t index;  // the entry's index in its folder (SdFat dirIndex())
+  uint32_t used;   // last use, for replacing the oldest
+};
+
+Slot* slots = nullptr;
+uint32_t useClock = 0;
+bool loaded = false;
+bool dirty = false;
+
+uint32_t hashOf(const char* path) {
+  uint32_t h = 2166136261u;
+  for (const char* c = path; *c; ++c) h = (h ^ static_cast<uint8_t>(*c)) * 16777619u;
+  return h ? h : 1;
+}
+
+void load();
+
+bool ready() {
+  if (!slots) slots = static_cast<Slot*>(calloc(SLOTS, sizeof(Slot)));
+  if (slots && !loaded) load();
+  return slots != nullptr;
+}
+
+void load() {
+  loaded = true;
+  FsFile f = SDCard.open(PLACES_PATH, O_RDONLY);
+  if (!f) return;
+  uint32_t header[2] = {0, 0};
+  if (f.read(header, sizeof(header)) == static_cast<int>(sizeof(header)) && header[0] == PLACES_MAGIC &&
+      header[1] == SLOTS) {
+    if (f.read(slots, SLOTS * sizeof(Slot)) != static_cast<int>(SLOTS * sizeof(Slot))) memset(slots, 0, SLOTS * sizeof(Slot));
+    for (size_t i = 0; i < SLOTS; ++i) useClock = std::max(useClock, slots[i].used);
+  }
+  f.close();
+}
+
+Slot* find(const uint32_t hash) {
+  if (!ready()) return nullptr;
+  for (size_t i = 0; i < SLOTS; ++i) {
+    if (slots[i].hash == hash) return &slots[i];
+  }
+  return nullptr;
+}
+
+void forget(const char* path) {
+  if (!path || !slots) return;
+  Slot* s = find(hashOf(path));
+  if (s) {
+    *s = Slot{};
+    dirty = true;
+  }
+}
+
+void forgetAll() {
+  if (slots) memset(slots, 0, SLOTS * sizeof(Slot));
+  loaded = false;  // the card may be another: read its table again
+  dirty = false;
+}
+
+void remember(const char* path, FsFile& file) {
+  if (!ready()) return;
+  const uint32_t hash = hashOf(path);
+  Slot* s = find(hash);
+  if (!s) {
+    s = &slots[0];
+    for (size_t i = 1; i < SLOTS; ++i) {
+      if (slots[i].used < s->used) s = &slots[i];
+    }
+  }
+  s->hash = hash;
+  s->index = file.dirIndex();
+  s->used = ++useClock;
+  dirty = true;
+}
+
+// The file at its remembered place, if the name there is still this path's.
+bool open(const char* path, FsFile& out) {
+  if (!path || path[0] != '/') return false;
+  const char* slash = strrchr(path, '/');
+  const char* name = slash + 1;
+  if (*name == '\0') return false;
+  Slot* s = find(hashOf(path));
+  if (!s) return false;
+  const std::string parent(path, slash == path ? 1 : static_cast<size_t>(slash - path));
+  FsFile dir = SDCard.open(parent.c_str(), O_RDONLY);
+  FsFile file;
+  bool ok = dir && dir.isDir() && file.open(&dir, s->index, O_RDONLY);
+  if (dir) dir.close();
+  if (ok) {
+    char found[256];
+    ok = file.getName(found, sizeof(found)) > 0 && strcmp(found, name) == 0;
+  }
+  if (!ok) {
+    if (file) file.close();
+    *s = Slot{};
+    dirty = true;
+    return false;
+  }
+  s->used = ++useClock;
+  out = std::move(file);
+  return true;
+}
+
+// A read-only open: by place when known, else by name (kept when the name took long to find).
+FsFile openForRead(const char* path) {
+  FsFile file;
+  if (open(path, file)) return file;
+  const uint32_t start = millis();
+  file = SDCard.open(path, O_RDONLY);
+  if (file && millis() - start >= PLACE_SLOW_MS) remember(path, file);
+  return file;
+}
+
+void save() {
+  if (!slots || !dirty) return;
+  FsFile f = SDCard.open(PLACES_PATH, O_WRONLY | O_CREAT | O_TRUNC);
+  if (!f) return;
+  const uint32_t header[2] = {PLACES_MAGIC, SLOTS};
+  const bool ok = f.write(header, sizeof(header)) == sizeof(header) &&
+                  f.write(slots, SLOTS * sizeof(Slot)) == SLOTS * sizeof(Slot);
+  f.close();
+  if (ok) dirty = false;
+}
+}  // namespace path_places
+
 // For the rest of the methods, we acquire the mutex to ensure thread safety
 
 #define HAL_STORAGE_WRAPPED_CALL(method, ...) \
@@ -259,7 +401,10 @@ UsbDriveState HalStorage::usbDriveState() const {
 
 bool HalStorage::shutdown() {
   StorageLock lock;
-  return SDCard.shutdown();
+  path_places::save();
+  const bool ok = SDCard.shutdown();
+  if (ok) path_places::forgetAll();
+  return ok;
 }
 
 bool HalStorage::syncFilesystem() {
@@ -269,6 +414,7 @@ bool HalStorage::syncFilesystem() {
 
 bool HalStorage::remount() {
   StorageLock lock;
+  path_places::forgetAll();
   return SDCard.remount();
 }
 
@@ -378,7 +524,7 @@ HalFile HalStorage::open(const char* path, const oflag_t oflag) {
   bool anchorFirstWrite = false;
   {
     StorageLock lock;  // ensure thread safety for the duration of this function
-    fsFile = SDCard.open(path, oflag);
+    fsFile = oflag == O_RDONLY ? path_places::openForRead(path) : SDCard.open(path, oflag);
     if (fsFile) {
       const bool writable = (oflag & (O_WRONLY | O_RDWR)) != 0;
       anchorFirstWrite = hal_file_write_anchor::required(writable, fsFile.size());
@@ -403,14 +549,43 @@ HalFile HalStorage::open(const char* path, const oflag_t oflag) {
 
 bool HalStorage::mkdir(const char* path, const bool pFlag) { HAL_STORAGE_WRAPPED_CALL(mkdir, path, pFlag); }
 
-bool HalStorage::exists(const char* path) { HAL_STORAGE_WRAPPED_CALL(exists, path); }
-
-bool HalStorage::remove(const char* path) { HAL_STORAGE_WRAPPED_CALL(remove, path); }
-bool HalStorage::rename(const char* oldPath, const char* newPath) {
-  HAL_STORAGE_WRAPPED_CALL(rename, oldPath, newPath);
+bool HalStorage::exists(const char* path) {
+  StorageLock lock;
+  FsFile file;
+  if (path_places::open(path, file)) {
+    file.close();
+    return true;
+  }
+  // A plain check, timed: a slow one opens the file once more to learn its place (only in a big folder).
+  const uint32_t start = millis();
+  if (!SDCard.exists(path)) return false;
+  if (millis() - start >= path_places::PLACE_SLOW_MS) {
+    file = SDCard.open(path, O_RDONLY);
+    if (file) {
+      path_places::remember(path, file);
+      file.close();
+    }
+  }
+  return true;
 }
 
-bool HalStorage::rmdir(const char* path) { HAL_STORAGE_WRAPPED_CALL(rmdir, path); }
+bool HalStorage::remove(const char* path) {
+  StorageLock lock;
+  path_places::forget(path);
+  return SDCard.remove(path);
+}
+bool HalStorage::rename(const char* oldPath, const char* newPath) {
+  StorageLock lock;
+  path_places::forget(oldPath);
+  path_places::forget(newPath);
+  return SDCard.rename(oldPath, newPath);
+}
+
+bool HalStorage::rmdir(const char* path) {
+  StorageLock lock;
+  path_places::forget(path);
+  return SDCard.rmdir(path);
+}
 
 bool HalStorage::openFileForRead(const char* moduleName, const char* path, HalFile& file) {
   file.close();
@@ -418,7 +593,9 @@ bool HalStorage::openFileForRead(const char* moduleName, const char* path, HalFi
   bool ok = false;
   {
     StorageLock lock;  // ensure thread safety for the duration of this function
-    ok = SDCard.openFileForRead(moduleName, path, fsFile);
+    fsFile = path_places::openForRead(path);
+    ok = static_cast<bool>(fsFile);
+    if (!ok) LOG_INF(moduleName, "Failed to open file for reading: %s", path);
   }
   if (!ok) {
     return false;
