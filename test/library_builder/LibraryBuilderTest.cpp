@@ -1326,15 +1326,21 @@ TEST_F(LibraryBuilderTest, CancelledScanKeepsPreviousIndexAndSaysWhy) {
   EXPECT_EQ(stats.failure, BuildFailure::Cancelled);
   EXPECT_FALSE(stats.indexReplaced);
   EXPECT_EQ(fake::files[INDEX]->bytes, previous);
-  EXPECT_FALSE(Storage.exists("/.crosspoint/library.stage"));
-  EXPECT_FALSE(Storage.exists("/.crosspoint/library.stage.f"));
+  // xteink-pokemon: the stage stays, with the place the scan stopped, for the next scan to go on from.
+  EXPECT_TRUE(Storage.exists("/.crosspoint/library.stage"));
+  EXPECT_TRUE(Storage.exists("/.crosspoint/library.stage.f"));
+  EXPECT_TRUE(Storage.exists("/.crosspoint/library.resume"));
   EXPECT_FALSE(Storage.exists("/.crosspoint/library.new"));
+  EXPECT_FALSE(Storage.exists("/.crosspoint/library.order"));
   EXPECT_TRUE(libraryIndexNeedsRefresh());
 
   // Cancellation belongs to one build: the next one without callbacks completes.
   ASSERT_TRUE(buildLibraryIndex("/", stats, true));
   EXPECT_EQ(stats.failure, BuildFailure::None);
   EXPECT_EQ(stats.books, 42);
+  EXPECT_EQ(stats.resumedPhase, 1);
+  EXPECT_FALSE(Storage.exists("/.crosspoint/library.stage"));
+  EXPECT_FALSE(Storage.exists("/.crosspoint/library.resume"));
 }
 
 TEST_F(LibraryBuilderTest, ProgressReportsBooksFoundAndTheOrganizingPhase) {
@@ -1367,6 +1373,8 @@ TEST_F(LibraryBuilderTest, CancelledScanKeepsParsedMetadataForTheNextScan) {
   ASSERT_GE(parsedBeforeCancel, 5u);
   ASSERT_LT(parsedBeforeCancel, 42u);
 
+  // Rescan books: the walk starts over (no going on from the stop), the parsed books come from the cache.
+  invalidateLibraryIndex("rescan_menu");
   fake::parses = 0;
   ASSERT_TRUE(buildLibraryIndex("/", stats, true));
   EXPECT_EQ(fake::parses, 42u - parsedBeforeCancel);
@@ -1933,4 +1941,163 @@ TEST_F(LibraryBuilderTest, OneBuildAtATime) {
   EXPECT_FALSE(libraryBuildRunning());
   ASSERT_TRUE(buildLibraryIndex("/", stats, true));
   EXPECT_FALSE(libraryBuildRunning());
+}
+
+// --- xteink-pokemon: a stopped scan goes on where it stood ---------------------------------------------------------
+
+namespace {
+
+using CardSnapshot = std::map<std::string, std::shared_ptr<fake::Node>>;
+
+CardSnapshot snapshotCard_copy(const CardSnapshot& snapshot) {
+  CardSnapshot copy;
+  for (const auto& [path, node] : snapshot) copy[path] = std::make_shared<fake::Node>(*node);
+  return copy;
+}
+
+CardSnapshot snapshotCard() { return snapshotCard_copy(fake::files); }
+
+// Stops a build on its Nth cancel poll (0 = never); walkOnly: only while it walks the folders.
+struct StopAtPoll {
+  unsigned stopAt = 0;
+  unsigned polls = 0;
+  bool walkOnly = false;
+  bool organizing = false;
+  static bool cancel(void* context) {
+    auto* self = static_cast<StopAtPoll*>(context);
+    return ++self->polls == self->stopAt && !(self->walkOnly && self->organizing);
+  }
+  static void progress(void* context, const BuildProgress& progress) {
+    static_cast<StopAtPoll*>(context)->organizing = progress.phase == BuildPhase::Organizing;
+  }
+  BuildCallbacks callbacks() {
+    BuildCallbacks callbacks;
+    callbacks.context = this;
+    callbacks.cancelRequested = &cancel;
+    callbacks.progress = &progress;
+    return callbacks;
+  }
+};
+
+// Nested folders, EPUBs with metadata and other books, a previous index that knew some of them, then a card that
+// changed (new, removed and renamed books) before the scan under test.
+void fillResumeLibrary() {
+  for (unsigned i = 0; i < 30; i++) {
+    const std::string folder = i % 3 == 0 ? "/" : i % 3 == 1 ? "/series/" : "/series/deep/er/";
+    const std::string path = folder + numbered("book", i) + (i % 4 == 0 ? ".txt" : ".epub");
+    fake::add(path, "content" + numbered("", i), 7 + i);
+    bookMetadata[path].title = numbered("Title ", 29 - i);
+    bookMetadata[path].author = i % 2 == 0 ? "An Author" : numbered("Writer ", i % 5);
+    if (i % 3 == 1) bookMetadata[path].series = "Saga";
+  }
+}
+
+void changeResumeLibrary() {
+  for (unsigned i = 30; i < 45; i++) {
+    const std::string path = (i % 2 == 0 ? "/new/" : "/series/deep/") + numbered("added", i) + ".epub";
+    fake::add(path, "content" + numbered("", i), 50 + i);
+    bookMetadata[path].title = numbered("Added ", i);
+  }
+  fake::files.erase("/series/" + numbered("book", 4) + ".txt");
+  fake::files.erase(numbered("/book", 3) + ".epub");
+  // A rename: same bytes, another name.
+  fake::files["/series/deep/er/renamed.epub"] = fake::files["/series/deep/er/" + numbered("book", 5) + ".epub"];
+  fake::files.erase("/series/deep/er/" + numbered("book", 5) + ".epub");
+}
+
+}  // namespace
+
+TEST_F(LibraryBuilderTest, StoppedScanGoesOnToTheSameIndexWhereverItStopped) {
+  fillResumeLibrary();
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  changeResumeLibrary();
+  invalidateLibraryIndex("web_transfer");
+  const CardSnapshot before = snapshotCard();
+
+  // The index a scan without a stop makes, and how many polls it takes.
+  StopAtPoll counter;
+  BuildCallbacks counting = counter.callbacks();
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true, &counting));
+  const std::vector<uint8_t> expected = fake::files[INDEX]->bytes;
+  const uint16_t expectedBooks = stats.books;
+  const unsigned totalPolls = counter.polls;
+  ASSERT_GT(totalPolls, 10u);
+
+  bool sawWalk = false;
+  bool sawSorting = false;
+  for (unsigned stopAt = 1; stopAt <= totalPolls; stopAt++) {
+    SCOPED_TRACE(stopAt);
+    fake::files = snapshotCard_copy(before);
+    invalidateLibraryIndex("web_transfer");
+    StopAtPoll stop;
+    stop.stopAt = stopAt;
+    BuildCallbacks stopping = stop.callbacks();
+    if (buildLibraryIndex("/", stats, true, &stopping)) continue;  // stopped after the last poll that mattered
+    ASSERT_EQ(stats.failure, BuildFailure::Cancelled);
+    ASSERT_FALSE(libraryBuildRunning());
+    ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+    if (stats.resumedPhase == 1) sawWalk = true;
+    if (stats.resumedPhase == 2) sawSorting = true;
+    EXPECT_EQ(stats.books, expectedBooks);
+    EXPECT_EQ(fake::files[INDEX]->bytes, expected);
+    EXPECT_FALSE(Storage.exists("/.crosspoint/library.resume"));
+    EXPECT_FALSE(Storage.exists("/.crosspoint/library.stage"));
+  }
+  EXPECT_TRUE(sawWalk);
+  EXPECT_TRUE(sawSorting);
+}
+
+TEST_F(LibraryBuilderTest, StoppedScanStoppedAgainStillEndsWithTheSameIndex) {
+  fillResumeLibrary();
+  changeResumeLibrary();
+  const CardSnapshot before = snapshotCard();
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  const std::vector<uint8_t> expected = fake::files[INDEX]->bytes;
+
+  fake::files = snapshotCard_copy(before);
+  invalidateLibraryIndex("web_transfer");
+  // Every build stops after a few polls while it walks (the sorting is never done in pieces); each goes on from the
+  // last until one gets through the walk and finishes.
+  unsigned builds = 0;
+  bool done = false;
+  while (!done && builds < 200) {
+    StopAtPoll stop;
+    stop.stopAt = 6;
+    stop.walkOnly = true;
+    BuildCallbacks stopping = stop.callbacks();
+    done = buildLibraryIndex("/", stats, true, &stopping);
+    builds++;
+  }
+  ASSERT_TRUE(done);
+  EXPECT_GT(builds, 2u);
+  EXPECT_EQ(fake::files[INDEX]->bytes, expected);
+}
+
+TEST_F(LibraryBuilderTest, ChangeOnTheCardAfterAStopStartsTheScanOver) {
+  fillResumeLibrary();
+  StopAtPoll stop;
+  stop.stopAt = 8;
+  BuildCallbacks stopping = stop.callbacks();
+  ASSERT_FALSE(buildLibraryIndex("/", stats, true, &stopping));
+  ASSERT_TRUE(Storage.exists("/.crosspoint/library.resume"));
+
+  // A book copied in through the web page: the stop is dropped at once.
+  fake::add("/" + numbered("book", 0) + "a.epub", "late", 99);
+  invalidateLibraryIndex("web_transfer");
+  EXPECT_FALSE(Storage.exists("/.crosspoint/library.resume"));
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  EXPECT_EQ(stats.resumedPhase, 0);
+  EXPECT_EQ(stats.books, 33);
+}
+
+TEST_F(LibraryBuilderTest, StoppedScanWithAnotherMetadataSettingStartsOver) {
+  fillResumeLibrary();
+  StopAtPoll stop;
+  stop.stopAt = 8;
+  BuildCallbacks stopping = stop.callbacks();
+  ASSERT_FALSE(buildLibraryIndex("/", stats, true, &stopping));
+  ASSERT_TRUE(buildLibraryIndex("/", stats, false));
+  EXPECT_EQ(stats.resumedPhase, 0);
+  EXPECT_EQ(stats.books, 32);
+  EXPECT_FALSE(Storage.exists("/.crosspoint/library.resume"));
 }

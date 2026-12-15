@@ -179,6 +179,7 @@ class HalFile {
     return true;
   }
   bool seek(const size_t offset) { return seekSet(offset); }
+  bool seekCur(const int64_t offset) { return seekSet(static_cast<size_t>(static_cast<int64_t>(pos) + offset)); }
   int read(void* out, size_t size) {
     fake::reads++;
     if (size == 0) return 0;

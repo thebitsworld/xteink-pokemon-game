@@ -74,6 +74,10 @@ struct BuildStats {
   bool dedupDegraded = false;
   bool dedupAllocFailed = false;
   bool arrivalDegraded = false;
+  // xteink-pokemon: a stopped scan's books on the card, taken up again by this one (0 = started from the beginning);
+  // resumedPhase 1 = in the folder walk, 2 = at the sorting.
+  uint16_t resumedAt = 0;
+  uint8_t resumedPhase = 0;
 };
 
 enum class BuildPhase : uint8_t {

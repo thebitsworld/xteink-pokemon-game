@@ -455,12 +455,14 @@ void tick(const bool allowed, const bool blocked, const bool userInput) {
     const library::BuildStats& st = lastStats;
     char loop[96];
     takeLoopStats(loop, sizeof(loop));
-    scanLog("end %s failure=%u t=%lus books=%u folders=%u walk=%lums unchanged=%u added=%u renamed=%u removed=%u "
+    scanLog("end %s failure=%u t=%lus books=%u folders=%u walk=%lums resumed=%u@%u unchanged=%u added=%u renamed=%u "
+        "removed=%u "
         "parsed=%u deferred=%u meta_cached=%u meta_reused=%u unreadable=%u dups=%u degraded=%d%d%d wait_input=%lums "
         "wait_screen=%lums wait_covers=%lums %s",
         buildOk.load() ? "ok" : buildCancelled.load() ? "stopped" : "failed", static_cast<unsigned>(st.failure),
         static_cast<unsigned long>((now - scanStartMs) / 1000), static_cast<unsigned>(st.books),
-        static_cast<unsigned>(st.folders), static_cast<unsigned long>(st.walkMs), static_cast<unsigned>(st.unchanged),
+        static_cast<unsigned>(st.folders), static_cast<unsigned long>(st.walkMs),
+        static_cast<unsigned>(st.resumedPhase), static_cast<unsigned>(st.resumedAt), static_cast<unsigned>(st.unchanged),
         static_cast<unsigned>(st.added), static_cast<unsigned>(st.renamed), static_cast<unsigned>(st.removed),
         static_cast<unsigned>(st.parsed), static_cast<unsigned>(st.metadataDeferred),
         static_cast<unsigned>(st.metadataCached),

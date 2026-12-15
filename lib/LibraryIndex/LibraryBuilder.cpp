@@ -258,10 +258,13 @@ void writeKeySegment(const std::string& key, const size_t offset, char* segment)
   if (offset < key.size()) memcpy(segment, key.data() + offset, std::min(key.size() - offset, SORT_SEGMENT_BYTES));
 }
 
-void removeBuildScratch(const char* folderStagePath) {
-  for (const char* path : {STAGE_PATH, PRIOR_PATH, RENAME_PATH, ORDER_PATH, AUTHORS_PATH, CANON_PATH, RUN_PATH}) {
+// xteink-pokemon: `keepStage` keeps the stage and the folder stage for a stopped scan to go on from (resumeFile).
+void removeBuildScratch(const char* folderStagePath, const bool keepStage = false) {
+  for (const char* path : {PRIOR_PATH, RENAME_PATH, ORDER_PATH, AUTHORS_PATH, CANON_PATH, RUN_PATH}) {
     Storage.remove(path);
   }
+  if (keepStage) return;
+  Storage.remove(STAGE_PATH);
   Storage.remove(folderStagePath);
 }
 
@@ -535,6 +538,15 @@ class PriorTable {
     claimedEntries++;
   }
   bool claimed(const uint32_t position) const { return (claims[position / 8] & (1u << (position % 8))) != 0; }
+  // xteink-pokemon: the claimed set, kept with a stopped scan (resumeFile) and put back when it goes on.
+  uint32_t claimBytes() const { return (static_cast<uint32_t>(count) + 7u) / 8u; }
+  const uint8_t* claimBits() const { return claims.get(); }
+  void restoreClaims(const uint8_t* bits) {
+    claimedEntries = 0;
+    for (uint32_t position = 0; position < count; position++) {
+      if ((bits[position / 8] & (1u << (position % 8))) != 0) claim(position);
+    }
+  }
   uint16_t size() const { return count; }
   uint16_t claimedCount() const { return claimedEntries; }
   bool failed() const { return ioFailed; }
@@ -593,6 +605,16 @@ uint16_t takeFirstSeen(uint16_t& next) {
   return FIRST_SEEN_LAST;
 }
 
+// xteink-pokemon: one folder level of a stopped walk. The deepest level's position is the directory entry the walk
+// had not taken yet; an outer level's is the entry after the subfolder it was in (childPending), walked first.
+struct WalkFrame {
+  uint32_t position = 0;
+  uint16_t folderId = 0;
+  uint16_t dedupBase = 0;
+  uint8_t folderEmitted = 0;
+  uint8_t childPending = 0;
+};
+
 // State threaded through the recursive walk. Passed by reference rather than
 // captured, so the walk stays a plain function and its stack frame stays small.
 struct WalkState {
@@ -625,6 +647,15 @@ struct WalkState {
   uint16_t reused = 0;
   uint16_t unresolved = 0;  // matched no path; renamed or new, decided after the walk
   uint32_t serviceUnits = 0;
+  // xteink-pokemon: where a cancelled walk stood, one frame per folder level from the root (saved by resumeFile), and
+  // where a resumed walk takes up again.
+  bool stopping = false;  // the walk stopped for a cancel (not an error): its frames are recorded on the way out
+  uint8_t stopDepth = 0;
+  uint16_t stopDedupCount = 0;
+  bool resuming = false;
+  uint8_t resumeDepth = 0;
+  WalkFrame frames[LIBRARY_MAX_DEPTH + 1];
+  std::string framePaths[LIBRARY_MAX_DEPTH + 1];
 };
 
 // Bound to shownTitle when a book told us nothing. A `std::string()` temporary
@@ -891,7 +922,10 @@ struct DedupFrame {
 void walk(WalkState& st, const std::string& path, const int depth) {
   if (st.failed || depth > LIBRARY_MAX_DEPTH || isLibraryResourceDirectory(path)) return;
 
-  const uint16_t dedupBase = st.activeDedupCount;
+  // xteink-pokemon: a resumed walk enters the folders it stood in, in order, and goes on where each one was left.
+  const bool resumeHere = st.resuming && depth <= st.resumeDepth;
+  const WalkFrame resumeFrame = resumeHere ? st.frames[depth] : WalkFrame{};
+  const uint16_t dedupBase = resumeHere ? resumeFrame.dedupBase : st.activeDedupCount;
   const DedupFrame dedupFrame{st, dedupBase};
 
   HalFile dir = Storage.open(path.c_str());
@@ -919,12 +953,58 @@ void walk(WalkState& st, const std::string& path, const int depth) {
   // implausible where a bare hash collision is merely unlikely, and the cost of
   // being wrong is a real book silently missing from the shelf — the failure
   // hardest to notice and hardest to explain.
-  bool folderEmitted = false;
-  uint16_t myFolderId = 0;
+  bool folderEmitted = resumeFrame.folderEmitted != 0;
+  uint16_t myFolderId = resumeFrame.folderId;
 
-  for (HalFile entry = dir.openNextFile(); entry; entry = dir.openNextFile()) {
+  // Records this level of a walk stopped by a cancel (resumeFile saves it).
+  const auto noteStop = [&](const uint32_t position, const bool childPending) {
+    if (!st.stopping) return;
+    st.frames[depth] = WalkFrame{position, myFolderId, dedupBase, static_cast<uint8_t>(folderEmitted ? 1 : 0),
+                                 static_cast<uint8_t>(childPending ? 1 : 0)};
+    st.framePaths[depth] = path;
+    if (!childPending) {
+      st.stopDepth = static_cast<uint8_t>(depth);
+      st.stopDedupCount = st.activeDedupCount;
+    }
+  };
+
+  if (resumeHere) {
+    if (depth < st.resumeDepth) {
+      // It was inside a subfolder: that one first, then the entries after it.
+      dir.close();
+      walk(st, st.framePaths[depth + 1], depth + 1);
+      if (st.failed) {
+        noteStop(resumeFrame.position, true);
+        return;
+      }
+      dir = Storage.open(path.c_str());
+      if (!dir || !dir.isDirectory()) {
+        if (dir) dir.close();
+        LOG_LIBIDX_ERR("cannot reopen directory %s", path.c_str());
+        st.failed = true;
+        return;
+      }
+    } else {
+      st.resuming = false;  // the place the walk stopped: from here on, a plain walk
+    }
+    if (!dir.seekSet(resumeFrame.position)) {
+      dir.close();
+      LOG_LIBIDX_ERR("cannot resume directory %s at %u", path.c_str(), static_cast<unsigned>(resumeFrame.position));
+      st.failed = true;
+      return;
+    }
+  }
+
+  while (true) {
+    const uint32_t entryPosition = static_cast<uint32_t>(dir.position());
+    HalFile entry = dir.openNextFile();
+    if (!entry) break;
     serviceBuilder(st.serviceUnits);
-    if (buildCancelled()) st.failed = true;
+    if (!st.failed && buildCancelled()) {
+      st.failed = true;
+      st.stopping = true;
+      noteStop(entryPosition, false);
+    }
     if (st.failed) {
       entry.close();
       break;
@@ -944,7 +1024,10 @@ void walk(WalkState& st, const std::string& path, const int depth) {
       const size_t resumePosition = dir.position();
       dir.close();
       walk(st, joinLibraryPath(path, name), depth + 1);
-      if (st.failed) return;
+      if (st.failed) {
+        noteStop(static_cast<uint32_t>(resumePosition), true);
+        return;
+      }
 
       dir = Storage.open(path.c_str());
       if (!dir || !dir.isDirectory() || !dir.seekSet(resumePosition)) {
@@ -1126,7 +1209,7 @@ class StageReader {
       if (index < stageMirror.count && within + len <= STAGE_STRIDE) {
         if (!unpacked) unpacked = makeUniqueNoThrow<StagedEntry>();
         if (unpacked) {
-          if (unpackedIndex != index) {
+          if (unpackedIndex != static_cast<int32_t>(index)) {
             unpackStaged(stageMirror.data.get() + stageMirror.offsets[index], *unpacked);
             unpackedIndex = static_cast<int32_t>(index);
           }
@@ -1853,20 +1936,234 @@ bool writeTitleOrder(const uint16_t n) {
   return order.open(ORDER_PATH) && sorter.finish(&StreamWriter::writeSource, &order) && order.close();
 }
 
+// --- resuming a stopped scan -------------------------------------------------
+//
+// xteink-pokemon: the X3 / X4 cancel a scan when a book opens (it needs the RAM), and every reader stops one for sleep
+// or USB Drive. The stage (and the folder stage) are kept on the card with this file beside them, so the next scan
+// goes on where this one stood instead of walking 10,000 books again: in the walk (the folder levels it stood in, the
+// duplicate keys of those folders, which previous books were matched) or, once the walk and the firstSeen patching
+// are done, at the sorting. Anything that may have changed the card in between drops it (resumeStale).
+
+constexpr char RESUME_PATH[] = "/.crosspoint/library.resume";
+constexpr char RESUME_MAGIC[4] = {'L', 'R', 'S', '1'};
+constexpr uint8_t RESUME_WALK = 1;    // stopped in the walk (or after it, before the firstSeen patching)
+constexpr uint8_t RESUME_STAGED = 2;  // the stage is final: only the sorting and the index are left
+
+struct ResumeHeader {
+  char magic[4];
+  uint16_t headerBytes;  // sizeof(ResumeHeader): a build with another layout starts over
+  uint8_t kind;
+  uint8_t readMetadata;
+  uint8_t walkDone;
+  uint8_t previousOpen;
+  uint8_t depth;  // the deepest frame (frames 0..depth follow)
+  uint8_t dedupDegraded;
+  uint8_t creationTimesUnchanged;
+  uint8_t pad[3];
+  uint16_t priorBookCount;
+  uint16_t priorNextFirstSeen;
+  uint32_t priorFileSize;
+  uint32_t stageBytes;
+  uint32_t folderBytes;
+  uint32_t stagePackedBytes;
+  uint16_t books;
+  uint16_t folderId;
+  uint16_t nextFirstSeen;
+  uint16_t duplicatesDropped;
+  uint16_t unreadableSkipped;
+  uint16_t enriched;
+  uint16_t reused;
+  uint16_t unresolved;
+  uint16_t dedupCount;
+  uint16_t rootLen;
+  uint32_t claimBytes;
+  BuildStats stats;
+};
+
+// Set by invalidateLibraryIndex() for anything but the scan's own bookkeeping; read and cleared when a build starts.
+std::atomic<bool> resumeStale{false};
+
+bool keepsStoppedScan(const char* reason) {
+  if (!reason) return false;
+  for (const char* prefix : {"build_", "boot", "edit_", "metadata_", "names_first_done", "library_recent_sort",
+                             "library_meta_mismatch"}) {
+    if (strncmp(reason, prefix, strlen(prefix)) == 0) return true;
+  }
+  return false;
+}
+
+uint32_t fileSizeOf(const char* path) {
+  HalFile f = Storage.open(path);
+  if (!f) return UINT32_MAX;
+  const uint32_t size = static_cast<uint32_t>(f.fileSize());
+  f.close();
+  return size;
+}
+
+void dropResumeFile() {
+  if (Storage.exists(RESUME_PATH)) Storage.remove(RESUME_PATH);
+}
+
+// The previous index a stopped scan was matched against; another one there means starting over.
+struct PriorIdentity {
+  bool open = false;
+  uint16_t bookCount = 0;
+  uint16_t nextFirstSeen = 0;
+  uint32_t fileSize = 0;
+};
+
+// Writes the resume file for a stopped build; false leaves none (the next scan starts over).
+bool saveResumeFile(const uint8_t kind, const bool walkDone, const char* rootPath, const WalkState& st,
+                    const PriorIdentity& previous, const PriorTable* prior, const BuildStats& stats,
+                    const char* folderStagePath) {
+  if (resumeStale.load(std::memory_order_relaxed)) return false;  // the card changed during this scan
+  ResumeHeader h{};
+  memcpy(h.magic, RESUME_MAGIC, sizeof(h.magic));
+  h.headerBytes = sizeof(ResumeHeader);
+  h.kind = kind;
+  h.readMetadata = st.readMetadata ? 1 : 0;
+  h.walkDone = walkDone ? 1 : 0;
+  h.previousOpen = previous.open ? 1 : 0;
+  h.depth = kind == RESUME_WALK && !walkDone ? st.stopDepth : 0;
+  h.dedupDegraded = st.dedupDegraded ? 1 : 0;
+  h.creationTimesUnchanged = st.creationTimesUnchanged ? 1 : 0;
+  h.priorBookCount = previous.bookCount;
+  h.priorNextFirstSeen = previous.nextFirstSeen;
+  h.priorFileSize = previous.fileSize;
+  h.stageBytes = static_cast<uint32_t>(st.books) * STAGE_STRIDE;
+  h.folderBytes = st.folderBytes;
+  h.stagePackedBytes = st.stagePackedBytes;
+  h.books = st.books;
+  h.folderId = st.folderId;
+  h.nextFirstSeen = st.nextFirstSeen;
+  h.duplicatesDropped = st.duplicatesDropped;
+  h.unreadableSkipped = st.unreadableSkipped;
+  h.enriched = st.enriched;
+  h.reused = st.reused;
+  h.unresolved = st.unresolved;
+  const bool walkFrames = kind == RESUME_WALK && !walkDone;
+  h.dedupCount = walkFrames && st.dedupKeys ? st.stopDedupCount : 0;
+  h.rootLen = static_cast<uint16_t>(strlen(rootPath));
+  h.claimBytes = kind == RESUME_WALK && prior ? prior->claimBytes() : 0;
+  h.stats = stats;
+  h.stats.failure = BuildFailure::None;
+
+  if (fileSizeOf(STAGE_PATH) != h.stageBytes || fileSizeOf(folderStagePath) != h.folderBytes) return false;
+  HalFile f;
+  if (!Storage.openFileForWrite("LIBIDX", RESUME_PATH, f)) return false;
+  bool ok = f.write(&h, sizeof(h)) == sizeof(h) && f.write(rootPath, h.rootLen) == h.rootLen;
+  for (uint8_t d = 0; ok && walkFrames && d <= h.depth; d++) {
+    const uint16_t len = static_cast<uint16_t>(st.framePaths[d].size());
+    ok = f.write(&st.frames[d], sizeof(WalkFrame)) == sizeof(WalkFrame) && f.write(&len, sizeof(len)) == sizeof(len) &&
+         f.write(st.framePaths[d].data(), len) == len;
+  }
+  const size_t dedupBytes = static_cast<size_t>(h.dedupCount) * sizeof(uint64_t);
+  if (ok && dedupBytes > 0) ok = f.write(st.dedupKeys, dedupBytes) == dedupBytes;
+  if (ok && h.claimBytes > 0) ok = f.write(prior->claimBits(), h.claimBytes) == h.claimBytes;
+  ok = f.close() && ok;
+  if (!ok) {
+    Storage.remove(RESUME_PATH);
+    return false;
+  }
+  LOG_INF("LIBIDX", "scan stopped at %u books (%s): kept to go on from there", static_cast<unsigned>(st.books),
+          kind == RESUME_STAGED ? "sorting" : walkDone ? "walk done" : "walk");
+  return true;
+}
+
+// What loadResumeFile() read; the walk frames, the duplicate keys and the claims go straight into the build's state.
+struct ResumePoint {
+  ResumeHeader h{};
+};
+static_assert(sizeof(ResumeHeader) <= 128, "the resume header sits on the scan task's stack");
+
+// Reads and checks the resume file against this build. The claims are read only when `prior` is given.
+bool loadResumeFile(ResumePoint& point, const char* rootPath, const bool readMetadata, const PriorIdentity& previous,
+                    const char* folderStagePath, WalkState& st, PriorTable* prior) {
+  HalFile f;
+  if (!Storage.exists(RESUME_PATH) || !Storage.openFileForRead("LIBIDX", RESUME_PATH, f)) return false;
+  ResumeHeader& h = point.h;
+  bool ok = f.read(reinterpret_cast<uint8_t*>(&h), sizeof(h)) == static_cast<int>(sizeof(h)) &&
+            memcmp(h.magic, RESUME_MAGIC, sizeof(h.magic)) == 0 && h.headerBytes == sizeof(ResumeHeader) &&
+            (h.kind == RESUME_WALK || h.kind == RESUME_STAGED) && h.readMetadata == (readMetadata ? 1 : 0) &&
+            h.previousOpen == (previous.open ? 1 : 0) && h.depth <= LIBRARY_MAX_DEPTH &&
+            h.rootLen == strlen(rootPath) && h.priorBookCount == previous.bookCount &&
+            h.priorNextFirstSeen == previous.nextFirstSeen && h.priorFileSize == previous.fileSize;
+  if (ok && h.rootLen > 0) {
+    std::string root(h.rootLen, '\0');
+    ok = f.read(reinterpret_cast<uint8_t*>(&root[0]), h.rootLen) == h.rootLen && root == rootPath;
+  }
+  ok = ok && h.stageBytes == static_cast<uint32_t>(h.books) * STAGE_STRIDE && fileSizeOf(STAGE_PATH) == h.stageBytes &&
+       fileSizeOf(folderStagePath) == h.folderBytes;
+  const bool walkFrames = h.kind == RESUME_WALK && !h.walkDone;
+  for (uint8_t d = 0; ok && walkFrames && d <= h.depth; d++) {
+    uint16_t len = 0;
+    ok = f.read(reinterpret_cast<uint8_t*>(&st.frames[d]), sizeof(WalkFrame)) == static_cast<int>(sizeof(WalkFrame)) &&
+         f.read(reinterpret_cast<uint8_t*>(&len), sizeof(len)) == static_cast<int>(sizeof(len)) && len < 1024;
+    if (ok) {
+      st.framePaths[d].assign(len, '\0');
+      ok = len == 0 || f.read(reinterpret_cast<uint8_t*>(&st.framePaths[d][0]), len) == len;
+    }
+  }
+  if (ok && h.dedupCount > 0) {
+    if (h.dedupCount > LIBRARY_MAX_DEDUP_KEYS) {
+      ok = false;
+    } else if (st.dedupKeys) {
+      const int bytes = static_cast<int>(h.dedupCount * sizeof(uint64_t));
+      ok = f.read(reinterpret_cast<uint8_t*>(st.dedupKeys), bytes) == bytes;
+    } else {
+      ok = f.seekCur(static_cast<int64_t>(h.dedupCount) * sizeof(uint64_t));
+    }
+  }
+  if (ok && prior && h.kind == RESUME_WALK) {
+    ok = h.claimBytes == prior->claimBytes();
+    if (ok && h.claimBytes > 0) {
+      auto bits = makeUniqueNoThrow<uint8_t[]>(h.claimBytes);
+      ok = bits && f.read(bits.get(), h.claimBytes) == static_cast<int>(h.claimBytes);
+      if (ok) prior->restoreClaims(bits.get());
+    }
+  }
+  f.close();
+  if (!ok) return false;
+
+  st.folderBytes = h.folderBytes;
+  st.stagePackedBytes = h.stagePackedBytes;
+  st.books = h.books;
+  st.folderId = h.folderId;
+  st.nextFirstSeen = h.nextFirstSeen;
+  st.duplicatesDropped = h.duplicatesDropped;
+  st.unreadableSkipped = h.unreadableSkipped;
+  st.enriched = h.enriched;
+  st.reused = h.reused;
+  st.unresolved = h.unresolved;
+  st.dedupDegraded = st.dedupDegraded || h.dedupDegraded != 0;
+  st.creationTimesUnchanged = h.creationTimesUnchanged != 0;
+  st.activeDedupCount = st.dedupKeys ? h.dedupCount : 0;
+  st.resuming = walkFrames;
+  st.resumeDepth = h.depth;
+  return true;
+}
+
 }  // namespace
 
 const char* libraryIndexPath() { return INDEX_PATH; }
 
-static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const bool readMetadata) {
+static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const bool readMetadata,
+                                const bool mayResume) {
   const uint32_t startMs = millis();
   stats = BuildStats{};
 
   Storage.mkdir(CACHE_DIR);
   if (!recoverInterruptedInstall()) return false;
   const std::string folderStagePath = std::string(STAGE_PATH) + ".f";
-  removeBuildScratch(folderStagePath.c_str());
-  // Every exit below, success or failure, leaves no build scratch behind.
-  const ScopedCleanup scratchCleanup{[&folderStagePath] { removeBuildScratch(folderStagePath.c_str()); }};
+  // xteink-pokemon: a stopped scan's stage stays until this build has decided whether to go on from it.
+  bool keepStage = mayResume && Storage.exists(RESUME_PATH);
+  if (!keepStage) dropResumeFile();
+  removeBuildScratch(folderStagePath.c_str(), keepStage);
+  // Every exit below, success or failure, leaves no build scratch behind, except a stopped scan's stage.
+  const ScopedCleanup scratchCleanup{[&folderStagePath, &keepStage] {
+    removeBuildScratch(folderStagePath.c_str(), keepStage);
+    if (!keepStage) dropResumeFile();
+  }};
 
   auto nameBuf = makeUniqueNoThrow<char[]>(NAME_BUF_SIZE);
   if (!nameBuf) {
@@ -1901,14 +2198,17 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
     if (previous.openForReconciliation(INDEX_PATH)) {
       nextFirstSeen = previous.header().nextFirstSeen;
       priorCount = previous.bookCount();
-      if (!buildPriorByPath(previous, priorByPath)) {
-        LOG_LIBIDX_ERR("cannot stage the previous index; rebuild deferred");
-        return false;
-      }
     } else if (previous.ioFailed()) {
       LOG_LIBIDX_ERR("cannot read previous index; rebuild deferred");
       return false;
     }
+  }
+  PriorIdentity priorIdentity;
+  if (previous.isOpen()) {
+    priorIdentity.open = true;
+    priorIdentity.bookCount = previous.bookCount();
+    priorIdentity.nextFirstSeen = previous.header().nextFirstSeen;
+    priorIdentity.fileSize = fileSizeOf(INDEX_PATH);
   }
 
   WalkState st;
@@ -1921,75 +2221,153 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
   st.readMetadata = readMetadata;
   st.previous = previous.isOpen() ? &previous : nullptr;
   st.stats = &stats;
-  LibraryMetadataCache metadataCache;
-  if (readMetadata) {
-    metadataCache.open(&serviceSort, &buildCancelled);
-    st.metadataCache = &metadataCache;
-  }
 
-  if (!Storage.openFileForWrite("LIBIDX", STAGE_PATH, st.stage) ||
-      !Storage.openFileForWrite("LIBIDX", folderStagePath, st.folders)) {
-    LOG_LIBIDX_ERR("cannot open staging files");
-    if (st.stage) st.stage.close();
-    if (st.folders) st.folders.close();
+  // xteink-pokemon: a stopped scan to go on from (resumeFile). Its kind decides what is left: the walk (with the
+  // previous books matched so far) or only the sorting.
+  ResumePoint resume;
+  bool resumed = false;
+  if (keepStage) {
+    HalFile probe;
+    ResumeHeader peek{};
+    if (Storage.openFileForRead("LIBIDX", RESUME_PATH, probe)) {
+      if (probe.read(reinterpret_cast<uint8_t*>(&peek), sizeof(peek)) != static_cast<int>(sizeof(peek))) peek.kind = 0;
+      probe.close();
+    }
+    // The walk's matching needs the previous books' table first; the sorting needs nothing of the previous index.
+    if (peek.kind == RESUME_WALK && previous.isOpen() && !buildPriorByPath(previous, priorByPath)) {
+      LOG_LIBIDX_ERR("cannot stage the previous index; rebuild deferred");
+      return false;
+    }
+    resumed = loadResumeFile(resume, rootPath, readMetadata, priorIdentity, folderStagePath.c_str(), st,
+                             peek.kind == RESUME_WALK ? st.prior : nullptr);
+    if (resumed) {
+      stats = resume.h.stats;
+      stats.resumedAt = st.books;
+      stats.resumedPhase = resume.h.kind == RESUME_STAGED ? 2 : 1;
+      buildControl.progress.books = st.books;
+      LOG_INF("LIBIDX", "going on from a stopped scan: %u books, %s", static_cast<unsigned>(st.books),
+              resume.h.kind == RESUME_STAGED ? "sorting" : resume.h.walkDone ? "walk done" : "in the walk");
+    } else {
+      LOG_INF("LIBIDX", "a stopped scan's files do not match this card or setting: starting over");
+      keepStage = false;
+      dropResumeFile();
+      removeBuildScratch(folderStagePath.c_str());
+      priorByPath.close();
+      st = WalkState{};
+      st.nameBuf = nameBuf.get();
+      st.stagedEntry = stagedEntry.get();
+      st.dedupKeys = dedupKeys.get();
+      st.dedupDegraded = !dedupKeys;
+      st.nextFirstSeen = nextFirstSeen;
+      st.prior = previous.isOpen() ? &priorByPath : nullptr;
+      st.readMetadata = readMetadata;
+      st.previous = previous.isOpen() ? &previous : nullptr;
+      st.stats = &stats;
+    }
+  }
+  const bool resumedStaged = resumed && resume.h.kind == RESUME_STAGED;
+  const bool resumedWalkDone = resumed && resume.h.kind == RESUME_WALK && resume.h.walkDone != 0;
+  if (!resumed && previous.isOpen() && !buildPriorByPath(previous, priorByPath)) {
+    LOG_LIBIDX_ERR("cannot stage the previous index; rebuild deferred");
     return false;
   }
+  // From here a cancel keeps what is done (the walk's state, or the final stage), any other failure starts over.
+  keepStage = false;
+  const auto stopKept = [&](const uint8_t kind, const bool walkDone) {
+    if (!buildCancelled()) return;
+    keepStage = saveResumeFile(kind, walkDone, rootPath, st, priorIdentity, kind == RESUME_WALK ? st.prior : nullptr,
+                               stats, folderStagePath.c_str());
+  };
 
-  LOG_DBG("LIBIDX", "phase prepare/prior: %ums", static_cast<unsigned>(millis() - startMs));
-  [[maybe_unused]] const uint32_t walkStartMs = millis();
-  bool stageFlushed = false;
-  {
-    serialization::BufferedFileWriter stageOut(st.stage, LIBRARY_IO_BUFFER_SIZE);
-    st.stageOut = &stageOut;
-    walk(st, rootPath, 0);
-    st.stageOut = nullptr;
-    stageFlushed = stageOut.flush();
-  }
-  const bool stageClosed = st.stage.close();
-  const bool foldersClosed = st.folders.close();
-  st.metadataCache = nullptr;
-  metadataCache.close();
-  LOG_DBG("LIBIDX", "phase walk/metadata/stage: %ums", static_cast<unsigned>(millis() - walkStartMs));
+  if (!resumedStaged) {
+    if (!resumedWalkDone) {
+      LibraryMetadataCache metadataCache;
+      if (readMetadata) {
+        metadataCache.open(&serviceSort, &buildCancelled);
+        st.metadataCache = &metadataCache;
+      }
 
-  if (st.failed || !stageFlushed || !stageClosed || !foldersClosed) {
-    LOG_LIBIDX_ERR("staging failed; keeping the previous index");
-    return false;
-  }
+      bool opened = false;
+      if (resumed) {
+        // Appended to: the books staged before the stop stay where they are.
+        st.stage = Storage.open(STAGE_PATH, O_RDWR);
+        st.folders = Storage.open(folderStagePath.c_str(), O_RDWR);
+        opened = st.stage && st.folders && st.stage.seekSet(resume.h.stageBytes) && st.folders.seekSet(st.folderBytes);
+      } else {
+        opened = Storage.openFileForWrite("LIBIDX", STAGE_PATH, st.stage) &&
+                 Storage.openFileForWrite("LIBIDX", folderStagePath, st.folders);
+      }
+      if (!opened) {
+        LOG_LIBIDX_ERR("cannot open staging files");
+        if (st.stage) st.stage.close();
+        if (st.folders) st.folders.close();
+        return false;
+      }
 
-  setBuildPhase(BuildPhase::Organizing);
-  if (buildCancelled()) return false;
+      LOG_DBG("LIBIDX", "phase prepare/prior: %ums", static_cast<unsigned>(millis() - startMs));
+      [[maybe_unused]] const uint32_t walkStartMs = millis();
+      bool stageFlushed = false;
+      {
+        serialization::BufferedFileWriter stageOut(st.stage, LIBRARY_IO_BUFFER_SIZE);
+        st.stageOut = &stageOut;
+        walk(st, rootPath, 0);
+        st.stageOut = nullptr;
+        stageFlushed = stageOut.flush();
+      }
+      const bool stageClosed = st.stage.close();
+      const bool foldersClosed = st.folders.close();
+      st.metadataCache = nullptr;
+      metadataCache.close();
+      LOG_DBG("LIBIDX", "phase walk/metadata/stage: %ums", static_cast<unsigned>(millis() - walkStartMs));
 
-  stats.books = st.books;
-  stats.folders = st.folderId;
-  stats.duplicatesDropped = st.duplicatesDropped;
-  stats.unreadableSkipped = st.unreadableSkipped;
-  stats.dedupDegraded = st.dedupDegraded;
-  stats.dedupAllocFailed = !dedupKeys;
-  stats.unchanged = st.reused;
-  stats.enriched = st.enriched;
+      if (st.failed || !stageFlushed || !stageClosed || !foldersClosed) {
+        if (st.stopping && stageFlushed && stageClosed && foldersClosed) stopKept(RESUME_WALK, false);
+        if (!keepStage) LOG_LIBIDX_ERR("staging failed; keeping the previous index");
+        return false;
+      }
+    }
 
-  if (previous.isOpen() && previous.header().formatVersion == CLIX_FORMAT_VERSION &&
-      previous.header().foldVersion == CLIX_FOLD_VERSION &&
-      previous.header().metadataEnabled == static_cast<uint8_t>(readMetadata) && st.books == priorCount &&
-      st.reused == priorCount && stats.metadataReused == priorCount && st.creationTimesUnchanged &&
-      st.unreadableSkipped == 0 && !st.dedupDegraded &&
-      (previous.header().flags & (CLIX_FLAG_RANKS_DEGRADED | CLIX_FLAG_DEDUP_DEGRADED | CLIX_FLAG_ARRIVAL_DEGRADED)) ==
-          0) {
-    previous.close();
-    stats.walkMs = millis() - startMs;
-    LOG_INF("LIBIDX", "unchanged: %u reused, %u parsed, no replacement, %ums",
-            static_cast<unsigned>(stats.metadataReused), static_cast<unsigned>(stats.parsed),
-            static_cast<unsigned>(stats.walkMs));
-    return true;
-  }
+    setBuildPhase(BuildPhase::Organizing);
+    if (buildCancelled()) {
+      stopKept(RESUME_WALK, true);
+      return false;
+    }
 
-  [[maybe_unused]] const uint32_t reconcileStartMs = millis();
-  if (st.unresolved > 0) {
-    if (!resolveUnmatchedBooks(st, previous, priorByPath, stats)) return false;
+    stats.books = st.books;
+    stats.folders = st.folderId;
+    stats.duplicatesDropped = st.duplicatesDropped;
+    stats.unreadableSkipped = st.unreadableSkipped;
+    stats.dedupDegraded = st.dedupDegraded;
+    stats.dedupAllocFailed = !dedupKeys;
+    stats.unchanged = st.reused;
+    stats.enriched = st.enriched;
+
+    if (previous.isOpen() && previous.header().formatVersion == CLIX_FORMAT_VERSION &&
+        previous.header().foldVersion == CLIX_FOLD_VERSION &&
+        previous.header().metadataEnabled == static_cast<uint8_t>(readMetadata) && st.books == priorCount &&
+        st.reused == priorCount && stats.metadataReused == priorCount && st.creationTimesUnchanged &&
+        st.unreadableSkipped == 0 && !st.dedupDegraded &&
+        (previous.header().flags & (CLIX_FLAG_RANKS_DEGRADED | CLIX_FLAG_DEDUP_DEGRADED | CLIX_FLAG_ARRIVAL_DEGRADED)) ==
+            0) {
+      previous.close();
+      stats.walkMs = millis() - startMs;
+      LOG_INF("LIBIDX", "unchanged: %u reused, %u parsed, no replacement, %ums",
+              static_cast<unsigned>(stats.metadataReused), static_cast<unsigned>(stats.parsed),
+              static_cast<unsigned>(stats.walkMs));
+      return true;
+    }
+
+    [[maybe_unused]] const uint32_t reconcileStartMs = millis();
+    if (st.unresolved > 0) {
+      // A cancel in here leaves the stage half patched: no resume file, the next scan starts over.
+      if (!resolveUnmatchedBooks(st, previous, priorByPath, stats)) return false;
+    } else {
+      stats.removed = priorByPath.size() - priorByPath.claimedCount();
+    }
+    LOG_DBG("LIBIDX", "phase reconcile: %ums", static_cast<unsigned>(millis() - reconcileStartMs));
   } else {
-    stats.removed = priorByPath.size() - priorByPath.claimedCount();
+    setBuildPhase(BuildPhase::Organizing);
   }
-  LOG_DBG("LIBIDX", "phase reconcile: %ums", static_cast<unsigned>(millis() - reconcileStartMs));
 
   // The walk-only allocations are released before the sorts.
   previous.close();
@@ -2014,13 +2392,15 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
 
   [[maybe_unused]] const uint32_t titleStartMs = millis();
   if (!writeTitleOrder(st.books)) {
-    LOG_LIBIDX_ERR("title sort failed; keeping the previous index");
+    stopKept(RESUME_STAGED, true);
+    if (!keepStage) LOG_LIBIDX_ERR("title sort failed; keeping the previous index");
     return false;
   }
   LOG_DBG("LIBIDX", "phase title order: %ums", static_cast<unsigned>(millis() - titleStartMs));
 
   [[maybe_unused]] const uint32_t emitStartMs = millis();
   const bool ok = emitIndex(folderStagePath.c_str(), st, stats);
+  if (!ok) stopKept(RESUME_STAGED, true);
   LOG_DBG("LIBIDX", "phase author/orders/emit: %ums", static_cast<unsigned>(millis() - emitStartMs));
 
   stats.walkMs = millis() - startMs;
@@ -2050,6 +2430,12 @@ void advancePathRevision() { std::atomic_ref(pathRevision).fetch_add(1, std::mem
 
 void invalidateLibraryIndex(const char* reason) {
   advancePathRevision();
+  if (!keepsStoppedScan(reason)) {
+    // xteink-pokemon: books may have come or gone: a stopped scan cannot go on (dropped now, or by the next build if
+    // one is running; a flag alone would not outlive a sleep).
+    resumeStale.store(true, std::memory_order_relaxed);
+    if (!buildRunning.load()) dropResumeFile();
+  }
   dirtyReason.store(reason ? reason : "other", std::memory_order_relaxed);
   indexDirty.store(true, std::memory_order_relaxed);
 }
@@ -2224,7 +2610,9 @@ bool buildLibraryIndex(const char* rootPath, BuildStats& stats, const bool readM
   buildControl.callbacks = callbacks;
   buildControl.lastPollMs = buildControl.lastProgressMs = millis();
   if (rootPath && *rootPath && normalizeLibraryRootAliases(rootPath).empty()) rootPath = libraryScanRoot();
-  const bool ok = rebuildLibraryIndex(rootPath, stats, readMetadata);
+  // A change on the card since a scan stopped means walking it again from the start.
+  const bool mayResume = !resumeStale.exchange(false, std::memory_order_relaxed);
+  const bool ok = rebuildLibraryIndex(rootPath, stats, readMetadata, mayResume);
   if (!ok && stats.failure == BuildFailure::None)
     stats.failure = buildControl.cancelled ? BuildFailure::Cancelled : BuildFailure::Error;
   buildControl = BuildControl{};
