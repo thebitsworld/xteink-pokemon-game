@@ -1031,22 +1031,38 @@ void InkHomeActivity::drawVanQuyen(const int x, const int y, const int w, const 
     } else {
     char stage[32];
     vqtext::subStageName(vanQuyen_.realm, vanQuyen_.subStage, stage, sizeof(stage));
-    const int sw = stage[0] ? ink::textWidth(renderer, t.secondary, stage) : 0;
-    if (stage[0]) ink::text(renderer, t.secondary, tx, ty, stage);
     const int permille =
         vanQuyen_.stageSize == 0
             ? 1000
             : static_cast<int>(1000ull * std::min(vanQuyen_.stageProgress, vanQuyen_.stageSize) / vanQuyen_.stageSize);
     char percent[8];
     snprintf(percent, sizeof(percent), "%d%%", permille / 10);
-    const int pw = ink::textWidth(renderer, t.secondary, percent);
+    // The bar keeps at least 5 mm: on a narrow card (the X3's half row) the stage and percent go to the caption face,
+    // then the percent is left out (the bar says it).
+    const int minBar = ink::mm(t, 5.0f);
+    const auto barRoom = [&](const ink::Font& f, const bool withPercent) {
+      const int sw = stage[0] ? ink::textWidth(renderer, f, stage) + t.gap / 2 : 0;
+      const int pw = withPercent ? ink::textWidth(renderer, f, percent) + t.gap / 2 : 0;
+      return tw - sw - pw;
+    };
+    ink::Font face = t.secondary;
+    bool showPercent = true;
+    if (barRoom(face, true) < minBar) {
+      face = t.caption;
+      if (barRoom(face, true) < minBar) showPercent = false;
+    }
+    const int faceH = renderer.getLineHeight(face.id);
+    const int textY = ty + (secondaryH - faceH) / 2;
+    const int sw = stage[0] ? ink::textWidth(renderer, face, stage) : 0;
+    if (stage[0]) ink::text(renderer, face, tx, textY, stage);
+    const int pw = showPercent ? ink::textWidth(renderer, face, percent) : 0;
     const int barH = ink::mm(t, 1.2f);
     const int barX = tx + (sw ? sw + t.gap / 2 : 0);
-    const int barW = tx + tw - pw - t.gap / 2 - barX;
+    const int barW = tx + tw - (showPercent ? pw + t.gap / 2 : 0) - barX;
     if (barW > t.gap) {
       ink::progressBar(renderer, t, barX, ty + secondaryH / 2 - barH / 2, barW, barH, permille);
     }
-    ink::text(renderer, t.secondary, tx + tw - pw, ty, percent);
+    if (showPercent) ink::text(renderer, face, tx + tw - pw, textY, percent);
     }
   }
   if (vanQuyenHasNews()) drawEventBadge(x + w, y);
