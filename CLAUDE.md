@@ -18,10 +18,15 @@ is in git history (before 2026-10-08).
   ~10,000 books in ONE folder (/books): FAT finds a name there in up to ~1.5 s, the cause of most slowness seen.
   X3 scanned all 10,016 books without the old ~9,200 failure (36 min). Next, owner's list: PLAN 157 (Plus Today tab
   slow: ~1.3 s before its refresh starts, not file lookups) and PLAN 158 (X3 covers restart from scratch after each
-  cancel; propose first). Also open: PLAN 156 (Plus USB Drive leaves at once). Tools in the scratchpad are gone next
-  session: measure tabs with a pyserial loop sending `CMD:TAP:x,y,80` (X4 Pro tab bar y 780, x 55/137/220/333/430;
-  Plus y 1190, x 68/205/342/479/616) and printing `[HOME]`, `[CVR]`, `STALL`, `Wait complete` / `VDIAG` lines; open the
-  port with dtr=False, rts=False. X3 logs: `/.crosspoint/library-scan-log.txt`, `cover-ram-log.txt` on its card.
+  cancel; propose first). Also open: PLAN 156 (Plus USB Drive leaves at once). The session's tools are in
+  scripts/dev (owner: keep them in the repo, not the scratchpad): `wsl_build_units.sh [x4pro] [x3] [plus]` (WSL
+  clones ~/xpg-main, ~/xpg-plus at the Windows copy's main -> C:/Users/VuTQ/firmware-test), `wsl_host_test.sh
+  <target> [filter]` (host test with uncommitted files via CHANGED=<list>), `sim_library_scan.sh [env] [books]`
+  (Library scan of a big card in a simulator, screenshots), `serial_tab_timing.py --port COMx --device x4pro|plus`,
+  `serial_folder_timing.py COMx /books` (lookup time in a big folder), `serial_files.py` / `serial_put.py` (card files
+  over serial, reader at Home). From Git Bash card paths need `MSYS_NO_PATHCONV=1` (else /books becomes
+  C:/Program Files/Git/books and the reader answers ERR:opendir). X3 logs: `/.crosspoint/library-scan-log.txt`,
+  `cover-ram-log.txt` on its card.
 
 - Handoff (2026-12-14, dev machine VuTQ): v2.10.0 released at the owner's word after a day of X3 rounds through the SD
   card (no serial on the X3: every round = firmware on the card, the owner uses it, then `/.crosspoint/cover-ram-log.txt`
