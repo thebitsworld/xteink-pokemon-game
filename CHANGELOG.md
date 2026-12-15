@@ -15,7 +15,12 @@
   lowest priority once the scan is done, only for the page on show, and a page turn or a press never waits for one.
 - **Thousands of new books took an hour to show up.** After Rescan books, each new EPUB's title and author were read
   before the Library listed any of them (about two books a second). A scan now reads up to 150 new books and lists
-  the rest by file name at once; their titles and authors are read by a second scan in the background.
+  the rest by file name at once; their titles and authors are read by a second scan in the background. The Library
+  shows how many books the scan has found so far.
+- **Opening a new book during a Library update could take close to a minute** on the X4 Pro and Plus: the update
+  kept reading the card while the book opened, and the book's cover was made before its first page. The update now
+  steps aside first, the cover is made later in the background, and the Library's covers no longer wait for the
+  update to finish.
 
 ## [2.10.0] - 2026-12-14
 

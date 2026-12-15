@@ -333,8 +333,16 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      Mở sách giữa lúc quét: sách mở ngay, quét dừng ("paused: screen") tới khi ra. Vòng lặp tối đa ~75-160 ms; một
      lần X4 Pro đứng 14,4 s trước khi mở sách, chưa rõ chủ bấm gì. **Chủ chọn (A):** mỗi lần quét đọc tối đa 150 sách
      mới, còn lại vào chỉ mục theo tên file, lượt quét sau đọc nốt (3115a7bf1, `metadataParseLimit`,
-     `/.crosspoint/library-meta-pending` để bật máy lại vẫn quét tiếp). Chưa đo trên máy. Để sau (B): X4 Pro / Plus
-     quét chậm cả lúc đang đọc thay vì dừng.
+     `/.crosspoint/library-meta-pending` để bật máy lại vẫn quét tiếp). Để sau (B): X4 Pro / Plus quét chậm cả lúc
+     đang đọc thay vì dừng.
+     **Đo bản (A) (3115a7bf1, thẻ 10k):** Thư viện có đủ 10292 cuốn sau 494 s trên X4 Pro, 10016 sau 395 s trên Plus
+     (150 cuốn đọc metadata ~2 phút, ~8250 theo tên file ~30-100 cuốn/s, **sắp xếp + ghi chỉ mục ~2,7 phút** - nên
+     sắp trong PSRAM trên S3, chưa làm). Lượt đọc tên thật sau đó ~1 cuốn/s (~1-2 giờ), bị huỷ khi máy tự ngủ (đi
+     tiếp nhờ library.meta). Mở một cuốn chưa mở lúc đang quét: X4 Pro đứng 13 s, Plus 52 s (book.bin 15,6 s + làm
+     bìa 25,8 s trên vòng lặp). Đã sửa (chưa đo): quét dừng trước khi màn sách mở (da0b0aca8), Thư viện "Đang cập
+     nhật... N cuốn" (db62f8c0b), X4 Pro / Plus không làm bìa lúc mở sách (a1c371f35), bìa của trang đang xem đi trước
+     việc quét (dd9d82726; trước đó bìa chờ hết lượt quét 1 giờ). Chủ bỏ lệnh serial CMD:LIBRESET (xoá tay
+     library.idx/.bak/.meta/.metd/-meta-pending trong /.crosspoint để quét lại từ đầu).
 154. **(máy)** [?] **Metalio Plus thấy tay cầm Bluetooth nhưng không kết nối được** (2026-12-14, chủ báo, ghi lại để
      làm sau): Cài đặt > Hệ thống > Bluetooth quét ra tay cầm, ghép không xong. Tay cầm ShanWan Q36, chế độ HID, đã
      ghép được với các máy Xteink (X4 Pro chạy NimBLE-Arduino): lỗi nằm ở phía Plus. Chưa biết màn hình báo gì. Plus dùng lớp NimBLEIdf của mình trên host NimBLE của IDF (chỉ UUID 16-bit, một
