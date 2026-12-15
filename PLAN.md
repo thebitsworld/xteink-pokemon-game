@@ -649,7 +649,7 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
-- **2026-12-15 (main, chưa phát hành)**: máy không đồng bộ được ngày giờ (chủ báo sau khi lên v2.11.0, mọi máy).
+- **2026-12-15 (v2.11.1)**: máy không đồng bộ được ngày giờ (chủ báo sau khi lên v2.11.0, mọi máy).
   Không do v2.11.0: firmware chỉ hỏi `pool.ntp.org`, và các IP nó trả về ở Việt Nam phần lớn không trả lời (log Plus:
   `NTP sync failed: sync=ESP_ERR_TIMEOUT DNS=ESP_OK` sau 5 s, Wi-Fi đã lên; từ PC 4/5 lần timeout, còn
   time.google.com / time.cloudflare.com / time.windows.com / vn.pool.ntp.org trả lời ngay). Sửa: `TrustedTime`

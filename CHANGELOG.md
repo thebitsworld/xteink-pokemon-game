@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.11.1] - 2026-12-15
+
 ### Fixed
 
 - **Readers could not set their clock** (Sync date/time now failed, Desk and the auto-sync too): the firmware asked
