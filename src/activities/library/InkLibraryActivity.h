@@ -119,6 +119,8 @@ class InkLibraryActivity final : public Activity {
   uint32_t indexGeneration = 0;  // library_scan::generation() when the index was opened
   bool shownUpdating = false;    // the "updating" note is on screen
   unsigned long lastScanPaint = 0;
+  uint16_t shownScanBooks = 0;  // the background scan's count beside "Updating..." when last drawn
+  static constexpr unsigned long UPDATING_COUNT_PAINT_MS = 10000;
   int coverW = 0, coverH = 0;
   bool listView = false;    // titles in rows instead of covers (wantsListView())
   bool roomLogged = false;  // one "no room" log line per visit

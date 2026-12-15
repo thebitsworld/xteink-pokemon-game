@@ -665,6 +665,10 @@ void InkLibraryActivity::loop() {
   if (scan.scanning != shownUpdating) {
     shownUpdating = scan.scanning;
     requestUpdate();
+  } else if (scan.scanning && scan.books != shownScanBooks && millis() - lastScanPaint >= UPDATING_COUNT_PAINT_MS) {
+    // The books found so far, beside "Updating...", now and then (each is an e-ink refresh).
+    lastScanPaint = millis();
+    requestUpdate();
   }
   if (!layoutDone) {  // first pass: the grid's (or list's) size decides how many books a page holds
     std::vector<Cell> cells;
@@ -1135,13 +1139,21 @@ void InkLibraryActivity::render(RenderLock&&) {
 
   const int pages = std::max(1, (count() + perPage - 1) / perPage);
   // A background scan is under way: said beside the page number (the list changes when it is done).
-  const bool updating = !scanning && library_scan::status().scanning;
+  const library_scan::Status scanNow = library_scan::status();
+  const bool updating = !scanning && scanNow.scanning;
+  shownScanBooks = updating ? scanNow.books : 0;
   if ((pages > 1 || updating) && filterScanRow < 0) {
+    char note[64];
+    if (updating && scanNow.books > 0) {
+      snprintf(note, sizeof(note), tr(STR_INK_LIBRARY_UPDATING_COUNT), static_cast<unsigned>(scanNow.books));
+    } else {
+      snprintf(note, sizeof(note), "%s", tr(STR_INK_LIBRARY_UPDATING));
+    }
     char label[96];
     if (pages > 1 && updating) {
-      snprintf(label, sizeof(label), "%d / %d   %s", pageStart / perPage + 1, pages, tr(STR_INK_LIBRARY_UPDATING));
+      snprintf(label, sizeof(label), "%d / %d   %s", pageStart / perPage + 1, pages, note);
     } else if (updating) {
-      snprintf(label, sizeof(label), "%s", tr(STR_INK_LIBRARY_UPDATING));
+      snprintf(label, sizeof(label), "%s", note);
     } else {
       snprintf(label, sizeof(label), "%d / %d", pageStart / perPage + 1, pages);
     }
