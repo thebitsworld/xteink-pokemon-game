@@ -3,12 +3,15 @@
 #include <Epub.h>
 #include <FsHelpers.h>
 #include <HalStorage.h>
+#include <LibraryBuilder.h>
 #include <Logging.h>
 #include <Serialization.h>
 #include <Xtc.h>
 
 #include <algorithm>
 #include <iterator>
+#include <mutex>
+#include <string>
 #include <utility>
 
 namespace {
@@ -161,7 +164,30 @@ bool RecentBooksStore::updatePath(const std::string& oldPath, const std::string&
   return true;
 }
 
-bool RecentBooksStore::isMissing(const RecentBook& book) { return !Storage.exists(book.path.c_str()); }
+// Answers kept until a path on the card changes (libraryPathRevision moves with every copy, delete, transfer and
+// scan). A card with thousands of books in one folder takes a second and more to find one name in it (FAT reads the
+// folder entry by entry; 1.5 s in the middle of 10,000 on the owner's X4 Pro), and Today and the Library asked for
+// every recent book each time they opened.
+bool RecentBooksStore::isMissing(const RecentBook& book) {
+  static std::mutex mutex;
+  static uint32_t revision = UINT32_MAX;
+  static std::vector<std::pair<std::string, bool>> known;  // path, missing
+  const uint32_t now = library::libraryPathRevision();
+  {
+    std::lock_guard<std::mutex> lock(mutex);
+    if (now != revision) {
+      known.clear();
+      revision = now;
+    }
+    for (const auto& entry : known) {
+      if (entry.first == book.path) return entry.second;
+    }
+  }
+  const bool missing = !Storage.exists(book.path.c_str());
+  std::lock_guard<std::mutex> lock(mutex);
+  if (revision == now && known.size() < 4 * MAX_RECENT_BOOKS) known.emplace_back(book.path, missing);
+  return missing;
+}
 
 bool RecentBooksStore::pruneMissing() {
   ensureLoaded();

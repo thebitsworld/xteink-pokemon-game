@@ -194,7 +194,7 @@ void InkLibraryActivity::reopenIndex() {
 void InkLibraryActivity::loadReading() {
   reading.clear();
   for (const auto& book : RECENT_BOOKS.getBooks()) {
-    if (RecentBooksStore::isMissing(book) || !Storage.exists(book.path.c_str())) continue;
+    if (RecentBooksStore::isMissing(book)) continue;
     if (BookActions::isBookCompletedForList(book.path)) continue;
     // Files under hidden folders (logs in /.crosspoint opened from Folders) are not in the library index, so they
     // would make "Reading" count more books than "All".

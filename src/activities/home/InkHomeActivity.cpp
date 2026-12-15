@@ -102,8 +102,8 @@ void InkHomeActivity::loadData() {
   const size_t maxBooks = carousel_ ? CAROUSEL_BOOKS : 1;
   for (const auto& book : RECENT_BOOKS.getBooks()) {
     if (books_.size() >= maxBooks) break;
-    if (RecentBooksStore::isMissing(book) || !Storage.exists(book.path.c_str())) {
-      LOG_INF("HOME", "Recent skipped (missing=%d): %s", RecentBooksStore::isMissing(book) ? 1 : 0, book.path.c_str());
+    if (RecentBooksStore::isMissing(book)) {
+      LOG_INF("HOME", "Recent skipped (missing): %s", book.path.c_str());
       continue;
     }
     Book entry;
