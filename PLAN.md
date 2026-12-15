@@ -20,6 +20,17 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
 156. [nhỏ] **Plus: USB Drive tự thoát ngay khi vừa vào** (2026-12-15, chủ báo khi dọn thẻ để thử lại quét sách;
      X4 Pro vào được bình thường). Nghi: điều kiện "rút cáp" (BQ27220 đọc dưới -15 mA trong 2 s) gặp lúc máy đang
      xả pin dù cáp còn cắm. Chưa xem log; lần sau đọc `[usb]` / boot-log trên máy rồi mới sửa.
+157. [nhỏ] **Plus: tab Hôm nay chậm hơn các tab khác** (chủ yêu cầu điều tra, 2026-12-15). Đo qua serial (803519f2d,
+     test build, `CMD:TAP:68,1190,80`): danh sách sách có sau 0,07 s nhưng làm mới màn hình chỉ bắt đầu sau ~1,4 s
+     (Sách 0,35-0,45 s, Ứng dụng 0,28 s); một lần làm mới ~0,85 s. Không có dòng STALL, thẻ chỉ 7 sách gần đây: không
+     phải tra tệp. Nghi bước vẽ băng chuyền bìa (đọc thumb, phóng cho 1216 px) trong InkHomeActivity: đo từng bước
+     (LOG thời gian quanh render/vẽ bìa) trước khi sửa.
+158. [nhỏ] **X3: bìa đang làm bị huỷ thì lần sau làm lại từ đầu** (chủ yêu cầu, 2026-12-15). cover-ram-log X3
+     (803519f2d): "[12] Chiến Quốc Tung Hoành" thử 7 lần, mỗi lần 1,6-4,4 s (opf ~1 s, src tới 2,7 s) rồi `cancelled`
+     vì phím; sau đó một lần `no_room` (khối lớn nhất 98 -> 51 KB). Trên X3 bìa làm trên luồng chính trong
+     InkLibraryActivity::generateNextThumb (không có cover_worker), dừng khi có phím. Hướng: giữ phần đã làm được
+     (vị trí ảnh bìa trong ZIP / OPF đã đọc, hoặc ảnh giải mã dở) để lần sau đi tiếp, hoặc không thử lại cuốn vừa bị
+     huỷ cho tới khi màn hình đứng yên đủ lâu. Cần đề xuất cho chủ trước khi làm.
 
 ## B. Phát hành
 

@@ -7,6 +7,22 @@ is in git history (before 2026-10-08).
 
 ## Where things stand (2026-12-14, v2.10.0 released)
 
+- Handoff (2026-12-15, dev machine VuTQ): main has local commits only (nothing pushed since v2.10.0), last
+  d5fbcc5ee + this note. Done today (PLAN 153): Library scan goes on where it stopped (9ff79dce3), the Library fills
+  at 100/500/2,000/5,000 books on a new card (e9dd05158), covers no longer hold the S3 scan forever (ecbbfe46c:
+  `backgroundHoldsClock()` short-circuit), an index of a cut-short scan's first books is no previous index
+  (ab4c12b33, `/.crosspoint/library.partial`), turning metadata off stops the scan (c17d3d2db, `restartFlag`), recent
+  books looked up once (8439f200f), and HalStorage opens slowly-found files at their remembered folder index
+  (803519f2d, `path_places` in lib/hal/HalStorage.cpp, `/.crosspoint/path-places.bin`). All three units run
+  803519f2d (X4 Pro COM5, Plus COM7: CROSSINK_SERIAL_INPUT test builds; X3 from its card). The owner's cards hold
+  ~10,000 books in ONE folder (/books): FAT finds a name there in up to ~1.5 s, the cause of most slowness seen.
+  X3 scanned all 10,016 books without the old ~9,200 failure (36 min). Next, owner's list: PLAN 157 (Plus Today tab
+  slow: ~1.3 s before its refresh starts, not file lookups) and PLAN 158 (X3 covers restart from scratch after each
+  cancel; propose first). Also open: PLAN 156 (Plus USB Drive leaves at once). Tools in the scratchpad are gone next
+  session: measure tabs with a pyserial loop sending `CMD:TAP:x,y,80` (X4 Pro tab bar y 780, x 55/137/220/333/430;
+  Plus y 1190, x 68/205/342/479/616) and printing `[HOME]`, `[CVR]`, `STALL`, `Wait complete` / `VDIAG` lines; open the
+  port with dtr=False, rts=False. X3 logs: `/.crosspoint/library-scan-log.txt`, `cover-ram-log.txt` on its card.
+
 - Handoff (2026-12-14, dev machine VuTQ): v2.10.0 released at the owner's word after a day of X3 rounds through the SD
   card (no serial on the X3: every round = firmware on the card, the owner uses it, then `/.crosspoint/cover-ram-log.txt`
   is read; it rotates to `cover-ram-log.old.txt` past 32 KB). Done (PLAN 150): covers stored once (`src/util/CoverCache`), content-sniffed formats,
