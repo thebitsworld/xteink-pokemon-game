@@ -378,6 +378,11 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      rồi duyệt tiếp (không làm khi đã có chỉ mục cũ: nó sẽ giấu sách chưa duyệt tới). Bật máy còn library.resume thì
      quét tiếp ("boot: a stopped scan goes on"). Log giữ lỗi ĐẦU TIÊN của builder (trước đó giữ lỗi cuối), câu tóm tắt
      nói bước nào hỏng; log end có "partial=<số chỉ mục giữa chừng>". Chưa thử trên máy.
+     **Chủ báo (2026-12-15): Pro và Plus không hiện số sách đã quét.** Thấy trong mô phỏng X4 Pro: quét đứng hẳn ở
+     100 cuốn (wait_covers mãi). `backgroundHoldsClock()` (main.cpp) dừng ở `library_scan::running()` nên
+     `cover_worker::holdsFullClock()` không được gọi, bìa không bao giờ bắt đầu, lượt quét chờ bìa của trang đang
+     hiện. Từ e9dd05158 Thư viện có sách trong lúc quét nên lộ ra. Sửa ecbbfe46c (gọi đủ cả ba); mô phỏng: 3600
+     sách quét xong 15 s + 5 s đọc thông tin. Mô phỏng lại dựng được (ca5d9dc49). Chưa thử trên máy.
 154. **(máy)** [?] **Metalio Plus thấy tay cầm Bluetooth nhưng không kết nối được** (2026-12-14, chủ báo, ghi lại để
      làm sau): Cài đặt > Hệ thống > Bluetooth quét ra tay cầm, ghép không xong. Tay cầm ShanWan Q36, chế độ HID, đã
      ghép được với các máy Xteink (X4 Pro chạy NimBLE-Arduino): lỗi nằm ở phía Plus. Chưa biết màn hình báo gì. Plus dùng lớp NimBLEIdf của mình trên host NimBLE của IDF (chỉ UUID 16-bit, một
