@@ -9,8 +9,7 @@ is in git history (before 2026-10-08).
 
 - Handoff (2026-12-14, dev machine VuTQ): v2.10.0 released at the owner's word after a day of X3 rounds through the SD
   card (no serial on the X3: every round = firmware on the card, the owner uses it, then `/.crosspoint/cover-ram-log.txt`
-  is read; it rotates to `cover-ram-log.old.txt` past 32 KB). Done (PLAN 150, 151): button-reader keys (front = move,
-  side = page, side held = tab; `inkKeys()`), covers stored once (`src/util/CoverCache`), content-sniffed formats,
+  is read; it rotates to `cover-ram-log.old.txt` past 32 KB). Done (PLAN 150): covers stored once (`src/util/CoverCache`), content-sniffed formats,
   cover-only package read (`ContentOpfParser` coverOnly), covers decoded in place when stored
   (`ZipFile::storedEntryRange`, `JpegToBmpConverter::setInputWindow`), a key cancels a cover on every screen
   (`cover_cache::setCancelCheck`), the Library paints before making covers, SD loss without an alert loop
@@ -451,8 +450,8 @@ is in git history (before 2026-10-08).
   Settings route; release when the user says so.
 - Later the same day (2026-12-01, merged into main): button readers change tab with a press of Left/Right and move
   with Up/Down on every tab (`inkTabStep()`); `deviceUsesHorizontalSideButtonsForMenus()` is false everywhere, so
-  the reader menu and Settings' lists follow it (landscape still swaps). Reversed 2026-12-14 (owner): readers without
-  touch take upstream's pairs again and the tabs read `inkKeys()` (front = move, side held = tab), PLAN 151. X3 images: build from a fresh clone (see the
+  the reader menu and Settings' lists follow it (landscape still swaps). Reversed 2026-12-14 (PLAN 151, `inkKeys()`), and
+  that reversed again 2026-12-15 at the owner's word (8dc5f17bc): the keys are as described here. X3 images: build from a fresh clone (see the
   stale sdkconfig note under machine setup); `firmware-x3-x4-b9e16aee5.bin` was the last copied to the X3's card, not
   yet confirmed booting by the owner. Metalio Plus: Desk on (`CROSSINK_DESK`), Desk scaled by `px()` (x1.35 at
   297 PPI, x1 on the X3/X4), PC page centred with up to 4 drives; Pokemon lists 12 rows (ROW_CAPACITY 14); Today's

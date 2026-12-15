@@ -291,7 +291,7 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      làm bìa thiếu. Kèm (40b61eb6a): phím lúc đọc OPF bị tính "failed" (đọc ZIP coi dừng là đọc xong) - giờ là
      "cancelled"; chép bìa nén ra thẻ cũng dừng được (4,3 s một cuốn). Bản X3 40b61eb6a đã chép vào thẻ.
 
-151. **(máy)** [nhỏ] **Thử phím mới trên X3** (2026-12-14, chủ chọn): máy không cảm ứng (X3, X4, X4 Classic) bấm phím
+151. **BỎ (2026-12-15, chủ: đổi lại cách dùng phím cũ; 8dc5f17bc hoàn tác f8a68f614)** [nhỏ] **Thử phím mới trên X3** (2026-12-14, chủ chọn): máy không cảm ứng (X3, X4, X4 Classic) bấm phím
      trước = lên/xuống (giữ = lật trang), phím cạnh = lật trang danh sách / bước ngang, **giữ phím cạnh = đổi tab**
      (cứ 0,8 s thêm một tab); menu và Cài đặt theo lại CrossInk gốc (phím trước lên/xuống, phím cạnh đổi nhóm/giá trị).
      Thử trên simulator X3; bản X3 f8a68f614 ở C:/Users/VuTQ/firmware-test (thẻ đã rút, chưa chép). Xem trên máy: menu
