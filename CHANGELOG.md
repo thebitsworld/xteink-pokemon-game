@@ -1,10 +1,12 @@
 ## [Unreleased]
 
+## [2.11.0] - 2026-12-15
+
 ### Changed
 
 - **Button readers (X3, X4, X4 Classic) take their keys as before 2.10.0 again**: Left/Right change tab, Up/Down
   move, a held side key pages the Library and Apps, and menus use the same keys on every reader. 2.10.0's keys
-  (front keys move, a held side key changes tab) stay available: Settings > Controls > Key style > New.
+  (front keys move, a held side key changes tab) stay available: Settings > Controls > Key style > Front keys move.
 - **Library settings apply to the Library tab too**: the search screen's "Show files" and "Finished books" now
   narrow the tab's lists as well. On the X4 Pro and Plus the file rows name MOBI, AZW3 and CBZ.
 - **Library > More > Use book metadata** (the switch CrossInk has, hidden since the Inkdex UI): turn it off to list
@@ -12,6 +14,12 @@
   minutes that way. Changing it stops a scan already running.
 - **Carousel side books are tilted**, as on CrossInk's Carousel: two books on each side of the middle cover, turned
   away and tucked under it.
+- **Cards with thousands of books in one folder are quicker to use.** FAT finds a file by reading its folder entry by
+  entry, so a book in the middle of a 10,000-book folder took 1.5 s to find each time (2 s at its end). The reader now
+  remembers where in its folder each such book is (kept on the card across sleep) and opens it straight there; Today
+  and the Library also look each recent book up once instead of twice on every visit. On the owner's X4 Pro, Today's
+  list came in 0.2 s instead of 1.9 s and changing tabs no longer stood still for two seconds.
+- **Settings' key hints on button readers** show < and > with Classic keys, where the front keys change the category.
 
 ### Fixed
 
@@ -19,6 +27,10 @@
   X3). The Library now fills while the scan runs: with the first 100 books, then 500, 2,000 and 5,000.
 - **A Library scan on the X4 Pro and Metalio Plus could stand still for good** while the Library showed books whose
   covers were not made yet: the covers never started and the scan waited for them.
+- **A scan cut short by a restart or a flat battery left the Library with only its first books** until the whole card
+  had been read again (100 books shown while 10,000 were found), and the X3 could keep that short list across
+  restarts. Such a list is now marked, and the next scan fills the Library again from 100 books on.
+- **Turning Use book metadata off did not stop a scan already reading titles**: it went on opening books for hours.
 - **A Library scan stopped part way began again from the first book.** On the X3, X4 and X4 Classic opening a book
   stops the scan (the book needs the memory), and every reader stops it for sleep or USB Drive. The next scan now goes
   on where the last one stood, or straight to the sorting when every folder was already read. A change on the card
