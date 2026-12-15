@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+### Fixed
+
+- **Readers could not set their clock** (Sync date/time now failed, Desk and the auto-sync too): the firmware asked
+  only pool.ntp.org, and in Vietnam most of the servers it pointed to stopped answering (2026-12-15). It now asks
+  time.google.com, time.cloudflare.com and pool.ntp.org together and waits up to 10 s instead of 5.
+
 ## [2.11.0] - 2026-12-15
 
 ### Changed

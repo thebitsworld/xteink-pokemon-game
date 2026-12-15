@@ -649,6 +649,14 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
+- **2026-12-15 (main, chưa phát hành)**: máy không đồng bộ được ngày giờ (chủ báo sau khi lên v2.11.0, mọi máy).
+  Không do v2.11.0: firmware chỉ hỏi `pool.ntp.org`, và các IP nó trả về ở Việt Nam phần lớn không trả lời (log Plus:
+  `NTP sync failed: sync=ESP_ERR_TIMEOUT DNS=ESP_OK` sau 5 s, Wi-Fi đã lên; từ PC 4/5 lần timeout, còn
+  time.google.com / time.cloudflare.com / time.windows.com / vn.pool.ntp.org trả lời ngay). Sửa: `TrustedTime`
+  hỏi cùng lúc time.google.com, time.cloudflare.com, pool.ntp.org (cả SNTP nền lẫn `syncNow`), `HalClock` chờ 10 s.
+  Thử trên Plus của chủ (COM9, test build aea608de5, cùng Wi-Fi): "RTC set to 2026-12-15 15:45:51 UTC" sau ~4,8 s.
+  Chưa thử trên X3 / X4 / X4 Pro.
+
 - **2026-12-15 (main, chưa phát hành)**: Carousel ở Hôm nay vẽ bìa hai bên nghiêng như Carousel của CrossInk (155):
   mỗi bên hai cuốn (gần rộng 26% bìa giữa, cao 90% / 82% ở cạnh ngoài / trong; xa 21%, 84% / 74%), cuốn sau nằm dưới
   cuốn trước. `cover_cache::drawTilted` co bìa lưu theo từng cột bằng trung bình vùng + Bayer 4x4 (hàm
