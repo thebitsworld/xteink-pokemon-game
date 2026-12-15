@@ -91,9 +91,10 @@ class InkLibraryActivity final : public Activity {
   int allCount = 0;
   std::vector<RecentBook> reading;  // recents still in progress, newest first
 
-  // Unread / Finished: index rows (title order) worked out in slices, kept for the visit.
+  // Unread / Finished, and All when Library settings hide a file type or finished books: index rows (title order)
+  // worked out in slices, kept for the visit.
   std::vector<uint16_t> filterRows;
-  Filter filterRowsFor = Filter::All;  // All = none computed
+  Filter filterRowsFor = Filter::Reading;  // Reading (never scanned) = none computed
   int filterScanRow = -1;              // next row to classify; -1 = idle
   unsigned long lastFilterPaint = 0;
 
@@ -130,6 +131,13 @@ class InkLibraryActivity final : public Activity {
   bool confirmHeld = false;
 
   int count() const;
+  // Library settings (the search screen's "Show files" and "Finished books") narrow this tab too.
+  static bool allRestricted();
+  static bool typeShown(const std::string& path);
+  static bool scannedFilter(Filter f) {
+    return f == Filter::Unread || f == Filter::Finished || (f == Filter::All && allRestricted());
+  }
+  void ensureFilterRows();
   Layout layout() const;
   bool openIndex();
   void closeIndex();

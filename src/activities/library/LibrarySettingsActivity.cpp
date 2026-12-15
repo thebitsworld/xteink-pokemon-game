@@ -145,7 +145,17 @@ void LibrarySettingsActivity::provideRow(void*, const uint16_t row, fui::ListIte
   static constexpr StrId labels[] = {
       StrId::STR_LIBRARY_USE_METADATA,   StrId::STR_LIBRARY_LIST_VIEW, StrId::STR_LIBRARY_RECENTLY_OPENED_VIEW,
       StrId::STR_LIBRARY_FINISHED_BOOKS, StrId::STR_LIBRARY_SERIES,    StrId::STR_LIBRARY_GENRE,
-      StrId::STR_LIBRARY_EPUBS,          StrId::STR_LIBRARY_XTC_XTCH,  StrId::STR_LIBRARY_TXT,
+#if defined(CROSSINK_MOBI)
+      StrId::STR_LIBRARY_EPUBS_KINDLE,
+#else
+      StrId::STR_LIBRARY_EPUBS,
+#endif
+#if defined(CROSSINK_COMIC)
+      StrId::STR_LIBRARY_XTC_CBZ,
+#else
+      StrId::STR_LIBRARY_XTC_XTCH,
+#endif
+      StrId::STR_LIBRARY_TXT,
       StrId::STR_LIBRARY_MARKDOWN};
   item.label = I18N.get(labels[row]);
   item.actionValue = static_cast<int16_t>(row);

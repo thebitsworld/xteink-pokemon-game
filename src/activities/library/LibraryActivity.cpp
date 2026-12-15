@@ -701,6 +701,7 @@ void LibraryActivity::openSettings() {
              [this, useMetadata](const ActivityResult&) {
                if ((SETTINGS.libraryUseMetadata != 0) != useMetadata) {
                  rebuildIndex(true);
+                 library_scan::restart();  // xteink-pokemon: a scan with the old setting stops now
                } else {
                  applyFilter();
                }

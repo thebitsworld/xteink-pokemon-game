@@ -10,6 +10,7 @@
 #include <InkUi.h>
 #include <JpegToBmpConverter.h>
 #include <LibraryBuilder.h>
+#include <LibraryFileTypes.h>
 #include <Logging.h>
 #include <Memory.h>
 #include <Xtc.h>
@@ -111,9 +112,34 @@ void InkLibraryActivity::onExit() {
   Activity::onExit();
 }
 
+bool InkLibraryActivity::typeShown(const std::string& path) {
+  const uint8_t type = library::fileTypeFor(path);
+  const uint8_t shown = (SETTINGS.libraryShowEpub ? library::FileEpub : 0) |
+                        (SETTINGS.libraryShowXtc ? library::FileXtc : 0) |
+                        (SETTINGS.libraryShowTxt ? library::FileTxt : 0) |
+                        (SETTINGS.libraryShowMarkdown ? library::FileMarkdown : 0);
+  return type == 0 || (type & shown) != 0;
+}
+
+bool InkLibraryActivity::allRestricted() {
+  return !SETTINGS.libraryShowEpub || !SETTINGS.libraryShowXtc || !SETTINGS.libraryShowTxt ||
+         !SETTINGS.libraryShowMarkdown || SETTINGS.libraryHideFinishedBooks;
+}
+
+void InkLibraryActivity::ensureFilterRows() {
+  if (!scannedFilter(filter) || filterRowsFor == filter) return;
+  filterRows.clear();
+  filterRowsFor = filter;
+  filterScanRow = 0;
+  lastFilterPaint = millis();
+}
+
 int InkLibraryActivity::count() const {
   switch (filter) {
     case Filter::All:
+      if (allRestricted()) {
+        return filterRowsFor == filter && filterScanRow < 0 ? static_cast<int>(filterRows.size()) : 0;
+      }
       return allCount;
     case Filter::Reading:
       return static_cast<int>(reading.size());
@@ -123,10 +149,11 @@ int InkLibraryActivity::count() const {
 }
 
 void InkLibraryActivity::invalidateFilters() {
-  filterRowsFor = Filter::All;
+  filterRowsFor = Filter::Reading;
   filterScanRow = -1;
   filterRows.clear();
   loadedPageStart = -1;
+  if (indexReady) ensureFilterRows();
 }
 
 // Opens the live index (an older format too, until a scan replaces it) and counts this screen as holding it.
@@ -172,6 +199,7 @@ void InkLibraryActivity::loadReading() {
     // Files under hidden folders (logs in /.crosspoint opened from Folders) are not in the library index, so they
     // would make "Reading" count more books than "All".
     if (book.path.find("/.") != std::string::npos) continue;
+    if (!typeShown(book.path)) continue;  // Library settings > Show files
     reading.push_back(book);
   }
 }
@@ -191,7 +219,9 @@ bool InkLibraryActivity::readIndexRow(const int indexRow, RecentBook& book) {
 bool InkLibraryActivity::readRow(const int row, RecentBook& book) {
   switch (filter) {
     case Filter::All:
-      return readIndexRow(row, book);
+      if (!allRestricted()) return readIndexRow(row, book);
+      if (row < 0 || row >= static_cast<int>(filterRows.size())) return false;
+      return readIndexRow(filterRows[row], book);
     case Filter::Reading:
       if (row < 0 || row >= static_cast<int>(reading.size())) return false;
       book = reading[row];
@@ -209,10 +239,14 @@ void InkLibraryActivity::stepFilterScan() {
   RecentBook book;
   while (filterScanRow >= 0 && filterScanRow < allCount && millis() - start < FILTER_SLICE_MS) {
     const int row = filterScanRow++;
-    if (!readIndexRow(row, book)) continue;
-    const auto state = BookActions::readStateForList(book.path);
-    const bool match = filterRowsFor == Filter::Unread ? state == BookActions::ListReadState::Unread
-                                                       : state == BookActions::ListReadState::Finished;
+    if (!readIndexRow(row, book) || !typeShown(book.path)) continue;
+    bool match = true;
+    if (filterRowsFor != Filter::All || SETTINGS.libraryHideFinishedBooks) {
+      const auto state = BookActions::readStateForList(book.path);
+      match = filterRowsFor == Filter::Unread  ? state == BookActions::ListReadState::Unread
+              : filterRowsFor == Filter::All   ? state != BookActions::ListReadState::Finished
+                                               : state == BookActions::ListReadState::Finished;
+    }
     if (match) filterRows.push_back(static_cast<uint16_t>(row));
   }
   if (filterScanRow >= allCount) {
@@ -350,12 +384,7 @@ void InkLibraryActivity::setFilter(const Filter next) {
   filter = next;
   pageStart = 0;
   focus = 0;
-  if ((next == Filter::Unread || next == Filter::Finished) && filterRowsFor != next) {
-    filterRows.clear();
-    filterRowsFor = next;
-    filterScanRow = 0;
-    lastFilterPaint = millis();
-  }
+  ensureFilterRows();
   requestUpdate();
 }
 
@@ -1005,7 +1034,13 @@ void InkLibraryActivity::render(RenderLock&&) {
 
   // Filter chips (button devices add More at the end; touch has it in the title).
   char allLabel[32], readingLabel[32], unreadLabel[40], finishedLabel[40];
-  snprintf(allLabel, sizeof(allLabel), "%s %d", tr(STR_INK_ALL), allCount);
+  if (!allRestricted()) {
+    snprintf(allLabel, sizeof(allLabel), "%s %d", tr(STR_INK_ALL), allCount);
+  } else if (filterRowsFor == Filter::All && filterScanRow < 0) {
+    snprintf(allLabel, sizeof(allLabel), "%s %d", tr(STR_INK_ALL), static_cast<int>(filterRows.size()));
+  } else {
+    snprintf(allLabel, sizeof(allLabel), "%s", tr(STR_INK_ALL));
+  }
   snprintf(readingLabel, sizeof(readingLabel), "%s %d", tr(STR_INK_READING), static_cast<int>(reading.size()));
   const bool unreadKnown = filterRowsFor == Filter::Unread && filterScanRow < 0;
   const bool finishedKnown = filterRowsFor == Filter::Finished && filterScanRow < 0;
