@@ -150,7 +150,7 @@ bool stageLibraryIndexWithout(const uint64_t* pathHashes, size_t count, uint16_t
 bool libraryBuildRunning();
 
 // xteink-pokemon: a scan stopped part way (sleep, a book opened on the X3 / X4...) left its place on the card; the
-// next build goes on from there.
+// next build goes on from there. Also true while the index lists only a cut-short scan's first books.
 bool stoppedScanPending();
 
 // xteink-pokemon: where a scan of the card's root ("/") really starts - /book or /books when the card has that folder

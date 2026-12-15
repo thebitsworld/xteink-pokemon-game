@@ -2110,6 +2110,7 @@ namespace {
 struct PartialProbe {
   std::vector<uint16_t> installed;
   unsigned stopAt = 0;
+  size_t stopAfterInstalls = 0;  // stop at the first poll once this many indexes are in (0: never)
   unsigned polls = 0;
   static bool install(void* context) {
     auto* self = static_cast<PartialProbe*>(context);
@@ -2120,6 +2121,7 @@ struct PartialProbe {
   }
   static bool cancel(void* context) {
     auto* self = static_cast<PartialProbe*>(context);
+    if (self->stopAfterInstalls != 0 && self->installed.size() >= self->stopAfterInstalls) return true;
     return ++self->polls == self->stopAt;
   }
   BuildCallbacks callbacks() {
@@ -2211,4 +2213,33 @@ TEST_F(LibraryBuilderTest, StoppedScanWithIndexesOfItsFirstBooksGoesOnToTheSameI
     EXPECT_FALSE(stoppedScanPending());
   }
   EXPECT_GT(resumedOverAPartial, 0u);
+}
+
+// A scan cut short with no resume file (a reset, a crash, the battery) left an index of its first books: the next scan
+// is no reconciliation against it (it would show those books alone until the end) but a new card's scan again.
+TEST_F(LibraryBuilderTest, IndexOfACutShortScansFirstBooksIsNoPreviousIndex) {
+  fillBigLibrary(620);
+  const CardSnapshot before = snapshotCard();
+  ASSERT_TRUE(buildLibraryIndex("/", stats, false));
+  const std::vector<uint8_t> expected = fake::files[INDEX]->bytes;
+
+  fake::files = snapshotCard_copy(before);
+  invalidateLibraryIndex("web_transfer");
+  PartialProbe probe;
+  // Stop once the index of the first 100 books is in, then lose the resume file as a reset would.
+  probe.stopAfterInstalls = 1;
+  const BuildCallbacks cutting = probe.callbacks();
+  ASSERT_FALSE(buildLibraryIndex("/", stats, false, &cutting));
+  ASSERT_EQ(probe.installed.size(), 1u);
+  fake::files.erase("/.crosspoint/library.resume");
+  ASSERT_TRUE(fake::files.count(INDEX));
+  EXPECT_TRUE(stoppedScanPending());  // a boot scans again even though an index is there
+
+  PartialProbe next;
+  const BuildCallbacks going = next.callbacks();
+  ASSERT_TRUE(buildLibraryIndex("/", stats, false, &going));
+  EXPECT_EQ(stats.resumedPhase, 0);
+  EXPECT_EQ(stats.partialIndexes, 2);  // 100 and 500 again
+  EXPECT_EQ(fake::files[INDEX]->bytes, expected);
+  EXPECT_FALSE(stoppedScanPending());
 }

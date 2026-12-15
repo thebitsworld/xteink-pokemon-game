@@ -1958,6 +1958,10 @@ bool writeTitleOrder(const uint16_t n) {
 // are done, at the sorting. Anything that may have changed the card in between drops it (resumeStale).
 
 constexpr char RESUME_PATH[] = "/.crosspoint/library.resume";
+// Present while the installed index lists only the books a scan had found so far (publishPartialIndex). A scan cut
+// short without a resume file (a reset, a crash, the battery) must not take that index as the card's previous one:
+// it would show only those books until the whole card is walked, and a boot would keep it.
+constexpr char PARTIAL_MARK_PATH[] = "/.crosspoint/library.partial";
 constexpr char RESUME_MAGIC[4] = {'L', 'R', 'S', '1'};
 constexpr uint8_t RESUME_WALK = 1;    // stopped in the walk (or after it, before the firstSeen patching)
 constexpr uint8_t RESUME_STAGED = 2;  // the stage is final: only the sorting and the index are left
@@ -2197,6 +2201,8 @@ void publishPartialIndex(WalkState& st, const char* folderStagePath, BuildStats&
       partial.fileSize = fileSizeOf(INDEX_PATH);
     }
     stats.partialIndexes++;
+    HalFile mark;
+    if (!Storage.exists(PARTIAL_MARK_PATH) && Storage.openFileForWrite("LIBIDX", PARTIAL_MARK_PATH, mark)) mark.close();
   }
   LOG_INF("LIBIDX", "index of the first %u books %s in %ums", static_cast<unsigned>(st.books),
           ok ? "installed" : "not installed", static_cast<unsigned>(millis() - t0));
@@ -2280,9 +2286,13 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
     }
   }
   PriorIdentity partialIdentity;
-  if (keepStage && peek.kind != 0 && peek.partialOpen && priorIdentity.open &&
-      peek.partialBookCount == priorIdentity.bookCount && peek.partialNextFirstSeen == priorIdentity.nextFirstSeen &&
-      peek.partialFileSize == priorIdentity.fileSize) {
+  const bool resumesOverIt = keepStage && peek.kind != 0 && peek.partialOpen && priorIdentity.open &&
+                             peek.partialBookCount == priorIdentity.bookCount &&
+                             peek.partialNextFirstSeen == priorIdentity.nextFirstSeen &&
+                             peek.partialFileSize == priorIdentity.fileSize;
+  // Without a resume file to go on from, an index of a cut-short scan's first books is no previous index either.
+  if (resumesOverIt || (priorIdentity.open && Storage.exists(PARTIAL_MARK_PATH))) {
+    if (!resumesOverIt) LOG_INF("LIBIDX", "the index lists a cut-short scan's first books: walking the card anew");
     partialIdentity = priorIdentity;
     priorIdentity = PriorIdentity{};
     previous.close();
@@ -2515,6 +2525,7 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
   if (!ok) stopKept(RESUME_STAGED, true);
   LOG_DBG("LIBIDX", "phase author/orders/emit: %ums", static_cast<unsigned>(millis() - emitStartMs));
 
+  if (ok) Storage.remove(PARTIAL_MARK_PATH);  // the whole card is in the index now
   stats.walkMs = millis() - startMs;
   stats.indexReplaced = ok;
   LOG_INF("LIBIDX",
@@ -2571,7 +2582,7 @@ uint16_t libraryBookLimit() { return CLIX_MAX_RECORDS; }
 
 bool libraryBuildRunning() { return buildRunning.load(); }
 
-bool stoppedScanPending() { return Storage.exists(RESUME_PATH); }
+bool stoppedScanPending() { return Storage.exists(RESUME_PATH) || Storage.exists(PARTIAL_MARK_PATH); }
 
 bool installStagedLibraryIndex() { return installNewIndex(); }
 
