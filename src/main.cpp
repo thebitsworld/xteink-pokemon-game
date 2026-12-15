@@ -188,7 +188,12 @@ ActivityManager activityManager(renderer, mappedInputManager);
 // A CBZ conversion is queued, the Library scans in the background or covers are being made (X4 Pro / Plus): the CPU
 // clock stays up (a clock switch under such work crashed the Plus, 2026-12-12; covers at the idle 80 MHz were slow).
 static bool backgroundHoldsClock() {
-  return comic_convert::holdsFullClock() || library_scan::running() || cover_worker::holdsFullClock();
+  // Each one asked every pass: cover_worker::holdsFullClock() also notes when the clock went up, and its covers wait
+  // for that (a short-circuit past it during a scan left the covers, and the scan waiting for them, stuck for good).
+  const bool comics = comic_convert::holdsFullClock();
+  const bool scan = library_scan::running();
+  const bool covers = cover_worker::holdsFullClock();
+  return comics || scan || covers;
 }
 
 // The Library's background scan runs under the tabs and the Library's own screens.
