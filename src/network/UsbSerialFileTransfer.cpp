@@ -331,7 +331,7 @@ bool removeRecursive(const char* path, size_t depth = 0) {
 
   if (!file.isDirectory()) {
     file.close();
-    library::invalidateLibraryIndex("serial_write");
+    library::invalidateLibraryIndex("serial_delete");
     const bool removed = Storage.remove(path);
     if (removed) clearCachesForPath(path);
     return removed;
@@ -645,7 +645,7 @@ void handleWrite() {
     return;
   }
 
-  library::invalidateLibraryIndex("serial_delete");
+  library::invalidateLibraryIndex("serial_write");
   sdFontSystem.markRegistryDirtyForPath(path);
   if (!FilePublication::publish(TEMP_UPLOAD_PATH, path)) {
     Storage.remove(TEMP_UPLOAD_PATH);
@@ -1008,6 +1008,23 @@ ProcessResult handleLine() {
                   static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL)),
                   static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)), bt::running() ? 1 : 0);
     writeLine(heap);
+    return ProcessResult::None;
+  }
+  // Test builds: print a text file from the card, hidden folders included (the reader's own logs, such as
+  // /.crosspoint/library-scan-log.txt), between "CAT:BEGIN" and "CAT:END".
+  if (strncmp(lineBuffer, "CMD:CAT:", 8) == 0) {
+    HalFile file;
+    if (!Storage.openFileForRead("USB", lineBuffer + 8, file)) {
+      writeLine("CAT:ERR\n");
+      return ProcessResult::None;
+    }
+    writeLine("CAT:BEGIN\n");
+    while (file.available() > 0) {
+      const int read = file.read(transferBuffer, sizeof(transferBuffer));
+      if (read <= 0 || !writeRaw(transferBuffer, static_cast<size_t>(read))) break;
+    }
+    file.close();
+    writeLine("\nCAT:END\n");
     return ProcessResult::None;
   }
 #if defined(FREEINK_DEVICE_METALIO_PLUS) && FREEINK_DEVICE_METALIO_PLUS
