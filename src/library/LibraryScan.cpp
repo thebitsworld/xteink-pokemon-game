@@ -46,7 +46,7 @@ constexpr uint32_t RETRY_CANCELLED_MS = 2000;    // stopped (a book opened, USB 
 constexpr uint32_t RETRY_FAILED_MS = 60000;      // a card error or no memory
 constexpr uint32_t RETRY_DEGRADED_MS = 600000;   // built short of RAM (unsorted ranks...): not again at once
 constexpr size_t MAX_REMOVALS = 64;              // more deletions than this before the edit runs: a scan instead
-constexpr uint32_t QUIET_MS = 2000;              // S3: the scan leaves the card alone this long after a key or a touch
+constexpr uint32_t QUIET_MS = 10000;             // S3: the scan leaves the card alone this long after a key or a touch
 // Book reads (title, author...) one scan does before the rest of the new books are listed by file name; a second scan
 // reads those (they are in the index then, which the limit does not touch). ~0.3-0.5 s a read on the X4 Pro / Plus.
 constexpr uint16_t METADATA_PARSE_LIMIT = 150;
@@ -115,7 +115,7 @@ void stallWatch(void*) {
     delay(500);
     const uint32_t beat = heartbeatMs.load();
     const uint32_t now = millis();
-    if (beat == 0 || now - beat < 2000 || now - lastReport < 2000) continue;
+    if (beat == 0 || static_cast<int32_t>(now - beat) < 2000 || now - lastReport < 2000) continue;
     lastReport = now;
     LOG_INF("STALL", "loop still for %lums: main=%d card=%s spi=%s covers=%d scan=%d paused=%d",
             static_cast<unsigned long>(now - beat), mainTask ? static_cast<int>(eTaskGetState(mainTask)) : -1,
