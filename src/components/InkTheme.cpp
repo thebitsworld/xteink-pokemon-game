@@ -8,6 +8,7 @@
 #include <algorithm>
 
 #include "AppCapabilities.h"
+#include "DeviceCapabilities.h"
 #include "CrossPointSettings.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
@@ -168,6 +169,93 @@ int inkSidePageStep(const MappedInputManager& input, InkSidePager& pager) {
   }
   if (pager.fired) pager = InkSidePager{};  // both up and the release missed (a screen switch): start over
   return 0;
+}
+
+namespace {
+bool frontPairMoves() { return deviceUsesHorizontalSideButtonsForMenus(gpio); }
+
+// The side key's tab hold outlives the screen it was pressed on: each tab it opens keeps counting from it.
+struct SideTabHold {
+  bool fired = false;
+  unsigned long firedAtHeldMs = 0;
+} sideTabHold;
+}  // namespace
+
+const char* inkFrontHintPrev() { return frontPairMoves() ? "^" : "<"; }
+const char* inkFrontHintNext() { return frontPairMoves() ? "v" : ">"; }
+
+InkKeys inkKeys(const MappedInputManager& input, bool& tabHeld, InkSidePager& pager) {
+  using Button = MappedInputManager::Button;
+  InkKeys keys;
+  if (!frontPairMoves()) {
+    if (const int step = inkTabStep(input, tabHeld)) {
+      if (step == INK_TAB_SWALLOWED) {
+        keys.swallowed = true;
+      } else {
+        keys.tab = step;
+      }
+      return keys;
+    }
+    if (const int step = inkSidePageStep(input, pager)) {
+      if (step == INK_TAB_SWALLOWED) {
+        keys.swallowed = true;
+      } else {
+        keys.page = step;
+      }
+      return keys;
+    }
+    if (input.wasReleased(Button::Up) || input.wasReleased(Button::PageBack)) keys.move = -1;
+    if (input.wasReleased(Button::Down) || input.wasReleased(Button::PageForward)) keys.move = 1;
+    return keys;
+  }
+
+  // Front pair (Left/Right): a press moves, a hold pages.
+  for (const Button button : {Button::Left, Button::Right}) {
+    if (!input.wasReleased(button)) continue;
+    if (pager.fired) {
+      pager = InkSidePager{};
+      keys.swallowed = true;
+    } else {
+      keys.move = button == Button::Left ? -1 : 1;
+    }
+    return keys;
+  }
+  for (const Button button : {Button::Left, Button::Right}) {
+    if (!input.isPressed(button)) continue;
+    const unsigned long held = input.getHeldTime();
+    if (held >= INK_PAGE_HOLD_MS && (!pager.fired || held - pager.firedAtHeldMs >= INK_PAGE_REPEAT_MS)) {
+      pager.fired = true;
+      pager.firedAtHeldMs = held;
+      keys.page = button == Button::Left ? -1 : 1;
+      return keys;
+    }
+  }
+  if (pager.fired && !input.isPressed(Button::Left) && !input.isPressed(Button::Right)) pager = InkSidePager{};
+
+  // Side keys (Up/Down): a press steps sideways or pages, a hold changes tab.
+  for (const Button button : {Button::Up, Button::Down}) {
+    if (!input.wasReleased(button)) continue;
+    if (sideTabHold.fired) {
+      sideTabHold = SideTabHold{};
+      keys.swallowed = true;
+    } else {
+      keys.side = button == Button::Up ? -1 : 1;
+    }
+    return keys;
+  }
+  for (const Button button : {Button::Up, Button::Down}) {
+    if (!input.isPressed(button)) continue;
+    const unsigned long held = input.getHeldTime();
+    if (held >= INK_PAGE_HOLD_MS && (!sideTabHold.fired || held - sideTabHold.firedAtHeldMs >= INK_PAGE_REPEAT_MS)) {
+      sideTabHold.fired = true;
+      sideTabHold.firedAtHeldMs = held;
+      keys.tab = button == Button::Up ? -1 : 1;
+      return keys;
+    }
+    return keys;  // held, not long enough yet
+  }
+  if (sideTabHold.fired) sideTabHold = SideTabHold{};  // both up and the release missed (a screen switch)
+  return keys;
 }
 
 int takeInkPendingTab() {

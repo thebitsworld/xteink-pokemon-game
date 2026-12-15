@@ -2028,21 +2028,17 @@ bool SettingsActivity::handleInkInput() {
   }
 
   if (inkShowsCategoryPage()) {
-    // Button devices: Left/Right change tab (Apps / Today, the tab strip's neighbours), Up/Down move the focus.
-    if (const int step = inkTabStep(mappedInput, inkTabHoldHandled)) {
-      if (step != INK_TAB_SWALLOWED) {
-        SETTINGS.saveToFile();
-        openInkTab(step < 0 ? INK_SETTINGS_TAB - 1 : 0);
-      }
+    // Button devices (inkKeys()): a tab change (Apps / Today, the tab strip's neighbours), or a step through the
+    // groups (a move, a side key or a page).
+    const InkKeys keys = inkKeys(mappedInput, inkTabHoldHandled, inkSidePager);
+    if (keys.tab) {
+      SETTINGS.saveToFile();
+      openInkTab(keys.tab < 0 ? INK_SETTINGS_TAB - 1 : 0);
       return true;
     }
-    const auto up = mappedInput.menuButton(Button::Up);
-    const auto down = mappedInput.menuButton(Button::Down);
-    if (mappedInput.wasReleased(up) || mappedInput.wasReleased(Button::PageBack)) {
-      selectedCategoryIndex = (selectedCategoryIndex + categoryCount - 1) % categoryCount;
-      requestUpdate();
-    } else if (mappedInput.wasReleased(down) || mappedInput.wasReleased(Button::PageForward)) {
-      selectedCategoryIndex = (selectedCategoryIndex + 1) % categoryCount;
+    if (keys.swallowed) return true;
+    if (const int step = keys.move ? keys.move : (keys.side ? keys.side : keys.page)) {
+      selectedCategoryIndex = (selectedCategoryIndex + (step < 0 ? categoryCount - 1 : 1)) % categoryCount;
       requestUpdate();
     } else if (mappedInput.wasReleased(Button::Confirm)) {
       openInkCategory(selectedCategoryIndex);
@@ -2095,7 +2091,7 @@ void SettingsActivity::renderInk() {
       y += t.bigRowH;
     }
     if (!t.touch) {
-      const char* hints[4] = {tr(STR_BACK), tr(STR_OPEN), "<", ">"};
+      const char* hints[4] = {tr(STR_BACK), tr(STR_OPEN), inkFrontHintPrev(), inkFrontHintNext()};
       ink::keyHints(renderer, t, hints);
     }
     renderer.displayBuffer();

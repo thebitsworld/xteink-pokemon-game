@@ -792,6 +792,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // xteink-pokemon: read the card again after every restart (0 = only after changes the reader knows of, or Rescan
   // books). Off by default: with 11,000 books even an unchanged card takes a while on the X3 / X4.
   uint8_t libraryRescanAtStartup = 0;
+  // xteink-pokemon: readers without touch, Settings > Controls > Key style. 0 = Classic (Left/Right change tab, Up/Down
+  // move), 1 = New (front keys move, side keys page, a held side key changes tab). See DeviceCapabilities.h.
+  uint8_t buttonKeyStyle = 0;
   // xteink-pokemon: Library tab layout. 0 = by device (touch readers: covers in a grid; button readers: a list of
   // titles, since the X3 / X4 rarely have the memory for covers), 1 = grid, 2 = list.
   uint8_t libraryView = 0;

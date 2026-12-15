@@ -1641,3 +1641,6 @@ void CrossPointSettings::formatWordSpacingSlider(const int value, char* buffer, 
   const int level = WordSpacing::level(WordSpacing::fromSlider(value));
   snprintf(buffer, length, "%d", level);
 }
+
+// xteink-pokemon: Settings > Controls > Key style (DeviceCapabilities.h).
+bool buttonKeysNewStyle() { return SETTINGS.buttonKeyStyle == 1; }

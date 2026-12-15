@@ -28,13 +28,20 @@ inline bool deviceHasEdgeSideButtons(const HalGPIO& gpio) {
 
 // Portrait side-button geometry for orientation-aware menu and slider input.
 // Keep the legacy side-button hint layout separate.
-// xteink-pokemon: false on every reader. Upstream swapped the pairs on edge-button readers (X3, X4 Pro/Classic), so a
-// menu's Up/Down were the front keys; the Inkdex UI moves with the side keys (Up/Down) and changes tab or value with
-// the front ones (Left/Right), and the menus follow it (owner's report on the X3's reader menu, 2026-12-01). Landscape
-// still swaps them in menuButton().
+// xteink-pokemon: Settings > Controls > Key style (buttonKeyStyle, readers without touch only; owner 2026-12-15).
+// Classic (the default): false, the Inkdex UI moves with the side keys (Up/Down) and changes tab or value with the
+// front ones (Left/Right), and the menus follow it (owner's report on the X3's reader menu, 2026-12-01).
+// New: true on readers without touch (X3, X4, X4 Classic): a menu's Up/Down are the front pair, its Left/Right the
+// side keys, as upstream on edge-button readers; the Inkdex tabs follow it through inkKeys(). Touch readers always
+// keep the side keys as Up/Down. Landscape still swaps them in menuButton().
+bool buttonKeysNewStyle();  // CrossPointSettings.cpp
 inline bool deviceUsesHorizontalSideButtonsForMenus(const HalGPIO& gpio) {
+#if CROSSINK_APP_CAP_TOUCH
+  return !gpio.hasTouch() && buttonKeysNewStyle();
+#else
   (void)gpio;
-  return false;
+  return buttonKeysNewStyle();
+#endif
 }
 
 inline bool deviceUsesSideButtonHintGutters(const HalGPIO& gpio) {

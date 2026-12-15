@@ -60,6 +60,11 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
 #endif
   add(SettingInfo::Toggle(StrId::STR_LIBRARY_USE_METADATA, &CrossPointSettings::libraryUseMetadata,
                           "libraryUseMetadata", StrId::STR_CAT_DISPLAY));
+#if !CROSSINK_APP_CAP_TOUCH
+  add(SettingInfo::Enum(StrId::STR_BUTTON_KEY_STYLE, &CrossPointSettings::buttonKeyStyle,
+                        {StrId::STR_BUTTON_KEY_STYLE_CLASSIC, StrId::STR_BUTTON_KEY_STYLE_NEW}, "buttonKeyStyle",
+                        StrId::STR_CAT_CONTROLS));
+#endif
   add(SettingInfo::Toggle(StrId::STR_LIBRARY_RESCAN_AT_STARTUP, &CrossPointSettings::libraryRescanAtStartup,
                           "libraryRescanAtStartup", StrId::STR_CAT_DISPLAY));
   add(SettingInfo::Enum(StrId::STR_LIBRARY_VIEW, &CrossPointSettings::libraryView,
