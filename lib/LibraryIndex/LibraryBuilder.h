@@ -156,6 +156,8 @@ bool libraryIndexNeedsRefresh();
 const char* libraryIndexDirtyReason();
 // xteink-pokemon: the last error the last build logged ("" if none), for the scan log.
 const char* lastBuildError();
+// Host tests: organize from the in-memory copy of the stage even without PSRAM (it is used only with PSRAM otherwise).
+void forceStageMirrorForTests(bool on);
 // Changes when known book paths change or Library reconciles the card.
 uint32_t libraryPathRevision();
 void resetLibraryPathRevision();

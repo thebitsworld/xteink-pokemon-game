@@ -1393,6 +1393,36 @@ TEST_F(LibraryBuilderTest, CancelledScanKeepsParsedMetadataForTheNextScan) {
 
 // xteink-pokemon (PLAN 153): a card filled on a computer lists every book after a few reads; the next build reads the
 // rest, whatever its own limit.
+// xteink-pokemon: the organize passes read a packed in-memory copy of the stage (PSRAM on the X4 Pro / Plus). The
+// index must come out byte for byte the same as from the card, with far fewer card reads.
+TEST_F(LibraryBuilderTest, StageCopyBuildsTheSameIndexWithFewerCardReads) {
+  const auto addBooks = [this] {
+    for (unsigned i = 0; i < 60; i++) {
+      const std::string path = "/b" + numbered("", i) + ".epub";
+      fake::add(path, "book" + numbered("", i), 7);
+      // Long shared prefixes, so the sorts refine ties from the stage.
+      bookMetadata[path].title = numbered("Tr\xC6\xB0\xE1\xBB\x9Dng Sinh Chi Lo ", i % 7) + numbered(" tap ", i);
+      bookMetadata[path].author = i % 3 == 0 ? "" : numbered("Tac Gia Rat Dai So ", i % 5);
+      if (i % 4 == 0) bookMetadata[path].series = numbered("Bo Truyen Dai Ten ", i % 3);
+      if (i % 5 == 0) bookMetadata[path].genre = "Tien Hiep";
+    }
+  };
+  addBooks();
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  const std::vector<uint8_t> fromCard = fake::files[INDEX]->bytes;
+  const unsigned cardReads = fake::reads + fake::seeks;
+
+  fake::reset();
+  invalidateLibraryIndex();
+  addBooks();
+  forceStageMirrorForTests(true);
+  const bool built = buildLibraryIndex("/", stats, true);
+  forceStageMirrorForTests(false);
+  ASSERT_TRUE(built);
+  EXPECT_EQ(fake::files[INDEX]->bytes, fromCard);
+  EXPECT_LT(fake::reads + fake::seeks, cardReads);
+}
+
 TEST_F(LibraryBuilderTest, ParseLimitListsNewBooksByFileNameUntilTheNextBuild) {
   initial();
   for (unsigned i = 0; i < 40; i++) {

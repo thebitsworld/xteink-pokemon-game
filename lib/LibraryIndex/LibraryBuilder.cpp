@@ -22,6 +22,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -99,6 +100,46 @@ struct StagedEntry {
   char genre[STAGE_METADATA_BYTES];
 };
 constexpr size_t STAGE_STRIDE = sizeof(StagedEntry);
+
+// xteink-pokemon: the staged books packed for the PSRAM copy the organize passes read (StageMirror below): the fixed
+// fields, then each text with only its used bytes. A staged entry is zero-filled before it is written, so unpacking
+// into a zeroed entry gives back the same bytes as the file.
+constexpr size_t STAGE_FIXED_BYTES = offsetof(StagedEntry, name);
+size_t packedStagedBytes(const StagedEntry& e) {
+  return STAGE_FIXED_BYTES + e.record.nameLen + 1u + e.authorLen + 1u + e.titleLen + 1u + e.seriesLen + 1u +
+         e.genreLen;
+}
+void packStaged(const StagedEntry& e, uint8_t* out) {
+  memcpy(out, &e, STAGE_FIXED_BYTES);
+  out += STAGE_FIXED_BYTES;
+  memcpy(out, e.name, e.record.nameLen);
+  out += e.record.nameLen;
+  const auto text = [&out](const uint8_t len, const char* bytes) {
+    *out++ = len;
+    memcpy(out, bytes, len);
+    out += len;
+  };
+  text(e.authorLen, e.author);
+  text(e.titleLen, e.title);
+  text(e.seriesLen, e.series);
+  text(e.genreLen, e.genre);
+}
+void unpackStaged(const uint8_t* in, StagedEntry& e) {
+  memset(&e, 0, sizeof(e));
+  memcpy(&e, in, STAGE_FIXED_BYTES);
+  in += STAGE_FIXED_BYTES;
+  memcpy(e.name, in, e.record.nameLen);
+  in += e.record.nameLen;
+  const auto text = [&in](uint8_t& len, char* bytes) {
+    len = *in++;
+    memcpy(bytes, in, len);
+    in += len;
+  };
+  text(e.authorLen, e.author);
+  text(e.titleLen, e.title);
+  text(e.seriesLen, e.series);
+  text(e.genreLen, e.genre);
+}
 
 // Flip the sign half of IEEE-754 so u32 order matches signed numeric order.
 // The all-ones value is reserved for missing or malformed metadata.
@@ -557,6 +598,7 @@ uint16_t takeFirstSeen(uint16_t& next) {
 struct WalkState {
   HalFile stage;
   serialization::BufferedFileWriter* stageOut = nullptr;
+  uint32_t stagePackedBytes = 0;  // the PSRAM copy's size (packedStagedBytes of every staged book)
   char* nameBuf = nullptr;
   StagedEntry* stagedEntry = nullptr;
   uint16_t books = 0;
@@ -834,6 +876,7 @@ bool findPrior(WalkState& st, const uint64_t pathHash, uint32_t& position, uint1
   if (entry.genreLen > 0) memcpy(entry.genre, genre.data(), entry.genreLen);
 
   st.stageOut->write(&entry, STAGE_STRIDE);
+  st.stagePackedBytes += static_cast<uint32_t>(packedStagedBytes(entry));
   st.books++;
   buildControl.progress.books = st.books;
   return true;
@@ -999,6 +1042,68 @@ uint32_t blobBytesFor(const StagedEntry& entry, const uint8_t canonicalAuthorLen
 
 uint64_t stageOffset(const uint16_t index) { return static_cast<uint64_t>(index) * STAGE_STRIDE; }
 
+// xteink-pokemon: on readers with PSRAM, a packed copy of the stage, loaded once after the walk (one sequential read)
+// and read by every organize pass instead of the card. Those passes read each book about ten times in title order,
+// i.e. at random places in a 10 MB file: with 10,000 books on the X4 Pro and Plus that took 150-170 s. Without the
+// room (or PSRAM) the passes read the file as before.
+struct StageMirror {
+  HeapByteBuffer data;
+  BookArray<uint32_t> offsets;
+  uint16_t count = 0;
+  bool ready = false;
+} stageMirror;
+bool stageMirrorForced = false;  // host tests: use the copy without PSRAM
+
+void releaseStageMirror() {
+  stageMirror.ready = false;
+  stageMirror.count = 0;
+  stageMirror.data.reset();
+  stageMirror.offsets.reset();
+}
+
+void loadStageMirror(const uint16_t n, const uint32_t bytes, uint32_t& serviceUnits) {
+  releaseStageMirror();
+  if (n == 0 || (!psramHeapAvailable() && !stageMirrorForced)) return;
+  const uint32_t startMs = millis();
+  stageMirror.data = makeAlignedByteBufferNoThrow(bytes, stageMirrorForced ? MemoryPool::None : MemoryPool::Psram);
+  auto scratch = makeUniqueNoThrow<StagedEntry>();
+  HalFile file;
+  if (!stageMirror.data || !stageMirror.offsets.allocate(n) || !scratch ||
+      !Storage.openFileForRead("LIBIDX", STAGE_PATH, file)) {
+    LOG_INF("LIBIDX", "stage copy: no room for %u bytes, reading the card", static_cast<unsigned>(bytes));
+    releaseStageMirror();
+    return;
+  }
+  uint32_t at = 0;
+  bool ok = true;
+  for (uint16_t i = 0; i < n; i++) {
+    serviceBuilder(serviceUnits);
+    if (buildCancelled() || file.read(reinterpret_cast<uint8_t*>(scratch.get()), STAGE_STRIDE) !=
+                                static_cast<int>(STAGE_STRIDE)) {
+      ok = false;
+      break;
+    }
+    const size_t packed = packedStagedBytes(*scratch);
+    if (at + packed > bytes) {
+      ok = false;
+      break;
+    }
+    stageMirror.offsets[i] = at;
+    packStaged(*scratch, stageMirror.data.get() + at);
+    at += static_cast<uint32_t>(packed);
+  }
+  file.close();
+  if (!ok) {
+    LOG_INF("LIBIDX", "stage copy: read failed, reading the card");
+    releaseStageMirror();
+    return;
+  }
+  stageMirror.count = n;
+  stageMirror.ready = true;
+  LOG_INF("LIBIDX", "stage copy: %u books, %u bytes in %ums", static_cast<unsigned>(n), static_cast<unsigned>(at),
+          static_cast<unsigned>(millis() - startMs));
+}
+
 // Random access to staged books. Every read seeks first, so the sort key
 // loaders and the passes that drive them share the single handle real
 // hardware allows per file.
@@ -1015,6 +1120,21 @@ class StageReader {
   bool read(const uint64_t offset, void* data, const size_t len) {
     if (buildCancelled()) failed = true;
     if (failed) return false;
+    if (stageMirror.ready) {
+      const uint64_t index = offset / STAGE_STRIDE;
+      const size_t within = static_cast<size_t>(offset % STAGE_STRIDE);
+      if (index < stageMirror.count && within + len <= STAGE_STRIDE) {
+        if (!unpacked) unpacked = makeUniqueNoThrow<StagedEntry>();
+        if (unpacked) {
+          if (unpackedIndex != index) {
+            unpackStaged(stageMirror.data.get() + stageMirror.offsets[index], *unpacked);
+            unpackedIndex = static_cast<int32_t>(index);
+          }
+          memcpy(data, reinterpret_cast<const uint8_t*>(unpacked.get()) + within, len);
+          return true;
+        }
+      }
+    }
     if (!file.seekSet(offset) || file.read(data, len) != static_cast<int>(len)) {
       LOG_LIBIDX_ERR("record stage read failed at %u", static_cast<unsigned>(offset));
       failed = true;
@@ -1050,6 +1170,8 @@ class StageReader {
  private:
   HalFile file;
   bool failed = false;
+  std::unique_ptr<StagedEntry> unpacked;  // the last book read from the PSRAM copy
+  int32_t unpackedIndex = -1;
 };
 
 // Context for the key loaders. The strings are reserved once and reused for
@@ -1881,6 +2003,15 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
   stagedEntry.reset();
   dedupKeys.reset();
 
+  // The stage is final now (reconciliation patched its firstSeen fields): the organize passes read a copy of it.
+  {
+    uint32_t mirrorUnits = 0;
+    loadStageMirror(st.books, st.stagePackedBytes, mirrorUnits);
+  }
+  struct StageMirrorRelease {
+    ~StageMirrorRelease() { releaseStageMirror(); }
+  } stageMirrorRelease;
+
   [[maybe_unused]] const uint32_t titleStartMs = millis();
   if (!writeTitleOrder(st.books)) {
     LOG_LIBIDX_ERR("title sort failed; keeping the previous index");
@@ -2106,5 +2237,7 @@ bool buildLibraryIndex(const char* rootPath, BuildStats& stats, const bool readM
 }
 
 const char* lastBuildError() { return lastBuildErrorText; }
+
+void forceStageMirrorForTests(const bool on) { stageMirrorForced = on; }
 
 }  // namespace library
