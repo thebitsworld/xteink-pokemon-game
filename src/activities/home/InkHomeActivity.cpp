@@ -602,19 +602,11 @@ void InkHomeActivity::render(RenderLock&&) {
   const int bigH = renderer.getLineHeight(t.title.id);
   int readingH = hasWeek_ ? captionH + t.gap / 2 + std::max(bigH + captionH, ink::mm(t, 13.0f)) + 2 * pad : 0;
   const bool lastRow = pokemonShown_ || vanQuyenShown_ || weatherShown();
-  // The Vạn Quyển card's notice may take up to three lines in its half of the row.
-  char vqNotice[96];
-  vanQuyenNotice(vqNotice, sizeof(vqNotice));
-  int vqLines = 0;
-  if (vqNotice[0] != '\0') {
-    const int vqW = pokemonShown_ ? (w - t.gap) / 2 : weatherShown() ? (w - t.gap) * 3 / 5 : w;
-    vqLines =
-        static_cast<int>(renderer.wrappedText(t.secondary.id, vqNotice, vqW - 2 * pad, 3, EpdFontFamily::BOLD).size());
-  }
-  const int noticeLines = std::max(pokemonShown_ && trainersWaiting_ > 0 ? 1 : 0, vqLines);
+  // The game cards keep one height: waiting events show as a "!" badge, not as lines (they pushed the row off the
+  // X3's screen).
   const int petSize = ink::mm(t, 7.0f);
   const int rowBodyH = std::max(petSize, renderer.getLineHeight(t.cardTitle.id) + secondaryH);
-  const int lastH = lastRow ? captionH + t.gap / 2 + rowBodyH + noticeLines * secondaryH + 2 * pad : 0;
+  const int lastH = lastRow ? captionH + t.gap / 2 + rowBodyH + 2 * pad : 0;
   const int cards = 1 + (hasWeek_ ? 1 : 0) + (lastRow ? 1 : 0);
   const int minGap = t.gap / 2 + ring;
   const int maxGap = t.gap + ring;
@@ -952,16 +944,7 @@ void InkHomeActivity::drawCompanion(const int x, const int y, const int w, const
     if (barW > t.gap) ink::progressBar(renderer, t, tx + lw + t.gap / 2, cy - barH / 2, barW, barH, permille);
     ink::text(renderer, t.secondary, tx + tw - xw, ty, xp);
   }
-  if (trainersWaiting_ > 0) {
-    char label[64];
-    if (trainersWaiting_ == 1) {
-      snprintf(label, sizeof(label), "%s", tr(STR_INK_TRAINER_WAITING));
-    } else {
-      snprintf(label, sizeof(label), tr(STR_INK_TRAINERS_WAITING), trainersWaiting_);
-    }
-    const ink::Font bold{t.secondary.id, EpdFontFamily::BOLD};
-    ink::textFit(renderer, bold, x, bodyTop + bodyH, label, w);
-  }
+  if (trainersWaiting_ > 0) drawEventBadge(x + w, y);
   (void)h;
 }
 
@@ -1066,83 +1049,32 @@ void InkHomeActivity::drawVanQuyen(const int x, const int y, const int w, const 
     ink::text(renderer, t.secondary, tx + tw - pw, ty, percent);
     }
   }
-  char notice[160];
-  vanQuyenNoticeFit(notice, sizeof(notice), w, 3);
-  if (notice[0] != '\0') {
-    const ink::Font bold{t.secondary.id, EpdFontFamily::BOLD};
-    int ny = bodyTop + bodyH;
-    for (const auto& line : renderer.wrappedText(bold.id, notice, w, 3, bold.style)) {
-      ink::text(renderer, bold, x, ny, line.c_str());
-      ny += secondaryH;
-    }
-  }
+  if (vanQuyenHasNews()) drawEventBadge(x + w, y);
   (void)h;
 #else
   (void)x, (void)y, (void)w, (void)h;
 #endif
 }
 
-int InkHomeActivity::vanQuyenNoticeParts(char (&parts)[VQ_NOTICE_PARTS][48]) const {
-  int n = 0;
+bool InkHomeActivity::vanQuyenHasNews() const {
 #if defined(CROSSINK_ENABLE_VANQUYEN)
-  if (!vanQuyenShown_) return 0;
+  if (!vanQuyenShown_) return false;
   const auto& a = vanQuyen_.attention;
-  const auto add = [&](const char* text) {
-    if (n < VQ_NOTICE_PARTS) snprintf(parts[n++], sizeof(parts[0]), "%s", text);
-  };
-  const auto addCount = [&](const char* format, const unsigned count) {
-    if (n < VQ_NOTICE_PARTS) snprintf(parts[n++], sizeof(parts[0]), format, count);
-  };
-  if (a.coDuyen) add(tr(STR_VQ_CARD_CO_DUYEN));
-  if (a.sectNews) add(tr(STR_VQ_CARD_SECT));
-  if (a.candidate && !a.sectNews) add(tr(STR_VQ_CARD_CANDIDATE));
-  if (a.discipleGifts) add(tr(STR_VQ_CARD_DISCIPLE_GIFTS));
-  if (a.field) add(tr(STR_VQ_CARD_FIELD));
-  if (a.hatched > 0) addCount(tr(STR_VQ_CARD_HATCHED), a.hatched);
-  if (a.newEggs > 0) addCount(tr(STR_VQ_CARD_NEW_EGGS), a.newEggs);
-  if (a.newPhapBao > 0) addCount(tr(STR_VQ_CARD_NEW_PHAP_BAO), a.newPhapBao);
-  if (a.encounters > 0) addCount(tr(STR_VQ_CARD_ENCOUNTERS), a.encounters);
-  // Last: the least news, the first left out when the card is short.
-  if (a.tower) add(tr(STR_VQ_CARD_TOWER));
-  if (a.eggWaits) add(tr(STR_VQ_CARD_EGG_WAITS));
+  return a.coDuyen || a.sectNews || a.candidate || a.discipleGifts || a.field || a.hatched > 0 || a.newEggs > 0 ||
+         a.newPhapBao > 0 || a.encounters > 0 || a.tower || a.eggWaits;
 #else
-  (void)parts;
+  return false;
 #endif
-  return n;
 }
 
-void InkHomeActivity::vanQuyenNotice(char* out, const size_t size) const {
-  out[0] = '\0';
-  char parts[VQ_NOTICE_PARTS][48];
-  const int count = vanQuyenNoticeParts(parts);
-  size_t n = 0;
-  for (int i = 0; i < count && n + 1 < size; ++i) {
-    const int written = snprintf(out + n, size - n, "%s%s", n ? " · " : "", parts[i]);
-    if (written > 0) n = std::min(size - 1, n + static_cast<size_t>(written));
-  }
-}
-
-void InkHomeActivity::vanQuyenNoticeFit(char* out, const size_t size, const int width, const int lines) const {
-  out[0] = '\0';
-  char parts[VQ_NOTICE_PARTS][48];
-  const int count = vanQuyenNoticeParts(parts);
+void InkHomeActivity::drawEventBadge(const int right, const int y) const {
   const auto& t = inkTheme(renderer);
-  const ink::Font bold{t.secondary.id, EpdFontFamily::BOLD};
-  // As many parts as fit whole, then "+2 việc" for those left out.
-  for (int keep = count; keep >= 1; --keep) {
-    size_t n = 0;
-    out[0] = '\0';
-    for (int i = 0; i < keep && n + 1 < size; ++i) {
-      const int written = snprintf(out + n, size - n, "%s%s", n ? " · " : "", parts[i]);
-      if (written > 0) n = std::min(size - 1, n + static_cast<size_t>(written));
-    }
-    if (keep < count && n + 1 < size) {
-      char more[24];
-      snprintf(more, sizeof(more), tr(STR_VQ_CARD_MORE), static_cast<unsigned>(count - keep));
-      snprintf(out + n, size - n, " · %s", more);
-    }
-    if (static_cast<int>(renderer.wrappedText(bold.id, out, width, lines + 1, bold.style).size()) <= lines) return;
-  }
+  const int d = renderer.getLineHeight(t.caption.id);
+  const int x = right - d;
+  renderer.fillRoundedRect(x, y, d, d, d / 2, Color::Black);
+  const ink::Font bold{t.caption.id, EpdFontFamily::BOLD};
+  const int mw = ink::textWidth(renderer, bold, "!");
+  renderer.drawText(bold.id, x + (d - mw) / 2, y, "!", false, EpdFontFamily::BOLD);
 }
 
 // Minutes read on each of the last seven days as bars, today (on the right) solid, with the day names under them.
