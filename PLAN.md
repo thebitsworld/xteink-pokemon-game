@@ -315,6 +315,13 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      quét và 30 s sau đó để so. Giả thuyết cần log xác nhận: lần quét đầu theo tên file ghi chỉ mục metadata=0; lượt
      đọc metadata 11k EPUB (OPF 0,2-5 s/cuốn trên X3) chưa xong thì mỗi lần bật máy chỉ mục không được giữ ("boot_metadata_pass")
      và quét lại toàn bộ. Bản thử X4 Pro (có CROSSINK_SERIAL_INPUT): C:/Users/VuTQ/firmware-test/firmware-x4-pro-8d7d5240f.
+     **Đo trên X4 Pro của chủ (2026-12-15, thẻ 285 sách, bản 3cb9a1a5f):** mục lục chỉ có 8 cuốn trong khi thẻ có 285
+     (sách chép từ máy tính không làm chỉ mục cũ; máy không tự biết). Đọc metadata 298 EPUB lần đầu: 74 s (~0,25 s/cuốn;
+     11k cuốn ~45 phút). Quét lại khi metadata đã có: 3,5-23 s cho 285 cuốn (12-80 ms/cuốn; 11k cuốn ~2-15 phút). Chỗ
+     giật thật: Thư viện **làm bìa trên vòng lặp chính** (2,5 s/cuốn khi không quét, 4,5-5,8 s khi đang quét: quét
+     và làm bìa tranh nhau thẻ), vòng lặp bị chặn tới 5,6-6,2 s, lệnh chạm qua serial không được nhận kịp. Sau khi
+     quét xong vòng lặp tối đa 57-92 ms. Hướng sửa (chờ chủ chọn): (a) quét dừng hẳn khi bìa đang làm; (b) làm bìa
+     trên một task riêng ở S3; (c) phát hiện sách chép từ máy tính (thời gian sửa thư mục) để khỏi phải Quét lại tay.
 154. **(máy)** [?] **Metalio Plus thấy tay cầm Bluetooth nhưng không kết nối được** (2026-12-14, chủ báo, ghi lại để
      làm sau): Cài đặt > Hệ thống > Bluetooth quét ra tay cầm, ghép không xong. Tay cầm ShanWan Q36, chế độ HID, đã
      ghép được với các máy Xteink (X4 Pro chạy NimBLE-Arduino): lỗi nằm ở phía Plus. Chưa biết màn hình báo gì. Plus dùng lớp NimBLEIdf của mình trên host NimBLE của IDF (chỉ UUID 16-bit, một
