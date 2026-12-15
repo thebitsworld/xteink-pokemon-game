@@ -5,9 +5,10 @@
 //
 // Owner's rule (2026-12-15): the book list comes first; covers are made behind it, only for the page on show, by a
 // task of the lowest priority. A screen hands over the covers it is missing with want(), which replaces the earlier
-// wish (a page turned: the new page's covers, in order). The task waits while the Library scan runs, for 2 s after a
-// key or touch, and outside the tab screens (a book opening, USB Drive, sleep); a cover it was making is dropped and
-// tried again later. Screens repaint when made() moves.
+// wish (a page turned: the new page's covers, in order). The task waits for 2 s after a key or touch and outside the
+// tab screens (a book opening, USB Drive, sleep); a cover it was making is dropped and tried again later. Screens
+// repaint when made() moves. A running Library scan waits for it instead (wantsCard()): the page on show is a few
+// covers, the scan's title pass over thousands of new books an hour (owner, 2026-12-15).
 //
 // The X3 / X4 (one core, little RAM) make covers on the main loop as before (cover_cache::make), after the scan.
 
@@ -33,6 +34,9 @@ void want(const char* place, std::vector<Job> jobs, GfxRenderer& renderer);
 
 // Counts the covers made so far: a screen that saw it move repaints.
 uint32_t made();
+
+// The task is making a cover, or has one to make now: the Library scan leaves the card to it meanwhile.
+bool wantsCard();
 
 // Main loop, every pass (beside library_scan::tick): `allowed` = a tab screen is on show, `blocked` = USB Drive.
 void tick(bool allowed, bool blocked, bool userInput);

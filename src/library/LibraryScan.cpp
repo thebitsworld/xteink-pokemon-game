@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "CrossPointSettings.h"
+#include "util/CoverWorker.h"
 
 namespace library_scan {
 namespace {
@@ -74,6 +75,7 @@ constexpr uint32_t PROGRESS_LOG_MS = 10000;  // a progress line this often while
 constexpr uint32_t AFTER_LOG_MS = 30000;     // the loop's timings this long after a scan ends, to compare
 std::atomic<uint32_t> waitInputMs{0};        // time the scan waited for the owner's keys / touches (QUIET_MS)
 std::atomic<uint32_t> waitScreenMs{0};       // time it waited outside the allowed screens
+std::atomic<uint32_t> waitCoversMs{0};       // S3: time it waited for the cover task (the page on show)
 std::atomic<bool> startLogged{false};
 bool scanNamesFirst = false;
 bool scanMetadata = false;
@@ -124,12 +126,15 @@ bool cancelRequested(void*) {
     // The worker has its own core, but the card is shared: while the reader is in use, the screen's reads go first.
     const uint32_t input = lastInputMs.load();
     const bool quiet = input == 0 || millis() - input >= QUIET_MS;
+    // The covers of the page on show go first (cover_worker).
+    const bool covers = cover_worker::wantsCard();
 #else
     const bool quiet = true;
+    const bool covers = false;
 #endif
-    if (!pauseFlag.load() && quiet) return false;
+    if (!pauseFlag.load() && quiet && !covers) return false;
     delay(100);
-    (pauseFlag.load() ? waitScreenMs : waitInputMs).fetch_add(100);
+    (pauseFlag.load() ? waitScreenMs : !quiet ? waitInputMs : waitCoversMs).fetch_add(100);
   }
 }
 
@@ -189,6 +194,7 @@ void runBuild() {
   scanMetadata = useMetadata && !namesFirst;
   waitInputMs = 0;
   waitScreenMs = 0;
+  waitCoversMs = 0;
   startLogged = true;  // tick() writes the start line
   const bool ok = library::buildLibraryIndex("/", stats, useMetadata && !namesFirst, &callbacks);
   if (ok && namesFirst) library::invalidateLibraryIndex("names_first_done");  // the titles and authors next
@@ -373,10 +379,10 @@ void tick(const bool allowed, const bool blocked, const bool userInput) {
     lastProgressLogMs = now;
     char loop[96];
     takeLoopStats(loop, sizeof(loop));
-    scanLog("progress t=%lus books=%u phase=%s wait_input=%lums wait_screen=%lums %s",
+    scanLog("progress t=%lus books=%u phase=%s wait_input=%lums wait_screen=%lums wait_covers=%lums %s",
         static_cast<unsigned long>((now - scanStartMs) / 1000), static_cast<unsigned>(books.load()),
         organizing.load() ? "organizing" : "walk", static_cast<unsigned long>(waitInputMs.load()),
-        static_cast<unsigned long>(waitScreenMs.load()), loop);
+        static_cast<unsigned long>(waitScreenMs.load()), static_cast<unsigned long>(waitCoversMs.load()), loop);
   }
   const bool pausedNow = pauseFlag.load() && working.load();
   if (pausedNow != wasPaused) {
@@ -396,7 +402,7 @@ void tick(const bool allowed, const bool blocked, const bool userInput) {
     takeLoopStats(loop, sizeof(loop));
     scanLog("end %s failure=%u t=%lus books=%u folders=%u walk=%lums unchanged=%u added=%u renamed=%u removed=%u "
         "parsed=%u deferred=%u meta_cached=%u meta_reused=%u unreadable=%u dups=%u degraded=%d%d%d wait_input=%lums "
-        "wait_screen=%lums %s",
+        "wait_screen=%lums wait_covers=%lums %s",
         buildOk.load() ? "ok" : buildCancelled.load() ? "stopped" : "failed", static_cast<unsigned>(st.failure),
         static_cast<unsigned long>((now - scanStartMs) / 1000), static_cast<unsigned>(st.books),
         static_cast<unsigned>(st.folders), static_cast<unsigned long>(st.walkMs), static_cast<unsigned>(st.unchanged),
@@ -406,7 +412,7 @@ void tick(const bool allowed, const bool blocked, const bool userInput) {
         static_cast<unsigned>(st.metadataReused), static_cast<unsigned>(st.unreadableSkipped),
         static_cast<unsigned>(st.duplicatesDropped), st.ranksDegraded ? 1 : 0, st.dedupAllocFailed ? 1 : 0,
         st.arrivalDegraded ? 1 : 0, static_cast<unsigned long>(waitInputMs.load()),
-        static_cast<unsigned long>(waitScreenMs.load()), loop);
+        static_cast<unsigned long>(waitScreenMs.load()), static_cast<unsigned long>(waitCoversMs.load()), loop);
     if (library::libraryIndexNeedsRefresh()) {
       scanLog("index still stale after the scan: %s", library::libraryIndexDirtyReason());
     }

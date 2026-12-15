@@ -49,11 +49,11 @@ uint32_t currentWish() {
   return wish;
 }
 
-// Everything that puts covers behind something else. The book list (the Library scan) comes first.
+// Everything that puts covers behind something else. A running Library scan does not: it waits while the screen's
+// few covers are made (wantsCard()), since its second pass (titles of books copied by the thousand) takes an hour.
 bool mustWait() {
   if (!allowedFlag.load() || blockedFlag.load() || sleepingFlag.load()) return true;
   if (millis() < cover_cache::BOOT_SETTLE_MS) return true;
-  if (library_scan::running()) return true;
   const uint32_t input = lastInputMs.load();
   return input != 0 && millis() - input < QUIET_MS;
 }
@@ -141,6 +141,17 @@ void want(const char* screen, std::vector<Job> jobs, GfxRenderer& r) {
   (void)screen;
   (void)jobs;
   (void)r;
+#endif
+}
+
+bool wantsCard() {
+#if COVER_WORKER_ENABLED
+  if (busy.load()) return true;
+  if (mustWait()) return false;
+  std::lock_guard<std::mutex> lock(queueMutex);
+  return !queue.empty();
+#else
+  return false;
 #endif
 }
 
