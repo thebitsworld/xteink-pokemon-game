@@ -15,6 +15,9 @@
 
 ### Fixed
 
+- **A Library scan that failed began again every minute**, for hours on a card with a bad block (each scan of
+  10,000 books took over 20 minutes on the X3). It now stops after two failures until Rescan books, a change on the
+  card or a restart, and the scan log says what failed.
 - **Today ran off the X3's screen** when Vạn Quyển had several events waiting: the card listed them on up to three
   lines. The Pokémon and Vạn Quyển cards now show a "!" badge when something waits.
 - **X4 Pro and Metalio Plus slow while the Library updates.** With a big card (11,000 books) the background Library

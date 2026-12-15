@@ -351,6 +351,11 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      mở tệp theo vị trí trong thư mục, tách tác giả từ " - Tác giả" khi Tắt, "Xoá ảnh bìa" trong Tệp & Bộ nhớ đệm.
      Đo với Tắt (34fb2b2f8): X4 Pro 10292 cuốn 390 s, Plus 10016 cuốn 289 s. f3066d389: cài đặt Thư viện của màn tìm
      kiếm (Hiển thị tệp, Sách đã đọc xong) áp dụng cả tab Thư viện; nhãn "EPUB, MOBI, AZW3" / "XTC, XTCH, CBZ".
+     X3 (log trên thẻ, đọc qua X4 Pro 2026-12-15, bản e06acfcf1): mỗi lượt quét 10242 mục chạy 22-25 phút rồi hỏng
+     (failure=1) gần cuốn ~9870-9880, 60 s sau quét lại, nhiều vòng; chỉ mục giữ 234 cuốn, X3 không làm bìa nào. Cùng
+     lúc máy tính báo lỗi đọc khối trên thẻ đó (Explorer treo; X3 vẫn đọc được). b7ffa8ce9: dừng sau 2 lượt hỏng liền
+     (tới Quét lại sách / thay đổi trên thẻ / khởi động lại), log ghi "error: <lỗi cuối của builder>". Chưa biết lỗi cụ
+     thể; thẻ nghi hỏng.
 154. **(máy)** [?] **Metalio Plus thấy tay cầm Bluetooth nhưng không kết nối được** (2026-12-14, chủ báo, ghi lại để
      làm sau): Cài đặt > Hệ thống > Bluetooth quét ra tay cầm, ghép không xong. Tay cầm ShanWan Q36, chế độ HID, đã
      ghép được với các máy Xteink (X4 Pro chạy NimBLE-Arduino): lỗi nằm ở phía Plus. Chưa biết màn hình báo gì. Plus dùng lớp NimBLEIdf của mình trên host NimBLE của IDF (chỉ UUID 16-bit, một
