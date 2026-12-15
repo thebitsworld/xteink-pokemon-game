@@ -15,6 +15,12 @@
 
 ### Fixed
 
+- **A Library scan stopped part way began again from the first book.** On the X3, X4 and X4 Classic opening a book
+  stops the scan (the book needs the memory), and every reader stops it for sleep or USB Drive. The next scan now goes
+  on where the last one stood, or straight to the sorting when every folder was already read. A change on the card
+  (books copied or deleted, USB Drive, Rescan books) starts it over.
+- **The Library's sorting after a scan is faster on the X4 Pro and Metalio Plus**: it works from a copy of the
+  scanned list in memory instead of reading the card about ten times per book.
 - **A Library scan that failed began again every minute**, for hours on a card with a bad block (each scan of
   10,000 books took over 20 minutes on the X3). It now stops after two failures until Rescan books, a change on the
   card or a restart, and the scan log says what failed.

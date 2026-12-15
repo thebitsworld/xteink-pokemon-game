@@ -355,7 +355,18 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      (failure=1) gần cuốn ~9870-9880, 60 s sau quét lại, nhiều vòng; chỉ mục giữ 234 cuốn, X3 không làm bìa nào. Cùng
      lúc máy tính báo lỗi đọc khối trên thẻ đó (Explorer treo; X3 vẫn đọc được). b7ffa8ce9: dừng sau 2 lượt hỏng liền
      (tới Quét lại sách / thay đổi trên thẻ / khởi động lại), log ghi "error: <lỗi cuối của builder>". Chưa biết lỗi cụ
-     thể; thẻ nghi hỏng.
+     thể; thẻ nghi hỏng. Chủ chấp nhận thẻ cũ hỏng, làm thẻ mới (chép từ thẻ Plus, đã dọn chỉ mục + bìa, b7ffa8ce9 trên
+     thẻ). **Chủ bỏ (2026-12-15):** chia /books thành thư mục con, tách tác giả từ tên tệp, "Xoá ảnh bìa".
+     364e1c414: X4 Pro / Plus giữ CPU ở xung tối đa khi task bìa làm việc (`cover_worker::holdsFullClock`, chờ 300 ms
+     sau khi đổi xung). 097e6fb9c: bước sắp xếp đọc một bản sao gọn của stage trong PSRAM (X4 Pro / Plus; 144 byte +
+     chữ mỗi cuốn thay vì đọc thẻ ngẫu nhiên ~10 lần/cuốn); host test so từng byte với bản dựng từ thẻ. Chưa đo trên
+     máy (lượt đọc thông tin trên X4 Pro 8dd7d5a60 đang chạy: ~5000 cuốn đầu trong 100 s, sau đó ~0,3 cuốn/s).
+     **Chủ yêu cầu (2026-12-15): X3 quét tiếp từ chỗ dừng như Pro.** 9ff79dce3: lượt quét bị huỷ (X3/X4 khi mở
+     sách; mọi máy khi ngủ / USB Drive) giữ stage + `/.crosspoint/library.resume` (vị trí trong từng cấp thư mục, khoá
+     trùng, sách cũ đã khớp, bộ đếm); lượt sau đi tiếp từ đó, hoặc chỉ sắp xếp lại nếu đã duyệt xong. Thay đổi trên
+     thẻ (chép/xoá/USB/Quét lại sách...) bỏ điểm dừng. Bước sắp xếp không chia nhỏ được: dừng giữa nó thì sắp lại
+     từ đầu (không duyệt lại). Host test: dừng ở mọi nhịp rồi quét tiếp ra đúng từng byte như quét một mạch. Chưa
+     thử trên máy; log "end ... resumed=<1 duyệt|2 sắp xếp>@<số sách>".
 154. **(máy)** [?] **Metalio Plus thấy tay cầm Bluetooth nhưng không kết nối được** (2026-12-14, chủ báo, ghi lại để
      làm sau): Cài đặt > Hệ thống > Bluetooth quét ra tay cầm, ghép không xong. Tay cầm ShanWan Q36, chế độ HID, đã
      ghép được với các máy Xteink (X4 Pro chạy NimBLE-Arduino): lỗi nằm ở phía Plus. Chưa biết màn hình báo gì. Plus dùng lớp NimBLEIdf của mình trên host NimBLE của IDF (chỉ UUID 16-bit, một
