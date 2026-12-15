@@ -295,16 +295,20 @@ void InkPokemonActivity::loop() {
     return;
   }
   using Button = MappedInputManager::Button;
-  // inkKeys(): a tab change, or a step through the blocks (a move, a side key or a page).
-  const InkKeys keys = inkKeys(mappedInput, longHandled, sidePager);
-  if (keys.tab) {
-    leave(keys.tab < 0 ? 1 : 3);
+  // Left/Right change tab (the strip at the top), Up/Down move the focus.
+  if (const int step = inkTabStep(mappedInput, longHandled)) {
+    if (step != INK_TAB_SWALLOWED) leave(step < 0 ? 1 : 3);
     return;
   }
-  if (keys.swallowed) return;
   const int n = static_cast<int>(targets.size());
-  if (const int step = keys.move ? keys.move : (keys.side ? keys.side : keys.page); n > 0 && step) {
-    focus = (focus + (step < 0 ? n - 1 : 1)) % n;
+  if (n > 0 && (mappedInput.wasReleased(Button::Up) || mappedInput.wasReleased(Button::PageBack))) {
+    focus = (focus + n - 1) % n;
+    scrollTo(targets[focus]);
+    requestUpdate();
+    return;
+  }
+  if (n > 0 && (mappedInput.wasReleased(Button::Down) || mappedInput.wasReleased(Button::PageForward))) {
+    focus = (focus + 1) % n;
     scrollTo(targets[focus]);
     requestUpdate();
     return;
@@ -332,7 +336,7 @@ void InkPokemonActivity::render(RenderLock&&) {
     ink::screenTitle(renderer, t, t.statusH, tr(STR_POKEMON));
   } else {
     ink::tabStrip(renderer, t, t.statusH, tabs());
-    const char* hints[4] = {tr(STR_BACK), tr(STR_OPEN), inkFrontHintPrev(), inkFrontHintNext()};
+    const char* hints[4] = {tr(STR_BACK), tr(STR_OPEN), "<", ">"};
     ink::keyHints(renderer, t, hints);
   }
   const int x = t.margin;

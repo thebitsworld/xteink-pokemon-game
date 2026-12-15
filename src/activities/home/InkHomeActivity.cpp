@@ -362,18 +362,24 @@ void InkHomeActivity::loop() {
   }
 
   using Button = MappedInputManager::Button;
-  // inkKeys(): a tab change, or a step (a move, a side key or a page all step one card or book here).
-  const InkKeys keys = inkKeys(mappedInput, longPressHandled_, sidePager_);
-  if (keys.tab) {
-    openTab(keys.tab < 0 ? TAB_SETTINGS : TAB_LIBRARY);
+  // Left/Right change tab (the strip at the top), Up/Down move the focus.
+  if (const int step = inkTabStep(mappedInput, longPressHandled_)) {
+    if (step != INK_TAB_SWALLOWED) openTab(step < 0 ? TAB_SETTINGS : TAB_LIBRARY);
     return;
   }
-  if (keys.swallowed) return;
-  if (const int step = keys.move ? keys.move : (keys.side ? keys.side : keys.page)) {
+  if (mappedInput.wasPressed(Button::Up) || mappedInput.wasPressed(Button::PageBack)) {
     if (carousel_) {
-      carouselStep(step);
+      carouselStep(-1);
     } else {
-      moveFocus(step);
+      moveFocus(-1);
+    }
+    return;
+  }
+  if (mappedInput.wasPressed(Button::Down) || mappedInput.wasPressed(Button::PageForward)) {
+    if (carousel_) {
+      carouselStep(1);
+    } else {
+      moveFocus(1);
     }
     return;
   }
@@ -551,7 +557,7 @@ void InkHomeActivity::render(RenderLock&&) {
     }
   } else {
     top = ink::tabStrip(renderer, t, top, tabs(TAB_TODAY)) + t.gap;
-    const char* hints[4] = {tr(STR_BACK), tr(STR_OPEN), inkFrontHintPrev(), inkFrontHintNext()};
+    const char* hints[4] = {tr(STR_BACK), tr(STR_OPEN), "<", ">"};
     bottom = ink::keyHints(renderer, t, hints);
   }
 

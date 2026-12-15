@@ -452,16 +452,6 @@ int keyHints(const GfxRenderer& r, const Theme& t, const char* const labels[4], 
     const char* label = labels[i];
     if (!label) continue;
     const Font f{t.caption.id, i == boldIndex ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
-    // "^" or "v" alone: a filled triangle pointing up or down.
-    if ((label[0] == '^' || label[0] == 'v') && label[1] == '\0') {
-      const int tri = r.getTextVerticalBounds(f.id, "H").bottom - r.getTextVerticalBounds(f.id, "H").top;
-      const int cx = x + cellW / 2, hw = std::max(2, tri * 6 / 10), hh = std::max(2, tri * 4 / 10);
-      const bool up = label[0] == '^';
-      int xs[3] = {cx - hw, cx + hw, cx};
-      int ys[3] = {up ? cy + hh : cy - hh, up ? cy + hh : cy - hh, up ? cy - hh : cy + hh};
-      r.fillPolygon(xs, ys, 3, true);
-      continue;
-    }
     // "<" or ">" at either end of a label become filled triangles.
     std::string s(label);
     bool leftTri = !s.empty() && s[0] == '<';

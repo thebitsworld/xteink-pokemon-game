@@ -61,23 +61,3 @@ struct InkSidePager {
 constexpr unsigned long INK_PAGE_HOLD_MS = 600;
 constexpr unsigned long INK_PAGE_REPEAT_MS = 800;
 int inkSidePageStep(const MappedInputManager& input, InkSidePager& pager);
-
-// The keys of a tab screen (Today, Library, Pokemon, Apps, Settings' groups), read once per loop.
-// Readers without touch (deviceUsesHorizontalSideButtonsForMenus, owner 2026-12-14): the front pair moves one item
-// (`move`) and turns a page while held (`page`, INK_PAGE_HOLD_MS then every INK_PAGE_REPEAT_MS); a side key pressed
-// gives `side` (the screen pages a list or steps like `move`) and held changes tab (`tab`), one more tab every
-// INK_PAGE_REPEAT_MS while it stays down - that hold is remembered across the screens it opens.
-// Touch readers keep the earlier keys: Left/Right change tab (`tab`, through inkTabStep and `tabHeld`), Up/Down move
-// (`move`) and page while held (`page`). `swallowed`: the release that ended a hold, nothing to do.
-struct InkKeys {
-  int tab = 0;
-  int move = 0;
-  int page = 0;
-  int side = 0;
-  bool swallowed = false;
-  bool any() const { return tab || move || page || side || swallowed; }
-};
-InkKeys inkKeys(const MappedInputManager& input, bool& tabHeld, InkSidePager& pager);
-// The two key hints of the front pair: "<"/">" on touch readers (tabs), "^"/"v" (move) otherwise.
-const char* inkFrontHintPrev();
-const char* inkFrontHintNext();

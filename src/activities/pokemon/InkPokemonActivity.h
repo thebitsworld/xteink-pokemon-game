@@ -6,7 +6,6 @@
 #include <vector>
 
 #include "activities/Activity.h"
-#include "components/InkTheme.h"
 #include "activities/pokemon/PokemonActivity.h"
 #include "pokemon/PokemonService.h"
 
@@ -54,7 +53,6 @@ class InkPokemonActivity final : public Activity {
   int focus = 0;
   int scroll = 0;  // px of content above the visible area
   bool longHandled = false;
-  InkSidePager sidePager;  // inkKeys(): a held key's page steps
 
   void load();
   void buildBlocks();
