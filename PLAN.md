@@ -291,7 +291,8 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      làm bìa thiếu. Kèm (40b61eb6a): phím lúc đọc OPF bị tính "failed" (đọc ZIP coi dừng là đọc xong) - giờ là
      "cancelled"; chép bìa nén ra thẻ cũng dừng được (4,3 s một cuốn). Bản X3 40b61eb6a đã chép vào thẻ.
 
-151. **BỎ (2026-12-15, chủ: đổi lại cách dùng phím cũ; 8dc5f17bc hoàn tác f8a68f614)** [nhỏ] **Thử phím mới trên X3** (2026-12-14, chủ chọn): máy không cảm ứng (X3, X4, X4 Classic) bấm phím
+151. **BỎ (2026-12-15, chủ: đổi lại cách dùng phím cũ; 8dc5f17bc hoàn tác f8a68f614; bce2a3233 giữ kiểu mới sau
+     Cài đặt > Điều khiển > Kiểu phím, mặc định Cũ)** [nhỏ] **Thử phím mới trên X3** (2026-12-14, chủ chọn): máy không cảm ứng (X3, X4, X4 Classic) bấm phím
      trước = lên/xuống (giữ = lật trang), phím cạnh = lật trang danh sách / bước ngang, **giữ phím cạnh = đổi tab**
      (cứ 0,8 s thêm một tab); menu và Cài đặt theo lại CrossInk gốc (phím trước lên/xuống, phím cạnh đổi nhóm/giá trị).
      Thử trên simulator X3; bản X3 f8a68f614 ở C:/Users/VuTQ/firmware-test (thẻ đã rút, chưa chép). Xem trên máy: menu
@@ -347,7 +348,9 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      cuốn/phút (~2,4 s/cuốn, phần lớn là dò thư mục 10k mục ~2 MB mỗi lần mở) -> ~4 giờ máy thức cho 6k cuốn còn lại.
      51626d1ed: Thư viện > Thêm "Dùng thông tin trong sách" Bật/Tắt (công tắc libraryUseMetadata của CrossInk, bị ẩn từ
      giao diện Inkdex); Tắt = chỉ tên tệp, không mở sách. Chưa làm (chờ chủ): script chia /books thành thư mục con,
-     mở tệp theo vị trí trong thư mục, tách tác giả từ " - Tác giả" khi Tắt.
+     mở tệp theo vị trí trong thư mục, tách tác giả từ " - Tác giả" khi Tắt, "Xoá ảnh bìa" trong Tệp & Bộ nhớ đệm.
+     Đo với Tắt (34fb2b2f8): X4 Pro 10292 cuốn 390 s, Plus 10016 cuốn 289 s. f3066d389: cài đặt Thư viện của màn tìm
+     kiếm (Hiển thị tệp, Sách đã đọc xong) áp dụng cả tab Thư viện; nhãn "EPUB, MOBI, AZW3" / "XTC, XTCH, CBZ".
 154. **(máy)** [?] **Metalio Plus thấy tay cầm Bluetooth nhưng không kết nối được** (2026-12-14, chủ báo, ghi lại để
      làm sau): Cài đặt > Hệ thống > Bluetooth quét ra tay cầm, ghép không xong. Tay cầm ShanWan Q36, chế độ HID, đã
      ghép được với các máy Xteink (X4 Pro chạy NimBLE-Arduino): lỗi nằm ở phía Plus. Chưa biết màn hình báo gì. Plus dùng lớp NimBLEIdf của mình trên host NimBLE của IDF (chỉ UUID 16-bit, một

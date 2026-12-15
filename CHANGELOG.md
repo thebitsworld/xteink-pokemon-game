@@ -3,10 +3,13 @@
 ### Changed
 
 - **Button readers (X3, X4, X4 Classic) take their keys as before 2.10.0 again**: Left/Right change tab, Up/Down
-  move, a held side key pages the Library and Apps, and menus use the same keys on every reader.
+  move, a held side key pages the Library and Apps, and menus use the same keys on every reader. 2.10.0's keys
+  (front keys move, a held side key changes tab) stay available: Settings > Controls > Key style > New.
+- **Library settings apply to the Library tab too**: the search screen's "Show files" and "Finished books" now
+  narrow the tab's lists as well. On the X4 Pro and Plus the file rows name MOBI, AZW3 and CBZ.
 - **Library > More > Use book metadata** (the switch CrossInk has, hidden since the Inkdex UI): turn it off to list
   books by file name only, without opening each book for its title and author. A card of 10,000 books is listed in
-  minutes that way.
+  minutes that way. Changing it stops a scan already running.
 - **Carousel side books are tilted**, as on CrossInk's Carousel: two books on each side of the middle cover, turned
   away and tucked under it.
 
