@@ -124,7 +124,7 @@ void OpdsBookBrowserActivity::onEnter() {
 
 void OpdsBookBrowserActivity::onExit() {
   catalogClient.reset();
-  library::invalidateLibraryIndex();
+  library::invalidateLibraryIndex("opds_download");
   Activity::onExit();
   clearEntries();
   entries.reset();

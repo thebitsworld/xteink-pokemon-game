@@ -1,6 +1,8 @@
 #include "LibraryScan.h"
 
+#include <AppVersion.h>
 #include <Arduino.h>
+#include <HalStorage.h>
 #include <LibraryBuilder.h>
 #include <LibraryFileTypes.h>
 #include <LibraryFormat.h>
@@ -13,7 +15,10 @@
 #include <freertos/idf_additions.h>
 #endif
 
+#include <algorithm>
 #include <atomic>
+#include <cstdarg>
+#include <cstdio>
 #include <cstring>
 #include <mutex>
 #include <vector>
@@ -56,6 +61,42 @@ std::atomic<bool> scanning{false};
 std::atomic<bool> organizing{false};
 std::atomic<uint16_t> books{0};
 
+// Diagnostics (PLAN 153): the worker fills these, tick() writes them to the scan log on the main loop.
+constexpr char LOG_PATH[] = "/.crosspoint/library-scan-log.txt";
+constexpr char LOG_OLD_PATH[] = "/.crosspoint/library-scan-log.old.txt";
+constexpr size_t MAX_LOG_BYTES = 32u * 1024u;
+constexpr uint32_t PROGRESS_LOG_MS = 10000;  // a progress line this often while a scan runs
+constexpr uint32_t AFTER_LOG_MS = 30000;     // the loop's timings this long after a scan ends, to compare
+std::atomic<uint32_t> waitInputMs{0};        // time the scan waited for the owner's keys / touches (QUIET_MS)
+std::atomic<uint32_t> waitScreenMs{0};       // time it waited outside the allowed screens
+std::atomic<bool> startLogged{false};
+bool scanNamesFirst = false;
+bool scanMetadata = false;
+library::BuildStats lastStats;  // written by the worker before buildDone
+uint32_t scanStartMs = 0;
+uint32_t lastProgressLogMs = 0;
+uint32_t afterLogAt = 0;
+uint32_t lastTickMs = 0;
+// The main loop's pass times since the last line: the longest gap and how many passes took over 200 ms / 1 s.
+uint32_t loopMaxGap = 0, loopSlow = 0, loopVerySlow = 0, loopPasses = 0;
+bool wasPaused = false;
+const char* startReason = "-";  // why the index was stale when tick() started the build
+
+uint32_t freePsram() {
+#if !defined(SIMULATOR) && !defined(CONFIG_IDF_TARGET_ESP32C3)
+  return static_cast<uint32_t>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+#else
+  return 0;
+#endif
+}
+
+void takeLoopStats(char* out, const size_t len) {
+  snprintf(out, len, "loop_max=%lu slow200=%lu slow1000=%lu passes=%lu", static_cast<unsigned long>(loopMaxGap),
+           static_cast<unsigned long>(loopSlow), static_cast<unsigned long>(loopVerySlow),
+           static_cast<unsigned long>(loopPasses));
+  loopMaxGap = loopSlow = loopVerySlow = loopPasses = 0;
+}
+
 // The last build's outcome, read by tick() once `buildDone`.
 std::atomic<bool> buildDone{false};
 std::atomic<bool> buildOk{false};
@@ -83,6 +124,7 @@ bool cancelRequested(void*) {
 #endif
     if (!pauseFlag.load() && quiet) return false;
     delay(100);
+    (pauseFlag.load() ? waitScreenMs : waitInputMs).fetch_add(100);
   }
 }
 
@@ -137,13 +179,19 @@ void runBuild() {
   callbacks.progress = &onProgress;
   callbacks.install = &installWhenFree;
   if (namesFirst) LOG_INF("LIBSCAN", "first scan: file names first");
+  scanNamesFirst = namesFirst;
+  scanMetadata = useMetadata && !namesFirst;
+  waitInputMs = 0;
+  waitScreenMs = 0;
+  startLogged = true;  // tick() writes the start line
   const bool ok = library::buildLibraryIndex("/", stats, useMetadata && !namesFirst, &callbacks);
-  if (ok && namesFirst) library::invalidateLibraryIndex();  // the titles and authors next
+  if (ok && namesFirst) library::invalidateLibraryIndex("names_first_done");  // the titles and authors next
   scanning = false;
   organizing = false;
   buildOk = ok;
   buildDegraded = ok && (stats.ranksDegraded || stats.dedupAllocFailed || stats.arrivalDegraded);
   buildCancelled = !ok && (stats.failure == library::BuildFailure::Cancelled || stopFlag.load() || sleeping.load());
+  lastStats = stats;
   LOG_INF("LIBSCAN", "scan %s: %u books", ok ? "done" : buildCancelled.load() ? "stopped" : "failed",
           static_cast<unsigned>(stats.books));
   buildDone = true;
@@ -158,10 +206,10 @@ void runEdit() {
   if (hashes.empty() || library::libraryIndexNeedsRefresh()) return;
   uint16_t removed = 0;
   if (!library::stageLibraryIndexWithout(hashes.data(), hashes.size(), removed, &mustLetGo)) {
-    library::invalidateLibraryIndex();  // a full scan puts it right
+    library::invalidateLibraryIndex("edit_failed");  // a full scan puts it right
     return;
   }
-  if (removed > 0 && !installWhenFree(nullptr)) library::invalidateLibraryIndex();
+  if (removed > 0 && !installWhenFree(nullptr)) library::invalidateLibraryIndex("edit_not_installed");
 }
 
 void runJob(const Job job) {
@@ -230,9 +278,43 @@ void waitStopped() {
 
 }  // namespace
 
+void scanLog(const char* format, ...) {
+  char body[300];
+  va_list args;
+  va_start(args, format);
+  vsnprintf(body, sizeof(body), format, args);
+  va_end(args);
+  LOG_INF("LIBSCAN", "%s", body);
+  char line[360];
+  const int len = snprintf(line, sizeof(line), "%lu,%s,%s\n", static_cast<unsigned long>(millis()),
+                           AppVersion::version(), body);
+  if (len <= 0) return;
+  const size_t n = std::min(static_cast<size_t>(len), sizeof(line) - 1);
+  Storage.ensureDirectoryExists("/.crosspoint");
+  HalFile file = Storage.open(LOG_PATH, O_WRONLY | O_CREAT | O_APPEND);
+  if (!file) return;
+  if (file.size() >= MAX_LOG_BYTES) {
+    file.close();
+    Storage.remove(LOG_OLD_PATH);
+    Storage.rename(LOG_PATH, LOG_OLD_PATH);
+    file = Storage.open(LOG_PATH, O_WRONLY | O_CREAT | O_APPEND);
+    if (!file) return;
+  }
+  file.write(line, n);
+  file.close();
+}
+
 void tick(const bool allowed, const bool blocked, const bool userInput) {
   if (userInput) sleeping = false;
   const uint32_t now = millis();
+  if (lastTickMs != 0) {
+    const uint32_t gap = now - lastTickMs;
+    loopMaxGap = std::max(loopMaxGap, gap);
+    if (gap > 200) ++loopSlow;
+    if (gap > 1000) ++loopVerySlow;
+    ++loopPasses;
+  }
+  lastTickMs = now;
 #if !LIBRARY_SCAN_SMALL_DEVICE
   if (userInput) lastInputMs = now | 1;
 #endif
@@ -252,14 +334,67 @@ void tick(const bool allowed, const bool blocked, const bool userInput) {
   if (install.load() == Install::Waiting && holders.load() == 0) {
     Install expected = Install::Waiting;
     if (install.compare_exchange_strong(expected, Install::Installing)) {
+      const uint32_t t0 = millis();
       const bool ok = library::installStagedLibraryIndex();
+      scanLog("install %s in %lums", ok ? "ok" : "FAILED", static_cast<unsigned long>(millis() - t0));
       installOk = ok;
       if (ok) installed.fetch_add(1);
       install = Install::Done;
     }
   }
 
+  if (startLogged.exchange(false)) {
+    scanStartMs = now;
+    lastProgressLogMs = now;
+    afterLogAt = 0;
+    char loop[96];
+    takeLoopStats(loop, sizeof(loop));
+    scanLog("start reason=%s names_first=%d metadata=%d rescan_at_startup=%d free=%u block=%u psram=%u before:%s",
+        startReason, scanNamesFirst ? 1 : 0,
+        scanMetadata ? 1 : 0, SETTINGS.libraryRescanAtStartup ? 1 : 0, static_cast<unsigned>(ESP.getFreeHeap()),
+        static_cast<unsigned>(ESP.getMaxAllocHeap()), static_cast<unsigned>(freePsram()), loop);
+  }
+  if (scanning.load() && now - lastProgressLogMs >= PROGRESS_LOG_MS) {
+    lastProgressLogMs = now;
+    char loop[96];
+    takeLoopStats(loop, sizeof(loop));
+    scanLog("progress t=%lus books=%u phase=%s wait_input=%lums wait_screen=%lums %s",
+        static_cast<unsigned long>((now - scanStartMs) / 1000), static_cast<unsigned>(books.load()),
+        organizing.load() ? "organizing" : "walk", static_cast<unsigned long>(waitInputMs.load()),
+        static_cast<unsigned long>(waitScreenMs.load()), loop);
+  }
+  const bool pausedNow = pauseFlag.load() && working.load();
+  if (pausedNow != wasPaused) {
+    wasPaused = pausedNow;
+    scanLog("%s", pausedNow ? "paused: screen" : "resumed: screen");
+  }
+  if (afterLogAt != 0 && static_cast<int32_t>(now - afterLogAt) >= 0) {
+    afterLogAt = 0;
+    char loop[96];
+    takeLoopStats(loop, sizeof(loop));
+    scanLog("after scan, %lus: %s", static_cast<unsigned long>(AFTER_LOG_MS / 1000), loop);
+  }
+
   if (buildDone.exchange(false)) {
+    const library::BuildStats& st = lastStats;
+    char loop[96];
+    takeLoopStats(loop, sizeof(loop));
+    scanLog("end %s failure=%u t=%lus books=%u folders=%u walk=%lums unchanged=%u added=%u renamed=%u removed=%u "
+        "parsed=%u meta_cached=%u meta_reused=%u unreadable=%u dups=%u degraded=%d%d%d wait_input=%lums "
+        "wait_screen=%lums %s",
+        buildOk.load() ? "ok" : buildCancelled.load() ? "stopped" : "failed", static_cast<unsigned>(st.failure),
+        static_cast<unsigned long>((now - scanStartMs) / 1000), static_cast<unsigned>(st.books),
+        static_cast<unsigned>(st.folders), static_cast<unsigned long>(st.walkMs), static_cast<unsigned>(st.unchanged),
+        static_cast<unsigned>(st.added), static_cast<unsigned>(st.renamed), static_cast<unsigned>(st.removed),
+        static_cast<unsigned>(st.parsed), static_cast<unsigned>(st.metadataCached),
+        static_cast<unsigned>(st.metadataReused), static_cast<unsigned>(st.unreadableSkipped),
+        static_cast<unsigned>(st.duplicatesDropped), st.ranksDegraded ? 1 : 0, st.dedupAllocFailed ? 1 : 0,
+        st.arrivalDegraded ? 1 : 0, static_cast<unsigned long>(waitInputMs.load()),
+        static_cast<unsigned long>(waitScreenMs.load()), loop);
+    if (library::libraryIndexNeedsRefresh()) {
+      scanLog("index still stale after the scan: %s", library::libraryIndexDirtyReason());
+    }
+    afterLogAt = (now + AFTER_LOG_MS) | 1;
     retryArmed = true;
     retryAt = now + (buildCancelled.load() ? RETRY_CANCELLED_MS
                      : !buildOk.load()     ? RETRY_FAILED_MS
@@ -281,7 +416,11 @@ void tick(const bool allowed, const bool blocked, const bool userInput) {
   }
   const Job job = library::libraryIndexNeedsRefresh() ? Job::Build : haveRemovals ? Job::Edit : Job::None;
   if (job == Job::None) return;
-  if (job == Job::Build) LOG_INF("LIBSCAN", "background scan starts");
+  if (job == Job::Build) {
+    LOG_INF("LIBSCAN", "background scan starts");
+    startReason = library::libraryIndexDirtyReason();
+  }
+  if (job == Job::Edit) scanLog("edit: removing deleted books from the index");
   if (!startJob(job)) {
     retryArmed = true;
     retryAt = now + RETRY_FAILED_MS;
@@ -340,7 +479,7 @@ void bookRemoved(const std::string& path) {
   std::lock_guard<std::mutex> lock(removalsMutex);
   if (removals.size() >= MAX_REMOVALS) {
     removals.clear();
-    library::invalidateLibraryIndex();
+    library::invalidateLibraryIndex("too_many_removals");
     return;
   }
   removals.push_back(library::clixPathHash(path.data(), path.size()));

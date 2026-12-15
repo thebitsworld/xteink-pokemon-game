@@ -45,6 +45,10 @@ bool installPending();
 // Moves at every installed index.
 uint32_t generation();
 
+// One line in /.crosspoint/library-scan-log.txt (and on serial): why scans start, how far they get, how long the main
+// loop waited meanwhile (PLAN 153). Main loop only: the file write shares the card with the scan.
+void scanLog(const char* format, ...) __attribute__((format(printf, 1, 2)));
+
 // A book deleted (or moved away) on the reader: its row leaves the index without a scan, when the index is current.
 void bookRemoved(const std::string& path);
 

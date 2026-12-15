@@ -657,7 +657,7 @@ void CrossPointWebServer::handleFetch() {
   if (ok2xx && complete) {
     clearBookCache(dest);
     if (library::fileTypeFor(dest)) {
-      library::invalidateLibraryIndex();
+      library::invalidateLibraryIndex("plugin_upload");
       const pluginevents::Var vars[] = {{"path", dest.c_str()}, {"title", ""}, {"plugin", plugin}};
       pluginevents::emit(pluginevents::Event::BookDownloaded, vars, 3);
     }
@@ -763,7 +763,7 @@ void CrossPointWebServer::handlePluginFsUpload() {
       } else {
         clearBookCache(st.path);
         if (library::fileTypeFor(st.path)) {
-          library::invalidateLibraryIndex();
+          library::invalidateLibraryIndex("plugin_upload2");
           const std::string plugin = server->arg("plugin").c_str();
           const pluginevents::Var vars[] = {{"path", st.path.c_str()}, {"title", ""}, {"plugin", plugin.c_str()}};
           pluginevents::emit(pluginevents::Event::BookDownloaded, vars, 3);

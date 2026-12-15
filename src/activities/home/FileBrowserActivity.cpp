@@ -581,7 +581,7 @@ void FileBrowserActivity::promptDeleteDirectory(const std::string& fullPath, con
     std::vector<std::string> metadataPaths;
     collectMetadataPathsRecursively(dirPath, metadataPaths);
 
-    library::invalidateLibraryIndex();
+    library::invalidateLibraryIndex("folder_delete");
     if (!Storage.removeDir(dirPath.c_str())) {
       LOG_ERR("FileBrowser", "Failed to delete directory: %s", dirPath.c_str());
       return;
@@ -1111,7 +1111,7 @@ void FileBrowserActivity::renameFile(const std::string& oldPath, const std::stri
     LOG_ERR("FileBrowser", "Rename kept new path after incomplete state rollback: %s", newPath.c_str());
   }
 
-  library::invalidateLibraryIndex();
+  library::invalidateLibraryIndex("file_rename");
   ImageFolderIndex::invalidateForPath(oldPath.c_str());
   ImageFolderIndex::invalidateForPath(newPath.c_str());
   sdFontSystem.markRegistryDirtyForPath(oldPath.c_str());

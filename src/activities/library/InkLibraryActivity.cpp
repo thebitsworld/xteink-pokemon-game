@@ -454,7 +454,7 @@ void InkLibraryActivity::openMore() {
         openFolders();
         return;
       case More::Rescan:
-        library::invalidateLibraryIndex();  // the background scan picks it up
+        library::invalidateLibraryIndex("rescan_menu");  // the background scan picks it up
         requestUpdate();
         return;
       case More::StartupScan:

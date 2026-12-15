@@ -139,7 +139,7 @@ void NearbyBookTransferActivity::onEnter() {
 }
 
 void NearbyBookTransferActivity::onExit() {
-  library::invalidateLibraryIndex();
+  library::invalidateLibraryIndex("nearby_transfer");
   sourceFile_.close();
   receiveFile_.close();
   stopRadio();

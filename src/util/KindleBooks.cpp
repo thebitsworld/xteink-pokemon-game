@@ -107,7 +107,7 @@ Status prepare(const std::string& bookPath, std::string& epubPath, uint32_t* ela
   for (const std::string& source : sources) {
     if (!moveAway(source)) LOG_ERR("MOBI", "could not move %s", source.c_str());
   }
-  library::invalidateLibraryIndex();
+  library::invalidateLibraryIndex("kindle_convert");
   epubPath = target;
   return Status::Ok;
 }

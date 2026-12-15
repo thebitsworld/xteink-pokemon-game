@@ -53,7 +53,7 @@ void CalibreConnectActivity::onEnter() {
 }
 
 void CalibreConnectActivity::onExit() {
-  library::invalidateLibraryIndex();
+  library::invalidateLibraryIndex("calibre");
   Activity::onExit();
 
   MDNS.end();

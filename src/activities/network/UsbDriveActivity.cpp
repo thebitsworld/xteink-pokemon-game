@@ -151,7 +151,7 @@ void UsbDriveActivity::onEnter() {
 }
 
 void UsbDriveActivity::onExit() {
-  library::invalidateLibraryIndex();
+  library::invalidateLibraryIndex("usb_drive");
 #ifndef SIMULATOR
   if (!restartRequested) Storage.endUsbDrive();
 #endif

@@ -141,8 +141,11 @@ const char* libraryScanRoot();
 // clears only changes known when it started; failures and allocation-starved
 // builds remain retryable. Results a rescan would repeat, such as skipped
 // unreadable files or a capped duplicate tracker, do not re-dirty the index.
-void invalidateLibraryIndex();
+// `reason` (a string literal, kept as a pointer) names who asked, for the scan log; the last one wins.
+void invalidateLibraryIndex(const char* reason = "other");
 bool libraryIndexNeedsRefresh();
+// Who last marked the index stale ("boot" until a scan or a restore clears it; "" when current).
+const char* libraryIndexDirtyReason();
 // Changes when known book paths change or Library reconciles the card.
 uint32_t libraryPathRevision();
 void resetLibraryPathRevision();

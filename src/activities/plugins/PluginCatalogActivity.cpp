@@ -1265,7 +1265,7 @@ HttpDownloader::DownloadError PluginCatalogActivity::downloadBook(const Item& it
   }
   if (result != HttpDownloader::OK) return result;
   clearBookCache(dest);
-  if (library::fileTypeFor(dest)) library::invalidateLibraryIndex();
+  if (library::fileTypeFor(dest)) library::invalidateLibraryIndex("plugin_catalog");
 
   // Optional per-book sidecar (e.g. a service book id keyed by the file's
   // path hash) so a later sync stage can associate the file with the service.

@@ -374,7 +374,7 @@ bool deliverLine(const DrainManifest& mf, const std::string& lineText, std::stri
           MAX_EVENT_DOWNLOAD, expired, timeout());
       if (st >= 200 && st < 300) {
         if (!FilePublication::publish(tmp.c_str(), dest.c_str())) return -1;
-        if (library::fileTypeFor(dest)) library::invalidateLibraryIndex();
+        if (library::fileTypeFor(dest)) library::invalidateLibraryIndex("plugin_event");
       } else {
         Storage.remove(tmp.c_str());
       }

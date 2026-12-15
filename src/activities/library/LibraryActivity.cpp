@@ -194,7 +194,7 @@ void LibraryActivity::refreshIndexIfNeeded(const bool showScanning) {
   indexGeneration = library_scan::generation();
   if (index.isOpen() && !library::libraryIndexNeedsRefresh() &&
       index.header().metadataEnabled != static_cast<uint8_t>(SETTINGS.libraryUseMetadata != 0)) {
-    library::invalidateLibraryIndex();
+    library::invalidateLibraryIndex("library_meta_mismatch");
   }
   scanFailed = !index.isOpen();
   scanFailureText = StrId::STR_LIBRARY_SCANNING;
@@ -225,13 +225,13 @@ void LibraryActivity::closeIndexHeld() {
 
 bool LibraryActivity::rebuildIndex(const bool showScanning) {
   if (sort == Sort::RecentlyRead) {
-    library::invalidateLibraryIndex();
+    library::invalidateLibraryIndex("library_recent_sort");
     if (RECENT_BOOKS.pruneMissing()) RECENT_BOOKS.saveToFile();
     refreshIndexIfNeeded();
     return true;
   }
   // xteink-pokemon: the background scan does it (library_scan); the old index stays on show until then.
-  library::invalidateLibraryIndex();
+  library::invalidateLibraryIndex("library_rebuild");
   refreshIndexIfNeeded(showScanning);
   return true;
 }

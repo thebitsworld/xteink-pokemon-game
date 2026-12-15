@@ -1903,13 +1903,29 @@ void setup() {
   // Settings > Rescan books at startup is off (the default): a restart keeps the Library's index when it is current
   // (this firmware's format, built with the metadata setting in use). Changes the reader makes or receives invalidate
   // it anyway; books copied with the card in a computer need Library > More > Rescan books.
-  if (!SETTINGS.libraryRescanAtStartup && library::libraryIndexNeedsRefresh()) {
+  // Every boot leaves one line in the scan log saying why the index was kept or not (PLAN 153).
+  if (SETTINGS.libraryRescanAtStartup) {
+    library::invalidateLibraryIndex("rescan_at_startup");
+    library_scan::scanLog("boot: rescan at startup is on");
+  } else if (library::libraryIndexNeedsRefresh()) {
     library::LibraryIndexFile index;
-    if (index.open(library::libraryIndexPath()) &&
-        index.header().metadataEnabled == static_cast<uint8_t>(SETTINGS.libraryUseMetadata != 0)) {
+    const uint8_t wantMetadata = static_cast<uint8_t>(SETTINGS.libraryUseMetadata != 0);
+    if (!index.open(library::libraryIndexPath())) {
+      library::invalidateLibraryIndex("boot_no_index");
+      library_scan::scanLog("boot: index not usable (%s)", Storage.exists(library::libraryIndexPath())
+                                                                   ? library::clixValidityName(index.validity())
+                                                                   : "no file");
+    } else if (index.header().metadataEnabled != wantMetadata) {
+      library::invalidateLibraryIndex("boot_metadata_pass");
+      library_scan::scanLog("boot: index has %u books built with metadata=%u, setting wants %u: scanning again",
+                            static_cast<unsigned>(index.bookCount()),
+                            static_cast<unsigned>(index.header().metadataEnabled), static_cast<unsigned>(wantMetadata));
+    } else {
       library::restoreLibraryIndexAfterSleep();
-      LOG_INF("LIBSCAN", "startup: keeping the Library index (%u books)", static_cast<unsigned>(index.bookCount()));
+      library_scan::scanLog("boot: keeping the index (%u books)", static_cast<unsigned>(index.bookCount()));
     }
+  } else {
+    library_scan::scanLog("boot: index already current");
   }
 #ifdef SIMULATOR
   prepareSimulatorSmokeState();

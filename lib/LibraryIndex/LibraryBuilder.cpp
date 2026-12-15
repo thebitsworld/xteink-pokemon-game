@@ -1889,6 +1889,7 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
 
 namespace {
 std::atomic<bool> indexDirty{true};
+std::atomic<const char*> dirtyReason{"boot"};
 std::atomic<bool> buildRunning{false};
 #if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
 RTC_NOINIT_ATTR
@@ -1898,18 +1899,26 @@ uint32_t pathRevision;
 void advancePathRevision() { std::atomic_ref(pathRevision).fetch_add(1, std::memory_order_relaxed); }
 }  // namespace
 
-void invalidateLibraryIndex() {
+void invalidateLibraryIndex(const char* reason) {
   advancePathRevision();
+  dirtyReason.store(reason ? reason : "other", std::memory_order_relaxed);
   indexDirty.store(true, std::memory_order_relaxed);
 }
 
 bool libraryIndexNeedsRefresh() { return indexDirty.load(std::memory_order_relaxed); }
 
+const char* libraryIndexDirtyReason() {
+  return indexDirty.load(std::memory_order_relaxed) ? dirtyReason.load(std::memory_order_relaxed) : "";
+}
+
 uint32_t libraryPathRevision() { return std::atomic_ref(pathRevision).load(std::memory_order_relaxed); }
 
 void resetLibraryPathRevision() { std::atomic_ref(pathRevision).store(0, std::memory_order_relaxed); }
 
-void restoreLibraryIndexAfterSleep() { indexDirty.store(false, std::memory_order_relaxed); }
+void restoreLibraryIndexAfterSleep() {
+  indexDirty.store(false, std::memory_order_relaxed);
+  dirtyReason.store("", std::memory_order_relaxed);
+}
 
 uint16_t libraryBookLimit() { return CLIX_MAX_RECORDS; }
 
@@ -2072,7 +2081,8 @@ bool buildLibraryIndex(const char* rootPath, BuildStats& stats, const bool readM
   // Retry only what another scan could change. Unreadable files and a capped
   // duplicate tracker come from the card's contents, so re-dirtying for them
   // would rescan on every Library visit until the files themselves change.
-  if (!ok || stats.ranksDegraded || stats.dedupAllocFailed || stats.arrivalDegraded) invalidateLibraryIndex();
+  if (!ok || stats.ranksDegraded || stats.dedupAllocFailed || stats.arrivalDegraded)
+    invalidateLibraryIndex(ok ? "build_degraded" : "build_failed");
   return ok;
 }
 

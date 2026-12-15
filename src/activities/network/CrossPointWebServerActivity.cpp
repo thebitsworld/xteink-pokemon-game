@@ -111,7 +111,7 @@ void CrossPointWebServerActivity::onEnter() {
 
 void CrossPointWebServerActivity::onExit() {
   pluginevents::refreshSubscriptions();
-  library::invalidateLibraryIndex();
+  library::invalidateLibraryIndex("web_transfer");
   Activity::onExit();
 
   state = WebServerActivityState::SHUTTING_DOWN;

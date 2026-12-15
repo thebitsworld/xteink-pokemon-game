@@ -331,7 +331,7 @@ bool removeRecursive(const char* path, size_t depth = 0) {
 
   if (!file.isDirectory()) {
     file.close();
-    library::invalidateLibraryIndex();
+    library::invalidateLibraryIndex("serial_write");
     const bool removed = Storage.remove(path);
     if (removed) clearCachesForPath(path);
     return removed;
@@ -645,7 +645,7 @@ void handleWrite() {
     return;
   }
 
-  library::invalidateLibraryIndex();
+  library::invalidateLibraryIndex("serial_delete");
   sdFontSystem.markRegistryDirtyForPath(path);
   if (!FilePublication::publish(TEMP_UPLOAD_PATH, path)) {
     Storage.remove(TEMP_UPLOAD_PATH);
@@ -730,7 +730,7 @@ void handleRename() {
       writeLine("ERR:rename_failed\n");
       return;
     }
-    library::invalidateLibraryIndex();
+    library::invalidateLibraryIndex("serial_rename");
     ImageFolderIndex::invalidateForPath(src);
     sdFontSystem.markRegistryDirtyForPath(src);
     ImageFolderIndex::invalidateForPath(dst);
@@ -740,7 +740,7 @@ void handleRename() {
   }
 
   if (bookkey::moveFile(src, dst)) {
-    library::invalidateLibraryIndex();
+    library::invalidateLibraryIndex("serial_move");
     clearCachesForPath(src);
     if (!clearBookCachePreservingUserState(dst, true)) {
       LOG_ERR("USB", "File moved but cache refresh failed: %s", dst);
