@@ -43,8 +43,10 @@ bool knownWithoutCover(const std::string& storedCoverPath);
 // by the caller (the reader), which saves parsing its package again. Failed at once for a book knownWithoutCover.
 // Screens other than the reader ("reader") get Later during the first BOOT_SETTLE_MS and while the C3's background
 // Library scan runs: the first carousel cover after a boot failed there with 114 KB free (the scan took the RAM).
+// `cancel` (with its context): a background task's own stop test (cover_worker), used instead of the screen's;
+// such a make leaves the renderer's font caches alone. One make runs at a time: a second caller waits.
 Result make(const std::string& bookPath, const std::string& coverTemplate, GfxRenderer& renderer, const char* place,
-            const Epub* loaded = nullptr);
+            const Epub* loaded = nullptr, bool (*cancel)(void* context) = nullptr, void* cancelContext = nullptr);
 
 // The screen's "a key or touch is waiting" test. make() polls it while it reads the package and decodes (JPEG and
 // PNG) and returns Cancelled when it says yes, so a screen making covers answers keys at once instead of after a

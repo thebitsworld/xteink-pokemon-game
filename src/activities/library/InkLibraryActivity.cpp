@@ -37,6 +37,7 @@
 #include "sync/BookSyncFile.h"
 #include "sync/SyncPending.h"
 #include "util/CoverCache.h"
+#include "util/CoverWorker.h"
 
 namespace {
 
@@ -272,6 +273,24 @@ bool InkLibraryActivity::inputPending(void* context) {
 // wait for a later visit rather than squeezing the reader. A touch or key stops the decode midway; the book is then
 // tried again on the next pass.
 void InkLibraryActivity::generateNextThumb() {
+  // X4 Pro, Plus: the page's missing covers go to the background task in their order on the page (PLAN 153); this
+  // screen only repaints as they come (loop()).
+  if (cover_worker::enabled()) {
+    std::vector<cover_worker::Job> jobs;
+    for (const Item& item : page) {
+      if (item.book.coverBmpPath.empty()) continue;
+      const std::string thumb = cover_cache::storedPath(item.book.coverBmpPath, renderer);
+      if (thumb.empty() || Storage.exists(thumb.c_str()) || cover_cache::knownWithoutCover(thumb) ||
+          Storage.exists(UITheme::getCoverThumbPath(item.book.coverBmpPath, coverW, coverH, false).c_str())) {
+        continue;
+      }
+      jobs.push_back({item.book.path, item.book.coverBmpPath});
+    }
+    coversSeen = cover_worker::made();
+    cover_worker::want("library", std::move(jobs), renderer);
+    thumbsPending = false;
+    return;
+  }
   if (!cover_cache::roomForDecode()) {
     if (!roomLogged) cover_cache::logRam("library", "no_room");
     roomLogged = true;
@@ -802,6 +821,11 @@ void InkLibraryActivity::idleWork() {
     return;
   }
   if (thumbsPending && coverW > 0) generateNextThumb();
+  if (cover_worker::enabled() && cover_worker::made() != coversSeen && millis() - lastThumbPaint >= REPAINT_MS) {
+    coversSeen = cover_worker::made();
+    lastThumbPaint = millis();
+    requestUpdate();
+  }
 }
 
 InkLibraryActivity::Layout InkLibraryActivity::layout() const {

@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <mutex>
 
 #include "CrossPointSettings.h"
 #include "components/UITheme.h"
@@ -241,7 +242,11 @@ void setCancelCheck(bool (*check)(void* context), void* context) {
 }
 
 Result make(const std::string& bookPath, const std::string& coverTemplate, GfxRenderer& renderer, const char* place,
-            const Epub* loaded) {
+            const Epub* loaded, bool (*cancel)(void* context), void* cancelContext) {
+  // The decoders' cancel hooks and timings are shared: one make at a time (the background task and the reader).
+  static std::mutex makeMutex;
+  std::lock_guard<std::mutex> makeLock(makeMutex);
+  const bool background = cancel != nullptr;
   // Checked first: no card access while waiting.
   if (std::strcmp(place, "reader") != 0) {
     bool busy = millis() < BOOT_SETTLE_MS;
@@ -263,17 +268,22 @@ Result make(const std::string& bookPath, const std::string& coverTemplate, GfxRe
   const unsigned long start = millis();
   bool made = false;
   // The screen's input test for this make only (the reader passes none).
-  const bool cancellable = s_cancelCheck && std::strcmp(place, "reader") != 0;
-  JpegToBmpConverter::setCancelCheck(cancellable ? s_cancelCheck : nullptr, s_cancelContext);
-  PngToBmpConverter::setCancelCheck(cancellable ? s_cancelCheck : nullptr, s_cancelContext);
-  Epub::setThumbCancelCheck(cancellable ? s_cancelCheck : nullptr, s_cancelContext);
+  bool (*check)(void*) = background ? cancel
+                         : (s_cancelCheck && std::strcmp(place, "reader") != 0) ? s_cancelCheck
+                                                                                : nullptr;
+  void* checkContext = background ? cancelContext : s_cancelContext;
+  JpegToBmpConverter::setCancelCheck(check, checkContext);
+  PngToBmpConverter::setCancelCheck(check, checkContext);
+  Epub::setThumbCancelCheck(check, checkContext);
+  // A background make leaves the screen's font caches alone (they belong to the main loop).
+  const GfxRenderer* fontOwner = background ? nullptr : &renderer;
   Epub::lastThumbCancelled = false;
   if (FsHelpers::hasEpubExtension(bookPath)) {
     if (loaded) {
-      made = loaded->generateThumbBmp(s.w, s.h, &renderer, SETTINGS.getReaderFontId());
+      made = loaded->generateThumbBmp(s.w, s.h, fontOwner, SETTINGS.getReaderFontId());
     } else {
       auto epub = makeUniqueNoThrow<Epub>(bookPath, "/.crosspoint");
-      made = epub && epub->generateThumbBmpFromSource(s.w, s.h, &renderer, SETTINGS.getReaderFontId());
+      made = epub && epub->generateThumbBmpFromSource(s.w, s.h, fontOwner, SETTINGS.getReaderFontId());
     }
   } else if (FsHelpers::hasXtcExtension(bookPath)) {
     auto xtc = makeUniqueNoThrow<Xtc>(bookPath, "/.crosspoint");

@@ -1,4 +1,5 @@
 #include "library/LibraryScan.h"
+#include "util/CoverWorker.h"
 #include "ActivityManager.h"
 
 #if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
@@ -740,6 +741,7 @@ void ActivityManager::processPendingActivities() {
       // Current activity has requested a new activity to be launched
       // On the X3 / X4 a background Library scan gives its RAM back before a book (or anything heavy) opens.
       library_scan::beforeScreen(pendingActivity->name.c_str());
+      cover_worker::beforeScreen(pendingActivity->name.c_str());  // a cover in progress lets go of the card
       RenderLock lock;
 
       if (pendingAction == PendingAction::Replace) {

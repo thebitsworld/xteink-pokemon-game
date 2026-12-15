@@ -149,6 +149,7 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #include "activities/home/BookActions.h"
 #include "comic/ComicConversion.h"
 #include "library/LibraryScan.h"
+#include "util/CoverWorker.h"
 #include "activities/reader/KOReaderSyncActivity.h"
 #include "activities/reader/ReaderUtils.h"
 #include "activities/reader/ReadingStatsUtils.h"
@@ -1373,6 +1374,7 @@ void enterDeepSleep(bool fromTimeout) {
 #endif
   comic_convert::suspendForSleep();  // the page in progress stops and lets go of the card
   library_scan::suspendForSleep();   // a background Library scan stops (it starts over after the wake)
+  cover_worker::suspendForSleep();   // so does a cover in progress
   HalPowerManager::Lock powerLock;  // Ensure we are at normal CPU frequency for sleep preparation
   APP_STATE.lastSleepFromReader = activityManager.isReaderActivity();
 #if CROSSINK_DESK && CROSSINK_REMINDERS
@@ -2478,6 +2480,7 @@ void loop() {
   if (activityManager.requiresExclusiveStorageLoop()) {
     comic_convert::tick(false, true);  // a CBZ conversion lets go of the card and waits (PLAN 147)
     library_scan::tick(false, true, false);  // so does a background Library scan
+    cover_worker::tick(false, true, false);  // and the cover task
     // USB Drive owns the USB PHY and raw SD card. Keep the normal serial
     // transfer handler suspended with the other filesystem users.
     activityManager.loop();
@@ -2840,6 +2843,7 @@ void loop() {
 
   comic_convert::tick(userInputReceived, false);
   library_scan::tick(libraryScanScreen(), false, userInputReceived);
+  cover_worker::tick(libraryScanScreen(), false, userInputReceived);
 #ifdef SIMULATOR
   const bool chargingForConversion = comic_convert::keepsAwake(gpio.isUsbConnected());
 #else

@@ -29,6 +29,7 @@
 #include "RecentBookProgress.h"
 #include "activities/ActivityManager.h"
 #include "util/CoverCache.h"
+#include "util/CoverWorker.h"
 #include "components/InkArt.h"
 #include "components/InkTheme.h"
 #include "components/TouchRegistry.h"
@@ -391,6 +392,38 @@ void InkHomeActivity::loop() {
     } else if (focus_ != 0) {
       focus_ = 0;
       requestUpdate();
+    }
+    return;
+  }
+  // X4 Pro, Plus: the covers on show go to the background task (PLAN 153), and the screen repaints as they come.
+  if (cover_worker::enabled()) {
+    if (cover_worker::made() != coversSeen_) {
+      coversSeen_ = cover_worker::made();
+      requestUpdate();
+    }
+    if (thumbsPending_ && (carousel_ ? sideCover_.w > 0 : continueCover_.w > 0)) {
+      thumbsPending_ = false;
+      std::vector<cover_worker::Job> jobs;
+      const int n = static_cast<int>(books_.size());
+      if (carousel_ && n > 0) {
+        // The middle book, then the near neighbours, then the far ones.
+        const int order[5] = {0, 1, -1, 2, -2};
+        for (int k = 0; k < std::min(n, 5); ++k) {
+          const RecentBook& book = books_[(carouselIndex_ + order[k] + 2 * n) % n].book;
+          const bool listed = std::any_of(jobs.begin(), jobs.end(),
+                                          [&](const cover_worker::Job& j) { return j.bookPath == book.path; });
+          if (!listed && !book.coverBmpPath.empty() && book.coverState != RecentBook::CoverState::Missing) {
+            jobs.push_back({book.path, book.coverBmpPath});
+          }
+        }
+      } else {
+        for (const auto& entry : books_) {
+          if (!entry.book.coverBmpPath.empty() && entry.book.coverState != RecentBook::CoverState::Missing) {
+            jobs.push_back({entry.book.path, entry.book.coverBmpPath});
+          }
+        }
+      }
+      cover_worker::want(carousel_ ? "carousel" : "today", std::move(jobs), renderer);
     }
     return;
   }

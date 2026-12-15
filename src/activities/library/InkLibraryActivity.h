@@ -110,6 +110,7 @@ class InkLibraryActivity final : public Activity {
   bool thumbsPending = false;
   size_t thumbCursor = 0;
   bool thumbsMade = false;
+  uint32_t coversSeen = 0;  // cover_worker::made() at the last repaint (X4 Pro, Plus)
   unsigned long lastThumbPaint = 0;
   // The index is scanned in the background (library_scan): this screen shows the one it has and opens the new one
   // when a scan installs it.

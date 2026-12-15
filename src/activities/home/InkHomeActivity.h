@@ -81,6 +81,7 @@ class InkHomeActivity final : public Activity {
   InkSidePager sidePager_;  // inkKeys(): a held key's page steps
   bool backSeen_ = false;
   bool thumbsPending_ = true;
+  uint32_t coversSeen_ = 0;  // cover_worker::made() at the last repaint (X4 Pro, Plus)
   int pendingTab_ = -1;
   CoverSize continueCover_;
   // Carousel
