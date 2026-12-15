@@ -383,6 +383,13 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      `cover_worker::holdsFullClock()` không được gọi, bìa không bao giờ bắt đầu, lượt quét chờ bìa của trang đang
      hiện. Từ e9dd05158 Thư viện có sách trong lúc quét nên lộ ra. Sửa ecbbfe46c (gọi đủ cả ba); mô phỏng: 3600
      sách quét xong 15 s + 5 s đọc thông tin. Mô phỏng lại dựng được (ca5d9dc49). Chưa thử trên máy.
+     **X3 (6c51f8de5, thẻ 10.016 sách một thư mục, tắt đọc thông tin, 2026-12-15): quét trọn không lỗi** (lỗi ở ~9200
+     không lặp lại). Mốc 100 sau 4 s, 500 sau 23 s, 2000 sau 123 s, 5000 sau 868 s; duyệt xong 1746 s, sắp xếp ~440 s,
+     tổng 36 phút. Cùng ngày: ab4c12b33 (chỉ mục dở dang của lượt bị cắt ngang không còn là chỉ mục cũ: Plus hiện 100
+     cuốn tới hết lượt), c17d3d2db (tắt Đọc thông tin dừng được lượt quét: tick() ghi đè stopFlag), 8439f200f (Hôm
+     nay/Thư viện tra sách gần đây 1 lần, nhớ theo libraryPathRevision: X4 Pro 10.293 tệp trong /books, tra 1 tên
+     giữa thư mục 1,5 s; vào Hôm nay 1,9 s -> 0,2 s). Còn: làm bìa băng chuyền mở EPUB trong thư mục lớn ~1,7 s và
+     giữ thẻ (đề xuất: nhớ vị trí tệp trong thư mục để mở thẳng; chưa làm).
 154. **(máy)** [?] **Metalio Plus thấy tay cầm Bluetooth nhưng không kết nối được** (2026-12-14, chủ báo, ghi lại để
      làm sau): Cài đặt > Hệ thống > Bluetooth quét ra tay cầm, ghép không xong. Tay cầm ShanWan Q36, chế độ HID, đã
      ghép được với các máy Xteink (X4 Pro chạy NimBLE-Arduino): lỗi nằm ở phía Plus. Chưa biết màn hình báo gì. Plus dùng lớp NimBLEIdf của mình trên host NimBLE của IDF (chỉ UUID 16-bit, một
