@@ -1412,9 +1412,12 @@ TEST_F(LibraryBuilderTest, StageCopyBuildsTheSameIndexWithFewerCardReads) {
   const std::vector<uint8_t> fromCard = fake::files[INDEX]->bytes;
   const unsigned cardReads = fake::reads + fake::seeks;
 
-  fake::reset();
+  // The same card again, without any Library file: a full build from scratch.
+  for (auto it = fake::files.begin(); it != fake::files.end();) {
+    it = it->first.rfind("/.crosspoint/library", 0) == 0 ? fake::files.erase(it) : std::next(it);
+  }
+  fake::resetIoCounters();
   invalidateLibraryIndex();
-  addBooks();
   forceStageMirrorForTests(true);
   const bool built = buildLibraryIndex("/", stats, true);
   forceStageMirrorForTests(false);

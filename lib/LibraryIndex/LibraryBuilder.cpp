@@ -1064,7 +1064,7 @@ void releaseStageMirror() {
 void loadStageMirror(const uint16_t n, const uint32_t bytes, uint32_t& serviceUnits) {
   releaseStageMirror();
   if (n == 0 || (!psramHeapAvailable() && !stageMirrorForced)) return;
-  const uint32_t startMs = millis();
+  [[maybe_unused]] const uint32_t startMs = millis();
   stageMirror.data = makeAlignedByteBufferNoThrow(bytes, stageMirrorForced ? MemoryPool::None : MemoryPool::Psram);
   auto scratch = makeUniqueNoThrow<StagedEntry>();
   HalFile file;
