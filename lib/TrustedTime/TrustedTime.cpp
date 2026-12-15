@@ -45,6 +45,13 @@ constexpr int64_t MAX_RTC_LEAD_SECS = 31536000LL;
 // NVS wear guard: only rewrite the floor when it moved by at least this much.
 constexpr int64_t MIN_ADVANCE_SECS = 60;
 
+// xteink-pokemon: three NTP servers, asked together (lwIP keeps up to CONFIG_LWIP_SNTP_MAX_SERVERS = 3). With
+// pool.ntp.org alone every reader failed to set its clock when the pool's Vietnamese members stopped answering
+// (2026-12-15: 4 of 5 tries timed out, time.google.com and time.cloudflare.com answered at once).
+#define TRUSTEDTIME_NTP_SERVER_1 "time.google.com"
+#define TRUSTEDTIME_NTP_SERVER_2 "time.cloudflare.com"
+#define TRUSTEDTIME_NTP_SERVER_3 "pool.ntp.org"
+
 constexpr const char* PREFS_NAMESPACE = "cptime";
 constexpr const char* PREFS_KEY = "floor";
 
@@ -115,7 +122,7 @@ void configureSntp() {
   char timezone[64];
   snprintf(timezone, sizeof(timezone), "%s", currentTz ? currentTz : "UTC0");
 #ifndef SIMULATOR
-  configTzTime(timezone, "pool.ntp.org");
+  configTzTime(timezone, TRUSTEDTIME_NTP_SERVER_1, TRUSTEDTIME_NTP_SERVER_2, TRUSTEDTIME_NTP_SERVER_3);
 #endif
 }
 
@@ -187,7 +194,8 @@ bool syncNow(const uint32_t timeoutMs) {
     LOG_ERR("TIME", "Failed to stop background NTP: %s", esp_err_to_name(stopResult));
     return false;
   }
-  esp_sntp_config_t config = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
+  esp_sntp_config_t config = ESP_NETIF_SNTP_DEFAULT_CONFIG_MULTIPLE(
+      3, ESP_SNTP_SERVER_LIST(TRUSTEDTIME_NTP_SERVER_1, TRUSTEDTIME_NTP_SERVER_2, TRUSTEDTIME_NTP_SERVER_3));
   config.sync_cb = &onTimeSynced;
   const esp_err_t initResult = esp_netif_sntp_init(&config);
   if (initResult != ESP_OK) {

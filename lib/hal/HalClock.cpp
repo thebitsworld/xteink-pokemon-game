@@ -244,7 +244,8 @@ bool HalClock::syncSystemTimeFromNTP() {
   }
 
   LOG_INF("CLK", "Starting NTP sync...");
-  return trustedtime::syncNow(5000);
+  // xteink-pokemon: 10 s (was 5): room for a first DNS lookup and a slow server among the three (TrustedTime.cpp).
+  return trustedtime::syncNow(10000);
 }
 
 bool HalClock::getReadingDateTime(uint16_t& year, uint8_t& month, uint8_t& day, uint8_t& hour, uint8_t& minute,
