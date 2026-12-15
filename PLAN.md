@@ -343,6 +343,11 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      nhật... N cuốn" (db62f8c0b), X4 Pro / Plus không làm bìa lúc mở sách (a1c371f35), bìa của trang đang xem đi trước
      việc quét (dd9d82726; trước đó bìa chờ hết lượt quét 1 giờ). Chủ bỏ lệnh serial CMD:LIBRESET (xoá tay
      library.idx/.bak/.meta/.metd/-meta-pending trong /.crosspoint để quét lại từ đầu).
+     2026-12-15 (e06acfcf1): quét nhường thẻ 10 s sau phím/chạm (lúc đứng còn ~2-4 s do quét). Đo: đọc tên ~25
+     cuốn/phút (~2,4 s/cuốn, phần lớn là dò thư mục 10k mục ~2 MB mỗi lần mở) -> ~4 giờ máy thức cho 6k cuốn còn lại.
+     51626d1ed: Thư viện > Thêm "Dùng thông tin trong sách" Bật/Tắt (công tắc libraryUseMetadata của CrossInk, bị ẩn từ
+     giao diện Inkdex); Tắt = chỉ tên tệp, không mở sách. Chưa làm (chờ chủ): script chia /books thành thư mục con,
+     mở tệp theo vị trí trong thư mục, tách tác giả từ " - Tác giả" khi Tắt.
 154. **(máy)** [?] **Metalio Plus thấy tay cầm Bluetooth nhưng không kết nối được** (2026-12-14, chủ báo, ghi lại để
      làm sau): Cài đặt > Hệ thống > Bluetooth quét ra tay cầm, ghép không xong. Tay cầm ShanWan Q36, chế độ HID, đã
      ghép được với các máy Xteink (X4 Pro chạy NimBLE-Arduino): lỗi nằm ở phía Plus. Chưa biết màn hình báo gì. Plus dùng lớp NimBLEIdf của mình trên host NimBLE của IDF (chỉ UUID 16-bit, một

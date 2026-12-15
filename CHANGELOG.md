@@ -4,6 +4,9 @@
 
 - **Button readers (X3, X4, X4 Classic) take their keys as before 2.10.0 again**: Left/Right change tab, Up/Down
   move, a held side key pages the Library and Apps, and menus use the same keys on every reader.
+- **Library > More > Use book metadata** (the switch CrossInk has, hidden since the Inkdex UI): turn it off to list
+  books by file name only, without opening each book for its title and author. A card of 10,000 books is listed in
+  minutes that way.
 - **Carousel side books are tilted**, as on CrossInk's Carousel: two books on each side of the middle cover, turned
   away and tucked under it.
 
@@ -22,7 +25,7 @@
 - **Opening a new book during a Library update could take close to a minute** on the X4 Pro and Plus: the update
   kept reading the card while the book opened, and the book's cover was made before its first page. The update now
   steps aside first, the cover is made later in the background, and the Library's covers no longer wait for the
-  update to finish.
+  update to finish. On the X4 Pro and Plus the update leaves the card to the screen for 10 s after each key or touch.
 
 ## [2.10.0] - 2026-12-14
 
