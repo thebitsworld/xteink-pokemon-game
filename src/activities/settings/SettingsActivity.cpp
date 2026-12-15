@@ -2124,7 +2124,12 @@ void SettingsActivity::renderInk() {
   if (!t.touch) {
     const bool picks = selectedSettingIndex > 0 && selectedSettingIndex <= settingsCount &&
                        (*currentSettings)[selectedSettingIndex - 1].type != SettingType::TOGGLE;
-    const char* hints[4] = {tr(STR_BACK), picks ? tr(STR_SELECT) : tr(STR_TOGGLE), tr(STR_DIR_UP), tr(STR_DIR_DOWN)};
+    // The front pair moves the rows only with the New key style (or classic menu navigation / the file browser view);
+    // with the Classic keys it changes the category, the side keys move (handleInput's changeCategory).
+    const bool frontMovesRows = isFileBrowserView() || SETTINGS.menuNavigation == CrossPointSettings::MENU_NAV_CLASSIC;
+    const char* hints[4] = {tr(STR_BACK), picks ? tr(STR_SELECT) : tr(STR_TOGGLE),
+                            frontMovesRows ? tr(STR_DIR_UP) : inkFrontHintPrev(),
+                            frontMovesRows ? tr(STR_DIR_DOWN) : inkFrontHintNext()};
     bottom = ink::keyHints(renderer, t, hints);
   }
 
