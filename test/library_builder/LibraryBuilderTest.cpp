@@ -1257,7 +1257,7 @@ TEST_F(LibraryBuilderTest, DirtyIndexClearsOnSuccessAndRetriesAfterFailure) {
 }
 
 TEST_F(LibraryBuilderTest, InvalidationDuringScanSurvivesSuccessfulPublish) {
-  fake::onService = &invalidateLibraryIndex;
+  fake::onService = [] { invalidateLibraryIndex("test"); };
   initial();
   EXPECT_GT(fake::delays, 0u);
   EXPECT_TRUE(libraryIndexNeedsRefresh());
@@ -1389,6 +1389,63 @@ TEST_F(LibraryBuilderTest, CancelledScanKeepsParsedMetadataForTheNextScan) {
   }
   EXPECT_EQ(pathAt(index, SortOrder::SeriesAsc, 0), "/book0000.epub");
   EXPECT_EQ(pathAt(index, SortOrder::SeriesAsc, 39), "/book0039.epub");
+}
+
+// xteink-pokemon (PLAN 153): a card filled on a computer lists every book after a few reads; the next build reads the
+// rest, whatever its own limit.
+TEST_F(LibraryBuilderTest, ParseLimitListsNewBooksByFileNameUntilTheNextBuild) {
+  initial();
+  for (unsigned i = 0; i < 40; i++) {
+    const std::string path = "/new" + numbered("", i) + ".epub";
+    fake::add(path, "new" + numbered("", i), 7);
+    bookMetadata[path].title = numbered("Title ", i);
+  }
+  BuildCallbacks limited;
+  limited.metadataParseLimit = 5;
+
+  fake::parses = 0;
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true, &limited));
+  EXPECT_EQ(fake::parses, 5u);
+  EXPECT_EQ(stats.parsed, 5u);
+  EXPECT_EQ(stats.metadataDeferred, 35u);
+  {
+    LibraryIndexFile index;
+    ASSERT_TRUE(index.open(INDEX));
+    unsigned named = 0;
+    unsigned waiting = 0;
+    for (unsigned i = 0; i < 40; i++) {
+      ClixRecord record{};
+      const std::string path = "/new" + numbered("", i) + ".epub";
+      ASSERT_TRUE(recordAtPath(index, path, record)) << path;
+      std::string title;
+      index.readTitle(record, title);
+      if (record.metadataStatus == CLIX_METADATA_EXTRACTED) {
+        EXPECT_EQ(title, numbered("Title ", i));
+        named++;
+      } else {
+        EXPECT_EQ(record.metadataStatus, CLIX_METADATA_NOT_ATTEMPTED);
+        waiting++;
+      }
+    }
+    EXPECT_EQ(named, 5u);
+    EXPECT_EQ(waiting, 35u);
+  }
+
+  fake::parses = 0;
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true, &limited));
+  EXPECT_EQ(fake::parses, 35u);
+  EXPECT_EQ(stats.metadataDeferred, 0u);
+  LibraryIndexFile index;
+  ASSERT_TRUE(index.open(INDEX));
+  for (unsigned i = 0; i < 40; i++) {
+    ClixRecord record{};
+    const std::string path = "/new" + numbered("", i) + ".epub";
+    ASSERT_TRUE(recordAtPath(index, path, record)) << path;
+    EXPECT_EQ(record.metadataStatus, CLIX_METADATA_EXTRACTED);
+    std::string title;
+    ASSERT_TRUE(index.readTitle(record, title));
+    EXPECT_EQ(title, numbered("Title ", i));
+  }
 }
 
 TEST_F(LibraryBuilderTest, CachedMetadataIsIgnoredOnceTheBookChanges) {

@@ -36,6 +36,9 @@ struct Status {
 Status status();
 // A scan or an index edit is running: the CPU clock stays up (main.cpp).
 bool running();
+// The index lists books by file name whose titles a scan has still to read (many books copied at once: the first
+// scan lists them all quickly, the next reads them). main.cpp scans again at boot when this is set.
+bool metadataReadPending();
 
 // Library screens keep the index open while they show it. A finished scan waits until none has it open: a screen
 // that sees installPending() closes its index (releaseIndex()), and opens the new one once installPending() is false.

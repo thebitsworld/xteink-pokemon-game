@@ -45,6 +45,11 @@ constexpr uint32_t RETRY_FAILED_MS = 60000;      // a card error or no memory
 constexpr uint32_t RETRY_DEGRADED_MS = 600000;   // built short of RAM (unsorted ranks...): not again at once
 constexpr size_t MAX_REMOVALS = 64;              // more deletions than this before the edit runs: a scan instead
 constexpr uint32_t QUIET_MS = 2000;              // S3: the scan leaves the card alone this long after a key or a touch
+// Book reads (title, author...) one scan does before the rest of the new books are listed by file name; a second scan
+// reads those (they are in the index then, which the limit does not touch). ~0.3-0.5 s a read on the X4 Pro / Plus.
+constexpr uint16_t METADATA_PARSE_LIMIT = 150;
+// Present while the index lists books whose titles are still to be read: a restart scans again (main.cpp).
+constexpr char META_PENDING_PATH[] = "/.crosspoint/library-meta-pending";
 
 std::atomic<Job> pendingJob{Job::None};  // handed to the worker
 std::atomic<bool> working{false};        // the worker has a job
@@ -178,6 +183,7 @@ void runBuild() {
   callbacks.cancelRequested = &cancelRequested;
   callbacks.progress = &onProgress;
   callbacks.install = &installWhenFree;
+  callbacks.metadataParseLimit = METADATA_PARSE_LIMIT;
   if (namesFirst) LOG_INF("LIBSCAN", "first scan: file names first");
   scanNamesFirst = namesFirst;
   scanMetadata = useMetadata && !namesFirst;
@@ -186,6 +192,15 @@ void runBuild() {
   startLogged = true;  // tick() writes the start line
   const bool ok = library::buildLibraryIndex("/", stats, useMetadata && !namesFirst, &callbacks);
   if (ok && namesFirst) library::invalidateLibraryIndex("names_first_done");  // the titles and authors next
+  if (ok && !namesFirst && useMetadata) {
+    // Many new books: the index lists the rest by file name now, the next scan reads them.
+    if (stats.metadataDeferred > 0) {
+      if (HalFile marker = Storage.open(META_PENDING_PATH, O_WRONLY | O_CREAT)) marker.close();
+      library::invalidateLibraryIndex("metadata_deferred");
+    } else if (Storage.exists(META_PENDING_PATH)) {
+      Storage.remove(META_PENDING_PATH);
+    }
+  }
   scanning = false;
   organizing = false;
   buildOk = ok;
@@ -380,13 +395,14 @@ void tick(const bool allowed, const bool blocked, const bool userInput) {
     char loop[96];
     takeLoopStats(loop, sizeof(loop));
     scanLog("end %s failure=%u t=%lus books=%u folders=%u walk=%lums unchanged=%u added=%u renamed=%u removed=%u "
-        "parsed=%u meta_cached=%u meta_reused=%u unreadable=%u dups=%u degraded=%d%d%d wait_input=%lums "
+        "parsed=%u deferred=%u meta_cached=%u meta_reused=%u unreadable=%u dups=%u degraded=%d%d%d wait_input=%lums "
         "wait_screen=%lums %s",
         buildOk.load() ? "ok" : buildCancelled.load() ? "stopped" : "failed", static_cast<unsigned>(st.failure),
         static_cast<unsigned long>((now - scanStartMs) / 1000), static_cast<unsigned>(st.books),
         static_cast<unsigned>(st.folders), static_cast<unsigned long>(st.walkMs), static_cast<unsigned>(st.unchanged),
         static_cast<unsigned>(st.added), static_cast<unsigned>(st.renamed), static_cast<unsigned>(st.removed),
-        static_cast<unsigned>(st.parsed), static_cast<unsigned>(st.metadataCached),
+        static_cast<unsigned>(st.parsed), static_cast<unsigned>(st.metadataDeferred),
+        static_cast<unsigned>(st.metadataCached),
         static_cast<unsigned>(st.metadataReused), static_cast<unsigned>(st.unreadableSkipped),
         static_cast<unsigned>(st.duplicatesDropped), st.ranksDegraded ? 1 : 0, st.dedupAllocFailed ? 1 : 0,
         st.arrivalDegraded ? 1 : 0, static_cast<unsigned long>(waitInputMs.load()),
@@ -460,6 +476,8 @@ Status status() {
 }
 
 bool running() { return working.load(); }
+
+bool metadataReadPending() { return Storage.exists(META_PENDING_PATH); }
 
 void holdIndex() { holders.fetch_add(1); }
 

@@ -63,6 +63,9 @@ struct BuildStats {
   uint16_t parsed = 0;     // EPUB metadata reads performed by this build
   uint16_t metadataReused = 0;
   uint16_t metadataCached = 0;  // EPUB metadata restored from library.meta instead of parsed
+  // xteink-pokemon: new books left at their file names past BuildCallbacks::metadataParseLimit (NOT_ATTEMPTED: the
+  // next metadata build reads them).
+  uint16_t metadataDeferred = 0;
   bool indexReplaced = false;
   bool ranksDegraded = false;
   // Duplicate detection was incomplete: either its key buffer could not be
@@ -96,6 +99,11 @@ struct BuildCallbacks {
   // xteink-pokemon: a background scan installs the finished index itself, once no screen has the old one open
   // (installStagedLibraryIndex()). Returning false keeps the previous index. Null: installed at once.
   bool (*install)(void* context) = nullptr;
+  // xteink-pokemon: EPUB / Kindle reads one metadata build may do (0: no limit). Past it a book new to the index keeps
+  // its file name as its title and is read by the next build, so a card filled on a computer lists every book after a
+  // quick walk instead of after one read per book (PLAN 153). Changed books are always read (their reader cache
+  // must be cleared now); library.meta hits cost no read and are not counted.
+  uint16_t metadataParseLimit = 0;
 };
 
 inline constexpr uint32_t LIBRARY_CANCEL_POLL_MS = 50;

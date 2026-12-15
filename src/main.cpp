@@ -1922,6 +1922,10 @@ void setup() {
       library_scan::scanLog("boot: index has %u books built with metadata=%u, setting wants %u: scanning again",
                             static_cast<unsigned>(index.bookCount()),
                             static_cast<unsigned>(index.header().metadataEnabled), static_cast<unsigned>(wantMetadata));
+    } else if (library_scan::metadataReadPending()) {
+      library::invalidateLibraryIndex("boot_metadata_pending");
+      library_scan::scanLog("boot: index has %u books, some titles still to read: scanning again",
+                            static_cast<unsigned>(index.bookCount()));
     } else {
       library::restoreLibraryIndexAfterSleep();
       library_scan::scanLog("boot: keeping the index (%u books)", static_cast<unsigned>(index.bookCount()));

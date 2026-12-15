@@ -692,9 +692,15 @@ bool findPrior(WalkState& st, const uint64_t pathHash, uint32_t& position, uint1
     genre = std::move(cached.genre);
     authorFromBook = !author.empty();
   }
+  // xteink-pokemon: past the build's read limit a new book keeps its file name for now (status NOT_ATTEMPTED, which
+  // the next metadata build does not reuse).
+  const BuildCallbacks* limits = buildControl.callbacks;
+  const bool deferRead = !reuseMetadata && extractionExpected && !cacheHit && !priorFound && limits &&
+                         limits->metadataParseLimit != 0 && st.stats->parsed >= limits->metadataParseLimit;
+  if (deferRead) st.stats->metadataDeferred++;
 #if defined(CROSSINK_MOBI)
   // A Kindle book has no reader cache yet (opening it converts it into an EPUB): its own header names it.
-  if (!reuseMetadata && extractionExpected && !cacheHit && kindleBook) {
+  if (!reuseMetadata && extractionExpected && !cacheHit && !deferRead && kindleBook) {
     st.stats->parsed++;
     std::string bookTitle;
     if (mobifile::readInfo(fullPath, bookTitle, author)) {
@@ -709,7 +715,7 @@ bool findPrior(WalkState& st, const uint64_t pathHash, uint32_t& position, uint1
     }
   } else
 #endif
-  if (!reuseMetadata && extractionExpected && !cacheHit) {
+  if (!reuseMetadata && extractionExpected && !cacheHit && !deferRead) {
     st.stats->parsed++;
     Epub epub(fullPath, CACHE_DIR);
     std::string bookTitle;
