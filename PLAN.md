@@ -308,6 +308,13 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      /.crosspoint/cover-ram-log.txt. Ảnh bìa làm lại (2.10 lưu một cỡ ở chỗ mới) và bìa làm khi mở sách (không ngắt
      được) cũng có thể góp phần. Cách quay về 2.9.0: firmware-x4-pro.bin của release v2.9.0 + Cài đặt > Cập nhật
      chương trình cơ sở thẻ SD.
+     **Log chẩn đoán (8d7d5240f, 2026-12-15, chưa push)**: `/.crosspoint/library-scan-log.txt` (và serial `[LIBSCAN]`):
+     mỗi lần khởi động một dòng "boot:" (giữ chỉ mục / không có file / chỉ mục dựng không có metadata nên quét lại /
+     quét lại khi khởi động), mỗi lần quét "start reason=<ai làm chỉ mục cũ>", "progress" mỗi 10 s, "end" với số sách,
+     thư mục, số EPUB đọc metadata, thời gian chờ phím/chạm, và độ trễ vòng lặp chính (loop_max, slow200, slow1000) lúc
+     quét và 30 s sau đó để so. Giả thuyết cần log xác nhận: lần quét đầu theo tên file ghi chỉ mục metadata=0; lượt
+     đọc metadata 11k EPUB (OPF 0,2-5 s/cuốn trên X3) chưa xong thì mỗi lần bật máy chỉ mục không được giữ ("boot_metadata_pass")
+     và quét lại toàn bộ. Bản thử X4 Pro (có CROSSINK_SERIAL_INPUT): C:/Users/VuTQ/firmware-test/firmware-x4-pro-8d7d5240f.
 154. **(máy)** [?] **Metalio Plus thấy tay cầm Bluetooth nhưng không kết nối được** (2026-12-14, chủ báo, ghi lại để
      làm sau): Cài đặt > Hệ thống > Bluetooth quét ra tay cầm, ghép không xong. Tay cầm ShanWan Q36, chế độ HID, đã
      ghép được với các máy Xteink (X4 Pro chạy NimBLE-Arduino): lỗi nằm ở phía Plus. Chưa biết màn hình báo gì. Plus dùng lớp NimBLEIdf của mình trên host NimBLE của IDF (chỉ UUID 16-bit, một
