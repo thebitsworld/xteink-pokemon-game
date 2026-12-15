@@ -8,8 +8,9 @@
 ### Fixed
 
 - **X4 Pro and Metalio Plus slow while the Library updates.** With a big card (11,000 books) the background Library
-  scan kept the SD card busy, and every screen waited for it. It now pauses for 2 seconds after each button press or
-  touch.
+  scan kept the SD card busy, and the Library made book covers between presses, so the reader stopped
+  answering for several seconds at a time. The book list now comes first: covers are made by a background task of the
+  lowest priority once the scan is done, only for the page on show, and a page turn or a press never waits for one.
 
 ## [2.10.0] - 2026-12-14
 

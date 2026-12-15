@@ -322,6 +322,12 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      và làm bìa tranh nhau thẻ), vòng lặp bị chặn tới 5,6-6,2 s, lệnh chạm qua serial không được nhận kịp. Sau khi
      quét xong vòng lặp tối đa 57-92 ms. Hướng sửa (chờ chủ chọn): (a) quét dừng hẳn khi bìa đang làm; (b) làm bìa
      trên một task riêng ở S3; (c) phát hiện sách chép từ máy tính (thời gian sửa thư mục) để khỏi phải Quét lại tay.
+     **Chủ chọn (2026-12-15): danh sách sách ưu tiên, bìa làm ngầm ở tiến trình ưu tiên thấp, chỉ cho trang đang xem.**
+     Đã làm (8af81e663, `src/util/CoverWorker`): X4 Pro / Plus làm bìa trên task ưu tiên thấp nhất ở lõi 0, chờ khi
+     đang quét, 2 s sau phím/chạm, ngoài các tab; lật trang thì bỏ bìa dở và làm bìa trang mới. Đo trên X4 Pro của chủ:
+     vòng lặp tối đa 55-77 ms lúc quét lại (trước 5,6-6,2 s), lật trang được nhận ngay lúc bìa đang làm, bìa nền
+     3,6-5 s/cuốn. X3/X4 giữ cách cũ (làm bìa trên vòng lặp sau khi quét xong). Còn lại: (c); thử trên Plus; người
+     dùng 11k sách thử bản mới.
 154. **(máy)** [?] **Metalio Plus thấy tay cầm Bluetooth nhưng không kết nối được** (2026-12-14, chủ báo, ghi lại để
      làm sau): Cài đặt > Hệ thống > Bluetooth quét ra tay cầm, ghép không xong. Tay cầm ShanWan Q36, chế độ HID, đã
      ghép được với các máy Xteink (X4 Pro chạy NimBLE-Arduino): lỗi nằm ở phía Plus. Chưa biết màn hình báo gì. Plus dùng lớp NimBLEIdf của mình trên host NimBLE của IDF (chỉ UUID 16-bit, một
