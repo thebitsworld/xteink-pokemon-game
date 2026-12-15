@@ -389,7 +389,11 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      cuốn tới hết lượt), c17d3d2db (tắt Đọc thông tin dừng được lượt quét: tick() ghi đè stopFlag), 8439f200f (Hôm
      nay/Thư viện tra sách gần đây 1 lần, nhớ theo libraryPathRevision: X4 Pro 10.293 tệp trong /books, tra 1 tên
      giữa thư mục 1,5 s; vào Hôm nay 1,9 s -> 0,2 s). Còn: làm bìa băng chuyền mở EPUB trong thư mục lớn ~1,7 s và
-     giữ thẻ (đề xuất: nhớ vị trí tệp trong thư mục để mở thẳng; chưa làm).
+     giữ thẻ (đề xuất: nhớ vị trí tệp trong thư mục để mở thẳng).
+     **803519f2d (chủ yêu cầu, 2026-12-15): HalStorage nhớ vị trí trong thư mục (dirIndex) của tệp tra chậm >= 20 ms,
+     64 ô, mở thẳng bằng FsFile::open(dir, index) rồi so tên; lưu /.crosspoint/path-places.bin trước khi ngủ.** X4 Pro
+     sau khi nạp: không còn dòng STALL khi chuyển tab; Hôm nay có danh sách sau 0,2 s, vẽ xong ~1,8 s; Thư viện lần
+     làm mới đầu ~1,4 s (phần còn lại là vẽ + e-ink). Plus đã nạp, chưa đo. X3: bản 803519f2d chưa lên thẻ.
 154. **(máy)** [?] **Metalio Plus thấy tay cầm Bluetooth nhưng không kết nối được** (2026-12-14, chủ báo, ghi lại để
      làm sau): Cài đặt > Hệ thống > Bluetooth quét ra tay cầm, ghép không xong. Tay cầm ShanWan Q36, chế độ HID, đã
      ghép được với các máy Xteink (X4 Pro chạy NimBLE-Arduino): lỗi nằm ở phía Plus. Chưa biết màn hình báo gì. Plus dùng lớp NimBLEIdf của mình trên host NimBLE của IDF (chỉ UUID 16-bit, một
