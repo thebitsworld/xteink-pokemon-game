@@ -2,6 +2,7 @@
 
 #include <AppVersion.h>
 #include <Arduino.h>
+#include <HalSpiBus.h>
 #include <HalStorage.h>
 #include <LibraryBuilder.h>
 #include <LibraryFileTypes.h>
@@ -88,6 +89,37 @@ uint32_t lastTickMs = 0;
 uint32_t loopMaxGap = 0, loopSlow = 0, loopVerySlow = 0, loopPasses = 0;
 bool wasPaused = false;
 const char* startReason = "-";  // why the index was stale when tick() started the build
+
+// Test builds on the X4 Pro / Plus (PLAN 153): when the main loop stands still for 2 s, a watcher says what it waits
+// for - its task state (1 ready / 0 running = computing, 2 blocked) and which task holds the card and the SPI bus.
+#if !LIBRARY_SCAN_SMALL_DEVICE && !defined(SIMULATOR) && defined(CROSSINK_SERIAL_INPUT)
+#define LIBRARY_SCAN_STALL_WATCH 1
+std::atomic<uint32_t> heartbeatMs{0};
+TaskHandle_t mainTask = nullptr;
+TaskHandle_t watchTask = nullptr;
+
+const char* holderName(SemaphoreHandle_t mutex) {
+  TaskHandle_t holder = mutex ? xSemaphoreGetMutexHolder(mutex) : nullptr;
+  return holder ? pcTaskGetName(holder) : "-";
+}
+
+void stallWatch(void*) {
+  uint32_t lastReport = 0;
+  while (true) {
+    delay(500);
+    const uint32_t beat = heartbeatMs.load();
+    const uint32_t now = millis();
+    if (beat == 0 || now - beat < 2000 || now - lastReport < 2000) continue;
+    lastReport = now;
+    LOG_INF("STALL", "loop still for %lums: main=%d card=%s spi=%s covers=%d scan=%d paused=%d",
+            static_cast<unsigned long>(now - beat), mainTask ? static_cast<int>(eTaskGetState(mainTask)) : -1,
+            holderName(Storage.debugMutex()), holderName(HalSpiBus::getInstance().debugMutex()),
+            cover_worker::wantsCard() ? 1 : 0, working.load() ? 1 : 0, pauseFlag.load() ? 1 : 0);
+  }
+}
+#else
+#define LIBRARY_SCAN_STALL_WATCH 0
+#endif
 
 uint32_t freePsram() {
 #if !defined(SIMULATOR) && !defined(CONFIG_IDF_TARGET_ESP32C3)
@@ -338,6 +370,13 @@ void tick(const bool allowed, const bool blocked, const bool userInput) {
   lastTickMs = now;
 #if !LIBRARY_SCAN_SMALL_DEVICE
   if (userInput) lastInputMs = now | 1;
+#endif
+#if LIBRARY_SCAN_STALL_WATCH
+  heartbeatMs = now | 1;
+  if (!watchTask) {
+    mainTask = xTaskGetCurrentTaskHandle();
+    xTaskCreatePinnedToCore(&stallWatch, "StallWatch", 3072, nullptr, 5, &watchTask, 0);
+  }
 #endif
 
   bool stop = blocked || sleeping.load();

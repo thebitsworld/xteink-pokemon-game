@@ -17,6 +17,8 @@ class HalSpiBus {
   };
 
   static HalSpiBus& getInstance();
+  // Diagnostics (test builds): who holds the bus while the main loop waits.
+  SemaphoreHandle_t debugMutex() const { return mutex; }
 
  private:
   HalSpiBus();

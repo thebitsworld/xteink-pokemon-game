@@ -88,6 +88,8 @@ class HalStorage {
   static HalStorage& getInstance() { return instance; }
 
   class StorageLock;  // private class, used internally
+  // Diagnostics (test builds): who holds the card while the main loop waits.
+  SemaphoreHandle_t debugMutex() const { return storageMutex; }
 
  private:
 #if FREEINK_CAP_USB_MSC
