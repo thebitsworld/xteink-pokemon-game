@@ -7,6 +7,8 @@
 
 ### Fixed
 
+- **Today ran off the X3's screen** when Vạn Quyển had several events waiting: the card listed them on up to three
+  lines. The Pokémon and Vạn Quyển cards now show a "!" badge when something waits.
 - **X4 Pro and Metalio Plus slow while the Library updates.** With a big card (11,000 books) the background Library
   scan kept the SD card busy, and the Library made book covers between presses, so the reader stopped
   answering for several seconds at a time. The book list now comes first: covers are made by a background task of the
