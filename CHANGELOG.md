@@ -15,6 +15,8 @@
 
 ### Fixed
 
+- **A new card showed an empty Library until the whole card was scanned** (over 20 minutes for 10,000 books on the
+  X3). The Library now fills while the scan runs: with the first 100 books, then 500, 2,000 and 5,000.
 - **A Library scan stopped part way began again from the first book.** On the X3, X4 and X4 Classic opening a book
   stops the scan (the book needs the memory), and every reader stops it for sleep or USB Drive. The next scan now goes
   on where the last one stood, or straight to the sorting when every folder was already read. A change on the card

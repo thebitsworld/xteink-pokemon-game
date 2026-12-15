@@ -367,6 +367,14 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      thẻ (chép/xoá/USB/Quét lại sách...) bỏ điểm dừng. Bước sắp xếp không chia nhỏ được: dừng giữa nó thì sắp lại
      từ đầu (không duyệt lại). Host test: dừng ở mọi nhịp rồi quét tiếp ra đúng từng byte như quét một mạch. Chưa
      thử trên máy; log "end ... resumed=<1 duyệt|2 sắp xếp>@<số sách>".
+     **Log thẻ X3 mới (b7ffa8ce9, Tắt đọc thông tin, ~10k cuốn):** duyệt ~900 cuốn đầu ~50 cuốn/s rồi ~7-8 cuốn/s (10k
+     ~20 phút); 2 lượt bị huỷ khi mở sách (mất 149 s và 1114 s), 1 lượt **hỏng ở ~9197 cuốn** (failure=1) - thẻ cũ
+     hỏng ở ~9870: nhiều khả năng lỗi firmware hoặc một tệp, không phải thẻ. Log chỉ có câu tóm tắt "staging failed".
+     **Chủ chọn (2026-12-15): Thư viện có sách dần trong lúc quét, mốc 100 → 500 → 2000 → 5000, mọi máy.**
+     e9dd05158: thẻ chưa có chỉ mục thì tới mỗi mốc lượt duyệt dừng như khi huỷ, dựng + cài chỉ mục các cuốn đã có,
+     rồi duyệt tiếp (không làm khi đã có chỉ mục cũ: nó sẽ giấu sách chưa duyệt tới). Bật máy còn library.resume thì
+     quét tiếp ("boot: a stopped scan goes on"). Log giữ lỗi ĐẦU TIÊN của builder (trước đó giữ lỗi cuối), câu tóm tắt
+     nói bước nào hỏng; log end có "partial=<số chỉ mục giữa chừng>". Chưa thử trên máy.
 154. **(máy)** [?] **Metalio Plus thấy tay cầm Bluetooth nhưng không kết nối được** (2026-12-14, chủ báo, ghi lại để
      làm sau): Cài đặt > Hệ thống > Bluetooth quét ra tay cầm, ghép không xong. Tay cầm ShanWan Q36, chế độ HID, đã
      ghép được với các máy Xteink (X4 Pro chạy NimBLE-Arduino): lỗi nằm ở phía Plus. Chưa biết màn hình báo gì. Plus dùng lớp NimBLEIdf của mình trên host NimBLE của IDF (chỉ UUID 16-bit, một
