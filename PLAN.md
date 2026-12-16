@@ -2,7 +2,7 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-16 (175-176: đồng bộ ngày giờ còn thử trên X3 / X4 Pro, lý do lỗi lên màn hình; bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
 chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
@@ -34,7 +34,7 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
 
 ## B. Phát hành
 
-2. **Bản phát hành tiếp theo** (chỉ khi chủ bảo; tải lại `xteink-pokemon-vanquyen-art.zip` mỗi lần). Đã phát hành: v2.11.0, 2026-12-15: Thư viện quét tiếp từ chỗ dừng và hiện sách dần trên thẻ mới, mở tệp theo vị trí đã nhớ trong thư mục lớn, nút Dùng thông tin trong sách, Kiểu phím Cũ / Mới. Trước đó v2.10.0, 2026-12-14: Carousel ở Hôm nay, Thư viện dạng danh sách, phím mới trên máy nút (giữ phím cạnh đổi tab), bìa sách làm một lần giữ trên thẻ / nhận đúng định dạng / đọc OPF chỉ tới bìa / giải mã thẳng từ sách / phím dừng được / trang hiện trước, mất thẻ không lặp cảnh báo, khởi động không thẻ chờ thẻ, sửa treo Cài đặt (X3 của chủ chạy 40b61eb6a: "khá ổn"; X4 Pro, Plus chưa thử); v2.9.1, 2026-12-13: Thư viện quét ngầm, không quét lại khi khởi động, xóa sách không quét lại, lần quét đầu theo tên tệp trước (X3 của chủ chạy v2.9.1 2026-12-13: vào Thư viện không phải đợi nữa; Plus chưa thử); v2.8.2, 2026-12-11: ảnh xám và chữ giao diện nhanh hơn (đo trên máy); v2.8.1, 2026-12-10: Vạn Quyển nhanh hơn, thanh vuốt kiểu điện thoại, xoay 90° cho phím Plus; v2.8.0, 2026-12-10: Vạn Quyển linh điền, tông môn (3 giai đoạn), Tàng Kinh Các, công pháp cần linh căn, tiết khí và lễ, trận pháp, Trấn Yêu Tháp, đệ tử (save v17), bảng chuỗi 32-bit, sửa ảnh xám nhạt trên Plus, sửa ngôn ngữ SD tự đặt bị về tiếng Anh, đột phá cân bằng lại (140-141), site có mục Vạn Quyển; v2.7.0, 2026-12-09: Vạn Quyển đốn ngộ, đạo tâm, tâm ma, lò luyện đan, giao diện mới, tên tiếng Anh; v2.6.0, 2026-12-09: game Vạn Quyển, ảnh 16 mức xám trên Plus, sửa lẫn tiếng Anh, X4 Pro thoát ổ USB khi rút cáp; v2.5.6, 2026-12-09: 117 xóa trắng trước màn ngủ, 118 dòng học dung lượng pin; v2.5.5: 116 lịch sử pin + biểu đồ chu kỳ, sửa chữ "Không bao giờ"; v2.5.4: mốc tự tắt; đều chưa thử trên máy). Nhóm C vẫn chờ thử trên máy.
+2. **Bản phát hành tiếp theo** (chỉ khi chủ bảo; tải lại `xteink-pokemon-vanquyen-art.zip` mỗi lần). Đã phát hành: v2.11.1, 2026-12-15: đồng bộ ngày giờ hỏi ba máy chủ NTP (chỉ thử trên Plus, xem 175). Trước đó v2.11.0, 2026-12-15: Thư viện quét tiếp từ chỗ dừng và hiện sách dần trên thẻ mới, mở tệp theo vị trí đã nhớ trong thư mục lớn, nút Dùng thông tin trong sách, Kiểu phím Cũ / Mới. Trước đó v2.10.0, 2026-12-14: Carousel ở Hôm nay, Thư viện dạng danh sách, phím mới trên máy nút (giữ phím cạnh đổi tab), bìa sách làm một lần giữ trên thẻ / nhận đúng định dạng / đọc OPF chỉ tới bìa / giải mã thẳng từ sách / phím dừng được / trang hiện trước, mất thẻ không lặp cảnh báo, khởi động không thẻ chờ thẻ, sửa treo Cài đặt (X3 của chủ chạy 40b61eb6a: "khá ổn"; X4 Pro, Plus chưa thử); v2.9.1, 2026-12-13: Thư viện quét ngầm, không quét lại khi khởi động, xóa sách không quét lại, lần quét đầu theo tên tệp trước (X3 của chủ chạy v2.9.1 2026-12-13: vào Thư viện không phải đợi nữa; Plus chưa thử); v2.8.2, 2026-12-11: ảnh xám và chữ giao diện nhanh hơn (đo trên máy); v2.8.1, 2026-12-10: Vạn Quyển nhanh hơn, thanh vuốt kiểu điện thoại, xoay 90° cho phím Plus; v2.8.0, 2026-12-10: Vạn Quyển linh điền, tông môn (3 giai đoạn), Tàng Kinh Các, công pháp cần linh căn, tiết khí và lễ, trận pháp, Trấn Yêu Tháp, đệ tử (save v17), bảng chuỗi 32-bit, sửa ảnh xám nhạt trên Plus, sửa ngôn ngữ SD tự đặt bị về tiếng Anh, đột phá cân bằng lại (140-141), site có mục Vạn Quyển; v2.7.0, 2026-12-09: Vạn Quyển đốn ngộ, đạo tâm, tâm ma, lò luyện đan, giao diện mới, tên tiếng Anh; v2.6.0, 2026-12-09: game Vạn Quyển, ảnh 16 mức xám trên Plus, sửa lẫn tiếng Anh, X4 Pro thoát ổ USB khi rút cáp; v2.5.6, 2026-12-09: 117 xóa trắng trước màn ngủ, 118 dòng học dung lượng pin; v2.5.5: 116 lịch sử pin + biểu đồ chu kỳ, sửa chữ "Không bao giờ"; v2.5.4: mốc tự tắt; đều chưa thử trên máy). Nhóm C vẫn chờ thử trên máy.
 3. **Web flasher**: Plus có Update / Full / Restore / Backup (đã chạy Full và Update trên máy; Restore, Backup only
    chưa thử). Xteink chỉ có Cài đặt + Backup (chưa thử từ trình duyệt); [nhỏ] **thiếu Restore cho Xteink**.
 
@@ -227,6 +227,14 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 53. [vừa/lớn] **Chọn kiểu màn hình chính** (Mikeung có 12 kiểu; TSM Reader 5 kiểu và một kiểu tự chọn, xem N).
     **Bước đầu: kiểu Carousel: đã làm 2026-12-13** (chủ duyệt bản vẽ, xem "Đã xong"). Còn lại: các kiểu khác nếu chủ
     muốn. **(máy)** Carousel chưa thử trên máy thật.
+175. (máy) **Đồng bộ ngày giờ v2.11.1 trên X3 và X4 Pro** (ba máy chủ NTP, chờ 10 s): mới thử trên Plus (đặt giờ sau
+     ~4,8 s). Thử Cài đặt > Hệ thống > Đồng bộ ngày/giờ trên X3, X4 Pro; xem KOReader Sync (đặt giờ trước khi đồng bộ,
+     lỗi giờ chỉ ghi log) có chạy không.
+176. [nhỏ] **Đồng bộ ngày giờ thất bại thì ghi lý do lên màn hình** (thay "Kiểm tra đầu ra serial", mà người dùng không
+     xem được): không có chip đồng hồ, chưa có Wi-Fi, máy chủ NTP không trả lời (tên máy chủ, mã lỗi), ghi vào chip đồng
+     hồ lỗi. Đã viết ở nhánh local `ntp-diagnostics-042821a` (042821a58, 2026-12-15, làm song song với bản sửa
+     aea608de5 nên phần chọn máy chủ trùng và xung đột): lấy lại phần `lastSyncError()` (TrustedTime, HalClock,
+     ClockSyncActivity) trên nền v2.11.1, bỏ phần máy chủ.
 
 ## H. Mạng và nội dung
 
@@ -474,12 +482,12 @@ nạp firmware trên web có sao lưu, cập nhật qua Wi-Fi và thẻ SD. Ph�
 
 119. [vừa] **Truyện tranh CBZ** (Plus trước): mở `.cbz`, tương phản "Đậm" / "Đậm hơn", chạm đúp phóng một khung tranh,
     trang đôi tự xoay ngang. **Đã duyệt 2026-12-11, làm sau 142:** chỉ X4 Pro / Plus (PSRAM), phóng lưới 2x2, trang đôi tự
-    xoay ngang ([cbz-mobi-proposal.md](docs/development/cbz-mobi-proposal.md)). **Đã làm 2026-12-11** (chưa phát hành; thử
+    xoay ngang ([cbz-mobi-proposal.md](docs/development/cbz-mobi-proposal.md)). **Đã làm 2026-12-11** (v2.9.0; thử
     trên X4 Pro và Plus): `.cbz` mở bằng trình đọc XTC, giải mã sẵn trang sau (lật 1,5 s X4 Pro / 2,9 s Plus; trang chưa
     giải 4,6 / 5,9 s), Phóng to 2x2 (menu hoặc chạm giữ; ô đầu 5,6 / 9 s, các ô sau 1,7 / 3,6 s), Tương phản 3 mức,
     Đọc phải sang trái (lưu theo truyện), trang đôi vẽ xoay ngang. Chạm đúp như đề xuất không làm: mỗi lần chạm đã lật
     trang, nên dùng chạm giữ. Chưa có: tên ComicInfo trong Thư viện (đang là tên tệp), trang WebP.
-144. [vừa] **CBZ: lật trang nhanh như XTC**. **Đã làm 2026-12-11** (chủ máy: "làm phần 2-3"; chưa phát hành, chỉ thử
+144. [vừa] **CBZ: lật trang nhanh như XTC**. **Đã làm 2026-12-11** (chủ máy: "làm phần 2-3"; có từ v2.9.0, chỉ thử
     trên simulator): bộ đệm cả trang giữ lâu dài trong `pages_c<tương phản>/<trang / 100>/` (không xoá sau 4 trang),
     rảnh 5 s thì luồng vẽ giải thêm một trang, cắm sạc thì không tự ngủ tới khi xong, menu "Chuẩn bị cả truyện" (số
     trang đã xong, bấm để chạy liền / dừng). Chưa làm: nén / gói 4 bit (Plus vẫn 830 KB một trang), kiểm tra chỗ trống
@@ -497,7 +505,7 @@ nạp firmware trên web có sao lưu, cập nhật qua Wi-Fi và thẻ SD. Ph�
        trước khi đang đọc, chuyển tiếp khi rảnh / đang sạc; trang chưa chuyển mở như hiện nay. ~3,5 s một trang: 17 trang
        ~1 phút, tệp 611 MB (2.176 trang) ~2 giờ. Thẻ: ~416 KB / trang Plus (~900 MB cho tệp 611 MB khi chưa nén), ~96 KB
        / trang X4 Pro; thử nén (nền trắng); có mục xoá bản đã chuyển. Phóng to vẫn lấy ảnh gốc.
-145. [lớn] **CBZ: xem từng khung tranh**. **Đã làm 2026-12-11** (chưa phát hành, chỉ thử trên simulator X4 Pro và trên
+145. [lớn] **CBZ: xem từng khung tranh**. **Đã làm 2026-12-11** (v2.9.0, chỉ thử trên simulator X4 Pro và trên
     trang quét thật bằng host): `comic::findPanels` (X-Y cut, khe hẹp cần viền khung hai bên, lượt nới khi nét vẽ tràn
     khe), menu "Xem từng khung" (lưu theo truyện), một lần giải mã mỗi trang ở mức phóng chung (tối đa 1,8x), quanh khung
     tô trắng, giải sẵn trang sau. Vòng 2 (cùng ngày, thử trên 80 trang quét): khe xám 1 px giữa hai viền khung
@@ -717,19 +725,19 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
   Thử trên Plus của chủ (COM9, test build aea608de5, cùng Wi-Fi): "RTC set to 2026-12-15 15:45:51 UTC" sau ~4,8 s.
   Chưa thử trên X3 / X4 / X4 Pro.
 
-- **2026-12-15 (main, chưa phát hành)**: Carousel ở Hôm nay vẽ bìa hai bên nghiêng như Carousel của CrossInk (155):
+- **2026-12-15 (v2.11.0)**: Carousel ở Hôm nay vẽ bìa hai bên nghiêng như Carousel của CrossInk (155):
   mỗi bên hai cuốn (gần rộng 26% bìa giữa, cao 90% / 82% ở cạnh ngoài / trong; xa 21%, 84% / 74%), cuốn sau nằm dưới
   cuốn trước. `cover_cache::drawTilted` co bìa lưu theo từng cột bằng trung bình vùng + Bayer 4x4 (hàm
   `drawPerspectiveBitmap` của CrossInk biến mọi điểm xám thành đen). Bìa chưa có: hình thang xám. Bìa hai cuốn xa
   được làm sau hai cuốn gần. Cùng ngày: bỏ "Kiểu giao diện" (Gọn / Thoáng / Vuông) vừa làm, vì chủ muốn theme cho
   Carousel chứ không phải kiểu menu (revert 8fce877f6).
 
-- **2026-12-14 (main, chưa phát hành)**: phím máy không cảm ứng theo ý chủ (151): `deviceUsesHorizontalSideButtonsForMenus()`
+- **2026-12-14 (v2.10.0)**: phím máy không cảm ứng theo ý chủ (151): `deviceUsesHorizontalSideButtonsForMenus()`
   đúng lại trên X3/X4/X4 Classic (như CrossInk gốc; từ 2026-12-01 nó sai ở mọi máy), các tab Inkdex đọc phím qua
   `inkKeys()` (InkTheme): phím trước di chuyển / giữ lật trang, phím cạnh lật trang / giữ đổi tab, gợi ý phím ▲ ▼
   (f8a68f614). Máy cảm ứng giữ như cũ.
 
-- **2026-12-14 (main, chưa phát hành)**: bìa sách (chủ chọn A+B trong 3 cách đề xuất): **B** một kích thước lưu
+- **2026-12-14 (v2.10.0)**: bìa sách (chủ chọn A+B trong 3 cách đề xuất): **B** một kích thước lưu
   trên thẻ cho Thư viện / Hôm nay / Carousel (`src/util/CoverCache`, rộng = 55% cạnh ngắn màn hình, 2:3: X3 290x435,
   X4 264x396), vẽ nhỏ hơn bằng trung bình vùng + Bayer 4x4 (thu nhỏ của GfxRenderer chỉ giữ điểm đen nên bìa tối
   đi); bìa cỡ cũ đúng ô vẫn được dùng. **A** EPUB/XTC tạo bìa lúc mở sách (sau màn "Đang mở", trước khi dàn trang).
@@ -738,7 +746,7 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
   Cùng ngày, sau log X3 đầu tiên: Cài đặt > Hiển thị có "Kiểu màn Hôm nay" và "Kiểu Thư viện" (trước đó không trang
   nào hiện, 4c406fdf6); bìa giải mã theo nội dung thay vì đuôi tên, bìa hỏng ghi `.nocover` cho mọi màn (421c386f3).
 
-- **2026-12-13 (main, chưa phát hành)**: chủ duyệt bản vẽ (https://claude.ai/artifact/LA2Qdb7LcspvBbGc6zVgwF) và
+- **2026-12-13 (v2.10.0)**: chủ duyệt bản vẽ (https://claude.ai/artifact/LA2Qdb7LcspvBbGc6zVgwF) và
   chọn: Thư viện **dạng danh sách** (tên sách cắt bằng "...", bên phải %/Mới/Đã xong), mặc định danh sách trên máy
   nút, lưới trên máy cảm ứng (`libraryView` 0 tự động / 1 lưới / 2 danh sách; Thêm > Kiểu Thư viện, nút lưới/danh
   sách cạnh nút Thư mục trên máy chạm, Cài đặt > Hiển thị). **Carousel** trên tab Hôm nay (53; `homeStyle` 1,
@@ -773,18 +781,18 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
   2026-12-10: ô lớn bốn ô một hàng, thêm Tự xoay, Xoay màn, Đèn nền; thanh bar dày; Cài đặt > Điều khiển > Ô trên
   thanh vuốt để ẩn/hiện từng ô; X3 giữ Thao tác nhanh). Phím chạm trước của Plus và nút nguồn có thêm xoay 90°.
   Chỉ thử trên simulator, chưa thử trên máy.
-- **2026-12-10 (main, chưa phát hành)**: 140 lôi kiếp theo từng cảnh giới (`BOSS_PERCENT`), sát thương trận thiên
+- **2026-12-10 (v2.8.0)**: 140 lôi kiếp theo từng cảnh giới (`BOSS_PERCENT`), sát thương trận thiên
   kiếp 75-125%: người đọc 60 phút/ngày thắng 44-63% lần đầu ở mọi cảnh giới (30 phút/ngày: 46-61% tới Hợp Thể, rồi
   81-99%). 141 tâm ma đánh bằng chiêu mạnh nhất của người tu luyện, 125% ở đạo tâm 0 tới 110% ở 100 (có linh thú:
   27-48% / 58-70% / 83-95%). Số đo: [vanquyen-plan.md](docs/development/vanquyen-plan.md) "Boss simulation".
-- **2026-12-10 (main, chưa phát hành)**: 132 xem lại màn Vạn Quyển ở màn ngang (X3, X4 Pro, Plus), ngày lễ, dòng Chiêu
+- **2026-12-10 (v2.8.0)**: 132 xem lại màn Vạn Quyển ở màn ngang (X3, X4 Pro, Plus), ngày lễ, dòng Chiêu
   khóa, chuyển thế, thiên kiếp; sửa chữ bị cắt ở màn ngang và trang Tu luyện chật
   ([vanquyen-ui-review.md](docs/development/vanquyen-ui-review.md) phần H); sau đó nhãn phím chuyển thế thành "Tái sinh" (X3 cắt "Chuyển t..."),
   màn đột phá thành công đã xem và tiêu đề trận thắng sửa (ghi cảnh giới kế tiếp nữa). 133 yêu vương 256 px trong trận trên Plus (cần gói ảnh mới). 135 simulator chụp đúng cỡ màn và chụp đủ màn
   ngang (fork thebitsworld/crossink-simulator ea3eac2, 97d9114; pin trong platformio.ini). 136
   `scripts/vanquyen_smoke.py`: các trang, một trận, bản đồ trên X3, X4 Pro, Plus.
 
-- **2026-12-10 (main, chưa phát hành, chưa thử trên máy thật)**: Vạn Quyển tông môn (3 giai đoạn), Tàng Kinh Các, linh
+- **2026-12-10 (v2.8.0, chưa thử trên máy thật)**: Vạn Quyển tông môn (3 giai đoạn), Tàng Kinh Các, linh
   căn cho công pháp, tiết khí và lễ, linh điền, trận pháp (save v15), Trấn Yêu Tháp (save v16, +1,1% mỗi tầng), đệ tử
   (save v17); 13 mục ảnh bổ sung đã vẽ và có trong game; 131 làm đẹp màn hình trên X3, X4 Pro, Plus (19 mục,
   [vanquyen-ui-review.md](docs/development/vanquyen-ui-review.md)). Rà soát toàn repo: xóa 8 nhánh cục bộ đã gộp; theo lời chủ: 137 xóa
@@ -819,7 +827,7 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
   79 nút AI mở trợ lý. Kiểm tra: X3, X4 Pro, Plus build được, 2930 host test qua.
 - **2026-12-05 tối (đã push)**: sửa tai nghe Bluetooth trên Plus (lỗi mở 1 của v2.4.0): theo đúng cách của EchoPoint,
   chủ dự án đã nghe sách nói qua tai nghe.
-- **2026-12-05 (main, chưa phát hành)**: sách nói MP3 trên Plus; trang pin chỉ đọc (thử trên máy: 100%, 1835 mAh, chai
+- **2026-12-05 (đã phát hành)**: sách nói MP3 trên Plus; trang pin chỉ đọc (thử trên máy: 100%, 1835 mAh, chai
   100%, hiện sạc / xả, tia sét ở thanh trạng thái); hiệu ứng lật trang (thử trên máy: ổn); tai nghe USB-C; công cụ trợ
   lý; Hỏi AI làm lại; nhãn tab "Sách", ngày kiểu Việt, danh sách không bị ép nhãn; site tiếng Việt là site chính + /en/,
   ảnh hai ngôn ngữ; web flasher sửa cho ROM S31; phát hành v2.3.1, v2.4.0 (tai nghe Bluetooth); xóa nhánh đã gộp;

@@ -5,7 +5,7 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. Earlier handoff notes are archived in
 [docs/development/handoff-history.md](docs/development/handoff-history.md) (and git history before 2026-10-08).
 
-## Where things stand (2026-12-15, v2.11.0 released)
+## Where things stand (2026-12-16, v2.11.1 released)
 
 - Open work, on-unit checks, ideas and the owner's decisions: [PLAN.md](PLAN.md) only. What shipped:
   [CHANGELOG.md](CHANGELOG.md). Every earlier handoff note (feature history, measurements, how things were found):
@@ -22,7 +22,9 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   main at the owner's wish), X3 updated from its SD card (logs `/.crosspoint/library-scan-log.txt`,
   `cover-ram-log.txt` on the card; no serial on the X3). Plus backup: C:/Users/VuTQ/plus-backup/plus-1c2904d53abe.bin.
   The owner has no X4 / X4 Classic. Flash a unit only at Home, never while the owner uses it.
-- Next, from PLAN: 157 (Plus Today tab ~1.3 s before its refresh), 158 (X3 covers restart from scratch after a cancel;
+- v2.11.1 (2026-12-15): clock sync asks time.google.com, time.cloudflare.com and pool.ntp.org (pool.ntp.org alone
+  stopped answering in Vietnam); tried on the Plus only (PLAN 175). Showing the failure reason on screen: PLAN 176.
+- Next, from PLAN: 175, 176, 157 (Plus Today tab ~1.3 s before its refresh), 158 (X3 covers restart from scratch after a cancel;
   propose first), 156 (Plus USB Drive leaves at once), 159 (CBZ leftovers); Carousel Home ideas in PLAN 53.
 - Tools: scripts/dev (owner: keep session tools there, not in the scratchpad). `wsl_build_units.sh [x4pro] [x3] [plus]`
   builds test images in WSL clones (~/xpg-main, ~/xpg-plus, origin = the Windows working copy) into
