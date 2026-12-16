@@ -97,6 +97,8 @@ void AiSettingsActivity::rebuildRows() {
     if (selectedIndex < 0) selectedIndex = 0;
     return;
   }
+#if CROSSINK_ASK_AI
+  // Ask AI's rows: who answers, its model, reading answers aloud.
   const AiVendor vendor = cfg.TextProvider();
   const bool keyed = vendor != AiVendor::kXiaozhi;
   add(RowKind::Vendor, 0, tr(STR_AI_ANSWERED_BY), AiCanAnswerText(vendor) ? AiVendorName(vendor) : tr(STR_AI_NO_KEY));
@@ -136,17 +138,31 @@ void AiSettingsActivity::rebuildRows() {
         !cfg.ReadAloud() ? tr(STR_STATE_OFF) : serviceVoice ? tr(STR_STATE_ON) : tr(STR_AI_NO_VOICE));
 #endif
   }
+#endif  // CROSSINK_ASK_AI
 #if CROSSINK_AI_VOICE
   add(RowKind::VoiceVendor, 0, tr(STR_AI_ASSISTANT), AiVendorName(cfg.Provider()));
+#if !CROSSINK_ASK_AI
+  {  // without Ask AI the assistant's model sits here, as on the PickVoice page
+    const AiVendor voice = cfg.Provider();
+    if (voice == AiVendor::kGemini || voice == AiVendor::kChatGpt) {
+      const std::string model = cfg.VoiceModel(voice);
+      add(RowKind::VoiceModel, 0, tr(STR_AI_MODEL), model.empty() ? AiDefaultVoiceModel(voice) : model);
+    } else if (voice == AiVendor::kClaude) {
+      add(RowKind::Model, static_cast<uint8_t>(AiVendor::kClaude), tr(STR_AI_MODEL), cfg.Model(AiVendor::kClaude));
+    }
+  }
+#endif
 #endif
   const std::string language = cfg.Language();
   add(RowKind::Language, 0, tr(STR_AI_LANGUAGE),
       language.empty() ? tr(STR_AI_LANGUAGE_MENUS) : aiLanguageNameOf(language));
   add(RowKind::AddKeys, 0, tr(STR_AI_ADD_KEYS), "");
+#if CROSSINK_ASK_AI  // an OpenAI-compatible service answers Ask AI only
   {
     const std::string url = cfg.CustomUrl();
     add(RowKind::CustomService, 0, tr(STR_AI_CUSTOM_SERVICE), url.empty() ? tr(STR_AI_NOT_SET) : url);
   }
+#endif
   for (const AiVendor v : kTextVendors) {
     char label[48];
     std::snprintf(label, sizeof(label), tr(STR_AI_KEY_OF), AiVendorName(v));
@@ -412,7 +428,11 @@ void AiSettingsActivity::activate(const Row& row) {
       pickVendor();
       return;
     case RowKind::Model:
+#if CROSSINK_ASK_AI
       pickModel(mode == Mode::PickVoice ? AiVendor::kClaude : AiConfig::Get().TextProvider());
+#else
+      pickModel(AiVendor::kClaude);  // only the assistant's Claude model is listed without Ask AI
+#endif
       return;
     case RowKind::VoiceModel:
       pickVoiceModel();
