@@ -383,11 +383,12 @@ void WelcomeActivity::loop() {
     moveFocus(1);
     return;
   }
-  if (mappedInput.wasReleased(Button::Right) || mappedInput.wasReleased(Button::PageForward)) {
+  // Only Left / Right change step: on the X3 the page keys are Up / Down too, and moved the focus and the step at once.
+  if (mappedInput.wasReleased(Button::Right)) {
     goToStep(step + 1);
     return;
   }
-  if (mappedInput.wasReleased(Button::Left) || mappedInput.wasReleased(Button::PageBack)) {
+  if (mappedInput.wasReleased(Button::Left)) {
     if (step > 0) goToStep(step - 1);
     return;
   }
