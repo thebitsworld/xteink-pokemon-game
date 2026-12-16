@@ -33,6 +33,10 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      Sách, Pokémon, Vạn Quyển, Ứng dụng, Cài đặt), game tắt thì icon ẩn; chấm số / "!" trên icon game; mục "Thông báo"
      ở Hôm nay (cả kiểu thẻ lẫn Carousel) chỉ hiện khi có tin, thay thẻ Pokémon / Vạn Quyển; bỏ khung các khối, lề
      2,6 -> 4 mm, khoảng cách gấp đôi.
+     **Chủ chọn (2026-12-16):** Carousel chỉ còn bìa, tên sách, tác giả (chữ nhỏ), thanh tiến độ, căn giữa; máy phím dùng
+     gợi ý nút nhẹ (hướng 2: chữ nhỏ, không khung, sát mép dưới, như CrossInk) và thanh icon chuyển xuống dưới (trên dòng
+     gợi ý); Hôm nay kiểu thẻ bỏ mục Thông báo, thay bằng thanh thời tiết (Desk: nhiệt độ, trời, cao/thấp, AQI, giờ cập
+     nhật); thông báo game chỉ còn là chấm trên icon game. Bảng đã chọn: X3H2, X3CarouselH2, Main, Carousel.
 149. [nhỏ] **X3 tiếng Việt: chip "Đã xong" bị ẩn vì thiếu chỗ nhưng phím Lên/Xuống vẫn dừng ở nó** (con trỏ biến mất,
      Xác nhận chọn bộ lọc Đã xong). Có từ trước, thấy 2026-12-13.
 156. [nhỏ] **Plus: USB Drive tự thoát ngay khi vừa vào** (2026-12-15, chủ báo khi dọn thẻ để thử lại quét sách;
