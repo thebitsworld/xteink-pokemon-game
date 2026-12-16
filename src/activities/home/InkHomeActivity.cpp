@@ -607,16 +607,13 @@ void InkHomeActivity::render(RenderLock&&) {
   const int captionH = renderer.getLineHeight(t.caption.id);
   const int secondaryH = renderer.getLineHeight(t.secondary.id);
   const auto continueTextHeight = [&](const int coverW) {
-    int lines = 1;
+    const char* title = tr(STR_INK_NO_BOOK);
     if (!books_.empty()) {
       const auto& first = books_[0].book;
-      lines = std::max<int>(
-          1, static_cast<int>(renderer
-                                  .wrappedText(t.cardTitle.id,
-                                               first.title.empty() ? first.path.c_str() : first.title.c_str(),
-                                               w - coverW - t.gap, 3, t.cardTitle.style)
-                                  .size()));
+      title = first.title.empty() ? first.path.c_str() : first.title.c_str();
     }
+    const int lines = std::max<int>(
+        1, static_cast<int>(renderer.wrappedText(t.cardTitle.id, title, w - coverW - t.gap, 3, t.cardTitle.style).size()));
     return captionH + lines * renderer.getLineHeight(t.cardTitle.id) + 2 * secondaryH + t.gap / 2;
   };
   continueCover_ = {ink::mm(t, t.touch ? 15.0f : 12.0f), 0};
@@ -928,9 +925,15 @@ void InkHomeActivity::drawContinue(const int x, const int y, const int w, const 
   if (books_.empty()) {
     renderer.fillRectDither(x, coverY, continueCover_.w, continueCover_.h, Color::LightGray);
     renderer.drawRect(x, coverY, continueCover_.w, continueCover_.h, 1, true);
-    ink::textFit(renderer, t.cardTitle, tx, ty, tr(STR_INK_NO_BOOK), tw);
-    ty += renderer.getLineHeight(t.cardTitle.id);
-    ink::textFit(renderer, t.secondary, tx, ty, tr(STR_INK_NO_BOOK_HINT), tw);
+    // Wrapped: beside a large cover one line cut "Chưa mở cuốn nào".
+    for (const auto& line : renderer.wrappedText(t.cardTitle.id, tr(STR_INK_NO_BOOK), tw, 3, t.cardTitle.style)) {
+      ink::text(renderer, t.cardTitle, tx, ty, line.c_str());
+      ty += renderer.getLineHeight(t.cardTitle.id);
+    }
+    for (const auto& line : renderer.wrappedText(t.secondary.id, tr(STR_INK_NO_BOOK_HINT), tw, 2, t.secondary.style)) {
+      ink::text(renderer, t.secondary, tx, ty, line.c_str());
+      ty += renderer.getLineHeight(t.secondary.id);
+    }
     return;
   }
   const auto& book = books_[0];
