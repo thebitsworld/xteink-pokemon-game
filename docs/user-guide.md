@@ -352,11 +352,15 @@ exact choices can vary by device model and build.
 
 - **Screen Calibration**: If the edge of the screen looks cut off by the bezel, adjust each edge until the border is fully visible. **Reset to Defaults** undoes your changes. On the Metalio E-INK4 Plus it also has **Panel VCOM**: when the panel's factory VCOM cannot be read from the reader's Bluetooth chip, this measures it (or takes the number printed on the panel's label) and keeps it.
 
+- **UI text size**: **Default** or **Small**. Small sets the text of the menus, tabs, Today and the Library one
+  size smaller (more fits on a line, rows get shorter). It takes effect on the next screen drawn. The reader's
+  page text (Reader > Font Options), Lua apps and a few older screens keep their size.
+
 - **Refresh Frequency**: How often the screen does a full refresh while reading, to reduce ghosting (faint leftovers of the previous page). Choose every 1, 2, 3, 5, 10, 15, or 30 pages. The X4 Pro also offers **Never**.
 
 - **Dark Mode**: Show the screen with inverted colors (light text on a dark background).
 
-- The menus have one look on every device (the Inkdex UI, sized for each screen), so CrossInk's **UI Theme**, **UI Scale**, menu **Status Bar** and **Swap Library/File Browser** settings are gone. The time and battery show at the top of every menu.
+- The menus have one look on every device (the Inkdex UI, sized for each screen), so CrossInk's **UI Theme**, its **UI Scale** (see **UI text size** above), menu **Status Bar** and **Swap Library/File Browser** settings are gone. The time and battery show at the top of every menu.
 
 - **Sunlight Fading Fix** (button devices): A software fix for white X4 models that may fade in direct sunlight. "OFF" (default) or "ON".
 

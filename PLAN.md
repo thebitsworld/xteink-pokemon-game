@@ -241,8 +241,12 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
      trên X4 Pro và Plus (như 149 ở X3); ô sách chưa có bìa ở Thư viện X4 Pro chỉ còn "70 T..."; thẻ Pokémon ở Hôm nay
      chật chữ; Plus không có Noto 18 pt thường (chỉ đậm, main.cpp `inkUi18`) nên chữ thường lên 18 pt thành chữ đậm (hàng
      Cài đặt nửa đậm nửa thường). Chiều cao hàng, thanh tab, nút tính theo mm, không theo cỡ chữ. Màn hình vẽ bằng
-     UI_10 / UI_12 / SMALL (màn cũ), app Lua và trình đọc không đổi theo. Chờ chủ chọn: chỉ thêm mức Nhỏ (làm được ngay)
-     hay cả Lớn (cần: tab bar / chip / ô sách co theo chữ, Plus thêm 18 pt thường ~flash, Plus đang 96,2%).
+     UI_10 / UI_12 / SMALL (màn cũ), app Lua và trình đọc không đổi theo. **Chủ chọn (2026-12-16): làm mức Nhỏ, chưa làm Lớn.**
+     **Đã làm** (39e6886c1, f20301f6f; main, chưa phát hành): Cài đặt > Hiển thị > **Cỡ chữ giao diện: Mặc định / Nhỏ**
+     (`uiTextSize`, sau Kiểu Thư viện); theme dựng lại khi cài đặt đổi (`InkTheme.cpp` builtStep), màn kế tiếp lấy cỡ
+     mới. Giả lập Plus: chạm Nhỏ, chính trang Hiển thị, Hôm nay, Thư viện, Cài đặt vẽ cỡ nhỏ ngay, lưu `"uiTextSize":1`;
+     X3 với Nhỏ: không vỡ. (máy) Chưa thử trên máy thật. Mức Lớn: còn lại như trên (tab bar / chip / ô sách co theo
+     chữ, Plus thêm 18 pt thường).
 
 ## H. Mạng và nội dung
 

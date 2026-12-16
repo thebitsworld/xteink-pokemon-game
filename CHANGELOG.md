@@ -1,5 +1,20 @@
 ## [Unreleased]
 
+### Added
+
+- **Settings > Display > UI text size: Default / Small.** Small sets the menus, tabs, Today and the Library one text
+  size smaller; it takes effect on the next screen. The reader's page text, Lua apps and a few older screens keep
+  their size. (A larger size is not offered yet: it cut the tab labels and filter chips.)
+
+### Changed
+
+- **Today opens faster on the X4 Pro and Metalio Plus**: the covers drawn there and in the Library are kept in
+  memory and redrawn at once, the covers no longer take a slow division per pixel, and the week's reading is read
+  in one pass (Plus: from a tap on Today to the screen refreshing 1.45 s -> 0.42 s).
+- **A cover stopped by a key goes on where it stopped**: the next try skips reading the book's package and looking
+  the picture up in the ZIP again (up to 3.7 s per try on the X3), and the Library waits 1.5 s after a stopped cover
+  before the next.
+
 ## [2.11.1] - 2026-12-15
 
 ### Fixed
