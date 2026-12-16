@@ -15,6 +15,12 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
 148. [nhỏ] **Smoke test X4 Pro dừng ở "Recently Opened built the missing Library index"** (thấy 2026-12-13): bước
      RecentLibrary của `SimulatorSmokeTest` mong chỉ mục Thư viện chưa được dựng, nhưng quét ngầm (`library_scan`,
      v2.9.1) dựng nó trong lúc chờ. Cần sửa bước kiểm tra cho hợp với quét ngầm (không phải lỗi của máy).
+179. [nhỏ] **Smoke test X3 `--release-notes` và `--lua-apps` hỏng từ trước** (thấy 2026-12-16, đã hỏng ở v2.11.1 và
+     v2.12.0, không do 178): release-notes - Xác nhận ở Cài đặt > Hệ thống > Cập nhật không mở "Có gì mới" trong
+     smoke ("Expected current activity: ReleaseNotes"), dù làm bằng tay trên giả lập thì mở được; lua-apps - ô đầu
+     của Ứng dụng giờ là Pokémon nên Xác nhận không mở Trình chiếu ("Expected current activity: Slideshow"). Cần sửa
+     kịch bản test. Cùng ngày: v2.12.0 thiếu 1 chỗ trong `BASE_SETTINGS_CAPACITY` cho Cỡ chữ giao diện (smoke báo
+     "Base settings allocation mismatch"; chỉ cấp phát lại, không hỏng gì trên máy) - đã sửa ở main.
 149. [nhỏ] **X3 tiếng Việt: chip "Đã xong" bị ẩn vì thiếu chỗ nhưng phím Lên/Xuống vẫn dừng ở nó** (con trỏ biến mất,
      Xác nhận chọn bộ lọc Đã xong). Có từ trước, thấy 2026-12-13.
 156. [nhỏ] **Plus: USB Drive tự thoát ngay khi vừa vào** (2026-12-15, chủ báo khi dọn thẻ để thử lại quét sách;
