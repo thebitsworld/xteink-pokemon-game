@@ -125,7 +125,7 @@ both Power actions itself and the short- and long-press rows are hidden.
 - Previous Page
 - Long-press Text: what holding a word does - **Look Up**, **Clip**, or
   **Ask** (default; shows the selection toolbar with look up, highlight and,
-  on the Metalio Plus, Ask AI, which opens the voice assistant)
+  where available, Ask AI)
 - Pinch to Resize Font (on supported multi-touch devices)
 - Two-finger Screen Rotation (on supported multi-touch devices)
 - Tap to Hide Status Bar
