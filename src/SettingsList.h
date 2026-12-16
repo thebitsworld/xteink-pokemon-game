@@ -1341,8 +1341,8 @@ inline std::vector<SettingInfo> buildSystemUpdatesSettingsList(const std::vector
   settings.push_back(SettingInfo::Action(StrId::STR_CHECK_UPDATES, SettingAction::CheckForUpdates));
   settings.push_back(SettingInfo::Action(StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate));
 #endif
-  settings.push_back(SettingInfo::Action(StrId::STR_RELEASE_NOTES, SettingAction::ReleaseNotes));
   settings.push_back(SettingInfo::Action(StrId::STR_WELCOME_GUIDE, SettingAction::WelcomeGuide));
+  settings.push_back(SettingInfo::Action(StrId::STR_RELEASE_NOTES, SettingAction::ReleaseNotes));
   return settings;
 }
 
