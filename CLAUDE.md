@@ -23,9 +23,11 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   `cover-ram-log.txt` on the card; no serial on the X3). Plus backup: C:/Users/VuTQ/plus-backup/plus-1c2904d53abe.bin.
   The owner has no X4 / X4 Classic. Flash a unit only at Home, never while the owner uses it.
 - v2.11.1 (2026-12-15): clock sync asks time.google.com, time.cloudflare.com and pool.ntp.org (pool.ntp.org alone
-  stopped answering in Vietnam); tried on the Plus only (PLAN 175). Showing the failure reason on screen: PLAN 176.
-- Next, from PLAN: 175, 176, 157 (Plus Today tab ~1.3 s before its refresh), 158 (X3 covers restart from scratch after a cancel;
-  propose first), 156 (Plus USB Drive leaves at once), 159 (CBZ leftovers); Carousel Home ideas in PLAN 53.
+  stopped answering in Vietnam); the owner reports every unit syncs again (2026-12-16).
+- 2026-12-16 (main, not released): PLAN 157 Today on the Plus 1.45 -> 0.42 s (drawn covers kept in PSRAM,
+  `cover_cache` Drawn); 158 X3 covers go on at the decode after a cancel (`cover_at.bin`), not yet tried on the X3.
+- Next, from PLAN: 158 on the X3, 156 (Plus USB Drive leaves at once), 159 (CBZ leftovers), 161 (scan reopens folders by
+  path); Carousel Home ideas in PLAN 53.
 - Tools: scripts/dev (owner: keep session tools there, not in the scratchpad). `wsl_build_units.sh [x4pro] [x3] [plus]`
   builds test images in WSL clones (~/xpg-main, ~/xpg-plus, origin = the Windows working copy) into
   C:/Users/VuTQ/firmware-test; `wsl_host_test.sh`, `wsl_ctest_all.sh` run host tests; `sim_library_scan.sh` watches a

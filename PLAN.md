@@ -2,7 +2,7 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-16 (175-176: đồng bộ ngày giờ còn thử trên X3 / X4 Pro, lý do lỗi lên màn hình; bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-16 (175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
 chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
@@ -20,17 +20,19 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
 156. [nhỏ] **Plus: USB Drive tự thoát ngay khi vừa vào** (2026-12-15, chủ báo khi dọn thẻ để thử lại quét sách;
      X4 Pro vào được bình thường). Nghi: điều kiện "rút cáp" (BQ27220 đọc dưới -15 mA trong 2 s) gặp lúc máy đang
      xả pin dù cáp còn cắm. Chưa xem log; lần sau đọc `[usb]` / boot-log trên máy rồi mới sửa.
-157. [nhỏ] **Plus: tab Hôm nay chậm hơn các tab khác** (chủ yêu cầu điều tra, 2026-12-15). Đo qua serial (803519f2d,
-     test build, `CMD:TAP:68,1190,80`): danh sách sách có sau 0,07 s nhưng làm mới màn hình chỉ bắt đầu sau ~1,4 s
-     (Sách 0,35-0,45 s, Ứng dụng 0,28 s); một lần làm mới ~0,85 s. Không có dòng STALL, thẻ chỉ 7 sách gần đây: không
-     phải tra tệp. Nghi bước vẽ băng chuyền bìa (đọc thumb, phóng cho 1216 px) trong InkHomeActivity: đo từng bước
-     (LOG thời gian quanh render/vẽ bìa) trước khi sửa.
-158. [nhỏ] **X3: bìa đang làm bị huỷ thì lần sau làm lại từ đầu** (chủ yêu cầu, 2026-12-15). cover-ram-log X3
-     (803519f2d): "[12] Chiến Quốc Tung Hoành" thử 7 lần, mỗi lần 1,6-4,4 s (opf ~1 s, src tới 2,7 s) rồi `cancelled`
-     vì phím; sau đó một lần `no_room` (khối lớn nhất 98 -> 51 KB). Trên X3 bìa làm trên luồng chính trong
-     InkLibraryActivity::generateNextThumb (không có cover_worker), dừng khi có phím. Hướng: giữ phần đã làm được
-     (vị trí ảnh bìa trong ZIP / OPF đã đọc, hoặc ảnh giải mã dở) để lần sau đi tiếp, hoặc không thử lại cuốn vừa bị
-     huỷ cho tới khi màn hình đứng yên đủ lâu. Cần đề xuất cho chủ trước khi làm.
+157. (máy) **Plus: tab Hôm nay chậm hơn các tab khác**: **đã sửa 2026-12-16** (main, chưa phát hành). Đo trên Plus
+     (log `[HOME] Data ms` / `Render ms`): chạm tab -> bắt đầu làm mới ~1,45 s, gồm đọc thống kê tuần 360 ms
+     (`summarize` + `secondsFor` từng ngày, mỗi lần đọc lại tệp tháng) và vẽ Carousel 975 ms (một phép chia 64-bit
+     cho mỗi điểm ảnh của 5 bìa ~450x680; mở tệp ~65 ms, đọc dòng ~170 ms). Sửa: tuần đọc một lần
+     (`secondsForDays`), cột tính trước mỗi bìa, và bìa đã vẽ giữ trong PSRAM (một bit mỗi điểm, tối đa 24 bìa /
+     512 KB, `cover_cache` Drawn) để lần vẽ sau phát lại. Sau: ~0,42 s (dữ liệu ~0,3 s, vẽ 125 ms). Thư viện cũng dùng
+     phần giữ bìa. X4 Pro chưa đo; còn ~0,1 s ở thống kê, có thể giảm thêm nếu cần.
+158. (máy) **X3: bìa đang làm bị huỷ thì lần sau làm lại từ đầu**: **đã làm 2026-12-16** (main, chưa phát hành, chưa
+     thử trên X3; chủ bảo làm, không qua đề xuất). cover-ram-log X3 (803519f2d): "[12] Chiến Quốc Tung Hoành" thử 7 lần,
+     mỗi lần 1,6-4,4 s (opf ~1 s, src tới 2,7 s) rồi `cancelled` vì phím. Giờ Epub ghi chỗ ảnh bìa nằm trong sách
+     (`cover_at.bin` trong thư mục cache của sách: offset, độ dài, định dạng, href, cỡ tệp sách) khi tìm được, nên lần
+     sau vào thẳng bước giải mã; xoá khi bìa làm xong. Thư viện chờ 1,5 s sau một bìa bị phím dừng. Thử: cover-ram-log
+     trên thẻ X3, lần thử lại của cùng cuốn phải có opf=0 src≈0.
 
 ## B. Phát hành
 
@@ -227,14 +229,7 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 53. [vừa/lớn] **Chọn kiểu màn hình chính** (Mikeung có 12 kiểu; TSM Reader 5 kiểu và một kiểu tự chọn, xem N).
     **Bước đầu: kiểu Carousel: đã làm 2026-12-13** (chủ duyệt bản vẽ, xem "Đã xong"). Còn lại: các kiểu khác nếu chủ
     muốn. **(máy)** Carousel chưa thử trên máy thật.
-175. (máy) **Đồng bộ ngày giờ v2.11.1 trên X3 và X4 Pro** (ba máy chủ NTP, chờ 10 s): mới thử trên Plus (đặt giờ sau
-     ~4,8 s). Thử Cài đặt > Hệ thống > Đồng bộ ngày/giờ trên X3, X4 Pro; xem KOReader Sync (đặt giờ trước khi đồng bộ,
-     lỗi giờ chỉ ghi log) có chạy không.
-176. [nhỏ] **Đồng bộ ngày giờ thất bại thì ghi lý do lên màn hình** (thay "Kiểm tra đầu ra serial", mà người dùng không
-     xem được): không có chip đồng hồ, chưa có Wi-Fi, máy chủ NTP không trả lời (tên máy chủ, mã lỗi), ghi vào chip đồng
-     hồ lỗi. Đã viết ở nhánh local `ntp-diagnostics-042821a` (042821a58, 2026-12-15, làm song song với bản sửa
-     aea608de5 nên phần chọn máy chủ trùng và xung đột): lấy lại phần `lastSyncError()` (TrustedTime, HalClock,
-     ClockSyncActivity) trên nền v2.11.1, bỏ phần máy chủ.
+(175-176 đồng bộ ngày giờ: bỏ 2026-12-16, xem "Đã bỏ".)
 
 ## H. Mạng và nội dung
 
@@ -698,6 +693,8 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã bỏ (quyết định của chủ dự án)
 
+- 2026-12-16: 175 thử đồng bộ ngày giờ v2.11.1 trên X3 / X4 Pro và 176 ghi lý do lỗi lên màn hình: chủ báo máy thật đã
+  đồng bộ bình thường. Nhánh local `ntp-diagnostics-042821a` (042821a58) giữ phần lý do lỗi nếu cần lại.
 - 2026-12-11: đọc PDF trên máy (đề xuất: PDF quét chép ảnh JPEG thành `.cbz` như MOBI; PDF chữ ghép lại thành EPUB).
   Chủ máy: bỏ qua. PDF chữ nếu cần thì chuyển trên máy tính (xem 146).
 - 2026-12-06: 11 thử các game Lua còn lại trên Plus; 58 chơi Lua hai máy qua ESP-NOW (bỏ việc về game Lua).
