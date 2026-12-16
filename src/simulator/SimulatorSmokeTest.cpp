@@ -35,10 +35,13 @@
 #include "util/DictionaryRegistry.h"
 #include "util/ImageDisplayMode.h"
 #include "util/WordSelectNavigator.h"
+#include <ScalableFontConfig.h>
 #if CROSSINK_SCALABLE_FONTS
 #include <HalScalableFont.h>
+#if CROSSINK_SCALABLE_BUILTINS
 #include <ScalableBuiltins.h>
 #include <builtinFonts/bitter_12_regular.h>
+#endif
 
 #include <fstream>
 
@@ -166,7 +169,7 @@ struct EpubReaderCompletionSmokeTest {
     return fontId && SETTINGS.getReaderFontId() == fontId && reader.section && !reader.section->isBuilding() &&
            reader.activeSectionFontId == fontId;
   }
-#if !CROSSINK_SCALABLE_FONTS
+#if !CROSSINK_SCALABLE_BUILTINS
   static bool fontReload(EpubReaderActivity& reader) {
     RenderLock lock;
     if (!reader.section || reader.section->isBuilding()) return false;
@@ -534,7 +537,7 @@ struct SliderOrientationSmokeTest {
 };
 
 struct ReaderDrawerLayoutSmokeTest {
-#if CROSSINK_SCALABLE_FONTS
+#if CROSSINK_SCALABLE_BUILTINS
   template <typename Capture>
   static bool verifyTextDarkness(const Capture& capture) {
     RenderLock lock;
@@ -5850,7 +5853,7 @@ class SimulatorSmokeTest {
     const int baseFont = renderer.getFontIdForSize(readerFontId, 12);
     if (renderer.getFontPointSize(baseFont) != 12) fail("Missing body size");
     for (const uint8_t points : {8, 12, 24, 32, 44}) {
-#if CROSSINK_SCALABLE_FONTS
+#if CROSSINK_SCALABLE_BUILTINS
       if (!renderer.isSdCardFont(baseFont) &&
           renderer.getFontPointSize(renderer.getFontIdForSize(baseFont, points)) != points)
         fail("Missing scalable content size %u", unsigned(points));
@@ -5938,6 +5941,7 @@ class SimulatorSmokeTest {
   }
 
 #if CROSSINK_SCALABLE_FONTS
+#if CROSSINK_SCALABLE_BUILTINS
   void verifyScalableDropCaps() {
     const std::string htmlPath = "/scalable-drop-cap.xhtml";
     if (!Storage.writeFile(htmlPath.c_str(),
@@ -5978,10 +5982,13 @@ class SimulatorSmokeTest {
     }
     LOG_INF("SMOKE", "Bitter drop caps use 42/44/44 pt glyphs at 14/16/22 pt body sizes");
   }
+#endif
 
   void verifyPublisherFonts() {
     RenderLock lock;
+#if CROSSINK_SCALABLE_BUILTINS
     verifyScalableDropCaps();
+#endif
     const auto savedMode = SETTINGS.publisherFonts;
     if (savedMode != static_cast<uint8_t>(PublisherFonts::Accents))
       fail("Fresh settings did not default to Ignore Body Font");
@@ -6466,7 +6473,7 @@ class SimulatorSmokeTest {
 
   void verifyBitmapFontSizes() {
     const auto orientation = renderer.getOrientation();
-#if CROSSINK_SCALABLE_FONTS
+#if CROSSINK_SCALABLE_BUILTINS
     verifyBlockFontSizes(sdFontSystem.ensureBuiltInReaderFont(renderer), "s3-scalable");
 #elif CROSSINK_INK_LARGE_FONTS
     // The Plus carries 14 and 16 pt only: smaller sizes snap up to 14.
@@ -9301,6 +9308,7 @@ class SimulatorSmokeTest {
           LOG_INF("SMOKE", "Simulator smoke test passed: reader font layout");
           std::_Exit(0);
         }
+#if CROSSINK_SCALABLE_BUILTINS
         if (std::getenv("CROSSINK_SIMULATOR_SMOKE_TEXT_DARKNESS")) {
           if (!ReaderDrawerLayoutSmokeTest::verifyTextDarkness(
                   [&](const std::string& name) { captureStatusBarScreen(name.c_str()); }))
@@ -9308,6 +9316,7 @@ class SimulatorSmokeTest {
           LOG_INF("SMOKE", "Simulator smoke test passed: text darkness");
           std::_Exit(0);
         }
+#endif
         if (std::getenv("CROSSINK_SIMULATOR_SMOKE_PUBLISHER_FONTS")) {
           verifyPublisherFonts();
           LOG_INF("SMOKE", "Simulator smoke test passed: publisher fonts");
@@ -9501,7 +9510,9 @@ class SimulatorSmokeTest {
         verifyStatusBarSettings();
         verifyMixedPageGestures();
 #if CROSSINK_SCALABLE_FONTS
+#if CROSSINK_SCALABLE_BUILTINS
         verifyBlockFontSizes(sdFontSystem.ensureBuiltInReaderFont(renderer));
+#endif
         if (const char* family = std::getenv("CROSSINK_SIMULATOR_SMOKE_FONT_FAMILY")) {
           // Exercise the production registry, adapter, size cache, and dictionary
           // handoff before the normal reader navigation smoke sequence.
@@ -10649,7 +10660,7 @@ class SimulatorSmokeTest {
           LOG_INF("SMOKE", "Simulator smoke test passed: Unicode spaces and EPUB rendering");
           std::_Exit(0);
         }
-#if !CROSSINK_SCALABLE_FONTS
+#if !CROSSINK_SCALABLE_BUILTINS
         if (!EpubReaderCompletionSmokeTest::fontReload(
                 *static_cast<EpubReaderActivity*>(activityManager.simulatorCurrentActivity())))
           fail("Bitmap font reload lost live section or reading position");
