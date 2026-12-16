@@ -23,8 +23,8 @@ existing touchscreen and Up + Down behavior.
 
 ## Tabs
 
-The Inkdex UI has five tabs along the bottom of the screen: **Today**, **Library**, **Pokémon**, **Apps** and
-**Settings**. Tap one to open it. On the **Today** tab, tap the book under **Continue reading** to open it, or a
+The Inkdex UI has up to seven tabs along the bottom of the screen: **Today**, **Library**, **Pokémon**, **Vạn
+Quyển**, **Photo Slideshow** (opens the slideshow's settings), **Apps** and **Settings**. Tap one to open it. On the **Today** tab, tap the book under **Continue reading** to open it, or a
 recent cover to open that book.
 
 ### Browse Files

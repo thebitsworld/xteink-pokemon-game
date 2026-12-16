@@ -10,8 +10,24 @@
   (Applications, Photo Slideshow, Desk, Game Boy, a Bluetooth remote, reading stats) and a few tips. Up to ten steps,
   only what the reader has; every step can be skipped, and a step that opens Settings or a download comes back where
   it was. Open it again in Settings > System > Updates > Getting started.
+- **New tab bar** on every reader: the tab you are on shows its name beside its icon, the others share the rest;
+  up to seven tabs with **Vạn Quyển** and **Photo Slideshow** (its icon opens the slideshow's settings, on the folder
+  row until a folder is chosen, else on Start). A game or the slideshow switched off leaves the bar. Pokémon trainers
+  waiting show as a number on the Pokémon icon and news in Vạn Quyển as a "!" (the game cards left Today). On the X3
+  and X4 the strip moved to the bottom, above a light line of key hints without frames.
+- **Today, cards style redrawn**: no frames, wider margins, the book (a larger cover), the week's reading (a taller
+  chart and the daily average) and a **weather bar** from Desk's last report (temperature, sky, place, high / low,
+  AQI, when it was made), centred down the screen; without a report the bar is left out and the cover and chart grow.
+- **Today, Carousel**: only the covers, a one-line title, the author and the progress, centred; under them **a note of
+  your own or a quote** (Settings > Display > Carousel style: the line on / off, the note, a quote or nothing without
+  one, a new quote every day or never, another quote now, the quote set in use, **Download quotes (Wi-Fi)**). Your own
+  quotes: `quotes.txt` at the card's root, one "quote — author" a line.
 - **Language pack downloads restart the reader by themselves** 3 s after the pack is in, as the screen says (it waited
   for OK).
+
+### Fixed
+
+- **With the Pokémon game switched off, its tab no longer shows**, and opening it can no longer hang the reader.
 
 ## [2.12.0] - 2026-12-16
 

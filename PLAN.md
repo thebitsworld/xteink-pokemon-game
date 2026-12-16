@@ -20,14 +20,17 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      smoke ("Expected current activity: ReleaseNotes"), dù làm bằng tay trên giả lập thì mở được; lua-apps - ô đầu
      của Ứng dụng giờ là Pokémon nên Xác nhận không mở Trình chiếu ("Expected current activity: Slideshow"). Cần sửa
      kịch bản test. Cùng ngày: v2.12.0 thiếu 1 chỗ trong `BASE_SETTINGS_CAPACITY` cho Cỡ chữ giao diện (smoke báo
-     "Base settings allocation mismatch"; chỉ cấp phát lại, không hỏng gì trên máy) - đã sửa ở main.
+     "Base settings allocation mismatch"; chỉ cấp phát lại, không hỏng gì trên máy) - đã sửa ở main. Còn: smoke
+     X3 / X4 Pro tuyến cơ bản (không cờ) dừng ở "Full Library did not build its deferred index" (đã hỏng ở 53242d2ca,
+     trước đợt 182, nên không do 182; phần Thư viện quét ngầm từ v2.11.0 - cần xem lại bài test).
 180. [vừa] **Font TTF / OTF trên X4 Pro và Plus** (chủ hỏi 2026-12-16: "crossink trước đấy đã hỗ trợ ttf"). CrossInk gốc
      đọc .ttf/.otf trực tiếp trên máy có PSRAM (cờ `CROSSINK_SCALABLE_FONTS=1`, TTF Rendering, cỡ 8-22 pt); các env
      `pokemon-*` chưa từng bật (chỉ env CrossInk cũ có, bị xoá ở fb0dc1f54), nên mọi máy chỉ dùng .cpfont. Đề xuất:
      dựng thử X4 Pro / Plus có bật cờ để đo flash (đang 97,5% / 96,5%) và RAM, Plus chưa từng chạy phần này (tốc độ
      dựng trang ở 1216 px), giao diện cài đặt font cần đưa sang Inkdex. X3 / X4 không làm được (không PSRAM). Chờ chủ.
 181. [nhỏ] **Tắt Pokémon trong Cài đặt nhưng icon Pokémon vẫn ở khay, bấm vào treo máy** (chủ báo 2026-12-16). Đúng: tắt
-     game thì icon ẩn. Sửa cùng 182.
+     game thì icon ẩn. Sửa cùng 182. **Đã làm 2026-12-16** (main, ccb65675d): tab ẩn, Home không mở game đang tắt;
+     chưa thử trên máy.
 182. [vừa] **Giao diện cập nhật: thoáng hơn, khay chỉ icon, icon Vạn Quyển, thông báo game** (chủ yêu cầu 2026-12-16,
      bản xem trước: https://claude.ai/artifact/S9Ho6zv3jq42HP8L3KeUEd, chờ chủ duyệt). Khay 6 icon không chữ (Hôm nay,
      Sách, Pokémon, Vạn Quyển, Ứng dụng, Cài đặt), game tắt thì icon ẩn; chấm số / "!" trên icon game; mục "Thông báo"
@@ -44,6 +47,9 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      dụng, Cài đặt; tắt game / tắt Trình chiếu ảnh thì icon đó ẩn. Trình chiếu ảnh không phải trang (không có trạng thái
      đang chọn): bấm icon mở bảng cài đặt của `SlideshowActivity` - chưa chọn thư mục thì con trỏ ở **Thư mục ảnh**, đã
      chọn thì con trỏ ở **Bắt đầu** (bấm thêm một lần là chạy); bảng vẫn cho đổi thư mục / thời gian / kiểu / ngẫu nhiên.
+     **Đã làm 2026-12-16** (main, ccb65675d..c791845b3): khay 7 tab, chấm số / "!", Hôm nay kiểu thẻ không khung có thanh
+     thời tiết, Carousel rút gọn, máy phím khay dưới + gợi ý nút nhẹ. Đã xem trên giả lập X3, X4 Pro, Plus
+     (`sim_ui_shots.sh`, có / không thời tiết, có / không sách); chưa thử trên máy. Ảnh thử: xem mục 2 nhóm B.
 183. [vừa] **Carousel: dòng chữ dưới bìa (ghi chú / câu nói hay)** (chủ đề nghị và duyệt 2026-12-16, thiết kế trên canvas
      182: bảng CarouselNote, CarouselQuote, X3CarouselQuote, SettingsCarousel). Bật/tắt ở Cài đặt > Hiển thị >
      Kiểu Carousel; ghi chú ~120 ký tự (bàn phím trên máy hoặc web Chuyển tệp), tối đa 2 dòng X3 / 3 dòng Plus; chưa có
@@ -58,6 +64,12 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      4 dòng Plus, dài hơn thì chữ nhỏ một cỡ, vẫn không vừa thì cắt ở ranh giới từ + "…" (Cài đặt hiện toàn văn). Câu
      nói: khi chọn câu bỏ qua câu không vừa chỗ trên màn hình đó; không câu nào vừa thì câu ngắn nhất, chữ nhỏ một cỡ,
      cắt "…"; tác giả luôn đủ. Dòng > 500 ký tự hoặc sai dạng bị bỏ khi đọc tệp, Cài đặt ghi số dòng bị bỏ.
+     **Đã làm 2026-12-16** (main, 5bf9e72a9..ffa1ad175): `src/util/Quotes.*`, `QuoteLine.h` (host test quote_line),
+     `QuoteDownloadActivity`, Cài đặt > Hiển thị > Kiểu Carousel; bộ tải ở `assets/quotes/quotes-{vi,en}.txt` (~100
+     câu mỗi bộ), đăng ở release `quotes-1` của thebitsworld/xteink-pokemon-fonts (máy tải
+     `.../releases/download/quotes-1/quotes-<vi|en>.txt`). Mặc định: dòng chữ bật, chưa ghi chú thì câu nói đổi mỗi
+     ngày. Giả lập: ghi chú dài (Plus chữ nhỏ 4 dòng, X3 3 dòng, cắt "…"), /quotes.txt tự soạn (2 câu, bỏ 1 dòng). Chưa
+     thử tải qua Wi-Fi trên máy.
 149. [nhỏ] **X3 tiếng Việt: chip "Đã xong" bị ẩn vì thiếu chỗ nhưng phím Lên/Xuống vẫn dừng ở nó** (con trỏ biến mất,
      Xác nhận chọn bộ lọc Đã xong). Có từ trước, thấy 2026-12-13.
 156. [nhỏ] **Plus: USB Drive tự thoát ngay khi vừa vào** (2026-12-15, chủ báo khi dọn thẻ để thử lại quét sách;

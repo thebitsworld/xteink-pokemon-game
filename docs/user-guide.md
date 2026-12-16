@@ -141,8 +141,15 @@ Open it again any time in **Settings > System > Updates > Getting started**. Fin
 ### 3.1 Home Screen
 
 This firmware has one look, the Inkdex UI, on every device. Outside a book you
-move between five tabs. Touch readers show them as a tab bar at the bottom of
-the screen; button readers show a tab strip at the top, where **Left/Right**
+move between up to seven tabs: Today, Library, Pokémon, Vạn Quyển, Photo
+Slideshow, Apps and Settings (a game or the slideshow switched off leaves the
+bar). The tab you are on shows its name beside its icon; the others are icons
+only. A number on the Pokémon icon counts the trainers waiting, a "!" on Vạn
+Quyển says something waits there. Photo Slideshow is not a page: its icon opens
+the slideshow's settings, on the folder row while no folder is chosen, else on
+Start. Touch readers show the tabs as a bar at the bottom of the screen; button
+readers show them as a strip at the bottom too, above a light line of key
+hints, where **Left/Right**
 change tab and **Up/Down** (the side buttons) move through the tab (every list
 wraps around at either end; hold a side button to turn a page). **Settings >
 Controls > Key style > Front keys move** swaps that for 2.10.0's keys (see
@@ -150,18 +157,35 @@ Controls > Key style > Front keys move** swaps that for 2.10.0's keys (see
 **Today** tab.
 
 - **Today**: the book you are reading, with its cover (tap or select it to
-  continue); your reading minutes today, streak and last 7 days (opens Reading
-  Stats); your Pokémon (opens the game); and the weather Desk last fetched
-  (opens Desk). With **Settings > Display > Home style: Carousel**, Today shows
+  continue); your reading minutes today, streak, daily average and last 7 days
+  (opens Reading Stats); and a weather bar from the report Desk last fetched
+  (opens Desk; Today never turns Wi-Fi on, and without a report under 12 hours
+  old the bar is left out and the cover and chart grow). With **Settings >
+  Display > Home style: Carousel**, Today shows
   your recent books instead (up to 8): the one you pick has its cover large in
   the middle with the books before and after it on each side, then its title,
-  author, progress and today's reading minutes. **Up/Down** (the side buttons)
+  author and progress. Under them goes a short line: your own note, or a quote
+  (see Carousel style below). **Up/Down** (the side buttons)
   or a swipe left or right pick the book; **Confirm** or a tap on the middle cover
   opens it; a tap on a side cover moves to it; **Back** returns to the latest
   book. A cover the reader has no memory to make shows the book's title.
   Covers are made once and kept on the card; the first time, a large cover can
   take a few seconds on the X3 and X4, and any button stops it (it is made again
   later) so the reader always answers.
+
+  **Settings > Display > Carousel style** sets that line: **Line under the
+  covers** on or off; **My note** (up to 200 characters, typed on the reader or
+  on the File Transfer page's settings; shown in up to 3 lines on button
+  readers and 4 on touch ones, one size smaller if longer, then cut at a word
+  with "…"); **Without a note**: a quote or nothing; **Change the quote** every
+  day or never, and **Another quote now**. Quotes come from the first set that
+  has one: `quotes.txt` at the card's root (your own, one quote a line, the
+  author after " — ", e.g. `Học mà không nghĩ thì mờ mịt. — Khổng Tử`), the set
+  **Download quotes (Wi-Fi)** fetches for the reader's language (about 100
+  quotes, kept in `/.crosspoint/quotes/`), then about 30 built in. A quote that
+  does not fit the lines is skipped. **Quote set** shows the set in use and how
+  many of its lines were skipped (longer than 500 characters or without
+  " — "); select it to read the card again.
 - **[Library](#34-library-screen)**: your books as a grid of covers or a list of titles, with filter
   chips and a **More** menu for **[Folders](#33-browse-files-screen)**,
   **[File Transfer](#35-file-transfer-screen)**, **OPDS Browser** (once you have
