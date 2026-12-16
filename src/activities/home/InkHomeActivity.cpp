@@ -625,7 +625,7 @@ void InkHomeActivity::render(RenderLock&&) {
                                : 0;
   const int blocks = 1 + (hasWeek_ ? 1 : 0) + (weather ? 1 : 0);
   const int minGap = t.gap + 2 * ring;
-  const int wideGap = ink::mm(t, 7.0f) + 2 * ring;
+  const int wideGap = ink::mm(t, t.touch ? 7.0f : 5.0f) + 2 * ring;  // X3 board: 60 px gaps, 180x270 cover
   int free = bottom - top - continueH - readingH - weatherH;
   // The cover grows (or on a short screen shrinks) until the gaps are at their widest; larger without the weather.
   const int target = free - (blocks + 1) * wideGap;
