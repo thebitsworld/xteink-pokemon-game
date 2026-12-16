@@ -1,5 +1,49 @@
 # X3 release checklist
 
+## Release steps (do these every time)
+
+The way every release is made (owner, 2026-12-16). Only when the owner says "release" in that session. Commands run
+from Git Bash on the dev machine; `gh` exists only in WSL, so the GitHub steps go through `wsl -d Ubuntu-26.04`.
+The longer checklist further down is the background for these steps.
+
+1. **Pick the version.** `X.Y.Z`: a new feature raises Y (2.11.1 -> 2.12.0), fixes only raise Z (2.11.0 -> 2.11.1).
+   A tag with a hyphen (`v2.12.0-beta.1`) makes a prerelease.
+2. **Host tests and builds pass on the commit to release.**
+   - `MSYS_NO_PATHCONV=1 wsl -d Ubuntu-26.04 -- bash /mnt/c/projects/xteink-pokemon-game/scripts/dev/wsl_ctest_all.sh`
+     (every ctest, ~3000; must say `100% tests passed`).
+   - `node --test site/test/*.test.mjs` when `site/` changed.
+   - `MSYS_NO_PATHCONV=1 wsl -d Ubuntu-26.04 -- bash /mnt/c/projects/xteink-pokemon-game/scripts/dev/wsl_build_units.sh x4pro x3 plus`
+     (all `rc=0`; CI builds the release images again, this catches a broken build before the tag).
+3. **Docs, in their own commit** (`docs: ...`):
+   - `CHANGELOG.md`: rename `## [Unreleased]` to `## [X.Y.Z] - <date>` and put a new empty `## [Unreleased]` above
+     it. The release notes are this section (CI fails without it). Write for readers, one bold line per change.
+   - `PLAN.md`: item 2 "Bản phát hành tiếp theo" gets the new release first; items done since the last release
+     say `(vX.Y.Z)` instead of "main, chưa phát hành"; the header's "Cập nhật lần cuối".
+   - `CLAUDE.md` "Where things stand": the date, the released version, what it carries, what is next.
+   - User guide (`docs/user-guide.md`, `docs/controls.md`) and the site manuals (`site/manual.html`,
+     `site/en/manual.html`) for every new setting or changed behaviour.
+4. **Version, in the release commit**: `platformio.ini` `[pokemon] version = X.Y.Z`; commit
+   `Release X.Y.Z: <the main changes>`.
+5. **Push main, then the tag** (from WSL, so `gh` supplies the credentials; never run `gh auth setup-git`):
+   ```
+   MSYS_NO_PATHCONV=1 wsl -d Ubuntu-26.04 -- bash -c "cd /mnt/c/projects/xteink-pokemon-game && \
+     git -c credential.helper='!gh auth git-credential' push origin main && \
+     git tag vX.Y.Z && git -c credential.helper='!gh auth git-credential' push origin vX.Y.Z"
+   ```
+6. **Wait for the Release workflow** (~15 min; it builds X3/X4, X4 Pro, X4 Classic and the Plus and publishes the
+   release with the CHANGELOG section as notes):
+   `gh run list -R thebitsworld/xteink-pokemon-game -w Release -L 1`, then `gh run watch <id> --exit-status`.
+   A failed Plus job still publishes the release without the Plus files: check the asset list.
+7. **Copy the hand-made assets from the previous release** (Pokémon art, Vạn Quyển art, Plus voices, with their
+   `.sha256`): `scripts/dev/release_copy_assets.sh vX.Y.Z v<previous>` (in WSL, see its header). When the art
+   changed, build and upload the new pack instead.
+8. **Check the release**: 25 assets (as v2.11.1 and v2.12.0 had), not a prerelease, not a draft, shown as Latest
+   (`gh release view vX.Y.Z --json assets,isPrerelease,isDraft`); the Site workflow starts by itself after the
+   Release and copies the new firmware next to the web flasher.
+9. **Tell the owner** the release link and which units have not run this exact build yet; keep the on-unit checks
+   in PLAN.
+
+
 Use this checklist for one exact commit and one exact firmware binary. A check
 performed on another build is not evidence for the release candidate.
 

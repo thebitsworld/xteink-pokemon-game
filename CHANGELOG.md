@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.12.0] - 2026-12-16
+
 ### Added
 
 - **Settings > Display > UI text size: Default / Small.** Small sets the menus, tabs, Today and the Library one text
@@ -14,6 +16,13 @@
 - **A cover stopped by a key goes on where it stopped**: the next try skips reading the book's package and looking
   the picture up in the ZIP again (up to 3.7 s per try on the X3), and the Library waits 1.5 s after a stopped cover
   before the next.
+- **A book without a cover is known at once**: when the book names no cover picture, the Library marks it after the
+  first try instead of the second (books with a big package took 2.5-5 s a try on the X3).
+
+### Fixed
+
+- **Covers named with Windows separators** (`image\cover.jpg` in the book's package) are found; such books used to
+  show no cover.
 
 ## [2.11.1] - 2026-12-15
 

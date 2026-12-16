@@ -5,7 +5,7 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. Earlier handoff notes are archived in
 [docs/development/handoff-history.md](docs/development/handoff-history.md) (and git history before 2026-10-08).
 
-## Where things stand (2026-12-16, v2.11.1 released)
+## Where things stand (2026-12-16, v2.12.0 released)
 
 - Open work, on-unit checks, ideas and the owner's decisions: [PLAN.md](PLAN.md) only. What shipped:
   [CHANGELOG.md](CHANGELOG.md). Every earlier handoff note (feature history, measurements, how things were found):
@@ -24,10 +24,13 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   The owner has no X4 / X4 Classic. Flash a unit only at Home, never while the owner uses it.
 - v2.11.1 (2026-12-15): clock sync asks time.google.com, time.cloudflare.com and pool.ntp.org (pool.ntp.org alone
   stopped answering in Vietnam); the owner reports every unit syncs again (2026-12-16).
-- 2026-12-16 (main, not released): PLAN 157 Today on the Plus 1.45 -> 0.42 s (drawn covers kept in PSRAM,
-  `cover_cache` Drawn); 158 X3 covers go on at the decode after a cancel (`cover_at.bin`), not yet tried on the X3.
-- Next, from PLAN: 158 on the X3, 156 (Plus USB Drive leaves at once), 159 (CBZ leftovers), 161 (scan reopens folders by
-  path); Carousel Home ideas in PLAN 53.
+- v2.12.0 (2026-12-16): Settings > Display > UI text size Default / Small (PLAN 177; `uiTextSize`, `FontIds::step`,
+  theme rebuilt when it changes); Today on the Plus 1.45 -> 0.42 s (PLAN 157: drawn covers kept in PSRAM, `cover_cache`
+  Drawn); X3 covers go on after a cancel (PLAN 158: `cover_at.bin` keeps the stored range or the ZIP entry; tried on
+  the X3: the retry had opf=0), coverless books marked at once, `\` in cover hrefs.
+- **Release: follow docs/release-checklist.md "Release steps"** (owner, 2026-12-16: every release the same way).
+- Next, from PLAN: 158 (a stopped cover finished on a later try, X3), 156 (Plus USB Drive leaves at once), 159 (CBZ
+  leftovers), 161 (scan reopens folders by path), 177 Large size if wanted; Carousel Home ideas in PLAN 53.
 - Tools: scripts/dev (owner: keep session tools there, not in the scratchpad). `wsl_build_units.sh [x4pro] [x3] [plus]`
   builds test images in WSL clones (~/xpg-main, ~/xpg-plus, origin = the Windows working copy) into
   C:/Users/VuTQ/firmware-test; `wsl_host_test.sh`, `wsl_ctest_all.sh` run host tests; `sim_library_scan.sh` watches a
