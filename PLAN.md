@@ -2,7 +2,7 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-17 (185 font giao diện Plus gọn lại, font lên PSRAM: chủ chọn, chưa làm). Trước đó 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
 chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
@@ -52,6 +52,27 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      "Hỏi AI" trên thanh chọn chữ mở trợ lý với đoạn đã chọn; Cài đặt > AI chỉ còn trợ lý (ai trả lời + model), ngôn
      ngữ, khoá, cập nhật model (bỏ "Trả lời bởi", giọng đọc câu trả lời, dịch vụ kiểu OpenAI). Hướng dẫn bắt đầu đổi
      chữ phần AI. Còn: (máy) thử trên Plus: mục Trợ lý AI trong sách, Hỏi AI trên đoạn chọn, trang Cài đặt AI.
+185. [lớn] **Font giao diện Plus gọn lại, font giải nén lên PSRAM** (chủ chọn 2026-12-17, chưa làm). Plus đang có 7 cỡ
+     giao diện 1-bit `notoui_*` (8, 10, 12, 14, 16 thường/đậm, 18 đậm, 22 đậm; 885 KB, không nén) cộng font đọc Noto
+     Sans 14/16 2-bit (267 KB). Đo trên bản 6fb1bb992 (Plus 98,0%). Chủ chọn:
+     - **Bỏ cỡ 22 đậm** (162 KB): tiêu đề màn hình dùng 18 đậm (InkUi đã tự lùi xuống khi `size22` = 0); mức Nhỏ thì
+       tiêu đề 16 đậm.
+     - **Bỏ cỡ 8** (36 KB): Lua "small" trên Plus dùng `notoui_10` (LuaRunner `LUA_SMALL_FONT_ID`); thử lại các app
+       Lua dùng chữ nhỏ (tràn chữ).
+     - **Bỏ font đọc Noto Sans 14/16 trên Plus** (267 KB), đọc sách bằng chính font giao diện `notoui` 14/16 thường /
+       đậm (1-bit, không khử răng cưa: chủ chấp nhận). Kiểm: `NOTOSANS_14/16_FONT_ID` trỏ sang `notoui`, cache trang
+       dựng lại một lần, Lua "noto14/16", thanh trạng thái trong sách, mục Font ở menu đọc, smoke test Plus.
+     - **Nén bộ `notoui`** (`--compress --zopfli` trong lib/EpdFont/scripts/convert-builtin-fonts.sh, như font đọc;
+       ước 350-450 KB; kiểm fontconvert nén được 1-bit) và **giải nén cả font lên PSRAM** một lần (lúc khởi động hoặc
+       lần đầu dùng font) thành bản không nén, để vẽ nhanh như từ flash và không còn giải nén lại theo nhóm
+       (`FontDecompressor` chỉ giữ 24 nhóm). Ước ~550 KB PSRAM cho bộ còn lại.
+     - **Giải nén lên PSRAM cho mọi font**, cả font trên thẻ (.cpfont) và TTF, trên các máy có PSRAM (X4 Classic, X4
+       Pro, Plus; X3 không có PSRAM giữ như cũ). Cần đo trước: một họ font Plus trên thẻ 12-20 MB (cả họ không vừa
+       8 MB PSRAM) nên chỉ nạp mặt chữ (cỡ + kiểu) đang dùng, có trần dung lượng và giải phóng khi đổi font; TTF: đọc
+       cả tệp .ttf vào PSRAM (FreeType mở từ bộ nhớ) thay vì đọc dần từ thẻ, xem FreeInkFont đang đọc thế nào.
+     Ước lấy lại trên Plus ~800 KB-1 MB flash (còn khoảng 1 MB trống, đủ bật CFF). Cần đo: thời gian khởi động / lần
+     đầu mở font, vẽ Hôm nay (157) và lật trang trên Plus, PSRAM còn trống, quét màn epdiy có bị chậm khi đọc PSRAM.
+     Chụp giả lập trước / sau (tiêu đề 18, chữ sách 1-bit) cho chủ xem trước khi chốt.
 181. [nhỏ] **Tắt Pokémon trong Cài đặt nhưng icon Pokémon vẫn ở khay, bấm vào treo máy** (chủ báo 2026-12-16). Đúng: tắt
      game thì icon ẩn. Sửa cùng 182. **Đã làm 2026-12-16** (main, ccb65675d): tab ẩn, Home không mở game đang tắt;
      chưa thử trên máy.
