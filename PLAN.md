@@ -233,6 +233,16 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     **Bước đầu: kiểu Carousel: đã làm 2026-12-13** (chủ duyệt bản vẽ, xem "Đã xong"). Còn lại: các kiểu khác nếu chủ
     muốn. **(máy)** Carousel chưa thử trên máy thật.
 (175-176 đồng bộ ngày giờ: bỏ 2026-12-16, xem "Đã bỏ".)
+177. [vừa] **Cỡ chữ giao diện** (chủ hỏi 2026-12-16; CrossInk có "Cỡ giao diện" Nhỏ / Lớn, `uiScale`, bỏ khỏi Cài đặt
+     2026-12-01 khi còn một giao diện, fb0dc1f54). Thử trên giả lập (a7e41599f: `FontIds::step` dời 5 cỡ chữ của theme
+     lên / xuống một bậc, `CROSSINK_UI_FONT_STEP`; ảnh bằng `scripts/dev/sim_ui_shots.sh`, X3 / X4 Pro / Plus):
+     **Nhỏ hơn (-1)**: không vỡ gì trên cả ba máy (chữ nhỏ, thoáng hơn; X3/X4 không có 8 pt nên chú thích giữ 10 pt).
+     **Lớn hơn (+1)** vỡ: thanh tab X4 Pro cắt chữ ("Hôm n...", "Pokém...", "Ứng d..."); chip "Đã xong" ở Thư viện mất
+     trên X4 Pro và Plus (như 149 ở X3); ô sách chưa có bìa ở Thư viện X4 Pro chỉ còn "70 T..."; thẻ Pokémon ở Hôm nay
+     chật chữ; Plus không có Noto 18 pt thường (chỉ đậm, main.cpp `inkUi18`) nên chữ thường lên 18 pt thành chữ đậm (hàng
+     Cài đặt nửa đậm nửa thường). Chiều cao hàng, thanh tab, nút tính theo mm, không theo cỡ chữ. Màn hình vẽ bằng
+     UI_10 / UI_12 / SMALL (màn cũ), app Lua và trình đọc không đổi theo. Chờ chủ chọn: chỉ thêm mức Nhỏ (làm được ngay)
+     hay cả Lớn (cần: tab bar / chip / ô sách co theo chữ, Plus thêm 18 pt thường ~flash, Plus đang 96,2%).
 
 ## H. Mạng và nội dung
 
@@ -696,6 +706,8 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã bỏ (quyết định của chủ dự án)
 
+- 2026-12-16: làm bìa trên Plus / X4 Pro nhanh hơn (đề xuất: chờ yên sau phím 2 s -> 0,7 s trong `cover_worker`,
+  bìa đầu tiên hiện ngay, vẽ lại mỗi 1 s thay vì 2 s): chủ "thôi, không làm nữa".
 - 2026-12-16: 175 thử đồng bộ ngày giờ v2.11.1 trên X3 / X4 Pro và 176 ghi lý do lỗi lên màn hình: chủ báo máy thật đã
   đồng bộ bình thường. Nhánh local `ntp-diagnostics-042821a` (042821a58) giữ phần lý do lỗi nếu cần lại.
 - 2026-12-11: đọc PDF trên máy (đề xuất: PDF quét chép ảnh JPEG thành `.cbz` như MOBI; PDF chữ ghép lại thành EPUB).
