@@ -26,6 +26,13 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      `pokemon-*` chưa từng bật (chỉ env CrossInk cũ có, bị xoá ở fb0dc1f54), nên mọi máy chỉ dùng .cpfont. Đề xuất:
      dựng thử X4 Pro / Plus có bật cờ để đo flash (đang 97,5% / 96,5%) và RAM, Plus chưa từng chạy phần này (tốc độ
      dựng trang ở 1216 px), giao diện cài đặt font cần đưa sang Inkdex. X3 / X4 không làm được (không PSRAM). Chờ chủ.
+181. [nhỏ] **Tắt Pokémon trong Cài đặt nhưng icon Pokémon vẫn ở khay, bấm vào treo máy** (chủ báo 2026-12-16). Đúng: tắt
+     game thì icon ẩn. Sửa cùng 182.
+182. [vừa] **Giao diện cập nhật: thoáng hơn, khay chỉ icon, icon Vạn Quyển, thông báo game** (chủ yêu cầu 2026-12-16,
+     bản xem trước: https://claude.ai/artifact/S9Ho6zv3jq42HP8L3KeUEd, chờ chủ duyệt). Khay 6 icon không chữ (Hôm nay,
+     Sách, Pokémon, Vạn Quyển, Ứng dụng, Cài đặt), game tắt thì icon ẩn; chấm số / "!" trên icon game; mục "Thông báo"
+     ở Hôm nay (cả kiểu thẻ lẫn Carousel) chỉ hiện khi có tin, thay thẻ Pokémon / Vạn Quyển; bỏ khung các khối, lề
+     2,6 -> 4 mm, khoảng cách gấp đôi.
 149. [nhỏ] **X3 tiếng Việt: chip "Đã xong" bị ẩn vì thiếu chỗ nhưng phím Lên/Xuống vẫn dừng ở nó** (con trỏ biến mất,
      Xác nhận chọn bộ lọc Đã xong). Có từ trước, thấy 2026-12-13.
 156. [nhỏ] **Plus: USB Drive tự thoát ngay khi vừa vào** (2026-12-15, chủ báo khi dọn thẻ để thử lại quét sách;
