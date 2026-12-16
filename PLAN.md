@@ -254,6 +254,14 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
      mới. Giả lập Plus: chạm Nhỏ, chính trang Hiển thị, Hôm nay, Thư viện, Cài đặt vẽ cỡ nhỏ ngay, lưu `"uiTextSize":1`;
      X3 với Nhỏ: không vỡ. (máy) Chưa thử trên máy thật. Mức Lớn: còn lại như trên (tab bar / chip / ô sách co theo
      chữ, Plus thêm 18 pt thường).
+178. [vừa/lớn] **Hướng dẫn bắt đầu khi cài mới** (chủ duyệt 2026-12-16). Hiện một lần khi cài mới (thẻ chưa có tệp
+     cài đặt / state), không hiện khi cập nhật (khi đó là "Có gì mới", đổi nội dung 2.5.0 -> 2.12.0); mở lại được ở Cài
+     đặt > Hệ thống > Hướng dẫn bắt đầu; bước nào cũng bỏ qua được, có "Bỏ qua tất cả"; chữ Anh / Việt theo bước 1.
+     Bước: 1 Ngôn ngữ (English / Tiếng Việt + Tải thêm ngôn ngữ); 2 Wi-Fi; 3 Phông chữ đọc + từ điển (tải qua mạng);
+     4 Màn hình ngủ (chọn kiểu: bìa, thẻ sách, ảnh riêng, tối, sáng...); 5 Tính năng: bật/tắt Pokémon, Vạn Quyển, Ứng dụng,
+     Trình chiếu ảnh, giới thiệu Desk, Sách nói (Plus), Hỏi AI (X4 Pro, Plus; nút Cài đặt AI), Game Boy (X4 Pro), tay
+     bấm Bluetooth - chỉ những gì máy có; 6 Đưa sách vào máy (USB, Chuyển tệp qua Wi-Fi, Calibre, OPDS, KOReader
+     Sync); 7 Mẹo (tab, lật trang chạm / phím, giữ phím đổi tab, Cài đặt). Các bước mở trang Cài đặt có sẵn.
 
 ## H. Mạng và nội dung
 
