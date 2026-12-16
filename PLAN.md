@@ -28,15 +28,16 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      `pokemon-*` chưa từng bật (chỉ env CrossInk cũ có, bị xoá ở fb0dc1f54), nên mọi máy chỉ dùng .cpfont. Đề xuất:
      dựng thử X4 Pro / Plus có bật cờ để đo flash (đang 97,5% / 96,5%) và RAM, Plus chưa từng chạy phần này (tốc độ
      dựng trang ở 1216 px), giao diện cài đặt font cần đưa sang Inkdex. X3 / X4 không làm được (không PSRAM).
-     **Chủ bảo bật nếu đủ chỗ (2026-12-16); làm trên nhánh feat/ttf-fonts, CHƯA gộp vào main.** Bật nguyên cờ như
+     **Chủ bảo bật nếu đủ chỗ (2026-12-16); đã gộp vào main và push (chưa phát hành).** Bật nguyên cờ như
      CrossInk thì mất Noto Sans bitmap (giao diện vẽ bằng nó) và nhúng Lexend/Bitter TTF (~660 KB), nên tách ra: cờ mới
      `CROSSINK_BITMAP_BUILTIN_FONTS=1` giữ Noto Sans, chỉ thêm phông .ttf/.otf trên thẻ (include/ScalableFontConfig.h).
      Đo: X4 Pro 97,5% -> 102,6% (FreeType +330 KB, thừa ~170 KB) -> **X4 Pro không bật** (muốn có phải đổi bảng phân
      vùng, không qua OTA được). Plus đủ mọi module 96,3% -> 100,3% (thừa 25 KB); **bỏ CFF** (.otf kiểu PostScript) ->
-     98,9%, còn ~90 KB: .ttf và .otf dạng TrueType đọc được, có hinting, cỡ 8-22 pt, mục Hiển thị TTF trong menu đọc.
+     98,9%, còn ~90 KB (99,1%, ~73 KB sau giao diện mới 181-183): .ttf và .otf dạng TrueType đọc được, có hinting, cỡ
+     8-22 pt, mục Hiển thị TTF trong menu đọc.
      Giả lập Plus: Lexend .ttf nạp đủ 4 kiểu, chữ Việt đúng, đổi cỡ 14 -> 17 pt dàn lại trang, .otf CFF bị bỏ qua (log
      "Unsupported static outline font"), không lỗi. Ảnh Plus: C:/Users/VuTQ/firmware-test/firmware-plus-ttf-c2c5f38cf
-     (không có CROSSINK_SERIAL_INPUT). Còn: thử trên máy Plus (tốc độ dựng trang, RAM), chủ quyết gộp vào main.
+     (không có CROSSINK_SERIAL_INPUT). Còn: thử trên máy Plus (tốc độ dựng trang, RAM).
 181. [nhỏ] **Tắt Pokémon trong Cài đặt nhưng icon Pokémon vẫn ở khay, bấm vào treo máy** (chủ báo 2026-12-16). Đúng: tắt
      game thì icon ẩn. Sửa cùng 182. **Đã làm 2026-12-16** (main, ccb65675d): tab ẩn, Home không mở game đang tắt;
      chưa thử trên máy.
