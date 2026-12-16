@@ -36,6 +36,10 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      và tìm mục ZIP 0,6-2,8 s: bản đầu chỉ nhớ bìa không nén. 881850960 / 186e151a3: `cover_at.bin` (CVA2) nhớ cả mục ZIP
      của bìa nén (`ZipFile::entryPlace` / `useEntryPlace`), ghi trước khi chép. Bìa bị dừng ngay trong bước đọc OPF
      ("[2] Biên Niên Sử", 2,9 s) chưa có gì để nhớ. Thử lại: cover-ram-log, lần thử lại cùng cuốn phải có opf=0.
+     Log X3 2026-12-16 (bản 186e151a3 / ade05d5c4): chưa có lần thử lại nào sau một lần dừng nên chưa thấy opf=0.
+     Sách không có ảnh nào ("1984", "2h"...) thử 2 lần rồi có `.nocover`, không thử nữa (đúng thiết kế). "48 giờ yêu
+     nhau" có bìa nhưng OPF ghi `image\....jpg`: fca7dce1d đổi `\` thành `/` (giả lập: made); thẻ X3 đã có `.nocover`
+     cho cuốn này (xoá `.crosspoint/epub_15929565191620794538` để làm lại).
 
 ## B. Phát hành
 
