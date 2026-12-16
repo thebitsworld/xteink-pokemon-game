@@ -2,7 +2,7 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-16 (phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-16 (178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
 chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
@@ -262,6 +262,14 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
      Trình chiếu ảnh, giới thiệu Desk, Sách nói (Plus), Hỏi AI (X4 Pro, Plus; nút Cài đặt AI), Game Boy (X4 Pro), tay
      bấm Bluetooth - chỉ những gì máy có; 6 Đưa sách vào máy (USB, Chuyển tệp qua Wi-Fi, Calibre, OPDS, KOReader
      Sync); 7 Mẹo (tab, lật trang chạm / phím, giữ phím đổi tab, Cài đặt). Các bước mở trang Cài đặt có sẵn.
+     **Đã làm 2026-12-16** (8e354ff60 + sửa; main, chưa phát hành): `WelcomeActivity`, `APP_STATE.welcomeStep` (1-7 bước
+     đang làm, 255 xong; tệp state không có khoá = máy cũ = xong), đẩy lên trên Hôm nay trước "Có gì mới" (xong thì
+     đánh dấu "Có gì mới" đã xem). Từ điển không tải qua mạng được: bước 3 chỉ cách chép StarDict vào /dictionaries.
+     Ngôn ngữ mở Cài đặt > Thiết bị với bảng chọn ngôn ngữ (`goToSettingsLanguagePicker`), quay về Hôm nay thì hướng dẫn
+     hiện lại ở bước đó; tải phông / Chuyển tệp khởi động lại vào chế độ mạng rồi quay về. Thử giả lập Plus (chạm) và
+     X3 (phím): đủ 7 bước, chọn màn hình ngủ lưu đúng, Bỏ qua tất cả về Hôm nay. Sửa trong lúc thử: phím Xuống của X3
+     cũng là phím trang nên nhảy bước (chỉ Trái / Phải đổi bước). (máy) Chưa thử trên máy thật; "Có gì mới" vẫn là
+     nội dung 2.5.0 (chưa đổi sang 2.12.0).
 
 ## H. Mạng và nội dung
 

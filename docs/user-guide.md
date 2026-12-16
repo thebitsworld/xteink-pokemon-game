@@ -106,7 +106,24 @@ If the device freezes, or after a firmware update, restart it: press and release
 
 ### First Launch
 
-Upon turning the device on for the first time, you will be placed on the **[Home](#31-home-screen)** screen.
+Upon turning the device on for the first time, the **Getting started** guide opens over the
+**[Home](#31-home-screen)** screen. It has seven steps, each with **Skip all** and **Next** (on button readers:
+Left / Right change step, Up / Down move, Confirm chooses, Back skips the rest):
+
+1. **Language** - the menu language (English and Vietnamese are built in) and **Download more languages**. These
+   open Settings; come back to Today and the guide goes on where it was.
+2. **Wi-Fi** - connect now or later (Settings > Connections).
+3. **Fonts and dictionary** - **Download Fonts** restarts into the font download page; dictionaries are StarDict
+   folders copied into `/dictionaries` on the SD card.
+4. **Sleep screen** - Dark, Light, Cover, Book card, Reading stats, Custom (and Vạn Quyển); more in Settings >
+   Display > Sleep Screen.
+5. **Features** - switch Pokémon, Vạn Quyển, Applications and Photo Slideshow on or off, and what Desk,
+   Audiobooks, Game Boy, a Bluetooth remote and the AI assistant are on the readers that have them.
+6. **Getting books in** - USB Drive, a card reader, File Transfer over Wi-Fi, Calibre, OPDS and KOReader Sync.
+7. **Tips** - tabs, page turns, Today.
+
+Open it again any time in **Settings > System > Updates > Getting started**. A reader that updates from an earlier
+firmware does not see it; it shows **What's New** once instead.
 
 > [!NOTE]
 > On subsequent restarts, Inkdex will automatically reopen the last book you were reading.

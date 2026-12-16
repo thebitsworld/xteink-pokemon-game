@@ -1,5 +1,14 @@
 ## [Unreleased]
 
+### Added
+
+- **Getting started guide on a new install**: seven short steps over Today - the menu language (and more languages
+  to download), Wi-Fi, reading fonts and where dictionaries go, the sleep screen, which features to keep (Pokémon,
+  Vạn Quyển, Applications, Photo Slideshow; what Desk, Audiobooks, Game Boy, a Bluetooth remote and Ask AI are, on
+  the readers that have them), how to get books in, and a few tips. Every step can be skipped; a step that opens
+  Settings or a download comes back where it was. Open it again in Settings > System > Updates > Getting started.
+  Readers that update keep What's New instead.
+
 ## [2.12.0] - 2026-12-16
 
 ### Added
