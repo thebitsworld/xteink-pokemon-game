@@ -34,10 +34,27 @@ void drawInkStatusBar(const GfxRenderer& renderer);
 // The status line's two texts, for screens that draw it somewhere else (headers drawn through the theme layer).
 void formatInkStatus(char* left, size_t leftSize, char* right, size_t rightSize);
 
-// Tab bar/strip index the new Home opens once it is entered (set by screens that host the tab bar).
-void setInkPendingTab(int tab);
-// Opens a tab straight from any new-UI screen (no stop on Today on the way).
-void openInkTab(int tab);
+// The tabs of the bar / strip (PLAN 182). Their values are the ids TouchRegistry::Tab carries and Home's pending tab.
+enum class InkTab : uint8_t { Today, Library, Pokemon, VanQuyen, Photo, Apps, Settings };
+constexpr int INK_TAB_KINDS = 7;
+// The tabs shown now, in order: a game or the slideshow switched off (features::) drops out. Returns how many.
+int inkTabs(InkTab out[ink::MAX_TABS]);
+// The neighbour `step` tabs away along the bar, wrapping; the slideshow is skipped (it is not a page).
+InkTab inkTabNeighbour(InkTab current, int step);
+// Badges on the game icons: Pokémon's number of things waiting, Vạn Quyển's news (ink::BADGE_NEWS); 0 for none.
+// Today sets them when it loads.
+void setInkTabBadge(InkTab tab, int badge);
+// Draws the tab bar (touch: along the bottom, each cell a TouchRegistry::Tab whose id is its InkTab) or the strip
+// (buttons: above the key hints, which the screen draws). Returns the y the screen's content must stay above.
+int drawInkTabs(const GfxRenderer& renderer, InkTab selected);
+// Where a tab screen's content goes: below the status line, and above the tab bar (touch) or the strip and key hints
+// (buttons, both at the bottom since PLAN 182). drawInkTabs() returns the same bottom.
+int inkContentTop(const GfxRenderer& renderer);
+int inkContentBottom(const GfxRenderer& renderer);
+// Tab Home opens once it is entered (set by screens that host the tab bar); -1 for none.
+void setInkPendingTab(InkTab tab);
+// Opens a tab straight from any new-UI screen (no stop on Today on the way). A game switched off opens Today.
+void openInkTab(InkTab tab);
 int takeInkPendingTab();
 // True while Left or Right is down. A tab screen calls it on entry and treats such a key as already handled: the
 // hold that opened it must not carry on and switch the tab again (one hold used to race through every tab).

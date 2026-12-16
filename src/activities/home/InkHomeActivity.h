@@ -98,7 +98,7 @@ class InkHomeActivity final : public Activity {
   void buildTargets();
   void moveFocus(int delta);
   void activate(int target);
-  void openTab(int tab);
+  void openTab(InkTab tab);
   void generateMissingThumbs();
   // A key or touch waiting: stops a cover being made (cover_cache::setCancelCheck), so Home answers at once.
   static bool inputPending(void* context);

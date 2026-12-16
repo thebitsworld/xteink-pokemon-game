@@ -64,12 +64,6 @@
 
 namespace {
 
-constexpr int TAB_TODAY = 0, TAB_LIBRARY = 1, TAB_POKEMON = 2, TAB_APPS = 3, TAB_SETTINGS = 4;
-
-ink::Tabs tabs(int selected) {
-  return {{tr(STR_INK_TODAY), tr(STR_TAB_LIBRARY), tr(STR_POKEMON), tr(STR_INK_APPS), tr(STR_SETTINGS_TITLE)},
-          selected};
-}
 
 float bookPercent(const RecentBook& book) {
   return FsHelpers::hasEpubExtension(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
@@ -94,7 +88,7 @@ void InkHomeActivity::onEnter() {
   loadData();
   buildTargets();
   // Opened only to host Pokémon or Apps: loop() opens it before Home is ever drawn.
-  if (pendingTab_ <= TAB_TODAY) requestUpdate();
+  if (pendingTab_ <= static_cast<int>(InkTab::Today)) requestUpdate();
 }
 
 void InkHomeActivity::loadData() {
@@ -271,7 +265,7 @@ void InkHomeActivity::moveFocus(int delta) {
 void InkHomeActivity::activate(int target) {
   if (target == CONTINUE) {
     if (books_.empty()) {
-      openTab(TAB_LIBRARY);
+      openTab(InkTab::Library);
     } else {
       activityManager.goToReader(books_[carousel_ ? carouselIndex_ : 0].book.path);
     }
@@ -282,7 +276,7 @@ void InkHomeActivity::activate(int target) {
   } else if (target == STATS) {
     openStats();
   } else if (target == COMPANION) {
-    openTab(TAB_POKEMON);
+    openTab(InkTab::Pokemon);
   } else if (target == VANQUYEN) {
     openVanQuyen();
   } else if (target == WEATHER) {
@@ -314,15 +308,26 @@ void InkHomeActivity::openVanQuyen() {
 #endif
 }
 
-void InkHomeActivity::openTab(int tab) {
+void InkHomeActivity::openTab(const InkTab tab) {
   switch (tab) {
-    case TAB_LIBRARY:
-    case TAB_SETTINGS:
+    case InkTab::Library:
+    case InkTab::Settings:
+    case InkTab::Photo:
       openInkTab(tab);
       break;
+    case InkTab::VanQuyen:
+      if (features::vanQuyen()) {
+        openVanQuyen();
+      } else {
+        requestUpdate();  // a pending tab of a game switched off: Today is drawn after all (PLAN 181)
+      }
+      break;
 #if defined(CROSSINK_ENABLE_POKEMON)
-    case TAB_POKEMON: {
-      if (!features::pokemonGame()) break;
+    case InkTab::Pokemon: {
+      if (!features::pokemonGame()) {
+        requestUpdate();  // PLAN 181: Home used to wait for a Pokémon screen that never came, and looked hung
+        break;
+      }
       auto screen = makeUniqueNoThrow<InkPokemonActivity>(renderer, mappedInput);
       if (!screen) {
         LOG_ERR("HOME", "Could not allocate Pokemon activity");
@@ -335,7 +340,7 @@ void InkHomeActivity::openTab(int tab) {
       break;
     }
 #if defined(CROSSINK_ENABLE_LUA_APPS)
-    case TAB_APPS: {
+    case InkTab::Apps: {
       auto screen = makeUniqueNoThrow<ApplicationsActivity>(renderer, mappedInput);
       if (!screen) {
         LOG_ERR("HOME", "Could not allocate Applications activity");
@@ -357,16 +362,16 @@ void InkHomeActivity::openTab(int tab) {
 
 void InkHomeActivity::loop() {
   // A tab picked on a screen pushed over Home (Pokémon, Apps) arrives once that screen has finished.
-  if (pendingTab_ <= TAB_TODAY) pendingTab_ = takeInkPendingTab();
-  if (pendingTab_ > TAB_TODAY) {
+  if (pendingTab_ <= static_cast<int>(InkTab::Today)) pendingTab_ = takeInkPendingTab();
+  if (pendingTab_ > static_cast<int>(InkTab::Today)) {
     const int tab = pendingTab_;
     pendingTab_ = -1;
-    openTab(tab);
+    openTab(static_cast<InkTab>(tab));
     return;
   }
   int id = 0;
   if (mappedInput.wasTabTapped(id)) {
-    if (id != TAB_TODAY) openTab(id);
+    if (id != static_cast<int>(InkTab::Today)) openTab(static_cast<InkTab>(id));
     return;
   }
   if (mappedInput.wasItemTapped(id)) {
@@ -385,7 +390,7 @@ void InkHomeActivity::loop() {
   // inkKeys(): a tab change, or a step (a move, a side key or a page all step one card or book here).
   const InkKeys keys = inkKeys(mappedInput, longPressHandled_, sidePager_);
   if (keys.tab) {
-    openTab(keys.tab < 0 ? TAB_SETTINGS : TAB_LIBRARY);
+    openTab(inkTabNeighbour(InkTab::Today, keys.tab));
     return;
   }
   if (keys.swallowed) return;
@@ -561,20 +566,12 @@ void InkHomeActivity::render(RenderLock&&) {
 
   drawInkStatusBar(renderer);
 
-  int top = t.statusH;
-  int bottom;
-  if (t.touch) {
-    bottom = ink::tabBar(renderer, t, tabs(TAB_TODAY));
-    for (int i = 0; i < ink::TAB_COUNT; ++i) {
-      int x, y, w, h;
-      ink::tabBarCell(renderer, t, i, x, y, w, h);
-      touch.add(Rect{x, y, w, h}, i, TouchRegistry::Tab);
-    }
-  } else {
-    top = ink::tabStrip(renderer, t, top, tabs(TAB_TODAY)) + t.gap;
+  int top = inkContentTop(renderer);
+  if (!t.touch) {
     const char* hints[4] = {tr(STR_BACK), tr(STR_OPEN), inkFrontHintPrev(), inkFrontHintNext()};
-    bottom = ink::keyHints(renderer, t, hints);
+    ink::keyHints(renderer, t, hints);
   }
+  int bottom = drawInkTabs(renderer, InkTab::Today);
 
   if (carousel_) {
     renderCarousel(top, bottom);

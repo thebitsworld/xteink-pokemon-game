@@ -146,11 +146,8 @@ void InkdexTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, const
       TouchRegistry::getInstance().add(Rect{i * cellW, top, cellW, bottom - top}, i, TouchRegistry::Button);
     }
   }
-  renderer.fillRect(0, top, sw, t.border, true);
-  const int cy = top + t.border + (bottom - top - t.border) / 2;
-  for (int i = 1; i < 4; ++i) {
-    renderer.fillRect(i * cellW, top + t.border + t.pad / 2, t.hairline, bottom - top - t.border - t.pad, true);
-  }
+  // A light line, as ink::keyHints draws it (PLAN 182): no frame, no cells.
+  const int cy = top + (bottom - top) / 2;
   for (int i = 0; i < 4; ++i) {
     const char* label = labels[i];
     if (label == nullptr || label[0] == '\0') continue;

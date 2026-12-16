@@ -20,12 +20,7 @@
 
 namespace {
 
-constexpr int TAB_TODAY = 0, TAB_APPS = 3;
 constexpr unsigned long HOLD_MS = 600;
-
-ink::Tabs tabs() {
-  return {{tr(STR_INK_TODAY), tr(STR_TAB_LIBRARY), tr(STR_POKEMON), tr(STR_INK_APPS), tr(STR_SETTINGS_TITLE)}, TAB_APPS};
-}
 
 // A framed square button with an icon, as in the Library title.
 void iconButton(const GfxRenderer& r, const ink::Theme& t, int x, int y, int size, ink::Icon icon) {
@@ -63,8 +58,8 @@ void ApplicationsActivity::inkLayout(std::vector<InkTile>& tiles, int& perPage, 
                                      int& gridBottom) const {
   const auto& t = inkTheme(renderer);
   const int w = renderer.getScreenWidth() - 2 * t.margin;
-  int y = t.statusH;
-  y += t.touch ? std::max(renderer.getLineHeight(t.title.id), t.controlH) + t.gap : t.tabStripH + t.gap;
+  int y = inkContentTop(renderer);
+  if (t.touch) y += std::max(renderer.getLineHeight(t.title.id), t.controlH) + t.gap;
   card = Rect{};
   if (inkCardApp() >= 0) {
     card = Rect{t.margin, y, w, t.bigRowH};
@@ -72,7 +67,7 @@ void ApplicationsActivity::inkLayout(std::vector<InkTile>& tiles, int& perPage, 
   }
   y += renderer.getLineHeight(t.caption.id) + t.gap / 2;  // overline
   gridTop = y;
-  const int bottom = t.touch ? renderer.getScreenHeight() - t.tabBarH : renderer.getScreenHeight() - t.hintBarH;
+  const int bottom = inkContentBottom(renderer);
   gridBottom = bottom - renderer.getLineHeight(t.caption.id) - t.gap / 2;  // page line
 
   constexpr int COLUMNS = 3;
@@ -151,12 +146,7 @@ void ApplicationsActivity::renderInk() {
   const bool hasCard = card.width > 0;
 
   if (t.touch) {
-    ink::tabBar(renderer, t, tabs());
-    for (int i = 0; i < ink::TAB_COUNT; ++i) {
-      int x, y, w, h;
-      ink::tabBarCell(renderer, t, i, x, y, w, h);
-      touch.add(Rect{x, y, w, h}, i, TouchRegistry::Tab);
-    }
+    drawInkTabs(renderer, InkTab::Apps);
     // Title with App Settings and the Store on the right.
     const int titleTop = t.statusH;
     const int rowH = std::max(renderer.getLineHeight(t.title.id), t.controlH);
@@ -176,9 +166,9 @@ void ApplicationsActivity::renderInk() {
     iconButton(renderer, t, gx, by, b, ink::Icon::Settings);
     touch.add(Rect{gx, titleTop, b, rowH}, INK_ID_APP_SETTINGS, TouchRegistry::Item);
   } else {
-    ink::tabStrip(renderer, t, t.statusH, tabs());
     const char* hints[4] = {tr(STR_BACK), tr(STR_OPEN), inkFrontHintPrev(), inkFrontHintNext()};
     ink::keyHints(renderer, t, hints);
+    drawInkTabs(renderer, InkTab::Apps);
   }
 
   // Button devices walk: [card], tiles on this page, then Store and App Settings as two extra stops.
@@ -267,8 +257,8 @@ bool ApplicationsActivity::loopInk() {
   const int items = cardItems + static_cast<int>(tiles.size());
   using Button = MappedInputManager::Button;
 
-  const auto leave = [this](const int tab) {
-    if (tab == TAB_TODAY) {
+  const auto leave = [this](const InkTab tab) {
+    if (tab == InkTab::Today) {
       finish();  // Home is underneath
       return;
     }
@@ -298,7 +288,7 @@ bool ApplicationsActivity::loopInk() {
 
   int id = 0;
   if (mappedInput.wasTabTapped(id)) {
-    if (id != TAB_APPS) leave(id);
+    if (id != static_cast<int>(InkTab::Apps)) leave(static_cast<InkTab>(id));
     return true;
   }
   int tx = 0, ty = 0;
@@ -344,7 +334,7 @@ bool ApplicationsActivity::loopInk() {
   // tile (turning the page at either end); holding Confirm opens the guide.
   const InkKeys keys = inkKeys(mappedInput, inkTabKeyHeld, inkSidePager);
   if (keys.tab) {
-    leave(keys.tab < 0 ? 2 : 4);
+    leave(inkTabNeighbour(InkTab::Apps, keys.tab));
     return true;
   }
   if (keys.swallowed) return true;

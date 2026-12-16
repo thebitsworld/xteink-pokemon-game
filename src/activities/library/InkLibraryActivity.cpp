@@ -42,7 +42,6 @@
 
 namespace {
 
-constexpr int TAB_TODAY = 0, TAB_LIBRARY = 1, TAB_POKEMON = 2, TAB_SETTINGS = 4;
 constexpr unsigned long HOLD_MS = 600;
 // A page waits this long for missing covers before it is drawn with placeholders, so a page whose covers are quick
 // to make appears once, finished.
@@ -50,10 +49,6 @@ constexpr unsigned long REPAINT_MS = 2000;
 // After a key stopped a cover, the next waits this long (the user is browsing; PLAN 158).
 constexpr unsigned long COVER_QUIET_MS = 1500;
 constexpr unsigned long FILTER_SLICE_MS = 20;
-
-ink::Tabs tabs() {
-  return {{tr(STR_INK_TODAY), tr(STR_TAB_LIBRARY), tr(STR_POKEMON), tr(STR_INK_APPS), tr(STR_SETTINGS_TITLE)}, TAB_LIBRARY};
-}
 
 float progressOf(const RecentBook& book) {
   return FsHelpers::hasEpubExtension(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
@@ -559,9 +554,9 @@ void InkLibraryActivity::openMore() {
 }
 
 void InkLibraryActivity::openTab(const int tab) {
-  if (tab == TAB_LIBRARY) return;
+  if (tab == static_cast<int>(InkTab::Library)) return;
   closeIndex();
-  openInkTab(tab);
+  openInkTab(static_cast<InkTab>(tab));
 }
 
 void InkLibraryActivity::showActions(const int slot) {
@@ -778,7 +773,7 @@ void InkLibraryActivity::loop() {
   // inkKeys(): a tab change, a move through the chips then the books one at a time, a page.
   const InkKeys keys = inkKeys(mappedInput, longPressHandled, sidePager);
   if (keys.tab) {
-    openTab(keys.tab < 0 ? TAB_TODAY : TAB_POKEMON);
+    openTab(static_cast<int>(inkTabNeighbour(InkTab::Library, keys.tab)));
     return;
   }
   if (keys.swallowed) return;
@@ -884,15 +879,10 @@ void InkLibraryActivity::idleWork() {
 InkLibraryActivity::Layout InkLibraryActivity::layout() const {
   const auto& t = inkTheme(renderer);
   Layout l;
-  int top = t.statusH;
-  if (t.touch) {
-    // Title row: the title or the folder/search buttons, whichever is taller, then a gap before the chips.
-    top += std::max(renderer.getLineHeight(t.title.id), t.controlH) + t.gap;
-    l.bottom = renderer.getScreenHeight() - t.tabBarH;
-  } else {
-    top += t.tabStripH + t.gap;
-    l.bottom = renderer.getScreenHeight() - t.hintBarH;
-  }
+  int top = inkContentTop(renderer);
+  // Title row (touch): the title or the folder/search buttons, whichever is taller, then a gap before the chips.
+  if (t.touch) top += std::max(renderer.getLineHeight(t.title.id), t.controlH) + t.gap;
+  l.bottom = inkContentBottom(renderer);
   l.chipY = top;
   l.gridTop = top + ink::chipHeight(t) + t.gap + (t.touch ? 0 : t.focusGap + t.focus);
   l.indicatorH = renderer.getLineHeight(t.caption.id) + t.gap / 2;
@@ -1000,12 +990,7 @@ void InkLibraryActivity::render(RenderLock&&) {
   const Layout l = layout();
 
   if (t.touch) {
-    ink::tabBar(renderer, t, tabs());
-    for (int i = 0; i < ink::TAB_COUNT; ++i) {
-      int x, y, w, h;
-      ink::tabBarCell(renderer, t, i, x, y, w, h);
-      touch.add(Rect{x, y, w, h}, i, TouchRegistry::Tab);
-    }
+    drawInkTabs(renderer, InkTab::Library);
     // Title with the folder and search buttons on the right.
     const int titleTop = t.statusH;
     const int rowH = l.chipY - titleTop - t.gap;  // title row, without the gap above the chips
@@ -1033,9 +1018,9 @@ void InkLibraryActivity::render(RenderLock&&) {
     ink::icon(renderer, listView ? ink::Icon::Apps : ink::Icon::List, vx + b / 2, by + b / 2, b * 2 / 3, t.border);
     touch.add(Rect{vx - t.gap / 2, titleTop, b + t.gap, l.chipY - titleTop}, ID_VIEW, TouchRegistry::Item);
   } else {
-    ink::tabStrip(renderer, t, t.statusH, tabs());
     const char* hints[4] = {tr(STR_BACK), tr(STR_OPEN), inkFrontHintPrev(), inkFrontHintNext()};
     ink::keyHints(renderer, t, hints);
+    drawInkTabs(renderer, InkTab::Library);
   }
 
   // Filter chips (button devices add More at the end; touch has it in the title).

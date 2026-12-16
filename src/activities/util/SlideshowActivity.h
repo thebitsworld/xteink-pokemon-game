@@ -45,6 +45,8 @@ class SlideshowActivity final : public Activity {
   void drawEmptyMessage();
 
   Screen screen = Screen::Menu;
+  // The menu row the cursor returns to; -1: the folder row while none is set, else Start (PLAN 182).
+  int menuCursor = -1;
   OptionPopup optionPopup;
 
   std::vector<std::string> images;  // filenames only, sorted, within slideshowFolderPath

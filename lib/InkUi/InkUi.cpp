@@ -3,6 +3,7 @@
 #include <GfxRenderer.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <cmath>
 #include <string>
 
@@ -72,7 +73,7 @@ Theme themeFor(Device device, bool touch, const FontIds& f) {
   t.statusH = t.statusTop + mm(t, 3.6f);
   t.tabStripH = mm(t, 5.2f);
   t.tabBarH = touch ? mm(t, 9.6f) : 0;
-  t.hintBarH = touch ? 0 : mm(t, 5.4f);
+  t.hintBarH = touch ? 0 : mm(t, 4.0f);  // a light line of key names (PLAN 182; was a 5.4 mm framed bar)
   t.rowH = mm(t, touch ? 8.0f : 7.0f);
   t.bigRowH = mm(t, touch ? 10.4f : 9.4f);
   t.controlH = mm(t, touch ? 5.4f : 4.6f);
@@ -269,6 +270,23 @@ void icon(const GfxRenderer& r, Icon which, int cx, int cy, int size, int stroke
       line(r, X(15), Y(5), X(8), cy, stroke, black);
       line(r, X(8), cy, X(15), Y(19), stroke, black);
       break;
+    case Icon::VanQuyen:  // an open scroll: the sheet, a rod across each end, a stroke of qi down the middle
+      rect(r, X(6), Y(4), s * 12 / 24, s * 16 / 24, stroke, black);
+      line(r, X(3), Y(4), X(21), Y(4), stroke, black);
+      line(r, X(3), Y(20), X(21), Y(20), stroke, black);
+      line(r, X(12), Y(7), X(10), Y(10), stroke, black);
+      line(r, X(10), Y(10), X(14), Y(12), stroke, black);
+      line(r, X(14), Y(12), X(11), Y(15), stroke, black);
+      line(r, X(11), Y(15), X(12), Y(17), stroke, black);
+      break;
+    case Icon::Photo:  // a frame with mountains and a sun
+      rect(r, X(3), Y(5), s * 18 / 24, s * 14 / 24, stroke, black);
+      line(r, X(3), Y(16), X(8), Y(11), stroke, black);
+      line(r, X(8), Y(11), X(12), Y(15), stroke, black);
+      line(r, X(12), Y(15), X(15), Y(12), stroke, black);
+      line(r, X(15), Y(12), X(21), Y(18), stroke, black);
+      circle(r, X(16), Y(9), std::max(2, s * 2 / 24), stroke, black);
+      break;
   }
 }
 
@@ -364,119 +382,134 @@ int subScreenTitle(const GfxRenderer& r, const Theme& t, int y, const char* back
   return y + h + t.gap / 2;
 }
 
-int tabStrip(const GfxRenderer& r, const Theme& t, int y, const Tabs& tabs) {
+namespace {
+// Where each tab sits along a row of width w from x0: the selected tab takes its icon and name, the others share the
+// rest. With no tab selected all share equally.
+struct TabLayout {
+  int x[MAX_TABS];
+  int w[MAX_TABS];
+};
+TabLayout layoutTabs(const GfxRenderer& r, const TabSet& tabs, const int x0, const int w, const int iconSize,
+                     const Font label, const int pad) {
+  TabLayout l{};
+  const int n = std::clamp(tabs.count, 1, MAX_TABS);
+  const bool hasSel = tabs.selected >= 0 && tabs.selected < n;
+  int selW = 0;
+  if (hasSel) {
+    selW = iconSize + pad / 2 + textWidth(r, label, tabs.items[tabs.selected].label) + 2 * pad;
+    // Every other icon keeps at least its own width and a little air; the name is cut short before that.
+    const int minOther = iconSize + pad;
+    selW = std::max(std::min(selW, w - (n - 1) * minOther), w / n);
+  }
+  const int others = hasSel ? n - 1 : n;
+  const int otherW = others > 0 ? (w - selW) / others : 0;
+  int x = x0;
+  for (int i = 0; i < n; ++i) {
+    l.x[i] = x;
+    l.w[i] = hasSel && i == tabs.selected ? selW : otherW;
+    x += l.w[i];
+  }
+  l.w[n - 1] += x0 + w - x;  // rounding: the last tab takes what is left
+  return l;
+}
+
+// A tab's badge, centred on (cx, cy): a number (9+ above nine) or "!" in a small black pill; on the selected
+// (black) tab it is white with a black ring.
+void tabBadge(const GfxRenderer& r, const Theme& t, const int cx, const int cy, const int value, const bool onBlack) {
+  if (value == 0) return;
+  char txt[4];
+  if (value == BADGE_NEWS) {
+    std::snprintf(txt, sizeof(txt), "!");
+  } else {
+    std::snprintf(txt, sizeof(txt), value > 9 ? "9+" : "%d", value);
+  }
+  const Font f{t.caption.id, EpdFontFamily::BOLD};
+  const int h = std::max(10, r.getLineHeight(f.id) * 4 / 5);
+  const int w = std::max(h, textWidth(r, f, txt) + h / 2);
+  const int x = cx - w / 2, y = cy - h / 2;
+  if (onBlack) {
+    r.fillRoundedRect(x - 1, y - 1, w + 2, h + 2, h / 2 + 1, Color::Black);
+    r.fillRoundedRect(x + 1, y + 1, w - 2, h - 2, h / 2 - 1, Color::White);
+  } else {
+    r.fillRoundedRect(x - 2, y - 2, w + 4, h + 4, h / 2 + 2, Color::White);
+    r.fillRoundedRect(x, y, w, h, h / 2, Color::Black);
+  }
+  textCentred(r, f, x, w, cy, txt, onBlack);
+}
+
+// One row of tabs (bar or strip) inside the box (x0, y0, w, h).
+void drawTabRow(const GfxRenderer& r, const Theme& t, const TabSet& tabs, const int x0, const int y0, const int w,
+                const int h, const int iconSize, const Font label, const int pad, const int stroke) {
+  const TabLayout l = layoutTabs(r, tabs, x0, w, iconSize, label, pad);
+  const int n = std::clamp(tabs.count, 1, MAX_TABS);
+  const int cy = y0 + h / 2;
+  for (int i = 0; i < n && i < tabs.count; ++i) {
+    const TabItem& item = tabs.items[i];
+    const bool sel = i == tabs.selected;
+    int iconCx = l.x[i] + l.w[i] / 2;
+    if (sel) {
+      r.fillRoundedRect(l.x[i] + 1, y0, l.w[i] - 2, h, h / 2, Color::Black);
+      const int room = l.w[i] - 2 * pad - iconSize - pad / 2;
+      const int lw = std::min(textWidth(r, label, item.label), std::max(0, room));
+      const int contentW = iconSize + pad / 2 + lw;
+      const int startX = l.x[i] + (l.w[i] - contentW) / 2;
+      iconCx = startX + iconSize / 2;
+      icon(r, item.icon, iconCx, cy, iconSize, stroke, false);
+      if (room > 0) textFit(r, label, startX + iconSize + pad / 2, textTopForCentre(r, label, cy), item.label, room, false);
+    } else {
+      icon(r, item.icon, iconCx, cy, iconSize, stroke, true);
+    }
+    tabBadge(r, t, iconCx + iconSize / 2, cy - iconSize / 2, item.badge, sel);
+  }
+}
+}  // namespace
+
+int tabStripTop(const GfxRenderer& r, const Theme& t) {
+  return r.getScreenHeight() - t.hintBarH - t.tabStripH - mm(t, 0.4f);
+}
+
+int tabStrip(const GfxRenderer& r, const Theme& t, int y, const TabSet& tabs) {
   const int x = t.margin;
   const int w = r.getScreenWidth() - 2 * t.margin;
   const int h = t.tabStripH;
-  const int cy = y + h / 2;
-  // The selected tab gets the room its label needs; the others split the rest and show their icon when their label
-  // does not fit (480 px wide screens cannot fit five Vietnamese labels at a readable size).
-  const int selLabel = textWidth(r, Font{t.caption.id, EpdFontFamily::BOLD}, tabs.labels[tabs.selected]);
-  const int selW = std::max(w / TAB_COUNT, selLabel + 2 * t.pad);
-  const int otherW = (w - selW) / (TAB_COUNT - 1);
-  // Labels on every tab or on none: a strip mixing words and icons reads as uneven.
-  bool labelsFit = true;
-  for (int i = 0; i < TAB_COUNT; ++i) {
-    if (i != tabs.selected && textWidth(r, t.caption, tabs.labels[i]) + t.pad > otherW) labelsFit = false;
-  }
-  int cx = x;
-  for (int i = 0; i < TAB_COUNT; ++i) {
-    const int cw = i == tabs.selected ? selW : (i == TAB_COUNT - 1 ? x + w - cx : otherW);
-    if (i == tabs.selected) {
-      r.fillRoundedRect(cx, y, cw, h, t.radius, i == 0, i == TAB_COUNT - 1, i == 0, i == TAB_COUNT - 1, Color::Black);
-      textCentred(r, Font{t.caption.id, EpdFontFamily::BOLD}, cx, cw, cy, tabs.labels[i], false);
-    } else {
-      if (i > 0 && i - 1 != tabs.selected) r.fillRect(cx, y + t.border, t.hairline, h - 2 * t.border, true);
-      if (labelsFit) {
-        textCentred(r, t.caption, cx, cw, cy, tabs.labels[i]);
-      } else {
-        icon(r, static_cast<Icon>(i), cx + cw / 2, cy, h * 3 / 4, t.border, true);
-      }
-    }
-    cx += cw;
-  }
   roundFrame(r, x, y, w, h, t.radius, t.border, true);
+  const int inset = t.border + 2;
+  drawTabRow(r, t, tabs, x + inset, y + inset, w - 2 * inset, h - 2 * inset, h * 11 / 20,
+             Font{t.caption.id, EpdFontFamily::BOLD}, t.pad, t.border);
   return y + h;
 }
 
-int tabBar(const GfxRenderer& r, const Theme& t, const Tabs& tabs) {
+int tabBar(const GfxRenderer& r, const Theme& t, const TabSet& tabs) {
   const int sw = r.getScreenWidth();
   const int top = r.getScreenHeight() - t.tabBarH;
   r.fillRect(0, top, sw, t.border, true);
-  const int inset = mm(t, 0.5f);
-  const int cellW = (sw - 2 * inset) / TAB_COUNT;
-  const int iconSize = mm(t, 4.2f);
-  const int labelH = r.getLineHeight(t.caption.id);
-  const int blockH = iconSize + mm(t, 0.6f) + labelH;
-  // Label widths first. The current tab's label is bold where it fits; on the 480 px panels "Pokémon" does not, so
-  // it stays regular (the black cell already marks it) instead of being cut short.
-  Font fonts[TAB_COUNT];
-  int widths[TAB_COUNT];
-  int total = 0;
-  bool crowded = false;
-  for (int i = 0; i < TAB_COUNT; ++i) {
-    const bool sel = i == tabs.selected;
-    fonts[i] = Font{t.caption.id, sel ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
-    if (sel && textWidth(r, fonts[i], tabs.labels[i]) + t.pad > cellW - inset) fonts[i].style = EpdFontFamily::REGULAR;
-    widths[i] = textWidth(r, fonts[i], tabs.labels[i]);
-    total += widths[i];
-    if (widths[i] + t.pad / 2 > cellW) crowded = true;
-  }
-  // xteink-pokemon: longer labels (Vietnamese "Thư viện", "Ứng dụng" at 480 px) ran into each other when each sat in
-  // the middle of its fixed cell. Then the labels share the bar's width with equal gaps between them instead (the
-  // tap targets stay the fixed cells, tabBarCell()).
-  int centres[TAB_COUNT];
-  const int spare = sw - 2 * inset - total;
-  if (crowded && spare > 0) {
-    const int gap = spare / TAB_COUNT;
-    int x = inset + gap / 2;
-    for (int i = 0; i < TAB_COUNT; ++i) {
-      centres[i] = x + widths[i] / 2;
-      x += widths[i] + gap;
-    }
-  } else {
-    for (int i = 0; i < TAB_COUNT; ++i) centres[i] = inset + i * cellW + cellW / 2;
-  }
-  for (int i = 0; i < TAB_COUNT; ++i) {
-    const int cx = centres[i] - cellW / 2;
-    const bool sel = i == tabs.selected;
-    const Font f = fonts[i];
-    const int lw = std::min(widths[i], cellW + 2 * inset);
-    if (sel) {
-      // White on black: the black cell grows past its slot (into the neighbours' empty margins) when the label is
-      // wider, or the label's ends would vanish on the white bar.
-      // Some air either side of the label (the pill used to touch "Pokémon" and "Settings").
-      // Crowded labels: the pill hugs its label so it does not reach the neighbours' text.
-      const int fillW = crowded && spare > 0 ? lw + t.pad
-                                             : std::min(std::max(cellW - inset, lw + t.pad), cellW + 2 * inset + t.pad / 2);
-      const int fillX = std::max(0, std::min(sw - fillW, cx + (cellW - fillW) / 2));
-      roundFill(r, fillX, top + t.border + inset, fillW, t.tabBarH - t.border - 2 * inset, t.radius, true);
-    }
-    const int iy = top + t.border + (t.tabBarH - t.border - blockH) / 2;
-    icon(r, static_cast<Icon>(i), cx + cellW / 2, iy + iconSize / 2, iconSize, t.border, !sel);
-    textFit(r, f, cx + (cellW - lw) / 2, iy + iconSize + mm(t, 0.6f), tabs.labels[i], cellW + 2 * inset, !sel);
-  }
+  const int inset = mm(t, 1.0f);
+  const int pillH = std::min(t.tabBarH - t.border - 2 * inset, mm(t, 7.0f));
+  const int py = top + t.border + (t.tabBarH - t.border - pillH) / 2;
+  drawTabRow(r, t, tabs, inset, py, sw - 2 * inset, pillH, mm(t, 4.2f), Font{t.secondary.id, EpdFontFamily::BOLD},
+             t.pad, t.border);
   return top;
 }
 
-void tabBarCell(const GfxRenderer& r, const Theme& t, int index, int& x, int& y, int& w, int& h) {
-  const int inset = mm(t, 0.5f);
-  const int cellW = (r.getScreenWidth() - 2 * inset) / TAB_COUNT;
-  x = inset + index * cellW;
+void tabBarCell(const GfxRenderer& r, const Theme& t, const TabSet& tabs, int index, int& x, int& y, int& w, int& h) {
+  const int inset = mm(t, 1.0f);
+  const TabLayout l = layoutTabs(r, tabs, inset, r.getScreenWidth() - 2 * inset, mm(t, 4.2f),
+                                 Font{t.secondary.id, EpdFontFamily::BOLD}, t.pad);
+  const int i = std::clamp(index, 0, MAX_TABS - 1);
+  x = l.x[i];
   y = r.getScreenHeight() - t.tabBarH;
-  w = cellW;
+  w = l.w[i];
   h = t.tabBarH;
 }
 
 int keyHints(const GfxRenderer& r, const Theme& t, const char* const labels[4], int boldIndex) {
   const int sw = r.getScreenWidth();
+  // xteink-pokemon (PLAN 182): a light line as CrossInk had - no frame, no cells - over the four front keys.
   const int top = r.getScreenHeight() - t.hintBarH;
-  r.fillRect(0, top, sw, t.border, true);
   const int cellW = sw / 4;
-  const int cy = top + t.border + (t.hintBarH - t.border) / 2;
+  const int cy = top + t.hintBarH / 2;
   for (int i = 0; i < 4; ++i) {
     const int x = i * cellW;
-    if (i > 0) r.fillRect(x, top + t.border + t.pad / 2, t.hairline, t.hintBarH - t.border - t.pad, true);
     const char* label = labels[i];
     if (!label) continue;
     const Font f{t.caption.id, i == boldIndex ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};

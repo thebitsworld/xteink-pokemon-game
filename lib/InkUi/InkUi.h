@@ -71,7 +71,11 @@ int textFit(const GfxRenderer& r, Font f, int x, int y, const char* s, int maxWi
 void textCentred(const GfxRenderer& r, Font f, int x, int w, int centreY, const char* s, bool black = true);
 
 // --- Icons (drawn with lines, any size) ------------------------------------
-enum class Icon : uint8_t { Today, Library, Pokemon, Apps, Settings, Book, Display, Gesture, Wifi, Device, Chevron, Back, Search, Folder, List };
+enum class Icon : uint8_t {
+  Today, Library, Pokemon, Apps, Settings, Book, Display, Gesture, Wifi, Device, Chevron, Back, Search, Folder, List,
+  VanQuyen,  // an open scroll with a stroke of qi (PLAN 182)
+  Photo,     // a picture frame: mountains and a sun
+};
 void icon(const GfxRenderer& r, Icon which, int cx, int cy, int size, int stroke, bool black = true);
 void triangle(const GfxRenderer& r, int cx, int cy, int size, bool pointRight, bool black = true);
 // The firmware's mark (boot and sleep screens): an open book with a ball rising from it, in a rounded frame.
@@ -85,19 +89,30 @@ int screenTitle(const GfxRenderer& r, const Theme& t, int y, const char* title);
 // Title with a "‹ back" button (touch) or just the title (buttons); returns the y below it.
 int subScreenTitle(const GfxRenderer& r, const Theme& t, int y, const char* back, const char* title);
 
-static constexpr int TAB_COUNT = 5;
-struct Tabs {
-  const char* labels[TAB_COUNT];
-  int selected;
+// The tab bar (PLAN 182): up to MAX_TABS icons; the selected one is a black pill with its icon and name, the others
+// share the rest of the width. A badge (> 0: a number, BADGE_NEWS: "!") sits on an icon's corner.
+static constexpr int MAX_TABS = 7;
+static constexpr int BADGE_NEWS = -1;
+struct TabItem {
+  Icon icon = Icon::Today;
+  const char* label = "";
+  int badge = 0;
 };
-// Buttons: segmented strip at y; returns its bottom.
-int tabStrip(const GfxRenderer& r, const Theme& t, int y, const Tabs& tabs);
+struct TabSet {
+  TabItem items[MAX_TABS];
+  int count = 0;
+  int selected = -1;  // -1: none (a screen opened from a tab that is not a page)
+};
+// Buttons: the strip with its top at y (above the key hints, at the bottom of the screen); returns its bottom.
+int tabStrip(const GfxRenderer& r, const Theme& t, int y, const TabSet& tabs);
+// Buttons: where the strip goes: its top, just above the key hints.
+int tabStripTop(const GfxRenderer& r, const Theme& t);
 // Touch: bar along the bottom; returns its top.
-int tabBar(const GfxRenderer& r, const Theme& t, const Tabs& tabs);
+int tabBar(const GfxRenderer& r, const Theme& t, const TabSet& tabs);
 // Touch target of one tab bar cell (what tabBar() draws).
-void tabBarCell(const GfxRenderer& r, const Theme& t, int index, int& x, int& y, int& w, int& h);
-// Buttons: what the 4 front keys do, along the bottom; returns its top. nullptr leaves a key blank; "<" and ">" draw
-// triangles. boldIndex marks the main action.
+void tabBarCell(const GfxRenderer& r, const Theme& t, const TabSet& tabs, int index, int& x, int& y, int& w, int& h);
+// Buttons: what the 4 front keys do, a light line along the bottom (no frame); returns its top. nullptr leaves a key
+// blank; "<" and ">" draw triangles. boldIndex marks the main action.
 int keyHints(const GfxRenderer& r, const Theme& t, const char* const labels[4], int boldIndex = 1);
 
 // Frame of a card; focused (buttons) adds the outer ring.

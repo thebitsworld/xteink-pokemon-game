@@ -1939,7 +1939,6 @@ void SettingsActivity::simulatorOpenFrontButtons() {
 #endif
 
 namespace {
-constexpr int INK_SETTINGS_TAB = 4;
 
 ink::Icon inkCategoryIcon(int index) {
   switch (index) {
@@ -1975,10 +1974,6 @@ StrId inkCategoryHint(int index) {
   }
 }
 
-ink::Tabs inkTabs() {
-  return {{tr(STR_INK_TODAY), tr(STR_TAB_LIBRARY), tr(STR_POKEMON), tr(STR_INK_APPS), tr(STR_SETTINGS_TITLE)},
-          INK_SETTINGS_TAB};
-}
 }  // namespace
 
 void SettingsActivity::openInkCategory(const int index) {
@@ -2009,7 +2004,7 @@ bool SettingsActivity::handleInkInput() {
 #endif
   int id = 0;
   if (mappedInput.wasTabTapped(id)) {
-    if (id == INK_SETTINGS_TAB) {
+    if (id == static_cast<int>(InkTab::Settings)) {
       if (!inkShowsCategoryPage()) {
         enterCategory(selectedCategoryIndex);
         inkCategoryPage = true;
@@ -2017,7 +2012,7 @@ bool SettingsActivity::handleInkInput() {
       }
     } else {
       SETTINGS.saveToFile();
-      openInkTab(id);
+      openInkTab(static_cast<InkTab>(id));
     }
     return true;
   }
@@ -2050,7 +2045,7 @@ bool SettingsActivity::handleInkInput() {
     const InkKeys keys = inkKeys(mappedInput, inkTabHoldHandled, inkSidePager);
     if (keys.tab) {
       SETTINGS.saveToFile();
-      openInkTab(keys.tab < 0 ? INK_SETTINGS_TAB - 1 : 0);
+      openInkTab(inkTabNeighbour(InkTab::Settings, keys.tab));
       return true;
     }
     if (keys.swallowed) return true;
@@ -2082,14 +2077,7 @@ void SettingsActivity::renderInk() {
   drawInkStatusBar(renderer);
 
   int bottom = renderer.getScreenHeight();
-  if (t.touch) {
-    bottom = ink::tabBar(renderer, t, inkTabs());
-    for (int i = 0; i < ink::TAB_COUNT; ++i) {
-      int tx, ty, tw, th;
-      ink::tabBarCell(renderer, t, i, tx, ty, tw, th);
-      touch.add(Rect{tx, ty, tw, th}, i, TouchRegistry::Tab);
-    }
-  }
+  if (t.touch) bottom = drawInkTabs(renderer, InkTab::Settings);
 
   const int x = t.margin;
   const int w = renderer.getScreenWidth() - 2 * t.margin;
@@ -2097,8 +2085,8 @@ void SettingsActivity::renderInk() {
 
   if (inkShowsCategoryPage()) {
     // Touch: the page title (the tab bar is at the bottom). Buttons: the tab strip, as on the other tabs.
-    y = t.touch ? ink::screenTitle(renderer, t, y, tr(STR_SETTINGS_TITLE))
-                : ink::tabStrip(renderer, t, y, inkTabs()) + t.gap;
+    // Buttons: the tab strip is at the bottom now, above the key hints (PLAN 182).
+    y = t.touch ? ink::screenTitle(renderer, t, y, tr(STR_SETTINGS_TITLE)) : inkContentTop(renderer);
     renderer.fillRect(x, y, w, t.border, true);
     y += t.border;
     for (int i = 0; i < categoryCount; ++i) {
@@ -2110,6 +2098,7 @@ void SettingsActivity::renderInk() {
     if (!t.touch) {
       const char* hints[4] = {tr(STR_BACK), tr(STR_OPEN), inkFrontHintPrev(), inkFrontHintNext()};
       ink::keyHints(renderer, t, hints);
+      drawInkTabs(renderer, InkTab::Settings);
     }
     renderer.displayBuffer();
     return;

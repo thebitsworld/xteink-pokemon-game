@@ -21,14 +21,9 @@
 
 namespace {
 
-constexpr int TAB_TODAY = 0, TAB_POKEMON = 2;
 constexpr int MAX_EVENT_ROWS = 3;
 constexpr int COMING_ROWS = 6;
 
-ink::Tabs tabs() {
-  return {{tr(STR_INK_TODAY), tr(STR_TAB_LIBRARY), tr(STR_POKEMON), tr(STR_INK_APPS), tr(STR_SETTINGS_TITLE)},
-          TAB_POKEMON};
-}
 
 std::string displayName(const pokemon::PokemonRecord& record) {
   const size_t len = strnlen(record.nickname.data(), record.nickname.size());
@@ -177,13 +172,14 @@ void InkPokemonActivity::buildBlocks() {
 
 int InkPokemonActivity::areaTop() const {
   const auto& t = inkTheme(renderer);
-  if (t.touch) return t.statusH + renderer.getLineHeight(t.title.id) + t.gap;
-  return t.statusH + t.tabStripH + t.gap + t.focusGap + t.focus;
+  if (t.touch) return inkContentTop(renderer) + renderer.getLineHeight(t.title.id) + t.gap;
+  return inkContentTop(renderer) + t.focusGap + t.focus;
 }
 
 int InkPokemonActivity::areaBottom() const {
   const auto& t = inkTheme(renderer);
-  return t.touch ? renderer.getScreenHeight() - t.tabBarH : renderer.getScreenHeight() - t.hintBarH;
+  (void)t;
+  return inkContentBottom(renderer);
 }
 
 int InkPokemonActivity::contentHeight() const {
@@ -264,8 +260,8 @@ void InkPokemonActivity::open(const int target) {
   });
 }
 
-void InkPokemonActivity::leave(const int tab) {
-  if (tab == TAB_TODAY) {
+void InkPokemonActivity::leave(const InkTab tab) {
+  if (tab == InkTab::Today) {
     finish();  // Home is underneath
     return;
   }
@@ -275,7 +271,7 @@ void InkPokemonActivity::leave(const int tab) {
 void InkPokemonActivity::loop() {
   int id = 0;
   if (mappedInput.wasTabTapped(id)) {
-    if (id != TAB_POKEMON) leave(id);
+    if (id != static_cast<int>(InkTab::Pokemon)) leave(static_cast<InkTab>(id));
     return;
   }
   if (mappedInput.wasItemTapped(id)) {
@@ -298,7 +294,7 @@ void InkPokemonActivity::loop() {
   // inkKeys(): a tab change, or a step through the blocks (a move, a side key or a page).
   const InkKeys keys = inkKeys(mappedInput, longHandled, sidePager);
   if (keys.tab) {
-    leave(keys.tab < 0 ? 1 : 3);
+    leave(inkTabNeighbour(InkTab::Pokemon, keys.tab));
     return;
   }
   if (keys.swallowed) return;
@@ -323,17 +319,12 @@ void InkPokemonActivity::render(RenderLock&&) {
   drawInkStatusBar(renderer);
 
   if (t.touch) {
-    ink::tabBar(renderer, t, tabs());
-    for (int i = 0; i < ink::TAB_COUNT; ++i) {
-      int x, y, w, h;
-      ink::tabBarCell(renderer, t, i, x, y, w, h);
-      touch.add(Rect{x, y, w, h}, i, TouchRegistry::Tab);
-    }
+    drawInkTabs(renderer, InkTab::Pokemon);
     ink::screenTitle(renderer, t, t.statusH, tr(STR_POKEMON));
   } else {
-    ink::tabStrip(renderer, t, t.statusH, tabs());
     const char* hints[4] = {tr(STR_BACK), tr(STR_OPEN), inkFrontHintPrev(), inkFrontHintNext()};
     ink::keyHints(renderer, t, hints);
+    drawInkTabs(renderer, InkTab::Pokemon);
   }
   const int x = t.margin;
   const int w = renderer.getScreenWidth() - 2 * t.margin;

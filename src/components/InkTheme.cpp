@@ -12,7 +12,9 @@
 #include "CrossPointSettings.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
+#include "FeatureToggles.h"
 #include "components/HeaderDate.h"
+#include "components/TouchRegistry.h"
 #include "components/UITheme.h"
 #include "components/themes/inkdex/InkdexTheme.h"
 #include "fontIds.h"
@@ -119,24 +121,148 @@ void drawInkStatusBar(const GfxRenderer& renderer) {
 
 namespace {
 int pendingTab = -1;
+int tabBadges[INK_TAB_KINDS] = {};
+
+bool tabShown(const InkTab tab) {
+  switch (tab) {
+    case InkTab::Pokemon:
+      return features::pokemonGame();
+    case InkTab::VanQuyen:
+      return features::vanQuyen();
+    case InkTab::Photo:
+      return features::slideshow();
+    default:
+      return true;
+  }
 }
 
-void setInkPendingTab(int tab) { pendingTab = tab; }
-
-void openInkTab(const int tab) {
-  // Library and Settings replace the whole stack; Pokémon and Apps sit on Home, which opens them before it draws.
+const char* tabLabel(const InkTab tab) {
   switch (tab) {
-    case 1:
+    case InkTab::Today:
+      return tr(STR_INK_TODAY);
+    case InkTab::Library:
+      return tr(STR_TAB_LIBRARY);
+    case InkTab::Pokemon:
+      return tr(STR_POKEMON);
+    case InkTab::VanQuyen:
+      return tr(STR_VANQUYEN);
+    case InkTab::Photo:
+      return tr(STR_SLIDESHOW);
+    case InkTab::Apps:
+      return tr(STR_INK_APPS);
+    case InkTab::Settings:
+      break;
+  }
+  return tr(STR_SETTINGS_TITLE);
+}
+
+ink::Icon tabIcon(const InkTab tab) {
+  switch (tab) {
+    case InkTab::Today:
+      return ink::Icon::Today;
+    case InkTab::Library:
+      return ink::Icon::Library;
+    case InkTab::Pokemon:
+      return ink::Icon::Pokemon;
+    case InkTab::VanQuyen:
+      return ink::Icon::VanQuyen;
+    case InkTab::Photo:
+      return ink::Icon::Photo;
+    case InkTab::Apps:
+      return ink::Icon::Apps;
+    case InkTab::Settings:
+      break;
+  }
+  return ink::Icon::Settings;
+}
+}  // namespace
+
+int inkTabs(InkTab out[ink::MAX_TABS]) {
+  int n = 0;
+  for (int i = 0; i < INK_TAB_KINDS && n < ink::MAX_TABS; ++i) {
+    const auto tab = static_cast<InkTab>(i);
+    if (tabShown(tab)) out[n++] = tab;
+  }
+  return n;
+}
+
+InkTab inkTabNeighbour(const InkTab current, const int step) {
+  InkTab tabs[ink::MAX_TABS];
+  const int n = inkTabs(tabs);
+  int at = 0;
+  for (int i = 0; i < n; ++i) {
+    if (tabs[i] == current) at = i;
+  }
+  const int dir = step < 0 ? -1 : 1;
+  for (int k = 1; k <= n; ++k) {
+    const InkTab next = tabs[((at + dir * k) % n + n) % n];
+    if (next != InkTab::Photo) return next;
+  }
+  return current;
+}
+
+void setInkTabBadge(const InkTab tab, const int badge) { tabBadges[static_cast<int>(tab)] = badge; }
+
+int drawInkTabs(const GfxRenderer& renderer, const InkTab selected) {
+  const auto& t = inkTheme(renderer);
+  InkTab tabs[ink::MAX_TABS];
+  ink::TabSet set;
+  set.count = inkTabs(tabs);
+  for (int i = 0; i < set.count; ++i) {
+    set.items[i].icon = tabIcon(tabs[i]);
+    set.items[i].label = tabLabel(tabs[i]);
+    set.items[i].badge = tabBadges[static_cast<int>(tabs[i])];
+    if (tabs[i] == selected) set.selected = i;
+  }
+  if (t.touch) {
+    const int top = ink::tabBar(renderer, t, set);
+    auto& touch = TouchRegistry::getInstance();
+    for (int i = 0; i < set.count; ++i) {
+      int x, y, w, h;
+      ink::tabBarCell(renderer, t, set, i, x, y, w, h);
+      touch.add(Rect{x, y, w, h}, static_cast<int>(tabs[i]), TouchRegistry::Tab);
+    }
+    return top;
+  }
+  ink::tabStrip(renderer, t, ink::tabStripTop(renderer, t), set);
+  return inkContentBottom(renderer);
+}
+
+int inkContentTop(const GfxRenderer& renderer) {
+  const auto& t = inkTheme(renderer);
+  return t.statusH + (t.touch ? 0 : t.gap / 2);
+}
+
+int inkContentBottom(const GfxRenderer& renderer) {
+  const auto& t = inkTheme(renderer);
+  return t.touch ? renderer.getScreenHeight() - t.tabBarH : ink::tabStripTop(renderer, t) - t.gap / 2;
+}
+
+void setInkPendingTab(const InkTab tab) { pendingTab = static_cast<int>(tab); }
+
+void openInkTab(const InkTab tab) {
+  // Library and Settings replace the whole stack; Pokémon, Vạn Quyển and Apps sit on Home, which opens them before
+  // it draws; the slideshow opens its settings sheet. A game switched off has no tab: Today instead (PLAN 181: its
+  // tab used to stay and hang the reader).
+  if (!tabShown(tab)) {
+    activityManager.goHome();
+    return;
+  }
+  switch (tab) {
+    case InkTab::Library:
       activityManager.goToLibrary();
       break;
-    case 4:
+    case InkTab::Settings:
       activityManager.goToSettings();
       break;
-    case 0:
+    case InkTab::Today:
       activityManager.goHome();
       break;
+    case InkTab::Photo:
+      activityManager.goToSlideshow();
+      break;
     default:
-      pendingTab = tab;
+      pendingTab = static_cast<int>(tab);
       activityManager.goHome();
       break;
   }

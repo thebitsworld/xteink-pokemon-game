@@ -94,12 +94,16 @@ void SlideshowActivity::refreshMenuPopup() {
   const std::string startLabel = tr(STR_SLIDESHOW_START);
 
   std::vector<std::string> options{folderLabel, intervalLabel, displayModeLabel, randomOrderLabel, startLabel};
-  optionPopup.show(tr(STR_SLIDESHOW), options, 0, [this](const int index) { onMenuOptionSelected(index); });
+  // Opened from its tab: the folder row first while there is none, else Start (one press to play).
+  const int cursor = menuCursor >= 0 ? menuCursor : (APP_STATE.slideshowFolderPath.empty() ? 0 : 4);
+  optionPopup.show(tr(STR_SLIDESHOW), options, cursor, [this](const int index) { onMenuOptionSelected(index); });
   optionPopup.setDisabledOptions({false, false, false, false, APP_STATE.slideshowFolderPath.empty()});
   optionPopup.setCancelCallback([this] { leave(); });
 }
 
 void SlideshowActivity::onMenuOptionSelected(const int index) {
+  // Back on the row just used once the menu shows again; after a folder is picked, on Start.
+  menuCursor = index == 0 ? -1 : index;
   switch (index) {
     case 0:
       openChooseFolder();

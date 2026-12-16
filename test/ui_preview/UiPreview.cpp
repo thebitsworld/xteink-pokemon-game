@@ -71,7 +71,16 @@ bool writePng(const std::string& path, const GfxRenderer& r) {
   return true;
 }
 
-const ink::Tabs TABS(int sel) { return {{"Today", "Library", "Pokémon", "Apps", "Settings"}, sel}; }
+ink::TabSet TABS(int sel) {
+  ink::TabSet set;
+  const ink::Icon icons[] = {ink::Icon::Today, ink::Icon::Library, ink::Icon::Pokemon, ink::Icon::VanQuyen,
+                             ink::Icon::Photo, ink::Icon::Apps, ink::Icon::Settings};
+  const char* labels[] = {"Today", "Library", "Pokémon", "Vạn Quyển", "Slideshow", "Apps", "Settings"};
+  set.count = 7;
+  for (int i = 0; i < set.count; ++i) set.items[i] = ink::TabItem{icons[i], labels[i], i == 2 ? 2 : (i == 3 ? ink::BADGE_NEWS : 0)};
+  set.selected = sel;
+  return set;
+}
 
 // Area between the header and the bottom bar.
 struct Frame {
@@ -86,8 +95,11 @@ Frame chrome(const GfxRenderer& r, const ink::Theme& t, int tab, const char* con
   if (t.touch) {
     bottom = ink::tabBar(r, t, TABS(tab));
   } else {
-    top = ink::tabStrip(r, t, top, TABS(tab)) + t.gap;
-    bottom = ink::keyHints(r, t, hints);
+    ink::keyHints(r, t, hints);
+    bottom = ink::tabStripTop(r, t);
+    ink::tabStrip(r, t, bottom, TABS(tab));
+    bottom -= t.gap / 2;
+    top += t.gap / 2;
   }
   return {top, bottom};
 }
@@ -169,7 +181,7 @@ void home(const GfxRenderer& r, const ink::Theme& t) {
 
 void settingsCategories(const GfxRenderer& r, const ink::Theme& t) {
   const char* hints[4] = {"Back", "Open", "< tab", "tab >"};
-  const Frame f = chrome(r, t, 4, hints);
+  const Frame f = chrome(r, t, 6, hints);
   const int x = t.margin, w = r.getScreenWidth() - 2 * t.margin;
   int y = f.top;
   if (t.touch) y = ink::screenTitle(r, t, y, "Settings");
@@ -195,7 +207,7 @@ void settingsCategories(const GfxRenderer& r, const ink::Theme& t) {
 
 void settingsReading(const GfxRenderer& r, const ink::Theme& t) {
   const char* hints[4] = {"Back", "Change", "<", ">"};
-  const Frame f = chrome(r, t, 4, hints);
+  const Frame f = chrome(r, t, 6, hints);
   const int x = t.margin, w = r.getScreenWidth() - 2 * t.margin;
   int y = ink::subScreenTitle(r, t, f.top, "Settings", t.touch ? "Reading" : "Settings › Reading");
   r.fillRect(x, y, w, t.border, true);
