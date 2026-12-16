@@ -40,6 +40,9 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      Sách không có ảnh nào ("1984", "2h"...) thử 2 lần rồi có `.nocover`, không thử nữa (đúng thiết kế). "48 giờ yêu
      nhau" có bìa nhưng OPF ghi `image\....jpg`: fca7dce1d đổi `\` thành `/` (giả lập: made); thẻ X3 đã có `.nocover`
      cho cuốn này (xoá `.crosspoint/epub_15929565191620794538` để làm lại).
+     **Log X3 fca7dce1d (2026-12-16): lần thử lại sau khi dừng có opf=0** ("[3] Khúc Hải Ca": 0,87 s, trước 2-5,6 s);
+     "48 giờ yêu nhau" made. Sách không có bìa mà OPF lớn ("Á Châu huyền bí", "Ác cảm"...) mất 2,5-5 s mỗi lần, hai lần
+     mới có `.nocover`: 2734e4a5c đánh dấu ngay khi OPF đọc xong mà không có ảnh bìa (`Epub::lastThumbNoCover`).
 
 ## B. Phát hành
 
