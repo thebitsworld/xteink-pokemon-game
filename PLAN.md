@@ -21,6 +21,11 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      của Ứng dụng giờ là Pokémon nên Xác nhận không mở Trình chiếu ("Expected current activity: Slideshow"). Cần sửa
      kịch bản test. Cùng ngày: v2.12.0 thiếu 1 chỗ trong `BASE_SETTINGS_CAPACITY` cho Cỡ chữ giao diện (smoke báo
      "Base settings allocation mismatch"; chỉ cấp phát lại, không hỏng gì trên máy) - đã sửa ở main.
+180. [vừa] **Font TTF / OTF trên X4 Pro và Plus** (chủ hỏi 2026-12-16: "crossink trước đấy đã hỗ trợ ttf"). CrossInk gốc
+     đọc .ttf/.otf trực tiếp trên máy có PSRAM (cờ `CROSSINK_SCALABLE_FONTS=1`, TTF Rendering, cỡ 8-22 pt); các env
+     `pokemon-*` chưa từng bật (chỉ env CrossInk cũ có, bị xoá ở fb0dc1f54), nên mọi máy chỉ dùng .cpfont. Đề xuất:
+     dựng thử X4 Pro / Plus có bật cờ để đo flash (đang 97,5% / 96,5%) và RAM, Plus chưa từng chạy phần này (tốc độ
+     dựng trang ở 1216 px), giao diện cài đặt font cần đưa sang Inkdex. X3 / X4 không làm được (không PSRAM). Chờ chủ.
 149. [nhỏ] **X3 tiếng Việt: chip "Đã xong" bị ẩn vì thiếu chỗ nhưng phím Lên/Xuống vẫn dừng ở nó** (con trỏ biến mất,
      Xác nhận chọn bộ lọc Đã xong). Có từ trước, thấy 2026-12-13.
 156. [nhỏ] **Plus: USB Drive tự thoát ngay khi vừa vào** (2026-12-15, chủ báo khi dọn thẻ để thử lại quét sách;
