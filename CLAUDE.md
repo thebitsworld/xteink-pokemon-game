@@ -5,7 +5,7 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. Earlier handoff notes are archived in
 [docs/development/handoff-history.md](docs/development/handoff-history.md) (and git history before 2026-10-08).
 
-## Where things stand (2026-12-16, v2.12.0 released)
+## Where things stand (2026-12-16 evening, v2.12.0 released; main has unreleased work)
 
 - Open work, on-unit checks, ideas and the owner's decisions: [PLAN.md](PLAN.md) only. What shipped:
   [CHANGELOG.md](CHANGELOG.md). Every earlier handoff note (feature history, measurements, how things were found):
@@ -29,12 +29,46 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   Drawn); X3 covers go on after a cancel (PLAN 158: `cover_at.bin` keeps the stored range or the ZIP entry; tried on
   the X3: the retry had opf=0), coverless books marked at once, `\` in cover hrefs.
 - **Release: follow docs/release-checklist.md "Release steps"** (owner, 2026-12-16: every release the same way).
-- Next, from PLAN: 158 (a stopped cover finished on a later try, X3), 156 (Plus USB Drive leaves at once), 159 (CBZ
-  leftovers), 161 (scan reopens folders by path), 177 Large size if wanted; Carousel Home ideas in PLAN 53.
+- **Since v2.12.0, on main, NOT pushed or released (22+ commits, 2026-12-16):** the getting-started guide (PLAN 178:
+  `src/activities/home/WelcomeActivity.*`, up to 10 steps per reader via `buildSteps()`, `APP_STATE.welcomeStep` 1-10 /
+  255 done; a state file without the key also starts at 1, so every reader sees it once; Settings > System > Updates >
+  Getting started; `scripts/dev/serial_reset_welcome.py <COM>` shows it again on a unit), What's New notes since 2.5.0
+  (revision 4), language-pack downloads restart by themselves after 3 s, `BASE_SETTINGS_CAPACITY` +1 for UI text size.
+  Images of 20da9041d are built (`C:/Users/VuTQ/firmware-test/*-20da9041d*`) but NOT yet flashed: Pro and Plus were
+  off USB, the X3 card was not in. Tried only in the simulators (Plus 10 steps, X3 9 steps).
+- **NEXT (owner approved the design 2026-12-16, start here): PLAN 182 UI update + PLAN 181 bug.** Design canvas:
+  https://claude.ai/artifact/S9Ho6zv3jq42HP8L3KeUEd - the chosen boards are Main / MainNoWeather (Plus cards),
+  Carousel (Plus), X3H2 / X3H2NoWeather (X3 cards), X3CarouselH2 (X3 Carousel), Tabs (bar states); the other X3 boards
+  were options not taken. What to build:
+  - Tab bar = icons only, 6 tabs: Today, Library, Pokémon, **Vạn Quyển (new tab + new icon: an open scroll with a qi
+    stroke, see Tabs board)**, Apps, Settings. A game switched off (`features::pokemonGame()` / `features::vanQuyen()`)
+    drops its tab and the rest spread out. Today the bar is `ink::tabBar` / `ink::tabStrip` (lib/InkUi, `TAB_COUNT` 5,
+    labels from `tabs()` in InkHomeActivity.cpp and 4 other screens: ApplicationsInk, InkLibraryActivity,
+    InkPokemonActivity, SettingsActivity) and `openInkTab()` in src/components/InkTheme.cpp maps fixed indexes (0 Today,
+    1 Library, 2 Pokémon via Home's pendingTab, 3 Apps, 4 Settings): make the list of tabs dynamic in one place.
+  - **PLAN 181 bug:** with Pokémon off its tab still shows and tapping it hangs the reader (pendingTab 2 -> Home opens the
+    Pokémon screen of a game that is off). Hiding the tab fixes the visible part; also guard openTab for a game that is off.
+  - Game notices = a badge on the game's icon only: a number (Pokémon: `pendingEvents` trainers waiting, as
+    `trainersWaiting_` in InkHomeActivity) or "!" (Vạn Quyển: `vanQuyenHasNews()`); on the selected tab the badge is white
+    with a black ring.
+  - Today, cards style: no frames around blocks, margins 2.6 -> ~4 mm, blocks centred vertically with even gaps: the book
+    (bigger cover), the week's reading (taller chart + "average per day" line), then a **weather bar** from Desk's cache
+    (`loadWeather()`: icon, temperature, sky, high/low, AQI, time) - **hidden when there is no weather; cover and chart
+    grow to fill**. The Pokémon and Vạn Quyển cards are removed from Today.
+  - Today, Carousel: only the covers, the title (smaller, one line, ellipsis), the author (smaller, grey) and the
+    progress bar, the whole group centred between the status line and the tab bar (slightly above centre); no reading line.
+  - Button readers (X3/X4): the icon strip moves to the **bottom**, above a **light key-hint line** (small text, no
+    frame or cells, like CrossInk's; the main key bold) - `ink::keyHints` today draws a framed 4-cell bar.
+  - Check every screen that draws the tab bar or key hints on all five readers (sim_ui_shots.sh), X3 above all.
+- Other open items, from PLAN: 180 TTF / OTF fonts on X4 Pro and Plus (proposal, waiting for the owner), 179 smoke routes
+  release-notes / lua-apps broken since v2.11.1, 158 (a stopped cover finished on a later try, X3), 156 (Plus USB Drive
+  leaves at once), 159 (CBZ leftovers), 161 (scan reopens folders by path), 177 Large size if wanted.
 - Tools: scripts/dev (owner: keep session tools there, not in the scratchpad). `wsl_build_units.sh [x4pro] [x3] [plus]`
   builds test images in WSL clones (~/xpg-main, ~/xpg-plus, origin = the Windows working copy) into
-  C:/Users/VuTQ/firmware-test; `wsl_host_test.sh`, `wsl_ctest_all.sh` run host tests; `sim_library_scan.sh` watches a
-  scan in a simulator; `serial_tab_timing.py`, `serial_folder_timing.py`, `serial_files.py`, `serial_put.py`,
+  C:/Users/VuTQ/firmware-test; `wsl_build_sims.sh <envs>` builds simulators there; `wsl_host_test.sh`, `wsl_ctest_all.sh`
+  run host tests; `sim_library_scan.sh` watches a scan in a simulator; `sim_ui_shots.sh <env> <out> [font step]` takes
+  the main screens (SETTINGS_JSON=... for other settings); `release_copy_assets.sh` (release step 7);
+  `serial_reset_welcome.py` shows the guide again; `serial_tab_timing.py`, `serial_folder_timing.py`, `serial_files.py`, `serial_put.py`,
   `serial_input.py`, `serial_drive.py`, `serial_screenshot.py` drive and measure a unit. From Git Bash use
   `MSYS_NO_PATHCONV=1` for card paths and for `wsl ... bash /mnt/c/...`; `gh` is only installed in WSL.
 - Flash: X4 Pro `python -m esptool --port COM5 write-flash 0x10000 <bin>` then `erase-region 0xe000 0x2000`;
