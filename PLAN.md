@@ -31,8 +31,11 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      thử trên X3; chủ bảo làm, không qua đề xuất). cover-ram-log X3 (803519f2d): "[12] Chiến Quốc Tung Hoành" thử 7 lần,
      mỗi lần 1,6-4,4 s (opf ~1 s, src tới 2,7 s) rồi `cancelled` vì phím. Giờ Epub ghi chỗ ảnh bìa nằm trong sách
      (`cover_at.bin` trong thư mục cache của sách: offset, độ dài, định dạng, href, cỡ tệp sách) khi tìm được, nên lần
-     sau vào thẳng bước giải mã; xoá khi bìa làm xong. Thư viện chờ 1,5 s sau một bìa bị phím dừng. Thử: cover-ram-log
-     trên thẻ X3, lần thử lại của cùng cuốn phải có opf=0 src≈0.
+     sau vào thẳng bước giải mã; xoá khi bìa làm xong. Thư viện chờ 1,5 s sau một bìa bị phím dừng. Thử trên X3 (8facac7ab, 2026-12-16): bìa nén
+     trong ZIP ("[3] Biên Niên Sử ~ Khúc Hải Ca") vẫn bị dừng 3 lần lúc chép ra cover_src, mỗi lần đọc lại OPF 0,8-2,3 s
+     và tìm mục ZIP 0,6-2,8 s: bản đầu chỉ nhớ bìa không nén. 881850960 / 186e151a3: `cover_at.bin` (CVA2) nhớ cả mục ZIP
+     của bìa nén (`ZipFile::entryPlace` / `useEntryPlace`), ghi trước khi chép. Bìa bị dừng ngay trong bước đọc OPF
+     ("[2] Biên Niên Sử", 2,9 s) chưa có gì để nhớ. Thử lại: cover-ram-log, lần thử lại cùng cuốn phải có opf=0.
 
 ## B. Phát hành
 
