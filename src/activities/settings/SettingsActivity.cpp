@@ -54,6 +54,7 @@
 #include "QuickActions.h"
 #include "QuickActionsActivity.h"
 #include "QuickPanelTilesActivity.h"
+#include "QuoteDownloadActivity.h"
 #include "ReleaseNotesActivity.h"
 #include "activities/home/WelcomeActivity.h"
 #include "ScreenCalibrationActivity.h"
@@ -62,6 +63,8 @@
 #include "SettingsList.h"
 #include "SilentRestart.h"
 #include "StatusBarSettingsActivity.h"
+#include "util/QuoteLine.h"
+#include "util/Quotes.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/plugins/PluginCatalogActivity.h"
 #include "activities/reader/GlobalReadingStats.h"
@@ -344,7 +347,7 @@ void SettingsActivity::rebuildSettingsLists() {
 // the full list they are copied from, ran the X3 out of RAM with Bluetooth on.
 void SettingsActivity::buildSettingsList(std::vector<SettingInfo>* const target) {
   for (std::vector<SettingInfo>* list :
-       {&displaySettings, &displaySleepSettings, &displayFrontlightSettings, &readerSettings, &readerFontSettings,
+       {&displaySettings, &displaySleepSettings, &displayFrontlightSettings, &displayCarouselSettings, &readerSettings, &readerFontSettings,
         &readerPageLayoutSettings, &readerScreenMarginSettings, &controlsSettings, &controlsPowerSettings,
         &controlsHomeButtonSettings, &controlsFrontButtonSettings, &controlsSideButtonSettings,
         &controlsTapsGesturesSettings, &controlsTwoFingerSwipeSettings, &controlsEdgeGestureSettings,
@@ -379,6 +382,7 @@ void SettingsActivity::buildSettingsList(std::vector<SettingInfo>* const target)
 #endif
   if (target == &displaySleepSettings) displaySleepSettings = buildDisplaySleepSettingsList(allSettings);
   if (target == &displayFrontlightSettings) displayFrontlightSettings = buildDisplayFrontlightSettingsList(allSettings);
+  if (target == &displayCarouselSettings) displayCarouselSettings = buildDisplayCarouselSettingsList(allSettings);
   if (target == &readerSettings) readerSettings = buildReaderSettingsParentList(allSettings);
   if (target == &readerFontSettings) readerFontSettings = buildReaderFontSettingsList(allSettings);
 #if CROSSINK_SCALABLE_FONTS
@@ -492,6 +496,8 @@ void SettingsActivity::setCurrentSettingsForCategory() {
           target = &displaySleepSettings;
         } else if (activeSubmenu == SettingAction::DisplayFrontlight) {
           target = &displayFrontlightSettings;
+        } else if (activeSubmenu == SettingAction::DisplayCarousel) {
+          target = &displayCarouselSettings;
         } else {
           target = &displaySettings;
         }
@@ -598,6 +604,8 @@ StrId SettingsActivity::activeSubmenuTitleId() const {
       return StrId::STR_SLEEP_SCREEN;
     case SettingAction::DisplayFrontlight:
       return StrId::STR_FRONTLIGHT;
+    case SettingAction::DisplayCarousel:
+      return StrId::STR_CAROUSEL_STYLE;
     case SettingAction::ReaderFontOptions:
       return StrId::STR_READER_FONT_OPTIONS;
     case SettingAction::ReaderPageLayout:
@@ -1087,7 +1095,10 @@ void SettingsActivity::openStringEditor(const SettingInfo& setting) {
                              return;
                            }
 
-                           const std::string value = trimAsciiSpaces(kb->text);
+                           std::string value = trimAsciiSpaces(kb->text);
+                           if (selectedSetting.nameId == StrId::STR_CAROUSEL_NOTE) {
+                             value.resize(quotes::noteCutBytes(value));  // PLAN 183: 200 characters
+                           }
                            if (selectedSetting.nameId == StrId::STR_DEVICE_NAME &&
                                (value.length() < CrossPointSettings::MIN_DEVICE_NAME_LENGTH ||
                                 value.length() > CrossPointSettings::MAX_DEVICE_NAME_LENGTH)) {
@@ -1567,6 +1578,18 @@ void SettingsActivity::toggleCurrentSetting() {
       case SettingAction::WelcomeGuide:
         startActivityForResult(std::make_unique<WelcomeActivity>(renderer, mappedInput, true), resultHandler);
         break;
+      case SettingAction::QuoteNext:
+        quotes::nextQuote();
+        requestUpdate();
+        break;
+      case SettingAction::QuoteSet:
+        quotes::info(true);
+        requestUpdate();
+        break;
+      case SettingAction::QuoteDownload:
+        startActivityForResult(std::make_unique<QuoteDownloadActivity>(renderer, mappedInput),
+                               [this](const ActivityResult&) { requestUpdate(); });
+        break;
       case SettingAction::ReleaseNotes: {
         auto notes =
             makeUniqueNoThrow<ReleaseNotesActivity>(renderer, mappedInput, ReleaseNotesActivity::Mode::FromSettings);
@@ -1769,6 +1792,7 @@ void SettingsActivity::toggleCurrentSetting() {
       case SettingAction::SystemGlobalStats:
       case SettingAction::DisplaySleepScreen:
       case SettingAction::DisplayFrontlight:
+      case SettingAction::DisplayCarousel:
       case SettingAction::None:
         // Do nothing
         break;
@@ -1908,6 +1932,20 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
   }
   if (setting.type == SettingType::ACTION && setting.action == SettingAction::Language) {
     return I18N.getName();
+  }
+  if (setting.type == SettingType::ACTION && setting.action == SettingAction::QuoteSet) {
+    const auto& set = quotes::info();
+    char text[96];
+    const StrId id = set.source == quotes::Source::CardFile     ? StrId::STR_QUOTE_SET_CARD
+                     : set.source == quotes::Source::Downloaded ? StrId::STR_QUOTE_SET_DOWNLOADED
+                                                                : StrId::STR_QUOTE_SET_BUILTIN;
+    int n = snprintf(text, sizeof(text), I18N.get(id), static_cast<unsigned>(set.count));
+    if (set.skipped > 0 && n > 0 && n < static_cast<int>(sizeof(text))) {
+      snprintf(text + n, sizeof(text) - n, " · ");
+      n += static_cast<int>(strlen(text + n));
+      snprintf(text + n, sizeof(text) - n, tr(STR_QUOTE_SKIPPED), static_cast<unsigned>(set.skipped));
+    }
+    return text;
   }
   if (setting.type == SettingType::STRING) {
     if (setting.nameId == StrId::STR_DEVICE_NAME) return SETTINGS.getEffectiveDeviceName();

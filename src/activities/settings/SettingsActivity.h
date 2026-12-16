@@ -77,6 +77,11 @@ enum class SettingAction {
   ReadAloudSettings,   // Apps & features > Read aloud settings (ReadAloudSettingsActivity)
   QuickPanelTiles,     // Controls > Quick panel tiles (QuickPanelTilesActivity, touch readers)
   WelcomeGuide,        // System > Updates > Getting started (WelcomeActivity, PLAN 178)
+  // PLAN 183: Display > Carousel style and its quote rows
+  DisplayCarousel,
+  QuoteNext,      // another quote now
+  QuoteSet,       // the set in use (read the card again)
+  QuoteDownload,  // QuoteDownloadActivity
 };
 
 struct SettingInfo {
@@ -271,6 +276,7 @@ class SettingsActivity final : public Activity {
   std::vector<SettingInfo> displaySettings;
   std::vector<SettingInfo> displaySleepSettings;
   std::vector<SettingInfo> displayFrontlightSettings;
+  std::vector<SettingInfo> displayCarouselSettings;
   std::vector<SettingInfo> readerSettings;
   std::vector<SettingInfo> readerFontSettings;
   std::vector<SettingInfo> readerPageLayoutSettings;

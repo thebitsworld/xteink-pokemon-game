@@ -145,6 +145,8 @@ void CrossPointState::toJson(JsonDocument& doc) const {
   doc["releaseNotesSeen"] = releaseNotesSeen;
   doc["releaseNotesUpdateTried"] = releaseNotesUpdateTried;
   doc["welcomeStep"] = welcomeStep;
+  doc["quoteIndex"] = quoteIndex;
+  doc["quoteDay"] = quoteDay;
   doc["pendingOverlayOrigin"] = static_cast<uint8_t>(pendingOverlayResume.origin);
   doc["pendingOverlayType"] = static_cast<uint8_t>(pendingOverlayResume.overlay);
   doc["pendingOverlayTab"] = pendingOverlayResume.tab;
@@ -207,6 +209,8 @@ bool CrossPointState::fromJson(JsonVariantConst doc) {
   releaseNotesUpdateTried = doc["releaseNotesUpdateTried"] | static_cast<uint16_t>(0);
   // A state file from before the guide: that reader sees it once too (owner, 2026-12-16: everyone is new to it).
   welcomeStep = doc["welcomeStep"] | static_cast<uint8_t>(1);
+  quoteIndex = doc["quoteIndex"] | static_cast<uint32_t>(0);
+  quoteDay = doc["quoteDay"] | static_cast<uint32_t>(0);
   pendingOverlayResume.origin =
       static_cast<PendingOverlayOrigin>(doc["pendingOverlayOrigin"] | static_cast<uint8_t>(0));
   pendingOverlayResume.overlay = static_cast<PendingOverlayType>(doc["pendingOverlayType"] | static_cast<uint8_t>(0));

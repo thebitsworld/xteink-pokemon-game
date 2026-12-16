@@ -662,11 +662,11 @@ inline constexpr size_t TTS_SETTINGS_COUNT = 4;  // read aloud voice, size, spee
 inline constexpr size_t TTS_SETTINGS_COUNT = 0;
 #endif
 #if CROSSINK_SCALABLE_FONTS
-inline constexpr size_t BASE_SETTINGS_CAPACITY = 124 + (CROSSINK_APP_CAP_TOUCH ? 5 : 1) + BLUETOOTH_SETTINGS_COUNT +
+inline constexpr size_t BASE_SETTINGS_CAPACITY = 128 + (CROSSINK_APP_CAP_TOUCH ? 5 : 1) + BLUETOOTH_SETTINGS_COUNT +
                                                  DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT + TTS_SETTINGS_COUNT +
                                                  VANQUYEN_SETTINGS_COUNT;
 #else
-inline constexpr size_t BASE_SETTINGS_CAPACITY = 123 + (CROSSINK_APP_CAP_TOUCH ? 5 : 1) + BLUETOOTH_SETTINGS_COUNT +
+inline constexpr size_t BASE_SETTINGS_CAPACITY = 127 + (CROSSINK_APP_CAP_TOUCH ? 5 : 1) + BLUETOOTH_SETTINGS_COUNT +
                                                  DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT + TTS_SETTINGS_COUNT +
                                                  VANQUYEN_SETTINGS_COUNT;
 #endif
@@ -1149,7 +1149,7 @@ inline std::vector<SettingInfo> buildControlsSideButtonSettingsList(const std::v
 
 inline std::vector<SettingInfo> buildGroupedDisplaySettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> displaySettings;
-  displaySettings.reserve(11);
+  displaySettings.reserve(12);
 
   auto addDisplaySetting = [&](StrId nameId) {
     const auto it = std::find_if(allSettings.begin(), allSettings.end(),
@@ -1165,6 +1165,7 @@ inline std::vector<SettingInfo> buildGroupedDisplaySettingsList(const std::vecto
   }
   displaySettings.push_back(SettingInfo::Action(StrId::STR_SCREEN_CALIBRATION, SettingAction::ScreenCalibration));
   addDisplaySetting(StrId::STR_HOME_STYLE);
+  displaySettings.push_back(SettingInfo::Submenu(StrId::STR_CAROUSEL_STYLE, SettingAction::DisplayCarousel));
   addDisplaySetting(StrId::STR_LIBRARY_VIEW);
   addDisplaySetting(StrId::STR_UI_TEXT_SIZE);
   addDisplaySetting(StrId::STR_REFRESH_FREQ);
@@ -1172,6 +1173,27 @@ inline std::vector<SettingInfo> buildGroupedDisplaySettingsList(const std::vecto
   addDisplaySetting(StrId::STR_SUNLIGHT_FADING_FIX);
 
   return displaySettings;
+}
+
+// PLAN 183: Display > Carousel style, the line under Today's Carousel covers.
+inline std::vector<SettingInfo> buildDisplayCarouselSettingsList(const std::vector<SettingInfo>& allSettings) {
+  std::vector<SettingInfo> settings;
+  settings.reserve(10);
+  auto add = [&](const StrId nameId) {
+    const auto it = std::find_if(allSettings.begin(), allSettings.end(),
+                                 [nameId](const auto& setting) { return setting.nameId == nameId; });
+    if (it != allSettings.end()) settings.push_back(*it);
+  };
+  add(StrId::STR_CAROUSEL_LINE);
+  settings.push_back(SettingInfo::SectionHeader(StrId::STR_CAROUSEL_CONTENT));
+  add(StrId::STR_CAROUSEL_NOTE);
+  add(StrId::STR_CAROUSEL_NO_NOTE);
+  settings.push_back(SettingInfo::SectionHeader(StrId::STR_QUOTES_HEADER));
+  add(StrId::STR_QUOTE_CHANGE);
+  settings.push_back(SettingInfo::Action(StrId::STR_QUOTE_NEXT, SettingAction::QuoteNext));
+  settings.push_back(SettingInfo::Action(StrId::STR_QUOTE_SET, SettingAction::QuoteSet));
+  settings.push_back(SettingInfo::Action(StrId::STR_QUOTE_DOWNLOAD, SettingAction::QuoteDownload));
+  return settings;
 }
 
 inline std::vector<SettingInfo> buildDisplayFrontlightSettingsList(const std::vector<SettingInfo>& allSettings) {

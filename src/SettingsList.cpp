@@ -73,6 +73,16 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
   add(SettingInfo::Enum(StrId::STR_HOME_STYLE, &CrossPointSettings::homeStyle,
                         {StrId::STR_DEFAULT_VALUE, StrId::STR_HOME_STYLE_CAROUSEL}, "homeStyle",
                         StrId::STR_CAT_DISPLAY));
+  // PLAN 183: Display > Carousel style (also on the File Transfer page's settings, where the note is easy to type).
+  add(SettingInfo::Toggle(StrId::STR_CAROUSEL_LINE, &CrossPointSettings::carouselLine, "carouselLine",
+                          StrId::STR_CAT_DISPLAY));
+  add(SettingInfo::String(StrId::STR_CAROUSEL_NOTE, SETTINGS.carouselNote, sizeof(SETTINGS.carouselNote),
+                          "carouselNote", StrId::STR_CAT_DISPLAY));
+  add(SettingInfo::Enum(StrId::STR_CAROUSEL_NO_NOTE, &CrossPointSettings::carouselNoNote,
+                        {StrId::STR_CAROUSEL_QUOTE, StrId::STR_CAROUSEL_EMPTY}, "carouselNoNote",
+                        StrId::STR_CAT_DISPLAY));
+  add(SettingInfo::Enum(StrId::STR_QUOTE_CHANGE, &CrossPointSettings::quoteChange,
+                        {StrId::STR_QUOTE_EVERY_DAY, StrId::STR_QUOTE_NEVER}, "quoteChange", StrId::STR_CAT_DISPLAY));
   add(SettingInfo::Enum(StrId::STR_UI_TEXT_SIZE, &CrossPointSettings::uiTextSize,
                         {StrId::STR_DEFAULT_VALUE, StrId::STR_UI_TEXT_SIZE_SMALL}, "uiTextSize",
                         StrId::STR_CAT_DISPLAY));

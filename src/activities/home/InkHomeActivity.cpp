@@ -30,6 +30,8 @@
 #include "activities/ActivityManager.h"
 #include "util/CoverCache.h"
 #include "util/CoverWorker.h"
+#include "util/QuoteLine.h"
+#include "util/Quotes.h"
 #include "components/InkArt.h"
 #include "components/InkTheme.h"
 #include "components/TouchRegistry.h"
@@ -82,6 +84,7 @@ void InkHomeActivity::onEnter() {
   longPressHandled_ = inkTabKeyStillHeld(mappedInput);
   pendingTab_ = takeInkPendingTab();
   carousel_ = SETTINGS.homeStyle == 1;
+  line_ = {};  // laid out again on the first render (the note or the settings may have changed)
   carouselIndex_ = 0;
   thumbsTried_.clear();
   cover_cache::logRam("today", carousel_ ? "enter_carousel" : "enter");
@@ -578,7 +581,10 @@ void InkHomeActivity::render(RenderLock&&) {
   int bottom = drawInkTabs(renderer, InkTab::Today);
 
   if (carousel_) {
-    renderCarousel(top, bottom);
+    if (!line_.ready) layoutCarouselLine(renderer.getScreenWidth() - 2 * std::max(t.margin, ink::mm(t, 6.0f)));
+    const int lineH = carouselLineHeight();
+    if (lineH > 0) drawCarouselLine(bottom);
+    renderCarousel(top, bottom - lineH);
     logRenderTimes(renderAt);
     renderer.displayBuffer(firstRefresh_);
     firstRefresh_ = HalDisplay::FAST_REFRESH;
@@ -810,6 +816,104 @@ void InkHomeActivity::renderCarousel(const int top, const int bottom) {
     ink::progressBar(renderer, t, bx, y + secondaryH / 2 - barH / 2, barW, barH,
                      static_cast<int>(selected.percent * 10.0f));
     ink::text(renderer, percentFont, bx + barW + t.pad, y, percent);
+  }
+}
+
+namespace {
+// Lines of `text` at most `maxLines`, wrapped at words; false when it does not fit, the last line then cut at a word
+// with "…".
+bool fitLines(const GfxRenderer& r, const ink::Font font, const std::string& text, const int width, const int maxLines,
+              std::vector<std::string>& out) {
+  out = r.wrappedText(font.id, text.c_str(), width, maxLines + 8, font.style);
+  if (static_cast<int>(out.size()) <= maxLines) return true;
+  out.resize(maxLines);
+  std::string& last = out.back();
+  static constexpr const char* ELLIPSIS = "\xE2\x80\xA6";
+  while (!last.empty() && r.getTextWidth(font.id, (last + ELLIPSIS).c_str(), font.style) > width) {
+    const size_t space = last.rfind(' ');
+    last.resize(space == std::string::npos ? 0 : space);
+  }
+  while (!last.empty() && (last.back() == ',' || last.back() == ';' || last.back() == ':')) last.pop_back();
+  last += ELLIPSIS;
+  return false;
+}
+}  // namespace
+
+// PLAN 183: what goes under the covers. The note if there is one, else (unless set to nothing) a quote that fits in
+// the lines the screen allows (3 on button readers, 4 on touch ones); a note too long takes one size smaller, then is
+// cut at a word. Without a quote that fits, the shortest one seen goes in one size smaller, cut.
+void InkHomeActivity::layoutCarouselLine(const int textW) {
+  const auto& t = inkTheme(renderer);
+  line_ = {};
+  line_.ready = true;
+  if (!SETTINGS.carouselLine) return;
+  const int maxLines = t.touch ? 4 : 3;
+  std::string note = SETTINGS.carouselNote;
+  while (!note.empty() && (note.back() == ' ' || note.back() == '\n')) note.pop_back();
+  note.resize(quotes::noteCutBytes(note));
+  if (!note.empty()) {
+    if (!fitLines(renderer, t.secondary, note, textW, maxLines, line_.lines)) {
+      line_.small = true;
+      fitLines(renderer, t.caption, note, textW, maxLines, line_.lines);
+    }
+    return;
+  }
+  if (SETTINGS.carouselNoNote != 0) return;
+
+  const auto quoted = [](std::string_view text) {
+    return std::string("\xE2\x80\x9C") + std::string(text) + "\xE2\x80\x9D";
+  };
+  std::string shortest, shortestAuthor;
+  bool found = false;
+  quotes::forEach(quotes::currentIndex(), 60, [&](std::string_view text, std::string_view author) {
+    const std::string q = quoted(text);
+    std::vector<std::string> lines;
+    if (fitLines(renderer, t.secondary, q, textW, maxLines, lines)) {
+      line_.lines = std::move(lines);
+      line_.author = std::string(author);
+      found = true;
+      return true;
+    }
+    if (shortest.empty() || q.size() < shortest.size()) {
+      shortest = q;
+      shortestAuthor = std::string(author);
+    }
+    return false;
+  });
+  if (!found && !shortest.empty()) {
+    line_.small = true;
+    fitLines(renderer, t.caption, shortest, textW, maxLines, line_.lines);
+    line_.author = shortestAuthor;
+  }
+  line_.quote = !line_.lines.empty();
+}
+
+// The line's block: a short rule, the lines, the author; 0 when there is none (Carousel only).
+int InkHomeActivity::carouselLineHeight() const {
+  if (!line_.ready || line_.lines.empty()) return 0;
+  const auto& t = inkTheme(renderer);
+  const int lineH = renderer.getLineHeight((line_.small ? t.caption : t.secondary).id);
+  const int authorH = line_.author.empty() ? 0 : renderer.getLineHeight(t.caption.id);
+  return t.gap + t.border + t.gap / 2 + static_cast<int>(line_.lines.size()) * lineH + authorH + t.gap;
+}
+
+void InkHomeActivity::drawCarouselLine(const int bottom) const {
+  const auto& t = inkTheme(renderer);
+  const int screenW = renderer.getScreenWidth();
+  const ink::Font font = line_.small ? t.caption : t.secondary;
+  const int lineH = renderer.getLineHeight(font.id);
+  int y = bottom - carouselLineHeight() + t.gap;
+  const int ruleW = ink::mm(t, 4.0f);
+  renderer.fillRect((screenW - ruleW) / 2, y, ruleW, t.border, true);
+  y += t.border + t.gap / 2;
+  for (const auto& text : line_.lines) {
+    ink::textCentred(renderer, font, 0, screenW, y + lineH / 2, text.c_str());
+    y += lineH;
+  }
+  if (!line_.author.empty()) {
+    const std::string by = "\xE2\x80\x94 " + line_.author;
+    const int captionH = renderer.getLineHeight(t.caption.id);
+    ink::textCentred(renderer, t.caption, 0, screenW, y + captionH / 2, by.c_str());
   }
 }
 

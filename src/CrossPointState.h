@@ -52,6 +52,10 @@ class CrossPointState : public PersistableStore<CrossPointState> {
   // xteink-pokemon (PLAN 178): the getting-started guide's step to show over Home (1-10), 255 = done. A new install
   // and a reader updating from before the guide (no key) both start at 1: everyone sees it once.
   uint8_t welcomeStep = 1;
+  // xteink-pokemon (PLAN 183): the quote under Today's Carousel covers (its place in the set) and the day it was
+  // picked (a day number, 0 = clock unknown).
+  uint32_t quoteIndex = 0;
+  uint32_t quoteDay = 0;
   PendingOverlayResume pendingOverlayResume{};
 
   void setPendingOverlayResume(PendingOverlayResume value);

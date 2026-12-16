@@ -94,6 +94,15 @@ class InkHomeActivity final : public Activity {
   int carouselIndex_ = 0;
   CoverSize sideCover_;
   std::vector<std::string> thumbsTried_;  // thumbnails that failed this visit (not tried again)
+  // PLAN 183: the line under the covers, the note or a quote; laid out on the first render and kept for the visit.
+  struct CarouselLine {
+    bool ready = false;
+    bool quote = false;
+    bool small = false;  // one size smaller than usual
+    std::vector<std::string> lines;
+    std::string author;
+  };
+  CarouselLine line_;
 
   void loadData();
   void buildTargets();
@@ -104,6 +113,9 @@ class InkHomeActivity final : public Activity {
   // A key or touch waiting: stops a cover being made (cover_cache::setCancelCheck), so Home answers at once.
   static bool inputPending(void* context);
   void renderCarousel(int top, int bottom);
+  void layoutCarouselLine(int textW);
+  int carouselLineHeight() const;
+  void drawCarouselLine(int bottom) const;
   void carouselStep(int delta);
   bool generateCarouselThumb();  // one missing thumbnail of the books on screen; false when none is left
   bool drawCover(const RecentBook& book, int x, int y, int w, int h) const;
