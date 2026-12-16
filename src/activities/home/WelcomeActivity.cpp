@@ -189,6 +189,7 @@ void WelcomeActivity::buildItems() {
   while (focus < static_cast<int>(items.size()) && !focusable(items[focus])) ++focus;
   if (focus >= static_cast<int>(items.size())) focus = -1;
   scrollY = 0;
+  followFocus = true;
   itemRects.assign(items.size(), Rect{0, 0, 0, 0});
 }
 
@@ -216,15 +217,39 @@ const char* WelcomeActivity::labelOf(const Item& item) const {
   return I18N.get(item.label);
 }
 
+// Up / Down: the next row that takes a key; past the last one (or on a step with none) the page scrolls instead, so
+// the notes under the rows can be read on a small screen.
 void WelcomeActivity::moveFocus(const int delta) {
+  const auto& t = inkTheme(renderer);
   const int n = static_cast<int>(items.size());
-  if (n == 0 || focus < 0) return;
-  int next = focus;
-  for (int i = 0; i < n; ++i) {
-    next = (next + delta + n) % n;
-    if (focusable(items[next])) break;
+  int next = -1;
+  if (focus >= 0) {
+    for (int i = focus + delta; i >= 0 && i < n; i += delta) {
+      if (focusable(items[i])) {
+        next = i;
+        break;
+      }
+    }
   }
-  focus = next;
+  followFocus = true;
+  if (next >= 0) {
+    focus = next;
+  } else if (delta > 0 && scrollY + viewH < contentH) {
+    scrollY += t.rowH * 2;
+    followFocus = false;
+  } else if (delta < 0 && scrollY > 0) {
+    scrollY = std::max(0, scrollY - t.rowH * 2);
+    followFocus = false;
+  } else if (focus >= 0) {
+    // At an end with nothing more to show: wrap round to the other end's row.
+    for (int i = delta > 0 ? 0 : n - 1; i >= 0 && i < n; i += delta) {
+      if (focusable(items[i])) {
+        focus = i;
+        scrollY = delta > 0 ? 0 : scrollY;
+        break;
+      }
+    }
+  }
   requestUpdate();
 }
 
@@ -446,7 +471,7 @@ void WelcomeActivity::render(RenderLock&&) {
   };
   std::vector<Block> blocks(items.size());
   const auto intro = renderer.wrappedText(t.secondary.id, I18N.get(stepBody()), w, 8, t.secondary.style);
-  int contentH = 0;
+  contentH = 0;
   if (!hasTouch || step == 0) contentH += secondaryH;  // the "Step n of 7" line where the header has none
   contentH += static_cast<int>(intro.size()) * secondaryH + t.gap;
   const int controlW = ink::mm(t, 12.0f);
@@ -466,7 +491,7 @@ void WelcomeActivity::render(RenderLock&&) {
     }
     contentH += b.h;
   }
-  const int viewH = std::max(1, bottom - top);
+  viewH = std::max(1, bottom - top);
   // Where each item starts, relative to the content's top.
   std::vector<int> starts(items.size());
   {
@@ -476,9 +501,11 @@ void WelcomeActivity::render(RenderLock&&) {
       cy += blocks[i].h;
     }
   }
-  if (!hasTouch && focus >= 0) {
+  if (!hasTouch && focus >= 0 && followFocus) {
     if (starts[focus] - scrollY < 0) scrollY = starts[focus];
-    if (starts[focus] + blocks[focus].h - scrollY > viewH) scrollY = starts[focus] + blocks[focus].h - viewH;
+    if (starts[focus] + blocks[focus].h - scrollY > viewH && blocks[focus].h <= viewH) {
+      scrollY = starts[focus] + blocks[focus].h - viewH;
+    }
   }
   scrollY = std::clamp(scrollY, 0, std::max(0, contentH - viewH));
 
@@ -551,7 +578,7 @@ void WelcomeActivity::render(RenderLock&&) {
                             step + 1 < STEP_COUNT ? tr(STR_WELCOME_NEXT) : tr(STR_WELCOME_FINISH)};
     TouchActionButtons::draw(renderer, buttons, labels, 1, -1, t.body.id);
   } else {
-    const char* hints[4] = {tr(STR_WELCOME_SKIP_ALL), focus >= 0 ? tr(STR_SELECT) : tr(STR_WELCOME_NEXT),
+    const char* hints[4] = {tr(STR_WELCOME_SKIP), focus >= 0 ? tr(STR_SELECT) : tr(STR_WELCOME_NEXT),
                             step > 0 ? "<" : nullptr, ">"};
     ink::keyHints(renderer, t, hints);
   }

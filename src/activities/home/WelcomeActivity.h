@@ -53,6 +53,9 @@ class WelcomeActivity final : public Activity {
   int step = 0;  // 0-based
   int focus = 0;
   int scrollY = 0;
+  int contentH = 0;  // last render: the step's whole height, and the part on the screen
+  int viewH = 0;
+  bool followFocus = true;  // the render keeps the focused row on the screen (off while Up / Down scroll the notes)
   std::vector<Item> items;
   std::vector<Rect> itemRects;  // last render, screen coordinates (h 0 when not drawn)
   bool backSeen = false;
