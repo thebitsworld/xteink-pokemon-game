@@ -636,7 +636,8 @@ void InkHomeActivity::render(RenderLock&&) {
   // The cover grows (or on a short screen shrinks) until the gaps are at their widest; larger without the weather.
   const int target = free - (blocks + 1) * wideGap;
   if (target != 0) {
-    const int maxH = ink::mm(t, weather ? 24.0f : 28.0f) * 3 / 2;
+    // At most 2/5 of the width, so the title beside it keeps room (the X4 Pro without weather cut it).
+    const int maxH = std::min(ink::mm(t, weather ? 24.0f : 28.0f), w * 2 / 5) * 3 / 2;
     const int minH = ink::mm(t, 10.0f) * 3 / 2;
     const int coverH = std::clamp(continueCover_.h + target, minH, std::max(minH, maxH));
     continueCover_ = {coverH * 2 / 3, coverH};
