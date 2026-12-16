@@ -24,23 +24,24 @@ echo '{"releaseNotesSeen":3}' > "$CARD/fs_/.crosspoint/state.json"
 if [ "$ENV" = pokemon-simulator-X3 ]; then
   # Buttons: Left / Right change tab (Settings is left of Today), Confirm opens, Back closes.
   IN="6000:RIGHT;10000:RIGHT;14000:RIGHT;18000:LEFT;18800:LEFT;19600:LEFT;20400:LEFT;24000:CONFIRM;28000:BACK"
-  IN="$IN;30000:RIGHT;34000:CONFIRM;41000:CONFIRM;46000:QUIT"
+  IN="$IN;30000:RIGHT;34000:CONFIRM;41000:CONFIRM;46000:BACK;47500:BACK;49000:BACK;51000:LEFT;56000:QUIT"
   SH="5000:01-today;9000:02-library;13000:03-pokemon;17000:04-apps;23000:05-settings;27000:06-settings-page"
-  SH="$SH;33000:07-library-again;40000:08-book;45000:09-book-menu"
+  SH="$SH;33000:07-library-again;40000:08-book;45000:09-book-menu;55000:10-today-reading"
 else
   # Touch: the tab bar along the bottom (fractions of the screen), the first category / book near the top.
   Y=0.975
   IN="6000:TAP:0.3,$Y;10000:TAP:0.5,$Y;14000:TAP:0.7,$Y;18000:TAP:0.9,$Y;22000:TAP:0.5,0.22;26000:BACK"
-  IN="$IN;28000:TAP:0.3,$Y;32000:TAP:0.17,0.3;39000:TAP:0.5,0.5;44000:QUIT"
+  IN="$IN;28000:TAP:0.3,$Y;32000:TAP:0.17,0.3;39000:CONFIRM;44000:BACK;45500:BACK;47000:BACK;49000:TAP:0.1,$Y"
+  IN="$IN;54000:QUIT"
   SH="5000:01-today;9000:02-library;13000:03-pokemon;17000:04-apps;21000:05-settings;25000:06-settings-page"
-  SH="$SH;31000:07-library-again;38000:08-book;43000:09-book-menu"
+  SH="$SH;31000:07-library-again;38000:08-book;43000:09-book-menu;53000:10-today-reading"
 fi
 SHOTS=""
 for s in ${SH//;/ }; do SHOTS="$SHOTS;${s%%:*}:$CARD/shots/${s#*:}.bmp"; done
 cd "$CARD"
 SDL_VIDEODRIVER=offscreen CROSSPOINT_SIM_INPUT_SCRIPT="$IN" CROSSPOINT_SIM_SCREENSHOTS="${SHOTS#;}" \
   CROSSINK_SIMULATOR_PSRAM_TOTAL=8388608 CROSSINK_UI_FONT_STEP="$STEP" \
-  timeout 90 "$MAIN/.pio/build/$ENV/program" > "$OUT/run.log" 2>&1
+  timeout 120 "$MAIN/.pio/build/$ENV/program" > "$OUT/run.log" 2>&1
 for f in shots/*.bmp; do
   [ -f "$f" ] || continue
   n=$(basename "$f" .bmp)
