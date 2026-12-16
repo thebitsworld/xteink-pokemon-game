@@ -31,7 +31,7 @@ TEST(QuoteLine, SplitsAtTheLastDash) {
 
 TEST(QuoteLine, DropsQuoteMarksAndByteOrderMark) {
   std::string text, author;
-  EXPECT_EQ(parse("\xEF\xBB\xBF\xE2\x80\x9CBooks.\xE2\x80\x9D — Cicero", text, author), LineKind::Quote);
+  EXPECT_EQ(parse("\xEF\xBB\xBF\xE2\x80\x9C" "Books.\xE2\x80\x9D — Cicero", text, author), LineKind::Quote);
   EXPECT_EQ(text, "Books.");
   EXPECT_EQ(parse("\"Plain.\" — X", text, author), LineKind::Quote);
   EXPECT_EQ(text, "Plain.");
