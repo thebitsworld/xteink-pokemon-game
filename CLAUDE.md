@@ -29,48 +29,19 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   Drawn); X3 covers go on after a cancel (PLAN 158: `cover_at.bin` keeps the stored range or the ZIP entry; tried on
   the X3: the retry had opf=0), coverless books marked at once, `\` in cover hrefs.
 - **Release: follow docs/release-checklist.md "Release steps"** (owner, 2026-12-16: every release the same way).
-- **Since v2.12.0, on main, NOT pushed or released (22+ commits, 2026-12-16):** the getting-started guide (PLAN 178:
-  `src/activities/home/WelcomeActivity.*`, up to 10 steps per reader via `buildSteps()`, `APP_STATE.welcomeStep` 1-10 /
-  255 done; a state file without the key also starts at 1, so every reader sees it once; Settings > System > Updates >
-  Getting started; `scripts/dev/serial_reset_welcome.py <COM>` shows it again on a unit), What's New notes since 2.5.0
-  (revision 4), language-pack downloads restart by themselves after 3 s, `BASE_SETTINGS_CAPACITY` +1 for UI text size.
-  Images of 20da9041d are built (`C:/Users/VuTQ/firmware-test/*-20da9041d*`) but NOT yet flashed: Pro and Plus were
-  off USB, the X3 card was not in. Tried only in the simulators (Plus 10 steps, X3 9 steps).
-- **NEXT (owner approved the design 2026-12-16, start here): PLAN 182 UI update + PLAN 181 bug.** Design canvas:
-  https://claude.ai/artifact/S9Ho6zv3jq42HP8L3KeUEd - the chosen boards are Main / MainNoWeather (Plus cards),
-  Carousel (Plus), X3H2 / X3H2NoWeather (X3 cards), X3CarouselH2 (X3 Carousel), Tabs (bar states); the other X3 boards
-  were options not taken. What to build:
-  - Tab bar (final: board **TabsLabel**, not the icon-only Tabs board): the selected tab is a black rounded pill with
-    its icon + bold name, the other icons share the rest. Up to 7: Today, Library, Pokémon, **Vạn Quyển (new tab + new
-    icon: an open scroll with a qi stroke)**, **Photo Slideshow** (picture frame icon), Apps, Settings. A game or the
-    slideshow switched off (`features::pokemonGame()` / `vanQuyen()` / `slideshow()`) drops its icon and the rest
-    spread out. Photo Slideshow is not a page (never "selected"): its icon opens `SlideshowActivity`'s settings sheet
-    with the cursor on the folder row when no folder is set (`APP_STATE.slideshowFolderPath` empty), else on Start. Today the bar is `ink::tabBar` / `ink::tabStrip` (lib/InkUi, `TAB_COUNT` 5,
-    labels from `tabs()` in InkHomeActivity.cpp and 4 other screens: ApplicationsInk, InkLibraryActivity,
-    InkPokemonActivity, SettingsActivity) and `openInkTab()` in src/components/InkTheme.cpp maps fixed indexes (0 Today,
-    1 Library, 2 Pokémon via Home's pendingTab, 3 Apps, 4 Settings): make the list of tabs dynamic in one place.
-  - **PLAN 181 bug:** with Pokémon off its tab still shows and tapping it hangs the reader (pendingTab 2 -> Home opens the
-    Pokémon screen of a game that is off). Hiding the tab fixes the visible part; also guard openTab for a game that is off.
-  - Game notices = a badge on the game's icon only: a number (Pokémon: `pendingEvents` trainers waiting, as
-    `trainersWaiting_` in InkHomeActivity) or "!" (Vạn Quyển: `vanQuyenHasNews()`); on the selected tab the badge is white
-    with a black ring.
-  - Today, cards style: no frames around blocks, margins 2.6 -> ~4 mm, blocks centred vertically with even gaps: the book
-    (bigger cover), the week's reading (taller chart + "average per day" line), then a **weather bar** from Desk's cache
-    (`loadWeather()`: icon, temperature, sky, high/low, AQI, time) - **hidden when there is no weather; cover and chart
-    grow to fill**. The Pokémon and Vạn Quyển cards are removed from Today.
-  - Today, Carousel: only the covers, the title (smaller, one line, ellipsis), the author (smaller, grey) and the
-    progress bar, the whole group centred between the status line and the tab bar (slightly above centre); no reading line.
-  - Button readers (X3/X4): the icon strip moves to the **bottom**, above a **light key-hint line** (small text, no
-    frame or cells, like CrossInk's; the main key bold) - `ink::keyHints` today draws a framed 4-cell bar.
-  - Check every screen that draws the tab bar or key hints on all five readers (sim_ui_shots.sh), X3 above all.
-  - Same batch, PLAN 183 (approved): Carousel's line under the covers - the user's short note, else a quote of the
-    day; Settings > Display > Carousel style: the switch, the note (up to 200 chars, on-device keyboard or the File
-    Transfer page; shown in at most 3 lines X3 / 4 Plus, then one size smaller, then cut at a word with "…"; quotes that
-    do not fit are skipped when picking, see PLAN 183), "when there is no note" (quote / empty), "change quote" Every day / Never + "another quote now", quote set
-    (order: /quotes.txt at the card root, one "quote — author" per line -> a set downloaded over Wi-Fi in one file
-    into /.crosspoint/quotes/ -> ~30 built-in public-domain quotes), "download quotes (Wi-Fi)". Boards CarouselNote,
-    CarouselQuote, X3CarouselQuote, SettingsCarousel.
-- Other open items, from PLAN: 180 TTF / OTF fonts on X4 Pro and Plus (proposal, waiting for the owner), 179 smoke routes
+- **Since v2.12.0, on main, pushed (origin/main 1ff486731, 2026-12-16), NOT released:** the getting-started guide
+  (PLAN 178, `WelcomeActivity`, `APP_STATE.welcomeStep`), What's New revision 4, language packs restart by themselves,
+  **the UI update PLAN 181-183** (tab bar of up to 7 tabs `inkTabs()` / `openInkTab()` in src/components/InkTheme.cpp,
+  badges, Today cards with the Desk weather bar, trimmed Carousel, button readers' strip at the bottom over light key
+  hints; Carousel note / quote line: `src/util/Quotes.*`, `QuoteLine.h`, `QuoteDownloadActivity`, Settings > Display >
+  Carousel style, quote sets `assets/quotes/` published as release `quotes-1` of thebitsworld/xteink-pokemon-fonts),
+  and TTF / OTF fonts on the Plus (PLAN 180, another session; Plus flash 99.1%, ~73 KB left).
+- **Waiting for the owner:** test images of 452c76115 (UI update, no TTF, no serial input) are in the prerelease
+  `ui-preview-452c76115` of thebitsworld/xteink-pokemon-fonts; the owner tries them, then allows the release (follow
+  docs/release-checklist.md). Not yet tried on any unit. Smoke base route fails "Full Library did not build its
+  deferred index" since before the UI work (PLAN 179). `sim_ui_shots.sh` now takes WEATHER=1, ROUTE / SHOTLIST,
+  CARD_COPY.
+- Other open items, from PLAN: 179 smoke routes
   release-notes / lua-apps broken since v2.11.1, 158 (a stopped cover finished on a later try, X3), 156 (Plus USB Drive
   leaves at once), 159 (CBZ leftovers), 161 (scan reopens folders by path), 177 Large size if wanted.
 - Tools: scripts/dev (owner: keep session tools there, not in the scratchpad). `wsl_build_units.sh [x4pro] [x3] [plus]`
