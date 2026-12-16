@@ -1749,7 +1749,9 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
     return false;
   }
 
-  const auto& coverImageHref = coverHrefOverride ? *coverHrefOverride : bookMetadataCache->coreMetadata.coverItemHref;
+  // xteink-pokemon: some books name the cover with Windows separators ("image\\cover.jpg"); ZIP names use '/'.
+  std::string coverImageHref = coverHrefOverride ? *coverHrefOverride : bookMetadataCache->coreMetadata.coverItemHref;
+  std::replace(coverImageHref.begin(), coverImageHref.end(), '\\', '/');
   lastThumbTimings = ThumbTimings{};
   const uint32_t sourceStart = millis();
   // xteink-pokemon: a cover stored uncompressed in the book (most big ones) is decoded where it lies, instead of
