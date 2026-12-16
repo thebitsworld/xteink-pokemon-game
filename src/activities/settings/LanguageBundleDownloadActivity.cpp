@@ -156,6 +156,7 @@ void LanguageBundleDownloadActivity::download() {
   {
     RenderLock lock(*this);
     state_ = result == HttpDownloader::OK ? COMPLETE : ERROR;
+    completeAt_ = millis();
   }
   requestUpdate();
 }
@@ -164,8 +165,12 @@ void LanguageBundleDownloadActivity::loop() {
   if (state_ == COMPLETE) {
     int x = 0;
     int y = 0;
+    // xteink-pokemon: the screen says the reader restarts, so it does, 3 s after showing it (OK restarts at once);
+    // it used to wait for a key.
+    constexpr unsigned long AUTO_RESTART_MS = 3000;
     if (mappedInput.wasPressed(MappedInputManager::Button::Confirm) ||
-        mappedInput.wasPressed(MappedInputManager::Button::Back) || mappedInput.wasScreenTapped(x, y)) {
+        mappedInput.wasPressed(MappedInputManager::Button::Back) || mappedInput.wasScreenTapped(x, y) ||
+        millis() - completeAt_ >= AUTO_RESTART_MS) {
       restartRequested_ = true;
       finish();
     }

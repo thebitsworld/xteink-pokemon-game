@@ -34,4 +34,5 @@ class LanguageBundleDownloadActivity final : public Activity {
   size_t total_ = 0;
   bool cancelRequested_ = false;
   bool restartRequested_ = false;
+  unsigned long completeAt_ = 0;  // millis() when the pack was downloaded: the restart follows by itself
 };
