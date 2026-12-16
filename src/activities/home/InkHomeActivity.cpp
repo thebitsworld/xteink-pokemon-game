@@ -681,34 +681,39 @@ void InkHomeActivity::logRenderTimes(const uint32_t renderAt) {
 }
 
 // Carousel: the selected book's cover in the middle, up to two neighbours a side turned away (kept on the screen, so
-// covers are never drawn past an edge), dots for the books, then title, author, progress and today's reading.
+// covers are never drawn past an edge), dots for the books, then the title (one line), the author and the progress
+// (PLAN 182). The group is centred between the status line and the tab bar, a little above the middle.
 void InkHomeActivity::renderCarousel(const int top, const int bottom) {
   const auto& t = inkTheme(renderer);
   auto& touch = TouchRegistry::getInstance();
   const int screenW = renderer.getScreenWidth();
   const int n = static_cast<int>(books_.size());
-  const int titleH = renderer.getLineHeight(t.cardTitle.id);
+  const ink::Font titleFont{t.body.id, EpdFontFamily::BOLD};
+  const int titleH = renderer.getLineHeight(titleFont.id);
+  const int captionH = renderer.getLineHeight(t.caption.id);
   const int secondaryH = renderer.getLineHeight(t.secondary.id);
   const int dot = std::max(4, ink::mm(t, 1.4f));
   const int dotsH = n > 1 ? dot + t.gap : 0;
-  const bool todayLine = hasToday_ || streak_ > 0;
-  const int textH = 2 * titleH + secondaryH + t.gap / 2 + secondaryH + (todayLine ? t.gap / 2 + secondaryH : 0);
+  const int textH = titleH + captionH + t.gap / 2 + secondaryH;
   const int ring = t.focusGap + t.focus;
+  // The group sits this much above the middle of the space between the status line and the tab bar.
+  const int lift = ink::mm(t, 3.0f);
 
   // The middle cover fills the height the text leaves, up to 55% of the width.
-  const int room = bottom - top - 2 * t.gap - 2 * ring - dotsH - textH - t.gap;
+  const int room = bottom - top - 2 * t.gap - lift - 2 * ring - dotsH - textH - t.gap;
   const int coverH = std::max(ink::mm(t, 15.0f), std::min(room, screenW * 55 / 100 * 3 / 2));
   const int coverW = coverH * 2 / 3;
   continueCover_ = {coverW, coverH};
   const int coverX = (screenW - coverW) / 2;
-  const int coverY = top + t.gap + ring;
+  const int groupH = 2 * ring + coverH + t.gap + (n == 0 ? titleH + secondaryH : dotsH + textH);
+  const int coverY = std::max(top + t.gap, top + (bottom - top - groupH - lift) / 2) + ring;
 
   if (n == 0) {
     renderer.fillRectDither(coverX, coverY, coverW, coverH, Color::LightGray);
     renderer.drawRect(coverX, coverY, coverW, coverH, 1, true);
     touch.add(Rect{coverX, coverY, coverW, coverH}, CONTINUE, TouchRegistry::Item);
     int ty = coverY + coverH + ring + t.gap;
-    ink::textCentred(renderer, t.cardTitle, 0, screenW, ty + titleH / 2, tr(STR_INK_NO_BOOK));
+    ink::textCentred(renderer, titleFont, 0, screenW, ty + titleH / 2, tr(STR_INK_NO_BOOK));
     ty += titleH;
     ink::textCentred(renderer, t.secondary, 0, screenW, ty + secondaryH / 2, tr(STR_INK_NO_BOOK_HINT));
     return;
@@ -783,39 +788,28 @@ void InkHomeActivity::renderCarousel(const int top, const int bottom) {
     y += dotsH;
   }
 
-  const int textW = screenW - 2 * t.margin;
+  const int textW = screenW - 2 * std::max(t.margin, ink::mm(t, 5.0f));
+  const int textX = (screenW - textW) / 2;
   const char* title = selected.book.title.empty() ? selected.book.path.c_str() : selected.book.title.c_str();
-  const auto lines = renderer.wrappedText(t.cardTitle.id, title, textW, 2, t.cardTitle.style);
-  for (const auto& line : lines) {
-    ink::textCentred(renderer, t.cardTitle, 0, screenW, y + titleH / 2, line.c_str());
-    y += titleH;
-  }
-  if (lines.size() < 2) y += titleH / 2;
+  const std::string titleLine = renderer.truncatedText(titleFont.id, title, textW, titleFont.style);
+  ink::textCentred(renderer, titleFont, textX, textW, y + titleH / 2, titleLine.c_str());
+  y += titleH;
   if (!selected.book.author.empty()) {
-    const std::string author = renderer.truncatedText(t.secondary.id, selected.book.author.c_str(), textW);
-    ink::textCentred(renderer, t.secondary, 0, screenW, y + secondaryH / 2, author.c_str());
+    const std::string author = renderer.truncatedText(t.caption.id, selected.book.author.c_str(), textW);
+    ink::textCentred(renderer, t.caption, textX, textW, y + captionH / 2, author.c_str());
   }
-  y += secondaryH + t.gap / 2;
+  y += captionH + t.gap / 2;
   if (RecentBookProgress::hasPercent(selected.percent)) {
     char percent[8];
     snprintf(percent, sizeof(percent), "%d%%", static_cast<int>(selected.percent + 0.5f));
-    const int pw = ink::textWidth(renderer, t.secondary, percent);
-    const int barW = textW * 3 / 4;
+    const ink::Font percentFont{t.secondary.id, EpdFontFamily::BOLD};
+    const int pw = ink::textWidth(renderer, percentFont, percent);
+    const int barW = std::min(textW - t.pad - pw, screenW * 2 / 3);
     const int bx = (screenW - barW - t.pad - pw) / 2;
     const int barH = ink::mm(t, 1.2f);
     ink::progressBar(renderer, t, bx, y + secondaryH / 2 - barH / 2, barW, barH,
                      static_cast<int>(selected.percent * 10.0f));
-    ink::text(renderer, t.secondary, bx + barW + t.pad, y, percent);
-  }
-  y += secondaryH;
-  if (todayLine) {
-    y += t.gap / 2;
-    char line[64];
-    char streak[40] = "";
-    if (streak_ > 0) snprintf(streak, sizeof(streak), tr(STR_INK_STREAK), static_cast<unsigned>(streak_));
-    snprintf(line, sizeof(line), "%u %s%s%s", static_cast<unsigned>(todaySeconds_ / 60), tr(STR_INK_MIN_TODAY),
-             streak[0] ? " · " : "", streak);
-    ink::textCentred(renderer, t.secondary, 0, screenW, y + secondaryH / 2, line);
+    ink::text(renderer, percentFont, bx + barW + t.pad, y, percent);
   }
 }
 
