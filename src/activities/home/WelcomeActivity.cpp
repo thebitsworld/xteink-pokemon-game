@@ -460,7 +460,8 @@ void WelcomeActivity::render(RenderLock&&) {
       if (item.detail != StrId::_COUNT) {
         b.lines = renderer.wrappedText(t.secondary.id, I18N.get(item.detail), textW, 4, t.secondary.style);
       }
-      b.h = std::max(t.rowH, bodyH + static_cast<int>(b.lines.size()) * secondaryH + t.pad);
+      // The frame (b.h less a half-pad gap) keeps a pad under the last line.
+      b.h = std::max(t.rowH, bodyH + static_cast<int>(b.lines.size()) * secondaryH + 2 * t.pad);
     }
     contentH += b.h;
   }
