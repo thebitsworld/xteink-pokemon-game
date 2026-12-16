@@ -84,12 +84,18 @@ bool drawShrunk1Bit(const GfxRenderer& renderer, const Bitmap& bitmap, const int
   auto raw = makeUniqueNoThrow<uint8_t[]>(static_cast<size_t>(bitmap.getRowBytes()));
   auto black = makeUniqueNoThrow<uint16_t[]>(static_cast<size_t>(dw));
   auto cols = makeUniqueNoThrow<uint8_t[]>(static_cast<size_t>(dw));
-  if (!out || !raw || !black || !cols) return false;
+  // The screen column of each stored column, worked out once (a 64-bit division per pixel took ~0.2 s a cover on
+  // the Plus; PLAN 157).
+  auto colOf = makeUniqueNoThrow<uint16_t[]>(static_cast<size_t>(bw));
+  if (!out || !raw || !black || !cols || !colOf) return false;
   for (int ox = 0; ox < dw; ++ox) {
     black[ox] = 0;
     cols[ox] = 0;
   }
-  for (int sx = 0; sx < bw; ++sx) ++cols[static_cast<int64_t>(sx) * dw / bw];
+  for (int sx = 0; sx < bw; ++sx) {
+    colOf[sx] = static_cast<uint16_t>(static_cast<int64_t>(sx) * dw / bw);
+    ++cols[colOf[sx]];
+  }
 
   int rowOut = -1, rows = 0;
   const auto flush = [&]() {
@@ -112,8 +118,8 @@ bool drawShrunk1Bit(const GfxRenderer& renderer, const Bitmap& bitmap, const int
     }
     ++rows;
     for (int sx = 0; sx < bw; ++sx) {
-      const uint8_t val = (out[sx / 4] >> (6 - (sx % 4) * 2)) & 0x3;
-      if (val < 3) ++black[static_cast<int64_t>(sx) * dw / bw];
+      const uint8_t val = (out[sx >> 2] >> (6 - (sx & 3) * 2)) & 0x3;
+      if (val < 3) ++black[colOf[sx]];
     }
   }
   flush();
@@ -136,7 +142,8 @@ bool drawTiltedBitmap(const GfxRenderer& renderer, const Bitmap& bitmap, const i
   auto rows = makeUniqueNoThrow<uint16_t[]>(static_cast<size_t>(dw));
   auto colH = makeUniqueNoThrow<int16_t[]>(static_cast<size_t>(dw));
   auto rowOut = makeUniqueNoThrow<int16_t[]>(static_cast<size_t>(dw));
-  if (!out || !raw || !ink || !cols || !rows || !colH || !rowOut) return false;
+  auto colOf = makeUniqueNoThrow<uint16_t[]>(static_cast<size_t>(bw));  // as in drawShrunk1Bit
+  if (!out || !raw || !ink || !cols || !rows || !colH || !rowOut || !colOf) return false;
   for (int ox = 0; ox < dw; ++ox) {
     ink[ox] = 0;
     cols[ox] = 0;
@@ -144,7 +151,10 @@ bool drawTiltedBitmap(const GfxRenderer& renderer, const Bitmap& bitmap, const i
     rowOut[ox] = -1;
     colH[ox] = static_cast<int16_t>(dw == 1 ? hL : hL + (hR - hL) * ox / (dw - 1));
   }
-  for (int sx = 0; sx < bw; ++sx) ++cols[static_cast<int64_t>(sx) * dw / bw];
+  for (int sx = 0; sx < bw; ++sx) {
+    colOf[sx] = static_cast<uint16_t>(static_cast<int64_t>(sx) * dw / bw);
+    ++cols[colOf[sx]];
+  }
 
   const auto flush = [&](const int ox) {
     if (rowOut[ox] >= 0 && rows[ox] > 0) {
@@ -159,7 +169,7 @@ bool drawTiltedBitmap(const GfxRenderer& renderer, const Bitmap& bitmap, const i
     if (bitmap.readNextRow(out.get(), raw.get()) != BmpReaderError::Ok) return false;
     const int srcY = bitmap.isTopDown() ? r : bh - 1 - r;
     for (int ox = 0; ox < dw; ++ox) {
-      const int oy = static_cast<int>(static_cast<int64_t>(srcY) * colH[ox] / bh);
+      const int oy = srcY * colH[ox] / bh;  // both under 2^12: no overflow in 32 bits
       if (oy != rowOut[ox]) {
         flush(ox);
         rowOut[ox] = static_cast<int16_t>(oy);
@@ -167,8 +177,8 @@ bool drawTiltedBitmap(const GfxRenderer& renderer, const Bitmap& bitmap, const i
       ++rows[ox];
     }
     for (int sx = 0; sx < bw; ++sx) {
-      const uint8_t val = (out[sx / 4] >> (6 - (sx % 4) * 2)) & 0x3;
-      ink[static_cast<int64_t>(sx) * dw / bw] += 3 - val;
+      const uint8_t val = (out[sx >> 2] >> (6 - (sx & 3) * 2)) & 0x3;
+      ink[colOf[sx]] += 3 - val;
     }
   }
   for (int ox = 0; ox < dw; ++ox) {

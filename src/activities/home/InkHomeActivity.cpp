@@ -133,16 +133,24 @@ void InkHomeActivity::loadData() {
   ReadingStatsDateTime now;
   if (getCurrentLocalDailyReadingDateTime(now)) {
     const uint32_t today = readingStatsDayIndex(now.date);
-    const auto summary = DailyReadingStats::summarize(today);
-    hasToday_ = summary.hasToday;
-    todaySeconds_ = summary.todaySeconds;
-    hasAverage_ = summary.hasSevenDayAverage;
-    averageSeconds_ = summary.sevenDayAverageSeconds;
+    // The week in one pass (one read per month file); summarize() and a secondsFor() per day read each day's month
+    // again, ~0.36 s on the Plus (PLAN 157). summarize() still answers when a month could not be read.
+    if (DailyReadingStats::secondsForDays(today, 7, weekSeconds_)) {
+      uint64_t total = 0;
+      for (int i = 0; i < 7; ++i) total += weekSeconds_[i];
+      hasToday_ = true;
+      todaySeconds_ = weekSeconds_[6];
+      hasAverage_ = today + 1 >= 7;
+      averageSeconds_ = static_cast<uint32_t>(total / 7);
+    } else {
+      const auto summary = DailyReadingStats::summarize(today);
+      hasToday_ = summary.hasToday;
+      todaySeconds_ = summary.todaySeconds;
+      hasAverage_ = summary.hasSevenDayAverage;
+      averageSeconds_ = summary.sevenDayAverageSeconds;
+    }
     for (int i = 0; i < 7; ++i) {
       const uint32_t day = today - 6 + i;
-      uint32_t seconds = 0;
-      DailyReadingStats::secondsFor(day, seconds);
-      weekSeconds_[i] = seconds;
       ReadingStatsDate date;
       weekDay_[i] = readingStatsDateFromDayIndex(day, date) ? readingStatsDayOfWeekIndex(date) : 0;
     }
