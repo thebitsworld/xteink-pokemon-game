@@ -127,7 +127,7 @@ void SdCardFontSystem::begin(GfxRenderer& renderer, const bool loadReaderFont) {
 }
 
 int SdCardFontSystem::ensureBuiltInReaderFont(GfxRenderer& renderer) {
-#if CROSSINK_SCALABLE_FONTS
+#if CROSSINK_SCALABLE_BUILTINS
   ensureScalableBuiltinFamily(renderer, SETTINGS.fontFamily == CrossPointSettings::BITTER ? 1 : 0);
 #else
   (void)renderer;

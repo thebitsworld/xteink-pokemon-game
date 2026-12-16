@@ -24,5 +24,7 @@ except NameError:
     generate(Path(__file__).resolve().parents[1])
 else:
     flags = env.GetProjectOption('build_flags', [])
-    if 'CROSSINK_SCALABLE_FONTS=1' in ' '.join(flags):
+    joined = ' '.join(flags)
+    # CROSSINK_BITMAP_BUILTIN_FONTS keeps the bitmap built-in fonts: no outlines in the image (ScalableFontConfig.h).
+    if 'CROSSINK_SCALABLE_FONTS=1' in joined and 'CROSSINK_BITMAP_BUILTIN_FONTS=1' not in joined:
         generate(Path(env.subst('$PROJECT_DIR')))

@@ -2,7 +2,8 @@
 
 #include <builtinFonts/ui_symbols_10.h>
 
-#if !CROSSINK_SCALABLE_FONTS
+#include <ScalableFontConfig.h>
+#if !CROSSINK_SCALABLE_BUILTINS
 // Noto Sans: the built-in reading font and the UI's typeface (the UI_10/UI_12 ids name its 10 and 12 faces).
 // Regular and Bold also carry Cyrillic, Hebrew and Arabic for menus and titles; other reading fonts come from the
 // SD card. A saved fontFamily of BITTER (dropped earlier) reads with Noto Sans (CrossPointSettings.cpp).

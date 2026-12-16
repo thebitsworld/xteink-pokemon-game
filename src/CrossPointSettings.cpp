@@ -10,6 +10,7 @@
 #include <ObfuscationUtils.h>
 #include <PersistableStore.h>
 #include <ScalableBuiltins.h>
+#include <ScalableFontConfig.h>
 #include <Serialization.h>
 #include <WifiTransmitPower.h>
 
@@ -146,7 +147,7 @@ CrossPointSettings::FONT_SIZE firstAvailableReaderFontSize() {
   return (it != std::end(READER_FONT_SIZE_STORAGE_ORDER)) ? *it : CrossPointSettings::TINY;
 }
 
-#if !CROSSINK_SCALABLE_FONTS
+#if !CROSSINK_SCALABLE_BUILTINS
 int getFallbackReaderFontIdForFamily(const CrossPointSettings::FONT_FAMILY family) {
   switch (family) {
     // Bitter's builtin font files were dropped to save flash - redirect to Noto Sans instead of the
@@ -1594,7 +1595,7 @@ int CrossPointSettings::getReaderFontId() const {
 }
 
 int CrossPointSettings::getBuiltInReaderFontId() const {
-#if CROSSINK_SCALABLE_FONTS
+#if CROSSINK_SCALABLE_BUILTINS
   return scalableBuiltinReaderFontId(fontFamily == BITTER ? 1 : 0, closestBuiltinReaderPointSize(readerFontPointSize));
 #else
   const FONT_SIZE effectiveSize = getEffectiveReaderFontSize();

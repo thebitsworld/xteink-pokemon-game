@@ -24,6 +24,7 @@
 #include <Logging.h>
 #include <Memory.h>
 #include <SPI.h>
+#include <ScalableFontConfig.h>
 #include <TrustedTime.h>
 
 #include <cstdlib>
@@ -265,7 +266,7 @@ static void logBootHeap(const char* stage) {
 // The UI symbols (power, ♂ ♀ ★ ...) every Noto size falls back to: the new UI draws at 14 and 16 too.
 const EpdFont uiSymbols10Font(&ui_symbols_10);
 
-#if !CROSSINK_SCALABLE_FONTS
+#if !CROSSINK_SCALABLE_BUILTINS
 // Noto Sans, the reading font and the UI's typeface. A saved BITTER family reads with it (CrossPointSettings.cpp).
 // Regular and Bold only: italics draw upright unless the book is read in a font from the SD card. The Plus reads at
 // 14 and 16 only (all_faces.h).
@@ -1560,7 +1561,7 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   fontCacheManager.setFontDecompressor(&fontDecompressor);
   renderer.setFontCacheManager(&fontCacheManager);
 
-#if !CROSSINK_SCALABLE_FONTS
+#if !CROSSINK_SCALABLE_BUILTINS
 #if !CROSSINK_INK_LARGE_FONTS
   renderer.insertFont(NOTOSANS_10_FONT_ID, notosans10FontFamily.withSize(NOTOSANS_10_FONT_ID, 10));
   renderer.insertFont(NOTOSANS_12_FONT_ID, notosans12FontFamily.withSize(NOTOSANS_10_FONT_ID, 12));

@@ -1,5 +1,5 @@
 #include "ScalableBuiltins.h"
-#if CROSSINK_SCALABLE_FONTS
+#if CROSSINK_SCALABLE_BUILTINS
 #include <GfxRenderer.h>
 #include <Logging.h>
 

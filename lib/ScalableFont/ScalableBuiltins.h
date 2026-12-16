@@ -1,5 +1,6 @@
 #pragma once
-#if CROSSINK_SCALABLE_FONTS
+#include <ScalableFontConfig.h>
+#if CROSSINK_SCALABLE_BUILTINS
 class GfxRenderer;
 void ensureScalableBuiltinFamily(GfxRenderer& renderer, unsigned family);
 int scalableBuiltinFontId(int legacyId);
