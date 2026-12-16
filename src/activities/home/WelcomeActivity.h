@@ -9,13 +9,13 @@
 #include "components/themes/BaseTheme.h"
 
 // xteink-pokemon (PLAN 178): the getting-started guide. Pushed once over Home on a new install (APP_STATE.welcomeStep
-// below WELCOME_DONE), and from Settings > System > Updates > Getting started. Seven steps: language, Wi-Fi, fonts and
-// dictionary, sleep screen, features, getting books in, tips. Every step can be skipped; a step that leaves for
+// below WELCOME_DONE; also once after the update that brought it, owner 2026-12-16), and from Settings > System > Updates
+// > Getting started. Up to ten steps (buildSteps(): only what the reader has): language, Wi-Fi, fonts and dictionary,
+// sleep screen, getting books in, Pokémon, Vạn Quyển, sound and AI, other features, tips. Every step can be skipped; a step that leaves for
 // Settings or restarts into a download keeps its place, and the guide comes back over Home where it was.
 class WelcomeActivity final : public Activity {
  public:
   static constexpr uint8_t WELCOME_DONE = 255;
-  static constexpr int STEP_COUNT = 7;
 
   // fromSettings: opened again by hand (finishing it changes nothing in the saved state).
   WelcomeActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool fromSettings);
@@ -25,6 +25,7 @@ class WelcomeActivity final : public Activity {
   bool allowGlobalHomeSwipeGesture() const override { return false; }
 
  private:
+  enum class Step : uint8_t { Language, Wifi, Fonts, Sleep, Books, Pokemon, VanQuyen, SoundAi, Features, Tips };
   enum class Kind : uint8_t { Note, Radio, Toggle, Action };
   enum class Act : uint8_t {
     None,
@@ -50,7 +51,8 @@ class WelcomeActivity final : public Activity {
   };
 
   bool fromSettings;
-  int step = 0;  // 0-based
+  std::vector<Step> steps;
+  int step = 0;  // 0-based index into steps
   int focus = 0;
   int scrollY = 0;
   int contentH = 0;  // last render: the step's whole height, and the part on the screen
@@ -60,6 +62,8 @@ class WelcomeActivity final : public Activity {
   std::vector<Rect> itemRects;  // last render, screen coordinates (h 0 when not drawn)
   bool backSeen = false;
 
+  void buildSteps();
+  int stepCount() const { return static_cast<int>(steps.size()); }
   void buildItems();
   bool focusable(const Item& item) const;
   void moveFocus(int delta);

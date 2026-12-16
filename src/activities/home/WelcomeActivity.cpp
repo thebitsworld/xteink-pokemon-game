@@ -55,10 +55,32 @@ TouchActionButtons::Layout bottomButtons(const GfxRenderer& renderer) {
 WelcomeActivity::WelcomeActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const bool fromSettings)
     : Activity("Welcome", renderer, mappedInput), fromSettings(fromSettings) {}
 
+// The steps this reader has: Sound and AI only where there is one of them, the games only in builds with them.
+void WelcomeActivity::buildSteps() {
+  steps.clear();
+  steps.push_back(Step::Language);
+  steps.push_back(Step::Wifi);
+  steps.push_back(Step::Fonts);
+  steps.push_back(Step::Sleep);
+  steps.push_back(Step::Books);
+#if defined(CROSSINK_ENABLE_POKEMON)
+  steps.push_back(Step::Pokemon);
+#endif
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+  steps.push_back(Step::VanQuyen);
+#endif
+#if CROSSINK_AUDIOBOOK || CROSSINK_TTS || CROSSINK_AI
+  steps.push_back(Step::SoundAi);
+#endif
+  steps.push_back(Step::Features);
+  steps.push_back(Step::Tips);
+}
+
 void WelcomeActivity::onEnter() {
   Activity::onEnter();
+  buildSteps();
   // A guide left for Settings or a download comes back where it was.
-  if (!fromSettings && APP_STATE.welcomeStep >= 1 && APP_STATE.welcomeStep <= STEP_COUNT) {
+  if (!fromSettings && APP_STATE.welcomeStep >= 1 && APP_STATE.welcomeStep <= stepCount()) {
     step = APP_STATE.welcomeStep - 1;
   }
   activityManager.markWelcomeShown();
@@ -67,19 +89,63 @@ void WelcomeActivity::onEnter() {
 }
 
 StrId WelcomeActivity::stepTitle() const {
-  static constexpr StrId TITLES[STEP_COUNT] = {
-      StrId::STR_WELCOME_LANG_TITLE,     StrId::STR_WELCOME_WIFI_TITLE,  StrId::STR_WELCOME_FONTS_TITLE,
-      StrId::STR_WELCOME_SLEEP_TITLE,    StrId::STR_WELCOME_FEATURES_TITLE, StrId::STR_WELCOME_BOOKS_TITLE,
-      StrId::STR_WELCOME_TIPS_TITLE};
-  return TITLES[step];
+  switch (steps[step]) {
+    case Step::Language:
+      return StrId::STR_WELCOME_LANG_TITLE;
+    case Step::Wifi:
+      return StrId::STR_WELCOME_WIFI_TITLE;
+    case Step::Fonts:
+      return StrId::STR_WELCOME_FONTS_TITLE;
+    case Step::Sleep:
+      return StrId::STR_WELCOME_SLEEP_TITLE;
+    case Step::Books:
+      return StrId::STR_WELCOME_BOOKS_TITLE;
+    case Step::Pokemon:
+      return StrId::STR_POKEMON;
+    case Step::VanQuyen:
+      return StrId::STR_VANQUYEN;
+    case Step::SoundAi:
+#if CROSSINK_AUDIOBOOK || CROSSINK_TTS
+      return StrId::STR_WELCOME_SOUND_TITLE;
+#else
+      return StrId::STR_WELCOME_AI_TITLE;
+#endif
+    case Step::Features:
+      return StrId::STR_WELCOME_FEATURES_TITLE;
+    case Step::Tips:
+      break;
+  }
+  return StrId::STR_WELCOME_TIPS_TITLE;
 }
 
 StrId WelcomeActivity::stepBody() const {
-  static constexpr StrId BODIES[STEP_COUNT] = {
-      StrId::STR_WELCOME_LANG_BODY,     StrId::STR_WELCOME_WIFI_BODY,  StrId::STR_WELCOME_FONTS_BODY,
-      StrId::STR_WELCOME_SLEEP_BODY,    StrId::STR_WELCOME_FEATURES_BODY, StrId::STR_WELCOME_BOOKS_BODY,
-      StrId::STR_WELCOME_TIPS_BODY};
-  return BODIES[step];
+  switch (steps[step]) {
+    case Step::Language:
+      return StrId::STR_WELCOME_LANG_BODY;
+    case Step::Wifi:
+      return StrId::STR_WELCOME_WIFI_BODY;
+    case Step::Fonts:
+      return StrId::STR_WELCOME_FONTS_BODY;
+    case Step::Sleep:
+      return StrId::STR_WELCOME_SLEEP_BODY;
+    case Step::Books:
+      return StrId::STR_WELCOME_BOOKS_BODY;
+    case Step::Pokemon:
+      return StrId::STR_WELCOME_POKEMON_BODY;
+    case Step::VanQuyen:
+      return StrId::STR_WELCOME_VQ_BODY;
+    case Step::SoundAi:
+#if CROSSINK_AUDIOBOOK || CROSSINK_TTS
+      return StrId::STR_WELCOME_SOUND_BODY;
+#else
+      return StrId::STR_WELCOME_AI_BODY;
+#endif
+    case Step::Features:
+      return StrId::STR_WELCOME_FEATURES_BODY;
+    case Step::Tips:
+      break;
+  }
+  return StrId::STR_WELCOME_TIPS_BODY;
 }
 
 void WelcomeActivity::buildItems() {
@@ -114,20 +180,24 @@ void WelcomeActivity::buildItems() {
     item.value = value;
     items.push_back(item);
   };
+  (void)toggle;
 
-  switch (step) {
-    case 0:
+  switch (steps[step]) {
+    case Step::Language:
       action(Act::LanguagePicker, StrId::STR_LANGUAGE);
       action(Act::LanguageDownloads, StrId::STR_DOWNLOAD_LANGUAGES);
       break;
-    case 1:
+    case Step::Wifi:
       action(Act::Wifi, StrId::STR_WELCOME_WIFI_CONNECT);
       break;
-    case 2:
+    case Step::Fonts:
       action(Act::DownloadFonts, StrId::STR_DOWNLOAD_FONTS, StrId::STR_WELCOME_FONTS_RESTART);
+      note(StrId::STR_WELCOME_FONTS_SITE);
+      note(StrId::STR_WELCOME_FONTS_WEB);
+      note(StrId::STR_WELCOME_FONTS_PICK);
       note(StrId::STR_WELCOME_DICTIONARY_NOTE);
       break;
-    case 3:
+    case Step::Sleep:
       radio(StrId::STR_DARK, CrossPointSettings::DARK);
       radio(StrId::STR_LIGHT, CrossPointSettings::LIGHT);
       radio(StrId::STR_COVER, CrossPointSettings::COVER);
@@ -137,35 +207,9 @@ void WelcomeActivity::buildItems() {
 #if defined(CROSSINK_ENABLE_VANQUYEN)
       radio(StrId::STR_VANQUYEN, CrossPointSettings::VANQUYEN_SLEEP);
 #endif
+      note(StrId::STR_WELCOME_SLEEP_CUSTOM);
       break;
-    case 4:
-#if defined(CROSSINK_ENABLE_POKEMON)
-      toggle(Act::FeaturePokemon, StrId::STR_POKEMON, StrId::STR_WELCOME_POKEMON_DESC);
-#endif
-#if defined(CROSSINK_ENABLE_VANQUYEN)
-      toggle(Act::FeatureVanQuyen, StrId::STR_VANQUYEN, StrId::STR_WELCOME_VANQUYEN_DESC);
-#endif
-#if defined(CROSSINK_ENABLE_POKEMON) && defined(CROSSINK_ENABLE_LUA_APPS)
-      toggle(Act::FeatureApps, StrId::STR_APPS_TITLE, StrId::STR_WELCOME_APPS_DESC);
-#endif
-      toggle(Act::FeatureSlideshow, StrId::STR_SLIDESHOW, StrId::STR_WELCOME_SLIDESHOW_DESC);
-#if CROSSINK_DESK
-      note(StrId::STR_WELCOME_DESK_NOTE);
-#endif
-#if CROSSINK_AUDIOBOOK
-      note(StrId::STR_WELCOME_AUDIOBOOK_NOTE);
-#endif
-#if CROSSINK_GAMEBOY
-      note(StrId::STR_WELCOME_GAMEBOY_NOTE);
-#endif
-#if CROSSINK_BLUETOOTH
-      note(StrId::STR_WELCOME_BLUETOOTH_NOTE);
-#endif
-#if CROSSINK_AI
-      action(Act::AiSettings, StrId::STR_AI_ASSISTANT, StrId::STR_WELCOME_AI_DESC);
-#endif
-      break;
-    case 5:
+    case Step::Books:
 #if FREEINK_CAP_USB_MSC
       note(StrId::STR_WELCOME_BOOKS_USB);
 #endif
@@ -173,7 +217,57 @@ void WelcomeActivity::buildItems() {
       action(Act::FileTransfer, StrId::STR_FILE_TRANSFER, StrId::STR_WELCOME_BOOKS_WIFI);
       note(StrId::STR_WELCOME_BOOKS_MORE);
       break;
-    default:
+    case Step::Pokemon:
+#if defined(CROSSINK_ENABLE_POKEMON)
+      toggle(Act::FeaturePokemon, StrId::STR_POKEMON, StrId::STR_WELCOME_POKEMON_DESC);
+      note(StrId::STR_WELCOME_POKEMON_START);
+      note(StrId::STR_WELCOME_POKEMON_READ);
+      note(StrId::STR_WELCOME_POKEMON_ART);
+#endif
+      break;
+    case Step::VanQuyen:
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+      toggle(Act::FeatureVanQuyen, StrId::STR_VANQUYEN, StrId::STR_WELCOME_VANQUYEN_DESC);
+      note(StrId::STR_WELCOME_VQ_HOW);
+      note(StrId::STR_WELCOME_VQ_OPEN);
+      note(StrId::STR_WELCOME_VQ_ART);
+#endif
+      break;
+    case Step::SoundAi:
+#if CROSSINK_AUDIOBOOK
+      note(StrId::STR_WELCOME_AUDIOBOOK_NOTE);
+#endif
+#if CROSSINK_TTS
+      note(StrId::STR_WELCOME_VOICES_NOTE);
+#endif
+#if CROSSINK_AUDIOBOOK || CROSSINK_TTS
+      note(StrId::STR_WELCOME_SOUND_OUTPUT);
+#endif
+#if CROSSINK_AI
+      action(Act::AiSettings, StrId::STR_AI_ASSISTANT, StrId::STR_WELCOME_AI_DESC);
+      note(StrId::STR_WELCOME_AI_KEY);
+#endif
+#if CROSSINK_AI_VOICE
+      note(StrId::STR_WELCOME_ASSISTANT_NOTE);
+#endif
+      break;
+    case Step::Features:
+#if defined(CROSSINK_ENABLE_POKEMON) && defined(CROSSINK_ENABLE_LUA_APPS)
+      toggle(Act::FeatureApps, StrId::STR_APPS_TITLE, StrId::STR_WELCOME_APPS_DESC);
+#endif
+      toggle(Act::FeatureSlideshow, StrId::STR_SLIDESHOW, StrId::STR_WELCOME_SLIDESHOW_DESC);
+#if CROSSINK_DESK
+      note(StrId::STR_WELCOME_DESK_NOTE);
+#endif
+#if CROSSINK_GAMEBOY
+      note(StrId::STR_WELCOME_GAMEBOY_NOTE);
+#endif
+#if CROSSINK_BLUETOOTH
+      note(StrId::STR_WELCOME_BLUETOOTH_NOTE);
+#endif
+      note(StrId::STR_WELCOME_STATS_NOTE);
+      break;
+    case Step::Tips:
       if (mappedInput.hasTouch()) {
         note(StrId::STR_WELCOME_TIP_TABS_TOUCH);
         note(StrId::STR_WELCOME_TIP_PAGES_TOUCH);
@@ -260,7 +354,7 @@ void WelcomeActivity::rememberStep() {
 }
 
 void WelcomeActivity::goToStep(const int next) {
-  if (next >= STEP_COUNT) {
+  if (next >= stepCount()) {
     finishGuide();
     return;
   }
@@ -440,7 +534,7 @@ void WelcomeActivity::render(RenderLock&&) {
   renderer.clearScreen();
 
   char stepLine[48];
-  std::snprintf(stepLine, sizeof(stepLine), tr(STR_WELCOME_STEP_FORMAT), step + 1, STEP_COUNT);
+  std::snprintf(stepLine, sizeof(stepLine), tr(STR_WELCOME_STEP_FORMAT), step + 1, stepCount());
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
   if (mappedInput.hasTouchHardware() && step > 0) {
     TouchHeaderBackButton::draw(renderer, header, I18N.get(stepTitle()), false, 0, stepLine);
@@ -575,7 +669,7 @@ void WelcomeActivity::render(RenderLock&&) {
 
   if (hasTouch) {
     const char* labels[] = {tr(STR_WELCOME_SKIP_ALL),
-                            step + 1 < STEP_COUNT ? tr(STR_WELCOME_NEXT) : tr(STR_WELCOME_FINISH)};
+                            step + 1 < stepCount() ? tr(STR_WELCOME_NEXT) : tr(STR_WELCOME_FINISH)};
     TouchActionButtons::draw(renderer, buttons, labels, 1, -1, t.body.id);
   } else {
     const char* hints[4] = {tr(STR_WELCOME_SKIP), focus >= 0 ? tr(STR_SELECT) : tr(STR_WELCOME_NEXT),
