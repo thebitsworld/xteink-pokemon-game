@@ -22,8 +22,11 @@ Run the commands below from the firmware repository root.
   `fonts-plus.json` + `<Family>-plus.zip` (Plus, 16-32 pt). `.github/workflows/release-fonts.yml` (run by hand)
   publishes them to the release-only repo thebitsworld/xteink-pokemon-fonts, which Settings > Reader > Download Fonts
   and the site's font page read. Never publish Bookerly (Amazon's) or `git add` the untracked `fonts/` folder.
-- The `pokemon-*` environments do not set `CROSSINK_SCALABLE_FONTS`: the `.ttf`/`.otf` support and the EPUB embedded
-  fonts described further down are upstream features compiled out of this fork.
+- Only `pokemon-metalio-plus` (and its simulator) sets `CROSSINK_SCALABLE_FONTS`, with `CROSSINK_BITMAP_BUILTIN_FONTS=1`
+  (include/ScalableFontConfig.h): `.ttf` / `.otf` families from the SD card and EPUB embedded fonts, while the built-in
+  fonts stay the bitmap Noto Sans (upstream's Lexend Deca / Bitter outlines are not compiled in). It leaves out
+  `FREEINK_FONT_ENABLE_CFF` (~110 KB): PostScript-outline `.otf` files are skipped. The other environments have no
+  room for FreeType (~330 KB; the X4 Pro is at 97.5% of its 6.25 MB slot) and read `.cpfont` only.
 
 ### Generating dictionary font families (Advanced)
 
