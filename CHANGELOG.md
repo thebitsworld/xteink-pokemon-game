@@ -6,7 +6,7 @@
   update): the menu language (and more languages to download), Wi-Fi, reading fonts (where SD-card fonts go, uploading
   them, choosing one) and dictionaries, the sleep screen (and where custom pictures go), getting books in, the Pokémon
   game (first partner, EXP from real reading, the art pack), Vạn Quyển (how reading becomes qi, where to open it, its
-  art pack), audiobooks, read-aloud voices, sound output and Ask AI on the readers that have them, other features
+  art pack), audiobooks, read-aloud voices, sound output and the AI assistant on the readers that have them, other features
   (Applications, Photo Slideshow, Desk, a Bluetooth remote, reading stats) and a few tips. Up to ten steps,
   only what the reader has; every step can be skipped, and a step that opens Settings or a download comes back where
   it was. Open it again in Settings > System > Updates > Getting started.
@@ -35,6 +35,10 @@
 
 - **The Game Boy** (X4 Pro) and **CBZ comics** (every reader), to make room for other features. XTC / XTCH books
   still open.
+- **Ask AI in the reader** (X4 Pro, Metalio Plus): recaps, page questions, translations and word meanings. The Plus
+  keeps its voice assistant: the reader's Tools tab now has **AI assistant**, and the selection toolbar's **Ask AI**
+  talks about the selected passage with it. Settings > Apps & features > AI shows only the assistant's rows and the
+  keys.
 
 ### Fixed
 

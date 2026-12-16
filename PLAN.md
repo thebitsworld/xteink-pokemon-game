@@ -2,7 +2,7 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-16 (178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
 chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
@@ -42,6 +42,16 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      Giả lập Plus: Lexend .ttf nạp đủ 4 kiểu, chữ Việt đúng, đổi cỡ 14 -> 17 pt dàn lại trang, .otf CFF bị bỏ qua (log
      "Unsupported static outline font"), không lỗi. Ảnh Plus: C:/Users/VuTQ/firmware-test/firmware-plus-ttf-c2c5f38cf
      (không có CROSSINK_SERIAL_INPUT). Còn: thử trên máy Plus (tốc độ dựng trang, RAM).
+     **Sau khi bỏ Hỏi AI (184, 6fb1bb992):** X4 Pro 93,8% (6.145.480 B, còn ~399 KB) -> TTF đầy đủ (~337 KB) vừa,
+     còn ~62 KB; Plus 98,0% (8.094.806 B, còn ~159 KB) -> thêm CFF (~110 KB) còn ~49 KB; X4 Classic 91,4% (còn ~552 KB)
+     -> TTF đầy đủ còn ~215 KB. Chờ chủ chọn bật TTF bản nào trên mỗi máy.
+184. [vừa] **Bỏ Hỏi AI trên mọi máy, Plus chỉ giữ trợ lý AI** (chủ chọn 2026-12-16). **Đã làm** (main, f2bffb509 +
+     6fb1bb992, chưa push): X4 Pro bỏ `CROSSINK_AI` (-96 KB); phần Hỏi AI trong sách (menu, việc theo trang / đoạn,
+     `AiAnswerActivity`, bộ nhớ câu trả lời) cần cờ mới `CROSSINK_ASK_AI`, không máy nào bật (bản bật lại vẫn build
+     được trên Plus); Plus -38 KB. Trên Plus: tab Công cụ trong sách có "Trợ lý AI" (mở trợ lý với trang đang đọc), nút
+     "Hỏi AI" trên thanh chọn chữ mở trợ lý với đoạn đã chọn; Cài đặt > AI chỉ còn trợ lý (ai trả lời + model), ngôn
+     ngữ, khoá, cập nhật model (bỏ "Trả lời bởi", giọng đọc câu trả lời, dịch vụ kiểu OpenAI). Hướng dẫn bắt đầu đổi
+     chữ phần AI. Còn: (máy) thử trên Plus: mục Trợ lý AI trong sách, Hỏi AI trên đoạn chọn, trang Cài đặt AI.
 181. [nhỏ] **Tắt Pokémon trong Cài đặt nhưng icon Pokémon vẫn ở khay, bấm vào treo máy** (chủ báo 2026-12-16). Đúng: tắt
      game thì icon ẩn. Sửa cùng 182. **Đã làm 2026-12-16** (main, ccb65675d): tab ẩn, Home không mở game đang tắt;
      chưa thử trên máy.
@@ -133,8 +143,6 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
    Chưa thử: tai nghe USB-C có micro, ngủ khi đang phát, pin tụt bao nhiêu khi phát. Trợ lý AI tự chọn
    đầu ra (câu trả lời đọc: USB-C rồi Bluetooth; trợ lý giọng nói: chỉ USB-C): đã build, chưa thử trên máy.
 6. (máy) **Công cụ trợ lý giọng nói**: tra từ, Pomodoro, liệt kê / mở sách - với xiaozhi, Gemini Live, ChatGPT Realtime.
-7. (máy) **Hỏi AI mới** (cả X4 Pro): ôn lại truyện, hỏi về trang, dịch trang, từ vựng, ai/cái gì, nghĩa trong câu,
-   lưu vào ghi chú - cần key AI thật.
 8. (máy) **Tay bấm Bluetooth** (shim NimBLEIdf, đã bật trong env Plus): chưa thử với tay bấm thật.
 9. (máy) **Nghe thử bằng tai**: đọc to có giật không, câu trả lời AI đọc to.
 10. (máy) **Trang bìa ảo** của sách chưa mở, **tên ngôn ngữ trên phím cách**.
@@ -191,11 +199,6 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     "Dải đang đọc" của Desk và "Phím AI mở trợ lý" của Plus). Quick panel: hàng ô Wi-Fi / Bluetooth / Chạm / Tối /
     Âm thanh (Plus) sáng đen khi bật, thanh dưới Thống kê / Đồng bộ & gửi / Cài đặt có chữ. Drawer trong sách: tab
     Đi tới + Công cụ thay Thêm + Vị trí. Cần xem trên X3, X4 Pro, Plus: chữ có vừa không, ô Bluetooth bật/tắt radio.
-108. (máy, cần key thật) **105, 106 Hỏi AI tốn ít hạn mức** (2026-12-06, trên main): Cài đặt > Ứng dụng & tính năng > AI >
-    "Giọng đọc câu trả lời" (Plus: Tự động / Trên máy / Dịch vụ AI) - Trên máy đọc bằng vtts, không gọi TTS; câu
-    trả lời lưu trên thẻ (/.crosspoint/ai-cache), mở lại cùng trang + việc không tốn lượt, "Hỏi lại" để hỏi mới;
-    hết hạn mức (429) báo rõ kèm nút "Hỏi <AI khác>"; dịch vụ kiểu OpenAI (Groq / OpenRouter / Cerebras, địa chỉ +
-    model trên trang key); xiaozhi trả lời bằng chữ các việc Hỏi AI trong sách (trừ Ôn lại truyện).
 109. (máy) **Màn điểm phát và màn sâu** (2026-12-06, v2.5.1): điểm phát tên Inkdex, http://inkdex.local/
     (Calibre cũng vậy; router thấy Inkdex-<MAC>); điểm phát / chuyển file, các màn Wi-Fi (đã nối, lưu, quên, đang nối),
     thống kê (sửa ngày, Máy này trên X3), gói gạch nối, Sync Books, đồng bộ gần dàn theo cỡ chữ. Xem trên X3, X4 Pro, Plus.
@@ -542,7 +545,6 @@ chưa gửi ảnh cho AI.
 
 84. [nhỏ] **Điều khiển máy bằng giọng nói**: thêm công cụ cho trợ lý - lật trang, sang chương N, đánh dấu trang, chỉnh
     đèn / âm lượng, bắt đầu / dừng đọc to, mở sách nói.
-85. [vừa] **Hỏi tiếp** trên màn câu trả lời Hỏi AI (giữ vài lượt hội thoại, cùng ngữ cảnh trang / sách).
 86. [nhỏ] **Nhân vật đến trang này** (không tiết lộ): ai là ai, quan hệ - cùng cách lấy chữ như Ôn lại truyện.
 87. [nhỏ] **Câu hỏi ôn tập** cuối chương (trắc nghiệm / tự luận ngắn, chấm bằng AI) - cho sách học, sách ngoại ngữ.
 88. [vừa] **Thẻ từ vựng từ AI** + ôn kiểu FSRS (gộp với 60): từ đã tra + nghĩa trong câu do AI viết.
@@ -801,6 +803,9 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 [metalio-e-ink4-plus.md](docs/development/metalio-e-ink4-plus.md). mogo, dpReader, metalio-home chỉ lấy ý tưởng.
 
 ## Đã bỏ (quyết định của chủ dự án)
+
+- 2026-12-16: **Hỏi AI trong sách (X4 Pro, Plus) bị gỡ** (184); Plus giữ trợ lý giọng nói. Kéo theo: C 7 (thử Hỏi AI
+  mới), C 108 (Hỏi AI tốn ít hạn mức), L 85 (Hỏi tiếp trên màn câu trả lời). Mã vẫn còn, sau cờ `CROSSINK_ASK_AI`.
 
 - 2026-12-16: **Game Boy (X4 Pro) và truyện tranh CBZ (mọi máy) bị gỡ khỏi firmware** để lấy flash cho TTF (180):
   bỏ cờ `CROSSINK_GAMEBOY` / `CROSSINK_COMIC` (mã vẫn còn trong repo). Kéo theo: 19 Game Boy trên Plus, 159 phần CBZ

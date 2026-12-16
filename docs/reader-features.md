@@ -351,7 +351,7 @@ the detail view, to open the delete action. Deleting removes the in-app
 clipping and its highlight, not an entry already exported to
 `/My Clippings.txt`.
 
-Answers saved from Ask AI (**Save to notes**) and notes from the voice
+Notes from the voice
 assistant on the Metalio Plus are saved as clippings too.
 
 ## Notes As Markdown
@@ -448,21 +448,13 @@ finished books: **Move Finished Books to Read Folder** moves them to `/Read/` on
 the SD card, and **Clear Finished Books from History** removes a book from your
 recent books once you reach its end.
 
-## Ask AI And Read Aloud
+## AI Assistant And Read Aloud
 
-On the X4 Pro and the Metalio E-INK4 Plus, **Ask AI** on the Reader Menu's
-**Tools** tab offers, for the page: **Recap the story so far** (the book up to
-your page, never past it), **Ask about this page** (a question you type),
-**Translate this page** and **Vocabulary on this page**; and for a passage you
-select: **Explain**, **Translate**, **Who or what is this?** and **Meaning in
-this sentence**. It needs your own Claude, Gemini or ChatGPT key, or an
-OpenAI-compatible service such as Groq, OpenRouter or Cerebras (set in
-**Settings > Apps & features > AI**); on the Plus it can also use xiaozhi.me
-for free. Answers come in your interface language and are kept on the SD card,
-so asking the same thing on the same page again costs no quota (**Ask again**
-asks anyway); a quota or rate-limit error offers to ask another AI you have set
-up. **Save to notes** on the answer adds it to the book's clippings. See
-[Reader Menu](./user-guide.md#5-reader-menu) for the details.
+On the Metalio E-INK4 Plus, **AI assistant** on the Reader Menu's **Tools** tab
+opens the voice assistant with your page; the selection toolbar's **Ask AI**
+opens it with the selected passage. It needs your own Claude, Gemini or ChatGPT
+key (set in **Settings > Apps & features > AI**) or xiaozhi.me for free. See
+[Reader Menu](./user-guide.md#5-reader-menu).
 
 On the Plus, **Read aloud** on the same tab reads the book aloud offline
 through the speaker, Bluetooth headphones or USB-C earbuds, with voices from the

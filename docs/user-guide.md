@@ -123,7 +123,7 @@ scroll, Confirm chooses, Back skips the rest). A long step says "Swipe up for mo
 5. **Getting books in** - USB Drive, a card reader, File Transfer over Wi-Fi, Calibre, OPDS and KOReader Sync.
 6. **Pokémon** - on/off, choosing the first partner, EXP from real reading, the art pack (`pokemon` folder).
 7. **Vạn Quyển** - on/off, how reading becomes qi, where to open it, its art pack (`vanquyen` folder).
-8. **Audiobooks, read aloud, AI** (X4 Pro: Ask AI only) - `/audiobooks`, the voices pack (`voices` folder), where
+8. **Audiobooks, read aloud, AI** (Metalio E-INK4 Plus) - `/audiobooks`, the voices pack (`voices` folder), where
    sound goes, AI keys and the voice assistant.
 9. **Features** - Applications and Photo Slideshow on/off, Desk, a Bluetooth remote, reading stats.
 10. **Tips** - tabs, page turns, Today.
@@ -294,8 +294,8 @@ computer, choose **More > Rescan books**. **More > Rescan books at startup**
   added an OPDS server), **Bookmarks & Clippings**, **Reading Stats** (while
   stats tracking is on), **Rescan books**, **Rescan books at startup**, and
   **Use Book Metadata**.
-- **Bookmarks & Clippings** lists every book's bookmarks and clippings, answers
-  saved from Ask AI and notes from the voice assistant. Each book's highlights,
+- **Bookmarks & Clippings** lists every book's bookmarks and clippings, and
+  notes from the voice assistant (and answers saved from Ask AI before 2.12.0). Each book's highlights,
   notes and bookmarks are also kept as a Markdown file, `/notes/<title>.md` on
   the card, rewritten on each change. **Export all to /notes** writes the file
   for every book at once; **Import Kindle clippings** reads a Kindle
@@ -551,7 +551,7 @@ Which entries you see depends on your device. Button devices show **Front Button
 
 - **Desk Settings**: What Desk shows and how it behaves (including the **Reading Strip** and, on the Metalio E-INK4 Plus, **Reminders and alarms**); see [Desk mode](./desk.md).
 
-- **AI** (X4 Pro and Metalio E-INK4 Plus): Keys and models for **Ask AI** in the reader (Claude, Gemini, ChatGPT or an **OpenAI-compatible service** such as Groq, OpenRouter or Cerebras; paste a key on a web page opened from a QR code) and, on the Plus, the voice assistant. On the Plus, **Answered by** can also be **Xiaozhi (free)**, and **Answer voice** picks who reads answers aloud: **On the reader** (the read-aloud voices in `/voices/`, no request to the AI service), **AI service**, or **Automatic** (the reader's voices when they are on the card).
+- **AI** (Metalio E-INK4 Plus): who the voice assistant talks with and its model, the language it answers in, and the Claude, Gemini or ChatGPT keys (paste a key on a web page opened from a QR code). Xiaozhi needs no key.
 
 - **Read aloud settings** (Metalio E-INK4 Plus): Voice, speed, size and highlight for reading a book aloud; the same page as in the Reader Menu.
 
@@ -971,7 +971,7 @@ EPUB books use the same five icon tabs on touch and button devices:
 | **Font** (letters)       | Reader Font (family, size, character spacing), Dictionary Font, Line/Word Spacing, Text Anti-Aliasing, Text Darkness, Focus Reading, Guide Dots, Page Background |
 | **Layout** (text lines)  | Margins, Orientation, Alignment, Images, Hyphenation, Publisher Page Numbers, paragraph spacing and publisher styling                                           |
 | **Go to** (book)         | Select Chapter, Go to %, Go to Stable Page when available, Search in book, Auto Page Turn, Footnotes, add/remove and view bookmarks |
-| **Tools** (three dots)   | Ask AI (X4 Pro, Metalio Plus), Read aloud (Metalio Plus), Word lookup and history, create/view clippings, Reading Stats, Sync Book, Nearby Position Sync and Send Nearby Book on button devices, screenshot, position QR |
+| **Tools** (three dots)   | AI assistant and Read aloud (Metalio Plus), Word lookup and history, create/view clippings, Reading Stats, Sync Book, Nearby Position Sync and Send Nearby Book on button devices, screenshot, position QR |
 | **Settings** (gear)      | Status Bars, Controls, Long-press Text for this book (touch), Book Dictionary, EPUB Render Mode, Indexing Method, finished status, Track Reading Stats, cache/stats resets, Reset Book Reader Settings |
 
 Some actions appear only when the book or device supports them. On touch
@@ -979,35 +979,11 @@ screens, tap a tab and then an option. On button devices, **Left/Right** switch
 tabs, **Up/Down** select rows, and **Confirm** opens the selected option. Font,
 spacing, and margin changes have a live preview.
 
-**Ask AI** (X4 Pro and Metalio E-INK4 Plus) answers in your interface language
-with your own Claude, Gemini or ChatGPT key, set in **Settings > Apps & features > AI**.
-For the page: **Recap the story so far** (the whole book up to your page,
-without spoilers), **Ask about this page** (type a question on the keyboard),
-**Translate this page**, **Vocabulary on this page** (its harder words, one
-"word - meaning" line each). For a passage, which you select next: **Explain**,
-**Translate**, **Who or what is this?** (a name, place or term as far as the
-book has shown it) and **Meaning in this sentence** (meaning, pronunciation,
-part of speech, an example). The selection toolbar's **Ask AI** offers the
-passage ones. On the answer, **Confirm** or the **Save** button adds the
-question and the answer to `My Clippings.txt` with the book's other clippings;
-hold **Confirm** (or tap "Answered by ...") to ask another AI. On the Plus, Ask AI also offers "Talk to the assistant about this
-page", which opens the voice assistant.
-
-To spend less of a free quota: each answer is kept on the SD card
-(`/.crosspoint/ai-cache/`, the last 200 answers or 1 MB) and asking the same
-thing of the same AI again shows it at once, marked "Saved answer", with an
-**Ask again** button to ask anyway. When a service says its quota is used up
-or it gets too many requests, the answer screen says so and offers **Ask
-<another AI>** with one tap (another service with a key, or xiaozhi on the
-Plus). On the Plus, xiaozhi (bound once at xiaozhi.me from the voice
-assistant) answers every Ask AI task in writing except **Recap the story so
-far**; its answers are short and spoken in style.
-
-For an OpenAI-compatible service, open **Add keys from a phone** and fill in
-its address (the page lists Groq `https://api.groq.com/openai/v1`, OpenRouter
-`https://openrouter.ai/api/v1` and Cerebras `https://api.cerebras.ai/v1`), a
-model (empty takes the preset's) and the key; or pick a preset under **AI >
-OpenAI-compatible service**.
+**AI assistant** (Metalio E-INK4 Plus) opens the voice assistant with the page
+you are on: it can read the page, look words up and save notes to the book's
+clippings. Select a passage and choose **Ask AI** on the selection toolbar to
+talk about that passage. Ask AI's written answers (recaps, page questions,
+translations) were removed after 2.12.0.
 
 The voice assistant can also use the reader itself: ask it to read the page or
 the book on, add a note, look a word up in your dictionary, start, pause or
