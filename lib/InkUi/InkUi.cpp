@@ -92,6 +92,34 @@ Theme themeFor(Device device, bool touch, const FontIds& f) {
     t.cardTitle = bold(f.size14);
     t.title = bold(f.size16);
   }
+  if (f.step != 0) {
+    // The sizes there are, smallest first; a regular face never takes 22 pt (bold only).
+    const int ladder[6] = {f.size10, f.size12, f.size14, f.size16, f.size18, f.size22};
+    const auto shift = [&](Font& font) {
+      int at = -1;
+      for (int i = 0; i < 6; ++i) {
+        if (ladder[i] == font.id) at = i;
+      }
+      if (at < 0) return;
+      const int top = font.style == EpdFontFamily::BOLD ? 5 : 4;
+      int moved = 0;
+      int i = at;
+      while (moved != f.step) {
+        const int dir = f.step > 0 ? 1 : -1;
+        int next = i + dir;
+        while (next >= 0 && next <= top && ladder[next] == 0) next += dir;
+        if (next < 0 || next > top) break;
+        i = next;
+        moved += dir;
+      }
+      font.id = ladder[i];
+    };
+    shift(t.caption);
+    shift(t.secondary);
+    shift(t.body);
+    shift(t.cardTitle);
+    shift(t.title);
+  }
   return t;
 }
 

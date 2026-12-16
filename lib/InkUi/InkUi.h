@@ -25,6 +25,8 @@ struct FontIds {
   int size16 = 0;
   int size18 = 0;  // Plus only
   int size22 = 0;  // Plus only (bold face only)
+  // Every text slot this many sizes up (+) or down (-) the sizes above, kept within them (a UI text size choice).
+  int step = 0;
 };
 
 enum class Device : uint8_t { X4, X3, Plus };

@@ -23,6 +23,7 @@
 #endif
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 namespace {
@@ -55,6 +56,13 @@ const ink::Theme& inkTheme(const GfxRenderer& renderer) {
   } else if (gpio.deviceIsX3()) {
     device = ink::Device::X3;
   }
+#ifdef CROSSINK_UI_FONT_STEP
+  fonts.step = CROSSINK_UI_FONT_STEP;  // trial builds: every UI text a size up or down
+#endif
+#ifdef SIMULATOR
+  // Simulator trials (scripts/dev/sim_ui_shots.sh): the same from the environment.
+  if (const char* step = std::getenv("CROSSINK_UI_FONT_STEP")) fonts.step = std::atoi(step);
+#endif
   theme = ink::themeFor(device, CROSSINK_APP_CAP_TOUCH != 0, fonts);
   built = true;
   // Screens drawn through the theme layer (GUI.*) take the same sizes.
