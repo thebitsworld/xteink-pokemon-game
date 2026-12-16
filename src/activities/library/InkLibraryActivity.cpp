@@ -47,6 +47,8 @@ constexpr unsigned long HOLD_MS = 600;
 // A page waits this long for missing covers before it is drawn with placeholders, so a page whose covers are quick
 // to make appears once, finished.
 constexpr unsigned long REPAINT_MS = 2000;
+// After a key stopped a cover, the next waits this long (the user is browsing; PLAN 158).
+constexpr unsigned long COVER_QUIET_MS = 1500;
 constexpr unsigned long FILTER_SLICE_MS = 20;
 
 ink::Tabs tabs() {
@@ -344,6 +346,8 @@ void InkLibraryActivity::generateNextThumb() {
       ++thumbCursor;
       continue;
     }
+    // A cover was just stopped by a key: the user is still browsing.
+    if (static_cast<long>(millis() - thumbQuietUntil) < 0) return;
     // The user is touching or holding a key (this pass's input state): try again next pass.
     {
       int hx = 0, hy = 0;
@@ -359,7 +363,9 @@ void InkLibraryActivity::generateNextThumb() {
     cover_cache::setCancelCheck(&InkLibraryActivity::inputPending, this);
     const auto result = cover_cache::make(path, item.book.coverBmpPath, renderer, "library");
     cover_cache::setCancelCheck(nullptr, nullptr);
-    // Interrupted, or not yet (just booted, the scan running): same book next pass.
+    // Interrupted, or not yet (just booted, the scan running): same book on a later pass. A stopped cover keeps where
+    // its picture lies in the book (Epub cover_at.bin), so the next try starts at the decode.
+    if (result == cover_cache::Result::Cancelled) thumbQuietUntil = millis() + COVER_QUIET_MS;
     if (result == cover_cache::Result::Cancelled || result == cover_cache::Result::Later) return;
     if (result == cover_cache::Result::NoRoom) {
       thumbsPending = false;

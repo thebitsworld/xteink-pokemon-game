@@ -1499,6 +1499,15 @@ bool Epub::generateThumbBmpFromSource(int width, int height, const GfxRenderer* 
     return false;
   }
   setupCacheDir();
+  // A try stopped earlier found the cover already: straight to the decode (PLAN 158).
+  StoredCover known;
+  std::string knownHref;
+  if (loadStoredCover(known, knownHref)) {
+    LOG_DBG("EBP", "Cover place kept from an earlier try: %s", knownHref.c_str());
+    const bool made = generateThumbBmpInternal(width, height, false, renderer, readerFontId, &knownHref, &known);
+    if (made) Storage.remove(storedCoverPlacePath().c_str());
+    return made;
+  }
   const uint32_t parseStart = millis();
   const bool parsed = parseContentOpf(*metadata, /*writeSpineEntries=*/false, /*collectCssFiles=*/false,
                                       /*metadataOnly=*/false, nullptr, nullptr, /*coverOnly=*/true);
@@ -1506,7 +1515,61 @@ bool Epub::generateThumbBmpFromSource(int width, int height, const GfxRenderer* 
   if (!parsed) return false;
   const bool made = generateThumbBmpInternal(width, height, false, renderer, readerFontId, &metadata->coverItemHref);
   lastThumbTimings.parseMs = parseMs;
+  if (made) Storage.remove(storedCoverPlacePath().c_str());
   return made;
+}
+
+uint32_t Epub::bookFileSize() const {
+  FsFile book;
+  if (!Storage.openFileForRead("EBP", filepath, book)) return 0;
+  const uint32_t size = static_cast<uint32_t>(book.size());
+  book.close();
+  return size;
+}
+
+// cover_at.bin: "CVA1", book size, offset, length, format (1 byte), href length (2 bytes), href.
+bool Epub::loadStoredCover(StoredCover& place, std::string& href) const {
+  const std::string path = storedCoverPlacePath();
+  if (!Storage.exists(path.c_str())) return false;
+  FsFile file;
+  if (!Storage.openFileForRead("EBP", path, file)) return false;
+  uint8_t head[19] = {};
+  bool ok = file.read(head, sizeof(head)) == static_cast<int>(sizeof(head)) && memcmp(head, "CVA1", 4) == 0;
+  uint16_t hrefLen = 0;
+  if (ok) {
+    memcpy(&place.bookSize, head + 4, 4);
+    memcpy(&place.offset, head + 8, 4);
+    memcpy(&place.length, head + 12, 4);
+    place.format = static_cast<CoverFormat>(head[16]);
+    memcpy(&hrefLen, head + 17, 2);
+    ok = hrefLen > 0 && hrefLen < 512 && place.length > 0 &&
+         (place.format == CoverFormat::Jpeg || place.format == CoverFormat::Png);
+  }
+  if (ok) {
+    href.resize(hrefLen);
+    ok = file.read(reinterpret_cast<uint8_t*>(&href[0]), hrefLen) == static_cast<int>(hrefLen);
+  }
+  file.close();
+  // A book replaced under the same name has another size.
+  if (ok && place.bookSize != bookFileSize()) ok = false;
+  if (!ok) Storage.remove(path.c_str());
+  return ok;
+}
+
+void Epub::saveStoredCover(const StoredCover& place, const std::string& href) const {
+  if (href.empty() || href.size() >= 512 || place.bookSize == 0) return;
+  FsFile file;
+  if (!Storage.openFileForWrite("EBP", storedCoverPlacePath(), file)) return;
+  uint8_t head[19] = {'C', 'V', 'A', '1'};
+  memcpy(head + 4, &place.bookSize, 4);
+  memcpy(head + 8, &place.offset, 4);
+  memcpy(head + 12, &place.length, 4);
+  head[16] = static_cast<uint8_t>(place.format);
+  const uint16_t hrefLen = static_cast<uint16_t>(href.size());
+  memcpy(head + 17, &hrefLen, 2);
+  file.write(head, sizeof(head));
+  file.write(reinterpret_cast<const uint8_t*>(href.data()), href.size());
+  file.close();
 }
 
 bool Epub::generateAdaptiveThumbBmp(int width, int height, const GfxRenderer* renderer, const int readerFontId) const {
@@ -1629,7 +1692,8 @@ bool Epub::ensureCachedCoverImage(const std::string& coverImageHref, std::string
 }
 
 bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveContain, const GfxRenderer* renderer,
-                                    const int readerFontId, const std::string* coverHrefOverride) const {
+                                    const int readerFontId, const std::string* coverHrefOverride,
+                                    const StoredCover* knownPlace) const {
   if (height <= 0) {
     LOG_DBG("EBP", "Using default thumb BMP height for requested dimensions: %dx%d", width, height);
   }
@@ -1653,12 +1717,23 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
   // xteink-pokemon: a cover stored uncompressed in the book (most big ones) is decoded where it lies, instead of
   // being copied out to cover_src first (up to 6 s for a 1.5 MB picture on the X3's card). Compressed or encrypted
   // covers still go through the copy.
-  uint32_t storedOffset = 0;
-  uint32_t storedLength = 0;
-  const bool inPlace = !coverImageHref.empty() && storedItemRange(coverImageHref, storedOffset, storedLength);
-  const CoverFormat format = coverImageHref.empty() ? CoverFormat::None
-                             : inPlace              ? storedCoverFormat(storedOffset)
-                                                    : coverFormatOf(coverImageHref);
+  uint32_t storedOffset = knownPlace ? knownPlace->offset : 0;
+  uint32_t storedLength = knownPlace ? knownPlace->length : 0;
+  const bool inPlace =
+      knownPlace || (!coverImageHref.empty() && storedItemRange(coverImageHref, storedOffset, storedLength));
+  const CoverFormat format = knownPlace             ? knownPlace->format
+                             : coverImageHref.empty() ? CoverFormat::None
+                             : inPlace                ? storedCoverFormat(storedOffset)
+                                                      : coverFormatOf(coverImageHref);
+  // Kept for a later try if this one is stopped (only the "from source" path passes an href; PLAN 158).
+  if (!knownPlace && inPlace && coverHrefOverride && (format == CoverFormat::Jpeg || format == CoverFormat::Png)) {
+    StoredCover place;
+    place.bookSize = bookFileSize();
+    place.offset = storedOffset;
+    place.length = storedLength;
+    place.format = format;
+    saveStoredCover(place, coverImageHref);
+  }
   lastThumbTimings.sourceMs = millis() - sourceStart;
   // Opens the cover's bytes: the book itself at the picture, or the copy in the cache.
   const auto openCoverSource = [&](FsFile& source) {

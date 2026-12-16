@@ -274,6 +274,21 @@ class Epub {
   // xteink-pokemon: an item stored uncompressed (and not encrypted): its data offset and length in the book file.
   bool storedItemRange(const std::string& itemHref, uint32_t& offset, uint32_t& length) const;
   CoverFormat storedCoverFormat(uint32_t offset) const;
+  // xteink-pokemon: where a cover stored uncompressed lies in the book, kept in the book's cache (cover_at.bin) once
+  // found, so a cover whose decode was stopped starts at the decode next time instead of reading the package and the
+  // ZIP directory again (PLAN 158: up to 3.7 s per try on the X3 in a 10,000-book folder). Dropped once the cover is
+  // made; the book's size tells a replaced book.
+  struct StoredCover {
+    uint32_t bookSize = 0;
+    uint32_t offset = 0;
+    uint32_t length = 0;
+    CoverFormat format = CoverFormat::None;
+  };
+  std::string storedCoverPlacePath() const { return cachePath + "/cover_at.bin"; }
+  uint32_t bookFileSize() const;
+  bool loadStoredCover(StoredCover& place, std::string& href) const;
+  void saveStoredCover(const StoredCover& place, const std::string& href) const;
   bool generateThumbBmpInternal(int width, int height, bool adaptiveContain, const GfxRenderer* renderer,
-                                int readerFontId, const std::string* coverHrefOverride = nullptr) const;
+                                int readerFontId, const std::string* coverHrefOverride = nullptr,
+                                const StoredCover* knownPlace = nullptr) const;
 };
