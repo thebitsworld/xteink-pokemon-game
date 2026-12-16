@@ -33,6 +33,7 @@ class InkHomeActivity final : public Activity {
   void onEnter() override;
   void loop() override;
   void render(RenderLock&&) override;
+  void logRenderTimes(uint32_t renderAt);
   bool isHomeActivity() const override { return true; }
 
  private:
@@ -81,6 +82,7 @@ class InkHomeActivity final : public Activity {
   InkSidePager sidePager_;  // inkKeys(): a held key's page steps
   bool backSeen_ = false;
   bool thumbsPending_ = true;
+  uint32_t enteredAt_ = 0;  // millis() at onEnter: the first render logs how long Today took to start drawing
   uint32_t coversSeen_ = 0;  // cover_worker::made() at the last repaint (X4 Pro, Plus)
   int pendingTab_ = -1;
   CoverSize continueCover_;

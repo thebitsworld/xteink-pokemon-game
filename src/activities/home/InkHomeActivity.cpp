@@ -84,6 +84,7 @@ InkHomeActivity::InkHomeActivity(GfxRenderer& renderer, MappedInputManager& mapp
 
 void InkHomeActivity::onEnter() {
   Activity::onEnter();
+  enteredAt_ = millis();
   longPressHandled_ = inkTabKeyStillHeld(mappedInput);
   pendingTab_ = takeInkPendingTab();
   carousel_ = SETTINGS.homeStyle == 1;
@@ -97,6 +98,7 @@ void InkHomeActivity::onEnter() {
 }
 
 void InkHomeActivity::loadData() {
+  const uint32_t startedAt = millis();
   books_.clear();
   RECENT_BOOKS.ensureLoaded();
   const size_t maxBooks = carousel_ ? CAROUSEL_BOOKS : 1;
@@ -124,6 +126,7 @@ void InkHomeActivity::loadData() {
   LOG_INF("HOME", "Recent books: %u stored, %u shown", static_cast<unsigned>(RECENT_BOOKS.getBooks().size()),
           static_cast<unsigned>(books_.size()));
 
+  const uint32_t booksAt = millis();
   hasToday_ = false;
   hasWeek_ = false;
   hasAverage_ = false;
@@ -146,7 +149,9 @@ void InkHomeActivity::loadData() {
     streak_ = GlobalReadingStats::load().currentReadingStreak(&now.date);
     hasWeek_ = true;
   }
+  const uint32_t statsAt = millis();
   loadWeather();
+  const uint32_t weatherAt = millis();
 
   pokemonShown_ = false;
 #if defined(CROSSINK_ENABLE_POKEMON)
@@ -178,6 +183,7 @@ void InkHomeActivity::loadData() {
   }
 #endif
 
+  const uint32_t pokemonAt = millis();
   vanQuyenShown_ = false;
 #if defined(CROSSINK_ENABLE_VANQUYEN)
   // The Vạn Quyển card follows its own "on Hôm nay" switch, like Pokémon's.
@@ -185,6 +191,12 @@ void InkHomeActivity::loadData() {
     vanQuyenShown_ = vanquyen::deviceVanQuyenService().homeCard(vanQuyen_);
   }
 #endif
+  // PLAN 157: where Today's time goes before its first refresh.
+  const uint32_t doneAt = millis();
+  LOG_INF("HOME", "Data ms: books %lu, stats %lu, weather %lu, pokemon %lu, vanquyen %lu",
+          static_cast<unsigned long>(booksAt - startedAt), static_cast<unsigned long>(statsAt - booksAt),
+          static_cast<unsigned long>(weatherAt - statsAt), static_cast<unsigned long>(pokemonAt - weatherAt),
+          static_cast<unsigned long>(doneAt - pokemonAt));
 }
 
 // Desk's last forecast, never fetched here (Today must not wake the radio): shown while it is under 12 hours old,
@@ -534,6 +546,7 @@ void InkHomeActivity::drawCoverPlaceholder(const RecentBook& book, int x, int y,
 }
 
 void InkHomeActivity::render(RenderLock&&) {
+  const uint32_t renderAt = millis();
   const auto& t = inkTheme(renderer);
   auto& touch = TouchRegistry::getInstance();
   renderer.clearScreen();
@@ -557,6 +570,7 @@ void InkHomeActivity::render(RenderLock&&) {
 
   if (carousel_) {
     renderCarousel(top, bottom);
+    logRenderTimes(renderAt);
     renderer.displayBuffer(firstRefresh_);
     firstRefresh_ = HalDisplay::FAST_REFRESH;
     return;
@@ -669,8 +683,16 @@ void InkHomeActivity::render(RenderLock&&) {
     }
   }
 
+  logRenderTimes(renderAt);
   renderer.displayBuffer(firstRefresh_);
   firstRefresh_ = HalDisplay::FAST_REFRESH;
+}
+
+// PLAN 157: from entering Today to this render, and the drawing itself (before the refresh starts).
+void InkHomeActivity::logRenderTimes(const uint32_t renderAt) {
+  const uint32_t now = millis();
+  LOG_INF("HOME", "Render ms: since enter %lu, waited %lu, drawn %lu", static_cast<unsigned long>(now - enteredAt_),
+          static_cast<unsigned long>(renderAt - enteredAt_), static_cast<unsigned long>(now - renderAt));
 }
 
 // Carousel: the selected book's cover in the middle, up to two neighbours a side turned away (kept on the screen, so
