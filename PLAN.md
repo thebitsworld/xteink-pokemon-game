@@ -39,6 +39,11 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      nhật); thông báo game chỉ còn là chấm trên icon game. Bảng đã chọn: X3H2, X3CarouselH2, Main, Carousel.
      Cùng ngày: kiểu thẻ lấp màn hình (bìa, biểu đồ tuần to hơn, các khối căn giữa theo chiều dọc); không có dữ liệu thời
      tiết thì ẩn thanh thời tiết, bìa và biểu đồ giãn ra (bảng MainNoWeather, X3H2NoWeather).
+     **Khay chốt (2026-12-16, bảng TabsLabel, thay "chỉ icon"):** tab đang chọn là ô đen bo tròn có icon + tên đậm, các
+     icon khác dồn lại chia đều phần còn lại; tối đa 7 icon: Hôm nay, Sách, Pokémon, Vạn Quyển, **Trình chiếu ảnh**, Ứng
+     dụng, Cài đặt; tắt game / tắt Trình chiếu ảnh thì icon đó ẩn. Trình chiếu ảnh không phải trang (không có trạng thái
+     đang chọn): bấm icon mở bảng cài đặt của `SlideshowActivity` - chưa chọn thư mục thì con trỏ ở **Thư mục ảnh**, đã
+     chọn thì con trỏ ở **Bắt đầu** (bấm thêm một lần là chạy); bảng vẫn cho đổi thư mục / thời gian / kiểu / ngẫu nhiên.
 183. [vừa] **Carousel: dòng chữ dưới bìa (ghi chú / câu nói hay)** (chủ đề nghị và duyệt 2026-12-16, thiết kế trên canvas
      182: bảng CarouselNote, CarouselQuote, X3CarouselQuote, SettingsCarousel). Bật/tắt ở Cài đặt > Hiển thị >
      Kiểu Carousel; ghi chú ~120 ký tự (bàn phím trên máy hoặc web Chuyển tệp), tối đa 2 dòng X3 / 3 dòng Plus; chưa có

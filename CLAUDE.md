@@ -40,9 +40,12 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   https://claude.ai/artifact/S9Ho6zv3jq42HP8L3KeUEd - the chosen boards are Main / MainNoWeather (Plus cards),
   Carousel (Plus), X3H2 / X3H2NoWeather (X3 cards), X3CarouselH2 (X3 Carousel), Tabs (bar states); the other X3 boards
   were options not taken. What to build:
-  - Tab bar = icons only, 6 tabs: Today, Library, Pokémon, **Vạn Quyển (new tab + new icon: an open scroll with a qi
-    stroke, see Tabs board)**, Apps, Settings. A game switched off (`features::pokemonGame()` / `features::vanQuyen()`)
-    drops its tab and the rest spread out. Today the bar is `ink::tabBar` / `ink::tabStrip` (lib/InkUi, `TAB_COUNT` 5,
+  - Tab bar (final: board **TabsLabel**, not the icon-only Tabs board): the selected tab is a black rounded pill with
+    its icon + bold name, the other icons share the rest. Up to 7: Today, Library, Pokémon, **Vạn Quyển (new tab + new
+    icon: an open scroll with a qi stroke)**, **Photo Slideshow** (picture frame icon), Apps, Settings. A game or the
+    slideshow switched off (`features::pokemonGame()` / `vanQuyen()` / `slideshow()`) drops its icon and the rest
+    spread out. Photo Slideshow is not a page (never "selected"): its icon opens `SlideshowActivity`'s settings sheet
+    with the cursor on the folder row when no folder is set (`APP_STATE.slideshowFolderPath` empty), else on Start. Today the bar is `ink::tabBar` / `ink::tabStrip` (lib/InkUi, `TAB_COUNT` 5,
     labels from `tabs()` in InkHomeActivity.cpp and 4 other screens: ApplicationsInk, InkLibraryActivity,
     InkPokemonActivity, SettingsActivity) and `openInkTab()` in src/components/InkTheme.cpp maps fixed indexes (0 Today,
     1 Library, 2 Pokémon via Home's pendingTab, 3 Apps, 4 Settings): make the list of tabs dynamic in one place.
