@@ -69,7 +69,7 @@ void WelcomeActivity::buildSteps() {
 #if defined(CROSSINK_ENABLE_VANQUYEN)
   steps.push_back(Step::VanQuyen);
 #endif
-#if CROSSINK_AUDIOBOOK || CROSSINK_TTS || CROSSINK_AI
+#if CROSSINK_AUDIOBOOK || CROSSINK_TTS || CROSSINK_AI_VOICE || CROSSINK_ASK_AI
   steps.push_back(Step::SoundAi);
 #endif
   steps.push_back(Step::Features);

@@ -1,6 +1,6 @@
 #pragma once
 
-#if CROSSINK_AI
+#if CROSSINK_AI && CROSSINK_ASK_AI  // Ask AI in the reader (CROSSINK_ASK_AI, built on no reader since 2026-12-16)
 
 #include <ai_proto.h>
 
@@ -105,4 +105,4 @@ class AiAnswerActivity final : public Activity {
   void turn(int direction);
 };
 
-#endif  // CROSSINK_AI
+#endif  // CROSSINK_AI && CROSSINK_ASK_AI

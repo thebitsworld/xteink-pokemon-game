@@ -1033,7 +1033,7 @@ TextSelectionOverlay::Layout DictionaryWordSelectActivity::touchSelectionLayout(
     layout.end = TextSelectionOverlay::handle(safe, lastRect, endWord->isRtl, false);
   }
   if (!touchDragLookup_) {
-#if CROSSINK_AI
+#if CROSSINK_ASK_AI || CROSSINK_AI_VOICE
     constexpr bool aiBuilt = true;
 #else
     constexpr bool aiBuilt = false;

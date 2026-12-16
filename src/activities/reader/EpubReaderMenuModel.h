@@ -250,7 +250,7 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
   }
 
   auto& tools = catalog[static_cast<size_t>(ReaderDrawerTab::Tools)];
-#if CROSSINK_AI
+#if CROSSINK_ASK_AI || CROSSINK_AI_VOICE  // "AI assistant" without Ask AI
   tools.add(ReaderDrawerCatalogItem::AskAi);
 #endif
 #if CROSSINK_TTS

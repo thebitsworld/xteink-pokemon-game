@@ -118,14 +118,16 @@
 #include "util/Dictionary.h"
 #include "util/ScreenshotUtil.h"
 #if CROSSINK_AI
+#if CROSSINK_ASK_AI
 #include <ai_proto.h>
 #include <ai_reader.h>
 
 #include "activities/ai/AiAnswerActivity.h"
 #include "activities/ai/AiSettingsActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
-#include "ai/ai_book_text.h"
 #include "ai/ai_setup.h"
+#endif
+#include "ai/ai_book_text.h"
 #if CROSSINK_AI_VOICE
 #include "activities/ai/AiAssistantActivity.h"
 #endif
@@ -4593,8 +4595,11 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
       break;
     }
     case EpubReaderMenuAction::ASK_AI: {
-#if CROSSINK_AI
+#if CROSSINK_ASK_AI
       openAskAiMenu(returnToReaderMenu);
+#elif CROSSINK_AI_VOICE
+      (void)returnToReaderMenu;
+      openAiAssistant(std::string());  // the row is "AI assistant" without Ask AI
 #else
       requestUpdate();
 #endif
@@ -5685,11 +5690,19 @@ void EpubReaderActivity::startClipSelection(const DictionaryClippingRequest* dic
       resumeReadingPaceTimer("ai_selection_return");
       const auto* clip = result.isCancelled ? nullptr : std::get_if<ClippingResult>(&result.data);
       if (clip && !clip->memoryError && !clip->text.empty()) {
+#if CROSSINK_ASK_AI
         if (task == kAiPassageMenu) {
           openAiPassageMenu(clip->text, clip->sectionPage);
         } else {
           askAi(task, clip->text, clip->sectionPage);
         }
+#elif CROSSINK_AI_VOICE
+        (void)task;
+        openAiAssistant(clip->text);
+#else
+        (void)task;
+        requestUpdate();
+#endif
       } else {
         requestUpdate();
       }
@@ -9810,6 +9823,7 @@ std::string EpubReaderActivity::sectionPageText(const int pageIdx) {
 }
 
 // The chapter's pages up to `lastPage`, a line each; a long one keeps its end (the pages just read) in `maxBytes`.
+#if CROSSINK_ASK_AI
 std::string EpubReaderActivity::chapterTextUpTo(const int lastPage, const size_t maxBytes) {
   std::string text;
   for (int p = 0; p <= lastPage; ++p) {
@@ -9982,6 +9996,8 @@ void EpubReaderActivity::openAiQuestion(const bool returnToReaderMenu) {
   });
 }
 
+#endif  // CROSSINK_ASK_AI
+
 #if CROSSINK_AI_VOICE
 // The voice assistant with this page for its device tools (get_current_page, add_note), and the selected passage
 // (get_selection) when there is one.
@@ -10015,6 +10031,7 @@ void EpubReaderActivity::openAiAssistant(const std::string& selection) {
 }
 #endif
 
+#if CROSSINK_ASK_AI
 // The selection toolbar's Ask AI: what to do with the selected passage, then who answers ("Change AI", the list comes
 // back afterwards).
 void EpubReaderActivity::openAiPassageMenu(std::string text, const int pageIdx) {
@@ -10134,6 +10151,7 @@ void EpubReaderActivity::openAskAiMenu(const bool returnToReaderMenu) {
         }
       });
 }
+#endif  // CROSSINK_ASK_AI
 #endif  // CROSSINK_AI
 
 #if CROSSINK_TTS

@@ -3355,7 +3355,11 @@ const char* EpubReaderDrawerActivity::rowLabel(const RowId row) const {
     case RowId::SaveClipping:
       return tr(STR_SAVE_CLIPPING);
     case RowId::AskAi:
+#if CROSSINK_ASK_AI
       return tr(STR_ASK_AI);
+#else
+      return tr(STR_AI_ASSISTANT);  // the Plus voice assistant (CROSSINK_AI_VOICE)
+#endif
     case RowId::SearchBook:
       return tr(STR_SEARCH_IN_BOOK);
 #if CROSSINK_TTS

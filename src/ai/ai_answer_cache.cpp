@@ -1,6 +1,6 @@
 #include "ai_answer_cache.h"
 
-#if CROSSINK_AI
+#if CROSSINK_AI && CROSSINK_ASK_AI  // Ask AI in the reader (CROSSINK_ASK_AI, built on no reader since 2026-12-16)
 
 #include <HalStorage.h>
 #include <Logging.h>
@@ -70,4 +70,4 @@ void save(const std::string& key, const AiCachedAnswer& answer) {
 
 }  // namespace aicache
 
-#endif  // CROSSINK_AI
+#endif  // CROSSINK_AI && CROSSINK_ASK_AI

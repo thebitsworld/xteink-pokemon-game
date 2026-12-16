@@ -12,7 +12,7 @@ using Rect = freeink::ui::Rect;
 constexpr int actionCount = 3;
 constexpr int lookupAction = 0;
 constexpr int clipAction = 1;
-constexpr int aiAction = 2;  // xteink-pokemon: Ask AI about the selection (CROSSINK_AI)
+constexpr int aiAction = 2;  // xteink-pokemon: Ask AI / the voice assistant about the selection
 
 // A drag handle: a stem along the selection edge plus a dot past the line
 // (above the start, below the end). `hit` is the larger touch area.

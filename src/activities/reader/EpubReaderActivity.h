@@ -530,20 +530,25 @@ class EpubReaderActivity final : public Activity {
   void openBookSearch(bool returnToReaderMenu);
   void startBookSearch(const std::string& query, bool returnToReaderMenu);
 #if CROSSINK_AI
-  // Ask AI (reader drawer > More): the story so far, this page (a question, a translation, its vocabulary), or a
-  // passage picked with the clipping selection (explain, translate, who or what, meaning in its sentence).
+  // The selection toolbar's AI action: the clipping selection resolves the passage, then Ask AI's list for it
+  // (CROSSINK_ASK_AI) or the voice assistant with it (CROSSINK_AI_VOICE).
   int8_t pendingAiTask = -1;  // AiTask to ask once the clipping selection returns
-  static constexpr int8_t kAiPassageMenu = 100;  // pendingAiTask: offer the Ask AI list for the selected passage
+  static constexpr int8_t kAiPassageMenu = 100;  // pendingAiTask: the AI action for the selected passage
+  std::string sectionPageText(int pageIdx);
+#if CROSSINK_ASK_AI
+  // Ask AI (reader drawer > Tools): the story so far, this page (a question, a translation, its vocabulary), or a
+  // passage picked with the clipping selection (explain, translate, who or what, meaning in its sentence). Built on
+  // no reader since 2026-12-16 (owner: only the Plus voice assistant stays).
   void openAskAiMenu(bool returnToReaderMenu);
   void openAiPassageMenu(std::string text, int pageIdx);
   void openAiQuestion(bool returnToReaderMenu);
   void askAi(int task, const std::string& selection, int pageIdx, const std::string& question = std::string());
+  void fillAiPlace(struct AiReadingPlace* place);
+  std::string chapterTextUpTo(int lastPage, size_t maxBytes);
+#endif
 #if CROSSINK_AI_VOICE
   void openAiAssistant(const std::string& selection);
 #endif
-  void fillAiPlace(struct AiReadingPlace* place);
-  std::string sectionPageText(int pageIdx);
-  std::string chapterTextUpTo(int lastPage, size_t maxBytes);
 #endif
 #if CROSSINK_TTS
   // Read aloud (Metalio Plus): the session and sentence logic are in ReadAloudReader; this is the glue to the page.
