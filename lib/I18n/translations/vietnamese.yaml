@@ -2950,3 +2950,4 @@ STR_WELCOME_FONTS_TTF: "Phông .ttf hoặc .otf không dùng trực tiếp đư�
 STR_INK_WEATHER_RANGE: "Cao %d° · thấp %d°"
 STR_INK_WEATHER_AQI_AT: "AQI %d · cập nhật %s"
 STR_INK_WEATHER_AT: "cập nhật %s"
+STR_WELCOME_FONTS_TTF_OK: "Phông .ttf hoặc .otf dùng được ngay: chép các tệp của nó vào một thư mục riêng trong /.fonts (ví dụ /.fonts/Literata/), hoặc tải lên ở trang Chuyển tệp."

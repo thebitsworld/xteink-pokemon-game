@@ -194,7 +194,11 @@ void WelcomeActivity::buildItems() {
       action(Act::DownloadFonts, StrId::STR_DOWNLOAD_FONTS, StrId::STR_WELCOME_FONTS_RESTART);
       note(StrId::STR_WELCOME_FONTS_SITE);
       note(StrId::STR_WELCOME_FONTS_WEB);
+#if CROSSINK_SCALABLE_FONTS
+      note(StrId::STR_WELCOME_FONTS_TTF_OK);
+#else
       note(StrId::STR_WELCOME_FONTS_TTF);
+#endif
       note(StrId::STR_WELCOME_FONTS_PICK);
       note(StrId::STR_WELCOME_DICTIONARY_NOTE);
       break;

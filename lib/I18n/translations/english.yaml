@@ -2911,3 +2911,4 @@ STR_WELCOME_FONTS_TTF: "A .ttf or .otf font cannot be used as it is: convert it 
 STR_INK_WEATHER_RANGE: "High %d° · low %d°"
 STR_INK_WEATHER_AQI_AT: "AQI %d · updated %s"
 STR_INK_WEATHER_AT: "updated %s"
+STR_WELCOME_FONTS_TTF_OK: "A .ttf or .otf font works as it is: put its files in a folder of their own under /.fonts (e.g. /.fonts/Literata/), or upload them on the File Transfer page."
