@@ -61,8 +61,9 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     frame or cells, like CrossInk's; the main key bold) - `ink::keyHints` today draws a framed 4-cell bar.
   - Check every screen that draws the tab bar or key hints on all five readers (sim_ui_shots.sh), X3 above all.
   - Same batch, PLAN 183 (approved): Carousel's line under the covers - the user's short note, else a quote of the
-    day; Settings > Display > Carousel style: the switch, the note (~120 chars, on-device keyboard or the File Transfer
-    page), "when there is no note" (quote / empty), "change quote" Every day / Never + "another quote now", quote set
+    day; Settings > Display > Carousel style: the switch, the note (up to 200 chars, on-device keyboard or the File
+    Transfer page; shown in at most 3 lines X3 / 4 Plus, then one size smaller, then cut at a word with "…"; quotes that
+    do not fit are skipped when picking, see PLAN 183), "when there is no note" (quote / empty), "change quote" Every day / Never + "another quote now", quote set
     (order: /quotes.txt at the card root, one "quote — author" per line -> a set downloaded over Wi-Fi in one file
     into /.crosspoint/quotes/ -> ~30 built-in public-domain quotes), "download quotes (Wi-Fi)". Boards CarouselNote,
     CarouselQuote, X3CarouselQuote, SettingsCarousel.

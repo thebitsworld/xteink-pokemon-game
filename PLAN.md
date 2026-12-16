@@ -49,6 +49,10 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      /.crosspoint/quotes/); người dùng chép tệp **/quotes.txt ở gốc thẻ** để tự nhập (mỗi dòng "câu — tác giả", dùng
      trước bộ tải và trước ~30 câu có sẵn); **Đổi câu: Mỗi ngày / Không đổi** (giữ câu đang hiện) + nút Đổi sang câu khác.
      Bảng SettingsCarousel đã sửa theo đó. Làm cùng đợt 182.
+     **Độ dài (chủ duyệt 2026-12-16), thay "tối đa 120 ký tự":** ghi chú nhập tối đa 200 ký tự; hiện tối đa 3 dòng X3 /
+     4 dòng Plus, dài hơn thì chữ nhỏ một cỡ, vẫn không vừa thì cắt ở ranh giới từ + "…" (Cài đặt hiện toàn văn). Câu
+     nói: khi chọn câu bỏ qua câu không vừa chỗ trên màn hình đó; không câu nào vừa thì câu ngắn nhất, chữ nhỏ một cỡ,
+     cắt "…"; tác giả luôn đủ. Dòng > 500 ký tự hoặc sai dạng bị bỏ khi đọc tệp, Cài đặt ghi số dòng bị bỏ.
 149. [nhỏ] **X3 tiếng Việt: chip "Đã xong" bị ẩn vì thiếu chỗ nhưng phím Lên/Xuống vẫn dừng ở nó** (con trỏ biến mất,
      Xác nhận chọn bộ lọc Đã xong). Có từ trước, thấy 2026-12-13.
 156. [nhỏ] **Plus: USB Drive tự thoát ngay khi vừa vào** (2026-12-15, chủ báo khi dọn thẻ để thử lại quét sách;
