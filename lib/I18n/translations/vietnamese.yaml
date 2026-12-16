@@ -2902,7 +2902,7 @@ STR_WELCOME_GAMEBOY_NOTE: "Game Boy: chép game .gb hoặc .gbc vào bất kỳ 
 STR_WELCOME_BLUETOOTH_NOTE: "Tay bấm Bluetooth: lật trang bằng remote hoặc bàn phím, ở Cài đặt > Kết nối > Bluetooth."
 STR_WELCOME_AI_DESC: "Hỏi về trang đang đọc, dịch, giải nghĩa từ. Cần khoá API."
 STR_WELCOME_BOOKS_TITLE: "Đưa sách vào máy"
-STR_WELCOME_BOOKS_BODY: "Sách để trong thư mục /books: EPUB, TXT, XTC, CBZ và nhiều định dạng khác."
+STR_WELCOME_BOOKS_BODY: "Sách để trong thư mục /books: EPUB, TXT, XTC và nhiều định dạng khác."
 STR_WELCOME_BOOKS_USB: "Cáp USB: Chuyển tệp > Ổ USB cho thẻ nhớ hiện trên máy tính như một ổ đĩa."
 STR_WELCOME_BOOKS_CARD: "Đầu đọc thẻ: chép tệp vào thẻ nhớ từ máy tính."
 STR_WELCOME_BOOKS_WIFI: "Gửi sách từ trình duyệt trên điện thoại hoặc máy tính qua Wi-Fi."
