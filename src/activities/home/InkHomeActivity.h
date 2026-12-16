@@ -73,6 +73,7 @@ class InkHomeActivity final : public Activity {
   bool hasWeather_ = false;
   desk::WeatherReport weather_;
   char weatherTime_[8] = {};  // local time of the forecast
+  char weatherCity_[48] = {};  // Desk's place (desk.json), empty when it locates by IP
 #endif
 
   std::vector<int> targets_;  // focus order
@@ -124,7 +125,7 @@ class InkHomeActivity final : public Activity {
   // The weather fills the place of a game card that is off.
   bool weatherShown() const {
 #if CROSSINK_DESK
-    return hasWeather_ && !(pokemonShown_ && vanQuyenShown_);
+    return hasWeather_;
 #else
     return false;
 #endif

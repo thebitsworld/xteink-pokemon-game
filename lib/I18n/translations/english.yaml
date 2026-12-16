@@ -2886,3 +2886,6 @@ STR_WELCOME_STATS_NOTE: "Reading stats: Today shows your minutes and streak; ope
 STR_WELCOME_MORE_TOUCH: "Swipe up for more"
 STR_WELCOME_MORE_KEYS: "Down for more"
 STR_WELCOME_FONTS_TTF: "A .ttf or .otf font cannot be used as it is: convert it to .cpfont first (how: the Fonts page of the site)."
+STR_INK_WEATHER_RANGE: "High %d° · low %d°"
+STR_INK_WEATHER_AQI_AT: "AQI %d · updated %s"
+STR_INK_WEATHER_AT: "updated %s"

@@ -155,11 +155,11 @@ void InkHomeActivity::loadData() {
   loadWeather();
   const uint32_t weatherAt = millis();
 
+  // PLAN 182: the games have no cards on Today any more; what waits shows as a badge on their tab icons.
   pokemonShown_ = false;
+  int pokemonWaiting = 0;
 #if defined(CROSSINK_ENABLE_POKEMON)
-  // The companion card follows the game's "Show on Home Screen" setting.
-  if (features::pokemonGame() && SETTINGS.pokemonHomeScreen) {
-    pokemonShown_ = true;
+  if (features::pokemonGame()) {
     auto snapshot = makeUniqueNoThrow<pokemon::PokemonSnapshot>();
     auto& service = pokemon::devicePokemonService();
     if (snapshot && service.loadSnapshot(*snapshot) == pokemon::ServiceStatus::Ok) {
@@ -178,6 +178,7 @@ void InkHomeActivity::loadData() {
       for (const auto& event : snapshot->state.pendingEvents) {
         if (event.kind == pokemon::PendingEventKind::Trainer) ++trainersWaiting_;
       }
+      pokemonWaiting = static_cast<int>(snapshot->state.pendingEvents.size());
     } else {
       speciesId_ = 0;
       trainersWaiting_ = 0;
@@ -186,13 +187,13 @@ void InkHomeActivity::loadData() {
 #endif
 
   const uint32_t pokemonAt = millis();
+  setInkTabBadge(InkTab::Pokemon, pokemonWaiting);
   vanQuyenShown_ = false;
+  bool vanQuyenNews = false;
 #if defined(CROSSINK_ENABLE_VANQUYEN)
-  // The Vạn Quyển card follows its own "on Hôm nay" switch, like Pokémon's.
-  if (features::vanQuyen() && SETTINGS.vanQuyenHomeScreen) {
-    vanQuyenShown_ = vanquyen::deviceVanQuyenService().homeCard(vanQuyen_);
-  }
+  if (features::vanQuyen() && vanquyen::deviceVanQuyenService().homeCard(vanQuyen_)) vanQuyenNews = vanQuyenHasNews();
 #endif
+  setInkTabBadge(InkTab::VanQuyen, vanQuyenNews ? ink::BADGE_NEWS : 0);
   // PLAN 157: where Today's time goes before its first refresh.
   const uint32_t doneAt = millis();
   LOG_INF("HOME", "Data ms: books %lu, stats %lu, weather %lu, pokemon %lu, vanquyen %lu",
@@ -227,6 +228,9 @@ void InkHomeActivity::loadWeather() {
   const int local = (static_cast<int>((weather_.fetchedAt / 60) % 1440) + offset + 2 * 1440) % 1440;
   snprintf(weatherTime_, sizeof(weatherTime_), "%02d:%02d", local / 60, local % 60);
   hasWeather_ = true;
+  weatherCity_[0] = '\0';
+  deskweather::Config cfg;
+  if (deskweather::loadConfig(cfg)) snprintf(weatherCity_, sizeof(weatherCity_), "%s", cfg.city);
 #endif
 }
 
@@ -581,26 +585,21 @@ void InkHomeActivity::render(RenderLock&&) {
     return;
   }
 
-  const int x = t.margin;
-  const int w = renderer.getScreenWidth() - 2 * t.margin;
-  // Cards: the book, the reading, then Pokémon and the weather side by side. Each opens its part of the reader.
-  // Button devices ring the focused card: the gaps keep room for it.
+  // Cards style (PLAN 182): no frames. The book, the week's reading and the weather (when Desk has a fresh report),
+  // centred down the screen with even gaps and a hairline between; the cover, then the chart, grow to fill it. Button
+  // readers ring the focused block.
+  const int margin = std::max(t.margin, ink::mm(t, 4.0f));
+  const int x = margin;
+  const int w = renderer.getScreenWidth() - 2 * margin;
   const int ring = t.touch ? 0 : t.focusGap + t.focus;
-  const int pad = t.pad;
-  // Light cards: a hairline frame (the screen holds four of them), the focus ring as on any card.
-  const auto card = [&](const int cx, const int cy, const int cw, const int ch, const bool focused) {
-    renderer.drawRoundedRect(cx, cy, cw, ch, t.hairline, t.radius, true);
-    if (focused) {
-      const int o = t.focusGap + t.focus;
-      renderer.drawRoundedRect(cx - o, cy - o, cw + 2 * o, ch + 2 * o, t.focus, t.radius + o, true);
-    }
+  const int pad = t.touch ? 0 : t.pad;
+  const auto focusRing = [&](const int bx, const int by, const int bw, const int bh, const bool focused) {
+    if (!focused) return;
+    renderer.drawRoundedRect(bx - pad, by - pad, bw + 2 * pad, bh + 2 * pad, t.focus, t.radius, true);
   };
 
-  // Inner heights first. The reading and the last row keep their size; the book's cover takes what is left over
-  // (up to 20 mm wide), then the gaps between the cards.
   const int captionH = renderer.getLineHeight(t.caption.id);
   const int secondaryH = renderer.getLineHeight(t.secondary.id);
-  const int innerW = w - 2 * pad;
   const auto continueTextHeight = [&](const int coverW) {
     int lines = 1;
     if (!books_.empty()) {
@@ -609,7 +608,7 @@ void InkHomeActivity::render(RenderLock&&) {
           1, static_cast<int>(renderer
                                   .wrappedText(t.cardTitle.id,
                                                first.title.empty() ? first.path.c_str() : first.title.c_str(),
-                                               innerW - coverW - t.gap, 3, t.cardTitle.style)
+                                               w - coverW - t.gap, 3, t.cardTitle.style)
                                   .size()));
     }
     return captionH + lines * renderer.getLineHeight(t.cardTitle.id) + 2 * secondaryH + t.gap / 2;
@@ -617,75 +616,56 @@ void InkHomeActivity::render(RenderLock&&) {
   continueCover_ = {ink::mm(t, t.touch ? 15.0f : 12.0f), 0};
   continueCover_.h = continueCover_.w * 3 / 2;
   int continueTextH = continueTextHeight(continueCover_.w);
-  int continueH = std::max(continueCover_.h, continueTextH) + 2 * pad;
+  int continueH = std::max(continueCover_.h, continueTextH);
   const int bigH = renderer.getLineHeight(t.title.id);
-  int readingH = hasWeek_ ? captionH + t.gap / 2 + std::max(bigH + captionH, ink::mm(t, 13.0f)) + 2 * pad : 0;
-  const bool lastRow = pokemonShown_ || vanQuyenShown_ || weatherShown();
-  // The game cards keep one height: waiting events show as a "!" badge, not as lines (they pushed the row off the
-  // X3's screen).
-  const int petSize = ink::mm(t, 7.0f);
-  const int rowBodyH = std::max(petSize, renderer.getLineHeight(t.cardTitle.id) + secondaryH);
-  const int lastH = lastRow ? captionH + t.gap / 2 + rowBodyH + 2 * pad : 0;
-  const int cards = 1 + (hasWeek_ ? 1 : 0) + (lastRow ? 1 : 0);
-  const int minGap = t.gap / 2 + ring;
-  const int maxGap = t.gap + ring;
-  int free = bottom - top - continueH - readingH - lastH;
-  // The cover grows (or, on a short screen, shrinks) to fill the screen with gaps at their widest.
-  const int target = free - (cards + 1) * maxGap;
+  // The reading: the minutes line, the average, then the chart (at least 12 mm).
+  int readingH = hasWeek_ ? bigH + captionH + t.gap / 2 + ink::mm(t, 12.0f) : 0;
+  const bool weather = weatherShown();
+  const int weatherH = weather ? std::max(ink::mm(t, 9.0f), renderer.getLineHeight(t.cardTitle.id) + 2 * secondaryH)
+                               : 0;
+  const int blocks = 1 + (hasWeek_ ? 1 : 0) + (weather ? 1 : 0);
+  const int minGap = t.gap + 2 * ring;
+  const int wideGap = ink::mm(t, 7.0f) + 2 * ring;
+  int free = bottom - top - continueH - readingH - weatherH;
+  // The cover grows (or on a short screen shrinks) until the gaps are at their widest; larger without the weather.
+  const int target = free - (blocks + 1) * wideGap;
   if (target != 0) {
-    const int maxH = ink::mm(t, 20.0f) * 3 / 2;
+    const int maxH = ink::mm(t, weather ? 24.0f : 28.0f) * 3 / 2;
     const int minH = ink::mm(t, 10.0f) * 3 / 2;
     const int coverH = std::clamp(continueCover_.h + target, minH, std::max(minH, maxH));
     continueCover_ = {coverH * 2 / 3, coverH};
     continueTextH = continueTextHeight(continueCover_.w);
-    continueH = std::max(continueCover_.h, continueTextH) + 2 * pad;
-    free = bottom - top - continueH - readingH - lastH;
+    continueH = std::max(continueCover_.h, continueTextH);
+    free = bottom - top - continueH - readingH - weatherH;
   }
-  // With the cover at its largest (a tall screen: the Metalio Plus), the chart takes the rest, up to 15 mm more, before
-  // the gaps grow past their widest.
-  if (hasWeek_ && free > (cards + 1) * maxGap) {
-    const int grow = std::min(free - (cards + 1) * maxGap, ink::mm(t, 15.0f));
+  // Then the chart takes the rest, up to 25 mm more, before the gaps grow past their widest.
+  if (hasWeek_ && free > (blocks + 1) * wideGap) {
+    const int grow = std::min(free - (blocks + 1) * wideGap, ink::mm(t, 25.0f));
     readingH += grow;
     free -= grow;
   }
-  const int gap = std::max(minGap, free / (cards + 1));
+  const int gap = std::max(minGap, free / (blocks + 1));
+  const auto divider = [&](const int y) { renderer.fillRect(x, y - gap / 2, w, t.hairline, true); };
 
   int y = top + gap;
-  card(x, y, w, continueH, isFocused(CONTINUE));
-  drawContinue(x + pad, y + pad, innerW, continueH - 2 * pad, continueTextH);
+  focusRing(x, y, w, continueH, isFocused(CONTINUE));
+  drawContinue(x, y, w, continueH, continueTextH);
   touch.add(Rect{x, y, w, continueH}, CONTINUE, TouchRegistry::Item);
   y += continueH + gap;
 
   if (hasWeek_) {
-    card(x, y, w, readingH, isFocused(STATS));
-    drawReading(x + pad, y + pad, innerW, readingH - 2 * pad);
+    divider(y);
+    focusRing(x, y, w, readingH, isFocused(STATS));
+    drawReading(x, y, w, readingH);
     touch.add(Rect{x, y, w, readingH}, STATS, TouchRegistry::Item);
     y += readingH + gap;
   }
 
-  if (lastRow) {
-    // Pokémon, then Vạn Quyển, then the weather (only beside a single game): two games share the row evenly, a game
-    // beside the weather takes 3/5; a card alone takes the whole width.
-    int ids[3];
-    int n = 0;
-    if (pokemonShown_) ids[n++] = COMPANION;
-    if (vanQuyenShown_) ids[n++] = VANQUYEN;
-    if (weatherShown()) ids[n++] = WEATHER;
-    int cx = x;
-    for (int i = 0; i < n; ++i) {
-      int cw = x + w - cx;
-      if (n == 2 && i == 0) cw = ids[1] == WEATHER ? (w - t.gap) * 3 / 5 : (w - t.gap) / 2;
-      card(cx, y, cw, lastH, isFocused(ids[i]));
-      if (ids[i] == COMPANION) {
-        drawCompanion(cx + pad, y + pad, cw - 2 * pad, lastH - 2 * pad);
-      } else if (ids[i] == VANQUYEN) {
-        drawVanQuyen(cx + pad, y + pad, cw - 2 * pad, lastH - 2 * pad);
-      } else {
-        drawWeather(cx + pad, y + pad, cw - 2 * pad, lastH - 2 * pad);
-      }
-      touch.add(Rect{cx, y, cw, lastH}, ids[i], TouchRegistry::Item);
-      cx += cw + t.gap;
-    }
+  if (weather) {
+    divider(y);
+    focusRing(x, y, w, weatherH, isFocused(WEATHER));
+    drawWeather(x, y, w, weatherH);
+    touch.add(Rect{x, y, w, weatherH}, WEATHER, TouchRegistry::Item);
   }
 
   logRenderTimes(renderAt);
@@ -883,41 +863,31 @@ void InkHomeActivity::drawContinue(const int x, const int y, const int w, const 
 void InkHomeActivity::drawReading(const int x, const int y, const int w, const int h) const {
   const auto& t = inkTheme(renderer);
   const int captionH = renderer.getLineHeight(t.caption.id);
-  ink::overline(renderer, t, x, y, tr(STR_INK_READING_OVERLINE));
+  const ink::Font big{t.title.id, EpdFontFamily::BOLD};
+  const int bigH = renderer.getLineHeight(big.id);
+  // "23 min today" (the number large) with the streak on the right of the same line.
+  char minutes[12];
+  snprintf(minutes, sizeof(minutes), "%lu", static_cast<unsigned long>(hasToday_ ? (todaySeconds_ + 30) / 60 : 0));
+  ink::text(renderer, big, x, y, minutes);
+  const int unitX = x + ink::textWidth(renderer, big, minutes) + t.gap / 2;
+  const int unitY = y + bigH - renderer.getLineHeight(t.secondary.id) -
+                    (renderer.getLineHeight(big.id) - renderer.getLineHeight(t.secondary.id)) / 6;
+  int streakW = 0;
   if (streak_ > 0) {
     char streak[40];
     snprintf(streak, sizeof(streak), tr(STR_INK_STREAK), static_cast<unsigned>(streak_));
-    ink::text(renderer, t.secondary, x + w - ink::textWidth(renderer, t.secondary, streak),
-              y + captionH - renderer.getLineHeight(t.secondary.id), streak);
+    streakW = ink::textWidth(renderer, t.secondary, streak);
+    ink::text(renderer, t.secondary, x + w - streakW, unitY, streak);
   }
-  const int top = y + captionH + t.gap / 2;
-  const int bodyH = y + h - top;
-
-  // "23 min today" on one line (the number large), the week's average under it.
-  char minutes[12];
-  snprintf(minutes, sizeof(minutes), "%lu", static_cast<unsigned long>(hasToday_ ? (todaySeconds_ + 30) / 60 : 0));
-  const ink::Font big{t.title.id, EpdFontFamily::BOLD};
-  // 9/20 of the card, wider when the number and its unit need it ("phút hôm nay" was cut on the Plus), at most 3/5.
-  const int lineW = ink::textWidth(renderer, big, minutes) + t.gap / 2 +
-                    ink::textWidth(renderer, t.secondary, tr(STR_INK_MIN_TODAY)) + t.gap;
-  const int leftW = std::min(w * 3 / 5, std::max(w * 9 / 20, lineW));
-  const int bigH = renderer.getLineHeight(big.id);
-  const int avgH = hasAverage_ ? captionH : 0;
-  // On the chart's baseline rather than centred: the card's spare height goes above the number, not between.
-  int ty = top + std::max(0, bodyH - bigH - avgH - t.gap / 4);
-  ink::text(renderer, big, x, ty, minutes);
-  const int unitX = x + ink::textWidth(renderer, big, minutes) + t.gap / 2;
-  // The unit sits on the number's baseline: both lines' bottoms aligned, less the smaller face's descent.
-  const int unitY = ty + bigH - renderer.getLineHeight(t.secondary.id) -
-                    (renderer.getLineHeight(big.id) - renderer.getLineHeight(t.secondary.id)) / 6;
-  ink::textFit(renderer, t.secondary, unitX, unitY, tr(STR_INK_MIN_TODAY), x + leftW - t.gap - unitX);
-  ty += bigH;
+  ink::textFit(renderer, t.secondary, unitX, unitY, tr(STR_INK_MIN_TODAY), x + w - streakW - t.gap - unitX);
+  int ty = y + bigH;
   if (hasAverage_) {
     char average[40];
     snprintf(average, sizeof(average), tr(STR_INK_WEEK_AVERAGE), static_cast<unsigned>((averageSeconds_ + 30) / 60));
-    ink::textFit(renderer, t.caption, x, ty, average, leftW - t.gap);
+    ink::textFit(renderer, t.caption, x, ty, average, w);
   }
-  drawWeek(x + leftW, top, w - leftW, bodyH);
+  ty += captionH + t.gap / 2;
+  drawWeek(x, ty, w, y + h - ty);
 }
 
 // The companion card's content: overline, the leader's art, its name, then level, XP bar and XP; a line for waiting
@@ -980,29 +950,39 @@ void InkHomeActivity::drawCompanion(const int x, const int y, const int w, const
 void InkHomeActivity::drawWeather(const int x, const int y, const int w, const int h) const {
 #if CROSSINK_DESK
   const auto& t = inkTheme(renderer);
-  const int top = ink::overline(renderer, t, x, y, tr(STR_INK_WEATHER_OVERLINE)) + t.gap / 2;
   const int titleH = renderer.getLineHeight(t.cardTitle.id);
   const int secondaryH = renderer.getLineHeight(t.secondary.id);
-  const int petSize = ink::mm(t, 7.0f);
-  const int bodyH = std::max(petSize, titleH + secondaryH);
-  int ty = top + (bodyH - titleH - secondaryH) / 2;
-  const int icon = titleH;
-  drawWeatherSkyIcon(renderer, x, ty, icon, weather_.sky, weather_.isDay);
+  const int captionH = renderer.getLineHeight(t.caption.id);
+  const int icon = std::min(h, ink::mm(t, 9.0f));
+  drawWeatherSkyIcon(renderer, x, y + (h - icon) / 2, icon, weather_.sky, weather_.isDay);
   char temp[12];
   snprintf(temp, sizeof(temp), "%d°", static_cast<int>(weather_.tempC));
-  const ink::Font tempFont{t.cardTitle.id, EpdFontFamily::BOLD};
-  ink::text(renderer, tempFont, x + icon + t.gap / 2, ty, temp);
-  const int skyX = x + icon + t.gap / 2 + ink::textWidth(renderer, tempFont, temp) + t.gap / 2;
-  const char* sky = weatherSkyText(weather_.sky);
-  if (skyX + ink::textWidth(renderer, t.secondary, sky) <= x + w) {
-    ink::text(renderer, t.secondary, skyX, ty + (titleH - secondaryH) / 2, sky);
-  }
+  const ink::Font big{t.title.id, EpdFontFamily::BOLD};
+  const int tempX = x + icon + t.gap;
+  ink::text(renderer, big, tempX, y + (h - renderer.getLineHeight(big.id)) / 2, temp);
+  const int tx = tempX + ink::textWidth(renderer, big, temp) + t.gap;
+  const int tw = x + w - tx;
+  int ty = y + (h - titleH - secondaryH - captionH) / 2;
+  ink::textFit(renderer, ink::Font{t.secondary.id, EpdFontFamily::BOLD}, tx, ty + (titleH - secondaryH) / 2,
+               weatherSkyText(weather_.sky), tw);
   ty += titleH;
-  char range[40];
-  snprintf(range, sizeof(range), tr(STR_INK_WEATHER_UPDATED), static_cast<int>(weather_.tempMin),
-           static_cast<int>(weather_.tempMax), weatherTime_);
-  ink::textFit(renderer, t.secondary, x, ty, range, w);
-  (void)h;
+  char line[96];
+  char range[48];
+  snprintf(range, sizeof(range), tr(STR_INK_WEATHER_RANGE), static_cast<int>(weather_.tempMax),
+           static_cast<int>(weather_.tempMin));
+  if (weatherCity_[0]) {
+    snprintf(line, sizeof(line), "%s · %s", weatherCity_, range);
+  } else {
+    snprintf(line, sizeof(line), "%s", range);
+  }
+  ink::textFit(renderer, t.secondary, tx, ty, line, tw);
+  ty += secondaryH;
+  if (weather_.aqi >= 0) {
+    snprintf(line, sizeof(line), tr(STR_INK_WEATHER_AQI_AT), static_cast<int>(weather_.aqi), weatherTime_);
+  } else {
+    snprintf(line, sizeof(line), tr(STR_INK_WEATHER_AT), weatherTime_);
+  }
+  ink::textFit(renderer, t.caption, tx, ty, line, tw);
 #else
   (void)x, (void)y, (void)w, (void)h;
 #endif
