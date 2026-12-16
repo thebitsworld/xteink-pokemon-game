@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <cstring>
 #include <mutex>
+#include <vector>
 
 #include "CrossPointSettings.h"
 #include "components/UITheme.h"
@@ -73,11 +74,106 @@ const char* resultName(const Result r) {
   return "failed";
 }
 
+// The pixels a cover put on the screen, kept so the next draw of the same cover in the same box skips the card and
+// the shrinking (PLAN 157: the Plus spent ~0.6 s on the Carousel's five covers, every time Today was shown). Only on
+// readers with PSRAM; a bit per pixel of the drawn box.
+struct Drawn {
+  std::string key;
+  int offX = 0, offY = 0, w = 0, h = 0;  // the drawn box, relative to the box asked for
+  int hL = 0, hR = 0;                    // tilted covers: the edges' heights (0 for a flat one)
+  uint8_t* bits = nullptr;
+  uint32_t lastUse = 0;
+};
+
+#if defined(BOARD_HAS_PSRAM) && defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+constexpr size_t DRAWN_MAX = 24;
+constexpr size_t DRAWN_MAX_BYTES = 512 * 1024;
+std::vector<Drawn> drawnCovers;
+uint32_t drawnClock = 0;
+
+uint8_t* allocDrawnBits(const size_t bytes) {
+  if (!psramHeapAvailable()) return nullptr;
+  return static_cast<uint8_t*>(heap_caps_calloc(1, bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+}
+void freeDrawnBits(uint8_t* bits) { heap_caps_free(bits); }
+#else
+constexpr size_t DRAWN_MAX = 0;
+constexpr size_t DRAWN_MAX_BYTES = 0;
+std::vector<Drawn> drawnCovers;
+uint32_t drawnClock = 0;
+uint8_t* allocDrawnBits(size_t) { return nullptr; }
+void freeDrawnBits(uint8_t*) {}
+#endif
+
+size_t drawnBytes(const int w, const int h) { return static_cast<size_t>((w + 7) / 8) * static_cast<size_t>(h); }
+
+const Drawn* findDrawn(const std::string& key) {
+  for (auto& d : drawnCovers) {
+    if (d.key == key) {
+      d.lastUse = ++drawnClock;
+      return &d;
+    }
+  }
+  return nullptr;
+}
+
+// Takes `bits` (drawnBytes(w, h)); drops the least recently drawn covers to stay under the limits.
+void keepDrawn(std::string key, uint8_t* bits, const int offX, const int offY, const int w, const int h, const int hL,
+               const int hR) {
+  if (!bits) return;
+  const size_t bytes = drawnBytes(w, h);
+  size_t total = bytes;
+  for (const auto& d : drawnCovers) total += drawnBytes(d.w, d.h);
+  while (!drawnCovers.empty() && (drawnCovers.size() >= DRAWN_MAX || total > DRAWN_MAX_BYTES)) {
+    auto oldest = std::min_element(drawnCovers.begin(), drawnCovers.end(),
+                                   [](const Drawn& a, const Drawn& b) { return a.lastUse < b.lastUse; });
+    total -= drawnBytes(oldest->w, oldest->h);
+    freeDrawnBits(oldest->bits);
+    drawnCovers.erase(oldest);
+  }
+  if (DRAWN_MAX == 0 || total > DRAWN_MAX_BYTES) {
+    freeDrawnBits(bits);
+    return;
+  }
+  Drawn d;
+  d.key = std::move(key);
+  d.offX = offX;
+  d.offY = offY;
+  d.w = w;
+  d.h = h;
+  d.hL = hL;
+  d.hR = hR;
+  d.bits = bits;
+  d.lastUse = ++drawnClock;
+  drawnCovers.push_back(std::move(d));
+}
+
+// Draws a kept cover at the box (x, y): its black pixels, then what the first draw did around them.
+void replayDrawn(const GfxRenderer& renderer, const Drawn& d, const int x, const int y) {
+  const int bx = x + d.offX, by = y + d.offY;
+  const int stride = (d.w + 7) / 8;
+  for (int ry = 0; ry < d.h; ++ry) {
+    const uint8_t* row = d.bits + static_cast<size_t>(ry) * stride;
+    for (int byte = 0; byte < stride; ++byte) {
+      uint8_t v = row[byte];
+      while (v) {
+        const int bit = __builtin_ctz(v);
+        renderer.drawPixel(bx + byte * 8 + bit, by + ry, true);
+        v &= static_cast<uint8_t>(v - 1);
+      }
+    }
+  }
+}
+
+inline void markDrawn(uint8_t* bits, const int w, const int rx, const int ry) {
+  if (bits) bits[static_cast<size_t>(ry) * ((w + 7) / 8) + (rx >> 3)] |= static_cast<uint8_t>(1u << (rx & 7));
+}
+
 // A 1-bit cover drawn smaller: the renderer's own scaling keeps any black pixel of a block, which darkens a dithered
 // picture. Here each screen pixel takes the share of black in its block, dithered again with a 4x4 Bayer matrix.
 // Memory: one accumulator per screen column.
 bool drawShrunk1Bit(const GfxRenderer& renderer, const Bitmap& bitmap, const int x, const int y, const int dw,
-                    const int dh) {
+                    const int dh, uint8_t* record = nullptr) {
   static constexpr uint8_t BAYER[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
   const int bw = bitmap.getWidth(), bh = bitmap.getHeight();
   auto out = makeUniqueNoThrow<uint8_t[]>(static_cast<size_t>((bw + 3) / 4));
@@ -103,7 +199,10 @@ bool drawShrunk1Bit(const GfxRenderer& renderer, const Bitmap& bitmap, const int
     const int sy = y + rowOut;
     for (int ox = 0; ox < dw; ++ox) {
       const int area = cols[ox] * rows;
-      if (area > 0 && black[ox] * 16 > BAYER[rowOut & 3][ox & 3] * area + area / 2) renderer.drawPixel(x + ox, sy, true);
+      if (area > 0 && black[ox] * 16 > BAYER[rowOut & 3][ox & 3] * area + area / 2) {
+        renderer.drawPixel(x + ox, sy, true);
+        markDrawn(record, dw, ox, rowOut);
+      }
       black[ox] = 0;
     }
     rows = 0;
@@ -131,7 +230,7 @@ bool drawShrunk1Bit(const GfxRenderer& renderer, const Bitmap& bitmap, const int
 // the stored cover (a grey counts by its level, so 2-bit covers do not turn black), but every column has its own
 // height, from hL at the left edge to hR at the right, centred on the taller edge.
 bool drawTiltedBitmap(const GfxRenderer& renderer, const Bitmap& bitmap, const int x, const int y, const int dw,
-                      const int hL, const int hR) {
+                      const int hL, const int hR, uint8_t* record = nullptr) {
   static constexpr uint8_t BAYER[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
   const int bw = bitmap.getWidth(), bh = bitmap.getHeight();
   const int hMax = std::max(hL, hR);
@@ -160,7 +259,10 @@ bool drawTiltedBitmap(const GfxRenderer& renderer, const Bitmap& bitmap, const i
     if (rowOut[ox] >= 0 && rows[ox] > 0) {
       const uint32_t area = static_cast<uint32_t>(cols[ox]) * rows[ox] * 3;
       const int sy = y + (hMax - colH[ox]) / 2 + rowOut[ox];
-      if (area > 0 && ink[ox] * 16 > BAYER[sy & 3][ox & 3] * area + area / 2) renderer.drawPixel(x + ox, sy, true);
+      if (area > 0 && ink[ox] * 16 > BAYER[sy & 3][ox & 3] * area + area / 2) {
+        renderer.drawPixel(x + ox, sy, true);
+        markDrawn(record, dw, ox, sy - y);
+      }
     }
     ink[ox] = 0;
     rows[ox] = 0;
@@ -190,7 +292,18 @@ bool drawTiltedBitmap(const GfxRenderer& renderer, const Bitmap& bitmap, const i
 
 bool drawFile(const GfxRenderer& renderer, const std::string& path, const int x, const int y, const int w,
               const int h) {
-  if (path.empty() || !Storage.exists(path.c_str())) return false;
+  if (path.empty()) return false;
+  char sizes[32];
+  snprintf(sizes, sizeof(sizes), "|%dx%d", w, h);
+  std::string key = path + sizes;
+  if (const Drawn* kept = findDrawn(key)) {
+    replayDrawn(renderer, *kept, x, y);
+    const int dx = x + kept->offX, dy = y + kept->offY;
+    renderer.preserveImagePolarity(dx, dy, kept->w, kept->h);
+    renderer.drawRect(dx, dy, kept->w, kept->h, 1, true);
+    return true;
+  }
+  if (!Storage.exists(path.c_str())) return false;
   FsFile file;
   if (!Storage.openFileForRead("CVR", path, file)) return false;
   Bitmap bitmap(file);
@@ -210,9 +323,17 @@ bool drawFile(const GfxRenderer& renderer, const std::string& path, const int x,
       dh = bh;
     }
     const int dx = x + (w - dw) / 2, dy = y + (h - dh) / 2;
-    drawn = (bitmap.is1Bit() && (dw < bw || dh < bh)) ? drawShrunk1Bit(renderer, bitmap, dx, dy, dw, dh)
-                                                      : renderer.drawBitmap(bitmap, dx, dy, dw, dh);
-    if (drawn) renderer.drawRect(dx, dy, dw, dh, 1, true);
+    // A 1-bit cover at its own size goes the same way when it can be kept (each black pixel drawn as it is).
+    uint8_t* record = bitmap.is1Bit() ? allocDrawnBits(drawnBytes(dw, dh)) : nullptr;
+    drawn = (bitmap.is1Bit() && (dw < bw || dh < bh || record))
+                ? drawShrunk1Bit(renderer, bitmap, dx, dy, dw, dh, record)
+                : renderer.drawBitmap(bitmap, dx, dy, dw, dh);
+    if (drawn) {
+      renderer.drawRect(dx, dy, dw, dh, 1, true);
+      keepDrawn(std::move(key), record, dx - x, dy - y, dw, dh, 0, 0);
+    } else {
+      freeDrawnBits(record);
+    }
   }
   file.close();
   return drawn;
@@ -350,14 +471,34 @@ bool drawTilted(const GfxRenderer& renderer, const std::string& coverTemplate, c
                 const int hL, const int hR) {
   if (coverTemplate.empty() || w <= 0 || hL <= 0 || hR <= 0) return false;
   const std::string path = storedPath(coverTemplate, renderer);
-  if (path.empty() || !Storage.exists(path.c_str())) return false;
+  if (path.empty()) return false;
+  const int hMax = std::max(hL, hR);
+  char sizes[48];
+  snprintf(sizes, sizeof(sizes), "|t%dx%d,%d", w, hL, hR);
+  std::string key = path + sizes;
+  if (const Drawn* kept = findDrawn(key)) {
+    replayDrawn(renderer, *kept, x, y);
+    for (int ox = 0; ox < w; ++ox) {
+      const int ch = w == 1 ? hL : hL + (hR - hL) * ox / (w - 1);
+      renderer.preserveImagePolarity(x + ox, y + (hMax - ch) / 2, 1, ch);
+    }
+    drawTiltedOutline(renderer, x, y, w, hL, hR);
+    return true;
+  }
+  if (!Storage.exists(path.c_str())) return false;
   FsFile file;
   if (!Storage.openFileForRead("CVR", path, file)) return false;
   Bitmap bitmap(file);
+  uint8_t* record = allocDrawnBits(drawnBytes(w, hMax));
   const bool drawn = bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.getWidth() > 0 &&
-                     bitmap.getHeight() > 0 && drawTiltedBitmap(renderer, bitmap, x, y, w, hL, hR);
+                     bitmap.getHeight() > 0 && drawTiltedBitmap(renderer, bitmap, x, y, w, hL, hR, record);
   file.close();
-  if (drawn) drawTiltedOutline(renderer, x, y, w, hL, hR);
+  if (drawn) {
+    drawTiltedOutline(renderer, x, y, w, hL, hR);
+    keepDrawn(std::move(key), record, 0, 0, w, hMax, hL, hR);
+  } else {
+    freeDrawnBits(record);
+  }
   return drawn;
 }
 
