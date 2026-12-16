@@ -2883,3 +2883,5 @@ STR_WELCOME_SOUND_OUTPUT: "Sound goes to USB-C earbuds when plugged in, else to 
 STR_WELCOME_AI_KEY: "In a book, the menu's Ask AI asks about the page, translates it or explains a word. It needs a key from Claude, Gemini, ChatGPT or a similar service, pasted on a web page from a QR code."
 STR_WELCOME_ASSISTANT_NOTE: "The AI key opens the voice assistant from any screen; Xiaozhi works without a key."
 STR_WELCOME_STATS_NOTE: "Reading stats: Today shows your minutes and streak; open it for the week, the month and every book."
+STR_WELCOME_MORE_TOUCH: "Swipe up for more"
+STR_WELCOME_MORE_KEYS: "Down for more"

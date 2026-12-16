@@ -573,8 +573,9 @@ void WelcomeActivity::render(RenderLock&&) {
     const Item& item = items[i];
     Block& b = blocks[i];
     if (item.kind == Kind::Note) {
-      b.lines = renderer.wrappedText(t.body.id, I18N.get(item.label), w - t.pad, 6, t.body.style);
-      b.h = static_cast<int>(b.lines.size()) * bodyH + t.gap;
+      // Notes in the secondary face: the longer steps (Pokémon, Vạn Quyển, sound) fit more on a screen.
+      b.lines = renderer.wrappedText(t.secondary.id, I18N.get(item.label), w - t.pad, 8, t.secondary.style);
+      b.h = static_cast<int>(b.lines.size()) * secondaryH + t.gap;
     } else {
       const int textW = w - 2 * t.pad - controlW;
       if (item.detail != StrId::_COUNT) {
@@ -585,7 +586,13 @@ void WelcomeActivity::render(RenderLock&&) {
     }
     contentH += b.h;
   }
+  // A step taller than the screen keeps a line at the bottom that says there is more (see below).
+  const int moreH = renderer.getLineHeight(t.caption.id) + t.gap / 2;
   viewH = std::max(1, bottom - top);
+  if (contentH > viewH) {
+    bottom -= moreH;
+    viewH = std::max(1, bottom - top);
+  }
   // Where each item starts, relative to the content's top.
   std::vector<int> starts(items.size());
   {
@@ -624,10 +631,10 @@ void WelcomeActivity::render(RenderLock&&) {
     if (item.kind == Kind::Note) {
       // A short dash, then the text, indented.
       int ly = iy;
-      renderer.fillRect(x, iy + bodyH / 2, t.pad / 2, 2, true);
+      renderer.fillRect(x, iy + secondaryH / 2, t.pad / 2, 2, true);
       for (const auto& line : b.lines) {
-        ink::text(renderer, t.body, x + t.pad, ly, line.c_str());
-        ly += bodyH;
+        ink::text(renderer, t.secondary, x + t.pad, ly, line.c_str());
+        ly += secondaryH;
       }
       continue;
     }
@@ -665,6 +672,12 @@ void WelcomeActivity::render(RenderLock&&) {
       }
     }
     if (hasTouch) touch.add(r, static_cast<int>(i), TouchRegistry::Item);
+  }
+
+  if (scrollY + viewH < contentH) {
+    // More below: the way to see it.
+    ink::textCentred(renderer, t.caption, 0, renderer.getScreenWidth(), bottom + moreH / 2,
+                     hasTouch ? tr(STR_WELCOME_MORE_TOUCH) : tr(STR_WELCOME_MORE_KEYS));
   }
 
   if (hasTouch) {

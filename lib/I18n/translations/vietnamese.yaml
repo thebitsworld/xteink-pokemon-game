@@ -2922,3 +2922,5 @@ STR_WELCOME_SOUND_OUTPUT: "Âm thanh ra tai nghe USB-C khi cắm, không thì ra
 STR_WELCOME_AI_KEY: "Trong sách, mục Hỏi AI của menu hỏi về trang đang đọc, dịch hoặc giải nghĩa từ. Cần khoá của Claude, Gemini, ChatGPT hoặc dịch vụ tương tự, dán trên trang web mở từ mã QR."
 STR_WELCOME_ASSISTANT_NOTE: "Phím AI mở trợ lý giọng nói ở mọi màn hình; Xiaozhi dùng được không cần khoá."
 STR_WELCOME_STATS_NOTE: "Thống kê đọc: Hôm nay hiện số phút và chuỗi ngày đọc; mở nó để xem theo tuần, tháng và từng cuốn."
+STR_WELCOME_MORE_TOUCH: "Vuốt lên để xem thêm"
+STR_WELCOME_MORE_KEYS: "Bấm Xuống để xem thêm"
