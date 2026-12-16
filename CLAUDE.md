@@ -60,6 +60,12 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   - Button readers (X3/X4): the icon strip moves to the **bottom**, above a **light key-hint line** (small text, no
     frame or cells, like CrossInk's; the main key bold) - `ink::keyHints` today draws a framed 4-cell bar.
   - Check every screen that draws the tab bar or key hints on all five readers (sim_ui_shots.sh), X3 above all.
+  - Same batch, PLAN 183 (approved): Carousel's line under the covers - the user's short note, else a quote of the
+    day; Settings > Display > Carousel style: the switch, the note (~120 chars, on-device keyboard or the File Transfer
+    page), "when there is no note" (quote / empty), "change quote" Every day / Never + "another quote now", quote set
+    (order: /quotes.txt at the card root, one "quote — author" per line -> a set downloaded over Wi-Fi in one file
+    into /.crosspoint/quotes/ -> ~30 built-in public-domain quotes), "download quotes (Wi-Fi)". Boards CarouselNote,
+    CarouselQuote, X3CarouselQuote, SettingsCarousel.
 - Other open items, from PLAN: 180 TTF / OTF fonts on X4 Pro and Plus (proposal, waiting for the owner), 179 smoke routes
   release-notes / lua-apps broken since v2.11.1, 158 (a stopped cover finished on a later try, X3), 156 (Plus USB Drive
   leaves at once), 159 (CBZ leftovers), 161 (scan reopens folders by path), 177 Large size if wanted.

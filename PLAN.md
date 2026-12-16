@@ -39,12 +39,16 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      nhật); thông báo game chỉ còn là chấm trên icon game. Bảng đã chọn: X3H2, X3CarouselH2, Main, Carousel.
      Cùng ngày: kiểu thẻ lấp màn hình (bìa, biểu đồ tuần to hơn, các khối căn giữa theo chiều dọc); không có dữ liệu thời
      tiết thì ẩn thanh thời tiết, bìa và biểu đồ giãn ra (bảng MainNoWeather, X3H2NoWeather).
-183. [vừa] **Carousel: dòng chữ dưới bìa (ghi chú / câu nói hay)** (chủ đề nghị 2026-12-16, thiết kế trên canvas 182:
-     bảng CarouselNote, CarouselQuote, X3CarouselQuote, SettingsCarousel; chờ chủ duyệt). Bật/tắt ở Cài đặt > Hiển thị >
+183. [vừa] **Carousel: dòng chữ dưới bìa (ghi chú / câu nói hay)** (chủ đề nghị và duyệt 2026-12-16, thiết kế trên canvas
+     182: bảng CarouselNote, CarouselQuote, X3CarouselQuote, SettingsCarousel). Bật/tắt ở Cài đặt > Hiển thị >
      Kiểu Carousel; ghi chú ~120 ký tự (bàn phím trên máy hoặc web Chuyển tệp), tối đa 2 dòng X3 / 3 dòng Plus; chưa có
      ghi chú thì câu nói hay đổi mỗi ngày (hoặc Để trống). Câu nói từ tệp trên thẻ (bộ tải một lần qua Wi-Fi theo ngôn
      ngữ, hoặc /quotes.txt tự soạn, "câu — tác giả"), không có thì ~30 câu có sẵn; chỉ câu phạm vi công cộng; Hôm nay
      không bật Wi-Fi. X3: bìa 280×420 -> 260×390 khi có dòng chữ.
+     **Chủ chọn (2026-12-16):** có tải bộ câu nói qua Wi-Fi (một tệp nhiều câu một lúc, theo ngôn ngữ máy, lưu
+     /.crosspoint/quotes/); người dùng chép tệp **/quotes.txt ở gốc thẻ** để tự nhập (mỗi dòng "câu — tác giả", dùng
+     trước bộ tải và trước ~30 câu có sẵn); **Đổi câu: Mỗi ngày / Không đổi** (giữ câu đang hiện) + nút Đổi sang câu khác.
+     Bảng SettingsCarousel đã sửa theo đó. Làm cùng đợt 182.
 149. [nhỏ] **X3 tiếng Việt: chip "Đã xong" bị ẩn vì thiếu chỗ nhưng phím Lên/Xuống vẫn dừng ở nó** (con trỏ biến mất,
      Xác nhận chọn bộ lọc Đã xong). Có từ trước, thấy 2026-12-13.
 156. [nhỏ] **Plus: USB Drive tự thoát ngay khi vừa vào** (2026-12-15, chủ báo khi dọn thẻ để thử lại quét sách;
