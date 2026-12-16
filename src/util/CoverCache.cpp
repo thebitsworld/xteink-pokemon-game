@@ -411,6 +411,7 @@ Result make(const std::string& bookPath, const std::string& coverTemplate, GfxRe
   // A background make leaves the screen's font caches alone (they belong to the main loop).
   const GfxRenderer* fontOwner = background ? nullptr : &renderer;
   Epub::lastThumbCancelled = false;
+  Epub::lastThumbNoCover = false;
   if (FsHelpers::hasEpubExtension(bookPath)) {
     if (loaded) {
       made = loaded->generateThumbBmp(s.w, s.h, fontOwner, SETTINGS.getReaderFontId());
@@ -429,7 +430,11 @@ Result make(const std::string& bookPath, const std::string& coverTemplate, GfxRe
   Epub::setThumbCancelCheck(nullptr, nullptr);
   Result result = made ? Result::Made : Result::Failed;
   if (!made && cancelled) result = Result::Cancelled;
-  if (result == Result::Failed && blockBefore >= MIN_BLOCK_FOR_DECODE + 16u * 1024u) {
+  if (result == Result::Failed && FsHelpers::hasEpubExtension(bookPath) && Epub::lastThumbNoCover) {
+    // The book names no cover picture: trying again cannot help (a big package took ~3 s a try on the X3).
+    FsFile marker;
+    if (Storage.openFileForWrite("CVR", path + ".nocover", marker)) marker.close();
+  } else if (result == Result::Failed && blockBefore >= MIN_BLOCK_FOR_DECODE + 16u * 1024u) {
     // Room to spare for the decode, so the file is likely at fault. The second such failure marks the book for good
     // (a single one may still be memory taken during the decode); until then each visit retries once.
     const std::string first = path + ".failed1";

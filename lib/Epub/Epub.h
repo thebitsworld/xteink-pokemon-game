@@ -206,6 +206,8 @@ class Epub {
   // it, and lastThumbCancelled reports it. nullptr clears.
   static void setThumbCancelCheck(bool (*check)(void*), void* context);
   static bool lastThumbCancelled;
+  // xteink-pokemon: the last thumbnail failed because the book names no cover picture (its package read fine).
+  static bool lastThumbNoCover;
   bool generateThumbBmpFromSource(int height, const GfxRenderer* renderer = nullptr, int readerFontId = 0);
   bool generateThumbBmpFromSource(int width, int height, const GfxRenderer* renderer = nullptr, int readerFontId = 0);
   // Writes a thumbnail that can either crop-to-fill or contain unusual cover

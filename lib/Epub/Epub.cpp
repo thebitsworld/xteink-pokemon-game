@@ -1481,6 +1481,7 @@ bool Epub::generateThumbBmpFromSource(int height, const GfxRenderer* renderer, c
 
 Epub::ThumbTimings Epub::lastThumbTimings;
 bool Epub::lastThumbCancelled = false;
+bool Epub::lastThumbNoCover = false;
 void Epub::setThumbCancelCheck(bool (*check)(void*), void* context) {
   thumbCancelCheck = check;
   thumbCancelContext = context;
@@ -1489,6 +1490,7 @@ void Epub::setThumbCancelCheck(bool (*check)(void*), void* context) {
 bool Epub::generateThumbBmpFromSource(int width, int height, const GfxRenderer* renderer, const int readerFontId) {
   lastThumbTimings = ThumbTimings{};
   lastThumbCancelled = false;
+  lastThumbNoCover = false;
   normalizeThumbDimensions(width, height);
   const std::string thumbPath = getThumbBmpPathForDimensions(cachePath, width, height);
   if (cachedBmpMatchesDimensions(thumbPath, width, height)) return true;
@@ -1810,6 +1812,7 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
   } decodeClock;
   if (coverImageHref.empty()) {
     LOG_DBG("EBP", "No known cover image for thumbnail");
+    lastThumbNoCover = true;
   } else if (format == CoverFormat::Jpeg) {
     FsFile coverJpg;
     if (!openCoverSource(coverJpg)) {
