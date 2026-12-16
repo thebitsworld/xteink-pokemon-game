@@ -90,7 +90,10 @@ constexpr BuiltIn BUILT_IN_EN[] = {
     {"Where there is love there is life.", "Leo Tolstoy"},
 };
 
-bool vietnamese() { return std::strcmp(I18N.getCode(), "vi") == 0; }
+bool vietnamese() {
+  const char* code = I18N.getCode();  // "VI"
+  return code && (code[0] == 'v' || code[0] == 'V') && (code[1] == 'i' || code[1] == 'I') && code[2] == '\0';
+}
 
 const BuiltIn* builtIn(size_t& count) {
   if (vietnamese()) {
