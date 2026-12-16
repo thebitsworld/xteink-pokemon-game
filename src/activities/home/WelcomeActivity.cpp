@@ -194,6 +194,7 @@ void WelcomeActivity::buildItems() {
       action(Act::DownloadFonts, StrId::STR_DOWNLOAD_FONTS, StrId::STR_WELCOME_FONTS_RESTART);
       note(StrId::STR_WELCOME_FONTS_SITE);
       note(StrId::STR_WELCOME_FONTS_WEB);
+      note(StrId::STR_WELCOME_FONTS_TTF);
       note(StrId::STR_WELCOME_FONTS_PICK);
       note(StrId::STR_WELCOME_DICTIONARY_NOTE);
       break;

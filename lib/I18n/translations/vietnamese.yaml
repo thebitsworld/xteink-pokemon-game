@@ -2924,3 +2924,4 @@ STR_WELCOME_ASSISTANT_NOTE: "Phím AI mở trợ lý giọng nói ở mọi màn
 STR_WELCOME_STATS_NOTE: "Thống kê đọc: Hôm nay hiện số phút và chuỗi ngày đọc; mở nó để xem theo tuần, tháng và từng cuốn."
 STR_WELCOME_MORE_TOUCH: "Vuốt lên để xem thêm"
 STR_WELCOME_MORE_KEYS: "Bấm Xuống để xem thêm"
+STR_WELCOME_FONTS_TTF: "Phông .ttf hoặc .otf không dùng trực tiếp được: chuyển sang .cpfont trước (cách làm ở trang Phông chữ của site)."

@@ -2885,3 +2885,4 @@ STR_WELCOME_ASSISTANT_NOTE: "The AI key opens the voice assistant from any scree
 STR_WELCOME_STATS_NOTE: "Reading stats: Today shows your minutes and streak; open it for the week, the month and every book."
 STR_WELCOME_MORE_TOUCH: "Swipe up for more"
 STR_WELCOME_MORE_KEYS: "Down for more"
+STR_WELCOME_FONTS_TTF: "A .ttf or .otf font cannot be used as it is: convert it to .cpfont first (how: the Fonts page of the site)."
