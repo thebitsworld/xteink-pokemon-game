@@ -6,7 +6,8 @@
 #   env:       pokemon-simulator-X3 (buttons) | pokemon-x4-pro-simulator | pokemon-metalio-plus-simulator (touch)
 #   font step: every UI text that many sizes up (+1) or down (-1) (CROSSINK_UI_FONT_STEP, simulator only); default 0
 # Options by environment: BOOKS=<dir> of books for the card's /books (default the Windows copy's books/),
-# PY=<python with Pillow> to turn the BMPs into PNGs (default ~/.venv-tests/bin/python).
+# PY=<python with Pillow> to turn the BMPs into PNGs (default ~/.venv-tests/bin/python), SETTINGS_JSON=<the card's
+# crossink-settings.json> (default Vietnamese, UTC+7).
 # Build the simulator first (pio run -e <env> in $XPG_MAIN); a firmware pio run may delete simulator builds.
 set -u
 MAIN=${XPG_MAIN:-$HOME/xpg-main}
@@ -18,7 +19,8 @@ PY=${PY:-$HOME/.venv-tests/bin/python}
 rm -rf "$OUT"; mkdir -p "$OUT"
 CARD=$(mktemp -d); mkdir -p "$CARD/fs_/.crosspoint" "$CARD/fs_/books" "$CARD/shots"
 cp "$BOOKS"/*.epub "$CARD/fs_/books/" 2>/dev/null
-echo '{"language":"VI","clockUtcOffsetQ":76}' > "$CARD/fs_/.crosspoint/crossink-settings.json"
+DEFAULT_SETTINGS='{"language":"VI","clockUtcOffsetQ":76}'
+echo "${SETTINGS_JSON:-$DEFAULT_SETTINGS}" > "$CARD/fs_/.crosspoint/crossink-settings.json"
 echo '{"releaseNotesSeen":3}' > "$CARD/fs_/.crosspoint/state.json"
 
 if [ "$ENV" = pokemon-simulator-X3 ]; then

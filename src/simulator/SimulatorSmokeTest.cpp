@@ -3352,9 +3352,9 @@ class SimulatorSmokeTest {
     if (std::any_of(display.begin(), display.end(),
                     [](const auto& item) { return item.action == SettingAction::DisplayStatusBar; }))
       fail("Display status bar setting still listed");
-    for (const StrId wanted : {StrId::STR_HOME_STYLE, StrId::STR_LIBRARY_VIEW}) {
+    for (const StrId wanted : {StrId::STR_HOME_STYLE, StrId::STR_LIBRARY_VIEW, StrId::STR_UI_TEXT_SIZE}) {
       if (std::none_of(display.begin(), display.end(), [wanted](const auto& item) { return item.nameId == wanted; }))
-        fail("Home style / Library view missing from Display");
+        fail("Home style / Library view / UI text size missing from Display");
     }
     SETTINGS.fromJson(original.as<JsonVariantConst>());
     LOG_INF("SMOKE", "Display status bar migration and persistence passed");
