@@ -55,6 +55,7 @@
 #include "QuickActionsActivity.h"
 #include "QuickPanelTilesActivity.h"
 #include "ReleaseNotesActivity.h"
+#include "activities/home/WelcomeActivity.h"
 #include "ScreenCalibrationActivity.h"
 #include "SdCardFontSystem.h"
 #include "SdFirmwareUpdateActivity.h"
@@ -1149,6 +1150,13 @@ void SettingsActivity::onEnter() {
     openSubmenu(SettingAction::SystemDevice);
     pendingLanguageDownloads = true;
   }
+  if (openLanguagePickerPending && !isFileBrowserView()) {
+    // The getting-started guide: System > Device with the language picker open (from loop()).
+    openLanguagePickerPending = false;
+    enterCategory(CATEGORY_SYSTEM);
+    openSubmenu(SettingAction::SystemDevice);
+    pendingLanguagePicker = true;
+  }
 
   // Trigger first update
   requestUpdate();
@@ -1208,6 +1216,12 @@ void SettingsActivity::loop() {
     return;
   }
 #endif
+  if (pendingLanguagePicker) {
+    pendingLanguagePicker = false;
+    openLanguagePicker();
+    requestUpdate();
+    return;
+  }
   if (pendingLanguageDownloads) {
     pendingLanguageDownloads = false;
     openLanguageDownloads();
@@ -1550,6 +1564,9 @@ void SettingsActivity::toggleCurrentSetting() {
         startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });
         break;
       }
+      case SettingAction::WelcomeGuide:
+        startActivityForResult(std::make_unique<WelcomeActivity>(renderer, mappedInput, true), resultHandler);
+        break;
       case SettingAction::ReleaseNotes: {
         auto notes =
             makeUniqueNoThrow<ReleaseNotesActivity>(renderer, mappedInput, ReleaseNotesActivity::Mode::FromSettings);

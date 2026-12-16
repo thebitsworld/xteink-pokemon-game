@@ -1335,13 +1335,14 @@ inline std::vector<SettingInfo> buildSystemPowerSettingsList(const std::vector<S
 inline std::vector<SettingInfo> buildSystemUpdatesSettingsList(const std::vector<SettingInfo>& allSettings) {
   (void)allSettings;
   std::vector<SettingInfo> settings;
-  settings.reserve(3);
+  settings.reserve(4);
 #if !FREEINK_DEVICE_PICCO
   // Picco retains the vendor recovery slot and has no spare application slot.
   settings.push_back(SettingInfo::Action(StrId::STR_CHECK_UPDATES, SettingAction::CheckForUpdates));
   settings.push_back(SettingInfo::Action(StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate));
 #endif
   settings.push_back(SettingInfo::Action(StrId::STR_RELEASE_NOTES, SettingAction::ReleaseNotes));
+  settings.push_back(SettingInfo::Action(StrId::STR_WELCOME_GUIDE, SettingAction::WelcomeGuide));
   return settings;
 }
 

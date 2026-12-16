@@ -144,6 +144,7 @@ void CrossPointState::toJson(JsonDocument& doc) const {
   doc["quickLockRestoreFrontlight"] = quickLockRestoreFrontlight;
   doc["releaseNotesSeen"] = releaseNotesSeen;
   doc["releaseNotesUpdateTried"] = releaseNotesUpdateTried;
+  doc["welcomeStep"] = welcomeStep;
   doc["pendingOverlayOrigin"] = static_cast<uint8_t>(pendingOverlayResume.origin);
   doc["pendingOverlayType"] = static_cast<uint8_t>(pendingOverlayResume.overlay);
   doc["pendingOverlayTab"] = pendingOverlayResume.tab;
@@ -204,6 +205,7 @@ bool CrossPointState::fromJson(JsonVariantConst doc) {
   quickLockRestoreFrontlight = doc["quickLockRestoreFrontlight"] | false;
   releaseNotesSeen = doc["releaseNotesSeen"] | static_cast<uint16_t>(0);
   releaseNotesUpdateTried = doc["releaseNotesUpdateTried"] | static_cast<uint16_t>(0);
+  welcomeStep = doc["welcomeStep"] | static_cast<uint8_t>(255);
   pendingOverlayResume.origin =
       static_cast<PendingOverlayOrigin>(doc["pendingOverlayOrigin"] | static_cast<uint8_t>(0));
   pendingOverlayResume.overlay = static_cast<PendingOverlayType>(doc["pendingOverlayType"] | static_cast<uint8_t>(0));

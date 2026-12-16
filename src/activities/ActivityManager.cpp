@@ -69,6 +69,7 @@
 #include "reader/ReaderActivity.h"
 #include "settings/OpdsServerListActivity.h"
 #include "settings/ReleaseNotesActivity.h"
+#include "home/WelcomeActivity.h"
 #include "settings/SettingsActivity.h"
 #include "util/FrontlightPanelActivity.h"
 #include "util/FullScreenMessageActivity.h"
@@ -830,10 +831,22 @@ void ActivityManager::processPendingActivities() {
     pushActivity(std::make_unique<AlertActivity>(renderer, mappedInput));
   }
 
+  // The getting-started guide on a new install (PLAN 178), over Home only, before What's New.
+  if (!welcomeShown && APP_STATE.welcomeStep != WelcomeActivity::WELCOME_DONE &&
+      pendingAction == PendingAction::None && currentActivity && currentActivity->isHomeActivity()) {
+    if (auto guide = makeUniqueNoThrow<WelcomeActivity>(renderer, mappedInput, false)) {
+      pushActivity(std::move(guide));
+    } else {
+      welcomeShown = true;
+      LOG_ERR("ACT", "OOM: getting-started guide; showing it next boot");
+    }
+  }
+
   // One-time What's New, only over Home so a wake into a book or a silent reboot into a network screen
   // never shows it. The flag is set when the screen actually enters, so a push that Home's own navigation
   // replaces before it applies is retried on the next visit to Home.
   if (!releaseNotesShown && APP_STATE.releaseNotesSeen < RELEASE_NOTES_REVISION &&
+      APP_STATE.welcomeStep == WelcomeActivity::WELCOME_DONE &&
       pendingAction == PendingAction::None && currentActivity && currentActivity->isHomeActivity()) {
     if (auto notes =
             makeUniqueNoThrow<ReleaseNotesActivity>(renderer, mappedInput, ReleaseNotesActivity::Mode::FirstRun)) {
@@ -1139,6 +1152,14 @@ void ActivityManager::goToSettings(const bool dismissOnUpSwipe, const bool openL
   auto settings = std::make_unique<SettingsActivity>(renderer, mappedInput, dismissOnUpSwipe);
   if (openLanguageDownloads) settings->openLanguageDownloadsOnEnter();
   if (touchscreenRecovery) settings->enableTouchscreenRecovery();
+  replaceActivity(std::move(settings));
+}
+
+void ActivityManager::goToSettingsLanguagePicker() {
+  preferredHomeBookPath.clear();
+  returningHomeThroughSettings = false;
+  auto settings = std::make_unique<SettingsActivity>(renderer, mappedInput, false);
+  settings->openLanguagePickerOnEnter();
   replaceActivity(std::move(settings));
 }
 

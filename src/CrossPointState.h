@@ -49,6 +49,9 @@ class CrossPointState : public PersistableStore<CrossPointState> {
   // Release notes revision the user has dismissed / last auto-tried a language pack update for (0 = never).
   uint16_t releaseNotesSeen = 0;
   uint16_t releaseNotesUpdateTried = 0;
+  // xteink-pokemon (PLAN 178): the getting-started guide's step to show over Home (1-7), 255 = done. A new install
+  // (no state file) starts at 1; a state file without the key is an existing reader and counts as done.
+  uint8_t welcomeStep = 1;
   PendingOverlayResume pendingOverlayResume{};
 
   void setPendingOverlayResume(PendingOverlayResume value);

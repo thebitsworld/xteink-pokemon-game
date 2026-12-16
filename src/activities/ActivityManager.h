@@ -92,6 +92,7 @@ class ActivityManager {
   PendingAction pendingAction = PendingAction::None;
   // Set once What's New has entered this boot, so a dismissal whose save failed doesn't re-show it.
   bool releaseNotesShown = false;
+  bool welcomeShown = false;  // the getting-started guide was pushed this time Home showed (PLAN 178)
   // Set when an overlay is closed specifically to hand control back to the
   // reader's menu. It must wait until the reader is current again.
   int16_t pendingReaderMenuAction = -1;
@@ -186,6 +187,11 @@ class ActivityManager {
   void goToSettings(bool dismissOnUpSwipe = false, bool openLanguageDownloads = false,
                     bool touchscreenRecovery = false);
   void markReleaseNotesShown() { releaseNotesShown = true; }
+  void markWelcomeShown() { welcomeShown = true; }
+  // The guide left for Settings: show it again the next time Home is on the screen.
+  void resumeWelcomeOnHome() { welcomeShown = false; }
+  // Settings, landing on System > Device with the language picker open (the guide's language step).
+  void goToSettingsLanguagePicker();
   void goToFileBrowser(std::string path = {});
   void goToSlideshow();
   void goToLibrary();

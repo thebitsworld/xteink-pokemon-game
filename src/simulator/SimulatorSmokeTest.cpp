@@ -12760,6 +12760,8 @@ void prepareSimulatorSmokeState() {
   const bool harness = std::getenv("CROSSINK_SIMULATOR_SMOKE_TEST") || std::getenv("CROSSPOINT_SIM_INPUT_SCRIPT");
   if (harness && !std::getenv("CROSSINK_SIMULATOR_SMOKE_RELEASE_NOTES"))
     APP_STATE.releaseNotesSeen = RELEASE_NOTES_REVISION;
+  // The getting-started guide (PLAN 178) only where a run asks for it (scripts/dev/sim_ui_shots.sh WELCOME=1).
+  if (harness && !std::getenv("CROSSINK_SIMULATOR_WELCOME")) APP_STATE.welcomeStep = 255;
 }
 
 #endif
