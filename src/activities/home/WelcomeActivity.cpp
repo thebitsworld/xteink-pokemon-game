@@ -26,7 +26,7 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #if CROSSINK_AI
-#include "activities/settings/AiSettingsActivity.h"
+#include "activities/ai/AiSettingsActivity.h"
 #endif
 
 namespace {
