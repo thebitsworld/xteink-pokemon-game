@@ -800,6 +800,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t libraryView = 0;
   // xteink-pokemon: Today tab layout. 0 = the cards, 1 = Carousel (recent books' covers, PLAN 53).
   uint8_t homeStyle = 0;
+  // xteink-pokemon: Settings > Display > UI text size. 0 = default, 1 = small (every UI text a size down, PLAN 177;
+  // the reader, Lua apps and screens still on UI_10 / UI_12 keep theirs).
+  uint8_t uiTextSize = 0;
   uint8_t librarySortMethod = 4;
   uint8_t librarySortDescending = 1;
   uint8_t libraryListExpanded = 1;

@@ -29,13 +29,30 @@
 namespace {
 ink::Theme theme;
 bool built = false;
+int builtStep = 0;  // the font step the theme was built with
+
+// Settings > Display > UI text size (PLAN 177): Small = every UI text a size down.
+int wantedFontStep() {
+  int step = SETTINGS.uiTextSize == 1 ? -1 : 0;
+#ifdef CROSSINK_UI_FONT_STEP
+  step = CROSSINK_UI_FONT_STEP;  // trial builds: every UI text a size up or down
+#endif
+#ifdef SIMULATOR
+  // Simulator trials (scripts/dev/sim_ui_shots.sh): the same from the environment.
+  if (const char* env = std::getenv("CROSSINK_UI_FONT_STEP")) step = std::atoi(env);
+#endif
+  return step;
+}
 }  // namespace
 
 const ink::Theme& inkUiTheme() { return theme; }
 
 const ink::Theme& inkTheme(const GfxRenderer& renderer) {
-  if (built) return theme;
+  // Built once, and again when the UI text size changes (the next screen drawn takes the new sizes).
+  const int step = wantedFontStep();
+  if (built && step == builtStep) return theme;
   ink::FontIds fonts;
+  fonts.step = step;
   fonts.size10 = NOTOSANS_10_FONT_ID;
   fonts.size12 = NOTOSANS_12_FONT_ID;
   fonts.size14 = NOTOSANS_14_FONT_ID;
@@ -56,15 +73,9 @@ const ink::Theme& inkTheme(const GfxRenderer& renderer) {
   } else if (gpio.deviceIsX3()) {
     device = ink::Device::X3;
   }
-#ifdef CROSSINK_UI_FONT_STEP
-  fonts.step = CROSSINK_UI_FONT_STEP;  // trial builds: every UI text a size up or down
-#endif
-#ifdef SIMULATOR
-  // Simulator trials (scripts/dev/sim_ui_shots.sh): the same from the environment.
-  if (const char* step = std::getenv("CROSSINK_UI_FONT_STEP")) fonts.step = std::atoi(step);
-#endif
   theme = ink::themeFor(device, CROSSINK_APP_CAP_TOUCH != 0, fonts);
   built = true;
+  builtStep = step;
   // Screens drawn through the theme layer (GUI.*) take the same sizes.
   UITheme::getInstance().useInkMetrics(InkdexTheme::metricsFor(theme, renderer));
   return theme;
