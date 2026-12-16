@@ -268,22 +268,28 @@ class Epub {
   // What the cover really is: books name PNG covers "cover.jpg" (and the other way round), so the extension only
   // picks the cache name and the first bytes pick the decoder.
   enum class CoverFormat : uint8_t { None, Jpeg, Png, Gif };
-  CoverFormat coverFormatOf(const std::string& coverImageHref) const;
+  // xteink-pokemon: where the cover lies in the book, kept in the book's cache (cover_at.bin) once found, so a cover
+  // whose making was stopped goes on without reading the package and the ZIP directory again (PLAN 158: up to
+  // 3.7 s per try on the X3). A stored cover keeps its data range (decoded in place); a compressed one its ZIP entry
+  // (copied out to cover_src from there). Dropped once the cover is made; the book's size tells a replaced book.
+  struct StoredCover {
+    uint32_t bookSize = 0;
+    bool inPlace = true;
+    uint32_t offset = 0;  // stored: the picture's bytes in the book
+    uint32_t length = 0;
+    CoverFormat format = CoverFormat::None;  // None: not sniffed yet (compressed)
+    uint16_t method = 0;                     // compressed: the ZIP entry
+    uint32_t compressedSize = 0;
+    uint32_t uncompressedSize = 0;
+    uint32_t localHeaderOffset = 0;
+  };
+  CoverFormat coverFormatOf(const std::string& coverImageHref, const StoredCover* known = nullptr) const;
   std::string getCachedCoverImagePath(const std::string& coverImageHref) const;
-  bool ensureCachedCoverImage(const std::string& coverImageHref, std::string& outPath) const;
+  bool ensureCachedCoverImage(const std::string& coverImageHref, std::string& outPath,
+                              const StoredCover* known = nullptr) const;
   // xteink-pokemon: an item stored uncompressed (and not encrypted): its data offset and length in the book file.
   bool storedItemRange(const std::string& itemHref, uint32_t& offset, uint32_t& length) const;
   CoverFormat storedCoverFormat(uint32_t offset) const;
-  // xteink-pokemon: where a cover stored uncompressed lies in the book, kept in the book's cache (cover_at.bin) once
-  // found, so a cover whose decode was stopped starts at the decode next time instead of reading the package and the
-  // ZIP directory again (PLAN 158: up to 3.7 s per try on the X3 in a 10,000-book folder). Dropped once the cover is
-  // made; the book's size tells a replaced book.
-  struct StoredCover {
-    uint32_t bookSize = 0;
-    uint32_t offset = 0;
-    uint32_t length = 0;
-    CoverFormat format = CoverFormat::None;
-  };
   std::string storedCoverPlacePath() const { return cachePath + "/cover_at.bin"; }
   uint32_t bookFileSize() const;
   bool loadStoredCover(StoredCover& place, std::string& href) const;

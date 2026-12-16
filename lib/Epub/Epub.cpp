@@ -1527,23 +1527,40 @@ uint32_t Epub::bookFileSize() const {
   return size;
 }
 
-// cover_at.bin: "CVA1", book size, offset, length, format (1 byte), href length (2 bytes), href.
+// cover_at.bin: "CVA2", book size, offset, length, format, in place, method, compressed / uncompressed size, local
+// header offset, href length (2 bytes), href. Little-endian, 36 bytes before the href.
+namespace {
+constexpr size_t COVER_PLACE_HEAD = 36;
+void putU32(uint8_t* b, const uint32_t v) { memcpy(b, &v, 4); }
+uint32_t getU32(const uint8_t* b) {
+  uint32_t v;
+  memcpy(&v, b, 4);
+  return v;
+}
+}  // namespace
+
 bool Epub::loadStoredCover(StoredCover& place, std::string& href) const {
   const std::string path = storedCoverPlacePath();
   if (!Storage.exists(path.c_str())) return false;
   FsFile file;
   if (!Storage.openFileForRead("EBP", path, file)) return false;
-  uint8_t head[19] = {};
-  bool ok = file.read(head, sizeof(head)) == static_cast<int>(sizeof(head)) && memcmp(head, "CVA1", 4) == 0;
+  uint8_t head[COVER_PLACE_HEAD] = {};
+  bool ok = file.read(head, sizeof(head)) == static_cast<int>(sizeof(head)) && memcmp(head, "CVA2", 4) == 0;
   uint16_t hrefLen = 0;
   if (ok) {
-    memcpy(&place.bookSize, head + 4, 4);
-    memcpy(&place.offset, head + 8, 4);
-    memcpy(&place.length, head + 12, 4);
+    place.bookSize = getU32(head + 4);
+    place.offset = getU32(head + 8);
+    place.length = getU32(head + 12);
     place.format = static_cast<CoverFormat>(head[16]);
-    memcpy(&hrefLen, head + 17, 2);
-    ok = hrefLen > 0 && hrefLen < 512 && place.length > 0 &&
-         (place.format == CoverFormat::Jpeg || place.format == CoverFormat::Png);
+    place.inPlace = head[17] != 0;
+    memcpy(&place.method, head + 18, 2);
+    place.compressedSize = getU32(head + 20);
+    place.uncompressedSize = getU32(head + 24);
+    place.localHeaderOffset = getU32(head + 28);
+    memcpy(&hrefLen, head + 32, 2);
+    const bool known = place.format == CoverFormat::Jpeg || place.format == CoverFormat::Png;
+    ok = hrefLen > 0 && hrefLen < 512 &&
+         (place.inPlace ? (known && place.length > 0) : (place.format == CoverFormat::None || known));
   }
   if (ok) {
     href.resize(hrefLen);
@@ -1560,30 +1577,31 @@ void Epub::saveStoredCover(const StoredCover& place, const std::string& href) co
   if (href.empty() || href.size() >= 512 || place.bookSize == 0) return;
   FsFile file;
   if (!Storage.openFileForWrite("EBP", storedCoverPlacePath(), file)) return;
-  uint8_t head[19] = {'C', 'V', 'A', '1'};
-  memcpy(head + 4, &place.bookSize, 4);
-  memcpy(head + 8, &place.offset, 4);
-  memcpy(head + 12, &place.length, 4);
+  uint8_t head[COVER_PLACE_HEAD] = {'C', 'V', 'A', '2'};
+  putU32(head + 4, place.bookSize);
+  putU32(head + 8, place.offset);
+  putU32(head + 12, place.length);
   head[16] = static_cast<uint8_t>(place.format);
+  head[17] = place.inPlace ? 1 : 0;
+  memcpy(head + 18, &place.method, 2);
+  putU32(head + 20, place.compressedSize);
+  putU32(head + 24, place.uncompressedSize);
+  putU32(head + 28, place.localHeaderOffset);
   const uint16_t hrefLen = static_cast<uint16_t>(href.size());
-  memcpy(head + 17, &hrefLen, 2);
+  memcpy(head + 32, &hrefLen, 2);
   file.write(head, sizeof(head));
   file.write(reinterpret_cast<const uint8_t*>(href.data()), href.size());
   file.close();
 }
 
-bool Epub::generateAdaptiveThumbBmp(int width, int height, const GfxRenderer* renderer, const int readerFontId) const {
-  return generateThumbBmpInternal(width, height, true, renderer, readerFontId);
-}
-
-Epub::CoverFormat Epub::coverFormatOf(const std::string& coverImageHref) const {
+Epub::CoverFormat Epub::coverFormatOf(const std::string& coverImageHref, const StoredCover* known) const {
   CoverFormat byName = CoverFormat::None;
   if (FsHelpers::hasJpgExtension(coverImageHref)) byName = CoverFormat::Jpeg;
   if (FsHelpers::hasPngExtension(coverImageHref)) byName = CoverFormat::Png;
   if (FsHelpers::hasGifExtension(coverImageHref)) return CoverFormat::Gif;  // decoded from the book, not the cache
   if (byName == CoverFormat::None) return byName;
   std::string cached;
-  if (!ensureCachedCoverImage(coverImageHref, cached)) return byName;
+  if (!ensureCachedCoverImage(coverImageHref, cached, known)) return byName;
   FsFile file;
   if (!Storage.openFileForRead("EBP", cached, file)) return byName;
   uint8_t head[4] = {};
@@ -1628,7 +1646,8 @@ std::string Epub::getCachedCoverImagePath(const std::string& coverImageHref) con
   return {};
 }
 
-bool Epub::ensureCachedCoverImage(const std::string& coverImageHref, std::string& outPath) const {
+bool Epub::ensureCachedCoverImage(const std::string& coverImageHref, std::string& outPath,
+                                  const StoredCover* known) const {
   outPath = getCachedCoverImagePath(coverImageHref);
   if (outPath.empty()) {
     LOG_ERR("EBP", "Cover image is not a supported format, cannot cache source");
@@ -1667,7 +1686,22 @@ bool Epub::ensureCachedCoverImage(const std::string& coverImageHref, std::string
       return out.write(data, size);
     }
   } copy(coverFile);
-  if (!readItemContentsToStream(coverImageHref, copy, 1024)) {
+  // A ZIP entry kept from an earlier try is read without looking it up in the directory (PLAN 158).
+  bool copied;
+  if (known && !known->inPlace && known->compressedSize > 0) {
+    const std::string entry = FsHelpers::normalisePath(coverImageHref);
+    ZipFile zip(filepath);
+    ZipFile::EntryPlace at;
+    at.method = known->method;
+    at.compressedSize = known->compressedSize;
+    at.uncompressedSize = known->uncompressedSize;
+    at.localHeaderOffset = known->localHeaderOffset;
+    zip.useEntryPlace(entry.c_str(), at);
+    copied = zip.readFileToStream(entry.c_str(), copy, 1024);
+  } else {
+    copied = readItemContentsToStream(coverImageHref, copy, 1024);
+  }
+  if (!copied) {
     if (copy.cancelled) {
       lastThumbCancelled = true;
     } else {
@@ -1719,27 +1753,49 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
   // covers still go through the copy.
   uint32_t storedOffset = knownPlace ? knownPlace->offset : 0;
   uint32_t storedLength = knownPlace ? knownPlace->length : 0;
-  const bool inPlace =
-      knownPlace || (!coverImageHref.empty() && storedItemRange(coverImageHref, storedOffset, storedLength));
-  const CoverFormat format = knownPlace             ? knownPlace->format
-                             : coverImageHref.empty() ? CoverFormat::None
-                             : inPlace                ? storedCoverFormat(storedOffset)
-                                                      : coverFormatOf(coverImageHref);
-  // Kept for a later try if this one is stopped (only the "from source" path passes an href; PLAN 158).
-  if (!knownPlace && inPlace && coverHrefOverride && (format == CoverFormat::Jpeg || format == CoverFormat::Png)) {
-    StoredCover place;
-    place.bookSize = bookFileSize();
-    place.offset = storedOffset;
-    place.length = storedLength;
-    place.format = format;
-    saveStoredCover(place, coverImageHref);
+  const bool inPlace = knownPlace ? knownPlace->inPlace
+                                  : !coverImageHref.empty() && storedItemRange(coverImageHref, storedOffset, storedLength);
+  CoverFormat format = CoverFormat::None;
+  if (knownPlace && knownPlace->format != CoverFormat::None) {
+    format = knownPlace->format;
+  } else if (!coverImageHref.empty() && inPlace) {
+    format = storedCoverFormat(storedOffset);
   }
+  // Kept for a later try if this one is stopped (only the "from source" path passes an href; PLAN 158): before a
+  // compressed cover's copy, which a key may stop.
+  StoredCover found;
+  const StoredCover* place = knownPlace;
+  if (!knownPlace && coverHrefOverride && !coverImageHref.empty()) {
+    found.inPlace = inPlace;
+    found.format = format;
+    bool keep = false;
+    if (inPlace) {
+      found.offset = storedOffset;
+      found.length = storedLength;
+      keep = format == CoverFormat::Jpeg || format == CoverFormat::Png;
+    } else {
+      const std::string entry = FsHelpers::normalisePath(coverImageHref);
+      ZipFile::EntryPlace at;
+      keep = !(decryptor && decryptor->isEncrypted(entry)) &&
+             ZipFile(filepath, &zipDirectoryCache).entryPlace(entry.c_str(), &at) && at.compressedSize > 0;
+      found.method = at.method;
+      found.compressedSize = at.compressedSize;
+      found.uncompressedSize = at.uncompressedSize;
+      found.localHeaderOffset = at.localHeaderOffset;
+    }
+    if (keep) {
+      found.bookSize = bookFileSize();
+      saveStoredCover(found, coverImageHref);
+      place = &found;
+    }
+  }
+  if (!coverImageHref.empty() && !inPlace && format == CoverFormat::None) format = coverFormatOf(coverImageHref, place);
   lastThumbTimings.sourceMs = millis() - sourceStart;
   // Opens the cover's bytes: the book itself at the picture, or the copy in the cache.
   const auto openCoverSource = [&](FsFile& source) {
     if (inPlace) return Storage.openFileForRead("EBP", filepath, source) && source.seek(storedOffset);
     std::string copyPath;
-    return ensureCachedCoverImage(coverImageHref, copyPath) && Storage.openFileForRead("EBP", copyPath, source);
+    return ensureCachedCoverImage(coverImageHref, copyPath, place) && Storage.openFileForRead("EBP", copyPath, source);
   };
   // The decode's time, whichever branch returns.
   struct DecodeClock {

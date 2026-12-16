@@ -1230,6 +1230,20 @@ bool ZipFile::storedEntryRange(const char* filename, uint32_t* offset, uint32_t*
   return true;
 }
 
+bool ZipFile::entryPlace(const char* filename, EntryPlace* place) {
+  FileStatSlim stat = {};
+  if (!place || !loadFileStatSlim(filename, &stat)) return false;
+  place->method = stat.method;
+  place->compressedSize = stat.compressedSize;
+  place->uncompressedSize = stat.uncompressedSize;
+  place->localHeaderOffset = stat.localHeaderOffset;
+  return true;
+}
+
+void ZipFile::useEntryPlace(const char* filename, const EntryPlace& place) {
+  fileStatSlimCache[filename] = {place.method, place.compressedSize, place.uncompressedSize, place.localHeaderOffset};
+}
+
 bool ZipFile::readFileToStream(const char* filename, Print& out, const size_t chunkSize, const bool allowEarlyStop) {
   const uint32_t started = micros();
   const ScopedOpenClose zip{*this};

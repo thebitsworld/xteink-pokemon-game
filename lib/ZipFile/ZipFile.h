@@ -167,6 +167,17 @@ class ZipFile {
   // xteink-pokemon: where an entry stored without compression lies in the ZIP file (data offset and length), so a
   // decoder can read it in place. False for a compressed or missing entry.
   bool storedEntryRange(const char* filename, uint32_t* offset, uint32_t* length);
+  // xteink-pokemon: an entry's place in the ZIP (method, sizes, local header), kept by a caller so a later lookup of
+  // it skips the central directory (a book's cover found once, PLAN 158). After useEntryPlace this ZipFile answers
+  // only the entries given to it.
+  struct EntryPlace {
+    uint16_t method = 0;
+    uint32_t compressedSize = 0;
+    uint32_t uncompressedSize = 0;
+    uint32_t localHeaderOffset = 0;
+  };
+  bool entryPlace(const char* filename, EntryPlace* place);
+  void useEntryPlace(const char* filename, const EntryPlace& place);
   bool readFileToStream(const char* filename, Print& out, size_t chunkSize, bool allowEarlyStop = false);
   std::unique_ptr<ZipFileStreamReader> openFileStream(const char* filename, size_t chunkSize);
 
