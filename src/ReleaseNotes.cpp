@@ -7,49 +7,29 @@
 namespace {
 #define PATH_ITEM(path) path, static_cast<uint8_t>(sizeof(path) / sizeof(StrId))
 
-constexpr StrId NOTES_PATH[] = {StrId::STR_TAB_LIBRARY, StrId::STR_MORE, StrId::STR_BOOKMARKS_AND_CLIPPINGS};
+constexpr StrId HOME_STYLE_PATH[] = {StrId::STR_SETTINGS_TITLE, StrId::STR_CAT_DISPLAY, StrId::STR_HOME_STYLE};
+constexpr StrId LIBRARY_PATH[] = {StrId::STR_TAB_LIBRARY, StrId::STR_MORE, StrId::STR_LIBRARY_VIEW};
+constexpr StrId TEXT_SIZE_PATH[] = {StrId::STR_SETTINGS_TITLE, StrId::STR_CAT_DISPLAY, StrId::STR_UI_TEXT_SIZE};
+constexpr StrId GUIDE_PATH[] = {StrId::STR_SETTINGS_TITLE, StrId::STR_CAT_SYSTEM, StrId::STR_UPDATES,
+                                StrId::STR_WELCOME_GUIDE};
 constexpr StrId REPORT_PATH[] = {StrId::STR_SETTINGS_TITLE, StrId::STR_CAT_SYSTEM, StrId::STR_ABOUT,
                                  StrId::STR_SUPPORT_EXPORT_SHORT};
-static_assert(sizeof(NOTES_PATH) / sizeof(StrId) <= RELEASE_NOTES_MAX_PATH);
+static_assert(sizeof(GUIDE_PATH) / sizeof(StrId) <= RELEASE_NOTES_MAX_PATH);
 static_assert(sizeof(REPORT_PATH) / sizeof(StrId) <= RELEASE_NOTES_MAX_PATH);
-#if CROSSINK_AI
-constexpr StrId AI_PATH[] = {StrId::STR_SETTINGS_TITLE, StrId::STR_CAT_APPS, StrId::STR_AI};
-static_assert(sizeof(AI_PATH) / sizeof(StrId) <= RELEASE_NOTES_MAX_PATH);
-#endif
-#if CROSSINK_DESK && CROSSINK_REMINDERS
-constexpr StrId REMINDERS_PATH[] = {StrId::STR_SETTINGS_TITLE, StrId::STR_CAT_APPS, StrId::STR_DESK_SETTINGS,
-                                    StrId::STR_REMINDERS};
-static_assert(sizeof(REMINDERS_PATH) / sizeof(StrId) <= RELEASE_NOTES_MAX_PATH);
-#elif CROSSINK_DESK
-constexpr StrId DESK_PATH[] = {StrId::STR_SETTINGS_TITLE, StrId::STR_CAT_APPS, StrId::STR_DESK_SETTINGS};
-static_assert(sizeof(DESK_PATH) / sizeof(StrId) <= RELEASE_NOTES_MAX_PATH);
-#endif
-#if CROSSINK_AUDIOBOOK
-constexpr StrId AUDIOBOOKS_PATH[] = {StrId::STR_INK_APPS, StrId::STR_AUDIOBOOKS};
-static_assert(sizeof(AUDIOBOOKS_PATH) / sizeof(StrId) <= RELEASE_NOTES_MAX_PATH);
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+constexpr StrId VANQUYEN_PATH[] = {StrId::STR_INK_APPS, StrId::STR_VANQUYEN};
 #endif
 }  // namespace
 
-// What is new since 2.3.0 (CHANGELOG 2.3.1-2.5.0); a feature a reader does not have is left out.
+// What is new since 2.5.0 (CHANGELOG 2.6.0-2.12.x); a feature a reader does not have is left out.
 const ReleaseNoteItem RELEASE_NOTES[] = {
-    {StrId::STR_NOTES_V25_SETTINGS_TITLE, StrId::STR_NOTES_V25_SETTINGS_BODY, nullptr, 0, nullptr},
-    {StrId::STR_NOTES_V25_SEARCH_TITLE, StrId::STR_NOTES_V25_SEARCH_BODY, nullptr, 0, nullptr},
-    {StrId::STR_NOTES_V25_NOTES_TITLE, StrId::STR_NOTES_V25_NOTES_BODY, PATH_ITEM(NOTES_PATH), nullptr},
-#if CROSSINK_AI && CROSSINK_AI_VOICE
-    {StrId::STR_NOTES_V25_AI_TITLE, StrId::STR_NOTES_V25_AI_BODY_PLUS, PATH_ITEM(AI_PATH), nullptr},
-#elif CROSSINK_AI
-    {StrId::STR_NOTES_V25_AI_TITLE, StrId::STR_NOTES_V25_AI_BODY, PATH_ITEM(AI_PATH), nullptr},
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+    {StrId::STR_VANQUYEN, StrId::STR_NOTES_V212_VANQUYEN_BODY, PATH_ITEM(VANQUYEN_PATH), nullptr},
 #endif
-#if CROSSINK_DESK && CROSSINK_REMINDERS
-    {StrId::STR_REMINDERS, StrId::STR_NOTES_V25_REMINDERS_BODY, PATH_ITEM(REMINDERS_PATH), nullptr},
-#elif CROSSINK_DESK
-    {StrId::STR_DESK_READING_STRIP, StrId::STR_NOTES_V25_DESK_BODY, PATH_ITEM(DESK_PATH), nullptr},
-#endif
-#if CROSSINK_AUDIOBOOK && CROSSINK_USB_AUDIO
-    {StrId::STR_AUDIOBOOKS, StrId::STR_NOTES_V25_AUDIO_BODY_USB, PATH_ITEM(AUDIOBOOKS_PATH), nullptr},
-#elif CROSSINK_AUDIOBOOK
-    {StrId::STR_AUDIOBOOKS, StrId::STR_NOTES_V25_AUDIO_BODY, PATH_ITEM(AUDIOBOOKS_PATH), nullptr},
-#endif
+    {StrId::STR_NOTES_V212_HOME_TITLE, StrId::STR_NOTES_V212_HOME_BODY, PATH_ITEM(HOME_STYLE_PATH), nullptr},
+    {StrId::STR_NOTES_V212_LIBRARY_TITLE, StrId::STR_NOTES_V212_LIBRARY_BODY, PATH_ITEM(LIBRARY_PATH), nullptr},
+    {StrId::STR_NOTES_V212_TEXT_TITLE, StrId::STR_NOTES_V212_TEXT_BODY, PATH_ITEM(TEXT_SIZE_PATH), nullptr},
+    {StrId::STR_WELCOME_GUIDE, StrId::STR_NOTES_V212_GUIDE_BODY, PATH_ITEM(GUIDE_PATH), nullptr},
     {StrId::STR_NOTES_V25_REPORT_TITLE, StrId::STR_NOTES_V25_REPORT_BODY, PATH_ITEM(REPORT_PATH), nullptr},
     {StrId::STR_RELEASE_NOTES_FULL_CHANGELOG, StrId::_COUNT, nullptr, 0, RELEASE_NOTES_CHANGELOG_URL},
 };

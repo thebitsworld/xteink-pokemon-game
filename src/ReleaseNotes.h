@@ -10,9 +10,10 @@
 // First published notes revision (v1.6.1 had no notes).
 // 2: xteink-pokemon's own notes (Inkdex UI, Ask AI, Desk, Bluetooth, languages) replace CrossInk 2.0.0's.
 // 3: v2.5.0 (what is new since 2.3.0: the six Settings groups, search, notes, Ask AI, reminders, audiobooks...).
-constexpr uint16_t RELEASE_NOTES_REVISION = 3;
+// 4: since 2.5.0 (Vạn Quyển, Carousel, a faster Library, UI text size, the getting-started guide).
+constexpr uint16_t RELEASE_NOTES_REVISION = 4;
 // Label shown in the header. Deliberately not CROSSINK_VERSION, so a patch build keeps the notes' label.
-constexpr char RELEASE_NOTES_VERSION[] = "2.5.0";
+constexpr char RELEASE_NOTES_VERSION[] = "2.12";
 constexpr char RELEASE_NOTES_CHANGELOG_URL[] = "github.com/thebitsworld/xteink-pokemon-game/releases";
 
 constexpr size_t RELEASE_NOTES_MAX_PATH = 5;
