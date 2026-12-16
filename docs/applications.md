@@ -56,8 +56,7 @@ saved data in `apps-data/`, the list settings in `apps-settings.bin`, and the Ap
 
 - The **Apps** tab shows a grid of tiles: what is built into the firmware - **Desk**, **Photo Slideshow**,
   **Plugins** (when switched on in Settings > Apps & features > Plugins) and on the Plus **Audiobooks** and the
-  **AI assistant** - then every installed app with its icon. On the X4 Pro a **Game Boy** card sits above the grid (see
-  [Game Boy](gameboy.md)). The Pokémon game has its own tab. The **Store** and **App Settings** are buttons
+  **AI assistant** - then every installed app with its icon. The Pokémon game has its own tab. The **Store** and **App Settings** are buttons
   beside the title on touch readers and the last tiles on button readers. App Settings sorts the installed
   apps alphabetically or by how often each one is used. Settings > Apps & features switches the Pokémon
   game, the Lua apps and the slideshow on or off. On button readers Left/Right and Up/Down move through the

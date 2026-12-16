@@ -3,7 +3,10 @@ title: Game Boy
 nav_order: 1.45
 ---
 
-# Game Boy (X4 Pro)
+# Game Boy (X4 Pro, removed)
+
+**Removed after 2.12.0** (2026-12-16): no firmware carries the Game Boy any more; its flash went to other
+features. The page below describes 2.12.0 and earlier.
 
 The X4 Pro firmware can play Game Boy and Game Boy Color games. Copy a `.gb`
 or `.gbc` ROM file to the SD card, then open the **Game Boy** card at the top

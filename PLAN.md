@@ -35,6 +35,10 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      vùng, không qua OTA được). Plus đủ mọi module 96,3% -> 100,3% (thừa 25 KB); **bỏ CFF** (.otf kiểu PostScript) ->
      98,9%, còn ~90 KB (99,1%, ~73 KB sau giao diện mới 181-183): .ttf và .otf dạng TrueType đọc được, có hinting, cỡ
      8-22 pt, mục Hiển thị TTF trong menu đọc.
+     **Chủ chọn (2026-12-16): bỏ Game Boy và CBZ trên mọi máy; X4 Classic thêm MOBI / AZW3 và JPEG progressive.** Đo
+     lại sau đó (1fd3b6c56): X4 Pro 95,2% (còn ~305 KB), X4 Classic 91,4% (còn ~552 KB), Plus 98,5% (còn ~121 KB, đã
+     có TTF rút gọn). TTF đầy đủ cần ~337 KB trên S3: X4 Classic vừa (~96,6%); X4 Pro thiếu ~32 KB (bản không CFF
+     ~227 KB thì vừa, còn ~78 KB); Plus thêm CFF (~110 KB) chỉ còn ~11 KB. Chờ chủ chọn bật TTF bản nào trên mỗi máy.
      Giả lập Plus: Lexend .ttf nạp đủ 4 kiểu, chữ Việt đúng, đổi cỡ 14 -> 17 pt dàn lại trang, .otf CFF bị bỏ qua (log
      "Unsupported static outline font"), không lỗi. Ảnh Plus: C:/Users/VuTQ/firmware-test/firmware-plus-ttf-c2c5f38cf
      (không có CROSSINK_SERIAL_INPUT). Còn: thử trên máy Plus (tốc độ dựng trang, RAM).
@@ -273,7 +277,6 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 
 ## D. Plus: phần cứng, độ bền
 
-19. [lớn] **Game Boy trên Plus**: quét xung từng điểm ảnh (~30 lần/s ước tính).
 20. [nhỏ] **Sạc nhanh hơn** (dpReader có vẻ ghi chip sạc) - hiện cấm ghi chip sạc ngoài ngoại lệ OTG; chỉ làm nếu chủ
     dự án đồng ý.
 
@@ -282,11 +285,6 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 143. [nhỏ] **Thụt lề treo bị tràn lề trái** (thấy 2026-12-11 khi thử MOBI, có cả với EPUB): đoạn có `text-indent` âm
     và `margin-left` dương (`text-indent: -4em; margin: 1em 0 0 4em`, phần đầu sách Gutenberg) đặt dòng đầu ra ngoài lề
     trang, chữ bị cắt. CSS đọc đúng (`CssParser` có `margin` 4 giá trị); lỗi ở chỗ dàn dòng.
-159. [vừa] **CBZ: những gì còn thấy sau đợt thử 2026-12-12** (chuyển từ CLAUDE.md khi dọn tài liệu 2026-12-15; chi tiết
-     và số đo: [cbz-mobi-proposal.md](docs/development/cbz-mobi-proposal.md) "Tiến độ CBZ", mục cuối): trang truyện
-     đầu vẽ hai lần; CBZ lớn đọc lại thư mục ZIP ở mỗi trang (~0,4 s); khoảng một lần Back trong bốn vẫn chờ giải mã
-     trang; trang đầu trên X4 Pro có lần chỉ DC. Chưa làm: tên từ ComicInfo trong Thư viện, trang WebP, kéo khi đang
-     phóng to.
 
 ## F. Âm thanh, AI, giọng nói (Plus trừ khi ghi chú)
 
@@ -804,6 +802,9 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã bỏ (quyết định của chủ dự án)
 
+- 2026-12-16: **Game Boy (X4 Pro) và truyện tranh CBZ (mọi máy) bị gỡ khỏi firmware** để lấy flash cho TTF (180):
+  bỏ cờ `CROSSINK_GAMEBOY` / `CROSSINK_COMIC` (mã vẫn còn trong repo). Kéo theo: 19 Game Boy trên Plus, 159 phần CBZ
+  còn lại. Đọc XTC / XTCH vẫn có.
 - 2026-12-16: làm bìa trên Plus / X4 Pro nhanh hơn (đề xuất: chờ yên sau phím 2 s -> 0,7 s trong `cover_worker`,
   bìa đầu tiên hiện ngay, vẽ lại mỗi 1 s thay vì 2 s): chủ "thôi, không làm nữa".
 - 2026-12-16: 175 thử đồng bộ ngày giờ v2.11.1 trên X3 / X4 Pro và 176 ghi lý do lỗi lên màn hình: chủ báo máy thật đã

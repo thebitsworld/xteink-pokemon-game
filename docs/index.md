@@ -12,7 +12,6 @@ A lightweight, reading-powered Pokémon companion for the Xteink X3, built on Cr
 - [Pokémon Save Transfer](./pokemon-save-transfer.md)
 - [Sync with Nearby Reader](./nearby-sync.md)
 - [Applications (Lua apps)](./applications.md)
-- [Game Boy (X4 Pro)](./gameboy.md)
 - [Desk mode (clock, weather, PC, battery saver)](./desk.md)
 - [Installation details](./installation.md)
 - [Project scope](./development/project-scope.md)

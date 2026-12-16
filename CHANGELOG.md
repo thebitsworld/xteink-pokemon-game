@@ -7,7 +7,7 @@
   them, choosing one) and dictionaries, the sleep screen (and where custom pictures go), getting books in, the Pokémon
   game (first partner, EXP from real reading, the art pack), Vạn Quyển (how reading becomes qi, where to open it, its
   art pack), audiobooks, read-aloud voices, sound output and Ask AI on the readers that have them, other features
-  (Applications, Photo Slideshow, Desk, Game Boy, a Bluetooth remote, reading stats) and a few tips. Up to ten steps,
+  (Applications, Photo Slideshow, Desk, a Bluetooth remote, reading stats) and a few tips. Up to ten steps,
   only what the reader has; every step can be skipped, and a step that opens Settings or a download comes back where
   it was. Open it again in Settings > System > Updates > Getting started.
 - **New tab bar** on every reader: the tab you are on shows its name beside its icon, the others share the rest;
@@ -24,6 +24,17 @@
   quotes: `quotes.txt` at the card's root, one "quote — author" a line.
 - **Language pack downloads restart the reader by themselves** 3 s after the pack is in, as the screen says (it waited
   for OK).
+
+- **.ttf / .otf fonts on the Metalio E-INK4 Plus**: put a family's files in a folder of its own under `/.fonts` (or
+  upload them on the File Transfer page) and pick it in Font Family; any size from 8 to 22 pt, TTF Rendering options
+  (hinting, grayscale / monochrome, weight, slant) and publishers' embedded fonts. TrueType outlines only: an .otf with
+  PostScript (CFF) outlines is skipped. The built-in Noto Sans stays as it was.
+- **MOBI / AZW3 books and full-size progressive JPEGs on the X4 Classic**, as on the X4 Pro.
+
+### Removed
+
+- **The Game Boy** (X4 Pro) and **CBZ comics** (every reader), to make room for other features. XTC / XTCH books
+  still open.
 
 ### Fixed
 

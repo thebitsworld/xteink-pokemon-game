@@ -125,7 +125,7 @@ scroll, Confirm chooses, Back skips the rest). A long step says "Swipe up for mo
 7. **Vạn Quyển** - on/off, how reading becomes qi, where to open it, its art pack (`vanquyen` folder).
 8. **Audiobooks, read aloud, AI** (X4 Pro: Ask AI only) - `/audiobooks`, the voices pack (`voices` folder), where
    sound goes, AI keys and the voice assistant.
-9. **Features** - Applications and Photo Slideshow on/off, Desk, Game Boy ROMs, a Bluetooth remote, reading stats.
+9. **Features** - Applications and Photo Slideshow on/off, Desk, a Bluetooth remote, reading stats.
 10. **Tips** - tabs, page turns, Today.
 
 Open it again any time in **Settings > System > Updates > Getting started**. Finishing or skipping it also marks
@@ -193,8 +193,8 @@ Controls > Key style > Front keys move** swaps that for 2.10.0's keys (see
   stats tracking is on).
 - **Pokémon**: your leader, party, the road and every part of the
   [Pokémon game](./pokemon-game.md).
-- **Apps**: a grid of tiles for the Lua games and tools, Desk, Plugins, on
-  the X4 Pro the Game Boy, and on the Metalio E-INK4 Plus **Audiobooks** and the
+- **Apps**: a grid of tiles for the Lua games and tools, Desk, Plugins, and
+  on the Metalio E-INK4 Plus **Audiobooks** and the
   **AI assistant**. Touch readers have **Store** and App Settings
   buttons at the top; button readers have **Store** and **App Settings** as the
   last tiles. Hold an app to read its How to play guide. See
@@ -805,58 +805,10 @@ nothing is converted and the Kindle files just move away. Until a book has been 
 title and author but a plain cover. Books with DRM cannot be opened and stay where they are (Inkdex does not remove
 DRM). The X3 and X4 do not list these files.
 
-### CBZ Comics (X4 Pro and Metalio Plus)
+### CBZ Comics
 
-Copy `.cbz` comics (a ZIP of JPEG or PNG pages) to the card like books. The Library shows the first page as the cover.
-Each page is fitted to the screen in grey; the page after the one you are reading is prepared while you read, so most
-turns take one to three seconds. If the comic carries a `ComicInfo.xml`, its series, number and writer name it, and
-pages kept in folders become chapters (**Select Chapter** in the reader menu).
-
-The reader menu (**Confirm**, or swipe up) has these rows for comics:
-
-- **Zoom in**: the page shows in four overlapping parts (top left, top right, bottom left, bottom right). The page
-  keys or taps step through them; after the last part the next page shows whole. **Back** returns to the whole page.
-  On a touch screen, holding a tap on the page zooms in and out too. The first part takes a few seconds; the others
-  are quick.
-- **Panel by panel**: page turns step through the panels of a page, each enlarged in the middle of a white screen,
-  in reading order. After the last panel the next page opens on its first; going back from the first panel opens the
-  page before on its last. A page whose panels cannot be told apart (art running to the edges, no white gutters) and
-  a double page show whole. Zoom in still works on top of it.
-- **Contrast**: Normal, Bold or Bolder darkens thin lines that look faint on e-ink.
-- **Right to left (manga)**: swaps the tap and swipe directions and runs the zoomed parts right to left. It is on by
-  itself when `ComicInfo.xml` says the comic reads right to left.
-- **Prepare all pages**: shows how many pages are ready (for example 120/2176) and prepares the rest now; choose it
-  again to stop.
-
-Each page is decoded only once: after that it stays ready on the card, and turning to it, back or forward, takes
-little more than the screen's own refresh. The reader prepares pages by itself whenever it is left alone for a few
-seconds, and on a charger it stays awake until every page is ready. A long comic takes a while (about three and a
-half seconds a page) and room on the card: about 96 KB a page on the X4 Pro, 830 KB on the Metalio Plus.
-**Delete Book Cache** in the reader menu frees it.
-
-Contrast and reading direction are remembered for each comic. A double page (wider than tall) is drawn sideways:
-turn the reader to landscape to read it. WebP pages are not supported (convert them to JPEG on a computer).
-
-#### Converting a comic to panel screens
-
-For the fastest reading, the reader can turn a comic into a book of panel screens, the way comic converters on a
-computer do. Hold the comic in the Library and choose **Convert to panels**, then:
-
-- **Colors**: 4 colors, or 16 colors on the Metalio Plus (smoother greys, three times the room on the card).
-- **Reading**: right to left (manga) or left to right: the order of the panels, and of the halves of a cut page.
-- **Pages**: **Mix** turns a double page to landscape and keeps the rest upright; **All portrait** cuts a double page
-  in its two halves; **All landscape** turns every screen.
-- **Start converting**.
-
-The choices you made last time are offered again. The conversion starts at once and runs in the background while you
-use the reader; pull the panel down from the top of the screen to see how far it is, **Pause** it or **Stop** it. It
-waits while a comic is open and while the reader sleeps, and goes on afterwards from the page it was on. On a charger
-the reader stays awake until it is done; on battery it sleeps as usual, so leave a long comic on a charger (One Piece
-volume 1, about 1,000 pages, takes one to two hours on the Plus).
-
-When it is done, opening the comic opens its panel screens: each panel fills the screen and the pages turn as fast as
-in an XTC book. The CBZ file is kept; **Delete converted panels** in the same menu goes back to reading it page by
-page.
+The reader no longer opens `.cbz` comics (removed after 2.12.0 to make room for other features). Convert a comic
+to XTC / XTCH on a computer and read it in the XTC reader.
 
 ### Page Turning
 
@@ -918,7 +870,7 @@ default. Configure these actions, or disable the key while reading, in
 touch keys below the screen turn pages by default; see
 [Controls](./controls.md#front-touch-keys-metalio-e-ink4-plus).
 
-**XTC** books (and comics converted to panels) can be zoomed: hold the page half a second, or choose **Zoom in** in
+**XTC** books can be zoomed: hold the page half a second, or choose **Zoom in** in
 the reader menu, to see it in four overlapping parts stepped through with the page keys; **Back** returns to the whole
 page.
 
