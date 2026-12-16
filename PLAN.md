@@ -275,7 +275,13 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
      hiện lại ở bước đó; tải phông / Chuyển tệp khởi động lại vào chế độ mạng rồi quay về. Thử giả lập Plus (chạm) và
      X3 (phím): đủ 7 bước, chọn màn hình ngủ lưu đúng, Bỏ qua tất cả về Hôm nay. Sửa trong lúc thử: phím Xuống của X3
      cũng là phím trang nên nhảy bước (chỉ Trái / Phải đổi bước). (máy) Chưa thử trên máy thật; "Có gì mới" vẫn là
-     nội dung 2.5.0 (chưa đổi sang 2.12.0).
+     nội dung 2.5.0 (đã đổi sang ghi chú từ 2.5.0 tới 2.12, revision 4).
+     **Chủ yêu cầu (2026-12-16): coi mọi người dùng là mới, giới thiệu chi tiết hơn.** 2e07a41c8: tệp state không có
+     khoá cũng bắt đầu ở bước 1 (máy cập nhật cũng thấy một lần); tối đa 10 bước theo máy (`buildSteps`): thêm
+     Pokémon, Vạn Quyển, Sách nói / đọc to / AI (X4 Pro chỉ Hỏi AI, X3 không có bước này), chỗ đặt phông /.fonts,
+     ảnh ngủ /.sleep, gói ảnh pokemon / vanquyen, gói giọng voices, ROM Game Boy, thống kê đọc. Ghi chú chữ nhỏ hơn và
+     dòng "Vuốt lên / Bấm Xuống để xem thêm" khi trang dài. Thử giả lập Plus (10 bước) và X3 (9 bước).
+     `scripts/dev/serial_reset_welcome.py <COM>` cho hướng dẫn hiện lại trên máy.
 
 ## H. Mạng và nội dung
 

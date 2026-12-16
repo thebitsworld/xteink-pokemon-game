@@ -106,24 +106,30 @@ If the device freezes, or after a firmware update, restart it: press and release
 
 ### First Launch
 
-Upon turning the device on for the first time, the **Getting started** guide opens over the
-**[Home](#31-home-screen)** screen. It has seven steps, each with **Skip all** and **Next** (on button readers:
-Left / Right change step, Up / Down move, Confirm chooses, Back skips the rest):
+Upon turning the device on for the first time (and once after updating from a firmware without it), the **Getting
+started** guide opens over the **[Home](#31-home-screen)** screen. It has up to ten steps, only those for what the
+reader has, each with **Skip all** and **Next** (on button readers: Left / Right change step, Up / Down move and
+scroll, Confirm chooses, Back skips the rest). A long step says "Swipe up for more" (touch) or "Down for more"
+(buttons):
 
 1. **Language** - the menu language (English and Vietnamese are built in) and **Download more languages**. These
    open Settings; come back to Today and the guide goes on where it was.
 2. **Wi-Fi** - connect now or later (Settings > Connections).
-3. **Fonts and dictionary** - **Download Fonts** restarts into the font download page; dictionaries are StarDict
-   folders copied into `/dictionaries` on the SD card.
-4. **Sleep screen** - Dark, Light, Cover, Book card, Reading stats, Custom (and Vạn Quyển); more in Settings >
-   Display > Sleep Screen.
-5. **Features** - switch Pokémon, Vạn Quyển, Applications and Photo Slideshow on or off, and what Desk,
-   Audiobooks, Game Boy, a Bluetooth remote and the AI assistant are on the readers that have them.
-6. **Getting books in** - USB Drive, a card reader, File Transfer over Wi-Fi, Calibre, OPDS and KOReader Sync.
-7. **Tips** - tabs, page turns, Today.
+3. **Fonts and dictionary** - **Download Fonts** restarts into the font download page; fonts from the Fonts page
+   go unzipped into `/.fonts`, or upload `.cpfont` files on the File Transfer page; choose one in Settings > Reader >
+   Font Options > Font Family. Dictionaries are StarDict folders copied into `/dictionaries`.
+4. **Sleep screen** - Dark, Light, Cover, Book card, Reading stats, Custom (pictures in `/.sleep`) and Vạn Quyển;
+   more in Settings > Display > Sleep Screen.
+5. **Getting books in** - USB Drive, a card reader, File Transfer over Wi-Fi, Calibre, OPDS and KOReader Sync.
+6. **Pokémon** - on/off, choosing the first partner, EXP from real reading, the art pack (`pokemon` folder).
+7. **Vạn Quyển** - on/off, how reading becomes qi, where to open it, its art pack (`vanquyen` folder).
+8. **Audiobooks, read aloud, AI** (X4 Pro: Ask AI only) - `/audiobooks`, the voices pack (`voices` folder), where
+   sound goes, AI keys and the voice assistant.
+9. **Features** - Applications and Photo Slideshow on/off, Desk, Game Boy ROMs, a Bluetooth remote, reading stats.
+10. **Tips** - tabs, page turns, Today.
 
-Open it again any time in **Settings > System > Updates > Getting started**. A reader that updates from an earlier
-firmware does not see it; it shows **What's New** once instead.
+Open it again any time in **Settings > System > Updates > Getting started**. Finishing or skipping it also marks
+**What's New** as read.
 
 > [!NOTE]
 > On subsequent restarts, Inkdex will automatically reopen the last book you were reading.

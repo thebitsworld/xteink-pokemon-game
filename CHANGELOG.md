@@ -2,12 +2,16 @@
 
 ### Added
 
-- **Getting started guide on a new install**: seven short steps over Today - the menu language (and more languages
-  to download), Wi-Fi, reading fonts and where dictionaries go, the sleep screen, which features to keep (Pokémon,
-  Vạn Quyển, Applications, Photo Slideshow; what Desk, Audiobooks, Game Boy, a Bluetooth remote and Ask AI are, on
-  the readers that have them), how to get books in, and a few tips. Every step can be skipped; a step that opens
-  Settings or a download comes back where it was. Open it again in Settings > System > Updates > Getting started.
-  Readers that update keep What's New instead.
+- **Getting started guide**, shown once over Today on every reader (a new install and the first start after this
+  update): the menu language (and more languages to download), Wi-Fi, reading fonts (where SD-card fonts go, uploading
+  them, choosing one) and dictionaries, the sleep screen (and where custom pictures go), getting books in, the Pokémon
+  game (first partner, EXP from real reading, the art pack), Vạn Quyển (how reading becomes qi, where to open it, its
+  art pack), audiobooks, read-aloud voices, sound output and Ask AI on the readers that have them, other features
+  (Applications, Photo Slideshow, Desk, Game Boy, a Bluetooth remote, reading stats) and a few tips. Up to ten steps,
+  only what the reader has; every step can be skipped, and a step that opens Settings or a download comes back where
+  it was. Open it again in Settings > System > Updates > Getting started.
+- **Language pack downloads restart the reader by themselves** 3 s after the pack is in, as the screen says (it waited
+  for OK).
 
 ## [2.12.0] - 2026-12-16
 
