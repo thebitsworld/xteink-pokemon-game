@@ -1594,6 +1594,10 @@ void Epub::saveStoredCover(const StoredCover& place, const std::string& href) co
   file.close();
 }
 
+bool Epub::generateAdaptiveThumbBmp(int width, int height, const GfxRenderer* renderer, const int readerFontId) const {
+  return generateThumbBmpInternal(width, height, true, renderer, readerFontId);
+}
+
 Epub::CoverFormat Epub::coverFormatOf(const std::string& coverImageHref, const StoredCover* known) const {
   CoverFormat byName = CoverFormat::None;
   if (FsHelpers::hasJpgExtension(coverImageHref)) byName = CoverFormat::Jpeg;
