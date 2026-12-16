@@ -7,7 +7,7 @@
 #   font step: every UI text that many sizes up (+1) or down (-1) (CROSSINK_UI_FONT_STEP, simulator only); default 0
 # Options by environment: BOOKS=<dir> of books for the card's /books (default the Windows copy's books/),
 # WEATHER=1 puts a fresh Desk weather report on the card, PY=<python with Pillow> to turn the BMPs into PNGs (default ~/.venv-tests/bin/python), SETTINGS_JSON=<the card's
-# crossink-settings.json> (default Vietnamese, UTC+7).
+# crossink-settings.json> (default Vietnamese, UTC+7), ROUTE / SHOTLIST (below).
 # Build the simulator first (pio run -e <env> in $XPG_MAIN); a firmware pio run may delete simulator builds.
 set -u
 MAIN=${XPG_MAIN:-$HOME/xpg-main}
@@ -41,6 +41,9 @@ if [ "$ENV" = pokemon-simulator-X3 ]; then
 else
   IN="$IN;37500:TAP:0.17,0.3;45000:CONFIRM;50000:BACK;51500:BACK;53000:BACK;60000:QUIT"
 fi
+# ROUTE / SHOTLIST replace the route and the shots ("ms:KEY;..." and "ms:name;..."), e.g. to open another page.
+IN=${ROUTE:-$IN}
+SH=${SHOTLIST:-$SH}
 SHOTS=""
 for s in ${SH//;/ }; do SHOTS="$SHOTS;${s%%:*}:$CARD/shots/${s#*:}.bmp"; done
 cd "$CARD"
