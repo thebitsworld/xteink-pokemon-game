@@ -6,7 +6,7 @@
 #   env:       pokemon-simulator-X3 (buttons) | pokemon-x4-pro-simulator | pokemon-metalio-plus-simulator (touch)
 #   font step: every UI text that many sizes up (+1) or down (-1) (CROSSINK_UI_FONT_STEP, simulator only); default 0
 # Options by environment: BOOKS=<dir> of books for the card's /books (default the Windows copy's books/),
-# PY=<python with Pillow> to turn the BMPs into PNGs (default ~/.venv-tests/bin/python), SETTINGS_JSON=<the card's
+# WEATHER=1 puts a fresh Desk weather report on the card, PY=<python with Pillow> to turn the BMPs into PNGs (default ~/.venv-tests/bin/python), SETTINGS_JSON=<the card's
 # crossink-settings.json> (default Vietnamese, UTC+7).
 # Build the simulator first (pio run -e <env> in $XPG_MAIN); a firmware pio run may delete simulator builds.
 set -u
@@ -23,20 +23,23 @@ DEFAULT_SETTINGS='{"language":"VI","clockUtcOffsetQ":76}'
 echo "${SETTINGS_JSON:-$DEFAULT_SETTINGS}" > "$CARD/fs_/.crosspoint/crossink-settings.json"
 echo '{"releaseNotesSeen":3}' > "$CARD/fs_/.crosspoint/state.json"
 
+# WEATHER=1: a fresh Desk weather report on the card (Today's weather bar), "Hà Nội", 24°, AQI 62.
+if [ "${WEATHER:-0}" = 1 ]; then
+  NOW=$(date -u +%s)
+  printf '%s 62 18\n{"current":{"time":"2026-12-16T12:00","weather_code":3,"temperature_2m":24,"is_day":1},"hourly":{"time":[],"weather_code":[],"temperature_2m":[]},"daily":{"temperature_2m_max":[27],"temperature_2m_min":[19]}}' "$NOW" \
+    > "$CARD/fs_/.crosspoint/desk-weather.json"
+  echo '{"city":"Hà Nội"}' > "$CARD/fs_/.crosspoint/desk.json"
+fi
+
+# Tabs change with Right / Left on every reader (touch readers have the keys too): Today, Library, Pokémon, then
+# Vạn Quyển (its game opens; Back returns to Today), Settings (left of Today), a Settings page, a book and its menu.
+IN="6000:RIGHT;10000:RIGHT;14000:RIGHT;18500:BACK;21000:LEFT;25000:CONFIRM;29000:BACK;30500:BACK;33000:RIGHT"
+SH="5000:01-today;9000:02-library;13000:03-pokemon;17500:04-vanquyen;24000:05-settings;28000:06-settings-page"
+SH="$SH;37000:07-library-again;44000:08-book;49000:09-book-menu;59000:10-today-reading"
 if [ "$ENV" = pokemon-simulator-X3 ]; then
-  # Buttons: Left / Right change tab (Settings is left of Today), Confirm opens, Back closes.
-  IN="6000:RIGHT;10000:RIGHT;14000:RIGHT;18000:LEFT;18800:LEFT;19600:LEFT;20400:LEFT;24000:CONFIRM;28000:BACK"
-  IN="$IN;30000:RIGHT;34000:CONFIRM;41000:CONFIRM;46000:BACK;47500:BACK;49000:BACK;51000:LEFT;56000:QUIT"
-  SH="5000:01-today;9000:02-library;13000:03-pokemon;17000:04-apps;23000:05-settings;27000:06-settings-page"
-  SH="$SH;33000:07-library-again;40000:08-book;45000:09-book-menu;55000:10-today-reading"
+  IN="$IN;37500:CONFIRM;45000:CONFIRM;50000:BACK;51500:BACK;53000:BACK;60000:QUIT"
 else
-  # Touch: the tab bar along the bottom (fractions of the screen), the first category / book near the top.
-  Y=0.975
-  IN="6000:TAP:0.3,$Y;10000:TAP:0.5,$Y;14000:TAP:0.7,$Y;18000:TAP:0.9,$Y;22000:TAP:0.5,0.22;26000:BACK"
-  IN="$IN;28000:TAP:0.3,$Y;32000:TAP:0.17,0.3;39000:CONFIRM;44000:BACK;45500:BACK;47000:BACK;49000:TAP:0.1,$Y"
-  IN="$IN;54000:QUIT"
-  SH="5000:01-today;9000:02-library;13000:03-pokemon;17000:04-apps;21000:05-settings;25000:06-settings-page"
-  SH="$SH;31000:07-library-again;38000:08-book;43000:09-book-menu;53000:10-today-reading"
+  IN="$IN;37500:TAP:0.17,0.3;45000:CONFIRM;50000:BACK;51500:BACK;53000:BACK;60000:QUIT"
 fi
 SHOTS=""
 for s in ${SH//;/ }; do SHOTS="$SHOTS;${s%%:*}:$CARD/shots/${s#*:}.bmp"; done
