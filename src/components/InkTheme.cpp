@@ -18,9 +18,8 @@
 #include "components/UITheme.h"
 #include "components/themes/inkdex/InkdexTheme.h"
 #include "fontIds.h"
-#if CROSSINK_AUDIOBOOK
 #include <I18n.h>
-
+#if CROSSINK_AUDIOBOOK
 #include "activities/audiobook/AudiobookPower.h"
 #endif
 
