@@ -12,6 +12,7 @@
 #include <Epub/blocks/TextBlock.h>
 #include <Epub/hyphenation/Hyphenator.h>
 #include <FontCacheManager.h>
+#include <FontDecompressor.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
 #include <HalDisplay.h>
@@ -1212,6 +1213,13 @@ ReaderViewportLayout computeReaderViewportLayout(GfxRenderer& renderer, const bo
 }
 
 bool releaseReaderSdFontCachesForLowMemory(const GfxRenderer& renderer, const char* tag, const char* reason) {
+  // xteink-pokemon (PLAN 167, CrossPoint #4469): the built-in fonts' decompressed page slots and hot group stay on the
+  // heap after a page is drawn and split it; a chapter build needs a 32 KB block for the ZIP. Layout measures with the
+  // advance tables only, and the next page prewarms its glyphs again. (X3 / X4 decompress built-in fonts; the PSRAM
+  // readers keep them inflated, so this frees nothing there.)
+  if (auto* fontCache = renderer.getFontCacheManager()) {
+    if (auto* decompressor = fontCache->getDecompressor()) decompressor->clearCache();
+  }
   const int fontId = SETTINGS.getReaderFontId();
   if (!renderer.isSdCardFont(fontId)) {
     return false;
