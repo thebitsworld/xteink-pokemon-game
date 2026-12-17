@@ -1351,15 +1351,14 @@ void ActivityManager::goHome(HomeMenuItem initialMenuItem, HalDisplay::RefreshMo
       return;
     }
   }
-#if FREEINK_DEVICE_METALIO_PLUS
-  // xteink-pokemon: Metalio Plus - leaving a book, Home's first frame is the clean pass. A3 from the page left the
-  // book's text in white inside Home's dark chart bars and tab (owner's photo, 2026-12-04).
+  // xteink-pokemon: leaving a book, Home's first frame is the clean pass. Metalio Plus: A3 from the page left the
+  // book's text in white inside Home's dark chart bars and tab (owner's photo, 2026-12-04); X4 Pro: a fast refresh
+  // left the last page's text on Today (owner, 2026-12-17, a heavy .ttf at 20 pt).
   if (initialRefreshMode == HalDisplay::FAST_REFRESH && currentActivity) {
     const std::string& from = currentActivity->name;
     if (from == "Reader" || from == "EpubReader" || from == "TxtReader" || from == "XtcReader")
       initialRefreshMode = HalDisplay::HALF_REFRESH;
   }
-#endif
   replaceActivity(std::make_unique<InkHomeActivity>(renderer, mappedInput, initialRefreshMode));
 }
 void ActivityManager::goToCrashReport() { replaceActivity(std::make_unique<CrashActivity>(renderer, mappedInput)); }

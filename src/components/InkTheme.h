@@ -40,7 +40,7 @@ constexpr int INK_TAB_KINDS = 7;
 int inkTabs(InkTab out[ink::MAX_TABS]);
 // The neighbour `step` tabs away along the bar, wrapping; the slideshow is skipped (it is not a page).
 InkTab inkTabNeighbour(InkTab current, int step);
-// Badges on the game icons: Pokémon's number of things waiting, Vạn Quyển's news (ink::BADGE_NEWS); 0 for none.
+// Badges on the game icons: the number of things waiting in each game; 0 for none.
 // Today sets them when it loads.
 void setInkTabBadge(InkTab tab, int badge);
 // Draws the tab bar (touch: along the bottom, each cell a TouchRegistry::Tab whose id is its InkTab) or the strip

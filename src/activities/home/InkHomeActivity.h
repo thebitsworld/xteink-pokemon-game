@@ -129,8 +129,8 @@ class InkHomeActivity final : public Activity {
   void drawCompanion(int x, int y, int w, int h) const;
   void drawWeather(int x, int y, int w, int h) const;
   void drawVanQuyen(int x, int y, int w, int h) const;
-  // Something waits in Vạn Quyển (a beast hatched, eggs, cơ duyên, the sect...): the card shows the "!" badge.
-  bool vanQuyenHasNews() const;
+  // How many things wait in Vạn Quyển (beasts hatched, eggs, cơ duyên, the sect...): the number on its tab badge.
+  int vanQuyenNewsCount() const;
   // A black disc with "!" whose right edge is at `right`, on the overline row at `y`: an event waits in that game.
   void drawEventBadge(int right, int y) const;
   void openVanQuyen();

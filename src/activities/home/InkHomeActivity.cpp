@@ -192,11 +192,11 @@ void InkHomeActivity::loadData() {
   const uint32_t pokemonAt = millis();
   setInkTabBadge(InkTab::Pokemon, pokemonWaiting);
   vanQuyenShown_ = false;
-  bool vanQuyenNews = false;
+  int vanQuyenNews = 0;
 #if defined(CROSSINK_ENABLE_VANQUYEN)
-  if (features::vanQuyen() && vanquyen::deviceVanQuyenService().homeCard(vanQuyen_)) vanQuyenNews = vanQuyenHasNews();
+  if (features::vanQuyen() && vanquyen::deviceVanQuyenService().homeCard(vanQuyen_)) vanQuyenNews = vanQuyenNewsCount();
 #endif
-  setInkTabBadge(InkTab::VanQuyen, vanQuyenNews ? ink::BADGE_NEWS : 0);
+  setInkTabBadge(InkTab::VanQuyen, vanQuyenNews);
   // PLAN 157: where Today's time goes before its first refresh.
   const uint32_t doneAt = millis();
   LOG_INF("HOME", "Data ms: books %lu, stats %lu, weather %lu, pokemon %lu, vanquyen %lu",
@@ -1174,21 +1174,24 @@ void InkHomeActivity::drawVanQuyen(const int x, const int y, const int w, const 
     if (showPercent) ink::text(renderer, face, tx + tw - pw, textY, percent);
     }
   }
-  if (vanQuyenHasNews()) drawEventBadge(x + w, y);
+  if (vanQuyenNewsCount() > 0) drawEventBadge(x + w, y);
   (void)h;
 #else
   (void)x, (void)y, (void)w, (void)h;
 #endif
 }
 
-bool InkHomeActivity::vanQuyenHasNews() const {
+// Things waiting in Vạn Quyển, counted like Pokémon's events (owner, 2026-12-17): each beast hatched, egg found, pháp
+// bảo forged and yêu thú waiting, plus one for each other kind of news. The tower is left out: a floor to climb is
+// nearly always there and never urgent (VanQuyenGame.h).
+// Called only once homeCard() filled vanQuyen_ (vanQuyenShown_ belongs to the old Today card and stays false).
+int InkHomeActivity::vanQuyenNewsCount() const {
 #if defined(CROSSINK_ENABLE_VANQUYEN)
-  if (!vanQuyenShown_) return false;
   const auto& a = vanQuyen_.attention;
-  return a.coDuyen || a.sectNews || a.candidate || a.discipleGifts || a.field || a.hatched > 0 || a.newEggs > 0 ||
-         a.newPhapBao > 0 || a.encounters > 0 || a.tower || a.eggWaits;
+  return a.hatched + a.newEggs + a.newPhapBao + a.encounters + (a.eggWaits ? 1 : 0) + (a.coDuyen ? 1 : 0) +
+         (a.sectNews || a.candidate ? 1 : 0) + (a.field ? 1 : 0) + (a.discipleGifts ? 1 : 0);
 #else
-  return false;
+  return 0;
 #endif
 }
 
