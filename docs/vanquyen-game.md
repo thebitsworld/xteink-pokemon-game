@@ -377,14 +377,13 @@ and your disciples stay too.
 
 ## The card on Today
 
-The **Today** tab has a Vạn Quyển card: your guardian beast, your realm and stage with a
-progress bar, and a short line of what waits for you, such as a fortune, beasts waiting to
-fight, newly hatched beasts, new eggs, new treasures, a free incubator, sect news, a spirit field that needs you (a ripe or
-wilted plant, or bad weather today), the stamina to climb the tower, someone asking to be your
-disciple, or gifts your disciples brought. Select or tap the
-card to open the game. The game never interrupts your reading.
+Vạn Quyển has its own tab in the tab bar (and a tile in **Apps**). When something waits for you, such as a
+fortune, beasts waiting to fight, newly hatched beasts, new eggs, new treasures, a free incubator, sect news, a
+spirit field that needs you (a ripe or wilted plant, or bad weather today), the stamina to climb the tower,
+someone asking to be your disciple, or gifts your disciples brought, a dot shows on its icon. The game never
+interrupts your reading.
 
-The card can be turned off with **Vạn Quyển on Today** in **Settings > Apps & features**.
+**Settings > Display > Tab bar** hides its tab (the Apps tile stays).
 
 ## The sleep screen
 

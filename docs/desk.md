@@ -7,8 +7,8 @@ nav_order: 1.47
 
 Desk turns a reader that sits on your desk into a clock and dashboard: the time, the
 Gregorian and Vietnamese lunar calendar, the weather, your PC's CPU, RAM and Claude usage,
-a photo frame and a Pomodoro timer. It is in every firmware (X3/X4, X4 Pro, X4 Classic,
-Metalio E-INK4 Plus, where it is scaled to the larger screen).
+a photo frame and a Pomodoro timer. It is on the X3, X4 Pro, X4 Classic and Metalio E-INK4 Plus (scaled to
+its larger screen). The original X4 has no clock chip, so it has no Desk (since 2.14.0).
 
 Open it from the **Desk** tile on the **Apps** tab, or from the weather card on **Today**.
 **Back** leaves Desk.
@@ -69,7 +69,7 @@ On USB power the forecast refreshes every 10 minutes; on battery, as set in **We
 battery** (every 30 minutes, hour or 2 hours). A failed update is tried again up to three
 times at once; failures in a row wait 15, then 30, then 60 minutes.
 
-## Battery saver (X3, X4 Pro and Metalio Plus)
+## Battery saver (X3, X4 Pro, X4 Classic and Metalio Plus)
 
 On battery, after 30 seconds without a button press on the Main page, Desk switches to its
 battery saver: the clock moves every minute, the weather follows **Weather on battery**, and
@@ -79,11 +79,10 @@ the PC strip is off. The bottom line reads *Battery saver · press power to use*
 - **Hold the power button** to power the reader off.
 - **Plug in USB** to leave the saver.
 
-The X3 light-sleeps between minutes; the X4 Pro deep-sleeps and redraws on each wake; the
+The X3 light-sleeps between minutes; the X4 Pro and X4 Classic deep-sleep and redraw on each wake; the
 Metalio Plus parks in its standby and restarts each minute to redraw (only the changed digits
 move). The screen gets a clean refresh every 3 hours on the X3 and every 15 minutes on the
-X4 Pro and the Plus. On the X4 and X4 Classic, Desk on battery leaves sleeping to the reader's
-own sleep.
+X4 Pro, the X4 Classic and the Plus. The X4 Classic's saver has not been tried on a unit yet.
 
 **Quiet nights** slow the clock to every 30 minutes and stop the weather between the hours
 you set.
@@ -160,7 +159,8 @@ date for a one-off), then `alarm` or `reminder` (optional, reminder by default),
 
 ## PC page and the desk agent
 
-The PC page reads a small agent that runs on your computer (Windows, macOS or Linux). It is a
+The PC page is off until you turn it on in **Settings > Apps & features > Desk > PC Page** (since 2.14.0).
+It reads a small agent that runs on your computer (Windows, macOS or Linux). It is a
 Python script; the reader and the computer must be on the same network.
 
 ### Installing the agent

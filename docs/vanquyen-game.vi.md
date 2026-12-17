@@ -344,13 +344,12 @@ Tiên) hiện trên Động phủ. Kỷ lục Trấn Yêu Tháp và đệ tử c
 
 ## Thẻ trên Hôm nay
 
-Thẻ **Hôm nay** có một thẻ Vạn Quyển: hộ pháp, cảnh giới và tiểu cảnh với thanh tiến độ, và
-một dòng ngắn báo những gì đang chờ, như có cơ duyên, yêu thú chờ, thú vừa nở, trứng mới,
-pháp bảo mới, ô ấp trống, tông môn có tin mới, linh điền cần chăm (cây chín, cây héo,
-hay hôm nay thời tiết xấu), đủ thể lực leo Trấn Yêu Tháp, có người xin bái sư hay đệ tử mang quà về. Chọn hoặc chạm vào thẻ để mở trò chơi. Trò chơi không bao giờ
-làm phiền lúc đang đọc sách.
+Vạn Quyển có tab riêng trên thanh tab (và một ô trong **Ứng dụng**). Khi có việc đang chờ, như có cơ duyên,
+yêu thú chờ, thú vừa nở, trứng mới, pháp bảo mới, ô ấp trống, tông môn có tin mới, linh điền cần chăm (cây chín,
+cây héo, hay hôm nay thời tiết xấu), đủ thể lực leo Trấn Yêu Tháp, có người xin bái sư hay đệ tử mang quà về, một
+chấm hiện trên biểu tượng của nó. Trò chơi không bao giờ làm phiền lúc đang đọc sách.
 
-Có thể tắt thẻ này bằng **Vạn Quyển trên Hôm nay** trong **Cài đặt > Ứng dụng & tính năng**.
+**Cài đặt > Hiển thị > Thanh tab** ẩn tab này (ô trong Ứng dụng vẫn còn).
 
 ## Màn hình ngủ
 

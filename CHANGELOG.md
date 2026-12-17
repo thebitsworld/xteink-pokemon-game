@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.14.0] - 2026-12-17
+
 ### Changed
 
 - **X4 Classic: set up like the X4 Pro** (the same ESP32-S3 with 8 MB PSRAM): Bluetooth, HTTPS and small allocations
@@ -16,7 +18,8 @@
 ### Fixed
 
 - **Vạn Quyển on button readers with a screen calibration**: the cave's Linh điền / Trận pháp / Luyện đan tiles no
-  longer run under the button hints (seen on an X4).
+  longer run under the button hints (seen on an X4), and the page strip keeps the six page names whole on the X4's
+  narrower screen.
 
 
 ## [2.13.0] - 2026-12-17

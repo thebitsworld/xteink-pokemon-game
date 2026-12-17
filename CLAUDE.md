@@ -5,7 +5,7 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. Earlier handoff notes are archived in
 [docs/development/handoff-history.md](docs/development/handoff-history.md) (and git history before 2026-10-08).
 
-## Where things stand (2026-12-17 night, v2.13.0 released; main = the release)
+## Where things stand (2026-12-17 night, v2.14.0 released; main = the release)
 
 - Open work, on-unit checks, ideas and the owner's decisions: [PLAN.md](PLAN.md) only. What shipped:
   [CHANGELOG.md](CHANGELOG.md). Every earlier handoff note (feature history, measurements, how things were found):
@@ -29,6 +29,12 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   Drawn); X3 covers go on after a cancel (PLAN 158: `cover_at.bin` keeps the stored range or the ZIP entry; tried on
   the X3: the retry had opf=0), coverless books marked at once, `\` in cover hrefs.
 - **Release: follow docs/release-checklist.md "Release steps"** (owner, 2026-12-16: every release the same way).
+- **v2.14.0 (2026-12-17, after 2.13.0):** X4 Classic built like the X4 Pro (PSRAM for NimBLE / TLS / small
+  allocations, Wi-Fi cap, trimmed TinyUSB, no core dump, SCSI wrap, USB Drive cable-out via STAT, Desk battery loop,
+  async display init; `wsl_build_units.sh x4classic`), no Desk without an RTC (`halClock.isAvailable()`: the X4),
+  Desk PC page off by default, `vanQuyenHomeScreen` removed, Vạn Quyển `bottomReserve` = `getButtonHintsReserve`
+  (a calibrated bottom inset), simulator env `pokemon-simulator-X4` (480x800, no RTC; not in run_simulator_smoke_test.py;
+  screen calibration in a simulator: `CROSSINK_CALIBRATION_PATH`, edges max 32). PLAN 192: a separate X4 image, waiting.
 - **v2.13.0 (2026-12-17) carries everything below since v2.12.0** (PLAN group B2): the getting-started guide
   (PLAN 178, `WelcomeActivity`, `APP_STATE.welcomeStep`), What's New revision 5 (label 2.13; tab bar, Carousel quotes,
   .ttf / .otf, Save Looked-up Words; `sim_ui_shots.sh` with `{"releaseNotesSeen":0,"welcomeStep":255}` did NOT open it

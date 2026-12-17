@@ -565,7 +565,7 @@ Which entries you see depends on your device. Button devices show **Front Button
 
 - **Pokémon**, **Vạn Quyển**, **Applications** and **Photo Slideshow**: Turn each feature on or off. **Vạn Quyển orientation** plays it in **Automatic**, **Portrait** or **Landscape**; see [Vạn Quyển](./vanquyen-game.md).
 
-- **Desk Settings**: What Desk shows and how it behaves (including the **Reading Strip** and, on the Metalio E-INK4 Plus, **Reminders and alarms**); see [Desk mode](./desk.md).
+- **Desk Settings**: What Desk shows and how it behaves: each page on or off (the **PC Page** is off until you turn it on), the **Reading Strip** and, on the Metalio E-INK4 Plus, **Reminders and alarms**; see [Desk mode](./desk.md). The original X4 has no clock chip and no Desk.
 
 - **AI** (Metalio E-INK4 Plus): Keys and models for **Ask AI** in the reader (Claude, Gemini, ChatGPT or an **OpenAI-compatible service** such as Groq, OpenRouter or Cerebras; paste a key on a web page opened from a QR code) and, on the Plus, the voice assistant. On the Plus, **Answered by** can also be **Xiaozhi (free)**, and **Answer voice** picks who reads answers aloud: **On the reader** (the read-aloud voices in `/voices/`, no request to the AI service), **AI service**, or **Automatic** (the reader's voices when they are on the card).
 
