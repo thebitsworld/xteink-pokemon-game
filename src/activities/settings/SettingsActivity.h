@@ -432,6 +432,11 @@ class SettingsActivity final : public Activity {
     enterCategory(index);
     requestUpdate();
   }
+  void simulatorSelectRow(const int index) {
+    selectedSettingIndex = index;
+    showSettingSelection = true;
+    requestUpdate();
+  }
   int simulatorSelectedIndex() const { return selectedSettingIndex; }
   bool simulatorOptionPopupActive() const { return optionPopup.isActive(); }
 #if CROSSINK_SCALABLE_FONTS
