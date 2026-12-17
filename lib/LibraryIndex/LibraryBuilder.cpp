@@ -923,7 +923,12 @@ struct DedupFrame {
   ~DedupFrame() { state.activeDedupCount = base; }
 };
 
-void walk(WalkState& st, const std::string& path, const int depth) {
+// xteink-pokemon: `opened` is the folder's handle when the caller has one (the entry its parent's openNextFile()
+// returned). Opening a folder by path makes FAT read every folder on the way from their first entry, and the parent
+// was once closed and reopened by path around each subfolder: work that grew with the square of the subfolders
+// (CrossPoint #4603). The parent now stays open while a subfolder is walked; at most LIBRARY_MAX_DEPTH + 1 folders
+// are open at once.
+void walk(WalkState& st, const std::string& path, const int depth, HalFile opened = HalFile()) {
   if (st.failed || depth > LIBRARY_MAX_DEPTH || isLibraryResourceDirectory(path)) return;
 
   // xteink-pokemon: a resumed walk enters the folders it stood in, in order, and goes on where each one was left.
@@ -932,7 +937,7 @@ void walk(WalkState& st, const std::string& path, const int depth) {
   const uint16_t dedupBase = resumeHere ? resumeFrame.dedupBase : st.activeDedupCount;
   const DedupFrame dedupFrame{st, dedupBase};
 
-  HalFile dir = Storage.open(path.c_str());
+  HalFile dir = opened ? std::move(opened) : Storage.open(path.c_str());
   if (!dir || !dir.isDirectory()) {
     LOG_LIBIDX_ERR("cannot open library directory %s", path.c_str());
     if (dir) dir.close();
@@ -975,17 +980,10 @@ void walk(WalkState& st, const std::string& path, const int depth) {
   if (resumeHere) {
     if (depth < st.resumeDepth) {
       // It was inside a subfolder: that one first, then the entries after it.
-      dir.close();
       walk(st, st.framePaths[depth + 1], depth + 1);
       if (st.failed) {
+        dir.close();
         noteStop(resumeFrame.position, true);
-        return;
-      }
-      dir = Storage.open(path.c_str());
-      if (!dir || !dir.isDirectory()) {
-        if (dir) dir.close();
-        LOG_LIBIDX_ERR("cannot reopen directory %s", path.c_str());
-        st.failed = true;
         return;
       }
     } else {
@@ -1019,25 +1017,20 @@ void walk(WalkState& st, const std::string& path, const int depth) {
     const uint32_t size = isDir ? 0 : static_cast<uint32_t>(entry.fileSize());
     const uint32_t creationTime = isDir ? 0 : entry.creationTime();
     const uint32_t modificationTime = isDir ? 0 : entry.modificationTime();
-    entry.close();
+    if (!isDir) entry.close();
 
-    if (st.nameBuf[0] == '\0' || isHiddenOrSidecar(st.nameBuf) || (isDir && isSystemDirectory(st.nameBuf))) continue;
+    if (st.nameBuf[0] == '\0' || isHiddenOrSidecar(st.nameBuf) || (isDir && isSystemDirectory(st.nameBuf))) {
+      if (entry) entry.close();
+      continue;
+    }
     const std::string name(st.nameBuf);
 
     if (isDir) {
       const size_t resumePosition = dir.position();
-      dir.close();
-      walk(st, joinLibraryPath(path, name), depth + 1);
+      walk(st, joinLibraryPath(path, name), depth + 1, std::move(entry));
       if (st.failed) {
+        dir.close();
         noteStop(static_cast<uint32_t>(resumePosition), true);
-        return;
-      }
-
-      dir = Storage.open(path.c_str());
-      if (!dir || !dir.isDirectory() || !dir.seekSet(resumePosition)) {
-        if (dir) dir.close();
-        LOG_LIBIDX_ERR("cannot resume directory %s at %u", path.c_str(), static_cast<unsigned>(resumePosition));
-        st.failed = true;
         return;
       }
       continue;

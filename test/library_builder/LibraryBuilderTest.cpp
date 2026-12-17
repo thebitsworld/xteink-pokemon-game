@@ -302,14 +302,20 @@ TEST_F(LibraryBuilderTest, FileTypesKeepMarkdownSeparateAndIncludeXtch) {
   EXPECT_TRUE(recordAtPath(index, "/graphic.xtch", record));
 }
 
-TEST_F(LibraryBuilderTest, DirectoryResumeFailureRetainsPreviousIndex) {
+// xteink-pokemon: the parent folder stays open while a subfolder is walked (PLAN 161), so a plain scan never
+// reopens it by path and seeks back: a card that cannot seek still scans every folder.
+TEST_F(LibraryBuilderTest, SubfolderWalkNeedsNoParentSeek) {
   initial();
-  const auto old = fake::files[INDEX]->bytes;
   fake::add("/aa-folder/c.txt");
+  fake::add("/zz.txt");
   fake::failDirectorySeek = true;
 
-  EXPECT_FALSE(buildLibraryIndex("/", stats, false));
-  EXPECT_EQ(fake::files[INDEX]->bytes, old);
+  ASSERT_TRUE(buildLibraryIndex("/", stats, false));
+  LibraryIndexFile index;
+  ASSERT_TRUE(index.open(INDEX));
+  ClixRecord record{};
+  EXPECT_TRUE(recordAtPath(index, "/aa-folder/c.txt", record));
+  EXPECT_TRUE(recordAtPath(index, "/zz.txt", record));
 }
 
 TEST_F(LibraryBuilderTest, DirectoryIterationFailureRetainsPreviousIndex) {
