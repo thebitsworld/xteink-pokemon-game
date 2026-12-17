@@ -7797,12 +7797,35 @@ class SimulatorSmokeTest {
           fail("Release Notes row is not last in Updates");
         for (int i = 0; i < SettingsActivity::CATEGORY_SYSTEM; ++i) addTap(MappedInputManager::Button::Confirm);
         inputScript.push_back(render("Release Notes System tab", 3));
-        // PLAN 179: count Down from the first row (the lists wrap, so Down past the end and Up back lands elsewhere).
-        for (size_t i = 0; i + 2 < settings.size(); ++i)
+        releaseNotesPhase = 31;
+        break;
+      }
+      case 31: {
+        // PLAN 179: move from wherever the cursor is, read from the activity, to the Updates row.
+        auto* settingsActivity = dynamic_cast<SettingsActivity*>(activityManager.simulatorCurrentActivity());
+        if (!settingsActivity) fail("Expected Settings on the System tab");
+        const auto settings = buildSystemSettingsParentList(getSettingsList());
+        LOG_INF("SMOKE", "Release Notes: category %d row %d of %u", settingsActivity->simulatorCategoryIndex(),
+                settingsActivity->simulatorSelectedIndex(), static_cast<unsigned>(settings.size()));
+        if (settingsActivity->simulatorCategoryIndex() != SettingsActivity::CATEGORY_SYSTEM)
+          fail("Settings opened category %d, not System", settingsActivity->simulatorCategoryIndex());
+        for (int i = std::max(0, settingsActivity->simulatorSelectedIndex()); i < static_cast<int>(settings.size()) - 2;
+             ++i)
           addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
         addTap(MappedInputManager::Button::Confirm);
         inputScript.push_back(render("Updates opened from System", 3));
-        for (size_t i = 0; i + 1 < updates.size(); ++i)
+        releaseNotesPhase = 32;
+        break;
+      }
+      case 32: {
+        auto* settingsActivity = dynamic_cast<SettingsActivity*>(activityManager.simulatorCurrentActivity());
+        if (!settingsActivity || settingsActivity->simulatorActiveSubmenu() != SettingAction::SystemUpdates)
+          fail("System > Updates did not open");
+        const auto updates = buildSystemUpdatesSettingsList(getSettingsList());
+        LOG_INF("SMOKE", "Release Notes: Updates row %d of %u", settingsActivity->simulatorSelectedIndex(),
+                static_cast<unsigned>(updates.size()));
+        for (int i = std::max(0, settingsActivity->simulatorSelectedIndex()); i < static_cast<int>(updates.size()) - 1;
+             ++i)
           addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
         addTap(MappedInputManager::Button::Confirm);
         inputScript.push_back(render("Release Notes opened from Settings", 4));
