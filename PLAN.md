@@ -10,19 +10,8 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
 
 ## A. Lỗi đang mở
 
-(1 - tai nghe Bluetooth không có tiếng - đã sửa 2026-12-05, xem "Đã xong".)
+(1 - tai nghe Bluetooth không có tiếng - đã sửa 2026-12-05; 148, 152, 179 smoke test - sửa 2026-12-17: xem "Đã xong".)
 
-148. [nhỏ] **Smoke test X4 Pro dừng ở "Recently Opened built the missing Library index"** (thấy 2026-12-13): bước
-     RecentLibrary của `SimulatorSmokeTest` mong chỉ mục Thư viện chưa được dựng, nhưng quét ngầm (`library_scan`,
-     v2.9.1) dựng nó trong lúc chờ. Cần sửa bước kiểm tra cho hợp với quét ngầm (không phải lỗi của máy).
-179. [nhỏ] **Smoke test X3 `--release-notes` và `--lua-apps` hỏng từ trước** (thấy 2026-12-16, đã hỏng ở v2.11.1 và
-     v2.12.0, không do 178): release-notes - Xác nhận ở Cài đặt > Hệ thống > Cập nhật không mở "Có gì mới" trong
-     smoke ("Expected current activity: ReleaseNotes"), dù làm bằng tay trên giả lập thì mở được; lua-apps - ô đầu
-     của Ứng dụng giờ là Pokémon nên Xác nhận không mở Trình chiếu ("Expected current activity: Slideshow"). Cần sửa
-     kịch bản test. Cùng ngày: v2.12.0 thiếu 1 chỗ trong `BASE_SETTINGS_CAPACITY` cho Cỡ chữ giao diện (smoke báo
-     "Base settings allocation mismatch"; chỉ cấp phát lại, không hỏng gì trên máy) - đã sửa ở main. Còn: smoke
-     X3 / X4 Pro tuyến cơ bản (không cờ) dừng ở "Full Library did not build its deferred index" (đã hỏng ở 53242d2ca,
-     trước đợt 182, nên không do 182; phần Thư viện quét ngầm từ v2.11.0 - cần xem lại bài test).
 186. [nhỏ] **Plus: gạch chân liên kết trong mục lục che dấu nặng** (thấy 2026-12-17 trên ảnh giả lập khi Plus đọc
      bằng `notoui`, 185): vạch kẻ nằm đúng chỗ dấu dưới chữ (thước Noto). Cần dời gạch chân xuống hoặc ngắt ở chỗ có
      dấu.
@@ -36,7 +25,7 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
 
 2. **Bản phát hành tiếp theo** (chỉ khi chủ bảo; tải lại `xteink-pokemon-vanquyen-art.zip` mỗi lần). Các bước phát hành: [release-checklist.md](docs/release-checklist.md) "Release steps". Trên main chưa phát hành: nhóm B2 (178, 180-185, 187-188) cùng chuyển tab nhanh hơn, "Có gì mới" bản 4, gói ngôn ngữ tự khởi động lại. Đã phát hành: v2.12.0, 2026-12-16: Cỡ chữ giao diện Mặc định / Nhỏ (177), Hôm nay trên X4 Pro / Plus nhanh hơn (157, Plus 1,45 -> 0,42 s), bìa bị dừng làm tiếp, sách không bìa đánh dấu ngay, bìa có đường dẫn `\` (158). Trước đó v2.11.1, 2026-12-15: đồng bộ ngày giờ hỏi ba máy chủ NTP (chỉ thử trên Plus, xem 175). Trước đó v2.11.0, 2026-12-15: Thư viện quét tiếp từ chỗ dừng và hiện sách dần trên thẻ mới, mở tệp theo vị trí đã nhớ trong thư mục lớn, nút Dùng thông tin trong sách, Kiểu phím Cũ / Mới. Trước đó v2.10.0, 2026-12-14: Carousel ở Hôm nay, Thư viện dạng danh sách, phím mới trên máy nút (giữ phím cạnh đổi tab), bìa sách làm một lần giữ trên thẻ / nhận đúng định dạng / đọc OPF chỉ tới bìa / giải mã thẳng từ sách / phím dừng được / trang hiện trước, mất thẻ không lặp cảnh báo, khởi động không thẻ chờ thẻ, sửa treo Cài đặt (X3 của chủ chạy 40b61eb6a: "khá ổn"; X4 Pro, Plus chưa thử); v2.9.1, 2026-12-13: Thư viện quét ngầm, không quét lại khi khởi động, xóa sách không quét lại, lần quét đầu theo tên tệp trước (X3 của chủ chạy v2.9.1 2026-12-13: vào Thư viện không phải đợi nữa; Plus chưa thử); v2.8.2, 2026-12-11: ảnh xám và chữ giao diện nhanh hơn (đo trên máy); v2.8.1, 2026-12-10: Vạn Quyển nhanh hơn, thanh vuốt kiểu điện thoại, xoay 90° cho phím Plus; v2.8.0, 2026-12-10: Vạn Quyển linh điền, tông môn (3 giai đoạn), Tàng Kinh Các, công pháp cần linh căn, tiết khí và lễ, trận pháp, Trấn Yêu Tháp, đệ tử (save v17), bảng chuỗi 32-bit, sửa ảnh xám nhạt trên Plus, sửa ngôn ngữ SD tự đặt bị về tiếng Anh, đột phá cân bằng lại (140-141), site có mục Vạn Quyển; v2.7.0, 2026-12-09: Vạn Quyển đốn ngộ, đạo tâm, tâm ma, lò luyện đan, giao diện mới, tên tiếng Anh; v2.6.0, 2026-12-09: game Vạn Quyển, ảnh 16 mức xám trên Plus, sửa lẫn tiếng Anh, X4 Pro thoát ổ USB khi rút cáp; v2.5.6, 2026-12-09: 117 xóa trắng trước màn ngủ, 118 dòng học dung lượng pin; v2.5.5: 116 lịch sử pin + biểu đồ chu kỳ, sửa chữ "Không bao giờ"; v2.5.4: mốc tự tắt; đều chưa thử trên máy). Nhóm C vẫn chờ thử trên máy.
 3. **Web flasher**: Plus có Update / Full / Restore / Backup (đã chạy Full và Update trên máy; Restore, Backup only
-   chưa thử). Xteink chỉ có Cài đặt + Backup (chưa thử từ trình duyệt); [nhỏ] **thiếu Restore cho Xteink**.
+   chưa thử). Xteink có Cài đặt, Backup và (2026-12-17) Restore (chưa thử từ trình duyệt).
 
 ## B2. Trên main, chưa phát hành (đã push, chờ thử trên máy)
 
@@ -479,7 +468,6 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      (cứ 0,8 s thêm một tab); menu và Cài đặt theo lại CrossInk gốc (phím trước lên/xuống, phím cạnh đổi nhóm/giá trị).
      Thử trên simulator X3; bản X3 f8a68f614 ở C:/Users/VuTQ/firmware-test (thẻ đã rút, chưa chép). Xem trên máy: menu
      trong sách, Pokémon/Vạn Quyển, ngang màn hình. X4 thường không có máy để thử.
-152. (gộp vào 179, 2026-12-17) Smoke test tuyến cơ bản dừng ở "Full Library did not build its deferred index".
 153. **(máy)** [nhỏ] **X4 Pro chậm từ lúc bật máy sau khi lên v2.10.0** (2026-12-14, một người dùng, thẻ 11k sách):
      Thư viện ghi "1/951 Đang cập nhật..." = việc quét ngầm đang chạy. Trên S3 nó chạy ở lõi riêng nhưng dùng chung thẻ
      và không dừng khi bấm/chạm, nên mọi lần đọc thẻ của Hôm nay/Thư viện phải chờ. Sửa (4587dbc39, v2.10.x): sau mỗi
@@ -676,26 +664,9 @@ nhiều, không merge thẳng được. Link PR: `https://github.com/crosspoint-
 
 Liên quan trực tiếp tới việc đang làm:
 
-161. [nhỏ] **Quét Thư viện không mở lại thư mục theo đường dẫn** (#4603, port từ fork của jpirnay). `walk()` trong
-     `lib/LibraryIndex/LibraryBuilder.cpp` đóng thư mục cha, `Storage.open(path)` thư mục con, rồi `Storage.open(path)`
-     thư mục cha lại + `seekSet`: mỗi lần mở theo đường dẫn FAT đọc thư mục cha từ entry đầu, nên công việc tăng theo
-     bình phương số thư mục con (CrossPoint: 1.500 thư mục ~1,1 triệu entry). Cách của họ: giữ handle thư mục cha, đi
-     vào thư mục con bằng handle `openNextFile()` đã trả về. Fork cần giữ phần quét tiếp (`WalkFrame.position`) và
-     xem số file mở cùng lúc trên X3 (lý do có thể của việc đóng thư mục cha). Hợp với 153 (thẻ 10k sách); đo trên
-     thẻ nhiều thư mục con trước và sau.
-163. [nhỏ] **Giữ file EPUB mở khi dựng cache sách** (#4619): không mở/đóng ZIP mỗi bước, nhớ vị trí file trong ZIP
-     sau lần dò kích thước (`restartMemberSearch()`), mở sách lần đầu nhanh ~13% (Sticky). Fork chưa có.
-165. [nhỏ] **Phím Nguồn: bấm ngắn hay giữ khi đánh thức** (#4765): họ chỉ xét phím 10 ms nên một cú chạm cũng làm máy
-     thức; nay phải giữ 400 ms trừ khi bấm ngắn được đặt là Ngủ. Kiểm tra HalGPIO / đánh thức của fork (X3/X4/X4 Pro).
-166. [nhỏ] **Lưu từ đã tra từ điển** (#4294, cài đặt "Save Vocabulary Lookups", mặc định tắt): ghi `/Vocabulary.txt`
-     dạng JSON Lines (từ, nghĩa, thời điểm, sách, tác giả, chương, trang) để làm flashcard / nhập Anki. Có thể nối với
-     Ask AI "Vocabulary" của fork.
 
 Để sau / tham khảo:
 
-167. [nhỏ] **Giải phóng cache font sau khi dựng chương** (#4469): ZIP cần khối liền 32 KB, có lúc chỉ còn 32.756 B
-     vì cache font chia nhỏ heap. Họ xả cache font sau khi dựng chương, giữ tốc độ CPU khi chuẩn bị trang sau, xả bản
-     chụp màn hình 48 KB của thanh công cụ trước khi dựng chương khác. Đáng xem cho X3.
 168. [vừa] **Vẽ trang nhanh hơn trên máy có PSRAM** (#4601): ít lượt vẽ viền xám chữ hơn (giữ dữ liệu màn hình trong
      PSRAM), đọc các glyph gần nhau trên thẻ một lần, gửi dữ liệu theo khối lớn; EEGO A4 nhanh ~100 ms mỗi trang. Cho
      X4 Pro / Plus; đụng GfxRenderer và SdCardFont.
@@ -715,7 +686,8 @@ Liên quan trực tiếp tới việc đang làm:
 174. [lớn] **Chữ Ấn Độ (Indic) không cần HarfBuzz** (#3787) và font Nhật / Trung trong Manage Fonts (#4405, #4662,
      #4674): chỉ khi có người dùng cần. Phông SD riêng của fork là thebitsworld/xteink-pokemon-fonts.
 
-Đã có trong fork, không cần làm: `-DHAVE_MAX_FRAGMENT` (#4296), bảng font dựng sẵn dùng chung
+Đã có trong fork, không cần làm: 165 phím Nguồn khi đánh thức (#4765: `HalGPIO::verifyPowerButtonWakeup` đòi giữ
+đủ thời gian nhấn dài, trừ khi bấm ngắn là Ngủ / Chỉ đánh thức), `-DHAVE_MAX_FRAGMENT` (#4296), bảng font dựng sẵn dùng chung
 (`share_builtin_tables.py`, #4609), bỏ qua thư mục đặc biệt khi quét (#4373: `isLibraryResourceDirectory`, quét
 `/books` nếu có), xoá DNS cache trong ngữ cảnh TCP/IP (#4562: `TrustedTime` đã gọi `dns_clear_cache` qua
 `esp_netif_tcpip_exec`), lệnh serial bấm phím / chạm (#4678: `CROSSINK_SERIAL_INPUT`). Kiểm 2026-12-17: 162 % tiến độ
@@ -804,6 +776,23 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
   (feat/pokemon-lazy-ram bec14e9a3, feat/reader-speed-1 59bf66ab8, fix/x3-ota 8a7f6e9ee - khôi phục được bằng SHA).
 
 ## Đã xong
+
+- **2026-12-17 (main, chưa phát hành, chưa thử trên máy)**: việc nhỏ chủ chọn:
+  - **161** quét Thư viện giữ thư mục cha mở và vào thư mục con bằng handle `openNextFile()` trả về (không mở lại
+    theo đường dẫn + `seekSet`; tối đa LIBRARY_MAX_DEPTH + 1 thư mục mở cùng lúc). Host test: quét qua thư mục con
+    không cần seek. Thẻ của chủ (một thư mục /books) gần như không đổi; lợi cho thẻ nhiều thư mục con.
+  - **163** `Epub::load()` đọc mọi mục ZIP qua một handle mở (`withZip`, `ZipHold`); lần đọc lồng trong lúc handle
+    đang dùng có ZipFile riêng. Smoke X3 / X4 Pro: mở, dàn và đọc EPUB đúng.
+  - **166** Cài đặt > Đọc sách > **Lưu từ đã tra** (tắt mặc định, `saveVocabulary`): mỗi từ từ điển biết ghi một dòng
+    JSON vào /Vocabulary.txt (từ, nghĩa ngắn ~300 byte, giờ máy, sách, tác giả, chương, trang trong chương;
+    `src/util/VocabularyLog`).
+  - **167** trước khi dựng chương, bộ đệm giải nén font có sẵn (FontDecompressor) được xả cùng cache font thẻ (X3/X4).
+  - **179 / 148 / 152** smoke test: bước Thư viện chờ lượt quét ngầm dựng chỉ mục; Thư viện dạng danh sách trên máy
+    phím; lua-apps bước qua ô Pokémon / Vạn Quyển; release-notes mở thẳng nhóm Hệ thống. X3: cơ bản, --lua-apps,
+    --release-notes, --pokemon, --home-navigation, --dictionary qua; X4 Pro cơ bản qua.
+    `scripts/dev/sim_smoke_routes.sh` chạy các tuyến trong bản clone WSL.
+  - **3** web flasher: Khôi phục bản sao lưu cho Xteink (kiểm cỡ flash và MAC trong tên tệp).
+  Ảnh thử C:/Users/VuTQ/firmware-builds/test-a6e380375 (X4 Pro 99,1% / 6.497.336 B, còn ~56 KB; Plus 91,1%; X3 98,5%).
 
 - **2026-12-17 (dời xuống từ danh sách mở)**: 142 và 177 đã làm, phần còn lại bị bỏ (xem "Đã bỏ"):
   142. [lớn] **Sách MOBI / AZW3** (tệp không có DRM; không gỡ DRM). **Đã duyệt 2026-12-11, đang làm (trước 119):** máy tự đọc

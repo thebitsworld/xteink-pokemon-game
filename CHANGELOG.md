@@ -32,6 +32,11 @@
   under `/.fonts` (or upload them on the File Transfer page) and pick it in Font Family; any size from 8 to 22 pt, TTF
   Rendering options (hinting, grayscale / monochrome, weight, slant) and publishers' embedded fonts. TrueType and
   PostScript (CFF) outlines both open. The built-in Noto Sans stays.
+- **Save Looked-up Words** (Settings > Reader, off by default): every word the dictionary knew is added to
+  `/Vocabulary.txt`, one JSON line each with its short definition, the time, the book, author, chapter and page, for
+  flashcards or an Anki import.
+- **Web flasher: Restore a backup on X3 / X4 / X4 Classic / X4 Pro**, as on the Plus. The page checks the backup is
+  the size of the reader's flash and, from its file name, that it was made from the same reader.
 
 ### Changed
 
@@ -42,6 +47,10 @@
 - **Built-in fonts are unpacked into PSRAM at start** on the X4 Classic, X4 Pro and Plus (under 0.1 s), so text draws
   straight from memory instead of unpacking letters while drawing.
 - **MOBI / AZW3 books and full-size progressive JPEGs on the X4 Classic**, as on the X4 Pro.
+- **Opening a book for the first time reads it through one open file** instead of opening the book again for each
+  part it reads.
+- **The Library scan walks subfolders without reopening their parent folder**, much faster on cards with many folders.
+- **X3 / X4: more free memory when a chapter is laid out**: the built-in fonts' unpacked letters are let go first.
 
 ### Removed
 
