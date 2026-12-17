@@ -70,6 +70,8 @@ class UITheme {
   static int getHintSafeX(const GfxRenderer& renderer, int x, int width);
   static Rect getHeaderRect(const GfxRenderer& renderer, int height);
   static Rect getHeaderRect(const GfxRenderer& renderer, int height, const Rect& area);
+  // A header's top for an area starting at areaTop: 0 when that top is only the panel's hidden rows.
+  static int getHeaderTop(const GfxRenderer& renderer, int areaTop);
 
  private:
   // Global text-size changes select an immutable variant, rather than rewriting

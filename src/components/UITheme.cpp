@@ -354,14 +354,22 @@ int UITheme::getTopStatusBarInset(const GfxRenderer& renderer) {
 
 Rect UITheme::getHeaderRect(const GfxRenderer& renderer, const int height) {
   const auto insets = renderer.getViewableInsets().rotated(static_cast<unsigned>(renderer.getOrientation()));
-  // drawDisplayStatusBar adds the existing board offset exactly once.
-  const int y =
-      std::max(static_cast<int>(insets.edges[0]), getTopStatusBarY(renderer) - getTopStatusBarInset(renderer));
+  // xteink-pokemon: from the top of the screen, as the tab screens and Settings draw their status line and title
+  // (the Inkdex header draws its own status line inside the rect); the viewable inset and the reader's status-bar
+  // offset put sub-screens' titles ~10 px below Settings' on the X3 (PLAN 134).
   const auto panel = HalScreenCalibration::panelLayout();
   const auto corners = renderer.getViewableInsets().corners(static_cast<unsigned>(renderer.getOrientation()));
   const int left = std::max<int>(insets.edges[3], corners[0]);
   const int right = std::max<int>(insets.edges[1], corners[1]);
-  return Rect{left, y + panel.headerOffsetY, renderer.getScreenWidth() - left - right, height};
+  return Rect{left, panel.headerOffsetY, renderer.getScreenWidth() - left - right, height};
+}
+
+int UITheme::getHeaderTop(const GfxRenderer& renderer, const int areaTop) {
+  // An area's top that is only the panel's hidden rows (a safe area's viewable inset) does not move the header; one
+  // below them (the key hints, portrait inverted) does.
+  int top = 0, right = 0, bottom = 0, left = 0;
+  renderer.getOrientedViewableTRBL(&top, &right, &bottom, &left);
+  return areaTop <= top ? 0 : areaTop;
 }
 
 Rect UITheme::getHeaderRect(const GfxRenderer& renderer, const int height, const Rect& area) {
@@ -369,7 +377,7 @@ Rect UITheme::getHeaderRect(const GfxRenderer& renderer, const int height, const
   const int right = std::min(header.x + header.width, area.x + area.width);
   header.x = std::max(header.x, area.x);
   header.width = std::max(0, right - header.x);
-  header.y = std::max(header.y, area.y);
+  header.y = std::max(header.y, getHeaderTop(renderer, area.y));
   return header;
 }
 

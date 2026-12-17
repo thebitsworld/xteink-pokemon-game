@@ -66,7 +66,7 @@ Rect headerRect(const GfxRenderer& renderer, const MappedInputManager& input) {
 
 Rect headerRect(const GfxRenderer& renderer, const MappedInputManager& input, const Rect& area) {
   auto header = UITheme::getHeaderRect(renderer, height(UITheme::getInstance().getMetrics(), input), area);
-  header.y = std::max(0, area.y);
+  header.y = UITheme::getHeaderTop(renderer, std::max(0, area.y));
   return header;
 }
 
@@ -79,7 +79,7 @@ Rect compactHeaderRect(const GfxRenderer& renderer) {
 
 int contentTop(const GfxRenderer& renderer, const MappedInputManager& input, const int areaTop) {
   const auto header = headerRect(renderer, input);
-  return std::max(areaTop, header.y) + header.height;
+  return std::max(UITheme::getHeaderTop(renderer, areaTop), header.y) + header.height;
 }
 
 bool wasTapped(const MappedInputManager& input, const Rect& header) {
