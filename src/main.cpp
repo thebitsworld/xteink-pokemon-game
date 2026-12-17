@@ -753,7 +753,7 @@ void notifyQuickLockChanged() {
 // battery still sleeps for real. Returns true when it took over the sleep.
 bool deskTakesSleep() {
 #if CROSSINK_DESK
-  if (!SETTINGS.deskOnSleep) return false;
+  if (!SETTINGS.deskOnSleep || !halClock.isAvailable()) return false;  // no Desk without an RTC (the X4)
   // A press right after Desk opened is the impatient repeat of the one that woke it: keep Desk.
   if (DeskActivity::justOpened()) return true;
   if (!deskpower::externalPower() && powerManager.getBatteryPercentage() < 10) return false;
@@ -1935,6 +1935,10 @@ void setup() {
   // Apply brightness and wake policy only after the saved settings are loaded.
   Frontlight.initializeHardware();
   SETTINGS.loadFromFile();
+#if CROSSINK_DESK
+  // No Desk without an RTC (the X4): "Sleep opens Desk" would keep the power button's actions hidden.
+  if (!halClock.isAvailable()) SETTINGS.deskOnSleep = 0;
+#endif
 #if FREEINK_DEVICE_EEGO_A4
   // Up + Down resets EEGO, so every boot must restore touch as the recovery path.
   SETTINGS.disableReaderTouchscreen = 0;

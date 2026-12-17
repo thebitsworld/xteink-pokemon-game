@@ -42,6 +42,8 @@
 #include "activities/audiobook/AudiobookListActivity.h"
 #endif
 #if CROSSINK_DESK
+#include <HalClock.h>
+
 #include "activities/desk/DeskActivity.h"
 #endif
 #include "fontIds.h"
@@ -507,8 +509,8 @@ class ApplicationsActivity : public Activity {
 
 #if CROSSINK_DESK
     // Desk mode (docs/development/desk-mode-plan.md). A Home entry and "Start in Desk" come
-    // with its settings page.
-    {
+    // with its settings page. A reader without an RTC (the X4) has no Desk: no clock to show (owner, 2026-12-17).
+    if (halClock.isAvailable()) {
       AppEntry deskApp;
       deskApp.name = "Desk";
       deskApp.detail = tr(STR_DESK_APP_DETAIL);

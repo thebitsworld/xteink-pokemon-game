@@ -735,7 +735,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // saver), since the light's PWM stops in sleep.
   uint8_t deskLightAwake = 0;
   uint8_t deskShowCalendar = 1;  // pages after the clock
-  uint8_t deskShowPc = 1;
+  uint8_t deskShowPc = 0;  // off by default (owner 2026-12-17): most readers have no PC agent sending data
   uint8_t deskShowPhoto = 1;
   uint8_t deskShowPomodoro = 1;
   uint8_t deskReadingStrip = 1;    // main page: the book open last (and the next reminder) under the weather
@@ -748,7 +748,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
 #if defined(CROSSINK_ENABLE_VANQUYEN)
   // On by default (owner's choice, 2026-12-08), like the Pokemon game; a saved "off" stays off.
   uint8_t vanQuyenEnabled = 1;
-  uint8_t vanQuyenHomeScreen = 1;  // its card on Hôm nay (in place of the weather)
   // The game's orientation: 0 auto (the tilt sensor where it turns screens, else the reader's orientation),
   // 1 portrait, 2 landscape. The sleep screen stays portrait.
   uint8_t vanQuyenOrientation = 0;

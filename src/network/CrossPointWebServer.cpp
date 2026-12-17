@@ -203,6 +203,11 @@ bool isWebSettingAvailable(const SettingInfo& setting) {
     return false;
   }
 
+  // No Desk without an RTC (the X4): none of its settings.
+  if (!halClock.isAvailable() && setting.category == StrId::STR_CAT_DESK) {
+    return false;
+  }
+
   if (!halClock.isAvailable()) {
     switch (setting.nameId) {
       case StrId::STR_HIDE_CLOCK:

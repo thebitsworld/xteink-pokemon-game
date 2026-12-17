@@ -652,7 +652,7 @@ inline constexpr size_t DESK_SETTINGS_COUNT = 16;  // Desk mode (SettingsList.cp
 inline constexpr size_t DESK_SETTINGS_COUNT = 0;
 #endif
 #if defined(CROSSINK_ENABLE_VANQUYEN)
-inline constexpr size_t VANQUYEN_SETTINGS_COUNT = 3;  // its on/off switch, its card on Hôm nay, its orientation
+inline constexpr size_t VANQUYEN_SETTINGS_COUNT = 2;  // its on/off switch, its orientation
 #else
 inline constexpr size_t VANQUYEN_SETTINGS_COUNT = 0;
 #endif
@@ -1302,7 +1302,6 @@ inline std::vector<SettingInfo> buildAppsSettingsList(const std::vector<SettingI
 #endif
 #if defined(CROSSINK_ENABLE_VANQUYEN)
   addSettingByName(settings, allSettings, StrId::STR_VANQUYEN);
-  addSettingByName(settings, allSettings, StrId::STR_VANQUYEN_HOME_SCREEN);
   addSettingByName(settings, allSettings, StrId::STR_VANQUYEN_ORIENTATION);
 #endif
 #if defined(CROSSINK_ENABLE_LUA_APPS)
@@ -1311,7 +1310,10 @@ inline std::vector<SettingInfo> buildAppsSettingsList(const std::vector<SettingI
   addSettingByName(settings, allSettings, StrId::STR_SLIDESHOW);
   settings.push_back(SettingInfo::SectionHeader(StrId::STR_INK_APPS));
 #if CROSSINK_DESK
-  settings.push_back(SettingInfo::Submenu(StrId::STR_DESK_SETTINGS, SettingAction::SystemDesk));
+  // No Desk without an RTC (the X4).
+  if (halClock.isAvailable()) {
+    settings.push_back(SettingInfo::Submenu(StrId::STR_DESK_SETTINGS, SettingAction::SystemDesk));
+  }
 #endif
 #if CROSSINK_AI
   settings.push_back(SettingInfo::Action(StrId::STR_AI, SettingAction::AiAssistant));

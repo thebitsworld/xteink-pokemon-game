@@ -455,8 +455,6 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
 #if defined(CROSSINK_ENABLE_VANQUYEN)
   add(SettingInfo::Toggle(StrId::STR_VANQUYEN, &CrossPointSettings::vanQuyenEnabled, "vanQuyenEnabled",
                           StrId::STR_CAT_SYSTEM));
-  add(SettingInfo::Toggle(StrId::STR_VANQUYEN_HOME_SCREEN, &CrossPointSettings::vanQuyenHomeScreen,
-                          "vanQuyenHomeScreen", StrId::STR_CAT_SYSTEM));
   add(SettingInfo::Enum(StrId::STR_VANQUYEN_ORIENTATION, &CrossPointSettings::vanQuyenOrientation,
                         {StrId::STR_TTF_AUTO, StrId::STR_PORTRAIT, StrId::STR_VQ_LANDSCAPE}, "vanQuyenOrientation",
                         StrId::STR_CAT_SYSTEM));

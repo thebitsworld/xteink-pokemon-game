@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <GfxRenderer.h>
+#include <HalClock.h>
 #include <I18n.h>
 #include <InkUi.h>
 #include <Logging.h>
@@ -262,7 +263,7 @@ void WelcomeActivity::buildItems() {
 #endif
       toggle(Act::FeatureSlideshow, StrId::STR_SLIDESHOW, StrId::STR_WELCOME_SLIDESHOW_DESC);
 #if CROSSINK_DESK
-      note(StrId::STR_WELCOME_DESK_NOTE);
+      if (halClock.isAvailable()) note(StrId::STR_WELCOME_DESK_NOTE);  // no Desk without an RTC (the X4)
 #endif
 #if CROSSINK_GAMEBOY
       note(StrId::STR_WELCOME_GAMEBOY_NOTE);
