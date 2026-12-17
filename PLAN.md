@@ -61,8 +61,9 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      như X4 Pro; X3 giữ `FontDecompressor`). Plus 98,5% -> 90,8% (7.495.782 B, còn ~744 KB) dù đã thêm CFF. Ảnh giả lập
      tiêu đề 18 và chữ sách 1-bit đúng dấu. Font trên thẻ: TTF vốn đã đọc cả tệp vào PSRAM khi vừa
      (`HalScalableFont::openFile`), .cpfont vốn giữ tới 512 chữ mỗi kiểu trong PSRAM - nạp cả mặt chữ chỉ lợi cho CJK,
-     chưa làm, đề xuất đo trên máy trước. Gạch chân liên kết mục lục che dấu nặng trên Plus (thước Noto). Còn: thử trên
-     máy Plus (khởi động, Hôm nay, lật trang, PSRAM trống, quét epdiy). Ghi chép ban đầu: Plus đang có 7 cỡ
+     chưa làm, đề xuất đo trên máy trước. Gạch chân liên kết mục lục che dấu nặng trên Plus (thước Noto). Đã nạp ảnh thử 2134a154f
+     vào X4 Pro và Plus (2026-12-17): khởi động được, Hôm nay vẽ đúng. Còn: thử trên máy Plus (khởi động, Hôm nay,
+     lật trang, PSRAM trống, quét epdiy). Ghi chép ban đầu: Plus đang có 7 cỡ
      giao diện 1-bit `notoui_*` (8, 10, 12, 14, 16 thường/đậm, 18 đậm, 22 đậm; 885 KB, không nén) cộng font đọc Noto
      Sans 14/16 2-bit (267 KB). Đo trên bản 6fb1bb992 (Plus 98,0%; 98,5% khi bật lại Hỏi AI, 39a5127e3). Chủ chọn:
      - **Bỏ cỡ 22 đậm** (162 KB): tiêu đề màn hình dùng 18 đậm (InkUi đã tự lùi xuống khi `size22` = 0); mức Nhỏ thì
