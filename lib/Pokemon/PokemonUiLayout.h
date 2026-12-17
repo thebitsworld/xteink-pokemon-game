@@ -30,8 +30,9 @@ bool pokemonNeedsCleanRefresh(bool previousWasDetail, bool nextIsDetail, bool fi
 // stretch; a short last row is centered. Returns the number of cells written, or 0 if the area
 // cannot hold the grid at the minimum tile size. The Hall of Fame screen passes a taller
 // `maxTileHeight` of its own - its cells hold a hero sprite plus two lines of text, not just an
-// icon, so the Trainer Card's own cap would crush them.
+// icon, so the Trainer Card's own cap would crush them. `sidePadding` is the gap to each screen edge (the
+// screen's margin, so the grid lines up with the text above it).
 int pokemonTrainerCardGrid(PokemonUiRect* out, int capacity, int screenWidth, int top, int bottom, int tileCount,
-                           int columns, int maxTileHeight = 72);
+                           int columns, int maxTileHeight = 72, int sidePadding = 16);
 
 }  // namespace pokemon

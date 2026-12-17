@@ -4898,11 +4898,13 @@ int PokemonActivity::trainerCardCells(pokemon::PokemonUiRect* cells, const int c
   const int gridTop = subtitleY + renderer.getLineHeight(UI_10_FONT_ID) + 20;
   const int gridBottom = renderer.getScreenHeight() - metrics.buttonHintsHeight - viewableBottom - 8;
   constexpr int HALL_OF_FAME_TILE_HEIGHT = 150;  // room for a 90px sprite plus two lines of text, unlike a bare icon
+  // The screen's margin on each side, as the header and the lists use (a fixed 16 px left the grid ~10 px wider).
+  const int side = std::max(inkUiTheme().margin, std::max(viewableLeft, viewableRight));
   return hallOfFame ? pokemon::pokemonTrainerCardGrid(cells, capacity, renderer.getScreenWidth(), gridTop, gridBottom,
                                                       static_cast<int>(pokemon::PARTY_SIZE), 2,
-                                                      HALL_OF_FAME_TILE_HEIGHT)
+                                                      HALL_OF_FAME_TILE_HEIGHT, side)
                     : pokemon::pokemonTrainerCardGrid(cells, capacity, renderer.getScreenWidth(), gridTop, gridBottom,
-                                                      pokemon::GYM_COUNT, 2, A(72));
+                                                      pokemon::GYM_COUNT, 2, A(72), side);
 }
 
 // Trainer Card (replaces the old Badges list): total reading time, one Pokedex
@@ -6141,8 +6143,10 @@ void PokemonActivity::renderHeaderAndHints() {
   else if (screen_ == Screen::Summary || screen_ == Screen::Actions)
     title = tr(STR_POKEMON_SUMMARY);
   else if (screen_ == Screen::Moveset || screen_ == Screen::MovesetPick || screen_ == Screen::TmReplaceSlot ||
-           screen_ == Screen::PpUpSlot || screen_ == Screen::EtherSlot)
+           screen_ == Screen::PpUpSlot || screen_ == Screen::EtherSlot || screen_ == Screen::BattleMoves)
     title = tr(STR_POKEMON_MOVES);
+  else if (screen_ == Screen::Battle)
+    title = tr(STR_POKEMON_BATTLE);
   else if (screen_ == Screen::BattleBag)
     title = tr(STR_POKEMON_BAG);
   else if (screen_ == Screen::BattleSwitch)
