@@ -11087,7 +11087,7 @@ class SimulatorSmokeTest {
 
 #if defined(CROSSINK_ENABLE_LUA_APPS)
   // The runner copies test/lua_apps/smoke into the SD sandbox. The Apps tab shows the Game Boy card (Game Boy
-  // builds), then tiles: Photo Slideshow, Desk (Desk builds), Lua Smoke Test, and on button devices the App Store
+  // builds), then tiles: Pokemon and Van Quyen (when on), Photo Slideshow, Desk (Desk builds), Lua Smoke Test, and on button devices the App Store
   // and App Settings last (touch has them as title buttons). Up/Down move the focus one item (Left/Right change tab). Opens and closes the
   // Game Boy ROM picker and the slideshow, launches the app, presses Confirm inside it, exits with Back (the app
   // calls smudge.exit()), then opens App Settings. The runner checks the app's "LUA_SMOKE ..." log markers and that
@@ -11106,6 +11106,9 @@ class SimulatorSmokeTest {
     inputScript.push_back(assertActivity("Applications"));
     addTap(MappedInputManager::Button::Down);
 #endif
+    // PLAN 179: the Pokemon game and Van Quyen lead the tiles when they are on (ApplicationsActivity.h).
+    if (features::pokemonGame()) addTap(MappedInputManager::Button::Down);
+    if (features::vanQuyen()) addTap(MappedInputManager::Button::Down);
     addTap(MappedInputManager::Button::Confirm);
     inputScript.push_back(render("Photo Slideshow", 4));
     inputScript.push_back(assertActivity("Slideshow"));
