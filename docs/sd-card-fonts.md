@@ -10,10 +10,10 @@ writing systems (Chinese/Japanese/Korean, Cyrillic, Greek, and more).
 
 - **Every reader** can use `.cpfont` font packs. These are fonts converted for
   CrossInk, with one file per size.
-- Upstream CrossInk can also read static TrueType (`.ttf`) and OpenType (`.otf`)
-  files directly on PSRAM readers. This firmware is built without that support
-  (see [Scalable Fonts](./scalable-fonts.md)), so every reader here, X4 Pro,
-  X4 Classic and Metalio Plus included, needs `.cpfont` files.
+- The **X4 Classic, X4 Pro and Metalio Plus** also read static TrueType (`.ttf`)
+  and OpenType (`.otf`) files as they are, at any size from 8 to 22 pt: put a
+  family's files in a folder of its own under `/.fonts` (see
+  [Scalable Fonts](./scalable-fonts.md)). The X3 and X4 need `.cpfont` files.
 
 The built-in font is Noto Sans Regular and Bold, with no italic faces: a book's
 italics are drawn upright unless you read in an SD-card font that has them.

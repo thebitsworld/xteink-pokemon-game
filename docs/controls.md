@@ -42,7 +42,10 @@ unlock), refresh the screen or take a screenshot.
 ## Moving Through Lists (Button Devices)
 
 Outside the reader, the buttons work the same way on every tab (Today, Library,
-Pokemon, Apps, Settings). **Settings > Controls > Key style** picks how:
+Pokémon, Vạn Quyển, Photo Slideshow, Apps, Settings; **Settings > Display > Tab
+bar** hides the Pokémon, Vạn Quyển and Photo Slideshow icons). On button readers
+the tab strip is at the bottom of the screen, above a light line of key hints.
+**Settings > Controls > Key style** picks how:
 
 **Classic** (the default):
 

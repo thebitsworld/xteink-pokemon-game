@@ -116,7 +116,8 @@ scroll, Confirm chooses, Back skips the rest). A long step says "Swipe up for mo
    open Settings; come back to Today and the guide goes on where it was.
 2. **Wi-Fi** - connect now or later (Settings > Connections).
 3. **Fonts and dictionary** - **Download Fonts** restarts into the font download page; fonts from the Fonts page
-   go unzipped into `/.fonts`, or upload `.cpfont` files on the File Transfer page; choose one in Settings > Reader >
+   go unzipped into `/.fonts` (on the X4 Classic, X4 Pro and Metalio E-INK4 Plus also `.ttf` / `.otf` files, a family
+   to a folder), or upload them on the File Transfer page; choose one in Settings > Reader >
    Font Options > Font Family. Dictionaries are StarDict folders copied into `/dictionaries`.
 4. **Sleep screen** - Dark, Light, Cover, Book card, Reading stats, Custom (pictures in `/.sleep`) and Vạn Quyển;
    more in Settings > Display > Sleep Screen.
@@ -144,10 +145,13 @@ This firmware has one look, the Inkdex UI, on every device. Outside a book you
 move between up to seven tabs: Today, Library, Pokémon, Vạn Quyển, Photo
 Slideshow, Apps and Settings (a game or the slideshow switched off leaves the
 bar). The tab you are on shows its name beside its icon; the others are icons
-only. A number on the Pokémon icon counts the trainers waiting, a "!" on Vạn
-Quyển says something waits there. Photo Slideshow is not a page: its icon opens
+only. A dot on the Pokémon or Vạn Quyển icon says something waits there (the
+game cards are no longer on Today). Photo Slideshow is not a page: its icon opens
 the slideshow's settings, on the folder row while no folder is chosen, else on
-Start. Touch readers show the tabs as a bar at the bottom of the screen; button
+Start; it is off by default (**Settings > Apps & features**). **Settings >
+Display > Tab bar** hides the Pokémon, Vạn Quyển or Photo Slideshow icon (they
+stay in Apps) and, on touch readers with a frontlight, Settings (the pull-down
+panel opens it); Today, Library and Apps always show. Touch readers show the tabs as a bar at the bottom of the screen; button
 readers show them as a strip at the bottom too, above a light line of key
 hints, where **Left/Right**
 change tab and **Up/Down** (the side buttons) move through the tab (every list
@@ -399,6 +403,15 @@ exact choices can vary by device model and build.
 
 - **Screen Calibration**: If the edge of the screen looks cut off by the bezel, adjust each edge until the border is fully visible. **Reset to Defaults** undoes your changes. On the Metalio E-INK4 Plus it also has **Panel VCOM**: when the panel's factory VCOM cannot be read from the reader's Bluetooth chip, this measures it (or takes the number printed on the panel's label) and keeps it.
 
+- **Home style**: **Default** (the cards: your book, the week's reading and the weather bar) or **Carousel** (your
+  recent books' covers); see [Home Screen](#31-home-screen).
+
+- **Carousel style**: The line under the Carousel's covers (your note or a quote) and the quotes; see
+  [Home Screen](#31-home-screen).
+
+- **Tab bar**: Show or hide the **Pokémon**, **Vạn Quyển** and **Photo Slideshow** icons and, on touch readers with a
+  frontlight, **Settings** (the pull-down panel opens it). Today, Library and Apps always show.
+
 - **UI text size**: **Default** or **Small**. Small sets the text of the menus, tabs, Today and the Library one
   size smaller (more fits on a line, rows get shorter). It takes effect on the next screen drawn. The reader's
   page text (Reader > Font Options), Lua apps and a few older screens keep their size.
@@ -438,8 +451,9 @@ settings. Older saved books may need this reset before they can inherit
 individual global changes. **Delete Book Cache** does not reset these choices.
 
 - **Font Options**: Opens a submenu with the font and text spacing choices:
-  - **Font Family**: The font used for reading. "Noto Sans" (default) is built in, in Regular and Bold only: italic text in a book is drawn upright unless you read in an SD-card font. Fonts you add to the SD card appear here too, and Lexend Deca, Inter, Bitter, Literata and others can be downloaded as SD-card fonts (see [Custom Fonts](#39-custom-fonts-sd-card)).
-  - **Font Size**: The sizes depend on the font. The built-in Noto Sans offers 10, 12, 14, and 16 pt (default 14 pt); on the Metalio E-INK4 Plus it draws at 14 and 16 pt only, and the smaller sizes read at 14 pt. An SD-card font offers the sizes it was installed with.
+  - **Font Family**: The font used for reading. "Noto Sans" (default) is built in, in Regular and Bold only: italic text in a book is drawn upright unless you read in an SD-card font. Fonts you add to the SD card appear here too (on the X4 Classic, X4 Pro and Metalio E-INK4 Plus also `.ttf` / `.otf` families), and Lexend Deca, Inter, Bitter, Literata and others can be downloaded as SD-card fonts (see [Custom Fonts](#39-custom-fonts-sd-card)).
+  - **Font Size**: The sizes depend on the font. The built-in Noto Sans offers 10, 12, 14, and 16 pt (default 14 pt); on the Metalio E-INK4 Plus it draws at 14 and 16 pt only, and the smaller sizes read at 14 pt. A `.cpfont` font offers the sizes it was installed with; a `.ttf` / `.otf` font any size from 8 to 22 pt.
+  - **TTF Rendering** (X4 Classic, X4 Pro and Metalio E-INK4 Plus): How `.ttf` / `.otf` fonts are drawn: hinting, grayscale or monochrome, weight and slant.
   - **Dictionary Font** and **Dictionary Font Size** (when a dictionary is installed): The font used in word lookups. The default is to use the reader font.
   - **Line Spacing**: The gap between lines, as a percentage from 70% to 200% (default 100%).
   - **Word Spacing**: In EPUB books, a slider from -4 (tighter) to +4 (wider) with a live preview; 0 is normal. You can also reach it in the Reader Menu under **Font > Line/Word Spacing**. Changing it reflows the current book, so page positions may change.
@@ -455,6 +469,8 @@ individual global changes. **Delete Book Cache** does not reset these choices.
   - **Hyphenation**: Whether long words are split with a hyphen at the end of a line. The default is OFF. Korean text wraps at spaces when OFF; when ON, a Korean word may also split at a line end without a hyphen. **Hyphenation Packs** installs per-language rules from Wi-Fi or SD, including compatible packs outside the download catalog. See [Hyphenation packs](./languages.md#hyphenation-packs).
   - **Extra Paragraph Spacing**: ON (default) adds vertical space between paragraphs. OFF removes it and shows the book's first-line indentation when it has one.
   - **Force Paragraph Indents**: Indents every paragraph, whatever the book's own formatting; see [Reader Features](./reader-features.md#force-paragraph-indents).
+
+- **Save Looked-up Words** (off by default): Every word the dictionary knew is added to `/Vocabulary.txt` on the card, one JSON line each with its short definition, the time, the book, author, chapter and page, for flashcards or an Anki import.
 
 - **Publisher Page Numbers**: Show page numbers supplied by the EPUB when the book includes them. This reserves 5 pixels of left margin for the numbers, which is only noticeable when your left/right margin is 5. If a page has no publisher page number, your margins may look uneven.
 
@@ -547,7 +563,7 @@ Which entries you see depends on your device. Button devices show **Front Button
 
 #### 3.6.5 Apps & features
 
-- **Pokémon**, **Vạn Quyển**, **Applications** and **Photo Slideshow**: Turn each feature on or off. **Vạn Quyển on Today** shows or hides that game's card on Today, and **Vạn Quyển orientation** plays it in **Automatic**, **Portrait** or **Landscape**; see [Vạn Quyển](./vanquyen-game.md).
+- **Pokémon**, **Vạn Quyển**, **Applications** and **Photo Slideshow**: Turn each feature on or off. **Vạn Quyển orientation** plays it in **Automatic**, **Portrait** or **Landscape**; see [Vạn Quyển](./vanquyen-game.md).
 
 - **Desk Settings**: What Desk shows and how it behaves (including the **Reading Strip** and, on the Metalio E-INK4 Plus, **Reminders and alarms**); see [Desk mode](./desk.md).
 
@@ -563,7 +579,7 @@ Which entries you see depends on your device. Button devices show **Front Button
   - **Custom Boot Screen**: On by default. When it is off, Inkdex shows the standard logo at startup and keeps the current sleep screen visible when you wake it with the Power button, even if a custom image or boot-screen folder is set up. Turning it off does not delete your image or folders; turn it back on to use them again. See [Boot Screen](#38-boot-screen).
   - **Keyboard Layouts**: The layouts the on-screen keyboard offers. The **Tiếng Việt** layout types Vietnamese with Telex (`aa` gives â, `s` adds the acute tone). With more than one layout on, the space bar names the one in use and the globe key switches between them.
 
-- **Language** (in **Device**): Set the menu language. English and Vietnamese are built in. **Download more languages** fetches the other interface languages and hyphenation packs, or copy `xteink-pokemon-languages.zip` to the SD card root; see [Installation](./installation.md#step-27--other-languages-optional). Text that has not been translated appears in English.
+- **Language** (in **Device**): Set the menu language. English and Vietnamese are built in. **Download more languages** fetches the other interface languages and hyphenation packs, or copy `xteink-pokemon-languages.zip` to the SD card root; see [Installation](./installation.md#step-27--other-languages-optional). A downloaded language pack restarts the reader by itself about 3 seconds after it is in. Text that has not been translated appears in English.
 
 - **Date & time** (devices with a real-time clock): **Clock Format**, **Clock UTC Offset**, **Date Format**, **Date Separator**, and **Sync Date/Time**.
 
@@ -574,7 +590,7 @@ Which entries you see depends on your device. Button devices show **Front Button
 
 - **Reading Stats**: Turn device-wide stats tracking on or off with **Track Reading Stats**. When tracking is on, you also get **Idle Time Threshold** and **All-time Stats** (**Automatic Backups** on devices with a clock, **Backup Now**, and **Reset All-time Stats**). Turning tracking off pauses new per-book and all-time stats but keeps the history and Time Left pace estimates already saved on the device. Stats entries and recorded-stat displays in menus are hidden while tracking is off. Turn tracking back on to see the saved history and resume recording. Time and pages from the off period are not added later. See [Reader Features](./reader-features.md#turn-tracking-on-or-off) for per-book controls.
 
-- **Updates**: **Check for Updates** and **SD Card Firmware Update** (check for new firmware over Wi-Fi, or install a `firmware.bin` file you placed on the SD card), and **Release Notes** (what changed in the firmware you run; the same **What's New** screen also shows once by itself after you update to 2.5.x).
+- **Updates**: **Check for Updates** and **SD Card Firmware Update** (check for new firmware over Wi-Fi, or install a `firmware.bin` file you placed on the SD card), **Release Notes** (what changed in the firmware you run; the same **What's New** screen also shows once by itself after you update to 2.5.x), and **Getting started** (the guide from [First Launch](#first-launch) again).
 
 - **About**: Shows the device model, software version, screen, storage, and memory details. Use the buttons or swipe to scroll; **Back** returns to Settings. The figures are captured when the screen opens; reopen it for a fresh snapshot. See [Troubleshooting](./troubleshooting.md#device-information). You can also choose **Export** to save a support file (`/crossink-support.json`) to the SD card, with device and global settings alone or with the last opened EPUB's saved settings without its title or filename. Nothing is uploaded. The last Export choice, **Report an issue (QR code)**, shows a QR code that opens a new GitHub issue with your firmware version and device filled in; nothing is sent from the reader. See [export coverage and privacy](./troubleshooting.md#export-support-information).
 
@@ -778,11 +794,13 @@ If new images are not being picked, upload them through **File Transfer** or
 
 Inkdex can load extra fonts from the SD card, beyond the built-in Noto Sans family. Custom fonts can cover more scripts, including CJK (Chinese, Japanese, Korean).
 
+Every reader reads `.cpfont` font packs (one file per size). The X4 Classic, X4 Pro and Metalio E-INK4 Plus also read `.ttf` and `.otf` fonts directly (TrueType and PostScript/CFF outlines): put a family's files in a folder of its own under `/.fonts` (for example `/.fonts/Lobster/`), or upload them on the File Transfer page, and pick the family in **Font Family**. They draw at any size from 8 to 22 pt, with **TTF Rendering** options (hinting, grayscale / monochrome, weight, slant); publishers' embedded fonts in an EPUB can be used too. The X3 and X4 need `.cpfont` files.
+
 There are three ways to install fonts:
 
 1. **Manual SD card copy (recommended):** On the project site's [Fonts page](https://inkdex.thebitsworld.com/fonts.html), pick your reader and download a family's ZIP, then unpack it into `/.fonts/` (preferred) or `/fonts/` on your SD card. The Metalio E-INK4 Plus has its own set of larger sizes.
 2. **Download from device:** Go to **Settings > Reader > Font Options > Download Fonts**, browse the available font families, and select one to download over Wi-Fi. Note that downloading over Wi-Fi can be unstable. If you see download errors, use one of the other methods.
-3. **Upload via web interface:** While in **File Transfer** mode, open the web UI in a browser and navigate to the **Fonts** tab to upload `.cpfont` files.
+3. **Upload via web interface:** While in **File Transfer** mode, open the web UI in a browser and navigate to the **Fonts** tab to upload `.cpfont` files (and `.ttf` / `.otf` files on the X4 Classic, X4 Pro and Metalio E-INK4 Plus).
 
 Once installed, custom fonts appear in **Settings > Reader > Font Options > Font Family** alongside the built-in fonts.
 
@@ -794,7 +812,7 @@ See [SD Card Fonts](./sd-card-fonts.md) for full installation details and SD car
 
 Once you have opened a book, the button layout changes to facilitate reading.
 
-### MOBI and AZW3 Books (X4 Pro and Metalio Plus)
+### MOBI and AZW3 Books (X4 Classic, X4 Pro and Metalio Plus)
 
 Kindle books without DRM (`.mobi`, `.azw3`, `.azw`, `.prc`) show in the Library. The first time you open one, the
 reader shows **Preparing book...** with a progress bar while it writes an EPUB of the same name in the same folder, then moves the Kindle

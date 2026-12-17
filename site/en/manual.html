@@ -25,7 +25,7 @@
     <a href="#around">2. Getting around</a>
     <a class="sub" href="#buttons">Button readers</a>
     <a class="sub" href="#touch">Touch readers</a>
-    <a class="sub" href="#tabs">The five tabs</a>
+    <a class="sub" href="#tabs">The tabs</a>
     <a href="#books">3. Adding books</a>
     <a href="#reading">4. Reading</a>
     <a class="sub" href="#reader-menu">The reader menu</a>
@@ -54,7 +54,7 @@
     <ol class="steps">
       <li><b>Install the firmware</b> as described in <a href="install.html">Install</a>, and copy the Pokémon artwork to the SD card once.</li>
       <li><b>Put books on the SD card.</b> Any folder works; with a <code>books</code> (or <code>book</code>) folder on the card, the Library lists only that folder and its subfolders. See <a href="#books">Adding books</a>.</li>
-      <li><b>Wake the reader.</b> Hold <kbd>Power</kbd> for about half a second. The first start opens the <b>Today</b> tab; later starts reopen the book you were reading.</li>
+      <li><b>Wake the reader.</b> Hold <kbd>Power</kbd> for about half a second. The first start (and once after updating to this version) shows the <b>Getting started</b> guide over <b>Today</b>: the language, Wi-Fi, fonts and dictionaries, the sleep screen, getting books in, the games and other features, in up to ten steps, each of which can be skipped (open it again in <b>Settings → System → Updates → Getting started</b>). Later starts reopen the book you were reading.</li>
       <li><b>Pick a language</b> in <b>Settings → System → Device → Language</b>. English and Vietnamese are built in; others are a free download (see <a href="#fonts">Fonts and languages</a>).</li>
       <li><b>Choose your first Pokémon</b> in the <b>Pokémon</b> tab, then open a book and read. That is the whole game loop.</li>
     </ol>
@@ -65,14 +65,14 @@
     <div class="table-wrap"><table>
       <thead><tr><th>Press</th><th>Does</th></tr></thead>
       <tbody>
-        <tr><td><kbd>Left</kbd> / <kbd>Right</kbd></td><td>Switch tab (Today, Library, Pokémon, Apps, Settings)</td></tr>
+        <tr><td><kbd>Left</kbd> / <kbd>Right</kbd></td><td>Switch tab (Today, Library, Pokémon, Vạn Quyển, Photo Slideshow, Apps, Settings)</td></tr>
         <tr><td><kbd>Up</kbd> / <kbd>Down</kbd></td><td>Move through a list. Lists wrap: past the last item you are back at the first</td></tr>
         <tr><td>Hold a side button</td><td>Turn a whole page of the Library or Apps; keep holding to keep turning</td></tr>
         <tr><td><kbd>Confirm</kbd></td><td>Open the selected item</td></tr>
         <tr><td><kbd>Back</kbd></td><td>Go up one level</td></tr>
       </tbody>
     </table></div>
-    <p>In Settings, <kbd>Left</kbd> / <kbd>Right</kbd> change the group. <b>Settings → Controls → Key style → Front keys move</b> brings back the keys of version 2.10.0: the front arrow buttons move up and down (hold for a page), a side button turns a page and holding it changes tab. The bar at the bottom of the screen always shows what each button does on that screen. Every button can be remapped in <b>Settings → Controls</b>.</p>
+    <p>In Settings, <kbd>Left</kbd> / <kbd>Right</kbd> change the group. <b>Settings → Controls → Key style → Front keys move</b> brings back the keys of version 2.10.0: the front arrow buttons move up and down (hold for a page), a side button turns a page and holding it changes tab. The tabs sit in a strip at the bottom of the screen, above a light line that shows what each button does on that screen. Every button can be remapped in <b>Settings → Controls</b>.</p>
 
     <h3 id="touch">Touch readers (X4 Pro, Metalio Plus)</h3>
     <ul>
@@ -83,22 +83,23 @@
       <li>Metalio Plus: the two touch keys below the screen go to the previous page (Back outside a book) and the next page; give a tap and a hold of each its own action in <b>Settings → Controls → Side Buttons</b>. In a book the side keys turn pages or change the volume (<b>Side keys in a book</b>, same page).</li>
     </ul>
 
-    <h3 id="tabs">The five tabs</h3>
+    <h3 id="tabs">The tabs</h3>
+    <p>Up to seven tabs: Today, Library, Pokémon, Vạn Quyển, Photo Slideshow, Apps and Settings. The tab you are on shows its name beside its icon. A dot on the Pokémon or Vạn Quyển icon means something waits there. The Photo Slideshow icon opens the slideshow's settings (it is off by default: turn it on in <b>Settings → Apps &amp; features</b>). <b>Settings → Display → Tab bar</b> hides the Pokémon, Vạn Quyển or Photo Slideshow icon (they stay in Apps) and, on touch readers with a frontlight, Settings (the pull-down panel opens it); a game switched off leaves the bar too.</p>
     <div class="grid">
-      <div class="card"><h3>Today</h3><p>The book you are reading with its cover, your reading minutes and streak, your lead Pokémon, and the weather from Desk. Tap a card to jump there.</p></div>
+      <div class="card"><h3>Today</h3><p>The book you are reading with its cover, the week's reading (minutes, streak, daily average) and a weather bar from Desk's last report. Tap one to jump there. With <b>Settings → Display → Home style: Carousel</b>, Today shows up to 8 recent books, the selected cover large in the middle, and under them a note of your own or a quote (<b>Settings → Display → Carousel style</b>; your own quotes: <code>quotes.txt</code> at the card's root, one "quote — author" a line; <b>Download quotes (Wi-Fi)</b> fetches a set).</p></div>
       <div class="card"><h3>Library</h3><p>Your books as a grid of covers or a list of titles (<b>More → Library view</b>; button readers default to the list), with filter chips (reading, finished, …). The page shows at once; missing covers are made afterwards and kept on the card. On a new card books appear while the card is read (100, 500, 2,000, 5,000, then all), and a reading that stopped goes on where it was. <b>More</b> holds Folders, File Transfer, OPDS catalogues, Bookmarks &amp; Clippings, Reading Stats, Rescan books and <b>Use Book Metadata</b> (off: books listed by file name only, much quicker on a card of thousands of books).</p></div>
       <div class="card"><h3>Pokémon</h3><p>Party, Pokédex, PC Box, Bag, Gym Battle and Trainer Card. <b>On the road</b> lists what is waiting for you.</p></div>
-      <div class="card"><h3>Apps</h3><p>Games and tools, Desk mode, Photo Slideshow, Plugins, the App Store, on the X4 Pro the Game Boy, and on the Metalio Plus Audiobooks and the AI assistant.</p></div>
+      <div class="card"><h3>Apps</h3><p>Games and tools, Desk mode, Photo Slideshow, Plugins, the App Store, and on the Metalio Plus Audiobooks and the AI assistant.</p></div>
       <div class="card"><h3>Settings</h3><p>Six groups: Display, Reader, Controls, Connections (Wi-Fi, Bluetooth, sound, sync), Apps &amp; features (Pokémon, Vạn Quyển, apps, Desk, AI, plugins) and System (device and language, date and time, power and battery, files, stats, updates, About).</p></div>
     </div>
 
     <div class="figs">
-      <figure><img src="../assets/shots/en/today.png" alt="The Today tab: the book being read, reading minutes, the lead Pokémon and the weather" loading="lazy" width="430" height="720"><figcaption>Today</figcaption></figure>
+      <figure><img src="../assets/shots/en/today.png" alt="The Today tab: the book being read, the week's reading and the weather" loading="lazy" width="430" height="720"><figcaption>Today</figcaption></figure>
       <figure><img src="../assets/shots/en/library.png" alt="The Library tab: book covers with filter chips" loading="lazy" width="430" height="720"><figcaption>Library</figcaption></figure>
       <figure><img src="../assets/shots/en/settings.png" alt="The Settings tab: Display, Reader, Controls and System" loading="lazy" width="430" height="720"><figcaption>Settings</figcaption></figure>
     </div>
     <h2 id="books">3. Adding books</h2>
-    <p>EPUB is the best format; TXT and XTC books open too. If the card has a <code>books</code> (or <code>book</code>) folder, the Library lists only the books in it and its subfolders; without one it lists the whole card. Pick whichever way is easiest:</p>
+    <p>EPUB is the best format; TXT and XTC books open too. On the X4 Classic, X4 Pro and Metalio Plus, MOBI / AZW3 books without DRM open as well: the first time, the reader turns the book into an EPUB of the same name beside it and moves the original to the hidden <code>.converted</code> folder at the card's root. CBZ comics no longer open; convert them to XTC / XTCH on a computer. If the card has a <code>books</code> (or <code>book</code>) folder, the Library lists only the books in it and its subfolders; without one it lists the whole card. Pick whichever way is easiest:</p>
     <div class="table-wrap"><table>
       <thead><tr><th>Way</th><th>How</th></tr></thead>
       <tbody>
@@ -144,14 +145,15 @@
     <p>Add a bookmark from the menu's Go to tab, or give <b>Toggle Bookmark</b> to a button. Select text to save it as a clipping (highlight); all bookmarks and clippings, answers saved from Ask AI and notes from the voice assistant are listed in <b>Library → More → Bookmarks &amp; Clippings</b>. Each book's highlights, notes and bookmarks are also kept as a Markdown file in <code>/notes</code> on the card. The same screen has <b>Export all to /notes</b> and <b>Import Kindle clippings</b> (a Kindle <code>My Clippings.txt</code>, matched to your books by title and author).</p>
 
     <h3 id="dictionary">Dictionary</h3>
-    <p>Copy a StarDict dictionary to the card (see the <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/dictionary.md">dictionary guide</a>), then pick <b>Look up word</b> in the reader menu's Tools tab and choose the word (without a dictionary it says how to install or choose one). Definitions can be chained, and each book can use its own dictionary.</p>
+    <p>Copy a StarDict dictionary to the card (see the <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/dictionary.md">dictionary guide</a>), then pick <b>Look up word</b> in the reader menu's Tools tab and choose the word (without a dictionary it says how to install or choose one). Definitions can be chained, and each book can use its own dictionary. Turn on <b>Settings → Reader → Save Looked-up Words</b> (off by default) to add every word the dictionary knew to <code>/Vocabulary.txt</code>, one JSON line each with its short definition, the book and the page, for flashcards or an Anki import.</p>
 
     <h3 id="fonts">Fonts and languages</h3>
     <ul>
       <li>The built-in font, Noto Sans, covers Latin, Vietnamese, Cyrillic, Hebrew and Arabic in regular and bold. It has no italics: italic text draws upright unless you read in an SD-card font. On the Metalio Plus it comes in 14 and 16 pt. For Chinese, Japanese, Korean or Greek books, add an SD-card font (<code>.fonts</code> folder); the web File Transfer page can upload fonts too.</li>
       <li>Ready-made font families, sized for each reader, are on the <a href="fonts.html">Fonts</a> page: download one there and copy it to the card, or install it over Wi-Fi from <b>Settings → Reader → Font Options → Download Fonts</b>.</li>
+      <li>On the X4 Classic, X4 Pro and Metalio Plus, <code>.ttf</code> / <code>.otf</code> fonts work directly: put a family's files in a folder of its own under <code>/.fonts</code> (or upload them on the File Transfer page) and pick it in <b>Settings → Reader → Font Options → Font Family</b>, at any size from 8 to 22 pt, with <b>TTF Rendering</b> options (hinting, grayscale / monochrome, weight, slant). The X3 and X4 need <code>.cpfont</code> fonts, such as those on the Fonts page.</li>
       <li>Typing Vietnamese: add the <b>Tiếng Việt</b> layout in <b>Settings → System → Device → Keyboard Layouts</b>; it types with Telex (<code>aa</code> → â, <code>s</code> → sắc…). With more than one layout on, the space bar names the one in use and the globe key switches.</li>
-      <li>Menu languages beyond English and Vietnamese, and hyphenation for German, Spanish, French, Italian, Polish, Portuguese, Russian, Swedish and Ukrainian: <b>Settings → System → Device → Download more languages</b>.</li>
+      <li>Menu languages beyond English and Vietnamese, and hyphenation for German, Spanish, French, Italian, Polish, Portuguese, Russian, Swedish and Ukrainian: <b>Settings → System → Device → Download more languages</b>. The reader restarts by itself a few seconds after a language pack is in.</li>
     </ul>
 
     <h3 id="stats">Reading stats and sync</h3>
@@ -162,7 +164,7 @@
     <ol class="steps">
       <li><b>Start:</b> open the Pokémon tab and choose Bulbasaur, Charmander, Squirtle or Pikachu, its gender and an optional nickname.</li>
       <li><b>Train:</b> the Pokémon at the <b>top of your Party</b> gains experience as you turn pages. Only real page turns count, not a book left open or auto page turn.</li>
-      <li><b>Check On the road.</b> Wild Pokémon, trainers, found items, new moves and evolutions show up as you read. They are listed under <b>On the road</b> on the Pokémon tab, and the Pokémon card on Today says how many trainers are waiting.</li>
+      <li><b>Check On the road.</b> Wild Pokémon, trainers, found items, new moves and evolutions show up as you read. They are listed under <b>On the road</b> on the Pokémon tab, and a dot on the Pokémon tab's icon says something is waiting.</li>
       <li><b>Catch:</b> a wild Pokémon starts a battle. Weaken it, then throw a Poké, Great or Ultra Ball. Your Party holds six; the rest go to the PC Box.</li>
       <li><b>Battle trainers:</b> about every half hour of reading a trainer may challenge you. Choose <b>Fight</b> for experience and an item, or <b>Pass</b>.</li>
       <li><b>Earn badges:</b> when your team is ready, take on the eight Gym Leaders in order from <b>Gym Battle</b>, then the Elite Four and the Champion. Each can be beaten once.</li>
@@ -185,7 +187,7 @@
     <p>The full rules: <a href="https://github.com/thebitsworld/xteink-pokemon-game/blob/main/docs/pokemon-game.md">The Pokémon game</a>.</p>
 
     <h2 id="vanquyen">6. Vạn Quyển</h2>
-    <p>A cultivation game beside the Pokémon one: you are a cultivator who grows stronger from the books you really read. The same minutes count in full for both games. Open it from the <b>Vạn Quyển</b> tile on the Apps tab or its card on Today; turn it on or off in <b>Settings → Apps &amp; features</b>. It follows the reader's language (English or Vietnamese), names included.</p>
+    <p>A cultivation game beside the Pokémon one: you are a cultivator who grows stronger from the books you really read. The same minutes count in full for both games. Open it from its tab or the <b>Vạn Quyển</b> tile on the Apps tab (a dot on the tab's icon says something waits there); turn it on or off in <b>Settings → Apps &amp; features</b>. It follows the reader's language (English or Vietnamese), names included.</p>
     <ul>
       <li><b>Progress:</b> every minute really read brings qi, more for a book of your spirit roots' element. With enough qi, volumes and tribulation days you ascend, from Qi Refining to Ascension; at the end you can reincarnate and climb again, faster.</li>
       <li><b>The tribulation:</b> each breakthrough is a fight with the Heavenly Thunder, and needs a spirit beast that can fight. A player just ready wins about half the first tries; lose, read to heal and try again. Before Nascent Soul, Body Integration and Ascension a heart demon comes first, weaker the higher your Dao heart (steady daily reading).</li>
@@ -201,12 +203,11 @@
       <li><b>App Store</b> (Apps tab, Wi-Fi): over 50 games and tools: Chess, Go, Xiangqi, Tiến lên, Phỏm, Caro, Hearts, Solitaire, Sudoku, Nonogram, 2048, Wordle, a calculator, notes, timers and more. Install, update or remove them from there.</li>
       <li><b>Without Wi-Fi:</b> extract <code>xteink-pokemon-apps.zip</code> from a release to the card root.</li>
       <li><b>How to play:</b> games with a guide show a <b>?</b>: tap it, or hold <kbd>Confirm</kbd> on the row on button readers.</li>
-      <li><b>Game Boy (X4 Pro):</b> copy <code>.gb</code> / <code>.gbc</code> games you own to the card and open <b>Apps → Game Boy</b>. On-screen D-pad and buttons, quick save, screen speed settings. Bluetooth gamepads work too.</li>
       <li><b>Audiobooks (Metalio Plus):</b> put each book in its own folder under <code>/audiobooks</code>, one MP3 per chapter, and open <b>Apps → Audiobooks</b>. Chapter skips, ±30 s, speed 0.8–2×, a sleep timer and your place kept per book. <kbd>Power</kbd> while it plays locks the screen and keeps playing. Listening counts as reading time, for your stats, streak and Pokémon.</li>
     </ul>
 
     <div class="figs">
-      <figure><img src="../assets/shots/en/apps.png" alt="The Apps tab: Game Boy, Photo Slideshow, Desk and games" loading="lazy" width="430" height="720"><figcaption>The Apps tab</figcaption></figure>
+      <figure><img src="../assets/shots/en/apps.png" alt="The Apps tab: Photo Slideshow, Desk and games" loading="lazy" width="430" height="720"><figcaption>The Apps tab</figcaption></figure>
     </div>
     <h2 id="desk">8. Desk mode</h2>
     <p>Turns a reader on your desk into a clock and dashboard. Open it from <b>Apps → Desk</b>; <kbd>Back</kbd> leaves.</p>
@@ -245,7 +246,7 @@
     </ul>
 
     <h2 id="bluetooth">10. Bluetooth</h2>
-    <p>Pair a Bluetooth LE page turner, keyboard or gamepad in <b>Settings → Connections → Remotes &amp; controllers</b>. The page turners Free 2, Free2-R, Free3, Free3-R, Smart 1-E and BOOX Keypage work by name; for others the reader learns which button does what, and a learned button can also toggle the frontlight, Quick Lock, refresh the screen or take a screenshot. On the X4 Pro, X4 Classic and Metalio Plus it works everywhere (menus, the game, apps, the Game Boy on the X4 Pro); on the X3/X4, which have little memory, it turns pages while you read.</p>
+    <p>Pair a Bluetooth LE page turner, keyboard or gamepad in <b>Settings → Connections → Remotes &amp; controllers</b>. The page turners Free 2, Free2-R, Free3, Free3-R, Smart 1-E and BOOX Keypage work by name; for others the reader learns which button does what, and a learned button can also toggle the frontlight, Quick Lock, refresh the screen or take a screenshot. On the X4 Pro, X4 Classic and Metalio Plus it works everywhere (menus, the game, apps); on the X3/X4, which have little memory, it turns pages while you read.</p>
 
     <h2 id="power">11. Power, sleep and screenshots</h2>
     <ul>
@@ -259,7 +260,7 @@
     <h2 id="plus">12. Metalio Plus extras</h2>
     <ul>
       <li><b>Read aloud:</b> an offline voice reads the book, highlighting as it goes. Download the <a href="https://github.com/thebitsworld/xteink-pokemon-game/releases/latest/download/xteink-pokemon-voices.zip">voice pack</a> (13 MB) and unzip it to the root of the card, so it has <code>/voices/</code>, then use the reader menu's <b>Tools</b> rows.</li>
-      <li><b>Ask AI:</b> recap the story so far without spoilers, ask about the page, translate it or list its harder words; for a selected passage explain, translate, who or what is this, and its meaning in the sentence. Use your own Claude, Gemini or ChatGPT key, an OpenAI-compatible service (Groq, OpenRouter, Cerebras) or, on the Plus, xiaozhi.me for free. Add keys in <b>Settings → Apps &amp; features → AI</b>: the reader shows a page with a QR code and a pairing code so you can paste the key from a phone. Answers are kept on the card (asking again costs no quota) and <b>Save to notes</b> adds one to the book's clippings. Also on the X4 Pro.</li>
+      <li><b>Ask AI:</b> recap the story so far without spoilers, ask about the page, translate it or list its harder words; for a selected passage explain, translate, who or what is this, and its meaning in the sentence. Use your own Claude, Gemini or ChatGPT key, an OpenAI-compatible service (Groq, OpenRouter, Cerebras) or, on the Plus, xiaozhi.me for free. Add keys in <b>Settings → Apps &amp; features → AI</b>: the reader shows a page with a QR code and a pairing code so you can paste the key from a phone. Answers are kept on the card (asking again costs no quota) and <b>Save to notes</b> adds one to the book's clippings.</li>
       <li><b>Voice assistant:</b> talk to an assistant through the mic and speaker (<b>Apps → AI assistant</b>, or the AI key from any screen). It reads the page, looks words up in your dictionary, lists and opens books, runs the Pomodoro timer, sets alarms and reminders and takes notes; <b>Interpret (Việt – English)</b> turns it into a live interpreter.</li>
       <li><b>Audiobooks</b> (<b>Apps → Audiobooks</b>, see <a href="#apps">Apps and games</a>), with their controls in the pull-down panel while one is open.</li>
       <li><b>Sound output:</b> the speaker, Bluetooth headphones or USB-C earbuds (digital earbuds or a USB-C DAC; unplug the charger first, the Plus powers them from its battery), in <b>Settings → Connections → Sound output</b>, with a test tone. <b>Speaker volume</b> is on the same page, or use the volume keys while audio plays.</li>
@@ -269,7 +270,7 @@
       <li><b>Vibration</b> when you touch the screen or a front key: Off, Weak, Medium or Strong, in the same page.</li>
       <li><b>Tilt and auto-rotate:</b> tilt page turns and <b>Auto-rotate in a book</b> in <b>Settings → Controls → Tilt &amp; rotation</b> (Desk's main page turns too); pinch to change the font size in a book.</li>
       <li><b>USB Drive</b> on a computer, or on an Android phone through a USB OTG adapter.</li>
-      <li><b>Screen:</b> page turns use the panel maker's waveform, with full cleans; <b>Settings → Display → Refresh Frequency</b> sets how often the page is fully cleaned. On first start, the <b>Getting started</b> guide walks through the language, Wi-Fi, fonts, the sleep screen, the features, getting books in and a few tips (open it again in Settings → System → Updates → Getting started). <b>UI text size: Small</b> sets the text of the menus, tabs, Today and the Library one size smaller (the page text stays). <b>Screen Calibration → Panel VCOM</b> measures the panel's VCOM (or takes the number on the panel's label) when the Bluetooth chip has no factory value.</li>
+      <li><b>Screen:</b> page turns use the panel maker's waveform, with full cleans; <b>Settings → Display → Refresh Frequency</b> sets how often the page is fully cleaned. <b>UI text size: Small</b> sets the text of the menus, tabs, Today and the Library one size smaller (the page text stays). <b>Screen Calibration → Panel VCOM</b> measures the panel's VCOM (or takes the number on the panel's label) when the Bluetooth chip has no factory value.</li>
       <li><b>Standby before power off</b> (immediately, 5, 10, 15, 20 or 30 min, 2 h, 8 h or never; <b>Immediately</b>: Power switches the unit off, the next start takes a few seconds), <b>Standby type</b> and <b>CPU power saving</b>: <b>Settings → System → Power &amp; battery</b>. In standby the Plus uses about 1.5% of the battery an hour; powered off, almost nothing.</li>
     </ul>
 
