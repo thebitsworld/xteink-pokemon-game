@@ -8131,8 +8131,13 @@ class SimulatorSmokeTest {
     const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, !touch, false);
     const Rect body = notes.simulatorBodyRect();
     const Rect header = notes.simulatorHeaderRect();
-    for (const Rect& r : {body, header}) {
-      if (r.x < safe.x || r.x + r.width > safe.x + safe.width || r.y < safe.y || r.y + r.height > safe.y + safe.height)
+    // The header starts at the top of the screen like Settings' title unless the hints are above it (PLAN 134).
+    const int headerTop = UITheme::getHeaderTop(renderer, safe.y);
+    const Rect checked[2] = {body, header};
+    for (int i = 0; i < 2; ++i) {
+      const Rect& r = checked[i];
+      const int top = i == 1 ? headerTop : safe.y;
+      if (r.x < safe.x || r.x + r.width > safe.x + safe.width || r.y < top || r.y + r.height > safe.y + safe.height)
         fail("What's New content escaped the hint-safe area (%d,%d %dx%d vs %d,%d %dx%d)", r.x, r.y, r.width, r.height,
              safe.x, safe.y, safe.width, safe.height);
     }
