@@ -7797,13 +7797,13 @@ class SimulatorSmokeTest {
           fail("Release Notes row is not last in Updates");
         for (int i = 0; i < SettingsActivity::CATEGORY_SYSTEM; ++i) addTap(MappedInputManager::Button::Confirm);
         inputScript.push_back(render("Release Notes System tab", 3));
-        for (size_t i = 0; i < settings.size(); ++i)
+        // PLAN 179: count Down from the first row (the lists wrap, so Down past the end and Up back lands elsewhere).
+        for (size_t i = 0; i + 2 < settings.size(); ++i)
           addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-        addTap(mappedInputManager.menuButton(MappedInputManager::Button::Up));
         addTap(MappedInputManager::Button::Confirm);
         inputScript.push_back(render("Updates opened from System", 3));
-        // Up from the first row wraps to the last one, Release Notes, however many rows Updates has.
-        addTap(mappedInputManager.menuButton(MappedInputManager::Button::Up));
+        for (size_t i = 0; i + 1 < updates.size(); ++i)
+          addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
         addTap(MappedInputManager::Button::Confirm);
         inputScript.push_back(render("Release Notes opened from Settings", 4));
         inputScript.push_back(assertActivity("ReleaseNotes"));
