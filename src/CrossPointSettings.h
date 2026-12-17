@@ -805,7 +805,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // (touch readers with a frontlight, InkTheme.cpp settingsTabOptional). A game switched off leaves the bar anyway.
   uint8_t tabPokemon = 1;
   uint8_t tabVanQuyen = 1;
-  uint8_t tabPhoto = 1;
+  uint8_t tabPhoto = 0;  // off by default (owner, 2026-12-17): the slideshow opens from Apps
   uint8_t tabSettings = 1;
   // xteink-pokemon (PLAN 183): Settings > Display > Carousel style. The line under the covers (on / off), the
   // reader's note (up to 200 characters), what shows without a note (0 = a quote, 1 = nothing) and how often the
