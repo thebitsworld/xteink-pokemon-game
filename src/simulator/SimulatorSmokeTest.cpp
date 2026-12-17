@@ -7795,7 +7795,8 @@ class SimulatorSmokeTest {
         const auto updates = buildSystemUpdatesSettingsList(getSettingsList());
         if (updates.empty() || updates.back().action != SettingAction::ReleaseNotes)
           fail("Release Notes row is not last in Updates");
-        for (int i = 0; i < SettingsActivity::CATEGORY_SYSTEM; ++i) addTap(MappedInputManager::Button::Confirm);
+        if (auto* settingsActivity = dynamic_cast<SettingsActivity*>(activityManager.simulatorCurrentActivity()))
+          settingsActivity->simulatorEnterCategory(SettingsActivity::CATEGORY_SYSTEM);
         inputScript.push_back(render("Release Notes System tab", 3));
         releaseNotesPhase = 31;
         break;

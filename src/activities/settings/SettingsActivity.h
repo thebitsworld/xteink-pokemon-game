@@ -427,6 +427,11 @@ class SettingsActivity final : public Activity {
 #ifdef SIMULATOR
   void simulatorOpenFrontButtons();
   int simulatorCategoryIndex() const { return selectedCategoryIndex; }
+  // Classic keys change the category by holding a side key, which a smoke script cannot time.
+  void simulatorEnterCategory(const int index) {
+    enterCategory(index);
+    requestUpdate();
+  }
   int simulatorSelectedIndex() const { return selectedSettingIndex; }
   bool simulatorOptionPopupActive() const { return optionPopup.isActive(); }
 #if CROSSINK_SCALABLE_FONTS
