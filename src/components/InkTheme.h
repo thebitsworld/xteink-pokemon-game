@@ -10,14 +10,13 @@ class MappedInputManager;
 // The Metalio Plus's UI fonts: Noto Sans in 1-bit (CROSSINK_INK_LARGE_FONTS). The reading fonts are 2-bit with
 // darkened edges for grey text; drawn in black and white every non-white edge pixel turns black and letters run
 // together, so the UI has its own crisp set. The X3/X4 builds keep the 10-16 pt reading set.
-// 8 and 10 serve only Lua apps, which lay out in X3/X4 pixels (LuaRunner's resolveFont).
-#define INK_UI_8_FONT_ID (0x494E4B08)
+// 10 serves Lua apps (they lay out in X3/X4 pixels, LuaRunner's resolveFont) and the Small UI text size.
+// No 8 or 22 pt (PLAN 185): Lua's small font takes 10, screen titles 18 pt bold.
 #define INK_UI_10_FONT_ID (0x494E4B0A)
 #define INK_UI_12_FONT_ID (0x494E4B0C)
 #define INK_UI_14_FONT_ID (0x494E4B0E)
 #define INK_UI_16_FONT_ID (0x494E4B10)
 #define INK_UI_18_FONT_ID (0x494E4B12)
-#define INK_UI_22_FONT_ID (0x494E4B16)
 
 // The new UI's theme for the device this firmware runs on (millimetre sizes picked by panel and touch).
 const ink::Theme& inkTheme(const GfxRenderer& renderer);

@@ -68,8 +68,7 @@ const ink::Theme& inkTheme(const GfxRenderer& renderer) {
     fonts.size12 = INK_UI_12_FONT_ID;
     fonts.size14 = INK_UI_14_FONT_ID;
     fonts.size16 = INK_UI_16_FONT_ID;
-    fonts.size18 = INK_UI_18_FONT_ID;
-    fonts.size22 = INK_UI_22_FONT_ID;
+    fonts.size18 = INK_UI_18_FONT_ID;  // also the screen titles: no 22 pt on the Plus (PLAN 185)
 #endif
   } else if (gpio.deviceIsX3()) {
     device = ink::Device::X3;

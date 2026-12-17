@@ -728,7 +728,7 @@ static inline int getOptInt(lua_State* L, int idx, int def) {
 // Apps lay out in X3/X4 pixels (a 34 px ui12 line). The Metalio Plus registers larger fonts under the UI ids, so
 // there an app gets 1-bit faces at the X3/X4 sizes instead: its boxes and text keep their proportions.
 #if CROSSINK_INK_LARGE_FONTS
-constexpr int LUA_SMALL_FONT_ID = INK_UI_8_FONT_ID;
+constexpr int LUA_SMALL_FONT_ID = INK_UI_10_FONT_ID;  // no 8 pt on the Plus (PLAN 185)
 constexpr int LUA_UI_10_FONT_ID = INK_UI_10_FONT_ID;
 constexpr int LUA_UI_12_FONT_ID = INK_UI_12_FONT_ID;
 // The Plus has no 10/12 pt reading faces (all_faces.h): "noto10"/"noto12" take the same 1-bit faces.
