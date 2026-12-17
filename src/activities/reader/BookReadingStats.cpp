@@ -221,13 +221,6 @@ CompletionSlot readCompletionSlot(const std::string& path, const uint8_t version
 
 }  // namespace
 
-namespace {
-std::atomic<uint32_t> statsRevision{0};
-}  // namespace
-
-uint32_t BookReadingStats::revision() { return statsRevision.load(std::memory_order_relaxed); }
-void BookReadingStats::noteChanged() { statsRevision.fetch_add(1, std::memory_order_relaxed); }
-
 bool BookReadingStats::peekCompleted(const std::string& cachePath) {
   StatsStorage::BookFiles files;
   static_assert(STATS_FILE_VERSION < std::size(files.slots));

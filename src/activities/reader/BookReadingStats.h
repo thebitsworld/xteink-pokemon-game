@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <string>
 
@@ -35,8 +36,13 @@ struct BookReadingStats {
   static bool peekCompleted(const std::string& cachePath);
   // Moves whenever a book's stats are saved or a book cache is cleared (noteChanged), so list views can keep
   // completion answers in RAM between visits (BookActions::isBookCompletedForList).
-  static uint32_t revision();
-  static void noteChanged();
+  // Inline (header only), so code that clears caches links without this file (host tests).
+  static uint32_t revision() { return revisionCounter().load(std::memory_order_relaxed); }
+  static void noteChanged() { revisionCounter().fetch_add(1, std::memory_order_relaxed); }
+  static std::atomic<uint32_t>& revisionCounter() {
+    static std::atomic<uint32_t> counter{0};
+    return counter;
+  }
 
   // Checked export: false for missing, malformed, or unsupported snapshots.
   static bool loadForUpload(const std::string& cachePath, BookReadingStats& stats);
