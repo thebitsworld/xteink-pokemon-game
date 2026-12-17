@@ -504,7 +504,9 @@ void VanQuyenActivity::drawTabs() {
 }
 
 int VanQuyenActivity::bottomReserve() const {
-  if (!touch()) return UITheme::getInstance().getMetrics().buttonHintsHeight;
+  // The hints sit over the screen calibration's bottom inset: reserve both, or the
+  // cave tiles ran under the hints on an X4 calibrated with a bottom inset (2026-12-17).
+  if (!touch()) return UITheme::getButtonHintsReserve(renderer);
   return tabsShown() ? touchButtonHeight() : 0;
 }
 
