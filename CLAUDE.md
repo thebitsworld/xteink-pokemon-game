@@ -5,7 +5,7 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. Earlier handoff notes are archived in
 [docs/development/handoff-history.md](docs/development/handoff-history.md) (and git history before 2026-10-08).
 
-## Where things stand (2026-12-16 evening, v2.12.0 released; main has unreleased work)
+## Where things stand (2026-12-17 evening, v2.12.0 released; main has unreleased work, all pushed)
 
 - Open work, on-unit checks, ideas and the owner's decisions: [PLAN.md](PLAN.md) only. What shipped:
   [CHANGELOG.md](CHANGELOG.md). Every earlier handoff note (feature history, measurements, how things were found):
@@ -29,26 +29,31 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   Drawn); X3 covers go on after a cancel (PLAN 158: `cover_at.bin` keeps the stored range or the ZIP entry; tried on
   the X3: the retry had opf=0), coverless books marked at once, `\` in cover hrefs.
 - **Release: follow docs/release-checklist.md "Release steps"** (owner, 2026-12-16: every release the same way).
-- **Since v2.12.0, on main, pushed (origin/main 1ff486731, 2026-12-16), NOT released:** the getting-started guide
+- **Since v2.12.0, on main, pushed, NOT released (PLAN group B2):** the getting-started guide
   (PLAN 178, `WelcomeActivity`, `APP_STATE.welcomeStep`), What's New revision 4, language packs restart by themselves,
   **the UI update PLAN 181-183** (tab bar of up to 7 tabs `inkTabs()` / `openInkTab()` in src/components/InkTheme.cpp,
   badges, Today cards with the Desk weather bar, trimmed Carousel, button readers' strip at the bottom over light key
   hints; Carousel note / quote line: `src/util/Quotes.*`, `QuoteLine.h`, `QuoteDownloadActivity`, Settings > Display >
   Carousel style, quote sets `assets/quotes/` published as release `quotes-1` of thebitsworld/xteink-pokemon-fonts),
   and TTF / OTF fonts on the Plus (PLAN 180, another session).
-- **Since 1ff486731, local commits NOT pushed (2026-12-17):** Game Boy and CBZ gone everywhere, X4 Classic gets MOBI /
-  progressive JPEG; Ask AI only on the Plus (`CROSSINK_ASK_AI`, PLAN 184); full TTF with CFF on X4 Classic / X4 Pro /
-  Plus (PLAN 180); Plus without 22 / 8 pt and 2-bit Noto Sans, `notoui` compressed whole (`compress_whole.py`), every
-  built-in font inflated into PSRAM at boot (`ResidentFont`, PLAN 185). Flash: Plus 90.8%, X4 Pro 98.9%, X4 Classic
-  96.5%, X3 98.3%. Plus PSRAM is 16 MB. Not tried on a unit yet.
-- **Waiting for the owner:** test images of 452c76115 (UI update, no TTF, no serial input) are in the prerelease
-  `ui-preview-452c76115` of thebitsworld/xteink-pokemon-fonts; the owner tries them, then allows the release (follow
-  docs/release-checklist.md). Not yet tried on any unit. Smoke base route fails "Full Library did not build its
-  deferred index" since before the UI work (PLAN 179). `sim_ui_shots.sh` now takes WEATHER=1, ROUTE / SHOTLIST,
-  CARD_COPY.
-- Other open items, from PLAN: 179 smoke routes
-  release-notes / lua-apps broken since v2.11.1, 158 (a stopped cover finished on a later try, X3), 156 (Plus USB Drive
-  leaves at once), 159 (CBZ leftovers), 161 (scan reopens folders by path), 177 Large size if wanted.
+- **Then (2026-12-17, pushed):** Game Boy and CBZ gone everywhere, X4 Classic gets MOBI / progressive JPEG; Ask AI
+  only on the Plus (`CROSSINK_ASK_AI`, PLAN 184); full TTF with CFF on X4 Classic / X4 Pro / Plus (PLAN 180); Plus
+  without 22 / 8 pt and 2-bit Noto Sans, `notoui` compressed whole (`compress_whole.py`), every built-in font inflated
+  into PSRAM at boot (`ResidentFont`, PLAN 185); Plus PSRAM is 16 MB. Tab bar after the owner tried it (PLAN 182):
+  game badges are one dot, Settings > Display > Tab bar (Pokemon / Van Quyen / Photo (default off) / Settings on
+  touch readers with a frontlight), Home after a book is a HALF refresh on every reader; tab switches faster: the
+  settings file is written only when its CRC changed, Library paints its page in the first frame, and Today /
+  Library keep progress, completion, cover paths and the week in RAM while only tab screens are entered
+  (`src/util/TabScreensEpoch.h`; 16 entries per cache on X3 / X4). Flash: X3 98.5%, X4 Pro 99.1%, X4 Classic 96.5%,
+  Plus 91.1%.
+- **Units now:** X4 Pro and Plus run 820b454b0 (Carousel; Plus UI text size Small; Lobster in `/.fonts/Lobster`),
+  X3 image C:/Users/VuTQ/firmware-builds/test-2e41d7855 not tried yet. Built images go to
+  C:/Users/VuTQ/firmware-builds/<label> (`FW_OUT=` for `wsl_build_units.sh`), not firmware-test.
+- **Waiting for the owner:** release when told (docs/release-checklist.md); PLAN 187 (thinner tab icons) and 188
+  (keep the Library caches per book). Smoke base route fails "Full Library did not build its deferred index" since
+  before the UI work (PLAN 179). `sim_ui_shots.sh` takes WEATHER=1, ROUTE / SHOTLIST, CARD_COPY.
+- Other open items, from PLAN: 148 / 179 smoke routes, 186 (Plus TOC underline over dot-below), 149, 156 (Plus USB
+  Drive leaves at once), 161 (scan reopens folders by path), 177 Large size if wanted.
 - Tools: scripts/dev (owner: keep session tools there, not in the scratchpad). `wsl_build_units.sh [x4pro] [x3] [plus]`
   builds test images in WSL clones (~/xpg-main, ~/xpg-plus, origin = the Windows working copy) into
   C:/Users/VuTQ/firmware-test; `wsl_build_sims.sh <envs>` builds simulators there; `wsl_host_test.sh`, `wsl_ctest_all.sh`
