@@ -70,6 +70,7 @@
 #include "SettingsList.h"
 #include "SupportInfoExport.h"
 #include "WifiCredentialStore.h"
+#include "library/LibraryScan.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
 #include "activities/boot_sleep/SleepActivity.h"
@@ -2710,6 +2711,7 @@ class SimulatorSmokeTest {
   int inkLibraryPhase = 0;
   int inkLibraryWaits = 0;
   int deferredIndexWaits = 0;
+  uint32_t recentLibraryScanGeneration = 0;
   SmokeStep inputCompletionStep = SmokeStep::Done;
   unsigned carouselCachePass = 0;
   std::filesystem::file_time_type carouselCacheWrittenAt;
@@ -2771,6 +2773,7 @@ class SimulatorSmokeTest {
     }
     Storage.remove(library::libraryIndexPath());
     library::invalidateLibraryIndex();
+    recentLibraryScanGeneration = library_scan::generation();
   }
 
   // The Library tab: All counts the index, Reading the recents still in progress (never a file under a hidden
@@ -10039,7 +10042,10 @@ class SimulatorSmokeTest {
         RenderLock lock;
         auto* activity = dynamic_cast<LibraryActivity*>(activityManager.simulatorCurrentActivity());
         if (!activity) fail("Recent Library expected LibraryActivity");
-        if (Storage.exists(library::libraryIndexPath()) || !library::libraryIndexNeedsRefresh())
+        // The background scan may build the index under the Library screen (X4 Pro: it starts at once); the Recent
+        // view itself must not. An index with no scan installed since the fixture removed it is the view's.
+        if ((Storage.exists(library::libraryIndexPath()) || !library::libraryIndexNeedsRefresh()) &&
+            library_scan::generation() == recentLibraryScanGeneration)
           fail("Recently Opened built the missing Library index");
         RecentBook book;
         if (activity->simulatorRowCount() != 18 || !activity->simulatorReadBook(0, book) ||
