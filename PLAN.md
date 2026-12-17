@@ -100,7 +100,7 @@ test mới nhất ở C:/Users/VuTQ/firmware-builds/test-<hash> (X4 Pro, Plus 82
      Hiển thị > Thanh tab, game tắt thì icon ẩn; game có việc chờ thì một chấm trên icon (không số); Hôm nay kiểu thẻ
      có thanh thời tiết, Carousel rút gọn, máy phím khay dưới + gợi ý nút nhẹ; thoát sách về màn chính có một lượt làm
      sạch trên mọi máy; chuyển tab nhanh hơn (số đo dưới). Đã chạy trên X4 Pro và Plus của chủ (820b454b0); X3 chưa
-     (ảnh test-2e41d7855). Còn: 187, 188. Lịch sử:
+     (ảnh test-2e41d7855). Còn: 188 (187 bỏ). Lịch sử:
      [vừa] **Giao diện cập nhật: thoáng hơn, khay chỉ icon, icon Vạn Quyển, thông báo game** (chủ yêu cầu 2026-12-16,
      bản xem trước: https://claude.ai/artifact/S9Ho6zv3jq42HP8L3KeUEd, chờ chủ duyệt). Khay 6 icon không chữ (Hôm nay,
      Sách, Pokémon, Vạn Quyển, Ứng dụng, Cài đặt), game tắt thì icon ẩn; chấm số / "!" trên icon game; mục "Thông báo"
@@ -201,8 +201,6 @@ test mới nhất ở C:/Users/VuTQ/firmware-builds/test-<hash> (X4 Pro, Plus 82
      Ước lấy lại trên Plus ~800 KB-1 MB flash (còn khoảng 1 MB trống, đủ bật CFF). Cần đo: thời gian khởi động / lần
      đầu mở font, vẽ Hôm nay (157) và lật trang trên Plus, PSRAM còn trống, quét màn epdiy có bị chậm khi đọc PSRAM.
      Chụp giả lập trước / sau (tiêu đề 18, chữ sách 1-bit) cho chủ xem trước khi chốt.
-187. [nhỏ] **Icon khay nhìn dày** (chủ báo 2026-12-17). Đề xuất: nét icon 2 px trên Plus (viền giữ 3 px), vẽ thoáng
-     Pokéball / Vạn Quyển / Thư viện / Ứng dụng. Chờ chủ chọn.
 188. [nhỏ] **Lần đầu vào Thư viện sau khi đọc sách vẫn đọc thẻ** (X4 Pro onEnter ~1,3 s: "đang đọc" 744 ms cho 10
      sách, trang 574 ms). Đề xuất: bộ nhớ đệm giữ theo từng sách, chỉ bỏ mục của sách vừa lưu thống kê thay vì xoá cả bộ.
      Chờ chủ chọn.
@@ -390,21 +388,8 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 53. [vừa/lớn] **Chọn kiểu màn hình chính** (Mikeung có 12 kiểu; TSM Reader 5 kiểu và một kiểu tự chọn, xem N).
     **Bước đầu: kiểu Carousel: đã làm 2026-12-13** (chủ duyệt bản vẽ, xem "Đã xong"). Còn lại: các kiểu khác nếu chủ
     muốn. Carousel chạy trên X4 Pro và Plus của chủ (2026-12-17); X3 đã chạy từ v2.10.0.
+(177 cỡ chữ giao diện: mức Nhỏ đã làm v2.12.0, mức Lớn bỏ 2026-12-17; xem "Đã xong" và "Đã bỏ".)
 (175-176 đồng bộ ngày giờ: bỏ 2026-12-16, xem "Đã bỏ".)
-177. [vừa] **Cỡ chữ giao diện** (chủ hỏi 2026-12-16; CrossInk có "Cỡ giao diện" Nhỏ / Lớn, `uiScale`, bỏ khỏi Cài đặt
-     2026-12-01 khi còn một giao diện, fb0dc1f54). Thử trên giả lập (a7e41599f: `FontIds::step` dời 5 cỡ chữ của theme
-     lên / xuống một bậc, `CROSSINK_UI_FONT_STEP`; ảnh bằng `scripts/dev/sim_ui_shots.sh`, X3 / X4 Pro / Plus):
-     **Nhỏ hơn (-1)**: không vỡ gì trên cả ba máy (chữ nhỏ, thoáng hơn; X3/X4 không có 8 pt nên chú thích giữ 10 pt).
-     **Lớn hơn (+1)** vỡ: thanh tab X4 Pro cắt chữ ("Hôm n...", "Pokém...", "Ứng d..."); chip "Đã xong" ở Thư viện mất
-     trên X4 Pro và Plus (như 149 ở X3); ô sách chưa có bìa ở Thư viện X4 Pro chỉ còn "70 T..."; thẻ Pokémon ở Hôm nay
-     chật chữ; Plus không có Noto 18 pt thường (chỉ đậm, main.cpp `inkUi18`) nên chữ thường lên 18 pt thành chữ đậm (hàng
-     Cài đặt nửa đậm nửa thường). Chiều cao hàng, thanh tab, nút tính theo mm, không theo cỡ chữ. Màn hình vẽ bằng
-     UI_10 / UI_12 / SMALL (màn cũ), app Lua và trình đọc không đổi theo. **Chủ chọn (2026-12-16): làm mức Nhỏ, chưa làm Lớn.**
-     **Đã làm** (39e6886c1, f20301f6f; v2.12.0): Cài đặt > Hiển thị > **Cỡ chữ giao diện: Mặc định / Nhỏ**
-     (`uiTextSize`, sau Kiểu Thư viện); theme dựng lại khi cài đặt đổi (`InkTheme.cpp` builtStep), màn kế tiếp lấy cỡ
-     mới. Giả lập Plus: chạm Nhỏ, chính trang Hiển thị, Hôm nay, Thư viện, Cài đặt vẽ cỡ nhỏ ngay, lưu `"uiTextSize":1`;
-     X3 với Nhỏ: không vỡ. Plus của chủ đang để Nhỏ (2026-12-17). Mức Lớn: còn lại như trên (tab bar / chip / ô sách co theo
-     chữ, Plus thêm 18 pt thường).
 
 ## H. Mạng và nội dung
 
@@ -649,18 +634,6 @@ nạp firmware trên web có sao lưu, cập nhật qua Wi-Fi và thẻ SD. Ph�
 
 (119, 144-147 truyện tranh CBZ: gỡ khỏi firmware 2026-12-16, xem "Đã bỏ".)
 
-142. [lớn] **Sách MOBI / AZW3** (tệp không có DRM; không gỡ DRM). **Đã duyệt 2026-12-11, đang làm (trước 119):** máy tự đọc
-    từ thẻ, X4 Pro / Plus: lần mở đầu chuyển thành `<tên>.epub` cạnh sách rồi cất tệp gốc vào `/.converted/<đường dẫn>`
-    (chủ máy chốt 2026-12-11; trùng tên chỉ chuyển một tệp, AZW3 trước, rồi cất cả hai). Xong bước 1 (bản mẫu Python),
-    bước 2 (`lib/Mobi` C++ + host test), bước 3 (gắn vào máy, `CROSSINK_MOBI`) và bước 4 (đo trên X4 Pro / Plus
-    2026-12-11: sách thường 2-8 s, Pride 26 MB nhiều ảnh 25 s Plus / 46 s X4 Pro; số liệu ở cbz-mobi-proposal.md).
-    Thêm theo chủ máy (2026-12-11, thử trên Plus): thanh tiến độ dưới "Đang chuẩn bị sách..." (mỗi 10% và cách
-    nhau >= 4 s: Pride 25 -> 28 s; vẽ mỗi giây thì 36 s), Thư viện một ô cho các tệp Kindle cùng tên. Lệnh đổi tên /
-    chuyển tệp qua USB serial giữ tiến độ đọc như đổi tên trên web (để sắp xếp thẻ X4 Pro của chủ máy).
-    **Câu hỏi mở cho chủ máy (2026-12-11):** MOBI trên X3? Cách hiện tại không chạy được (giữ cả chữ sách trong RAM,
-    tới 12 MB; X3 không có PSRAM, ~90 KB trống). Muốn có thì viết lại bộ chuyển kiểu đọc từng khối qua tệp tạm trên
-    thẻ (~1-2 buổi, chuyển trên X3 vài phút một cuốn); hoặc để X3 đọc EPUB đã chuyển sẵn (Calibre, hoặc mở một lần
-    trên X4 Pro / Plus). Chưa chọn. Từ 2026-12-16 X4 Classic cũng có MOBI / AZW3.
 120. [vừa] **Màn chờ kiểu thẻ** thêm vào Book card: thẻ tên / thẻ ID, ghi chú ghim, cuống vé, ghép bìa giá sách, bìa
     sách toàn màn hình; tùy chọn **mã PIN 4 số** khi mở máy.
 121. [nhỏ] **Khối lễ hội trên Hôm nay**: 13 dịp theo âm lịch và dương lịch, đếm ngược ngày (đã có lịch âm của Desk
@@ -795,6 +768,8 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã bỏ (quyết định của chủ dự án)
 
+- 2026-12-17: **187** vẽ lại icon khay cho mỏng hơn; **142** MOBI / AZW3 trên X3 (X3 đọc EPUB đã chuyển sẵn);
+  **177** mức Lớn của cỡ chữ giao diện (giữ Mặc định / Nhỏ).
 - 2026-12-17: **sửa lưu chữ khi đọc trên X4 Pro** (font đậm như Lobster 20): SSD1677 chỉ có làm mới nhanh (để vết) hoặc
   làm sạch (nháy); chủ chọn tạm không động tới. Số trên chấm thông báo game (chỉ còn một chấm, 182).
 - 2026-12-16: **119, 144-147 truyện tranh CBZ** (đọc CBZ, lật nhanh, xem từng khung, chuyển thành sách khung XTCH,
@@ -829,6 +804,34 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
   (feat/pokemon-lazy-ram bec14e9a3, feat/reader-speed-1 59bf66ab8, fix/x3-ota 8a7f6e9ee - khôi phục được bằng SHA).
 
 ## Đã xong
+
+- **2026-12-17 (dời xuống từ danh sách mở)**: 142 và 177 đã làm, phần còn lại bị bỏ (xem "Đã bỏ"):
+  142. [lớn] **Sách MOBI / AZW3** (tệp không có DRM; không gỡ DRM). **Đã duyệt 2026-12-11, đang làm (trước 119):** máy tự đọc
+  từ thẻ, X4 Pro / Plus: lần mở đầu chuyển thành `<tên>.epub` cạnh sách rồi cất tệp gốc vào `/.converted/<đường dẫn>`
+  (chủ máy chốt 2026-12-11; trùng tên chỉ chuyển một tệp, AZW3 trước, rồi cất cả hai). Xong bước 1 (bản mẫu Python),
+  bước 2 (`lib/Mobi` C++ + host test), bước 3 (gắn vào máy, `CROSSINK_MOBI`) và bước 4 (đo trên X4 Pro / Plus
+  2026-12-11: sách thường 2-8 s, Pride 26 MB nhiều ảnh 25 s Plus / 46 s X4 Pro; số liệu ở cbz-mobi-proposal.md).
+  Thêm theo chủ máy (2026-12-11, thử trên Plus): thanh tiến độ dưới "Đang chuẩn bị sách..." (mỗi 10% và cách
+  nhau >= 4 s: Pride 25 -> 28 s; vẽ mỗi giây thì 36 s), Thư viện một ô cho các tệp Kindle cùng tên. Lệnh đổi tên /
+  chuyển tệp qua USB serial giữ tiến độ đọc như đổi tên trên web (để sắp xếp thẻ X4 Pro của chủ máy).
+  **Câu hỏi mở cho chủ máy (2026-12-11):** MOBI trên X3? Cách hiện tại không chạy được (giữ cả chữ sách trong RAM,
+  tới 12 MB; X3 không có PSRAM, ~90 KB trống). Muốn có thì viết lại bộ chuyển kiểu đọc từng khối qua tệp tạm trên
+  thẻ (~1-2 buổi, chuyển trên X3 vài phút một cuốn); hoặc để X3 đọc EPUB đã chuyển sẵn (Calibre, hoặc mở một lần
+  trên X4 Pro / Plus). Chưa chọn. Từ 2026-12-16 X4 Classic cũng có MOBI / AZW3.
+  177. [vừa] **Cỡ chữ giao diện** (chủ hỏi 2026-12-16; CrossInk có "Cỡ giao diện" Nhỏ / Lớn, `uiScale`, bỏ khỏi Cài đặt
+  2026-12-01 khi còn một giao diện, fb0dc1f54). Thử trên giả lập (a7e41599f: `FontIds::step` dời 5 cỡ chữ của theme
+  lên / xuống một bậc, `CROSSINK_UI_FONT_STEP`; ảnh bằng `scripts/dev/sim_ui_shots.sh`, X3 / X4 Pro / Plus):
+  **Nhỏ hơn (-1)**: không vỡ gì trên cả ba máy (chữ nhỏ, thoáng hơn; X3/X4 không có 8 pt nên chú thích giữ 10 pt).
+  **Lớn hơn (+1)** vỡ: thanh tab X4 Pro cắt chữ ("Hôm n...", "Pokém...", "Ứng d..."); chip "Đã xong" ở Thư viện mất
+  trên X4 Pro và Plus (như 149 ở X3); ô sách chưa có bìa ở Thư viện X4 Pro chỉ còn "70 T..."; thẻ Pokémon ở Hôm nay
+  chật chữ; Plus không có Noto 18 pt thường (chỉ đậm, main.cpp `inkUi18`) nên chữ thường lên 18 pt thành chữ đậm (hàng
+  Cài đặt nửa đậm nửa thường). Chiều cao hàng, thanh tab, nút tính theo mm, không theo cỡ chữ. Màn hình vẽ bằng
+  UI_10 / UI_12 / SMALL (màn cũ), app Lua và trình đọc không đổi theo. **Chủ chọn (2026-12-16): làm mức Nhỏ, chưa làm Lớn.**
+  **Đã làm** (39e6886c1, f20301f6f; v2.12.0): Cài đặt > Hiển thị > **Cỡ chữ giao diện: Mặc định / Nhỏ**
+  (`uiTextSize`, sau Kiểu Thư viện); theme dựng lại khi cài đặt đổi (`InkTheme.cpp` builtStep), màn kế tiếp lấy cỡ
+  mới. Giả lập Plus: chạm Nhỏ, chính trang Hiển thị, Hôm nay, Thư viện, Cài đặt vẽ cỡ nhỏ ngay, lưu `"uiTextSize":1`;
+  X3 với Nhỏ: không vỡ. Plus của chủ đang để Nhỏ (2026-12-17). Mức Lớn: còn lại như trên (tab bar / chip / ô sách co theo
+  chữ, Plus thêm 18 pt thường).
 
 - **2026-12-16 (v2.12.0)**: 157 và 158 (trước ở nhóm A):
   157. (máy) **Plus: tab Hôm nay chậm hơn các tab khác**: **đã sửa 2026-12-16** (v2.12.0). Đo trên Plus
