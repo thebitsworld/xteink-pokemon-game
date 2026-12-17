@@ -2,7 +2,7 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-17 tối (đối chiếu lại với main d0ed2650c, đã push: 3, 160, 161, 163, 166, 167 và phần nhỏ của 134 đã làm; 114, 142, 177, 187 bỏ; 148 / 179 smoke đã sửa). Trước đó cùng ngày (đối chiếu với code: mục đã làm ở nhóm A chuyển sang B2 "Trên main, chưa phát hành", 157-158 sang "Đã xong", CBZ 119/144-147 sang "Đã bỏ", 162 và 164 đã có sẵn, 152 gộp vào 179; mới 186-188). Trước đó cùng ngày (180 TTF đầy đủ mọi máy có PSRAM; 185 font giao diện Plus gọn lại, nén, giải nén lên PSRAM: đã làm; Hỏi AI bật lại trên Plus - 184). Trước đó 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-17 tối (53, 115 bỏ; đối chiếu lại với main d0ed2650c, đã push: 3, 160, 161, 163, 166, 167 và phần nhỏ của 134 đã làm; 114, 142, 177, 187 bỏ; 148 / 179 smoke đã sửa). Trước đó cùng ngày (đối chiếu với code: mục đã làm ở nhóm A chuyển sang B2 "Trên main, chưa phát hành", 157-158 sang "Đã xong", CBZ 119/144-147 sang "Đã bỏ", 162 và 164 đã có sẵn, 152 gộp vào 179; mới 186-188). Trước đó cùng ngày (180 TTF đầy đủ mọi máy có PSRAM; 185 font giao diện Plus gọn lại, nén, giải nén lên PSRAM: đã làm; Hỏi AI bật lại trên Plus - 184). Trước đó 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
 chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
@@ -30,7 +30,7 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
 ## B2. Trên main, chưa phát hành (đã push, chờ thử trên máy)
 
 Bản xem trước 452c76115 ở prerelease `ui-preview-452c76115` của thebitsworld/xteink-pokemon-fonts (chưa có TTF); ảnh
-test mới nhất ở C:/Users/VuTQ/firmware-builds/test-<hash> (mới nhất a6e380375, chưa nạp; X4 Pro, Plus đang chạy 820b454b0). Phát hành khi chủ bảo.
+test mới nhất ở C:/Users/VuTQ/firmware-builds/test-<hash> (mới nhất test-d0ed2650c; X4 Pro, Plus đang chạy a251cc2f0 = mã d0ed2650c; X3: ảnh d4f79d47f trên thẻ, chưa thử). Phát hành khi chủ bảo.
 
 178. [vừa/lớn] **Hướng dẫn bắt đầu khi cài mới** (chủ duyệt 2026-12-16). Hiện một lần khi cài mới (thẻ chưa có tệp
      cài đặt / state), không hiện khi cập nhật (khi đó là "Có gì mới", đổi nội dung 2.5.0 -> 2.12.0); mở lại được ở Cài
@@ -363,18 +363,13 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 
 ## F. Âm thanh, AI, giọng nói (Plus trừ khi ghi chú)
 
-115. [lớn] **Giọng nam tiếng Việt**: upstream từng phát hành `nam-1` (v0.4.0, `vtts-vien-nam1-{s,m}-v0.4.q8.vtts`) nhưng
-    GitHub và Hugging Face của tuanpmt đã gỡ; chưa tìm được bản công khai (chủ dự án thử Wayback trên trình duyệt / hỏi tác
-    giả / EchoPoint). Không có thì tự huấn luyện bằng quy trình trong github.com/thebitsworld/vtts (VoxCPM2 ~98 h + GPU).
-
+(115 giọng nam tiếng Việt: bỏ 2026-12-17, xem "Đã bỏ".)
 
 ## G. Chế độ chờ, điều khiển, hệ thống
 
 49. (máy) **Phím chạm phía trước khi tắt cảm ứng**: code chỉ chặn chúng khi Khóa nhanh / màn khóa sách nói, nên chắc
     vẫn chạy khi tắt cảm ứng - thử trên máy.
-53. [vừa/lớn] **Chọn kiểu màn hình chính** (Mikeung có 12 kiểu; TSM Reader 5 kiểu và một kiểu tự chọn, xem N).
-    **Bước đầu: kiểu Carousel: đã làm 2026-12-13** (chủ duyệt bản vẽ, xem "Đã xong"). Còn lại: các kiểu khác nếu chủ
-    muốn. Carousel chạy trên X4 Pro và Plus của chủ (2026-12-17); X3 đã chạy từ v2.10.0.
+(53 các kiểu màn hình chính khác: bỏ 2026-12-17, giữ Carousel, xem "Đã bỏ".)
 (177 cỡ chữ giao diện: mức Nhỏ đã làm v2.12.0, mức Lớn bỏ 2026-12-17; xem "Đã xong" và "Đã bỏ".)
 (175-176 đồng bộ ngày giờ: bỏ 2026-12-16, xem "Đã bỏ".)
 
@@ -638,7 +633,7 @@ nạp firmware trên web có sao lưu, cập nhật qua Wi-Fi và thẻ SD. Ph�
     và kiểm tra menu đọc sách có làm xô chữ không (TSM ghi "menu không làm xô chữ").
 130. [nhỏ] **Đồng hồ nhiều mặt** cho Desk (TSM có 7 mặt đồng hồ).
 
-Thêm vào 53 (kiểu màn hình chính): TSM có 5 kiểu (Giá sách gỗ, Bàn đọc, Đơn giản, Tạp chí, Cổ điển) và "Tự chọn" 8 bố
+Từng ghi cho 53 (kiểu màn hình chính, đã bỏ 2026-12-17): TSM có 5 kiểu (Giá sách gỗ, Bàn đọc, Đơn giản, Tạp chí, Cổ điển) và "Tự chọn" 8 bố
 cục với 40+ khối.
 
 ## O. Giao diện còn sót và công cụ (rà soát toàn repo 2026-12-10)
@@ -733,6 +728,8 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã bỏ (quyết định của chủ dự án)
 
+- 2026-12-17: **53** thêm kiểu màn hình chính (giữ Carousel và kiểu cũ); **115** giọng nam tiếng Việt
+  (không có bản công khai, không tự huấn luyện).
 - 2026-12-17: **114** đọc to nhận mọi giọng trong /voices/ (Plus).
 - 2026-12-17: **187** vẽ lại icon khay cho mỏng hơn; **142** MOBI / AZW3 trên X3 (X3 đọc EPUB đã chuyển sẵn);
   **177** mức Lớn của cỡ chữ giao diện (giữ Mặc định / Nhỏ).
