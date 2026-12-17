@@ -6402,7 +6402,7 @@ class SimulatorSmokeTest {
     LOG_INF("SMOKE", "Font identity: equivalent requests reuse fonts/pages; changed sets and files reload");
   }
 
-#if !CROSSINK_SCALABLE_FONTS
+#if !CROSSINK_SCALABLE_BUILTINS
   void verifyEnlargedRuledHeading(const int bodyFont, const char* captureName) {
     RenderLock lock;
     const std::string path = "/ruled-font-size.xhtml";
