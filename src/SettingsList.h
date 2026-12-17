@@ -661,14 +661,20 @@ inline constexpr size_t TTS_SETTINGS_COUNT = 4;  // read aloud voice, size, spee
 #else
 inline constexpr size_t TTS_SETTINGS_COUNT = 0;
 #endif
-#if CROSSINK_SCALABLE_FONTS
-inline constexpr size_t BASE_SETTINGS_CAPACITY = 133 + (CROSSINK_APP_CAP_TOUCH ? 5 : 1) + BLUETOOTH_SETTINGS_COUNT +
-                                                 DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT + TTS_SETTINGS_COUNT +
-                                                 VANQUYEN_SETTINGS_COUNT;
+// The SD font size range (SettingsList.cpp): not on the Plus, which downloads only its own size set.
+#if (defined(FREEINK_DEVICE_METALIO_PLUS) && FREEINK_DEVICE_METALIO_PLUS) || defined(SIMULATOR_DEVICE_METALIO_PLUS)
+inline constexpr size_t SD_FONT_RANGE_SETTINGS_COUNT = 0;
 #else
-inline constexpr size_t BASE_SETTINGS_CAPACITY = 132 + (CROSSINK_APP_CAP_TOUCH ? 5 : 1) + BLUETOOTH_SETTINGS_COUNT +
-                                                 DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT + TTS_SETTINGS_COUNT +
-                                                 VANQUYEN_SETTINGS_COUNT;
+inline constexpr size_t SD_FONT_RANGE_SETTINGS_COUNT = 1;
+#endif
+#if CROSSINK_SCALABLE_FONTS
+inline constexpr size_t BASE_SETTINGS_CAPACITY = 132 + SD_FONT_RANGE_SETTINGS_COUNT + (CROSSINK_APP_CAP_TOUCH ? 5 : 1) +
+                                                 BLUETOOTH_SETTINGS_COUNT + DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT +
+                                                 TTS_SETTINGS_COUNT + VANQUYEN_SETTINGS_COUNT;
+#else
+inline constexpr size_t BASE_SETTINGS_CAPACITY = 131 + SD_FONT_RANGE_SETTINGS_COUNT + (CROSSINK_APP_CAP_TOUCH ? 5 : 1) +
+                                                 BLUETOOTH_SETTINGS_COUNT + DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT +
+                                                 TTS_SETTINGS_COUNT + VANQUYEN_SETTINGS_COUNT;
 #endif
 
 #if FREEINK_DEVICE_PICCO
