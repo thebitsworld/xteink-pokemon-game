@@ -5,7 +5,7 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. Earlier handoff notes are archived in
 [docs/development/handoff-history.md](docs/development/handoff-history.md) (and git history before 2026-10-08).
 
-## Where things stand (2026-12-17 evening, v2.12.0 released; main has unreleased work, all pushed)
+## Where things stand (2026-12-17 night, v2.13.0 released; main = the release)
 
 - Open work, on-unit checks, ideas and the owner's decisions: [PLAN.md](PLAN.md) only. What shipped:
   [CHANGELOG.md](CHANGELOG.md). Every earlier handoff note (feature history, measurements, how things were found):
@@ -29,8 +29,10 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   Drawn); X3 covers go on after a cancel (PLAN 158: `cover_at.bin` keeps the stored range or the ZIP entry; tried on
   the X3: the retry had opf=0), coverless books marked at once, `\` in cover hrefs.
 - **Release: follow docs/release-checklist.md "Release steps"** (owner, 2026-12-16: every release the same way).
-- **Since v2.12.0, on main, pushed, NOT released (PLAN group B2):** the getting-started guide
-  (PLAN 178, `WelcomeActivity`, `APP_STATE.welcomeStep`), What's New revision 4, language packs restart by themselves,
+- **v2.13.0 (2026-12-17) carries everything below since v2.12.0** (PLAN group B2): the getting-started guide
+  (PLAN 178, `WelcomeActivity`, `APP_STATE.welcomeStep`), What's New revision 5 (label 2.13; tab bar, Carousel quotes,
+  .ttf / .otf, Save Looked-up Words; `sim_ui_shots.sh` with `{"releaseNotesSeen":0,"welcomeStep":255}` did NOT open it
+  at boot, cause not found: the smoke test's --release-notes route covers it), language packs restart by themselves,
   **the UI update PLAN 181-183** (tab bar of up to 7 tabs `inkTabs()` / `openInkTab()` in src/components/InkTheme.cpp,
   badges, Today cards with the Desk weather bar, trimmed Carousel, button readers' strip at the bottom over light key
   hints; Carousel note / quote line: `src/util/Quotes.*`, `QuoteLine.h`, `QuoteDownloadActivity`, Settings > Display >
@@ -49,16 +51,16 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
 - **Units now:** X4 Pro and Plus run a251cc2f0 (= code of d0ed2650c; image C:/Users/VuTQ/firmware-builds/test-d0ed2650c; Carousel; Plus UI text size Small; Lobster in `/.fonts/Lobster`),
   X3 image C:/Users/VuTQ/firmware-builds/test-2e41d7855 not tried yet. Built images go to
   C:/Users/VuTQ/firmware-builds/<label> (`FW_OUT=` for `wsl_build_units.sh`), not firmware-test.
-- **2026-12-17 later (on main, pushed up to d0ed2650c, NOT released):** PLAN 161, 163, 166, 167, 3, 160 and the small part of
+- **2026-12-17 later (in v2.13.0):** PLAN 161, 163, 166, 167, 3, 160 and the small part of
   134 done (see PLAN "Đã xong"); 114, 142, 177, 187 dropped. Sub-screen headers: Inkdex `headerHeight` = status line +
   title line + gap/2 + border (as `ink::screenTitle` + Settings' rule), `UITheme::getHeaderRect` starts at y=0 and
   `getHeaderTop` ignores a safe area's top that is only the viewable inset; button readers' back-header screens use
   `metrics.headerHeight` (`TouchHeaderBackButton::height`). Smoke routes pass on X3 (all), X4 Pro (base, pokemon,
   release-notes), Plus (base). Test images of a6e380375 in firmware-builds, not flashed.
-- **Waiting for the owner:** release when told (docs/release-checklist.md); PLAN 188 (keep
+- **Waiting for the owner:** the units to run v2.13.0 (X3 card has d4f79d47f); PLAN 188 (keep
   the Library caches per book). `sim_ui_shots.sh` takes WEATHER=1, ROUTE / SHOTLIST, CARD_COPY, STATE_JSON (a route
   with `;` cannot go through `wsl -- bash ... ` arguments: put it in a file and read it in a wrapper script).
-- Other open items, from PLAN: 134 Lua apps without `get_metrics().safe_*`, 186 (Plus TOC underline over dot-below),
+- Other open items, from PLAN: 189 (the dead "Van Quyen on Today" setting), 134 Lua apps without `get_metrics().safe_*`, 186 (Plus TOC underline over dot-below),
   149, 156 (Plus USB Drive leaves at once).
 - Tools: scripts/dev (owner: keep session tools there, not in the scratchpad). `wsl_build_units.sh [x4pro] [x3] [plus]`
   builds test images in WSL clones (~/xpg-main, ~/xpg-plus, origin = the Windows working copy) into

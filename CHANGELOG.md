@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.13.0] - 2026-12-17
+
 ### Added
 
 - **Getting started guide**, shown once over Today on every reader (a new install and the first start after this
@@ -25,6 +27,8 @@
   your own or a quote** (Settings > Display > Carousel style: the line on / off, the note, a quote or nothing without
   one, a new quote every day or never, another quote now, the quote set in use, **Download quotes (Wi-Fi)**). Your own
   quotes: `quotes.txt` at the card's root, one "quote — author" a line.
+- **What's New** shows once after the update with the new tab bar, Carousel quotes, .ttf / .otf fonts and Save
+  Looked-up Words.
 - **Language pack downloads restart the reader by themselves** 3 s after the pack is in, as the screen says (it waited
   for OK).
 
