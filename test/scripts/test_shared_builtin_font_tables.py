@@ -64,7 +64,7 @@ class BuiltinFontTablesTest(unittest.TestCase):
                 # names, must stay identical. The only allowed edits are table aliases.
                 self.assertEqual(ALIAS.sub(undo_alias, generated), source[filename])
 
-            expected_manifest = source["all_faces.h"].replace("<builtinFonts/", '"').replace(".h>", '.h"')
+            expected_manifest = re.sub(r"<builtinFonts/([^>]+)>", r'"\1"', source["all_faces.h"])
             aggregate = (out / "BuiltinFontsShared.generated.h").read_text()
             self.assertEqual(
                 aggregate.replace('#include "BuiltinFontTables.generated.h"\n', ""),
