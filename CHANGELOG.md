@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+### Changed
+
+- **X4 Classic: set up like the X4 Pro** (the same ESP32-S3 with 8 MB PSRAM): Bluetooth, HTTPS and small allocations
+  use PSRAM, leaving about 45 KB more internal memory; USB Drive works with phones and ends when the cable is pulled;
+  Desk on battery sleeps between its updates; the screen starts faster at power-on. Not yet tried on an X4 Classic.
+
 ## [2.13.0] - 2026-12-17
 
 ### Added
