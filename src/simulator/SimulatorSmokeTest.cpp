@@ -2228,6 +2228,7 @@ enum class SmokeStep : uint8_t {
   KeptPositionDone,
   MatchingChangeDone,
   RecentLibrary,
+  RecentLibraryDeferredIndex,
   InkLibrary,
   Settings,
   SideButtons,
@@ -2708,6 +2709,7 @@ class SimulatorSmokeTest {
   // The Library tab (InkLibraryActivity) step: which check runs next, and how many frames it has waited to settle.
   int inkLibraryPhase = 0;
   int inkLibraryWaits = 0;
+  int deferredIndexWaits = 0;
   SmokeStep inputCompletionStep = SmokeStep::Done;
   unsigned carouselCachePass = 0;
   std::filesystem::file_time_type carouselCacheWrittenAt;
@@ -10076,8 +10078,21 @@ class SimulatorSmokeTest {
         if (!Storage.remove(library::libraryIndexPath())) fail("Cannot remove broken index fixture");
         // Switching to a full-library sort must still build the deferred index.
         activity->simulatorSetView(1, false);
-        if (library::libraryIndexNeedsRefresh() || activity->simulatorRowCount() == 0)
-          fail("Full Library did not build its deferred index");
+        // PLAN 179: the background scan (library_scan, v2.9.1) builds it while the main loop runs, and the activity's
+        // loop() opens the result: wait for both.
+        deferredIndexWaits = 0;
+        queueStep("Recent Library deferred index", SmokeStep::RecentLibraryDeferredIndex, 2);
+        break;
+      }
+
+      case SmokeStep::RecentLibraryDeferredIndex: {
+        auto* activity = dynamic_cast<LibraryActivity*>(activityManager.simulatorCurrentActivity());
+        if (!activity) fail("Library left before its deferred index");
+        if (library::libraryIndexNeedsRefresh() || activity->simulatorRowCount() == 0) {
+          if (++deferredIndexWaits > 400) fail("Full Library did not build its deferred index");
+          queueStep("Recent Library deferred index", SmokeStep::RecentLibraryDeferredIndex, 2);
+          break;
+        }
         SETTINGS.librarySortMethod = 1;
         SETTINGS.librarySortDescending = 0;
         LOG_INF("SMOKE",
