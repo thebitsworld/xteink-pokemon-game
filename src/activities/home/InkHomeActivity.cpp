@@ -181,7 +181,7 @@ void InkHomeActivity::loadData() {
       for (const auto& event : snapshot->state.pendingEvents) {
         if (event.kind == pokemon::PendingEventKind::Trainer) ++trainersWaiting_;
       }
-      pokemonWaiting = static_cast<int>(snapshot->state.pendingEvents.size());
+      pokemonWaiting = static_cast<int>(pokemon::pendingEventCount(snapshot->state));  // not the array's capacity
     } else {
       speciesId_ = 0;
       trainersWaiting_ = 0;
