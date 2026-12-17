@@ -106,6 +106,12 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      **Đã làm 2026-12-16** (main, ccb65675d..c791845b3): khay 7 tab, chấm số / "!", Hôm nay kiểu thẻ không khung có thanh
      thời tiết, Carousel rút gọn, máy phím khay dưới + gợi ý nút nhẹ. Đã xem trên giả lập X3, X4 Pro, Plus
      (`sim_ui_shots.sh`, có / không thời tiết, có / không sách); chưa thử trên máy. Ảnh thử: xem mục 2 nhóm B.
+     **2026-12-17, sau khi chủ dùng thử ảnh 2134a154f:** Pokémon luôn hiện 9+ (đếm sức chứa hàng chờ thay vì số việc
+     chờ) và Vạn Quyển không bao giờ hiện - đã sửa (60376b730, e2a2b9491); chủ chọn chỉ hiện **một chấm** trên icon game
+     khi có việc chờ, không số, không "!" (8cf2e2c5a). Thoát sách về màn chính: khung đầu là lượt làm sạch trên mọi máy
+     (trước chỉ Plus). Lưu chữ khi đọc trên X4 Pro (font đậm như Lobster 20): SSD1677 chỉ có làm mới nhanh (để vết) hoặc
+     làm sạch (nháy), chủ chọn tạm không sửa. Chủ thấy icon khay dày: đề xuất nét icon 2 px trên Plus (viền giữ 3 px) và
+     vẽ thoáng Pokéball / Vạn Quyển / Thư viện / Ứng dụng - chờ chủ.
 183. [vừa] **Carousel: dòng chữ dưới bìa (ghi chú / câu nói hay)** (chủ đề nghị và duyệt 2026-12-16, thiết kế trên canvas
      182: bảng CarouselNote, CarouselQuote, X3CarouselQuote, SettingsCarousel). Bật/tắt ở Cài đặt > Hiển thị >
      Kiểu Carousel; ghi chú ~120 ký tự (bàn phím trên máy hoặc web Chuyển tệp), tối đa 2 dòng X3 / 3 dòng Plus; chưa có

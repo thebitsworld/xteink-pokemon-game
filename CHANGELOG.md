@@ -12,8 +12,8 @@
   it was. Open it again in Settings > System > Updates > Getting started.
 - **New tab bar** on every reader: the tab you are on shows its name beside its icon, the others share the rest;
   up to seven tabs with **Vạn Quyển** and **Photo Slideshow** (its icon opens the slideshow's settings, on the folder
-  row until a folder is chosen, else on Start). A game or the slideshow switched off leaves the bar. Pokémon trainers
-  waiting show as a number on the Pokémon icon and news in Vạn Quyển as a "!" (the game cards left Today). On the X3
+  row until a folder is chosen, else on Start). A game or the slideshow switched off leaves the bar. When something
+  waits in Pokémon or Vạn Quyển, a dot shows on its icon (the game cards left Today). On the X3
   and X4 the strip moved to the bottom, above a light line of key hints without frames.
 - **Today, cards style redrawn**: no frames, wider margins, the book (a larger cover), the week's reading (a taller
   chart and the daily average) and a **weather bar** from Desk's last report (temperature, sky, place, high / low,
