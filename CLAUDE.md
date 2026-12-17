@@ -49,13 +49,13 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
 - **Units now:** X4 Pro and Plus run 820b454b0 (Carousel; Plus UI text size Small; Lobster in `/.fonts/Lobster`),
   X3 image C:/Users/VuTQ/firmware-builds/test-2e41d7855 not tried yet. Built images go to
   C:/Users/VuTQ/firmware-builds/<label> (`FW_OUT=` for `wsl_build_units.sh`), not firmware-test.
-- **2026-12-17 later (local commits on main, not pushed):** PLAN 161, 163, 166, 167, 3, 160 and the small part of
+- **2026-12-17 later (on main, pushed up to d0ed2650c, NOT released):** PLAN 161, 163, 166, 167, 3, 160 and the small part of
   134 done (see PLAN "Đã xong"); 114, 142, 177, 187 dropped. Sub-screen headers: Inkdex `headerHeight` = status line +
   title line + gap/2 + border (as `ink::screenTitle` + Settings' rule), `UITheme::getHeaderRect` starts at y=0 and
   `getHeaderTop` ignores a safe area's top that is only the viewable inset; button readers' back-header screens use
   `metrics.headerHeight` (`TouchHeaderBackButton::height`). Smoke routes pass on X3 (all), X4 Pro (base, pokemon,
   release-notes), Plus (base). Test images of a6e380375 in firmware-builds, not flashed.
-- **Waiting for the owner:** release when told (docs/release-checklist.md); push of the local commits; PLAN 188 (keep
+- **Waiting for the owner:** release when told (docs/release-checklist.md); PLAN 188 (keep
   the Library caches per book). `sim_ui_shots.sh` takes WEATHER=1, ROUTE / SHOTLIST, CARD_COPY, STATE_JSON (a route
   with `;` cannot go through `wsl -- bash ... ` arguments: put it in a file and read it in a wrapper script).
 - Other open items, from PLAN: 134 Lua apps without `get_metrics().safe_*`, 186 (Plus TOC underline over dot-below),
