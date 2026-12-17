@@ -268,8 +268,8 @@ const EpdFont uiSymbols10Font(&ui_symbols_10);
 
 #if !CROSSINK_SCALABLE_BUILTINS
 // Noto Sans, the reading font and the UI's typeface. A saved BITTER family reads with it (CrossPointSettings.cpp).
-// Regular and Bold only: italics draw upright unless the book is read in a font from the SD card. The Plus reads at
-// 14 and 16 only (all_faces.h).
+// Regular and Bold only: italics draw upright unless the book is read in a font from the SD card. The Plus has none
+// of them: it reads with its 1-bit UI faces (setupDisplayAndFonts, PLAN 185).
 #if !CROSSINK_INK_LARGE_FONTS
 EpdFont notosans10RegularFont(&notosans_10_regular);
 EpdFont notosans10BoldFont(&notosans_10_bold);
@@ -277,13 +277,13 @@ EpdFontFamily notosans10FontFamily(&notosans10RegularFont, &notosans10BoldFont, 
 EpdFont notosans12RegularFont(&notosans_12_regular);
 EpdFont notosans12BoldFont(&notosans_12_bold);
 EpdFontFamily notosans12FontFamily(&notosans12RegularFont, &notosans12BoldFont, nullptr, nullptr, &uiSymbols10Font);
-#endif
 EpdFont notosans14RegularFont(&notosans_14_regular);
 EpdFont notosans14BoldFont(&notosans_14_bold);
 EpdFontFamily notosans14FontFamily(&notosans14RegularFont, &notosans14BoldFont, nullptr, nullptr, &uiSymbols10Font);
 EpdFont notosans16RegularFont(&notosans_16_regular);
 EpdFont notosans16BoldFont(&notosans_16_bold);
 EpdFontFamily notosans16FontFamily(&notosans16RegularFont, &notosans16BoldFont, nullptr, nullptr, &uiSymbols10Font);
+#endif
 #endif
 #if CROSSINK_INK_LARGE_FONTS
 // The new UI on the Metalio Plus (297 PPI): Noto Sans in 1-bit, see InkTheme.h.
@@ -1562,9 +1562,9 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
 #if !CROSSINK_INK_LARGE_FONTS
   renderer.insertFont(NOTOSANS_10_FONT_ID, notosans10FontFamily.withSize(NOTOSANS_10_FONT_ID, 10));
   renderer.insertFont(NOTOSANS_12_FONT_ID, notosans12FontFamily.withSize(NOTOSANS_10_FONT_ID, 12));
-#endif
   renderer.insertFont(NOTOSANS_14_FONT_ID, notosans14FontFamily.withSize(NOTOSANS_10_FONT_ID, 14));
   renderer.insertFont(NOTOSANS_16_FONT_ID, notosans16FontFamily.withSize(NOTOSANS_10_FONT_ID, 16));
+#endif
 #endif
 #if CROSSINK_INK_LARGE_FONTS
   // The new UI's fonts, also registered under the UI ids older screens still name (at 297 PPI the regular sizes
@@ -1583,6 +1583,10 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   renderer.insertFont(UI_10_FONT_ID, inkUi14);
   renderer.insertFont(UI_12_FONT_ID, inkUi16);
   renderer.insertFont(SMALL_FONT_ID, inkUi12);
+  // Books read with the same 1-bit faces, under the reading ids (PLAN 185: no 2-bit Noto Sans on the Plus). Section
+  // caches built with the old faces rebuild once (Section.cpp wordLayoutIdentity).
+  renderer.insertFont(NOTOSANS_14_FONT_ID, inkUi14.withSize(NOTOSANS_10_FONT_ID, 14));
+  renderer.insertFont(NOTOSANS_16_FONT_ID, inkUi16.withSize(NOTOSANS_10_FONT_ID, 16));
 #else
   renderer.insertFont(UI_10_FONT_ID, ui10FontFamily);
   renderer.insertFont(UI_12_FONT_ID, ui12FontFamily);
