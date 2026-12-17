@@ -25,6 +25,7 @@
 #include <Memory.h>
 #include <SPI.h>
 #include <ScalableFontConfig.h>
+#include <ResidentFont.h>
 #include <TrustedTime.h>
 
 #include <cstdlib>
@@ -1557,6 +1558,41 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   }
   fontCacheManager.setFontDecompressor(&fontDecompressor);
   renderer.setFontCacheManager(&fontCacheManager);
+
+  // Built-in fonts inflated once into PSRAM and drawn from there like uncompressed fonts (PLAN 185; ResidentFont.h).
+  // The Plus's 1-bit faces are stored compressed whole and draw only this way; on the X3 (no PSRAM) the 2-bit faces
+  // stay compressed in flash for FontDecompressor.
+  {
+    const auto resident = [](EpdFont& font, const char* name) { font.data = ResidentFont::inflate(font.data, name); };
+#if !CROSSINK_INK_LARGE_FONTS
+#if !CROSSINK_SCALABLE_BUILTINS
+    resident(notosans10RegularFont, "notosans_10_regular");
+    resident(notosans10BoldFont, "notosans_10_bold");
+    resident(notosans12RegularFont, "notosans_12_regular");
+    resident(notosans12BoldFont, "notosans_12_bold");
+    resident(notosans14RegularFont, "notosans_14_regular");
+    resident(notosans14BoldFont, "notosans_14_bold");
+    resident(notosans16RegularFont, "notosans_16_regular");
+    resident(notosans16BoldFont, "notosans_16_bold");
+#endif
+    resident(smallFont, "notosans_8_regular");
+#else
+    resident(notoUi10Regular, "notoui_10_regular");
+    resident(notoUi10Bold, "notoui_10_bold");
+    resident(notoUi12Regular, "notoui_12_regular");
+    resident(notoUi12Bold, "notoui_12_bold");
+    resident(notoUi14Regular, "notoui_14_regular");
+    resident(notoUi14Bold, "notoui_14_bold");
+    resident(notoUi16Regular, "notoui_16_regular");
+    resident(notoUi16Bold, "notoui_16_bold");
+    resident(notoUi18Bold, "notoui_18_bold");
+#endif
+    const auto totals = ResidentFont::totals();
+    if (totals.fonts) {
+      LOG_INF("FONT", "%u built-in fonts resident: %u KB in %u ms", unsigned(totals.fonts),
+              unsigned(totals.bytes / 1024), unsigned(totals.millis));
+    }
+  }
 
 #if !CROSSINK_SCALABLE_BUILTINS
 #if !CROSSINK_INK_LARGE_FONTS

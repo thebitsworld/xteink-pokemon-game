@@ -212,7 +212,8 @@ generate_noto_ui_face() {
   style_lower="$(echo $style | tr '[:upper:]' '[:lower:]')"
   local font_name="notoui_${size}_${style_lower}"
   python fontconvert.py $font_name $size "${NOTO}-${style}.ttf" "${NOTO_HEBREW}-${style}.ttf" "${NOTO_ARABIC}-${style}.ttf" \
-    "${AZERBAIJANI_INTERVALS[@]}" "${HEBREW_INTERVALS[@]}" "${ARABIC_INTERVALS[@]}" --pnum > ../builtinFonts/${font_name}.h
+    "${AZERBAIJANI_INTERVALS[@]}" "${HEBREW_INTERVALS[@]}" "${ARABIC_INTERVALS[@]}" --pnum | python compress_whole.py - \
+    > ../builtinFonts/${font_name}.h
   echo "Generated ../builtinFonts/${font_name}.h"
 }
 
@@ -221,7 +222,8 @@ generate_noto_lua_face() {
   local style_lower
   style_lower="$(echo $style | tr '[:upper:]' '[:lower:]')"
   local font_name="notoui_${size}_${style_lower}"
-  python fontconvert.py $font_name $size "${NOTO}-${style}.ttf" "${AZERBAIJANI_INTERVALS[@]}" --pnum     > ../builtinFonts/${font_name}.h
+  python fontconvert.py $font_name $size "${NOTO}-${style}.ttf" "${AZERBAIJANI_INTERVALS[@]}" --pnum | \
+    python compress_whole.py - > ../builtinFonts/${font_name}.h
   echo "Generated ../builtinFonts/${font_name}.h"
 }
 
@@ -239,12 +241,14 @@ if [[ "${1:-}" != "--ui-only" ]]; then
   bash ./generate-ui-symbols.sh
 fi
 
-for spec in 12:Regular 12:Bold 14:Regular 14:Bold 16:Regular 16:Bold 18:Bold 22:Bold; do
+# Compressed whole (compress_whole.py): the Plus inflates them into PSRAM at boot (ResidentFont). No 22 pt and no
+# 8 pt since PLAN 185 (screen titles take 18 pt bold, Lua's small font 10 pt).
+for spec in 12:Regular 12:Bold 14:Regular 14:Bold 16:Regular 16:Bold 18:Bold; do
   generate_noto_ui_face ${spec%%:*} ${spec##*:}
 done
 # Lua apps on the Plus get the X3/X4 UI sizes (their layouts are drawn in those pixels; 12 pt is the UI face above).
 # They draw no Hebrew or Arabic, so these carry Noto Sans alone.
-for spec in 8:Regular 10:Regular 10:Bold; do
+for spec in 10:Regular 10:Bold; do
   generate_noto_lua_face ${spec%%:*} ${spec##*:}
 done
 

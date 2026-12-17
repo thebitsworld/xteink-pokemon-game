@@ -28,7 +28,27 @@ EpdFont l10r(&notosans_10_regular), l10b(&notosans_10_bold);
 EpdFont l12r(&notosans_12_regular), l12b(&notosans_12_bold);
 EpdFont l14r(&notosans_14_regular), l14b(&notosans_14_bold);
 EpdFont l16r(&notosans_16_regular), l16b(&notosans_16_bold);
-EpdFont l18b(&notoui_18_bold);
+// notoui_* faces are compressed whole (compress_whole.py; the firmware inflates them with ResidentFont at boot).
+EpdFontData unpackWhole(const EpdFontData& src, std::vector<uint8_t>& store) {
+  EpdFontData data = src;
+  if (!src.groups || src.is2Bit) return data;
+  store.resize(src.groups[0].uncompressedSize);
+  z_stream z{};
+  inflateInit2(&z, -15);
+  z.next_in = const_cast<Bytef*>(src.bitmap);
+  z.avail_in = src.groups[0].compressedSize;
+  z.next_out = store.data();
+  z.avail_out = static_cast<uInt>(store.size());
+  inflate(&z, Z_FINISH);
+  inflateEnd(&z);
+  data.bitmap = store.data();
+  data.groups = nullptr;
+  data.groupCount = 0;
+  return data;
+}
+std::vector<uint8_t> l18store;
+const EpdFontData l18data = unpackWhole(notoui_18_bold, l18store);
+EpdFont l18b(&l18data);
 EpdFont l22b(&notoui_22_bold);
 
 void put32(std::vector<uint8_t>& v, uint32_t x) {

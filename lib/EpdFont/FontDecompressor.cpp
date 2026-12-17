@@ -155,6 +155,14 @@ const uint8_t* FontDecompressor::getBitmap(const EpdFontData* fontData, const Ep
     stats.getBitmapTimeUs += micros() - tStart;
     return &fontData->bitmap[glyph->dataOffset];
   }
+  if (!fontData->is2Bit) {
+    // xteink-pokemon: a 1-bit font compressed whole (ResidentFont.h) draws only after ResidentFont::inflate().
+    static bool logged = false;
+    if (!logged) LOG_ERR("FDC", "1-bit compressed font was not made resident");
+    logged = true;
+    stats.getBitmapTimeUs += micros() - tStart;
+    return nullptr;
+  }
 
   // Check page buffers first (populated by prewarmCache)
   for (uint8_t slotIndex = 0; slotIndex < pageSlotCount; slotIndex++) {
@@ -274,7 +282,7 @@ int32_t FontDecompressor::findGlyphIndex(const EpdFontData* fontData, uint32_t c
 }
 
 int FontDecompressor::prewarmCache(const EpdFontData* fontData, const char* utf8Text) {
-  if (!fontData || !fontData->groups || !utf8Text) return 0;
+  if (!fontData || !fontData->groups || !fontData->is2Bit || !utf8Text) return 0;
   if (pageSlotCount >= MAX_PAGE_SLOTS) {
     ++stats.prewarmSlotRefusals;
     LOG_DBG("FDC", "Prewarm slot cap (%u) reached; using hot-group fallback", MAX_PAGE_SLOTS);

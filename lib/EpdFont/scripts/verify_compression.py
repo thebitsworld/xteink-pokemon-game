@@ -96,6 +96,25 @@ def compact_aligned_to_packed(aligned_data, width, height):
     return bytes(packed)
 
 
+def verify_whole(content, font_name):
+    """A 1-bit font compressed whole (compress_whole.py): one stream holding every packed glyph."""
+    bitmap = re.search(r'static const uint8_t ' + re.escape(font_name) + r'Bitmaps\[\d+\][^{]*\{(.*?)\};', content, re.S)
+    group = re.search(r'static const EpdFontGroup ' + re.escape(font_name) +
+                      r'Groups\[\]\s*=\s*\{\s*\{\s*0,\s*(\d+),\s*(\d+),', content)
+    if not bitmap or not group:
+        return (font_name, False, "whole: Bitmaps or Groups not found")
+    raw = zlib.decompress(parse_hex_array(bitmap.group(1)), -15)
+    if len(raw) != int(group.group(2)):
+        return (font_name, False, f"whole: {len(raw)} bytes inflated, group says {group.group(2)}")
+    glyphs = content.split(font_name + 'Glyphs[]')[1].split('};')[0]
+    end = 0
+    for g in re.findall(r'\{\s*(\d+),\s*(\d+),\s*\d+,\s*-?\d+,\s*-?\d+,\s*(\d+),\s*(\d+)\s*\}', glyphs):
+        end = max(end, int(g[3]) + int(g[2]))
+    if end > len(raw):
+        return (font_name, False, f"whole: glyphs reach {end}, stream has {len(raw)}")
+    return (font_name, True, f"whole: {len(raw)} bytes OK")
+
+
 def verify_font_file(filepath):
     """Verify a single font header file. Returns (font_name, success, message)."""
     with open(filepath, 'r') as f:
@@ -107,6 +126,9 @@ def verify_font_file(filepath):
         return (os.path.basename(filepath), None, "uncompressed, skipping")
 
     font_name = groups_match.group(1)
+
+    if 'compressed: whole' in content:
+        return verify_whole(content, font_name)
 
     # Extract bitmap data
     bitmap_match = re.search(
