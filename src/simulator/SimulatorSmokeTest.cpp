@@ -2853,7 +2853,9 @@ class SimulatorSmokeTest {
         const int perPage = tab->simulatorPerPage();
         const int columns = tab->simulatorColumns();
         const bool portrait = renderer.getScreenHeight() > renderer.getScreenWidth();
-        if (columns != 3 || perPage % columns != 0 || (portrait && perPage < 2 * columns))
+        // Button readers show the list by default since v2.10.0 (libraryView auto): one column, a page of rows.
+        const bool listView = columns == 1;
+        if (listView ? perPage < 6 : (columns != 3 || perPage % columns != 0 || (portrait && perPage < 2 * columns)))
           fail("Library tab grid holds %d books in %d columns", perPage, columns);
         if (tab->simulatorPageStart() != 0 || tab->simulatorPageSize() != std::min(perPage, indexed))
           fail("Library tab first page holds %d books", tab->simulatorPageSize());
