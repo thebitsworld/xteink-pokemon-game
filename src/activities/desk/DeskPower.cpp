@@ -123,8 +123,9 @@ constexpr size_t kMaxBatteryLog = 512 * 1024;
 bool batteryLoopSupported() {
 #if !defined(SIMULATOR)
   // The X3 (light-sleep ticks), since v2.2.0 the X4 Pro (deep-sleep ticks, tried through the
-  // -desktest-x4pro builds) and the Metalio Plus (standby ticks). The X4 Classic has not been tried.
-  return gpio.deviceIsX3() || BoardConfig::isX4Pro() || BoardConfig::isMetalioPlus();
+  // -desktest-x4pro builds), the X4 Classic (the X4 Pro's deep-sleep ticks on the same S3 board, not tried on a unit:
+  // owner 2026-12-17) and the Metalio Plus (standby ticks).
+  return gpio.deviceIsX3() || BoardConfig::isX4Pro() || BoardConfig::isX4Classic() || BoardConfig::isMetalioPlus();
 #else
   return false;
 #endif

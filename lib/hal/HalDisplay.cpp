@@ -42,7 +42,7 @@ HalDisplay::HalDisplay() : einkDisplay(EPD_SCLK, EPD_MOSI, EPD_CS, EPD_DC, EPD_R
 HalDisplay::~HalDisplay() {}
 
 void HalDisplay::startBegin() {
-#if !defined(SIMULATOR) && FREEINK_DEVICE_X4PRO
+#if !defined(SIMULATOR) && (FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_X4CLASSIC)
   if (hardwareReady || beginDone) return;
   beginDone = xSemaphoreCreateBinaryStatic(&beginDoneStorage);
   // Initialization uses a temporary 6 KiB stack; it is returned before rendering.

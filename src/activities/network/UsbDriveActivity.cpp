@@ -16,7 +16,7 @@
 #include "fontIds.h"
 #include "platform/PlusUsbAudio.h"
 
-#if FREEINK_DEVICE_X4PRO && !defined(SIMULATOR)
+#if (FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_X4CLASSIC) && !defined(SIMULATOR)
 #include <BatteryMonitor.h>
 #endif
 #if FREEINK_DEVICE_METALIO_PLUS && !defined(SIMULATOR)
@@ -81,9 +81,9 @@ bool UsbDriveActivity::cableGone() {
   if (cableGoneSince == 0) LOG_INF("USB", "cable check: battery %d mA, cable gone?", ma);
   if (cableGoneSince == 0) cableGoneSince = millis() | 1;
   return millis() - cableGoneSince >= kCableGoneMs;
-#elif FREEINK_DEVICE_X4PRO && !defined(SIMULATOR)
-  // xteink-pokemon (X4 Pro): the S3's controller has no VBUS sense, so a pulled cable only leaves the bus suspended -
-  // as a sleeping computer does, which must keep the drive. A sleeping computer still powers the port, so the
+#elif (FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_X4CLASSIC) && !defined(SIMULATOR)
+  // xteink-pokemon (X4 Pro; X4 Classic, the same charger STAT on GPIO21): the S3's controller has no VBUS sense, so
+  // a pulled cable only leaves the bus suspended - as a sleeping computer does, which must keep the drive. A sleeping computer still powers the port, so the
   // charger's STAT pin (GPIO21) tells them apart: suspended and not charging for 2 s is a pulled cable. (Only a full
   // battery while the computer sleeps would also end the session.)
   constexpr unsigned long kCableGoneMs = 2000;
