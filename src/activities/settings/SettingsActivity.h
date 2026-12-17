@@ -432,9 +432,11 @@ class SettingsActivity final : public Activity {
     enterCategory(index);
     requestUpdate();
   }
-  void simulatorSelectRow(const int index) {
+  // Selects a row (1 = the first) and acts on it as Confirm would.
+  void simulatorActivateRow(const int index) {
     selectedSettingIndex = index;
     showSettingSelection = true;
+    toggleCurrentSetting();
     requestUpdate();
   }
   int simulatorSelectedIndex() const { return selectedSettingIndex; }
