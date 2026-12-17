@@ -46,7 +46,7 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   Library keep progress, completion, cover paths and the week in RAM while only tab screens are entered
   (`src/util/TabScreensEpoch.h`; 16 entries per cache on X3 / X4). Flash: X3 98.5%, X4 Pro 99.1%, X4 Classic 96.5%,
   Plus 91.1%.
-- **Units now:** X4 Pro and Plus run 820b454b0 (Carousel; Plus UI text size Small; Lobster in `/.fonts/Lobster`),
+- **Units now:** X4 Pro and Plus run a251cc2f0 (= code of d0ed2650c; image C:/Users/VuTQ/firmware-builds/test-d0ed2650c; Carousel; Plus UI text size Small; Lobster in `/.fonts/Lobster`),
   X3 image C:/Users/VuTQ/firmware-builds/test-2e41d7855 not tried yet. Built images go to
   C:/Users/VuTQ/firmware-builds/<label> (`FW_OUT=` for `wsl_build_units.sh`), not firmware-test.
 - **2026-12-17 later (on main, pushed up to d0ed2650c, NOT released):** PLAN 161, 163, 166, 167, 3, 160 and the small part of

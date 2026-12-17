@@ -771,7 +771,9 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
-- **2026-12-17, sau (main, chưa phát hành, chưa thử trên máy)**: 160 và phần nhỏ của 134:
+- **2026-12-17, sau (main, chưa phát hành)**: 160 và phần nhỏ của 134. **Đã nạp X4 Pro và Plus** (a251cc2f0, ảnh
+  C:/Users/VuTQ/firmware-builds/test-d0ed2650c; X4 Pro 99,1%, Plus 91,1%): khởi động, Hôm nay, Cài đặt, Thư viện, mở
+  sách đang đọc, thanh trạng thái (Plus không cắt chữ), menu đọc, Chọn chương thẳng hàng Cài đặt - đều đúng; X3 chưa thử:
   - **160** thanh trượt Đi tới %, bước đèn nền và chọn khoảng thời gian dùng thanh trượt Inkdex của menu đọc
     (`src/components/InkSlider.h`; giãn dòng / lề đã là Inkdex từ 47fbf0a33). Thanh trạng thái trong sách (pin,
     thanh tiến độ đã là Inkdex từ 83): làn chữ cao theo font khi font cao hơn làn (trước theo macro thiết bị, nên giả
