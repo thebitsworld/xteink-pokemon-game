@@ -15,7 +15,8 @@
   row until a folder is chosen, else on Start). A game or the slideshow switched off leaves the bar. When something
   waits in Pokémon or Vạn Quyển, a dot shows on its icon (the game cards left Today). **Settings > Display > Tab
   bar** hides the Pokémon, Vạn Quyển or Photo Slideshow icon (they stay in Apps), and Settings on touch readers with a
-  frontlight, where the pull-down panel opens it; Today, Library and Apps always show. On the X3
+  frontlight, where the pull-down panel opens it; Today, Library and Apps always show. Photo Slideshow is off by
+  default. On the X3
   and X4 the strip moved to the bottom, above a light line of key hints without frames.
 - **Today, cards style redrawn**: no frames, wider margins, the book (a larger cover), the week's reading (a taller
   chart and the daily average) and a **weather bar** from Desk's last report (temperature, sky, place, high / low,
