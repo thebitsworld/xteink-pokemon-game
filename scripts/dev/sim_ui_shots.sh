@@ -7,7 +7,8 @@
 #   font step: every UI text that many sizes up (+1) or down (-1) (CROSSINK_UI_FONT_STEP, simulator only); default 0
 # Options by environment: BOOKS=<dir> of books for the card's /books (default the Windows copy's books/),
 # WEATHER=1 puts a fresh Desk weather report on the card, PY=<python with Pillow> to turn the BMPs into PNGs (default ~/.venv-tests/bin/python), SETTINGS_JSON=<the card's
-# crossink-settings.json> (default Vietnamese, UTC+7), ROUTE / SHOTLIST (below).
+# crossink-settings.json> (default Vietnamese, UTC+7), STATE_JSON=<the card's state.json> (default: release notes
+# seen; '{"releaseNotesSeen":0}' opens What's New at boot), ROUTE / SHOTLIST (below).
 # FONTS=<dir> of font family folders copied to the card's /.fonts (e.g. a .ttf family with SETTINGS_JSON's
 # "sdFontFamilyName" set to its folder's name).
 # Build the simulator first (pio run -e <env> in $XPG_MAIN); a firmware pio run may delete simulator builds.
@@ -24,7 +25,8 @@ cp "$BOOKS"/*.epub "$CARD/fs_/books/" 2>/dev/null
 [ -n "${FONTS:-}" ] && cp -r "$FONTS" "$CARD/fs_/.fonts"
 DEFAULT_SETTINGS='{"language":"VI","clockUtcOffsetQ":76}'
 echo "${SETTINGS_JSON:-$DEFAULT_SETTINGS}" > "$CARD/fs_/.crosspoint/crossink-settings.json"
-echo '{"releaseNotesSeen":3}' > "$CARD/fs_/.crosspoint/state.json"
+DEFAULT_STATE='{"releaseNotesSeen":4}'
+echo "${STATE_JSON:-$DEFAULT_STATE}" > "$CARD/fs_/.crosspoint/state.json"
 
 # CARD_COPY="<file>:<card path>;..." copies files onto the card (e.g. a /quotes.txt).
 for pair in ${CARD_COPY:+${CARD_COPY//;/ }}; do mkdir -p "$CARD/fs_$(dirname "${pair#*:}")"; cp "${pair%%:*}" "$CARD/fs_${pair#*:}"; done

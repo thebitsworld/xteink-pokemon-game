@@ -262,11 +262,9 @@ int UITheme::getDisplayStatusBarHeightIncrease() {
 int UITheme::getDisplayStatusBarTextHeight(const GfxRenderer& renderer) {
   const int baseline = getInstance().getMetrics().statusBarVerticalMargin;
   const int fontId = getDisplayStatusBarFontId();
-#if FREEINK_DEVICE_METALIO_PLUS
-  return std::max(baseline, renderer.getLineHeight(fontId) + 4);  // see getReaderStatusBarTextHeight
-#else
-  return fontId == SMALL_FONT_ID ? baseline : std::max(baseline, renderer.getLineHeight(fontId) + 4);
-#endif
+  const int lineHeight = renderer.getLineHeight(fontId);
+  // A SMALL face taller than the lane (the Plus): see getReaderStatusBarTextHeight.
+  return fontId == SMALL_FONT_ID && lineHeight <= baseline ? baseline : std::max(baseline, lineHeight + 4);
 }
 
 int UITheme::getReaderStatusBarFontId() {
@@ -283,13 +281,11 @@ int UITheme::getReaderStatusBarFontId() {
 int UITheme::getReaderStatusBarTextHeight(const GfxRenderer& renderer) {
   const int defaultHeight = getInstance().getMetrics().statusBarVerticalMargin;
   const int fontId = getReaderStatusBarFontId();
-#if FREEINK_DEVICE_METALIO_PLUS
   // The Plus's SMALL font is its 12 pt UI face at 297 PPI (34 px a line), far taller than the 19 px lane the X3/X4
-  // metrics give: the text and the battery hung below the bottom edge (owner, 2026-12-06). Size the lane to the font.
-  // Elsewhere the lane stays as it is, so books there keep their layout.
-  if (fontId == SMALL_FONT_ID) return std::max(defaultHeight, renderer.getLineHeight(fontId) + 4);
-#endif
-  if (fontId == SMALL_FONT_ID) return defaultHeight;
+  // metrics give: the text and the battery hung below the bottom edge (owner, 2026-12-06). A SMALL face taller than
+  // the lane sizes it to the font; one that fits keeps the lane as it is, so books on the X3/X4 keep their layout.
+  // By the font rather than the device, so the Plus simulator (no FREEINK_DEVICE_METALIO_PLUS) draws as the unit.
+  if (fontId == SMALL_FONT_ID && renderer.getLineHeight(fontId) <= defaultHeight) return defaultHeight;
   // Include ascenders and descenders, with room to center the line in the bar.
   constexpr int textPadding = 4;
   return std::max(defaultHeight, renderer.getLineHeight(fontId) + textPadding);
