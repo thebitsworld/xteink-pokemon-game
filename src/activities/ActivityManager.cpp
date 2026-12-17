@@ -991,8 +991,17 @@ void ActivityManager::exitActivity(const RenderLock& lock) {
   // Note: lock must be held by the caller
   if (currentActivity) {
     TouchRegistry::getInstance().clear();
+    const uint32_t startedAt = millis();
+    const std::string name = currentActivity->name;
     currentActivity->onExit();
+    const uint32_t exitedAt = millis();
     currentActivity.reset();
+    // Slow screen changes (owner, 2026-12-17: tabs felt slow): where leaving a screen spends its time.
+    const uint32_t doneAt = millis();
+    if (doneAt - startedAt >= 50) {
+      LOG_INF("ACT", "Left %s: onExit %lu ms, freed %lu ms", name.c_str(),
+              static_cast<unsigned long>(exitedAt - startedAt), static_cast<unsigned long>(doneAt - exitedAt));
+    }
   }
 }
 
@@ -1001,7 +1010,10 @@ void ActivityManager::enterCurrentActivity() {
     RenderLock lock;
     mappedInput.setMenuMode(currentActivity->usesMenuButtonOrientation());
   }
+  const uint32_t startedAt = millis();
   currentActivity->onEnter();
+  const uint32_t enterMs = millis() - startedAt;
+  if (enterMs >= 50) LOG_INF("ACT", "Entered %s: onEnter %lu ms", currentActivity->name.c_str(), static_cast<unsigned long>(enterMs));
   RenderLock lock;
   mappedInput.setMenuMode(currentActivity->usesMenuButtonOrientation());
   enteringActivity = false;

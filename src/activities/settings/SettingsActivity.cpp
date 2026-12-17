@@ -2057,7 +2057,9 @@ bool SettingsActivity::handleInkInput() {
         requestUpdate();
       }
     } else {
+      const uint32_t saveAt = millis();
       SETTINGS.saveToFile();
+      LOG_INF("SET", "Saved on tab change: %lu ms", static_cast<unsigned long>(millis() - saveAt));
       openInkTab(static_cast<InkTab>(id));
     }
     return true;
