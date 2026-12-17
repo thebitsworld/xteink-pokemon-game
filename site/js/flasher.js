@@ -43,6 +43,7 @@ const ACTIONS = {
   xteink: [
     { id: 'install', title: t('action.install.title'), text: t('action.install.text') },
     { id: 'backup', title: t('action.backup.title'), text: t('action.backup.text') },
+    { id: 'restore', title: t('action.restore.title'), text: t('action.xteinkRestore.text') },
   ],
   metalio: [
     { id: 'update', title: t('action.update.title'), text: t('action.update.text') },
@@ -387,6 +388,26 @@ async function runXteink(port, device, fw) {
     if (state.action === 'backup') {
       await backupFlash(loader, mac, device.id);
       return t('backup.done');
+    }
+
+    if (state.action === 'restore') {
+      // A backup made by this page: the whole flash of this reader (PLAN 3), checked against its size and MAC.
+      const { bytes, name } = await readFileInput('#file-restore', 'choose.backup');
+      const size = await flashSize(loader);
+      if (bytes.length !== size) {
+        throw new Error(t('restore.sizeXteink', { size: formatBytes(bytes.length), flash: formatBytes(size) }));
+      }
+      const fileMac = macFromBackupName(name);
+      if (fileMac && fileMac !== macForFile(mac)) {
+        throw new Error(t('restore.otherUnit', { fileMac, mac: macForFile(mac) }));
+      }
+      if (!fileMac && !$('#restore-ack').checked) {
+        throw new Error(t('restore.noMac'));
+      }
+      await writeFiles(loader, [{ address: 0, data: bytes, label: 'whole flash (backup)' }]);
+      log(t('restart.reader'));
+      await loader.after('hard_reset');
+      return t('restore.doneXteink');
     }
 
     const tableRows = parsePartitionTable(await loader.readFlash(0x8000, 0xc00));

@@ -16,6 +16,7 @@ const EN = {
   'action.restore.title': 'Restore a backup',
   'action.restore.text': 'Writes a 16 MB backup made by this page (or flash_plus.py) back to the same unit.',
   'action.plusBackup.text': 'Reads the whole 16 MB flash into a file on this computer and changes nothing.',
+  'action.xteinkRestore.text': 'Writes a backup made by this page back to the same reader.',
   'pickReaderFirst': 'Pick your reader first.',
   // flasher: firmware source
   'release.note': 'Release v{version}{date}.',
@@ -71,6 +72,8 @@ const EN = {
   'restore.otherUnit': "This backup is from another unit ({fileMac}); the unit on the cable is {mac}. Restoring it would give this unit another unit's data.",
   'restore.noMac': 'The file name carries no MAC address, so the page cannot check it belongs to this unit. Tick the box to restore anyway.',
   'restore.done': 'Backup restored. The unit restarts into whatever it ran when the backup was made. If the screen has not changed after half a minute, unplug the cable, hold Power for 10 seconds, then press it once.',
+  'restore.sizeXteink': 'The backup is {size}; this reader has {flash} of flash.',
+  'restore.doneXteink': 'Backup restored. The reader restarts into whatever it ran when the backup was made.',
   'update.needsFull': "This unit is not on this firmware's partition table yet, so Update cannot be used. Choose Full install.",
   // flasher: connection problems
   'port.none': 'No reader was chosen. If your reader is not in the list, see "The reader does not show up" below.',
@@ -95,6 +98,7 @@ const VI = {
   'action.restore.title': 'Khôi phục bản sao lưu',
   'action.restore.text': 'Ghi bản sao lưu 16 MB do trang này (hoặc flash_plus.py) tạo ra trở lại đúng máy đó.',
   'action.plusBackup.text': 'Đọc toàn bộ 16 MB flash ra một tệp trên máy tính này, không thay đổi gì trên máy.',
+  'action.xteinkRestore.text': 'Ghi bản sao lưu do trang này tạo ra trở lại đúng máy đọc đó.',
   'pickReaderFirst': 'Hãy chọn máy đọc của bạn trước.',
   'release.note': 'Bản phát hành v{version}{date}.',
   'release.missingForDevice': 'Bản phát hành mới nhất chưa có tệp cho {device}. Hãy dùng tệp của bạn.',
@@ -144,6 +148,8 @@ const VI = {
   'restore.otherUnit': 'Bản sao lưu này là của một máy khác ({fileMac}); máy đang cắm là {mac}. Khôi phục sẽ chép dữ liệu của máy kia sang máy này.',
   'restore.noMac': 'Tên tệp không có địa chỉ MAC nên trang không kiểm tra được tệp có thuộc máy này không. Đánh dấu ô xác nhận nếu vẫn muốn khôi phục.',
   'restore.done': 'Đã khôi phục bản sao lưu. Máy khởi động lại vào đúng firmware nó chạy lúc sao lưu. Nếu sau nửa phút màn hình chưa đổi, rút cáp, giữ nút nguồn 10 giây rồi bấm nguồn một lần.',
+  'restore.sizeXteink': 'Bản sao lưu có dung lượng {size}; máy đọc này có {flash} flash.',
+  'restore.doneXteink': 'Đã khôi phục bản sao lưu. Máy đọc khởi động lại vào đúng firmware nó chạy lúc sao lưu.',
   'update.needsFull': 'Máy này chưa dùng bảng phân vùng của firmware này nên không thể chọn Cập nhật. Hãy chọn Cài từ đầu.',
   'port.none': 'Bạn chưa chọn máy đọc nào. Nếu máy không có trong danh sách, xem mục "Máy đọc không hiện ra" bên dưới.',
   'hint.locked': ' Máy đọc này bị khoá USB: hãy làm theo hướng dẫn cho máy bị khoá.',
