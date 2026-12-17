@@ -3,7 +3,7 @@
 # working tree carries stale sdkconfig / CRLF trouble). Each clone's `origin` should point at the Windows working copy
 # (/mnt/c/projects/xteink-pokemon-game), so local commits build without a push.
 #
-#   bash scripts/dev/wsl_build_units.sh [x4pro] [x3] [plus]      (no argument: all three)
+#   bash scripts/dev/wsl_build_units.sh [x4pro] [x3] [plus] [x4classic]   (no argument: x4pro x3 plus)
 #
 # Images land in $FW_OUT as firmware-x4-pro-<hash>/, firmware-x3-x4-<hash>.bin/.elf and firmware-plus-<hash>/.
 # X4 Pro and Plus are test builds (CROSSINK_SERIAL_INPUT: CMD:TAP / CMD:KEY / CMD:SCREENSHOT over USB serial); set
@@ -39,6 +39,15 @@ for unit in $UNITS; do
       mkdir -p "$FW_OUT/firmware-x4-pro-$H"
       cp .pio/build/pokemon-x4-pro/firmware.bin .pio/build/pokemon-x4-pro/firmware.elf "$FW_OUT/firmware-x4-pro-$H/"
       ;;
+    x4classic)
+      checkout "$MAIN"; H=$(git rev-parse --short=9 HEAD)
+      PATH=$HOME/.platformio/penv/bin:/usr/bin:/bin pio run -e pokemon-x4-classic > /tmp/x4c.log 2>&1
+      echo "x4classic rc=$?"
+      grep -E " error|undefined reference|RAM:|Flash: \[" /tmp/x4c.log | tail -3
+      mkdir -p "$FW_OUT/firmware-x4-classic-$H"
+      cp .pio/build/pokemon-x4-classic/firmware.bin .pio/build/pokemon-x4-classic/firmware.elf \
+        "$FW_OUT/firmware-x4-classic-$H/"
+      ;;
     x3)
       checkout "$MAIN"; H=$(git rev-parse --short=9 HEAD)
       PATH=$HOME/.platformio/penv/bin:/usr/bin:/bin pio run -e pokemon-x3 > /tmp/x3.log 2>&1; echo "x3 rc=$?"
@@ -55,7 +64,7 @@ for unit in $UNITS; do
       B=.pio/build/pokemon-metalio-plus
       cp $B/firmware.bin $B/firmware.elf $B/partitions.bin $B/bootloader.bin "$D/"
       ;;
-    *) echo "unknown unit: $unit (x4pro, x3, plus)"; exit 2 ;;
+    *) echo "unknown unit: $unit (x4pro, x3, plus, x4classic)"; exit 2 ;;
   esac
 done
 echo "ALLDONE $(git -C "$MAIN" rev-parse --short=9 HEAD)"
