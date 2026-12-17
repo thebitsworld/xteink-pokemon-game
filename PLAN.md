@@ -115,6 +115,12 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      Hiển thị > Thanh tab** (51603ded7) bật / tắt Pokémon, Vạn Quyển, Trình chiếu ảnh (vẫn mở được từ Ứng dụng) và Cài
      đặt (chỉ máy cảm ứng có đèn nền - X4 Pro, Plus - nơi bảng kéo xuống từ mép trên có nút Cài đặt); Hôm nay, Sách, Ứng
      dụng luôn hiện. Đã xem trên giả lập Plus.
+     **Chuyển tab chậm (chủ báo 2026-12-17, ảnh 2134a154f):** đo qua serial (log `[ACT]` mới: onExit / onEnter mỗi màn,
+     `[SET] Saved on tab change`): rời Cài đặt bằng thanh tab ghi lại cả tệp cài đặt mỗi lần, 927 ms (X4 Pro) / 416 ms
+     (Plus). Sửa (f87373824): chỉ ghi khi có thay đổi (CRC như state.json) -> 25-29 ms; Cài đặt -> Hôm nay X4 Pro
+     2,0 -> 1,1 s. Còn lại: vào Thư viện onEnter 753 ms (X4 Pro) / 461 ms (Plus) rồi lượt vẽ bìa thứ hai sau ~1,4 s;
+     Hôm nay onEnter 334 ms trên X4 Pro (sách gần đây 179 ms, thống kê 117 ms) so với 157 ms trên Plus; Plus mỗi lần
+     đổi màn ~0,9 s là lượt đẩy màn hình. Không thấy STALL trong các lần đo.
 183. [vừa] **Carousel: dòng chữ dưới bìa (ghi chú / câu nói hay)** (chủ đề nghị và duyệt 2026-12-16, thiết kế trên canvas
      182: bảng CarouselNote, CarouselQuote, X3CarouselQuote, SettingsCarousel). Bật/tắt ở Cài đặt > Hiển thị >
      Kiểu Carousel; ghi chú ~120 ký tự (bàn phím trên máy hoặc web Chuyển tệp), tối đa 2 dòng X3 / 3 dòng Plus; chưa có
