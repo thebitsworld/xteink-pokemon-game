@@ -7811,8 +7811,10 @@ class SimulatorSmokeTest {
         if (settingsActivity->simulatorCategoryIndex() != SettingsActivity::CATEGORY_SYSTEM)
           fail("Settings opened category %d, not System", settingsActivity->simulatorCategoryIndex());
         for (int i = std::max(0, settingsActivity->simulatorSelectedIndex()); i < static_cast<int>(settings.size()) - 2;
-             ++i)
+             ++i) {
           addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+          inputScript.push_back(render("Settings row", 2));  // one move per frame: quick taps were dropped
+        }
         addTap(MappedInputManager::Button::Confirm);
         inputScript.push_back(render("Updates opened from System", 3));
         releaseNotesPhase = 32;
@@ -7828,8 +7830,10 @@ class SimulatorSmokeTest {
         LOG_INF("SMOKE", "Release Notes: Updates row %d of %u", settingsActivity->simulatorSelectedIndex(),
                 static_cast<unsigned>(updates.size()));
         for (int i = std::max(0, settingsActivity->simulatorSelectedIndex()); i < static_cast<int>(updates.size()) - 1;
-             ++i)
+             ++i) {
           addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+          inputScript.push_back(render("Settings row", 2));  // one move per frame: quick taps were dropped
+        }
         addTap(MappedInputManager::Button::Confirm);
         inputScript.push_back(render("Release Notes opened from Settings", 4));
         inputScript.push_back(assertActivity("ReleaseNotes"));
