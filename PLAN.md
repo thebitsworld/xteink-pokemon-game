@@ -2,7 +2,7 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-17 (180 TTF đầy đủ mọi máy có PSRAM; 185 font giao diện Plus gọn lại, nén, giải nén lên PSRAM: đã làm; Hỏi AI bật lại trên Plus - 184). Trước đó 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-17 tối (đối chiếu với code: mục đã làm ở nhóm A chuyển sang B2 "Trên main, chưa phát hành", 157-158 sang "Đã xong", CBZ 119/144-147 sang "Đã bỏ", 162 và 164 đã có sẵn, 152 gộp vào 179; mới 186-188). Trước đó cùng ngày (180 TTF đầy đủ mọi máy có PSRAM; 185 font giao diện Plus gọn lại, nén, giải nén lên PSRAM: đã làm; Hỏi AI bật lại trên Plus - 184). Trước đó 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
 chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
@@ -23,12 +23,55 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      "Base settings allocation mismatch"; chỉ cấp phát lại, không hỏng gì trên máy) - đã sửa ở main. Còn: smoke
      X3 / X4 Pro tuyến cơ bản (không cờ) dừng ở "Full Library did not build its deferred index" (đã hỏng ở 53242d2ca,
      trước đợt 182, nên không do 182; phần Thư viện quét ngầm từ v2.11.0 - cần xem lại bài test).
+186. [nhỏ] **Plus: gạch chân liên kết trong mục lục che dấu nặng** (thấy 2026-12-17 trên ảnh giả lập khi Plus đọc
+     bằng `notoui`, 185): vạch kẻ nằm đúng chỗ dấu dưới chữ (thước Noto). Cần dời gạch chân xuống hoặc ngắt ở chỗ có
+     dấu.
+149. [nhỏ] **X3 tiếng Việt: chip "Đã xong" bị ẩn vì thiếu chỗ nhưng phím Lên/Xuống vẫn dừng ở nó** (con trỏ biến mất,
+     Xác nhận chọn bộ lọc Đã xong). Có từ trước, thấy 2026-12-13.
+156. [nhỏ] **Plus: USB Drive tự thoát ngay khi vừa vào** (2026-12-15, chủ báo khi dọn thẻ để thử lại quét sách;
+     X4 Pro vào được bình thường). Nghi: điều kiện "rút cáp" (BQ27220 đọc dưới -15 mA trong 2 s) gặp lúc máy đang
+     xả pin dù cáp còn cắm. Chưa xem log; lần sau đọc `[usb]` / boot-log trên máy rồi mới sửa.
+
+## B. Phát hành
+
+2. **Bản phát hành tiếp theo** (chỉ khi chủ bảo; tải lại `xteink-pokemon-vanquyen-art.zip` mỗi lần). Các bước phát hành: [release-checklist.md](docs/release-checklist.md) "Release steps". Trên main chưa phát hành: nhóm B2 (178, 180-185, 187-188) cùng chuyển tab nhanh hơn, "Có gì mới" bản 4, gói ngôn ngữ tự khởi động lại. Đã phát hành: v2.12.0, 2026-12-16: Cỡ chữ giao diện Mặc định / Nhỏ (177), Hôm nay trên X4 Pro / Plus nhanh hơn (157, Plus 1,45 -> 0,42 s), bìa bị dừng làm tiếp, sách không bìa đánh dấu ngay, bìa có đường dẫn `\` (158). Trước đó v2.11.1, 2026-12-15: đồng bộ ngày giờ hỏi ba máy chủ NTP (chỉ thử trên Plus, xem 175). Trước đó v2.11.0, 2026-12-15: Thư viện quét tiếp từ chỗ dừng và hiện sách dần trên thẻ mới, mở tệp theo vị trí đã nhớ trong thư mục lớn, nút Dùng thông tin trong sách, Kiểu phím Cũ / Mới. Trước đó v2.10.0, 2026-12-14: Carousel ở Hôm nay, Thư viện dạng danh sách, phím mới trên máy nút (giữ phím cạnh đổi tab), bìa sách làm một lần giữ trên thẻ / nhận đúng định dạng / đọc OPF chỉ tới bìa / giải mã thẳng từ sách / phím dừng được / trang hiện trước, mất thẻ không lặp cảnh báo, khởi động không thẻ chờ thẻ, sửa treo Cài đặt (X3 của chủ chạy 40b61eb6a: "khá ổn"; X4 Pro, Plus chưa thử); v2.9.1, 2026-12-13: Thư viện quét ngầm, không quét lại khi khởi động, xóa sách không quét lại, lần quét đầu theo tên tệp trước (X3 của chủ chạy v2.9.1 2026-12-13: vào Thư viện không phải đợi nữa; Plus chưa thử); v2.8.2, 2026-12-11: ảnh xám và chữ giao diện nhanh hơn (đo trên máy); v2.8.1, 2026-12-10: Vạn Quyển nhanh hơn, thanh vuốt kiểu điện thoại, xoay 90° cho phím Plus; v2.8.0, 2026-12-10: Vạn Quyển linh điền, tông môn (3 giai đoạn), Tàng Kinh Các, công pháp cần linh căn, tiết khí và lễ, trận pháp, Trấn Yêu Tháp, đệ tử (save v17), bảng chuỗi 32-bit, sửa ảnh xám nhạt trên Plus, sửa ngôn ngữ SD tự đặt bị về tiếng Anh, đột phá cân bằng lại (140-141), site có mục Vạn Quyển; v2.7.0, 2026-12-09: Vạn Quyển đốn ngộ, đạo tâm, tâm ma, lò luyện đan, giao diện mới, tên tiếng Anh; v2.6.0, 2026-12-09: game Vạn Quyển, ảnh 16 mức xám trên Plus, sửa lẫn tiếng Anh, X4 Pro thoát ổ USB khi rút cáp; v2.5.6, 2026-12-09: 117 xóa trắng trước màn ngủ, 118 dòng học dung lượng pin; v2.5.5: 116 lịch sử pin + biểu đồ chu kỳ, sửa chữ "Không bao giờ"; v2.5.4: mốc tự tắt; đều chưa thử trên máy). Nhóm C vẫn chờ thử trên máy.
+3. **Web flasher**: Plus có Update / Full / Restore / Backup (đã chạy Full và Update trên máy; Restore, Backup only
+   chưa thử). Xteink chỉ có Cài đặt + Backup (chưa thử từ trình duyệt); [nhỏ] **thiếu Restore cho Xteink**.
+
+## B2. Trên main, chưa phát hành (đã push, chờ thử trên máy)
+
+Bản xem trước 452c76115 ở prerelease `ui-preview-452c76115` của thebitsworld/xteink-pokemon-fonts (chưa có TTF); ảnh
+test mới nhất ở C:/Users/VuTQ/firmware-builds/test-<hash> (X4 Pro, Plus 820b454b0; X3 2e41d7855). Phát hành khi chủ bảo.
+
+178. [vừa/lớn] **Hướng dẫn bắt đầu khi cài mới** (chủ duyệt 2026-12-16). Hiện một lần khi cài mới (thẻ chưa có tệp
+     cài đặt / state), không hiện khi cập nhật (khi đó là "Có gì mới", đổi nội dung 2.5.0 -> 2.12.0); mở lại được ở Cài
+     đặt > Hệ thống > Hướng dẫn bắt đầu; bước nào cũng bỏ qua được, có "Bỏ qua tất cả"; chữ Anh / Việt theo bước 1.
+     Bước: 1 Ngôn ngữ (English / Tiếng Việt + Tải thêm ngôn ngữ); 2 Wi-Fi; 3 Phông chữ đọc + từ điển (tải qua mạng);
+     4 Màn hình ngủ (chọn kiểu: bìa, thẻ sách, ảnh riêng, tối, sáng...); 5 Tính năng: bật/tắt Pokémon, Vạn Quyển, Ứng dụng,
+     Trình chiếu ảnh, giới thiệu Desk, Sách nói (Plus), Hỏi AI (X4 Pro, Plus; nút Cài đặt AI), Game Boy (X4 Pro), tay
+     bấm Bluetooth - chỉ những gì máy có; 6 Đưa sách vào máy (USB, Chuyển tệp qua Wi-Fi, Calibre, OPDS, KOReader
+     Sync); 7 Mẹo (tab, lật trang chạm / phím, giữ phím đổi tab, Cài đặt). Các bước mở trang Cài đặt có sẵn.
+     **Đã làm 2026-12-16** (8e354ff60 + sửa; main, chưa phát hành): `WelcomeActivity`, `APP_STATE.welcomeStep` (1-7 bước
+     đang làm, 255 xong; tệp state không có khoá = máy cũ = xong), đẩy lên trên Hôm nay trước "Có gì mới" (xong thì
+     đánh dấu "Có gì mới" đã xem). Từ điển không tải qua mạng được: bước 3 chỉ cách chép StarDict vào /dictionaries.
+     Ngôn ngữ mở Cài đặt > Thiết bị với bảng chọn ngôn ngữ (`goToSettingsLanguagePicker`), quay về Hôm nay thì hướng dẫn
+     hiện lại ở bước đó; tải phông / Chuyển tệp khởi động lại vào chế độ mạng rồi quay về. Thử giả lập Plus (chạm) và
+     X3 (phím): đủ 7 bước, chọn màn hình ngủ lưu đúng, Bỏ qua tất cả về Hôm nay. Sửa trong lúc thử: phím Xuống của X3
+     cũng là phím trang nên nhảy bước (chỉ Trái / Phải đổi bước). (máy) Chưa thử trên máy thật; "Có gì mới" vẫn là
+     nội dung 2.5.0 (đã đổi sang ghi chú từ 2.5.0 tới 2.12, revision 4).
+     **Chủ yêu cầu (2026-12-16): coi mọi người dùng là mới, giới thiệu chi tiết hơn.** 2e07a41c8: tệp state không có
+     khoá cũng bắt đầu ở bước 1 (máy cập nhật cũng thấy một lần); tối đa 10 bước theo máy (`buildSteps`): thêm
+     Pokémon, Vạn Quyển, Sách nói / đọc to / AI (X4 Pro chỉ Hỏi AI, X3 không có bước này), chỗ đặt phông /.fonts,
+     ảnh ngủ /.sleep, gói ảnh pokemon / vanquyen, gói giọng voices, ROM Game Boy (không hiện từ khi gỡ Game Boy
+     2026-12-16), thống kê đọc. Ghi chú chữ nhỏ hơn và
+     dòng "Vuốt lên / Bấm Xuống để xem thêm" khi trang dài. Thử giả lập Plus (10 bước) và X3 (9 bước).
+     `scripts/dev/serial_reset_welcome.py <COM>` cho hướng dẫn hiện lại trên máy.
 180. [vừa] **Font TTF / OTF trên X4 Pro và Plus** (chủ hỏi 2026-12-16: "crossink trước đấy đã hỗ trợ ttf"). CrossInk gốc
      đọc .ttf/.otf trực tiếp trên máy có PSRAM (cờ `CROSSINK_SCALABLE_FONTS=1`, TTF Rendering, cỡ 8-22 pt); các env
      `pokemon-*` chưa từng bật (chỉ env CrossInk cũ có, bị xoá ở fb0dc1f54), nên mọi máy chỉ dùng .cpfont. Đề xuất:
      dựng thử X4 Pro / Plus có bật cờ để đo flash (đang 97,5% / 96,5%) và RAM, Plus chưa từng chạy phần này (tốc độ
      dựng trang ở 1216 px), giao diện cài đặt font cần đưa sang Inkdex. X3 / X4 không làm được (không PSRAM).
-     **Chủ bảo bật nếu đủ chỗ (2026-12-16); đã gộp vào main và push (chưa phát hành).** Bật nguyên cờ như
+     **Chủ bảo bật nếu đủ chỗ (2026-12-16).** Bật nguyên cờ như
      CrossInk thì mất Noto Sans bitmap (giao diện vẽ bằng nó) và nhúng Lexend/Bitter TTF (~660 KB), nên tách ra: cờ mới
      `CROSSINK_BITMAP_BUILTIN_FONTS=1` giữ Noto Sans, chỉ thêm phông .ttf/.otf trên thẻ (include/ScalableFontConfig.h).
      Đo: X4 Pro 97,5% -> 102,6% (FreeType +330 KB, thừa ~170 KB) -> **X4 Pro không bật** (muốn có phải đổi bảng phân
@@ -45,49 +88,20 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      **Sau khi bỏ Hỏi AI (184, 6fb1bb992):** X4 Pro 93,8% (6.145.480 B, còn ~399 KB) -> TTF đầy đủ (~337 KB) vừa,
      còn ~62 KB; Plus 98,0% (8.094.806 B, còn ~159 KB) -> thêm CFF (~110 KB) còn ~49 KB; X4 Classic 91,4% (còn ~552 KB)
      -> TTF đầy đủ còn ~215 KB. Chờ chủ chọn bật TTF bản nào trên mỗi máy.
-     **Chủ chọn (2026-12-17): TTF đầy đủ (có CFF) trên mọi máy hỗ trợ. Đã làm** (main, 89b6dda0c, chưa push): X4
-     Classic 96,5% (6.325.205 B), X4 Pro 98,9% (6.483.528 B, còn ~70 KB), Plus 90,8% sau 185. Cả giả lập X4 Pro cũng có
+     **Chủ chọn (2026-12-17): TTF đầy đủ (có CFF) trên mọi máy hỗ trợ. Đã làm** (main, 89b6dda0c, đã push): X4
+     Classic 96,5% (6.325.205 B), X4 Pro 98,9% (6.483.528 B, còn ~70 KB), Plus 90,8% sau 185 (91,1% ở 820b454b0, X4 Pro 99,1%). Cả giả lập X4 Pro cũng có
      TTF. Còn: thử trên máy (tốc độ dựng trang, RAM), nhất là X4 Pro gần đầy.
-184. [vừa] **Bỏ Hỏi AI trên X4 Pro, Plus giữ Hỏi AI và trợ lý** (chủ chọn 2026-12-16: bỏ Hỏi AI mọi máy; 2026-12-17
-     bật lại trên Plus vì Plus hỏi được bằng xiaozhi không cần key, từ v2.5.0). **Đã làm** (main, f2bffb509, 6fb1bb992,
-     39a5127e3, chưa push): X4 Pro bỏ `CROSSINK_AI` (-96 KB, còn 93,8%). Phần Hỏi AI trong sách cần cờ mới
-     `CROSSINK_ASK_AI`, chỉ Plus bật (Plus 98,5%, 8.133.098 B, còn ~121 KB; +38 KB so với không có). Máy có trợ lý mà không có Hỏi AI (hiện không máy nào): tab
-     Công cụ có "Trợ lý AI", nút Hỏi AI trên thanh chọn chữ mở trợ lý với đoạn đó, Cài đặt > AI chỉ còn phần trợ lý.
-185. [lớn] **Font giao diện Plus gọn lại, font giải nén lên PSRAM** (chủ chọn 2026-12-17). **Đã làm phần font trong
-     máy** (main, c7608c9e2, 1e9c9a19e, a35ffd215, chưa push): bỏ 22 và 8 (tiêu đề 18 đậm, Lua small = 10); Plus đọc
-     sách bằng `notoui` 14/16 (cache trang dựng lại một lần); `notoui` nén nguyên khối bằng
-     lib/EpdFont/scripts/compress_whole.py (fontconvert chỉ nén được 2-bit) 467 -> 188 KB; `ResidentFont::inflate()`
-     giải nén mọi font có sẵn lên PSRAM lúc khởi động (giả lập: Plus 458 KB / 10 ms, X4 Pro 1.046 KB / 32 ms; X4 Classic
-     như X4 Pro; X3 giữ `FontDecompressor`). Plus 98,5% -> 90,8% (7.495.782 B, còn ~744 KB) dù đã thêm CFF. Ảnh giả lập
-     tiêu đề 18 và chữ sách 1-bit đúng dấu. Font trên thẻ: TTF vốn đã đọc cả tệp vào PSRAM khi vừa
-     (`HalScalableFont::openFile`), .cpfont vốn giữ tới 512 chữ mỗi kiểu trong PSRAM - nạp cả mặt chữ chỉ lợi cho CJK,
-     chưa làm, đề xuất đo trên máy trước. Gạch chân liên kết mục lục che dấu nặng trên Plus (thước Noto). Đã nạp ảnh thử 2134a154f
-     vào X4 Pro và Plus (2026-12-17): khởi động được, Hôm nay vẽ đúng. Còn: thử trên máy Plus (khởi động, Hôm nay,
-     lật trang, PSRAM trống, quét epdiy). Ghi chép ban đầu: Plus đang có 7 cỡ
-     giao diện 1-bit `notoui_*` (8, 10, 12, 14, 16 thường/đậm, 18 đậm, 22 đậm; 885 KB, không nén) cộng font đọc Noto
-     Sans 14/16 2-bit (267 KB). Đo trên bản 6fb1bb992 (Plus 98,0%; 98,5% khi bật lại Hỏi AI, 39a5127e3). Chủ chọn:
-     - **Bỏ cỡ 22 đậm** (162 KB): tiêu đề màn hình dùng 18 đậm (InkUi đã tự lùi xuống khi `size22` = 0); mức Nhỏ thì
-       tiêu đề 16 đậm.
-     - **Bỏ cỡ 8** (36 KB): Lua "small" trên Plus dùng `notoui_10` (LuaRunner `LUA_SMALL_FONT_ID`); thử lại các app
-       Lua dùng chữ nhỏ (tràn chữ).
-     - **Bỏ font đọc Noto Sans 14/16 trên Plus** (267 KB), đọc sách bằng chính font giao diện `notoui` 14/16 thường /
-       đậm (1-bit, không khử răng cưa: chủ chấp nhận). Kiểm: `NOTOSANS_14/16_FONT_ID` trỏ sang `notoui`, cache trang
-       dựng lại một lần, Lua "noto14/16", thanh trạng thái trong sách, mục Font ở menu đọc, smoke test Plus.
-     - **Nén bộ `notoui`** (`--compress --zopfli` trong lib/EpdFont/scripts/convert-builtin-fonts.sh, như font đọc;
-       ước 350-450 KB; kiểm fontconvert nén được 1-bit) và **giải nén cả font lên PSRAM** một lần (lúc khởi động hoặc
-       lần đầu dùng font) thành bản không nén, để vẽ nhanh như từ flash và không còn giải nén lại theo nhóm
-       (`FontDecompressor` chỉ giữ 24 nhóm). Ước ~550 KB PSRAM cho bộ còn lại.
-     - **Giải nén lên PSRAM cho mọi font**, cả font trên thẻ (.cpfont) và TTF, trên các máy có PSRAM (X4 Classic, X4
-       Pro, Plus; X3 không có PSRAM giữ như cũ). Cần đo trước: một họ font Plus trên thẻ 12-20 MB (cả họ không vừa
-       16 MB PSRAM) nên chỉ nạp mặt chữ (cỡ + kiểu) đang dùng, có trần dung lượng và giải phóng khi đổi font; TTF: đọc
-       cả tệp .ttf vào PSRAM (FreeType mở từ bộ nhớ) thay vì đọc dần từ thẻ, xem FreeInkFont đang đọc thế nào.
-     Ước lấy lại trên Plus ~800 KB-1 MB flash (còn khoảng 1 MB trống, đủ bật CFF). Cần đo: thời gian khởi động / lần
-     đầu mở font, vẽ Hôm nay (157) và lật trang trên Plus, PSRAM còn trống, quét màn epdiy có bị chậm khi đọc PSRAM.
-     Chụp giả lập trước / sau (tiêu đề 18, chữ sách 1-bit) cho chủ xem trước khi chốt.
 181. [nhỏ] **Tắt Pokémon trong Cài đặt nhưng icon Pokémon vẫn ở khay, bấm vào treo máy** (chủ báo 2026-12-16). Đúng: tắt
      game thì icon ẩn. Sửa cùng 182. **Đã làm 2026-12-16** (main, ccb65675d): tab ẩn, Home không mở game đang tắt;
      chưa thử trên máy.
-182. [vừa] **Giao diện cập nhật: thoáng hơn, khay chỉ icon, icon Vạn Quyển, thông báo game** (chủ yêu cầu 2026-12-16,
+182. [vừa] **Giao diện cập nhật** (chủ yêu cầu 2026-12-16). **Hiện trạng (2026-12-17, main 5d84bb957):** khay
+     tab dạng viên (tab đang chọn: ô đen bo tròn có icon + tên đậm), tối đa 7 icon: Hôm nay, Sách, Ứng dụng luôn hiện;
+     Pokémon, Vạn Quyển, Trình chiếu ảnh (mặc định tắt), Cài đặt (chỉ ẩn được trên X4 Pro / Plus) bật / tắt ở Cài đặt >
+     Hiển thị > Thanh tab, game tắt thì icon ẩn; game có việc chờ thì một chấm trên icon (không số); Hôm nay kiểu thẻ
+     có thanh thời tiết, Carousel rút gọn, máy phím khay dưới + gợi ý nút nhẹ; thoát sách về màn chính có một lượt làm
+     sạch trên mọi máy; chuyển tab nhanh hơn (số đo dưới). Đã chạy trên X4 Pro và Plus của chủ (820b454b0); X3 chưa
+     (ảnh test-2e41d7855). Còn: 187, 188. Lịch sử:
+     [vừa] **Giao diện cập nhật: thoáng hơn, khay chỉ icon, icon Vạn Quyển, thông báo game** (chủ yêu cầu 2026-12-16,
      bản xem trước: https://claude.ai/artifact/S9Ho6zv3jq42HP8L3KeUEd, chờ chủ duyệt). Khay 6 icon không chữ (Hôm nay,
      Sách, Pokémon, Vạn Quyển, Ứng dụng, Cài đặt), game tắt thì icon ẩn; chấm số / "!" trên icon game; mục "Thông báo"
      ở Hôm nay (cả kiểu thẻ lẫn Carousel) chỉ hiện khi có tin, thay thẻ Pokémon / Vạn Quyển; bỏ khung các khối, lề
@@ -151,40 +165,47 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      `.../releases/download/quotes-1/quotes-<vi|en>.txt`). Mặc định: dòng chữ bật, chưa ghi chú thì câu nói đổi mỗi
      ngày. Giả lập: ghi chú dài (Plus chữ nhỏ 4 dòng, X3 3 dòng, cắt "…"), /quotes.txt tự soạn (2 câu, bỏ 1 dòng). Chưa
      thử tải qua Wi-Fi trên máy.
-149. [nhỏ] **X3 tiếng Việt: chip "Đã xong" bị ẩn vì thiếu chỗ nhưng phím Lên/Xuống vẫn dừng ở nó** (con trỏ biến mất,
-     Xác nhận chọn bộ lọc Đã xong). Có từ trước, thấy 2026-12-13.
-156. [nhỏ] **Plus: USB Drive tự thoát ngay khi vừa vào** (2026-12-15, chủ báo khi dọn thẻ để thử lại quét sách;
-     X4 Pro vào được bình thường). Nghi: điều kiện "rút cáp" (BQ27220 đọc dưới -15 mA trong 2 s) gặp lúc máy đang
-     xả pin dù cáp còn cắm. Chưa xem log; lần sau đọc `[usb]` / boot-log trên máy rồi mới sửa.
-157. (máy) **Plus: tab Hôm nay chậm hơn các tab khác**: **đã sửa 2026-12-16** (v2.12.0). Đo trên Plus
-     (log `[HOME] Data ms` / `Render ms`): chạm tab -> bắt đầu làm mới ~1,45 s, gồm đọc thống kê tuần 360 ms
-     (`summarize` + `secondsFor` từng ngày, mỗi lần đọc lại tệp tháng) và vẽ Carousel 975 ms (một phép chia 64-bit
-     cho mỗi điểm ảnh của 5 bìa ~450x680; mở tệp ~65 ms, đọc dòng ~170 ms). Sửa: tuần đọc một lần
-     (`secondsForDays`), cột tính trước mỗi bìa, và bìa đã vẽ giữ trong PSRAM (một bit mỗi điểm, tối đa 24 bìa /
-     512 KB, `cover_cache` Drawn) để lần vẽ sau phát lại. Sau: ~0,42 s (dữ liệu ~0,3 s, vẽ 125 ms). Thư viện cũng dùng
-     phần giữ bìa. X4 Pro chưa đo; còn ~0,1 s ở thống kê, có thể giảm thêm nếu cần.
-158. (máy) **X3: bìa đang làm bị huỷ thì lần sau làm lại từ đầu**: **đã làm 2026-12-16** (v2.12.0, chưa
-     thử trên X3; chủ bảo làm, không qua đề xuất). cover-ram-log X3 (803519f2d): "[12] Chiến Quốc Tung Hoành" thử 7 lần,
-     mỗi lần 1,6-4,4 s (opf ~1 s, src tới 2,7 s) rồi `cancelled` vì phím. Giờ Epub ghi chỗ ảnh bìa nằm trong sách
-     (`cover_at.bin` trong thư mục cache của sách: offset, độ dài, định dạng, href, cỡ tệp sách) khi tìm được, nên lần
-     sau vào thẳng bước giải mã; xoá khi bìa làm xong. Thư viện chờ 1,5 s sau một bìa bị phím dừng. Thử trên X3 (8facac7ab, 2026-12-16): bìa nén
-     trong ZIP ("[3] Biên Niên Sử ~ Khúc Hải Ca") vẫn bị dừng 3 lần lúc chép ra cover_src, mỗi lần đọc lại OPF 0,8-2,3 s
-     và tìm mục ZIP 0,6-2,8 s: bản đầu chỉ nhớ bìa không nén. 881850960 / 186e151a3: `cover_at.bin` (CVA2) nhớ cả mục ZIP
-     của bìa nén (`ZipFile::entryPlace` / `useEntryPlace`), ghi trước khi chép. Bìa bị dừng ngay trong bước đọc OPF
-     ("[2] Biên Niên Sử", 2,9 s) chưa có gì để nhớ. Thử lại: cover-ram-log, lần thử lại cùng cuốn phải có opf=0.
-     Log X3 2026-12-16 (bản 186e151a3 / ade05d5c4): chưa có lần thử lại nào sau một lần dừng nên chưa thấy opf=0.
-     Sách không có ảnh nào ("1984", "2h"...) thử 2 lần rồi có `.nocover`, không thử nữa (đúng thiết kế). "48 giờ yêu
-     nhau" có bìa nhưng OPF ghi `image\....jpg`: fca7dce1d đổi `\` thành `/` (giả lập: made); thẻ X3 đã có `.nocover`
-     cho cuốn này (xoá `.crosspoint/epub_15929565191620794538` để làm lại).
-     **Log X3 fca7dce1d (2026-12-16): lần thử lại sau khi dừng có opf=0** ("[3] Khúc Hải Ca": 0,87 s, trước 2-5,6 s);
-     "48 giờ yêu nhau" made. Sách không có bìa mà OPF lớn ("Á Châu huyền bí", "Ác cảm"...) mất 2,5-5 s mỗi lần, hai lần
-     mới có `.nocover`: 2734e4a5c đánh dấu ngay khi OPF đọc xong mà không có ảnh bìa (`Epub::lastThumbNoCover`).
-
-## B. Phát hành
-
-2. **Bản phát hành tiếp theo** (chỉ khi chủ bảo; tải lại `xteink-pokemon-vanquyen-art.zip` mỗi lần). Các bước phát hành: [release-checklist.md](docs/release-checklist.md) "Release steps". Đã phát hành: v2.12.0, 2026-12-16: Cỡ chữ giao diện Mặc định / Nhỏ (177), Hôm nay trên X4 Pro / Plus nhanh hơn (157, Plus 1,45 -> 0,42 s), bìa bị dừng làm tiếp, sách không bìa đánh dấu ngay, bìa có đường dẫn `\` (158). Trước đó v2.11.1, 2026-12-15: đồng bộ ngày giờ hỏi ba máy chủ NTP (chỉ thử trên Plus, xem 175). Trước đó v2.11.0, 2026-12-15: Thư viện quét tiếp từ chỗ dừng và hiện sách dần trên thẻ mới, mở tệp theo vị trí đã nhớ trong thư mục lớn, nút Dùng thông tin trong sách, Kiểu phím Cũ / Mới. Trước đó v2.10.0, 2026-12-14: Carousel ở Hôm nay, Thư viện dạng danh sách, phím mới trên máy nút (giữ phím cạnh đổi tab), bìa sách làm một lần giữ trên thẻ / nhận đúng định dạng / đọc OPF chỉ tới bìa / giải mã thẳng từ sách / phím dừng được / trang hiện trước, mất thẻ không lặp cảnh báo, khởi động không thẻ chờ thẻ, sửa treo Cài đặt (X3 của chủ chạy 40b61eb6a: "khá ổn"; X4 Pro, Plus chưa thử); v2.9.1, 2026-12-13: Thư viện quét ngầm, không quét lại khi khởi động, xóa sách không quét lại, lần quét đầu theo tên tệp trước (X3 của chủ chạy v2.9.1 2026-12-13: vào Thư viện không phải đợi nữa; Plus chưa thử); v2.8.2, 2026-12-11: ảnh xám và chữ giao diện nhanh hơn (đo trên máy); v2.8.1, 2026-12-10: Vạn Quyển nhanh hơn, thanh vuốt kiểu điện thoại, xoay 90° cho phím Plus; v2.8.0, 2026-12-10: Vạn Quyển linh điền, tông môn (3 giai đoạn), Tàng Kinh Các, công pháp cần linh căn, tiết khí và lễ, trận pháp, Trấn Yêu Tháp, đệ tử (save v17), bảng chuỗi 32-bit, sửa ảnh xám nhạt trên Plus, sửa ngôn ngữ SD tự đặt bị về tiếng Anh, đột phá cân bằng lại (140-141), site có mục Vạn Quyển; v2.7.0, 2026-12-09: Vạn Quyển đốn ngộ, đạo tâm, tâm ma, lò luyện đan, giao diện mới, tên tiếng Anh; v2.6.0, 2026-12-09: game Vạn Quyển, ảnh 16 mức xám trên Plus, sửa lẫn tiếng Anh, X4 Pro thoát ổ USB khi rút cáp; v2.5.6, 2026-12-09: 117 xóa trắng trước màn ngủ, 118 dòng học dung lượng pin; v2.5.5: 116 lịch sử pin + biểu đồ chu kỳ, sửa chữ "Không bao giờ"; v2.5.4: mốc tự tắt; đều chưa thử trên máy). Nhóm C vẫn chờ thử trên máy.
-3. **Web flasher**: Plus có Update / Full / Restore / Backup (đã chạy Full và Update trên máy; Restore, Backup only
-   chưa thử). Xteink chỉ có Cài đặt + Backup (chưa thử từ trình duyệt); [nhỏ] **thiếu Restore cho Xteink**.
+184. [vừa] **Bỏ Hỏi AI trên X4 Pro, Plus giữ Hỏi AI và trợ lý** (chủ chọn 2026-12-16: bỏ Hỏi AI mọi máy; 2026-12-17
+     bật lại trên Plus vì Plus hỏi được bằng xiaozhi không cần key, từ v2.5.0). **Đã làm** (main, f2bffb509, 6fb1bb992,
+     39a5127e3, đã push): X4 Pro bỏ `CROSSINK_AI` (-96 KB, còn 93,8%). Phần Hỏi AI trong sách cần cờ mới
+     `CROSSINK_ASK_AI`, chỉ Plus bật (Plus 98,5%, 8.133.098 B, còn ~121 KB; +38 KB so với không có). Máy có trợ lý mà không có Hỏi AI (hiện không máy nào): tab
+     Công cụ có "Trợ lý AI", nút Hỏi AI trên thanh chọn chữ mở trợ lý với đoạn đó, Cài đặt > AI chỉ còn phần trợ lý.
+185. [lớn] **Font giao diện Plus gọn lại, font giải nén lên PSRAM** (chủ chọn 2026-12-17). **Đã làm phần font trong
+     máy** (main, c7608c9e2, 1e9c9a19e, a35ffd215, đã push): bỏ 22 và 8 (tiêu đề 18 đậm, Lua small = 10); Plus đọc
+     sách bằng `notoui` 14/16 (cache trang dựng lại một lần); `notoui` nén nguyên khối bằng
+     lib/EpdFont/scripts/compress_whole.py (fontconvert chỉ nén được 2-bit) 467 -> 188 KB; `ResidentFont::inflate()`
+     giải nén mọi font có sẵn lên PSRAM lúc khởi động (giả lập: Plus 458 KB / 10 ms, X4 Pro 1.046 KB / 32 ms; X4 Classic
+     như X4 Pro; X3 giữ `FontDecompressor`). Plus 98,5% -> 90,8% (7.495.782 B, còn ~744 KB) dù đã thêm CFF. Ảnh giả lập
+     tiêu đề 18 và chữ sách 1-bit đúng dấu. Font trên thẻ: TTF vốn đã đọc cả tệp vào PSRAM khi vừa
+     (`HalScalableFont::openFile`), .cpfont vốn giữ tới 512 chữ mỗi kiểu trong PSRAM - nạp cả mặt chữ chỉ lợi cho CJK,
+     chưa làm, đề xuất đo trên máy trước. Gạch chân liên kết mục lục che dấu nặng trên Plus (thước Noto). Đã nạp ảnh thử 2134a154f
+     vào X4 Pro và Plus (2026-12-17): khởi động được, Hôm nay vẽ đúng. Còn: thử trên máy Plus (khởi động, Hôm nay,
+     lật trang, PSRAM trống, quét epdiy). Ghi chép ban đầu: Plus đang có 7 cỡ
+     giao diện 1-bit `notoui_*` (8, 10, 12, 14, 16 thường/đậm, 18 đậm, 22 đậm; 885 KB, không nén) cộng font đọc Noto
+     Sans 14/16 2-bit (267 KB). Đo trên bản 6fb1bb992 (Plus 98,0%; 98,5% khi bật lại Hỏi AI, 39a5127e3). Chủ chọn:
+     - **Bỏ cỡ 22 đậm** (162 KB): tiêu đề màn hình dùng 18 đậm (InkUi đã tự lùi xuống khi `size22` = 0); mức Nhỏ thì
+       tiêu đề 16 đậm.
+     - **Bỏ cỡ 8** (36 KB): Lua "small" trên Plus dùng `notoui_10` (LuaRunner `LUA_SMALL_FONT_ID`); thử lại các app
+       Lua dùng chữ nhỏ (tràn chữ).
+     - **Bỏ font đọc Noto Sans 14/16 trên Plus** (267 KB), đọc sách bằng chính font giao diện `notoui` 14/16 thường /
+       đậm (1-bit, không khử răng cưa: chủ chấp nhận). Kiểm: `NOTOSANS_14/16_FONT_ID` trỏ sang `notoui`, cache trang
+       dựng lại một lần, Lua "noto14/16", thanh trạng thái trong sách, mục Font ở menu đọc, smoke test Plus.
+     - **Nén bộ `notoui`** (`--compress --zopfli` trong lib/EpdFont/scripts/convert-builtin-fonts.sh, như font đọc;
+       ước 350-450 KB; kiểm fontconvert nén được 1-bit) và **giải nén cả font lên PSRAM** một lần (lúc khởi động hoặc
+       lần đầu dùng font) thành bản không nén, để vẽ nhanh như từ flash và không còn giải nén lại theo nhóm
+       (`FontDecompressor` chỉ giữ 24 nhóm). Ước ~550 KB PSRAM cho bộ còn lại.
+     - **Giải nén lên PSRAM cho mọi font**, cả font trên thẻ (.cpfont) và TTF, trên các máy có PSRAM (X4 Classic, X4
+       Pro, Plus; X3 không có PSRAM giữ như cũ). Cần đo trước: một họ font Plus trên thẻ 12-20 MB (cả họ không vừa
+       16 MB PSRAM) nên chỉ nạp mặt chữ (cỡ + kiểu) đang dùng, có trần dung lượng và giải phóng khi đổi font; TTF: đọc
+       cả tệp .ttf vào PSRAM (FreeType mở từ bộ nhớ) thay vì đọc dần từ thẻ, xem FreeInkFont đang đọc thế nào.
+     Ước lấy lại trên Plus ~800 KB-1 MB flash (còn khoảng 1 MB trống, đủ bật CFF). Cần đo: thời gian khởi động / lần
+     đầu mở font, vẽ Hôm nay (157) và lật trang trên Plus, PSRAM còn trống, quét màn epdiy có bị chậm khi đọc PSRAM.
+     Chụp giả lập trước / sau (tiêu đề 18, chữ sách 1-bit) cho chủ xem trước khi chốt.
+187. [nhỏ] **Icon khay nhìn dày** (chủ báo 2026-12-17). Đề xuất: nét icon 2 px trên Plus (viền giữ 3 px), vẽ thoáng
+     Pokéball / Vạn Quyển / Thư viện / Ứng dụng. Chờ chủ chọn.
+188. [nhỏ] **Lần đầu vào Thư viện sau khi đọc sách vẫn đọc thẻ** (X4 Pro onEnter ~1,3 s: "đang đọc" 744 ms cho 10
+     sách, trang 574 ms). Đề xuất: bộ nhớ đệm giữ theo từng sách, chỉ bỏ mục của sách vừa lưu thống kê thay vì xoá cả bộ.
+     Chờ chủ chọn.
 
 ## C. Plus: đã code, chờ thử trên máy
 
@@ -227,7 +248,7 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     danh sách và nhảy đúng trang; Thống kê đọc > "30 ngày qua". Còn mở: câu bị ngắt sang trang sau gửi AI bị cụt.
 76. (máy) **Hiển thị 21, 25, 31** (2026-12-06, trên main): Độ đậm chữ thêm **Đậm nét / Đậm nét hơn** (làm dày nét,
     không đổi dàn trang - xem chữ có dính nhau không); "Dòng kẻ" thành **Nền trang**: dòng / ô / chấm, 3 mức; ảnh JPEG
-    progressive đủ nét trên X4 Pro và Plus (ảnh lớn có thể mất vài giây); đọc trước trang kế khi rảnh (X4 Pro, Plus).
+    progressive đủ nét trên X4 Pro, X4 Classic (từ 2026-12-16) và Plus (ảnh lớn có thể mất vài giây); đọc trước trang kế khi rảnh (X4 Pro, Plus).
     Chưa làm được: dựng trang kế ngay trong lúc màn hình làm mới (khóa SPI giữ suốt lần làm mới). Lưu ý: firmware cũ
     hơn không đọc được cài đặt sách có giá trị mới (hạ cấp thì mất cài đặt của sách đó).
 77-79. (máy) **Việc mới 2026-12-06** (trên main): thanh trạng thái trình đọc trên Plus nằm gọn trong màn (chỗ dành
@@ -250,8 +271,8 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 83. (máy) **48, 54, 69, 71** (2026-12-06, trên main): Plus - Desk xoay ngang theo Tự xoay (trang chính; chạm thanh
     dưới khi ngang, về dọc khi rời trang / mở Cài đặt), dải "Sách đang đọc" (Cài đặt > Ứng dụng & tính năng > Desk, bật mặc định)
     kèm nhắc việc kế tiếp; X3 - dải trên màn tiết kiệm pin, sau một lần thức dậy ngủ sâu. Tay bấm Free 2 / Free3-R /
-    Smart 1-E lật trang không cần học. Thanh trạng thái trình đọc: pin kiểu Inkdex (mọi máy). X4 Pro - menu cài đặt
-    Game Boy với ROM thật (nút "< Back"); Kiểm tra cập nhật khi cập nhật thật.
+    Smart 1-E lật trang không cần học. Thanh trạng thái trình đọc: pin kiểu Inkdex (mọi máy). Kiểm tra cập nhật khi cập
+    nhật thật. (Menu Game Boy của X4 Pro: Game Boy gỡ 2026-12-16.)
 107. (máy) **Sắp xếp lại Settings và menu vuốt** (2026-12-06, đã push lên main; chi tiết
     [settings-regroup-2026-12.md](docs/development/settings-regroup-2026-12.md)): Settings 6 nhóm (thêm Kết nối, Ứng dụng &
     tính năng; Hệ thống chia Thiết bị / Ngày & giờ / Nguồn & pin / Cập nhật; Nghiêng & xoay thành trang con; hiện lại
@@ -368,7 +389,7 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
     vẫn chạy khi tắt cảm ứng - thử trên máy.
 53. [vừa/lớn] **Chọn kiểu màn hình chính** (Mikeung có 12 kiểu; TSM Reader 5 kiểu và một kiểu tự chọn, xem N).
     **Bước đầu: kiểu Carousel: đã làm 2026-12-13** (chủ duyệt bản vẽ, xem "Đã xong"). Còn lại: các kiểu khác nếu chủ
-    muốn. **(máy)** Carousel chưa thử trên máy thật.
+    muốn. Carousel chạy trên X4 Pro và Plus của chủ (2026-12-17); X3 đã chạy từ v2.10.0.
 (175-176 đồng bộ ngày giờ: bỏ 2026-12-16, xem "Đã bỏ".)
 177. [vừa] **Cỡ chữ giao diện** (chủ hỏi 2026-12-16; CrossInk có "Cỡ giao diện" Nhỏ / Lớn, `uiScale`, bỏ khỏi Cài đặt
      2026-12-01 khi còn một giao diện, fb0dc1f54). Thử trên giả lập (a7e41599f: `FontIds::step` dời 5 cỡ chữ của theme
@@ -382,30 +403,8 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
      **Đã làm** (39e6886c1, f20301f6f; v2.12.0): Cài đặt > Hiển thị > **Cỡ chữ giao diện: Mặc định / Nhỏ**
      (`uiTextSize`, sau Kiểu Thư viện); theme dựng lại khi cài đặt đổi (`InkTheme.cpp` builtStep), màn kế tiếp lấy cỡ
      mới. Giả lập Plus: chạm Nhỏ, chính trang Hiển thị, Hôm nay, Thư viện, Cài đặt vẽ cỡ nhỏ ngay, lưu `"uiTextSize":1`;
-     X3 với Nhỏ: không vỡ. (máy) Chưa thử trên máy thật. Mức Lớn: còn lại như trên (tab bar / chip / ô sách co theo
+     X3 với Nhỏ: không vỡ. Plus của chủ đang để Nhỏ (2026-12-17). Mức Lớn: còn lại như trên (tab bar / chip / ô sách co theo
      chữ, Plus thêm 18 pt thường).
-178. [vừa/lớn] **Hướng dẫn bắt đầu khi cài mới** (chủ duyệt 2026-12-16). Hiện một lần khi cài mới (thẻ chưa có tệp
-     cài đặt / state), không hiện khi cập nhật (khi đó là "Có gì mới", đổi nội dung 2.5.0 -> 2.12.0); mở lại được ở Cài
-     đặt > Hệ thống > Hướng dẫn bắt đầu; bước nào cũng bỏ qua được, có "Bỏ qua tất cả"; chữ Anh / Việt theo bước 1.
-     Bước: 1 Ngôn ngữ (English / Tiếng Việt + Tải thêm ngôn ngữ); 2 Wi-Fi; 3 Phông chữ đọc + từ điển (tải qua mạng);
-     4 Màn hình ngủ (chọn kiểu: bìa, thẻ sách, ảnh riêng, tối, sáng...); 5 Tính năng: bật/tắt Pokémon, Vạn Quyển, Ứng dụng,
-     Trình chiếu ảnh, giới thiệu Desk, Sách nói (Plus), Hỏi AI (X4 Pro, Plus; nút Cài đặt AI), Game Boy (X4 Pro), tay
-     bấm Bluetooth - chỉ những gì máy có; 6 Đưa sách vào máy (USB, Chuyển tệp qua Wi-Fi, Calibre, OPDS, KOReader
-     Sync); 7 Mẹo (tab, lật trang chạm / phím, giữ phím đổi tab, Cài đặt). Các bước mở trang Cài đặt có sẵn.
-     **Đã làm 2026-12-16** (8e354ff60 + sửa; main, chưa phát hành): `WelcomeActivity`, `APP_STATE.welcomeStep` (1-7 bước
-     đang làm, 255 xong; tệp state không có khoá = máy cũ = xong), đẩy lên trên Hôm nay trước "Có gì mới" (xong thì
-     đánh dấu "Có gì mới" đã xem). Từ điển không tải qua mạng được: bước 3 chỉ cách chép StarDict vào /dictionaries.
-     Ngôn ngữ mở Cài đặt > Thiết bị với bảng chọn ngôn ngữ (`goToSettingsLanguagePicker`), quay về Hôm nay thì hướng dẫn
-     hiện lại ở bước đó; tải phông / Chuyển tệp khởi động lại vào chế độ mạng rồi quay về. Thử giả lập Plus (chạm) và
-     X3 (phím): đủ 7 bước, chọn màn hình ngủ lưu đúng, Bỏ qua tất cả về Hôm nay. Sửa trong lúc thử: phím Xuống của X3
-     cũng là phím trang nên nhảy bước (chỉ Trái / Phải đổi bước). (máy) Chưa thử trên máy thật; "Có gì mới" vẫn là
-     nội dung 2.5.0 (đã đổi sang ghi chú từ 2.5.0 tới 2.12, revision 4).
-     **Chủ yêu cầu (2026-12-16): coi mọi người dùng là mới, giới thiệu chi tiết hơn.** 2e07a41c8: tệp state không có
-     khoá cũng bắt đầu ở bước 1 (máy cập nhật cũng thấy một lần); tối đa 10 bước theo máy (`buildSteps`): thêm
-     Pokémon, Vạn Quyển, Sách nói / đọc to / AI (X4 Pro chỉ Hỏi AI, X3 không có bước này), chỗ đặt phông /.fonts,
-     ảnh ngủ /.sleep, gói ảnh pokemon / vanquyen, gói giọng voices, ROM Game Boy, thống kê đọc. Ghi chú chữ nhỏ hơn và
-     dòng "Vuốt lên / Bấm Xuống để xem thêm" khi trang dài. Thử giả lập Plus (10 bước) và X3 (9 bước).
-     `scripts/dev/serial_reset_welcome.py <COM>` cho hướng dẫn hiện lại trên máy.
 
 ## H. Mạng và nội dung
 
@@ -422,7 +421,7 @@ Không còn việc (62-64 bỏ, 2026-12-06).
 ## J. Bộ nhớ (chi tiết: [memory-optimization-plan.md](docs/development/memory-optimization-plan.md))
 
 66. [vừa] **D** ngăn xếp render sang PSRAM, **E** RAM mất sau một vòng Wi-Fi (X4 Pro), **F/G** bảng glyph và bảng i18n
-    nhỏ hơn. Flash hiện (2026-12-06, e9ea9d04c): X3 93,5%, X4 Pro 91,6%, Plus 91,9%.
+    nhỏ hơn. Flash hiện (2026-12-17): X3 98,5%, X4 Pro 99,1% (gần đầy, sau TTF), X4 Classic 96,5%, Plus 91,1%.
     Chủ dự án 2026-12-06: chưa làm. Rủi ro: F font vẽ sai / font trên thẻ, sách dàn trang lại một lần; G ngôn ngữ
     cài từ thẻ phải cài lại; B giao diện Plus chậm hơn chút ở lần vẽ đầu.
 150. **(máy)** [nhỏ] **Đọc log RAM của bìa sách trên X3 rồi chỉnh tiếp** (2026-12-14, chủ chọn A+B): nạp bản main lên
@@ -495,19 +494,16 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      (cứ 0,8 s thêm một tab); menu và Cài đặt theo lại CrossInk gốc (phím trước lên/xuống, phím cạnh đổi nhóm/giá trị).
      Thử trên simulator X3; bản X3 f8a68f614 ở C:/Users/VuTQ/firmware-test (thẻ đã rút, chưa chép). Xem trên máy: menu
      trong sách, Pokémon/Vạn Quyển, ngang màn hình. X4 thường không có máy để thử.
-152. [nhỏ] **Smoke test X3 hỏng ở "Full Library did not build its deferred index"** (có từ khi Thư viện quét ngầm,
-     2026-12-13; thấy 2026-12-14 trên main sạch): base, --home-navigation, --lua-apps dừng ở đó nên không chạy tới các
-     bước sau. Đã thử chờ library_scan xong trong bước đó: chỉ mục dựng xong (needsRefresh=0) nhưng LibraryActivity vẫn
-     0 dòng - xem lại dữ liệu mẫu của bước "Recent Library" (simulatorSetView(1)) với cách quét mới.
+152. (gộp vào 179, 2026-12-17) Smoke test tuyến cơ bản dừng ở "Full Library did not build its deferred index".
 153. **(máy)** [nhỏ] **X4 Pro chậm từ lúc bật máy sau khi lên v2.10.0** (2026-12-14, một người dùng, thẻ 11k sách):
      Thư viện ghi "1/951 Đang cập nhật..." = việc quét ngầm đang chạy. Trên S3 nó chạy ở lõi riêng nhưng dùng chung thẻ
-     và không dừng khi bấm/chạm, nên mọi lần đọc thẻ của Hôm nay/Thư viện phải chờ. Sửa (4587dbc39, chưa push): sau mỗi
+     và không dừng khi bấm/chạm, nên mọi lần đọc thẻ của Hôm nay/Thư viện phải chờ. Sửa (4587dbc39, v2.10.x): sau mỗi
      phím hoặc chạm việc quét nhường thẻ 2 s. Ảnh build: C:/Users/VuTQ/firmware-test/firmware-x4-pro-4587dbc39. Chưa
      biết vì sao máy quét lại sau khi bật (chỉ mục mới có tên file, sách thêm qua USB/web, hay chỉ mục hỏng): xin
      /.crosspoint/cover-ram-log.txt. Ảnh bìa làm lại (2.10 lưu một cỡ ở chỗ mới) và bìa làm khi mở sách (không ngắt
      được) cũng có thể góp phần. Cách quay về 2.9.0: firmware-x4-pro.bin của release v2.9.0 + Cài đặt > Cập nhật
      chương trình cơ sở thẻ SD.
-     **Log chẩn đoán (8d7d5240f, 2026-12-15, chưa push)**: `/.crosspoint/library-scan-log.txt` (và serial `[LIBSCAN]`):
+     **Log chẩn đoán (8d7d5240f, 2026-12-15)**: `/.crosspoint/library-scan-log.txt` (và serial `[LIBSCAN]`):
      mỗi lần khởi động một dòng "boot:" (giữ chỉ mục / không có file / chỉ mục dựng không có metadata nên quét lại /
      quét lại khi khởi động), mỗi lần quét "start reason=<ai làm chỉ mục cũ>", "progress" mỗi 10 s, "end" với số sách,
      thư mục, số EPUB đọc metadata, thời gian chờ phím/chạm, và độ trễ vòng lặp chính (loop_max, slow200, slow1000) lúc
@@ -595,8 +591,8 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      client, chưa thử ghép thật trên S31 - xem bullet Bluetooth trên Metalio Plus trong CLAUDE.md). Bắt đầu bằng một
      bản thử có CROSSINK_SERIAL_INPUT + FREEINK_BLE_HID_REPORT_DEBUG=1, đọc log serial lúc ghép.
 155. **(máy)** [nhỏ] **Thử Carousel bìa nghiêng trên máy** (làm 2026-12-15, chủ yêu cầu 2026-12-14 "bìa hai bên phải
-     nghiêng như CrossInk"; main, chưa push): xem "Đã xong" 2026-12-15. Chỉ mới xem trong trình giả lập X3. Cần xem: thời
-     gian vẽ Hôm nay trên X3 (đọc bìa lưu trên thẻ 5 lần thay vì 3), bìa nghiêng trên X4 Pro / Plus, máy xoay ngang.
+     nghiêng như CrossInk"; v2.11.0): xem "Đã xong" 2026-12-15. X4 Pro và Plus của chủ chạy Carousel từ 2026-12-17 (đợt
+     182 rút gọn Carousel). Còn xem: thời gian vẽ Hôm nay trên X3 (đọc bìa 5 lần thay vì 3), máy xoay ngang.
 ## K. Chờ chủ dự án quyết
 
 Không còn việc (119 và 142 đã duyệt 2026-12-11, xem nhóm N).
@@ -622,7 +618,7 @@ chưa gửi ảnh cho AI.
 94. [vừa] **Luyện nói tiếng Anh**: chế độ hội thoại (như Phiên dịch) - trợ lý sửa câu, gợi ý cách nói.
 95. [lớn] **Bài báo thành sách**: gửi link từ điện thoại (trang Wi-Fi của máy), AI lọc nội dung, lưu EPUB vào Thư viện.
 
-Ứng dụng xoay quanh AI (ô riêng trong Ứng dụng; Plus, phần chữ cũng chạy trên X4 Pro):
+Ứng dụng xoay quanh AI (ô riêng trong Ứng dụng; chỉ Plus - X4 Pro không còn AI từ 2026-12-16):
 
 96. [vừa] **Trò chuyện với Pokémon của bạn**: trợ lý đóng vai Pokémon đang theo bạn (tên, hệ, cấp, sách vừa đọc) -
     khen chuỗi ngày đọc, hỏi về sách, nhắc mục tiêu. Gắn trò chơi với việc đọc.
@@ -636,7 +632,7 @@ chưa gửi ảnh cho AI.
 102. [vừa] **Tin tức đọc to**: lấy RSS / trang tin, AI tóm tắt, đọc to như bản tin.
 103. [vừa] **Trò chuyện bằng chữ** với lịch sử lưu trên thẻ (bàn phím, như ChatGPT) - cho khi không tiện nói.
 104. [lớn] **AI cho app Lua** (`smudge.ai_ask()`): app trong App Store tự gọi AI qua key của máy - app AI mới không cần
-    bản firmware mới. Chỉ X4 Pro / Plus; cần giới hạn số lần gọi và hỏi người dùng trước khi gửi.
+    bản firmware mới. Chỉ Plus; cần giới hạn số lần gọi và hỏi người dùng trước khi gửi.
 
 ## M. Vạn Quyển (chi tiết và thứ tự: [vanquyen-handover.md](docs/development/vanquyen-handover.md) "Start here")
 
@@ -651,72 +647,8 @@ mại), không thấy repo mã nguồn: **chỉ lấy ý tưởng, không chép 
 Anh, Đồng bộ KOReader, OPDS, Pomodoro, thời tiết Open-Meteo và lịch âm (Desk), thống kê đọc, ghi chú, thao tác nhanh,
 nạp firmware trên web có sao lưu, cập nhật qua Wi-Fi và thẻ SD. Phần chưa có:
 
-119. [vừa] **Truyện tranh CBZ** (Plus trước): mở `.cbz`, tương phản "Đậm" / "Đậm hơn", chạm đúp phóng một khung tranh,
-    trang đôi tự xoay ngang. **Đã duyệt 2026-12-11, làm sau 142:** chỉ X4 Pro / Plus (PSRAM), phóng lưới 2x2, trang đôi tự
-    xoay ngang ([cbz-mobi-proposal.md](docs/development/cbz-mobi-proposal.md)). **Đã làm 2026-12-11** (v2.9.0; thử
-    trên X4 Pro và Plus): `.cbz` mở bằng trình đọc XTC, giải mã sẵn trang sau (lật 1,5 s X4 Pro / 2,9 s Plus; trang chưa
-    giải 4,6 / 5,9 s), Phóng to 2x2 (menu hoặc chạm giữ; ô đầu 5,6 / 9 s, các ô sau 1,7 / 3,6 s), Tương phản 3 mức,
-    Đọc phải sang trái (lưu theo truyện), trang đôi vẽ xoay ngang. Chạm đúp như đề xuất không làm: mỗi lần chạm đã lật
-    trang, nên dùng chạm giữ. Chưa có: tên ComicInfo trong Thư viện (đang là tên tệp), trang WebP.
-144. [vừa] **CBZ: lật trang nhanh như XTC**. **Đã làm 2026-12-11** (chủ máy: "làm phần 2-3"; có từ v2.9.0, chỉ thử
-    trên simulator): bộ đệm cả trang giữ lâu dài trong `pages_c<tương phản>/<trang / 100>/` (không xoá sau 4 trang),
-    rảnh 5 s thì luồng vẽ giải thêm một trang, cắm sạc thì không tự ngủ tới khi xong, menu "Chuẩn bị cả truyện" (số
-    trang đã xong, bấm để chạy liền / dừng). Chưa làm: nén / gói 4 bit (Plus vẫn 830 KB một trang), kiểm tra chỗ trống
-    trên thẻ (3 lần lỗi liền thì dừng). Cần đo trên máy: lật trang đã chuẩn bị, thời gian chuẩn bị, pin khi chạy nền.
-    **2026-12-12 thử trên máy:** sửa tệp 2.176 trang treo Plus (hết RAM trong vì tên trang), lật trang / Back bị mất khi
-    đang giải nền (nay mọi đầu vào dừng phần giải nền), một lần Plus tự khởi động lại khi chuẩn bị nền (giữ xung CPU);
-    số đo và phần còn thấy trong cbz-mobi-proposal.md "Tiến độ CBZ". Đính chính: bộ đệm trang vốn đã ở cỡ màn hình và giữ trong PSRAM từ v2.8.2; ~1,3 s của mỗi lần lật là màn hình tự
-    làm mới mức xám (XTCH cũng chịu), nên cái chậm thật là trang chưa giải. Đề xuất ban đầu: Vì sao chậm hơn XTC:
-    XTC / XTCH là trang màn hình dựng sẵn (1 bit / 2 bit, không có bản 16 mức), máy chỉ đọc 100-200 KB; bộ đệm CBZ hiện
-    là 1 byte / điểm ở cỡ ảnh gốc (~1,9 MB một trang 1209x1612), phải đọc lại rồi co, nên trang đã giải sẵn vẫn 1,5 s
-    X4 Pro / 2,9 s Plus. CBZ đúng cỡ màn hình vẫn phải giải JPEG (ước 0,5-1 s). Cách làm:
-    1. Đo trước trên Plus: đọc + vẽ một trang dựng sẵn 4 bit 684x1216 (416 KB) mất bao lâu (cần máy).
-    2. Máy tự chuyển như MOBI nhưng **dần dần**: mỗi trang giải mã một lần, dựng đúng cỡ màn hình, dither sẵn (Plus
-       16 mức 4 bit, X4 Pro 4 mức 2 bit), ghi vào tệp trang của truyện; lật trang đọc thẳng tệp đó. Chuyển các trang phía
-       trước khi đang đọc, chuyển tiếp khi rảnh / đang sạc; trang chưa chuyển mở như hiện nay. ~3,5 s một trang: 17 trang
-       ~1 phút, tệp 611 MB (2.176 trang) ~2 giờ. Thẻ: ~416 KB / trang Plus (~900 MB cho tệp 611 MB khi chưa nén), ~96 KB
-       / trang X4 Pro; thử nén (nền trắng); có mục xoá bản đã chuyển. Phóng to vẫn lấy ảnh gốc.
-145. [lớn] **CBZ: xem từng khung tranh**. **Đã làm 2026-12-11** (v2.9.0, chỉ thử trên simulator X4 Pro và trên
-    trang quét thật bằng host): `comic::findPanels` (X-Y cut, khe hẹp cần viền khung hai bên, lượt nới khi nét vẽ tràn
-    khe), menu "Xem từng khung" (lưu theo truyện), một lần giải mã mỗi trang ở mức phóng chung (tối đa 1,8x), quanh khung
-    tô trắng, giải sẵn trang sau. Vòng 2 (cùng ngày, thử trên 80 trang quét): khe xám 1 px giữa hai viền khung
-    cũng tách; trang mà phần lớn mảnh không có viền (bìa, tranh minh hoạ, trang chữ) hiện cả trang. Còn sai: bố cục
-    chéo và tranh tràn lề hiện cả trang, vài hàng còn dính nhau. Vòng 3: phần lớn không có khe thẳng thì tách theo "đảo
-    mực" (ý từ ccSplit của Banana, MIT) khi mỗi đảo có viền ít nhất 3 cạnh: 4 trang khe xiên tách tốt hơn (40, 62, 63, 77),
-    không trang nào kém đi; tranh nối liền nhau ở 480 px (trang 13) vẫn cả trang. Đã so với bản web trên 80 trang: web
-    tốt hơn ở khe xiên, kém hơn ở bìa/trang chữ (cắt vụn) và trang nhiều khung nhỏ (gộp hàng). Vòng 4: tách trên ảnh xám
-    trước khi rải chấm (dither), lưu `k<n>.pnl` cạnh trang: khoảng 50/80 trang tốt hơn (trang 13, 19, 21, 32, 60, 62, 63...);
-    ảnh gốc to hơn không thêm gì. Truyện đã chuẩn bị trước đó giải mã lại mỗi trang một lần khi xem từng khung. Ngoài ra khung không viền đôi khi bị chia, trang nền tối không tách. Simulator Plus
-    không có bộ giải JPEG progressive nên không ghi được bộ đệm 16 mức (chỉ ở simulator). Cần thử trên máy. Đề xuất: chuyển thuật toán "smart panels" của
-    [Banana Comic Converter](https://github.com/seethroughme/Banana-Comic-Converter) (MIT, ghi nguồn) sang C++: tìm
-    khoảng trắng giữa khung, chia theo thứ tự đọc (cả manga phải sang trái) trên ảnh thu nhỏ (ước < 0,3 s / trang); mỗi
-    khung phóng vừa màn hình, dựng sẵn vào tệp trang của 144.
-146. [vừa] **Banana Comic Converter trên site** (`site/convert.html`, đề xuất 2026-12-11; chủ máy trả lời "ko", để sau):
-    giữ nguyên tệp gốc + script Inkdex riêng, nhóm cấu hình Inkdex (bản gốc đã có Plus 684x1216), CBZ ảnh xám một kênh
-    đúng cỡ màn hình, 16 mức cho Plus. Bản gốc xuất JPEG màu 3 kênh từ canvas; đã ghi `<Manga>YesAndRightToLeft`, máy
-    ta đọc được.
-147. [lớn] **CBZ: máy tự chuyển thành sách khung (XTCH)**. **Xong, phát hành v2.9.0 (2026-12-12)**, thử trên Plus của
-    chủ máy (One Piece 01, 1032 trang, 16 màu). Sửa sau khi thử trên Plus: giữ nguyên xung nhịp khi còn truyện trong
-    hàng chờ (đổi xung nhịp đổi tốc độ MSPI dưới task chuyển, ghi đè bộ nhớ: con trỏ I2C hỏng); đóng gói 8 hàng một
-    lần, nội suy số nguyên (double trên S31 là phần mềm: watchdog ở trang 46), hook nhường CPU 200 ms trong các vòng
-    lặp lớn, ghi thẻ từng khúc 32 KB (nhả khoá thẻ cho giao diện; ghi nhanh gấp ~3). Chủ máy đổi: chạy ngay khi bấm
-    Bắt đầu, không chờ máy rảnh, bấm phím không dừng trang (vẫn chờ khi mở truyện CBZ, khi ngủ, khi USB Drive).
-    Màn cấu hình nhớ lựa chọn trước (của truyện đó, không có thì lần gần nhất). Bấm giữ truyện trong Thư viện -> "Chuyển thành khung" -> chọn Màu (4 / 16 màu, 16 chỉ hiện
-    trên máy có 16 mức: Plus), Chiều đọc (phải sang trái / trái sang phải), Dựng trang (mix: trang đôi xoay ngang;
-    dọc toàn bộ: trang đôi chia hai nửa theo chiều đọc; ngang toàn bộ: mọi màn xoay) -> "Bắt đầu chuyển"; mặc định
-    4 màu, phải sang trái, mix. Máy làm ngầm (`src/comic/ComicConversion`, task riêng, ngăn xếp PSRAM) ngay khi bấm
-    Bắt đầu (ban đầu chờ 5 s không bấm; bỏ theo chủ máy), không làm khi mở truyện CBZ; cắm sạc thì không tự ngủ tới khi xong; tiến độ
-    giữ qua giấc ngủ (`<cache>/convert/job.bin`). Mỗi trang giải mã một lần thành ảnh xám (`RenderConfig::grayOnly`),
-    tìm khung như 145, mỗi khung một màn (phóng tối đa 2x ảnh gốc), trang không khung một màn cả trang. Xong thì
-    `<cache>/panels.xtch` + `panels.map` (màn đầu của mỗi trang CBZ); mở CBZ là mở sách khung (vị trí đọc
-    `progress_panels.bin`, vẫn ghi trang CBZ vào `progress.bin`), chương theo thư mục trong CBZ. 16 màu: sau bit XTH
-    của mỗi màn là 16 mức (4 bit / điểm), trình đọc XTC trải lên ở lượt MSB (`putGray16`). Menu vuốt xuống: tên truyện,
-    trang đã xong / tổng, Tạm dừng / Tiếp tục, Dừng. Menu bấm giữ: Dừng chuyển khung, Xoá bản đã chuyển khung. Giữ
-    tệp CBZ gốc. Lõi (`lib/Comic/ComicConvert`) có host test; cần thử trên máy (tốc độ, nhiệt, thẻ đầy).
-    Thêm (chủ máy 2026-12-12): **trình đọc XTC/XTCH có zoom 2x2 như CBZ** (mọi máy): giữ trang 0,5 s hoặc menu
-    "Phóng to", lật trang đi qua 4 góc (thứ tự theo chiều đọc trong đầu tệp: phải sang trái thì góc trên phải trước),
-    Back về cả trang. Simulator X4 Pro: 14 trang One Piece -> 66 màn trong ~6 s; Plus 16 màu: 62 màn, 38 MB (~620 KB /
-    màn), lớp 16 mức ra đúng (`CROSSPOINT_SIM_GRAY16_DIR`).
+(119, 144-147 truyện tranh CBZ: gỡ khỏi firmware 2026-12-16, xem "Đã bỏ".)
+
 142. [lớn] **Sách MOBI / AZW3** (tệp không có DRM; không gỡ DRM). **Đã duyệt 2026-12-11, đang làm (trước 119):** máy tự đọc
     từ thẻ, X4 Pro / Plus: lần mở đầu chuyển thành `<tên>.epub` cạnh sách rồi cất tệp gốc vào `/.converted/<đường dẫn>`
     (chủ máy chốt 2026-12-11; trùng tên chỉ chuyển một tệp, AZW3 trước, rồi cất cả hai). Xong bước 1 (bản mẫu Python),
@@ -728,7 +660,7 @@ nạp firmware trên web có sao lưu, cập nhật qua Wi-Fi và thẻ SD. Ph�
     **Câu hỏi mở cho chủ máy (2026-12-11):** MOBI trên X3? Cách hiện tại không chạy được (giữ cả chữ sách trong RAM,
     tới 12 MB; X3 không có PSRAM, ~90 KB trống). Muốn có thì viết lại bộ chuyển kiểu đọc từng khối qua tệp tạm trên
     thẻ (~1-2 buổi, chuyển trên X3 vài phút một cuốn); hoặc để X3 đọc EPUB đã chuyển sẵn (Calibre, hoặc mở một lần
-    trên X4 Pro / Plus). Chưa chọn.
+    trên X4 Pro / Plus). Chưa chọn. Từ 2026-12-16 X4 Classic cũng có MOBI / AZW3.
 120. [vừa] **Màn chờ kiểu thẻ** thêm vào Book card: thẻ tên / thẻ ID, ghi chú ghim, cuống vé, ghép bìa giá sách, bìa
     sách toàn màn hình; tùy chọn **mã PIN 4 số** khi mở máy.
 121. [nhỏ] **Khối lễ hội trên Hôm nay**: 13 dịp theo âm lịch và dương lịch, đếm ngược ngày (đã có lịch âm của Desk
@@ -760,8 +692,7 @@ cục với 40+ khối.
      trên máy cảm ứng, Mạng Wi-Fi và Kiểm tra cập nhật trong simulator (treo ở WifiSelection), trận Pokémon hoang dã /
      bắt / tiến hóa, màn chờ Book card, cài đặt đọc to.
 160. [nhỏ] **Phần sót từ khi đổi sang giao diện Inkdex** (chuyển từ CLAUDE.md 2026-12-15):
-     `scripts/run_simulator_smoke_test.py` còn `--theme`, `--home-themes`, `--theme-calibration` (vô nghĩa từ khi
-     chỉ còn một giao diện, nên bỏ); thanh trượt của trình đọc (giãn dòng, lề) vẫn kiểu chấm của FreeInkUI; thanh
+     các cờ `--theme` của smoke test đã bỏ (kiểm 2026-12-17); còn: thanh trượt của trình đọc (giãn dòng, lề) vẫn kiểu chấm của FreeInkUI; thanh
      trạng thái riêng của trình đọc chưa đổi theo Inkdex.
 
 ## P. Học từ CrossPoint 2.1.0 (đọc 2026-12-15, chờ chủ dự án chọn)
@@ -779,15 +710,8 @@ Liên quan trực tiếp tới việc đang làm:
      vào thư mục con bằng handle `openNextFile()` đã trả về. Fork cần giữ phần quét tiếp (`WalkFrame.position`) và
      xem số file mở cùng lúc trên X3 (lý do có thể của việc đóng thư mục cha). Hợp với 153 (thẻ 10k sách); đo trên
      thẻ nhiều thư mục con trước và sau.
-162. [nhỏ] **% tiến độ sách không cần mở EPUB** (#4634). Họ thấy trên X3: chỉ để hiện % đã đọc mà dựng `Epub` +
-     `load()` (siêu dữ liệu, CSS, giải nén cần khối liền) và hết RAM. Sửa: đọc kích thước các chương từ `book.bin`
-     đã cache rồi tính với vị trí đã lưu. Kiểm tra Hôm nay / Thư viện / Carousel / thẻ sách khi ngủ của fork lấy %
-     theo đường nào.
 163. [nhỏ] **Giữ file EPUB mở khi dựng cache sách** (#4619): không mở/đóng ZIP mỗi bước, nhớ vị trí file trong ZIP
      sau lần dò kích thước (`restartMemberSearch()`), mở sách lần đầu nhanh ~13% (Sticky). Fork chưa có.
-164. [nhỏ] **Lật trang nhanh không mất phím: hàng chờ tới 4 lượt** (#4428, `QueuedTurns.h` + host test). Fork chỉ có
-     `QueuedTurnRenderingState` (một lượt chờ). Gộp các lượt bấm trong lúc màn hình đang làm mới, vẽ một lần ở trang
-     cuối, dừng ở mép chương chờ chương sau dựng xong.
 165. [nhỏ] **Phím Nguồn: bấm ngắn hay giữ khi đánh thức** (#4765): họ chỉ xét phím 10 ms nên một cú chạm cũng làm máy
      thức; nay phải giữ 400 ms trừ khi bấm ngắn được đặt là Ngủ. Kiểm tra HalGPIO / đánh thức của fork (X3/X4/X4 Pro).
 166. [nhỏ] **Lưu từ đã tra từ điển** (#4294, cài đặt "Save Vocabulary Lookups", mặc định tắt): ghi `/Vocabulary.txt`
@@ -821,7 +745,9 @@ Liên quan trực tiếp tới việc đang làm:
 Đã có trong fork, không cần làm: `-DHAVE_MAX_FRAGMENT` (#4296), bảng font dựng sẵn dùng chung
 (`share_builtin_tables.py`, #4609), bỏ qua thư mục đặc biệt khi quét (#4373: `isLibraryResourceDirectory`, quét
 `/books` nếu có), xoá DNS cache trong ngữ cảnh TCP/IP (#4562: `TrustedTime` đã gọi `dns_clear_cache` qua
-`esp_netif_tcpip_exec`), lệnh serial bấm phím / chạm (#4678: `CROSSINK_SERIAL_INPUT`).
+`esp_netif_tcpip_exec`), lệnh serial bấm phím / chạm (#4678: `CROSSINK_SERIAL_INPUT`). Kiểm 2026-12-17: 162 % tiến độ
+không mở EPUB (`RecentBookProgress` tính từ `BookMetadataCache` của book.bin, chỉ dựng `Epub` khi chưa có cache);
+164 hàng chờ lật trang (`ManualPageTurnQueue`, tới 5 lượt).
 
 ## Đã có trong code (đối chiếu 2026-12-05, bỏ khỏi danh sách việc)
 
@@ -869,6 +795,12 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã bỏ (quyết định của chủ dự án)
 
+- 2026-12-17: **sửa lưu chữ khi đọc trên X4 Pro** (font đậm như Lobster 20): SSD1677 chỉ có làm mới nhanh (để vết) hoặc
+  làm sạch (nháy); chủ chọn tạm không động tới. Số trên chấm thông báo game (chỉ còn một chấm, 182).
+- 2026-12-16: **119, 144-147 truyện tranh CBZ** (đọc CBZ, lật nhanh, xem từng khung, chuyển thành sách khung XTCH,
+  Banana Converter trên site) gỡ cùng `CROSSINK_COMIC`; lịch sử và số đo ở
+  [cbz-mobi-proposal.md](docs/development/cbz-mobi-proposal.md). Trình đọc XTC / XTCH vẫn có phóng to 2x2 (từ 147).
+
 - 2026-12-16: **Hỏi AI trên X4 Pro bị gỡ** (184; X4 Pro không có xiaozhi nên luôn cần key hãng). Plus giữ Hỏi AI
   (chủ bật lại 2026-12-17) và trợ lý giọng nói.
 
@@ -897,6 +829,31 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
   (feat/pokemon-lazy-ram bec14e9a3, feat/reader-speed-1 59bf66ab8, fix/x3-ota 8a7f6e9ee - khôi phục được bằng SHA).
 
 ## Đã xong
+
+- **2026-12-16 (v2.12.0)**: 157 và 158 (trước ở nhóm A):
+  157. (máy) **Plus: tab Hôm nay chậm hơn các tab khác**: **đã sửa 2026-12-16** (v2.12.0). Đo trên Plus
+  (log `[HOME] Data ms` / `Render ms`): chạm tab -> bắt đầu làm mới ~1,45 s, gồm đọc thống kê tuần 360 ms
+  (`summarize` + `secondsFor` từng ngày, mỗi lần đọc lại tệp tháng) và vẽ Carousel 975 ms (một phép chia 64-bit
+  cho mỗi điểm ảnh của 5 bìa ~450x680; mở tệp ~65 ms, đọc dòng ~170 ms). Sửa: tuần đọc một lần
+  (`secondsForDays`), cột tính trước mỗi bìa, và bìa đã vẽ giữ trong PSRAM (một bit mỗi điểm, tối đa 24 bìa /
+  512 KB, `cover_cache` Drawn) để lần vẽ sau phát lại. Sau: ~0,42 s (dữ liệu ~0,3 s, vẽ 125 ms). Thư viện cũng dùng
+  phần giữ bìa. X4 Pro chưa đo; còn ~0,1 s ở thống kê, có thể giảm thêm nếu cần.
+  158. (máy) **X3: bìa đang làm bị huỷ thì lần sau làm lại từ đầu**: **đã làm 2026-12-16** (v2.12.0, chưa
+  thử trên X3; chủ bảo làm, không qua đề xuất). cover-ram-log X3 (803519f2d): "[12] Chiến Quốc Tung Hoành" thử 7 lần,
+  mỗi lần 1,6-4,4 s (opf ~1 s, src tới 2,7 s) rồi `cancelled` vì phím. Giờ Epub ghi chỗ ảnh bìa nằm trong sách
+  (`cover_at.bin` trong thư mục cache của sách: offset, độ dài, định dạng, href, cỡ tệp sách) khi tìm được, nên lần
+  sau vào thẳng bước giải mã; xoá khi bìa làm xong. Thư viện chờ 1,5 s sau một bìa bị phím dừng. Thử trên X3 (8facac7ab, 2026-12-16): bìa nén
+  trong ZIP ("[3] Biên Niên Sử ~ Khúc Hải Ca") vẫn bị dừng 3 lần lúc chép ra cover_src, mỗi lần đọc lại OPF 0,8-2,3 s
+  và tìm mục ZIP 0,6-2,8 s: bản đầu chỉ nhớ bìa không nén. 881850960 / 186e151a3: `cover_at.bin` (CVA2) nhớ cả mục ZIP
+  của bìa nén (`ZipFile::entryPlace` / `useEntryPlace`), ghi trước khi chép. Bìa bị dừng ngay trong bước đọc OPF
+  ("[2] Biên Niên Sử", 2,9 s) chưa có gì để nhớ. Thử lại: cover-ram-log, lần thử lại cùng cuốn phải có opf=0.
+  Log X3 2026-12-16 (bản 186e151a3 / ade05d5c4): chưa có lần thử lại nào sau một lần dừng nên chưa thấy opf=0.
+  Sách không có ảnh nào ("1984", "2h"...) thử 2 lần rồi có `.nocover`, không thử nữa (đúng thiết kế). "48 giờ yêu
+  nhau" có bìa nhưng OPF ghi `image\....jpg`: fca7dce1d đổi `\` thành `/` (giả lập: made); thẻ X3 đã có `.nocover`
+  cho cuốn này (xoá `.crosspoint/epub_15929565191620794538` để làm lại).
+  **Log X3 fca7dce1d (2026-12-16): lần thử lại sau khi dừng có opf=0** ("[3] Khúc Hải Ca": 0,87 s, trước 2-5,6 s);
+  "48 giờ yêu nhau" made. Sách không có bìa mà OPF lớn ("Á Châu huyền bí", "Ác cảm"...) mất 2,5-5 s mỗi lần, hai lần
+  mới có `.nocover`: 2734e4a5c đánh dấu ngay khi OPF đọc xong mà không có ảnh bìa (`Epub::lastThumbNoCover`).
 
 - **2026-12-15 (v2.11.1)**: máy không đồng bộ được ngày giờ (chủ báo sau khi lên v2.11.0, mọi máy).
   Không do v2.11.0: firmware chỉ hỏi `pool.ntp.org`, và các IP nó trả về ở Việt Nam phần lớn không trả lời (log Plus:
