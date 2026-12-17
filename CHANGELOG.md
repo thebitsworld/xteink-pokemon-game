@@ -25,10 +25,19 @@
 - **Language pack downloads restart the reader by themselves** 3 s after the pack is in, as the screen says (it waited
   for OK).
 
-- **.ttf / .otf fonts on the Metalio E-INK4 Plus**: put a family's files in a folder of its own under `/.fonts` (or
-  upload them on the File Transfer page) and pick it in Font Family; any size from 8 to 22 pt, TTF Rendering options
-  (hinting, grayscale / monochrome, weight, slant) and publishers' embedded fonts. TrueType outlines only: an .otf with
-  PostScript (CFF) outlines is skipped. The built-in Noto Sans stays as it was.
+- **.ttf / .otf fonts on the X4 Classic, X4 Pro and Metalio E-INK4 Plus**: put a family's files in a folder of its own
+  under `/.fonts` (or upload them on the File Transfer page) and pick it in Font Family; any size from 8 to 22 pt, TTF
+  Rendering options (hinting, grayscale / monochrome, weight, slant) and publishers' embedded fonts. TrueType and
+  PostScript (CFF) outlines both open. The built-in Noto Sans stays.
+
+### Changed
+
+- **Metalio E-INK4 Plus: fewer, lighter built-in fonts.** Screen titles use 18 pt bold (no 22 pt face) and Lua apps'
+  small text 10 pt (no 8 pt face). Books read with the same crisp 1-bit Noto Sans as the menus, at 14 and 16 pt (the
+  separate grey-edged reading faces are gone); book pages are laid out again once after the update. Together with
+  the fonts stored compressed this frees about 650 KB of flash.
+- **Built-in fonts are unpacked into PSRAM at start** on the X4 Classic, X4 Pro and Plus (under 0.1 s), so text draws
+  straight from memory instead of unpacking letters while drawing.
 - **MOBI / AZW3 books and full-size progressive JPEGs on the X4 Classic**, as on the X4 Pro.
 
 ### Removed

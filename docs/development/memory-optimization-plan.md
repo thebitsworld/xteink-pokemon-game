@@ -23,7 +23,7 @@ and USB Drive included). Figures marked "est." are estimates; the rest are measu
 |---|---|---|---|---|
 | X3 (C3) | 6.42 / 6.55 MB (97.9%) | 135 KB | DRAM 151 / 321 KB | ~91 KB outside a book, ~75 KB in one; the BT radio needs a 48 KB block |
 | X4 Pro (S3) | 6.27 / 6.55 MB (95.7%) | 273 KB | DIRAM 265 / 342 KB, IRAM 16/16 KB | 58 KB with the radio up; ~38 KB after one Wi-Fi cycle |
-| Plus (S31) | 7.63 / 8.26 MB (92.4%) | 616 KB | DIRAM 297 / 504 KB | plenty (206 KB DIRAM left at link + 8 MB PSRAM) |
+| Plus (S31) | 7.50 / 8.26 MB (90.8%, 2026-12-17) | 744 KB | DIRAM 297 / 504 KB | plenty (206 KB DIRAM left at link + 16 MB PSRAM) |
 
 PlatformIO's "RAM 53.8%" on the Plus is against a nominal 320 KB; the S31 has 504 KB DIRAM. USB Drive's +49 KB
 (TinyUSB class buffers) is no concern there.
@@ -156,10 +156,11 @@ Noto 14/16 all styles, Italic/BoldItalic at every size, the other `notoui` sizes
 - Missing card / file: read with built-in 10/12; italics drawn as regular or as a synthetic slant.
 - Owner to choose: regular vs synthetic slant for missing italics; whether the X3 keeps size 14 built in.
 
-### B. Compress the Plus `notoui` set (Plus; cheap)
+### B. Compress the Plus `notoui` set (Plus; cheap) - done 2026-12-17 (PLAN 185)
 
-`--compress --zopfli` in `lib/EpdFont/scripts/convert-builtin-fonts.sh` for `notoui_*`, as every reading font. Est.
--350 to -450 KB. Moot for the sizes A moves to the card.
+`compress_whole.py` stores each `notoui_*` face as one DEFLATE stream (467 -> 188 KB for the 9 faces kept) and
+`ResidentFont::inflate()` unpacks them into PSRAM at boot (458 KB). With no 22 / 8 pt faces and no 2-bit Noto Sans on
+the Plus: 98.5% -> 90.8% of the slot with full TTF (CFF) on top.
 
 ### C. X3 sdkconfig: IRAM code to flash (X3; +RAM and -flash)
 

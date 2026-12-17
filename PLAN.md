@@ -2,7 +2,7 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-17 (Hỏi AI bật lại trên Plus - 184; 185 font giao diện Plus gọn lại, font lên PSRAM: chủ chọn, chưa làm). Trước đó 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-17 (180 TTF đầy đủ mọi máy có PSRAM; 185 font giao diện Plus gọn lại, nén, giải nén lên PSRAM: đã làm; Hỏi AI bật lại trên Plus - 184). Trước đó 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
 chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
@@ -45,12 +45,24 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      **Sau khi bỏ Hỏi AI (184, 6fb1bb992):** X4 Pro 93,8% (6.145.480 B, còn ~399 KB) -> TTF đầy đủ (~337 KB) vừa,
      còn ~62 KB; Plus 98,0% (8.094.806 B, còn ~159 KB) -> thêm CFF (~110 KB) còn ~49 KB; X4 Classic 91,4% (còn ~552 KB)
      -> TTF đầy đủ còn ~215 KB. Chờ chủ chọn bật TTF bản nào trên mỗi máy.
+     **Chủ chọn (2026-12-17): TTF đầy đủ (có CFF) trên mọi máy hỗ trợ. Đã làm** (main, 89b6dda0c, chưa push): X4
+     Classic 96,5% (6.325.205 B), X4 Pro 98,9% (6.483.528 B, còn ~70 KB), Plus 90,8% sau 185. Cả giả lập X4 Pro cũng có
+     TTF. Còn: thử trên máy (tốc độ dựng trang, RAM), nhất là X4 Pro gần đầy.
 184. [vừa] **Bỏ Hỏi AI trên X4 Pro, Plus giữ Hỏi AI và trợ lý** (chủ chọn 2026-12-16: bỏ Hỏi AI mọi máy; 2026-12-17
      bật lại trên Plus vì Plus hỏi được bằng xiaozhi không cần key, từ v2.5.0). **Đã làm** (main, f2bffb509, 6fb1bb992,
      39a5127e3, chưa push): X4 Pro bỏ `CROSSINK_AI` (-96 KB, còn 93,8%). Phần Hỏi AI trong sách cần cờ mới
      `CROSSINK_ASK_AI`, chỉ Plus bật (Plus 98,5%, 8.133.098 B, còn ~121 KB; +38 KB so với không có). Máy có trợ lý mà không có Hỏi AI (hiện không máy nào): tab
      Công cụ có "Trợ lý AI", nút Hỏi AI trên thanh chọn chữ mở trợ lý với đoạn đó, Cài đặt > AI chỉ còn phần trợ lý.
-185. [lớn] **Font giao diện Plus gọn lại, font giải nén lên PSRAM** (chủ chọn 2026-12-17, chưa làm). Plus đang có 7 cỡ
+185. [lớn] **Font giao diện Plus gọn lại, font giải nén lên PSRAM** (chủ chọn 2026-12-17). **Đã làm phần font trong
+     máy** (main, c7608c9e2, 1e9c9a19e, a35ffd215, chưa push): bỏ 22 và 8 (tiêu đề 18 đậm, Lua small = 10); Plus đọc
+     sách bằng `notoui` 14/16 (cache trang dựng lại một lần); `notoui` nén nguyên khối bằng
+     lib/EpdFont/scripts/compress_whole.py (fontconvert chỉ nén được 2-bit) 467 -> 188 KB; `ResidentFont::inflate()`
+     giải nén mọi font có sẵn lên PSRAM lúc khởi động (giả lập: Plus 458 KB / 10 ms, X4 Pro 1.046 KB / 32 ms; X4 Classic
+     như X4 Pro; X3 giữ `FontDecompressor`). Plus 98,5% -> 90,8% (7.495.782 B, còn ~744 KB) dù đã thêm CFF. Ảnh giả lập
+     tiêu đề 18 và chữ sách 1-bit đúng dấu. Font trên thẻ: TTF vốn đã đọc cả tệp vào PSRAM khi vừa
+     (`HalScalableFont::openFile`), .cpfont vốn giữ tới 512 chữ mỗi kiểu trong PSRAM - nạp cả mặt chữ chỉ lợi cho CJK,
+     chưa làm, đề xuất đo trên máy trước. Gạch chân liên kết mục lục che dấu nặng trên Plus (thước Noto). Còn: thử trên
+     máy Plus (khởi động, Hôm nay, lật trang, PSRAM trống, quét epdiy). Ghi chép ban đầu: Plus đang có 7 cỡ
      giao diện 1-bit `notoui_*` (8, 10, 12, 14, 16 thường/đậm, 18 đậm, 22 đậm; 885 KB, không nén) cộng font đọc Noto
      Sans 14/16 2-bit (267 KB). Đo trên bản 6fb1bb992 (Plus 98,0%; 98,5% khi bật lại Hỏi AI, 39a5127e3). Chủ chọn:
      - **Bỏ cỡ 22 đậm** (162 KB): tiêu đề màn hình dùng 18 đậm (InkUi đã tự lùi xuống khi `size22` = 0); mức Nhỏ thì
@@ -66,7 +78,7 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
        (`FontDecompressor` chỉ giữ 24 nhóm). Ước ~550 KB PSRAM cho bộ còn lại.
      - **Giải nén lên PSRAM cho mọi font**, cả font trên thẻ (.cpfont) và TTF, trên các máy có PSRAM (X4 Classic, X4
        Pro, Plus; X3 không có PSRAM giữ như cũ). Cần đo trước: một họ font Plus trên thẻ 12-20 MB (cả họ không vừa
-       8 MB PSRAM) nên chỉ nạp mặt chữ (cỡ + kiểu) đang dùng, có trần dung lượng và giải phóng khi đổi font; TTF: đọc
+       16 MB PSRAM) nên chỉ nạp mặt chữ (cỡ + kiểu) đang dùng, có trần dung lượng và giải phóng khi đổi font; TTF: đọc
        cả tệp .ttf vào PSRAM (FreeType mở từ bộ nhớ) thay vì đọc dần từ thẻ, xem FreeInkFont đang đọc thế nào.
      Ước lấy lại trên Plus ~800 KB-1 MB flash (còn khoảng 1 MB trống, đủ bật CFF). Cần đo: thời gian khởi động / lần
      đầu mở font, vẽ Hôm nay (157) và lật trang trên Plus, PSRAM còn trống, quét màn epdiy có bị chậm khi đọc PSRAM.
