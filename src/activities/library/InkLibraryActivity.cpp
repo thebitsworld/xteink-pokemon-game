@@ -93,12 +93,36 @@ void InkLibraryActivity::onEnter() {
   layoutDone = false;
   roomLogged = false;
   cover_cache::logRam("library", listView ? "enter_list" : "enter_grid");
+  const uint32_t startedAt = millis();
   RECENT_BOOKS.ensureLoaded();
+  const uint32_t recentsAt = millis();
   loadReading();
+  const uint32_t readingAt = millis();
   // The index the card has, at once: when the card may have changed, the scan runs in the background
   // (library_scan) and this screen opens the new index when it is ready. With no index yet, it waits for the first.
   reopenIndex();
-  requestUpdate();
+  const uint32_t indexAt = millis();
+  // The first frame shows the page's books (2026-12-17): it used to paint an empty grid, then loop() loaded the page
+  // and idleWork() painted again, a second e-ink refresh ~1.3 s later on the X4 Pro and the Plus.
+  if (!layoutDone) {
+    std::vector<Cell> cells;
+    layoutCells(layout(), cells);
+  }
+  bool pagePaintedByIdle = false;
+  if (filterScanRow < 0 && (loadedPageStart != pageStart || loadedFilter != filter)) {
+    loadPage();
+    if (cover_worker::enabled()) {
+      pageShown = true;  // this render is the page's paint; the background task makes the covers meanwhile
+    } else {
+      // X3 / X4: idleWork() paints the page and waits for it before decoding a cover on this task (RAM).
+      pagePaintedByIdle = true;
+    }
+  }
+  LOG_INF("LIB", "Enter ms: recents %lu, reading %lu (%u books), index %lu, page %lu",
+          static_cast<unsigned long>(recentsAt - startedAt), static_cast<unsigned long>(readingAt - recentsAt),
+          static_cast<unsigned>(reading.size()), static_cast<unsigned long>(indexAt - readingAt),
+          static_cast<unsigned long>(millis() - indexAt));
+  if (!pagePaintedByIdle) requestUpdate();
 }
 
 void InkLibraryActivity::onExit() {
