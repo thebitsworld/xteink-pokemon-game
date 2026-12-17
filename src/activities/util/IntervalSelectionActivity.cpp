@@ -13,6 +13,7 @@
 #include "CrossPointSettings.h"
 #include "DeviceCapabilities.h"
 #include "SdCardFontSystem.h"
+#include "components/InkSlider.h"
 #include "components/SliderValue.h"
 #include "components/TouchActionButtons.h"
 #include "components/TouchHeaderBackButton.h"
@@ -230,13 +231,9 @@ void IntervalSelectionActivity::buildSliderScreen(UiApp::ScreenType& screen) {
   slider.max = 1000;
   slider.action = ACTION_SLIDER;
   slider.inputMask = fui::InputTouch | fui::InputDrag;
-  slider.trackHeight = 3;
-  slider.knobWidth = 10;
-  slider.knobHeight = 22;
+  applyInkSlider(slider);  // PLAN 160: the reader menu's slider, not the old 3 px dotted track
   slider.horizontalPadding = 0;
   slider.minTouchSize = screen.theme().minTouchSize;
-  slider.radius = 0;
-  slider.border = fui::Paint::none();
 
   const int16_t knobWidth = std::max<int16_t>(4, slider.knobWidth);
   const int16_t travel = std::max<int16_t>(0, static_cast<int16_t>(track.width - knobWidth));

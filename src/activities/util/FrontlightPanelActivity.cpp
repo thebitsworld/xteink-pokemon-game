@@ -21,6 +21,7 @@
 #include "activities/settings/SettingsActivity.h"
 #include "components/DrawerHandle.h"
 #include "components/HeaderDate.h"
+#include "components/InkSlider.h"
 #include "components/ReaderBookSummary.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
@@ -1060,6 +1061,7 @@ void FrontlightPanelActivity::addStepSlider(UiApp::ScreenType& screen, const fui
   slider.max = 100;
   slider.action = sliderAction;
   slider.inputMask = fui::InputTouch | fui::InputDrag;
+  applyInkSlider(slider);
   const int16_t sideGap = static_cast<int16_t>(stepWidth + theme.spaceSm);
   fui::slider(screen.frame(), row.inset(fui::Insets{0, sideGap, 0, sideGap}), slider);
 }

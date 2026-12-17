@@ -12,6 +12,7 @@
 
 #include "MappedInputManager.h"
 #include "StablePageSelectionModel.h"
+#include "components/InkSlider.h"
 #include "components/ReaderSliderHints.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
@@ -411,6 +412,7 @@ void EpubReaderPercentSelectionActivity::buildPercentScreen(UiApp::ScreenType& s
   sliderProps.value =
       mode == Mode::StablePage ? stablePageToPermille(value, maximum) : static_cast<int32_t>(value / 10);
   sliderProps.max = 1000;
+  applyInkSlider(sliderProps);
   fui::slider(screen.frame(), row, sliderProps);
 
   // Two-line step hint built from separate label + value strings (front buttons = fine step, side
