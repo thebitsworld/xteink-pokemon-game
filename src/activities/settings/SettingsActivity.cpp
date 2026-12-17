@@ -347,7 +347,7 @@ void SettingsActivity::rebuildSettingsLists() {
 // the full list they are copied from, ran the X3 out of RAM with Bluetooth on.
 void SettingsActivity::buildSettingsList(std::vector<SettingInfo>* const target) {
   for (std::vector<SettingInfo>* list :
-       {&displaySettings, &displaySleepSettings, &displayFrontlightSettings, &displayCarouselSettings, &readerSettings, &readerFontSettings,
+       {&displaySettings, &displaySleepSettings, &displayFrontlightSettings, &displayCarouselSettings, &displayTabBarSettings, &readerSettings, &readerFontSettings,
         &readerPageLayoutSettings, &readerScreenMarginSettings, &controlsSettings, &controlsPowerSettings,
         &controlsHomeButtonSettings, &controlsFrontButtonSettings, &controlsSideButtonSettings,
         &controlsTapsGesturesSettings, &controlsTwoFingerSwipeSettings, &controlsEdgeGestureSettings,
@@ -383,6 +383,9 @@ void SettingsActivity::buildSettingsList(std::vector<SettingInfo>* const target)
   if (target == &displaySleepSettings) displaySleepSettings = buildDisplaySleepSettingsList(allSettings);
   if (target == &displayFrontlightSettings) displayFrontlightSettings = buildDisplayFrontlightSettingsList(allSettings);
   if (target == &displayCarouselSettings) displayCarouselSettings = buildDisplayCarouselSettingsList(allSettings);
+  if (target == &displayTabBarSettings) {
+    displayTabBarSettings = buildDisplayTabBarSettingsList(allSettings, settingsTabOptional());
+  }
   if (target == &readerSettings) readerSettings = buildReaderSettingsParentList(allSettings);
   if (target == &readerFontSettings) readerFontSettings = buildReaderFontSettingsList(allSettings);
 #if CROSSINK_SCALABLE_FONTS
@@ -498,6 +501,8 @@ void SettingsActivity::setCurrentSettingsForCategory() {
           target = &displayFrontlightSettings;
         } else if (activeSubmenu == SettingAction::DisplayCarousel) {
           target = &displayCarouselSettings;
+        } else if (activeSubmenu == SettingAction::DisplayTabBar) {
+          target = &displayTabBarSettings;
         } else {
           target = &displaySettings;
         }
@@ -606,6 +611,8 @@ StrId SettingsActivity::activeSubmenuTitleId() const {
       return StrId::STR_FRONTLIGHT;
     case SettingAction::DisplayCarousel:
       return StrId::STR_CAROUSEL_STYLE;
+    case SettingAction::DisplayTabBar:
+      return StrId::STR_TAB_BAR;
     case SettingAction::ReaderFontOptions:
       return StrId::STR_READER_FONT_OPTIONS;
     case SettingAction::ReaderPageLayout:
@@ -1793,6 +1800,7 @@ void SettingsActivity::toggleCurrentSetting() {
       case SettingAction::DisplaySleepScreen:
       case SettingAction::DisplayFrontlight:
       case SettingAction::DisplayCarousel:
+      case SettingAction::DisplayTabBar:
       case SettingAction::None:
         // Do nothing
         break;

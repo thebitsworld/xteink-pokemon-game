@@ -82,6 +82,7 @@ enum class SettingAction {
   QuoteNext,      // another quote now
   QuoteSet,       // the set in use (read the card again)
   QuoteDownload,  // QuoteDownloadActivity
+  DisplayTabBar,  // Display > Tab bar: the optional icons
 };
 
 struct SettingInfo {
@@ -277,6 +278,7 @@ class SettingsActivity final : public Activity {
   std::vector<SettingInfo> displaySleepSettings;
   std::vector<SettingInfo> displayFrontlightSettings;
   std::vector<SettingInfo> displayCarouselSettings;
+  std::vector<SettingInfo> displayTabBarSettings;
   std::vector<SettingInfo> readerSettings;
   std::vector<SettingInfo> readerFontSettings;
   std::vector<SettingInfo> readerPageLayoutSettings;

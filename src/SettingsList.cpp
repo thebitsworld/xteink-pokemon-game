@@ -73,6 +73,14 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
   add(SettingInfo::Enum(StrId::STR_HOME_STYLE, &CrossPointSettings::homeStyle,
                         {StrId::STR_DEFAULT_VALUE, StrId::STR_HOME_STYLE_CAROUSEL}, "homeStyle",
                         StrId::STR_CAT_DISPLAY));
+  // Display > Tab bar: the optional icons (InkTheme.cpp tabShown).
+  add(SettingInfo::Toggle(StrId::STR_TAB_SHOW_POKEMON, &CrossPointSettings::tabPokemon, "tabPokemon",
+                          StrId::STR_CAT_DISPLAY));
+  add(SettingInfo::Toggle(StrId::STR_TAB_SHOW_VANQUYEN, &CrossPointSettings::tabVanQuyen, "tabVanQuyen",
+                          StrId::STR_CAT_DISPLAY));
+  add(SettingInfo::Toggle(StrId::STR_TAB_SHOW_PHOTO, &CrossPointSettings::tabPhoto, "tabPhoto", StrId::STR_CAT_DISPLAY));
+  add(SettingInfo::Toggle(StrId::STR_TAB_SHOW_SETTINGS, &CrossPointSettings::tabSettings, "tabSettings",
+                          StrId::STR_CAT_DISPLAY));
   // PLAN 183: Display > Carousel style (also on the File Transfer page's settings, where the note is easy to type).
   add(SettingInfo::Toggle(StrId::STR_CAROUSEL_LINE, &CrossPointSettings::carouselLine, "carouselLine",
                           StrId::STR_CAT_DISPLAY));

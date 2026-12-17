@@ -43,6 +43,8 @@ InkTab inkTabNeighbour(InkTab current, int step);
 // Badges on the game icons: the number of things waiting in each game; 0 for none.
 // Today sets them when it loads.
 void setInkTabBadge(InkTab tab, int badge);
+// Settings may leave the tab bar (Display > Tab bar): the pull-down panel opens it on this reader.
+bool settingsTabOptional();
 // Draws the tab bar (touch: along the bottom, each cell a TouchRegistry::Tab whose id is its InkTab) or the strip
 // (buttons: above the key hints, which the screen draws). Returns the y the screen's content must stay above.
 int drawInkTabs(const GfxRenderer& renderer, InkTab selected);

@@ -662,11 +662,11 @@ inline constexpr size_t TTS_SETTINGS_COUNT = 4;  // read aloud voice, size, spee
 inline constexpr size_t TTS_SETTINGS_COUNT = 0;
 #endif
 #if CROSSINK_SCALABLE_FONTS
-inline constexpr size_t BASE_SETTINGS_CAPACITY = 128 + (CROSSINK_APP_CAP_TOUCH ? 5 : 1) + BLUETOOTH_SETTINGS_COUNT +
+inline constexpr size_t BASE_SETTINGS_CAPACITY = 132 + (CROSSINK_APP_CAP_TOUCH ? 5 : 1) + BLUETOOTH_SETTINGS_COUNT +
                                                  DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT + TTS_SETTINGS_COUNT +
                                                  VANQUYEN_SETTINGS_COUNT;
 #else
-inline constexpr size_t BASE_SETTINGS_CAPACITY = 127 + (CROSSINK_APP_CAP_TOUCH ? 5 : 1) + BLUETOOTH_SETTINGS_COUNT +
+inline constexpr size_t BASE_SETTINGS_CAPACITY = 131 + (CROSSINK_APP_CAP_TOUCH ? 5 : 1) + BLUETOOTH_SETTINGS_COUNT +
                                                  DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT + TTS_SETTINGS_COUNT +
                                                  VANQUYEN_SETTINGS_COUNT;
 #endif
@@ -1149,7 +1149,7 @@ inline std::vector<SettingInfo> buildControlsSideButtonSettingsList(const std::v
 
 inline std::vector<SettingInfo> buildGroupedDisplaySettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> displaySettings;
-  displaySettings.reserve(12);
+  displaySettings.reserve(13);
 
   auto addDisplaySetting = [&](StrId nameId) {
     const auto it = std::find_if(allSettings.begin(), allSettings.end(),
@@ -1166,6 +1166,7 @@ inline std::vector<SettingInfo> buildGroupedDisplaySettingsList(const std::vecto
   displaySettings.push_back(SettingInfo::Action(StrId::STR_SCREEN_CALIBRATION, SettingAction::ScreenCalibration));
   addDisplaySetting(StrId::STR_HOME_STYLE);
   displaySettings.push_back(SettingInfo::Submenu(StrId::STR_CAROUSEL_STYLE, SettingAction::DisplayCarousel));
+  displaySettings.push_back(SettingInfo::Submenu(StrId::STR_TAB_BAR, SettingAction::DisplayTabBar));
   addDisplaySetting(StrId::STR_LIBRARY_VIEW);
   addDisplaySetting(StrId::STR_UI_TEXT_SIZE);
   addDisplaySetting(StrId::STR_REFRESH_FREQ);
@@ -1193,6 +1194,24 @@ inline std::vector<SettingInfo> buildDisplayCarouselSettingsList(const std::vect
   settings.push_back(SettingInfo::Action(StrId::STR_QUOTE_NEXT, SettingAction::QuoteNext));
   settings.push_back(SettingInfo::Action(StrId::STR_QUOTE_SET, SettingAction::QuoteSet));
   settings.push_back(SettingInfo::Action(StrId::STR_QUOTE_DOWNLOAD, SettingAction::QuoteDownload));
+  return settings;
+}
+
+// Display > Tab bar: the optional icons (Today, Library and Apps always show). `settingsOptional`: the pull-down panel
+// opens Settings on this reader, so its icon may leave the bar too.
+inline std::vector<SettingInfo> buildDisplayTabBarSettingsList(const std::vector<SettingInfo>& allSettings,
+                                                               const bool settingsOptional) {
+  std::vector<SettingInfo> settings;
+  settings.reserve(4);
+  auto add = [&](const StrId nameId) {
+    const auto it = std::find_if(allSettings.begin(), allSettings.end(),
+                                 [nameId](const auto& setting) { return setting.nameId == nameId; });
+    if (it != allSettings.end()) settings.push_back(*it);
+  };
+  add(StrId::STR_TAB_SHOW_POKEMON);
+  add(StrId::STR_TAB_SHOW_VANQUYEN);
+  add(StrId::STR_TAB_SHOW_PHOTO);
+  if (settingsOptional) add(StrId::STR_TAB_SHOW_SETTINGS);
   return settings;
 }
 

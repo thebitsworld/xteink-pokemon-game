@@ -4,6 +4,7 @@
 #include <HalClock.h>
 #include <HalGPIO.h>
 #include <HalPowerManager.h>
+#include <CrossInkHalFrontlight.h>
 
 #include <algorithm>
 
@@ -124,11 +125,13 @@ int tabBadges[INK_TAB_KINDS] = {};
 bool tabShown(const InkTab tab) {
   switch (tab) {
     case InkTab::Pokemon:
-      return features::pokemonGame();
+      return features::pokemonGame() && SETTINGS.tabPokemon;
     case InkTab::VanQuyen:
-      return features::vanQuyen();
+      return features::vanQuyen() && SETTINGS.tabVanQuyen;
     case InkTab::Photo:
-      return features::slideshow();
+      return features::slideshow() && SETTINGS.tabPhoto;
+    case InkTab::Settings:
+      return SETTINGS.tabSettings || !settingsTabOptional();
     default:
       return true;
   }
@@ -174,6 +177,14 @@ ink::Icon tabIcon(const InkTab tab) {
   return ink::Icon::Settings;
 }
 }  // namespace
+
+bool settingsTabOptional() {
+#if CROSSINK_APP_CAP_TOUCH
+  return Frontlight.present();  // the pull-down panel (top-edge swipe) has Settings
+#else
+  return false;
+#endif
+}
 
 int inkTabs(InkTab out[ink::MAX_TABS]) {
   int n = 0;

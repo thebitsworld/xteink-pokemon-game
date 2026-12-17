@@ -800,6 +800,13 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t libraryView = 0;
   // xteink-pokemon: Today tab layout. 0 = the cards, 1 = Carousel (recent books' covers, PLAN 53).
   uint8_t homeStyle = 0;
+  // xteink-pokemon: Settings > Display > Tab bar (owner, 2026-12-17). Which optional icons the tab bar shows (1 =
+  // shown); Today, Library and Apps always show. Settings can leave the bar only where the pull-down panel opens it
+  // (touch readers with a frontlight, InkTheme.cpp settingsTabOptional). A game switched off leaves the bar anyway.
+  uint8_t tabPokemon = 1;
+  uint8_t tabVanQuyen = 1;
+  uint8_t tabPhoto = 1;
+  uint8_t tabSettings = 1;
   // xteink-pokemon (PLAN 183): Settings > Display > Carousel style. The line under the covers (on / off), the
   // reader's note (up to 200 characters), what shows without a note (0 = a quote, 1 = nothing) and how often the
   // quote changes (0 = every day, 1 = never).
