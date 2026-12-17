@@ -7821,7 +7821,9 @@ class SimulatorSmokeTest {
       case 32: {
         auto* settingsActivity = dynamic_cast<SettingsActivity*>(activityManager.simulatorCurrentActivity());
         if (!settingsActivity || settingsActivity->simulatorActiveSubmenu() != SettingAction::SystemUpdates)
-          fail("System > Updates did not open");
+          fail("System > Updates did not open (row %d, submenu %d)",
+               settingsActivity ? settingsActivity->simulatorSelectedIndex() : -1,
+               settingsActivity ? static_cast<int>(settingsActivity->simulatorActiveSubmenu()) : -1);
         const auto updates = buildSystemUpdatesSettingsList(getSettingsList());
         LOG_INF("SMOKE", "Release Notes: Updates row %d of %u", settingsActivity->simulatorSelectedIndex(),
                 static_cast<unsigned>(updates.size()));
