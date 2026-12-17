@@ -413,28 +413,18 @@ TabLayout layoutTabs(const GfxRenderer& r, const TabSet& tabs, const int x0, con
   return l;
 }
 
-// A tab's badge, centred on (cx, cy): a number (9+ above nine) or "!" in a small black pill; on the selected
-// (black) tab it is white with a black ring.
+// A tab's badge (owner, 2026-12-17: a dot, no number): a black dot on the icon's corner (cx, cy) with a white ring that
+// keeps it apart from the icon's strokes; on the selected (black) tab a white dot.
 void tabBadge(const GfxRenderer& r, const Theme& t, const int cx, const int cy, const int value, const bool onBlack) {
   if (value == 0) return;
-  char txt[4];
-  if (value == BADGE_NEWS) {
-    std::snprintf(txt, sizeof(txt), "!");
-  } else {
-    std::snprintf(txt, sizeof(txt), value > 9 ? "9+" : "%d", value);
-  }
-  const Font f{t.caption.id, EpdFontFamily::BOLD};
-  const int h = std::max(10, r.getLineHeight(f.id) * 4 / 5);
-  const int w = std::max(h, textWidth(r, f, txt) + h / 2);
-  const int x = cx - w / 2, y = cy - h / 2;
+  const int d = std::max(6, mm(t, 1.3f));
+  const int x = cx - d / 2 - 1, y = cy - d / 2 + 1;  // a little in from the corner, over the icon's edge
   if (onBlack) {
-    r.fillRoundedRect(x - 1, y - 1, w + 2, h + 2, h / 2 + 1, Color::Black);
-    r.fillRoundedRect(x + 1, y + 1, w - 2, h - 2, h / 2 - 1, Color::White);
+    r.fillRoundedRect(x, y, d, d, d / 2, Color::White);
   } else {
-    r.fillRoundedRect(x - 2, y - 2, w + 4, h + 4, h / 2 + 2, Color::White);
-    r.fillRoundedRect(x, y, w, h, h / 2, Color::Black);
+    r.fillRoundedRect(x - 2, y - 2, d + 4, d + 4, d / 2 + 2, Color::White);
+    r.fillRoundedRect(x, y, d, d, d / 2, Color::Black);
   }
-  textCentred(r, f, x, w, cy, txt, onBlack);
 }
 
 // One row of tabs (bar or strip) inside the box (x0, y0, w, h).

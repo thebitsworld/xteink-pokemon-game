@@ -90,7 +90,7 @@ int screenTitle(const GfxRenderer& r, const Theme& t, int y, const char* title);
 int subScreenTitle(const GfxRenderer& r, const Theme& t, int y, const char* back, const char* title);
 
 // The tab bar (PLAN 182): up to MAX_TABS icons; the selected one is a black pill with its icon and name, the others
-// share the rest of the width. A badge (> 0: a number, BADGE_NEWS: "!") sits on an icon's corner.
+// share the rest of the width. A badge (any value but 0) is a dot on an icon's corner.
 static constexpr int MAX_TABS = 7;
 static constexpr int BADGE_NEWS = -1;
 struct TabItem {
