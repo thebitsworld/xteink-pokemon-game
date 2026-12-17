@@ -94,12 +94,20 @@ struct Section {
   int currentPage = 0, pageCount = 1;
   std::unique_ptr<Page> loadPageFromSectionFile() { return std::make_unique<Page>(); }
 };
-struct Epub { std::string getCachePath() const { return "/cache"; } };
+struct Epub {
+  std::string getCachePath() const { return "/cache"; }
+  const std::string& getTitle() const { static const std::string t; return t; }
+  const std::string& getAuthor() const { static const std::string a; return a; }
+};
+namespace vocabulary_log {
+void setPlace(const std::string&, const std::string&, const std::string&, int) {}
+}
 struct ReaderViewportLayout { int marginLeft = 0, marginTop = 0, marginBottom = 0; };
 ReaderViewportLayout computeReaderViewportLayout(GfxRenderer&, bool) { return {}; }
 struct CrossPointSettings {
   static constexpr uint8_t WORD_HOLD_USE_GLOBAL = 3;
   uint8_t wordHoldAction = 0;
+  uint8_t saveVocabulary = 0;
 } SETTINGS;
 struct BookReaderSettingsData {
   std::string dictionarySdFontFamilyName;
@@ -155,6 +163,7 @@ struct EpubReaderActivity : Activity {
     pageBufferStale.store(false, std::memory_order_relaxed);
     return RequestUpdateResult::Rendered;
   }
+  std::string currentChapterTitle() const { return {}; }
   void pauseReadingPaceTimer(const char*) {}
   void resumeReadingPaceTimer(const char*) {}
   void clearPendingManualPageTurns() {}
