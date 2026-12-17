@@ -128,7 +128,9 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      Từ chạm tới xong: Hôm nay X4 Pro 1,07 -> 0,76 s, Plus 1,3 -> 1,1 s; Thư viện (lần sau) X4 Pro 2,7 -> 0,95 s, Plus
      ~2,8 -> 1,15 s; Cài đặt -> Hôm nay X4 Pro 2,0 -> 0,82 s. Lần đầu vào Thư viện sau khởi động hoặc sau khi đọc sách
      vẫn đọc thẻ (X4 Pro onEnter ~1,3 s: "đang đọc" 744 ms cho 10 sách, trang 574 ms) - có thể giữ theo từng sách thay
-     vì xoá cả bộ khi một sách lưu thống kê.
+     vì xoá cả bộ khi một sách lưu thống kê. X3 / X4 (không PSRAM): mỗi bộ nhớ đệm tối đa 16 mục, Thư viện dạng danh
+     sách không tìm đường dẫn bìa (2e41d7855); ảnh thử X3 C:/Users/VuTQ/firmware-builds/test-2e41d7855, chưa thử trên
+     máy (thoát sách giờ có một lượt làm sạch nháy trên X3; icon Ảnh mặc định tắt).
 183. [vừa] **Carousel: dòng chữ dưới bìa (ghi chú / câu nói hay)** (chủ đề nghị và duyệt 2026-12-16, thiết kế trên canvas
      182: bảng CarouselNote, CarouselQuote, X3CarouselQuote, SettingsCarousel). Bật/tắt ở Cài đặt > Hiển thị >
      Kiểu Carousel; ghi chú ~120 ký tự (bàn phím trên máy hoặc web Chuyển tệp), tối đa 2 dòng X3 / 3 dòng Plus; chưa có
