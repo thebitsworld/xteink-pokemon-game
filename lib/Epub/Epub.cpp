@@ -24,6 +24,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <functional>
+#include <new>
 #include <string_view>
 #include <utility>
 
@@ -436,6 +437,41 @@ Epub::Epub(std::string filepath, const std::string& cacheDir) : filepath(std::mo
   cachePath = resolveCachePathForFilePath(this->filepath, cacheDir);
 }
 
+Epub::~Epub() = default;
+
+struct Epub::ZipHold {
+  const Epub& epub;
+  const bool outer;
+  explicit ZipHold(const Epub& epub) : epub(epub), outer(!epub.zipHeld) { epub.zipHeld = true; }
+  ~ZipHold() {
+    if (!outer) return;
+    epub.zipHeld = false;
+    if (epub.heldZip) {
+      epub.heldZip->close();
+      epub.heldZip.reset();
+    }
+  }
+  ZipHold(const ZipHold&) = delete;
+  ZipHold& operator=(const ZipHold&) = delete;
+};
+
+template <typename F>
+auto Epub::withZip(F&& use) const {
+  if (zipHeld && !heldZipBusy) {
+    if (!heldZip) heldZip.reset(new (std::nothrow) ZipFile(filepath, &zipDirectoryCache));
+    if (heldZip && (heldZip->isOpen() || heldZip->open())) {
+      heldZipBusy = true;
+      struct Release {
+        bool& busy;
+        ~Release() { busy = false; }
+      } release{heldZipBusy};
+      return use(*heldZip);
+    }
+  }
+  ZipFile zip(filepath, &zipDirectoryCache);
+  return use(zip);
+}
+
 uint64_t Epub::legacyCachePathHash(const std::string& filepath) { return std::hash<std::string>{}(filepath); }
 
 std::string Epub::cachePathForFilePath(const std::string& filepath, const std::string& cacheDir) {
@@ -681,23 +717,22 @@ bool Epub::parseTocNavFile() const {
 
 void Epub::discoverCssFilesFromZip() {
   const std::string& opfDir = contentBasePath;
-  ZipFile zf(filepath, &zipDirectoryCache);
+  const auto visit = [&](std::string_view filePath) {
+    if (!opfDir.empty() && filePath.find(opfDir) != 0) {
+      return;
+    }
 
-  if (!zf.enumerateFilePaths([&](std::string_view filePath) {
-        if (!opfDir.empty() && filePath.find(opfDir) != 0) {
-          return;
-        }
+    if (!FsHelpers::hasCssExtension(filePath)) {
+      return;
+    }
 
-        if (!FsHelpers::hasCssExtension(filePath)) {
-          return;
-        }
+    if (std::find(cssFiles.begin(), cssFiles.end(), filePath) != cssFiles.end()) {
+      return;
+    }
 
-        if (std::find(cssFiles.begin(), cssFiles.end(), filePath) != cssFiles.end()) {
-          return;
-        }
-
-        cssFiles.push_back(std::string{filePath});
-      })) {
+    cssFiles.push_back(std::string{filePath});
+  };
+  if (!withZip([&](ZipFile& zf) { return zf.enumerateFilePaths(visit); })) {
     LOG_ERR("EBP", "Failed to enumerate ZIP file paths for CSS discovery");
   }
 }
@@ -781,8 +816,9 @@ Epub::CssParseStatus Epub::parseCssFiles(const bool forceRebuild) const {
                 [](const ZipFile::EntryTarget& a, const ZipFile::EntryTarget& b) {
                   return a.hash < b.hash || (a.hash == b.hash && a.len < b.len);
                 });
-      ZipFile(filepath, &zipDirectoryCache)
-          .fillEntryIdentities(cssTargets.get(), cssFiles.size(), cssIdentities.get(), cssFiles.size());
+      withZip([&](ZipFile& zip) {
+        return zip.fillEntryIdentities(cssTargets.get(), cssFiles.size(), cssIdentities.get(), cssFiles.size());
+      });
     }
   }
 
@@ -920,6 +956,7 @@ bool Epub::openProtection() const {
 // load in the meta data for the epub file
 bool Epub::load(const bool buildIfMissing, const bool skipLoadingCss, const XLocationLoadMode xLocationLoadMode,
                 const bool cacheCumulativeSpineSizes) {
+  const ZipHold zipHold(*this);
   zipDirectoryCache.clear();
   lastLoadFailure = OpenFailure::InvalidOrUnreadable;
   // Enforce access before loading any previously rendered cache.
@@ -1626,7 +1663,7 @@ bool Epub::storedItemRange(const std::string& itemHref, uint32_t& offset, uint32
   if (itemHref.empty()) return false;
   const std::string path = FsHelpers::normalisePath(itemHref);
   if (decryptor && decryptor->isEncrypted(path)) return false;
-  return ZipFile(filepath, &zipDirectoryCache).storedEntryRange(path.c_str(), &offset, &length);
+  return withZip([&](ZipFile& zip) { return zip.storedEntryRange(path.c_str(), &offset, &length); });
 }
 
 Epub::CoverFormat Epub::storedCoverFormat(const uint32_t offset) const {
@@ -1932,7 +1969,8 @@ uint8_t* Epub::readItemContentsToBytes(const std::string& itemHref, size_t* size
     return state.data;
   }
 
-  const auto content = ZipFile(filepath, &zipDirectoryCache).readFileToMemory(path.c_str(), size, trailingNullByte);
+  const auto content =
+      withZip([&](ZipFile& zip) { return zip.readFileToMemory(path.c_str(), size, trailingNullByte); });
   if (!content) {
     LOG_DBG("EBP", "Failed to read item %s", path.c_str());
     return nullptr;
@@ -1963,7 +2001,7 @@ bool Epub::readItemContentsToStream(const std::string& itemHref, Print& out, con
     };
     return decryptor->decryptToSink(path, append, &sink) && (!sink.stopped || allowEarlyStop);
   }
-  return ZipFile(filepath, &zipDirectoryCache).readFileToStream(path.c_str(), out, chunkSize, allowEarlyStop);
+  return withZip([&](ZipFile& zip) { return zip.readFileToStream(path.c_str(), out, chunkSize, allowEarlyStop); });
 }
 
 bool Epub::extractItemToFile(const std::string& itemHref, const std::string& destPath, const size_t chunkSize) const {
@@ -2051,7 +2089,7 @@ bool Epub::getItemSize(const std::string& itemHref, size_t* size) const {
     if (size) *size = count;
     return true;
   }
-  return ZipFile(filepath, &zipDirectoryCache).getInflatedFileSize(path.c_str(), size);
+  return withZip([&](ZipFile& zip) { return zip.getInflatedFileSize(path.c_str(), size); });
 }
 
 namespace {

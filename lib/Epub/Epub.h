@@ -108,6 +108,15 @@ class Epub {
   bool referencePagesUseCharacters = false;
   bool xLocationsLoaded = false;
   mutable ZipDirectoryCache zipDirectoryCache;
+  // xteink-pokemon: while load() runs, the book's ZIP reads share one open handle instead of opening the book by path
+  // for every entry (PLAN 163, CrossPoint #4619). A read made while another one is using the handle (a parser callback
+  // reading a second entry) gets its own ZipFile, so no read moves another's file position.
+  mutable std::unique_ptr<ZipFile> heldZip;
+  mutable bool zipHeld = false;
+  mutable bool heldZipBusy = false;
+  struct ZipHold;
+  template <typename F>
+  auto withZip(F&& use) const;
   OpenFailure lastLoadFailure = OpenFailure::None;
   bool sourceSpineMapDeclared = false;
   enum class CssParseStatus : uint8_t {
@@ -133,7 +142,7 @@ class Epub {
   };
 
   explicit Epub(std::string filepath, const std::string& cacheDir);
-  ~Epub() = default;
+  ~Epub();
   static uint64_t legacyCachePathHash(const std::string& filepath);
   static std::string cachePathForFilePath(const std::string& filepath, const std::string& cacheDir);
   // Resolve the stable cache path and migrate an older hash-named directory if

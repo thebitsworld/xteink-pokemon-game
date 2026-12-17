@@ -2,6 +2,7 @@
 #include <GfxRenderer.h>
 #include <PrintSerialization.h>
 #include <Serialization.h>
+#include <ZipFile.h>
 
 #include "Epub/Page.h"
 #include "Epub/hyphenation/Hyphenator.h"
@@ -9,6 +10,7 @@
 #include "sync/ProgressBookIterator.h"
 
 Epub::Epub(std::string path, const std::string& cacheDir) : filepath(std::move(path)), cachePath(cacheDir) {}
+Epub::~Epub() = default;
 
 const std::string& Epub::getCachePath() const { return cachePath; }
 const std::string& Epub::getPath() const { return filepath; }
