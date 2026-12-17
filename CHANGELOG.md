@@ -5,6 +5,19 @@
 - **X4 Classic: set up like the X4 Pro** (the same ESP32-S3 with 8 MB PSRAM): Bluetooth, HTTPS and small allocations
   use PSRAM, leaving about 45 KB more internal memory; USB Drive works with phones and ends when the cable is pulled;
   Desk on battery sleeps between its updates; the screen starts faster at power-on. Not yet tried on an X4 Classic.
+- **X4: no Desk.** The X4 has no clock chip, so Desk (and its settings) no longer shows there, as the date and time
+  settings already did not.
+- **Desk: the PC page is off by default** (Settings > Apps & features > Desk turns each page on or off).
+
+### Removed
+
+- **Settings > Apps & features > Vạn Quyển on Today**: the game's card left Today with the new tab bar.
+
+### Fixed
+
+- **Vạn Quyển on button readers with a screen calibration**: the cave's Linh điền / Trận pháp / Luyện đan tiles no
+  longer run under the button hints (seen on an X4).
+
 
 ## [2.13.0] - 2026-12-17
 

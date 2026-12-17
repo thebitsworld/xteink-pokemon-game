@@ -2,7 +2,7 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-17 tối (191 X4 Classic theo X4 Pro; mới 190 nghe nhạc MP3 / FLAC; 4-7 và 49 thử trên máy: ổn; phát hành v2.13.0: nhóm B2 178, 180-185 và việc ngày 17; 53, 115 bỏ; đối chiếu lại với main d0ed2650c, đã push: 3, 160, 161, 163, 166, 167 và phần nhỏ của 134 đã làm; 114, 142, 177, 187 bỏ; 148 / 179 smoke đã sửa). Trước đó cùng ngày (đối chiếu với code: mục đã làm ở nhóm A chuyển sang B2 "Trên main, chưa phát hành", 157-158 sang "Đã xong", CBZ 119/144-147 sang "Đã bỏ", 162 và 164 đã có sẵn, 152 gộp vào 179; mới 186-188). Trước đó cùng ngày (180 TTF đầy đủ mọi máy có PSRAM; 185 font giao diện Plus gọn lại, nén, giải nén lên PSRAM: đã làm; Hỏi AI bật lại trên Plus - 184). Trước đó 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-17 đêm (X4 bỏ Desk, Desk PC tắt mặc định, 189 xong, Vạn Quyển X4; mới 192; 191 X4 Classic theo X4 Pro; mới 190 nghe nhạc MP3 / FLAC; 4-7 và 49 thử trên máy: ổn; phát hành v2.13.0: nhóm B2 178, 180-185 và việc ngày 17; 53, 115 bỏ; đối chiếu lại với main d0ed2650c, đã push: 3, 160, 161, 163, 166, 167 và phần nhỏ của 134 đã làm; 114, 142, 177, 187 bỏ; 148 / 179 smoke đã sửa). Trước đó cùng ngày (đối chiếu với code: mục đã làm ở nhóm A chuyển sang B2 "Trên main, chưa phát hành", 157-158 sang "Đã xong", CBZ 119/144-147 sang "Đã bỏ", 162 và 164 đã có sẵn, 152 gộp vào 179; mới 186-188). Trước đó cùng ngày (180 TTF đầy đủ mọi máy có PSRAM; 185 font giao diện Plus gọn lại, nén, giải nén lên PSRAM: đã làm; Hỏi AI bật lại trên Plus - 184). Trước đó 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
 chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
@@ -20,9 +20,9 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
 156. [nhỏ] **Plus: USB Drive tự thoát ngay khi vừa vào** (2026-12-15, chủ báo khi dọn thẻ để thử lại quét sách;
      X4 Pro vào được bình thường). Nghi: điều kiện "rút cáp" (BQ27220 đọc dưới -15 mA trong 2 s) gặp lúc máy đang
      xả pin dù cáp còn cắm. Chưa xem log; lần sau đọc `[usb]` / boot-log trên máy rồi mới sửa.
-189. [nhỏ] **Cài đặt > Ứng dụng & tính năng > "Vạn Quyển trên Hôm nay" không còn tác dụng** (thấy 2026-12-17 khi soát
-     tài liệu cho v2.13.0): thẻ game đã rời Hôm nay (182), không chỗ nào trong `src/` đọc `vanQuyenHomeScreen` nữa. Đề
-     xuất: bỏ dòng cài đặt (giữ khóa trong tệp cài đặt cho tương thích).
+192. [vừa] **Bản firmware riêng cho X4 không có Desk / ngày giờ** (chủ hỏi 2026-12-17, chờ chủ): X3 / X4 dùng chung
+     `x3-x4`, nên bỏ hẳn Desk chỉ được khi tách `pokemon-x4` (CROSSINK_DESK=0...) với tệp phát hành, OTA, web flasher và
+     kiểm tên tệp khi cập nhật từ thẻ riêng. Bước đầu: build thử để đo số KB bớt được.
 
 ## B. Phát hành
 
@@ -766,6 +766,18 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
   (feat/pokemon-lazy-ram bec14e9a3, feat/reader-speed-1 59bf66ab8, fix/x3-ota 8a7f6e9ee - khôi phục được bằng SHA).
 
 ## Đã xong
+
+- **2026-12-17, đêm (main, chưa phát hành)**: theo ảnh chủ gửi từ một X4.
+  - **X4 (không có RTC): bỏ Desk** (ô Ứng dụng, trang Cài đặt > Ứng dụng & tính năng > Desk, cài đặt web, "Ngủ mở
+    Desk" bị tắt khi khởi động, ghi chú trong hướng dẫn); cài đặt ngày giờ đã tự ẩn khi không có RTC. Chỉ ẩn lúc
+    chạy: X3 và X4 dùng chung firmware, nên chưa bớt flash (tách bản X4 riêng: chờ chủ, xem 192).
+  - **Desk: màn PC tắt mặc định** (`deskShowPc` 0; người đã lưu cài đặt giữ giá trị cũ). Bật / tắt từng màn đã có ở
+    Cài đặt > Ứng dụng & tính năng > Desk trên mọi máy.
+  - **189 bỏ dòng "Vạn Quyển trên Hôm nay"** (trường, chuỗi, `VANQUYEN_SETTINGS_COUNT` 3 -> 2).
+  - **Vạn Quyển tràn màn trên X4**: thanh gợi ý nằm trên lề dưới của Căn chỉnh màn hình, Vạn Quyển chỉ chừa chiều
+    cao thanh gợi ý nên ba ô Linh điền / Trận pháp / Luyện đan bị đè; `bottomReserve` dùng
+    `UITheme::getButtonHintsReserve`. Tái hiện và kiểm trên giả lập X4 mới (`pokemon-simulator-X4`: 480x800, không RTC)
+    với lề dưới 32 px, có và không có bộ ảnh. Còn: trên 480 px sáu nhãn dải trang bị cắt ("Động p...").
 
 - **2026-12-17, tối (main, chưa phát hành, chưa thử trên máy: chủ không có X4 Classic)**: **191 X4 Classic theo X4 Pro**
   (chủ: "làm hết các phần này cho x4c"). Cùng ESP32-S3 8 MB PSRAM, cùng CW2017 và STAT GPIO21: NimBLE, TLS và cấp phát
