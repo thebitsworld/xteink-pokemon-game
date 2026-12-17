@@ -990,6 +990,14 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
 
   bool saveToFile() const;
   bool loadFromFile();
+ private:
+  // The snapshot last read or written (CRC-32 of its JSON); guarded by storeMutex. saveToFile() skips the card when
+  // nothing changed: writing the file took ~0.9 s on the X4 Pro on every tab change out of Settings (2026-12-17).
+  mutable uint32_t lastSavedCrc = 0;
+  mutable bool lastSavedCrcValid = false;
+  uint32_t snapshotCrc() const;
+
+ public:
   static const char* getFilePath() { return "/.crosspoint/crossink-settings.json"; }
   void toJson(JsonDocument& doc) const;
   bool fromJson(JsonVariantConst doc, bool importingCrossPoint = false);

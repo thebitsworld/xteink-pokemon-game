@@ -13,6 +13,7 @@
 #include <ScalableFontConfig.h>
 #include <Serialization.h>
 #include <WifiTransmitPower.h>
+#include <uzlib.h>
 
 #include <algorithm>
 #include <cstring>
@@ -1100,12 +1101,42 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
   return true;
 }
 
+namespace {
+// Hash a JSON snapshot without keeping another serialized copy (as CrossPointState does).
+class SettingsCrcWriter {
+ public:
+  uint32_t crc = 0;
+  size_t write(uint8_t value) { return write(&value, 1); }
+  size_t write(const uint8_t* data, size_t length) {
+    crc = uzlib_crc32(data, static_cast<unsigned int>(length), crc);
+    return length;
+  }
+};
+}  // namespace
+
+uint32_t CrossPointSettings::snapshotCrc() const {
+  JsonDocument doc;
+  toJson(doc);
+  SettingsCrcWriter checksum;
+  serializeJson(doc, checksum);
+  return checksum.crc;
+}
+
 bool CrossPointSettings::saveToFile() const {
   std::lock_guard<std::mutex> lock(storeMutex);
   JsonDocument doc;
   toJson(doc);
   WifiTransmitPower::setLimit(doc["wifiTransmitPower"] | uint8_t{0});
-  return PersistableStoreBase::writeDocToFileAtomic(SETTINGS_FILE_JSON, doc);
+  SettingsCrcWriter checksum;
+  serializeJson(doc, checksum);
+  if (lastSavedCrcValid && checksum.crc == lastSavedCrc && Storage.exists(SETTINGS_FILE_JSON)) return true;
+  if (!PersistableStoreBase::writeDocToFileAtomic(SETTINGS_FILE_JSON, doc)) {
+    lastSavedCrcValid = false;
+    return false;
+  }
+  lastSavedCrc = checksum.crc;
+  lastSavedCrcValid = true;
+  return true;
 }
 
 bool CrossPointSettings::loadFromFile() {
@@ -1138,6 +1169,12 @@ bool CrossPointSettings::loadFromFile() {
         }
       }
       migrateLanguageBinaryFile();
+      if (result && !resave && !migrateToCurrentPath) {
+        // What the file now holds, as far as the next save goes: an unchanged Settings visit writes nothing.
+        std::lock_guard<std::mutex> storeLock(storeMutex);
+        lastSavedCrc = snapshotCrc();
+        lastSavedCrcValid = true;
+      }
       return result ? JsonLoadStatus::Loaded : JsonLoadStatus::Failed;
     }
     return JsonLoadStatus::MissingOrEmpty;
