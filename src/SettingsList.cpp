@@ -32,6 +32,9 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                           "quickResumeSleepScreen", StrId::STR_CAT_DISPLAY));
   add(SettingInfo::Toggle(StrId::STR_WORD_OF_THE_DAY, &CrossPointSettings::sleepWordOfDay, "sleepWordOfDay",
                           StrId::STR_CAT_DISPLAY));
+  // PLAN 166: Reader > Save looked-up words (src/util/VocabularyLog).
+  add(SettingInfo::Toggle(StrId::STR_SAVE_VOCABULARY, &CrossPointSettings::saveVocabulary, "saveVocabulary",
+                          StrId::STR_CAT_READER));
   add(SettingInfo::Enum(StrId::STR_HIDE_CLOCK, &CrossPointSettings::hideClock,
                         {StrId::STR_NEVER, StrId::STR_IN_READER, StrId::STR_ALWAYS}, "hideClock",
                         StrId::STR_CAT_DISPLAY)

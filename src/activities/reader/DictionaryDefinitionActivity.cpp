@@ -33,6 +33,7 @@
 #include "util/IpaUtils.h"
 #include "util/LookupHistory.h"
 #include "util/TextPool.h"
+#include "util/VocabularyLog.h"
 
 namespace {
 Rect dictionaryHeaderRect(const GfxRenderer& renderer, const int contentX, const int gutterWidth,
@@ -361,6 +362,7 @@ void DictionaryDefinitionActivity::onEnter() {
   requestUpdate();
   // SD write overlaps the e-ink refresh kicked by requestUpdate() on the render task.
   LookupHistory::addWordIf(cachePath, historyWord, historyStatus, recordHistory);
+  if (recordHistory && LookupHistory::isKnownWord(historyStatus)) vocabulary_log::append(cachePath, historyWord);
 
   // Seed the back-nav chain. The initial word is the newest history entry iff it
   // was just logged (same condition addWordIf applies internally).
@@ -1313,8 +1315,11 @@ void DictionaryDefinitionActivity::loop() {
         }
         requestUpdate();
         // Chain-forward records; chain-back-nav does not.
-        LookupHistory::addWordIf(cachePath, controller.getLookupWord(),
-                                 DictionaryLookupController::toHistStatus(controller.getFoundStatus()), willLog);
+        {
+          const auto status = DictionaryLookupController::toHistStatus(controller.getFoundStatus());
+          LookupHistory::addWordIf(cachePath, controller.getLookupWord(), status, willLog);
+          if (willLog && LookupHistory::isKnownWord(status)) vocabulary_log::append(cachePath, controller.getLookupWord());
+        }
         break;
       }
       case DictionaryLookupController::LookupEvent::NotFoundDismissedBack:

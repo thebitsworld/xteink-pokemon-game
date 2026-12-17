@@ -25,6 +25,11 @@ class LookupHistory {
   // Single guarded entry point used by all dictionary lookup recording sites.
   static void addWordIf(const std::string& cachePath, const std::string& word, Status status, bool enabled);
 
+  // xteink-pokemon: the dictionary knew the word (a suggestion or a miss may be a misspelling).
+  static bool isKnownWord(const Status status) {
+    return status == Status::Direct || status == Status::Stem || status == Status::AltForm;
+  }
+
   // Load up to MAX_VISIBLE_ENTRIES in most-recent-first order.
   static std::vector<Entry> load(const std::string& cachePath);
 

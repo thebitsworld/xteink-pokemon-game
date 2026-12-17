@@ -662,11 +662,11 @@ inline constexpr size_t TTS_SETTINGS_COUNT = 4;  // read aloud voice, size, spee
 inline constexpr size_t TTS_SETTINGS_COUNT = 0;
 #endif
 #if CROSSINK_SCALABLE_FONTS
-inline constexpr size_t BASE_SETTINGS_CAPACITY = 132 + (CROSSINK_APP_CAP_TOUCH ? 5 : 1) + BLUETOOTH_SETTINGS_COUNT +
+inline constexpr size_t BASE_SETTINGS_CAPACITY = 133 + (CROSSINK_APP_CAP_TOUCH ? 5 : 1) + BLUETOOTH_SETTINGS_COUNT +
                                                  DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT + TTS_SETTINGS_COUNT +
                                                  VANQUYEN_SETTINGS_COUNT;
 #else
-inline constexpr size_t BASE_SETTINGS_CAPACITY = 131 + (CROSSINK_APP_CAP_TOUCH ? 5 : 1) + BLUETOOTH_SETTINGS_COUNT +
+inline constexpr size_t BASE_SETTINGS_CAPACITY = 132 + (CROSSINK_APP_CAP_TOUCH ? 5 : 1) + BLUETOOTH_SETTINGS_COUNT +
                                                  DESK_SETTINGS_COUNT + PLUS_SETTINGS_COUNT + TTS_SETTINGS_COUNT +
                                                  VANQUYEN_SETTINGS_COUNT;
 #endif
@@ -875,7 +875,7 @@ inline void addSettingByKey(std::vector<SettingInfo>& target, const std::vector<
 
 inline std::vector<SettingInfo> buildReaderSettingsParentList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> readerSettings;
-  readerSettings.reserve(11);
+  readerSettings.reserve(12);
   readerSettings.push_back(SettingInfo::Submenu(StrId::STR_READER_FONT_OPTIONS, SettingAction::ReaderFontOptions));
   readerSettings.push_back(SettingInfo::Submenu(StrId::STR_READER_PAGE_LAYOUT, SettingAction::ReaderPageLayout));
   readerSettings.push_back(SettingInfo::Action(StrId::STR_STATUS_BARS, SettingAction::CustomiseStatusBar));
@@ -888,6 +888,7 @@ inline std::vector<SettingInfo> buildReaderSettingsParentList(const std::vector<
   addSettingByKey(readerSettings, allSettings, "plusPageAnimation");
 #endif
   addSettingByName(readerSettings, allSettings, StrId::STR_DICTIONARY);
+  addSettingByKey(readerSettings, allSettings, "saveVocabulary");
   addSettingByName(readerSettings, allSettings, StrId::STR_INDEXING_METHOD);
   return readerSettings;
 }
@@ -896,7 +897,11 @@ inline std::vector<SettingInfo> buildBookReaderSettingsParentList(const std::vec
   auto settings = buildReaderSettingsParentList(allSettings);
   settings.erase(
       std::remove_if(settings.begin(), settings.end(),
-                     [](const SettingInfo& setting) { return setting.nameId == StrId::STR_DISABLE_TOUCHSCREEN; }),
+                     [](const SettingInfo& setting) {
+                       // A reader-wide choice, not one of the book's own settings.
+                       return setting.nameId == StrId::STR_DISABLE_TOUCHSCREEN ||
+                              setting.nameId == StrId::STR_SAVE_VOCABULARY;
+                     }),
       settings.end());
   return settings;
 }

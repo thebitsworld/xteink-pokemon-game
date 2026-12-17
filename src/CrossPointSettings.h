@@ -890,6 +890,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t quickResumeSleepScreen = QUICK_RESUME_NEVER;
   // Word of the day on the book-card sleep screens: a word from the book's dictionary lookup history (off by default).
   uint8_t sleepWordOfDay = 0;
+  // xteink-pokemon (PLAN 166): each word the dictionary knew goes to /Vocabulary.txt as a JSON line (off by default).
+  uint8_t saveVocabulary = 0;
   // Master switch for automatic reading statistics; Time Left pace remains independent.
   uint8_t trackReadingStats = 1;
 

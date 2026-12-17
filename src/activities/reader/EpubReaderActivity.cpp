@@ -117,6 +117,7 @@
 #include "util/CoverWorker.h"
 #include "util/Dictionary.h"
 #include "util/ScreenshotUtil.h"
+#include "util/VocabularyLog.h"
 #if CROSSINK_AI
 #if CROSSINK_ASK_AI
 #include <ai_proto.h>
@@ -4380,6 +4381,11 @@ void EpubReaderActivity::openWordSelect(bool framebufferContainsPage, int initia
   }
 
   pauseReadingPaceTimer("dictionary_lookup");
+  if (SETTINGS.saveVocabulary && epub) {
+    // PLAN 166: the book, chapter and page a saved word comes from (src/util/VocabularyLog).
+    vocabulary_log::setPlace(epub->getTitle(), epub->getAuthor(), currentChapterTitle(),
+                             section ? section->currentPage + 1 : -1);
+  }
   const BookReaderSettingsData bookSettings = loadBookReaderSettingsFile(bookCachePath);
   // The activity outlives this call, so it must be heap-owned; make the fixed-size
   // object allocation fallible instead of aborting the firmware when memory is tight.
