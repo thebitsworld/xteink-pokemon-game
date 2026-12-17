@@ -111,7 +111,10 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      khi có việc chờ, không số, không "!" (8cf2e2c5a). Thoát sách về màn chính: khung đầu là lượt làm sạch trên mọi máy
      (trước chỉ Plus). Lưu chữ khi đọc trên X4 Pro (font đậm như Lobster 20): SSD1677 chỉ có làm mới nhanh (để vết) hoặc
      làm sạch (nháy), chủ chọn tạm không sửa. Chủ thấy icon khay dày: đề xuất nét icon 2 px trên Plus (viền giữ 3 px) và
-     vẽ thoáng Pokéball / Vạn Quyển / Thư viện / Ứng dụng - chờ chủ.
+     vẽ thoáng Pokéball / Vạn Quyển / Thư viện / Ứng dụng - chờ chủ. Chủ muốn tự chọn icon trên khay: **Cài đặt >
+     Hiển thị > Thanh tab** (51603ded7) bật / tắt Pokémon, Vạn Quyển, Trình chiếu ảnh (vẫn mở được từ Ứng dụng) và Cài
+     đặt (chỉ máy cảm ứng có đèn nền - X4 Pro, Plus - nơi bảng kéo xuống từ mép trên có nút Cài đặt); Hôm nay, Sách, Ứng
+     dụng luôn hiện. Đã xem trên giả lập Plus.
 183. [vừa] **Carousel: dòng chữ dưới bìa (ghi chú / câu nói hay)** (chủ đề nghị và duyệt 2026-12-16, thiết kế trên canvas
      182: bảng CarouselNote, CarouselQuote, X3CarouselQuote, SettingsCarousel). Bật/tắt ở Cài đặt > Hiển thị >
      Kiểu Carousel; ghi chú ~120 ký tự (bàn phím trên máy hoặc web Chuyển tệp), tối đa 2 dòng X3 / 3 dòng Plus; chưa có
