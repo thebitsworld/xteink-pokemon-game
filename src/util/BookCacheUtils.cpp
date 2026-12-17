@@ -13,6 +13,7 @@
 #include <string_view>
 #include <vector>
 
+#include "activities/reader/BookReadingStats.h"
 #include "sync/BookSyncFile.h"
 
 namespace {
@@ -371,6 +372,7 @@ bool preserveUserStateFiles(const std::string& cachePath, const std::vector<Reso
 }
 
 bool clearBookCacheForPath(const std::string& path) {
+  BookReadingStats::noteChanged();  // the book's stats go with its cache
   if (FsHelpers::hasEpubExtension(path)) {
     return Epub(path, "/.crosspoint").clearCache();
   }

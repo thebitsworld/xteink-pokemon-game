@@ -14,6 +14,7 @@
 #endif
 
 #include <CrossInkHalFrontlight.h>
+#include "util/TabScreensEpoch.h"
 #include <Epub.h>
 #include <FontCacheManager.h>
 #include <FsHelpers.h>
@@ -1010,6 +1011,7 @@ void ActivityManager::enterCurrentActivity() {
     RenderLock lock;
     mappedInput.setMenuMode(currentActivity->usesMenuButtonOrientation());
   }
+  if (!tab_screens::isTabScreen(currentActivity->name.c_str())) tab_screens::invalidate();
   const uint32_t startedAt = millis();
   currentActivity->onEnter();
   const uint32_t enterMs = millis() - startedAt;

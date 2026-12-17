@@ -55,7 +55,23 @@ float progressOf(const RecentBook& book) {
                                                 : RecentBookProgress::loadPercent(book);
 }
 
+std::string thumbSourceOnCard(const std::string& path);
+
+// The thumbnail path depends on the book's path only (its cache folder); kept for the visit's pages and the next
+// visits instead of building an Epub for every cell each time (2026-12-17).
 std::string thumbSourceFor(const std::string& path) {
+  static std::vector<std::pair<std::string, std::string>> known;
+  constexpr size_t MAX_KNOWN = 96;
+  for (const auto& k : known) {
+    if (k.first == path) return k.second;
+  }
+  std::string thumb = thumbSourceOnCard(path);
+  if (known.size() >= MAX_KNOWN) known.erase(known.begin());
+  known.emplace_back(path, thumb);
+  return thumb;
+}
+
+std::string thumbSourceOnCard(const std::string& path) {
   if (FsHelpers::hasEpubExtension(path)) {
     auto epub = makeUniqueNoThrow<Epub>(path, "/.crosspoint");
     return epub ? epub->getThumbBmpPath() : std::string();

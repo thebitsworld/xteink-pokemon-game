@@ -33,6 +33,10 @@ struct BookReadingStats {
   // snapshot in load() order, including interrupted-save files, without
   // logging failed opens or renaming/migrating anything.
   static bool peekCompleted(const std::string& cachePath);
+  // Moves whenever a book's stats are saved or a book cache is cleared (noteChanged), so list views can keep
+  // completion answers in RAM between visits (BookActions::isBookCompletedForList).
+  static uint32_t revision();
+  static void noteChanged();
 
   // Checked export: false for missing, malformed, or unsupported snapshots.
   static bool loadForUpload(const std::string& cachePath, BookReadingStats& stats);

@@ -5,6 +5,7 @@
 #include <Logging.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 #include <optional>
 
@@ -219,6 +220,13 @@ CompletionSlot readCompletionSlot(const std::string& path, const uint8_t version
 }
 
 }  // namespace
+
+namespace {
+std::atomic<uint32_t> statsRevision{0};
+}  // namespace
+
+uint32_t BookReadingStats::revision() { return statsRevision.load(std::memory_order_relaxed); }
+void BookReadingStats::noteChanged() { statsRevision.fetch_add(1, std::memory_order_relaxed); }
 
 bool BookReadingStats::peekCompleted(const std::string& cachePath) {
   StatsStorage::BookFiles files;
@@ -437,10 +445,14 @@ bool BookReadingStats::save(const std::string& cachePath) const {
   writeLe16(data, 73, paceFractionMillis);
   memcpy(data + STATS_FILE_SIZE_V6, counterId.bytes.data(), counterId.bytes.size());
 
-  return two_slot::write("STATS", statsPath.c_str(), backupPath.c_str(), data, sizeof(data),
-                         [](const uint8_t* bytes, size_t size) {
-                           return size == STATS_FILE_SIZE && bytes[0] == STATS_FILE_VERSION && validPaceFraction(bytes);
-                         });
+  noteChanged();
+  const bool written = two_slot::write("STATS", statsPath.c_str(), backupPath.c_str(), data, sizeof(data),
+                                       [](const uint8_t* bytes, size_t size) {
+                                         return size == STATS_FILE_SIZE && bytes[0] == STATS_FILE_VERSION &&
+                                                validPaceFraction(bytes);
+                                       });
+  noteChanged();  // also after: a list reading during the write must not keep the old answer
+  return written;
 }
 
 bool BookReadingStats::remove(const std::string& cachePath) {
