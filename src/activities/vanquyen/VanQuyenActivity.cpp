@@ -72,8 +72,7 @@ void drawBar(const GfxRenderer& renderer, const int x, const int y, const int wi
 int pillHeight(const GfxRenderer& renderer, const int font) { return renderer.getLineHeight(font) + 4; }
 
 int drawPill(const GfxRenderer& renderer, const int font, const int x, const int y, const char* text,
-             const bool filled = true, const int minWidth = 0) {
-  const auto style = EpdFontFamily::BOLD;
+             const bool filled = true, const int minWidth = 0, const EpdFontFamily::Style style = EpdFontFamily::BOLD) {
   const int h = pillHeight(renderer, font);
   const int tw = renderer.getTextWidth(font, text, style);
   const int w = minWidth > 0 ? minWidth : tw + h;
@@ -1303,15 +1302,23 @@ int VanQuyenActivity::drawPageStrip(const int top) {
   const int gap = 4;
   const int h = stripHeight();
   renderer.fillRect(0, top, renderer.getScreenWidth(), h, false);
+  // Bold labels with room around them; where they do not all fit (six pages on the X4's 480 px), regular ones with
+  // less room, so the names stay whole ("Động p..." before, 2026-12-17).
+  int natural = 0;
+  for (int i = 0; i < count; ++i) {
+    natural += renderer.getTextWidth(SMALL_FONT_ID, pageLabel(pages[i]), EpdFontFamily::BOLD) + 10 + gap + 2;
+  }
+  const bool tight = natural > width + gap;
+  const auto style = tight ? EpdFontFamily::REGULAR : EpdFontFamily::BOLD;
+  const int inner = tight ? 4 : 10;  // the pill's width less its label's
   int edges[PAGE_MAX + 1];
-  pageEdges(count, width + gap, 10 + gap + 2, EpdFontFamily::BOLD, edges);  // truncated to the pill less 10
+  pageEdges(count, width + gap, inner + gap + 2, style, edges);
   for (int i = 0; i < count; ++i) {
     const int x0 = left + edges[i];
     const int x1 = left + edges[i + 1] - gap;
     const bool on = pages[i] == page_;
-    const std::string label =
-        renderer.truncatedText(SMALL_FONT_ID, pageLabel(pages[i]), x1 - x0 - 10, EpdFontFamily::BOLD);
-    drawPill(renderer, SMALL_FONT_ID, x0, top, label.c_str(), on, x1 - x0);
+    const std::string label = renderer.truncatedText(SMALL_FONT_ID, pageLabel(pages[i]), x1 - x0 - inner, style);
+    drawPill(renderer, SMALL_FONT_ID, x0, top, label.c_str(), on, x1 - x0, style);
   }
   renderer.drawLine(0, top + h - 2, renderer.getScreenWidth(), top + h - 2, 2, true);
   return h;
