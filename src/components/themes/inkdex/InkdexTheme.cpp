@@ -51,8 +51,9 @@ ThemeMetrics InkdexTheme::metricsFor(const ink::Theme& t, const GfxRenderer& ren
   m.listInset = t.margin;
   m.listSidePadding = t.pad / 2;
   m.listTitleBold = false;
-  // Header: the status line, then the title line and a little air above the content's rule.
-  m.headerHeight = t.statusH + renderer.getLineHeight(t.title.id) + t.gap;
+  // Header: the status line, the title line and its air, then the rule - where ink::screenTitle puts a Settings
+  // page's title and SettingsActivity its rule, so sub-screens' titles sit where Settings' do (PLAN 134).
+  m.headerHeight = t.statusH + renderer.getLineHeight(t.title.id) + t.gap / 2 + t.border;
   m.headerSidePadding = t.margin;
   m.headerUnderlineSize = t.border;
   m.headerTitleAlign = 0;  // left
@@ -101,9 +102,11 @@ void InkdexTheme::drawHeader(const GfxRenderer& renderer, const Rect rect, const
     ink::text(renderer, t.caption, left, y, clock);
     ink::text(renderer, t.caption, right - ink::textWidth(renderer, t.caption, battery), y, battery);
   }
-  // Title and subtitle share the line under the status line, centred in what is left of the header.
+  // Title and subtitle share the line under the status line: the title's top a quarter gap down, as
+  // ink::screenTitle draws a Settings page's title, the subtitle centred on it.
   const int lineTop = rect.y + t.statusH;
-  const int cy = lineTop + std::max(0, rect.y + rect.height - t.border - lineTop) / 2;
+  const int titleTop = lineTop + t.gap / 4;
+  const int cy = titleTop + renderer.getLineHeight(t.title.id) / 2;
   int titleRight = right;
   if (subtitle != nullptr && subtitle[0] != '\0') {
     const std::string sub = renderer.truncatedText(t.secondary.id, subtitle, (right - left) / 2, t.secondary.style);
@@ -113,9 +116,9 @@ void InkdexTheme::drawHeader(const GfxRenderer& renderer, const Rect rect, const
   }
   if (title != nullptr && title[0] != '\0') {
     const ink::Font font{filenameTitle ? renderer.filenameFontId(t.title.id) : t.title.id, t.title.style};
-    ink::textFit(renderer, font, left, ink::textTopForCentre(renderer, font, cy), title, std::max(0, titleRight - left));
-    // The new UI's rule under a title: a hairline across the content width.
-    renderer.fillRect(left, rect.y + rect.height - t.hairline, right - left, t.hairline, true);
+    ink::textFit(renderer, font, left, titleTop, title, std::max(0, titleRight - left));
+    // The rule under a title, as thick as a Settings page's.
+    renderer.fillRect(left, rect.y + rect.height - t.border, right - left, t.border, true);
   }
 }
 

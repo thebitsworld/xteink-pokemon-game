@@ -48,7 +48,10 @@ Rect standardHeaderRect(const GfxRenderer& renderer) {
   return UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight);
 }
 
-int height(const ThemeMetrics&, const MappedInputManager&) {
+int height(const ThemeMetrics& metrics, const MappedInputManager& input) {
+  // Button readers draw GUI.drawHeader's title line (no back button): the theme's header, as tall as a Settings
+  // page's title and rule (PLAN 134).
+  if (!input.hasTouchHardware()) return metrics.headerHeight;
   const auto& t = inkUiTheme();
   return t.statusH + rowHeight() + t.gap / 2 + t.border;
 }
