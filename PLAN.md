@@ -363,8 +363,6 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 
 ## F. Âm thanh, AI, giọng nói (Plus trừ khi ghi chú)
 
-114. [nhỏ] **Đọc to: nhận mọi giọng trong /voices/** (Plus): bỏ danh sách 6 tên file cứng (ReadAloudService.cpp), đọc
-    token set từ file `.vtts`; ngôn ngữ khác (Hàn, Trung...) cần bật front-end vtts tương ứng (tốn flash).
 115. [lớn] **Giọng nam tiếng Việt**: upstream từng phát hành `nam-1` (v0.4.0, `vtts-vien-nam1-{s,m}-v0.4.q8.vtts`) nhưng
     GitHub và Hugging Face của tuanpmt đã gỡ; chưa tìm được bản công khai (chủ dự án thử Wayback trên trình duyệt / hỏi tác
     giả / EchoPoint). Không có thì tự huấn luyện bằng quy trình trong github.com/thebitsworld/vtts (VoxCPM2 ~98 h + GPU).
@@ -645,17 +643,12 @@ cục với 40+ khối.
 
 ## O. Giao diện còn sót và công cụ (rà soát toàn repo 2026-12-10)
 
-134. [nhỏ] **Phần còn lại của đợt rà soát giao diện 2026-12**
-     ([ui-audit-2026-12.md](docs/development/ui-audit-2026-12.md)): để sau có chủ ý - tiêu đề Chọn chương, Thống kê
-     đọc, Có gì mới thấp hơn Settings một chút; màn đánh Pokémon có tiêu đề "Pokémon"; lưới huy hiệu Trainer Card
-     rộng hơn lề ~10 px; khoảng cách tiêu đề File Transfer; các app Lua ngoài menu dùng chung và 2048 có thể cần
-     `get_metrics().safe_*`. Chưa xem tới: bảng nhanh / đèn (không vuốt được qua serial), cuối danh sách Settings dài
-     trên máy cảm ứng, Mạng Wi-Fi và Kiểm tra cập nhật trong simulator (treo ở WifiSelection), trận Pokémon hoang dã /
-     bắt / tiến hóa, màn chờ Book card, cài đặt đọc to.
-160. [nhỏ] **Phần sót từ khi đổi sang giao diện Inkdex** (chuyển từ CLAUDE.md 2026-12-15):
-     các cờ `--theme` của smoke test đã bỏ (kiểm 2026-12-17); còn: thanh trượt của trình đọc (giãn dòng, lề) vẫn kiểu chấm của FreeInkUI; thanh
-     trạng thái riêng của trình đọc chưa đổi theo Inkdex.
-
+134. [vừa] **Phần còn lại của đợt rà soát giao diện 2026-12**
+     ([ui-audit-2026-12.md](docs/development/ui-audit-2026-12.md)): phần nhỏ đã xong 2026-12-17 (xem Đã xong). Còn:
+     ~50 app Lua ngoài menu dùng chung và 2048 chưa đọc `get_metrics().safe_*` (có thể bị mép màn / viền che trên
+     X4 Pro, Plus) - cần chụp từng app trên giả lập X4 Pro / Plus rồi sửa app nào lệch. Chưa xem tới: bảng nhanh /
+     đèn, cuối danh sách Settings dài trên máy cảm ứng, Mạng Wi-Fi và Kiểm tra cập nhật trong simulator (treo ở
+     WifiSelection), trận Pokémon hoang dã / bắt / tiến hóa, màn chờ Book card, cài đặt đọc to.
 ## P. Học từ CrossPoint 2.1.0 (đọc 2026-12-15, chờ chủ dự án chọn)
 
 Release 2.1.0 của crosspoint-reader/crosspoint-reader (2026-12-15, ~160 PR: sửa lỗi sau 2.0.0, nhanh hơn trên S3, hai
@@ -740,6 +733,7 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã bỏ (quyết định của chủ dự án)
 
+- 2026-12-17: **114** đọc to nhận mọi giọng trong /voices/ (Plus).
 - 2026-12-17: **187** vẽ lại icon khay cho mỏng hơn; **142** MOBI / AZW3 trên X3 (X3 đọc EPUB đã chuyển sẵn);
   **177** mức Lớn của cỡ chữ giao diện (giữ Mặc định / Nhỏ).
 - 2026-12-17: **sửa lưu chữ khi đọc trên X4 Pro** (font đậm như Lobster 20): SSD1677 chỉ có làm mới nhanh (để vết) hoặc
@@ -776,6 +770,24 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
   (feat/pokemon-lazy-ram bec14e9a3, feat/reader-speed-1 59bf66ab8, fix/x3-ota 8a7f6e9ee - khôi phục được bằng SHA).
 
 ## Đã xong
+
+- **2026-12-17, sau (main, chưa phát hành, chưa thử trên máy)**: 160 và phần nhỏ của 134:
+  - **160** thanh trượt Đi tới %, bước đèn nền và chọn khoảng thời gian dùng thanh trượt Inkdex của menu đọc
+    (`src/components/InkSlider.h`; giãn dòng / lề đã là Inkdex từ 47fbf0a33). Thanh trạng thái trong sách (pin,
+    thanh tiến độ đã là Inkdex từ 83): làn chữ cao theo font khi font cao hơn làn (trước theo macro thiết bị, nên giả
+    lập Plus cắt chân chữ ở mép dưới; máy Plus thật không đổi).
+  - **134** tiêu đề màn phụ (Chọn chương, Thống kê đọc, Có gì mới, File Transfer, màn Pokémon...) nằm đúng chỗ tiêu
+    đề trang Cài đặt: header Inkdex = dòng trạng thái + dòng tiêu đề + đường kẻ dày như Cài đặt
+    (`InkdexTheme::metricsFor` / `drawHeader`), máy phím dùng header đó cho các màn có nút "‹ Quay lại" trên máy cảm
+    ứng, header bắt đầu từ đỉnh màn (`UITheme::getHeaderRect` / `getHeaderTop` bỏ qua phần viền khuất của X3). Màn
+    trận Pokémon tên "Trận đấu" (chọn chiêu: "Chiêu thức"); lưới huy hiệu Trainer Card / Hall of Fame theo lề màn.
+  - Smoke test: Recently Opened trên X4 Pro chỉ báo lỗi khi chỉ mục không do lượt quét ngầm dựng (hỏng từ trước,
+    cả ở 784c39c14); Plus: sức chứa danh sách cài đặt trừ mục cỡ font tải về mà Plus không có (smoke Plus hỏng
+    "allocation mismatch" từ ed2d5eacd); host test image-probe có stub cho 166. Kiểm: host test 3022/3022; smoke X3
+    cơ bản, --release-notes, --dictionary, --home-navigation, --pokemon, --lua-apps; X4 Pro cơ bản, --pokemon,
+    --release-notes; Plus cơ bản - đều qua. Ảnh giả lập: tab chính trên Plus không đổi; X3 "Chọn chương" thẳng hàng
+    "Hiển thị" của Cài đặt.
+  - 114 bỏ (xem Đã bỏ).
 
 - **2026-12-17 (main, chưa phát hành, chưa thử trên máy)**: việc nhỏ chủ chọn:
   - **161** quét Thư viện giữ thư mục cha mở và vào thư mục con bằng handle `openNextFile()` trả về (không mở lại

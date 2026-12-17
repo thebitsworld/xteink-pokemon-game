@@ -51,6 +51,13 @@
   part it reads.
 - **The Library scan walks subfolders without reopening their parent folder**, much faster on cards with many folders.
 - **X3 / X4: more free memory when a chapter is laid out**: the built-in fonts' unpacked letters are let go first.
+- **Sub-screen titles line up with Settings'**: Select Chapter, Reading Stats, What's New, File Transfer, the Pokémon
+  screens and the other pages with a title now put it, and the line under it, where a Settings page does (they sat
+  up to 20 px lower on the X3 / X4).
+- **Go to %, the frontlight steps and the interval picker** use the reader menu's slider (a solid track and a
+  larger knob).
+- **Pokémon: the battle screen is titled Battle** (it said Pokémon), the move list Moves; the Trainer Card's badges
+  and the Hall of Fame keep the screen's margins.
 
 ### Removed
 
