@@ -35,7 +35,12 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   badges, Today cards with the Desk weather bar, trimmed Carousel, button readers' strip at the bottom over light key
   hints; Carousel note / quote line: `src/util/Quotes.*`, `QuoteLine.h`, `QuoteDownloadActivity`, Settings > Display >
   Carousel style, quote sets `assets/quotes/` published as release `quotes-1` of thebitsworld/xteink-pokemon-fonts),
-  and TTF / OTF fonts on the Plus (PLAN 180, another session; Plus flash 99.1%, ~73 KB left).
+  and TTF / OTF fonts on the Plus (PLAN 180, another session).
+- **Since 1ff486731, local commits NOT pushed (2026-12-17):** Game Boy and CBZ gone everywhere, X4 Classic gets MOBI /
+  progressive JPEG; Ask AI only on the Plus (`CROSSINK_ASK_AI`, PLAN 184); full TTF with CFF on X4 Classic / X4 Pro /
+  Plus (PLAN 180); Plus without 22 / 8 pt and 2-bit Noto Sans, `notoui` compressed whole (`compress_whole.py`), every
+  built-in font inflated into PSRAM at boot (`ResidentFont`, PLAN 185). Flash: Plus 90.8%, X4 Pro 98.9%, X4 Classic
+  96.5%, X3 98.3%. Plus PSRAM is 16 MB. Not tried on a unit yet.
 - **Waiting for the owner:** test images of 452c76115 (UI update, no TTF, no serial input) are in the prerelease
   `ui-preview-452c76115` of thebitsworld/xteink-pokemon-fonts; the owner tries them, then allows the release (follow
   docs/release-checklist.md). Not yet tried on any unit. Smoke base route fails "Full Library did not build its
