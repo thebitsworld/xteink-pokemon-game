@@ -121,6 +121,14 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      2,0 -> 1,1 s. Còn lại: vào Thư viện onEnter 753 ms (X4 Pro) / 461 ms (Plus) rồi lượt vẽ bìa thứ hai sau ~1,4 s;
      Hôm nay onEnter 334 ms trên X4 Pro (sách gần đây 179 ms, thống kê 117 ms) so với 157 ms trên Plus; Plus mỗi lần
      đổi màn ~0,9 s là lượt đẩy màn hình. Không thấy STALL trong các lần đo.
+     **Chủ chọn làm 1-2-3 (2026-12-17), cả hai máy để Carousel, đã làm và đo trên máy (820b454b0):** (1-2) Thư viện vẽ
+     trang sách ngay lượt đầu (trước: khung trống rồi lượt thứ hai ~1,3 s sau), log `[LIB] Enter ms`; (3) "đã đọc xong",
+     % tiến độ, đường dẫn bìa và tuần đọc giữ trong RAM khi chỉ chuyển giữa các tab (`tab_screens::epoch`,
+     src/util/TabScreensEpoch.h: vào màn khác - sách, đồng bộ, game - hoặc lưu thống kê / đổi tệp trên thẻ thì đọc lại).
+     Từ chạm tới xong: Hôm nay X4 Pro 1,07 -> 0,76 s, Plus 1,3 -> 1,1 s; Thư viện (lần sau) X4 Pro 2,7 -> 0,95 s, Plus
+     ~2,8 -> 1,15 s; Cài đặt -> Hôm nay X4 Pro 2,0 -> 0,82 s. Lần đầu vào Thư viện sau khởi động hoặc sau khi đọc sách
+     vẫn đọc thẻ (X4 Pro onEnter ~1,3 s: "đang đọc" 744 ms cho 10 sách, trang 574 ms) - có thể giữ theo từng sách thay
+     vì xoá cả bộ khi một sách lưu thống kê.
 183. [vừa] **Carousel: dòng chữ dưới bìa (ghi chú / câu nói hay)** (chủ đề nghị và duyệt 2026-12-16, thiết kế trên canvas
      182: bảng CarouselNote, CarouselQuote, X3CarouselQuote, SettingsCarousel). Bật/tắt ở Cài đặt > Hiển thị >
      Kiểu Carousel; ghi chú ~120 ký tự (bàn phím trên máy hoặc web Chuyển tệp), tối đa 2 dòng X3 / 3 dòng Plus; chưa có
