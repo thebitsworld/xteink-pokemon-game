@@ -26,6 +26,7 @@
 #include "GlobalActions.h"
 #include "RecentBookProgress.h"
 #include "RecentBooksStore.h"
+#include "util/TabScreensEpoch.h"
 #include "activities/RenderLock.h"
 #include "activities/network/StatsUploadActivity.h"
 #include "activities/reader/BookReadingStats.h"
@@ -386,7 +387,7 @@ bool isBookCompletedForList(const std::string& fullPath) {
   static std::mutex mutex;
   static std::vector<Known> known;
   static uint32_t statsRevision = UINT32_MAX, pathRevision = UINT32_MAX;
-  constexpr size_t MAX_KNOWN = 96;
+  constexpr size_t MAX_KNOWN = tab_screens::cacheEntries(96);
   {
     std::lock_guard<std::mutex> lock(mutex);
     const uint32_t stats = BookReadingStats::revision(), paths = library::libraryPathRevision();

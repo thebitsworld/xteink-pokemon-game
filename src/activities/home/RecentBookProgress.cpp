@@ -273,7 +273,7 @@ float RecentBookProgress::loadCachedEpubPercent(const RecentBook& book) {
   static std::mutex mutex;
   static std::vector<std::pair<std::string, float>> known;
   static uint32_t epoch = UINT32_MAX, pathRevision = UINT32_MAX;
-  constexpr size_t MAX_KNOWN = 64;
+  constexpr size_t MAX_KNOWN = tab_screens::cacheEntries(64);
   {
     std::lock_guard<std::mutex> lock(mutex);
     const uint32_t nowEpoch = tab_screens::epoch(), nowPaths = library::libraryPathRevision();

@@ -38,6 +38,7 @@
 #include "sync/BookSyncFile.h"
 #include "sync/SyncPending.h"
 #include "util/CoverCache.h"
+#include "util/TabScreensEpoch.h"
 #include "util/CoverWorker.h"
 
 namespace {
@@ -61,7 +62,7 @@ std::string thumbSourceOnCard(const std::string& path);
 // visits instead of building an Epub for every cell each time (2026-12-17).
 std::string thumbSourceFor(const std::string& path) {
   static std::vector<std::pair<std::string, std::string>> known;
-  constexpr size_t MAX_KNOWN = 96;
+  constexpr size_t MAX_KNOWN = tab_screens::cacheEntries(96);
   for (const auto& k : known) {
     if (k.first == path) return k.second;
   }
@@ -311,7 +312,8 @@ void InkLibraryActivity::loadPage() {
       item.book.coverBmpPath = recent->coverBmpPath;
       item.percent = progressOf(*recent);
     }
-    if (item.book.coverBmpPath.empty()) item.book.coverBmpPath = thumbSourceFor(item.book.path);
+    // The list shows no covers: no cover path to look up (an Epub built per row, and a cache entry, for nothing).
+    if (item.book.coverBmpPath.empty() && !listView) item.book.coverBmpPath = thumbSourceFor(item.book.path);
     item.finished = BookActions::isBookCompletedForList(item.book.path);
     page.push_back(std::move(item));
   }
