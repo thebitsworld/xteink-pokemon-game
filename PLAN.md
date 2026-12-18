@@ -106,7 +106,12 @@ xem "Đã bỏ" / "Đã xong".)
 ## D. Plus: phần cứng, độ bền
 
 20. [nhỏ] **Sạc nhanh hơn** (dpReader có vẻ ghi chip sạc) - hiện cấm ghi chip sạc ngoài ngoại lệ OTG; chỉ làm nếu chủ
-    dự án đồng ý.
+    dự án đồng ý. Đối chiếu firmware hãng v2.0.93 (2026-12-18, clone WSL `~/vendor-cmp/metalio`, `main/boards/common/
+    power/cx25601n/`): Cài đặt > Nguồn có Dòng sạc 500 / 1000 / 1500 mA, mặc định 1000 (`BOARD_CHARGE_CURRENT_*` trong
+    config.h của Plus); đặt ICHG thì đặt luôn IINDPM bằng nó; khởi động tắt watchdog I2C, VREG 4400 mV, vài thanh ghi
+    riêng (0x70 mở khoá). Driver giống bản đã chép vào inkdesk-metalio (2026-11-27), chỉ khác cách viết. Firmware này
+    không ghi gì nên chip giữ giá trị hãng để lại hoặc mặc định của chip (chưa biết). Bước đầu: chủ đọc dòng vào pin trên
+    trang Pin khi cắm cục sạc 5 V / 2 A; nếu ~500 mA thì đáng làm.
 
 ## E. Đọc sách (mọi máy trừ khi ghi chú)
 
@@ -469,7 +474,7 @@ không mở EPUB (`RecentBookProgress` tính từ `BookMetadataCache` của book
 
 | Repo | What it is | Licence | Last seen |
 |---|---|---|---|
-| CloudZao/Metalio-E-INK4-Plus | vendor firmware (v2.0.86 on 2026-12-01) | MIT, epdiy LGPL-3.0 | 2026-12-05 |
+| CloudZao/Metalio-E-INK4-Plus | vendor firmware (v2.0.93 on 2026-12-17; WSL `~/vendor-cmp/metalio`) | MIT, epdiy LGPL-3.0 | 2026-12-18 |
 | thebitsworld/inkdesk-metalio | our own ESP-IDF firmware (WSL `~/inkdesk-metalio`, ROADMAP.md) | ours | 2026-12-01 |
 | Mikeung/metalio-4plus-firmware | Vietnamese UI, 0.9.1 (`work-gd2/tiles_skel/`) | MIT (README) | 2026-12-05 |
 | bartiprime/metalio-crosspoint-public | CrossPoint on the Plus | MIT | 2026-11-18 |
