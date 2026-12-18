@@ -1103,8 +1103,9 @@ void InkLibraryActivity::render(RenderLock&&) {
   // it).
   const char* labels[] = {allLabel, readingLabel, unreadLabel, finishedLabel, tr(STR_MORE)};
   bool compact = false;
+  int compactPad = 0;  // inner padding of a compact chip: what the row has left, shared out
   auto chipW = [&](const char* label) {
-    return compact ? ink::textWidth(renderer, t.secondary, label) + t.pad / 2 : ink::chipWidth(renderer, t, label);
+    return compact ? ink::textWidth(renderer, t.secondary, label) + compactPad : ink::chipWidth(renderer, t, label);
   };
   auto rowNeed = [&]() {
     int need = 0;
@@ -1117,7 +1118,14 @@ void InkLibraryActivity::render(RenderLock&&) {
     snprintf(readingLabel, sizeof(readingLabel), "%s", tr(STR_INK_READING));
     snprintf(unreadLabel, sizeof(unreadLabel), "%s", tr(STR_INK_UNREAD));
     snprintf(finishedLabel, sizeof(finishedLabel), "%s", tr(STR_INK_DONE));
-    if (rowNeed() > room) compact = true;
+    if (rowNeed() > room) {
+      compact = true;
+      const int n = t.touch ? 4 : 5;
+      int text = 0;
+      for (int i = 0; i < n; ++i) text += ink::textWidth(renderer, t.secondary, labels[i]);
+      const int spare = room - t.gap / 2 - text - n * std::max(2, t.gap / 4);
+      compactPad = std::clamp(spare / n, 4, t.pad * 3 / 2);
+    }
   }
   const int chipGap = compact ? std::max(2, t.gap / 4) : t.gap / 2;
   const ChipSpec chips[] = {
