@@ -8,7 +8,8 @@
 #   app ids: folders of apps/ (default: all of them)
 # Options: INSET=<px> calibrated edge on every side (default 16, max 32); NOBUILD=1 reuses the last build;
 # KEYS="ms:KEY;..." input after the app opens (default: Confirm twice, a shot after each);
-# PY=<python with Pillow> (default ~/.venv-tests/bin/python); SRC=<apps dir> (default the Windows copy's apps/).
+# PY=<python with Pillow> (default ~/.venv-tests/bin/python); SRC=<apps dir> (default the built tree's apps/);
+# REF=<branch> builds that branch of the working copy instead of main (its apps/ too, unless SRC is given).
 #
 # It builds the simulator in $XPG_MAIN (~/xpg-main) at the Windows copy's main with sim_open_app.patch applied (the
 # simulator then opens /.crosspoint/apps/$CROSSINK_SIM_OPEN_APP 3 s after boot); the clone is reset afterwards.
@@ -19,11 +20,13 @@ ENV=$1
 OUT=$(realpath -m "$2")
 shift 2
 REPO=/mnt/c/projects/xteink-pokemon-game
-SRC=${SRC:-$REPO/apps}
+REF=${REF:-main}
 PY=${PY:-$HOME/.venv-tests/bin/python}
 INSET=${INSET:-16}
 KEYS=${KEYS:-"8000:CONFIRM;11500:CONFIRM"}
 SHOTS_AT=${SHOTS_AT:-"7000:1;11000:2;15000:3"}
+# The apps of the built tree (the branch's), unless SRC is given.
+SRC=${SRC:-$MAIN/apps}
 APPS=("$@")
 if [ ${#APPS[@]} -eq 0 ]; then
   for d in "$SRC"/*/; do [ -f "$d/main.lua" ] && APPS+=("$(basename "$d")"); done
@@ -31,8 +34,9 @@ fi
 
 if [ "${NOBUILD:-0}" != 1 ]; then
   cd "$MAIN" || exit 1
-  git checkout -q -- . && git clean -fdq src lib && git fetch -q origin && git checkout -q --detach origin/main
-  git apply "$REPO/scripts/dev/sim_open_app.patch" || exit 1
+  git checkout -q -- . && git clean -fdq src lib && git fetch -q origin && git checkout -q --detach "origin/$REF"
+  git log --oneline -1
+  git apply scripts/dev/sim_open_app.patch || exit 1
   export PATH=$HOME/.platformio/penv/bin:$HOME/.platformio/packages/tool-cmake/bin:/usr/bin:/bin
   pio run -e "$ENV" > "/tmp/sim_apps_$ENV.log" 2>&1; rc=$?
   git checkout -q -- src
