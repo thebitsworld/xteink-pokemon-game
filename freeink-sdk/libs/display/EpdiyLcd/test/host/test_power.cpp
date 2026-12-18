@@ -87,6 +87,11 @@ bool epd_set_stagger(const EpdStagger* s) {
   g_stagger = s != nullptr ? *s : EpdStagger{};
   return true;
 }
+int epd_stagger_span(const EpdStagger* s) {  // as render.c
+  if (!s->columns) return epd_height();
+  if (s->shear <= 0) return epd_width();
+  return epd_width() + epd_stagger_shift(s->shear, false, epd_height() - 1, epd_height());
+}
 int epd_last_stagger_frames(void) {
   int extra = 0;
   for (int b = 0; b < g_staggerAtScan.bands; ++b) extra = g_staggerAtScan.offset[b] > extra ? g_staggerAtScan.offset[b] : extra;
@@ -538,6 +543,15 @@ static void pageWipe() {
     CHECK(g_staggerAtScan.offset[k] == 2 * k);
   }
   CHECK(freeink::epdiyLcdLastWipePhases() == 30);
+  // The diagonal sweep: column bands over the width plus the largest row shift (1216 + 1200), leaning the whole width
+  // over the height, from the corner of row 683 and column 1215 here; offsets in order, fromEnd ignored.
+  const freeink::EpdiyLcdWipe diag{freeink::EpdiyLcdWipeAxis::Diagonal, true, 16, 2, true, true};
+  freeink::epdiyLcdWipeNext(&diag);
+  CHECK(freeink::epdiyLcdDraw(b, freeink::EpdiyLcdRefresh::Fast, false));
+  CHECK(g_staggerAtScan.bands == 16 && g_staggerAtScan.columns && g_staggerAtScan.shear == 1216);
+  CHECK(g_staggerAtScan.flip_rows && g_staggerAtScan.flip_cols);
+  CHECK(g_staggerAtScan.edge[16] == 1216 + 1200 && g_staggerAtScan.offset[0] == 0 && g_staggerAtScan.offset[15] == 30);
+  for (int k = 0; k < 16; ++k) CHECK(g_staggerAtScan.edge[k] % 16 == 0);
   // More than 60 phases of offsets is refused: the push runs plain.
   const freeink::EpdiyLcdWipe tooLong{freeink::EpdiyLcdWipeAxis::Rows, false, 16, 5};
   freeink::epdiyLcdWipeNext(&tooLong);

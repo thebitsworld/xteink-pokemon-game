@@ -561,17 +561,24 @@ bool staggerFor(const EpdiyLcdWipe& wipe, EpdStagger* out) {
   const int n = wipe.bands;
   if (n < 2 || n > EPD_STAGGER_MAX_BANDS || wipe.stepPhases < 1 || wipe.stepPhases > 20) return false;
   if ((n - 1) * wipe.stepPhases > EPD_STAGGER_MAX_OFFSET) return false;
-  const bool columns = wipe.axis == EpdiyLcdWipeAxis::Columns;
-  const int span = columns ? epd_width() : epd_height();
+  const bool diagonal = wipe.axis == EpdiyLcdWipeAxis::Diagonal;
+  const bool columns = diagonal || wipe.axis == EpdiyLcdWipeAxis::Columns;
   *out = EpdStagger{};
   out->bands = n;
   out->columns = columns;
+  if (diagonal) {
+    out->shear = epd_width();
+    out->flip_rows = wipe.flipRows;
+    out->flip_cols = wipe.flipCols;
+  }
+  const int span = epd_stagger_span(out);
   for (int b = 0; b <= n; ++b) {
     int edge = span * b / n;
     if (columns) edge = edge / 16 * 16;
     out->edge[b] = b == n ? span : edge;
   }
-  for (int b = 0; b < n; ++b) out->offset[b] = (wipe.fromEnd ? n - 1 - b : b) * wipe.stepPhases;
+  const bool fromEnd = !diagonal && wipe.fromEnd;
+  for (int b = 0; b < n; ++b) out->offset[b] = (fromEnd ? n - 1 - b : b) * wipe.stepPhases;
   return true;
 }
 

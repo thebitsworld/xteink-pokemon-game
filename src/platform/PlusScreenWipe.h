@@ -1,8 +1,8 @@
 #pragma once
 // Metalio Plus: the screen sweep (Settings > Display > Screen transition, off by default). When a new screen comes up (a screen opened,
-// a tab switched, back to the screen before), its first push sweeps down the screen: the panel is cut into kBands bands
-// across the screen's height, and each band starts the panel's page-turn waveform (GL16V) kStepPhases after the band
-// above it. It is still one push: every pixel runs its GL16V row once, so the screen reached, its evenness and the clean
+// a tab switched, back to the screen before), its first push sweeps across the screen diagonally, from the top-left
+// corner to the bottom-right one (owner, 2026-12-18: top to bottom looked jerky): the panel is cut into kBands diagonal
+// bands, and each band starts the panel's page-turn waveform (GL16V) kStepPhases after the one before it. It is still one push: every pixel runs its GL16V row once, so the screen reached, its evenness and the clean
 // budget are those of a plain push (EpdiyLcd epdiyLcdWipeNext); the push takes (bands - 1) x step phases longer. A clean
 // pass (Half, Full, the residue budget) runs plain. The reader's page turns keep their own wipe (PlusPageWipe). Every
 // call does nothing on other readers and in the simulator.
@@ -34,9 +34,12 @@ class RenderScope {
   bool armed_ = false;
 };
 
-// Test builds (CMD:SWEEP): change the bands and the step until restart; bands 0 turns it off. Values out of range are
-// clamped (bands 2..16, step 1..20, (bands - 1) x step at most 60).
-void setShape(uint8_t bands, uint8_t stepPhases);
-void shape(uint8_t& bands, uint8_t& stepPhases, int& lastAddedPhases);
+// The sweep's direction.
+enum class Direction : uint8_t { TopDown = 0, Diagonal = 1 };
+
+// Test builds (CMD:SWEEP): change the bands, the step and the direction until restart; bands 0 turns it off. Values out
+// of range are clamped (bands 2..16, step 1..20, (bands - 1) x step at most 60).
+void setShape(uint8_t bands, uint8_t stepPhases, Direction direction);
+void shape(uint8_t& bands, uint8_t& stepPhases, Direction& direction, int& lastAddedPhases);
 
 }  // namespace plus_screen_wipe

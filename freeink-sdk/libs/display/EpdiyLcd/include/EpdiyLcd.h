@@ -242,12 +242,16 @@ void epdiyLcdDirt(uint32_t* lastWeightPermille, uint32_t* dirtPermille, uint32_t
 /// frame) start the push's waveform one after another, `stepPhases` phases apart, from the first band (or from the
 /// last, `fromEnd`). Every pixel still runs its table row once, so the page reached, the glass record and the clean
 /// budget are those of the plain push; the push takes (bands - 1) x stepPhases phases more.
-enum class EpdiyLcdWipeAxis : uint8_t { Rows, Columns };
+/// Diagonal: column bands leaning corner to corner (epdiy EpdStagger::shear = the panel's width), the corner they start
+/// from picked by flipRows / flipCols (false, false: row 0, column 0); fromEnd is ignored there.
+enum class EpdiyLcdWipeAxis : uint8_t { Rows, Columns, Diagonal };
 struct EpdiyLcdWipe {
   EpdiyLcdWipeAxis axis;
   bool fromEnd;
   uint8_t bands;       ///< 2..16 (EPD_STAGGER_MAX_BANDS); (bands - 1) x stepPhases at most 60
   uint8_t stepPhases;  ///< 1..20
+  bool flipRows = false;  ///< Diagonal only: start from the last row
+  bool flipCols = false;  ///< Diagonal only: start from the last column
 };
 /// The next epdiyLcdDraw / epdiyLcdDrawGray push runs as `wipe` says, if it runs GL16V (Fast / TextTurn, not turned
 /// into the clean pass, not blind); otherwise it runs plain. Taken by that push either way; nullptr withdraws it.
