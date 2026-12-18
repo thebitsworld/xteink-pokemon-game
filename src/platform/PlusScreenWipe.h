@@ -1,5 +1,5 @@
 #pragma once
-// Metalio Plus: the screen sweep (Settings > Display > Screen transition). When a new screen comes up (a screen opened,
+// Metalio Plus: the screen sweep (Settings > Display > Screen transition, off by default). When a new screen comes up (a screen opened,
 // a tab switched, back to the screen before), its first push sweeps down the screen: the panel is cut into kBands bands
 // across the screen's height, and each band starts the panel's page-turn waveform (GL16V) kStepPhases after the band
 // above it. It is still one push: every pixel runs its GL16V row once, so the screen reached, its evenness and the clean
