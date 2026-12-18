@@ -21,9 +21,14 @@ and USB Drive included). Figures marked "est." are estimates; the rest are measu
 
 | Device | App image / slot | Free | Static RAM (link) | Runtime heap (recorded) |
 |---|---|---|---|---|
-| X3 (C3) | 6.42 / 6.55 MB (97.9%) | 135 KB | DRAM 151 / 321 KB | ~91 KB outside a book, ~75 KB in one; the BT radio needs a 48 KB block |
-| X4 Pro (S3) | 6.27 / 6.55 MB (95.7%) | 273 KB | DIRAM 265 / 342 KB, IRAM 16/16 KB | 58 KB with the radio up; ~38 KB after one Wi-Fi cycle |
-| Plus (S31) | 7.50 / 8.26 MB (90.8%, 2026-12-17) | 744 KB | DIRAM 297 / 504 KB | plenty (206 KB DIRAM left at link + 16 MB PSRAM) |
+| X3 / X4 (C3) | 6.47 / 6.55 MB (98.8%) | 78 KB | DRAM 151 / 321 KB | ~91 KB outside a book, ~75 KB in one; the BT radio needs a 48 KB block |
+| X4 Pro (S3) | 6.50 / 6.55 MB (99.3%) | 48 KB | DIRAM 265 / 342 KB, IRAM 16/16 KB | 58 KB with the radio up; ~38 KB after one Wi-Fi cycle |
+| X4 Classic (S3) | 6.30 / 6.55 MB (96.1%) | 249 KB | not recorded | not recorded |
+| Plus (S31) | 7.54 / 8.26 MB (91.4%) | 697 KB | DIRAM 297 / 504 KB | plenty (206 KB DIRAM left at link + 16 MB PSRAM) |
+
+Flash: `firmware.bin` against the app slot (0x640000 on the Xteink readers, 0x7e0000 on the Plus), measured
+2026-12-18 on the v2.14.0 code (test images of abb146ab2 / d966e75dc). The RAM columns are older measurements, taken
+before the TTF / tab-bar work; measure them again before relying on them.
 
 PlatformIO's "RAM 53.8%" on the Plus is against a nominal 320 KB; the S31 has 504 KB DIRAM. USB Drive's +49 KB
 (TinyUSB class buffers) is no concern there.
