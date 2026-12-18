@@ -898,4 +898,32 @@ int stackedRow(const GfxRenderer& r, const Theme& t, const int x, const int y, c
   return ty + r.getLineHeight(t.body.id) + t.pad / 2 + t.controlH / 2;
 }
 
+void dim(const GfxRenderer& r, const int x, const int y, const int w, const int h) {
+  for (int py = y; py < y + h; ++py) {
+    for (int px = x + ((x + py) & 1); px < x + w; px += 2) r.drawPixel(px, py, false);
+  }
+}
+
+int disabledRowHeight(const GfxRenderer& r, const Theme& t) {
+  return std::max(t.rowH, t.pad / 2 + r.getLineHeight(t.body.id) + t.pad / 4 + r.getLineHeight(t.secondary.id) + t.pad / 2);
+}
+
+void disabledRow(const GfxRenderer& r, const Theme& t, const int x, const int y, const int w, const char* label,
+                 const char* value, const char* reason, const bool focused, const bool divider) {
+  const int h = disabledRowHeight(r, t);
+  const int bodyH = r.getLineHeight(t.body.id);
+  const int smallH = r.getLineHeight(t.secondary.id);
+  const int top = y + (h - bodyH - t.pad / 4 - smallH) / 2;
+  int valueW = 0;
+  if (value && *value) {
+    valueW = std::min(textWidth(r, t.secondary, value), w / 2);
+    textFit(r, t.secondary, x + w - valueW, top + (bodyH - smallH) / 2, value, valueW);
+  }
+  textFit(r, t.body, x, top, label, std::max(0, w - valueW - t.gap));
+  if (reason && *reason) textFit(r, t.secondary, x, top + bodyH + t.pad / 4, reason, w);
+  dim(r, x, y + t.hairline, w, h - 2 * t.hairline);
+  if (focused) roundFrame(r, x - t.pad / 2, y + t.hairline, w + t.pad, h - 2 * t.hairline, t.radius, t.border, true);
+  if (divider && !focused) r.fillRect(x, y + h - t.hairline, w, t.hairline, true);
+}
+
 }  // namespace ink

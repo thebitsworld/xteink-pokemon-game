@@ -1478,7 +1478,16 @@ void SettingsActivity::toggleCurrentSetting() {
   }
 
   const auto& setting = (*currentSettings)[selectedSetting];
-  if (isPageGestureSettingDisabled(setting)) return;
+  if (isPageGestureSettingDisabled(setting)) {
+    // A greyed row: say where it is turned back on instead of doing nothing.
+    char reason[96];
+    if (inkDisabledReason(setting, reason, sizeof(reason))) {
+      optionPopup.show(setting.nameId, {tr(STR_OK)}, 0, [this](int) { requestUpdate(); },
+                       OptionPopup::Note(reason, ""));
+      requestUpdate();
+    }
+    return;
+  }
   {
     // A bar row changes in place: Confirm starts changing it on button readers; touch readers use its − / + and bar.
     InkBar bar;
@@ -2296,6 +2305,12 @@ void SettingsActivity::renderInk() {
                               selected && inkBarEditing, true, bar.choices);
         break;
       }
+      case InkRowKind::Disabled: {
+        char reason[96];
+        ink::disabledRow(renderer, t, x, rowY, w, label, settingValueText(setting).c_str(),
+                         inkDisabledReason(setting, reason, sizeof(reason)), selected);
+        break;
+      }
       case InkRowKind::Plain:
       default: {
         const std::string value = settingValueText(setting);
@@ -2392,7 +2407,7 @@ bool SettingsActivity::inkBarOf(const SettingInfo& setting, InkBar& bar) {
 }
 
 SettingsActivity::InkRowKind SettingsActivity::inkRowKind(const SettingInfo& setting, const int width) const {
-  if (isPageGestureSettingDisabled(setting)) return InkRowKind::Plain;
+  if (isPageGestureSettingDisabled(setting)) return InkRowKind::Disabled;
   if (setting.type == SettingType::TOGGLE && setting.valuePtr != nullptr) return InkRowKind::Toggle;
   InkBar bar;
   if (inkBarOf(setting, bar)) return InkRowKind::Bar;
@@ -2417,6 +2432,8 @@ int SettingsActivity::inkRowHeight(const InkRowKind kind) const {
       return ink::barRowHeight(renderer, t);
     case InkRowKind::SwitchStacked:
       return ink::stackedRowHeight(renderer, t);
+    case InkRowKind::Disabled:
+      return ink::disabledRowHeight(renderer, t);
     default:
       return t.rowH;
   }
@@ -2537,4 +2554,10 @@ bool SettingsActivity::handleInkBarEditing() {
   buttonNavigator.onRelease({down, down}, [&] { stepBy(big); });
   buttonNavigator.onRelease({up, up}, [&] { stepBy(-big); });
   return true;
+}
+
+const char* SettingsActivity::inkDisabledReason(const SettingInfo& setting, char* buffer, const size_t size) const {
+  if (!isPageGestureSettingDisabled(setting)) return nullptr;
+  std::snprintf(buffer, size, I18N.get(StrId::STR_SETTING_OFF_WHILE), tr(STR_DISABLE_PAGE_TURN_GESTURES));
+  return buffer;
 }

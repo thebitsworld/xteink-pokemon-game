@@ -415,7 +415,7 @@ class SettingsActivity final : public Activity {
 
   // Unified controls (owner's design, 2026-12-18): a switch for on/off, a two- or three-way switch for two or three
   // short choices, a list for more, a bar with − / + for numbers and ordered choices.
-  enum class InkRowKind : uint8_t { Plain, Toggle, Switch, SwitchStacked, Bar };
+  enum class InkRowKind : uint8_t { Plain, Toggle, Switch, SwitchStacked, Bar, Disabled };
   struct InkBar {
     int steps = 0;
     int index = 0;
@@ -444,6 +444,8 @@ class SettingsActivity final : public Activity {
   void inkSettingChanged(const SettingInfo& setting);
   bool handleInkRowTap(int index, int tapX, int tapY);
   bool handleInkBarEditing();
+  // Why a setting cannot be changed now (nullptr when it can): "Off while ... is on".
+  const char* inkDisabledReason(const SettingInfo& setting, char* buffer, size_t size) const;
 
  public:
   explicit SettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool dismissOnUpSwipe = false,

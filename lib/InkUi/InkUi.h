@@ -194,6 +194,13 @@ BarHits barRow(const GfxRenderer& r, const Theme& t, int x, int y, int w, const 
 int barIndexAt(const Box& bar, int steps, int px, bool choices = false);
 
 // A row with the label above a full-width control (a two- or three-way switch whose labels do not fit beside it).
+// A setting that cannot be changed now: its label and value greyed (every other pixel cleared), a note line with
+// the reason under them; `focused` draws the button cursor's outline.
+int disabledRowHeight(const GfxRenderer& r, const Theme& t);
+void disabledRow(const GfxRenderer& r, const Theme& t, int x, int y, int w, const char* label, const char* value,
+                 const char* reason, bool focused, bool divider = true);
+// Greys whatever is drawn in the rectangle (clears every other pixel in a checker).
+void dim(const GfxRenderer& r, int x, int y, int w, int h);
 int stackedRowHeight(const GfxRenderer& r, const Theme& t);
 // Draws the label (and the focus outline / divider); returns the centre line of the control under it.
 int stackedRow(const GfxRenderer& r, const Theme& t, int x, int y, int w, const char* label, bool focused,
