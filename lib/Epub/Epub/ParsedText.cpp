@@ -1012,7 +1012,14 @@ int ParsedText::resolveFirstLineIndent(const bool isFirstLine, const GfxRenderer
     return 0;
   }
   if (blockStyle.textIndentDefined) {
-    if (blockStyle.textIndent < 0 || !extraParagraphSpacing || forceParagraphIndents) {
+    if (blockStyle.textIndent < 0) {
+      // A hanging indent pulls the first line back into the block's own inset, never past it: margins are capped at
+      // MAX_HORIZONTAL_INSET_EM (and dropped with the publisher's spacing) while the indent is not, so
+      // `text-indent: -4em; margin-left: 4em` put the first line 2 em outside the page (143).
+      const int inset = blockStyle.isRtl ? blockStyle.rightInset() : blockStyle.leftInset();
+      return std::max<int>(blockStyle.textIndent, -std::max(0, inset));
+    }
+    if (!extraParagraphSpacing || forceParagraphIndents) {
       return blockStyle.textIndent;
     }
     return 0;

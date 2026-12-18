@@ -71,11 +71,12 @@ constexpr uint32_t SECTION_CACHE_MAGIC = 0x535843FF;  // bytes: 0xFF, "CXS"
 // This fork: 160 / 0xA1, values no CrossInk build has written (its full versions reached 125 and its
 // partial ones run 0xC1-0xFE), so upstream caches and this fork's earlier 85 / 0xC6 both rebuild.
 // The payload is upstream's v118.
-constexpr uint8_t SECTION_FILE_VERSION = 160;
+// 161 / 0xA2: a hanging indent stays inside the block's inset (143), so cached chapters lay out again.
+constexpr uint8_t SECTION_FILE_VERSION = 161;
 // Suspended incremental build: valid pages plus LUTs and a parse-watermark trailer.
 // Change this with layout or payload changes so stale partial pages cannot resume
 // under a different layout contract.
-constexpr uint8_t SECTION_FILE_PARTIAL_VERSION = 0xA1;
+constexpr uint8_t SECTION_FILE_PARTIAL_VERSION = 0xA2;
 constexpr uint32_t HEADER_SIZE =
     sizeof(bool) + 4 * sizeof(uint32_t) + sizeof(PublisherFonts) + sizeof(SECTION_CACHE_MAGIC) + sizeof(uint8_t) +
     sizeof(int) + sizeof(float) + sizeof(bool) + sizeof(bool) + sizeof(uint8_t) + sizeof(uint16_t) + sizeof(uint16_t) +
