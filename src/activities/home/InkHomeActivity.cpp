@@ -51,7 +51,7 @@
 #endif
 
 #if defined(CROSSINK_ENABLE_VANQUYEN)
-#include "activities/vanquyen/VanQuyenActivity.h"
+#include "activities/vanquyen/InkVanQuyenActivity.h"
 #endif
 
 #if defined(CROSSINK_ENABLE_POKEMON)
@@ -367,97 +367,19 @@ void InkHomeActivity::activate(int target) {
   }
 }
 
+// The Vạn Quyển tab's page (its card, what waits, the button into the game), on every reader.
 void InkHomeActivity::openVanQuyen() {
 #if defined(CROSSINK_ENABLE_VANQUYEN)
-  auto game = makeUniqueNoThrow<VanQuyenActivity>(renderer, mappedInput);
-  if (!game) {
-    LOG_ERR("HOME", "Could not allocate Van Quyen activity");
+  auto page = makeUniqueNoThrow<InkVanQuyenActivity>(renderer, mappedInput);
+  if (!page) {
+    LOG_ERR("HOME", "Could not allocate Van Quyen tab");
     return;
   }
-  startActivityForResult(std::move(game), [this](const ActivityResult&) {
+  startActivityForResult(std::move(page), [this](const ActivityResult&) {
     loadData();
     buildTargets();
     requestUpdate();
   });
-#endif
-}
-
-// The Vạn Quyển tab's page on button readers: Left / Right go on to the next tab (the game would take them as its own
-// keys and keep the reader there), Confirm opens the game, Back returns to Today. Every key is taken here, so Today's
-// focus and covers wait until the page is left.
-bool InkHomeActivity::loopVanQuyenPage() {
-  using Button = MappedInputManager::Button;
-  const InkKeys keys = inkKeys(mappedInput, longPressHandled_, sidePager_);
-  if (keys.tab) {
-    const InkTab next = inkTabNeighbour(InkTab::VanQuyen, keys.tab);
-    vanQuyenPage_ = false;
-    if (next == InkTab::Today) {
-      requestUpdate();
-    } else {
-      openTab(next);
-    }
-    return true;
-  }
-  if (mappedInput.wasReleased(Button::Confirm)) {
-    openVanQuyen();
-    return true;
-  }
-  if (mappedInput.wasPressed(Button::Back)) backSeen_ = true;
-  if (mappedInput.wasReleased(Button::Back) && backSeen_) {
-    backSeen_ = false;
-    vanQuyenPage_ = false;
-    requestUpdate();
-  }
-  return true;
-}
-
-// The title, the Vạn Quyển card (realm, stage and its bar, the hộ pháp), then one line for each thing that waits.
-void InkHomeActivity::renderVanQuyenPage() {
-  const auto& t = inkTheme(renderer);
-  const char* hints[4] = {tr(STR_BACK), tr(STR_OPEN), inkFrontHintPrev(), inkFrontHintNext()};
-  ink::keyHints(renderer, t, hints);
-  const int bottom = drawInkTabs(renderer, InkTab::VanQuyen);
-#if defined(CROSSINK_ENABLE_VANQUYEN)
-  const int x = t.margin;
-  const int w = renderer.getScreenWidth() - 2 * t.margin;
-  int y = ink::screenTitle(renderer, t, inkContentTop(renderer), tr(STR_VANQUYEN)) + t.gap;
-  const int titleH = renderer.getLineHeight(t.cardTitle.id);
-  const int secondaryH = renderer.getLineHeight(t.secondary.id);
-  const int contentH = renderer.getLineHeight(t.caption.id) + t.gap / 2 +
-                       std::max(ink::mm(t, 7.0f), titleH + secondaryH);
-  const int cardH = contentH + 2 * t.pad;
-  ink::card(renderer, t, x, y, w, cardH, true);
-  drawVanQuyen(x + t.pad, y + t.pad, w - 2 * t.pad, contentH);
-  y += cardH + t.gap * 3 / 2;
-
-  const auto& a = vanQuyen_.attention;
-  char line[64];
-  const int lineH = renderer.getLineHeight(t.body.id);
-  const auto put = [&](const char* text) {
-    if (y + lineH > bottom) return;
-    char item[72];
-    snprintf(item, sizeof(item), "\xE2\x80\xA2 %s", text);  // "• "
-    ink::textFit(renderer, t.body, x, y, item, w);
-    y += lineH;
-  };
-  const auto putCount = [&](const StrId id, const unsigned n) {
-    if (n == 0) return;
-    snprintf(line, sizeof(line), I18n::getInstance().get(id), n);
-    put(line);
-  };
-  putCount(StrId::STR_VQ_CARD_HATCHED, a.hatched);
-  putCount(StrId::STR_VQ_CARD_NEW_EGGS, a.newEggs);
-  if (a.eggWaits) put(tr(STR_VQ_CARD_EGG_WAITS));
-  putCount(StrId::STR_VQ_CARD_NEW_PHAP_BAO, a.newPhapBao);
-  putCount(StrId::STR_VQ_CARD_ENCOUNTERS, a.encounters);
-  if (a.coDuyen) put(tr(STR_VQ_CARD_CO_DUYEN));
-  if (a.sectNews) put(tr(STR_VQ_CARD_SECT));
-  if (a.candidate) put(tr(STR_VQ_CARD_CANDIDATE));
-  if (a.discipleGifts) put(tr(STR_VQ_CARD_DISCIPLE_GIFTS));
-  if (a.field) put(tr(STR_VQ_CARD_FIELD));
-  if (a.tower) put(tr(STR_VQ_CARD_TOWER));
-#else
-  (void)bottom;
 #endif
 }
 
@@ -469,10 +391,7 @@ void InkHomeActivity::openTab(const InkTab tab) {
       openInkTab(tab);
       break;
     case InkTab::VanQuyen:
-      if (features::vanQuyen() && !inkTheme(renderer).touch) {
-        vanQuyenPage_ = true;  // the tab's page; Confirm opens the game
-        requestUpdate();
-      } else if (features::vanQuyen()) {
+      if (features::vanQuyen()) {
         openVanQuyen();
       } else {
         requestUpdate();  // a pending tab of a game switched off: Today is drawn after all (PLAN 181)
@@ -525,7 +444,6 @@ void InkHomeActivity::loop() {
     openTab(static_cast<InkTab>(tab));
     return;
   }
-  if (vanQuyenPage_ && loopVanQuyenPage()) return;
   int id = 0;
   if (mappedInput.wasTabTapped(id)) {
     if (id != static_cast<int>(InkTab::Today)) openTab(static_cast<InkTab>(id));
@@ -722,13 +640,6 @@ void InkHomeActivity::render(RenderLock&&) {
   renderer.clearScreen();
 
   drawInkStatusBar(renderer);
-  if (vanQuyenPage_) {
-    renderVanQuyenPage();
-    logRenderTimes(renderAt);
-    renderer.displayBuffer(firstRefresh_);
-    firstRefresh_ = HalDisplay::FAST_REFRESH;
-    return;
-  }
 
   int top = inkContentTop(renderer);
   if (!t.touch) {

@@ -338,6 +338,34 @@ struct SideTabHold {
 const char* inkFrontHintPrev() { return frontPairMoves() ? "^" : "<"; }
 const char* inkFrontHintNext() { return frontPairMoves() ? "v" : ">"; }
 
+int inkGameButtonHeight(const GfxRenderer& renderer) {
+  const auto& t = inkTheme(renderer);
+  return std::max(t.controlH + t.pad, renderer.getLineHeight(t.cardTitle.id) + t.pad);
+}
+
+void drawInkGameButton(const GfxRenderer& renderer, const int x, const int y, const int w, const char* label,
+                       const bool focused) {
+  const auto& t = inkTheme(renderer);
+  const int h = inkGameButtonHeight(renderer);
+  renderer.fillRoundedRect(x, y, w, h, h / 2, Color::Black);
+  if (focused) {
+    const int o = t.focusGap + t.focus;
+    renderer.drawRoundedRect(x - o, y - o, w + 2 * o, h + 2 * o, t.focus, h / 2 + o, true);
+  }
+  char text[64];
+  snprintf(text, sizeof(text), "%s \xE2\x80\xBA", label);  // "›"
+  const ink::Font bold{t.cardTitle.id, EpdFontFamily::BOLD};
+  const int tw = std::min(ink::textWidth(renderer, bold, text), w - 2 * t.pad);
+  ink::textFit(renderer, bold, x + (w - tw) / 2, ink::textTopForCentre(renderer, bold, y + h / 2), text, tw, false);
+}
+
+void drawInkBulletLine(const GfxRenderer& renderer, const int x, const int y, const int w, const char* text) {
+  const auto& t = inkTheme(renderer);
+  char line[96];
+  snprintf(line, sizeof(line), "\xE2\x80\xA2 %s", text);  // "• "
+  ink::textFit(renderer, t.body, x, y, line, w);
+}
+
 InkKeys inkKeys(const MappedInputManager& input, bool& tabHeld, InkSidePager& pager) {
   using Button = MappedInputManager::Button;
   InkKeys keys;
