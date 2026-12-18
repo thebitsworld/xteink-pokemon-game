@@ -1753,11 +1753,13 @@ void setup() {
 #else
   const bool deskTickWake = false;
 #endif
+#if CROSSINK_POWER_WAKE_LOG
   power_wake_log::noteBoot(static_cast<int>(rawResetReason), static_cast<int>(rawWakeupCause), deskTickWake,
                            shortPressWakes,
                            BoardConfig::ACTIVE.input.power >= 0 &&
                                digitalRead(BoardConfig::ACTIVE.input.power) ==
                                    (BoardConfig::ACTIVE.input.powerActiveHigh ? HIGH : LOW));
+#endif
   if (wakeupReason == HalGPIO::WakeupReason::PowerButton && !usbSleepWake && !deskTickWake &&
       !(FREEINK_DEVICE_PICCO && gpio.isUsbConnected()) &&
       !gpio.verifyPowerButtonWakeup(shortPressWakes, CrossPointSettings::POWER_BUTTON_LONG_PRESS_MS)) {
