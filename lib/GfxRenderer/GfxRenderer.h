@@ -486,6 +486,8 @@ class GfxRenderer {
   int getTextAdvanceX(int fontId, const char* text, EpdFontFamily::Style style, uint32_t followingCp = 0,
                       int8_t characterSpacing = 0) const;
   bool getCodepointMetrics(int fontId, uint32_t cp, EpdFontFamily::Style style, int32_t& advanceFP, int& top) const;
+  // Pixels the glyph's ink reaches below the baseline (0 when it stays above or the font lacks it).
+  int getCodepointDepth(int fontId, uint32_t cp, EpdFontFamily::Style style) const;
   int drawScaledCodepoint(int fontId, uint32_t cp, EpdFontFamily::Style style, int x, int baselineY, int scale256,
                           bool pixelState = true) const;
   int getFontAscenderSize(int fontId) const;

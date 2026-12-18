@@ -3461,6 +3461,20 @@ bool GfxRenderer::getCodepointMetrics(const int fontId, const uint32_t cp, const
   return true;
 }
 
+int GfxRenderer::getCodepointDepth(const int fontId, const uint32_t cp, const EpdFontFamily::Style style) const {
+#if CROSSINK_SCALABLE_FONTS
+  ScalableFontAccess access;
+#endif
+  const auto size = bitmapTextSize(fontId);
+  const auto fontIt = fontMap.find(size.sourceId);
+  if (fontIt == fontMap.end()) return 0;
+  const auto sd = sdCardFonts_.find(size.sourceId);
+  SdCardFont::MetricsScope metrics(sd == sdCardFonts_.end() ? nullptr : sd->second);
+  const EpdGlyph* glyph = fontIt->second.getGlyph(cp, style);
+  if (!glyph) return 0;
+  return std::max(0, size.scale(static_cast<int>(glyph->height) - glyph->top));
+}
+
 int GfxRenderer::drawScaledCodepoint(int fontId, const uint32_t cp, const EpdFontFamily::Style style, const int x,
                                      const int baselineY, int scale256, const bool pixelState) const {
   const auto size = bitmapTextSize(fontId);

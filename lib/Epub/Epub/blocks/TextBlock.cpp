@@ -364,6 +364,19 @@ void TextBlock::renderOrMeasure(const GfxRenderer& renderer, int fontId, const i
   const int baseline = maxAscender(renderer, baseFont);
   const uint16_t groups = generation ? STRIP_GROUPS : 1;
   const uint16_t groupSize = (numWords + groups - 1) / groups;
+  // Underline offset below the baseline, per font: under the dot below of Vietnamese letters (U+1EA1 "ạ"), which the
+  // old fixed +2 drew over (186, Noto). Fonts without the letter keep +2.
+  int underlineFont = -1;
+  int underlineOffset = 2;
+  const auto underlineOffsetFor = [&](const int font, const EpdFontFamily::Style style) {
+    if (font != underlineFont) {
+      underlineFont = font;
+      const auto plain = static_cast<EpdFontFamily::Style>(
+          style & ~(EpdFontFamily::UNDERLINE | EpdFontFamily::STRIKETHROUGH | EpdFontFamily::SUP | EpdFontFamily::SUB));
+      underlineOffset = std::max(2, renderer.getCodepointDepth(font, 0x1EA1, plain) + 1);
+    }
+    return underlineOffset;
+  };
   for (uint16_t group = 0; group < groups; ++group) {
     if (cached && !groupIntersects(group)) continue;
     int bounds[2];
@@ -493,7 +506,7 @@ void TextBlock::renderOrMeasure(const GfxRenderer& renderer, int fontId, const i
       };
 
       if (!scanning && (currentStyle & EpdFontFamily::UNDERLINE) != 0)
-        decoration(EpdFontFamily::UNDERLINE, wordY + ascender + 2);
+        decoration(EpdFontFamily::UNDERLINE, wordY + ascender + underlineOffsetFor(fontId, currentStyle));
       if (!scanning && (currentStyle & EpdFontFamily::STRIKETHROUGH) != 0) {
         int32_t unusedAdvance = 0;
         int height = 0;
