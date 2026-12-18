@@ -5,7 +5,7 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. Earlier handoff notes are archived in
 [docs/development/handoff-history.md](docs/development/handoff-history.md) (and git history before 2026-10-08).
 
-## Where things stand (2026-12-18, v2.15.1 released; main = the release)
+## Where things stand (2026-12-18, v2.16.0 released; main = the release)
 
 - Open work, on-unit checks, ideas and the owner's decisions: [PLAN.md](PLAN.md) only. What shipped:
   [CHANGELOG.md](CHANGELOG.md). Every earlier handoff note (feature history, measurements, how things were found):
@@ -29,10 +29,12 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   Drawn); X3 covers go on after a cancel (PLAN 158: `cover_at.bin` keeps the stored range or the ZIP entry; tried on
   the X3: the retry had opf=0), coverless books marked at once, `\` in cover hrefs.
 - **Release: follow docs/release-checklist.md "Release steps"** (owner, 2026-12-16: every release the same way).
-- **v2.15.1 (2026-12-18, after 2.15.0):** Bluetooth remotes and gamepads work on the Plus (PLAN 8: NimBLEIdf
+- **v2.16.0 (2026-12-18, after 2.15.0):** Bluetooth remotes and gamepads work on the Plus (PLAN 8: NimBLEIdf
   `beginOp` handed out "finished" tickets after the connect, so every GATT step timed out; owner tried a ShanWan Q36);
   X4 Classic writes `/.crosspoint/power-log.txt` (PLAN 194 b, `src/util/PowerWakeLog.*`; waiting for a reporter's
-  file). `flash_plus.py log` no longer resets the Plus (pyserial's default DTR/RTS reset it). The Plus runs a Bluetooth
+  file); Desk's `drawn` line in desk-battery.csv gains `-p<controller> -m<F/H/f>` (PLAN 194 a,
+  `PanelDriver::lastRefreshMode`); Plus screen sweep, off by default (PLAN 197, `plusScreenAnimation`, not yet seen on a unit).
+  `flash_plus.py log` no longer resets the Plus (pyserial's default DTR/RTS reset it). The Plus runs a Bluetooth
   debug image (C:/Users/VuTQ/firmware-builds/plus-bledebug/firmware-plus-54e954897), not the release.
 - **v2.15.0 (2026-12-18):** the same controls everywhere (PLAN 195: `InkRowKind` in SettingsActivity picks a round
   switch, a text switch (`ink::segmentedFill`, inline or `ink::stackedRow`), a list, or a bar row (`ink::barRow`, cells

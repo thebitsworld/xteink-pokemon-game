@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.16.0] - 2026-12-18
+
 ### Added
 
 - **Metalio Plus: screen transition** (Settings → Display → Screen transition, off by default): a new screen comes in
@@ -8,11 +10,6 @@
 - **Desk's battery log names the screen and the refresh**: each clock tick in `/.crosspoint/desk-battery.csv` says which
   screen controller the reader has and whether the tick refreshed the whole screen (a flash) or only the change. On an
   X4 Classic whose Desk clock flashes every minute, please send this file.
-
-## [2.15.1] - 2026-12-18
-
-### Added
-
 - **X4 Classic: a power-button log** in `/.crosspoint/power-log.txt` (why each start happened, wake presses that were
   too short, how Desk was left). If an X4 Classic needs Power held to come back on after Desk, please send this file
   and `/.crosspoint/desk-battery.csv`.
