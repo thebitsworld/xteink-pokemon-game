@@ -161,6 +161,24 @@ TEST(PartialLineLayout, ContinuationRetainsSourceOffsetsAndWordMetadata) {
   EXPECT_TRUE(text.isEmpty());
 }
 
+// 143: a hanging indent deeper than the block's (capped) left inset stops at the inset, not past the page edge.
+TEST(PartialLineLayout, HangingIndentStaysInsideTheLeftInset) {
+  for (const int inset : {0, 16, 40}) {
+    GfxRenderer renderer;
+    BlockStyle style;
+    style.alignment = CssTextAlign::Left;
+    style.textIndentDefined = true;
+    style.textIndent = -40;
+    style.marginLeft = static_cast<int16_t>(inset);
+    ParsedText text(false, false, false, false, false, 0, style, true);
+    text.addWord("one", EpdFontFamily::REGULAR);
+    ASSERT_TRUE(text.layoutAndExtractLines(
+        renderer, 0, 240,
+        [&](std::shared_ptr<TextBlock> line, uint32_t, uint32_t) { EXPECT_EQ(line->wordXpos(0), -inset) << inset; },
+        true));
+  }
+}
+
 TEST(PartialLineLayout, EmittedHyphenRemainderRetainsSourceOffsetsAndStyles) {
   for (const bool hyphenation : {false, true}) {
     GfxRenderer renderer;
