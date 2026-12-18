@@ -1302,6 +1302,9 @@ bool FreeInkDisplay::lastRefreshTimings(uint32_t out[8]) const {
   return true;
 }
 
+// xteink-pokemon: the waveform the last B/W refresh ran (PanelDriver::lastRefreshMode).
+int8_t FreeInkDisplay::lastRefreshMode() const { return _driver ? _driver->lastRefreshMode() : -1; }
+
 // xteink-pokemon: one pulse scan, after any refresh still running.
 bool FreeInkDisplay::pulseScan(const uint8_t* target, const uint8_t* drive, uint16_t row0, uint16_t row1,
                                uint16_t byte0, uint16_t byte1, uint8_t frames, bool wait) {

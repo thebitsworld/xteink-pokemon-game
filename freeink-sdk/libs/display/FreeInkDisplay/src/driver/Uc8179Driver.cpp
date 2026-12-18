@@ -398,6 +398,8 @@ bool Uc8179Driver::displayStart(EpdBus& bus, const uint8_t* fb, const uint8_t* p
   // display() and use stock's non-flashing XTF_PRE_BW_MID transition instead.
   const bool scrub = (mode == RefreshMode::Half);
   const bool fast = (mode == RefreshMode::Fast) && !scrub && !_needFullClear && _oldPlaneValid;
+  // xteink-pokemon: what ran, for Desk's log (lastRefreshMode).
+  _lastRefreshMode = static_cast<int8_t>(fast ? RefreshMode::Fast : scrub ? RefreshMode::Half : RefreshMode::Full);
 
   if (paintDestination) {
     streamPlane(bus, CMD_DTM1, fb, true);

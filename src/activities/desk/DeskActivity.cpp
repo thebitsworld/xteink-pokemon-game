@@ -1102,6 +1102,18 @@ void DeskActivity::runBatteryLoop(const bool fromBoot, const deskpower::TickStat
                static_cast<unsigned long>(mismatch));
     }
 #endif
+#if !defined(SIMULATOR) && !FREEINK_DEVICE_METALIO_PLUS
+    {
+      // "-p" the panel controller found at boot (BoardConfig::DisplayController: 0 SSD1677, 6 UC8279, 7 UC8179) and
+      // "-m" the waveform the driver really ran (F full, H half, f fast, ? not reported): a tick that flashes the
+      // whole screen shows as -mF (PLAN 194, X4 Classic on battery).
+      const int8_t ran = display.lastRefreshMode();
+      const char ranChar = ran == 0 ? 'F' : ran == 1 ? 'H' : ran == 2 ? 'f' : '?';
+      const size_t used = strlen(drawnEvent);
+      snprintf(drawnEvent + used, sizeof(drawnEvent) - used, "-p%u-m%c",
+               static_cast<unsigned>(BoardConfig::ACTIVE.displayController), ranChar);
+    }
+#endif
     batteryLogNow(drawnEvent);
     uint32_t sleepMs = deskpower::msToNextMinute();
     if (night && t.valid) {

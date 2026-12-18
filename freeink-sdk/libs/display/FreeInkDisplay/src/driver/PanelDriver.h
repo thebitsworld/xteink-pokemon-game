@@ -337,6 +337,9 @@ class PanelDriver {
     (void)out;
     return false;
   }
+  // xteink-pokemon: the waveform the last B/W refresh actually ran (after the driver's own promotions, e.g. a Fast
+  // turned Full by a cold start): 0 Full, 1 Half, 2 Fast (RefreshMode), -1 not reported by this driver / none yet.
+  virtual int8_t lastRefreshMode() const { return -1; }
   // xteink-pokemon: pulse drive, a game's per-pixel refresh. One scan drives
   // the pixels set in `drive` for `frames` waveform frames toward their value
   // in `target` (1 white, 0 black) and holds every other pixel, over rows
