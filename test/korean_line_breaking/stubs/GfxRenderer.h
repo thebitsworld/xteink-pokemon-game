@@ -21,6 +21,7 @@ class GfxRenderer {
   void beginTextBounds(int*) const {}
   void endTextBounds() const {}
   bool getCodepointMetrics(int, uint32_t, EpdFontFamily::Style, int32_t&, int&) const { return false; }
+  int getCodepointDepth(int, uint32_t, EpdFontFamily::Style) const { return 0; }
   int getFontIdForSize(int id, uint8_t) const { return id; }
   int resolveBookFont(int id, uint32_t, uint8_t size = 0) const { return getFontIdForSize(id, size); }
   struct TextVerticalBounds {

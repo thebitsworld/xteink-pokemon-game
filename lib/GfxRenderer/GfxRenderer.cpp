@@ -3470,7 +3470,7 @@ int GfxRenderer::getCodepointDepth(const int fontId, const uint32_t cp, const Ep
   if (fontIt == fontMap.end()) return 0;
   const auto sd = sdCardFonts_.find(size.sourceId);
   SdCardFont::MetricsScope metrics(sd == sdCardFonts_.end() ? nullptr : sd->second);
-  const EpdGlyph* glyph = fontIt->second.getGlyph(cp, style);
+  const EpdGlyph* glyph = fontIt->second.findGlyphData(cp, style).glyph;  // no replacement glyph
   if (!glyph) return 0;
   return std::max(0, size.scale(static_cast<int>(glyph->height) - glyph->top));
 }

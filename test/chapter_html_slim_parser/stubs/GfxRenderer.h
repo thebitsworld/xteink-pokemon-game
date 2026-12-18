@@ -55,6 +55,7 @@ class GfxRenderer {
     return {0, getFontAscenderSize(font)};
   }
   int getFontAscenderSize(int id) const { return scalableBaseSize ? getFontPointSize(id) : 12; }
+  int getCodepointDepth(int, uint32_t, EpdFontFamily::Style) const { return 0; }
   bool getCodepointMetrics(int id, uint32_t, EpdFontFamily::Style, int32_t& advance, int& top) const {
     advance = std::max(1, textAdvancePerChar) * 16;
     top = getFontAscenderSize(id);
