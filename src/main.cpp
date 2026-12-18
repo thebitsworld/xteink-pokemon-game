@@ -1754,7 +1754,10 @@ void setup() {
   const bool deskTickWake = false;
 #endif
   power_wake_log::noteBoot(static_cast<int>(rawResetReason), static_cast<int>(rawWakeupCause), deskTickWake,
-                           shortPressWakes, gpio.isPowerButtonPhysicallyPressed());
+                           shortPressWakes,
+                           BoardConfig::ACTIVE.input.power >= 0 &&
+                               digitalRead(BoardConfig::ACTIVE.input.power) ==
+                                   (BoardConfig::ACTIVE.input.powerActiveHigh ? HIGH : LOW));
   if (wakeupReason == HalGPIO::WakeupReason::PowerButton && !usbSleepWake && !deskTickWake &&
       !(FREEINK_DEVICE_PICCO && gpio.isUsbConnected()) &&
       !gpio.verifyPowerButtonWakeup(shortPressWakes, CrossPointSettings::POWER_BUTTON_LONG_PRESS_MS)) {
