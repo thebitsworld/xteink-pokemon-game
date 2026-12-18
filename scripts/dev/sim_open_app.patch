@@ -1,0 +1,32 @@
+diff --git a/src/main.cpp b/src/main.cpp
+index fa07d16fe..a0bbd26ad 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -103,6 +103,9 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
+ #endif
+ 
+ #include "AppVersion.h"
++#if defined(SIMULATOR) && CROSSINK_ENABLE_LUA_APPS
++#include "activities/apps/lua/LuaAppActivity.h"  // sim_lua_app_shots: CROSSINK_SIM_OPEN_APP
++#endif
+ #include "BluetoothInput.h"
+ #include "activities/reader/ComicBackground.h"
+ #include "activities/RenderLock.h"
+@@ -2530,6 +2533,17 @@ void loop() {
+ #endif
+ #ifdef SIMULATOR
+   simulatorHomeKeyInput.update();
++#if CROSSINK_ENABLE_LUA_APPS
++  // sim_lua_app_shots: open /.crosspoint/apps/<id> 3 s after boot.
++  static bool simAppOpened = false;
++  if (!simAppOpened && millis() > 3000) {
++    simAppOpened = true;
++    if (const char* simApp = std::getenv("CROSSINK_SIM_OPEN_APP")) {
++      activityManager.pushActivity(std::make_unique<LuaAppActivity>(
++          renderer, mappedInputManager, std::string("/.crosspoint/apps/") + simApp, simApp));
++    }
++  }
++#endif
+ #endif
+   if (activityManager.requiresExclusiveStorageLoop()) {
+     comic_convert::tick(false, true);  // a CBZ conversion lets go of the card and waits (PLAN 147)
