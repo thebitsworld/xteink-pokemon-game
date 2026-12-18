@@ -517,6 +517,11 @@ int NimBLEClient::gapEvent(ble_gap_event* event) {
       if (event->connect.status == 0) {
         connHandle_ = event->connect.conn_handle;
         connected_ = true;
+        // xteink-pokemon: exchange the ATT MTU right away, as NimBLE-Arduino's client does on connect (the X3 and
+        // X4 Pro path): some remotes answer no other ATT request until it has run (ShanWan Q36, 2026-12-18).
+        const int mtuRc = ble_gattc_exchange_mtu(connHandle_, nullptr, nullptr);
+        IDF_DBG("[NimIdf] exchange_mtu rc=%d\n", mtuRc);
+        (void)mtuRc;
       }
       finishKind(kOpConnect, event->connect.status);
       return 0;
@@ -594,7 +599,12 @@ int NimBLEClient::gapEvent(ble_gap_event* event) {
       return 0;  // the host frees the mbuf
     }
 
+    case BLE_GAP_EVENT_MTU:
+      IDF_DBG("[NimIdf] mtu=%u\n", event->mtu.value);
+      return 0;
+
     default:
+      IDF_DBG("[NimIdf] gap event %d\n", event->type);
       return 0;
   }
 }
