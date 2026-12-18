@@ -833,6 +833,13 @@ Settings > Display > Screen transition (`plusScreenAnimation`, Plus only, defaul
   band visibly changes over the second half of its run and ~8 bands are changing at once: a soft front moving down.
   Test builds change it until restart with `CMD:SWEEP:<bands>,<step>` (bands 0: off; `CMD:SWEEP` prints the shape and
   the last push's added phases).
+- Diagonal (2026-12-18, branch feat/plus-sweep-diagonal; the owner found top to bottom "very jerky" on v2.16.0 and
+  asked for a diagonal): `EpdStagger::shear` makes column bands lean - a pixel's place along the bands is its column
+  (flipped with `flip_cols`) plus shift(row) = row x shear / height rounded down to 16 px (row flipped with
+  `flip_rows`), so render_lcd.c moves each line's band edges by that shift and the pieces stay on 16 px.
+  `EpdiyLcdWipeAxis::Diagonal` sets shear = the panel's width (corner to corner) and the span the bands split to width
+  + 1200; PlusScreenWipe picks the flips so the sweep starts at the screen's top-left corner in every orientation.
+  `CMD:SWEEP:<bands>,<step>,<0 top-down|1 diagonal>`.
 - A clean pass (Half / Full, the residue budget, a blind push) runs plain; a reader page turn arms its own wipe inside
   the render and replaces the sweep. Host tests: test_power (16 bands, edges on 16 px, a 75-phase shape refused),
   test_virtual_panel (16 column bands 2 apart and 12 row bands 3 apart: the page reached, each pixel's net, band order;

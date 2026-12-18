@@ -43,7 +43,10 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
 
 197. **Hiệu ứng chuyển màn kiểu quét** (chủ yêu cầu 2026-12-18, như DPReader; chỉ Plus, Xteink hết flash): mỗi khi
     sang màn mới (mở màn, đổi tab, quay lại) màn mới quét từ trên xuống, 16 dải bắt đầu cách nhau 2 pha (~0,66 s thêm
-    mỗi lần đổi màn, ước tính). Cài đặt > Hiển thị > Hiệu ứng chuyển màn (tắt mặc định cho tới khi thử trên máy;
+    mỗi lần đổi màn, ước tính). Chủ bật trên v2.16.0 (2026-12-18): "giật lắm", muốn quét theo đường chéo. Nhánh
+    `feat/plus-sweep-diagonal`: quét chéo từ góc trên trái xuống góc dưới phải (dải chéo trong driver: `shear`, mỗi dòng
+    quét dời mép dải bội 16 px), ảnh thử `C:/Users/VuTQ/firmware-builds/test-plus-sweep-diagonal/firmware-plus-67ce2ccfb`
+    (có `CMD:SWEEP:<dải>,<bước>,<0 dọc|1 chéo>` để chỉnh ngay trên máy), chưa nạp, chờ chủ. Cài đặt > Hiển thị > Hiệu ứng chuyển màn (tắt mặc định cho tới khi thử trên máy;
     chủ quyết 2026-12-18, vào v2.16.0). Cần xem trên máy: có thành đường quét liền không, nhanh / chậm, dải có lệch không; chỉnh bằng
     `CMD:SWEEP:<dải>,<bước>` qua serial (bản test). Lần đổi màn chạy lượt làm sạch (Half / Full) thì không quét.
 
