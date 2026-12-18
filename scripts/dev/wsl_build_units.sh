@@ -4,6 +4,7 @@
 # (/mnt/c/projects/xteink-pokemon-game), so local commits build without a push.
 #
 #   bash scripts/dev/wsl_build_units.sh [x4pro] [x3] [plus] [x4classic]   (no argument: x4pro x3 plus)
+#   REF=<branch> builds that branch of the working copy instead of main.
 #
 # Images land in $FW_OUT as firmware-x4-pro-<hash>/, firmware-x3-x4-<hash>.bin/.elf and firmware-plus-<hash>/.
 # X4 Pro and Plus are test builds (CROSSINK_SERIAL_INPUT: CMD:TAP / CMD:KEY / CMD:SCREENSHOT over USB serial); set
@@ -25,7 +26,7 @@ mkdir -p "$FW_OUT"
 
 checkout() {  # $1 = clone: the newest main of the Windows working copy, nothing left of earlier builds
   cd "$1" || exit 1
-  git checkout -q -- . && git clean -fdq src lib && git fetch -q origin && git checkout -q --detach origin/main
+  git checkout -q -- . && git clean -fdq src lib && git fetch -q origin && git checkout -q --detach "origin/${REF:-main}"
   git log --oneline -1
 }
 

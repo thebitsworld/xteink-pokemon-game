@@ -51,7 +51,7 @@
 #endif
 
 #if defined(CROSSINK_ENABLE_VANQUYEN)
-#include "activities/vanquyen/VanQuyenActivity.h"
+#include "activities/vanquyen/InkVanQuyenActivity.h"
 #endif
 
 #if defined(CROSSINK_ENABLE_POKEMON)
@@ -367,14 +367,15 @@ void InkHomeActivity::activate(int target) {
   }
 }
 
+// The Vạn Quyển tab's page (its card, what waits, the button into the game), on every reader.
 void InkHomeActivity::openVanQuyen() {
 #if defined(CROSSINK_ENABLE_VANQUYEN)
-  auto game = makeUniqueNoThrow<VanQuyenActivity>(renderer, mappedInput);
-  if (!game) {
-    LOG_ERR("HOME", "Could not allocate Van Quyen activity");
+  auto page = makeUniqueNoThrow<InkVanQuyenActivity>(renderer, mappedInput);
+  if (!page) {
+    LOG_ERR("HOME", "Could not allocate Van Quyen tab");
     return;
   }
-  startActivityForResult(std::move(game), [this](const ActivityResult&) {
+  startActivityForResult(std::move(page), [this](const ActivityResult&) {
     loadData();
     buildTargets();
     requestUpdate();

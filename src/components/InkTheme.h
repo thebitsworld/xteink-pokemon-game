@@ -99,3 +99,9 @@ InkKeys inkKeys(const MappedInputManager& input, bool& tabHeld, InkSidePager& pa
 // The two key hints of the front pair: "<"/">" on touch readers (tabs), "^"/"v" (move) otherwise.
 const char* inkFrontHintPrev();
 const char* inkFrontHintNext();
+
+// The game tabs' pages (Pokémon, Vạn Quyển): the black pill that opens the game ("Play Pokémon ›"), its height, and a
+// "• text" line of what waits (body face, cut to the width).
+int inkGameButtonHeight(const GfxRenderer& renderer);
+void drawInkGameButton(const GfxRenderer& renderer, int x, int y, int w, const char* label, bool focused);
+void drawInkBulletLine(const GfxRenderer& renderer, int x, int y, int w, const char* text);

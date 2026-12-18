@@ -2,7 +2,7 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-18 (134 app Lua trong vùng an toàn, Bazaar 1.0.3; 20: chủ đo dòng sạc trước; B2 v2.13.0 chủ thử: ổn, đóng nhóm, 188 sang K; 8 bỏ; 9, 109 ổn. Trước đó cùng ngày: 149, 186, 143 sửa; 156, 192, 3 và việc thử trên Plus 10, 72-76, 80, 81, 83, 107, 108 bỏ). Trước đó 2026-12-17 đêm (phát hành v2.14.0; X4 bỏ Desk, Desk PC tắt mặc định, 189 xong, Vạn Quyển X4; mới 192; 191 X4 Classic theo X4 Pro; mới 190 nghe nhạc MP3 / FLAC; 4-7 và 49 thử trên máy: ổn; phát hành v2.13.0: nhóm B2 178, 180-185 và việc ngày 17; 53, 115 bỏ; đối chiếu lại với main d0ed2650c, đã push: 3, 160, 161, 163, 166, 167 và phần nhỏ của 134 đã làm; 114, 142, 177, 187 bỏ; 148 / 179 smoke đã sửa). Trước đó cùng ngày (đối chiếu với code: mục đã làm ở nhóm A chuyển sang B2 "Trên main, chưa phát hành", 157-158 sang "Đã xong", CBZ 119/144-147 sang "Đã bỏ", 162 và 164 đã có sẵn, 152 gộp vào 179; mới 186-188). Trước đó cùng ngày (180 TTF đầy đủ mọi máy có PSRAM; 185 font giao diện Plus gọn lại, nén, giải nén lên PSRAM: đã làm; Hỏi AI bật lại trên Plus - 184). Trước đó 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-18 (193 tab Pokémon và Vạn Quyển là trang có nút vào game: chủ duyệt, merge vào main; 134 app Lua trong vùng an toàn, Bazaar 1.0.3; 20: chủ đo dòng sạc trước; B2 v2.13.0 chủ thử: ổn, đóng nhóm, 188 sang K; 8 bỏ; 9, 109 ổn. Trước đó cùng ngày: 149, 186, 143 sửa; 156, 192, 3 và việc thử trên Plus 10, 72-76, 80, 81, 83, 107, 108 bỏ). Trước đó 2026-12-17 đêm (phát hành v2.14.0; X4 bỏ Desk, Desk PC tắt mặc định, 189 xong, Vạn Quyển X4; mới 192; 191 X4 Classic theo X4 Pro; mới 190 nghe nhạc MP3 / FLAC; 4-7 và 49 thử trên máy: ổn; phát hành v2.13.0: nhóm B2 178, 180-185 và việc ngày 17; 53, 115 bỏ; đối chiếu lại với main d0ed2650c, đã push: 3, 160, 161, 163, 166, 167 và phần nhỏ của 134 đã làm; 114, 142, 177, 187 bỏ; 148 / 179 smoke đã sửa). Trước đó cùng ngày (đối chiếu với code: mục đã làm ở nhóm A chuyển sang B2 "Trên main, chưa phát hành", 157-158 sang "Đã xong", CBZ 119/144-147 sang "Đã bỏ", 162 và 164 đã có sẵn, 152 gộp vào 179; mới 186-188). Trước đó cùng ngày (180 TTF đầy đủ mọi máy có PSRAM; 185 font giao diện Plus gọn lại, nén, giải nén lên PSRAM: đã làm; Hỏi AI bật lại trên Plus - 184). Trước đó 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
 chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
@@ -557,6 +557,21 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
   (feat/pokemon-lazy-ram bec14e9a3, feat/reader-speed-1 59bf66ab8, fix/x3-ota 8a7f6e9ee - khôi phục được bằng SHA).
 
 ## Đã xong
+
+- **2026-12-18 (main, chưa phát hành; chủ duyệt các trang tab trên giả lập, đã merge)**: **193** tab Pokémon
+  và Vạn Quyển là một trang có nút vào game, trên mọi máy (chủ báo: máy nút tới icon Vạn Quyển là vào thẳng game, phím
+  thành phím của game nên kẹt lại; chủ chọn cách màn chờ của tab, rồi duyệt thiết kế
+  https://claude.ai/artifact/DhVGrs4arz7XeR24tTcVCK). Trái / Phải đi tiếp sang tab bên cạnh, Mở / chạm nút mới vào
+  game. Trang Pokémon (`InkPokemonActivity`): thẻ Pokémon dẫn đầu, đội hình kèm "Huy hiệu n/8" cạnh tiêu đề, việc
+  đang chờ, đủ 6 dòng "Sắp tới" chia 2 cột, nút "Vào Pokémon". Trang Vạn Quyển (`InkVanQuyenActivity`): ảnh nhân vật
+  ngồi luyện công (`/vanquyen/dong-phu-*.bmp`, khung thấp thì giữ phần từ đầu trở xuống), cảnh giới, tiểu cảnh, thanh
+  linh khí, việc đang chờ, nút "Vào Vạn Quyển". Co giãn theo màn: thiếu chỗ thì bớt dòng việc chờ (X3 còn một dòng
+  tóm tắt), thừa chỗ thì ảnh to ra rồi mới giãn khoảng cách. Thử giả lập X3, X4, X4 Pro, Plus: đủ các phần, "Sắp tới"
+  2 cột trên cả bốn; X4 Classic không có giả lập. X3 flash 98,7% (ảnh C:/Users/VuTQ/firmware-builds/test-vqtab-a8ba71fec);
+  host test 3023/3023; smoke X3 (base, pokemon, home-navigation, lua-apps), X4 Pro (base, pokemon), Plus (base) qua;
+  `vanquyen_smoke.py` qua trên X3, X4 Pro, Plus sau khi đổi đường vào game sang tab (thẻ Vạn Quyển trên Hôm nay đã
+  bỏ từ 2.13, đường cũ mở BookStats; máy nút đi Trái qua Cài đặt, Ứng dụng: trong giả lập, Phải bấm đúng lúc Thư viện
+  bắt đầu quét lần đầu đôi khi bị mất).
 
 - **2026-12-18, chủ thử trên máy: ổn.** **9** đọc to không giật. **109** điểm phát / chuyển tệp: truyền được sách.
   **Nhóm B2 (v2.13.0: 178, 180-185 và việc ngày 17)**: "mọi thứ ok", đóng nhóm (188 chuyển sang K). Nội dung cũ của nhóm:

@@ -1,5 +1,17 @@
 ## [Unreleased]
 
+### Fixed
+
+- **Vạn Quyển tab on button readers**: the tab is now a page with a Play button, so Left / Right go on to the next tab;
+  Confirm opens the game (it used to open at once and take the keys, so the tabs stopped there).
+
+### Changed
+
+- **Pokémon and Vạn Quyển tab pages**, on every reader: the Pokémon tab shows the leading Pokémon, the party with the
+  gym badges beside it, what waits, the six coming-up counters in two columns and a Play button; the Vạn Quyển tab
+  shows the cultivator meditating in the cave, the realm and stage with its qi bar, what waits and a Play button. Both
+  are laid out to the screen: larger screens get more art and more waiting lines.
+
 ## [2.14.0] - 2026-12-17
 
 ### Changed

@@ -28,8 +28,8 @@ echo "${SETTINGS_JSON:-$DEFAULT_SETTINGS}" > "$CARD/fs_/.crosspoint/crossink-set
 DEFAULT_STATE='{"releaseNotesSeen":4}'
 echo "${STATE_JSON:-$DEFAULT_STATE}" > "$CARD/fs_/.crosspoint/state.json"
 
-# CARD_COPY="<file>:<card path>;..." copies files onto the card (e.g. a /quotes.txt).
-for pair in ${CARD_COPY:+${CARD_COPY//;/ }}; do mkdir -p "$CARD/fs_$(dirname "${pair#*:}")"; cp "${pair%%:*}" "$CARD/fs_${pair#*:}"; done
+# CARD_COPY="<file or folder>:<card path>;..." copies files or folders onto the card (a /quotes.txt, /pokemon art).
+for pair in ${CARD_COPY:+${CARD_COPY//;/ }}; do mkdir -p "$CARD/fs_$(dirname "${pair#*:}")"; cp -r "${pair%%:*}" "$CARD/fs_${pair#*:}"; done
 
 # WEATHER=1: a fresh Desk weather report on the card (Today's weather bar), "Hà Nội", 24°, AQI 62.
 if [ "${WEATHER:-0}" = 1 ]; then
