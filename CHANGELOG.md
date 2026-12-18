@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.15.0] - 2026-12-18
+
 ### Changed
 
 - **The same controls everywhere**: in Settings, on/off settings are round switches, settings with two or three short

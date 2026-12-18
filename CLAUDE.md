@@ -5,7 +5,7 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. Earlier handoff notes are archived in
 [docs/development/handoff-history.md](docs/development/handoff-history.md) (and git history before 2026-10-08).
 
-## Where things stand (2026-12-17 night, v2.14.0 released; main = the release)
+## Where things stand (2026-12-18, v2.15.0 released; main = the release)
 
 - Open work, on-unit checks, ideas and the owner's decisions: [PLAN.md](PLAN.md) only. What shipped:
   [CHANGELOG.md](CHANGELOG.md). Every earlier handoff note (feature history, measurements, how things were found):
@@ -29,6 +29,15 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   Drawn); X3 covers go on after a cancel (PLAN 158: `cover_at.bin` keeps the stored range or the ZIP entry; tried on
   the X3: the retry had opf=0), coverless books marked at once, `\` in cover hrefs.
 - **Release: follow docs/release-checklist.md "Release steps"** (owner, 2026-12-16: every release the same way).
+- **v2.15.0 (2026-12-18):** the same controls everywhere (PLAN 195: `InkRowKind` in SettingsActivity picks a round
+  switch, a text switch (`ink::segmentedFill`, inline or `ink::stackedRow`), a list, or a bar row (`ink::barRow`, cells
+  up to 13 steps; button readers edit it after Confirm, `inkBarEditing`); greyed rows with their reason
+  (`ink::disabledRow`, `inkDisabledReason`); the pull-down panel, reader menu, Go to % and interval pickers share
+  `applyInkBar` / `drawInkStepButton` / `inkSliderControlHeight` in src/components/InkSlider.h; reader-menu text switches
+  come as ACTION_ROW values >= `SWITCH_CELL_BASE` because the drawer's 11 handlers are all taken), Pokémon and Vạn Quyển
+  tab pages (193), Desk without the minute flash on UC8179 panels (194 a, SDK edit), 149 / 186 / 143, apps inside the
+  safe area (134), four apps dropped. Open: Vạn Quyển HP bar seen behind the menu on the Plus (owner report, not
+  reproduced in simulators; waiting for a photo or a screen grab).
 - **v2.14.0 (2026-12-17, after 2.13.0):** X4 Classic built like the X4 Pro (PSRAM for NimBLE / TLS / small
   allocations, Wi-Fi cap, trimmed TinyUSB, no core dump, SCSI wrap, USB Drive cable-out via STAT, Desk battery loop,
   async display init; `wsl_build_units.sh x4classic`), no Desk without an RTC (`halClock.isAvailable()`: the X4),
