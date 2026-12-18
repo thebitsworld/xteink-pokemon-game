@@ -93,6 +93,9 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   2026-12-05: "every time I ask I must have the list rebuilt"). Items keep their numbers (the owner picks by number);
   update it in the same session whenever something is done, tried on a unit, decided, dropped or newly proposed, and
   answer "what is left" from it. Do not start other to-do files.
+- **Every change on a new branch** (owner, 2026-12-18): branch off main before editing (`feat/...`, `fix/...`), commit
+  there, and merge into main only after the owner approves it. Tell the owner the branch name; sessions share one
+  working copy, so switch branches only with a clean tree and tell the other session.
 - Commit locally; push, tag or release only when the user says so in that session. A `v*.*.*` tag push
   builds the firmwares (X3/X4, X4 Pro, X4 Classic, Metalio Plus) in CI and publishes a release (a hyphenated tag is a prerelease). Push with
   `git -c credential.helper='!gh auth git-credential' push origin <ref>`; never run `gh auth setup-git`.
