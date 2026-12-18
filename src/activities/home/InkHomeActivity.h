@@ -86,6 +86,9 @@ class InkHomeActivity final : public Activity {
   uint32_t enteredAt_ = 0;  // millis() at onEnter: the first render logs how long Today took to start drawing
   uint32_t coversSeen_ = 0;  // cover_worker::made() at the last repaint (X4 Pro, Plus)
   int pendingTab_ = -1;
+  // Button readers: the Vạn Quyển tab is a page of Today (the card and what waits) so Left / Right go on to the next
+  // tab; Confirm opens the game, whose keys would otherwise keep the reader there.
+  bool vanQuyenPage_ = false;
   CoverSize continueCover_;
   // Carousel
   static constexpr int CAROUSEL_PREV = 10, CAROUSEL_NEXT = 11;
@@ -134,6 +137,9 @@ class InkHomeActivity final : public Activity {
   // A black disc with "!" whose right edge is at `right`, on the overline row at `y`: an event waits in that game.
   void drawEventBadge(int right, int y) const;
   void openVanQuyen();
+  // vanQuyenPage_: its keys (true when they were taken) and its screen.
+  bool loopVanQuyenPage();
+  void renderVanQuyenPage();
   // The weather fills the place of a game card that is off.
   bool weatherShown() const {
 #if CROSSINK_DESK
