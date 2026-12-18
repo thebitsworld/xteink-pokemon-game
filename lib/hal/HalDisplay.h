@@ -152,6 +152,8 @@ class HalDisplay {
   // counts of completed and skipped (unchanged) refreshes; false where the
   // driver does not measure them.
   bool lastRefreshTimings(uint32_t out[8]) const { return einkDisplay.lastRefreshTimings(out); }
+  // The waveform the last B/W refresh ran: 0 Full, 1 Half, 2 Fast, -1 unknown.
+  int8_t lastRefreshMode() const { return einkDisplay.lastRefreshMode(); }
   // A game's overlapped refresh: finishes the one still running, then starts
   // this one and returns while its waveform runs, holding the SPI bus (shared
   // with the SD card) only while it talks to the panel. Only for a driver whose

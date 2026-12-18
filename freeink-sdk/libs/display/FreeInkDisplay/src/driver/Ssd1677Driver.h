@@ -128,6 +128,7 @@ class Ssd1677Driver : public PanelDriver {
   // RED holds the panel's real picture again: no forced clean first paint (Desk's deep-sleep
   // ticks on the X4 Pro flashed black once a minute without this, 2026-11-25).
   void baselineRestored() override { _needsInitialFull = false; }
+  int8_t lastRefreshMode() const override { return _lastRefreshMode; }  // xteink-pokemon
 
   GrayscaleCapabilities grayscaleCapabilities(GrayscaleMode mode = GrayscaleMode::Overlay) const override {
     if (mode == GrayscaleMode::Overlay && _readerRefresh && _textAa.ready())
@@ -202,6 +203,7 @@ class Ssd1677Driver : public PanelDriver {
   // a clean differential baseline. Also applies when an incremental board opts
   // into an initial HALF, since turnOff requests carry no cold-start signal.
   bool _needsInitialFull = false;
+  int8_t _lastRefreshMode = -1;  // xteink-pokemon: lastRefreshMode()
 };
 
 // Singleton accessor (Meyers, zero-heap). Selects the config for the active board.
