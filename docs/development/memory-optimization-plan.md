@@ -188,12 +188,12 @@ task must not. Measure render time.
 deinitialized (`esp_wifi_deinit`), lwIP/netif or TLS session leftovers. Measure with `heap_caps_get_info` /
 `heap_caps_dump` before and after on the device, then fix.
 
-### F. Compact glyph tables (all)
+### F. Compact glyph tables (all) - dropped (owner, 2026-12-18)
 
 `EpdGlyph` 16 B -> 8-10 B for built-in faces (u8 left/top, u16 within-group offset). Est. -130-170 KB X3/X4 Pro,
 ~-200 KB Plus (less after A). Touches EpdFontData, fontconvert.py and the renderer; check the .cpfont format.
 
-### G. Smaller i18n key table (all)
+### G. Smaller i18n key table (all) - dropped (owner, 2026-12-18)
 
 `TranslationKey` (2 x u64 hash, name pointer, id, flag = 24 B) -> 32-bit key hash + id, no name strings in flash:
 est. -60 KB. Upstream CrossInk code: merge conflicts later.

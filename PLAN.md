@@ -317,11 +317,10 @@ Không còn việc (62-64 bỏ, 2026-12-06).
 
 ## J. Bộ nhớ (chi tiết: [memory-optimization-plan.md](docs/development/memory-optimization-plan.md))
 
-66. [vừa] **D** ngăn xếp render sang PSRAM, **E** RAM mất sau một vòng Wi-Fi (X4 Pro), **F/G** bảng glyph và bảng i18n
-    nhỏ hơn. Flash hiện (v2.14.0, đo 2026-12-18): X3 / X4 98,8% (còn 78 KB), X4 Pro 99,3% (còn 48 KB, gần đầy),
+66. [vừa] **D** ngăn xếp render sang PSRAM (chỉ X4 Pro: trên Plus tác vụ render đọc flash), **E** RAM mất sau một
+    vòng Wi-Fi (X4 Pro). (F, G bỏ 2026-12-18, xem "Đã bỏ".) Flash hiện (v2.14.0, đo 2026-12-18): X3 / X4 98,8% (còn 78 KB), X4 Pro 99,3% (còn 48 KB, gần đầy),
     X4 Classic 96,1% (còn 249 KB), Plus 91,4% (còn 697 KB).
-    Chủ dự án 2026-12-06: chưa làm. Rủi ro: F font vẽ sai / font trên thẻ, sách dàn trang lại một lần; G ngôn ngữ
-    cài từ thẻ phải cài lại; B giao diện Plus chậm hơn chút ở lần vẽ đầu.
+    Chủ dự án 2026-12-06: chưa làm.
 150. **(máy)** [nhỏ] **Đọc log RAM của bìa sách trên X3 rồi chỉnh tiếp** (2026-12-14, chủ chọn A+B): nạp bản main lên
      X3, dùng vài ngày (Hôm nay, Thư viện lưới, mở vài sách), gửi `/.crosspoint/cover-ram-log.txt` (CSV: ms, phiên
      bản, máy, màn, sự kiện, heap trống, khối lớn nhất, khối PSRAM, ms giải mã, sách). Từ đó chỉnh: ngưỡng 64 KB
@@ -659,6 +658,8 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã bỏ (quyết định của chủ dự án)
 
+- 2026-12-18: **66 F** thu gọn bảng glyph font có sẵn (~130-200 KB flash; rủi ro vẽ chữ sai, font trên thẻ) và **66 G**
+  thu gọn bảng khoá i18n (~60 KB; gói ngôn ngữ phải tải lại, xung đột khi lấy code CrossInk).
 - 2026-12-18: **156** Plus USB Drive tự thoát (không tái hiện được); **192** bản firmware riêng cho X4 (X4 tạm dùng
   chung ảnh với X3); **3** thử Web flasher (Restore / Backup trên Plus, Restore trên Xteink): thôi thử.
 - 2026-12-18: thôi thử trên máy, gặp lỗi thì sửa lúc đó: **10** trang bìa ảo, tên ngôn ngữ trên phím cách; **72**
