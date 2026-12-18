@@ -20,6 +20,8 @@
   Confirm opens the game (it used to open at once and take the keys, so the tabs stopped there).
 - **Library filter chips on the X3**: all five fit on the row again, and the keys skip a chip that is not shown.
 - **Underlines under Vietnamese letters** sit below the dot under the letter (ạ, ọ...) instead of across it.
+- **Desk on battery, newer X4 / X4 Pro / X4 Classic screens**: the clock updates without flashing the whole screen
+  every minute.
 - **Hanging indents** in some EPUBs no longer push the first line past the left margin (books lay out again once).
 
 ## [2.14.0] - 2026-12-17
