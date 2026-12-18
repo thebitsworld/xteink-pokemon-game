@@ -511,6 +511,12 @@ void Uc8179Driver::requestResync(uint8_t settlePasses) {
 
 void Uc8179Driver::skipInitialResync() { _needFullClear = false; }
 
+// xteink-pokemon: the frame on the glass into the OLD plane, no refresh (what displayFinish leaves there).
+void Uc8179Driver::seedPreviousFrame(EpdBus& bus, const uint8_t* buf) {
+  if (!buf) return;
+  streamPlane(bus, CMD_DTM1, buf);
+}
+
 void Uc8179Driver::deepSleep(EpdBus& bus) {
   _textAa.invalidate();
   _directGrayOnPanel = false;

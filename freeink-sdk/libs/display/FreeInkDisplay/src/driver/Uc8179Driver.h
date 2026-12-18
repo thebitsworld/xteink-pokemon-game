@@ -78,6 +78,13 @@ class Uc8179Driver : public PanelDriver {
 
   void requestResync(uint8_t settlePasses) override;
   void skipInitialResync() override;
+  // xteink-pokemon: Desk's deep-sleep ticks load the frame on the glass into the OLD plane (DTM1) after a
+  // fresh init, so the tick's Fast refresh diffs against it instead of flashing the whole panel every minute.
+  void seedPreviousFrame(EpdBus& bus, const uint8_t* buf) override;
+  void baselineRestored() override {
+    _oldPlaneValid = true;
+    _needFullClear = false;
+  }
 
   // --- 4-level grayscale (anti-aliasing) ---
   // CrossPoint supplies two full 1bpp overlay masks. The driver combines them
