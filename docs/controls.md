@@ -59,7 +59,10 @@ the tab strip is at the bottom of the screen, above a light line of key hints.
   0.8 seconds. Past the last page you are back on the first.
 - **Confirm** opens the selected item and **Back** goes up one level.
 - In Settings, **Left/Right** change the group and **Up/Down** move through its
-  rows; the hint bar shows < and > for them.
+  rows; the hint bar shows < and > for them. On a row with a bar (Line Spacing,
+  Time to Sleep...), **Confirm** starts changing it: **Left/Right** move one
+  step, **Up/Down** five, **Confirm** or **Back** ends (the hint bar shows
+  Done, Done, - and +).
 
 **Front keys move** (the keys of version 2.10.0):
 
@@ -142,7 +145,8 @@ On touchscreen devices, **Next Page** and **Previous Page** are in
 your finger, and you can set each one on its own. In left-to-right books, **Next
 Page** controls taps and left swipes; **Previous Page** controls taps and right
 swipes. Right-to-left EPUBs reverse the normal tap zones and horizontal swipe
-directions to follow reading order.
+directions to follow reading order. While **Disable page turn gestures** is on,
+both rows are greyed with that reason under them.
 
 Both settings offer the same options:
 

@@ -40,8 +40,9 @@ tiles in rows of four, filled black while on: **Wi-Fi** (stay connected),
 **Bluetooth**, **Auto-rotate** (Plus), **Rotate** (a quarter turn of the page, in an
 EPUB or TXT book), **Touch**, **Dark**, **Light** and, on the Plus, **Headset**
 (opens Sound output). **Settings > Controls > Quick panel tiles** shows or hides
-each one. Then the brightness and warmth bars, the speaker volume on the Plus (tap
-or drag anywhere on a bar; tap the bulb to turn the light on or off) and, while an
+each one. Then the brightness and warmth bars with bordered **−** / **+** buttons (5% a
+tap), the speaker volume on the Plus in ten 10% steps (tap or drag anywhere on a bar; tap
+the bulb to turn the light on or off) and, while an
 audiobook is open, its controls. The bar at the bottom opens **Stats**,
 **Sync & send** and **Settings**.
 

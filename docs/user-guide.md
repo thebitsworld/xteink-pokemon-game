@@ -213,8 +213,8 @@ On the X4 Pro and the Metalio E-INK4 Plus, swipe down from the top edge for the
 stays connected, **Bluetooth**, **Auto-rotate** on the Plus, **Rotate** in an EPUB
 or TXT book, **Touch**, **Dark**, **Light** and, on the Plus, **Headset**, which
 opens Sound output), filled black while on (**Settings > Controls > Quick panel
-tiles** shows or hides each), the **Brightness** and **Warmth** bars, the speaker
-volume on the Plus, and a bar with **Stats**,
+tiles** shows or hides each), the **Brightness** and **Warmth** bars with **−** / **+**
+buttons (5% a tap), the speaker volume on the Plus (ten 10% steps), and a bar with **Stats**,
 **Sync & send** and **Settings**. While an audiobook is open on the Plus, the
 panel also shows its title (tap it for the player), previous / next chapter,
 back / forward 30 s and play / pause.
@@ -384,6 +384,20 @@ The **Settings** tab opens on six categories: **Display**, **Reader**,
 **Controls**, **Connections**, **Apps & features**, and **System**. Each opens a page of grouped options, and some rows
 open a further page. Sub-pages share a "< Back" header on touch readers. The
 exact choices can vary by device model and build.
+
+Every reader shows a setting the same way, by the kind of choice it is:
+
+- **On / off**: a round switch; tap the row (or press **Confirm**) to flip it.
+- **Two or three short choices** (Today style, Library style, Clock format...): a text switch beside the name, or on
+  its own line under the name when it does not fit; tap a choice, or press **Confirm** to move to the next one.
+- **More choices, or long names**: the current value and **>**; it opens a list to pick from.
+- **Numbers and ordered choices** (Line Spacing, Word and Character Spacing, margins, Time to Sleep, Refresh
+  Frequency...): a bar between bordered **−** and **+** buttons, with the value on the right. Tap **−** / **+** for one
+  step (their touch areas reach to the bar, so a near miss still counts), or tap / drag on the bar. A bar of up to 13
+  steps is drawn as cells. On button readers press **Confirm** on the row to start changing it: **Left** / **Right**
+  move one step, **Up** / **Down** five (one on a bar of cells), **Confirm** or **Back** ends.
+- **A setting that cannot be changed now** is greyed, with the reason under it (for example the page-turn gestures
+  while **Disable page turn gestures** is on); tapping it says where to turn it back on.
 
 #### 3.6.1 Display
 
@@ -928,8 +942,9 @@ resized. Pinch input also requires reader touch input to remain enabled.
 
 ### Slider Controls
 
-For sliders with five-unit increments in the Reader Menu and Settings, tapping
-the slider track rounds the selected value to the nearest multiple of five.
+The Reader Menu's bars (line, word and character spacing, margins, auto page turn, Go to %) look and work like the
+ones in Settings: a filled bar between bordered **−** and **+** buttons. Tap **−** / **+** for one step, or tap / drag
+on the bar. For bars with five-unit increments, tapping the bar rounds the value to the nearest multiple of five.
 
 ### Search in Book
 

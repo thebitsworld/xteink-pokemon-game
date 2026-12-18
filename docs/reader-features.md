@@ -148,7 +148,8 @@ size. Use them when a book looks cramped, or when larger text needs more room.
 
 To change them while reading, open the Reader Menu, then use **Font > Line/Word
 Spacing** (for line and word spacing) or **Font > Reader Font > Character
-Spacing**. Each slider shows a live preview. To set defaults for all books, use **Settings > Reader >
+Spacing**. Each one is a bar between **−** and **+** buttons (tap them for one step, or tap / drag on the bar) and
+shows a live preview. To set defaults for all books, use **Settings > Reader >
 Font Options**.
 
 Changing a spacing setting lays the book out again, so the number and positions
