@@ -5,6 +5,7 @@
 #
 #   bash scripts/dev/wsl_build_units.sh [x4pro] [x3] [plus] [x4classic]   (no argument: x4pro x3 plus)
 #   REF=<branch> builds that branch of the working copy instead of main.
+#   EXTRA_FLAGS="-D..." adds build flags (a debug build).
 #
 # Images land in $FW_OUT as firmware-x4-pro-<hash>/, firmware-x3-x4-<hash>.bin/.elf and firmware-plus-<hash>/.
 # X4 Pro and Plus are test builds (CROSSINK_SERIAL_INPUT: CMD:TAP / CMD:KEY / CMD:SCREENSHOT over USB serial); set
@@ -22,6 +23,7 @@ SERIAL_INPUT=${SERIAL_INPUT:-1}
 UNITS=${*:-x4pro x3 plus}
 FLAGS=""
 [ "$SERIAL_INPUT" = 1 ] && FLAGS="-DCROSSINK_SERIAL_INPUT=1"
+FLAGS="$FLAGS ${EXTRA_FLAGS:-}"  # e.g. EXTRA_FLAGS="-DFREEINK_BLE_HID_SCAN_DEBUG=1"
 mkdir -p "$FW_OUT"
 
 checkout() {  # $1 = clone: the newest main of the Windows working copy, nothing left of earlier builds
