@@ -2,6 +2,9 @@
 
 ### Added
 
+- **Metalio Plus: screen transition** (Settings → Display → Screen transition, off by default): a new screen comes in
+  as one sweep down the screen instead of all at once. The screen it ends on is the same; a screen change takes up to
+  about 0.7 s longer (an estimate: not yet measured on a unit).
 - **Desk's battery log names the screen and the refresh**: each clock tick in `/.crosspoint/desk-battery.csv` says which
   screen controller the reader has and whether the tick refreshed the whole screen (a flash) or only the change. On an
   X4 Classic whose Desk clock flashes every minute, please send this file.
