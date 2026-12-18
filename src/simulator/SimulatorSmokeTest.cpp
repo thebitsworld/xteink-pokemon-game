@@ -4481,8 +4481,18 @@ class SimulatorSmokeTest {
         fail("Cannot open Taps & Gestures settings");
       editor.render(std::move(editorLock));
       captureStatusBarScreen("page-gestures-disabled");
+      // A greyed row opens a note saying where it is turned back on (unified controls, 2026-12-18), never the picker.
+      const uint8_t gestureBefore = SETTINGS.pageTurnGesture;
       press(MappedInputManager::Button::Confirm);
-      if (editor.simulatorOptionPopupActive()) fail("Disabled page gesture opened picker");
+      if (!editor.simulatorOptionPopupActive()) fail("Disabled page gesture showed no note");
+      mappedInputManager.simulatorInjectPress(MappedInputManager::Button::Confirm);  // the popup acts on the press
+      editor.loop();
+      mappedInputManager.simulatorClearInputFrame();
+      mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);  // ends that press only
+      editor.loop();
+      mappedInputManager.simulatorClearInputFrame();
+      if (editor.simulatorOptionPopupActive() || SETTINGS.pageTurnGesture != gestureBefore)
+        fail("Disabled page gesture changed");
       SETTINGS.disablePageTurnGestures = 0;
       editor.render(std::move(editorLock));
       captureStatusBarScreen("taps-and-gestures");
@@ -4496,11 +4506,19 @@ class SimulatorSmokeTest {
           hold->enumValues[CrossPointSettings::WORD_HOLD_ASK] != StrId::STR_ASK)
         fail("Missing Ask option for long-press text");
       selectRow(static_cast<int>(std::distance(gestures.begin(), hold)) + 1);
+      // Three short choices are a text switch (unified controls, 2026-12-18): Confirm moves to the next choice. Longer
+      // labels (another language) keep the option list.
+      const uint8_t holdBefore = hold->valuePtr ? SETTINGS.*(hold->valuePtr) : 0;
       press(MappedInputManager::Button::Confirm);
-      if (!editor.simulatorOptionPopupActive()) fail("Long-press text picker unavailable");
       editor.render(std::move(editorLock));
       captureStatusBarScreen("long-press-text-options");
-      press(MappedInputManager::Button::Back);
+      if (editor.simulatorOptionPopupActive()) {
+        press(MappedInputManager::Button::Back);
+      } else if (!hold->valuePtr || SETTINGS.*(hold->valuePtr) == holdBefore) {
+        fail("Long-press text setting unchanged");
+      } else {
+        SETTINGS.*(hold->valuePtr) = holdBefore;
+      }
       editor.simulatorOpenFrontButtons();
       editor.render(std::move(editorLock));
       captureStatusBarScreen("front-button-shortcuts");

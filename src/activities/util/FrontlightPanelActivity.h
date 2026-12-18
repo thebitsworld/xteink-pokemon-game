@@ -93,7 +93,8 @@ class FrontlightPanelActivity final : public Activity {
   bool largeTiles() const;  // 56 px tile icons on screens 600 px or more across
   int visibleTileCount() const;
   void addBarRow(UiApp::ScreenType& screen, const freeink::ui::Rect& row, freeink::ui::BitmapRef icon,
-                 uint8_t value, freeink::ui::ActionId sliderAction, freeink::ui::ActionId iconAction);
+                 uint8_t value, freeink::ui::ActionId sliderAction, freeink::ui::ActionId iconAction,
+                 freeink::ui::ActionId stepAction, int stepValue, int cells = 0);
   // Height of the drop-down, derived from the content it holds (header +
   // sliders + toggle). Same layout math as buildPanelScreen so the frame,
   // content margin, and dismiss threshold all agree.

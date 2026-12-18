@@ -147,4 +147,63 @@ void radio(const GfxRenderer& r, const Theme& t, int cx, int cy, bool on, bool i
 // Touch: [−] value [+]. Buttons: ◀ value ▶ (arrows only while selected).
 void stepper(const GfxRenderer& r, const Theme& t, int xRight, int cy, const char* value, bool inverted = false);
 
+// --- Unified controls (owner's design, 2026-12-18): one kind of control per kind of option, on every reader ---
+
+struct Box {
+  int x = 0;
+  int y = 0;
+  int w = 0;
+  int h = 0;
+  bool contains(int px, int py) const { return px >= x && px < x + w && py >= y && py < y + h; }
+};
+
+// Width a segmented control needs for these labels (each label plus padding).
+int segmentedWidth(const GfxRenderer& r, const Theme& t, const char* const* labels, int count);
+// Segmented control with equal cells across [x, x + w), centred on cy. Returns false (drawing nothing) when a label
+// does not fit its cell.
+bool segmentedFill(const GfxRenderer& r, const Theme& t, int x, int cy, int w, const char* const* labels, int count,
+                   int selected, bool inverted = false);
+// Which cell of a segmentedFill control at x..x+w a tap at px falls in.
+int segmentedCellAt(int x, int w, int count, int px);
+
+// The − / + buttons beside a bar: a bordered square with a bold sign, filled while a button reader edits the value.
+int stepButtonSize(const Theme& t);
+void stepButton(const GfxRenderer& r, const Theme& t, int x, int y, int size, bool plus, bool solid = false);
+// The bar of the pull-down panel: a thick outlined pill, the chosen part filled.
+void barTrack(const GfxRenderer& r, const Theme& t, int x, int y, int w, int h, int permille);
+// The stepped bar: `count` cells, the first `filled` filled.
+void barCells(const GfxRenderer& r, const Theme& t, int x, int y, int w, int h, int count, int filled);
+// Up to this many steps a bar is drawn as cells; more steps make a continuous bar.
+constexpr int BAR_MAX_CELLS = 12;
+
+// A bar row: the label and the value (bold) on the first line, [−] bar [+] under them. `steps` is the number of
+// positions (>= 2), `index` the current one. focused = a button reader's selection (outline), editing = its value is
+// being changed (thicker outline, filled buttons). The touch areas come back in `minus`, `plus` and `bar` (the
+// buttons' areas reach the row's edges and half the gap to the bar). choices = the steps are options of a list
+// (one cell per option, the chosen one and those before it filled); otherwise the lowest step is an empty bar.
+struct BarHits {
+  Box minus;
+  Box plus;
+  Box bar;
+};
+int barRowHeight(const GfxRenderer& r, const Theme& t);
+BarHits barRow(const GfxRenderer& r, const Theme& t, int x, int y, int w, const char* label, const char* value,
+               int steps, int index, bool focused = false, bool editing = false, bool divider = true,
+               bool choices = false);
+// The bar position (0..steps-1) a tap at px chooses on a bar from barRow (same `choices` as there).
+int barIndexAt(const Box& bar, int steps, int px, bool choices = false);
+
+// A row with the label above a full-width control (a two- or three-way switch whose labels do not fit beside it).
+// A setting that cannot be changed now: its label and value greyed (every other pixel cleared), a note line with
+// the reason under them; `focused` draws the button cursor's outline.
+int disabledRowHeight(const GfxRenderer& r, const Theme& t);
+void disabledRow(const GfxRenderer& r, const Theme& t, int x, int y, int w, const char* label, const char* value,
+                 const char* reason, bool focused, bool divider = true);
+// Greys whatever is drawn in the rectangle (clears every other pixel in a checker).
+void dim(const GfxRenderer& r, int x, int y, int w, int h);
+int stackedRowHeight(const GfxRenderer& r, const Theme& t);
+// Draws the label (and the focus outline / divider); returns the centre line of the control under it.
+int stackedRow(const GfxRenderer& r, const Theme& t, int x, int y, int w, const char* label, bool focused,
+               bool divider = true);
+
 }  // namespace ink

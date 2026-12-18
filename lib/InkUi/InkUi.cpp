@@ -725,4 +725,205 @@ void stepper(const GfxRenderer& r, const Theme& t, int xRight, int cy, const cha
   }
 }
 
+// --- Unified controls ---
+
+int segmentedWidth(const GfxRenderer& r, const Theme& t, const char* const* labels, const int count) {
+  int total = 0;
+  for (int i = 0; i < count; ++i) total += textWidth(r, t.secondary, labels[i]) + 2 * t.pad;
+  return total;
+}
+
+bool segmentedFill(const GfxRenderer& r, const Theme& t, const int x, const int cy, const int w,
+                   const char* const* labels, int count, const int selected, const bool inverted) {
+  count = std::clamp(count, 1, 8);
+  const int cell = w / count;
+  for (int i = 0; i < count; ++i) {
+    if (textWidth(r, t.secondary, labels[i]) + t.pad > cell) return false;
+  }
+  const int h = t.controlH;
+  const int y = cy - h / 2;
+  const bool ink = !inverted;
+  roundFill(r, x, y, w, h, t.radius, !ink);
+  for (int i = 0; i < count; ++i) {
+    const int cx = x + i * cell;
+    const int cw = i == count - 1 ? w - i * cell : cell;
+    const bool sel = i == selected;
+    if (sel) {
+      r.fillRoundedRect(cx, y, cw, h, t.radius, i == 0, i == count - 1, i == 0, i == count - 1,
+                        ink ? Color::Black : Color::White);
+    } else if (i > 0 && i - 1 != selected) {
+      r.fillRect(cx, y, t.border, h, ink);
+    }
+    textCentred(r, t.secondary, cx, cw, cy, labels[i], sel ? !ink : ink);
+  }
+  roundFrame(r, x, y, w, h, t.radius, t.border, ink);
+  return true;
+}
+
+int segmentedCellAt(const int x, const int w, const int count, const int px) {
+  if (count <= 0 || w <= 0) return 0;
+  return std::clamp((px - x) * count / w, 0, count - 1);
+}
+
+int stepButtonSize(const Theme& t) {
+  // Touch: a 7 mm button (its touch area reaches further, see barRow). Buttons: only a sign of the keys.
+  return t.touch ? mm(t, 7.0f) : t.controlH;
+}
+
+void stepButton(const GfxRenderer& r, const Theme& t, const int x, const int y, const int size, const bool plus,
+                const bool solid) {
+  const int stroke = std::max(t.border + 1, size / 12);
+  roundFill(r, x, y, size, size, t.radius, solid);
+  roundFrame(r, x, y, size, size, t.radius, t.border, true);
+  const int arm = size * 3 / 10;
+  const int cx = x + size / 2;
+  const int cy = y + size / 2;
+  r.fillRect(cx - arm, cy - stroke / 2, 2 * arm, stroke, !solid);
+  if (plus) r.fillRect(cx - stroke / 2, cy - arm, stroke, 2 * arm, !solid);
+}
+
+void barTrack(const GfxRenderer& r, const Theme& t, const int x, const int y, const int w, const int h,
+              const int permille) {
+  const int radius = h / 2;
+  roundFill(r, x, y, w, h, radius, false);
+  const int fill = w * std::clamp(permille, 0, 1000) / 1000;
+  if (fill > 0) {
+    // The filled part keeps the pill's round left end; its right end is square (a rounded clip of a black bar).
+    r.fillRoundedRect(x, y, std::max(fill, std::min(w, 2 * radius)), h, radius, true, fill >= w, true, fill >= w,
+                      Color::Black);
+  }
+  roundFrame(r, x, y, w, h, radius, t.border, true);
+}
+
+void barCells(const GfxRenderer& r, const Theme& t, const int x, const int y, const int w, const int h,
+              int count, const int filled) {
+  count = std::max(1, count);
+  const int gap = std::max(2, t.border * 2);
+  const int cell = (w - (count - 1) * gap) / count;
+  const int radius = std::max(2, t.radius / 2);
+  for (int i = 0; i < count; ++i) {
+    const int cx = x + i * (cell + gap);
+    const int cw = i == count - 1 ? x + w - cx : cell;
+    if (i < filled) {
+      roundFill(r, cx, y, cw, h, radius, true);
+    } else {
+      roundFill(r, cx, y, cw, h, radius, false);
+      roundFrame(r, cx, y, cw, h, radius, t.border, true);
+    }
+  }
+}
+
+int barRowHeight(const GfxRenderer& r, const Theme& t) {
+  return t.pad / 2 + r.getLineHeight(t.body.id) + t.pad / 2 + stepButtonSize(t) + t.pad;
+}
+
+BarHits barRow(const GfxRenderer& r, const Theme& t, const int x, const int y, const int w, const char* label,
+               const char* value, int steps, int index, const bool focused, const bool editing, const bool divider,
+               const bool choices) {
+  steps = std::max(2, steps);
+  index = std::clamp(index, 0, steps - 1);
+  const int h = barRowHeight(r, t);
+  if (focused) {
+    const int stroke = editing ? t.focus : t.border;
+    roundFrame(r, x - t.pad / 2, y + t.hairline, w + t.pad, h - 2 * t.hairline, t.radius, stroke, true);
+  }
+  const int lh = r.getLineHeight(t.body.id);
+  const int ty = y + t.pad / 2;
+  const Font vf{t.body.id, EpdFontFamily::BOLD};
+  const int vw = value && *value ? std::min(textWidth(r, vf, value), w / 2) : 0;
+  if (vw > 0) textFit(r, vf, x + w - vw, ty, value, vw);
+  const Font lf{t.body.id, focused ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
+  textFit(r, lf, x, ty, label, w - vw - t.gap);
+
+  const int b = stepButtonSize(t);
+  const int by = ty + lh + t.pad / 2;
+  const int gap = t.gap;
+  stepButton(r, t, x, by, b, false, editing);
+  stepButton(r, t, x + w - b, by, b, true, editing);
+  const int barX = x + b + gap;
+  const int barW = std::max(1, w - 2 * (b + gap));
+  const int steps1 = steps - 1;
+  if (choices && steps <= BAR_MAX_CELLS) {
+    // One cell per option, the chosen one and those before it filled.
+    const int barH = std::max(t.controlH / 2, b * 3 / 5);
+    barCells(r, t, barX, by + (b - barH) / 2, barW, barH, steps, index + 1);
+  } else if (!choices && steps <= BAR_MAX_CELLS + 1) {
+    // Cells: one per step above the lowest (the lowest = none filled).
+    const int barH = std::max(t.controlH / 2, b * 3 / 5);
+    barCells(r, t, barX, by + (b - barH) / 2, barW, barH, steps1, index);
+  } else {
+    const int barH = std::max(t.controlH / 2, b * 3 / 5);
+    barTrack(r, t, barX, by + (b - barH) / 2, barW, barH, index * 1000 / steps1);
+  }
+  if (divider && !focused) r.fillRect(x, y + h - t.hairline, w, t.hairline, true);
+
+  BarHits hits;
+  // The controls' strip only (from half a gap above the buttons to the row's end): a tap on the label line changes
+  // nothing.
+  const int hy = by - t.pad / 2;
+  const int hh = y + h - hy;
+  hits.minus = Box{x - t.pad, hy, b + t.pad + gap / 2, hh};
+  hits.plus = Box{x + w - b - gap / 2, hy, b + gap / 2 + t.pad, hh};
+  hits.bar = Box{barX, hy, barW, hh};
+  return hits;
+}
+
+int barIndexAt(const Box& bar, int steps, const int px, const bool choices) {
+  steps = std::max(2, steps);
+  if (bar.w <= 0) return 0;
+  const int steps1 = steps - 1;
+  if (choices && steps <= BAR_MAX_CELLS) return std::clamp((px - bar.x) * steps / bar.w, 0, steps1);
+  if (!choices && steps <= BAR_MAX_CELLS + 1) {
+    // A tap on cell i fills it (index i + 1); a tap left of the first cell's middle empties the bar.
+    const int cell = std::clamp((px - bar.x) * steps1 / bar.w, 0, steps1 - 1);
+    const int cellW = bar.w / steps1;
+    if (cell == 0 && px - bar.x < cellW / 3) return 0;
+    return cell + 1;
+  }
+  return std::clamp(((px - bar.x) * steps1 + bar.w / 2) / bar.w, 0, steps1);
+}
+
+int stackedRowHeight(const GfxRenderer& r, const Theme& t) {
+  return t.pad / 2 + r.getLineHeight(t.body.id) + t.pad / 2 + t.controlH + t.pad;
+}
+
+int stackedRow(const GfxRenderer& r, const Theme& t, const int x, const int y, const int w, const char* label,
+               const bool focused, const bool divider) {
+  const int h = stackedRowHeight(r, t);
+  if (focused) roundFrame(r, x - t.pad / 2, y + t.hairline, w + t.pad, h - 2 * t.hairline, t.radius, t.border, true);
+  const Font lf{t.body.id, focused ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
+  const int ty = y + t.pad / 2;
+  textFit(r, lf, x, ty, label, w);
+  if (divider && !focused) r.fillRect(x, y + h - t.hairline, w, t.hairline, true);
+  return ty + r.getLineHeight(t.body.id) + t.pad / 2 + t.controlH / 2;
+}
+
+void dim(const GfxRenderer& r, const int x, const int y, const int w, const int h) {
+  for (int py = y; py < y + h; ++py) {
+    for (int px = x + ((x + py) & 1); px < x + w; px += 2) r.drawPixel(px, py, false);
+  }
+}
+
+int disabledRowHeight(const GfxRenderer& r, const Theme& t) {
+  return std::max(t.rowH, t.pad / 2 + r.getLineHeight(t.body.id) + t.pad / 4 + r.getLineHeight(t.secondary.id) + t.pad / 2);
+}
+
+void disabledRow(const GfxRenderer& r, const Theme& t, const int x, const int y, const int w, const char* label,
+                 const char* value, const char* reason, const bool focused, const bool divider) {
+  const int h = disabledRowHeight(r, t);
+  const int bodyH = r.getLineHeight(t.body.id);
+  const int smallH = r.getLineHeight(t.secondary.id);
+  const int top = y + (h - bodyH - t.pad / 4 - smallH) / 2;
+  int valueW = 0;
+  if (value && *value) {
+    valueW = std::min(textWidth(r, t.secondary, value), w / 2);
+    textFit(r, t.secondary, x + w - valueW, top + (bodyH - smallH) / 2, value, valueW);
+  }
+  textFit(r, t.body, x, top, label, std::max(0, w - valueW - t.gap));
+  if (reason && *reason) textFit(r, t.secondary, x, top + bodyH + t.pad / 4, reason, w);
+  dim(r, x, y + t.hairline, w, h - 2 * t.hairline);
+  if (focused) roundFrame(r, x - t.pad / 2, y + t.hairline, w + t.pad, h - 2 * t.hairline, t.radius, t.border, true);
+  if (divider && !focused) r.fillRect(x, y + h - t.hairline, w, t.hairline, true);
+}
+
 }  // namespace ink

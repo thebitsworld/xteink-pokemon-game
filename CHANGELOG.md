@@ -2,6 +2,13 @@
 
 ### Changed
 
+- **The same controls everywhere**: in Settings, on/off settings are round switches, settings with two or three short
+  choices are text switches (beside the name, or under it when they do not fit), longer lists open a list; numbers and
+  ordered choices (line spacing, word and character spacing, margins, sleep time, refresh frequency...) are bars with
+  bordered − / + buttons that are easy to hit, and a tap or drag on the bar. On button readers Confirm starts changing a
+  bar, Left / Right move one step, Up / Down five, Confirm or Back ends. The pull-down panel gets − / + buttons beside
+  brightness and warmth and a stepped volume bar; the reader menu, Go to % and the interval pickers use the same bar
+  and buttons. A setting that cannot be changed now is greyed with the reason under it.
 - **Pokémon and Vạn Quyển tab pages**, on every reader: the Pokémon tab shows the leading Pokémon, the party with the
   gym badges beside it, what waits, the six coming-up counters in two columns and a Play button; the Vạn Quyển tab
   shows the cultivator meditating in the cave, the realm and stage with its qi bar, what waits and a Play button. Both
