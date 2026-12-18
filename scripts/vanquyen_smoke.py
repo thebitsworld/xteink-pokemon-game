@@ -38,18 +38,23 @@ SAVE_ENV = {
     "VQ_ROOTS": "3000,9000,2000,7000,1500", "VQ_CO_DUYEN": "0",
 }
 
-# Key readers (X3) and the X4 Pro (keys and touch): the card on Hôm nay is reached with Up.
+# Key readers (X3) and the X4 Pro (keys and touch): Left three times goes Hôm nay -> Cài đặt -> Ứng dụng -> the
+# Vạn Quyển tab, whose page opens the game with Confirm. Not through Thư viện: in a simulator its first scan starts
+# two seconds in and a Right pressed then was sometimes lost.
 KEY_ROUTES = {
-    "pages": ("3000:UP;4000:CONFIRM;8000:CONFIRM;11000:RIGHT;14000:RIGHT;17000:RIGHT;20000:RIGHT;23000:RIGHT;26000:QUIT",
-              ["10000:cave", "13000:tu-luyen", "16000:linh-thu", "19000:bao-kho", "22000:bi-canh", "25000:tong-mon"]),
-    "fight": ("3000:UP;4000:CONFIRM;8000:CONFIRM;10000:CONFIRM;13000:CONFIRM;15000:CONFIRM;18000:QUIT",
-              ["12000:battle", "17000:turn"]),
-    "map": ("3000:UP;4000:CONFIRM;8000:CONFIRM;10000:RIGHT;11000:RIGHT;12000:RIGHT;13000:RIGHT;15000:CONFIRM;"
-            "18000:RIGHT;20000:QUIT",
-            ["14500:bi-canh", "17500:map", "19500:map-step"]),
+    "pages": ("1000:LEFT;3000:LEFT;5000:LEFT;6000:CONFIRM;10000:CONFIRM;"
+              "13000:RIGHT;16000:RIGHT;19000:RIGHT;22000:RIGHT;25000:RIGHT;28000:QUIT",
+              ["12000:cave", "15000:tu-luyen", "18000:linh-thu", "21000:bao-kho", "24000:bi-canh", "27000:tong-mon"]),
+    "fight": ("1000:LEFT;3000:LEFT;5000:LEFT;6000:CONFIRM;10000:CONFIRM;"
+              "12000:CONFIRM;15000:CONFIRM;17000:CONFIRM;20000:QUIT",
+              ["14000:battle", "19000:turn"]),
+    "map": ("1000:LEFT;3000:LEFT;5000:LEFT;6000:CONFIRM;10000:CONFIRM;"
+            "12000:RIGHT;13000:RIGHT;14000:RIGHT;15000:RIGHT;17000:CONFIRM;"
+            "20000:RIGHT;22000:QUIT",
+            ["16500:bi-canh", "19500:map", "21500:map-step"]),
 }
-# The Plus (touch only): the card's spot on Hôm nay, the OK button, the page tabs along the bottom.
-PLUS_OPEN = "3000:TAP:509,942;7000:TAP:340,1165"
+# The Plus (touch only): the Vạn Quyển tab's icon, its page's Play button, the OK button, the page tabs along the bottom.
+PLUS_OPEN = "2000:TAP:450,1160;4000:TAP:340,1053;7000:TAP:340,1165"
 PLUS_TABS = {"tu-luyen": 165, "linh-thu": 275, "bao-kho": 385, "bi-canh": 490, "tong-mon": 610}
 PLUS_ROUTES = {
     "pages": (PLUS_OPEN + "".join(f";{10000 + 3000 * i}:TAP:{x},1176" for i, x in enumerate(PLUS_TABS.values())) +
