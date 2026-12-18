@@ -32,7 +32,7 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
 
 ## B2. Đã phát hành v2.13.0 (2026-12-17), chờ thử trên máy (188 còn mở)
 
-Bản xem trước 452c76115 ở prerelease `ui-preview-452c76115` của thebitsworld/xteink-pokemon-fonts (chưa có TTF); ảnh
+Prerelease xem trước `ui-preview-452c76115` đã xoá 2026-12-18 (thay bằng v2.13.0). Ảnh
 test mới nhất ở C:/Users/VuTQ/firmware-builds/test-<hash> (mới nhất test-d0ed2650c; X4 Pro, Plus đang chạy a251cc2f0 = mã d0ed2650c; X3: ảnh d4f79d47f trên thẻ, chưa thử). Ảnh phát hành: release v2.13.0.
 
 178. [vừa/lớn] **Hướng dẫn bắt đầu khi cài mới** (chủ duyệt 2026-12-16). Hiện một lần khi cài mới (thẻ chưa có tệp
