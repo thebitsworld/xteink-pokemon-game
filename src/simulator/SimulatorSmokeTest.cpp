@@ -4488,6 +4488,9 @@ class SimulatorSmokeTest {
       mappedInputManager.simulatorInjectPress(MappedInputManager::Button::Confirm);  // the popup acts on the press
       editor.loop();
       mappedInputManager.simulatorClearInputFrame();
+      mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);  // ends that press only
+      editor.loop();
+      mappedInputManager.simulatorClearInputFrame();
       if (editor.simulatorOptionPopupActive() || SETTINGS.pageTurnGesture != gestureBefore)
         fail("Disabled page gesture changed");
       SETTINGS.disablePageTurnGestures = 0;
