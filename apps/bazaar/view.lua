@@ -126,9 +126,14 @@ function V.draw()
         smudge.text(menuButtonX() + 40, L.top + 3, "Menu", "ui12", "bold", "center", true)
     end
     local me, dev = game.players[1], game.players[2]
-    smudge.text(16, L.top + 32, string.format("Device: %d cards, %d camels   You: %d rupees, %d camels   Seals %d-%d",
-                                              B.handSize(dev), dev.camels, me.rupees, me.camels, game.seals[1],
-                                              game.seals[2]), "ui10", "regular", "left", true)
+    -- The seals go under the deck and bonus counts: on one line with the rest they ran off a 480-528 px screen.
+    local counts = string.format("Device: %d cards, %d camels   You: %d rupees, %d camels", B.handSize(dev), dev.camels,
+                                 me.rupees, me.camels)
+    if smudge.text_width(counts, "ui10", "regular") > w - 32 then
+        counts = string.format("Device: %d cards, %d camels  You: %d rupees, %d camels", B.handSize(dev), dev.camels,
+                               me.rupees, me.camels)
+    end
+    smudge.text(16, L.top + 32, counts, "ui10", "regular", "left", true)
     -- Token piles, top first, and what is left of the deck.
     for good = 1, 6 do
         local y = L.piles + (good - 1) * 22
@@ -140,6 +145,8 @@ function V.draw()
     smudge.text(w - 16, L.piles, string.format("Deck %d", #game.deck), "ui10", "bold", "right", true)
     smudge.text(w - 16, L.piles + 22, string.format("Bonus 3:%d 4:%d 5:%d", #game.bonus[1], #game.bonus[2],
                                                     #game.bonus[3]), "ui10", "regular", "right", true)
+    smudge.text(w - 16, L.piles + 44, string.format("Seals %d-%d", game.seals[1], game.seals[2]), "ui10", "regular",
+                "right", true)
 
     smudge.text(16, L.market - 26, "Market", "ui10", "bold", "left", true)
     for i = 1, 5 do
