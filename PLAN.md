@@ -415,6 +415,12 @@ cục với 40+ khối.
      X4 Pro, Plus) - cần chụp từng app trên giả lập X4 Pro / Plus rồi sửa app nào lệch. Chưa xem tới: bảng nhanh /
      đèn, cuối danh sách Settings dài trên máy cảm ứng, Mạng Wi-Fi và Kiểm tra cập nhật trong simulator (treo ở
      WifiSelection), trận Pokémon hoang dã / bắt / tiến hóa, màn chờ Book card, cài đặt đọc to.
+     **Đo 2026-12-18** (`scripts/dev/sim_lua_app_shots.sh`, 52 app, lề căn chỉnh 16 px): app vẽ ra ngoài vùng an toàn:
+     X4 Pro 51, X3 40, X4 43, Plus 50; với lề mặc định X4 Pro (9/7/3/7) 23 app bị cắt (backgammon, bazaar, blockdrop,
+     caro, checkers, chess, codebreak, codex, coganh, dashboard, dice, hearts, hex, hexland, hourglass, morris, oanquan,
+     patience, phom, stopwatch, toyfront, watertracker, xiangqi). `smudge.header` / `button_hints` cũng vẽ theo cả màn.
+     Đề xuất (chờ chủ): LuaRunner dời mọi lệnh vẽ và chạm vào vùng an toàn. Ngoài ra: Bazaar trên X3 chữ tràn mép phải;
+     trên Plus nhiều app chỉ dùng một phần màn (bố cục theo cỡ X4) - việc riêng.
 ## P. Học từ CrossPoint 2.1.0 (đọc 2026-12-15, chờ chủ dự án chọn)
 
 Release 2.1.0 của crosspoint-reader/crosspoint-reader (2026-12-15, ~160 PR: sửa lỗi sau 2.0.0, nhanh hơn trên S3, hai
