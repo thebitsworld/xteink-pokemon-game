@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+### Added
+
+- **X4 Classic: a power-button log** in `/.crosspoint/power-log.txt` (why each start happened, wake presses that were
+  too short, how Desk was left). If an X4 Classic needs Power held to come back on after Desk, please send this file
+  and `/.crosspoint/desk-battery.csv`.
+
 ## [2.15.0] - 2026-12-18
 
 ### Changed
