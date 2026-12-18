@@ -2,7 +2,7 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-18 (phát hành v2.15.0; mới 196 thanh máu Vạn Quyển sau menu; 195 điều khiển thống nhất: chủ duyệt, merge vào main; mới 194 X4C Desk nháy màn / mở lại; 193 tab Pokémon và Vạn Quyển là trang có nút vào game: chủ duyệt, merge vào main; 134 app Lua trong vùng an toàn, đã chụp lại kiểm; bỏ Bazaar, Block Drop, Cult Ledger, Toy Front; 20: chủ đo dòng sạc trước; B2 v2.13.0 chủ thử: ổn, đóng nhóm, 188 sang K; 8 bỏ; 9, 109 ổn. Trước đó cùng ngày: 149, 186, 143 sửa; 156, 192, 3 và việc thử trên Plus 10, 72-76, 80, 81, 83, 107, 108 bỏ). Trước đó 2026-12-17 đêm (phát hành v2.14.0; X4 bỏ Desk, Desk PC tắt mặc định, 189 xong, Vạn Quyển X4; mới 192; 191 X4 Classic theo X4 Pro; mới 190 nghe nhạc MP3 / FLAC; 4-7 và 49 thử trên máy: ổn; phát hành v2.13.0: nhóm B2 178, 180-185 và việc ngày 17; 53, 115 bỏ; đối chiếu lại với main d0ed2650c, đã push: 3, 160, 161, 163, 166, 167 và phần nhỏ của 134 đã làm; 114, 142, 177, 187 bỏ; 148 / 179 smoke đã sửa). Trước đó cùng ngày (đối chiếu với code: mục đã làm ở nhóm A chuyển sang B2 "Trên main, chưa phát hành", 157-158 sang "Đã xong", CBZ 119/144-147 sang "Đã bỏ", 162 và 164 đã có sẵn, 152 gộp vào 179; mới 186-188). Trước đó cùng ngày (180 TTF đầy đủ mọi máy có PSRAM; 185 font giao diện Plus gọn lại, nén, giải nén lên PSRAM: đã làm; Hỏi AI bật lại trên Plus - 184). Trước đó 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-18 (phát hành v2.15.0; mới 196 thanh máu Vạn Quyển sau menu; 195 điều khiển thống nhất: chủ duyệt, merge vào main; mới 194 X4C Desk nháy màn / mở lại; 193 tab Pokémon và Vạn Quyển là trang có nút vào game: chủ duyệt, merge vào main; 134 app Lua trong vùng an toàn, đã chụp lại kiểm; bỏ Bazaar, Block Drop, Cult Ledger, Toy Front; 20 bỏ (sạc ~888 mA ở 71%); B2 v2.13.0 chủ thử: ổn, đóng nhóm, 188 sang K; 8 bỏ; 9, 109 ổn. Trước đó cùng ngày: 149, 186, 143 sửa; 156, 192, 3 và việc thử trên Plus 10, 72-76, 80, 81, 83, 107, 108 bỏ). Trước đó 2026-12-17 đêm (phát hành v2.14.0; X4 bỏ Desk, Desk PC tắt mặc định, 189 xong, Vạn Quyển X4; mới 192; 191 X4 Classic theo X4 Pro; mới 190 nghe nhạc MP3 / FLAC; 4-7 và 49 thử trên máy: ổn; phát hành v2.13.0: nhóm B2 178, 180-185 và việc ngày 17; 53, 115 bỏ; đối chiếu lại với main d0ed2650c, đã push: 3, 160, 161, 163, 166, 167 và phần nhỏ của 134 đã làm; 114, 142, 177, 187 bỏ; 148 / 179 smoke đã sửa). Trước đó cùng ngày (đối chiếu với code: mục đã làm ở nhóm A chuyển sang B2 "Trên main, chưa phát hành", 157-158 sang "Đã xong", CBZ 119/144-147 sang "Đã bỏ", 162 và 164 đã có sẵn, 152 gộp vào 179; mới 186-188). Trước đó cùng ngày (180 TTF đầy đủ mọi máy có PSRAM; 185 font giao diện Plus gọn lại, nén, giải nén lên PSRAM: đã làm; Hỏi AI bật lại trên Plus - 184). Trước đó 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
 chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
@@ -117,16 +117,9 @@ xem "Đã bỏ" / "Đã xong".)
 
 ## D. Plus: phần cứng, độ bền
 
-20. [nhỏ] **Sạc nhanh hơn** (dpReader có vẻ ghi chip sạc) - hiện cấm ghi chip sạc ngoài ngoại lệ OTG; chỉ làm nếu chủ
-    dự án đồng ý. Đối chiếu firmware hãng v2.0.93 (2026-12-18, clone WSL `~/vendor-cmp/metalio`, `main/boards/common/
-    power/cx25601n/`): Cài đặt > Nguồn có Dòng sạc 500 / 1000 / 1500 mA, mặc định 1000 (`BOARD_CHARGE_CURRENT_*` trong
-    config.h của Plus); đặt ICHG thì đặt luôn IINDPM bằng nó; khởi động tắt watchdog I2C, VREG 4400 mV, vài thanh ghi
-    riêng (0x70 mở khoá). Driver giống bản đã chép vào inkdesk-metalio (2026-11-27), chỉ khác cách viết. Firmware này
-    không ghi gì nên chip giữ giá trị hãng để lại hoặc mặc định của chip (chưa biết). Bước đầu: chủ đọc dòng vào pin trên
-    trang Pin khi cắm cục sạc 5 V / 2 A; nếu ~500 mA thì đáng làm.
-    **Chủ chọn 2026-12-18: đo trước (máy), không code.** Khi pin dưới ~70%, cắm cục sạc 5 V / 2 A (không phải cổng máy
-    tính), chờ ~1 phút, đọc dòng vào pin ở trang Pin lúc pha sạc là CC. ~400-500 mA: làm cài đặt Dòng sạc 500 / 1000 /
-    1500 (ghi ICHG + IINDPM, tắt watchdog I2C; cần chủ duyệt mở rộng ngoại lệ ghi chip sạc); ~900 mA trở lên: bỏ 20.
+(20 sạc nhanh hơn - bỏ 2026-12-18: xem "Đã bỏ".)
+
+Không còn việc.
 
 ## E. Đọc sách (mọi máy trừ khi ghi chú)
 
@@ -519,6 +512,8 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã bỏ (quyết định của chủ dự án)
 
+- 2026-12-18: **20** sạc nhanh hơn trên Plus: chủ đo dòng sạc ~888 mA ở 71% (cục sạc thường), đã ngang mặc định 1000 mA
+  của firmware hãng; mức 1500 mA chỉ nhanh ở đoạn pin thấp, nóng hơn và phải mở thêm ngoại lệ ghi chip sạc.
 - 2026-12-18: **8** tay bấm Bluetooth trên Plus (chưa thử với tay bấm thật; shim NimBLEIdf vẫn bật).
 - 2026-12-18: **66 F** thu gọn bảng glyph font có sẵn (~130-200 KB flash; rủi ro vẽ chữ sai, font trên thẻ) và **66 G**
   thu gọn bảng khoá i18n (~60 KB; gói ngôn ngữ phải tải lại, xung đột khi lấy code CrossInk).
