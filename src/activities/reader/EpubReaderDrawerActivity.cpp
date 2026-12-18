@@ -829,8 +829,15 @@ bool EpubReaderDrawerActivity::handleHomeGesture() {
 void EpubReaderDrawerActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
   auto* self = static_cast<EpubReaderDrawerActivity*>(user);
   self->buttonFocusActive = false;
-  self->state.selectedIndex = event.value;
   self->app.clearTapFlash();
+  if (event.value >= SWITCH_CELL_BASE) {
+    const int index = event.value % SWITCH_CELL_BASE;
+    const auto& rows = self->activeRows();
+    self->state.selectedIndex = static_cast<int16_t>(index);
+    if (index < static_cast<int>(rows.size())) self->setRowSwitch(rows[static_cast<size_t>(index)], event.value / SWITCH_CELL_BASE - 1);
+    return;
+  }
+  self->state.selectedIndex = event.value;
   self->activateListIndex(event.value);
 }
 
@@ -1247,7 +1254,57 @@ void EpubReaderDrawerActivity::buildRows(UiApp::ScreenType& screen) {
       screen.toggleRow(toggle, buttonDevice ? rowHeight : 0);
     } else {
       const fui::Rect rowBounds{screen.body().x, screen.body().y, screen.body().width, rowHeight};
+      const char* choices[3] = {};
+      int current = 0;
+      const int choiceCount = state.pane == ReaderDrawerPane::Root ? rowSwitchChoices(row, choices, current) : 0;
+      int16_t cellW = 0;
+      if (choiceCount > 0) {
+        for (int c = 0; c < choiceCount; ++c) {
+          cellW = std::max<int16_t>(cellW, screen.target().measureText(props.valueText.font, choices[c], props.valueText).width);
+        }
+        cellW = static_cast<int16_t>(cellW + screen.theme().spaceMd * 2);
+        const int16_t labelW = screen.target().measureText(props.labelText.font, props.label, props.labelText).width;
+        if (cellW * choiceCount > rowBounds.width / 2 ||
+            labelW + screen.theme().spaceMd + cellW * choiceCount > rowBounds.width - screen.theme().spaceMd * 2) {
+          cellW = 0;  // too wide: the value and the option list, as for four or more choices
+        }
+      }
+      if (cellW > 0) {
+        props.value = nullptr;
+        props.drawChevron = false;
+      }
       screen.settingRow(props, buttonDevice ? rowHeight : 0);
+      if (cellW > 0) {
+        // The text switch at the row's end: equal cells, the chosen one black.
+        const auto& t = inkTheme(renderer);
+        const int16_t rowH = static_cast<int16_t>(screen.body().y - rowBounds.y);
+        const int16_t segH = static_cast<int16_t>(std::min<int>(rowH - screen.theme().spaceSm * 2,
+                                                                screen.target().lineHeight(props.valueText.font) +
+                                                                    screen.theme().spaceSm * 2));
+        const int16_t segW = static_cast<int16_t>(cellW * choiceCount);
+        const fui::Rect seg{static_cast<int16_t>(rowBounds.right() - screen.theme().spaceMd - segW),
+                            static_cast<int16_t>(rowBounds.y + (rowH - segH) / 2), segW, segH};
+        const uint8_t radius = static_cast<uint8_t>(std::min<int>(t.radius, segH / 2));
+        const uint8_t stroke = static_cast<uint8_t>(std::max(2, t.border));
+        screen.target().fill(seg, fui::Paint::solid(fui::Color::White), radius);
+        for (int c = 0; c < choiceCount; ++c) {
+          const fui::Rect cell{static_cast<int16_t>(seg.x + cellW * c), seg.y, cellW, seg.height};
+          fui::TextStyle text = props.valueText;
+          text.align = fui::TextAlign::Center;
+          if (c == current) {
+            screen.target().fill(cell, fui::Paint::solid(fui::Color::Black), radius);
+            text.color = fui::Color::White;
+          } else if (c > 0 && c - 1 != current) {
+            screen.target().fill(fui::Rect{cell.x, seg.y, 1, seg.height}, fui::Paint::solid(fui::Color::Black));
+          }
+          const int16_t lh = screen.target().lineHeight(text.font);
+          screen.target().text(fui::Rect{cell.x, static_cast<int16_t>(cell.y + (cell.height - lh) / 2), cell.width, lh},
+                               choices[c], text);
+          screen.frame().hit(fui::Rect{cell.x, rowBounds.y, cell.width, rowH}, ACTION_ROW,
+                             static_cast<int16_t>(SWITCH_CELL_BASE * (c + 1) + top + i), fui::InputTouch);
+        }
+        screen.target().stroke(seg, fui::Paint::solid(fui::Color::Black), stroke, radius);
+      }
       if (!props.enabled) {
         // This renderer predates the SDK's gray-text API. A transparent white
         // checker mask dims only the row's existing ink, with no extra buffer.
@@ -3541,6 +3598,52 @@ const char* EpubReaderDrawerActivity::rowValue(const RowId row, char* buffer, co
     default:
       return nullptr;
   }
+}
+
+int EpubReaderDrawerActivity::rowSwitchChoices(const RowId row, const char** labels, int& current) const {
+  switch (row) {
+    case RowId::IndexingMethod:
+      labels[0] = tr(STR_INDEXING_INCREMENTAL);
+      labels[1] = tr(STR_INDEXING_FULL_SECTION);
+      current = draft.indexingMethod == 0 ? 0 : 1;
+      return 2;
+    case RowId::RenderMode:
+      labels[0] = tr(STR_RENDER_MODE_CROSSINK_DEFAULT);
+      labels[1] = tr(STR_RENDER_MODE_BALANCED);
+      labels[2] = tr(STR_RENDER_MODE_LIGHT);
+      current = std::min<int>(draft.epubRenderMode, 2);
+      return 3;
+    case RowId::PublisherFonts:
+      labels[0] = tr(STR_OFF);
+      labels[1] = tr(STR_PUBLISHER_FONTS_ACCENTS);
+      labels[2] = tr(STR_PUBLISHER_FONTS_ALL);
+      current = std::min<int>(draft.publisherFonts, 2);
+      return 3;
+    default:
+      return 0;
+  }
+}
+
+void EpubReaderDrawerActivity::setRowSwitch(const RowId row, const int index) {
+  const char* labels[3] = {};
+  int current = 0;
+  const int count = rowSwitchChoices(row, labels, current);
+  if (index < 0 || index >= count || index == current) return;
+  switch (row) {
+    case RowId::IndexingMethod:
+      draft.indexingMethod = static_cast<uint8_t>(index);
+      break;
+    case RowId::RenderMode:
+      draft.epubRenderMode = static_cast<uint8_t>(index);
+      break;
+    case RowId::PublisherFonts:
+      draft.publisherFonts = static_cast<uint8_t>(index);
+      break;
+    default:
+      return;
+  }
+  markSettingChanged(ReaderSettingsChangeMask::Relayout);
+  requestUpdate();
 }
 
 bool EpubReaderDrawerActivity::rowIsToggle(const RowId row) const {

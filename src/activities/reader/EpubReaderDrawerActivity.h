@@ -360,6 +360,11 @@ class EpubReaderDrawerActivity final : public Activity {
   const char* rowLabel(RowId row) const;
   const char* rowValue(RowId row, char* buffer, size_t bufferSize) const;
   bool rowIsToggle(RowId row) const;
+  // Rows with two or three short choices drawn as a text switch (owner's unified controls, 2026-12-18). A tap on a
+  // cell comes as ACTION_ROW with value SWITCH_CELL_BASE * (cell + 1) + list index (the handler table is full).
+  static constexpr int16_t SWITCH_CELL_BASE = 1000;
+  int rowSwitchChoices(RowId row, const char** labels, int& current) const;
+  void setRowSwitch(RowId row, int index);
   bool rowShowsNavigationCaret(RowId row) const;
   bool rowToggleValue(RowId row) const;
   const char* paneTitle() const;
