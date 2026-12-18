@@ -1,16 +1,26 @@
 ## [Unreleased]
 
-### Fixed
-
-- **Vạn Quyển tab on button readers**: the tab is now a page with a Play button, so Left / Right go on to the next tab;
-  Confirm opens the game (it used to open at once and take the keys, so the tabs stopped there).
-
 ### Changed
 
 - **Pokémon and Vạn Quyển tab pages**, on every reader: the Pokémon tab shows the leading Pokémon, the party with the
   gym badges beside it, what waits, the six coming-up counters in two columns and a Play button; the Vạn Quyển tab
   shows the cultivator meditating in the cave, the realm and stage with its qi bar, what waits and a Play button. Both
   are laid out to the screen: larger screens get more art and more waiting lines.
+- **Apps draw inside the screen calibration**: on a reader with a calibrated screen (the X4 Pro and X4 Classic by
+  default, or after Settings > Screen calibration) apps no longer draw under the panel's hidden edges; taps land where
+  they are drawn.
+
+### Removed
+
+- **Bazaar, Block Drop, Cult Ledger and Toy Front** left the App Store. A copy already on a card still runs.
+
+### Fixed
+
+- **Vạn Quyển tab on button readers**: the tab is now a page with a Play button, so Left / Right go on to the next tab;
+  Confirm opens the game (it used to open at once and take the keys, so the tabs stopped there).
+- **Library filter chips on the X3**: all five fit on the row again, and the keys skip a chip that is not shown.
+- **Underlines under Vietnamese letters** sit below the dot under the letter (ạ, ọ...) instead of across it.
+- **Hanging indents** in some EPUBs no longer push the first line past the left margin (books lay out again once).
 
 ## [2.14.0] - 2026-12-17
 

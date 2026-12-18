@@ -14,10 +14,9 @@ apps written for CrossSmudge run here unchanged. The App Store offers: Minesweep
 and Tic-Tac-Toe (against the device or a friend), Klondike Solitaire, Knucklebones and Yacht (dice games against the
 device or a friend), Nonogram (picture logic puzzles), Dungeon Map (wall in a dungeon from its clues), Checkers, Sea Battle,
 Hearts, Tide & Paper (a card game of pairs and sets), Hex, Go, Chess, Xiangqi (Chinese chess, cờ tướng),
-Bazaar (a trading card game), Whodunit (logic-grid murder mysteries),
+Whodunit (logic-grid murder mysteries),
 the party games Mind Dial, Forehead and Inner Circle (for a group around one reader),
-Cult Ledger (a solo card game), Toy Front (a strategy game of toy armies),
-2048, Blackjack, Sudoku, Block Drop, Wordle, Dice and the Codex deckbuilder; Caro (gomoku), Reversi, Dots and
+2048, Blackjack, Sudoku, Wordle, Dice and the Codex deckbuilder; Caro (gomoku), Reversi, Dots and
 Boxes, Patience (FreeCell and Spider), Logic Puzzles (Hashi, Lights Out, Slitherlink, Kakuro, Light Up), Code
 Breaker, Backgammon, Nine Men's Morris, Mancala, the Vietnamese games O An Quan, Tien Len, Phom, Sam Loc, Co Ganh and
 Co Up (hidden xiangqi), and Hexland (a hex-island trading game, X4 Pro and Metalio Plus only) - and some tools:
