@@ -268,7 +268,7 @@ void InkPokemonActivity::render(RenderLock&&) {
   }
 
   // --- Sizes at their smallest ---
-  int art = ink::mm(t, 14.0f);
+  int art = ink::mm(t, 10.0f);
   const int textBlock = titleH + secH + t.pad / 2;
   const auto cardHeight = [&](const int a) { return std::max(a, textBlock) + 2 * t.pad; };
   const int slots = static_cast<int>(pokemon::PARTY_SIZE);
@@ -279,15 +279,15 @@ void InkPokemonActivity::render(RenderLock&&) {
            static_cast<int>(pokemon::PARTY_SIZE));
   char badgeLabel[32];
   snprintf(badgeLabel, sizeof(badgeLabel), tr(STR_INK_BADGES), badges);
-  const int dot = std::max(6, capH * 2 / 3);
+  const int dot = std::max(6, capH / 2);
   const int dotGap = std::max(2, dot / 3);
-  const int badgesW = ink::textWidth(renderer, t.caption, badgeLabel) + t.gap / 2 + GYM_BADGES * dot +
+  const int badgesW = ink::textWidth(renderer, t.caption, badgeLabel) + t.gap / 3 + GYM_BADGES * dot +
                       (GYM_BADGES - 1) * dotGap;
   const bool badgesOwnLine = ink::textWidth(renderer, t.caption, partyLabel) + t.gap + badgesW > w;
   const int partyH = capH + (badgesOwnLine ? capH + under : 0) + under + slot + capH;
   const int colGap = t.gap;
   const bool twoColumns = (w - colGap) / 2 >= ink::mm(t, 32.0f);
-  const int comingRowH = secH + t.pad / 2;
+  const int comingRowH = secH + t.pad / 4;
   const int comingH = capH + under + (twoColumns ? COMING_ROWS / 2 : COMING_ROWS) * comingRowH;
   const int waitingTop = capH + under;
 
@@ -303,8 +303,8 @@ void InkPokemonActivity::render(RenderLock&&) {
   const int lineCount = std::max<int>(1, static_cast<int>(waiting.size()));
   const int lines = std::min(lineCount, 1 + extra / bodyH);
   extra -= (lines - 1) * bodyH;
-  // A larger screen: the art grows (up to 24 mm), then the gaps (up to 5 mm more each).
-  const int grow = std::min(extra / 2, std::max(0, ink::mm(t, 24.0f) - art));
+  // A larger screen: the art grows (up to 22 mm), then the gaps (up to 5 mm more each).
+  const int grow = std::min(extra / 2, std::max(0, ink::mm(t, 22.0f) - art));
   const int before = cardHeight(art);
   art += grow;
   extra -= cardHeight(art) - before;
@@ -356,7 +356,7 @@ void InkPokemonActivity::render(RenderLock&&) {
     const int by = badgesOwnLine ? y + capH + under : y;
     int bx = badgesOwnLine ? x : x + w - badgesW;
     ink::text(renderer, t.caption, bx, by, badgeLabel);
-    bx += ink::textWidth(renderer, t.caption, badgeLabel) + t.gap / 2;
+    bx += ink::textWidth(renderer, t.caption, badgeLabel) + t.gap / 3;
     const int dy = by + (capH - dot) / 2;
     for (int i = 0; i < GYM_BADGES; ++i) {
       const int dx = bx + i * (dot + dotGap);

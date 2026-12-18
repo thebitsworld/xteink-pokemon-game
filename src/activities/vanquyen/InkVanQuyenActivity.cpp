@@ -176,7 +176,7 @@ void InkVanQuyenActivity::render(RenderLock&&) {
   const int lineCount = std::max<int>(1, static_cast<int>(waiting_.size()));
   const int cardTop = titleBottom + t.gap / 2;
   const int avail = btnY - t.gap - cardTop;
-  const int minArt = artH_ > 0 ? ink::mm(t, 22.0f) : 0;
+  const int minArt = artH_ > 0 ? ink::mm(t, 20.0f) : 0;
   const auto artFor = [&](const int lines) {
     return avail - (infoH + 2 * t.border + (artH_ > 0 ? t.border : 0)) - t.gap - (capH + under + lines * bodyH);
   };
