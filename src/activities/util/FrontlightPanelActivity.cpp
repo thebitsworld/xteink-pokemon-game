@@ -846,14 +846,14 @@ void FrontlightPanelActivity::buildPanelScreen(UiApp::ScreenType& screen) {
   // The light: its bulb (tap: on/off), the bar, the percent. Then the warmth and the speaker volume (Metalio Plus).
   addBarRow(screen, screen.takeTop(rowH, panelSpaceSm).inset(sideInset),
             fui::bitmapFromIcon(Frontlight.isOn() ? icon_lightbulb_28 : icon_lightbulb_off_28), brightness,
-            ACTION_BRIGHTNESS, ACTION_TOGGLE);
+            ACTION_BRIGHTNESS, ACTION_TOGGLE, ACTION_BRIGHTNESS_STEP, BRIGHTNESS_STEP);
   if (Frontlight.hasColorTemperature()) {
     addBarRow(screen, screen.takeTop(rowH, panelSpaceSm).inset(sideInset), fui::bitmapFromIcon(icon_qp_warmth_28),
-              warmth, ACTION_WARMTH, fui::NO_ACTION);
+              warmth, ACTION_WARMTH, fui::NO_ACTION, ACTION_WARMTH_STEP, BRIGHTNESS_STEP);
   }
   if (plusaudio::available()) {
     addBarRow(screen, screen.takeTop(rowH, panelSpaceSm).inset(sideInset), fui::bitmapFromIcon(icon_qp_volume_28),
-              volume, ACTION_VOLUME, fui::NO_ACTION);
+              volume, ACTION_VOLUME, fui::NO_ACTION, ACTION_VOLUME_STEP, 1, 10);
   }
 
 #if CROSSINK_AUDIOBOOK
@@ -995,10 +995,13 @@ void FrontlightPanelActivity::drawBookProgress() {
   ReaderBookSummary::draw(renderer, Rect{safe.x, y, safe.width, 0}, bookSummaryChapter(), progress);
 }
 
-// xteink-pokemon: an icon, a thick bar (tap or drag anywhere on it), the percent on the right.
+// xteink-pokemon: an icon, a bordered − button, a thick bar (tap or drag anywhere on it; `cells` > 0 draws that many
+// steps), a bordered + button, the percent on the right (owner's unified controls, 2026-12-18). The − / + hit areas
+// reach from the icon to the bar and from the bar to the row's end, so a slightly missed tap still counts.
 void FrontlightPanelActivity::addBarRow(UiApp::ScreenType& screen, const fui::Rect& row, const fui::BitmapRef icon,
                                         const uint8_t value, const fui::ActionId sliderAction,
-                                        const fui::ActionId iconAction) {
+                                        const fui::ActionId iconAction, const fui::ActionId stepAction,
+                                        const int stepValue, const int cells) {
   const auto& theme = screen.theme();
   const fui::Rect iconRect{row.x, row.y, BAR_ICON, row.height};
   screen.target().bitmap(iconRect, icon, fui::BitmapMode::Center);
@@ -1019,9 +1022,25 @@ void FrontlightPanelActivity::addBarRow(UiApp::ScreenType& screen, const fui::Re
                                  static_cast<int16_t>(row.y + (row.height - lh) / 2), percentW, lh},
                        text, percent);
 
-  const int16_t barX = static_cast<int16_t>(row.x + BAR_ICON + theme.spaceMd);
-  const fui::Rect barRect{barX, row.y, static_cast<int16_t>(row.right() - percentW - theme.spaceMd - barX),
-                          row.height};
+  // The buttons: square, a little shorter than the row.
+  const int16_t button = static_cast<int16_t>(std::max<int>(24, row.height - 8));
+  const int16_t buttonY = static_cast<int16_t>(row.y + (row.height - button) / 2);
+  const int16_t minusX = static_cast<int16_t>(row.x + BAR_ICON + theme.spaceMd);
+  const int16_t plusX = static_cast<int16_t>(row.right() - percentW - theme.spaceMd - button);
+  const int16_t barX = static_cast<int16_t>(minusX + button + theme.spaceMd);
+  const int16_t barRight = static_cast<int16_t>(plusX - theme.spaceMd);
+  drawInkStepButton(screen.target(), fui::Rect{minusX, buttonY, button, button}, false);
+  drawInkStepButton(screen.target(), fui::Rect{plusX, buttonY, button, button}, true);
+  if (stepAction != fui::NO_ACTION) {
+    const int16_t iconEnd = static_cast<int16_t>(row.x + BAR_ICON + theme.spaceSm);
+    screen.frame().hit(fui::Rect{iconEnd, row.y, static_cast<int16_t>(barX - iconEnd), row.height}, stepAction,
+                       -stepValue, fui::InputTouch);
+    screen.frame().hit(fui::Rect{barRight, row.y, static_cast<int16_t>(row.right() + theme.spaceSm - barRight),
+                                 row.height},
+                       stepAction, stepValue, fui::InputTouch);
+  }
+
+  const fui::Rect barRect{barX, row.y, static_cast<int16_t>(std::max<int>(1, barRight - barX)), row.height};
   fui::SliderProps bar;
   bar.value = value;
   bar.max = 100;
@@ -1034,9 +1053,26 @@ void FrontlightPanelActivity::addBarRow(UiApp::ScreenType& screen, const fui::Re
   bar.border = fui::Paint::none();
   bar.knobWidth = 4;
   bar.horizontalPadding = 0;
-  fui::slider(screen.frame(), barRect, bar);
   const fui::Rect track{barRect.x, static_cast<int16_t>(barRect.y + (barRect.height - bar.trackHeight) / 2),
                         barRect.width, bar.trackHeight};
+  if (cells > 0) {
+    // A stepped bar (the volume's 10 % steps): the slider only takes the taps and drags; the cells are drawn over it.
+    bar.fill = fui::Paint::none();
+    bar.track = fui::Paint::none();
+    fui::slider(screen.frame(), barRect, bar);
+    const int16_t gap = static_cast<int16_t>(std::max(2, track.height / 6));
+    const int filled = (value * cells + 50) / 100;
+    for (int i = 0; i < cells; ++i) {
+      const int16_t x0 = static_cast<int16_t>(track.x + (track.width + gap) * i / cells);
+      const int16_t x1 = static_cast<int16_t>(track.x + (track.width + gap) * (i + 1) / cells - gap);
+      const fui::Rect cell{x0, track.y, static_cast<int16_t>(std::max(1, x1 - x0)), track.height};
+      const uint8_t radius = static_cast<uint8_t>(std::min<int>(6, cell.width / 4));
+      if (i < filled) screen.target().fill(cell, fui::Paint::solid(fui::Color::Black), radius);
+      screen.target().stroke(cell, fui::Paint::solid(fui::Color::Black), 2, radius);
+    }
+    return;
+  }
+  fui::slider(screen.frame(), barRect, bar);
   screen.target().stroke(track, fui::Paint::solid(fui::Color::Black), 2, bar.radius);
 }
 

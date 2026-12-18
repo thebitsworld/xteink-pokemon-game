@@ -269,19 +269,22 @@ void drawReaderSliderRow(fui::Screen<MaxInteractions>& screen, const ReaderSlide
     step.inputMask = fui::InputTouch;
     step.enabled = row.enabled;
     step.minTouchSize = stepWidth;
-    step.label = "-";
+    step.label = "";
     step.action = row.decrement;
     step.value = -1;
     step.hitPadding.right = screen.theme().spaceSm;
     fui::button(screen.frame(), fui::Rect{band.x, band.y, stepWidth, band.height}, step);
 
     const int16_t plusX = static_cast<int16_t>(band.right() - stepWidth);
-    step.label = "+";
+    step.label = "";
     step.action = row.increment;
     step.value = 1;
     step.hitPadding.left = screen.theme().spaceSm;
     step.hitPadding.right = 0;
     fui::button(screen.frame(), fui::Rect{plusX, band.y, stepWidth, band.height}, step);
+    // Bordered − / + (owner's unified controls, 2026-12-18): the buttons' lanes stay the hit areas.
+    drawInkStepButton(screen.target(), fui::Rect{band.x, band.y, stepWidth, band.height}, false, row.enabled);
+    drawInkStepButton(screen.target(), fui::Rect{plusX, band.y, stepWidth, band.height}, true, row.enabled);
   }
 
   const fui::Rect trackRect = band.inset(fui::Insets{0, sideGap, 0, sideGap});
@@ -290,8 +293,7 @@ void drawReaderSliderRow(fui::Screen<MaxInteractions>& screen, const ReaderSlide
   slider.max = row.max;
   slider.action = row.sliderAction;
   slider.inputMask = fui::InputTouch | fui::InputDrag;
-  applyInkSlider(slider);
-  slider.horizontalPadding = 0;
+  applyInkBar(slider, inkBarHeight(band.height));
   slider.minTouchSize = screen.theme().minTouchSize;
   slider.enabled = row.enabled;
 
@@ -311,6 +313,7 @@ void drawReaderSliderRow(fui::Screen<MaxInteractions>& screen, const ReaderSlide
     screen.target().text(valueRect, row.value, valueStyle);
   }
   fui::slider(screen.frame(), trackRect, slider);
+  drawInkBarOutline(screen.target(), trackRect, slider);
 
   if (!row.compact && (row.minimumLabel || row.maximumLabel)) {
     const int16_t plusX = static_cast<int16_t>(band.right() - stepWidth);
@@ -1399,8 +1402,9 @@ void EpubReaderDrawerActivity::buildPercentSlider(UiApp::ScreenType& screen) {
   fui::SliderProps slider;
   slider.value = percent / 10;
   slider.max = 1000;
-  applyInkSlider(slider);
+  applyInkBar(slider, inkBarHeight(row.height));
   fui::slider(screen.frame(), row, slider);
+  drawInkBarOutline(screen.target(), row, slider);
 
   drawButtonSliderStepHints(screen, 1, 10, "%");
   screen.spacer(theme.spaceSm);

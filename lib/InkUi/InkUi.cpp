@@ -858,9 +858,13 @@ BarHits barRow(const GfxRenderer& r, const Theme& t, const int x, const int y, c
   if (divider && !focused) r.fillRect(x, y + h - t.hairline, w, t.hairline, true);
 
   BarHits hits;
-  hits.minus = Box{x - t.pad, y, b + t.pad + gap / 2, h};
-  hits.plus = Box{x + w - b - gap / 2, y, b + gap / 2 + t.pad, h};
-  hits.bar = Box{barX, y, barW, h};
+  // The controls' strip only (from half a gap above the buttons to the row's end): a tap on the label line changes
+  // nothing.
+  const int hy = by - t.pad / 2;
+  const int hh = y + h - hy;
+  hits.minus = Box{x - t.pad, hy, b + t.pad + gap / 2, hh};
+  hits.plus = Box{x + w - b - gap / 2, hy, b + gap / 2 + t.pad, hh};
+  hits.bar = Box{barX, hy, barW, hh};
   return hits;
 }
 

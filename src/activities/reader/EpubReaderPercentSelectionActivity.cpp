@@ -412,8 +412,9 @@ void EpubReaderPercentSelectionActivity::buildPercentScreen(UiApp::ScreenType& s
   sliderProps.value =
       mode == Mode::StablePage ? stablePageToPermille(value, maximum) : static_cast<int32_t>(value / 10);
   sliderProps.max = 1000;
-  applyInkSlider(sliderProps);
+  applyInkBar(sliderProps, inkBarHeight(row.height));
   fui::slider(screen.frame(), row, sliderProps);
+  drawInkBarOutline(screen.target(), row, sliderProps);
 
   // Two-line step hint built from separate label + value strings (front buttons = fine step, side
   // buttons = coarse step), so the layout doesn't depend on a separator hidden in translated text.

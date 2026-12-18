@@ -211,18 +211,21 @@ void IntervalSelectionActivity::buildSliderScreen(UiApp::ScreenType& screen) {
   step.styles = fui::plainStyles();
   step.inputMask = fui::InputTouch;
   step.minTouchSize = stepWidth;
-  step.label = "-";
+  step.label = "";
   step.action = ACTION_STEP;
   step.value = -1;
   step.hitPadding.right = screen.theme().spaceSm;
   fui::button(screen.frame(), fui::Rect{band.x, band.y, stepWidth, band.height}, step);
 
   const int16_t plusX = static_cast<int16_t>(band.right() - stepWidth);
-  step.label = "+";
+  step.label = "";
   step.value = 1;
   step.hitPadding.left = screen.theme().spaceSm;
   step.hitPadding.right = 0;
   fui::button(screen.frame(), fui::Rect{plusX, band.y, stepWidth, band.height}, step);
+  // Bordered − / + (owner's unified controls, 2026-12-18): the buttons' lanes stay the hit areas.
+  drawInkStepButton(screen.target(), fui::Rect{band.x, band.y, stepWidth, band.height}, false);
+  drawInkStepButton(screen.target(), fui::Rect{plusX, band.y, stepWidth, band.height}, true);
 
   const fui::Rect track = band.inset(fui::Insets{0, sideGap, 0, sideGap});
   const int range = std::max(1, maxValue - minValue);
@@ -231,8 +234,7 @@ void IntervalSelectionActivity::buildSliderScreen(UiApp::ScreenType& screen) {
   slider.max = 1000;
   slider.action = ACTION_SLIDER;
   slider.inputMask = fui::InputTouch | fui::InputDrag;
-  applyInkSlider(slider);  // PLAN 160: the reader menu's slider, not the old 3 px dotted track
-  slider.horizontalPadding = 0;
+  applyInkBar(slider, inkBarHeight(band.height));  // the unified bar (owner, 2026-12-18)
   slider.minTouchSize = screen.theme().minTouchSize;
 
   const int16_t knobWidth = std::max<int16_t>(4, slider.knobWidth);
@@ -247,6 +249,7 @@ void IntervalSelectionActivity::buildSliderScreen(UiApp::ScreenType& screen) {
   valueStyle.align = fui::TextAlign::Left;
   screen.target().text(valueRect, valueLabel, valueStyle);
   fui::slider(screen.frame(), track, slider);
+  drawInkBarOutline(screen.target(), track, slider);
 
   fui::TextStyle endpointStyle = screen.theme().bodyText;
   endpointStyle.align = fui::TextAlign::Center;
