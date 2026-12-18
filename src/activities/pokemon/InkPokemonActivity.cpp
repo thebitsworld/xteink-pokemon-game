@@ -292,7 +292,7 @@ void InkPokemonActivity::render(RenderLock&&) {
     labelNeed = std::max(labelNeed, ink::textWidth(renderer, t.secondary, comingRow(snapshot->state, i).label));
   }
   const int fracW = ink::textWidth(renderer, t.secondary, "00/00");
-  const bool twoColumns = (w - colGap) / 2 >= labelNeed + fracW + t.pad + ink::mm(t, 4.0f);
+  const bool twoColumns = (w - colGap) / 2 >= labelNeed + fracW + t.pad + t.pad / 2 + ink::mm(t, 4.0f);
   const int comingRowH = secH;
   const int comingH = capH + under + (twoColumns ? COMING_ROWS / 2 : COMING_ROWS) * comingRowH;
   const int waitingTop = capH + under;
@@ -447,8 +447,8 @@ void InkPokemonActivity::render(RenderLock&&) {
       ink::textFit(renderer, t.secondary, cx, ink::textTopForCentre(renderer, t.secondary, cy), row.label, labelW);
       char frac[12];
       snprintf(frac, sizeof(frac), "%u/%u", misses, row.threshold);
-      const int barX = cx + labelW + t.pad / 2;
-      const int barW = colW - labelW - t.pad - fracW;
+      const int barX = cx + labelW + t.pad;
+      const int barW = colW - labelW - t.pad - t.pad / 2 - fracW;
       const int barH = ink::mm(t, 1.2f);
       if (barW > t.gap) {
         ink::progressBar(renderer, t, barX, cy - barH / 2, barW, barH,
