@@ -1,5 +1,19 @@
 ## [Unreleased]
 
+## [2.17.0] - 2026-12-18
+
+### Changed
+
+- **Metalio Plus: smoother screen transition, in three directions** (Settings → Display → Screen transition, still off
+  by default): choose **Top to bottom**, **Diagonal** (from the top-left corner) or **Right to left**. The sweep front
+  now moves twice as often in half-size steps, so it no longer comes up in visible blocks; it takes as long as before.
+  If you had it on in 2.16.0, it is now Top to bottom.
+
+### Fixed
+
+- **Vạn Quyển: the heavenly tribulation's days bar** no longer spills onto the Cave's tiles (Spirit field, Formations,
+  Alchemy) when the cultivation-method line takes its room; the days still show in the text.
+
 ## [2.16.0] - 2026-12-18
 
 ### Added

@@ -5,7 +5,7 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. Earlier handoff notes are archived in
 [docs/development/handoff-history.md](docs/development/handoff-history.md) (and git history before 2026-10-08).
 
-## Where things stand (2026-12-18, v2.16.0 released; main = the release)
+## Where things stand (2026-12-18, v2.17.0 released; main = the release)
 
 - Open work, on-unit checks, ideas and the owner's decisions: [PLAN.md](PLAN.md) only. What shipped:
   [CHANGELOG.md](CHANGELOG.md). Every earlier handoff note (feature history, measurements, how things were found):
@@ -29,6 +29,9 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   Drawn); X3 covers go on after a cancel (PLAN 158: `cover_at.bin` keeps the stored range or the ZIP entry; tried on
   the X3: the retry had opf=0), coverless books marked at once, `\` in cover hrefs.
 - **Release: follow docs/release-checklist.md "Release steps"** (owner, 2026-12-16: every release the same way).
+- **v2.17.0 (2026-12-18, after 2.16.0):** Plus screen sweep 32 bands 1 phase apart (`EPD_STAGGER_MAX_BANDS` 48, 32 KB
+  internal RAM for the band LUTs), setting a list Off / Top to bottom / Diagonal / Right to left (PLAN 197; diagonal
+  bands: `EpdStagger::shear`); Vạn Quyển trial days bar drawn only when it fits (PLAN 196). Neither seen on a unit yet.
 - **v2.16.0 (2026-12-18, after 2.15.0):** Bluetooth remotes and gamepads work on the Plus (PLAN 8: NimBLEIdf
   `beginOp` handed out "finished" tickets after the connect, so every GATT step timed out; owner tried a ShanWan Q36);
   X4 Classic writes `/.crosspoint/power-log.txt` (PLAN 194 b, `src/util/PowerWakeLog.*`; waiting for a reporter's
