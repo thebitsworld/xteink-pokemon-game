@@ -52,8 +52,9 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   touch readers with a frontlight), Home after a book is a HALF refresh on every reader; tab switches faster: the
   settings file is written only when its CRC changed, Library paints its page in the first frame, and Today /
   Library keep progress, completion, cover paths and the week in RAM while only tab screens are entered
-  (`src/util/TabScreensEpoch.h`; 16 entries per cache on X3 / X4). Flash: X3 98.5%, X4 Pro 99.1%, X4 Classic 96.5%,
-  Plus 91.1%.
+  (`src/util/TabScreensEpoch.h`; 16 entries per cache on X3 / X4). Flash at v2.14.0 (measured 2026-12-18):
+  X3 / X4 98.8% (78 KB free), X4 Pro 99.3% (48 KB), X4 Classic 96.1% (249 KB), Plus 91.4% (697 KB); table in
+  docs/development/memory-optimization-plan.md.
 - **Units now:** X4 Pro and Plus run a251cc2f0 (= code of d0ed2650c; image C:/Users/VuTQ/firmware-builds/test-d0ed2650c; Carousel; Plus UI text size Small; Lobster in `/.fonts/Lobster`),
   X3 image C:/Users/VuTQ/firmware-builds/test-2e41d7855 not tried yet. Built images go to
   C:/Users/VuTQ/firmware-builds/<label> (`FW_OUT=` for `wsl_build_units.sh`), not firmware-test.
