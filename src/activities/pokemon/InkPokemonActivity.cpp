@@ -286,7 +286,13 @@ void InkPokemonActivity::render(RenderLock&&) {
   const bool badgesOwnLine = ink::textWidth(renderer, t.caption, partyLabel) + t.gap + badgesW > w;
   const int partyH = capH + (badgesOwnLine ? capH + under : 0) + under + slot + capH;
   const int colGap = t.gap;
-  const bool twoColumns = (w - colGap) / 2 >= ink::mm(t, 32.0f);
+  // Two columns when the widest label, a short bar and "00/00" fit in half the width (every reader so far).
+  int labelNeed = 0;
+  for (int i = 0; i < COMING_ROWS; ++i) {
+    labelNeed = std::max(labelNeed, ink::textWidth(renderer, t.secondary, comingRow(snapshot->state, i).label));
+  }
+  const int fracW = ink::textWidth(renderer, t.secondary, "00/00");
+  const bool twoColumns = (w - colGap) / 2 >= labelNeed + fracW + t.pad + ink::mm(t, 8.0f);
   const int comingRowH = secH + t.pad / 4;
   const int comingH = capH + under + (twoColumns ? COMING_ROWS / 2 : COMING_ROWS) * comingRowH;
   const int waitingTop = capH + under;
@@ -430,8 +436,7 @@ void InkPokemonActivity::render(RenderLock&&) {
     ink::overline(renderer, t, x, y, tr(STR_INK_COMING_UP));
     y += capH + under;
     const int colW = twoColumns ? (w - colGap) / 2 : w;
-    const int labelW = std::min(colW * 2 / 5, ink::mm(t, 18.0f));
-    const int fracW = ink::textWidth(renderer, t.secondary, "00/00");
+    const int labelW = std::min(colW / 2, labelNeed);
     for (int i = 0; i < COMING_ROWS; ++i) {
       const int col = twoColumns ? i / (COMING_ROWS / 2) : 0;
       const int rowIndex = twoColumns ? i % (COMING_ROWS / 2) : i;

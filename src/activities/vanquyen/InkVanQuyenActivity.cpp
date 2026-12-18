@@ -144,7 +144,10 @@ void InkVanQuyenActivity::drawArt(const int x, const int top, const int w, const
     const int shownW = std::min(w, artW_);
     const int left = x + (w - shownW) / 2;
     const int bottomCut = artH_ / 40;  // the platform's edge stays in, the very last rows go
-    const int artTop = top + height + bottomCut - artH_;
+    // A window shorter than the cultivator starts just above his hair (46% down every size of the art), so a short
+    // window shows the face and hands rather than the knees.
+    const int srcTop = std::min(artH_ - bottomCut - height, artH_ * 46 / 100);
+    const int artTop = top - srcTop;
     renderer.drawBitmap(bitmap, left, artTop, 0, 0, cropX, 0.0f);
     if (renderer.getRenderMode() == GfxRenderer::BW) renderer.preserveImagePolarity(left, top, shownW, height);
   }
@@ -176,7 +179,7 @@ void InkVanQuyenActivity::render(RenderLock&&) {
   const int lineCount = std::max<int>(1, static_cast<int>(waiting_.size()));
   const int cardTop = titleBottom + t.gap / 2;
   const int avail = btnY - t.gap - cardTop;
-  const int minArt = artH_ > 0 ? ink::mm(t, 20.0f) : 0;
+  const int minArt = artH_ > 0 ? std::max(ink::mm(t, 20.0f), artH_ * 2 / 5) : 0;
   const auto artFor = [&](const int lines) {
     return avail - (infoH + 2 * t.border + (artH_ > 0 ? t.border : 0)) - t.gap - (capH + under + lines * bodyH);
   };
