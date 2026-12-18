@@ -269,7 +269,13 @@ def cmd_restore(args):
 def cmd_log(args):
     import serial
     end = time.monotonic() + args.seconds if args.seconds else None
-    with serial.Serial(args.port, 115200, timeout=0.5) as s, open(args.out, 'a', encoding='utf-8') as log:
+    # Open without asserting DTR/RTS: pyserial's default raises both, which resets the S31 (the log then starts at
+    # boot and closing the port reset it again, on 2026-12-18 while the owner was on the Bluetooth screen).
+    s = serial.Serial()
+    s.port, s.baudrate, s.timeout = args.port, 115200, 0.5
+    s.dtr = s.rts = False
+    s.open()
+    with s, open(args.out, 'a', encoding='utf-8') as log:
         print(f'reading {args.port} into {args.out}; Ctrl+C stops', flush=True)
         while end is None or time.monotonic() < end:
             line = s.readline()

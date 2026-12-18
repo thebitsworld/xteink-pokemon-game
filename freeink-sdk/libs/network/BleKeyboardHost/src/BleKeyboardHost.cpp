@@ -538,6 +538,9 @@ uint8_t extractPrimaryCode(const uint8_t* p, size_t n, size_t* codeIdx = nullptr
 #if FREEINK_BLE_HID_SCAN_DEBUG
 void printPayloadHex(const NimBLEAdvertisedDevice* dev) {
   if (!dev) return;
+#if FREEINK_MCU_S31  // xteink-pokemon: the NimBLEIdf shim keeps no raw payload
+  return;
+#else
   const std::vector<uint8_t>& payload = dev->getPayload();
   const size_t n = payload.size() < kScanDebugPayloadMax ? payload.size() : kScanDebugPayloadMax;
   Serial.print("  payload=");
@@ -546,6 +549,7 @@ void printPayloadHex(const NimBLEAdvertisedDevice* dev) {
     Serial.printf("%x", payload[i]);
   }
   if (payload.size() > n) Serial.print("...");
+#endif
 }
 #endif
 
@@ -766,7 +770,8 @@ class ScanCB : public NimBLEScanCallbacks {
     if (named || hid || connectable) {
       Serial.printf("[BLE adv] %s  name='%s'  rssi=%d  hid=%d  app=0x%04x  conn=%d  addrType=%u",
                     a.c_str(), nm.c_str(), rssi, hid ? 1 : 0, appearance, connectable ? 1 : 0, type);
-#if CONFIG_BT_NIMBLE_EXT_ADV
+#if FREEINK_MCU_S31  // xteink-pokemon: the NimBLEIdf shim has no advertisement details
+#elif CONFIG_BT_NIMBLE_EXT_ADV
       Serial.printf("  legacy=%d  advType=0x%02x  data=%u  phy=%u/%u  len=%u", dev->isLegacyAdvertisement() ? 1 : 0,
                     dev->getAdvType(), dev->getDataStatus(), dev->getPrimaryPhy(), dev->getSecondaryPhy(),
                     dev->getAdvLength());
