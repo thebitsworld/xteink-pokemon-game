@@ -9,6 +9,18 @@
 
 #include <atomic>
 
+// xteink-pokemon: -DNIMBLE_IDF_DEBUG=1 logs each GAP / GATT step (connect, discovery, disconnect reason).
+#ifndef NIMBLE_IDF_DEBUG
+#define NIMBLE_IDF_DEBUG 0
+#endif
+#if NIMBLE_IDF_DEBUG
+#define IDF_DBG(...) printf(__VA_ARGS__)
+#else
+#define IDF_DBG(...) \
+  do {               \
+  } while (0)
+#endif
+
 #include "host/ble_store.h"
 #include "host/util/util.h"
 #include "nimble/nimble_port.h"
@@ -390,6 +402,7 @@ bool NimBLEClient::connect(const NimBLEAddress& address) {
     return false;
   }
   const int status = waitOp(connectTimeoutMs_ + 5000);
+  IDF_DBG("[NimIdf] connect status=%d connected=%d handle=%u\n", status, connected_ ? 1 : 0, connHandle_);
   if (status == BLE_HS_ETIMEOUT && !connected_ && ble_gap_conn_active()) ble_gap_conn_cancel();
   connecting_ = false;
   if (status != 0) {
@@ -452,11 +465,16 @@ NimBLERemoteService* NimBLEClient::getService(const NimBLEUUID& uuid) {
   const uint32_t ticket = beginOp();
   const int rc = ble_gattc_disc_svc_by_uuid(connHandle_, &want.u, svcCb, argOf(ticket));
   if (rc != 0) {
+    IDF_DBG("[NimIdf] disc_svc_by_uuid 0x%04x rc=%d\n", uuid.value16(), rc);
     finishOp(ticket, rc);
     waitOp(0);
     return nullptr;
   }
-  if (waitOp(kGattTimeoutMs) != 0) return nullptr;
+  const uint32_t t0 = xTaskGetTickCount();
+  const int st = waitOp(kGattTimeoutMs);
+  IDF_DBG("[NimIdf] disc_svc_by_uuid 0x%04x status=%d found=%u ms=%lu\n", uuid.value16(), st,
+          static_cast<unsigned>(g_svcs.size()), static_cast<unsigned long>(pdTICKS_TO_MS(xTaskGetTickCount() - t0)));
+  if (st != 0) return nullptr;
   NimBLERemoteService* found = nullptr;
   for (const ble_gatt_svc& svc : g_svcs) {
     services_.push_back(new NimBLERemoteService(this, svc));
@@ -472,11 +490,20 @@ const std::vector<NimBLERemoteService*>& NimBLEClient::getServices(bool) {
   const uint32_t ticket = beginOp();
   const int rc = ble_gattc_disc_all_svcs(connHandle_, svcCb, argOf(ticket));
   if (rc != 0) {
+    IDF_DBG("[NimIdf] disc_all_svcs rc=%d\n", rc);
     finishOp(ticket, rc);
     waitOp(0);
     return services_;
   }
-  if (waitOp(kGattTimeoutMs) != 0) return services_;
+  const int st = waitOp(kGattTimeoutMs);
+  IDF_DBG("[NimIdf] disc_all_svcs status=%d found=%u\n", st, static_cast<unsigned>(g_svcs.size()));
+#if NIMBLE_IDF_DEBUG
+  for (const ble_gatt_svc& svc : g_svcs) {
+    char buf[BLE_UUID_STR_LEN];
+    printf("[NimIdf]   svc %s %u-%u\n", ble_uuid_to_str(&svc.uuid.u, buf), svc.start_handle, svc.end_handle);
+  }
+#endif
+  if (st != 0) return services_;
   clearCache();
   for (const ble_gatt_svc& svc : g_svcs) services_.push_back(new NimBLERemoteService(this, svc));
   g_svcs.clear();
@@ -495,6 +522,7 @@ int NimBLEClient::gapEvent(ble_gap_event* event) {
       return 0;
 
     case BLE_GAP_EVENT_DISCONNECT: {
+      IDF_DBG("[NimIdf] disconnect reason=0x%x\n", event->disconnect.reason);
       connected_ = false;
       connHandle_ = BLE_HS_CONN_HANDLE_NONE;
       portENTER_CRITICAL(&s_opMux);
@@ -507,6 +535,7 @@ int NimBLEClient::gapEvent(ble_gap_event* event) {
     }
 
     case BLE_GAP_EVENT_ENC_CHANGE:
+      IDF_DBG("[NimIdf] enc_change status=%d\n", event->enc_change.status);
       finishKind(kOpSecurity, event->enc_change.status);
       return 0;
 
@@ -534,6 +563,7 @@ int NimBLEClient::gapEvent(ble_gap_event* event) {
 
     case BLE_GAP_EVENT_CONN_UPDATE_REQ:
     case BLE_GAP_EVENT_L2CAP_UPDATE_REQ:
+      IDF_DBG("[NimIdf] conn param update request (type %d)\n", event->type);
       if (callbacks_ && !callbacks_->onConnParamsUpdateRequest(this, event->conn_update_req.peer_params)) {
         return BLE_ERR_CONN_PARMS;
       }
