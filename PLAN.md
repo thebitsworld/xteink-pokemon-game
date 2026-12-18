@@ -17,8 +17,11 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
      thấy một thanh (có vẻ thanh máu nhân vật) lộ ra sau menu, như bị vẽ đè. Chưa tái hiện trên giả lập X3 / X4 Pro /
      Plus (lưu VQ_WOUND=40, hang, các trang, bản đồ bí cảnh, một trận đánh rồi về hang: sạch). Có thể là bóng mực
      e-ink của thanh máu trận đánh sau lần làm mới nhanh. Chờ chủ: đổi tab rồi quay lại xem còn không, chụp ảnh, hoặc để
-     nguyên màn hình và cắm USB để chụp qua serial. Nhánh `fix/vanquyen-hp-bar` chưa có commit (rebase lên main trước
-     khi dùng).
+     nguyên màn hình và cắm USB để chụp qua serial. Ảnh của chủ (v2.16.0, 2026-12-18, Luyện Khí tầng 9, Động phủ): đó là
+     thanh ngày thiên kiếp (1/2 ngày) vẽ dưới dòng "Thiên kiếp Trúc Cơ..." tràn xuống hàng ô Linh điền / Trận pháp /
+     Luyện đan khi dòng Công pháp chiếm mất chỗ (`drawGoal` vẽ thanh ngoài số dòng được cho). Sửa trên nhánh
+     `fix/vanquyen-trial-bar`: thanh chỉ vẽ khi còn chỗ (chữ đã ghi số ngày); giả lập Plus không có dòng Công pháp
+     nên vẫn thấy thanh như cũ. Chờ chủ duyệt.
 
 194. **X4 Classic: Desk khi chạy pin** (báo 2026-12-18, chủ không có máy). (a) Đồng hồ nháy cả màn mỗi phút: driver
      UC8179 (lô X4 / X4 Pro / X4C mới) không nạp lại ảnh cũ sau giấc ngủ sâu, mỗi tick là một lần refresh đầy đủ. Đã sửa
