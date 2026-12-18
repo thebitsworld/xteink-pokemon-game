@@ -2,7 +2,7 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-17 đêm (phát hành v2.14.0; X4 bỏ Desk, Desk PC tắt mặc định, 189 xong, Vạn Quyển X4; mới 192; 191 X4 Classic theo X4 Pro; mới 190 nghe nhạc MP3 / FLAC; 4-7 và 49 thử trên máy: ổn; phát hành v2.13.0: nhóm B2 178, 180-185 và việc ngày 17; 53, 115 bỏ; đối chiếu lại với main d0ed2650c, đã push: 3, 160, 161, 163, 166, 167 và phần nhỏ của 134 đã làm; 114, 142, 177, 187 bỏ; 148 / 179 smoke đã sửa). Trước đó cùng ngày (đối chiếu với code: mục đã làm ở nhóm A chuyển sang B2 "Trên main, chưa phát hành", 157-158 sang "Đã xong", CBZ 119/144-147 sang "Đã bỏ", 162 và 164 đã có sẵn, 152 gộp vào 179; mới 186-188). Trước đó cùng ngày (180 TTF đầy đủ mọi máy có PSRAM; 185 font giao diện Plus gọn lại, nén, giải nén lên PSRAM: đã làm; Hỏi AI bật lại trên Plus - 184). Trước đó 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-18 (149, 186, 143 sửa; 156, 192, 3 và việc thử trên Plus 10, 72-76, 80, 81, 83, 107, 108 bỏ). Trước đó 2026-12-17 đêm (phát hành v2.14.0; X4 bỏ Desk, Desk PC tắt mặc định, 189 xong, Vạn Quyển X4; mới 192; 191 X4 Classic theo X4 Pro; mới 190 nghe nhạc MP3 / FLAC; 4-7 và 49 thử trên máy: ổn; phát hành v2.13.0: nhóm B2 178, 180-185 và việc ngày 17; 53, 115 bỏ; đối chiếu lại với main d0ed2650c, đã push: 3, 160, 161, 163, 166, 167 và phần nhỏ của 134 đã làm; 114, 142, 177, 187 bỏ; 148 / 179 smoke đã sửa). Trước đó cùng ngày (đối chiếu với code: mục đã làm ở nhóm A chuyển sang B2 "Trên main, chưa phát hành", 157-158 sang "Đã xong", CBZ 119/144-147 sang "Đã bỏ", 162 và 164 đã có sẵn, 152 gộp vào 179; mới 186-188). Trước đó cùng ngày (180 TTF đầy đủ mọi máy có PSRAM; 185 font giao diện Plus gọn lại, nén, giải nén lên PSRAM: đã làm; Hỏi AI bật lại trên Plus - 184). Trước đó 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
 chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
@@ -10,25 +10,15 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
 
 ## A. Lỗi đang mở
 
-(1 - tai nghe Bluetooth không có tiếng - đã sửa 2026-12-05; 148, 152, 179 smoke test - sửa 2026-12-17: xem "Đã xong".)
+(1 - tai nghe Bluetooth không có tiếng - đã sửa 2026-12-05; 148, 152, 179 smoke test - sửa 2026-12-17; 149, 186 sửa
+2026-12-18: xem "Đã xong". 156, 192 bỏ 2026-12-18: xem "Đã bỏ".)
 
-186. [nhỏ] **Plus: gạch chân liên kết trong mục lục che dấu nặng** (thấy 2026-12-17 trên ảnh giả lập khi Plus đọc
-     bằng `notoui`, 185): vạch kẻ nằm đúng chỗ dấu dưới chữ (thước Noto). Cần dời gạch chân xuống hoặc ngắt ở chỗ có
-     dấu.
-149. [nhỏ] **X3 tiếng Việt: chip "Đã xong" bị ẩn vì thiếu chỗ nhưng phím Lên/Xuống vẫn dừng ở nó** (con trỏ biến mất,
-     Xác nhận chọn bộ lọc Đã xong). Có từ trước, thấy 2026-12-13.
-156. [nhỏ] **Plus: USB Drive tự thoát ngay khi vừa vào** (2026-12-15, chủ báo khi dọn thẻ để thử lại quét sách;
-     X4 Pro vào được bình thường). Nghi: điều kiện "rút cáp" (BQ27220 đọc dưới -15 mA trong 2 s) gặp lúc máy đang
-     xả pin dù cáp còn cắm. Chưa xem log; lần sau đọc `[usb]` / boot-log trên máy rồi mới sửa.
-192. [vừa] **Bản firmware riêng cho X4 không có Desk / ngày giờ** (chủ hỏi 2026-12-17, chờ chủ): X3 / X4 dùng chung
-     `x3-x4`, nên bỏ hẳn Desk chỉ được khi tách `pokemon-x4` (CROSSINK_DESK=0...) với tệp phát hành, OTA, web flasher và
-     kiểm tên tệp khi cập nhật từ thẻ riêng. Bước đầu: build thử để đo số KB bớt được.
+Không còn lỗi mở.
+
 
 ## B. Phát hành
 
-2. **Bản phát hành tiếp theo** (chỉ khi chủ bảo; tải lại `xteink-pokemon-vanquyen-art.zip` mỗi lần). Các bước phát hành: [release-checklist.md](docs/release-checklist.md) "Release steps". Trên main chưa phát hành: chưa có. Đã phát hành: v2.14.0, 2026-12-17: X4 Classic theo X4 Pro (191), X4 bỏ Desk, Desk trang PC tắt mặc định, bỏ "Vạn Quyển trên Hôm nay" (189), Vạn Quyển không tràn màn trên X4 có căn chỉnh màn hình và dải trang đủ chữ. Trước đó v2.13.0, 2026-12-17: thanh tab mới tối đa 7 tab, chấm báo game, Cài đặt > Hiển thị > Thanh tab (181-182), Hôm nay kiểu thẻ có thanh thời tiết và Carousel có ghi chú / câu trích (183), hướng dẫn bắt đầu (178), phông .ttf / .otf trên X4 Classic / X4 Pro / Plus (180), font Plus gọn, giải nén vào PSRAM (185), Hỏi AI chỉ còn trên Plus (184), bỏ Game Boy và CBZ, MOBI trên X4 Classic, Lưu từ đã tra (166), tiêu đề màn con thẳng hàng Cài đặt (134), thanh trượt (160), 3, 161, 163, 167, gói ngôn ngữ tự khởi động lại, "Có gì mới" bản 5. Trước đó v2.12.0, 2026-12-16: Cỡ chữ giao diện Mặc định / Nhỏ (177), Hôm nay trên X4 Pro / Plus nhanh hơn (157, Plus 1,45 -> 0,42 s), bìa bị dừng làm tiếp, sách không bìa đánh dấu ngay, bìa có đường dẫn `\` (158). Trước đó v2.11.1, 2026-12-15: đồng bộ ngày giờ hỏi ba máy chủ NTP (chỉ thử trên Plus, xem 175). Trước đó v2.11.0, 2026-12-15: Thư viện quét tiếp từ chỗ dừng và hiện sách dần trên thẻ mới, mở tệp theo vị trí đã nhớ trong thư mục lớn, nút Dùng thông tin trong sách, Kiểu phím Cũ / Mới. Trước đó v2.10.0, 2026-12-14: Carousel ở Hôm nay, Thư viện dạng danh sách, phím mới trên máy nút (giữ phím cạnh đổi tab), bìa sách làm một lần giữ trên thẻ / nhận đúng định dạng / đọc OPF chỉ tới bìa / giải mã thẳng từ sách / phím dừng được / trang hiện trước, mất thẻ không lặp cảnh báo, khởi động không thẻ chờ thẻ, sửa treo Cài đặt (X3 của chủ chạy 40b61eb6a: "khá ổn"; X4 Pro, Plus chưa thử); v2.9.1, 2026-12-13: Thư viện quét ngầm, không quét lại khi khởi động, xóa sách không quét lại, lần quét đầu theo tên tệp trước (X3 của chủ chạy v2.9.1 2026-12-13: vào Thư viện không phải đợi nữa; Plus chưa thử); v2.8.2, 2026-12-11: ảnh xám và chữ giao diện nhanh hơn (đo trên máy); v2.8.1, 2026-12-10: Vạn Quyển nhanh hơn, thanh vuốt kiểu điện thoại, xoay 90° cho phím Plus; v2.8.0, 2026-12-10: Vạn Quyển linh điền, tông môn (3 giai đoạn), Tàng Kinh Các, công pháp cần linh căn, tiết khí và lễ, trận pháp, Trấn Yêu Tháp, đệ tử (save v17), bảng chuỗi 32-bit, sửa ảnh xám nhạt trên Plus, sửa ngôn ngữ SD tự đặt bị về tiếng Anh, đột phá cân bằng lại (140-141), site có mục Vạn Quyển; v2.7.0, 2026-12-09: Vạn Quyển đốn ngộ, đạo tâm, tâm ma, lò luyện đan, giao diện mới, tên tiếng Anh; v2.6.0, 2026-12-09: game Vạn Quyển, ảnh 16 mức xám trên Plus, sửa lẫn tiếng Anh, X4 Pro thoát ổ USB khi rút cáp; v2.5.6, 2026-12-09: 117 xóa trắng trước màn ngủ, 118 dòng học dung lượng pin; v2.5.5: 116 lịch sử pin + biểu đồ chu kỳ, sửa chữ "Không bao giờ"; v2.5.4: mốc tự tắt; đều chưa thử trên máy). Nhóm C vẫn chờ thử trên máy.
-3. **Web flasher**: Plus có Update / Full / Restore / Backup (đã chạy Full và Update trên máy; Restore, Backup only
-   chưa thử). Xteink có Cài đặt, Backup và (2026-12-17) Restore (chưa thử từ trình duyệt).
+2. **Bản phát hành tiếp theo** (chỉ khi chủ bảo; tải lại `xteink-pokemon-vanquyen-art.zip` mỗi lần). Các bước phát hành: [release-checklist.md](docs/release-checklist.md) "Release steps". Trên main chưa phát hành: 149 chip Đã xong trên X3, 186 gạch chân dưới dấu nặng, 143 thụt lề treo (sách dàn trang lại một lần). Đã phát hành: v2.14.0, 2026-12-17: X4 Classic theo X4 Pro (191), X4 bỏ Desk, Desk trang PC tắt mặc định, bỏ "Vạn Quyển trên Hôm nay" (189), Vạn Quyển không tràn màn trên X4 có căn chỉnh màn hình và dải trang đủ chữ. Trước đó v2.13.0, 2026-12-17: thanh tab mới tối đa 7 tab, chấm báo game, Cài đặt > Hiển thị > Thanh tab (181-182), Hôm nay kiểu thẻ có thanh thời tiết và Carousel có ghi chú / câu trích (183), hướng dẫn bắt đầu (178), phông .ttf / .otf trên X4 Classic / X4 Pro / Plus (180), font Plus gọn, giải nén vào PSRAM (185), Hỏi AI chỉ còn trên Plus (184), bỏ Game Boy và CBZ, MOBI trên X4 Classic, Lưu từ đã tra (166), tiêu đề màn con thẳng hàng Cài đặt (134), thanh trượt (160), 3, 161, 163, 167, gói ngôn ngữ tự khởi động lại, "Có gì mới" bản 5. Trước đó v2.12.0, 2026-12-16: Cỡ chữ giao diện Mặc định / Nhỏ (177), Hôm nay trên X4 Pro / Plus nhanh hơn (157, Plus 1,45 -> 0,42 s), bìa bị dừng làm tiếp, sách không bìa đánh dấu ngay, bìa có đường dẫn `\` (158). Trước đó v2.11.1, 2026-12-15: đồng bộ ngày giờ hỏi ba máy chủ NTP (chỉ thử trên Plus, xem 175). Trước đó v2.11.0, 2026-12-15: Thư viện quét tiếp từ chỗ dừng và hiện sách dần trên thẻ mới, mở tệp theo vị trí đã nhớ trong thư mục lớn, nút Dùng thông tin trong sách, Kiểu phím Cũ / Mới. Trước đó v2.10.0, 2026-12-14: Carousel ở Hôm nay, Thư viện dạng danh sách, phím mới trên máy nút (giữ phím cạnh đổi tab), bìa sách làm một lần giữ trên thẻ / nhận đúng định dạng / đọc OPF chỉ tới bìa / giải mã thẳng từ sách / phím dừng được / trang hiện trước, mất thẻ không lặp cảnh báo, khởi động không thẻ chờ thẻ, sửa treo Cài đặt (X3 của chủ chạy 40b61eb6a: "khá ổn"; X4 Pro, Plus chưa thử); v2.9.1, 2026-12-13: Thư viện quét ngầm, không quét lại khi khởi động, xóa sách không quét lại, lần quét đầu theo tên tệp trước (X3 của chủ chạy v2.9.1 2026-12-13: vào Thư viện không phải đợi nữa; Plus chưa thử); v2.8.2, 2026-12-11: ảnh xám và chữ giao diện nhanh hơn (đo trên máy); v2.8.1, 2026-12-10: Vạn Quyển nhanh hơn, thanh vuốt kiểu điện thoại, xoay 90° cho phím Plus; v2.8.0, 2026-12-10: Vạn Quyển linh điền, tông môn (3 giai đoạn), Tàng Kinh Các, công pháp cần linh căn, tiết khí và lễ, trận pháp, Trấn Yêu Tháp, đệ tử (save v17), bảng chuỗi 32-bit, sửa ảnh xám nhạt trên Plus, sửa ngôn ngữ SD tự đặt bị về tiếng Anh, đột phá cân bằng lại (140-141), site có mục Vạn Quyển; v2.7.0, 2026-12-09: Vạn Quyển đốn ngộ, đạo tâm, tâm ma, lò luyện đan, giao diện mới, tên tiếng Anh; v2.6.0, 2026-12-09: game Vạn Quyển, ảnh 16 mức xám trên Plus, sửa lẫn tiếng Anh, X4 Pro thoát ổ USB khi rút cáp; v2.5.6, 2026-12-09: 117 xóa trắng trước màn ngủ, 118 dòng học dung lượng pin; v2.5.5: 116 lịch sử pin + biểu đồ chu kỳ, sửa chữ "Không bao giờ"; v2.5.4: mốc tự tắt; đều chưa thử trên máy). Nhóm C vẫn chờ thử trên máy.
 
 ## B2. Đã phát hành v2.13.0 (2026-12-17), chờ thử trên máy (188 còn mở)
 
@@ -202,67 +192,9 @@ test mới nhất ở C:/Users/VuTQ/firmware-builds/test-<hash> (mới nhất te
 Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Panel VCOM (đang 1700 mặc định) và nhập lại Wi-Fi trước.
 
 (4-7 sách nói, tai nghe USB-C, trợ lý giọng nói, Hỏi AI: chủ thử trên Plus 2026-12-17, cơ bản ổn; xem "Đã xong".)
+(10, 72-76, 80, 81, 83, 107, 108: thôi thử, gặp lỗi thì sửa lúc đó - 2026-12-18, xem "Đã bỏ".)
 8. (máy) **Tay bấm Bluetooth** (shim NimBLEIdf, đã bật trong env Plus): chưa thử với tay bấm thật.
-9. (máy) **Nghe thử bằng tai**: đọc to có giật không, câu trả lời AI đọc to.
-10. (máy) **Trang bìa ảo** của sách chưa mở, **tên ngôn ngữ trên phím cách**.
-72. (máy) **Desk trên Plus khi chạy pin** (2026-12-05, trên main): bấm nguồn khi bật "Ngủ mở
-    Desk" -> Desk tiết kiệm pin, mỗi phút chờ light-sleep rồi khởi động lại vẽ phút mới (chỉ đổi số); bấm ngắn = Desk
-    đầy đủ, giữ = tắt máy. Cắm cáp khi pin đầy giờ được nhận (pha sạc của chip sạc). Thử: đồng hồ chạy đúng phút,
-    không nháy cả màn, pin tụt bao nhiêu mỗi giờ (`/.crosspoint/desk-battery.csv`).
-    2026-12-06: thời tiết tràn khung trên màn tiết kiệm pin (chủ máy) - đã sửa: lần khởi động mỗi phút không đặt tỉ lệ
-    x1,35 của Plus; thử lại.
-73. (máy) **Phần cứng Plus 14-17** (2026-12-05, trên main, chưa chạy trên máy): Cài đặt > Hệ thống > Thiết bị >
-    "Kiểu chờ" Ngủ nhẹ / **Ngủ sâu** (thức dậy, sáng màn, mở lại sách, hao pin qua đêm so với ngủ nhẹ) và "Tiết kiệm
-    điện CPU" (tắt mặc định; 80 MHz khi rảnh, đổi tốc độ PSRAM cùng lúc - xem có treo / hỏng trang không khi đọc,
-    quét thư viện, đọc to, USB Drive). Hai cờ build: `FREEINK_EPDIY_S31_PAIR_LUT` (bảng tra nhanh của PR #166, tốn
-    64 KB RAM trong) và `FREEINK_EPDIY_PCLK_BACKOFF` (hạ xung 20 -> 10 MHz khi thiếu dữ liệu quét). So sánh PR #166 /
-    #4277: metalio-e-ink4-plus.md "Pixel lookup, pixel clock, deep sleep, CPU clock".
-74. (máy) **Đọc sách 24, 26, 34, 35** (2026-12-06, trên main): Tìm trong sách (menu > Thêm > Tìm trong sách, không
-    dấu, tối đa 50 kết quả - thử trên X3 với sách lớn: bộ nhớ, tốc độ, nhảy đúng trang); chú thích hiện dạng tấm trượt
-    (trang còn thấy phía trên, chế độ tối); Tra từ khi chưa có từ điển báo cách cài / chọn (chạm, nút, menu); EPUB bị
-    cắt ZIP mở được (danh sách file dựng lại, lưu ở `/.crosspoint/zip-repair/`).
-75. (máy) **Ghi chú và thống kê 29, 30, 33** (2026-12-06, trên main): `/notes/<tên sách>.md` tự ghi lại sau mỗi
-    lần thêm / xóa đoạn trích, đánh dấu (xem độ trễ trên X3 với sách nhiều đoạn trích); Đánh dấu & Đoạn trích > "Xuất
-    tất cả ra /notes", "Nhập đoạn trích Kindle" (thử một My Clippings.txt thật); ghi chú từ Hỏi AI / trợ lý hiện trong
-    danh sách và nhảy đúng trang; Thống kê đọc > "30 ngày qua". Còn mở: câu bị ngắt sang trang sau gửi AI bị cụt.
-76. (máy) **Hiển thị 21, 25, 31** (2026-12-06, trên main): Độ đậm chữ thêm **Đậm nét / Đậm nét hơn** (làm dày nét,
-    không đổi dàn trang - xem chữ có dính nhau không); "Dòng kẻ" thành **Nền trang**: dòng / ô / chấm, 3 mức; ảnh JPEG
-    progressive đủ nét trên X4 Pro, X4 Classic (từ 2026-12-16) và Plus (ảnh lớn có thể mất vài giây); đọc trước trang kế khi rảnh (X4 Pro, Plus).
-    Chưa làm được: dựng trang kế ngay trong lúc màn hình làm mới (khóa SPI giữ suốt lần làm mới). Lưu ý: firmware cũ
-    hơn không đọc được cài đặt sách có giá trị mới (hạ cấp thì mất cài đặt của sách đó).
-77-79. (máy) **Việc mới 2026-12-06** (trên main): thanh trạng thái trình đọc trên Plus nằm gọn trong màn (chỗ dành
-    cho chữ theo cỡ font 34 px, X3/X4 không đổi); menu kéo xuống có điều khiển sách nói khi sách đang mở (tên + trạng
-    thái - chạm mở trình phát; chương trước, -30 s, phát/dừng, +30 s, chương sau); nút AI (BOOT) mở trợ lý từ mọi màn,
-    trong sách kèm trang (Cài đặt > Điều khiển > "Nút AI mở trợ lý", bật mặc định; trên màn trợ lý vẫn là Chọn).
-80. (máy) **Trợ lý và thời gian 40-42** (2026-12-06, trên main): **Nhắc việc và báo thức, chỉ trên Plus** (chủ dự
-    án 2026-12-06: X3/X4 không loa, ngủ là mất nguồn; cờ `CROSSINK_REMINDERS`). Tạo ở Cài đặt > Hệ thống > Desk >
-    "Nhắc việc và báo thức", sửa `/.crosspoint/reminders.txt` từ máy tính, hoặc nói với trợ lý; Desk hiện cái kế tiếp;
-    đến giờ hiện cả màn với Hoãn 10 phút / Tắt, kêu loa + rung, đèn nháy; thức dậy từ chờ nhẹ, ngủ sâu và Desk tiết
-    kiệm pin. Trợ lý: đặt / liệt kê / hủy báo thức bằng giọng; ghi chú giọng nói khi không mở sách vào
-    `/notes/voice-notes.md`; chế độ "Phiên dịch (Việt – English)". Thử: chuông, rung, đèn; thức dậy đúng giờ; dịch.
-81. (máy) **44, 46, 48, 51, 52, 57** (2026-12-06, trên main): Plus - dòng "Âm thanh ra" trong trình phát sách nói
-    mở màn Đầu ra âm thanh, đổi loa / tai nghe / USB-C khi đang phát; MP3 có chương ID3 CHAP (tên chương, chương
-    trước/sau trong một file). Mọi máy - Cài đặt > Hiển thị > Màn hình chờ > "Từ của ngày" (tắt mặc định; từ đã
-    tra trong sách, kèm nghĩa ngắn); Giới thiệu > Xuất > "Báo lỗi (mã QR)" quét ra trang GitHub điền sẵn; tải
-    firmware qua trang web (thẻ "Firmware Update", máy hỏi xác nhận, file hỏng bị từ chối). X4 Pro - đèn 1-25% dịu
-    hơn, bước nào cũng đổi; học 4 nút hành động trên tay bấm, khóa / mở khóa nhanh từ tay bấm. Plus: đèn thấp không
-    đổi (trần 20% PWM, 1-5% cùng 1 mức - chỉ phần cứng PWM mịn hơn mới sửa được).
-83. (máy) **48, 54, 69, 71** (2026-12-06, trên main): Plus - Desk xoay ngang theo Tự xoay (trang chính; chạm thanh
-    dưới khi ngang, về dọc khi rời trang / mở Cài đặt), dải "Sách đang đọc" (Cài đặt > Ứng dụng & tính năng > Desk, bật mặc định)
-    kèm nhắc việc kế tiếp; X3 - dải trên màn tiết kiệm pin, sau một lần thức dậy ngủ sâu. Tay bấm Free 2 / Free3-R /
-    Smart 1-E lật trang không cần học. Thanh trạng thái trình đọc: pin kiểu Inkdex (mọi máy). Kiểm tra cập nhật khi cập
-    nhật thật. (Menu Game Boy của X4 Pro: Game Boy gỡ 2026-12-16.)
-107. (máy) **Sắp xếp lại Settings và menu vuốt** (2026-12-06, đã push lên main; chi tiết
-    [settings-regroup-2026-12.md](docs/development/settings-regroup-2026-12.md)): Settings 6 nhóm (thêm Kết nối, Ứng dụng &
-    tính năng; Hệ thống chia Thiết bị / Ngày & giờ / Nguồn & pin / Cập nhật; Nghiêng & xoay thành trang con; hiện lại
-    "Dải đang đọc" của Desk và "Phím AI mở trợ lý" của Plus). Quick panel: hàng ô Wi-Fi / Bluetooth / Chạm / Tối /
-    Âm thanh (Plus) sáng đen khi bật, thanh dưới Thống kê / Đồng bộ & gửi / Cài đặt có chữ. Drawer trong sách: tab
-    Đi tới + Công cụ thay Thêm + Vị trí. Cần xem trên X3, X4 Pro, Plus: chữ có vừa không, ô Bluetooth bật/tắt radio.
-108. (máy, cần key thật) **105, 106 Hỏi AI tốn ít hạn mức** (2026-12-06, trên main): Cài đặt > Ứng dụng & tính năng > AI >
-    "Giọng đọc câu trả lời" (Plus: Tự động / Trên máy / Dịch vụ AI) - Trên máy đọc bằng vtts, không gọi TTS; câu
-    trả lời lưu trên thẻ (/.crosspoint/ai-cache), mở lại cùng trang + việc không tốn lượt, "Hỏi lại" để hỏi mới;
-    hết hạn mức (429) báo rõ kèm nút "Hỏi <AI khác>"; dịch vụ kiểu OpenAI (Groq / OpenRouter / Cerebras, địa chỉ +
-    model trên trang key); xiaozhi trả lời bằng chữ các việc Hỏi AI trong sách (trừ Ôn lại truyện).
+9. (máy) **Nghe thử bằng tai**: đọc to có giật không (phần câu trả lời AI đọc to: thôi thử, 2026-12-18).
 109. (máy) **Màn điểm phát và màn sâu** (2026-12-06, v2.5.1): điểm phát tên Inkdex, http://inkdex.local/
     (Calibre cũng vậy; router thấy Inkdex-<MAC>); điểm phát / chuyển file, các màn Wi-Fi (đã nối, lưu, quên, đang nối),
     thống kê (sửa ngày, Máy này trên X3), gói gạch nối, Sync Books, đồng bộ gần dàn theo cỡ chữ. Xem trên X3, X4 Pro, Plus.
@@ -349,9 +281,8 @@ Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Pan
 
 ## E. Đọc sách (mọi máy trừ khi ghi chú)
 
-143. [nhỏ] **Thụt lề treo bị tràn lề trái** (thấy 2026-12-11 khi thử MOBI, có cả với EPUB): đoạn có `text-indent` âm
-    và `margin-left` dương (`text-indent: -4em; margin: 1em 0 0 4em`, phần đầu sách Gutenberg) đặt dòng đầu ra ngoài lề
-    trang, chữ bị cắt. CSS đọc đúng (`CssParser` có `margin` 4 giá trị); lỗi ở chỗ dàn dòng.
+(143 thụt lề treo tràn lề trái: sửa 2026-12-18, xem "Đã xong".)
+
 
 ## F. Âm thanh, AI, giọng nói (Plus trừ khi ghi chú)
 
@@ -728,6 +659,14 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã bỏ (quyết định của chủ dự án)
 
+- 2026-12-18: **156** Plus USB Drive tự thoát (không tái hiện được); **192** bản firmware riêng cho X4 (X4 tạm dùng
+  chung ảnh với X3); **3** thử Web flasher (Restore / Backup trên Plus, Restore trên Xteink): thôi thử.
+- 2026-12-18: thôi thử trên máy, gặp lỗi thì sửa lúc đó: **10** trang bìa ảo, tên ngôn ngữ trên phím cách; **72**
+  Desk Plus chạy pin; **73** phần cứng Plus 14-17 (Ngủ sâu, Tiết kiệm...); **74** đọc sách 24, 26, 34, 35; **75** ghi
+  chú và thống kê 29, 30, 33; **76** hiển thị 21, 25, 31; **80** trợ lý và thời gian 40-42; **81** 44, 46, 48, 51, 52,
+  57; **83** 48, 54, 69, 71; **107** sắp xếp lại Settings và menu vuốt; **108** Hỏi AI tốn ít hạn mức (cần key thật;
+  mọi việc thử AI cần key đều thôi). Nội dung các mục: git history của PLAN.md trước 2026-12-18.
+
 - 2026-12-17: **53** thêm kiểu màn hình chính (giữ Carousel và kiểu cũ); **115** giọng nam tiếng Việt
   (không có bản công khai, không tự huấn luyện).
 - 2026-12-17: **114** đọc to nhận mọi giọng trong /voices/ (Plus).
@@ -768,6 +707,15 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
+- **2026-12-18** (trên main, chưa phát hành; thử trên giả lập, chưa thử trên máy):
+  - **149 X3 tiếng Việt: chip "Đã xong"**: khi bốn bộ lọc không có số vẫn không vừa, các chip co lề trong (chia phần
+    còn trống) và khoảng cách nhỏ lại, nên cả năm chip đều hiện; chip nào vẫn không vừa thì phím Lên / Xuống bỏ qua
+    (`chipShown`, `nextShownChip`). Giả lập X3: đủ 5 chip, Lên từ sách đầu: Thêm -> Đã xong -> Chưa đọc.
+  - **186 gạch chân dưới dấu nặng**: gạch chân đặt dưới đáy chữ "ạ" của chính font (`GfxRenderer::getCodepointDepth`,
+    TextBlock), font không có chữ đó giữ +2 px. Giả lập Plus: liên kết trong mục lục không còn che dấu nặng.
+  - **143 thụt lề treo**: `text-indent` âm không kéo dòng đầu qua khỏi lề của khối (lề bị giới hạn 2 em, hoặc bỏ cùng
+    khoảng cách của nhà xuất bản), nên không còn ra ngoài trang. Bộ đệm chương 161 / 0xA2: sách dàn trang lại một lần.
+    Test host `HangingIndentStaysInsideTheLeftInset`.
 - **2026-12-17, đêm (v2.14.0)**: theo ảnh chủ gửi từ một X4.
   - **X4 (không có RTC): bỏ Desk** (ô Ứng dụng, trang Cài đặt > Ứng dụng & tính năng > Desk, cài đặt web, "Ngủ mở
     Desk" bị tắt khi khởi động, ghi chú trong hướng dẫn); cài đặt ngày giờ đã tự ẩn khi không có RTC. Chỉ ẩn lúc

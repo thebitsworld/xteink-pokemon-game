@@ -67,8 +67,9 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
 - **Waiting for the owner:** the units to run v2.13.0 (X3 card has d4f79d47f); PLAN 188 (keep
   the Library caches per book). `sim_ui_shots.sh` takes WEATHER=1, ROUTE / SHOTLIST, CARD_COPY, STATE_JSON (a route
   with `;` cannot go through `wsl -- bash ... ` arguments: put it in a file and read it in a wrapper script).
-- Other open items, from PLAN: 189 (the dead "Van Quyen on Today" setting), 134 Lua apps without `get_metrics().safe_*`, 186 (Plus TOC underline over dot-below),
-  149, 156 (Plus USB Drive leaves at once).
+- Other open items, from PLAN: 134 Lua apps without `get_metrics().safe_*` (the owner: do it in the simulators).
+  2026-12-18: 149, 186, 143 fixed on main (unreleased; section cache 161 / 0xA2); 156, 192, Web flasher tests and the
+  Plus on-unit checks 10, 72-76, 80, 81, 83, 107, 108 dropped (debug when a problem shows up); X4 shares the X3 image.
 - Tools: scripts/dev (owner: keep session tools there, not in the scratchpad). `wsl_build_units.sh [x4pro] [x3] [plus]`
   builds test images in WSL clones (~/xpg-main, ~/xpg-plus, origin = the Windows working copy) into
   C:/Users/VuTQ/firmware-test; `wsl_build_sims.sh <envs>` builds simulators there; `wsl_host_test.sh`, `wsl_ctest_all.sh`
