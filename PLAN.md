@@ -344,7 +344,7 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      (một ô với thanh ô), Chọn / Quay lại xong. Menu kéo xuống: nút − / + viền cạnh Độ sáng, Độ ấm (5 %), Âm lượng thành
      10 ô. Menu đọc sách, Đi tới %, các bộ chọn khoảng: thanh bar như menu kéo xuống, nút − / + viền, cao theo màn
      (30 px - 6 mm); dòng 2-3 lựa chọn ngắn là công tắc chữ (tiếng Việt: nhãn dài, nên vẫn là danh sách). Giữ bộ chọn
-     riêng: giờ lịch đèn nền, độ lệch UTC. Dòng tắt vẫn ghi "Đã tắt". Đã thử: build giả lập X3 / X4 Pro / Plus, ảnh
+     riêng: giờ lịch đèn nền, độ lệch UTC. Dòng không chỉnh được lúc này (cử chỉ trang khi bật "Tắt cử chỉ lật trang") vẽ mờ, có dòng lý do "Đang tắt vì bật ..." bên dưới; chạm vào thì hiện ghi chú đó (chủ duyệt làm 2026-12-18). Đã thử: build giả lập X3 / X4 Pro / Plus, ảnh
      chụp, smoke X3 (base, pokemon, home-navigation, lua-apps), X4 Pro (base, pokemon, lua-apps), Plus (base),
      ctest 3024/3024, X3 flash 98,8 % (còn ~78 KB). Chưa thấy: thanh âm lượng 10 ô (giả lập Plus không có loa).
 
