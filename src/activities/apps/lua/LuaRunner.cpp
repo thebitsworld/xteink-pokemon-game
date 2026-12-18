@@ -1,6 +1,7 @@
 #include "activities/apps/lua/LuaRunner.h"
 
 #include "activities/apps/lua/AppPaths.h"
+#include "activities/apps/lua/LuaViewport.h"
 
 #include <HalClock.h>
 #include <HalStorage.h>
@@ -31,6 +32,21 @@ namespace ink {
 namespace {
 // Thread-local / static pointer to active runner for static Lua C functions
 static LuaRunner* s_activeRunner = nullptr;
+
+// PLAN 134: the app's view, the screen's safe area for the orientation it was computed for (-1: not yet). Calibration
+// cannot change while an app runs; a new app starts with it cleared (LuaRunner's constructor).
+static lua_view::View s_view;
+static int s_viewOrientation = -1;
+
+static const lua_view::View& appView(const GfxRenderer& renderer) {
+  const int orientation = static_cast<int>(renderer.getOrientation());
+  if (orientation != s_viewOrientation) {
+    const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
+    s_view = {safe.x, safe.y, safe.width, safe.height};
+    s_viewOrientation = orientation;
+  }
+  return s_view;
+}
 
 struct FileReaderContext {
   HalFile file;
@@ -122,6 +138,7 @@ LuaRunner::LuaRunner(GfxRenderer& renderer, MappedInputManager& input, const std
                      const std::string& appId)
     : renderer_(renderer), input_(input), appDir_(appDir), appId_(appId) {
   saveDir_ = std::string(app_paths::DATA_DIR) + "/" + appId_;
+  s_viewOrientation = -1;  // the calibration may have changed since the last app
 }
 
 LuaRunner::~LuaRunner() { shutdown(); }
@@ -467,6 +484,9 @@ void LuaRunner::onButton(const char* buttonName, bool isPressed) {
 void LuaRunner::onTouch(int x, int y, const char* eventType) {
   if (!L || hasError_) return;
   s_activeRunner = this;
+  const lua_view::Point at = lua_view::toApp(appView(renderer_), x, y);
+  x = at.x;
+  y = at.y;
   lua_getglobal(L, "on_touch");
   if (lua_isfunction(L, -1)) {
     lua_pushinteger(L, x);
@@ -485,6 +505,9 @@ void LuaRunner::onTouch(int x, int y, const char* eventType) {
 void LuaRunner::onTap(int x, int y) {
   if (!L || hasError_) return;
   s_activeRunner = this;
+  const lua_view::Point at = lua_view::toApp(appView(renderer_), x, y);
+  x = at.x;
+  y = at.y;
   lua_getglobal(L, "on_tap");
   if (lua_isfunction(L, -1)) {
     lua_pushinteger(L, x);
@@ -725,6 +748,10 @@ static inline int getOptInt(lua_State* L, int idx, int def) {
   return static_cast<int>(std::round(luaL_optnumber(L, idx, def)));
 }
 
+// App coordinates to the screen (PLAN 134): a drawing call's x / y plus the view's origin.
+static inline int viewX(lua_State* L, int idx) { return getInt(L, idx) + s_view.x; }
+static inline int viewY(lua_State* L, int idx) { return getInt(L, idx) + s_view.y; }
+
 // Apps lay out in X3/X4 pixels (a 34 px ui12 line). The Metalio Plus registers larger fonts under the UI ids, so
 // there an app gets 1-bit faces at the X3/X4 sizes instead: its boxes and text keep their proportions.
 #if CROSSINK_INK_LARGE_FONTS
@@ -848,8 +875,9 @@ int LuaRunner::l_fullRefresh(lua_State*) {
 
 int LuaRunner::l_text(lua_State* L) {
   if (!s_activeRunner) return 0;
-  int x = getInt(L, 1);
-  int y = getInt(L, 2);
+  appView(s_activeRunner->renderer_);
+  int x = viewX(L, 1);
+  int y = viewY(L, 2);
   const char* text = luaL_checkstring(L, 3);
   int fontId = resolveFont(L, 4);
   auto style = resolveStyle(L, 5);
@@ -882,7 +910,17 @@ int LuaRunner::l_centeredText(lua_State* L) {
     color = lua_toboolean(L, 5);
   }
 
-  s_activeRunner->renderer_.drawCenteredText(fontId, y, text, color, style);
+  // Centred in the app's view (PLAN 134); a line wider than the view ends in an ellipsis, as drawCenteredText does.
+  auto& renderer = s_activeRunner->renderer_;
+  const lua_view::View& v = appView(renderer);
+  int width = renderer.getTextWidth(fontId, text, style);
+  if (width > v.width) {
+    const std::string fitted = renderer.truncatedText(fontId, text, v.width - 2 * (v.width / 32), style);
+    width = renderer.getTextWidth(fontId, fitted.c_str(), style);
+    renderer.drawText(fontId, lua_view::centredX(v, width), y + v.y, fitted.c_str(), color, style);
+  } else {
+    renderer.drawText(fontId, lua_view::centredX(v, width), y + v.y, text, color, style);
+  }
   return 0;
 }
 
@@ -948,10 +986,11 @@ int LuaRunner::l_lineHeight(lua_State* L) {
 
 int LuaRunner::l_line(lua_State* L) {
   if (!s_activeRunner) return 0;
-  int x1 = getInt(L, 1);
-  int y1 = getInt(L, 2);
-  int x2 = getInt(L, 3);
-  int y2 = getInt(L, 4);
+  appView(s_activeRunner->renderer_);
+  int x1 = viewX(L, 1);
+  int y1 = viewY(L, 2);
+  int x2 = viewX(L, 3);
+  int y2 = viewY(L, 4);
   int thickness = 1;
   bool color = true;
 
@@ -973,10 +1012,11 @@ int LuaRunner::l_line(lua_State* L) {
 
 int LuaRunner::l_thickLine(lua_State* L) {
   if (!s_activeRunner) return 0;
-  int x1 = getInt(L, 1);
-  int y1 = getInt(L, 2);
-  int x2 = getInt(L, 3);
-  int y2 = getInt(L, 4);
+  appView(s_activeRunner->renderer_);
+  int x1 = viewX(L, 1);
+  int y1 = viewY(L, 2);
+  int x2 = viewX(L, 3);
+  int y2 = viewY(L, 4);
   int thickness = getOptInt(L, 5, 2);
   s_activeRunner->renderer_.drawLine(x1, y1, x2, y2, thickness, true);
   return 0;
@@ -984,8 +1024,9 @@ int LuaRunner::l_thickLine(lua_State* L) {
 
 int LuaRunner::l_pixel(lua_State* L) {
   if (!s_activeRunner) return 0;
-  int x = getInt(L, 1);
-  int y = getInt(L, 2);
+  appView(s_activeRunner->renderer_);
+  int x = viewX(L, 1);
+  int y = viewY(L, 2);
   bool state = true;
   if (lua_gettop(L) >= 3) {
     if (lua_isboolean(L, 3)) {
@@ -1000,8 +1041,9 @@ int LuaRunner::l_pixel(lua_State* L) {
 
 int LuaRunner::l_rect(lua_State* L) {
   if (!s_activeRunner) return 0;
-  int x = getInt(L, 1);
-  int y = getInt(L, 2);
+  appView(s_activeRunner->renderer_);
+  int x = viewX(L, 1);
+  int y = viewY(L, 2);
   int w = getInt(L, 3);
   int h = getInt(L, 4);
   bool fill = (lua_gettop(L) >= 5) ? lua_toboolean(L, 5) : false;
@@ -1032,8 +1074,9 @@ int LuaRunner::l_rect(lua_State* L) {
 
 int LuaRunner::l_rectDither(lua_State* L) {
   if (!s_activeRunner) return 0;
-  int x = getInt(L, 1);
-  int y = getInt(L, 2);
+  appView(s_activeRunner->renderer_);
+  int x = viewX(L, 1);
+  int y = viewY(L, 2);
   int w = getInt(L, 3);
   int h = getInt(L, 4);
   bool isDark = lua_toboolean(L, 5);
@@ -1043,8 +1086,9 @@ int LuaRunner::l_rectDither(lua_State* L) {
 
 int LuaRunner::l_roundedRect(lua_State* L) {
   if (!s_activeRunner) return 0;
-  int x = getInt(L, 1);
-  int y = getInt(L, 2);
+  appView(s_activeRunner->renderer_);
+  int x = viewX(L, 1);
+  int y = viewY(L, 2);
   int w = getInt(L, 3);
   int h = getInt(L, 4);
   int r = getInt(L, 5);
@@ -1073,8 +1117,9 @@ int LuaRunner::l_roundedRect(lua_State* L) {
 
 int LuaRunner::l_circle(lua_State* L) {
   if (!s_activeRunner) return 0;
-  int x = getInt(L, 1);
-  int y = getInt(L, 2);
+  appView(s_activeRunner->renderer_);
+  int x = viewX(L, 1);
+  int y = viewY(L, 2);
   int r = getInt(L, 3);
   bool fill = (lua_gettop(L) >= 4) ? lua_toboolean(L, 4) : false;
   int thickness = 1;
@@ -1102,8 +1147,9 @@ int LuaRunner::l_circle(lua_State* L) {
 
 int LuaRunner::l_heart(lua_State* L) {
   if (!s_activeRunner) return 0;
-  int cx = getInt(L, 1);
-  int cy = getInt(L, 2);
+  appView(s_activeRunner->renderer_);
+  int cx = viewX(L, 1);
+  int cy = viewY(L, 2);
   int size = getOptInt(L, 3, 165);
   int thickness = getOptInt(L, 4, 5);
   bool fillDither = lua_isboolean(L, 5) ? lua_toboolean(L, 5) : true;
@@ -1171,8 +1217,9 @@ int LuaRunner::l_heart(lua_State* L) {
 
 int LuaRunner::l_drawSprite(lua_State* L) {
   if (!s_activeRunner) return 0;
-  int x = getInt(L, 1);
-  int y = getInt(L, 2);
+  appView(s_activeRunner->renderer_);
+  int x = viewX(L, 1);
+  int y = viewY(L, 2);
   int w = getInt(L, 3);
   int h = getInt(L, 4);
   if (w <= 0 || h <= 0) return 0;
@@ -1261,17 +1308,18 @@ int LuaRunner::l_getMetrics(lua_State* L) {
   lua_setfield(L, -2, "button_hints_height");
   lua_pushinteger(L, m.contentSidePadding);
   lua_setfield(L, -2, "content_side_padding");
-  // xteink-pokemon: the part of the panel the reader's bezel leaves visible (Settings > Display > Screen Calibration);
-  // apps that draw to the edges keep inside it. Older firmware has no safe_* fields: the whole screen.
+  // xteink-pokemon: the part of the panel the reader's bezel leaves visible (Settings > Display > Screen Calibration).
+  // Since PLAN 134 the app's whole view is that part (drawing calls are moved into it), so the safe area is the view:
+  // 0, 0 and get_bounds(). Apps written for the older firmware, which read safe_* to keep inside, still work.
   if (s_activeRunner) {
-    const Rect safe = UITheme::getInstance().getScreenSafeArea(s_activeRunner->renderer_, false, false);
-    lua_pushinteger(L, safe.x);
+    const lua_view::View& v = appView(s_activeRunner->renderer_);
+    lua_pushinteger(L, 0);
     lua_setfield(L, -2, "safe_x");
-    lua_pushinteger(L, safe.y);
+    lua_pushinteger(L, 0);
     lua_setfield(L, -2, "safe_y");
-    lua_pushinteger(L, safe.width);
+    lua_pushinteger(L, v.width);
     lua_setfield(L, -2, "safe_w");
-    lua_pushinteger(L, safe.height);
+    lua_pushinteger(L, v.height);
     lua_setfield(L, -2, "safe_h");
   }
   return 1;
@@ -1283,8 +1331,10 @@ int LuaRunner::l_getBounds(lua_State* L) {
     lua_pushinteger(L, 800);
     return 2;
   }
-  lua_pushinteger(L, s_activeRunner->renderer_.getScreenWidth());
-  lua_pushinteger(L, s_activeRunner->renderer_.getScreenHeight());
+  // The app's view (PLAN 134): the screen less the calibrated bezel.
+  const lua_view::View& v = appView(s_activeRunner->renderer_);
+  lua_pushinteger(L, v.width);
+  lua_pushinteger(L, v.height);
   return 2;
 }
 
@@ -1903,12 +1953,13 @@ int LuaRunner::l_isButtonDown(lua_State* L) {
 
 int LuaRunner::l_triangle(lua_State* L) {
   if (!s_activeRunner) return 0;
-  int x0 = getInt(L, 1);
-  int y0 = getInt(L, 2);
-  int x1 = getInt(L, 3);
-  int y1 = getInt(L, 4);
-  int x2 = getInt(L, 5);
-  int y2 = getInt(L, 6);
+  appView(s_activeRunner->renderer_);
+  int x0 = viewX(L, 1);
+  int y0 = viewY(L, 2);
+  int x1 = viewX(L, 3);
+  int y1 = viewY(L, 4);
+  int x2 = viewX(L, 5);
+  int y2 = viewY(L, 6);
   bool fill = (lua_gettop(L) >= 7) ? lua_toboolean(L, 7) : false;
   int thickness = 1;
   bool color = true;
@@ -1969,8 +2020,9 @@ int LuaRunner::l_triangle(lua_State* L) {
 
 int LuaRunner::l_invertRect(lua_State* L) {
   if (!s_activeRunner) return 0;
-  int x = getInt(L, 1);
-  int y = getInt(L, 2);
+  appView(s_activeRunner->renderer_);
+  int x = viewX(L, 1);
+  int y = viewY(L, 2);
   int w = getInt(L, 3);
   int h = getInt(L, 4);
   if (w <= 0 || h <= 0) return 0;

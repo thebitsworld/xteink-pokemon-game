@@ -286,6 +286,7 @@ add_subdirectory(reader_notes)
 add_subdirectory(usb_audio)
 add_subdirectory(word_of_day)
 add_subdirectory(frontlight_curve)
+add_subdirectory(lua_viewport)
 add_subdirectory(quote_line)
 add_test(NAME PiccoDisplayIdleRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_picco_display_idle.py)
