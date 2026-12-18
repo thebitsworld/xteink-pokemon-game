@@ -238,16 +238,22 @@ The firmware standardizes button names across all hardware variations:
 ### Display & Refresh Control
 
 - **`smudge.get_bounds()`**  
-  Returns `w, h` integers for current screen dimensions (typically `480, 800`).
+  Returns `w, h`: the size of the app's view, the part of the screen the reader's bezel leaves visible (Settings >
+  Display > Screen Calibration). Every drawing call takes coordinates in that view: `0, 0` is its top-left corner,
+  and the firmware moves the drawing onto the screen; touches come back in the same coordinates (a touch on the
+  bezel band counts as the nearest edge). Uncalibrated X3, X4 and Metalio Plus: the whole screen (`480, 800` on the
+  X4); the X4 Pro and X4 Classic start with a few pixels of bezel (`466, 788`). `smudge.header()` and
+  `smudge.button_hints()` keep their usual place on the screen. `clear()` and `invert()` still cover the whole
+  screen.
 - **`smudge.get_metrics()`**  
   Returns system layout metrics table:
   - `top_padding` (default ~4px)
   - `header_height` (standard top header height)
   - `button_hints_height` (bottom action bar height)
   - `content_side_padding` (bezel-safe margin)
-  - `safe_x`, `safe_y`, `safe_w`, `safe_h` (the part of the panel the reader's bezel leaves visible, from
-    Screen Calibration; absent on older firmware - use the whole screen then). Apps that draw to the
-    edges, or put buttons along the bottom, keep inside it.
+  - `safe_x`, `safe_y`, `safe_w`, `safe_h`: `0, 0` and `get_bounds()` (the view is the safe area). Older firmware
+    gave the visible part in screen coordinates and drew at screen coordinates; apps that kept inside it work on
+    both.
 - **`smudge.clear([color])`**  
   Clears the screen buffer. Default is white (`color=false`).
 - **`smudge.request_update()`** *(or `smudge.redraw()`)*  
