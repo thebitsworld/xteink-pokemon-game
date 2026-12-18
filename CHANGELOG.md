@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.15.1] - 2026-12-18
+
 ### Added
 
 - **X4 Classic: a power-button log** in `/.crosspoint/power-log.txt` (why each start happened, wake presses that were
