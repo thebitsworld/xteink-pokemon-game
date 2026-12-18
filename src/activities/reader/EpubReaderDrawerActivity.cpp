@@ -73,7 +73,7 @@ constexpr std::array<StrId, textDarkness::SETTING_COUNT> TEXT_DARKNESS_LABELS = 
     StrId::STR_SENSITIVITY_NORMAL, StrId::STR_DARK, StrId::STR_DARKER, StrId::STR_TEXT_BOLD, StrId::STR_TEXT_BOLDER};
 
 constexpr int16_t TAB_BAR_HEIGHT = 58;
-constexpr int16_t SLIDER_CONTROL_HEIGHT = 30;
+#define SLIDER_CONTROL_HEIGHT (inkSliderControlHeight())
 constexpr int16_t SLIDER_CAPTION_GAP = 15;
 constexpr int16_t COMPACT_SLIDER_CAPTION_GAP = 5;
 constexpr int16_t SLIDER_SCALE_GAP = 4;

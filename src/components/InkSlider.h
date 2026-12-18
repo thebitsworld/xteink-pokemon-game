@@ -73,3 +73,10 @@ inline void drawInkStepButton(freeink::ui::DrawTarget& target, const freeink::ui
   target.fill(fui::Rect{static_cast<int16_t>(cx - len / 2), static_cast<int16_t>(cy - bar / 2), len, bar}, ink);
   if (plus) target.fill(fui::Rect{static_cast<int16_t>(cx - bar / 2), static_cast<int16_t>(cy - len / 2), bar, len}, ink);
 }
+
+// Height of a reader slider's control band (its − / + buttons): InkUi's step button, between the old fixed 30 px and
+// 6 mm so two sliders still fit the reader menu's pane.
+inline int16_t inkSliderControlHeight() {
+  const auto& t = inkUiTheme();
+  return static_cast<int16_t>(std::clamp(ink::stepButtonSize(t), 30, std::max(30, ink::mm(t, 6.0f))));
+}

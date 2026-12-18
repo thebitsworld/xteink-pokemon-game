@@ -33,7 +33,7 @@ constexpr int TOUCH_STEP_BUTTON_SIZE = 56;
 constexpr int TOUCH_STEP_BUTTON_GAP = 32;
 constexpr int TOUCH_STEP_LABEL_HEIGHT = 56;
 #if CROSSINK_APP_CAP_TOUCH
-constexpr int16_t READER_SLIDER_CONTROL_HEIGHT = 30;
+#define READER_SLIDER_CONTROL_HEIGHT (inkSliderControlHeight())
 constexpr int16_t READER_SLIDER_SCALE_GAP = 4;
 #endif
 
