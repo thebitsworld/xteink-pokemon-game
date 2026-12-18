@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+### Added
+
+- **Desk's battery log names the screen and the refresh**: each clock tick in `/.crosspoint/desk-battery.csv` says which
+  screen controller the reader has and whether the tick refreshed the whole screen (a flash) or only the change. On an
+  X4 Classic whose Desk clock flashes every minute, please send this file.
+
 ## [2.15.1] - 2026-12-18
 
 ### Added
