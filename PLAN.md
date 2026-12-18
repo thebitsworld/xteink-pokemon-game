@@ -2,7 +2,7 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-18 (149, 186, 143 sửa; 156, 192, 3 và việc thử trên Plus 10, 72-76, 80, 81, 83, 107, 108 bỏ). Trước đó 2026-12-17 đêm (phát hành v2.14.0; X4 bỏ Desk, Desk PC tắt mặc định, 189 xong, Vạn Quyển X4; mới 192; 191 X4 Classic theo X4 Pro; mới 190 nghe nhạc MP3 / FLAC; 4-7 và 49 thử trên máy: ổn; phát hành v2.13.0: nhóm B2 178, 180-185 và việc ngày 17; 53, 115 bỏ; đối chiếu lại với main d0ed2650c, đã push: 3, 160, 161, 163, 166, 167 và phần nhỏ của 134 đã làm; 114, 142, 177, 187 bỏ; 148 / 179 smoke đã sửa). Trước đó cùng ngày (đối chiếu với code: mục đã làm ở nhóm A chuyển sang B2 "Trên main, chưa phát hành", 157-158 sang "Đã xong", CBZ 119/144-147 sang "Đã bỏ", 162 và 164 đã có sẵn, 152 gộp vào 179; mới 186-188). Trước đó cùng ngày (180 TTF đầy đủ mọi máy có PSRAM; 185 font giao diện Plus gọn lại, nén, giải nén lên PSRAM: đã làm; Hỏi AI bật lại trên Plus - 184). Trước đó 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-18 (B2 v2.13.0 chủ thử: ổn, đóng nhóm, 188 sang K; 8 bỏ; 9, 109 ổn. Trước đó cùng ngày: 149, 186, 143 sửa; 156, 192, 3 và việc thử trên Plus 10, 72-76, 80, 81, 83, 107, 108 bỏ). Trước đó 2026-12-17 đêm (phát hành v2.14.0; X4 bỏ Desk, Desk PC tắt mặc định, 189 xong, Vạn Quyển X4; mới 192; 191 X4 Classic theo X4 Pro; mới 190 nghe nhạc MP3 / FLAC; 4-7 và 49 thử trên máy: ổn; phát hành v2.13.0: nhóm B2 178, 180-185 và việc ngày 17; 53, 115 bỏ; đối chiếu lại với main d0ed2650c, đã push: 3, 160, 161, 163, 166, 167 và phần nhỏ của 134 đã làm; 114, 142, 177, 187 bỏ; 148 / 179 smoke đã sửa). Trước đó cùng ngày (đối chiếu với code: mục đã làm ở nhóm A chuyển sang B2 "Trên main, chưa phát hành", 157-158 sang "Đã xong", CBZ 119/144-147 sang "Đã bỏ", 162 và 164 đã có sẵn, 152 gộp vào 179; mới 186-188). Trước đó cùng ngày (180 TTF đầy đủ mọi máy có PSRAM; 185 font giao diện Plus gọn lại, nén, giải nén lên PSRAM: đã làm; Hỏi AI bật lại trên Plus - 184). Trước đó 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
 chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
@@ -20,184 +20,13 @@ Không còn lỗi mở.
 
 2. **Bản phát hành tiếp theo** (chỉ khi chủ bảo; tải lại `xteink-pokemon-vanquyen-art.zip` mỗi lần). Các bước phát hành: [release-checklist.md](docs/release-checklist.md) "Release steps". Trên main chưa phát hành: 149 chip Đã xong trên X3, 186 gạch chân dưới dấu nặng, 143 thụt lề treo (sách dàn trang lại một lần). Đã phát hành: v2.14.0, 2026-12-17: X4 Classic theo X4 Pro (191), X4 bỏ Desk, Desk trang PC tắt mặc định, bỏ "Vạn Quyển trên Hôm nay" (189), Vạn Quyển không tràn màn trên X4 có căn chỉnh màn hình và dải trang đủ chữ. Trước đó v2.13.0, 2026-12-17: thanh tab mới tối đa 7 tab, chấm báo game, Cài đặt > Hiển thị > Thanh tab (181-182), Hôm nay kiểu thẻ có thanh thời tiết và Carousel có ghi chú / câu trích (183), hướng dẫn bắt đầu (178), phông .ttf / .otf trên X4 Classic / X4 Pro / Plus (180), font Plus gọn, giải nén vào PSRAM (185), Hỏi AI chỉ còn trên Plus (184), bỏ Game Boy và CBZ, MOBI trên X4 Classic, Lưu từ đã tra (166), tiêu đề màn con thẳng hàng Cài đặt (134), thanh trượt (160), 3, 161, 163, 167, gói ngôn ngữ tự khởi động lại, "Có gì mới" bản 5. Trước đó v2.12.0, 2026-12-16: Cỡ chữ giao diện Mặc định / Nhỏ (177), Hôm nay trên X4 Pro / Plus nhanh hơn (157, Plus 1,45 -> 0,42 s), bìa bị dừng làm tiếp, sách không bìa đánh dấu ngay, bìa có đường dẫn `\` (158). Trước đó v2.11.1, 2026-12-15: đồng bộ ngày giờ hỏi ba máy chủ NTP (chỉ thử trên Plus, xem 175). Trước đó v2.11.0, 2026-12-15: Thư viện quét tiếp từ chỗ dừng và hiện sách dần trên thẻ mới, mở tệp theo vị trí đã nhớ trong thư mục lớn, nút Dùng thông tin trong sách, Kiểu phím Cũ / Mới. Trước đó v2.10.0, 2026-12-14: Carousel ở Hôm nay, Thư viện dạng danh sách, phím mới trên máy nút (giữ phím cạnh đổi tab), bìa sách làm một lần giữ trên thẻ / nhận đúng định dạng / đọc OPF chỉ tới bìa / giải mã thẳng từ sách / phím dừng được / trang hiện trước, mất thẻ không lặp cảnh báo, khởi động không thẻ chờ thẻ, sửa treo Cài đặt (X3 của chủ chạy 40b61eb6a: "khá ổn"; X4 Pro, Plus chưa thử); v2.9.1, 2026-12-13: Thư viện quét ngầm, không quét lại khi khởi động, xóa sách không quét lại, lần quét đầu theo tên tệp trước (X3 của chủ chạy v2.9.1 2026-12-13: vào Thư viện không phải đợi nữa; Plus chưa thử); v2.8.2, 2026-12-11: ảnh xám và chữ giao diện nhanh hơn (đo trên máy); v2.8.1, 2026-12-10: Vạn Quyển nhanh hơn, thanh vuốt kiểu điện thoại, xoay 90° cho phím Plus; v2.8.0, 2026-12-10: Vạn Quyển linh điền, tông môn (3 giai đoạn), Tàng Kinh Các, công pháp cần linh căn, tiết khí và lễ, trận pháp, Trấn Yêu Tháp, đệ tử (save v17), bảng chuỗi 32-bit, sửa ảnh xám nhạt trên Plus, sửa ngôn ngữ SD tự đặt bị về tiếng Anh, đột phá cân bằng lại (140-141), site có mục Vạn Quyển; v2.7.0, 2026-12-09: Vạn Quyển đốn ngộ, đạo tâm, tâm ma, lò luyện đan, giao diện mới, tên tiếng Anh; v2.6.0, 2026-12-09: game Vạn Quyển, ảnh 16 mức xám trên Plus, sửa lẫn tiếng Anh, X4 Pro thoát ổ USB khi rút cáp; v2.5.6, 2026-12-09: 117 xóa trắng trước màn ngủ, 118 dòng học dung lượng pin; v2.5.5: 116 lịch sử pin + biểu đồ chu kỳ, sửa chữ "Không bao giờ"; v2.5.4: mốc tự tắt; đều chưa thử trên máy). Nhóm C vẫn chờ thử trên máy.
 
-## B2. Đã phát hành v2.13.0 (2026-12-17), chờ thử trên máy (188 còn mở)
-
-Prerelease xem trước `ui-preview-452c76115` đã xoá 2026-12-18 (thay bằng v2.13.0). Ảnh
-test mới nhất ở C:/Users/VuTQ/firmware-builds/test-<hash> (mới nhất test-d0ed2650c; X4 Pro, Plus đang chạy a251cc2f0 = mã d0ed2650c; X3: ảnh d4f79d47f trên thẻ, chưa thử). Ảnh phát hành: release v2.13.0.
-
-178. [vừa/lớn] **Hướng dẫn bắt đầu khi cài mới** (chủ duyệt 2026-12-16). Hiện một lần khi cài mới (thẻ chưa có tệp
-     cài đặt / state), không hiện khi cập nhật (khi đó là "Có gì mới", đổi nội dung 2.5.0 -> 2.12.0); mở lại được ở Cài
-     đặt > Hệ thống > Hướng dẫn bắt đầu; bước nào cũng bỏ qua được, có "Bỏ qua tất cả"; chữ Anh / Việt theo bước 1.
-     Bước: 1 Ngôn ngữ (English / Tiếng Việt + Tải thêm ngôn ngữ); 2 Wi-Fi; 3 Phông chữ đọc + từ điển (tải qua mạng);
-     4 Màn hình ngủ (chọn kiểu: bìa, thẻ sách, ảnh riêng, tối, sáng...); 5 Tính năng: bật/tắt Pokémon, Vạn Quyển, Ứng dụng,
-     Trình chiếu ảnh, giới thiệu Desk, Sách nói (Plus), Hỏi AI (X4 Pro, Plus; nút Cài đặt AI), Game Boy (X4 Pro), tay
-     bấm Bluetooth - chỉ những gì máy có; 6 Đưa sách vào máy (USB, Chuyển tệp qua Wi-Fi, Calibre, OPDS, KOReader
-     Sync); 7 Mẹo (tab, lật trang chạm / phím, giữ phím đổi tab, Cài đặt). Các bước mở trang Cài đặt có sẵn.
-     **Đã làm 2026-12-16** (8e354ff60 + sửa; v2.13.0): `WelcomeActivity`, `APP_STATE.welcomeStep` (1-7 bước
-     đang làm, 255 xong; tệp state không có khoá = máy cũ = xong), đẩy lên trên Hôm nay trước "Có gì mới" (xong thì
-     đánh dấu "Có gì mới" đã xem). Từ điển không tải qua mạng được: bước 3 chỉ cách chép StarDict vào /dictionaries.
-     Ngôn ngữ mở Cài đặt > Thiết bị với bảng chọn ngôn ngữ (`goToSettingsLanguagePicker`), quay về Hôm nay thì hướng dẫn
-     hiện lại ở bước đó; tải phông / Chuyển tệp khởi động lại vào chế độ mạng rồi quay về. Thử giả lập Plus (chạm) và
-     X3 (phím): đủ 7 bước, chọn màn hình ngủ lưu đúng, Bỏ qua tất cả về Hôm nay. Sửa trong lúc thử: phím Xuống của X3
-     cũng là phím trang nên nhảy bước (chỉ Trái / Phải đổi bước). (máy) Chưa thử trên máy thật; "Có gì mới" vẫn là
-     nội dung 2.5.0 (đã đổi sang ghi chú từ 2.5.0 tới 2.12, revision 4).
-     **Chủ yêu cầu (2026-12-16): coi mọi người dùng là mới, giới thiệu chi tiết hơn.** 2e07a41c8: tệp state không có
-     khoá cũng bắt đầu ở bước 1 (máy cập nhật cũng thấy một lần); tối đa 10 bước theo máy (`buildSteps`): thêm
-     Pokémon, Vạn Quyển, Sách nói / đọc to / AI (X4 Pro chỉ Hỏi AI, X3 không có bước này), chỗ đặt phông /.fonts,
-     ảnh ngủ /.sleep, gói ảnh pokemon / vanquyen, gói giọng voices, ROM Game Boy (không hiện từ khi gỡ Game Boy
-     2026-12-16), thống kê đọc. Ghi chú chữ nhỏ hơn và
-     dòng "Vuốt lên / Bấm Xuống để xem thêm" khi trang dài. Thử giả lập Plus (10 bước) và X3 (9 bước).
-     `scripts/dev/serial_reset_welcome.py <COM>` cho hướng dẫn hiện lại trên máy.
-180. [vừa] **Font TTF / OTF trên X4 Pro và Plus** (chủ hỏi 2026-12-16: "crossink trước đấy đã hỗ trợ ttf"). CrossInk gốc
-     đọc .ttf/.otf trực tiếp trên máy có PSRAM (cờ `CROSSINK_SCALABLE_FONTS=1`, TTF Rendering, cỡ 8-22 pt); các env
-     `pokemon-*` chưa từng bật (chỉ env CrossInk cũ có, bị xoá ở fb0dc1f54), nên mọi máy chỉ dùng .cpfont. Đề xuất:
-     dựng thử X4 Pro / Plus có bật cờ để đo flash (đang 97,5% / 96,5%) và RAM, Plus chưa từng chạy phần này (tốc độ
-     dựng trang ở 1216 px), giao diện cài đặt font cần đưa sang Inkdex. X3 / X4 không làm được (không PSRAM).
-     **Chủ bảo bật nếu đủ chỗ (2026-12-16).** Bật nguyên cờ như
-     CrossInk thì mất Noto Sans bitmap (giao diện vẽ bằng nó) và nhúng Lexend/Bitter TTF (~660 KB), nên tách ra: cờ mới
-     `CROSSINK_BITMAP_BUILTIN_FONTS=1` giữ Noto Sans, chỉ thêm phông .ttf/.otf trên thẻ (include/ScalableFontConfig.h).
-     Đo: X4 Pro 97,5% -> 102,6% (FreeType +330 KB, thừa ~170 KB) -> **X4 Pro không bật** (muốn có phải đổi bảng phân
-     vùng, không qua OTA được). Plus đủ mọi module 96,3% -> 100,3% (thừa 25 KB); **bỏ CFF** (.otf kiểu PostScript) ->
-     98,9%, còn ~90 KB (99,1%, ~73 KB sau giao diện mới 181-183): .ttf và .otf dạng TrueType đọc được, có hinting, cỡ
-     8-22 pt, mục Hiển thị TTF trong menu đọc.
-     **Chủ chọn (2026-12-16): bỏ Game Boy và CBZ trên mọi máy; X4 Classic thêm MOBI / AZW3 và JPEG progressive.** Đo
-     lại sau đó (1fd3b6c56): X4 Pro 95,2% (còn ~305 KB), X4 Classic 91,4% (còn ~552 KB), Plus 98,5% (còn ~121 KB, đã
-     có TTF rút gọn). TTF đầy đủ cần ~337 KB trên S3: X4 Classic vừa (~96,6%); X4 Pro thiếu ~32 KB (bản không CFF
-     ~227 KB thì vừa, còn ~78 KB); Plus thêm CFF (~110 KB) chỉ còn ~11 KB. Chờ chủ chọn bật TTF bản nào trên mỗi máy.
-     Giả lập Plus: Lexend .ttf nạp đủ 4 kiểu, chữ Việt đúng, đổi cỡ 14 -> 17 pt dàn lại trang, .otf CFF bị bỏ qua (log
-     "Unsupported static outline font"), không lỗi. Ảnh Plus: C:/Users/VuTQ/firmware-test/firmware-plus-ttf-c2c5f38cf
-     (không có CROSSINK_SERIAL_INPUT). Còn: thử trên máy Plus (tốc độ dựng trang, RAM).
-     **Sau khi bỏ Hỏi AI (184, 6fb1bb992):** X4 Pro 93,8% (6.145.480 B, còn ~399 KB) -> TTF đầy đủ (~337 KB) vừa,
-     còn ~62 KB; Plus 98,0% (8.094.806 B, còn ~159 KB) -> thêm CFF (~110 KB) còn ~49 KB; X4 Classic 91,4% (còn ~552 KB)
-     -> TTF đầy đủ còn ~215 KB. Chờ chủ chọn bật TTF bản nào trên mỗi máy.
-     **Chủ chọn (2026-12-17): TTF đầy đủ (có CFF) trên mọi máy hỗ trợ. Đã làm** (main, 89b6dda0c, đã push): X4
-     Classic 96,5% (6.325.205 B), X4 Pro 98,9% (6.483.528 B, còn ~70 KB), Plus 90,8% sau 185 (91,1% ở 820b454b0, X4 Pro 99,1%). Cả giả lập X4 Pro cũng có
-     TTF. Còn: thử trên máy (tốc độ dựng trang, RAM), nhất là X4 Pro gần đầy.
-181. [nhỏ] **Tắt Pokémon trong Cài đặt nhưng icon Pokémon vẫn ở khay, bấm vào treo máy** (chủ báo 2026-12-16). Đúng: tắt
-     game thì icon ẩn. Sửa cùng 182. **Đã làm 2026-12-16** (main, ccb65675d): tab ẩn, Home không mở game đang tắt;
-     chưa thử trên máy.
-182. [vừa] **Giao diện cập nhật** (chủ yêu cầu 2026-12-16). **Hiện trạng (2026-12-17, main 5d84bb957):** khay
-     tab dạng viên (tab đang chọn: ô đen bo tròn có icon + tên đậm), tối đa 7 icon: Hôm nay, Sách, Ứng dụng luôn hiện;
-     Pokémon, Vạn Quyển, Trình chiếu ảnh (mặc định tắt), Cài đặt (chỉ ẩn được trên X4 Pro / Plus) bật / tắt ở Cài đặt >
-     Hiển thị > Thanh tab, game tắt thì icon ẩn; game có việc chờ thì một chấm trên icon (không số); Hôm nay kiểu thẻ
-     có thanh thời tiết, Carousel rút gọn, máy phím khay dưới + gợi ý nút nhẹ; thoát sách về màn chính có một lượt làm
-     sạch trên mọi máy; chuyển tab nhanh hơn (số đo dưới). Đã chạy trên X4 Pro và Plus của chủ (820b454b0); X3 chưa
-     (ảnh test-2e41d7855). Còn: 188 (187 bỏ). Lịch sử:
-     [vừa] **Giao diện cập nhật: thoáng hơn, khay chỉ icon, icon Vạn Quyển, thông báo game** (chủ yêu cầu 2026-12-16,
-     bản xem trước: https://claude.ai/artifact/S9Ho6zv3jq42HP8L3KeUEd, chờ chủ duyệt). Khay 6 icon không chữ (Hôm nay,
-     Sách, Pokémon, Vạn Quyển, Ứng dụng, Cài đặt), game tắt thì icon ẩn; chấm số / "!" trên icon game; mục "Thông báo"
-     ở Hôm nay (cả kiểu thẻ lẫn Carousel) chỉ hiện khi có tin, thay thẻ Pokémon / Vạn Quyển; bỏ khung các khối, lề
-     2,6 -> 4 mm, khoảng cách gấp đôi.
-     **Chủ chọn (2026-12-16):** Carousel chỉ còn bìa, tên sách, tác giả (chữ nhỏ), thanh tiến độ, căn giữa; máy phím dùng
-     gợi ý nút nhẹ (hướng 2: chữ nhỏ, không khung, sát mép dưới, như CrossInk) và thanh icon chuyển xuống dưới (trên dòng
-     gợi ý); Hôm nay kiểu thẻ bỏ mục Thông báo, thay bằng thanh thời tiết (Desk: nhiệt độ, trời, cao/thấp, AQI, giờ cập
-     nhật); thông báo game chỉ còn là chấm trên icon game. Bảng đã chọn: X3H2, X3CarouselH2, Main, Carousel.
-     Cùng ngày: kiểu thẻ lấp màn hình (bìa, biểu đồ tuần to hơn, các khối căn giữa theo chiều dọc); không có dữ liệu thời
-     tiết thì ẩn thanh thời tiết, bìa và biểu đồ giãn ra (bảng MainNoWeather, X3H2NoWeather).
-     **Khay chốt (2026-12-16, bảng TabsLabel, thay "chỉ icon"):** tab đang chọn là ô đen bo tròn có icon + tên đậm, các
-     icon khác dồn lại chia đều phần còn lại; tối đa 7 icon: Hôm nay, Sách, Pokémon, Vạn Quyển, **Trình chiếu ảnh**, Ứng
-     dụng, Cài đặt; tắt game / tắt Trình chiếu ảnh thì icon đó ẩn. Trình chiếu ảnh không phải trang (không có trạng thái
-     đang chọn): bấm icon mở bảng cài đặt của `SlideshowActivity` - chưa chọn thư mục thì con trỏ ở **Thư mục ảnh**, đã
-     chọn thì con trỏ ở **Bắt đầu** (bấm thêm một lần là chạy); bảng vẫn cho đổi thư mục / thời gian / kiểu / ngẫu nhiên.
-     **Đã làm 2026-12-16** (main, ccb65675d..c791845b3): khay 7 tab, chấm số / "!", Hôm nay kiểu thẻ không khung có thanh
-     thời tiết, Carousel rút gọn, máy phím khay dưới + gợi ý nút nhẹ. Đã xem trên giả lập X3, X4 Pro, Plus
-     (`sim_ui_shots.sh`, có / không thời tiết, có / không sách); chưa thử trên máy. Ảnh thử: xem mục 2 nhóm B.
-     **2026-12-17, sau khi chủ dùng thử ảnh 2134a154f:** Pokémon luôn hiện 9+ (đếm sức chứa hàng chờ thay vì số việc
-     chờ) và Vạn Quyển không bao giờ hiện - đã sửa (60376b730, e2a2b9491); chủ chọn chỉ hiện **một chấm** trên icon game
-     khi có việc chờ, không số, không "!" (8cf2e2c5a). Thoát sách về màn chính: khung đầu là lượt làm sạch trên mọi máy
-     (trước chỉ Plus). Lưu chữ khi đọc trên X4 Pro (font đậm như Lobster 20): SSD1677 chỉ có làm mới nhanh (để vết) hoặc
-     làm sạch (nháy), chủ chọn tạm không sửa. Chủ thấy icon khay dày: đề xuất nét icon 2 px trên Plus (viền giữ 3 px) và
-     vẽ thoáng Pokéball / Vạn Quyển / Thư viện / Ứng dụng - chờ chủ. Chủ muốn tự chọn icon trên khay: **Cài đặt >
-     Hiển thị > Thanh tab** (51603ded7) bật / tắt Pokémon, Vạn Quyển, Trình chiếu ảnh (vẫn mở được từ Ứng dụng) và Cài
-     đặt (chỉ máy cảm ứng có đèn nền - X4 Pro, Plus - nơi bảng kéo xuống từ mép trên có nút Cài đặt); Hôm nay, Sách, Ứng
-     dụng luôn hiện. Đã xem trên giả lập Plus.
-     **Chuyển tab chậm (chủ báo 2026-12-17, ảnh 2134a154f):** đo qua serial (log `[ACT]` mới: onExit / onEnter mỗi màn,
-     `[SET] Saved on tab change`): rời Cài đặt bằng thanh tab ghi lại cả tệp cài đặt mỗi lần, 927 ms (X4 Pro) / 416 ms
-     (Plus). Sửa (f87373824): chỉ ghi khi có thay đổi (CRC như state.json) -> 25-29 ms; Cài đặt -> Hôm nay X4 Pro
-     2,0 -> 1,1 s. Còn lại: vào Thư viện onEnter 753 ms (X4 Pro) / 461 ms (Plus) rồi lượt vẽ bìa thứ hai sau ~1,4 s;
-     Hôm nay onEnter 334 ms trên X4 Pro (sách gần đây 179 ms, thống kê 117 ms) so với 157 ms trên Plus; Plus mỗi lần
-     đổi màn ~0,9 s là lượt đẩy màn hình. Không thấy STALL trong các lần đo.
-     **Chủ chọn làm 1-2-3 (2026-12-17), cả hai máy để Carousel, đã làm và đo trên máy (820b454b0):** (1-2) Thư viện vẽ
-     trang sách ngay lượt đầu (trước: khung trống rồi lượt thứ hai ~1,3 s sau), log `[LIB] Enter ms`; (3) "đã đọc xong",
-     % tiến độ, đường dẫn bìa và tuần đọc giữ trong RAM khi chỉ chuyển giữa các tab (`tab_screens::epoch`,
-     src/util/TabScreensEpoch.h: vào màn khác - sách, đồng bộ, game - hoặc lưu thống kê / đổi tệp trên thẻ thì đọc lại).
-     Từ chạm tới xong: Hôm nay X4 Pro 1,07 -> 0,76 s, Plus 1,3 -> 1,1 s; Thư viện (lần sau) X4 Pro 2,7 -> 0,95 s, Plus
-     ~2,8 -> 1,15 s; Cài đặt -> Hôm nay X4 Pro 2,0 -> 0,82 s. Lần đầu vào Thư viện sau khởi động hoặc sau khi đọc sách
-     vẫn đọc thẻ (X4 Pro onEnter ~1,3 s: "đang đọc" 744 ms cho 10 sách, trang 574 ms) - có thể giữ theo từng sách thay
-     vì xoá cả bộ khi một sách lưu thống kê. X3 / X4 (không PSRAM): mỗi bộ nhớ đệm tối đa 16 mục, Thư viện dạng danh
-     sách không tìm đường dẫn bìa (2e41d7855); ảnh thử X3 C:/Users/VuTQ/firmware-builds/test-2e41d7855, chưa thử trên
-     máy (thoát sách giờ có một lượt làm sạch nháy trên X3; icon Ảnh mặc định tắt).
-183. [vừa] **Carousel: dòng chữ dưới bìa (ghi chú / câu nói hay)** (chủ đề nghị và duyệt 2026-12-16, thiết kế trên canvas
-     182: bảng CarouselNote, CarouselQuote, X3CarouselQuote, SettingsCarousel). Bật/tắt ở Cài đặt > Hiển thị >
-     Kiểu Carousel; ghi chú ~120 ký tự (bàn phím trên máy hoặc web Chuyển tệp), tối đa 2 dòng X3 / 3 dòng Plus; chưa có
-     ghi chú thì câu nói hay đổi mỗi ngày (hoặc Để trống). Câu nói từ tệp trên thẻ (bộ tải một lần qua Wi-Fi theo ngôn
-     ngữ, hoặc /quotes.txt tự soạn, "câu — tác giả"), không có thì ~30 câu có sẵn; chỉ câu phạm vi công cộng; Hôm nay
-     không bật Wi-Fi. X3: bìa 280×420 -> 260×390 khi có dòng chữ.
-     **Chủ chọn (2026-12-16):** có tải bộ câu nói qua Wi-Fi (một tệp nhiều câu một lúc, theo ngôn ngữ máy, lưu
-     /.crosspoint/quotes/); người dùng chép tệp **/quotes.txt ở gốc thẻ** để tự nhập (mỗi dòng "câu — tác giả", dùng
-     trước bộ tải và trước ~30 câu có sẵn); **Đổi câu: Mỗi ngày / Không đổi** (giữ câu đang hiện) + nút Đổi sang câu khác.
-     Bảng SettingsCarousel đã sửa theo đó. Làm cùng đợt 182.
-     **Độ dài (chủ duyệt 2026-12-16), thay "tối đa 120 ký tự":** ghi chú nhập tối đa 200 ký tự; hiện tối đa 3 dòng X3 /
-     4 dòng Plus, dài hơn thì chữ nhỏ một cỡ, vẫn không vừa thì cắt ở ranh giới từ + "…" (Cài đặt hiện toàn văn). Câu
-     nói: khi chọn câu bỏ qua câu không vừa chỗ trên màn hình đó; không câu nào vừa thì câu ngắn nhất, chữ nhỏ một cỡ,
-     cắt "…"; tác giả luôn đủ. Dòng > 500 ký tự hoặc sai dạng bị bỏ khi đọc tệp, Cài đặt ghi số dòng bị bỏ.
-     **Đã làm 2026-12-16** (main, 5bf9e72a9..ffa1ad175): `src/util/Quotes.*`, `QuoteLine.h` (host test quote_line),
-     `QuoteDownloadActivity`, Cài đặt > Hiển thị > Kiểu Carousel; bộ tải ở `assets/quotes/quotes-{vi,en}.txt` (~100
-     câu mỗi bộ), đăng ở release `quotes-1` của thebitsworld/xteink-pokemon-fonts (máy tải
-     `.../releases/download/quotes-1/quotes-<vi|en>.txt`). Mặc định: dòng chữ bật, chưa ghi chú thì câu nói đổi mỗi
-     ngày. Giả lập: ghi chú dài (Plus chữ nhỏ 4 dòng, X3 3 dòng, cắt "…"), /quotes.txt tự soạn (2 câu, bỏ 1 dòng). Chưa
-     thử tải qua Wi-Fi trên máy.
-184. [vừa] **Bỏ Hỏi AI trên X4 Pro, Plus giữ Hỏi AI và trợ lý** (chủ chọn 2026-12-16: bỏ Hỏi AI mọi máy; 2026-12-17
-     bật lại trên Plus vì Plus hỏi được bằng xiaozhi không cần key, từ v2.5.0). **Đã làm** (main, f2bffb509, 6fb1bb992,
-     39a5127e3, đã push): X4 Pro bỏ `CROSSINK_AI` (-96 KB, còn 93,8%). Phần Hỏi AI trong sách cần cờ mới
-     `CROSSINK_ASK_AI`, chỉ Plus bật (Plus 98,5%, 8.133.098 B, còn ~121 KB; +38 KB so với không có). Máy có trợ lý mà không có Hỏi AI (hiện không máy nào): tab
-     Công cụ có "Trợ lý AI", nút Hỏi AI trên thanh chọn chữ mở trợ lý với đoạn đó, Cài đặt > AI chỉ còn phần trợ lý.
-185. [lớn] **Font giao diện Plus gọn lại, font giải nén lên PSRAM** (chủ chọn 2026-12-17). **Đã làm phần font trong
-     máy** (main, c7608c9e2, 1e9c9a19e, a35ffd215, đã push): bỏ 22 và 8 (tiêu đề 18 đậm, Lua small = 10); Plus đọc
-     sách bằng `notoui` 14/16 (cache trang dựng lại một lần); `notoui` nén nguyên khối bằng
-     lib/EpdFont/scripts/compress_whole.py (fontconvert chỉ nén được 2-bit) 467 -> 188 KB; `ResidentFont::inflate()`
-     giải nén mọi font có sẵn lên PSRAM lúc khởi động (giả lập: Plus 458 KB / 10 ms, X4 Pro 1.046 KB / 32 ms; X4 Classic
-     như X4 Pro; X3 giữ `FontDecompressor`). Plus 98,5% -> 90,8% (7.495.782 B, còn ~744 KB) dù đã thêm CFF. Ảnh giả lập
-     tiêu đề 18 và chữ sách 1-bit đúng dấu. Font trên thẻ: TTF vốn đã đọc cả tệp vào PSRAM khi vừa
-     (`HalScalableFont::openFile`), .cpfont vốn giữ tới 512 chữ mỗi kiểu trong PSRAM - nạp cả mặt chữ chỉ lợi cho CJK,
-     chưa làm, đề xuất đo trên máy trước. Gạch chân liên kết mục lục che dấu nặng trên Plus (thước Noto). Đã nạp ảnh thử 2134a154f
-     vào X4 Pro và Plus (2026-12-17): khởi động được, Hôm nay vẽ đúng. Còn: thử trên máy Plus (khởi động, Hôm nay,
-     lật trang, PSRAM trống, quét epdiy). Ghi chép ban đầu: Plus đang có 7 cỡ
-     giao diện 1-bit `notoui_*` (8, 10, 12, 14, 16 thường/đậm, 18 đậm, 22 đậm; 885 KB, không nén) cộng font đọc Noto
-     Sans 14/16 2-bit (267 KB). Đo trên bản 6fb1bb992 (Plus 98,0%; 98,5% khi bật lại Hỏi AI, 39a5127e3). Chủ chọn:
-     - **Bỏ cỡ 22 đậm** (162 KB): tiêu đề màn hình dùng 18 đậm (InkUi đã tự lùi xuống khi `size22` = 0); mức Nhỏ thì
-       tiêu đề 16 đậm.
-     - **Bỏ cỡ 8** (36 KB): Lua "small" trên Plus dùng `notoui_10` (LuaRunner `LUA_SMALL_FONT_ID`); thử lại các app
-       Lua dùng chữ nhỏ (tràn chữ).
-     - **Bỏ font đọc Noto Sans 14/16 trên Plus** (267 KB), đọc sách bằng chính font giao diện `notoui` 14/16 thường /
-       đậm (1-bit, không khử răng cưa: chủ chấp nhận). Kiểm: `NOTOSANS_14/16_FONT_ID` trỏ sang `notoui`, cache trang
-       dựng lại một lần, Lua "noto14/16", thanh trạng thái trong sách, mục Font ở menu đọc, smoke test Plus.
-     - **Nén bộ `notoui`** (`--compress --zopfli` trong lib/EpdFont/scripts/convert-builtin-fonts.sh, như font đọc;
-       ước 350-450 KB; kiểm fontconvert nén được 1-bit) và **giải nén cả font lên PSRAM** một lần (lúc khởi động hoặc
-       lần đầu dùng font) thành bản không nén, để vẽ nhanh như từ flash và không còn giải nén lại theo nhóm
-       (`FontDecompressor` chỉ giữ 24 nhóm). Ước ~550 KB PSRAM cho bộ còn lại.
-     - **Giải nén lên PSRAM cho mọi font**, cả font trên thẻ (.cpfont) và TTF, trên các máy có PSRAM (X4 Classic, X4
-       Pro, Plus; X3 không có PSRAM giữ như cũ). Cần đo trước: một họ font Plus trên thẻ 12-20 MB (cả họ không vừa
-       16 MB PSRAM) nên chỉ nạp mặt chữ (cỡ + kiểu) đang dùng, có trần dung lượng và giải phóng khi đổi font; TTF: đọc
-       cả tệp .ttf vào PSRAM (FreeType mở từ bộ nhớ) thay vì đọc dần từ thẻ, xem FreeInkFont đang đọc thế nào.
-     Ước lấy lại trên Plus ~800 KB-1 MB flash (còn khoảng 1 MB trống, đủ bật CFF). Cần đo: thời gian khởi động / lần
-     đầu mở font, vẽ Hôm nay (157) và lật trang trên Plus, PSRAM còn trống, quét màn epdiy có bị chậm khi đọc PSRAM.
-     Chụp giả lập trước / sau (tiêu đề 18, chữ sách 1-bit) cho chủ xem trước khi chốt.
-188. [nhỏ] **Lần đầu vào Thư viện sau khi đọc sách vẫn đọc thẻ** (X4 Pro onEnter ~1,3 s: "đang đọc" 744 ms cho 10
-     sách, trang 574 ms). Đề xuất: bộ nhớ đệm giữ theo từng sách, chỉ bỏ mục của sách vừa lưu thống kê thay vì xoá cả bộ.
-     Chờ chủ chọn.
-
 ## C. Plus: đã code, chờ thử trên máy
 
 Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Panel VCOM (đang 1700 mặc định) và nhập lại Wi-Fi trước.
 
 (4-7 sách nói, tai nghe USB-C, trợ lý giọng nói, Hỏi AI: chủ thử trên Plus 2026-12-17, cơ bản ổn; xem "Đã xong".)
-(10, 72-76, 80, 81, 83, 107, 108: thôi thử, gặp lỗi thì sửa lúc đó - 2026-12-18, xem "Đã bỏ".)
-8. (máy) **Tay bấm Bluetooth** (shim NimBLEIdf, đã bật trong env Plus): chưa thử với tay bấm thật.
-9. (máy) **Nghe thử bằng tai**: đọc to có giật không (phần câu trả lời AI đọc to: thôi thử, 2026-12-18).
-109. (máy) **Màn điểm phát và màn sâu** (2026-12-06, v2.5.1): điểm phát tên Inkdex, http://inkdex.local/
-    (Calibre cũng vậy; router thấy Inkdex-<MAC>); điểm phát / chuyển file, các màn Wi-Fi (đã nối, lưu, quên, đang nối),
-    thống kê (sửa ngày, Máy này trên X3), gói gạch nối, Sync Books, đồng bộ gần dàn theo cỡ chữ. Xem trên X3, X4 Pro, Plus.
+(10, 72-76, 80, 81, 83, 107, 108 thôi thử, 8 tay bấm Bluetooth bỏ; 9 đọc to, 109 điểm phát chủ thử ổn - 2026-12-18,
+xem "Đã bỏ" / "Đã xong".)
 110. (máy) **Desk trên Plus tốn pin** (v2.5.3, 2026-12-08: giữ P5 bật khi chờ ~28 mA, tự tắt sửa xong; còn chờ chủ đo
     qua đêm với bản thường. Lịch sử: v2.5.1 tắt nguồn radio khi ngủ, Desk ngủ sâu, log mới;
     chưa thử trên máy): nhật ký pin 2026-12-06 cho ~55 mA trung bình (3%/giờ, ~31 giờ), ~45 mA lúc ngủ. Bản test tắt đường nguồn
@@ -491,7 +320,11 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      182 rút gọn Carousel). Còn xem: thời gian vẽ Hôm nay trên X3 (đọc bìa 5 lần thay vì 3), máy xoay ngang.
 ## K. Chờ chủ dự án quyết
 
-Không còn việc (119 và 142 đã duyệt 2026-12-11, xem nhóm N).
+(119 và 142 đã duyệt 2026-12-11, xem nhóm N.)
+
+188. [nhỏ] **Lần đầu vào Thư viện sau khi đọc sách vẫn đọc thẻ** (X4 Pro onEnter ~1,3 s: "đang đọc" 744 ms cho 10
+     sách, trang 574 ms). Đề xuất: bộ nhớ đệm giữ theo từng sách, chỉ bỏ mục của sách vừa lưu thống kê thay vì xoá cả bộ.
+     Chờ chủ chọn. (Chuyển từ nhóm B2 khi B2 đóng, 2026-12-18.)
 
 ## L. Ý tưởng AI cho Plus (đề xuất 2026-12-06, chờ chủ dự án chọn)
 
@@ -658,6 +491,7 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã bỏ (quyết định của chủ dự án)
 
+- 2026-12-18: **8** tay bấm Bluetooth trên Plus (chưa thử với tay bấm thật; shim NimBLEIdf vẫn bật).
 - 2026-12-18: **66 F** thu gọn bảng glyph font có sẵn (~130-200 KB flash; rủi ro vẽ chữ sai, font trên thẻ) và **66 G**
   thu gọn bảng khoá i18n (~60 KB; gói ngôn ngữ phải tải lại, xung đột khi lấy code CrossInk).
 - 2026-12-18: **156** Plus USB Drive tự thoát (không tái hiện được); **192** bản firmware riêng cho X4 (X4 tạm dùng
@@ -707,6 +541,171 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
   (feat/pokemon-lazy-ram bec14e9a3, feat/reader-speed-1 59bf66ab8, fix/x3-ota 8a7f6e9ee - khôi phục được bằng SHA).
 
 ## Đã xong
+
+- **2026-12-18, chủ thử trên máy: ổn.** **9** đọc to không giật. **109** điểm phát / chuyển tệp: truyền được sách.
+  **Nhóm B2 (v2.13.0: 178, 180-185 và việc ngày 17)**: "mọi thứ ok", đóng nhóm (188 chuyển sang K). Nội dung cũ của nhóm:
+
+  Prerelease xem trước `ui-preview-452c76115` đã xoá 2026-12-18 (thay bằng v2.13.0). Ảnh
+  test mới nhất ở C:/Users/VuTQ/firmware-builds/test-<hash> (mới nhất test-d0ed2650c; X4 Pro, Plus đang chạy a251cc2f0 = mã d0ed2650c; X3: ảnh d4f79d47f trên thẻ, chưa thử). Ảnh phát hành: release v2.13.0.
+
+  178. [vừa/lớn] **Hướng dẫn bắt đầu khi cài mới** (chủ duyệt 2026-12-16). Hiện một lần khi cài mới (thẻ chưa có tệp
+       cài đặt / state), không hiện khi cập nhật (khi đó là "Có gì mới", đổi nội dung 2.5.0 -> 2.12.0); mở lại được ở Cài
+       đặt > Hệ thống > Hướng dẫn bắt đầu; bước nào cũng bỏ qua được, có "Bỏ qua tất cả"; chữ Anh / Việt theo bước 1.
+       Bước: 1 Ngôn ngữ (English / Tiếng Việt + Tải thêm ngôn ngữ); 2 Wi-Fi; 3 Phông chữ đọc + từ điển (tải qua mạng);
+       4 Màn hình ngủ (chọn kiểu: bìa, thẻ sách, ảnh riêng, tối, sáng...); 5 Tính năng: bật/tắt Pokémon, Vạn Quyển, Ứng dụng,
+       Trình chiếu ảnh, giới thiệu Desk, Sách nói (Plus), Hỏi AI (X4 Pro, Plus; nút Cài đặt AI), Game Boy (X4 Pro), tay
+       bấm Bluetooth - chỉ những gì máy có; 6 Đưa sách vào máy (USB, Chuyển tệp qua Wi-Fi, Calibre, OPDS, KOReader
+       Sync); 7 Mẹo (tab, lật trang chạm / phím, giữ phím đổi tab, Cài đặt). Các bước mở trang Cài đặt có sẵn.
+       **Đã làm 2026-12-16** (8e354ff60 + sửa; v2.13.0): `WelcomeActivity`, `APP_STATE.welcomeStep` (1-7 bước
+       đang làm, 255 xong; tệp state không có khoá = máy cũ = xong), đẩy lên trên Hôm nay trước "Có gì mới" (xong thì
+       đánh dấu "Có gì mới" đã xem). Từ điển không tải qua mạng được: bước 3 chỉ cách chép StarDict vào /dictionaries.
+       Ngôn ngữ mở Cài đặt > Thiết bị với bảng chọn ngôn ngữ (`goToSettingsLanguagePicker`), quay về Hôm nay thì hướng dẫn
+       hiện lại ở bước đó; tải phông / Chuyển tệp khởi động lại vào chế độ mạng rồi quay về. Thử giả lập Plus (chạm) và
+       X3 (phím): đủ 7 bước, chọn màn hình ngủ lưu đúng, Bỏ qua tất cả về Hôm nay. Sửa trong lúc thử: phím Xuống của X3
+       cũng là phím trang nên nhảy bước (chỉ Trái / Phải đổi bước). (máy) Chưa thử trên máy thật; "Có gì mới" vẫn là
+       nội dung 2.5.0 (đã đổi sang ghi chú từ 2.5.0 tới 2.12, revision 4).
+       **Chủ yêu cầu (2026-12-16): coi mọi người dùng là mới, giới thiệu chi tiết hơn.** 2e07a41c8: tệp state không có
+       khoá cũng bắt đầu ở bước 1 (máy cập nhật cũng thấy một lần); tối đa 10 bước theo máy (`buildSteps`): thêm
+       Pokémon, Vạn Quyển, Sách nói / đọc to / AI (X4 Pro chỉ Hỏi AI, X3 không có bước này), chỗ đặt phông /.fonts,
+       ảnh ngủ /.sleep, gói ảnh pokemon / vanquyen, gói giọng voices, ROM Game Boy (không hiện từ khi gỡ Game Boy
+       2026-12-16), thống kê đọc. Ghi chú chữ nhỏ hơn và
+       dòng "Vuốt lên / Bấm Xuống để xem thêm" khi trang dài. Thử giả lập Plus (10 bước) và X3 (9 bước).
+       `scripts/dev/serial_reset_welcome.py <COM>` cho hướng dẫn hiện lại trên máy.
+  180. [vừa] **Font TTF / OTF trên X4 Pro và Plus** (chủ hỏi 2026-12-16: "crossink trước đấy đã hỗ trợ ttf"). CrossInk gốc
+       đọc .ttf/.otf trực tiếp trên máy có PSRAM (cờ `CROSSINK_SCALABLE_FONTS=1`, TTF Rendering, cỡ 8-22 pt); các env
+       `pokemon-*` chưa từng bật (chỉ env CrossInk cũ có, bị xoá ở fb0dc1f54), nên mọi máy chỉ dùng .cpfont. Đề xuất:
+       dựng thử X4 Pro / Plus có bật cờ để đo flash (đang 97,5% / 96,5%) và RAM, Plus chưa từng chạy phần này (tốc độ
+       dựng trang ở 1216 px), giao diện cài đặt font cần đưa sang Inkdex. X3 / X4 không làm được (không PSRAM).
+       **Chủ bảo bật nếu đủ chỗ (2026-12-16).** Bật nguyên cờ như
+       CrossInk thì mất Noto Sans bitmap (giao diện vẽ bằng nó) và nhúng Lexend/Bitter TTF (~660 KB), nên tách ra: cờ mới
+       `CROSSINK_BITMAP_BUILTIN_FONTS=1` giữ Noto Sans, chỉ thêm phông .ttf/.otf trên thẻ (include/ScalableFontConfig.h).
+       Đo: X4 Pro 97,5% -> 102,6% (FreeType +330 KB, thừa ~170 KB) -> **X4 Pro không bật** (muốn có phải đổi bảng phân
+       vùng, không qua OTA được). Plus đủ mọi module 96,3% -> 100,3% (thừa 25 KB); **bỏ CFF** (.otf kiểu PostScript) ->
+       98,9%, còn ~90 KB (99,1%, ~73 KB sau giao diện mới 181-183): .ttf và .otf dạng TrueType đọc được, có hinting, cỡ
+       8-22 pt, mục Hiển thị TTF trong menu đọc.
+       **Chủ chọn (2026-12-16): bỏ Game Boy và CBZ trên mọi máy; X4 Classic thêm MOBI / AZW3 và JPEG progressive.** Đo
+       lại sau đó (1fd3b6c56): X4 Pro 95,2% (còn ~305 KB), X4 Classic 91,4% (còn ~552 KB), Plus 98,5% (còn ~121 KB, đã
+       có TTF rút gọn). TTF đầy đủ cần ~337 KB trên S3: X4 Classic vừa (~96,6%); X4 Pro thiếu ~32 KB (bản không CFF
+       ~227 KB thì vừa, còn ~78 KB); Plus thêm CFF (~110 KB) chỉ còn ~11 KB. Chờ chủ chọn bật TTF bản nào trên mỗi máy.
+       Giả lập Plus: Lexend .ttf nạp đủ 4 kiểu, chữ Việt đúng, đổi cỡ 14 -> 17 pt dàn lại trang, .otf CFF bị bỏ qua (log
+       "Unsupported static outline font"), không lỗi. Ảnh Plus: C:/Users/VuTQ/firmware-test/firmware-plus-ttf-c2c5f38cf
+       (không có CROSSINK_SERIAL_INPUT). Còn: thử trên máy Plus (tốc độ dựng trang, RAM).
+       **Sau khi bỏ Hỏi AI (184, 6fb1bb992):** X4 Pro 93,8% (6.145.480 B, còn ~399 KB) -> TTF đầy đủ (~337 KB) vừa,
+       còn ~62 KB; Plus 98,0% (8.094.806 B, còn ~159 KB) -> thêm CFF (~110 KB) còn ~49 KB; X4 Classic 91,4% (còn ~552 KB)
+       -> TTF đầy đủ còn ~215 KB. Chờ chủ chọn bật TTF bản nào trên mỗi máy.
+       **Chủ chọn (2026-12-17): TTF đầy đủ (có CFF) trên mọi máy hỗ trợ. Đã làm** (main, 89b6dda0c, đã push): X4
+       Classic 96,5% (6.325.205 B), X4 Pro 98,9% (6.483.528 B, còn ~70 KB), Plus 90,8% sau 185 (91,1% ở 820b454b0, X4 Pro 99,1%). Cả giả lập X4 Pro cũng có
+       TTF. Còn: thử trên máy (tốc độ dựng trang, RAM), nhất là X4 Pro gần đầy.
+  181. [nhỏ] **Tắt Pokémon trong Cài đặt nhưng icon Pokémon vẫn ở khay, bấm vào treo máy** (chủ báo 2026-12-16). Đúng: tắt
+       game thì icon ẩn. Sửa cùng 182. **Đã làm 2026-12-16** (main, ccb65675d): tab ẩn, Home không mở game đang tắt;
+       chưa thử trên máy.
+  182. [vừa] **Giao diện cập nhật** (chủ yêu cầu 2026-12-16). **Hiện trạng (2026-12-17, main 5d84bb957):** khay
+       tab dạng viên (tab đang chọn: ô đen bo tròn có icon + tên đậm), tối đa 7 icon: Hôm nay, Sách, Ứng dụng luôn hiện;
+       Pokémon, Vạn Quyển, Trình chiếu ảnh (mặc định tắt), Cài đặt (chỉ ẩn được trên X4 Pro / Plus) bật / tắt ở Cài đặt >
+       Hiển thị > Thanh tab, game tắt thì icon ẩn; game có việc chờ thì một chấm trên icon (không số); Hôm nay kiểu thẻ
+       có thanh thời tiết, Carousel rút gọn, máy phím khay dưới + gợi ý nút nhẹ; thoát sách về màn chính có một lượt làm
+       sạch trên mọi máy; chuyển tab nhanh hơn (số đo dưới). Đã chạy trên X4 Pro và Plus của chủ (820b454b0); X3 chưa
+       (ảnh test-2e41d7855). Còn: 188 (187 bỏ). Lịch sử:
+       [vừa] **Giao diện cập nhật: thoáng hơn, khay chỉ icon, icon Vạn Quyển, thông báo game** (chủ yêu cầu 2026-12-16,
+       bản xem trước: https://claude.ai/artifact/S9Ho6zv3jq42HP8L3KeUEd, chờ chủ duyệt). Khay 6 icon không chữ (Hôm nay,
+       Sách, Pokémon, Vạn Quyển, Ứng dụng, Cài đặt), game tắt thì icon ẩn; chấm số / "!" trên icon game; mục "Thông báo"
+       ở Hôm nay (cả kiểu thẻ lẫn Carousel) chỉ hiện khi có tin, thay thẻ Pokémon / Vạn Quyển; bỏ khung các khối, lề
+       2,6 -> 4 mm, khoảng cách gấp đôi.
+       **Chủ chọn (2026-12-16):** Carousel chỉ còn bìa, tên sách, tác giả (chữ nhỏ), thanh tiến độ, căn giữa; máy phím dùng
+       gợi ý nút nhẹ (hướng 2: chữ nhỏ, không khung, sát mép dưới, như CrossInk) và thanh icon chuyển xuống dưới (trên dòng
+       gợi ý); Hôm nay kiểu thẻ bỏ mục Thông báo, thay bằng thanh thời tiết (Desk: nhiệt độ, trời, cao/thấp, AQI, giờ cập
+       nhật); thông báo game chỉ còn là chấm trên icon game. Bảng đã chọn: X3H2, X3CarouselH2, Main, Carousel.
+       Cùng ngày: kiểu thẻ lấp màn hình (bìa, biểu đồ tuần to hơn, các khối căn giữa theo chiều dọc); không có dữ liệu thời
+       tiết thì ẩn thanh thời tiết, bìa và biểu đồ giãn ra (bảng MainNoWeather, X3H2NoWeather).
+       **Khay chốt (2026-12-16, bảng TabsLabel, thay "chỉ icon"):** tab đang chọn là ô đen bo tròn có icon + tên đậm, các
+       icon khác dồn lại chia đều phần còn lại; tối đa 7 icon: Hôm nay, Sách, Pokémon, Vạn Quyển, **Trình chiếu ảnh**, Ứng
+       dụng, Cài đặt; tắt game / tắt Trình chiếu ảnh thì icon đó ẩn. Trình chiếu ảnh không phải trang (không có trạng thái
+       đang chọn): bấm icon mở bảng cài đặt của `SlideshowActivity` - chưa chọn thư mục thì con trỏ ở **Thư mục ảnh**, đã
+       chọn thì con trỏ ở **Bắt đầu** (bấm thêm một lần là chạy); bảng vẫn cho đổi thư mục / thời gian / kiểu / ngẫu nhiên.
+       **Đã làm 2026-12-16** (main, ccb65675d..c791845b3): khay 7 tab, chấm số / "!", Hôm nay kiểu thẻ không khung có thanh
+       thời tiết, Carousel rút gọn, máy phím khay dưới + gợi ý nút nhẹ. Đã xem trên giả lập X3, X4 Pro, Plus
+       (`sim_ui_shots.sh`, có / không thời tiết, có / không sách); chưa thử trên máy. Ảnh thử: xem mục 2 nhóm B.
+       **2026-12-17, sau khi chủ dùng thử ảnh 2134a154f:** Pokémon luôn hiện 9+ (đếm sức chứa hàng chờ thay vì số việc
+       chờ) và Vạn Quyển không bao giờ hiện - đã sửa (60376b730, e2a2b9491); chủ chọn chỉ hiện **một chấm** trên icon game
+       khi có việc chờ, không số, không "!" (8cf2e2c5a). Thoát sách về màn chính: khung đầu là lượt làm sạch trên mọi máy
+       (trước chỉ Plus). Lưu chữ khi đọc trên X4 Pro (font đậm như Lobster 20): SSD1677 chỉ có làm mới nhanh (để vết) hoặc
+       làm sạch (nháy), chủ chọn tạm không sửa. Chủ thấy icon khay dày: đề xuất nét icon 2 px trên Plus (viền giữ 3 px) và
+       vẽ thoáng Pokéball / Vạn Quyển / Thư viện / Ứng dụng - chờ chủ. Chủ muốn tự chọn icon trên khay: **Cài đặt >
+       Hiển thị > Thanh tab** (51603ded7) bật / tắt Pokémon, Vạn Quyển, Trình chiếu ảnh (vẫn mở được từ Ứng dụng) và Cài
+       đặt (chỉ máy cảm ứng có đèn nền - X4 Pro, Plus - nơi bảng kéo xuống từ mép trên có nút Cài đặt); Hôm nay, Sách, Ứng
+       dụng luôn hiện. Đã xem trên giả lập Plus.
+       **Chuyển tab chậm (chủ báo 2026-12-17, ảnh 2134a154f):** đo qua serial (log `[ACT]` mới: onExit / onEnter mỗi màn,
+       `[SET] Saved on tab change`): rời Cài đặt bằng thanh tab ghi lại cả tệp cài đặt mỗi lần, 927 ms (X4 Pro) / 416 ms
+       (Plus). Sửa (f87373824): chỉ ghi khi có thay đổi (CRC như state.json) -> 25-29 ms; Cài đặt -> Hôm nay X4 Pro
+       2,0 -> 1,1 s. Còn lại: vào Thư viện onEnter 753 ms (X4 Pro) / 461 ms (Plus) rồi lượt vẽ bìa thứ hai sau ~1,4 s;
+       Hôm nay onEnter 334 ms trên X4 Pro (sách gần đây 179 ms, thống kê 117 ms) so với 157 ms trên Plus; Plus mỗi lần
+       đổi màn ~0,9 s là lượt đẩy màn hình. Không thấy STALL trong các lần đo.
+       **Chủ chọn làm 1-2-3 (2026-12-17), cả hai máy để Carousel, đã làm và đo trên máy (820b454b0):** (1-2) Thư viện vẽ
+       trang sách ngay lượt đầu (trước: khung trống rồi lượt thứ hai ~1,3 s sau), log `[LIB] Enter ms`; (3) "đã đọc xong",
+       % tiến độ, đường dẫn bìa và tuần đọc giữ trong RAM khi chỉ chuyển giữa các tab (`tab_screens::epoch`,
+       src/util/TabScreensEpoch.h: vào màn khác - sách, đồng bộ, game - hoặc lưu thống kê / đổi tệp trên thẻ thì đọc lại).
+       Từ chạm tới xong: Hôm nay X4 Pro 1,07 -> 0,76 s, Plus 1,3 -> 1,1 s; Thư viện (lần sau) X4 Pro 2,7 -> 0,95 s, Plus
+       ~2,8 -> 1,15 s; Cài đặt -> Hôm nay X4 Pro 2,0 -> 0,82 s. Lần đầu vào Thư viện sau khởi động hoặc sau khi đọc sách
+       vẫn đọc thẻ (X4 Pro onEnter ~1,3 s: "đang đọc" 744 ms cho 10 sách, trang 574 ms) - có thể giữ theo từng sách thay
+       vì xoá cả bộ khi một sách lưu thống kê. X3 / X4 (không PSRAM): mỗi bộ nhớ đệm tối đa 16 mục, Thư viện dạng danh
+       sách không tìm đường dẫn bìa (2e41d7855); ảnh thử X3 C:/Users/VuTQ/firmware-builds/test-2e41d7855, chưa thử trên
+       máy (thoát sách giờ có một lượt làm sạch nháy trên X3; icon Ảnh mặc định tắt).
+  183. [vừa] **Carousel: dòng chữ dưới bìa (ghi chú / câu nói hay)** (chủ đề nghị và duyệt 2026-12-16, thiết kế trên canvas
+       182: bảng CarouselNote, CarouselQuote, X3CarouselQuote, SettingsCarousel). Bật/tắt ở Cài đặt > Hiển thị >
+       Kiểu Carousel; ghi chú ~120 ký tự (bàn phím trên máy hoặc web Chuyển tệp), tối đa 2 dòng X3 / 3 dòng Plus; chưa có
+       ghi chú thì câu nói hay đổi mỗi ngày (hoặc Để trống). Câu nói từ tệp trên thẻ (bộ tải một lần qua Wi-Fi theo ngôn
+       ngữ, hoặc /quotes.txt tự soạn, "câu — tác giả"), không có thì ~30 câu có sẵn; chỉ câu phạm vi công cộng; Hôm nay
+       không bật Wi-Fi. X3: bìa 280×420 -> 260×390 khi có dòng chữ.
+       **Chủ chọn (2026-12-16):** có tải bộ câu nói qua Wi-Fi (một tệp nhiều câu một lúc, theo ngôn ngữ máy, lưu
+       /.crosspoint/quotes/); người dùng chép tệp **/quotes.txt ở gốc thẻ** để tự nhập (mỗi dòng "câu — tác giả", dùng
+       trước bộ tải và trước ~30 câu có sẵn); **Đổi câu: Mỗi ngày / Không đổi** (giữ câu đang hiện) + nút Đổi sang câu khác.
+       Bảng SettingsCarousel đã sửa theo đó. Làm cùng đợt 182.
+       **Độ dài (chủ duyệt 2026-12-16), thay "tối đa 120 ký tự":** ghi chú nhập tối đa 200 ký tự; hiện tối đa 3 dòng X3 /
+       4 dòng Plus, dài hơn thì chữ nhỏ một cỡ, vẫn không vừa thì cắt ở ranh giới từ + "…" (Cài đặt hiện toàn văn). Câu
+       nói: khi chọn câu bỏ qua câu không vừa chỗ trên màn hình đó; không câu nào vừa thì câu ngắn nhất, chữ nhỏ một cỡ,
+       cắt "…"; tác giả luôn đủ. Dòng > 500 ký tự hoặc sai dạng bị bỏ khi đọc tệp, Cài đặt ghi số dòng bị bỏ.
+       **Đã làm 2026-12-16** (main, 5bf9e72a9..ffa1ad175): `src/util/Quotes.*`, `QuoteLine.h` (host test quote_line),
+       `QuoteDownloadActivity`, Cài đặt > Hiển thị > Kiểu Carousel; bộ tải ở `assets/quotes/quotes-{vi,en}.txt` (~100
+       câu mỗi bộ), đăng ở release `quotes-1` của thebitsworld/xteink-pokemon-fonts (máy tải
+       `.../releases/download/quotes-1/quotes-<vi|en>.txt`). Mặc định: dòng chữ bật, chưa ghi chú thì câu nói đổi mỗi
+       ngày. Giả lập: ghi chú dài (Plus chữ nhỏ 4 dòng, X3 3 dòng, cắt "…"), /quotes.txt tự soạn (2 câu, bỏ 1 dòng). Chưa
+       thử tải qua Wi-Fi trên máy.
+  184. [vừa] **Bỏ Hỏi AI trên X4 Pro, Plus giữ Hỏi AI và trợ lý** (chủ chọn 2026-12-16: bỏ Hỏi AI mọi máy; 2026-12-17
+       bật lại trên Plus vì Plus hỏi được bằng xiaozhi không cần key, từ v2.5.0). **Đã làm** (main, f2bffb509, 6fb1bb992,
+       39a5127e3, đã push): X4 Pro bỏ `CROSSINK_AI` (-96 KB, còn 93,8%). Phần Hỏi AI trong sách cần cờ mới
+       `CROSSINK_ASK_AI`, chỉ Plus bật (Plus 98,5%, 8.133.098 B, còn ~121 KB; +38 KB so với không có). Máy có trợ lý mà không có Hỏi AI (hiện không máy nào): tab
+       Công cụ có "Trợ lý AI", nút Hỏi AI trên thanh chọn chữ mở trợ lý với đoạn đó, Cài đặt > AI chỉ còn phần trợ lý.
+  185. [lớn] **Font giao diện Plus gọn lại, font giải nén lên PSRAM** (chủ chọn 2026-12-17). **Đã làm phần font trong
+       máy** (main, c7608c9e2, 1e9c9a19e, a35ffd215, đã push): bỏ 22 và 8 (tiêu đề 18 đậm, Lua small = 10); Plus đọc
+       sách bằng `notoui` 14/16 (cache trang dựng lại một lần); `notoui` nén nguyên khối bằng
+       lib/EpdFont/scripts/compress_whole.py (fontconvert chỉ nén được 2-bit) 467 -> 188 KB; `ResidentFont::inflate()`
+       giải nén mọi font có sẵn lên PSRAM lúc khởi động (giả lập: Plus 458 KB / 10 ms, X4 Pro 1.046 KB / 32 ms; X4 Classic
+       như X4 Pro; X3 giữ `FontDecompressor`). Plus 98,5% -> 90,8% (7.495.782 B, còn ~744 KB) dù đã thêm CFF. Ảnh giả lập
+       tiêu đề 18 và chữ sách 1-bit đúng dấu. Font trên thẻ: TTF vốn đã đọc cả tệp vào PSRAM khi vừa
+       (`HalScalableFont::openFile`), .cpfont vốn giữ tới 512 chữ mỗi kiểu trong PSRAM - nạp cả mặt chữ chỉ lợi cho CJK,
+       chưa làm, đề xuất đo trên máy trước. Gạch chân liên kết mục lục che dấu nặng trên Plus (thước Noto). Đã nạp ảnh thử 2134a154f
+       vào X4 Pro và Plus (2026-12-17): khởi động được, Hôm nay vẽ đúng. Còn: thử trên máy Plus (khởi động, Hôm nay,
+       lật trang, PSRAM trống, quét epdiy). Ghi chép ban đầu: Plus đang có 7 cỡ
+       giao diện 1-bit `notoui_*` (8, 10, 12, 14, 16 thường/đậm, 18 đậm, 22 đậm; 885 KB, không nén) cộng font đọc Noto
+       Sans 14/16 2-bit (267 KB). Đo trên bản 6fb1bb992 (Plus 98,0%; 98,5% khi bật lại Hỏi AI, 39a5127e3). Chủ chọn:
+       - **Bỏ cỡ 22 đậm** (162 KB): tiêu đề màn hình dùng 18 đậm (InkUi đã tự lùi xuống khi `size22` = 0); mức Nhỏ thì
+         tiêu đề 16 đậm.
+       - **Bỏ cỡ 8** (36 KB): Lua "small" trên Plus dùng `notoui_10` (LuaRunner `LUA_SMALL_FONT_ID`); thử lại các app
+         Lua dùng chữ nhỏ (tràn chữ).
+       - **Bỏ font đọc Noto Sans 14/16 trên Plus** (267 KB), đọc sách bằng chính font giao diện `notoui` 14/16 thường /
+         đậm (1-bit, không khử răng cưa: chủ chấp nhận). Kiểm: `NOTOSANS_14/16_FONT_ID` trỏ sang `notoui`, cache trang
+         dựng lại một lần, Lua "noto14/16", thanh trạng thái trong sách, mục Font ở menu đọc, smoke test Plus.
+       - **Nén bộ `notoui`** (`--compress --zopfli` trong lib/EpdFont/scripts/convert-builtin-fonts.sh, như font đọc;
+         ước 350-450 KB; kiểm fontconvert nén được 1-bit) và **giải nén cả font lên PSRAM** một lần (lúc khởi động hoặc
+         lần đầu dùng font) thành bản không nén, để vẽ nhanh như từ flash và không còn giải nén lại theo nhóm
+         (`FontDecompressor` chỉ giữ 24 nhóm). Ước ~550 KB PSRAM cho bộ còn lại.
+       - **Giải nén lên PSRAM cho mọi font**, cả font trên thẻ (.cpfont) và TTF, trên các máy có PSRAM (X4 Classic, X4
+         Pro, Plus; X3 không có PSRAM giữ như cũ). Cần đo trước: một họ font Plus trên thẻ 12-20 MB (cả họ không vừa
+         16 MB PSRAM) nên chỉ nạp mặt chữ (cỡ + kiểu) đang dùng, có trần dung lượng và giải phóng khi đổi font; TTF: đọc
+         cả tệp .ttf vào PSRAM (FreeType mở từ bộ nhớ) thay vì đọc dần từ thẻ, xem FreeInkFont đang đọc thế nào.
+       Ước lấy lại trên Plus ~800 KB-1 MB flash (còn khoảng 1 MB trống, đủ bật CFF). Cần đo: thời gian khởi động / lần
+       đầu mở font, vẽ Hôm nay (157) và lật trang trên Plus, PSRAM còn trống, quét màn epdiy có bị chậm khi đọc PSRAM.
+       Chụp giả lập trước / sau (tiêu đề 18, chữ sách 1-bit) cho chủ xem trước khi chốt.
 
 - **2026-12-18** (trên main, chưa phát hành; thử trên giả lập, chưa thử trên máy):
   - **149 X3 tiếng Việt: chip "Đã xong"**: khi bốn bộ lọc không có số vẫn không vừa, các chip co lề trong (chia phần
