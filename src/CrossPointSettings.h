@@ -714,6 +714,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // xteink-pokemon (Metalio Plus): the new page comes in as a wipe across the page on a turn (src/platform/PlusPageWipe):
   // 0 off, 1 on.
   uint8_t plusPageAnimation = 1;
+  // xteink-pokemon (Metalio Plus): a new screen sweeps down the screen as it comes up (src/platform/PlusScreenWipe):
+  // 0 off (default until seen on a unit, owner 2026-12-18), 1 on.
+  uint8_t plusScreenAnimation = 0;
   // xteink-pokemon: the Metalio Plus's AI key (BOOT, GPIO61): 1 opens the voice assistant from any screen, 0 keeps it
   // as Confirm (owner, 2026-12-06).
   uint8_t plusAiKey = 1;

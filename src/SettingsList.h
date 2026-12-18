@@ -1160,7 +1160,7 @@ inline std::vector<SettingInfo> buildControlsSideButtonSettingsList(const std::v
 
 inline std::vector<SettingInfo> buildGroupedDisplaySettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> displaySettings;
-  displaySettings.reserve(13);
+  displaySettings.reserve(14);
 
   auto addDisplaySetting = [&](StrId nameId) {
     const auto it = std::find_if(allSettings.begin(), allSettings.end(),
@@ -1180,6 +1180,10 @@ inline std::vector<SettingInfo> buildGroupedDisplaySettingsList(const std::vecto
   displaySettings.push_back(SettingInfo::Submenu(StrId::STR_TAB_BAR, SettingAction::DisplayTabBar));
   addDisplaySetting(StrId::STR_LIBRARY_VIEW);
   addDisplaySetting(StrId::STR_UI_TEXT_SIZE);
+#if FREEINK_DEVICE_METALIO_PLUS
+  // xteink-pokemon: the screen sweep (src/platform/PlusScreenWipe).
+  addDisplaySetting(StrId::STR_PLUS_SCREEN_ANIMATION);
+#endif
   addDisplaySetting(StrId::STR_REFRESH_FREQ);
   addDisplaySetting(StrId::STR_READER_DARK_MODE);
   addDisplaySetting(StrId::STR_SUNLIGHT_FADING_FIX);

@@ -225,6 +225,10 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     `epd_calc_epd_input_1ppB_pairs_s31`, `epd_pair_lookup_selftest`, picked by EPD_LUT_64K; EpdiyLcd.cpp passes it only
     with `FREEINK_EPDIY_S31_PAIR_LUT=1`); `include/EpdiyPclkBackoff.h` + EpdiyLcd.cpp pixel-clock backoff on scan
     faults (`FREEINK_EPDIY_PCLK_BACKOFF=1`); rmt_compat.c forces the S31 RMT memory powered (Mikeung PATCHES.md #35).
+  - epdiy stagger (`epd_set_stagger`, render.c / render_lcd.c / render_context.c; EpdiyLcd `epdiyLcdWipeNext`): up to
+    `EPD_STAGGER_MAX_BANDS` 16 bands (2026-12-18, was 4), the LUT room (1 KB internal RAM a band) grown to the most bands
+    asked; the Plus page-turn wipe (3 bands) and screen sweep (16, `src/platform/PlusScreenWipe`); the virtual panel
+    keeps 96 frames.
   - EpdiyLcd `epdiyLcdWhiteFirstNext()` (2026-12-08): the next clean pass runs epd_clear and draws from white (the
     Plus sleep screen, `plus_clean::whiteBeforeNextClean`).
   - FrontlightManager (2026-12-06, feat/plan-g): `include/FrontlightCurve.h` holds the percent -> duty mapping (the

@@ -238,7 +238,7 @@ void epdiyLcdWhiteFirstNext();
 /// The weight of the last push, the residue since the last clean pass and how many pushes the rule above turned clean.
 void epdiyLcdDirt(uint32_t* lastWeightPermille, uint32_t* dirtPermille, uint32_t* autoCleans);
 
-/// xteink-pokemon: page-turn wipe. The panel's bands (`bands` equal bands of rows or of columns, in the panel's own
+/// xteink-pokemon: page-turn wipe and screen sweep. The panel's bands (`bands` equal bands of rows or of columns, in the panel's own
 /// frame) start the push's waveform one after another, `stepPhases` phases apart, from the first band (or from the
 /// last, `fromEnd`). Every pixel still runs its table row once, so the page reached, the glass record and the clean
 /// budget are those of the plain push; the push takes (bands - 1) x stepPhases phases more.
@@ -246,7 +246,7 @@ enum class EpdiyLcdWipeAxis : uint8_t { Rows, Columns };
 struct EpdiyLcdWipe {
   EpdiyLcdWipeAxis axis;
   bool fromEnd;
-  uint8_t bands;       ///< 2..4
+  uint8_t bands;       ///< 2..16 (EPD_STAGGER_MAX_BANDS); (bands - 1) x stepPhases at most 60
   uint8_t stepPhases;  ///< 1..20
 };
 /// The next epdiyLcdDraw / epdiyLcdDrawGray push runs as `wipe` says, if it runs GL16V (Fast / TextTurn, not turned

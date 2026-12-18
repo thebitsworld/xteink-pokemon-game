@@ -42,6 +42,7 @@ extern GfxRenderer renderer;
 #include "activities/RenderLock.h"
 #include "platform/PlusBattery.h"
 #include "platform/PlusClean.h"
+#include "platform/PlusScreenWipe.h"
 #include "platform/PlusHeadset.h"
 #include "platform/PlusAudio.h"
 #include "platform/PlusBtUart.h"
@@ -1256,6 +1257,25 @@ ProcessResult handleLine() {
     snprintf(line, sizeof(line), "CLEAN budget=%u big=%u last_weight=%u dirt=%u auto_cleans=%u panel_temp=%d%s\n",
              static_cast<unsigned>(budget), static_cast<unsigned>(big), static_cast<unsigned>(weight),
              static_cast<unsigned>(dirt), static_cast<unsigned>(cleans), tempC, tempRead ? "C" : "?");
+    writeLine(line);
+    return ProcessResult::None;
+  }
+  // Screen sweep (src/platform/PlusScreenWipe): CMD:SWEEP prints it, CMD:SWEEP:<bands>,<step> changes it until restart
+  // (bands 0: off).
+  if (strncmp(lineBuffer, "CMD:SWEEP", 9) == 0) {
+    if (lineBuffer[9] == ':') {
+      char* end = nullptr;
+      const long bands = strtol(lineBuffer + 10, &end, 10);
+      const long step = end && *end == ',' ? strtol(end + 1, nullptr, 10) : plus_screen_wipe::kStepPhases;
+      plus_screen_wipe::setShape(static_cast<uint8_t>(bands < 0 ? 0 : bands > 16 ? 16 : bands),
+                                 static_cast<uint8_t>(step < 0 ? 0 : step > 20 ? 20 : step));
+    }
+    uint8_t bands, step;
+    int lastAdded;
+    plus_screen_wipe::shape(bands, step, lastAdded);
+    char line[96];
+    snprintf(line, sizeof(line), "SWEEP bands=%u step=%u setting=%u last_wipe_phases=%d\n", static_cast<unsigned>(bands),
+             static_cast<unsigned>(step), static_cast<unsigned>(SETTINGS.plusScreenAnimation), lastAdded);
     writeLine(line);
     return ProcessResult::None;
   }
