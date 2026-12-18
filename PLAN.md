@@ -43,9 +43,8 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
 
 197. **Hiệu ứng chuyển màn kiểu quét** (chủ yêu cầu 2026-12-18, như DPReader; chỉ Plus, Xteink hết flash): mỗi khi
     sang màn mới (mở màn, đổi tab, quay lại) màn mới quét từ trên xuống, 16 dải bắt đầu cách nhau 2 pha (~0,66 s thêm
-    mỗi lần đổi màn, ước tính). Cài đặt > Hiển thị > Hiệu ứng chuyển màn (bật mặc định). Nhánh
-    `feat/plus-sweep-transition`, ảnh `C:/Users/VuTQ/firmware-builds/test-plus-sweep/firmware-plus-d781e2b08`, chưa
-    nạp. Cần xem trên máy: có thành đường quét liền không, nhanh / chậm, dải có lệch không; chỉnh bằng
+    mỗi lần đổi màn, ước tính). Cài đặt > Hiển thị > Hiệu ứng chuyển màn (tắt mặc định cho tới khi thử trên máy;
+    chủ quyết 2026-12-18, vào v2.15.1). Cần xem trên máy: có thành đường quét liền không, nhanh / chậm, dải có lệch không; chỉnh bằng
     `CMD:SWEEP:<dải>,<bước>` qua serial (bản test). Lần đổi màn chạy lượt làm sạch (Half / Full) thì không quét.
 
 Máy Plus đã cài lại toàn bộ ngày 2026-12-05 (mất NVS): đo lại Panel VCOM (đang 1700 mặc định) và nhập lại Wi-Fi trước.

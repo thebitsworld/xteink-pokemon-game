@@ -816,10 +816,10 @@ animation (`plusPageAnimation`, Plus only, default on).
   band seams after many turns (there should be none: the drive per pixel is unchanged). Knobs: `kBands` (2-4) and
   `kStepPhases` (1-20, at most 60 phases added).
 
-### Screen sweep (branch feat/plus-sweep-transition, 2026-12-18; not yet seen on a unit)
+### Screen sweep (2026-12-18, in v2.15.1, off by default; not yet seen on a unit)
 
 Owner's wish (like DPReader): every screen change comes up as one sweep down the screen instead of all at once.
-Settings > Display > Screen transition (`plusScreenAnimation`, Plus only, default on).
+Settings > Display > Screen transition (`plusScreenAnimation`, Plus only, default off until seen on a unit).
 
 - Same mechanism as the page-turn wipe above, with more and narrower bands: `EPD_STAGGER_MAX_BANDS` went from 4 to 16
   (render.c allocates 1 KB of internal RAM a band, grown to the most bands asked so far: 16 KB once the sweep has run).
