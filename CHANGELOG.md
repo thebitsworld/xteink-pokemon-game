@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+### Added
+
+- **X4 Classic: a power-button log** in `/.crosspoint/power-log.txt` (why each start happened, wake presses that were
+  too short, how Desk was left). If an X4 Classic needs Power held to come back on after Desk, please send this file
+  and `/.crosspoint/desk-battery.csv`.
+
 ### Fixed
 
 - **Bluetooth remotes and gamepads on the Metalio Plus**: they connect and work (tried with a ShanWan Q36). Before,

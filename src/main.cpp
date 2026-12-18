@@ -31,6 +31,7 @@
 #include <cstdlib>
 
 #include "sync/ProgressBookIterator.h"
+#include "util/PowerWakeLog.h"
 #include "util/PluginEvents.h"
 #if !defined(SIMULATOR) && !FREEINK_MCU_C3
 #include <XteinkDetect.h>
@@ -1752,10 +1753,18 @@ void setup() {
 #else
   const bool deskTickWake = false;
 #endif
+#if CROSSINK_POWER_WAKE_LOG
+  power_wake_log::noteBoot(static_cast<int>(rawResetReason), static_cast<int>(rawWakeupCause), deskTickWake,
+                           shortPressWakes,
+                           BoardConfig::ACTIVE.input.power >= 0 &&
+                               digitalRead(BoardConfig::ACTIVE.input.power) ==
+                                   (BoardConfig::ACTIVE.input.powerActiveHigh ? HIGH : LOW));
+#endif
   if (wakeupReason == HalGPIO::WakeupReason::PowerButton && !usbSleepWake && !deskTickWake &&
       !(FREEINK_DEVICE_PICCO && gpio.isUsbConnected()) &&
       !gpio.verifyPowerButtonWakeup(shortPressWakes, CrossPointSettings::POWER_BUTTON_LONG_PRESS_MS)) {
     LOG_DBG("MAIN", "Power-button wake not held through verification, sleeping");
+    power_wake_log::noteSleepAgain(millis());
     powerManager.startDeepSleep(gpio);
   }
 #endif
@@ -1875,6 +1884,7 @@ void setup() {
 #else
   const bool storageStarted = Storage.begin();
 #endif
+  if (storageStarted) power_wake_log::flush();
   if (!storageStarted) {
     auto description = StrId::STR_SD_START_FAILED;
 #ifndef SIMULATOR

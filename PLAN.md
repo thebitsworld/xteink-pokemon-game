@@ -22,10 +22,13 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
 
 194. **X4 Classic: Desk khi chạy pin** (báo 2026-12-18, chủ không có máy). (a) Đồng hồ nháy cả màn mỗi phút: driver
      UC8179 (lô X4 / X4 Pro / X4C mới) không nạp lại ảnh cũ sau giấc ngủ sâu, mỗi tick là một lần refresh đầy đủ. Đã sửa
-     trên nhánh fix/uc8179-desk-tick-flash (1b4121e12: `seedPreviousFrame` / `baselineRestored` cho UC8179), ảnh thử
-     C:/Users/VuTQ/firmware-builds/test-1b4121e12, chờ người có máy thử. Nếu máy dùng SSD1677 thì nguyên nhân khác.
+     (1b4121e12: `seedPreviousFrame` / `baselineRestored` cho UC8179), phát hành trong v2.15.0, chờ người có máy thử.
+     Nếu máy dùng SSD1677 thì nguyên nhân khác.
      (b) Thoát Desk xong phải giữ nút nguồn mới mở lại: chưa rõ; có thể đúng thiết kế (giữ nút trong Desk = tắt máy).
-     Cần `/.crosspoint/desk-battery.csv` và cách người báo thoát Desk (nhấn ngắn hay giữ).
+     Bản X4 Classic ghi `/.crosspoint/power-log.txt` (`src/util/PowerWakeLog.*`, 2026-12-18): mỗi lần khởi động (lý do
+     reset, lý do thức, Desk đang chạy, "nhấn ngắn để mở", nút nguồn đang giữ), lần nhấn thức bị coi là quá ngắn và
+     ngủ lại, và lần thoát Desk (giữ bao lâu, tắt máy hay mở Desk). Chờ người báo gửi file này và
+     `/.crosspoint/desk-battery.csv`.
 
 
 ## B. Phát hành
