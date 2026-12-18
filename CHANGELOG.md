@@ -1,5 +1,21 @@
 ## [Unreleased]
 
+### Changed
+
+- **Apps draw inside the screen calibration**: on a reader with a calibrated screen (the X4 Pro and X4 Classic by
+  default, or after Settings > Screen calibration) apps no longer draw under the panel's hidden edges; taps land where
+  they are drawn.
+
+### Removed
+
+- **Bazaar, Block Drop, Cult Ledger and Toy Front** left the App Store. A copy already on a card still runs.
+
+### Fixed
+
+- **Library filter chips on the X3**: all five fit on the row again, and the keys skip a chip that is not shown.
+- **Underlines under Vietnamese letters** sit below the dot under the letter (ạ, ọ...) instead of across it.
+- **Hanging indents** in some EPUBs no longer push the first line past the left margin (books lay out again once).
+
 ## [2.14.0] - 2026-12-17
 
 ### Changed

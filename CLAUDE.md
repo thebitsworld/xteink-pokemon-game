@@ -219,7 +219,7 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   measures a real X3/X4. Peaks are logged to `/.crosspoint/apps-memory.txt` when an app exits cleanly.
   What made the big games fit: one screen module in memory at a time (load on demand, drop and
   `collectgarbage` before loading the next), AI/generators loaded per use, data as strings rather than
-  tables (Cult Ledger's cards, Sea Battle's grids), integers for moves, no closures in hot loops, capped
+  tables (Sea Battle's grids), integers for moves, no closures in hot loops, capped
   recursion. Tide & Paper even splits its table screen into a drawing half and an input half loaded in
   turn. Apps are compiled to a bytecode cache at launch, so mid-run `dofile` is cheap.
 - Lua on the device is `LUA_32BITS`: integers wrap at 2^31 (take typed numbers as floats), floats have ~7
@@ -248,7 +248,7 @@ python3 scripts/run_simulator_smoke_test.py --no-build --env pokemon-x4-pro-simu
   take Vạn Quyển screenshots; settings `"vanQuyenOrientation":2` turn the game to landscape.
 - Lua app logic tests: `test/lua_apps/<app>_test.lua`, listed in `test/lua_apps/CMakeLists.txt`; run one
   with `test/build/lua_apps/LuaAppLogicTest apps test/lua_apps/<app>_test.lua`. Balance-sensitive games
-  (Cult Ledger, Toy Front, Tide & Paper) keep their simulated-player win rates as assertions.
+  (Tide & Paper) keep their simulated-player win rates as assertions.
 - The smoke test's reader route gives the game a starter and asserts that turning pages credits Pokémon
   reading time (the reader was once silently unwired for months). Its button page turns use the front
   Right button: injected `PageForward` never reaches the reader.
