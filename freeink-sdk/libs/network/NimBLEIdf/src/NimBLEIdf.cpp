@@ -330,7 +330,11 @@ void NimBLEClient::setClientCallbacks(NimBLEClientCallbacks* callbacks, bool) { 
 uint32_t NimBLEClient::beginOp(std::vector<uint8_t>* sink, uint8_t kind) {
   xSemaphoreTake(static_cast<SemaphoreHandle_t>(opDone_), 0);  // a late give from an abandoned operation
   portENTER_CRITICAL(&s_opMux);
-  const uint32_t ticket = opTicket_ + 1;
+  // xteink-pokemon: count on from the last ticket without its "finished" top bit. opTicket_ + 1 on a finished ticket
+  // (top bit set) handed out a ticket that opIs() treats as finished, so after the first operation (the connect) every
+  // GATT callback was refused and each discovery waited out its 35 s timeout: no remote ever set up on the Plus.
+  uint32_t ticket = ((opTicket_ & 0x7FFFFFFFu) + 1) & 0x7FFFFFFFu;
+  if (ticket == 0) ticket = 1;
   opTicket_ = ticket;
   opStatus_ = 0;
   opSink_ = sink;
