@@ -120,6 +120,8 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     refreshes on the X3 UC8279 DU bank with its frame counts scaled.
   - `lastRefreshTimings()` (same files; `RefreshTimings` in `PanelDriver.h`, phase clock in
     `Uc8279X4Driver`): where the last refresh spent its time.
+  - `Uc8179Driver::seedPreviousFrame` / `baselineRestored` (2026-12-18): the frame on the glass into DTM1 after a
+    fresh init (Desk's deep-sleep ticks), so the next Fast refresh diffs against it instead of a full flash.
   - `EpdBus::setSpiHz`, `FreeInkDisplay::setDisplaySpiHz`: change the display SPI clock at runtime.
   - `setFastRefreshDiffWindow(on)` (same files as the DU scale; `findChangedWindow`, `streamWindow`,
     `sendPartialWindow` in `Uc8279X4Driver`): Fast refreshes send and drive only the changed rectangle
