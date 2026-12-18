@@ -994,6 +994,11 @@ void wipe() {
       // The diagonal sweep from two corners.
       {freeink::EpdiyLcdWipeAxis::Diagonal, false, 16, 2, false, false},
       {freeink::EpdiyLcdWipeAxis::Diagonal, false, 12, 3, true, true},
+      // The default since 2026-12-18: 32 bands 1 phase apart, each direction; 48 diagonal bands (the most).
+      {freeink::EpdiyLcdWipeAxis::Columns, true, 32, 1},
+      {freeink::EpdiyLcdWipeAxis::Rows, false, 32, 1},
+      {freeink::EpdiyLcdWipeAxis::Diagonal, false, 32, 1, true, false},
+      {freeink::EpdiyLcdWipeAxis::Diagonal, false, 48, 1, false, true},
       // Back to few bands after the LUT space grew.
       {freeink::EpdiyLcdWipeAxis::Rows, false, 3, 6},
   };

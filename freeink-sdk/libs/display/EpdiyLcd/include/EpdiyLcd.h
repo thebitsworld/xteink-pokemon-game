@@ -248,7 +248,7 @@ enum class EpdiyLcdWipeAxis : uint8_t { Rows, Columns, Diagonal };
 struct EpdiyLcdWipe {
   EpdiyLcdWipeAxis axis;
   bool fromEnd;
-  uint8_t bands;       ///< 2..16 (EPD_STAGGER_MAX_BANDS); (bands - 1) x stepPhases at most 60
+  uint8_t bands;       ///< 2..48 (EPD_STAGGER_MAX_BANDS); (bands - 1) x stepPhases at most 60
   uint8_t stepPhases;  ///< 1..20
   bool flipRows = false;  ///< Diagonal only: start from the last row
   bool flipCols = false;  ///< Diagonal only: start from the last column

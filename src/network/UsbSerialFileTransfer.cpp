@@ -1260,18 +1260,18 @@ ProcessResult handleLine() {
     writeLine(line);
     return ProcessResult::None;
   }
-  // Screen sweep (src/platform/PlusScreenWipe): CMD:SWEEP prints it, CMD:SWEEP:<bands>,<step>[,<0 top-down|1 diagonal>]
-  // changes it until restart (bands 0: off).
+  // Screen sweep (src/platform/PlusScreenWipe): CMD:SWEEP prints it, CMD:SWEEP:<bands>,<step>[,<direction>]
+  // changes it until restart (bands 0: off; direction 0 the setting's, 1 top to bottom, 2 diagonal, 3 right to left).
   if (strncmp(lineBuffer, "CMD:SWEEP", 9) == 0) {
     if (lineBuffer[9] == ':') {
       char* end = nullptr;
       const long bands = strtol(lineBuffer + 10, &end, 10);
       char* end2 = nullptr;
       const long step = end && *end == ',' ? strtol(end + 1, &end2, 10) : plus_screen_wipe::kStepPhases;
-      const long diag = end2 && *end2 == ',' ? strtol(end2 + 1, nullptr, 10) : 1;
-      plus_screen_wipe::setShape(static_cast<uint8_t>(bands < 0 ? 0 : bands > 16 ? 16 : bands),
+      const long dir = end2 && *end2 == ',' ? strtol(end2 + 1, nullptr, 10) : 0;
+      plus_screen_wipe::setShape(static_cast<uint8_t>(bands < 0 ? 0 : bands > 48 ? 48 : bands),
                                  static_cast<uint8_t>(step < 0 ? 0 : step > 20 ? 20 : step),
-                                 diag == 0 ? plus_screen_wipe::Direction::TopDown : plus_screen_wipe::Direction::Diagonal);
+                                 static_cast<plus_screen_wipe::Direction>(dir < 0 || dir > 3 ? 0 : dir));
     }
     uint8_t bands, step;
     plus_screen_wipe::Direction direction;
@@ -1280,7 +1280,10 @@ ProcessResult handleLine() {
     char line[112];
     snprintf(line, sizeof(line), "SWEEP bands=%u step=%u %s setting=%u last_wipe_phases=%d\n",
              static_cast<unsigned>(bands), static_cast<unsigned>(step),
-             direction == plus_screen_wipe::Direction::Diagonal ? "diagonal" : "top-down",
+             direction == plus_screen_wipe::Direction::TopDown       ? "top-down"
+             : direction == plus_screen_wipe::Direction::Diagonal    ? "diagonal"
+             : direction == plus_screen_wipe::Direction::RightToLeft ? "right-to-left"
+                                                                     : "setting",
              static_cast<unsigned>(SETTINGS.plusScreenAnimation), lastAdded);
     writeLine(line);
     return ProcessResult::None;

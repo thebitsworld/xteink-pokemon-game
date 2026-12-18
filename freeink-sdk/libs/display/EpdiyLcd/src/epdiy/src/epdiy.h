@@ -616,7 +616,7 @@ void epd_leading_skip_discard(void);
 // max(offset) frames more. Only for differential updates on the 1 KB LUT (MODE_PACKING_1PPB_DIFFERENCE) of a waveform
 // without per-phase times; any other update ignores it. Each band takes 1 KB of internal RAM for its LUT, allocated for
 // the most bands asked so far (16: the screen sweep, 16 KB).
-#define EPD_STAGGER_MAX_BANDS 16
+#define EPD_STAGGER_MAX_BANDS 48
 #define EPD_STAGGER_MAX_OFFSET 60
 typedef struct {
     /// 2..EPD_STAGGER_MAX_BANDS; anything else is no stagger.
