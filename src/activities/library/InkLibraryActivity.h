@@ -103,6 +103,9 @@ class InkLibraryActivity final : public Activity {
   int columns = 3;
   int focus = 0;       // grid slot (button devices)
   int chipFocus = -1;  // >= 0: the chip row has the focus (button devices)
+  uint8_t chipShown = 0x1F;  // bit i: chip i was drawn last frame (a narrow screen may leave one out)
+  // The next drawn chip from `from` going `dir` (+1 / -1), or -1 past either end.
+  int nextShownChip(int from, int dir) const;
   std::vector<Item> page;
   int loadedPageStart = -1;
   Filter loadedFilter = Filter::All;

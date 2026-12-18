@@ -439,13 +439,22 @@ void InkLibraryActivity::movePage(const int delta) {
   requestUpdate();
 }
 
+int InkLibraryActivity::nextShownChip(const int from, const int dir) const {
+  const int chips = inkTheme(renderer).touch ? 4 : 5;
+  for (int i = from + dir; i >= 0 && i < chips; i += dir) {
+    if (chipShown & (1u << i)) return i;
+  }
+  return -1;
+}
+
 void InkLibraryActivity::moveFocus(const int delta) {
   const int next = focus + delta;
   if (next < 0) {
     if (pageStart > 0) {
       movePage(-1);
     } else {
-      chipFocus = inkTheme(renderer).touch ? 3 : 4;  // up from the first cover: the last filter chip
+      // up from the first cover: the last chip drawn
+      chipFocus = std::max(0, nextShownChip(inkTheme(renderer).touch ? 4 : 5, -1));
       requestUpdate();
     }
     return;
@@ -825,19 +834,21 @@ void InkLibraryActivity::loop() {
     const int chips = inkTheme(renderer).touch ? 4 : 5;
     const int chipStep = keys.move ? keys.move : (keys.side ? keys.side : keys.page);
     if (chipStep < 0) {
-      if (chipFocus > 0) {
-        --chipFocus;
+      const int prev = nextShownChip(chipFocus, -1);
+      if (prev >= 0) {
+        chipFocus = prev;
       } else if (count() > 0) {
         chipFocus = -1;
         pageStart = ((count() - 1) / perPage) * perPage;
         focus = count() - 1 - pageStart;
       } else {
-        chipFocus = chips - 1;
+        chipFocus = std::max(0, nextShownChip(chips, -1));
       }
       requestUpdate();
     } else if (chipStep > 0) {
-      if (chipFocus + 1 < chips) {
-        ++chipFocus;
+      const int nextChip = nextShownChip(chipFocus, 1);
+      if (nextChip >= 0) {
+        chipFocus = nextChip;
       } else {
         chipFocus = -1;
         focus = 0;
@@ -1087,20 +1098,28 @@ void InkLibraryActivity::render(RenderLock&&) {
   } else {
     snprintf(finishedLabel, sizeof(finishedLabel), "%s", tr(STR_INK_DONE));
   }
-  {
-    // Counts go before a chip does: on narrow screens (X3 in Vietnamese) the four filters fit without them.
-    const int room = renderer.getScreenWidth() - 2 * t.margin -
-                     (t.touch ? 0 : ink::chipWidth(renderer, t, tr(STR_MORE)) + t.gap / 2);
-    const char* labels[] = {allLabel, readingLabel, unreadLabel, finishedLabel};
+  // Counts go before a chip does: on narrow screens (X3 in Vietnamese) the four filters fit without them; if they
+  // still do not, the chips get less padding and a smaller gap (149: "Đã xong" was left out, yet the keys stopped on
+  // it).
+  const char* labels[] = {allLabel, readingLabel, unreadLabel, finishedLabel, tr(STR_MORE)};
+  bool compact = false;
+  auto chipW = [&](const char* label) {
+    return compact ? ink::textWidth(renderer, t.secondary, label) + t.pad / 2 : ink::chipWidth(renderer, t, label);
+  };
+  auto rowNeed = [&]() {
     int need = 0;
-    for (const char* label : labels) need += ink::chipWidth(renderer, t, label) + t.gap / 2;
-    if (need > room) {
-      snprintf(allLabel, sizeof(allLabel), "%s", tr(STR_INK_ALL));
-      snprintf(readingLabel, sizeof(readingLabel), "%s", tr(STR_INK_READING));
-      snprintf(unreadLabel, sizeof(unreadLabel), "%s", tr(STR_INK_UNREAD));
-      snprintf(finishedLabel, sizeof(finishedLabel), "%s", tr(STR_INK_DONE));
-    }
+    for (int i = 0; i < (t.touch ? 4 : 5); ++i) need += chipW(labels[i]) + (compact ? t.gap / 4 : t.gap / 2);
+    return need;
+  };
+  const int room = renderer.getScreenWidth() - 2 * t.margin + (compact ? t.gap / 4 : t.gap / 2);
+  if (rowNeed() > room) {
+    snprintf(allLabel, sizeof(allLabel), "%s", tr(STR_INK_ALL));
+    snprintf(readingLabel, sizeof(readingLabel), "%s", tr(STR_INK_READING));
+    snprintf(unreadLabel, sizeof(unreadLabel), "%s", tr(STR_INK_UNREAD));
+    snprintf(finishedLabel, sizeof(finishedLabel), "%s", tr(STR_INK_DONE));
+    if (rowNeed() > room) compact = true;
   }
+  const int chipGap = compact ? std::max(2, t.gap / 4) : t.gap / 2;
   const ChipSpec chips[] = {
       {ID_CHIP + static_cast<int>(Filter::All), allLabel, filter == Filter::All},
       {ID_CHIP + static_cast<int>(Filter::Reading), readingLabel, filter == Filter::Reading},
@@ -1112,21 +1131,24 @@ void InkLibraryActivity::render(RenderLock&&) {
   int cx = t.margin;
   const int right = renderer.getScreenWidth() - t.margin;
   // Button devices: More always fits at the end; the filter chips share what is left.
-  const int moreW = t.touch ? 0 : ink::chipWidth(renderer, t, chips[4].label) + t.gap / 2;
+  const int moreW = t.touch ? 0 : chipW(chips[4].label) + chipGap;
+  uint8_t shown = 0;
   for (int i = 0; i < chipCount; ++i) {
-    const int cw = ink::chipWidth(renderer, t, chips[i].label);
+    const int cw = chipW(chips[i].label);
     const bool more = i == 4;
     if (more) cx = std::max(cx, right - cw);
-    if (!more && cx + cw > right - moreW) continue;  // no room left on narrow screens
-    ink::chip(renderer, t, cx, l.chipY, chips[i].label, chips[i].selected);
+    if (!more && cx + cw > right - moreW) continue;  // no room left (the keys skip it: chipShown)
+    shown |= static_cast<uint8_t>(1u << i);
+    ink::chip(renderer, t, cx, l.chipY, chips[i].label, chips[i].selected, cw);
     if (!t.touch && chipFocus == i) {
       const int o = t.focusGap + t.focus;
       renderer.drawRoundedRect(cx - o, l.chipY - o, cw + 2 * o, ink::chipHeight(t) + 2 * o, t.focus, t.radius + o,
                                true);
     }
     touch.add(Rect{cx, l.chipY, cw, ink::chipHeight(t)}, chips[i].id, TouchRegistry::Item);
-    cx += cw + t.gap / 2;
+    cx += cw + chipGap;
   }
+  chipShown = shown;
 
   std::vector<Cell> cells;
   layoutCells(l, cells);

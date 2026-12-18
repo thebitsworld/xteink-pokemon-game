@@ -120,8 +120,8 @@ void card(const GfxRenderer& r, const Theme& t, int x, int y, int w, int h, bool
 void progressBar(const GfxRenderer& r, const Theme& t, int x, int y, int w, int h, int permille);
 // Small spaced capitals above a block ("CONTINUE READING"); returns the y below it.
 int overline(const GfxRenderer& r, const Theme& t, int x, int y, const char* label);
-// Filter chip; returns its width.
-int chip(const GfxRenderer& r, const Theme& t, int x, int y, const char* label, bool selected);
+// Filter chip; returns its width. width > 0 draws it that wide (a compact chip on a narrow row).
+int chip(const GfxRenderer& r, const Theme& t, int x, int y, const char* label, bool selected, int width = 0);
 int chipHeight(const Theme& t);
 int chipWidth(const GfxRenderer& r, const Theme& t, const char* label);
 

@@ -564,8 +564,8 @@ int chipWidth(const GfxRenderer& r, const Theme& t, const char* label) {
   return textWidth(r, t.secondary, label) + t.pad * 3 / 2;
 }
 
-int chip(const GfxRenderer& r, const Theme& t, int x, int y, const char* label, bool selected) {
-  const int w = chipWidth(r, t, label);
+int chip(const GfxRenderer& r, const Theme& t, int x, int y, const char* label, bool selected, const int width) {
+  const int w = width > 0 ? width : chipWidth(r, t, label);
   const int h = chipHeight(t);
   if (selected) roundFill(r, x, y, w, h, t.radius, true);
   roundFrame(r, x, y, w, h, t.radius, t.border, true);
