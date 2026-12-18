@@ -816,6 +816,28 @@ animation (`plusPageAnimation`, Plus only, default on).
   band seams after many turns (there should be none: the drive per pixel is unchanged). Knobs: `kBands` (2-4) and
   `kStepPhases` (1-20, at most 60 phases added).
 
+### Screen sweep (branch feat/plus-sweep-transition, 2026-12-18; not yet seen on a unit)
+
+Owner's wish (like DPReader): every screen change comes up as one sweep down the screen instead of all at once.
+Settings > Display > Screen transition (`plusScreenAnimation`, Plus only, default on).
+
+- Same mechanism as the page-turn wipe above, with more and narrower bands: `EPD_STAGGER_MAX_BANDS` went from 4 to 16
+  (render.c allocates 1 KB of internal RAM a band, grown to the most bands asked so far: 16 KB once the sweep has run).
+- `src/platform/PlusScreenWipe`: ActivityManager calls `screenChanged()` when a new activity becomes current (push or
+  replace) and when a pop returns to the one below; the render task wraps `render()` in a `RenderScope` that arms the
+  sweep for that render's first push and withdraws it after the render. The screen's y runs along the panel's columns
+  in portrait (Portrait from column 0, PortraitInverted from the last) and along its rows in landscape
+  (LandscapeCounterClockwise from row 0, LandscapeClockwise from the last), so the sweep always starts at the top.
+- Shape: `kBands` 16, `kStepPhases` 2: the bottom band starts 30 phases (~0.66 s at ~22 ms a phase) after the top one,
+  a screen change grows from ~0.78 s to ~1.45 s (estimate). A text page's first drive comes at phase 16 of GL16V, so each
+  band visibly changes over the second half of its run and ~8 bands are changing at once: a soft front moving down.
+  Test builds change it until restart with `CMD:SWEEP:<bands>,<step>` (bands 0: off; `CMD:SWEEP` prints the shape and
+  the last push's added phases).
+- A clean pass (Half / Full, the residue budget, a blind push) runs plain; a reader page turn arms its own wipe inside
+  the render and replaces the sweep. Host tests: test_power (16 bands, edges on 16 px, a 75-phase shape refused),
+  test_virtual_panel (16 column bands 2 apart and 12 row bands 3 apart: the page reached, each pixel's net, band order;
+  a band with nothing to change - the bottom margin - is never driven).
+
 ### Bluetooth headphones, USB-C audio, 4G, camera (research and first build 2026-12-04)
 
 - **Bluetooth headphones (built, not yet tried on a unit).** The BH1098G's mode 2 sends the ESP's I2S audio to a
