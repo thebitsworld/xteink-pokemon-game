@@ -987,6 +987,11 @@ void wipe() {
       {freeink::EpdiyLcdWipeAxis::Rows, true, 3, 6},
       {freeink::EpdiyLcdWipeAxis::Columns, false, 4, 5},
       {freeink::EpdiyLcdWipeAxis::Columns, true, 2, 10},
+      // The screen sweep (src/platform/PlusScreenWipe): many narrow bands, a short step apart.
+      {freeink::EpdiyLcdWipeAxis::Columns, false, 16, 2},
+      {freeink::EpdiyLcdWipeAxis::Rows, true, 12, 3},
+      // Back to few bands after the LUT space grew.
+      {freeink::EpdiyLcdWipeAxis::Rows, false, 3, 6},
   };
   unsigned seed = 11;
   for (const freeink::EpdiyLcdWipe& w : wipes) {
@@ -1021,7 +1026,9 @@ void wipe() {
         if (f < firstOf[order]) firstOf[order] = f;
       }
     bool ordered = true;
-    for (int k = 1; k < w.bands; ++k) ordered = ordered && firstOf[k] - firstOf[0] == k * w.stepPhases;
+    // A band with nothing to change (a margin) is never driven.
+    for (int k = 1; k < w.bands; ++k)
+      ordered = ordered && (firstOf[k] == 1000 || firstOf[k] - firstOf[0] == k * w.stepPhases);
     std::printf("  %s: first driven frame per band in wipe order:", what);
     for (int k = 0; k < w.bands; ++k) std::printf(" %d", firstOf[k]);
     std::printf("\n");

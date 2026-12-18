@@ -528,6 +528,21 @@ static void pageWipe() {
   CHECK(g_staggerAtScan.bands == 3 && g_staggerAtScan.columns);
   CHECK(g_staggerAtScan.edge[1] == 400 && g_staggerAtScan.edge[2] == 800 && g_staggerAtScan.edge[3] == 1216);
   CHECK(g_staggerAtScan.offset[0] == 12 && g_staggerAtScan.offset[1] == 6 && g_staggerAtScan.offset[2] == 0);
+  // The screen sweep: 16 column bands 2 phases apart, every edge on 16 px, the last band 30 phases in.
+  const freeink::EpdiyLcdWipe sweep{freeink::EpdiyLcdWipeAxis::Columns, false, 16, 2};
+  freeink::epdiyLcdWipeNext(&sweep);
+  CHECK(freeink::epdiyLcdDraw(a, freeink::EpdiyLcdRefresh::Fast, false));
+  CHECK(g_staggerAtScan.bands == 16 && g_staggerAtScan.columns && g_staggerAtScan.edge[16] == 1216);
+  for (int k = 0; k < 16; ++k) {
+    CHECK(g_staggerAtScan.edge[k] % 16 == 0 && g_staggerAtScan.edge[k] < g_staggerAtScan.edge[k + 1]);
+    CHECK(g_staggerAtScan.offset[k] == 2 * k);
+  }
+  CHECK(freeink::epdiyLcdLastWipePhases() == 30);
+  // More than 60 phases of offsets is refused: the push runs plain.
+  const freeink::EpdiyLcdWipe tooLong{freeink::EpdiyLcdWipeAxis::Rows, false, 16, 5};
+  freeink::epdiyLcdWipeNext(&tooLong);
+  CHECK(freeink::epdiyLcdDraw(b, freeink::EpdiyLcdRefresh::Fast, false));
+  CHECK(g_staggerAtScan.bands == 0 && freeink::epdiyLcdLastWipePhases() == 0);
   // A clean push (asked for, or turned into one by the budget) runs plain and spends the arm.
   freeink::epdiyLcdWipeNext(&rows);
   CHECK(freeink::epdiyLcdDraw(a, freeink::EpdiyLcdRefresh::Half, false));

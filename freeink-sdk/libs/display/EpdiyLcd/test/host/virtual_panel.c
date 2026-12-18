@@ -170,7 +170,7 @@ BaseType_t xPortGetCoreID(void) { return cur_task ? cur_task->core : 0; }
 // --- virtual glass -------------------------------------------------------------
 
 #define LINE_BYTES (VP_W / 4)
-#define MAX_FRAMES 64
+#define MAX_FRAMES 96  // xteink-pokemon: A3 (34) + the longest wipe (60 phases of offsets)
 // Rail model: pushes needed to saturate a pixel. The trimmed tables' shortest
 // black saturation run is 9 (17 - sat_cut 5, shortest source run 14); a knob,
 // not a measurement of this glass.

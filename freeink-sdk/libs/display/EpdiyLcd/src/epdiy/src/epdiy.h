@@ -609,13 +609,14 @@ int epd_last_cycle_frames(void);
  *  别的绘制误用；`epd_draw_base` 自己用完也会作废。 */
 void epd_leading_skip_discard(void);
 
-// xteink-pokemon: staggered update (the Metalio Plus page-turn wipe). The panel is split into up to
+// xteink-pokemon: staggered update (the Metalio Plus page-turn wipe and screen sweep). The panel is split into up to
 // EPD_STAGGER_MAX_BANDS bands of rows or of columns; band b runs the same waveform as an ordinary update, started
 // offset[b] frames after the update's first frame, and is held (driven nothing) before and after its own run. Every
 // pixel still receives its table row once, in order, so the image reached is the plain update's; the update takes
 // max(offset) frames more. Only for differential updates on the 1 KB LUT (MODE_PACKING_1PPB_DIFFERENCE) of a waveform
-// without per-phase times; any other update ignores it.
-#define EPD_STAGGER_MAX_BANDS 4
+// without per-phase times; any other update ignores it. Each band takes 1 KB of internal RAM for its LUT, allocated for
+// the most bands asked so far (16: the screen sweep, 16 KB).
+#define EPD_STAGGER_MAX_BANDS 16
 #define EPD_STAGGER_MAX_OFFSET 60
 typedef struct {
     /// 2..EPD_STAGGER_MAX_BANDS; anything else is no stagger.

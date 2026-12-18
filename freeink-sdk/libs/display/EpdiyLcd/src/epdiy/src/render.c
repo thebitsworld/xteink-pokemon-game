@@ -118,7 +118,8 @@ int epd_last_leading_skip(void) {
 // ---- xteink-pokemon: staggered update (epd_set_stagger) ----
 
 static EpdStagger s_stagger;  // bands 0: none
-static uint8_t* s_stagger_luts;  // EPD_STAGGER_MAX_BANDS x 1 KB, internal RAM like the shared LUT, kept once made
+static uint8_t* s_stagger_luts;  // s_stagger_lut_bands x 1 KB, internal RAM like the shared LUT, kept once made
+static int s_stagger_lut_bands;  // bands s_stagger_luts has room for (grown to the most asked so far)
 static int s_last_stagger_frames;
 
 bool epd_set_stagger(const EpdStagger* stagger) {
@@ -134,9 +135,13 @@ bool epd_set_stagger(const EpdStagger* stagger) {
         if (stagger->columns && stagger->edge[b] % 16 != 0) return false;
         if (stagger->offset[b] < 0 || stagger->offset[b] > EPD_STAGGER_MAX_OFFSET) return false;
     }
-    if (s_stagger_luts == NULL) {
-        s_stagger_luts = heap_caps_aligned_alloc(16, EPD_STAGGER_MAX_BANDS * 1024, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
-        if (s_stagger_luts == NULL) return false;
+    if (s_stagger_luts == NULL || s_stagger_lut_bands < n) {
+        // Grown, never shrunk: the page-turn wipe (3 bands) and the screen sweep (up to 16) take turns.
+        uint8_t* grown = heap_caps_aligned_alloc(16, (size_t)n * 1024, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+        if (grown == NULL) return false;
+        if (s_stagger_luts != NULL) heap_caps_free(s_stagger_luts);
+        s_stagger_luts = grown;
+        s_stagger_lut_bands = n;
     }
     s_stagger = *stagger;
     return true;

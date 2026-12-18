@@ -310,6 +310,8 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                           StrId::STR_CAT_CONTROLS));
   add(SettingInfo::Toggle(StrId::STR_PLUS_PAGE_ANIMATION, &CrossPointSettings::plusPageAnimation, "plusPageAnimation",
                           StrId::STR_CAT_READER));
+  add(SettingInfo::Toggle(StrId::STR_PLUS_SCREEN_ANIMATION, &CrossPointSettings::plusScreenAnimation,
+                          "plusScreenAnimation", StrId::STR_CAT_DISPLAY));
 #if CROSSINK_AI_VOICE
   add(SettingInfo::Toggle(StrId::STR_PLUS_AI_KEY, &CrossPointSettings::plusAiKey, "plusAiKey",
                           StrId::STR_CAT_CONTROLS));
