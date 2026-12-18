@@ -122,13 +122,20 @@ static uint8_t* s_stagger_luts;  // s_stagger_lut_bands x 1 KB, internal RAM lik
 static int s_stagger_lut_bands;  // bands s_stagger_luts has room for (grown to the most asked so far)
 static int s_last_stagger_frames;
 
+int epd_stagger_span(const EpdStagger* stagger) {
+    if (!stagger->columns) return epd_height();
+    if (stagger->shear <= 0) return epd_width();
+    return epd_width() + epd_stagger_shift(stagger->shear, false, epd_height() - 1, epd_height());
+}
+
 bool epd_set_stagger(const EpdStagger* stagger) {
     s_stagger.bands = 0;
     if (stagger == NULL) return true;
     s_last_stagger_frames = 0;  // an update with nothing to drive never reaches epd_draw_base
     const int n = stagger->bands;
     if (n < 2 || n > EPD_STAGGER_MAX_BANDS) return false;
-    const int span = stagger->columns ? epd_width() : epd_height();
+    if (stagger->shear < 0 || (stagger->shear > 0 && !stagger->columns) || epd_width() % 16 != 0) return false;
+    const int span = epd_stagger_span(stagger);
     if (stagger->edge[0] != 0 || stagger->edge[n] != span) return false;
     for (int b = 0; b < n; b++) {
         if (stagger->edge[b + 1] <= stagger->edge[b]) return false;
@@ -403,6 +410,9 @@ enum EpdDrawError IRAM_ATTR epd_draw_base(
         if (frame_count + extra <= UINT8_MAX) {
             render_context.stagger_bands = s_stagger.bands;
             render_context.stagger_columns = s_stagger.columns;
+            render_context.stagger_shear = s_stagger.shear;
+            render_context.stagger_flip_rows = s_stagger.flip_rows;
+            render_context.stagger_flip_cols = s_stagger.flip_cols;
             memcpy(render_context.stagger_edge, s_stagger.edge, sizeof(render_context.stagger_edge));
             memcpy(render_context.stagger_offset, s_stagger.offset, sizeof(render_context.stagger_offset));
             render_context.stagger_luts = s_stagger_luts;

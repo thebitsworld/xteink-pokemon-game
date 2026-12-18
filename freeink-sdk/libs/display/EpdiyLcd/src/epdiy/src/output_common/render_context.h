@@ -91,6 +91,9 @@ typedef struct {
     // this frame (else it is held, its lines or columns zero).
     int stagger_bands;
     bool stagger_columns;
+    int stagger_shear;  // diagonal bands (EpdStagger::shear), with the two flips
+    bool stagger_flip_rows;
+    bool stagger_flip_cols;
     int stagger_edge[EPD_STAGGER_MAX_BANDS + 1];
     int stagger_offset[EPD_STAGGER_MAX_BANDS];
     bool stagger_live[EPD_STAGGER_MAX_BANDS];

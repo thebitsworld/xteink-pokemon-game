@@ -616,7 +616,7 @@ void epd_leading_skip_discard(void);
 // max(offset) frames more. Only for differential updates on the 1 KB LUT (MODE_PACKING_1PPB_DIFFERENCE) of a waveform
 // without per-phase times; any other update ignores it. Each band takes 1 KB of internal RAM for its LUT, allocated for
 // the most bands asked so far (16: the screen sweep, 16 KB).
-#define EPD_STAGGER_MAX_BANDS 16
+#define EPD_STAGGER_MAX_BANDS 48
 #define EPD_STAGGER_MAX_OFFSET 60
 typedef struct {
     /// 2..EPD_STAGGER_MAX_BANDS; anything else is no stagger.
@@ -628,7 +628,23 @@ typedef struct {
     int edge[EPD_STAGGER_MAX_BANDS + 1];
     /// Frames band b starts after the first, 0..EPD_STAGGER_MAX_OFFSET.
     int offset[EPD_STAGGER_MAX_BANDS];
+    /// xteink-pokemon: diagonal bands (column bands only; 0 = straight). A pixel's position along the bands is
+    /// c + shift(r), c = the column (width - 1 - column with flip_cols), r = the row (height - 1 - row with flip_rows),
+    /// shift(r) = r * shear / height rounded down to 16 px: the bands lean by `shear` px over the panel's height, and
+    /// edge[bands] is epd_stagger_span() (the width plus the largest shift).
+    int shear;
+    bool flip_rows;
+    bool flip_cols;
 } EpdStagger;
+
+/** xteink-pokemon: the length the bands of `stagger` split (edge[bands]): the height for row bands, the width for column
+ *  bands, plus the largest shift for diagonal ones. */
+int epd_stagger_span(const EpdStagger* stagger);
+/** xteink-pokemon: the shift of row `row` in a diagonal stagger (see EpdStagger::shear). */
+static inline int epd_stagger_shift(int shear, bool flip_rows, int row, int height) {
+    const int r = flip_rows ? height - 1 - row : row;
+    return (r * shear / height) & ~15;
+}
 
 /** xteink-pokemon: stagger the following updates as `stagger` says (copied); NULL ends it. False (and no stagger) when
  *  the description is invalid or its LUT space cannot be allocated. */

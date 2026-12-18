@@ -392,8 +392,17 @@ lcd_calculate_frame(RenderContext_t* ctx, int thread_id) {
         if (ctx->stagger_bands > 0 && ctx->stagger_columns) {
             // xteink-pokemon: column bands, each through its own LUT; edges are multiples of 16 px, so every piece
             // starts 16-byte aligned in the difference line (1 px a byte) and on a whole byte of output (4 px a byte).
+            // Diagonal bands (stagger_shear) move their edges by this row's shift, also a multiple of 16.
+            const int w = ctx->display_width;
+            const int shift = ctx->stagger_shear > 0
+                                  ? epd_stagger_shift(ctx->stagger_shear, ctx->stagger_flip_rows, l, ctx->display_height)
+                                  : 0;
             for (int b = 0; b < ctx->stagger_bands; b++) {
-                const int x0 = ctx->stagger_edge[b], x1 = ctx->stagger_edge[b + 1];
+                int v0 = ctx->stagger_edge[b] - shift, v1 = ctx->stagger_edge[b + 1] - shift;
+                if (v0 < 0) v0 = 0;
+                if (v1 > w) v1 = w;
+                if (v0 >= v1) continue;
+                const int x0 = ctx->stagger_flip_cols ? w - v1 : v0, x1 = ctx->stagger_flip_cols ? w - v0 : v1;
                 if (ctx->stagger_live[b]) {
                     ctx->lut_lookup_func(lp + x0 / 4, buf + x0 / 4, ctx->stagger_luts + (size_t)b * 1024, x1 - x0);
                 } else {

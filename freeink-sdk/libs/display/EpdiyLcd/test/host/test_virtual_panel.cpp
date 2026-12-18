@@ -32,6 +32,7 @@
 // Usage: test_virtual_panel [output dir] | test_virtual_panel --chain; with a directory each test writes its image.
 #include <EpdiyLcd.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -990,17 +991,28 @@ void wipe() {
       // The screen sweep (src/platform/PlusScreenWipe): many narrow bands, a short step apart.
       {freeink::EpdiyLcdWipeAxis::Columns, false, 16, 2},
       {freeink::EpdiyLcdWipeAxis::Rows, true, 12, 3},
+      // The diagonal sweep from two corners.
+      {freeink::EpdiyLcdWipeAxis::Diagonal, false, 16, 2, false, false},
+      {freeink::EpdiyLcdWipeAxis::Diagonal, false, 12, 3, true, true},
+      // The default since 2026-12-18: 32 bands 1 phase apart, each direction; 48 diagonal bands (the most).
+      {freeink::EpdiyLcdWipeAxis::Columns, true, 32, 1},
+      {freeink::EpdiyLcdWipeAxis::Rows, false, 32, 1},
+      {freeink::EpdiyLcdWipeAxis::Diagonal, false, 32, 1, true, false},
+      {freeink::EpdiyLcdWipeAxis::Diagonal, false, 48, 1, false, true},
       // Back to few bands after the LUT space grew.
       {freeink::EpdiyLcdWipeAxis::Rows, false, 3, 6},
   };
   unsigned seed = 11;
   for (const freeink::EpdiyLcdWipe& w : wipes) {
     textPage(to, seed += 6);
-    const bool columns = w.axis == freeink::EpdiyLcdWipeAxis::Columns;
+    const bool diagonal = w.axis == freeink::EpdiyLcdWipeAxis::Diagonal;
+    const bool columns = diagonal || w.axis == freeink::EpdiyLcdWipeAxis::Columns;
     const int extra = (w.bands - 1) * w.stepPhases;
     char what[96];
-    std::snprintf(what, sizeof(what), "%s, %d bands, %d phases apart%s", columns ? "columns" : "rows", w.bands,
-                  w.stepPhases, w.fromEnd ? ", last band first" : "");
+    std::snprintf(what, sizeof(what), "%s, %d bands, %d phases apart%s", diagonal ? "diagonal" : columns ? "columns" : "rows",
+                  w.bands, w.stepPhases,
+                  diagonal ? (w.flipRows ? ", from the last row and column" : ", from row 0 and column 0")
+                           : w.fromEnd ? ", last band first" : "");
     vp_net_reset();
     vp_expect_shifted(true);
     freeink::epdiyLcdWipeNext(&w);
@@ -1013,22 +1025,30 @@ void wipe() {
     check(offRow(from, to, a3()) == 0, t, "every pixel nets its GL16V row once");
     // The first frame any pixel of a band is driven in: band k (in wipe order) k steps after the first.
     int firstOf[EPD_STAGGER_MAX_BANDS];
-    for (int b = 0; b < w.bands; ++b) firstOf[b] = 1000;
-    const int span = columns ? W : H;
+    int driven[EPD_STAGGER_MAX_BANDS];  // pixels driven per band
+    for (int b = 0; b < w.bands; ++b) firstOf[b] = 1000, driven[b] = 0;
+    // A diagonal band's position: the column (flipped) plus the row's shift, as render_lcd.c places it.
+    const int span = diagonal ? W + epd_stagger_shift(W, false, H - 1, H) : columns ? W : H;
     for (int y = 0; y < H; ++y)
       for (int x = 0; x < W; ++x) {
         const int f = vp_first_frame(x, y);
         if (f < 0) continue;
-        const int pos = columns ? x : y;
+        const int pos = diagonal ? (w.flipCols ? W - 1 - x : x) + epd_stagger_shift(W, w.flipRows, y, H) : columns ? x : y;
         int b = 0;
         while (b + 1 < w.bands && pos >= (columns ? span * (b + 1) / w.bands / 16 * 16 : span * (b + 1) / w.bands)) ++b;
-        const int order = w.fromEnd ? w.bands - 1 - b : b;
+        const int order = !diagonal && w.fromEnd ? w.bands - 1 - b : b;
         if (f < firstOf[order]) firstOf[order] = f;
+        ++driven[order];
       }
-    bool ordered = true;
-    // A band with nothing to change (a margin) is never driven.
-    for (int k = 1; k < w.bands; ++k)
-      ordered = ordered && (firstOf[k] == 1000 || firstOf[k] - firstOf[0] == k * w.stepPhases);
+    // No band moves before its start (the turn's first drive, 16 on a text page, plus its offset); a band with plenty
+    // of text starts exactly then. A band with little or nothing to change (a margin, a corner) may start later.
+    int start = 1000;
+    for (int k = 0; k < w.bands; ++k) start = std::min(start, firstOf[k] - k * w.stepPhases);
+    bool ordered = start < 1000;
+    for (int k = 0; k < w.bands; ++k) {
+      ordered = ordered && firstOf[k] >= start + k * w.stepPhases;
+      if (driven[k] >= 2000) ordered = ordered && firstOf[k] == start + k * w.stepPhases;
+    }
     std::printf("  %s: first driven frame per band in wipe order:", what);
     for (int k = 0; k < w.bands; ++k) std::printf(" %d", firstOf[k]);
     std::printf("\n");
