@@ -1124,9 +1124,14 @@ int VanQuyenActivity::drawGoal(const int x, const int top, const int width, cons
     std::snprintf(line, sizeof(line), tr(STR_VQ_TRIAL), vqtext::realmName(state_.realm + 1),
                   static_cast<unsigned>(trial.minutesPerDay), static_cast<unsigned>(state_.trialDays),
                   static_cast<unsigned>(trial.days), minutesToday);
-    int y = top + drawLines(fontId, x, top, width, line, maxLines, true) + 4;
-    drawBar(renderer, x, y, width, 14, state_.trialDays, trial.days);
-    return y + 14 - top;
+    const int textH = drawLines(fontId, x, top, width, line, maxLines, true);
+    // The days bar goes under the text only inside the caller's room (maxLines lines): on the Plus's Động phủ the
+    // text took both lines and the bar was drawn over the tiles below (owner's photo, 2026-12-18). The text already
+    // says the days.
+    constexpr int BAR_H = 14;
+    if (textH + 4 + BAR_H > maxLines * renderer.getLineHeight(fontId)) return textH;
+    drawBar(renderer, x, top + textH + 4, width, BAR_H, state_.trialDays, trial.days);
+    return textH + 4 + BAR_H;
   }
   const uint8_t next = state_.realm + 1;
   formatNumber(vanquyen::realmThreshold(state_, next), number, sizeof(number));
