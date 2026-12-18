@@ -694,7 +694,8 @@ void SettingsActivity::closeSubmenu() {
 
 bool SettingsActivity::currentSettingUsesOptionMenu(const SettingInfo& setting) const {
   return setting.nameId != StrId::STR_FONT_FAMILY && setting.type == SettingType::ENUM &&
-         (settingEnumOptionCount(setting) > 2 || setting.valuePtr == &CrossPointSettings::menuNavigation) &&
+         ((settingEnumOptionCount(setting) > 2 && !inkSwitchFits(setting)) ||
+          setting.valuePtr == &CrossPointSettings::menuNavigation) &&
          (setting.valuePtr != nullptr || (setting.valueGetter && setting.valueSetter));
 }
 
@@ -1292,6 +1293,7 @@ void SettingsActivity::loop() {
 
   const auto& metrics = UITheme::getInstance().getMetrics();
   (void)metrics;
+  if (inkBarEditing && handleInkBarEditing()) return;
   if (handleInkInput()) return;
   if (false) {
     if (!isFileBrowserView() && activeSubmenu != SettingAction::None &&
@@ -1477,6 +1479,17 @@ void SettingsActivity::toggleCurrentSetting() {
 
   const auto& setting = (*currentSettings)[selectedSetting];
   if (isPageGestureSettingDisabled(setting)) return;
+  {
+    // A bar row changes in place: Confirm starts changing it on button readers; touch readers use its − / + and bar.
+    InkBar bar;
+    if (inkBarOf(setting, bar)) {
+      if (!inkTheme(renderer).touch) {
+        inkBarEditing = true;
+        requestUpdate();
+      }
+      return;
+    }
+  }
   const bool sleepScreenChanged = setting.valuePtr == &CrossPointSettings::sleepScreen;
   const bool quickResumeTimeoutChanged = setting.valuePtr == &CrossPointSettings::quickResumeSleepScreen;
 
@@ -2081,7 +2094,9 @@ bool SettingsActivity::handleInkInput() {
                (*currentSettings)[id].type != SettingType::SECTION_HEADER) {
       selectedSettingIndex = id + 1;
       showSettingSelection = !inkTheme(renderer).touch;
-      toggleCurrentSetting();
+      int tapX = 0;
+      int tapY = 0;
+      if (!(mappedInput.wasScreenTapped(tapX, tapY) && handleInkRowTap(id, tapX, tapY))) toggleCurrentSetting();
       requestUpdate();
     }
     return true;
@@ -2184,64 +2199,342 @@ void SettingsActivity::renderInk() {
     const char* hints[4] = {tr(STR_BACK), picks ? tr(STR_SELECT) : tr(STR_TOGGLE),
                             frontMovesRows ? tr(STR_DIR_UP) : inkFrontHintPrev(),
                             frontMovesRows ? tr(STR_DIR_DOWN) : inkFrontHintNext()};
+    if (inkBarEditing) {
+      hints[0] = tr(STR_DONE);
+      hints[1] = tr(STR_DONE);
+      hints[2] = "-";
+      hints[3] = "+";
+    }
     bottom = ink::keyHints(renderer, t, hints);
   }
 
+  const int listTop = y;
   const int listBottom = bottom - t.gap / 2;
-  visibleRows = std::max(1, (listBottom - y) / t.rowH);
+  const int listH = std::max(t.rowH, listBottom - listTop);
+  // Rows differ in height (a bar or a switch under its label takes two lines): the page holds what fits.
+  const auto heightOf = [&](const int i) {
+    const SettingInfo& setting = (*currentSettings)[i];
+    if (setting.type == SettingType::SECTION_HEADER) return t.rowH;
+    return inkRowHeight(inkRowKind(setting, w));
+  };
   // Buttons scroll by moving the selection; touch scrolls by swipe and must not snap back to the last tapped row.
   if (!t.touch && showSettingSelection && selectedSettingIndex > 0) {
-    topIndex = followListSelection(selectedSettingIndex - 1, topIndex, visibleRows, settingsCount);
+    const int sel = selectedSettingIndex - 1;
+    if (sel < topIndex) topIndex = sel;
+    for (;;) {
+      int used = 0;
+      for (int i = topIndex; i <= sel && i < settingsCount; ++i) used += heightOf(i);
+      if (used <= listH || topIndex >= sel) break;
+      ++topIndex;
+    }
   }
-  topIndex = std::clamp(topIndex, 0, std::max(0, settingsCount - visibleRows));
+  topIndex = std::clamp(topIndex, 0, std::max(0, settingsCount - 1));
+  // The last page: no empty space under the last row while rows above it are scrolled away.
+  {
+    int used = 0;
+    for (int i = topIndex; i < settingsCount; ++i) used += heightOf(i);
+    while (topIndex > 0 && used + heightOf(topIndex - 1) <= listH) used += heightOf(--topIndex);
+  }
   const int right = x + w;
-  for (int i = topIndex; i < settingsCount && i < topIndex + visibleRows; ++i) {
+  inkRowHitCount = 0;
+  int rowY = y;
+  int shown = 0;
+  for (int i = topIndex; i < settingsCount; ++i) {
     const SettingInfo& setting = (*currentSettings)[i];
-    const int rowY = y + (i - topIndex) * t.rowH;
-    const int cy = rowY + t.rowH / 2;
+    const int h = heightOf(i);
+    if (rowY + h > listBottom && shown > 0) break;
+    ++shown;
+    const int cy = rowY + h / 2;
     if (setting.type == SettingType::SECTION_HEADER) {
-      ink::overline(renderer, t, x, rowY + t.rowH - renderer.getLineHeight(t.caption.id) - t.pad / 2,
+      ink::overline(renderer, t, x, rowY + h - renderer.getLineHeight(t.caption.id) - t.pad / 2,
                     I18N.get(setting.nameId));
+      rowY += h;
       continue;
     }
     const bool selected = !t.touch && showSettingSelection && selectedSettingIndex == i + 1;
     const char* label = I18N.get(setting.nameId);
-    const bool disabled = isPageGestureSettingDisabled(setting);
-    touch.add(Rect{x, rowY, w, t.rowH}, i, TouchRegistry::Item);
+    touch.add(Rect{x, rowY, w, h}, i, TouchRegistry::Item);
+    InkRowHit hit;
+    hit.index = i;
+    hit.row = ink::Box{x, rowY, w, h};
+    hit.kind = inkRowKind(setting, w);
 
-    if (!disabled && setting.type == SettingType::TOGGLE && setting.valuePtr != nullptr) {
-      ink::row(renderer, t, x, rowY, w, label, nullptr, {selected, false, true, t.controlH * 2});
-      ink::toggle(renderer, t, right, cy, SETTINGS.*(setting.valuePtr) != 0, selected);
-      continue;
-    }
-    if (!disabled && setting.type == SettingType::ENUM && setting.valuePtr != nullptr &&
-        !currentSettingUsesOptionMenu(setting) && settingEnumOptionCount(setting) == 2 &&
-        setting.nameId != StrId::STR_FONT_FAMILY) {
-      const std::string a = settingEnumOptionLabel(setting, 0), b = settingEnumOptionLabel(setting, 1);
-      const char* labels[2] = {a.c_str(), b.c_str()};
-      const int segW = ink::textWidth(renderer, t.secondary, labels[0]) +
-                       ink::textWidth(renderer, t.secondary, labels[1]) + 4 * t.pad;
-      const ink::Font labelFont{t.body.id, selected ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR};
-      if (segW <= w / 2 && ink::textWidth(renderer, labelFont, label) + t.gap + segW <= w) {
-        ink::row(renderer, t, x, rowY, w, label, nullptr, {selected, false, true, segW});
-        const uint8_t index = enumDisplayIndexForRawValue(setting, SETTINGS.*(setting.valuePtr));
-        ink::segmented(renderer, t, right, cy, labels, 2, index, selected);
-        continue;
+    switch (hit.kind) {
+      case InkRowKind::Toggle:
+        ink::row(renderer, t, x, rowY, w, label, nullptr, {selected, false, true, t.controlH * 2});
+        ink::toggle(renderer, t, right, cy, SETTINGS.*(setting.valuePtr) != 0, selected);
+        break;
+      case InkRowKind::Switch:
+      case InkRowKind::SwitchStacked: {
+        std::string labels[3];
+        int count = 0;
+        inkSwitchLabels(setting, labels, count);
+        const char* names[3] = {labels[0].c_str(), labels[1].c_str(), labels[2].c_str()};
+        const uint8_t index = setting.valuePtr != nullptr
+                                  ? enumDisplayIndexForRawValue(setting, SETTINGS.*(setting.valuePtr))
+                                  : (setting.valueGetter ? setting.valueGetter() : 0);
+        if (hit.kind == InkRowKind::Switch) {
+          int cell = 0;
+          for (int k = 0; k < count; ++k) cell = std::max(cell, ink::textWidth(renderer, t.secondary, names[k]) + 2 * t.pad);
+          const int segW = cell * count;
+          ink::row(renderer, t, x, rowY, w, label, nullptr, {selected, false, true, segW});
+          ink::segmentedFill(renderer, t, right - segW, cy, segW, names, count, index, selected);
+          hit.control = ink::Box{right - segW, cy - t.controlH / 2, segW, t.controlH};
+        } else {
+          const int ccy = ink::stackedRow(renderer, t, x, rowY, w, label, selected);
+          ink::segmentedFill(renderer, t, x, ccy, w, names, count, index);
+          hit.control = ink::Box{x, ccy - t.controlH / 2, w, t.controlH};
+        }
+        hit.count = count;
+        break;
+      }
+      case InkRowKind::Bar: {
+        InkBar bar;
+        inkBarOf(setting, bar);
+        const std::string value = settingValueText(setting);
+        hit.bar = ink::barRow(renderer, t, x, rowY, w, label, value.c_str(), bar.steps, bar.index, selected,
+                              selected && inkBarEditing, true, bar.choices);
+        break;
+      }
+      case InkRowKind::Plain:
+      default: {
+        const std::string value = settingValueText(setting);
+        // Every row that is neither a switch nor a two-way control opens a page, a picker or a popup: all of them get
+        // a chevron (owner's choice, 2026-12-03), which also lines up the value column.
+        const bool opens = !isPageGestureSettingDisabled(setting);
+        ink::row(renderer, t, x, rowY, w, label, value == ">" ? nullptr : value.c_str(), {selected, opens, true});
+        break;
       }
     }
-    const std::string value = settingValueText(setting);
-    // Every row that is neither a switch nor a two-way control opens a page, a picker or a popup: all of them get a
-    // chevron (owner's choice, 2026-12-03), which also lines up the value column.
-    const bool opens = !disabled;
-    ink::row(renderer, t, x, rowY, w, label, value == ">" ? nullptr : value.c_str(), {selected, opens, true});
+    if (inkRowHitCount < INK_ROW_HITS) inkRowHits[inkRowHitCount++] = hit;
+    rowY += h;
   }
+  visibleRows = std::max(1, shown);
 
   // Scroll position when the list runs past the screen.
   if (settingsCount > visibleRows) {
-    const int trackTop = y, trackH = visibleRows * t.rowH;
+    const int trackTop = listTop, trackH = listH;
     const int thumbH = std::max(t.pad * 2, trackH * visibleRows / settingsCount);
     const int thumbY = trackTop + (trackH - thumbH) * topIndex / std::max(1, settingsCount - visibleRows);
     renderer.fillRect(renderer.getScreenWidth() - t.margin / 2 - t.border, thumbY, t.border, thumbH, true);
   }
   renderer.displayBuffer();
+}
+
+// --- Unified controls (owner's design, 2026-12-18) ---
+
+bool SettingsActivity::inkSwitchLabels(const SettingInfo& setting, std::string* labels, int& count) const {
+  count = 0;
+  if (setting.type != SettingType::ENUM || setting.nameId == StrId::STR_FONT_FAMILY ||
+      setting.valuePtr == &CrossPointSettings::menuNavigation) {
+    return false;
+  }
+  if (setting.valuePtr == nullptr && !(setting.valueGetter && setting.valueSetter)) return false;
+  const size_t options = settingEnumOptionCount(setting);
+  if (options < 2 || options > 3) return false;
+  for (size_t i = 0; i < options; ++i) labels[i] = settingEnumOptionLabel(setting, static_cast<uint8_t>(i));
+  count = static_cast<int>(options);
+  return true;
+}
+
+// A two- or three-way switch whose labels fit their cells across the list's width.
+bool SettingsActivity::inkSwitchFits(const SettingInfo& setting) const {
+  std::string labels[3];
+  int count = 0;
+  if (!inkSwitchLabels(setting, labels, count)) return false;
+  const auto& t = inkTheme(renderer);
+  const int w = renderer.getScreenWidth() - 2 * t.margin;
+  for (int i = 0; i < count; ++i) {
+    if (ink::textWidth(renderer, t.secondary, labels[i].c_str()) + t.pad > w / count) return false;
+  }
+  return true;
+}
+
+bool SettingsActivity::inkBarOf(const SettingInfo& setting, InkBar& bar) {
+  bar = InkBar{};
+  if (setting.type == SettingType::ENUM && setting.valuePtr != nullptr &&
+      (setting.valuePtr == &CrossPointSettings::refreshFrequency ||
+       setting.valuePtr == &CrossPointSettings::plusStandbyPowerOff)) {
+    // Ordered choices (page counts, waiting times): a stepped bar, one cell per choice.
+    const size_t options = settingEnumOptionCount(setting);
+    if (options < 2 || options > static_cast<size_t>(ink::BAR_MAX_CELLS)) return false;
+    bar.steps = static_cast<int>(options);
+    bar.index = enumDisplayIndexForRawValue(setting, SETTINGS.*(setting.valuePtr));
+    bar.choices = true;
+    return true;
+  }
+  if (setting.type != SettingType::VALUE) return false;
+  // The frontlight schedule's times keep their clock picker (they can also be unset).
+  if (setting.value16Ptr == &CrossPointSettings::frontlightScheduleStart ||
+      setting.value16Ptr == &CrossPointSettings::frontlightScheduleEnd ||
+      setting.valuePtr == &CrossPointSettings::clockUtcOffsetQ) {
+    return false;
+  }
+  if (setting.valuePtr == &CrossPointSettings::wordSpacing) {
+    bar.steps = CrossPointSettings::MAX_WORD_SPACING + 1;
+    bar.index = WordSpacing::sliderValue(SETTINGS.wordSpacing);
+    return true;
+  }
+  const int step = std::max<int>(1, setting.valueRange.step);
+  const int lo = setting.valueRange.min;
+  const int hi = std::max<int>(lo + step, setting.valueRange.max);
+  int value = 0;
+  if (setting.valuePtr != nullptr) {
+    value = SETTINGS.*(setting.valuePtr);
+  } else if (setting.value16Ptr != nullptr) {
+    value = SETTINGS.*(setting.value16Ptr);
+  } else {
+    return false;
+  }
+  bar.steps = (hi - lo) / step + 1;
+  bar.index = std::clamp((value - lo + step / 2) / step, 0, bar.steps - 1);
+  return bar.steps >= 2;
+}
+
+SettingsActivity::InkRowKind SettingsActivity::inkRowKind(const SettingInfo& setting, const int width) const {
+  if (isPageGestureSettingDisabled(setting)) return InkRowKind::Plain;
+  if (setting.type == SettingType::TOGGLE && setting.valuePtr != nullptr) return InkRowKind::Toggle;
+  InkBar bar;
+  if (inkBarOf(setting, bar)) return InkRowKind::Bar;
+  std::string labels[3];
+  int count = 0;
+  if (!inkSwitchLabels(setting, labels, count) || !inkSwitchFits(setting)) return InkRowKind::Plain;
+  const auto& t = inkTheme(renderer);
+  int cell = 0;
+  for (int i = 0; i < count; ++i) cell = std::max(cell, ink::textWidth(renderer, t.secondary, labels[i].c_str()) + 2 * t.pad);
+  const int segW = cell * count;
+  const ink::Font labelFont{t.body.id, EpdFontFamily::BOLD};
+  if (segW <= width / 2 && ink::textWidth(renderer, labelFont, I18N.get(setting.nameId)) + t.gap + segW <= width) {
+    return InkRowKind::Switch;
+  }
+  return InkRowKind::SwitchStacked;
+}
+
+int SettingsActivity::inkRowHeight(const InkRowKind kind) const {
+  const auto& t = inkTheme(renderer);
+  switch (kind) {
+    case InkRowKind::Bar:
+      return ink::barRowHeight(renderer, t);
+    case InkRowKind::SwitchStacked:
+      return ink::stackedRowHeight(renderer, t);
+    default:
+      return t.rowH;
+  }
+}
+
+void SettingsActivity::inkSettingChanged(const SettingInfo& setting) {
+  syncQuickResumeTimeoutForSleepScreen(setting.valuePtr == &CrossPointSettings::sleepScreen,
+                                       setting.valuePtr == &CrossPointSettings::quickResumeSleepScreen);
+  if (setting.valuePtr != nullptr) {
+    if (isTwoFingerSwipeSetting(setting.valuePtr)) {
+      CrossPointSettings::normalizeTwoFingerSwipeActions(SETTINGS, setting.valuePtr);
+    }
+    QuickActions::settingChanged(SETTINGS, setting.valuePtr);
+  }
+  SETTINGS.saveToFile();
+  rebuildSettingsLists();
+  selectedSettingIndex = std::min(selectedSettingIndex, settingsCount);
+  requestUpdate();
+}
+
+void SettingsActivity::inkSetChoice(const SettingInfo& setting, const int displayIndex) {
+  const size_t options = settingEnumOptionCount(setting);
+  if (displayIndex < 0 || static_cast<size_t>(displayIndex) >= options) return;
+  if (setting.valuePtr != nullptr) {
+    SETTINGS.*(setting.valuePtr) = enumRawValueForDisplayIndex(setting, static_cast<uint8_t>(displayIndex));
+  } else if (setting.valueSetter) {
+    setting.valueSetter(static_cast<uint8_t>(displayIndex));
+  } else {
+    return;
+  }
+  inkSettingChanged(setting);
+}
+
+void SettingsActivity::inkSetBar(const SettingInfo& setting, int index) {
+  InkBar bar;
+  if (!inkBarOf(setting, bar)) return;
+  index = std::clamp(index, 0, bar.steps - 1);
+  if (index == bar.index) return;
+  if (bar.choices) {
+    inkSetChoice(setting, index);
+    return;
+  }
+  if (setting.valuePtr == &CrossPointSettings::wordSpacing) {
+    SETTINGS.wordSpacing = WordSpacing::fromSlider(index);
+  } else {
+    const int step = std::max<int>(1, setting.valueRange.step);
+    const int value = std::min<int>(setting.valueRange.min + index * step, setting.valueRange.max);
+    if (setting.valuePtr == &CrossPointSettings::lineHeightPercent) {
+      SETTINGS.lineHeightPercent = CrossPointSettings::clampedLineHeightPercent(static_cast<uint8_t>(value));
+    } else if (setting.valuePtr != nullptr) {
+      SETTINGS.*(setting.valuePtr) = static_cast<uint8_t>(value);
+    } else if (setting.value16Ptr != nullptr) {
+      SETTINGS.*(setting.value16Ptr) = static_cast<uint16_t>(value);
+    }
+  }
+  inkSettingChanged(setting);
+}
+
+// A tap on a row's control: a switch's cell, a bar's − / + or a spot on the bar. Returns false for the rest of the
+// row (toggleCurrentSetting() takes it).
+bool SettingsActivity::handleInkRowTap(const int index, const int tapX, const int tapY) {
+  const InkRowHit* hit = nullptr;
+  for (int i = 0; i < inkRowHitCount; ++i) {
+    if (inkRowHits[i].index == index) hit = &inkRowHits[i];
+  }
+  if (hit == nullptr || index < 0 || index >= settingsCount) return false;
+  const SettingInfo setting = (*currentSettings)[index];
+  if (hit->kind == InkRowKind::Switch || hit->kind == InkRowKind::SwitchStacked) {
+    // The whole row is the switch's: a tap left of the cells (on the label) moves to the next choice.
+    if (hit->control.contains(tapX, tapY)) {
+      inkSetChoice(setting, ink::segmentedCellAt(hit->control.x, hit->control.w, hit->count, tapX));
+      return true;
+    }
+    return false;
+  }
+  if (hit->kind != InkRowKind::Bar) return false;
+  InkBar bar;
+  if (!inkBarOf(setting, bar)) return true;
+  if (hit->bar.minus.contains(tapX, tapY)) {
+    inkSetBar(setting, bar.index - 1);
+  } else if (hit->bar.plus.contains(tapX, tapY)) {
+    inkSetBar(setting, bar.index + 1);
+  } else if (hit->bar.bar.contains(tapX, tapY)) {
+    inkSetBar(setting, ink::barIndexAt(hit->bar.bar, bar.steps, tapX, bar.choices));
+  }
+  return true;  // a bar row has no other action
+}
+
+// Button readers: Confirm on a bar row starts changing it; Left / Right change it by a step, the side keys by five
+// (one on a stepped bar), Confirm or Back end it.
+bool SettingsActivity::handleInkBarEditing() {
+  using Button = MappedInputManager::Button;
+  const int sel = selectedSettingIndex - 1;
+  InkBar bar;
+  if (sel < 0 || sel >= settingsCount || !inkBarOf((*currentSettings)[sel], bar)) {
+    inkBarEditing = false;
+    return false;
+  }
+  const SettingInfo setting = (*currentSettings)[sel];
+  if (mappedInput.wasReleased(Button::Confirm) || mappedInput.wasPressed(Button::Back)) {
+    inkBarEditing = false;
+    requestUpdate();
+    return true;
+  }
+  const int big = bar.steps <= ink::BAR_MAX_CELLS + 1 ? 1 : 5;
+  const auto stepBy = [this, &setting](const int delta) {
+    InkBar now;
+    if (inkBarOf(setting, now)) inkSetBar(setting, now.index + delta);
+  };
+  const auto left = mappedInput.menuButton(Button::Left);
+  const auto right = mappedInput.menuButton(Button::Right);
+  const auto up = mappedInput.menuButton(Button::Up);
+  const auto down = mappedInput.menuButton(Button::Down);
+  buttonNavigator.onRelease({right, right}, [&] { stepBy(1); });
+  buttonNavigator.onRelease({left, left}, [&] { stepBy(-1); });
+  buttonNavigator.onContinuous({right, right}, [&] { stepBy(1); });
+  buttonNavigator.onContinuous({left, left}, [&] { stepBy(-1); });
+  buttonNavigator.onRelease({down, down}, [&] { stepBy(big); });
+  buttonNavigator.onRelease({up, up}, [&] { stepBy(-big); });
+  return true;
 }

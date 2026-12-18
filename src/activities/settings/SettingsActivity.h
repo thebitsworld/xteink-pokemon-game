@@ -413,6 +413,38 @@ class SettingsActivity final : public Activity {
   bool handleInkInput();
   void openInkCategory(int index);
 
+  // Unified controls (owner's design, 2026-12-18): a switch for on/off, a two- or three-way switch for two or three
+  // short choices, a list for more, a bar with − / + for numbers and ordered choices.
+  enum class InkRowKind : uint8_t { Plain, Toggle, Switch, SwitchStacked, Bar };
+  struct InkBar {
+    int steps = 0;
+    int index = 0;
+    bool choices = false;  // an ordered list (one cell per option)
+  };
+  struct InkRowHit {
+    int index = -1;
+    InkRowKind kind = InkRowKind::Plain;
+    ink::Box row;
+    ink::Box control;  // a switch's cells
+    int count = 0;     // a switch's cell count
+    ink::BarHits bar;
+  };
+  static constexpr int INK_ROW_HITS = 24;
+  InkRowHit inkRowHits[INK_ROW_HITS];
+  int inkRowHitCount = 0;
+  bool inkBarEditing = false;  // a button reader changes the selected bar row with Left / Right
+
+  InkRowKind inkRowKind(const SettingInfo& setting, int width) const;
+  int inkRowHeight(InkRowKind kind) const;
+  bool inkSwitchLabels(const SettingInfo& setting, std::string* labels, int& count) const;
+  bool inkSwitchFits(const SettingInfo& setting) const;
+  static bool inkBarOf(const SettingInfo& setting, InkBar& bar);
+  void inkSetBar(const SettingInfo& setting, int index);
+  void inkSetChoice(const SettingInfo& setting, int displayIndex);
+  void inkSettingChanged(const SettingInfo& setting);
+  bool handleInkRowTap(int index, int tapX, int tapY);
+  bool handleInkBarEditing();
+
  public:
   explicit SettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool dismissOnUpSwipe = false,
                             bool returnToParentOnClose = false, View view = View::Root);
