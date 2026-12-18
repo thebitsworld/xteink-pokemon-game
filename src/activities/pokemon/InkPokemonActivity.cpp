@@ -268,7 +268,7 @@ void InkPokemonActivity::render(RenderLock&&) {
   }
 
   // --- Sizes at their smallest ---
-  int art = ink::mm(t, 10.0f);
+  int art = ink::mm(t, 8.0f);
   const int textBlock = titleH + secH + t.pad / 2;
   const auto cardHeight = [&](const int a) { return std::max(a, textBlock) + 2 * t.pad; };
   const int slots = static_cast<int>(pokemon::PARTY_SIZE);
@@ -292,8 +292,8 @@ void InkPokemonActivity::render(RenderLock&&) {
     labelNeed = std::max(labelNeed, ink::textWidth(renderer, t.secondary, comingRow(snapshot->state, i).label));
   }
   const int fracW = ink::textWidth(renderer, t.secondary, "00/00");
-  const bool twoColumns = (w - colGap) / 2 >= labelNeed + fracW + t.pad + ink::mm(t, 8.0f);
-  const int comingRowH = secH + t.pad / 4;
+  const bool twoColumns = (w - colGap) / 2 >= labelNeed + fracW + t.pad + ink::mm(t, 4.0f);
+  const int comingRowH = secH;
   const int comingH = capH + under + (twoColumns ? COMING_ROWS / 2 : COMING_ROWS) * comingRowH;
   const int waitingTop = capH + under;
 
