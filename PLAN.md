@@ -46,7 +46,12 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
     mỗi lần đổi màn, ước tính). Chủ bật trên v2.16.0 (2026-12-18): "giật lắm", muốn quét theo đường chéo. Nhánh
     `feat/plus-sweep-diagonal`: quét chéo từ góc trên trái xuống góc dưới phải (dải chéo trong driver: `shear`, mỗi dòng
     quét dời mép dải bội 16 px), ảnh thử `C:/Users/VuTQ/firmware-builds/test-plus-sweep-diagonal/firmware-plus-67ce2ccfb`
-    (có `CMD:SWEEP:<dải>,<bước>,<0 dọc|1 chéo>` để chỉnh ngay trên máy), chưa nạp, chờ chủ. Cài đặt > Hiển thị > Hiệu ứng chuyển màn (tắt mặc định cho tới khi thử trên máy;
+    (có `CMD:SWEEP:<dải>,<bước>,<0 dọc|1 chéo>` để chỉnh ngay trên máy), chưa nạp. Chủ (2026-12-18): "hiện từng nấc",
+    muốn mượt hơn, thêm quét dọc từ phải sang. Cùng nhánh (4e00fc114): 32 dải cách nhau 1 pha (cùng thời gian như
+    16 x 2, mặt quét đi mỗi pha, nửa bề rộng; driver tới 48 dải, 1 KB RAM trong mỗi dải: 32 KB khi đã chạy);
+    cài đặt thành danh sách Tắt / Trên xuống / Chéo / Phải sang trái (giá trị 1 = "bật" của 2.16.0);
+    `CMD:SWEEP:<dải>,<bước>[,<0 theo cài đặt|1 trên xuống|2 chéo|3 phải sang trái>]`; ảnh thử
+    `C:/Users/VuTQ/firmware-builds/test-plus-sweep-smooth`, chưa nạp, chờ chủ. Cài đặt > Hiển thị > Hiệu ứng chuyển màn (tắt mặc định cho tới khi thử trên máy;
     chủ quyết 2026-12-18, vào v2.16.0). Cần xem trên máy: có thành đường quét liền không, nhanh / chậm, dải có lệch không; chỉnh bằng
     `CMD:SWEEP:<dải>,<bước>` qua serial (bản test). Lần đổi màn chạy lượt làm sạch (Half / Full) thì không quét.
 

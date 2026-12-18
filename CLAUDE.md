@@ -228,8 +228,8 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     with `FREEINK_EPDIY_S31_PAIR_LUT=1`); `include/EpdiyPclkBackoff.h` + EpdiyLcd.cpp pixel-clock backoff on scan
     faults (`FREEINK_EPDIY_PCLK_BACKOFF=1`); rmt_compat.c forces the S31 RMT memory powered (Mikeung PATCHES.md #35).
   - epdiy stagger (`epd_set_stagger`, render.c / render_lcd.c / render_context.c; EpdiyLcd `epdiyLcdWipeNext`): up to
-    `EPD_STAGGER_MAX_BANDS` 16 bands (2026-12-18, was 4), the LUT room (1 KB internal RAM a band) grown to the most bands
-    asked; the Plus page-turn wipe (3 bands) and screen sweep (16, `src/platform/PlusScreenWipe`); the virtual panel
+    `EPD_STAGGER_MAX_BANDS` 48 bands (2026-12-18, was 4), the LUT room (1 KB internal RAM a band) grown to the most bands
+    asked; the Plus page-turn wipe (3 bands) and screen sweep (32, `src/platform/PlusScreenWipe`); the virtual panel
     keeps 96 frames. Diagonal bands (`EpdStagger::shear`, `flip_rows`, `flip_cols`, `epd_stagger_span`,
     `epd_stagger_shift`; `EpdiyLcdWipeAxis::Diagonal`): column bands whose edges move by each row's shift.
   - EpdiyLcd `epdiyLcdWhiteFirstNext()` (2026-12-08): the next clean pass runs epd_clear and draws from white (the

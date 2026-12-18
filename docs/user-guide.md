@@ -429,8 +429,8 @@ Every reader shows a setting the same way, by the kind of choice it is:
 - **UI text size**: **Default** or **Small**. Small sets the text of the menus, tabs, Today and the Library one
   size smaller (more fits on a line, rows get shorter). It takes effect on the next screen drawn. The reader's
   page text (Reader > Font Options), Lua apps and a few older screens keep their size.
-- **Screen transition** (Metalio Plus only, off by default): a new screen comes in as one sweep down the screen
-  instead of all at once. The screen it ends on is the same; a screen change takes a little longer.
+- **Screen transition** (Metalio Plus only, off by default): a new screen comes in as one sweep across the screen
+  instead of all at once: **Top to bottom**, **Diagonal** (from the top-left corner) or **Right to left**. The screen it ends on is the same; a screen change takes a little longer.
 
 - **Refresh Frequency**: How often the screen does a full refresh while reading, to reduce ghosting (faint leftovers of the previous page). Choose every 1, 2, 3, 5, 10, 15, or 30 pages. The X4 Pro also offers **Never**.
 

@@ -839,7 +839,13 @@ Settings > Display > Screen transition (`plusScreenAnimation`, Plus only, defaul
   `flip_rows`), so render_lcd.c moves each line's band edges by that shift and the pieces stay on 16 px.
   `EpdiyLcdWipeAxis::Diagonal` sets shear = the panel's width (corner to corner) and the span the bands split to width
   + 1200; PlusScreenWipe picks the flips so the sweep starts at the screen's top-left corner in every orientation.
-  `CMD:SWEEP:<bands>,<step>,<0 top-down|1 diagonal>`.
+- Smoother, and right to left (2026-12-18, same branch; the owner: the sweep "came up in steps", and asked for a vertical
+  front moving from the right): `EPD_STAGGER_MAX_BANDS` 48; the sweep runs 32 bands 1 phase apart (as long as 16 x 2,
+  the front moves on every phase by half as much; 32 KB of internal RAM for the band LUTs once it has run). The setting
+  is a list: Off / Top to bottom / Diagonal / Right to left (1 = 2.16.0's "on"). Right to left starts at the screen's
+  largest x: panel row 0 in Portrait, the last row in PortraitInverted, column 0 in LandscapeClockwise, the last column
+  in LandscapeCounterClockwise. `CMD:SWEEP:<bands>,<step>[,<direction>]`, direction 0 = the setting's, 1-3 as the
+  setting; bands up to 48.
 - A clean pass (Half / Full, the residue budget, a blind push) runs plain; a reader page turn arms its own wipe inside
   the render and replaces the sweep. Host tests: test_power (16 bands, edges on 16 px, a 75-phase shape refused),
   test_virtual_panel (16 column bands 2 apart and 12 row bands 3 apart: the page reached, each pixel's net, band order;
