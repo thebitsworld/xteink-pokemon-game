@@ -1,5 +1,10 @@
 ## [Unreleased]
 
+### Fixed
+
+- **Vạn Quyển tab on button readers**: the tab is now a page with the game's card and what waits there, so Left / Right
+  go on to the next tab; Confirm opens the game (it used to open at once and take the keys, so the tabs stopped there).
+
 ## [2.14.0] - 2026-12-17
 
 ### Changed
