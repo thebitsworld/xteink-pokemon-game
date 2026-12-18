@@ -52,6 +52,7 @@
 #endif
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "util/PowerWakeLog.h"
 
 namespace {
 
@@ -876,6 +877,7 @@ void DeskActivity::leaveBatteryLoop(const bool touch, const uint32_t heldBeforeM
   // up starts whole again); a short one opens the full Desk (owner's request, 2026-11-24).
   const bool powerOff =
       !touch && !deskpower::externalPower() && heldMs >= SETTINGS.getPowerButtonLongPressDuration();
+  if (!touch) power_wake_log::noteDeskExit(heldMs, powerOff, deskpower::externalPower());
   batteryLogNow(deskpower::externalPower() ? "exit-usb"
                 : touch                    ? "exit-touch"
                 : powerOff                 ? "exit-off"
