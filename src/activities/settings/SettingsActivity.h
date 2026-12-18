@@ -446,6 +446,7 @@ class SettingsActivity final : public Activity {
   bool handleInkBarEditing();
   // Why a setting cannot be changed now (nullptr when it can): "Off while ... is on".
   const char* inkDisabledReason(const SettingInfo& setting, char* buffer, size_t size) const;
+  char inkNoteText[96] = {};  // the greyed row's note: OptionPopup::Note keeps only the pointer
 
  public:
   explicit SettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool dismissOnUpSwipe = false,

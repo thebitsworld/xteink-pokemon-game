@@ -1480,10 +1480,9 @@ void SettingsActivity::toggleCurrentSetting() {
   const auto& setting = (*currentSettings)[selectedSetting];
   if (isPageGestureSettingDisabled(setting)) {
     // A greyed row: say where it is turned back on instead of doing nothing.
-    char reason[96];
-    if (inkDisabledReason(setting, reason, sizeof(reason))) {
+    if (inkDisabledReason(setting, inkNoteText, sizeof(inkNoteText))) {
       optionPopup.show(setting.nameId, {tr(STR_OK)}, 0, [this](int) { requestUpdate(); },
-                       OptionPopup::Note(reason, ""));
+                       OptionPopup::Note(inkNoteText, ""));
       requestUpdate();
     }
     return;
