@@ -4485,7 +4485,9 @@ class SimulatorSmokeTest {
       const uint8_t gestureBefore = SETTINGS.pageTurnGesture;
       press(MappedInputManager::Button::Confirm);
       if (!editor.simulatorOptionPopupActive()) fail("Disabled page gesture showed no note");
-      press(MappedInputManager::Button::Confirm);
+      mappedInputManager.simulatorInjectPress(MappedInputManager::Button::Confirm);  // the popup acts on the press
+      editor.loop();
+      mappedInputManager.simulatorClearInputFrame();
       if (editor.simulatorOptionPopupActive() || SETTINGS.pageTurnGesture != gestureBefore)
         fail("Disabled page gesture changed");
       SETTINGS.disablePageTurnGestures = 0;
