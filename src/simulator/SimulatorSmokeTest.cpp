@@ -4496,11 +4496,19 @@ class SimulatorSmokeTest {
           hold->enumValues[CrossPointSettings::WORD_HOLD_ASK] != StrId::STR_ASK)
         fail("Missing Ask option for long-press text");
       selectRow(static_cast<int>(std::distance(gestures.begin(), hold)) + 1);
+      // Three short choices are a text switch (unified controls, 2026-12-18): Confirm moves to the next choice. Longer
+      // labels (another language) keep the option list.
+      const uint8_t holdBefore = hold->valuePtr ? SETTINGS.*(hold->valuePtr) : 0;
       press(MappedInputManager::Button::Confirm);
-      if (!editor.simulatorOptionPopupActive()) fail("Long-press text picker unavailable");
       editor.render(std::move(editorLock));
       captureStatusBarScreen("long-press-text-options");
-      press(MappedInputManager::Button::Back);
+      if (editor.simulatorOptionPopupActive()) {
+        press(MappedInputManager::Button::Back);
+      } else if (!hold->valuePtr || SETTINGS.*(hold->valuePtr) == holdBefore) {
+        fail("Long-press text setting unchanged");
+      } else {
+        SETTINGS.*(hold->valuePtr) = holdBefore;
+      }
       editor.simulatorOpenFrontButtons();
       editor.render(std::move(editorLock));
       captureStatusBarScreen("front-button-shortcuts");
