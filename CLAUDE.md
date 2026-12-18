@@ -171,6 +171,10 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     ContentProtection's WolfsslCrypto.cpp (PSA RSA keygen on mbedTLS 4).
   - `libs/network/NimBLEIdf` (new, S31 only): NimBLE-Arduino's API subset on IDF's NimBLE host; BoardConfig.h's
     S31 `#error` for FREEINK_CAP_BLE_HID_HOST removed.
+    2026-12-18: `beginOp` counts on from the last ticket without its finished bit (every GATT step after the connect
+    was refused: no remote ever set up on the Plus), `ble_gattc_exchange_mtu` on connect as NimBLE-Arduino does,
+    `-DNIMBLE_IDF_DEBUG=1` logs connect / discovery / encryption / disconnect reasons. BleKeyboardHost's scan debug
+    skips the advertisement details the shim lacks (`FREEINK_MCU_S31`).
   - EpdiyLcd: `epd_scan_lock()/epd_scan_unlock()` (lcd_driver.c/.h, taken in render_lcd.c lcd_do_update and
     epd_push_pixels_lcd), line queues in PSRAM on the S31 (line_queue.c), S31 queue_len 344 (render.c),
     `EpdiyLcdConfig::prefillLines` uint16_t (EpdiyLcd.h); BoardMetalioPlus prefill 400.

@@ -1,5 +1,10 @@
 ## [Unreleased]
 
+### Fixed
+
+- **Bluetooth remotes and gamepads on the Metalio Plus**: they connect and work (tried with a ShanWan Q36). Before,
+  every one stopped after connecting with "no HID service".
+
 ## [2.15.0] - 2026-12-18
 
 ### Changed
