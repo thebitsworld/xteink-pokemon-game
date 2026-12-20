@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.18.0] - 2026-12-20
+
 ### Added
 
 - **Vạn Quyển: your HP is shown outside fights.** The Cave shows your HP and your guardian beast's, and how many
