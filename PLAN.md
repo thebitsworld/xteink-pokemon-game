@@ -414,7 +414,7 @@ từ tông môn trở đi; chưa thử trên X3/X4/X4 Classic. Gói ảnh trên 
      Đã làm trên nhánh `feat/vanquyen-hp-gender`: Động phủ một dòng "Sinh lực 201/336 · Băng Giao 160/160 · đọc 20 phút
      để hồi đầy" dưới thanh linh khí (ngang: một dòng, bỏ số phút khi không vừa), mỗi linh thú "Sinh lực 105/150 (đọc
      15 phút để hồi đầy)" hoặc "Kiệt sức" đầu dòng; lib `cultivatorHp`, `beastHp`, `minutesToHeal` (cùng tốc độ với
-     heal(): Phượng Hoàng, bí tịch Thủy). Giả lập X3 dọc / ngang, Plus: đúng. Chờ chủ duyệt để merge.
+     heal(): Phượng Hoàng, bí tịch Thủy). Giả lập X3 dọc / ngang, Plus: đúng. Chủ duyệt, merge vào main 2026-12-20; chưa phát hành.
 199. [vừa] **Vạn Quyển: chọn hình tượng nam / nữ** (chủ yêu cầu nghiên cứu 2026-12-20). Chữ trong game không có từ
      chỉ giới (đã rà `STR_VQ_*` tiếng Việt và tiếng Anh), nên chỉ cần đổi ảnh. Nhân vật có trong:
      - sprite `tusi-thien` (ngồi thiền), ghép lên nền hang khi tạo ảnh: `dong-phu` dọc / ngang (Động phủ, trang tab
@@ -437,7 +437,7 @@ từ tông môn trở đi; chưa thử trên X3/X4/X4 Classic. Gói ảnh trên 
      "-nu". 2026-12-20: chủ gửi 7 ảnh (lần đầu ChatGPT vẽ chibi, prompt đã sửa cho tỉ lệ người lớn), vào inkdex
      (19db17c), gói ảnh tạo lại: thêm 35 file "-nu" (19 -> 22 MB chưa nén), ảnh nam không đổi byte nào; giả lập X3
      hiện nhân vật nữ ở trang tab và Động phủ. Thiên kiếp ngang và màn ngủ nữ là ngồi thiền giữa bão (bản nam: đứng
-     giữa bão, ngủ trời quang). Chờ: chủ duyệt để merge; gói ảnh mới đi cùng bản phát hành sau.
+     giữa bão, ngủ trời quang). Chủ duyệt, merge vào main 2026-12-20; chưa phát hành, gói ảnh mới đi cùng bản phát hành sau.
 
 ## N. Ý tưởng từ TSM Reader (xem 2026-12-10, chờ chủ dự án chọn)
 
