@@ -2,7 +2,7 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-20 (mới 200 font có sẵn chỉ còn chữ Anh / Việt, font đi kèm gói ngôn ngữ; mới 198 Vạn Quyển hiện máu, 199 hình tượng nam / nữ). Trước đó 2026-12-18 (phát hành v2.17.0: 197 quét mượt hơn, thêm Chéo / Phải sang trái, 196 thanh thiên kiếp; mới 197 hiệu ứng chuyển màn kiểu quét trên Plus; phát hành v2.16.0: 8 tay cầm Bluetooth Plus, 194 log nút nguồn X4C; 8 tay cầm Bluetooth trên Plus sửa, chủ thử: chạy; phát hành v2.15.0; mới 196 thanh máu Vạn Quyển sau menu; 195 điều khiển thống nhất: chủ duyệt, merge vào main; mới 194 X4C Desk nháy màn / mở lại; 193 tab Pokémon và Vạn Quyển là trang có nút vào game: chủ duyệt, merge vào main; 134 app Lua trong vùng an toàn, đã chụp lại kiểm; bỏ Bazaar, Block Drop, Cult Ledger, Toy Front; 20 bỏ (sạc ~888 mA ở 71%); B2 v2.13.0 chủ thử: ổn, đóng nhóm, 188 sang K; 8 bỏ; 9, 109 ổn. Trước đó cùng ngày: 149, 186, 143 sửa; 156, 192, 3 và việc thử trên Plus 10, 72-76, 80, 81, 83, 107, 108 bỏ). Trước đó 2026-12-17 đêm (phát hành v2.14.0; X4 bỏ Desk, Desk PC tắt mặc định, 189 xong, Vạn Quyển X4; mới 192; 191 X4 Classic theo X4 Pro; mới 190 nghe nhạc MP3 / FLAC; 4-7 và 49 thử trên máy: ổn; phát hành v2.13.0: nhóm B2 178, 180-185 và việc ngày 17; 53, 115 bỏ; đối chiếu lại với main d0ed2650c, đã push: 3, 160, 161, 163, 166, 167 và phần nhỏ của 134 đã làm; 114, 142, 177, 187 bỏ; 148 / 179 smoke đã sửa). Trước đó cùng ngày (đối chiếu với code: mục đã làm ở nhóm A chuyển sang B2 "Trên main, chưa phát hành", 157-158 sang "Đã xong", CBZ 119/144-147 sang "Đã bỏ", 162 và 164 đã có sẵn, 152 gộp vào 179; mới 186-188). Trước đó cùng ngày (180 TTF đầy đủ mọi máy có PSRAM; 185 font giao diện Plus gọn lại, nén, giải nén lên PSRAM: đã làm; Hỏi AI bật lại trên Plus - 184). Trước đó 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-20 (200 làm trên nhánh feat/en-vi-fonts, chờ thử trên máy; mới 200 font có sẵn chỉ còn chữ Anh / Việt, font đi kèm gói ngôn ngữ; mới 198 Vạn Quyển hiện máu, 199 hình tượng nam / nữ). Trước đó 2026-12-18 (phát hành v2.17.0: 197 quét mượt hơn, thêm Chéo / Phải sang trái, 196 thanh thiên kiếp; mới 197 hiệu ứng chuyển màn kiểu quét trên Plus; phát hành v2.16.0: 8 tay cầm Bluetooth Plus, 194 log nút nguồn X4C; 8 tay cầm Bluetooth trên Plus sửa, chủ thử: chạy; phát hành v2.15.0; mới 196 thanh máu Vạn Quyển sau menu; 195 điều khiển thống nhất: chủ duyệt, merge vào main; mới 194 X4C Desk nháy màn / mở lại; 193 tab Pokémon và Vạn Quyển là trang có nút vào game: chủ duyệt, merge vào main; 134 app Lua trong vùng an toàn, đã chụp lại kiểm; bỏ Bazaar, Block Drop, Cult Ledger, Toy Front; 20 bỏ (sạc ~888 mA ở 71%); B2 v2.13.0 chủ thử: ổn, đóng nhóm, 188 sang K; 8 bỏ; 9, 109 ổn. Trước đó cùng ngày: 149, 186, 143 sửa; 156, 192, 3 và việc thử trên Plus 10, 72-76, 80, 81, 83, 107, 108 bỏ). Trước đó 2026-12-17 đêm (phát hành v2.14.0; X4 bỏ Desk, Desk PC tắt mặc định, 189 xong, Vạn Quyển X4; mới 192; 191 X4 Classic theo X4 Pro; mới 190 nghe nhạc MP3 / FLAC; 4-7 và 49 thử trên máy: ổn; phát hành v2.13.0: nhóm B2 178, 180-185 và việc ngày 17; 53, 115 bỏ; đối chiếu lại với main d0ed2650c, đã push: 3, 160, 161, 163, 166, 167 và phần nhỏ của 134 đã làm; 114, 142, 177, 187 bỏ; 148 / 179 smoke đã sửa). Trước đó cùng ngày (đối chiếu với code: mục đã làm ở nhóm A chuyển sang B2 "Trên main, chưa phát hành", 157-158 sang "Đã xong", CBZ 119/144-147 sang "Đã bỏ", 162 và 164 đã có sẵn, 152 gộp vào 179; mới 186-188). Trước đó cùng ngày (180 TTF đầy đủ mọi máy có PSRAM; 185 font giao diện Plus gọn lại, nén, giải nén lên PSRAM: đã làm; Hỏi AI bật lại trên Plus - 184). Trước đó 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
 chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
@@ -188,20 +188,25 @@ Không còn việc (62-64 bỏ, 2026-12-06).
     vòng Wi-Fi (X4 Pro). (F, G bỏ 2026-12-18, xem "Đã bỏ".) Flash hiện (v2.14.0, đo 2026-12-18): X3 / X4 98,8% (còn 78 KB), X4 Pro 99,3% (còn 48 KB, gần đầy),
     X4 Classic 96,1% (còn 249 KB), Plus 91,4% (còn 697 KB).
     Chủ dự án 2026-12-06: chưa làm.
-200. [lớn] **Font có sẵn chỉ còn chữ Anh / Việt, font đi kèm gói ngôn ngữ** (chủ chọn 2026-12-20; phần plugin
-     CrossInk giữ lại). Bỏ khỏi font có sẵn các chữ không dùng cho tiếng Anh / Việt (Kirin, Ả Rập, Do Thái, Hán, Latin
-     mở rộng B; X3 / X4 / X4 Pro / X4 Classic: 9 cỡ notosans, ~590-660 chữ mỗi cỡ; Plus: notoui 10-18). Giữ
-     `TRANSLATION_KEYS` để gói ngôn ngữ trên thẻ vẫn nạp được. Gói của thứ tiếng không viết bằng chữ Latin (Nga, Ukraina,
-     Ả Rập, Do Thái...) mang thêm font; gói chữ Latin (Pháp, Đức, Tây Ban Nha...) không cần. Ước tính (ELF v2.16.0, phần
-     ảnh chữ ±20%): ~260 KB flash trên X3 / X4 / X4 Pro / X4 Classic, ~180 KB trên Plus. Việc:
-     (a) dựng lại font có sẵn với bộ chữ Anh / Việt, đo lại flash;
-     (b) font dự phòng cho giao diện từ thẻ: đã có `FilenameFontSystem` (`/.crossink/languages/fonts`, TTF, gắn vào
-     SMALL / UI_10 / UI_12 qua `GfxRenderer::setFilenameFallback`) nhưng chỉ trên máy có `CROSSINK_SCALABLE_FONTS`
-     (X4 Pro, X4 Classic, Plus) và chỉ 3 cỡ: thêm các font giao diện mới (Inkdex, tiêu đề, tab; notoui trên Plus) và
-     cho X3 / X4 dùng font ảnh chữ dựng sẵn trên thẻ (X3 / X4 không đọc TTF);
-     (c) gói ngôn ngữ ghi font của nó (cài gói thì chép font và bật, về Anh / Việt thì tắt), dựng lại các gói cần font
-     (mỗi gói nặng thêm ~100-300 KB);
-     (d) tài liệu: sách tiếng Nga / Ả Rập / Do Thái / Hán đọc bằng font trên thẻ. Thay cho 66 F đã bỏ.
+200. **(máy)** [lớn] **Font có sẵn chỉ còn chữ Anh / Việt, font đi kèm gói ngôn ngữ** (chủ chọn 2026-12-20; phần
+     plugin CrossInk giữ lại; thay cho 66 F đã bỏ). **Đã làm trên nhánh `feat/en-vi-fonts` (2026-12-20), chờ chủ thử
+     trên máy rồi mới gộp main.** Font có sẵn (notosans 8-16, notoui 10-18) chỉ còn chữ Latin (Anh, Việt, Pháp, Đức,
+     Rumani, Azerbaijan...), 840 chữ mỗi mặt (notosans 12 trước 1445); bỏ Kirin, Do Thái, Ả Rập, Hán, Latin mở rộng B
+     ít dùng; giữ đúng các chữ của tên ngôn ngữ (Русский, עברית, العربية, فارسی...) để danh sách ngôn ngữ đọc được khi
+     chưa cài gói. Giữ `TRANSLATION_KEYS`. Gói ngôn ngữ mang 6 font ảnh chữ dựng sẵn (`assets/language-fonts/*.cplf`,
+     `scripts/build_language_fonts.py`: Kirin, Do Thái, Ả Rập; bản 2-bit cho X3 / X4 / X4 Pro / X4 Classic, 1-bit cho
+     Plus; 25-230 KB) ghi trong manifest thứ hai `.crossink/bundle-manifest-scripts.txt` (firmware cũ không đọc nó,
+     vẫn nhận gói). Chọn tiếng Nga / Ukraina / Belarus / Bulgaria / Kazakh / Do Thái / Ả Rập / Ba Tư: lần khởi động
+     đầu chép font của nó vào 384 KB cuối vùng tách từ trên flash (`src/LanguageFontStore.*`, Plus: ảnh trên thẻ),
+     kiểm CRC mỗi lần khởi động, gắn làm tầng dự phòng (`EpdFontFamily::withLanguageFonts`) vào mọi font giao diện và
+     font đọc có sẵn; về Anh / Việt thì không gắn. Bản ghi bố cục sách (`Section`) đổi theo font gắn vào.
+     **Đo (bin so với vùng app):** X3 / X4 6,49 -> 6,26 MB (-236 KB, 95,4%), X4 Pro 6,52 -> 6,28 MB (-238 KB, 95,9%),
+     X4 Classic 6,07 MB (92,7%), Plus 7,56 -> 7,37 MB (-188 KB, 89,3%; X4 Classic và Plus đo ở commit chỉ có font).
+     **Đã thử (giả lập X3):** gói ngôn ngữ cài, tiếng Nga chép font 229.800 B và gắn vào 7 font, Cài đặt hiện Kirin
+     thường / đậm đúng; tiếng Ả Rập nối chữ, phải sang trái đúng; giao diện tiếng Anh hiện đủ tên ngôn ngữ. 3029 test
+     máy chủ qua. **Còn:** thử trên X4 Pro / Plus (chọn tiếng Nga rồi về tiếng Việt), mở sách tiếng Nga. Người dùng
+     giao diện Anh / Việt đọc sách / tên tệp Kirin, Ả Rập, Do Thái, Hán cần font trên thẻ (X4 Pro / X4 Classic / Plus:
+     TTF; X3 / X4: chưa có cách).
 150. **(máy)** [nhỏ] **Đọc log RAM của bìa sách trên X3 rồi chỉnh tiếp** (2026-12-14, chủ chọn A+B): nạp bản main lên
      X3, dùng vài ngày (Hôm nay, Thư viện lưới, mở vài sách), gửi `/.crosspoint/cover-ram-log.txt` (CSV: ms, phiên
      bản, máy, màn, sự kiện, heap trống, khối lớn nhất, khối PSRAM, ms giải mã, sách). Từ đó chỉnh: ngưỡng 64 KB

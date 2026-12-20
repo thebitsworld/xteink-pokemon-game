@@ -16,6 +16,22 @@ book's language, independently of your menu language.
 
 SD language files and hyphenation packs are new in CrossInk v2.0.0.
 
+## Letters of other scripts
+
+The reader's built-in font holds the Latin alphabet (English, Vietnamese and the
+other Latin-script languages) only. Russian, Ukrainian, Belarusian, Bulgarian
+and Kazakh (Cyrillic), Hebrew, Arabic and Persian bring their letters with them:
+`xteink-pokemon-languages.zip` puts one font file per script in
+`.crossink/languages/scripts`, and when you choose one of these languages the
+reader copies its font into its own memory at the next start (a few seconds,
+once). The menus, file names and books in that script then use it.
+
+- If you install a translation file by hand, copy the matching
+  `.crossink/languages/scripts/<script>-2bit.cplf` (Metalio Plus:
+  `<script>-1bit.cplf`) too, or the menu shows empty boxes instead of letters.
+- With English or Vietnamese menus, books in those scripts need a font from the
+  SD card (see the user guide, Custom Fonts).
+
 ## Download a language on the reader
 
 1. Open **Settings > System > Device > Download more languages**.
@@ -70,8 +86,9 @@ Good to know:
   be selected until you remove the duplicate or give it a different code.
 - After a firmware update, new or changed menu text may appear in English until
   you update or reapply your translation.
-- Translations change text. They do not add fonts, keyboards, or support for new
-  writing systems.
+- Translations change text. They do not add keyboards or support for new
+  writing systems; the fonts for Cyrillic, Hebrew and Arabic come with the bundle
+  (see above).
 - Reapplying an unchanged translation may return without restarting.
 
 ## Hyphenation packs

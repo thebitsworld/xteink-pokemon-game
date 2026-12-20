@@ -1,5 +1,14 @@
 ## [Unreleased]
 
+### Changed
+
+- **The built-in font now holds the Latin alphabet only** (English, Vietnamese and the other Latin-script languages):
+  about 236 KB more room in the firmware on the X3 / X4 / X4 Pro / X4 Classic and 188 KB on the Metalio Plus. Russian,
+  Ukrainian, Belarusian, Bulgarian, Kazakh, Hebrew, Arabic and Persian bring their letters in the language bundle
+  (`xteink-pokemon-languages.zip`): choose one of these menu languages and the reader copies its font at the next start
+  (a few seconds, once); menus, file names and books in that script then use it. With English or Vietnamese menus,
+  books in Cyrillic, Hebrew or Arabic need an SD-card font. Older firmware still accepts the new bundle.
+
 ## [2.17.0] - 2026-12-18
 
 ### Changed

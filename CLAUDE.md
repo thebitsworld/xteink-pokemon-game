@@ -28,6 +28,13 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   theme rebuilt when it changes); Today on the Plus 1.45 -> 0.42 s (PLAN 157: drawn covers kept in PSRAM, `cover_cache`
   Drawn); X3 covers go on after a cancel (PLAN 158: `cover_at.bin` keeps the stored range or the ZIP entry; tried on
   the X3: the retry had opf=0), coverless books marked at once, `\` in cover hrefs.
+- **PLAN 200 on branch `feat/en-vi-fonts` (2026-12-20, waiting for the owner's unit check, not merged):** built-in
+  faces Latin only (`convert-builtin-fonts.sh` `BUILTIN_EXCLUDED_DEFAULTS`, `LANGUAGE_NAME_INTERVALS` keeps the letters
+  of the language names); Cyrillic / Hebrew / Arabic fonts `assets/language-fonts/*.cplf`
+  (`scripts/build_language_fonts.py`, format `lib/EpdFont/LanguageFontFormat.h`) ride in the language bundle's second
+  manifest and `src/LanguageFontStore.*` copies the one the UI language needs into the last 384 KB of the hyphenation
+  region at boot, then attaches it as `EpdFontFamily::withLanguageFonts`. Rebuild the .cplf files after changing the
+  font sets or the converter. Worked in the X3 simulator (RU, AR); X3 -236 KB, X4 Pro -238 KB, Plus -188 KB.
 - **Release: follow docs/release-checklist.md "Release steps"** (owner, 2026-12-16: every release the same way).
 - **v2.17.0 (2026-12-18, after 2.16.0):** Plus screen sweep 32 bands 1 phase apart (`EPD_STAGGER_MAX_BANDS` 48, 32 KB
   internal RAM for the band LUTs), setting a list Off / Top to bottom / Diagonal / Right to left (PLAN 197; diagonal
