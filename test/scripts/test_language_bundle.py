@@ -18,7 +18,14 @@ with tempfile.TemporaryDirectory() as tmp:
     with zipfile.ZipFile(bundle) as archive:
         names = set(archive.namelist())
         manifest = archive.read(".crossink/bundle-manifest.txt").decode().split()
-    assert set(manifest) | {".crossink/bundle-manifest.txt"} == names
+        scripts = archive.read(".crossink/bundle-manifest-scripts.txt").decode().split()
+    # Script fonts go in a second manifest: firmware before PLAN 200 refuses a bundle whose main manifest names a
+    # path it does not know, and never reads the second one.
+    assert set(manifest) | set(scripts) | {".crossink/bundle-manifest.txt",
+                                           ".crossink/bundle-manifest-scripts.txt"} == names
+    assert not set(manifest) & set(scripts)
+    assert sorted(scripts) == sorted(f".crossink/languages/scripts/{s}-{b}bit.cplf"
+                                     for s in ("arabic", "cyrillic", "hebrew") for b in (1, 2))
     assert all((n.startswith(".crossink/languages/") and n.endswith(".yaml") and n.count("/") == 2)
                or (n.startswith(".crossink/hyphenation/") and n.endswith(".cphyph") and n.count("/") == 2)
                for n in manifest)

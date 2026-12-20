@@ -51,6 +51,7 @@ with tempfile.TemporaryDirectory(prefix="crossink-language-generator-") as tempo
         assert not any(n.startswith(".crosspoint/") for n in names)
         assert "english-template.yaml" in names
         assert ".crossink/languages/english.yaml" not in names
-        assert len([n for n in names if n.startswith(".crossink/languages/")]) == 34
+        assert len([n for n in names if n.startswith(".crossink/languages/") and n.endswith(".yaml")]) == 34
+        assert len([n for n in names if n.startswith(".crossink/languages/scripts/")]) == 6
         assert json.loads(archive.read("manifest.json"))["firmware"] == "test"
 print("Generator and packaging passed: English-only dependency, legacy identities, and reproducible release archive")
