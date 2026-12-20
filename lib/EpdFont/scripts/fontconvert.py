@@ -27,6 +27,7 @@ parser.add_argument("--force-autohint", dest="force_autohint", action="store_tru
 parser.add_argument("--pnum", dest="pnum", action="store_true", help="Use proportional numerals (pnum OpenType feature) instead of default tabular figures. Reduces visual gaps between digits in running prose.")
 parser.add_argument("--darken-aa", dest="darken_aa", action="store_true", help="Use darker 2-bit anti-aliasing thresholds for reader fonts.")
 parser.add_argument("--no-default-intervals", action="store_true", help="Export only explicitly requested intervals, without default characters or controls.")
+parser.add_argument("--exclude-default-intervals", dest="exclude_default_intervals", action="append", help="Drop min,max from the default intervals (not from --additional-intervals). This argument can be repeated.")
 args = parser.parse_args()
 
 import freetype
@@ -304,7 +305,30 @@ def load_glyph(code_point):
         face_index += 1
     return None
 
-unmerged_intervals = sorted(([] if args.no_default_intervals else intervals) + add_ints)
+def subtract_intervals(base, removed):
+    """The parts of each base interval that lie outside every removed interval."""
+    result = []
+    for start, end in base:
+        pieces = [(start, end)]
+        for r_start, r_end in removed:
+            next_pieces = []
+            for p_start, p_end in pieces:
+                if r_end < p_start or r_start > p_end:
+                    next_pieces.append((p_start, p_end))
+                    continue
+                if p_start < r_start:
+                    next_pieces.append((p_start, r_start - 1))
+                if r_end < p_end:
+                    next_pieces.append((r_end + 1, p_end))
+            pieces = next_pieces
+        result.extend(pieces)
+    return result
+
+default_intervals = [] if args.no_default_intervals else intervals
+if args.exclude_default_intervals:
+    excluded = [tuple(int(n, base=0) for n in i.split(",")) for i in args.exclude_default_intervals]
+    default_intervals = subtract_intervals(default_intervals, excluded)
+unmerged_intervals = sorted(default_intervals + add_ints)
 intervals = []
 unvalidated_intervals = []
 for i_start, i_end in unmerged_intervals:
