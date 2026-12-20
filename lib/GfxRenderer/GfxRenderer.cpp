@@ -415,6 +415,14 @@ int GfxRenderer::filenameFontId(const int primaryFontId) const {
   return it == filenameFontMap_.end() ? primaryFontId : it->second;
 }
 
+bool GfxRenderer::setLanguageFallback(const int fontId, const EpdFont* regular, const EpdFont* bold) {
+  const auto it = fontMap.find(fontId);
+  if (it == fontMap.end()) return false;
+  it->second = it->second.withLanguageFonts(regular, bold);
+  ruledFontCached_ = false;
+  return true;
+}
+
 bool GfxRenderer::setFilenameFallback(const int primaryFontId, const int compositeFontId, const EpdFont* regular,
                                       const EpdFont* bold) {
   const auto it = fontMap.find(primaryFontId);

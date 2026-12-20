@@ -14,6 +14,8 @@
 #include <cstdio>
 #include <cstring>
 
+#include "LanguageFontStore.h"
+
 namespace HyphenationPackStore {
 namespace {
 AssetCacheStorage flash;
@@ -54,14 +56,11 @@ bool initialize(bool create) {
     return false;
   }
   const size_t regionSize = capacity();
+  // The end of bank 1 holds the language pack's script font (LanguageFontStore, PLAN 200; on the C3 it was kept
+  // free for development's Indic cache before). Local packs stay out of it; the release packs together fill far
+  // less than a bank, and the script font is checked against its CRC before every use.
   size_t localReservedTail = 0;
-#if defined(ESP_PLATFORM) && FREEINK_MCU_C3
-  // Development's C3 Indic cache can claim the end of bank 1 when the
-  // legacy prefix fits below it. Keep optional data out of that tail on
-  // release so switching to existing development can't overwrite it.
-  constexpr size_t C3ShapingBytes = 384 * 1024;
-  if (!flash.usesSd() && regionSize >= 4 * C3ShapingBytes) localReservedTail = C3ShapingBytes;
-#endif
+  if (regionSize >= 4 * LanguageFontStore::REGION_SIZE) localReservedTail = LanguageFontStore::REGION_SIZE;
   const auto result = store.begin({nullptr, regionSize, readFlash, writeFlash, eraseFlash, [] { delay(1); }}, supported,
                                   localSupported, localReservedTail);
   if (result != hyphenation_pack::Result::Ok && result != hyphenation_pack::Result::Unchanged) {

@@ -247,6 +247,9 @@ class GfxRenderer {
   bool isSdCardFont(int fontId) const { return sdCardFonts_.count(bitmapTextSize(fontId).sourceId) > 0; }
   // Shared UI families fill missing characters; legacy metadata aliases use
   // the same composites. Clear all borrowed pointers before releasing faces.
+  // A language pack's script faces (PLAN 200) on one registered family; false when fontId is not registered.
+  // Attach before the filename fallback: its composites copy the family as it is then.
+  bool setLanguageFallback(int fontId, const EpdFont* regular, const EpdFont* bold);
   int filenameFontId(int primaryFontId) const;
   bool setFilenameFallback(int primaryFontId, int compositeFontId, const EpdFont* regular, const EpdFont* bold);
   void clearFilenameFallbacks();

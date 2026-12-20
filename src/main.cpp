@@ -124,6 +124,7 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #include "SdCardFontSystem.h"
 #include "HyphenationPackStore.h"
 #include "LanguageBundle.h"
+#include "LanguageFontStore.h"
 #ifndef SIMULATOR
 #include <esp_heap_caps.h>
 #endif
@@ -1639,6 +1640,9 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   if (!loadReaderResources) {
     LOG_DBG("MAIN", "Deferring SD reader fonts for minimal network boot");
   }
+  // The UI language's script font (Cyrillic, Hebrew, Arabic; PLAN 200), before the filename fallback copies the
+  // families into its composites.
+  LanguageFontStore::attach(renderer, I18N.getCode());
   // Startup notices and minimal-network screens use translated UI text too.
   filenameFontSystem.ensureLoaded(renderer);
   // The UI's sizes for this panel, ready before the first screen draws.

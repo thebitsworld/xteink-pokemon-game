@@ -20,6 +20,14 @@ def write_bundle(output: Path, entries: dict) -> None:
                    or (name.startswith(".crossink/hyphenation/") and name.endswith(".cphyph")))
     files = {name: entries[name] for name in names}
     files[".crossink/bundle-manifest.txt"] = ("\n".join(names) + "\n").encode("utf-8")
+    # The script fonts (PLAN 200) go in a manifest of their own: a firmware before them refuses a whole bundle over
+    # one unknown name in the first, and never reads the second.
+    scripts = sorted(name for name in entries
+                     if name.startswith(".crossink/languages/scripts/") and name.endswith(".cplf"))
+    files.update({name: entries[name] for name in scripts})
+    if scripts:
+        files[".crossink/bundle-manifest-scripts.txt"] = ("\n".join(scripts) + "\n").encode("utf-8")
+    names = names + scripts
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for name, data in sorted(files.items()):
@@ -37,6 +45,9 @@ def package(output: Path, version: str, benchmark: bool = False, template_output
     artifacts = generate(version, source_commit, status)
     entries = dict(artifacts)
     entries.update(hyphenation_artifacts())
+    # The letters the built-in faces no longer carry (scripts/build_language_fonts.py, PLAN 200).
+    for font in sorted((ROOT / "assets/language-fonts").glob("*.cplf")):
+        entries[f".crossink/languages/scripts/{font.name}"] = font.read_bytes()
     # Keep the established archive spelling as an identical compatibility alias.
     entries["english-template.yaml"] = artifacts["english_template.yaml"]
     if template_output_dir is not None:
