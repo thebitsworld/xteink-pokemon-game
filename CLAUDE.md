@@ -28,7 +28,7 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   theme rebuilt when it changes); Today on the Plus 1.45 -> 0.42 s (PLAN 157: drawn covers kept in PSRAM, `cover_cache`
   Drawn); X3 covers go on after a cancel (PLAN 158: `cover_at.bin` keeps the stored range or the ZIP entry; tried on
   the X3: the retry had opf=0), coverless books marked at once, `\` in cover hrefs.
-- **PLAN 200 on branch `feat/en-vi-fonts` (2026-12-20, waiting for the owner's unit check, not merged):** built-in
+- **PLAN 200 on main (2026-12-20, unreleased, waiting for the owner's unit check):** built-in
   faces Latin only (`convert-builtin-fonts.sh` `BUILTIN_EXCLUDED_DEFAULTS`, `LANGUAGE_NAME_INTERVALS` keeps the letters
   of the language names); Cyrillic / Hebrew / Arabic fonts `assets/language-fonts/*.cplf`
   (`scripts/build_language_fonts.py`, format `lib/EpdFont/LanguageFontFormat.h`) ride in the language bundle's second

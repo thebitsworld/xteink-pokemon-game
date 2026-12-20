@@ -30,7 +30,7 @@ Flash: `firmware.bin` against the app slot (0x640000 on the Xteink readers, 0x7e
 2026-12-18 on the v2.14.0 code (test images of abb146ab2 / d966e75dc). The RAM columns are older measurements, taken
 before the TTF / tab-bar work; measure them again before relying on them.
 
-PLAN 200 (branch `feat/en-vi-fonts`, 2026-12-20, not on main yet): the built-in faces keep the Latin alphabet only and
+PLAN 200 (on main 2026-12-20, unreleased): the built-in faces keep the Latin alphabet only and
 the Cyrillic / Hebrew / Arabic letters come with the language pack. Measured `firmware.bin`: X3 / X4 6,255,088 B
 (95.4%, -236 KB against 2.17.0), X4 Pro 6,279,408-6,284,240 B (95.9%, -238 KB), X4 Classic 6,073,104 B (92.7%),
 Plus 7,379,568 B (89.4%, -183 KB; X4 Classic at the fonts-only commit 586040329).
