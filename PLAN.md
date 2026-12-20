@@ -201,7 +201,7 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      kiểm CRC mỗi lần khởi động, gắn làm tầng dự phòng (`EpdFontFamily::withLanguageFonts`) vào mọi font giao diện và
      font đọc có sẵn; về Anh / Việt thì không gắn. Bản ghi bố cục sách (`Section`) đổi theo font gắn vào.
      **Đo (bin so với vùng app):** X3 / X4 6,49 -> 6,26 MB (-236 KB, 95,4%), X4 Pro 6,52 -> 6,28 MB (-238 KB, 95,9%),
-     X4 Classic 6,07 MB (92,7%), Plus 7,56 -> 7,37 MB (-188 KB, 89,3%; X4 Classic và Plus đo ở commit chỉ có font).
+     X4 Classic 6,07 MB (92,7%), Plus 7,56 -> 7,38 MB (-183 KB, 89,4%; X4 Classic đo ở commit chỉ có font).
      **Đã thử (giả lập X3):** gói ngôn ngữ cài, tiếng Nga chép font 229.800 B và gắn vào 7 font, Cài đặt hiện Kirin
      thường / đậm đúng; tiếng Ả Rập nối chữ, phải sang trái đúng; giao diện tiếng Anh hiện đủ tên ngôn ngữ. 3029 test
      máy chủ qua. **Còn:** thử trên X4 Pro / Plus (chọn tiếng Nga rồi về tiếng Việt), mở sách tiếng Nga. Người dùng

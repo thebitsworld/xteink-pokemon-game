@@ -34,7 +34,7 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   (`scripts/build_language_fonts.py`, format `lib/EpdFont/LanguageFontFormat.h`) ride in the language bundle's second
   manifest and `src/LanguageFontStore.*` copies the one the UI language needs into the last 384 KB of the hyphenation
   region at boot, then attaches it as `EpdFontFamily::withLanguageFonts`. Rebuild the .cplf files after changing the
-  font sets or the converter. Worked in the X3 simulator (RU, AR); X3 -236 KB, X4 Pro -238 KB, Plus -188 KB.
+  font sets or the converter. Worked in the X3 simulator (RU, AR); X3 -236 KB, X4 Pro -238 KB, Plus -183 KB.
 - **Release: follow docs/release-checklist.md "Release steps"** (owner, 2026-12-16: every release the same way).
 - **v2.17.0 (2026-12-18, after 2.16.0):** Plus screen sweep 32 bands 1 phase apart (`EPD_STAGGER_MAX_BANDS` 48, 32 KB
   internal RAM for the band LUTs), setting a list Off / Top to bottom / Diagonal / Right to left (PLAN 197; diagonal
