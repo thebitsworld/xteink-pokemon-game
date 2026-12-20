@@ -457,7 +457,7 @@ từ tông môn trở đi; chưa thử trên X3/X4/X4 Classic. Gói ảnh trên 
      (19db17c), gói ảnh tạo lại: thêm 35 file "-nu" (19 -> 22 MB chưa nén), ảnh nam không đổi byte nào; giả lập X3
      hiện nhân vật nữ ở trang tab và Động phủ. Thiên kiếp ngang và màn ngủ nữ ban đầu là ngồi thiền giữa bão; chủ vẽ lại cùng
      ngày (đứng giữa bão, ngủ trời quang như bản nam; inkdex 8adb666), gói ảnh mới
-     C:/Users/VuTQ/firmware-builds/vanquyen-art-nu2 (8.589.169 B), chưa thay gói trên v2.18.0. Chủ duyệt, merge vào main 2026-12-20 (v2.18.0, gói ảnh mới trong bản phát hành).
+     C:/Users/VuTQ/firmware-builds/vanquyen-art-nu2 (8.589.169 B), đã thay gói trên v2.18.0 (chủ: "thay"). Chủ duyệt, merge vào main 2026-12-20 (v2.18.0, gói ảnh mới trong bản phát hành).
 
 ## N. Ý tưởng từ TSM Reader (xem 2026-12-10, chờ chủ dự án chọn)
 
