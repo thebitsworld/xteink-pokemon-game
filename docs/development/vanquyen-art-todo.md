@@ -390,3 +390,154 @@ Từ rà soát màn hình ([vanquyen-ui-review.md](vanquyen-ui-review.md) C1). T
 48 px (Plus) hoặc 32 px (X3, X4 Pro), cùng thảo dược và đầu yêu vương; prompt ở mục C1 của bản rà soát.
 
 Ý 10 (tiết khí và lễ Tết) chưa cần ảnh riêng: dùng chữ trên thẻ Tu luyện như rằm và mùng một.
+
+---
+
+## Phần 3: hình tượng nữ (PLAN 199, 2026-12-20)
+
+Người chơi chọn nam hay nữ. Bản nữ mặc **cùng bộ áo** với bản nam (áo giao lĩnh nhiều lớp, tay rộng, áo trong
+sẫm, áo ngoài sáng, đai có ngọc bội âm dương tròn, ủng) để hai bộ ảnh hợp nhau; chỉ khác người. Ảnh nữ thiếu thì
+game dùng ảnh nam, nên vẽ dần cũng được.
+
+**Thứ tự vẽ:** 14.1 trước (tờ nhân vật), rồi đính kèm nó vào mọi ảnh sau để nhân vật giống nhau.
+
+Ảnh nền hang Động phủ không có người (code ghép hình ngồi thiền lên), nên không cần vẽ lại. Các nền có người vẽ
+liền (bão thiên kiếp, màn ngủ) thì **sửa trên ảnh cũ**: đính kèm ảnh cũ, bảo ChatGPT chỉ thay người, giữ nguyên
+mọi thứ khác, như vậy nền giống hệt bản nam.
+
+### 14.1. Tờ nhân vật nữ · lưu `tusi-nu-bang.webp`
+
+**Đính kèm:** ảnh phong cách, và `tusi-bang.webp` (tờ nhân vật nam) làm mẫu bố cục.
+**Tách thành** (manifest: `sheet`, `"name": "tusi"`, `"gamma": 1.2`): `dung-truoc-nu`, `dung-nghieng-nu`,
+`thien-nu`, `ra-chieu-nu` (ra `tusi-thien-nu`, `tusi-ra-chieu-nu`).
+
+```
+detailed grayscale pixel art, modern 16-bit style, monochrome, no color,
+soft diffused light, high contrast subject against a light background,
+clean 1-2 px dark outlines on characters, no text, no logo, no signature,
+no watermark.
+
+A character sheet of ONE young woman cultivator, laid out exactly like the
+second attached picture: four poses from left to right, the same size and
+spacing, not touching. 1. standing, front view. 2. standing, side view facing
+right. 3. meditating cross-legged, front view, hands resting on the knees.
+4. a sword strike: lunging forward to the right, a straight sword in her right
+hand, a swirl of white spiritual energy around the blade.
+
+The woman: about twenty, calm and determined face, long black hair with the
+top part tied in a high bun held by a hairpin and the rest falling straight
+down her back. She wears the SAME clothes as the man in the second attached
+picture: a layered cross-collar hanfu robe with wide sleeves, a dark inner
+robe and a light outer robe, a wide dark sash with a round yin-yang jade
+pendant at the front, dark trousers and boots. Modest, practical, fully
+covered, nothing revealing. Same proportions and level of detail as the man.
+
+Plain pure white background, no ground, no shadow, no scenery, no labels.
+Wide landscape 3:2 image, 1536x1024. Match the style of the first attached
+reference image.
+```
+
+### 14.2. Bão thiên kiếp, dọc · lưu `thien-kiep-nu-doc.webp`
+
+**Đính kèm:** `thien-kiep-doc.webp` (ảnh cũ) và `tusi-nu-bang.webp`.
+**Manifest:** `bg`, `"name": "thien-kiep-nu"`, `"landscape": "thien-kiep-nu-ngang.webp"`.
+
+```
+Edit the first attached picture. Replace the man standing on the rock with
+the young woman from the second attached picture: the same pose (standing
+firm, looking up at the storm, fists at her sides, robes and hair blown by
+the wind), the same place, the same size. Keep EVERYTHING else exactly as it
+is: the lightning storm, the glowing sphere around the figure, the rock, the
+mountains, the clouds, the framing. Grayscale pixel art over ink wash, no
+color, no text. Tall portrait 2:3 image, 1024x1536.
+```
+
+### 14.3. Bão thiên kiếp, ngang · lưu `thien-kiep-nu-ngang.webp`
+
+**Đính kèm:** `thien-kiep-ngang.webp` (ảnh cũ) và `tusi-nu-bang.webp`. Chọn khung **ngang** nếu ô ảnh có.
+
+```
+Edit the first attached picture. Replace the man standing on the rock with
+the young woman from the second attached picture: the same pose (standing
+firm, looking up at the storm, fists at her sides, robes and hair blown by
+the wind), the same place, the same size. Keep EVERYTHING else exactly as it
+is: the lightning storm, the glowing sphere around the figure, the rock, the
+mountains, the clouds, the framing. Grayscale pixel art over ink wash, no
+color, no text. Wide landscape 3:2 image, 1536x1024.
+```
+
+### 14.4. Màn ngủ, dọc · lưu `ngu-nu-doc.webp`
+
+**Đính kèm:** `ngu-doc.webp` (ảnh cũ) và `tusi-nu-bang.webp`.
+**Manifest:** `bg`, `"name": "ngu-nu"`, `"landscape": "ngu-nu-ngang.webp"`.
+
+```
+Edit the first attached picture. Replace the man meditating on the rock with
+the young woman from the second attached picture: the same pose (sitting
+cross-legged, eyes closed, hands resting open on her knees, wisps of
+spiritual energy around her), the same place, the same size. Keep EVERYTHING
+else exactly as it is: the rock, the waterfall, the temple on the peak, the
+mountains, the clouds, the framing. Grayscale pixel art over ink wash, no
+color, no text. Tall portrait 2:3 image, 1024x1536.
+```
+
+### 14.5. Màn ngủ, ngang · lưu `ngu-nu-ngang.webp`
+
+**Đính kèm:** `ngu-ngang.webp` (ảnh cũ) và `tusi-nu-bang.webp`. Chọn khung **ngang** nếu ô ảnh có.
+
+```
+Edit the first attached picture. Replace the man meditating on the rock with
+the young woman from the second attached picture: the same pose (sitting
+cross-legged, eyes closed, hands resting open on her knees, wisps of
+spiritual energy around her), the same place, the same size. Keep EVERYTHING
+else exactly as it is: the rock, the waterfall, the temple on the peak, the
+mountains, the clouds, the framing. Grayscale pixel art over ink wash, no
+color, no text. Wide landscape 3:2 image, 1536x1024.
+```
+
+### 14.6. Icon đạo hữu trên bản đồ · lưu `ban-do-dao-huu-nu.webp`
+
+**Đính kèm:** ảnh phong cách, `vatpham-ban-do.webp` (bộ icon bản đồ: lấy icon thứ tư làm mẫu) và
+`tusi-nu-bang.webp`.
+**Manifest:** `sprite`, `"name": "ban-do-dao-huu-nu"`, `"gamma": 1.2`.
+
+```
+detailed grayscale pixel art, modern 16-bit style, monochrome, no color,
+soft diffused light, clean 2 px dark outlines, no text, no logo, no signature,
+no watermark.
+
+One game icon: the head and shoulders of the young woman cultivator from the
+third attached picture, drawn exactly like the fourth icon (the man's head
+and shoulders) in the second attached picture: the same framing, size, angle
+and simple bold shapes. Her high bun with the hairpin and the cross-collar
+robe clearly readable when shrunk to 32 px.
+
+Plain pure white background, no shadow, no scenery, centered. Square image,
+1024x1024. Match the style of the first attached reference image.
+```
+
+### 14.7. Tâm ma bản nữ · lưu `tam-ma-nu.webp`
+
+**Đính kèm:** ảnh phong cách, `tam-ma.webp` (tâm ma bản nam) và `tusi-nu-bang.webp`.
+**Manifest:** `sprite`, `"name": "tam-ma-nu"`, `"gamma": 1.2`.
+
+```
+detailed grayscale pixel art, modern 16-bit style, monochrome, no color,
+dramatic lighting, high contrast subject against a light background, clean 1-2 px dark
+outlines, no text, no logo, no signature, no watermark.
+
+A heart demon (inner demon) of a young woman cultivator, drawn exactly like the
+second attached picture (the same pose, size, smoke and framing) but as a dark
+mirror image of the woman in the third attached picture: her long black hair
+with the high bun and hairpin, the same layered hanfu robes, but her body made
+of swirling black smoke that frays into wisps at the hem and sleeves, hollow
+glowing white eyes, a cold faint smile, one hand raised in a sword-finger
+gesture, a thin broken halo of dark mist behind her head, standing in a
+fighting stance, full body, side view facing right, eerie but not gory, no
+blood.
+
+Plain pure white background, no ground, no shadow, no scenery, centered,
+character sprite. The face and eyes drawn with bold dark lines so they stay
+readable when shrunk to 128 px. Square image, 1024x1024. Match the style of the
+first attached reference image.
+```
