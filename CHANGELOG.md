@@ -1,5 +1,13 @@
 ## [Unreleased]
 
+### Added
+
+- **Vạn Quyển: your HP is shown outside fights.** The Cave shows your HP and your guardian beast's, and how many
+  minutes of reading bring you back to full health; on the Spirit beasts page each beast's line starts with its HP
+  (or "Down" while it cannot fight).
+- **Vạn Quyển: play as a man or a woman** (Settings → Apps & features → Vạn Quyển cultivator). The female pictures
+  come with the art pack; until the pack has them, the male ones stand in.
+
 ## [2.17.0] - 2026-12-18
 
 ### Changed

@@ -410,7 +410,11 @@ từ tông môn trở đi; chưa thử trên X3/X4/X4 Classic. Gói ảnh trên 
      trận đánh có thanh máu (`drawHpBar`), bản đồ bí cảnh ghi "Thương N%" của người; máu linh thú (`Beast::wound`,
      kiệt sức `BEAST_FAINTED`) không hiện ngoài trận. Đề xuất: Động phủ thêm dòng máu người và hộ pháp (thanh + số,
      "đọc N phút để hồi đầy": 2% mỗi phút, `HEAL_PERCENT_PER_MINUTE`); trang Linh thú ghi máu từng con hoặc "Kiệt sức ·
-     đọc N phút". Kiểm trên giả lập X3 / X4 Pro / Plus, dọc và ngang (Động phủ chật: xem 196). Chờ chủ duyệt để làm.
+     đọc N phút". Kiểm trên giả lập X3 / X4 Pro / Plus, dọc và ngang (Động phủ chật: xem 196). Chủ: làm (2026-12-20).
+     Đã làm trên nhánh `feat/vanquyen-hp-gender`: Động phủ một dòng "Sinh lực 201/336 · Băng Giao 160/160 · đọc 20 phút
+     để hồi đầy" dưới thanh linh khí (ngang: một dòng, bỏ số phút khi không vừa), mỗi linh thú "Sinh lực 105/150 (đọc
+     15 phút để hồi đầy)" hoặc "Kiệt sức" đầu dòng; lib `cultivatorHp`, `beastHp`, `minutesToHeal` (cùng tốc độ với
+     heal(): Phượng Hoàng, bí tịch Thủy). Giả lập X3 dọc / ngang, Plus: đúng. Chờ chủ duyệt để merge.
 199. [vừa] **Vạn Quyển: chọn hình tượng nam / nữ** (chủ yêu cầu nghiên cứu 2026-12-20). Chữ trong game không có từ
      chỉ giới (đã rà `STR_VQ_*` tiếng Việt và tiếng Anh), nên chỉ cần đổi ảnh. Nhân vật có trong:
      - sprite `tusi-thien` (ngồi thiền), ghép lên nền hang khi tạo ảnh: `dong-phu` dọc / ngang (Động phủ, trang tab
@@ -425,7 +429,15 @@ từ tông môn trở đi; chưa thử trên X3/X4/X4 Classic. Gói ảnh trên 
      được ở trang Chi tiết (hoặc khi chuyển thế); `artPath` thử tên có hậu tố `-nu` trước, thiếu thì dùng ảnh nam (gói
      ảnh cũ vẫn chạy); `scripts/generate_vanquyen_art.py` tạo cả hai bộ. Gói ảnh hiện 6,8 MB; bộ nữ thêm ước ~1-1,5 MB
      (các nền 3 độ rộng 480 / 528 / 684, dọc và ngang). Không tốn flash đáng kể (chỉ code chọn tên ảnh và một màn
-     chọn). Chờ chủ: có làm không, và vẽ ảnh nữ (chủ vẽ bằng ChatGPT; mình viết prompt theo vanquyen-art-prompts.md).
+     chọn). Chủ: làm (2026-12-20). Đã làm trên nhánh `feat/vanquyen-hp-gender`, khác bản nghiên cứu: chọn ở Cài đặt >
+     Ứng dụng > Nhân vật Vạn Quyển Nam / Nữ (`vanQuyenLook`, cạnh Hướng màn hình Vạn Quyển), không thêm byte vào save
+     (màn ngủ và trang tab đọc thẳng cài đặt). Ảnh "-nu" có thì dùng, thiếu thì dùng ảnh nam; script tạo ảnh ra cả bộ
+     "-nu" (bộ nam ra giống hệt trước). Prompt: [vanquyen-art-todo.md](docs/development/vanquyen-art-todo.md) mục 14
+     (7 ảnh; tờ nhân vật cho cả ngồi thiền và ra chiêu). Giả lập X3 với ảnh nữ giả: Động phủ và trang tab lấy đúng ảnh
+     "-nu". 2026-12-20: chủ gửi 7 ảnh (lần đầu ChatGPT vẽ chibi, prompt đã sửa cho tỉ lệ người lớn), vào inkdex
+     (19db17c), gói ảnh tạo lại: thêm 35 file "-nu" (19 -> 22 MB chưa nén), ảnh nam không đổi byte nào; giả lập X3
+     hiện nhân vật nữ ở trang tab và Động phủ. Thiên kiếp ngang và màn ngủ nữ là ngồi thiền giữa bão (bản nam: đứng
+     giữa bão, ngủ trời quang). Chờ: chủ duyệt để merge; gói ảnh mới đi cùng bản phát hành sau.
 
 ## N. Ý tưởng từ TSM Reader (xem 2026-12-10, chờ chủ dự án chọn)
 

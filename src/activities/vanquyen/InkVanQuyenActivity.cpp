@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "activities/vanquyen/VanQuyenActivity.h"
 #include "components/InkTheme.h"
@@ -72,10 +73,14 @@ void InkVanQuyenActivity::load() {
   if (a.field) add(tr(STR_VQ_CARD_FIELD));
   if (a.tower) add(tr(STR_VQ_CARD_TOWER));
 
-  // The cave art: named by the portrait width (scripts/generate_vanquyen_art.py).
+  // The cave art: named by the portrait width (scripts/generate_vanquyen_art.py); the female look's when chosen and
+  // on the card (PLAN 199).
   artW_ = artH_ = 0;
-  snprintf(artPath_, sizeof(artPath_), "/vanquyen/dong-phu-%d.bmp",
-           std::min(renderer.getScreenWidth(), renderer.getScreenHeight()));
+  const int artWidth = std::min(renderer.getScreenWidth(), renderer.getScreenHeight());
+  snprintf(artPath_, sizeof(artPath_), "/vanquyen/dong-phu-nu-%d.bmp", artWidth);
+  if (SETTINGS.vanQuyenLook != 1 || !Storage.exists(artPath_)) {
+    snprintf(artPath_, sizeof(artPath_), "/vanquyen/dong-phu-%d.bmp", artWidth);
+  }
   FsFile file;
   if (Storage.exists(artPath_) && Storage.openFileForRead("VQTAB", artPath_, file)) {
     Bitmap bitmap(file);

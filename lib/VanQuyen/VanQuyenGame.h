@@ -688,6 +688,9 @@ void clearNewPhapBao(State& state);
 
 // Heals the cultivator and every beast by `minutes` of reading (called by creditMinutes).
 void heal(State& state, uint16_t minutes);
+// Reading minutes until `wound` (percent lost) is healed (Phượng Hoàng in a slot and the Thủy bí tịch count); 0 when
+// unhurt.
+uint32_t minutesToHeal(const State& state, uint8_t wound);
 // Rolls for yêu thú on `minutes` more verified minutes of a book of `element`
 // (called by creditMinutes).
 void rollEncounters(State& state, uint16_t minutes, Element element, CreditEvents& events);

@@ -30,6 +30,9 @@ Stats cultivatorStats(const State& state);
 // A beast: a share of the cultivator's realm stats, 40% + 0.6% a level + 5% a grade.
 uint8_t beastStatPercent(const Beast& beast);
 Stats beastStats(const State& state, const Beast& beast);
+// HP now, outside a fight: the maximum less the wound (percent lost); 0 only at a full wound.
+uint32_t cultivatorHp(const State& state);
+uint32_t beastHp(const State& state, const Beast& beast);
 
 // Damage multiplier in percent of `attack` against `defend` (ngũ hành): 200
 // when it overcomes it, 50 when overcome, else 100. `none` (no element) is 100.

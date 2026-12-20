@@ -223,9 +223,31 @@ bool backgroundPath(const GfxRenderer& renderer, const char* name, char* out, co
   return artPath(renderer, full, out, size);
 }
 
+// Art that shows the cultivator (PLAN 199): with Settings' female look, "<base>-nu<tail>" when the card has it; else
+// (or when an older art pack lacks it) the male "<base><tail>".
+bool lookArtPath(const GfxRenderer& renderer, const char* base, const char* tail, char* out, const size_t size) {
+  char name[48];
+  if (SETTINGS.vanQuyenLook == 1) {
+    std::snprintf(name, sizeof(name), "%s-nu%s", base, tail);
+    if (artPath(renderer, name, out, size)) return true;
+  }
+  std::snprintf(name, sizeof(name), "%s%s", base, tail);
+  return artPath(renderer, name, out, size);
+}
+
+// A background with the cultivator in it (dong-phu, thien-kiep, dot-pha), as lookArtPath: "<base>-nu[-ngang]" first.
+bool lookBackgroundPath(const GfxRenderer& renderer, const char* base, char* out, const size_t size) {
+  if (SETTINGS.vanQuyenLook == 1) {
+    char name[32];
+    std::snprintf(name, sizeof(name), "%s-nu", base);
+    if (backgroundPath(renderer, name, out, size)) return true;
+  }
+  return backgroundPath(renderer, base, out, size);
+}
+
 // Động phủ's art: its pages exist only with it.
 bool caveArtPath(const GfxRenderer& renderer, char* out, const size_t size) {
-  return backgroundPath(renderer, "dong-phu", out, size);
+  return lookBackgroundPath(renderer, "dong-phu", out, size);
 }
 
 // Draws a 2-bit art file at (left, top), `shown` rows of it (trimmed evenly at
@@ -1248,6 +1270,36 @@ void VanQuyenActivity::drawCavePanel(const int x, const int top, const int width
     y += 12 + 10;
   }
 
+  // Sinh lực now (PLAN 198): the cultivator's, the hộ pháp's, and the reading to full health when hurt.
+  if (!fresh_ && !error_) {
+    std::snprintf(line, sizeof(line), tr(STR_VQ_HP_NOW), static_cast<unsigned long>(vanquyen::cultivatorHp(state_)),
+                  static_cast<unsigned long>(vanquyen::cultivatorStats(state_).hp));
+    std::string hp = line;
+    uint8_t wound = state_.wound;
+    if (const vanquyen::Beast* guard = vanquyen::hoPhapBeast(state_)) {
+      hp += " · ";
+      hp += vqtext::speciesName(guard->species);
+      hp += " ";
+      if ((guard->flags & vanquyen::BEAST_FAINTED) != 0 || guard->wound >= 100) {
+        hp += tr(STR_VQ_TAG_FAINTED);
+      } else {
+        std::snprintf(line, sizeof(line), "%lu/%lu", static_cast<unsigned long>(vanquyen::beastHp(state_, *guard)),
+                      static_cast<unsigned long>(vanquyen::beastStats(state_, *guard).hp));
+        hp += line;
+      }
+      wound = std::max(wound, guard->wound);
+    }
+    if (wound > 0) {
+      std::snprintf(line, sizeof(line), tr(STR_VQ_HP_HEAL),
+                    static_cast<unsigned long>(vanquyen::minutesToHeal(state_, wound)));
+      const std::string withHeal = hp + " · " + line;
+      // Landscape's column is short: one line, without the minutes when they do not fit (the goal keeps its room).
+      if (!land || renderer.getTextWidth(SMALL_FONT_ID, withHeal.c_str()) <= width) hp = withHeal;
+    }
+    const int lines = std::min(land ? 1 : 2, (bottom - y) / small);
+    if (lines > 0) y += drawLines(SMALL_FONT_ID, x, y, width, hp.c_str(), lines) + 6;
+  }
+
   // The breakthrough card when the next realm only needs linh khí and quyển; otherwise the goal in words.
   const bool needs = !askRebirth_ && !fresh_ && hasNext && !vanquyen::canBreakthrough(state_) &&
                      !vanquyen::trialOpen(state_);
@@ -1650,7 +1702,7 @@ void VanQuyenActivity::render(RenderLock&&) {
   const bool art = caveArtPath(renderer, path, sizeof(path));
   if (art && !message_.empty() && !error_ && stormMessage_) {
     char storm[48];
-    if (backgroundPath(renderer, "dot-pha", storm, sizeof(storm)) && renderBreakthrough(storm)) return;
+    if (lookBackgroundPath(renderer, "dot-pha", storm, sizeof(storm)) && renderBreakthrough(storm)) return;
   }
   if (!message_.empty() && !error_ && clearNewOnOk_ && hatchBeast_ >= 0 && hatchBeast_ < state_.beastCount) {
     char hatch[64];
@@ -1663,7 +1715,7 @@ void VanQuyenActivity::render(RenderLock&&) {
   // While the thiên kiếp trial runs (or is passed), the cave gives way to the storm.
   char storm[48];
   const bool trial = !fresh_ && !error_ && message_.empty() && state_.realm < vanquyen::LAST_REALM &&
-                     vanquyen::trialOpen(state_) && backgroundPath(renderer, "thien-kiep", storm, sizeof(storm));
+                     vanquyen::trialOpen(state_) && lookBackgroundPath(renderer, "thien-kiep", storm, sizeof(storm));
   if (art && renderCave(trial ? storm : path)) return;
   const bool clearGray = artShown_;  // leaving the gray art for the text page
   artShown_ = false;
@@ -1777,20 +1829,34 @@ std::string beastTitle(const vanquyen::Beast& beast) {
   return line;
 }
 
-// "Hộ pháp · Bản mệnh · kinh nghiệm 12/280"
+// A beast's health (PLAN 198): "Sinh lực 50/78", "Kiệt sức" when it cannot fight, and the reading to full health.
+std::string beastHealth(const vanquyen::State& state, const vanquyen::Beast& beast) {
+  char line[96];
+  if ((beast.flags & vanquyen::BEAST_FAINTED) != 0 || beast.wound >= 100) {
+    std::snprintf(line, sizeof(line), "%s", tr(STR_VQ_TAG_FAINTED));
+  } else {
+    std::snprintf(line, sizeof(line), tr(STR_VQ_HP_NOW), static_cast<unsigned long>(vanquyen::beastHp(state, beast)),
+                  static_cast<unsigned long>(vanquyen::beastStats(state, beast).hp));
+  }
+  std::string out = line;
+  if (beast.wound > 0) {
+    std::snprintf(line, sizeof(line), tr(STR_VQ_HP_HEAL),
+                  static_cast<unsigned long>(vanquyen::minutesToHeal(state, beast.wound)));
+    out += " (";
+    out += line;
+    out += ")";
+  }
+  return out;
+}
+
+// "Sinh lực 50/78 · Hộ pháp · Bản mệnh · kinh nghiệm 12/280"
 std::string beastSubtitle(const vanquyen::State& state, const uint8_t index) {
   const vanquyen::Beast& beast = state.beasts[index];
-  std::string out;
-  if (state.hoPhap == index + 1) out += tr(STR_VQ_HO_PHAP);
-  if (vanquyen::isRareSpecies(beast.species)) {
-    if (!out.empty()) out += " · ";
-    out += tr(STR_VQ_TAG_RARE);
-  }
-  if ((beast.flags & vanquyen::BEAST_CONTRACTED) == 0) {
-    if (!out.empty()) out += " · ";
-    out += tr(STR_VQ_TAG_VIEN);
-  }
-  if (!out.empty()) out += " · ";
+  std::string out = beastHealth(state, beast);
+  if (state.hoPhap == index + 1) (out += " · ") += tr(STR_VQ_HO_PHAP);
+  if (vanquyen::isRareSpecies(beast.species)) (out += " · ") += tr(STR_VQ_TAG_RARE);
+  if ((beast.flags & vanquyen::BEAST_CONTRACTED) == 0) (out += " · ") += tr(STR_VQ_TAG_VIEN);
+  out += " · ";
   char line[64];
   const vanquyen::Grade grade = gradeOf(beast.grade);
   if (beast.level >= vanquyen::levelCap(grade)) {
@@ -3858,7 +3924,7 @@ void VanQuyenActivity::renderBattle() {
   } else if (battle_.kind == vanquyen::BattleKind::Tribulation) {
     enemyArt = artPath(renderer, "loi-kiep-nho1b", art, sizeof(art));
   } else if (battle_.kind == vanquyen::BattleKind::TamMa) {
-    enemyArt = artPath(renderer, "tam-ma-nho1b", art, sizeof(art));
+    enemyArt = lookArtPath(renderer, "tam-ma", "-nho1b", art, sizeof(art));
   }
   // The enemy's card: its line (grade and element, or the trial), its HP and bar. In portrait the art stands
   // right of the card; in landscape over it.
@@ -3901,7 +3967,7 @@ void VanQuyenActivity::renderBattle() {
   // Our side's art: the cultivator ra chiêu and the beast that fights.
   char ourArt[64];
   char beastArt[64];
-  const bool cultivatorArt = artPath(renderer, "tusi-ra-chieu-nho1b", ourArt, sizeof(ourArt));
+  const bool cultivatorArt = lookArtPath(renderer, "tusi-ra-chieu", "-nho1b", ourArt, sizeof(ourArt));
   const bool beastHasArt = battle_.hasBeast && battle_.beastIndex < state_.beastCount &&
                            beastArtPath(renderer, state_.beasts[battle_.beastIndex], "-nho1b", beastArt, sizeof(beastArt));
   const bool showOurs = !land && (cultivatorArt || beastHasArt) && free >= SPRITE_SMALL + 8;
@@ -3925,7 +3991,7 @@ void VanQuyenActivity::renderBattle() {
     } else if (battle_.kind == vanquyen::BattleKind::Tribulation) {
       big = artPath(renderer, "loi-kiep-lon1b", bigArt, sizeof(bigArt));
     } else if (battle_.kind == vanquyen::BattleKind::TamMa) {
-      big = artPath(renderer, "tam-ma-lon1b", bigArt, sizeof(bigArt));
+      big = lookArtPath(renderer, "tam-ma", "-lon1b", bigArt, sizeof(bigArt));
     }
     const int fullCard = static_cast<int>(enemyLines(width).size()) * small + 4 + small + 2 + 12 + 2 * PAD;
     big = big && free >= SPRITE_LARGE + 4 + fullCard + 8 - smallBlock;
@@ -4803,6 +4869,9 @@ void VanQuyenActivity::renderMap() {
     for (int k = 0; k < TILE_ICONS; ++k) {
       if (k == 4) {
         std::snprintf(name, sizeof(name), "yeuvuong-%s-dau%s", vanquyen::yeuVuongSlug(e), suffix);
+      } else if (k == 5) {  // the cultivator (PLAN 199)
+        tileHas[k] = lookArtPath(renderer, bases[k], suffix, tileIcon[k], sizeof(tileIcon[k]));
+        continue;
       } else {
         std::snprintf(name, sizeof(name), "%s%s", bases[k], suffix);
       }

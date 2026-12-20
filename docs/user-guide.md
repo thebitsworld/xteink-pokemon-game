@@ -579,7 +579,7 @@ Which entries you see depends on your device. Button devices show **Front Button
 
 #### 3.6.5 Apps & features
 
-- **Pokémon**, **Vạn Quyển**, **Applications** and **Photo Slideshow**: Turn each feature on or off. **Vạn Quyển orientation** plays it in **Automatic**, **Portrait** or **Landscape**; see [Vạn Quyển](./vanquyen-game.md).
+- **Pokémon**, **Vạn Quyển**, **Applications** and **Photo Slideshow**: Turn each feature on or off. **Vạn Quyển orientation** plays it in **Automatic**, **Portrait** or **Landscape**; **Vạn Quyển cultivator** draws your character as **Male** or **Female** (the female pictures come with the art pack; until then the male ones stand in); see [Vạn Quyển](./vanquyen-game.md).
 
 - **Desk Settings**: What Desk shows and how it behaves: each page on or off (the **PC Page** is off until you turn it on), the **Reading Strip** and, on the Metalio E-INK4 Plus, **Reminders and alarms**; see [Desk mode](./desk.md). The original X4 has no clock chip and no Desk.
 
