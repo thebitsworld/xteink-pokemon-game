@@ -1292,10 +1292,11 @@ void VanQuyenActivity::drawCavePanel(const int x, const int top, const int width
     if (wound > 0) {
       std::snprintf(line, sizeof(line), tr(STR_VQ_HP_HEAL),
                     static_cast<unsigned long>(vanquyen::minutesToHeal(state_, wound)));
-      hp += " · ";
-      hp += line;
+      const std::string withHeal = hp + " · " + line;
+      // Landscape's column is short: one line, without the minutes when they do not fit (the goal keeps its room).
+      if (!land || renderer.getTextWidth(SMALL_FONT_ID, withHeal.c_str()) <= width) hp = withHeal;
     }
-    const int lines = std::min(2, (bottom - y) / small);
+    const int lines = std::min(land ? 1 : 2, (bottom - y) / small);
     if (lines > 0) y += drawLines(SMALL_FONT_ID, x, y, width, hp.c_str(), lines) + 6;
   }
 
