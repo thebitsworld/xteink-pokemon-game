@@ -358,7 +358,8 @@ your beast:
 **Wild beasts** turn up now and then as you read and wait for you, up to three at a time.
 When some are waiting, the Cave's button says **Fight**. A win gives your beast experience
 and spirit stones. Losing or fleeing only lets the beast go. Wounds stay after a fight and
-heal as you read; a badly hurt cultivator cannot fight.
+heal as you read; a badly hurt cultivator cannot fight. The Cave shows your HP and your guardian
+beast's, with the reading minutes left to full health; the Spirit beasts page shows each beast's.
 
 ## A daily fortune
 
