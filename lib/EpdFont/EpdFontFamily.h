@@ -42,6 +42,15 @@ class EpdFontFamily {
     family.fallbackBold = boldFont;
     return family;
   }
+  // The script font of a language pack (PLAN 200): consulted after the family's own faces and before the filename
+  // fallback above. Bold text uses the bold face when the pack has one.
+  EpdFontFamily withLanguageFonts(const EpdFont* regularFont, const EpdFont* boldFont = nullptr) const {
+    auto family = *this;
+    family.languageRegular = regularFont;
+    family.languageBold = boldFont;
+    return family;
+  }
+  bool hasLanguageFonts() const { return languageRegular != nullptr; }
   // Optional ink bounds use font coordinates, increasing upward from the baseline.
   void getTextDimensions(const char* string, int* w, int* h, Style style = REGULAR, int* inkMinY = nullptr,
                          int* inkMaxY = nullptr) const;
@@ -72,6 +81,11 @@ class EpdFontFamily {
 
   const EpdFont* fallbackRegular = nullptr;
   const EpdFont* fallbackBold = nullptr;
+  const EpdFont* languageRegular = nullptr;
+  const EpdFont* languageBold = nullptr;
+  const EpdFont* getLanguageFont(Style style) const {
+    return (style & BOLD) && languageBold ? languageBold : languageRegular;
+  }
   const EpdFont* getFallbackFont(Style style) const {
     return (style & BOLD) && fallbackBold ? fallbackBold : fallbackRegular;
   }

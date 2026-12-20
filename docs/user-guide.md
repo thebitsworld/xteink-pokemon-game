@@ -595,7 +595,7 @@ Which entries you see depends on your device. Button devices show **Front Button
   - **Custom Boot Screen**: On by default. When it is off, Inkdex shows the standard logo at startup and keeps the current sleep screen visible when you wake it with the Power button, even if a custom image or boot-screen folder is set up. Turning it off does not delete your image or folders; turn it back on to use them again. See [Boot Screen](#38-boot-screen).
   - **Keyboard Layouts**: The layouts the on-screen keyboard offers. The **Tiếng Việt** layout types Vietnamese with Telex (`aa` gives â, `s` adds the acute tone). With more than one layout on, the space bar names the one in use and the globe key switches between them.
 
-- **Language** (in **Device**): Set the menu language. English and Vietnamese are built in. **Download more languages** fetches the other interface languages and hyphenation packs, or copy `xteink-pokemon-languages.zip` to the SD card root; see [Installation](./installation.md#step-27--other-languages-optional). A downloaded language pack restarts the reader by itself about 3 seconds after it is in. Text that has not been translated appears in English.
+- **Language** (in **Device**): Set the menu language. English and Vietnamese are built in. **Download more languages** fetches the other interface languages and hyphenation packs, or copy `xteink-pokemon-languages.zip` to the SD card root; see [Installation](./installation.md#step-27--other-languages-optional). A downloaded language pack restarts the reader by itself about 3 seconds after it is in. Text that has not been translated appears in English. Languages written in Cyrillic, Hebrew or Arabic bring their font with the bundle; the first start in such a language takes a few seconds longer while the reader copies it.
 
 - **Date & time** (devices with a real-time clock): **Clock Format**, **Clock UTC Offset**, **Date Format**, **Date Separator**, and **Sync Date/Time**.
 
@@ -985,11 +985,10 @@ After following an in-book link to a full chapter, sleeping or closing the book 
 
 ### Supported Languages
 
-The built-in Noto Sans reading font supports many languages:
+The built-in Noto Sans reading font supports the Latin alphabet:
 
-- **Latin alphabet:** Covers English, German, French, Spanish, Portuguese, Italian, Dutch, Swedish, Norwegian, Danish, Finnish, Polish, Czech, Hungarian, Romanian, Slovak, Slovenian, Turkish, Azerbaijani, Catalan, and others.
-- **Cyrillic alphabet:** Covers Russian, Ukrainian, Belarusian, Bulgarian, Serbian, Macedonian, Kazakh, Kyrgyz, Mongolian, and others.
-- **Vietnamese**, **Hebrew** and **Arabic**.
+- **Latin alphabet:** Covers English, Vietnamese, German, French, Spanish, Portuguese, Italian, Dutch, Swedish, Norwegian, Danish, Finnish, Polish, Czech, Hungarian, Romanian, Slovak, Slovenian, Turkish, Azerbaijani, Catalan, Indonesian, and others.
+- **Cyrillic, Hebrew and Arabic:** when the menu language is Russian, Ukrainian, Belarusian, Bulgarian, Kazakh, Hebrew, Arabic or Persian, the font that comes with the language bundle adds that script to the menus and to books in the built-in font (see [Languages](./languages.md#letters-of-other-scripts)). With other menu languages, books in these scripts need a custom SD card font.
 
 The built-in font has Regular and Bold only, so italic text is drawn upright. Chinese, Japanese, Korean and Greek are not supported by the built-in font. **CJK, Greek, and other extended scripts can be enabled by installing custom SD card fonts**; see [Custom Fonts (SD Card)](#39-custom-fonts-sd-card).
 

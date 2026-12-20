@@ -18,6 +18,9 @@ namespace {
 
 constexpr char TAG[] = "LANGBUNDLE";
 constexpr char MANIFEST[] = ".crossink/bundle-manifest.txt";
+// Files a firmware before PLAN 200 would refuse (it refuses the whole bundle over one unknown name): listed apart,
+// read only by firmware that knows them. Missing in older bundles.
+constexpr char MANIFEST_SCRIPTS[] = ".crossink/bundle-manifest-scripts.txt";
 constexpr size_t MAX_MANIFEST_BYTES = 8192;
 constexpr size_t EXTRACT_CHUNK = 1024;
 
@@ -32,9 +35,11 @@ bool startsWith(const std::string& value, const char* prefix) { return value.rfi
 bool allowedEntry(const std::string& name) {
   constexpr char LANGUAGES[] = ".crossink/languages/";
   constexpr char HYPHENATION[] = ".crossink/hyphenation/";
+  constexpr char SCRIPTS[] = ".crossink/languages/scripts/";
   size_t prefix = 0;
   if (startsWith(name, LANGUAGES) && endsWith(name, ".yaml")) prefix = sizeof(LANGUAGES) - 1;
   if (startsWith(name, HYPHENATION) && endsWith(name, ".cphyph")) prefix = sizeof(HYPHENATION) - 1;
+  if (startsWith(name, SCRIPTS) && endsWith(name, ".cplf")) prefix = sizeof(SCRIPTS) - 1;
   return prefix != 0 && name.find('/', prefix) == std::string::npos && name.find('\\') == std::string::npos &&
          name.find("..") == std::string::npos;
 }
@@ -62,21 +67,10 @@ bool extractEntry(ZipFile& zip, const std::string& name) {
   return Storage.rename(staged.c_str(), target.c_str());
 }
 
-// Returns the number of files installed, or -1.
-int extractBundle(const std::string& path) {
-  ZipFile zip(path);
-  size_t size = 0;
-  std::unique_ptr<uint8_t, decltype(&std::free)> manifest(zip.readFileToMemory(MANIFEST, &size, true), &std::free);
-  if (!manifest || size == 0 || size > MAX_MANIFEST_BYTES) {
-    LOG_ERR(TAG, "No manifest in %s", path.c_str());
-    return -1;
-  }
-  if (!Storage.ensureDirectoryExists("/.crossink/languages") ||
-      !Storage.ensureDirectoryExists("/.crossink/hyphenation")) {
-    return -1;
-  }
+// Extracts every file a manifest names; returns how many, or -1.
+int extractListed(ZipFile& zip, const uint8_t* manifest) {
   int installed = 0;
-  const char* line = reinterpret_cast<const char*>(manifest.get());
+  const char* line = reinterpret_cast<const char*>(manifest);
   while (*line) {
     const char* end = std::strchr(line, '\n');
     std::string name = end ? std::string(line, end - line) : std::string(line);
@@ -93,6 +87,31 @@ int extractBundle(const std::string& path) {
     line = end + 1;
   }
   return installed;
+}
+
+// Returns the number of files installed, or -1.
+int extractBundle(const std::string& path) {
+  ZipFile zip(path);
+  size_t size = 0;
+  std::unique_ptr<uint8_t, decltype(&std::free)> manifest(zip.readFileToMemory(MANIFEST, &size, true), &std::free);
+  if (!manifest || size == 0 || size > MAX_MANIFEST_BYTES) {
+    LOG_ERR(TAG, "No manifest in %s", path.c_str());
+    return -1;
+  }
+  if (!Storage.ensureDirectoryExists("/.crossink/languages") ||
+      !Storage.ensureDirectoryExists("/.crossink/hyphenation")) {
+    return -1;
+  }
+  const int installed = extractListed(zip, manifest.get());
+  if (installed < 0) return -1;
+  manifest.reset();
+  size = 0;
+  std::unique_ptr<uint8_t, decltype(&std::free)> scripts(zip.readFileToMemory(MANIFEST_SCRIPTS, &size, true),
+                                                         &std::free);
+  if (!scripts || size == 0) return installed;
+  if (size > MAX_MANIFEST_BYTES || !Storage.ensureDirectoryExists("/.crossink/languages/scripts")) return -1;
+  const int fonts = extractListed(zip, scripts.get());
+  return fonts < 0 ? -1 : installed + fonts;
 }
 
 bool installFrom(const char* path) {

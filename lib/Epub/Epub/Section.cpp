@@ -6,6 +6,7 @@
 #include <GfxRenderer.h>
 #include <HalStorage.h>
 #include <InflateStream.h>
+#include <LanguageFontFormat.h>
 #include <Logging.h>
 #include <Memory.h>
 #include <MemoryBudget.h>
@@ -99,6 +100,8 @@ uint32_t wordLayoutIdentity(const ReaderRenderSpec& spec, const std::string& lan
   // Bitmap enlargement changes word wrapping and ruled-row heights.
   if (spec.renderMode != EpubRenderMode::Light) identity ^= 0x21A7D4B3u;
 #endif
+  // A language pack's script font fills letters the built-in faces lack (PLAN 200): other glyph widths.
+  identity ^= language_font::activeIdentity();
 #if CROSSINK_INK_LARGE_FONTS
   // The Plus reads with its 1-bit UI faces since PLAN 185 (other widths than the 2-bit Noto Sans): rebuild once.
   identity ^= 0x0B1E7185u;

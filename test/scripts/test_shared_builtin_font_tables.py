@@ -22,7 +22,7 @@ def normalize(initializer):
 
 
 class BuiltinFontTablesTest(unittest.TestCase):
-    def test_ui_faces_include_azerbaijani_and_persian_coverage(self):
+    def test_ui_faces_keep_latin_and_leave_other_scripts_to_language_fonts(self):
         for face in ("notosans_10_regular", "notosans_10_bold", "notosans_12_regular", "notosans_12_bold", "notosans_16_bold"):
             with self.subTest(face=face):
                 header = (FONT_DIR / f"{face}.h").read_text()
@@ -31,7 +31,14 @@ class BuiltinFontTablesTest(unittest.TestCase):
                     (int(start, 16), int(end, 16))
                     for start, end in re.findall(r"\{\s*(0x[0-9A-Fa-f]+),\s*(0x[0-9A-Fa-f]+),", intervals)
                 ]
-                for cp in (0x018F, 0x0259, 0x064B, 0x0650, 0x0654, 0x066A):
+                # Azerbaijani, Romanian and Vietnamese letters stay built in.
+                for cp in (0x018F, 0x0259, 0x0218, 0x021B, 0x01A1, 0x1EA0, 0x1EF9):
+                    self.assertTrue(any(start <= cp <= end for start, end in ranges), f"missing U+{cp:04X}")
+                # Cyrillic, Hebrew and Arabic come from the installed language font (PLAN 200); only the letters
+                # of the language names stay, so the language list reads before a pack is installed.
+                for cp in (0x0416, 0x0436, 0x04E9, 0x05D0, 0x0627, 0x064B):
+                    self.assertFalse(any(start <= cp <= end for start, end in ranges), f"still has U+{cp:04X}")
+                for cp in (0x0420, 0x0443, 0x05E2, 0xFE8D):
                     self.assertTrue(any(start <= cp <= end for start, end in ranges), f"missing U+{cp:04X}")
 
     def test_real_header_payloads_and_inputs_are_preserved(self):
