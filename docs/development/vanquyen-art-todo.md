@@ -417,24 +417,40 @@ soft diffused light, high contrast subject against a light background,
 clean 1-2 px dark outlines on characters, no text, no logo, no signature,
 no watermark.
 
-A character sheet of ONE young woman cultivator, laid out exactly like the
+A character sheet of ONE adult woman cultivator, laid out exactly like the
 second attached picture: four poses from left to right, the same size and
 spacing, not touching. 1. standing, front view. 2. standing, side view facing
 right. 3. meditating cross-legged, front view, hands resting on the knees.
 4. a sword strike: lunging forward to the right, a straight sword in her right
 hand, a swirl of white spiritual energy around the blade.
 
-The woman: about twenty, calm and determined face, long black hair with the
-top part tied in a high bun held by a hairpin and the rest falling straight
-down her back. She wears the SAME clothes as the man in the second attached
-picture: a layered cross-collar hanfu robe with wide sleeves, a dark inner
-robe and a light outer robe, a wide dark sash with a round yin-yang jade
-pendant at the front, dark trousers and boots. Modest, practical, fully
-covered, nothing revealing. Same proportions and level of detail as the man.
+NOT chibi, NOT a child, NOT super-deformed: realistic adult proportions, about
+7.5 heads tall, a small head and long legs, exactly the same height, scale and
+proportions as the man in the second attached picture. The woman: about 25,
+an adult face with mature features, calm and determined, long black hair with
+the top part tied in a high bun held by a hairpin and the rest falling straight
+down her back. A womanly adult figure: a fuller bust, a defined waist under the
+sash, slightly wider hips. She wears the SAME clothes as the man: a layered
+cross-collar hanfu robe with wide sleeves, a dark inner robe and a light outer
+robe, a wide dark sash with a round yin-yang jade pendant at the front, dark
+trousers and boots. The robes fully cover her, modest, nothing revealing.
 
 Plain pure white background, no ground, no shadow, no scenery, no labels.
 Wide landscape 3:2 image, 1536x1024. Match the style of the first attached
 reference image.
+```
+
+Lần đầu (2026-12-20) ChatGPT vẽ thành chibi (đầu to, dáng trẻ con). Nếu vẫn bị, gửi tiếp trong cùng chat:
+
+```
+Redraw the same four poses, but NOT chibi and NOT a child: an adult woman of
+about 25 with realistic adult proportions, about 7.5 heads tall, a small head,
+long legs, an adult face with mature features. Exactly the same height, scale
+and proportions as the man in the reference character sheet, so the two could
+stand side by side. A womanly adult figure: a fuller bust, a defined waist under
+the sash, slightly wider hips; the robes still fully cover her, modest, nothing
+revealing. Keep her clothes, hair, hairpin, yin-yang pendant, sword and the
+four poses as they are. Same grayscale pixel art style, white background.
 ```
 
 ### 14.2. Bão thiên kiếp, dọc · lưu `thien-kiep-nu-doc.webp`
@@ -506,7 +522,8 @@ detailed grayscale pixel art, modern 16-bit style, monochrome, no color,
 soft diffused light, clean 2 px dark outlines, no text, no logo, no signature,
 no watermark.
 
-One game icon: the head and shoulders of the young woman cultivator from the
+One game icon: the head and shoulders of the adult woman cultivator (about 25,
+not chibi, not a child) from the
 third attached picture, drawn exactly like the fourth icon (the man's head
 and shoulders) in the second attached picture: the same framing, size, angle
 and simple bold shapes. Her high bun with the hairpin and the cross-collar
@@ -526,7 +543,8 @@ detailed grayscale pixel art, modern 16-bit style, monochrome, no color,
 dramatic lighting, high contrast subject against a light background, clean 1-2 px dark
 outlines, no text, no logo, no signature, no watermark.
 
-A heart demon (inner demon) of a young woman cultivator, drawn exactly like the
+A heart demon (inner demon) of an adult woman cultivator (about 25, realistic adult
+proportions, not chibi), drawn exactly like the
 second attached picture (the same pose, size, smoke and framing) but as a dark
 mirror image of the woman in the third attached picture: her long black hair
 with the high bun and hairpin, the same layered hanfu robes, but her body made
