@@ -434,7 +434,10 @@ từ tông môn trở đi; chưa thử trên X3/X4/X4 Classic. Gói ảnh trên 
      (màn ngủ và trang tab đọc thẳng cài đặt). Ảnh "-nu" có thì dùng, thiếu thì dùng ảnh nam; script tạo ảnh ra cả bộ
      "-nu" (bộ nam ra giống hệt trước). Prompt: [vanquyen-art-todo.md](docs/development/vanquyen-art-todo.md) mục 14
      (7 ảnh; tờ nhân vật cho cả ngồi thiền và ra chiêu). Giả lập X3 với ảnh nữ giả: Động phủ và trang tab lấy đúng ảnh
-     "-nu". Chờ: chủ vẽ 7 ảnh, rồi tạo lại gói ảnh; chủ duyệt để merge.
+     "-nu". 2026-12-20: chủ gửi 7 ảnh (lần đầu ChatGPT vẽ chibi, prompt đã sửa cho tỉ lệ người lớn), vào inkdex
+     (19db17c), gói ảnh tạo lại: thêm 35 file "-nu" (19 -> 22 MB chưa nén), ảnh nam không đổi byte nào; giả lập X3
+     hiện nhân vật nữ ở trang tab và Động phủ. Thiên kiếp ngang và màn ngủ nữ là ngồi thiền giữa bão (bản nam: đứng
+     giữa bão, ngủ trời quang). Chờ: chủ duyệt để merge; gói ảnh mới đi cùng bản phát hành sau.
 
 ## N. Ý tưởng từ TSM Reader (xem 2026-12-10, chờ chủ dự án chọn)
 
