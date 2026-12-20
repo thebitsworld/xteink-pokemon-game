@@ -18,6 +18,11 @@ those into the 2-bit BMPs the firmware draws, under <out>/vanquyen/:
   ngu-<width>.bmp        the sleep screen: the cultivator meditating on a
                          cliff, a white band at the bottom for the realm
 
+The female look (PLAN 199) adds the same files with "-nu" after the base name
+(dong-phu-nu-<width>.bmp, dong-phu-nu-ngang-..., thien-kiep-nu-..., dot-pha-nu-...,
+ngu-nu-...) for whatever inkdex has drawn of it (tusi-thien-nu, thien-kiep-nu,
+ngu-nu), and the scenes / icons tusi-ra-chieu-nu, tam-ma-nu, ban-do-dao-huu-nu.
+
 In landscape (the game's orientation setting) Động phủ shows the art on the
 left and the figures on the right; the sleep screen stays portrait:
 
@@ -325,17 +330,21 @@ ICONS = (tuple(f"thao-duoc-{e}" for e in ELEMENTS) + tuple(f"dan-{p}" for p in P
          ("tran-yeu-thap-nho", "be-quan") +
          # The bí cảnh map (UI review C1): chest, spirit spring, beast claws, the cultivator.
          ("ban-do-ruong", "ban-do-linh-tuyen", "ban-do-yeu-thu", "ban-do-dao-huu") +
-         tuple(f"yeuvuong-{slug}-dau" for slug in YEU_VUONG))
+         tuple(f"yeuvuong-{slug}-dau" for slug in YEU_VUONG) +
+         # The female look (PLAN 199, art todo 14): the cultivator on the bí cảnh map.
+         ("ban-do-dao-huu-nu",))
 ICONS_SMALL = (("lenh-ho-the", "lenh-tro-cong", "lenh-hop-kich", "lenh-thu-phuc") + tuple(f"he-{e}" for e in ELEMENTS) +
                # The bí cảnh map's tiles on the X3/X4 (UI review 8): herbs, the yêu vương's head, the map icons.
                tuple(f"thao-duoc-{e}" for e in ELEMENTS) + tuple(f"yeuvuong-{slug}-dau" for slug in YEU_VUONG) +
-               ("ban-do-ruong", "ban-do-linh-tuyen", "ban-do-yeu-thu", "ban-do-dao-huu"))
+               ("ban-do-ruong", "ban-do-linh-tuyen", "ban-do-yeu-thu", "ban-do-dao-huu", "ban-do-dao-huu-nu"))
 # Over a list (lò đan, Phường thị, the Tông môn page, the Tàng Kinh Các, the trận pháp, Trấn Yêu Tháp, đệ tử, linh
 # điền) or a fight (lôi kiếp, tâm ma).
 SCENES = ("lo-dan", "phuong-thi", "loi-kiep", "tong-mon", "tang-kinh-cac", "tran-phap", "tam-ma", "tran-yeu-thap",
           "de-tu", "linh-dien",
           # The cultivator on our side of a fight (UI review 7).
-          "tusi-ra-chieu")
+          "tusi-ra-chieu",
+          # The female look (PLAN 199, art todo 14).
+          "tusi-ra-chieu-nu", "tam-ma-nu")
 # The scenes again at 256 px for the Plus's 684-px screen (UI review 14).
 SPRITE_LARGE_SCENE = 256
 
@@ -398,17 +407,17 @@ def background(build, name, device, orientation, depth, width, height):
     return bg if depth == "4bit" and bpp == 4 else to2(bg, bpp)
 
 
-def cultivator(build, device, depth):
+def cultivator(build, device, depth, look=""):
     """The meditating cultivator drawn for this background set: (w, h, 2-bit rows, mask)."""
-    sp_w, sp_h, sp_bpp, sprite, mask = read_ixi(os.path.join(build, "tusi-thien", f"{device}-{depth}.ixi"))
+    sp_w, sp_h, sp_bpp, sprite, mask = read_ixi(os.path.join(build, f"tusi-thien{look}", f"{device}-{depth}.ixi"))
     if mask is None:
-        sys.exit(f"tusi-thien {device}: expected a sprite with a mask")
+        sys.exit(f"tusi-thien{look} {device}: expected a sprite with a mask")
     return sp_w, sp_h, sprite if depth == "4bit" and sp_bpp == 4 else to2(sprite, sp_bpp), mask
 
 
-def dong_phu(build, device, depth, width, height):
+def dong_phu(build, device, depth, width, height, look=""):
     bg = background(build, "dong-phu", device, "portrait", depth, width, height)
-    sp_w, sp_h, sprite, mask = cultivator(build, device, depth)
+    sp_w, sp_h, sprite, mask = cultivator(build, device, depth, look)
     art_h = int(height * ART_SHARE)
     skip = BG_TOP * height // 800
     rows = [list(bg[skip + y]) for y in range(art_h)]
@@ -422,8 +431,8 @@ def dong_phu(build, device, depth, width, height):
     return rows
 
 
-def storm(build, device, depth, width, height, orientation="portrait"):
-    return background(build, "thien-kiep", device, orientation, depth, width, height)
+def storm(build, device, depth, width, height, orientation="portrait", look=""):
+    return background(build, f"thien-kiep{look}", device, orientation, depth, width, height)
 
 
 def land_window(bg, width, height, bottom):
@@ -436,10 +445,10 @@ def land_window(bg, width, height, bottom):
     return [list(bg[top + y][left:left + art_w]) for y in range(art_h)]
 
 
-def dong_phu_land(build, device, depth, width, height):
+def dong_phu_land(build, device, depth, width, height, look=""):
     """Landscape Động phủ: width x height are the landscape screen's."""
     bg = background(build, "dong-phu", device, "landscape", depth, width, height)
-    sp_w, sp_h, sprite, mask = cultivator(build, device, depth)
+    sp_w, sp_h, sprite, mask = cultivator(build, device, depth, look)
     rows = [list(r) for r in bg]
     seat = int(height * LAND_SEAT)
     left = (width - sp_w) // 2
@@ -473,31 +482,33 @@ def main():
     for device, width, height, depth, sprites in DEVICES:
         write_bg = write_bmp4 if depth == "4bit" else write_bmp2
         white = 15 if depth == "4bit" else 3
-        path = os.path.join(args.out, "vanquyen", f"dong-phu-{width}.bmp")
-        write_bg(path, dong_phu(args.build, device, depth, width, height))
-        print(f"wrote {path}")
-        bg = storm(args.build, device, depth, width, height)
-        for name, rows in (("thien-kiep", thien_kiep(bg, height)),
-                           ("dot-pha", dot_pha(bg, width, height, white=white))):
+
+        def write(name, rows):
             path = os.path.join(args.out, "vanquyen", f"{name}-{width}.bmp")
             write_bg(path, rows)
             print(f"wrote {path}")
-        # Landscape: the screen is height x width.
-        land = {
-            "dong-phu-ngang": dong_phu_land(args.build, device, depth, height, width),
-        }
-        bg = storm(args.build, device, depth, height, width, "landscape")
-        land["thien-kiep-ngang"] = land_window(bg, height, width, width)
-        # The cultivator stands low in the landscape storm: the sky's top goes, so the band leaves its feet.
-        land["dot-pha-ngang"] = dot_pha(bg[int(width * BAND_SHARE):], height, width, white=white)
-        for name, rows in land.items():
-            path = os.path.join(args.out, "vanquyen", f"{name}-{width}.bmp")
-            write_bg(path, rows)
-            print(f"wrote {path}")
-        sleep = background(args.build, "ngu", device, "portrait", depth, width, height)
-        path = os.path.join(args.out, "vanquyen", f"ngu-{width}.bmp")
-        write_bg(path, dot_pha(sleep, width, height, SLEEP_BAND_SHARE, white))
-        print(f"wrote {path}")
+
+        def drawn(folder):
+            return os.path.isdir(os.path.join(args.build, folder))
+
+        # The male art, then the female look's (PLAN 199: "-nu" names) for the parts inkdex has drawn; the firmware
+        # falls back to the male file for any part missing.
+        for look in ("", "-nu"):
+            if not look or drawn(f"tusi-thien{look}"):
+                write(f"dong-phu{look}", dong_phu(args.build, device, depth, width, height, look))
+                # Landscape: the screen is height x width.
+                write(f"dong-phu{look}-ngang", dong_phu_land(args.build, device, depth, height, width, look))
+            if not look or drawn(f"thien-kiep{look}"):
+                bg = storm(args.build, device, depth, width, height, look=look)
+                write(f"thien-kiep{look}", thien_kiep(bg, height))
+                write(f"dot-pha{look}", dot_pha(bg, width, height, white=white))
+                bg = storm(args.build, device, depth, height, width, "landscape", look)
+                write(f"thien-kiep{look}-ngang", land_window(bg, height, width, width))
+                # The cultivator stands low in the landscape storm: the sky's top goes, so the band leaves its feet.
+                write(f"dot-pha{look}-ngang", dot_pha(bg[int(width * BAND_SHARE):], height, width, white=white))
+            if not look or drawn(f"ngu{look}"):
+                sleep = background(args.build, f"ngu{look}", device, "portrait", depth, width, height)
+                write(f"ngu{look}", dot_pha(sleep, width, height, SLEEP_BAND_SHARE, white))
         beasts(args.build, sprites, width, args.out, depth == "4bit")
         items(args.build, sprites, width, args.out)
 

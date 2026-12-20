@@ -947,7 +947,9 @@ bool SleepActivity::renderVanQuyenSleepScreen() const {
   const int height = renderer.getScreenHeight();
   if (width >= height) return false;
   char path[48];
-  std::snprintf(path, sizeof(path), "/vanquyen/ngu-%d.bmp", width);
+  // The female look's sleep art when chosen and on the card (PLAN 199), else the male one.
+  std::snprintf(path, sizeof(path), "/vanquyen/ngu-nu-%d.bmp", width);
+  if (SETTINGS.vanQuyenLook != 1 || !Storage.exists(path)) std::snprintf(path, sizeof(path), "/vanquyen/ngu-%d.bmp", width);
   vanquyen::State state{};
   if (vanquyen::deviceVanQuyenService().load(state) == vanquyen::LoadStatus::Error) return false;
   FsFile file;

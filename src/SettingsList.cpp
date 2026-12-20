@@ -462,6 +462,8 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
   add(SettingInfo::Enum(StrId::STR_VANQUYEN_ORIENTATION, &CrossPointSettings::vanQuyenOrientation,
                         {StrId::STR_TTF_AUTO, StrId::STR_PORTRAIT, StrId::STR_VQ_LANDSCAPE}, "vanQuyenOrientation",
                         StrId::STR_CAT_SYSTEM));
+  add(SettingInfo::Enum(StrId::STR_VANQUYEN_LOOK, &CrossPointSettings::vanQuyenLook,
+                        {StrId::STR_VQ_LOOK_MALE, StrId::STR_VQ_LOOK_FEMALE}, "vanQuyenLook", StrId::STR_CAT_SYSTEM));
 #endif
 #if defined(CROSSINK_ENABLE_LUA_APPS)
   add(SettingInfo::Toggle(StrId::STR_APPS_TITLE, &CrossPointSettings::applicationsEnabled, "applicationsEnabled",

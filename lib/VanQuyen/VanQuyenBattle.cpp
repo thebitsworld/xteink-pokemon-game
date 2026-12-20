@@ -167,6 +167,10 @@ Stats realmStats(const uint8_t realm, const uint8_t subStage) {
           a.thu + (b.thu - a.thu) * s / stages, a.toc + (b.toc - a.toc) * s / stages};
 }
 
+uint32_t cultivatorHp(const State& state) { return hpLeft(cultivatorStats(state), state.wound); }
+
+uint32_t beastHp(const State& state, const Beast& beast) { return hpLeft(beastStats(state, beast), beast.wound); }
+
 Stats cultivatorStats(const State& state) {
   Stats s = realmStats(state.realm, subStage(state));
   uint32_t hp = 100, cong = 100, thu = 100, toc = 100;

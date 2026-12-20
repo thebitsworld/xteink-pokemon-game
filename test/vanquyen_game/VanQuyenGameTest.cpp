@@ -1169,6 +1169,31 @@ TEST(VanQuyenCombat, WoundsHealTwoPercentAMinuteAndFaintedBeastsWaitForFull) {
   EXPECT_EQ(battleBeast(s), 0);
 }
 
+// What Động phủ and Linh thú show (PLAN 198): HP now and the reading minutes to full health, as heal() counts them.
+TEST(VanQuyenCombat, HpNowAndMinutesToHealMatchHeal) {
+  State s = withBeast(0, Grade::Pham);
+  EXPECT_EQ(cultivatorHp(s), cultivatorStats(s).hp);
+  EXPECT_EQ(beastHp(s, s.beasts[0]), beastStats(s, s.beasts[0]).hp);
+  EXPECT_EQ(minutesToHeal(s, 0), 0U);
+  s.wound = 50;
+  s.beasts[0].wound = 100;
+  EXPECT_EQ(cultivatorHp(s), cultivatorStats(s).hp / 2);
+  EXPECT_EQ(beastHp(s, s.beasts[0]), 0U);
+  EXPECT_EQ(minutesToHeal(s, 50), 25U);
+  EXPECT_EQ(minutesToHeal(s, 51), 26U);
+  for (uint8_t wound = 1; wound <= 100; ++wound) {
+    const uint32_t minutes = minutesToHeal(s, wound);
+    State a = s;
+    a.wound = wound;
+    heal(a, static_cast<uint16_t>(minutes));
+    EXPECT_EQ(a.wound, 0) << "wound " << unsigned(wound);
+    State b = s;
+    b.wound = wound;
+    heal(b, static_cast<uint16_t>(minutes - 1));
+    EXPECT_GT(b.wound, 0) << "wound " << unsigned(wound);
+  }
+}
+
 TEST(VanQuyenCombat, YeuThuComeEveryHalfHourInTheBookElement) {
   State s{};
   s.rng = 12345;

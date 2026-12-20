@@ -824,11 +824,24 @@ uint8_t healed(const uint8_t wound, const uint32_t amount) {
 
 }  // namespace
 
-void heal(State& state, const uint16_t minutes) {
+namespace {
+// The percent of the maximum HP `minutes` of reading heal.
+uint32_t healedPercent(const State& state, const uint32_t minutes) {
   // Thanh Lộc in a contract slot heals faster.
-  uint32_t m = static_cast<uint32_t>(minutes) *
-               (hasJob(state, PHUONG_HOANG) ? PHUONG_HOANG_HEAL_PERCENT : HEAL_PERCENT_PER_MINUTE);
+  uint32_t m = minutes * (hasJob(state, PHUONG_HOANG) ? PHUONG_HOANG_HEAL_PERCENT : HEAL_PERCENT_PER_MINUTE);
   if (biTichActive(state, Element::Thuy, 2)) m = m * BI_TICH_HEAL_PERCENT / 100U;  // Thủy, tầng 2
+  return m;
+}
+}  // namespace
+
+uint32_t minutesToHeal(const State& state, const uint8_t wound) {
+  uint32_t minutes = 0;
+  while (minutes < 100 && healedPercent(state, minutes) < wound) ++minutes;
+  return minutes;
+}
+
+void heal(State& state, const uint16_t minutes) {
+  const uint32_t m = healedPercent(state, minutes);
   state.wound = healed(state.wound, m);
   for (uint8_t i = 0; i < state.beastCount; ++i) {
     Beast& b = state.beasts[i];

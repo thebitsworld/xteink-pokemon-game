@@ -755,6 +755,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // The game's orientation: 0 auto (the tilt sensor where it turns screens, else the reader's orientation),
   // 1 portrait, 2 landscape. The sleep screen stays portrait.
   uint8_t vanQuyenOrientation = 0;
+  // The cultivator's look (PLAN 199): 0 male, 1 female. Only the art changes (files named "<base>-nu"; the male art
+  // stands in while the card has no female set).
+  uint8_t vanQuyenLook = 0;
 #endif
 #if defined(CROSSINK_ENABLE_LUA_APPS)
   uint8_t applicationsEnabled = 1;
