@@ -115,7 +115,7 @@ bool install(HalFile& file, const language_font::Header& source, size_t offset) 
   crc = language_font::crc32Update(crc, head + language_font::CRC_OFFSET + 4,
                                    sizeof(head) - language_font::CRC_OFFSET - 4);
   for (size_t done = sizeof(head); done < source.fileSize;) {
-    const size_t n = std::min(CHUNK, source.fileSize - done);
+    const size_t n = std::min<size_t>(CHUNK, source.fileSize - done);
     if (file.read(buffer.get(), n) != static_cast<int>(n) || !storage.write(offset + done, buffer.get(), n)) {
       LOG_ERR(TAG, "Cannot copy the script font at %u", unsigned(done));
       return false;
