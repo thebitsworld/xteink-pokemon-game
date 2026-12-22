@@ -74,9 +74,10 @@ in `/.crosspoint/`.
 ## Troubleshooting
 
 **"The Vạn Quyển game cannot be sent: the other reader needs newer firmware."**
-The other reader's firmware does not know this save (v2.18.0 or older), or knows
-only older versions of it. Update it, then try again. In a full sync everything
-else is sent and only this save is left out.
+The other reader's firmware does not know this save (v2.18.0 or older): in a
+full sync everything else is sent and only this save is left out. Or it knows
+only older versions of the save: then the whole sync is refused and nothing
+changes on either reader. Update it, then try again.
 
 **"This save comes from newer firmware."**
 Update the receiving reader.

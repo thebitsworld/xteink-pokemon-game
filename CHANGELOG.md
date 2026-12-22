@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.19.0] - 2026-12-22
+
 ### Added
 
 - **Vạn Quyển: take your game to another reader**, without Wi-Fi, as the Pokémon save does. The last row of the
@@ -8,6 +10,14 @@
   reading time; the replaced game is kept in `/.crosspoint/vanquyen-backup/`.
 - **Sync with Nearby Reader takes the Vạn Quyển save along.** Both readers need this version for that; with an older
   receiver the rest is synced and the sender says the game was left out.
+
+### Good to know
+
+- The Vạn Quyển transfer was tested between two simulated readers only (power cuts, cancels and older firmware
+  included), **not yet between two real ones**. Choose **Copy** the first time, check the game on the other reader, and
+  only then use **Move**. Copying `/.crosspoint/vanquyen.bin` to a computer first does no harm.
+- **Sync with Nearby Reader** does not bring the reading stats and the book position over at the moment, only the game
+  saves. This is not new in this version; a later one will mend it.
 
 ## [2.18.0] - 2026-12-20
 

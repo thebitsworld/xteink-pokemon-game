@@ -5,7 +5,7 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. Earlier handoff notes are archived in
 [docs/development/handoff-history.md](docs/development/handoff-history.md) (and git history before 2026-10-08).
 
-## Where things stand (2026-12-20, v2.18.0 released; main = the release)
+## Where things stand (2026-12-22, v2.19.0 released; main = the release)
 
 - Open work, on-unit checks, ideas and the owner's decisions: [PLAN.md](PLAN.md) only. What shipped:
   [CHANGELOG.md](CHANGELOG.md). Every earlier handoff note (feature history, measurements, how things were found):
@@ -28,6 +28,10 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   theme rebuilt when it changes); Today on the Plus 1.45 -> 0.42 s (PLAN 157: drawn covers kept in PSRAM, `cover_cache`
   Drawn); X3 covers go on after a cancel (PLAN 158: `cover_at.bin` keeps the stored range or the ZIP entry; tried on
   the X3: the retry had opf=0), coverless books marked at once, `\` in cover hrefs.
+- **v2.19.0 (2026-12-22):** PLAN 201, the Vạn Quyển save goes to another reader (docs/vanquyen-save-transfer.md;
+  `src/vanquyen/VanQuyenSaveTransfer.*`, `Scope::VanQuyenOnly` of NearbySyncActivity, `ADVERTISE_KNOWS_VANQUYEN` in the
+  Advertise sequence field). Tried on two simulators only, not on units. Next release: PLAN 202 (full sync drops stats and
+  book position; the owner put it off to then), 203.
 - **v2.18.0 (2026-12-20):** PLAN 198 Vạn Quyển HP outside fights, 199 male / female cultivator (`vanQuyenLook`,
   "-nu" art in the art pack), 200 below. No unit has run this build yet.
 - **PLAN 200 (v2.18.0, waiting for the owner's unit check):** built-in
