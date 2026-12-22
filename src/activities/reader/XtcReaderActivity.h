@@ -28,6 +28,7 @@
 #include "ReaderProgressSaveDebouncer.h"
 #include "ReadingSessionJournal.h"
 #include "ReadingSessionStats.h"
+#include "WaitingPageTurns.h"
 #include "activities/Activity.h"
 #include "components/OptionPopup.h"
 #include "sync/SyncPending.h"
@@ -63,10 +64,7 @@ class XtcReaderActivity final : public Activity {
   bool longPowerPageTurnHandled = false;
   // Home-key shortcuts are dispatched before this activity's normal input loop.
   // Queue the turn so it follows the same guarded XTC page-turn path.
-  bool shortcutPageTurnPending = false;
-  bool shortcutPageTurnPendingFromSide = false;
-  bool shortcutPreviousPagePending = false;
-  bool shortcutPreviousPagePendingFromSide = false;
+  WaitingPageTurns waitingPageTurns;
   // Session-only display toggle; fixed-layout XTC pages are never regenerated.
   bool statusBarVisible = true;
   bool longPressMenuHandled = false;

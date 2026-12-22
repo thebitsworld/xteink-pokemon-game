@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include "ManualPageTurnQueue.h"
+#include "WaitingPageTurns.h"
 
 namespace {
 ManualPageTurnRequest next(const char* source = "front") { return {true, source}; }
@@ -157,4 +158,25 @@ TEST(ManualPageTurnQueue, ClearDiscardsPendingAndDispatchedTurns) {
 
   EXPECT_FALSE(queue.hasPending());
   EXPECT_FALSE(queue.hasDispatched());
+}
+
+TEST(WaitingPageTurns, CountsEveryPressUpToTheLimitAndAnOppositeOneTakesOneBack) {
+  WaitingPageTurns turns;
+  EXPECT_TRUE(turns.empty());
+  for (int i = 0; i < 4; ++i) turns.add(true);
+  turns.add(false);
+  int done = 0;
+  while (!turns.empty()) {
+    EXPECT_TRUE(turns.forward());
+    turns.takeOne();
+    ++done;
+  }
+  EXPECT_EQ(done, 3);
+
+  for (int i = 0; i < 9; ++i) turns.add(false);
+  for (done = 0; !turns.empty(); ++done) {
+    EXPECT_FALSE(turns.forward());
+    turns.takeOne();
+  }
+  EXPECT_EQ(done, WaitingPageTurns::MAX);
 }

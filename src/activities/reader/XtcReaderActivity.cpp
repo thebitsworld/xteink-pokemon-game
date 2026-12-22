@@ -773,14 +773,9 @@ void XtcReaderActivity::loop() {
   syncStatsTrackingState();
   if (quickActionsPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return;
 
-  bool shortcutPageTurn = shortcutPageTurnPending;
-  bool shortcutPageTurnFromSide = shortcutPageTurnPendingFromSide;
-  shortcutPageTurnPending = false;
-  shortcutPageTurnPendingFromSide = false;
-  bool shortcutPreviousPage = shortcutPreviousPagePending;
-  bool shortcutPreviousPageFromSide = shortcutPreviousPagePendingFromSide;
-  shortcutPreviousPagePending = false;
-  shortcutPreviousPagePendingFromSide = false;
+  // Turns still waiting for the page being drawn; put back below when this one cannot run yet either.
+  WaitingPageTurns turns = waitingPageTurns;
+  waitingPageTurns = {};
 
   const auto touch = ReaderUtils::detectTouchPageTurn(renderer, mappedInput, xtc->comicRightToLeft());
   const int bottomHeight = UITheme::getReaderStatusBarHeight(ReaderStatusBarPosition::Bottom, renderer);
@@ -954,12 +949,10 @@ void XtcReaderActivity::loop() {
       }
       switch (side.action) {
         case CrossPointSettings::PAGE_TURN:
-          shortcutPageTurn = true;
-          shortcutPageTurnFromSide = true;
+          turns.add(true);
           break;
         case CrossPointSettings::PREVIOUS_PAGE:
-          shortcutPreviousPage = true;
-          shortcutPreviousPageFromSide = true;
+          turns.add(false);
           break;
         case CrossPointSettings::SIDE_PREVIOUS_CHAPTER:
         case CrossPointSettings::SIDE_NEXT_CHAPTER: {
@@ -1008,9 +1001,10 @@ void XtcReaderActivity::loop() {
         }
       }
     }
-    if (!shortcutPageTurn && !shortcutPreviousPage) return;
+    if (turns.empty()) return;
   }
 
+  waitingPageTurns = turns;  // a power key's page turn below returns early and adds to them
   const auto tilt = detectReaderTiltPageTurn(halTiltSensor, SETTINGS.tiltPageTurn, SETTINGS.tiltNextPageOnly);
   const bool frontPrev = mappedInput.wasReleased(MappedInputManager::Button::Left);
   const bool powerReleased = mappedInput.wasReleased(MappedInputManager::Button::Power);
@@ -1046,9 +1040,9 @@ void XtcReaderActivity::loop() {
   const bool powerPageTurn = shortPowerTurn || longPowerTurn || timedLongPowerTurn;
   const bool frontNext = mappedInput.wasReleased(MappedInputManager::Button::Right) || powerPageTurn;
 
-  const bool prevTriggered = tilt.prev || frontPrev || touch.prev || shortcutPreviousPage;
-  const bool nextTriggered = tilt.next || frontNext || touch.next || shortcutPageTurn;
-  if (!prevTriggered && !nextTriggered) {
+  if (tilt.prev || frontPrev || touch.prev) turns.add(false);
+  if (tilt.next || frontNext || touch.next) turns.add(true);
+  if (turns.empty()) {
     checkpointReadingStatsWhenIdle();
     return;
   }
@@ -1059,13 +1053,14 @@ void XtcReaderActivity::loop() {
   constexpr unsigned long kMinManualTurnGapMs = 200;
   const unsigned long now = millis();
   if (RenderLock::peek() || (now - lastPageTurnTime) < kMinManualTurnGapMs) {
-    shortcutPageTurnPending = shortcutPageTurnPending || shortcutPageTurn;
-    shortcutPageTurnPendingFromSide = shortcutPageTurnPendingFromSide || shortcutPageTurnFromSide;
-    shortcutPreviousPagePending = shortcutPreviousPagePending || shortcutPreviousPage;
-    shortcutPreviousPagePendingFromSide = shortcutPreviousPagePendingFromSide || shortcutPreviousPageFromSide;
+    waitingPageTurns = turns;
     return;
   }
   lastPageTurnTime = now;
+  const bool nextTriggered = turns.forward();
+  const bool prevTriggered = !nextTriggered;
+  turns.takeOne();
+  waitingPageTurns = turns;
 
   constexpr int skipAmount = 1;
 
@@ -1159,6 +1154,7 @@ void XtcReaderActivity::loop() {
       currentPage += skipAmount;
       if (currentPage >= pageCount) {
         currentPage = pageCount;  // Allow showing "End of book"
+        waitingPageTurns = {};    // a leftover quick press must not leave the book from there
       }
       if (shouldRecordForwardRead) {
         recordForwardPageTurn(forwardReadSeconds, true);
@@ -1380,7 +1376,7 @@ void XtcReaderActivity::recordCurrentPageReadingTime(const char* source, const b
 void XtcReaderActivity::checkpointReadingStatsWhenIdle() {
   const uint32_t now = millis();
   RenderLock lock(RenderLock::Mode::Try);
-  if (!lock.ownsLock() || mappedInput.hasPendingActivity() || shortcutPageTurnPending || shortcutPreviousPagePending ||
+  if (!lock.ownsLock() || mappedInput.hasPendingActivity() || !waitingPageTurns.empty() ||
       deferredReadingStats.seconds != 0) {
     statsSaveDelay.defer(now);
     return;
@@ -1860,12 +1856,13 @@ bool XtcReaderActivity::supportsQuickAction(const CrossPointSettings::SHORT_PWRB
 bool XtcReaderActivity::executeReaderShortcutAction(const CrossPointSettings::SHORT_PWRBTN action) {
   switch (action) {
     case CrossPointSettings::SHORT_PWRBTN::PAGE_TURN:
-      shortcutPageTurnPending = true;
+      waitingPageTurns.add(true);
       return true;
     case CrossPointSettings::SHORT_PWRBTN::PREVIOUS_PAGE:
-      shortcutPreviousPagePending = true;
+      waitingPageTurns.add(false);
       return true;
     case CrossPointSettings::SHORT_PWRBTN::SELECT_CHAPTER:
+      waitingPageTurns = {};
       openChapterSelection();
       return true;
     case CrossPointSettings::SHORT_PWRBTN::FILE_TRANSFER:

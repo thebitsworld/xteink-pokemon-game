@@ -496,6 +496,8 @@ bool Uc8279X4Driver::displayStart(EpdBus& bus, const uint8_t* fb, const uint8_t*
   //   * Full = absolute-from-white seed (the known clean full flash).
   // Half is CrossPoint's periodic ghost-cleanup (every getRefreshFrequency()
   // pages) AND the manual force-refresh; it MUST scrub, exactly like UC8179.
+  // xteink-pokemon: not on the X4 Classic, whose Half seeds white as stock 26120701 does; its text pages clear the
+  // AA charge themselves.
   const bool scrub = (mode == RefreshMode::Half);
   const bool fast = (mode == RefreshMode::Fast) && !_needFullClear && _oldPlaneValid;
 
