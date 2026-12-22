@@ -21,12 +21,14 @@ constexpr uint8_t CONTAINER_VERSION = 1;
 constexpr size_t HEADER_BYTES = 16;
 constexpr size_t SECTION_ENTRY_BYTES = 12;
 constexpr size_t TABLE_CRC_BYTES = 4;
-constexpr size_t MAX_SECTIONS = 4;
+constexpr size_t MAX_SECTIONS = 5;
 constexpr size_t MAX_TABLE_BYTES = HEADER_BYTES + MAX_SECTIONS * SECTION_ENTRY_BYTES + TABLE_CRC_BYTES;
 constexpr size_t MAC_BYTES = 6;
 constexpr uint32_t MAX_SECTION_BYTES = 2U * 1024U * 1024U;
 // The book file itself may be much bigger than any other section.
 constexpr uint32_t MAX_BOOK_FILE_BYTES = 64U * 1024U * 1024U;
+// The Van Quyen save: about 1 KB, with room for what later versions append.
+constexpr uint32_t MAX_VANQUYEN_BYTES = 16U * 1024U;
 constexpr uint32_t MAX_CONTAINER_BYTES = 3U * MAX_SECTION_BYTES + MAX_BOOK_FILE_BYTES + 256U;
 
 enum class SectionType : uint8_t {
@@ -34,6 +36,7 @@ enum class SectionType : uint8_t {
   ReadingStats = 2,  // the sender's /.crosspoint/global_stats.bin
   BookPosition = 3,  // BookPositionRecord, see below
   BookFile = 4,      // the EPUB itself, only when the receiver asked for it (it had no copy)
+  VanQuyenSave = 5,  // the sender's vanquyen.bin; only for a receiver that ADVERTISE_KNOWS_VANQUYEN
 };
 
 // Largest size a section of `type` may declare.
@@ -170,6 +173,15 @@ constexpr uint8_t OFFER_HAS_POKEMON = 1U << 1;
 constexpr uint8_t OFFER_HAS_STATS = 1U << 2;
 constexpr uint8_t OFFER_HAS_BOOK = 1U << 3;
 
+constexpr uint8_t OFFER_HAS_VANQUYEN = 1U << 4;
+constexpr uint8_t OFFER_MOVE_VANQUYEN = 1U << 5;
+
+// What a receiver understands, as bits in the sequence field of its Advertise
+// packet. Firmware before the Van Quyen save sends 0 there and never looks at
+// it; it drops an offer with an unknown flag without a word, so a sender must
+// leave out what the receiver does not claim here.
+constexpr uint32_t ADVERTISE_KNOWS_VANQUYEN = 1U << 0;
+
 constexpr size_t NAME_BYTES = 33;
 
 struct PokemonOfferSummary {
@@ -187,11 +199,23 @@ struct PokemonOfferSummary {
   bool operator==(const PokemonOfferSummary&) const = default;
 };
 
+struct VanQuyenOfferSummary {
+  uint16_t saveVersion = 0;
+  uint8_t realm = 0;
+  uint8_t subStage = 0;
+  uint8_t lives = 0;  // chuyen the done
+  uint32_t lifetimeMinutes = 0;
+
+  bool operator==(const VanQuyenOfferSummary&) const = default;
+};
+constexpr size_t VANQUYEN_SUMMARY_BYTES = 2 + 1 + 1 + 1 + 4;
+
 struct Offer {
   uint32_t totalBytes = 0;
   uint16_t chunkBytes = 0;
   uint8_t flags = 0;
   PokemonOfferSummary pokemon{};
+  VanQuyenOfferSummary vanQuyen{};
   std::array<char, MAX_BOOK_TITLE_BYTES + 1> bookTitle{};
   uint16_t bookPercentBasisPoints = UNKNOWN_PERCENT;
   // The sender's path to the book, so the receiver can tell whether it already
@@ -204,8 +228,8 @@ struct Offer {
   bool operator==(const Offer&) const = default;
 };
 
-constexpr size_t OFFER_MAX_BYTES = 4 + 4 + 2 + 1 + 1 + 2 + 4 + 2 + 1 + 1 + 1 + 2 + 1 + (NAME_BYTES - 1) + 1 +
-                                   MAX_BOOK_TITLE_BYTES + 2 + 1 + MAX_BOOK_PATH_BYTES + 4 + 1 + (NAME_BYTES - 1);
+constexpr size_t OFFER_MAX_BYTES = 4 + 4 + 2 + 1 + 1 + 2 + 4 + 2 + 1 + 1 + 1 + 2 + 1 + (NAME_BYTES - 1) +
+                                   VANQUYEN_SUMMARY_BYTES + 1 + MAX_BOOK_TITLE_BYTES + 2 + 1 + MAX_BOOK_PATH_BYTES + 4 + 1 + (NAME_BYTES - 1);
 
 bool encodeOffer(const Offer& offer, uint8_t* output, size_t capacity, size_t& written);
 // Container size once a BookFile section of `bookFileBytes` is added to an

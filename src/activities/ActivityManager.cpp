@@ -1099,6 +1099,20 @@ void ActivityManager::goToPokemonSaveTransfer(const bool sendSave) {
 }
 #endif
 
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+void ActivityManager::goToVanQuyenSaveTransfer(const bool sendSave) {
+  if (!features::vanQuyen()) return;
+  auto activity = makeUniqueNoThrow<NearbySyncActivity>(
+      renderer, mappedInput, sendSave ? NearbySyncActivity::Role::Send : NearbySyncActivity::Role::Receive,
+      NearbySyncActivity::Scope::VanQuyenOnly);
+  if (!activity) {
+    LOG_ERR("ACT", "OOM: Van Quyen save transfer");
+    return;
+  }
+  replaceActivity(std::move(activity));
+}
+#endif
+
 void ActivityManager::goToCalibreWireless(const std::string& returnBookPath) {
   restartToFileTransfer(NetworkMode::CONNECT_CALIBRE, returnBookPath);
 }

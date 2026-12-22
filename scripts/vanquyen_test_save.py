@@ -19,6 +19,7 @@ Yêu Tháp floor cleared (default 0). It is a v17 save: VQ_DISCIPLES=<d>,<d>,<d>
 0-4> someone asking to join (default none); VQ_GRADUATED=<n> disciples graduated; VQ_DT_NEWS=1 gifts and a
 graduation waiting to be told.
 
+VQ_MINUTES=<n> sets the lifetime reading minutes (default 1250).
 VQ_EQUIP=<item>,<item>,<item> the pháp bảo worn (item = (element * 6 + kind) * 4 + grade).
 VQ_BOOKS=<n> sets the quyển read (default 3); VQ_NO_ENCOUNTERS=1 leaves no yêu thú waiting (with VQ_BEASTS=1).
 
@@ -33,7 +34,7 @@ out = sys.argv[1]
 today = int(sys.argv[2])
 
 lk = int(os.environ.get('VQ_LK', 22000))  # default: Kết Đan, on the way to Nguyên Anh
-minutes = 1250
+minutes = int(os.environ.get('VQ_MINUTES', 1250))
 roots = [15200, 9100, 12300, 4900, 8500]
 if os.environ.get("VQ_ROOTS"):  # five linh căn, comma-separated (Kim, Mộc, Thủy, Hỏa, Thổ)
     roots = [int(v) for v in os.environ["VQ_ROOTS"].split(",")]

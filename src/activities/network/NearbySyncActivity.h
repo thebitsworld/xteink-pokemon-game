@@ -20,7 +20,7 @@
 
 // "Sync with nearby reader": one ESP-NOW transfer (no Wi-Fi network) that
 // moves everything worth moving from one reader to another in a single go -
-// the Pokemon save (Pokemon builds), the reading stats (exchanged both ways:
+// the Pokemon save and the Van Quyen save (builds with those games), the reading stats (exchanged both ways:
 // the receiver's own stats ride back on its final reply), and the position in
 // the book that was last open on the sender. Same packet protocol and
 // reliable chunk/ack session as NearbyBookTransferActivity (freeink::nearby);
@@ -28,11 +28,12 @@
 // never pairs with the book transfer, stats sync or position sync screens.
 //
 // Scope::PokemonOnly is the same flow limited to the Pokemon save (the
-// Pokemon menu's Send/Receive Save entries).
+// Pokemon menu's Send/Receive Save entries); Scope::VanQuyenOnly the same for
+// the Van Quyen save (the game's Bao kho page).
 class NearbySyncActivity final : public Activity {
  public:
   enum class Role : uint8_t { Ask, Send, Receive };
-  enum class Scope : uint8_t { Everything, PokemonOnly };
+  enum class Scope : uint8_t { Everything, PokemonOnly, VanQuyenOnly };
 
   NearbySyncActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, Role role, Scope scope);
   ~NearbySyncActivity() override;
@@ -64,6 +65,7 @@ class NearbySyncActivity final : public Activity {
   struct Peer {
     std::array<uint8_t, freeink::nearby::MAC_BYTES> mac{};
     std::array<char, nearby_sync::NAME_BYTES> name{};
+    bool knowsVanQuyen = false;  // its firmware takes a Van Quyen save
   };
 
   // What the receiver did with each section, for the final screen.
@@ -102,6 +104,9 @@ class NearbySyncActivity final : public Activity {
   nearby_sync::ContainerSource source_;
   std::unique_ptr<nearby_sync::SectionStream> pokemonStream_;
   bool hasPokemon_ = false;
+  std::unique_ptr<nearby_sync::SectionStream> vanQuyenStream_;
+  bool hasVanQuyen_ = false;
+  bool vanQuyenLeftOut_ = false;  // the other reader's firmware does not know it
   bool hasStats_ = false;
   bool hasBook_ = false;
   nearby_sync::BookPositionRecord book_{};
@@ -122,6 +127,9 @@ class NearbySyncActivity final : public Activity {
 
   // Receiver.
   bool receiverHasPokemonSave_ = false;
+  bool receiverHasVanQuyenSave_ = false;
+  bool receiverVanQuyenReadable_ = false;           // ownVanQuyen_ is filled
+  nearby_sync::VanQuyenOfferSummary ownVanQuyen_{};  // this reader's game, beside the one offered
   bool wantsBookFile_ = false;
   uint64_t expectedTotal_ = 0;
   Outcome bookFileOutcome_ = Outcome::None;
@@ -130,7 +138,9 @@ class NearbySyncActivity final : public Activity {
   Outcome pokemonOutcome_ = Outcome::None;
   Outcome statsOutcome_ = Outcome::None;
   Outcome bookOutcome_ = Outcome::None;
+  Outcome vanQuyenOutcome_ = Outcome::None;
   bool installPending_ = false;
+  bool vanQuyenInstallPending_ = false;
   std::string receivedBookPath_;
   std::string errorMessage_;
 
@@ -145,6 +155,9 @@ class NearbySyncActivity final : public Activity {
   // Sender preparation.
   bool prepareSend();
   bool preparePokemonSection();
+  bool prepareVanQuyenSection();
+  bool leaveVanQuyenOut();
+  bool hasGame() const { return hasPokemon_ || hasVanQuyen_; }
   bool prepareStatsSection();
   bool prepareBookSection();
   // Receiver application.
@@ -153,6 +166,9 @@ class NearbySyncActivity final : public Activity {
   void applyBookFileSection(const nearby_sync::ContainerHeader& header);
   void applyBookSection(const nearby_sync::ContainerHeader& header);
   bool stagePokemonSection(const nearby_sync::ContainerHeader& header);
+  bool stageVanQuyenSection(const nearby_sync::ContainerHeader& header);
+  bool commitVanQuyenSection();
+  void discardVanQuyenSection();
   void buildResult(bool ok);
 
   bool startRadio();

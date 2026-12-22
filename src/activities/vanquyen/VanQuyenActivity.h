@@ -97,8 +97,9 @@ class VanQuyenActivity final : public Activity {
     Tower,          // Trấn Yêu Tháp (a row on Bí cảnh): the record, the next floor, the climb
     DiscipleList,   // Đệ tử (a row on Tông môn): the disciples and the one asking to join
     DiscipleOne,    // one disciple: its errand, chỉ điểm, trục xuất
+    Transfer,       // the last row of Bảo khố: send the game to another reader, or receive one
   };
-  enum class RowKind : uint8_t { Info, Incubator, Bag, Beast, EggGrade, Action, Open, Explore, Climb };
+  enum class RowKind : uint8_t { Info, Incubator, Bag, Beast, EggGrade, Action, Open, Explore, Climb, SendGame, ReceiveGame };
   struct Row {
     std::string title;
     std::string subtitle;

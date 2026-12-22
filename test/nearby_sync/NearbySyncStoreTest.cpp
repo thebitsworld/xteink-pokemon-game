@@ -144,6 +144,41 @@ void corruptOrTruncatedContainersAreRejected() {
   CHECK(ns::verifyReceived(header) == ns::VerifyResult::ReadError);
 }
 
+// An older receiver knows four kinds of section: the Van Quyen save is left out
+// and the rest goes as if it had never been added.
+void aDroppedSectionLeavesNoTrace() {
+  Storage.clear();
+  const Bytes stats = statsV3();
+  VectorStream pokemon(pattern(3000, 4));
+  VectorStream vanQuyen(pattern(1100, 8));
+  VectorStream book(pattern(700, 2));
+  ns::ContainerSource with;
+  CHECK(with.addStreamSection(ns::SectionType::PokemonSave, pokemon));
+  CHECK(with.addStreamSection(ns::SectionType::VanQuyenSave, vanQuyen));
+  CHECK(with.addMemorySection(ns::SectionType::ReadingStats, stats.data(), stats.size()));
+  CHECK(with.open({1, 1, 1, 1, 1, 1}));
+  CHECK(with.header().sectionCount == 3);
+  put(ns::RECEIVE_PATH, stream(with));
+  ns::ContainerHeader header;
+  CHECK(ns::verifyReceived(header) == ns::VerifyResult::Ok);
+  CHECK(ns::extractSection(header, static_cast<size_t>(header.find(ns::SectionType::VanQuyenSave)), "/vq.bin"));
+  CHECK(get("/vq.bin") == pattern(1100, 8));
+
+  with.dropSection(ns::SectionType::VanQuyenSave);
+  uint8_t byte = 0;
+  CHECK(with.read(&byte, 1) < 0);  // open() first
+  CHECK(with.open({1, 1, 1, 1, 1, 1}));
+  ns::ContainerSource without;
+  CHECK(without.addStreamSection(ns::SectionType::PokemonSave, pokemon));
+  CHECK(without.addMemorySection(ns::SectionType::ReadingStats, stats.data(), stats.size()));
+  CHECK(with.addStreamSection(ns::SectionType::BookFile, book));  // asked for later
+  CHECK(without.addStreamSection(ns::SectionType::BookFile, book));
+  CHECK(with.open({1, 1, 1, 1, 1, 1}));
+  const Bytes sent = stream(with);
+  CHECK(without.open({1, 1, 1, 1, 1, 1}));
+  CHECK(sent == stream(without));
+}
+
 void peerStatsLandInSyncedStatsAtomically() {
   Storage.clear();
   const Bytes stats = statsV3();
@@ -218,6 +253,7 @@ void bookFileTravelsAndInstallsNextToNothing() {
 int main() {
   containerRoundTripsThroughStorage();
   corruptOrTruncatedContainersAreRejected();
+  aDroppedSectionLeavesNoTrace();
   peerStatsLandInSyncedStatsAtomically();
   atomicWriteKeepsTheOldFileOnFailure();
   bookFileTravelsAndInstallsNextToNothing();

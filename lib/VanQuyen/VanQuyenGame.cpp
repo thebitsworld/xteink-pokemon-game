@@ -1592,6 +1592,12 @@ void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]) {
   put32(p, crc);
 }
 
+uint16_t savedVersion(const uint8_t* data, const size_t size) {
+  if (data == nullptr || size < 6 || std::memcmp(data, MAGIC, 4) != 0) return 0;
+  const uint8_t* p = data + 4;
+  return get16(p);
+}
+
 bool decodeState(const uint8_t* data, const size_t size, State& out) {
   if (data == nullptr || size < SAVE_V1_BYTES || std::memcmp(data, MAGIC, 4) != 0) return false;
   const uint8_t* p = data + 4;

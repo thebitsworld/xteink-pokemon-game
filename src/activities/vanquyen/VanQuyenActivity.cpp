@@ -18,6 +18,7 @@
 
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
+#include "activities/ActivityManager.h"
 #include "activities/util/ImageViewerGrayscale.h"
 #include "components/TouchActionButtons.h"
 #include "components/TouchHeaderBackButton.h"
@@ -2151,6 +2152,10 @@ void VanQuyenActivity::activateRow(const int index) {
     case RowKind::Climb:
       startTowerBattle();
       return;
+    case RowKind::SendGame:
+    case RowKind::ReceiveGame:
+      activityManager.goToVanQuyenSaveTransfer(row.kind == RowKind::SendGame);
+      return;
     case RowKind::Action:
       break;
   }
@@ -2408,6 +2413,9 @@ void VanQuyenActivity::renderBeasts() {
     case BeastView::PbMenu:
     case BeastView::PbSlotMenu:
       std::snprintf(title, sizeof(title), "%s", tr(STR_VQ_PB_TITLE));
+      break;
+    case BeastView::Transfer:
+      std::snprintf(title, sizeof(title), "%s", tr(STR_VQ_TRANSFER));
       break;
     case BeastView::Shop:
       std::snprintf(title, sizeof(title), "%s", tr(STR_VQ_SHOP));
@@ -2878,8 +2886,14 @@ void VanQuyenActivity::buildItemRows() {
       std::snprintf(buffer, sizeof(buffer), tr(STR_VQ_LINH_THACH), static_cast<unsigned long>(state_.linhThach));
       add(tr(STR_VQ_SHOP), buffer, RowKind::Open, 0, none, BeastView::Shop);
       rows_.back().icon = "phuong-thi-icon";
+      add(tr(STR_VQ_TRANSFER), tr(STR_VQ_TRANSFER_SUB), RowKind::Open, 0, none, BeastView::Transfer);
       break;
     }
+    case BeastView::Transfer:
+      // A game not begun has nothing to send, but can receive one.
+      if (!fresh_) add(tr(STR_POKEMON_SEND_SAVE), tr(STR_VQ_TRANSFER_SEND_SUB), RowKind::SendGame, 0);
+      add(tr(STR_POKEMON_RECEIVE_SAVE), fresh_ ? "" : tr(STR_VQ_TRANSFER_RECEIVE_SUB), RowKind::ReceiveGame, 0);
+      break;
     case BeastView::Shop: {
       std::snprintf(title, sizeof(title), tr(STR_VQ_LINH_THACH), static_cast<unsigned long>(state_.linhThach));
       add(title, tr(STR_VQ_SHOP_SUB), RowKind::Info, 0);

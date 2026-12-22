@@ -257,6 +257,82 @@ void offerRoundTripsWithAnyCombinationOfSections() {
   CHECK(!ns::decodeOffer(bytes.data(), written, decoded));
 }
 
+void vanQuyenTravelsBesideTheOtherSections() {
+  // Five sections: every kind at once.
+  ns::ContainerHeader header = sampleHeader();
+  header.sections[3] = {ns::SectionType::VanQuyenSave, 1100, 0xAAAA0005U};
+  header.sections[4] = {ns::SectionType::BookFile, 5000, 0xAAAA0004U};
+  header.sectionCount = 5;
+  std::array<uint8_t, ns::MAX_TABLE_BYTES> table{};
+  size_t written = 0;
+  CHECK(ns::encodeContainerTable(header, table.data(), table.size(), written));
+  ns::ContainerHeader decodedHeader;
+  CHECK(ns::decodeContainerTable(table.data(), written, decodedHeader) == ns::ParseResult::Ok);
+  CHECK(decodedHeader.find(ns::SectionType::VanQuyenSave) == 3);
+  CHECK(decodedHeader.sectionOffset(4) == header.tableBytes() + 159 + 40 + 90000 + 1100);
+  ns::ContainerHeader bad = header;
+  bad.sections[3].size = ns::MAX_VANQUYEN_BYTES + 1;
+  CHECK(!ns::encodeContainerTable(bad, table.data(), table.size(), written));
+  bad.sections[3] = {static_cast<ns::SectionType>(6), 10, 0};  // a kind of later firmware
+  CHECK(!ns::encodeContainerTable(bad, table.data(), table.size(), written));
+
+  ns::Offer offer;
+  offer.totalBytes = 1200;
+  offer.chunkBytes = 1024;
+  offer.flags = ns::OFFER_HAS_VANQUYEN | ns::OFFER_MOVE_VANQUYEN;
+  offer.vanQuyen = {17, 3, 2, 1, 70000};
+  setText(offer.senderName, "X3");
+  std::array<uint8_t, ns::OFFER_MAX_BYTES> bytes{};
+  CHECK(ns::encodeOffer(offer, bytes.data(), bytes.size(), written));
+  ns::Offer decoded;
+  CHECK(ns::decodeOffer(bytes.data(), written, decoded));
+  CHECK(decoded == offer);
+  for (size_t length = 0; length < written; ++length) CHECK(!ns::decodeOffer(bytes.data(), length, decoded));
+
+  // The longest offer there is fits its buffer and one packet.
+  offer.flags = 0x3F;
+  offer.pokemon.leaderName.fill('n');
+  offer.pokemon.leaderName.back() = '\0';
+  offer.bookTitle.fill('t');
+  offer.bookTitle.back() = '\0';
+  offer.bookPath.fill('p');
+  offer.bookPath[0] = '/';
+  offer.bookPath.back() = '\0';
+  offer.senderName.fill('s');
+  offer.senderName.back() = '\0';
+  CHECK(ns::encodeOffer(offer, bytes.data(), bytes.size(), written));
+  CHECK(written == ns::OFFER_MAX_BYTES);
+  CHECK(ns::decodeOffer(bytes.data(), written, decoded));
+  CHECK(decoded == offer);
+
+  // A move without the save, and a flag of later firmware.
+  offer.flags = ns::OFFER_HAS_STATS | ns::OFFER_MOVE_VANQUYEN;
+  CHECK(ns::encodeOffer(offer, bytes.data(), bytes.size(), written));
+  CHECK(!ns::decodeOffer(bytes.data(), written, decoded));
+  offer.flags = ns::OFFER_HAS_STATS;
+  CHECK(ns::encodeOffer(offer, bytes.data(), bytes.size(), written));
+  bytes[10] |= 0x40U;
+  CHECK(!ns::decodeOffer(bytes.data(), written, decoded));
+}
+
+// Byte for byte what firmware up to v2.18.0 sends: Pokemon + stats, moved.
+void offersOfOlderSendersAreStillTaken() {
+  const uint8_t old[] = {'N', 'S', 'Y', 'N', 0x40, 0xE2, 0x01, 0x00, 0x00, 0x04, 0x07, 1,  // 123456 bytes, 1024, flags
+                         10,  0,   3,   1,   1,    1,    6,    0,    55,   6,    8,    120, 0,  // the summary
+                         3,   'L', 'e', 'o', 2,    'X',  '3'};
+  ns::Offer decoded;
+  CHECK(ns::decodeOffer(old, sizeof(old), decoded));
+  CHECK(decoded.has(ns::OFFER_HAS_POKEMON) && decoded.has(ns::OFFER_MOVE_POKEMON) && decoded.has(ns::OFFER_HAS_STATS));
+  CHECK(!decoded.has(ns::OFFER_HAS_VANQUYEN) && !decoded.has(ns::OFFER_HAS_BOOK));
+  CHECK(decoded.totalBytes == 123456 && decoded.pokemon.caughtCount == 120);
+  CHECK(std::strcmp(decoded.senderName.data(), "X3") == 0);
+  // Without the Van Quyen save, what goes out is still exactly that.
+  std::array<uint8_t, ns::OFFER_MAX_BYTES> bytes{};
+  size_t written = 0;
+  CHECK(ns::encodeOffer(decoded, bytes.data(), bytes.size(), written));
+  CHECK(written == sizeof(old) && std::memcmp(bytes.data(), old, written) == 0);
+}
+
 void resultCarriesTheReceiversStats() {
   ns::Result result;
   result.status = ns::RESULT_OK;
@@ -284,6 +360,8 @@ void resultCarriesTheReceiversStats() {
 
 int main() {
   crcMatchesStandardCrc32();
+  vanQuyenTravelsBesideTheOtherSections();
+  offersOfOlderSendersAreStillTaken();
   tableRoundTripsAndLocatesSections();
   bookPositionRoundTripsAndRejectsBadInput();
   bookStatsTravelWithThePosition();

@@ -798,6 +798,8 @@ constexpr size_t SAVE_V16_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_V16_BYTES + 4;
 constexpr size_t SAVE_BYTES = 4 + 2 + 2 + SAVE_PAYLOAD_BYTES + 4;
 void encodeState(const State& state, uint8_t (&out)[SAVE_BYTES]);
 bool decodeState(const uint8_t* data, size_t size, State& out);
+// The version a save's header names (newer than SAVE_VERSION: written by newer firmware); 0 when it is no save.
+uint16_t savedVersion(const uint8_t* data, size_t size);
 
 uint32_t crc32(uint32_t crc, const uint8_t* data, size_t size);
 

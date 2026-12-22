@@ -46,6 +46,15 @@ bool ContainerSource::addStreamSection(const SectionType type, SectionStream& st
   return true;
 }
 
+void ContainerSource::dropSection(const SectionType type) {
+  size_t kept = 0;
+  for (size_t i = 0; i < pendingCount_; ++i) {
+    if (pending_[i].type != type) pending_[kept++] = pending_[i];
+  }
+  pendingCount_ = kept;
+  open_ = false;
+}
+
 bool ContainerSource::rewindSection(const size_t index) {
   const Pending& section = pending_[index];
   sectionRemaining_ = header_.sections[index].size;

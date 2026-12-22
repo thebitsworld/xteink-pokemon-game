@@ -25,7 +25,7 @@ uint32_t readU32(const uint8_t* in) {
 }
 
 bool knownSection(const uint8_t type) {
-  return type >= static_cast<uint8_t>(SectionType::PokemonSave) && type <= static_cast<uint8_t>(SectionType::BookFile);
+  return type >= static_cast<uint8_t>(SectionType::PokemonSave) && type <= static_cast<uint8_t>(SectionType::VanQuyenSave);
 }
 
 bool validSections(const ContainerHeader& header) {
@@ -119,6 +119,10 @@ void decodeBookStats(const uint8_t* in, BookStatsWire& stats) {
   }
 }
 
+bool hasAnySection(const Offer& offer) {
+  return offer.has(OFFER_HAS_POKEMON | OFFER_HAS_STATS | OFFER_HAS_BOOK | OFFER_HAS_VANQUYEN);
+}
+
 bool dateBefore(const WireDate& a, const WireDate& b) {
   if (a.year != b.year) return a.year < b.year;
   if (a.month != b.month) return a.month < b.month;
@@ -170,7 +174,8 @@ BookStatsWire mergeBookStats(const BookStatsWire& local, const BookStatsWire& in
 }
 
 uint32_t maxSectionBytes(const SectionType type) {
-  return type == SectionType::BookFile ? MAX_BOOK_FILE_BYTES : MAX_SECTION_BYTES;
+  if (type == SectionType::BookFile) return MAX_BOOK_FILE_BYTES;
+  return type == SectionType::VanQuyenSave ? MAX_VANQUYEN_BYTES : MAX_SECTION_BYTES;
 }
 
 uint32_t crc32Update(uint32_t crc, const uint8_t* data, const size_t size) {
@@ -331,11 +336,13 @@ bool hasOfferTag(const uint8_t* data, const size_t length) {
 
 // Layout: tag(4) totalBytes(4) chunkBytes(2) flags(1) version(1)
 // [pokemon: snapshotVersion(2) storeVersions(4) species(2) level(1) party(1)
-//  badges(1) caught(2) leaderName(1+n)] [book: title(1+n) percent(2)] senderName(1+n)
+//  badges(1) caught(2) leaderName(1+n)]
+// [vanquyen: saveVersion(2) realm(1) subStage(1) lives(1) lifetimeMinutes(4)]
+// [book: title(1+n) percent(2) path(1+n) fileBytes(4)] senderName(1+n)
 bool encodeOffer(const Offer& offer, uint8_t* output, const size_t capacity, size_t& written) {
   written = 0;
   if (output == nullptr || capacity < OFFER_MAX_BYTES || offer.senderName[0] == '\0') return false;
-  if (!offer.has(OFFER_HAS_POKEMON) && !offer.has(OFFER_HAS_STATS) && !offer.has(OFFER_HAS_BOOK)) return false;
+  if (!hasAnySection(offer)) return false;
   uint8_t* cursor = output;
   std::memcpy(cursor, OFFER_TAG.data(), OFFER_TAG.size());
   cursor += 4;
@@ -354,6 +361,14 @@ bool encodeOffer(const Offer& offer, uint8_t* output, const size_t capacity, siz
     writeU16(cursor + 11, offer.pokemon.caughtCount);
     cursor += 13;
     cursor = putShortString(cursor, offer.pokemon.leaderName.data(), NAME_BYTES - 1);
+  }
+  if (offer.has(OFFER_HAS_VANQUYEN)) {
+    writeU16(cursor, offer.vanQuyen.saveVersion);
+    cursor[2] = offer.vanQuyen.realm;
+    cursor[3] = offer.vanQuyen.subStage;
+    cursor[4] = offer.vanQuyen.lives;
+    writeU32(cursor + 5, offer.vanQuyen.lifetimeMinutes);
+    cursor += VANQUYEN_SUMMARY_BYTES;
   }
   if (offer.has(OFFER_HAS_BOOK)) {
     cursor = putShortString(cursor, offer.bookTitle.data(), MAX_BOOK_TITLE_BYTES);
@@ -378,9 +393,10 @@ bool decodeOffer(const uint8_t* data, const size_t length, Offer& output) {
   offer.totalBytes = readU32(cursor);
   offer.chunkBytes = readU16(cursor + 4);
   offer.flags = cursor[6];
-  if (cursor[7] != CONTAINER_VERSION || (offer.flags & ~0x0FU) != 0) return false;
-  if (!offer.has(OFFER_HAS_POKEMON) && !offer.has(OFFER_HAS_STATS) && !offer.has(OFFER_HAS_BOOK)) return false;
+  if (cursor[7] != CONTAINER_VERSION || (offer.flags & ~0x3FU) != 0) return false;
+  if (!hasAnySection(offer)) return false;
   if (offer.has(OFFER_MOVE_POKEMON) && !offer.has(OFFER_HAS_POKEMON)) return false;
+  if (offer.has(OFFER_MOVE_VANQUYEN) && !offer.has(OFFER_HAS_VANQUYEN)) return false;
   cursor += 8;
   if (offer.has(OFFER_HAS_POKEMON)) {
     if (end - cursor < 13) return false;
@@ -393,6 +409,15 @@ bool decodeOffer(const uint8_t* data, const size_t length, Offer& output) {
     offer.pokemon.caughtCount = readU16(cursor + 11);
     cursor += 13;
     if (!takeShortString(cursor, end, offer.pokemon.leaderName)) return false;
+  }
+  if (offer.has(OFFER_HAS_VANQUYEN)) {
+    if (static_cast<size_t>(end - cursor) < VANQUYEN_SUMMARY_BYTES) return false;
+    offer.vanQuyen.saveVersion = readU16(cursor);
+    offer.vanQuyen.realm = cursor[2];
+    offer.vanQuyen.subStage = cursor[3];
+    offer.vanQuyen.lives = cursor[4];
+    offer.vanQuyen.lifetimeMinutes = readU32(cursor + 5);
+    cursor += VANQUYEN_SUMMARY_BYTES;
   }
   if (offer.has(OFFER_HAS_BOOK)) {
     if (!takeShortString(cursor, end, offer.bookTitle) || end - cursor < 2) return false;

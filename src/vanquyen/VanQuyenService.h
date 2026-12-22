@@ -108,6 +108,9 @@ class VanQuyenService {
 
   // Current state; Fresh = no save yet (a zero state is returned).
   LoadStatus load(State& out);
+  // A nearby transfer replaced the save on the card, or moved it away: drops
+  // the copy in RAM, so nothing old is written back. The next use reads the card.
+  void forgetSave();
   // Breaks through to the next realm when allowed; saves on success.
   bool breakthrough(State& out);
   // Chuyển thế after Phi Thăng, saved; false when not at Phi Thăng or the save fails.

@@ -59,6 +59,9 @@ class ContainerSource {
   // Small sections are copied in; `stream` is referenced, not owned.
   bool addMemorySection(SectionType type, const uint8_t* data, size_t size);
   bool addStreamSection(SectionType type, SectionStream& stream);
+  // Leaves a stream section out again (a receiver that does not know it). open()
+  // must follow.
+  void dropSection(SectionType type);
   // Measures and checksums every section and builds the table. Call after
   // all add*() calls, and again to rewind before (re)sending.
   bool open(const std::array<uint8_t, MAC_BYTES>& senderMac);

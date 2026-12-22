@@ -17,17 +17,18 @@
 #include <new>
 
 #include "CrossPointSettings.h"
+#include "VanQuyenSaveTransfer.h"
 
 namespace vanquyen {
 
 namespace {
 
 constexpr const char* SAVE_DIR = "/.crosspoint";
-constexpr const char* SAVE_PATH = "/.crosspoint/vanquyen.bin";
 constexpr const char* SAVE_TMP = "/.crosspoint/vanquyen.tmp";
-constexpr const char* SAVE_BAK = "/.crosspoint/vanquyen.bak";
-
-enum class ReadResult : uint8_t { Ok, Missing, Corrupt };
+using save_transfer::ReadResult;
+using save_transfer::readSaveFile;
+using save_transfer::SAVE_BAK;
+using save_transfer::SAVE_PATH;
 
 // The save and the State are ~1 KB each since the spirit beasts (save v5):
 // the copies a credit or an action needs live on the heap, not on the loop
@@ -37,21 +38,6 @@ std::unique_ptr<State> newState(const State& from) {
   std::unique_ptr<State> copy(new (std::nothrow) State(from));
   if (copy) copy->today = VanQuyenService::dayContext(VanQuyenService::localDay());
   return copy;
-}
-
-ReadResult readSave(const char* path, State& out) {
-  if (!Storage.exists(path)) return ReadResult::Missing;
-  std::unique_ptr<uint8_t[]> bytes(new (std::nothrow) uint8_t[SAVE_BYTES]);
-  if (!bytes) return ReadResult::Corrupt;
-  FsFile file = Storage.open(path, O_RDONLY);
-  if (!file) return ReadResult::Corrupt;
-  // Older versions are shorter: decodeState() checks the size their header names.
-  const int got = file.read(bytes.get(), SAVE_BYTES);
-  file.close();
-  if (got < static_cast<int>(SAVE_V1_BYTES) || !decodeState(bytes.get(), static_cast<size_t>(got), out)) {
-    return ReadResult::Corrupt;
-  }
-  return ReadResult::Ok;
 }
 
 // Days between the Julian day number epoch and 1970-01-01.
@@ -105,17 +91,20 @@ bool VanQuyenService::newBookMessage(const std::string& bookPath, char* out, con
 
 bool VanQuyenService::ensureLoaded() {
   if (loaded_) return true;
+  // A received save that was committed but not installed goes in first; until
+  // it can, the save on the card is not to be read or written.
+  if (save_transfer::applyPending() == save_transfer::ApplyResult::Pending) return false;
   std::unique_ptr<State> loaded = newState(State{});
   if (!loaded) return false;
   State& state = *loaded;
-  ReadResult result = readSave(SAVE_PATH, state);
+  ReadResult result = readSaveFile(SAVE_PATH, state);
   if (result != ReadResult::Ok) {
     // A save cut off between its renames leaves only the backup.
-    const ReadResult backup = readSave(SAVE_BAK, state);
+    const ReadResult backup = readSaveFile(SAVE_BAK, state);
     if (backup == ReadResult::Ok) {
       LOG_ERR("VanQuyen", "Main save unreadable, using the backup");
       result = ReadResult::Ok;
-    } else if (result == ReadResult::Corrupt || backup == ReadResult::Corrupt) {
+    } else if (result != ReadResult::Missing || backup != ReadResult::Missing) {
       // Never start over on top of a damaged save: the reader keeps its credit
       // pending and the screen reports the error.
       LOG_ERR("VanQuyen", "Save is damaged");
@@ -143,7 +132,7 @@ bool VanQuyenService::save(const State& state) {
   }
   {
     std::unique_ptr<State> check = newState(State{});
-    if (!check || readSave(SAVE_TMP, *check) != ReadResult::Ok) return false;
+    if (!check || readSaveFile(SAVE_TMP, *check) != ReadResult::Ok) return false;
   }
   if (Storage.exists(SAVE_BAK)) Storage.remove(SAVE_BAK);
   if (Storage.exists(SAVE_PATH) && !Storage.rename(SAVE_PATH, SAVE_BAK)) return false;
@@ -154,6 +143,11 @@ LoadStatus VanQuyenService::load(State& out) {
   if (!ensureLoaded()) return LoadStatus::Error;
   out = state_;
   return Storage.exists(SAVE_PATH) || Storage.exists(SAVE_BAK) ? LoadStatus::Ok : LoadStatus::Fresh;
+}
+
+void VanQuyenService::forgetSave() {
+  sessionActive_ = false;
+  loaded_ = false;
 }
 
 bool VanQuyenService::homeCard(HomeCard& out) {

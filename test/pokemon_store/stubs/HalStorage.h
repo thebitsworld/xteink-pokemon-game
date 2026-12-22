@@ -33,6 +33,7 @@ class HalFile {
   HalFile& operator=(const HalFile&) = delete;
 
   uint64_t fileSize64() const;
+  size_t size() const { return static_cast<size_t>(fileSize64()); }
   bool seek(size_t position);
   int read(void* output, size_t count);
   size_t write(const void* input, size_t count);
@@ -88,6 +89,8 @@ class HalStorage {
     failRead_ = false;
     corruptNextWritePath_.clear();
     corruptNextWriteOffset_ = 0;
+    mutationLimit_ = SIZE_MAX;
+    mutations_ = 0;
   }
 
   void setWriteLimit(const size_t limit) {
@@ -118,13 +121,23 @@ class HalStorage {
     corruptNextWriteOffset_ = offset;
   }
 
+  // A power cut: after `limit` more changes to the card (a file created or
+  // emptied, a write, a remove, a rename) nothing changes it any more, until
+  // clearPowerCut() - the next boot.
+  void setPowerCut(const size_t limit) {
+    mutationLimit_ = limit;
+    mutations_ = 0;
+  }
+  void clearPowerCut() { mutationLimit_ = SIZE_MAX; }
+  size_t mutations() const { return mutations_; }
+
   bool ensureDirectoryExists(const char*) { return true; }
   bool exists(const char* path) const { return files_.find(path) != files_.end(); }
-  bool remove(const char* path) { return !failRemove_ && files_.erase(path) != 0; }
+  bool remove(const char* path) { return !failRemove_ && exists(path) && mutate() && files_.erase(path) != 0; }
   bool rename(const char* oldPath, const char* newPath) {
     if (failRename_ || exists(newPath)) return false;
     auto found = files_.find(oldPath);
-    if (found == files_.end() || openCounts_[oldPath] != 0) return false;
+    if (found == files_.end() || openCounts_[oldPath] != 0 || !mutate()) return false;
     files_.emplace(newPath, std::move(found->second));
     files_.erase(found);
     return true;
@@ -136,6 +149,7 @@ class HalStorage {
     const bool writable = (flags & (O_WRONLY | O_RDWR)) != 0;
     if (writable && failWritableOpen_) return {};
     auto found = files_.find(key);
+    if ((flags & (O_CREAT | O_TRUNC)) != 0 && (found != files_.end() || (flags & O_CREAT) != 0) && !mutate()) return {};
     if (found == files_.end()) {
       if ((flags & O_CREAT) == 0) return {};
       found = files_.try_emplace(key).first;
@@ -146,6 +160,7 @@ class HalStorage {
   }
 
   size_t writableBytes(const size_t requested) {
+    if (!mutate()) return 0;
     if (writtenBytes_ >= writeLimit_) return 0;
     const size_t allowed = std::min(requested, writeLimit_ - writtenBytes_);
     writtenBytes_ += allowed;
@@ -160,6 +175,14 @@ class HalStorage {
   }
 
  private:
+  bool mutate() {
+    if (mutations_ >= mutationLimit_) return false;
+    ++mutations_;
+    return true;
+  }
+
+  size_t mutationLimit_ = SIZE_MAX;
+  size_t mutations_ = 0;
   std::map<std::string, std::vector<uint8_t>> files_{};
   std::map<std::string, size_t> openCounts_{};
   size_t writeLimit_ = SIZE_MAX;

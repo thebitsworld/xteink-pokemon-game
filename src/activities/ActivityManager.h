@@ -184,6 +184,10 @@ class ActivityManager {
   // sendSave: true sends this device's Pokemon save, false waits for one.
   void goToPokemonSaveTransfer(bool sendSave);
 #endif
+#if defined(CROSSINK_ENABLE_VANQUYEN)
+  // The same for the Van Quyen save.
+  void goToVanQuyenSaveTransfer(bool sendSave);
+#endif
   void goToSettings(bool dismissOnUpSwipe = false, bool openLanguageDownloads = false,
                     bool touchscreenRecovery = false);
   void markReleaseNotesShown() { releaseNotesShown = true; }

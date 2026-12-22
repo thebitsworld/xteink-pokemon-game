@@ -7,3 +7,6 @@
 #define LOG_INF(...) \
   do {               \
   } while (false)
+#define LOG_DBG(...) \
+  do {               \
+  } while (false)
