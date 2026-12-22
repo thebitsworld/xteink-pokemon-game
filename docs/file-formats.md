@@ -306,6 +306,38 @@ the journal to `pokemon-transfer.installing`, writes each file as
 `.ready`/`.installing` is finished the next time the Pokémon game loads; a
 leftover `.part` is unverified and ignored (overwritten by the next transfer).
 
+## Vạn Quyển save transfer (`/.crosspoint/vanquyen-transfer.{part,ready}`)
+
+Both files are a `vanquyen.bin` byte for byte (`encodeState()` in
+`lib/VanQuyen/VanQuyenGame.cpp`: magic, version `u16`, payload size `u16`,
+payload, CRC-32), so there is no bundle around it. The code is
+`src/vanquyen/VanQuyenSaveTransfer.*`.
+
+The received save is written to `vanquyen-transfer.part`. Once `decodeState()`
+accepts it, the previous backup is cleared and the file is renamed
+`vanquyen-transfer.ready` (commit point). Installing moves `vanquyen.bak`, then
+`vanquyen.bin` into `/.crosspoint/vanquyen-backup/` and renames `.ready` to
+`vanquyen.bin`. A leftover `.ready` is finished before the game next reads its
+save; one that no longer passes its check is dropped and the old save put back. A
+leftover `.part` is unverified and ignored.
+
+## Nearby sync container and packets
+
+`lib/NearbySync/NearbySyncCodec.h` describes the container (`NSYC`, version 1)
+and the offer (`NSYN`). Section types: `1` Pokémon bundle, `2` reading stats, `3`
+book position, `4` book file, `5` Vạn Quyển save (at most 16 KB; since the
+release after v2.18.0).
+
+Offer flags: `0x01` move Pokémon, `0x02` has Pokémon, `0x04` has stats, `0x08`
+has book, `0x10` has Vạn Quyển, `0x20` move Vạn Quyển. With `0x10` nine bytes
+follow the Pokémon summary: save version `u16`, realm `u8`, sub-stage `u8`,
+lives `u8`, reading minutes `u32`.
+
+Firmware up to v2.18.0 drops an offer with flags above `0x08` and refuses section
+type 5. A receiver that knows them sets bit 0 of the *sequence* field in its
+Advertise packet (older firmware sends 0 and never reads it); a sender leaves the
+Vạn Quyển save out for any other receiver.
+
 ## `/pokemon/`
 
 The locally generated artwork pack is stored separately from firmware state:

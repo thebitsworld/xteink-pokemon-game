@@ -425,6 +425,23 @@ chưa gửi ảnh cho AI.
 Mọi ý đã duyệt đều đã làm (xem "Đã xong", 2026-12-10); ý mới cần đề xuất trước khi làm. Không còn việc mở. Chưa thử trên máy thật nào
 từ tông môn trở đi; chưa thử trên X3/X4/X4 Classic. Gói ảnh trên thẻ cần tạo lại cùng v2.8.0 (mục 2).
 
+201. **(máy)** [vừa] **Chuyển tiến độ Vạn Quyển sang máy khác như Pokémon** (chủ yêu cầu 2026-12-22, nhánh
+     `feat/vanquyen-save-transfer`). **Đã có code, chờ thử trên hai máy.** Dòng cuối Bảo khố "Chuyển game" (gửi:
+     sao chép / chuyển đi; nhận, cả khi chưa có game); "Đồng bộ với máy đọc ở gần" cũng mang theo. Tài liệu:
+     [vanquyen-save-transfer.md](docs/vanquyen-save-transfer.md). Đã thử hai simulator nối nhau bằng sóng giả
+     (kể cả với bản cũ v2.18.0, mất xác nhận, save bản mới hơn); **chưa thử ESP-NOW thật.** Cách thử (sao lưu
+     `/.crosspoint/vanquyen.bin` hai máy trước):
+     1. Cả hai máy bản mới: sao chép sang máy chưa có game, rồi sang máy có game nhiều giờ đọc hơn (phải có cảnh
+        báo đậm). Máy nhận khởi động lại, game đúng cảnh giới; save cũ ở `/.crosspoint/vanquyen-backup/`.
+     2. Chuyển đi: máy gửi về game mới sau khi báo xong, máy nhận có game. Đọc vài trang, thoát sách, mở lại game:
+        vẫn là game vừa nhận.
+     3. Máy nhận bấm Hủy; rồi lần khác tắt nguồn máy nhận giữa lúc truyền: hai máy giữ nguyên game cũ.
+     4. Máy nhận còn v2.18.0: đồng bộ đầy đủ vẫn xong phần khác và máy gửi báo thiếu Vạn Quyển; gửi riêng Vạn
+        Quyển thì báo máy kia cần firmware mới. Máy v2.18.0 gửi sang máy mới vẫn được.
+     Thấy khi thử (có sẵn trên main, chưa sửa): "Đồng bộ với máy đọc ở gần" không còn gửi **thống kê đọc** và **vị
+     trí sách**, vì `NearbySyncActivity` vẫn đọc `global_stats.bin` (nay là `global_stats_<máy>.bin`) và chỉ nhận
+     `progress.bin` 4 / 6 / 10 byte (nay 20 byte).
+
 198. [nhỏ] **Vạn Quyển: hiện máu hiện tại của người và linh thú** (chủ báo 2026-12-20: không chỗ nào hiện). Bây giờ chỉ
      trận đánh có thanh máu (`drawHpBar`), bản đồ bí cảnh ghi "Thương N%" của người; máu linh thú (`Beast::wound`,
      kiệt sức `BEAST_FAINTED`) không hiện ngoài trận. Đề xuất: Động phủ thêm dòng máu người và hộ pháp (thanh + số,

@@ -34,7 +34,7 @@ Only active reading counts — leaving a book open without turning pages does no
 - **Fonts:** the built-in font is Noto Sans (Regular and Bold; italics in books draw upright). More reading fonts, Lexend Deca and Inter among them, download to the SD card from Settings → Reader → Font Options → Download Fonts. See [SD Card Fonts](docs/sd-card-fonts.md).
 - **Vietnamese Telex typing** on the on-screen keyboard: add the Tiếng Việt layout in Settings → System → Device → Keyboard Layouts.
 - **Languages:** English and Vietnamese are built in; the other languages come in `xteink-pokemon-languages.zip` (Settings → System → Device → Download more languages, or copy it to the root of the SD card). See [Installation](docs/installation.md#step-27--other-languages-optional).
-- **Nearby Sync:** send your Pokémon save, reading stats and the book you are reading to another reader nearby, without Wi-Fi.
+- **Nearby Sync:** send your Pokémon and Vạn Quyển saves, reading stats and the book you are reading to another reader nearby, without Wi-Fi.
 
 ## Screenshots
 

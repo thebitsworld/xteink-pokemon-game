@@ -1,5 +1,14 @@
 ## [Unreleased]
 
+### Added
+
+- **Vạn Quyển: take your game to another reader**, without Wi-Fi, as the Pokémon save does. The last row of the
+  Treasury, **Transfer the game**, copies or moves it to a reader nearby, or receives one (also on a reader without a
+  game). Before you accept, the offer shows the game arriving and the one it replaces, and warns when yours has more
+  reading time; the replaced game is kept in `/.crosspoint/vanquyen-backup/`.
+- **Sync with Nearby Reader takes the Vạn Quyển save along.** Both readers need this version for that; with an older
+  receiver the rest is synced and the sender says the game was left out.
+
 ## [2.18.0] - 2026-12-20
 
 ### Added

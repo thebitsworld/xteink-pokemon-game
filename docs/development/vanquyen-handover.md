@@ -13,6 +13,8 @@ tiết khí and lễ, 32-bit string tables, and the Metalio gray-image fix. Noth
 
 **Built since v2.7.0, each with its own doc:**
 
+- Save transfer to a nearby reader (2026-12-22): [vanquyen-save-transfer.md](../vanquyen-save-transfer.md);
+  code `src/vanquyen/VanQuyenSaveTransfer.*`, `NearbySyncActivity` (`Scope::VanQuyenOnly`). Not yet tried on readers.
 | Feature | Doc | Save |
 |---|---|---|
 | Tông môn: Vạn Quyển Tông, ranks, weekly quest board, quest items, Phường thị by rank, nộp thêm | [vanquyen-tong-mon.md](vanquyen-tong-mon.md) §9 | v12 |

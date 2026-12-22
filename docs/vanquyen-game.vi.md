@@ -411,6 +411,21 @@ sách, thống kê đọc và save Pokémon. Trò chơi giữ một bản dự p
 ghi đè save hỏng bằng save mới. Cập nhật firmware không đụng tới file này. Muốn giữ một bản
 sao thì sao lưu file đó.
 
+## Chuyển game sang máy khác
+
+Dòng cuối của Bảo khố, **Chuyển game**, gửi game sang một máy đọc ở gần hoặc nhận về, không cần
+Wi-Fi (cả hai máy cần firmware mới hơn v2.18.0, và máy nhận không được cũ hơn máy gửi):
+
+1. Máy nhận: **Bảo khố → Chuyển game → Nhận save từ thiết bị ở gần** (máy chưa có game cũng có dòng này).
+2. Máy gửi: **Bảo khố → Chuyển game → Gửi save sang thiết bị ở gần**, chọn **Sao chép** (hai máy cùng
+   có) hoặc **Chuyển đi** (máy này bắt đầu game mới), rồi chọn máy nhận.
+3. Máy nhận hiện game sắp nhận và game đang có (cảnh giới, giờ đọc, kiếp), và cảnh báo khi game đang có
+   nhiều giờ đọc hơn. Bấm **Chấp nhận**, xong thì máy khởi động lại.
+
+Hai game không bao giờ được gộp: game nhận về thay cho game đang có. Game bị thay hoặc đã chuyển đi được
+giữ ở `/.crosspoint/vanquyen-backup/`. **Đồng bộ với máy đọc ở gần** (Chuyển tệp) cũng mang save này theo.
+Chi tiết (tiếng Anh): [Vạn Quyển Save Transfer](vanquyen-save-transfer.md).
+
 ## Hỏi đáp
 
 **Đọc cho Vạn Quyển có làm Pokémon bị thiệt không?**

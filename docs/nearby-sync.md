@@ -14,15 +14,16 @@ One sync carries:
 | What | What happens on the receiving reader |
 | --- | --- |
 | **Pokémon save** (Pokémon firmware only) | Replaces the receiver's game, exactly like [Pokémon Save Transfer](pokemon-save-transfer.md). The previous game is kept in `/.crosspoint/pokemon-backup/`. |
+| **Vạn Quyển save** | Replaces the receiver's game, exactly like [Vạn Quyển Save Transfer](vanquyen-save-transfer.md). The previous game is kept in `/.crosspoint/vanquyen-backup/`. |
 | **Reading stats** | Exchanged **both ways**: each reader stores the other's all-time totals in `/.crosspoint/synced_stats/`, the same files [Reading Stats Sync](reading-stats-sync.md) uses, so both readers show the combined totals afterwards. |
 | **Book position** | The position in the book that was last open on the sender is written to the same book on the receiver, which then becomes its most recent book. If the receiver does not have that book, the EPUB is copied over too. The book's own reading stats (time, pages, sessions, dates) come along and are combined with the receiver's. |
 
-With the Pokémon game switched off (Settings > Apps & features), a reader
-neither sends its save nor takes one: an offer of a save alone, or of a save
+With the Pokémon or the Vạn Quyển game switched off (Settings > Apps &
+features), a reader neither sends that game's save nor takes one: an offer of a save alone, or of a save
 being moved, is refused, and a sync that also carries stats or a book brings
 those over without the save.
 
-Anything the sender does not have (no Pokémon game, no book opened yet) is
+Anything the sender does not have (no game, no book opened yet) is
 simply left out.
 
 ## How to use it
@@ -37,9 +38,12 @@ simply left out.
    - **Sync and move the Pokémon save** - the sender hands its game over and
      starts a new one (its save goes to its backup folder).
 
-   Without a Pokémon save there is a single **Sync** option.
+   When the Vạn Quyển save goes along, the two choices speak of **the game
+   saves** and hold for both games. Without any game there is a single **Sync**
+   option.
 4. Pick the receiving reader, then on the receiver check the summary (sender,
-   lead Pokémon, badges, book and percentage) and press **Accept**.
+   lead Pokémon, badges, the Vạn Quyển game arriving and the one on this
+   reader, book and percentage) and press **Accept**.
 5. When **Sync complete** appears, press **OK** on both readers - they restart
    to load the new data. On the receiver, **Open book** jumps straight into the
    synced book at the synced position.
@@ -82,14 +86,19 @@ itself is never modified.
 - Everything arrives in one temporary file that is checked end to end (and
   each part separately) before anything is applied. A damaged or interrupted
   transfer is thrown away and changes nothing on either reader.
-- The Pokémon save follows the same crash-safe install as
-  [Pokémon Save Transfer](pokemon-save-transfer.md#how-it-stays-safe); with
+- The game saves follow the same crash-safe install as
+  [Pokémon Save Transfer](pokemon-save-transfer.md#how-it-stays-safe) and
+  [Vạn Quyển Save Transfer](vanquyen-save-transfer.md#how-it-stays-safe). Both
+  are checked before either is put in place; with
   **move**, the sender removes its copy only after the receiver has committed
   it.
-- A Pokémon save from newer firmware is refused instead of loaded.
+- A game save from newer firmware is refused instead of loaded.
 
 ## Compatibility
 
 Both readers need firmware with this feature (Xteink Pokemon v1.8.0 or newer).
+The Vạn Quyển save needs firmware newer than v2.18.0 on both: with an older
+receiver the sync goes on without it, and the sender says so. A newer reader
+still receives from an older one.
 Book transfer (**Receive File**), **Sync Stats** and **Nearby
 Position Sync** still work on their own as before.

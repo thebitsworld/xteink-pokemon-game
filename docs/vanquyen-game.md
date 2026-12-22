@@ -447,6 +447,9 @@ your books, reading statistics and Pokémon save. The game keeps a backup copy w
 writes, and never replaces a damaged save with a new one. Firmware updates do not touch it.
 To keep a copy, back up that file.
 
+To take the game to another reader, use the last row of the Treasury, **Transfer the game**:
+see [Vạn Quyển Save Transfer](vanquyen-save-transfer.md).
+
 ## Frequently asked questions
 
 **Does reading for Vạn Quyển take anything away from my Pokémon?**
@@ -463,6 +466,11 @@ the streak and the tribulation wait.
 **Do I lose anything when I reincarnate?**
 Your realm, qi, volumes and spirit roots start over. Your beasts, manuals, finished books,
 streak and charms stay.
+
+**Can I go on with my game on another reader?**
+Yes. **Treasury → Transfer the game** copies or moves it to a reader nearby, without Wi-Fi
+([how](vanquyen-save-transfer.md)). Two games are never merged: the one arriving takes the
+place of the one there, which is kept as a backup.
 
 **Can I play in Vietnamese?**
 Yes: set the reader's language to Vietnamese and the whole game follows. Your save is the

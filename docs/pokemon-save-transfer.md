@@ -13,7 +13,8 @@ works between any two supported devices (X3, X4, X4 Pro).
 
 To sync your reading stats and book position at the same time, use
 [Sync with Nearby Reader](nearby-sync.md) from the File Transfer menu instead -
-it sends the Pokémon save too.
+it sends the Pokémon save too. The Vạn Quyển game has its own
+[save transfer](vanquyen-save-transfer.md).
 
 ## Requirements
 
