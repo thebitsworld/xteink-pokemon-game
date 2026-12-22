@@ -154,6 +154,11 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     `Uc8279X4Driver`): where the last refresh spent its time.
   - `Uc8179Driver::seedPreviousFrame` / `baselineRestored` (2026-12-18): the frame on the glass into DTM1 after a
     fresh init (Desk's deep-sleep ticks), so the next Fast refresh diffs against it instead of a full flash.
+  - X4 Classic text pages (2026-12-22, PLAN 204; `_stockText`, `displayTextPage`, `powerOn` in `Uc8179Driver` and
+    `Uc8279X4Driver`): the text page policy, waveforms, VCOM_DC and registers of freeink-sdk f588436, gated to
+    `isX4Classic()`; X4ProTextAa.h is that version whole, the `kTextUc8279*` profiles come from it. On the next subtree
+    pull take upstream's. test_pro.cpp: `testStockTextPolicy`, `testClassicLongReading`; stubs gained `micros`,
+    `heap_caps_free`, `setSpiHz` (run_pro.py had stopped compiling).
   - `PanelDriver::lastRefreshMode()` (2026-12-18; Uc8179Driver, Ssd1677Driver, FreeInkDisplay, HalDisplay): the waveform
     the last B/W refresh really ran (0 Full, 1 Half, 2 Fast, -1 unknown), logged by Desk's `drawn` line as `-m`.
   - `EpdBus::setSpiHz`, `FreeInkDisplay::setDisplaySpiHz`: change the display SPI clock at runtime.
