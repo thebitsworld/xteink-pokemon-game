@@ -23,6 +23,7 @@ FIXTURE = r'''
 #include <iostream>
 #include <optional>
 #include "ReadingSessionStats.h"
+#include "WaitingPageTurns.h"
 #include <CrossPointSettings.h>
 #include <HalClock.h>
 #define LOG_ERR(...) ((void)0)
@@ -85,7 +86,7 @@ struct Reader {
   ReadingStatsSaveDelay statsSaveDelay;
   Input mappedInput;
   Queue pendingManualPageTurns;
-  bool shortcutPageTurnPending=false,shortcutPreviousPagePending=false;
+  WaitingPageTurns waitingPageTurns;
   IntervalSink dailyReadingSession,readingSessionJournal;
   uint32_t sessionReadingSeconds=0,statsCheckpointRevision=0;
   unsigned long pageShownAtMs=1000;
@@ -119,9 +120,9 @@ int main(){
   // A second accepted turn coalesces without storage, preserving all seconds.
   nowMs=14000;halClock.second=13;r.recordCurrentPageReadingTime("side",true);r.render();
   assert(storageCalls==0 && r.dailyReadingSession.accepted==13);
-  r.pendingManualPageTurns.pending=true;r.shortcutPageTurnPending=true;
+  r.pendingManualPageTurns.pending=true;r.waitingPageTurns.add(true);
   nowMs=16000;r.checkpointReadingStatsWhenIdle();assert(storageCalls==0);
-  r.pendingManualPageTurns.pending=false;r.shortcutPageTurnPending=false;
+  r.pendingManualPageTurns.pending=false;r.waitingPageTurns={};
   nowMs=16999;r.checkpointReadingStatsWhenIdle();assert(storageCalls==0);
   // Rendering owns the lock: idle processing must neither block nor save.
   nowMs=17000;{RenderLock lock(r);r.checkpointReadingStatsWhenIdle();}assert(storageCalls==0);
