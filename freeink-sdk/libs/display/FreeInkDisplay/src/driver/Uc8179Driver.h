@@ -118,6 +118,14 @@ class Uc8179Driver : public PanelDriver {
  private:
   X4ProTextAa _textAa;
   bool _readerRefresh = false;
+  // xteink-pokemon: the X4 Classic runs text pages, registers and VCOM_DC as stock firmware 26120701 does (PLAN 204).
+  bool _stockText = false;
+  bool _vcomDefault = false;  // VCOM_DC holds the default written at power-on
+  TextPagePolicy _textPolicy;
+  uint8_t psr1() const { return _stockText ? 0x48 : _cfg.psr1; }
+  uint8_t pfs() const { return _stockText ? 0x00 : _cfg.pfs; }
+  void powerOn(EpdBus& bus, const char* tag);
+  void displayTextPage(EpdBus& bus, bool turnOff);
   void initController(EpdBus& bus);
   void startBwRefresh(EpdBus& bus, bool fast);
   void configureDirectGrayscale(EpdBus& bus);

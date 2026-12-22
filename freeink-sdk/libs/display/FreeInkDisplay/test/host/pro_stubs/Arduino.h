@@ -11,6 +11,7 @@ inline unsigned long millis() {
   static unsigned long t;
   return ++t;
 }
+inline unsigned long micros() { return millis() * 1000; }  // xteink-pokemon: refresh phase timings
 inline unsigned long fakeDelayMs = 0;
 inline void delay(unsigned long ms) { fakeDelayMs += ms; }
 inline int digitalRead(int) { return 0; }

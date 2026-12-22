@@ -265,6 +265,7 @@ add_subdirectory(picco_slide_switch)
 add_subdirectory(input_wake)
 add_subdirectory(button_navigation)
 add_subdirectory(button_capture)
+add_subdirectory(held_release_suppression)
 
 add_test(NAME LanguageBundleTest
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_language_bundle.py)

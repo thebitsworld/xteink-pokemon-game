@@ -17,6 +17,7 @@
 #include "components/TouchRegistry.h"
 #endif
 #include "components/UITheme.h"
+#include "util/HeldReleaseSuppression.h"
 #ifdef SIMULATOR
 #include "simulator/SimulatorHomeKeyInput.h"
 #endif
@@ -127,11 +128,14 @@ void MappedInputManager::setMenuMode(const bool enabled) {
 void MappedInputManager::update() const {
   gpio.update();
   expireReleaseSuppressions();
+  const auto releaseSuppressionOver = [this](const uint8_t button) {
+    return heldReleaseSuppressionOver(gpio.isPressed(button), gpio.wasPressed(button), gpio.wasReleased(button));
+  };
   for (const auto button : {HalGPIO::BTN_BACK, HalGPIO::BTN_CONFIRM, HalGPIO::BTN_LEFT, HalGPIO::BTN_RIGHT}) {
-    if (!gpio.isPressed(button) && !gpio.wasReleased(button)) suppressedFrontReleases &= ~(1u << button);
+    if (releaseSuppressionOver(button)) suppressedFrontReleases &= ~(1u << button);
   }
-  if (!gpio.isPressed(HalGPIO::BTN_UP) && !gpio.wasReleased(HalGPIO::BTN_UP)) suppressPhysicalUpRelease = false;
-  if (!gpio.isPressed(HalGPIO::BTN_DOWN) && !gpio.wasReleased(HalGPIO::BTN_DOWN)) suppressPhysicalDownRelease = false;
+  if (releaseSuppressionOver(HalGPIO::BTN_UP)) suppressPhysicalUpRelease = false;
+  if (releaseSuppressionOver(HalGPIO::BTN_DOWN)) suppressPhysicalDownRelease = false;
 }
 
 void MappedInputManager::suppressNextFrontRelease(const Button button) {

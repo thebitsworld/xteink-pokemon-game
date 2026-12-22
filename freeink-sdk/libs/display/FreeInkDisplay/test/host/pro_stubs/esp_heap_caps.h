@@ -4,3 +4,4 @@
 #define MALLOC_CAP_8BIT 2
 inline bool fakeHeapCapsFail = false;
 inline void* heap_caps_malloc(size_t size, int) { return fakeHeapCapsFail ? nullptr : malloc(size); }
+inline void heap_caps_free(void* p) { free(p); }  // xteink-pokemon: pulse planes

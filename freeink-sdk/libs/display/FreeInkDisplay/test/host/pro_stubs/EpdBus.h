@@ -58,6 +58,7 @@ class EpdBus {
   void waitRefreshComplete(const char* =nullptr) { assert(!transaction); ++waits; }
   bool isBusy() const { return false; }
   EpdPins pins() const { return {}; }
+  void setSpiHz(uint32_t) {}  // xteink-pokemon
   void setBusyWaitHooks(void (*)(), void (*)()) {}
   void setBusyWaitSliceHook(bool (*)(int8_t,uint8_t)) {}
 };

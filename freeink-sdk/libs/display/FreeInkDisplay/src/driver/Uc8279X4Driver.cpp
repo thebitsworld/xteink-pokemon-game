@@ -34,6 +34,8 @@ constexpr uint8_t CMD_DTM1 = 0x10;                // OLD plane in KW mode / AA p
 constexpr uint8_t CMD_DISPLAY_REFRESH = 0x12;     // DRF
 constexpr uint8_t CMD_DTM2 = 0x13;                // NEW plane in KW mode / AA plane1
 constexpr uint8_t CMD_PLL = 0x30;                 // PLL frame rate
+constexpr uint8_t CMD_VCOM_DC = 0x82;             // xteink-pokemon: VDCS
+constexpr uint8_t STOCK_VCOM = 0x14;              // xteink-pokemon: stock 26120701, written at power-on
 constexpr uint8_t CMD_VCOM_DATA_INTERVAL = 0x50;  // CDI — 1 data byte on this part
 constexpr uint8_t CMD_RESOLUTION = 0x61;          // TRES
 constexpr uint8_t CMD_GATE_SOURCE_START = 0x65;   // GSST (4 data bytes)
@@ -208,6 +210,17 @@ constexpr GrayBank makeQualityBank() {
 
 constexpr GrayBank kQualityBank = makeQualityBank();
 
+// xteink-pokemon: from freeink-sdk f588436, used on the X4 Classic (PLAN 204).
+// Stock reader page-turn tables (firmware 20261211, 0x3c49fb33): registers
+// 0x20-0x24, the first seven bytes of each, the rest zero. For 21 frames a
+// pixel going black to white is driven white and one going white to black is
+// driven black; held pixels and VCOM idle.
+constexpr uint8_t kReaderTurn[5][7] = {{0x01, 0x0a, 0x01, 0x09, 0x01, 0x01, 0x01},
+                                       {0x01, 0x0a, 0x01, 0x09, 0x01, 0x01, 0x01},
+                                       {0x01, 0x8a, 0x81, 0x89, 0x01, 0x01, 0x01},
+                                       {0x01, 0x4a, 0x41, 0x49, 0x01, 0x01, 0x01},
+                                       {0x01, 0x0a, 0x01, 0x09, 0x01, 0x01, 0x01}};
+
 // Register order for four-tone image tables: 0x22 and 0x23 exchanged relative to
 // table order. The tables run VCOM, black, light, dark, white, and the inverted
 // absolute planes send dark gray as (DTM1, DTM2) = (0, 1), which selects 0x22.
@@ -258,7 +271,7 @@ PanelGeometry Uc8279X4Driver::geometry() const { return {_w, _h, _wb, _bufferSiz
 void Uc8279X4Driver::initController(EpdBus& bus) {
   bus.cmd(CMD_PANEL_SETTING);
   bus.data(_cfg.psr0);
-  bus.data(_cfg.psr1);
+  bus.data(psr1());
 
   bus.cmd(CMD_RESOLUTION);
   bus.data(static_cast<uint8_t>((_w >> 8) & 0xFF));
@@ -273,7 +286,7 @@ void Uc8279X4Driver::initController(EpdBus& bus) {
   bus.data(0x00);
 
   bus.cmd(CMD_PFS);
-  bus.data(_cfg.pfs);
+  bus.data(pfs());
 
   // The stock X4C UC8279 vtable's PLL hook is a no-op. X4 Pro programs PLL.
   if (!BoardConfig::isX4Classic()) {
@@ -288,9 +301,12 @@ void Uc8279X4Driver::initController(EpdBus& bus) {
   _isScreenOn = false;
   _grayRefreshedOnce = false;
   _textVoltsSet = false;
+  _vcomDefault = false;
 }
 
 void Uc8279X4Driver::begin(EpdBus& bus) {
+  _stockText = BoardConfig::isX4Classic();  // xteink-pokemon
+  _textPolicy.reset();
   _diffRefValid = false;  // xteink-pokemon: the planes stop matching _grayBase
   _textAa.allocate(BoardConfig::ACTIVE.board == BoardConfig::Board::XteinkX4Pro || BoardConfig::isX4Classic(), _wb,
                    _h);
@@ -315,6 +331,9 @@ void Uc8279X4Driver::begin(EpdBus& bus) {
 }
 
 void Uc8279X4Driver::display(EpdBus& bus, const uint8_t* fb, const uint8_t* prev, RefreshMode mode, bool turnOff) {
+  // xteink-pokemon: leaving the reader on the X4 Classic - the first fast B/W screen after a text AA page runs one
+  // clean (Half) refresh, or the page's ghost stays under the new screen.
+  if (_stockText && mode == RefreshMode::Fast && _textAa.onPanel() && !_readerRefresh) mode = RefreshMode::Half;
   // CrossPoint's AA path draws its B/W base with an ordinary Fast paint. Right
   // after an AA page, route that base through stock's non-flashing prev->current
   // transition instead of a plain DU — this keeps the gray edge charge in check
@@ -392,14 +411,25 @@ void Uc8279X4Driver::streamPlaneXor(EpdBus& bus, uint8_t ramCmd, const uint8_t* 
   for (uint16_t y = _cfg.gateOffset + _h; y < _tresH; y++) txn.writeBytes(row, wb);
 }
 
-void Uc8279X4Driver::powerOnIfNeeded(EpdBus& bus, const char* tag) {
-  if (_isScreenOn) return;  // vendor _powerOn(): no second PON while powered
-  bus.cmd(CMD_POWER_ON);
-  bus.waitBusy(tag);
-  _isScreenOn = true;
+void Uc8279X4Driver::powerOnIfNeeded(EpdBus& bus, const char* tag, bool keepVcom) {
+  if (!_isScreenOn) {  // vendor _powerOn(): no second PON while powered
+    bus.cmd(CMD_POWER_ON);
+    bus.waitBusy(tag);
+    _isScreenOn = true;
+    _vcomDefault = false;
+  }
+  // xteink-pokemon: the X4 Classic gets its default VCOM_DC back if a text page or an image changed it.
+  if (_stockText && !_vcomDefault && !keepVcom) {
+    bus.cmd(CMD_VCOM_DC);
+    bus.data(STOCK_VCOM);
+    _vcomDefault = true;
+  }
 }
 
 bool Uc8279X4Driver::displayStart(EpdBus& bus, const uint8_t* fb, const uint8_t* prev, RefreshMode mode, bool turnOff) {
+  // xteink-pokemon: leaving the reader on the X4 Classic - the first fast B/W screen after a text AA page runs one
+  // clean (Half) refresh, or the page's ghost stays under the new screen.
+  if (_stockText && mode == RefreshMode::Fast && _textAa.onPanel() && !_readerRefresh) mode = RefreshMode::Half;
   _textAa.invalidate();
   const bool paintDestination = _directGrayOnPanel;
   _directGrayOnPanel = false;
@@ -479,7 +509,8 @@ bool Uc8279X4Driver::displayStart(EpdBus& bus, const uint8_t* fb, const uint8_t*
 
   streamPlane(bus, CMD_DTM2, fb);
   if (!fast) {
-    if (scrub) {
+    // xteink-pokemon: stock seeds white for a Half too (X4 Classic); the inverse drives held pixels twice one way.
+    if (scrub && !_stockText) {
       // Half scrub: OLD = ~target -> every pixel transitions, purging idle charge.
       streamPlane(bus, CMD_DTM1, fb, /*invert=*/true);
     } else {
@@ -487,7 +518,7 @@ bool Uc8279X4Driver::displayStart(EpdBus& bus, const uint8_t* fb, const uint8_t*
       // the absolute GC-from-white waveform.
       bus.fillPlane(CMD_DTM1, 0xFF, _tresH, _wb);
     }
-  } else if (_redriveAfterGray) {
+  } else if (_redriveAfterGray && !_stockText) {
     // Re-drive every pixel once after grayscale so the B/W transition scrubs
     // residual edge charge before restoring the ordinary differential baseline.
     streamPlane(bus, CMD_DTM1, fb, /*invert=*/true);
@@ -529,7 +560,7 @@ void Uc8279X4Driver::startBwRefresh(EpdBus& bus, bool fast) {
   }
   if (fast) {
     bus.cmd(CMD_PFS);
-    bus.data(_cfg.pfs);  // 0x03 <- 0x20
+    bus.data(pfs());  // 0x03 <- 0x20
     bus.cmd(CMD_GATE_SCAN);
     bus.data(_cfg.gateScan);  // 0xE1 <- 0x02
   }
@@ -544,6 +575,19 @@ void Uc8279X4Driver::startBwRefresh(EpdBus& bus, bool fast) {
     loadScaledDuLut(bus, _duScalePct);
   }
 
+  // xteink-pokemon: stock's reader page turn on the X4 Classic drives only the pixels that change; the built-in DU tops
+  // up held ones every turn. ZHX 0x68 keeps the built-in one, as upstream.
+  const bool turnTables = fast && !externalDu && _readerRefresh && _stockText &&
+                          BoardConfig::ACTIVE.displayControllerVariant != 0x68;
+  if (turnTables) {
+    for (uint8_t t = 0; t < 5; ++t) {
+      uint8_t table[GRAY_LUT_LEN] = {};
+      memcpy(table, kReaderTurn[t], sizeof(kReaderTurn[t]));
+      bus.cmd(static_cast<uint8_t>(0x20 + t));
+      bus.data(table, GRAY_LUT_LEN);
+    }
+  }
+
   powerOnIfNeeded(bus, " 8279x4_PON");
 
   if (fast) {
@@ -554,8 +598,8 @@ void Uc8279X4Driver::startBwRefresh(EpdBus& bus, bool fast) {
   }
   bus.cmd(CMD_PANEL_SETTING);
   // REG cleared -> OTP (0x13); xteink-pokemon: REG kept for an external DU.
-  bus.data(externalDu ? _cfg.psr0 : static_cast<uint8_t>(_cfg.psr0 & 0xDF));
-  bus.data(_cfg.psr1);
+  bus.data(externalDu || turnTables ? _cfg.psr0 : static_cast<uint8_t>(_cfg.psr0 & 0xDF));
+  bus.data(psr1());
   bus.cmd(CMD_DISPLAY_REFRESH);
   // Confirm the waveform started (BUSY dropped) before returning, so
   // displayFinish() only rides out the completion edge.
@@ -963,7 +1007,16 @@ void Uc8279X4Driver::beginGrayscale(EpdBus& bus, const uint8_t* fb, GrayscaleMod
                                     bool turnOff) {
   _diffRefValid = false;  // xteink-pokemon: the planes stop matching _grayBase
   if (mode == GrayscaleMode::Overlay && _readerRefresh && _textAa.ready()) {
-    if (fallback != RefreshMode::Fast || _needFullClear) display(bus, fb, nullptr, fallback, false);
+    if (fallback != RefreshMode::Fast || _needFullClear) {
+      // xteink-pokemon: on the X4 Classic a clean asked for inside the reader is stock's balanced clean text pass,
+      // which needs the shown page; otherwise it is an OTP clean and the first-page waveform follows.
+      if (_stockText && !_needFullClear && _textAa.onPanel()) {
+        _textPolicy.requestClean();
+      } else {
+        display(bus, fb, nullptr, fallback, false);
+        _textPolicy.gcDone();
+      }
+    }
     _absoluteInput = false;
     _textAa.begin(fb);
     return;
@@ -1061,10 +1114,86 @@ bool Uc8279X4Driver::displayGrayscaleWindow(EpdBus& bus, const uint8_t* fb, uint
   return _textAa.onPanel();
 }
 
+// xteink-pokemon: a one-pass text page as stock firmware 26120701 runs it on the UC8279 (ported from freeink-sdk
+// f588436), on the X4 Classic; see Uc8179Driver::displayTextPage. The shared profiles go up as they are, with no PLL
+// or voltage block.
+void Uc8279X4Driver::displayTextPage(EpdBus& bus, bool turnOff) {
+  using Page = TextPagePolicy::Page;
+  const bool window = _textAa.windowActive();  // a B/W window over the shown page is not a page turn
+  Page page = window ? Page::Normal : _textPolicy.next();
+  // ZHX 0x68: a balanced first page, and static ink is not driven again on periodic turns.
+  if (!window && BoardConfig::ACTIVE.displayControllerVariant == 0x68) {
+    page = !_textAa.onPanel() || page == Page::Clean || page == Page::First ? Page::Clean : Page::Normal;
+  }
+  const uint8_t* profile = page == Page::Clean      ? kTextUc8279Clean
+                           : page == Page::First    ? kTextUc8279First
+                           : page == Page::Periodic ? kTextUc8279Periodic
+                                                    : kTextUc8279Normal;
+  if (!_textAa.compose(TextPagePolicy::pass(page))) {
+    _textAa.invalidate();
+    _needFullClear = true;
+    return;
+  }
+  bus.waitBusy("8279 text ready");
+  bus.cmd(CMD_PANEL_SETTING);
+  bus.data(_cfg.psr0);
+  bus.data(psr1());
+  bus.cmd(CMD_PFS);
+  bus.data(pfs());
+  bus.cmd(CMD_GATE_SCAN);
+  bus.data(2);
+  bus.cmd(0x2A);
+  const uint8_t zero[3] = {};
+  bus.data(zero, sizeof(zero));
+  for (unsigned i = 0; i < 5; ++i) {
+    bus.cmd(static_cast<uint8_t>(0x20 + i));
+    bus.data(profile + i * 49, 49);
+  }
+  bus.cmd(CMD_VCOM_DATA_INTERVAL);
+  bus.data(page == Page::Clean ? 0x97 : 0xD7);
+  streamPlane(bus, CMD_DTM1, _textAa.low());
+  bus.cmd(0x11);
+  streamPlane(bus, CMD_DTM2, _textAa.high());
+  bus.cmd(0x11);
+  powerOnIfNeeded(bus, "8279 text power");
+  const uint8_t vcom = TextPagePolicy::defaultVcom(page) ? STOCK_VCOM : TextPagePolicy::textVcom(STOCK_VCOM);
+  bus.cmd(CMD_VCOM_DC);
+  bus.data(vcom);
+  _vcomDefault = vcom == STOCK_VCOM;
+  bus.cmd(CMD_PANEL_SETTING);
+  bus.data(_cfg.psr0);
+  bus.data(psr1());
+  bus.cmd(CMD_DISPLAY_REFRESH);
+  // Both planes are in the controller: the charge history is updated while the waveform runs.
+  int doses[4];
+  textProfileDoses(profile, doses);
+  _textAa.finish(doses[0], doses[1], doses[2], doses[3]);
+  if (!window) _textPolicy.shown(page);
+  bus.waitRefreshComplete("UC8279 one-pass text AA");
+  if (bus.isBusy()) {
+    _textAa.invalidate();
+    _needFullClear = true;
+    return;
+  }
+  _grayRefreshedOnce = true;
+  _needFullClear = false;
+  _oldPlaneValid = false;
+  _redriveAfterGray = true;
+  if (turnOff) {
+    bus.cmd(CMD_POWER_OFF);
+    bus.waitBusy("text AA power off");
+    _isScreenOn = false;
+  }
+}
+
 void Uc8279X4Driver::displayGray(EpdBus& bus, const uint8_t* fb, bool turnOff, const unsigned char* lut,
                                  bool factoryMode) {
   _diffRefValid = false;  // xteink-pokemon: the planes stop matching _grayBase
   if (_textAa.active()) {
+    if (_stockText) {  // xteink-pokemon
+      displayTextPage(bus, turnOff);
+      return;
+    }
     if (!_textAa.compose()) { _textAa.invalidate(); _needFullClear = true; return; }
     bus.waitBusy("8279 text ready");
     const uint8_t variant = BoardConfig::ACTIVE.displayControllerVariant;
@@ -1142,7 +1271,7 @@ void Uc8279X4Driver::displayGray(EpdBus& bus, const uint8_t* fb, bool turnOff, c
   // DRF. No CCSET/TSSET writes on this path.
   bus.cmd(CMD_PANEL_SETTING);
   bus.data(psr);
-  bus.data(_cfg.psr1);
+  bus.data(psr1());
   // Complete image planes need four tones; sparse overlay AA keeps the short stock bank.
   if (imagePacket) {
     // The voltage header is part of the waveform calibration, not an optional tail.
@@ -1155,6 +1284,7 @@ void Uc8279X4Driver::displayGray(EpdBus& bus, const uint8_t* fb, bool turnOff, c
     bus.data(imagePacket + 6, 3);
     bus.cmd(0x82);
     bus.data(imagePacket[5]);
+    _vcomDefault = false;  // xteink-pokemon: restored by the next refresh's power-on
     _textVoltsSet = false;  // the image packet replaced the text voltage block
     for (unsigned i = 0; i < 5; ++i) {
       bus.cmd(kQualityLutReg[i]);
@@ -1177,20 +1307,20 @@ void Uc8279X4Driver::displayGray(EpdBus& bus, const uint8_t* fb, bool turnOff, c
   bus.data(_cfg.cdiAa);  // constant 0x97 every AA refresh (stock; no first/later split)
   _grayRefreshedOnce = true;
 
-  powerOnIfNeeded(bus, " 8279x4_gray_PON");
+  powerOnIfNeeded(bus, " 8279x4_gray_PON", /*keepVcom=*/imagePacket != nullptr);
 
   // The reference rewrites PSR once more between PON and DRF.
   bus.cmd(CMD_PANEL_SETTING);
   bus.data(psr);
-  bus.data(_cfg.psr1);
+  bus.data(psr1());
 
   bus.cmd(CMD_DISPLAY_REFRESH);
   bus.waitBusy((_directGrayPass ? " 8279x4_DIRECT_GRAY_DRF" : " 8279x4_gray"));
   if (imagePacket) {
     bus.cmd(CMD_PLL);
-    bus.data(_cfg.pll);
+    bus.data(_stockText ? 0x09 : _cfg.pll);  // xteink-pokemon: stock 26120701's on the X4 Classic
     bus.cmd(CMD_PFS);
-    bus.data(_cfg.pfs);
+    bus.data(pfs());
     bus.cmd(CMD_GATE_SCAN);
     bus.data(_cfg.gateScan);
   }
@@ -1299,9 +1429,9 @@ void Uc8279X4Driver::runGrayscalePrecondition(EpdBus& bus) {
 
   bus.cmd(CMD_PANEL_SETTING);
   bus.data(_cfg.psr0);  // REG=1: run the external settle tables
-  bus.data(_cfg.psr1);
+  bus.data(psr1());
   bus.cmd(CMD_PFS);
-  bus.data(_cfg.pfs);
+  bus.data(pfs());
   bus.cmd(CMD_GATE_SCAN);
   bus.data(_cfg.gateScan);
   bus.cmd(CMD_VCOM_DATA_INTERVAL);
@@ -1329,8 +1459,9 @@ void Uc8279X4Driver::cleanupGrayscaleBuffers(EpdBus& bus, const uint8_t* bw) {
     return;
   }
   if (_textAa.onPanel()) {
-    streamPlane(bus, CMD_DTM1, _textAa.high());
-    streamPlane(bus, CMD_DTM2, _textAa.high());
+    // xteink-pokemon: ~ink() is the shown page; high() may hold codes (held black is 10).
+    streamPlane(bus, CMD_DTM1, _textAa.ink(), /*invert=*/true);
+    streamPlane(bus, CMD_DTM2, _textAa.ink(), /*invert=*/true);
     _oldPlaneValid = true;
     return;
   }

@@ -135,6 +135,13 @@ class Uc8279X4Driver : public PanelDriver {
   bool _readerRefresh = false;
   // The one-pass text voltage block (ids 0x02/0x03) is in the controller.
   bool _textVoltsSet = false;
+  // xteink-pokemon: the X4 Classic runs text pages, registers and VCOM_DC as stock firmware 26120701 does (PLAN 204).
+  bool _stockText = false;
+  bool _vcomDefault = false;  // VCOM_DC holds the default written at power-on
+  TextPagePolicy _textPolicy;
+  uint8_t psr1() const { return _stockText ? 0x48 : _cfg.psr1; }
+  uint8_t pfs() const { return _stockText ? 0x00 : _cfg.pfs; }
+  void displayTextPage(EpdBus& bus, bool turnOff);
   void initController(EpdBus& bus);
   void startBwRefresh(EpdBus& bus, bool fast);
   // Stream a framebuffer into a RAM plane: 0xFF padding for gates before the
@@ -146,7 +153,7 @@ class Uc8279X4Driver : public PanelDriver {
   // Stream (lhs XOR rhs) into a RAM plane with the same geometry/mirroring as
   // streamPlane (used to build absolute grayscale plane1 = plane0 ^ maskMsb).
   void streamPlaneXor(EpdBus& bus, uint8_t ramCmd, const uint8_t* lhs, const uint8_t* rhs, bool invert = false);
-  void powerOnIfNeeded(EpdBus& bus, const char* tag);
+  void powerOnIfNeeded(EpdBus& bus, const char* tag, bool keepVcom = false);
   // Stock's non-flashing previous->current AA base transition (FUN_4214d4ac /
   // FUN_4214d3a0). DTM1 holds the previous page's B/W base, DTM2 the new one;
   // the UC8279_aa_prebw_mid settle waveform drives that transition without an OTP
