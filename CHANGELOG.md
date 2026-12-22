@@ -1,13 +1,16 @@
 ## [Unreleased]
 
+## [2.19.1] - 2026-12-22
+
 ### Fixed
 
 - **Quick page turns with the front keys** (X4 Classic, X3 and X4): every press counts when you press again while the
   reader is still drawing. Before, a press could be lost and the page turned only on the second one.
 - **Quick page turns in XTC books** (all readers): presses made while a page is being drawn are all counted (up to 5
   wait), as in EPUB; before, they became one turn.
-- **X4 Classic: old text no longer builds up behind the page with text anti-aliasing on.** Pages are drawn the way the
-  maker's newer firmware does it. Not yet tried on a real X4 Classic.
+- **X4 Classic: old text building up behind the page with text anti-aliasing on.** Pages are now drawn the way the
+  maker's newer firmware does it (UC8179 and UC8279 screens). Tested on a computer only, not yet on a real X4 Classic:
+  please report whether the ghosting is gone.
 
 ## [2.19.0] - 2026-12-22
 
