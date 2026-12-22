@@ -13,6 +13,12 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
 (1 - tai nghe Bluetooth không có tiếng - đã sửa 2026-12-05; 148, 152, 179 smoke test - sửa 2026-12-17; 149, 186 sửa
 2026-12-18: xem "Đã xong". 156, 192 bỏ 2026-12-18: xem "Đã bỏ".)
 
+202. [vừa] **"Đồng bộ với máy đọc ở gần" không còn gửi thống kê đọc và vị trí sách** (thấy 2026-12-22 khi làm 201; có sẵn
+     trên main từ trước). `NearbySyncActivity` vẫn đọc `global_stats.bin` (nay là `global_stats_<máy>.bin`,
+     `StatsStorage::localPath`) và chỉ nhận `progress.bin` 4 / 6 / 10 byte (nay 20 byte). Save game vẫn đi bình thường.
+     **Chủ quyết 2026-12-22: không sửa trong v2.19.0, làm cho lần phát hành sau đó.** Khi sửa: giữ tương thích với máy
+     chạy firmware cũ, thử cả hai chiều giữa bản mới và bản cũ.
+
 196. **Vạn Quyển: thanh máu lấp ló sau menu** (chủ báo 2026-12-18 trên Plus): sau khi bị thương, ở màn chính của game
      thấy một thanh (có vẻ thanh máu nhân vật) lộ ra sau menu, như bị vẽ đè. Chưa tái hiện trên giả lập X3 / X4 Pro /
      Plus (lưu VQ_WOUND=40, hang, các trang, bản đồ bí cảnh, một trận đánh rồi về hang: sạch). Có thể là bóng mực
@@ -438,9 +444,7 @@ từ tông môn trở đi; chưa thử trên X3/X4/X4 Classic. Gói ảnh trên 
      3. Máy nhận bấm Hủy; rồi lần khác tắt nguồn máy nhận giữa lúc truyền: hai máy giữ nguyên game cũ.
      4. Máy nhận còn v2.18.0: đồng bộ đầy đủ vẫn xong phần khác và máy gửi báo thiếu Vạn Quyển; gửi riêng Vạn
         Quyển thì báo máy kia cần firmware mới. Máy v2.18.0 gửi sang máy mới vẫn được.
-     Thấy khi thử (có sẵn trên main, chưa sửa): "Đồng bộ với máy đọc ở gần" không còn gửi **thống kê đọc** và **vị
-     trí sách**, vì `NearbySyncActivity` vẫn đọc `global_stats.bin` (nay là `global_stats_<máy>.bin`) và chỉ nhận
-     `progress.bin` 4 / 6 / 10 byte (nay 20 byte).
+     Lỗi thấy khi thử, có sẵn trên main: mục 202.
 
 198. [nhỏ] **Vạn Quyển: hiện máu hiện tại của người và linh thú** (chủ báo 2026-12-20: không chỗ nào hiện). Bây giờ chỉ
      trận đánh có thanh máu (`drawHpBar`), bản đồ bí cảnh ghi "Thương N%" của người; máu linh thú (`Beast::wound`,
