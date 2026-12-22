@@ -776,6 +776,10 @@ void XtcReaderActivity::loop() {
   // Turns still waiting for the page being drawn; put back below when this one cannot run yet either.
   WaitingPageTurns turns = waitingPageTurns;
   waitingPageTurns = {};
+  // This frame's own press, one turn at most: a short press that acts on the release shows up in the shortcut and in
+  // wasReleased() below.
+  bool nextPressed = false;
+  bool prevPressed = false;
 
   const auto touch = ReaderUtils::detectTouchPageTurn(renderer, mappedInput, xtc->comicRightToLeft());
   const int bottomHeight = UITheme::getReaderStatusBarHeight(ReaderStatusBarPosition::Bottom, renderer);
@@ -947,12 +951,14 @@ void XtcReaderActivity::loop() {
           mappedInput.suppressNextSideRelease(side.up ? MappedInputManager::Button::Up
                                                       : MappedInputManager::Button::Down);
       }
+      if (side.action != CrossPointSettings::PAGE_TURN && side.action != CrossPointSettings::PREVIOUS_PAGE)
+        turns = {};  // a chapter list, a skip...: leftover turns must not run on top of it
       switch (side.action) {
         case CrossPointSettings::PAGE_TURN:
-          turns.add(true);
+          nextPressed = true;
           break;
         case CrossPointSettings::PREVIOUS_PAGE:
-          turns.add(false);
+          prevPressed = true;
           break;
         case CrossPointSettings::SIDE_PREVIOUS_CHAPTER:
         case CrossPointSettings::SIDE_NEXT_CHAPTER: {
@@ -1001,7 +1007,7 @@ void XtcReaderActivity::loop() {
         }
       }
     }
-    if (turns.empty()) return;
+    if (turns.empty() && !nextPressed && !prevPressed) return;
   }
 
   waitingPageTurns = turns;  // a power key's page turn below returns early and adds to them
@@ -1040,9 +1046,10 @@ void XtcReaderActivity::loop() {
   const bool powerPageTurn = shortPowerTurn || longPowerTurn || timedLongPowerTurn;
   const bool frontNext = mappedInput.wasReleased(MappedInputManager::Button::Right) || powerPageTurn;
 
-  if (tilt.prev || frontPrev || touch.prev) turns.add(false);
-  if (tilt.next || frontNext || touch.next) turns.add(true);
+  if (tilt.prev || frontPrev || touch.prev || prevPressed) turns.add(false);
+  if (tilt.next || frontNext || touch.next || nextPressed) turns.add(true);
   if (turns.empty()) {
+    waitingPageTurns = {};  // an opposite press may just have taken the last one back
     checkpointReadingStatsWhenIdle();
     return;
   }
@@ -1053,7 +1060,8 @@ void XtcReaderActivity::loop() {
   constexpr unsigned long kMinManualTurnGapMs = 200;
   const unsigned long now = millis();
   if (RenderLock::peek() || (now - lastPageTurnTime) < kMinManualTurnGapMs) {
-    waitingPageTurns = turns;
+    // A press while the end screen is drawn would leave the book from there.
+    waitingPageTurns = currentPage < xtc->getPageCount() ? turns : WaitingPageTurns{};
     return;
   }
   lastPageTurnTime = now;
@@ -1160,6 +1168,8 @@ void XtcReaderActivity::loop() {
         recordForwardPageTurn(forwardReadSeconds, true);
       }
       needsUpdate = true;
+    } else {
+      waitingPageTurns = {};  // already on the first page
     }
   }
   if (needsUpdate && reading_companions::anyActive()) {
@@ -1582,6 +1592,7 @@ void XtcReaderActivity::onFrontlightPanelClosed() {
 }
 
 void XtcReaderActivity::openChapterSelection() {
+  waitingPageTurns = {};
   // Direct shortcuts have not passed through the already-paused reader menu.
   // Record their current interval before any success or failure path restarts it.
   pauseReadingStatsTimer("chapter_selection");
@@ -1862,7 +1873,6 @@ bool XtcReaderActivity::executeReaderShortcutAction(const CrossPointSettings::SH
       waitingPageTurns.add(false);
       return true;
     case CrossPointSettings::SHORT_PWRBTN::SELECT_CHAPTER:
-      waitingPageTurns = {};
       openChapterSelection();
       return true;
     case CrossPointSettings::SHORT_PWRBTN::FILE_TRANSFER:
