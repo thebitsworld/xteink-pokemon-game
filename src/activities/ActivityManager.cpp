@@ -1014,6 +1014,7 @@ void ActivityManager::exitActivity(const RenderLock& lock) {
 }
 
 void ActivityManager::enterCurrentActivity() {
+  mappedInput.discardBufferedTouch();
   {
     RenderLock lock;
     mappedInput.setMenuMode(currentActivity->usesMenuButtonOrientation());
