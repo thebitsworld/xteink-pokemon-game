@@ -60,9 +60,9 @@ Lit squares are shaded. A bulb that sees another gets a ring; a number with too 
 - Tap Menu for the menu.
 - Hashi: tap an island, then a neighbour, to add a bridge; do it again for two, a third time for none. Tapping the water between two islands does the same.
 - Lights Out: tap a light.
-- Slitherlink: tap a side to cycle it: line, cross, empty.
+- Slitherlink: tap a side to cycle it: line, cross, empty. Select Line or Cross beside Menu to cycle that mark with empty; select the active button again to return to the three-state cycle.
 - Kakuro: tap a square, then a digit on the pad under the board; X empties it.
-- Light Up: tap a square to switch it: bulb, dot, empty.
+- Light Up: tap a square to cycle it: bulb, dot, empty. Select Bulb or Dot beside Menu to cycle that mark with empty; select the active button again to return to the three-state cycle.
 - After solving, tap the screen for the next puzzle.
 
 ## Tips
