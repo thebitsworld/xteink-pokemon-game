@@ -21,6 +21,11 @@ local function layout()
     return bx + (bw - s * n) // 2, gy, s, gy + s * n + 14
 end
 
+local function touchModeRect(index)
+    local x, y = B.menuRect()
+    return x - 104 * index, y, 96, 56
+end
+
 local function drawEdge(gx, gy, s, e)
     local v = P.cur[e]
     if v == 0 then return end
@@ -38,6 +43,14 @@ end
 function M.draw()
     if S.pen < 1 or S.pen > 3 then S.pen = 1 end
     B.drawTop(S.touch and "" or ("Pen: " .. PENS[S.pen]))
+    if S.touch then
+        local x, y, w, h = touchModeRect(2)
+        smudge.rounded_rect(x, y, w, h, 6, S.slitherMode == "line", S.slitherMode == "line" and true or 2)
+        smudge.text(x + w // 2, y + 18, "Line", "ui12", "bold", "center", S.slitherMode ~= "line")
+        x, y, w, h = touchModeRect(1)
+        smudge.rounded_rect(x, y, w, h, 6, S.slitherMode == "cross", S.slitherMode == "cross" and true or 2)
+        smudge.text(x + w // 2, y + 18, "Cross", "ui12", "bold", "center", S.slitherMode ~= "cross")
+    end
     local gx, gy, s, helpY = layout()
     local font = s >= 44 and "ui12" or "ui10"
     local lh = smudge.line_height(font)
@@ -67,7 +80,9 @@ function M.draw()
     end
     if B.drawSolved() then return end
     if S.touch then
-        B.drawHelp(helpY, "Tap an edge: line, cross, empty")
+        local help = S.slitherMode == "line" and "Tap an edge: line or empty" or
+            (S.slitherMode == "cross" and "Tap an edge: cross or empty" or "Tap an edge: line, cross, empty")
+        B.drawHelp(helpY, help)
         smudge.button_hints("", "", "", "")
     else
         B.drawHelp(helpY, S.pen == 1 and "Confirm: pen to draw lines" or
@@ -117,6 +132,22 @@ end
 
 function M.tap(x, y)
     if B.commonTap(x, y) then return end
+    if S.touch then
+        local bx, by, bw, bh = touchModeRect(2)
+        if smudge.in_rect(x, y, bx, by, bw, bh) then
+            if S.slitherMode == "line" then S.slitherMode = nil else S.slitherMode = "line" end
+            S.note = nil
+            smudge.request_update()
+            return
+        end
+        bx, by, bw, bh = touchModeRect(1)
+        if smudge.in_rect(x, y, bx, by, bw, bh) then
+            if S.slitherMode == "cross" then S.slitherMode = nil else S.slitherMode = "cross" end
+            S.note = nil
+            smudge.request_update()
+            return
+        end
+    end
     local gx, gy, s = layout()
     -- The nearest edge: a horizontal one on the nearest row of dots or a
     -- vertical one on the nearest column, whichever line is closer.
@@ -134,7 +165,13 @@ function M.tap(x, y)
         e = SL.hEdge(n, hr, hc)
     end
     if not e or math.min(dh, dv) > 0.4 then return end
-    setEdge(e, (P.cur[e] + 1) % 3)
+    if S.slitherMode == "line" then
+        setEdge(e, P.cur[e] == 1 and 0 or 1)
+    elseif S.slitherMode == "cross" then
+        setEdge(e, P.cur[e] == 2 and 0 or 2)
+    else
+        setEdge(e)
+    end
 end
 
 return M

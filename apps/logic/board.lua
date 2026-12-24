@@ -8,7 +8,7 @@ local B = {}
 function B.top() return S.m.top_padding + S.m.header_height + 8 end
 
 -- The Menu button (touch only), right of the status line.
-function B.menuRect() return S.w - 16 - 96, B.top(), 96, 44 end
+function B.menuRect() return S.w - 16 - 96, B.top(), 96, 56 end
 
 -- The board's room under the status line, above a line of help: x, y, w, h.
 function B.boardRoom()
@@ -17,14 +17,16 @@ function B.boardRoom()
 end
 
 -- Header and status line.
-function B.drawTop(status)
+function B.drawTop(status, maxStatusWidth)
     smudge.header(S.KINDS[S.kind].name, S.levelText(S.kind, S.level))
     local y = B.top()
-    smudge.text(16, y + 12, S.formatTime(S.elapsed()) .. "   " .. status, "ui12", "bold", "left", true)
+    local statusText = S.formatTime(S.elapsed()) .. "   " .. status
+    local font = maxStatusWidth and smudge.text_width(statusText, "ui12", "bold") > maxStatusWidth and "ui10" or "ui12"
+    smudge.text(16, y + 12, statusText, font, "bold", "left", true)
     if S.touch then
         local x, ry, w, h = B.menuRect()
         smudge.rounded_rect(x, ry, w, h, 6, false, 2)
-        smudge.text(x + w // 2, ry + 12, "Menu", "ui12", "bold", "center", true)
+        smudge.text(x + w // 2, ry + 18, "Menu", "ui12", "bold", "center", true)
     end
 end
 
