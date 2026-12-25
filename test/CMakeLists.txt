@@ -196,6 +196,8 @@ add_test(NAME CrashTaskContextRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_crash_task_context.py)
 add_test(NAME CrashReportSaveRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_crash_report_save.py)
+add_test(NAME CacheSafeMemcpyCheck
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_check_cache_safe_memcpy.py)
 add_test(NAME EpubBookMetadataBounds
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_epub_book_metadata_bounds.py)
 add_test(NAME EpubMetadataBuildIo
