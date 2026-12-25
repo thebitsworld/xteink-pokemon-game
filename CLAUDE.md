@@ -5,12 +5,17 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. Earlier handoff notes are archived in
 [docs/development/handoff-history.md](docs/development/handoff-history.md) (and git history before 2026-10-08).
 
-## Where things stand (2026-12-22, v2.19.1 released; main = the release)
+## Where things stand (2026-12-25, v2.19.1 released; main is ahead of it)
 
 - Open work, on-unit checks, ideas and the owner's decisions: [PLAN.md](PLAN.md) only. What shipped:
   [CHANGELOG.md](CHANGELOG.md). Every earlier handoff note (feature history, measurements, how things were found):
   [docs/development/handoff-history.md](docs/development/handoff-history.md) - read the part about an area before
   working on it again.
+- **On main since v2.19.1 (2026-12-25, unreleased, tried on no unit):** batch 1 of the owner's list, PLAN 202, 203, 205,
+  206, 208, 209, 211. Later batches: PLAN "Việc đã chọn"; the on-unit checks wait for one session at the end ("Thử trên
+  máy một thể"). Bisecting: e15f8452e and 51c2ca679 alone fail `ChapterHtmlSlimParserTest`.
+- Linux laptop: pio is in `~/.venv-pio` (Plus: `~/.venv-pio620`, `PLATFORMIO_CORE_DIR=~/.platformio-s31`); configure the
+  host tests with `-DPython3_EXECUTABLE=/usr/bin/python3`, or `PokemonEffectArtTest` fails for want of Pillow.
 - v2.11.0 (2026-12-15): the Library scan goes on where it stopped and fills a new card's Library at 100 / 500 / 2,000 /
   5,000 books; an index of a cut-short scan's first books is marked (`/.crosspoint/library.partial`); covers no longer
   hold the S3 scan; Use Book Metadata in Library > More (turning it off stops a running scan, `restartFlag`);
