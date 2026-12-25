@@ -27,6 +27,7 @@ StrId failureMessageFor(const OtaUpdater::OtaUpdaterError error) {
   if (error == OtaUpdater::HASH_MISMATCH_ERROR) return StrId::STR_UPDATE_HASH_MISMATCH;
   if (error == OtaUpdater::WRONG_DEVICE_ERROR) return StrId::STR_FIRMWARE_WRONG_DEVICE;
   if (error == OtaUpdater::SD_CARD_FULL_ERROR) return StrId::STR_SD_CARD_FULL;
+  if (error == OtaUpdater::FLASH_VERIFY_ERROR) return StrId::STR_FIRMWARE_VERIFY_FAILED;
   return StrId::STR_UPDATE_FAILED;
 }
 

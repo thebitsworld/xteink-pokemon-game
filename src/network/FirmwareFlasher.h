@@ -33,14 +33,17 @@ enum class Result {
   READ_FAIL,
   ERASE_FAIL,
   WRITE_FAIL,
+  VERIFY_FAIL,  // the flash read back after writing is not the validated image; the running firmware stays selected
   OTADATA_FAIL,
 };
 
-// Progress callback: called after every chunk write. `written`/`total` are bytes.
+// Progress callback: called after every chunk written and while the image is read back. `written`/`total` are bytes
+// of the image; the last sixteenth is the read-back, so `written` reaches `total` only once the flash was checked.
 using ProgressCb = void (*)(size_t written, size_t total, void* ctx);
 
 // Open `sdPath`, validate it looks like an ESP32 image, then stream it into the
-// next OTA app partition with interleaved 64 KiB erase + sector writes. On
+// next OTA app partition with interleaved 64 KiB erase + sector writes, and read
+// the flash back to compare it with the validated image (VERIFY_FAIL). On
 // success switches otadata via ota_boot::switchTo. Caller is responsible for
 // ESP.restart() afterwards.
 //
@@ -61,14 +64,23 @@ Result flashFromSdPath(const char* sdPath, ProgressCb onProgress, void* ctx);
 // success so the caller can immediately reread it for flashing.
 Result validateImageFile(const char* sdPath, size_t partitionSize);
 
+// What a validated image must look like in flash. Set only by a successful
+// validateOpenImageFile().
+struct ValidatedImage {
+  size_t size = 0;          // the whole file
+  size_t hashedSize = 0;    // header, segments and padding: the bytes `sha256` covers
+  uint8_t sha256[32] = {};  // also the file's last 32 bytes when the image carries an appended digest
+};
+
 // Validate an already-open image and rewind it on success. The caller keeps
 // ownership of `file`, allowing the OTA path to validate and flash the same
 // file object without a pathname re-open window.
-Result validateOpenImageFile(HalFile& file, size_t partitionSize);
+Result validateOpenImageFile(HalFile& file, size_t partitionSize, ValidatedImage& image);
 
-// Flash a file that validateOpenImageFile() has just accepted. This function
-// never reopens `file`; the caller must keep it open until this returns.
-Result flashValidatedFile(HalFile& file, ProgressCb onProgress, void* ctx);
+// Flash a file that validateOpenImageFile() has just accepted, with the `image`
+// it filled in. This function never reopens `file`; the caller must keep it open
+// until this returns.
+Result flashValidatedFile(HalFile& file, const ValidatedImage& image, ProgressCb onProgress, void* ctx);
 
 const char* resultName(Result r);
 
