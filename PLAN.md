@@ -2,7 +2,7 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-23 (mới 205-215 học từ CrossInk 2.1.0 RC, mục P2). Trước đó 2026-12-22 (phát hành v2.19.1: 204 X4 Classic lật trang và bóng chữ; phát hành v2.19.0: 201; mới 202, 203; trước đó v2.18.0: 198, 199, 200; 200 gộp vào main, chờ thử trên máy; mới 200 font có sẵn chỉ còn chữ Anh / Việt, font đi kèm gói ngôn ngữ; mới 198 Vạn Quyển hiện máu, 199 hình tượng nam / nữ). Trước đó 2026-12-18 (phát hành v2.17.0: 197 quét mượt hơn, thêm Chéo / Phải sang trái, 196 thanh thiên kiếp; mới 197 hiệu ứng chuyển màn kiểu quét trên Plus; phát hành v2.16.0: 8 tay cầm Bluetooth Plus, 194 log nút nguồn X4C; 8 tay cầm Bluetooth trên Plus sửa, chủ thử: chạy; phát hành v2.15.0; mới 196 thanh máu Vạn Quyển sau menu; 195 điều khiển thống nhất: chủ duyệt, merge vào main; mới 194 X4C Desk nháy màn / mở lại; 193 tab Pokémon và Vạn Quyển là trang có nút vào game: chủ duyệt, merge vào main; 134 app Lua trong vùng an toàn, đã chụp lại kiểm; bỏ Bazaar, Block Drop, Cult Ledger, Toy Front; 20 bỏ (sạc ~888 mA ở 71%); B2 v2.13.0 chủ thử: ổn, đóng nhóm, 188 sang K; 8 bỏ; 9, 109 ổn. Trước đó cùng ngày: 149, 186, 143 sửa; 156, 192, 3 và việc thử trên Plus 10, 72-76, 80, 81, 83, 107, 108 bỏ). Trước đó 2026-12-17 đêm (phát hành v2.14.0; X4 bỏ Desk, Desk PC tắt mặc định, 189 xong, Vạn Quyển X4; mới 192; 191 X4 Classic theo X4 Pro; mới 190 nghe nhạc MP3 / FLAC; 4-7 và 49 thử trên máy: ổn; phát hành v2.13.0: nhóm B2 178, 180-185 và việc ngày 17; 53, 115 bỏ; đối chiếu lại với main d0ed2650c, đã push: 3, 160, 161, 163, 166, 167 và phần nhỏ của 134 đã làm; 114, 142, 177, 187 bỏ; 148 / 179 smoke đã sửa). Trước đó cùng ngày (đối chiếu với code: mục đã làm ở nhóm A chuyển sang B2 "Trên main, chưa phát hành", 157-158 sang "Đã xong", CBZ 119/144-147 sang "Đã bỏ", 162 và 164 đã có sẵn, 152 gộp vào 179; mới 186-188). Trước đó cùng ngày (180 TTF đầy đủ mọi máy có PSRAM; 185 font giao diện Plus gọn lại, nén, giải nén lên PSRAM: đã làm; Hỏi AI bật lại trên Plus - 184). Trước đó 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-25 (dọn: 154, 198, 199 sang "Đã xong", 151 sang "Đã bỏ"). Trước đó 2026-12-23 (mới 205-215 học từ CrossInk 2.1.0 RC, mục P2). Trước đó 2026-12-22 (phát hành v2.19.1: 204 X4 Classic lật trang và bóng chữ; phát hành v2.19.0: 201; mới 202, 203; trước đó v2.18.0: 198, 199, 200; 200 gộp vào main, chờ thử trên máy; mới 200 font có sẵn chỉ còn chữ Anh / Việt, font đi kèm gói ngôn ngữ; mới 198 Vạn Quyển hiện máu, 199 hình tượng nam / nữ). Trước đó 2026-12-18 (phát hành v2.17.0: 197 quét mượt hơn, thêm Chéo / Phải sang trái, 196 thanh thiên kiếp; mới 197 hiệu ứng chuyển màn kiểu quét trên Plus; phát hành v2.16.0: 8 tay cầm Bluetooth Plus, 194 log nút nguồn X4C; 8 tay cầm Bluetooth trên Plus sửa, chủ thử: chạy; phát hành v2.15.0; mới 196 thanh máu Vạn Quyển sau menu; 195 điều khiển thống nhất: chủ duyệt, merge vào main; mới 194 X4C Desk nháy màn / mở lại; 193 tab Pokémon và Vạn Quyển là trang có nút vào game: chủ duyệt, merge vào main; 134 app Lua trong vùng an toàn, đã chụp lại kiểm; bỏ Bazaar, Block Drop, Cult Ledger, Toy Front; 20 bỏ (sạc ~888 mA ở 71%); B2 v2.13.0 chủ thử: ổn, đóng nhóm, 188 sang K; 8 bỏ; 9, 109 ổn. Trước đó cùng ngày: 149, 186, 143 sửa; 156, 192, 3 và việc thử trên Plus 10, 72-76, 80, 81, 83, 107, 108 bỏ). Trước đó 2026-12-17 đêm (phát hành v2.14.0; X4 bỏ Desk, Desk PC tắt mặc định, 189 xong, Vạn Quyển X4; mới 192; 191 X4 Classic theo X4 Pro; mới 190 nghe nhạc MP3 / FLAC; 4-7 và 49 thử trên máy: ổn; phát hành v2.13.0: nhóm B2 178, 180-185 và việc ngày 17; 53, 115 bỏ; đối chiếu lại với main d0ed2650c, đã push: 3, 160, 161, 163, 166, 167 và phần nhỏ của 134 đã làm; 114, 142, 177, 187 bỏ; 148 / 179 smoke đã sửa). Trước đó cùng ngày (đối chiếu với code: mục đã làm ở nhóm A chuyển sang B2 "Trên main, chưa phát hành", 157-158 sang "Đã xong", CBZ 119/144-147 sang "Đã bỏ", 162 và 164 đã có sẵn, 152 gộp vào 179; mới 186-188). Trước đó cùng ngày (180 TTF đầy đủ mọi máy có PSRAM; 185 font giao diện Plus gọn lại, nén, giải nén lên PSRAM: đã làm; Hỏi AI bật lại trên Plus - 184). Trước đó 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
 chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
@@ -304,12 +304,6 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      làm bìa thiếu. Kèm (40b61eb6a): phím lúc đọc OPF bị tính "failed" (đọc ZIP coi dừng là đọc xong) - giờ là
      "cancelled"; chép bìa nén ra thẻ cũng dừng được (4,3 s một cuốn). Bản X3 40b61eb6a đã chép vào thẻ.
 
-151. **BỎ (2026-12-15, chủ: đổi lại cách dùng phím cũ; 8dc5f17bc hoàn tác f8a68f614; bce2a3233 giữ kiểu mới sau
-     Cài đặt > Điều khiển > Kiểu phím, mặc định Cũ)** [nhỏ] **Thử phím mới trên X3** (2026-12-14, chủ chọn): máy không cảm ứng (X3, X4, X4 Classic) bấm phím
-     trước = lên/xuống (giữ = lật trang), phím cạnh = lật trang danh sách / bước ngang, **giữ phím cạnh = đổi tab**
-     (cứ 0,8 s thêm một tab); menu và Cài đặt theo lại CrossInk gốc (phím trước lên/xuống, phím cạnh đổi nhóm/giá trị).
-     Thử trên simulator X3; bản X3 f8a68f614 ở C:/Users/VuTQ/firmware-test (thẻ đã rút, chưa chép). Xem trên máy: menu
-     trong sách, Pokémon/Vạn Quyển, ngang màn hình. X4 thường không có máy để thử.
 153. **(máy)** [nhỏ] **X4 Pro chậm từ lúc bật máy sau khi lên v2.10.0** (2026-12-14, một người dùng, thẻ 11k sách):
      Thư viện ghi "1/951 Đang cập nhật..." = việc quét ngầm đang chạy. Trên S3 nó chạy ở lõi riêng nhưng dùng chung thẻ
      và không dừng khi bấm/chạm, nên mọi lần đọc thẻ của Hôm nay/Thư viện phải chờ. Sửa (4587dbc39, v2.10.x): sau mỗi
@@ -400,11 +394,6 @@ Không còn việc (62-64 bỏ, 2026-12-06).
      64 ô, mở thẳng bằng FsFile::open(dir, index) rồi so tên; lưu /.crosspoint/path-places.bin trước khi ngủ.** X4 Pro
      sau khi nạp: không còn dòng STALL khi chuyển tab; Hôm nay có danh sách sau 0,2 s, vẽ xong ~1,8 s; Thư viện lần
      làm mới đầu ~1,4 s (phần còn lại là vẽ + e-ink). Plus đã nạp, chưa đo. X3: bản 803519f2d chưa lên thẻ.
-154. **(máy)** [?] **Metalio Plus thấy tay cầm Bluetooth nhưng không kết nối được** (2026-12-14, chủ báo, ghi lại để
-     làm sau): Cài đặt > Hệ thống > Bluetooth quét ra tay cầm, ghép không xong. Tay cầm ShanWan Q36, chế độ HID, đã
-     ghép được với các máy Xteink (X4 Pro chạy NimBLE-Arduino): lỗi nằm ở phía Plus. Chưa biết màn hình báo gì. Plus dùng lớp NimBLEIdf của mình trên host NimBLE của IDF (chỉ UUID 16-bit, một
-     client, chưa thử ghép thật trên S31 - xem bullet Bluetooth trên Metalio Plus trong CLAUDE.md). Bắt đầu bằng một
-     bản thử có CROSSINK_SERIAL_INPUT + FREEINK_BLE_HID_REPORT_DEBUG=1, đọc log serial lúc ghép.
 155. **(máy)** [nhỏ] **Thử Carousel bìa nghiêng trên máy** (làm 2026-12-15, chủ yêu cầu 2026-12-14 "bìa hai bên phải
      nghiêng như CrossInk"; v2.11.0): xem "Đã xong" 2026-12-15. X4 Pro và Plus của chủ chạy Carousel từ 2026-12-17 (đợt
      182 rút gọn Carousel). Còn xem: thời gian vẽ Hôm nay trên X3 (đọc bìa 5 lần thay vì 3), máy xoay ngang.
@@ -472,40 +461,6 @@ từ tông môn trở đi; chưa thử trên X3/X4/X4 Classic. Gói ảnh trên 
      4. Máy nhận còn v2.18.0: đồng bộ đầy đủ vẫn xong phần khác và máy gửi báo thiếu Vạn Quyển; gửi riêng Vạn
         Quyển thì báo máy kia cần firmware mới. Máy v2.18.0 gửi sang máy mới vẫn được.
      Lỗi thấy khi thử, có sẵn trên main: mục 202.
-
-198. [nhỏ] **Vạn Quyển: hiện máu hiện tại của người và linh thú** (chủ báo 2026-12-20: không chỗ nào hiện). Bây giờ chỉ
-     trận đánh có thanh máu (`drawHpBar`), bản đồ bí cảnh ghi "Thương N%" của người; máu linh thú (`Beast::wound`,
-     kiệt sức `BEAST_FAINTED`) không hiện ngoài trận. Đề xuất: Động phủ thêm dòng máu người và hộ pháp (thanh + số,
-     "đọc N phút để hồi đầy": 2% mỗi phút, `HEAL_PERCENT_PER_MINUTE`); trang Linh thú ghi máu từng con hoặc "Kiệt sức ·
-     đọc N phút". Kiểm trên giả lập X3 / X4 Pro / Plus, dọc và ngang (Động phủ chật: xem 196). Chủ: làm (2026-12-20).
-     Đã làm trên nhánh `feat/vanquyen-hp-gender`: Động phủ một dòng "Sinh lực 201/336 · Băng Giao 160/160 · đọc 20 phút
-     để hồi đầy" dưới thanh linh khí (ngang: một dòng, bỏ số phút khi không vừa), mỗi linh thú "Sinh lực 105/150 (đọc
-     15 phút để hồi đầy)" hoặc "Kiệt sức" đầu dòng; lib `cultivatorHp`, `beastHp`, `minutesToHeal` (cùng tốc độ với
-     heal(): Phượng Hoàng, bí tịch Thủy). Giả lập X3 dọc / ngang, Plus: đúng. Chủ duyệt, merge vào main 2026-12-20 (v2.18.0).
-199. [vừa] **Vạn Quyển: chọn hình tượng nam / nữ** (chủ yêu cầu nghiên cứu 2026-12-20). Chữ trong game không có từ
-     chỉ giới (đã rà `STR_VQ_*` tiếng Việt và tiếng Anh), nên chỉ cần đổi ảnh. Nhân vật có trong:
-     - sprite `tusi-thien` (ngồi thiền), ghép lên nền hang khi tạo ảnh: `dong-phu` dọc / ngang (Động phủ, trang tab
-       Vạn Quyển) - nền hang dùng lại được, chỉ cần sprite nữ;
-     - nền bão vẽ sẵn nhân vật: `thien-kiep` và `dot-pha` (dọc / ngang, cắt từ một ảnh bão mỗi hướng), nền ngủ `ngu`
-       (vách núi) - cần vẽ lại bản nữ;
-     - `tusi-ra-chieu` (người phía ta trong trận, 1-bit 128 px và 256 px trên Plus), `ban-do-dao-huu` (icon bản đồ bí
-       cảnh); `tam-ma` (tâm ma giống chính nhân vật, art-todo 1) nên có bản nữ.
-     Ảnh cần vẽ (ChatGPT như bộ cũ, theo một tờ nhân vật nữ mới giống `tusi-bang`: đứng trước, nghiêng, thiền, ra
-     chiêu): tờ nhân vật, `tusi-thien`, `tusi-ra-chieu`, `ban-do-dao-huu`, bão dọc, bão ngang, `ngu`, `tam-ma` = 8 ảnh.
-     Code: một byte giới trong save (`SAVE_VERSION` 17 -> 18, save cũ = nam); chọn ở màn đầu game (`fresh_`) và đổi
-     được ở trang Chi tiết (hoặc khi chuyển thế); `artPath` thử tên có hậu tố `-nu` trước, thiếu thì dùng ảnh nam (gói
-     ảnh cũ vẫn chạy); `scripts/generate_vanquyen_art.py` tạo cả hai bộ. Gói ảnh hiện 6,8 MB; bộ nữ thêm ước ~1-1,5 MB
-     (các nền 3 độ rộng 480 / 528 / 684, dọc và ngang). Không tốn flash đáng kể (chỉ code chọn tên ảnh và một màn
-     chọn). Chủ: làm (2026-12-20). Đã làm trên nhánh `feat/vanquyen-hp-gender`, khác bản nghiên cứu: chọn ở Cài đặt >
-     Ứng dụng > Nhân vật Vạn Quyển Nam / Nữ (`vanQuyenLook`, cạnh Hướng màn hình Vạn Quyển), không thêm byte vào save
-     (màn ngủ và trang tab đọc thẳng cài đặt). Ảnh "-nu" có thì dùng, thiếu thì dùng ảnh nam; script tạo ảnh ra cả bộ
-     "-nu" (bộ nam ra giống hệt trước). Prompt: [vanquyen-art-todo.md](docs/development/vanquyen-art-todo.md) mục 14
-     (7 ảnh; tờ nhân vật cho cả ngồi thiền và ra chiêu). Giả lập X3 với ảnh nữ giả: Động phủ và trang tab lấy đúng ảnh
-     "-nu". 2026-12-20: chủ gửi 7 ảnh (lần đầu ChatGPT vẽ chibi, prompt đã sửa cho tỉ lệ người lớn), vào inkdex
-     (19db17c), gói ảnh tạo lại: thêm 35 file "-nu" (19 -> 22 MB chưa nén), ảnh nam không đổi byte nào; giả lập X3
-     hiện nhân vật nữ ở trang tab và Động phủ. Thiên kiếp ngang và màn ngủ nữ ban đầu là ngồi thiền giữa bão; chủ vẽ lại cùng
-     ngày (đứng giữa bão, ngủ trời quang như bản nam; inkdex 8adb666), gói ảnh mới
-     C:/Users/VuTQ/firmware-builds/vanquyen-art-nu2 (8.589.169 B), đã thay gói trên v2.18.0 (chủ: "thay"). Chủ duyệt, merge vào main 2026-12-20 (v2.18.0, gói ảnh mới trong bản phát hành).
 
 ## N. Ý tưởng từ TSM Reader (xem 2026-12-10, chờ chủ dự án chọn)
 
@@ -709,6 +664,12 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
   bìa đầu tiên hiện ngay, vẽ lại mỗi 1 s thay vì 2 s): chủ "thôi, không làm nữa".
 - 2026-12-16: 175 thử đồng bộ ngày giờ v2.11.1 trên X3 / X4 Pro và 176 ghi lý do lỗi lên màn hình: chủ báo máy thật đã
   đồng bộ bình thường. Nhánh local `ntp-diagnostics-042821a` (042821a58) giữ phần lý do lỗi nếu cần lại.
+- 2026-12-15: **151** (chủ: đổi lại cách dùng phím cũ; 8dc5f17bc hoàn tác f8a68f614; bce2a3233 giữ kiểu mới sau
+  Cài đặt > Điều khiển > Kiểu phím, mặc định Cũ) **Thử phím mới trên X3** (2026-12-14, chủ chọn): máy không cảm ứng (X3, X4, X4 Classic) bấm phím
+  trước = lên/xuống (giữ = lật trang), phím cạnh = lật trang danh sách / bước ngang, **giữ phím cạnh = đổi tab**
+  (cứ 0,8 s thêm một tab); menu và Cài đặt theo lại CrossInk gốc (phím trước lên/xuống, phím cạnh đổi nhóm/giá trị).
+  Thử trên simulator X3; bản X3 f8a68f614 ở C:/Users/VuTQ/firmware-test (thẻ đã rút, chưa chép). Xem trên máy: menu
+  trong sách, Pokémon/Vạn Quyển, ngang màn hình. X4 thường không có máy để thử.
 - 2026-12-11: đọc PDF trên máy (đề xuất: PDF quét chép ảnh JPEG thành `.cbz` như MOBI; PDF chữ ghép lại thành EPUB).
   Chủ máy: bỏ qua. PDF chữ nếu cần thì chuyển trên máy tính (xem 146).
 - 2026-12-06: 11 thử các game Lua còn lại trên Plus; 58 chơi Lua hai máy qua ESP-NOW (bỏ việc về game Lua).
@@ -728,11 +689,45 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
+- **2026-12-20 (v2.18.0, chưa thử trên máy)**: **198** **Vạn Quyển: hiện máu hiện tại của người và linh thú** (chủ báo 2026-12-20: không chỗ nào hiện). Bây giờ chỉ
+  trận đánh có thanh máu (`drawHpBar`), bản đồ bí cảnh ghi "Thương N%" của người; máu linh thú (`Beast::wound`,
+  kiệt sức `BEAST_FAINTED`) không hiện ngoài trận. Đề xuất: Động phủ thêm dòng máu người và hộ pháp (thanh + số,
+  "đọc N phút để hồi đầy": 2% mỗi phút, `HEAL_PERCENT_PER_MINUTE`); trang Linh thú ghi máu từng con hoặc "Kiệt sức ·
+  đọc N phút". Kiểm trên giả lập X3 / X4 Pro / Plus, dọc và ngang (Động phủ chật: xem 196). Chủ: làm (2026-12-20).
+  Đã làm trên nhánh `feat/vanquyen-hp-gender`: Động phủ một dòng "Sinh lực 201/336 · Băng Giao 160/160 · đọc 20 phút
+  để hồi đầy" dưới thanh linh khí (ngang: một dòng, bỏ số phút khi không vừa), mỗi linh thú "Sinh lực 105/150 (đọc
+  15 phút để hồi đầy)" hoặc "Kiệt sức" đầu dòng; lib `cultivatorHp`, `beastHp`, `minutesToHeal` (cùng tốc độ với
+  heal(): Phượng Hoàng, bí tịch Thủy). Giả lập X3 dọc / ngang, Plus: đúng. Chủ duyệt, merge vào main 2026-12-20 (v2.18.0).
+- **2026-12-20 (v2.18.0, chưa thử trên máy)**: **199** **Vạn Quyển: chọn hình tượng nam / nữ** (chủ yêu cầu nghiên cứu 2026-12-20). Chữ trong game không có từ
+  chỉ giới (đã rà `STR_VQ_*` tiếng Việt và tiếng Anh), nên chỉ cần đổi ảnh. Nhân vật có trong:
+  - sprite `tusi-thien` (ngồi thiền), ghép lên nền hang khi tạo ảnh: `dong-phu` dọc / ngang (Động phủ, trang tab
+  Vạn Quyển) - nền hang dùng lại được, chỉ cần sprite nữ;
+  - nền bão vẽ sẵn nhân vật: `thien-kiep` và `dot-pha` (dọc / ngang, cắt từ một ảnh bão mỗi hướng), nền ngủ `ngu`
+  (vách núi) - cần vẽ lại bản nữ;
+  - `tusi-ra-chieu` (người phía ta trong trận, 1-bit 128 px và 256 px trên Plus), `ban-do-dao-huu` (icon bản đồ bí
+  cảnh); `tam-ma` (tâm ma giống chính nhân vật, art-todo 1) nên có bản nữ.
+  Ảnh cần vẽ (ChatGPT như bộ cũ, theo một tờ nhân vật nữ mới giống `tusi-bang`: đứng trước, nghiêng, thiền, ra
+  chiêu): tờ nhân vật, `tusi-thien`, `tusi-ra-chieu`, `ban-do-dao-huu`, bão dọc, bão ngang, `ngu`, `tam-ma` = 8 ảnh.
+  Code: một byte giới trong save (`SAVE_VERSION` 17 -> 18, save cũ = nam); chọn ở màn đầu game (`fresh_`) và đổi
+  được ở trang Chi tiết (hoặc khi chuyển thế); `artPath` thử tên có hậu tố `-nu` trước, thiếu thì dùng ảnh nam (gói
+  ảnh cũ vẫn chạy); `scripts/generate_vanquyen_art.py` tạo cả hai bộ. Gói ảnh hiện 6,8 MB; bộ nữ thêm ước ~1-1,5 MB
+  (các nền 3 độ rộng 480 / 528 / 684, dọc và ngang). Không tốn flash đáng kể (chỉ code chọn tên ảnh và một màn
+  chọn). Chủ: làm (2026-12-20). Đã làm trên nhánh `feat/vanquyen-hp-gender`, khác bản nghiên cứu: chọn ở Cài đặt >
+  Ứng dụng > Nhân vật Vạn Quyển Nam / Nữ (`vanQuyenLook`, cạnh Hướng màn hình Vạn Quyển), không thêm byte vào save
+  (màn ngủ và trang tab đọc thẳng cài đặt). Ảnh "-nu" có thì dùng, thiếu thì dùng ảnh nam; script tạo ảnh ra cả bộ
+  "-nu" (bộ nam ra giống hệt trước). Prompt: [vanquyen-art-todo.md](docs/development/vanquyen-art-todo.md) mục 14
+  (7 ảnh; tờ nhân vật cho cả ngồi thiền và ra chiêu). Giả lập X3 với ảnh nữ giả: Động phủ và trang tab lấy đúng ảnh
+  "-nu". 2026-12-20: chủ gửi 7 ảnh (lần đầu ChatGPT vẽ chibi, prompt đã sửa cho tỉ lệ người lớn), vào inkdex
+  (19db17c), gói ảnh tạo lại: thêm 35 file "-nu" (19 -> 22 MB chưa nén), ảnh nam không đổi byte nào; giả lập X3
+  hiện nhân vật nữ ở trang tab và Động phủ. Thiên kiếp ngang và màn ngủ nữ ban đầu là ngồi thiền giữa bão; chủ vẽ lại cùng
+  ngày (đứng giữa bão, ngủ trời quang như bản nam; inkdex 8adb666), gói ảnh mới
+  C:/Users/VuTQ/firmware-builds/vanquyen-art-nu2 (8.589.169 B), đã thay gói trên v2.18.0 (chủ: "thay"). Chủ duyệt, merge vào main 2026-12-20 (v2.18.0, gói ảnh mới trong bản phát hành).
 - **2026-12-18 (v2.16.0)**: **8** **Tay bấm / tay cầm Bluetooth trên Plus** (trước đó bỏ, chủ mở lại khi
   ShanWan Q36 dùng được trên X4 Pro và X3 mà không dùng được trên Plus): lỗi trong shim NimBLEIdf - số phiếu của thao
   tác mới lấy từ phiếu cũ còn bit "xong", nên sau bước kết nối mọi callback GATT bị bỏ, tìm dịch vụ HID chờ hết 35 s.
   Sửa `beginOp`, thêm trao đổi MTU khi kết nối (như NimBLE-Arduino), log `-DNIMBLE_IDF_DEBUG=1`. Chủ thử trên Plus: Q36
   chạy. `flash_plus.py log` không còn reset máy (mở cổng không DTR/RTS).
+  Đây cũng là mục **154** (chủ báo 2026-12-14: Plus quét ra tay cầm Q36 nhưng ghép không xong).
 - **2026-12-18 (v2.15.0)**: **195** **Điều khiển thống nhất trên mọi máy** (chủ duyệt, merge vào main 2026-12-18; chủ báo cùng ngày:
   X4 Pro "Kiểu màn Hôm nay" chỉ đổi tên khi chạm, không là công tắc như X3; thiết kế đã duyệt
   https://claude.ai/artifact/7o9ZX1zeLCjW5AVaw7w9mj). Đã làm: Cài đặt - bật/tắt là công tắc tròn, 2-3 lựa chọn ngắn
