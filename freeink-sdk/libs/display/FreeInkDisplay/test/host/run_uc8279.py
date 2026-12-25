@@ -45,9 +45,12 @@ class EpdBus {
 public:
   std::vector<uint8_t> oldPlane, newPlane, lastBank, rawRegisters, lastBwBank;
   unsigned refreshes=0;
-  void cmd(uint8_t c) { command=c; if(c==0x12) ++refreshes; }
-  void data(uint8_t) {}
+  uint64_t hash=1469598103934665603ull;  // xteink-pokemon: FNV-1a of every command and byte
+  void mix(const uint8_t* p, size_t n) { for(size_t i=0; i<n; ++i) hash=(hash^p[i])*1099511628211ull; }
+  void cmd(uint8_t c) { command=c; mix(&c,1); if(c==0x12) ++refreshes; }
+  void data(uint8_t b) { mix(&b,1); }
   void data(const uint8_t* p, size_t n) {
+    mix(p,n);
     if(command == 0x20 && n == 42) lastBwBank.assign(p,p+n);
     if(n == 49) {
       if(command == 0x20) rawRegisters.clear();
@@ -60,20 +63,23 @@ public:
     auto& dst = c == 0x10 ? oldPlane : newPlane;
     dst.assign(p,p+size_t(h)*wb);
     for(auto& b : dst) b = ~b;
+    mix(&c,1); mix(dst.data(),dst.size());
   }
   void sendPlaneFlipped(uint8_t c, const uint8_t* p, uint16_t h, uint16_t wb) {
     (c == 0x10 ? oldPlane : newPlane).assign(p,p+size_t(h)*wb);
+    mix(&c,1); mix(p,size_t(h)*wb);
   }
   void fillPlane(uint8_t c, uint8_t v, uint16_t h, uint16_t wb) {
     (c == 0x10 ? oldPlane : newPlane).assign(size_t(h)*wb,v);
+    mix(&c,1); mix(&v,1);
   }
   void reset(int) {}
   void waitBusy(const char*) {}
   void waitRefreshComplete(const char*) {}
   struct Pins { int8_t busy=0; };
   Pins pins() const { return {}; }
-  struct Transaction { void writeBytes(const uint8_t*, size_t) {} void end() {} };
-  Transaction beginTxn() { return {}; }
+  struct Transaction { EpdBus* bus; void writeBytes(const uint8_t* p, size_t n) { bus->mix(p,n); } void end() {} };
+  Transaction beginTxn() { return {this}; }
 };
 }
 ''')

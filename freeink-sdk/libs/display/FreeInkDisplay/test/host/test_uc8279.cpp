@@ -4,7 +4,44 @@
 #include "driver/Uc8279Driver.h"
 #include "lut/Uc8279X3Luts.h"
 
+// xteink-pokemon: everything the X3's UC8279d driver sends over one long session, as one hash.
+static uint64_t sessionHash() {
+  using namespace freeink;
+  constexpr size_t n = 792 / 8 * 528;
+  EpdBus bus;
+  Uc8279Driver d;
+  std::vector<uint8_t> a(n, 0x88), b(n, 0x3C), lsb(n, 0xAA), msb(n, 0xCC);
+  const auto gray = [&](GrayscaleMode mode) {
+    d.beginGrayscale(bus, a.data(), mode, RefreshMode::Half, false);
+    d.copyGrayscaleLsb(bus, lsb.data());
+    d.copyGrayscaleMsb(bus, msb.data());
+    d.displayGray(bus, a.data(), false, nullptr, mode != GrayscaleMode::Overlay);
+    d.cleanupGrayscaleBuffers(bus, a.data());
+  };
+  d.begin(bus);
+  d.display(bus, a.data(), nullptr, RefreshMode::Fast, false);
+  d.display(bus, b.data(), nullptr, RefreshMode::Fast, true);
+  d.display(bus, a.data(), nullptr, RefreshMode::Fast, false);
+  d.display(bus, b.data(), nullptr, RefreshMode::Half, false);
+  for (auto mode : {GrayscaleMode::Overlay, GrayscaleMode::Absolute, GrayscaleMode::Direct}) {
+    gray(mode);
+    d.display(bus, b.data(), nullptr, RefreshMode::Fast, false);
+    gray(mode);
+    d.display(bus, b.data(), nullptr, RefreshMode::Full, false);
+  }
+  d.requestResync(1);
+  d.display(bus, a.data(), nullptr, RefreshMode::Fast, false);
+  d.deepSleep(bus);
+  d.begin(bus);
+  d.display(bus, b.data(), nullptr, RefreshMode::Fast, false);
+  return bus.hash;
+}
+
 int main() {
+  // The bytes this panel got before 2026-12-26.
+  const uint64_t session = sessionHash();
+  if (session != 0xfb1b7019b7b5b9b5) std::cout << std::hex << "session 0x" << session << std::dec << std::endl;
+  assert(session == 0xfb1b7019b7b5b9b5);
   using namespace freeink;
   // V6.5.5 includes the control tail of the fifth group even with zero drive durations.
   for (const auto& row : kUc8279X3_Xth4) {

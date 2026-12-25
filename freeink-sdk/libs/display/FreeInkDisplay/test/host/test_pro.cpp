@@ -1345,6 +1345,111 @@ static void testTextAaAllocationFailure() {
   if constexpr (!std::is_same_v<Driver, Ssd1677Driver>) free(d._grayBase);
 }
 
+// xteink-pokemon: everything a driver sends over one long session - cold start, Fast / Half / Full, power off after a
+// refresh, deferred and windowed refreshes, reader page turns, gray overlays, a four-tone image, a deep sleep with the
+// shown frame loaded back (Desk's minute tick) and a resync - as one FNV-1a hash of the commands and their bytes.
+template <typename Driver>
+static uint64_t sessionHash() {
+  Driver d;
+  EpdBus bus;
+  uint64_t h = 1469598103934665603ull;
+  const auto mix = [&](uint8_t b) { h = (h ^ b) * 1099511628211ull; };
+  const auto take = [&] {
+    for (const auto& w : bus.writes) {
+      mix(w.command);
+      for (uint8_t b : w.bytes) mix(b);
+      mix(uint8_t(w.bytes.size()));
+      mix(uint8_t(w.bytes.size() >> 8));
+    }
+    bus.clear();
+  };
+  const auto a = frame(3), b = frame(89), c = frame(140);
+  auto small = a;  // a with a small changed area, as a clock digit
+  for (unsigned r = 200; r < 240; ++r)
+    for (unsigned x = 40; x < 46; ++x) small[r * 100 + x] ^= 0x3c;
+  const auto gray = [&](GrayscaleMode mode, const Bytes& base) {
+    d.beginGrayscale(bus, base.data(), mode, RefreshMode::Fast, false);
+    if (d.grayscaleCapabilities(mode).stripUploads) {
+      d.writeGrayscalePlaneStrip(bus, GrayPlane::Lsb, b.data(), 0, 480);
+      d.writeGrayscalePlaneStrip(bus, GrayPlane::Msb, c.data(), 0, 480);
+    } else {
+      d.copyGrayscaleLsb(bus, b.data());
+      d.copyGrayscaleMsb(bus, c.data());
+    }
+    d.displayGray(bus, base.data(), false, nullptr, mode == GrayscaleMode::Absolute);
+    d.cleanupGrayscaleBuffers(bus, base.data());
+    take();
+  };
+  const auto show = [&](const Bytes& f, RefreshMode mode, bool off = false) {
+    d.display(bus, f.data(), nullptr, mode, off);
+    take();
+  };
+  d.begin(bus);
+  show(a, RefreshMode::Fast);
+  show(b, RefreshMode::Half);
+  show(a, RefreshMode::Fast);
+  show(small, RefreshMode::Fast, true);
+  show(a, RefreshMode::Full);
+  if (d.displayStart(bus, small.data(), nullptr, RefreshMode::Fast, false)) d.displayFinish(bus, small.data());
+  take();
+  d.displayWindow(bus, a.data(), nullptr, 320, 200, 48, 40, false);
+  take();
+  d.setReaderRefresh(true);
+  show(b, RefreshMode::Fast);
+  show(c, RefreshMode::Fast);
+  for (int i = 0; i < 6; ++i) gray(GrayscaleMode::Overlay, i & 1 ? a : b);
+  show(b, RefreshMode::Half);
+  d.setReaderRefresh(false);
+  show(a, RefreshMode::Fast);
+  gray(GrayscaleMode::Overlay, b);
+  show(a, RefreshMode::Fast);
+  gray(GrayscaleMode::Absolute, a);
+  show(b, RefreshMode::Fast);
+  show(a, RefreshMode::Half);
+  d.deepSleep(bus);
+  d.begin(bus);
+  d.seedPreviousFrame(bus, a.data());
+  d.baselineRestored();
+  take();
+  show(small, RefreshMode::Fast);
+  d.requestResync(1);
+  show(a, RefreshMode::Fast);
+  return h;
+}
+
+// Every reader's panel sends what it sent before 2026-12-26 (the hashes were taken from that code).
+static void testPinnedSessions() {
+  using Board = BoardConfig::Board;
+  struct Pin {
+    Board board;
+    uint8_t variant;
+    uint64_t ssd1677, uc8179, uc8279;
+  };
+  static constexpr Pin pins[] = {
+      {Board::XteinkX4, 0x02, 0xb69a30f621ed4ef3, 0x54a5d2369ec59039, 0xb9f291b1c3158e8c},
+      {Board::XteinkX4Pro, 0x02, 0xdd509eb20d1958c7, 0x3c7a5623027015b7, 0x49ab7d719eab53ec},
+      {Board::XteinkX4Pro, 0x03, 0xdd509eb20d1958c7, 0x3c7a5623027015b7, 0x49ab7d719eab53ec},
+      {Board::XteinkX4Pro, 0x67, 0xdd509eb20d1958c7, 0x3c7a5623027015b7, 0x45e38e9312e7f47f},
+      {Board::XteinkX4Pro, 0x68, 0xdd509eb20d1958c7, 0x3c7a5623027015b7, 0x45e38e9312e7f47f},
+      {Board::XteinkX4Pro, 0x69, 0xdd509eb20d1958c7, 0x3c7a5623027015b7, 0x45e38e9312e7f47f},
+      {Board::XteinkX4Classic, 0x02, 0xdd509eb20d1958c7, 0xa8d4f292bc5be2f9, 0x598dce05f68e7a63},
+      {Board::XteinkX4Classic, 0x68, 0xdd509eb20d1958c7, 0xa8d4f292bc5be2f9, 0x49c85183d6dca191},
+  };
+  const auto profile = BoardConfig::ACTIVE;
+  for (const Pin& pin : pins) {
+    BoardConfig::ACTIVE.board = pin.board;
+    BoardConfig::ACTIVE.displayControllerVariant = pin.variant;
+    const uint64_t got[3] = {sessionHash<Ssd1677Driver>(), sessionHash<Uc8179Driver>(), sessionHash<Uc8279X4Driver>()};
+    if (got[0] != pin.ssd1677 || got[1] != pin.uc8179 || got[2] != pin.uc8279) {
+      std::printf("board %d variant 0x%02x: 0x%016llx, 0x%016llx, 0x%016llx\n", int(pin.board), pin.variant,
+                  (unsigned long long)got[0], (unsigned long long)got[1], (unsigned long long)got[2]);
+      std::fflush(stdout);
+      assert(!"the bytes sent to a panel changed");
+    }
+  }
+  BoardConfig::ACTIVE = profile;
+}
+
 int main(int argc, char** argv) {
   if (argc > 1 && std::strcmp(argv[1], "onepage") == 0) {
     testOnePage();
@@ -1361,6 +1466,7 @@ int main(int argc, char** argv) {
     std::puts("Sticky absolute capability, activation, power-down and B/W recovery passed");
     return 0;
   }
+  testPinnedSessions();
   testTextWaveforms();
   testLegacyTextStrips<Uc8179Driver>();
   testLegacyTextStrips<Uc8279X4Driver>();
