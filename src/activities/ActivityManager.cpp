@@ -995,11 +995,10 @@ void ActivityManager::notifyUserInput() {
   if (currentActivity) currentActivity->onUserInput();
 }
 
-// The book is asked for first: a reader lets go of it in onExit(), after saving.
 void ActivityManager::leaveScreen(Activity& activity) {
-  const std::string book = RecentBookProgress::cachePathFor(activity.getCurrentBookPath());
-  activity.onExit();
-  tab_screens::screenLeft(activity.name.c_str(), book);
+  tab_screens::leaveScreen(
+      activity.name.c_str(), [&activity] { return RecentBookProgress::cachePathFor(activity.getCurrentBookPath()); },
+      [&activity] { activity.onExit(); });
 }
 
 void ActivityManager::exitActivity(const RenderLock& lock) {

@@ -41,7 +41,7 @@ class BookListFactsTest : public ::testing::Test {
   bool finished(const int i) {
     return bookFacts().finished(cacheOf(i), &now, [&] {
       ++card.reads;
-      return card.books[cacheOf(i)].finished;
+      return FinishedMark{card.books[cacheOf(i)].finished};
     });
   }
 
@@ -95,12 +95,12 @@ TEST_F(BookListFactsTest, TextAndXtcReadersDropTheirBookAtExit) {
   }
 }
 
-TEST_F(BookListFactsTest, AReaderThatLostItsBookDropsEveryPercentage) {
+TEST_F(BookListFactsTest, AReaderThatLostItsBookDropsEveryAnswer) {
   libraryVisit(10);
   screenEntered("EpubReader");
   for (int i = 0; i < 9; ++i) card.books[cacheOf(i)].percent += 1.0f;
   screenLeft("EpubReader", {});
-  EXPECT_EQ(libraryVisit(10), 9);
+  EXPECT_EQ(libraryVisit(10), 19);
 }
 
 TEST_F(BookListFactsTest, ScreensOverTheBookKeepTheOthers) {
@@ -116,7 +116,7 @@ TEST_F(BookListFactsTest, ScreensOverTheBookKeepTheOthers) {
 
 // A sync, a game, File Transfer, the file browser and any screen nobody classified: on the way in and on the way out,
 // as an answer may be read while the screen is open, before it writes.
-TEST_F(BookListFactsTest, OtherScreensDropEveryPercentage) {
+TEST_F(BookListFactsTest, OtherScreensDropEveryAnswer) {
   for (const char* other : {"NearbySync", "KOReaderSync", "FileBrowser", "CrossPointWebServer", "UsbDrive", "BookStats",
                             "ClearCache", "Sleep", "A new screen"}) {
     SCOPED_TRACE(other);
@@ -125,7 +125,7 @@ TEST_F(BookListFactsTest, OtherScreensDropEveryPercentage) {
     EXPECT_FLOAT_EQ(percent(2), card.books[cacheOf(2)].percent);
     card.books[cacheOf(2)].percent += 1.0f;
     screenLeft(other, {});
-    EXPECT_EQ(libraryVisit(10), 9);
+    EXPECT_EQ(libraryVisit(10), 19);
   }
 }
 
@@ -158,7 +158,7 @@ TEST_F(BookListFactsTest, AChangeDuringTheReadIsNotOverwritten) {
 
   bookFacts().finished(cacheOf(1), &now, [&] {
     ++paths;
-    return true;
+    return FinishedMark{true};
   });
   EXPECT_FALSE(finished(1));
 
@@ -172,6 +172,18 @@ TEST_F(BookListFactsTest, AChangeDuringTheReadIsNotOverwritten) {
 TEST_F(BookListFactsTest, AFailedReadIsTriedAgain) {
   EXPECT_LT(bookFacts().percent(cacheOf(1), &now, [] { return -1.0f; }), 0.0f);
   EXPECT_FLOAT_EQ(percent(1), 1.0f);
+  // An unsure mark is shown (an older copy of the stats may have answered) and asked for again.
+  EXPECT_TRUE(bookFacts().finished(cacheOf(1), &now, [] { return FinishedMark{true, false}; }));
+  EXPECT_FALSE(finished(1));
+}
+
+// A failed read nobody noticed (a file the card said was not there) does not outlive the next other screen.
+TEST_F(BookListFactsTest, AWrongFinishedMarkGoesWithTheNextOtherScreen) {
+  EXPECT_FALSE(bookFacts().finished(cacheOf(5), &now, [] { return FinishedMark{false}; }));
+  EXPECT_FALSE(finished(5));
+  screenEntered("FileBrowser");
+  screenLeft("FileBrowser", {});
+  EXPECT_TRUE(finished(5));
 }
 
 TEST_F(BookListFactsTest, TheFolderIsCheckedOnceUntilPathsChange) {
@@ -182,7 +194,7 @@ TEST_F(BookListFactsTest, TheFolderIsCheckedOnceUntilPathsChange) {
   EXPECT_TRUE(bookFacts().takeFolderCheck(cacheOf(1), &now));
 }
 
-TEST_F(BookListFactsTest, AFullTableForgetsTheOldestAndStaysRight) {
+TEST_F(BookListFactsTest, AFullTableForgetsTheLeastRecentlyAsked) {
   BookFactsTable<4> small;
   int reads = 0;
   const auto ask = [&](const int i) {
@@ -191,11 +203,47 @@ TEST_F(BookListFactsTest, AFullTableForgetsTheOldestAndStaysRight) {
       return static_cast<float>(i);
     });
   };
-  for (int i = 0; i < 5; ++i) EXPECT_FLOAT_EQ(ask(i), i);
-  EXPECT_FLOAT_EQ(ask(4), 4);
-  EXPECT_EQ(reads, 5);
+  for (int i = 0; i < 4; ++i) EXPECT_FLOAT_EQ(ask(i), i);
   EXPECT_FLOAT_EQ(ask(0), 0);
+  EXPECT_EQ(reads, 4);
+  EXPECT_FLOAT_EQ(ask(4), 4);  // takes the place of 1
+  EXPECT_FLOAT_EQ(ask(0), 0);
+  EXPECT_EQ(reads, 5);
+  EXPECT_FLOAT_EQ(ask(1), 1);
   EXPECT_EQ(reads, 6);
+}
+
+// Ten pages of nine other books, 90 in all: more than the table holds.
+TEST_F(BookListFactsTest, RecentBooksStayWhilePagingWhenTheyAreAskedForBetweenPages) {
+  libraryVisit(18);
+  for (int page = 0; page < 10; ++page) {
+    for (int i = 0; i < 9; ++i) percent(100 + page * 9 + i);
+    for (int i = 0; i < 18; ++i) finished(i);
+  }
+  EXPECT_EQ(libraryVisit(18), 0);
+}
+
+// Not asked for meanwhile (paging alone does not), they are read again once, then stay.
+TEST_F(BookListFactsTest, RecentBooksAreReadAgainAfterPagingFarPastThem) {
+  libraryVisit(18);
+  for (int i = 0; i < 90; ++i) percent(100 + i);
+  EXPECT_EQ(libraryVisit(18), 18 + 9);
+  EXPECT_EQ(libraryVisit(18), 0);
+}
+
+// The reader lets go of its book in onExit(), after saving; a list asked in between keeps the old answer otherwise.
+TEST_F(BookListFactsTest, LeavingTakesTheBookBeforeOnExitAndReportsItAfter) {
+  libraryVisit(10);
+  std::string open = cacheOf(3);
+  leaveScreen(
+      "EpubReader", [&] { return open; },
+      [&] {
+        percent(3);
+        card.books[cacheOf(3)] = {88.0f, true};
+        open.clear();
+      });
+  EXPECT_FLOAT_EQ(percent(3), 88.0f);
+  EXPECT_EQ(libraryVisit(10), 1);  // its finished mark; the others stayed, so the path was not empty
 }
 
 // Today's week and streak: any reading, whichever book.

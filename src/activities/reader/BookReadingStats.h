@@ -32,8 +32,9 @@ struct BookReadingStats {
 
   // Read-only completion check for list views: reads the first usable
   // snapshot in load() order, including interrupted-save files, without
-  // logging failed opens or renaming/migrating anything.
-  static bool peekCompleted(const std::string& cachePath);
+  // logging failed opens or renaming/migrating anything. `unsure` is set when a file that is there could not be read
+  // (card error, torn save): the answer may be wrong and should not be kept.
+  static bool peekCompleted(const std::string& cachePath, bool* unsure = nullptr);
   // Whoever saves, removes or clears a book's stats says which book, so list views can keep the other books' answers
   // in RAM between visits (BookActions::isBookCompletedForList). An empty path stands for every book.
   // Inline (header only), so code that clears caches links without this file (host tests).

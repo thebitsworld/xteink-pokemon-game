@@ -5,10 +5,12 @@
 //
 // Books are known by a hash of their cache folder ("/.crosspoint/epub_..."), which every writer has at hand. No
 // strings and no heap: 16 bytes a book, ENTRIES of them, so it may stay while a book is read on the X3 / X4 too.
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
+#include <string>
 #include <string_view>
 
 #include "TabScreensEpoch.h"
@@ -19,6 +21,12 @@ namespace tab_screens {
 struct Revisions {
   uint32_t epoch = 0;  // tab_screens::epoch(): a screen that may have changed any book
   uint32_t paths = 0;  // library::libraryPathRevision(): files came, went or moved
+};
+
+// A finished mark read from the card. Not sure: a file could not be read, so it is shown but not kept.
+struct FinishedMark {
+  bool finished = false;
+  bool sure = true;
 };
 
 template <size_t ENTRIES>
@@ -52,6 +60,7 @@ class BookFactsTable {
     return value;
   }
 
+  // read() returns a FinishedMark.
   template <typename Read>
   bool finished(const std::string_view cachePath, const RevisionsNow now, Read&& read) {
     const uint64_t key = keyFor(cachePath);
@@ -63,14 +72,14 @@ class BookFactsTable {
       if (entry && (entry->known & FINISHED)) return entry->known & IS_FINISHED;
       before = generation_;
     }
-    const bool value = read();
+    const FinishedMark mark = read();
     std::lock_guard<std::mutex> lock(mutex_);
     settle(now());
-    if (generation_ == before) {
+    if (mark.sure && generation_ == before) {
       Entry& entry = findOrAdd(key);
-      entry.known = static_cast<uint8_t>((entry.known & ~IS_FINISHED) | FINISHED | (value ? IS_FINISHED : 0));
+      entry.known = static_cast<uint8_t>((entry.known & ~IS_FINISHED) | FINISHED | (mark.finished ? IS_FINISHED : 0));
     }
-    return value;
+    return mark.finished;
   }
 
   // True once per book: its cache folder still has to be looked up on the card (an old folder name is renamed then).
@@ -114,34 +123,32 @@ class BookFactsTable {
       entries_.fill({});
       ++generation_;
     } else if (now.epoch != seen_.epoch) {
-      // Finished stays: every writer of a book's stats reports its book (BookReadingStats::noteChanged).
-      for (auto& entry : entries_) entry.known &= static_cast<uint8_t>(~PERCENT);
+      for (auto& entry : entries_) entry.known &= FOLDER;
       ++generation_;
     }
     seen_ = now;
   }
 
+  // The entries are kept in the order of their last use, so a hit moves to the front.
   Entry* find(const uint64_t key) {
-    for (auto& entry : entries_) {
-      if (entry.key == key) return &entry;
-    }
-    return nullptr;
+    const auto at = std::find_if(entries_.begin(), entries_.end(), [key](const Entry& e) { return e.key == key; });
+    if (at == entries_.end()) return nullptr;
+    std::rotate(entries_.begin(), at, at + 1);
+    return &entries_.front();
   }
 
   Entry& findOrAdd(const uint64_t key) {
     if (Entry* entry = find(key)) return *entry;
-    Entry& entry = entries_[next_];  // the one added longest ago
-    next_ = (next_ + 1) % ENTRIES;
-    entry = {};
-    entry.key = key;
-    return entry;
+    std::rotate(entries_.begin(), entries_.end() - 1, entries_.end());  // the one not asked for longest goes
+    entries_.front() = {};
+    entries_.front().key = key;
+    return entries_.front();
   }
 
   std::mutex mutex_;
   std::array<Entry, ENTRIES> entries_{};
   Revisions seen_{};
   uint32_t generation_ = 0;
-  size_t next_ = 0;
 };
 
 // Room for the recent books (RecentBooksStore keeps up to 18) and about three pages of the Library beside them; 768 bytes.
@@ -173,6 +180,15 @@ inline void screenLeft(const char* name, const std::string_view cachePath) {
     bookChanged(cachePath);
     weekChanged();
   }
+}
+
+// Leaving a screen, in this order: its book is asked for first (a reader lets go of it in onExit()), then onExit()
+// saves, then the book is reported.
+template <typename CachePath, typename OnExit>
+void leaveScreen(const char* name, CachePath&& cachePath, OnExit&& onExit) {
+  const std::string book = cachePath();
+  onExit();
+  screenLeft(name, book);
 }
 
 }  // namespace tab_screens

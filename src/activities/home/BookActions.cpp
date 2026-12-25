@@ -253,7 +253,8 @@ bool canSendNearby(const std::string& path) {
 }
 
 void clearFileMetadata(const std::string& fullPath) {
-  BookReadingStats::noteChanged(RecentBookProgress::cachePathFor(fullPath));
+  const std::string cachePath = RecentBookProgress::cachePathFor(fullPath);
+  BookReadingStats::noteChanged(cachePath);
   if (FsHelpers::hasEpubExtension(fullPath)) {
     Epub(fullPath, "/.crosspoint").clearCache();
     BookmarkStore::deleteForFilePath(fullPath, "epub");
@@ -263,6 +264,7 @@ void clearFileMetadata(const std::string& fullPath) {
   } else if (FsHelpers::hasTxtExtension(fullPath) || FsHelpers::hasMarkdownExtension(fullPath)) {
     BookmarkStore::deleteForFilePath(fullPath, "txt");
   }
+  BookReadingStats::noteChanged(cachePath);  // also after: nothing read during the delete is kept
 }
 
 bool clearBookCache(const std::string& fullPath) {
@@ -371,7 +373,7 @@ ListReadState readStateForList(const std::string& fullPath) {
 }
 
 namespace {
-bool isBookCompletedOnCard(const std::string& fullPath);
+tab_screens::FinishedMark isBookCompletedOnCard(const std::string& fullPath);
 }  // namespace
 
 // Answers kept in RAM until that book's stats are saved, its cache is cleared or a path on the card changes: the
@@ -383,7 +385,7 @@ bool isBookCompletedForList(const std::string& fullPath) {
 }
 
 namespace {
-bool isBookCompletedOnCard(const std::string& fullPath) {
+tab_screens::FinishedMark isBookCompletedOnCard(const std::string& fullPath) {
   std::string cachePath;
   if (FsHelpers::hasEpubExtension(fullPath)) {
     // Epub's constructor may rename a legacy cache folder; list rendering
@@ -391,15 +393,17 @@ bool isBookCompletedOnCard(const std::string& fullPath) {
     cachePath = Epub::cachePathForFilePath(fullPath, "/.crosspoint");
     if (!Storage.exists(cachePath.c_str())) {
       cachePath = "/.crosspoint/epub_" + std::to_string(std::hash<std::string>{}(fullPath));
-      if (!Storage.exists(cachePath.c_str())) return false;
+      if (!Storage.exists(cachePath.c_str())) return {};
     }
   } else if (FsHelpers::hasXtcExtension(fullPath)) {
     cachePath = Xtc(fullPath, "/.crosspoint").getCachePath();
-    if (!Storage.exists(cachePath.c_str())) return false;
+    if (!Storage.exists(cachePath.c_str())) return {};
   } else {
-    return false;
+    return {};
   }
-  return BookReadingStats::peekCompleted(cachePath);
+  bool unsure = false;
+  const bool completed = BookReadingStats::peekCompleted(cachePath, &unsure);
+  return {completed, !unsure};
 }
 }  // namespace
 

@@ -25,7 +25,7 @@ std::string KOReaderDocumentId::calculate(const std::string& path, uint32_t* sam
   return std::string(32, bytes.empty() ? '0' : static_cast<char>(bytes[0]));
 }
 std::string KOReaderDocumentId::calculateFromFilename(const std::string&) { return std::string(32, 'f'); }
-bool BookReadingStats::peekCompleted(const std::string&) { return false; }
+bool BookReadingStats::peekCompleted(const std::string&, bool*) { return false; }
 
 namespace {
 
@@ -107,6 +107,18 @@ TEST_F(BookCacheUtilsTest, ClearingDropsOnlyThisBooksListAnswers) {
     EXPECT_EQ(listed(cachePath, 11.0f), 11.0f);
     EXPECT_EQ(listed("/.crosspoint/epub_other", 21.0f), 20.0f);
   }
+}
+
+TEST_F(BookCacheUtilsTest, AnAnswerReadDuringTheClearIsNotKept) {
+  const auto now = +[] { return tab_screens::Revisions{}; };
+  const auto listed = [&](const float onCard) {
+    return tab_screens::bookFacts().percent(cachePath, now, [onCard] { return onCard; });
+  };
+  duringClearCache = [&] { listed(10.0f); };
+  const bool cleared = clearBookCachePreservingUserState("/a.epub");
+  duringClearCache = nullptr;
+  ASSERT_TRUE(cleared);
+  EXPECT_EQ(listed(11.0f), 11.0f);
 }
 
 TEST_F(BookCacheUtilsTest, ReplacementPreservesParkedReaderCheckpointAndHistory) {

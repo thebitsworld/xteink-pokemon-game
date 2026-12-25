@@ -118,6 +118,20 @@ TEST_F(BookReadingStatsAtomicTest, ResetPublishesEmptySnapshotAndClearsTemporary
   EXPECT_FALSE(Storage.exists((statsPath + ".tmp").c_str()));
 }
 
+TEST_F(BookReadingStatsAtomicTest, PeekTellsAnUnreadableFileFromAMissingOne) {
+  bool unsure = true;
+  EXPECT_FALSE(BookReadingStats::peekCompleted(CACHE_PATH, &unsure));
+  EXPECT_FALSE(unsure);  // never opened: a real answer
+  auto stats = statsWithSeconds(123);
+  stats.isCompleted = true;
+  ASSERT_TRUE(stats.save(CACHE_PATH));
+  EXPECT_TRUE(BookReadingStats::peekCompleted(CACHE_PATH, &unsure));
+  EXPECT_FALSE(unsure);
+  Storage.data(statsPath).bytes[3] ^= 1;
+  EXPECT_FALSE(BookReadingStats::peekCompleted(CACHE_PATH, &unsure));
+  EXPECT_TRUE(unsure);
+}
+
 // The lists keep each book's finished mark in RAM (PLAN 188): a save or a removal drops this book's, not the others'.
 TEST_F(BookReadingStatsAtomicTest, SaveAndRemoveDropOnlyThisBooksListAnswer) {
   tab_screens::bookChanged({});
@@ -126,7 +140,7 @@ TEST_F(BookReadingStatsAtomicTest, SaveAndRemoveDropOnlyThisBooksListAnswer) {
   const auto listed = [&](const std::string& path) {
     return tab_screens::bookFacts().finished(path, now, [&] {
       ++reads;
-      return BookReadingStats::peekCompleted(path);
+      return tab_screens::FinishedMark{BookReadingStats::peekCompleted(path)};
     });
   };
   const std::string other = std::string(CACHE_PATH) + "_other";

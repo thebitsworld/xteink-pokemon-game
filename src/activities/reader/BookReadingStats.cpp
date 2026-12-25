@@ -202,6 +202,7 @@ ReadingStatsDate readDate(const uint8_t* data, const int offset) {
 struct CompletionSlot {
   progress_record::Slot slot;
   std::optional<bool> finished;
+  bool unreadable = false;  // the file is there, its content did not arrive whole
 };
 
 CompletionSlot readCompletionSlot(const std::string& path, const uint8_t version, const bool temp = false) {
@@ -215,13 +216,23 @@ CompletionSlot readCompletionSlot(const std::string& path, const uint8_t version
                      (n == STATS_FILE_SIZE_V5 && data[0] == STATS_FILE_VERSION_V5) ||
                      (n == STATS_FILE_SIZE_V6 && data[0] == STATS_FILE_VERSION_V6 && validPaceFraction(data)) ||
                      (n == STATS_FILE_SIZE && data[0] == STATS_FILE_VERSION && validPaceFraction(data));
-  if (temp && !(known && n == static_cast<size_t>(statsSizeForVersion(version)) && data[0] == version)) return {};
-  return {read.slot, known && data[11] != 0};
+  if (temp && !(known && n == static_cast<size_t>(statsSizeForVersion(version)) && data[0] == version)) {
+    return {{}, std::nullopt, n == 0};
+  }
+  return {read.slot, known && data[11] != 0, n == 0};
 }
 
 }  // namespace
 
-bool BookReadingStats::peekCompleted(const std::string& cachePath) {
+bool BookReadingStats::peekCompleted(const std::string& cachePath, bool* unsure) {
+  bool failed = false;
+  bool& anyFailed = unsure ? *unsure : failed;
+  anyFailed = false;
+  const auto readSlot = [&anyFailed](const std::string& path, const uint8_t version, const bool temp = false) {
+    const CompletionSlot slot = readCompletionSlot(path, version, temp);
+    if (slot.unreadable) anyFailed = true;
+    return slot;
+  };
   StatsStorage::BookFiles files;
   static_assert(STATS_FILE_VERSION < std::size(files.slots));
   // Try the current format directly. Most actively read books have it, and an
@@ -234,15 +245,18 @@ bool BookReadingStats::peekCompleted(const std::string& cachePath) {
     const auto legacyPath = cachePath + "/" + statsFileNameForVersion(version);
     bool splitRecovery;
     const auto path = StatsStorage::bookReadPath(legacyPath, splitRecovery);
-    if (path.empty()) return false;
+    if (path.empty()) {
+      anyFailed = true;
+      return false;
+    }
     // Mirror migration's per-slot precedence without moving anything during rendering.
     const auto recoveryPath = [&](const char* suffix) {
       auto local = path + suffix;
       return splitRecovery && !Storage.exists(local.c_str()) ? legacyPath + suffix : local;
     };
     CompletionSlot primary, backup;
-    if (slots & StatsStorage::BookFiles::Primary) primary = readCompletionSlot(path, version);
-    if (slots & StatsStorage::BookFiles::Backup) backup = readCompletionSlot(recoveryPath(".bak"), version);
+    if (slots & StatsStorage::BookFiles::Primary) primary = readSlot(path, version);
+    if (slots & StatsStorage::BookFiles::Backup) backup = readSlot(recoveryPath(".bak"), version);
     // Among checksum-protected slots, prefer the newest valid sequence. Older
     // unsequenced saves use primary, valid temporary, then backup precedence.
     if (backup.slot.kind == progress_record::SlotKind::Versioned &&
@@ -250,14 +264,18 @@ bool BookReadingStats::peekCompleted(const std::string& cachePath) {
       return *backup.finished;
     if (primary.finished.has_value()) return *primary.finished;
     if (slots & StatsStorage::BookFiles::Temp) {
-      if (auto temp = readCompletionSlot(recoveryPath(".tmp"), version, true); temp.finished.has_value())
+      if (auto temp = readSlot(recoveryPath(".tmp"), version, true); temp.finished.has_value())
         return *temp.finished;
     }
     if (backup.finished.has_value()) return *backup.finished;
   }
   if (!(files.slots[0] & StatsStorage::BookFiles::Primary)) return false;
   const std::string legacy = StatsStorage::localPath(cachePath + "/" + LEGACY_STATS_FILE_NAME, false, true);
-  return !legacy.empty() && readCompletionSlot(legacy, 0).finished.value_or(false);
+  if (legacy.empty()) {
+    anyFailed = true;
+    return false;
+  }
+  return readSlot(legacy, 0).finished.value_or(false);
 }
 
 BookReadingStats BookReadingStats::load(const std::string& cachePath) {
