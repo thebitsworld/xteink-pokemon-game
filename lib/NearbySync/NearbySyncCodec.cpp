@@ -151,10 +151,7 @@ void pickDate(const WireDate& localDate, const bool localManual, const WireDate&
 }  // namespace
 
 BookStatsWire mergeBookStats(const BookStatsWire& local, const BookStatsWire& incoming) {
-  BookStatsWire merged;
-  merged.sessionCount = std::max(local.sessionCount, incoming.sessionCount);
-  merged.totalReadingSeconds = std::max(local.totalReadingSeconds, incoming.totalReadingSeconds);
-  merged.totalPagesTurned = std::max(local.totalPagesTurned, incoming.totalPagesTurned);
+  BookStatsWire merged = local;
   merged.isCompleted = local.isCompleted || incoming.isCompleted;
   const BookStatsWire& pace = incoming.paceSampleCount > local.paceSampleCount ? incoming : local;
   merged.avgSecondsPerForwardPage = pace.avgSecondsPerForwardPage;
@@ -164,12 +161,6 @@ BookStatsWire mergeBookStats(const BookStatsWire& local, const BookStatsWire& in
            merged.startDate, merged.startDateManual);
   pickDate(local.finishedDate, local.finishedDateManual, incoming.finishedDate, incoming.finishedDateManual, false,
            merged.finishedDate, merged.finishedDateManual);
-  for (size_t i = 0; i < BOOK_STATS_TIME_BUCKETS; ++i) {
-    merged.timeOfDaySeconds[i] = std::max(local.timeOfDaySeconds[i], incoming.timeOfDaySeconds[i]);
-  }
-  for (size_t i = 0; i < BOOK_STATS_WEEKDAYS; ++i) {
-    merged.dayOfWeekSeconds[i] = std::max(local.dayOfWeekSeconds[i], incoming.dayOfWeekSeconds[i]);
-  }
   return merged;
 }
 

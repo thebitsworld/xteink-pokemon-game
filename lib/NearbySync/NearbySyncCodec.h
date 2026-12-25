@@ -123,10 +123,10 @@ struct BookStatsWire {
   bool operator==(const BookStatsWire&) const = default;
 };
 
-// Combines the receiver's own stats for the book with the sender's. Without
-// knowing which sessions both readers already share, ADDING would count them
-// twice on every repeated sync, so every counter takes the larger of the two
-// (idempotent: syncing again changes nothing). Completion is kept if either
+// What the receiver's own stats for the book become. Every counter (sessions,
+// time, pages, time of day, weekdays) stays the receiver's own: it uploads them
+// under its own counter ID, and the sync server would count the sender's
+// reading a second time. Syncing again changes nothing. Completion is kept if either
 // side has it; the start date is the earlier one, the finished date the later
 // one (a manual date wins over an automatic one); pace comes from whichever
 // side has more samples; the time-left estimate follows the sender, whose

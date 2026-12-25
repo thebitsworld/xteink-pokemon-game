@@ -11,6 +11,7 @@ add_executable(StatsStorageTest
  ${REPO_ROOT}/src/sync/SyncFiles.cpp
  ${REPO_ROOT}/lib/uzlib/src/uzlib_checksums.c
  ${REPO_ROOT}/lib/NearbySync/NearbySyncCodec.cpp
+ ${REPO_ROOT}/src/activities/reader/StatsUploadPayload.cpp
 )
 target_include_directories(StatsStorageTest PRIVATE
  ${CMAKE_CURRENT_SOURCE_DIR}/stubs ${REPO_ROOT}/test/reading_session_journal/stubs

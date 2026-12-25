@@ -20,6 +20,7 @@
 #include "RecentBooksStore.h"
 #include "SilentRestart.h"
 #include "activities/home/RecentBookProgress.h"
+#include "activities/network/NearbyBookStats.h"
 #include "activities/reader/BookReadingStats.h"
 #include "activities/reader/EpubReaderUtils.h"
 #include "activities/reader/GlobalReadingStats.h"
@@ -108,65 +109,6 @@ bool readPortableProgress(const std::string& cachePath, ns::BookPositionRecord& 
       progress.visibleTextOffset,                 progress.hasVisibleTextOffset};
   record.progressLength = static_cast<uint8_t>(progress_record::encodeLegacy(fields, record.progress.data()));
   return true;
-}
-
-static_assert(ns::BOOK_STATS_TIME_BUCKETS == READING_TIME_BUCKET_COUNT, "book stats wire layout");
-static_assert(ns::BOOK_STATS_WEEKDAYS == READING_DAY_OF_WEEK_COUNT, "book stats wire layout");
-
-ns::WireDate toWire(const ReadingStatsDate& date) {
-  return date.isValid() ? ns::WireDate{date.year, date.month, date.day} : ns::WireDate{};
-}
-
-ReadingStatsDate fromWire(const ns::WireDate& date) {
-  ReadingStatsDate out;
-  if (date.valid()) {
-    out.year = date.year;
-    out.month = date.month;
-    out.day = date.day;
-  }
-  return out;
-}
-
-ns::BookStatsWire toWire(const BookReadingStats& stats) {
-  ns::BookStatsWire wire;
-  wire.sessionCount = stats.sessionCount;
-  wire.totalReadingSeconds = stats.totalReadingSeconds;
-  wire.totalPagesTurned = stats.totalPagesTurned;
-  wire.isCompleted = stats.isCompleted;
-  wire.avgSecondsPerForwardPage = stats.avgSecondsPerForwardPage;
-  wire.paceSampleCount = stats.paceSampleCount;
-  wire.estimatedTimeLeftSeconds = stats.estimatedTimeLeftSeconds;
-  wire.startDateManual = stats.startDateManual;
-  wire.finishedDateManual = stats.finishedDateManual;
-  wire.startDate = toWire(stats.startDate);
-  wire.finishedDate = toWire(stats.finishedDate);
-  std::copy(stats.timeOfDaySeconds.begin(), stats.timeOfDaySeconds.end(), wire.timeOfDaySeconds.begin());
-  std::copy(stats.dayOfWeekSeconds.begin(), stats.dayOfWeekSeconds.end(), wire.dayOfWeekSeconds.begin());
-  return wire;
-}
-
-// `local` keeps what does not travel: the counter ID (the sync server would take another one for another reader's
-// reading) and, while the pace is still this reader's own, its fraction.
-BookReadingStats fromWire(const ns::BookStatsWire& wire, const BookReadingStats& local) {
-  BookReadingStats stats = local;
-  if (wire.avgSecondsPerForwardPage != local.avgSecondsPerForwardPage ||
-      wire.paceSampleCount != local.paceSampleCount) {
-    stats.paceFractionMillis = 0;
-  }
-  stats.sessionCount = wire.sessionCount;
-  stats.totalReadingSeconds = wire.totalReadingSeconds;
-  stats.totalPagesTurned = wire.totalPagesTurned;
-  stats.isCompleted = wire.isCompleted;
-  stats.avgSecondsPerForwardPage = wire.avgSecondsPerForwardPage;
-  stats.paceSampleCount = wire.paceSampleCount;
-  stats.estimatedTimeLeftSeconds = wire.estimatedTimeLeftSeconds;
-  stats.startDateManual = wire.startDateManual;
-  stats.finishedDateManual = wire.finishedDateManual;
-  stats.startDate = fromWire(wire.startDate);
-  stats.finishedDate = fromWire(wire.finishedDate);
-  std::copy(wire.timeOfDaySeconds.begin(), wire.timeOfDaySeconds.end(), stats.timeOfDaySeconds.begin());
-  std::copy(wire.dayOfWeekSeconds.begin(), wire.dayOfWeekSeconds.end(), stats.dayOfWeekSeconds.begin());
-  return stats;
 }
 
 // A book that was never read has nothing worth sending.
@@ -421,7 +363,7 @@ bool NearbySyncActivity::prepareBookSection() {
   copyText(book_.path, path.c_str(), path.size());
   const std::string cachePath = Epub::resolveCachePathForFilePath(path, CACHE_ROOT);
   if (!readPortableProgress(cachePath, book_)) return false;
-  book_.stats = toWire(BookReadingStats::load(cachePath));
+  book_.stats = nearby_book_stats::toWire(BookReadingStats::load(cachePath));
   book_.hasStats = hasAnyBookStats(book_.stats);
   const RecentBook recent = RECENT_BOOKS.getDataFromBook(path);
   const std::string title = recent.title.empty() ? std::string(ns::baseName(path.c_str())) : recent.title;
@@ -1117,9 +1059,9 @@ void NearbySyncActivity::applyBookSection(const ns::ContainerHeader& header) {
     RecentBookProgress::saveCachedEpubPercent(cachePath, static_cast<float>(record.percentBasisPoints) / 100.0f);
   }
   if (record.hasStats) {
-    // Combined with this reader's own stats for the book (see mergeBookStats()).
-    const BookReadingStats local = BookReadingStats::load(cachePath);
-    fromWire(ns::mergeBookStats(toWire(local), record.stats), local).save(cachePath);
+    // Completion, dates and pace only; the reading time stays this reader's own (see mergeBookStats()).
+    BookReadingStats stats = BookReadingStats::load(cachePath);
+    if (nearby_book_stats::receive(stats, record.stats)) stats.save(cachePath);
   }
   // Becomes this reader's most recent book, like opening it would.
   const RecentBook existing = RECENT_BOOKS.getDataFromBook(path);
