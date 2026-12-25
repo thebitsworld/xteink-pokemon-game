@@ -407,7 +407,7 @@ bool NearbySyncActivity::prepareBookSection() {
   }
   book_ = ns::BookPositionRecord{};
   copyText(book_.path, path.c_str(), path.size());
-  const std::string cachePath = Epub::cachePathForFilePath(path, CACHE_ROOT);
+  const std::string cachePath = Epub::resolveCachePathForFilePath(path, CACHE_ROOT);
   if (!readPortableProgress(cachePath, book_)) return false;
   book_.stats = toWire(BookReadingStats::load(cachePath));
   book_.hasStats = hasAnyBookStats(book_.stats);
@@ -1086,7 +1086,7 @@ void NearbySyncActivity::applyBookSection(const ns::ContainerHeader& header) {
     bookOutcome_ = Outcome::BookMissing;
     return;
   }
-  const std::string cachePath = Epub::cachePathForFilePath(path, CACHE_ROOT);
+  const std::string cachePath = Epub::resolveCachePathForFilePath(path, CACHE_ROOT);
   const progress_record::Slot position = progress_record::decode(record.progress.data(), record.progressLength);
   if (position.kind == progress_record::SlotKind::Invalid || !Storage.ensureDirectoryExists(cachePath.c_str()) ||
       !EpubReaderUtils::saveProgressFields(path, cachePath, position.fields)) {
@@ -1331,7 +1331,7 @@ void NearbySyncActivity::buildMenuScreen(UiApp::ScreenType& screen) {
   screen.setContentMargin(
       fui::Insets{static_cast<int16_t>(metrics.topPadding + TouchHeaderBackButton::height(metrics, mappedInput) +
                                        metrics.verticalSpacing + extraTop),
-                  0, static_cast<int16_t>(metrics.buttonHintsHeight + metrics.verticalSpacing), 0});
+                  0, static_cast<int16_t>(UITheme::getButtonHintsReserve(renderer) + metrics.verticalSpacing), 0});
 
   std::array<fui::ListItem, MAX_PEERS> items{};
   const int count = menuItemCount();
@@ -1517,7 +1517,7 @@ void NearbySyncActivity::render(RenderLock&&) {
                             ? touchActionLayout(UITheme::getInstance().getScreenSafeArea(renderer, true, false), 2)
                                   .buttons[0]
                                   .y
-                            : height - metrics.buttonHintsHeight) -
+                            : height - UITheme::getButtonHintsReserve(renderer)) -
                        metrics.verticalSpacing;
     enum class Pass : uint8_t { Measure, Draw, DrawTight };
     Pass pass = Pass::Measure;
