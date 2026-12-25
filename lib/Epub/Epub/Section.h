@@ -254,4 +254,6 @@ class Section {
   bool hasImageText() const { return !imageTextSpans().empty(); }
   uint32_t visibleOffsetWithoutImageText(uint32_t offset) const { return imageTextSpans().visibleWithout(offset); }
   uint32_t sourceOffsetWithoutImageText(uint32_t offset) const { return imageTextSpans().sourceWithout(offset); }
+  uint32_t sourceOffsetWithoutAnyImageText(uint32_t offset) const { return imageTextSpans().sourceWithoutAll(offset); }
+  uint32_t imageTextSignature() const { return imageTextSpans().signature(); }
 };

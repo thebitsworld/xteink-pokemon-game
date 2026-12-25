@@ -2833,12 +2833,6 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
         src.resize(fragmentPos);
       }
 
-      // imageRendering: 0=display, 1=placeholder (alt text only), 2=suppress entirely
-      if (self->imageRendering == 2) {
-        self->skipCurrentElement();
-        return;
-      }
-
       // Skip hidden images and retain explicit block placement in all render modes.
       bool displayBlockImage = false;
       bool displayInlineImage = false;
@@ -2855,6 +2849,16 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
         }
         displayBlockImage = imgDisplayStyle.hasDisplay() && imgDisplayStyle.display != CssDisplay::Inline;
         displayInlineImage = imgDisplayStyle.hasDisplay() && imgDisplayStyle.display == CssDisplay::Inline;
+      }
+
+      // Another Images setting, or short memory, may have drawn this description when a position was saved.
+      const size_t knownDescriptions = self->imageTextSpans.size();
+      if (!alt.empty()) self->noteImageDescription(alt.c_str(), alt.length(), IMAGE_LABEL_CHARACTERS, false);
+
+      // imageRendering: 0=display, 1=placeholder (alt text only), 2=suppress entirely
+      if (self->imageRendering == 2) {
+        self->skipCurrentElement();
+        return;
       }
 
       if (!src.empty() && self->imageRendering != 1) {
@@ -3212,6 +3216,7 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
         self->italicUntilDepth = std::min(self->italicUntilDepth, self->depth);
         self->pushCssAncestor(self->depth, name, classAttr, idAttr);
         self->depth += 1;
+        self->imageTextSpans.truncate(knownDescriptions);
         self->imageDescription(alt.c_str(), alt.length());
         self->skipDescendantsOfCurrentElement();
         return;
@@ -3783,11 +3788,10 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
   self->depth += 1;
 }
 
-// Draws an image's description in its place. It is no text of the book: which descriptions are drawn depends on the
-// Images setting and on free memory, so none counts in the text positions the chapter stores. Where they were counted
-// by older firmware is kept for positions saved by it (ImageTextSpans).
-void ChapterHtmlSlimParser::imageDescription(const char* text, const size_t length) {
-  uint32_t characters = 0;
+// Keeps where older firmware counted a description, or would have with another Images setting (ImageTextSpans).
+void ChapterHtmlSlimParser::noteImageDescription(const char* text, const size_t length,
+                                                 const uint32_t labelCharacters, const bool drawn) {
+  uint32_t characters = labelCharacters;
   const auto* cursor = reinterpret_cast<const unsigned char*>(text);
   const auto* const end = cursor + length;
   while (cursor < end) {
@@ -3795,10 +3799,16 @@ void ChapterHtmlSlimParser::imageDescription(const char* text, const size_t leng
     ++characters;
   }
   const auto counted = static_cast<uint16_t>(std::min<uint32_t>(characters, UINT16_MAX));
-  const bool visible = !collectingRubyText && tableDepth <= 1 && skipUntilDepth >= depth &&
+  const bool visible = drawn && !collectingRubyText && tableDepth <= 1 && skipUntilDepth >= depth &&
                        !isScanningForPreviewAnchor();
-  imageTextSpans.add({visibleTextOffset, sourceTextOffset, visible ? counted : uint16_t{0},
-                      sourceExcludedUntilDepth >= depth ? counted : uint16_t{0}});
+  if (sourceExcludedUntilDepth >= depth || visible)
+    imageTextSpans.add({visibleTextOffset, sourceTextOffset, visible ? counted : uint16_t{0}, counted, drawn});
+}
+
+// Draws an image's description in its place. It is no text of the book: which descriptions are drawn depends on the
+// Images setting and on free memory, so none counts in the text positions the chapter stores.
+void ChapterHtmlSlimParser::imageDescription(const char* text, const size_t length) {
+  noteImageDescription(text, length, 0, true);
   // Words glued to the description stay glued, but as words of their own: only they are text of the book.
   if (partWordBufferIndex > 0) {
     flushPartWordBuffer();

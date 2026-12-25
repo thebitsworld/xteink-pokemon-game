@@ -215,6 +215,7 @@ TEST_F(SectionPersistenceTest, ImageTextTableSurvivesCompleteAndPartialCommits) 
     EXPECT_FALSE(harness.section.hasImageText());
     harness.section.build_->parser->imageTextSpans.add({170, 180, 20, 25});
     harness.section.build_->parser->imageTextSpans.add({340, 350, 5, 5});
+    harness.section.build_->parser->imageTextSpans.add({900, 950, 0, 40, false});  // not drawn in this layout
     EXPECT_EQ(harness.section.visibleOffsetWithoutImageText(360), 340U);  // while building
     ASSERT_TRUE(partial ? harness.commit(kPartialVersion, 12345, 67890) : harness.commit(kFullVersion));
     harness.finishSuccessfulCommit();
@@ -228,6 +229,8 @@ TEST_F(SectionPersistenceTest, ImageTextTableSurvivesCompleteAndPartialCommits) 
     EXPECT_EQ(reopened.visibleOffsetWithoutImageText(191), 171U);
     EXPECT_EQ(reopened.visibleOffsetWithoutImageText(1025), 1000U);
     EXPECT_EQ(reopened.sourceOffsetWithoutImageText(1030), 1000U);
+    EXPECT_EQ(reopened.sourceOffsetWithoutAnyImageText(1070), 1000U);
+    EXPECT_EQ(reopened.imageTextSignature(), harness.section.imageTextSignature());
     uint32_t length = 0;
     EXPECT_EQ(reopened.getReferenceTextOffsetForPage(64, length), 64U * 13U);
 

@@ -95,7 +95,8 @@ void cannotMutate(const std::string& original) {
   assert(bytes(path()) == original);
 }
 
-// A chapter of 40 words, five to a page, with a description drawn after the tenth ("word 09").
+// A chapter of 40 words, five to a page, with a description after the tenth ("word 09") that is drawn or not. Words
+// 30 to 32 say what words 20 to 22 do.
 struct Range {
   uint32_t start, end;
   bool valid() const { return start < end; }
@@ -107,109 +108,210 @@ struct FakeSection {
   std::vector<FakePage> pages;
   ImageTextSpans spans;
   uint16_t pageCount = 0;
+  mutable int loads = 0;
 
-  explicit FakeSection(const bool image) {
+  enum class Image { None, Displayed, Placeholder };
+  explicit FakeSection(const Image image, const uint16_t length = 30) {
     for (uint32_t i = 0; i < 40; ++i) {
       if (i % 5 == 0) pages.emplace_back();
-      const std::string word = (i < 10 ? "word0" : "word") + std::to_string(i);
+      const uint32_t name = i >= 30 && i < 33 ? i - 10 : i;
+      const std::string word = (name < 10 ? "word0" : "word") + std::to_string(name);
       // The first word of a page is drawn indented; the last goes on after a hyphen, as the layout inserts them.
       const std::string drawn = (i % 5 == 0 ? "\xe2\x80\x83" : "") + word + (i % 5 == 4 ? "-" : "");
       pages.back().words.push_back({drawn, {i * 7, i * 7 + 6}});
-      if (image && i == 9) {
-        pages.back().words.push_back({"[Image:", {70, 70}});
-        spans.add({70, 70, 30, 30});
+      if (image != Image::None && i == 9) {
+        const bool shown = image == Image::Placeholder;
+        if (shown) pages.back().words.push_back({"[Image:", {70, 70}});
+        spans.add({70, 70, shown ? length : uint16_t{0}, length, shown});
       }
     }
     pageCount = static_cast<uint16_t>(pages.size());
   }
-  const FakePage* loadPage(const int page) const { return &pages.at(page); }
+  const FakePage* loadPage(const int page) const {
+    ++loads;
+    return &pages.at(page);
+  }
   std::optional<uint16_t> getPageForVisibleTextOffset(const uint32_t offset) const {
     return static_cast<uint16_t>(std::min<uint32_t>(offset / 35, pageCount - 1U));
   }
   bool hasImageText() const { return !spans.empty(); }
   uint32_t sourceOffsetWithoutImageText(const uint32_t offset) const { return spans.sourceWithout(offset); }
+  uint32_t sourceOffsetWithoutAnyImageText(const uint32_t offset) const { return spans.sourceWithoutAll(offset); }
+  uint32_t imageTextSignature() const { return spans.signature(); }
 };
 constexpr auto eachFakeWord = [](const FakePage& page, auto&& visit) {
   for (const auto& [word, range] : page.words)
     if (!visit(range, word.c_str())) return;
 };
-void settle(const FakeSection& section) {
-  ClippingOffsetUpgrade::settle(section, store, 0, eachFakeWord);
-}
+void settle(const FakeSection& section) { ClippingOffsetUpgrade::settle(section, store, 0, eachFakeWord); }
 void expectRange(const uint32_t start, const uint32_t end, const ClippingOffsetKind kind) {
   const Clipping* clip = store.clippingAt(store.clippingCount() - 1);
   assert(clip->sourceStart == start && clip->sourceEnd == end && clip->offsetKind == kind);
 }
-// Words 20 to 22, saved with `shift` more characters before them.
-void addWords(const std::string& text, const uint32_t shift, const ClippingOffsetKind kind) {
-  assert(store.addClipping(0, 4, 4, 8, 0, 2, 3, "Chapter", 0, text, UINT16_MAX, 123, 140 + shift, 160 + shift) ==
+void expectShown(const FakeSection& section, const uint32_t start, const uint32_t end) {
+  const auto shown = ClippingOffsetUpgrade::rangeIn(section, *store.clippingAt(store.clippingCount() - 1));
+  assert(shown.start == start && shown.end == end);
+}
+void addText(const std::string& text, const uint32_t start, const uint32_t end, const ClippingOffsetKind kind) {
+  assert(store.addClipping(0, 4, 4, 8, 0, 2, 3, "Chapter", 0, text, UINT16_MAX, 123, start, end) ==
          ClippingStore::AddResult::Added);
   const_cast<Clipping*>(store.clippingAt(store.clippingCount() - 1))->offsetKind = kind;
+}
+// One clipping alone, as read from the card again.
+void saved(const std::string& text, const uint32_t start, const uint32_t end, const ClippingOffsetKind kind) {
+  reset();
+  assert(load());
+  addText(text, start, end, kind);
+  addText("other", 0, 1, Clipping{}.offsetKind);
+  assert(store.removeClippingAt(1));  // writes the file with the first one's kind
+  store.unload();
+  assert(load());
+  assert(store.clippingAt(0)->offsetKind == kind);
+}
+void reopen() {
+  store.unload();
+  assert(load());
 }
 
 void offsetsCountedWithImageTextAreConverted() {
   using enum ClippingOffsetKind;
-  const std::string quote = "word20 word21 word22";
-  const FakeSection plain(false), images(true);
+  using enum FakeSection::Image;
+  const std::string quote = "word20 word21\nword22";  // words 20 to 22 lie at 140 to 160
+  const FakeSection plain(None), display(Displayed), placeholder(Placeholder);
 
-  // A file of v2.19.x: its ranges count image descriptions. Here they are words 20 to 22.
-  reset();
-  fake::add(path(), fixture(7, 1, 170, 190));
-  assert(load());
-  expectRange(170, 190, CountsImageText);
-  const auto shown = ClippingOffsetUpgrade::rangeIn(images, *store.clippingAt(0));  // while the chapter is built
-  assert(shown.start == 140 && shown.end == 160);
-  settle(images);
+  for (const auto kind : {CountsImageText, Unknown}) {
+    // Saved with the description drawn or not, first opened with it drawn or not.
+    for (const uint32_t shift : {0, 30}) {
+      for (const auto* section : {&display, &placeholder}) {
+        saved(quote, 140 + shift, 160 + shift, kind);
+        settle(*section);
+        expectRange(140, 160, Text);
+        reopen();
+        expectRange(140, 160, Text);
+        for (const auto* later : {&placeholder, &display}) {  // the setting changed and changed back
+          settle(*later);
+          expectRange(140, 160, Text);
+          expectShown(*later, 140, 160);
+        }
+      }
+    }
+
+    // A text that is at none of the places keeps its range on the card and is shown as v2.19.x shows it.
+    saved("another edition", 170, 190, kind);
+    const std::string before = bytes(path());
+    settle(placeholder);
+    expectRange(170, 190, kind);
+    expectShown(placeholder, 140, 160);
+    expectShown(display, 170, 190);
+    int loads = placeholder.loads;
+    settle(placeholder);  // Not looked for again at every page...
+    assert(placeholder.loads == loads);
+    loads = display.loads;
+    settle(display);  // ... but in another layout,
+    assert(display.loads > loads);
+    reopen();
+    assert(bytes(path()) == before);
+    loads = placeholder.loads;
+    settle(placeholder);  // and when the book is opened again.
+    assert(placeholder.loads > loads);
+
+    // Nothing to compare with: the same.
+    saved("", 170, 190, kind);
+    settle(placeholder);
+    expectRange(170, 190, kind);
+  }
+
+  // Memory ran short for some descriptions only: no layout tells how much was counted. Another one that draws the same
+  // descriptions does, once the text was looked for in vain in the first.
+  FakeSection two(Displayed), sameTwo(Displayed);
+  two.spans.add({77, 77, 0, 20, false});
+  sameTwo.spans.clear();
+  sameTwo.spans.add({70, 70, 0, 30, false});
+  sameTwo.spans.add({77, 77, 20, 20, true});
+  saved(quote, 160, 180, CountsImageText);
+  settle(two);
+  expectRange(160, 180, CountsImageText);
+  settle(sameTwo);
   expectRange(140, 160, Text);
+
+  // v2.19.1 after this firmware: it marks a settled range as its own. Back here it is not converted twice.
+  saved(quote, 170, 190, CountsImageText);
+  settle(placeholder);
+  expectRange(140, 160, Text);
+  assert(store.saveToFile());
   store.unload();
-  assert(load());
-  expectRange(140, 160, Text);
-  settle(images);  // once
+  saved(quote, 140, 160, CountsImageText);  // what v2.19.1 writes
+  settle(placeholder);
   expectRange(140, 160, Text);
 
-  // Without images nothing moves, before the image neither.
-  reset();
-  fake::add(path(), fixture(7, 1, 140, 160));
-  assert(load());
-  settle(plain);
-  expectRange(140, 160, Text);
-  reset();
-  fake::add(path(), fixture(7, 1, 7, 20));
-  assert(load());
-  settle(images);
-  expectRange(7, 20, Text);
+  // The same words again as far away as the description is long: both ways of counting find them, so neither is taken.
+  const FakeSection far(Placeholder, 70);
+  saved(quote, 210, 230, CountsImageText);
+  settle(far);
+  expectRange(210, 230, CountsImageText);
+  expectShown(far, 140, 160);
+  // More words decide it.
+  saved("word20 word21 word22 word23", 210, 237, CountsImageText);
+  settle(far);
+  expectRange(140, 167, Text);
 
-  // A clipping of the description alone is left without a range.
-  reset();
-  fake::add(path(), fixture(7, 1, 72, 98));
-  assert(load());
-  settle(images);
-  expectRange(UINT32_MAX, UINT32_MAX, Text);
+  // The words between the first and the last count too, on every page the text goes over.
+  saved("word20 wrong word22", 170, 190, CountsImageText);
+  settle(placeholder);
+  expectRange(170, 190, CountsImageText);
+  saved("word23 word24 word25 word26", 191, 218, CountsImageText);
+  settle(placeholder);
+  expectRange(161, 188, Text);
+  saved("word23 word24 word25 wrong", 191, 218, CountsImageText);
+  settle(placeholder);
+  expectRange(191, 218, CountsImageText);
+  // Part of a word, and spaces and soft hyphens that the page does not draw.
+  saved("rd20\xc2\xa0wo\xc2\xadrd21  word", 172, 188, CountsImageText);
+  settle(placeholder);
+  expectRange(142, 158, Text);
+  // Over the description, which the text has when it was drawn.
+  saved("word09 [Image: word10", 63, 106, CountsImageText);
+  settle(placeholder);
+  expectRange(63, 76, Text);
+
+  // Before the image, or without one, there is nothing to convert, look for or write.
+  for (const auto* section : {&placeholder, &plain}) {
+    saved("any text", 7, 20, CountsImageText);
+    const int loads = section->loads;
+    settle(*section);
+    expectRange(7, 20, CountsImageText);
+    expectShown(*section, 7, 20);
+    assert(section->loads == loads);
+  }
+
+  // A clipping of the description alone is found as one without a range, and keeps the one it has.
+  saved("tree", 72, 98, CountsImageText);
+  settle(placeholder);
+  expectRange(72, 98, CountsImageText);
+  assert(!ClippingOffsetUpgrade::hasPlaceIn(placeholder, *store.clippingAt(0)));
 
   // New clippings count as the layout does.
-  reset();
-  assert(load());
-  assert(store.addClipping(0, 4, 4, 8, 0, 2, 3, "Chapter", 0, quote, UINT16_MAX, 123, 140, 160) ==
-         ClippingStore::AddResult::Added);
-  store.unload();
-  assert(load());
+  saved(quote, 140, 160, Text);
   expectRange(140, 160, Text);
+  expectShown(placeholder, 140, 160);
 
-  // From the server: the text tells. Counted now, counted before, and text that is at neither place.
-  reset();
-  assert(load());
-  addWords(quote, 0, Unknown);
-  settle(images);
-  expectRange(140, 160, Text);
-  addWords(quote, 30, Unknown);
-  settle(images);
-  expectRange(140, 160, Text);
-  addWords("another edition", 30, Unknown);
-  settle(images);
-  expectRange(170, 190, Text);
-  addWords(quote, 30, Unknown);
-  settle(plain);
-  expectRange(170, 190, Text);
+  // A text cut at the store's limit, in a word.
+  std::string page;
+  FakeSection large(Placeholder);
+  large.pages.clear();
+  for (uint32_t i = 0; i < 100; ++i) {
+    if (i % 10 == 0) large.pages.emplace_back();
+    const std::string word(99, static_cast<char>('a' + i % 26));
+    large.pages.back().words.push_back({word, {i * 100, i * 100 + 99}});
+    page += word + " ";
+  }
+  large.pageCount = 10;
+  saved(page.substr(1000, CLIPPING_TEXT_MAX), 1030, 6030, CountsImageText);
+  settle(large);
+  expectRange(1000, 6000, Text);
+  saved(page.substr(1000, CLIPPING_TEXT_MAX - 1) + "#", 1030, 6030, CountsImageText);
+  settle(large);
+  expectRange(1030, 6030, CountsImageText);
 
   // Downloads are marked as such on the card, and a second download leaves a settled range alone.
   reset();
@@ -220,7 +322,7 @@ void offsetsCountedWithImageTextAreConverted() {
   assert(ClippingStore::mergeFromSync(BOOK, download, quote, key, false));
   assert(load());
   expectRange(170, 190, Unknown);
-  settle(images);
+  settle(placeholder);
   expectRange(140, 160, Text);
   store.unload();
   assert(ClippingStore::mergeFromSync(BOOK, download, quote, key, false));

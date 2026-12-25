@@ -392,11 +392,28 @@ bool ClippingStore::cacheSourceRange(const size_t index, const uint32_t start, c
 void ClippingStore::settleSourceRange(const size_t index, const uint32_t start, const uint32_t end) {
   if (!loaded || index >= clippings.size()) return;
   auto& clipping = clippings[index];
-  const bool holdsText = start < end && end != UINT32_MAX;
-  clipping.sourceStart = holdsText ? start : UINT32_MAX;
-  clipping.sourceEnd = holdsText ? end : UINT32_MAX;
+  clipping.sourceStart = start;
+  clipping.sourceEnd = end;
   clipping.offsetKind = ClippingOffsetKind::Text;
   dirty = true;  // Written at the next save or unload; the passage stays the same, so there is nothing to sync.
+}
+
+void ClippingStore::setOffsetsChecked(const size_t index) {
+  if (index < clippings.size()) clippings[index].offsetsChecked = true;
+}
+
+void ClippingStore::beginOffsetChecks(const uint32_t layout) {
+  if (layout == offsetChecksLayout) return;
+  offsetChecksLayout = layout;
+  for (auto& clipping : clippings) clipping.offsetsChecked = false;
+}
+
+bool ClippingStore::copyClippingText(const Clipping& clipping, char* out) const {
+  FsFile file;
+  if (!loaded || !Storage.openFileForRead("CLIP", storeFilePath, file)) return false;
+  const bool ok = file.seek(clipping.textOffset) && file.read(out, clipping.textLength) == clipping.textLength;
+  file.close();
+  return ok;
 }
 
 bool ClippingStore::clippingTextMatchesEdges(const Clipping& clipping, const std::string_view prefix,

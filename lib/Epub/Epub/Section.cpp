@@ -370,7 +370,8 @@ bool Section::writeImageTextSpans(const ImageTextSpans& spans) {
     if (!serialization::tryWritePod(file, spans[i].visibleOffset) ||
         !serialization::tryWritePod(file, spans[i].sourceOffset) ||
         !serialization::tryWritePod(file, spans[i].visibleLength) ||
-        !serialization::tryWritePod(file, spans[i].sourceLength)) {
+        !serialization::tryWritePod(file, spans[i].sourceLength) ||
+        !serialization::tryWritePod(file, static_cast<uint8_t>(spans[i].drawn))) {
       return false;
     }
   }
@@ -394,11 +395,14 @@ bool Section::readImageTextSpans(const uint16_t pages, const bool filePartial) {
   }
   for (uint16_t i = 0; i < count; ++i) {
     ImageTextSpan span;
+    uint8_t drawn = 0;
     if (!serialization::tryReadPod(file, span.visibleOffset) || !serialization::tryReadPod(file, span.sourceOffset) ||
-        !serialization::tryReadPod(file, span.visibleLength) || !serialization::tryReadPod(file, span.sourceLength)) {
+        !serialization::tryReadPod(file, span.visibleLength) || !serialization::tryReadPod(file, span.sourceLength) ||
+        !serialization::tryReadPod(file, drawn)) {
       imageTextSpans_.clear();
       return false;
     }
+    span.drawn = drawn != 0;
     imageTextSpans_.add(span);
   }
   return true;

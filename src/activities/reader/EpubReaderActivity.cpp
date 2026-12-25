@@ -1037,7 +1037,7 @@ void settleClippingOffsets(Section& section, const uint16_t spineIndex) {
 uint16_t resolveClippingJumpPage(Section& section, const Clipping& clipping, const std::string& clippingText,
                                  const uint16_t fallbackPage) {
   settleClippingOffsets(section, clipping.spineIndex);
-  if (clippingHasSourceRange(clipping)) {
+  if (ClippingOffsetUpgrade::hasPlaceIn(section, clipping)) {
     const auto range = ClippingOffsetUpgrade::rangeIn(section, clipping);
     const uint16_t center = approximateRelayoutPage(clipping, section.pageCount);
     // Source positions are separate from the older visible-text progress LUT.
@@ -8971,7 +8971,7 @@ void EpubReaderActivity::drawClippingHighlights(const Page& page, const int font
     if (clipping.spineIndex != static_cast<uint16_t>(currentSpineIndex)) continue;
     ClippingPageMatch match;
     bool found = false;
-    if (clippingHasSourceRange(clipping)) {
+    if (ClippingOffsetUpgrade::hasPlaceIn(*section, clipping)) {
       found = findClippingSourceRangeOnPage(*section, page, clipping, match);
     } else if (clippingStoredRangeMatchesLayout(clipping, currentPageCount, currentClippingLayoutSignature)) {
       found = findClippingStoredRangeOnPage(page, clipping, currentPage, currentPageCount, match);
