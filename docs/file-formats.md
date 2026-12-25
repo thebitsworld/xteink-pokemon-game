@@ -341,7 +341,9 @@ Vạn Quyển save out for any other receiver.
 In the book position the byte after the progress record holds flags: `0x01` the
 book's stats follow, `0x02` the text offset leaves out drawn image descriptions
 (see `progress.bin`). Without `0x02` they count, as in every firmware up to
-v2.19.x.
+v2.19.x. Firmware that knows only `0x01` refuses a book position with `0x02` set.
+No release does so: up to v2.19.x a reader is never sent this record. Only
+unreleased test builds made between the two changes are affected.
 
 ## `/pokemon/`
 
@@ -1101,10 +1103,24 @@ page. The older visible-text progress coordinate remains separate and unchanged.
 
 The last byte of the chapter title field, always 0 before, tells how the range
 was counted: `0` image descriptions count (firmware up to v2.19.x), `1` they do
-not, `2` unknown (downloaded: the server does not say). When the chapter is laid
-out, ranges of the first kind are converted through the image list in
-`section.bin`; of the third kind the saved quote decides, tried as downloaded
-first. Older firmware reads these files and rewrites that byte as 0.
+not, `2` unknown (downloaded: the server does not say). Which descriptions were
+drawn, and so counted, when a range was saved is not recorded. So once the
+chapter is laid out whole, a range of the first or third kind is tried three
+ways against the image list in `section.bin`: with the descriptions this layout
+draws, as saved, and with every description. The words at exactly one of them
+must be the saved quote, all of it (spaces, line breaks and soft hyphens aside; a
+quote cut at 4096 bytes up to its end); that range is then written with kind `1`.
+Otherwise range and kind stay as they are on the card, the clipping is shown as
+firmware up to v2.19.x shows it in this layout, and it is tried again in another
+layout or when the book is next opened. That is the case for an empty quote, a
+quote whose words are found at two of the places, a table column selection with
+other cells in between, and a range saved when memory was short for some of the
+descriptions only. Chapters without descriptions leave the byte alone.
+
+Older firmware reads these files and rewrites that byte as 0, whatever the range
+counts. After a downgrade a range settled before may therefore be drawn too early
+in chapters that draw descriptions; back on newer firmware the quote is looked
+for again, so it is not converted twice.
 
 Versions 1–6 remain readable and rewrite as version 7 without discarding text,
 IDs, or deletion scopes. An old clipping can gain source endpoints when its
@@ -1416,24 +1432,26 @@ of version 160, and `162` is `0xA2`. Continue in step (`164` / `0xB4`).
 Version 163 lays out words of SD-card fonts with their positive kerning, and
 leaves drawn image descriptions (`alt`) out of the text positions: the page
 tables, the reference text length and the words' source ranges. A description's
-words have an empty source range at the image's place. The descriptions are
-listed at the very end of the file (after the reference text length, and after a
+words have an empty source range at the image's place. The descriptions, drawn
+or not, are listed at the very end of the file (after the reference text length, and after a
 suspended section's watermark):
 
 ```c++
 struct ImageText {
-    u32 visibleOffset;   // where it is drawn, counted as the page table
+    u32 visibleOffset;   // where it stands, counted as the page table
     u32 sourceOffset;    // and as the words' source ranges
-    u16 visibleLength;   // characters that versions up to 161 counted there
-    u16 sourceLength;
+    u16 visibleLength;   // characters that versions up to 161 counted there; 0 when not drawn
+    u16 sourceLength;    // the same, or would have counted if drawn
+    u8 drawn;            // in this layout: the Images setting and free memory decide
 };
 u16 count;               // at most 256
 ImageText images[count];
 ```
 
 The list converts reading positions and clippings saved by firmware up to
-v2.19.x, which counted those characters. It is exact for the Images setting the
-position was saved with.
+v2.19.x, which counted those characters. For reading positions it is exact for
+the Images setting the position was saved with; clippings are checked against
+their quote.
 
 Version 161 (`0xA2`) kept the payload of 160 and changed the layout of hanging
 indents.
