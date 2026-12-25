@@ -78,3 +78,83 @@ TEST_F(ProgressSlotsTest, GlobalSizedPayloadRoundTripsWithoutChangingPayloadByte
             sizeof(bytes));
   EXPECT_EQ(memcmp(bytes, result, sizeof(bytes)), 0);
 }
+
+// "Sync with nearby reader": the position travels in the form firmware before the slots stored.
+class PortableProgressTest : public ProgressSlotsTest {
+ protected:
+  const std::string cache = "/epub";
+  uint8_t wire[progress_record::LEGACY_RECORD_BYTES] = {};
+  size_t send(const uint16_t spine, const uint16_t page, const uint16_t count, const std::optional<uint32_t> offset) {
+    return progress_record::encodeLegacy({spine, page, count, true, offset.value_or(0), offset.has_value()}, wire);
+  }
+  bool receive(const size_t size) {
+    return EpubReaderUtils::saveProgressFields("/book.epub", cache, progress_record::decode(wire, size).fields);
+  }
+  void writeRaw(const std::string& file, const uint8_t* bytes, const size_t size) {
+    auto out = Storage.open(file.c_str(), O_RDWR | O_CREAT);
+    out.write(bytes, size);
+    out.close();
+  }
+};
+TEST_F(PortableProgressTest, IsThePrefixOfTheSlotRecordAndKeepsAnAbsentOffsetAbsent) {
+  const progress_record::Fields fields{7, 12, 30, true, 4321, true};
+  uint8_t record[progress_record::RECORD_BYTES];
+  progress_record::encode(fields, 99, record);
+  ASSERT_EQ(progress_record::encodeLegacy(fields, wire), 10u);
+  EXPECT_EQ(memcmp(wire, record, 10), 0);
+  EXPECT_TRUE(progress_record::sameFields(progress_record::decode(wire, 10).fields, fields));
+  // Ten bytes with offset 0 would send the other reader to the start of the chapter.
+  ASSERT_EQ(send(7, 12, 30, std::nullopt), 6u);
+  EXPECT_FALSE(progress_record::decode(wire, 6).fields.hasVisibleTextOffset);
+  EXPECT_EQ(progress_record::encodeLegacy({7, 12, 0, false, 0, false}, wire), 4u);
+  EXPECT_EQ(progress_record::decode(wire, 4).fields.pageNumber, 12);
+}
+TEST_F(PortableProgressTest, AReceivedPositionWinsOverBothSlotsOfTheReceiver) {
+  ASSERT_TRUE(EpubReaderUtils::saveProgress(epub, 1, 2, 10, 100));
+  ASSERT_TRUE(EpubReaderUtils::saveProgress(epub, 1, 3, 10, 200));
+  ASSERT_TRUE(EpubReaderUtils::saveProgress(epub, 1, 4, 10, 300));
+  ASSERT_TRUE(receive(send(5, 6, 20, 777)));
+  ASSERT_TRUE(EpubReaderUtils::loadProgress(epub, loaded));
+  EXPECT_EQ(loaded.spineIndex, 5);
+  EXPECT_EQ(loaded.pageNumber, 6);
+  EXPECT_EQ(loaded.visibleTextOffset, 777u);
+  // The next page turn goes on from there.
+  ASSERT_TRUE(EpubReaderUtils::saveProgress(epub, 5, 7, 20, 900));
+  ASSERT_TRUE(EpubReaderUtils::loadProgress(epub, loaded));
+  EXPECT_EQ(loaded.pageNumber, 7);
+  // An older place in the book is taken too: the sender's position is the one asked for.
+  ASSERT_TRUE(receive(send(0, 1, 8, std::nullopt)));
+  ASSERT_TRUE(EpubReaderUtils::loadProgress(epub, loaded));
+  EXPECT_EQ(loaded.spineIndex, 0);
+  EXPECT_FALSE(loaded.hasVisibleTextOffset);
+}
+TEST_F(PortableProgressTest, ATornReceiveKeepsTheReceiversPosition) {
+  ASSERT_TRUE(EpubReaderUtils::saveProgress(epub, 1, 2, 10));
+  ASSERT_TRUE(EpubReaderUtils::saveProgress(epub, 1, 3, 10));
+  Storage.data(path).writeLimit = 5;
+  EXPECT_FALSE(receive(send(5, 6, 20, 777)));
+  ASSERT_TRUE(EpubReaderUtils::loadProgress(epub, loaded));
+  EXPECT_EQ(loaded.pageNumber, 3);
+}
+TEST_F(PortableProgressTest, WorksWithoutSlotsAndOverWhatOlderFirmwareWrote) {
+  ASSERT_TRUE(receive(send(5, 6, 20, 777)));  // the book was never opened here
+  ASSERT_TRUE(EpubReaderUtils::loadProgress(epub, loaded));
+  EXPECT_EQ(loaded.pageNumber, 6);
+  Storage.reset();
+  const uint8_t legacy[] = {1, 0, 2, 0, 10, 0};
+  writeRaw(path, legacy, sizeof(legacy));
+  ASSERT_TRUE(receive(send(5, 6, 20, 777)));
+  ASSERT_TRUE(EpubReaderUtils::loadProgress(epub, loaded));
+  EXPECT_EQ(loaded.pageNumber, 6);
+}
+// What a v2.19.x receiver does: progress.bin replaced by the bytes that came. It then opens the book there when it had
+// one slot at most; a newer progress.bin.bak still wins on that firmware, which nothing in the sender can change.
+TEST_F(PortableProgressTest, AnOlderReceiverReadsTheRecordAsItsProgressFile) {
+  ASSERT_TRUE(EpubReaderUtils::saveProgress(epub, 1, 2, 10));
+  const size_t size = send(5, 6, 20, 777);
+  Storage.reset();
+  writeRaw(path, wire, size);
+  ASSERT_TRUE(EpubReaderUtils::loadProgress(epub, loaded));
+  EXPECT_EQ(loaded.spineIndex, 5);
+  EXPECT_EQ(loaded.visibleTextOffset, 777u);
+}

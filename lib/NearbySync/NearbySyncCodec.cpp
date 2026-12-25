@@ -330,6 +330,13 @@ bool isValidStatsPayload(const uint8_t* data, const size_t size) {
   return (size == 13 && data[0] == 1) || (size == 17 && data[0] == 2) || (size == 159 && data[0] == 3);
 }
 
+size_t toWireStats(uint8_t* data, const size_t size) {
+  if (isValidStatsPayload(data, size)) return size;
+  if (data == nullptr || size != STORED_STATS_BYTES || data[0] != STORED_STATS_VERSION) return 0;
+  data[0] = 3;
+  return MAX_STATS_BYTES;
+}
+
 bool hasOfferTag(const uint8_t* data, const size_t length) {
   return data != nullptr && length >= OFFER_TAG.size() && std::memcmp(data, OFFER_TAG.data(), OFFER_TAG.size()) == 0;
 }
