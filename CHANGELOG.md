@@ -14,13 +14,19 @@
 - **Pictures in Dark Mode keep their shades of gray** on the X4 Pro.
 - **Saved Wi-Fi networks** connect more reliably: a refused scan is tried again and the first connection gets more time.
 - **KOReader Sync** understands the positions newer KOReader versions send.
+- **Fonts from the SD card**: the spaces between words are no longer too narrow.
+- **X3 and X4: books with very large stylesheets** need much less memory with a font from the SD card.
+- **Pictures shown as their description** (in tables, or with Images set to Placeholder) no longer shift links, synced
+  positions and highlights that come after them.
+- **The Library opens faster after reading**: only the book you just read is looked up on the card again.
 - Enlarged JPEG pictures no longer read outside the picture at their edges, and a crash report is no longer lost when a
   new one cannot be written.
 
 ### Good to know
 
-- After pictures whose description is shown as text (in tables, or with Images set to Placeholder), a link can still
-  open some pages early.
+- Every chapter is laid out again once after this update, so the first opening of a book takes longer.
+- Highlights made before this version in chapters with described pictures are moved to their right place only where their
+  saved text is found; otherwise they stay as they were.
 
 ## [2.19.1] - 2026-12-22
 

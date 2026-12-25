@@ -14,7 +14,7 @@ Chủ chọn làm hết các mục dưới đây, giao theo team; mỗi team m�
 mục ở nhóm của nó. Thứ tự các đợt do Claude đề xuất, đổi được. Mục sửa chung một chỗ thì để cùng đợt, cùng team.
 
 - **Đợt 1, sửa lỗi:** đã làm (202, 203, 205, 206, 208, 209, 211), chờ thử trên máy.
-- **Đợt 2, dàn trang và Thư viện:** 207, 210 (cùng một lần đổi phiên bản cache chương), 188.
+- **Đợt 2, dàn trang và Thư viện:** đã làm (207, 210, 188, phần còn lại của 208), chờ thử trên máy.
 - **Đợt 3, tốc độ và màn hình:** 214, 168, 169, 170, 66. Đo trước khi làm.
 - **Đợt 4, giao diện:** 213, 215, 171, 173, 130, 134.
 - **Đợt 5, mạng và nội dung:** 125, 172, 123, 124, 126, 127, 59, 60, 122, 61.
@@ -31,6 +31,10 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
   Cần người có X4 Classic: 194, 204.
 - Chủ quyết 2026-12-25 (202): đồng bộ hai máy **không gộp giờ đọc, số trang, số lần đọc của từng sách** (máy chủ thống kê
   đếm đúng; máy nhận không hiện giờ đọc cuốn đó của máy kia). Ngày, đã đọc xong và tốc độ đọc vẫn gộp.
+- **Chuẩn bị khi máy còn v2.19.1, trước mọi lần cập nhật** (cho đợt 2; mất dịp này thì không thử lại được): trên X3, mở
+  một chương có vài ảnh có mô tả, đặt Ảnh = Placeholder, tô một đoạn trích sau các ảnh rồi dừng đọc ở đó; đổi sang
+  Display, tô thêm một đoạn. Ghi lại (hoặc chụp) chữ đầu trang và hai đoạn trích. Chép cả thẻ ra máy tính. Ghi giờ mở
+  lần đầu một sách có CSS lớn với font thẻ SD.
 - Đợt 1 (mới qua test máy chủ và giả lập). Làm theo thứ tự này:
   1. **206**, X3 và X4 Pro (Plus nếu được): cập nhật một lần từ thẻ, một lần qua mạng. Đạt: thanh tiến độ không đứng
      lâu, máy tự khởi động vào bản mới, ghi lại thời gian lâu thêm. Làm trước vì mọi lần cập nhật sau đi qua đây. Phần
@@ -51,6 +55,20 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
   7. **205b**: thức máy rồi vào Wi-Fi đã lưu, thử cả với router chậm. **205c**: đồng bộ một cuốn với KOReader thật.
      **205a**: mở sách có ảnh JPEG nhỏ được phóng to. **205d**: không cố làm treo máy; khi nào treo thì xem
      `/crash_report.txt`.
+- Đợt 2 (mới qua test máy chủ và giả lập). Mỗi chương dàn trang lại một lần sau khi cập nhật:
+  1. **208, phần vị trí lưu**, X3, sách đã chuẩn bị: mở ra đúng chỗ đang đọc; hai đoạn trích nằm trên đúng chữ cũ với Ảnh =
+     Placeholder, Display, rồi Placeholder lại, và sau khi đóng mở sách. Bấm một liên kết tới chữ nằm sau các ảnh: đúng
+     trang. Lật trang ở chương nhiều ảnh, nhiều đoạn trích cũ không bị khựng lâu.
+  2. **207**, X3 hoặc X4 Pro, font thẻ SD có kerning: khoảng trắng đều, không từ nào dính nhau.
+  3. **210**, X3, sách có CSS rất lớn: mở với font thẻ SD và với font có sẵn. Đạt: còn đủ định dạng, không báo thiếu bộ
+     nhớ, mở chương mới không lâu hơn rõ rệt so với v2.19.1.
+  4. **208**, hai máy: đồng bộ cuốn đó qua máy ở gần (cả hai cùng bản mới) và qua KOReader: mở đúng câu. Tải đoạn trích từ
+     máy chủ về: đúng chữ.
+  5. **188**, X4 Pro và X3, khoảng 10 sách gần đây: vào Thư viện hai lần, đọc vài trang một cuốn, thoát, vào lại. X4 Pro so
+     dòng `[LIB] Enter ms` với 744 / 574 ms cũ; X3 nhìn bằng mắt. Phần trăm cuốn vừa đọc đổi đúng ở Thư viện và Hôm nay,
+     cuốn khác giữ nguyên (thử cả TXT, XTC).
+  6. **188**: đánh dấu đã đọc xong rồi bỏ, xoá thống kê một cuốn, xoá hoặc chép sách qua File Transfer, nhận vị trí từ máy ở
+     gần: Thư viện hiện đúng ngay.
 
 ## A. Lỗi đang mở
 
@@ -426,9 +444,7 @@ Không còn việc (62-64 bỏ, 2026-12-06).
 
 (119 và 142 đã duyệt 2026-12-11, xem nhóm N.)
 
-188. [nhỏ] **Lần đầu vào Thư viện sau khi đọc sách vẫn đọc thẻ** (X4 Pro onEnter ~1,3 s: "đang đọc" 744 ms cho 10
-     sách, trang 574 ms). Đề xuất: bộ nhớ đệm giữ theo từng sách, chỉ bỏ mục của sách vừa lưu thống kê thay vì xoá cả bộ.
-     Chủ chọn làm 2026-12-25. (Chuyển từ nhóm B2 khi B2 đóng, 2026-12-18.)
+(188 đã làm 2026-12-25: xem "Đã xong".)
 
 ## L. Ý tưởng AI cho Plus (đề xuất 2026-12-06, chờ chủ dự án chọn)
 
@@ -572,11 +588,7 @@ tái hiện hay đo trên máy. `#số` = PR CrossPoint, mã hex = commit CrossI
 
 Lỗi có trong code của fork:
 
-207. [vừa] **Khoảng trắng bị hẹp với font trên thẻ SD** (d67a0b8c, #4553): bề rộng từ lúc dàn trang không tính kerning
-     dương, lúc vẽ thì có. Phải tăng phiên bản cache chương: mọi sách dàn trang lại một lần.
-     Cùng lần tăng này: không đếm chữ mô tả của ảnh (alt) vào vị trí lưu trong chương (phần còn lại của 208); nhớ giữ
-     chỗ của đoạn trích và vị trí đọc cũ, và đổi các test đang ghi lại cách chạy hiện nay.
-210. [vừa] **X3 / X4: tốn ít RAM hơn khi dàn trang sách có CSS lớn và font SD** (6092ca99).
+(207, 210 đã làm 2026-12-25: xem "Đã xong".)
 
 Tính năng / tốc độ:
 
@@ -700,6 +712,16 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
+- **2026-12-25 (chưa phát hành, chưa thử trên máy; cách thử ở "Thử trên máy một thể")**, đợt 2:
+  - **207** Font thẻ SD: lúc dàn trang tính cả kerning dương như lúc vẽ, khoảng trắng không còn bị hẹp.
+  - **210** X3 / X4: với font thẻ SD (hoặc khi thiếu RAM), CSS lớn nằm trên thẻ, RAM chỉ giữ mục lục (1500 quy tắc: 181 KB
+    còn 12 KB, đo trên máy chủ). Font có sẵn: như trước.
+  - **208, phần còn lại** Mô tả ảnh vẽ thành chữ không còn tính vào vị trí lưu trong chương; liên kết sau ảnh mở đúng
+    trang. Vị trí đọc cũ được đổi theo cài đặt Ảnh đang dùng. Đoạn trích cũ chỉ đổi khi cả câu đã lưu khớp ở đúng một
+    chỗ, không thì giữ nguyên trên thẻ. Giới hạn đã biết: docs/file-formats.md.
+  - Cache chương 163 / 0xB3. Số bản đủ và bản dở chung một byte (161 = 0xA1 cũ), lần sau dùng 164 / 0xB4.
+  - **188** Thư viện chỉ đọc lại cuốn vừa đọc (10 sách, giả lập X3: 32 lần mở tệp còn 5). `src/util/BookListFacts.h`,
+    `TabScreensEpoch.h`: màn mới có ghi thống kê hay tiến độ phải báo cuốn của nó.
 - **2026-12-25 (chưa phát hành, chưa thử trên máy; cách thử ở "Thử trên máy một thể")**, đợt 1:
   - **202** Đồng bộ với máy ở gần gửi lại thống kê đọc và vị trí sách (hỏng từ v2.2.0). Máy nhận chạy v2.19.1 trở về
     trước không được gửi vị trí sách, vì bản đó có thể làm lùi chỗ đọc; máy gửi nói rõ. Giờ đọc, số trang, số lần đọc
@@ -710,8 +732,8 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
   - **205** a JPEG phóng to; b quét Wi-Fi thử lại 3 lần, lần tự kết nối đầu 15 s; c vị trí KOReader dạng `body[1]`;
     d crash_report.txt cũ còn khi ghi bản mới hỏng.
   - **206** Đọc lại flash và so SHA-256 trước khi chuyển sang firmware mới (thẻ và qua mạng).
-  - **208** Liên kết tới `<span id>`, quá 1024 neo, hoặc neo có dấu mã hóa %: tìm khi bấm, không lưu thêm. Còn lại: sau
-    ảnh có mô tả vẽ thành chữ (trong bảng, Ảnh = Placeholder), có thể mở sớm vài trang trở lên; xem 207.
+  - **208** Liên kết tới `<span id>`, quá 1024 neo, hoặc neo có dấu mã hóa %: tìm khi bấm, không lưu thêm. Phần sau ảnh
+    có mô tả làm ở đợt 2.
   - **209** Ảnh giữ sắc xám ở chế độ tối, chỉ X4 Pro. X4 Classic để tắt vì không có máy thử; Plus cần làm riêng.
   - **211** `scripts/check_cache_safe_memcpy.py` chặn ảnh X3 / X4 / S3 / Plus có `memcpy` trong flash.
 - **2026-12-20 (v2.18.0, chưa thử trên máy)**: **198** **Vạn Quyển: hiện máu hiện tại của người và linh thú** (chủ báo 2026-12-20: không chỗ nào hiện). Bây giờ chỉ

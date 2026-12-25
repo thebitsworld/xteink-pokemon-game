@@ -12,8 +12,8 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
   [docs/development/handoff-history.md](docs/development/handoff-history.md) - read the part about an area before
   working on it again.
 - **On main since v2.19.1 (2026-12-25, unreleased, tried on no unit):** batch 1 of the owner's list, PLAN 202, 203, 205,
-  206, 208, 209, 211. Later batches: PLAN "Việc đã chọn"; the on-unit checks wait for one session at the end ("Thử trên
-  máy một thể"). Bisecting: e15f8452e and 51c2ca679 alone fail `ChapterHtmlSlimParserTest`.
+  206, 208, 209, 211, and batch 2, PLAN 188, 207, 210, rest of 208 (section cache 163 / 0xB3). Later batches: PLAN
+  "Việc đã chọn"; the on-unit checks wait for one session at the end ("Thử trên máy một thể"). Bisecting: e15f8452e and 51c2ca679 alone fail `ChapterHtmlSlimParserTest`.
 - Linux laptop: pio is in `~/.venv-pio` (Plus: `~/.venv-pio620`, `PLATFORMIO_CORE_DIR=~/.platformio-s31`); configure the
   host tests with `-DPython3_EXECUTABLE=/usr/bin/python3`, or `PokemonEffectArtTest` fails for want of Pillow.
 - v2.11.0 (2026-12-15): the Library scan goes on where it stopped and fills a new card's Library at 100 / 500 / 2,000 /
