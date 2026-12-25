@@ -255,7 +255,9 @@ bool parseListValue(const char* value, int32_t& parsed) {
   return true;
 }
 
-bool isNonNavigableInlineElement(const char* name) { return strcmp(name, "span") == 0; }
+// IDs on these elements stay out of the anchor map: converters (Kobo KePub, Calibre) put one on every sentence, and
+// recording them all exhausts an X3's heap. A link to one is resolved on demand (Section::findUnindexedAnchor).
+bool isUnindexedInlineElement(const char* name) { return strcmp(name, "span") == 0; }
 
 bool isInternalEpubLink(const char* href) {
   if (!href || href[0] == '\0') return false;
@@ -967,6 +969,17 @@ void ChapterHtmlSlimParser::flushPendingAnchor() {
 // mid-paragraph. Leaves previewStartOrdinal at 0 on any failure, which falls back to matching the
 // anchor id, i.e. the behaviour before block resolution existed.
 void ChapterHtmlSlimParser::locatePreviewBlockStart() {
+  locatePreviewAnchor();
+  if (previewStartOrdinal != 0 || previewAnchor.find('%') == std::string::npos) return;
+  // The link may have percent-encoded the id. Keep its own spelling unless the decoded one exists.
+  std::string decoded = FsHelpers::decodeUriEscapes(previewAnchor);
+  if (decoded == previewAnchor) return;
+  std::swap(previewAnchor, decoded);
+  locatePreviewAnchor();
+  if (previewStartOrdinal == 0) std::swap(previewAnchor, decoded);
+}
+
+void ChapterHtmlSlimParser::locatePreviewAnchor() {
   PreviewBlockLocator locator(previewAnchor.c_str(), isHeaderOrBlock);
   if (!locator.ok()) {
     LOG_ERR("EHP", "Couldn't create parser to locate preview block");
@@ -2439,7 +2452,7 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
     const char* idValue = attrValue;
     const bool isTocAnchor =
         std::find(self->tocAnchors.begin(), self->tocAnchors.end(), idValue) != self->tocAnchors.end();
-    if (isTocAnchor || (!isNonNavigableInlineElement(name) && self->anchorData.size() < MAX_ANCHORS_PER_CHAPTER)) {
+    if (isTocAnchor || (!isUnindexedInlineElement(name) && self->anchorData.size() < MAX_ANCHORS_PER_CHAPTER)) {
       // Flush displaced block anchors before overwriting. Keep dense inline <a id>
       // runs coalesced so converter-generated anchors do not churn heap in link-heavy chapters.
       const bool previousAnchorShouldBeRecorded = !self->pendingAnchorFromInlineA;

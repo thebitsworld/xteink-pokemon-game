@@ -1,10 +1,13 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdio>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "FsHelpers.h"
+#include "LinkAnchor.h"
 #include "TransferWriteCheckpoint.h"
 
 namespace {
@@ -25,6 +28,27 @@ TEST(IsSafePathComponent, RejectsEmptyDotAndPathSeparators) {
   EXPECT_FALSE(FsHelpers::isSafePathComponent("a/b"sv));
   EXPECT_FALSE(FsHelpers::isSafePathComponent("a\\b"sv));
   EXPECT_FALSE(FsHelpers::isSafePathComponent("../x"sv));
+}
+
+TEST(LinkAnchor, TriesTheFragmentAsWrittenBeforeItsDecodedForm) {
+  std::vector<std::string> asked;
+  const auto resolve = [&](const std::string& fragment, const std::vector<std::string>& ids) {
+    asked.clear();
+    return LinkAnchor::find(fragment, [&](const std::string& id) {
+      asked.push_back(id);
+      const auto at = std::find(ids.begin(), ids.end(), id);
+      return at == ids.end() ? std::nullopt : std::optional<size_t>(at - ids.begin());
+    });
+  };
+  EXPECT_EQ(resolve("ch%C3%BA1", {"x", "ch\u00fa1"}), 1u);
+  EXPECT_EQ(resolve("a%20b", {"a b", "a%20b"}), 1u);  // an id that really holds the escape wins
+  EXPECT_EQ(asked.size(), 1u);
+  EXPECT_EQ(resolve("note", {}), std::nullopt);
+  EXPECT_EQ(asked.size(), 1u);
+  EXPECT_EQ(resolve("50%", {}), std::nullopt);  // nothing to decode
+  EXPECT_EQ(asked.size(), 1u);
+  EXPECT_EQ(resolve("n%41", {}), std::nullopt);
+  EXPECT_EQ(asked, (std::vector<std::string>{"n%41", "nA"}));
 }
 
 TEST(NormalisePath, CollapsesParentReferenceWithinPath) {

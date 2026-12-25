@@ -73,6 +73,7 @@
 #include "HyphenationPackStore.h"
 #include "KOReaderCredentialStore.h"
 #include "KOReaderSyncActivity.h"
+#include "LinkAnchor.h"
 #include "LookedUpWordsActivity.h"
 #include "MappedInputManager.h"
 #include "NearbyBookPositionSyncActivity.h"
@@ -90,6 +91,7 @@
 #include "SdCardFont.h"
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
+#include "SourcePageSearch.h"
 #include "WordRef.h"
 #include "activities/home/RecentBookProgress.h"
 #include "activities/reader/ControlsOptionsActivity.h"
@@ -809,14 +811,16 @@ bool findClippingStoredRangeOnPage(const Page& page, const Clipping& clipping, c
   return true;
 }
 
+// Visits a page's drawn words for SourcePageSearch.
+constexpr auto eachSourceWord = [](const Page& page, auto&& visit) {
+  forEachVisiblePageWord(page, [&](const uint16_t, const PageTextLine&, const TextBlock& block, const size_t i) {
+    return visit(block.wordSourceRange(i), block.wordText(i));
+  });
+};
+
 bool findClippingSourceRangeOnPage(const Page& page, const Clipping& clipping, ClippingPageMatch& match) {
   if (!clippingHasSourceRange(clipping)) return false;
-  bool found = false;
-  forEachVisiblePageWord(page, [&](const uint16_t, const PageTextLine&, const TextBlock& block, const size_t i) {
-    const auto source = block.wordSourceRange(i);
-    found = source.valid() && source.start < clipping.sourceEnd && source.end > clipping.sourceStart;
-    return !found;
-  });
+  const bool found = SourcePageSearch::pageHolds(page, clipping.sourceStart, clipping.sourceEnd, eachSourceWord);
   if (found) {
     match.sourceStart = clipping.sourceStart;
     match.sourceEnd = clipping.sourceEnd;
@@ -1010,23 +1014,26 @@ uint16_t resolveSearchPage(Section& section, const std::string& foldedQuery, con
   return clampedCenter;
 }
 
+// Page of a link's fragment in the chapter's anchor map.
+std::optional<uint16_t> findLinkAnchor(const Section& section, const std::string& anchor) {
+  return LinkAnchor::find(anchor, [&](const std::string& id) { return section.findAnchor(id); });
+}
+
+// Page of an anchor that the chapter's anchor map leaves out.
+std::optional<uint16_t> resolveUnindexedAnchorPage(Section& section, const std::string& anchor) {
+  const auto position =
+      LinkAnchor::find(anchor, [&](const std::string& id) { return section.findUnindexedAnchor(id); });
+  return position ? SourcePageSearch::anchorPage(section, *position, eachSourceWord) : std::nullopt;
+}
+
 uint16_t resolveClippingJumpPage(Section& section, const Clipping& clipping, const std::string& clippingText,
                                  const uint16_t fallbackPage) {
   if (clippingHasSourceRange(clipping)) {
     const uint16_t center = approximateRelayoutPage(clipping, section.pageCount);
     // Source positions are separate from the older visible-text progress LUT.
     // Verify nearby pages by their actual word ranges, never by repeated text.
-    for (int distance = 0; distance <= 8; ++distance) {
-      for (const int direction : {-1, 1}) {
-        if (distance == 0 && direction == 1) continue;
-        const int candidate = static_cast<int>(center) + direction * distance;
-        if (candidate < 0 || candidate >= section.pageCount) continue;
-        auto page = section.loadPage(candidate);
-        ClippingPageMatch match;
-        if (page && findClippingSourceRangeOnPage(*page, clipping, match)) return candidate;
-      }
-    }
-    return fallbackPage;
+    return SourcePageSearch::pageNear(section, clipping.sourceStart, clipping.sourceEnd, center, eachSourceWord)
+        .value_or(fallbackPage);
   }
   constexpr uint16_t SEARCH_RADIUS = 8;
   if (section.pageCount == 0) return fallbackPage;
@@ -6642,6 +6649,13 @@ bool EpubReaderActivity::restoreRenderModeToastRegion() {
   if (!renderModeToastRegionSaved || !renderModeToastRegionBuffer) {
     return false;
   }
+  if (darkImagePagePresented) {
+    // The frame buffer holds this page with dots for its grays: have the caller draw the page again.
+    renderModeToastRegionSaved = false;
+    renderModeToastRegionBuffer.reset();
+    renderModeToastRegionBufferSize = 0;
+    return false;
+  }
   const bool restored = renderer.copyBufferToRegion(renderModeToastRegion.x, renderModeToastRegion.y,
                                                     renderModeToastRegion.w, renderModeToastRegion.h,
                                                     renderModeToastRegionBuffer.get(), renderModeToastRegionBufferSize);
@@ -7353,7 +7367,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
           const bool willInflate = !section->hasHtmlCache();
           const bool anchorJump = !pendingAnchor.empty();
           const auto anchorPageReady = [&]() {
-            const auto page = section->findAnchor(pendingAnchor);
+            const auto page = findLinkAnchor(*section, pendingAnchor);
             return page.has_value() &&
                    (static_cast<int>(*page) < static_cast<int>(section->pageCount) || section->isBuildComplete());
           };
@@ -7489,7 +7503,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
         const int target = pendingPageJump.has_value() ? *pendingPageJump : std::max(0, nextPageNumber);
         bool targetAvailable = target < static_cast<int>(readablePartialFallback->pageCount);
         if (!pendingAnchor.empty()) {
-          const auto anchorPage = readablePartialFallback->findAnchor(pendingAnchor);
+          const auto anchorPage = findLinkAnchor(*readablePartialFallback, pendingAnchor);
           targetAvailable = anchorPage.has_value() && *anchorPage < readablePartialFallback->pageCount;
         }
         if (targetAvailable) {
@@ -7627,7 +7641,8 @@ void EpubReaderActivity::render(RenderLock&& lock) {
 
     if (!pendingAnchor.empty()) {
       // Resolve from the pages laid out so far and/or the on-disk map (finalized or partial).
-      const auto page = section->findAnchor(pendingAnchor);
+      auto page = findLinkAnchor(*section, pendingAnchor);
+      if (!page) page = resolveUnindexedAnchorPage(*section, pendingAnchor);
       if (page && static_cast<int>(*page) < static_cast<int>(section->pageCount)) {
         section->currentPage = *page;
         LOG_DBG("ERS", "Resolved anchor '%s' to page %d", pendingAnchor.c_str(), *page);
@@ -8498,15 +8513,28 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
   if (deferImageLoading) {
     needsImageGrayscale = false;
   }
-  const bool pageHasImagesNeedingDecode =
-      !deferImageLoading && pageHasImages && page->hasImagesNeedingDecode(needsImageGrayscale);
-
   if (updatePanel) {
     // First-page glyph and image checks can be slower than opening the book.
     // Clear a newly drawn popup before composing the page; no second buffer is needed.
     if (showOpeningFeedback()) renderer.clearScreen(ReaderUtils::readerBackgroundColor());
     openingFeedback.finish();
   }
+
+  // Dark Mode images keep their grays: from here to the end of the page the driver is out of Dark Mode and the
+  // frame is inverted here. After the popup above, which the driver still inverts.
+  GfxRenderer::DarkImageFrameScope darkImageFrame(renderer);
+  const bool darkImageGrayscale =
+      CROSSINK_DARK_IMAGE_GRAYSCALE && updatePanel && pageHasImages && !deferImageLoading && SETTINGS.imageGrayscale &&
+      renderer.isDisplayInverted() && ReaderUtils::allocateDeferredGrayscalePlanes(renderer, deferredGrayscalePlanes) &&
+      darkImageFrame.begin();
+  if (darkImageGrayscale) {
+    // The waveform hints depend on gray modes the driver did not report while inverted.
+    renderer.setReaderRefresh(refreshContent);
+    needsImageGrayscale = true;
+    needsTextGrayscale = false;  // as on every other Dark Mode page of these panels
+  }
+  const bool pageHasImagesNeedingDecode =
+      !deferImageLoading && pageHasImages && page->hasImagesNeedingDecode(needsImageGrayscale);
 
 #if CROSSINK_TTS
   if (updatePanel) readAloudPageHasImages = pageHasImages;
@@ -8569,7 +8597,9 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
                                        /*renderCachedImages=*/true, SETTINGS.imageGrayscale);
     finalizeBufferComposition();
     renderStatusBar();
+    darkImageFrame.setPhysical(true);
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+    darkImageFrame.setPhysical(false);
     renderer.clearScreen(ReaderUtils::readerBackgroundColor());
   }
   if (pageHasImages && !deferImageLoading) {
@@ -8644,7 +8674,9 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
   // xteink-pokemon (Metalio Plus): the page's first push comes in as a wipe after a turn (src/platform/PlusPageWipe).
   const plus_page_wipe::Scope pageWipe(renderer, renderPageWipeTurn);
   renderPageWipeTurn = 0;
+  darkImagePagePresented = false;
   const auto displayMonochromePage = [&]() {
+    darkImageFrame.end();
     renderer.setRenderMode(GfxRenderer::BW);
     // An optimizer Gray hit may never have extracted the original. Let ZIP
     // inflation borrow the framebuffer before drawing the monochrome fallback.
@@ -8666,9 +8698,14 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
 #ifndef SIMULATOR
   const bool absoluteImageGrayscale =
       needsImageGrayscale && !gpio.deviceIsX3() && renderer.supportsAbsoluteGrayscale() &&
-      (BoardConfig::isPicco() || BoardConfig::ACTIVE.displayController == BoardConfig::DisplayController::UC8279);
+      (darkImageGrayscale || BoardConfig::isPicco() ||
+       BoardConfig::ACTIVE.displayController == BoardConfig::DisplayController::UC8279);
+  // Dark Mode on a UC8179 takes the separate base and gray pass, whose image tones match light mode.
+  const bool directImageAllowed =
+      !darkImageGrayscale || BoardConfig::ACTIVE.displayController == BoardConfig::DisplayController::UC8279;
 #else
   constexpr bool absoluteImageGrayscale = false;
+  constexpr bool directImageAllowed = false;
 #endif
   if (absoluteImageGrayscale && ReaderUtils::allocateDeferredGrayscalePlanes(renderer, deferredGrayscalePlanes)) {
     const auto baseMode = pagesUntilFullRefresh < 0 ? manualScreenRefreshMode()
@@ -8677,27 +8714,34 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
     if (pendingFontDamagedToast) drawRenderModeToastBuffer(tr(STR_FONT_DAMAGED));
     // Preserve manual/strong cleanup turns. On ordinary image turns the
     // controller may fold the base into its complete-plane waveform.
-    const bool directImagePass = baseMode == HalDisplay::FAST_REFRESH && renderer.supportsDirectGrayscale();
+    const bool directImagePass =
+        directImageAllowed && baseMode == HalDisplay::FAST_REFRESH && renderer.supportsDirectGrayscale();
+    darkImageFrame.setPhysical(true);
     if ((directImagePass && renderer.displayDirectGrayscaleBase(baseMode)) ||
         renderer.displayAbsoluteGrayscaleBase(baseMode)) {
       auto renderImageOverlays = [&]() {
-        finalizeBufferComposition();
-        renderStatusBar();
-        drawPageFeedback(true);
+        darkImageFrame.drawOnPlane([&]() {
+          finalizeBufferComposition();
+          renderStatusBar();
+          drawPageFeedback(true);
+        });
       };
       if (EpubGrayscale::runAbsoluteImageGrayscalePass(
               renderer, *page, fontId, orientedMarginLeft, orientedMarginTop, deferredGrayscalePlanes.lsb.get(),
               deferredGrayscalePlanes.msb.get(), deferredGrayscalePlanes.bytes,
               [](void* context) { (*static_cast<const decltype(renderImageOverlays)*>(context))(); },
-              &renderImageOverlays, needsTextGrayscale, foregroundBlack)) {
+              &renderImageOverlays, needsTextGrayscale, !darkImageGrayscale && foregroundBlack)) {
         cleanImageBasePending = false;
         pagesUntilFullRefresh = 1;
+        darkImagePagePresented = darkImageGrayscale;
+        darkImageFrame.ditherGrays(deferredGrayscalePlanes.lsb.get(), deferredGrayscalePlanes.msb.get());
         return true;
       }
       return displayMonochromePage();
     }
     LOG_ERR("ERS", "Absolute image grayscale unavailable; using overlay");
   }
+  if (darkImageGrayscale) return displayMonochromePage();
   const bool needsAnyGrayscale = needsTextGrayscale || needsImageGrayscale;
   if (needsAnyGrayscale && !pageHasImages &&
       ReaderUtils::displayDeferredGrayscale(renderer, pagesUntilFullRefresh, deferredGrayscalePlanes, [&]() {
@@ -9304,16 +9348,18 @@ bool EpubReaderActivity::isTocChapterDestination(const int targetSpineIndex, con
   if (anchor.empty()) {
     return true;
   }
-  for (int tocIndex = firstTocIndex; tocIndex < epub->getTocItemsCount(); ++tocIndex) {
-    const auto tocItem = epub->getTocItem(tocIndex);
-    if (tocItem.spineIndex != targetSpineIndex) {
-      break;
+  return LinkAnchor::find(anchor, [&](const std::string& id) {
+    for (int tocIndex = firstTocIndex; tocIndex < epub->getTocItemsCount(); ++tocIndex) {
+      const auto tocItem = epub->getTocItem(tocIndex);
+      if (tocItem.spineIndex != targetSpineIndex) {
+        break;
+      }
+      if (tocItem.anchor == id) {
+        return true;
+      }
     }
-    if (tocItem.anchor == anchor) {
-      return true;
-    }
-  }
-  return false;
+    return false;
+  });
 }
 
 bool EpubReaderActivity::shouldUseFootnotePreview(const int targetSpineIndex, const std::string& anchor) const {
@@ -9437,10 +9483,13 @@ bool EpubReaderActivity::tryShowFootnoteSheet(const std::string& hrefStr, const 
     // ZIP inflation borrows the framebuffer's storage (as the section builder does): the page is drawn again below.
     RenderLock lock(*this);
     GfxRenderer::FrameBufferLoan loan(renderer);
-    booksearch::FootnoteTextExtractor extractor(anchor);
-    FootnoteTextSink sink(extractor);
-    epub->readItemContentsToStream(epub->getSpineItem(targetSpineIndex).href, sink, 1024, /*allowEarlyStop=*/true);
-    text = extractor.text();
+    LinkAnchor::find(anchor, [&](const std::string& id) {
+      booksearch::FootnoteTextExtractor extractor(id);
+      FootnoteTextSink sink(extractor);
+      epub->readItemContentsToStream(epub->getSpineItem(targetSpineIndex).href, sink, 1024, /*allowEarlyStop=*/true);
+      text = extractor.text();
+      return !text.empty();
+    });
   }
   if (text.empty()) {
     LOG_DBG("ERS", "No text for footnote %s; using the full-page preview", hrefStr.c_str());

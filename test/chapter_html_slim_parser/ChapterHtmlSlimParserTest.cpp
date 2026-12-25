@@ -1,6 +1,8 @@
 #include <Epub/Page.h>
 #include <Epub/converters/ImageDimsProbe.h>
+#include <Epub/parsers/AnchorTextPosition.h>
 #include <GfxRenderer.h>
+#include <SourcePageSearch.h>
 #include <UniqueCodepointSet.h>
 #include <gtest/gtest.h>
 
@@ -8,6 +10,7 @@
 #include <array>
 #include <deque>
 #include <memory>
+#include <optional>
 #include <string>
 
 #define class struct
@@ -2602,6 +2605,244 @@ TEST_F(ChapterHtmlSlimParserTest, ChunkedAnchorsRetainOrderPagesAndReferencesAcr
   }
 }
 
+// Lays out one page per block group and checks an on-demand anchor against the words really drawn.
+class UnindexedAnchorTest : public ChapterHtmlSlimParserTest {
+ protected:
+  struct LaidOutPage {
+    uint32_t visibleStart = 0;
+    std::vector<std::pair<std::string, TextBlock::SourceRange>> words;
+  };
+  std::vector<LaidOutPage> pages;
+
+  void layOut(const std::string& body) {
+    // The external DOCTYPE, as in real books, lets &nbsp; reach the entity handlers.
+    Storage.files[filepath] =
+        "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.1//EN\" \"xhtml11.dtd\">\n"
+        "<html>\n<head><title>Not counted</title></head>\n<body>\n" + body + "\n</body>\n</html>";
+    parser.viewportWidth = 160;
+    parser.viewportHeight = 60;
+    parser.completePageFn = [this](std::unique_ptr<Page> page, auto, auto, const uint32_t offset, auto) {
+      auto& out = pages.emplace_back();
+      out.visibleStart = offset;
+      for (const auto& element : page->elements) {
+        if (element->getTag() != TAG_PageLine) continue;
+        const auto& block = *static_cast<const PageLine&>(*element).getBlock();
+        for (uint16_t i = 0; i < block.wordCount(); ++i)
+          out.words.emplace_back(block.wordText(i), block.wordSourceRange(i));
+      }
+    };
+    ASSERT_TRUE(parser.parseAndBuildPages());
+  }
+
+  // The word at the anchor's exact source position, and the page that holds it.
+  std::pair<std::string, size_t> wordAt(const uint32_t source) const {
+    for (size_t page = 0; page < pages.size(); ++page) {
+      for (const auto& [word, range] : pages[page].words) {
+        if (range.valid() && range.start <= source && source < range.end) return {word, page};
+      }
+    }
+    return {"", SIZE_MAX};
+  }
+
+  size_t estimatedPage(const uint32_t visible) const {
+    size_t result = 0;
+    for (size_t i = 0; i < pages.size() && pages[i].visibleStart <= visible; ++i) result = i;
+    return result;
+  }
+};
+
+namespace {
+// The laid-out pages behind the interface SourcePageSearch asks of a Section.
+template <typename Pages>
+struct PagesSection {
+  const Pages& pages;
+  uint32_t visibleShift = 0;  // moves the page LUT, as text hidden by a stylesheet does
+  size_t pageCount = pages.size();
+  int loads = 0;
+
+  const typename Pages::value_type* loadPage(const int page) {
+    ++loads;
+    return &pages.at(page);
+  }
+  std::optional<uint16_t> getPageForVisibleTextOffset(const uint32_t offset) const {
+    if (pages.empty()) return std::nullopt;
+    uint16_t result = 0;
+    for (size_t i = 0; i < pages.size() && pages[i].visibleStart <= offset + visibleShift; ++i) result = i;
+    return result;
+  }
+};
+constexpr auto eachWord = [](const auto& page, auto&& visit) {
+  for (const auto& [word, range] : page.words) {
+    if (!visit(range, word.c_str())) return;
+  }
+};
+}  // namespace
+
+TEST_F(UnindexedAnchorTest, PageSearchCorrectsTheEstimateFromTheWordsThemselves) {
+  std::string body;
+  for (int i = 0; i < 60; ++i) {
+    const auto n = std::to_string(i);
+    body += "<p><span id=\"fn" + n + "\">NOTE" + n + "</span> some more text</p>";
+  }
+  layOut(body);
+  ASSERT_GE(pages.size(), 20u);
+  const auto at = findAnchorTextPosition(filepath, "fn30");
+  ASSERT_TRUE(at.has_value());
+  const auto page = wordAt(at->sourceOffset).second;
+  PagesSection<decltype(pages)> section{pages};
+  EXPECT_EQ(SourcePageSearch::anchorPage(section, *at, eachWord), page);
+  EXPECT_EQ(section.loads, 1);
+  section.visibleShift = 80;  // a few pages late
+  ASSERT_GT(section.getPageForVisibleTextOffset(at->visibleOffset), page);
+  EXPECT_EQ(SourcePageSearch::anchorPage(section, *at, eachWord), page);
+  // Too far to look, or no pages: the estimate, or nothing.
+  EXPECT_EQ(SourcePageSearch::pageNear(section, at->sourceOffset, at->sourceOffset + 1, page + 9, eachWord),
+            std::nullopt);
+  EXPECT_EQ(SourcePageSearch::pageNear(section, at->sourceOffset, at->sourceOffset + 1, page + 8, eachWord), page);
+  const decltype(pages) none;
+  PagesSection<decltype(pages)> empty{none};
+  EXPECT_EQ(SourcePageSearch::anchorPage(empty, *at, eachWord), std::nullopt);
+}
+
+// Descriptions of images laid out as text count in the stored offsets, but the HTML does not tell which were.
+TEST_F(UnindexedAnchorTest, ImageDescriptionsMoveStoredOffsetsPastTheirPlaceInTheHtml) {
+  parser.imageRendering = 1;  // Images = Placeholder
+  std::string body;
+  for (int i = 0; i < 40; ++i) {
+    const auto n = std::to_string(i);
+    body += "<p>filler" + n + " text</p><p><img src=\"x.jpg\" alt=\"picture number " + n + "\"/></p>";
+  }
+  body += "<p><span id=\"fn\">TARGET</span> tail</p>";
+  for (int i = 0; i < 40; ++i) body += "<p>after words</p>";
+  layOut(body);
+  const auto at = findAnchorTextPosition(filepath, "fn");
+  ASSERT_TRUE(at.has_value());
+  EXPECT_EQ(at->word, "TARGET");
+  uint32_t shift = 0;
+  size_t truePage = 0;
+  for (size_t i = 0; i < pages.size(); ++i) {
+    for (const auto& [word, range] : pages[i].words) {
+      if (word != "TARGET") continue;
+      shift = range.start - at->sourceOffset;
+      truePage = i;
+    }
+  }
+  // Present behaviour of the stored offsets: every description, label included, is counted.
+  EXPECT_EQ(shift, 10 * 25u + 30 * 26u);
+  EXPECT_EQ(at->imageText, shift);
+  EXPECT_NE(wordAt(at->sourceOffset).first, "TARGET");
+  PagesSection<decltype(pages)> section{pages};
+  EXPECT_LT(*section.getPageForVisibleTextOffset(at->visibleOffset), truePage);
+  EXPECT_EQ(SourcePageSearch::anchorPage(section, *at, eachWord), truePage);
+}
+
+TEST_F(UnindexedAnchorTest, UndrawnImageDescriptionsLeaveTheExactPage) {
+  parser.imageRendering = 2;  // suppressed: the descriptions are not laid out
+  std::string body;
+  for (int i = 0; i < 30; ++i) {
+    const auto n = std::to_string(i);
+    body += "<p><img src=\"x.jpg\" alt=\"a long description\"/>see<span id=\"r" + n + "\">1</span>, word</p>";
+  }
+  layOut(body);
+  PagesSection<decltype(pages)> section{pages};
+  for (int i = 0; i < 30; ++i) {
+    const auto at = findAnchorTextPosition(filepath, "r" + std::to_string(i));
+    ASSERT_TRUE(at.has_value());
+    EXPECT_GT(at->imageText, 0u);
+    // The span starts inside the word "see1,"; the same word on later pages must not win.
+    const auto [word, page] = wordAt(at->sourceOffset);
+    EXPECT_EQ(word, "see1,");
+    EXPECT_EQ(SourcePageSearch::anchorPage(section, *at, eachWord), page) << i;
+  }
+}
+
+TEST_F(UnindexedAnchorTest, AnchorWordStopsAtBreaksAndStaysShort) {
+  const auto wordOf = [&](const std::string& html) {
+    Storage.files[filepath] = "<html><body><p>x <span id=\"a\">" + html + "</span></p></body></html>";
+    const auto at = findAnchorTextPosition(filepath, "a");
+    return at ? at->word : "none";
+  };
+  EXPECT_EQ(wordOf(" one two"), "one");
+  EXPECT_EQ(wordOf("ch\u00fa&#160;b"), "ch\u00fa");
+  EXPECT_EQ(wordOf("syl\u00adlable"), "syl");
+  EXPECT_EQ(wordOf("<b>1</b>2"), "1");
+  EXPECT_EQ(wordOf(std::string(40, 'w')), std::string(16, 'w'));
+  EXPECT_TRUE(SourcePageSearch::wordMatches("(1)", "1"));
+  EXPECT_TRUE(SourcePageSearch::wordMatches("beau-", "beautiful"));
+  EXPECT_FALSE(SourcePageSearch::wordMatches("-", "beautiful"));
+  EXPECT_FALSE(SourcePageSearch::wordMatches("", "a"));
+}
+
+TEST_F(UnindexedAnchorTest, SpanTargetsResolveToTheirWordAndPageWithoutBeingRecorded) {
+  constexpr int NOTES = 60;
+  std::string body;
+  for (int i = 0; i < NOTES; ++i) {
+    const auto n = std::to_string(i);
+    body += "<p><span id=\"fn" + n + "\">\n NOTE" + n + "</span> caf\u00e9 &#233; &amp; &nbsp;more <b>text</b></p>\r\n";
+  }
+  layOut(body);
+  ASSERT_GT(pages.size(), 10u);
+  EXPECT_TRUE(parser.getAnchors().empty());
+  for (int i = 0; i < NOTES; ++i) {
+    const auto n = std::to_string(i);
+    const auto at = findAnchorTextPosition(filepath, "fn" + n);
+    ASSERT_TRUE(at.has_value()) << n;
+    const auto [word, page] = wordAt(at->sourceOffset);
+    EXPECT_EQ(word, "NOTE" + n);
+    EXPECT_EQ(estimatedPage(at->visibleOffset), page) << n;
+  }
+}
+
+TEST_F(UnindexedAnchorTest, AnchorsPastTheCapStayBoundedAndStillResolve) {
+  constexpr int NOTES = 1100;
+  std::string body;
+  for (int i = 0; i < NOTES; ++i) {
+    const auto n = std::to_string(i);
+    body += "<p id=\"p" + n + "\">NOTE" + n + "</p>";
+  }
+  parser.tocAnchors = {"p1090", "s1"};
+  layOut(body + "<h2><span id=\"s1\">Tail</span></h2>");
+  const auto& anchors = parser.getAnchors();
+  const auto recorded = [&](const std::string& id) {
+    return std::find_if(anchors.begin(), anchors.end(), [&](const auto& entry) { return entry.first == id; });
+  };
+  // The cap holds; only contents targets may pass it, spans included.
+  EXPECT_LE(anchors.size(), 1024u + parser.tocAnchors.size());
+  EXPECT_EQ(recorded("p1099"), anchors.end());
+  for (const auto& [id, text] : {std::pair<std::string, std::string>{"p1090", "NOTE1090"}, {"s1", "Tail"}}) {
+    const auto entry = recorded(id);
+    ASSERT_NE(entry, anchors.end()) << id;
+    ASSERT_FALSE(pages.at(entry->second).words.empty());
+    EXPECT_EQ(pages[entry->second].words.front().first, text);
+  }
+  const auto at = findAnchorTextPosition(filepath, "p1099");
+  ASSERT_TRUE(at.has_value());
+  const auto [word, page] = wordAt(at->sourceOffset);
+  EXPECT_EQ(word, "NOTE1099");
+  EXPECT_EQ(estimatedPage(at->visibleOffset), page);
+}
+
+TEST_F(UnindexedAnchorTest, SourcePositionStaysExactAfterHiddenTextAndRuby) {
+  std::string body = "<p hidden=\"\">" + std::string(50, 'h') + "</p>";
+  for (int i = 0; i < 30; ++i) body += "<p style=\"display:none\">concealed words</p><p>shown words here</p>";
+  body += "<p><ruby>\u5b57<rp>(</rp><rt>kana</rt><rp>)</rp></ruby> <span id=\"fn\"><i/>\ufeff TARGET</span> tail</p>";
+  layOut(body);
+  const auto at = findAnchorTextPosition(filepath, "fn");
+  ASSERT_TRUE(at.has_value());
+  EXPECT_EQ(wordAt(at->sourceOffset).first, "TARGET");
+}
+
+TEST_F(UnindexedAnchorTest, MissingAndTrailingAnchors) {
+  layOut("<p>First</p><p>Last</p><p><span id=\"end\"/></p>");
+  EXPECT_FALSE(findAnchorTextPosition(filepath, "missing").has_value());
+  EXPECT_FALSE(findAnchorTextPosition("no-such-file", "end").has_value());
+  const auto end = findAnchorTextPosition(filepath, "end");
+  ASSERT_TRUE(end.has_value());
+  EXPECT_EQ(wordAt(end->sourceOffset).first, "Last");
+  Storage.files[filepath] = "<html><body><span id=\"end\"/></body></html>";
+  EXPECT_FALSE(findAnchorTextPosition(filepath, "end").has_value());
+}
+
 TEST(ImageDimsProbe, GifSignaturesAndLittleEndianDimensions) {
   for (const char version : {'7', '9'}) {
     ImageDimsProbe probe;
@@ -2677,6 +2918,22 @@ TEST_F(ChapterHtmlSlimParserTest, PreviewScanRetainsDocumentSourceCoordinatesAnd
   ASSERT_FALSE(parser.currentTextBlock->isEmpty());
   EXPECT_EQ(parser.currentTextBlock->wordSourceOffsets[0], 8U);
   EXPECT_EQ(parser.sourceTextOffset, 13U);
+}
+
+TEST_F(ChapterHtmlSlimParserTest, PreviewFindsAPercentEncodedAnchorButKeepsALiteralOne) {
+  const std::pair<const char*, const char*> cases[] = {
+      {"ch\u00fa1", "ch\u00fa1"}, {"ch%C3%BA1", "ch%C3%BA1"}, {"other", "ch%C3%BA1"}};
+  for (const auto& [id, expected] : cases) {
+    SCOPED_TRACE(id);
+    Storage.files[filepath] =
+        "<html><body><p>Before</p><p>Lead <span id=\"" + std::string(id) + "\">note</span></p></body></html>";
+    parser.previewAnchor = "ch%C3%BA1";
+    parser.previewMaxPages = 1;
+    parser.previewStartOrdinal = 0;
+    parser.locatePreviewBlockStart();
+    EXPECT_EQ(parser.previewAnchor, expected);
+    EXPECT_EQ(parser.previewStartOrdinal, std::string(id) == "other" ? 0u : 4u);
+  }
 }
 
 TEST_F(ChapterHtmlSlimParserTest, HiddenInlineTextDoesNotChangeWordOrdinalsOrSourceEndpoints) {
