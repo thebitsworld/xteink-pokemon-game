@@ -75,7 +75,7 @@ ParseResult decodeContainerTable(const uint8_t* data, size_t available, Containe
 // ---- Book position section ------------------------------------------------
 //
 // pathLength(2) path  titleLength(1) title  percentBasisPoints(2)
-// progressLength(1) progress  hasStats(1) [BookStatsWire, BOOK_STATS_WIRE_BYTES]
+// progressLength(1) progress  flags(1) [BookStatsWire, BOOK_STATS_WIRE_BYTES]
 //
 // `progress` is the EPUB's position as progress_record::encodeLegacy() writes it
 // (spine, page, page count and - in the 10-byte form - the visible-text offset
@@ -83,6 +83,11 @@ ParseResult decodeContainerTable(const uint8_t* data, size_t available, Containe
 // X3 position opened on an X4 Pro). Never the 20-byte slot record of today's
 // progress.bin: receivers up to v2.19.x refuse it, and its sequence number
 // means nothing on another reader.
+//
+// flags: bit 0 the stats follow (all there was up to v2.19.x), bit 1 the text
+// offset leaves out drawn image descriptions. Senders up to v2.19.x count them.
+// No receiver without bit 1 is ever sent a book (ADVERTISE_TAKES_BOOK_POSITION
+// is newer than v2.19.x).
 
 constexpr size_t MAX_BOOK_PATH_BYTES = 255;
 constexpr size_t MAX_BOOK_TITLE_BYTES = 64;
@@ -142,7 +147,8 @@ struct BookPositionRecord {
   uint16_t percentBasisPoints = UNKNOWN_PERCENT;  // 0..10000
   uint8_t progressLength = 0;                     // 4, 6 or 10
   std::array<uint8_t, MAX_PROGRESS_BYTES> progress{};
-  bool hasStats = false;  // the book's own reading stats follow
+  bool offsetSkipsImageText = false;  // progress_record::Fields::offsetCountsImageText, turned round
+  bool hasStats = false;              // the book's own reading stats follow
   BookStatsWire stats{};
 
   bool operator==(const BookPositionRecord&) const = default;

@@ -16,6 +16,7 @@
 
 #include "Epub/EpubRenderMode.h"
 #include "Epub/FootnoteEntry.h"
+#include "Epub/ImageTextSpans.h"
 #include "Epub/Page.h"
 #include "Epub/ParsedText.h"
 #include "Epub/ReaderRenderSpec.h"
@@ -142,6 +143,7 @@ class ChapterHtmlSlimParser {
   bool malformedMarkupTruncated = false;
   bool htmlEnded_ = false;
   bool syntheticCharacterData = false;
+  ImageTextSpans imageTextSpans;
   XML_Parser activeParser = nullptr;
   FsFile parseFile_;
   size_t parseFileOffset_ = 0;
@@ -321,6 +323,7 @@ class ChapterHtmlSlimParser {
   uint32_t publisherFamily(uint32_t family) const;
   void skipCurrentElement();
   void skipDescendantsOfCurrentElement();
+  void imageDescription(const char* text, size_t length);
   bool shouldAbortForLowMemory(const char* stage);
   bool startNewPage(const char* reason);
   void startNewTextBlock(const BlockStyle& blockStyle);
@@ -448,6 +451,7 @@ class ChapterHtmlSlimParser {
 
   ~ChapterHtmlSlimParser();
   uint32_t getVisibleTextLength() const { return visibleTextOffset; }
+  const ImageTextSpans& getImageTextSpans() const { return imageTextSpans; }
   uint32_t getReferenceTextLength() const { return referenceTextOffset; }
   bool parseAndBuildPages();
   static uint32_t publisherBodyFontFamily(const std::string& path, const CssParser& css);

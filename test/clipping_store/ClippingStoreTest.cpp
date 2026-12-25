@@ -5,7 +5,10 @@
 #include <cstdlib>
 #include <new>
 
+#include <Epub/ImageTextSpans.h>
+
 #include "ClippingStore.h"
+#include "activities/reader/ClippingOffsetUpgrade.h"
 #include "activities/reader/ReadingStatsUtils.h"
 
 namespace {
@@ -91,8 +94,143 @@ void cannotMutate(const std::string& original) {
   store.unload();
   assert(bytes(path()) == original);
 }
+
+// A chapter of 40 words, five to a page, with a description drawn after the tenth ("word 09").
+struct Range {
+  uint32_t start, end;
+  bool valid() const { return start < end; }
+};
+struct FakePage {
+  std::vector<std::pair<std::string, Range>> words;
+};
+struct FakeSection {
+  std::vector<FakePage> pages;
+  ImageTextSpans spans;
+  uint16_t pageCount = 0;
+
+  explicit FakeSection(const bool image) {
+    for (uint32_t i = 0; i < 40; ++i) {
+      if (i % 5 == 0) pages.emplace_back();
+      const std::string word = (i < 10 ? "word0" : "word") + std::to_string(i);
+      // The first word of a page is drawn indented; the last goes on after a hyphen, as the layout inserts them.
+      const std::string drawn = (i % 5 == 0 ? "\xe2\x80\x83" : "") + word + (i % 5 == 4 ? "-" : "");
+      pages.back().words.push_back({drawn, {i * 7, i * 7 + 6}});
+      if (image && i == 9) {
+        pages.back().words.push_back({"[Image:", {70, 70}});
+        spans.add({70, 70, 30, 30});
+      }
+    }
+    pageCount = static_cast<uint16_t>(pages.size());
+  }
+  const FakePage* loadPage(const int page) const { return &pages.at(page); }
+  std::optional<uint16_t> getPageForVisibleTextOffset(const uint32_t offset) const {
+    return static_cast<uint16_t>(std::min<uint32_t>(offset / 35, pageCount - 1U));
+  }
+  bool hasImageText() const { return !spans.empty(); }
+  uint32_t sourceOffsetWithoutImageText(const uint32_t offset) const { return spans.sourceWithout(offset); }
+};
+constexpr auto eachFakeWord = [](const FakePage& page, auto&& visit) {
+  for (const auto& [word, range] : page.words)
+    if (!visit(range, word.c_str())) return;
+};
+void settle(const FakeSection& section) {
+  ClippingOffsetUpgrade::settle(section, store, 0, eachFakeWord);
+}
+void expectRange(const uint32_t start, const uint32_t end, const ClippingOffsetKind kind) {
+  const Clipping* clip = store.clippingAt(store.clippingCount() - 1);
+  assert(clip->sourceStart == start && clip->sourceEnd == end && clip->offsetKind == kind);
+}
+// Words 20 to 22, saved with `shift` more characters before them.
+void addWords(const std::string& text, const uint32_t shift, const ClippingOffsetKind kind) {
+  assert(store.addClipping(0, 4, 4, 8, 0, 2, 3, "Chapter", 0, text, UINT16_MAX, 123, 140 + shift, 160 + shift) ==
+         ClippingStore::AddResult::Added);
+  const_cast<Clipping*>(store.clippingAt(store.clippingCount() - 1))->offsetKind = kind;
+}
+
+void offsetsCountedWithImageTextAreConverted() {
+  using enum ClippingOffsetKind;
+  const std::string quote = "word20 word21 word22";
+  const FakeSection plain(false), images(true);
+
+  // A file of v2.19.x: its ranges count image descriptions. Here they are words 20 to 22.
+  reset();
+  fake::add(path(), fixture(7, 1, 170, 190));
+  assert(load());
+  expectRange(170, 190, CountsImageText);
+  const auto shown = ClippingOffsetUpgrade::rangeIn(images, *store.clippingAt(0));  // while the chapter is built
+  assert(shown.start == 140 && shown.end == 160);
+  settle(images);
+  expectRange(140, 160, Text);
+  store.unload();
+  assert(load());
+  expectRange(140, 160, Text);
+  settle(images);  // once
+  expectRange(140, 160, Text);
+
+  // Without images nothing moves, before the image neither.
+  reset();
+  fake::add(path(), fixture(7, 1, 140, 160));
+  assert(load());
+  settle(plain);
+  expectRange(140, 160, Text);
+  reset();
+  fake::add(path(), fixture(7, 1, 7, 20));
+  assert(load());
+  settle(images);
+  expectRange(7, 20, Text);
+
+  // A clipping of the description alone is left without a range.
+  reset();
+  fake::add(path(), fixture(7, 1, 72, 98));
+  assert(load());
+  settle(images);
+  expectRange(UINT32_MAX, UINT32_MAX, Text);
+
+  // New clippings count as the layout does.
+  reset();
+  assert(load());
+  assert(store.addClipping(0, 4, 4, 8, 0, 2, 3, "Chapter", 0, quote, UINT16_MAX, 123, 140, 160) ==
+         ClippingStore::AddResult::Added);
+  store.unload();
+  assert(load());
+  expectRange(140, 160, Text);
+
+  // From the server: the text tells. Counted now, counted before, and text that is at neither place.
+  reset();
+  assert(load());
+  addWords(quote, 0, Unknown);
+  settle(images);
+  expectRange(140, 160, Text);
+  addWords(quote, 30, Unknown);
+  settle(images);
+  expectRange(140, 160, Text);
+  addWords("another edition", 30, Unknown);
+  settle(images);
+  expectRange(170, 190, Text);
+  addWords(quote, 30, Unknown);
+  settle(plain);
+  expectRange(170, 190, Text);
+
+  // Downloads are marked as such on the card, and a second download leaves a settled range alone.
+  reset();
+  const std::string key = "0123456789abcdefdownloaded";
+  Clipping download;
+  download.sourceStart = 170;
+  download.sourceEnd = 190;
+  assert(ClippingStore::mergeFromSync(BOOK, download, quote, key, false));
+  assert(load());
+  expectRange(170, 190, Unknown);
+  settle(images);
+  expectRange(140, 160, Text);
+  store.unload();
+  assert(ClippingStore::mergeFromSync(BOOK, download, quote, key, false));
+  assert(load());
+  expectRange(140, 160, Text);
+  reset();
+}
 }  // namespace
 int main() {
+  offsetsCountedWithImageTextAreConverted();
   // Every readable version still loads and rewrites in CrossInk's v7 format.
   for (uint8_t version = 1; version <= 7; ++version) {
     reset();

@@ -21,6 +21,11 @@
 //   4  u16 page count      11  u8  flags (bit 0: offset present)
 //                          12  u32 sequence number
 //                          16  u32 CRC-32 of bytes 0..15
+//
+// The offset has been counted in two ways: up to v2.19.x the drawn description of an image counted as text, now it
+// does not (ImageTextSpans.h). Older firmware refuses records with a new flag, so the sequence number tells: a new
+// offset's low 16 bits are the CRC of the position (offsetTag), skipping up to 65535 numbers. Older firmware just
+// counts one on from the last number, whoever wrote that, and matches by chance once in 65536 saves.
 namespace progress_record {
 
 constexpr size_t RECORD_BYTES = 20;
@@ -35,6 +40,8 @@ struct Fields {
   bool hasPageCount = false;
   uint32_t visibleTextOffset = 0;
   bool hasVisibleTextOffset = false;
+  // The offset was counted by firmware up to v2.19.x; Section::visibleOffsetWithoutImageText() converts it.
+  bool offsetCountsImageText = false;
 };
 
 enum class SlotKind : uint8_t { Invalid, Legacy, Versioned };
@@ -69,6 +76,9 @@ inline void writeU16(uint8_t* p, const uint16_t v) {
 inline void writeU32(uint8_t* p, const uint32_t v) {
   for (int i = 0; i < 4; ++i) p[i] = static_cast<uint8_t>((v >> (8 * i)) & 0xFF);
 }
+
+// Of the bytes before the sequence number.
+inline uint16_t offsetTag(const uint8_t* record) { return static_cast<uint16_t>(crc32(record, 12)); }
 
 inline void encode(const Fields& fields, const uint32_t seq, uint8_t out[RECORD_BYTES]) {
   memset(out, 0, RECORD_BYTES);
@@ -116,7 +126,11 @@ inline Slot decode(const uint8_t* data, const size_t fileSize) {
   slot.fields.spineIndex = readU16(data + 0);
   slot.fields.pageNumber = readU16(data + 2);
   if (slot.fields.hasPageCount) slot.fields.pageCount = readU16(data + 4);
-  if (slot.fields.hasVisibleTextOffset) slot.fields.visibleTextOffset = readU32(data + 6);
+  if (slot.fields.hasVisibleTextOffset) {
+    slot.fields.visibleTextOffset = readU32(data + 6);
+    slot.fields.offsetCountsImageText =
+        slot.kind != SlotKind::Versioned || static_cast<uint16_t>(slot.seq) != offsetTag(data);
+  }
   return slot;
 }
 
@@ -149,10 +163,22 @@ inline uint32_t nextSeq(const Slot& primary, const Slot& backup) {
   return any ? latest + 1 : 1;
 }
 
+// The next sequence number of a progress record: newer than both slots, and telling how `fields` counts its offset.
+inline uint32_t nextProgressSeq(const Slot& primary, const Slot& backup, const Fields& fields) {
+  const uint32_t seq = nextSeq(primary, backup);
+  if (!fields.hasVisibleTextOffset) return seq;
+  uint8_t record[RECORD_BYTES];
+  encode(fields, 0, record);
+  const auto steps = static_cast<uint16_t>(offsetTag(record) - static_cast<uint16_t>(seq));
+  if (fields.offsetCountsImageText) return steps == 0 ? seq + 1 : seq;
+  return seq + steps;
+}
+
 inline bool sameFields(const Fields& a, const Fields& b) {
   return a.spineIndex == b.spineIndex && a.pageNumber == b.pageNumber && a.hasPageCount == b.hasPageCount &&
          (!a.hasPageCount || a.pageCount == b.pageCount) && a.hasVisibleTextOffset == b.hasVisibleTextOffset &&
-         (!a.hasVisibleTextOffset || a.visibleTextOffset == b.visibleTextOffset);
+         (!a.hasVisibleTextOffset ||
+          (a.visibleTextOffset == b.visibleTextOffset && a.offsetCountsImageText == b.offsetCountsImageText));
 }
 
 }  // namespace progress_record

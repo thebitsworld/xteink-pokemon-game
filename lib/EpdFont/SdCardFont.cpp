@@ -198,6 +198,11 @@ SdCardFont::~SdCardFont() { freeAll(); }
 // --- Per-style free/cleanup ---
 
 namespace {
+bool canStageInternalMiniBitmap(const size_t bytes) {
+  const size_t free = ESP.getFreeHeap();
+  return bytes <= free && MemoryBudget::EPUB_FONT_INTERNAL_RESERVE <= free - bytes && bytes <= ESP.getMaxAllocHeap();
+}
+
 HeapByteBuffer allocateMiniBitmap(const uint32_t needed, const bool preserveInternalReserve) {
   const size_t bytes = needed > 0 ? needed : 1;
   HeapByteBuffer bitmap;
@@ -207,16 +212,14 @@ HeapByteBuffer allocateMiniBitmap(const uint32_t needed, const bool preserveInte
                                                      MINI_RETAIN_MIN_MAX_ALLOC_HEAP)) {
       bitmap = makeInternalByteBufferNoThrow(bytes);
     }
-  } else if (!preserveInternalReserve ||
-             (bytes <= ESP.getFreeHeap() && MemoryBudget::EPUB_FONT_INTERNAL_RESERVE <= ESP.getFreeHeap() - bytes &&
-              bytes <= ESP.getMaxAllocHeap())) {
+  } else if (!preserveInternalReserve || canStageInternalMiniBitmap(bytes)) {
     bitmap = makeDefaultByteBufferNoThrow(bytes);
   }
   return bitmap;
 }
 }  // namespace
 
-bool SdCardFont::ensureBitmapCapacity(PerStyle& s, const uint32_t needed) {
+bool SdCardFont::ensureBitmapCapacity(PerStyle& s, const uint32_t needed, const bool preserveInternalReserve) {
   if (s.miniBitmap && s.miniBitmapCapacity >= needed) return true;
   // Cold rebuilds release the old payload before growing. Incremental updates
   // allocate separately so a failed read/allocation can retain the resident view.
@@ -225,7 +228,7 @@ bool SdCardFont::ensureBitmapCapacity(PerStyle& s, const uint32_t needed) {
   s.miniBitmapCapacity = 0;
   s.miniBitmapUsed = 0;
   s.miniBitmapPool = MemoryPool::None;
-  s.miniBitmap = allocateMiniBitmap(needed, false);
+  s.miniBitmap = allocateMiniBitmap(needed, preserveInternalReserve);
   if (!s.miniBitmap) return false;
   s.miniBitmapCapacity = needed;
   s.miniBitmapPool = byteBufferPool(s.miniBitmap.get());
@@ -335,6 +338,7 @@ void SdCardFont::freeStyleAll(PerStyle& s) {
 // --- Global free/cleanup ---
 
 void SdCardFont::freeAll() {
+  layoutKernActive_ = false;
   clearOverflow();
   clearPersistentCache();
   for (uint8_t i = 0; i < MAX_STYLES; i++) {
@@ -457,18 +461,18 @@ uint16_t kernClassBlocks(const uint16_t entryCount) { return (entryCount + KERN_
 // first codepoint of each block followed by the table's last codepoint. Once it
 // is filled, only blocks whose codepoint range holds a page codepoint are read.
 // Otherwise every block is read, and `index` (if any) is filled on the way.
-bool readKernClasses(HalFile& file, const uint32_t offset, const uint16_t entryCount, const uint8_t classCount,
-                     const uint32_t* codepoints, const uint32_t cpCount, uint8_t* classes, EpdKernClassEntry* block,
-                     uint16_t* index, const bool indexReady) {
-  memset(classes, 0, cpCount);
+template <typename CodepointAt, typename SetClass>
+bool readKernClassesBy(HalFile& file, const uint32_t offset, const uint16_t entryCount, const uint8_t classCount,
+                       const uint32_t cpCount, CodepointAt codepointAt, SetClass setClass, EpdKernClassEntry* block,
+                       uint16_t* index, const bool indexReady) {
   const uint16_t blocks = kernClassBlocks(entryCount);
   uint32_t next = 0;
   for (uint16_t b = 0; b < blocks && (next < cpCount || (index && !indexReady)); b++) {
     if (index && indexReady) {
-      while (next < cpCount && codepoints[next] < index[b]) next++;
+      while (next < cpCount && codepointAt(next) < index[b]) next++;
       const uint32_t end = b + 1 < blocks ? index[b + 1] : index[blocks] + 1u;
-      if (next == cpCount || codepoints[next] >= static_cast<uint32_t>(index[blocks]) + 1u) break;
-      if (codepoints[next] >= end) continue;
+      if (next == cpCount || codepointAt(next) >= static_cast<uint32_t>(index[blocks]) + 1u) break;
+      if (codepointAt(next) >= end) continue;
     }
     const uint16_t count = std::min<uint16_t>(KERN_CLASS_BLOCK, entryCount - b * KERN_CLASS_BLOCK);
     const int bytes = count * sizeof(EpdKernClassEntry);
@@ -484,11 +488,19 @@ bool readKernClasses(HalFile& file, const uint32_t offset, const uint16_t entryC
       const uint32_t cp = block[i].codepoint;
       // An ID past the matrix would index outside it; treat the entry as unkerned.
       const uint8_t classId = block[i].classId <= classCount ? block[i].classId : 0;
-      while (next < cpCount && codepoints[next] < cp) next++;
-      for (uint32_t j = next; j < cpCount && codepoints[j] == cp; j++) classes[j] = classId;
+      while (next < cpCount && codepointAt(next) < cp) next++;
+      for (uint32_t j = next; j < cpCount && codepointAt(j) == cp; j++) setClass(j, classId);
     }
   }
   return true;
+}
+bool readKernClasses(HalFile& file, const uint32_t offset, const uint16_t entryCount, const uint8_t classCount,
+                     const uint32_t* codepoints, const uint32_t cpCount, uint8_t* classes, EpdKernClassEntry* block,
+                     uint16_t* index, const bool indexReady) {
+  memset(classes, 0, cpCount);
+  return readKernClassesBy(
+      file, offset, entryCount, classCount, cpCount, [&](uint32_t i) { return codepoints[i]; },
+      [&](uint32_t i, uint8_t cls) { classes[i] = cls; }, block, index, indexReady);
 }
 }  // namespace
 
@@ -1394,8 +1406,12 @@ int SdCardFont::failPrewarm(const int missed) {
 }
 
 int SdCardFont::prewarmStyle(uint8_t styleIdx, const uint32_t* codepoints, uint32_t cpCount, bool metadataOnly,
-                             const bool includeKerning) {
+                             const bool includeKerning, bool pageOnlyUnderPressure) {
   auto& s = styles_[styleIdx];
+  const bool internalOnly = !psramHeapAvailable();
+  const uint32_t* const requestedCodepoints = codepoints;
+  const uint32_t requestedCount = cpCount;
+  const bool requestedMetadataOnly = metadataOnly;
 
   // Idle-prewarm hit: mini data persists across PrewarmScopes (resetStyleMiniData
   // keeps it), so when the previous scope -- typically the idle prewarm of this
@@ -1457,7 +1473,15 @@ int SdCardFont::prewarmStyle(uint8_t styleIdx, const uint32_t* codepoints, uint3
   // within the same memory ceiling as a single dense page.
   std::unique_ptr<uint32_t[]> unionCps;
   bool incremental = false;
-  if (s.miniGlyphCount > 0 && s.miniIntervalCount > 0 && ESP.getFreeHeap() < MINI_RETAIN_MIN_FREE_HEAP) {
+  const bool hasResidentMini = s.miniGlyphCount > 0 && s.miniIntervalCount > 0;
+  // A staged replacement cannot even clear the existing metadata floor in
+  // this case. Skip the union altogether rather than cold-building a larger set.
+  if (internalOnly && !metadataOnly && hasResidentMini &&
+      (ESP.getFreeHeap() < MINI_RETAIN_MIN_FREE_HEAP || ESP.getMaxAllocHeap() < MINI_RETAIN_MIN_MAX_ALLOC_HEAP)) {
+    pageOnlyUnderPressure = true;
+    freeStyleMiniData(s);
+  }
+  if (!pageOnlyUnderPressure && hasResidentMini && ESP.getFreeHeap() < MINI_RETAIN_MIN_FREE_HEAP) {
     const uint32_t unionMaxCount = s.miniGlyphCount + cpCount;
     const uint32_t avgBitmapBytes =
         (s.miniBitmapUsed > 0 && s.miniGlyphCount > 0) ? s.miniBitmapUsed / s.miniGlyphCount : 64;
@@ -1467,7 +1491,7 @@ int SdCardFont::prewarmStyle(uint8_t styleIdx, const uint32_t* codepoints, uint3
       freeStyleMiniData(s);
     }
   }
-  if (s.miniGlyphCount > 0 && s.miniIntervalCount > 0) {
+  if (!pageOnlyUnderPressure && s.miniGlyphCount > 0 && s.miniIntervalCount > 0) {
     const uint32_t unionMax = s.miniGlyphCount + cpCount;
     unionCps = makeUniqueNoThrow<uint32_t[]>(unionMax);
     if (unionCps) {
@@ -1542,6 +1566,12 @@ int SdCardFont::prewarmStyle(uint8_t styleIdx, const uint32_t* codepoints, uint3
   const uint32_t stagedBytes = validCount * (sizeof(EpdGlyph) + sizeof(EpdUnicodeInterval));
   if (incremental && (ESP.getFreeHeap() < stagedBytes + MINI_RETAIN_MIN_FREE_HEAP ||
                       ESP.getMaxAllocHeap() < MINI_RETAIN_MIN_MAX_ALLOC_HEAP)) {
+    if (internalOnly && !metadataOnly) {
+      mappings.reset();
+      unionCps.reset();
+      freeStyleMiniData(s);
+      return prewarmStyle(styleIdx, requestedCodepoints, requestedCount, requestedMetadataOnly, includeKerning, true);
+    }
     incremental = false;
   }
   std::unique_ptr<EpdUnicodeInterval[]> stagedIntervals;
@@ -1665,6 +1695,21 @@ int SdCardFont::prewarmStyle(uint8_t styleIdx, const uint32_t* codepoints, uint3
         // A temporary replacement retains the old pixels until I/O succeeds.
         // The live old buffer is included in the allocator's free-space snapshot;
         // require the font reserve before admitting this extra payload.
+        if (internalOnly && !canStageInternalMiniBitmap(totalBitmapSize)) {
+          // The exact bitmap length is only known after reading glyph metadata.
+          // Reclaim the old mini and all union scratch before one page-only
+          // attempt; shaping and persistent layout advances are independent.
+          file.close();
+          readOrder.reset();
+          stagedGlyphs.reset();
+          stagedIntervals.reset();
+          unionCps.reset();
+          freeStyleMiniData(s);
+          stats_.sdReadTimeMs += millis() - sdStart;
+          stats_.seekCount += seekCount;
+          return prewarmStyle(styleIdx, requestedCodepoints, requestedCount, requestedMetadataOnly, includeKerning,
+                              true);
+        }
         stagedBitmap = allocateMiniBitmap(totalBitmapSize, true);
         if (!stagedBitmap) {
           LOG_ERR("SDCF", "Failed to stage mini bitmap (%u bytes) for style %u", totalBitmapSize, styleIdx);
@@ -1675,8 +1720,10 @@ int SdCardFont::prewarmStyle(uint8_t styleIdx, const uint32_t* codepoints, uint3
     } else {
       // Preserve cold rebuild's smaller peak: this list is reconstructible once
       // all metadata is loaded, so release it before a growing bitmap allocation.
-      if (totalBitmapSize > s.miniBitmapCapacity) readOrder.reset();
-      if (!ensureBitmapCapacity(s, totalBitmapSize)) {
+      // On the pressure path, count the mandatory read-order scratch in the
+      // reserve check instead of allocating it after the bitmap is admitted.
+      if (totalBitmapSize > s.miniBitmapCapacity && !pageOnlyUnderPressure) readOrder.reset();
+      if (!ensureBitmapCapacity(s, totalBitmapSize, pageOnlyUnderPressure)) {
         LOG_ERR("SDCF", "Failed to allocate mini bitmap (%u bytes) for style %u", totalBitmapSize, styleIdx);
         return failed();
       }
@@ -1830,6 +1877,8 @@ void SdCardFont::releaseForLowMemory(const bool preserveAdvanceTable) {
 // --- Advance table ---
 
 void SdCardFont::clearPersistentCache() {
+  for (auto& table : layoutKern_) table = {};
+  layoutKernBytes_ = 0;
   if (contentMetrics_) std::fill_n(contentMetrics_.get(), CONTENT_METRICS_CACHE_SIZE, ContentMetricsEntry{});
   contentBitmapNext_ = 0;
   for (uint8_t i = 0; i < MAX_STYLES; i++) {
@@ -1840,24 +1889,25 @@ void SdCardFont::clearPersistentCache() {
   }
 }
 
-bool SdCardFont::advanceTableLookup(uint8_t styleIdx, uint32_t codepoint, uint16_t* outAdvance) const {
+const SdCardFont::AdvanceEntry* SdCardFont::findAdvance(const uint8_t styleIdx, const uint32_t codepoint) const {
   const AdvanceEntry* table = advanceTable_[styleIdx];
   const uint32_t size = advanceTableSize_[styleIdx];
-  if (!table || size == 0) return false;
   uint32_t lo = 0, hi = size;
   while (lo < hi) {
-    uint32_t mid = lo + (hi - lo) / 2;
-    if (table[mid].codepoint < codepoint) {
+    const uint32_t mid = lo + (hi - lo) / 2;
+    if (table[mid].codepoint < codepoint)
       lo = mid + 1;
-    } else {
+    else
       hi = mid;
-    }
   }
-  if (lo < size && table[lo].codepoint == codepoint) {
-    if (outAdvance) *outAdvance = table[lo].advanceX;
-    return true;
-  }
-  return false;
+  return lo < size && table[lo].codepoint == codepoint ? table + lo : nullptr;
+}
+
+bool SdCardFont::advanceTableLookup(const uint8_t styleIdx, const uint32_t codepoint, uint16_t* outAdvance) const {
+  const auto* entry = findAdvance(styleIdx, codepoint);
+  if (!entry) return false;
+  if (outAdvance) *outAdvance = entry->advanceX;
+  return true;
 }
 
 bool SdCardFont::ensureAdvanceTableCapacity(const uint8_t styleIdx, const uint32_t needed) {
@@ -1922,25 +1972,174 @@ bool SdCardFont::hasAdvanceTable() const {
   return false;
 }
 
-uint16_t SdCardFont::getAdvance(uint32_t codepoint, uint8_t style) const {
-  style &= (MAX_STYLES - 1);
-  if (!advanceTable_[style]) return 0;
-  const AdvanceEntry* table = advanceTable_[style];
-  const uint32_t size = advanceTableSize_[style];
-  // Binary search sorted by codepoint
-  uint32_t lo = 0, hi = size;
-  while (lo < hi) {
-    uint32_t mid = lo + (hi - lo) / 2;
-    if (table[mid].codepoint < codepoint) {
-      lo = mid + 1;
-    } else {
-      hi = mid;
-    }
+uint16_t SdCardFont::getAdvance(const uint32_t codepoint, const uint8_t style) const {
+  return getLayoutMetrics(codepoint, style).advanceX;
+}
+
+SdCardFont::LayoutMetrics SdCardFont::getLayoutMetrics(const uint32_t codepoint, const uint8_t style) const {
+  if (const auto* entry = findAdvance(style & (MAX_STYLES - 1), codepoint)) {
+    return {entry->advanceX, entry->leftClass, entry->rightClass};
   }
-  if (lo < size && table[lo].codepoint == codepoint) {
-    return table[lo].advanceX;
+  return {};
+}
+
+void SdCardFont::releaseLayoutKerning() {
+  layoutKernActive_ = false;
+  for (auto& table : layoutKern_) table = {};
+  layoutKernBytes_ = 0;
+}
+
+int8_t SdCardFont::getLayoutKerning(const uint8_t style, const uint8_t leftClass, const uint8_t rightClass) const {
+  const auto& table = layoutKern_[style & (MAX_STYLES - 1)];
+  if (!table.storage || leftClass == 0 || leftClass > table.rows || rightClass == 0 || rightClass > table.columns) {
+    return 0;
+  }
+  const auto* offsets = table.storage.get();
+  const auto* payload = reinterpret_cast<const uint8_t*>(offsets + table.rows + 1);
+  const auto* cursor = payload + offsets[leftClass - 1];
+  const auto* end = payload + offsets[leftClass];
+  uint16_t column = 0;
+  // A pair is packed as column delta and positive kern in one byte in the
+  // common case. Zero in either nibble means a full byte follows instead.
+  while (cursor < end) {
+    const uint8_t pair = *cursor++;
+    const uint8_t delta = pair >> 4;
+    const uint8_t value = pair & 0x0F;
+    column += delta ? delta : *cursor++;
+    const uint8_t kern = value ? value : *cursor++;
+    if (column >= rightClass) return column == rightClass ? static_cast<int8_t>(kern) : 0;
   }
   return 0;
+}
+
+void SdCardFont::prepareLayoutKerning(const uint8_t styleMask) {
+  if (!layoutKernActive_) return;
+  for (uint8_t style = 0; style < MAX_STYLES; ++style) {
+    if ((styleMask & (1 << style)) && styles_[style].present && advanceTableSize_[style] > 0) {
+      loadLayoutKerning(style);
+    }
+  }
+}
+
+void SdCardFont::loadLayoutKerning(const uint8_t styleIdx) {
+  auto& table = layoutKern_[styleIdx];
+  if (table.attempted) return;
+  table.attempted = true;
+  const auto& s = styles_[styleIdx];
+  const uint8_t rows = s.header.kernLeftClassCount;
+  const uint8_t columns = s.header.kernRightClassCount;
+  if (!rows || !columns || !s.header.kernLeftEntryCount || !s.header.kernRightEntryCount) return;
+
+  // The table must not compete with section/parser allocations. The bounded
+  // fallback is the pre-existing unkerned layout, never per-pair SD I/O.
+  const uint32_t free = ESP.getFreeHeap();
+  constexpr uint32_t KEEP_FREE = 44 * 1024;
+  if (free <= KEEP_FREE) return;
+  const uint32_t budget = std::min({LAYOUT_KERN_MAX_BYTES - layoutKernBytes_, free - KEEP_FREE, ESP.getMaxAllocHeap()});
+  const uint32_t offsetWords = uint32_t{rows} + 1;
+  if (budget <= offsetWords * sizeof(uint16_t)) return;
+
+  HalFile file;
+  if (!Storage.openFileForRead("SDCF", filePath_, file)) {
+    LOG_ERR("SDCF", "Failed to open font for layout kerning (style %u)", styleIdx);
+    return;
+  }
+  const auto scan = [&](auto onCell) {
+    if (!file.seekSet(s.kernMatrixFileOffset)) return false;
+    int8_t block[64];
+    const uint32_t total = uint32_t{rows} * columns;
+    for (uint32_t at = 0; at < total;) {
+      const size_t n = std::min<size_t>(sizeof(block), total - at);
+      if (file.read(reinterpret_cast<uint8_t*>(block), n) != static_cast<int>(n)) return false;
+      for (size_t i = 0; i < n; ++i, ++at) {
+        if (block[i] > 0 && !onCell(at, block[i])) return true;
+      }
+    }
+    return true;
+  };
+
+  uint32_t payloadBytes = 0;
+  const uint32_t offsetBytes = offsetWords * sizeof(uint16_t);
+  uint32_t previousRow = rows;
+  uint8_t previousColumn = 0;
+  const auto encode = [&](const uint32_t at, const int8_t value, auto emit) {
+    const uint32_t row = at / columns;
+    const uint8_t column = static_cast<uint8_t>(at % columns + 1);
+    if (row != previousRow) previousColumn = 0;
+    const uint8_t delta = column - previousColumn;
+    const uint8_t d = delta <= 15 ? delta : 0;
+    const uint8_t v = value <= 15 ? value : 0;
+    emit(static_cast<uint8_t>((d << 4) | v));
+    if (!d) emit(delta);
+    if (!v) emit(static_cast<uint8_t>(value));
+    previousRow = row;
+    previousColumn = column;
+  };
+  const bool counted = scan([&](const uint32_t at, const int8_t value) {
+    encode(at, value, [&](uint8_t) { ++payloadBytes; });
+    return offsetBytes + payloadBytes <= budget;
+  });
+  const uint32_t payloadWords = (payloadBytes + 1) / 2;
+  const uint32_t bytes = (offsetWords + payloadWords) * sizeof(uint16_t);
+  if (!counted || payloadBytes == 0 || bytes > budget) {
+    if (!counted) LOG_ERR("SDCF", "Failed to read layout kerning matrix (style %u)", styleIdx);
+    file.close();
+    return;
+  }
+
+  auto storage = makeUniqueNoThrow<uint16_t[]>(offsetWords + payloadWords);
+  if (!storage) {
+    LOG_ERR("SDCF", "Failed to allocate layout kerning (style %u)", styleIdx);
+    file.close();
+    return;
+  }
+  auto* offsets = storage.get();
+  std::fill_n(offsets, offsetWords, 0);
+  auto* payload = reinterpret_cast<uint8_t*>(offsets + offsetWords);
+  uint32_t written = 0;
+  previousRow = rows;
+  previousColumn = 0;
+  const bool read = scan([&](const uint32_t at, const int8_t value) {
+    encode(at, value, [&](const uint8_t byte) {
+      if (written < payloadBytes) payload[written] = byte;
+      ++written;
+    });
+    if (written > payloadBytes) return false;
+    offsets[at / columns + 1] = static_cast<uint16_t>(written);
+    return true;
+  });
+  file.close();
+  if (!read || written != payloadBytes) {
+    LOG_ERR("SDCF", "Failed to load layout kerning (style %u)", styleIdx);
+    return;
+  }
+  for (uint32_t row = 1; row < offsetWords; ++row) offsets[row] = std::max(offsets[row], offsets[row - 1]);
+  table.storage = std::move(storage);
+  table.rows = rows;
+  table.columns = columns;
+  layoutKernBytes_ += bytes;
+}
+
+bool SdCardFont::fillLayoutKernClasses(PerStyle& s, HalFile& file, AdvanceEntry* entries, const uint32_t count) {
+  if (!s.header.kernLeftEntryCount || !s.header.kernRightEntryCount) return true;
+
+  // Stream the existing class lists into staged advances. A fixed-size I/O
+  // block avoids another allocation proportional to the number of glyphs.
+  EpdKernClassEntry block[KERN_CLASS_BLOCK];
+  const auto read = [&](const uint32_t offset, const uint16_t entryCount, const uint8_t maxClass,
+                        uint8_t AdvanceEntry::* member, uint16_t* index) {
+    return readKernClassesBy(
+        file, offset, entryCount, maxClass, count, [&](uint32_t i) { return entries[i].codepoint; },
+        [&](uint32_t i, uint8_t cls) { entries[i].*member = cls; }, block, index, s.kernBlockIndexReady);
+  };
+  auto* rightIndex = s.kernBlockIndex ? s.kernBlockIndex + kernClassBlocks(s.header.kernLeftEntryCount) + 1 : nullptr;
+  if (!read(s.kernLeftFileOffset, s.header.kernLeftEntryCount, s.header.kernLeftClassCount, &AdvanceEntry::leftClass,
+            s.kernBlockIndex) ||
+      !read(s.kernRightFileOffset, s.header.kernRightEntryCount, s.header.kernRightClassCount,
+            &AdvanceEntry::rightClass, rightIndex))
+    return false;
+  s.kernBlockIndexReady = s.kernBlockIndex != nullptr;
+  return true;
 }
 
 // Given a sorted array of unique codepoints, resolve glyph indices per style,
@@ -1950,7 +2149,7 @@ int SdCardFont::fetchAdvancesForCodepoints(uint32_t* codepoints, uint32_t cpCoun
   int totalMissed = 0;
   for (uint8_t si = 0; si < MAX_STYLES; si++) {
     if (!(styleMask & (1 << si)) || !styles_[si].present) continue;
-    const auto& s = styles_[si];
+    auto& s = styles_[si];
 
     if (advanceTableSize_[si] >= ADVANCE_CACHE_LIMIT) {
       bool cacheMissesRequestedCodepoint = false;
@@ -2038,18 +2237,25 @@ int SdCardFont::fetchAdvancesForCodepoints(uint32_t* codepoints, uint32_t cpCoun
         break;
       }
       lastReadIndex = gIdx;
+      staged[fetched] = {};
       staged[fetched].codepoint = mappings[i].codepoint;
       staged[fetched].advanceX = glyphEntryValid(s, tempGlyph, mappings[i].codepoint) ? tempGlyph.advanceX : 0;
       fetched++;
     }
-    file.close();
+    mappings.reset();
 
     if (fetched > 0) {
       // Sort staged by codepoint, then merge into the persistent table.
       std::sort(staged.get(), staged.get() + fetched,
                 [](const AdvanceEntry& a, const AdvanceEntry& b) { return a.codepoint < b.codepoint; });
+      if (!fillLayoutKernClasses(s, file, staged.get(), fetched)) {
+        LOG_ERR("SDCF", "Failed to read layout kern classes (style %u)", si);
+        // A corrupt class table must not discard otherwise valid advances.
+        for (uint32_t i = 0; i < fetched; ++i) staged[i].leftClass = staged[i].rightClass = 0;
+      }
       mergeIntoAdvanceTable(si, staged.get(), fetched);
     }
+    file.close();
   }
 
   return totalMissed;
@@ -2103,6 +2309,7 @@ int SdCardFont::buildAdvanceTableRange(Iter begin, Iter end, bool includeSpace, 
     if (needsFetch) openStyles |= 1 << si;
   }
   if (openStyles == 0) {
+    prepareLayoutKerning(styleMask);
     stats_.prewarmTotalMs = millis() - startMs;
     return 0;
   }
@@ -2165,6 +2372,7 @@ int SdCardFont::buildAdvanceTableRange(Iter begin, Iter end, bool includeSpace, 
       totalMissed += static_cast<int>(lacking.size());
     }
   }
+  prepareLayoutKerning(styleMask);
   stats_.prewarmTotalMs = millis() - startMs;
   return totalMissed;
 }
@@ -2215,6 +2423,7 @@ int SdCardFont::buildAdvanceTableForCodepoints(const uint32_t* sourceCodepoints,
   std::sort(codepoints.get(), codepoints.get() + outCount);
   outCount = static_cast<uint32_t>(std::unique(codepoints.get(), codepoints.get() + outCount) - codepoints.get());
   const int totalMissed = fetchAdvancesForCodepoints(codepoints.get(), outCount, styleMask);
+  prepareLayoutKerning(styleMask);
   stats_.prewarmTotalMs = millis() - startMs;
   return totalMissed;
 }

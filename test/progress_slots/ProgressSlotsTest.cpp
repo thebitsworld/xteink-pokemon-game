@@ -102,7 +102,10 @@ TEST_F(PortableProgressTest, IsThePrefixOfTheSlotRecordAndKeepsAnAbsentOffsetAbs
   progress_record::encode(fields, 99, record);
   ASSERT_EQ(progress_record::encodeLegacy(fields, wire), 10u);
   EXPECT_EQ(memcmp(wire, record, 10), 0);
-  EXPECT_TRUE(progress_record::sameFields(progress_record::decode(wire, 10).fields, fields));
+  // The ten bytes do not tell how the offset was counted, so it is taken as older firmware's.
+  auto received = fields;
+  received.offsetCountsImageText = true;
+  EXPECT_TRUE(progress_record::sameFields(progress_record::decode(wire, 10).fields, received));
   // Ten bytes with offset 0 would send the other reader to the start of the chapter.
   ASSERT_EQ(send(7, 12, 30, std::nullopt), 6u);
   EXPECT_FALSE(progress_record::decode(wire, 6).fields.hasVisibleTextOffset);

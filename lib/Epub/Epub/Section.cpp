@@ -73,11 +73,15 @@ constexpr uint32_t SECTION_CACHE_MAGIC = 0x535843FF;  // bytes: 0xFF, "CXS"
 // partial ones run 0xC1-0xFE), so upstream caches and this fork's earlier 85 / 0xC6 both rebuild.
 // The payload is upstream's v118.
 // 161 / 0xA2: a hanging indent stays inside the block's inset (143), so cached chapters lay out again.
-constexpr uint8_t SECTION_FILE_VERSION = 161;
+// 163 / 0xB3: positive kerning within words of SD-card fonts counts in the layout (207), and drawn image
+// descriptions no longer count in the text positions but are listed at the end of the file (208). Both
+// numbers share one byte, so neither may be a number the other one had: 161 was the partial 0xA1 before, and 162 the
+// partial 0xA2. Go on in step (164 / 0xB4) and they stay apart.
+constexpr uint8_t SECTION_FILE_VERSION = 163;
 // Suspended incremental build: valid pages plus LUTs and a parse-watermark trailer.
 // Change this with layout or payload changes so stale partial pages cannot resume
 // under a different layout contract.
-constexpr uint8_t SECTION_FILE_PARTIAL_VERSION = 0xA2;
+constexpr uint8_t SECTION_FILE_PARTIAL_VERSION = 0xB3;
 constexpr uint32_t HEADER_SIZE =
     sizeof(bool) + 4 * sizeof(uint32_t) + sizeof(PublisherFonts) + sizeof(SECTION_CACHE_MAGIC) + sizeof(uint8_t) +
     sizeof(int) + sizeof(float) + sizeof(bool) + sizeof(bool) + sizeof(uint8_t) + sizeof(uint16_t) + sizeof(uint16_t) +
@@ -357,6 +361,55 @@ bool Section::writeSectionFileHeader(const ReaderRenderSpec& spec) {
          serialization::tryWritePod(file, static_cast<uint32_t>(0));    // visible text LUT offset
 }
 
+// At the very end of the file: count, then the fields of each span.
+bool Section::writeImageTextSpans(const ImageTextSpans& spans) {
+  if (!serialization::tryWritePod(file, static_cast<uint16_t>(spans.size()))) return false;
+  for (size_t i = 0; i < spans.size(); ++i) {
+    if (!serialization::tryWritePod(file, spans[i].visibleOffset) ||
+        !serialization::tryWritePod(file, spans[i].sourceOffset) ||
+        !serialization::tryWritePod(file, spans[i].visibleLength) ||
+        !serialization::tryWritePod(file, spans[i].sourceLength)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool Section::readImageTextSpans(const uint16_t pages, const bool filePartial) {
+  imageTextSpans_.clear();
+  uint32_t lutOffset = 0;
+  if (!file.seek(HEADER_SIZE - sizeof(uint32_t)) || !serialization::tryReadPod(file, lutOffset) ||
+      lutOffset < HEADER_SIZE) {
+    return false;
+  }
+  // Past the two page tables, the reference text length and a partial's watermark.
+  const uint32_t values = 2U * static_cast<uint32_t>(pages) + (filePartial ? 3U : 1U);
+  const uint64_t position = static_cast<uint64_t>(lutOffset) + values * sizeof(uint32_t);
+  uint16_t count = 0;
+  if (position + sizeof(count) > file.size() || !file.seek(position) || !serialization::tryReadPod(file, count) ||
+      count > ImageTextSpans::MAX_SPANS) {
+    return false;
+  }
+  for (uint16_t i = 0; i < count; ++i) {
+    ImageTextSpan span;
+    if (!serialization::tryReadPod(file, span.visibleOffset) || !serialization::tryReadPod(file, span.sourceOffset) ||
+        !serialization::tryReadPod(file, span.visibleLength) || !serialization::tryReadPod(file, span.sourceLength)) {
+      imageTextSpans_.clear();
+      return false;
+    }
+    imageTextSpans_.add(span);
+  }
+  return true;
+}
+
+const ImageTextSpans& Section::imageTextSpans() const {
+  // While a build catches up with a partial file, the one that got further knows more.
+  if (build_ && build_->parser && build_->parser->getImageTextSpans().size() >= imageTextSpans_.size()) {
+    return build_->parser->getImageTextSpans();
+  }
+  return imageTextSpans_;
+}
+
 bool Section::loadSectionFile(const ReaderRenderSpec& spec) {
   dropPrefetchedPage();
   if (!Storage.openFileForRead("SCT", filePath, file)) {
@@ -519,6 +572,15 @@ bool Section::loadSectionFile(const ReaderRenderSpec& spec) {
     partialProtectedImageUnits_ = 0;
     partialBytesConsumed_ = 0;
     partialTotalBytes_ = 0;
+  }
+  if (!readImageTextSpans(pageCount, filePartial)) {
+    file.close();
+    LOG_ERR("SCT", "Deserialization failed: malformed image text table");
+    clearCache();
+    partial_ = false;
+    partialPageCount_ = 0;
+    pageCount = 0;
+    return false;
   }
 
   // Explicit close() required: member variable persists beyond function scope
@@ -750,6 +812,11 @@ bool Section::createSectionFile(const ReaderRenderSpec& spec, const std::functio
     ~ClearPageWriteBuffer() { buffer = nullptr; }
   } clearPageWriteBuffer{fullBuildPageWriteBuffer_};
 
+  auto* layoutFontCache = renderer.getFontCacheManager();
+  if (layoutFontCache) layoutFontCache->beginSdLayoutKerning(fontId);
+  const ScopedCleanup releaseLayoutKerning{[layoutFontCache] {
+    if (layoutFontCache) layoutFontCache->releaseSdLayoutKerning();
+  }};
   ChapterHtmlSlimParser visitor(
       *epub, parsePath, renderer, fontId, lineCompression, extraParagraphSpacing, forceParagraphIndents,
       paragraphAlignment, viewportWidth, viewportHeight, hyphenationEnabled, effectiveFocusReadingEnabled,
@@ -876,7 +943,8 @@ bool Section::createSectionFile(const ReaderRenderSpec& spec, const std::functio
         return true;
       },
       pageIndexOffsets);
-  if (!wrotePageIndex || !serialization::tryWritePod(file, visitor.getReferenceTextLength())) {
+  if (!wrotePageIndex || !serialization::tryWritePod(file, visitor.getReferenceTextLength()) ||
+      !writeImageTextSpans(visitor.getImageTextSpans())) {
     LOG_ERR("SCT", "Failed to write section page index");
     file.close();
     Storage.remove(tmpSectionPath.c_str());
@@ -912,6 +980,7 @@ bool Section::createSectionFile(const ReaderRenderSpec& spec, const std::functio
   if (cssParser) {
     cssParser->clear();
   }
+  imageTextSpans_ = visitor.getImageTextSpans();
   partial_ = false;
   partialPageCount_ = 0;
   partialProtectedImageUnits_ = 0;
@@ -1060,7 +1129,7 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const SectionBuildOptions
     ctx->cssParser = epub->getCssParser();
     if (ctx->cssParser) {
       const auto cssHeapBefore = MemoryBudget::snapshot();
-      const bool cssLoaded = ctx->cssParser->loadFromCache();
+      const bool cssLoaded = ctx->cssParser->loadFromCache(CssParser::CacheLoadMode::PrioritizeLayoutHeap);
       const auto cssHeapAfter = MemoryBudget::snapshot();
       LOG_DBG("SCT", "CSS cache load: ok=%u partial=%u rules=%u free=%u->%u delta=%d maxAlloc=%u->%u delta=%d",
               cssLoaded ? 1U : 0U, ctx->cssParser->isCachePartial() ? 1U : 0U,
@@ -1132,6 +1201,7 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const SectionBuildOptions
 
   Hyphenator::setPreferredLanguage(epub->getLanguage());
   build_ = std::move(ctx);
+  if (auto* cache = renderer.getFontCacheManager()) cache->beginSdLayoutKerning(fontId);
   build_->parser->setRuled(spec.ruled);
   build_->parser->setPublisherFonts(spec.publisherFonts);
   build_->parser->setDeferAdvancePrewarm(buildOptions.deferAdvancePrewarm);
@@ -1411,6 +1481,7 @@ bool Section::commitBuildFile(const uint8_t version, const uint32_t bytesConsume
       return failCommit();
     }
   }
+  if (!writeImageTextSpans(build_->parser->getImageTextSpans())) return failCommit();
 
   // Patch header with the built page count and section offsets...
   if (!writePublisherFontState() || !serialization::tryWritePod(file, builtPageCount_) ||
@@ -1434,6 +1505,7 @@ bool Section::commitBuildFile(const uint8_t version, const uint32_t bytesConsume
     Storage.remove(build_->tmpSectionPath.c_str());
     return false;
   }
+  imageTextSpans_ = build_->parser->getImageTextSpans();
   return true;
 }
 
@@ -1452,6 +1524,7 @@ bool Section::finalizeBuild() {
   }
 
   const bool committed = commitBuildFile(SECTION_FILE_VERSION, 0, 0);
+  if (auto* cache = renderer.getFontCacheManager()) cache->releaseSdLayoutKerning();
   if (build_->cssParser) build_->cssParser->clear();
   if (!build_->reusedHtml && Storage.exists(build_->tmpHtmlPath.c_str())) {
     Storage.remove(build_->tmpHtmlPath.c_str());
@@ -1474,6 +1547,7 @@ bool Section::finalizeBuild() {
 
 void Section::suspendBuild() {
   if (!build_) return;
+  if (auto* cache = renderer.getFontCacheManager()) cache->releaseSdLayoutKerning();
 
   // Only worth persisting if this build produced pages a pre-existing partial doesn't
   // already cover; otherwise keep the older (bigger) partial and just drop the tmp.
@@ -1517,6 +1591,7 @@ void Section::suspendBuild() {
 void Section::abandonBuild() {
   dropPrefetchedPage();
   if (!build_) return;
+  if (auto* cache = renderer.getFontCacheManager()) cache->releaseSdLayoutKerning();
   if (build_->parser) {
     build_->parser->abortParse();
   }
@@ -1543,6 +1618,7 @@ void Section::abandonBuild() {
   partialPageCount_ = 0;
   partialProtectedImageUnits_ = 0;
   protectedImageUnits_ = 0;
+  imageTextSpans_.clear();
   pageCount = 0;
   builtPageCount_ = 0;
 }

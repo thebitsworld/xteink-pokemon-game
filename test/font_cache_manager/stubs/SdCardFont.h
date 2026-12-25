@@ -5,6 +5,8 @@
 
 class SdCardFont {
  public:
+  void beginLayoutKerning() {}
+  void releaseLayoutKerning() {}
   struct PrewarmCall {
     char text[32] = {};
     uint8_t styleMask = 0;

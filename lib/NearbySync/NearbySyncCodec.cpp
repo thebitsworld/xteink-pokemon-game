@@ -245,6 +245,9 @@ ParseResult decodeContainerTable(const uint8_t* data, const size_t available, Co
   return ParseResult::Ok;
 }
 
+constexpr uint8_t BOOK_FLAG_HAS_STATS = 1U << 0;
+constexpr uint8_t BOOK_FLAG_SKIPS_IMAGE_TEXT = 1U << 1;
+
 bool encodeBookPosition(const BookPositionRecord& record, uint8_t* output, const size_t capacity, size_t& written) {
   written = 0;
   const size_t pathLength = strnlen(record.path.data(), MAX_BOOK_PATH_BYTES);
@@ -269,7 +272,8 @@ bool encodeBookPosition(const BookPositionRecord& record, uint8_t* output, const
   *cursor++ = progressLength;
   std::memcpy(cursor, record.progress.data(), progressLength);
   cursor += progressLength;
-  *cursor++ = record.hasStats ? 1 : 0;
+  *cursor++ = static_cast<uint8_t>((record.hasStats ? BOOK_FLAG_HAS_STATS : 0) |
+                                   (record.offsetSkipsImageText ? BOOK_FLAG_SKIPS_IMAGE_TEXT : 0));
   if (record.hasStats) encodeBookStats(record.stats, cursor);
   written = length;
   return true;
@@ -302,9 +306,13 @@ bool decodeBookPosition(const uint8_t* data, const size_t length, BookPositionRe
   }
   std::memcpy(record.progress.data(), cursor, record.progressLength);
   cursor += record.progressLength;
-  const uint8_t hasStats = *cursor++;
-  if (hasStats > 1 || static_cast<size_t>(end - cursor) != (hasStats != 0 ? BOOK_STATS_WIRE_BYTES : 0)) return false;
-  record.hasStats = hasStats != 0;
+  const uint8_t flags = *cursor++;
+  record.hasStats = (flags & BOOK_FLAG_HAS_STATS) != 0;
+  record.offsetSkipsImageText = (flags & BOOK_FLAG_SKIPS_IMAGE_TEXT) != 0;
+  if ((flags & ~(BOOK_FLAG_HAS_STATS | BOOK_FLAG_SKIPS_IMAGE_TEXT)) != 0 ||
+      static_cast<size_t>(end - cursor) != (record.hasStats ? BOOK_STATS_WIRE_BYTES : 0)) {
+    return false;
+  }
   if (record.hasStats) decodeBookStats(cursor, record.stats);
   output = record;
   return true;

@@ -2704,8 +2704,9 @@ TEST_F(UnindexedAnchorTest, PageSearchCorrectsTheEstimateFromTheWordsThemselves)
   EXPECT_EQ(SourcePageSearch::anchorPage(empty, *at, eachWord), std::nullopt);
 }
 
-// Descriptions of images laid out as text count in the stored offsets, but the HTML does not tell which were.
-TEST_F(UnindexedAnchorTest, ImageDescriptionsMoveStoredOffsetsPastTheirPlaceInTheHtml) {
+// Drawn descriptions of images do not count in the stored offsets, as they do not in the HTML. Firmware up to v2.19.x
+// counted them, label included: what it saved is taken back to the same word.
+TEST_F(UnindexedAnchorTest, ImageDescriptionsLeaveStoredOffsetsAtTheirPlaceInTheHtml) {
   parser.imageRendering = 1;  // Images = Placeholder
   std::string body;
   for (int i = 0; i < 40; ++i) {
@@ -2717,25 +2718,59 @@ TEST_F(UnindexedAnchorTest, ImageDescriptionsMoveStoredOffsetsPastTheirPlaceInTh
   layOut(body);
   const auto at = findAnchorTextPosition(filepath, "fn");
   ASSERT_TRUE(at.has_value());
-  uint32_t shift = 0;
-  size_t truePage = 0;
-  for (size_t i = 0; i < pages.size(); ++i) {
-    for (const auto& [word, range] : pages[i].words) {
-      if (word != "TARGET") continue;
-      shift = range.start - at->sourceOffset;
-      truePage = i;
+  const auto [word, truePage] = wordAt(at->sourceOffset);
+  ASSERT_EQ(word, "TARGET");
+  PagesSection<decltype(pages)> section{pages};
+  EXPECT_EQ(section.getPageForVisibleTextOffset(at->visibleOffset), truePage);
+  EXPECT_EQ(SourcePageSearch::anchorPage(section, *at, eachWord), truePage);
+
+  const auto& spans = parser.getImageTextSpans();
+  ASSERT_EQ(spans.size(), 40u);
+  constexpr uint32_t OLD_SHIFT = 10 * 25u + 30 * 26u;  // measured on the layout of v2.19.1
+  EXPECT_EQ(spans.visibleWithout(at->visibleOffset + OLD_SHIFT), at->visibleOffset);
+  EXPECT_EQ(spans.sourceWithout(at->sourceOffset + OLD_SHIFT), at->sourceOffset);
+  // The words of a description have an empty range at the image's place.
+  size_t described = 0;
+  for (const auto& page : pages) {
+    for (const auto& [text, range] : page.words) {
+      if (text != "picture") continue;
+      EXPECT_TRUE(range.known() && !range.valid());
+      EXPECT_EQ(range.start, spans[described++].sourceOffset);
     }
   }
-  // Present behaviour of the stored offsets: every description, label included, is counted.
-  EXPECT_EQ(shift, 10 * 25u + 30 * 26u);
-  EXPECT_NE(wordAt(at->sourceOffset).first, "TARGET");
-  PagesSection<decltype(pages)> section{pages};
-  EXPECT_LT(*section.getPageForVisibleTextOffset(at->visibleOffset), truePage);
-  // Known limit: the link opens an earlier page until the stored offsets leave descriptions out.
-  EXPECT_LT(*SourcePageSearch::anchorPage(section, *at, eachWord), truePage);
+  EXPECT_EQ(described, 40u);
 }
 
-// A chapter whose images shift no text: the link opens the page of the word after the anchor, whatever the anchor
+TEST_F(UnindexedAnchorTest, WordsAroundADescriptionInATableKeepTheirPlace) {
+  layOut("<table><tr><td>left<img src=\"x.jpg\" alt=\"old tree\"/>right</td><td>next</td></tr></table>"
+         "<p><span id=\"fn\">TARGET</span></p>");
+  const auto at = findAnchorTextPosition(filepath, "fn");
+  ASSERT_TRUE(at.has_value());
+  EXPECT_EQ(wordAt(at->sourceOffset).first, "TARGET");
+  ASSERT_EQ(parser.getImageTextSpans().size(), 1u);
+  const auto& span = parser.getImageTextSpans()[0];
+  EXPECT_EQ(span.sourceLength, 8u);
+  EXPECT_EQ(span.visibleLength, 8u);
+}
+
+TEST(ImageTextSpans, OldOffsetsAreTakenBackToTheSameCharacter) {
+  // "ab[12345]cd[678]ef" with the bracketed parts counted before and not now.
+  ImageTextSpans spans;
+  EXPECT_EQ(spans.visibleWithout(9), 9u);
+  spans.add({2, 102, 5, 0});
+  spans.add({4, 104, 3, 3});
+  spans.add({4, 104, 0, 0});  // counted nowhere: left out
+  ASSERT_EQ(spans.size(), 2u);
+  const uint32_t expected[] = {0, 1, 2, 2, 2, 2, 2, 2, 3, 4, 4, 4, 4, 5, 6};
+  for (uint32_t old = 0; old < std::size(expected); ++old) EXPECT_EQ(spans.visibleWithout(old), expected[old]) << old;
+  EXPECT_EQ(spans.sourceWithout(103), 103u);
+  EXPECT_EQ(spans.sourceWithout(106), 104u);
+  EXPECT_EQ(spans.sourceWithout(108), 105u);
+  for (int i = 0; i < 400; ++i) spans.add({10, 110, 1, 1});
+  EXPECT_EQ(spans.size(), ImageTextSpans::MAX_SPANS);
+}
+
+// A chapter with images: the link opens the page of the word after the anchor, whatever the anchor
 // holds and however often its words come back on later pages.
 class ImageChapterAnchorTest : public UnindexedAnchorTest {};
 

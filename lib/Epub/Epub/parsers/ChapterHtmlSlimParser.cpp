@@ -1178,7 +1178,9 @@ void ChapterHtmlSlimParser::flushPartWordBuffer() {
     if (!currentCompactTable->appendWord(
             std::string_view(partWordBuffer, static_cast<size_t>(partWordBufferIndex)), fontStyle, nextWordContinues,
             honorsPublisherDecorations() && effectiveBackgroundBlack, insideFootnoteLink ? currentFootnote.linkId : 0,
-            (syntheticCharacterData || !partWordSourceGaps.empty()) ? UINT32_MAX : partWordSourceOffset,
+            !partWordSourceGaps.empty() ? UINT32_MAX
+            : syntheticCharacterData    ? partWordSourceOffset | CompactTableLayout::GENERATED_TEXT
+                                        : partWordSourceOffset,
             effectiveHidden, backgroundSpace)) {
       // The row exceeded the compact model's fixed text/token budget. Degrade
       // this table to paragraphs the way the rich path does for its own limits,
@@ -2780,7 +2782,7 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
     }
     const char* altAttr = getAttribute(atts, "alt");
     if (altAttr && altAttr[0] != '\0') {
-      self->characterData(userData, altAttr, strlen(altAttr));
+      self->imageDescription(altAttr, strlen(altAttr));
       if (self->partWordBufferIndex > 0) {
         self->flushPartWordBuffer();
       }
@@ -3210,7 +3212,7 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
         self->italicUntilDepth = std::min(self->italicUntilDepth, self->depth);
         self->pushCssAncestor(self->depth, name, classAttr, idAttr);
         self->depth += 1;
-        self->characterData(userData, alt.c_str(), alt.length());
+        self->imageDescription(alt.c_str(), alt.length());
         self->skipDescendantsOfCurrentElement();
         return;
       }
@@ -3779,6 +3781,36 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
   // Unprocessed tag, just increasing depth and continue forward
   self->pushCssAncestor(self->depth, name, classAttr, idAttr);
   self->depth += 1;
+}
+
+// Draws an image's description in its place. It is no text of the book: which descriptions are drawn depends on the
+// Images setting and on free memory, so none counts in the text positions the chapter stores. Where they were counted
+// by older firmware is kept for positions saved by it (ImageTextSpans).
+void ChapterHtmlSlimParser::imageDescription(const char* text, const size_t length) {
+  uint32_t characters = 0;
+  const auto* cursor = reinterpret_cast<const unsigned char*>(text);
+  const auto* const end = cursor + length;
+  while (cursor < end) {
+    utf8NextCodepoint(&cursor);
+    ++characters;
+  }
+  const auto counted = static_cast<uint16_t>(std::min<uint32_t>(characters, UINT16_MAX));
+  const bool visible = !collectingRubyText && tableDepth <= 1 && skipUntilDepth >= depth &&
+                       !isScanningForPreviewAnchor();
+  imageTextSpans.add({visibleTextOffset, sourceTextOffset, visible ? counted : uint16_t{0},
+                      sourceExcludedUntilDepth >= depth ? counted : uint16_t{0}});
+  // Words glued to the description stay glued, but as words of their own: only they are text of the book.
+  if (partWordBufferIndex > 0) {
+    flushPartWordBuffer();
+    nextWordContinues = true;
+  }
+  syntheticCharacterData = true;
+  characterData(this, text, static_cast<int>(length));
+  if (partWordBufferIndex > 0) {
+    flushPartWordBuffer();
+    nextWordContinues = true;
+  }
+  syntheticCharacterData = false;
 }
 
 void XMLCALL ChapterHtmlSlimParser::characterData(void* userData, const XML_Char* s, const int len) {

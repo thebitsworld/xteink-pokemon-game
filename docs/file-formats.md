@@ -338,6 +338,11 @@ type 5. A receiver that knows them sets bit 0 of the *sequence* field in its
 Advertise packet (older firmware sends 0 and never reads it); a sender leaves the
 Vạn Quyển save out for any other receiver.
 
+In the book position the byte after the progress record holds flags: `0x01` the
+book's stats follow, `0x02` the text offset leaves out drawn image descriptions
+(see `progress.bin`). Without `0x02` they count, as in every firmware up to
+v2.19.x.
+
 ## `/pokemon/`
 
 The locally generated artwork pack is stored separately from firmware state:
@@ -1084,8 +1089,8 @@ selected text is still stored separately and is limited to `4096` UTF-8 bytes.
 Version 7 adds stable source ranges: zero-based Unicode codepoint positions in
 that spine item's decoded body text. Head/style/script/title and ruby fallback
 `rp` text do not count; CSS-hidden body text and ruby annotations do count.
-Synthetic list markers and layout-inserted hyphens do not consume source
-positions. NFC composition, removed soft hyphens/BOMs, and hidden inline runs
+Synthetic list markers, layout-inserted hyphens and (since the release after
+v2.19.1) drawn image descriptions do not consume source positions. NFC composition, removed soft hyphens/BOMs, and hidden inline runs
 retain their original source character counts. Compact low-memory table tokens
 with hidden inline gaps keep unknown coordinates rather than guessing them.
 Rendered words retain these ranges through wrapping, bidi reordering, reading
@@ -1093,6 +1098,13 @@ aids, and both complete and partial page caches. Highlight rendering checks
 source-range overlap, so matching phrases elsewhere cannot acquire a marker.
 Clipping jumps verify source ranges in a bounded neighborhood of the estimated
 page. The older visible-text progress coordinate remains separate and unchanged.
+
+The last byte of the chapter title field, always 0 before, tells how the range
+was counted: `0` image descriptions count (firmware up to v2.19.x), `1` they do
+not, `2` unknown (downloaded: the server does not say). When the chapter is laid
+out, ranges of the first kind are converted through the image list in
+`section.bin`; of the third kind the saved quote decides, tried as downloaded
+first. Older firmware reads these files and rewrites that byte as 0.
 
 Versions 1–6 remain readable and rewrite as version 7 without discarding text,
 IDs, or deletion scopes. An old clipping can gain source endpoints when its
@@ -1175,8 +1187,17 @@ Each new record is 20 bytes, little-endian:
 | 6 | 4 | Visible-text offset, zero if absent |
 | 10 | 1 | Marker `0xC5` |
 | 11 | 1 | Flags: bit 0 means visible-text offset is present |
-| 12 | 4 | Sequence, compared modulo 2^32 |
+| 12 | 4 | Sequence, compared modulo 2^32; see below for its low 16 bits |
 | 16 | 4 | IEEE CRC-32 of bytes 0–15 |
+
+The visible-text offset leaves out drawn image descriptions since the release
+after v2.19.1; before, they counted. Older firmware refuses an unknown flag, so
+the sequence number tells the two apart: when its low 16 bits equal the low 16
+bits of the CRC-32 of bytes 0–11, the offset leaves descriptions out. A writer
+raises the sequence to the next such number. Older firmware adds one to the
+newest number, so its records are recognized after a downgrade too (a wrong match
+is one in 65,536). An older offset is converted through `section.bin` when the
+chapter is laid out, and then saved the new way.
 
 Legacy 4-, 6-, and 10-byte records remain readable. Migration writes the other
 slot first so an interrupted first save cannot destroy the only legacy copy.
@@ -1385,6 +1406,37 @@ chapter layout or reading progress. Optimizer sidecars are only usable for Gray
 and at their exact dimensions; mismatches fall back to the source EPUB image.
 
 ## `section.bin`
+
+### Version 163 (this fork)
+
+Complete sections use `163` and suspended ones `0xB3`. The two numbers share one
+byte, so neither may be a value the other has had: `161` was the suspended `0xA1`
+of version 160, and `162` is `0xA2`. Continue in step (`164` / `0xB4`).
+
+Version 163 lays out words of SD-card fonts with their positive kerning, and
+leaves drawn image descriptions (`alt`) out of the text positions: the page
+tables, the reference text length and the words' source ranges. A description's
+words have an empty source range at the image's place. The descriptions are
+listed at the very end of the file (after the reference text length, and after a
+suspended section's watermark):
+
+```c++
+struct ImageText {
+    u32 visibleOffset;   // where it is drawn, counted as the page table
+    u32 sourceOffset;    // and as the words' source ranges
+    u16 visibleLength;   // characters that versions up to 161 counted there
+    u16 sourceLength;
+};
+u16 count;               // at most 256
+ImageText images[count];
+```
+
+The list converts reading positions and clippings saved by firmware up to
+v2.19.x, which counted those characters. It is exact for the Images setting the
+position was saved with.
+
+Version 161 (`0xA2`) kept the payload of 160 and changed the layout of hanging
+indents.
 
 ### Version 160 (this fork)
 

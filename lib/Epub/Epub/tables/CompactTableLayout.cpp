@@ -210,6 +210,10 @@ TextBlock::SourceRange CompactTableLayout::sourceRange(const uint16_t offset, co
   if (after == tokens_.begin()) return {};
   const Token& token = *(after - 1);
   if (token.sourceOffset == UINT32_MAX || offset + length > token.offset + token.length) return {};
+  if (token.sourceOffset & GENERATED_TEXT) {
+    const uint32_t position = token.sourceOffset & ~GENERATED_TEXT;
+    return {position, position};
+  }
   auto* cursor = reinterpret_cast<const unsigned char*>(buffer_.get() + token.offset);
   const auto* start = reinterpret_cast<const unsigned char*>(buffer_.get() + offset);
   const auto* finish = start + length;
