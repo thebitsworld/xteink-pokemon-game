@@ -73,11 +73,14 @@ constexpr uint32_t SECTION_CACHE_MAGIC = 0x535843FF;  // bytes: 0xFF, "CXS"
 // partial ones run 0xC1-0xFE), so upstream caches and this fork's earlier 85 / 0xC6 both rebuild.
 // The payload is upstream's v118.
 // 161 / 0xA2: a hanging indent stays inside the block's inset (143), so cached chapters lay out again.
-constexpr uint8_t SECTION_FILE_VERSION = 161;
+// 163 / 0xB3: positive kerning within words of SD-card fonts counts in the layout (207). Both numbers share one byte,
+// so neither may be a number the other one had: 161 was the partial 0xA1 before, and 162 the partial 0xA2. Go on in
+// step (164 / 0xB4) and they stay apart.
+constexpr uint8_t SECTION_FILE_VERSION = 163;
 // Suspended incremental build: valid pages plus LUTs and a parse-watermark trailer.
 // Change this with layout or payload changes so stale partial pages cannot resume
 // under a different layout contract.
-constexpr uint8_t SECTION_FILE_PARTIAL_VERSION = 0xA2;
+constexpr uint8_t SECTION_FILE_PARTIAL_VERSION = 0xB3;
 constexpr uint32_t HEADER_SIZE =
     sizeof(bool) + 4 * sizeof(uint32_t) + sizeof(PublisherFonts) + sizeof(SECTION_CACHE_MAGIC) + sizeof(uint8_t) +
     sizeof(int) + sizeof(float) + sizeof(bool) + sizeof(bool) + sizeof(uint8_t) + sizeof(uint16_t) + sizeof(uint16_t) +
@@ -750,6 +753,11 @@ bool Section::createSectionFile(const ReaderRenderSpec& spec, const std::functio
     ~ClearPageWriteBuffer() { buffer = nullptr; }
   } clearPageWriteBuffer{fullBuildPageWriteBuffer_};
 
+  auto* layoutFontCache = renderer.getFontCacheManager();
+  if (layoutFontCache) layoutFontCache->beginSdLayoutKerning(fontId);
+  const ScopedCleanup releaseLayoutKerning{[layoutFontCache] {
+    if (layoutFontCache) layoutFontCache->releaseSdLayoutKerning();
+  }};
   ChapterHtmlSlimParser visitor(
       *epub, parsePath, renderer, fontId, lineCompression, extraParagraphSpacing, forceParagraphIndents,
       paragraphAlignment, viewportWidth, viewportHeight, hyphenationEnabled, effectiveFocusReadingEnabled,
@@ -1132,6 +1140,7 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const SectionBuildOptions
 
   Hyphenator::setPreferredLanguage(epub->getLanguage());
   build_ = std::move(ctx);
+  if (auto* cache = renderer.getFontCacheManager()) cache->beginSdLayoutKerning(fontId);
   build_->parser->setRuled(spec.ruled);
   build_->parser->setPublisherFonts(spec.publisherFonts);
   build_->parser->setDeferAdvancePrewarm(buildOptions.deferAdvancePrewarm);
@@ -1452,6 +1461,7 @@ bool Section::finalizeBuild() {
   }
 
   const bool committed = commitBuildFile(SECTION_FILE_VERSION, 0, 0);
+  if (auto* cache = renderer.getFontCacheManager()) cache->releaseSdLayoutKerning();
   if (build_->cssParser) build_->cssParser->clear();
   if (!build_->reusedHtml && Storage.exists(build_->tmpHtmlPath.c_str())) {
     Storage.remove(build_->tmpHtmlPath.c_str());
@@ -1474,6 +1484,7 @@ bool Section::finalizeBuild() {
 
 void Section::suspendBuild() {
   if (!build_) return;
+  if (auto* cache = renderer.getFontCacheManager()) cache->releaseSdLayoutKerning();
 
   // Only worth persisting if this build produced pages a pre-existing partial doesn't
   // already cover; otherwise keep the older (bigger) partial and just drop the tmp.
@@ -1517,6 +1528,7 @@ void Section::suspendBuild() {
 void Section::abandonBuild() {
   dropPrefetchedPage();
   if (!build_) return;
+  if (auto* cache = renderer.getFontCacheManager()) cache->releaseSdLayoutKerning();
   if (build_->parser) {
     build_->parser->abortParse();
   }

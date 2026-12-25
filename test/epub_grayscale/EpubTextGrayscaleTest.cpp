@@ -63,7 +63,8 @@ struct RasterFont {
     auto p = reinterpret_cast<const uint8_t*>(&value);
     bytes.insert(bytes.end(), p, p + sizeof(value));
   }
-  std::vector<uint8_t> file() const {
+  // With a kern value every pair A-Z / A-Z is kerned by it (4.4 fixed point).
+  std::vector<uint8_t> file(const int8_t kern = 0) const {
     std::vector<uint8_t> bytes(64);
     memcpy(bytes.data(), "CPFONT\0\0", 8);
     auto put16 = [&](int o, uint16_t v) { memcpy(bytes.data() + o, &v, 2); };
@@ -76,13 +77,71 @@ struct RasterFont {
     bytes[44] = data.advanceY;
     put16(45, data.ascender);
     put16(47, uint16_t(data.descender));
+    if (kern) {
+      put16(49, 26);
+      put16(51, 26);
+      bytes[53] = bytes[54] = 1;
+    }
     put32(56, 64);
     for (auto& i : intervals) append(bytes, i);
     for (auto& g : glyphs) append(bytes, g);
+    if (kern) {
+      for (int side = 0; side < 2; ++side)
+        for (uint16_t cp = 'A'; cp <= 'Z'; ++cp) append(bytes, EpdKernClassEntry{cp, 1});
+      append(bytes, kern);
+    }
     bytes.insert(bytes.end(), pixels.begin(), pixels.end());
     return bytes;
   }
 };
+
+// PLAN 207: a word laid out narrower than it is drawn eats into the space after it.
+TEST(EpubTextGrayscaleTest, SdLayoutWidthHoldsAPositivelyKernedWord) {
+  for (const int8_t kern : {int8_t{16}, int8_t{-16}}) {
+    SCOPED_TRACE(static_cast<int>(kern));
+    fakeheap::reset(true);
+    Storage.reset();
+    RasterFont fixture(12);
+    HalDisplay display(800, 480);
+    GfxRenderer renderer(display);
+    renderer.begin();
+    Storage.put("kern.cpfont", fixture.file(kern));
+    SdCardFont sdFont;
+    ASSERT_TRUE(sdFont.load("kern.cpfont"));
+    renderer.insertFont(1, EpdFontFamily(sdFont.getEpdFont()));
+    renderer.registerSdCardFont(1, &sdFont);
+
+    sdFont.beginLayoutKerning();
+    ASSERT_EQ(sdFont.buildAdvanceTable("ABCDabcd ", 0x01), 0);
+    ASSERT_TRUE(sdFont.hasAdvanceTable());
+    const int laidOut = renderer.getTextAdvanceX(1, "ABCD", EpdFontFamily::REGULAR);
+    const int unkerned = renderer.getTextAdvanceX(1, "abcd", EpdFontFamily::REGULAR);
+    // What precedes a separately drawn letter (a drop cap, a hyphenated half) counts too.
+    EXPECT_EQ(renderer.getTextAdvanceX(1, "AB", EpdFontFamily::REGULAR, 'C'), kern > 0 ? 26 : 24);
+    sdFont.releaseLayoutKerning();
+    EXPECT_EQ(renderer.getTextAdvanceX(1, "ABCD", EpdFontFamily::REGULAR), 48);
+    sdFont.clearCache();
+
+    // Where drawing really puts the last letter: the word equals its letters drawn one by one.
+    sdFont.prewarm("ABCDabcd ", 0x01);
+    renderer.setOrientation(GfxRenderer::LandscapeCounterClockwise);
+    renderer.clearScreen();
+    renderer.drawText(1, 20, 20, "ABCD");
+    const auto word = display.bw;
+    renderer.clearScreen();
+    const int step = 12 + kern / 16;
+    for (int i = 0; i < 4; ++i) {
+      const char letter[] = {static_cast<char>('A' + i), 0};
+      renderer.drawText(1, 20 + i * step, 20, letter);
+    }
+    ASSERT_EQ(display.bw, word);
+    const int drawn = 3 * step + 12;
+
+    EXPECT_EQ(unkerned, 48);
+    EXPECT_GE(laidOut, drawn);
+    EXPECT_EQ(laidOut, std::max(drawn, unkerned));
+  }
+}
 
 TEST(EpubTextGrayscaleTest, CharacterSpacingMeasuresAndDrawsTheSameGlyphPositions) {
   for (bool sd : {false, true}) {

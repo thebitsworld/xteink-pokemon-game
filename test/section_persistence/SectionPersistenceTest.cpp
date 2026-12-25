@@ -23,7 +23,7 @@ extern uint32_t testHyphenationIdentity;
 extern std::vector<BookMetadataCache::TocEntry> testTocEntries;
 
 namespace {
-constexpr uint8_t kFullVersion = 161;  // this fork (Section.cpp)
+constexpr uint8_t kFullVersion = 163;  // this fork (Section.cpp)
 constexpr uint8_t kUpstreamFullVersion = 118;
 constexpr uint8_t kPreRoundingFullVersion = 100;
 constexpr uint8_t kPreRoundingPartialVersion = 0xD5;
@@ -36,7 +36,7 @@ constexpr uint8_t kPreImageAlignmentPartialVersion = 0xCF;
 constexpr uint8_t kPreFieldsetFullVersion = 93;
 constexpr uint8_t kPreFieldsetPartialVersion = 0xCE;
 constexpr uint8_t kS3BitmapFullVersion = 90;
-constexpr uint8_t kPartialVersion = 0xA2;  // this fork (Section.cpp)
+constexpr uint8_t kPartialVersion = 0xB3;  // this fork (Section.cpp)
 constexpr uint8_t kUpstreamPartialVersion = 0xE7;
 constexpr uint8_t kS3BitmapPartialVersion = 0xCB;
 constexpr uint8_t kC3BitmapFullVersion = 89;
@@ -226,7 +226,11 @@ TEST_F(SectionPersistenceTest, FailedCommitKeepsThePreviousReadableCache) {
 }
 
 TEST_F(SectionPersistenceTest, RejectsCachesFromPreviousLayoutRevisions) {
-  for (const uint8_t staleVersion : {uint8_t{114},
+  for (const uint8_t staleVersion : {uint8_t{160},
+                                     uint8_t{0xA1},
+                                     uint8_t{161},
+                                     uint8_t{0xA2},
+                                     uint8_t{114},
                                      uint8_t{0xE3},
                                      uint8_t{113},
                                      uint8_t{0xE2},
