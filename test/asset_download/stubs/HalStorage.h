@@ -2,6 +2,7 @@
 #include <fcntl.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -13,6 +14,7 @@ inline std::map<std::string, std::string> files;
 inline std::set<std::string> directories;
 inline std::set<std::string> failRemove, failRename;
 inline bool failClose = false, failRead = false, failIteration = false;
+inline size_t maxFileSize = SIZE_MAX;  // a card with no more room: writes past it come up short
 inline std::map<std::string, int> openReaders;
 class HalFile {
  public:
@@ -81,6 +83,7 @@ class HalFile {
   }
   size_t write(const void* bytes, size_t size) {
     if (!opened || directory) return 0;
+    size = std::min(size, maxFileSize - std::min(maxFileSize, position_));
     files[path].resize(std::max(files[path].size(), position_ + size));
     std::memcpy(files[path].data() + position_, bytes, size);
     position_ += size;

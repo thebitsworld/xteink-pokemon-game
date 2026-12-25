@@ -4,6 +4,7 @@
 
 #include "AppVersion.h"
 #include "Arduino.h"
+#include "FilePublication.h"
 #include "HalStorage.h"
 #include "Logging.h"
 #include "esp_app_desc.h"
@@ -310,21 +311,29 @@ void checkPanic() {
     // if the SD card cannot save the report.
     clearLastLogs();
     pauseLogRetention(false);
-    auto file = Storage.open("/crash_report.txt", O_WRITE | O_CREAT | O_TRUNC);
-    if (file) {
-      const size_t written = file.write(panicInfo.c_str(), panicInfo.size());
-      file.close();
-      if (written == panicInfo.size()) {
-        // Keep the crash data for CrashActivity, but mark it consumed so a
-        // later watchdog reset cannot be mistaken for this panic.
-        panicCaptureMarker = 0;
-        LOG_INF("SYS", "Dumped panic info to SD card");
-      } else {
-        LOG_ERR("SYS", "Failed to write complete crash report (%zu of %zu bytes)", written, panicInfo.size());
-      }
-    } else {
-      LOG_ERR("SYS", "Failed to open crash_report.txt for writing");
+    // Write beside the previous report and swap only a complete file in: a full or failing card then keeps it.
+    constexpr char stage[] = "/.crosspoint/crash-report.tmp";
+    HalFile file;
+    if (!FilePublication::prepare() || !Storage.openFileForWrite("SYS", stage, file)) {
+      LOG_ERR("SYS", "Failed to open the crash report for writing");
+      return;
     }
+    const size_t written = file.write(reinterpret_cast<const uint8_t*>(panicInfo.data()), panicInfo.size());
+    const bool synced = file.sync();
+    const bool closed = file.close();
+    if (written != panicInfo.size() || !synced || !closed) {
+      LOG_ERR("SYS", "Failed to write complete crash report (%zu of %zu bytes)", written, panicInfo.size());
+      Storage.remove(stage);
+      return;
+    }
+    if (!FilePublication::publish(stage, "/crash_report.txt", true, false)) {
+      LOG_ERR("SYS", "Failed to replace crash_report.txt");
+      return;
+    }
+    // Keep the crash data for CrashActivity, but mark it consumed so a
+    // later watchdog reset cannot be mistaken for this panic.
+    panicCaptureMarker = 0;
+    LOG_INF("SYS", "Dumped panic info to SD card");
   }
 }
 
