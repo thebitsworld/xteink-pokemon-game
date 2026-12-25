@@ -42,10 +42,12 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
      (Làm trước khi cập nhật máy thứ hai.)
   4. **203**, hai máy: tắt Vạn Quyển ở máy nhận rồi gửi cả hai game. Đạt: máy gửi nói đúng game bị bỏ lại, save Pokémon
      vẫn sang, save Vạn Quyển vẫn còn ở máy gửi (thử cả "chuyển" lẫn "chép").
-  5. **209**, X4 Pro, Dark Mode, trang có ảnh: ảnh có mức xám; nhìn bóng mờ, thanh trạng thái và trang kế tiếp; mở bảng
-     tùy chọn, chú thích, rồi cho ngủ kiểu giữ trang. Đạt: ảnh không thành mảng đen ở bước nào.
-  6. **208**, X3 hoặc X4 Pro: bấm một chú thích nằm cùng chương, ở sách từng nhảy sai. Đạt: tới đúng trang; ghi thời gian
-     chờ ở chương dài.
+  5. **209**, X4 Pro, Dark Mode, ảnh để Display, trang có ảnh chụp: ảnh có mức xám; lật nhanh qua vài trang ảnh vẫn kịp,
+     không để bóng mờ. Trên trang đó mở bảng tùy chọn, chú thích, đánh dấu trang, chụp màn hình, rồi cho ngủ kiểu giữ
+     trang. Đạt: ảnh thành chấm đen trắng chứ không thành mảng đen, và xám trở lại khi trang được vẽ lại. Nháy một lần
+     khi có gì vẽ đè lên là đã biết.
+  6. **208**, X3 hoặc X4 Pro: bấm một chú thích nằm cùng chương ở sách từng nhảy sai, và một liên kết có đích là chữ có
+     dấu. Đạt: tới đúng trang; ghi thời gian chờ ở chương dài.
   7. **205b**: thức máy rồi vào Wi-Fi đã lưu, thử cả với router chậm. **205c**: đồng bộ một cuốn với KOReader thật.
      **205a**: mở sách có ảnh JPEG nhỏ được phóng to. **205d**: không cố làm treo máy; khi nào treo thì xem
      `/crash_report.txt`.
