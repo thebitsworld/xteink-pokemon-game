@@ -22,6 +22,15 @@ mục ở nhóm của nó. Thứ tự các đợt do Claude đề xuất, đổi
 
 **Tạm chưa làm:** mọi việc riêng cho Plus: 190, 128 và nhóm AI 84-104.
 
+### Thử trên máy một thể (chủ quyết 2026-12-25)
+
+Không dừng từng việc để chờ thử máy: việc nào xong mà cần máy thật thì ghi cách thử vào đây, làm hết các đợt rồi thử
+một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. Mục cũ ghi cách thử ở nhóm của nó.
+
+- Mục cũ. Plus: 12, 110, 113, 116, 117, 118, 196, 197. Hai máy: 201. X4 Pro / Plus: 200. X3 / X4 Pro: 150, 153, 155.
+  Cần người có X4 Classic: 194, 204.
+- Đợt 1 (202, 203, 205, 206, 208, 209, 211): ghi khi từng nhánh xong.
+
 ## A. Lỗi đang mở
 
 (1 - tai nghe Bluetooth không có tiếng - đã sửa 2026-12-05; 148, 152, 179 smoke test - sửa 2026-12-17; 149, 186 sửa
