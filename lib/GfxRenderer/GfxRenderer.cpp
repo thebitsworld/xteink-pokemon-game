@@ -2568,6 +2568,29 @@ void GfxRenderer::DarkImageFrameScope::setPhysical(const bool next) {
   physical = next;
 }
 
+void GfxRenderer::DarkImageFrameScope::ditherGrays(const uint8_t* lsb, const uint8_t* msb) {
+  if (!active || !lsb || !msb) return;
+  setPhysical(true);  // the planes' polarity
+  // The four-level fallback of DirectPixelWriter: 5 of 16 dark gray pixels turn white, 11 of 16 light gray ones.
+  static constexpr uint8_t bayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+  uint8_t* out = renderer.frameBuffer;
+  for (int y = 0; y < renderer.panelHeight; ++y) {
+    uint8_t darkMask[2] = {};
+    uint8_t lightMask[2] = {};
+    for (int x = 0; x < 16; ++x) {
+      const int threshold = bayer[(y + (x >> 2)) & 3][(x + (y >> 2)) & 3];
+      const uint8_t bit = 0x80 >> (x & 7);
+      if (threshold < 5) darkMask[x >> 3] |= bit;
+      if (threshold < 11) lightMask[x >> 3] |= bit;
+    }
+    for (int b = 0; b < renderer.panelWidthBytes; ++b, ++out, ++lsb, ++msb) {
+      // Equal bits are black or white, already in the frame (grayPlanePixel).
+      const uint8_t gray = *lsb ^ *msb;
+      if (gray) *out = (*out & ~gray) | (gray & ((*lsb & darkMask[b & 1]) | (*msb & lightMask[b & 1])));
+    }
+  }
+}
+
 void GfxRenderer::DarkImageFrameScope::end() {
   if (!active) return;
   setPhysical(false);

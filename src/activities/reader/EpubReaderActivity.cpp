@@ -6663,7 +6663,7 @@ bool EpubReaderActivity::restoreRenderModeToastRegion() {
     return false;
   }
   if (darkImagePagePresented) {
-    // The frame buffer holds this page without its grays: have the caller draw the page again.
+    // The frame buffer holds this page with dots for its grays: have the caller draw the page again.
     renderModeToastRegionSaved = false;
     renderModeToastRegionBuffer.reset();
     renderModeToastRegionBufferSize = 0;
@@ -8733,16 +8733,11 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
     if ((directImagePass && renderer.displayDirectGrayscaleBase(baseMode)) ||
         renderer.displayAbsoluteGrayscaleBase(baseMode)) {
       auto renderImageOverlays = [&]() {
-        // The planes hold the panel's polarity, the overlays draw black on white: turn the active plane over for them
-        // and back. The strip target keeps this off the frame buffer.
-        const auto invertPlane = [&]() {
-          if (darkImageGrayscale) renderer.invertRect(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight());
-        };
-        invertPlane();
-        finalizeBufferComposition();
-        renderStatusBar();
-        drawPageFeedback(true);
-        invertPlane();
+        darkImageFrame.drawOnPlane([&]() {
+          finalizeBufferComposition();
+          renderStatusBar();
+          drawPageFeedback(true);
+        });
       };
       if (EpubGrayscale::runAbsoluteImageGrayscalePass(
               renderer, *page, fontId, orientedMarginLeft, orientedMarginTop, deferredGrayscalePlanes.lsb.get(),
@@ -8752,6 +8747,7 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
         cleanImageBasePending = false;
         pagesUntilFullRefresh = 1;
         darkImagePagePresented = darkImageGrayscale;
+        darkImageFrame.ditherGrays(deferredGrayscalePlanes.lsb.get(), deferredGrayscalePlanes.msb.get());
         return true;
       }
       return displayMonochromePage();

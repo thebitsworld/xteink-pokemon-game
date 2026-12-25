@@ -395,6 +395,16 @@ class GfxRenderer {
     DarkImageFrameScope& operator=(const DarkImageFrameScope&) = delete;
     bool begin();
     void setPhysical(bool next);
+    // Turns the active plane over around an overlay: planes hold the panel's polarity, overlays draw black on white.
+    template <typename Draw>
+    void drawOnPlane(Draw&& draw) const {
+      if (active) renderer.invertRect(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight());
+      draw();
+      if (active) renderer.invertRect(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight());
+    }
+    // Puts dots where the complete planes hold grays. The base the panel took has solid black there; whatever draws
+    // over the page later (sleep, popups, sheets, screenshots) reuses this frame. No refresh, nothing read again.
+    void ditherGrays(const uint8_t* lsb, const uint8_t* msb);
     void end();
 
    private:
@@ -406,6 +416,11 @@ class GfxRenderer {
     explicit DarkImageFrameScope(GfxRenderer&) {}
     static constexpr bool begin() { return false; }
     static constexpr void setPhysical(bool) {}
+    template <typename Draw>
+    static void drawOnPlane(Draw&& draw) {
+      draw();
+    }
+    static constexpr void ditherGrays(const uint8_t*, const uint8_t*) {}
     static constexpr void end() {}
 #endif
   };

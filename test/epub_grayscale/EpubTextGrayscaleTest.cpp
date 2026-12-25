@@ -963,14 +963,79 @@ TEST(DarkImageFrame, OverlaysDrawnOnAPanelPolarityPlaneMatchTheDarkPage) {
   ASSERT_TRUE(renderer.displayAbsoluteGrayscaleBase());
   renderer.setRenderMode(GfxRenderer::GRAYSCALE_LSB);
   renderer.beginStripTarget(plane.data(), 0, renderer.getDisplayHeight());
-  renderer.invertRect(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight());
-  EXPECT_EQ(plane, logical);
-  renderer.fillRect(10, 20, 50, 8, true);  // the same bar again, as the status bar is
-  renderer.invertRect(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight());
+  frame.drawOnPlane([&] {
+    EXPECT_EQ(plane, logical);
+    renderer.fillRect(10, 20, 50, 8, true);  // the same bar again, as the status bar is
+  });
   renderer.endStripTarget();
   EXPECT_EQ(plane, physical);
   EXPECT_EQ(display.bw, physical);
   renderer.setRenderMode(GfxRenderer::BW);
+}
+
+TEST(DarkImageFrame, LeavesADitheredPictureInTheFrameForWhateverDrawsOverThePage) {
+  for (int orientation = 0; orientation < 4; ++orientation) {
+    SCOPED_TRACE(orientation);
+    HalDisplay display(800, 480);
+    display.inverted = true;
+    GfxRenderer renderer(display);
+    renderer.begin();
+    renderer.setOrientation(GfxRenderer::Orientation(orientation));
+    renderer.clearScreen(255);
+    GfxRenderer::DarkImageFrameScope frame(renderer);
+    ASSERT_TRUE(frame.begin());
+    // Four 32-pixel bands, black to white, beside some text.
+    const auto drawBands = [&] {
+      DirectPixelWriter writer;
+      writer.init(renderer, true);
+      for (int y = 64; y < 96; ++y) {
+        writer.beginRow(y);
+        for (int x = 0; x < 128; ++x) writer.writePixel(x, x / 32);
+      }
+    };
+    renderer.fillRect(40, 10, 60, 5, true);
+    drawBands();
+    renderer.preserveImagePolarity(0, 64, 128, 32);
+    frame.setPhysical(true);
+    const auto base = display.bw;
+    ASSERT_TRUE(renderer.displayAbsoluteGrayscaleBase());
+    std::vector<uint8_t> planes[2] = {base, base};
+    for (const int msb : {0, 1}) {
+      renderer.setRenderMode(msb ? GfxRenderer::GRAYSCALE_MSB : GfxRenderer::GRAYSCALE_LSB);
+      renderer.beginStripTarget(planes[msb].data(), 0, renderer.getDisplayHeight());
+      drawBands();
+      renderer.endStripTarget();
+    }
+    renderer.displayGrayBuffer();
+    renderer.setRenderMode(GfxRenderer::BW);
+    frame.ditherGrays(planes[0].data(), planes[1].data());
+    const auto isWhite = [&](const int x, const int y) {
+      int px = 0, py = 0;
+      EXPECT_TRUE(renderer.toPhysical(x, y, px, py));
+      return (display.bw[py * display.stride + px / 8] >> (7 - px % 8) & 1) != 0;
+    };
+    int white[4] = {};
+    for (int y = 64; y < 96; ++y) {
+      for (int x = 0; x < 128; ++x) white[x / 32] += isWhite(x, y);
+    }
+    EXPECT_EQ(white[0], 0);
+    EXPECT_EQ(white[1], 32 * 32 * 5 / 16);
+    EXPECT_EQ(white[2], 32 * 32 * 11 / 16);
+    EXPECT_EQ(white[3], 32 * 32);
+    // Nothing outside the picture moved.
+    const auto dithered = display.bw;
+    renderer.fillRect(0, 64, 128, 32, true);
+    const auto outside = display.bw;
+    display.bw = base;
+    renderer.fillRect(0, 64, 128, 32, true);
+    EXPECT_EQ(outside, display.bw);
+    // The reader gets it back in the polarity it draws in.
+    display.bw = dithered;
+    frame.end();
+    renderer.invertScreen();
+    EXPECT_EQ(display.bw, dithered);
+    EXPECT_TRUE(display.inverted);
+  }
 }
 
 TEST(DarkImageFrame, StaysOutOfLightModeAndPanelsWithoutCompletePlanes) {
