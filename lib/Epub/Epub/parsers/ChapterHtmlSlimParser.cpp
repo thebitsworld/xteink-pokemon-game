@@ -969,6 +969,17 @@ void ChapterHtmlSlimParser::flushPendingAnchor() {
 // mid-paragraph. Leaves previewStartOrdinal at 0 on any failure, which falls back to matching the
 // anchor id, i.e. the behaviour before block resolution existed.
 void ChapterHtmlSlimParser::locatePreviewBlockStart() {
+  locatePreviewAnchor();
+  if (previewStartOrdinal != 0 || previewAnchor.find('%') == std::string::npos) return;
+  // The link may have percent-encoded the id. Keep its own spelling unless the decoded one exists.
+  std::string decoded = FsHelpers::decodeUriEscapes(previewAnchor);
+  if (decoded == previewAnchor) return;
+  std::swap(previewAnchor, decoded);
+  locatePreviewAnchor();
+  if (previewStartOrdinal == 0) std::swap(previewAnchor, decoded);
+}
+
+void ChapterHtmlSlimParser::locatePreviewAnchor() {
   PreviewBlockLocator locator(previewAnchor.c_str(), isHeaderOrBlock);
   if (!locator.ok()) {
     LOG_ERR("EHP", "Couldn't create parser to locate preview block");

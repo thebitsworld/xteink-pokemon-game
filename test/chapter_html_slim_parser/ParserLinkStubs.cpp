@@ -4,7 +4,6 @@
 #include <Epub/converters/ImageDecoderFactory.h>
 #include <Epub/converters/ImageDimsProbe.h>
 #include <Epub/hyphenation/Hyphenator.h>
-#include <Epub/parsers/PreviewBlockLocator.h>
 #include <Epub/tables/CompactTableLayout.h>
 #include <GfxRenderer.h>
 
@@ -101,10 +100,6 @@ ImageBlock::ImageBlock(std::string imagePath, std::string sourcePath, const int1
 void PageImage::render(GfxRenderer&, int, int, int, bool) {}
 void PageImage::renderPlaceholder(GfxRenderer&, int, int, bool) const {}
 bool PageImage::serialize(Print&) { return false; }
-
-PreviewBlockLocator::PreviewBlockLocator(const char*, IsBlockTagFn) {}
-PreviewBlockLocator::~PreviewBlockLocator() = default;
-bool PreviewBlockLocator::feed(const char*, int, bool) { return false; }
 
 CompactTableLayout::CompactTableLayout(GfxRenderer& renderer, int, uint16_t, uint16_t, uint16_t, uint8_t,
                                        BlockStyle tableStyle, int8_t characterSpacing)

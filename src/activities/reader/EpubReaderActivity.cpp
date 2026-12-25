@@ -73,6 +73,7 @@
 #include "HyphenationPackStore.h"
 #include "KOReaderCredentialStore.h"
 #include "KOReaderSyncActivity.h"
+#include "LinkAnchor.h"
 #include "LookedUpWordsActivity.h"
 #include "MappedInputManager.h"
 #include "NearbyBookPositionSyncActivity.h"
@@ -1031,10 +1032,16 @@ std::optional<uint16_t> findSourceRangePageNear(Section& section, const uint32_t
   return std::nullopt;
 }
 
+// Page of a link's fragment in the chapter's anchor map.
+std::optional<uint16_t> findLinkAnchor(const Section& section, const std::string& anchor) {
+  return LinkAnchor::find(anchor, [&](const std::string& id) { return section.findAnchor(id); });
+}
+
 // Page of an anchor that the chapter's anchor map leaves out: the page LUT gives the page, and the words' own
 // source positions correct it when hidden text moved the estimate.
 std::optional<uint16_t> resolveUnindexedAnchorPage(Section& section, const std::string& anchor) {
-  const auto position = section.findUnindexedAnchor(anchor);
+  const auto position =
+      LinkAnchor::find(anchor, [&](const std::string& id) { return section.findUnindexedAnchor(id); });
   if (!position) return std::nullopt;
   const auto estimate = section.getPageForVisibleTextOffset(position->visibleOffset);
   if (!estimate) return std::nullopt;
@@ -7380,7 +7387,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
           const bool willInflate = !section->hasHtmlCache();
           const bool anchorJump = !pendingAnchor.empty();
           const auto anchorPageReady = [&]() {
-            const auto page = section->findAnchor(pendingAnchor);
+            const auto page = findLinkAnchor(*section, pendingAnchor);
             return page.has_value() &&
                    (static_cast<int>(*page) < static_cast<int>(section->pageCount) || section->isBuildComplete());
           };
@@ -7516,7 +7523,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
         const int target = pendingPageJump.has_value() ? *pendingPageJump : std::max(0, nextPageNumber);
         bool targetAvailable = target < static_cast<int>(readablePartialFallback->pageCount);
         if (!pendingAnchor.empty()) {
-          const auto anchorPage = readablePartialFallback->findAnchor(pendingAnchor);
+          const auto anchorPage = findLinkAnchor(*readablePartialFallback, pendingAnchor);
           targetAvailable = anchorPage.has_value() && *anchorPage < readablePartialFallback->pageCount;
         }
         if (targetAvailable) {
@@ -7654,7 +7661,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
 
     if (!pendingAnchor.empty()) {
       // Resolve from the pages laid out so far and/or the on-disk map (finalized or partial).
-      auto page = section->findAnchor(pendingAnchor);
+      auto page = findLinkAnchor(*section, pendingAnchor);
       if (!page) page = resolveUnindexedAnchorPage(*section, pendingAnchor);
       if (page && static_cast<int>(*page) < static_cast<int>(section->pageCount)) {
         section->currentPage = *page;
@@ -9361,16 +9368,18 @@ bool EpubReaderActivity::isTocChapterDestination(const int targetSpineIndex, con
   if (anchor.empty()) {
     return true;
   }
-  for (int tocIndex = firstTocIndex; tocIndex < epub->getTocItemsCount(); ++tocIndex) {
-    const auto tocItem = epub->getTocItem(tocIndex);
-    if (tocItem.spineIndex != targetSpineIndex) {
-      break;
+  return LinkAnchor::find(anchor, [&](const std::string& id) {
+    for (int tocIndex = firstTocIndex; tocIndex < epub->getTocItemsCount(); ++tocIndex) {
+      const auto tocItem = epub->getTocItem(tocIndex);
+      if (tocItem.spineIndex != targetSpineIndex) {
+        break;
+      }
+      if (tocItem.anchor == id) {
+        return true;
+      }
     }
-    if (tocItem.anchor == anchor) {
-      return true;
-    }
-  }
-  return false;
+    return false;
+  });
 }
 
 bool EpubReaderActivity::shouldUseFootnotePreview(const int targetSpineIndex, const std::string& anchor) const {
@@ -9494,10 +9503,13 @@ bool EpubReaderActivity::tryShowFootnoteSheet(const std::string& hrefStr, const 
     // ZIP inflation borrows the framebuffer's storage (as the section builder does): the page is drawn again below.
     RenderLock lock(*this);
     GfxRenderer::FrameBufferLoan loan(renderer);
-    booksearch::FootnoteTextExtractor extractor(anchor);
-    FootnoteTextSink sink(extractor);
-    epub->readItemContentsToStream(epub->getSpineItem(targetSpineIndex).href, sink, 1024, /*allowEarlyStop=*/true);
-    text = extractor.text();
+    LinkAnchor::find(anchor, [&](const std::string& id) {
+      booksearch::FootnoteTextExtractor extractor(id);
+      FootnoteTextSink sink(extractor);
+      epub->readItemContentsToStream(epub->getSpineItem(targetSpineIndex).href, sink, 1024, /*allowEarlyStop=*/true);
+      text = extractor.text();
+      return !text.empty();
+    });
   }
   if (text.empty()) {
     LOG_DBG("ERS", "No text for footnote %s; using the full-page preview", hrefStr.c_str());

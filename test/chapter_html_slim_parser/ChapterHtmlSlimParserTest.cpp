@@ -2796,6 +2796,21 @@ TEST_F(ChapterHtmlSlimParserTest, PreviewScanRetainsDocumentSourceCoordinatesAnd
   EXPECT_EQ(parser.sourceTextOffset, 13U);
 }
 
+TEST_F(ChapterHtmlSlimParserTest, PreviewFindsAPercentEncodedAnchorButKeepsALiteralOne) {
+  for (const auto& [id, expected] :
+       {std::pair<const char*, const char*>{"ch\u00fa1", "ch\u00fa1"}, {"ch%C3%BA1", "ch%C3%BA1"}, {"other", "ch%C3%BA1"}}) {
+    SCOPED_TRACE(id);
+    Storage.files[filepath] =
+        "<html><body><p>Before</p><p>Lead <span id=\"" + std::string(id) + "\">note</span></p></body></html>";
+    parser.previewAnchor = "ch%C3%BA1";
+    parser.previewMaxPages = 1;
+    parser.previewStartOrdinal = 0;
+    parser.locatePreviewBlockStart();
+    EXPECT_EQ(parser.previewAnchor, expected);
+    EXPECT_EQ(parser.previewStartOrdinal, std::string(id) == "other" ? 0u : 4u);
+  }
+}
+
 TEST_F(ChapterHtmlSlimParserTest, HiddenInlineTextDoesNotChangeWordOrdinalsOrSourceEndpoints) {
   const XML_Char* empty[] = {nullptr};
   ChapterHtmlSlimParser::startElement(&parser, "body", empty);
