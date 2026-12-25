@@ -55,7 +55,7 @@ struct WifiSelectionActivity {
   std::string selectedSSID, enteredPassword;
   bool selectedRequiresPassword = false, usedSavedPassword = false;
   bool autoConnecting = false, manualNetworkListRequested = false;
-  bool radioReleased = false;
+  bool radioReleased = false, firstAutoAttemptFailed = false;
   size_t selectedNetworkIndex = 0;
   unsigned scans = 0;
   WifiSelectionState state = WifiSelectionState::SCANNING;
@@ -93,6 +93,7 @@ int main() {
   retry.networks = {{"home", true}, {"backup", true}, {"Add hidden network", false}};
   assert(retry.tryNextSavedNetworkFromScan());
   assert((retry.attempts == std::vector<std::string>{"home", "home"}));
+  assert(retry.connectionTimeoutMs() == 7000);  // the second attempt too, though the scan cleared the SSID list
   assert(retry.usedSavedPassword && retry.enteredPassword == home.password);
 
   // Repeated failure moves to another saved network, then stops at the picker.
@@ -119,6 +120,7 @@ int main() {
   WifiSelectionActivity scanFirst;
   scanFirst.networks = {{"home", true}, {"Add hidden network", false}};
   assert(scanFirst.tryNextSavedNetworkFromScan());
+  assert(scanFirst.connectionTimeoutMs() == 15000);  // the first attempt, scan or not
   scanFirst.handleAutoConnectFailure();
   assert(scanFirst.state == WifiSelectionState::NETWORK_LIST && scanFirst.scans == 0);
   assert(scanFirst.attempts.size() == 1);

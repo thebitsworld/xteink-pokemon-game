@@ -310,6 +310,7 @@ void WifiSelectionActivity::onEnter() {
   lastConnectionStatusLogTime = 0;
   lastLoggedWifiStatus = -1;
   manualNetworkListRequested = false;
+  firstAutoAttemptFailed = false;
   autoAttemptedSsids.clear();
   LOG_INF("WIFI", "loading credentials free=%u maxAlloc=%u", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
   const size_t savedCredentialCount = WIFI_STORE.getCredentialCount();
@@ -695,6 +696,7 @@ bool WifiSelectionActivity::tryNextSavedNetworkFromScan() {
 
 void WifiSelectionActivity::handleAutoConnectFailure() {
   LOG_DBG("WIFI", "Saved network failed: %s", selectedSSID.c_str());
+  firstAutoAttemptFailed = true;
   WiFi.disconnect();
 
   if (!networks.empty()) {
@@ -813,8 +815,7 @@ void WifiSelectionActivity::attemptConnection() {
 unsigned long WifiSelectionActivity::connectionTimeoutMs() const {
   // The first automatic attempt often needs the full time to join. Later ones give up sooner, so the next saved
   // network gets its turn.
-  const bool laterAutoAttempt = autoConnecting && autoAttemptedSsids.size() > 1;
-  return laterAutoAttempt ? AUTO_CONNECTION_TIMEOUT_MS : CONNECTION_TIMEOUT_MS;
+  return autoConnecting && firstAutoAttemptFailed ? AUTO_CONNECTION_TIMEOUT_MS : CONNECTION_TIMEOUT_MS;
 }
 
 void WifiSelectionActivity::checkConnectionStatus() {

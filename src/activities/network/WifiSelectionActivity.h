@@ -101,6 +101,8 @@ class WifiSelectionActivity final : public Activity {
 
   // Saved SSIDs already attempted during the current auto-connect session.
   std::vector<std::string> autoAttemptedSsids;
+  // The first automatic attempt since onEnter failed. Unlike the list above, a new scan does not reset it.
+  bool firstAutoAttemptFailed = false;
 
   // Save/forget prompt selection (0 = Yes, 1 = No)
   int savePromptSelection = 0;
