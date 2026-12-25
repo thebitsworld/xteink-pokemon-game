@@ -1710,7 +1710,9 @@ anchor behavior introduced in version 45. It includes:
 - page offset LUT
 - anchor-to-page map for fragment and footnote navigation. It leaves out `<span id>` and ids past 1024 a chapter
   (contents targets are always kept): the reader finds those on demand in the cached chapter HTML and maps their
-  text position to a page, so the map's format does not depend on them
+  text position to a page, so the map's format does not depend on them. Stored text offsets also count the
+  descriptions (alt) of images laid out as text (in tables, Images = Placeholder, images that cannot be read), which
+  the HTML alone does not tell; after such images the reader looks further on for the anchor's own word
 - paragraph and list-item LUTs used by KOReader sync page refinement
 - visible-text-offset LUT used to resolve page positions across reflow and sync
 - optional per-word Focus Reading split metadata
