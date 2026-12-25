@@ -65,7 +65,7 @@ class NearbySyncActivity final : public Activity {
   struct Peer {
     std::array<uint8_t, freeink::nearby::MAC_BYTES> mac{};
     std::array<char, nearby_sync::NAME_BYTES> name{};
-    bool knowsVanQuyen = false;  // its firmware takes a Van Quyen save
+    uint32_t advertised = 0;  // what its firmware takes (ADVERTISE_*)
   };
 
   // What the receiver did with each section, for the final screen.
@@ -106,7 +106,9 @@ class NearbySyncActivity final : public Activity {
   bool hasPokemon_ = false;
   std::unique_ptr<nearby_sync::SectionStream> vanQuyenStream_;
   bool hasVanQuyen_ = false;
-  bool vanQuyenLeftOut_ = false;  // the other reader's firmware does not know it
+  // The other reader's firmware does not know it, or would spoil its own data with it.
+  bool vanQuyenLeftOut_ = false;
+  bool bookLeftOut_ = false;
   // The game is switched off on the other reader, which leaves its save out.
   bool peerLeavesPokemon_ = false;
   bool peerLeavesVanQuyen_ = false;
@@ -161,7 +163,7 @@ class NearbySyncActivity final : public Activity {
   bool prepareSend();
   bool preparePokemonSection();
   bool prepareVanQuyenSection();
-  bool leaveVanQuyenOut();
+  bool leaveOutWhatPeerLacks(uint32_t advertised);
   bool hasGame() const { return hasPokemon_ || hasVanQuyen_; }
   bool prepareStatsSection();
   bool prepareBookSection();

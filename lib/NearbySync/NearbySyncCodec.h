@@ -192,6 +192,13 @@ constexpr uint8_t OFFER_MOVE_VANQUYEN = 1U << 5;
 // it; it drops an offer with an unknown flag without a word, so a sender must
 // leave out what the receiver does not claim here.
 constexpr uint32_t ADVERTISE_KNOWS_VANQUYEN = 1U << 0;
+// Stores a received book position through its progress slots. Firmware up to
+// v2.19.x overwrites progress.bin instead: the slot in progress.bin.bak still
+// wins there, so the reader can be set back a page, and the book's stats lose
+// their counter ID.
+constexpr uint32_t ADVERTISE_TAKES_BOOK_POSITION = 1U << 1;
+// The bits of `offerFlags` that a receiver with these Advertise bits must not be sent.
+uint8_t partsReceiverLacks(uint8_t offerFlags, uint32_t advertised);
 
 constexpr size_t NAME_BYTES = 33;
 

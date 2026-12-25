@@ -370,18 +370,30 @@ bool NearbySyncActivity::prepareVanQuyenSection() {
 #endif
 }
 
-// The chosen reader's firmware is older than the Van Quyen section and would
-// drop the whole offer without a word: go on with the rest, or say why not.
-bool NearbySyncActivity::leaveVanQuyenOut() {
-  if (!hasPokemon_ && !hasStats_ && !hasBook_) {
-    setError(tr(STR_VQ_TRANSFER_PEER_OLD));
+// What the chosen reader's older firmware drops the whole offer for (the Van
+// Quyen save) or would spoil its own data with (the book position) stays here:
+// go on with the rest, or say why not.
+bool NearbySyncActivity::leaveOutWhatPeerLacks(const uint32_t advertised) {
+  const uint8_t lacks = ns::partsReceiverLacks(offer_.flags, advertised);
+  if (lacks == 0) return true;
+  const bool vanQuyen = (lacks & ns::OFFER_HAS_VANQUYEN) != 0;
+  const bool book = (lacks & ns::OFFER_HAS_BOOK) != 0;
+  if (!hasPokemon_ && !hasStats_ && !(hasVanQuyen_ && !vanQuyen) && !(hasBook_ && !book)) {
+    setError(vanQuyen ? tr(STR_VQ_TRANSFER_PEER_OLD) : tr(STR_NEARBY_SYNC_BOOK_PEER_OLD));
     return false;
   }
-  source_.dropSection(ns::SectionType::VanQuyenSave);
-  vanQuyenStream_.reset();
-  hasVanQuyen_ = false;
-  vanQuyenLeftOut_ = true;
-  offer_.flags = static_cast<uint8_t>(offer_.flags & ~(ns::OFFER_HAS_VANQUYEN | ns::OFFER_MOVE_VANQUYEN));
+  if (vanQuyen) {
+    source_.dropSection(ns::SectionType::VanQuyenSave);
+    vanQuyenStream_.reset();
+    hasVanQuyen_ = false;
+    vanQuyenLeftOut_ = true;
+  }
+  if (book) {
+    source_.dropSection(ns::SectionType::BookPosition);
+    hasBook_ = false;
+    bookLeftOut_ = true;
+  }
+  offer_.flags = static_cast<uint8_t>(offer_.flags & ~lacks);
   if (!source_.open(localMac_)) {
     setError(tr(STR_NEARBY_TRANSFER_SOURCE_FAILED));
     return false;
@@ -558,14 +570,15 @@ bool NearbySyncActivity::sendAdvertisement(const uint8_t* destination) {
   memcpy(payload.data() + 4, name, nameLength);
   // Older firmware ignores this packet's sequence field; in the payload anything
   // more would be taken for the name.
-  return sendPacket(nearby::PacketType::Advertise, destination, ns::ADVERTISE_KNOWS_VANQUYEN, payload.data(),
+  return sendPacket(nearby::PacketType::Advertise, destination,
+                    ns::ADVERTISE_KNOWS_VANQUYEN | ns::ADVERTISE_TAKES_BOOK_POSITION, payload.data(),
                     static_cast<uint16_t>(4 + nameLength));
 }
 
 void NearbySyncActivity::selectPeer() {
   if (peerCount_ == 0 || selectedIndex_ < 0 || selectedIndex_ >= peerCount_) return;
   selectedPeer_ = selectedIndex_;
-  if (hasVanQuyen_ && !peers_[selectedPeer_].knowsVanQuyen && !leaveVanQuyenOut()) return;
+  if (!leaveOutWhatPeerLacks(peers_[selectedPeer_].advertised)) return;
   peerMac_ = peers_[selectedPeer_].mac;
   retryCount_ = 0;
   setState(State::WaitingForApproval);
@@ -608,7 +621,7 @@ void NearbySyncActivity::handleSenderPacket(const nearby::EspNowTransport::Event
     if (peerCount_ >= MAX_PEERS) return;
     Peer& peer = peers_[peerCount_++];
     peer.mac = event.sourceMac;
-    peer.knowsVanQuyen = (packet.sequence & ns::ADVERTISE_KNOWS_VANQUYEN) != 0;
+    peer.advertised = packet.sequence;
     copyText(peer.name, reinterpret_cast<const char*>(packet.payload + 4), packet.payloadLength - 4U);
     if (state_ == State::Discovering) {
       setState(State::DeviceList);
@@ -1517,6 +1530,9 @@ void NearbySyncActivity::render(RenderLock&&) {
     heading(tr(STR_NEARBY_TRANSFER_WAITING_APPROVAL), height / 2 - 10);
     note(peers_[selectedPeer_].name.data(), height / 2 + lineHeight + 18);
     if (vanQuyenLeftOut_) note(tr(STR_VQ_TRANSFER_PEER_OLD), height / 2 + 4 * lineHeight, 3);
+    if (bookLeftOut_) {
+      note(tr(STR_NEARBY_SYNC_BOOK_PEER_OLD), height / 2 + (vanQuyenLeftOut_ ? 7 : 4) * lineHeight, 3);
+    }
   } else if (state_ == State::OfferPrompt) {
     // Every line together (both games, both warnings, a book to copy) can reach the buttons: measured first, set
     // closer when it would, and cut above them if even that does not do.
@@ -1658,6 +1674,8 @@ void NearbySyncActivity::render(RenderLock&&) {
       if (hasBook_) {
         note(bookLine(), y);
         if (bookFileAdded_) note(tr(STR_NEARBY_SYNC_BOOK_SENT), y + 2 * lineHeight);
+      } else if (bookLeftOut_) {
+        note(tr(STR_NEARBY_SYNC_BOOK_PEER_OLD), y, 3);
       }
     }
   } else if (state_ == State::Error) {

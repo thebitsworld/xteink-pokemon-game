@@ -337,6 +337,13 @@ size_t toWireStats(uint8_t* data, const size_t size) {
   return MAX_STATS_BYTES;
 }
 
+uint8_t partsReceiverLacks(const uint8_t offerFlags, const uint32_t advertised) {
+  uint8_t lacks = 0;
+  if ((advertised & ADVERTISE_KNOWS_VANQUYEN) == 0) lacks |= OFFER_HAS_VANQUYEN | OFFER_MOVE_VANQUYEN;
+  if ((advertised & ADVERTISE_TAKES_BOOK_POSITION) == 0) lacks |= OFFER_HAS_BOOK;
+  return offerFlags & lacks;
+}
+
 bool hasOfferTag(const uint8_t* data, const size_t length) {
   return data != nullptr && length >= OFFER_TAG.size() && std::memcmp(data, OFFER_TAG.data(), OFFER_TAG.size()) == 0;
 }

@@ -147,14 +147,22 @@ TEST_F(PortableProgressTest, WorksWithoutSlotsAndOverWhatOlderFirmwareWrote) {
   ASSERT_TRUE(EpubReaderUtils::loadProgress(epub, loaded));
   EXPECT_EQ(loaded.pageNumber, 6);
 }
-// What a v2.19.x receiver does: progress.bin replaced by the bytes that came. It then opens the book there when it had
-// one slot at most; a newer progress.bin.bak still wins on that firmware, which nothing in the sender can change.
-TEST_F(PortableProgressTest, AnOlderReceiverReadsTheRecordAsItsProgressFile) {
+// What a v2.19.x receiver does: progress.bin replaced by the bytes that came. Its other slot wins over them, a save
+// older than the one lost: why a sender keeps the position from readers without ADVERTISE_TAKES_BOOK_POSITION.
+TEST_F(PortableProgressTest, OverwritingOneSlotAsOlderReceiversDoSetsTheReaderBack) {
   ASSERT_TRUE(EpubReaderUtils::saveProgress(epub, 1, 2, 10));
+  ASSERT_TRUE(EpubReaderUtils::saveProgress(epub, 1, 3, 10));
+  ASSERT_TRUE(EpubReaderUtils::saveProgress(epub, 1, 4, 10));  // in progress.bin, page 3 in the backup slot
   const size_t size = send(5, 6, 20, 777);
-  Storage.reset();
-  writeRaw(path, wire, size);
+  const auto lost = Storage.data(path).bytes;
+  Storage.data(path).bytes.assign(wire, wire + size);
+  ASSERT_TRUE(EpubReaderUtils::loadProgress(epub, loaded));
+  EXPECT_EQ(loaded.spineIndex, 1);
+  EXPECT_EQ(loaded.pageNumber, 3);
+  // The same record through the slots.
+  Storage.data(path).bytes = lost;
+  ASSERT_TRUE(receive(size));
   ASSERT_TRUE(EpubReaderUtils::loadProgress(epub, loaded));
   EXPECT_EQ(loaded.spineIndex, 5);
-  EXPECT_EQ(loaded.visibleTextOffset, 777u);
+  EXPECT_EQ(loaded.pageNumber, 6);
 }

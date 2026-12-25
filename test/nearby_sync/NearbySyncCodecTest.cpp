@@ -396,6 +396,20 @@ void acceptFlagsAreSeparateBits() {
   CHECK(ns::ACCEPT_WANTS_BOOK_FILE == 1);
   CHECK(((ns::ACCEPT_LEAVES_POKEMON | ns::ACCEPT_LEAVES_VANQUYEN) & ns::ACCEPT_WANTS_BOOK_FILE) == 0);
   CHECK((ns::ACCEPT_LEAVES_POKEMON & ns::ACCEPT_LEAVES_VANQUYEN) == 0);
+  CHECK((ns::ACCEPT_VANQUYEN_NEEDS_UPDATE &
+         (ns::ACCEPT_WANTS_BOOK_FILE | ns::ACCEPT_LEAVES_POKEMON | ns::ACCEPT_LEAVES_VANQUYEN)) == 0);
+}
+
+void partsAreKeptFromReceiversThatLackThem() {
+  const uint8_t pokemonAndStats = ns::OFFER_HAS_POKEMON | ns::OFFER_MOVE_POKEMON | ns::OFFER_HAS_STATS;
+  const uint8_t vanQuyen = ns::OFFER_HAS_VANQUYEN | ns::OFFER_MOVE_VANQUYEN;
+  const uint8_t everything = pokemonAndStats | ns::OFFER_HAS_BOOK | vanQuyen;
+  // v2.18 and older say nothing, v2.19.x only that they know the Van Quyen save.
+  CHECK(ns::partsReceiverLacks(everything, 0) == (vanQuyen | ns::OFFER_HAS_BOOK));
+  CHECK(ns::partsReceiverLacks(everything, ns::ADVERTISE_KNOWS_VANQUYEN) == ns::OFFER_HAS_BOOK);
+  CHECK(ns::partsReceiverLacks(everything, ns::ADVERTISE_KNOWS_VANQUYEN | ns::ADVERTISE_TAKES_BOOK_POSITION) == 0);
+  // The game saves and the stats go to every reader; nothing is named that was not offered.
+  CHECK(ns::partsReceiverLacks(pokemonAndStats, 0) == 0);
 }
 
 }  // namespace
@@ -413,6 +427,7 @@ int main() {
   resultCarriesTheReceiversStats();
   storedStatsBecomeWhatOlderReadersTake();
   acceptFlagsAreSeparateBits();
+  partsAreKeptFromReceiversThatLackThem();
   if (failures != 0) {
     std::fprintf(stderr, "%d check(s) failed\n", failures);
     return 1;
