@@ -4,7 +4,6 @@
 
 #include "AppVersion.h"
 #include "Arduino.h"
-#include "FilePublication.h"
 #include "HalStorage.h"
 #include "Logging.h"
 #include "esp_app_desc.h"
@@ -304,7 +303,49 @@ void begin() {
   }
 }
 
+namespace {
+// The crash report has its own swap, apart from FilePublication: a transfer that cannot be recovered blocks every
+// publication on the card, and the report must still be saved then.
+constexpr char CRASH_REPORT[] = "/crash_report.txt";
+constexpr char CRASH_REPORT_STAGE[] = "/.crosspoint/crash-report.tmp";
+constexpr char CRASH_REPORT_PREVIOUS[] = "/.crosspoint/crash-report.old";
+
+// Finishes a swap a power cut interrupted. The previous report is only moved aside once the new one is complete, so
+// with it there the stage file is whole; without it the stage file may be cut short and is dropped.
+void recoverCrashReport() {
+  if (Storage.exists(CRASH_REPORT_PREVIOUS)) {
+    if (!Storage.exists(CRASH_REPORT) && !Storage.rename(CRASH_REPORT_STAGE, CRASH_REPORT) &&
+        !Storage.rename(CRASH_REPORT_PREVIOUS, CRASH_REPORT)) {
+      LOG_ERR("SYS", "Could not restore crash_report.txt");
+      return;
+    }
+    if (Storage.exists(CRASH_REPORT) && Storage.exists(CRASH_REPORT_PREVIOUS)) Storage.remove(CRASH_REPORT_PREVIOUS);
+  }
+  if (Storage.exists(CRASH_REPORT_STAGE)) Storage.remove(CRASH_REPORT_STAGE);
+}
+
+// Puts the complete stage file in place. On failure the previous report is back and the stage file is gone; if even
+// the way back fails, both stay for recoverCrashReport() at the next boot.
+bool publishCrashReport() {
+  const bool replacing = Storage.exists(CRASH_REPORT);
+  if (replacing) {
+    if (Storage.exists(CRASH_REPORT_PREVIOUS)) Storage.remove(CRASH_REPORT_PREVIOUS);
+    if (!Storage.rename(CRASH_REPORT, CRASH_REPORT_PREVIOUS)) {
+      Storage.remove(CRASH_REPORT_STAGE);
+      return false;
+    }
+  }
+  if (!Storage.rename(CRASH_REPORT_STAGE, CRASH_REPORT)) {
+    if (!replacing || Storage.rename(CRASH_REPORT_PREVIOUS, CRASH_REPORT)) Storage.remove(CRASH_REPORT_STAGE);
+    return false;
+  }
+  if (Storage.exists(CRASH_REPORT_PREVIOUS)) Storage.remove(CRASH_REPORT_PREVIOUS);
+  return true;
+}
+}  // namespace
+
 void checkPanic() {
+  recoverCrashReport();
   if (isRebootFromPanic()) {
     auto panicInfo = getPanicInfo(true);
     // The report now owns the old text; capture logs from this boot again even
@@ -312,9 +353,8 @@ void checkPanic() {
     clearLastLogs();
     pauseLogRetention(false);
     // Write beside the previous report and swap only a complete file in: a full or failing card then keeps it.
-    constexpr char stage[] = "/.crosspoint/crash-report.tmp";
     HalFile file;
-    if (!FilePublication::prepare() || !Storage.openFileForWrite("SYS", stage, file)) {
+    if (!Storage.ensureDirectoryExists("/.crosspoint") || !Storage.openFileForWrite("SYS", CRASH_REPORT_STAGE, file)) {
       LOG_ERR("SYS", "Failed to open the crash report for writing");
       return;
     }
@@ -323,10 +363,10 @@ void checkPanic() {
     const bool closed = file.close();
     if (written != panicInfo.size() || !synced || !closed) {
       LOG_ERR("SYS", "Failed to write complete crash report (%zu of %zu bytes)", written, panicInfo.size());
-      Storage.remove(stage);
+      Storage.remove(CRASH_REPORT_STAGE);
       return;
     }
-    if (!FilePublication::publish(stage, "/crash_report.txt", true, false)) {
+    if (!publishCrashReport()) {
       LOG_ERR("SYS", "Failed to replace crash_report.txt");
       return;
     }

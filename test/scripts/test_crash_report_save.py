@@ -9,6 +9,11 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = (ROOT / "lib/hal/HalSystem.cpp").read_text()
 
 
+def paths():
+    start = SOURCE.index("constexpr char CRASH_REPORT[]")
+    return SOURCE[start:SOURCE.index("\n\n", start) + 1]
+
+
 def function(signature):
     start = SOURCE.index(signature)
     return SOURCE[start:SOURCE.index("\n}", start) + 2]
@@ -27,10 +32,12 @@ void pauseLogRetention(bool) {}
 namespace HalSystem {
 bool isRebootFromPanic() { return panicReboot; }
 std::string getPanicInfo(bool) { return "new report, long enough to be cut"; }
-''' + function("void checkPanic()") + r'''
+''' + (paths() + function("void recoverCrashReport()") + function("bool publishCrashReport()") +
+       function("void checkPanic()")) + r'''
 }
-constexpr char REPORT[] = "/crash_report.txt";
-constexpr char STAGE[] = "/.crosspoint/crash-report.tmp";
+constexpr const char* REPORT = HalSystem::CRASH_REPORT;
+constexpr const char* STAGE = HalSystem::CRASH_REPORT_STAGE;
+constexpr const char* PREVIOUS = HalSystem::CRASH_REPORT_PREVIOUS;
 const std::string fresh = HalSystem::getPanicInfo(true);
 void boot(const char* previous) {
     files.clear();
@@ -66,16 +73,74 @@ int main() {
     boot("old report");
     failRename.insert(STAGE);
     HalSystem::checkPanic();
-    assert(files.at(REPORT) == "old report" && panicCaptureMarker == PANIC_CAPTURE_MAGIC);
-    // The next crash still gets its report over the leftovers.
+    assert(files.at(REPORT) == "old report" && files.size() == 1 && panicCaptureMarker == PANIC_CAPTURE_MAGIC);
+    // The next crash still gets its report.
     failRename.clear();
     HalSystem::checkPanic();
     assert(files.at(REPORT) == fresh && !files.count(STAGE) && panicCaptureMarker == 0);
     // Only the backup's cleanup fails: the new report is in place, so the panic counts as saved.
     boot("old report");
-    failRemove.insert(FilePublication::BACKUP);
+    failRemove.insert(PREVIOUS);
     HalSystem::checkPanic();
     assert(files.at(REPORT) == fresh && panicCaptureMarker == 0);
+    // ...and that leftover neither replaces the new report nor blocks the next one.
+    failRemove.clear();
+    panicReboot = false;
+    HalSystem::checkPanic();
+    assert(files.at(REPORT) == fresh && files.size() == 1);
+    // A failed rename leaves no stage file, whichever rename it was and with or without an old report.
+    boot(nullptr);
+    failRename.insert(STAGE);
+    HalSystem::checkPanic();
+    assert(files.empty() && panicCaptureMarker == PANIC_CAPTURE_MAGIC);
+    boot("old report");
+    failRename.insert(REPORT);
+    HalSystem::checkPanic();
+    assert(files.at(REPORT) == "old report" && files.size() == 1);
+    // Neither rename nor the way back works: nothing is lost, and the next boot finishes the swap.
+    boot("old report");
+    failRename = {STAGE, PREVIOUS};
+    HalSystem::checkPanic();
+    assert(files.at(PREVIOUS) == "old report" && files.at(STAGE) == fresh);
+    failRename.clear();
+    panicReboot = false;
+    HalSystem::checkPanic();
+    assert(files.at(REPORT) == fresh && files.size() == 1);
+    // A transfer's orphaned backup blocks FilePublication for good, but not the crash report.
+    for (const char* previous : {static_cast<const char*>(nullptr), "old report"}) {
+        boot(previous);
+        assert(FilePublication::prepare());
+        files[FilePublication::BACKUP] = "someone's book";
+        assert(!FilePublication::recover());
+        HalSystem::checkPanic();
+        assert(files.at(REPORT) == fresh && panicCaptureMarker == 0);
+        assert(files.at(FilePublication::BACKUP) == "someone's book" && files.size() == 2);
+    }
+    // Power cuts, seen at the next ordinary boot. While writing: the partial stage file goes, the old report stays.
+    boot("old report");
+    panicReboot = false;
+    files[STAGE] = "new rep";
+    HalSystem::checkPanic();
+    assert(files.at(REPORT) == "old report" && files.size() == 1);
+    // Between the renames: the complete new report is published.
+    boot(nullptr);
+    panicReboot = false;
+    files[PREVIOUS] = "old report";
+    files[STAGE] = fresh;
+    HalSystem::checkPanic();
+    assert(files.at(REPORT) == fresh && files.size() == 1);
+    // Only the old report is left: it comes back.
+    boot(nullptr);
+    panicReboot = false;
+    files[PREVIOUS] = "old report";
+    HalSystem::checkPanic();
+    assert(files.at(REPORT) == "old report" && files.size() == 1);
+    // Before the old report's removal: the new one stays.
+    boot(fresh.c_str());
+    panicReboot = false;
+    files[PREVIOUS] = "old report";
+    HalSystem::checkPanic();
+    assert(files.at(REPORT) == fresh && files.size() == 1);
     // An ordinary boot touches nothing.
     boot("old report");
     panicReboot = false;
