@@ -278,6 +278,7 @@ void Section::releaseBuildFile() {
   if (build_->parser) {
     build_->parser->releaseInputFile();
   }
+  if (build_->cssParser) build_->cssParser->releaseCacheFile();
 }
 
 #if CROSSINK_SCALABLE_FONTS
@@ -295,6 +296,7 @@ uint32_t Section::publisherBodyFontFamily() {
   }
   const std::string path = build_ ? build_->parsePath : htmlCachePath();
   const auto family = ChapterHtmlSlimParser::publisherBodyFontFamily(path, *css);
+  css->releaseCacheFile();
   if (ownsCss) css->clear();
   return family;
 }
@@ -889,6 +891,7 @@ bool Section::createSectionFile(const ReaderRenderSpec& spec, const std::functio
   }
   LOG_DBG("SCT", "Parser done: spine=%d success=%u pages=%u free=%u maxAlloc=%u", spineIndex, success, pageCount,
           ESP.getFreeHeap(), ESP.getMaxAllocHeap());
+  if (cssParser) cssParser->releaseCacheFile();
 
   if (imagesWereSuppressed) *imagesWereSuppressed = visitor.wasLowMemoryFallbackTriggered();
   if (layoutAbortedForLowMemory) {
@@ -1129,7 +1132,10 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const SectionBuildOptions
     ctx->cssParser = epub->getCssParser();
     if (ctx->cssParser) {
       const auto cssHeapBefore = MemoryBudget::snapshot();
-      const bool cssLoaded = ctx->cssParser->loadFromCache(CssParser::CacheLoadMode::PrioritizeLayoutHeap);
+      // An SD font needs the heap for its glyphs and widths. Without one, rules in RAM lay the chapter out faster.
+      const bool cssLoaded = ctx->cssParser->loadFromCache(renderer.isSdCardFont(fontId)
+                                                               ? CssParser::CacheLoadMode::PrioritizeLayoutHeap
+                                                               : CssParser::CacheLoadMode::Automatic);
       const auto cssHeapAfter = MemoryBudget::snapshot();
       LOG_DBG("SCT", "CSS cache load: ok=%u partial=%u rules=%u free=%u->%u delta=%d maxAlloc=%u->%u delta=%d",
               cssLoaded ? 1U : 0U, ctx->cssParser->isCachePartial() ? 1U : 0U,
@@ -1227,6 +1233,10 @@ bool Section::buildSomeMore(const int maxPages) {
     LOG_ERR("SCT", "buildSomeMore called with no active build");
     return false;
   }
+  // The Epub owns the CSS parser, so it outlives a build that ends in this call.
+  const ScopedCleanup closeCss{[css = build_->cssParser] {
+    if (css) css->releaseCacheFile();
+  }};
   // Pace on pages laid out by THIS build, not pageCount: during a rebuild over a partial,
   // pageCount stays pinned at the partial's watermark until the build passes it, which
   // would otherwise turn one "small" chunk into a blocking rebuild of the whole watermark.

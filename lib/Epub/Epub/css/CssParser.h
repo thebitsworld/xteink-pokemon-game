@@ -188,6 +188,10 @@ class CssParser {
    */
   enum class CacheLoadMode { Automatic, PrioritizeLayoutHeap };
   bool loadFromCache(CacheLoadMode mode = CacheLoadMode::Automatic);
+  // Closes the rules file that lookups keep open; the next lookup opens it again. Call it whenever the layout pauses.
+  void releaseCacheFile() const {
+    if (diskRuleFile_.isOpen()) diskRuleFile_.close();
+  }
 
   // Estimate the two most useful non-body bitmap sizes from cached stylesheet
   // declarations without hydrating rules. Heading selectors take priority.
@@ -302,23 +306,26 @@ class CssParser {
   mutable size_t cachedRuleCount_ = 0;
   mutable std::vector<SelectorEntry> cacheRuleOffsets_;
 
-  // Optional disk-fallback working set. Exact selectors avoid hash collisions;
-  // longer selectors remain correct through the ordinary disk path.
-  static constexpr size_t DISK_RULE_MEMO_COUNT = 4;
-  static constexpr size_t DISK_RULE_MEMO_SELECTOR_BYTES = 64;
+  // Optional disk-fallback working set, named like the hydrated table's rules by
+  // two hashes and the length. A paragraph with styled spans asks for several
+  // rules in turn, so it must hold more than one element's.
+  static constexpr size_t DISK_RULE_MEMO_COUNT = 12;
   struct DiskRuleMemoEntry {
-    char selector[DISK_RULE_MEMO_SELECTOR_BYTES]{};
+    uint32_t hash = 0;
+    uint32_t secondaryHash = 0;
     uint16_t length = 0;
     CssStyle style;
   };
-  static_assert(sizeof(DiskRuleMemoEntry) * DISK_RULE_MEMO_COUNT <= 1024,
-                "Disk CSS working set must stay within 1 KiB");
+  static_assert(sizeof(DiskRuleMemoEntry) * DISK_RULE_MEMO_COUNT <= 2048,
+                "Disk CSS working set must stay within 2 KiB");
   mutable std::unique_ptr<DiskRuleMemoEntry[]> diskRuleMemo_;
   mutable size_t diskRuleMemoNext_ = 0;
 #ifdef CROSSINK_CSS_PROFILE
   mutable uint32_t diskRuleMemoHits_ = 0;
   mutable uint32_t diskRuleReads_ = 0;
 #endif
+  // The rules file, open from the first rule read until releaseCacheFile().
+  mutable HalFile diskRuleFile_;
   void clearDiskRuleMemo() const;
 
   // Internal parsing helpers

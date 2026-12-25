@@ -1669,19 +1669,24 @@ bool CssParser::storeSpooledRule(const std::string_view selector, const CssStyle
 
 bool CssParser::readRuleFromDiskAtOffset(const uint32_t ruleOffset, std::string_view selector,
                                          CssStyle& outStyle) const {
-  FsFile file;
-  if (!Storage.openFileForRead("CSS", cachePath + rulesCache, file)) {
+  FsFile& file = diskRuleFile_;
+  if (!file.isOpen() && !Storage.openFileForRead("CSS", cachePath + rulesCache, file)) {
     return false;
   }
 
   char selectorBuf[MAX_SELECTOR_LENGTH];
   uint16_t selectorLen = 0;
-  bool ok = file.seek(ruleOffset) && file.read(&selectorLen, sizeof(selectorLen)) == sizeof(selectorLen) &&
-            selectorLen == selector.size() && selectorLen <= MAX_SELECTOR_LENGTH &&
-            file.read(selectorBuf, selectorLen) == selectorLen &&
-            SvEqual{}(std::string_view(selectorBuf, selectorLen), selector) && readCssStylePayload(file, outStyle);
-  file.close();
-  return ok;
+  if (!file.seek(ruleOffset) || file.read(&selectorLen, sizeof(selectorLen)) != sizeof(selectorLen)) {
+    releaseCacheFile();  // Not the file it was: the next lookup opens it afresh.
+    return false;
+  }
+  if (selectorLen != selector.size() || selectorLen > MAX_SELECTOR_LENGTH) return false;
+  if (file.read(selectorBuf, selectorLen) == selectorLen) {
+    if (!SvEqual{}(std::string_view(selectorBuf, selectorLen), selector)) return false;
+    if (readCssStylePayload(file, outStyle)) return true;
+  }
+  releaseCacheFile();
+  return false;
 }
 
 bool CssParser::lookupArenaRule(std::string_view selector, CssStyle& outStyle) const {
@@ -1705,6 +1710,7 @@ bool CssParser::lookupArenaRule(std::string_view selector, CssStyle& outStyle) c
 }
 
 void CssParser::clearDiskRuleMemo() const {
+  releaseCacheFile();
 #ifdef CROSSINK_CSS_PROFILE
   if (diskRuleMemoHits_ || diskRuleReads_)
     LOG_INF("CSS", "Disk selector memo: hits=%u reads=%u bytes=%u", diskRuleMemoHits_, diskRuleReads_,
@@ -1736,10 +1742,12 @@ bool CssParser::lookupRule(std::string_view selector, CssStyle& outStyle) const 
     return false;
   }
 
+  const uint32_t h = selectorHash(selector);
+  const uint32_t secondaryHash = diskRuleMemo_ ? selectorSecondaryHash(selector) : 0;
   if (diskRuleMemo_) {
     for (size_t i = 0; i < DISK_RULE_MEMO_COUNT; ++i) {
       const auto& entry = diskRuleMemo_[i];
-      if (entry.length == selector.size() && SvEqual{}(std::string_view(entry.selector, entry.length), selector)) {
+      if (entry.length == selector.size() && entry.hash == h && entry.secondaryHash == secondaryHash) {
         outStyle = entry.style;
 #ifdef CROSSINK_CSS_PROFILE
         ++diskRuleMemoHits_;
@@ -1748,7 +1756,6 @@ bool CssParser::lookupRule(std::string_view selector, CssStyle& outStyle) const 
       }
     }
   }
-  const uint32_t h = selectorHash(selector);
   auto it = std::lower_bound(cacheRuleOffsets_.begin(), cacheRuleOffsets_.end(), h,
                              [](const SelectorEntry& e, const uint32_t key) { return e.hash < key; });
   for (; it != cacheRuleOffsets_.end() && it->hash == h; ++it) {
@@ -1756,11 +1763,8 @@ bool CssParser::lookupRule(std::string_view selector, CssStyle& outStyle) const 
     ++diskRuleReads_;
 #endif
     if (readRuleFromDiskAtOffset(it->offset, selector, outStyle)) {
-      if (diskRuleMemo_ && selector.size() <= DISK_RULE_MEMO_SELECTOR_BYTES) {
-        auto& entry = diskRuleMemo_[diskRuleMemoNext_];
-        memcpy(entry.selector, selector.data(), selector.size());
-        entry.length = selector.size();
-        entry.style = outStyle;
+      if (diskRuleMemo_) {
+        diskRuleMemo_[diskRuleMemoNext_] = {h, secondaryHash, static_cast<uint16_t>(selector.size()), outStyle};
         diskRuleMemoNext_ = (diskRuleMemoNext_ + 1) % DISK_RULE_MEMO_COUNT;
       }
       return true;
