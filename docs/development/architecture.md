@@ -169,9 +169,12 @@ screen is worse than a slow visit, so:
   `remove()`, `RecentBookProgress::saveCachedEpubPercent()` and the cache clearing in `BookCacheUtils` already do; other
   code calls `tab_screens::bookChanged(cachePath)`, with an empty path when it does not know the book (drops every book).
 - Leaving a book drops that book and Today's week (`tab_screens::screenLeft`, from `ActivityManager`).
-- Entering or leaving any screen that `tab_screens::screenKind` does not list drops every answer. List a new screen
-  there only after checking that it changes no other book's progress or stats.
-- A read that failed is shown but not kept (`peekCompleted()` reports an unreadable file as `unsure`).
+- Entering or leaving any screen that `tab_screens::screenKind` does not list drops every percentage. List a new screen
+  there only after checking that it changes no other book's progress. Finished marks stay (reading them all again after
+  each visit to a game was too slow), so a writer of stats files that bypasses `BookReadingStats` must report itself.
+- A read that failed is shown but not kept (`peekCompleted()` reports an unreadable file as `unsure`). One case is not
+  caught: the card saying that a stats file which exists is not there. That book then shows as not finished until its
+  stats change, a file on the card changes or the Library is scanned, or the reader restarts.
 - A file copied, moved, renamed or deleted, and every Library scan, drops everything (`library::libraryPathRevision()`).
 
 The order of the recent books is not kept: it is read from `RECENT_BOOKS` on each visit.
