@@ -1484,6 +1484,7 @@ STR_POKEMON_TRANSFER_PEER_OFF: "Trò chơi Pokémon đang tắt trên máy kia n
 STR_POKEMON_TRANSFER_NO_SAVE: "Không có save để gửi."
 STR_POKEMON_TRANSFER_INSTALL_PENDING: "Save sẽ cài xong sau khi khởi động lại."
 STR_POKEMON_TRANSFER_MOVE_FAILED: "Đã gửi, nhưng máy này không xoá được bản của nó."
+STR_POKEMON_TRANSFER_NOT_REVOKED: "Đồng bộ lỗi, nhưng save Pokémon vừa nhận vẫn sẽ được cài khi khởi động lại. Save hiện tại được giữ trong thư mục sao lưu."
 STR_APPS_TITLE: "Ứng dụng"
 STR_APPS_STORE: "Kho ứng dụng"
 STR_APPS_HOLD_FOR_GUIDE: "Giữ Chọn để xem Cách chơi"

@@ -156,6 +156,10 @@ void aRevokedCommitLeavesTheOldSaveInPlace() {
   pokemon::SaveBundleHeader header;
   CHECK(st::verifyStagedBundle(header) == st::VerifyResult::Ok);
   CHECK(st::commitStagedBundle());
+  Storage.setFailRemove(true);
+  CHECK(!st::revokeCommittedBundle());  // told to the user: this one will be installed
+  CHECK(Storage.exists(st::READY_PATH));
+  Storage.setFailRemove(false);
   CHECK(st::revokeCommittedBundle());
   CHECK(!Storage.exists(st::READY_PATH) && !Storage.exists(st::STAGING_PATH));
   CHECK(st::applyPendingSaveTransfer());

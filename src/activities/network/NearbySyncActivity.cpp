@@ -963,8 +963,11 @@ bool NearbySyncActivity::applyReceivedContainer() {
 #if defined(CROSSINK_ENABLE_POKEMON)
     // The sender keeps both games and is told the sync failed: the Pokemon save must not be installed after all.
     if (pokemonOutcome_ == Outcome::Applied) {
-      st::revokeCommittedBundle();
-      pokemonOutcome_ = Outcome::Failed;
+      if (st::revokeCommittedBundle()) {
+        pokemonOutcome_ = Outcome::Failed;
+      } else {
+        setError(tr(STR_POKEMON_TRANSFER_NOT_REVOKED));
+      }
     }
 #endif
     return false;
