@@ -46,6 +46,10 @@ bool getCurrentLocalDailyReadingDateTime(ReadingStatsDateTime& outDateTime);
 bool getCurrentLocalReadingStatsDateTime(ReadingStatsDateTime& outDateTime);
 uint16_t readingSpanDaysInclusive(const ReadingStatsDate& start, const ReadingStatsDate& end);
 uint16_t readingSpanDaysElapsed(const ReadingStatsDate& start, const ReadingStatsDate& end);
+// The reading time to project a finish date from: this reader's own, unless it is less than half of what the progress
+// stands for at the pace behind `remainingSeconds`. Then most of the book was read elsewhere (its place came from another
+// reader, without the time) and the progress itself tells. 0 when neither does.
+uint32_t readingSecondsBehindProgress(uint32_t ownSeconds, uint32_t remainingSeconds, float progressPercent);
 void formatReadingStatsShortDate(const ReadingStatsDate& date, char* buf, size_t len);
 void formatReadingStatsMonthToken(const ReadingStatsDate& date, char* buf, size_t len);
 void formatCompactReadingDuration(uint32_t seconds, char* buf, size_t len);

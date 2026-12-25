@@ -4,7 +4,6 @@
 #include <Epub/converters/ImageDecoderFactory.h>
 #include <Epub/converters/ImageDimsProbe.h>
 #include <Epub/hyphenation/Hyphenator.h>
-#include <Epub/parsers/PreviewBlockLocator.h>
 #include <Epub/tables/CompactTableLayout.h>
 #include <GfxRenderer.h>
 
@@ -38,8 +37,21 @@ TextBlock::TextBlock(const std::vector<std::string>& words, const std::vector<in
   }
   if (wordXpos.empty()) return;
   const size_t sourceBytes = sourceRanges.size() * sizeof(SourceRange);
-  arena = std::make_unique<uint8_t[]>(sourceBytes + wordXpos.size() * sizeof(int16_t) + wordFlags.size() +
-                                      wordSizes.size());
+  // Offsets and text go last, the offsets on an even byte.
+  size_t textStart = sourceBytes + wordXpos.size() * sizeof(int16_t) + wordFlags.size() + wordSizes.size();
+  textStart += textStart % 2;
+  size_t chars = 0;
+  for (const auto& word : words) chars += word.size() + 1;
+  arena = std::make_unique<uint8_t[]>(textStart + words.size() * sizeof(uint16_t) + chars);
+  auto* offsets = reinterpret_cast<uint16_t*>(arena.get() + textStart);
+  auto* text = reinterpret_cast<char*>(offsets + words.size());
+  textBytes = static_cast<uint16_t>(chars);
+  textOffArr = offsets;
+  textArr = text;
+  for (size_t i = 0, at = 0; i < words.size(); at += words[i++].size() + 1) {
+    offsets[i] = static_cast<uint16_t>(at);
+    std::memcpy(text + at, words[i].c_str(), words[i].size() + 1);
+  }
   if (sourceBytes) {
     sourceRangesArr = reinterpret_cast<const SourceRange*>(arena.get());
     std::memcpy(arena.get(), sourceRanges.data(), sourceBytes);
@@ -88,10 +100,6 @@ ImageBlock::ImageBlock(std::string imagePath, std::string sourcePath, const int1
 void PageImage::render(GfxRenderer&, int, int, int, bool) {}
 void PageImage::renderPlaceholder(GfxRenderer&, int, int, bool) const {}
 bool PageImage::serialize(Print&) { return false; }
-
-PreviewBlockLocator::PreviewBlockLocator(const char*, IsBlockTagFn) {}
-PreviewBlockLocator::~PreviewBlockLocator() = default;
-bool PreviewBlockLocator::feed(const char*, int, bool) { return false; }
 
 CompactTableLayout::CompactTableLayout(GfxRenderer& renderer, int, uint16_t, uint16_t, uint16_t, uint8_t,
                                        BlockStyle tableStyle, int8_t characterSpacing)

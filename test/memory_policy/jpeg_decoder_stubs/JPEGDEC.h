@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 
 struct JPEGFILE {
   int32_t iPos = 0;
@@ -37,6 +38,8 @@ inline int decodeResult = 1;
 inline int closeCalls = 0;
 inline int width = 320;
 inline int height = 240;
+// Hands decoded blocks to the draw callback during decode(); none by default.
+inline std::function<void(JPEG_DRAW_CALLBACK*, void* user)> drawBlocks;
 
 inline void reset() {
   openResult = 1;
@@ -44,13 +47,15 @@ inline void reset() {
   closeCalls = 0;
   width = 320;
   height = 240;
+  drawBlocks = nullptr;
 }
 }  // namespace jpegdec_test
 
 class JPEGDEC {
  public:
   int open(const char* filename, JPEG_OPEN_CALLBACK* openCallback, JPEG_CLOSE_CALLBACK* closeCallback,
-           JPEG_READ_CALLBACK*, JPEG_SEEK_CALLBACK*, JPEG_DRAW_CALLBACK*) {
+           JPEG_READ_CALLBACK*, JPEG_SEEK_CALLBACK*, JPEG_DRAW_CALLBACK* drawCallback) {
+    drawCallback_ = drawCallback;
     closeCallback_ = closeCallback;
     handle_ = (*openCallback)(filename, &file_.iSize);
     file_.fHandle = handle_;
@@ -70,12 +75,17 @@ class JPEGDEC {
   int getHeight() const { return jpegdec_test::height; }
   int getJPEGType() const { return 0; }
   void setPixelType(int) {}
-  void setUserPointer(void*) {}
-  int decode(int, int, int) { return jpegdec_test::decodeResult; }
+  void setUserPointer(void* user) { user_ = user; }
+  int decode(int, int, int) {
+    if (jpegdec_test::drawBlocks) jpegdec_test::drawBlocks(drawCallback_, user_);
+    return jpegdec_test::decodeResult;
+  }
 
  private:
   JPEGFILE file_{};
   void* handle_ = nullptr;
   JPEG_CLOSE_CALLBACK* closeCallback_ = nullptr;
+  JPEG_DRAW_CALLBACK* drawCallback_ = nullptr;
+  void* user_ = nullptr;
   uint8_t padding_[128]{};
 };

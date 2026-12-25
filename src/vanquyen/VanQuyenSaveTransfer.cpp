@@ -88,6 +88,8 @@ ApplyResult applyPending() {
   return ApplyResult::Installed;
 }
 
+bool pendingNeedsNewerFirmware() { return checkSaveFile(READY_PATH) == ReadResult::NewerVersion; }
+
 bool moveLocalSaveToBackup() {
   // Never over a received save that still waits to be installed.
   return !Storage.exists(READY_PATH) && clearBackup() && moveLiveFilesToBackup();

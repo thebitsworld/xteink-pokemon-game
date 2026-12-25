@@ -24,6 +24,7 @@ methods = "\n".join(function(signature) for signature in (
     "bool WifiSelectionActivity::tryNextSavedNetworkFromScan()",
     "void WifiSelectionActivity::handleAutoConnectFailure()",
     "void WifiSelectionActivity::showNetworkListFromAutoConnect()",
+    "unsigned long WifiSelectionActivity::connectionTimeoutMs() const",
 ))
 
 harness = r'''
@@ -47,12 +48,14 @@ struct {
 struct { void disconnect() {} } WiFi;
 enum class WifiSelectionState { AUTO_CONNECTING, SCANNING, NETWORK_LIST };
 struct WifiSelectionActivity {
+  static constexpr unsigned long CONNECTION_TIMEOUT_MS = 15000, AUTO_CONNECTION_TIMEOUT_MS = 7000;
+  unsigned long connectionTimeoutMs() const;
   std::vector<std::string> autoAttemptedSsids, attempts;
   std::vector<WifiNetworkInfo> networks;
   std::string selectedSSID, enteredPassword;
   bool selectedRequiresPassword = false, usedSavedPassword = false;
   bool autoConnecting = false, manualNetworkListRequested = false;
-  bool radioReleased = false;
+  bool radioReleased = false, firstAutoAttemptFailed = false;
   size_t selectedNetworkIndex = 0;
   unsigned scans = 0;
   WifiSelectionState state = WifiSelectionState::SCANNING;
@@ -84,19 +87,23 @@ int main() {
   // A failed quick connection may succeed after scanning the same saved AP.
   WifiSelectionActivity retry;
   assert(retry.tryAutoConnectCredential(home));
+  assert(retry.connectionTimeoutMs() == 15000);  // the first attempt gets the full time
   retry.handleAutoConnectFailure();
   assert(retry.scans == 1 && retry.autoConnecting);
   retry.networks = {{"home", true}, {"backup", true}, {"Add hidden network", false}};
   assert(retry.tryNextSavedNetworkFromScan());
   assert((retry.attempts == std::vector<std::string>{"home", "home"}));
+  assert(retry.connectionTimeoutMs() == 7000);  // the second attempt too, though the scan cleared the SSID list
   assert(retry.usedSavedPassword && retry.enteredPassword == home.password);
 
   // Repeated failure moves to another saved network, then stops at the picker.
   retry.handleAutoConnectFailure();
   assert((retry.attempts == std::vector<std::string>{"home", "home", "backup"}));
+  assert(retry.connectionTimeoutMs() == 7000);  // the next saved network gives up sooner
   retry.handleAutoConnectFailure();
   assert(retry.state == WifiSelectionState::NETWORK_LIST);
   assert(!retry.autoConnecting && retry.radioReleased && retry.scans == 1);
+  assert(retry.connectionTimeoutMs() == 15000);  // a network the user picks
   assert(!retry.tryNextSavedNetworkFromScan());
 
   // An absent last-used AP must not be retried from stale credentials.
@@ -113,6 +120,7 @@ int main() {
   WifiSelectionActivity scanFirst;
   scanFirst.networks = {{"home", true}, {"Add hidden network", false}};
   assert(scanFirst.tryNextSavedNetworkFromScan());
+  assert(scanFirst.connectionTimeoutMs() == 15000);  // the first attempt, scan or not
   scanFirst.handleAutoConnectFailure();
   assert(scanFirst.state == WifiSelectionState::NETWORK_LIST && scanFirst.scans == 0);
   assert(scanFirst.attempts.size() == 1);
@@ -147,4 +155,4 @@ with tempfile.TemporaryDirectory(prefix="crossink-wifi-auto-") as tmp:
     ], check=True)
     subprocess.run([str(executable)], check=True)
 
-print("PASS: saved Wi-Fi retry, bounded fallback, absent AP, scan-first, no match, manual picker")
+print("PASS: saved Wi-Fi retry, bounded fallback, absent AP, scan-first, no match, manual picker, timeouts")

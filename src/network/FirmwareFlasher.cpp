@@ -27,6 +27,7 @@ constexpr size_t SHA_TRAILER = 32;
 constexpr uint8_t CHECKSUM_SEED = 0xEF;
 constexpr size_t HEADER_SIZE = 24;
 constexpr size_t SEG_HEADER_SIZE = 8;
+constexpr unsigned VERIFY_PROGRESS_SHARE = 16;  // the read-back gets 1/16 of the progress bar (an estimate)
 }  // namespace
 
 const char* resultName(Result r) {
@@ -63,6 +64,8 @@ const char* resultName(Result r) {
       return "ERASE_FAIL";
     case Result::WRITE_FAIL:
       return "WRITE_FAIL";
+    case Result::VERIFY_FAIL:
+      return "VERIFY_FAIL";
     case Result::OTADATA_FAIL:
       return "OTADATA_FAIL";
   }
@@ -107,9 +110,51 @@ Result feedHashAndChecksum(HalFile& file, size_t length, uint8_t* xorAccum, mbed
   }
   return Result::OK;
 }
+
+// Image bytes to report after `written` bytes went to flash and `verified` were read back.
+size_t progressBytes(size_t written, size_t verified) {
+  return static_cast<size_t>((static_cast<uint64_t>(written) * (VERIFY_PROGRESS_SHARE - 1) + verified) /
+                             VERIFY_PROGRESS_SHARE);
+}
+
+// Read the written image back from `dest` and compare it with the validated one, `buf` (CHUNK bytes) at a time.
+bool flashMatches(const esp_partition_t* dest, const ValidatedImage& image, uint8_t* buf, ProgressCb onProgress,
+                  void* ctx) {
+  mbedtls_sha256_context sha;
+  mbedtls_sha256_init(&sha);
+  bool ok = mbedtls_sha256_starts(&sha, /*is224=*/0) == 0;
+  bool trailerOk = true;
+  for (size_t pos = 0; ok && pos < image.size;) {
+    const size_t want = std::min<size_t>(CHUNK, image.size - pos);
+    if (esp_partition_read(dest, pos, buf, want) != ESP_OK) {
+      LOG_ERR("FLASH", "read-back @%u failed", static_cast<unsigned>(pos));
+      ok = false;
+      break;
+    }
+    const size_t hashed = pos < image.hashedSize ? std::min<size_t>(want, image.hashedSize - pos) : 0;
+    if (hashed > 0) ok = mbedtls_sha256_update(&sha, buf, hashed) == 0;
+    // Past the hashed bytes comes only the appended digest itself.
+    for (size_t i = hashed; i < want; i++) trailerOk = trailerOk && buf[i] == image.sha256[pos + i - image.hashedSize];
+    pos += want;
+    if (pos % BLK == 0 || pos == image.size) {
+      if (onProgress) onProgress(progressBytes(image.size, pos), image.size, ctx);
+      delay(1);  // the idle task feeds the watchdog
+    }
+  }
+  uint8_t digest[SHA_TRAILER];
+  ok = ok && mbedtls_sha256_finish(&sha, digest) == 0;
+  mbedtls_sha256_free(&sha);
+  if (!ok) return false;
+  if (!trailerOk || std::memcmp(digest, image.sha256, SHA_TRAILER) != 0) {
+    LOG_ERR("FLASH", "read-back differs from the validated image");
+    return false;
+  }
+  return true;
+}
 }  // namespace
 
-Result validateOpenImageFile(HalFile& file, size_t partitionSize) {
+Result validateOpenImageFile(HalFile& file, size_t partitionSize, ValidatedImage& image) {
+  image = {};
   if (!file.seek(0)) {
     LOG_ERR("FLASH", "validate: seek failed");
     return Result::READ_FAIL;
@@ -229,9 +274,13 @@ Result validateOpenImageFile(HalFile& file, size_t partitionSize) {
     return Result::BAD_CHECKSUM;
   }
 
+  uint8_t computed[SHA_TRAILER];
+  if (mbedtls_sha256_finish(&shaCtx, computed) != 0) {
+    LOG_ERR("FLASH", "validate: SHA256 failed");
+    mbedtls_sha256_free(&shaCtx);
+    return Result::BAD_SHA;
+  }
   if (hashAppended) {
-    uint8_t computed[SHA_TRAILER];
-    mbedtls_sha256_finish(&shaCtx, computed);
     uint8_t stored[SHA_TRAILER];
     if (file.read(stored, SHA_TRAILER) != static_cast<int>(SHA_TRAILER)) {
       mbedtls_sha256_free(&shaCtx);
@@ -249,6 +298,9 @@ Result validateOpenImageFile(HalFile& file, size_t partitionSize) {
     LOG_ERR("FLASH", "validate: rewind failed");
     return Result::READ_FAIL;
   }
+  image.size = fileSize;
+  image.hashedSize = padEnd;
+  std::memcpy(image.sha256, computed, SHA_TRAILER);
   return Result::OK;
 }
 
@@ -258,12 +310,13 @@ Result validateImageFile(const char* sdPath, size_t partitionSize) {
     LOG_ERR("FLASH", "validate: open failed: %s", sdPath);
     return Result::OPEN_FAIL;
   }
-  const Result result = validateOpenImageFile(file, partitionSize);
+  ValidatedImage image;
+  const Result result = validateOpenImageFile(file, partitionSize, image);
   file.close();
   return result;
 }
 
-Result flashValidatedFile(HalFile& file, ProgressCb onProgress, void* ctx) {
+Result flashValidatedFile(HalFile& file, const ValidatedImage& image, ProgressCb onProgress, void* ctx) {
   const esp_partition_t* dest = esp_ota_get_next_update_partition(nullptr);
   if (!dest || dest == esp_ota_get_running_partition()) {
     LOG_ERR("FLASH", "no next-update partition");
@@ -271,6 +324,12 @@ Result flashValidatedFile(HalFile& file, ProgressCb onProgress, void* ctx) {
   }
 
   const size_t firmwareSize = file.fileSize();
+  if (image.size < MIN_FIRMWARE_SIZE || firmwareSize != image.size) {
+    LOG_ERR("FLASH", "file is not the validated image: %u bytes, validated %u", static_cast<unsigned>(firmwareSize),
+            static_cast<unsigned>(image.size));
+    return Result::BAD_SIZE;
+  }
+  if (firmwareSize > dest->size) return Result::TOO_LARGE;
   LOG_INF("FLASH", "open image size=%u dest=%s @0x%x partsize=%u", static_cast<unsigned>(firmwareSize), dest->label,
           static_cast<unsigned>(dest->address), static_cast<unsigned>(dest->size));
   if (!file.seek(0)) {
@@ -312,8 +371,15 @@ Result flashValidatedFile(HalFile& file, ProgressCb onProgress, void* ctx) {
       return Result::WRITE_FAIL;
     }
     streamPos += want;
-    if (onProgress) onProgress(streamPos, firmwareSize, ctx);
+    if (onProgress) onProgress(progressBytes(streamPos, 0), firmwareSize, ctx);
     delay(1);
+  }
+
+  // What the flash kept, not what was handed to write(). otadata is untouched until the whole image matches, so
+  // the running firmware stays the one that boots.
+  if (!flashMatches(dest, image, buffer.get(), onProgress, ctx)) {
+    LOG_ERR("FLASH", "written image failed the read-back; boot selection unchanged");
+    return Result::VERIFY_FAIL;
   }
   if (!ota_boot::switchTo(dest)) {
     LOG_ERR("FLASH", "otadata switch failed");
@@ -337,13 +403,14 @@ Result flashFromSdPath(const char* sdPath, ProgressCb onProgress, void* ctx) {
     return Result::OPEN_FAIL;
   }
 
-  const Result validateRes = validateOpenImageFile(file, dest->size);
+  ValidatedImage image;
+  const Result validateRes = validateOpenImageFile(file, dest->size, image);
   if (validateRes != Result::OK) {
     LOG_ERR("FLASH", "image validation failed: %s", resultName(validateRes));
     file.close();
     return validateRes;
   }
-  const Result result = flashValidatedFile(file, onProgress, ctx);
+  const Result result = flashValidatedFile(file, image, onProgress, ctx);
   file.close();
   return result;
 }

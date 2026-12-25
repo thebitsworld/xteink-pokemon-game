@@ -1,5 +1,27 @@
 ## [Unreleased]
 
+### Fixed
+
+- **Sync with Nearby Reader** brings the reading stats and your place in the book over again (missing since 2.2.0).
+  A book's reading time, pages and sessions stay each reader's own, so a stats server does not count them twice. A
+  receiver with 2.19.1 or older gets everything but the book position, and the sender says so.
+- **Sync with Nearby Reader** says which game the other reader left out and why, a game waiting to be installed no
+  longer blocks the rest, and a failed sync no longer replaces only one of the two games.
+- **Firmware updates** from the card or online are read back and checked before the reader switches to them; a badly
+  written one is refused and the current version stays.
+- **Links and footnotes in EPUB books** open the right page in more cases: targets inside a line of text, chapters with
+  more than 1024 targets, and names with accented letters. Before, they opened the start of the chapter.
+- **Pictures in Dark Mode keep their shades of gray** on the X4 Pro.
+- **Saved Wi-Fi networks** connect more reliably: a refused scan is tried again and the first connection gets more time.
+- **KOReader Sync** understands the positions newer KOReader versions send.
+- Enlarged JPEG pictures no longer read outside the picture at their edges, and a crash report is no longer lost when a
+  new one cannot be written.
+
+### Good to know
+
+- After pictures whose description is shown as text (in tables, or with Images set to Placeholder), a link can still
+  open some pages early.
+
 ## [2.19.1] - 2026-12-22
 
 ### Fixed

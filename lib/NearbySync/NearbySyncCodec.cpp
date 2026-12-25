@@ -151,10 +151,7 @@ void pickDate(const WireDate& localDate, const bool localManual, const WireDate&
 }  // namespace
 
 BookStatsWire mergeBookStats(const BookStatsWire& local, const BookStatsWire& incoming) {
-  BookStatsWire merged;
-  merged.sessionCount = std::max(local.sessionCount, incoming.sessionCount);
-  merged.totalReadingSeconds = std::max(local.totalReadingSeconds, incoming.totalReadingSeconds);
-  merged.totalPagesTurned = std::max(local.totalPagesTurned, incoming.totalPagesTurned);
+  BookStatsWire merged = local;
   merged.isCompleted = local.isCompleted || incoming.isCompleted;
   const BookStatsWire& pace = incoming.paceSampleCount > local.paceSampleCount ? incoming : local;
   merged.avgSecondsPerForwardPage = pace.avgSecondsPerForwardPage;
@@ -164,12 +161,6 @@ BookStatsWire mergeBookStats(const BookStatsWire& local, const BookStatsWire& in
            merged.startDate, merged.startDateManual);
   pickDate(local.finishedDate, local.finishedDateManual, incoming.finishedDate, incoming.finishedDateManual, false,
            merged.finishedDate, merged.finishedDateManual);
-  for (size_t i = 0; i < BOOK_STATS_TIME_BUCKETS; ++i) {
-    merged.timeOfDaySeconds[i] = std::max(local.timeOfDaySeconds[i], incoming.timeOfDaySeconds[i]);
-  }
-  for (size_t i = 0; i < BOOK_STATS_WEEKDAYS; ++i) {
-    merged.dayOfWeekSeconds[i] = std::max(local.dayOfWeekSeconds[i], incoming.dayOfWeekSeconds[i]);
-  }
   return merged;
 }
 
@@ -328,6 +319,20 @@ const char* baseName(const char* path) {
 bool isValidStatsPayload(const uint8_t* data, const size_t size) {
   if (data == nullptr) return false;
   return (size == 13 && data[0] == 1) || (size == 17 && data[0] == 2) || (size == 159 && data[0] == 3);
+}
+
+size_t toWireStats(uint8_t* data, const size_t size) {
+  if (isValidStatsPayload(data, size)) return size;
+  if (data == nullptr || size != STORED_STATS_BYTES || data[0] != STORED_STATS_VERSION) return 0;
+  data[0] = 3;
+  return MAX_STATS_BYTES;
+}
+
+uint8_t partsReceiverLacks(const uint8_t offerFlags, const uint32_t advertised) {
+  uint8_t lacks = 0;
+  if ((advertised & ADVERTISE_KNOWS_VANQUYEN) == 0) lacks |= OFFER_HAS_VANQUYEN | OFFER_MOVE_VANQUYEN;
+  if ((advertised & ADVERTISE_TAKES_BOOK_POSITION) == 0) lacks |= OFFER_HAS_BOOK;
+  return offerFlags & lacks;
 }
 
 bool hasOfferTag(const uint8_t* data, const size_t length) {

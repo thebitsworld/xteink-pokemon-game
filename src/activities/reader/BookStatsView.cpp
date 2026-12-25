@@ -269,10 +269,12 @@ bool cachedEstimatedTimeLeft(const BookReadingStats& stats, uint32_t& seconds) {
 }
 
 bool estimateFinishDateFromDailyPace(const BookReadingStats& stats, const ReadingStatsDateTime& today,
-                                     const uint32_t estimatedReadingSeconds, ReadingStatsDate& outDate) {
+                                     const uint32_t estimatedReadingSeconds, const float progressPercent,
+                                     ReadingStatsDate& outDate) {
   outDate = {};
-  if (!today.isValid() || !stats.startDate.isValid() || estimatedReadingSeconds == 0 ||
-      stats.totalReadingSeconds == 0) {
+  const uint32_t readSeconds =
+      readingSecondsBehindProgress(stats.totalReadingSeconds, estimatedReadingSeconds, progressPercent);
+  if (!today.isValid() || !stats.startDate.isValid() || estimatedReadingSeconds == 0 || readSeconds == 0) {
     return false;
   }
 
@@ -282,8 +284,8 @@ bool estimateFinishDateFromDailyPace(const BookReadingStats& stats, const Readin
   // Convert remaining reading time into calendar time using the book's average reading seconds per calendar day.
   const uint64_t estimatedCalendarSeconds =
       (static_cast<uint64_t>(estimatedReadingSeconds) * static_cast<uint64_t>(readingDays) * 86400ULL +
-       static_cast<uint64_t>(stats.totalReadingSeconds) / 2ULL) /
-      static_cast<uint64_t>(stats.totalReadingSeconds);
+       static_cast<uint64_t>(readSeconds) / 2ULL) /
+      static_cast<uint64_t>(readSeconds);
   if (estimatedCalendarSeconds == 0) {
     return false;
   }
@@ -454,7 +456,7 @@ void drawPerBookStatsCard(GfxRenderer& renderer, const int x, const int y, const
     const uint32_t remainingReadingSeconds = hasEstimatedTimeLeft ? estimatedTimeLeftSeconds
                                              : hasCachedEstimate  ? cachedEstimateSeconds
                                                                   : fallbackEstimateSeconds;
-    if (!estimateFinishDateFromDailyPace(stats, today, remainingReadingSeconds, finishDisplayDate)) {
+    if (!estimateFinishDateFromDailyPace(stats, today, remainingReadingSeconds, progressPercent, finishDisplayDate)) {
       ReadingStatsDateTime estimatedFinish = today;
       addSecondsToReadingStatsDateTime(estimatedFinish, remainingReadingSeconds);
       finishDisplayDate = estimatedFinish.date;

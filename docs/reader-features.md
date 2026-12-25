@@ -132,6 +132,12 @@ hide it for a moment (see [Controls](./controls.md#tap-to-hide-status-bar)).
 Dark Mode reverses the display colors so text is shown light on dark in the
 reader and menus. Turn it on from **Settings > Display > Dark Mode**.
 
+Pictures in EPUB books keep their own light and dark. On the X4 Pro they also
+keep their gray shades when [**Images**](#images-and-grayscale) is **Display**;
+on the other readers they are drawn in black and white dots in Dark Mode. The
+X4 Pro also shows dots while something is drawn over such a page: a menu, a
+note, or the sleep screen that keeps the page.
+
 You can also give **Dark Mode** to a button or gesture shortcut, to switch it
 without opening Settings. See [Controls](./controls.md).
 

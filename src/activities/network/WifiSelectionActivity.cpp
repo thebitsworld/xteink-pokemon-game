@@ -310,6 +310,7 @@ void WifiSelectionActivity::onEnter() {
   lastConnectionStatusLogTime = 0;
   lastLoggedWifiStatus = -1;
   manualNetworkListRequested = false;
+  firstAutoAttemptFailed = false;
   autoAttemptedSsids.clear();
   LOG_INF("WIFI", "loading credentials free=%u maxAlloc=%u", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
   const size_t savedCredentialCount = WIFI_STORE.getCredentialCount();
@@ -424,20 +425,23 @@ void WifiSelectionActivity::startWifiScan(const bool autoScan) {
     showWifiScanFailure();
     return;
   }
+  scanRetriesLeft = SCAN_RETRIES;
+  requestScan();
+}
+
+void WifiSelectionActivity::requestScan() {
   WiFi.disconnect();
   delay(100);
 
   // Start async scan
+  scanRequestedAt = millis();
   const int scanStartResult = WiFi.scanNetworks(true);  // true = async scan
+  scanRefused = scanStartResult != WIFI_SCAN_RUNNING;
   LOG_INF("WIFI", "WiFi scan requested (result=%d)", scanStartResult);
-  if (scanStartResult != WIFI_SCAN_RUNNING) {
-    LOG_ERR("WIFI", "WiFi scan did not start (result=%d)", scanStartResult);
-    showWifiScanFailure();
-  }
 }
 
 void WifiSelectionActivity::processWifiScanResults() {
-  const int16_t scanResult = WiFi.scanComplete();
+  const int16_t scanResult = scanRefused ? WIFI_SCAN_FAILED : WiFi.scanComplete();
 
   if (scanResult == WIFI_SCAN_RUNNING) {
     // Scan still in progress
@@ -445,6 +449,16 @@ void WifiSelectionActivity::processWifiScanResults() {
   }
 
   if (scanResult == WIFI_SCAN_FAILED) {
+    // The radio refuses a scan while it is still busy with a join that just failed: ask again, from the activity
+    // loop, before showing an empty list. A scan that ran and then timed out is not repeated.
+    const unsigned long sinceRequest = millis() - scanRequestedAt;
+    if (scanRetriesLeft > 0 && sinceRequest < SCAN_REFUSED_WITHIN_MS) {
+      if (sinceRequest < SCAN_RETRY_DELAY_MS) return;
+      scanRetriesLeft--;
+      LOG_INF("WIFI", "WiFi scan refused, asking again (%u left)", static_cast<unsigned>(scanRetriesLeft));
+      requestScan();
+      return;
+    }
     LOG_INF("WIFI", "WiFi scan failed");
     showWifiScanFailure();
     return;
@@ -682,6 +696,7 @@ bool WifiSelectionActivity::tryNextSavedNetworkFromScan() {
 
 void WifiSelectionActivity::handleAutoConnectFailure() {
   LOG_DBG("WIFI", "Saved network failed: %s", selectedSSID.c_str());
+  firstAutoAttemptFailed = true;
   WiFi.disconnect();
 
   if (!networks.empty()) {
@@ -797,6 +812,12 @@ void WifiSelectionActivity::attemptConnection() {
   LOG_INF("WIFI", "WiFi.begin returned status=%d/%s", static_cast<int>(beginStatus), wifiStatusName(beginStatus));
 }
 
+unsigned long WifiSelectionActivity::connectionTimeoutMs() const {
+  // The first automatic attempt often needs the full time to join. Later ones give up sooner, so the next saved
+  // network gets its turn.
+  return autoConnecting && firstAutoAttemptFailed ? AUTO_CONNECTION_TIMEOUT_MS : CONNECTION_TIMEOUT_MS;
+}
+
 void WifiSelectionActivity::checkConnectionStatus() {
   if (state != WifiSelectionState::CONNECTING && state != WifiSelectionState::AUTO_CONNECTING) {
     return;
@@ -898,8 +919,7 @@ void WifiSelectionActivity::checkConnectionStatus() {
   }
 
   // Check for timeout
-  const unsigned long timeoutMs = autoConnecting ? AUTO_CONNECTION_TIMEOUT_MS : CONNECTION_TIMEOUT_MS;
-  if (millis() - connectionStartTime > timeoutMs) {
+  if (millis() - connectionStartTime > connectionTimeoutMs()) {
     WiFi.disconnect();
     connectionError = tr(STR_ERROR_CONNECTION_TIMEOUT);
     LOG_INF("WIFI", "Connection timed out: ssid=%s elapsed=%lums lastStatus=%d/%s", selectedSSID.c_str(),

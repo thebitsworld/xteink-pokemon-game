@@ -24,6 +24,7 @@
 namespace progress_record {
 
 constexpr size_t RECORD_BYTES = 20;
+constexpr size_t LEGACY_RECORD_BYTES = 10;
 constexpr uint8_t RECORD_MARKER = 0xC5;
 constexpr uint8_t FLAG_HAS_VISIBLE_TEXT_OFFSET = 0x01;
 
@@ -79,6 +80,19 @@ inline void encode(const Fields& fields, const uint32_t seq, uint8_t out[RECORD_
   out[11] = fields.hasVisibleTextOffset ? FLAG_HAS_VISIBLE_TEXT_OFFSET : 0;
   writeU32(out + 12, seq);
   writeU32(out + 16, crc32(out, 16));
+}
+
+// The same position as a record without marker, sequence or CRC, as firmware before the slots wrote it: what "Sync with
+// nearby reader" sends, since every released receiver takes 4, 6 or 10 bytes. An absent offset is left out: ten bytes
+// would name offset 0, the start of the chapter. decode() reads all three back.
+inline size_t encodeLegacy(const Fields& fields, uint8_t out[LEGACY_RECORD_BYTES]) {
+  writeU16(out + 0, fields.spineIndex);
+  writeU16(out + 2, fields.pageNumber);
+  if (!fields.hasPageCount) return 4;
+  writeU16(out + 4, fields.pageCount);
+  if (!fields.hasVisibleTextOffset) return 6;
+  writeU32(out + 6, fields.visibleTextOffset);
+  return LEGACY_RECORD_BYTES;
 }
 
 // `data` holds the first min(fileSize, RECORD_BYTES) bytes of the file.

@@ -92,6 +92,11 @@ are close together, and try again.
 Update the receiving reader to the same firmware version as the sender (or
 newer), then retry.
 
+**"The Pokémon game is switched off on the other reader"**
+
+Switch it on there under **Settings > Apps & features**, then send the save
+again. Nothing was removed from this reader.
+
 **"The save finishes installing after a restart"**
 
 The save was received and committed, but writing it into place did not finish.

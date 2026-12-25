@@ -489,7 +489,8 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback onProgres
     return INTERNAL_UPDATE_ERROR;
   }
 
-  const auto validationResult = firmware_flash::validateOpenImageFile(stagedFile, updatePartition->size);
+  firmware_flash::ValidatedImage image;
+  const auto validationResult = firmware_flash::validateOpenImageFile(stagedFile, updatePartition->size, image);
   if (validationResult != firmware_flash::Result::OK) {
     LOG_ERR("OTA", "Staged firmware validation failed: %s", firmware_flash::resultName(validationResult));
     stagedFile.close();
@@ -508,7 +509,7 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback onProgres
   totalSize = stagingWork + stagedSize;
   installCtx.totalSize = totalSize;
   const auto flashResult = firmware_flash::flashValidatedFile(
-      stagedFile,
+      stagedFile, image,
       [](const size_t written, const size_t total, void* context) {
         auto* install = static_cast<OtaInstallContext*>(context);
         const size_t stagingBytes = install->totalSize > total ? install->totalSize - total : 0;
@@ -520,6 +521,7 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback onProgres
   Storage.remove(OTA_STAGE_PATH);
   if (flashResult != firmware_flash::Result::OK) {
     LOG_ERR("OTA", "Firmware flash failed: %s", firmware_flash::resultName(flashResult));
+    if (flashResult == firmware_flash::Result::VERIFY_FAIL) return FLASH_VERIFY_ERROR;
     return flashResult == firmware_flash::Result::OOM ? OOM_ERROR : INTERNAL_UPDATE_ERROR;
   }
 

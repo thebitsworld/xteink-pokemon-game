@@ -8,6 +8,7 @@
 #include "EpubRenderMode.h"
 #include "ReaderRenderSpec.h"
 #include "SectionPageIndex.h"
+#include "parsers/AnchorTextPosition.h"
 
 class Page;
 class GfxRenderer;
@@ -118,6 +119,7 @@ class Section {
   // Builds write here and are swapped over filePath only on commit, so a prior
   // partial/finalized file stays readable while a rebuild is in progress.
   std::string binTmpPath() const { return filePath + ".part"; }
+  std::string htmlCachePath() const;
   std::unique_ptr<Page> loadPageAt(int page) const;
   std::optional<uint32_t> getTextOffsetForPage(uint16_t page, bool reference, uint32_t* textLength) const;
   // Read a page already laid out by the in-progress build (page < build LUT size), from
@@ -185,6 +187,9 @@ class Section {
   // Resolve an anchor from the in-progress build first, then the on-disk anchor map
   // (covers finalized sections and partials from a previous session).
   std::optional<uint16_t> findAnchor(const std::string& anchor) const;
+  // Find the text of an anchor the map does not hold (a <span id>, an id past the cap, a coalesced <a id>) by
+  // reading the cached HTML once. Costs no memory per id, so only links to such ids pay for them.
+  std::optional<AnchorTextPosition> findUnindexedAnchor(const std::string& anchor) const;
   int getTocIndexForPage(int page) const;
 
   // True if this spine's unzipped HTML is already cached, so a build won't pay the (multi-second on a

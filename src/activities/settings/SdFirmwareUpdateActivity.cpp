@@ -142,6 +142,9 @@ void SdFirmwareUpdateActivity::setError(firmware_flash::Result result) {
     case firmware_flash::Result::OOM:
       errorMessage = tr(STR_MEMORY_ERROR);
       break;
+    case firmware_flash::Result::VERIFY_FAIL:
+      errorMessage = tr(STR_FIRMWARE_VERIFY_FAILED);
+      break;
     case firmware_flash::Result::ERASE_FAIL:
     case firmware_flash::Result::WRITE_FAIL:
     case firmware_flash::Result::OTADATA_FAIL:

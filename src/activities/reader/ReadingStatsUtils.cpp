@@ -288,6 +288,14 @@ uint16_t readingSpanDaysElapsed(const ReadingStatsDate& start, const ReadingStat
   return static_cast<uint16_t>(endDay - startDay);
 }
 
+uint32_t readingSecondsBehindProgress(const uint32_t ownSeconds, const uint32_t remainingSeconds,
+                                      const float progressPercent) {
+  if (!(progressPercent > 0.0f && progressPercent < 100.0f)) return ownSeconds;
+  const double implied = static_cast<double>(remainingSeconds) * progressPercent / (100.0 - progressPercent);
+  if (static_cast<double>(ownSeconds) * 2.0 >= implied) return ownSeconds;
+  return implied < static_cast<double>(UINT32_MAX) ? static_cast<uint32_t>(implied) : UINT32_MAX;
+}
+
 void formatReadingStatsShortDate(const ReadingStatsDate& date, char* buf, const size_t len) {
   if (!buf || len == 0) {
     return;

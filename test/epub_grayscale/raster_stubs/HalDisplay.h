@@ -34,7 +34,7 @@ class HalDisplay {
   GrayscaleCapabilities grayscaleCapabilities(GrayscaleMode mode) const {
     GrayscaleCapabilities caps;
     if (mode == GrayscaleMode::Absolute) {
-      if (absoluteSupported) caps.encoding = freeink::GrayscaleEncoding::AbsolutePlanes;
+      if (absoluteSupported && !inverted) caps.encoding = freeink::GrayscaleEncoding::AbsolutePlanes;
     } else if (overlaySupported && (!inverted || invertedOverlaySupported)) {
       caps.encoding = freeink::GrayscaleEncoding::OverlayMasks;
       if (alwaysCombined || (readerRefresh && combinedTextSupported)) caps.base = GrayscaleBase::Combined;
@@ -53,6 +53,7 @@ class HalDisplay {
   void clearScreen(uint8_t c) const { memset(bw.data(), c, bw.size()); }
   bool inverted = false;
   bool isInverted() const { return inverted; }
+  void setInverted(bool value) { inverted = value; }
   uint8_t* lendFrameBufferStorage(uint32_t* size) {
     *size = bw.size();
     return bw.data();

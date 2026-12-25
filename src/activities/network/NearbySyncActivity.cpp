@@ -20,7 +20,9 @@
 #include "RecentBooksStore.h"
 #include "SilentRestart.h"
 #include "activities/home/RecentBookProgress.h"
+#include "activities/network/NearbyBookStats.h"
 #include "activities/reader/BookReadingStats.h"
+#include "activities/reader/EpubReaderUtils.h"
 #include "activities/reader/GlobalReadingStats.h"
 #include "components/TouchActionButtons.h"
 #include "components/TouchHeaderBackButton.h"
@@ -53,7 +55,6 @@ namespace ns = nearby_sync;
 namespace {
 constexpr const char* LOG_TAG = "NSYNC";
 constexpr const char* CACHE_ROOT = "/.crosspoint";
-constexpr const char* GLOBAL_STATS_PATH = "/.crosspoint/global_stats.bin";
 constexpr uint8_t BROADCAST_MAC[nearby::MAC_BYTES] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 constexpr uint8_t REJECT_USER = 1;
 constexpr uint8_t REJECT_STORAGE = 2;
@@ -61,6 +62,8 @@ constexpr uint8_t REJECT_VERSION = 3;
 // Only ever sent to a sender that offered a Van Quyen save, so one that knows them.
 constexpr uint8_t REJECT_VANQUYEN_VERSION = 4;
 constexpr uint8_t REJECT_VANQUYEN_OFF = 5;
+// Senders up to v2.19.x do not know it and say that the receiver declined.
+constexpr uint8_t REJECT_POKEMON_OFF = 6;
 
 TouchActionButtons::Layout touchActionLayout(const Rect& screen, const uint8_t count) {
   constexpr int sideMargin = 24;
@@ -82,89 +85,30 @@ void copyText(std::array<char, N>& out, const char* text, const size_t length) {
   memcpy(out.data(), text, std::min(length, N - 1));
 }
 
-// This reader's own global_stats.bin, made sure to exist first (same as the
+// A new stats layout must be taught to toWireStats(), or the sync silently goes without them.
+static_assert(GlobalReadingStats::CURRENT_FILE_VERSION == ns::STORED_STATS_VERSION &&
+                  GlobalReadingStats::CURRENT_FILE_SIZE == ns::STORED_STATS_BYTES,
+              "global stats wire layout");
+static_assert(progress_record::LEGACY_RECORD_BYTES == ns::MAX_PROGRESS_BYTES, "book position wire layout");
+
+// This reader's own reading stats, made sure to exist first (same as the
 // Sync Stats screen does).
-bool readLocalStats(uint8_t* output, size_t& length) {
-  length = 0;
+bool readLocalStats(uint8_t (&output)[ns::STORED_STATS_BYTES], size_t& length) {
   GlobalReadingStats::load().save();
-  HalFile file = Storage.open(GLOBAL_STATS_PATH, O_RDONLY);
-  if (!file) return false;
-  const size_t size = static_cast<size_t>(file.fileSize64());
-  const bool ok = size <= ns::MAX_STATS_BYTES && file.read(output, size) == static_cast<int>(size) &&
-                  ns::isValidStatsPayload(output, size);
-  file.close();
-  if (ok) length = size;
-  return ok;
+  length = GlobalReadingStats::exportLocal(output, sizeof(output)) ? ns::toWireStats(output, sizeof(output)) : 0;
+  return length > 0;
 }
 
-// progress.bin exactly as the reader wrote it (or its backup).
-bool readRawProgress(const std::string& cachePath, uint8_t* output, uint8_t& length) {
-  length = 0;
-  for (const char* suffix : {"/progress.bin", "/progress.bin.bak"}) {
-    HalFile file = Storage.open((cachePath + suffix).c_str(), O_RDONLY);
-    if (!file) continue;
-    const size_t size = static_cast<size_t>(file.fileSize64());
-    const bool ok = (size == 4 || size == 6 || size == 10) && file.read(output, size) == static_cast<int>(size);
-    file.close();
-    if (ok) {
-      length = static_cast<uint8_t>(size);
-      return true;
-    }
-  }
-  return false;
-}
-
-static_assert(ns::BOOK_STATS_TIME_BUCKETS == READING_TIME_BUCKET_COUNT, "book stats wire layout");
-static_assert(ns::BOOK_STATS_WEEKDAYS == READING_DAY_OF_WEEK_COUNT, "book stats wire layout");
-
-ns::WireDate toWire(const ReadingStatsDate& date) {
-  return date.isValid() ? ns::WireDate{date.year, date.month, date.day} : ns::WireDate{};
-}
-
-ReadingStatsDate fromWire(const ns::WireDate& date) {
-  ReadingStatsDate out;
-  if (date.valid()) {
-    out.year = date.year;
-    out.month = date.month;
-    out.day = date.day;
-  }
-  return out;
-}
-
-ns::BookStatsWire toWire(const BookReadingStats& stats) {
-  ns::BookStatsWire wire;
-  wire.sessionCount = stats.sessionCount;
-  wire.totalReadingSeconds = stats.totalReadingSeconds;
-  wire.totalPagesTurned = stats.totalPagesTurned;
-  wire.isCompleted = stats.isCompleted;
-  wire.avgSecondsPerForwardPage = stats.avgSecondsPerForwardPage;
-  wire.paceSampleCount = stats.paceSampleCount;
-  wire.estimatedTimeLeftSeconds = stats.estimatedTimeLeftSeconds;
-  wire.startDateManual = stats.startDateManual;
-  wire.finishedDateManual = stats.finishedDateManual;
-  wire.startDate = toWire(stats.startDate);
-  wire.finishedDate = toWire(stats.finishedDate);
-  std::copy(stats.timeOfDaySeconds.begin(), stats.timeOfDaySeconds.end(), wire.timeOfDaySeconds.begin());
-  std::copy(stats.dayOfWeekSeconds.begin(), stats.dayOfWeekSeconds.end(), wire.dayOfWeekSeconds.begin());
-  return wire;
-}
-
-BookReadingStats fromWire(const ns::BookStatsWire& wire) {
-  BookReadingStats stats;
-  stats.sessionCount = wire.sessionCount;
-  stats.totalReadingSeconds = wire.totalReadingSeconds;
-  stats.totalPagesTurned = wire.totalPagesTurned;
-  stats.isCompleted = wire.isCompleted;
-  stats.avgSecondsPerForwardPage = wire.avgSecondsPerForwardPage;
-  stats.paceSampleCount = wire.paceSampleCount;
-  stats.estimatedTimeLeftSeconds = wire.estimatedTimeLeftSeconds;
-  stats.startDateManual = wire.startDateManual;
-  stats.finishedDateManual = wire.finishedDateManual;
-  stats.startDate = fromWire(wire.startDate);
-  stats.finishedDate = fromWire(wire.finishedDate);
-  std::copy(wire.timeOfDaySeconds.begin(), wire.timeOfDaySeconds.end(), stats.timeOfDaySeconds.begin());
-  std::copy(wire.dayOfWeekSeconds.begin(), wire.dayOfWeekSeconds.end(), stats.dayOfWeekSeconds.begin());
-  return stats;
+// The position the reader would open the book at, in the form that travels.
+bool readPortableProgress(const std::string& cachePath, ns::BookPositionRecord& record) {
+  EpubReaderUtils::Progress progress;
+  if (!EpubReaderUtils::loadProgressPath(cachePath + "/progress.bin", progress, LOG_TAG)) return false;
+  const progress_record::Fields fields{
+      static_cast<uint16_t>(progress.spineIndex), static_cast<uint16_t>(progress.pageNumber),
+      static_cast<uint16_t>(progress.pageCount),  progress.hasPageCount,
+      progress.visibleTextOffset,                 progress.hasVisibleTextOffset};
+  record.progressLength = static_cast<uint8_t>(progress_record::encodeLegacy(fields, record.progress.data()));
+  return true;
 }
 
 // A book that was never read has nothing worth sending.
@@ -368,18 +312,30 @@ bool NearbySyncActivity::prepareVanQuyenSection() {
 #endif
 }
 
-// The chosen reader's firmware is older than the Van Quyen section and would
-// drop the whole offer without a word: go on with the rest, or say why not.
-bool NearbySyncActivity::leaveVanQuyenOut() {
-  if (!hasPokemon_ && !hasStats_ && !hasBook_) {
-    setError(tr(STR_VQ_TRANSFER_PEER_OLD));
+// What the chosen reader's older firmware drops the whole offer for (the Van
+// Quyen save) or would spoil its own data with (the book position) stays here:
+// go on with the rest, or say why not.
+bool NearbySyncActivity::leaveOutWhatPeerLacks(const uint32_t advertised) {
+  const uint8_t lacks = ns::partsReceiverLacks(offer_.flags, advertised);
+  if (lacks == 0) return true;
+  const bool vanQuyen = (lacks & ns::OFFER_HAS_VANQUYEN) != 0;
+  const bool book = (lacks & ns::OFFER_HAS_BOOK) != 0;
+  if (!hasPokemon_ && !hasStats_ && !(hasVanQuyen_ && !vanQuyen) && !(hasBook_ && !book)) {
+    setError(vanQuyen ? tr(STR_VQ_TRANSFER_PEER_OLD) : tr(STR_NEARBY_SYNC_BOOK_PEER_OLD));
     return false;
   }
-  source_.dropSection(ns::SectionType::VanQuyenSave);
-  vanQuyenStream_.reset();
-  hasVanQuyen_ = false;
-  vanQuyenLeftOut_ = true;
-  offer_.flags = static_cast<uint8_t>(offer_.flags & ~(ns::OFFER_HAS_VANQUYEN | ns::OFFER_MOVE_VANQUYEN));
+  if (vanQuyen) {
+    source_.dropSection(ns::SectionType::VanQuyenSave);
+    vanQuyenStream_.reset();
+    hasVanQuyen_ = false;
+    vanQuyenLeftOut_ = true;
+  }
+  if (book) {
+    source_.dropSection(ns::SectionType::BookPosition);
+    hasBook_ = false;
+    bookLeftOut_ = true;
+  }
+  offer_.flags = static_cast<uint8_t>(offer_.flags & ~lacks);
   if (!source_.open(localMac_)) {
     setError(tr(STR_NEARBY_TRANSFER_SOURCE_FAILED));
     return false;
@@ -389,10 +345,9 @@ bool NearbySyncActivity::leaveVanQuyenOut() {
 }
 
 bool NearbySyncActivity::prepareStatsSection() {
-  std::array<uint8_t, ns::MAX_STATS_BYTES> stats{};
+  uint8_t stats[ns::STORED_STATS_BYTES];
   size_t length = 0;
-  return readLocalStats(stats.data(), length) &&
-         source_.addMemorySection(ns::SectionType::ReadingStats, stats.data(), length);
+  return readLocalStats(stats, length) && source_.addMemorySection(ns::SectionType::ReadingStats, stats, length);
 }
 
 // The book last open on this reader, with its saved position. Only EPUBs: their
@@ -406,9 +361,9 @@ bool NearbySyncActivity::prepareBookSection() {
   }
   book_ = ns::BookPositionRecord{};
   copyText(book_.path, path.c_str(), path.size());
-  const std::string cachePath = Epub::cachePathForFilePath(path, CACHE_ROOT);
-  if (!readRawProgress(cachePath, book_.progress.data(), book_.progressLength)) return false;
-  book_.stats = toWire(BookReadingStats::load(cachePath));
+  const std::string cachePath = Epub::resolveCachePathForFilePath(path, CACHE_ROOT);
+  if (!readPortableProgress(cachePath, book_)) return false;
+  book_.stats = nearby_book_stats::toWire(BookReadingStats::load(cachePath));
   book_.hasStats = hasAnyBookStats(book_.stats);
   const RecentBook recent = RECENT_BOOKS.getDataFromBook(path);
   const std::string title = recent.title.empty() ? std::string(ns::baseName(path.c_str())) : recent.title;
@@ -497,11 +452,13 @@ void NearbySyncActivity::startListening() {
 #endif
 #if defined(CROSSINK_ENABLE_VANQUYEN)
   const vst::ApplyResult pending = vst::applyPending();
-  if (pending == vst::ApplyResult::Pending) {
+  // One from newer firmware stays where it is; everything but another Van Quyen save can still be received.
+  vanQuyenPendingNewer_ = pending == vst::ApplyResult::Pending && vst::pendingNeedsNewerFirmware();
+  if (pending == vst::ApplyResult::Pending && !vanQuyenPendingNewer_) {
     setError(tr(STR_POKEMON_TRANSFER_INSTALL_PENDING));
     return;
   }
-  if (pending != vst::ApplyResult::Nothing) vanquyen::deviceVanQuyenService().forgetSave();
+  if (pending != vst::ApplyResult::Nothing && !vanQuyenPendingNewer_) vanquyen::deviceVanQuyenService().forgetSave();
   receiverHasVanQuyenSave_ = vst::hasLocalSave();
   const auto own = receiverHasVanQuyenSave_ ? loadVanQuyen() : nullptr;
   receiverVanQuyenReadable_ = own != nullptr;
@@ -555,14 +512,15 @@ bool NearbySyncActivity::sendAdvertisement(const uint8_t* destination) {
   memcpy(payload.data() + 4, name, nameLength);
   // Older firmware ignores this packet's sequence field; in the payload anything
   // more would be taken for the name.
-  return sendPacket(nearby::PacketType::Advertise, destination, ns::ADVERTISE_KNOWS_VANQUYEN, payload.data(),
+  return sendPacket(nearby::PacketType::Advertise, destination,
+                    ns::ADVERTISE_KNOWS_VANQUYEN | ns::ADVERTISE_TAKES_BOOK_POSITION, payload.data(),
                     static_cast<uint16_t>(4 + nameLength));
 }
 
 void NearbySyncActivity::selectPeer() {
   if (peerCount_ == 0 || selectedIndex_ < 0 || selectedIndex_ >= peerCount_) return;
   selectedPeer_ = selectedIndex_;
-  if (hasVanQuyen_ && !peers_[selectedPeer_].knowsVanQuyen && !leaveVanQuyenOut()) return;
+  if (!leaveOutWhatPeerLacks(peers_[selectedPeer_].advertised)) return;
   peerMac_ = peers_[selectedPeer_].mac;
   retryCount_ = 0;
   setState(State::WaitingForApproval);
@@ -605,7 +563,7 @@ void NearbySyncActivity::handleSenderPacket(const nearby::EspNowTransport::Event
     if (peerCount_ >= MAX_PEERS) return;
     Peer& peer = peers_[peerCount_++];
     peer.mac = event.sourceMac;
-    peer.knowsVanQuyen = (packet.sequence & ns::ADVERTISE_KNOWS_VANQUYEN) != 0;
+    peer.advertised = packet.sequence;
     copyText(peer.name, reinterpret_cast<const char*>(packet.payload + 4), packet.payloadLength - 4U);
     if (state_ == State::Discovering) {
       setState(State::DeviceList);
@@ -619,7 +577,11 @@ void NearbySyncActivity::handleSenderPacket(const nearby::EspNowTransport::Event
       (packet.payloadLength == 2 || packet.payloadLength == 3)) {
     negotiatedChunkBytes_ =
         std::clamp<uint16_t>(nearby::readU16(packet.payload), nearby::COMPAT_CHUNK_BYTES, nearby::V2_CHUNK_BYTES);
-    const bool wantsBook = packet.payloadLength == 3 && (packet.payload[2] & ns::ACCEPT_WANTS_BOOK_FILE) != 0;
+    const uint8_t acceptFlags = packet.payloadLength == 3 ? packet.payload[2] : 0;
+    const bool wantsBook = (acceptFlags & ns::ACCEPT_WANTS_BOOK_FILE) != 0;
+    peerLeavesPokemon_ = hasPokemon_ && (acceptFlags & ns::ACCEPT_LEAVES_POKEMON) != 0;
+    peerLeavesVanQuyen_ = hasVanQuyen_ && (acceptFlags & ns::ACCEPT_LEAVES_VANQUYEN) != 0;
+    peerVanQuyenNeedsUpdate_ = (acceptFlags & ns::ACCEPT_VANQUYEN_NEEDS_UPDATE) != 0;
     uint64_t expected = offer_.totalBytes;
     if (wantsBook) {
       // The receiver has no copy of the book: add the file itself.
@@ -648,6 +610,10 @@ void NearbySyncActivity::handleSenderPacket(const nearby::EspNowTransport::Event
 #if defined(CROSSINK_ENABLE_POKEMON)
     if (reason == REJECT_VERSION) {
       setError(tr(STR_POKEMON_TRANSFER_INCOMPATIBLE));
+      return;
+    }
+    if (reason == REJECT_POKEMON_OFF) {
+      setError(tr(STR_POKEMON_TRANSFER_PEER_OFF));
       return;
     }
 #endif
@@ -701,15 +667,17 @@ void NearbySyncActivity::handleReceiverPacket(const nearby::EspNowTransport::Eve
     negotiatedChunkBytes_ = std::clamp<uint16_t>(offer.chunkBytes, nearby::COMPAT_CHUNK_BYTES, nearby::V2_CHUNK_BYTES);
     const bool usable = offer.has(ns::OFFER_HAS_STATS) || offer.has(ns::OFFER_HAS_BOOK) ||
                         (offer.has(ns::OFFER_HAS_POKEMON) && features::pokemonGame()) ||
-                        (offer.has(ns::OFFER_HAS_VANQUYEN) && features::vanQuyen());
+                        (offer.has(ns::OFFER_HAS_VANQUYEN) && takesVanQuyen());
 #if defined(CROSSINK_ENABLE_POKEMON)
     bool pokemonUnusable;
+    uint8_t pokemonReason = REJECT_VERSION;
     const char* refusal;
     if (!features::pokemonGame()) {
       // The game is switched off here: its save is not taken. Refuse a move
       // (the sender would lose it) or an offer of nothing else; otherwise
       // take the rest and leave the save out.
       pokemonUnusable = offer.has(ns::OFFER_HAS_POKEMON) && (offer.has(ns::OFFER_MOVE_POKEMON) || !usable);
+      pokemonReason = REJECT_POKEMON_OFF;
       refusal = tr(STR_POKEMON_SAVE_NOT_RECEIVED);
     } else {
       pokemonUnusable = offer.has(ns::OFFER_HAS_POKEMON) &&
@@ -720,15 +688,16 @@ void NearbySyncActivity::handleReceiverPacket(const nearby::EspNowTransport::Eve
     // No Pokemon game here: the save would be dropped, which is only
     // acceptable if the sender keeps its own copy.
     const bool pokemonUnusable = offer.has(ns::OFFER_MOVE_POKEMON);
+    const uint8_t pokemonReason = REJECT_POKEMON_OFF;
     const char* refusal = tr(STR_NEARBY_TRANSFER_FAILED);
 #endif
-    uint8_t reason = pokemonUnusable ? REJECT_VERSION : 0;
+    uint8_t reason = pokemonUnusable ? pokemonReason : 0;
     if (!pokemonUnusable && offer.has(ns::OFFER_HAS_VANQUYEN)) {
-      if (!features::vanQuyen()) {
-        // Switched off (or not in this firmware): the same rule as above.
+      if (!takesVanQuyen()) {
+        // Switched off (or not in this firmware), or an earlier one still waits: the same rule as above.
         if (offer.has(ns::OFFER_MOVE_VANQUYEN) || !usable) {
-          reason = REJECT_VANQUYEN_OFF;
-          refusal = tr(STR_VQ_SAVE_NOT_RECEIVED);
+          reason = features::vanQuyen() ? REJECT_VANQUYEN_VERSION : REJECT_VANQUYEN_OFF;
+          refusal = features::vanQuyen() ? tr(STR_VQ_TRANSFER_PENDING_NEWER) : tr(STR_VQ_SAVE_NOT_RECEIVED);
         }
       }
 #if defined(CROSSINK_ENABLE_VANQUYEN)
@@ -847,7 +816,12 @@ void NearbySyncActivity::acceptOffer() {
 bool NearbySyncActivity::sendAccept() {
   uint8_t payload[3];
   nearby::writeU16(payload, negotiatedChunkBytes_);
-  payload[2] = wantsBookFile_ ? ns::ACCEPT_WANTS_BOOK_FILE : 0;
+  payload[2] = static_cast<uint8_t>(
+      (wantsBookFile_ ? ns::ACCEPT_WANTS_BOOK_FILE : 0) |
+      (offer_.has(ns::OFFER_HAS_POKEMON) && !features::pokemonGame() ? ns::ACCEPT_LEAVES_POKEMON : 0) |
+      (offer_.has(ns::OFFER_HAS_VANQUYEN) && !takesVanQuyen() ? ns::ACCEPT_LEAVES_VANQUYEN : 0) |
+      (offer_.has(ns::OFFER_HAS_VANQUYEN) && !takesVanQuyen() && features::vanQuyen() ? ns::ACCEPT_VANQUYEN_NEEDS_UPDATE
+                                                                                      : 0));
   return sendPacket(nearby::PacketType::Accept, peerMac_.data(), 0, payload, sizeof(payload));
 }
 
@@ -940,7 +914,19 @@ bool NearbySyncActivity::applyReceivedContainer() {
     discardVanQuyenSection();
     return false;
   }
-  if (!commitVanQuyenSection()) return false;
+  if (!commitVanQuyenSection()) {
+#if defined(CROSSINK_ENABLE_POKEMON)
+    // The sender keeps both games and is told the sync failed: the Pokemon save must not be installed after all.
+    if (pokemonOutcome_ == Outcome::Applied) {
+      if (st::revokeCommittedBundle()) {
+        pokemonOutcome_ = Outcome::Failed;
+      } else {
+        setError(tr(STR_POKEMON_TRANSFER_NOT_REVOKED));
+      }
+    }
+#endif
+    return false;
+  }
   applyStatsSection(header);
   applyBookFileSection(header);  // before the position, which needs the book in place
   applyBookSection(header);
@@ -971,10 +957,14 @@ bool NearbySyncActivity::stagePokemonSection(const ns::ContainerHeader& header) 
 #endif
 }
 
+// False with the game switched off, or while a game received earlier waits for newer firmware: an offered save is
+// then left out.
+bool NearbySyncActivity::takesVanQuyen() const { return features::vanQuyen() && !vanQuyenPendingNewer_; }
+
 // Van Quyen: checked here, committed by commitVanQuyenSection().
 bool NearbySyncActivity::stageVanQuyenSection(const ns::ContainerHeader& header) {
 #if defined(CROSSINK_ENABLE_VANQUYEN)
-  if (!offer_.has(ns::OFFER_HAS_VANQUYEN) || !features::vanQuyen()) return true;
+  if (!offer_.has(ns::OFFER_HAS_VANQUYEN) || !takesVanQuyen()) return true;
   // Offered (and maybe about to be removed there) but not in the container.
   const int index = header.find(ns::SectionType::VanQuyenSave);
   if (index < 0) {
@@ -1058,9 +1048,10 @@ void NearbySyncActivity::applyBookSection(const ns::ContainerHeader& header) {
     bookOutcome_ = Outcome::BookMissing;
     return;
   }
-  const std::string cachePath = Epub::cachePathForFilePath(path, CACHE_ROOT);
-  if (!Storage.ensureDirectoryExists(cachePath.c_str()) ||
-      !ns::writeFileAtomic((cachePath + "/progress.bin").c_str(), record.progress.data(), record.progressLength)) {
+  const std::string cachePath = Epub::resolveCachePathForFilePath(path, CACHE_ROOT);
+  const progress_record::Slot position = progress_record::decode(record.progress.data(), record.progressLength);
+  if (position.kind == progress_record::SlotKind::Invalid || !Storage.ensureDirectoryExists(cachePath.c_str()) ||
+      !EpubReaderUtils::saveProgressFields(path, cachePath, position.fields)) {
     bookOutcome_ = Outcome::Failed;
     return;
   }
@@ -1068,9 +1059,9 @@ void NearbySyncActivity::applyBookSection(const ns::ContainerHeader& header) {
     RecentBookProgress::saveCachedEpubPercent(cachePath, static_cast<float>(record.percentBasisPoints) / 100.0f);
   }
   if (record.hasStats) {
-    // Combined with this reader's own stats for the book (see mergeBookStats()).
-    const BookReadingStats local = BookReadingStats::load(cachePath);
-    fromWire(ns::mergeBookStats(toWire(local), record.stats)).save(cachePath);
+    // Completion, dates and pace only; the reading time stays this reader's own (see mergeBookStats()).
+    BookReadingStats stats = BookReadingStats::load(cachePath);
+    if (nearby_book_stats::receive(stats, record.stats)) stats.save(cachePath);
   }
   // Becomes this reader's most recent book, like opening it would.
   const RecentBook existing = RECENT_BOOKS.getDataFromBook(path);
@@ -1086,8 +1077,10 @@ void NearbySyncActivity::buildResult(const bool ok) {
   result.status = ok ? ns::RESULT_OK : ns::RESULT_FAILED;
   result.deviceMac = localMac_;
   size_t statsLength = 0;
+  uint8_t stats[ns::STORED_STATS_BYTES];
   if (ok && offer_.has(ns::OFFER_HAS_STATS) && localMac_ != std::array<uint8_t, ns::MAC_BYTES>{} &&
-      readLocalStats(result.stats.data(), statsLength)) {
+      readLocalStats(stats, statsLength)) {
+    std::copy_n(stats, statsLength, result.stats.begin());
     result.statsLength = static_cast<uint8_t>(statsLength);
   }
   if (!ns::encodeResult(result, resultBuffer_.data(), resultBuffer_.size(), resultLength_)) {
@@ -1105,12 +1098,13 @@ void NearbySyncActivity::finishSend(const ns::Result& result) {
   }
 #if defined(CROSSINK_ENABLE_POKEMON)
   bool moved = true;
-  if (moveSave_ && hasPokemon_) {
+  // A receiver refuses the move of a save it leaves out; should one accept it anyway, the save stays here.
+  if (moveSave_ && hasPokemon_ && !peerLeavesPokemon_) {
     pokemonStream_.reset();  // close the save files before moving them
     moved = st::moveLocalSaveToBackup();
   }
 #if defined(CROSSINK_ENABLE_VANQUYEN)
-  if (moveSave_ && hasVanQuyen_) {
+  if (moveSave_ && hasVanQuyen_ && !peerLeavesVanQuyen_) {
     moved = vst::moveLocalSaveToBackup() && moved;
     vanquyen::deviceVanQuyenService().forgetSave();
   }
@@ -1291,15 +1285,15 @@ void NearbySyncActivity::buildMenuScreen(UiApp::ScreenType& screen) {
   // ChooseSendMode lists what will be sent above its buttons.
   int16_t extraTop = 0;
   if (state_ == State::ChooseSendMode) {
-    // With the Van Quyen save the list can be seven lines long.
-    extraTop = hasVanQuyen_ && scope_ == Scope::Everything
-                   ? static_cast<int16_t>(8 * renderer.getLineHeight(SMALL_FONT_ID) + 80)
+    // Two lines each for a game and the book, one for the stats: up to five, seven with the Van Quyen save.
+    extraTop = scope_ == Scope::Everything
+                   ? static_cast<int16_t>((hasVanQuyen_ ? 8 : 6) * renderer.getLineHeight(SMALL_FONT_ID) + 80)
                    : 150;
   }
   screen.setContentMargin(
       fui::Insets{static_cast<int16_t>(metrics.topPadding + TouchHeaderBackButton::height(metrics, mappedInput) +
                                        metrics.verticalSpacing + extraTop),
-                  0, static_cast<int16_t>(metrics.buttonHintsHeight + metrics.verticalSpacing), 0});
+                  0, static_cast<int16_t>(UITheme::getButtonHintsReserve(renderer) + metrics.verticalSpacing), 0});
 
   std::array<fui::ListItem, MAX_PEERS> items{};
   const int count = menuItemCount();
@@ -1478,48 +1472,80 @@ void NearbySyncActivity::render(RenderLock&&) {
     heading(tr(STR_NEARBY_TRANSFER_WAITING_APPROVAL), height / 2 - 10);
     note(peers_[selectedPeer_].name.data(), height / 2 + lineHeight + 18);
     if (vanQuyenLeftOut_) note(tr(STR_VQ_TRANSFER_PEER_OLD), height / 2 + 4 * lineHeight, 3);
-  } else if (state_ == State::OfferPrompt) {
-    int y = contentTop + 16;
-    heading(tr(STR_NEARBY_SYNC_INCOMING), y);
-    y += lineHeight + 8;
-    flow(offer_.senderName.data(), y, 16, 1);
-    bool replaces = false;
-    if (offer_.has(ns::OFFER_HAS_POKEMON) && !features::pokemonGame()) {
-      flow(tr(STR_POKEMON_SAVE_NOT_RECEIVED), y, 12);
-    } else if (offer_.has(ns::OFFER_HAS_POKEMON)) {
-      flow(pokemonLine(), y, 12);
-      replaces = receiverHasPokemonSave_;
+    if (bookLeftOut_) {
+      note(tr(STR_NEARBY_SYNC_BOOK_PEER_OLD), height / 2 + (vanQuyenLeftOut_ ? 7 : 4) * lineHeight, 3);
     }
-    if (offer_.has(ns::OFFER_HAS_VANQUYEN) && !features::vanQuyen()) {
-      flow(tr(STR_VQ_SAVE_NOT_RECEIVED), y, 12);
-    } else if (offer_.has(ns::OFFER_HAS_VANQUYEN)) {
-      // What comes, then what it replaces.
-      flow(vanQuyenLine(offer_.vanQuyen, false), y, 6);
-      if (receiverVanQuyenReadable_) {
-        flow(vanQuyenLine(ownVanQuyen_, true), y, 6);
-        if (ownVanQuyen_.lifetimeMinutes > offer_.vanQuyen.lifetimeMinutes) {
-          flow(tr(STR_VQ_TRANSFER_MORE_HERE), y, 6, 3, EpdFontFamily::BOLD, UI_10_FONT_ID);
+  } else if (state_ == State::OfferPrompt) {
+    // Every line together (both games, both warnings, a book to copy) can reach the buttons: measured first, set
+    // closer when it would, and cut above them if even that does not do.
+    const int bottom = (mappedInput.hasTouch()
+                            ? touchActionLayout(UITheme::getInstance().getScreenSafeArea(renderer, true, false), 2)
+                                  .buttons[0]
+                                  .y
+                            : height - UITheme::getButtonHintsReserve(renderer)) -
+                       metrics.verticalSpacing;
+    enum class Pass : uint8_t { Measure, Draw, DrawTight };
+    Pass pass = Pass::Measure;
+    auto offerLine = [&](const char* text, int& y, const int gap, const int maxLines = 2,
+                         const EpdFontFamily::Style style = EpdFontFamily::REGULAR, const int font = SMALL_FONT_ID) {
+      const int step = renderer.getLineHeight(font);
+      if (pass == Pass::Measure) {
+        y += static_cast<int>(renderer.wrappedText(font, text, textArea.width, maxLines, style).size()) * step + gap;
+        return;
+      }
+      const int lines = std::min(maxLines, (bottom - y) / step);
+      if (lines <= 0) return;
+      y += UITheme::drawCenteredWrappedText(renderer, textArea, font, y, text, lines, true, style) +
+           (pass == Pass::DrawTight ? std::min(gap, 4) : gap);
+    };
+    auto offerText = [&](int y) {
+      offerLine(offer_.senderName.data(), y, 16, 1);
+      bool replaces = false;
+      if (offer_.has(ns::OFFER_HAS_POKEMON) && !features::pokemonGame()) {
+        offerLine(tr(STR_POKEMON_SAVE_NOT_RECEIVED), y, 12);
+      } else if (offer_.has(ns::OFFER_HAS_POKEMON)) {
+        offerLine(pokemonLine(), y, 12);
+        replaces = receiverHasPokemonSave_;
+      }
+      if (offer_.has(ns::OFFER_HAS_VANQUYEN) && !takesVanQuyen()) {
+        offerLine(features::vanQuyen() ? tr(STR_VQ_TRANSFER_PENDING_NEWER) : tr(STR_VQ_SAVE_NOT_RECEIVED), y, 12, 3);
+      } else if (offer_.has(ns::OFFER_HAS_VANQUYEN)) {
+        // What comes, then what it replaces.
+        offerLine(vanQuyenLine(offer_.vanQuyen, false), y, 6);
+        if (receiverVanQuyenReadable_) {
+          offerLine(vanQuyenLine(ownVanQuyen_, true), y, 6);
+          if (ownVanQuyen_.lifetimeMinutes > offer_.vanQuyen.lifetimeMinutes) {
+            offerLine(tr(STR_VQ_TRANSFER_MORE_HERE), y, 6, 3, EpdFontFamily::BOLD, UI_10_FONT_ID);
+          }
+        }
+        y += 6;
+        replaces = replaces || receiverHasVanQuyenSave_;
+      }
+#if defined(CROSSINK_ENABLE_POKEMON)
+      if (replaces) offerLine(tr(STR_POKEMON_TRANSFER_REPLACE_WARNING), y, 12, 3);
+      if (offer_.has(ns::OFFER_MOVE_POKEMON | ns::OFFER_MOVE_VANQUYEN)) {
+        offerLine(tr(STR_POKEMON_TRANSFER_MOVE_NOTE), y, 12);
+      }
+#endif
+      if (offer_.has(ns::OFFER_HAS_STATS)) offerLine(tr(STR_NEARBY_SYNC_ITEM_STATS), y, 12);
+      if (offer_.has(ns::OFFER_HAS_BOOK)) {
+        offerLine(bookLine(), y, 6);
+        if (wantsBookFile_) {
+          char size[24];
+          const uint32_t tenthsOfMb = (offer_.bookFileBytes * 10ULL + 512ULL * 1024ULL) / (1024ULL * 1024ULL);
+          snprintf(size, sizeof(size), "%u.%u MB", static_cast<unsigned>(tenthsOfMb / 10),
+                   static_cast<unsigned>(tenthsOfMb % 10));
+          snprintf(line, sizeof(line), tr(STR_NEARBY_SYNC_BOOK_WILL_COPY), size);
+          offerLine(line, y, 0, 3);
         }
       }
-      y += 6;
-      replaces = replaces || receiverHasVanQuyenSave_;
-    }
-#if defined(CROSSINK_ENABLE_POKEMON)
-    if (replaces) flow(tr(STR_POKEMON_TRANSFER_REPLACE_WARNING), y, 12, 3);
-    if (offer_.has(ns::OFFER_MOVE_POKEMON | ns::OFFER_MOVE_VANQUYEN)) flow(tr(STR_POKEMON_TRANSFER_MOVE_NOTE), y, 12);
-#endif
-    if (offer_.has(ns::OFFER_HAS_STATS)) flow(tr(STR_NEARBY_SYNC_ITEM_STATS), y, 12);
-    if (offer_.has(ns::OFFER_HAS_BOOK)) {
-      flow(bookLine(), y, 6);
-      if (wantsBookFile_) {
-        char size[24];
-        const uint32_t tenthsOfMb = (offer_.bookFileBytes * 10ULL + 512ULL * 1024ULL) / (1024ULL * 1024ULL);
-        snprintf(size, sizeof(size), "%u.%u MB", static_cast<unsigned>(tenthsOfMb / 10),
-                 static_cast<unsigned>(tenthsOfMb % 10));
-        snprintf(line, sizeof(line), tr(STR_NEARBY_SYNC_BOOK_WILL_COPY), size);
-        flow(line, y, 0, 3);
-      }
-    }
+      return y;
+    };
+    const int headingY = contentTop + 16;
+    heading(tr(STR_NEARBY_SYNC_INCOMING), headingY);
+    const int top = headingY + lineHeight + 8;
+    pass = offerText(top) > bottom ? Pass::DrawTight : Pass::Draw;
+    offerText(top);
   } else if (state_ == State::Preparing) {
     heading(tr(STR_NEARBY_SYNC_PREPARING), height / 2);
   } else if (state_ == State::Sending || state_ == State::Receiving) {
@@ -1565,11 +1591,19 @@ void NearbySyncActivity::render(RenderLock&&) {
         note(tr(STR_NEARBY_SYNC_BOOK_FAILED), y);
       }
     } else {
-      if (hasGame()) {
 #if defined(CROSSINK_ENABLE_POKEMON)
+      if ((hasPokemon_ && !peerLeavesPokemon_) || (hasVanQuyen_ && !peerLeavesVanQuyen_)) {
         note(moveSave_ ? tr(STR_POKEMON_TRANSFER_MOVED) : tr(STR_POKEMON_TRANSFER_SENT), y, 3);
         y += 3 * lineHeight;
+      }
+      if (peerLeavesPokemon_) {
+        note(tr(STR_POKEMON_TRANSFER_PEER_OFF), y, 3);
+        y += 3 * lineHeight;
+      }
 #endif
+      if (peerLeavesVanQuyen_) {
+        note(peerVanQuyenNeedsUpdate_ ? tr(STR_VQ_TRANSFER_PEER_OLD) : tr(STR_VQ_TRANSFER_PEER_OFF), y, 3);
+        y += 3 * lineHeight;
       }
       if (vanQuyenLeftOut_) {
         note(tr(STR_VQ_TRANSFER_PEER_OLD), y, 3);
@@ -1582,11 +1616,15 @@ void NearbySyncActivity::render(RenderLock&&) {
       if (hasBook_) {
         note(bookLine(), y);
         if (bookFileAdded_) note(tr(STR_NEARBY_SYNC_BOOK_SENT), y + 2 * lineHeight);
+      } else if (bookLeftOut_) {
+        note(tr(STR_NEARBY_SYNC_BOOK_PEER_OLD), y, 3);
       }
     }
   } else if (state_ == State::Error) {
     heading(tr(STR_NEARBY_TRANSFER_FAILED), height / 2);
-    note(errorMessage_.c_str(), height / 2 + lineHeight + 10, 3);
+    // Down from the heading: the longest message (a save that could not be taken back) needs 4-5 lines.
+    UITheme::drawCenteredWrappedText(renderer, textArea, SMALL_FONT_ID, height / 2 + lineHeight + 10,
+                                     errorMessage_.c_str(), 6);
   }
 
   const char* back = state_ == State::Installing ? "" : tr(STR_CANCEL);

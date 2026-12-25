@@ -132,6 +132,7 @@ add_subdirectory(option_popup)
 add_subdirectory(sleep_image_deck)
 add_subdirectory(firmware_board_tag)
 add_subdirectory(ota_staging_guard)
+add_subdirectory(firmware_flash_integrity)
 add_subdirectory(reader_drawer_model)
 add_subdirectory(stable_page_navigation)
 add_subdirectory(xtc_navigation)
@@ -193,6 +194,10 @@ add_subdirectory(interval_selection_layout)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_test(NAME CrashTaskContextRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_crash_task_context.py)
+add_test(NAME CrashReportSaveRegression
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_crash_report_save.py)
+add_test(NAME CacheSafeMemcpyCheck
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_check_cache_safe_memcpy.py)
 add_test(NAME EpubBookMetadataBounds
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_epub_book_metadata_bounds.py)
 add_test(NAME EpubMetadataBuildIo
@@ -222,6 +227,8 @@ add_test(NAME OptimizerCacheSeedRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_optimizer_cache_seed.py)
 add_test(NAME WifiAutoConnectRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_wifi_auto_connect.py)
+add_test(NAME WifiScanRetryRegression
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_wifi_scan_retry.py)
 add_subdirectory(book_loading_feedback)
 add_subdirectory(otf_fonts)
 

@@ -1,4 +1,5 @@
 #include <HalStorage.h>
+#include <NearbySyncCodec.h>
 #include <esp_mac.h>
 #include <gtest/gtest.h>
 
@@ -7,7 +8,9 @@
 #include "GlobalReadingStats.h"
 #include "ReadingSessionJournal.h"
 #include "StatsBackup.h"
+#include "StatsUploadPayload.h"
 #include "TwoSlotFile.h"
+#include "activities/network/NearbyBookStats.h"
 #include "sync/SyncFiles.h"
 #include "util/StatsStorage.h"
 
@@ -67,6 +70,139 @@ class StatsStorageTest : public ::testing::Test {
     ASSERT_TRUE(Storage.mkdir(CACHE));
   }
 };
+
+// "Sync with nearby reader": the stats one reader exports, as another stores and sums them.
+TEST_F(StatsStorageTest, NearbySyncPayloadIsCountedOnceBesideTheLocalStats) {
+  auto sender = GlobalReadingStats::load();
+  sender.totalSessions = 11;
+  sender.totalReadingSeconds = 4000;
+  sender.completedBooks = 2;
+  sender.timeOfDaySeconds[1] = 300;
+  sender.longestReadingStreak = 9;
+  ASSERT_TRUE(sender.save());
+  std::vector<uint8_t> bytes(GlobalReadingStats::CURRENT_FILE_SIZE);
+  ASSERT_TRUE(GlobalReadingStats::exportLocal(bytes.data(), bytes.size()));
+  const size_t size = nearby_sync::toWireStats(bytes.data(), bytes.size());
+  ASSERT_EQ(size, nearby_sync::MAX_STATS_BYTES);
+  bytes.resize(size);
+
+  switchReader(6);
+  auto receiver = GlobalReadingStats::load();
+  receiver.totalReadingSeconds = 100;
+  ASSERT_TRUE(receiver.save());
+  ASSERT_TRUE(Storage.mkdir("/.crosspoint/synced_stats"));
+  for (int sync = 0; sync < 2; ++sync) {  // the same reader again replaces its own file
+    writeBytes("/.crosspoint/synced_stats/device_aabbccddee05.bin", bytes);
+    const auto total = GlobalReadingStats::loadAggregated();
+    EXPECT_EQ(total.totalReadingSeconds, 4100u);
+    EXPECT_EQ(total.totalSessions, 11u);
+    EXPECT_EQ(total.completedBooks, 2u);
+    EXPECT_EQ(total.timeOfDaySeconds[1], 300u);
+    EXPECT_EQ(total.longestReadingStreak, 9);
+  }
+  // Never mixed into this reader's own counters.
+  EXPECT_EQ(GlobalReadingStats::load().totalReadingSeconds, 100u);
+}
+
+nearby_sync::BookStatsWire finishedBookOfAnotherReader() {
+  BookReadingStats stats;
+  stats.sessionCount = 12;
+  stats.totalReadingSeconds = 18000;
+  stats.totalPagesTurned = 420;
+  stats.isCompleted = true;
+  stats.avgSecondsPerForwardPage = 41;
+  stats.paceSampleCount = 300;
+  stats.startDate = {2026, 9, 1};
+  stats.finishedDate = {2026, 10, 2};
+  stats.timeOfDaySeconds = {18000, 0, 0, 0};
+  stats.dayOfWeekSeconds = {18000, 0, 0, 0, 0, 0, 0};
+  stats.counterId.bytes.fill(0xEE);
+  return nearby_book_stats::toWire(stats);
+}
+
+// The item the sync server gets for the book.
+std::string bookUpload() {
+  BookReadingStats stats;
+  EXPECT_TRUE(BookReadingStats::loadForUpload(CACHE, stats));
+  std::array<char, StatsUploadPayload::CAPACITY> payload{};
+  EXPECT_TRUE(StatsUploadPayload::book(payload.data(), payload.size(), "receiver", "0123456789abcdef0123456789abcdef",
+                                       stats));
+  return payload.data();
+}
+
+// As NearbySyncActivity does with the stats of a received book.
+bool receiveBook(const nearby_sync::BookStatsWire& incoming) {
+  auto stats = BookReadingStats::load(CACHE);
+  return nearby_book_stats::receive(stats, incoming) && stats.save(CACHE);
+}
+
+TEST_F(StatsStorageTest, AReceivedBookUploadsNoReadingOfTheOtherReader) {
+  ASSERT_TRUE(receiveBook(finishedBookOfAnotherReader()));  // never opened here
+  const auto stats = BookReadingStats::load(CACHE);
+  EXPECT_TRUE(stats.isCompleted);
+  EXPECT_EQ(stats.finishedDate.month, 10);
+  EXPECT_EQ(stats.startDate.month, 9);
+  EXPECT_EQ(stats.averageForwardPageMillis(), 41000u);
+  const auto upload = bookUpload();
+  EXPECT_NE(upload.find("\"sessions\":0,\"seconds\":0,\"pages\":0,\"completed\":true"), std::string::npos) << upload;
+  EXPECT_NE(upload.find("\"tod\":[0,0,0,0]"), std::string::npos) << upload;
+  EXPECT_NE(upload.find("\"dow\":[0,0,0,0,0,0,0]"), std::string::npos) << upload;
+  // An ID of this reader's own: neither the sender's nor the empty one.
+  EXPECT_NE(stats.counterId.bytes, StatsCounterId{}.bytes);
+  EXPECT_NE(stats.counterId.bytes[0] == 0xEE && stats.counterId.bytes[15] == 0xEE, true);
+
+  // Again: nothing to write, the same upload.
+  EXPECT_FALSE(receiveBook(finishedBookOfAnotherReader()));
+  EXPECT_EQ(bookUpload(), upload);
+}
+
+TEST_F(StatsStorageTest, AReceivedBookLeavesTheOwnCountersAlone) {
+  auto own = BookReadingStats::load(CACHE);
+  own.sessionCount = 3;
+  own.totalReadingSeconds = 600;
+  own.totalPagesTurned = 20;
+  own.setAverageForwardPageMillis(30500);
+  own.paceSampleCount = 19;
+  own.startDate = {2026, 9, 20};
+  own.timeOfDaySeconds = {0, 600, 0, 0};
+  own.dayOfWeekSeconds = {0, 0, 600, 0, 0, 0, 0};
+  ASSERT_TRUE(own.save(CACHE));
+
+  for (int sync = 0; sync < 3; ++sync) {
+    EXPECT_EQ(receiveBook(finishedBookOfAnotherReader()), sync == 0);
+    const auto stats = BookReadingStats::load(CACHE);
+    EXPECT_EQ(stats.sessionCount, 3);
+    EXPECT_EQ(stats.totalReadingSeconds, 600u);
+    EXPECT_EQ(stats.totalPagesTurned, 20u);
+    EXPECT_EQ(stats.timeOfDaySeconds, own.timeOfDaySeconds);
+    EXPECT_EQ(stats.dayOfWeekSeconds, own.dayOfWeekSeconds);
+    EXPECT_EQ(stats.counterId.bytes, own.counterId.bytes);
+    EXPECT_TRUE(stats.isCompleted);
+    EXPECT_EQ(stats.startDate.day, 1);                    // the earlier one
+    EXPECT_EQ(stats.averageForwardPageMillis(), 41000u);  // more samples, without this reader's own fraction
+  }
+  EXPECT_NE(bookUpload().find("\"sessions\":3,\"seconds\":600,\"pages\":20,"), std::string::npos);
+
+  // Fewer samples than here: the pace and its fraction stay.
+  auto slower = finishedBookOfAnotherReader();
+  slower.paceSampleCount = 5;
+  own.isCompleted = false;
+  EXPECT_TRUE(nearby_book_stats::receive(own, slower));
+  EXPECT_EQ(own.averageForwardPageMillis(), 30500u);
+}
+
+TEST(ReadingStatsUtilsTest, AFinishDateIsNotProjectedFromTimeReadElsewhere) {
+  // Half way, 3 h to go: 3 h were read, on another reader if not here.
+  EXPECT_EQ(readingSecondsBehindProgress(0, 10800, 50.0f), 10800u);
+  EXPECT_EQ(readingSecondsBehindProgress(120, 10800, 50.0f), 10800u);
+  EXPECT_EQ(readingSecondsBehindProgress(9000, 10800, 50.0f), 9000u);
+  EXPECT_EQ(readingSecondsBehindProgress(20000, 10800, 50.0f), 20000u);
+  // Unknown, no or full progress says nothing.
+  EXPECT_EQ(readingSecondsBehindProgress(120, 10800, -1.0f), 120u);
+  EXPECT_EQ(readingSecondsBehindProgress(0, 10800, 0.0f), 0u);
+  EXPECT_EQ(readingSecondsBehindProgress(120, 10800, 100.0f), 120u);
+  EXPECT_EQ(readingSecondsBehindProgress(0, UINT32_MAX, 99.99f), UINT32_MAX);
+}
 
 TEST_F(StatsStorageTest, CorruptGlobalSlotsCannotBecomeANewSavedHistoryOrBackup) {
   auto history = GlobalReadingStats::load();
