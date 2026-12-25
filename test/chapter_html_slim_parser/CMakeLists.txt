@@ -25,6 +25,7 @@ target_include_directories(ChapterHtmlSlimParserTest PRIVATE
   ${REPO_ROOT}/lib/Utf8
   ${REPO_ROOT}/lib/XmlParserUtils
   ${REPO_ROOT}/lib/Epub/Epub/tables
+  ${REPO_ROOT}/src/activities/reader
 )
 
 target_link_libraries(ChapterHtmlSlimParserTest PRIVATE
