@@ -90,6 +90,12 @@ A reader with the game switched off does not take its save. Switch it on under
 The save was received, but not yet put in place. It is finished the next time the
 game loads.
 
+**"A Vạn Quyển game received earlier is waiting here for newer firmware"**
+The reader received a game, and then older firmware was installed before the
+game was put in place. The waiting game is kept, and installed once the
+firmware is as new as it was. Until then this reader takes no other Vạn Quyển
+game; the Pokémon save, reading stats and a book can still be received.
+
 **This reader says its save is damaged**
 The Treasury cannot be opened then, but **Library > More > File Transfer > Sync
 with Nearby Reader > Receive on this reader** can still receive a good one. The
