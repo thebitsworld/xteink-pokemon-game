@@ -1152,6 +1152,10 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const SectionBuildOptions
       }
     }
   }
+  // The body font probe of beginParse() looks rules up; the next build step may be a while away.
+  const ScopedCleanup closeCss{[css = ctx->cssParser] {
+    if (css) css->releaseCacheFile();
+  }};
 
   std::vector<std::string> tocAnchors;
   const int startTocIndex = buildOptions.isPreview() ? -1 : epub->getTocIndexForSpineIndex(spineIndex);

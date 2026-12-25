@@ -4,6 +4,7 @@
 #include <cassert>
 #include <cstdlib>
 #include <new>
+#include <tuple>
 
 #include <Epub/ImageTextSpans.h>
 
@@ -283,6 +284,23 @@ void offsetsCountedWithImageTextAreConverted() {
     expectShown(*section, 7, 20);
     assert(section->loads == loads);
   }
+
+  // A place between two words ends the search at the pages around it, whether it is on one page or between two.
+  // Here as saved: 181 is a space on page 5, 174 the one between pages 4 and 5.
+  for (const auto& [offset, estimate, loads] : {std::tuple{181u, 5, 1}, {174u, 4, 2}, {174u, 5, 2}, {181u, 2, 4}}) {
+    const int before = placeholder.loads;
+    assert(!SourcePageSearch::pageAt(placeholder, offset, estimate, eachFakeWord));
+    assert(placeholder.loads - before == loads);
+  }
+  for (const int estimate : {0, 4, 7}) {
+    assert(SourcePageSearch::pageAt(placeholder, 142, estimate, eachFakeWord) == 4);
+    assert(!SourcePageSearch::pageAt(placeholder, 5000, estimate, eachFakeWord));
+  }
+  saved("nowhere", 181, 195, CountsImageText);  // tried at 151, a word, and at 181: 2 + 1 pages
+  const int settleLoads = placeholder.loads;
+  settle(placeholder);
+  expectRange(181, 195, CountsImageText);
+  assert(placeholder.loads - settleLoads == 3);
 
   // A clipping of the description alone is found as one without a range, and keeps the one it has.
   saved("tree", 72, 98, CountsImageText);

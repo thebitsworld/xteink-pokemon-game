@@ -106,7 +106,7 @@ bool holdsText(Section& section, const std::string_view text, const Range range,
   if (range.start >= range.end) return false;
   const auto estimate = section.getPageForVisibleTextOffset(range.start);
   if (!estimate) return false;
-  const auto found = SourcePageSearch::pageNear(section, range.start, range.start + 1, *estimate, eachWord);
+  const auto found = SourcePageSearch::pageAt(section, range.start, *estimate, eachWord);
   if (!found) return false;
   TextMatch match(text);
   if (match.finished()) return false;

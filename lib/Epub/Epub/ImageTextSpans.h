@@ -1,7 +1,9 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <vector>
 
 // Descriptions (alt) of a chapter's images, drawn in their place or not. They are not text of the book, so the
@@ -17,12 +19,18 @@ struct ImageTextSpan {
 
 class ImageTextSpans {
  public:
-  // About 4 KB for a chapter full of images; positions past the last kept one stay a little too far.
+  // About 4 KB for a chapter full of images; positions past the last kept one stay a little too far. Drawn ones go
+  // first: reading positions are converted by them alone.
   static constexpr size_t MAX_SPANS = 256;
 
   void add(const ImageTextSpan& span) {
     if (!span.visibleLength && !span.sourceLength) return;
-    if (spans_.size() >= MAX_SPANS) return;
+    if (full()) {
+      if (!span.drawn) return;
+      const auto last = std::find_if(spans_.rbegin(), spans_.rend(), [](const auto& kept) { return !kept.drawn; });
+      if (last == spans_.rend()) return;
+      spans_.erase(std::next(last).base());
+    }
     spans_.push_back(span);
   }
   void clear() { std::vector<ImageTextSpan>().swap(spans_); }

@@ -2788,6 +2788,34 @@ TEST(ImageTextSpans, OldOffsetsAreTakenBackToTheSameCharacter) {
   EXPECT_EQ(spans.size(), ImageTextSpans::MAX_SPANS);
 }
 
+// A full list gives up descriptions that are not drawn, the last first: reading positions convert as if it had only
+// the drawn ones.
+TEST(ImageTextSpans, DrawnDescriptionsTakeTheRoomOfOthers) {
+  ImageTextSpans spans, drawnOnly;
+  const auto drawn = [&](const uint32_t i) {
+    spans.add({i * 10, i * 10, 3, 3});
+    drawnOnly.add({i * 10, i * 10, 3, 3});
+  };
+  drawn(0);
+  for (uint32_t i = 1; i <= 300; ++i) spans.add({i * 10, i * 10, 0, 5, false});
+  ASSERT_TRUE(spans.full());
+  for (uint32_t i = 301; i <= 600; ++i) drawn(i);
+  EXPECT_EQ(spans.size(), ImageTextSpans::MAX_SPANS);
+  for (size_t i = 0; i < spans.size(); ++i) {
+    EXPECT_TRUE(spans[i].drawn);
+    if (i) EXPECT_LT(spans[i - 1].sourceOffset, spans[i].sourceOffset);
+  }
+  for (uint32_t offset = 0; offset < 8000; ++offset)
+    ASSERT_EQ(spans.visibleWithout(offset), drawnOnly.visibleWithout(offset)) << offset;
+  spans.clear();
+  spans.add({0, 0, 0, 5, false});
+  for (uint32_t i = 1; i <= 300; ++i) spans.add({i * 10, i * 10, 0, 5, false});
+  spans.add({4000, 4000, 3, 3});
+  EXPECT_EQ(spans.size(), ImageTextSpans::MAX_SPANS);
+  EXPECT_EQ(spans[ImageTextSpans::MAX_SPANS - 2].sourceOffset, 2540u);
+  EXPECT_TRUE(spans[ImageTextSpans::MAX_SPANS - 1].drawn);
+}
+
 // A chapter with images: the link opens the page of the word after the anchor, whatever the anchor
 // holds and however often its words come back on later pages.
 class ImageChapterAnchorTest : public UnindexedAnchorTest {};
