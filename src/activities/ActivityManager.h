@@ -81,6 +81,8 @@ class ActivityManager {
   LiveLightSwipeState twoFingerLightSwipe;
 #endif
 
+  // onExit(), then drops what it may have changed of the lists' answers kept in RAM (PLAN 188).
+  static void leaveScreen(Activity& activity);
   void exitActivity(const RenderLock& lock);
   // Apply navigation and render requests without polling the outgoing activity.
   void processPendingActivities();

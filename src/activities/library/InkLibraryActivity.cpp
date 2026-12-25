@@ -13,7 +13,6 @@
 #include <LibraryFileTypes.h>
 #include <Logging.h>
 #include <Memory.h>
-#include <Xtc.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -38,7 +37,6 @@
 #include "sync/BookSyncFile.h"
 #include "sync/SyncPending.h"
 #include "util/CoverCache.h"
-#include "util/TabScreensEpoch.h"
 #include "util/CoverWorker.h"
 
 namespace {
@@ -50,39 +48,6 @@ constexpr unsigned long REPAINT_MS = 2000;
 // After a key stopped a cover, the next waits this long (the user is browsing; PLAN 158).
 constexpr unsigned long COVER_QUIET_MS = 1500;
 constexpr unsigned long FILTER_SLICE_MS = 20;
-
-float progressOf(const RecentBook& book) {
-  return FsHelpers::hasEpubExtension(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
-                                                : RecentBookProgress::loadPercent(book);
-}
-
-std::string thumbSourceOnCard(const std::string& path);
-
-// The thumbnail path depends on the book's path only (its cache folder); kept for the visit's pages and the next
-// visits instead of building an Epub for every cell each time (2026-12-17).
-std::string thumbSourceFor(const std::string& path) {
-  static std::vector<std::pair<std::string, std::string>> known;
-  constexpr size_t MAX_KNOWN = tab_screens::cacheEntries(96);
-  for (const auto& k : known) {
-    if (k.first == path) return k.second;
-  }
-  std::string thumb = thumbSourceOnCard(path);
-  if (known.size() >= MAX_KNOWN) known.erase(known.begin());
-  known.emplace_back(path, thumb);
-  return thumb;
-}
-
-std::string thumbSourceOnCard(const std::string& path) {
-  if (FsHelpers::hasEpubExtension(path)) {
-    auto epub = makeUniqueNoThrow<Epub>(path, "/.crosspoint");
-    return epub ? epub->getThumbBmpPath() : std::string();
-  }
-  if (FsHelpers::hasXtcExtension(path)) {
-    auto xtc = makeUniqueNoThrow<Xtc>(path, "/.crosspoint");
-    return xtc ? xtc->getThumbBmpPath() : std::string();
-  }
-  return {};
-}
 
 std::string formatLabel(const std::string& path) {
   const auto dot = path.find_last_of('.');
@@ -310,10 +275,12 @@ void InkLibraryActivity::loadPage() {
       item.opened = true;
       if (item.book.title.empty()) item.book.title = recent->title;
       item.book.coverBmpPath = recent->coverBmpPath;
-      item.percent = progressOf(*recent);
+      item.percent = RecentBookProgress::loadPercentForList(*recent);
     }
-    // The list shows no covers: no cover path to look up (an Epub built per row, and a cache entry, for nothing).
-    if (item.book.coverBmpPath.empty() && !listView) item.book.coverBmpPath = thumbSourceFor(item.book.path);
+    // The list shows no covers: no cover path to look up.
+    if (item.book.coverBmpPath.empty() && !listView) {
+      item.book.coverBmpPath = RecentBookProgress::coverSourceForList(item.book.path);
+    }
     item.finished = BookActions::isBookCompletedForList(item.book.path);
     page.push_back(std::move(item));
   }

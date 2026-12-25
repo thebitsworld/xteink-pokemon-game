@@ -28,6 +28,8 @@
 #include <mutex>
 #include <vector>
 
+#include "util/BookListFacts.h"
+
 extern GfxRenderer renderer;
 
 namespace comic_convert {
@@ -446,9 +448,11 @@ bool finish(Job& job) {
   Storage.remove(map.c_str());
   Storage.remove(book.c_str());
   Storage.remove((job.cache + "/progress_panels.bin").c_str());
+  tab_screens::bookChanged(job.cache);  // its progress is gone, even if a rename below fails
   if (!Storage.rename(job.map().c_str(), map.c_str()) || !Storage.rename(job.data().c_str(), book.c_str())) {
     return false;
   }
+  tab_screens::bookChanged(job.cache);  // its progress counts the converted screens from now on
   Storage.remove(job.table().c_str());
   Storage.remove(job.state().c_str());
   Storage.remove((job.dir + OPTIONS_NAME).c_str());
@@ -656,7 +660,9 @@ bool removeConverted(const std::string& path) {
   Storage.remove((cache + "/" + Xtc::CONVERTED_MAP_NAME).c_str());
   Storage.remove((cache + "/progress_panels.bin").c_str());
   const std::string book = cache + "/" + Xtc::CONVERTED_NAME;
-  return Storage.remove(book.c_str()) || !Storage.exists(book.c_str());
+  const bool removed = Storage.remove(book.c_str()) || !Storage.exists(book.c_str());
+  tab_screens::bookChanged(cache);  // its progress counts the comic's own pages again
+  return removed;
 }
 
 void setPaused(const bool paused) {

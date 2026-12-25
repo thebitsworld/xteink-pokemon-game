@@ -1,11 +1,11 @@
 #pragma once
 #include <array>
-#include <atomic>
 #include <cstdint>
 #include <string>
 
 #include "ReadingStatsUtils.h"
 #include "StatsCounterId.h"
+#include "../../util/BookListFacts.h"
 
 // Per-book reading statistics, persisted to cachePath/stats_v7_<reader>.bin.
 struct BookReadingStats {
@@ -32,17 +32,13 @@ struct BookReadingStats {
 
   // Read-only completion check for list views: reads the first usable
   // snapshot in load() order, including interrupted-save files, without
-  // logging failed opens or renaming/migrating anything.
-  static bool peekCompleted(const std::string& cachePath);
-  // Moves whenever a book's stats are saved or a book cache is cleared (noteChanged), so list views can keep
-  // completion answers in RAM between visits (BookActions::isBookCompletedForList).
+  // logging failed opens or renaming/migrating anything. `unsure` is set when a file that is there could not be read
+  // (card error, torn save): the answer may be wrong and should not be kept.
+  static bool peekCompleted(const std::string& cachePath, bool* unsure = nullptr);
+  // Whoever saves, removes or clears a book's stats says which book, so list views can keep the other books' answers
+  // in RAM between visits (BookActions::isBookCompletedForList). An empty path stands for every book.
   // Inline (header only), so code that clears caches links without this file (host tests).
-  static uint32_t revision() { return revisionCounter().load(std::memory_order_relaxed); }
-  static void noteChanged() { revisionCounter().fetch_add(1, std::memory_order_relaxed); }
-  static std::atomic<uint32_t>& revisionCounter() {
-    static std::atomic<uint32_t> counter{0};
-    return counter;
-  }
+  static void noteChanged(const std::string& cachePath) { tab_screens::bookChanged(cachePath); }
 
   // Checked export: false for missing, malformed, or unsupported snapshots.
   static bool loadForUpload(const std::string& cachePath, BookReadingStats& stats);

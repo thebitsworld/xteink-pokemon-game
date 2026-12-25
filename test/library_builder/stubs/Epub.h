@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -19,6 +20,8 @@ inline std::map<std::string, FakeMetadata> bookMetadata;
 inline std::map<std::string, FakeMetadata> cachedBookMetadata;
 inline std::vector<bool> metadataCacheUse;
 
+inline std::function<void()> duringClearCache;  // runs while a cache is being deleted
+
 class Epub {
   std::string path;
 
@@ -31,6 +34,7 @@ class Epub {
   std::string getCachePath() const { return resolveCachePathForFilePath(path, "/.crosspoint"); }
   bool clearCache() const {
     const std::string cachePath = getCachePath();
+    if (duringClearCache) duringClearCache();
     return !Storage.exists(cachePath.c_str()) || Storage.removeDir(cachePath.c_str());
   }
 

@@ -371,8 +371,18 @@ bool preserveUserStateFiles(const std::string& cachePath, const std::vector<Reso
   return ok;
 }
 
+// A book's stats and percentage go with its cache: reported before, and after however it ends, so that nothing read
+// during the delete is kept.
+struct BookChange {
+  explicit BookChange(const std::string& cachePath) : cachePath(cachePath) { BookReadingStats::noteChanged(cachePath); }
+  ~BookChange() { BookReadingStats::noteChanged(cachePath); }
+  BookChange(const BookChange&) = delete;
+  BookChange& operator=(const BookChange&) = delete;
+  const std::string cachePath;
+};
+
 bool clearBookCacheForPath(const std::string& path) {
-  BookReadingStats::noteChanged();  // the book's stats go with its cache
+  const BookChange change(getBookCachePath(path));
   if (FsHelpers::hasEpubExtension(path)) {
     return Epub(path, "/.crosspoint").clearCache();
   }
@@ -456,6 +466,7 @@ bool clearBookCachePreservingUserState(const std::string& path, const bool sourc
   if (cachePath.empty()) {
     return false;
   }
+  const BookChange change(cachePath);
 
   const bool includeStatsFiles = FsHelpers::hasEpubExtension(path) || FsHelpers::hasXtcExtension(path);
   if (!recoverInterruptedPreservation(cachePath, preservedFiles, preservedCount, includeStatsFiles, "upload_preserve_"))
@@ -488,6 +499,7 @@ bool clearBookCachePreservingUserState(const std::string& path, const bool sourc
 }
 
 bool clearBookCacheDirectoryPreservingStats(const std::string& cachePath) {
+  const BookChange change(cachePath);
   return clearCacheDirectoryPreservingFiles(cachePath, CACHE_CLEAR_USER_STATE_FILES,
                                             std::size(CACHE_CLEAR_USER_STATE_FILES), true, "clear_preserve_");
 }

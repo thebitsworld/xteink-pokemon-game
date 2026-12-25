@@ -5,6 +5,7 @@
 #include <HalStorage.h>
 #include <LibraryBuilder.h>
 #include <Logging.h>
+#include <Memory.h>
 #include <OwnedFileSwap.h>
 #include <Serialization.h>
 #include <Txt.h>
@@ -16,13 +17,10 @@
 #include <cstring>
 #include <mutex>
 #include <string>
-#include <utility>
-#include <vector>
 
 #include "RecentBooksStore.h"
 #include "activities/reader/EpubReaderUtils.h"
 #include "util/FileContentEquals.h"
-#include "util/TabScreensEpoch.h"
 
 namespace {
 constexpr uint32_t EPUB_PERCENT_CACHE_MAGIC = 0x45505250;  // "EPRP"
@@ -264,36 +262,47 @@ namespace {
 float loadCachedEpubPercentFromCard(const RecentBook& book);
 }  // namespace
 
-// Kept in RAM while the reader stays on the tab screens (tab_screens::epoch): Today and the Library asked the card
-// for every recent book on each visit, two lookups and an open each (2026-12-17).
+// Kept in RAM per book (tab_screens::bookFacts, PLAN 188): Today and the Library asked the card for every recent book on
+// each visit, two lookups and an open each for an EPUB, more for the others.
+float RecentBookProgress::loadPercentForList(const RecentBook& book) {
+  return tab_screens::bookFacts().percent(cachePathFor(book.path), &listRevisions, [&book] {
+    return FsHelpers::hasEpubExtension(book.path) ? loadCachedEpubPercentFromCard(book) : loadPercent(book);
+  });
+}
+
 float RecentBookProgress::loadCachedEpubPercent(const RecentBook& book) {
-  if (!FsHelpers::hasEpubExtension(book.path)) {
-    return -1.0f;
+  return FsHelpers::hasEpubExtension(book.path) ? loadPercentForList(book) : -1.0f;
+}
+
+std::string RecentBookProgress::cachePathFor(const std::string& bookPath) {
+  if (FsHelpers::hasEpubExtension(bookPath)) return Epub::cachePathForFilePath(bookPath, "/.crosspoint");
+  if (FsHelpers::hasXtcExtension(bookPath)) return Xtc(bookPath, "/.crosspoint").getCachePath();
+  if (FsHelpers::hasTxtExtension(bookPath) || FsHelpers::hasMarkdownExtension(bookPath)) {
+    return Txt(bookPath, "/.crosspoint").getCachePath();
   }
+  return {};
+}
+
+tab_screens::Revisions RecentBookProgress::listRevisions() {
+  return {tab_screens::epoch(), library::libraryPathRevision()};
+}
+
+std::string RecentBookProgress::coverSourceForList(const std::string& bookPath) {
+  if (FsHelpers::hasXtcExtension(bookPath)) return Xtc(bookPath, "/.crosspoint").getThumbBmpPath();
+  if (!FsHelpers::hasEpubExtension(bookPath)) return {};
+  // An EPUB's cover path is its cache folder and the same ending for every book. Building the Epub looks the folder
+  // up on the card (and renames one from an older firmware), so that happens once per book.
   static std::mutex mutex;
-  static std::vector<std::pair<std::string, float>> known;
-  static uint32_t epoch = UINT32_MAX, pathRevision = UINT32_MAX;
-  constexpr size_t MAX_KNOWN = tab_screens::cacheEntries(64);
-  {
-    std::lock_guard<std::mutex> lock(mutex);
-    const uint32_t nowEpoch = tab_screens::epoch(), nowPaths = library::libraryPathRevision();
-    if (nowEpoch != epoch || nowPaths != pathRevision) {
-      known.clear();
-      epoch = nowEpoch;
-      pathRevision = nowPaths;
-    }
-    for (const auto& k : known) {
-      if (k.first == book.path) return k.second;
-    }
-  }
-  const uint32_t epochBefore = tab_screens::epoch();
-  const float progress = loadCachedEpubPercentFromCard(book);
+  static std::string ending;
+  const std::string folder = cachePathFor(bookPath);
+  const bool check = tab_screens::bookFacts().takeFolderCheck(folder, &listRevisions);
   std::lock_guard<std::mutex> lock(mutex);
-  if (epoch == epochBefore && tab_screens::epoch() == epochBefore) {
-    if (known.size() >= MAX_KNOWN) known.erase(known.begin());
-    known.emplace_back(book.path, progress);
+  if (check || ending.empty()) {
+    const auto epub = makeUniqueNoThrow<Epub>(bookPath, "/.crosspoint");
+    if (!epub) return {};
+    ending = epub->getThumbBmpPath().substr(epub->getCachePath().size());
   }
-  return progress;
+  return folder + ending;
 }
 
 namespace {
@@ -308,8 +317,8 @@ float loadCachedEpubPercentFromCard(const RecentBook& book) {
 }  // namespace
 
 void RecentBookProgress::saveCachedEpubPercent(const std::string& cachePath, const float progress) {
-  tab_screens::invalidate();
   saveCachedEpubPercentToCachePath(cachePath, progress);
+  tab_screens::bookChanged(cachePath);
 }
 
 void RecentBookProgress::saveCachedEpubPercent(const Epub& epub, const int spineIndex, const int currentPage,
@@ -320,8 +329,8 @@ void RecentBookProgress::saveCachedEpubPercent(const Epub& epub, const int spine
 
   const float chapterProgress = static_cast<float>(currentPage + 1) / static_cast<float>(pageCount);
   const float progressPercent = clampProgressPercent(epub.calculateProgress(spineIndex, chapterProgress) * 100.0f);
-  tab_screens::invalidate();
   saveCachedEpubPercentToCachePath(epub.getCachePath(), progressPercent);
+  tab_screens::bookChanged(epub.getCachePath());
 }
 
 bool RecentBookProgress::hasPercent(const float progress) { return progress >= 0.0f; }

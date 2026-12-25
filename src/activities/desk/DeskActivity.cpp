@@ -375,8 +375,7 @@ void DeskActivity::loadReadingBook() {
   for (const auto& book : RECENT_BOOKS.getBooks()) {
     if (RecentBooksStore::isMissing(book)) continue;
     readingTitle = book.title.empty() ? book.path.substr(book.path.find_last_of('/') + 1) : book.title;
-    readingPct = FsHelpers::hasEpubExtension(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
-                                                         : RecentBookProgress::loadPercent(book);
+    readingPct = RecentBookProgress::loadPercentForList(book);
     break;
   }
 }
