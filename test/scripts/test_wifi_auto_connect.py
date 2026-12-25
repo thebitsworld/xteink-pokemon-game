@@ -24,6 +24,7 @@ methods = "\n".join(function(signature) for signature in (
     "bool WifiSelectionActivity::tryNextSavedNetworkFromScan()",
     "void WifiSelectionActivity::handleAutoConnectFailure()",
     "void WifiSelectionActivity::showNetworkListFromAutoConnect()",
+    "unsigned long WifiSelectionActivity::connectionTimeoutMs() const",
 ))
 
 harness = r'''
@@ -47,6 +48,8 @@ struct {
 struct { void disconnect() {} } WiFi;
 enum class WifiSelectionState { AUTO_CONNECTING, SCANNING, NETWORK_LIST };
 struct WifiSelectionActivity {
+  static constexpr unsigned long CONNECTION_TIMEOUT_MS = 15000, AUTO_CONNECTION_TIMEOUT_MS = 7000;
+  unsigned long connectionTimeoutMs() const;
   std::vector<std::string> autoAttemptedSsids, attempts;
   std::vector<WifiNetworkInfo> networks;
   std::string selectedSSID, enteredPassword;
@@ -84,6 +87,7 @@ int main() {
   // A failed quick connection may succeed after scanning the same saved AP.
   WifiSelectionActivity retry;
   assert(retry.tryAutoConnectCredential(home));
+  assert(retry.connectionTimeoutMs() == 15000);  // the first attempt gets the full time
   retry.handleAutoConnectFailure();
   assert(retry.scans == 1 && retry.autoConnecting);
   retry.networks = {{"home", true}, {"backup", true}, {"Add hidden network", false}};
@@ -94,9 +98,11 @@ int main() {
   // Repeated failure moves to another saved network, then stops at the picker.
   retry.handleAutoConnectFailure();
   assert((retry.attempts == std::vector<std::string>{"home", "home", "backup"}));
+  assert(retry.connectionTimeoutMs() == 7000);  // the next saved network gives up sooner
   retry.handleAutoConnectFailure();
   assert(retry.state == WifiSelectionState::NETWORK_LIST);
   assert(!retry.autoConnecting && retry.radioReleased && retry.scans == 1);
+  assert(retry.connectionTimeoutMs() == 15000);  // a network the user picks
   assert(!retry.tryNextSavedNetworkFromScan());
 
   // An absent last-used AP must not be retried from stale credentials.
@@ -147,4 +153,4 @@ with tempfile.TemporaryDirectory(prefix="crossink-wifi-auto-") as tmp:
     ], check=True)
     subprocess.run([str(executable)], check=True)
 
-print("PASS: saved Wi-Fi retry, bounded fallback, absent AP, scan-first, no match, manual picker")
+print("PASS: saved Wi-Fi retry, bounded fallback, absent AP, scan-first, no match, manual picker, timeouts")
