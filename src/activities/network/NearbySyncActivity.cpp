@@ -1680,7 +1680,9 @@ void NearbySyncActivity::render(RenderLock&&) {
     }
   } else if (state_ == State::Error) {
     heading(tr(STR_NEARBY_TRANSFER_FAILED), height / 2);
-    note(errorMessage_.c_str(), height / 2 + lineHeight + 10, 3);
+    // Down from the heading: the longest message (a save that could not be taken back) needs 4-5 lines.
+    UITheme::drawCenteredWrappedText(renderer, textArea, SMALL_FONT_ID, height / 2 + lineHeight + 10,
+                                     errorMessage_.c_str(), 6);
   }
 
   const char* back = state_ == State::Installing ? "" : tr(STR_CANCEL);
