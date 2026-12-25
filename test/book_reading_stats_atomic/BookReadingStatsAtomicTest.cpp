@@ -118,6 +118,30 @@ TEST_F(BookReadingStatsAtomicTest, ResetPublishesEmptySnapshotAndClearsTemporary
   EXPECT_FALSE(Storage.exists((statsPath + ".tmp").c_str()));
 }
 
+// The lists keep each book's finished mark in RAM (PLAN 188): a save or a removal drops this book's, not the others'.
+TEST_F(BookReadingStatsAtomicTest, SaveAndRemoveDropOnlyThisBooksListAnswer) {
+  tab_screens::bookChanged({});
+  const auto now = +[] { return tab_screens::Revisions{}; };
+  int reads = 0;
+  const auto listed = [&](const std::string& path) {
+    return tab_screens::bookFacts().finished(path, now, [&] {
+      ++reads;
+      return BookReadingStats::peekCompleted(path);
+    });
+  };
+  const std::string other = std::string(CACHE_PATH) + "_other";
+  EXPECT_FALSE(listed(CACHE_PATH));
+  EXPECT_FALSE(listed(other));
+  auto stats = statsWithSeconds(123);
+  stats.isCompleted = true;
+  ASSERT_TRUE(stats.save(CACHE_PATH));
+  EXPECT_TRUE(listed(CACHE_PATH));
+  ASSERT_TRUE(BookReadingStats::remove(CACHE_PATH));
+  EXPECT_FALSE(listed(CACHE_PATH));
+  EXPECT_FALSE(listed(other));
+  EXPECT_EQ(reads, 4);
+}
+
 TEST_F(BookReadingStatsAtomicTest, FailedBackupRemovalKeepsCanonicalStats) {
   statsWithSeconds(123).save(CACHE_PATH);
   ASSERT_TRUE(Storage.rename(statsPath.c_str(), (statsPath + ".bak").c_str()));

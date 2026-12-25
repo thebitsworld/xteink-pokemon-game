@@ -15,7 +15,7 @@
 #endif
 
 #include <CrossInkHalFrontlight.h>
-#include "util/TabScreensEpoch.h"
+#include "util/BookListFacts.h"
 #include <Epub.h>
 #include <FontCacheManager.h>
 #include <FsHelpers.h>
@@ -770,7 +770,7 @@ void ActivityManager::processPendingActivities() {
         exitActivity(lock);
         // Clear the stack
         while (!stackActivities.empty()) {
-          stackActivities.back()->onExit();
+          leaveScreen(*stackActivities.back());
           stackActivities.pop_back();
         }
       } else if (pendingAction == PendingAction::Push) {
@@ -995,13 +995,20 @@ void ActivityManager::notifyUserInput() {
   if (currentActivity) currentActivity->onUserInput();
 }
 
+// The book is asked for first: a reader lets go of it in onExit(), after saving.
+void ActivityManager::leaveScreen(Activity& activity) {
+  const std::string book = RecentBookProgress::cachePathFor(activity.getCurrentBookPath());
+  activity.onExit();
+  tab_screens::screenLeft(activity.name.c_str(), book);
+}
+
 void ActivityManager::exitActivity(const RenderLock& lock) {
   // Note: lock must be held by the caller
   if (currentActivity) {
     TouchRegistry::getInstance().clear();
     const uint32_t startedAt = millis();
     const std::string name = currentActivity->name;
-    currentActivity->onExit();
+    leaveScreen(*currentActivity);
     const uint32_t exitedAt = millis();
     currentActivity.reset();
     // Slow screen changes (owner, 2026-12-17: tabs felt slow): where leaving a screen spends its time.
@@ -1018,7 +1025,7 @@ void ActivityManager::enterCurrentActivity() {
     RenderLock lock;
     mappedInput.setMenuMode(currentActivity->usesMenuButtonOrientation());
   }
-  if (!tab_screens::isTabScreen(currentActivity->name.c_str())) tab_screens::invalidate();
+  tab_screens::screenEntered(currentActivity->name.c_str());
   const uint32_t startedAt = millis();
   currentActivity->onEnter();
   const uint32_t enterMs = millis() - startedAt;
@@ -1325,7 +1332,7 @@ bool ActivityManager::goToSleep(bool fromTimeout) {
   TouchRegistry::getInstance().clear();
   exitActivity(lock);
   while (!stackActivities.empty()) {
-    stackActivities.back()->onExit();
+    leaveScreen(*stackActivities.back());
     stackActivities.pop_back();
   }
   pendingHomeReaderTarget = nullptr;

@@ -4,6 +4,7 @@
 #include <gtest/gtest.h>
 
 #include "DailyReadingStats.h"
+#include "util/TabScreensEpoch.h"
 #include "StatsUploadPayload.h"
 using namespace DailyReadingStats;
 namespace DailyReadingStats {
@@ -35,6 +36,11 @@ TEST_F(DailyReading, SplitsMidnightAndKeepsSeconds) {
   s.start(dt(2, 0, 1, 0), 48);
   EXPECT_TRUE(s.accept(dt(2, 0, 1, 11), 48, 11, 41));
   EXPECT_EQ(secondsOn(2), 26u);
+}
+TEST_F(DailyReading, RecordedTimeMovesTheWeekShownOnToday) {
+  const uint32_t before = tab_screens::weekRevision();
+  EXPECT_TRUE(record(1, 30));
+  EXPECT_NE(tab_screens::weekRevision(), before);
 }
 TEST_F(DailyReading, PreservesSessionMinimumAndPauses) {
   Session s;

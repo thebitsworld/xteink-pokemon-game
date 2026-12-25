@@ -392,8 +392,7 @@ void LibraryActivity::loadGridProgress() {
   gridProgress = -1.0f;
   RecentBook book;
   if (readBook(row, book)) {
-    gridProgress = FsHelpers::hasEpubExtension(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
-                                                          : RecentBookProgress::loadPercent(book);
+    gridProgress = RecentBookProgress::loadPercentForList(book);
   }
 }
 

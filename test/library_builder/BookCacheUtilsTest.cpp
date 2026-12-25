@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <functional>
 #include <string>
 
 #include "../../src/activities/reader/BookReadingStats.h"
@@ -88,6 +89,24 @@ TEST_F(BookCacheUtilsTest, ClearsDerivedFilesWhileKeepingReadingState) {
   expectUserStateIntact();
   EXPECT_FALSE(Storage.exists((cachePath + "/book.bin").c_str()));
   EXPECT_EQ(fake::directoryEntriesByPath[cachePath], 0u);
+}
+
+// The lists' answers in RAM (PLAN 188): this book's go with its cache, the others stay.
+TEST_F(BookCacheUtilsTest, ClearingDropsOnlyThisBooksListAnswers) {
+  const auto now = +[] { return tab_screens::Revisions{}; };
+  const auto listed = [&](const std::string& path, const float onCard) {
+    return tab_screens::bookFacts().percent(path, now, [onCard] { return onCard; });
+  };
+  const std::function<bool()> clears[] = {[] { return clearBookCachePreservingUserState("/a.epub"); },
+                                          [this] { return clearBookCacheDirectoryPreservingStats(cachePath); }};
+  for (const auto& clear : clears) {
+    tab_screens::bookChanged({});
+    listed(cachePath, 10.0f);
+    listed("/.crosspoint/epub_other", 20.0f);
+    ASSERT_TRUE(clear());
+    EXPECT_EQ(listed(cachePath, 11.0f), 11.0f);
+    EXPECT_EQ(listed("/.crosspoint/epub_other", 21.0f), 20.0f);
+  }
 }
 
 TEST_F(BookCacheUtilsTest, ReplacementPreservesParkedReaderCheckpointAndHistory) {

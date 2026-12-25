@@ -177,6 +177,7 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #include "simulator/SimulatorSmokeTest.h"
 #endif
 #include "util/BatteryDiagnosticLog.h"
+#include "util/BookListFacts.h"
 #include "util/ButtonNavigator.h"
 #include "util/ButtonShortcutController.h"
 #include "util/Dictionary.h"
@@ -527,6 +528,9 @@ static bool syncStorageBeforeTransition() {
     LOG_ERR("MAIN", "SD card does not answer; nothing more to save, going on");
     return true;
   }
+  // The last saves may not have reached the card: the lists read every book from it again.
+  tab_screens::bookChanged({});
+  tab_screens::invalidate();
   return Storage.syncFilesystem();
 #endif
 }

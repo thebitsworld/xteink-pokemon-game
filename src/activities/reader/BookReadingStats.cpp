@@ -438,13 +438,13 @@ bool BookReadingStats::save(const std::string& cachePath) const {
   writeLe16(data, 73, paceFractionMillis);
   memcpy(data + STATS_FILE_SIZE_V6, counterId.bytes.data(), counterId.bytes.size());
 
-  noteChanged();
+  noteChanged(cachePath);
   const bool written = two_slot::write("STATS", statsPath.c_str(), backupPath.c_str(), data, sizeof(data),
                                        [](const uint8_t* bytes, size_t size) {
                                          return size == STATS_FILE_SIZE && bytes[0] == STATS_FILE_VERSION &&
                                                 validPaceFraction(bytes);
                                        });
-  noteChanged();  // also after: a list reading during the write must not keep the old answer
+  noteChanged(cachePath);  // also after: a list reading during the write must not keep the old answer
   return written;
 }
 
@@ -488,5 +488,7 @@ bool BookReadingStats::remove(const std::string& cachePath) {
   // The newest valid slot remains recoverable if this reset write fails.
   BookReadingStats fresh;
   fresh.counterId = StatsCounterId::create();
-  return ok && fresh.save(cachePath);
+  const bool saved = ok && fresh.save(cachePath);
+  noteChanged(cachePath);
+  return saved;
 }

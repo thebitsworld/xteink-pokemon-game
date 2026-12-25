@@ -372,7 +372,7 @@ bool preserveUserStateFiles(const std::string& cachePath, const std::vector<Reso
 }
 
 bool clearBookCacheForPath(const std::string& path) {
-  BookReadingStats::noteChanged();  // the book's stats go with its cache
+  BookReadingStats::noteChanged(getBookCachePath(path));  // the book's stats go with its cache
   if (FsHelpers::hasEpubExtension(path)) {
     return Epub(path, "/.crosspoint").clearCache();
   }
@@ -488,6 +488,7 @@ bool clearBookCachePreservingUserState(const std::string& path, const bool sourc
 }
 
 bool clearBookCacheDirectoryPreservingStats(const std::string& cachePath) {
+  BookReadingStats::noteChanged(cachePath);  // its saved percentage goes
   return clearCacheDirectoryPreservingFiles(cachePath, CACHE_CLEAR_USER_STATE_FILES,
                                             std::size(CACHE_CLEAR_USER_STATE_FILES), true, "clear_preserve_");
 }

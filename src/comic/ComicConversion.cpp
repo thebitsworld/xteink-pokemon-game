@@ -28,6 +28,8 @@
 #include <mutex>
 #include <vector>
 
+#include "util/BookListFacts.h"
+
 extern GfxRenderer renderer;
 
 namespace comic_convert {
@@ -449,6 +451,7 @@ bool finish(Job& job) {
   if (!Storage.rename(job.map().c_str(), map.c_str()) || !Storage.rename(job.data().c_str(), book.c_str())) {
     return false;
   }
+  tab_screens::bookChanged(job.cache);  // its progress counts the converted screens from now on
   Storage.remove(job.table().c_str());
   Storage.remove(job.state().c_str());
   Storage.remove((job.dir + OPTIONS_NAME).c_str());

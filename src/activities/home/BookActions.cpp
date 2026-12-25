@@ -15,7 +15,6 @@
 
 #include <algorithm>
 #include <cstdio>
-#include <mutex>
 #include <vector>
 
 #include "BookmarkStore.h"
@@ -26,7 +25,6 @@
 #include "GlobalActions.h"
 #include "RecentBookProgress.h"
 #include "RecentBooksStore.h"
-#include "util/TabScreensEpoch.h"
 #include "activities/RenderLock.h"
 #include "activities/network/StatsUploadActivity.h"
 #include "activities/reader/BookReadingStats.h"
@@ -255,7 +253,7 @@ bool canSendNearby(const std::string& path) {
 }
 
 void clearFileMetadata(const std::string& fullPath) {
-  BookReadingStats::noteChanged();
+  BookReadingStats::noteChanged(RecentBookProgress::cachePathFor(fullPath));
   if (FsHelpers::hasEpubExtension(fullPath)) {
     Epub(fullPath, "/.crosspoint").clearCache();
     BookmarkStore::deleteForFilePath(fullPath, "epub");
@@ -297,8 +295,7 @@ std::unique_ptr<Activity> createReadingStatsActivity(GfxRenderer& renderer, Mapp
   }
 
   const RecentBook book{fullPath, title, {}, {}};
-  const float progress = FsHelpers::hasEpubExtension(fullPath) ? RecentBookProgress::loadCachedEpubPercent(book)
-                                                               : RecentBookProgress::loadPercent(book);
+  const float progress = RecentBookProgress::loadPercentForList(book);
   const BookReadingStats stats = BookReadingStats::load(cachePath);
   const GlobalReadingStats global = GlobalReadingStats::load();
   auto activity =
@@ -377,37 +374,12 @@ namespace {
 bool isBookCompletedOnCard(const std::string& fullPath);
 }  // namespace
 
-// Answers kept in RAM until a book's stats are saved, a cache is cleared or a path on the card changes: the Library
-// asked again for every recent book and every cell on each visit, ~70 ms a book on the X4 Pro (2026-12-17).
+// Answers kept in RAM until that book's stats are saved, its cache is cleared or a path on the card changes: the
+// Library asked again for every recent book and every cell on each visit, ~70 ms a book on the X4 Pro (2026-12-17).
 bool isBookCompletedForList(const std::string& fullPath) {
-  struct Known {
-    std::string path;
-    bool completed;
-  };
-  static std::mutex mutex;
-  static std::vector<Known> known;
-  static uint32_t statsRevision = UINT32_MAX, pathRevision = UINT32_MAX;
-  constexpr size_t MAX_KNOWN = tab_screens::cacheEntries(96);
-  {
-    std::lock_guard<std::mutex> lock(mutex);
-    const uint32_t stats = BookReadingStats::revision(), paths = library::libraryPathRevision();
-    if (stats != statsRevision || paths != pathRevision) {
-      known.clear();
-      statsRevision = stats;
-      pathRevision = paths;
-    }
-    for (const auto& k : known) {
-      if (k.path == fullPath) return k.completed;
-    }
-  }
-  const uint32_t statsBefore = BookReadingStats::revision();
-  const bool completed = isBookCompletedOnCard(fullPath);
-  std::lock_guard<std::mutex> lock(mutex);
-  if (BookReadingStats::revision() == statsBefore && statsRevision == statsBefore) {
-    if (known.size() >= MAX_KNOWN) known.erase(known.begin());
-    known.push_back({fullPath, completed});
-  }
-  return completed;
+  return tab_screens::bookFacts().finished(RecentBookProgress::cachePathFor(fullPath),
+                                           &RecentBookProgress::listRevisions,
+                                           [&fullPath] { return isBookCompletedOnCard(fullPath); });
 }
 
 namespace {

@@ -2,7 +2,6 @@
 
 #include <Arduino.h>
 #include <Bitmap.h>
-#include <Epub.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
 #include <HalClock.h>
@@ -13,7 +12,6 @@
 #include <LibraryBuilder.h>
 #include <Logging.h>
 #include <Memory.h>
-#include <Xtc.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -68,16 +66,6 @@
 #endif
 #endif
 
-namespace {
-
-
-float bookPercent(const RecentBook& book) {
-  return FsHelpers::hasEpubExtension(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
-                                                : RecentBookProgress::loadPercent(book);
-}
-
-}  // namespace
-
 InkHomeActivity::InkHomeActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
                                  HalDisplay::RefreshMode firstRefresh)
     : Activity("Home", renderer, mappedInput), firstRefresh_(firstRefresh) {}
@@ -103,28 +91,9 @@ void InkHomeActivity::loadData() {
   books_.clear();
   RECENT_BOOKS.ensureLoaded();
   const size_t maxBooks = carousel_ ? CAROUSEL_BOOKS : 1;
-  // 2026-12-17: kept in RAM while the reader stays on the tab screens (tab_screens::epoch) and the recent list, the
-  // card's paths and the books' stats are unchanged; each visit read every book's cover path and progress again
-  // (~180 ms on the X4 Pro).
-  struct BooksCache {
-    bool valid = false;
-    uint32_t epoch = 0, paths = 0, stats = 0;
-    size_t maxBooks = 0;
-    std::vector<std::string> recentPaths;
-    std::vector<Book> books;
-  };
-  static BooksCache booksCache;
-  std::vector<std::string> recentPaths;
-  recentPaths.reserve(RECENT_BOOKS.getBooks().size());
-  for (const auto& book : RECENT_BOOKS.getBooks()) recentPaths.push_back(book.path);
-  const bool booksCached = booksCache.valid && booksCache.epoch == tab_screens::epoch() &&
-                           booksCache.paths == library::libraryPathRevision() &&
-                           booksCache.stats == BookReadingStats::revision() && booksCache.maxBooks == maxBooks &&
-                           booksCache.recentPaths == recentPaths;
-  if (booksCached) books_ = booksCache.books;
-  const uint32_t booksEpoch = tab_screens::epoch(), booksPaths = library::libraryPathRevision(),
-                 booksStats = BookReadingStats::revision();
-  for (const auto& book : booksCached ? std::vector<RecentBook>{} : RECENT_BOOKS.getBooks()) {
+  // Everything asked here is answered from RAM until that book changes (RecentBooksStore::isMissing,
+  // tab_screens::bookFacts); it used to be ~180 ms of card reads a visit on the X4 Pro.
+  for (const auto& book : RECENT_BOOKS.getBooks()) {
     if (books_.size() >= maxBooks) break;
     if (RecentBooksStore::isMissing(book)) {
       LOG_INF("HOME", "Recent skipped (missing): %s", book.path.c_str());
@@ -133,28 +102,13 @@ void InkHomeActivity::loadData() {
     Book entry;
     entry.book = book;
     if (entry.book.coverBmpPath.empty()) {
-      if (FsHelpers::hasEpubExtension(book.path)) {
-        auto epub = makeUniqueNoThrow<Epub>(book.path, "/.crosspoint");
-        if (epub) entry.book.coverBmpPath = epub->getThumbBmpPath();
-      } else if (FsHelpers::hasXtcExtension(book.path)) {
-        auto xtc = makeUniqueNoThrow<Xtc>(book.path, "/.crosspoint");
-        if (xtc) entry.book.coverBmpPath = xtc->getThumbBmpPath();
-      }
+      entry.book.coverBmpPath = RecentBookProgress::coverSourceForList(book.path);
     }
-    entry.percent = bookPercent(entry.book);
+    entry.percent = RecentBookProgress::loadPercentForList(entry.book);
     books_.push_back(std::move(entry));
   }
-  if (!booksCached) {
-    booksCache.valid = true;
-    booksCache.epoch = booksEpoch;
-    booksCache.paths = booksPaths;
-    booksCache.stats = booksStats;
-    booksCache.maxBooks = maxBooks;
-    booksCache.recentPaths = std::move(recentPaths);
-    booksCache.books = books_;
-  }
   carouselIndex_ = std::clamp(carouselIndex_, 0, std::max(0, static_cast<int>(books_.size()) - 1));
-  if (!booksCached) LOG_INF("HOME", "Recent books: %u stored, %u shown", static_cast<unsigned>(RECENT_BOOKS.getBooks().size()),
+  LOG_INF("HOME", "Recent books: %u stored, %u shown", static_cast<unsigned>(RECENT_BOOKS.getBooks().size()),
           static_cast<unsigned>(books_.size()));
 
   const uint32_t booksAt = millis();
@@ -162,10 +116,11 @@ void InkHomeActivity::loadData() {
   hasWeek_ = false;
   hasAverage_ = false;
   ReadingStatsDateTime now;
-  // The week's reading, kept like the books above (and for the same day): ~115 ms a visit before.
+  // The week's reading, kept until time is read or a screen that may change it is entered (and for the same day):
+  // ~115 ms a visit before.
   struct WeekCache {
     bool valid = false;
-    uint32_t epoch = 0, stats = 0, today = 0;
+    uint32_t epoch = 0, week = 0, today = 0;
     bool hasToday = false, hasAverage = false;
     uint32_t todaySeconds = 0, averageSeconds = 0;
     uint32_t weekSeconds[7] = {};
@@ -174,7 +129,7 @@ void InkHomeActivity::loadData() {
   };
   static WeekCache weekCache;
   if (getCurrentLocalDailyReadingDateTime(now) && weekCache.valid && weekCache.epoch == tab_screens::epoch() &&
-      weekCache.stats == BookReadingStats::revision() && weekCache.today == readingStatsDayIndex(now.date)) {
+      weekCache.week == tab_screens::weekRevision() && weekCache.today == readingStatsDayIndex(now.date)) {
     hasToday_ = weekCache.hasToday;
     hasAverage_ = weekCache.hasAverage;
     todaySeconds_ = weekCache.todaySeconds;
@@ -184,7 +139,7 @@ void InkHomeActivity::loadData() {
     streak_ = weekCache.streak;
     hasWeek_ = true;
   } else if (getCurrentLocalDailyReadingDateTime(now)) {
-    const uint32_t weekEpoch = tab_screens::epoch(), weekStats = BookReadingStats::revision();
+    const uint32_t weekEpoch = tab_screens::epoch(), weekRevision = tab_screens::weekRevision();
     const uint32_t today = readingStatsDayIndex(now.date);
     // The week in one pass (one read per month file); summarize() and a secondsFor() per day read each day's month
     // again, ~0.36 s on the Plus (PLAN 157). summarize() still answers when a month could not be read.
@@ -211,7 +166,7 @@ void InkHomeActivity::loadData() {
     hasWeek_ = true;
     weekCache.valid = true;
     weekCache.epoch = weekEpoch;
-    weekCache.stats = weekStats;
+    weekCache.week = weekRevision;
     weekCache.today = today;
     weekCache.hasToday = hasToday_;
     weekCache.hasAverage = hasAverage_;
