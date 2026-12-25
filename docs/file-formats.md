@@ -1712,7 +1712,7 @@ anchor behavior introduced in version 45. It includes:
   (contents targets are always kept): the reader finds those on demand in the cached chapter HTML and maps their
   text position to a page, so the map's format does not depend on them. Stored text offsets also count the
   descriptions (alt) of images laid out as text (in tables, Images = Placeholder, images that cannot be read), which
-  the HTML alone does not tell; after such images the reader looks further on for the anchor's own word
+  the HTML alone does not tell: a link found on demand after such images can open an earlier page
 - paragraph and list-item LUTs used by KOReader sync page refinement
 - visible-text-offset LUT used to resolve page positions across reflow and sync
 - optional per-word Focus Reading split metadata
