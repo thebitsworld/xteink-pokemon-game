@@ -1115,7 +1115,9 @@ firmware up to v2.19.x shows it in this layout, and it is tried again in another
 layout or when the book is next opened. That is the case for an empty quote, a
 quote whose words are found at two of the places, a table column selection with
 other cells in between, and a range saved when memory was short for some of the
-descriptions only. Chapters without descriptions leave the byte alone.
+descriptions only. In that last case a quote of one word can also be taken for
+another copy of the word, when one stands exactly at a place that is tried.
+Chapters without descriptions leave the byte alone.
 
 Older firmware reads these files and rewrites that byte as 0, whatever the range
 counts. After a downgrade a range settled before may therefore be drawn too early
@@ -1444,7 +1446,7 @@ struct ImageText {
     u16 sourceLength;    // the same, or would have counted if drawn
     u8 drawn;            // in this layout: the Images setting and free memory decide
 };
-u16 count;               // at most 256
+u16 count;               // at most 256; drawn ones take the room of others
 ImageText images[count];
 ```
 
