@@ -2,11 +2,25 @@
 
 Danh sách **duy nhất** mọi việc còn lại, việc cần thử trên máy, ý tưởng và quyết định của chủ dự án. Mỗi mục có số
 cố định để gọi tên ("làm 12, 15"); mục xong thì chuyển xuống "Đã có / đã xong", không đánh số lại. Chi tiết kỹ thuật
-nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-25 (dọn: 154, 198, 199 sang "Đã xong", 151, 174 sang "Đã bỏ"). Trước đó 2026-12-23 (mới 205-215 học từ CrossInk 2.1.0 RC, mục P2). Trước đó 2026-12-22 (phát hành v2.19.1: 204 X4 Classic lật trang và bóng chữ; phát hành v2.19.0: 201; mới 202, 203; trước đó v2.18.0: 198, 199, 200; 200 gộp vào main, chờ thử trên máy; mới 200 font có sẵn chỉ còn chữ Anh / Việt, font đi kèm gói ngôn ngữ; mới 198 Vạn Quyển hiện máu, 199 hình tượng nam / nữ). Trước đó 2026-12-18 (phát hành v2.17.0: 197 quét mượt hơn, thêm Chéo / Phải sang trái, 196 thanh thiên kiếp; mới 197 hiệu ứng chuyển màn kiểu quét trên Plus; phát hành v2.16.0: 8 tay cầm Bluetooth Plus, 194 log nút nguồn X4C; 8 tay cầm Bluetooth trên Plus sửa, chủ thử: chạy; phát hành v2.15.0; mới 196 thanh máu Vạn Quyển sau menu; 195 điều khiển thống nhất: chủ duyệt, merge vào main; mới 194 X4C Desk nháy màn / mở lại; 193 tab Pokémon và Vạn Quyển là trang có nút vào game: chủ duyệt, merge vào main; 134 app Lua trong vùng an toàn, đã chụp lại kiểm; bỏ Bazaar, Block Drop, Cult Ledger, Toy Front; 20 bỏ (sạc ~888 mA ở 71%); B2 v2.13.0 chủ thử: ổn, đóng nhóm, 188 sang K; 8 bỏ; 9, 109 ổn. Trước đó cùng ngày: 149, 186, 143 sửa; 156, 192, 3 và việc thử trên Plus 10, 72-76, 80, 81, 83, 107, 108 bỏ). Trước đó 2026-12-17 đêm (phát hành v2.14.0; X4 bỏ Desk, Desk PC tắt mặc định, 189 xong, Vạn Quyển X4; mới 192; 191 X4 Classic theo X4 Pro; mới 190 nghe nhạc MP3 / FLAC; 4-7 và 49 thử trên máy: ổn; phát hành v2.13.0: nhóm B2 178, 180-185 và việc ngày 17; 53, 115 bỏ; đối chiếu lại với main d0ed2650c, đã push: 3, 160, 161, 163, 166, 167 và phần nhỏ của 134 đã làm; 114, 142, 177, 187 bỏ; 148 / 179 smoke đã sửa). Trước đó cùng ngày (đối chiếu với code: mục đã làm ở nhóm A chuyển sang B2 "Trên main, chưa phát hành", 157-158 sang "Đã xong", CBZ 119/144-147 sang "Đã bỏ", 162 và 164 đã có sẵn, 152 gộp vào 179; mới 186-188). Trước đó cùng ngày (180 TTF đầy đủ mọi máy có PSRAM; 185 font giao diện Plus gọn lại, nén, giải nén lên PSRAM: đã làm; Hỏi AI bật lại trên Plus - 184). Trước đó 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
+nằm ở các file được dẫn link. Cập nhật lần cuối: 2026-12-25 (dọn: 154, 198, 199 sang "Đã xong", 120, 121, 129, 151, 174 sang "Đã bỏ"; chủ chọn việc, xem "Việc đã chọn"). Trước đó 2026-12-23 (mới 205-215 học từ CrossInk 2.1.0 RC, mục P2). Trước đó 2026-12-22 (phát hành v2.19.1: 204 X4 Classic lật trang và bóng chữ; phát hành v2.19.0: 201; mới 202, 203; trước đó v2.18.0: 198, 199, 200; 200 gộp vào main, chờ thử trên máy; mới 200 font có sẵn chỉ còn chữ Anh / Việt, font đi kèm gói ngôn ngữ; mới 198 Vạn Quyển hiện máu, 199 hình tượng nam / nữ). Trước đó 2026-12-18 (phát hành v2.17.0: 197 quét mượt hơn, thêm Chéo / Phải sang trái, 196 thanh thiên kiếp; mới 197 hiệu ứng chuyển màn kiểu quét trên Plus; phát hành v2.16.0: 8 tay cầm Bluetooth Plus, 194 log nút nguồn X4C; 8 tay cầm Bluetooth trên Plus sửa, chủ thử: chạy; phát hành v2.15.0; mới 196 thanh máu Vạn Quyển sau menu; 195 điều khiển thống nhất: chủ duyệt, merge vào main; mới 194 X4C Desk nháy màn / mở lại; 193 tab Pokémon và Vạn Quyển là trang có nút vào game: chủ duyệt, merge vào main; 134 app Lua trong vùng an toàn, đã chụp lại kiểm; bỏ Bazaar, Block Drop, Cult Ledger, Toy Front; 20 bỏ (sạc ~888 mA ở 71%); B2 v2.13.0 chủ thử: ổn, đóng nhóm, 188 sang K; 8 bỏ; 9, 109 ổn. Trước đó cùng ngày: 149, 186, 143 sửa; 156, 192, 3 và việc thử trên Plus 10, 72-76, 80, 81, 83, 107, 108 bỏ). Trước đó 2026-12-17 đêm (phát hành v2.14.0; X4 bỏ Desk, Desk PC tắt mặc định, 189 xong, Vạn Quyển X4; mới 192; 191 X4 Classic theo X4 Pro; mới 190 nghe nhạc MP3 / FLAC; 4-7 và 49 thử trên máy: ổn; phát hành v2.13.0: nhóm B2 178, 180-185 và việc ngày 17; 53, 115 bỏ; đối chiếu lại với main d0ed2650c, đã push: 3, 160, 161, 163, 166, 167 và phần nhỏ của 134 đã làm; 114, 142, 177, 187 bỏ; 148 / 179 smoke đã sửa). Trước đó cùng ngày (đối chiếu với code: mục đã làm ở nhóm A chuyển sang B2 "Trên main, chưa phát hành", 157-158 sang "Đã xong", CBZ 119/144-147 sang "Đã bỏ", 162 và 164 đã có sẵn, 152 gộp vào 179; mới 186-188). Trước đó cùng ngày (180 TTF đầy đủ mọi máy có PSRAM; 185 font giao diện Plus gọn lại, nén, giải nén lên PSRAM: đã làm; Hỏi AI bật lại trên Plus - 184). Trước đó 2026-12-16 (bỏ Hỏi AI mọi máy, Plus giữ trợ lý - 184; 178 hướng dẫn bắt đầu đã làm; phát hành v2.12.0; 177 cỡ chữ giao diện Nhỏ; 175-176 đồng bộ ngày giờ: thêm rồi bỏ, máy thật đã đồng bộ được; 157 sửa (Plus Hôm nay 1,45 -> 0,42 s), 158 làm (X3 bìa đi tiếp sau khi bị dừng); bỏ các nhãn "chưa phát hành" đã cũ). Trước đó 2026-12-15 (mục P 161-174: học từ CrossPoint 2.1.0; v2.11.1 sửa đồng bộ giờ). Trước đó cùng ngày (dọn tài liệu trước v2.11.0: việc còn mở trong CLAUDE.md chuyển vào đây thành 159-160; Thư viện quét tiếp, hiện sách dần, mở tệp theo vị trí đã nhớ - 153; mới 156-158). Trước đó 2026-12-14 (bìa sách một kích thước, tạo khi mở sách, log RAM 150). Đối chiếu từng mục với code lần cuối 2026-12-05: mục nào có sẵn thì
 chuyển xuống "Đã có trong code", mục có một phần thì chỉ ghi phần còn thiếu.
 
 Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(máy)** = đã có code, chờ thử trên máy thật;
 **(một phần)** = code đã có một phần, mục ghi phần còn thiếu.
+
+## Việc đã chọn (chủ quyết 2026-12-25)
+
+Chủ chọn làm hết các mục dưới đây, giao theo team; mỗi team một nhánh, chủ duyệt rồi mới gộp vào main. Chi tiết từng
+mục ở nhóm của nó. Thứ tự các đợt do Claude đề xuất, đổi được. Mục sửa chung một chỗ thì để cùng đợt, cùng team.
+
+- **Đợt 1, sửa lỗi:** team Đồng bộ 202, 203; team Đọc sách 208, 209; team Hệ thống 205, 206, 211.
+- **Đợt 2, dàn trang và Thư viện:** 207, 210 (cùng đổi phiên bản cache chương với 208, nên phát hành chung), 188.
+- **Đợt 3, tốc độ và màn hình:** 214, 168, 169, 170, 66. Đo trước khi làm.
+- **Đợt 4, giao diện:** 213, 215, 171, 173, 130, 134.
+- **Đợt 5, mạng và nội dung:** 125, 172, 123, 124, 126, 127, 59, 60, 122, 61.
+- **Cuối cùng:** 212.
+
+**Tạm chưa làm:** mọi việc riêng cho Plus: 190, 128 và nhóm AI 84-104.
 
 ## A. Lỗi đang mở
 
@@ -220,7 +234,7 @@ Không còn việc (62-64 bỏ, 2026-12-06).
 66. [vừa] **D** ngăn xếp render sang PSRAM (chỉ X4 Pro: trên Plus tác vụ render đọc flash), **E** RAM mất sau một
     vòng Wi-Fi (X4 Pro). (F, G bỏ 2026-12-18, xem "Đã bỏ".) Flash hiện (v2.14.0, đo 2026-12-18): X3 / X4 98,8% (còn 78 KB), X4 Pro 99,3% (còn 48 KB, gần đầy),
     X4 Classic 96,1% (còn 249 KB), Plus 91,4% (còn 697 KB).
-    Chủ dự án 2026-12-06: chưa làm.
+    Chủ dự án 2026-12-06: chưa làm; 2026-12-25: làm (đợt 3).
 200. **(máy)** [lớn] **Font có sẵn chỉ còn chữ Anh / Việt, font đi kèm gói ngôn ngữ** (chủ chọn 2026-12-20; phần
      plugin CrossInk giữ lại; thay cho 66 F đã bỏ). **Đã làm (v2.18.0, 2026-12-20, nhánh `feat/en-vi-fonts`), chờ chủ thử
      trên máy.** Font có sẵn (notosans 8-16, notoui 10-18) chỉ còn chữ Latin (Anh, Việt, Pháp, Đức,
@@ -403,7 +417,7 @@ Không còn việc (62-64 bỏ, 2026-12-06).
 
 188. [nhỏ] **Lần đầu vào Thư viện sau khi đọc sách vẫn đọc thẻ** (X4 Pro onEnter ~1,3 s: "đang đọc" 744 ms cho 10
      sách, trang 574 ms). Đề xuất: bộ nhớ đệm giữ theo từng sách, chỉ bỏ mục của sách vừa lưu thống kê thay vì xoá cả bộ.
-     Chờ chủ chọn. (Chuyển từ nhóm B2 khi B2 đóng, 2026-12-18.)
+     Chủ chọn làm 2026-12-25. (Chuyển từ nhóm B2 khi B2 đóng, 2026-12-18.)
 
 ## L. Ý tưởng AI cho Plus (đề xuất 2026-12-06, chờ chủ dự án chọn)
 
@@ -472,10 +486,6 @@ nạp firmware trên web có sao lưu, cập nhật qua Wi-Fi và thẻ SD. Ph�
 
 (119, 144-147 truyện tranh CBZ: gỡ khỏi firmware 2026-12-16, xem "Đã bỏ".)
 
-120. [vừa] **Màn chờ kiểu thẻ** thêm vào Book card: thẻ tên / thẻ ID, ghi chú ghim, cuống vé, ghép bìa giá sách, bìa
-    sách toàn màn hình; tùy chọn **mã PIN 4 số** khi mở máy.
-121. [nhỏ] **Khối lễ hội trên Hôm nay**: 13 dịp theo âm lịch và dương lịch, đếm ngược ngày (đã có lịch âm của Desk
-    và lễ của Vạn Quyển để dùng lại).
 122. [vừa] **Thói quen và Việc cần làm** (habit tracker, to-do): app Lua trong App Store; gộp phần việc cần làm của 59.
 123. [nhỏ] **OPDS "Kho Sách"** (khosach.mnd.vn) làm mục có sẵn cho người Việt - xem trang và điều khoản trước.
 124. [vừa] **Tải từ điển và giọng đọc qua Wi-Fi từ máy** (TSM: gói giọng `tsm-voices.zip` 4,3 MB; từ điển Việt-Việt,
@@ -486,8 +496,6 @@ nạp firmware trên web có sao lưu, cập nhật qua Wi-Fi và thẻ SD. Ph�
     đừng mở Serial Monitor khi đang chạy), ghi chú phát hành và SHA-256 đọc từ một manifest.
 128. [vừa] **Ghi âm** (Plus, micro sẵn có) không cần AI: lưu vào thẻ, nghe lại qua loa hoặc tai nghe Bluetooth (97
     là bản có AI chép lời).
-129. [nhỏ] **Kiểu trang "mép giấy"**: góc trang gấp, tên chương và % ở chân trang, như một kiểu thanh trạng thái;
-    và kiểm tra menu đọc sách có làm xô chữ không (TSM ghi "menu không làm xô chữ").
 130. [nhỏ] **Đồng hồ nhiều mặt** cho Desk (TSM có 7 mặt đồng hồ).
 
 Từng ghi cho 53 (kiểu màn hình chính, đã bỏ 2026-12-17): TSM có 5 kiểu (Giá sách gỗ, Bàn đọc, Đơn giản, Tạp chí, Cổ điển) và "Tự chọn" 8 bố
@@ -629,6 +637,8 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã bỏ (quyết định của chủ dự án)
 
+- 2026-12-25: **120** màn chờ kiểu thẻ và mã PIN; **121** khối lễ hội trên Hôm nay; **129** kiểu trang "mép giấy"
+  (ba ý từ TSM Reader).
 - 2026-12-25: **174** chữ Ấn Độ (Indic) không cần HarfBuzz (CrossPoint #3787) và font Nhật / Trung trong Manage Fonts
   (#4405, #4662, #4674). Cùng ngày xóa hai trang tài liệu của CrossInk về máy fork không hỗ trợ (EEGO A4, Picco).
 - 2026-12-18: **20** sạc nhanh hơn trên Plus: chủ đo dòng sạc ~888 mA ở 71% (cục sạc thường), đã ngang mặc định 1000 mA
