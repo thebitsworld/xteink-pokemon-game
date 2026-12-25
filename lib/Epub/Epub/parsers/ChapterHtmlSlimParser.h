@@ -324,6 +324,8 @@ class ChapterHtmlSlimParser {
   void skipCurrentElement();
   void skipDescendantsOfCurrentElement();
   void imageDescription(const char* text, size_t length);
+  static constexpr uint32_t IMAGE_LABEL_CHARACTERS = sizeof("[Image: ]") - 1;
+  void noteImageDescription(const char* text, size_t length, uint32_t labelCharacters, bool drawn);
   bool shouldAbortForLowMemory(const char* stage);
   bool startNewPage(const char* reason);
   void startNewTextBlock(const BlockStyle& blockStyle);

@@ -2,6 +2,7 @@
 
 #include <Epub/parsers/AnchorTextPosition.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 
@@ -31,6 +32,33 @@ std::optional<uint16_t> pageNear(Section& section, const uint32_t start, const u
       const auto page = section.loadPage(candidate);
       if (page && pageHolds(*page, start, end, eachWord)) return static_cast<uint16_t>(candidate);
     }
+  }
+  return std::nullopt;
+}
+
+// The page with the word at `offset`, from an estimate at most 8 pages off. Pages follow the source text, so the search
+// goes one way only and ends where the offset lies between two words.
+template <typename Section, typename EachWord>
+std::optional<uint16_t> pageAt(Section& section, const uint32_t offset, const uint16_t estimate, EachWord&& eachWord) {
+  int direction = 0;
+  for (int number = estimate, steps = 0; steps <= 8 && number >= 0 && number < static_cast<int>(section.pageCount);
+       ++steps) {
+    const auto page = section.loadPage(number);
+    if (!page) return std::nullopt;
+    if (pageHolds(*page, offset, offset + 1, eachWord)) return static_cast<uint16_t>(number);
+    uint32_t start = UINT32_MAX, end = 0;
+    eachWord(*page, [&](const auto& source, const char*) {
+      if (source.valid()) {
+        start = std::min<uint32_t>(start, source.start);
+        end = std::max<uint32_t>(end, source.end);
+      }
+      return true;
+    });
+    int next = direction ? direction : 1;  // past a page without text
+    if (start < end) next = offset < start ? -1 : offset >= end ? 1 : 0;
+    if (next == 0 || next == -direction) return std::nullopt;
+    direction = next;
+    number += direction;
   }
   return std::nullopt;
 }

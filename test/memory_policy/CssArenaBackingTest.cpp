@@ -101,6 +101,44 @@ TEST_F(CssArenaBackingTest, IncrementalLargeTableUsesExactDiskRulesOnlyWithoutPs
   }
 }
 
+// A chapter of styled paragraphs with styled spans, over a stylesheet of 345 rules read from the card: the rules file
+// is opened once, however long the chapter is, and is not left open.
+TEST_F(CssArenaBackingTest, DiskRulesOpenTheCacheOncePerBuildStep) {
+  fakeheap::reset(false);
+  std::string text = "p { text-indent: 1em; } span { color: black; }";
+  for (unsigned i = 0; i < 343; ++i) text += ".rule" + std::to_string(i) + "{font-weight:bold;}";
+  Storage.put("input.css", {text.begin(), text.end()});
+  FsFile file;
+  ASSERT_TRUE(Storage.openFileForRead("test", "input.css", file));
+  CssParser writer("book");
+  ASSERT_TRUE(writer.loadFromStream(file));
+  ASSERT_TRUE(file.close());
+  ASSERT_TRUE(writer.saveToCache());
+  writer.clear();
+
+  const std::string cache = "book/css_rules.cache";
+  for (const unsigned paragraphs : {20u, 200u}) {
+    CssParser css("book");
+    fakeheap::internal.free = fakeheap::internal.largest = 180 * 1024;
+    ASSERT_TRUE(css.loadFromCache(CssParser::CacheLoadMode::PrioritizeLayoutHeap));
+    EXPECT_EQ(Storage.openHandles(cache), 0);
+    const size_t opens = Storage.data(cache).opens, reads = Storage.data(cache).readCalls;
+    for (unsigned i = 0; i < paragraphs; ++i) {
+      EXPECT_TRUE(css.resolveStyle("p", "rule1").hasFontWeight());
+      for (const char* name : {"rule2", "rule3", "rule4", "rule5"})
+        EXPECT_TRUE(css.resolveStyle("span", name).hasFontWeight());
+    }
+    EXPECT_EQ(Storage.data(cache).opens - opens, 1u);
+    std::cout << paragraphs << " paragraphs: " << Storage.data(cache).opens - opens << " opens, "
+              << Storage.data(cache).readCalls - reads << " reads\n";
+    css.releaseCacheFile();
+    EXPECT_EQ(Storage.openHandles(cache), 0);
+    EXPECT_TRUE(css.resolveStyle("p", "rule300").hasFontWeight());  // opens it again
+    css.clear();
+    EXPECT_EQ(Storage.openHandles(cache), 0);
+  }
+}
+
 TEST_F(CssArenaBackingTest, IncrementalSmallTableStillHydrates) {
   fakeheap::reset(false);
 
@@ -642,7 +680,7 @@ TEST_F(CssArenaBackingTest, DiskMemoDoesNotCacheReadFailuresOrCrossBooks) {
 TEST_F(CssArenaBackingTest, DiskMemoEvictionAndLongSelectorsKeepDiskFallbackCorrect) {
   fakeheap::reset(false);
   std::string text;
-  for (int i = 0; i < 9; ++i) text += ".c" + std::to_string(i) + " { font-size: " + std::to_string(100 + i) + "%; }";
+  for (int i = 0; i < 20; ++i) text += ".c" + std::to_string(i) + " { font-size: " + std::to_string(100 + i) + "%; }";
   const std::string longClass(80, 'x');
   text += "." + longClass + " { font-size: 250%; }";
   Storage.put("input", {text.begin(), text.end()});
@@ -655,10 +693,12 @@ TEST_F(CssArenaBackingTest, DiskMemoEvictionAndLongSelectorsKeepDiskFallbackCorr
   fakeheap::internal.free = 40 * 1024;
   ASSERT_TRUE(css.loadFromCache());
   for (int pass = 0; pass < 3; ++pass)
-    for (int i = 0; i < 9; ++i) EXPECT_EQ(css.resolveStyle("p", "c" + std::to_string(i)).fontSize.value(), 100 + i);
+    for (int i = 0; i < 20; ++i) EXPECT_EQ(css.resolveStyle("p", "c" + std::to_string(i)).fontSize.value(), 100 + i);
   EXPECT_EQ(css.resolveStyle("p", longClass).fontSize.value(), 250);
   const auto before = Storage.data("book/css_rules.cache").readBytes;
   EXPECT_EQ(css.resolveStyle("p", longClass).fontSize.value(), 250);
+  EXPECT_EQ(Storage.data("book/css_rules.cache").readBytes, before);
+  EXPECT_EQ(css.resolveStyle("p", "c0").fontSize.value(), 100);  // pushed out by the others
   EXPECT_GT(Storage.data("book/css_rules.cache").readBytes, before);
 }
 

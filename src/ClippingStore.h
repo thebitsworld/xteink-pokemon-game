@@ -43,6 +43,7 @@ enum class ClippingOffsetKind : uint8_t {
   CountsImageText = 0,  // drawn image descriptions count (firmware up to v2.19.x)
   Text = 1,             // they do not
   Unknown = 2,          // from the sync server, which any firmware writes to
+  // A downgrade makes ranges of the second kind look like the first: only the saved text proves a conversion.
 };
 
 struct Clipping {
@@ -68,6 +69,7 @@ struct Clipping {
   uint8_t syncKeyLength = 0;
   bool uploaded : 1 = false;
   bool scoped : 1 = false;
+  bool offsetsChecked : 1 = false;  // session-only: nothing to convert, or no reading of the range holds the text
   ClippingOffsetKind offsetKind = ClippingOffsetKind::Text;  // of sourceStart / sourceEnd
   char chapterTitle[CLIPPING_CHAPTER_TITLE_MAX] = {};
 };
@@ -208,8 +210,13 @@ class ClippingStore {
   bool cacheResolvedLayoutRange(size_t index, uint16_t page, uint16_t startWord, uint16_t endWord,
                                 uint32_t layoutSignature);
   bool cacheSourceRange(size_t index, uint32_t start, uint32_t end);
-  // Replaces a range counted another way by one counted as Text; an empty one leaves the clipping without a range.
+  // Replaces a range counted another way by one counted as Text, where the saved text was found.
   void settleSourceRange(size_t index, uint32_t start, uint32_t end);
+  // Leaves the range as it is until beginOffsetChecks() sees another chapter or layout, or the book is opened again.
+  void setOffsetsChecked(size_t index);
+  void beginOffsetChecks(uint32_t layout);
+  // The clipping's `textLength` bytes, into a buffer that has room for them.
+  bool copyClippingText(const Clipping& clipping, char* out) const;
   bool readClippingText(size_t index, std::string& out) const;
   bool readClippingPreview(size_t index, std::string& out) const;
   bool clippingTextMatchesEdges(const Clipping& clipping, std::string_view prefix, std::string_view suffix,
@@ -252,6 +259,7 @@ class ClippingStore {
   std::string bookAuthor;
   std::string storeFilePath;
   bool dirty = false;
+  uint32_t offsetChecksLayout = 0;
   std::vector<std::string> deletedIds;  // At most 256 pending deletions, persisted with the live records.
   bool loaded = false;                  // Failed or partial loads must never authorize writes.
   // Queues the book for the next Sync Clippings, once per load.
