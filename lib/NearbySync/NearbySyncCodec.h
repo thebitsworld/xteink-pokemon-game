@@ -257,6 +257,9 @@ constexpr uint8_t ACCEPT_WANTS_BOOK_FILE = 1U << 0;
 // to v2.19.x look at the bit above only, and receivers of that age never set these.
 constexpr uint8_t ACCEPT_LEAVES_POKEMON = 1U << 1;
 constexpr uint8_t ACCEPT_LEAVES_VANQUYEN = 1U << 2;
+// Beside ACCEPT_LEAVES_VANQUYEN: not switched off, but holding an earlier game
+// that waits for newer firmware.
+constexpr uint8_t ACCEPT_VANQUYEN_NEEDS_UPDATE = 1U << 3;
 bool decodeOffer(const uint8_t* data, size_t length, Offer& output);
 
 // ---- Result ------------------------------------------------------------------

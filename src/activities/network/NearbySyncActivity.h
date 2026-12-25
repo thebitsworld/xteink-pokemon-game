@@ -110,6 +110,7 @@ class NearbySyncActivity final : public Activity {
   // The game is switched off on the other reader, which leaves its save out.
   bool peerLeavesPokemon_ = false;
   bool peerLeavesVanQuyen_ = false;
+  bool peerVanQuyenNeedsUpdate_ = false;  // left out for that reason, not switched off
   bool hasStats_ = false;
   bool hasBook_ = false;
   nearby_sync::BookPositionRecord book_{};
@@ -170,6 +171,7 @@ class NearbySyncActivity final : public Activity {
   void applyBookFileSection(const nearby_sync::ContainerHeader& header);
   void applyBookSection(const nearby_sync::ContainerHeader& header);
   bool stagePokemonSection(const nearby_sync::ContainerHeader& header);
+  bool takesVanQuyen() const;
   bool stageVanQuyenSection(const nearby_sync::ContainerHeader& header);
   bool commitVanQuyenSection();
   void discardVanQuyenSection();
