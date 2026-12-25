@@ -279,6 +279,12 @@ bool commitStagedBundle() {
 
 void discardStagedBundle() { removeIfPresent(STAGING_PATH); }
 
+bool revokeCommittedBundle() {
+  if (removeIfPresent(READY_PATH)) return true;
+  LOG_ERR(LOG_TAG, "Committed bundle could not be taken back");
+  return false;
+}
+
 bool applyPendingSaveTransfer() {
   if (Storage.exists(READY_PATH)) {
     if (!moveLiveFilesToBackup()) return false;

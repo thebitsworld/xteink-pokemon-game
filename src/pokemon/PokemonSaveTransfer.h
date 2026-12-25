@@ -68,6 +68,9 @@ VerifyResult verifyStagedBundle(SaveBundleHeader& header);
 // Step 3 above. Only call after verifyStagedBundle() returned Ok.
 bool commitStagedBundle();
 void discardStagedBundle();
+// Takes step 3 back while step 4 has not begun: a sync whose other half could not be committed is reported as failed,
+// so nothing of it may be installed on the next boot. The current save was not touched yet. False if the card refuses.
+bool revokeCommittedBundle();
 // Step 4 above. True when nothing is pending or the install completed.
 bool applyPendingSaveTransfer();
 // The sender's "move" option: puts its own save into BACKUP_DIRECTORY (so a

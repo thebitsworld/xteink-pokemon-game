@@ -62,21 +62,14 @@ inline bool loadProgress(const Epub& epub, Progress& progress, const char* modul
   return loadProgressPath(epub.getCachePath() + "/progress.bin", progress, moduleName);
 }
 
-// Persists reader progress for an EPUB to its cache directory. Returns true on success.
-inline bool saveProgress(Epub& epub, int spineIndex, int pageNumber, int pageCount,
-                         const std::optional<uint32_t> visibleTextOffset = std::nullopt) {
-  if (spineIndex < 0 || spineIndex > 0xFFFF || pageNumber < 0 || pageNumber > 0xFFFF || pageCount < 0 ||
-      pageCount > 0xFFFF) {
-    LOG_ERR("ERS", "Progress values out of range: spine=%d page=%d count=%d", spineIndex, pageNumber, pageCount);
-    return false;
-  }
-  const std::string path = epub.getCachePath() + "/progress.bin";
+// Saves a position into the older slot of the book's cache directory. Writing progress.bin any other way would lose to
+// a newer slot beside it. Returns true on success.
+inline bool saveProgressFields(const std::string& bookPath, const std::string& cachePath,
+                               const progress_record::Fields& fields) {
+  const std::string path = cachePath + "/progress.bin";
   const std::string backupPath = path + ".bak";
   const auto primary = readProgressSlot("ERS", path);
   const auto backup = readProgressSlot("ERS", backupPath);
-  progress_record::Fields fields{static_cast<uint16_t>(spineIndex), static_cast<uint16_t>(pageNumber),
-                                 static_cast<uint16_t>(pageCount),  true,
-                                 visibleTextOffset.value_or(0),     visibleTextOffset.has_value()};
   const auto newest = progress_record::newest(primary, backup);
   if (newest != progress_record::NONE &&
       progress_record::sameFields(newest == progress_record::PRIMARY ? primary.fields : backup.fields, fields))
@@ -85,8 +78,22 @@ inline bool saveProgress(Epub& epub, int spineIndex, int pageNumber, int pageCou
   progress_record::encode(fields, progress_record::nextSeq(primary, backup), record);
   const auto& target = progress_record::target(primary, backup) == progress_record::PRIMARY ? path : backupPath;
   if (!writeFileInPlace("ERS", target.c_str(), record, sizeof(record))) return false;
-  ProgressBookIterator::rememberPath(epub.getPath(), epub.getCachePath());
+  ProgressBookIterator::rememberPath(bookPath, cachePath);
   return true;
+}
+
+// Persists reader progress for an EPUB to its cache directory. Returns true on success.
+inline bool saveProgress(Epub& epub, int spineIndex, int pageNumber, int pageCount,
+                         const std::optional<uint32_t> visibleTextOffset = std::nullopt) {
+  if (spineIndex < 0 || spineIndex > 0xFFFF || pageNumber < 0 || pageNumber > 0xFFFF || pageCount < 0 ||
+      pageCount > 0xFFFF) {
+    LOG_ERR("ERS", "Progress values out of range: spine=%d page=%d count=%d", spineIndex, pageNumber, pageCount);
+    return false;
+  }
+  const progress_record::Fields fields{static_cast<uint16_t>(spineIndex), static_cast<uint16_t>(pageNumber),
+                                       static_cast<uint16_t>(pageCount),  true,
+                                       visibleTextOffset.value_or(0),     visibleTextOffset.has_value()};
+  return saveProgressFields(epub.getPath(), epub.getCachePath(), fields);
 }
 
 }  // namespace EpubReaderUtils

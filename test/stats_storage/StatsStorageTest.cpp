@@ -1,4 +1,5 @@
 #include <HalStorage.h>
+#include <NearbySyncCodec.h>
 #include <esp_mac.h>
 #include <gtest/gtest.h>
 
@@ -67,6 +68,39 @@ class StatsStorageTest : public ::testing::Test {
     ASSERT_TRUE(Storage.mkdir(CACHE));
   }
 };
+
+// "Sync with nearby reader": the stats one reader exports, as another stores and sums them.
+TEST_F(StatsStorageTest, NearbySyncPayloadIsCountedOnceBesideTheLocalStats) {
+  auto sender = GlobalReadingStats::load();
+  sender.totalSessions = 11;
+  sender.totalReadingSeconds = 4000;
+  sender.completedBooks = 2;
+  sender.timeOfDaySeconds[1] = 300;
+  sender.longestReadingStreak = 9;
+  ASSERT_TRUE(sender.save());
+  std::vector<uint8_t> bytes(GlobalReadingStats::CURRENT_FILE_SIZE);
+  ASSERT_TRUE(GlobalReadingStats::exportLocal(bytes.data(), bytes.size()));
+  const size_t size = nearby_sync::toWireStats(bytes.data(), bytes.size());
+  ASSERT_EQ(size, nearby_sync::MAX_STATS_BYTES);
+  bytes.resize(size);
+
+  switchReader(6);
+  auto receiver = GlobalReadingStats::load();
+  receiver.totalReadingSeconds = 100;
+  ASSERT_TRUE(receiver.save());
+  ASSERT_TRUE(Storage.mkdir("/.crosspoint/synced_stats"));
+  for (int sync = 0; sync < 2; ++sync) {  // the same reader again replaces its own file
+    writeBytes("/.crosspoint/synced_stats/device_aabbccddee05.bin", bytes);
+    const auto total = GlobalReadingStats::loadAggregated();
+    EXPECT_EQ(total.totalReadingSeconds, 4100u);
+    EXPECT_EQ(total.totalSessions, 11u);
+    EXPECT_EQ(total.completedBooks, 2u);
+    EXPECT_EQ(total.timeOfDaySeconds[1], 300u);
+    EXPECT_EQ(total.longestReadingStreak, 9);
+  }
+  // Never mixed into this reader's own counters.
+  EXPECT_EQ(GlobalReadingStats::load().totalReadingSeconds, 100u);
+}
 
 TEST_F(StatsStorageTest, CorruptGlobalSlotsCannotBecomeANewSavedHistoryOrBackup) {
   auto history = GlobalReadingStats::load();

@@ -63,6 +63,9 @@ enum class ApplyResult : uint8_t {
 };
 // Step 4.
 ApplyResult applyPending();
+// True when what waits for step 4 was written by newer firmware (this reader went back to an older one in between):
+// a restart does not help, only an update does.
+bool pendingNeedsNewerFirmware();
 
 // The sender's "move" option: puts its own save into BACKUP_DIRECTORY and
 // leaves the reader without one. The .bak goes first, so a cut leaves the

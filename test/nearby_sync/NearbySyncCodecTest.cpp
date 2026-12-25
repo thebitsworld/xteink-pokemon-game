@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdio>
@@ -356,6 +357,61 @@ void resultCarriesTheReceiversStats() {
   CHECK(!ns::encodeResult(badStats, bytes.data(), bytes.size(), written));
 }
 
+// GlobalReadingStats stores v4 (175 bytes); v2.19.x takes v1-v3 and drops a
+// whole Result with anything else, so the counter ID stays behind.
+void storedStatsBecomeWhatOlderReadersTake() {
+  std::array<uint8_t, ns::STORED_STATS_BYTES> stats{};
+  for (size_t i = 0; i < stats.size(); ++i) stats[i] = static_cast<uint8_t>(i * 7 + 1);
+  stats[0] = 4;
+  const auto stored = stats;
+  CHECK(!ns::isValidStatsPayload(stats.data(), stats.size()));
+  CHECK(ns::toWireStats(stats.data(), stats.size()) == 159);
+  CHECK(ns::isValidStatsPayload(stats.data(), 159) && stats[0] == 3);
+  CHECK(std::equal(stats.begin() + 1, stats.begin() + 159, stored.begin() + 1));
+
+  ns::Result result;
+  result.status = ns::RESULT_OK;
+  result.deviceMac = {9, 8, 7, 6, 5, 4};
+  result.statsLength = 159;
+  std::copy_n(stats.begin(), 159, result.stats.begin());
+  std::array<uint8_t, ns::RESULT_MAX_BYTES> bytes{};
+  size_t written = 0;
+  CHECK(ns::encodeResult(result, bytes.data(), bytes.size(), written));
+  ns::Result decoded;
+  CHECK(ns::decodeResult(bytes.data(), written, decoded) && decoded.stats == result.stats);
+
+  // Older layouts go as they are; an unknown one does not go at all.
+  std::array<uint8_t, ns::STORED_STATS_BYTES> other{};
+  other[0] = 2;
+  CHECK(ns::toWireStats(other.data(), 17) == 17 && other[0] == 2);
+  other[0] = 5;
+  CHECK(ns::toWireStats(other.data(), other.size()) == 0 && other[0] == 5);
+  other[0] = 4;
+  CHECK(ns::toWireStats(other.data(), other.size() - 1) == 0);
+  CHECK(ns::toWireStats(nullptr, ns::STORED_STATS_BYTES) == 0);
+}
+
+// Senders up to v2.19.x test the book bit alone, so the others must not touch it.
+void acceptFlagsAreSeparateBits() {
+  CHECK(ns::ACCEPT_WANTS_BOOK_FILE == 1);
+  CHECK(((ns::ACCEPT_LEAVES_POKEMON | ns::ACCEPT_LEAVES_VANQUYEN) & ns::ACCEPT_WANTS_BOOK_FILE) == 0);
+  CHECK((ns::ACCEPT_LEAVES_POKEMON & ns::ACCEPT_LEAVES_VANQUYEN) == 0);
+  CHECK((ns::ACCEPT_VANQUYEN_NEEDS_UPDATE &
+         (ns::ACCEPT_WANTS_BOOK_FILE | ns::ACCEPT_LEAVES_POKEMON | ns::ACCEPT_LEAVES_VANQUYEN)) == 0);
+}
+
+void partsAreKeptFromReceiversThatLackThem() {
+  const uint8_t pokemonAndStats = ns::OFFER_HAS_POKEMON | ns::OFFER_MOVE_POKEMON | ns::OFFER_HAS_STATS;
+  const uint8_t vanQuyen = ns::OFFER_HAS_VANQUYEN | ns::OFFER_MOVE_VANQUYEN;
+  const uint8_t everything = pokemonAndStats | ns::OFFER_HAS_BOOK | vanQuyen;
+  // v2.18 and older say nothing, v2.19.x only that they know the Van Quyen save.
+  CHECK(ns::partsReceiverLacks(everything, 0) == (vanQuyen | ns::OFFER_HAS_BOOK));
+  CHECK(ns::partsReceiverLacks(everything, ns::ADVERTISE_KNOWS_VANQUYEN) == ns::OFFER_HAS_BOOK);
+  CHECK(ns::partsReceiverLacks(everything, ns::ADVERTISE_KNOWS_VANQUYEN | ns::ADVERTISE_TAKES_BOOK_POSITION) == 0);
+  // The game saves and the stats go to every reader; nothing is named that was not offered.
+  CHECK(ns::partsReceiverLacks(pokemonAndStats, 0) == 0);
+}
+
 }  // namespace
 
 int main() {
@@ -369,6 +425,9 @@ int main() {
   statsPayloadRuleMatchesStatsSync();
   offerRoundTripsWithAnyCombinationOfSections();
   resultCarriesTheReceiversStats();
+  storedStatsBecomeWhatOlderReadersTake();
+  acceptFlagsAreSeparateBits();
+  partsAreKeptFromReceiversThatLackThem();
   if (failures != 0) {
     std::fprintf(stderr, "%d check(s) failed\n", failures);
     return 1;

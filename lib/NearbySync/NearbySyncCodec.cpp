@@ -330,6 +330,20 @@ bool isValidStatsPayload(const uint8_t* data, const size_t size) {
   return (size == 13 && data[0] == 1) || (size == 17 && data[0] == 2) || (size == 159 && data[0] == 3);
 }
 
+size_t toWireStats(uint8_t* data, const size_t size) {
+  if (isValidStatsPayload(data, size)) return size;
+  if (data == nullptr || size != STORED_STATS_BYTES || data[0] != STORED_STATS_VERSION) return 0;
+  data[0] = 3;
+  return MAX_STATS_BYTES;
+}
+
+uint8_t partsReceiverLacks(const uint8_t offerFlags, const uint32_t advertised) {
+  uint8_t lacks = 0;
+  if ((advertised & ADVERTISE_KNOWS_VANQUYEN) == 0) lacks |= OFFER_HAS_VANQUYEN | OFFER_MOVE_VANQUYEN;
+  if ((advertised & ADVERTISE_TAKES_BOOK_POSITION) == 0) lacks |= OFFER_HAS_BOOK;
+  return offerFlags & lacks;
+}
+
 bool hasOfferTag(const uint8_t* data, const size_t length) {
   return data != nullptr && length >= OFFER_TAG.size() && std::memcmp(data, OFFER_TAG.data(), OFFER_TAG.size()) == 0;
 }

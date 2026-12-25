@@ -33,7 +33,7 @@ constexpr uint32_t MAX_CONTAINER_BYTES = 3U * MAX_SECTION_BYTES + MAX_BOOK_FILE_
 
 enum class SectionType : uint8_t {
   PokemonSave = 1,   // a Pokemon save bundle (PokemonSaveBundleCodec.h), byte for byte
-  ReadingStats = 2,  // the sender's /.crosspoint/global_stats.bin
+  ReadingStats = 2,  // the sender's global reading stats, see isValidStatsPayload()
   BookPosition = 3,  // BookPositionRecord, see below
   BookFile = 4,      // the EPUB itself, only when the receiver asked for it (it had no copy)
   VanQuyenSave = 5,  // the sender's vanquyen.bin; only for a receiver that ADVERTISE_KNOWS_VANQUYEN
@@ -77,10 +77,12 @@ ParseResult decodeContainerTable(const uint8_t* data, size_t available, Containe
 // pathLength(2) path  titleLength(1) title  percentBasisPoints(2)
 // progressLength(1) progress  hasStats(1) [BookStatsWire, BOOK_STATS_WIRE_BYTES]
 //
-// `progress` is the EPUB's progress.bin exactly as the reader stores it
+// `progress` is the EPUB's position as progress_record::encodeLegacy() writes it
 // (spine, page, page count and - in the 10-byte form - the visible-text offset
 // the reader uses to land on the same text under a different layout, e.g. an
-// X3 position opened on an X4 Pro).
+// X3 position opened on an X4 Pro). Never the 20-byte slot record of today's
+// progress.bin: receivers up to v2.19.x refuse it, and its sequence number
+// means nothing on another reader.
 
 constexpr size_t MAX_BOOK_PATH_BYTES = 255;
 constexpr size_t MAX_BOOK_TITLE_BYTES = 64;
@@ -154,10 +156,19 @@ const char* baseName(const char* path);
 
 // ---- Reading stats section -------------------------------------------------
 
-// Mirrors NearbyStatsSyncActivity's own acceptance rule for a global_stats.bin
-// payload (v1: 13 bytes, v2: 17 bytes, v3: 159 bytes).
+// What travels: the global stats layout v1 (13 bytes), v2 (17 bytes) or v3
+// (159 bytes). Receivers up to v2.19.x take nothing newer, and a sender of that
+// age drops a whole Result it cannot read, so this may not grow.
 constexpr size_t MAX_STATS_BYTES = 159;
 bool isValidStatsPayload(const uint8_t* data, size_t size);
+
+// What the reader stores today (GlobalReadingStats): v4 = v3 + a 16-byte
+// counter ID that only the sync server uses.
+constexpr uint8_t STORED_STATS_VERSION = 4;
+constexpr size_t STORED_STATS_BYTES = 175;
+// Turns stored stats into the payload that travels, in place. Returns its size,
+// 0 for a layout this code does not know.
+size_t toWireStats(uint8_t* data, size_t size);
 
 // ---- Offer -------------------------------------------------------------------
 //
@@ -181,6 +192,13 @@ constexpr uint8_t OFFER_MOVE_VANQUYEN = 1U << 5;
 // it; it drops an offer with an unknown flag without a word, so a sender must
 // leave out what the receiver does not claim here.
 constexpr uint32_t ADVERTISE_KNOWS_VANQUYEN = 1U << 0;
+// Stores a received book position through its progress slots. Firmware up to
+// v2.19.x overwrites progress.bin instead: the slot in progress.bin.bak still
+// wins there, so the reader can be set back a page, and the book's stats lose
+// their counter ID.
+constexpr uint32_t ADVERTISE_TAKES_BOOK_POSITION = 1U << 1;
+// The bits of `offerFlags` that a receiver with these Advertise bits must not be sent.
+uint8_t partsReceiverLacks(uint8_t offerFlags, uint32_t advertised);
 
 constexpr size_t NAME_BYTES = 33;
 
@@ -241,12 +259,20 @@ inline uint64_t totalWithBookFile(const Offer& offer) {
 // The receiver's Accept: chunkBytes(2) + flags(1). ACCEPT_WANTS_BOOK_FILE asks
 // the sender to add the book file because this reader has no copy of it.
 constexpr uint8_t ACCEPT_WANTS_BOOK_FILE = 1U << 0;
+// Game saves of the offer the receiver leaves out because that game is switched
+// off (or missing) there, so the sender does not report them as sent. Senders up
+// to v2.19.x look at the bit above only, and receivers of that age never set these.
+constexpr uint8_t ACCEPT_LEAVES_POKEMON = 1U << 1;
+constexpr uint8_t ACCEPT_LEAVES_VANQUYEN = 1U << 2;
+// Beside ACCEPT_LEAVES_VANQUYEN: not switched off, but holding an earlier game
+// that waits for newer firmware.
+constexpr uint8_t ACCEPT_VANQUYEN_NEEDS_UPDATE = 1U << 3;
 bool decodeOffer(const uint8_t* data, size_t length, Offer& output);
 
 // ---- Result ------------------------------------------------------------------
 //
 // The receiver's final answer: status(1) + its device MAC(6) + statsLength(1)
-// + its own global_stats.bin, so one sync updates the stats of BOTH readers.
+// + its own global stats (as in the stats section), so one sync updates the stats of BOTH readers.
 
 constexpr uint8_t RESULT_OK = 0;
 constexpr uint8_t RESULT_FAILED = 1;

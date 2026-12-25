@@ -143,6 +143,38 @@ void verifiedBundleInstallsAndBacksUpTheOldSave() {
   checkSenderSaveInstalled();
 }
 
+// The other half of a sync could not be committed: the next boot must find nothing to install.
+void aRevokedCommitLeavesTheOldSaveInPlace() {
+  Storage.clear();
+  putSenderSave();
+  const Bytes bundle = buildBundle();
+
+  Storage.clear();
+  putReceiverSave();
+  CHECK(st::revokeCommittedBundle());  // nothing committed: nothing to do
+  put(st::STAGING_PATH, bundle);
+  pokemon::SaveBundleHeader header;
+  CHECK(st::verifyStagedBundle(header) == st::VerifyResult::Ok);
+  CHECK(st::commitStagedBundle());
+  Storage.setFailRemove(true);
+  CHECK(!st::revokeCommittedBundle());  // told to the user: this one will be installed
+  CHECK(Storage.exists(st::READY_PATH));
+  Storage.setFailRemove(false);
+  CHECK(st::revokeCommittedBundle());
+  CHECK(!Storage.exists(st::READY_PATH) && !Storage.exists(st::STAGING_PATH));
+  CHECK(st::applyPendingSaveTransfer());
+  CHECK(get(live("pokemon-a.bin")) == pattern(4000, 9));
+  CHECK(!Storage.exists(backup("pokemon-a.bin").c_str()));
+
+  // The sender still has the save: a second try installs it.
+  put(st::STAGING_PATH, bundle);
+  CHECK(st::verifyStagedBundle(header) == st::VerifyResult::Ok);
+  CHECK(st::commitStagedBundle());
+  CHECK(st::applyPendingSaveTransfer());
+  checkSenderSaveInstalled();
+  checkReceiverSaveBackedUp();
+}
+
 void corruptOrNewerBundlesAreRejected() {
   Storage.clear();
   putSenderSave();
@@ -242,6 +274,7 @@ int main() {
   noSaveMeansNoBundle();
   bundleCarriesExactlyTheSaveFiles();
   verifiedBundleInstallsAndBacksUpTheOldSave();
+  aRevokedCommitLeavesTheOldSaveInPlace();
   corruptOrNewerBundlesAreRejected();
   interruptedInstallFinishesOnTheNextRun();
   unreadableJournalRestoresTheOldSave();
