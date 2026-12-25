@@ -21,6 +21,7 @@ struct Progress {
   bool hasPageCount = false;
   uint32_t visibleTextOffset = 0;
   bool hasVisibleTextOffset = false;
+  bool offsetCountsImageText = false;  // see progress_record::Fields
 };
 
 inline progress_record::Slot readProgressSlot(const char* moduleName, const std::string& path) {
@@ -41,7 +42,8 @@ inline bool copyProgress(const progress_record::Slot& slot, Progress& progress) 
   const auto& f = slot.fields;
   progress = {f.spineIndex,        f.pageNumber == UINT16_MAX ? 0 : f.pageNumber,
               f.pageCount,         f.hasPageCount,
-              f.visibleTextOffset, f.hasVisibleTextOffset};
+              f.visibleTextOffset, f.hasVisibleTextOffset,
+              f.offsetCountsImageText};
   return true;
 }
 
@@ -75,7 +77,7 @@ inline bool saveProgressFields(const std::string& bookPath, const std::string& c
       progress_record::sameFields(newest == progress_record::PRIMARY ? primary.fields : backup.fields, fields))
     return true;
   uint8_t record[progress_record::RECORD_BYTES];
-  progress_record::encode(fields, progress_record::nextSeq(primary, backup), record);
+  progress_record::encode(fields, progress_record::nextProgressSeq(primary, backup, fields), record);
   const auto& target = progress_record::target(primary, backup) == progress_record::PRIMARY ? path : backupPath;
   if (!writeFileInPlace("ERS", target.c_str(), record, sizeof(record))) return false;
   ProgressBookIterator::rememberPath(bookPath, cachePath);

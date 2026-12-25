@@ -108,6 +108,7 @@ bool readPortableProgress(const std::string& cachePath, ns::BookPositionRecord& 
       static_cast<uint16_t>(progress.pageCount),  progress.hasPageCount,
       progress.visibleTextOffset,                 progress.hasVisibleTextOffset};
   record.progressLength = static_cast<uint8_t>(progress_record::encodeLegacy(fields, record.progress.data()));
+  record.offsetSkipsImageText = progress.hasVisibleTextOffset && !progress.offsetCountsImageText;
   return true;
 }
 
@@ -1049,7 +1050,8 @@ void NearbySyncActivity::applyBookSection(const ns::ContainerHeader& header) {
     return;
   }
   const std::string cachePath = Epub::resolveCachePathForFilePath(path, CACHE_ROOT);
-  const progress_record::Slot position = progress_record::decode(record.progress.data(), record.progressLength);
+  progress_record::Slot position = progress_record::decode(record.progress.data(), record.progressLength);
+  if (record.offsetSkipsImageText) position.fields.offsetCountsImageText = false;
   if (position.kind == progress_record::SlotKind::Invalid || !Storage.ensureDirectoryExists(cachePath.c_str()) ||
       !EpubReaderUtils::saveProgressFields(path, cachePath, position.fields)) {
     bookOutcome_ = Outcome::Failed;

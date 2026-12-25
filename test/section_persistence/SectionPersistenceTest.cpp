@@ -206,6 +206,41 @@ TEST_F(SectionPersistenceTest, PartialCommitFiltersFutureAnchorsAndFallsBackBeyo
   EXPECT_EQ(reopened.getParagraphIndexForPage(64), 192);
 }
 
+TEST_F(SectionPersistenceTest, ImageTextTableSurvivesCompleteAndPartialCommits) {
+  for (const bool partial : {false, true}) {
+    Storage.reset();
+    SectionHarness harness;
+    harness.begin();
+    harness.appendPages(65);
+    EXPECT_FALSE(harness.section.hasImageText());
+    harness.section.build_->parser->imageTextSpans.add({170, 180, 20, 25});
+    harness.section.build_->parser->imageTextSpans.add({340, 350, 5, 5});
+    EXPECT_EQ(harness.section.visibleOffsetWithoutImageText(360), 340U);  // while building
+    ASSERT_TRUE(partial ? harness.commit(kPartialVersion, 12345, 67890) : harness.commit(kFullVersion));
+    harness.finishSuccessfulCommit();
+    EXPECT_EQ(harness.section.visibleOffsetWithoutImageText(365), 340U);
+
+    Section reopened(harness.epub, 0, harness.renderer);
+    ASSERT_TRUE(reopened.loadSectionFile(harness.spec));
+    EXPECT_EQ(reopened.isPartial(), partial);
+    ASSERT_TRUE(reopened.hasImageText());
+    EXPECT_EQ(reopened.visibleOffsetWithoutImageText(170), 170U);
+    EXPECT_EQ(reopened.visibleOffsetWithoutImageText(191), 171U);
+    EXPECT_EQ(reopened.visibleOffsetWithoutImageText(1025), 1000U);
+    EXPECT_EQ(reopened.sourceOffsetWithoutImageText(1030), 1000U);
+    uint32_t length = 0;
+    EXPECT_EQ(reopened.getReferenceTextOffsetForPage(64, length), 64U * 13U);
+
+    // A file cut before the end of the table is built again, not read.
+    auto bytes = Storage.bytes(reopened.filePath);
+    bytes.resize(bytes.size() - 1);
+    Storage.put(reopened.filePath, bytes);
+    EXPECT_FALSE(reopened.loadSectionFile(harness.spec));
+    EXPECT_FALSE(reopened.isPartial());
+    EXPECT_FALSE(Storage.exists(reopened.filePath.c_str()));
+  }
+}
+
 TEST_F(SectionPersistenceTest, FailedCommitKeepsThePreviousReadableCache) {
   SectionHarness baseline;
   baseline.begin({{"chapter", 0}});

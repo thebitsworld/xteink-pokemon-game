@@ -33,6 +33,10 @@ class CompactTableLayout final {
   CompactTableLayout(const CompactTableLayout&) = delete;
   CompactTableLayout& operator=(const CompactTableLayout&) = delete;
 
+  // Set in a word's sourceOffset: the word is no text of the book (a column label, an image description), so its
+  // source range is empty.
+  static constexpr uint32_t GENERATED_TEXT = 1U << 31;
+
   bool valid() const { return buffer_ != nullptr && !fatal_; }
   bool beginRow();
   bool beginCell(bool isHeader, uint8_t colSpan, uint32_t visibleTextOffset, const BlockStyle& style);

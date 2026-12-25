@@ -143,7 +143,7 @@ struct Epub {
 namespace EpubReaderUtils {
 struct Progress {
   int spineIndex = 0, pageNumber = 3, pageCount = 10;
-  bool hasPageCount = true, hasVisibleTextOffset = false;
+  bool hasPageCount = true, hasVisibleTextOffset = false, offsetCountsImageText = true;
   unsigned visibleTextOffset = 12;
 } saved;
 bool valid = true;
@@ -167,6 +167,7 @@ struct Reader {
   bool pendingPercentJump = false, pendingRelayoutReposition = false;
   int cachedChapterPageNumber = -1, cachedChapterTotalPageCount = -1;
   unsigned cachedVisibleTextOffset = 0;
+  bool cachedOffsetCountsImageText = false;
   // The virtual cover page; resumePageBuildAfterRestart is a local of onEnter() in production.
   bool coverPageAvailable = false, onCoverPage = false, resumePageBuildAfterRestart = false;
   int coverReturnSpine = -1, coverReturnPage = -1;
@@ -244,6 +245,7 @@ int main() {
       assert(reader.cachedSpineIndex == spine && reader.epub->guideReads == 0);
       assert(reader.pendingRelayoutReposition == offset);
       assert(!offset || reader.cachedVisibleTextOffset == 12);
+      assert(reader.cachedOffsetCountsImageText == offset);
     }
   }
   EpubReaderUtils::valid = false;

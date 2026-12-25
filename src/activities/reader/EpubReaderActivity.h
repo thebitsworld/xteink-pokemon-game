@@ -183,6 +183,8 @@ class EpubReaderActivity final : public Activity {
   int cachedTocIndex = -1;  // resolved against the old layout before a settings-driven reset
   int cachedChapterTotalPageCount = 0;
   std::optional<uint32_t> cachedVisibleTextOffset;
+  bool cachedOffsetCountsImageText = false;  // only an offset from progress.bin (progress_record::Fields)
+  uint32_t cachedOffsetInSection() const;
   // Consecutive status-bar edits retain one content anchor until navigation.
   std::optional<uint32_t> statusBarRelayoutOffset;
   int statusBarRelayoutSpine = -1;

@@ -378,6 +378,7 @@ bool ClippingStore::cacheSourceRange(const size_t index, const uint32_t start, c
     dirty = true;
     return true;
   }
+  clipping.offsetKind = ClippingOffsetKind::Text;
   if (start != UINT32_MAX) clipping.sourceStart = start;
   if (end != UINT32_MAX) clipping.sourceEnd = end;
   // A cross-page legacy clipping is only ready after both saved endpoints have
@@ -386,6 +387,16 @@ bool ClippingStore::cacheSourceRange(const size_t index, const uint32_t start, c
   dirty = true;
   pendingSync.mark(bookFilePath, SyncPending::CLIPPINGS_BIT);
   return true;
+}
+
+void ClippingStore::settleSourceRange(const size_t index, const uint32_t start, const uint32_t end) {
+  if (!loaded || index >= clippings.size()) return;
+  auto& clipping = clippings[index];
+  const bool holdsText = start < end && end != UINT32_MAX;
+  clipping.sourceStart = holdsText ? start : UINT32_MAX;
+  clipping.sourceEnd = holdsText ? end : UINT32_MAX;
+  clipping.offsetKind = ClippingOffsetKind::Text;
+  dirty = true;  // Written at the next save or unload; the passage stays the same, so there is nothing to sync.
 }
 
 bool ClippingStore::clippingTextMatchesEdges(const Clipping& clipping, const std::string_view prefix,
@@ -653,6 +664,10 @@ bool ClippingStore::readFromFile(const std::string& path, ClippingRecords& out, 
       LOG_ERR("CLIP", "Clipping file truncated at chapter title, record %u: %s", i, path.c_str());
       return false;
     }
+    const auto offsetKind = static_cast<uint8_t>(clipping.chapterTitle[sizeof(clipping.chapterTitle) - 1]);
+    clipping.offsetKind = offsetKind <= static_cast<uint8_t>(ClippingOffsetKind::Unknown)
+                              ? static_cast<ClippingOffsetKind>(offsetKind)
+                              : ClippingOffsetKind::Unknown;
     clipping.chapterTitle[sizeof(clipping.chapterTitle) - 1] = '\0';
     const int safeTitleLength =
         utf8SafeTruncateBuffer(clipping.chapterTitle, static_cast<int>(strlen(clipping.chapterTitle)));
@@ -808,6 +823,7 @@ bool ClippingStore::mergeFromSync(const std::string& path, const Clipping& clipp
     if (sourceUpgrade) {
       local.sourceStart = clipping.sourceStart;
       local.sourceEnd = clipping.sourceEnd;
+      local.offsetKind = ClippingOffsetKind::Unknown;
     }
     if (!local.scoped) {
       local.scoped = true;
@@ -840,6 +856,7 @@ bool ClippingStore::mergeFromSync(const std::string& path, const Clipping& clipp
   // provided, identify the passage independently of its layout.
   added.layoutSignature = 0;
   added.tableSelection = UINT16_MAX;
+  added.offsetKind = ClippingOffsetKind::Unknown;
   return store.writeToFile({.index = store.clippings.size() - 1, .text = &text, .key = &key});
 }
 
@@ -934,8 +951,9 @@ bool ClippingStore::writeToFile(const Rewrite& rewrite) {
                                            ? 0U
                                            : (clippingHasSourceRange(clipping) ? clipping.sourceEnd : UINT32_MAX)) ||
         !serialization::tryWriteString(f, key) || !serialization::tryWritePod(f, flags) ||
-        f.write(reinterpret_cast<const uint8_t*>(clipping.chapterTitle), sizeof(clipping.chapterTitle)) !=
-            sizeof(clipping.chapterTitle)) {
+        f.write(reinterpret_cast<const uint8_t*>(clipping.chapterTitle), sizeof(clipping.chapterTitle) - 1) !=
+            sizeof(clipping.chapterTitle) - 1 ||
+        !serialization::tryWritePod(f, static_cast<uint8_t>(clipping.offsetKind))) {
       LOG_ERR("CLIP", "Failed to write clipping record %u: %s", i, storeFilePath.c_str());
       f.close();
       if (source) source.close();

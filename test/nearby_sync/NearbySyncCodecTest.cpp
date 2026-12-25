@@ -147,6 +147,31 @@ void bookStatsTravelWithThePosition() {
   CHECK(!ns::decodeBookPosition(bytes.data(), written - 1, decoded));
 }
 
+void bookPositionTellsHowItsOffsetWasCounted() {
+  ns::BookPositionRecord record;
+  setText(record.path, "/Books/Rosa.epub");
+  setText(record.title, "Rosa");
+  record.progressLength = 10;
+  std::array<uint8_t, ns::MAX_BOOK_RECORD_BYTES> bytes{};
+  size_t written = 0;
+  for (const bool stats : {false, true}) {
+    for (const bool skips : {false, true}) {
+      record.hasStats = stats;
+      record.offsetSkipsImageText = skips;
+      if (stats) record.stats = sampleBookStats();
+      CHECK(ns::encodeBookPosition(record, bytes.data(), bytes.size(), written));
+      ns::BookPositionRecord decoded;
+      CHECK(ns::decodeBookPosition(bytes.data(), written, decoded));
+      CHECK(decoded == record);
+      // Up to v2.19.x the byte was 0 or 1: those senders count image descriptions.
+      auto& flags = bytes[written - 1 - (stats ? ns::BOOK_STATS_WIRE_BYTES : 0)];
+      CHECK(flags == (stats ? 1 : 0) + (skips ? 2 : 0));
+      flags |= 4;
+      CHECK(!ns::decodeBookPosition(bytes.data(), written, decoded));
+    }
+  }
+}
+
 void mergingBookStatsKeepsTheReceiversCounters() {
   ns::BookStatsWire sender = sampleBookStats();
   ns::BookStatsWire receiver;
@@ -426,6 +451,7 @@ int main() {
   tableRoundTripsAndLocatesSections();
   bookPositionRoundTripsAndRejectsBadInput();
   bookStatsTravelWithThePosition();
+  bookPositionTellsHowItsOffsetWasCounted();
   mergingBookStatsKeepsTheReceiversCounters();
   statsPayloadRuleMatchesStatsSync();
   offerRoundTripsWithAnyCombinationOfSections();
