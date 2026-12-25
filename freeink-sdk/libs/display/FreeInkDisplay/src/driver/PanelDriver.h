@@ -317,7 +317,8 @@ class PanelDriver {
   virtual void setFastRefreshDuScale(uint8_t percent) { (void)percent; }
   // xteink-pokemon: game-mode Fast refreshes send and drive only the rectangle
   // that changed since the last refresh, and skip a frame that did not change.
-  // Drivers without a partial window ignore it.
+  // Also for Desk and progress bars; the UC8179 drives only the changed pixels
+  // of whole frames. Drivers without either ignore it.
   virtual void setFastRefreshDiffWindow(bool on) { (void)on; }
   // xteink-pokemon: where the last completed refresh spent its time, in
   // microseconds, with running counts of completed and skipped (unchanged)

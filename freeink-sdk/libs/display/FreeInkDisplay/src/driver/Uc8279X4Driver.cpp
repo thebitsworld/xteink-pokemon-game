@@ -455,6 +455,11 @@ bool Uc8279X4Driver::displayStart(EpdBus& bus, const uint8_t* fb, const uint8_t*
       _timings.copyUs = phaseUs();
       ++_lastTimings.skipped;
       _pendingRefresh = false;
+      if (turnOff && _isScreenOn) {  // the caller still wants the panel's power off
+        bus.cmd(CMD_POWER_OFF);
+        bus.waitBusy(" 8279x4_POF");
+        _isScreenOn = false;
+      }
       return false;
     }
     const uint16_t bytes = _winByte1 - _winByte0 + 1;
@@ -969,6 +974,14 @@ void Uc8279X4Driver::seedPreviousFrame(EpdBus& bus, const uint8_t* buf) {
   _textAa.invalidate();   // nor does a text AA frame
   streamPlane(bus, CMD_DTM1, buf);  // OLD plane = the B/W frame on the glass, as displayFinish syncs it
   _oldPlaneValid = true;
+  if (_diffWindow && _grayBase != nullptr) {
+    // The next refresh sends only what changed, so the rest of the NEW plane has to hold this frame too.
+    streamPlane(bus, CMD_DTM2, buf);
+    memcpy(_grayBase, buf, _bufferSize);
+    _grayBaseValid = true;
+    _absoluteGrayPlanes = false;
+    _diffRefValid = true;
+  }
 }
 
 void Uc8279X4Driver::deepSleep(EpdBus& bus) {
@@ -1043,6 +1056,7 @@ void Uc8279X4Driver::beginGrayscale(EpdBus& bus, const uint8_t* fb, GrayscaleMod
 
 void Uc8279X4Driver::copyGrayscaleLsb(EpdBus& bus, const uint8_t* lsb) {
   _diffRefValid = false;  // xteink-pokemon: the planes stop matching _grayBase
+  _diffRefValid = false;  // xteink-pokemon: the planes stop matching _grayBase
   if (_textAa.active()) { _textAa.stage(0, lsb, 0, _h); return; }
   if (!lsb) return;
   if (_absoluteInput) {
@@ -1072,6 +1086,7 @@ void Uc8279X4Driver::copyGrayscaleLsb(EpdBus& bus, const uint8_t* lsb) {
 #endif
 
 void Uc8279X4Driver::copyGrayscaleMsb(EpdBus& bus, const uint8_t* msb) {
+  _diffRefValid = false;  // xteink-pokemon: the planes stop matching _grayBase
   _diffRefValid = false;  // xteink-pokemon: the planes stop matching _grayBase
   if (_textAa.active()) { _textAa.stage(1, msb, 0, _h); return; }
   if (!msb) return;

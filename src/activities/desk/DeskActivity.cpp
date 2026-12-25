@@ -52,6 +52,7 @@
 #endif
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "util/PanelTrials.h"
 #include "util/PowerWakeLog.h"
 
 namespace {
@@ -471,6 +472,7 @@ void DeskActivity::switchPage(const Page to) {
 }
 
 void DeskActivity::onExit() {
+  panel_trials::changedAreaOnly(false);
   // A job still running is told to give up and left to finish on its own (NetJob): Desk closes at
   // once. Waiting held the exit for as long as a request blocked (a 20 s Wi-Fi wait, X3 owner's
   // report 2026-11-24; a 60 s TLS connect, X4 Pro owner's report 2026-12-01).
@@ -971,6 +973,7 @@ void DeskActivity::runBatteryLoop(const bool fromBoot, const deskpower::TickStat
       shown.minute = tick->minute;
       renderer.clearScreen();
       renderMain(tick->shownUnix);
+      panel_trials::changedAreaOnly(true);  // before the frame goes in: the driver keeps a copy to compare with
       display.seedPreviousFrame();
     }
 #endif
@@ -2420,6 +2423,7 @@ void DeskActivity::drawPage() {
   const bool half = forceHalfRefresh;
   forceHalfRefresh = false;
   if (half) minutesSinceFull = 0;
+  panel_trials::changedAreaOnly(true);
   renderer.displayBuffer(half ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
 }
 

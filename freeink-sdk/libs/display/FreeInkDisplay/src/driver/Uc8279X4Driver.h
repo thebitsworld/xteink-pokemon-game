@@ -249,6 +249,7 @@ class Uc8279X4Driver : public PanelDriver {
   }
   void setFastRefreshDuScale(uint8_t percent) override { _duScalePct = percent; }
   void setFastRefreshDiffWindow(bool on) override {
+    if (on == _diffWindow) return;  // screens ask again before every refresh
     _diffWindow = on;
     _diffRefValid = false;
   }

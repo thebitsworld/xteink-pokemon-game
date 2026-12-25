@@ -79,6 +79,9 @@ class Uc8179Driver : public PanelDriver {
   void requestResync(uint8_t settlePasses) override;
   void skipInitialResync() override;
   int8_t lastRefreshMode() const override { return _lastRefreshMode; }  // xteink-pokemon
+  // xteink-pokemon: no window here (the whole planes go out), but Fast refreshes run the page-turn tables, which
+  // leave every pixel that does not change without drive.
+  void setFastRefreshDiffWindow(bool on) override { _changedOnly = on; }
   // xteink-pokemon: Desk's deep-sleep ticks load the frame on the glass into the OLD plane (DTM1) after a
   // fresh init, so the tick's Fast refresh diffs against it instead of flashing the whole panel every minute.
   void seedPreviousFrame(EpdBus& bus, const uint8_t* buf) override;
@@ -183,6 +186,7 @@ class Uc8179Driver : public PanelDriver {
   // differential partial or stock AA base transition has a real baseline.
   bool _oldPlaneValid = false;
   int8_t _lastRefreshMode = -1;  // xteink-pokemon: lastRefreshMode()
+  bool _changedOnly = false;     // xteink-pokemon: setFastRefreshDiffWindow()
   // True when both controller planes have been restored to the displayed B/W
   // base. False while an ordinary refresh or AA selector upload is in flight.
   bool _bwPlanesSynced = false;

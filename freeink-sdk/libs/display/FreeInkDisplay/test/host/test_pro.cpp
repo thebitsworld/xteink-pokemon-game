@@ -1450,6 +1450,134 @@ static void testPinnedSessions() {
   BoardConfig::ACTIVE = profile;
 }
 
+// The controller's two RAM planes as the writes leave them, a PTL window (visible rows from gate 120) included.
+struct Uc8279Ram {
+  Bytes dtm1 = Bytes(60000, 0x5A), dtm2 = Bytes(60000, 0xA5);  // unknown after power-up
+  size_t planeBytes = 0;                                       // everything written to either plane
+  Bytes window;                                                // the last refresh's PTL block
+  void apply(const EpdBus& bus) {
+    bool partial = false;
+    Bytes ptl;
+    for (const auto& w : bus.writes) {
+      if (w.command == 0x91) partial = true;
+      if (w.command == 0x92) partial = false, ptl.clear();
+      if (w.command == 0x90) ptl = w.bytes;
+      if (w.command == 0x12) window = ptl;
+      if (w.command != 0x10 && w.command != 0x13) continue;
+      Bytes& plane = w.command == 0x10 ? dtm1 : dtm2;
+      planeBytes += w.bytes.size();
+      if (!partial || ptl.empty()) {
+        assert(w.bytes.size() == plane.size());
+        plane = w.bytes;
+        continue;
+      }
+      const unsigned x0 = (ptl[0] * 256 + ptl[1]) / 8, x1 = (ptl[2] * 256 + ptl[3]) / 8;
+      const unsigned y0 = ptl[4] * 256 + ptl[5], y1 = ptl[6] * 256 + ptl[7], n = x1 - x0 + 1;
+      assert(w.bytes.size() == size_t(n) * (y1 - y0 + 1));
+      for (unsigned y = y0; y <= y1; ++y)
+        std::copy_n(w.bytes.begin() + size_t(y - y0) * n, n, plane.begin() + size_t(y) * 100 + x0);
+    }
+  }
+  static bool holds(const Bytes& plane, const Bytes& f) { return std::equal(f.begin(), f.end(), plane.begin() + 12000); }
+};
+
+// xteink-pokemon: a clock or a progress bar through setFastRefreshDiffWindow on the UC8279: only the changed rectangle
+// goes out, both planes still hold the shown frame after every step, and the refreshes that follow (Half, Full, gray,
+// Fast with the option off again) send what they send without it.
+static void testChangedAreaRefresh() {
+  Uc8279X4Driver d;
+  EpdBus bus;
+  Uc8279Ram ram;
+  const auto step = [&](const Bytes& f, RefreshMode mode, bool off = false) {
+    bus.clear();
+    ram.planeBytes = 0;
+    d.display(bus, f.data(), nullptr, mode, off);
+    ram.apply(bus);
+    assert(Uc8279Ram::holds(ram.dtm1, f) && Uc8279Ram::holds(ram.dtm2, f));
+    return ram.planeBytes;
+  };
+  const auto clock = [](unsigned minute) {
+    auto f = frame(3);
+    for (unsigned r = 200; r < 240; ++r)
+      for (unsigned x = 40; x < 46; ++x) f[r * 100 + x] = uint8_t(minute * 29 + 1);
+    return f;
+  };
+  d.begin(bus);
+  d.setFastRefreshDiffWindow(true);
+  step(clock(0), RefreshMode::Half);
+  // Whole frames without the option: 60,000 bytes for each of DTM2 and DTM1.
+  const size_t changed = step(clock(1), RefreshMode::Fast);
+  assert(changed == 2 * 40 * 6);
+  assert((ram.window == Bytes{0x01, 0x40, 0x01, 0x6F, 0x01, 0x40, 0x01, 0x67, 0x01}));  // x 320-367, gates 320-359
+  d.setFastRefreshDiffWindow(true);  // asked again before the next refresh: still only the rectangle
+  assert(step(clock(2), RefreshMode::Fast) == changed);
+  assert(d._isScreenOn && step(clock(2), RefreshMode::Fast, true) == 0 && !d._isScreenOn);  // nothing new: power off
+  for (auto mode : {RefreshMode::Half, RefreshMode::Full}) {
+    step(clock(3), RefreshMode::Fast);
+    const auto withOption = (step(clock(4), mode), bus.writes);
+    Uc8279X4Driver plain;
+    EpdBus plainBus;
+    plain.begin(plainBus);
+    plain.display(plainBus, clock(3).data(), nullptr, RefreshMode::Half, false);
+    plainBus.clear();
+    plain.display(plainBus, clock(4).data(), nullptr, mode, false);
+    assert(withOption.size() == plainBus.writes.size());
+    for (size_t i = 0; i < withOption.size(); ++i) assert(withOption[i].bytes == plainBus.writes[i].bytes);
+  }
+  // A gray image takes the planes over; the next Fast sends whole frames again.
+  const auto lsb = frame(8), msb = frame(9);
+  step(clock(5), RefreshMode::Fast);
+  bus.clear();
+  d.beginGrayscale(bus, clock(5).data(), GrayscaleMode::Absolute, RefreshMode::Fast, false);
+  d.copyGrayscaleLsb(bus, lsb.data());
+  d.copyGrayscaleMsb(bus, msb.data());
+  d.displayGray(bus, clock(5).data(), false, nullptr, true);
+  d.cleanupGrayscaleBuffers(bus, clock(5).data());
+  assert(!d._diffRefValid);
+  ram.apply(bus);
+  assert(step(clock(6), RefreshMode::Fast) >= 120000);  // stock's transition after gray, then one whole Fast
+  assert(step(clock(5), RefreshMode::Fast) == 120000);
+  assert(step(clock(7), RefreshMode::Fast) == changed);
+  // Desk's deep-sleep tick: a fresh controller, the shown frame loaded back, then the new minute.
+  d.deepSleep(bus);
+  bus.clear();
+  ram = Uc8279Ram();
+  d.begin(bus);
+  d.seedPreviousFrame(bus, clock(7).data());
+  d.baselineRestored();
+  ram.apply(bus);
+  assert(ram.planeBytes == 120000 && Uc8279Ram::holds(ram.dtm1, clock(7)) && Uc8279Ram::holds(ram.dtm2, clock(7)));
+  assert(step(clock(8), RefreshMode::Fast) == changed);
+  d.setFastRefreshDiffWindow(false);
+  assert(step(clock(9), RefreshMode::Fast) == 120000);
+}
+
+// xteink-pokemon: the same option on the UC8179: whole frames, and tables without drive for pixels that stay.
+static void testUc8179ChangedOnly() {
+  Uc8179Driver d;
+  EpdBus bus;
+  const auto a = frame(3), b = frame(89);
+  d.begin(bus);
+  d.display(bus, a.data(), nullptr, RefreshMode::Half, false);
+  d.setFastRefreshDiffWindow(true);
+  bus.clear();
+  d.display(bus, b.data(), nullptr, RefreshMode::Fast, false);
+  assert(lastRegister(bus, 0x00) == 0x3F);  // the uploaded tables
+  // White that stays (0x21) and black that stays (0x24): no drive level in any phase.
+  for (uint8_t table : {0x21, 0x24}) {
+    const Bytes& t = lastPlane(bus, table);
+    for (size_t g = 0; g + 6 <= t.size(); g += 6) assert(t[g] == 0);
+  }
+  const Bytes next = lastPlane(bus, 0x10);
+  bus.clear();
+  d.display(bus, a.data(), nullptr, RefreshMode::Half, false);
+  assert(lastRegister(bus, 0x00) == 0x1F && next.size() == 60000);  // a clean runs the panel's own waveform
+  d.setFastRefreshDiffWindow(false);
+  bus.clear();
+  d.display(bus, b.data(), nullptr, RefreshMode::Fast, false);
+  assert(lastRegister(bus, 0x00) == 0x1F);
+}
+
 int main(int argc, char** argv) {
   if (argc > 1 && std::strcmp(argv[1], "onepage") == 0) {
     testOnePage();
@@ -1467,6 +1595,8 @@ int main(int argc, char** argv) {
     return 0;
   }
   testPinnedSessions();
+  testChangedAreaRefresh();
+  testUc8179ChangedOnly();
   testTextWaveforms();
   testLegacyTextStrips<Uc8179Driver>();
   testLegacyTextStrips<Uc8279X4Driver>();
