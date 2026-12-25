@@ -11,9 +11,9 @@ PlatformIO post-build script; also `python scripts/check_cache_safe_memcpy.py fi
 import struct
 import sys
 
-# Where a memcpy in flash is known to stop the boot. Other chips (the Metalio Plus's ESP32-S31) only get a line in the
-# build log until one of their images was checked.
-ENFORCED_MCUS = ("esp32c3", "esp32s3")
+# Where a memcpy in flash fails the build. X3, X4 Pro and Metalio Plus images were each checked to pass; another chip
+# only gets a line in the build log until one of its images was checked too.
+ENFORCED_MCUS = ("esp32c3", "esp32s3", "esp32s31")
 
 SHN_UNDEF = 0
 SHN_ABS = 0xFFF1

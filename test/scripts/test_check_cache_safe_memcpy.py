@@ -84,7 +84,7 @@ with tempfile.TemporaryDirectory(prefix="memcpy-check-") as tmp:
         image.write_bytes(elf(symbols))
         result = run(image)
         assert (result.returncode == 0) == safe, (label, result.stdout, result.stderr)
-        for mcu, enforced in (("esp32c3", True), ("esp32s3", True), ("esp32s31", False)):
+        for mcu, enforced in (("esp32c3", True), ("esp32s3", True), ("esp32s31", True), ("esp32c6", False)):
             env = FakeEnv(mcu)
             check.check_cache_safe_memcpy([image], [], env)
             assert env.code == (1 if enforced and not safe else None), (label, mcu)
