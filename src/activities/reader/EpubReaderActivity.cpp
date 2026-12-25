@@ -809,14 +809,19 @@ bool findClippingStoredRangeOnPage(const Page& page, const Clipping& clipping, c
   return true;
 }
 
-bool findClippingSourceRangeOnPage(const Page& page, const Clipping& clipping, ClippingPageMatch& match) {
-  if (!clippingHasSourceRange(clipping)) return false;
+bool pageHoldsSourceRange(const Page& page, const uint32_t start, const uint32_t end) {
   bool found = false;
   forEachVisiblePageWord(page, [&](const uint16_t, const PageTextLine&, const TextBlock& block, const size_t i) {
     const auto source = block.wordSourceRange(i);
-    found = source.valid() && source.start < clipping.sourceEnd && source.end > clipping.sourceStart;
+    found = source.valid() && source.start < end && source.end > start;
     return !found;
   });
+  return found;
+}
+
+bool findClippingSourceRangeOnPage(const Page& page, const Clipping& clipping, ClippingPageMatch& match) {
+  if (!clippingHasSourceRange(clipping)) return false;
+  const bool found = pageHoldsSourceRange(page, clipping.sourceStart, clipping.sourceEnd);
   if (found) {
     match.sourceStart = clipping.sourceStart;
     match.sourceEnd = clipping.sourceEnd;
@@ -1010,23 +1015,38 @@ uint16_t resolveSearchPage(Section& section, const std::string& foldedQuery, con
   return clampedCenter;
 }
 
+// Source positions are separate from the older visible-text progress LUT.
+// Verify nearby pages by their actual word ranges, never by repeated text.
+std::optional<uint16_t> findSourceRangePageNear(Section& section, const uint32_t start, const uint32_t end,
+                                                const uint16_t center) {
+  for (int distance = 0; distance <= 8; ++distance) {
+    for (const int direction : {-1, 1}) {
+      if (distance == 0 && direction == 1) continue;
+      const int candidate = static_cast<int>(center) + direction * distance;
+      if (candidate < 0 || candidate >= section.pageCount) continue;
+      auto page = section.loadPage(candidate);
+      if (page && pageHoldsSourceRange(*page, start, end)) return static_cast<uint16_t>(candidate);
+    }
+  }
+  return std::nullopt;
+}
+
+// Page of an anchor that the chapter's anchor map leaves out: the page LUT gives the page, and the words' own
+// source positions correct it when hidden text moved the estimate.
+std::optional<uint16_t> resolveUnindexedAnchorPage(Section& section, const std::string& anchor) {
+  const auto position = section.findUnindexedAnchor(anchor);
+  if (!position) return std::nullopt;
+  const auto estimate = section.getPageForVisibleTextOffset(position->visibleOffset);
+  if (!estimate) return std::nullopt;
+  const auto page = findSourceRangePageNear(section, position->sourceOffset, position->sourceOffset + 1, *estimate);
+  return page ? page : estimate;
+}
+
 uint16_t resolveClippingJumpPage(Section& section, const Clipping& clipping, const std::string& clippingText,
                                  const uint16_t fallbackPage) {
   if (clippingHasSourceRange(clipping)) {
     const uint16_t center = approximateRelayoutPage(clipping, section.pageCount);
-    // Source positions are separate from the older visible-text progress LUT.
-    // Verify nearby pages by their actual word ranges, never by repeated text.
-    for (int distance = 0; distance <= 8; ++distance) {
-      for (const int direction : {-1, 1}) {
-        if (distance == 0 && direction == 1) continue;
-        const int candidate = static_cast<int>(center) + direction * distance;
-        if (candidate < 0 || candidate >= section.pageCount) continue;
-        auto page = section.loadPage(candidate);
-        ClippingPageMatch match;
-        if (page && findClippingSourceRangeOnPage(*page, clipping, match)) return candidate;
-      }
-    }
-    return fallbackPage;
+    return findSourceRangePageNear(section, clipping.sourceStart, clipping.sourceEnd, center).value_or(fallbackPage);
   }
   constexpr uint16_t SEARCH_RADIUS = 8;
   if (section.pageCount == 0) return fallbackPage;
@@ -7627,7 +7647,8 @@ void EpubReaderActivity::render(RenderLock&& lock) {
 
     if (!pendingAnchor.empty()) {
       // Resolve from the pages laid out so far and/or the on-disk map (finalized or partial).
-      const auto page = section->findAnchor(pendingAnchor);
+      auto page = section->findAnchor(pendingAnchor);
+      if (!page) page = resolveUnindexedAnchorPage(*section, pendingAnchor);
       if (page && static_cast<int>(*page) < static_cast<int>(section->pageCount)) {
         section->currentPage = *page;
         LOG_DBG("ERS", "Resolved anchor '%s' to page %d", pendingAnchor.c_str(), *page);

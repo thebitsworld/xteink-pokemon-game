@@ -255,7 +255,9 @@ bool parseListValue(const char* value, int32_t& parsed) {
   return true;
 }
 
-bool isNonNavigableInlineElement(const char* name) { return strcmp(name, "span") == 0; }
+// IDs on these elements stay out of the anchor map: converters (Kobo KePub, Calibre) put one on every sentence, and
+// recording them all exhausts an X3's heap. A link to one is resolved on demand (Section::findUnindexedAnchor).
+bool isUnindexedInlineElement(const char* name) { return strcmp(name, "span") == 0; }
 
 bool isInternalEpubLink(const char* href) {
   if (!href || href[0] == '\0') return false;
@@ -2439,7 +2441,7 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
     const char* idValue = attrValue;
     const bool isTocAnchor =
         std::find(self->tocAnchors.begin(), self->tocAnchors.end(), idValue) != self->tocAnchors.end();
-    if (isTocAnchor || (!isNonNavigableInlineElement(name) && self->anchorData.size() < MAX_ANCHORS_PER_CHAPTER)) {
+    if (isTocAnchor || (!isUnindexedInlineElement(name) && self->anchorData.size() < MAX_ANCHORS_PER_CHAPTER)) {
       // Flush displaced block anchors before overwriting. Keep dense inline <a id>
       // runs coalesced so converter-generated anchors do not churn heap in link-heavy chapters.
       const bool previousAnchorShouldBeRecorded = !self->pendingAnchorFromInlineA;

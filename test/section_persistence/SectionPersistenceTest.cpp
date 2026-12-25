@@ -157,6 +157,24 @@ TEST_F(SectionPersistenceTest, FullCommitReopensAndResolvesMetadataAcrossAChunkB
   EXPECT_NE(reopened.loadPage(64), nullptr);
 }
 
+TEST_F(SectionPersistenceTest, UnindexedAnchorIsReadFromTheCachedHtml) {
+  SectionHarness harness;
+  harness.begin({{"chapter", 0}});
+  harness.appendPages(65);
+  ASSERT_TRUE(harness.commit(kFullVersion));
+  harness.finishSuccessfulCommit();
+
+  Section reopened(harness.epub, 0, harness.renderer);
+  ASSERT_TRUE(reopened.loadSectionFile(harness.spec));
+  EXPECT_EQ(reopened.findAnchor("note"), std::nullopt);
+  EXPECT_FALSE(reopened.findUnindexedAnchor("note").has_value());  // no cached HTML
+  const std::string html = "<html><body>" + std::string(17 * 40, 'x') + "<span id=\"note\">N</span></body></html>";
+  Storage.put("/cache/content/0/0.html", {html.begin(), html.end()});
+  const auto at = reopened.findUnindexedAnchor("note");
+  ASSERT_TRUE(at.has_value());
+  EXPECT_EQ(reopened.getPageForVisibleTextOffset(at->visibleOffset), 40);
+}
+
 TEST_F(SectionPersistenceTest, PartialCommitFiltersFutureAnchorsAndFallsBackBeyondTheLivePrefix) {
   SectionHarness harness;
   harness.begin({{"chapter", 0}, {"boundary", 64}, {"future", 65}});

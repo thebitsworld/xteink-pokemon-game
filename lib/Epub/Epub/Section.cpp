@@ -289,9 +289,7 @@ uint32_t Section::publisherBodyFontFamily() {
     css->clear();
     return 0;
   }
-  const std::string path =
-      build_ ? build_->parsePath
-             : chapterDirectory(*epub, "/content", spineIndex) + "/" + std::to_string(spineIndex) + ".html";
+  const std::string path = build_ ? build_->parsePath : htmlCachePath();
   const auto family = ChapterHtmlSlimParser::publisherBodyFontFamily(path, *css);
   if (ownsCss) css->clear();
   return family;
@@ -1189,10 +1187,14 @@ bool Section::buildSomeMore(const int maxPages) {
   }
 }
 
-bool Section::hasHtmlCache() const {
-  const std::string htmlPath =
-      chapterDirectory(*epub, "/content", spineIndex) + "/" + std::to_string(spineIndex) + ".html";
-  return Storage.exists(htmlPath.c_str());
+std::string Section::htmlCachePath() const {
+  return chapterDirectory(*epub, "/content", spineIndex) + "/" + std::to_string(spineIndex) + ".html";
+}
+
+bool Section::hasHtmlCache() const { return Storage.exists(htmlCachePath().c_str()); }
+
+std::optional<AnchorTextPosition> Section::findUnindexedAnchor(const std::string& anchor) const {
+  return findAnchorTextPosition(htmlCachePath(), anchor);
 }
 
 std::optional<uint16_t> Section::findAnchorDuringBuild(const std::string& anchor) const {
