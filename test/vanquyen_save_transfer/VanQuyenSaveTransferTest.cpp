@@ -208,6 +208,25 @@ void anUnfinishedInstallBlocksWhatWouldLoseIt() {
   CHECK(minutesAfterRestart() == NEW_MINUTES);
 }
 
+// Received, committed, then the reader went back to older firmware: the save waits untouched for the update.
+void aPendingSaveFromNewerFirmwareIsToldApart() {
+  putReceiver(true);
+  CHECK(!st::pendingNeedsNewerFirmware());
+  Bytes newer = save(NEW_MINUTES);
+  newer[4] = static_cast<uint8_t>(vanquyen::SAVE_VERSION + 1);
+  newer.resize(newer.size() + 30);
+  put(st::READY_PATH, newer);
+  CHECK(st::applyPending() == ApplyResult::Pending);
+  CHECK(st::pendingNeedsNewerFirmware());
+  CHECK(Storage.exists(st::READY_PATH) && Storage.exists(st::SAVE_PATH));
+  put(st::STAGING_PATH, save(7));
+  CHECK(!st::commitStaged());
+  // A card error is something else: there a restart may help.
+  Storage.setFailRead(true);
+  CHECK(!st::pendingNeedsNewerFirmware());
+  Storage.setFailRead(false);
+}
+
 // Move on the sender: the whole game or none of it, never only the older .bak.
 void movingTheGameAwayIsAllOrNothing() {
   bool finished = false;
@@ -266,6 +285,7 @@ int main() {
   aSecondPowerCutIsNoWorse();
   aCommittedFileThatWentBadGivesTheOldGameBack();
   anUnfinishedInstallBlocksWhatWouldLoseIt();
+  aPendingSaveFromNewerFirmwareIsToldApart();
   movingTheGameAwayIsAllOrNothing();
   theOldStateInRamIsNeverWrittenOverTheReceivedSave();
   if (failures != 0) {

@@ -391,6 +391,13 @@ void storedStatsBecomeWhatOlderReadersTake() {
   CHECK(ns::toWireStats(nullptr, ns::STORED_STATS_BYTES) == 0);
 }
 
+// Senders up to v2.19.x test the book bit alone, so the others must not touch it.
+void acceptFlagsAreSeparateBits() {
+  CHECK(ns::ACCEPT_WANTS_BOOK_FILE == 1);
+  CHECK(((ns::ACCEPT_LEAVES_POKEMON | ns::ACCEPT_LEAVES_VANQUYEN) & ns::ACCEPT_WANTS_BOOK_FILE) == 0);
+  CHECK((ns::ACCEPT_LEAVES_POKEMON & ns::ACCEPT_LEAVES_VANQUYEN) == 0);
+}
+
 }  // namespace
 
 int main() {
@@ -405,6 +412,7 @@ int main() {
   offerRoundTripsWithAnyCombinationOfSections();
   resultCarriesTheReceiversStats();
   storedStatsBecomeWhatOlderReadersTake();
+  acceptFlagsAreSeparateBits();
   if (failures != 0) {
     std::fprintf(stderr, "%d check(s) failed\n", failures);
     return 1;

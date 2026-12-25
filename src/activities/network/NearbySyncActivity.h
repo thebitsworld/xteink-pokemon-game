@@ -107,6 +107,9 @@ class NearbySyncActivity final : public Activity {
   std::unique_ptr<nearby_sync::SectionStream> vanQuyenStream_;
   bool hasVanQuyen_ = false;
   bool vanQuyenLeftOut_ = false;  // the other reader's firmware does not know it
+  // The game is switched off on the other reader, which leaves its save out.
+  bool peerLeavesPokemon_ = false;
+  bool peerLeavesVanQuyen_ = false;
   bool hasStats_ = false;
   bool hasBook_ = false;
   nearby_sync::BookPositionRecord book_{};
@@ -128,6 +131,7 @@ class NearbySyncActivity final : public Activity {
   // Receiver.
   bool receiverHasPokemonSave_ = false;
   bool receiverHasVanQuyenSave_ = false;
+  bool vanQuyenPendingNewer_ = false;  // an earlier received save waits for newer firmware: no other can be taken
   bool receiverVanQuyenReadable_ = false;           // ownVanQuyen_ is filled
   nearby_sync::VanQuyenOfferSummary ownVanQuyen_{};  // this reader's game, beside the one offered
   bool wantsBookFile_ = false;

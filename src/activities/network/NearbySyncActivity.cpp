@@ -61,6 +61,8 @@ constexpr uint8_t REJECT_VERSION = 3;
 // Only ever sent to a sender that offered a Van Quyen save, so one that knows them.
 constexpr uint8_t REJECT_VANQUYEN_VERSION = 4;
 constexpr uint8_t REJECT_VANQUYEN_OFF = 5;
+// Senders up to v2.19.x do not know it and say that the receiver declined.
+constexpr uint8_t REJECT_POKEMON_OFF = 6;
 
 TouchActionButtons::Layout touchActionLayout(const Rect& screen, const uint8_t count) {
   constexpr int sideMargin = 24;
@@ -496,11 +498,13 @@ void NearbySyncActivity::startListening() {
 #endif
 #if defined(CROSSINK_ENABLE_VANQUYEN)
   const vst::ApplyResult pending = vst::applyPending();
-  if (pending == vst::ApplyResult::Pending) {
+  // One from newer firmware stays where it is; everything but another Van Quyen save can still be received.
+  vanQuyenPendingNewer_ = pending == vst::ApplyResult::Pending && vst::pendingNeedsNewerFirmware();
+  if (pending == vst::ApplyResult::Pending && !vanQuyenPendingNewer_) {
     setError(tr(STR_POKEMON_TRANSFER_INSTALL_PENDING));
     return;
   }
-  if (pending != vst::ApplyResult::Nothing) vanquyen::deviceVanQuyenService().forgetSave();
+  if (pending != vst::ApplyResult::Nothing && !vanQuyenPendingNewer_) vanquyen::deviceVanQuyenService().forgetSave();
   receiverHasVanQuyenSave_ = vst::hasLocalSave();
   const auto own = receiverHasVanQuyenSave_ ? loadVanQuyen() : nullptr;
   receiverVanQuyenReadable_ = own != nullptr;
@@ -618,7 +622,10 @@ void NearbySyncActivity::handleSenderPacket(const nearby::EspNowTransport::Event
       (packet.payloadLength == 2 || packet.payloadLength == 3)) {
     negotiatedChunkBytes_ =
         std::clamp<uint16_t>(nearby::readU16(packet.payload), nearby::COMPAT_CHUNK_BYTES, nearby::V2_CHUNK_BYTES);
-    const bool wantsBook = packet.payloadLength == 3 && (packet.payload[2] & ns::ACCEPT_WANTS_BOOK_FILE) != 0;
+    const uint8_t acceptFlags = packet.payloadLength == 3 ? packet.payload[2] : 0;
+    const bool wantsBook = (acceptFlags & ns::ACCEPT_WANTS_BOOK_FILE) != 0;
+    peerLeavesPokemon_ = hasPokemon_ && (acceptFlags & ns::ACCEPT_LEAVES_POKEMON) != 0;
+    peerLeavesVanQuyen_ = hasVanQuyen_ && (acceptFlags & ns::ACCEPT_LEAVES_VANQUYEN) != 0;
     uint64_t expected = offer_.totalBytes;
     if (wantsBook) {
       // The receiver has no copy of the book: add the file itself.
@@ -647,6 +654,10 @@ void NearbySyncActivity::handleSenderPacket(const nearby::EspNowTransport::Event
 #if defined(CROSSINK_ENABLE_POKEMON)
     if (reason == REJECT_VERSION) {
       setError(tr(STR_POKEMON_TRANSFER_INCOMPATIBLE));
+      return;
+    }
+    if (reason == REJECT_POKEMON_OFF) {
+      setError(tr(STR_POKEMON_TRANSFER_PEER_OFF));
       return;
     }
 #endif
@@ -703,12 +714,14 @@ void NearbySyncActivity::handleReceiverPacket(const nearby::EspNowTransport::Eve
                         (offer.has(ns::OFFER_HAS_VANQUYEN) && features::vanQuyen());
 #if defined(CROSSINK_ENABLE_POKEMON)
     bool pokemonUnusable;
+    uint8_t pokemonReason = REJECT_VERSION;
     const char* refusal;
     if (!features::pokemonGame()) {
       // The game is switched off here: its save is not taken. Refuse a move
       // (the sender would lose it) or an offer of nothing else; otherwise
       // take the rest and leave the save out.
       pokemonUnusable = offer.has(ns::OFFER_HAS_POKEMON) && (offer.has(ns::OFFER_MOVE_POKEMON) || !usable);
+      pokemonReason = REJECT_POKEMON_OFF;
       refusal = tr(STR_POKEMON_SAVE_NOT_RECEIVED);
     } else {
       pokemonUnusable = offer.has(ns::OFFER_HAS_POKEMON) &&
@@ -719,9 +732,10 @@ void NearbySyncActivity::handleReceiverPacket(const nearby::EspNowTransport::Eve
     // No Pokemon game here: the save would be dropped, which is only
     // acceptable if the sender keeps its own copy.
     const bool pokemonUnusable = offer.has(ns::OFFER_MOVE_POKEMON);
+    const uint8_t pokemonReason = REJECT_POKEMON_OFF;
     const char* refusal = tr(STR_NEARBY_TRANSFER_FAILED);
 #endif
-    uint8_t reason = pokemonUnusable ? REJECT_VERSION : 0;
+    uint8_t reason = pokemonUnusable ? pokemonReason : 0;
     if (!pokemonUnusable && offer.has(ns::OFFER_HAS_VANQUYEN)) {
       if (!features::vanQuyen()) {
         // Switched off (or not in this firmware): the same rule as above.
@@ -731,7 +745,10 @@ void NearbySyncActivity::handleReceiverPacket(const nearby::EspNowTransport::Eve
         }
       }
 #if defined(CROSSINK_ENABLE_VANQUYEN)
-      else if (offer.vanQuyen.saveVersion > vanquyen::SAVE_VERSION) {
+      else if (vanQuyenPendingNewer_) {
+        reason = REJECT_VANQUYEN_VERSION;
+        refusal = tr(STR_VQ_TRANSFER_PENDING_NEWER);
+      } else if (offer.vanQuyen.saveVersion > vanquyen::SAVE_VERSION) {
         reason = REJECT_VANQUYEN_VERSION;
         refusal = tr(STR_POKEMON_TRANSFER_INCOMPATIBLE);
       }
@@ -846,7 +863,10 @@ void NearbySyncActivity::acceptOffer() {
 bool NearbySyncActivity::sendAccept() {
   uint8_t payload[3];
   nearby::writeU16(payload, negotiatedChunkBytes_);
-  payload[2] = wantsBookFile_ ? ns::ACCEPT_WANTS_BOOK_FILE : 0;
+  payload[2] = static_cast<uint8_t>(
+      (wantsBookFile_ ? ns::ACCEPT_WANTS_BOOK_FILE : 0) |
+      (offer_.has(ns::OFFER_HAS_POKEMON) && !features::pokemonGame() ? ns::ACCEPT_LEAVES_POKEMON : 0) |
+      (offer_.has(ns::OFFER_HAS_VANQUYEN) && !features::vanQuyen() ? ns::ACCEPT_LEAVES_VANQUYEN : 0));
   return sendPacket(nearby::PacketType::Accept, peerMac_.data(), 0, payload, sizeof(payload));
 }
 
@@ -939,7 +959,16 @@ bool NearbySyncActivity::applyReceivedContainer() {
     discardVanQuyenSection();
     return false;
   }
-  if (!commitVanQuyenSection()) return false;
+  if (!commitVanQuyenSection()) {
+#if defined(CROSSINK_ENABLE_POKEMON)
+    // The sender keeps both games and is told the sync failed: the Pokemon save must not be installed after all.
+    if (pokemonOutcome_ == Outcome::Applied) {
+      st::revokeCommittedBundle();
+      pokemonOutcome_ = Outcome::Failed;
+    }
+#endif
+    return false;
+  }
   applyStatsSection(header);
   applyBookFileSection(header);  // before the position, which needs the book in place
   applyBookSection(header);
@@ -1107,12 +1136,13 @@ void NearbySyncActivity::finishSend(const ns::Result& result) {
   }
 #if defined(CROSSINK_ENABLE_POKEMON)
   bool moved = true;
-  if (moveSave_ && hasPokemon_) {
+  // A receiver refuses the move of a save it leaves out; should one accept it anyway, the save stays here.
+  if (moveSave_ && hasPokemon_ && !peerLeavesPokemon_) {
     pokemonStream_.reset();  // close the save files before moving them
     moved = st::moveLocalSaveToBackup();
   }
 #if defined(CROSSINK_ENABLE_VANQUYEN)
-  if (moveSave_ && hasVanQuyen_) {
+  if (moveSave_ && hasVanQuyen_ && !peerLeavesVanQuyen_) {
     moved = vst::moveLocalSaveToBackup() && moved;
     vanquyen::deviceVanQuyenService().forgetSave();
   }
@@ -1597,9 +1627,18 @@ void NearbySyncActivity::render(RenderLock&&) {
       }
     } else {
 #if defined(CROSSINK_ENABLE_POKEMON)
+      if ((hasPokemon_ && !peerLeavesPokemon_) || (hasVanQuyen_ && !peerLeavesVanQuyen_)) {
         note(moveSave_ ? tr(STR_POKEMON_TRANSFER_MOVED) : tr(STR_POKEMON_TRANSFER_SENT), y, 3);
         y += 3 * lineHeight;
+      }
+      if (peerLeavesPokemon_) {
+        note(tr(STR_POKEMON_TRANSFER_PEER_OFF), y, 3);
+        y += 3 * lineHeight;
+      }
 #endif
+      if (peerLeavesVanQuyen_) {
+        note(tr(STR_VQ_TRANSFER_PEER_OFF), y, 3);
+        y += 3 * lineHeight;
       }
       if (vanQuyenLeftOut_) {
         note(tr(STR_VQ_TRANSFER_PEER_OLD), y, 3);

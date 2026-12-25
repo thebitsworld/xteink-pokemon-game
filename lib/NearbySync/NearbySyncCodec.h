@@ -252,6 +252,11 @@ inline uint64_t totalWithBookFile(const Offer& offer) {
 // The receiver's Accept: chunkBytes(2) + flags(1). ACCEPT_WANTS_BOOK_FILE asks
 // the sender to add the book file because this reader has no copy of it.
 constexpr uint8_t ACCEPT_WANTS_BOOK_FILE = 1U << 0;
+// Game saves of the offer the receiver leaves out because that game is switched
+// off (or missing) there, so the sender does not report them as sent. Senders up
+// to v2.19.x look at the bit above only, and receivers of that age never set these.
+constexpr uint8_t ACCEPT_LEAVES_POKEMON = 1U << 1;
+constexpr uint8_t ACCEPT_LEAVES_VANQUYEN = 1U << 2;
 bool decodeOffer(const uint8_t* data, size_t length, Offer& output);
 
 // ---- Result ------------------------------------------------------------------
