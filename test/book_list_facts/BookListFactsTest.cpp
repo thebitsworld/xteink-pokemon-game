@@ -95,12 +95,12 @@ TEST_F(BookListFactsTest, TextAndXtcReadersDropTheirBookAtExit) {
   }
 }
 
-TEST_F(BookListFactsTest, AReaderThatLostItsBookDropsEveryAnswer) {
+TEST_F(BookListFactsTest, AReaderThatLostItsBookDropsEveryPercentage) {
   libraryVisit(10);
   screenEntered("EpubReader");
   for (int i = 0; i < 9; ++i) card.books[cacheOf(i)].percent += 1.0f;
   screenLeft("EpubReader", {});
-  EXPECT_EQ(libraryVisit(10), 19);
+  EXPECT_EQ(libraryVisit(10), 9);
 }
 
 TEST_F(BookListFactsTest, ScreensOverTheBookKeepTheOthers) {
@@ -116,7 +116,7 @@ TEST_F(BookListFactsTest, ScreensOverTheBookKeepTheOthers) {
 
 // A sync, a game, File Transfer, the file browser and any screen nobody classified: on the way in and on the way out,
 // as an answer may be read while the screen is open, before it writes.
-TEST_F(BookListFactsTest, OtherScreensDropEveryAnswer) {
+TEST_F(BookListFactsTest, OtherScreensDropEveryPercentage) {
   for (const char* other : {"NearbySync", "KOReaderSync", "FileBrowser", "CrossPointWebServer", "UsbDrive", "BookStats",
                             "ClearCache", "Sleep", "A new screen"}) {
     SCOPED_TRACE(other);
@@ -125,7 +125,7 @@ TEST_F(BookListFactsTest, OtherScreensDropEveryAnswer) {
     EXPECT_FLOAT_EQ(percent(2), card.books[cacheOf(2)].percent);
     card.books[cacheOf(2)].percent += 1.0f;
     screenLeft(other, {});
-    EXPECT_EQ(libraryVisit(10), 19);
+    EXPECT_EQ(libraryVisit(10), 9);
   }
 }
 
@@ -177,13 +177,18 @@ TEST_F(BookListFactsTest, AFailedReadIsTriedAgain) {
   EXPECT_FALSE(finished(1));
 }
 
-// A failed read nobody noticed (a file the card said was not there) does not outlive the next other screen.
-TEST_F(BookListFactsTest, AWrongFinishedMarkGoesWithTheNextOtherScreen) {
-  EXPECT_FALSE(bookFacts().finished(cacheOf(5), &now, [] { return FinishedMark{false}; }));
-  EXPECT_FALSE(finished(5));
-  screenEntered("FileBrowser");
-  screenLeft("FileBrowser", {});
+// Pokemon, then the Library: ~70 ms a book on the X4 Pro if the marks went too. A mark read past an unreadable file was
+// never kept, so it is asked for again without waiting for anything.
+TEST_F(BookListFactsTest, AFinishedMarkSurvivesOtherScreensAndAnUnsureOneWasNeverKept) {
   EXPECT_TRUE(finished(5));
+  EXPECT_FALSE(bookFacts().finished(cacheOf(10), &now, [] { return FinishedMark{false, false}; }));
+  screenEntered("PokemonTab");
+  screenLeft("PokemonTab", {});
+  card.reads = 0;
+  EXPECT_TRUE(finished(5));
+  EXPECT_EQ(card.reads, 0);
+  EXPECT_TRUE(finished(10));
+  EXPECT_EQ(card.reads, 1);
 }
 
 TEST_F(BookListFactsTest, TheFolderIsCheckedOnceUntilPathsChange) {

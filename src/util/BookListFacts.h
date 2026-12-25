@@ -123,7 +123,9 @@ class BookFactsTable {
       entries_.fill({});
       ++generation_;
     } else if (now.epoch != seen_.epoch) {
-      for (auto& entry : entries_) entry.known &= FOLDER;
+      // Finished stays: every writer of a book's stats reports its book (BookReadingStats::noteChanged), and reading ten
+      // of them again takes most of a second on the X4 Pro after a visit to a game.
+      for (auto& entry : entries_) entry.known &= static_cast<uint8_t>(~PERCENT);
       ++generation_;
     }
     seen_ = now;

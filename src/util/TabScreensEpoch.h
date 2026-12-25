@@ -4,7 +4,8 @@
 //  - tab screens only show data: nothing changes;
 //  - a book: only that book's entry is dropped (BookListFacts.h) and the week's reading;
 //  - the screens opened over a book that touch nothing but that book: nothing more;
-//  - every other screen (a sync, a game, File Transfer, the file browser...) may change any book: everything.
+//  - every other screen (a sync, a game, File Transfer, the file browser...) may change any book: every
+//    percentage and the week.
 #include <atomic>
 #include <cstdint>
 #include <cstring>
