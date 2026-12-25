@@ -161,16 +161,17 @@ SD language sources, UI fallback fonts, and hyphenation packs live under
 ### What the lists keep in RAM
 
 Today and the Library show each book's progress and finished mark on every visit. The answers stay in RAM per book in
-`tab_screens::bookFacts()` (`src/util/BookListFacts.h`): 16 bytes a book, 48 books, no heap (768
-bytes on every reader, also while a book is read). An old answer on screen is worse than a slow visit, so:
+`tab_screens::bookFacts()` (`src/util/BookListFacts.h`): 16 bytes a book and no heap, 768 bytes on every reader, also
+while a book is read. It holds 48 books; a new one takes the place of the one not asked for longest. An old answer on
+screen is worse than a slow visit, so:
 
 - Code that saves, removes or clears a book's progress or stats must say which book. `BookReadingStats::save()` and
   `remove()`, `RecentBookProgress::saveCachedEpubPercent()` and the cache clearing in `BookCacheUtils` already do; other
   code calls `tab_screens::bookChanged(cachePath)`, with an empty path when it does not know the book (drops every book).
 - Leaving a book drops that book and Today's week (`tab_screens::screenLeft`, from `ActivityManager`).
-- Entering or leaving any screen that `tab_screens::screenKind` does not list drops every percentage. List a new screen
-  there only after checking that it changes no other book's progress. Finished marks stay, so a writer of stats files
-  that bypasses `BookReadingStats` must report itself.
+- Entering or leaving any screen that `tab_screens::screenKind` does not list drops every answer. List a new screen
+  there only after checking that it changes no other book's progress or stats.
+- A read that failed is shown but not kept (`peekCompleted()` reports an unreadable file as `unsure`).
 - A file copied, moved, renamed or deleted, and every Library scan, drops everything (`library::libraryPathRevision()`).
 
 The order of the recent books is not kept: it is read from `RECENT_BOOKS` on each visit.
