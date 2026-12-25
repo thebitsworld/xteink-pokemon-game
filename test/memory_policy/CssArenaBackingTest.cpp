@@ -66,6 +66,200 @@ TEST_F(CssArenaBackingTest, IdenticalStylesForDefaultExternalAndDiskFallback) {
     EXPECT_EQ(css.ruleCount(), 0u);
   }
 }
+TEST_F(CssArenaBackingTest, IncrementalLargeTableUsesExactDiskRulesOnlyWithoutPsram) {
+  for (bool hasPsram : {false, true}) {
+    fakeheap::reset(hasPsram);
+    std::string text;
+    for (unsigned i = 0; i < 345; ++i) {
+      text += ".rule" + std::to_string(i) + "{text-align:center;font-weight:bold;}";
+    }
+    text += "div .rule344 { font-style: italic; }";
+    Storage.put("input.css", {text.begin(), text.end()});
+    FsFile file;
+    ASSERT_TRUE(Storage.openFileForRead("test", "input.css", file));
+    CssParser writer("book");
+    ASSERT_TRUE(writer.loadFromStream(file));
+    ASSERT_TRUE(file.close());
+    ASSERT_TRUE(writer.saveToCache());
+    writer.clear();
+
+    CssParser css("book");
+    fakeheap::internal.free = fakeheap::internal.largest = 180 * 1024;
+    ASSERT_TRUE(css.loadFromCache(CssParser::CacheLoadMode::PrioritizeLayoutHeap));
+    EXPECT_EQ(css.ruleCount(), 345u);
+    const auto style = css.resolveStyle("p", "rule344", {{0, "div", ""}});
+    EXPECT_EQ(style.textAlign, CssTextAlign::Center);
+    EXPECT_EQ(style.fontWeight, CssFontWeight::Bold);
+    EXPECT_EQ(style.fontStyle, CssFontStyle::Italic);
+    if (hasPsram) {
+      ASSERT_EQ(fakeheap::live.size(), 1u);
+      EXPECT_TRUE(fakeheap::live.begin()->second.external);
+    } else {
+      EXPECT_TRUE(fakeheap::live.empty());
+    }
+    css.clear();
+  }
+}
+
+// A chapter of styled paragraphs with styled spans, over a stylesheet of 345 rules read from the card: the rules file
+// is opened once, however long the chapter is, and is not left open.
+TEST_F(CssArenaBackingTest, DiskRulesOpenTheCacheOncePerBuildStep) {
+  fakeheap::reset(false);
+  std::string text = "p { text-indent: 1em; } span { color: black; }";
+  for (unsigned i = 0; i < 343; ++i) text += ".rule" + std::to_string(i) + "{font-weight:bold;}";
+  Storage.put("input.css", {text.begin(), text.end()});
+  FsFile file;
+  ASSERT_TRUE(Storage.openFileForRead("test", "input.css", file));
+  CssParser writer("book");
+  ASSERT_TRUE(writer.loadFromStream(file));
+  ASSERT_TRUE(file.close());
+  ASSERT_TRUE(writer.saveToCache());
+  writer.clear();
+
+  const std::string cache = "book/css_rules.cache";
+  for (const unsigned paragraphs : {20u, 200u}) {
+    CssParser css("book");
+    fakeheap::internal.free = fakeheap::internal.largest = 180 * 1024;
+    ASSERT_TRUE(css.loadFromCache(CssParser::CacheLoadMode::PrioritizeLayoutHeap));
+    EXPECT_EQ(Storage.openHandles(cache), 0);
+    const size_t opens = Storage.data(cache).opens, reads = Storage.data(cache).readCalls;
+    for (unsigned i = 0; i < paragraphs; ++i) {
+      EXPECT_TRUE(css.resolveStyle("p", "rule1").hasFontWeight());
+      for (const char* name : {"rule2", "rule3", "rule4", "rule5"})
+        EXPECT_TRUE(css.resolveStyle("span", name).hasFontWeight());
+    }
+    EXPECT_EQ(Storage.data(cache).opens - opens, 1u);
+    std::cout << paragraphs << " paragraphs: " << Storage.data(cache).opens - opens << " opens, "
+              << Storage.data(cache).readCalls - reads << " reads\n";
+    css.releaseCacheFile();
+    EXPECT_EQ(Storage.openHandles(cache), 0);
+    EXPECT_TRUE(css.resolveStyle("p", "rule300").hasFontWeight());  // opens it again
+    css.clear();
+    EXPECT_EQ(Storage.openHandles(cache), 0);
+  }
+}
+
+TEST_F(CssArenaBackingTest, IncrementalSmallTableStillHydrates) {
+  fakeheap::reset(false);
+
+  createCache();
+  CssParser css("book");
+  fakeheap::internal.free = fakeheap::internal.largest = 128 * 1024;
+  ASSERT_TRUE(css.loadFromCache(CssParser::CacheLoadMode::PrioritizeLayoutHeap));
+  ASSERT_EQ(fakeheap::live.size(), 1u);
+  checkStyle(css);
+}
+
+TEST_F(CssArenaBackingTest, LowHeapDiskCompilationRetainsLateRulesAndExactCascade) {
+  fakeheap::reset(false);
+
+  auto load = [](CssParser& css, const std::string& text) {
+    Storage.put("input.css", {text.begin(), text.end()});
+    FsFile file;
+    if (!Storage.openFileForRead("test", "input.css", file)) return false;
+    const bool ok = css.loadFromStream(file);
+    return file.close() && ok;
+  };
+  CssParser writer("book");
+  writer.allowDiskCompilation();
+  std::string css =
+      ".Repeat { text-align:center; font-weight:bold; color:black; }"
+      "div .repeat { font-style:italic; }";
+  for (unsigned i = 0; i < 345; ++i) css += ".style" + std::to_string(i) + "{margin-left:2px;}";
+  ASSERT_TRUE(load(writer, css));
+  fakeheap::internal.free = 60 * 1024;
+  fakeheap::internal.largest = 16 * 1024;
+  css = ".early { display:none; } .REPEAT { text-align:right; font-size:150%; }";
+  for (unsigned i = 345; i < 720; ++i) css += ".style" + std::to_string(i) + "{margin-left:3px;}";
+  // Merging the first selector again after hundreds of later rules must not
+  // disturb neighboring records or earlier surviving properties.
+  css += ".repeat { margin-top:7px; font-variant:small-caps; }";
+  ASSERT_TRUE(load(writer, css));
+  EXPECT_TRUE(Storage.exists("book/css_rules.stage"));
+  EXPECT_EQ(writer.ruleCount(), 722u);
+  ASSERT_TRUE(writer.saveToCache());
+  writer.clear();
+  EXPECT_FALSE(Storage.exists("book/css_rules.stage"));
+
+  CssParser reader("book");
+  ASSERT_EQ(reader.inspectCache(), CssParser::CacheStatus::Complete);
+  ASSERT_TRUE(reader.loadFromCache());
+  EXPECT_EQ(reader.ruleCount(), 722u);
+  const auto merged = reader.resolveStyle("p", "repeat", {{0, "div", "", ""}});
+  EXPECT_EQ(merged.textAlign, CssTextAlign::Right);
+  EXPECT_EQ(merged.fontWeight, CssFontWeight::Bold);
+  EXPECT_EQ(merged.fontStyle, CssFontStyle::Italic);
+  EXPECT_EQ(merged.fontSize.value(), 150);
+  EXPECT_EQ(merged.marginTop.value(), 7);
+  EXPECT_EQ(merged.fontVariantCaps, CssFontVariantCaps::SmallCaps);
+  EXPECT_EQ(reader.resolveStyle("p", "early").display, CssDisplay::None);
+  EXPECT_EQ(reader.resolveStyle("p", "style344").marginLeft.value(), 2);
+  EXPECT_EQ(reader.resolveStyle("p", "style719").marginLeft.value(), 3);
+}
+
+TEST_F(CssArenaBackingTest, NextStylesheetPreflightCanSpillAlreadyParsedRules) {
+  fakeheap::reset(false);
+  auto load = [](CssParser& css, const std::string& text) {
+    Storage.put("input.css", {text.begin(), text.end()});
+    FsFile file;
+    if (!Storage.openFileForRead("test", "input.css", file)) return false;
+    const bool ok = css.loadFromStream(file);
+    return file.close() && ok;
+  };
+  CssParser writer("book");
+  writer.allowDiskCompilation();
+  EXPECT_FALSE(writer.spillParsedRulesForHeap());  // No map to reclaim.
+  ASSERT_TRUE(load(writer, "p { text-align:center; font-weight:bold; }"));
+  fakeheap::internal.free = 40 * 1024;  // Not enough for temporary stage index + existing reserve.
+  fakeheap::internal.largest = 16 * 1024;
+  EXPECT_FALSE(writer.spillParsedRulesForHeap());
+  EXPECT_EQ(writer.ruleCount(), 1u);
+  EXPECT_FALSE(Storage.exists("book/css_rules.stage"));
+  fakeheap::internal.free = 60 * 1024;  // Next stylesheet preflight is below its 64 KiB floor.
+  ASSERT_TRUE(writer.spillParsedRulesForHeap());
+  EXPECT_FALSE(writer.spillParsedRulesForHeap());  // Never allocate another stage.
+  EXPECT_EQ(writer.ruleCount(), 1u);
+  ASSERT_TRUE(load(writer, "P { text-align:right; } .later { display:none; }"));
+  ASSERT_TRUE(writer.saveToCache());
+  writer.clear();
+
+  CssParser reader("book");
+  ASSERT_TRUE(reader.loadFromCache());
+  const auto style = reader.resolveStyle("p", "");
+  EXPECT_EQ(style.textAlign, CssTextAlign::Right);
+  EXPECT_EQ(style.fontWeight, CssFontWeight::Bold);
+  EXPECT_EQ(reader.resolveStyle("p", "later").display, CssDisplay::None);
+}
+
+TEST_F(CssArenaBackingTest, DamagedDiskStageNeverReplacesPublishedCss) {
+  fakeheap::reset(false);
+
+  createCache();
+  const auto originalCache = Storage.bytes("book/css_rules.cache");
+  {
+    auto load = [](CssParser& css, const std::string& text) {
+      Storage.put("input.css", {text.begin(), text.end()});
+      FsFile file;
+      if (!Storage.openFileForRead("test", "input.css", file)) return false;
+      const bool ok = css.loadFromStream(file);
+      return file.close() && ok;
+    };
+    CssParser writer("book");
+    writer.allowDiskCompilation();
+    ASSERT_TRUE(load(writer, ".foo {display:none;}"));
+    fakeheap::internal.free = 60 * 1024;
+    fakeheap::internal.largest = 16 * 1024;
+    ASSERT_TRUE(load(writer, ".bar {font-weight:bold;}"));
+    ASSERT_TRUE(Storage.exists("book/css_rules.stage"));
+    // Fail the overwrite of the earlier selector in the staged file.
+    Storage.failWritesAt("book/css_rules.stage", 7);
+    EXPECT_FALSE(load(writer, ".foo {margin-top:2px;}"));
+    EXPECT_FALSE(writer.saveToCache(false));
+    EXPECT_EQ(Storage.bytes("book/css_rules.cache"), originalCache);
+  }
+  EXPECT_FALSE(Storage.exists("book/css_rules.stage"));
+  EXPECT_EQ(Storage.bytes("book/css_rules.cache"), originalCache);
+}
 TEST_F(CssArenaBackingTest, ExternalHydrationPreservesInternalAndExternalReserves) {
   createCache();
   for (bool internalPressure : {false, true}) {
@@ -486,7 +680,7 @@ TEST_F(CssArenaBackingTest, DiskMemoDoesNotCacheReadFailuresOrCrossBooks) {
 TEST_F(CssArenaBackingTest, DiskMemoEvictionAndLongSelectorsKeepDiskFallbackCorrect) {
   fakeheap::reset(false);
   std::string text;
-  for (int i = 0; i < 9; ++i) text += ".c" + std::to_string(i) + " { font-size: " + std::to_string(100 + i) + "%; }";
+  for (int i = 0; i < 20; ++i) text += ".c" + std::to_string(i) + " { font-size: " + std::to_string(100 + i) + "%; }";
   const std::string longClass(80, 'x');
   text += "." + longClass + " { font-size: 250%; }";
   Storage.put("input", {text.begin(), text.end()});
@@ -499,10 +693,12 @@ TEST_F(CssArenaBackingTest, DiskMemoEvictionAndLongSelectorsKeepDiskFallbackCorr
   fakeheap::internal.free = 40 * 1024;
   ASSERT_TRUE(css.loadFromCache());
   for (int pass = 0; pass < 3; ++pass)
-    for (int i = 0; i < 9; ++i) EXPECT_EQ(css.resolveStyle("p", "c" + std::to_string(i)).fontSize.value(), 100 + i);
+    for (int i = 0; i < 20; ++i) EXPECT_EQ(css.resolveStyle("p", "c" + std::to_string(i)).fontSize.value(), 100 + i);
   EXPECT_EQ(css.resolveStyle("p", longClass).fontSize.value(), 250);
   const auto before = Storage.data("book/css_rules.cache").readBytes;
   EXPECT_EQ(css.resolveStyle("p", longClass).fontSize.value(), 250);
+  EXPECT_EQ(Storage.data("book/css_rules.cache").readBytes, before);
+  EXPECT_EQ(css.resolveStyle("p", "c0").fontSize.value(), 100);  // pushed out by the others
   EXPECT_GT(Storage.data("book/css_rules.cache").readBytes, before);
 }
 

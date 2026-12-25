@@ -52,6 +52,7 @@
 #include "ClipSelectionActivity.h"
 #include "ClippingStore.h"
 #include "BluetoothInput.h"
+#include "ClippingOffsetUpgrade.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "FeatureToggles.h"
@@ -818,12 +819,14 @@ constexpr auto eachSourceWord = [](const Page& page, auto&& visit) {
   });
 };
 
-bool findClippingSourceRangeOnPage(const Page& page, const Clipping& clipping, ClippingPageMatch& match) {
+bool findClippingSourceRangeOnPage(const Section& section, const Page& page, const Clipping& clipping,
+                                   ClippingPageMatch& match) {
   if (!clippingHasSourceRange(clipping)) return false;
-  const bool found = SourcePageSearch::pageHolds(page, clipping.sourceStart, clipping.sourceEnd, eachSourceWord);
+  const auto range = ClippingOffsetUpgrade::rangeIn(section, clipping);
+  const bool found = SourcePageSearch::pageHolds(page, range.start, range.end, eachSourceWord);
   if (found) {
-    match.sourceStart = clipping.sourceStart;
-    match.sourceEnd = clipping.sourceEnd;
+    match.sourceStart = range.start;
+    match.sourceEnd = range.end;
   }
   return found;
 }
@@ -1026,13 +1029,20 @@ std::optional<uint16_t> resolveUnindexedAnchorPage(Section& section, const std::
   return position ? SourcePageSearch::anchorPage(section, *position, eachSourceWord) : std::nullopt;
 }
 
+void settleClippingOffsets(Section& section, const uint16_t spineIndex) {
+  if (!section.isBuilding() && !section.isPartial())
+    ClippingOffsetUpgrade::settle(section, CLIPPINGS, spineIndex, eachSourceWord);
+}
+
 uint16_t resolveClippingJumpPage(Section& section, const Clipping& clipping, const std::string& clippingText,
                                  const uint16_t fallbackPage) {
-  if (clippingHasSourceRange(clipping)) {
+  settleClippingOffsets(section, clipping.spineIndex);
+  if (ClippingOffsetUpgrade::hasPlaceIn(section, clipping)) {
+    const auto range = ClippingOffsetUpgrade::rangeIn(section, clipping);
     const uint16_t center = approximateRelayoutPage(clipping, section.pageCount);
     // Source positions are separate from the older visible-text progress LUT.
     // Verify nearby pages by their actual word ranges, never by repeated text.
-    return SourcePageSearch::pageNear(section, clipping.sourceStart, clipping.sourceEnd, center, eachSourceWord)
+    return SourcePageSearch::pageNear(section, range.start, range.end, center, eachSourceWord)
         .value_or(fallbackPage);
   }
   constexpr uint16_t SEARCH_RADIUS = 8;
@@ -2732,6 +2742,7 @@ void EpubReaderActivity::onEnter() {
       }
       if (progress.hasVisibleTextOffset) {
         cachedVisibleTextOffset = progress.visibleTextOffset;
+        cachedOffsetCountsImageText = progress.offsetCountsImageText;
         // A content position may come from another device whose page count does not
         // match this layout.  Let the section builder resolve it before showing a page.
         pendingRelayoutReposition = true;
@@ -3510,6 +3521,7 @@ void EpubReaderActivity::applyKeptPosition(const KeptPosition::Offer& offer) {
   cachedChapterPageNumber = position.pageNumber;
   cachedChapterTotalPageCount = pageCount;
   cachedVisibleTextOffset = visibleTextOffset;
+  cachedOffsetCountsImageText = false;
   cachedPageParagraphIndex = UINT16_MAX;
   cachedPageParagraphOffset = 0;
   cachedPageParagraphSpan = 0;
@@ -8161,6 +8173,13 @@ bool EpubReaderActivity::restoreCurrentPageBufferAfterSilentIndex() {
                         layout.marginLeft, /*updatePanel=*/false);
 }
 
+// While the chapter is built, the image descriptions up to the pages laid out are known; one still missing leaves the
+// offset too far, so it cannot resolve to a page too early.
+uint32_t EpubReaderActivity::cachedOffsetInSection() const {
+  return cachedOffsetCountsImageText ? section->visibleOffsetWithoutImageText(*cachedVisibleTextOffset)
+                                     : *cachedVisibleTextOffset;
+}
+
 bool EpubReaderActivity::isRelayoutCatchUpComplete() const {
   if (!pendingRelayoutReposition || !section) {
     return !pendingRelayoutReposition;
@@ -8168,7 +8187,7 @@ bool EpubReaderActivity::isRelayoutCatchUpComplete() const {
 
   bool positionResolved = static_cast<int>(section->pageCount) > cachedChapterPageNumber;
   if (cachedVisibleTextOffset) {
-    positionResolved = section->getPageForVisibleTextOffset(*cachedVisibleTextOffset).has_value();
+    positionResolved = section->getPageForVisibleTextOffset(cachedOffsetInSection()).has_value();
   } else if (cachedPageParagraphIndex != UINT16_MAX) {
     positionResolved = section->isBuilding() ? section->findParagraphDuringBuild(cachedPageParagraphIndex).has_value()
                                              : section->getPageForParagraphIndex(cachedPageParagraphIndex).has_value();
@@ -8193,7 +8212,7 @@ bool EpubReaderActivity::applyDeferredReposition() {
   if (currentSpineIndex == cachedSpineIndex) {
     bool restoredFromContent = false;
     if (cachedVisibleTextOffset) {
-      if (const auto contentPage = section->getPageForVisibleTextOffset(*cachedVisibleTextOffset, true)) {
+      if (const auto contentPage = section->getPageForVisibleTextOffset(cachedOffsetInSection(), true)) {
         section->currentPage = *contentPage;
         restoredFromContent = true;
         changed = true;
@@ -8261,6 +8280,7 @@ bool EpubReaderActivity::applyDeferredReposition() {
   cachedChapterPageNumber = 0;
   cachedChapterTotalPageCount = 0;
   cachedVisibleTextOffset.reset();
+  cachedOffsetCountsImageText = false;
   pendingRelayoutReposition = false;
   cachedPageParagraphIndex = UINT16_MAX;
   cachedPageParagraphOffset = 0;
@@ -8376,6 +8396,7 @@ void EpubReaderActivity::cacheCurrentSectionPosition() {
   cachedTocIndex = section->getTocIndexForPage(section->currentPage);
   cachedChapterTotalPageCount = section->estimatedTotalPages();
   cachedVisibleTextOffset.reset();
+  cachedOffsetCountsImageText = false;
   pendingRelayoutReposition = true;
   cachedPageParagraphIndex = UINT16_MAX;
   cachedPageParagraphOffset = 0;
@@ -8943,14 +8964,15 @@ void EpubReaderActivity::drawClippingHighlights(const Page& page, const int font
   const auto currentPage = static_cast<uint16_t>(section->currentPage);
   const uint16_t currentPageCount = section->pageCount;
   const uint32_t currentClippingLayoutSignature = clippingWordLayoutSignature(section->layoutSignature());
+  settleClippingOffsets(*section, static_cast<uint16_t>(currentSpineIndex));
   const auto& clippings = CLIPPINGS.getClippings();
   for (size_t index = 0; index < clippings.size(); ++index) {
     const Clipping& clipping = clippings[index];
     if (clipping.spineIndex != static_cast<uint16_t>(currentSpineIndex)) continue;
     ClippingPageMatch match;
     bool found = false;
-    if (clippingHasSourceRange(clipping)) {
-      found = findClippingSourceRangeOnPage(page, clipping, match);
+    if (ClippingOffsetUpgrade::hasPlaceIn(*section, clipping)) {
+      found = findClippingSourceRangeOnPage(*section, page, clipping, match);
     } else if (clippingStoredRangeMatchesLayout(clipping, currentPageCount, currentClippingLayoutSignature)) {
       found = findClippingStoredRangeOnPage(page, clipping, currentPage, currentPageCount, match);
       if (found) {

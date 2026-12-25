@@ -10,6 +10,7 @@
 #include <iterator>
 
 #include "util/StatsStorage.h"
+#include "util/TabScreensEpoch.h"
 
 namespace DailyReadingStats {
 namespace {
@@ -493,6 +494,7 @@ bool record(uint32_t day, uint32_t seconds, bool allowCheckpoint) {
   chosen->counter.seconds =
       UINT32_MAX - chosen->counter.seconds < seconds ? UINT32_MAX : chosen->counter.seconds + seconds;
   chosen->dirty += seconds;
+  tab_screens::weekChanged();  // Today's week (an audiobook may play while it shows)
   if (allowCheckpoint && chosen->dirty >= READING_STATS_CHECKPOINT_SECONDS && !save(*chosen)) {
     LOG_ERR("DailyStats", "Checkpoint deferred; accepted seconds retained in RAM");
   }

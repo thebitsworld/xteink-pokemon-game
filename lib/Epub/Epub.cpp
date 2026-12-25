@@ -783,6 +783,7 @@ Epub::CssParseStatus Epub::parseCssFiles(const bool forceRebuild) const {
   const bool sourceKnown = CssCacheSource::read(filepath, CssParser::CSS_CACHE_VERSION, maxCssFileSize, sourceIdentity);
   // Remove before replacing rules, so a crash cannot pair a new cache with an old marker.
   const bool markerRemoved = CssCacheSource::invalidate(cachePath);
+  cssParser->allowDiskCompilation();
   bool transientFailure = false;
   bool parsedAllCss = true;
   size_t parsedCssFileCount = 0;
@@ -838,8 +839,14 @@ Epub::CssParseStatus Epub::parseCssFiles(const bool forceRebuild) const {
       }
     }
 
-    // Check heap before parsing - CSS parsing allocates heavily
-    const uint32_t freeHeap = ESP.getFreeHeap();
+    // A previous source can finish below the reserve just as the next source
+    // begins. Spill its already-parsed rules before ruling out another parse;
+    // extraction still needs the original reserve after the spill.
+    uint32_t freeHeap = ESP.getFreeHeap();
+    if (freeHeap < MIN_HEAP_FOR_CSS_PARSING) {
+      cssParser->spillParsedRulesForHeap();
+      freeHeap = ESP.getFreeHeap();
+    }
     if (freeHeap < MIN_HEAP_FOR_CSS_PARSING) {
       LOG_ERR("EBP", "Insufficient heap for CSS parsing (%u bytes free, need %zu), skipping: %s", freeHeap,
               MIN_HEAP_FOR_CSS_PARSING, cssPath.c_str());

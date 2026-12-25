@@ -16,6 +16,7 @@
 #include "TwoSlotFile.h"
 #include "sync/SyncFiles.h"
 #include "util/StatsStorage.h"
+#include "util/TabScreensEpoch.h"
 
 namespace {
 enum class StatsLoadResult : uint8_t { Ok, Missing, Invalid, NewerFormat };
@@ -498,6 +499,7 @@ bool GlobalReadingStats::save() const {
   // Keep the global snapshot even if the independent daily flush needs retrying.
   const std::string path = StatsStorage::localPath(GLOBAL_STATS_PATH);
   const bool globalSaved = !path.empty() && saveToFile(*this, path.c_str(), (path + ".bak").c_str());
+  tab_screens::weekChanged();  // the streak on Today
   return globalSaved && dailySaved;
 }
 
@@ -511,6 +513,7 @@ bool GlobalReadingStats::resetLocal() {
   fresh.counterId = StatsCounterId::create();
   if (path.empty() || !saveToFile(fresh, path.c_str(), (path + ".bak").c_str())) return false;
   s_localResetRevision++;
+  tab_screens::weekChanged();
   return true;
 }
 

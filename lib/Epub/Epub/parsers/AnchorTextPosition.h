@@ -4,14 +4,13 @@
 #include <optional>
 #include <string>
 
-// Where the text of an element with an id starts, in the two coordinates a chapter layout keeps. The layout also
-// counts the description (alt) of an image it draws as text (in tables, Images = Placeholder, unreadable images),
-// which the HTML does not tell: after such images both offsets are too low, and a link lands on an earlier page.
+// Where the text of an element with an id starts, in the two coordinates a chapter layout keeps. Descriptions (alt)
+// of images count in neither, drawn or not.
 struct AnchorTextPosition {
   // Counted like ChapterHtmlSlimParser::visibleTextOffset, except that text hidden by a stylesheet still counts:
   // good for the page LUT, a page or so off in books that hide text.
   uint32_t visibleOffset = 0;
-  // Counted like ChapterHtmlSlimParser::sourceTextOffset: without such images before it, it names one word exactly
+  // Counted like ChapterHtmlSlimParser::sourceTextOffset: it names one word exactly
   // (TextBlock::wordSourceRange).
   uint32_t sourceOffset = 0;
 };

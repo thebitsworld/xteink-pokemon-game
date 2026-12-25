@@ -6,6 +6,7 @@
 
 #include "Epub.h"
 #include "EpubRenderMode.h"
+#include "ImageTextSpans.h"
 #include "ReaderRenderSpec.h"
 #include "SectionPageIndex.h"
 #include "parsers/AnchorTextPosition.h"
@@ -101,6 +102,8 @@ class Section {
   uint32_t partialProtectedImageUnits_ = 0;
   uint32_t partialBytesConsumed_ = 0;
   uint32_t partialTotalBytes_ = 0;
+  // Of the file at filePath; an active build keeps its own in the parser.
+  ImageTextSpans imageTextSpans_;
   std::string activeBuildTmpSectionPath_;
 
   uint32_t baseLayoutSignature_ = 0;
@@ -110,6 +113,9 @@ class Section {
   uint32_t publisherLoadedFaces_ = 0;
   bool writePublisherFontState();
   bool writeSectionFileHeader(const ReaderRenderSpec& spec);
+  bool writeImageTextSpans(const ImageTextSpans& spans);
+  bool readImageTextSpans(uint16_t pages, bool filePartial);
+  const ImageTextSpans& imageTextSpans() const;
   uint32_t onPageComplete(std::unique_ptr<Page> page);
   bool ensureBuildFileOpen();
   bool finalizeBuild();
@@ -242,4 +248,12 @@ class Section {
   std::optional<uint32_t> getVisibleTextOffsetForPage(uint16_t page) const;
   std::optional<uint32_t> getReferenceTextOffsetForPage(uint16_t page, uint32_t& textLength) const;
   std::optional<uint16_t> getPageForVisibleTextOffset(uint32_t offset, bool preferFirstAtOffset = false) const;
+
+  // Positions saved while drawn image descriptions counted as text (firmware up to v2.19.x), taken to the count in
+  // use now. Exact for the part of the chapter laid out so far, with the Images setting they were saved with.
+  bool hasImageText() const { return !imageTextSpans().empty(); }
+  uint32_t visibleOffsetWithoutImageText(uint32_t offset) const { return imageTextSpans().visibleWithout(offset); }
+  uint32_t sourceOffsetWithoutImageText(uint32_t offset) const { return imageTextSpans().sourceWithout(offset); }
+  uint32_t sourceOffsetWithoutAnyImageText(uint32_t offset) const { return imageTextSpans().sourceWithoutAll(offset); }
+  uint32_t imageTextSignature() const { return imageTextSpans().signature(); }
 };

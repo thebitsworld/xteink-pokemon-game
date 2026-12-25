@@ -38,6 +38,8 @@ class HalFile : public Print {
   operator bool() const { return !contents_.empty(); }
   size_t write(uint8_t) override { return 0; }
   size_t write(const uint8_t*, size_t) { return 0; }
+  size_t write(const void*, size_t) { return 0; }
+  bool sync() { return true; }
 };
 
 using FsFile = HalFile;

@@ -226,8 +226,7 @@ BookFilter filterFrom(const std::string& name) {
 }
 
 float percentOf(const RecentBook& book) {
-  return FsHelpers::hasEpubExtension(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
-                                                : RecentBookProgress::loadPercent(book);
+  return RecentBookProgress::loadPercentForList(book);
 }
 
 const char* stateWord(const BookActions::ListReadState state, const float percent) {
