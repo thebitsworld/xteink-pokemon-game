@@ -1578,6 +1578,62 @@ static void testUc8179ChangedOnly() {
   assert(lastRegister(bus, 0x00) == 0x1F);
 }
 
+// xteink-pokemon: the X4 Pro waveform trials (PanelDriver::Trial): what each one changes, that it changes nothing
+// else, and that no trial writes a voltage register the driver did not write before.
+template <typename Driver>
+static void testPanelTrials() {
+  constexpr bool uc8179 = std::is_same_v<Driver, Uc8179Driver>;
+  const auto a = frame(3), b = frame(89);
+  struct Step {
+    std::vector<EpdBus::Write> half, uiFast, turn;
+  };
+  const auto run = [&](uint8_t trials) {
+    Driver d;
+    EpdBus bus;
+    Step out;
+    d.setPanelTrials(trials);
+    d.begin(bus);
+    d.display(bus, a.data(), nullptr, RefreshMode::Full, false);
+    bus.clear();
+    d.display(bus, b.data(), nullptr, RefreshMode::Half, false);
+    out.half = bus.writes;
+    bus.clear();
+    d.display(bus, a.data(), nullptr, RefreshMode::Fast, false);
+    out.uiFast = bus.writes;
+    bus.clear();
+    d.setReaderRefresh(true);
+    d.display(bus, b.data(), nullptr, RefreshMode::Fast, false);
+    out.turn = bus.writes;
+    return out;
+  };
+  const auto same = [](const std::vector<EpdBus::Write>& x, const std::vector<EpdBus::Write>& y) {
+    return std::equal(x.begin(), x.end(), y.begin(), y.end(),
+                      [](const auto& p, const auto& q) { return p.command == q.command && p.bytes == q.bytes; });
+  };
+  const auto voltages = [](const std::vector<EpdBus::Write>& x) {
+    unsigned n = 0;
+    for (const auto& w : x) n += w.command == 0x01 || w.command == 0x82;
+    return n;
+  };
+  const Step off = run(0), white = run(PanelDriver::TRIAL_CLEAN_FROM_WHITE), held = run(PanelDriver::TRIAL_TURN_CHANGED_ONLY);
+  assert(same(run(PanelDriver::TRIAL_X3_BALANCED).half, off.half));
+  // From white: the Half's first OLD plane, and only that.
+  assert(same(white.uiFast, off.uiFast) && same(white.turn, off.turn) && white.half.size() == off.half.size());
+  unsigned differs = 0;
+  for (size_t i = 0; i < off.half.size(); ++i) {
+    if (off.half[i].bytes == white.half[i].bytes) continue;
+    ++differs;
+    assert(white.half[i].command == 0x10 && white.half[i].bytes == Bytes(60000, 0xFF));
+  }
+  assert(differs == 1);
+  // Reader turns: five tables more, nothing on other screens; ZHX 0x68 keeps its own waveform.
+  assert(same(held.half, off.half) && same(held.uiFast, off.uiFast));
+  const bool zhx = !uc8179 && BoardConfig::ACTIVE.displayControllerVariant == 0x68;
+  assert(zhx ? same(held.turn, off.turn) : held.turn.size() == off.turn.size() + 5);
+  for (const Step* s : {&white, &held})
+    assert(voltages(s->half) == voltages(off.half) && voltages(s->turn) == voltages(off.turn));
+}
+
 int main(int argc, char** argv) {
   if (argc > 1 && std::strcmp(argv[1], "onepage") == 0) {
     testOnePage();
@@ -1597,6 +1653,15 @@ int main(int argc, char** argv) {
   testPinnedSessions();
   testChangedAreaRefresh();
   testUc8179ChangedOnly();
+  for (auto board : {BoardConfig::Board::XteinkX4, BoardConfig::Board::XteinkX4Pro}) {
+    BoardConfig::ACTIVE.board = board;
+    for (uint8_t variant : {0x02, 0x68}) {
+      BoardConfig::ACTIVE.displayControllerVariant = variant;
+      testPanelTrials<Uc8179Driver>();
+      testPanelTrials<Uc8279X4Driver>();
+    }
+  }
+  BoardConfig::ACTIVE = {};
   testTextWaveforms();
   testLegacyTextStrips<Uc8179Driver>();
   testLegacyTextStrips<Uc8279X4Driver>();

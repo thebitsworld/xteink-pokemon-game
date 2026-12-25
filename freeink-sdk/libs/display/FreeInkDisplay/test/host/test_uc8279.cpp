@@ -4,6 +4,56 @@
 #include "driver/Uc8279Driver.h"
 #include "lut/Uc8279X3Luts.h"
 
+// Net source frames (VSH minus VSL) a pixel gets from one LUT row. These are
+// counts from the table bytes, not a measurement of panel charge.
+static long netFrames(const std::vector<uint8_t>& row) {
+  long net = 0;
+  for (size_t g = 0; g + 5 <= row.size(); g += 7)
+    for (size_t k = 1; k <= 4; ++k) {
+      const long frames = row[g + k] & 0x3F;
+      net += row[g] * ((row[g + k] >> 6) == 1 ? frames : (row[g + k] >> 6) == 2 ? -frames : 0);
+    }
+  return net;
+}
+
+// Net frames for bit `mask` of plane byte 0 over DRFs [from, end).
+static long ledger(const freeink::EpdBus& bus, size_t from, uint8_t mask) {
+  long net = 0;
+  for (size_t i = from; i < bus.drfs.size(); ++i) {
+    const auto& r = bus.drfs[i];
+    const bool o = r.oldByte & mask, n = r.newByte & mask;  // 1 = white
+    net += netFrames(r.rows[o && n ? 1 : n ? 2 : o ? 3 : 4]);
+  }
+  return net;
+}
+
+// xteink-pokemon: TRIAL_X3_BALANCED: paints without a known OLD frame leave no net drive and take one refresh.
+static void testBalanced(uint8_t trials) {
+  using namespace freeink;
+  constexpr size_t n = 792 / 8 * 528;
+  EpdBus b;
+  Uc8279Driver d;
+  std::vector<uint8_t> page(n, 0x0F), lsb(n, 0xAA), msb(n, 0xCC);  // bit 7 black ink, bit 0 white paper
+  d.setPanelTrials(trials);
+  d.begin(b);
+  d.display(b, page.data(), nullptr, RefreshMode::Full, false);
+  const long coldBlack = ledger(b, 0, 0x80), coldWhite = ledger(b, 0, 0x01);
+  const size_t trips = b.drfs.size();
+  for (int trip = 0; trip < 6; ++trip) {
+    d.beginGrayscale(b, page.data(), GrayscaleMode::Direct, RefreshMode::Half, false);
+    d.copyGrayscaleLsb(b, lsb.data());
+    d.copyGrayscaleMsb(b, msb.data());
+    d.displayGray(b, page.data(), true, nullptr, true);
+    const auto before = b.refreshes;
+    d.display(b, page.data(), nullptr, RefreshMode::Full, false);
+    assert(b.refreshes == before + (trials ? 1 : 2) && b.newPlane == page && b.oldPlane == page);
+  }
+  const long black = ledger(b, trips, 0x80), white = ledger(b, trips, 0x01);
+  std::cout << "trials " << int(trials) << ": net frames, cold " << coldBlack << " / " << coldWhite
+            << ", six gray-page trips " << black << " / " << white << " (black / white pixel)\n";
+  if (trials) assert(coldBlack == 0 && coldWhite == 0 && black == 0 && white == 0);
+}
+
 // xteink-pokemon: everything the X3's UC8279d driver sends over one long session, as one hash.
 static uint64_t sessionHash() {
   using namespace freeink;
@@ -38,6 +88,8 @@ static uint64_t sessionHash() {
 }
 
 int main() {
+  testBalanced(0);
+  testBalanced(freeink::PanelDriver::TRIAL_X3_BALANCED);
   // The bytes this panel got before 2026-12-26.
   const uint64_t session = sessionHash();
   if (session != 0xfb1b7019b7b5b9b5) std::cout << std::hex << "session 0x" << session << std::dec << std::endl;

@@ -470,7 +470,7 @@ bool Uc8179Driver::displayStart(EpdBus& bus, const uint8_t* fb, const uint8_t* p
   streamPlane(bus, CMD_DTM2, fb);
   if (!fast) {
     // xteink-pokemon: stock seeds white for a Half too (X4 Classic); the inverse drives held pixels twice one way.
-    if (scrub && !_stockText) {
+    if (scrub && !cleanFromWhite()) {
       // Charge scrub: target white is driven through BW and target black through
       // WB. No WW/BB pixel is allowed to idle with charge from an older AA page.
       streamPlane(bus, CMD_DTM1, fb, /*invert=*/true);
@@ -501,7 +501,7 @@ void Uc8179Driver::startBwRefresh(EpdBus& bus, bool fast) {
   bus.data(fast ? _cfg.tssetFast : _cfg.tsset);  // fast 0x5A (frame lever) / full 0x1E
   // xteink-pokemon: stock's reader page turn runs its transition tables, with no drive for held black (X4 Classic), and
   // so do the screens that ask to drive only what changed (setFastRefreshDiffWindow).
-  const bool turnTables = fast && (_changedOnly || (_readerRefresh && _stockText));
+  const bool turnTables = fast && (_changedOnly || (_readerRefresh && turnChangedOnly()));
   bus.cmd(CMD_PANEL_SETTING);
   // 0x1F: REG cleared -> OTP + SHL; REG set runs the uploaded tables.
   bus.data(turnTables ? _cfg.psr0 : static_cast<uint8_t>(_cfg.psr0 & 0xDF));

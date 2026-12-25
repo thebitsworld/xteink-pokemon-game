@@ -59,6 +59,7 @@
 #include "platform/PlusClean.h"
 #include "util/Dictionary.h"
 #include "util/LookupHistory.h"
+#include "util/PanelTrials.h"
 
 namespace {
 
@@ -618,6 +619,14 @@ void SleepActivity::onEnter() {
   // Metalio Plus: the sleep screen's clean pass starts from a white panel (owner: one clean pass from the last screen
   // left its ghost under the picture). Nothing on other readers.
   plus_clean::whiteBeforeNextClean();
+#if !FREEINK_DEVICE_METALIO_PLUS
+  // Blank is that clean itself; Page Overlay keeps the page.
+  if (panel_trials::on(panel_trials::SLEEP_FROM_WHITE) && sleepScreen != CrossPointSettings::SLEEP_SCREEN_MODE::BLANK &&
+      sleepScreen != CrossPointSettings::SLEEP_SCREEN_MODE::OVERLAY) {
+    renderer.clearScreen();
+    renderer.displayBuffer(HalDisplay::HALF_REFRESH);
+  }
+#endif
 
   switch (sleepScreen) {
     case (CrossPointSettings::SLEEP_SCREEN_MODE::BLANK):

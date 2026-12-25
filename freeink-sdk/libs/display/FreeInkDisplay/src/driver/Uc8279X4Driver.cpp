@@ -517,7 +517,7 @@ bool Uc8279X4Driver::displayStart(EpdBus& bus, const uint8_t* fb, const uint8_t*
   streamPlane(bus, CMD_DTM2, fb);
   if (!fast) {
     // xteink-pokemon: stock seeds white for a Half too (X4 Classic); the inverse drives held pixels twice one way.
-    if (scrub && !_stockText) {
+    if (scrub && !cleanFromWhite()) {
       // Half scrub: OLD = ~target -> every pixel transitions, purging idle charge.
       streamPlane(bus, CMD_DTM1, fb, /*invert=*/true);
     } else {
@@ -525,7 +525,7 @@ bool Uc8279X4Driver::displayStart(EpdBus& bus, const uint8_t* fb, const uint8_t*
       // the absolute GC-from-white waveform.
       bus.fillPlane(CMD_DTM1, 0xFF, _tresH, _wb);
     }
-  } else if (_redriveAfterGray && !_stockText) {
+  } else if (_redriveAfterGray && !cleanFromWhite()) {
     // Re-drive every pixel once after grayscale so the B/W transition scrubs
     // residual edge charge before restoring the ordinary differential baseline.
     streamPlane(bus, CMD_DTM1, fb, /*invert=*/true);
@@ -584,7 +584,7 @@ void Uc8279X4Driver::startBwRefresh(EpdBus& bus, bool fast) {
 
   // xteink-pokemon: stock's reader page turn on the X4 Classic drives only the pixels that change; the built-in DU tops
   // up held ones every turn. ZHX 0x68 keeps the built-in one, as upstream.
-  const bool turnTables = fast && !externalDu && _readerRefresh && _stockText &&
+  const bool turnTables = fast && !externalDu && _readerRefresh && turnChangedOnly() &&
                           BoardConfig::ACTIVE.displayControllerVariant != 0x68;
   if (turnTables) {
     for (uint8_t t = 0; t < 5; ++t) {

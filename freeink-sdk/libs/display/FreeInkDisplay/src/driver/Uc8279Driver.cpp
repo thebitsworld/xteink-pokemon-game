@@ -125,7 +125,11 @@ void Uc8279Driver::display(EpdBus& bus, const uint8_t* fb, const uint8_t* prev, 
 bool Uc8279Driver::displayStart(EpdBus &bus, const uint8_t *fb,
                                 const uint8_t *prev, RefreshMode mode,
                                 bool turnOff) {
-  const bool paintDestination = _directGrayOnPanel;
+  // xteink-pokemon: TRIAL_X3_BALANCED. With no binary OLD frame, OLD gets the target too, so the clean bank runs only
+  // its two held rows, which drive as many frames one way as the other and end on the target. White there selects the
+  // one-way row for every black pixel, and the net drive adds up over sleep image <-> page round trips.
+  const bool balanced = (_trials & TRIAL_X3_BALANCED) && (_directGrayOnPanel || !_oldPlaneValid);
+  const bool paintDestination = _directGrayOnPanel && !balanced;
   _directGrayOnPanel = false;
   _directGrayPass = false;
   (void)prev; // single-buffer: DTM1 holds the previous frame from
@@ -140,7 +144,7 @@ bool Uc8279Driver::displayStart(EpdBus &bus, const uint8_t *fb,
   // initial-full budget is unspent (so the first content screen after boot is a
   // real clear, since CrossPoint paints home with FAST); DU only for a Fast
   // request with a baseline.
-  const bool useGc = (mode != RefreshMode::Fast) || !_oldPlaneValid ||
+  const bool useGc = (mode != RefreshMode::Fast) || !_oldPlaneValid || balanced ||
                      _forceFullSyncNext || _initialFullsRemaining > 0;
 
   if (paintDestination) {
@@ -162,12 +166,19 @@ bool Uc8279Driver::displayStart(EpdBus &bus, const uint8_t *fb,
     bus.cmd(CMD_PARTIAL_OUT);
   }
 
-  bus.cmd(CMD_PARTIAL_IN);  // enter the full-panel PTL window set in init
+  if (balanced) {
+    grayWindowIn(bus);
+  } else {
+    bus.cmd(CMD_PARTIAL_IN);  // enter the full-panel PTL window set in init
+  }
 
   // KW planes: OLD (0x10) + NEW (0x13). Seed OLD white ONLY on the first paint
   // (no previous frame exists yet); every later refresh diffs against the OLD
   // plane synced to the last displayed frame in displayFinish().
-  if (!_oldPlaneValid) {
+  if (balanced) {
+    bus.sendPlaneFlipped(CMD_DTM1, fb, _h, _wb);
+    bus.cmd(CMD_DATA_STOP);
+  } else if (!_oldPlaneValid) {
     bus.fillPlane(CMD_DTM1, 0xFF, _h, _wb);
     bus.cmd(CMD_DATA_STOP);
   }

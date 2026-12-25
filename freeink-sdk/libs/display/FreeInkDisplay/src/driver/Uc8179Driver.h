@@ -82,6 +82,7 @@ class Uc8179Driver : public PanelDriver {
   // xteink-pokemon: no window here (the whole planes go out), but Fast refreshes run the page-turn tables, which
   // leave every pixel that does not change without drive.
   void setFastRefreshDiffWindow(bool on) override { _changedOnly = on; }
+  void setPanelTrials(uint8_t bits) override { _trials = bits; }  // xteink-pokemon
   // xteink-pokemon: Desk's deep-sleep ticks load the frame on the glass into the OLD plane (DTM1) after a
   // fresh init, so the tick's Fast refresh diffs against it instead of flashing the whole panel every minute.
   void seedPreviousFrame(EpdBus& bus, const uint8_t* buf) override;
@@ -129,6 +130,9 @@ class Uc8179Driver : public PanelDriver {
   uint8_t pfs() const { return _stockText ? 0x00 : _cfg.pfs; }
   void powerOn(EpdBus& bus, const char* tag);
   void displayTextPage(EpdBus& bus, bool turnOff);
+  uint8_t _trials = 0;  // xteink-pokemon: setPanelTrials()
+  bool cleanFromWhite() const { return _stockText || (_trials & TRIAL_CLEAN_FROM_WHITE); }
+  bool turnChangedOnly() const { return _stockText || (_trials & TRIAL_TURN_CHANGED_ONLY); }
   void initController(EpdBus& bus);
   void startBwRefresh(EpdBus& bus, bool fast);
   void configureDirectGrayscale(EpdBus& bus);

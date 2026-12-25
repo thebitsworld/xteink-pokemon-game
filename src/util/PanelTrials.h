@@ -14,6 +14,12 @@ enum Bit : uint8_t {
   // Desk and the download / transfer screens drive only what changed (PLAN 169). UC8279 X4 Pro / X4 Classic: only the
   // changed rectangle is sent and scanned; UC8179: whole frames, no drive for pixels that stay. No effect elsewhere.
   CHANGED_AREA = 1 << 0,
+  // Bits 2, 4 and 8 are the SDK driver's (PanelDriver::Trial, PLAN 170): 2 a clean refresh from white on the X4 and
+  // X4 Pro, 4 reader page turns that leave held pixels alone there (not on UC8279 0x68), 8 balanced first clean on the
+  // X3 with UC8279d.
+  // The sleep image goes over a white clean refresh instead of straight over the last screen (PLAN 170; one more Half
+  // refresh per sleep). Not on the Metalio Plus, which has its own (plus_clean).
+  SLEEP_FROM_WHITE = 1 << 4,
 };
 
 inline bool on(const Bit bit) { return (SETTINGS.panelTrials & bit) != 0; }

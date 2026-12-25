@@ -142,6 +142,9 @@ class Uc8279X4Driver : public PanelDriver {
   uint8_t psr1() const { return _stockText ? 0x48 : _cfg.psr1; }
   uint8_t pfs() const { return _stockText ? 0x00 : _cfg.pfs; }
   void displayTextPage(EpdBus& bus, bool turnOff);
+  uint8_t _trials = 0;  // xteink-pokemon: setPanelTrials()
+  bool cleanFromWhite() const { return _stockText || (_trials & TRIAL_CLEAN_FROM_WHITE); }
+  bool turnChangedOnly() const { return _stockText || (_trials & TRIAL_TURN_CHANGED_ONLY); }
   void initController(EpdBus& bus);
   void startBwRefresh(EpdBus& bus, bool fast);
   // Stream a framebuffer into a RAM plane: 0xFF padding for gates before the
@@ -253,6 +256,7 @@ class Uc8279X4Driver : public PanelDriver {
     _diffWindow = on;
     _diffRefValid = false;
   }
+  void setPanelTrials(uint8_t bits) override { _trials = bits; }  // xteink-pokemon
   bool lastRefreshTimings(RefreshTimings& out) const override {
     out = _lastTimings;
     return true;
