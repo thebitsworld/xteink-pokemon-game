@@ -13,8 +13,8 @@ Ký hiệu: **[nhỏ] / [vừa] / [lớn]** = khối lượng ước tính; **(m
 Chủ chọn làm hết các mục dưới đây, giao theo team; mỗi team một nhánh, chủ duyệt rồi mới gộp vào main. Chi tiết từng
 mục ở nhóm của nó. Thứ tự các đợt do Claude đề xuất, đổi được. Mục sửa chung một chỗ thì để cùng đợt, cùng team.
 
-- **Đợt 1, sửa lỗi:** team Đồng bộ 202, 203; team Đọc sách 208, 209; team Hệ thống 205, 206, 211.
-- **Đợt 2, dàn trang và Thư viện:** 207, 210 (cùng đổi phiên bản cache chương với 208, nên phát hành chung), 188.
+- **Đợt 1, sửa lỗi:** đã làm (202, 203, 205, 206, 208, 209, 211), chờ thử trên máy.
+- **Đợt 2, dàn trang và Thư viện:** 207, 210 (cùng một lần đổi phiên bản cache chương), 188.
 - **Đợt 3, tốc độ và màn hình:** 214, 168, 169, 170, 66. Đo trước khi làm.
 - **Đợt 4, giao diện:** 213, 215, 171, 173, 130, 134.
 - **Đợt 5, mạng và nội dung:** 125, 172, 123, 124, 126, 127, 59, 60, 122, 61.
@@ -31,7 +31,7 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
   Cần người có X4 Classic: 194, 204.
 - Chủ quyết 2026-12-25 (202): đồng bộ hai máy **không gộp giờ đọc, số trang, số lần đọc của từng sách** (máy chủ thống kê
   đếm đúng; máy nhận không hiện giờ đọc cuốn đó của máy kia). Ngày, đã đọc xong và tốc độ đọc vẫn gộp.
-- Đợt 1 (code trên nhánh `integration/batch-1`; mới qua test máy chủ và giả lập). Làm theo thứ tự này:
+- Đợt 1 (mới qua test máy chủ và giả lập). Làm theo thứ tự này:
   1. **206**, X3 và X4 Pro (Plus nếu được): cập nhật một lần từ thẻ, một lần qua mạng. Đạt: thanh tiến độ không đứng
      lâu, máy tự khởi động vào bản mới, ghi lại thời gian lâu thêm. Làm trước vì mọi lần cập nhật sau đi qua đây. Phần
      "bản ghi hỏng thì giữ bản cũ" chỉ thử được trên máy chủ. **211** đạt luôn nếu máy khởi động được.
@@ -70,25 +70,6 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
        phần trang chữ của freeink-sdk f588436 (theo firmware hãng 26120701), chỉ cho X4 Classic với màn UC8179 và UC8279.
        Màn SSD1677 và X4 Pro giữ nguyên. Chưa lấy: chờ sóng sau, đo VCOM (dùng 0x14 cố định).
      - Thử: đọc 30 trang trở lên có khử răng cưa; bấm lật nhanh bằng phím trước và phím bên; mở menu, ảnh, ngủ rồi mở lại.
-
-202. [vừa] **"Đồng bộ với máy đọc ở gần" không còn gửi thống kê đọc và vị trí sách** (thấy 2026-12-22 khi làm 201; có sẵn
-     trên main từ trước). `NearbySyncActivity` vẫn đọc `global_stats.bin` (nay là `global_stats_<máy>.bin`,
-     `StatsStorage::localPath`) và chỉ nhận `progress.bin` 4 / 6 / 10 byte (nay 20 byte). Save game vẫn đi bình thường.
-     **Chủ quyết 2026-12-22: không sửa trong v2.19.0, làm cho lần phát hành sau đó.** Khi sửa: giữ tương thích với máy
-     chạy firmware cũ, thử cả hai chiều giữa bản mới và bản cũ. Khi có lại dòng thống kê, lời mời đồng bộ dài nhất trên
-     X4 Pro (tiếng Anh, tên Pokémon hai dòng, cảnh báo đậm, sách phải chép) tràn xuống nút Chấp nhận: chữ trong
-     `NearbySyncActivity::render()` nhánh OfferPrompt cần giới hạn dưới.
-
-203. [nhỏ] **Lỗi nhỏ của chuyển save** (kiểm thử 201, 2026-12-22; không cái nào làm mất save; `NearbySyncActivity.cpp`):
-     a. Đồng bộ đầy đủ: thẻ lỗi hoặc mất điện đúng giữa hai lần ghi nhận (Pokémon trước, Vạn Quyển sau,
-        `applyReceivedContainer`) thì báo thất bại nhưng save Pokémon máy nhận vẫn bị thay ở lần khởi động sau. Máy gửi
-        còn đủ cả hai.
-     b. Sao chép khi game đang tắt trên máy nhận: máy gửi vẫn báo "đã gửi save" (cả Pokémon và Vạn Quyển).
-     c. Save bản mới hơn đang chờ cài (hạ firmware đúng lúc đó) chặn mọi lần nhận, báo "cài xong sau khi khởi động lại".
-     d. Chuyển đi khi Pokémon tắt trên máy nhận: máy gửi báo "save từ firmware mới hơn" (`REJECT_VERSION` dùng chung,
-        có từ trước).
-     e. `run_simulator_smoke_test.py --pokemon` hỏng cả trên main: "Base settings allocation mismatch" (X3: size=156
-        capacity=310).
 
 196. **Vạn Quyển: thanh máu lấp ló sau menu** (chủ báo 2026-12-18 trên Plus): sau khi bị thương, ở màn chính của game
      thấy một thanh (có vẻ thanh máu nhân vật) lộ ra sau menu, như bị vẽ đè. Chưa tái hiện trên giả lập X3 / X4 Pro /
@@ -591,21 +572,11 @@ tái hiện hay đo trên máy. `#số` = PR CrossPoint, mã hex = commit CrossI
 
 Lỗi có trong code của fork:
 
-205. [nhỏ] **Gói lỗi nhỏ**: (a) JPEG phóng to đọc lệch ra ngoài khối ở mép (`JpegToFramebufferConverter.cpp`: `ly1` không
-     chặn dưới, khoảng X an toàn tính sai; #4822); (b) quét Wi-Fi bị từ chối là báo lỗi ngay, lần tự kết nối đầu chỉ có
-     7 s: thử lại tối đa 3 lần, lần đầu cho 15 s (#4752, #4740); (c) vị trí từ KOReader / Kobalt mới dạng
-     `/body[1]/DocFragment[..]/body[1]` không khớp `ProgressMapper` (60afca20, #4688); (d) ghi crash_report.txt hỏng thì
-     mất luôn báo cáo cũ (`HalSystem::checkPanic` mở O_TRUNC; 3462110e).
-206. [vừa] **Đọc lại firmware vừa ghi trước khi chuyển sang chạy nó** (3462110e): `FirmwareFlasher` kiểm SHA của file rồi
-     ghi, không đọc lại flash. Lấy phần đọc lại + so SHA; không lấy nguyên phần chọn phân vùng (máy giữ bảng phân vùng gốc).
 207. [vừa] **Khoảng trắng bị hẹp với font trên thẻ SD** (d67a0b8c, #4553): bề rộng từ lúc dàn trang không tính kerning
      dương, lúc vẽ thì có. Phải tăng phiên bản cache chương: mọi sách dàn trang lại một lần.
-208. [vừa] **Chú thích nhảy sai trang khi neo là `<span id>`** hoặc quá 1024 neo một chương (#4887): fork bỏ qua mọi id trên
-     span (`isNonNavigableInlineElement`), trừ neo mục lục.
-209. [vừa] **Ảnh trong sách mất sắc xám ở chế độ tối, X4 Pro** (21362974): `needsImageGrayscale` tắt khi màn đảo màu.
+     Cùng lần tăng này: không đếm chữ mô tả của ảnh (alt) vào vị trí lưu trong chương (phần còn lại của 208); nhớ giữ
+     chỗ của đoạn trích và vị trí đọc cũ, và đổi các test đang ghi lại cách chạy hiện nay.
 210. [vừa] **X3 / X4: tốn ít RAM hơn khi dàn trang sách có CSS lớn và font SD** (6092ca99).
-211. [nhỏ] **Chặn lúc build ảnh có `memcpy` nằm trong flash** (53e35f78): đúng kiểu hỏng X3 ngày 2026-12-01 (lặp khởi động).
-     Ảnh pokemon-x3 build 2026-12-22 an toàn (`memcpy` 0x40388028, IRAM). Chỉ thêm bước kiểm ELF, không đổi cách link.
 
 Tính năng / tốc độ:
 
@@ -729,6 +700,20 @@ Vị trí mã từng ý ở firmware gốc: [inkdesk-backlog.md](docs/developmen
 
 ## Đã xong
 
+- **2026-12-25 (chưa phát hành, chưa thử trên máy; cách thử ở "Thử trên máy một thể")**, đợt 1:
+  - **202** Đồng bộ với máy ở gần gửi lại thống kê đọc và vị trí sách (hỏng từ v2.2.0). Máy nhận chạy v2.19.1 trở về
+    trước không được gửi vị trí sách, vì bản đó có thể làm lùi chỗ đọc; máy gửi nói rõ. Giờ đọc, số trang, số lần đọc
+    từng sách không gộp (chủ quyết). Lời mời đồng bộ dài không còn tràn xuống nút.
+  - **203** a: Vạn Quyển không cài được thì rút lại save Pokémon vừa nhận; mất điện đúng giữa hai lần ghi vẫn là giới
+    hạn đã biết (docs/nearby-sync.md). b, d: máy gửi biết đúng game nào bị bỏ lại và vì sao. c: save đang chờ không chặn
+    phần còn lại. e: số dòng Cài đặt đếm đúng, smoke test chạy lại.
+  - **205** a JPEG phóng to; b quét Wi-Fi thử lại 3 lần, lần tự kết nối đầu 15 s; c vị trí KOReader dạng `body[1]`;
+    d crash_report.txt cũ còn khi ghi bản mới hỏng.
+  - **206** Đọc lại flash và so SHA-256 trước khi chuyển sang firmware mới (thẻ và qua mạng).
+  - **208** Liên kết tới `<span id>`, quá 1024 neo, hoặc neo có dấu mã hóa %: tìm khi bấm, không lưu thêm. Còn lại: sau
+    ảnh có mô tả vẽ thành chữ (trong bảng, Ảnh = Placeholder), có thể mở sớm vài trang trở lên; xem 207.
+  - **209** Ảnh giữ sắc xám ở chế độ tối, chỉ X4 Pro. X4 Classic để tắt vì không có máy thử; Plus cần làm riêng.
+  - **211** `scripts/check_cache_safe_memcpy.py` chặn ảnh X3 / X4 / S3 / Plus có `memcpy` trong flash.
 - **2026-12-20 (v2.18.0, chưa thử trên máy)**: **198** **Vạn Quyển: hiện máu hiện tại của người và linh thú** (chủ báo 2026-12-20: không chỗ nào hiện). Bây giờ chỉ
   trận đánh có thanh máu (`drawHpBar`), bản đồ bí cảnh ghi "Thương N%" của người; máu linh thú (`Beast::wound`,
   kiệt sức `BEAST_FAINTED`) không hiện ngoài trận. Đề xuất: Động phủ thêm dòng máu người và hộ pháp (thanh + số,
