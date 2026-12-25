@@ -899,6 +899,101 @@ TEST(EpubTextGrayscaleTest, NightModeImagesKeepPolarityAndMidtonesOnRepeatedDraw
   }
 }
 
+TEST(DarkImageFrame, ComposesADarkPageAroundAnImageInItsOwnTones) {
+  for (int orientation = 0; orientation < 4; ++orientation) {
+    SCOPED_TRACE(orientation);
+    HalDisplay display(800, 480);
+    GfxRenderer renderer(display);
+    renderer.begin();
+    renderer.setOrientation(GfxRenderer::Orientation(orientation));
+    const auto compose = [&] {
+      renderer.clearScreen(255);
+      renderer.fillRect(40, 50, 60, 5, true);  // text
+      DirectPixelWriter writer;
+      writer.init(renderer, false);
+      for (int y = 13; y < 29; ++y) {
+        writer.beginRow(y);
+        for (int x = 9; x < 25; ++x) writer.writePixel(x, (x + y) % 4);
+      }
+      renderer.preserveImagePolarity(9, 13, 16, 16);
+    };
+    compose();
+    // What the panel should show: the light page turned over, except the image.
+    renderer.invertScreen();
+    renderer.invertRect(9, 13, 16, 16);
+    const auto panel = display.bw;
+
+    display.inverted = true;
+    compose();
+    const auto logical = display.bw;
+    {
+      GfxRenderer::DarkImageFrameScope frame(renderer);
+      ASSERT_TRUE(frame.begin());
+      EXPECT_FALSE(display.inverted);  // the driver takes gray planes again
+      EXPECT_TRUE(renderer.supportsAbsoluteGrayscale());
+      compose();
+      EXPECT_EQ(display.bw, logical);
+      frame.setPhysical(true);
+      frame.setPhysical(true);
+      EXPECT_EQ(display.bw, panel);
+      GfxRenderer::DarkImageFrameScope nested(renderer);
+      EXPECT_FALSE(nested.begin());
+    }
+    // Later drawing and the driver are back in ordinary Dark Mode.
+    EXPECT_TRUE(display.inverted);
+    EXPECT_EQ(display.bw, logical);
+    compose();
+    EXPECT_EQ(display.bw, logical);
+  }
+}
+
+TEST(DarkImageFrame, OverlaysDrawnOnAPanelPolarityPlaneMatchTheDarkPage) {
+  HalDisplay display(800, 480);
+  display.inverted = true;
+  GfxRenderer renderer(display);
+  renderer.begin();
+  renderer.clearScreen(255);
+  GfxRenderer::DarkImageFrameScope frame(renderer);
+  ASSERT_TRUE(frame.begin());
+  renderer.fillRect(10, 20, 50, 8, true);
+  const auto logical = display.bw;
+  frame.setPhysical(true);
+  const auto physical = display.bw;
+  auto plane = physical;
+  ASSERT_TRUE(renderer.displayAbsoluteGrayscaleBase());
+  renderer.setRenderMode(GfxRenderer::GRAYSCALE_LSB);
+  renderer.beginStripTarget(plane.data(), 0, renderer.getDisplayHeight());
+  renderer.invertRect(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight());
+  EXPECT_EQ(plane, logical);
+  renderer.fillRect(10, 20, 50, 8, true);  // the same bar again, as the status bar is
+  renderer.invertRect(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight());
+  renderer.endStripTarget();
+  EXPECT_EQ(plane, physical);
+  EXPECT_EQ(display.bw, physical);
+  renderer.setRenderMode(GfxRenderer::BW);
+}
+
+TEST(DarkImageFrame, StaysOutOfLightModeAndPanelsWithoutCompletePlanes) {
+  HalDisplay display(800, 480);
+  GfxRenderer renderer(display);
+  renderer.begin();
+  const auto before = display.bw;
+  {
+    GfxRenderer::DarkImageFrameScope frame(renderer);
+    EXPECT_FALSE(frame.begin());
+    frame.setPhysical(true);
+    EXPECT_FALSE(display.inverted);
+  }
+  EXPECT_FALSE(display.inverted);
+  display.inverted = true;
+  display.absoluteSupported = false;
+  GfxRenderer::DarkImageFrameScope frame(renderer);
+  EXPECT_FALSE(frame.begin());
+  frame.setPhysical(true);
+  EXPECT_TRUE(display.inverted);
+  EXPECT_EQ(display.bw, before);
+}
+
 TEST(EpubTextGrayscaleTest, CachedNightModeImagesMatchMonochromeAcrossStoragePaths) {
   for (bool psram : {false, true}) {
     for (int orientation = 0; orientation < 4; ++orientation) {

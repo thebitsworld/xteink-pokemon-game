@@ -6662,6 +6662,13 @@ bool EpubReaderActivity::restoreRenderModeToastRegion() {
   if (!renderModeToastRegionSaved || !renderModeToastRegionBuffer) {
     return false;
   }
+  if (darkImagePagePresented) {
+    // The frame buffer holds this page without its grays: have the caller draw the page again.
+    renderModeToastRegionSaved = false;
+    renderModeToastRegionBuffer.reset();
+    renderModeToastRegionBufferSize = 0;
+    return false;
+  }
   const bool restored = renderer.copyBufferToRegion(renderModeToastRegion.x, renderModeToastRegion.y,
                                                     renderModeToastRegion.w, renderModeToastRegion.h,
                                                     renderModeToastRegionBuffer.get(), renderModeToastRegionBufferSize);
@@ -8519,15 +8526,28 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
   if (deferImageLoading) {
     needsImageGrayscale = false;
   }
-  const bool pageHasImagesNeedingDecode =
-      !deferImageLoading && pageHasImages && page->hasImagesNeedingDecode(needsImageGrayscale);
-
   if (updatePanel) {
     // First-page glyph and image checks can be slower than opening the book.
     // Clear a newly drawn popup before composing the page; no second buffer is needed.
     if (showOpeningFeedback()) renderer.clearScreen(ReaderUtils::readerBackgroundColor());
     openingFeedback.finish();
   }
+
+  // Dark Mode images keep their grays: from here to the end of the page the driver is out of Dark Mode and the
+  // frame is inverted here. After the popup above, which the driver still inverts.
+  GfxRenderer::DarkImageFrameScope darkImageFrame(renderer);
+  const bool darkImageGrayscale =
+      CROSSINK_DARK_IMAGE_GRAYSCALE && updatePanel && pageHasImages && !deferImageLoading && SETTINGS.imageGrayscale &&
+      renderer.isDisplayInverted() && ReaderUtils::allocateDeferredGrayscalePlanes(renderer, deferredGrayscalePlanes) &&
+      darkImageFrame.begin();
+  if (darkImageGrayscale) {
+    // The waveform hints depend on gray modes the driver did not report while inverted.
+    renderer.setReaderRefresh(refreshContent);
+    needsImageGrayscale = true;
+    needsTextGrayscale = false;  // as on every other Dark Mode page of these panels
+  }
+  const bool pageHasImagesNeedingDecode =
+      !deferImageLoading && pageHasImages && page->hasImagesNeedingDecode(needsImageGrayscale);
 
 #if CROSSINK_TTS
   if (updatePanel) readAloudPageHasImages = pageHasImages;
@@ -8590,7 +8610,9 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
                                        /*renderCachedImages=*/true, SETTINGS.imageGrayscale);
     finalizeBufferComposition();
     renderStatusBar();
+    darkImageFrame.setPhysical(true);
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+    darkImageFrame.setPhysical(false);
     renderer.clearScreen(ReaderUtils::readerBackgroundColor());
   }
   if (pageHasImages && !deferImageLoading) {
@@ -8665,7 +8687,9 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
   // xteink-pokemon (Metalio Plus): the page's first push comes in as a wipe after a turn (src/platform/PlusPageWipe).
   const plus_page_wipe::Scope pageWipe(renderer, renderPageWipeTurn);
   renderPageWipeTurn = 0;
+  darkImagePagePresented = false;
   const auto displayMonochromePage = [&]() {
+    darkImageFrame.end();
     renderer.setRenderMode(GfxRenderer::BW);
     // An optimizer Gray hit may never have extracted the original. Let ZIP
     // inflation borrow the framebuffer before drawing the monochrome fallback.
@@ -8687,9 +8711,14 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
 #ifndef SIMULATOR
   const bool absoluteImageGrayscale =
       needsImageGrayscale && !gpio.deviceIsX3() && renderer.supportsAbsoluteGrayscale() &&
-      (BoardConfig::isPicco() || BoardConfig::ACTIVE.displayController == BoardConfig::DisplayController::UC8279);
+      (darkImageGrayscale || BoardConfig::isPicco() ||
+       BoardConfig::ACTIVE.displayController == BoardConfig::DisplayController::UC8279);
+  // Dark Mode on a UC8179 takes the separate base and gray pass, whose image tones match light mode.
+  const bool directImageAllowed =
+      !darkImageGrayscale || BoardConfig::ACTIVE.displayController == BoardConfig::DisplayController::UC8279;
 #else
   constexpr bool absoluteImageGrayscale = false;
+  constexpr bool directImageAllowed = false;
 #endif
   if (absoluteImageGrayscale && ReaderUtils::allocateDeferredGrayscalePlanes(renderer, deferredGrayscalePlanes)) {
     const auto baseMode = pagesUntilFullRefresh < 0 ? manualScreenRefreshMode()
@@ -8698,27 +8727,38 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
     if (pendingFontDamagedToast) drawRenderModeToastBuffer(tr(STR_FONT_DAMAGED));
     // Preserve manual/strong cleanup turns. On ordinary image turns the
     // controller may fold the base into its complete-plane waveform.
-    const bool directImagePass = baseMode == HalDisplay::FAST_REFRESH && renderer.supportsDirectGrayscale();
+    const bool directImagePass =
+        directImageAllowed && baseMode == HalDisplay::FAST_REFRESH && renderer.supportsDirectGrayscale();
+    darkImageFrame.setPhysical(true);
     if ((directImagePass && renderer.displayDirectGrayscaleBase(baseMode)) ||
         renderer.displayAbsoluteGrayscaleBase(baseMode)) {
       auto renderImageOverlays = [&]() {
+        // The planes hold the panel's polarity, the overlays draw black on white: turn the active plane over for them
+        // and back. The strip target keeps this off the frame buffer.
+        const auto invertPlane = [&]() {
+          if (darkImageGrayscale) renderer.invertRect(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight());
+        };
+        invertPlane();
         finalizeBufferComposition();
         renderStatusBar();
         drawPageFeedback(true);
+        invertPlane();
       };
       if (EpubGrayscale::runAbsoluteImageGrayscalePass(
               renderer, *page, fontId, orientedMarginLeft, orientedMarginTop, deferredGrayscalePlanes.lsb.get(),
               deferredGrayscalePlanes.msb.get(), deferredGrayscalePlanes.bytes,
               [](void* context) { (*static_cast<const decltype(renderImageOverlays)*>(context))(); },
-              &renderImageOverlays, needsTextGrayscale, foregroundBlack)) {
+              &renderImageOverlays, needsTextGrayscale, !darkImageGrayscale && foregroundBlack)) {
         cleanImageBasePending = false;
         pagesUntilFullRefresh = 1;
+        darkImagePagePresented = darkImageGrayscale;
         return true;
       }
       return displayMonochromePage();
     }
     LOG_ERR("ERS", "Absolute image grayscale unavailable; using overlay");
   }
+  if (darkImageGrayscale) return displayMonochromePage();
   const bool needsAnyGrayscale = needsTextGrayscale || needsImageGrayscale;
   if (needsAnyGrayscale && !pageHasImages &&
       ReaderUtils::displayDeferredGrayscale(renderer, pagesUntilFullRefresh, deferredGrayscalePlanes, [&]() {

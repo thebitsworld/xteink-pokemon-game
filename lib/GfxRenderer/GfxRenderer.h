@@ -16,6 +16,16 @@ enum class BidiBaseDir : signed char { AUTO = -1, LTR = 0, RTL = 1 };
 class FontCacheManager;
 class SdCardFont;
 
+// Gray book images in Dark Mode: drawn as a dark frame in software and sent as complete gray planes, because a
+// driver in inverted mode drops them. Only the X4 Pro's panels have been tried with it.
+#ifndef CROSSINK_DARK_IMAGE_GRAYSCALE
+#if defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO && !defined(SIMULATOR)
+#define CROSSINK_DARK_IMAGE_GRAYSCALE 1
+#else
+#define CROSSINK_DARK_IMAGE_GRAYSCALE 0
+#endif
+#endif
+
 #include <array>
 #include <cassert>
 #include <cstring>
@@ -60,6 +70,9 @@ class GfxRenderer {
   RenderMode renderMode;
   uint8_t textDarkness_ = 0;
   mutable bool absoluteGrayPlanes = false;
+#if CROSSINK_DARK_IMAGE_GRAYSCALE
+  bool darkImageFrameActive_ = false;
+#endif
   Orientation orientation;
   bool fadingFix;
   uint8_t* frameBuffer = nullptr;
@@ -368,6 +381,34 @@ class GfxRenderer {
   // Dark Mode leaves their original polarity unchanged.
   void preserveImagePolarity(int x, int y, int width, int height) const;
   bool isDisplayInverted() const { return display.isInverted(); }
+
+  // Keeps the reader's black-on-white drawing while an absolute image pass sends a dark frame: takes the driver out of
+  // Dark Mode for its lifetime (inversion is then done here), and puts it back at the end. The frame buffer holds the
+  // panel's own polarity between setPhysical(true) and setPhysical(false). Without the feature begin() is false and
+  // the rest does nothing.
+  class DarkImageFrameScope {
+#if CROSSINK_DARK_IMAGE_GRAYSCALE
+   public:
+    explicit DarkImageFrameScope(GfxRenderer& renderer) : renderer(renderer) {}
+    ~DarkImageFrameScope() { end(); }
+    DarkImageFrameScope(const DarkImageFrameScope&) = delete;
+    DarkImageFrameScope& operator=(const DarkImageFrameScope&) = delete;
+    bool begin();
+    void setPhysical(bool next);
+    void end();
+
+   private:
+    GfxRenderer& renderer;
+    bool active = false;
+    bool physical = false;
+#else
+   public:
+    explicit DarkImageFrameScope(GfxRenderer&) {}
+    static constexpr bool begin() { return false; }
+    static constexpr void setPhysical(bool) {}
+    static constexpr void end() {}
+#endif
+  };
 
   // xteink-pokemon: images at 16 levels on a panel with them (the Metalio Plus). Once on, the MSB pass of a grey
   // frame keeps each image pixel's own level beside its 2-bit value (putGray16); displayGrayBuffer hands them to

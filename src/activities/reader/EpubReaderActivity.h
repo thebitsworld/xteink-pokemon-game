@@ -121,6 +121,8 @@ class EpubReaderActivity final : public Activity {
 
  private:
   ReaderUtils::DeferredGrayscalePlanes deferredGrayscalePlanes;
+  // The page on the panel is a Dark Mode page with gray images (GfxRenderer::DarkImageFrameScope).
+  bool darkImagePagePresented = false;
   // The on-disk settings record also carries the dictionary family. Keeping it
   // out of the long-lived reader object matters on the C3: this activity is
   // allocated immediately before an EPUB section needs its largest block.

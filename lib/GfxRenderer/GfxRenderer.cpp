@@ -2551,8 +2551,37 @@ bool GfxRenderer::drawBitmap1Bit(const Bitmap& bitmap, const int x, const int y,
   return true;
 }
 
+#if CROSSINK_DARK_IMAGE_GRAYSCALE
+bool GfxRenderer::DarkImageFrameScope::begin() {
+  if (!renderer.display.isInverted() || renderer.darkImageFrameActive_) return false;
+  // The driver answers for its gray modes only while it is not inverted.
+  renderer.display.setInverted(false);
+  renderer.darkImageFrameActive_ = active = true;
+  if (renderer.supportsAbsoluteGrayscale()) return true;
+  end();
+  return false;
+}
+
+void GfxRenderer::DarkImageFrameScope::setPhysical(const bool next) {
+  if (!active || physical == next) return;
+  renderer.invertScreen();
+  physical = next;
+}
+
+void GfxRenderer::DarkImageFrameScope::end() {
+  if (!active) return;
+  setPhysical(false);
+  renderer.darkImageFrameActive_ = active = false;
+  renderer.display.setInverted(true);
+}
+#endif
+
 void GfxRenderer::preserveImagePolarity(const int x, const int y, const int width, const int height) const {
-  if (renderMode != BW || !display.isInverted() || _stripActive) return;
+  bool dark = display.isInverted();
+#if CROSSINK_DARK_IMAGE_GRAYSCALE
+  dark = dark || darkImageFrameActive_;
+#endif
+  if (renderMode != BW || !dark || _stripActive) return;
   invertRect(x, y, width, height);
 }
 
