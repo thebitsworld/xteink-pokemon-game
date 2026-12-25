@@ -147,7 +147,7 @@ void bookStatsTravelWithThePosition() {
   CHECK(!ns::decodeBookPosition(bytes.data(), written - 1, decoded));
 }
 
-void mergingBookStatsNeverDoubleCounts() {
+void mergingBookStatsKeepsTheReceiversCounters() {
   ns::BookStatsWire sender = sampleBookStats();
   ns::BookStatsWire receiver;
   receiver.sessionCount = 3;
@@ -160,18 +160,23 @@ void mergingBookStatsNeverDoubleCounts() {
   receiver.timeOfDaySeconds = {500, 0, 0, 0};
 
   const ns::BookStatsWire merged = ns::mergeBookStats(receiver, sender);
-  CHECK(merged.sessionCount == 12);
+  CHECK(merged.sessionCount == 3);
   CHECK(merged.totalReadingSeconds == 20000);
-  CHECK(merged.totalPagesTurned == 420);
+  CHECK(merged.totalPagesTurned == 100);
   CHECK(merged.avgSecondsPerForwardPage == 41 && merged.paceSampleCount == 300);  // more samples wins
   CHECK(merged.estimatedTimeLeftSeconds == 7200);                                  // follows the sender
   CHECK((merged.startDate == ns::WireDate{2026, 8, 15}));                          // earlier start
-  CHECK((merged.timeOfDaySeconds == std::array<uint32_t, 4>{500, 200, 300, 400}));
+  CHECK((merged.timeOfDaySeconds == std::array<uint32_t, 4>{500, 0, 0, 0}));
+  CHECK(merged.dayOfWeekSeconds == receiver.dayOfWeekSeconds);
   CHECK(!merged.isCompleted && !merged.finishedDate.valid());
   // Idempotent: syncing the same stats again changes nothing.
   CHECK(ns::mergeBookStats(merged, sender) == merged);
-  // Nothing locally yet: the receiver just takes the sender's stats.
-  CHECK(ns::mergeBookStats(ns::BookStatsWire{}, sender) == sender);
+  // Nothing locally yet: dates and pace come over, no reading does.
+  const ns::BookStatsWire first = ns::mergeBookStats(ns::BookStatsWire{}, sender);
+  CHECK(first.sessionCount == 0 && first.totalReadingSeconds == 0 && first.totalPagesTurned == 0);
+  CHECK(first.timeOfDaySeconds == ns::BookStatsWire{}.timeOfDaySeconds);
+  CHECK(first.dayOfWeekSeconds == ns::BookStatsWire{}.dayOfWeekSeconds);
+  CHECK(first.startDate == sender.startDate && first.paceSampleCount == 300);
 
   // A manual date beats an automatic one either way round; completion sticks.
   ns::BookStatsWire manual = sender;
@@ -421,7 +426,7 @@ int main() {
   tableRoundTripsAndLocatesSections();
   bookPositionRoundTripsAndRejectsBadInput();
   bookStatsTravelWithThePosition();
-  mergingBookStatsNeverDoubleCounts();
+  mergingBookStatsKeepsTheReceiversCounters();
   statsPayloadRuleMatchesStatsSync();
   offerRoundTripsWithAnyCombinationOfSections();
   resultCarriesTheReceiversStats();

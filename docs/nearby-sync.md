@@ -16,7 +16,7 @@ One sync carries:
 | **Pokémon save** (Pokémon firmware only) | Replaces the receiver's game, exactly like [Pokémon Save Transfer](pokemon-save-transfer.md). The previous game is kept in `/.crosspoint/pokemon-backup/`. |
 | **Vạn Quyển save** | Replaces the receiver's game, exactly like [Vạn Quyển Save Transfer](vanquyen-save-transfer.md). The previous game is kept in `/.crosspoint/vanquyen-backup/`. |
 | **Reading stats** | Exchanged **both ways**: each reader stores the other's all-time totals in `/.crosspoint/synced_stats/`, the same files [Reading Stats Sync](reading-stats-sync.md) uses, so both readers show the combined totals afterwards. |
-| **Book position** | The position in the book that was last open on the sender is written to the same book on the receiver, which then becomes its most recent book. If the receiver does not have that book, the EPUB is copied over too. The book's own reading stats (time, pages, sessions, dates) come along and are combined with the receiver's. |
+| **Book position** | The position in the book that was last open on the sender is written to the same book on the receiver, which then becomes its most recent book. If the receiver does not have that book, the EPUB is copied over too. Whether the book is finished, its start and finish dates and the reading pace come along; the time, pages and sessions read on the sender do not. |
 
 With the Pokémon or the Vạn Quyển game switched off (Settings > Apps &
 features), a reader neither sends that game's save nor takes one: an offer of a save alone, or of a save
@@ -70,12 +70,14 @@ of the EPUB, since it travels over the same direct radio link as everything else
 **Sync complete** appears. Books larger than 64 MB are not copied; the rest is
 still synced and the screen says which file is missing.
 
-The book's own reading stats travel with it, so its Reading Stats screen on the
-receiver is filled in. They are combined with whatever the receiver already had
-for that book by keeping the larger value of each counter - syncing twice never
-counts the same reading twice. (The flip side: if both readers read different
-parts of the book separately, the totals show the larger of the two, not the
-sum.)
+Of the book's own reading stats, only these are taken over: whether it is
+finished, its start date (the earlier of the two readers) and finish date (the
+later one), with a date set by hand going first, and the reading pace with the
+time left. The book's **reading time, pages and sessions stay those of each
+reader**: its Reading Stats screen on the receiver does not show the time spent
+on the sender. The all-time totals of both readers are still combined under
+Reading Stats. This way [a sync server](reading-stats-sync.md) both readers
+upload to counts every hour once, however often you sync.
 
 The position travels as the reader's own progress record, including the offset
 of the text on screen, so it lands on the same text even when the two readers
