@@ -639,9 +639,9 @@ inline constexpr size_t BLUETOOTH_SETTINGS_COUNT = 0;
 #endif
 #if FREEINK_DEVICE_METALIO_PLUS
 #if CROSSINK_AI_VOICE
-inline constexpr size_t PLUS_SETTINGS_COUNT = 13;  // standby before power off, standby type, CPU power saving, speaker volume, side keys, 4 front keys, vibration, auto-rotate, page turn animation, AI key (SettingsList.cpp)
+inline constexpr size_t PLUS_SETTINGS_COUNT = 14;  // standby before power off, standby type, CPU power saving, speaker volume, side keys, 4 front keys, vibration, auto-rotate, page turn animation, screen sweep, AI key (SettingsList.cpp)
 #else
-inline constexpr size_t PLUS_SETTINGS_COUNT = 12;  // standby before power off, standby type, CPU power saving, speaker volume, side keys, 4 front keys, vibration, auto-rotate, page turn animation (SettingsList.cpp)
+inline constexpr size_t PLUS_SETTINGS_COUNT = 13;  // standby before power off, standby type, CPU power saving, speaker volume, side keys, 4 front keys, vibration, auto-rotate, page turn animation, screen sweep (SettingsList.cpp)
 #endif
 #else
 inline constexpr size_t PLUS_SETTINGS_COUNT = 0;
@@ -652,7 +652,7 @@ inline constexpr size_t DESK_SETTINGS_COUNT = 16;  // Desk mode (SettingsList.cp
 inline constexpr size_t DESK_SETTINGS_COUNT = 0;
 #endif
 #if defined(CROSSINK_ENABLE_VANQUYEN)
-inline constexpr size_t VANQUYEN_SETTINGS_COUNT = 2;  // its on/off switch, its orientation
+inline constexpr size_t VANQUYEN_SETTINGS_COUNT = 3;  // its on/off switch, its orientation, the cultivator's look
 #else
 inline constexpr size_t VANQUYEN_SETTINGS_COUNT = 0;
 #endif
