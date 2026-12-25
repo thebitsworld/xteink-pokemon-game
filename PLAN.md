@@ -29,7 +29,23 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
 
 - Mục cũ. Plus: 12, 110, 113, 116, 117, 118, 196, 197. Hai máy: 201. X4 Pro / Plus: 200. X3 / X4 Pro: 150, 153, 155.
   Cần người có X4 Classic: 194, 204.
-- Đợt 1 (202, 203, 205, 206, 208, 209, 211): ghi khi từng nhánh xong.
+- Đợt 1 (code trên nhánh `integration/batch-1`; mới qua test máy chủ và giả lập). Làm theo thứ tự này:
+  1. **206**, X3 và X4 Pro (Plus nếu được): cập nhật một lần từ thẻ, một lần qua mạng. Đạt: thanh tiến độ không đứng
+     lâu, máy tự khởi động vào bản mới, ghi lại thời gian lâu thêm. Làm trước vì mọi lần cập nhật sau đi qua đây. Phần
+     "bản ghi hỏng thì giữ bản cũ" chỉ thử được trên máy chủ. **211** đạt luôn nếu máy khởi động được.
+  2. **202**, hai máy: đồng bộ đầy đủ A sang B rồi B sang A, đang đọc dở một cuốn có trên cả hai. Đạt: B mở đúng chỗ A
+     đang đọc, thống kê chung có thêm giờ của A, làm lại lần hai không cộng thêm.
+  3. **202**, máy mới gửi sang máy còn v2.19.1: máy gửi báo vị trí sách được để lại; vị trí đọc trên máy cũ không đổi.
+     (Làm trước khi cập nhật máy thứ hai.)
+  4. **203**, hai máy: tắt Vạn Quyển ở máy nhận rồi gửi cả hai game. Đạt: máy gửi nói đúng game bị bỏ lại, save Pokémon
+     vẫn sang, save Vạn Quyển vẫn còn ở máy gửi (thử cả "chuyển" lẫn "chép").
+  5. **209**, X4 Pro, Dark Mode, trang có ảnh: ảnh có mức xám; nhìn bóng mờ, thanh trạng thái và trang kế tiếp; mở bảng
+     tùy chọn, chú thích, rồi cho ngủ kiểu giữ trang. Đạt: ảnh không thành mảng đen ở bước nào.
+  6. **208**, X3 hoặc X4 Pro: bấm một chú thích nằm cùng chương, ở sách từng nhảy sai. Đạt: tới đúng trang; ghi thời gian
+     chờ ở chương dài.
+  7. **205b**: thức máy rồi vào Wi-Fi đã lưu, thử cả với router chậm. **205c**: đồng bộ một cuốn với KOReader thật.
+     **205a**: mở sách có ảnh JPEG nhỏ được phóng to. **205d**: không cố làm treo máy; khi nào treo thì xem
+     `/crash_report.txt`.
 
 ## A. Lỗi đang mở
 
