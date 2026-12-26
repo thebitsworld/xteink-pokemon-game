@@ -171,6 +171,8 @@ class Section {
   // One slice of the work a build put off for its first pages: the rest of a staged chapter, then the deferred font
   // advance prewarm. False when none is left.
   bool prewarmSomeMore();
+  // A staged chapter's rest is still to be unpacked by prewarmSomeMore(). Until then leaving keeps no pages.
+  bool stagedRestPending() const;
   void releaseBuildFile();
 #if CROSSINK_SCALABLE_FONTS
   uint32_t publisherBodyFontFamily();

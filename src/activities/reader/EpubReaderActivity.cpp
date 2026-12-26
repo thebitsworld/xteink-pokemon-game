@@ -3232,10 +3232,19 @@ void EpubReaderActivity::idlePrewarmNextPage() {
   const int ttfFontId = activeSectionFontId != 0 ? activeSectionFontId : SETTINGS.getReaderFontId();
   if (auto* manager = renderer.getFontCacheManager(); manager && manager->isScalableFont(ttfFontId)) {
     idlePrewarmTtf(ttfFontId, *manager);
+#if CROSSINK_PAGE_AHEAD
+    if (idleTtfOffset > 1) drawNextPageAhead();  // the next page's glyphs are ready
+#endif
     return;
   }
 #endif
 
+#if CROSSINK_PAGE_AHEAD
+  if (section && section->isBuilding()) {
+    drawNextPageAhead();  // a long chapter is laid out a few pages ahead of the reader and waits there
+    return;
+  }
+#endif
   if (!section || section->isBuilding() || activeFootnotePreview || automaticPageTurnActive ||
       !renderer.hasFrameBuffer() || lastRenderCompleteMs == 0 ||
       (millis() - lastRenderCompleteMs) < IDLE_SD_FONT_PREWARM_DELAY_MS) {
@@ -3266,6 +3275,9 @@ void EpubReaderActivity::idlePrewarmNextPage() {
                                                    IDLE_PAGE_READ_AHEAD_MIN_MAX_ALLOC_NO_PSRAM));
   const bool hadReadAhead = section->hasPrefetchedPage(nextPage);
   if (!fontPrewarmDue && !pageReadAheadDue) {
+#if CROSSINK_PAGE_AHEAD
+    drawNextPageAhead();
+#endif
     return;
   }
 
@@ -3307,6 +3319,112 @@ void EpubReaderActivity::idlePrewarmNextPage() {
     LOG_DBG("ERS", "Next page read ahead: spine=%d page=%d in %lums", currentSpineIndex, nextPage, loadMs);
   }
 }
+
+#if CROSSINK_PAGE_AHEAD
+PageAhead::Key EpubReaderActivity::pageAheadKey(const int page) const {
+  PageAhead::Key key;
+  key.section = section.get();
+  key.spine = currentSpineIndex;
+  key.page = page;
+  key.layout = section->layoutSignature();
+  key.font = shownPageLayout.font;
+  key.left = shownPageLayout.left;
+  key.top = shownPageLayout.top;
+  key.orientation = static_cast<uint8_t>(renderer.getOrientation());
+  key.textDarkness = SETTINGS.textDarkness;
+  key.background = ReaderUtils::readerBackgroundColor();
+  key.inverted = renderer.isDisplayInverted();
+  key.foregroundBlack = ReaderUtils::readerForegroundBlack();
+  return key;
+}
+
+void EpubReaderActivity::drawNextPageAhead() {
+  // Called with RenderLock held and the page on screen for a while. One step a call, so the lock is free between them:
+  // the page and room for its planes, its glyphs, then one plane at a time. A key stops a plane between two lines of
+  // text; a page that is done or refused costs a comparison from then on.
+  if (!section || sectionBuildWantsTick() || activeFootnotePreview || automaticPageTurnActive || onCoverPage ||
+      !renderer.hasFrameBuffer() || pageBufferStale.load(std::memory_order_relaxed) || shownPageLayout.font == 0 ||
+      lastRenderCompleteMs == 0 || (millis() - lastRenderCompleteMs) < IDLE_SD_FONT_PREWARM_DELAY_MS) {
+    return;
+  }
+  // A turn moves on before its render runs: the page drawn for it must still be here then.
+  if (shownPageLayout.spine != currentSpineIndex || shownPageLayout.page != section->currentPage) return;
+  const int nextPage = section->currentPage + 1;
+  // Ruled lines look at the ink already in the frame, so they cannot be drawn elsewhere.
+  if (nextPage >= section->pageCount || pageBackground::enabled(SETTINGS.ruledLines)) return;
+  const auto key = pageAheadKey(nextPage);
+  // Only a turn that shows gray at once can use gray planes; a cleanup turn draws its own.
+  const bool gray = shownPageLayout.gray && pagesUntilFullRefresh > 1;
+  auto step = pageAhead.nextStep(key, gray);
+  if (step == PageAhead::Step::Settled) return;
+  const auto inputPending = [](void* context) {
+#ifndef SIMULATOR
+    if (InputWake::hasPendingEdge() || InputWake::hasPendingButtons()) return true;
+#else
+    if (PageAhead::simulatedKey()) return true;
+#endif
+    return static_cast<EpubReaderActivity*>(context)->mappedInput.hasPendingActivity();
+  };
+  if (inputPending(this)) return;
+
+  auto* fcm = renderer.getFontCacheManager();
+  const auto giveUp = [&] {
+    pageAhead.refuse(key, gray);
+    if (pageAheadPage) section->keepPrefetchedPage(nextPage, std::move(pageAheadPage));
+  };
+  if (step == PageAhead::Step::Prepare || !pageAheadPage) {
+    const size_t planeBytes = static_cast<size_t>(renderer.getDisplayWidthBytes()) * renderer.getDisplayHeight();
+    pageAheadPage = section->loadPage(nextPage);
+    if (!pageAheadPage || !fcm || pageAheadPage->hasImages() || planeBytes != renderer.getBufferSize() ||
+        !pageAhead.prepare(key, gray, pageAheadPage->hasText(), planeBytes)) {
+      giveUp();
+    }
+    return;
+  }
+
+  const unsigned long startedAt = millis();
+  const HalPowerManager::Lock fullSpeed;
+  const GfxRenderer::TextDarknessScope darkness(renderer, SETTINGS.textDarkness);
+  const auto drawText = [&] {
+    return pageAheadPage->renderText(renderer, key.font, key.left, key.top, key.foregroundBlack, inputPending, this);
+  };
+  if (step == PageAhead::Step::Glyphs && renderer.isSdCardFont(key.font) &&
+      !MemoryBudget::hasHeap(MemoryBudget::snapshot(), IDLE_SD_FONT_PREWARM_MIN_FREE,
+                             IDLE_SD_FONT_PREWARM_MIN_MAX_ALLOC)) {
+    giveUp();
+    return;
+  }
+  auto glyphs = fcm->createPrewarmScope();
+  if (!drawText()) return;
+  // Reads what is missing from the card in the Glyphs step only: later steps find it in RAM.
+  if (!glyphs.endScanAndPrewarm()) {
+    giveUp();
+    return;
+  }
+  if (step != PageAhead::Step::Glyphs) {
+    if (inputPending(this)) return;
+    const bool text = step == PageAhead::Step::Text;
+    const bool lsb = step == PageAhead::Step::GrayLsb;
+    renderer.setRenderMode(text ? GfxRenderer::BW : lsb ? GfxRenderer::GRAYSCALE_LSB : GfxRenderer::GRAYSCALE_MSB);
+    renderer.beginStripTarget(text ? pageAhead.bw() : lsb ? pageAhead.lsb() : pageAhead.msb(), 0,
+                              renderer.getDisplayHeight());
+    renderer.clearScreen(text ? key.background : 0x00);
+    const bool drawn = drawText();
+    renderer.endStripTarget();
+    renderer.setRenderMode(GfxRenderer::BW);
+    if (!drawn) return;
+#ifdef SIMULATOR
+    ++PageAhead::planesDrawn;
+#endif
+  }
+  pageAhead.advance();
+  step = pageAhead.nextStep(key, gray);
+  LOG_DBG("ERS", "Next page ahead: spine=%d page=%d next step=%u in %lums", currentSpineIndex, nextPage,
+          static_cast<unsigned>(step), millis() - startedAt);
+  // The turn needs the page's notes and words; a chapter still laid out reads them again, as before.
+  if (step == PageAhead::Step::Settled) section->keepPrefetchedPage(nextPage, std::move(pageAheadPage));
+}
+#endif
 
 #if CROSSINK_SCALABLE_FONTS
 namespace {
@@ -7016,6 +7134,9 @@ void EpubReaderActivity::pageTurn(bool isForwardTurn, const char* source) {
     // the live pageCount alone would mistake the build watermark for the end of a giant spine.
     if (section->currentPage < section->pageCount - 1 || section->isBuilding() || section->isPartial()) {
       section->currentPage++;
+#if CROSSINK_PAGE_AHEAD
+      pendingForwardTurn = true;
+#endif
     } else {
       if (shouldQueueCompletionPromptOnChapterExit()) {
         clearPendingManualPageTurns();
@@ -7085,6 +7206,21 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     EpubReaderActivity& reader;
     ~FlushStatsOnReturn() { reader.flushDeferredReadingStats(false); }
   } flushStats{*this};
+#if CROSSINK_PAGE_AHEAD
+  // A page drawn ahead serves the render right after the turn to it. Any other repaint - a setting, a highlight, a
+  // jump, a return from a menu - drops it.
+  renderFollowsTurn = std::exchange(pendingForwardTurn, false);
+  if (!renderFollowsTurn || !section) pageAhead.drop();
+  // Not finished: the turn still need not read the page again. Two turns before this render ask for another page.
+  if (auto page = std::move(pageAheadPage);
+      page && renderFollowsTurn && section && pageAhead.isFor(section.get(), section->currentPage)) {
+    section->keepPrefetchedPage(section->currentPage, std::move(page));
+  }
+  const ScopedCleanup dropPageAhead{[this] {
+    renderFollowsTurn = false;
+    pageAhead.drop();
+  }};
+#endif
   // xteink-pokemon (Metalio Plus): only the render that follows a turn wipes its page in.
   renderPageWipeTurn = pendingPageWipeTurn;
   pendingPageWipeTurn = 0;
@@ -8536,6 +8672,12 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
                             page->hasText() &&
                             !sdFontSystem.fontUsesMonochromeRaster(renderer, fontId, SETTINGS.sdFontFamilyName);
   const int contentBottom = renderer.getScreenHeight() - orientedMarginBottom;
+#if CROSSINK_PAGE_AHEAD
+  if (updatePanel) {
+    shownPageLayout = {fontId, orientedMarginLeft, orientedMarginTop, needsTextGrayscale, currentSpineIndex,
+                       section->currentPage};
+  }
+#endif
 
   // The pending count excludes the page currently being rendered. Decide
   // before checking image caches or materializing image data, so an
@@ -8614,8 +8756,43 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
     page->renderText(renderer, fontId, orientedMarginLeft, orientedMarginTop, foregroundBlack);
     ruling.drawPage(renderer, *page, fontId, orientedMarginTop);
   };
-  const auto composePageBuffer = [&]() {
+#if CROSSINK_PAGE_AHEAD
+  const auto drawnAhead = [&](const bool gray) {
+    return updatePanel && renderFollowsTurn && !pageHasImages && !activeFootnotePreview && !ruling.enabled(renderer) &&
+           renderer.getBufferSize() == pageAhead.planeBytes() &&
+           pageAhead.holds(pageAheadKey(section->currentPage), gray);
+  };
+#endif
+  const auto drawPageText = [&]() {
+#if CROSSINK_PAGE_AHEAD
+    if (drawnAhead(false)) {
+#ifdef SIMULATOR
+      // Draw the page the old way too: every plane must be the same, byte for byte.
+      ++PageAhead::turnsServed;
+      drawTextAndRules();
+      pageAhead.expectSame("bw", renderer.getFrameBuffer(), pageAhead.bw());
+      if (pageAhead.lsb()) {
+        const auto fresh = makeDefaultByteBufferNoThrow(pageAhead.planeBytes());
+        for (const auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
+          renderer.setRenderMode(mode);
+          renderer.beginStripTarget(fresh.get(), 0, renderer.getDisplayHeight());
+          renderer.clearScreen(0x00);
+          page->renderText(renderer, fontId, orientedMarginLeft, orientedMarginTop, foregroundBlack);
+          renderer.endStripTarget();
+          pageAhead.expectSame("gray", fresh.get(),
+                               mode == GfxRenderer::GRAYSCALE_LSB ? pageAhead.lsb() : pageAhead.msb());
+        }
+        renderer.setRenderMode(GfxRenderer::BW);
+      }
+#endif
+      memcpy(renderer.getFrameBuffer(), pageAhead.bw(), pageAhead.planeBytes());
+      return;
+    }
+#endif
     drawTextAndRules();
+  };
+  const auto composePageBuffer = [&]() {
+    drawPageText();
     if (deferImageLoading) {
       page->renderImagesWithPlaceholders(renderer, fontId, orientedMarginLeft, orientedMarginTop, foregroundBlack,
                                          /*renderCachedImages=*/false, SETTINGS.imageGrayscale);
@@ -8790,6 +8967,15 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
   const bool needsAnyGrayscale = needsTextGrayscale || needsImageGrayscale;
   if (needsAnyGrayscale && !pageHasImages &&
       ReaderUtils::displayDeferredGrayscale(renderer, pagesUntilFullRefresh, deferredGrayscalePlanes, [&]() {
+#if CROSSINK_PAGE_AHEAD
+        if (needsTextGrayscale && drawnAhead(true)) {
+          const bool lsb = renderer.getRenderMode() == GfxRenderer::GRAYSCALE_LSB;
+          memcpy(lsb ? deferredGrayscalePlanes.lsb.get() : deferredGrayscalePlanes.msb.get(),
+                 lsb ? pageAhead.lsb() : pageAhead.msb(), pageAhead.planeBytes());
+          finalizeBufferComposition();
+          return true;
+        }
+#endif
         composeGrayscaleBuffer();
         return true;
       }))

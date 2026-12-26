@@ -1280,6 +1280,15 @@ bool Section::canStageChapter(const size_t bytes) {
 #endif
 }
 
+bool Section::stagedRestPending() const {
+#if CROSSINK_STAGED_CHAPTERS
+  const auto* chapter = build_ ? build_->stagedChapter.get() : nullptr;
+  return chapter && !chapter->complete() && !chapter->failed();
+#else
+  return false;
+#endif
+}
+
 bool Section::prewarmSomeMore() {
   if (!build_ || !build_->parser) return false;
 #if CROSSINK_STAGED_CHAPTERS

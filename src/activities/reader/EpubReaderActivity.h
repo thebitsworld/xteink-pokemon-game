@@ -29,6 +29,7 @@
 #include "FootnoteLinkTargets.h"
 #include "GlobalReadingStats.h"
 #include "ManualPageTurnQueue.h"
+#include "PageAhead.h"
 #include "PluginReaderEvents.h"
 #include "ReaderButtonShortcuts.h"
 #include "ReaderProgressSaveDebouncer.h"
@@ -58,6 +59,7 @@ class EpubReaderActivity final : public Activity {
   PluginReaderEvents pluginEvents;
 #ifdef SIMULATOR
   friend struct BookmarkListSmokeTest;
+  friend struct PageAheadSmokeTest;
   friend struct ReaderMenuOrientationSmokeTest;
   friend struct EpubReaderCompletionSmokeTest;
   friend struct ScreenCalibrationSmokeTest;
@@ -716,15 +718,34 @@ class EpubReaderActivity final : public Activity {
   // Hold the loop hot only while the build has work this loop would do: a kept-alive
   // build sitting outside the lookahead window is dormant, and reporting it here would
   // pin the CPU at full clock (no power saving, yield-only loop) for the whole read.
-  // Mirrors the tick condition in loop(): catch-up phase, or watermark inside the window.
+  // Mirrors the tick condition in loop(): catch-up phase, watermark inside the window, or the rest of a staged
+  // chapter to unpack (once a chapter; a tick can fill the window before that began).
   // Caller must own RenderLock: render() can replace or finalize section.
   bool sectionBuildWantsTick() const {
     return section && section->isBuilding() &&
-           (!section->activeBuildHasCaughtReadablePages() ||
+           (!section->activeBuildHasCaughtReadablePages() || section->stagedRestPending() ||
             static_cast<int>(section->pageCount) < section->currentPage + BUILD_WINDOW_AHEAD);
   }
   bool backgroundSectionBuildHasHeap();
   void idlePrewarmNextPage();
+#if CROSSINK_PAGE_AHEAD
+  // The next page's text, drawn while the reader reads (PageAhead.h). `gray`, `font`, `left`, `top`: as the page on
+  // screen was drawn.
+  struct ShownPageLayout {
+    int font = 0;
+    int left = 0;
+    int top = 0;
+    bool gray = false;
+    int spine = -1;
+    int page = -1;
+  } shownPageLayout;
+  PageAhead pageAhead;
+  std::unique_ptr<Page> pageAheadPage;  // the page being drawn ahead, between its steps
+  bool pendingForwardTurn = false;  // the next render follows a turn to the next page of this chapter
+  bool renderFollowsTurn = false;
+  PageAhead::Key pageAheadKey(int page) const;
+  void drawNextPageAhead();
+#endif
   bool skipLoopDelay() override {
     return backgroundBuildCanUsePageBuffer() && sectionBuildWantsTick() && !backgroundBuildPausedForLowMemory &&
            !backgroundBuildYieldForInput.load(std::memory_order_relaxed);
