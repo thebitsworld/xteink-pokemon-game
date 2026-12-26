@@ -8,7 +8,8 @@
 
 //
 // The same wraps log the internal RAM around a Wi-Fi round (option E): just before the driver starts and just after
-// it is gone, whichever feature used it.
+// it is gone, whichever feature used it. Arduino creates the network tasks (lwIP, sys_evt, arduino_events) before the
+// first esp_wifi_init, so only the figure since boot (wifiRamNoteBoot(), end of setup()) shows what those keep.
 
 #if defined(CROSSINK_WIFI_BUFFER_LIMIT) && !defined(SIMULATOR)
 
@@ -27,10 +28,19 @@ struct InternalRam {
     return {static_cast<int>(heap_caps_get_free_size(CAPS)), static_cast<int>(heap_caps_get_largest_free_block(CAPS))};
   }
 };
-InternalRam firstBefore;  // before the first round since boot
+InternalRam atBoot;       // end of setup()
+bool bootNoted = false;
+InternalRam firstBefore;  // before the first round since boot, network tasks already up
 InternalRam roundBefore;
 unsigned rounds = 0;
 }  // namespace
+
+void wifiRamNoteBoot() {
+  if (rounds > 0) return;  // Wi-Fi started during setup(): too late for a figure without the network tasks
+  atBoot = InternalRam::now();
+  bootNoted = true;
+  LOG_INF("WIFI", "RAM at boot: internal free %d largest %d", atBoot.freeBytes, atBoot.largestBytes);
+}
 
 extern "C" bool crossinkWifiAllowed();  // Settings > System > Wi-Fi (src/WifiControl.cpp)
 extern "C" esp_err_t __real_esp_wifi_init(const wifi_init_config_t* config);
@@ -66,6 +76,10 @@ extern "C" esp_err_t __wrap_esp_wifi_deinit() {
           after.freeBytes, after.freeBytes - roundBefore.freeBytes, after.largestBytes,
           after.largestBytes - roundBefore.largestBytes, after.freeBytes - firstBefore.freeBytes,
           after.largestBytes - firstBefore.largestBytes);
+  if (bootNoted) {
+    LOG_INF("WIFI", "RAM since boot after round %u: internal free %+d largest %+d", rounds,
+            after.freeBytes - atBoot.freeBytes, after.largestBytes - atBoot.largestBytes);
+  }
   return result;
 }
 

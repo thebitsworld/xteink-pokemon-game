@@ -485,6 +485,7 @@ void DeskActivity::onExit() {
       deskweather::setCancel(false);
     }
   }
+  netUserAsked = false;  // leaving: no Wi-Fi picker
   if (!jobLeftRunning) applyNetJob();
   netBusy = false;
   netJob.reset();
