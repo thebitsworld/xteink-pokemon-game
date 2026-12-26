@@ -7399,18 +7399,26 @@ void EpubReaderActivity::render(RenderLock&& lock) {
               showPopup = !targetAvailable && ((spineBytes > BUILD_POPUP_BYTE_THRESHOLD && willInflate) ||
                                                target > BUILD_POPUP_PAGE_THRESHOLD);
             }
+            const bool willDefer = !anchorJump && !pendingRelayoutReposition;
+            // The chapter's first page is what is waited for: unpack only what it needs (readers with PSRAM). That is
+            // quick enough to come without an Indexing notice, unless BUILD_POPUP_DEADLINE_MS says otherwise.
+            buildOptions.stageChapter = willDefer && target == 0 && willInflate && !buildOptions.isPreview() &&
+                                        Section::canStageChapter(spineBytes);
+            showPopup = showPopup && !buildOptions.stageChapter;
             if (showPopup) {
               showIndexingPopup();
             }
             buildPopupPending = !showPopup;
-            buildOptions.deferAdvancePrewarm = !anchorJump && !pendingRelayoutReposition &&
+            buildOptions.deferAdvancePrewarm = willDefer &&
                                                target != std::numeric_limits<uint16_t>::max() &&
                                                !buildOptions.isPreview();
             const unsigned long buildStartMs = millis();
             bool started;
             {
               GfxRenderer::FrameBufferLoan loan(renderer);
-              started = section->startBuild(spec, buildOptions, [this] { showBuildPopup(); });
+              started = section->startBuild(spec, buildOptions, [&] {
+                if (!buildOptions.stageChapter || millis() - buildStartMs >= BUILD_POPUP_DEADLINE_MS) showBuildPopup();
+              });
             }
             if (started) {
               bool buildFailed = false;

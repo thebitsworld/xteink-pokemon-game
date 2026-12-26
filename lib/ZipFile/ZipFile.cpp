@@ -221,7 +221,7 @@ size_t zipStreamFillCallback(void* vctx, const uint8_t** data) {
 ZipFileStreamReader::~ZipFileStreamReader() { abort(); }
 
 bool ZipFileStreamReader::begin(const std::string& zipPathIn, const char* filename, const size_t chunkSizeIn,
-                                ZipDirectoryCache* directoryCache) {
+                                ZipDirectoryCache* directoryCache, const bool ownedPsram) {
   abort();
   if (!filename || filename[0] == '\0' || chunkSizeIn == 0) {
     return false;
@@ -265,7 +265,7 @@ bool ZipFileStreamReader::begin(const std::string& zipPathIn, const char* filena
     inflateCtx.fileRemaining = compressedSize;
     inflateCtx.readBuf = readBuffer;
     inflateCtx.readBufSize = chunkSize;
-    if (!inflateCtx.reader.init(true)) {
+    if (!inflateCtx.reader.init(true, ownedPsram)) {
       LOG_ERR("ZIP", "Failed to init cooperative inflate reader (free=%u, maxAlloc=%u, chunk=%zu)", ESP.getFreeHeap(),
               ESP.getMaxAllocHeap(), chunkSize);
       abort();
@@ -295,23 +295,21 @@ ZipStreamStatus ZipFileStreamReader::pump(Print& out, const size_t maxOutputByte
       zipFile.close();
       return ZipStreamStatus::Error;
     }
+    // As the deflated branch: the whole request in one opening of the archive.
     const size_t remaining = static_cast<size_t>(uncompressedSize) - totalProduced;
-    const size_t budget = maxOutputBytes > 0 ? std::min(remaining, maxOutputBytes) : remaining;
-    const size_t toRead = std::min(chunkSize, budget);
-    if (toRead == 0) {
-      zipFile.close();
-      active = false;
-      return ZipStreamStatus::Done;
+    size_t budget = maxOutputBytes > 0 ? std::min(remaining, maxOutputBytes) : remaining;
+    while (budget > 0) {
+      const int readResult = zipFile.read(outputBuffer, std::min(chunkSize, budget));
+      const size_t dataRead = readResult > 0 ? static_cast<size_t>(readResult) : 0;
+      if (dataRead == 0 || out.write(outputBuffer, dataRead) != dataRead) {
+        LOG_ERR("ZIP", "Failed to copy stored stream data: %d", readResult);
+        zipFile.close();
+        return ZipStreamStatus::Error;
+      }
+      totalProduced += dataRead;
+      budget -= dataRead;
     }
-    const int readResult = zipFile.read(outputBuffer, toRead);
     zipFile.close();
-    if (readResult <= 0) {
-      LOG_ERR("ZIP", "Failed to read stored stream data: %d", readResult);
-      return ZipStreamStatus::Error;
-    }
-    const size_t dataRead = static_cast<size_t>(readResult);
-    if (out.write(outputBuffer, dataRead) != dataRead) return ZipStreamStatus::Error;
-    totalProduced += dataRead;
     if (totalProduced == static_cast<size_t>(uncompressedSize)) {
       active = false;
       return ZipStreamStatus::Done;

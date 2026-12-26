@@ -32,7 +32,7 @@ size_t InflateStream::requiredInternalStorageSize(const bool streaming) {
   return requiredStorageSize(streaming);
 }
 
-bool InflateStream::init(const bool streaming) {
+bool InflateStream::init(const bool streaming, const bool ownedPsram) {
   // Every consumer constructs a fresh stream per operation, so acquire storage
   // from scratch each init (releasing any prior backing first).
   deinit();
@@ -41,8 +41,20 @@ bool InflateStream::init(const bool streaming) {
   // window (32KB) fit inside it, so a chapter-build inflate costs the heap
   // nothing. Absent (or already claimed): plain heap, freed in deinit().
   const size_t needed = requiredStorageSize(streaming);
-  arenaBase = buildscratch::claim(needed);
-  if (arenaBase) {
+  arenaBase = ownedPsram ? nullptr : buildscratch::claim(needed);
+  if (ownedPsram) {
+#ifdef SIMULATOR
+    stateOwner = makeDefaultByteBufferNoThrow(needed);  // no PSRAM heap there; only PSRAM readers' code asks
+#else
+    if (MemoryBudget::canAllocatePsram(needed)) stateOwner = makePsramByteBufferNoThrow(needed);
+#endif
+    if (!stateOwner) {
+      LOG_DBG("INF", "No PSRAM for an own inflate state (%u bytes)", unsigned(needed));
+      return false;
+    }
+    state = reinterpret_cast<tinfl_decompressor*>(stateOwner.get());
+    window = streaming ? stateOwner.get() + STATE_ALIGNED : nullptr;
+  } else if (arenaBase) {
     state = reinterpret_cast<tinfl_decompressor*>(arenaBase);
     window = streaming ? arenaBase + STATE_ALIGNED : nullptr;
   } else {

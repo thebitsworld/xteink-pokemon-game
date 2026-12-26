@@ -9,12 +9,14 @@
 #include "ImageTextSpans.h"
 #include "ReaderRenderSpec.h"
 #include "SectionPageIndex.h"
+#include "StagedChapterSupport.h"
 #include "parsers/AnchorTextPosition.h"
 
 class Page;
 class GfxRenderer;
 class ChapterHtmlSlimParser;
 class CssParser;
+struct StagedChapter;
 
 struct SectionBuildOptions {
   const char* previewAnchor = nullptr;
@@ -27,6 +29,9 @@ struct SectionBuildOptions {
   // Leave the whole-section font advance prewarm out of the first chunk so the first
   // page lays out sooner; the caller then runs it with prewarmSomeMore().
   bool deferAdvancePrewarm = false;
+  // Unpack a long chapter in parts as the layout reads it (StagedChapter.h; readers with PSRAM). For a build whose
+  // first pages are what the reader waits for.
+  bool stageChapter = false;
   // Stable-page coordinates stay in the manifest's word/character units until
   // the parser knows the spine's source-text length. This avoids treating page
   // density as uniform when selecting the rendered screen.
@@ -59,6 +64,12 @@ class Section {
   HalFile file;
 
   struct BuildContext {
+    BuildContext();
+    ~BuildContext();
+
+#if CROSSINK_STAGED_CHAPTERS
+    std::unique_ptr<StagedChapter> stagedChapter;  // outlives the parser, which reads through it
+#endif
     std::unique_ptr<ChapterHtmlSlimParser> parser;
     SectionPageIndex pageIndex;
     std::string parsePath;
@@ -119,6 +130,9 @@ class Section {
   uint32_t onPageComplete(std::unique_ptr<Page> page);
   bool ensureBuildFileOpen();
   bool finalizeBuild();
+#if CROSSINK_STAGED_CHAPTERS
+  void keepStagedHtml();
+#endif
   // Write the LUTs/anchor map (and, for a partial, the watermark trailer), patch the
   // header, stamp the version byte, and swap the tmp .bin over filePath.
   bool commitBuildFile(uint8_t version, uint32_t bytesConsumed, uint32_t totalBytes);
@@ -152,7 +166,10 @@ class Section {
   bool startBuild(const ReaderRenderSpec& spec, SectionBuildOptions buildOptions = {},
                   const std::function<void()>& popupFn = nullptr);
   bool buildSomeMore(int maxPages);
-  // One slice of the build's deferred font advance prewarm; false when none is left.
+  // Whether startBuild() can honour stageChapter for a chapter of `bytes` here.
+  static bool canStageChapter(size_t bytes);
+  // One slice of the work a build put off for its first pages: the rest of a staged chapter, then the deferred font
+  // advance prewarm. False when none is left.
   bool prewarmSomeMore();
   void releaseBuildFile();
 #if CROSSINK_SCALABLE_FONTS
