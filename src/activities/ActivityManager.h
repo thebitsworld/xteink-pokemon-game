@@ -164,6 +164,8 @@ class ActivityManager {
   ~ActivityManager() { assert(false); /* should never be called */ };
 
   void begin(uint32_t renderTaskStackBytes = 16384);
+  // The render task, nullptr before begin() (CMD:HEAP reports the stack it never used).
+  TaskHandle_t renderTask() const { return renderTaskHandle; }
   void loop();
 
   // Will replace currentActivity and drop all activities on stack

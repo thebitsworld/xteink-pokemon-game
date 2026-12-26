@@ -32,6 +32,12 @@
 #endif
 #include <Xtc.h>
 
+#if CROSSINK_RENDER_STACK_PSRAM && !defined(SIMULATOR)
+#include <BoardConfig.h>
+#include <esp_heap_caps.h>
+#include <freertos/idf_additions.h>
+#endif
+
 #include <algorithm>
 
 #include "CrossPointSettings.h"
@@ -494,12 +500,27 @@ void ActivityManager::begin(const uint32_t renderTaskStackBytes) {
 #else
   constexpr BaseType_t renderTaskCore = 0;
 #endif
-  xTaskCreatePinnedToCore(&renderTaskTrampoline, "ActivityManagerRender", renderTaskStackBytes,
-                          this,               // Parameters
-                          1,                  // Priority
-                          &renderTaskHandle,  // Task handle
-                          renderTaskCore  // Keep long renders/cover decodes off CPU 0's idle watchdog when available
-  );
+#if CROSSINK_RENDER_STACK_PSRAM && !defined(SIMULATOR)
+#if !FREEINK_DEVICE_X4PRO
+#error "CROSSINK_RENDER_STACK_PSRAM is for the X4 Pro only (on the Metalio Plus the render task reads flash)"
+#endif
+  // PLAN 66 D, a test build only: a task with its stack in PSRAM must not read or write flash itself (NVS,
+  // esp_partition, mapping): spi_flash asserts on its stack and the reader restarts.
+  if (xTaskCreatePinnedToCoreWithCaps(&renderTaskTrampoline, "ActivityManagerRender", renderTaskStackBytes, this, 1,
+                                      &renderTaskHandle, renderTaskCore,
+                                      MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
+    renderTaskHandle = nullptr;
+    LOG_ERR("ACT", "No PSRAM for the render stack: internal RAM");
+  }
+#endif
+  if (!renderTaskHandle) {
+    xTaskCreatePinnedToCore(&renderTaskTrampoline, "ActivityManagerRender", renderTaskStackBytes,
+                            this,               // Parameters
+                            1,                  // Priority
+                            &renderTaskHandle,  // Task handle
+                            renderTaskCore  // Keep long renders/cover decodes off CPU 0's idle watchdog when available
+    );
+  }
   assert(renderTaskHandle != nullptr && "Failed to create render task");
   LOG_DBG("ACT", "Render task started with %lu-byte stack", static_cast<unsigned long>(renderTaskStackBytes));
 }
