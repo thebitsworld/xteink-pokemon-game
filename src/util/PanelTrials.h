@@ -8,7 +8,7 @@
 
 // Changes to how the panel is driven that nobody has judged on a real screen yet. Each is one bit of the hidden
 // setting "panelTrials" (0 = every reader draws as before; no row in Settings): put the sum of the wanted bits in
-// /.crosspoint/settings.json and restart.
+// /.crosspoint/crossink-settings.json ("panelTrials": 1) and restart.
 namespace panel_trials {
 enum Bit : uint8_t {
   // Desk and the download / transfer screens drive only what changed (PLAN 169). UC8279 X4 Pro / X4 Classic: only the
