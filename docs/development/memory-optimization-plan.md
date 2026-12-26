@@ -87,7 +87,8 @@ glyph tables are not: `EpdGlyph` is 16 bytes (w, h u8; advanceX, left, top, data
   and 32 + 32 dynamic RX/TX buffers taken from internal RAM during traffic - the likely cause of the 24-35 KB dips
   during Ask AI's TLS. No custom_sdkconfig on the X4 Pro (standing rule).
 - Plus: S31 framework has `CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y`; extmem malloc 256 as the X4 Pro.
-- Internal task stacks: render task 16 KB (`ActivityManager::begin`), loop task 10 KB (`SET_LOOP_TASK_STACK_SIZE`),
+- Internal task stacks: render task 16 KB on the X3 / X4, 24 KB on the S3 and S31 readers since the TTF work
+  (`READER_RENDER_TASK_STACK_BYTES` in `src/main.cpp`), loop task 10 KB (`SET_LOOP_TASK_STACK_SIZE`),
   Game Boy emulator 12 KB, DeskNet 10 KB while Desk runs, fi_input 4 KB, ble-conn 4 KB, audio_io 4 KB (Plus).
 
 ## Partition tables
@@ -181,17 +182,87 @@ In `[firmware_tuned]` custom_sdkconfig: `CONFIG_FREERTOS_PLACE_FUNCTIONS_INTO_FL
 `CONFIG_ESP_ERR_TO_NAME_LOOKUP=n` (-6 KB), assertion level 1 (est. -10 KB). Test on the X3 (radio, flash writes,
 sleep); build from a fresh clone (stale `sdkconfig.pokemon-x3` once broke the X3 image, see CLAUDE.md).
 
-### D. Render task stack to PSRAM (X4 Pro, Plus; +16 KB internal)
+### D. Render task stack to PSRAM (X4 Pro only; +24 KB internal) - built, off, waits for a unit (PLAN 66)
 
-Create the ActivityManager render task with `xTaskCreatePinnedToCoreWithCaps(..., MALLOC_CAP_SPIRAM)` on PSRAM
-devices, after checking that nothing on that task writes flash/NVS (Preferences, esp_partition, OTA) - a PSRAM-stack
-task must not. Measure render time.
+`PLATFORMIO_BUILD_FLAGS=-DCROSSINK_RENDER_STACK_PSRAM=1 pio run -e pokemon-x4-pro` creates the render task with its
+24 KB stack in PSRAM (`ActivityManager::begin`; internal RAM if PSRAM is short). Never on the Plus (`#error`).
 
-### E. X4 Pro: internal RAM lost after a Wi-Fi cycle (~20 KB)
+What decides it (IDF 5.5.5 of the prebuilt S3 core, read 2026-12-26):
 
-58 KB free / 31.7 KB block after boot, ~38 / 27.6 after Desk used Wi-Fi once. Suspect Wi-Fi stopped but not
-deinitialized (`esp_wifi_deinit`), lwIP/netif or TLS session leftovers. Measure with `heap_caps_get_info` /
-`heap_caps_dump` before and after on the device, then fix.
+- The S3 core has neither `CONFIG_SPIRAM_FETCH_INSTRUCTIONS` / `RODATA` nor `CONFIG_SPI_FLASH_AUTO_SUSPEND`, so **every**
+  flash read, write, erase and mapping switches the cache off, and PSRAM with it. `spi_flash/cache_utils.c` asserts that
+  the calling task's stack is internal (`esp_task_stack_is_sane_cache_disabled`): a wrong call restarts the reader with
+  that assert in `crash_report.txt`, it does not corrupt anything silently.
+- **Another task writing flash is safe**: the writer stops the scheduler on both cores (`esp_ipc_call_nonblocking`, the
+  IPC tasks have internal stacks) and masks interrupts whose code is not in IRAM, so the render task is not running and
+  nothing touches its stack until the cache is back. The Library scan and cover tasks run this way already.
+- `esp_restart()` from the task is handled by IDF (it moves the stack pointer to internal RAM). SD transfers go through the
+  driver's own internal buffer, the display's SPI writes through the CPU.
+
+What the render task reaches, from the firmware's references (every function an instruction of the ELF names, from
+`ActivityManager::renderTaskLoop` and all `::render*` functions: 337 roots, 6,075 functions):
+
+| Flash access | Reached from the render task |
+|---|---|
+| UI language, hyphenation packs, script font | no: mapped at boot on the main task, then read as memory |
+| Installing or removing those, `esp_partition_*`, OTA, light / deep sleep | no |
+| NVS `cphw`, `ai`, clock floor, screen calibration, wake key, Bluetooth bonds, Wi-Fi | no |
+| NVS `devid` (`deviceSecret`, read once a boot; written the first time) | **yes**: `Epub::generateCoverBmp` -> `openProtection` -> `bookkey` for a protected book |
+
+The one hit needs a protected book whose key nobody asked for before; the main task normally did when it opened the
+book. The search cannot follow virtual calls and `std::function`s, so it does not prove the rest: hence off.
+
+To try on an X4 Pro with that build (each must end without a restart; `CMD:HEAP` over serial before and after):
+
+1. Open a protected EPUB right after a restart, go to its cover page, and let Today / Library draw its cover.
+2. Read an EPUB with a hyphenation pack, a TTF font and images; an XTC book; open every tab, Pokemon, Van Quyen, a Lua app.
+3. While a page renders: change a setting, pair a Bluetooth remote, join a Wi-Fi network, sync the clock (NVS writes from
+   the other tasks).
+4. Install a hyphenation pack and a UI language, then an OTA or SD update (long erases) with the progress screen drawing.
+5. Sleep and wake, 20 times; page-turn time against the normal build.
+
+`CMD:HEAP` also prints `render stack spare`, the least the task ever had free: if it stays large, a smaller internal stack
+is the safer way to part of the same gain.
+
+### E. X4 Pro: internal RAM lost after a Wi-Fi round (~20 KB measured 2026-12-01) - PLAN 66
+
+Read 2026-12-26 (Arduino core 3.3.11, IDF 5.5.5). The suspicion was wrong: `WiFi.mode(WIFI_OFF)`, which every feature ends
+with, does stop **and** deinitialise the driver (`espWiFiStop` -> `wifiLowLevelDeinit` -> `esp_wifi_deinit`), destroys both
+netifs and removes its event handlers.
+
+| Allocated by a round | Afterwards |
+|---|---|
+| Driver, its task, RX / TX buffers, supplicant, PHY | freed by `esp_wifi_deinit` |
+| Netifs, DHCP client, event handlers | freed |
+| lwIP's task (4 KB stack), `arduino_events` (4 KB), `sys_evt` (2 KB+), their queues: ~11 KB | **stay until a restart**, once: IDF cannot stop lwIP, Arduino never ends its two |
+| Closed TCP connections (TIME_WAIT, ~200 B each) | freed by lwIP after 2 minutes |
+| TLS, HTTP buffers | freed; from 256 B (mbedTLS: 1 KB) up in PSRAM anyway |
+| mDNS (Desk's search for the PC) | `MDNS.end()` right after the query |
+| DeskNet task (10 KB stack) | freed when the job ends |
+| Bluetooth paused for Desk | its host and controller are freed and started again |
+
+So about 11 KB of the 20 is the framework's one-time price. The other ~9 KB is not explained by reading; the old figures do
+not say whether Bluetooth was up for both. The log below settles it.
+
+Ours, fixed:
+
+- **Wi-Fi switched off in Settings:** a screen that asks for Wi-Fi started the driver first and was refused only at
+  `esp_wifi_start`. Arduino then sees a radio that never started and never deinitialises it. Now refused at `esp_wifi_init`,
+  before it takes anything (all readers).
+- **Desk closed while its network job was ending**, or while a job ran on a Wi-Fi an earlier job had kept up: Desk and the
+  job each left the radio to the other and it stayed on. One exchange now decides who takes it down (all readers).
+
+Not fixed: `esp_wifi_start` failing by itself (no memory) leaves the driver initialised the same way until a later round
+works; Arduino keeps that state private.
+
+Log (X4 Pro, X4 Classic; serial), around every round whichever feature ran it:
+
+    RAM before Wi-Fi round 1: internal free N largest N
+    RAM after Wi-Fi round 1: internal free N (-d) largest N (-d); since round 1 -d / -d
+
+To measure: restart, note round 1, then do 4-5 rounds (Desk weather, clock sync), waiting 2 minutes before the last. About -11 KB
+after round 1 and nothing more later = only the framework's tasks. A figure that keeps growing is a leak in the feature
+just used. Run once with Bluetooth off and once on.
 
 ### F. Compact glyph tables (all) - dropped (owner, 2026-12-18)
 
