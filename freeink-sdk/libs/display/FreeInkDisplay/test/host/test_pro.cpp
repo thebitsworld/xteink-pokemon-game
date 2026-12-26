@@ -1349,7 +1349,7 @@ static void testTextAaAllocationFailure() {
 // refresh, deferred and windowed refreshes, reader page turns, gray overlays, a four-tone image, a deep sleep with the
 // shown frame loaded back (Desk's minute tick) and a resync - as one FNV-1a hash of the commands and their bytes.
 template <typename Driver>
-static uint64_t sessionHash() {
+static uint64_t sessionHash(bool askOff = false) {
   Driver d;
   EpdBus bus;
   uint64_t h = 1469598103934665603ull;
@@ -1381,6 +1381,7 @@ static uint64_t sessionHash() {
     take();
   };
   const auto show = [&](const Bytes& f, RefreshMode mode, bool off = false) {
+    if (askOff) d.setFastRefreshDiffWindow(false);
     d.display(bus, f.data(), nullptr, mode, off);
     take();
   };
@@ -1439,6 +1440,8 @@ static void testPinnedSessions() {
   for (const Pin& pin : pins) {
     BoardConfig::ACTIVE.board = pin.board;
     BoardConfig::ACTIVE.displayControllerVariant = pin.variant;
+    // Asking for the changed-area refresh to be off is no different from never asking.
+    assert(sessionHash<Uc8179Driver>(true) == pin.uc8179 && sessionHash<Uc8279X4Driver>(true) == pin.uc8279);
     const uint64_t got[3] = {sessionHash<Ssd1677Driver>(), sessionHash<Uc8179Driver>(), sessionHash<Uc8279X4Driver>()};
     if (got[0] != pin.ssd1677 || got[1] != pin.uc8179 || got[2] != pin.uc8279) {
       std::printf("board %d variant 0x%02x: 0x%016llx, 0x%016llx, 0x%016llx\n", int(pin.board), pin.variant,

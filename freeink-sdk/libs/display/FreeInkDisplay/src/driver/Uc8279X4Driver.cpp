@@ -1056,7 +1056,6 @@ void Uc8279X4Driver::beginGrayscale(EpdBus& bus, const uint8_t* fb, GrayscaleMod
 
 void Uc8279X4Driver::copyGrayscaleLsb(EpdBus& bus, const uint8_t* lsb) {
   _diffRefValid = false;  // xteink-pokemon: the planes stop matching _grayBase
-  _diffRefValid = false;  // xteink-pokemon: the planes stop matching _grayBase
   if (_textAa.active()) { _textAa.stage(0, lsb, 0, _h); return; }
   if (!lsb) return;
   if (_absoluteInput) {
@@ -1086,7 +1085,6 @@ void Uc8279X4Driver::copyGrayscaleLsb(EpdBus& bus, const uint8_t* lsb) {
 #endif
 
 void Uc8279X4Driver::copyGrayscaleMsb(EpdBus& bus, const uint8_t* msb) {
-  _diffRefValid = false;  // xteink-pokemon: the planes stop matching _grayBase
   _diffRefValid = false;  // xteink-pokemon: the planes stop matching _grayBase
   if (_textAa.active()) { _textAa.stage(1, msb, 0, _h); return; }
   if (!msb) return;
