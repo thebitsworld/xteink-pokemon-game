@@ -2838,11 +2838,9 @@ void EpubReaderActivity::onEnter() {
   APP_STATE.saveToFile();
   const RecentBook::CoverState coverState =
       epub->hasCoverImage() ? RecentBook::CoverState::Unknown : RecentBook::CoverState::Missing;
-  if (!skipRecentBookUpdateOnEntry) {
-    RECENT_BOOKS.addOrUpdateBook(epub->getPath(), epub->getTitle(), epub->getAuthor(),
-                                 coverState == RecentBook::CoverState::Missing ? "" : epub->getThumbBmpPath(),
-                                 coverState);
-  }
+  // Looks for every recent book on the card and writes the list: after the first page where the RAM allows it.
+  recentBookUpdatePending = !skipRecentBookUpdateOnEntry;
+  if (!cover_worker::enabled()) flushRecentBookUpdate();
 
   showOpeningFeedback();
   // The Library / Today / Carousel cover, made now if missing: before the first page is laid out the heap has its
@@ -2856,7 +2854,17 @@ void EpubReaderActivity::onEnter() {
   requestUpdate();
 }
 
+void EpubReaderActivity::flushRecentBookUpdate() {
+  if (!recentBookUpdatePending || !epub) return;
+  recentBookUpdatePending = false;
+  const bool hasCover = epub->hasCoverImage();
+  RECENT_BOOKS.addOrUpdateBook(epub->getPath(), epub->getTitle(), epub->getAuthor(),
+                               hasCover ? epub->getThumbBmpPath() : "",
+                               hasCover ? RecentBook::CoverState::Unknown : RecentBook::CoverState::Missing);
+}
+
 void EpubReaderActivity::onExit() {
+  flushRecentBookUpdate();
 #if CROSSINK_TTS
   // Leaving the book is what ends reading aloud. stop() only waits for the speech tasks, which never take the
   // render lock.
@@ -2931,6 +2939,7 @@ void EpubReaderActivity::onExit() {
 }
 
 void EpubReaderActivity::openReaderMenu() {
+  flushRecentBookUpdate();  // the screens behind the menu read the list
   clearPendingManualPageTurns();
   int chapterPage = 0;
   int chapterPageCount = 0;
@@ -3543,6 +3552,11 @@ void EpubReaderActivity::loop() {
   // reading without an actual page turn in between.
   reading_companions::checkpointIfDue(millis());
   if (mappedInput.hasPendingActivity() || RenderLock::peek()) statsSaveDelay.defer(millis());
+  if (recentBookUpdatePending && lastRenderCompleteMs != 0 && millis() - lastRenderCompleteMs >= RECENTS_IDLE_MS &&
+      !mappedInput.hasPendingActivity()) {
+    RenderLock lock(*this, RenderLock::Mode::Try);
+    if (lock.ownsLock()) flushRecentBookUpdate();
+  }
   pluginEvents.pollWhenIdle(getCurrentBookPath());
   flushPendingSyncMark();
   if (keptOffer && !keptOfferShown && offerKeptPosition()) return;
@@ -3830,6 +3844,7 @@ void EpubReaderActivity::loop() {
   // screen. Acts only on the transition (guarded by recentsEntryRemoved), no per-frame writes.
   if (SETTINGS.removeReadBooksFromRecents) {
     if (atEndOfBook && !recentsEntryRemoved) {
+      recentBookUpdatePending = false;
       recentsEntryRemoved = RECENT_BOOKS.removeByPath(epub->getPath());
     } else if (!atEndOfBook && recentsEntryRemoved) {
       RECENT_BOOKS.addOrUpdateBook(epub->getPath(), epub->getTitle(), epub->getAuthor(), epub->getThumbBmpPath());
@@ -6555,6 +6570,7 @@ void EpubReaderActivity::setBookCompleted(bool isCompleted) {
   if (isCompleted) {
     completionPromptShown = true;
     if (SETTINGS.removeReadBooksFromRecents) {
+      recentBookUpdatePending = false;
       RECENT_BOOKS.removeByPath(epub->getPath());
     }
     if (SETTINGS.moveFinishedToReadFolder && !isInReadFolder(epub->getPath())) {

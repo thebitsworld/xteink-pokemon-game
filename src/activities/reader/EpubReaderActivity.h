@@ -178,6 +178,11 @@ class EpubReaderActivity final : public Activity {
   // uses pagesUntilFullRefresh independently.
   bool cleanImageBasePending = false;
   bool skipRecentBookUpdateOnEntry = false;
+  // The Recents entry of this opening, not written yet (readers with PSRAM: once the first page is on screen and no
+  // key waits, or on the way out).
+  bool recentBookUpdatePending = false;
+  static constexpr unsigned long RECENTS_IDLE_MS = 400;
+  void flushRecentBookUpdate();
   int cachedSpineIndex = 0;
   int cachedChapterPageNumber = 0;
   int cachedTocIndex = -1;  // resolved against the old layout before a settings-driven reset
@@ -688,6 +693,7 @@ class EpubReaderActivity final : public Activity {
   void onEnter() override;
   void onExit() override;
   void prepareForSleep() override {
+    flushRecentBookUpdate();
     if (!saveReadingProgress()) LOG_ERR("PEVT", "Reader progress save failed before sleep");
     pluginEvents.poll(getCurrentBookPath());
     pluginEvents.flush(getCurrentBookPath());
