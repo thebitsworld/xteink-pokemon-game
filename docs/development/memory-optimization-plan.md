@@ -184,8 +184,10 @@ sleep); build from a fresh clone (stale `sdkconfig.pokemon-x3` once broke the X3
 
 ### D. Render task stack to PSRAM (X4 Pro only; +24 KB internal) - built, off, waits for a unit (PLAN 66)
 
-`PLATFORMIO_BUILD_FLAGS=-DCROSSINK_RENDER_STACK_PSRAM=1 pio run -e pokemon-x4-pro` creates the render task with its
-24 KB stack in PSRAM (`ActivityManager::begin`; internal RAM if PSRAM is short). Never on the Plus (`#error`).
+    PLATFORMIO_BUILD_FLAGS="-DCROSSINK_RENDER_STACK_PSRAM=1 -DCROSSINK_SERIAL_INPUT=1" pio run -e pokemon-x4-pro
+
+The first flag creates the render task with its 24 KB stack in PSRAM (`ActivityManager::begin`; internal RAM if PSRAM is
+short). Never on the Plus (`#error`). The second one adds `CMD:HEAP`, used below; a normal build does not answer it.
 
 What decides it (IDF 5.5.5 of the prebuilt S3 core, read 2026-12-26):
 
@@ -257,12 +259,30 @@ works; Arduino keeps that state private.
 
 Log (X4 Pro, X4 Classic; serial), around every round whichever feature ran it:
 
+    RAM at boot: internal free N largest N
     RAM before Wi-Fi round 1: internal free N largest N
     RAM after Wi-Fi round 1: internal free N (-d) largest N (-d); since round 1 -d / -d
+    RAM since boot after round 1: internal free -d largest -d
 
-To measure: restart, note round 1, then do 4-5 rounds (Desk weather, clock sync), waiting 2 minutes before the last. About -11 KB
-after round 1 and nothing more later = only the framework's tasks. A figure that keeps growing is a leak in the feature
-just used. Run once with Bluetooth off and once on.
+Arduino creates the framework's network tasks before the first `esp_wifi_init`, so "before round 1" is already without their
+~11 KB: only the line since boot shows them ("at boot" is taken at the end of `setup()`).
+
+To measure: Bluetooth off, restart, then 4-5 rounds of Settings > clock sync, back to the same screen each time, waiting
+2 minutes before the last. Then the same with Bluetooth on.
+
+| Figure | Expected | Otherwise |
+|---|---|---|
+| Round 1's own change, and "since round 1" later | about 0 (a few hundred bytes of closed connections) | a loss that stays after the 2 minutes, or grows every round: a leak in the feature just used |
+| "since boot" after round 1 | about -11 KB, plus whatever the screens opened since boot keep | clearly more: the part not explained above |
+| "since boot" later | the same as after round 1 | as for "since round 1" |
+
+These are worked out from the code, not measured. Use clock sync, not Desk: a Desk job runs in DeskNet, whose 10 KB stack
+counts as used while the task lives. A round it starts and Desk ends later reads about 10 KB too good and can hide a leak;
+one that ends inside the task reads about 10 KB too bad since boot.
+
+Known, not fixed: a Desk job left running when Desk closes switches Wi-Fi off itself when it ends, if it or an earlier job
+had kept Wi-Fi up (`DeskActivity::netTaskEntry`). It does not check whether the next screen has started using Wi-Fi
+meanwhile, so it can cut that screen's connection.
 
 ### F. Compact glyph tables (all) - dropped (owner, 2026-12-18)
 
