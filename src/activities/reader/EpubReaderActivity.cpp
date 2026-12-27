@@ -3734,7 +3734,7 @@ inline __attribute__((always_inline)) bool EpubReaderActivity::tickBackgroundBui
     if (lock.ownsLock() && backgroundBuildCanUsePageBuffer() &&
         !backgroundBuildYieldForInput.load(std::memory_order_relaxed) && section && !section->isBuilding() &&
         section->isPartial() && buildViewportWidth > 0 && !partialRebuildStartFailed &&
-        !partialRebuildAbortedForLowMemory &&
+        !partialRebuildAbortedForLowMemory && backgroundBuildFailedSpine != currentSpineIndex &&
         section->currentPage + PARTIAL_REBUILD_START_MARGIN >= static_cast<int>(section->pageCount)) {
       releaseGrayscaleStripScratch();
       if (backgroundSectionBuildHasHeap()) {

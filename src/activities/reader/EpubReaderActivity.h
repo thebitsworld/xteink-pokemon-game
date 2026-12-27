@@ -759,12 +759,12 @@ class EpubReaderActivity final : public Activity {
   // chapter to unpack (once a chapter; a tick can fill the window before that began).
   // Caller must own RenderLock: render() can replace or finalize section.
   bool sectionBuildWantsTick() const {
-    return section && section->isBuilding() &&
-           (!section->activeBuildHasCaughtReadablePages() ||
-            (backgroundBuildFailedSpine != currentSpineIndex &&
-             (section->stagedRestPending() ||
-              static_cast<int>(section->pageCount) < section->currentPage + BUILD_WINDOW_AHEAD ||
-              finishesChapterWhileIdle())));
+    // A chapter whose build failed here is laid out by render() only, when a page is asked for: render() takes up a
+    // partial again at once, and another failing tick would drop it and repaint the page without end.
+    return section && section->isBuilding() && backgroundBuildFailedSpine != currentSpineIndex &&
+           (!section->activeBuildHasCaughtReadablePages() || section->stagedRestPending() ||
+            static_cast<int>(section->pageCount) < section->currentPage + BUILD_WINDOW_AHEAD ||
+            finishesChapterWhileIdle());
   }
   bool backgroundSectionBuildHasHeap();
   void idlePrewarmNextPage();
