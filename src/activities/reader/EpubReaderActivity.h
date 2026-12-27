@@ -590,6 +590,7 @@ class EpubReaderActivity final : public Activity {
   bool readAloudPageHasImages = false;  // the page on screen, as last rendered
   readaloud::ReadAloudReader::Context readAloudView(bool covered) const;
   void readAloudTick(bool covered);
+  void askForReadAloudPage();
   void applyReadAloudAction(const readaloud::ReadAloudReader::Action& action, bool covered);
   void requestReadAloudHighlightPaint(bool waitForSpeech);
   void startReadAloud();
@@ -604,6 +605,8 @@ class EpubReaderActivity final : public Activity {
   // loading and building chapters and saving the place, and draws nothing but one lock screen.
   readaloud::ScreenOffState readAloudScreen;
   readaloud::SpeechGap readAloudGap;
+  int readAloudAskedSpine = -1;  // the page askForReadAloudPage() turned to last
+  int readAloudAskedPage = -1;
   readaloud::LitByAlert readAloudLitByAlert;
   void takeLightForScreenOff();
   void setReadAloudScreenOff(bool off);

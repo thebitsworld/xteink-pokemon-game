@@ -467,6 +467,7 @@ bool ReadAloudReader::enqueueSilence(const int page) {
 }
 
 ReadAloudReader::Feed ReadAloudReader::feedOnce(const Context& view, const int room) {
+  waitPageCount_ = 0;
   if (cursorSpine_ >= epub_->getSpineItemsCount()) {
     endOfBook_ = true;
     return Feed::Wait;
@@ -482,7 +483,12 @@ ReadAloudReader::Feed ReadAloudReader::feedOnce(const Context& view, const int r
   Section& section = *view.section;
   const bool complete = !section.isBuilding() && !section.isPartial();
   const int pageCount = section.pageCount;
-  if (pageCount <= 0 || cursorPage_ >= pageCount) return complete ? Feed::ChapterDone : Feed::Wait;
+  const auto usedUp = [&] {
+    if (complete) return Feed::ChapterDone;
+    waitPageCount_ = pageCount;
+    return Feed::Wait;
+  };
+  if (pageCount <= 0 || cursorPage_ >= pageCount) return usedUp();
 
   words_.clear();
   wordPage_.clear();
@@ -572,14 +578,17 @@ ReadAloudReader::Feed ReadAloudReader::feedOnce(const Context& view, const int r
     if (known(last.end)) cursorOffset_ = last.end;
     return Feed::Queued;
   }
-  if (anyLeft) return Feed::Wait;  // a sentence runs past the pages built so far
+  if (anyLeft) {  // a sentence runs past the pages built so far
+    if (!complete && page >= pageCount) waitPageCount_ = pageCount;
+    return Feed::Wait;
+  }
   if (page < pageCount) {
     // Every page looked at was read already (or held nothing spoken): go on from the next one.
     cursorPage_ = page;
     cursorWord_ = 0;
     return Feed::Queued;
   }
-  return complete ? Feed::ChapterDone : Feed::Wait;
+  return usedUp();
 }
 
 // The cursor chapter is read to its end: go on in the next one. Following, the page goes to it once what was queued

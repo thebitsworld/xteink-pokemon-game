@@ -8130,6 +8130,8 @@ void EpubReaderActivity::render(RenderLock&& lock) {
       LOG_ERR("ERS", "Blocking build stopped for low heap; retaining %u readable partial pages", section->pageCount);
       queueLowMemoryLayoutAlert(false);
     } else {
+      // The next try opens at the page left, not at one from an earlier failure.
+      if (!activeFootnotePreview) nextPageNumber = std::max(0, requestedPageBeforeCatchUp - 1);
       section.reset();
       showBuildError();
       return;
@@ -10679,25 +10681,41 @@ void EpubReaderActivity::readAloudTick(const bool covered) {
     view.section = section.get();
   }
   applyReadAloudAction(readAloud.tick(view), covered);
-  // The background build gave this chapter up, so no page comes by itself after the last one: once every sentence is
-  // spoken, turn on as a reader would. render() lays that page out, or shows why it cannot.
-  if (!covered && readAloud.active() && readAloud.following() && !activeFootnotePreview && section &&
-      section->pageCount > 0 && !READ_ALOUD.isPaused() && READ_ALOUD.isActive() && READ_ALOUD.outstanding() == 0 &&
-      (section->isBuilding() || section->isPartial()) && section->currentPage + 1 >= section->pageCount &&
-      section->currentPage < section->pageCount &&
-      (backgroundBuildFailedSpine == currentSpineIndex || partialRebuildAbortedForLowMemory ||
-       partialRebuildStartFailed)) {
-    recordCurrentPageReadingTime("read_aloud", /*deferStorage=*/true);
-    section->currentPage++;
-    readAloud.resumeFollowing(currentSpineIndex, section->currentPage);
-    readAloudHighlightDeferred = false;
-    requestUpdate();
-  }
+  if (!covered) askForReadAloudPage();
   if (readAloudHighlightDeferred && !covered && !READ_ALOUD.speechBufferBelow(READ_ALOUD_HIGHLIGHT_MIN_READY_MS)) {
     readAloudHighlightDeferred = false;
     if (section && !READ_ALOUD.isPaused()) readAloudHighlightPaint = true;
     requestUpdate();
   }
+}
+
+// The background build gave this chapter up, so no page comes by itself after the last one. Once every sentence is
+// spoken the view turns to the page that is missing, as a reader would turn: render() lays it out. A page asked for
+// before that still is not there cannot be laid out: the voice stops and says so. Caller holds the render lock.
+void EpubReaderActivity::askForReadAloudPage() {
+  if (!section || activeFootnotePreview || !readAloud.active() || !readAloud.following() || READ_ALOUD.isPaused() ||
+      !READ_ALOUD.isActive() || READ_ALOUD.outstanding() > 0 || (!section->isBuilding() && !section->isPartial()) ||
+      (backgroundBuildFailedSpine != currentSpineIndex && !partialRebuildAbortedForLowMemory &&
+       !partialRebuildStartFailed)) {
+    return;
+  }
+  const int missing = section->pageCount;
+  if (section->currentPage >= missing || !readAloud.waitsForPage(currentSpineIndex, missing)) return;
+  if (readAloudAskedSpine == currentSpineIndex && readAloudAskedPage == missing) {
+    LOG_ERR("TTS", "Chapter %d page %d cannot be laid out: reading stops", currentSpineIndex, missing);
+    readAloud.stop();
+    readAloudHighlightDeferred = false;
+    showReadAloudError(readaloud::Error::NotEnoughMemory);
+    requestUpdate();
+    return;
+  }
+  readAloudAskedSpine = currentSpineIndex;
+  readAloudAskedPage = missing;
+  recordCurrentPageReadingTime("read_aloud", /*deferStorage=*/true);
+  section->currentPage = missing;
+  readAloud.resumeFollowing(currentSpineIndex, missing);
+  readAloudHighlightDeferred = false;
+  requestUpdate();
 }
 
 // The next paint moves the sentence highlight. With too little speech ready it waits for readAloudTick(), or for
@@ -10760,6 +10778,7 @@ void EpubReaderActivity::startReadAloud() {
     RenderLock lock(*this);
     const readaloud::ReadAloudReader::Context view = readAloudView(false);
     if (!epub || !view.section) return;
+    readAloudAskedSpine = readAloudAskedPage = -1;
     std::vector<readaloud::Word> firstPage;
     if (const auto loaded = section->loadPage(view.page)) readaloud::collectPageWords(*loaded, firstPage);
     error = readAloud.prepare(*epub, firstPage);
@@ -10806,6 +10825,7 @@ void EpubReaderActivity::restartReadAloud() {
     readAloud.stop();
     const readaloud::ReadAloudReader::Context view = readAloudView(false);
     if (!epub || !view.section) return;
+    readAloudAskedSpine = readAloudAskedPage = -1;
     const int from = havePosition && spine == view.spine && page < static_cast<int>(view.section->pageCount)
                          ? page
                          : view.page;
