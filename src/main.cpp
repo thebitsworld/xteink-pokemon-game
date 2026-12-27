@@ -144,6 +144,7 @@ SET_LOOP_TASK_STACK_SIZE(10 * 1024);
 #include "activities/audiobook/AudiobookPower.h"
 #endif
 #if CROSSINK_TTS
+#include "activities/reader/ReadAloudPower.h"
 #include "audio/ReadAloudService.h"
 #endif
 #include "activities/settings/LanguageBundleDownloadActivity.h"
@@ -787,6 +788,10 @@ bool handleGlobalPowerButtonAction(const CrossPointSettings::SHORT_PWRBTN action
       // A playing audiobook: the "Now playing" lock screen instead, the sound goes on (AudiobookPower.h).
       if (audiobook::claimPowerPress(action)) return true;
 #endif
+#if CROSSINK_TTS
+      // Read aloud speaking in a book: only the screen goes off (ReadAloudPower.h).
+      if (readaloud::claimPowerPress(action)) return true;
+#endif
       // A long press acts while the button is still down (a short one on its release, the idle
       // timeout with it up): with "Sleep opens Desk", the short press opens Desk and the long
       // one still sleeps for real, which also gives back the RAM a long Desk run has split up.
@@ -1411,6 +1416,7 @@ void enterDeepSleep(bool fromTimeout) {
   deepSleepInProgress = true;
 #if CROSSINK_TTS
   READ_ALOUD.stop();  // before the speaker and the card go
+  readaloud::endScreenOffForSleep(isQuickResumeSleep);
 #endif
 #if CROSSINK_AUDIOBOOK
   audiobook::stopForSleep();  // saves the place, closes the speaker
@@ -2504,7 +2510,11 @@ void loop() {
   // button's shortcut action; Quick Lock is let go by the same remote button, nothing else runs while locked.
   {
     uint8_t rawAction = 0;
-    if (bt::takeAction(rawAction)) {
+    bool remoteAction = bt::takeAction(rawAction);
+#if CROSSINK_TTS
+    if (readaloud::screenOff()) remoteAction = false;  // read aloud with the screen off: only Power acts
+#endif
+    if (remoteAction) {
       const auto action = static_cast<CrossPointSettings::SHORT_PWRBTN>(rawAction);
       if (action == CrossPointSettings::SHORT_PWRBTN::QUICK_LOCK) {
         if (!buttonShortcutController.isQuickLocked()) {
@@ -2529,6 +2539,9 @@ void loop() {
 #if CROSSINK_AUDIOBOOK
   frontKeysLocked = frontKeysLocked || audiobook::screenLocked();
 #endif
+#if CROSSINK_TTS
+  frontKeysLocked = frontKeysLocked || readaloud::screenOff();
+#endif
   if (!frontKeysLocked) plus_front_keys::tick();
   plus_haptics::tick();  // Metalio Plus: a buzz when a touch begins on the panel
 #if FREEINK_DEVICE_METALIO_PLUS
@@ -2537,7 +2550,13 @@ void loop() {
 #if CROSSINK_DESK && CROSSINK_REMINDERS
   // Reminders and alarms (PLAN 40): one that came due opens its alert over whatever is on screen (not over USB
   // Drive, which owns the card, nor over an alert already showing).
-  if (!activityManager.requiresExclusiveStorageLoop() &&
+#if CROSSINK_TTS
+  // Nor while Power closes the screens over the book being read aloud: they would take the alert with them.
+  const bool alertCanOpen = !activityManager.returningToBook();
+#else
+  constexpr bool alertCanOpen = true;
+#endif
+  if (alertCanOpen && !activityManager.requiresExclusiveStorageLoop() &&
       !activityManager.hasActivityNamed(ReminderAlertActivity::NAME)) {
     std::vector<reminders::Due> due;
     if (reminders::takeDue(&due)) {
@@ -2750,7 +2769,7 @@ void loop() {
     if (READ_ALOUD.isActive() && !READ_ALOUD.isPaused() && millis() - lastInputMs >= READ_ALOUD_UNATTENDED_MS) {
       READ_ALOUD.pause();
     }
-    if (READ_ALOUD.isSynthesizingOrPlaying()) {
+    if (READ_ALOUD.isSynthesizingOrPlaying() || readaloud::keepsAwake()) {
       lastActivityTime = millis();
       powerManager.setPowerSaving(false);
     }
@@ -2946,15 +2965,27 @@ void loop() {
     }
   } else if (millis() >= allowSleepAt) {
     const auto powerAction = getPowerButtonAction();
-#if CROSSINK_AUDIOBOOK
+#if CROSSINK_AUDIOBOOK || CROSSINK_TTS
     // While a book plays (or on its lock screen) Power belongs to the audiobook - also a short press with no action
-    // set (which would otherwise act as Confirm).
-    const bool shortPowerUp = mappedInputManager.wasReleased(MappedInputManager::Button::Power) &&
+    // set (which would otherwise act as Confirm). The same for read aloud and its screen-off mode.
+    static bool holdClaimed = false;  // a hold that was taken: its release is no press of its own
+    const bool holdEnds = holdClaimed && gpio.wasReleased(HalGPIO::BTN_POWER);
+    if (!powerPressed) holdClaimed = false;
+    const bool shortPowerUp = !holdEnds && mappedInputManager.wasReleased(MappedInputManager::Button::Power) &&
                               mappedInputManager.getHeldTime() < SETTINGS.getPowerButtonLongPressDuration();
-    if ((powerAction != CrossPointSettings::SHORT_PWRBTN::IGNORE || shortPowerUp) &&
-        audiobook::claimPowerPress(powerAction)) {
-      lastActivityTime = millis();
-      return;
+    if (powerAction != CrossPointSettings::SHORT_PWRBTN::IGNORE || shortPowerUp) {
+      bool claimed = false;
+#if CROSSINK_AUDIOBOOK
+      claimed = audiobook::claimPowerPress(powerAction);
+#endif
+#if CROSSINK_TTS
+      claimed = claimed || readaloud::claimPowerPress(powerAction);
+#endif
+      if (claimed) {
+        holdClaimed = powerPressed;
+        lastActivityTime = millis();
+        return;
+      }
     }
 #endif
     if (powerAction == CrossPointSettings::SHORT_PWRBTN::QUICK_LOCK) {

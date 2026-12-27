@@ -139,11 +139,16 @@
 #include "activities/util/OptionSelectionActivity.h"
 #endif
 #if CROSSINK_TTS
+#include <CrossInkHalFrontlight.h>
+#include <InkUi.h>
+
 #include <climits>
 
 #include "activities/reader/ReadAloudPageWords.h"
+#include "activities/reader/ReadAloudPower.h"
 #include "activities/reader/ReadAloudSettingsActivity.h"
 #include "audio/ReadAloudService.h"
+#include "components/InkTheme.h"
 #endif
 
 namespace {
@@ -155,6 +160,11 @@ void idleReaderDisplayDuringBuild() {
   display.controllerIdle();
 #endif
 }
+
+#if CROSSINK_TTS
+// The open book, for ReadAloudPower.h. Set and cleared on the main loop (onEnter, onExit).
+std::atomic<EpubReaderActivity*> readAloudBook{nullptr};
+#endif
 
 constexpr unsigned long TOUCH_DICTIONARY_LOOKUP_HOLD_MS = 1000;
 // pagesPerRefresh now comes from SETTINGS.getRefreshFrequency()
@@ -1946,7 +1956,12 @@ void EpubReaderActivity::onInputLockChanged(const bool locked) {
   }
 }
 
-void EpubReaderActivity::onUserInput() { cancelSilentPrefetchForInput(); }
+void EpubReaderActivity::onUserInput() {
+#if CROSSINK_TTS
+  if (readAloudScreen.off()) return;
+#endif
+  cancelSilentPrefetchForInput();
+}
 
 bool EpubReaderActivity::handleQuickLockUnlock(const QuickLockTrigger trigger) {
   if (trigger == QuickLockTrigger::LongMenu) {
@@ -2666,6 +2681,9 @@ bool EpubReaderActivity::usesMenuButtonOrientation() const {
 
 void EpubReaderActivity::onEnter() {
   Activity::onEnter();
+#if CROSSINK_TTS
+  readAloudBook = this;
+#endif
   pageLoadRetryCount = 0;
   touchReaderDrawerState = initialReaderDrawerState(mappedInput.hasTouchHardware());
 
@@ -2858,6 +2876,9 @@ void EpubReaderActivity::onEnter() {
 
 void EpubReaderActivity::onExit() {
 #if CROSSINK_TTS
+  // However the book closes, the screen-off mode ends and gives the light back.
+  if (readAloudScreen.turnOn()) Frontlight.setOn(true);
+  if (readAloudBook == this) readAloudBook = nullptr;
   // Leaving the book is what ends reading aloud. stop() only waits for the speech tasks, which never take the
   // render lock.
   readAloud.stop();
@@ -3135,6 +3156,9 @@ void EpubReaderActivity::openReaderMenu() {
 
 void EpubReaderActivity::showBuildPopup() {
   if (!buildPopupPending || !renderer.hasFrameBuffer()) return;
+#if CROSSINK_TTS
+  if (readAloudScreen.off()) return;
+#endif
   // drawPopup() already refreshes the panel with a FAST waveform.
   openingFeedback.showIndexing(renderer);
   pagesUntilFullRefresh = 1;
@@ -3143,6 +3167,9 @@ void EpubReaderActivity::showBuildPopup() {
 
 void EpubReaderActivity::invalidatePageBufferAfterBuild(const uint32_t loansBefore) {
   if (renderer.frameBufferLoanCount() == loansBefore) return;
+#if CROSSINK_TTS
+  if (readAloudScreen.off()) return;  // nothing shows the buffer until the page is drawn whole again
+#endif
   pageBufferStale.store(true, std::memory_order_relaxed);
   // This runs under RenderLock. Recompose in RAM before releasing it: global
   // badges, sleep overlays and dictionary selection can reuse the frame before
@@ -3182,6 +3209,9 @@ bool EpubReaderActivity::renderQuickActionsPopup() {
 bool EpubReaderActivity::backgroundBuildCanUsePageBuffer() const {
   // Drawers are child activities and suspend this loop. In-reader popups and
   // toast region restores paint in place and must retain their composed base.
+#if CROSSINK_TTS
+  if (readAloudScreen.off()) return true;  // nothing is painted: a toast waiting must not hold up the chapter
+#endif
   return !pageBufferStale.load(std::memory_order_relaxed) && !quickActionsPopup.isActive() && !pendingRenderModeToast &&
          !pendingSafeModeToast && !pendingFontDamagedToast;
 }
@@ -3537,6 +3567,86 @@ void EpubReaderActivity::flushPendingSyncMark() {
                    SyncPending::PROGRESS_BIT | (statsTrackingActive ? SyncPending::STATS_BIT : uint8_t{0}));
 }
 
+// Main loop: one step of the chapter build behind the reader. True when loop() must end this pass here.
+inline __attribute__((always_inline)) bool EpubReaderActivity::tickBackgroundBuild() {
+  // Lazily resume a partial's extension build once the reader nears its watermark. Far from it the
+  // rebuild is all cost (whole-chapter re-layout from page 0) and no benefit this session.
+  {
+    RenderLock lock(*this, RenderLock::Mode::Try);
+    if (lock.ownsLock() && backgroundBuildCanUsePageBuffer() &&
+        !backgroundBuildYieldForInput.load(std::memory_order_relaxed) && section && !section->isBuilding() &&
+        section->isPartial() && buildViewportWidth > 0 && !partialRebuildStartFailed &&
+        !partialRebuildAbortedForLowMemory &&
+        section->currentPage + PARTIAL_REBUILD_START_MARGIN >= static_cast<int>(section->pageCount)) {
+      releaseGrayscaleStripScratch();
+      if (backgroundSectionBuildHasHeap()) {
+        const int renderFontId = activeSectionFontId != 0 ? activeSectionFontId : SETTINGS.getReaderFontId();
+        const SectionBuildProfile profile = buildProfileForRenderMode(normalizeRenderMode(SETTINGS.epubRenderMode));
+        const uint32_t loansBefore = renderer.frameBufferLoanCount();
+        const bool started = section->startBuild(
+            readerRenderSpecForProfile(renderFontId, buildViewportWidth, buildViewportHeight, profile));
+        invalidatePageBufferAfterBuild(loansBefore);
+        if (!started) {
+          partialRebuildStartFailed = true;
+          LOG_ERR("ERS", "Failed to start deferred partial extension build");
+        } else {
+          LOG_DBG("ERS", "Reader near partial watermark (%d/%d), resuming extension build", section->currentPage,
+                  section->pageCount);
+        }
+      }
+    }
+  }
+
+  // Drive any in-progress incremental section build forward, off the page-turn critical path,
+  // but only within a small window ahead of the reader: an unbounded build monopolized the
+  // RenderLock and locked out page turns. The build follows the reader instead, and instant
+  // reopen comes from suspendBuild() persisting the laid-out pages as a partial on exit.
+  // Try the render mutex before inspecting section state; skip optional work
+  // while rendering so input can be polled again without waiting for the lock.
+  // While extending a partial, pageCount is pinned at the partial watermark until the rebuild
+  // catches up, so keep ticking it even before activeBuildHasCaughtReadablePages() turns true;
+  // the window check below would compare against the pinned watermark and stall the catch-up.
+  // Once the extension has caught up, the window applies again: without that, a resumed partial
+  // rebuilt its whole chapter in one hot-loop burst instead of following the reader.
+  // sectionBuildWantsTick() holds the catch-up/window logic and is shared with
+  // skipLoopDelay(), so the loop only runs hot while a tick can actually happen.
+  {
+    RenderLock lock(*this, RenderLock::Mode::Try);
+    if (lock.ownsLock() && backgroundBuildCanUsePageBuffer() &&
+        !backgroundBuildYieldForInput.load(std::memory_order_relaxed) && sectionBuildWantsTick() &&
+        (section->isPartial() || section->activeBuildHasCaughtReadablePages())) {
+      releaseGrayscaleStripScratch();
+      if (backgroundSectionBuildHasHeap()) {
+        const uint32_t loansBefore = renderer.frameBufferLoanCount();
+        // Keep two ready pages ahead before spending a tick on optional font work.
+        const bool prewarmed = section->activeBuildHasCaughtReadablePages() &&
+                               static_cast<int>(section->pageCount) > section->currentPage + 2 &&
+                               section->prewarmSomeMore();
+        const bool built = prewarmed || section->buildSomeMore(BACKGROUND_BUILD_PAGES_PER_TICK);
+        invalidatePageBufferAfterBuild(loansBefore);
+        if (!built) {
+          LOG_ERR("ERS", "Background section build failed");
+          if (section->lastBuildLayoutAbortedForLowMemory() && section->pageCount > 0) {
+            partialRebuildAbortedForLowMemory = true;
+            LOG_ERR("ERS", "Background section build suspended for low heap; not retrying for this section");
+            return true;
+          }
+          section.reset();
+          requestUpdate();
+          return true;
+        }
+        if (section->isBuildComplete()) {
+          const bool repositioned = applyDeferredReposition();
+          if (repositioned || progressSaveRequiredAfterRelayout) {
+            requestUpdate();
+          }
+        }
+      }
+    }
+  }
+  return false;
+}
+
 void EpubReaderActivity::loop() {
   // Checked every loop iteration (not just on page turns) so credited time
   // accrues, and gets checkpointed to disk, even across a long stretch of
@@ -3545,6 +3655,12 @@ void EpubReaderActivity::loop() {
   if (mappedInput.hasPendingActivity() || RenderLock::peek()) statsSaveDelay.defer(millis());
   pluginEvents.pollWhenIdle(getCurrentBookPath());
   flushPendingSyncMark();
+#if CROSSINK_TTS
+  if (readAloudScreen.off()) {
+    screenOffLoop();
+    return;
+  }
+#endif
   if (keptOffer && !keptOfferShown && offerKeptPosition()) return;
   if (!hyphenationPackChecked && checkHyphenationPack()) return;
   syncStatsTrackingState();
@@ -3659,81 +3775,7 @@ void EpubReaderActivity::loop() {
   }
 #endif
 
-  // Lazily resume a partial's extension build once the reader nears its watermark. Far from it the
-  // rebuild is all cost (whole-chapter re-layout from page 0) and no benefit this session.
-  {
-    RenderLock lock(*this, RenderLock::Mode::Try);
-    if (lock.ownsLock() && backgroundBuildCanUsePageBuffer() &&
-        !backgroundBuildYieldForInput.load(std::memory_order_relaxed) && section && !section->isBuilding() &&
-        section->isPartial() && buildViewportWidth > 0 && !partialRebuildStartFailed &&
-        !partialRebuildAbortedForLowMemory &&
-        section->currentPage + PARTIAL_REBUILD_START_MARGIN >= static_cast<int>(section->pageCount)) {
-      releaseGrayscaleStripScratch();
-      if (backgroundSectionBuildHasHeap()) {
-        const int renderFontId = activeSectionFontId != 0 ? activeSectionFontId : SETTINGS.getReaderFontId();
-        const SectionBuildProfile profile = buildProfileForRenderMode(normalizeRenderMode(SETTINGS.epubRenderMode));
-        const uint32_t loansBefore = renderer.frameBufferLoanCount();
-        const bool started = section->startBuild(
-            readerRenderSpecForProfile(renderFontId, buildViewportWidth, buildViewportHeight, profile));
-        invalidatePageBufferAfterBuild(loansBefore);
-        if (!started) {
-          partialRebuildStartFailed = true;
-          LOG_ERR("ERS", "Failed to start deferred partial extension build");
-        } else {
-          LOG_DBG("ERS", "Reader near partial watermark (%d/%d), resuming extension build", section->currentPage,
-                  section->pageCount);
-        }
-      }
-    }
-  }
-
-  // Drive any in-progress incremental section build forward, off the page-turn critical path,
-  // but only within a small window ahead of the reader: an unbounded build monopolized the
-  // RenderLock and locked out page turns. The build follows the reader instead, and instant
-  // reopen comes from suspendBuild() persisting the laid-out pages as a partial on exit.
-  // Try the render mutex before inspecting section state; skip optional work
-  // while rendering so input can be polled again without waiting for the lock.
-  // While extending a partial, pageCount is pinned at the partial watermark until the rebuild
-  // catches up, so keep ticking it even before activeBuildHasCaughtReadablePages() turns true;
-  // the window check below would compare against the pinned watermark and stall the catch-up.
-  // Once the extension has caught up, the window applies again: without that, a resumed partial
-  // rebuilt its whole chapter in one hot-loop burst instead of following the reader.
-  // sectionBuildWantsTick() holds the catch-up/window logic and is shared with
-  // skipLoopDelay(), so the loop only runs hot while a tick can actually happen.
-  {
-    RenderLock lock(*this, RenderLock::Mode::Try);
-    if (lock.ownsLock() && backgroundBuildCanUsePageBuffer() &&
-        !backgroundBuildYieldForInput.load(std::memory_order_relaxed) && sectionBuildWantsTick() &&
-        (section->isPartial() || section->activeBuildHasCaughtReadablePages())) {
-      releaseGrayscaleStripScratch();
-      if (backgroundSectionBuildHasHeap()) {
-        const uint32_t loansBefore = renderer.frameBufferLoanCount();
-        // Keep two ready pages ahead before spending a tick on optional font work.
-        const bool prewarmed = section->activeBuildHasCaughtReadablePages() &&
-                               static_cast<int>(section->pageCount) > section->currentPage + 2 &&
-                               section->prewarmSomeMore();
-        const bool built = prewarmed || section->buildSomeMore(BACKGROUND_BUILD_PAGES_PER_TICK);
-        invalidatePageBufferAfterBuild(loansBefore);
-        if (!built) {
-          LOG_ERR("ERS", "Background section build failed");
-          if (section->lastBuildLayoutAbortedForLowMemory() && section->pageCount > 0) {
-            partialRebuildAbortedForLowMemory = true;
-            LOG_ERR("ERS", "Background section build suspended for low heap; not retrying for this section");
-            return;
-          }
-          section.reset();
-          requestUpdate();
-          return;
-        }
-        if (section->isBuildComplete()) {
-          const bool repositioned = applyDeferredReposition();
-          if (repositioned || progressSaveRequiredAfterRelayout) {
-            requestUpdate();
-          }
-        }
-      }
-    }
-  }
+  if (tickBackgroundBuild()) return;
 
 #if CROSSINK_TTS
   readAloudTick(/*covered=*/false);
@@ -4319,6 +4361,9 @@ bool EpubReaderActivity::handleTwoFingerRotation(const bool clockwise) {
 }
 
 bool EpubReaderActivity::handleAutoOrientation(const uint8_t orientation) {
+#if CROSSINK_TTS
+  if (readAloudScreen.off()) return false;
+#endif
   if (orientation >= CrossPointSettings::ORIENTATION_COUNT || orientation == SETTINGS.orientation) return false;
   applyOrientation(orientation);
   requestUpdate();
@@ -5842,6 +5887,9 @@ void EpubReaderActivity::executeReaderQuickAction(CrossPointSettings::LONG_PRESS
   if (ReaderUtils::dispatchNavigationLongPressAction(action)) return;
   switch (action) {
     case CrossPointSettings::LONG_MENU_SLEEP:
+#if CROSSINK_TTS
+      if (readaloud::claimPowerPress(CrossPointSettings::SHORT_PWRBTN::SLEEP)) break;
+#endif
       enterDeepSleep();
       break;
     case CrossPointSettings::LONG_MENU_CHANGE_FONT: {
@@ -7057,6 +7105,26 @@ void EpubReaderActivity::pageTurn(bool isForwardTurn, const char* source) {
   requestUpdate();
 }
 
+// Caller holds RenderLock and has settled section->currentPage.
+inline __attribute__((always_inline)) void EpubReaderActivity::savePlaceAndPrepareNext(const uint16_t viewportWidth,
+                                                                                       const uint16_t viewportHeight) {
+  if (!activeFootnotePreview) {
+    const int totalPages = section->estimatedTotalPages();
+    // render() also runs on menu/bookmark/screenshot re-renders. Avoid repeating
+    // the same progress.bin write unless the rendered position or estimated total changed.
+    if (progressSaveRequiredAfterRelayout || currentSpineIndex != lastSavedSpineIndex ||
+        section->currentPage != lastSavedPage || totalPages != lastSavedPageCount) {
+      if (!queueProgressSave(currentSpineIndex, section->currentPage, totalPages, progressSaveRequiredAfterRelayout)) {
+        pendingSyncSaveError = true;
+      } else if (progressSaveRequiredAfterRelayout) {
+        progressSaveRequiredAfterRelayout = false;
+      }
+    }
+    silentIndexNextChapterIfNeeded(viewportWidth, viewportHeight);
+    queueCompletionPromptIfNeeded();
+  }
+}
+
 // TODO: Failure handling
 void EpubReaderActivity::render(RenderLock&& lock) {
 #if CROSSINK_SCALABLE_FONTS
@@ -7073,6 +7141,21 @@ void EpubReaderActivity::render(RenderLock&& lock) {
   renderPageWipeTurn = pendingPageWipeTurn;
   pendingPageWipeTurn = 0;
 #if CROSSINK_TTS
+  // Read aloud with the screen off: this render loads, builds and saves as always and draws nothing after the lock
+  // screen. Popups on the way ask screenHidden() again, so one that starts with the page shown falls silent too.
+  const auto screenPaint = readAloudScreen.beginRender();
+  const bool hiddenFromStart = screenPaint == readaloud::ScreenOffState::Paint::LockScreen ||
+                               screenPaint == readaloud::ScreenOffState::Paint::Nothing;
+  const auto screenHidden = [this, hiddenFromStart] { return hiddenFromStart || readAloudScreen.off(); };
+  if (screenPaint == readaloud::ScreenOffState::Paint::LockScreen) {
+    drawScreenOffLock();
+  } else if (screenPaint == readaloud::ScreenOffState::Paint::CleanPage) {
+    // The lock screen is still on the panel. Its time counts for the page being read before the page's clock restarts.
+    recordCurrentPageReadingTime("screen_on", /*deferStorage=*/true);
+    readAloudHighlightPaint = false;
+    pagesUntilFullRefresh = 1;
+    cleanImageBasePending = true;
+  }
   // Only the read aloud highlight moved: a fast refresh that leaves the cleanup cycle and the page's reading time
   // as they were (the guard puts both back).
   struct HighlightPaintGuard {
@@ -7137,24 +7220,33 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     APP_STATE.hasPendingAlert.store(true, std::memory_order_release);
   };
 
-  const auto showLowMemoryLayoutError = [this, &queueLowMemoryLayoutAlert]() {
+  const auto showLowMemoryLayoutError = [&]() {
     openingFeedback.finish();
     queueLowMemoryLayoutAlert(true);
+#if CROSSINK_TTS
+    if (screenHidden()) return;
+#endif
     GUI.drawPopup(renderer, tr(STR_EPUB_LAYOUT_MEMORY_TITLE));
   };
 
   // A section build failure (e.g. an invalid/corrupt EPUB that fails XML parsing) leaves the
   // "Indexing" popup on screen with no way forward. Surface an explicit error instead of hanging.
   // clearScreen first so the error popup doesn't overlay the stale "Indexing" popup.
-  const auto showBuildError = [this]() {
+  const auto showBuildError = [&]() {
     openingFeedback.finish();
+#if CROSSINK_TTS
+    if (screenHidden()) return;  // turning the screen on tries again and shows it then
+#endif
     renderer.clearScreen(ReaderUtils::readerBackgroundColor());
     GUI.drawPopup(renderer, tr(STR_INDEX_FAILED));
     pageBufferStale.store(false, std::memory_order_relaxed);
     automaticPageTurnActive = false;
   };
 
-  const auto showIndexingPopup = [this]() {
+  const auto showIndexingPopup = [&]() {
+#if CROSSINK_TTS
+    if (screenHidden()) return;
+#endif
     // drawPopup() already refreshes the panel with a FAST waveform. A second
     // refresh of the identical frame cost ~0.55-0.7 s before every index build.
     openingFeedback.showIndexing(renderer);
@@ -7194,6 +7286,11 @@ void EpubReaderActivity::render(RenderLock&& lock) {
       LOG_ERR("ERS", "Skipping silent restart because reading stats could not be saved");
       return false;
     }
+#if CROSSINK_TTS
+    // The restart ends the voice and shows the page: with the light it had (the restart keeps the light as it is).
+    if (readAloudScreen.turnOn()) Frontlight.setOn(true);
+    requestUpdate();  // in case the restart does not happen
+#endif
     armSilentRestartReaderPageBuild(epub->getPath(), static_cast<uint16_t>(currentSpineIndex),
                                     static_cast<uint16_t>(targetPage), automaticPageTurnActive);
     lowMemoryPartialRestartAttempted = true;
@@ -7211,6 +7308,9 @@ void EpubReaderActivity::render(RenderLock&& lock) {
 
   // Show end of book screen
   if (currentSpineIndex == epub->getSpineItemsCount()) {
+#if CROSSINK_TTS
+    if (screenHidden()) return;  // screenOffLoop() moves the view to the speech
+#endif
     if (!endOfBookOptions) {
       endOfBookOptions = makeUniqueNoThrow<EndOfBookOptions>(renderer);
       if (!endOfBookOptions) {
@@ -7306,7 +7406,10 @@ void EpubReaderActivity::render(RenderLock&& lock) {
         LOG_DBG("ERS", "Cache not found, building... (free=%u, maxAlloc=%u)", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
       }
 
-      const auto popupFn = [this]() {
+      const auto popupFn = [&]() {
+#if CROSSINK_TTS
+        if (screenHidden()) return;
+#endif
         if (renderer.hasFrameBuffer()) {
           openingFeedback.showIndexing(renderer);
         }
@@ -7827,6 +7930,13 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     refreshChapterGroupEstimate(viewportWidth, viewportHeight);
   }
 
+#if CROSSINK_TTS
+  if (screenHidden()) {
+    settleScreenOffPage(viewportWidth, viewportHeight);
+    return;
+  }
+#endif
+
   if (onCoverPage && !activeFootnotePreview) {
     // Any navigation other than a page turn (TOC, percent, links, kept position) lands elsewhere: leave the cover.
     if (currentSpineIndex != coverReturnSpine || section->currentPage != coverReturnPage) {
@@ -7945,21 +8055,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     pageShownAtMs = activeFootnotePreview ? 0UL : millis();
     startDailyReadingInterval();
   }
-  if (!activeFootnotePreview) {
-    const int totalPages = section->estimatedTotalPages();
-    // render() also runs on menu/bookmark/screenshot re-renders. Avoid repeating
-    // the same progress.bin write unless the rendered position or estimated total changed.
-    if (progressSaveRequiredAfterRelayout || currentSpineIndex != lastSavedSpineIndex ||
-        section->currentPage != lastSavedPage || totalPages != lastSavedPageCount) {
-      if (!queueProgressSave(currentSpineIndex, section->currentPage, totalPages, progressSaveRequiredAfterRelayout)) {
-        pendingSyncSaveError = true;
-      } else if (progressSaveRequiredAfterRelayout) {
-        progressSaveRequiredAfterRelayout = false;
-      }
-    }
-    silentIndexNextChapterIfNeeded(viewportWidth, viewportHeight);
-    queueCompletionPromptIfNeeded();
-  }
+  savePlaceAndPrepareNext(viewportWidth, viewportHeight);
 
   showPendingSyncSaveError();
   if (renderQuickActionsPopup()) return;
@@ -8105,7 +8201,12 @@ void EpubReaderActivity::silentIndexNextChapterIfNeeded(const uint16_t viewportW
   releaseReaderSdFontCachesForLowMemory(renderer, "ERS", "silent next-chapter indexing");
   // FrameBufferLoan restores the storage as a blank frame. Rebuild the visible
   // page in RAM without refreshing the panel; the panel still holds the page.
-  if (!restoreCurrentPageBufferAfterSilentIndex()) {
+#if CROSSINK_TTS
+  const bool pageOnPanel = !readAloudScreen.off();  // screen off: the lock screen, and nothing uses the buffer
+#else
+  constexpr bool pageOnPanel = true;
+#endif
+  if (pageOnPanel && !restoreCurrentPageBufferAfterSilentIndex()) {
     renderer.clearScreen(ReaderUtils::readerBackgroundColor());
     renderer.drawCenteredText(UI_12_FONT_ID, renderer.getScreenHeight() / 2, tr(STR_PAGE_LOAD_ERROR),
                               ReaderUtils::readerForegroundBlack(), EpdFontFamily::BOLD);
@@ -10263,6 +10364,9 @@ readaloud::ReadAloudReader::Context EpubReaderActivity::readAloudView(const bool
 }
 
 void EpubReaderActivity::coveredLoop() {
+  // A screen came over the lock screen (a reminder that is due): the mode ends. Not while the screens over the page
+  // are closing because Power was pressed there (claimReadAloudPowerPress).
+  if (readAloudScreen.off() && !activityManager.returningToBook()) setReadAloudScreenOff(false);
   if (epub) readAloudTick(/*covered=*/true);
 }
 
@@ -10275,9 +10379,20 @@ void EpubReaderActivity::readAloudTick(const bool covered) {
     return;
   }
   if (!readAloud.active()) return;
+  readAloudGap.note(millis(), READ_ALOUD.isSynthesizingOrPlaying());
   RenderLock lock(*this, RenderLock::Mode::Try);
   if (!lock.ownsLock()) return;
-  applyReadAloudAction(readAloud.tick(readAloudView(covered)), covered);
+  if (readAloudScreen.off() && !covered && (!readAloud.following() || activeFootnotePreview)) {
+    // Nobody is looking at another page now, and the voice needs its own chapter loaded to go past its end.
+    if (moveToReadingPosition()) requestUpdate();
+  }
+  auto view = readAloudView(covered);
+  // A chapter without a page has nothing to say: the reader's feeder must see it to go on to the next one.
+  if (!view.section && section && !activeFootnotePreview && section->pageCount == 0 && !section->isBuilding() &&
+      !section->isPartial()) {
+    view.section = section.get();
+  }
+  applyReadAloudAction(readAloud.tick(view), covered);
   if (readAloudHighlightDeferred && !covered && !READ_ALOUD.speechBufferBelow(READ_ALOUD_HIGHLIGHT_MIN_READY_MS)) {
     readAloudHighlightDeferred = false;
     if (section && !READ_ALOUD.isPaused()) readAloudHighlightPaint = true;
@@ -10289,6 +10404,7 @@ void EpubReaderActivity::readAloudTick(const bool covered) {
 // any page paint before that. A picture on the page rules the fast paint out: the highlight stays put there until
 // the next page paint.
 void EpubReaderActivity::requestReadAloudHighlightPaint(const bool waitForSpeech) {
+  if (readAloudScreen.off()) return;  // the page shows the sentence of that moment when the screen is on again
   if (waitForSpeech && readAloudPageHasImages) return;
   if (waitForSpeech && READ_ALOUD.speechBufferBelow(READ_ALOUD_HIGHLIGHT_MIN_READY_MS)) {
     readAloudHighlightDeferred = true;
@@ -10410,22 +10526,181 @@ void EpubReaderActivity::restartReadAloud() {
 void EpubReaderActivity::goToReadingPosition() {
   {
     RenderLock lock(*this);
-    uint16_t spine = 0;
-    int page = 0;
-    if (!readAloud.active() || !readAloud.readingPosition(spine, page)) return;
-    recordCurrentPageReadingTime("read_aloud", /*deferStorage=*/true);
-    if (section && !activeFootnotePreview && spine == currentSpineIndex && page < static_cast<int>(section->pageCount)) {
-      section->currentPage = page;
-      readAloud.resumeFollowing(spine, page);
-    } else {
-      clearFootnotePreviewState();
-      currentSpineIndex = spine;
-      nextPageNumber = page;
-      section.reset();
-      readAloud.resumeFollowing(spine, -1);  // the page it lands on is learned in the next tick
-    }
+    if (!moveToReadingPosition()) return;
   }
   requestUpdate();
+}
+
+bool EpubReaderActivity::moveToReadingPosition() {
+  uint16_t spine = 0;
+  int page = 0;
+  if (!readAloud.active() || !readAloud.readingPosition(spine, page)) return false;
+  recordCurrentPageReadingTime("read_aloud", /*deferStorage=*/true);
+  if (section && !activeFootnotePreview && spine == currentSpineIndex && page < static_cast<int>(section->pageCount)) {
+    section->currentPage = page;
+    readAloud.resumeFollowing(spine, page);
+  } else {
+    clearFootnotePreviewState();
+    currentSpineIndex = spine;
+    nextPageNumber = page;
+    section.reset();
+    readAloud.resumeFollowing(spine, -1);  // the page it lands on is learned in the next tick
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// Read aloud with the screen off (ReadAloudPower.h, ReadAloudScreenOff.h)
+
+namespace readaloud {
+
+bool screenOff() {
+  const auto* book = readAloudBook.load();
+  return book && book->readAloudScreenOff();
+}
+
+bool keepsAwake() {
+  const auto* book = readAloudBook.load();
+  return book && book->readAloudKeepsAwake();
+}
+
+bool claimPowerPress(const CrossPointSettings::SHORT_PWRBTN action) {
+  auto* book = readAloudBook.load();
+  return book && book->claimReadAloudPowerPress(action);
+}
+
+void endScreenOffForSleep(const bool pageStays) {
+  if (auto* book = readAloudBook.load()) book->endReadAloudScreenOffForSleep(pageStays);
+}
+
+}  // namespace readaloud
+
+bool EpubReaderActivity::readAloudKeepsAwake() const {
+  return readAloudScreen.off() && readAloud.active() && READ_ALOUD.isActive() && !READ_ALOUD.isPaused() &&
+         readAloudGap.speaking(millis());
+}
+
+bool EpubReaderActivity::claimReadAloudPowerPress(const CrossPointSettings::SHORT_PWRBTN action) {
+  const bool onPage = activityManager.isCurrentActivity(this);
+  readaloud::PowerPress press;
+  press.screenOff = readAloudScreen.off();
+  press.meansSleep = action == CrossPointSettings::SHORT_PWRBTN::SLEEP ||
+                     action == CrossPointSettings::SHORT_PWRBTN::SLEEP_ONLY ||
+                     (action == CrossPointSettings::SHORT_PWRBTN::IGNORE && onPage);  // in a menu it is Confirm
+  press.sessionOpen = readAloud.active() && READ_ALOUD.isActive();
+  press.paused = READ_ALOUD.isPaused();
+  press.speaking = READ_ALOUD.isSynthesizingOrPlaying() || readAloudGap.speaking(millis());
+  switch (readaloud::onPowerPress(press)) {
+    case readaloud::PowerAction::Pass:
+      return false;
+    case readaloud::PowerAction::TurnOn:
+      setReadAloudScreenOff(false);
+      return true;
+    case readaloud::PowerAction::TurnOff:
+      break;
+  }
+  // Under a menu or the settings only the reader itself can load the next chapter: those screens close first, as the
+  // Home/Reader shortcut closes them. A press while the screen is changing anyway does nothing.
+  if (!onPage && !activityManager.returnToBook(this)) return true;
+  setReadAloudScreenOff(true);
+  return true;
+}
+
+// Main loop. It does not wait for the render lock (a chapter may be building): the light follows at once, the panel
+// with the next render.
+void EpubReaderActivity::setReadAloudScreenOff(const bool off) {
+  if (off == readAloudScreen.off()) return;
+  LOG_INF("TTS", "Screen %s", off ? "off, reading goes on" : "on");
+  if (off) {
+    if (readAloudScreen.turnOff(Frontlight.present() && Frontlight.isOn())) Frontlight.setOn(false);
+    if (quickActionsPopup.isActive()) quickActionsPopup.dismiss(mappedInput, [] {});
+    automaticPageTurnActive = false;
+    clearPendingManualPageTurns(/*requestRecoveryRedraw=*/false);
+    readAloudHighlightDeferred = false;
+    readAloudHighlightPaint = false;
+  } else {
+    if (readAloudScreen.turnOn()) Frontlight.setOn(true);
+    halTiltSensor.clearPendingEvents();
+  }
+  if (activityManager.isCurrentActivity(this)) requestUpdate();  // else the return to the page draws
+}
+
+// loop() with the screen off: what the voice and the saved state need, and no input (Power is main.cpp's). What would
+// open a screen of its own (prompts, toasts) waits until the page shows again.
+void EpubReaderActivity::screenOffLoop() {
+  if (!epub) return;
+  halTiltSensor.clearPendingEvents();
+  syncStatsTrackingState();
+  if (pendingTtfRenderRelayout) {
+    relayoutAfterTtfRenderChange();
+    requestUpdate();
+  }
+  if (tickBackgroundBuild()) return;
+  readAloudTick(/*covered=*/false);
+  checkpointReadingStatsWhenIdle();
+}
+
+// The end of a render with the screen off, in place of drawing the page: its reading time and place count as if it
+// showed. Caller holds RenderLock.
+void EpubReaderActivity::settleScreenOffPage(const uint16_t viewportWidth, const uint16_t viewportHeight) {
+  if (section->pageCount == 0 || section->currentPage < 0 || section->currentPage >= section->pageCount) return;
+  lastRenderCompleteMs = millis();
+  if (!activeFootnotePreview) {
+    pluginEvents.rendered(static_cast<int>(getCurrentBookProgressPercent() * 100));
+    // Zero after a move: the new page's time starts. Otherwise this is the same page again (a battery update).
+    if (pageShownAtMs == 0UL) {
+      pageShownAtMs = millis();
+      startDailyReadingInterval();
+    }
+  }
+  savePlaceAndPrepareNext(viewportWidth, viewportHeight);
+}
+
+// Caller holds RenderLock. Drawn once, with a clean refresh: nothing replaces it until the screen is on again.
+void EpubReaderActivity::drawScreenOffLock() {
+  if (!epub || !renderer.hasFrameBuffer()) return;
+  const ink::Theme& t = inkTheme(renderer);
+  renderer.setRenderMode(GfxRenderer::BW);
+  renderer.clearScreen();
+  renderModeToastRegionSaved = false;  // the page pixels it holds are not on the panel any more
+  const int x = t.margin;
+  const int w = renderer.getScreenWidth() - 2 * t.margin;
+  const int mark = ink::mm(t, 9.0f);
+  int y = renderer.getScreenHeight() / 6;
+  ink::brandMark(renderer, renderer.getScreenWidth() / 2, y + mark / 2, mark);
+  y += mark + 2 * t.gap;
+  y = ink::overline(renderer, t, x, y, tr(STR_TTS_READ_ALOUD));
+  y += t.gap / 2;
+  for (const auto& line : renderer.wrappedText(t.title.id, epub->getTitle().c_str(), w, 3, t.title.style)) {
+    ink::text(renderer, t.title, x, y, line.c_str());
+    y += renderer.getLineHeight(t.title.id);
+  }
+  if (!epub->getAuthor().empty()) {
+    ink::textFit(renderer, t.secondary, x, y, epub->getAuthor().c_str(), w);
+    y += renderer.getLineHeight(t.secondary.id);
+  }
+  y += t.gap;
+  const std::string chapter = currentChapterTitle();
+  for (const auto& line : renderer.wrappedText(t.body.id, chapter.c_str(), w, 2)) {
+    ink::text(renderer, t.body, x, y, line.c_str());
+    y += renderer.getLineHeight(t.body.id);
+  }
+  y += 2 * t.gap;
+  for (const auto& line : renderer.wrappedText(t.secondary.id, tr(STR_TTS_SCREEN_OFF_HINT), w, 3)) {
+    ink::text(renderer, t.secondary, x, y, line.c_str());
+    y += renderer.getLineHeight(t.secondary.id);
+  }
+  renderer.displayBuffer(HalDisplay::HALF_REFRESH);
+}
+
+// The sleep screens may keep the reader's page (Quick Resume, Page Overlay): put it back into the frame buffer, which
+// holds the lock screen or a chapter build's leftovers.
+void EpubReaderActivity::endReadAloudScreenOffForSleep(const bool pageStays) {
+  if (!readAloudScreen.off()) return;
+  RenderLock lock(*this);
+  (void)readAloudScreen.turnOn();  // the light stays out; the wake lights it by its setting, which never changed
+  if (!restoreCurrentPageBufferAfterSilentIndex()) renderer.clearScreen(ReaderUtils::readerBackgroundColor());
+  if (pageStays) renderer.displayBuffer(HalDisplay::HALF_REFRESH);
 }
 
 void EpubReaderActivity::openReadAloudSettings() {

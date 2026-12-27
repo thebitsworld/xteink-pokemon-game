@@ -228,6 +228,12 @@ class ActivityManager {
   // finished and its parent's result handler has run. Lets a nested screen
   // start a full-stack flow without skipping the parent's own cleanup.
   void replaceAfterReturn(std::unique_ptr<Activity>&& activity);
+#if CROSSINK_TTS
+  // Closes the screens over the open book `reader` one by one, each cancelled as Back would (the Home/Reader
+  // shortcut's way). False when something else is already changing the screen, or the book is not under it.
+  bool returnToBook(const Activity* reader);
+  bool returningToBook() const { return pendingHomeReaderTarget != nullptr; }
+#endif
   // A parent's result handler can skip reopening its own UI when the whole
   // stack is about to be replaced anyway.
   bool hasDeferredReplace() const { return afterReturnActivity != nullptr; }
