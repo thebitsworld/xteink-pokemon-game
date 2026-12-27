@@ -10679,6 +10679,20 @@ void EpubReaderActivity::readAloudTick(const bool covered) {
     view.section = section.get();
   }
   applyReadAloudAction(readAloud.tick(view), covered);
+  // The background build gave this chapter up, so no page comes by itself after the last one: once every sentence is
+  // spoken, turn on as a reader would. render() lays that page out, or shows why it cannot.
+  if (!covered && readAloud.active() && readAloud.following() && !activeFootnotePreview && section &&
+      section->pageCount > 0 && !READ_ALOUD.isPaused() && READ_ALOUD.isActive() && READ_ALOUD.outstanding() == 0 &&
+      (section->isBuilding() || section->isPartial()) && section->currentPage + 1 >= section->pageCount &&
+      section->currentPage < section->pageCount &&
+      (backgroundBuildFailedSpine == currentSpineIndex || partialRebuildAbortedForLowMemory ||
+       partialRebuildStartFailed)) {
+    recordCurrentPageReadingTime("read_aloud", /*deferStorage=*/true);
+    section->currentPage++;
+    readAloud.resumeFollowing(currentSpineIndex, section->currentPage);
+    readAloudHighlightDeferred = false;
+    requestUpdate();
+  }
   if (readAloudHighlightDeferred && !covered && !READ_ALOUD.speechBufferBelow(READ_ALOUD_HIGHLIGHT_MIN_READY_MS)) {
     readAloudHighlightDeferred = false;
     if (section && !READ_ALOUD.isPaused()) readAloudHighlightPaint = true;
