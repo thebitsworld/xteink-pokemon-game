@@ -10366,7 +10366,19 @@ readaloud::ReadAloudReader::Context EpubReaderActivity::readAloudView(const bool
 void EpubReaderActivity::coveredLoop() {
   // A screen came over the lock screen (a reminder that is due): the mode ends. Not while the screens over the page
   // are closing because Power was pressed there (claimReadAloudPowerPress).
-  if (readAloudScreen.off() && !activityManager.returningToBook()) setReadAloudScreenOff(false);
+  if (readAloudScreen.off() && !activityManager.returningToBook()) {
+    setReadAloudScreenOff(false);
+    readAloudScreen.panelCovered();
+    readAloudLitByAlert.begin(millis());
+  }
+  // Nobody answered it: off again, or the light would stay on while the voice speaks.
+  if (mappedInput.hasPendingActivity()) readAloudLitByAlert.input(millis());
+  if (readAloudLitByAlert.unanswered(millis())) {
+    readAloudLitByAlert.end();
+    if (readAloud.active() && READ_ALOUD.isActive() && !READ_ALOUD.isPaused() && activityManager.returnToBook(this)) {
+      setReadAloudScreenOff(true);
+    }
+  }
   if (epub) readAloudTick(/*covered=*/true);
 }
 
@@ -10380,6 +10392,7 @@ void EpubReaderActivity::readAloudTick(const bool covered) {
   }
   if (!readAloud.active()) return;
   readAloudGap.note(millis(), READ_ALOUD.isSynthesizingOrPlaying());
+  if (!covered) readAloudLitByAlert.end();
   RenderLock lock(*this, RenderLock::Mode::Try);
   if (!lock.ownsLock()) return;
   if (readAloudScreen.off() && !covered && (!readAloud.following() || activeFootnotePreview)) {
@@ -10569,6 +10582,10 @@ bool claimPowerPress(const CrossPointSettings::SHORT_PWRBTN action) {
   return book && book->claimReadAloudPowerPress(action);
 }
 
+void endScreenOffForDesk() {
+  if (auto* book = readAloudBook.load()) book->endReadAloudScreenOffForDesk();
+}
+
 void endScreenOffForSleep(const bool pageStays) {
   if (auto* book = readAloudBook.load()) book->endReadAloudScreenOffForSleep(pageStays);
 }
@@ -10586,7 +10603,8 @@ bool EpubReaderActivity::claimReadAloudPowerPress(const CrossPointSettings::SHOR
   press.screenOff = readAloudScreen.off();
   press.meansSleep = action == CrossPointSettings::SHORT_PWRBTN::SLEEP ||
                      action == CrossPointSettings::SHORT_PWRBTN::SLEEP_ONLY ||
-                     (action == CrossPointSettings::SHORT_PWRBTN::IGNORE && onPage);  // in a menu it is Confirm
+                     (action == CrossPointSettings::SHORT_PWRBTN::IGNORE && onPage &&
+                      !quickActionsPopup.isActive());  // in a menu it is Confirm
   press.sessionOpen = readAloud.active() && READ_ALOUD.isActive();
   press.paused = READ_ALOUD.isPaused();
   press.speaking = READ_ALOUD.isSynthesizingOrPlaying() || readAloudGap.speaking(millis());
@@ -10606,13 +10624,18 @@ bool EpubReaderActivity::claimReadAloudPowerPress(const CrossPointSettings::SHOR
   return true;
 }
 
-// Main loop. It does not wait for the render lock (a chapter may be building): the light follows at once, the panel
-// with the next render.
+void EpubReaderActivity::takeLightForScreenOff() {
+  if (readAloudScreen.takeLight(Frontlight.present() && Frontlight.isOn())) Frontlight.setOn(false);
+}
+
+// Main loop. It does not wait for the render lock (a chapter may be building): the light follows at once (after the
+// screens over the page have closed), the panel with the next render.
 void EpubReaderActivity::setReadAloudScreenOff(const bool off) {
   if (off == readAloudScreen.off()) return;
   LOG_INF("TTS", "Screen %s", off ? "off, reading goes on" : "on");
   if (off) {
-    if (readAloudScreen.turnOff(Frontlight.present() && Frontlight.isOn())) Frontlight.setOn(false);
+    readAloudScreen.turnOff();
+    if (activityManager.isCurrentActivity(this)) takeLightForScreenOff();
     if (quickActionsPopup.isActive()) quickActionsPopup.dismiss(mappedInput, [] {});
     automaticPageTurnActive = false;
     clearPendingManualPageTurns(/*requestRecoveryRedraw=*/false);
@@ -10628,6 +10651,7 @@ void EpubReaderActivity::setReadAloudScreenOff(const bool off) {
 // loop() with the screen off: what the voice and the saved state need, and no input (Power is main.cpp's). What would
 // open a screen of its own (prompts, toasts) waits until the page shows again.
 void EpubReaderActivity::screenOffLoop() {
+  takeLightForScreenOff();
   if (!epub) return;
   halTiltSensor.clearPendingEvents();
   syncStatsTrackingState();

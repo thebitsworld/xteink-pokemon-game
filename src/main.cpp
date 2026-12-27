@@ -771,6 +771,9 @@ bool deskTakesSleep() {
   }
   DeskActivity::requestBatteryNow();
   if (!DeskActivity::isOpen()) {
+#if CROSSINK_TTS
+    readaloud::endScreenOffForDesk();  // else closing the book gives the light back
+#endif
     activityManager.replaceActivity(std::make_unique<DeskActivity>(renderer, mappedInputManager));
   }
   return true;
@@ -2540,10 +2543,13 @@ void loop() {
   frontKeysLocked = frontKeysLocked || audiobook::screenLocked();
 #endif
 #if CROSSINK_TTS
-  frontKeysLocked = frontKeysLocked || readaloud::screenOff();
+  const bool touchIgnored = readaloud::screenOff();
+  frontKeysLocked = frontKeysLocked || touchIgnored;
+#else
+  constexpr bool touchIgnored = false;
 #endif
   if (!frontKeysLocked) plus_front_keys::tick();
-  plus_haptics::tick();  // Metalio Plus: a buzz when a touch begins on the panel
+  if (!touchIgnored) plus_haptics::tick();  // Metalio Plus: a buzz when a touch begins on the panel
 #if FREEINK_DEVICE_METALIO_PLUS
   plus_battery_history::tick(!activityManager.requiresExclusiveStorageLoop());
 #endif
@@ -2719,18 +2725,24 @@ void loop() {
 
   // Notify the active activity before global shortcut and gesture routes consume
   // the input and skip its loop() for this frame.
-  const bool userInputReceived = gpio.wasAnyPressed() || gpio.wasAnyReleased()
+  bool userInputReceived = gpio.wasAnyPressed() || gpio.wasAnyReleased()
 #if CROSSINK_APP_CAP_TOUCH
-                                 || gpio.wasTouchActivity()
+                           || gpio.wasTouchActivity()
 #endif
-                                 || halTiltSensor.hadActivity()
+                           || halTiltSensor.hadActivity()
 #if CROSSINK_REMOTE_INPUT
-                                 || mappedInputManager.hadRemoteInput()
+                           || mappedInputManager.hadRemoteInput()
 #endif
 #if FREEINK_DEVICE_PICCO
-                                 || slideSwitchChanged
+                           || slideSwitchChanged
 #endif
       ;
+#if CROSSINK_TTS
+  // Read aloud with the screen off: what it ignores keeps neither the reader awake nor the voice going (3 h limit).
+  if (readaloud::screenOff()) {
+    userInputReceived = gpio.wasPressed(HalGPIO::BTN_POWER) || gpio.wasReleased(HalGPIO::BTN_POWER);
+  }
+#endif
   // A comic page decoding in the background gives way at once (the reader's render task would hold this input).
   if (userInputReceived) {
     comic_background::stop();
@@ -2796,7 +2808,12 @@ void loop() {
     return;
   }
 
-  const bool modalOwnsInput = activityManager.blocksGlobalInput();
+#if CROSSINK_TTS
+  const bool readAloudScreenOff = readaloud::screenOff();  // also while the screens over the page still close
+#else
+  constexpr bool readAloudScreenOff = false;
+#endif
+  const bool modalOwnsInput = activityManager.blocksGlobalInput() || readAloudScreenOff;
 
 #if FREEINK_DEVICE_METALIO_PLUS && CROSSINK_AI_VOICE
   // The AI key (BOOT, GPIO61, read as Confirm) opens the voice assistant from any screen (owner, 2026-12-06); a reader
@@ -2841,7 +2858,8 @@ void loop() {
   const bool shortPowerRelease = gpio.wasReleased(HalGPIO::BTN_POWER) &&
                                  gpio.getPowerButtonHeldTime() < SETTINGS.getPowerButtonLongPressDuration();
   const bool quickLockOnShortPower =
-      shortPowerRelease && SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::QUICK_LOCK;
+      shortPowerRelease && !readAloudScreenOff &&  // there the press turns the screen on (below)
+      SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::QUICK_LOCK;
   const auto shortcutResult = buttonShortcutController.update(
       mappedInputManager.buttonSampleTime(), powerPressed, chordButtonPressed, shortPowerRelease, quickLockOnShortPower,
       configuredChordAction(), modalOwnsInput);
@@ -2973,7 +2991,9 @@ void loop() {
     if (!powerPressed) holdClaimed = false;
     const bool shortPowerUp = !holdEnds && mappedInputManager.wasReleased(MappedInputManager::Button::Power) &&
                               mappedInputManager.getHeldTime() < SETTINGS.getPowerButtonLongPressDuration();
-    if (powerAction != CrossPointSettings::SHORT_PWRBTN::IGNORE || shortPowerUp) {
+    // With read aloud's screen off any press counts, also a long one with no action set.
+    const bool screenOnPress = readAloudScreenOff && !holdEnds && gpio.wasReleased(HalGPIO::BTN_POWER);
+    if (powerAction != CrossPointSettings::SHORT_PWRBTN::IGNORE || shortPowerUp || screenOnPress) {
       bool claimed = false;
 #if CROSSINK_AUDIOBOOK
       claimed = audiobook::claimPowerPress(powerAction);

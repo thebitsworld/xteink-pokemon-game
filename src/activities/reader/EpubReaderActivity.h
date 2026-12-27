@@ -585,6 +585,8 @@ class EpubReaderActivity final : public Activity {
   // loading and building chapters and saving the place, and draws nothing but one lock screen.
   readaloud::ScreenOffState readAloudScreen;
   readaloud::SpeechGap readAloudGap;
+  readaloud::LitByAlert readAloudLitByAlert;
+  void takeLightForScreenOff();
   void setReadAloudScreenOff(bool off);
   void screenOffLoop();
   // Caller holds RenderLock.
@@ -715,6 +717,7 @@ class EpubReaderActivity final : public Activity {
   bool readAloudKeepsAwake() const;
   bool claimReadAloudPowerPress(CrossPointSettings::SHORT_PWRBTN action);
   void endReadAloudScreenOffForSleep(bool pageStays);
+  void endReadAloudScreenOffForDesk() { (void)readAloudScreen.turnOn(); }
 #endif
   void render(RenderLock&& lock) override;
   bool handleTwoFingerSwipeAction(CrossPointSettings::TWO_FINGER_SWIPE_ACTION action) override;

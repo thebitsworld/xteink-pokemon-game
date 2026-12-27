@@ -17,6 +17,8 @@ namespace readaloud {
 bool screenOff();
 // The voice is between two chapters with the screen off: no idle sleep yet.
 bool keepsAwake();
+// The idle timer opens Desk in place of the book (Sleep opens Desk): the mode ends with the light still out.
+void endScreenOffForDesk();
 // A Power press with `action` (IGNORE: a short press with no action set). True when read aloud took it.
 bool claimPowerPress(CrossPointSettings::SHORT_PWRBTN action);
 // Before deep sleep: the mode ends with the light still out, and the frame buffer holds the page again for the sleep
