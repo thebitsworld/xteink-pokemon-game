@@ -1182,6 +1182,35 @@ void upstreamFontTests(const std::string& path) {
   assert(arrayBytes() == 0 && openFiles == 0);
 }
 
+#if defined(CROSSINK_EXTMEM_MALLOC_BYTES)
+// Readers with PSRAM: the sizes loaded, and with them the font identity that cached pages are kept under, must not
+// follow the internal RAM left at that opening (each change laid the book out again).
+int main() {
+  const auto dir = std::filesystem::temp_directory_path() / "crossink-font-psram-tests";
+  std::filesystem::create_directories(dir);
+  SdCardFontFamilyInfo family;
+  family.name = "Content";
+  for (const uint8_t size : {8, 12, 16, 24}) {
+    const std::string file = (dir / ("test.cpfont" + std::to_string(size))).string();
+    fixture(file, {{0, table({{0x41, 0x5A}})}});
+    family.files.push_back({file, size, 0});
+  }
+  int identity = 0;
+  for (const uint32_t kilobytes : {400u, 150u, 100u, 60u, 20u, 150u}) {
+    freeHeap = kilobytes * 1024;
+    maxAllocHeap = freeHeap / 2;
+    GfxRenderer renderer;
+    SdCardFontManager manager;
+    manager.setContentSizeScales({192, 128});
+    assert(manager.loadFamilyClosest(family, renderer, 16));
+    assert(renderer.getFontMap().size() == 3);
+    if (!identity) identity = manager.getFontId(family.name);
+    assert(manager.getFontId(family.name) == identity);
+    manager.unloadAll(renderer);
+  }
+  std::filesystem::remove_all(dir);
+}
+#else
 int main() {
   auto dir = std::filesystem::temp_directory_path() / "crossink-font-interval-tests";
   std::filesystem::create_directories(dir);
@@ -1364,3 +1393,4 @@ int main() {
   std::filesystem::remove_all(dir);
   std::puts("SD font interval regression checks passed");
 }
+#endif
