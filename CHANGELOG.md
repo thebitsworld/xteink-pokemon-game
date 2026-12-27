@@ -31,6 +31,7 @@
 - **Books no longer have their pages prepared again each time they are opened** on the Metalio Plus, X4 Pro and X4 Classic
   with a `.cpfont` font from the SD card, and on every reader with Indexing Method set to **Incremental**: the rest of
   the chapter is now prepared while you stay on a page.
+- A chapter that cannot be prepared to its end (a full card, for example) no longer makes the page redraw without end.
 - **Wi-Fi gives its memory back** when it is switched off, so a reader used online for long keeps more free memory.
 - **The Library opens faster after reading**: only the book you just read is looked up on the card again.
 - Enlarged JPEG pictures no longer read outside the picture at their edges, and a crash report is no longer lost when a

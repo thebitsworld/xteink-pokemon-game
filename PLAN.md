@@ -110,6 +110,9 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
      - Đã thử trên giả lập (2026-12-27), so với bản cũ. Plus, "Toàn bộ phần", `.cpfont`, RAM trống mỗi lần một khác: bản cũ
        dàn lại cả 4 lần mở, bản mới chỉ lần đầu. Plus và X3, "Tăng dần": bản cũ lần nào cũng dàn tiếp, bản mới chỉ lần đầu.
        Smoke test cơ bản qua trên cả hai. Chưa thử trên máy thật.
+     - Tìm thêm khi thử làm hỏng việc dàn trang (2026-12-27; main cũng có đường này): dàn nền hỏng lâu dài thì trang bị bỏ,
+       mở lại và vẽ lại khoảng 5 lần mỗi giây, không dứt. Nay chương đã hỏng chỉ được dàn khi người đọc hoặc giọng đọc
+       tới trang còn thiếu.
 
 217. [nhỏ] **Rời Desk khi nó còn đang tải thì Wi-Fi bị tắt dưới màn sau** (thấy lúc làm 66, 2026-12-27; chưa sửa): việc
      mạng của Desk chạy tiếp sau khi thoát (`DeskActivity::netTaskEntry`) rồi tự tắt Wi-Fi mà màn sau có thể đang dùng.
