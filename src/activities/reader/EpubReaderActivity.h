@@ -397,6 +397,9 @@ class EpubReaderActivity final : public Activity {
   // One-shot guard for the silent restart used before EPUB layout fallback modes. The restart token
   // restores this guard after boot so the resumed attempt can fall through to those modes.
   bool lowMemoryPartialRestartAttempted = false;
+  // The chapter whose background build failed (card full, no RAM for its last page): never again finished while idle,
+  // or it would fail and be started over at every stop. Kept while the book is open, across section.reset().
+  int idleFinishFailedSpine = -1;
   bool backgroundBuildPausedForLowMemory = false;
   BackgroundBuildMemoryGuard backgroundBuildMemoryGuard;
   // Input should win the next RenderLock race. Keep the incremental parser alive,
@@ -476,6 +479,9 @@ class EpubReaderActivity final : public Activity {
   // stops at the next key. A chapter left unfinished has to be laid out again from its first page at the next opening
   // (the window is narrower than PARTIAL_REBUILD_START_MARGIN), and at every one after that.
   static constexpr unsigned long FINISH_CHAPTER_IDLE_MS = 1500;
+  // At most this long per stop: the loop time of a build puts auto-sleep off, and a book in one huge chapter is saved
+  // far enough ahead by then to open without a rebuild.
+  static constexpr unsigned long FINISH_CHAPTER_MAX_MS = 60000;
   bool finishesChapterWhileIdle() const;
   // Reopening a partial does not immediately restart its whole-chapter extension build.
   // Start it only when the reader is close enough to need pages past the watermark.
