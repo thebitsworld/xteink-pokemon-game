@@ -86,6 +86,9 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
        dừng ở một trang 1,5 giây thì dàn nốt chương, từng trang một, nhường mọi phím bấm; không chạy khi đang đọc to
        hoặc tự lật trang, tối đa 1 phút mỗi lần dừng (sách một chương cực dài), và không thử lại chương dàn bị lỗi. Cần 44 KB
        RAM trong: xem trên X4 Pro có đủ không.
+     - Đã thử trên giả lập (2026-12-27), so với bản cũ. Plus, "Toàn bộ phần", `.cpfont`, RAM trống mỗi lần một khác: bản cũ
+       dàn lại cả 4 lần mở, bản mới chỉ lần đầu. Plus và X3, "Tăng dần": bản cũ lần nào cũng dàn tiếp, bản mới chỉ lần đầu.
+       Smoke test cơ bản qua trên cả hai. Chưa thử trên máy thật.
 
 (1 - tai nghe Bluetooth không có tiếng - đã sửa 2026-12-05; 148, 152, 179 smoke test - sửa 2026-12-17; 149, 186 sửa
 2026-12-18: xem "Đã xong". 156, 192 bỏ 2026-12-18: xem "Đã bỏ".)
