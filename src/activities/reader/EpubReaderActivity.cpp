@@ -3186,6 +3186,16 @@ bool EpubReaderActivity::backgroundBuildCanUsePageBuffer() const {
          !pendingSafeModeToast && !pendingFontDamagedToast;
 }
 
+bool EpubReaderActivity::finishesChapterWhileIdle() const {
+  if (activeFootnotePreview || automaticPageTurnActive || lastRenderCompleteMs == 0) return false;
+#if CROSSINK_TTS
+  // Speech needs the CPU; the window keeps enough pages ahead of it.
+  if (READ_ALOUD.isActive() && !READ_ALOUD.isPaused()) return false;
+#endif
+  const unsigned long stoodMs = millis() - lastRenderCompleteMs;
+  return stoodMs >= FINISH_CHAPTER_IDLE_MS && stoodMs < FINISH_CHAPTER_MAX_MS;
+}
+
 bool EpubReaderActivity::backgroundSectionBuildHasHeap() {
   auto heap = MemoryBudget::snapshot();
   if (backgroundBuildMemoryGuard.shouldReclaim(heap)) {
@@ -3697,7 +3707,8 @@ void EpubReaderActivity::loop() {
   // catches up, so keep ticking it even before activeBuildHasCaughtReadablePages() turns true;
   // the window check below would compare against the pinned watermark and stall the catch-up.
   // Once the extension has caught up, the window applies again: without that, a resumed partial
-  // rebuilt its whole chapter in one hot-loop burst instead of following the reader.
+  // rebuilt its whole chapter in one hot-loop burst instead of following the reader. The rest of the
+  // chapter follows while the reader stays on a page (finishesChapterWhileIdle()).
   // sectionBuildWantsTick() holds the catch-up/window logic and is shared with
   // skipLoopDelay(), so the loop only runs hot while a tick can actually happen.
   {
@@ -3707,6 +3718,8 @@ void EpubReaderActivity::loop() {
         (section->isPartial() || section->activeBuildHasCaughtReadablePages())) {
       releaseGrayscaleStripScratch();
       if (backgroundSectionBuildHasHeap()) {
+        // The idle clock may be down already (IDLE_POWER_SAVING_MS); the main loop raises it only after this pass.
+        const HalPowerManager::Lock fullSpeed;
         const uint32_t loansBefore = renderer.frameBufferLoanCount();
         // Keep two ready pages ahead before spending a tick on optional font work.
         const bool prewarmed = section->activeBuildHasCaughtReadablePages() &&
@@ -3716,11 +3729,14 @@ void EpubReaderActivity::loop() {
         invalidatePageBufferAfterBuild(loansBefore);
         if (!built) {
           LOG_ERR("ERS", "Background section build failed");
+          backgroundBuildFailedSpine = currentSpineIndex;
           if (section->lastBuildLayoutAbortedForLowMemory() && section->pageCount > 0) {
             partialRebuildAbortedForLowMemory = true;
             LOG_ERR("ERS", "Background section build suspended for low heap; not retrying for this section");
             return;
           }
+          // render() lays the same pages out again: come back to this one, not to where the chapter was entered.
+          nextPageNumber = section->currentPage;
           section.reset();
           requestUpdate();
           return;

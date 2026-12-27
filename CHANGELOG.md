@@ -18,6 +18,9 @@
 - **X3 and X4: books with very large stylesheets** need much less memory with a font from the SD card.
 - **Pictures shown as their description** (in tables, or with Images set to Placeholder) no longer shift links, synced
   positions and highlights that come after them.
+- **Books no longer have their pages prepared again each time they are opened** on the Metalio Plus, X4 Pro and X4 Classic
+  with a `.cpfont` font from the SD card, and on every reader with Indexing Method set to **Incremental**: the rest of
+  the chapter is now prepared while you stay on a page.
 - **The Library opens faster after reading**: only the book you just read is looked up on the card again.
 - Enlarged JPEG pictures no longer read outside the picture at their edges, and a crash report is no longer lost when a
   new one cannot be written.

@@ -70,7 +70,25 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
   6. **188**: đánh dấu đã đọc xong rồi bỏ, xoá thống kê một cuốn, xoá hoặc chép sách qua File Transfer, nhận vị trí từ máy ở
      gần: Thư viện hiện đúng ngay.
 
+- **216** (nhánh `fix/relayout-on-reopen`), Plus: đúng cuốn và đúng font từng bị dàn lại. Mở lần đầu sau khi cập nhật còn
+  dàn một lần; sau đó đóng rồi mở lại 5 lần, xen kẽ vào Wi-Fi, Thư viện, tắt mở máy: không dàn lại lần nào. Thử với
+  "Toàn bộ phần", rồi với "Tăng dần": mở chương dài, để yên trang 1 phút, đóng mở lại; trong lúc máy dàn nốt, bấm lật
+  trang không bị chậm. Lặp lại trên X4 Pro; X3 chỉ phần "Tăng dần", xem pin và chương rất dài.
+
 ## A. Lỗi đang mở
+
+216. **(máy)** **Mỗi lần mở sách lại dàn trang lại** (chủ báo 2026-12-26, Plus, "Toàn bộ phần", font trên thẻ). Hai
+     nguyên nhân, tái hiện trên giả lập; sửa trên nhánh `fix/relayout-on-reopen` (chủ duyệt sửa cả hai, 2026-12-27):
+     - Font `.cpfont`: tối đa hai cỡ chữ phụ (tiêu đề) chỉ được nạp khi RAM trong còn 96 KB + cỡ đó; cỡ nào nạp được lại
+       nằm trong mã font mà cache trang dùng, nên RAM mỗi lần một khác là cache bị bỏ. Máy có PSRAM (Plus, X4 Pro, X4
+       Classic) vốn để các cỡ này trong PSRAM: nay luôn nạp. X3 / X4 giữ như cũ (chỉ cỡ nhỏ hơn chữ thường mới bị).
+     - "Tăng dần": máy chỉ dàn trước 5 trang, mà mở lại thấy còn dưới 15 trang phía trước là dàn lại từ đầu chương. Nay
+       dừng ở một trang 1,5 giây thì dàn nốt chương, từng trang một, nhường mọi phím bấm; không chạy khi đang đọc to
+       hoặc tự lật trang, tối đa 1 phút mỗi lần dừng (sách một chương cực dài), và không thử lại chương dàn bị lỗi. Cần 44 KB
+       RAM trong: xem trên X4 Pro có đủ không.
+     - Đã thử trên giả lập (2026-12-27), so với bản cũ. Plus, "Toàn bộ phần", `.cpfont`, RAM trống mỗi lần một khác: bản cũ
+       dàn lại cả 4 lần mở, bản mới chỉ lần đầu. Plus và X3, "Tăng dần": bản cũ lần nào cũng dàn tiếp, bản mới chỉ lần đầu.
+       Smoke test cơ bản qua trên cả hai. Chưa thử trên máy thật.
 
 (1 - tai nghe Bluetooth không có tiếng - đã sửa 2026-12-05; 148, 152, 179 smoke test - sửa 2026-12-17; 149, 186 sửa
 2026-12-18: xem "Đã xong". 156, 192 bỏ 2026-12-18: xem "Đã bỏ".)

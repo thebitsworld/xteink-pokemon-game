@@ -397,6 +397,10 @@ class EpubReaderActivity final : public Activity {
   // One-shot guard for the silent restart used before EPUB layout fallback modes. The restart token
   // restores this guard after boot so the resumed attempt can fall through to those modes.
   bool lowMemoryPartialRestartAttempted = false;
+  // The chapter whose background build failed (card full, no RAM for its last page): no longer built ahead, or it would
+  // fail and be started over at every stop; render() still lays out the pages the reader turns to. Kept while the book
+  // is open, across section.reset().
+  int backgroundBuildFailedSpine = -1;
   bool backgroundBuildPausedForLowMemory = false;
   BackgroundBuildMemoryGuard backgroundBuildMemoryGuard;
   // Input should win the next RenderLock race. Keep the incremental parser alive,
@@ -472,6 +476,14 @@ class EpubReaderActivity final : public Activity {
   // in one sitting -- instant reopen comes from Section::suspendBuild() persisting the pages
   // already laid out as a partial file on exit/sleep.
   static constexpr int BUILD_WINDOW_AHEAD = 5;
+  // Once a page has stood this long the build goes on past the window to the chapter's end, a page per loop pass, and
+  // stops at the next key. A chapter left unfinished has to be laid out again from its first page at the next opening
+  // (the window is narrower than PARTIAL_REBUILD_START_MARGIN), and at every one after that.
+  static constexpr unsigned long FINISH_CHAPTER_IDLE_MS = 1500;
+  // At most this long per stop: the loop time of a build puts auto-sleep off, and a book in one huge chapter is saved
+  // far enough ahead by then to open without a rebuild.
+  static constexpr unsigned long FINISH_CHAPTER_MAX_MS = 60000;
+  bool finishesChapterWhileIdle() const;
   // Reopening a partial does not immediately restart its whole-chapter extension build.
   // Start it only when the reader is close enough to need pages past the watermark.
   static constexpr int PARTIAL_REBUILD_START_MARGIN = 15;
@@ -715,7 +727,9 @@ class EpubReaderActivity final : public Activity {
   bool sectionBuildWantsTick() const {
     return section && section->isBuilding() &&
            (!section->activeBuildHasCaughtReadablePages() ||
-            static_cast<int>(section->pageCount) < section->currentPage + BUILD_WINDOW_AHEAD);
+            (backgroundBuildFailedSpine != currentSpineIndex &&
+             (static_cast<int>(section->pageCount) < section->currentPage + BUILD_WINDOW_AHEAD ||
+              finishesChapterWhileIdle())));
   }
   bool backgroundSectionBuildHasHeap();
   void idlePrewarmNextPage();
