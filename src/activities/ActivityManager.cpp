@@ -73,6 +73,9 @@
 #include "reader/BookStatsActivity.h"
 #include "reader/BookStatsTracking.h"
 #include "reader/EpubReaderActivity.h"
+#if CROSSINK_TTS
+#include "reader/ReadAloudPower.h"
+#endif
 #include "reader/GlobalReadingStats.h"
 #include "reader/ReaderActivity.h"
 #include "settings/OpdsServerListActivity.h"
@@ -855,7 +858,14 @@ void ActivityManager::processPendingActivities() {
     }
   }
 
-  if (APP_STATE.hasPendingAlert.load(std::memory_order_acquire) && pendingAction == PendingAction::None) {
+#if CROSSINK_TTS
+  // Read aloud with the screen off: an alert waits until the screen is on again.
+  const bool alertsWait = readaloud::screenOff();
+#else
+  constexpr bool alertsWait = false;
+#endif
+  if (!alertsWait && APP_STATE.hasPendingAlert.load(std::memory_order_acquire) &&
+      pendingAction == PendingAction::None) {
     APP_STATE.hasPendingAlert.store(false, std::memory_order_relaxed);
     pushActivity(std::make_unique<AlertActivity>(renderer, mappedInput));
   }
@@ -1567,6 +1577,21 @@ bool ActivityManager::handleHomeReaderShortcut() {
   popActivity();
   return true;
 }
+
+#if CROSSINK_TTS
+bool ActivityManager::returnToBook(const Activity* reader) {
+  if (pendingAction != PendingAction::None || pendingHomeReaderTarget || !currentActivity) return false;
+  const auto target = std::find_if(stackActivities.begin(), stackActivities.end(),
+                                   [reader](const auto& activity) { return activity.get() == reader; });
+  if (target == stackActivities.end()) return false;
+  pendingHomeReaderTarget = target->get();
+  ActivityResult result;
+  result.isCancelled = true;
+  currentActivity->setResult(std::move(result));
+  popActivity();
+  return true;
+}
+#endif
 
 bool ActivityManager::continueHomeReaderUnwind() {
   if (!pendingHomeReaderTarget) return false;

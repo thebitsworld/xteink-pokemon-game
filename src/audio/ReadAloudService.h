@@ -19,7 +19,12 @@
 #include <HalStorage.h>
 #include <ReadAloudSpeed.h>
 #include <freertos/FreeRTOS.h>
+#ifndef SIMULATOR
 #include <freertos/message_buffer.h>
+#else
+using MessageBufferHandle_t = void*;
+struct StaticMessageBuffer_t {};
+#endif
 #include <freertos/semphr.h>
 
 #include <atomic>

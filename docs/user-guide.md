@@ -1066,6 +1066,16 @@ SD card: download [xteink-pokemon-voices.zip](https://github.com/thebitsworld/xt
 the English word list) and unzip it to the root of the card. Its voice, speed and highlight settings are in the same tab and in
 **Settings > Apps & features > Read aloud settings**.
 
+To go on listening with the screen off, press **Power** the way that puts the
+reader to sleep. While the voice speaks, only the screen goes off: the light goes
+out and a page with the book's title and chapter stays on the screen. Only Power
+does anything then; press it again to return to the page at the sentence being
+read. When the book ends, or read aloud pauses after 3 hours, the reader goes to
+sleep by itself after the usual time. If read aloud is paused, Power puts the reader
+to sleep as always.
+A reminder that comes due lights the screen; if you do not touch the reader, the
+screen goes off again after 3 minutes.
+
 On the Plus, the **AI key** opens the voice assistant from any screen (in a book
 it gets the page), unless **Settings > Controls > AI key opens the assistant**
 is off.

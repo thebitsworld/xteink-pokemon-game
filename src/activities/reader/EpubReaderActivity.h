@@ -46,6 +46,7 @@
 #endif
 #if CROSSINK_TTS
 #include "activities/reader/ReadAloudReader.h"
+#include "activities/reader/ReadAloudScreenOff.h"
 #endif
 
 struct ToastRect {
@@ -418,6 +419,9 @@ class EpubReaderActivity final : public Activity {
   std::atomic<bool> pageBufferStale{false};
   void invalidatePageBufferAfterBuild(uint32_t loansBefore);
   bool backgroundBuildCanUsePageBuffer() const;
+  // Parts of loop() and render() that the screen-off read aloud shares (inlined: no cost where they have one caller).
+  bool tickBackgroundBuild();
+  void savePlaceAndPrepareNext(uint16_t viewportWidth, uint16_t viewportHeight);
   bool renderQuickActionsPopup();
   void restoreStalePageBufferForInputLock();
   // Full-section next-chapter prefetch is speculative. A forward page turn may
@@ -596,6 +600,18 @@ class EpubReaderActivity final : public Activity {
   void openReadAloudSettings();
   void showReadAloudError(readaloud::Error error);
   void drawReadAloudHighlight(const Page& page, int fontId, int orientedMarginTop, int orientedMarginLeft) const;
+  // Read aloud with the screen off (ReadAloudPower.h). The reader stays the current screen: its render() goes on
+  // loading and building chapters and saving the place, and draws nothing but one lock screen.
+  readaloud::ScreenOffState readAloudScreen;
+  readaloud::SpeechGap readAloudGap;
+  readaloud::LitByAlert readAloudLitByAlert;
+  void takeLightForScreenOff();
+  void setReadAloudScreenOff(bool off);
+  void screenOffLoop();
+  // Caller holds RenderLock.
+  bool moveToReadingPosition();
+  void drawScreenOffLock();
+  void settleScreenOffPage(uint16_t viewportWidth, uint16_t viewportHeight);
 #endif
   void resetReadingPaceData();
   void captureGlobalReaderSettings();
@@ -716,6 +732,12 @@ class EpubReaderActivity final : public Activity {
 #if CROSSINK_TTS
   // Another screen is on top (the drawer, settings): reading aloud goes on.
   void coveredLoop() override;
+  // ReadAloudPower.h, for the open book. Main loop.
+  bool readAloudScreenOff() const { return readAloudScreen.off(); }
+  bool readAloudKeepsAwake() const;
+  bool claimReadAloudPowerPress(CrossPointSettings::SHORT_PWRBTN action);
+  void endReadAloudScreenOffForSleep(bool pageStays);
+  void endReadAloudScreenOffForDesk() { (void)readAloudScreen.turnOn(); }
 #endif
   void render(RenderLock&& lock) override;
   bool handleTwoFingerSwipeAction(CrossPointSettings::TWO_FINGER_SWIPE_ACTION action) override;
@@ -775,7 +797,12 @@ class EpubReaderActivity final : public Activity {
   bool handleQuickLockUnlock(QuickLockTrigger trigger) override;
   bool canSnapshotForSleepOverlay() const override { return true; }
   bool allowPowerAsConfirmInReaderMode() const override { return quickActionsPopup.isActive(); }
-  bool blocksGlobalInput() const override { return quickActionsPopup.isActive(); }
+  bool blocksGlobalInput() const override {
+#if CROSSINK_TTS
+    if (readAloudScreen.off()) return true;  // only Power acts
+#endif
+    return quickActionsPopup.isActive();
+  }
   bool handleShortcutAction(CrossPointSettings::SHORT_PWRBTN action) override;
   bool openReaderSettingsMenu() override {
     if (!epub) {

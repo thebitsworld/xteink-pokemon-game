@@ -1,6 +1,6 @@
 #include "ReadAloudService.h"
 
-#if CROSSINK_TTS
+#if CROSSINK_TTS && !defined(SIMULATOR)  // the simulator: src/simulator/SimReadAloudService.cpp
 
 #include <Arduino.h>
 #include <HalPowerManager.h>
