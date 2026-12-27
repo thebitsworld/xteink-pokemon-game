@@ -3321,6 +3321,9 @@ void EpubReaderActivity::idlePrewarmNextPage() {
 }
 
 #if CROSSINK_PAGE_AHEAD
+#if !CROSSINK_GRAY_PAIR
+#error "CROSSINK_PAGE_AHEAD draws both gray planes at once: turn it off together with CROSSINK_GRAY_PAIR"
+#endif
 PageAhead::Key EpubReaderActivity::pageAheadKey(const int page) const {
   PageAhead::Key key;
   key.section = section.get();
@@ -3340,7 +3343,7 @@ PageAhead::Key EpubReaderActivity::pageAheadKey(const int page) const {
 
 void EpubReaderActivity::drawNextPageAhead() {
   // Called with RenderLock held and the page on screen for a while. One step a call, so the lock is free between them:
-  // the page and room for its planes, its glyphs, then one plane at a time. A key stops a plane between two lines of
+  // the page and room for its planes, its glyphs, its text, both gray planes. A key stops a plane between two lines of
   // text; a page that is done or refused costs a comparison from then on.
   if (!section || sectionBuildWantsTick() || activeFootnotePreview || automaticPageTurnActive || onCoverPage ||
       !renderer.hasFrameBuffer() || pageBufferStale.load(std::memory_order_relaxed) || shownPageLayout.font == 0 ||
@@ -3404,10 +3407,12 @@ void EpubReaderActivity::drawNextPageAhead() {
   if (step != PageAhead::Step::Glyphs) {
     if (inputPending(this)) return;
     const bool text = step == PageAhead::Step::Text;
-    const bool lsb = step == PageAhead::Step::GrayLsb;
-    renderer.setRenderMode(text ? GfxRenderer::BW : lsb ? GfxRenderer::GRAYSCALE_LSB : GfxRenderer::GRAYSCALE_MSB);
-    renderer.beginStripTarget(text ? pageAhead.bw() : lsb ? pageAhead.lsb() : pageAhead.msb(), 0,
-                              renderer.getDisplayHeight());
+    renderer.setRenderMode(text ? GfxRenderer::BW : GfxRenderer::GRAYSCALE_LSB);
+    if (text) {
+      renderer.beginStripTarget(pageAhead.bw(), 0, renderer.getDisplayHeight());
+    } else {
+      renderer.beginGrayPairTarget(pageAhead.lsb(), pageAhead.msb());
+    }
     renderer.clearScreen(text ? key.background : 0x00);
     const bool drawn = drawText();
     renderer.endStripTarget();
@@ -8969,16 +8974,15 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
       ReaderUtils::displayDeferredGrayscale(renderer, pagesUntilFullRefresh, deferredGrayscalePlanes, [&]() {
 #if CROSSINK_PAGE_AHEAD
         if (needsTextGrayscale && drawnAhead(true)) {
-          const bool lsb = renderer.getRenderMode() == GfxRenderer::GRAYSCALE_LSB;
-          memcpy(lsb ? deferredGrayscalePlanes.lsb.get() : deferredGrayscalePlanes.msb.get(),
-                 lsb ? pageAhead.lsb() : pageAhead.msb(), pageAhead.planeBytes());
+          memcpy(deferredGrayscalePlanes.lsb.get(), pageAhead.lsb(), pageAhead.planeBytes());
+          memcpy(deferredGrayscalePlanes.msb.get(), pageAhead.msb(), pageAhead.planeBytes());
           finalizeBufferComposition();
           return true;
         }
 #endif
         composeGrayscaleBuffer();
         return true;
-      }))
+      }, /*pairTextPlanes=*/!activeFootnotePreview))
     return true;
   const bool tiledGrayscale = needsAnyGrayscale && renderer.supportsStripGrayscale();
   const bool overlapRefresh =

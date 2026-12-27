@@ -38,7 +38,7 @@ class PageAhead {
     bool operator==(const Key&) const = default;
   };
 
-  enum class Step : uint8_t { Prepare, Glyphs, Text, GrayLsb, GrayMsb, Settled };
+  enum class Step : uint8_t { Prepare, Glyphs, Text, Gray, Settled };
 
   uint8_t* bw() const { return bw_.get(); }
   uint8_t* lsb() const { return gray_ ? lsb_.get() : nullptr; }
@@ -81,10 +81,9 @@ class PageAhead {
 
   // The current step is done.
   void advance() {
-    step_ = step_ == Step::Glyphs            ? Step::Text
-            : step_ == Step::Text && gray_   ? Step::GrayLsb
-            : step_ == Step::GrayLsb         ? Step::GrayMsb
-                                             : Step::Settled;
+    step_ = step_ == Step::Glyphs          ? Step::Text
+            : step_ == Step::Text && gray_ ? Step::Gray
+                                           : Step::Settled;
     ready_ = step_ == Step::Settled;
   }
 

@@ -25,7 +25,7 @@ TEST_F(PageAheadTest, StepsEndAndAPageIsServedOnlyWhenWhole) {
   PageAhead ahead;
   EXPECT_EQ(ahead.nextStep(key(), true), Step::Prepare);
   ASSERT_TRUE(ahead.prepare(key(), true, true, PLANE));
-  for (const auto step : {Step::Glyphs, Step::Text, Step::GrayLsb, Step::GrayMsb}) {
+  for (const auto step : {Step::Glyphs, Step::Text, Step::Gray}) {
     EXPECT_EQ(ahead.nextStep(key(), true), step);
     EXPECT_FALSE(ahead.holds(key(), false));
     ahead.advance();

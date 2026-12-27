@@ -174,7 +174,7 @@ struct PageAheadSmokeTest {
       r.drawNextPageAhead();
       require(step() == PageAhead::Step::Glyphs, "the next page was not taken on");
       // Every check of the glyph step and of a plane, one after the other, is the moment of a key.
-      for (const auto worked : {PageAhead::Step::Glyphs, PageAhead::Step::Text}) {
+      for (const auto worked : {PageAhead::Step::Glyphs, PageAhead::Step::Text, PageAhead::Step::Gray}) {
         const auto planes = PageAhead::planesDrawn;
         int checks = 0;
         for (;; ++checks) {

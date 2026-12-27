@@ -90,6 +90,12 @@ void draw2BitFontPixel(const GfxRenderer& renderer, const GfxRenderer::RenderMod
                        uint8_t raw, const bool pixelState) {
   if (renderMode != GfxRenderer::BW)
     raw = textDarkness::coverage(raw, textDarkness::grayLevel(renderer.getTextDarkness()));
+#if CROSSINK_GRAY_PAIR
+  if (renderer.isGrayPairTargetActive()) {
+    renderer.drawGrayPairFontPixel(x, y, raw);
+    return;
+  }
+#endif
   const uint8_t bmpVal = 3 - raw;
   if (renderer.grayPlanesAreAbsolute() && renderMode != GfxRenderer::BW) {
     if (raw) {
@@ -1005,12 +1011,36 @@ void GfxRenderer::drawGlyphBitmap(const uint8_t* bitmap, const int width, const 
   physical.dyX = nextX - physical.x;
   physical.dyY = nextY - physical.y;
 
+#if CROSSINK_GRAY_PAIR
+  if (grayPairMsb_) {
+    glyphBitmap::drawGrayPair(bitmap, width, height, twoBit, state, target, grayPairMsb_, clip,
+                              textDarkness::grayLevel(textDarkness_), embolden);
+    return;
+  }
+#endif
   const glyphBitmap::Plane plane = mode == BW              ? glyphBitmap::Plane::BW
                                    : mode == GRAYSCALE_MSB ? glyphBitmap::Plane::GrayMSB
                                                            : glyphBitmap::Plane::GrayLSB;
   glyphBitmap::draw(bitmap, width, height, twoBit, plane, state, target, clip, absoluteGrayPlanes,
                     textDarkness::grayLevel(textDarkness_), embolden);
 }
+
+#if CROSSINK_GRAY_PAIR
+void GfxRenderer::drawGrayPairFontPixel(const int x, const int y, const uint8_t coverage) const {
+  if (coverage == 2) {
+    drawPixel(x, y, false);  // dark gray is in both planes
+  } else if (coverage == 1) {
+    // Light gray is in the MSB plane only.
+    uint8_t* const lsb = _stripBuf;
+    uint8_t* const msb = grayPairMsb_;
+    _stripBuf = msb;
+    grayPairMsb_ = nullptr;
+    drawPixel(x, y, false);
+    grayPairMsb_ = msb;
+    _stripBuf = lsb;
+  }
+}
+#endif
 
 // IMPORTANT: This function is in critical rendering path and is called for every pixel. Please keep it as simple and
 // efficient as possible.
@@ -1103,6 +1133,15 @@ void GfxRenderer::drawPixel(const int x, const int y, const bool state) const {
   const uint32_t byteIndex = rowY * panelWidthBytes + (phyX / 8);
   const uint8_t bitPosition = 7 - (phyX % 8);  // MSB first
 
+#if CROSSINK_GRAY_PAIR
+  if (grayPairMsb_) {
+    if (state) {
+      grayPairMsb_[byteIndex] &= ~(1 << bitPosition);
+    } else {
+      grayPairMsb_[byteIndex] |= 1 << bitPosition;
+    }
+  }
+#endif
   if (state) {
     target[byteIndex] &= ~(1 << bitPosition);  // Clear bit
   } else {
@@ -1805,6 +1844,9 @@ void GfxRenderer::fillRectDither(const int x, const int y, const int width, cons
 template <Color C>
 void GfxRenderer::fillRectImpl(const int x, const int y, const int width, const int height) const {
   if constexpr (C == Color::Clear) return;
+#if CROSSINK_GRAY_PAIR
+  if (onEachPlaneOfPair([&] { fillRectImpl<C>(x, y, width, height); })) return;
+#endif
   if (width <= 0 || height <= 0) return;
   if (fontCacheManager_ && fontCacheManager_->isScanning()) return;
 
@@ -2742,6 +2784,9 @@ void GfxRenderer::clearScreen(const uint8_t color) const {
   if (_stripActive) {
     // Clear only the active band's scratch, not the shared framebuffer.
     memset(_stripBuf, color, static_cast<size_t>(panelWidthBytes) * _stripRows);
+#if CROSSINK_GRAY_PAIR
+    if (grayPairMsb_) memset(grayPairMsb_, color, static_cast<size_t>(panelWidthBytes) * _stripRows);
+#endif
     return;
   }
   if (renderMode == BW) resetGray16();  // a new frame: its images put their levels again
@@ -2818,7 +2863,18 @@ void GfxRenderer::beginStripTarget(uint8_t* scratch, int stripY0, int stripRows)
   _stripActive = true;
 }
 
+#if CROSSINK_GRAY_PAIR
+void GfxRenderer::beginGrayPairTarget(uint8_t* lsb, uint8_t* msb) const {
+  assert(!absoluteGrayPlanes && renderMode == GRAYSCALE_LSB && msb != nullptr && lsb != msb);
+  beginStripTarget(lsb, 0, panelHeight);
+  grayPairMsb_ = msb;
+}
+#endif
+
 void GfxRenderer::endStripTarget() const {
+#if CROSSINK_GRAY_PAIR
+  grayPairMsb_ = nullptr;
+#endif
   _stripActive = false;
   _stripBuf = nullptr;
   _stripY0 = 0;
@@ -2891,6 +2947,9 @@ void GfxRenderer::invertScreen() const {
 
 void GfxRenderer::invertRect(const int x, const int y, const int width, const int height) const {
   if (frameBuffer == nullptr || width <= 0 || height <= 0) return;
+#if CROSSINK_GRAY_PAIR
+  if (onEachPlaneOfPair([&] { invertRect(x, y, width, height); })) return;
+#endif
 
   const int lx0 = std::max(0, x);
   const int ly0 = std::max(0, y);
