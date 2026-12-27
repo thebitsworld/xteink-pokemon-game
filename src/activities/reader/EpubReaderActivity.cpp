@@ -3187,10 +3187,7 @@ bool EpubReaderActivity::backgroundBuildCanUsePageBuffer() const {
 }
 
 bool EpubReaderActivity::finishesChapterWhileIdle() const {
-  if (activeFootnotePreview || automaticPageTurnActive || lastRenderCompleteMs == 0 ||
-      idleFinishFailedSpine == currentSpineIndex) {
-    return false;
-  }
+  if (activeFootnotePreview || automaticPageTurnActive || lastRenderCompleteMs == 0) return false;
 #if CROSSINK_TTS
   // Speech needs the CPU; the window keeps enough pages ahead of it.
   if (READ_ALOUD.isActive() && !READ_ALOUD.isPaused()) return false;
@@ -3732,7 +3729,7 @@ void EpubReaderActivity::loop() {
         invalidatePageBufferAfterBuild(loansBefore);
         if (!built) {
           LOG_ERR("ERS", "Background section build failed");
-          idleFinishFailedSpine = currentSpineIndex;
+          backgroundBuildFailedSpine = currentSpineIndex;
           if (section->lastBuildLayoutAbortedForLowMemory() && section->pageCount > 0) {
             partialRebuildAbortedForLowMemory = true;
             LOG_ERR("ERS", "Background section build suspended for low heap; not retrying for this section");

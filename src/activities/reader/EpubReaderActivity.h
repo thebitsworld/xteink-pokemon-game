@@ -397,9 +397,10 @@ class EpubReaderActivity final : public Activity {
   // One-shot guard for the silent restart used before EPUB layout fallback modes. The restart token
   // restores this guard after boot so the resumed attempt can fall through to those modes.
   bool lowMemoryPartialRestartAttempted = false;
-  // The chapter whose background build failed (card full, no RAM for its last page): never again finished while idle,
-  // or it would fail and be started over at every stop. Kept while the book is open, across section.reset().
-  int idleFinishFailedSpine = -1;
+  // The chapter whose background build failed (card full, no RAM for its last page): no longer built ahead, or it would
+  // fail and be started over at every stop; render() still lays out the pages the reader turns to. Kept while the book
+  // is open, across section.reset().
+  int backgroundBuildFailedSpine = -1;
   bool backgroundBuildPausedForLowMemory = false;
   BackgroundBuildMemoryGuard backgroundBuildMemoryGuard;
   // Input should win the next RenderLock race. Keep the incremental parser alive,
@@ -726,8 +727,9 @@ class EpubReaderActivity final : public Activity {
   bool sectionBuildWantsTick() const {
     return section && section->isBuilding() &&
            (!section->activeBuildHasCaughtReadablePages() ||
-            static_cast<int>(section->pageCount) < section->currentPage + BUILD_WINDOW_AHEAD ||
-            finishesChapterWhileIdle());
+            (backgroundBuildFailedSpine != currentSpineIndex &&
+             (static_cast<int>(section->pageCount) < section->currentPage + BUILD_WINDOW_AHEAD ||
+              finishesChapterWhileIdle())));
   }
   bool backgroundSectionBuildHasHeap();
   void idlePrewarmNextPage();
