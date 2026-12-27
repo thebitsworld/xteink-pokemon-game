@@ -84,7 +84,8 @@ một lượt. Mỗi dòng: mục, máy, cách thử, thế nào là đạt. M�
        Classic) vốn để các cỡ này trong PSRAM: nay luôn nạp. X3 / X4 giữ như cũ (chỉ cỡ nhỏ hơn chữ thường mới bị).
      - "Tăng dần": máy chỉ dàn trước 5 trang, mà mở lại thấy còn dưới 15 trang phía trước là dàn lại từ đầu chương. Nay
        dừng ở một trang 1,5 giây thì dàn nốt chương, từng trang một, nhường mọi phím bấm; không chạy khi đang đọc to
-       hoặc tự lật trang.
+       hoặc tự lật trang, tối đa 1 phút mỗi lần dừng (sách một chương cực dài), và không thử lại chương dàn bị lỗi. Cần 44 KB
+       RAM trong: xem trên X4 Pro có đủ không.
 
 (1 - tai nghe Bluetooth không có tiếng - đã sửa 2026-12-05; 148, 152, 179 smoke test - sửa 2026-12-17; 149, 186 sửa
 2026-12-18: xem "Đã xong". 156, 192 bỏ 2026-12-18: xem "Đã bỏ".)
