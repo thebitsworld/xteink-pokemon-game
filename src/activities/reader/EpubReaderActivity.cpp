@@ -10700,6 +10700,8 @@ void EpubReaderActivity::askForReadAloudPage() {
     return;
   }
   const int missing = section->pageCount;
+  // The page asked for last has come: it may be asked for again if the chapter is laid out anew with fewer pages.
+  if (readAloudAskedSpine == currentSpineIndex && missing > readAloudAskedPage) readAloudAskedSpine = -1;
   if (section->currentPage >= missing || !readAloud.waitsForPage(currentSpineIndex, missing)) return;
   if (readAloudAskedSpine == currentSpineIndex && readAloudAskedPage == missing) {
     LOG_ERR("TTS", "Chapter %d page %d cannot be laid out: reading stops", currentSpineIndex, missing);
