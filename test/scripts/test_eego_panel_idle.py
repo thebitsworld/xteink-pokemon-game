@@ -20,8 +20,8 @@ assert 'idleDisplayWhileAwake();' in usb
 assert loop.index('mappedInputManager.update();') < usb_start
 # Normal input includes tilt, sampled before the idle check and shortcut returns.
 normal = loop[usb_end:]
-assert normal.index('halTiltSensor.update(') < normal.index('const bool userInputReceived')
-input_start = normal.index('const bool userInputReceived')
+assert normal.index('halTiltSensor.update(') < normal.index('bool userInputReceived =')
+input_start = normal.index('bool userInputReceived =')
 input_end = normal.index(';', input_start)
 for event in ('gpio.wasAnyPressed()', 'gpio.wasAnyReleased()', 'gpio.wasTouchActivity()',
               'halTiltSensor.hadActivity()'):

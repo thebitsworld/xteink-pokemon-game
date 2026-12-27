@@ -169,6 +169,12 @@ struct PageAheadSmokeTest {
     static unsigned planes;
     static unsigned long since;
     steps.push_back(waitReady("idle"));
+    // The rest of the chapter is laid out while the reader stays on a page (finishesChapterWhileIdle()): let it end.
+    steps.push_back([] {
+      if (millis() - reader().lastRenderCompleteMs < 1700) return false;
+      RenderLock lock(RenderLock::Mode::Try);
+      return lock.ownsLock() && !reader().sectionBuildWantsTick();
+    });
     steps.push_back(act([](EpubReaderActivity&) {
       planes = PageAhead::planesDrawn;
       since = millis();
