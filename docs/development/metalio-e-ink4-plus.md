@@ -204,11 +204,14 @@ in) Vietnamese with the Vietnamese + English voice, anything else with the Engli
   loads and builds chapters for the voice; it draws one lock screen (HALF) and from then on loads, saves the place and
   counts reading time without drawing. The light goes out (`SETTINGS.frontlightOn` is not touched) and Bluetooth keys,
   touch, tilt and rotation do nothing. A menu or settings screen over the page is closed first, as the Home/Reader
-  shortcut does; a short press with no action set is Confirm there and stays Confirm. Power leaves the mode: light as it
-  was, page at the spoken sentence, HALF. A gap in the speech (chapter change, build) counts as speaking for 60 s. After
-  the voice ends, fails or is paused by the 3 h limit the lock screen stays and the idle sleep follows. A reminder that
-  comes due ends the mode and shows; other alerts (a read aloud error) wait until the screen is on, and are lost if the
-  reader sleeps first.
+  shortcut does, and the light goes out once they are gone (the light panel saves the light it finds); a short press with
+  no action set is Confirm there and in the quick-actions popup, and stays Confirm. Any Power press, short or long and
+  whatever it is set to (Quick Lock too), leaves the mode: light as it was, page at the spoken sentence, HALF. Ignored
+  input gives no buzz and resets neither the idle timer nor the 3 h limit. A gap in the speech (chapter change, build)
+  counts as speaking for 60 s. After the voice ends, fails or is paused by the 3 h limit the lock screen stays and the
+  idle sleep follows (with Sleep opens Desk, Desk opens with the light still out). A reminder that comes due ends the
+  mode and shows; when nothing is pressed for 3 minutes and the voice still speaks, it closes and the screen goes off
+  again. Other alerts (a read aloud error) wait until the screen is on, and are lost if the reader sleeps first.
 - **Measured on the unit (2026-12-03)**, English S voice, 1x, an English EPUB: load 3 s (model 1.2 MB, word list
   1.86 MB, arena 1.2 MB, about 4.8 MB of PSRAM in all); internal RAM about 106 KB free while it speaks; 34 sentences,
   no underrun. The highlight repaints cost the synthesis: `rtf` (synthesis time / speech time) is about 0.45 while

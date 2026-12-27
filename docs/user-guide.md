@@ -1073,6 +1073,8 @@ does anything then; press it again to return to the page at the sentence being
 read. When the book ends, or read aloud pauses after 3 hours, the reader goes to
 sleep by itself after the usual time. If read aloud is paused, Power puts the reader
 to sleep as always.
+A reminder that comes due lights the screen; if you do not touch the reader, the
+screen goes off again after 3 minutes.
 
 On the Plus, the **AI key** opens the voice assistant from any screen (in a book
 it gets the page), unless **Settings > Controls > AI key opens the assistant**
