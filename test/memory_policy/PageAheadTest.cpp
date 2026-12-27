@@ -1,6 +1,8 @@
 #include <Memory.h>
 #include <gtest/gtest.h>
 
+#include <vector>
+
 #include "PageAhead.h"
 
 namespace {
@@ -98,5 +100,20 @@ TEST_F(PageAheadTest, PsramIsReusedKeptFreeForBooksAndNeverReplacedByInternalRam
   EXPECT_EQ(second.nextStep(key(), true), Step::Settled);
   EXPECT_EQ(fakeheap::external.attempts, attempts);
   EXPECT_EQ(fakeheap::internal.attempts, 0);
+}
+
+TEST_F(PageAheadTest, TheCheckingBuildCountsAPlaneThatDiffersInOneBit) {
+  PageAhead ahead;
+  ASSERT_TRUE(ahead.prepare(key(), false, true, PLANE));
+  memset(ahead.bw(), 0xFF, PLANE);
+  std::vector<uint8_t> drawn(PLANE, 0xFF);
+  const auto same = PageAhead::samePlanes;
+  const auto different = PageAhead::differentPlanes;
+  ahead.expectSame("bw", drawn.data(), ahead.bw());
+  EXPECT_EQ(PageAhead::samePlanes, same + 1);
+  drawn.back() ^= 1;
+  ahead.expectSame("bw", drawn.data(), ahead.bw());
+  EXPECT_EQ(PageAhead::samePlanes, same + 1);
+  EXPECT_EQ(PageAhead::differentPlanes, different + 1);
 }
 }  // namespace

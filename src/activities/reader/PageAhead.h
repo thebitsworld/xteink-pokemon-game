@@ -19,6 +19,17 @@
 #endif
 #endif
 
+// A checking build (-DCROSSINK_PAGE_AHEAD_CHECK=1) draws every page served from here the old way too, compares the
+// planes byte for byte, and logs ("AHEAD" on serial) what differs, each step's time and the loop task's stack. Its
+// turns are slower: for a trial session, never for a release. Simulators always check.
+#ifndef CROSSINK_PAGE_AHEAD_CHECK
+#ifdef SIMULATOR
+#define CROSSINK_PAGE_AHEAD_CHECK 1
+#else
+#define CROSSINK_PAGE_AHEAD_CHECK 0
+#endif
+#endif
+
 class PageAhead {
  public:
   // Everything the drawn text depends on. A turn that finds any of it changed draws its page itself.
@@ -96,18 +107,28 @@ class PageAhead {
   bool isFor(const void* section, const int page) const { return key_.section == section && key_.page == page; }
   bool holds(const Key& key, const bool gray) const { return ready_ && key_ == key && (!gray || gray_); }
 
-#ifdef SIMULATOR
-  // The smoke test looks for these lines.
+#if CROSSINK_PAGE_AHEAD_CHECK
+  // The smoke test and whoever reads a unit's log look for these lines.
   void expectSame(const char* plane, const uint8_t* drawn, const uint8_t* ahead) const {
-    ++(memcmp(drawn, ahead, planeBytes_) == 0 ? samePlanes : differentPlanes);
-    if (memcmp(drawn, ahead, planeBytes_) == 0) {
-      LOG_INF("AHEAD", "Page %d drawn ahead: %s plane same", key_.page, plane);
+    size_t different = 0;
+    size_t first = 0;
+    for (size_t i = 0; i < planeBytes_; ++i) {
+      if (drawn[i] != ahead[i] && different++ == 0) first = i;
+    }
+    ++(different == 0 ? samePlanes : differentPlanes);
+    if (different == 0) {
+      LOG_DBG("AHEAD", "Page %d drawn ahead: %s plane same", key_.page, plane);
     } else {
-      LOG_ERR("AHEAD", "Page %d drawn ahead: %s plane DIFFERS", key_.page, plane);
+      LOG_ERR("AHEAD", "Page %d drawn ahead: %s plane DIFFERS in %u bytes, first at %u", key_.page, plane,
+              static_cast<unsigned>(different), static_cast<unsigned>(first));
     }
   }
-  // Counts for the smoke test.
   inline static unsigned planesDrawn = 0;
+  inline static unsigned turnsServed = 0;
+  inline static unsigned samePlanes = 0;
+  inline static unsigned differentPlanes = 0;
+#endif
+#ifdef SIMULATOR
   // A key that arrives at the n-th check for one (-1: none), and how often drawing asked again after it.
   inline static int keyAfterChecks = -1;
   inline static unsigned checksAfterKey = 0;
@@ -120,10 +141,15 @@ class PageAhead {
     ++checksAfterKey;
     return true;
   }
-  inline static unsigned turnsServed = 0;
-  inline static unsigned samePlanes = 0;
-  inline static unsigned differentPlanes = 0;
 #endif
+
+  static HeapByteBuffer allocate(const size_t bytes) {
+#ifdef SIMULATOR
+    return makeDefaultByteBufferNoThrow(bytes);
+#else
+    return makePsramByteBufferNoThrow(bytes);
+#endif
+  }
 
  private:
   HeapByteBuffer bw_;
@@ -150,13 +176,6 @@ class PageAhead {
     // Books, fonts and covers come first: this is only speed.
     constexpr size_t RESERVE = 1024 * 1024;
     return psramHeapAvailable() && byteHeapSnapshot(MemoryPool::Psram).free >= bytes + RESERVE;
-#endif
-  }
-  static HeapByteBuffer allocate(const size_t bytes) {
-#ifdef SIMULATOR
-    return makeDefaultByteBufferNoThrow(bytes);
-#else
-    return makePsramByteBufferNoThrow(bytes);
 #endif
   }
 };

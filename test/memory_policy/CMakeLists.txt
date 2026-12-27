@@ -81,6 +81,7 @@ gtest_discover_tests(CssCacheSourceTest)
 
 add_executable(PageAheadTest PageAheadTest.cpp)
 target_include_directories(PageAheadTest PRIVATE stubs ${REPO_ROOT}/lib/Memory ${REPO_ROOT}/src/activities/reader)
-target_compile_definitions(PageAheadTest PRIVATE ARDUINO_ARCH_ESP32=1 CROSSINK_MEMORY_TEST=1 CROSSINK_PAGE_AHEAD=1)
+target_compile_definitions(PageAheadTest PRIVATE ARDUINO_ARCH_ESP32=1 CROSSINK_MEMORY_TEST=1 CROSSINK_PAGE_AHEAD=1
+  CROSSINK_PAGE_AHEAD_CHECK=1)
 target_link_libraries(PageAheadTest PRIVATE crosspoint_test_common GTest::gtest_main)
 gtest_discover_tests(PageAheadTest PROPERTIES ENVIRONMENT "UBSAN_OPTIONS=halt_on_error=1")

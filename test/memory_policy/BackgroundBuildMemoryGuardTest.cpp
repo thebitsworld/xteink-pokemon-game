@@ -24,6 +24,14 @@ TEST(BackgroundBuildMemoryGuardTest, LowFreeOrFragmentationTriggersOnlyOneAttemp
   EXPECT_FALSE(guard.hasHeap({FREE + 10000, BLOCK - 1}));
 }
 
+TEST(BackgroundBuildMemoryGuardTest, UnpackingGoesOnWhereLayoutWaits) {
+  using Guard = BackgroundBuildMemoryGuard;
+  EXPECT_TRUE(Guard::canUnpack({FREE - 1, BLOCK - 1}));
+  EXPECT_TRUE(Guard::canUnpack({Guard::UNPACK_MIN_FREE, Guard::UNPACK_MIN_MAX_ALLOC}));
+  EXPECT_FALSE(Guard::canUnpack({Guard::UNPACK_MIN_FREE - 1, BLOCK}));
+  EXPECT_FALSE(Guard::canUnpack({FREE, Guard::UNPACK_MIN_MAX_ALLOC - 1}));
+}
+
 TEST(BackgroundBuildMemoryGuardTest, RecheckNeedsBothThresholdsAndDoesNotRearm) {
   BackgroundBuildMemoryGuard guard;
   EXPECT_TRUE(guard.shouldReclaim({FREE - 1, BLOCK - 1}));

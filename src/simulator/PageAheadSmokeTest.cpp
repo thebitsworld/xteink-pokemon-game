@@ -3,6 +3,7 @@
 
 #include <Epub/Page.h>
 #include <Logging.h>
+#include <esp_heap_caps.h>
 
 #include <cstdlib>
 #include <cstring>
@@ -134,6 +135,27 @@ struct PageAheadSmokeTest {
 
   static std::vector<Step> script() {
     std::vector<Step> steps;
+    // Too little RAM to lay out from the first page on: the rest of the chapter is unpacked all the same, or leaving
+    // the book would keep nothing.
+    static void* ballast;
+    static int laidOut;
+    steps.push_back([] {
+      RenderLock lock(RenderLock::Mode::Try);
+      if (!lock.ownsLock()) return false;
+      require(reader().section && reader().section->stagedRestPending(), "the chapter was not opened in parts");
+      laidOut = reader().section->pageCount;
+      ballast = heap_caps_malloc(ESP.getFreeHeap() - 40 * 1024, MALLOC_CAP_INTERNAL);
+      require(ballast && !BackgroundBuildMemoryGuard::hasHeap(MemoryBudget::snapshot()), "the RAM is not low");
+      return true;
+    });
+    steps.push_back([] {
+      RenderLock lock(RenderLock::Mode::Try);
+      if (!lock.ownsLock() || reader().section->stagedRestPending()) return false;
+      require(reader().section->isBuilding() && reader().section->pageCount == laidOut, "laid out in low RAM");
+      heap_caps_free(ballast);
+      LOG_INF("SMOKE", "Page ahead: chapter unpacked in low RAM, %d pages laid out", laidOut);
+      return true;
+    });
     steps.push_back(act([](EpubReaderActivity&) {
       RenderLock lock;
       SETTINGS.textAntiAliasing = 1;

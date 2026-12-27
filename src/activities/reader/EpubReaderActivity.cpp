@@ -3350,6 +3350,11 @@ void EpubReaderActivity::drawNextPageAhead() {
       lastRenderCompleteMs == 0 || (millis() - lastRenderCompleteMs) < IDLE_SD_FONT_PREWARM_DELAY_MS) {
     return;
   }
+#if CROSSINK_TTS
+  // Every sentence's highlight repaints the page and drops the one drawn ahead: it would be drawn again and again
+  // while the voice needs the CPU.
+  if (READ_ALOUD.isActive() && !READ_ALOUD.isPaused()) return;
+#endif
   // A turn moves on before its render runs: the page drawn for it must still be here then.
   if (shownPageLayout.spine != currentSpineIndex || shownPageLayout.page != section->currentPage) return;
   const int nextPage = section->currentPage + 1;
@@ -3372,6 +3377,11 @@ void EpubReaderActivity::drawNextPageAhead() {
 
   auto* fcm = renderer.getFontCacheManager();
   const auto giveUp = [&] {
+#if CROSSINK_PAGE_AHEAD_CHECK
+    const auto heap = MemoryBudget::snapshot();
+    LOG_INF("AHEAD", "Page %d not drawn ahead: refused in step %u (internal free=%u max=%u)", nextPage,
+            static_cast<unsigned>(step), heap.freeHeap, heap.maxAllocHeap);
+#endif
     pageAhead.refuse(key, gray);
     if (pageAheadPage) section->keepPrefetchedPage(nextPage, std::move(pageAheadPage));
   };
@@ -3418,10 +3428,16 @@ void EpubReaderActivity::drawNextPageAhead() {
     renderer.endStripTarget();
     renderer.setRenderMode(GfxRenderer::BW);
     if (!drawn) return;
-#ifdef SIMULATOR
+#if CROSSINK_PAGE_AHEAD_CHECK
     ++PageAhead::planesDrawn;
 #endif
   }
+#if CROSSINK_PAGE_AHEAD_CHECK && !defined(SIMULATOR)
+  // The least this task ever had left, so far. A TTF font is the worst case.
+  LOG_INF("AHEAD", "Page %d step %u in %lu ms; stack of %s: %u bytes never used", nextPage,
+          static_cast<unsigned>(step), millis() - startedAt, pcTaskGetName(nullptr),
+          static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)));
+#endif
   pageAhead.advance();
   step = pageAhead.nextStep(key, gray);
   LOG_DBG("ERS", "Next page ahead: spine=%d page=%d next step=%u in %lums", currentSpineIndex, nextPage,
@@ -3678,7 +3694,11 @@ void EpubReaderActivity::loop() {
   if (recentBookUpdatePending && lastRenderCompleteMs != 0 && millis() - lastRenderCompleteMs >= RECENTS_IDLE_MS &&
       !mappedInput.hasPendingActivity()) {
     RenderLock lock(*this, RenderLock::Mode::Try);
-    if (lock.ownsLock()) flushRecentBookUpdate();
+    if (lock.ownsLock()) {
+      // The idle clock may be down already, and this looks every recent book up in its folder.
+      const HalPowerManager::Lock fullSpeed;
+      flushRecentBookUpdate();
+    }
   }
   pluginEvents.pollWhenIdle(getCurrentBookPath());
   flushPendingSyncMark();
@@ -3843,12 +3863,32 @@ void EpubReaderActivity::loop() {
         !backgroundBuildYieldForInput.load(std::memory_order_relaxed) && sectionBuildWantsTick() &&
         (section->isPartial() || section->activeBuildHasCaughtReadablePages())) {
       releaseGrayscaleStripScratch();
-      if (backgroundSectionBuildHasHeap()) {
+      const auto prewarm = [this] {
+#if CROSSINK_PAGE_AHEAD_CHECK
+        const bool unpacking = section->stagedRestPending();
+        const unsigned long startedAt = millis();
+        const bool more = section->prewarmSomeMore();
+        if (unpacking) LOG_INF("AHEAD", "Part of the chapter unpacked in %lu ms", millis() - startedAt);
+        return more;
+#else
+        return section->prewarmSomeMore();
+#endif
+      };
+      const bool layoutHasHeap = backgroundSectionBuildHasHeap();
+      // Too little RAM to lay out is enough to unpack: a chapter not unpacked to its end keeps nothing when it is left,
+      // and would be started from nothing at every opening.
+      const bool unpackOnly = !layoutHasHeap && section->stagedRestPending() &&
+                              BackgroundBuildMemoryGuard::canUnpack(MemoryBudget::snapshot());
+      if (unpackOnly) {
+        // The loop is not kept hot for this, so the idle clock may be down already.
+        const HalPowerManager::Lock fullSpeed;
+        prewarm();
+      } else if (layoutHasHeap) {
         const uint32_t loansBefore = renderer.frameBufferLoanCount();
         // Keep two ready pages ahead before spending a tick on optional font work.
         const bool prewarmed = section->activeBuildHasCaughtReadablePages() &&
                                static_cast<int>(section->pageCount) > section->currentPage + 2 &&
-                               section->prewarmSomeMore();
+                               prewarm();
         const bool built = prewarmed || section->buildSomeMore(BACKGROUND_BUILD_PAGES_PER_TICK);
         invalidatePageBufferAfterBuild(loansBefore);
         if (!built) {
@@ -8771,13 +8811,14 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
   const auto drawPageText = [&]() {
 #if CROSSINK_PAGE_AHEAD
     if (drawnAhead(false)) {
-#ifdef SIMULATOR
-      // Draw the page the old way too: every plane must be the same, byte for byte.
+#if CROSSINK_PAGE_AHEAD_CHECK
+      // Draw the page the old way too: every plane must be the same, byte for byte. The one drawn ahead is shown.
       ++PageAhead::turnsServed;
       drawTextAndRules();
       pageAhead.expectSame("bw", renderer.getFrameBuffer(), pageAhead.bw());
-      if (pageAhead.lsb()) {
-        const auto fresh = makeDefaultByteBufferNoThrow(pageAhead.planeBytes());
+      const auto fresh = pageAhead.lsb() ? PageAhead::allocate(pageAhead.planeBytes()) : HeapByteBuffer{};
+      if (pageAhead.lsb() && !fresh) LOG_ERR("AHEAD", "No room to check the gray planes");
+      if (fresh) {
         for (const auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
           renderer.setRenderMode(mode);
           renderer.beginStripTarget(fresh.get(), 0, renderer.getDisplayHeight());
@@ -8789,6 +8830,8 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
         }
         renderer.setRenderMode(GfxRenderer::BW);
       }
+      LOG_INF("AHEAD", "Turns served %u, planes same %u, different %u", PageAhead::turnsServed, PageAhead::samePlanes,
+              PageAhead::differentPlanes);
 #endif
       memcpy(renderer.getFrameBuffer(), pageAhead.bw(), pageAhead.planeBytes());
       return;
