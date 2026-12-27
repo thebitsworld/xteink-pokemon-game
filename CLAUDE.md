@@ -5,15 +5,21 @@ Notes for Claude in a later session (or on another machine). Not project documen
 needs and would otherwise rediscover the hard way. Earlier handoff notes are archived in
 [docs/development/handoff-history.md](docs/development/handoff-history.md) (and git history before 2026-10-08).
 
-## Where things stand (2026-12-25, v2.19.1 released; main is ahead of it)
+## Where things stand (2026-12-27, v2.19.1 released; main is ahead of it)
 
 - Open work, on-unit checks, ideas and the owner's decisions: [PLAN.md](PLAN.md) only. What shipped:
   [CHANGELOG.md](CHANGELOG.md). Every earlier handoff note (feature history, measurements, how things were found):
   [docs/development/handoff-history.md](docs/development/handoff-history.md) - read the part about an area before
   working on it again.
-- **On main since v2.19.1 (2026-12-25, unreleased, tried on no unit):** batch 1 of the owner's list, PLAN 202, 203, 205,
-  206, 208, 209, 211, and batch 2, PLAN 188, 207, 210, rest of 208 (section cache 163 / 0xB3). Later batches: PLAN
+- **Since v2.19.1 (2026-12-27, unreleased, tried on no unit):** batch 1 of the owner's list, PLAN 202, 203, 205,
+  206, 208, 209, 211, and batch 2, PLAN 188, 207, 210, rest of 208 (section cache 163 / 0xB3), and batch 3, PLAN 214, 168, 169,
+  170, 66, 216, 218. Later batches: PLAN
   "Việc đã chọn"; the on-unit checks wait for one session at the end ("Thử trên máy một thể"). Bisecting: e15f8452e and 51c2ca679 alone fail `ChapterHtmlSlimParserTest`.
+- Batch 3 flags and settings: `CROSSINK_PAGE_AHEAD` (next page drawn ahead, on; `_CHECK=1` compares planes and logs
+  `AHEAD`, never in a release), `CROSSINK_GRAY_PAIR` (`=0` only together with page ahead off),
+  `CROSSINK_RENDER_STACK_PSRAM` (X4 Pro only, off), hidden setting `panelTrials` (off). `CROSSINK_WIFI_INIT_GUARD` = the
+  X3's `esp_wifi_init` wrap; the S3 one is in `src/WifiBufferLimits.cpp`, the Plus one in `src/platform/PlusNvsGuard.cpp`.
+- A `pio run` of one env can wipe another env's `.pio/build` in the same tree: copy a simulator's `program` out first.
 - Linux laptop: pio is in `~/.venv-pio` (Plus: `~/.venv-pio620`, `PLATFORMIO_CORE_DIR=~/.platformio-s31`); configure the
   host tests with `-DPython3_EXECUTABLE=/usr/bin/python3`, or `PokemonEffectArtTest` fails for want of Pillow.
 - v2.11.0 (2026-12-15): the Library scan goes on where it stopped and fills a new card's Library at 100 / 500 / 2,000 /
@@ -169,6 +175,14 @@ needs and would otherwise rediscover the hard way. Earlier handoff notes are arc
     `heap_caps_free`, `setSpiHz` (run_pro.py had stopped compiling).
   - `PanelDriver::lastRefreshMode()` (2026-12-18; Uc8179Driver, Ssd1677Driver, FreeInkDisplay, HalDisplay): the waveform
     the last B/W refresh really ran (0 Full, 1 Half, 2 Fast, -1 unknown), logged by Desk's `drawn` line as `-m`.
+  - Panel trials (2026-12-27, PLAN 169 / 170, all off; `src/util/PanelTrials.h`, how to try them:
+    docs/development/testing-debugging.md): `PanelDriver::Trial` / `setPanelTrials` (PanelDriver.h, FreeInkDisplay,
+    HalDisplay); `Uc8179Driver::setFastRefreshDiffWindow` (`_changedOnly`), `cleanFromWhite()`, `turnChangedOnly()` there
+    and in `Uc8279X4Driver` (its variant check; its setter ignores repeats, a skipped frame still powers off,
+    `seedPreviousFrame` fills DTM2 and the reference, gray copies reset the reference); `Uc8279Driver`
+    `TRIAL_X3_BALANCED` only over a Direct gray image (differs from upstream d87e42324: keep ours at the next subtree
+    pull). Host tests in test_pro.cpp / test_uc8279.cpp: `testPinnedSessions`, `testChangedAreaRefresh`,
+    `testUc8179ChangedOnly`, `testPanelTrials`, `testBalanced`, `imageBetween`.
   - `EpdBus::setSpiHz`, `FreeInkDisplay::setDisplaySpiHz`: change the display SPI clock at runtime.
   - `setFastRefreshDiffWindow(on)` (same files as the DU scale; `findChangedWindow`, `streamWindow`,
     `sendPartialWindow` in `Uc8279X4Driver`): Fast refreshes send and drive only the changed rectangle

@@ -1,5 +1,15 @@
 ## [Unreleased]
 
+### Added
+
+- **Read aloud with the screen off** (Metalio Plus): pressing Power to sleep while a book is read aloud turns off only
+  the light and the page; the voice goes on. Power again returns to the page at the sentence being read.
+
+### Changed
+
+- **Long chapters open sooner and pages turn with less work** on the X4 Pro, X4 Classic and Metalio Plus: the first page
+  no longer waits for the whole chapter to be unpacked, and the next page is prepared while you read.
+
 ### Fixed
 
 - **Sync with Nearby Reader** brings the reading stats and your place in the book over again (missing since 2.2.0).
@@ -21,6 +31,7 @@
 - **Books no longer have their pages prepared again each time they are opened** on the Metalio Plus, X4 Pro and X4 Classic
   with a `.cpfont` font from the SD card, and on every reader with Indexing Method set to **Incremental**: the rest of
   the chapter is now prepared while you stay on a page.
+- **Wi-Fi gives its memory back** when it is switched off, so a reader used online for long keeps more free memory.
 - **The Library opens faster after reading**: only the book you just read is looked up on the card again.
 - Enlarged JPEG pictures no longer read outside the picture at their edges, and a crash report is no longer lost when a
   new one cannot be written.
