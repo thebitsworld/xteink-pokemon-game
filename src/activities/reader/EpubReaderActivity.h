@@ -472,6 +472,11 @@ class EpubReaderActivity final : public Activity {
   // in one sitting -- instant reopen comes from Section::suspendBuild() persisting the pages
   // already laid out as a partial file on exit/sleep.
   static constexpr int BUILD_WINDOW_AHEAD = 5;
+  // Once a page has stood this long the build goes on past the window to the chapter's end, a page per loop pass, and
+  // stops at the next key. A chapter left unfinished has to be laid out again from its first page at the next opening
+  // (the window is narrower than PARTIAL_REBUILD_START_MARGIN), and at every one after that.
+  static constexpr unsigned long FINISH_CHAPTER_IDLE_MS = 1500;
+  bool finishesChapterWhileIdle() const;
   // Reopening a partial does not immediately restart its whole-chapter extension build.
   // Start it only when the reader is close enough to need pages past the watermark.
   static constexpr int PARTIAL_REBUILD_START_MARGIN = 15;
@@ -715,7 +720,8 @@ class EpubReaderActivity final : public Activity {
   bool sectionBuildWantsTick() const {
     return section && section->isBuilding() &&
            (!section->activeBuildHasCaughtReadablePages() ||
-            static_cast<int>(section->pageCount) < section->currentPage + BUILD_WINDOW_AHEAD);
+            static_cast<int>(section->pageCount) < section->currentPage + BUILD_WINDOW_AHEAD ||
+            finishesChapterWhileIdle());
   }
   bool backgroundSectionBuildHasHeap();
   void idlePrewarmNextPage();

@@ -3186,6 +3186,15 @@ bool EpubReaderActivity::backgroundBuildCanUsePageBuffer() const {
          !pendingSafeModeToast && !pendingFontDamagedToast;
 }
 
+bool EpubReaderActivity::finishesChapterWhileIdle() const {
+  if (activeFootnotePreview || automaticPageTurnActive || lastRenderCompleteMs == 0) return false;
+#if CROSSINK_TTS
+  // Speech needs the CPU; the window keeps enough pages ahead of it.
+  if (READ_ALOUD.isSynthesizingOrPlaying()) return false;
+#endif
+  return millis() - lastRenderCompleteMs >= FINISH_CHAPTER_IDLE_MS;
+}
+
 bool EpubReaderActivity::backgroundSectionBuildHasHeap() {
   auto heap = MemoryBudget::snapshot();
   if (backgroundBuildMemoryGuard.shouldReclaim(heap)) {
@@ -3697,7 +3706,8 @@ void EpubReaderActivity::loop() {
   // catches up, so keep ticking it even before activeBuildHasCaughtReadablePages() turns true;
   // the window check below would compare against the pinned watermark and stall the catch-up.
   // Once the extension has caught up, the window applies again: without that, a resumed partial
-  // rebuilt its whole chapter in one hot-loop burst instead of following the reader.
+  // rebuilt its whole chapter in one hot-loop burst instead of following the reader. The rest of the
+  // chapter follows while the reader stays on a page (finishesChapterWhileIdle()).
   // sectionBuildWantsTick() holds the catch-up/window logic and is shared with
   // skipLoopDelay(), so the loop only runs hot while a tick can actually happen.
   {
