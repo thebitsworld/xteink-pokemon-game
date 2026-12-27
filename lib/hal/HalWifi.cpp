@@ -23,6 +23,22 @@ extern "C" esp_err_t __real_esp_wifi_start();
 // xteink-pokemon: Settings > System > Wi-Fi off blocks every start of the radio (src/WifiControl.cpp defines it).
 extern "C" __attribute__((weak)) bool crossinkWifiAllowed() { return true; }
 
+#if CROSSINK_WIFI_INIT_GUARD
+// Refused here already, before the driver takes its RAM: after a refused start Arduino's WiFi.mode(WIFI_OFF) sees a
+// radio that never started and skips esp_wifi_deinit(), so the driver stayed in internal RAM until a later round
+// started and stopped, or a restart.
+// The readers with their own esp_wifi_init wrap ask there: src/WifiBufferLimits.cpp, src/platform/PlusNvsGuard.cpp.
+extern "C" esp_err_t __real_esp_wifi_init(const wifi_init_config_t* config);
+
+extern "C" esp_err_t __wrap_esp_wifi_init(const wifi_init_config_t* config) {
+  if (!crossinkWifiAllowed()) {
+    LOG_ERR("WIFI", "Wi-Fi is switched off in Settings");
+    return ESP_ERR_NOT_ALLOWED;
+  }
+  return __real_esp_wifi_init(config);
+}
+#endif
+
 extern "C" esp_err_t __wrap_esp_wifi_start() {
   if (!crossinkWifiAllowed()) {
     LOG_ERR("WIFI", "Wi-Fi is switched off in Settings");

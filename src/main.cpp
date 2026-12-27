@@ -1656,6 +1656,10 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   inkTheme(renderer);
 }
 
+#if defined(CROSSINK_WIFI_BUFFER_LIMIT) && !defined(SIMULATOR)
+void wifiRamNoteBoot();  // src/WifiBufferLimits.cpp
+#endif
+
 void setup() {
 #if defined(CROSSINK_EXTMEM_MALLOC_BYTES) && !defined(SIMULATOR)
   // Plain malloc from this size up goes to PSRAM (internal RAM if it is full). Radio, DMA and stacks ask for
@@ -2369,6 +2373,9 @@ void setup() {
 
 #ifndef SIMULATOR
   gpio.startButtonCapture();
+#endif
+#if defined(CROSSINK_WIFI_BUFFER_LIMIT) && !defined(SIMULATOR)
+  wifiRamNoteBoot();
 #endif
   allowSleepAt = millis() + 2000;
 }

@@ -999,15 +999,17 @@ ProcessResult handleLine() {
     return ProcessResult::KeyRequested;
   }
   if (strcmp(lineBuffer, "CMD:HEAP") == 0) {
-    // The heap as the radios see it: internal (8-bit and DMA-capable), PSRAM, and whether Bluetooth is up.
-    char heap[192];
-    snprintf(heap, sizeof(heap), "HEAP internal free %u largest %u min %u | dma free %u largest %u | psram free %u | bt %d\n",
+    // The heap as the radios see it: internal (8-bit and DMA-capable), PSRAM, whether Bluetooth is up, and the
+    // least the render task's stack ever had free.
+    char heap[224];
+    snprintf(heap, sizeof(heap), "HEAP internal free %u largest %u min %u | dma free %u largest %u | psram free %u | bt %d | render stack spare %u\n",
                   static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
                   static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
                   static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
                   static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL)),
                   static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL)),
-                  static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)), bt::running() ? 1 : 0);
+                  static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)), bt::running() ? 1 : 0,
+                  activityManager.renderTask() ? static_cast<unsigned>(uxTaskGetStackHighWaterMark(activityManager.renderTask())) : 0);
     writeLine(heap);
     return ProcessResult::None;
   }

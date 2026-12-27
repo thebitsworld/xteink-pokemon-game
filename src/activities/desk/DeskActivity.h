@@ -132,7 +132,10 @@ class DeskActivity final : public Activity {
     deskweather::Result pcResult = deskweather::Result::Ok;
     deskweather::Result photoResult = deskweather::Result::Ok;
     std::atomic<bool> done{false};
-    std::atomic<bool> abandoned{false};
+    // Set by the job when its work ends or by Desk when it closes, whichever is first: the second one sees it and
+    // knows who takes Wi-Fi down (both leaving it to the other kept the radio and its RAM until a restart).
+    std::atomic<bool> handedOver{false};
+    bool wifiWasKept = false;  // Desk closed: Wi-Fi was still up from an earlier job
   };
   std::shared_ptr<NetJob> netJob;
   // Jobs still running, Desk's or one a closed Desk left behind: a new one waits for them.
