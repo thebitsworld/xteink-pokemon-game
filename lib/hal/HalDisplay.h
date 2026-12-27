@@ -147,6 +147,8 @@ class HalDisplay {
   // Game-mode Fast refreshes that send and drive only the changed rectangle and
   // skip an unchanged frame. See FreeInkDisplay::setFastRefreshDiffWindow.
   void setFastRefreshDiffWindow(bool on) { einkDisplay.setFastRefreshDiffWindow(on); }
+  // Untried waveform choices, off without their bits. See PanelDriver::Trial.
+  void setPanelTrials(uint8_t bits) { einkDisplay.setPanelTrials(bits); }
   // The last completed refresh's phases in microseconds (copy, new plane,
   // setup, waveform, old plane), the bytes sent per plane, and the running
   // counts of completed and skipped (unchanged) refreshes; false where the

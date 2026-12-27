@@ -71,6 +71,8 @@ class FreeInkDisplay {
   void setFastRefreshDuScale(uint8_t percent);
   // xteink-pokemon: see PanelDriver::setFastRefreshDiffWindow.
   void setFastRefreshDiffWindow(bool on);
+  // xteink-pokemon: see PanelDriver::Trial. Call after begin().
+  void setPanelTrials(uint8_t bits);
   // xteink-pokemon: the display SPI clock for a game (0 = the driver's default).
   // Call it with no refresh running.
   void setDisplaySpiHz(uint32_t hz);

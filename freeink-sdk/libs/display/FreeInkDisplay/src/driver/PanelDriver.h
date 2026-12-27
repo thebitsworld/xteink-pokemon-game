@@ -317,8 +317,27 @@ class PanelDriver {
   virtual void setFastRefreshDuScale(uint8_t percent) { (void)percent; }
   // xteink-pokemon: game-mode Fast refreshes send and drive only the rectangle
   // that changed since the last refresh, and skip a frame that did not change.
-  // Drivers without a partial window ignore it.
+  // Also for Desk and progress bars; the UC8179 drives only the changed pixels
+  // of whole frames. Drivers without either ignore it.
   virtual void setFastRefreshDiffWindow(bool on) { (void)on; }
+  // xteink-pokemon: later upstream waveform choices nobody has judged on our
+  // panels, each off until its bit is set (all from freeink-sdk after f7fa9b6;
+  // none writes a voltage).
+  enum Trial : uint8_t {
+    // X4 / X4 Pro UC8179 and UC8279: a Half starts from a white OLD plane and
+    // a Fast after gray from the shown frame, instead of the target's inverse
+    // (382756a8b, 3cd2fb733). The X4 Classic always does.
+    TRIAL_CLEAN_FROM_WHITE = 1 << 1,
+    // X4 / X4 Pro UC8179 and UC8279 except ZHX 0x67-0x69: reader page turns run
+    // stock's tables, which leave held pixels alone (382756a8b, 07d33cae1).
+    // The X4 Classic always does.
+    TRIAL_TURN_CHANGED_ONLY = 1 << 2,
+    // X3 UC8279d: a paint over a Direct gray image is one balanced clean
+    // instead of two refreshes with one-way drive (d87e42324, without its cold
+    // paint after a wake: see Uc8279Driver::displayStart).
+    TRIAL_X3_BALANCED = 1 << 3,
+  };
+  virtual void setPanelTrials(uint8_t bits) { (void)bits; }
   // xteink-pokemon: where the last completed refresh spent its time, in
   // microseconds, with running counts of completed and skipped (unchanged)
   // refreshes (false where the driver does not measure it). With an overlapped

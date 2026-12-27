@@ -46,6 +46,7 @@ class Uc8279Driver : public PanelDriver {
   void displayFinish(EpdBus& bus, const uint8_t* fb) override;
   bool supportsAsyncDisplay() const override { return true; }
 
+  void setPanelTrials(uint8_t bits) override { _trials = bits; }  // xteink-pokemon
   void requestResync(uint8_t settlePasses) override;
   void skipInitialResync() override;
 
@@ -79,6 +80,7 @@ class Uc8279Driver : public PanelDriver {
   void grayscaleRevert(EpdBus& bus, const uint8_t* fb) override;
 
  private:
+  uint8_t _trials = 0;  // xteink-pokemon: setPanelTrials()
   void initController(EpdBus& bus);
   // Replay a {cmd, len, data...} register script (kUc8279X3_Init).
   void sendScript(EpdBus& bus, const uint8_t* script, uint16_t len);

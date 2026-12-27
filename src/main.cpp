@@ -1544,6 +1544,9 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
 #endif
   renderer.setViewableInsets(HalScreenCalibration::load());
   display.setInverted(SETTINGS.screenInverted != 0);
+#ifndef SIMULATOR
+  display.setPanelTrials(SETTINGS.panelTrials);  // src/util/PanelTrials.h
+#endif
 #if FREEINK_MCU_C3 && defined(CROSSINK_ENABLE_POKEMON)
   // The C3's heap is split in hardware at 0x3FCC0000, and the framebuffer only
   // leaves the upper region's ~115 KB block whole if it fits below that line.

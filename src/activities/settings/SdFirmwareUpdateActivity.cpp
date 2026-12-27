@@ -14,6 +14,7 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "network/FirmwareFlasher.h"
+#include "util/PanelTrials.h"
 
 void SdFirmwareUpdateActivity::onEnter() {
   Activity::onEnter();
@@ -28,6 +29,7 @@ void SdFirmwareUpdateActivity::onEnter() {
 }
 
 void SdFirmwareUpdateActivity::onExit() {
+  panel_trials::changedAreaOnly(false);
   if (!presetPath.empty()) Storage.remove(presetPath.c_str());  // the web upload is not kept on the card
   Activity::onExit();
 }
@@ -314,5 +316,6 @@ void SdFirmwareUpdateActivity::render(RenderLock&&) {
     }
   }
 
+  panel_trials::changedAreaOnly(true);
   renderer.displayBuffer();
 }
