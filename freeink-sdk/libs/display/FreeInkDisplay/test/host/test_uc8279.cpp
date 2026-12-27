@@ -79,8 +79,32 @@ static Net imageTrips(uint8_t trials) {
   return {ledger(b, trips, 0x80), ledger(b, trips, 0x01)};
 }
 
-// xteink-pokemon: TRIAL_X3_BALANCED: a gray image opened and left while awake adds no net drive, and sleep / wake trips
-// stay as they are without it. (Without it, the images' one-way drive of white pixels happens to cancel that of a black
+// xteink-pokemon: a text page, a Direct gray image, another page, then (if asked) a third page straight after it; whole
+// screens of `first`, `next` and `last`. Net frames of one pixel from the first paint on.
+static long imageBetween(uint8_t trials, uint8_t first, uint8_t next, const uint8_t* last = nullptr) {
+  using namespace freeink;
+  constexpr size_t n = 792 / 8 * 528;
+  EpdBus b;
+  Uc8279Driver d;
+  std::vector<uint8_t> page(n, first), lsb(n, 0xAA), msb(n, 0xCC);
+  const auto show = [&](uint8_t value) {
+    page.assign(n, value);
+    d.display(b, page.data(), nullptr, RefreshMode::Half, false);
+  };
+  d.setPanelTrials(trials);
+  d.begin(b);
+  show(first);
+  d.beginGrayscale(b, page.data(), GrayscaleMode::Direct, RefreshMode::Half, false);
+  d.copyGrayscaleLsb(b, lsb.data());
+  d.copyGrayscaleMsb(b, msb.data());
+  d.displayGray(b, page.data(), true, nullptr, true);
+  show(next);
+  if (last) show(*last);
+  return ledger(b, 0, 0x80);
+}
+
+// xteink-pokemon: TRIAL_X3_BALANCED: a gray image opened and left while awake adds no net drive if the same page comes
+// back, and sleep / wake trips stay as they are without it. (Without it, the images' one-way drive of white pixels happens to cancel that of a black
 // sleep screen, so in that one mix the white pixel ends with more net drive with the trial on: what the sleep leaves.)
 static void testBalanced() {
   constexpr uint8_t on = freeink::PanelDriver::TRIAL_X3_BALANCED;
@@ -91,6 +115,14 @@ static void testBalanced() {
   const Net images = imageTrips(on);
   compare("6 gray image trips awake", imageTrips(0), images);
   assert(images.black == 0 && images.white == 0);
+  // Another page after the image: what the page before left on a pixel is not paid back with the trial on.
+  constexpr uint8_t white = 0xFF, black = 0x00;
+  const long erasedOff = imageBetween(0, black, white), erasedOn = imageBetween(on, black, white);
+  const long inkedOff = imageBetween(0, white, black, &white), inkedOn = imageBetween(on, white, black, &white);
+  std::cout << "black, image, white: " << erasedOff << " off, " << erasedOn << " on" << std::endl
+            << "white, image, black, white: " << inkedOff << " off, " << inkedOn << " on" << std::endl;
+  assert(erasedOff == 0 && erasedOn == 26);
+  assert(inkedOff == 26 && inkedOn == -26);
   for (uint8_t sleep : {0xFF, 0x00}) {
     const char* screen = sleep ? "white" : "black";
     const Net off = sleepTrips(0, sleep, false), trial = sleepTrips(on, sleep, false);
