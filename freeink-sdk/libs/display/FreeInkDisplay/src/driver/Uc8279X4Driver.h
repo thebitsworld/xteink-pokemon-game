@@ -23,6 +23,8 @@
 // external 5x49 LUTs for AA grayscale (REG=1). BUSY_N is low while busy;
 // production waits one tick and then polls until it returns HIGH.
 
+#include <BoardConfig.h>  // xteink-pokemon
+
 #include "PanelDriver.h"
 
 namespace freeink {
@@ -144,7 +146,12 @@ class Uc8279X4Driver : public PanelDriver {
   void displayTextPage(EpdBus& bus, bool turnOff);
   uint8_t _trials = 0;  // xteink-pokemon: setPanelTrials()
   bool cleanFromWhite() const { return _stockText || (_trials & TRIAL_CLEAN_FROM_WHITE); }
-  bool turnChangedOnly() const { return _stockText || (_trials & TRIAL_TURN_CHANGED_ONLY); }
+  // The trial leaves out the whole ZHX family; the X4 Classic only 0x68, as upstream.
+  bool turnChangedOnly() const {
+    const uint8_t variant = BoardConfig::ACTIVE.displayControllerVariant;
+    if (_stockText) return variant != 0x68;
+    return (_trials & TRIAL_TURN_CHANGED_ONLY) && !(variant >= 0x67 && variant <= 0x69);
+  }
   void initController(EpdBus& bus);
   void startBwRefresh(EpdBus& bus, bool fast);
   // Stream a framebuffer into a RAM plane: 0xFF padding for gates before the

@@ -125,10 +125,11 @@ void Uc8279Driver::display(EpdBus& bus, const uint8_t* fb, const uint8_t* prev, 
 bool Uc8279Driver::displayStart(EpdBus &bus, const uint8_t *fb,
                                 const uint8_t *prev, RefreshMode mode,
                                 bool turnOff) {
-  // xteink-pokemon: TRIAL_X3_BALANCED. With no binary OLD frame, OLD gets the target too, so the clean bank runs only
-  // its two held rows, which drive as many frames one way as the other and end on the target. White there selects the
-  // one-way row for every black pixel, and the net drive adds up over sleep image <-> page round trips.
-  const bool balanced = (_trials & TRIAL_X3_BALANCED) && (_directGrayOnPanel || !_oldPlaneValid);
+  // xteink-pokemon: TRIAL_X3_BALANCED. Over a Direct gray image OLD gets the target too, so the clean bank runs only its
+  // two held rows, which drive as many frames one way as the other and end on the target: opening and leaving an image
+  // adds no net drive. Not for the first paint after a wake, as upstream does: there the one-way row of a black pixel
+  // (+26 frames) is what pays back the clean to a white sleep screen (-26), and without it that debt grows every sleep.
+  const bool balanced = (_trials & TRIAL_X3_BALANCED) && _directGrayOnPanel;
   const bool paintDestination = _directGrayOnPanel && !balanced;
   _directGrayOnPanel = false;
   _directGrayPass = false;

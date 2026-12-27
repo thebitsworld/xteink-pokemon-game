@@ -328,12 +328,13 @@ class PanelDriver {
     // a Fast after gray from the shown frame, instead of the target's inverse
     // (382756a8b, 3cd2fb733). The X4 Classic always does.
     TRIAL_CLEAN_FROM_WHITE = 1 << 1,
-    // X4 / X4 Pro UC8179 and UC8279 except ZHX 0x68: reader page turns run
+    // X4 / X4 Pro UC8179 and UC8279 except ZHX 0x67-0x69: reader page turns run
     // stock's tables, which leave held pixels alone (382756a8b, 07d33cae1).
     // The X4 Classic always does.
     TRIAL_TURN_CHANGED_ONLY = 1 << 2,
-    // X3 UC8279d: a paint with no known OLD frame (cold, or over a Direct gray
-    // image) is one balanced clean instead of one-way drive (d87e42324).
+    // X3 UC8279d: a paint over a Direct gray image is one balanced clean
+    // instead of two refreshes with one-way drive (d87e42324, without its cold
+    // paint after a wake: see Uc8279Driver::displayStart).
     TRIAL_X3_BALANCED = 1 << 3,
   };
   virtual void setPanelTrials(uint8_t bits) { (void)bits; }

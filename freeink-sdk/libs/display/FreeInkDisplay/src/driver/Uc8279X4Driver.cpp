@@ -584,8 +584,7 @@ void Uc8279X4Driver::startBwRefresh(EpdBus& bus, bool fast) {
 
   // xteink-pokemon: stock's reader page turn on the X4 Classic drives only the pixels that change; the built-in DU tops
   // up held ones every turn. ZHX 0x68 keeps the built-in one, as upstream.
-  const bool turnTables = fast && !externalDu && _readerRefresh && turnChangedOnly() &&
-                          BoardConfig::ACTIVE.displayControllerVariant != 0x68;
+  const bool turnTables = fast && !externalDu && _readerRefresh && turnChangedOnly();
   if (turnTables) {
     for (uint8_t t = 0; t < 5; ++t) {
       uint8_t table[GRAY_LUT_LEN] = {};

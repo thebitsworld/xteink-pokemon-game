@@ -624,6 +624,7 @@ void SleepActivity::onEnter() {
   if (panel_trials::on(panel_trials::SLEEP_FROM_WHITE) && sleepScreen != CrossPointSettings::SLEEP_SCREEN_MODE::BLANK &&
       sleepScreen != CrossPointSettings::SLEEP_SCREEN_MODE::OVERLAY) {
     renderer.clearScreen();
+    const panel_trials::AddedClean fromWhite;
     renderer.displayBuffer(HalDisplay::HALF_REFRESH);
   }
 #endif

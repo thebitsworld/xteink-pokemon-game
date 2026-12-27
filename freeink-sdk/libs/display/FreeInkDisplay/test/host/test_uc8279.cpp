@@ -27,17 +27,45 @@ static long ledger(const freeink::EpdBus& bus, size_t from, uint8_t mask) {
   return net;
 }
 
-// xteink-pokemon: TRIAL_X3_BALANCED: paints without a known OLD frame leave no net drive and take one refresh.
-static void testBalanced(uint8_t trials) {
+struct Net {
+  long black, white;  // net frames of a pixel that is black ink / white paper on the page
+};
+
+// xteink-pokemon: ten trips of waking to one page and going to deep sleep under a `sleepByte` screen, with a Direct
+// gray image opened and left in each trip if asked.
+static Net sleepTrips(uint8_t trials, uint8_t sleepByte, bool image) {
   using namespace freeink;
   constexpr size_t n = 792 / 8 * 528;
   EpdBus b;
   Uc8279Driver d;
-  std::vector<uint8_t> page(n, 0x0F), lsb(n, 0xAA), msb(n, 0xCC);  // bit 7 black ink, bit 0 white paper
+  std::vector<uint8_t> page(n, 0x0F), sleep(n, sleepByte), lsb(n, 0xAA), msb(n, 0xCC);
+  d.setPanelTrials(trials);
+  for (int trip = 0; trip < 10; ++trip) {
+    d.begin(b);
+    d.display(b, page.data(), nullptr, RefreshMode::Fast, false);
+    if (image) {
+      d.beginGrayscale(b, page.data(), GrayscaleMode::Direct, RefreshMode::Half, false);
+      d.copyGrayscaleLsb(b, lsb.data());
+      d.copyGrayscaleMsb(b, msb.data());
+      d.displayGray(b, page.data(), false, nullptr, true);
+      d.display(b, page.data(), nullptr, RefreshMode::Fast, false);
+    }
+    d.display(b, sleep.data(), nullptr, RefreshMode::Half, true);
+    d.deepSleep(b);
+  }
+  return {ledger(b, 0, 0x80), ledger(b, 0, 0x01)};
+}
+
+// xteink-pokemon: a page shown again and again after a Direct gray image, awake.
+static Net imageTrips(uint8_t trials) {
+  using namespace freeink;
+  constexpr size_t n = 792 / 8 * 528;
+  EpdBus b;
+  Uc8279Driver d;
+  std::vector<uint8_t> page(n, 0x0F), lsb(n, 0xAA), msb(n, 0xCC);
   d.setPanelTrials(trials);
   d.begin(b);
   d.display(b, page.data(), nullptr, RefreshMode::Full, false);
-  const long coldBlack = ledger(b, 0, 0x80), coldWhite = ledger(b, 0, 0x01);
   const size_t trips = b.drfs.size();
   for (int trip = 0; trip < 6; ++trip) {
     d.beginGrayscale(b, page.data(), GrayscaleMode::Direct, RefreshMode::Half, false);
@@ -48,10 +76,32 @@ static void testBalanced(uint8_t trials) {
     d.display(b, page.data(), nullptr, RefreshMode::Full, false);
     assert(b.refreshes == before + (trials ? 1 : 2) && b.newPlane == page && b.oldPlane == page);
   }
-  const long black = ledger(b, trips, 0x80), white = ledger(b, trips, 0x01);
-  std::cout << "trials " << int(trials) << ": net frames, cold " << coldBlack << " / " << coldWhite
-            << ", six gray-page trips " << black << " / " << white << " (black / white pixel)\n";
-  if (trials) assert(coldBlack == 0 && coldWhite == 0 && black == 0 && white == 0);
+  return {ledger(b, trips, 0x80), ledger(b, trips, 0x01)};
+}
+
+// xteink-pokemon: TRIAL_X3_BALANCED: a gray image opened and left while awake adds no net drive, and sleep / wake trips
+// stay as they are without it. (Without it, the images' one-way drive of white pixels happens to cancel that of a black
+// sleep screen, so in that one mix the white pixel ends with more net drive with the trial on: what the sleep leaves.)
+static void testBalanced() {
+  constexpr uint8_t on = freeink::PanelDriver::TRIAL_X3_BALANCED;
+  const auto compare = [&](const char* what, Net off, Net trial) {
+    std::cout << what << ": black / white pixel " << off.black << " / " << off.white << " off, " << trial.black
+              << " / " << trial.white << " on" << std::endl;
+  };
+  const Net images = imageTrips(on);
+  compare("6 gray image trips awake", imageTrips(0), images);
+  assert(images.black == 0 && images.white == 0);
+  for (uint8_t sleep : {0xFF, 0x00}) {
+    const char* screen = sleep ? "white" : "black";
+    const Net off = sleepTrips(0, sleep, false), trial = sleepTrips(on, sleep, false);
+    const Net imagesOff = sleepTrips(0, sleep, true), imagesTrial = sleepTrips(on, sleep, true);
+    std::cout << screen << " sleep screen, ";
+    compare("10 trips", off, trial);
+    std::cout << screen << " sleep screen, ";
+    compare("10 trips with a gray image", imagesOff, imagesTrial);
+    assert(trial.black == off.black && trial.white == off.white);
+    assert(imagesTrial.black == off.black && imagesTrial.white == off.white);
+  }
 }
 
 // xteink-pokemon: everything the X3's UC8279d driver sends over one long session, as one hash.
@@ -88,8 +138,7 @@ static uint64_t sessionHash() {
 }
 
 int main() {
-  testBalanced(0);
-  testBalanced(freeink::PanelDriver::TRIAL_X3_BALANCED);
+  testBalanced();
   // The bytes this panel got before 2026-12-26.
   const uint64_t session = sessionHash();
   if (session != 0xfb1b7019b7b5b9b5) std::cout << std::hex << "session 0x" << session << std::dec << std::endl;

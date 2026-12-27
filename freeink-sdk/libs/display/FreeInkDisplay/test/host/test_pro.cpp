@@ -1629,12 +1629,31 @@ static void testPanelTrials() {
     assert(white.half[i].command == 0x10 && white.half[i].bytes == Bytes(60000, 0xFF));
   }
   assert(differs == 1);
-  // Reader turns: five tables more, nothing on other screens; ZHX 0x68 keeps its own waveform.
+  // Reader turns: five tables more, nothing on other screens; ZHX 0x67-0x69 keep their own waveform.
   assert(same(held.half, off.half) && same(held.uiFast, off.uiFast));
-  const bool zhx = !uc8179 && BoardConfig::ACTIVE.displayControllerVariant == 0x68;
+  const bool zhx = !uc8179 && BoardConfig::ACTIVE.displayControllerVariant >= 0x67 &&
+                   BoardConfig::ACTIVE.displayControllerVariant <= 0x69;
   assert(zhx ? same(held.turn, off.turn) : held.turn.size() == off.turn.size() + 5);
   for (const Step* s : {&white, &held})
     assert(voltages(s->half) == voltages(off.half) && voltages(s->turn) == voltages(off.turn));
+
+  // The white clean the firmware can add before the sleep picture (panel_trials::AddedClean): the bit set for that one
+  // refresh. White over a white OLD plane, then the picture's Half byte for byte as without any of this.
+  Driver d;
+  EpdBus bus;
+  d.begin(bus);
+  d.display(bus, a.data(), nullptr, RefreshMode::Full, false);
+  d.setPanelTrials(PanelDriver::TRIAL_CLEAN_FROM_WHITE);
+  bus.clear();
+  d.display(bus, Bytes(48000, 0xFF).data(), nullptr, RefreshMode::Half, false);
+  unsigned planes = 0;
+  for (const auto& w : bus.writes)
+    if (w.command == 0x10 || w.command == 0x13) ++planes, assert(w.bytes == Bytes(60000, 0xFF));
+  assert(planes == 3);  // OLD and NEW, then OLD again as the next refresh's baseline
+  d.setPanelTrials(0);
+  bus.clear();
+  d.display(bus, b.data(), nullptr, RefreshMode::Half, false);
+  assert(same(bus.writes, off.half));
 }
 
 int main(int argc, char** argv) {
@@ -1658,7 +1677,7 @@ int main(int argc, char** argv) {
   testUc8179ChangedOnly();
   for (auto board : {BoardConfig::Board::XteinkX4, BoardConfig::Board::XteinkX4Pro}) {
     BoardConfig::ACTIVE.board = board;
-    for (uint8_t variant : {0x02, 0x68}) {
+    for (uint8_t variant : {0x02, 0x67, 0x68, 0x69}) {
       BoardConfig::ACTIVE.displayControllerVariant = variant;
       testPanelTrials<Uc8179Driver>();
       testPanelTrials<Uc8279X4Driver>();
