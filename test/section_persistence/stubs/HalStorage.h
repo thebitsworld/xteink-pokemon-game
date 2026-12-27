@@ -16,6 +16,8 @@ using oflag_t = uint8_t;
 inline constexpr oflag_t O_RDONLY = 0;
 inline constexpr oflag_t O_RDWR = 1;
 inline constexpr oflag_t O_CREAT = 2;
+inline constexpr oflag_t O_WRONLY = 4;
+inline constexpr oflag_t O_APPEND = 8;
 
 struct HostFileData {
   std::vector<uint8_t> bytes;
@@ -132,7 +134,10 @@ class HalStorage {
       found->second->failAt = failWrite ? 0 : std::numeric_limits<size_t>::max();
       failWrite = false;
     }
-    return found == files_.end() ? HalFile{} : HalFile(found->second);
+    if (found == files_.end()) return {};
+    HalFile file(found->second);
+    if (flags & O_APPEND) file.seek(file.size());
+    return file;
   }
   bool openFileForRead(const char*, const std::string& path, HalFile& file) {
     file = open(path.c_str(), O_RDONLY);

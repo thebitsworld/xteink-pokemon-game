@@ -2838,11 +2838,9 @@ void EpubReaderActivity::onEnter() {
   APP_STATE.saveToFile();
   const RecentBook::CoverState coverState =
       epub->hasCoverImage() ? RecentBook::CoverState::Unknown : RecentBook::CoverState::Missing;
-  if (!skipRecentBookUpdateOnEntry) {
-    RECENT_BOOKS.addOrUpdateBook(epub->getPath(), epub->getTitle(), epub->getAuthor(),
-                                 coverState == RecentBook::CoverState::Missing ? "" : epub->getThumbBmpPath(),
-                                 coverState);
-  }
+  // Looks for every recent book on the card and writes the list: after the first page where the RAM allows it.
+  recentBookUpdatePending = !skipRecentBookUpdateOnEntry;
+  if (!cover_worker::enabled()) flushRecentBookUpdate();
 
   showOpeningFeedback();
   // The Library / Today / Carousel cover, made now if missing: before the first page is laid out the heap has its
@@ -2856,7 +2854,17 @@ void EpubReaderActivity::onEnter() {
   requestUpdate();
 }
 
+void EpubReaderActivity::flushRecentBookUpdate() {
+  if (!recentBookUpdatePending || !epub) return;
+  recentBookUpdatePending = false;
+  const bool hasCover = epub->hasCoverImage();
+  RECENT_BOOKS.addOrUpdateBook(epub->getPath(), epub->getTitle(), epub->getAuthor(),
+                               hasCover ? epub->getThumbBmpPath() : "",
+                               hasCover ? RecentBook::CoverState::Unknown : RecentBook::CoverState::Missing);
+}
+
 void EpubReaderActivity::onExit() {
+  flushRecentBookUpdate();
 #if CROSSINK_TTS
   // Leaving the book is what ends reading aloud. stop() only waits for the speech tasks, which never take the
   // render lock.
@@ -2931,6 +2939,7 @@ void EpubReaderActivity::onExit() {
 }
 
 void EpubReaderActivity::openReaderMenu() {
+  flushRecentBookUpdate();  // the screens behind the menu read the list
   clearPendingManualPageTurns();
   int chapterPage = 0;
   int chapterPageCount = 0;
@@ -3233,10 +3242,19 @@ void EpubReaderActivity::idlePrewarmNextPage() {
   const int ttfFontId = activeSectionFontId != 0 ? activeSectionFontId : SETTINGS.getReaderFontId();
   if (auto* manager = renderer.getFontCacheManager(); manager && manager->isScalableFont(ttfFontId)) {
     idlePrewarmTtf(ttfFontId, *manager);
+#if CROSSINK_PAGE_AHEAD
+    if (idleTtfOffset > 1) drawNextPageAhead();  // the next page's glyphs are ready
+#endif
     return;
   }
 #endif
 
+#if CROSSINK_PAGE_AHEAD
+  if (section && section->isBuilding()) {
+    drawNextPageAhead();  // a long chapter is laid out a few pages ahead of the reader and waits there
+    return;
+  }
+#endif
   if (!section || section->isBuilding() || activeFootnotePreview || automaticPageTurnActive ||
       !renderer.hasFrameBuffer() || lastRenderCompleteMs == 0 ||
       (millis() - lastRenderCompleteMs) < IDLE_SD_FONT_PREWARM_DELAY_MS) {
@@ -3267,6 +3285,9 @@ void EpubReaderActivity::idlePrewarmNextPage() {
                                                    IDLE_PAGE_READ_AHEAD_MIN_MAX_ALLOC_NO_PSRAM));
   const bool hadReadAhead = section->hasPrefetchedPage(nextPage);
   if (!fontPrewarmDue && !pageReadAheadDue) {
+#if CROSSINK_PAGE_AHEAD
+    drawNextPageAhead();
+#endif
     return;
   }
 
@@ -3308,6 +3329,133 @@ void EpubReaderActivity::idlePrewarmNextPage() {
     LOG_DBG("ERS", "Next page read ahead: spine=%d page=%d in %lums", currentSpineIndex, nextPage, loadMs);
   }
 }
+
+#if CROSSINK_PAGE_AHEAD
+#if !CROSSINK_GRAY_PAIR
+#error "CROSSINK_PAGE_AHEAD draws both gray planes at once: turn it off together with CROSSINK_GRAY_PAIR"
+#endif
+PageAhead::Key EpubReaderActivity::pageAheadKey(const int page) const {
+  PageAhead::Key key;
+  key.section = section.get();
+  key.spine = currentSpineIndex;
+  key.page = page;
+  key.layout = section->layoutSignature();
+  key.font = shownPageLayout.font;
+  key.left = shownPageLayout.left;
+  key.top = shownPageLayout.top;
+  key.orientation = static_cast<uint8_t>(renderer.getOrientation());
+  key.textDarkness = SETTINGS.textDarkness;
+  key.background = ReaderUtils::readerBackgroundColor();
+  key.inverted = renderer.isDisplayInverted();
+  key.foregroundBlack = ReaderUtils::readerForegroundBlack();
+  return key;
+}
+
+void EpubReaderActivity::drawNextPageAhead() {
+  // Called with RenderLock held and the page on screen for a while. One step a call, so the lock is free between them:
+  // the page and room for its planes, its glyphs, its text, both gray planes. A key stops a plane between two lines of
+  // text; a page that is done or refused costs a comparison from then on.
+  if (!section || sectionBuildWantsTick() || activeFootnotePreview || automaticPageTurnActive || onCoverPage ||
+      !renderer.hasFrameBuffer() || pageBufferStale.load(std::memory_order_relaxed) || shownPageLayout.font == 0 ||
+      lastRenderCompleteMs == 0 || (millis() - lastRenderCompleteMs) < IDLE_SD_FONT_PREWARM_DELAY_MS) {
+    return;
+  }
+#if CROSSINK_TTS
+  // Every sentence's highlight repaints the page and drops the one drawn ahead: it would be drawn again and again
+  // while the voice needs the CPU.
+  if (READ_ALOUD.isActive() && !READ_ALOUD.isPaused()) return;
+#endif
+  // A turn moves on before its render runs: the page drawn for it must still be here then.
+  if (shownPageLayout.spine != currentSpineIndex || shownPageLayout.page != section->currentPage) return;
+  const int nextPage = section->currentPage + 1;
+  // Ruled lines look at the ink already in the frame, so they cannot be drawn elsewhere.
+  if (nextPage >= section->pageCount || pageBackground::enabled(SETTINGS.ruledLines)) return;
+  const auto key = pageAheadKey(nextPage);
+  // Only a turn that shows gray at once can use gray planes; a cleanup turn draws its own.
+  const bool gray = shownPageLayout.gray && pagesUntilFullRefresh > 1;
+  auto step = pageAhead.nextStep(key, gray);
+  if (step == PageAhead::Step::Settled) return;
+  const auto inputPending = [](void* context) {
+#ifndef SIMULATOR
+    if (InputWake::hasPendingEdge() || InputWake::hasPendingButtons()) return true;
+#else
+    if (PageAhead::simulatedKey()) return true;
+#endif
+    return static_cast<EpubReaderActivity*>(context)->mappedInput.hasPendingActivity();
+  };
+  if (inputPending(this)) return;
+
+  auto* fcm = renderer.getFontCacheManager();
+  const auto giveUp = [&] {
+#if CROSSINK_PAGE_AHEAD_CHECK
+    const auto heap = MemoryBudget::snapshot();
+    LOG_INF("AHEAD", "Page %d not drawn ahead: refused in step %u (internal free=%u max=%u)", nextPage,
+            static_cast<unsigned>(step), heap.freeHeap, heap.maxAllocHeap);
+#endif
+    pageAhead.refuse(key, gray);
+    if (pageAheadPage) section->keepPrefetchedPage(nextPage, std::move(pageAheadPage));
+  };
+  if (step == PageAhead::Step::Prepare || !pageAheadPage) {
+    const size_t planeBytes = static_cast<size_t>(renderer.getDisplayWidthBytes()) * renderer.getDisplayHeight();
+    pageAheadPage = section->loadPage(nextPage);
+    if (!pageAheadPage || !fcm || pageAheadPage->hasImages() || planeBytes != renderer.getBufferSize() ||
+        !pageAhead.prepare(key, gray, pageAheadPage->hasText(), planeBytes)) {
+      giveUp();
+    }
+    return;
+  }
+
+  const unsigned long startedAt = millis();
+  const HalPowerManager::Lock fullSpeed;
+  const GfxRenderer::TextDarknessScope darkness(renderer, SETTINGS.textDarkness);
+  const auto drawText = [&] {
+    return pageAheadPage->renderText(renderer, key.font, key.left, key.top, key.foregroundBlack, inputPending, this);
+  };
+  if (step == PageAhead::Step::Glyphs && renderer.isSdCardFont(key.font) &&
+      !MemoryBudget::hasHeap(MemoryBudget::snapshot(), IDLE_SD_FONT_PREWARM_MIN_FREE,
+                             IDLE_SD_FONT_PREWARM_MIN_MAX_ALLOC)) {
+    giveUp();
+    return;
+  }
+  auto glyphs = fcm->createPrewarmScope();
+  if (!drawText()) return;
+  // Reads what is missing from the card in the Glyphs step only: later steps find it in RAM.
+  if (!glyphs.endScanAndPrewarm()) {
+    giveUp();
+    return;
+  }
+  if (step != PageAhead::Step::Glyphs) {
+    if (inputPending(this)) return;
+    const bool text = step == PageAhead::Step::Text;
+    renderer.setRenderMode(text ? GfxRenderer::BW : GfxRenderer::GRAYSCALE_LSB);
+    if (text) {
+      renderer.beginStripTarget(pageAhead.bw(), 0, renderer.getDisplayHeight());
+    } else {
+      renderer.beginGrayPairTarget(pageAhead.lsb(), pageAhead.msb());
+    }
+    renderer.clearScreen(text ? key.background : 0x00);
+    const bool drawn = drawText();
+    renderer.endStripTarget();
+    renderer.setRenderMode(GfxRenderer::BW);
+    if (!drawn) return;
+#if CROSSINK_PAGE_AHEAD_CHECK
+    ++PageAhead::planesDrawn;
+#endif
+  }
+#if CROSSINK_PAGE_AHEAD_CHECK && !defined(SIMULATOR)
+  // The least this task ever had left, so far. A TTF font is the worst case.
+  LOG_INF("AHEAD", "Page %d step %u in %lu ms; stack of %s: %u bytes never used", nextPage,
+          static_cast<unsigned>(step), millis() - startedAt, pcTaskGetName(nullptr),
+          static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)));
+#endif
+  pageAhead.advance();
+  step = pageAhead.nextStep(key, gray);
+  LOG_DBG("ERS", "Next page ahead: spine=%d page=%d next step=%u in %lums", currentSpineIndex, nextPage,
+          static_cast<unsigned>(step), millis() - startedAt);
+  // The turn needs the page's notes and words; a chapter still laid out reads them again, as before.
+  if (step == PageAhead::Step::Settled) section->keepPrefetchedPage(nextPage, std::move(pageAheadPage));
+}
+#endif
 
 #if CROSSINK_SCALABLE_FONTS
 namespace {
@@ -3553,6 +3701,15 @@ void EpubReaderActivity::loop() {
   // reading without an actual page turn in between.
   reading_companions::checkpointIfDue(millis());
   if (mappedInput.hasPendingActivity() || RenderLock::peek()) statsSaveDelay.defer(millis());
+  if (recentBookUpdatePending && lastRenderCompleteMs != 0 && millis() - lastRenderCompleteMs >= RECENTS_IDLE_MS &&
+      !mappedInput.hasPendingActivity()) {
+    RenderLock lock(*this, RenderLock::Mode::Try);
+    if (lock.ownsLock()) {
+      // The idle clock may be down already, and this looks every recent book up in its folder.
+      const HalPowerManager::Lock fullSpeed;
+      flushRecentBookUpdate();
+    }
+  }
   pluginEvents.pollWhenIdle(getCurrentBookPath());
   flushPendingSyncMark();
   if (keptOffer && !keptOfferShown && offerKeptPosition()) return;
@@ -3717,14 +3874,34 @@ void EpubReaderActivity::loop() {
         !backgroundBuildYieldForInput.load(std::memory_order_relaxed) && sectionBuildWantsTick() &&
         (section->isPartial() || section->activeBuildHasCaughtReadablePages())) {
       releaseGrayscaleStripScratch();
-      if (backgroundSectionBuildHasHeap()) {
+      const auto prewarm = [this] {
+#if CROSSINK_PAGE_AHEAD_CHECK
+        const bool unpacking = section->stagedRestPending();
+        const unsigned long startedAt = millis();
+        const bool more = section->prewarmSomeMore();
+        if (unpacking) LOG_INF("AHEAD", "Part of the chapter unpacked in %lu ms", millis() - startedAt);
+        return more;
+#else
+        return section->prewarmSomeMore();
+#endif
+      };
+      const bool layoutHasHeap = backgroundSectionBuildHasHeap();
+      // Too little RAM to lay out is enough to unpack: a chapter not unpacked to its end keeps nothing when it is left,
+      // and would be started from nothing at every opening.
+      const bool unpackOnly = !layoutHasHeap && section->stagedRestPending() &&
+                              BackgroundBuildMemoryGuard::canUnpack(MemoryBudget::snapshot());
+      if (unpackOnly) {
+        // The loop is not kept hot for this, so the idle clock may be down already.
+        const HalPowerManager::Lock fullSpeed;
+        prewarm();
+      } else if (layoutHasHeap) {
         // The idle clock may be down already (IDLE_POWER_SAVING_MS); the main loop raises it only after this pass.
         const HalPowerManager::Lock fullSpeed;
         const uint32_t loansBefore = renderer.frameBufferLoanCount();
         // Keep two ready pages ahead before spending a tick on optional font work.
         const bool prewarmed = section->activeBuildHasCaughtReadablePages() &&
                                static_cast<int>(section->pageCount) > section->currentPage + 2 &&
-                               section->prewarmSomeMore();
+                               prewarm();
         const bool built = prewarmed || section->buildSomeMore(BACKGROUND_BUILD_PAGES_PER_TICK);
         invalidatePageBufferAfterBuild(loansBefore);
         if (!built) {
@@ -3846,6 +4023,7 @@ void EpubReaderActivity::loop() {
   // screen. Acts only on the transition (guarded by recentsEntryRemoved), no per-frame writes.
   if (SETTINGS.removeReadBooksFromRecents) {
     if (atEndOfBook && !recentsEntryRemoved) {
+      recentBookUpdatePending = false;
       recentsEntryRemoved = RECENT_BOOKS.removeByPath(epub->getPath());
     } else if (!atEndOfBook && recentsEntryRemoved) {
       RECENT_BOOKS.addOrUpdateBook(epub->getPath(), epub->getTitle(), epub->getAuthor(), epub->getThumbBmpPath());
@@ -6571,6 +6749,7 @@ void EpubReaderActivity::setBookCompleted(bool isCompleted) {
   if (isCompleted) {
     completionPromptShown = true;
     if (SETTINGS.removeReadBooksFromRecents) {
+      recentBookUpdatePending = false;
       RECENT_BOOKS.removeByPath(epub->getPath());
     }
     if (SETTINGS.moveFinishedToReadFolder && !isInReadFolder(epub->getPath())) {
@@ -7016,6 +7195,9 @@ void EpubReaderActivity::pageTurn(bool isForwardTurn, const char* source) {
     // the live pageCount alone would mistake the build watermark for the end of a giant spine.
     if (section->currentPage < section->pageCount - 1 || section->isBuilding() || section->isPartial()) {
       section->currentPage++;
+#if CROSSINK_PAGE_AHEAD
+      pendingForwardTurn = true;
+#endif
     } else {
       if (shouldQueueCompletionPromptOnChapterExit()) {
         clearPendingManualPageTurns();
@@ -7085,6 +7267,21 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     EpubReaderActivity& reader;
     ~FlushStatsOnReturn() { reader.flushDeferredReadingStats(false); }
   } flushStats{*this};
+#if CROSSINK_PAGE_AHEAD
+  // A page drawn ahead serves the render right after the turn to it. Any other repaint - a setting, a highlight, a
+  // jump, a return from a menu - drops it.
+  renderFollowsTurn = std::exchange(pendingForwardTurn, false);
+  if (!renderFollowsTurn || !section) pageAhead.drop();
+  // Not finished: the turn still need not read the page again. Two turns before this render ask for another page.
+  if (auto page = std::move(pageAheadPage);
+      page && renderFollowsTurn && section && pageAhead.isFor(section.get(), section->currentPage)) {
+    section->keepPrefetchedPage(section->currentPage, std::move(page));
+  }
+  const ScopedCleanup dropPageAhead{[this] {
+    renderFollowsTurn = false;
+    pageAhead.drop();
+  }};
+#endif
   // xteink-pokemon (Metalio Plus): only the render that follows a turn wipes its page in.
   renderPageWipeTurn = pendingPageWipeTurn;
   pendingPageWipeTurn = 0;
@@ -7415,18 +7612,26 @@ void EpubReaderActivity::render(RenderLock&& lock) {
               showPopup = !targetAvailable && ((spineBytes > BUILD_POPUP_BYTE_THRESHOLD && willInflate) ||
                                                target > BUILD_POPUP_PAGE_THRESHOLD);
             }
+            const bool willDefer = !anchorJump && !pendingRelayoutReposition;
+            // The chapter's first page is what is waited for: unpack only what it needs (readers with PSRAM). That is
+            // quick enough to come without an Indexing notice, unless BUILD_POPUP_DEADLINE_MS says otherwise.
+            buildOptions.stageChapter = willDefer && target == 0 && willInflate && !buildOptions.isPreview() &&
+                                        Section::canStageChapter(spineBytes);
+            showPopup = showPopup && !buildOptions.stageChapter;
             if (showPopup) {
               showIndexingPopup();
             }
             buildPopupPending = !showPopup;
-            buildOptions.deferAdvancePrewarm = !anchorJump && !pendingRelayoutReposition &&
+            buildOptions.deferAdvancePrewarm = willDefer &&
                                                target != std::numeric_limits<uint16_t>::max() &&
                                                !buildOptions.isPreview();
             const unsigned long buildStartMs = millis();
             bool started;
             {
               GfxRenderer::FrameBufferLoan loan(renderer);
-              started = section->startBuild(spec, buildOptions, [this] { showBuildPopup(); });
+              started = section->startBuild(spec, buildOptions, [&] {
+                if (!buildOptions.stageChapter || millis() - buildStartMs >= BUILD_POPUP_DEADLINE_MS) showBuildPopup();
+              });
             }
             if (started) {
               bool buildFailed = false;
@@ -8528,6 +8733,12 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
                             page->hasText() &&
                             !sdFontSystem.fontUsesMonochromeRaster(renderer, fontId, SETTINGS.sdFontFamilyName);
   const int contentBottom = renderer.getScreenHeight() - orientedMarginBottom;
+#if CROSSINK_PAGE_AHEAD
+  if (updatePanel) {
+    shownPageLayout = {fontId, orientedMarginLeft, orientedMarginTop, needsTextGrayscale, currentSpineIndex,
+                       section->currentPage};
+  }
+#endif
 
   // The pending count excludes the page currently being rendered. Decide
   // before checking image caches or materializing image data, so an
@@ -8606,8 +8817,46 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
     page->renderText(renderer, fontId, orientedMarginLeft, orientedMarginTop, foregroundBlack);
     ruling.drawPage(renderer, *page, fontId, orientedMarginTop);
   };
-  const auto composePageBuffer = [&]() {
+#if CROSSINK_PAGE_AHEAD
+  const auto drawnAhead = [&](const bool gray) {
+    return updatePanel && renderFollowsTurn && !pageHasImages && !activeFootnotePreview && !ruling.enabled(renderer) &&
+           renderer.getBufferSize() == pageAhead.planeBytes() &&
+           pageAhead.holds(pageAheadKey(section->currentPage), gray);
+  };
+#endif
+  const auto drawPageText = [&]() {
+#if CROSSINK_PAGE_AHEAD
+    if (drawnAhead(false)) {
+#if CROSSINK_PAGE_AHEAD_CHECK
+      // Draw the page the old way too: every plane must be the same, byte for byte. The one drawn ahead is shown.
+      ++PageAhead::turnsServed;
+      drawTextAndRules();
+      pageAhead.expectSame("bw", renderer.getFrameBuffer(), pageAhead.bw());
+      const auto fresh = pageAhead.lsb() ? PageAhead::allocate(pageAhead.planeBytes()) : HeapByteBuffer{};
+      if (pageAhead.lsb() && !fresh) LOG_ERR("AHEAD", "No room to check the gray planes");
+      if (fresh) {
+        for (const auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
+          renderer.setRenderMode(mode);
+          renderer.beginStripTarget(fresh.get(), 0, renderer.getDisplayHeight());
+          renderer.clearScreen(0x00);
+          page->renderText(renderer, fontId, orientedMarginLeft, orientedMarginTop, foregroundBlack);
+          renderer.endStripTarget();
+          pageAhead.expectSame("gray", fresh.get(),
+                               mode == GfxRenderer::GRAYSCALE_LSB ? pageAhead.lsb() : pageAhead.msb());
+        }
+        renderer.setRenderMode(GfxRenderer::BW);
+      }
+      LOG_INF("AHEAD", "Turns served %u, planes same %u, different %u", PageAhead::turnsServed, PageAhead::samePlanes,
+              PageAhead::differentPlanes);
+#endif
+      memcpy(renderer.getFrameBuffer(), pageAhead.bw(), pageAhead.planeBytes());
+      return;
+    }
+#endif
     drawTextAndRules();
+  };
+  const auto composePageBuffer = [&]() {
+    drawPageText();
     if (deferImageLoading) {
       page->renderImagesWithPlaceholders(renderer, fontId, orientedMarginLeft, orientedMarginTop, foregroundBlack,
                                          /*renderCachedImages=*/false, SETTINGS.imageGrayscale);
@@ -8782,9 +9031,17 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
   const bool needsAnyGrayscale = needsTextGrayscale || needsImageGrayscale;
   if (needsAnyGrayscale && !pageHasImages &&
       ReaderUtils::displayDeferredGrayscale(renderer, pagesUntilFullRefresh, deferredGrayscalePlanes, [&]() {
+#if CROSSINK_PAGE_AHEAD
+        if (needsTextGrayscale && drawnAhead(true)) {
+          memcpy(deferredGrayscalePlanes.lsb.get(), pageAhead.lsb(), pageAhead.planeBytes());
+          memcpy(deferredGrayscalePlanes.msb.get(), pageAhead.msb(), pageAhead.planeBytes());
+          finalizeBufferComposition();
+          return true;
+        }
+#endif
         composeGrayscaleBuffer();
         return true;
-      }))
+      }, /*pairTextPlanes=*/!activeFootnotePreview))
     return true;
   const bool tiledGrayscale = needsAnyGrayscale && renderer.supportsStripGrayscale();
   const bool overlapRefresh =

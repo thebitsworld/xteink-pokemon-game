@@ -18,8 +18,10 @@
 #undef class
 
 #include <GfxRenderer.h>
+#include <ZipFile.h>
 
 extern uint32_t testHyphenationIdentity;
+extern std::deque<size_t> testParseSteps;
 extern std::vector<BookMetadataCache::TocEntry> testTocEntries;
 
 namespace {
@@ -133,6 +135,103 @@ TEST_F(SectionPersistenceTest, IsolatesChapterBucketsAndIgnoresLegacyFlatCaches)
   Storage.put("/cache/content/1/32.html", {2});
   EXPECT_TRUE(next.hasHtmlCache());
   EXPECT_FALSE(first.hasHtmlCache());
+}
+
+// A long chapter unpacked while it is laid out (PLAN 214).
+class StagedSectionTest : public SectionPersistenceTest {
+ protected:
+  static constexpr auto TMP = "/cache/content/0/.tmp_0.html";
+  static constexpr auto HTML = "/cache/content/0/0.html";
+  static constexpr auto LAYOUT = "/cache/layout/0/0.bin";
+  void SetUp() override {
+    SectionPersistenceTest::SetUp();
+    ZipFileStreamReader::contents.assign(200000, 'x');
+    ZipFileStreamReader::failAt = SIZE_MAX;
+    testParseSteps = {1024, 2048, 3072, 4096, 5120};
+  }
+  void TearDown() override {
+    ZipFileStreamReader::contents.clear();
+    testParseSteps.clear();
+  }
+  static bool start(SectionHarness& harness) {
+    SectionBuildOptions options;
+    options.stageChapter = true;
+    return harness.section.startBuild(harness.spec, options);
+  }
+};
+
+TEST_F(StagedSectionTest, TheFirstPageNeedsOnlyTheFirstPart) {
+  SectionHarness harness;
+  ASSERT_TRUE(start(harness));
+  ASSERT_TRUE(harness.section.buildSomeMore(1));
+  EXPECT_EQ(harness.section.pageCount, 1);
+  EXPECT_EQ(Storage.bytes(TMP).size(), 16384U);
+  EXPECT_FALSE(Storage.exists(HTML));  // never visible at the reusable path before it is whole
+
+  // The idle reader takes the rest in slices, then the pages can be kept.
+  int slices = 0;
+  while (harness.section.prewarmSomeMore()) ASSERT_LT(++slices, 20);
+  EXPECT_EQ(slices, 6);
+  EXPECT_EQ(Storage.bytes(TMP).size(), 200000U);
+  harness.section.suspendBuild();
+  EXPECT_TRUE(harness.section.isPartial());
+  EXPECT_EQ(harness.section.pageCount, 1);
+  EXPECT_EQ(Storage.bytes(HTML).size(), 200000U);
+  EXPECT_FALSE(Storage.exists(TMP));
+}
+
+TEST_F(StagedSectionTest, LeavingEarlyKeepsNothingUnproven) {
+  SectionHarness harness;
+  ASSERT_TRUE(start(harness));
+  ASSERT_TRUE(harness.section.buildSomeMore(2));
+  harness.section.suspendBuild();
+  EXPECT_FALSE(harness.section.isPartial());
+  EXPECT_EQ(harness.section.pageCount, 0);
+  for (const char* path : {TMP, HTML, LAYOUT}) EXPECT_FALSE(Storage.exists(path)) << path;
+}
+
+TEST_F(StagedSectionTest, LowMemoryKeepsThePagesAlreadyShown) {
+  SectionHarness harness;
+  ASSERT_TRUE(start(harness));
+  ASSERT_TRUE(harness.section.buildSomeMore(2));
+  harness.section.lastLayoutAbortedForLowMemory_ = true;
+  harness.section.suspendBuild();
+  EXPECT_TRUE(harness.section.isPartial());
+  EXPECT_EQ(harness.section.pageCount, 2);
+  EXPECT_EQ(Storage.bytes(HTML).size(), 200000U);
+}
+
+TEST_F(StagedSectionTest, AFinishedLayoutKeepsTheWholeChapter) {
+  SectionHarness harness;
+  ASSERT_TRUE(start(harness));
+  ASSERT_TRUE(harness.section.buildSomeMore(0));  // the layout ends at 5,120 bytes: data after </html>
+  EXPECT_TRUE(harness.section.isBuildComplete());
+  EXPECT_EQ(harness.section.pageCount, 5);
+  EXPECT_EQ(Storage.bytes(HTML).size(), 200000U);
+  EXPECT_FALSE(Storage.exists(TMP));
+}
+
+TEST_F(StagedSectionTest, ABrokenRestIsNotStagedAgain) {
+  ZipFileStreamReader::failAt = 100000;
+  SectionHarness harness;
+  ASSERT_TRUE(start(harness));
+  ASSERT_TRUE(harness.section.buildSomeMore(1));
+  while (harness.section.prewarmSomeMore()) {
+  }
+  testParseSteps = {120000};
+  EXPECT_FALSE(harness.section.buildSomeMore(1));
+  EXPECT_FALSE(harness.section.isBuilding());
+  for (const char* path : {TMP, HTML, LAYOUT}) EXPECT_FALSE(Storage.exists(path)) << path;
+  // The retry reads the whole chapter first and fails there, before a page is shown.
+  testParseSteps = {1024};
+  EXPECT_FALSE(start(harness));
+}
+
+TEST_F(StagedSectionTest, ShortChaptersKeepTheOldPath) {
+  ZipFileStreamReader::contents.resize(96 * 1024 - 1);
+  SectionHarness harness;
+  EXPECT_FALSE(start(harness));  // the stub's whole-chapter read fails
+  EXPECT_FALSE(Storage.exists(TMP));
 }
 
 TEST_F(SectionPersistenceTest, FullCommitReopensAndResolvesMetadataAcrossAChunkBoundary) {

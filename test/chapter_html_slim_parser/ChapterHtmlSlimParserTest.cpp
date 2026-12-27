@@ -49,10 +49,23 @@ class ChapterHtmlSlimParserTest : public ::testing::TestWithParam<const char*> {
     GfxRenderer::loanActive = false;
     GfxRenderer::fileProbeHadLoan = false;
     MemoryBudget::imageAllowed = true;
+    prepareParser();
+  }
+  void prepareParser() {
     parser.currentTextBlock = std::make_unique<ParsedText>(false);
     parser.inlineStyleBuf_ = inlineStyles.data();
     parser.blockStyleBuf_ = blockStyles.data();
     parser.blockStyleCount_ = 1;
+  }
+  // A parser lays out one chapter: its text positions run on from the last one.
+  void renewParser() {
+    std::destroy_at(&parser);
+    new (&parser)
+        ChapterHtmlSlimParser{epub,  filepath, renderer, 0,  1.0f, false, false, 0, 480, 800,     false,
+                              false, false,    0,        {}, true, "",    "",    0, {},  nullptr, &cssParser};
+    inlineStyles = {};
+    blockStyles = {};
+    prepareParser();
   }
 
   void expectWordAcrossLayoutThreshold(const std::string& first, const std::string& second) {
@@ -2631,8 +2644,37 @@ class UnindexedAnchorTest : public ChapterHtmlSlimParserTest {
           out.words.emplace_back(block.wordText(i), block.wordSourceRange(i));
       }
     };
-    ASSERT_TRUE(parser.parseAndBuildPages());
+    if (stagedStep == 0) {
+      ASSERT_TRUE(parser.parseAndBuildPages());
+      return;
+    }
+    // The same file, growing as the parser asks for it.
+    whole = Storage.files[filepath];
+    Storage.files[filepath] = whole.substr(0, stagedStep);
+    parser.setStagedInput(
+        whole.size(),
+        [](void* context, const size_t wanted) {
+          auto& self = *static_cast<UnindexedAnchorTest*>(context);
+          auto& file = Storage.files[self.filepath];
+          EXPECT_LE(wanted, self.whole.size());
+          if (self.failAt && wanted > self.failAt) return false;
+          if (file.size() < wanted) file = self.whole.substr(0, std::max(wanted, file.size() + self.stagedStep));
+          return true;
+        },
+        this);
+    ASSERT_TRUE(parser.beginParse());
+    EXPECT_EQ(parser.parseTotalBytes(), whole.size());
+    ChapterHtmlSlimParser::ParseStatus status;
+    while ((status = parser.parseStep()) == ChapterHtmlSlimParser::ParseStatus::More) {
+      if (firstPageBytes == 0 && !pages.empty()) firstPageBytes = Storage.files[filepath].size();
+    }
+    finished = status == ChapterHtmlSlimParser::ParseStatus::Done && parser.finishParse();
   }
+  size_t stagedStep = 0;
+  size_t failAt = 0;
+  size_t firstPageBytes = 0;
+  std::string whole;
+  bool finished = false;
 
   // The word at the anchor's exact source position, and the page that holds it.
   std::pair<std::string, size_t> wordAt(const uint32_t source) const {
@@ -2913,6 +2955,44 @@ TEST_F(UnindexedAnchorTest, SourcePositionStaysExactAfterHiddenTextAndRuby) {
   const auto at = findAnchorTextPosition(filepath, "fn");
   ASSERT_TRUE(at.has_value());
   EXPECT_EQ(wordAt(at->sourceOffset).first, "TARGET");
+}
+
+TEST_F(UnindexedAnchorTest, StagedInputLaysOutTheSamePages) {
+  std::string body;
+  for (int i = 0; i < 4000; ++i)
+    body += "<p>Paragraph " + std::to_string(i) + " c\u00f3 d\u1ea5u &amp; <i>italic</i> words</p>";
+  ASSERT_GT(body.size(), 96U * 1024U);
+  parser.publisherFonts = PublisherFonts::Accents;  // the body font probe reads ahead
+  layOut(body);
+  const auto expected = std::move(pages);
+  ASSERT_GT(expected.size(), 100U);
+
+  // Steps on, before and after the parser's own 1,024 bytes.
+  for (const size_t step : {size_t{16384}, size_t{1000}, size_t{1025}}) {
+    pages.clear();
+    stagedStep = step;
+    firstPageBytes = 0;
+    renewParser();
+    parser.publisherFonts = PublisherFonts::Accents;
+    layOut(body);
+    ASSERT_TRUE(finished);
+    ASSERT_EQ(pages.size(), expected.size());
+    for (size_t i = 0; i < pages.size(); ++i) {
+      ASSERT_EQ(pages[i].visibleStart, expected[i].visibleStart) << i;
+      ASSERT_EQ(pages[i].words.size(), expected[i].words.size()) << i;
+      for (size_t w = 0; w < pages[i].words.size(); ++w) {
+        ASSERT_EQ(pages[i].words[w].first, expected[i].words[w].first);
+        ASSERT_EQ(pages[i].words[w].second.start, expected[i].words[w].second.start);
+      }
+    }
+    EXPECT_LT(firstPageBytes, whole.size());
+  }
+
+  pages.clear();
+  failAt = 150000;
+  renewParser();
+  layOut(body);
+  EXPECT_FALSE(finished);  // never taken for the end of the chapter
 }
 
 TEST_F(UnindexedAnchorTest, MissingAndTrailingAnchors) {

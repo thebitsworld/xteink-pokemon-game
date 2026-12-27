@@ -9,6 +9,8 @@
 #include "Epub/parsers/ChapterHtmlSlimParser.h"
 #include "sync/ProgressBookIterator.h"
 
+#include <deque>
+
 Epub::Epub(std::string path, const std::string& cacheDir) : filepath(std::move(path)), cachePath(cacheDir) {}
 Epub::~Epub() = default;
 
@@ -28,6 +30,9 @@ int Epub::getTocIndexForSpineIndex(int spine) const {
     if (testTocEntries[i].spineIndex == spine) return i;
   return -1;
 }
+bool Epub::beginStagedChapter(const std::string&, ZipFileStreamReader& stream) const {
+  return !stagedChaptersRefused && stream.begin();
+}
 bool Epub::readItemContentsToStream(const std::string&, Print&, size_t, bool) const { return false; }
 
 uint32_t testHyphenationIdentity = 1;
@@ -37,8 +42,17 @@ void Hyphenator::setPreferredLanguage(const std::string&) {}
 
 ChapterHtmlSlimParser::~ChapterHtmlSlimParser() = default;
 bool ChapterHtmlSlimParser::prewarmSectionAdvanceStep() { return false; }
-bool ChapterHtmlSlimParser::beginParse() { return false; }
-ChapterHtmlSlimParser::ParseStatus ChapterHtmlSlimParser::parseStep() { return ParseStatus::Error; }
+// The chapter bytes each layout step reads up to, one page a step; none: the parser does not start.
+std::deque<size_t> testParseSteps;
+bool ChapterHtmlSlimParser::beginParse() { return !testParseSteps.empty(); }
+ChapterHtmlSlimParser::ParseStatus ChapterHtmlSlimParser::parseStep() {
+  if (testParseSteps.empty()) return ParseStatus::Done;
+  const size_t wanted = testParseSteps.front();
+  testParseSteps.pop_front();
+  if (extendStagedInput_ && !extendStagedInput_(stagedInputContext_, wanted)) return ParseStatus::Error;
+  completePageFn(std::make_unique<Page>(), 0, 0, 0, 0);
+  return ParseStatus::More;
+}
 bool ChapterHtmlSlimParser::finishParse() { return true; }
 void ChapterHtmlSlimParser::abortParse() {}
 void ChapterHtmlSlimParser::releaseInputFile() {}

@@ -42,10 +42,11 @@ inline bool allocateDeferredGrayscalePlanes(const GfxRenderer& renderer, Deferre
 // draws one plane (clearScreen(0x00) already done, render mode set) and
 // returns false on failure, which drops the gray pass. Returns false, with
 // nothing displayed, on cleanup turns or when the panel/PSRAM cannot use this path:
-// the caller takes its blocking path.
+// the caller takes its blocking path. pairTextPlanes: renderPlane() draws only text and
+// shapes, so one call draws both planes (GfxRenderer::beginGrayPairTarget).
 template <typename PlaneFn>
 bool displayDeferredGrayscale(GfxRenderer& renderer, int& pagesUntilFullRefresh, DeferredGrayscalePlanes& planes,
-                              PlaneFn&& renderPlane) {
+                              PlaneFn&& renderPlane, [[maybe_unused]] const bool pairTextPlanes = false) {
   if (pagesUntilFullRefresh <= 1) return false;
   const bool combined = renderer.combinesGrayscaleBase();
   if (!combined && !renderer.supportsDeferredGrayscaleBase()) return false;
@@ -61,8 +62,19 @@ bool displayDeferredGrayscale(GfxRenderer& renderer, int& pagesUntilFullRefresh,
   }
   pagesUntilFullRefresh--;
   bool ok = true;
+  bool paired = false;
+#if CROSSINK_GRAY_PAIR
+  paired = pairTextPlanes && !renderer.grayPlanesAreAbsolute();
+  if (paired) {
+    renderer.setRenderMode(GfxRenderer::GRAYSCALE_LSB);
+    renderer.beginGrayPairTarget(lsb.get(), msb.get());
+    renderer.clearScreen(0x00);
+    ok = renderPlane();
+    renderer.endStripTarget();
+  }
+#endif
   for (const auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
-    if (!ok) break;
+    if (paired || !ok) break;
     renderer.setRenderMode(mode);
     renderer.beginStripTarget(mode == GfxRenderer::GRAYSCALE_LSB ? lsb.get() : msb.get(), 0,
                               renderer.getDisplayHeight());

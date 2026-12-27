@@ -1986,6 +1986,12 @@ uint8_t* Epub::readItemContentsToBytes(const std::string& itemHref, size_t* size
   return content;
 }
 
+bool Epub::beginStagedChapter(const std::string& itemHref, ZipFileStreamReader& stream) const {
+  if (stagedChaptersRefused || decryptor || itemHref.empty()) return false;
+  const std::string path = FsHelpers::normalisePath(itemHref);
+  return stream.begin(filepath, path.c_str(), 4096, &zipDirectoryCache, /*ownedPsram=*/true);
+}
+
 bool Epub::readItemContentsToStream(const std::string& itemHref, Print& out, const size_t chunkSize,
                                     const bool allowEarlyStop) const {
   if (itemHref.empty()) {

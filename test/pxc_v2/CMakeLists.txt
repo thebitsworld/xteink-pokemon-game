@@ -39,6 +39,17 @@ target_include_directories(ZipCentralDirectoryTest PRIVATE stubs ../memory_polic
 target_link_libraries(ZipCentralDirectoryTest PRIVATE gtest_main crosspoint_test_common)
 gtest_discover_tests(ZipCentralDirectoryTest)
 
+# The real unpacker: how much of a long chapter's first page needs the card (PLAN 214).
+find_package(ZLIB REQUIRED)
+add_executable(StagedChapterTest StagedChapterTest.cpp ${PXC_ROOT}/lib/ZipFile/ZipFile.cpp
+  ${PXC_ROOT}/lib/miniz/src/InflateStream.cpp ${PXC_ROOT}/lib/miniz/src/miniz_impl.c
+  ${PXC_ROOT}/lib/Memory/BuildScratch.cpp)
+target_compile_definitions(StagedChapterTest PRIVATE ARDUINO_ARCH_ESP32=1 CROSSINK_MEMORY_TEST=1)
+target_include_directories(StagedChapterTest PRIVATE ${PXC_ROOT}/lib/miniz/src stubs ../memory_policy/stubs
+  ${PXC_ROOT}/lib/ZipFile ${PXC_ROOT}/lib/Memory ${PXC_ROOT}/lib/MemoryBudget ${PXC_ROOT}/lib/Epub/Epub)
+target_link_libraries(StagedChapterTest PRIVATE gtest_main crosspoint_test_common ZLIB::ZLIB)
+gtest_discover_tests(StagedChapterTest PROPERTIES ENVIRONMENT "UBSAN_OPTIONS=halt_on_error=1")
+
 add_executable(PxcHeaderSinkTest PxcHeaderSinkTest.cpp)
 target_include_directories(PxcHeaderSinkTest PRIVATE stubs)
 target_link_libraries(PxcHeaderSinkTest PRIVATE gtest_main crosspoint_test_common)

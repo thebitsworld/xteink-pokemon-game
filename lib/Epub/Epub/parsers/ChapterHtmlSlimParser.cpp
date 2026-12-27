@@ -295,6 +295,7 @@ namespace {
 
 // A prefix scan identifies paragraph-defined body fonts before any pages are laid out.
 constexpr size_t BODY_FONT_SCAN_BYTES = 64 * 1024;
+static_assert(ChapterHtmlSlimParser::BODY_FONT_PROBE_BYTES > BODY_FONT_SCAN_BYTES + PARSE_BUFFER_SIZE);
 
 class BodyFontProbe {
   static constexpr size_t MAX_DEPTH = 16;
@@ -4691,6 +4692,19 @@ bool ChapterHtmlSlimParser::ensureInputFileOpen() {
   return true;
 }
 
+#if CROSSINK_STAGED_CHAPTERS
+// The next `count` bytes from the read position, or what is left of the chapter.
+bool ChapterHtmlSlimParser::ensureStagedBytes(const size_t count) {
+  if (!extendStagedInput_) return true;
+  const size_t offset = parseFile_.position();
+  if (offset > stagedTotal_) return false;
+  const size_t wanted = offset + std::min(count, stagedTotal_ - offset);
+  if (parseFile_.size() >= wanted) return true;
+  releaseInputFile();  // an open handle keeps the size the file had when it was opened
+  return extendStagedInput_(stagedInputContext_, wanted) && ensureInputFileOpen() && parseFile_.size() >= wanted;
+}
+#endif
+
 void ChapterHtmlSlimParser::releaseInputFile() {
   if (!parseFile_) {
     return;
@@ -4734,6 +4748,7 @@ bool ChapterHtmlSlimParser::scanBodyFont(XML_Parser parser, FsFile& file, const 
 }
 
 bool ChapterHtmlSlimParser::detectBodyFont() {
+  if (!ensureStagedBytes(BODY_FONT_PROBE_BYTES)) return false;
   if (!scanBodyFont(activeParser, parseFile_, *cssParser, bodyFontFamily, false)) return false;
   if (!XML_ParserReset(activeParser, nullptr) || !parseFile_.seek(0)) {
     LOG_ERR("EHP", "Failed to rewind after body font scan");
@@ -4836,6 +4851,9 @@ bool ChapterHtmlSlimParser::beginParse() {
     return false;
   }
   parseFileSize_ = parseFile_.size();
+#if CROSSINK_STAGED_CHAPTERS
+  if (extendStagedInput_) parseFileSize_ = stagedTotal_;
+#endif
 
   // Get file size to decide whether to show indexing popup.
   if (popupFn && parseFileSize_ >= MIN_SIZE_FOR_POPUP) {
@@ -4868,6 +4886,10 @@ ChapterHtmlSlimParser::ParseStatus ChapterHtmlSlimParser::parseStep() {
     LOG_ERR("EHP", "Failed to reopen parser input");
     return ParseStatus::Error;
   }
+  if (!ensureStagedBytes(PARSE_BUFFER_SIZE)) {
+    LOG_ERR("EHP", "The rest of the chapter could not be unpacked");
+    return ParseStatus::Error;
+  }
 
   void* const buf = XML_GetBuffer(activeParser, PARSE_BUFFER_SIZE);
   if (!buf) {
@@ -4882,7 +4904,10 @@ ChapterHtmlSlimParser::ParseStatus ChapterHtmlSlimParser::parseStep() {
     return ParseStatus::Error;
   }
 
-  const bool done = parseFile_.available() == 0;
+  bool done = parseFile_.available() == 0;
+#if CROSSINK_STAGED_CHAPTERS
+  if (extendStagedInput_) done = done && parseFileOffset_ >= stagedTotal_;
+#endif
   const XML_Status parseStatus = XML_ParseBuffer(activeParser, static_cast<int>(len), done);
   if (parseStatus == XML_STATUS_ERROR && !previewStopRequested) {
     if (htmlEnded_) {

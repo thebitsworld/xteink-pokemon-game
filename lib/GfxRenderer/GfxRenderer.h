@@ -47,6 +47,16 @@ struct Frame;
 // 0 = transparent, 1-16 = gray levels (white to black)
 enum Color : uint8_t { Clear = 0x00, White = 0x01, LightGray = 0x05, DarkGray = 0x0A, Black = 0x10 };
 
+// Whole gray planes in memory need PSRAM: X3 / X4 draw them in strips and leave this out.
+#ifndef CROSSINK_GRAY_PAIR
+#if defined(BOARD_HAS_PSRAM) || defined(CROSSINK_MEMORY_TEST) || defined(SIMULATOR_DEVICE_X4_PRO) || \
+    defined(SIMULATOR_DEVICE_METALIO_PLUS)
+#define CROSSINK_GRAY_PAIR 1
+#else
+#define CROSSINK_GRAY_PAIR 0
+#endif
+#endif
+
 class GfxRenderer {
 #ifdef SIMULATOR
   friend struct UpstreamFeatureSmokeTest;
@@ -142,6 +152,23 @@ class GfxRenderer {
   // operate on a caller-owned scratch holding one horizontal band of physical
   // rows [_stripY0, _stripY0 + _stripRows) instead of the shared framebuffer.
   mutable uint8_t* _stripBuf = nullptr;
+#if CROSSINK_GRAY_PAIR
+  mutable uint8_t* grayPairMsb_ = nullptr;  // the second plane of beginGrayPairTarget()
+  // Runs a whole-shape write on both planes of a pair, one after the other. False without a pair.
+  template <typename Write>
+  bool onEachPlaneOfPair(Write&& write) const {
+    uint8_t* const msb = grayPairMsb_;
+    if (!msb) return false;
+    uint8_t* const lsb = _stripBuf;
+    grayPairMsb_ = nullptr;
+    write();
+    _stripBuf = msb;
+    write();
+    _stripBuf = lsb;
+    grayPairMsb_ = msb;
+    return true;
+  }
+#endif
   mutable int _stripY0 = 0;
   mutable int _stripRows = 0;
   mutable bool _stripActive = false;
@@ -321,6 +348,13 @@ class GfxRenderer {
   }
 
   void beginStripTarget(uint8_t* scratch, int stripY0, int stripRows) const;
+#if CROSSINK_GRAY_PAIR
+  // Both gray overlay planes of a text page in one traversal, in GRAYSCALE_LSB mode; ends with endStripTarget().
+  // Each buffer holds a whole plane. Not for images or absolute gray planes, whose code draws one plane at a time.
+  void beginGrayPairTarget(uint8_t* lsb, uint8_t* msb) const;
+  bool isGrayPairTargetActive() const { return grayPairMsb_ != nullptr; }
+  void drawGrayPairFontPixel(int x, int y, uint8_t coverage) const;
+#endif
   void endStripTarget() const;
   bool glyphIntersectsStrip(int x0, int y0, int x1, int y1) const;
   // One immutable page replay, under the renderer's RenderLock. Bounds must not

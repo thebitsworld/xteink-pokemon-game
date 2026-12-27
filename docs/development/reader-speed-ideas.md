@@ -89,3 +89,38 @@ Order: (1) fix the host-test stubs - they no longer build since our own SDK edit
 model; (2) prove the UC8279 change and drop any variant limit on it; (3) the A items; (4) B for the
 other drivers one by one; (5) widen C only with testers of other batches.
 
+## On `feat/faster-open-and-turn` (2026-12-27, PLAN 214 and 168)
+
+Built, tried on no reader; no times are known. Readers with PSRAM (X4 Pro, X4 Classic, Plus):
+
+- A chapter of 96 KB or more is unpacked in parts (`lib/Epub/Epub/StagedChapter.h`): the first page needs only the first
+  part, the loop takes the rest right after it, also with too little internal RAM for layout
+  (`BackgroundBuildMemoryGuard::canUnpack`). Left before the chapter is whole, it keeps no pages.
+- The next page's text is drawn while the reader reads (`src/activities/reader/PageAhead.h`, item A above) and copied at
+  the turn. Not while Read aloud speaks. Off with `-DCROSSINK_PAGE_AHEAD=0`.
+- Both gray planes of a text page are drawn in one pass (`CROSSINK_GRAY_PAIR`).
+- The recent-books list is written 0.4 s after the first page.
+
+X3 and X4 have none of these, but two changes are in code they share, so they are not exactly as before:
+
+- `BookLoadingFeedback` draws the "Indexing" popup once per opening instead of again for each build that starts.
+- The glyph loop in `lib/GfxRenderer/GlyphBitmap.h` is now a template, for one plane or for a pair. X3 and X4 use the one
+  for one plane; host tests compare its pixels with a plain reference.
+
+### Checking build, for the first session on a reader
+
+`PLATFORMIO_BUILD_FLAGS=-DCROSSINK_PAGE_AHEAD_CHECK=1 pio run -e pokemon-x4-pro` (off by default, never for a release).
+Each page served from the one drawn ahead is drawn the old way too and compared, so its turns are slower: do not time
+turns with it. Read for ten minutes with a built-in font, a card font and a TTF font, light and Dark Mode, and save the
+serial log. Lines to look at, all tagged `AHEAD`:
+
+| Line | Meaning |
+|---|---|
+| `... plane DIFFERS in N bytes, first at M` | A wrong page was prepared. There must be none. |
+| `Turns served N, planes same N, different N` | Totals so far. `N` served must grow while reading at a normal pace. |
+| `Page N step S in T ms; stack of loopTask: B bytes never used` | `B` is the least that task has had left since the start (of 16 KB); a TTF font is the worst case. `T`: steps 1 glyphs, 2 text, 3 gray. |
+| `Page N not drawn ahead: refused in step S (internal free=... max=...)` | Step 1 with a card font: the step wants 64 KB of internal RAM free. If this is every page, card fonts gain nothing. Step 0: a page with pictures, or no PSRAM to spare. |
+| `Part of the chapter unpacked in T ms` | Each part opens the book again; in a folder of 10,000 books that may be most of `T`. |
+
+On the Plus also touch the screen to turn the page right after a page appears: a touch may not stop a step the way a key
+does, so the wait can be as long as the `T` of one step.

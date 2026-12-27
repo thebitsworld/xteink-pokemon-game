@@ -33,7 +33,10 @@ class HalFile : public Print {
     return true;
   }
   bool seekSet(size_t offset) { return seek(offset); }
-  bool close() { return true; }
+  bool close() {
+    setContents({});
+    return true;
+  }
   bool isOpen() const { return false; }
   operator bool() const { return !contents_.empty(); }
   size_t write(uint8_t) override { return 0; }
