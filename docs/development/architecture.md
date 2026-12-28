@@ -179,6 +179,14 @@ screen is worse than a slow visit, so:
 
 The order of the recent books is not kept: it is read from `RECENT_BOOKS` on each visit.
 
+The read state of every indexed book (Unread / opened / Finished) is in `tab_screens::libraryStates()`
+(`src/util/LibraryBookStates.h`): 2 bytes a book in title order, for the Library tab's filters and the search screen's
+Hide Finished Books. `library_scan::LibraryStateScan` fills it in 20 ms steps on the main loop: one listing of
+`/.crosspoint` settles the books without a cache folder, only the others' stats are read. `bookChanged()` marks the
+books with the same 12-bit tag for another look, a newer epoch rechecks Unread books against the listing, a new index
+or paths revision drops all. Readers without PSRAM free a table of more than 1,024 books when the screen closes;
+it is never saved, so the first visit after a start makes one pass.
+
 ## Networking architecture
 
 Network file transfer is controlled by `src/activities/network/CrossPointWebServerActivity.h` and served by `src/network/CrossPointWebServer.h`.

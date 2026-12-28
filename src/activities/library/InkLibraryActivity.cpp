@@ -45,6 +45,7 @@ constexpr unsigned long REPAINT_MS = 2000;
 // After a key stopped a cover, the next waits this long (the user is browsing; PLAN 158).
 constexpr unsigned long COVER_QUIET_MS = 1500;
 constexpr unsigned long FILTER_SLICE_MS = 20;
+constexpr unsigned long FILTER_FIRST_MS = 150;
 
 std::string formatLabel(const std::string& path) {
   const auto dot = path.find_last_of('.');
@@ -88,7 +89,7 @@ void InkLibraryActivity::onEnter() {
     layoutCells(layout(), cells);
   }
   bool pagePaintedByIdle = false;
-  if (filterScanRow < 0 && (loadedPageStart != pageStart || loadedFilter != filter)) {
+  if (!checking && (loadedPageStart != pageStart || loadedFilter != filter)) {
     loadPage();
     if (cover_worker::enabled()) {
       pageShown = true;  // this render is the page's paint; the background task makes the covers meanwhile
@@ -108,7 +109,8 @@ void InkLibraryActivity::onExit() {
   cover_cache::setCancelCheck(nullptr, nullptr);
   closeIndex();
   page.clear();
-  filterRows.clear();
+  states.end();
+  checking = false;
   Activity::onExit();
 }
 
@@ -126,34 +128,53 @@ bool InkLibraryActivity::allRestricted() {
          !SETTINGS.libraryShowMarkdown || SETTINGS.libraryHideFinishedBooks;
 }
 
+tab_screens::LibraryBookStates::Wanted InkLibraryActivity::wanted(const Filter f) {
+  using tab_screens::BookKind;
+  using tab_screens::BookState;
+  const auto kind = [](const BookKind k, const bool shown) {
+    return static_cast<uint8_t>((shown ? 1u : 0u) << static_cast<uint8_t>(k));
+  };
+  const auto state = [](const BookState s) { return static_cast<uint8_t>(1u << static_cast<uint8_t>(s)); };
+  tab_screens::LibraryBookStates::Wanted w;
+  w.kinds = kind(BookKind::Epub, SETTINGS.libraryShowEpub) | kind(BookKind::Xtc, SETTINGS.libraryShowXtc) |
+            kind(BookKind::Txt, SETTINGS.libraryShowTxt) | kind(BookKind::Markdown, SETTINGS.libraryShowMarkdown) |
+            kind(BookKind::Other, true);
+  w.states = f == Filter::Unread     ? state(BookState::Unread)
+             : f == Filter::Finished ? state(BookState::Finished)
+                                     : state(BookState::Unread) | state(BookState::Opened);
+  if (f == Filter::All && !SETTINGS.libraryHideFinishedBooks) w.states |= state(BookState::Finished);
+  return w;
+}
+
+// The first look is short enough to go unnoticed: with only a few books changed the list is there at once.
 void InkLibraryActivity::ensureFilterRows() {
-  if (!scannedFilter(filter) || filterRowsFor == filter) return;
-  filterRows.clear();
-  filterRowsFor = filter;
-  filterScanRow = 0;
+  checking = false;
+  if (!indexReady || !scannedFilter(filter)) return;
+  if (states.begin(index, indexGeneration) || states.step(index, FILTER_FIRST_MS)) {
+    filterReady();
+    return;
+  }
+  checking = true;
+  filterCount = 0;
   lastFilterPaint = millis();
 }
 
+void InkLibraryActivity::filterReady() {
+  checking = false;
+  filterCount = tab_screens::libraryStates().count(wanted(filter));
+  if (pageStart >= filterCount) pageStart = perPage > 0 ? std::max(0, (filterCount - 1) / perPage * perPage) : 0;
+  loadedPageStart = -1;
+}
+
 int InkLibraryActivity::count() const {
-  switch (filter) {
-    case Filter::All:
-      if (allRestricted()) {
-        return filterRowsFor == filter && filterScanRow < 0 ? static_cast<int>(filterRows.size()) : 0;
-      }
-      return allCount;
-    case Filter::Reading:
-      return static_cast<int>(reading.size());
-    default:
-      return filterRowsFor == filter && filterScanRow < 0 ? static_cast<int>(filterRows.size()) : 0;
-  }
+  if (filter == Filter::Reading) return static_cast<int>(reading.size());
+  if (!scannedFilter(filter)) return allCount;
+  return checking ? 0 : filterCount;
 }
 
 void InkLibraryActivity::invalidateFilters() {
-  filterRowsFor = Filter::Reading;
-  filterScanRow = -1;
-  filterRows.clear();
   loadedPageStart = -1;
-  if (indexReady) ensureFilterRows();
+  ensureFilterRows();
 }
 
 // Opens the live index (an older format too, until a scan replaces it) and counts this screen as holding it.
@@ -217,41 +238,21 @@ bool InkLibraryActivity::readIndexRow(const int indexRow, RecentBook& book) {
 }
 
 bool InkLibraryActivity::readRow(const int row, RecentBook& book) {
-  switch (filter) {
-    case Filter::All:
-      if (!allRestricted()) return readIndexRow(row, book);
-      if (row < 0 || row >= static_cast<int>(filterRows.size())) return false;
-      return readIndexRow(filterRows[row], book);
-    case Filter::Reading:
-      if (row < 0 || row >= static_cast<int>(reading.size())) return false;
-      book = reading[row];
-      return true;
-    default:
-      if (row < 0 || row >= static_cast<int>(filterRows.size())) return false;
-      return readIndexRow(filterRows[row], book);
+  if (filter == Filter::Reading) {
+    if (row < 0 || row >= static_cast<int>(reading.size())) return false;
+    book = reading[row];
+    return true;
   }
+  if (!scannedFilter(filter)) return readIndexRow(row, book);
+  // The states are kept by title order, the order of the index's records.
+  const int indexRow = tab_screens::libraryStates().find(wanted(filter), row);
+  return indexRow >= 0 && readIndexRow(indexRow, book);
 }
 
-// Classifies index rows for Unread / Finished for at most FILTER_SLICE_MS, so a large library keeps the screen
-// responsive; the result stays for the visit.
+// Looks books up for at most FILTER_SLICE_MS, so a large library keeps the screen responsive.
 void InkLibraryActivity::stepFilterScan() {
-  const unsigned long start = millis();
-  RecentBook book;
-  while (filterScanRow >= 0 && filterScanRow < allCount && millis() - start < FILTER_SLICE_MS) {
-    const int row = filterScanRow++;
-    if (!readIndexRow(row, book) || !typeShown(book.path)) continue;
-    bool match = true;
-    if (filterRowsFor != Filter::All || SETTINGS.libraryHideFinishedBooks) {
-      const auto state = BookActions::readStateForList(book.path);
-      match = filterRowsFor == Filter::Unread  ? state == BookActions::ListReadState::Unread
-              : filterRowsFor == Filter::All   ? state != BookActions::ListReadState::Finished
-                                               : state == BookActions::ListReadState::Finished;
-    }
-    if (match) filterRows.push_back(static_cast<uint16_t>(row));
-  }
-  if (filterScanRow >= allCount) {
-    filterScanRow = -1;
-    loadedPageStart = -1;
+  if (states.step(index, FILTER_SLICE_MS)) {
+    filterReady();
     requestUpdate();
   } else if (millis() - lastFilterPaint >= 1000) {
     lastFilterPaint = millis();
@@ -635,7 +636,12 @@ void InkLibraryActivity::loop() {
     std::vector<Cell> cells;
     layoutCells(layout(), cells);
   }
-  if (filterScanRow < 0 && (loadedPageStart != pageStart || loadedFilter != filter)) {
+  // A book changed behind this screen (a sync saved it): its list is worked out again.
+  if (!checking && indexReady && scannedFilter(filter) && states.stale()) {
+    RenderLock lock(*this);
+    invalidateFilters();
+  }
+  if (!checking && (loadedPageStart != pageStart || loadedFilter != filter)) {
     RenderLock lock(*this);
     loadPage();
     return;
@@ -777,7 +783,7 @@ void InkLibraryActivity::loop() {
 // page turn left the grid empty until the first cover was done. The paint finishes before a decode starts, so the two
 // never compete for the RAM.
 void InkLibraryActivity::idleWork() {
-  if (filterScanRow >= 0) {
+  if (checking) {
     stepFilterScan();
     return;
   }
@@ -944,29 +950,31 @@ void InkLibraryActivity::render(RenderLock&&) {
 
   // Filter chips (button devices add More at the end; touch has it in the title).
   char allLabel[32], readingLabel[32], unreadLabel[40], finishedLabel[40];
+  // Once one filter's books are known, so are the others' counts.
+  auto& bookStates = tab_screens::libraryStates();
+  const bool statesKnown = scannedFilter(filter) && indexReady && !checking;
   if (!allRestricted()) {
     snprintf(allLabel, sizeof(allLabel), "%s %d", tr(STR_INK_ALL), allCount);
-  } else if (filterRowsFor == Filter::All && filterScanRow < 0) {
-    snprintf(allLabel, sizeof(allLabel), "%s %d", tr(STR_INK_ALL), static_cast<int>(filterRows.size()));
+  } else if (statesKnown) {
+    snprintf(allLabel, sizeof(allLabel), "%s %d", tr(STR_INK_ALL), bookStates.count(wanted(Filter::All)));
   } else {
     snprintf(allLabel, sizeof(allLabel), "%s", tr(STR_INK_ALL));
   }
   snprintf(readingLabel, sizeof(readingLabel), "%s %d", tr(STR_INK_READING), static_cast<int>(reading.size()));
-  const bool unreadKnown = filterRowsFor == Filter::Unread && filterScanRow < 0;
-  const bool finishedKnown = filterRowsFor == Filter::Finished && filterScanRow < 0;
-  if (unreadKnown) {
-    snprintf(unreadLabel, sizeof(unreadLabel), "%s %d", tr(STR_INK_UNREAD), static_cast<int>(filterRows.size()));
+  if (statesKnown) {
+    snprintf(unreadLabel, sizeof(unreadLabel), "%s %d", tr(STR_INK_UNREAD), bookStates.count(wanted(Filter::Unread)));
   } else {
     snprintf(unreadLabel, sizeof(unreadLabel), "%s", tr(STR_INK_UNREAD));
   }
-  if (finishedKnown) {
-    snprintf(finishedLabel, sizeof(finishedLabel), "%s %d", tr(STR_INK_DONE), static_cast<int>(filterRows.size()));
+  if (statesKnown) {
+    snprintf(finishedLabel, sizeof(finishedLabel), "%s %d", tr(STR_INK_DONE),
+             bookStates.count(wanted(Filter::Finished)));
   } else {
     snprintf(finishedLabel, sizeof(finishedLabel), "%s", tr(STR_INK_DONE));
   }
-  // Counts go before a chip does: on narrow screens (X3 in Vietnamese) the four filters fit without them; if they
-  // still do not, the chips get less padding and a smaller gap (149: "Đã xong" was left out, yet the keys stopped on
-  // it).
+  // Counts go before a chip does, those of the Unread / Finished filters not chosen first: on narrow screens (X3 in
+  // Vietnamese) the four filters fit without them; if they still do not, the chips get less padding and a smaller gap
+  // (149: "Đã xong" was left out, yet the keys stopped on it).
   const char* labels[] = {allLabel, readingLabel, unreadLabel, finishedLabel, tr(STR_MORE)};
   bool compact = false;
   int compactPad = 0;  // inner padding of a compact chip: what the row has left, shared out
@@ -979,6 +987,10 @@ void InkLibraryActivity::render(RenderLock&&) {
     return need;
   };
   const int room = renderer.getScreenWidth() - 2 * t.margin + (compact ? t.gap / 4 : t.gap / 2);
+  if (rowNeed() > room) {
+    if (filter != Filter::Unread) snprintf(unreadLabel, sizeof(unreadLabel), "%s", tr(STR_INK_UNREAD));
+    if (filter != Filter::Finished) snprintf(finishedLabel, sizeof(finishedLabel), "%s", tr(STR_INK_DONE));
+  }
   if (rowNeed() > room) {
     snprintf(allLabel, sizeof(allLabel), "%s", tr(STR_INK_ALL));
     snprintf(readingLabel, sizeof(readingLabel), "%s", tr(STR_INK_READING));
@@ -1041,9 +1053,9 @@ void InkLibraryActivity::render(RenderLock&&) {
     ink::textCentred(renderer, t.body, 0, renderer.getScreenWidth(), mid, message);
     ink::textCentred(renderer, t.secondary, 0, renderer.getScreenWidth(),
                      mid + renderer.getLineHeight(t.body.id) * 3 / 2, tr(STR_INK_SCAN_BACKGROUND_HINT));
-  } else if (filterScanRow >= 0) {
+  } else if (checking) {
     char progress[64];
-    snprintf(progress, sizeof(progress), tr(STR_INK_FILTERING), filterScanRow, allCount);
+    snprintf(progress, sizeof(progress), tr(STR_INK_FILTERING), std::max(0, allCount - states.left()), allCount);
     ink::textCentred(renderer, t.body, 0, renderer.getScreenWidth(), mid, progress);
   } else if (count() == 0) {
     ink::textCentred(renderer, t.body, 0, renderer.getScreenWidth(), mid,
@@ -1120,7 +1132,7 @@ void InkLibraryActivity::render(RenderLock&&) {
   const library_scan::Status scanNow = library_scan::status();
   const bool updating = !scanning && scanNow.scanning;
   shownScanBooks = updating ? scanNow.books : 0;
-  if ((pages > 1 || updating) && filterScanRow < 0) {
+  if ((pages > 1 || updating) && !checking) {
     char note[64];
     if (updating && scanNow.books > 0) {
       snprintf(note, sizeof(note), tr(STR_INK_LIBRARY_UPDATING_COUNT), static_cast<unsigned>(scanNow.books));

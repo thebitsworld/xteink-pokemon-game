@@ -58,6 +58,9 @@ int16_t headerControlGap() {
   return static_cast<int16_t>(inkUiTheme().gap * 3 / 2);
 }
 constexpr int FOOTER_HEIGHT = 28;
+// Looking books up (finished ones hidden): what the screen waits for before it says so, then the work between inputs.
+constexpr uint32_t CHECK_FIRST_MS = 150;
+constexpr uint32_t CHECK_SLICE_MS = 20;
 constexpr int GRID_COLUMNS = 3;
 constexpr int GRID_PAGE_SIZE = 9;
 constexpr int GRID_GAP = 8;
@@ -154,23 +157,34 @@ void LibraryActivity::onEnter() {
     refreshIndexIfNeeded();
     initialScanPending = false;
     resetViewport();
-    if (restoreSyncReturn && rowCount() > 0) {
-      selection = std::clamp<int>(resume.selectedIndex, CONTROL_COUNT, CONTROL_COUNT + rowCount() - 1);
-      topIndex = std::clamp<int>(resume.scrollPosition, 0, rowCount() - 1);
-      listNav.selected = selection - CONTROL_COUNT;
-      listNav.top = topIndex;
-      // Touch lists hide selection, so reset()'s first-build follow would
-      // otherwise discard the restored scroll position.
-      listNav.followOnBuild = false;
-      gridPageStart = ((selection - CONTROL_COUNT) / GRID_PAGE_SIZE) * GRID_PAGE_SIZE;
-      loadGridProgress();
+    if (restoreSyncReturn && checkingBooks) {
+      resumeAfterCheck = resume;
+      resumeWaiting = true;
+    } else if (restoreSyncReturn) {
+      restoreViewport(resume);
     }
     ignoreConfirmRelease = mappedInput.isPressed(MappedInputManager::Button::Confirm);
     requestUpdate();
   }
 }
 
+void LibraryActivity::restoreViewport(const PendingOverlayResume& resume) {
+  if (rowCount() <= 0) return;
+  selection = std::clamp<int>(resume.selectedIndex, CONTROL_COUNT, CONTROL_COUNT + rowCount() - 1);
+  topIndex = std::clamp<int>(resume.scrollPosition, 0, rowCount() - 1);
+  listNav.selected = selection - CONTROL_COUNT;
+  listNav.top = topIndex;
+  // Touch lists hide selection, so reset()'s first-build follow would
+  // otherwise discard the restored scroll position.
+  listNav.followOnBuild = false;
+  gridPageStart = ((selection - CONTROL_COUNT) / GRID_PAGE_SIZE) * GRID_PAGE_SIZE;
+  loadGridProgress();
+}
+
 void LibraryActivity::onExit() {
+  states.end();
+  checkingBooks = false;
+  resumeWaiting = false;
   recentBadgeWork.reset();
   pendingInput.clear();
   closeIndexHeld();
@@ -451,11 +465,18 @@ void LibraryActivity::applyFilter() {
   filterBits.reset();
   filterRanks.reset();
   filterSourceCount = 0;
+  checkingBooks = false;
   if (sort == Sort::RecentlyRead) {
     resolveRecents();
     return;
   }
   if (!hasActiveFilter() || !index.isOpen() || index.bookCount() == 0) return;
+  if (SETTINGS.libraryHideFinishedBooks && !states.begin(index, indexGeneration) &&
+      !states.step(index, CHECK_FIRST_MS)) {
+    checkingBooks = true;
+    lastCheckPaint = millis();
+    return;
+  }
   const uint16_t sourceCount = index.bookCount();
   filterOrder = indexOrder();
   filterSourceCount = sourceCount;
@@ -470,13 +491,9 @@ void LibraryActivity::applyFilter() {
   }
   const std::string needle = library::fold(query);
   const uint8_t visibleTypes = visibleLibraryFileTypes();
-  std::unique_ptr<uint32_t[]> folderOffsets;
-  uint16_t folderStride = 0;
   std::string title;
   std::string author;
   std::string name;
-  std::string path;
-  std::string cachePath;
   std::string combined;
   std::string folded;
   // Blob fields are byte-length-prefixed. Reserve once for the entire scan,
@@ -484,24 +501,8 @@ void LibraryActivity::applyFilter() {
   title.reserve(UINT8_MAX);
   author.reserve(UINT8_MAX);
   name.reserve(UINT8_MAX);
-  path.reserve(256);
-  cachePath.reserve(64);
   combined.reserve(2 * UINT8_MAX + 1);
   folded.reserve(2 * UINT8_MAX + 1);
-  const auto readIndexedPath = [&](const library::ClixRecord& record) {
-    if (!folderOffsets) {
-      folderOffsets = makeUniqueNoThrow<uint32_t[]>(library::LibraryIndexFile::FOLDER_CHECKPOINT_COUNT);
-      if (!folderOffsets || !index.buildFolderCheckpoints(folderOffsets.get(), folderStride)) {
-        LOG_ERR("LIB", "Cannot prepare Library folder lookup");
-        return false;
-      }
-    }
-    if (!index.readPath(record, path, folderOffsets.get(), folderStride)) {
-      LOG_ERR("LIB", "Cannot read Library book path");
-      return false;
-    }
-    return true;
-  };
   for (uint16_t row = 0; row < sourceCount; ++row) {
     if ((row & 31) == 31) delay(1);
     if (row % FILTER_BLOCK_ROWS == 0) filterRanks[row / FILTER_BLOCK_ROWS] = filteredCount;
@@ -526,40 +527,8 @@ void LibraryActivity::applyFilter() {
       combined.append(author);
       library::foldInto(combined, folded);
     }
-    // Only matching books need their completion state read from the SD card.
     if (!needle.empty() && !library::matchesQuery(folded, needle)) continue;
-    if (SETTINGS.libraryHideFinishedBooks) {
-      const uint8_t type = library::fileTypeFor(name);
-      cachePath.clear();
-      if (type == library::FileEpub) {
-        uint64_t pathHash = 0;
-        if (!index.readPathHash(record, pathHash)) {
-          LOG_ERR("LIB", "Cannot read Library book hash");
-          filterFailed = true;
-          filteredCount = 0;
-          break;
-        }
-        cachePath = "/.crosspoint/epub_" + std::to_string(pathHash);
-        if (!Storage.exists(cachePath.c_str())) {
-          // Older EPUB caches used std::hash. Reading their stats here avoids
-          // requiring the user to open each finished book to migrate its cache.
-          if (!readIndexedPath(record)) {
-            filterFailed = true;
-            filteredCount = 0;
-            break;
-          }
-          cachePath = "/.crosspoint/epub_" + std::to_string(std::hash<std::string>{}(path));
-        }
-      } else if (type == library::FileXtc) {
-        if (!readIndexedPath(record)) {
-          filterFailed = true;
-          filteredCount = 0;
-          break;
-        }
-        cachePath = Xtc(path, "/.crosspoint").getCachePath();
-      }
-      if (!cachePath.empty() && BookReadingStats::load(cachePath).isCompleted) continue;
-    }
+    if (SETTINGS.libraryHideFinishedBooks && tab_screens::libraryStates().finished(ordinal)) continue;
     filterBits[row / 8] |= static_cast<uint8_t>(1u << (row % 8));
     filteredCount++;
   }
@@ -893,6 +862,20 @@ void LibraryActivity::loop() {
     return;
   }
   if (reopenAfterInstall) return;
+  if (checkingBooks && states.step(index, CHECK_SLICE_MS)) {
+    applyFilter();
+    resetViewport();
+    if (resumeWaiting && !checkingBooks) {
+      resumeWaiting = false;
+      restoreViewport(resumeAfterCheck);
+    }
+    requestUpdate();
+    return;
+  }
+  if (checkingBooks && millis() - lastCheckPaint >= 1000) {
+    lastCheckPaint = millis();
+    requestUpdate();
+  }
   inputOverflow = false;
   if (pendingCacheDeletedFeedback && millis() - cacheDeletedFeedbackShowTime >= ACTION_FEEDBACK_MS) {
     pendingCacheDeletedFeedback = false;
@@ -1368,7 +1351,12 @@ void LibraryActivity::buildListScreen(UiApp::ScreenType& screen) {
   if (rowCount() == 0) {
     if (!scanFailed && !filterFailed) {
       const char* message = tr(STR_LIBRARY_EMPTY);
-      if (hasActiveFilter())
+      char checked[64];
+      if (checkingBooks) {
+        snprintf(checked, sizeof(checked), tr(STR_INK_FILTERING), std::max(0, index.bookCount() - states.left()),
+                 static_cast<int>(index.bookCount()));
+        message = checked;
+      } else if (hasActiveFilter())
         message = tr(STR_LIBRARY_NO_RESULTS);
       else if (sort == Sort::RecentlyRead)
         message = tr(STR_NO_RECENT_BOOKS);
